@@ -118,6 +118,121 @@ const effErrs = (rule) => { const c = collect(); sheet.validateSheetEffect(rule,
   ck('효과 — 이름 9개는 오류', effErrs({ sheet: 'abcdefghi'.split('') }).length > 0, '');
 }
 
+// ═══════════════ ② 상태·효과·시점 판정 (작업 2) ═══════════════
+// 묶음마다 guard — 아직 없는 함수를 부르다 던지면 그 묶음 하나가 FAIL로 남고 나머지는 돈다
+const guard = (label, fn) => { try { fn(); } catch (e) { ck(`${label} — 예외 없이 돈다`, false, e.message); } };
+const engine = SC.require('engine');
+const V = SC.require('validate');
+const { TEMPLATES } = SC.require('templates');
+const rng = () => 0.42;
+const cp = (o) => JSON.parse(JSON.stringify(o));
+const cycle = (schema, state, o = {}) => {
+  const sp = engine.sendPhase(schema, state, { rng, seenSheets: o.seen ?? null });
+  const op = engine.outputPhase(schema, sp.state, o.changes ?? {}, {}, { rng, sheetNotes: o.notes ?? null, sheetMoment: o.moment === true });
+  return { send: sp.state, out: op.state, prompt: sp.promptBlock };
+};
+const S = { simcore: '0.1', meta: { name: '시트' }, vars: [{ id: 'x', label: 'x', type: 'int', init: 1, min: 0, max: 9 }], sheets: { every: 20 } };
+const S0 = { ...cp(S), sheets: {} };
+guard('② 옵트인', () => {
+  // 옵트인 — 내장 템플릿 16종
+  const tpls = Object.entries(TEMPLATES).map(([k, t]) => [k, cp(t.schema ?? t)]);
+  const leaks = [];
+  for (const [k, s] of tpls) {
+    try {
+      const r = cycle(s, engine.initState(s, { rng }));
+      if ([r.send, r.out].some((x) => x.sheets !== undefined || x.meta.sheetQueue !== undefined || x.meta.sheetDue !== undefined)) leaks.push(k);
+    } catch (e) { leaks.push(`${k}(${e.message})`); }
+  }
+  ck('옵트인 — 내장 템플릿 16종 한 바퀴에 state.sheets·meta.sheetQueue·meta.sheetDue가 없다', tpls.length === 16 && leaks.length === 0, `${tpls.length}종 · ${leaks.join(', ')}`);
+});
+guard('② 붙이기·every', () => {
+  // 붙이기 — 턴 100에 처음 켠 채팅 + every 20 (검토 초점 4)
+  const st100 = engine.reconcileState(cp(S), { vars: { x: 1 }, meta: { turn: 100 } });
+  ck('붙이기 — 처음 붙을 때 lastTurn = 그 턴, cut -1, 칸 없음', st100.sheets && st100.sheets.lastTurn === 100 && st100.sheets.cut === -1 && J(st100.sheets.slots) === '{}'
+    && J(st100.sheets.notes) === '[]', J(st100.sheets));
+  ck('붙이기 — 이미 있으면 안 건드린다', (() => { const st = cp(st100); st.sheets.lastTurn = 7; return engine.reconcileState(cp(S), st).sheets.lastTurn === 7; })(), '');
+  const dueAt = [];
+  for (let T = 101; T <= 121; T++) {
+    const st = cp(st100); st.meta.turn = T;
+    sheet.noteSeen(st, ['리비아'], T);
+    if (sheet.resolveDue(cp(S), st)) dueAt.push(T);
+  }
+  ck('every 20 — 켠 직후엔 안 돌고 120턴부터 (lastTurn이 그대로면 계속 due)', J(dueAt) === J([120, 121]), J(dueAt));
+  let s2 = cp(st100); let firstDue = null;
+  for (let i = 0; i < 25 && !firstDue; i++) {
+    const T = s2.meta.turn;
+    const r = cycle(cp(S), s2, { seen: ['리비아'] });
+    if (r.out.meta.sheetDue) firstDue = { T, due: r.out.meta.sheetDue };
+    s2 = r.out;
+  }
+  ck('엔진 배선 — 응답 단계가 120턴에 자동 due (why = 20턴마다)', firstDue && firstDue.T === 120 && firstDue.due.turn === 120 && firstDue.due.explicit === false
+    && J(firstDue.due.ids) === J(['리비아']) && J(firstDue.due.why) === J(['20턴마다']), J(firstDue));
+});
+guard('② 효과', () => {
+  // 효과 — 이벤트(응답 단계)·액션(전송 단계)
+  const SE = cp(S); SE.sheets = {};
+  SE.rules = { onTurn: [], events: [{ id: 'arc', when: 'x == 2', effects: [{ sheet: true }], once: true }] };
+  SE.actions = [{ id: 'note', label: '시트 정리', mode: 'oneshot', effects: [{ sheet: ['노엘'] }] }];
+  const base = engine.initState(SE, { rng }); base.vars.x = 2;
+  const ev = cycle(SE, base, { seen: ['리비아'] });
+  ck('효과 — 이벤트의 {sheet: true} → 그 턴 응답 뒤 explicit due (본 시트)', ev.out.meta.sheetDue && ev.out.meta.sheetDue.explicit === true && J(ev.out.meta.sheetDue.ids) === J(['리비아']), J(ev.out.meta.sheetDue));
+  ck('효과 — 판정 뒤 큐는 비어 있다', !(ev.out.meta.sheetQueue && ev.out.meta.sheetQueue.length), J(ev.out.meta.sheetQueue));
+  const armed = engine.toggleAction(SE, engine.initState(SE, { rng }), 'note');
+  const ac = cycle(SE, armed.state, { seen: [] });
+  ck('효과 — 액션(전송 단계)의 {sheet: [노엘]} → 그 턴 응답 뒤, 안 본 시트도 이름이 있으면 대상', armed.armed === true && ac.out.meta.sheetDue && J(ac.out.meta.sheetDue.ids) === J(['노엘'])
+    && ac.out.meta.sheetDue.explicit === true, J({ armed: armed.armed, blocked: armed.blocked, due: ac.out.meta.sheetDue }));
+  ck('효과 — sheets 절이 없는 봇에선 큐가 안 생긴다', (() => { const s = cp(SE); delete s.sheets; const st = engine.initState(s, { rng }); st.vars.x = 2; const r = cycle(s, st); return r.out.meta.sheetQueue === undefined && r.out.meta.sheetDue === undefined; })(), '');
+});
+guard('② minGap·일단락', () => {
+  // minGap + 일단락
+  const SM = cp(S); SM.sheets = { moment: true, minGap: 5 };
+  const sm = engine.reconcileState(cp(SM), { vars: { x: 1 }, meta: { turn: 10 } });
+  const momentAt = (T, moment = true) => { const st = cp(sm); st.meta.turn = T; sheet.noteSeen(st, ['리비아'], T); return sheet.resolveDue(SM, st, { moment }); };
+  ck('minGap 5 + 일단락 — 4턴 뒤엔 없음, 5턴 뒤 due (why = 일단락)', momentAt(14) === null && momentAt(15) && J(momentAt(15).why) === J(['일단락']) && momentAt(15).explicit === false, J(momentAt(15)));
+  ck('일단락 신호가 없으면 안 돈다', momentAt(30, false) === null, '');
+  ck('moment를 끈 봇은 신호가 와도 안 돈다', (() => { const s = { ...cp(S), sheets: {} }; const st = engine.reconcileState(cp(s), { vars: { x: 1 }, meta: { turn: 10 } }); st.meta.turn = 15; sheet.noteSeen(st, ['리비아'], 15); return sheet.resolveDue(s, st, { moment: true }) === null; })(), '');
+});
+guard('② 대상', () => {
+  // 대상 — 지난 갱신 뒤 본 시트만, 명시 이름은 안 봤어도
+  const tg = engine.reconcileState(cp(S0), { vars: { x: 1 }, meta: { turn: 12 } });
+  tg.sheets.last = { A: { turn: 10, outIndex: 5, why: '' } };
+  tg.sheets.seen = { A: 10, B: 11 };
+  tg.meta.sheetQueue = [{ ids: null, why: '명령' }, { ids: ['C'], why: '효과' }];
+  const dt = sheet.resolveDue(S0, tg);
+  ck('대상 — 지난 갱신 뒤 본 시트(B) + 명시 이름(C), 갱신 뒤 안 본 A는 빠진다', dt && J(dt.ids.slice().sort()) === J(['B', 'C']) && dt.explicit === true
+    && J(dt.why) === J(['명령', '효과']) && J(tg.meta.sheetQueue ?? []) === '[]' && J(tg.meta.sheetDue) === J(dt), J({ dt, q: tg.meta.sheetQueue }));
+  ck('대상이 비면 null — 본 시트도 이름도 없는 명령', (() => { const st = engine.reconcileState(cp(S0), { vars: { x: 1 }, meta: { turn: 3 } }); st.meta.sheetQueue = [{ ids: null, why: '명령' }]; const r = sheet.resolveDue(S0, st); return r === null && !st.meta.sheetDue && !(st.meta.sheetQueue || []).length; })(), '');
+  ck('되감은 턴은 판정 없이 깃발만 지운다', (() => { const st = engine.reconcileState(cp(S0), { vars: { x: 1 }, meta: { turn: 3 } }); st.meta.sheetQueue = [{ ids: ['A'], why: '효과' }]; st.meta.sheetRewound = true; st.meta.sheetDue = { ids: ['A'] }; const r = sheet.resolveDue(S0, st); return r === null && !st.meta.sheetRewound && !(st.meta.sheetQueue || []).length && !st.meta.sheetDue; })(), '');
+});
+guard('② 메모', () => {
+  // 메모
+  const nt = engine.reconcileState(cp(S0), { vars: { x: 1 }, meta: { turn: 5 } });
+  sheet.addNotes(nt, { A: '가'.repeat(70), B: '허용 밖', C: 3 }, 5, ['A', 'C']);
+  ck('메모 — 60자 자르기, 허용 밖 이름·글자 아닌 값은 버린다', nt.sheets.notes.length === 1 && nt.sheets.notes[0].text === '가'.repeat(60) && nt.sheets.notes[0].id === 'A' && nt.sheets.notes[0].turn === 5, J(nt.sheets.notes));
+  for (let i = 0; i < 25; i++) sheet.addNotes(nt, { A: `일${i}` }, 6 + i, ['A']);
+  ck('메모 — 20줄 상한, 오래된 것부터 빠진다', nt.sheets.notes.length === 20 && nt.sheets.notes[0].text === '일5' && nt.sheets.notes[19].text === '일24', J(nt.sheets.notes.map((n) => n.text)));
+  ck('메모 — 빈 글·공백은 버린다', (() => { const st = engine.reconcileState(cp(S0), { vars: { x: 1 }, meta: { turn: 1 } }); sheet.addNotes(st, { A: '   ' }, 1, ['A']); return st.sheets.notes.length === 0; })(), '');
+  const nw = cycle(cp(S0), engine.initState(cp(S0), { rng }), { seen: ['A'], notes: { A: '다쳤다', B: '안 나옴' } });
+  ck('엔진 배선 — 본 시트가 send 상태에, 응답 단계 메모는 이번 턴에 본 시트만', nw.send.sheets.seen.A === nw.send.meta.turn && nw.out.sheets.notes.length === 1 && nw.out.sheets.notes[0].id === 'A', J(nw.out.sheets));
+});
+guard('② 검증', () => {
+  // 검증
+  // (변수 0개 + sheets만 = activeSections '시트'는 작업 9 — FEATURE_MAP·탭과 같이 들어가야 test-featuremap 교차 검사가 맞는다)
+  const NV = { simcore: '0.1', meta: { name: 'n' }, vars: [{ id: 'x', label: 'x', type: 'int', init: 1 }], sheets: {} };
+  const vr = V.validateSchema(cp(NV));
+  ck('검증 — sheets: {} 절이 validateSchema를 통과', vr.ok, J(vr.errors));
+  ck('검증 — sheets가 알려진 최상위 키 (경고 없음)', !vr.warnings.some((w) => /sheets/.test(`${w.path} ${w.msg}`)), J(vr.warnings));
+  const EV = cp(NV); EV.rules = { onTurn: [], events: [{ id: 'e', when: 'true', effects: [{ sheet: ['리비아'] }] }] };
+  ck('검증 — 이벤트 효과 {sheet: [리비아]} 통과', V.validateSchema(cp(EV)).ok, J(V.validateSchema(cp(EV)).errors));
+  const EB = cp(EV); EB.rules.events[0].effects = [{ sheet: 'x' }];
+  ck('검증 — 잘못된 sheet 효과는 오류', !V.validateSchema(cp(EB)).ok, '');
+  const EN = cp(EV); delete EN.sheets;
+  ck('검증 — sheets 절 없이 sheet 효과를 쓰면 오류', V.validateSchema(cp(EN)).errors.some((e) => /sheets/.test(e.msg)), J(V.validateSchema(cp(EN)).errors));
+  ck('검증 — 잘못된 sheets 절은 validateSchema 오류로', !V.validateSchema({ ...cp(NV), sheets: { every: -1 } }).ok, '');
+  const OT = cp(NV); OT.vars = [{ id: 'x', label: 'x', type: 'int', init: 1 }]; OT.rules = { onTurn: [{ sheet: true }], events: [] };
+  ck('검증 — onTurn에 sheet 효과는 오류 (매 턴 갱신 = 널뛰기)', V.validateSchema(cp(OT)).errors.some((e) => e.path === '$.rules.onTurn[0]' && /매 턴/.test(e.msg)), J(V.validateSchema(cp(OT)).errors));
+});
+
 let p = 0, f = 0;
 for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
 console.log(`\n${p} passed, ${f} failed`);

@@ -259,8 +259,105 @@ function trimCbs(raw, names = {}) {
   return { text: out, blocks, unclosed: depth > 0 };
 }
 
+// ── 상태 ────────────────────────────────────────────────────
+// state.sheets = { slots, prev, last, seen, notes, lastTurn, cut } — 스냅샷에 통째로 실려 리롤·삭제·분기·세이브가 따라온다.
+// meta.sheetQueue = [{ ids|null, why }] (명령·효과) · meta.sheetDue = { ids, why[], explicit, turn } (응답 단계가 세우고 어댑터가 집행)
+
+/** 설정이 있으면 state.sheets를 붙인다(빠진 칸은 채운다). 처음 붙을 때 lastTurn = 지금 턴 — 중간에 켠 채팅이 바로 갱신되지 않게 */
+function ensureSheets(schema, state) {
+  if (!state || !sheetsConfig(schema)) return;
+  const turn = Number.isInteger(state.meta && state.meta.turn) ? state.meta.turn : 0;
+  const sh = isObj(state.sheets) ? state.sheets : (state.sheets = {});
+  for (const k of ['slots', 'prev', 'last', 'seen']) if (!isObj(sh[k])) sh[k] = {};
+  if (!Array.isArray(sh.notes)) sh.notes = [];
+  if (!Number.isInteger(sh.lastTurn)) sh.lastTurn = turn;
+  if (!Number.isInteger(sh.cut)) sh.cut = -1;
+}
+
+// 효과 출처(applySets의 source) → 패널에 보일 이유
+const WHY_LABEL = { event: '이벤트', random: '랜덤 사건', scenario: '막 전환', fight: '교전 승리', choice: '갈림길', check: '판정', action: '액션' };
+function whyOf(source) {
+  const k = String(source ?? '').split(':')[0];
+  return WHY_LABEL[k] || (source ? String(source) : '효과');
+}
+
+function isSheetEffect(rule) {
+  return isObj(rule) && rule.sheet !== undefined;
+}
+
+/** 효과 { sheet } → 갱신 요청 줄. 시트 기능이 꺼진 봇(state.sheets 없음)에선 아무것도 안 한다 */
+function queueSheet(state, rule, source) {
+  if (!state || !state.meta || !isObj(state.sheets)) return;
+  const v = rule.sheet;
+  const ids = v === true ? null : (Array.isArray(v) ? v.filter((id) => typeof id === 'string' && SHEET_ID_RE.test(id)) : []);
+  if (ids !== null && !ids.length) return;
+  (state.meta.sheetQueue = Array.isArray(state.meta.sheetQueue) ? state.meta.sheetQueue : []).push({ ids, why: whyOf(source) });
+}
+
+/** 이번 프롬프트에 실린 시트 — 전송 단계가 적는다 */
+function noteSeen(state, ids, turn) {
+  if (!state || !isObj(state.sheets) || !Array.isArray(ids)) return;
+  for (const id of ids) if (typeof id === 'string' && SHEET_ID_RE.test(id)) state.sheets.seen[id] = turn;
+}
+
+/** 보조가 얹어 보낸 메모 { 이름: 한 줄 } — 허용 이름(이번 턴에 본 시트)만, 60자, 20줄 상한(오래된 것부터 빠진다) */
+function addNotes(state, notes, turn, allowedIds) {
+  if (!state || !isObj(state.sheets) || !isObj(notes)) return;
+  const allow = new Set(Array.isArray(allowedIds) ? allowedIds : []);
+  for (const [id, text] of Object.entries(notes)) {
+    if (!allow.has(id) || typeof text !== 'string') continue;
+    const t = Array.from(oneLine(text)).slice(0, LIMITS.noteChars).join('');
+    if (t) state.sheets.notes.push({ turn, id, text: t });
+  }
+  const over = state.sheets.notes.length - LIMITS.notesMax;
+  if (over > 0) state.sheets.notes.splice(0, over);
+}
+
+/**
+ * 갱신 시점 판정 (응답 단계 8.97). 명령·효과 요청(큐)이 있으면 explicit, N턴·일단락은 자동(minGap 적용).
+ * 대상 = 명시 이름 ∪ (이름 없는 요청·자동이면) 지난 갱신 뒤로 프롬프트에 실린 시트. 대상이 비면 null.
+ * 되감은 턴(meta.sheetRewound)은 판정 없이 깃발만 지운다. 결과는 meta.sheetDue에 두고 큐는 비운다.
+ */
+function resolveDue(schema, state, { moment = false } = {}) {
+  if (!state || !state.meta) return null;
+  const m = state.meta;
+  const queue = Array.isArray(m.sheetQueue) ? m.sheetQueue : [];
+  delete m.sheetQueue;
+  delete m.sheetDue;
+  if (m.sheetRewound) { delete m.sheetRewound; return null; }
+  const cfg = sheetsConfig(schema);
+  const sh = state.sheets;
+  if (!cfg || !isObj(sh)) return null;
+  const T = m.turn;
+  const ids = [];
+  const why = [];
+  const add = (id) => { if (!ids.includes(id)) ids.push(id); };
+  let explicit = false;
+  let wantSeen = false;
+  for (const q of queue) {
+    if (!isObj(q)) continue;
+    explicit = true;
+    if (q.why && !why.includes(q.why)) why.push(q.why);
+    if (Array.isArray(q.ids)) q.ids.forEach(add);
+    else wantSeen = true;
+  }
+  const since = T - (Number.isInteger(sh.lastTurn) ? sh.lastTurn : T);
+  if (cfg.every > 0 && since >= Math.max(cfg.every, cfg.minGap)) { wantSeen = true; why.push(`${cfg.every}턴마다`); }
+  if (cfg.moment && moment && since >= cfg.minGap) { wantSeen = true; why.push('일단락'); }
+  if (wantSeen) {
+    for (const [id, t] of Object.entries(sh.seen || {})) {
+      const lt = isObj(sh.last[id]) && Number.isInteger(sh.last[id].turn) ? sh.last[id].turn : -1;
+      if (Number.isInteger(t) && t > lt) add(id);
+    }
+  }
+  if (!ids.length) return null;
+  m.sheetDue = { ids, why, explicit, turn: T };
+  return m.sheetDue;
+}
+
 module.exports = {
   SHEET_MARKER_RE, SHEET_ID_RE, SLOT_ID_RE, LIMITS, DEFAULT_SLOTS, SHEET_HEAD,
   sheetsConfig, frameFor, keepOnRewind, validateSheets, validateSheetEffect,
   findMarkers, hasSheetMarker, replaceMarkers, stripSheetMarkers, renderDelta, trimCbs,
+  ensureSheets, whyOf, isSheetEffect, queueSheet, noteSeen, addNotes, resolveDue,
 };

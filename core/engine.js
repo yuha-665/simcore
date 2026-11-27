@@ -31,6 +31,7 @@ const cpMod = require('./checkpoint');  // 체크포인트 (v1.11.0) — 되감�
 const frontMod = require('./front');    // 무대 뒤 (v1.12.0) — 유저가 안 봐도 흐르는 진영 시계, 옵트인
 const gaugeMod = require('./gauge');    // 사건 게이지 (v1.14.0) — 랜덤 사건이 작중 시간으로 차는 숨은 게이지로 온다, 옵트인
 const sampleMod = require('./sample');  // 추첨 (v1.18.0) — 후보 풀에서 N개를 중복 없이 목록 변수에, 옵트인
+const sheetMod = require('./sheet');    // 동적 시트 (v1.27.0) — 마크한 시트의 채팅별 '지금 달라진 점' 칸, 옵트인
 
 const DEFAULT_TEXT_MAXLEN = 200;
 const DEFAULT_SYSTEM_GUIDE =
@@ -254,6 +255,7 @@ function reconcileState(schema, state) {
   // 채팅 텍스트가 아니라 여기 사는 게 핵심: 모델을 안 거치므로 숫자가 지어내질 수 없고,
   // 리롤·삭제로 스냅샷이 되감기면 이 줄들도 같이 되감긴다.
   m.lastChanges = m.lastChanges || [];
+  sheetMod.ensureSheets(schema, state); // 동적 시트 (v1.27.0) — meta 뒤에 (처음 붙을 때 lastTurn = 지금 턴)
   return state;
 }
 
@@ -527,6 +529,8 @@ function applySets(schema, state, rules, rng, changeLog, source, overlay = null)
   for (const rule of rules || []) {
     // 체크포인트 (v1.11.0) — 여기선 줄만 세운다. 적용은 단계 끝 flushCheckpoints (같은 목록의 다른 효과가 순서와 무관하게 산다)
     if (cpMod.isCheckpointEffect(rule)) { cpMod.queueOp(state, rule, source); continue; }
+    // 동적 시트 (v1.27.0) { sheet: true | [이름] } — 갱신 요청 줄만 세운다. 판정은 응답 단계 8.97, 집행은 어댑터가 응답 뒤에
+    if (sheetMod.isSheetEffect(rule)) { sheetMod.queueSheet(state, rule, source); continue; }
     // 무대 뒤 개입 (v1.12.0) { front, add } — 시계를 늦추거나 되돌린다. 문턱 판정은 응답 단계 8.55 한 곳에서만
     if (frontMod.isFrontEffect(rule)) {
       const c = frontMod.applyFrontEffect(schema, state.vars, rule, lk(), rng, source);
@@ -1020,8 +1024,10 @@ function flushCheckpoints(schema, state, changeLog) {
 }
 
 // userText (v1.6.0): 이번 전송의 유저 입력 원문 — 전투 안무의 맡김/내 수 판단에만 쓴다 (굴림엔 무관)
-function sendPhase(schema, prevState, { rng, userText = '' } = {}) {
+// seenSheets (v1.27.0): 이번 프롬프트에 실린 시트 이름들 — 어댑터가 마커에서 모아 넘긴다(send 상태에 실려 리롤에도 같다)
+function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } = {}) {
   const state = reconcileState(schema, clone(prevState));
+  if (seenSheets) sheetMod.noteSeen(state, seenSheets, state.meta.turn);
   const changeLog = [];
   const injects = [];
   const consumedActions = [];
@@ -1628,7 +1634,7 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
 }
 
 // ── ② 응답 단계 (afterRequest/output) ────────────────────────
-function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, quests = null, choices = null, dayPassed = false, clock = null } = {}) {
+function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false } = {}) {
   const state = reconcileState(schema, clone(sendState));
   const changeLog = [];
   const firedEvents = [];
@@ -2003,6 +2009,14 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   // 8.95 체크포인트 (v1.11.0) — 이벤트·막 전환·비밀까지 다 끝난 뒤. 막 onEnter의 저장이 그 턴의 전환·진입 효과·열린 비밀까지 담고,
   // 게임오버 이벤트의 되감기가 이번 턴에 벌어진 모든 것을 되돌린다. 안내는 다음 전송에 (통지).
   for (const line of flushCheckpoints(schema, state, changeLog)) state.meta.pendingNotifies.push(line);
+
+  // 8.97 동적 시트 (v1.27.0) — 보조 메모는 이번 턴에 본 시트 것만 받고, 갱신 시점인지 판정한다(되감은 턴은 건너뜀).
+  // 갱신 호출 자체는 어댑터가 응답이 뜬 뒤에 (설계 §10·§13). 시트가 없는 봇은 지울 것만 지운다 (옵트인)
+  if (state.sheets && sheetNotes) {
+    const T = state.meta.turn;
+    sheetMod.addNotes(state, sheetNotes, T, Object.keys(state.sheets.seen || {}).filter((id) => state.sheets.seen[id] === T));
+  }
+  sheetMod.resolveDue(schema, state, { moment: sheetMoment === true });
 
   // 9. 턴 카운터
   state.meta.turn += 1;

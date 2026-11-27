@@ -8,6 +8,7 @@ const frontMod = require('./front'); // 무대 뒤 (v1.12.0) — 예약 이름 f
 const gaugeMod = require('./gauge'); // 사건 게이지 (v1.14.0) — 예약 이름 re_gauge·re_cool·설정·개입 효과 검증
 const sampleMod = require('./sample'); // 추첨 (v1.18.0) — 후보 풀(pools)·추첨 효과 검증
 const mapMod = require('./map'); // 지도 (v1.23.0) — map 절 검증(validateMap)
+const sheetMod = require('./sheet'); // 동적 시트 (v1.27.0) — sheets 절·sheet 효과 검증
 const { parseStart, timeConfig, EXPOSABLE, SKIP_DAY, SKIP_MIN, EPOCH_KEY, TURN_EXPOSED,
   RANDOM_BOUNDS: TIME_RANDOM_BOUNDS } = require('./time');
 
@@ -24,7 +25,7 @@ const KNOWN_KEYS = {
     ['enum', '선택지 배열'], ['maxLength', 'text 글자 상한, 기본 200'], ['maxItems', ''], ['itemMaxLength', 'list 상한'], ['format', '표시 형식 {v}'],
     ['desc', 'AI용 설명 — 보조 계약표에 실림'], ['cmd', '채팅 명령 이름'], ['group', '편집기 묶음'], ['keep', '🔒 보호']],
   derived: [['id', ''], ['label', ''], ['expr', '계산식'], ['format', ''], ['group', ''], ['keep', '🔒']],
-  events: [['id', ''], ['when', '조건식'], ['effects', '[{set,expr} | {list,add,remove,expire} | {sample,into,n,leader?,exclude?,stable?,append?}]'], ['notify', '다음 턴 서술'], ['once', '한 번만'],
+  events: [['id', ''], ['when', '조건식'], ['effects', '[{set,expr} | {list,add,remove,expire} | {sample,into,n,leader?,exclude?,stable?,append?} | {sheet: true | [시트 이름]}]'], ['notify', '다음 턴 서술'], ['once', '한 번만'],
     ['check', '판정 id'], ['choices', '갈림길 선택지'], ['timeout', '갈림길 자동 결정 턴'], ['strict', '갈림길 엄격'], ['liveChoices', '보조 갈림길'],
     ['keep', '🔒']],
   randomEvents: [['id', ''], ['when', '조건식(선택)'], ['effects', ''], ['notify', ''], ['weight', '가중치'], ['cooldown', '재발동 간격 — 턴, 게이지면 일'],
@@ -237,6 +238,7 @@ function validateSchema(schema) {
   // 사건 게이지 예약 이름 (v1.14.0) — re_gauge(0~100)·re_cool(남은 식힘). 조건식이 읽는다(`re_gauge >= 80` 전조 지시문).
   // 엔진이 vars에 직접 쓰는 키라 변수/파생이 같은 이름을 쓰면 오류 — 덮어쓰기 사고를 구조로 막는다 (전투 안무와 같은 규약)
   const gaugeOn = !!gaugeMod.gaugeConfig(schema);
+  const sheetsOn = !!sheetMod.sheetsConfig(schema); // 동적 시트 (v1.27.0) — checkSet의 sheet 분기가 쓴다
   if (gaugeOn) {
     const declared = new Set([...ids, ...derived.map((d) => d && d.id)]);
     for (const rid of gaugeMod.RESERVED) {
@@ -497,6 +499,12 @@ function validateSchema(schema) {
         checkExpr: (src, pp) => checkExpr(src, pp, exprIds, err, { allowRand: true }) });
       return;
     }
+    // 동적 시트 (v1.27.0) { sheet: true | [시트 이름] } — 갱신 요청. 이름은 마커(스키마 밖)에 있을 수 있어 존재는 안 본다
+    if (rule && typeof rule === 'object' && rule.sheet !== undefined) {
+      sheetMod.validateSheetEffect(rule, p, { err, warn });
+      if (!sheetsOn) err(p, 'sheet 효과를 쓰려면 sheets 절(시트 기능)이 켜져 있어야 함 — [시트] 탭에서 켜세요');
+      return;
+    }
     // 체크포인트 (v1.11.0)
     if (rule && typeof rule === 'object' && rule.checkpoint !== undefined) {
       if (!cpMod.CP_OPS.includes(rule.checkpoint)) err(p, `checkpoint는 'save' 또는 'load' (현재: '${rule.checkpoint}')`);
@@ -551,6 +559,7 @@ function validateSchema(schema) {
   const rules = schema.rules || {};
   (rules.onTurn || []).forEach((r, i) => {
     checkSet(r, `$.rules.onTurn[${i}]`);
+    if (r && r.sheet !== undefined) err(`$.rules.onTurn[${i}]`, 'onTurn에서 시트 갱신(sheet)을 걸면 매 턴 갱신이 돈다 — 이벤트·액션·막 진입에 두세요');
     if (r && r.checkpoint === 'load') err(`$.rules.onTurn[${i}]`, 'onTurn에서 되감기(load)를 하면 매 턴 되감겨 이야기가 영영 제자리입니다 — 게임오버 이벤트·선택지에 두세요');
   });
   // 시간 등호 + 래치 없음 — 명시적 진행에서는 하루가 여러 턴이라 `dom == 급여일`이 래치 없이는
@@ -1740,6 +1749,7 @@ function validateSchema(schema) {
   }
 
   // ── map (지도 v1.23.0 — 옵트인) — 검증은 map.validateMap (규격서가 이 함수 소스를 통째로 실어 크기 상한이 있다 — 추첨 풀과 같은 길) ──
+  sheetMod.validateSheets(schema, { err, warn }); // 동적 시트 (v1.27.0)
   mapMod.validateMap(schema, { vars, exprIds: new Set([...allIds, ...exposedNames]), allIds, err, warn, checkExpr });
 
   // ── liveChoices (보조가 쓰는 갈림길 v1.8.0 — 옵트인. 라벨은 보조가 즉석에서, 결과는 태그가 정한다 — docs/design-갈림길-확장.md) ──

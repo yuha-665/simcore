@@ -1648,10 +1648,107 @@ function trimCbs(raw, names = {}) {
   return { text: out, blocks, unclosed: depth > 0 };
 }
 
+// ── 상태 ────────────────────────────────────────────────────
+// state.sheets = { slots, prev, last, seen, notes, lastTurn, cut } — 스냅샷에 통째로 실려 리롤·삭제·분기·세이브가 따라온다.
+// meta.sheetQueue = [{ ids|null, why }] (명령·효과) · meta.sheetDue = { ids, why[], explicit, turn } (응답 단계가 세우고 어댑터가 집행)
+
+/** 설정이 있으면 state.sheets를 붙인다(빠진 칸은 채운다). 처음 붙을 때 lastTurn = 지금 턴 — 중간에 켠 채팅이 바로 갱신되지 않게 */
+function ensureSheets(schema, state) {
+  if (!state || !sheetsConfig(schema)) return;
+  const turn = Number.isInteger(state.meta && state.meta.turn) ? state.meta.turn : 0;
+  const sh = isObj(state.sheets) ? state.sheets : (state.sheets = {});
+  for (const k of ['slots', 'prev', 'last', 'seen']) if (!isObj(sh[k])) sh[k] = {};
+  if (!Array.isArray(sh.notes)) sh.notes = [];
+  if (!Number.isInteger(sh.lastTurn)) sh.lastTurn = turn;
+  if (!Number.isInteger(sh.cut)) sh.cut = -1;
+}
+
+// 효과 출처(applySets의 source) → 패널에 보일 이유
+const WHY_LABEL = { event: '이벤트', random: '랜덤 사건', scenario: '막 전환', fight: '교전 승리', choice: '갈림길', check: '판정', action: '액션' };
+function whyOf(source) {
+  const k = String(source ?? '').split(':')[0];
+  return WHY_LABEL[k] || (source ? String(source) : '효과');
+}
+
+function isSheetEffect(rule) {
+  return isObj(rule) && rule.sheet !== undefined;
+}
+
+/** 효과 { sheet } → 갱신 요청 줄. 시트 기능이 꺼진 봇(state.sheets 없음)에선 아무것도 안 한다 */
+function queueSheet(state, rule, source) {
+  if (!state || !state.meta || !isObj(state.sheets)) return;
+  const v = rule.sheet;
+  const ids = v === true ? null : (Array.isArray(v) ? v.filter((id) => typeof id === 'string' && SHEET_ID_RE.test(id)) : []);
+  if (ids !== null && !ids.length) return;
+  (state.meta.sheetQueue = Array.isArray(state.meta.sheetQueue) ? state.meta.sheetQueue : []).push({ ids, why: whyOf(source) });
+}
+
+/** 이번 프롬프트에 실린 시트 — 전송 단계가 적는다 */
+function noteSeen(state, ids, turn) {
+  if (!state || !isObj(state.sheets) || !Array.isArray(ids)) return;
+  for (const id of ids) if (typeof id === 'string' && SHEET_ID_RE.test(id)) state.sheets.seen[id] = turn;
+}
+
+/** 보조가 얹어 보낸 메모 { 이름: 한 줄 } — 허용 이름(이번 턴에 본 시트)만, 60자, 20줄 상한(오래된 것부터 빠진다) */
+function addNotes(state, notes, turn, allowedIds) {
+  if (!state || !isObj(state.sheets) || !isObj(notes)) return;
+  const allow = new Set(Array.isArray(allowedIds) ? allowedIds : []);
+  for (const [id, text] of Object.entries(notes)) {
+    if (!allow.has(id) || typeof text !== 'string') continue;
+    const t = Array.from(oneLine(text)).slice(0, LIMITS.noteChars).join('');
+    if (t) state.sheets.notes.push({ turn, id, text: t });
+  }
+  const over = state.sheets.notes.length - LIMITS.notesMax;
+  if (over > 0) state.sheets.notes.splice(0, over);
+}
+
+/**
+ * 갱신 시점 판정 (응답 단계 8.97). 명령·효과 요청(큐)이 있으면 explicit, N턴·일단락은 자동(minGap 적용).
+ * 대상 = 명시 이름 ∪ (이름 없는 요청·자동이면) 지난 갱신 뒤로 프롬프트에 실린 시트. 대상이 비면 null.
+ * 되감은 턴(meta.sheetRewound)은 판정 없이 깃발만 지운다. 결과는 meta.sheetDue에 두고 큐는 비운다.
+ */
+function resolveDue(schema, state, { moment = false } = {}) {
+  if (!state || !state.meta) return null;
+  const m = state.meta;
+  const queue = Array.isArray(m.sheetQueue) ? m.sheetQueue : [];
+  delete m.sheetQueue;
+  delete m.sheetDue;
+  if (m.sheetRewound) { delete m.sheetRewound; return null; }
+  const cfg = sheetsConfig(schema);
+  const sh = state.sheets;
+  if (!cfg || !isObj(sh)) return null;
+  const T = m.turn;
+  const ids = [];
+  const why = [];
+  const add = (id) => { if (!ids.includes(id)) ids.push(id); };
+  let explicit = false;
+  let wantSeen = false;
+  for (const q of queue) {
+    if (!isObj(q)) continue;
+    explicit = true;
+    if (q.why && !why.includes(q.why)) why.push(q.why);
+    if (Array.isArray(q.ids)) q.ids.forEach(add);
+    else wantSeen = true;
+  }
+  const since = T - (Number.isInteger(sh.lastTurn) ? sh.lastTurn : T);
+  if (cfg.every > 0 && since >= Math.max(cfg.every, cfg.minGap)) { wantSeen = true; why.push(`${cfg.every}턴마다`); }
+  if (cfg.moment && moment && since >= cfg.minGap) { wantSeen = true; why.push('일단락'); }
+  if (wantSeen) {
+    for (const [id, t] of Object.entries(sh.seen || {})) {
+      const lt = isObj(sh.last[id]) && Number.isInteger(sh.last[id].turn) ? sh.last[id].turn : -1;
+      if (Number.isInteger(t) && t > lt) add(id);
+    }
+  }
+  if (!ids.length) return null;
+  m.sheetDue = { ids, why, explicit, turn: T };
+  return m.sheetDue;
+}
+
 module.exports = {
   SHEET_MARKER_RE, SHEET_ID_RE, SLOT_ID_RE, LIMITS, DEFAULT_SLOTS, SHEET_HEAD,
   sheetsConfig, frameFor, keepOnRewind, validateSheets, validateSheetEffect,
   findMarkers, hasSheetMarker, replaceMarkers, stripSheetMarkers, renderDelta, trimCbs,
+  ensureSheets, whyOf, isSheetEffect, queueSheet, noteSeen, addNotes, resolveDue,
 };
 
 });
@@ -1667,6 +1764,7 @@ const frontMod = require('./front'); // 무대 뒤 (v1.12.0) — 예약 이름 f
 const gaugeMod = require('./gauge'); // 사건 게이지 (v1.14.0) — 예약 이름 re_gauge·re_cool·설정·개입 효과 검증
 const sampleMod = require('./sample'); // 추첨 (v1.18.0) — 후보 풀(pools)·추첨 효과 검증
 const mapMod = require('./map'); // 지도 (v1.23.0) — map 절 검증(validateMap)
+const sheetMod = require('./sheet'); // 동적 시트 (v1.27.0) — sheets 절·sheet 효과 검증
 const { parseStart, timeConfig, EXPOSABLE, SKIP_DAY, SKIP_MIN, EPOCH_KEY, TURN_EXPOSED,
   RANDOM_BOUNDS: TIME_RANDOM_BOUNDS } = require('./time');
 
@@ -1683,7 +1781,7 @@ const KNOWN_KEYS = {
     ['enum', '선택지 배열'], ['maxLength', 'text 글자 상한, 기본 200'], ['maxItems', ''], ['itemMaxLength', 'list 상한'], ['format', '표시 형식 {v}'],
     ['desc', 'AI용 설명 — 보조 계약표에 실림'], ['cmd', '채팅 명령 이름'], ['group', '편집기 묶음'], ['keep', '🔒 보호']],
   derived: [['id', ''], ['label', ''], ['expr', '계산식'], ['format', ''], ['group', ''], ['keep', '🔒']],
-  events: [['id', ''], ['when', '조건식'], ['effects', '[{set,expr} | {list,add,remove,expire} | {sample,into,n,leader?,exclude?,stable?,append?}]'], ['notify', '다음 턴 서술'], ['once', '한 번만'],
+  events: [['id', ''], ['when', '조건식'], ['effects', '[{set,expr} | {list,add,remove,expire} | {sample,into,n,leader?,exclude?,stable?,append?} | {sheet: true | [시트 이름]}]'], ['notify', '다음 턴 서술'], ['once', '한 번만'],
     ['check', '판정 id'], ['choices', '갈림길 선택지'], ['timeout', '갈림길 자동 결정 턴'], ['strict', '갈림길 엄격'], ['liveChoices', '보조 갈림길'],
     ['keep', '🔒']],
   randomEvents: [['id', ''], ['when', '조건식(선택)'], ['effects', ''], ['notify', ''], ['weight', '가중치'], ['cooldown', '재발동 간격 — 턴, 게이지면 일'],
@@ -1896,6 +1994,7 @@ function validateSchema(schema) {
   // 사건 게이지 예약 이름 (v1.14.0) — re_gauge(0~100)·re_cool(남은 식힘). 조건식이 읽는다(`re_gauge >= 80` 전조 지시문).
   // 엔진이 vars에 직접 쓰는 키라 변수/파생이 같은 이름을 쓰면 오류 — 덮어쓰기 사고를 구조로 막는다 (전투 안무와 같은 규약)
   const gaugeOn = !!gaugeMod.gaugeConfig(schema);
+  const sheetsOn = !!sheetMod.sheetsConfig(schema); // 동적 시트 (v1.27.0) — checkSet의 sheet 분기가 쓴다
   if (gaugeOn) {
     const declared = new Set([...ids, ...derived.map((d) => d && d.id)]);
     for (const rid of gaugeMod.RESERVED) {
@@ -2156,6 +2255,12 @@ function validateSchema(schema) {
         checkExpr: (src, pp) => checkExpr(src, pp, exprIds, err, { allowRand: true }) });
       return;
     }
+    // 동적 시트 (v1.27.0) { sheet: true | [시트 이름] } — 갱신 요청. 이름은 마커(스키마 밖)에 있을 수 있어 존재는 안 본다
+    if (rule && typeof rule === 'object' && rule.sheet !== undefined) {
+      sheetMod.validateSheetEffect(rule, p, { err, warn });
+      if (!sheetsOn) err(p, 'sheet 효과를 쓰려면 sheets 절(시트 기능)이 켜져 있어야 함 — [시트] 탭에서 켜세요');
+      return;
+    }
     // 체크포인트 (v1.11.0)
     if (rule && typeof rule === 'object' && rule.checkpoint !== undefined) {
       if (!cpMod.CP_OPS.includes(rule.checkpoint)) err(p, `checkpoint는 'save' 또는 'load' (현재: '${rule.checkpoint}')`);
@@ -2210,6 +2315,7 @@ function validateSchema(schema) {
   const rules = schema.rules || {};
   (rules.onTurn || []).forEach((r, i) => {
     checkSet(r, `$.rules.onTurn[${i}]`);
+    if (r && r.sheet !== undefined) err(`$.rules.onTurn[${i}]`, 'onTurn에서 시트 갱신(sheet)을 걸면 매 턴 갱신이 돈다 — 이벤트·액션·막 진입에 두세요');
     if (r && r.checkpoint === 'load') err(`$.rules.onTurn[${i}]`, 'onTurn에서 되감기(load)를 하면 매 턴 되감겨 이야기가 영영 제자리입니다 — 게임오버 이벤트·선택지에 두세요');
   });
   // 시간 등호 + 래치 없음 — 명시적 진행에서는 하루가 여러 턴이라 `dom == 급여일`이 래치 없이는
@@ -3399,6 +3505,7 @@ function validateSchema(schema) {
   }
 
   // ── map (지도 v1.23.0 — 옵트인) — 검증은 map.validateMap (규격서가 이 함수 소스를 통째로 실어 크기 상한이 있다 — 추첨 풀과 같은 길) ──
+  sheetMod.validateSheets(schema, { err, warn }); // 동적 시트 (v1.27.0)
   mapMod.validateMap(schema, { vars, exprIds: new Set([...allIds, ...exposedNames]), allIds, err, warn, checkExpr });
 
   // ── liveChoices (보조가 쓰는 갈림길 v1.8.0 — 옵트인. 라벨은 보조가 즉석에서, 결과는 태그가 정한다 — docs/design-갈림길-확장.md) ──
@@ -11185,6 +11292,7 @@ const cpMod = require('./checkpoint');  // 체크포인트 (v1.11.0) — 되감�
 const frontMod = require('./front');    // 무대 뒤 (v1.12.0) — 유저가 안 봐도 흐르는 진영 시계, 옵트인
 const gaugeMod = require('./gauge');    // 사건 게이지 (v1.14.0) — 랜덤 사건이 작중 시간으로 차는 숨은 게이지로 온다, 옵트인
 const sampleMod = require('./sample');  // 추첨 (v1.18.0) — 후보 풀에서 N개를 중복 없이 목록 변수에, 옵트인
+const sheetMod = require('./sheet');    // 동적 시트 (v1.27.0) — 마크한 시트의 채팅별 '지금 달라진 점' 칸, 옵트인
 
 const DEFAULT_TEXT_MAXLEN = 200;
 const DEFAULT_SYSTEM_GUIDE =
@@ -11408,6 +11516,7 @@ function reconcileState(schema, state) {
   // 채팅 텍스트가 아니라 여기 사는 게 핵심: 모델을 안 거치므로 숫자가 지어내질 수 없고,
   // 리롤·삭제로 스냅샷이 되감기면 이 줄들도 같이 되감긴다.
   m.lastChanges = m.lastChanges || [];
+  sheetMod.ensureSheets(schema, state); // 동적 시트 (v1.27.0) — meta 뒤에 (처음 붙을 때 lastTurn = 지금 턴)
   return state;
 }
 
@@ -11681,6 +11790,8 @@ function applySets(schema, state, rules, rng, changeLog, source, overlay = null)
   for (const rule of rules || []) {
     // 체크포인트 (v1.11.0) — 여기선 줄만 세운다. 적용은 단계 끝 flushCheckpoints (같은 목록의 다른 효과가 순서와 무관하게 산다)
     if (cpMod.isCheckpointEffect(rule)) { cpMod.queueOp(state, rule, source); continue; }
+    // 동적 시트 (v1.27.0) { sheet: true | [이름] } — 갱신 요청 줄만 세운다. 판정은 응답 단계 8.97, 집행은 어댑터가 응답 뒤에
+    if (sheetMod.isSheetEffect(rule)) { sheetMod.queueSheet(state, rule, source); continue; }
     // 무대 뒤 개입 (v1.12.0) { front, add } — 시계를 늦추거나 되돌린다. 문턱 판정은 응답 단계 8.55 한 곳에서만
     if (frontMod.isFrontEffect(rule)) {
       const c = frontMod.applyFrontEffect(schema, state.vars, rule, lk(), rng, source);
@@ -12174,8 +12285,10 @@ function flushCheckpoints(schema, state, changeLog) {
 }
 
 // userText (v1.6.0): 이번 전송의 유저 입력 원문 — 전투 안무의 맡김/내 수 판단에만 쓴다 (굴림엔 무관)
-function sendPhase(schema, prevState, { rng, userText = '' } = {}) {
+// seenSheets (v1.27.0): 이번 프롬프트에 실린 시트 이름들 — 어댑터가 마커에서 모아 넘긴다(send 상태에 실려 리롤에도 같다)
+function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } = {}) {
   const state = reconcileState(schema, clone(prevState));
+  if (seenSheets) sheetMod.noteSeen(state, seenSheets, state.meta.turn);
   const changeLog = [];
   const injects = [];
   const consumedActions = [];
@@ -12782,7 +12895,7 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
 }
 
 // ── ② 응답 단계 (afterRequest/output) ────────────────────────
-function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, quests = null, choices = null, dayPassed = false, clock = null } = {}) {
+function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false } = {}) {
   const state = reconcileState(schema, clone(sendState));
   const changeLog = [];
   const firedEvents = [];
@@ -13157,6 +13270,14 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   // 8.95 체크포인트 (v1.11.0) — 이벤트·막 전환·비밀까지 다 끝난 뒤. 막 onEnter의 저장이 그 턴의 전환·진입 효과·열린 비밀까지 담고,
   // 게임오버 이벤트의 되감기가 이번 턴에 벌어진 모든 것을 되돌린다. 안내는 다음 전송에 (통지).
   for (const line of flushCheckpoints(schema, state, changeLog)) state.meta.pendingNotifies.push(line);
+
+  // 8.97 동적 시트 (v1.27.0) — 보조 메모는 이번 턴에 본 시트 것만 받고, 갱신 시점인지 판정한다(되감은 턴은 건너뜀).
+  // 갱신 호출 자체는 어댑터가 응답이 뜬 뒤에 (설계 §10·§13). 시트가 없는 봇은 지울 것만 지운다 (옵트인)
+  if (state.sheets && sheetNotes) {
+    const T = state.meta.turn;
+    sheetMod.addNotes(state, sheetNotes, T, Object.keys(state.sheets.seen || {}).filter((id) => state.sheets.seen[id] === T));
+  }
+  sheetMod.resolveDue(schema, state, { moment: sheetMoment === true });
 
   // 9. 턴 카운터
   state.meta.turn += 1;

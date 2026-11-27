@@ -2,6 +2,7 @@ const __P = (...p) => require('path').resolve(__dirname, ...p);
 // v1.27.0 동적 시트 — 어댑터 배선 (가짜 리수 위에서 실제로 굴린다, test-auxbleed의 boot()와 같은 결)
 //  ① 끼우기 — beforeRequest가 마커를 이 채팅의 칸으로 바꾸고(model), 남의 요청에선 떼기만 한다 (작업 6)
 //  ② 원본·명령 — 원본 네 곳, db는 전송 때만, 페르소나 사본, /시트 깃발, 리수 데이터 쓰기 0 핀 (작업 6)
+//  ④ 패널 시트 카드 — 칸·갱신·버튼·상태줄·이스케이프·사본 없는 페르소나 시트·버튼 CSS (작업 8)
 //  ③ 뒤에서 갱신 — 응답을 안 붙잡음, 다음 전송이 기다림, 늦음·리롤·전환 버림, 실패·차단·aux off·원본 없음·정제·비밀 (작업 7)
 const fs = require('fs');
 const src = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8');
@@ -290,6 +291,58 @@ const PROMPT = () => [
     ck('★ 비밀이 켜진 봇 — 갱신 프롬프트에 안 열린 단계 글이 없다', b.world.llmCalls.length === 1 && !sent.includes('몰락한 백작가의 막내'), String(b.world.llmCalls.length));
     ck('갱신 프롬프트에 심코어 마커가 없다', !/⟦simcore|⟦시트:/.test(sent), '');
     if (global.__unload) global.__unload();
+  }
+
+  // ═══════════════ ④ 패널 시트 카드 (작업 8) ═══════════════
+  {
+    const b = await boot();
+    ck('배수구 sheetPanelHtml·sheetUndo가 있다', typeof b.drain.sheetPanelHtml === 'function' && typeof b.drain.sheetUndo === 'function', Object.keys(b.drain || {}).join(','));
+    await b.drain.current();
+    const state = { sheets: { slots: { 세라: { 관계: '경계 → 빚을 졌다고 여김' } }, prev: { 세라: { 관계: null } }, last: { 세라: { turn: 3, outIndex: 7, why: '명령' } }, seen: { 세라: 3, 유령: 2 }, notes: [], lastTurn: 3, cut: -1 } };
+    const sources = { 세라: [{ where: 'desc', label: '카드 설명', raw: 'x' }, { where: 'lore', label: '세라 보충', raw: 'y' }] };
+    const h1 = b.drain.sheetPanelHtml({ state, sources, status: { state: 'idle' }, busy: false });
+    ck('★ 카드 — 시트 이름·어디서·마지막 갱신·칸', h1.includes('🪪 세라') && h1.includes('카드 설명') && /로어북 (&#39;|&#x27;|')세라 보충(&#39;|&#x27;|')/.test(h1) && h1.includes('3턴 · 명령') && h1.includes('경계 → 빚을 졌다고 여김'), h1);
+    const runOn = /data-act="sheet-run" data-sheet="세라">/.test(h1), undoOn = /data-act="sheet-undo" data-sheet="세라">/.test(h1);
+    ck('★ 원본이 있으면 [지금 갱신]·prev가 있으면 [↩] 눌린다', runOn && undoOn, '');
+    ck('★ 원본 없는 시트(유령)는 ⚠ + [지금 갱신] 잠김', h1.includes('🪪 유령') && h1.includes('원본을 못 찾음') && /data-act="sheet-run" data-sheet="유령" disabled/.test(h1), '');
+    const h2 = b.drain.sheetPanelHtml({ state, sources, status: { state: 'idle' }, busy: true });
+    ck('★ 턴·갱신 진행 중엔 버튼·칸이 잠기고 안내가 뜬다', /data-act="sheet-run" data-sheet="세라" disabled/.test(h2) && /<textarea[^>]* disabled>/.test(h2) && h2.includes('턴이 진행 중이에요'), '');
+    const h3 = b.drain.sheetPanelHtml({ state, sources, status: { state: 'done', ids: ['세라'], changed: [{ id: '세라', slot: '관계', from: '', to: '경계 → 빚을 졌다고 여김' }], dropped: ['세라.기타'], trimmed: ['세라.몸'], missing: [] } });
+    ck('★ 갱신 직후 바뀐 칸은 이전 → 이후, 손질·버림 건수', h3.includes('관계: (없음) → 경계 → 빚을 졌다고 여김') && h3.includes('✂ 손질 1건') && h3.includes('⛔ 버림 1건'), h3);
+    const kinds = ['fail', 'late', 'skip'].map((st) => b.drain.sheetPanelHtml({ state, sources, status: { state: st, msg: `상태 ${st}` } }));
+    ck('★ 실패·늦음·건너뜀 상태줄', kinds.every((h, i) => h.includes(`상태 ${['fail', 'late', 'skip'][i]}`) && h.includes(`sc-sheet-status ${['fail', 'late', 'skip'][i]}`)), '');
+    const evil = { sheets: { ...state.sheets, slots: { 세라: { 관계: '<script>alert(1)</script>' } } } };
+    const h4 = b.drain.sheetPanelHtml({ state: evil, sources, status: { state: 'idle' } });
+    ck('★ 칸 글은 이스케이프된다', !h4.includes('<script>') && h4.includes('&lt;script&gt;'), '');
+    ck('찾은 시트가 없으면 마커 안내', b.drain.sheetPanelHtml({ state: { sheets: { slots: {}, seen: {} } }, sources: {}, status: { state: 'idle' } }).includes('⟦시트:이름⟧'), '');
+    if (global.__unload) global.__unload();
+  }
+  {
+    // 검토 초점 5 — 사본 없는 페르소나 시트의 [지금 갱신]: db를 안 부르고 그 시트만 건너뛴다
+    const b = await boot({ llm: { result: '{"sheets":{}}', delay: 0 } });
+    await b.drain.setSlotNow('레온', '관계', '서툰 영주');
+    await b.drain.sheetRunNow('레온');
+    const st = b.drain.status();
+    ck('★ 사본 없는 페르소나 시트 — getDatabase 0번, 건너뜀 + "한 번 보낸 뒤에"', b.dbCalls.length === 0 && st.state === 'skip' && /한 번 보낸 뒤에/.test(st.msg) && b.world.llmCalls.length === 0, J({ st, db: b.dbCalls.length }));
+    // 사본이 생긴 뒤(한 번 보냄 — 응답까지 끝나 턴이 닫힘)에는 버튼 갱신이 돈다 — 여전히 db는 전송 때만
+    await turn(b, '안녕', '응답');
+    const nDb = b.dbCalls.length;
+    b.world.llm.result = '{"sheets":{"레온":{"마음":"버티기로 했다"}}}';
+    await b.drain.sheetRunNow('레온');
+    const cur = await b.drain.current();
+    ck('★ 사본이 생긴 뒤 버튼 갱신 — 칸 반영, 이 길에서 db 0번', cur?.sheets?.slots?.레온?.마음 === '버티기로 했다' && b.dbCalls.length === nDb, J({ s: cur && cur.sheets && cur.sheets.slots, st: b.drain.status() }));
+    ck('버튼 갱신의 이유는 "손으로"', cur?.sheets?.last?.레온?.why === '손으로', J(cur && cur.sheets && cur.sheets.last));
+    const undo = await b.drain.sheetUndo('레온');
+    const cur2 = await b.drain.current();
+    ck('★ ↩ 되돌리기 — 마지막 갱신 전 칸으로', undo === true && cur2.sheets.slots.레온.마음 === undefined && cur2.sheets.slots.레온.관계 === '서툰 영주', J(cur2.sheets.slots));
+    if (global.__unload) global.__unload();
+  }
+  {
+    // 금지 #16 — 시트 카드 버튼은 줄지 않는다 (글자만 접는다)
+    ck('★ 시트 카드 버튼은 flex:0 0 auto', src.includes('#sc-root .sc-sheet-btn { flex:0 0 auto; }'), '');
+    ck('시트 카드 글은 접힌다 (overflow-wrap)', /#sc-root \.sc-sheet-name \{[^}]*overflow-wrap:anywhere/.test(src), '');
+    ck('★ 현황 페이지에 카드 자리(#sc-sheets-card, 기본 숨김)', src.includes('<section class="sc-card" id="sc-sheets-card" style="display:none">') && src.includes('id="sc-sheets"'), '');
+    ck('renderPanel이 시트 카드를 그린다', /renderSheetsCard\(\)\.catch/.test(src), '');
   }
 
   } catch (e) { ck('예외 없이 끝까지 돈다', false, e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : String(e)); }

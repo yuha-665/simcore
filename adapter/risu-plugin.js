@@ -5713,13 +5713,107 @@
     return sheetStart({ manual: true, ids: [id], sess: session, key: charKey });
   }
 
+  // ── 패널 시트 카드 (설계 §14) — 칸 보기·손으로 고치기·↩ 되돌리기·[지금 갱신]. db는 안 부른다(페르소나는 사본) ──
+  /** 카드 본문 HTML (순수 — 배수구로 테스트). cfg가 없으면 '' */
+  function sheetPanelHtml({ cfg = sheetMod.sheetsConfig(schema), state = session?.current, sources = {}, status = lastSheet, busy = false } = {}) {
+    if (!cfg) return '';
+    const sh = state?.sheets || {};
+    const esc = escapeText;
+    const WHERE = { desc: '카드 설명', lore: '로어북', chatlore: '채팅 로어북', persona: '페르소나' };
+    const ids = [...new Set([...Object.keys(sources), ...Object.keys(sh.slots || {}), ...Object.keys(sh.seen || {})])];
+    const out = [];
+    if (busy) out.push(`<div class="sc-sheet-status late">${esc(TURN_BUSY_MSG)}</div>`);
+    if (status && status.state && status.state !== 'idle') {
+      const head = { running: '⏳ ', done: '✓ 갱신했어요', fail: '⚠ ', late: '⚠ ', skip: 'ℹ ' }[status.state] || '';
+      const extra = [];
+      if (status.trimmed?.length) extra.push(`✂ 손질 ${status.trimmed.length}건`);
+      if (status.dropped?.length) extra.push(`⛔ 버림 ${status.dropped.length}건`);
+      if (status.missing?.length) extra.push(`원본 못 읽음: ${status.missing.join(', ')}`);
+      out.push(`<div class="sc-sheet-status ${esc(status.state)}">${esc(head + (status.msg || ''))}${extra.length ? ' · ' + esc(extra.join(' · ')) : ''}</div>`);
+    }
+    if (!ids.length) {
+      out.push('<p class="muted">아직 찾은 시트가 없어요 — 시트 본문 끝에 <code>⟦시트:이름⟧</code> 한 줄을 붙이세요 (편집기 [시트] 탭에서 복사).</p>');
+      return out.join('');
+    }
+    for (const id of ids) {
+      const src = sources[id] || [];
+      const where = src.length
+        ? src.map((x) => (WHERE[x.where] || x.where) + ((x.where === 'lore' || x.where === 'chatlore') ? ` '${x.label}'` : '')).join(' · ')
+        : '⚠ 원본을 못 찾음 — 페르소나 시트면 이 채팅에서 한 번 보낸 뒤에 보여요';
+      const frame = sheetMod.frameFor(cfg, id);
+      const slots = sh.slots?.[id] || {};
+      const last = sh.last?.[id];
+      const recent = status?.state === 'done' && Array.isArray(status.changed) ? status.changed.filter((c) => c.id === id) : [];
+      const dis = (x) => (x ? ' disabled' : '');
+      out.push(`<div class="sc-sheet">`
+        + `<div class="sc-sheet-head"><span class="sc-sheet-name">🪪 ${esc(id)}</span>`
+        + `<button type="button" class="sc-sheet-btn" data-act="sheet-undo" data-sheet="${esc(id)}"${dis(busy || !sh.prev?.[id])}>↩ 되돌리기</button>`
+        + `<button type="button" class="sc-sheet-btn" data-act="sheet-run" data-sheet="${esc(id)}"${dis(busy || !src.length)}>지금 갱신</button></div>`
+        + `<div class="sc-sheet-meta">${esc(where)} · ${esc(last ? `${last.turn}턴 · ${last.why || '-'}` : '아직 갱신 전')}</div>`
+        + (recent.length ? `<div class="sc-sheet-diff">${recent.map((c) => esc(`${c.slot}: ${c.from || '(없음)'} → ${c.to || '(비움)'}`)).join('<br>')}</div>` : '')
+        + frame.map((s) => `<label class="sc-sheet-slot"><span>${esc(s.id)}</span><textarea rows="2" maxlength="${s.max}" data-sheet="${esc(id)}" data-slot="${esc(s.id)}"${dis(busy)}>${esc(slots[s.id] || '')}</textarea></label>`).join('')
+        + '</div>');
+    }
+    return out.join('');
+  }
+
+  let sheetCardSeq = 0;
+  let sheetWired = false;
+  /** 현황 카드 그리기 — renderPanel이 부른다. 원본 목록은 카드·채팅을 읽고 페르소나는 사본만 */
+  async function renderSheetsCard() {
+    const card = document.getElementById('sc-sheets-card');
+    const body = document.getElementById('sc-sheets');
+    if (!card || !body) return;
+    const cfg = session && sheetMod.sheetsConfig(schema);
+    if (!cfg) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    const seq = ++sheetCardSeq;
+    let sources = {};
+    try {
+      const char = await Risuai.getCharacter();
+      const chat = await Risuai.getChatFromIndex(await Risuai.getCurrentCharacterIndex(), await Risuai.getCurrentChatIndex());
+      sources = collectSheetSources(char, chat, await sheetPersonaCopy());
+    } catch { /* 못 읽으면 칸만 */ }
+    if (seq !== sheetCardSeq) return;   // 더 새 그리기가 있다
+    body.innerHTML = sheetPanelHtml({ cfg, state: session?.current, sources, status: lastSheet, busy: turnBusy || !!sheetRun });
+    const badge = document.getElementById('sc-sheets-badge');
+    if (badge) badge.textContent = `${Object.keys(sources).length}장`;
+    if (sheetWired) return;
+    sheetWired = true;
+    body.addEventListener('click', async (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest('button[data-act]') : null;
+      if (!btn || btn.disabled) return;
+      const id = btn.getAttribute('data-sheet');
+      btn.disabled = true;
+      if (btn.getAttribute('data-act') === 'sheet-run') await sheetRunNow(id);
+      else if (btn.getAttribute('data-act') === 'sheet-undo') await sheetUndo(id);
+      renderPanel();
+    });
+    body.addEventListener('change', async (ev) => {
+      const ta = ev.target;
+      if (!ta || ta.tagName !== 'TEXTAREA' || !ta.getAttribute('data-sheet')) return;
+      const ok = await sheetSetSlot(ta.getAttribute('data-sheet'), ta.getAttribute('data-slot'), ta.value);
+      if (!ok && turnBusy) sheetStatus({ state: 'late', msg: TURN_BUSY_MSG });
+      renderPanel();
+    });
+  }
+
+  /** ↩ 마지막 갱신 되돌리기 (한 단계) — 턴 진행 중엔 안 받는다 */
+  async function sheetUndo(id) {
+    await loadForCurrentChar();
+    if (!session?.current || turnBusy) return false;
+    const ok = sheetMod.undoLast(session.current, id);
+    if (ok) await persistCurrent();
+    return ok;
+  }
+
   // 테스트·디버그 배수구 (__simcoreDrainTurn 선례)
   try {
     globalThis.__simcoreSheet = {
       collectSheetSources, sheetPersonaCopy, forgetPersonaMem: () => { sheetPersonaMem = null; },
       setSlotNow: sheetSetSlot,
       armNow: async (id) => { await loadForCurrentChar(); const r = session ? session.toggle(id) : null; await persistCurrent(); return r; },
-      runSheetUpdate, waitSheetRun, sheetRunNow, status: () => lastSheet, setWaitMs: (ms) => { sheetWaitMs = ms; },
+      runSheetUpdate, waitSheetRun, sheetRunNow, status: () => lastSheet, setWaitMs: (ms) => { sheetWaitMs = ms; }, sheetPanelHtml, sheetUndo,
       current: async () => { await loadForCurrentChar(); return session ? session.current : null; },
     };
   } catch { /* 전역이 막힌 환경 */ }
@@ -9374,6 +9468,19 @@
         line-height:1.35; letter-spacing:-.015em; }
       #sc-root .sc-card-desc { margin:4px 0 0; color:var(--sc-muted); font-size:13px; line-height:1.55; }
       #sc-root .sc-card-body { min-width:0; }
+      /* 동적 시트 카드 (v1.27.0) — 글은 접고 버튼은 안 줄인다 (금지 #16: 잘라 내는 상자 안 버튼이 사라지지 않게) */
+      #sc-root .sc-sheet { padding:8px 0; border-top:1px solid var(--sc-line); }
+      #sc-root .sc-sheet:first-of-type { border-top:0; }
+      #sc-root .sc-sheet-head { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+      #sc-root .sc-sheet-name { flex:1 1 auto; min-width:0; font-weight:600; overflow-wrap:anywhere; }
+      #sc-root .sc-sheet-btn { flex:0 0 auto; }
+      #sc-root .sc-sheet-meta, #sc-root .sc-sheet-diff { font-size:.85em; color:var(--sc-muted); overflow-wrap:anywhere; }
+      #sc-root .sc-sheet-slot { display:flex; gap:6px; align-items:flex-start; margin-top:4px; }
+      #sc-root .sc-sheet-slot > span { flex:0 0 5.5em; }
+      #sc-root .sc-sheet-slot > textarea { flex:1 1 auto; min-width:0; resize:vertical; }
+      #sc-root .sc-sheet-status { font-size:.85em; margin-bottom:6px; overflow-wrap:anywhere; }
+      #sc-root .sc-sheet-status.fail, #sc-root .sc-sheet-status.late { color:var(--sc-warning); }
+      #sc-root .sc-sheet-status.done { color:var(--sc-success); }
       #sc-root .sc-card-actions { display:flex; gap:7px; flex-wrap:wrap; align-items:center; margin-top:11px; }
       #sc-root .sc-card-badge { display:inline-flex; width:fit-content; padding:2px 7px;
         border:1px solid var(--sc-line-strong); border-radius:2px; color:var(--sc-muted);
@@ -9626,6 +9733,16 @@
                 <span class="sc-card-badge">수동 보정</span>
               </div>
               <div id="sc-vars" class="sc-card-body sc-table-wrap muted">스키마 로드 후 표시</div>
+            </section>
+            <section class="sc-card" id="sc-sheets-card" style="display:none">
+              <div class="sc-card-head">
+                <div>
+                  <h3 class="sc-card-title">🪪 시트</h3>
+                  <p class="sc-card-desc">마크한 시트마다 이 채팅의 '지금 달라진 점' 칸이에요. 원본(카드·로어북·페르소나)은 안 바뀌어요.</p>
+                </div>
+                <span id="sc-sheets-badge" class="sc-card-badge">-</span>
+              </div>
+              <div id="sc-sheets" class="sc-card-body"></div>
             </section>
             <section class="sc-card">
               <div class="sc-card-head">
@@ -11385,6 +11502,7 @@ count(목록)  has(목록, "항목")</pre>
       }
     }
 
+    renderSheetsCard().catch(() => {}); // 동적 시트 카드 (v1.27.0) — 원본 목록을 읽느라 비동기
     const varsDiv = document.getElementById('sc-vars');
     const actionsDiv = document.getElementById('sc-actions');
     const infoDiv = document.getElementById('sc-info');

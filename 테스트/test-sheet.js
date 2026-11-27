@@ -320,7 +320,8 @@ guard('④ 프롬프트', () => {
     targets: [{ id: '리비아', frame, original: '리비아는 경계심이 많다.', current: { 관계: '경계 → 호기심' }, notes: [{ turn: 3, id: '리비아', text: '손을 잡았다' }] }] });
   const at = (s) => p.indexOf(s);
   const G = sheet.DEFAULT_GUIDE.split('\n');
-  ck('기본 지침 일곱 줄(설계 §11)이 그대로', G.length === 7 && G.every((l) => p.includes(l)) && G[0].includes("'지금 달라진 점' 칸만") && G[6].includes('지어내지 않는다'), J(G));
+  ck('기본 지침 일곱 줄(설계 §11, 작업 4 6단계 시험으로 다듬은 판)이 그대로', G.length === 7 && G.every((l) => p.includes(l)) && G[0].includes("'지금 달라진 점' 칸만") && G[1].includes('지어내지 않는다')
+    && G[4].includes('""로 비운다') && G[6].includes('아직 드러나지 않은 것'), J(G));
   ck('순서 — 지침 → 봇 지침 → 원본 → 지금 칸 → 틀 → 메모 → 대화 → 계약', at(G[0]) >= 0 && at(G[0]) < at('반말로 쓰지 마라') && at('반말로 쓰지 마라') < at('리비아는 경계심이 많다.')
     && at('리비아는 경계심이 많다.') < at('경계 → 호기심') && at('경계 → 호기심') < at('다친 곳·몸과 겉모습에 남은 것') && at('다친 곳·몸과 겉모습에 남은 것') < at('손을 잡았다')
     && at('손을 잡았다') < at('왔어?') && at('왔어?') < at('"sheets"'), p);

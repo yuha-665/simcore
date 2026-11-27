@@ -535,10 +535,44 @@ function conversationText(msgs, { fromIndex = 0, toIndex, maxChars = LIMITS.conv
   return picked.reverse().join(SEP);
 }
 
+// ── 되감기 짝 (체크포인트) ─────────────────────────────────
+// 칸은 "글로 된 변수"라 vars처럼 되감긴다 — 회귀물에서 NPC는 그때로, keepOnRewind 시트(회귀자)는 지금 칸을 들고 간다.
+// 지워진 시간선의 메모·되돌리기·요청은 버리고, 다음 갱신의 대화는 되감은 응답 뒤부터(cutPending → session이 cut으로).
+
+/** 체크포인트 저장 칸에 담을 칸 사본 — 시트 없는 봇은 null(칸에 키를 안 만든다) */
+function checkpointCopy(state) {
+  return state && isObj(state.sheets) ? JSON.parse(JSON.stringify(state.sheets.slots || {})) : null;
+}
+
+/** 되감기 — saved가 없으면(옛 칸) 칸은 그대로 두고 나머지만 정리한다 */
+function checkpointRestore(schema, state, saved) {
+  if (!state || !isObj(state.sheets)) return;
+  const sh = state.sheets;
+  const cfg = sheetsConfig(schema);
+  if (isObj(saved)) {
+    const next = JSON.parse(JSON.stringify(saved));
+    if (cfg) {
+      for (const id of Object.keys(next)) if (keepOnRewind(cfg, id)) delete next[id];
+      for (const id of Object.keys(sh.slots || {})) if (keepOnRewind(cfg, id)) next[id] = sh.slots[id];
+    }
+    sh.slots = next;
+  }
+  sh.prev = {};
+  sh.notes = [];
+  if (state.meta) {
+    sh.lastTurn = state.meta.turn;
+    delete state.meta.sheetQueue;
+    delete state.meta.sheetDue;
+    state.meta.sheetRewound = true;
+  }
+  sh.cutPending = true;
+}
+
 module.exports = {
   SHEET_MARKER_RE, SHEET_ID_RE, SLOT_ID_RE, LIMITS, DEFAULT_SLOTS, SHEET_HEAD, DEFAULT_GUIDE,
   sheetsConfig, frameFor, keepOnRewind, validateSheets, validateSheetEffect,
   findMarkers, hasSheetMarker, replaceMarkers, stripSheetMarkers, renderDelta, trimCbs,
   ensureSheets, whyOf, isSheetEffect, queueSheet, noteSeen, addNotes, resolveDue, auxAsk, auxBudget,
   buildUpdatePrompt, updateBudget, sanitizeUpdate, applyUpdate, undoLast, setSlot, conversationText,
+  checkpointCopy, checkpointRestore,
 };

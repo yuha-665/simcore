@@ -180,6 +180,8 @@ class SimSession {
       sheetNotes: parsed.sheetNotes ?? null, // 동적 시트 메모 (v1.27.0) — 같은 응답에 얹혀 온다
       sheetMoment: parsed.sheetMoment === true, // 동적 시트 일단락 신호 (v1.27.0)
     });
+    // 동적 시트 (v1.27.0) — 되감기가 돈 응답이면 그 자리(outIndex)를 다음 갱신 대화의 시작점으로 적는다
+    if (r.state.sheets && r.state.sheets.cutPending) { r.state.sheets.cut = outIndex; delete r.state.sheets.cutPending; }
     await this.store.save('out', outIndex, r.state);
     this.current = r.state;
     return { ...r, auxParsed: parsed };

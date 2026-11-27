@@ -20,6 +20,8 @@
 //
 // 칸은 state.checkpoints[slot]에 산다 — 메시지 스냅샷에 같이 실려 리롤·삭제에 같이 되감긴다.
 
+const sheetMod = require('./sheet'); // 동적 시트 (v1.27.0) — 칸도 되감는다 (순수 모듈이라 순서 의존 없음)
+
 const CP_OPS = ['save', 'load'];
 const DEFAULT_SLOT = 'main';
 const SLOT_RE = /^(?!(?:__proto__|constructor|prototype)$)[A-Za-z_][A-Za-z0-9_]{0,23}$/; // __proto__ 칸은 프로토타입만 바꿔 JSON에 안 실린다 (v1.14.7)
@@ -59,6 +61,8 @@ function snapshot(state) {
     eventLastFired: copy(state.meta.eventLastFired || {}),
     // 사건 게이지(v1.14.0)의 날 단위 항목 쿨다운 — 게이지 봇만 가진다 (없으면 칸도 안 만든다: 옛 칸 모양 그대로)
     ...(state.meta.eventLastAt ? { eventLastAt: copy(state.meta.eventLastAt) } : {}),
+    // 동적 시트(v1.27.0)의 칸 — 시트 봇만 (없으면 칸도 안 만든다: 옛 칸 모양 그대로)
+    ...(state.sheets ? { sheets: sheetMod.checkpointCopy(state) } : {}),
     turn: state.meta.turn,
   };
 }
@@ -86,6 +90,8 @@ function restore(schema, state, snap, isSecretKey = () => false) {
   // 되감기 전 세계가 내민 갈림길은 되감긴 세계에 없다
   state.meta.pendingChoice = null;
   state.meta.pendingChoicePick = null;
+  // 동적 시트 (v1.27.0) — 칸은 저장 때로(keepOnRewind 시트는 지금 칸), 지워진 시간선의 메모·요청은 버린다
+  sheetMod.checkpointRestore(schema, state, snap.sheets);
 }
 
 /**

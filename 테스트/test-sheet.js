@@ -395,6 +395,89 @@ guard('④ 대화 글·크기', () => {
   ck('크기(설계 §17) — 시트 8 × 기본 틀 가득 + prev 가득 + 메모 20줄 < 20,000자', size < 20000, String(size));
 });
 
+// ═══════════════ ⑤ 되감기 짝·세션 흐름 (작업 5) ═══════════════
+const SK = { ...cp(S0), sheets: { items: [{ id: '노엘', keepOnRewind: true }] }, checkpoint: {} };
+guard('⑤ 되감기', () => {
+  const cpm = SC.require('checkpoint');
+  const st = engine.reconcileState(cp(SK), { vars: { x: 1 }, meta: { turn: 5 } });
+  st.sheets.slots = { 리비아: { 관계: '경계' }, 노엘: { 마음: '평온' } };
+  const snap = cpm.snapshot(st);
+  st.sheets.slots = { 리비아: { 관계: '연인' }, 노엘: { 마음: '각성', 몸: '흉터' } };
+  ck('저장 칸은 깊은 사본 (뒤에 칸을 바꿔도 안 변한다)', snap.sheets && snap.sheets.리비아.관계 === '경계', J(snap.sheets));
+  st.sheets.prev = { 리비아: { 관계: '경계' } };
+  st.sheets.notes = [{ turn: 6, id: '리비아', text: 'x' }];
+  st.meta.turn = 9;
+  st.meta.sheetQueue = [{ ids: null, why: '명령' }];
+  cpm.restore(cp(SK), st, snap);
+  ck('되감기 — 칸은 저장 때로, keepOnRewind 시트(노엘)는 지금 칸', J(st.sheets.slots) === J({ 리비아: { 관계: '경계' }, 노엘: { 마음: '각성', 몸: '흉터' } }), J(st.sheets.slots));
+  ck('되감기 — prev·메모·큐를 비우고 lastTurn = 그 턴, cutPending·sheetRewound', J(st.sheets.prev) === '{}' && J(st.sheets.notes) === '[]' && st.sheets.lastTurn === 9
+    && st.sheets.cutPending === true && st.meta.sheetRewound === true && st.meta.sheetQueue === undefined, J({ sh: st.sheets, q: st.meta.sheetQueue, rw: st.meta.sheetRewound }));
+  const st2 = engine.reconcileState(cp(SK), { vars: { x: 1 }, meta: { turn: 5 } });
+  st2.sheets.slots = { 리비아: { 관계: '연인' } };
+  const old = cpm.snapshot(st2); delete old.sheets;
+  cpm.restore(cp(SK), st2, old);
+  ck('옛 칸(sheets 키 없음) 되감기는 칸을 안 건드린다', J(st2.sheets.slots) === J({ 리비아: { 관계: '연인' } }), J(st2.sheets.slots));
+  const NS = cp(S); delete NS.sheets;
+  ck('시트 없는 봇의 체크포인트 칸에 sheets 키가 안 생긴다', !('sheets' in cpm.snapshot(engine.initState(NS, { rng }))), '');
+  const SL = { ...cp(SK), rules: { onTurn: [], events: [
+    { id: 'ask', when: 'x == 3', effects: [{ sheet: true }] },
+    { id: 'die', when: 'x == 3', effects: [{ checkpoint: 'load' }] },
+  ] } };
+  const s0 = engine.initState(SL, { rng });
+  s0.sheets.slots = { 리비아: { 관계: '경계' } };
+  s0.checkpoints = { main: cpm.snapshot(s0) };
+  s0.sheets.slots = { 리비아: { 관계: '연인' } };
+  s0.vars.x = 3;
+  const r = cycle(SL, s0, { seen: ['리비아'], moment: true });
+  ck('엔진 — 되감은 턴엔 due 없음(같은 턴의 sheet 효과도), 칸은 저장 때로', r.out.meta.sheetDue === undefined && r.out.meta.sheetQueue === undefined && r.out.meta.sheetRewound === undefined
+    && J(r.out.sheets.slots) === J({ 리비아: { 관계: '경계' } }) && r.out.sheets.cutPending === true, J({ due: r.out.meta.sheetDue, sh: r.out.sheets }));
+});
+asyncTests.push(['⑤ 세션', async () => {
+  const { SimSession } = SC.require('session');
+  const { MapBackend } = SC.require('store');
+  const cpm = SC.require('checkpoint');
+  // 되감기 자리 → cut
+  const SL = { ...cp(SK), rules: { onTurn: [], events: [{ id: 'die', when: 'x == 3', effects: [{ checkpoint: 'load' }] }] } };
+  const sA = new SimSession(cp(SL), new MapBackend(), { chatId: 'cA' });
+  await sA.init(-1);
+  sA.current.checkpoints = { main: cpm.snapshot(sA.current) };
+  sA.current.vars.x = 3;
+  await sA.onSend(4, '죽는다');
+  await sA.onOutput(5, null);
+  const outA = await sA.store.load('out', 5);
+  ck('세션 — 되감기가 돈 응답의 outIndex가 cut, cutPending은 지운다', outA.sheets.cut === 5 && outA.sheets.cutPending === undefined, J(outA.sheets));
+  // 갱신 뒤 같은 자리 리롤 → 칸이 갱신 전으로
+  const back = new MapBackend();
+  const s = new SimSession(cp(S0), back, { chatId: 'c1' });
+  await s.init(-1);
+  await s.onSend(0, '안녕', { seenSheets: ['리비아'] });
+  await s.onOutput(1, null);
+  const o1 = await s.store.load('out', 1);
+  sheet.applyUpdate(o1, ['리비아'], { 리비아: { 관계: '연인' } }, { turn: 0, outIndex: 1, why: '명령' });
+  await s.store.save('out', 1, o1); s.current = o1;
+  await s.onOutput(1, null);
+  const o1b = await s.store.load('out', 1);
+  ck('세션 — 갱신을 얹은 뒤 같은 자리 리롤은 칸이 갱신 전으로', J(o1b.sheets.slots) === '{}' && o1b.sheets.last.리비아 === undefined, J(o1b.sheets));
+  // 다시 얹고 세이브 왕복·분기 상속
+  sheet.applyUpdate(o1b, ['리비아'], { 리비아: { 관계: '연인' } }, { turn: 0, outIndex: 1, why: '명령' });
+  await s.store.save('out', 1, o1b); s.current = o1b;
+  const data = await s.exportData(1);
+  const s2 = new SimSession(cp(S0), new MapBackend(), { chatId: 'c1' });
+  await s2.importData(data, 1);
+  const o2 = await s2.store.load('out', 1);
+  ck('세션 — 세이브 왕복(같은 채팅)에 칸이 실린다', o2 && J(o2.sheets.slots) === J({ 리비아: { 관계: '연인' } }), J(o2 && o2.sheets));
+  const s3 = new SimSession(cp(S0), back, { chatId: 'c2' });
+  await s3.inheritFrom(s.store.p, 1);
+  const o3 = await s3.store.load('out', 1);
+  ck('세션 — 분기 상속(inheritFrom)에 칸이 따라온다', o3 && J(o3.sheets.slots) === J({ 리비아: { 관계: '연인' } }), J(o3 && o3.sheets));
+  // 패널 보정 뒤 다음 전송
+  sheet.setSlot(s.current, '리비아', '몸', '붕대', sheet.DEFAULT_SLOTS);
+  await s.store.save('out', 1, s.current);
+  await s.onSend(2, '다음', { seenSheets: ['리비아'] });
+  const send2 = await s.store.load('send', 2);
+  ck('세션 — 패널에서 고친 칸이 다음 전송 상태에 실린다', send2.sheets.slots.리비아.몸 === '붕대' && send2.sheets.slots.리비아.관계 === '연인', J(send2.sheets.slots));
+}]);
+
 (async () => {
   for (const [label, fn] of asyncTests) { try { await fn(); } catch (e) { ck(`${label} — 예외 없이 돈다`, false, e.message); } }
   let p = 0, f = 0;

@@ -1768,8 +1768,8 @@ function auxBudget(schema, state) {
 const DEFAULT_GUIDE = [
   "1. 원본 시트는 고치지 않는다. '지금 달라진 점' 칸만 쓴다.",
   '2. 대화에서 분명히 일어난 변화만 적는다. 한 번의 친절은 관계 변화가 아니다.',
-  '3. 사건 기록이 아니라 지금 상태를 적는다 ("3일째 시장에서…" ✗ → "왼팔 붕대, 회복 중" ○).',
-  '4. 원본과 다른 점만, "원본 → 지금" 꼴로. 원본과 같아졌으면 그 칸을 비운다.',
+  '3. 사건 기록이 아니라 지금 상태를 적는다 — 대사 인용·날짜·경위는 빼고 결과만 ("3일째 시장에서…" ✗ → "왼팔 붕대, 회복 중" ○).',
+  '4. 원본과 달라진 것만 적는다. 원본에 그 항목이 있으면 "원본 → 지금", 없으면 지금 상태만 쓴다. 원본과 같은 것("여전히 ~")은 적지 않고, 원본과 같아졌으면 그 칸을 비운다.',
   '5. 칸 상한 안에서. 넘치면 덜 중요한 것을 덜어낸다.',
   '6. 바뀐 칸만 보낸다. 안 바뀐 칸은 빼라.',
   "7. 주인공이 아직 모르는 것은 '알게 된 것'에 쓰지 않는다. 대화에 없는 것은 지어내지 않는다.",
@@ -1800,9 +1800,8 @@ function buildUpdatePrompt({ cfg, targets, conversation, names = {} }) {
   L.push('', '## 지난 갱신 뒤 대화', String(conversation || '').trim() || '(대화 없음)');
   const ex = (targets && targets[0] && targets[0].id) || '이름';
   const s0 = (targets && targets[0] && targets[0].frame && targets[0].frame[0] && targets[0].frame[0].id) || '칸';
-  const s1 = (targets && targets[0] && targets[0].frame && targets[0].frame[1] && targets[0].frame[1].id) || '칸2';
   L.push('', '## 출력 — JSON만, 다른 글 금지',
-    `{"sheets": {"${ex}": {"${s0}": "원본 → 지금", "${s1}": ""}}}`,
+    `{"sheets": {"${ex}": {"${s0}": "(바뀐 칸의 새 글)"}}}`,
     '- 바뀐 칸만 넣는다. 뺀 칸은 그대로 둔다. "" = 그 칸을 비운다(원본과 같아졌을 때).',
     '- 바뀐 게 없으면 {"sheets": {}}');
   return L.filter((x) => x !== null).join('\n');

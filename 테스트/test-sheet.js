@@ -478,6 +478,130 @@ asyncTests.push(['⑤ 세션', async () => {
   ck('세션 — 패널에서 고친 칸이 다음 전송 상태에 실린다', send2.sheets.slots.리비아.몸 === '붕대' && send2.sheets.slots.리비아.관계 === '연인', J(send2.sheets.slots));
 }]);
 
+// ═══════════════ ⑥ 편집기 [시트] 탭·기능 지도·번들 조각 (작업 9) ═══════════════
+// 가짜 DOM — test-featuremap과 같은 것 (편집기를 실제로 만들어 [시트] 탭을 눌러 본다)
+function makeDom() {
+  const mkEl = (tag) => {
+    const el = {
+      tagName: String(tag).toUpperCase(), nodeType: 1, children: [], childNodes: [],
+      style: { cssText: '' }, dataset: {}, attrs: {}, _text: '',
+      className: '', value: '', checked: false, open: false, disabled: false,
+      classList: {
+        add(...c) { for (const x of c) if (!el.className.split(' ').includes(x)) el.className = (el.className + ' ' + x).trim(); },
+        remove(...c) { el.className = el.className.split(' ').filter((x) => !c.includes(x)).join(' '); },
+        contains: (c) => el.className.split(' ').includes(c),
+        toggle(c, on) { if (on === false || (on === undefined && el.classList.contains(c))) el.classList.remove(c); else el.classList.add(c); },
+      },
+      setAttribute(k, v) { el.attrs[k] = String(v); if (k === 'open') el.open = true; if (k === 'disabled') el.disabled = true; },
+      getAttribute: (k) => (k in el.attrs ? el.attrs[k] : null),
+      removeAttribute(k) { delete el.attrs[k]; },
+      appendChild(c) { el.children.push(c); el.childNodes.push(c); c.parentNode = el; return c; },
+      append(...cs) { for (const c of cs) el.appendChild(c); },
+      insertBefore(c, ref) { const i = el.children.indexOf(ref); el.children.splice(i < 0 ? el.children.length : i, 0, c); el.childNodes = el.children; c.parentNode = el; return c; },
+      removeChild(c) { const i = el.children.indexOf(c); if (i >= 0) { el.children.splice(i, 1); el.childNodes = el.children; } return c; },
+      remove() { if (el.parentNode) el.parentNode.removeChild(el); },
+      addEventListener() {}, removeEventListener() {}, focus() {}, blur() {}, click() { el.onclick?.({ preventDefault() {} }); },
+      scrollIntoView() {}, getBoundingClientRect: () => ({ top: 0, left: 0, width: 200, height: 30, bottom: 30, right: 200 }),
+      setPointerCapture() {}, releasePointerCapture() {},
+      replaceChildren(...cs) { el.children = []; el.childNodes = []; for (const c of cs) el.appendChild(c); },
+      prepend(...cs) { el.children.unshift(...cs); el.childNodes = el.children; },
+      querySelector: () => null, querySelectorAll: () => [],
+      closest: () => null, contains: () => false,
+      cloneNode: () => mkEl(tag),
+    };
+    Object.defineProperty(el, 'textContent', {
+      get() { return el._text + el.children.map((c) => c.textContent ?? '').join(''); },
+      set(v) { el._text = String(v); el.children = []; el.childNodes = []; },
+    });
+    Object.defineProperty(el, 'innerHTML', { get: () => el._html ?? '', set(v) { el._html = String(v); el.children = []; el.childNodes = []; } });
+    Object.defineProperty(el, 'firstChild', { get: () => el.children[0] ?? null });
+    Object.defineProperty(el, 'lastChild', { get: () => el.children[el.children.length - 1] ?? null });
+    return el;
+  };
+  const doc = {
+    createElement: mkEl, createElementNS: (_ns, tag) => mkEl(tag),
+    createTextNode: (t) => { const n = mkEl('#text'); n.nodeType = 3; n._text = String(t); return n; },
+    createDocumentFragment: () => mkEl('#frag'),
+    getElementById: () => null, querySelector: () => null, querySelectorAll: () => [],
+    addEventListener() {}, removeEventListener() {},
+  };
+  doc.body = mkEl('body'); doc.head = mkEl('head'); doc.documentElement = mkEl('html');
+  return doc;
+}
+const findAll = (root, pred, out = []) => { for (const c of root.children || []) { if (pred(c)) out.push(c); findAll(c, pred, out); } return out; };
+const byClass = (root, cls) => findAll(root, (e) => (e.className || '').split(' ').includes(cls));
+const btnText = (root, text) => findAll(root, (e) => e.tagName === 'BUTTON' && (e.textContent || '').includes(text));
+const tick = () => new Promise((r) => setTimeout(r, 0));
+asyncTests.push(['⑥ 편집기', async () => {
+  const E = SC.require('editor');
+  const PM = SC.require('patch');
+  const BM = SC.require('bundle');
+  ck('TAB_SLICES.sheets = { keys: [sheets], label: 시트 }', !!E.TAB_SLICES?.sheets && J(E.TAB_SLICES.sheets.keys) === J(['sheets']) && E.TAB_SLICES.sheets.label === '시트', J(E.TAB_SLICES && E.TAB_SLICES.sheets));
+  ck('schemaIsBlank({ sheets: {} })는 거짓', E.schemaIsBlank({ sheets: {} }) === false, '');
+  const only = { simcore: '0.1', meta: { name: 'n' }, vars: [], sheets: {} };
+  ck('★ 변수 0개 + sheets만 — activeSections에 시트, 설치 검증 통과', V.activeSections(only).includes('시트') && V.validateSchema(cp(only)).ok, J(V.validateSchema(cp(only)).errors));
+  ck('★ FEATURE_MAP에 시트 — [시트] 탭, sheets: {}면 켜짐', E.FEATURE_MAP.some((f) => f.id === 'sheets' && f.where === '[시트] 탭' && f.on({ sheets: {} }) && !f.on({})), '');
+  ck('★ 패치 표 — sheets는 [시트] 탭에서', PM.UNSUPPORTED_HINT?.sheets === '[시트] 탭', J(PM.UNSUPPORTED_HINT && PM.UNSUPPORTED_HINT.sheets));
+  // 번들 조각 — 시트 탭이 키 단위로 실린다 (계획 정한 것)
+  const schemaP = { simcore: '0.1', meta: { name: 'p' }, vars: [{ id: 'x', label: 'x', type: 'int', init: 1 }], sheets: { every: 10 } };
+  const charP = { name: 'p', globalLore: [{ comment: '⚙simcore', key: '__simcore_never__', content: J(schemaP), mode: 'normal', insertorder: 100 }] };
+  const pk = BM.pickables(charP);
+  ck('★ 번들 조각 고르기에 시트 탭', (pk.tabs || []).some((t) => t.key === 'sheets'), J((pk.tabs || []).map((t) => t.key)));
+  const piece = BM.buildPiece(charP, { tabs: ['sheets'], items: {}, lore: [], regex: [] }, { id: 'b_sheet001', rev: 1, name: '시트 조각', note: '' });
+  ck('★ 시트 탭만 고른 조각이 혼자 검증을 통과', piece.errors.length === 0 && piece.data?.schema?.sheets?.every === 10, J({ e: piece.errors, s: piece.data && piece.data.schema }));
+
+  // 가짜 DOM 위의 진짜 편집기
+  const saved = { document: global.document, window: global.window, navigator: global.navigator };
+  let copied = null;
+  global.document = makeDom();
+  global.window = { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }),
+    getComputedStyle: () => ({ getPropertyValue: () => '' }), requestAnimationFrame: (f) => f(), setTimeout, clearTimeout };
+  Object.defineProperty(global, 'navigator', { value: { clipboard: { writeText: async (t) => { copied = t; } } }, configurable: true, writable: true });
+  let latest = null;
+  const c = document.createElement('div');
+  const SRC = { 세라: [{ where: 'desc', label: '카드 설명', cbsBlocks: 2, unclosed: false }, { where: 'lore', label: '세라 보충', cbsBlocks: 0, unclosed: true }] };
+  E.createSchemaEditor(c, { simcore: '0.1', meta: { name: '편집 시험' }, vars: [{ id: 'x', label: 'x', type: 'int', init: 1 }] },
+    { onChange: (s) => { latest = s; }, floor: 'deep', sheetSources: async () => SRC });
+  const tabBtn = findAll(c, (e) => e.tagName === 'BUTTON' && (e.className || '').includes('sce-tab') && (e.textContent || '').trim().includes('시트'))[0];
+  ck('★ [시트] 탭 버튼이 있다', !!tabBtn, String(findAll(c, (e) => (e.className || '').includes('sce-tab')).map((e) => e.textContent).join('|')).slice(0, 300));
+  if (tabBtn) {
+    tabBtn.click(); await tick();
+    const onBtn = btnText(c, '시트 켜기')[0];
+    ck('꺼진 탭 — [시트 켜기]', !!onBtn, '');
+    onBtn?.click(); await tick(); await tick();
+    ck('★ 켜기 → 스키마에 sheets: {}', latest && latest.sheets && J(latest.sheets) === '{}', J(latest && latest.sheets));
+    await tick(); await tick();
+    const found = byClass(c, 'sce-sheet-found')[0];
+    const ft = found ? found.textContent : '';
+    ck('★ 찾은 시트 — 어디서·조건 블록 수·같은 이름 두 곳·닫히지 않은 {{#', ft.includes('🪪 세라') && ft.includes('카드 설명') && ft.includes('세라 보충') && ft.includes('조건 블록 2개')
+      && ft.includes('같은 이름이 2곳') && ft.includes('닫히지 않은'), ft.slice(0, 300));
+    const nameIn = byClass(c, 'sce-sheet-name')[0];
+    const copyBtn = byClass(c, 'sce-sheet-copy')[0];
+    nameIn.value = '리비아'; nameIn.oninput();
+    const markText = byClass(c, 'sce-sheet-marker')[0]?.textContent;
+    ck('★ 마커 만들기 — 이름 → ⟦시트:리비아⟧, 복사 버튼 풀림', markText === '⟦시트:리비아⟧' && copyBtn.disabled === false, J({ markText, d: copyBtn && copyBtn.disabled }));
+    await copyBtn.onclick(); await tick();
+    ck('복사 — 클립보드에 마커 그대로', copied === '⟦시트:리비아⟧', String(copied));
+    nameIn.value = 'a:b'; nameIn.oninput();
+    ck('★ 이름 규칙 위반이면 복사 버튼이 잠긴다', copyBtn.disabled === true && byClass(c, 'sce-sheet-marker')[0]?.textContent === '⟦시트:이름⟧', '');
+    const every = byClass(c, 'sce-sheet-every')[0];
+    every.value = '20'; every.onchange(); await tick();
+    const minGap = byClass(c, 'sce-sheet-mingap')[0];
+    minGap.value = '3'; minGap.onchange(); await tick();
+    ck('★ N턴·최소 간격 → 스키마 반영 + 검증 통과', latest?.sheets?.every === 20 && latest?.sheets?.minGap === 3 && V.validateSchema(cp(latest)).ok, J({ s: latest && latest.sheets, e: V.validateSchema(cp(latest)).errors }));
+    // 틀 칸 더하기·빼기 — 2~8 경계
+    for (let i = 0; i < 6; i++) { const add = byClass(c, 'sce-sheet-slot-add')[0]; if (add && !add.disabled) add.onclick(); await tick(); }
+    const add8 = byClass(c, 'sce-sheet-slot-add')[0];
+    ck('★ 기본 틀 칸 더하기 — 8칸에서 멈춘다', latest?.sheets?.slots?.length === 8 && add8 && add8.disabled === true, String(latest && latest.sheets && latest.sheets.slots && latest.sheets.slots.length));
+    for (let i = 0; i < 8; i++) { const del = byClass(c, 'sce-sheet-slot-del').find((d) => !d.disabled); if (del) del.onclick(); await tick(); }
+    const dels = byClass(c, 'sce-sheet-slot-del');
+    ck('★ 칸 빼기 — 2칸에서 멈추고 ✕가 잠긴다', latest?.sheets?.slots?.length === 2 && dels.length === 2 && dels.every((d) => d.disabled), String(latest && latest.sheets && latest.sheets.slots && latest.sheets.slots.length));
+    ck('틀을 바꿔도 검증 통과', V.validateSchema(cp(latest)).ok, J(V.validateSchema(cp(latest)).errors));
+  }
+  global.document = saved.document; global.window = saved.window;
+  Object.defineProperty(global, 'navigator', { value: saved.navigator, configurable: true, writable: true });
+}]);
+
 (async () => {
   for (const [label, fn] of asyncTests) { try { await fn(); } catch (e) { ck(`${label} — 예외 없이 돈다`, false, e.message); } }
   let p = 0, f = 0;

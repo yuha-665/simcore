@@ -151,7 +151,7 @@ async function chatRun(schema, text, reply) {
 
     const SAMPLE = { shop: { shop: {} }, shops: { shops: [{ id: 'a' }] }, board: { board: {} }, messenger: { messenger: {} }, questBoard: { questBoard: {} }, map: { map: {} },
       party: { party: {} }, calendar: { calendar: {} }, scenario: { scenario: { acts: [{ id: 'a' }] } }, secrets: { secrets: [{ id: 's' }] }, fronts: { fronts: [{ id: 'f' }] },
-      checkpoint: { checkpoint: {} }, liveChoices: { liveChoices: {} }, pools: { pools: [{ id: 'p' }] }, assets: { assets: { packs: [{ id: 'a' }] } }, suggest: { suggest: {} }, time: { time: {} } };
+      checkpoint: { checkpoint: {} }, sheets: { sheets: {} }, liveChoices: { liveChoices: {} }, pools: { pools: [{ id: 'p' }] }, assets: { assets: { packs: [{ id: 'a' }] } }, suggest: { suggest: {} }, time: { time: {} } };
     const noSample = MAP.flatMap((f) => f.keys.filter((k) => !SAMPLE[k]));
     ck('시험 자료가 표의 키를 다 덮는다', !noSample.length, noSample.join(', '));
     const notOn = MAP.flatMap((f) => f.keys.filter((k) => SAMPLE[k] && !f.on(SAMPLE[k])).map((k) => `${f.id}:${k}`));

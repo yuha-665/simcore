@@ -10938,6 +10938,15 @@ count(목록)  has(목록, "항목")</pre>
     editor = createSchemaEditor(document.getElementById('sc-editor'), base, {
       // 지도 미리보기의 배경 그림 (v1.26.0) — 패널이 쓰는 그 길(카드 에셋 이름 → readImage). 편집기는 리수를 모르니 읽어 주기만 한다
       assetUrl: (name) => resolvePortraitUrl(name),
+      // [시트] 탭의 찾은 시트 목록 (v1.27.0) — 카드·채팅을 읽고 페르소나는 사본만(db 안 부름). 조건 블록 수는 보조에게 보낼 때와 같은 trimCbs로 센다
+      sheetSources: async () => {
+        const char = await Risuai.getCharacter();
+        const chat = await Risuai.getChatFromIndex(await Risuai.getCurrentCharacterIndex(), await Risuai.getCurrentChatIndex());
+        const src = collectSheetSources(char, chat, await sheetPersonaCopy());
+        const out = {};
+        for (const [id, parts] of Object.entries(src)) out[id] = parts.map((p) => { const t = sheetMod.trimCbs(p.raw, {}); return { where: p.where, label: p.label, cbsBlocks: t.blocks, unclosed: t.unclosed }; });
+        return out;
+      },
       // 편집 화면 취향 (v1.9.29) — 변수 카드 접힘·기본 모드. 캐릭터별 pluginStorage(기기 로컬). 스키마엔 안 남는다.
       uiPrefs: {
         load: async () => {

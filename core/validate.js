@@ -87,6 +87,7 @@ function activeSections(schema) {
   if (obj(s.shop) || n(s.shops)) out.push('상점');
   if (obj(s.questBoard)) out.push('의뢰판');
   if (obj(s.map)) out.push('지도');
+  if (obj(s.sheets)) out.push('시트');
   if (n(s.scenario?.acts)) out.push('시나리오');
   if (n(s.secrets)) out.push('비밀');
   if (obj(s.calendar)) out.push('달력');
@@ -2267,6 +2268,8 @@ function dropBlankLines(html) {
 
 // 편집기의 필드 사전(fieldDictLines)이 읽는다 — 테스트 하네스가 편집기 구간을 validateSchema만 주입해 단독 평가하므로 함수에 매단다
 validateSchema.KNOWN_KEYS = KNOWN_KEYS;
+// 동적 시트 (v1.27.0) — 편집기 [시트] 탭이 쓰는 상수. 편집기는 sheet 모듈을 따로 부르지 않고 이 사본으로 읽는다(금지 #8 — 하니스가 validateSchema만 주입한다)
+validateSchema.SHEET = { ID_RE: sheetMod.SHEET_ID_RE, SLOT_ID_RE: sheetMod.SLOT_ID_RE, LIMITS: sheetMod.LIMITS, DEFAULT_SLOTS: sheetMod.DEFAULT_SLOTS, DEFAULT_GUIDE: sheetMod.DEFAULT_GUIDE };
 // 같은 이유로 편집기 🎨 적용 경로가 쓰는 것도 매단다 (v1.21.3)
 validateSchema.dropBlankLines = dropBlankLines;
 validateSchema.cssChatProblems = cssChatProblems;

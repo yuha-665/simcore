@@ -4526,6 +4526,9 @@ const FEATURE_MAP = [
   { id: 'scenario', name: '시나리오', keys: ['scenario'], where: '[시나리오] 탭',
     what: '중심 이야기를 막 단위로 — 조건 해금, 숨은 글은 그 막까지 프롬프트에 안 감',
     on: (s) => fmN(s.scenario?.acts) > 0, words: /시나리오|기승전결|\bscenario\b/i, rules: SCHEMA_SCENARIO_RULES },
+  { id: 'sheets', name: '시트', keys: ['sheets'], where: '[시트] 탭',
+    what: '마커(⟦시트:이름⟧)를 단 카드 설명·로어북·페르소나에 채팅마다 "지금 달라진 점" 칸을 붙이고 정한 때만 보조가 칸을 고친다 — 원본은 안 바뀐다',
+    on: (s) => fmObj(s.sheets), words: /캐릭터\s?시트|시트\s?갱신|달라진\s?점|⟦시트|\bsheets?\b/i },
   { id: 'secrets', name: '비밀', keys: ['secrets'], where: '[비밀] 탭',
     what: '밝혀지기 전엔 모델이 몰라야 하는 것 — 조건이 열릴 때까지 프롬프트에서 뺌',
     on: (s) => fmN(s.secrets) > 0, words: /비밀|복선|정체|반전|스포일러|\bsecrets?\b/i, rules: SCHEMA_SECRET_RULES },
@@ -5004,7 +5007,7 @@ function schemaIsBlank(s) {
     + n(s.setup && s.setup.presets)
     // 변수 없이 도는 절 (v1.15.1) — 시나리오·게시판·비밀만 있는 봇도 빈 봇이 아니다. validate.activeSections와 같은 목록을
     // 여기 다시 적는 건 테스트 하니스가 이 함수를 잘라 쓰기 때문(금지 #8) — 절이 늘면 둘 다 고친다.
-    + [s.board, s.messenger, s.shop, s.questBoard, s.map, s.calendar, s.party, s.checkpoint, s.liveChoices, s.time, s.suggest]
+    + [s.board, s.messenger, s.shop, s.questBoard, s.map, s.calendar, s.party, s.checkpoint, s.liveChoices, s.time, s.suggest, s.sheets]
       .filter((o) => o && typeof o === 'object' && !Array.isArray(o)).length
     + n(s.shops) + n(s.scenario && s.scenario.acts) + n(s.secrets) + n(s.fronts) + n(s.liveChoices) === 0;
 }
@@ -6110,6 +6113,8 @@ const TAB_SLICES = {
   scenario: { keys: ['scenario'], label: '시나리오' },
   // 비밀(v1.10.0) — secrets 배열 통째 교체. 단계는 누적 사다리라 부분 교체가 어긋난다 (시나리오와 같은 이유).
   secrets: { keys: ['secrets'], label: '비밀' },
+  // 동적 시트(v1.27.0) — sheets 객체 통째. 탭별 JSON 왕복·번들 조각이 키 단위로 그대로 싣는다
+  sheets: { keys: ['sheets'], label: '시트' },
   // 무대 뒤(v1.12.0) — fronts 배열 통째 교체. 문턱은 오름차순 사다리라 부분 교체가 어긋난다 (비밀과 같은 이유).
   fronts: { keys: ['fronts'], label: '무대 뒤' },
   // 시간(v1.0 #7) — time 객체 통째 교체. 일반 패치는 계속 금지 (예약 이름·달력 전환 위험)
@@ -6179,6 +6184,11 @@ function tabItemCounts(schema, tabKey) {
     push('secrets', schema.secrets);
     // 비밀 수만으로는 부족하다 — AI가 비밀은 남기고 단계만 솎아내면 전모가 사라진다
     out.push(['단계(전체)', (schema.secrets || []).reduce((n, s) => n + ((s && s.tiers) || []).length, 0)]);
+  }
+  else if (tabKey === 'sheets') {
+    const sh = schema.sheets && typeof schema.sheets === 'object' ? schema.sheets : null;
+    out.push(['시트별 설정', sh && Array.isArray(sh.items) ? sh.items.length : 0]);
+    out.push(['기본 틀 칸', sh && Array.isArray(sh.slots) ? sh.slots.length : 5]);
   }
   else if (tabKey === 'fronts') {
     push('fronts', schema.fronts);
@@ -6350,6 +6360,8 @@ function tabItemIds(schema, tabKey) {
     if (schema.calendar?.list) out.push(`일정 목록 ${schema.calendar.list}`);
   } else if (tabKey === 'secrets') {
     (schema.secrets || []).forEach((s, i) => out.push(`비밀 ${s?.label || s?.about || s?.id || `#${i + 1}`}`));
+  } else if (tabKey === 'sheets') {
+    ((schema.sheets && schema.sheets.items) || []).forEach((it, i) => out.push(`시트 ${it?.id || `#${i + 1}`}`));
   } else if (tabKey === 'fronts') {
     (schema.fronts || []).forEach((f, i) => out.push(`진영 ${f?.label || f?.about || f?.id || `#${i + 1}`}`));
   } else if (tabKey === 'scenario') {
@@ -7702,7 +7714,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   // 3층(심층 편집)의 탭들 — 진단은 1층(AI에게 맡기기 곁)으로, JSON은 2층(독립 작업대)으로 올라갔다
   const TABS = [
-    ['vars', '변수'], ['commands', '명령'], ['status', '상태창'], ['party', '편성표'], ['calendar', '달력'], ['board', '보드'], ['msgr', '메신저'], ['shop', '상점'], ['quest', '의뢰판'], ['map', '지도'], ['rules', '규칙·이벤트'], ['scenario', '시나리오'], ['secrets', '비밀'], ['fronts', '무대 뒤'],
+    ['vars', '변수'], ['commands', '명령'], ['status', '상태창'], ['party', '편성표'], ['calendar', '달력'], ['board', '보드'], ['msgr', '메신저'], ['shop', '상점'], ['quest', '의뢰판'], ['map', '지도'], ['rules', '규칙·이벤트'], ['scenario', '시나리오'], ['secrets', '비밀'], ['sheets', '시트'], ['fronts', '무대 뒤'],
     ['actions', '액션'], ['checks', '판정'], ['time', '시간'], ['setup', '새 시작'], ['ai', 'AI 설정'],
   ];
 
@@ -8280,7 +8292,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // 탭 내비 묶음 (v1.7.13 개조본 이식) — 메신저·의뢰판은 우리 쪽 탭.
   // v1.9.0: 기본 → 진행 → 세계 순. 세계 묶음은 전부 선택 모듈인데 필수 흐름(변수 → 규칙) 한가운데 앉아 있어서
   // 처음 만드는 사람이 [규칙·이벤트]를 못 보고 규칙을 변수 설명에 적었다 (실기 제보 — 얼추 돌다가 정산에서 깨짐).
-  const TAB_GROUPS = [['기본', ['vars', 'commands', 'status']], ['진행', ['rules', 'scenario', 'secrets', 'fronts', 'actions', 'checks', 'time', 'setup']], ['세계', ['party', 'calendar', 'board', 'msgr', 'shop', 'quest', 'map']], ['자동화', ['ai']]];
+  const TAB_GROUPS = [['기본', ['vars', 'commands', 'status']], ['진행', ['rules', 'scenario', 'secrets', 'sheets', 'fronts', 'actions', 'checks', 'time', 'setup']], ['세계', ['party', 'calendar', 'board', 'msgr', 'shop', 'quest', 'map']], ['자동화', ['ai']]];
   // 만드는 순서 띠 (v1.9.0) — 3층 머리에. 처음 설치 순서(1층)와 같은 모양으로 "변수 → AI 설정 → 규칙 → 상태창"
   const DEEP_FLOW = [
     ['vars', '① 변수', '추적할 값을 만들어요 — 설명(desc)에는 뜻만, 언제 어떻게 바뀌는지는 ③에'],
@@ -11365,6 +11377,147 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   // 비밀 (v1.10.0) — 모르는 건 말할 수 없다. 규칙 #3: 엔진 기능엔 편집기 칸. 설계 docs/design-비밀.md
   // 의뢰판·메신저와 같은 번호 섹션 골격(sce-board-*)을 그대로 쓴다 — 비밀 하나 = 카드 하나, 단계는 카드 안의 사다리.
+  // ── 탭: 시트 (v1.27.0 동적 시트 — 설계 docs/design-동적-시트.md §15) ───────────────
+  // 편집기는 리수를 모른다: 찾은 시트 목록은 어댑터 훅(opts.sheetSources — 카드·채팅을 읽고 페르소나는 사본만), 상수는 validateSchema.SHEET 사본으로
+  let sheetSrcCache = null;   // 훅이 준 목록 — 다시 그릴 때마다 비우지 않는다(탭을 열 때 새로 읽는다)
+  function tabSheets() {
+    const SH = validateSchema.SHEET || {};
+    const ID_RE = SH.ID_RE || /^[^\s⟧:\n](?:[^⟧:\n]{0,22}[^\s⟧:\n])?$/;
+    const LIM = SH.LIMITS || { slotsMin: 2, slotsMax: 8, slotMaxMin: 40, slotMaxMax: 300, items: 8, everyMax: 500, minGapMax: 200 };
+    const DEF = () => (SH.DEFAULT_SLOTS || []).map((s) => ({ ...s }));
+    const wrap = h('div', { class: 'sce-board-editor sce-sheets' });
+    const field = (label, control, help = '', wide = false) => h('label',
+      { class: `sce-board-field${wide ? ' is-wide' : ''}` }, h('span', {}, label), control, help ? h('small', {}, help) : null);
+    const section = (title, ...kids) => h('section', { class: 'sce-board-section' }, h('h4', {}, title), ...kids);
+    const sh = schema.sheets;
+    const on = !!sh && typeof sh === 'object' && !Array.isArray(sh);
+    wrap.appendChild(h('header', { class: 'sce-board-head' }, h('div', {},
+      h('h3', {}, '시트'),
+      h('p', {}, '카드 설명·로어북·페르소나의 시트 끝에 ⟦시트:이름⟧ 한 줄을 붙이면, 채팅마다 그 시트에 "지금 달라진 점" 칸이 붙고 정한 때에만 보조 AI가 칸을 고쳐요. '
+        + '원본은 한 글자도 안 바뀌어요 — 마크가 곧 허가예요.'))));
+    if (!on) {
+      wrap.appendChild(h('section', { class: 'sce-board-empty' },
+        h('div', { class: 'sce-board-empty-icon', 'aria-hidden': 'true' }, '🪪'),
+        h('div', {}, h('h4', {}, '시트 기능이 꺼져 있어요'),
+          h('p', {}, '켜면 마커를 단 시트가 기본 틀(관계·몸·마음·가진 것·알게 된 것)과 /시트 명령으로 돌아요. N턴마다·일단락 신호·이벤트 효과는 켠 뒤에 골라요.')),
+        h('button', { type: 'button', class: 'sce-btn', onclick: () => { schema.sheets = {}; rerender(); } }, '시트 켜기')));
+      return wrap;
+    }
+    // ① 마커 만들기
+    const markOut = h('code', { class: 'sce-sheet-marker' }, '⟦시트:이름⟧');
+    const markNote = h('small', { class: 'sce-sheet-note' }, '');
+    const copyBtn = h('button', { type: 'button', class: 'sce-btn sce-sheet-copy', disabled: 'disabled' }, '복사');
+    const nameIn = h('input', { type: 'text', class: 'sce-w-m sce-sheet-name', placeholder: '시트 이름 (예: 리비아)', maxlength: '24' });
+    nameIn.oninput = () => {
+      const v = nameIn.value;
+      const ok = ID_RE.test(v);
+      markOut.textContent = ok ? `⟦시트:${v}⟧` : '⟦시트:이름⟧';
+      copyBtn.disabled = !ok;
+      markNote.textContent = v && !ok ? '이름은 1~24자, ⟧·:·줄바꿈 없이, 앞뒤 공백 없이' : '';
+    };
+    copyBtn.onclick = async () => {
+      const ok = await bibleCopy(markOut.textContent);
+      markNote.textContent = ok ? '✓ 복사했어요 — 시트 본문 맨 끝에 붙여 넣으세요' : '복사가 막힌 환경이에요 — 위 글자를 직접 옮기세요';
+    };
+    wrap.appendChild(section('① 마커 만들기',
+      field('시트 이름', nameIn, '보통 인물 이름이에요. 같은 이름을 두 곳에 달면 한 시트로 묶여요.'),
+      h('div', { class: 'sce-sheet-mark-row' }, markOut, ' ', copyBtn), markNote,
+      h('p', { class: 'sce-hint' }, '설명 칸에 세계관까지 한데 들어 있으면, 마커는 인물 부분 끝에 다세요 — 칸은 마커 자리에 끼워져요. 페르소나는 페르소나 본문 끝에.')));
+    // ② 찾은 시트
+    const found = h('div', { class: 'sce-sheet-found' }, h('small', {}, '읽는 중…'));
+    wrap.appendChild(section('② 찾은 시트', found));
+    const WHERE = { desc: '카드 설명', lore: '로어북', chatlore: '채팅 로어북', persona: '페르소나' };
+    const drawFound = (src) => {
+      found.innerHTML = '';
+      const ids = Object.keys(src || {});
+      if (!ids.length) {
+        found.appendChild(h('p', {}, '아직 마커를 단 시트가 없어요. 위에서 마커를 복사해 시트 끝에 붙인 뒤 이 탭을 다시 열어요. (페르소나 시트는 이 채팅에서 한 번 보낸 뒤에 보여요)'));
+        return;
+      }
+      for (const id of ids) {
+        const parts = src[id] || [];
+        const blocks = parts.reduce((n, p) => n + (p.cbsBlocks || 0), 0);
+        found.appendChild(h('div', { class: 'sce-sheet-item' },
+          h('strong', {}, `🪪 ${id}`),
+          h('span', {}, ' — ' + parts.map((p) => (WHERE[p.where] || p.where) + ((p.where === 'lore' || p.where === 'chatlore') ? ` '${p.label}'` : '')).join(' · ')),
+          blocks ? h('small', {}, ` · 조건 블록 ${blocks}개는 보조에게 안 보냄`) : null,
+          parts.length > 1 ? h('div', { class: 'sce-sheet-warn' }, `⚠ 같은 이름이 ${parts.length}곳에 있어요 — 한 시트로 묶여요`) : null,
+          parts.some((p) => p.unclosed) ? h('div', { class: 'sce-sheet-warn' }, '⚠ 닫히지 않은 {{#…}}가 있어요 — 그 뒤 글은 보조에게 안 가요') : null));
+      }
+    };
+    if (sheetSrcCache) drawFound(sheetSrcCache);
+    if (typeof opts.sheetSources === 'function') {
+      Promise.resolve().then(() => opts.sheetSources()).then((src) => { sheetSrcCache = src || {}; drawFound(sheetSrcCache); })
+        .catch(() => { found.innerHTML = ''; found.appendChild(h('small', {}, '목록을 못 읽었어요')); });
+    } else if (!sheetSrcCache) {
+      found.innerHTML = '';
+      found.appendChild(h('small', {}, '(여기서는 찾은 시트를 볼 수 없어요 — 리수에서 열면 보여요)'));
+    }
+    // 틀 편집기 — 고치기 직전에 own()으로 스키마에 붙인다(보기만 해서는 스키마가 안 바뀐다)
+    const slotEditor = (arr, own) => {
+      const box = h('div', { class: 'sce-sheet-slots' });
+      arr.forEach((s, i) => {
+        const del = h('button', { type: 'button', class: 'sce-btn sce-sheet-slot-del', title: '칸 빼기' }, '✕');
+        del.disabled = arr.length <= LIM.slotsMin;
+        del.onclick = () => { own(); arr.splice(i, 1); rerender(); };
+        box.appendChild(h('div', { class: 'sce-sheet-slot-row' },
+          field('칸 이름', bindInput(s.id, (x) => { own(); s.id = x.trim(); rerender(); }, { cls: 'sce-w-s', ph: '관계' })),
+          field('무엇', bindInput(s.desc, (x) => { own(); s.desc = x; rerender(); }, { cls: 'sce-w-m', ph: '주인공·주요 인물과의 사이' })),
+          field('글자 상한', bindInput(s.max, (x) => { own(); s.max = Number(x); rerender(); }, { cls: 'sce-w-s', type: 'number' }), `${LIM.slotMaxMin}~${LIM.slotMaxMax}`),
+          del));
+      });
+      const add = addBtn('칸 더하기', () => { own(); arr.push({ id: `칸${arr.length + 1}`, desc: '', max: 150 }); rerender(); });
+      add.classList.add('sce-sheet-slot-add');
+      add.disabled = arr.length >= LIM.slotsMax;
+      box.appendChild(add);
+      return box;
+    };
+    // ③ 기본 틀
+    const baseArr = Array.isArray(sh.slots) ? sh.slots : DEF();
+    const baseOwn = () => { if (sh.slots !== baseArr) sh.slots = baseArr; };
+    wrap.appendChild(section('③ 기본 틀 — 칸 이름·무엇·글자 상한',
+      h('p', { class: 'sce-hint' }, `칸은 시트당 ${LIM.slotsMin}~${LIM.slotsMax}개. 틀은 코드가 쥐어요 — 보조 AI는 틀에 없는 칸을 못 만들고, 상한을 넘으면 잘려요.`),
+      slotEditor(baseArr, baseOwn),
+      Array.isArray(sh.slots) ? h('button', { type: 'button', class: 'sce-btn', onclick: () => { delete sh.slots; rerender(); } }, '심코어 기본 틀로 되돌리기') : null));
+    // ④ 시트별 설정
+    const items = Array.isArray(sh.items) ? sh.items : [];
+    const itemBox = h('div', { class: 'sce-sheet-items' });
+    items.forEach((it, i) => {
+      if (!it || typeof it !== 'object') return;
+      itemBox.appendChild(h('div', { class: 'sce-sheet-item-row' },
+        field('시트 이름', bindInput(it.id, (x) => { it.id = x.trim(); rerender(); }, { cls: 'sce-w-s', ph: '리비아' })),
+        bindCheck(it.keepOnRewind === true, (x) => { if (x) it.keepOnRewind = true; else delete it.keepOnRewind; rerender(); }, '되감기에도 지금 칸 유지 (회귀자)'),
+        bindCheck(Array.isArray(it.slots), (x) => { if (x) it.slots = (Array.isArray(sh.slots) ? sh.slots : DEF()).map((s) => ({ ...s })); else delete it.slots; rerender(); }, '이 시트만 틀 따로'),
+        h('button', { type: 'button', class: 'sce-btn', onclick: () => { items.splice(i, 1); if (!items.length) delete sh.items; rerender(); } }, '✕')));
+      if (Array.isArray(it.slots)) itemBox.appendChild(slotEditor(it.slots, () => {}));
+    });
+    const addItem = addBtn('시트별 설정 더하기', () => { if (!Array.isArray(sh.items)) sh.items = []; sh.items.push({ id: `시트${sh.items.length + 1}` }); rerender(); });
+    addItem.disabled = items.length >= LIM.items;
+    wrap.appendChild(section('④ 시트별 설정 (선택)',
+      h('p', { class: 'sce-hint' }, '마커만 달면 기본 틀로 돌아요. 장소·세력처럼 틀이 다른 시트나, 되감기에도 칸을 들고 가야 하는 시트(회귀자 페르소나)만 여기 적어요.'),
+      itemBox, addItem));
+    // ⑤ 갱신 시점
+    const num = (v, def) => (Number.isInteger(v) ? v : def);
+    wrap.appendChild(section('⑤ 갱신 시점',
+      bindCheck(sh.command !== false, (x) => { if (x) delete sh.command; else sh.command = false; rerender(); }, '/시트 명령 — 할 말 뒤에 /시트 · /시트 이름 (이번 응답 뒤에 갱신, 턴 없이는 현황 패널 [지금 갱신])'),
+      field('N턴마다', bindInput(num(sh.every, 0), (x) => { const n = Number(x); if (!n) delete sh.every; else sh.every = n; rerender(); }, { cls: 'sce-w-s sce-sheet-every', type: 'number' }),
+        `0 = 끔(기본). 마지막 갱신(버튼·명령 포함)부터 다시 세요. 0~${LIM.everyMax}`),
+      field('자동 갱신 최소 간격(턴)', bindInput(num(sh.minGap, 5), (x) => { const n = Number(x); if (n === 5) delete sh.minGap; else sh.minGap = n; rerender(); }, { cls: 'sce-w-s sce-sheet-mingap', type: 'number' }),
+        `N턴마다·일단락 신호에만 걸려요 (기본 5, 0~${LIM.minGapMax})`),
+      bindCheck(sh.moment === true, (x) => { if (x) sh.moment = true; else delete sh.moment; rerender(); }, '일단락 신호 — 큰 사건이 끝났다고 보조 AI가 알리면 갱신 (켜면 보조 호출이 매 턴 돌아요)'),
+      bindCheck(sh.notes !== false, (x) => { if (x) delete sh.notes; else sh.notes = false; rerender(); }, '매 턴 메모 — 보조 AI가 어차피 도는 턴에 "시트에 남길 일"을 한 줄씩 (호출은 안 늘어요)'),
+      (sh.every > 0 && sh.notes !== false) ? h('p', { class: 'sce-hint' }, '변수·제안 같은 보조 일이 없는 봇은 메모가 안 쌓여요 — N턴을 길게 잡으면 오래된 일은 빠질 수 있어요(갱신은 최근 대화 24,000자를 읽어요).') : null,
+      h('p', { class: 'sce-hint' }, '"큰 사건이 끝나면"은 그 사건의 이벤트·막 진입·액션 효과에 { "sheet": true }(지금 실린 시트 전부) 또는 { "sheet": ["리비아"] }를 달아요.')));
+    // ⑥ 갱신 지침
+    wrap.appendChild(section('⑥ 갱신 지침',
+      field('이 봇의 지침 (기본 지침 뒤에 붙어요)', bindArea(sh.guide, (x) => { if (x.trim()) sh.guide = x; else delete sh.guide; rerender(); }, '예: 존댓말 표현은 원문 그대로 / 사건 이름은 고유명사로'), '', true),
+      h('details', {}, h('summary', {}, '심코어 기본 지침 보기'), h('pre', { class: 'sce-pre' }, SH.DEFAULT_GUIDE || ''))));
+    // ⑦ 끄기
+    wrap.appendChild(h('div', { class: 'sce-board-foot' },
+      h('button', { type: 'button', class: 'sce-btn sce-danger', onclick: () => { delete schema.sheets; rerender(); } }, '시트 기능 끄기 (칸은 각 채팅 상태에 남아요)')));
+    return wrap;
+  }
+
   function tabSecrets() {
     const wrap = h('div', { class: 'sce-board-editor' });
     const field = (label, control, help = '', wide = false) => h('label',
@@ -17544,7 +17697,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // 블록마다 숫자를 박던 방식이라 820·960·1040·680이 섞여 한 탭 안에서 오른쪽 끝이
   // 네 군데로 갈라져 있었다 (실측 제보). 새 블록이 늘어도 이 상자를 못 넘어간다.
   function deepBody() {
-    const body = { vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, scenario: tabScenario, secrets: tabSecrets, fronts: tabFronts, rules: tabRules, actions: tabActions,
+    const body = { vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
       checks: tabChecks, time: tabTime, setup: tabSetup, ai: tabAi }[activeTab]();
     return h('div', { class: 'sce-deep-body' }, deepFlowStrip(), body);
   }

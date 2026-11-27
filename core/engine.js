@@ -2548,7 +2548,8 @@ function auxHasWork(schema, state = null) {
   if (shopMod.shopConfig(schema)) return true;   // 상점 첫 입고가 얹혀 간다 (v0.96)
   if (msgrMod.msgrConfig(schema)) return true;   // 메신저 선톡이 얹혀 간다 (v1.2.0)
   if (questMod.questConfig(schema)) return true;  // 의뢰판 게시가 얹혀 간다 (v1.7.9)
-  if (sheetMod.sheetsConfig(schema)?.moment) return true; // 동적 시트 일단락 신호 (v1.27.0) — 메모만으론 안 부른다(얹힘 전용)
+  // 동적 시트 일단락 신호 (v1.27.0) — 메모만으론 안 부른다(얹힘 전용). 시트가 실린 턴에만(물을 시트가 없으면 헛호출), 상태를 모르면 있다고 본다
+  if (sheetMod.sheetsConfig(schema)?.moment && (!state || sheetMod.auxAsk(schema, state))) return true;
   // 보조 갈림길 (v1.8.0) — 깃발이 선 턴만. 상태를 모르면 있다고 본다
   if (choiceMod.liveConfig(schema) && (!state || (state.meta?.liveAsk && !state.meta.pendingChoice))) return true;
   // 이미지 — 'main'은 본 프롬프트에 직접 주입되므로 보조 호출과 무관하다.

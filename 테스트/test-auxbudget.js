@@ -100,7 +100,7 @@ console.log('── 어댑터 배선');
   ck('파싱 실패 재시도는 긴 원문이면 상한 곱절', src.includes('const retryCap = auxText.length > 200 ? auxCap * 2 : auxCap;'), '');
   ck('지연 경로도 잘림을 알린다', src.includes("if (parsed.truncated) console.log('[simcore] 지연 응답 잘림"), '');
   ck('parseAuxResponse가 truncated를 올린다', src.includes('truncated: obj.__truncated === true'), '');
-  ck('클램프는 요청분×2 + 추론 예산 (Gemini는 thinking이 maxOutputTokens 안)', src.includes('auxCapInFlight = Math.max(1000, (Number(maxTokens) || 0) * 2) + AUX_THINK_CAP;'), '');
+  ck('클램프는 요청분×2 + 추론 예산 (Gemini는 thinking이 maxOutputTokens 안)', src.includes('auxCaps.set(capId, Math.max(1000, (Number(maxTokens) || 0) * 2) + AUX_THINK_CAP);'), '');
   ck('추론 예산 2048 (v1.9.9)', src.includes('const AUX_THINK_CAP = 2048;'), '');
 }
 

@@ -20,6 +20,8 @@ const SLOT_ID_RE = /^(?!(?:__proto__|constructor|prototype)$)[^\s:\n](?:[^:\n]{0
 const LIMITS = {
   idMax: 24, slotIdMax: 12, slotsMin: 2, slotsMax: 8, slotMaxMin: 40, slotMaxMax: 300, items: 8,
   everyMax: 500, minGapMax: 200, noteChars: 60, notesMax: 20, convChars: 24000, waitMs: 45000,
+  sourceChars: 6000,   // 원본 한 부분의 상한 — 세계관까지 든 카드 설명이 갱신마다 통째로 가지 않게 (마커 쪽을 남긴다)
+  callMs: 120000,      // 갱신 호출 한 번의 상한 — 보조가 답하지 않아도(hang) 패널이 영영 잠기지 않게
 };
 const DEFAULT_MIN_GAP = 5;
 const DEFAULT_SLOT_MAX = 150;
@@ -266,6 +268,23 @@ function trimCbs(raw, names = {}) {
   return { text: out, blocks, unclosed: depth > 0 };
 }
 
+/**
+ * 갱신 호출에 실을 원본 한 부분 — CBS를 먼저 다듬고(조건 블록이 자르기에 걸려 반쪽으로 새지 않게) 그 시트 마커 쪽 max자만, 마커는 뗀다.
+ * 마커는 보통 인물 부분 끝에 달리므로 앞쪽을 남기고, 앞이 모자라면 마커 뒤 글로 채운다. 잘린 쪽엔 '…'.
+ * 마커가 조건 블록 안이라 다듬기에서 빠졌으면 끝쪽을 남긴다.
+ */
+function sourceText(raw, id, names = {}, max = LIMITS.sourceChars) {
+  const t = trimCbs(typeof raw === 'string' ? raw : '', names).text;
+  let pos = t.length;
+  let len = 0;
+  for (const m of t.matchAll(freshRe())) if (m[1] === id) { pos = m.index; len = m[0].length; break; }
+  const before = Math.min(pos, max);
+  const a = pos - before;
+  const z = Math.min(t.length, pos + len + Math.max(0, max - before));
+  const body = stripSheetMarkers(t.slice(a, z)).trim();
+  return (a > 0 ? '…' : '') + body + (z < t.length ? '…' : '');
+}
+
 // ── 상태 ────────────────────────────────────────────────────
 // state.sheets = { slots, prev, last, seen, notes, lastTurn, cut } — 스냅샷에 통째로 실려 리롤·삭제·분기·세이브가 따라온다.
 // meta.sheetQueue = [{ ids|null, why }] (명령·효과) · meta.sheetDue = { ids, why[], explicit, turn } (응답 단계가 세우고 어댑터가 집행)
@@ -400,7 +419,8 @@ const DEFAULT_GUIDE = [
  * current는 지금 칸, notes는 그 시트의 메모. 비밀·상태 블록·지시문은 받지 않는다(인자에 없다 — 보조는 비밀을 모른다).
  */
 function buildUpdatePrompt({ cfg, targets, conversation, names = {} }) {
-  const who = [names.user ? `주인공(유저) = ${names.user}` : null, names.char ? `이 봇 = ${names.char}` : null].filter(Boolean).join(' · ');
+  // 주인공 이름을 모르면(페르소나 시트가 없어 db를 안 읽은 봇) "= 주인공"이라 쓰지 않고 대화에서 찾게 한다 — 원본의 {{user}}는 '주인공'으로 바뀌어 있다
+  const who = [names.user ? `주인공(유저) = ${names.user}` : "주인공(유저)의 이름은 대화에서 찾는다 (원본의 '주인공'이 그 사람)", names.char ? `이 봇 = ${names.char}` : null].filter(Boolean).join(' · ');
   const L = [
     "너는 롤플레이 채팅의 캐릭터 시트 관리자다. 아래 시트마다 '지금 달라진 점' 칸만 고쳐 JSON으로 돌려준다.",
     who || null,
@@ -533,7 +553,8 @@ function conversationText(msgs, { fromIndex = 0, toIndex, maxChars = LIMITS.conv
   for (let i = hi; i >= lo; i--) {
     const m = arr[i];
     if (!m || typeof m.data !== 'string') continue;
-    const body = stripSheetMarkers(m.data.replace(/⟦simcore:[^⟧\n]*⟧/g, '')).trim();
+    // 심코어 마커와 이미지 태그는 보조에게 안 보낸다 (매 턴 보조·브리지와 같은 규약 — v1.14.6)
+    const body = stripSheetMarkers(m.data.replace(/⟦simcore:[^⟧\n]*⟧/g, '').replace(/<m?img="[^"]*">/g, '')).trim();
     if (!body) continue;
     let line = `${m.role === 'user' ? '유저' : charName}: ${body}`;
     const room = maxChars - used - (picked.length ? SEP.length : 0);
@@ -583,7 +604,7 @@ function checkpointRestore(schema, state, saved) {
 module.exports = {
   SHEET_MARKER_RE, SHEET_ID_RE, SLOT_ID_RE, LIMITS, DEFAULT_SLOTS, SHEET_HEAD, DEFAULT_GUIDE,
   sheetsConfig, frameFor, keepOnRewind, validateSheets, validateSheetEffect,
-  findMarkers, hasSheetMarker, replaceMarkers, stripSheetMarkers, renderDelta, trimCbs,
+  findMarkers, hasSheetMarker, replaceMarkers, stripSheetMarkers, renderDelta, trimCbs, sourceText,
   ensureSheets, whyOf, isSheetEffect, queueSheet, noteSeen, addNotes, resolveDue, auxAsk, auxBudget,
   buildUpdatePrompt, updateBudget, sanitizeUpdate, applyUpdate, undoLast, setSlot, conversationText,
   checkpointCopy, checkpointRestore, own,

@@ -69,6 +69,29 @@ const effErrs = (rule) => { const c = collect(); sheet.validateSheetEffect(rule,
   const t6 = sheet.trimCbs('A{{#if x}}{{오타 B{{/if}}C', N);
   ck('CBS — 블록 안의 짝 없는 {{도 블록과 같이 빠진다', t6.text === 'AC' && t6.unclosed === false, J(t6));
 
+  // ── 원본 글 (사소 3 — 길이 상한, 마커 쪽을 남긴다) ──
+  const okSrc = typeof sheet.sourceText === 'function';
+  const longDesc = '세계관 앞글. '.repeat(1500) + '\n리비아는 상인이다. {{#if {{getvar::hard}}}}첩자다.{{/if}}\n⟦시트:리비아⟧\n' + '뒤 규칙. '.repeat(500);
+  const s1 = okSrc ? sheet.sourceText(longDesc, '리비아', N, 600) : '';
+  ck('★ 원본 상한 — 마커 앞(인물 부분)을 남기고 먼 앞글·마커 뒤 글은 자른다, 조건 블록은 자르기 전에 뺀다', okSrc && s1.length <= 602 && s1.includes('리비아는 상인이다.')
+    && !s1.includes('첩자') && !s1.includes('뒤 규칙') && s1.startsWith('…') && !/⟦시트:/.test(s1), J(s1.slice(0, 60)));
+  ck('원본 상한 — 짧은 원본은 마커만 떼고 그대로', okSrc && sheet.sourceText('세라는 견습 기사다.\n⟦시트:세라⟧', '세라', N) === '세라는 견습 기사다.', '');
+  const s2 = okSrc ? sheet.sourceText('⟦시트:A⟧\n' + '가'.repeat(1000), 'A', N, 100) : '';
+  ck('원본 상한 — 마커가 앞에 있으면 마커 뒤 글을 남긴다', okSrc && s2.startsWith('가') && s2.endsWith('…') && s2.length <= 101, J(s2.slice(-5)));
+  ck('원본 — {{user}}·{{char}}는 이름으로', okSrc && sheet.sourceText('{{user}}의 친구\n⟦시트:A⟧', 'A', N) === '노엘의 친구', '');
+  ck('LIMITS.sourceChars = 6000 (부분마다)', sheet.LIMITS.sourceChars === 6000, String(sheet.LIMITS.sourceChars));
+
+  // ── 갱신 대화 (사소 4 — 이미지 태그는 뺀다) ──
+  const cv = sheet.conversationText([{ role: 'char', data: '<img="세라 웃음">세라가 웃었다. <mimg="배경">' }], { charName: '세라' });
+  ck('★ 갱신 대화 — 이미지 태그(<img>·<mimg>)는 보조에게 안 간다', cv === '세라: 세라가 웃었다.', J(cv));
+
+  // ── 갱신 프롬프트 머리 (사소 9 — 주인공 이름을 모를 때) ──
+  const pNoUser = sheet.buildUpdatePrompt({ cfg: sheet.sheetsConfig({ sheets: {} }), targets: [{ id: '세라', frame: sheet.DEFAULT_SLOTS, original: 'x', current: {}, notes: [] }], conversation: '유저: 안녕', names: { char: '변경 영지' } });
+  ck('★ 주인공 이름을 모르면 "= 주인공" 대신 대화에서 찾으라고 쓴다', !pNoUser.includes('주인공(유저) = 주인공') && pNoUser.includes('주인공(유저)의 이름은 대화에서') && pNoUser.includes('이 봇 = 변경 영지'),
+    pNoUser.split('\n').slice(0, 2).join(' | '));
+  const pUser = sheet.buildUpdatePrompt({ cfg: sheet.sheetsConfig({ sheets: {} }), targets: [], conversation: '', names: { user: '레온', char: 'X' } });
+  ck('주인공 이름을 알면 그 이름', pUser.includes('주인공(유저) = 레온'), '');
+
   // 실물 — 얼헌 로어북 123항목 (45개가 {{#if…}}를 쓴다, 2026-11-27 실측)
   let lore = [];
   try {
@@ -312,6 +335,9 @@ guard('③ 보조 프롬프트', () => {
   const b0 = engine.auxOutputBudget(SA, seenNow(SA, []), '서사'), b2 = engine.auxOutputBudget(SA, seenNow(SA, ['리비아', '노엘']), '서사');
   ck('auxOutputBudget이 본 시트만큼 는다', b2 > b0, `${b0} → ${b2}`);
   ck('auxHasWork — 일단락을 켰을 때만 참 (메모만으론 보조를 안 부른다)', engine.auxHasWork({ ...cp(NVx), sheets: { moment: true } }) === true && engine.auxHasWork({ ...cp(NVx), sheets: {} }) === false, '');
+  const SMm = { ...cp(NVx), sheets: { moment: true } };
+  ck('★ 일단락은 시트가 실린 턴에만 보조를 부른다 (사소 12 — 상태를 모르면 있다고 본다)', engine.auxHasWork(SMm, seenNow(SMm, [])) === false && engine.auxHasWork(SMm, seenNow(SMm, ['리비아'])) === true && engine.auxHasWork(SMm) === true,
+    J([engine.auxHasWork(SMm, seenNow(SMm, [])), engine.auxHasWork(SMm, seenNow(SMm, ['리비아']))]));
 });
 guard('③ 보조 응답', () => {
   const pr = (t) => engine.parseAuxResponse(t);
@@ -612,6 +638,8 @@ asyncTests.push(['⑥ 편집기', async () => {
   const PM = SC.require('patch');
   const BM = SC.require('bundle');
   ck('TAB_SLICES.sheets = { keys: [sheets], label: 시트 }', !!E.TAB_SLICES?.sheets && J(E.TAB_SLICES.sheets.keys) === J(['sheets']) && E.TAB_SLICES.sheets.label === '시트', J(E.TAB_SLICES && E.TAB_SLICES.sheets));
+  ck('★ [시트] 탭 CSS — 경고 색·마커 줄·찾은 시트 (사소 14)', /\.sce \.sce-sheet-warn \{[^}]*color:var\(--sce-warning\)/.test(src) && /\.sce \.sce-sheet-mark-row \{/.test(src)
+    && /\.sce \.sce-sheet-item \{/.test(src), '');
   ck('schemaIsBlank({ sheets: {} })는 거짓', E.schemaIsBlank({ sheets: {} }) === false, '');
   const only = { simcore: '0.1', meta: { name: 'n' }, vars: [], sheets: {} };
   ck('★ 변수 0개 + sheets만 — activeSections에 시트, 설치 검증 통과', V.activeSections(only).includes('시트') && V.validateSchema(cp(only)).ok, J(V.validateSchema(cp(only)).errors));
@@ -664,6 +692,12 @@ asyncTests.push(['⑥ 편집기', async () => {
     const minGap = byClass(c, 'sce-sheet-mingap')[0];
     minGap.value = '3'; minGap.onchange(); await tick();
     ck('★ N턴·최소 간격 → 스키마 반영 + 검증 통과', latest?.sheets?.every === 20 && latest?.sheets?.minGap === 3 && V.validateSchema(cp(latest)).ok, J({ s: latest && latest.sheets, e: V.validateSchema(cp(latest)).errors }));
+    // 사소 14 — 최소 간격 칸을 비우면 기본(5)이다. 0(간격 없음)으로 읽지 않는다
+    const mg2 = byClass(c, 'sce-sheet-mingap')[0];
+    mg2.value = ''; mg2.onchange(); await tick();
+    ck('★ 최소 간격 칸을 비우면 기본(5)으로 — 0이 아니다', latest?.sheets?.minGap === undefined, J(latest && latest.sheets));
+    const mg3 = byClass(c, 'sce-sheet-mingap')[0];
+    mg3.value = '3'; mg3.onchange(); await tick();
     // 틀 칸 더하기·빼기 — 2~8 경계
     for (let i = 0; i < 6; i++) { const add = byClass(c, 'sce-sheet-slot-add')[0]; if (add && !add.disabled) add.onclick(); await tick(); }
     const add8 = byClass(c, 'sce-sheet-slot-add')[0];

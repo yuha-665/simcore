@@ -142,7 +142,7 @@ ck('실험대 스키마 유효', validateSchema(BASE).ok, validateSchema(BASE).e
   ck('★ 어댑터 callGenLLM이 { system, messages } 입력을 받는다', src.includes('async function callGenLLM(input)') && src.includes("const chatIn = input && typeof input === 'object' ? input : null"), '');
   ck('★ 세 경로 모두 같은 메시지 배열 — 보조', src.includes('callAuxLLM(promptText, 8000, chatIn ? buildMessages(promptText) : null)'), '');
   ck('★ 메인 경로는 센티널을 시스템에 (자기 정산 함정 가드 유지)', src.includes('messages: buildMessages(GEN_SENTINEL + \'\\n\' + promptText)'), '');
-  ck('callAuxLLM messages 인자 — 없으면 예전 그대로 system+AUX_NUDGE', src.includes('async function callAuxLLM(promptText, maxTokens, messages = null)')
+  ck('callAuxLLM messages 인자 — 없으면 예전 그대로 system+AUX_NUDGE', src.includes('async function callAuxLLM(promptText, maxTokens, messages = null, opts = {})')
     && src.includes("messages: messages || [{ role: 'system', content: promptText }, { role: 'user', content: AUX_NUDGE }]"), '');
   ck('ai 역할도 assistant로 정규화', src.includes("m.role === 'ai' || m.role === 'assistant' ? 'assistant' : 'user'"), '');
   ck('편집기 주입 핀은 그대로 (test-aigen·genmodel 호환)', src.includes('generate: (promptText) => callGenLLM(promptText)'), '');

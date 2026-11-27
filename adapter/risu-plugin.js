@@ -22,6 +22,7 @@
 //   늦거나 리롤된 결과는 버린다. 실패해도 매 턴 다시 돌지 않는다(시도가 간격을 쓴다). AI는 원본을 다시 쓰지 않고 '지금 달라진 점' 칸만 —
 //   기본 틀(관계·몸·마음·가진 것·알게 된 것)과 칸 상한은 코드가 쥔다. 기본 지침 일곱 줄은 반목표를 심은 시험 대화로 다듬었다(지어낸 원본·인용·비우기·비밀 앞지름).
 // - 페르소나는 전송 때만 읽는다(db 권한 — 패널 뒤 확인창은 영구 거부로 저장된다) · 원본의 {{#if}} 조건 블록은 보조에게 안 보낸다(가린 글이 칸을 타고 새지 않게).
+//   원본은 부분마다 마커 쪽 6,000자 · 갱신 호출 한 번 상한 120초 · 페르소나를 바꾸면 사본을 다시 읽고, 원본이 없는 시트(모듈 로어북)는 db를 매번 안 읽는다.
 // - 편집기 [시트] 탭(마커 복사·찾은 시트·틀·시점·지침) · 현황 패널 🪪 시트 카드 · 기능 지도 줄 · 패치는 [시트] 탭에서. 되감기는 칸도 되돌린다(keepOnRewind 시트는 지금 칸).
 // - 테스트: `테스트/test-sheet.js`(코어·엔진·세션·되감기·편집기) · `테스트/test-sheet-adapter.js`(가짜 리수 — 끼우기·원본·뒤에서 갱신·패널).
 //
@@ -4287,7 +4288,10 @@
 
   // messages(선택, v1.9.0) — 💬 대화형 어시스턴트가 이력을 통째로 준다. 없으면 system+AUX_NUDGE 단발.
   //   대화 메시지엔 AUX_NUDGE가 없어 아래 출력 상한 걸쇠 ②에 안 걸린다 — 의도한 것(긴 답이 필요한 자리).
-  async function callAuxLLM(promptText, maxTokens, messages = null) {
+  // opts.quiet (v1.27.0 동적 시트) — [보조 모델] 상태줄(lastAux)을 안 건드린다. 시트 갱신은 뒤에서 매 턴 호출과 겹칠 수 있어, 되살리기로는 새 턴의 줄을 옛 것으로 되돌렸다
+  async function callAuxLLM(promptText, maxTokens, messages = null, opts = {}) {
+    const quiet = opts && opts.quiet === true;
+    const say = (o) => { if (!quiet) lastAux = o; };
     // 확정 시그니처 (리스 소스 requestChatDataMain / plugin API 기준):
     //   runLLMModel({ mode, messages, staticModel?, allowPlugins? }) → { type:'success'|'fail', result }
     // - mode: 'submodel' = 보조모델 (그 외 'model'|'memory'|'emotion'|'otherAx'|'translate')
@@ -4298,7 +4302,9 @@
     //   requestChatDataMain에 넘긴다). 상한은 bodyIntercepter가 HTTP 바디에서 직접 조인다.
     //   요청분×2(최소 1000) + 추론 예산 — 낮추기만 하므로 유저 설정이 작으면 그대로.
     // ⚠ Gemini는 thinking이 maxOutputTokens **안**에 든다 — 추론 예산을 더해 두지 않으면 추론이 JSON 몫을 먹는다 (v1.9.9)
-    auxCapInFlight = Math.max(1000, (Number(maxTokens) || 0) * 2) + AUX_THINK_CAP;
+    // 진행 중인 호출마다 상한을 따로 든다 — 겹친 호출 중 먼저 끝난 쪽이 남은 호출의 상한을 지우지 않게 (클램프는 큰 쪽)
+    const capId = ++auxCapSeq;
+    auxCaps.set(capId, Math.max(1000, (Number(maxTokens) || 0) * 2) + AUX_THINK_CAP);
     try {
       const res = await Risuai.runLLMModel({
         mode: 'submodel',
@@ -4313,28 +4319,28 @@
           // allowPlugins:true 에도 차단이면 구버전 리스 (allowPlugins 미지원) — 루아 브리지로
           await setAuxPath('bridge'); // auto 모드는 다음 턴부터 브리지 경유로 전환된다
           const hasBridge = hasLuaBridge(await Risuai.getCharacter().catch(() => null));
-          lastAux = {
+          say({
             status: hasBridge
               ? '이 환경은 플러그인 직접 호출이 차단됨 → 루아 브리지 경유로 자동 전환 (다음 턴부터 정상 갱신)'
               : '이 환경은 플러그인 직접 호출이 차단됨 — [편집 작업공간]의 [루아 브리지 설치/갱신]을 눌러야 수치가 갱신된다',
             raw: text.slice(0, 200), applied: lastAux.applied,
-          };
+          });
           return { blocked: true };
         }
-        lastAux = { status: `보조모델 호출 실패: ${(text || '').slice(0, 120)}`, raw: (text || '').slice(0, 200), applied: 0 };
+        say({ status: `보조모델 호출 실패: ${(text || '').slice(0, 120)}`, raw: (text || '').slice(0, 200), applied: 0 });
         return null;
       }
       if (text) {
         await setAuxPath('direct'); // 직접 호출이 되는 환경으로 확정
-        lastAux = { status: '호출 성공 (submodel)', raw: text.slice(0, 200), applied: lastAux.applied };
+        say({ status: '호출 성공 (submodel)', raw: text.slice(0, 200), applied: lastAux.applied });
         return text;
       }
-      lastAux = { status: `호출됐지만 텍스트 추출 실패 (${typeof res})`, raw: JSON.stringify(res)?.slice(0, 200) ?? '', applied: 0 };
+      say({ status: `호출됐지만 텍스트 추출 실패 (${typeof res})`, raw: JSON.stringify(res)?.slice(0, 200) ?? '', applied: 0 });
     } catch (e) {
       console.log('[simcore] runLLMModel 예외:', e.message);
-      lastAux = { status: `호출 예외: ${e.message}`, raw: '', applied: 0 };
+      say({ status: `호출 예외: ${e.message}`, raw: '', applied: 0 });
     } finally {
-      auxCapInFlight = null;
+      auxCaps.delete(capId);
     }
     return null;
   }
@@ -4343,10 +4349,12 @@
   // runLLMModel엔 maxTokens 인자가 없어서(위 참조) 보조 호출이 메인과 같은
   // db.maxResponse(예: 10000)에 thinking까지 켠 채 나가고 있었다 (실측 로그 2026-08-29).
   // 유일한 개입 통로는 bodyIntercepter('replacer' 권한 — beforeRequest로 이미 보유).
-  // 우리 보조 요청만 이중 걸쇠로 식별한다: ① callAuxLLM 진행 중(auxCapInFlight != null)
+  // 우리 보조 요청만 이중 걸쇠로 식별한다: ① callAuxLLM 진행 중(auxCapNow() != null)
   // ② 바디에 AUX_NUDGE 문장 실존. 남의 요청(동시 진행 메인 스트림 포함)엔 ②가 없다.
   // 상한은 **낮추기만** 한다 — 유저가 이미 작게 잡았다면 손대지 않는다.
-  let auxCapInFlight = null;   // 진행 중인 보조 호출의 출력 상한 (토큰). null = 보조 호출 없음
+  const auxCaps = new Map();   // 진행 중인 보조 호출들의 출력 상한 (토큰) — 비면 보조 호출 없음 (v1.27.0: 하나짜리 칸은 겹친 호출이 서로 지웠다)
+  let auxCapSeq = 0;
+  const auxCapNow = () => (auxCaps.size ? Math.max(...auxCaps.values()) : null);
   // v1.9.9: 512 → 2048. 유저 판단(2026-09-11) — 요즘 보조로 쓰는 플래시·소넷급은 성능이 올라 제약의 실익이 비용뿐인데,
   // 보조 프롬프트는 상태값이 매 턴 바뀌어 캐싱도 거의 안 먹고 단가도 낮아 아낄 게 없다. 목록 일곱을 정리하는 턴엔 오히려 돕는다.
   const AUX_THINK_CAP = 2048;  // Gemini thinking 예산 상한 (0은 안 쓴다 — pro 계열은 완전 끄면 400)
@@ -4378,14 +4386,15 @@
     try {
       await Risuai.registerBodyIntercepter(async (body, kind) => {
         try {
-          if (auxCapInFlight == null || body == null) return body;
+          const capNow = auxCapNow();
+          if (capNow == null || body == null) return body;
           const isStr = typeof body === 'string';
           if (isStr && !body.includes(AUX_NUDGE)) return body;
           const obj = isStr ? JSON.parse(body) : body;
           if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return body;
           if (!isStr && !JSON.stringify(obj).includes(AUX_NUDGE)) return body;
-          if (!clampAuxBody(obj, auxCapInFlight)) return body;
-          console.log('[simcore] 보조 요청 출력 상한 클램프:', auxCapInFlight, `(${kind})`);
+          if (!clampAuxBody(obj, capNow)) return body;
+          console.log('[simcore] 보조 요청 출력 상한 클램프:', capNow, `(${kind})`);
           return isStr ? JSON.stringify(obj) : obj;
         } catch { return body; }   // 무슨 일이 있어도 남의 요청을 죽이면 안 된다 (falsy면 원본 유지)
       });
@@ -5491,7 +5500,11 @@
     if (!persona) return null;
     sheetPersonaMem = { key, persona };
     if (!personaCache) personaCache = { text: persona.text.trim() };   // 막간이 같은 턴에 db를 또 부르지 않게
-    try { await Risuai.pluginStorage.setItem(key, JSON.stringify({ persona, at: Date.now() })); } catch { /* 사본 저장 실패 — 메모리 사본으로 */ }
+    // 시트가 없는 페르소나면 사본 열쇠를 지운다 — 페르소나를 바꾼 뒤로 옛 원본이 패널·편집기·갱신에 남지 않게 (사소 11)
+    try {
+      if (sheetMod.hasSheetMarker(persona.text)) await Risuai.pluginStorage.setItem(key, JSON.stringify({ persona, at: Date.now() }));
+      else await Risuai.pluginStorage.removeItem(key);
+    } catch { /* 사본 저장 실패 — 메모리 사본으로 */ }
     return persona;
   }
 
@@ -5534,38 +5547,65 @@
     return ids;
   }
 
-  /** 카드·채팅에 원본이 없는 마커가 실렸으면 페르소나 시트다 — 그때만 db를 부른다 (전송 때) */
+  let lastSheetSeen = null;     // { key: 캐릭터|전송 자리, ids } — 리수 재시도가 같은 턴의 본 시트를 잃지 않게 (사소 1)
+
+  // 채팅마다의 db 기억 (사소 10·11) — missing: 페르소나까지 뒤져도 원본이 없던 시트(모듈 로어북 등), checked: 다시 읽어 봤는데 프롬프트에 안 실린
+  // 페르소나 시트. 둘 다 매 전송 db를 다시 읽지 않으려고 둔다. 세션(채팅)이 바뀌면 비운다
+  const sheetChatKey = (s) => (s && s.store ? s.store.p : null);
+  let sheetDbMemo = { key: null, missing: new Set(), checked: new Set() };
+  const sheetMemo = () => {
+    const k = sheetChatKey(session);
+    if (sheetDbMemo.key !== k) sheetDbMemo = { key: k, missing: new Set(), checked: new Set() };
+    return sheetDbMemo;
+  };
+
+  /**
+   * 전송 때만 — 카드·채팅에 원본이 없는 마커가 실렸으면 페르소나 시트다(그때 db를 읽는다). 페르소나까지 없던 시트는 기억해 두고 다시 안 읽는다.
+   * 사본의 페르소나 시트가 이번 프롬프트에 안 실렸으면 페르소나를 바꿨을 수 있어 한 번 다시 읽는다.
+   */
   async function sheetMaybeReadPersona(seenIds, chat) {
+    const copy = await sheetPersonaCopy();
+    if (!seenIds.length && !copy) return;
     const known = collectSheetSources(await Risuai.getCharacter(), chat, null);
-    if (seenIds.some((id) => !known[id])) await readSheetPersona();
+    const memo = sheetMemo();
+    const unknown = seenIds.filter((id) => !known[id]);
+    const unseenCopy = copy ? sheetMod.findMarkers(copy.text).filter((id) => !seenIds.includes(id)) : [];
+    if (!unknown.some((id) => !memo.missing.has(id)) && !unseenCopy.some((id) => !memo.checked.has(id))) return;
+    const p = await readSheetPersona();
+    const pIds = p ? sheetMod.findMarkers(p.text) : [];
+    for (const id of unknown) { if (pIds.includes(id)) memo.missing.delete(id); else memo.missing.add(id); }
+    for (const id of pIds) { if (seenIds.includes(id)) memo.checked.delete(id); else memo.checked.add(id); }
   }
 
-  /** 빈 껍데기가 된 메시지는 뺀다 — 빈 content를 거부하는 API가 있다 (막간과 같은 규약) */
-  const sheetDropEmpty = (messages) => messages.filter((m) => !(m && typeof m.content === 'string' && !m.content.trim()));
+  /** 우리가 비운 메시지만 뺀다 — 빈 content를 거부하는 API가 있다(막간과 같은 규약). 원래 빈 메시지는 남의 것이라 그대로 (사소 2) */
+  const sheetDropEmpty = (messages, emptied) => (emptied.size ? messages.filter((m) => !emptied.has(m)) : messages);
 
   /** 마커 → 이 채팅의 칸 (시트 기능이 꺼진 봇은 마커만 뗀다) */
   function sheetInsert(messages, state) {
     if (!Array.isArray(messages)) return messages;
     const cfg = sheetMod.sheetsConfig(schema);
-    let touched = false;
+    const emptied = new Set();
     for (const m of messages) {
       if (!m || typeof m.content !== 'string' || !m.content.includes('⟦시트:')) continue;
-      touched = true;
       m.content = cfg
-        ? sheetMod.replaceMarkers(m.content, (id) => sheetMod.renderDelta(state?.sheets?.slots?.[id], sheetMod.frameFor(cfg, id)))
+        ? sheetMod.replaceMarkers(m.content, (id) => sheetMod.renderDelta(sheetMod.own(state?.sheets?.slots, id), sheetMod.frameFor(cfg, id)))
         : sheetMod.stripSheetMarkers(m.content);
+      if (!m.content.trim()) emptied.add(m);
     }
-    return touched ? sheetDropEmpty(messages) : messages;
+    return sheetDropEmpty(messages, emptied);
   }
 
   /** 우리 턴이 아닌 요청 — 칸을 끼우지 않고 마커만 뗀다 (금지 #1) */
   function sheetStripAll(messages) {
     if (!Array.isArray(messages)) return messages;
-    let touched = false;
+    const emptied = new Set();
     for (const m of messages) {
-      if (m && typeof m.content === 'string' && m.content.includes('⟦시트:')) { m.content = sheetMod.stripSheetMarkers(m.content); touched = true; }
+      if (m && typeof m.content === 'string' && m.content.includes('⟦시트:')) {
+        m.content = sheetMod.stripSheetMarkers(m.content);
+        if (!m.content.trim()) emptied.add(m);
+      }
     }
-    return touched ? sheetDropEmpty(messages) : messages;
+    return sheetDropEmpty(messages, emptied);
   }
 
   /** 손으로 칸 고치기 (패널) — 턴 진행 중엔 안 받는다. 마지막 out(없으면 boot)에 저장 */
@@ -5583,10 +5623,13 @@
   // (저장 글 해시는 이미지 태그·마커가 붙어 응답 글과 달라 흔들린다.) 실패해도 칸은 그대로, 자동 재시도는 없다(루프 방지).
   let sheetRun = null;                       // { job, promise } — 진행 중인 갱신 하나
   let sheetWaitMs = sheetMod.LIMITS.waitMs;  // 전송이 기다리는 상한 (테스트가 줄인다)
-  let lastSheet = { state: 'idle', ids: [], msg: '', changed: [], dropped: [], trimmed: [], missing: [], unseen: [], at: 0 };
-  const sheetStatus = (o) => { lastSheet = { ids: [], msg: '', changed: [], dropped: [], trimmed: [], missing: [], unseen: [], ...o, at: Date.now() }; };
+  let sheetCallMs = sheetMod.LIMITS.callMs;  // 갱신 호출 한 번의 상한 — 보조가 끝내 답하지 않아도 풀린다 (테스트가 줄인다)
+  let lastSheet = { state: 'idle', ids: [], msg: '', changed: [], dropped: [], trimmed: [], missing: [], unseen: [], chat: null, at: 0 };
+  // 상태줄은 그 갱신을 부른 채팅의 것 — 다른 채팅 패널엔 안 뜬다(같은 이름 시트에 "이전 → 이후"가 뜨던 것, 사소 8)
+  const sheetStatus = (o, sess = session) => { lastSheet = { ids: [], msg: '', changed: [], dropped: [], trimmed: [], missing: [], unseen: [], ...o, chat: sheetChatKey(sess), at: Date.now() }; };
+  const sheetStatusFor = (sess) => (lastSheet.chat === sheetChatKey(sess) ? lastSheet : null);
   // 버린 결과의 상태줄은 그 job이 아직 지금 갱신일 때만 — 리롤 뒤 새 갱신이 돌고 있으면 옛 job이 그 줄을 덮지 않는다
-  const sheetStatusIfCurrent = (job, o) => { if (!sheetRun || sheetRun.job === job) sheetStatus(o); };
+  const sheetStatusIfCurrent = (job, o) => { if (!sheetRun || sheetRun.job === job) sheetStatus(o, job.sess); };
 
   /** 응답 단계가 세운 meta.sheetDue → 토큰을 심고 뒤에서 갱신 시작. aux 모드 off면 자동 시점은 건너뛴다(명령·효과는 돈다) */
   // replyText — 비스트리밍은 output 훅이 끝난 뒤에야 리수가 응답을 채팅에 넣는다. 갱신은 그 전에 시작되므로 응답 글을 들고 간다
@@ -5607,7 +5650,7 @@
   }
 
   function sheetStart(job) {
-    const promise = runSheetUpdate(job).catch((e) => { sheetStatus({ state: 'fail', ids: job.ids || job.due?.ids || [], msg: '갱신 오류: ' + (e?.message ?? e) }); return { ok: false, why: 'error' }; });
+    const promise = runSheetUpdate(job).catch((e) => { sheetStatus({ state: 'fail', ids: job.ids || job.due?.ids || [], msg: '갱신 오류: ' + (e?.message ?? e) }, job.sess); return { ok: false, why: 'error' }; });
     sheetRun = { job, promise };
     promise.finally(() => { if (sheetRun && sheetRun.job === job) sheetRun = null; try { if (panelBuilt) renderPanel(); } catch { /* 패널 없음 */ } });
     return promise;
@@ -5623,7 +5666,7 @@
     clearTimeout(timer);
     if (!ok) {
       run.job.late = true;
-      sheetStatus({ state: 'late', ids: run.job.ids || run.job.due?.ids || [], msg: '갱신이 늦어 이번 턴엔 옛 칸으로 보냈어요 — 패널 [지금 갱신]으로 다시' });
+      sheetStatus({ state: 'late', ids: run.job.ids || run.job.due?.ids || [], msg: '갱신이 늦어 이번 턴엔 옛 칸으로 보냈어요 — 패널 [지금 갱신]으로 다시' }, run.job.sess);
       console.log('[simcore] 시트 갱신이 상한을 넘김 — 옛 칸으로 전송, 늦은 결과는 버린다');
     }
     return ok;
@@ -5681,7 +5724,8 @@
     const base = manual ? session.current : await session.store.load('out', job.outIndex);
     if (!base || !base.sheets) return { ok: false, why: 'no-state' };
     const ids = manual ? job.ids : job.due.ids;
-    sheetStatus({ state: 'running', ids, msg: '갱신 중…' });
+    const say = (o) => sheetStatus(o, job.sess);   // 이 갱신을 부른 채팅의 상태줄
+    say({ state: 'running', ids, msg: '갱신 중…' });
     try { if (panelBuilt) renderPanel(); } catch { /* 패널 없음 */ }
     const chaIdx = job.chaIdx ?? await Risuai.getCurrentCharacterIndex();
     const chatIdx = job.chatIdx ?? await Risuai.getCurrentChatIndex();
@@ -5689,19 +5733,22 @@
     const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
     const persona = await sheetPersonaCopy();   // db 없음 — 전송 때 읽은 사본
     const sources = collectSheetSources(char, chat, persona);
-    const names = { user: persona?.name || '주인공', char: char?.name || '' };
+    // 머리줄은 아는 이름만(모르면 "대화에서 찾는다" — 사소 9), 원본의 {{user}} 자리는 '주인공' (글자 그대로 두면 칸을 타고 메인에 생 매크로가 간다)
+    const names = { user: persona?.name || '', char: char?.name || '' };
+    const cbsNames = { user: persona?.name || '주인공', char: char?.name || '' };
     const missing = ids.filter((id) => !sources[id]);
     const targets = ids.filter((id) => sources[id]).map((id) => ({
       id,
       frame: sheetMod.frameFor(cfg, id),
-      original: sources[id].map((p) => sheetMod.trimCbs(sheetMod.stripSheetMarkers(p.raw), names).text.trim()).filter(Boolean).join('\n\n'),
+      // 부분마다 마커 쪽 LIMITS.sourceChars자만 — 세계관까지 든 카드 설명이 갱신마다 통째로 가지 않게 (사소 3)
+      original: sources[id].map((p) => sheetMod.sourceText(p.raw, id, cbsNames)).filter(Boolean).join('\n\n'),
       current: sheetMod.own(base.sheets.slots, id) || {},
       notes: (base.sheets.notes || []).filter((n) => n && n.id === id),
     }));
     // 계획 작업 8 "⚠ 마커 못 봄" — 원본은 있는데 이 채팅의 프롬프트에 한 번도 안 실린 시트 (로어북이 안 켜졌거나 페르소나가 다르다). 칸은 실릴 때 보인다
     const unseen = targets.map((t) => t.id).filter((id) => !Number.isInteger(sheetMod.own(base.sheets.seen, id)));
     if (!targets.length) {
-      sheetStatus({ state: 'skip', ids, missing, msg: '원본을 못 읽은 시트: ' + missing.join(', ') + ' (페르소나 시트면 한 번 보낸 뒤에)' });
+      say({ state: 'skip', ids, missing, msg: '원본을 못 읽은 시트: ' + missing.join(', ') + ' (페르소나 시트면 한 번 보낸 뒤에 · 모듈 로어북의 시트는 원본을 못 읽어요)' });
       await sheetClearDue(job);
       return { ok: false, why: 'no-source' };
     }
@@ -5713,17 +5760,28 @@
     if (!manual && job.replyText && !(msgs[outIndex] && msgs[outIndex].role === 'char')) msgs[outIndex] = { role: 'char', data: job.replyText };
     const conversation = sheetMod.conversationText(msgs, { fromIndex: from, toIndex: outIndex, maxChars: sheetMod.LIMITS.convChars, charName: char?.name || '캐릭터' });
     const prompt = sheetMod.buildUpdatePrompt({ cfg, targets, conversation, names });
-    const keepAux = { ...lastAux };   // 패널 [보조 모델] 상태줄은 매 턴 보조 호출의 것 — 시트 호출이 덮지 않게
-    let text = null;
-    try { text = await callAuxLLM(prompt, sheetMod.updateBudget(cfg, targets)); } finally { lastAux = keepAux; }
+    // quiet — 패널 [보조 모델] 상태줄은 매 턴 보조 호출의 것이라 시트 호출은 안 건드린다(되살리기는 그사이 끝난 새 턴의 줄을 옛 것으로 되돌렸다, 사소 5).
+    // 보조가 끝내 답하지 않아도(hang) 잠긴 채로 두지 않는다 — 상한이 지나면 실패로 풀고 늦게 온 답은 버린다 (사소 7)
+    const TIMEOUT = {};
+    let timer = null;
+    const text = await Promise.race([
+      callAuxLLM(prompt, sheetMod.updateBudget(cfg, targets), null, { quiet: true }),
+      new Promise((res) => { timer = setTimeout(() => res(TIMEOUT), sheetCallMs); }),
+    ]);
+    clearTimeout(timer);
+    if (text === TIMEOUT) {
+      say({ state: 'fail', ids, missing, msg: `보조 모델이 ${Math.round(sheetCallMs / 1000)}초 안에 응답하지 않았어요 — 칸은 그대로, [지금 갱신]으로 다시` });
+      await sheetClearDue(job);
+      return { ok: false, why: 'timeout' };
+    }
     if (!text || typeof text !== 'string') {
-      sheetStatus({ state: 'fail', ids, missing, msg: text && text.blocked ? '이 환경은 플러그인 직접 호출이 막혀 시트 갱신을 못 불러요 (루아 브리지 경유는 다음 판)' : '보조 모델 호출이 실패했어요 — 칸은 그대로' });
+      say({ state: 'fail', ids, missing, msg: text && text.blocked ? '이 환경은 플러그인 직접 호출이 막혀 시트 갱신을 못 불러요 (루아 브리지 경유는 다음 판)' : '보조 모델 호출이 실패했어요 — 칸은 그대로' });
       await sheetClearDue(job);
       return { ok: false, why: 'call' };
     }
     const obj = engine.extractJsonObject(text, 'sheets');
     if (!obj || !obj.sheets || typeof obj.sheets !== 'object') {
-      sheetStatus({ state: 'fail', ids, missing, msg: '보조 응답을 못 읽었어요 — 칸은 그대로' });
+      say({ state: 'fail', ids, missing, msg: '보조 응답을 못 읽었어요 — 칸은 그대로' });
       await sheetClearDue(job);
       return { ok: false, why: 'parse' };
     }
@@ -5736,10 +5794,10 @@
       return { ok: false, why: 'stale' };
     }
     if (manual) {
-      if (turnBusy) { sheetStatus({ state: 'late', ids, missing, msg: '그사이 턴이 시작돼 결과를 버렸어요 — 응답 뒤 다시' }); return { ok: false, why: 'busy' }; }
+      if (turnBusy) { say({ state: 'late', ids, missing, msg: '그사이 턴이 시작돼 결과를 버렸어요 — 응답 뒤 다시' }); return { ok: false, why: 'busy' }; }
       const changed = sheetMod.applyUpdate(session.current, tIds, r.updates, { turn: session.current.meta.turn - 1, outIndex, why: '손으로' });
       await persistCurrent();
-      sheetStatus({ state: 'done', ids: tIds, changed, dropped: r.dropped, trimmed: r.trimmed, missing, unseen });
+      say({ state: 'done', ids: tIds, changed, dropped: r.dropped, trimmed: r.trimmed, missing, unseen });
       return { ok: true, changed };
     }
     // 부른 세션의 저장소로만 읽고 쓴다 — 읽는 사이(await) 채팅이 바뀌면 그 채팅 저장소에 이 채팅 상태를 쓰던 구멍 (최종 검토)
@@ -5757,7 +5815,7 @@
       sess.current.sheets = JSON.parse(JSON.stringify(out.sheets));
       if (sess.current.meta) delete sess.current.meta.sheetDue;
     }
-    sheetStatus({ state: 'done', ids: tIds, changed, dropped: r.dropped, trimmed: r.trimmed, missing, unseen });
+    say({ state: 'done', ids: tIds, changed, dropped: r.dropped, trimmed: r.trimmed, missing, unseen });
     console.log('[simcore] 시트 갱신:', tIds.join(', '), '· 바뀐 칸', changed.length, r.dropped.length ? '· 버림 ' + r.dropped.join(',') : '', r.trimmed.length ? '· 자름 ' + r.trimmed.join(',') : '');
     return { ok: true, changed };
   }
@@ -5774,14 +5832,15 @@
 
   // ── 패널 시트 카드 (설계 §14) — 칸 보기·손으로 고치기·↩ 되돌리기·[지금 갱신]. db는 안 부른다(페르소나는 사본) ──
   /** 카드 본문 HTML (순수 — 배수구로 테스트). cfg가 없으면 '' */
-  function sheetPanelHtml({ cfg = sheetMod.sheetsConfig(schema), state = session?.current, sources = {}, status = lastSheet, busy = false } = {}) {
+  // busy: 'turn'(또는 true) = 턴 진행 중, 'sheet' = 시트 갱신 중 — 잠그는 건 같고 안내가 다르다 (턴이 아닐 때 "턴이 진행 중"이라 하던 것, 사소 7)
+  function sheetPanelHtml({ cfg = sheetMod.sheetsConfig(schema), state = session?.current, sources = {}, status = sheetStatusFor(session), busy = false } = {}) {
     if (!cfg) return '';
     const sh = state?.sheets || {};
     const esc = escapeText;
     const WHERE = { desc: '카드 설명', lore: '로어북', chatlore: '채팅 로어북', persona: '페르소나' };
     const ids = [...new Set([...Object.keys(sources), ...Object.keys(sh.slots || {}), ...Object.keys(sh.seen || {})])];
     const out = [];
-    if (busy) out.push(`<div class="sc-sheet-status late">${esc(TURN_BUSY_MSG)}</div>`);
+    if (busy) out.push(`<div class="sc-sheet-status late">${esc(busy === 'sheet' ? '⏳ 시트 갱신이 끝나면 다시 눌러요' : TURN_BUSY_MSG)}</div>`);
     if (status && status.state && status.state !== 'idle') {
       const head = { running: '⏳ ', done: '✓ 갱신했어요', fail: '⚠ ', late: '⚠ ', skip: 'ℹ ' }[status.state] || '';
       const extra = [];
@@ -5796,11 +5855,15 @@
       return out.join('');
     }
     const own = sheetMod.own;   // 시트 이름이 열쇠 — 물려받은 이름(toString 등)이 함수를 집지 않게
+    const memo = sheetMemo();   // 전송 때 페르소나까지 뒤져 본 시트 (사소 13 — 모듈 로어북 시트는 보내도 원본이 안 생긴다)
+    const MODULE_HINT = '모듈 로어북의 시트는 원본을 못 읽어요 (카드나 채팅 로어북으로 옮기면 돼요)';
     for (const id of ids) {
       const src = own(sources, id) || [];
       const where = src.length
         ? src.map((x) => (WHERE[x.where] || x.where) + ((x.where === 'lore' || x.where === 'chatlore') ? ` '${x.label}'` : '')).join(' · ')
-        : '⚠ 원본을 못 찾음 — 페르소나 시트면 이 채팅에서 한 번 보낸 뒤에 보여요';
+        : (memo.missing.has(id)
+          ? `⚠ 원본을 못 찾음 — 카드 설명·로어북·채팅 로어북·페르소나 어디에도 없어요 · ${MODULE_HINT}`
+          : `⚠ 원본을 못 찾음 — 페르소나 시트면 이 채팅에서 한 번 보낸 뒤에 보여요 · ${MODULE_HINT}`);
       const frame = sheetMod.frameFor(cfg, id);
       const slots = own(sh.slots, id) || {};
       const last = own(sh.last, id);
@@ -5836,7 +5899,7 @@
       sources = collectSheetSources(char, chat, await sheetPersonaCopy());
     } catch { /* 못 읽으면 칸만 */ }
     if (seq !== sheetCardSeq) return;   // 더 새 그리기가 있다
-    body.innerHTML = sheetPanelHtml({ cfg, state: session?.current, sources, status: lastSheet, busy: turnBusy || !!sheetRun });
+    body.innerHTML = sheetPanelHtml({ cfg, state: session?.current, sources, status: sheetStatusFor(session), busy: turnBusy ? 'turn' : (sheetRun ? 'sheet' : false) });
     const badge = document.getElementById('sc-sheets-badge');
     if (badge) badge.textContent = `${Object.keys(sources).length}장`;
     if (sheetWired) return;
@@ -5876,6 +5939,9 @@
       armNow: async (id) => { await loadForCurrentChar(); const r = session ? session.toggle(id) : null; await persistCurrent(); return r; },
       runSheetUpdate, waitSheetRun, sheetRunNow, status: () => lastSheet, setWaitMs: (ms) => { sheetWaitMs = ms; }, sheetPanelHtml, sheetUndo,
       current: async () => { await loadForCurrentChar(); return session ? session.current : null; },
+      // 사소함 수정 (2026-11-28) — 보조 호출 상태줄·출력 상한·응답 없는 호출 상한
+      callAux: (p, n) => callAuxLLM(p, n), auxStatus: () => lastAux, auxCapNow,
+      setCallMs: (ms) => { sheetCallMs = ms; }, running: () => !!sheetRun,
     };
   } catch { /* 전역이 막힌 환경 */ }
   // ── 동적 시트 끝 ──
@@ -6069,8 +6135,13 @@
       // 마지막 char 메시지의 마커가 번호와 어긋나면(중간 삭제) 전송 전에 시간선을 맞춘다 (v1.14.7, v1.14.10 멱등)
       if (chat?.message?.[sendIndex - 1]?.role === 'char') await realignTimeline(chat, sendIndex - 1, '전송', { rewrite: false });
       // 동적 시트 (v1.27.0) — 이번 프롬프트에 실린 시트를 send 상태에 적고, 카드·채팅에 원본이 없는 마커가 있으면 페르소나를 읽는다(db — 전송 때만)
-      const seenSheets = sheetSeenIn(messages);
-      if (seenSheets.length && sheetMod.sheetsConfig(schema)) await sheetMaybeReadPersona(seenSheets, chat);
+      // 리수 재시도(requestRetrys·금지어)는 이미 바꾼 그 배열로 다시 온다 — 마커가 칸으로 바뀌어 있어 다시 모으면 빈다. 지난 블록이 남아 있으면 재시도다 (사소 1)
+      const sheetRetry = !!lastPromptBlock && (messages ?? []).some((m) => m && m.role === 'system' && m.content === lastPromptBlock);
+      const seenKey = `${charKey}|${sendIndex}`;
+      let seenSheets = sheetSeenIn(messages);
+      if (sheetRetry && lastSheetSeen && lastSheetSeen.key === seenKey) seenSheets = lastSheetSeen.ids.slice();
+      lastSheetSeen = { key: seenKey, ids: seenSheets.slice() };
+      if (sheetMod.sheetsConfig(schema)) await sheetMaybeReadPersona(seenSheets, chat);
       const r = await session.onSend(sendIndex, userText, { seenSheets });
       lastChangeLog = r.changeLog;
       // 강제 갈림길 (v1.8.0 strict) — 유저가 선택지 밖의 글을 보냈으면 모델은 원문을 못 본다. 대체문으로 바꾼다

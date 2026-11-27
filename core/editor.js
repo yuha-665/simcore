@@ -2934,6 +2934,15 @@ const CSS = `
 .sce .sce-board-advanced { border:1px solid var(--sce-line); border-radius:6px; background:var(--sce-surface); }
 .sce .sce-board-advanced > summary { padding:10px 11px; color:var(--sce-text-strong); font-size:11.5px; font-weight:720; cursor:pointer; }
 .sce .sce-board-advanced-body { padding:0 11px 11px; }
+/* [시트] 탭 (v1.27.0) — 마커 줄·찾은 시트·경고·틀 칸 줄. 칸 하나하나는 번호 섹션 칸(.sce-board-field)을 쓴다. 버튼은 안 접힌다(금지 #16) */
+.sce .sce-sheet-mark-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+.sce .sce-sheet-marker { padding:4px 8px; border:1px solid var(--sce-line-strong); border-radius:6px; background:var(--sce-field); font-family:var(--sc-font-mono,ui-monospace,monospace); font-size:12px; overflow-wrap:anywhere; }
+.sce .sce-sheet-found, .sce .sce-sheet-slots, .sce .sce-sheet-items { display:grid; gap:8px; min-width:0; }
+.sce .sce-sheet-item { padding:8px 10px; border:1px solid var(--sce-line); border-radius:6px; background:var(--sce-surface); font-size:12px; line-height:1.5; min-width:0; overflow-wrap:anywhere; }
+.sce .sce-sheet-warn { margin-top:4px; color:var(--sce-warning); font-size:11.5px; line-height:1.45; }
+.sce .sce-sheet-slot-row, .sce .sce-sheet-item-row { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; min-width:0; }
+.sce .sce-sheet-slot-row > .sce-board-field, .sce .sce-sheet-item-row > .sce-board-field { flex:1 1 140px; }
+.sce .sce-sheet-slot-row > .sce-btn, .sce .sce-sheet-item-row > .sce-btn, .sce .sce-sheet-mark-row > .sce-btn { flex:0 0 auto; }
 .sce .sce-board-danger { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:16px; padding:11px 12px; border:1px solid color-mix(in srgb, var(--sce-danger) 45%, transparent); border-radius:6px; background:color-mix(in srgb, var(--sce-danger-bg) 55%, transparent); }
 .sce .sce-board-danger strong { display:block; color:var(--sce-text-strong); font-size:12px; }
 .sce .sce-board-danger span { display:block; margin-top:3px; color:var(--sce-muted); font-size:10.5px; line-height:1.45; }
@@ -11501,10 +11510,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     wrap.appendChild(section('⑤ 갱신 시점',
       bindCheck(sh.command !== false, (x) => { if (x) delete sh.command; else sh.command = false; rerender(); }, '/시트 명령 — 할 말 뒤에 /시트 · /시트 이름 (이번 응답 뒤에 갱신, 턴 없이는 현황 패널 [지금 갱신])'),
       field('N턴마다', bindInput(num(sh.every, 0), (x) => { const n = Number(x); if (!n) delete sh.every; else sh.every = n; rerender(); }, { cls: 'sce-w-s sce-sheet-every', type: 'number' }),
-        `0 = 끔(기본). 마지막 갱신(버튼·명령 포함)부터 다시 세요. 0~${LIM.everyMax}`),
-      field('자동 갱신 최소 간격(턴)', bindInput(num(sh.minGap, 5), (x) => { const n = Number(x); if (n === 5) delete sh.minGap; else sh.minGap = n; rerender(); }, { cls: 'sce-w-s sce-sheet-mingap', type: 'number' }),
-        `N턴마다·일단락 신호에만 걸려요 (기본 5, 0~${LIM.minGapMax})`),
-      bindCheck(sh.moment === true, (x) => { if (x) sh.moment = true; else delete sh.moment; rerender(); }, '일단락 신호 — 큰 사건이 끝났다고 보조 AI가 알리면 갱신 (켜면 보조 호출이 매 턴 돌아요)'),
+        `0 = 끔(기본). 마지막 갱신 시도(버튼·명령 포함, 실패해도)부터 다시 세요. 0~${LIM.everyMax}`),
+      // 빈 칸·숫자 아닌 값은 기본(5)으로 — Number('')는 0이라 "간격 없음"으로 읽혔다
+      field('자동 갱신 최소 간격(턴)', bindInput(num(sh.minGap, 5), (x) => { const n = Number(x); if (String(x).trim() === '' || !Number.isFinite(n) || n === 5) delete sh.minGap; else sh.minGap = n; rerender(); }, { cls: 'sce-w-s sce-sheet-mingap', type: 'number' }),
+        `N턴마다·일단락 신호에만 걸려요 (기본 5 — 비우면 기본, 0~${LIM.minGapMax})`),
+      bindCheck(sh.moment === true, (x) => { if (x) sh.moment = true; else delete sh.moment; rerender(); }, '일단락 신호 — 큰 사건이 끝났다고 보조 AI가 알리면 갱신 (켜면 시트가 실린 턴마다 보조 호출이 돌아요)'),
       bindCheck(sh.notes !== false, (x) => { if (x) delete sh.notes; else sh.notes = false; rerender(); }, '매 턴 메모 — 보조 AI가 어차피 도는 턴에 "시트에 남길 일"을 한 줄씩 (호출은 안 늘어요)'),
       (sh.every > 0 && sh.notes !== false) ? h('p', { class: 'sce-hint' }, '변수·제안 같은 보조 일이 없는 봇은 메모가 안 쌓여요 — N턴을 길게 잡으면 오래된 일은 빠질 수 있어요(갱신은 최근 대화 24,000자를 읽어요).') : null,
       h('p', { class: 'sce-hint' }, '"큰 사건이 끝나면"은 그 사건의 이벤트·막 진입·액션 효과에 { "sheet": true }(지금 실린 시트 전부) 또는 { "sheet": ["리비아"] }를 달아요.')));

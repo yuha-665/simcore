@@ -2357,6 +2357,7 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   // 시킨 일이 없는 지시서가 된다 — 모델이 image·suggest까지 같이 흘려버린다.
   // JSON 겉껍데기(changes/reasons)는 그대로 둔다: 파서·적용 경로가 한 갈래로 유지된다.
   const noVars = !specs;
+  const sheetAsk = (!opts.allowAll && state) ? sheetMod.auxAsk(schema, state) : null; // 동적 시트 (v1.27.0) — 이번 턴에 실린 시트만
 
   // 지금 몇 시인가 (v0.65) — 없으면 "밤까지 잤다" 같은 **절대 시점** 서술을 델타로 바꿀 수가 없다.
   // 상대량("3일 후")은 글에 답이 적혀 있어 시계 없이도 되지만, 한국어 RP의 시간 표현은
@@ -2466,6 +2467,10 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     // 다음 행동 제안 (v0.43, 옵트인) — 같은 호출에 얹어 추가 비용 없이 받는다
     schema.suggest ? '' : null,
     schema.suggest ? `- 이어서 "suggest"에 유저가 다음에 입력할 만한 행동 제안 ${Math.min(Math.max(schema.suggest.count ?? 3, 2), 4)}개를 담아라. 각각 유저 시점의 짧은 한 문장(40자 이내), 서로 다른 방향으로.${schema.suggest.guide ? ` ${schema.suggest.guide}` : ''}` : null,
+    // 동적 시트 (v1.27.0, 옵트인) — 이번 턴에 실린 시트가 있을 때만. 보조는 시트 본문을 안 본다: 사건을 이름에 붙여 적을 뿐(기록자지 심판이 아니다)
+    sheetAsk ? '' : null,
+    sheetAsk && sheetAsk.notes ? `- 이어서 "sheet_notes"에, 이 인물들(${sheetAsk.ids.join(', ')}) 중 이번 장면에서 캐릭터 시트에 남길 만한 변화(관계·몸·마음·가진 것·알게 된 것)가 분명히 있었던 사람만 이름별 한 줄(60자 이내)로 담아라. 없으면 "sheet_notes"를 빼라.` : null,
+    sheetAsk && sheetAsk.moment ? '- 이번 장면에서 큰 사건이 일단락됐으면(싸움·여정·사건이 끝났거나 관계가 결정적으로 바뀜) 최상위에 "sheet_moment": true를 더하라. 아니면 빼라.' : null,
     '',
     '출력 형식 (JSON만, 다른 텍스트 금지):',
     noVars
@@ -2478,6 +2483,7 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     noVars ? null
       : (schema.suggest ? '변화가 없으면 changes와 reasons는 빈 객체로 두되 suggest는 항상 채워라' : '변화가 없으면 {"changes": {}, "reasons": {}}'),
     clockAsk ? '시간이 흘렀으면 최상위에 "clock"을 더하라 — 예: {"changes": {…}, "reasons": {…}, "clock": "18:30"}' : null,
+    sheetAsk ? `시트 메모${sheetAsk.moment ? '·일단락' : ''}은 최상위에 — 예: {"changes": {…}, "reasons": {…}, "sheet_notes": {"${sheetAsk.ids[0]}": "왼팔을 다쳤다"}${sheetAsk.moment ? ', "sheet_moment": true' : ''}}` : null,
     imgSpec ? '' : null,
     imgSpec || null,
   ].filter((x) => x !== null).join('\n');
@@ -2515,6 +2521,7 @@ function auxOutputBudget(schema, state, text) {
       sum += 30;
     }
   }
+  sum += sheetMod.auxBudget(schema, state);   // 동적 시트 메모·일단락 (v1.27.0)
   return Math.min(10000, Math.ceil(sum / 100) * 100);   // 천장 6000 → 10000 (v1.9.9, 유저 판단)
 }
 
@@ -2535,6 +2542,7 @@ function auxHasWork(schema, state = null) {
   if (shopMod.shopConfig(schema)) return true;   // 상점 첫 입고가 얹혀 간다 (v0.96)
   if (msgrMod.msgrConfig(schema)) return true;   // 메신저 선톡이 얹혀 간다 (v1.2.0)
   if (questMod.questConfig(schema)) return true;  // 의뢰판 게시가 얹혀 간다 (v1.7.9)
+  if (sheetMod.sheetsConfig(schema)?.moment) return true; // 동적 시트 일단락 신호 (v1.27.0) — 메모만으론 안 부른다(얹힘 전용)
   // 보조 갈림길 (v1.8.0) — 깃발이 선 턴만. 상태를 모르면 있다고 본다
   if (choiceMod.liveConfig(schema) && (!state || (state.meta?.liveAsk && !state.meta.pendingChoice))) return true;
   // 이미지 — 'main'은 본 프롬프트에 직접 주입되므로 보조 호출과 무관하다.
@@ -2642,13 +2650,17 @@ function applyChatCommands(schema, state, text, rng) {
   const hasActions = (schema.actions || []).length > 0;
   // /날짜도 내장 — 시간 체계를 켠 봇이면 항상 열린다 (아래 분기 주석 참고)
   const cmdTcfg = timeConfig(schema);
-  if ((!Object.keys(byCmd).length && !hasChoices && !hasActions && !cmdTcfg) || !text || !text.includes('/')) {
-    return { text, applied: [], vars: state.vars, pick: null, meta: null };
+  // /시트도 내장 (v1.27.0) — 시트 기능을 켜고 command를 안 끈 봇. 같은 이름의 변수 명령이 있으면 그쪽이 이긴다
+  const sheetCfg = sheetMod.sheetsConfig(schema);
+  const hasSheets = !!(sheetCfg && sheetCfg.command);
+  if ((!Object.keys(byCmd).length && !hasChoices && !hasActions && !cmdTcfg && !hasSheets) || !text || !text.includes('/')) {
+    return { text, applied: [], vars: state.vars, pick: null, meta: null, sheetAsk: null };
   }
   const vars = { ...state.vars };
   const applied = [];
   let pick = null;
   let meta = null; // /액션이 무장을 바꿨을 때만 채워진다 — 호스트가 state.meta에 반영
+  let sheetAsk = null; // /시트 (v1.27.0) — { ids: string[] | null }. 호스트가 meta.sheetQueue에 얹는다
   const out = text.split('\n').map((line) => {
     const m = line.match(CMD_LINE_RE);
     if (!m) return line;
@@ -2679,6 +2691,15 @@ function applyChatCommands(schema, state, text, rng) {
       meta = r.state.meta;
       applied.push({ id: `action:${a.id}`, from: !r.armed, to: r.armed, how: r.armed ? '무장' : '해제' });
       return `(시스템: 액션 ${a.label ?? a.id} — ${r.armed ? '켜짐 ●' : '꺼짐'})`;
+    }
+    // 시트 갱신 (v1.27.0) — 깃발만 세운다. 갱신은 이번 응답 뒤 어댑터가 (설계 §10). 이름 없으면 이번 프롬프트에 실린 시트 전부(null)
+    if (cmd === '시트' && !byCmd['시트'] && hasSheets) {
+      const arg = argRaw.trim();
+      if (minus || (arg && !sheetMod.SHEET_ID_RE.test(arg))) return `(시스템: 시트 — 이렇게 씁니다: /시트 (지금 나온 시트 전부) · /시트 리비아 (그 시트만, 이름은 1~${sheetMod.LIMITS.idMax}자·⟧·:·줄바꿈 없이))`;
+      const ids = arg ? [arg] : null;
+      sheetAsk = !sheetAsk ? { ids } : { ids: sheetAsk.ids && ids ? [...new Set([...sheetAsk.ids, ...ids])] : null };
+      applied.push({ id: 'sheet', from: null, to: arg || '전부', how: '시트' });
+      return '(시스템: 시트 갱신 — 이번 응답 뒤)';
     }
     // 갈림길 선택 — 기록만 한다. 집행(효과·주입)은 다음 전송 단계의 것 (rand·변화 로그·리롤 안정)
     if (cmd === '선택' && !byCmd['선택'] && hasChoices) {
@@ -2789,7 +2810,7 @@ function applyChatCommands(schema, state, text, rng) {
       : String(to);
     return `(시스템: ${def.label ?? def.id} ${how} — ${shown})`;
   }).join('\n');
-  return { text: out, applied, vars, pick, meta };
+  return { text: out, applied, vars, pick, meta, sheetAsk };
 }
 
 /** 보조 모델 응답 파싱 (관대하게: <Thoughts> 서두/코드펜스/앞뒤 잡담 허용) */
@@ -2797,12 +2818,15 @@ function parseAuxResponse(text) {
   const obj = extractJsonObject(text, 'changes');
   if (!obj) return null;
   // (함수 안에 두는 이유: test-parse가 이 함수를 단독 추출해 평가한다)
-  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'day_passed', 'clock'];
+  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment'];
   // (v1.14.5) 아는 최상위 키가 하나도 없는 객체({"delta":…})는 형식 위반 — "변화 없음"으로 삼키면 어댑터의 재시도 기회를 잃는다
   if (!KNOWN_AUX_KEYS.some((k) => k in obj)) return null;
   const changes = (obj.changes && typeof obj.changes === 'object' && !Array.isArray(obj.changes)) ? { ...obj.changes } : {};
   // day_passed·conflicts를 changes 안에 넣는 모델이 있다 — 변수로 오해해 버리지 말고 끌어올린다 (v1.14.5)
   const dayNested = changes.day_passed; delete changes.day_passed;
+  // 동적 시트 (v1.27.0) — changes 안에 넣어 온 모델도 받는다 (day_passed와 같은 관대함)
+  const sheetNotesRaw = obj.sheet_notes ?? changes.sheet_notes; delete changes.sheet_notes;
+  const sheetMomentRaw = obj.sheet_moment ?? changes.sheet_moment; delete changes.sheet_moment;
   const confNested = Array.isArray(changes.conflicts) ? changes.conflicts : null; delete changes.conflicts;
   const dayRaw = obj.day_passed ?? dayNested;
   const conflicts = Array.isArray(obj.conflicts) ? obj.conflicts : confNested;
@@ -2826,6 +2850,9 @@ function parseAuxResponse(text) {
     // 시각 보고 (v1.19.0) — 장면이 끝난 시각 글자 그대로. 읽기·적용은 엔진(outputPhase)이 스키마를 보고 한다
     // (changes 안에 넣어 온 것은 거기서 끌어올린다 — clock이라는 봇 변수가 있을 수 있어 여기선 못 가른다)
     clock: (typeof obj.clock === 'string' && obj.clock.trim()) ? obj.clock.trim().slice(0, 24) : null,
+    // 동적 시트 메모·일단락 (v1.27.0) — 정제(허용 이름·60자)는 엔진 outputPhase가
+    sheetNotes: (sheetNotesRaw && typeof sheetNotesRaw === 'object' && !Array.isArray(sheetNotesRaw)) ? sheetNotesRaw : null,
+    sheetMoment: sheetMomentRaw === true || sheetMomentRaw === 'true' || sheetMomentRaw === 1,
     truncated: obj.__truncated === true };  // 잘린 응답을 구제한 것 (v1.9.8) — 어댑터가 상태줄·콘솔에 알린다
 }
 

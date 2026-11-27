@@ -233,7 +233,89 @@ guard('② 검증', () => {
   ck('검증 — onTurn에 sheet 효과는 오류 (매 턴 갱신 = 널뛰기)', V.validateSchema(cp(OT)).errors.some((e) => e.path === '$.rules.onTurn[0]' && /매 턴/.test(e.msg)), J(V.validateSchema(cp(OT)).errors));
 });
 
-let p = 0, f = 0;
-for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
-console.log(`\n${p} passed, ${f} failed`);
-process.exit(f ? 1 : 0);
+// ═══════════════ ③ 보조 얹힘·/시트·세션 (작업 3) ═══════════════
+const NVx = { simcore: '0.1', meta: { name: 'n' }, vars: [] };
+const seenNow = (schema, ids) => engine.sendPhase(schema, engine.initState(schema, { rng }), { rng, seenSheets: ids }).state;
+guard('③ 보조 프롬프트', () => {
+  const hit = [];
+  for (const [k, t] of Object.entries(TEMPLATES)) {
+    const s = cp(t.schema ?? t);
+    const st = engine.sendPhase(s, engine.initState(s, { rng }), { rng }).state;
+    if (/sheet_/.test(engine.buildAuxPrompt(s, st, '서사', '유저 글', ''))) hit.push(k);
+  }
+  ck('옵트인 — 시트 없는 템플릿 16종의 보조 프롬프트에 sheet_가 없다', hit.length === 0, hit.join(', '));
+  const SA = { ...cp(S0), sheets: { moment: true } };
+  const pSeen = engine.buildAuxPrompt(SA, seenNow(SA, ['리비아']), '서사', '글', '');
+  ck('시트 켠 봇 — 이번 턴에 본 시트가 있으면 sheet_notes 줄과 그 이름', pSeen.includes('"sheet_notes"') && pSeen.includes('리비아'), '');
+  ck('일단락을 켠 봇 — sheet_moment 줄', pSeen.includes('"sheet_moment"'), '');
+  ck('이번 턴에 본 시트가 없으면 시트 줄이 없다', !/sheet_/.test(engine.buildAuxPrompt(SA, seenNow(SA, []), '서사', '글', '')), '');
+  const SN = { ...cp(S0), sheets: { notes: false } };
+  ck('notes·moment가 다 꺼지면 시트 줄이 없다', !/sheet_/.test(engine.buildAuxPrompt(SN, seenNow(SN, ['리비아']), '서사', '글', '')), '');
+  const SO = { ...cp(S0), sheets: {} };
+  const pNotes = engine.buildAuxPrompt(SO, seenNow(SO, ['리비아']), '서사', '글', '');
+  ck('notes만 켜면 sheet_notes만', pNotes.includes('"sheet_notes"') && !pNotes.includes('"sheet_moment"'), '');
+  ck('auxAsk — 이번 턴에 본 시트와 켜진 것', J(sheet.auxAsk(SA, seenNow(SA, ['리비아']))) === J({ ids: ['리비아'], notes: true, moment: true }) && sheet.auxAsk(SA, seenNow(SA, [])) === null,
+    J(sheet.auxAsk(SA, seenNow(SA, ['리비아']))));
+  ck('auxBudget — 본 시트 수 × 45 + 일단락 15', sheet.auxBudget(SA, seenNow(SA, ['리비아', '노엘'])) === 105 && sheet.auxBudget(SO, seenNow(SO, ['리비아'])) === 45 && sheet.auxBudget(SO, seenNow(SO, [])) === 0, '');
+  const b0 = engine.auxOutputBudget(SA, seenNow(SA, []), '서사'), b2 = engine.auxOutputBudget(SA, seenNow(SA, ['리비아', '노엘']), '서사');
+  ck('auxOutputBudget이 본 시트만큼 는다', b2 > b0, `${b0} → ${b2}`);
+  ck('auxHasWork — 일단락을 켰을 때만 참 (메모만으론 보조를 안 부른다)', engine.auxHasWork({ ...cp(NVx), sheets: { moment: true } }) === true && engine.auxHasWork({ ...cp(NVx), sheets: {} }) === false, '');
+});
+guard('③ 보조 응답', () => {
+  const pr = (t) => engine.parseAuxResponse(t);
+  const a = pr('{"changes":{},"reasons":{},"sheet_notes":{"리비아":"왼팔을 다쳤다"},"sheet_moment":true}');
+  ck('파싱 — sheet_notes·sheet_moment', a && J(a.sheetNotes) === J({ 리비아: '왼팔을 다쳤다' }) && a.sheetMoment === true, J(a));
+  ck('파싱 — sheet_moment는 true·"true"·1을 참으로', pr('{"changes":{},"sheet_moment":"true"}').sheetMoment === true && pr('{"changes":{},"sheet_moment":1}').sheetMoment === true
+    && pr('{"changes":{},"sheet_moment":"no"}').sheetMoment === false, '');
+  const only = pr('{"sheet_notes":{"리비아":"x"}}');
+  ck('파싱 — 시트 키만 든 응답도 형식 위반으로 안 버린다', !!only && J(only.sheetNotes) === J({ 리비아: 'x' }), J(only));
+  ck('파싱 — 없으면 null·false', pr('{"changes":{}}').sheetNotes === null && pr('{"changes":{}}').sheetMoment === false, '');
+  ck('파싱 — 배열·글자 sheet_notes는 null', pr('{"changes":{},"sheet_notes":["x"]}').sheetNotes === null && pr('{"changes":{},"sheet_notes":"x"}').sheetNotes === null, '');
+  const nested = pr('{"changes":{"sheet_notes":{"리비아":"x"},"sheet_moment":true},"reasons":{}}');
+  ck('파싱 — changes 안에 넣어 온 시트 키도 끌어올리고 changes에선 뺀다', J(nested.sheetNotes) === J({ 리비아: 'x' }) && nested.sheetMoment === true
+    && !('sheet_notes' in nested.changes) && !('sheet_moment' in nested.changes), J(nested));
+});
+guard('③ /시트', () => {
+  const st = engine.initState(S0, { rng });
+  const r1 = engine.applyChatCommands(S0, st, '말을 건다\n/시트');
+  ck('/시트 → sheetAsk(이번에 본 시트 전부 = null), 줄은 시스템 안내로', r1.sheetAsk && r1.sheetAsk.ids === null && r1.text === '말을 건다\n(시스템: 시트 갱신 — 이번 응답 뒤)'
+    && r1.applied.some((x) => x.id === 'sheet'), J(r1));
+  const r2 = engine.applyChatCommands(S0, st, '/시트 리비아');
+  ck('/시트 리비아 → 그 이름만', r2.sheetAsk && J(r2.sheetAsk.ids) === J(['리비아']), J(r2.sheetAsk));
+  const r3 = engine.applyChatCommands({ ...cp(S0), sheets: { command: false } }, st, '/시트');
+  ck('command: false면 글 그대로', r3.text === '/시트' && !r3.sheetAsk, J(r3));
+  const r4 = engine.applyChatCommands(S0, st, '/시트 a:b');
+  ck('이름 규칙 위반은 사용법 줄, 요청 없음', !r4.sheetAsk && /^\(시스템: 시트/.test(r4.text) && !r4.applied.length, J(r4));
+  const r6 = engine.applyChatCommands(S0, st, '/시트- 리비아');
+  ck('빼기 꼴(/시트-)은 사용법 줄, 요청 없음', !r6.sheetAsk && /^\(시스템: 시트/.test(r6.text), J(r6));
+  const r7 = engine.applyChatCommands(S0, st, '/시트 리비아\n/시트 노엘');
+  ck('한 글에 둘이면 이름을 모은다', r7.sheetAsk && J(r7.sheetAsk.ids) === J(['리비아', '노엘']), J(r7.sheetAsk));
+  const NS = cp(S); delete NS.sheets;
+  const r5 = engine.applyChatCommands(NS, engine.initState(NS, { rng }), '/시트');
+  ck('시트 없는 봇 — /시트는 글 그대로', r5.text === '/시트' && !r5.sheetAsk, J(r5));
+});
+const asyncTests = [];
+asyncTests.push(['③ 세션', async () => {
+  const { SimSession } = SC.require('session');
+  const { MapBackend } = SC.require('store');
+  const s = new SimSession(cp(S0), new MapBackend(), { chatId: 'c1' });
+  await s.init(-1);
+  await s.onSend(0, '안녕', { seenSheets: ['리비아'] });
+  const send0 = await s.store.load('send', 0);
+  ck('세션 — onSend의 seenSheets가 send:0에', !!send0 && !!send0.sheets && send0.sheets.seen['리비아'] === send0.meta.turn, J(send0 && send0.sheets));
+  const aux = '{"changes":{},"reasons":{},"sheet_notes":{"리비아":"왼팔을 다쳤다"}}';
+  await s.onOutput(1, aux);
+  const out1 = await s.store.load('out', 1);
+  ck('세션 — 보조 메모가 out:1에', out1.sheets.notes.length === 1 && out1.sheets.notes[0].text === '왼팔을 다쳤다', J(out1.sheets));
+  await s.onOutput(1, aux);
+  const out1b = await s.store.load('out', 1);
+  ck('세션 — 같은 자리 리롤은 메모를 두 번 안 쌓는다', out1b.sheets.notes.length === 1, J(out1b.sheets.notes));
+}]);
+
+(async () => {
+  for (const [label, fn] of asyncTests) { try { await fn(); } catch (e) { ck(`${label} — 예외 없이 돈다`, false, e.message); } }
+  let p = 0, f = 0;
+  for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
+  console.log(`\n${p} passed, ${f} failed`);
+  process.exit(f ? 1 : 0);
+})();

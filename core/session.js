@@ -120,7 +120,8 @@ class SimSession {
    * (리롤이면 지난번과 같은 값이 다시 들어온다)
    * 반환 { promptBlock, state, changeLog, consumedActions }
    */
-  async onSend(sendIndex, userText = '') {
+  // opts.seenSheets (v1.27.0): 이번 프롬프트에 실린 시트 이름들 — 어댑터가 마커에서 모아 넘긴다
+  async onSend(sendIndex, userText = '', opts = {}) {
     const existingPre = await this.store.load('pre', sendIndex);
     let base = existingPre ?? this.current ?? this.stampProfile(engine.initState(this.schema));
     let branched = false;
@@ -147,7 +148,7 @@ class SimSession {
     }
     if (!existingPre || branched) await this.store.save('pre', sendIndex, base);
     // userText (v1.6.0): 전투 안무의 맡김/내 수 판단용 — 굴림과 무관하니 리롤 안정성은 그대로
-    const r = engine.sendPhase(this.schema, base, { rng: this._rng(sendIndex, 'send'), userText });
+    const r = engine.sendPhase(this.schema, base, { rng: this._rng(sendIndex, 'send'), userText, seenSheets: opts.seenSheets ?? null });
     await this.store.save('send', sendIndex, r.state);
     this.current = r.state;
     return r;
@@ -176,6 +177,8 @@ class SimSession {
       msgr: parsed.msgr ?? null,   // 메신저 선톡 (v1.2.0) — 같은 응답에 실려 온다
       dayPassed: parsed.dayPassed === true, // 하루 넘김 신고 (v1.7.0) — dayClose 액션을 대신 돌린다
       clock: parsed.clock ?? null,          // 시각 보고 (v1.19.0) — 장면이 끝난 시각. 빼기는 엔진이
+      sheetNotes: parsed.sheetNotes ?? null, // 동적 시트 메모 (v1.27.0) — 같은 응답에 얹혀 온다
+      sheetMoment: parsed.sheetMoment === true, // 동적 시트 일단락 신호 (v1.27.0)
     });
     await this.store.save('out', outIndex, r.state);
     this.current = r.state;

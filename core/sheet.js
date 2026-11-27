@@ -355,9 +355,26 @@ function resolveDue(schema, state, { moment = false } = {}) {
   return m.sheetDue;
 }
 
+// ── 보조 얹힘 (매 턴 보조 호출에 한 줄 — 추가 호출 0) ───────────────
+
+/** 이번 턴 보조에게 물을 것 — 이번 턴에 실린 시트가 있고 메모·일단락 중 하나라도 켜졌을 때. 보조는 시트 본문을 안 본다 */
+function auxAsk(schema, state) {
+  const cfg = sheetsConfig(schema);
+  if (!cfg || (!cfg.notes && !cfg.moment) || !state || !state.meta || !isObj(state.sheets)) return null;
+  const T = state.meta.turn;
+  const ids = Object.keys(state.sheets.seen || {}).filter((id) => state.sheets.seen[id] === T);
+  return ids.length ? { ids, notes: cfg.notes, moment: cfg.moment } : null;
+}
+
+/** 보조 출력 예산에 더할 몫(토큰) — 메모 한 줄당 45, 일단락 15 */
+function auxBudget(schema, state) {
+  const a = auxAsk(schema, state);
+  return a ? (a.notes ? a.ids.length * 45 : 0) + (a.moment ? 15 : 0) : 0;
+}
+
 module.exports = {
   SHEET_MARKER_RE, SHEET_ID_RE, SLOT_ID_RE, LIMITS, DEFAULT_SLOTS, SHEET_HEAD,
   sheetsConfig, frameFor, keepOnRewind, validateSheets, validateSheetEffect,
   findMarkers, hasSheetMarker, replaceMarkers, stripSheetMarkers, renderDelta, trimCbs,
-  ensureSheets, whyOf, isSheetEffect, queueSheet, noteSeen, addNotes, resolveDue,
+  ensureSheets, whyOf, isSheetEffect, queueSheet, noteSeen, addNotes, resolveDue, auxAsk, auxBudget,
 };

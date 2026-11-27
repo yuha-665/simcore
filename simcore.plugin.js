@@ -45284,6 +45284,127 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 배포받은 유저가 플러그인 패널을 열지 않고도 상태를 고칠 수 있는 유일한 통로.
   // 상태창 안의 버튼은 리스가 클릭 이벤트에서 target을 잘라 넘겨서 구조적으로 못 쓴다.
   // [live-test] 'input' 훅이 유저 메시지 저장 전에 걸리는지, 반환값이 실제로 반영되는지 확인 필요.
+  // ── 동적 시트 (v1.27.0) 시작 ── 설계 docs/design-동적-시트.md
+  // 마커(⟦시트:이름⟧)를 단 시트에 채팅별 '지금 달라진 점' 칸을 끼운다. **리수 데이터는 읽기만 한다** — 이 구간에 쓰기 API가 없음을
+  // test-sheet-adapter가 핀으로 잡는다. db(페르소나)는 전송 때(beforeRequest)만 — 패널이 떠 있을 때 권한 확인창이 뜨면
+  // 자동 거부가 영구 저장되어 막간·모듈 에셋까지 막힌다(금지 #6, risu-facts "플러그인 권한"). 그 밖의 경로는 그때 읽은 사본만 쓴다.
+  const sheetMod = SimCore.require('sheet');
+  let sheetPersonaMem = null;   // { key, persona: { id, name, text } } — 이 채팅에서 전송 때 읽은 페르소나
+  const sheetSrcKey = () => (charKey ? 'sim:sheetsrc:' + charKey : null);
+
+  /** 전송 때만 부른다 (db 권한). 읽은 페르소나를 메모리 + pluginStorage에 사본으로 */
+  async function readSheetPersona() {
+    const key = sheetSrcKey();
+    if (!key) return null;
+    let persona = null;
+    try {
+      const db = await Risuai.getDatabase(['personas', 'selectedPersona']);
+      const list = Array.isArray(db?.personas) ? db.personas : [];
+      const sel = typeof db?.selectedPersona === 'number'
+        ? list[db.selectedPersona]
+        : (list.find((p) => p && (p.id === db?.selectedPersona || p.name === db?.selectedPersona)) ?? list[0]);
+      if (sel) persona = { id: String(sel.id ?? ''), name: String(sel.name ?? ''), text: String(sel.personaPrompt ?? sel.desc ?? '') };
+    } catch (e) { console.log('[simcore] 시트 — 페르소나 읽기 실패:', e?.message ?? e); }
+    if (!persona) return null;
+    sheetPersonaMem = { key, persona };
+    if (!personaCache) personaCache = { text: persona.text.trim() };   // 막간이 같은 턴에 db를 또 부르지 않게
+    try { await Risuai.pluginStorage.setItem(key, JSON.stringify({ persona, at: Date.now() })); } catch { /* 사본 저장 실패 — 메모리 사본으로 */ }
+    return persona;
+  }
+
+  /** 사본만 — db를 안 부른다 (패널·편집기·응답 뒤 갱신). 없으면 null("한 번 보낸 뒤에") */
+  async function sheetPersonaCopy() {
+    const key = sheetSrcKey();
+    if (!key) return null;
+    if (sheetPersonaMem && sheetPersonaMem.key === key) return sheetPersonaMem.persona;
+    try {
+      const raw = await Risuai.pluginStorage.getItem(key);
+      const p = raw ? JSON.parse(raw)?.persona : null;
+      if (p && typeof p.text === 'string') { sheetPersonaMem = { key, persona: p }; return p; }
+    } catch { /* 깨진 사본 — 없는 것으로 */ }
+    return null;
+  }
+
+  /** 원본 모으기 (순수) — { [시트 이름]: [{ where: 'desc'|'lore'|'chatlore'|'persona', label, raw }] }. ⚙simcore 항목은 원본이 아니다 */
+  function collectSheetSources(char, chat, persona) {
+    const out = {};
+    const put = (where, label, raw) => {
+      if (typeof raw !== 'string' || !raw.includes('⟦시트:')) return;
+      for (const id of sheetMod.findMarkers(raw)) (out[id] = out[id] || []).push({ where, label, raw });
+    };
+    put('desc', '카드 설명', char?.desc ?? char?.description ?? '');
+    for (const l of char?.globalLore || []) {
+      if (!l || l.mode === 'folder' || (typeof l.comment === 'string' && l.comment.startsWith('⚙simcore'))) continue;
+      put('lore', l.comment || '(제목 없음)', l.content);
+    }
+    for (const l of chat?.localLore || []) if (l && l.mode !== 'folder') put('chatlore', l.comment || '(제목 없음)', l.content);
+    if (persona) put('persona', persona.name || '페르소나', persona.text);
+    return out;
+  }
+
+  /** 프롬프트에 실린 시트 이름들 */
+  function sheetSeenIn(messages) {
+    const ids = [];
+    for (const m of Array.isArray(messages) ? messages : []) {
+      if (m && typeof m.content === 'string') for (const id of sheetMod.findMarkers(m.content)) if (!ids.includes(id)) ids.push(id);
+    }
+    return ids;
+  }
+
+  /** 카드·채팅에 원본이 없는 마커가 실렸으면 페르소나 시트다 — 그때만 db를 부른다 (전송 때) */
+  async function sheetMaybeReadPersona(seenIds, chat) {
+    const known = collectSheetSources(await Risuai.getCharacter(), chat, null);
+    if (seenIds.some((id) => !known[id])) await readSheetPersona();
+  }
+
+  /** 빈 껍데기가 된 메시지는 뺀다 — 빈 content를 거부하는 API가 있다 (막간과 같은 규약) */
+  const sheetDropEmpty = (messages) => messages.filter((m) => !(m && typeof m.content === 'string' && !m.content.trim()));
+
+  /** 마커 → 이 채팅의 칸 (시트 기능이 꺼진 봇은 마커만 뗀다) */
+  function sheetInsert(messages, state) {
+    if (!Array.isArray(messages)) return messages;
+    const cfg = sheetMod.sheetsConfig(schema);
+    let touched = false;
+    for (const m of messages) {
+      if (!m || typeof m.content !== 'string' || !m.content.includes('⟦시트:')) continue;
+      touched = true;
+      m.content = cfg
+        ? sheetMod.replaceMarkers(m.content, (id) => sheetMod.renderDelta(state?.sheets?.slots?.[id], sheetMod.frameFor(cfg, id)))
+        : sheetMod.stripSheetMarkers(m.content);
+    }
+    return touched ? sheetDropEmpty(messages) : messages;
+  }
+
+  /** 우리 턴이 아닌 요청 — 칸을 끼우지 않고 마커만 뗀다 (금지 #1) */
+  function sheetStripAll(messages) {
+    if (!Array.isArray(messages)) return messages;
+    let touched = false;
+    for (const m of messages) {
+      if (m && typeof m.content === 'string' && m.content.includes('⟦시트:')) { m.content = sheetMod.stripSheetMarkers(m.content); touched = true; }
+    }
+    return touched ? sheetDropEmpty(messages) : messages;
+  }
+
+  /** 손으로 칸 고치기 (패널) — 턴 진행 중엔 안 받는다. 마지막 out(없으면 boot)에 저장 */
+  async function sheetSetSlot(id, slot, text) {
+    await loadForCurrentChar();
+    const cfg = session && sheetMod.sheetsConfig(schema);
+    if (!cfg || !session.current || turnBusy) return false;
+    const ok = sheetMod.setSlot(session.current, id, slot, text, sheetMod.frameFor(cfg, id));
+    if (ok) await persistCurrent();
+    return ok;
+  }
+
+  // 테스트·디버그 배수구 (__simcoreDrainTurn 선례)
+  try {
+    globalThis.__simcoreSheet = {
+      collectSheetSources, sheetPersonaCopy, forgetPersonaMem: () => { sheetPersonaMem = null; },
+      setSlotNow: sheetSetSlot,
+      armNow: async (id) => { await loadForCurrentChar(); const r = session ? session.toggle(id) : null; await persistCurrent(); return r; },
+    };
+  } catch { /* 전역이 막힌 환경 */ }
+  // ── 동적 시트 끝 ──
+
   await Risuai.addRisuScriptHandler('input', async (content) => {
     try {
       if (!content || !content.trim()) return content;
@@ -45338,6 +45459,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (r.pick != null) session.current.meta = { ...session.current.meta, pendingChoicePick: r.pick };
       // /액션이 무장을 바꿨으면 meta 통째로 반영 (toggleAction이 만든 새 meta)
       if (r.meta) session.current.meta = r.pick != null ? { ...r.meta, pendingChoicePick: r.pick } : r.meta;
+      // /시트 (v1.27.0) — 깃발만. meta 통째 반영(/액션) 뒤에 얹어야 같은 글의 /액션이 지우지 않는다. 갱신은 이번 응답 뒤
+      if (r.sheetAsk) {
+        const q = Array.isArray(session.current.meta?.sheetQueue) ? session.current.meta.sheetQueue : [];
+        session.current.meta = { ...session.current.meta, sheetQueue: [...q, { ids: r.sheetAsk.ids, why: '명령' }] };
+      }
       await persist();
       console.log('[simcore] 채팅 명령', r.applied.map((a) => `${a.id} ${a.how}`).join(', '));
       return r.text;
@@ -45415,6 +45541,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (m && typeof m.content === 'string' && m.content.includes('⟦')) m.content = stripMarkers(m.content);
     }
     if (trFound) { try { trRemember(messages, trFound); } catch (e) { console.log('[simcore] 번역 마커 기억 실패:', e?.message ?? e); } }
+    if (type !== 'model') messages = sheetStripAll(messages); // 동적 시트 마커 — 남의 요청엔 칸을 안 끼우고 떼기만 (v1.27.0)
     if (type !== 'model') return messages;   // 우리 턴이 아닌 요청엔 아무것도 얹지 않는다
 
     // 내장 AI 생성의 메인 모델 경로(callGenLLM 'main') — 우리가 만든 요청이다.
@@ -45426,7 +45553,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           m.content = m.content.split(GEN_SENTINEL).join('').trim(); // 식별표는 모델에게 안 보낸다
         }
       }
-      return messages;
+      return sheetStripAll(messages); // 편집기 생성 요청 — 봇 컨텍스트에 실린 시트 마커는 떼기만 (v1.27.0)
     }
 
     // 직전 턴의 스트리밍 확정이 남아 있으면 먼저 정산한다 — onSend가 그 위에 서야 한다.
@@ -45452,7 +45579,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (!userMsg || userMsg.role !== 'user') {
         nonTurnRequest = true; turnBusy = false;
         console.log('[simcore] 턴이 아닌 model 요청(마지막 메시지가 ' + (userMsg?.role ?? '없음') + ') — 정산·상태 블록 없이 통과');
-        return messages;
+        return sheetInsert(messages, session.current); // 시트 칸은 읽기 전용이라 그대로 끼운다 (v1.27.0)
       }
       nonTurnRequest = false;
 
@@ -45463,7 +45590,10 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         || [...messages].reverse().find((m) => m && m.role === 'user');
       // 마지막 char 메시지의 마커가 번호와 어긋나면(중간 삭제) 전송 전에 시간선을 맞춘다 (v1.14.7, v1.14.10 멱등)
       if (chat?.message?.[sendIndex - 1]?.role === 'char') await realignTimeline(chat, sendIndex - 1, '전송', { rewrite: false });
-      const r = await session.onSend(sendIndex, userText);
+      // 동적 시트 (v1.27.0) — 이번 프롬프트에 실린 시트를 send 상태에 적고, 카드·채팅에 원본이 없는 마커가 있으면 페르소나를 읽는다(db — 전송 때만)
+      const seenSheets = sheetSeenIn(messages);
+      if (seenSheets.length && sheetMod.sheetsConfig(schema)) await sheetMaybeReadPersona(seenSheets, chat);
+      const r = await session.onSend(sendIndex, userText, { seenSheets });
       lastChangeLog = r.changeLog;
       // 강제 갈림길 (v1.8.0 strict) — 유저가 선택지 밖의 글을 보냈으면 모델은 원문을 못 본다. 대체문으로 바꾼다
       // (채팅 로그의 원문은 그대로 — 리수 메시지는 안 고친다). 리롤도 같은 길을 타므로 같은 대체문이 나간다.
@@ -45478,6 +45608,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       messages.push({ role: 'system', content: r.promptBlock });
       // 막간 (v1.5.0) — 이 턴만 페르소나 칸을 걷어낸다 (지시문은 promptBlock 끝에 이미 실렸다)
       if (r.offstage) messages = await stripPersona(messages);
+      messages = sheetInsert(messages, r.state); // 동적 시트 (v1.27.0) — 막간 뒤에 (막간은 마커가 든 페르소나 원문과 글자로 대조한다)
       await mirrorVars(chaIdx, chatIdx);
       await writeBridgeControl(chaIdx, chatIdx);
       try { const c3 = await Risuai.getChatFromIndex(chaIdx, chatIdx); bridgeSeqAtSend = c3?.scriptstate?.['$simcore_aux_seq'] ?? null; } catch { bridgeSeqAtSend = null; } // (v1.14.10)

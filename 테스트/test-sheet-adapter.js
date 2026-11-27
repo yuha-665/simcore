@@ -2,6 +2,7 @@ const __P = (...p) => require('path').resolve(__dirname, ...p);
 // v1.27.0 동적 시트 — 어댑터 배선 (가짜 리수 위에서 실제로 굴린다, test-auxbleed의 boot()와 같은 결)
 //  ① 끼우기 — beforeRequest가 마커를 이 채팅의 칸으로 바꾸고(model), 남의 요청에선 떼기만 한다 (작업 6)
 //  ② 원본·명령 — 원본 네 곳, db는 전송 때만, 페르소나 사본, /시트 깃발, 리수 데이터 쓰기 0 핀 (작업 6)
+//  ③ 뒤에서 갱신 — 응답을 안 붙잡음, 다음 전송이 기다림, 늦음·리롤·전환 버림, 실패·차단·aux off·원본 없음·정제·비밀 (작업 7)
 const fs = require('fs');
 const src = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8');
 
@@ -17,7 +18,7 @@ const SCHEMA = {
 };
 const PERSONA = '레온은 변경 영지의 새 영주다. 젊고 서툴지만 사람을 버리지 않는다.\n⟦시트:레온⟧';
 
-async function boot({ schema = SCHEMA, desc = '세라는 견습 기사다.\n⟦시트:세라⟧', chatLore = [] } = {}) {
+async function boot({ schema = SCHEMA, desc = '세라는 견습 기사다.\n⟦시트:세라⟧', chatLore = [], llm = null, argMode = 'off' } = {}) {
   const LORE = src.match(/const SCHEMA_LORE_COMMENT = '([^']+)'/)?.[1];
   const world = {
     chaIdx: 0, chatIdx: 0,
@@ -33,6 +34,8 @@ async function boot({ schema = SCHEMA, desc = '세라는 견습 기사다.\n⟦�
   };
   const store = new Map();
   const dbCalls = [];
+  world.llm = llm || { result: '', delay: 0 };
+  world.llmCalls = [];
   let inBefore = false;
   global.Risuai = {
     getCharacter: async () => world.chars[world.chaIdx],
@@ -46,9 +49,9 @@ async function boot({ schema = SCHEMA, desc = '세라는 견습 기사다.\n⟦�
     addRisuReplacer: async (k, fn) => { (global.__hooks ??= {})[k] = fn; },
     addRisuScriptHandler: async (k, fn) => { (global.__hooks ??= {})[k] = fn; },
     showContainer: async () => {}, alert: async () => {},
-    getArgument: async () => 'off',
+    getArgument: async (k) => (k === 'aux_model_mode' ? argMode : 'off'),
     onUnload: async (fn) => { global.__unload = fn; },
-    runLLMModel: async () => ({ type: 'fail', result: '' }),
+    runLLMModel: async ({ messages }) => { world.llmCalls.push(messages); await sleep(world.llm.delay || 0); return { type: world.llm.type || 'success', result: world.llm.result }; },
     pluginStorage: {
       getItem: async (k) => (store.has(k) ? store.get(k) : null),
       setItem: async (k, v) => { store.set(k, v); },
@@ -67,7 +70,7 @@ async function boot({ schema = SCHEMA, desc = '세라는 견습 기사다.\n⟦�
   await sleep(150);
   const hooks = global.__hooks;
   const before = async (msgs, type) => { inBefore = true; try { return await hooks.beforeRequest(msgs, type); } finally { inBefore = false; } };
-  const snap = (phase, i) => { const k = [...store.keys()].find((x) => x.endsWith(`:${phase}:${i}`) && x.startsWith('sim:c-sheet:')); return k ? JSON.parse(store.get(k)) : null; };
+  const snap = (phase, i, chatId = 'ch0') => { const raw = store.get(`sim:c-sheet:${chatId}:${phase}:${i}`); return raw ? JSON.parse(raw) : null; };
   return { world, store, dbCalls, hooks, before, snap, drain: globalThis.__simcoreSheet };
 }
 
@@ -165,6 +168,128 @@ const PROMPT = () => [
     ck('★ 시트 구간에 리수 쓰기 API·대입이 없다', bad.length === 0, bad.join(', '));
     const dbUse = (seg.match(/getDatabase\(/g) || []).length;
     ck('★ 시트 구간의 getDatabase는 readSheetPersona 한 곳뿐', dbUse === 1, String(dbUse));
+  }
+
+  // ═══════════════ ③ 뒤에서 갱신 (작업 7) ═══════════════
+  // 한 턴: 입력 훅 → 유저 글 → beforeRequest → output 훅(비스트리밍 인라인) → char 글. 처음 채팅은 [char 0, user 1]이라 첫 턴의 응답이 out:3
+  const turn = async (b, userText, replyText) => {
+    const inText = await b.hooks.input(userText);
+    b.world.chats['c-sheet:' + b.world.chatIdx].message.push({ role: 'user', data: typeof inText === 'string' ? inText : userText });
+    await b.before(PROMPT(), 'model');
+    const out = await b.hooks.output(replyText);
+    b.world.chats['c-sheet:' + b.world.chatIdx].message.push({ role: 'char', data: out });
+    return out;
+  };
+  {
+    const b = await boot({ llm: { result: '{"sheets":{"세라":{"관계":"경계 → 빚을 졌다고 여김"}}}', delay: 80 } });
+    const out = await turn(b, '말을 건다\n/시트 세라', '세라가 고개를 끄덕였다.');
+    ck('★ 응답이 먼저 확정된다 — 갱신은 뒤에서 도는 중', /⟦simcore:3⟧/.test(out) && b.drain.status().state === 'running', J(b.drain.status()));
+    await b.drain.armNow('away');   // 그사이 패널 조작(무장) — out:3에 저장된다
+    const ok = await b.drain.waitSheetRun(2000);
+    const o3 = b.snap('out', 3);
+    ck('★ 갱신 뒤 칸이 out:3에, due는 지워진다', ok && o3?.sheets?.slots?.세라?.관계 === '경계 → 빚을 졌다고 여김' && !o3.meta.sheetDue, J(o3 && { s: o3.sheets.slots, d: o3.meta.sheetDue }));
+    ck('★ 그사이 바뀐 무장은 그대로 남는다', o3?.meta?.armed?.away === true, J(o3 && o3.meta.armed));
+    const cur = await b.drain.current();
+    ck('current에도 칸', cur?.sheets?.slots?.세라?.관계 === '경계 → 빚을 졌다고 여김', J(cur && cur.sheets));
+    const sent = J(b.world.llmCalls);
+    ck('보조 호출 1번 — 원본 두 부분(설명 + 로어북 "세라 보충")과 대화가 실린다', b.world.llmCalls.length === 1 && sent.includes('세라는 견습 기사다') && sent.includes('세라의 검은 낡았다')
+      && sent.includes('세라가 고개를 끄덕였다'), String(b.world.llmCalls.length));
+    ck('★ 갱신은 db를 안 부른다 (getDatabase는 전송 때만)', b.dbCalls.every((c) => c.inBefore), J(b.dbCalls));
+    if (global.__unload) global.__unload();
+  }
+  {
+    const b = await boot({ llm: { result: '{"sheets":{"세라":{"관계":"새 칸"}}}', delay: 150 } });
+    await turn(b, '/시트 세라', '응답 하나');
+    b.world.chats['c-sheet:0'].message.push({ role: 'user', data: '다음' });
+    const t0 = Date.now();
+    const out = await b.before(PROMPT(), 'model');
+    ck('★ 다음 전송이 진행 중인 갱신을 기다려 새 칸으로 나간다', String(out[0].content).includes('- 관계: 새 칸') && Date.now() - t0 >= 50, J(out[0].content));
+    if (global.__unload) global.__unload();
+  }
+  {
+    const b = await boot({ llm: { result: '{"sheets":{"세라":{"관계":"늦은 칸"}}}', delay: 300 } });
+    b.drain.setWaitMs(40);
+    await turn(b, '/시트 세라', '응답 하나');
+    b.world.chats['c-sheet:0'].message.push({ role: 'user', data: '다음' });
+    const out = await b.before(PROMPT(), 'model');
+    ck('★ 상한을 넘기면 옛 칸으로 나간다', !String(out[0].content).includes('늦은 칸'), J(out[0].content));
+    await sleep(400);
+    const cur = await b.drain.current();
+    ck('★ 늦은 결과는 버린다 — out:3·current에 안 들어가고 상태는 late', !J(b.snap('out', 3)?.sheets).includes('늦은 칸') && !J(cur && cur.sheets).includes('늦은 칸') && b.drain.status().state === 'late', J(b.drain.status()));
+    if (global.__unload) global.__unload();
+  }
+  {
+    const b = await boot({ llm: { result: '{"sheets":{"세라":{"관계":"첫 응답 기준"}}}', delay: 120 } });
+    await turn(b, '/시트 세라', '첫 응답');
+    b.world.chats['c-sheet:0'].message.pop();               // 리롤 — 리수가 마지막 char 글을 지우고 같은 자리에서 다시 만든다
+    b.world.llm.result = '{"sheets":{"세라":{"관계":"다시 쓴 응답 기준"}}}';
+    await b.before(PROMPT(), 'model');
+    const out = await b.hooks.output('다시 쓴 응답');
+    b.world.chats['c-sheet:0'].message.push({ role: 'char', data: out });
+    await b.drain.waitSheetRun(2000);
+    const o3 = b.snap('out', 3);
+    ck('★ 리롤 — 칸은 새 응답의 갱신 결과 (첫 응답 기준이 안 남는다, 검토 초점 1)', o3?.sheets?.slots?.세라?.관계 === '다시 쓴 응답 기준', J(o3 && o3.sheets.slots));
+    ck('리롤 — 보조 호출은 응답마다 한 번 (2번)', b.world.llmCalls.length === 2, String(b.world.llmCalls.length));
+    if (global.__unload) global.__unload();
+  }
+  {
+    const b = await boot({ llm: { result: '{"sheets":{"세라":{"관계":"다른 채팅에 갈 뻔한 칸"}}}', delay: 150 } });
+    await turn(b, '/시트 세라', '응답');
+    b.world.chats['c-sheet:1'] = { id: 'ch1', localLore: [], message: [{ role: 'char', data: '다른 채팅' }] };
+    b.world.chatIdx = 1;
+    await b.drain.current();   // 새 채팅의 세션으로
+    await sleep(300);
+    ck('★ 채팅 전환 뒤 도착한 결과는 버린다', b.drain.status().state === 'late' && !J(b.snap('out', 3, 'ch0')?.sheets).includes('갈 뻔한'), J(b.drain.status()));
+    if (global.__unload) global.__unload();
+  }
+  {
+    const b = await boot({ llm: { result: '이건 JSON이 아니다', delay: 0 } });
+    await turn(b, '/시트 세라', '응답');
+    await b.drain.waitSheetRun(1000);
+    const o3 = b.snap('out', 3);
+    ck('★ 못 읽는 응답 — 칸 그대로·fail·due 지움·호출 1번(재시도 없음)', b.drain.status().state === 'fail' && b.world.llmCalls.length === 1 && J(o3.sheets.slots) === '{}' && !o3.meta.sheetDue, J(b.drain.status()));
+    if (global.__unload) global.__unload();
+    const b2 = await boot({ llm: { type: 'fail', result: 'Plugin calls are blocked by the caller.', delay: 0 } });
+    await turn(b2, '/시트 세라', '응답');
+    await b2.drain.waitSheetRun(1000);
+    ck('★ 차단 — fail + 안내, 호출 1번', b2.drain.status().state === 'fail' && /직접 호출이 막혀/.test(b2.drain.status().msg) && b2.world.llmCalls.length === 1, J(b2.drain.status()));
+    if (global.__unload) global.__unload();
+  }
+  {
+    const b = await boot({ schema: { ...SCHEMA, sheets: { every: 1, minGap: 0 } }, llm: { result: '{"sheets":{}}', delay: 0 } });
+    await turn(b, '그냥 말', '응답 하나');
+    await turn(b, '또 말', '응답 둘');
+    ck('★ aux off + 자동 시점(N턴) — 보조 호출 0번, 상태 skip', b.world.llmCalls.length === 0 && b.drain.status().state === 'skip', J(b.drain.status()));
+    await turn(b, '/시트 세라', '응답 셋');
+    await b.drain.waitSheetRun(1000);
+    ck('★ aux off여도 명령은 돈다 — 호출 1번', b.world.llmCalls.length === 1, String(b.world.llmCalls.length));
+    if (global.__unload) global.__unload();
+  }
+  {
+    const b = await boot({ llm: { result: '{"sheets":{}}', delay: 0 } });
+    await turn(b, '/시트 유령', '응답');
+    await b.drain.waitSheetRun(1000);
+    ck('★ 원본 없는 시트는 빠지고 ⚠ — 호출 0번', b.world.llmCalls.length === 0 && b.drain.status().state === 'skip' && J(b.drain.status().missing) === J(['유령']), J(b.drain.status()));
+    if (global.__unload) global.__unload();
+  }
+  {
+    const b = await boot({ llm: { result: J({ sheets: { 세라: { 관계: '가'.repeat(230), 기타: 'x' }, 남: { 몸: 'y' } } }), delay: 0 } });
+    await turn(b, '/시트 세라', '응답');
+    await b.drain.waitSheetRun(1000);
+    const st = b.drain.status();
+    ck('★ 정제의 버림·자름이 상태에 남는다', st.state === 'done' && st.trimmed.includes('세라.관계') && st.dropped.includes('세라.기타') && st.dropped.includes('남'), J(st));
+    ck('잘린 칸은 상한(200자)', b.snap('out', 3)?.sheets?.slots?.세라?.관계?.length === 200, '');
+    if (global.__unload) global.__unload();
+  }
+  {
+    const SS = { ...SCHEMA, secrets: [{ id: 'origin', kind: 'person', about: '세라', label: '세라의 과거', tell: 'exists', tiers: [{ when: 'x >= 5', text: '세라는 몰락한 백작가의 막내다' }] }] };
+    const b = await boot({ schema: SS, llm: { result: '{"sheets":{}}', delay: 0 } });
+    await turn(b, '/시트 세라', '응답');
+    await b.drain.waitSheetRun(1000);
+    const sent = J(b.world.llmCalls);
+    ck('★ 비밀이 켜진 봇 — 갱신 프롬프트에 안 열린 단계 글이 없다', b.world.llmCalls.length === 1 && !sent.includes('몰락한 백작가의 막내'), String(b.world.llmCalls.length));
+    ck('갱신 프롬프트에 심코어 마커가 없다', !/⟦simcore|⟦시트:/.test(sent), '');
+    if (global.__unload) global.__unload();
   }
 
   } catch (e) { ck('예외 없이 끝까지 돈다', false, e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : String(e)); }

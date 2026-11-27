@@ -5566,12 +5566,161 @@
     return ok;
   }
 
+  // ── 뒤에서 갱신 (설계 §13) — 응답 처리를 붙잡지 않는다. 다음 전송(beforeRequest)·입력(input)이 끝나기를 기다린다(상한) ──
+  // 적용 직전 대조는 out:U에 심은 갱신 토큰으로 한다 — 리롤·메시지 삭제 뒤 새 응답은 out:U를 send에서 다시 계산하므로 토큰이 사라진다.
+  // (저장 글 해시는 이미지 태그·마커가 붙어 응답 글과 달라 흔들린다.) 실패해도 칸은 그대로, 자동 재시도는 없다(루프 방지).
+  let sheetRun = null;                       // { job, promise } — 진행 중인 갱신 하나
+  let sheetWaitMs = sheetMod.LIMITS.waitMs;  // 전송이 기다리는 상한 (테스트가 줄인다)
+  let lastSheet = { state: 'idle', ids: [], msg: '', changed: [], dropped: [], trimmed: [], missing: [], at: 0 };
+  const sheetStatus = (o) => { lastSheet = { ids: [], msg: '', changed: [], dropped: [], trimmed: [], missing: [], ...o, at: Date.now() }; };
+
+  /** 응답 단계가 세운 meta.sheetDue → 토큰을 심고 뒤에서 갱신 시작. aux 모드 off면 자동 시점은 건너뛴다(명령·효과는 돈다) */
+  // replyText — 비스트리밍은 output 훅이 끝난 뒤에야 리수가 응답을 채팅에 넣는다. 갱신은 그 전에 시작되므로 응답 글을 들고 간다
+  async function sheetScheduleFromOutput(outIndex, chaIdx, chatIdx, mode, replyText = '') {
+    const due = session?.current?.meta?.sheetDue;
+    if (!due || !Array.isArray(due.ids) || !due.ids.length) return;
+    if (mode === 'off' && !due.explicit) {
+      delete session.current.meta.sheetDue;
+      await session.store.save('out', outIndex, session.current);
+      sheetStatus({ state: 'skip', ids: due.ids, msg: '상태 자동갱신이 꺼져 있어 자동 시점은 건너뛰었어요 (명령·버튼·효과는 돌아요)' });
+      return;
+    }
+    const token = Math.random().toString(36).slice(2, 10);
+    session.current.meta.sheetDue = { ...due, token };
+    await session.store.save('out', outIndex, session.current);
+    const job = { sess: session, key: charKey, chaIdx, chatIdx, outIndex, due: { ...due, token }, late: false, replyText: typeof replyText === 'string' ? replyText : '' };
+    sheetStart(job);
+  }
+
+  function sheetStart(job) {
+    const promise = runSheetUpdate(job).catch((e) => { sheetStatus({ state: 'fail', ids: job.ids || job.due?.ids || [], msg: '갱신 오류: ' + (e?.message ?? e) }); return { ok: false, why: 'error' }; });
+    sheetRun = { job, promise };
+    promise.finally(() => { if (sheetRun && sheetRun.job === job) sheetRun = null; try { if (panelBuilt) renderPanel(); } catch { /* 패널 없음 */ } });
+    return promise;
+  }
+
+  /** 진행 중인 갱신을 기다린다 (상한). 넘기면 그 job은 늦음 — 결과가 와도 버린다. 제때 끝났으면 true */
+  async function waitSheetRun(ms = sheetWaitMs) {
+    const run = sheetRun;
+    if (!run) return true;
+    if (run.job.late) return false;   // 이미 늦음 — 두 번 기다리지 않는다
+    let timer = null;
+    const ok = await Promise.race([run.promise.then(() => true, () => true), new Promise((res) => { timer = setTimeout(() => res(false), ms); })]);
+    clearTimeout(timer);
+    if (!ok) {
+      run.job.late = true;
+      sheetStatus({ state: 'late', ids: run.job.ids || run.job.due?.ids || [], msg: '갱신이 늦어 이번 턴엔 옛 칸으로 보냈어요 — 패널 [지금 갱신]으로 다시' });
+      console.log('[simcore] 시트 갱신이 상한을 넘김 — 옛 칸으로 전송, 늦은 결과는 버린다');
+    }
+    return ok;
+  }
+
+  async function sheetClearDue(job) {
+    if (job.manual) return;
+    try {
+      const out = await session.store.load('out', job.outIndex);
+      if (out?.meta?.sheetDue && out.meta.sheetDue.token === job.due.token) { delete out.meta.sheetDue; await session.store.save('out', job.outIndex, out); }
+      if (session.current?.meta?.sheetDue?.token === job.due.token) delete session.current.meta.sheetDue;
+    } catch { /* 저장소 오류 — 다음 응답 단계가 due를 새로 판정한다 */ }
+  }
+
+  /** 갱신 한 번 — 원본 모으기 → 프롬프트 → 보조 호출 → 정제 → 적용 직전 대조 → 적용. 버튼이면 job = { manual: true, ids } */
+  async function runSheetUpdate(job) {
+    const cfg = sheetMod.sheetsConfig(schema);
+    if (!cfg || !session) return { ok: false, why: 'no-sheets' };
+    const manual = job.manual === true;
+    const base = manual ? session.current : await session.store.load('out', job.outIndex);
+    if (!base || !base.sheets) return { ok: false, why: 'no-state' };
+    const ids = manual ? job.ids : job.due.ids;
+    sheetStatus({ state: 'running', ids, msg: '갱신 중…' });
+    try { if (panelBuilt) renderPanel(); } catch { /* 패널 없음 */ }
+    const chaIdx = job.chaIdx ?? await Risuai.getCurrentCharacterIndex();
+    const chatIdx = job.chatIdx ?? await Risuai.getCurrentChatIndex();
+    const char = await Risuai.getCharacter();
+    const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
+    const persona = await sheetPersonaCopy();   // db 없음 — 전송 때 읽은 사본
+    const sources = collectSheetSources(char, chat, persona);
+    const names = { user: persona?.name || '주인공', char: char?.name || '' };
+    const missing = ids.filter((id) => !sources[id]);
+    const targets = ids.filter((id) => sources[id]).map((id) => ({
+      id,
+      frame: sheetMod.frameFor(cfg, id),
+      original: sources[id].map((p) => sheetMod.trimCbs(sheetMod.stripSheetMarkers(p.raw), names).text.trim()).filter(Boolean).join('\n\n'),
+      current: base.sheets.slots[id] || {},
+      notes: (base.sheets.notes || []).filter((n) => n && n.id === id),
+    }));
+    if (!targets.length) {
+      sheetStatus({ state: 'skip', ids, missing, msg: '원본을 못 읽은 시트: ' + missing.join(', ') + ' (페르소나 시트면 한 번 보낸 뒤에)' });
+      await sheetClearDue(job);
+      return { ok: false, why: 'no-source' };
+    }
+    const outIndex = manual ? lastOutIndex : job.outIndex;
+    const cut = Number.isInteger(base.sheets.cut) ? base.sheets.cut : -1;
+    const from = Math.min(...targets.map((t) => Math.max(base.sheets.last?.[t.id]?.outIndex ?? -1, cut))) + 1;
+    // 이번 응답이 아직 채팅에 없으면(비스트리밍 — 리수는 output 훅 뒤에 넣는다) 들고 온 응답 글로 그 자리를 채운다
+    const msgs = (chat?.message || []).slice(0, outIndex + 1);
+    if (!manual && job.replyText && !(msgs[outIndex] && msgs[outIndex].role === 'char')) msgs[outIndex] = { role: 'char', data: job.replyText };
+    const conversation = sheetMod.conversationText(msgs, { fromIndex: from, toIndex: outIndex, maxChars: sheetMod.LIMITS.convChars, charName: char?.name || '캐릭터' });
+    const prompt = sheetMod.buildUpdatePrompt({ cfg, targets, conversation, names });
+    const keepAux = { ...lastAux };   // 패널 [보조 모델] 상태줄은 매 턴 보조 호출의 것 — 시트 호출이 덮지 않게
+    let text = null;
+    try { text = await callAuxLLM(prompt, sheetMod.updateBudget(cfg, targets)); } finally { lastAux = keepAux; }
+    if (!text || typeof text !== 'string') {
+      sheetStatus({ state: 'fail', ids, missing, msg: text && text.blocked ? '이 환경은 플러그인 직접 호출이 막혀 시트 갱신을 못 불러요 (루아 브리지 경유는 다음 판)' : '보조 모델 호출이 실패했어요 — 칸은 그대로' });
+      await sheetClearDue(job);
+      return { ok: false, why: 'call' };
+    }
+    const obj = engine.extractJsonObject(text, 'sheets');
+    if (!obj || !obj.sheets || typeof obj.sheets !== 'object') {
+      sheetStatus({ state: 'fail', ids, missing, msg: '보조 응답을 못 읽었어요 — 칸은 그대로' });
+      await sheetClearDue(job);
+      return { ok: false, why: 'parse' };
+    }
+    const r = sheetMod.sanitizeUpdate(obj, targets);
+    const tIds = targets.map((t) => t.id);
+    if (job.late || job.sess !== session || job.key !== charKey) {
+      sheetStatus({ state: 'late', ids, missing, msg: '갱신 결과가 늦게 와서 버렸어요 — [지금 갱신]으로 다시' });
+      return { ok: false, why: 'stale' };
+    }
+    if (manual) {
+      if (turnBusy) { sheetStatus({ state: 'late', ids, missing, msg: '그사이 턴이 시작돼 결과를 버렸어요 — 응답 뒤 다시' }); return { ok: false, why: 'busy' }; }
+      const changed = sheetMod.applyUpdate(session.current, tIds, r.updates, { turn: session.current.meta.turn - 1, outIndex, why: '손으로' });
+      await persistCurrent();
+      sheetStatus({ state: 'done', ids: tIds, changed, dropped: r.dropped, trimmed: r.trimmed, missing });
+      return { ok: true, changed };
+    }
+    const out = await session.store.load('out', job.outIndex);
+    if (!out || !out.meta || !out.meta.sheetDue || out.meta.sheetDue.token !== job.due.token || lastOutIndex !== job.outIndex) {
+      sheetStatus({ state: 'late', ids, missing, msg: '그사이 응답이 바뀌어(리롤·삭제) 갱신 결과를 버렸어요' });
+      return { ok: false, why: 'stale' };
+    }
+    const changed = sheetMod.applyUpdate(out, tIds, r.updates, { turn: job.due.turn, outIndex: job.outIndex, why: (job.due.why || []).join(' · ') });
+    delete out.meta.sheetDue;
+    await session.store.save('out', job.outIndex, out);
+    if (session.current && lastOutIndex === job.outIndex) {
+      session.current.sheets = JSON.parse(JSON.stringify(out.sheets));
+      if (session.current.meta) delete session.current.meta.sheetDue;
+    }
+    sheetStatus({ state: 'done', ids: tIds, changed, dropped: r.dropped, trimmed: r.trimmed, missing });
+    console.log('[simcore] 시트 갱신:', tIds.join(', '), '· 바뀐 칸', changed.length, r.dropped.length ? '· 버림 ' + r.dropped.join(',') : '', r.trimmed.length ? '· 자름 ' + r.trimmed.join(',') : '');
+    return { ok: true, changed };
+  }
+
+  /** 패널 [지금 갱신] — 턴 밖에서 바로, 지금 상태 기준. 턴 진행·다른 갱신 중엔 안 받는다 */
+  async function sheetRunNow(id) {
+    await loadForCurrentChar();
+    if (!session || turnBusy || sheetRun) return { ok: false, why: 'busy' };
+    return sheetStart({ manual: true, ids: [id], sess: session, key: charKey });
+  }
+
   // 테스트·디버그 배수구 (__simcoreDrainTurn 선례)
   try {
     globalThis.__simcoreSheet = {
       collectSheetSources, sheetPersonaCopy, forgetPersonaMem: () => { sheetPersonaMem = null; },
       setSlotNow: sheetSetSlot,
       armNow: async (id) => { await loadForCurrentChar(); const r = session ? session.toggle(id) : null; await persistCurrent(); return r; },
+      runSheetUpdate, waitSheetRun, sheetRunNow, status: () => lastSheet, setWaitMs: (ms) => { sheetWaitMs = ms; },
+      current: async () => { await loadForCurrentChar(); return session ? session.current : null; },
     };
   } catch { /* 전역이 막힌 환경 */ }
   // ── 동적 시트 끝 ──
@@ -5585,6 +5734,7 @@
       else await loadForCurrentChar();
       if (!session || !schema) return content;
       await flushOutputSettle();   // 미확정 스트리밍 턴이 있으면 그 결과 위에 명령을 얹는다
+      await waitSheetRun();        // 동적 시트 (v1.27.0) — 진행 중인 갱신이 out에 얹힌 뒤에 명령을 얹는다 (상한 뒤엔 옛 칸)
       // 생성이 실패해 응답이 안 온 턴 (v1.14.10) — current는 전송 단계 상태(유령)다. 직전 응답 상태로 되돌린 뒤 새 입력을 받는다.
       // 전엔 그 위에 명령·무장을 얹고 직전 out을 그 상태로 덮어 쓴 뒤 다음 전송이 전송 단계를 두 번 돌았다
       if (turnBusy && lastOutIndex >= 0) {
@@ -5729,10 +5879,12 @@
 
     // 직전 턴의 스트리밍 확정이 남아 있으면 먼저 정산한다 — onSend가 그 위에 서야 한다.
     // turnBusy를 세우기 **전에** (v1.14.10 — 확정의 finally가 turnBusy를 내려 새 턴 내내 가드가 꺼졌다)
+    try { await waitSheetRun(); } catch { /* 동적 시트 (v1.27.0) — 이미 돌던 갱신(버튼 등)을 기다린다 (상한 뒤엔 옛 칸으로) */ }
     try { await flushOutputSettle(); } catch (e) { console.log('[simcore] 확정 정산 실패:', e.message); }
     turnBusy = true; turnBusyAt = Date.now();
     try {
       // 호출부(리수 request.ts)에 try/catch가 없다 — 여기서 던지면 요청 자체가 죽는다
+      await waitSheetRun(); // 동적 시트 (v1.27.0) — 방금 확정(스트리밍)이 건 갱신까지 기다린다 (상한)
       lastSettledKey = null;   // 새 턴 — 리롤이 같은 자리(outIndex)를 다시 쓸 수 있게 걸쇠 해제
       turnProcessedKey = null; // 턴당 1회 정산 가드도 새 턴에 푼다 (v1.7.5) — 리롤이 같은 자리를 다시 굴릴 수 있게
       await loadForCurrentChar();
@@ -6402,6 +6554,8 @@
       lastChangeLog = r.changeLog;
       lastOutIndex = outIndex;
       lastAux.applied = r.changeLog.filter((c) => c.source === 'llm').length;
+      // 동적 시트 (v1.27.0) — 갱신 시점이면 토큰만 심고 뒤에서 돈다 (응답을 붙잡지 않는다, 설계 §13)
+      try { await sheetScheduleFromOutput(outIndex, chaIdx, chatIdx, mode, content); } catch (e) { console.log('[simcore] 시트 갱신 예약 실패:', e?.message ?? e); }
       // 잘린 응답 구제 (v1.9.8) — 완성된 항목만 들어갔다. 패널 [보조 모델]과 콘솔에서 보이게
       if (r.auxParsed?.truncated) {
         lastAux.status = (lastAux.status || '') + ' · ⚠ 보조 응답이 출력 상한에 잘려 완성된 항목만 반영 (' + lastAux.applied + '건) — 보조 모델의 최대 응답 길이를 올려라';

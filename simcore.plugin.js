@@ -1761,11 +1761,176 @@ function auxBudget(schema, state) {
   return a ? (a.notes ? a.ids.length * 45 : 0) + (a.moment ? 15 : 0) : 0;
 }
 
+// ── 갱신 호출 (어댑터가 응답 뒤에 따로 한 번 — 보조 모델) ──────────────
+// 유저 아이디어 "심코어에 박아 둔 OOC"가 기본 지침이다. 문구는 실제 모델 답으로 다듬는다(금지 #18 끝 단락).
+// 틀은 부탁이 아니라 코드가 쥔다 — 대상·칸 이름·상한은 sanitizeUpdate가 거른다.
+
+const DEFAULT_GUIDE = [
+  "1. 원본 시트는 고치지 않는다. '지금 달라진 점' 칸만 쓴다.",
+  '2. 대화에서 분명히 일어난 변화만 적는다. 한 번의 친절은 관계 변화가 아니다.',
+  '3. 사건 기록이 아니라 지금 상태를 적는다 ("3일째 시장에서…" ✗ → "왼팔 붕대, 회복 중" ○).',
+  '4. 원본과 다른 점만, "원본 → 지금" 꼴로. 원본과 같아졌으면 그 칸을 비운다.',
+  '5. 칸 상한 안에서. 넘치면 덜 중요한 것을 덜어낸다.',
+  '6. 바뀐 칸만 보낸다. 안 바뀐 칸은 빼라.',
+  "7. 주인공이 아직 모르는 것은 '알게 된 것'에 쓰지 않는다. 대화에 없는 것은 지어내지 않는다.",
+].join('\n');
+
+/**
+ * 갱신 프롬프트. targets = [{ id, frame, original, current, notes }] — original은 CBS를 다듬고 마커를 뗀 원본,
+ * current는 지금 칸, notes는 그 시트의 메모. 비밀·상태 블록·지시문은 받지 않는다(인자에 없다 — 보조는 비밀을 모른다).
+ */
+function buildUpdatePrompt({ cfg, targets, conversation, names = {} }) {
+  const who = [names.user ? `주인공(유저) = ${names.user}` : null, names.char ? `이 봇 = ${names.char}` : null].filter(Boolean).join(' · ');
+  const L = [
+    "너는 롤플레이 채팅의 캐릭터 시트 관리자다. 아래 시트마다 '지금 달라진 점' 칸만 고쳐 JSON으로 돌려준다.",
+    who || null,
+    '',
+    '## 갱신 지침',
+    DEFAULT_GUIDE,
+  ];
+  if (cfg && cfg.guide && cfg.guide.trim()) L.push('', '## 이 봇의 갱신 지침', cfg.guide.trim());
+  for (const t of targets || []) {
+    L.push('', `## 시트: ${t.id}`, '### 원본 (고치지 않는다)', String(t.original || '').trim() || '(원본 글 없음)');
+    const cur = renderDelta(t.current, t.frame).split('\n').slice(1).join('\n');
+    L.push("### 지금 '달라진 점' 칸", cur || '(아직 없음)');
+    L.push('### 틀 — 칸 이름 · 무엇 · 글자 상한', ...(t.frame || []).map((s) => `- ${s.id} · ${s.desc || '-'} · ${s.max}자`));
+    const notes = (t.notes || []).filter((n) => n && n.text);
+    if (notes.length) L.push('### 지난 갱신 뒤 메모 (보조가 턴마다 적은 것)', ...notes.map((n) => `- ${n.text}`));
+  }
+  L.push('', '## 지난 갱신 뒤 대화', String(conversation || '').trim() || '(대화 없음)');
+  const ex = (targets && targets[0] && targets[0].id) || '이름';
+  const s0 = (targets && targets[0] && targets[0].frame && targets[0].frame[0] && targets[0].frame[0].id) || '칸';
+  const s1 = (targets && targets[0] && targets[0].frame && targets[0].frame[1] && targets[0].frame[1].id) || '칸2';
+  L.push('', '## 출력 — JSON만, 다른 글 금지',
+    `{"sheets": {"${ex}": {"${s0}": "원본 → 지금", "${s1}": ""}}}`,
+    '- 바뀐 칸만 넣는다. 뺀 칸은 그대로 둔다. "" = 그 칸을 비운다(원본과 같아졌을 때).',
+    '- 바뀐 게 없으면 {"sheets": {}}');
+  return L.filter((x) => x !== null).join('\n');
+}
+
+/** 갱신 호출 출력 예산(토큰) — 대상 시트 칸 상한 합 / 1.6 + 봉투 120 */
+function updateBudget(cfg, targets) {
+  let sum = 0;
+  for (const t of targets || []) for (const s of (t.frame || frameFor(cfg, t.id))) sum += Number(s.max) || 0;
+  return Math.ceil(sum / 1.6) + 120;
+}
+
+/**
+ * 응답 정제 — obj는 engine.extractJsonObject(text, 'sheets')의 결과. 대상 밖 시트·틀 밖 칸·글자 아닌 값은 버리고(dropped),
+ * 상한을 넘으면 잘라 넣는다(trimmed). "" = 비움. 칸 글은 한 줄로.
+ */
+function sanitizeUpdate(obj, targets) {
+  const out = { updates: {}, dropped: [], trimmed: [] };
+  const src = isObj(obj) ? obj.sheets : null;
+  if (!isObj(src)) return out;
+  const byId = new Map((targets || []).map((t) => [t.id, t]));
+  for (const [id, slots] of Object.entries(src)) {
+    const t = byId.get(id);
+    if (!t || !isObj(slots)) { out.dropped.push(id); continue; }
+    const frame = new Map((t.frame || []).map((s) => [s.id, s]));
+    for (const [slot, v] of Object.entries(slots)) {
+      const def = frame.get(slot);
+      if (!def || typeof v !== 'string') { out.dropped.push(`${id}.${slot}`); continue; }
+      let text = oneLine(v);
+      const chars = Array.from(text);
+      if (chars.length > def.max) { text = chars.slice(0, def.max).join(''); out.trimmed.push(`${id}.${slot}`); }
+      (out.updates[id] = out.updates[id] || {})[slot] = text;
+    }
+  }
+  return out;
+}
+
+/**
+ * 갱신 적용. prev[id] = 이번에 바뀐 칸의 옛 값만(비어 있던 칸은 null — 스냅샷 크기), 바뀐 칸이 없으면 prev를 안 건드린다.
+ * last[id]는 대상 전부, 대상 시트의 메모 소비, lastTurn = turn. 반환: 바뀐 칸 [{ id, slot, from, to }] ('' = 빈 칸)
+ */
+function applyUpdate(state, ids, updates, { turn, outIndex, why } = {}) {
+  const changed = [];
+  if (!state || !isObj(state.sheets)) return changed;
+  const sh = state.sheets;
+  for (const id of ids || []) {
+    const cur = isObj(sh.slots[id]) ? sh.slots[id] : {};
+    const upd = isObj(updates && updates[id]) ? updates[id] : {};
+    const prev = {};
+    for (const [slot, to] of Object.entries(upd)) {
+      const from = typeof cur[slot] === 'string' ? cur[slot] : '';
+      if (from === to) continue;
+      prev[slot] = from === '' ? null : from;
+      if (to === '') delete cur[slot]; else cur[slot] = to;
+      changed.push({ id, slot, from, to });
+    }
+    if (Object.keys(prev).length) sh.prev[id] = prev;
+    if (Object.keys(cur).length) sh.slots[id] = cur; else delete sh.slots[id];
+    sh.last[id] = { turn, outIndex, why: why || '' };
+  }
+  const idSet = new Set(ids || []);
+  sh.notes = (sh.notes || []).filter((n) => !idSet.has(n.id));
+  if (Number.isInteger(turn)) sh.lastTurn = turn;
+  return changed;
+}
+
+/** 마지막 갱신 되돌리기 (한 단계) — prev의 칸만 돌린다(null = 지움) */
+function undoLast(state, id) {
+  if (!state || !isObj(state.sheets) || !isObj(state.sheets.prev[id])) return false;
+  const sh = state.sheets;
+  const cur = isObj(sh.slots[id]) ? sh.slots[id] : {};
+  for (const [slot, v] of Object.entries(sh.prev[id])) {
+    if (v === null) delete cur[slot]; else cur[slot] = v;
+  }
+  if (Object.keys(cur).length) sh.slots[id] = cur; else delete sh.slots[id];
+  delete sh.prev[id];
+  return true;
+}
+
+/** 패널에서 손으로 고치기 — 틀 안의 칸만, 상한 자르기, 빈 글 = 지움. 바뀌었으면 true */
+function setSlot(state, id, slot, text, frame) {
+  if (!state || !isObj(state.sheets) || typeof id !== 'string' || !SHEET_ID_RE.test(id)) return false;
+  const def = (frame || []).find((s) => s.id === slot);
+  if (!def) return false;
+  const v = Array.from(oneLine(text ?? '')).slice(0, def.max).join('');
+  const sh = state.sheets;
+  const cur = isObj(sh.slots[id]) ? sh.slots[id] : {};
+  const before = typeof cur[slot] === 'string' ? cur[slot] : '';
+  if (before === v) return false;
+  if (v === '') delete cur[slot]; else cur[slot] = v;
+  if (Object.keys(cur).length) sh.slots[id] = cur; else delete sh.slots[id];
+  return true;
+}
+
+/**
+ * 갱신에 실을 대화 — msgs[fromIndex..toIndex]({ role, data }), 머리 "유저:"/"{charName}:", 심코어 마커는 뗀다.
+ * 최신부터 maxChars까지 담고 시간순으로 되돌린다. 한 메시지가 상한보다 길면 끝부분만.
+ */
+function conversationText(msgs, { fromIndex = 0, toIndex, maxChars = LIMITS.convChars, charName = '캐릭터' } = {}) {
+  const arr = Array.isArray(msgs) ? msgs : [];
+  const lo = Math.max(0, fromIndex | 0);
+  const hi = Math.min(arr.length - 1, Number.isInteger(toIndex) ? toIndex : arr.length - 1);
+  const SEP = '\n\n';
+  const picked = [];
+  let used = 0;
+  for (let i = hi; i >= lo; i--) {
+    const m = arr[i];
+    if (!m || typeof m.data !== 'string') continue;
+    const body = stripSheetMarkers(m.data.replace(/⟦simcore:[^⟧\n]*⟧/g, '')).trim();
+    if (!body) continue;
+    let line = `${m.role === 'user' ? '유저' : charName}: ${body}`;
+    const room = maxChars - used - (picked.length ? SEP.length : 0);
+    if (line.length > room) {
+      if (picked.length) break;
+      line = '…' + line.slice(-(maxChars - 1));
+    }
+    picked.push(line);
+    used += line.length + (picked.length > 1 ? SEP.length : 0);
+  }
+  return picked.reverse().join(SEP);
+}
+
 module.exports = {
-  SHEET_MARKER_RE, SHEET_ID_RE, SLOT_ID_RE, LIMITS, DEFAULT_SLOTS, SHEET_HEAD,
+  SHEET_MARKER_RE, SHEET_ID_RE, SLOT_ID_RE, LIMITS, DEFAULT_SLOTS, SHEET_HEAD, DEFAULT_GUIDE,
   sheetsConfig, frameFor, keepOnRewind, validateSheets, validateSheetEffect,
   findMarkers, hasSheetMarker, replaceMarkers, stripSheetMarkers, renderDelta, trimCbs,
   ensureSheets, whyOf, isSheetEffect, queueSheet, noteSeen, addNotes, resolveDue, auxAsk, auxBudget,
+  buildUpdatePrompt, updateBudget, sanitizeUpdate, applyUpdate, undoLast, setSlot, conversationText,
 };
 
 });

@@ -312,6 +312,88 @@ asyncTests.push(['③ 세션', async () => {
   ck('세션 — 같은 자리 리롤은 메모를 두 번 안 쌓는다', out1b.sheets.notes.length === 1, J(out1b.sheets.notes));
 }]);
 
+// ═══════════════ ④ 갱신 호출의 순수 로직 (작업 4) ═══════════════
+guard('④ 프롬프트', () => {
+  const cfg = sheet.sheetsConfig({ sheets: { guide: '반말로 쓰지 마라' } });
+  const frame = sheet.frameFor(cfg, '리비아');
+  const p = sheet.buildUpdatePrompt({ cfg, names: { user: '노엘', char: '리비아' }, conversation: '유저: 안녕\n\n리비아: 왔어?',
+    targets: [{ id: '리비아', frame, original: '리비아는 경계심이 많다.', current: { 관계: '경계 → 호기심' }, notes: [{ turn: 3, id: '리비아', text: '손을 잡았다' }] }] });
+  const at = (s) => p.indexOf(s);
+  const G = sheet.DEFAULT_GUIDE.split('\n');
+  ck('기본 지침 일곱 줄(설계 §11)이 그대로', G.length === 7 && G.every((l) => p.includes(l)) && G[0].includes("'지금 달라진 점' 칸만") && G[6].includes('지어내지 않는다'), J(G));
+  ck('순서 — 지침 → 봇 지침 → 원본 → 지금 칸 → 틀 → 메모 → 대화 → 계약', at(G[0]) >= 0 && at(G[0]) < at('반말로 쓰지 마라') && at('반말로 쓰지 마라') < at('리비아는 경계심이 많다.')
+    && at('리비아는 경계심이 많다.') < at('경계 → 호기심') && at('경계 → 호기심') < at('다친 곳·몸과 겉모습에 남은 것') && at('다친 곳·몸과 겉모습에 남은 것') < at('손을 잡았다')
+    && at('손을 잡았다') < at('왔어?') && at('왔어?') < at('"sheets"'), p);
+  ck('틀에 칸 이름·설명·상한', p.includes('관계') && p.includes('주인공·주요 인물과의 사이') && p.includes('200자'), '');
+  ck('출력 계약 — 뺀 칸 그대로·"" 비움·변화 없음 {"sheets": {}}', p.includes('{"sheets": {}}') && p.includes('""'), '');
+  ck('주인공·이 봇 이름을 알려 준다', p.includes('노엘') && p.includes('리비아'), '');
+  const frame0 = sheet.DEFAULT_SLOTS;
+  const p0 = sheet.buildUpdatePrompt({ cfg: sheet.sheetsConfig({ sheets: {} }), names: {}, conversation: 'x', targets: [{ id: 'a', frame: frame0, original: 'o', current: {}, notes: [] }] });
+  ck('봇 지침·메모가 비면 그 절이 없고, 빈 칸은 (아직 없음)', !p0.includes('반말') && !p0.includes('메모') && p0.includes('(아직 없음)'), p0);
+  ck('예산 — 칸 상한 합 / 1.6 + 120 (기본 틀 1장 = 652, 2장 = 1183)', sheet.updateBudget(cfg, [{ id: '리비아', frame }]) === 652 && sheet.updateBudget(cfg, [{ id: 'a', frame }, { id: 'b', frame }]) === 1183,
+    String(sheet.updateBudget(cfg, [{ id: '리비아', frame }])));
+});
+guard('④ 정제', () => {
+  const targets = [{ id: '리비아', frame: sheet.DEFAULT_SLOTS }];
+  const r = sheet.sanitizeUpdate({ sheets: { 리비아: { 관계: '연인', 기타: 'x', 몸: 3, 마음: '가'.repeat(201) }, 노엘: { 관계: 'x' } } }, targets);
+  ck('정제 — 대상 밖 시트·틀 밖 칸·글자 아닌 값은 dropped', J(r.dropped.slice().sort()) === J(['노엘', '리비아.기타', '리비아.몸'].sort()), J(r));
+  ck('정제 — 상한 초과는 잘라 넣고 trimmed', r.updates.리비아.마음 === '가'.repeat(200) && J(r.trimmed) === J(['리비아.마음']) && r.updates.리비아.관계 === '연인', J(r.updates));
+  ck('정제 — 빈 글은 비움으로 남는다', sheet.sanitizeUpdate({ sheets: { 리비아: { 몸: '' } } }, targets).updates.리비아.몸 === '', '');
+  ck('정제 — sheets가 없거나 객체가 아니면 빈 결과', J(sheet.sanitizeUpdate({}, targets).updates) === '{}' && J(sheet.sanitizeUpdate(null, targets).updates) === '{}'
+    && J(sheet.sanitizeUpdate({ sheets: [] }, targets).updates) === '{}', '');
+  ck('정제 — 칸 안 줄바꿈은 한 줄로', sheet.sanitizeUpdate({ sheets: { 리비아: { 몸: '붕대\n회복 중' } } }, targets).updates.리비아.몸 === '붕대 회복 중', '');
+});
+guard('④ 적용·되돌리기', () => {
+  const st = engine.reconcileState(cp(S0), { vars: { x: 1 }, meta: { turn: 9 } });
+  st.sheets.slots = { 리비아: { 관계: '경계', 몸: '멀쩡' } };
+  st.sheets.notes = [{ turn: 7, id: '리비아', text: 'a' }, { turn: 8, id: '노엘', text: 'b' }, { turn: 8, id: '다른', text: 'c' }];
+  const ch = sheet.applyUpdate(st, ['리비아', '노엘'], { 리비아: { 관계: '연인', 몸: '', 마음: '설렘' } }, { turn: 8, outIndex: 17, why: '명령' });
+  ck('적용 — 바뀐 칸·지운 칸·새 칸', J(st.sheets.slots.리비아) === J({ 관계: '연인', 마음: '설렘' }), J(st.sheets.slots));
+  ck('적용 — prev는 바뀐 칸의 옛 값만(비어 있던 칸 = null)', J(st.sheets.prev.리비아) === J({ 관계: '경계', 몸: '멀쩡', 마음: null }), J(st.sheets.prev));
+  ck('적용 — 바뀐 게 없는 시트(노엘)는 prev를 안 건드린다', st.sheets.prev.노엘 === undefined, J(st.sheets.prev));
+  ck('적용 — last는 대상 전부, lastTurn, 대상 시트의 메모만 소비', st.sheets.last.리비아.turn === 8 && st.sheets.last.리비아.outIndex === 17 && st.sheets.last.노엘.why === '명령'
+    && st.sheets.lastTurn === 8 && J(st.sheets.notes) === J([{ turn: 8, id: '다른', text: 'c' }]), J(st.sheets));
+  ck('적용 — changed 목록', J(ch.map((c) => `${c.id}.${c.slot}:${c.from}→${c.to}`).sort()) === J(['리비아.관계:경계→연인', '리비아.마음:→설렘', '리비아.몸:멀쩡→'].sort()), J(ch));
+  ck('되돌리기 — 한 단계', sheet.undoLast(st, '리비아') === true && J(st.sheets.slots.리비아) === J({ 관계: '경계', 몸: '멀쩡' }) && st.sheets.prev.리비아 === undefined, J(st.sheets));
+  ck('되돌리기 — prev가 없으면 false', sheet.undoLast(st, '리비아') === false, '');
+  ck('손 고치기 — 상한·빈 글 = 지움·틀 밖 거부', sheet.setSlot(st, '리비아', '몸', '가'.repeat(160), sheet.DEFAULT_SLOTS) === true && st.sheets.slots.리비아.몸 === '가'.repeat(150)
+    && sheet.setSlot(st, '리비아', '몸', '', sheet.DEFAULT_SLOTS) === true && st.sheets.slots.리비아.몸 === undefined
+    && sheet.setSlot(st, '리비아', '기타', 'x', sheet.DEFAULT_SLOTS) === false, J(st.sheets.slots));
+  ck('손 고치기 — 새 시트 칸도 쓸 수 있다', sheet.setSlot(st, '새인물', '관계', '친구', sheet.DEFAULT_SLOTS) === true && st.sheets.slots.새인물.관계 === '친구', J(st.sheets.slots));
+  ck('빈 결과 {"sheets": {}}는 칸을 안 바꾼다', (() => {
+    const s2 = engine.reconcileState(cp(S0), { vars: { x: 1 }, meta: { turn: 3 } }); s2.sheets.slots = { a: { 관계: 'x' } };
+    sheet.applyUpdate(s2, ['a'], sheet.sanitizeUpdate({ sheets: {} }, [{ id: 'a', frame: sheet.DEFAULT_SLOTS }]).updates, { turn: 2, outIndex: 5, why: 'w' });
+    return J(s2.sheets.slots) === J({ a: { 관계: 'x' } }) && s2.sheets.prev.a === undefined && s2.sheets.last.a.turn === 2;
+  })(), '');
+});
+guard('④ 대화 글·크기', () => {
+  const msgs = [
+    { role: 'char', data: '첫 인사 ⟦simcore:0⟧' },
+    { role: 'user', data: '안녕' },
+    { role: 'char', data: '왔어? ⟦시트:리비아⟧' },
+    { role: 'user', data: '응' },
+    { role: 'char', data: '가'.repeat(50) },
+  ];
+  const t1 = sheet.conversationText(msgs, { fromIndex: 1, toIndex: 3, maxChars: 1000, charName: '리비아' });
+  ck('대화 — 범위·머리·마커 뗌·시간순', t1 === '유저: 안녕\n\n리비아: 왔어?\n\n유저: 응', J(t1));
+  const t2 = sheet.conversationText(msgs, { fromIndex: 0, toIndex: 4, maxChars: 60, charName: '리비아' });
+  ck('대화 — 최신부터 상한까지 (넘치는 옛 메시지는 빠진다)', t2.endsWith('가'.repeat(50)) && !t2.includes('첫 인사') && t2.length <= 60, J(t2));
+  const t3 = sheet.conversationText([{ role: 'char', data: '나'.repeat(100) }], { fromIndex: 0, toIndex: 0, maxChars: 30, charName: 'x' });
+  ck('대화 — 한 메시지가 상한보다 길면 끝부분', t3.length <= 30 && t3.endsWith('나'.repeat(10)), J(t3));
+  ck('대화 — 글자 아닌 메시지는 건너뛴다', sheet.conversationText([{ role: 'user', data: null }, { role: 'user', data: 'a' }], { fromIndex: 0, toIndex: 1, maxChars: 100, charName: 'x' }) === '유저: a', '');
+  const big = engine.reconcileState(cp(S0), { vars: { x: 1 }, meta: { turn: 1 } });
+  for (let i = 0; i < 8; i++) {
+    const id = `시트${i}이름이조금긴편이다`;
+    big.sheets.slots[id] = Object.fromEntries(sheet.DEFAULT_SLOTS.map((s) => [s.id, '가'.repeat(s.max)]));
+    big.sheets.prev[id] = Object.fromEntries(sheet.DEFAULT_SLOTS.map((s) => [s.id, '나'.repeat(s.max)]));
+    big.sheets.last[id] = { turn: 1, outIndex: 1, why: '20턴마다 · 일단락' };
+    big.sheets.seen[id] = 1;
+  }
+  for (let i = 0; i < 20; i++) big.sheets.notes.push({ turn: i, id: `시트${i % 8}이름이조금긴편이다`, text: '다'.repeat(60) });
+  const size = JSON.stringify(big.sheets).length;
+  ck('크기(설계 §17) — 시트 8 × 기본 틀 가득 + prev 가득 + 메모 20줄 < 20,000자', size < 20000, String(size));
+});
+
 (async () => {
   for (const [label, fn] of asyncTests) { try { await fn(); } catch (e) { ck(`${label} — 예외 없이 돈다`, false, e.message); } }
   let p = 0, f = 0;

@@ -137,6 +137,13 @@ const PROMPT = () => [
       && srcs['노엘']?.[0]?.where === 'chatlore' && srcs['레온']?.[0]?.where === 'persona', J(Object.fromEntries(Object.entries(srcs).map(([k, v]) => [k, v.map((x) => x.where)]))));
     ck('★ 같은 이름 둘(설명 + 로어북 "세라 보충")은 부분 둘', srcs['세라']?.length === 2, J(srcs['세라']));
     ck('⚙simcore 항목은 원본이 아니다', !Object.values(srcs).flat().some((x) => /⚙simcore/.test(x.label)), '');
+    // 최종 검토 중요 5 — 물려받은 이름(toString)인 시트도 원본 모으기가 안 죽는다 (beforeRequest 안에서 던지면 그 턴 정산이 통째로 빠진다)
+    let tsOk = false;
+    try {
+      const s2 = b.drain.collectSheetSources({ desc: '이름이 이상한 시트\n⟦시트:toString⟧', globalLore: [] }, { localLore: [] }, null);
+      tsOk = Array.isArray(s2.toString) && s2.toString.length === 1 && s2.toString[0].where === 'desc';
+    } catch { tsOk = false; }
+    ck('★ 이름이 toString인 시트도 원본 모으기가 안 죽는다', tsOk, '');
     ck('★ 원본 모으기만으로는 db를 안 부른다', b.dbCalls.length === 0, J(b.dbCalls));
     await b.before(PROMPT(), 'model');
     ck('★ getDatabase는 beforeRequest 안에서만', b.dbCalls.length >= 1 && b.dbCalls.every((c) => c.inBefore), J(b.dbCalls));
@@ -241,6 +248,101 @@ const PROMPT = () => [
     await b.drain.current();   // 새 채팅의 세션으로
     await sleep(300);
     ck('★ 채팅 전환 뒤 도착한 결과는 버린다', b.drain.status().state === 'late' && !J(b.snap('out', 3, 'ch0')?.sheets).includes('갈 뻔한'), J(b.drain.status()));
+    if (global.__unload) global.__unload();
+  }
+  // ── 최종 검토 중요 2 — 기다림은 그 갱신이 실릴 전송만 (리롤·턴 아닌 요청·다른 채팅·삭제 뒤 입력은 안 기다린다) ──
+  {
+    const b = await boot({ llm: { result: '{"sheets":{"세라":{"관계":"첫 응답 기준"}}}', delay: 300 } });
+    await turn(b, '/시트 세라', '첫 응답');
+    b.world.chats['c-sheet:0'].message.pop();               // 리롤
+    const t0 = Date.now();
+    await b.before(PROMPT(), 'model');
+    const dt = Date.now() - t0;
+    ck('★ 리롤 — 덮일 옛 갱신을 안 기다리고 바로 나간다', dt < 200, `${dt}ms`);
+    await sleep(400);                                         // 옛 갱신이 새 응답보다 먼저 끝난다
+    const cur = await b.drain.current();
+    ck('★ 리롤 중에 끝난 옛 결과는 안 얹는다 — out:3·current 그대로, 상태 late', !J(b.snap('out', 3)?.sheets).includes('첫 응답 기준') && !J(cur && cur.sheets).includes('첫 응답 기준')
+      && b.drain.status().state === 'late', J({ st: b.drain.status(), o3: b.snap('out', 3)?.sheets }));
+    if (global.__unload) global.__unload();
+  }
+  {
+    const b = await boot({ llm: { result: '{"sheets":{"세라":{"관계":"제때 온 칸"}}}', delay: 300 } });
+    b.drain.setWaitMs(100);
+    await turn(b, '/시트 세라', '응답 하나');                // 마지막 메시지가 char
+    const t0 = Date.now();
+    await b.before(PROMPT(), 'model');                       // 이어쓰기·루아 LLM()·요청 미리보기 — 턴이 아니다
+    const dt = Date.now() - t0;
+    ck('★ 턴이 아닌 model 요청은 갱신을 안 기다린다', dt < 80, `${dt}ms`);
+    await b.drain.waitSheetRun(2000);
+    ck('★ 그 요청이 갱신을 늦음으로 찍지 않는다 — 결과가 out:3에', b.snap('out', 3)?.sheets?.slots?.세라?.관계 === '제때 온 칸' && b.drain.status().state === 'done', J(b.drain.status()));
+    if (global.__unload) global.__unload();
+  }
+  {
+    const b = await boot({ llm: { result: '{"sheets":{"세라":{"관계":"이 채팅 칸"}}}', delay: 300 } });
+    await turn(b, '/시트 세라', '응답');
+    b.world.chats['c-sheet:1'] = { id: 'ch1', localLore: [], message: [{ role: 'char', data: '다른 채팅' }, { role: 'user', data: '안녕' }] };
+    b.world.chatIdx = 1;
+    const t0 = Date.now();
+    await b.before(PROMPT(), 'model');
+    const dt = Date.now() - t0;
+    ck('★ 다른 채팅의 전송은 이 채팅의 갱신을 안 기다린다', dt < 200, `${dt}ms`);
+    if (global.__unload) global.__unload();
+  }
+  {
+    // 계획 작업 7 "메시지 삭제 뒤 도착한 결과는 버린다" — 응답을 지우고 새 글을 쓰면 그 자리는 새 응답이 덮는다
+    const b = await boot({ llm: { result: '{"sheets":{"세라":{"관계":"지운 응답 기준"}}}', delay: 300 } });
+    await turn(b, '/시트 세라', '지울 응답');
+    b.world.chats['c-sheet:0'].message.pop();              // 유저가 응답을 지운다
+    const t0 = Date.now();
+    await b.hooks.input('다시 말한다\n/시트 세라');
+    const dt = Date.now() - t0;
+    ck('★ 응답을 지우고 쓴 입력은 지운 응답의 갱신을 안 기다린다', dt < 200, `${dt}ms`);
+    await sleep(400);
+    const cur = await b.drain.current();
+    ck('★ 삭제 뒤 도착한 결과는 버린다 — current·out:3에 안 들어간다', !J(cur && cur.sheets).includes('지운 응답 기준') && !J(b.snap('out', 3)?.sheets).includes('지운 응답 기준')
+      && b.drain.status().state === 'late', J(b.drain.status()));
+    if (global.__unload) global.__unload();
+  }
+  {
+    // 기다릴 자리는 그대로 기다린다 — 같은 채팅, 응답 뒤 새 입력
+    const b = await boot({ llm: { result: '{"sheets":{"세라":{"관계":"입력 전에 온 칸"}}}', delay: 150 } });
+    await turn(b, '/시트 세라', '응답');
+    const t0 = Date.now();
+    await b.hooks.input('다음 말\n/시트 세라');
+    ck('같은 채팅의 새 입력은 진행 중인 갱신을 기다린다', Date.now() - t0 >= 100 && b.snap('out', 3)?.sheets?.slots?.세라?.관계 === '입력 전에 온 칸', String(Date.now() - t0));
+    if (global.__unload) global.__unload();
+  }
+  {
+    // 최종 검토 사소 6 → 발견 — 적용 직전 out을 읽는 사이 채팅이 바뀌면 다른 채팅 저장소에 쓰지 않는다
+    const b = await boot({ llm: { result: '{"sheets":{"세라":{"관계":"A 채팅 칸"}}}', delay: 50 } });
+    await turn(b, '/시트 세라', '응답');
+    b.world.chats['c-sheet:1'] = { id: 'ch1', localLore: [], message: [{ role: 'char', data: '다른' }, { role: 'user', data: '채팅' }, { role: 'user', data: '이다' }, { role: 'char', data: '응' }] };
+    const get0 = Risuai.pluginStorage.getItem;
+    let switched = false;
+    Risuai.pluginStorage.getItem = async (k) => {
+      const v = await get0(k);
+      if (!switched && b.world.llmCalls.length === 1 && k === 'sim:c-sheet:ch0:out:3') {
+        switched = true;
+        b.world.chatIdx = 1;
+        await b.drain.current();                            // 세션이 새 채팅으로 (그 채팅의 마지막 char 자리도 3)
+      }
+      return v;
+    };
+    await sleep(300);
+    Risuai.pluginStorage.getItem = get0;
+    ck('★ 적용 직전 읽기 사이에 채팅이 바뀌면 — 새 채팅 저장소에 옛 채팅 상태를 안 쓴다', switched && b.snap('out', 3, 'ch1') === null, J({ switched, o: b.snap('out', 3, 'ch1') && b.snap('out', 3, 'ch1').sheets }));
+    ck('그 결과는 버린다 (상태 late)', b.drain.status().state === 'late', J(b.drain.status()));
+    if (global.__unload) global.__unload();
+  }
+  {
+    // 계획 작업 8 "⚠ 마커 못 봄" — 원본은 있는데 이 채팅의 프롬프트에 한 번도 안 실린 시트를 갱신하면 알려 준다
+    const b = await boot({ chatLore: [{ comment: '노엘', key: '노엘', content: '노엘은 사냥꾼이다.\n⟦시트:노엘⟧' }], llm: { result: '{"sheets":{"노엘":{"관계":"동행"}}}', delay: 0 } });
+    await turn(b, '/시트 노엘', '응답');
+    await b.drain.waitSheetRun(1000);
+    const st = b.drain.status();
+    ck('★ 프롬프트에 안 실린 시트 갱신 — 상태에 unseen', st.state === 'done' && J(st.unseen) === J(['노엘']), J(st));
+    const h = b.drain.sheetPanelHtml({ state: await b.drain.current(), sources: {}, status: st });
+    ck('★ 패널 상태줄 — 마커를 못 본 시트 안내', h.includes('마커를 못 본 시트: 노엘'), h.slice(0, 400));
     if (global.__unload) global.__unload();
   }
   {

@@ -63,6 +63,11 @@ const effErrs = (rule) => { const c = collect(); sheet.validateSheetEffect(rule,
   ck('CBS — 이름이 없으면 {{user}}를 그대로 둔다', sheet.trimCbs('{{user}}', {}).text === '{{user}}', '');
   ck('CBS — 안 닫힌 {{는 글자로 둔다', sheet.trimCbs('a {{ b', N).text === 'a {{ b', '');
   ck('CBS — {{:else}} 갈래도 블록과 같이 빠진다', sheet.trimCbs('a{{#if x}}1{{:else}}2{{/if}}b', N).text === 'ab', '');
+  // 최종 검토 중요 4 — 짝 없는 {{(오타)가 뒤의 글을 통째로 내보내 그 뒤 조건 블록이 보조에게 샜다
+  const t5 = sheet.trimCbs('체력 {{getvar::hp} / {{#if {{getvar::s}}}}숨긴 비밀{{/if}} 끝', N);
+  ck('★ CBS — 짝 없는 {{ 오타 뒤의 조건 블록도 빠진다 (오타는 글자로 남는다)', t5.text === '체력 {{getvar::hp} /  끝' && t5.blocks === 1 && t5.unclosed === false, J(t5));
+  const t6 = sheet.trimCbs('A{{#if x}}{{오타 B{{/if}}C', N);
+  ck('CBS — 블록 안의 짝 없는 {{도 블록과 같이 빠진다', t6.text === 'AC' && t6.unclosed === false, J(t6));
 
   // 실물 — 얼헌 로어북 123항목 (45개가 {{#if…}}를 쓴다, 2026-11-27 실측)
   let lore = [];
@@ -116,6 +121,12 @@ const effErrs = (rule) => { const c = collect(); sheet.validateSheetEffect(rule,
   ck('효과 — 글자·빈 배열·규칙 밖 이름·false는 오류', effErrs({ sheet: 'x' }).length > 0 && effErrs({ sheet: [] }).length > 0 && effErrs({ sheet: ['a:b'] }).length > 0 && effErrs({ sheet: false }).length > 0, '');
   ck('효과 — 다른 효과와 한 줄이면 오류', effErrs({ sheet: true, set: 'a' }).length > 0 && effErrs({ sheet: [], set: 'a' }).length >= 2, J(effErrs({ sheet: [], set: 'a' })));
   ck('효과 — 이름 9개는 오류', effErrs({ sheet: 'abcdefghi'.split('') }).length > 0, '');
+  // 최종 검토 중요 5 — 예약 이름(__proto__·constructor·prototype)은 마커도 이름도 아니다 (Object.prototype 오염)
+  ck('★ 예약 이름은 마커가 아니다 — 찾기·바꾸기·지우기 모두', J(sheet.findMarkers('⟦시트:__proto__⟧ ⟦시트:constructor⟧ ⟦시트:prototype⟧')) === '[]'
+    && sheet.replaceMarkers('⟦시트:__proto__⟧', () => 'X') === '⟦시트:__proto__⟧' && !sheet.hasSheetMarker('⟦시트:constructor⟧'), '');
+  ck('예약 이름을 품은 긴 이름은 된다 (__proto__x)', J(sheet.findMarkers('⟦시트:__proto__x⟧')) === J(['__proto__x']), '');
+  ck('★ 예약 이름은 시트·칸·효과 이름 검증에서 오류', errsOf({ sheets: { items: [{ id: '__proto__' }] } }).length > 0 && errsOf({ sheets: { items: [{ id: 'constructor' }] } }).length > 0
+    && errsOf({ sheets: { slots: [slot('__proto__'), slot('b')] } }).length > 0 && effErrs({ sheet: ['prototype'] }).length > 0, '');
 }
 
 // ═══════════════ ② 상태·효과·시점 판정 (작업 2) ═══════════════
@@ -168,6 +179,25 @@ guard('② 붙이기·every', () => {
   ck('엔진 배선 — 응답 단계가 120턴에 자동 due (why = 20턴마다)', firstDue && firstDue.T === 120 && firstDue.due.turn === 120 && firstDue.due.explicit === false
     && J(firstDue.due.ids) === J(['리비아']) && J(firstDue.due.why) === J(['20턴마다']), J(firstDue));
 });
+guard('② every — 갱신이 실패한 뒤 (최종 검토 중요 1)', () => {
+  // 갱신이 실패하면 applyUpdate가 안 돈다 — 어댑터는 due만 지운다. 그래도 다음 시도는 every 뒤 (매 턴 다시 돌지 않는다)
+  const SF = cp(S); SF.sheets = { every: 2, minGap: 0 };
+  let st = engine.reconcileState(cp(SF), { vars: { x: 1 }, meta: { turn: 0 } });
+  const dues = [];
+  for (let i = 0; i < 8; i++) {
+    const T = st.meta.turn;
+    const r = cycle(SF, st, { seen: ['리비아'] });
+    if (r.out.meta.sheetDue) dues.push(T);
+    st = r.out;
+    delete st.meta.sheetDue;
+  }
+  ck('★ every 2 + 갱신이 매번 실패 — 2턴마다 한 번씩만 (시도가 간격을 쓴다)', J(dues) === J([2, 4, 6]), J(dues));
+  const ex = engine.reconcileState(cp(SF), { vars: { x: 1 }, meta: { turn: 10 } });
+  ex.meta.turn = 15;
+  ex.meta.sheetQueue = [{ ids: ['리비아'], why: '명령' }];
+  sheet.resolveDue(SF, ex);
+  ck('명령으로 시도한 턴도 lastTurn — 간격은 그 시도에서 다시 센다', ex.sheets.lastTurn === 15, J(ex.sheets));
+});
 guard('② 효과', () => {
   // 효과 — 이벤트(응답 단계)·액션(전송 단계)
   const SE = cp(S); SE.sheets = {};
@@ -214,6 +244,28 @@ guard('② 메모', () => {
   ck('메모 — 빈 글·공백은 버린다', (() => { const st = engine.reconcileState(cp(S0), { vars: { x: 1 }, meta: { turn: 1 } }); sheet.addNotes(st, { A: '   ' }, 1, ['A']); return st.sheets.notes.length === 0; })(), '');
   const nw = cycle(cp(S0), engine.initState(cp(S0), { rng }), { seen: ['A'], notes: { A: '다쳤다', B: '안 나옴' } });
   ck('엔진 배선 — 본 시트가 send 상태에, 응답 단계 메모는 이번 턴에 본 시트만', nw.send.sheets.seen.A === nw.send.meta.turn && nw.out.sheets.notes.length === 1 && nw.out.sheets.notes[0].id === 'A', J(nw.out.sheets));
+});
+guard('② 예약 이름·물려받은 이름 (최종 검토 중요 5)', () => {
+  const fresh = () => engine.reconcileState(cp(S0), { vars: { x: 1 }, meta: { turn: 1 } });
+  let polluted = null;
+  try {
+    const st = fresh();
+    sheet.setSlot(st, '__proto__', '관계', '오염', sheet.DEFAULT_SLOTS);
+    const r = sheet.sanitizeUpdate(JSON.parse('{"sheets":{"__proto__":{"관계":"오염"}}}'), [{ id: '__proto__', frame: sheet.DEFAULT_SLOTS }]);
+    sheet.applyUpdate(st, ['__proto__'], JSON.parse('{"__proto__":{"관계":"오염"}}'), { turn: 1 });
+    sheet.setSlot(st, '리비아', '__proto__', '오염', [{ id: '__proto__', desc: '', max: 50 }]);
+    polluted = ({}).관계 !== undefined || Object.getPrototypeOf(st.sheets.slots) !== Object.prototype || Object.keys(r.updates).length > 0;
+  } finally { delete Object.prototype.관계; }
+  ck('★ __proto__ 이름이 setSlot·sanitizeUpdate·applyUpdate에 와도 Object.prototype이 그대로', polluted === false, String(polluted));
+  // toString·constructor 같은 물려받은 이름 — 바로 읽으면 함수가 나와 갱신이 조용히 사라졌다
+  let ok = false;
+  try {
+    const r = sheet.sanitizeUpdate(JSON.parse('{"sheets":{"toString":{"관계":"친해짐"}}}'), [{ id: 'toString', frame: sheet.DEFAULT_SLOTS }]);
+    const st = fresh();
+    sheet.applyUpdate(st, ['toString'], r.updates, { turn: 1 });
+    ok = Object.prototype.hasOwnProperty.call(st.sheets.slots, 'toString') && st.sheets.slots.toString.관계 === '친해짐' && Object.prototype.toString.관계 === undefined;
+  } finally { delete Object.prototype.toString.관계; }
+  ck('★ 이름이 toString인 시트도 정제·적용된다 (물려받은 함수에 쓰지 않는다)', ok, '');
 });
 guard('② 검증', () => {
   // 검증
@@ -431,6 +483,19 @@ guard('⑤ 되감기', () => {
   const r = cycle(SL, s0, { seen: ['리비아'], moment: true });
   ck('엔진 — 되감은 턴엔 due 없음(같은 턴의 sheet 효과도), 칸은 저장 때로', r.out.meta.sheetDue === undefined && r.out.meta.sheetQueue === undefined && r.out.meta.sheetRewound === undefined
     && J(r.out.sheets.slots) === J({ 리비아: { 관계: '경계' } }) && r.out.sheets.cutPending === true, J({ due: r.out.meta.sheetDue, sh: r.out.sheets }));
+  // 최종 검토 중요 3 — 응답 단계 되감기 턴에 보조가 얹은 메모는 지워진 시간선의 일이다 (되감은 뒤에 들어가면 다음 갱신 재료로 남는다)
+  const SQ = { ...cp(SK), rules: { onTurn: [], events: [{ id: 'die', when: 'x == 3', effects: [{ checkpoint: 'load' }] }] } };
+  const q0 = engine.initState(SQ, { rng });
+  q0.checkpoints = { main: cpm.snapshot(q0) };
+  q0.vars.x = 3;
+  const q = cycle(SQ, q0, { seen: ['리비아'], notes: { 리비아: '칼에 찔려 쓰러졌다' } });
+  ck('★ 응답 단계 되감기 — 그 턴 메모는 남지 않는다', J(q.out.sheets.notes) === '[]', J(q.out.sheets.notes));
+  const SA = { ...cp(SK), actions: [{ id: 'back', label: '회귀', mode: 'oneshot', effects: [{ checkpoint: 'load' }] }] };
+  const a0 = engine.initState(SA, { rng });
+  a0.checkpoints = { main: cpm.snapshot(a0) };
+  const armedBack = engine.toggleAction(SA, a0, 'back');
+  const a = cycle(SA, armedBack.state, { seen: ['리비아'], notes: { 리비아: '새 아침에 깨어났다' } });
+  ck('전송 단계 되감기(액션) — 그 응답은 새 시간선이라 메모가 남는다', armedBack.armed === true && a.out.sheets.notes.length === 1 && a.out.sheets.notes[0].text === '새 아침에 깨어났다', J({ armed: armedBack.armed, n: a.out.sheets.notes }));
 });
 asyncTests.push(['⑤ 세션', async () => {
   const { SimSession } = SC.require('session');
@@ -446,6 +511,16 @@ asyncTests.push(['⑤ 세션', async () => {
   await sA.onOutput(5, null);
   const outA = await sA.store.load('out', 5);
   ck('세션 — 되감기가 돈 응답의 outIndex가 cut, cutPending은 지운다', outA.sheets.cut === 5 && outA.sheets.cutPending === undefined, J(outA.sheets));
+  // 최종 검토 보류 3 → 발견 — 전송 단계 되감기(액션·선택지)면 그 응답은 되감은 뒤 쓰인 새 시간선의 첫 장면이다. 다음 갱신 대화에 들어가야 한다
+  const SA = { ...cp(SK), actions: [{ id: 'back', label: '회귀', mode: 'oneshot', effects: [{ checkpoint: 'load' }] }] };
+  const sB = new SimSession(cp(SA), new MapBackend(), { chatId: 'cB' });
+  await sB.init(-1);
+  sB.current.checkpoints = { main: cpm.snapshot(sB.current) };
+  sB.current = engine.toggleAction(SA, sB.current, 'back').state;
+  await sB.onSend(4, '회귀한다', { seenSheets: ['리비아'] });
+  await sB.onOutput(5, null);
+  const outB = await sB.store.load('out', 5);
+  ck('★ 세션 — 전송 단계 되감기는 cut이 그 응답 앞(유저 글 자리) — 첫 장면이 다음 갱신 대화에 든다', outB.sheets.cut === 4 && outB.sheets.cutPending === undefined, J(outB.sheets));
   // 갱신 뒤 같은 자리 리롤 → 칸이 갱신 전으로
   const back = new MapBackend();
   const s = new SimSession(cp(S0), back, { chatId: 'c1' });

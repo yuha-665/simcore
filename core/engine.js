@@ -1162,6 +1162,8 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   // 1.3 체크포인트 (v1.11.0) — 선택지·액션이 세운 저장·되감기를 지금 처리한다. 되감겼으면 이번 프롬프트가 되감긴 상태로
   // 나가고, 안내는 이번 턴 서사에 (고른 그 턴에 "눈을 뜨면 그 아침"을 쓴다). 시간 소비(1.5)보다 먼저 — 되감긴 날짜 위에 진행을 얹는다.
   for (const line of flushCheckpoints(schema, state, changeLog)) injects.push(line);
+  // 동적 시트 (v1.27.0) — 전송 단계 되감기면 이번 응답은 되감은 뒤 쓰이는 새 시간선의 첫 장면이다. 세션이 cut을 그 앞(유저 글 자리)에 둔다
+  if (state.sheets && state.sheets.cutPending === true) state.sheets.cutPending = 'send';
 
   // 1.4 시간 고정표 — 액션 항목 (v1.9.11). 눌린 액션에 고정 시간이 있으면 효과가 적은 skip_min을 덮거나(set) 더한다(add).
   // set이면 응답 단계의 보조 추정도 버려야 하므로 깃발(meta.timePin)을 세워 둔다 — 보조 프롬프트도 이 깃발을 본다.
@@ -2007,16 +2009,19 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     if (mapMod.recordVisit(schema, state, makeLookup)) changeLog.push({ id: seenId, from, to: state.vars[seenId], source: 'map' });
   }
 
-  // 8.95 체크포인트 (v1.11.0) — 이벤트·막 전환·비밀까지 다 끝난 뒤. 막 onEnter의 저장이 그 턴의 전환·진입 효과·열린 비밀까지 담고,
-  // 게임오버 이벤트의 되감기가 이번 턴에 벌어진 모든 것을 되돌린다. 안내는 다음 전송에 (통지).
-  for (const line of flushCheckpoints(schema, state, changeLog)) state.meta.pendingNotifies.push(line);
-
-  // 8.97 동적 시트 (v1.27.0) — 보조 메모는 이번 턴에 본 시트 것만 받고, 갱신 시점인지 판정한다(되감은 턴은 건너뜀).
-  // 갱신 호출 자체는 어댑터가 응답이 뜬 뒤에 (설계 §10·§13). 시트가 없는 봇은 지울 것만 지운다 (옵트인)
+  // 8.94 동적 시트 메모 (v1.27.0) — 이번 턴에 본 시트 것만. 되감기(8.95)보다 **먼저**: 응답 단계 되감기면 그 턴 메모도
+  // 지워진 시간선과 같이 비워진다(전엔 되감은 뒤에 들어가 다음 갱신 재료로 남았다 — 최종 검토). 전송 단계 되감기의 응답은 새 시간선이라 남는다
   if (state.sheets && sheetNotes) {
     const T = state.meta.turn;
     sheetMod.addNotes(state, sheetNotes, T, Object.keys(state.sheets.seen || {}).filter((id) => state.sheets.seen[id] === T));
   }
+
+  // 8.95 체크포인트 (v1.11.0) — 이벤트·막 전환·비밀까지 다 끝난 뒤. 막 onEnter의 저장이 그 턴의 전환·진입 효과·열린 비밀까지 담고,
+  // 게임오버 이벤트의 되감기가 이번 턴에 벌어진 모든 것을 되돌린다. 안내는 다음 전송에 (통지).
+  for (const line of flushCheckpoints(schema, state, changeLog)) state.meta.pendingNotifies.push(line);
+
+  // 8.97 동적 시트 (v1.27.0) — 갱신 시점인지 판정한다(되감은 턴은 건너뜀). 갱신 호출 자체는 어댑터가 응답이 뜬 뒤에 (설계 §10·§13).
+  // 시트가 없는 봇은 지울 것만 지운다 (옵트인)
   sheetMod.resolveDue(schema, state, { moment: sheetMoment === true });
 
   // 9. 턴 카운터

@@ -180,8 +180,12 @@ class SimSession {
       sheetNotes: parsed.sheetNotes ?? null, // 동적 시트 메모 (v1.27.0) — 같은 응답에 얹혀 온다
       sheetMoment: parsed.sheetMoment === true, // 동적 시트 일단락 신호 (v1.27.0)
     });
-    // 동적 시트 (v1.27.0) — 되감기가 돈 응답이면 그 자리(outIndex)를 다음 갱신 대화의 시작점으로 적는다
-    if (r.state.sheets && r.state.sheets.cutPending) { r.state.sheets.cut = outIndex; delete r.state.sheets.cutPending; }
+    // 동적 시트 (v1.27.0) — 되감기가 돈 턴이면 다음 갱신 대화를 그 뒤부터. 응답 단계 되감기는 이 응답까지 지워진 시간선(cut = outIndex),
+    // 전송 단계('send')는 이 응답이 새 시간선의 첫 장면이라 그 앞(유저 글 자리)에서 자른다 (최종 검토)
+    if (r.state.sheets && r.state.sheets.cutPending) {
+      r.state.sheets.cut = r.state.sheets.cutPending === 'send' ? outIndex - 1 : outIndex;
+      delete r.state.sheets.cutPending;
+    }
     await this.store.save('out', outIndex, r.state);
     this.current = r.state;
     return { ...r, auxParsed: parsed };

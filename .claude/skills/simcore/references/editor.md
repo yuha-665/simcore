@@ -110,6 +110,7 @@ setCharacter·globalLore 없음을 핀). 코어는 `core/bible.js`(순수 함수
 | `rules` | 규칙·이벤트 |
 | `scenario` | 시나리오 (v0.91) |
 | `secrets` | 비밀 (v1.10.0 — `TAB_SLICES.secrets.keys = ['secrets']`. 비밀 카드 = 종류(인물/세계/반전)·about·표시 이름·존재 알림 + 단계 사다리(여는 조건·밝혀지는 내용·통지). 1단계는 "낌새 (복선)" — 이유 없는 행동만. 머리에 "카드·페르소나에 적힌 비밀은 이미 새고 있다 — 여기로 옮기라" 안내. sce-board-* 골격 공유) |
+| `sheets` | 시트 (v1.27.0 — `TAB_SLICES.sheets.keys = ['sheets']`, 그룹 '진행'의 '비밀' 뒤. ① 마커 만들기(이름 → `⟦시트:이름⟧` [복사], 이름 규칙 위반이면 잠김) ② 찾은 시트(어댑터 훅 `opts.sheetSources` — 어디서·조건 블록 수·같은 이름 두 곳·닫히지 않은 `{{#` ⚠) ③ 기본 틀(2~8칸) ④ 시트별 설정(keepOnRewind·틀 따로) ⑤ 시점(command·every·minGap·moment·notes) ⑥ 지침(guide + 기본 지침 보기) ⑦ 끄기. 상수는 `validateSchema.SHEET` 사본(금지 #8) |
 | `actions` | 액션 |
 | `checks` | 판정 |
 | `time` | 시간 |
@@ -138,6 +139,7 @@ setCharacter·globalLore 없음을 핀). 코어는 `core/bible.js`(순수 함수
 | `calendar` | 달력 | `calendar` | 통째 교체 — css 원문 보존을 요청서가 못박음 |
 | `scenario` | 시나리오 | `scenario` | 통째 교체 — 막이 선형 사슬이라 부분 교체가 오히려 어긋남 |
 | `secrets` | 비밀 | `secrets` | 통째 교체 (v1.10.0) — 단계가 누적 사슬이라 같은 이유. 일반 패치(SECTIONS) 미지원, 다이제스트엔 참조 절만(내용 안 실음) |
+| `sheets` | 시트 | `sheets` | 통째 교체 (v1.27.0) — 일반 패치(SECTIONS) 미지원, 탭별 AI 요청서·기능 추가 카드 없음 |
 | `time` | 시간 | `time` | 통째 교체 (v1.0 #7) — 요청서가 달력 전환 위험 경고 동봉. **일반 패치의 time 금지는 유지** |
 
 **`ai` 탭과 `setup` 본체(setup.ai)·`meta`에는 탭별 내보내기가 없다.**

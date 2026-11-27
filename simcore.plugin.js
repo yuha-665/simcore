@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.26.5
-//@display-name SimCore (시뮬 엔진) v1.26.5 🗺️ 지도 여러 장 — 문을 누르면 다음 지도 (목록 여러 개 · 자유 글 위치)
+//@version 1.27.0
+//@display-name SimCore (시뮬 엔진) v1.27.0 🪪 동적 시트 — 마크한 시트에 채팅마다 '지금 달라진 점' 칸
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,18 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.27.0 ───────────────────────────────────────────────
+// 🪪 동적 시트 — 마크한 시트에 채팅마다 '지금 달라진 점' 칸 (유저 제안 2026-11-27 · 설계 docs/design-동적-시트.md · 계획 docs/plans/2026-11-27-동적-시트.md).
+// - 카드 설명·카드 로어북·채팅 로어북·페르소나의 시트 끝에 `⟦시트:이름⟧` 한 줄 = 심코어가 그 시트를 다뤄도 된다는 허가. 리수 데이터에는 한 글자도 안 쓴다 —
+//   칸은 채팅 상태(state.sheets)에 살아 리롤·삭제·분기·세이브·되감기를 변수처럼 따라가고, 보낼 때 마커 자리에 끼워진다(남의 요청엔 떼기만).
+// - 갱신 시점(봇마다 고름): /시트 · /시트 이름 · 현황 패널 [지금 갱신] · 효과 { sheet }(이벤트·막 진입·액션 — "큰 사건이 끝나면") · N턴마다 · 보조의 일단락 신호. 자동 시점엔 최소 간격.
+// - 갱신은 응답을 안 붙잡고 뒤에서 한 번(보조 모델). 그 갱신이 실릴 다음 전송만 기다리고(상한 45초 — 리롤·다른 채팅·이어쓰기·루아 LLM()은 안 기다림)
+//   늦거나 리롤된 결과는 버린다. 실패해도 매 턴 다시 돌지 않는다(시도가 간격을 쓴다). AI는 원본을 다시 쓰지 않고 '지금 달라진 점' 칸만 —
+//   기본 틀(관계·몸·마음·가진 것·알게 된 것)과 칸 상한은 코드가 쥔다. 기본 지침 일곱 줄은 반목표를 심은 시험 대화로 다듬었다(지어낸 원본·인용·비우기·비밀 앞지름).
+// - 페르소나는 전송 때만 읽는다(db 권한 — 패널 뒤 확인창은 영구 거부로 저장된다) · 원본의 {{#if}} 조건 블록은 보조에게 안 보낸다(가린 글이 칸을 타고 새지 않게).
+// - 편집기 [시트] 탭(마커 복사·찾은 시트·틀·시점·지침) · 현황 패널 🪪 시트 카드 · 기능 지도 줄 · 패치는 [시트] 탭에서. 되감기는 칸도 되돌린다(keepOnRewind 시트는 지금 칸).
+// - 테스트: `테스트/test-sheet.js`(코어·엔진·세션·되감기·편집기) · `테스트/test-sheet-adapter.js`(가짜 리수 — 끼우기·원본·뒤에서 갱신·패널).
 //
 // ── v1.26.5 ───────────────────────────────────────────────
 // 진단(🔬)의 버튼 판정이 보조 AI가 세우는 플래그를 몰랐다 (2026-11-21, 베리디아 실기 손질 중 발견).
@@ -1399,10 +1411,12 @@ SimCore.define("sheet", function (require, module, exports) {
 
 // 마커 — 이름 1~24자, ⟧·:·줄바꿈 없이, 앞뒤 공백 없이. 판정·치환·제거가 이 정규식 하나를 같이 쓴다
 // (risu-facts "구조를 부분 문자열로 판정하지 마라" — 있다고 보는데 못 지우는 구멍을 안 만든다)
-const SHEET_MARKER_RE = /⟦시트:([^\s⟧:\n](?:[^⟧:\n]{0,22}[^\s⟧:\n])?)⟧/g;
-const SHEET_ID_RE = /^[^\s⟧:\n](?:[^⟧:\n]{0,22}[^\s⟧:\n])?$/;
+// 예약 이름(__proto__·constructor·prototype)은 마커도 이름도 아니다 — 이름이 객체 열쇠가 되므로 Object.prototype을 건드린다
+// (최종 검토 실측: 배포 봇 마커 하나로 setSlot·sanitizeUpdate가 ({}).칸 을 바꿨다. checkpoint SLOT_RE와 같은 막기)
+const SHEET_MARKER_RE = /⟦시트:(?!(?:__proto__|constructor|prototype)⟧)([^\s⟧:\n](?:[^⟧:\n]{0,22}[^\s⟧:\n])?)⟧/g;
+const SHEET_ID_RE = /^(?!(?:__proto__|constructor|prototype)$)[^\s⟧:\n](?:[^⟧:\n]{0,22}[^\s⟧:\n])?$/;
 // 칸 이름 — 1~12자, :·줄바꿈 없이(렌더가 "- 칸: 글" 꼴이라), 앞뒤 공백 없이. 안쪽 공백은 된다("가진 것")
-const SLOT_ID_RE = /^[^\s:\n](?:[^:\n]{0,10}[^\s:\n])?$/;
+const SLOT_ID_RE = /^(?!(?:__proto__|constructor|prototype)$)[^\s:\n](?:[^:\n]{0,10}[^\s:\n])?$/;
 
 const LIMITS = {
   idMax: 24, slotIdMax: 12, slotsMin: 2, slotsMax: 8, slotMaxMin: 40, slotMaxMax: 300, items: 8,
@@ -1423,6 +1437,8 @@ const DEFAULT_SLOTS = [
 const SHEET_HEAD = '[지금 달라진 점 — 원본과 다르면 이쪽이 맞다]';
 
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+// 자기 속성만 읽는다 — toString·constructor 같은 이름을 바로 읽으면 물려받은 함수가 나온다
+const own = (o, k) => (o != null && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
 const cloneSlots = (a) => a.map((s) => ({ ...s }));
 const intIn = (x, lo, hi, def) => (Number.isInteger(x) ? Math.min(hi, Math.max(lo, x)) : def);
 const freshRe = () => new RegExp(SHEET_MARKER_RE.source, 'g');
@@ -1466,11 +1482,13 @@ function sheetsConfig(schema) {
 
 /** 이 시트의 틀 — 시트별 덮어쓰기가 있으면 그것, 아니면 기본 틀 */
 function frameFor(cfg, id) {
-  return (cfg && cfg.items && cfg.items[id] && cfg.items[id].slots) || (cfg && cfg.slots) || DEFAULT_SLOTS;
+  const it = own(cfg && cfg.items, id);
+  return (it && it.slots) || (cfg && cfg.slots) || DEFAULT_SLOTS;
 }
 
 function keepOnRewind(cfg, id) {
-  return !!(cfg && cfg.items && cfg.items[id] && cfg.items[id].keepOnRewind === true);
+  const it = own(cfg && cfg.items, id);
+  return !!(it && it.keepOnRewind === true);
 }
 
 // ── 검증 ────────────────────────────────────────────────────
@@ -1614,6 +1632,7 @@ function macroEnd(text, i) {
 
 /**
  * {{#…}} ~ 짝 맞는 {{/…}}(중첩)를 통째로 빼고, 짝 없는 여는 꼴은 끝까지 뺀다(unclosed — 가린 글이 새는 쪽으로 틀리지 않게).
+ * 짝 없는 {{(오타)는 두 글자만 글자로 두고 그 뒤를 계속 훑는다 — 전엔 남은 글을 통째로 내보내 뒤의 조건 블록이 샜다(최종 검토).
  * {{// 주석}}도 뺀다. {{user}}·{{char}}(대소문자 무관)는 names의 이름으로(없으면 그대로), 나머지 매크로는 그대로 둔다.
  * @returns {{ text: string, blocks: number, unclosed: boolean }} blocks = 뺀 바깥 블록 수
  */
@@ -1627,7 +1646,7 @@ function trimCbs(raw, names = {}) {
     const k = text.indexOf('{{', i);
     if (k < 0) { if (depth === 0) out += text.slice(i); break; }
     const end = macroEnd(text, k);
-    if (end < 0) { if (depth === 0) out += text.slice(i); break; }
+    if (end < 0) { if (depth === 0) out += text.slice(i, k + 2); i = k + 2; continue; }
     if (depth === 0) out += text.slice(i, k);
     const inner = text.slice(k + 2, end - 2).trim();
     if (inner.startsWith('#')) {
@@ -1740,6 +1759,8 @@ function resolveDue(schema, state, { moment = false } = {}) {
     }
   }
   if (!ids.length) return null;
+  // 시도가 간격을 쓴다 — 성공(applyUpdate)만 lastTurn을 밀면 갱신이 실패·늦을 때 N턴 뒤 매 턴 다시 돌았다(설계 "자동 재시도 없음", 최종 검토)
+  sh.lastTurn = T;
   m.sheetDue = { ids, why, explicit, turn: T };
   return m.sheetDue;
 }
@@ -1822,18 +1843,18 @@ function sanitizeUpdate(obj, targets) {
   const out = { updates: {}, dropped: [], trimmed: [] };
   const src = isObj(obj) ? obj.sheets : null;
   if (!isObj(src)) return out;
-  const byId = new Map((targets || []).map((t) => [t.id, t]));
+  const byId = new Map((targets || []).filter((t) => t && SHEET_ID_RE.test(t.id)).map((t) => [t.id, t]));
   for (const [id, slots] of Object.entries(src)) {
     const t = byId.get(id);
     if (!t || !isObj(slots)) { out.dropped.push(id); continue; }
-    const frame = new Map((t.frame || []).map((s) => [s.id, s]));
+    const frame = new Map((t.frame || []).filter((s) => s && SLOT_ID_RE.test(s.id)).map((s) => [s.id, s]));
     for (const [slot, v] of Object.entries(slots)) {
       const def = frame.get(slot);
       if (!def || typeof v !== 'string') { out.dropped.push(`${id}.${slot}`); continue; }
       let text = oneLine(v);
       const chars = Array.from(text);
       if (chars.length > def.max) { text = chars.slice(0, def.max).join(''); out.trimmed.push(`${id}.${slot}`); }
-      (out.updates[id] = out.updates[id] || {})[slot] = text;
+      (own(out.updates, id) || (out.updates[id] = {}))[slot] = text;
     }
   }
   return out;
@@ -1848,11 +1869,13 @@ function applyUpdate(state, ids, updates, { turn, outIndex, why } = {}) {
   if (!state || !isObj(state.sheets)) return changed;
   const sh = state.sheets;
   for (const id of ids || []) {
-    const cur = isObj(sh.slots[id]) ? sh.slots[id] : {};
-    const upd = isObj(updates && updates[id]) ? updates[id] : {};
+    if (typeof id !== 'string' || !SHEET_ID_RE.test(id)) continue;
+    const cur = isObj(own(sh.slots, id)) ? sh.slots[id] : {};
+    const upd = isObj(own(updates, id)) ? updates[id] : {};
     const prev = {};
     for (const [slot, to] of Object.entries(upd)) {
-      const from = typeof cur[slot] === 'string' ? cur[slot] : '';
+      if (!SLOT_ID_RE.test(slot) || typeof to !== 'string') continue;
+      const from = typeof own(cur, slot) === 'string' ? cur[slot] : '';
       if (from === to) continue;
       prev[slot] = from === '' ? null : from;
       if (to === '') delete cur[slot]; else cur[slot] = to;
@@ -1870,9 +1893,9 @@ function applyUpdate(state, ids, updates, { turn, outIndex, why } = {}) {
 
 /** 마지막 갱신 되돌리기 (한 단계) — prev의 칸만 돌린다(null = 지움) */
 function undoLast(state, id) {
-  if (!state || !isObj(state.sheets) || !isObj(state.sheets.prev[id])) return false;
+  if (!state || !isObj(state.sheets) || typeof id !== 'string' || !SHEET_ID_RE.test(id) || !isObj(own(state.sheets.prev, id))) return false;
   const sh = state.sheets;
-  const cur = isObj(sh.slots[id]) ? sh.slots[id] : {};
+  const cur = isObj(own(sh.slots, id)) ? sh.slots[id] : {};
   for (const [slot, v] of Object.entries(sh.prev[id])) {
     if (v === null) delete cur[slot]; else cur[slot] = v;
   }
@@ -1884,12 +1907,13 @@ function undoLast(state, id) {
 /** 패널에서 손으로 고치기 — 틀 안의 칸만, 상한 자르기, 빈 글 = 지움. 바뀌었으면 true */
 function setSlot(state, id, slot, text, frame) {
   if (!state || !isObj(state.sheets) || typeof id !== 'string' || !SHEET_ID_RE.test(id)) return false;
-  const def = (frame || []).find((s) => s.id === slot);
+  if (typeof slot !== 'string' || !SLOT_ID_RE.test(slot)) return false;
+  const def = (frame || []).find((s) => s && s.id === slot);
   if (!def) return false;
   const v = Array.from(oneLine(text ?? '')).slice(0, def.max).join('');
   const sh = state.sheets;
-  const cur = isObj(sh.slots[id]) ? sh.slots[id] : {};
-  const before = typeof cur[slot] === 'string' ? cur[slot] : '';
+  const cur = isObj(own(sh.slots, id)) ? sh.slots[id] : {};
+  const before = typeof own(cur, slot) === 'string' ? cur[slot] : '';
   if (before === v) return false;
   if (v === '') delete cur[slot]; else cur[slot] = v;
   if (Object.keys(cur).length) sh.slots[id] = cur; else delete sh.slots[id];
@@ -1963,7 +1987,7 @@ module.exports = {
   findMarkers, hasSheetMarker, replaceMarkers, stripSheetMarkers, renderDelta, trimCbs,
   ensureSheets, whyOf, isSheetEffect, queueSheet, noteSeen, addNotes, resolveDue, auxAsk, auxBudget,
   buildUpdatePrompt, updateBudget, sanitizeUpdate, applyUpdate, undoLast, setSlot, conversationText,
-  checkpointCopy, checkpointRestore,
+  checkpointCopy, checkpointRestore, own,
 };
 
 });
@@ -12647,6 +12671,8 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   // 1.3 체크포인트 (v1.11.0) — 선택지·액션이 세운 저장·되감기를 지금 처리한다. 되감겼으면 이번 프롬프트가 되감긴 상태로
   // 나가고, 안내는 이번 턴 서사에 (고른 그 턴에 "눈을 뜨면 그 아침"을 쓴다). 시간 소비(1.5)보다 먼저 — 되감긴 날짜 위에 진행을 얹는다.
   for (const line of flushCheckpoints(schema, state, changeLog)) injects.push(line);
+  // 동적 시트 (v1.27.0) — 전송 단계 되감기면 이번 응답은 되감은 뒤 쓰이는 새 시간선의 첫 장면이다. 세션이 cut을 그 앞(유저 글 자리)에 둔다
+  if (state.sheets && state.sheets.cutPending === true) state.sheets.cutPending = 'send';
 
   // 1.4 시간 고정표 — 액션 항목 (v1.9.11). 눌린 액션에 고정 시간이 있으면 효과가 적은 skip_min을 덮거나(set) 더한다(add).
   // set이면 응답 단계의 보조 추정도 버려야 하므로 깃발(meta.timePin)을 세워 둔다 — 보조 프롬프트도 이 깃발을 본다.
@@ -13492,16 +13518,19 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     if (mapMod.recordVisit(schema, state, makeLookup)) changeLog.push({ id: seenId, from, to: state.vars[seenId], source: 'map' });
   }
 
-  // 8.95 체크포인트 (v1.11.0) — 이벤트·막 전환·비밀까지 다 끝난 뒤. 막 onEnter의 저장이 그 턴의 전환·진입 효과·열린 비밀까지 담고,
-  // 게임오버 이벤트의 되감기가 이번 턴에 벌어진 모든 것을 되돌린다. 안내는 다음 전송에 (통지).
-  for (const line of flushCheckpoints(schema, state, changeLog)) state.meta.pendingNotifies.push(line);
-
-  // 8.97 동적 시트 (v1.27.0) — 보조 메모는 이번 턴에 본 시트 것만 받고, 갱신 시점인지 판정한다(되감은 턴은 건너뜀).
-  // 갱신 호출 자체는 어댑터가 응답이 뜬 뒤에 (설계 §10·§13). 시트가 없는 봇은 지울 것만 지운다 (옵트인)
+  // 8.94 동적 시트 메모 (v1.27.0) — 이번 턴에 본 시트 것만. 되감기(8.95)보다 **먼저**: 응답 단계 되감기면 그 턴 메모도
+  // 지워진 시간선과 같이 비워진다(전엔 되감은 뒤에 들어가 다음 갱신 재료로 남았다 — 최종 검토). 전송 단계 되감기의 응답은 새 시간선이라 남는다
   if (state.sheets && sheetNotes) {
     const T = state.meta.turn;
     sheetMod.addNotes(state, sheetNotes, T, Object.keys(state.sheets.seen || {}).filter((id) => state.sheets.seen[id] === T));
   }
+
+  // 8.95 체크포인트 (v1.11.0) — 이벤트·막 전환·비밀까지 다 끝난 뒤. 막 onEnter의 저장이 그 턴의 전환·진입 효과·열린 비밀까지 담고,
+  // 게임오버 이벤트의 되감기가 이번 턴에 벌어진 모든 것을 되돌린다. 안내는 다음 전송에 (통지).
+  for (const line of flushCheckpoints(schema, state, changeLog)) state.meta.pendingNotifies.push(line);
+
+  // 8.97 동적 시트 (v1.27.0) — 갱신 시점인지 판정한다(되감은 턴은 건너뜀). 갱신 호출 자체는 어댑터가 응답이 뜬 뒤에 (설계 §10·§13).
+  // 시트가 없는 봇은 지울 것만 지운다 (옵트인)
   sheetMod.resolveDue(schema, state, { moment: sheetMoment === true });
 
   // 9. 턴 카운터
@@ -15481,8 +15510,12 @@ class SimSession {
       sheetNotes: parsed.sheetNotes ?? null, // 동적 시트 메모 (v1.27.0) — 같은 응답에 얹혀 온다
       sheetMoment: parsed.sheetMoment === true, // 동적 시트 일단락 신호 (v1.27.0)
     });
-    // 동적 시트 (v1.27.0) — 되감기가 돈 응답이면 그 자리(outIndex)를 다음 갱신 대화의 시작점으로 적는다
-    if (r.state.sheets && r.state.sheets.cutPending) { r.state.sheets.cut = outIndex; delete r.state.sheets.cutPending; }
+    // 동적 시트 (v1.27.0) — 되감기가 돈 턴이면 다음 갱신 대화를 그 뒤부터. 응답 단계 되감기는 이 응답까지 지워진 시간선(cut = outIndex),
+    // 전송 단계('send')는 이 응답이 새 시간선의 첫 장면이라 그 앞(유저 글 자리)에서 자른다 (최종 검토)
+    if (r.state.sheets && r.state.sheets.cutPending) {
+      r.state.sheets.cut = r.state.sheets.cutPending === 'send' ? outIndex - 1 : outIndex;
+      delete r.state.sheets.cutPending;
+    }
     await this.store.save('out', outIndex, r.state);
     this.current = r.state;
     return { ...r, auxParsed: parsed };
@@ -45483,7 +45516,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
   /** 원본 모으기 (순수) — { [시트 이름]: [{ where: 'desc'|'lore'|'chatlore'|'persona', label, raw }] }. ⚙simcore 항목은 원본이 아니다 */
   function collectSheetSources(char, chat, persona) {
-    const out = {};
+    const out = Object.create(null);   // 시트 이름이 열쇠 — toString 같은 이름이 물려받은 함수를 집지 않게 (최종 검토)
     const put = (where, label, raw) => {
       if (typeof raw !== 'string' || !raw.includes('⟦시트:')) return;
       for (const id of sheetMod.findMarkers(raw)) (out[id] = out[id] || []).push({ where, label, raw });
@@ -45556,8 +45589,10 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // (저장 글 해시는 이미지 태그·마커가 붙어 응답 글과 달라 흔들린다.) 실패해도 칸은 그대로, 자동 재시도는 없다(루프 방지).
   let sheetRun = null;                       // { job, promise } — 진행 중인 갱신 하나
   let sheetWaitMs = sheetMod.LIMITS.waitMs;  // 전송이 기다리는 상한 (테스트가 줄인다)
-  let lastSheet = { state: 'idle', ids: [], msg: '', changed: [], dropped: [], trimmed: [], missing: [], at: 0 };
-  const sheetStatus = (o) => { lastSheet = { ids: [], msg: '', changed: [], dropped: [], trimmed: [], missing: [], ...o, at: Date.now() }; };
+  let lastSheet = { state: 'idle', ids: [], msg: '', changed: [], dropped: [], trimmed: [], missing: [], unseen: [], at: 0 };
+  const sheetStatus = (o) => { lastSheet = { ids: [], msg: '', changed: [], dropped: [], trimmed: [], missing: [], unseen: [], ...o, at: Date.now() }; };
+  // 버린 결과의 상태줄은 그 job이 아직 지금 갱신일 때만 — 리롤 뒤 새 갱신이 돌고 있으면 옛 job이 그 줄을 덮지 않는다
+  const sheetStatusIfCurrent = (job, o) => { if (!sheetRun || sheetRun.job === job) sheetStatus(o); };
 
   /** 응답 단계가 세운 meta.sheetDue → 토큰을 심고 뒤에서 갱신 시작. aux 모드 off면 자동 시점은 건너뛴다(명령·효과는 돈다) */
   // replyText — 비스트리밍은 output 훅이 끝난 뒤에야 리수가 응답을 채팅에 넣는다. 갱신은 그 전에 시작되므로 응답 글을 들고 간다
@@ -45584,11 +45619,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     return promise;
   }
 
-  /** 진행 중인 갱신을 기다린다 (상한). 넘기면 그 job은 늦음 — 결과가 와도 버린다. 제때 끝났으면 true */
+  /** 진행 중인 갱신을 기다린다 (상한). 넘기면 그 job은 늦음 — 결과가 와도 버린다. 제때 끝났으면 true. 요청을 안 가린다 — 훅은 waitSheetForRequest */
   async function waitSheetRun(ms = sheetWaitMs) {
     const run = sheetRun;
     if (!run) return true;
-    if (run.job.late) return false;   // 이미 늦음 — 두 번 기다리지 않는다
+    if (run.job.late || run.job.stale) return false;   // 이미 늦음·덮일 것 — 두 번 기다리지 않는다
     let timer = null;
     const ok = await Promise.race([run.promise.then(() => true, () => true), new Promise((res) => { timer = setTimeout(() => res(false), ms); })]);
     clearTimeout(timer);
@@ -45600,12 +45635,47 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     return ok;
   }
 
+  /** 지금 요청의 자리 — pendingUser = 입력 훅(유저 글이 아직 채팅에 없다: 그 글은 message.length 자리에 들어간다) */
+  async function sheetReqCtx(pendingUser = false) {
+    const chaIdx = await Risuai.getCurrentCharacterIndex();
+    const chatIdx = await Risuai.getCurrentChatIndex();
+    const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
+    const msgs = Array.isArray(chat?.message) ? chat.message : [];
+    if (pendingUser) return { chaIdx, chatIdx, realTurn: true, sendIndex: msgs.length };
+    const sendIndex = Math.max(0, msgs.length - 1);
+    return { chaIdx, chatIdx, realTurn: msgs[sendIndex]?.role === 'user', sendIndex };
+  }
+
+  /**
+   * 훅(입력·전송)의 기다림 — 그 갱신이 실릴 전송만 기다린다 (최종 검토: 전엔 요청을 안 가려 리롤·루아 LLM()·다른 봇 전송까지 최대 45초 붙잡았다).
+   * 다른 채팅·턴이 아닌 요청(이어쓰기·루아 LLM()·미리보기)이면 안 기다리고 늦음도 안 찍는다. 그 응답 자리 이하로 보내면(리롤·지우고 다시 쓰기)
+   * 그 갱신은 새 응답이 덮을 것이라 덮일 것(stale)으로 두고 안 기다린다. 자리를 못 읽으면 전처럼 기다린다.
+   */
+  async function waitSheetForRequest({ pendingUser = false } = {}) {
+    const run = sheetRun;
+    if (!run || run.job.late || run.job.stale) return true;
+    const job = run.job;
+    let ctx = null;
+    try { ctx = await sheetReqCtx(pendingUser); } catch { ctx = null; }
+    if (ctx) {
+      if (ctx.chaIdx !== job.chaIdx || ctx.chatIdx !== job.chatIdx) return true;
+      if (!ctx.realTurn) return true;
+      if (Number.isInteger(job.outIndex) && ctx.sendIndex <= job.outIndex) {
+        job.stale = true;
+        console.log('[simcore] 시트 갱신 — 그 응답 자리를 다시 쓰는 전송(리롤·삭제 뒤) — 결과는 버린다');
+        return true;
+      }
+    }
+    return waitSheetRun();
+  }
+
   async function sheetClearDue(job) {
     if (job.manual) return;
+    const sess = job.sess;
     try {
-      const out = await session.store.load('out', job.outIndex);
-      if (out?.meta?.sheetDue && out.meta.sheetDue.token === job.due.token) { delete out.meta.sheetDue; await session.store.save('out', job.outIndex, out); }
-      if (session.current?.meta?.sheetDue?.token === job.due.token) delete session.current.meta.sheetDue;
+      const out = await sess.store.load('out', job.outIndex);
+      if (out?.meta?.sheetDue && out.meta.sheetDue.token === job.due.token) { delete out.meta.sheetDue; await sess.store.save('out', job.outIndex, out); }
+      if (sess.current?.meta?.sheetDue?.token === job.due.token) delete sess.current.meta.sheetDue;
     } catch { /* 저장소 오류 — 다음 응답 단계가 due를 새로 판정한다 */ }
   }
 
@@ -45631,9 +45701,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       id,
       frame: sheetMod.frameFor(cfg, id),
       original: sources[id].map((p) => sheetMod.trimCbs(sheetMod.stripSheetMarkers(p.raw), names).text.trim()).filter(Boolean).join('\n\n'),
-      current: base.sheets.slots[id] || {},
+      current: sheetMod.own(base.sheets.slots, id) || {},
       notes: (base.sheets.notes || []).filter((n) => n && n.id === id),
     }));
+    // 계획 작업 8 "⚠ 마커 못 봄" — 원본은 있는데 이 채팅의 프롬프트에 한 번도 안 실린 시트 (로어북이 안 켜졌거나 페르소나가 다르다). 칸은 실릴 때 보인다
+    const unseen = targets.map((t) => t.id).filter((id) => !Number.isInteger(sheetMod.own(base.sheets.seen, id)));
     if (!targets.length) {
       sheetStatus({ state: 'skip', ids, missing, msg: '원본을 못 읽은 시트: ' + missing.join(', ') + ' (페르소나 시트면 한 번 보낸 뒤에)' });
       await sheetClearDue(job);
@@ -45641,7 +45713,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     }
     const outIndex = manual ? lastOutIndex : job.outIndex;
     const cut = Number.isInteger(base.sheets.cut) ? base.sheets.cut : -1;
-    const from = Math.min(...targets.map((t) => Math.max(base.sheets.last?.[t.id]?.outIndex ?? -1, cut))) + 1;
+    const from = Math.min(...targets.map((t) => Math.max(sheetMod.own(base.sheets.last, t.id)?.outIndex ?? -1, cut))) + 1;
     // 이번 응답이 아직 채팅에 없으면(비스트리밍 — 리수는 output 훅 뒤에 넣는다) 들고 온 응답 글로 그 자리를 채운다
     const msgs = (chat?.message || []).slice(0, outIndex + 1);
     if (!manual && job.replyText && !(msgs[outIndex] && msgs[outIndex].role === 'char')) msgs[outIndex] = { role: 'char', data: job.replyText };
@@ -45663,30 +45735,35 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     }
     const r = sheetMod.sanitizeUpdate(obj, targets);
     const tIds = targets.map((t) => t.id);
+    const STALE_MSG = '그사이 응답이 바뀌어(리롤·삭제) 갱신 결과를 버렸어요';
+    if (job.stale) { sheetStatusIfCurrent(job, { state: 'late', ids, missing, msg: STALE_MSG }); return { ok: false, why: 'stale' }; }
     if (job.late || job.sess !== session || job.key !== charKey) {
-      sheetStatus({ state: 'late', ids, missing, msg: '갱신 결과가 늦게 와서 버렸어요 — [지금 갱신]으로 다시' });
+      sheetStatusIfCurrent(job, { state: 'late', ids, missing, msg: '갱신 결과가 늦게 와서 버렸어요 — [지금 갱신]으로 다시' });
       return { ok: false, why: 'stale' };
     }
     if (manual) {
       if (turnBusy) { sheetStatus({ state: 'late', ids, missing, msg: '그사이 턴이 시작돼 결과를 버렸어요 — 응답 뒤 다시' }); return { ok: false, why: 'busy' }; }
       const changed = sheetMod.applyUpdate(session.current, tIds, r.updates, { turn: session.current.meta.turn - 1, outIndex, why: '손으로' });
       await persistCurrent();
-      sheetStatus({ state: 'done', ids: tIds, changed, dropped: r.dropped, trimmed: r.trimmed, missing });
+      sheetStatus({ state: 'done', ids: tIds, changed, dropped: r.dropped, trimmed: r.trimmed, missing, unseen });
       return { ok: true, changed };
     }
-    const out = await session.store.load('out', job.outIndex);
-    if (!out || !out.meta || !out.meta.sheetDue || out.meta.sheetDue.token !== job.due.token || lastOutIndex !== job.outIndex) {
-      sheetStatus({ state: 'late', ids, missing, msg: '그사이 응답이 바뀌어(리롤·삭제) 갱신 결과를 버렸어요' });
+    // 부른 세션의 저장소로만 읽고 쓴다 — 읽는 사이(await) 채팅이 바뀌면 그 채팅 저장소에 이 채팅 상태를 쓰던 구멍 (최종 검토)
+    const sess = job.sess;
+    const out = await sess.store.load('out', job.outIndex);
+    if (job.stale || job.late || sess !== session || job.key !== charKey
+      || !out || !out.meta || !out.meta.sheetDue || out.meta.sheetDue.token !== job.due.token || lastOutIndex !== job.outIndex) {
+      sheetStatusIfCurrent(job, { state: 'late', ids, missing, msg: STALE_MSG });
       return { ok: false, why: 'stale' };
     }
     const changed = sheetMod.applyUpdate(out, tIds, r.updates, { turn: job.due.turn, outIndex: job.outIndex, why: (job.due.why || []).join(' · ') });
     delete out.meta.sheetDue;
-    await session.store.save('out', job.outIndex, out);
-    if (session.current && lastOutIndex === job.outIndex) {
-      session.current.sheets = JSON.parse(JSON.stringify(out.sheets));
-      if (session.current.meta) delete session.current.meta.sheetDue;
+    await sess.store.save('out', job.outIndex, out);
+    if (sess === session && sess.current && lastOutIndex === job.outIndex) {
+      sess.current.sheets = JSON.parse(JSON.stringify(out.sheets));
+      if (sess.current.meta) delete sess.current.meta.sheetDue;
     }
-    sheetStatus({ state: 'done', ids: tIds, changed, dropped: r.dropped, trimmed: r.trimmed, missing });
+    sheetStatus({ state: 'done', ids: tIds, changed, dropped: r.dropped, trimmed: r.trimmed, missing, unseen });
     console.log('[simcore] 시트 갱신:', tIds.join(', '), '· 바뀐 칸', changed.length, r.dropped.length ? '· 버림 ' + r.dropped.join(',') : '', r.trimmed.length ? '· 자름 ' + r.trimmed.join(',') : '');
     return { ok: true, changed };
   }
@@ -45694,8 +45771,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   /** 패널 [지금 갱신] — 턴 밖에서 바로, 지금 상태 기준. 턴 진행·다른 갱신 중엔 안 받는다 */
   async function sheetRunNow(id) {
     await loadForCurrentChar();
+    // 자리를 같이 들고 간다 — 전송 훅이 이 갱신을 기다릴지 가른다 (같은 채팅의 다음 턴만 기다린다). 읽은 뒤에 바쁨을 본다(읽는 사이 턴이 시작될 수 있다)
+    const chaIdx = await Risuai.getCurrentCharacterIndex();
+    const chatIdx = await Risuai.getCurrentChatIndex();
     if (!session || turnBusy || sheetRun) return { ok: false, why: 'busy' };
-    return sheetStart({ manual: true, ids: [id], sess: session, key: charKey });
+    return sheetStart({ manual: true, ids: [id], sess: session, key: charKey, chaIdx, chatIdx, outIndex: lastOutIndex });
   }
 
   // ── 패널 시트 카드 (설계 §14) — 칸 보기·손으로 고치기·↩ 되돌리기·[지금 갱신]. db는 안 부른다(페르소나는 사본) ──
@@ -45714,29 +45794,31 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (status.trimmed?.length) extra.push(`✂ 손질 ${status.trimmed.length}건`);
       if (status.dropped?.length) extra.push(`⛔ 버림 ${status.dropped.length}건`);
       if (status.missing?.length) extra.push(`원본 못 읽음: ${status.missing.join(', ')}`);
+      if (status.unseen?.length) extra.push(`⚠ 마커를 못 본 시트: ${status.unseen.join(', ')} — 프롬프트에 실려야 칸이 보여요`);
       out.push(`<div class="sc-sheet-status ${esc(status.state)}">${esc(head + (status.msg || ''))}${extra.length ? ' · ' + esc(extra.join(' · ')) : ''}</div>`);
     }
     if (!ids.length) {
       out.push('<p class="muted">아직 찾은 시트가 없어요 — 시트 본문 끝에 <code>⟦시트:이름⟧</code> 한 줄을 붙이세요 (편집기 [시트] 탭에서 복사).</p>');
       return out.join('');
     }
+    const own = sheetMod.own;   // 시트 이름이 열쇠 — 물려받은 이름(toString 등)이 함수를 집지 않게
     for (const id of ids) {
-      const src = sources[id] || [];
+      const src = own(sources, id) || [];
       const where = src.length
         ? src.map((x) => (WHERE[x.where] || x.where) + ((x.where === 'lore' || x.where === 'chatlore') ? ` '${x.label}'` : '')).join(' · ')
         : '⚠ 원본을 못 찾음 — 페르소나 시트면 이 채팅에서 한 번 보낸 뒤에 보여요';
       const frame = sheetMod.frameFor(cfg, id);
-      const slots = sh.slots?.[id] || {};
-      const last = sh.last?.[id];
+      const slots = own(sh.slots, id) || {};
+      const last = own(sh.last, id);
       const recent = status?.state === 'done' && Array.isArray(status.changed) ? status.changed.filter((c) => c.id === id) : [];
       const dis = (x) => (x ? ' disabled' : '');
       out.push(`<div class="sc-sheet">`
         + `<div class="sc-sheet-head"><span class="sc-sheet-name">🪪 ${esc(id)}</span>`
-        + `<button type="button" class="sc-sheet-btn" data-act="sheet-undo" data-sheet="${esc(id)}"${dis(busy || !sh.prev?.[id])}>↩ 되돌리기</button>`
+        + `<button type="button" class="sc-sheet-btn" data-act="sheet-undo" data-sheet="${esc(id)}"${dis(busy || !own(sh.prev, id))}>↩ 되돌리기</button>`
         + `<button type="button" class="sc-sheet-btn" data-act="sheet-run" data-sheet="${esc(id)}"${dis(busy || !src.length)}>지금 갱신</button></div>`
         + `<div class="sc-sheet-meta">${esc(where)} · ${esc(last ? `${last.turn}턴 · ${last.why || '-'}` : '아직 갱신 전')}</div>`
         + (recent.length ? `<div class="sc-sheet-diff">${recent.map((c) => esc(`${c.slot}: ${c.from || '(없음)'} → ${c.to || '(비움)'}`)).join('<br>')}</div>` : '')
-        + frame.map((s) => `<label class="sc-sheet-slot"><span>${esc(s.id)}</span><textarea rows="2" maxlength="${s.max}" data-sheet="${esc(id)}" data-slot="${esc(s.id)}"${dis(busy)}>${esc(slots[s.id] || '')}</textarea></label>`).join('')
+        + frame.map((s) => `<label class="sc-sheet-slot"><span>${esc(s.id)}</span><textarea rows="2" maxlength="${s.max}" data-sheet="${esc(id)}" data-slot="${esc(s.id)}"${dis(busy)}>${esc(typeof own(slots, s.id) === 'string' ? slots[s.id] : '')}</textarea></label>`).join('')
         + '</div>');
     }
     return out.join('');
@@ -45813,7 +45895,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       else await loadForCurrentChar();
       if (!session || !schema) return content;
       await flushOutputSettle();   // 미확정 스트리밍 턴이 있으면 그 결과 위에 명령을 얹는다
-      await waitSheetRun();        // 동적 시트 (v1.27.0) — 진행 중인 갱신이 out에 얹힌 뒤에 명령을 얹는다 (상한 뒤엔 옛 칸)
+      await waitSheetForRequest({ pendingUser: true }); // 동적 시트 (v1.27.0) — 진행 중인 갱신이 out에 얹힌 뒤에 명령을 얹는다 (상한 뒤엔 옛 칸, 그 응답을 지운 뒤면 안 기다림)
       // 생성이 실패해 응답이 안 온 턴 (v1.14.10) — current는 전송 단계 상태(유령)다. 직전 응답 상태로 되돌린 뒤 새 입력을 받는다.
       // 전엔 그 위에 명령·무장을 얹고 직전 out을 그 상태로 덮어 쓴 뒤 다음 전송이 전송 단계를 두 번 돌았다
       if (turnBusy && lastOutIndex >= 0) {
@@ -45958,12 +46040,12 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
     // 직전 턴의 스트리밍 확정이 남아 있으면 먼저 정산한다 — onSend가 그 위에 서야 한다.
     // turnBusy를 세우기 **전에** (v1.14.10 — 확정의 finally가 turnBusy를 내려 새 턴 내내 가드가 꺼졌다)
-    try { await waitSheetRun(); } catch { /* 동적 시트 (v1.27.0) — 이미 돌던 갱신(버튼 등)을 기다린다 (상한 뒤엔 옛 칸으로) */ }
+    try { await waitSheetForRequest(); } catch { /* 동적 시트 (v1.27.0) — 이미 돌던 갱신(버튼 등)을 기다린다 (상한 뒤엔 옛 칸으로 · 리롤·다른 채팅·턴 아닌 요청은 안 기다림) */ }
     try { await flushOutputSettle(); } catch (e) { console.log('[simcore] 확정 정산 실패:', e.message); }
     turnBusy = true; turnBusyAt = Date.now();
     try {
       // 호출부(리수 request.ts)에 try/catch가 없다 — 여기서 던지면 요청 자체가 죽는다
-      await waitSheetRun(); // 동적 시트 (v1.27.0) — 방금 확정(스트리밍)이 건 갱신까지 기다린다 (상한)
+      await waitSheetForRequest(); // 동적 시트 (v1.27.0) — 방금 확정(스트리밍)이 건 갱신까지 기다린다 (상한 · 가리는 것은 위와 같다)
       lastSettledKey = null;   // 새 턴 — 리롤이 같은 자리(outIndex)를 다시 쓸 수 있게 걸쇠 해제
       turnProcessedKey = null; // 턴당 1회 정산 가드도 새 턴에 푼다 (v1.7.5) — 리롤이 같은 자리를 다시 굴릴 수 있게
       await loadForCurrentChar();

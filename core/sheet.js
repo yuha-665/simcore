@@ -10,10 +10,12 @@
 
 // 마커 — 이름 1~24자, ⟧·:·줄바꿈 없이, 앞뒤 공백 없이. 판정·치환·제거가 이 정규식 하나를 같이 쓴다
 // (risu-facts "구조를 부분 문자열로 판정하지 마라" — 있다고 보는데 못 지우는 구멍을 안 만든다)
-const SHEET_MARKER_RE = /⟦시트:([^\s⟧:\n](?:[^⟧:\n]{0,22}[^\s⟧:\n])?)⟧/g;
-const SHEET_ID_RE = /^[^\s⟧:\n](?:[^⟧:\n]{0,22}[^\s⟧:\n])?$/;
+// 예약 이름(__proto__·constructor·prototype)은 마커도 이름도 아니다 — 이름이 객체 열쇠가 되므로 Object.prototype을 건드린다
+// (최종 검토 실측: 배포 봇 마커 하나로 setSlot·sanitizeUpdate가 ({}).칸 을 바꿨다. checkpoint SLOT_RE와 같은 막기)
+const SHEET_MARKER_RE = /⟦시트:(?!(?:__proto__|constructor|prototype)⟧)([^\s⟧:\n](?:[^⟧:\n]{0,22}[^\s⟧:\n])?)⟧/g;
+const SHEET_ID_RE = /^(?!(?:__proto__|constructor|prototype)$)[^\s⟧:\n](?:[^⟧:\n]{0,22}[^\s⟧:\n])?$/;
 // 칸 이름 — 1~12자, :·줄바꿈 없이(렌더가 "- 칸: 글" 꼴이라), 앞뒤 공백 없이. 안쪽 공백은 된다("가진 것")
-const SLOT_ID_RE = /^[^\s:\n](?:[^:\n]{0,10}[^\s:\n])?$/;
+const SLOT_ID_RE = /^(?!(?:__proto__|constructor|prototype)$)[^\s:\n](?:[^:\n]{0,10}[^\s:\n])?$/;
 
 const LIMITS = {
   idMax: 24, slotIdMax: 12, slotsMin: 2, slotsMax: 8, slotMaxMin: 40, slotMaxMax: 300, items: 8,
@@ -34,6 +36,8 @@ const DEFAULT_SLOTS = [
 const SHEET_HEAD = '[지금 달라진 점 — 원본과 다르면 이쪽이 맞다]';
 
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+// 자기 속성만 읽는다 — toString·constructor 같은 이름을 바로 읽으면 물려받은 함수가 나온다
+const own = (o, k) => (o != null && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
 const cloneSlots = (a) => a.map((s) => ({ ...s }));
 const intIn = (x, lo, hi, def) => (Number.isInteger(x) ? Math.min(hi, Math.max(lo, x)) : def);
 const freshRe = () => new RegExp(SHEET_MARKER_RE.source, 'g');
@@ -77,11 +81,13 @@ function sheetsConfig(schema) {
 
 /** 이 시트의 틀 — 시트별 덮어쓰기가 있으면 그것, 아니면 기본 틀 */
 function frameFor(cfg, id) {
-  return (cfg && cfg.items && cfg.items[id] && cfg.items[id].slots) || (cfg && cfg.slots) || DEFAULT_SLOTS;
+  const it = own(cfg && cfg.items, id);
+  return (it && it.slots) || (cfg && cfg.slots) || DEFAULT_SLOTS;
 }
 
 function keepOnRewind(cfg, id) {
-  return !!(cfg && cfg.items && cfg.items[id] && cfg.items[id].keepOnRewind === true);
+  const it = own(cfg && cfg.items, id);
+  return !!(it && it.keepOnRewind === true);
 }
 
 // ── 검증 ────────────────────────────────────────────────────
@@ -225,6 +231,7 @@ function macroEnd(text, i) {
 
 /**
  * {{#…}} ~ 짝 맞는 {{/…}}(중첩)를 통째로 빼고, 짝 없는 여는 꼴은 끝까지 뺀다(unclosed — 가린 글이 새는 쪽으로 틀리지 않게).
+ * 짝 없는 {{(오타)는 두 글자만 글자로 두고 그 뒤를 계속 훑는다 — 전엔 남은 글을 통째로 내보내 뒤의 조건 블록이 샜다(최종 검토).
  * {{// 주석}}도 뺀다. {{user}}·{{char}}(대소문자 무관)는 names의 이름으로(없으면 그대로), 나머지 매크로는 그대로 둔다.
  * @returns {{ text: string, blocks: number, unclosed: boolean }} blocks = 뺀 바깥 블록 수
  */
@@ -238,7 +245,7 @@ function trimCbs(raw, names = {}) {
     const k = text.indexOf('{{', i);
     if (k < 0) { if (depth === 0) out += text.slice(i); break; }
     const end = macroEnd(text, k);
-    if (end < 0) { if (depth === 0) out += text.slice(i); break; }
+    if (end < 0) { if (depth === 0) out += text.slice(i, k + 2); i = k + 2; continue; }
     if (depth === 0) out += text.slice(i, k);
     const inner = text.slice(k + 2, end - 2).trim();
     if (inner.startsWith('#')) {
@@ -351,6 +358,8 @@ function resolveDue(schema, state, { moment = false } = {}) {
     }
   }
   if (!ids.length) return null;
+  // 시도가 간격을 쓴다 — 성공(applyUpdate)만 lastTurn을 밀면 갱신이 실패·늦을 때 N턴 뒤 매 턴 다시 돌았다(설계 "자동 재시도 없음", 최종 검토)
+  sh.lastTurn = T;
   m.sheetDue = { ids, why, explicit, turn: T };
   return m.sheetDue;
 }
@@ -433,18 +442,18 @@ function sanitizeUpdate(obj, targets) {
   const out = { updates: {}, dropped: [], trimmed: [] };
   const src = isObj(obj) ? obj.sheets : null;
   if (!isObj(src)) return out;
-  const byId = new Map((targets || []).map((t) => [t.id, t]));
+  const byId = new Map((targets || []).filter((t) => t && SHEET_ID_RE.test(t.id)).map((t) => [t.id, t]));
   for (const [id, slots] of Object.entries(src)) {
     const t = byId.get(id);
     if (!t || !isObj(slots)) { out.dropped.push(id); continue; }
-    const frame = new Map((t.frame || []).map((s) => [s.id, s]));
+    const frame = new Map((t.frame || []).filter((s) => s && SLOT_ID_RE.test(s.id)).map((s) => [s.id, s]));
     for (const [slot, v] of Object.entries(slots)) {
       const def = frame.get(slot);
       if (!def || typeof v !== 'string') { out.dropped.push(`${id}.${slot}`); continue; }
       let text = oneLine(v);
       const chars = Array.from(text);
       if (chars.length > def.max) { text = chars.slice(0, def.max).join(''); out.trimmed.push(`${id}.${slot}`); }
-      (out.updates[id] = out.updates[id] || {})[slot] = text;
+      (own(out.updates, id) || (out.updates[id] = {}))[slot] = text;
     }
   }
   return out;
@@ -459,11 +468,13 @@ function applyUpdate(state, ids, updates, { turn, outIndex, why } = {}) {
   if (!state || !isObj(state.sheets)) return changed;
   const sh = state.sheets;
   for (const id of ids || []) {
-    const cur = isObj(sh.slots[id]) ? sh.slots[id] : {};
-    const upd = isObj(updates && updates[id]) ? updates[id] : {};
+    if (typeof id !== 'string' || !SHEET_ID_RE.test(id)) continue;
+    const cur = isObj(own(sh.slots, id)) ? sh.slots[id] : {};
+    const upd = isObj(own(updates, id)) ? updates[id] : {};
     const prev = {};
     for (const [slot, to] of Object.entries(upd)) {
-      const from = typeof cur[slot] === 'string' ? cur[slot] : '';
+      if (!SLOT_ID_RE.test(slot) || typeof to !== 'string') continue;
+      const from = typeof own(cur, slot) === 'string' ? cur[slot] : '';
       if (from === to) continue;
       prev[slot] = from === '' ? null : from;
       if (to === '') delete cur[slot]; else cur[slot] = to;
@@ -481,9 +492,9 @@ function applyUpdate(state, ids, updates, { turn, outIndex, why } = {}) {
 
 /** 마지막 갱신 되돌리기 (한 단계) — prev의 칸만 돌린다(null = 지움) */
 function undoLast(state, id) {
-  if (!state || !isObj(state.sheets) || !isObj(state.sheets.prev[id])) return false;
+  if (!state || !isObj(state.sheets) || typeof id !== 'string' || !SHEET_ID_RE.test(id) || !isObj(own(state.sheets.prev, id))) return false;
   const sh = state.sheets;
-  const cur = isObj(sh.slots[id]) ? sh.slots[id] : {};
+  const cur = isObj(own(sh.slots, id)) ? sh.slots[id] : {};
   for (const [slot, v] of Object.entries(sh.prev[id])) {
     if (v === null) delete cur[slot]; else cur[slot] = v;
   }
@@ -495,12 +506,13 @@ function undoLast(state, id) {
 /** 패널에서 손으로 고치기 — 틀 안의 칸만, 상한 자르기, 빈 글 = 지움. 바뀌었으면 true */
 function setSlot(state, id, slot, text, frame) {
   if (!state || !isObj(state.sheets) || typeof id !== 'string' || !SHEET_ID_RE.test(id)) return false;
-  const def = (frame || []).find((s) => s.id === slot);
+  if (typeof slot !== 'string' || !SLOT_ID_RE.test(slot)) return false;
+  const def = (frame || []).find((s) => s && s.id === slot);
   if (!def) return false;
   const v = Array.from(oneLine(text ?? '')).slice(0, def.max).join('');
   const sh = state.sheets;
-  const cur = isObj(sh.slots[id]) ? sh.slots[id] : {};
-  const before = typeof cur[slot] === 'string' ? cur[slot] : '';
+  const cur = isObj(own(sh.slots, id)) ? sh.slots[id] : {};
+  const before = typeof own(cur, slot) === 'string' ? cur[slot] : '';
   if (before === v) return false;
   if (v === '') delete cur[slot]; else cur[slot] = v;
   if (Object.keys(cur).length) sh.slots[id] = cur; else delete sh.slots[id];
@@ -574,5 +586,5 @@ module.exports = {
   findMarkers, hasSheetMarker, replaceMarkers, stripSheetMarkers, renderDelta, trimCbs,
   ensureSheets, whyOf, isSheetEffect, queueSheet, noteSeen, addNotes, resolveDue, auxAsk, auxBudget,
   buildUpdatePrompt, updateBudget, sanitizeUpdate, applyUpdate, undoLast, setSlot, conversationText,
-  checkpointCopy, checkpointRestore,
+  checkpointCopy, checkpointRestore, own,
 };

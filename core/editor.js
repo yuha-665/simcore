@@ -2934,15 +2934,31 @@ const CSS = `
 .sce .sce-board-advanced { border:1px solid var(--sce-line); border-radius:6px; background:var(--sce-surface); }
 .sce .sce-board-advanced > summary { padding:10px 11px; color:var(--sce-text-strong); font-size:11.5px; font-weight:720; cursor:pointer; }
 .sce .sce-board-advanced-body { padding:0 11px 11px; }
-/* [시트] 탭 (v1.27.0) — 마커 줄·찾은 시트·경고·틀 칸 줄. 칸 하나하나는 번호 섹션 칸(.sce-board-field)을 쓴다. 버튼은 안 접힌다(금지 #16) */
+/* [시트] 탭 (v1.27.0) — 마커 줄·찾은 시트·경고·틀 칸 줄. 틀 칸은 한 줄 격자(이름 | 무엇 | 상한 | ✕, 실기 2026-11-29). 버튼은 안 접힌다(금지 #16) */
 .sce .sce-sheet-mark-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
 .sce .sce-sheet-marker { padding:4px 8px; border:1px solid var(--sce-line-strong); border-radius:6px; background:var(--sce-field); font-family:var(--sc-font-mono,ui-monospace,monospace); font-size:12px; overflow-wrap:anywhere; }
 .sce .sce-sheet-found, .sce .sce-sheet-slots, .sce .sce-sheet-items { display:grid; gap:8px; min-width:0; }
 .sce .sce-sheet-item { padding:8px 10px; border:1px solid var(--sce-line); border-radius:6px; background:var(--sce-surface); font-size:12px; line-height:1.5; min-width:0; overflow-wrap:anywhere; }
 .sce .sce-sheet-warn { margin-top:4px; color:var(--sce-warning); font-size:11.5px; line-height:1.45; }
-.sce .sce-sheet-slot-row, .sce .sce-sheet-item-row { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; min-width:0; }
-.sce .sce-sheet-slot-row > .sce-board-field, .sce .sce-sheet-item-row > .sce-board-field { flex:1 1 140px; }
-.sce .sce-sheet-slot-row > .sce-btn, .sce .sce-sheet-item-row > .sce-btn, .sce .sce-sheet-mark-row > .sce-btn { flex:0 0 auto; }
+.sce .sce-sheet-now { margin-top:7px; padding:7px 9px; border-left:2px solid var(--sce-accent); border-radius:4px; background:var(--sce-field); display:grid; gap:3px; min-width:0; }
+.sce .sce-sheet-now.is-empty { border-left-color:var(--sce-line-strong); color:var(--sce-muted); }
+.sce .sce-sheet-now-head { color:var(--sce-muted); font-size:11px; font-weight:720; }
+.sce .sce-sheet-now-row { font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.sce .sce-sheet-now-row > b { color:var(--sce-text-strong); font-weight:720; }
+.sce .sce-sheet-now-hint { color:var(--sce-muted); font-size:11px; }
+.sce .sce-sheet-item-row { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; min-width:0; }
+.sce .sce-sheet-item-row > .sce-board-field { flex:1 1 140px; }
+.sce .sce-sheet-item-row > .sce-btn, .sce .sce-sheet-mark-row > .sce-btn { flex:0 0 auto; }
+.sce .sce-sheet-slot-row, .sce .sce-sheet-slot-head { display:grid; grid-template-columns:minmax(84px,1fr) minmax(0,2.6fr) 96px 40px; gap:8px; align-items:center; min-width:0; }
+.sce .sce-sheet-slot-head { color:var(--sce-muted); font-size:11px; font-weight:720; }
+.sce .sce-sheet-slot-row > input { box-sizing:border-box; width:100% !important; min-width:0 !important; height:36px !important; min-height:36px !important; margin:0; }
+.sce .sce-sheet-slot-row > .sce-btn { width:40px; height:36px; padding:0; }
+.sce .sce-sheet-slot-add, .sce .sce-sheet-reset, .sce .sce-sheet-item-add { justify-self:start; width:auto; }
+@media (max-width:560px) {
+.sce .sce-sheet-slot-row, .sce .sce-sheet-slot-head { grid-template-columns:minmax(0,1fr) 72px 40px; }
+.sce .sce-sheet-slot-row > .sce-sheet-slot-desc { grid-column:1 / -1; grid-row:2; }
+.sce .sce-sheet-slot-head > span:nth-child(2) { display:none; }
+}
 .sce .sce-board-danger { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:16px; padding:11px 12px; border:1px solid color-mix(in srgb, var(--sce-danger) 45%, transparent); border-radius:6px; background:color-mix(in srgb, var(--sce-danger-bg) 55%, transparent); }
 .sce .sce-board-danger strong { display:block; color:var(--sce-text-strong); font-size:12px; }
 .sce .sce-board-danger span { display:block; margin-top:3px; color:var(--sce-muted); font-size:10.5px; line-height:1.45; }
@@ -11389,6 +11405,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // ── 탭: 시트 (v1.27.0 동적 시트 — 설계 docs/design-동적-시트.md §15) ───────────────
   // 편집기는 리수를 모른다: 찾은 시트 목록은 어댑터 훅(opts.sheetSources — 카드·채팅을 읽고 페르소나는 사본만), 상수는 validateSchema.SHEET 사본으로
   let sheetSrcCache = null;   // 훅이 준 목록 — 다시 그릴 때마다 비우지 않는다(탭을 열 때 새로 읽는다)
+  let sheetNowCache = null;   // 이 채팅의 지금 칸 (opts.sheetNow — 실기 2026-11-29). null = 훅 없음·못 읽음 → 칸 줄을 안 그린다
   function tabSheets() {
     const SH = validateSchema.SHEET || {};
     const ID_RE = SH.ID_RE || /^[^\s⟧:\n](?:[^⟧:\n]{0,22}[^\s⟧:\n])?$/;
@@ -11397,7 +11414,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const wrap = h('div', { class: 'sce-board-editor sce-sheets' });
     const field = (label, control, help = '', wide = false) => h('label',
       { class: `sce-board-field${wide ? ' is-wide' : ''}` }, h('span', {}, label), control, help ? h('small', {}, help) : null);
-    const section = (title, ...kids) => h('section', { class: 'sce-board-section' }, h('h4', {}, title), ...kids);
+    // 번호 섹션은 2열 격자(제목 | 본문)라 자식이 딱 둘이어야 한다 — 전엔 본문 조각을 바로 넣어 제목 칸으로 흘러들고 버튼이 칸 높이만큼 늘었다 (실기 2026-11-29)
+    const section = (title, ...kids) => h('section', { class: 'sce-board-section' },
+      h('div', { class: 'sce-board-section-head' }, h('h4', {}, title)),
+      h('div', { class: 'sce-board-section-body' }, ...kids));
     const sh = schema.sheets;
     const on = !!sh && typeof sh === 'object' && !Array.isArray(sh);
     wrap.appendChild(h('header', { class: 'sce-board-head' }, h('div', {},
@@ -11436,43 +11456,60 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const found = h('div', { class: 'sce-sheet-found' }, h('small', {}, '읽는 중…'));
     wrap.appendChild(section('② 찾은 시트', found));
     const WHERE = { desc: '카드 설명', lore: '로어북', chatlore: '채팅 로어북', persona: '페르소나' };
-    const drawFound = (src) => {
+    // 이 채팅의 지금 칸 — 다음 턴 프롬프트에 붙는 그대로(틀 순서·빈 칸 뺌). 고치기·되돌리기는 현황 패널 카드에서
+    const nowBlock = (v) => {
+      if (!v || (!v.slots.length && v.turn == null)) return h('div', { class: 'sce-sheet-now is-empty' }, '이 채팅: 아직 갱신 전이에요');
+      return h('div', { class: 'sce-sheet-now' },
+        h('div', { class: 'sce-sheet-now-head' }, `이 채팅의 지금 칸 · ${v.turn != null ? `${v.turn}턴` : '-'}${v.why ? ` · ${v.why}` : ''}`),
+        ...(v.slots.length
+          ? v.slots.map((s) => h('div', { class: 'sce-sheet-now-row' }, h('b', {}, `${s.id}: `), s.text))
+          : [h('small', {}, '칸이 다 비어 있어요 — 프롬프트에 붙는 것 없음')]));
+    };
+    const drawFound = (src, now) => {
       found.innerHTML = '';
       const ids = Object.keys(src || {});
+      for (const id of Object.keys(now || {})) if (!ids.includes(id)) ids.push(id);   // 원본을 지금 못 찾아도 칸이 남은 시트
       if (!ids.length) {
         found.appendChild(h('p', {}, '아직 마커를 단 시트가 없어요. 위에서 마커를 복사해 시트 끝에 붙인 뒤 이 탭을 다시 열어요. (페르소나 시트는 이 채팅에서 한 번 보낸 뒤에 보여요)'));
         return;
       }
       for (const id of ids) {
-        const parts = src[id] || [];
+        const parts = (src && src[id]) || [];
         const blocks = parts.reduce((n, p) => n + (p.cbsBlocks || 0), 0);
         found.appendChild(h('div', { class: 'sce-sheet-item' },
           h('strong', {}, `🪪 ${id}`),
-          h('span', {}, ' — ' + parts.map((p) => (WHERE[p.where] || p.where) + ((p.where === 'lore' || p.where === 'chatlore') ? ` '${p.label}'` : '')).join(' · ')),
+          h('span', {}, ' — ' + (parts.length ? parts.map((p) => (WHERE[p.where] || p.where) + ((p.where === 'lore' || p.where === 'chatlore') ? ` '${p.label}'` : '')).join(' · ') : '원본을 지금 못 찾음')),
           blocks ? h('small', {}, ` · 조건 블록 ${blocks}개는 보조에게 안 보냄`) : null,
           parts.length > 1 ? h('div', { class: 'sce-sheet-warn' }, `⚠ 같은 이름이 ${parts.length}곳에 있어요 — 한 시트로 묶여요`) : null,
-          parts.some((p) => p.unclosed) ? h('div', { class: 'sce-sheet-warn' }, '⚠ 닫히지 않은 {{#…}}가 있어요 — 그 뒤 글은 보조에게 안 가요') : null));
+          parts.some((p) => p.unclosed) ? h('div', { class: 'sce-sheet-warn' }, '⚠ 닫히지 않은 {{#…}}가 있어요 — 그 뒤 글은 보조에게 안 가요') : null,
+          now ? nowBlock(now[id]) : null));
       }
+      if (now) found.appendChild(h('small', { class: 'sce-sheet-now-hint' }, '칸 고치기·되돌리기·지금 갱신은 현황 탭의 🪪 시트 카드에서 해요.'));
     };
-    if (sheetSrcCache) drawFound(sheetSrcCache);
+    if (sheetSrcCache) drawFound(sheetSrcCache, sheetNowCache);
     if (typeof opts.sheetSources === 'function') {
-      Promise.resolve().then(() => opts.sheetSources()).then((src) => { sheetSrcCache = src || {}; drawFound(sheetSrcCache); })
+      const nowP = typeof opts.sheetNow === 'function' ? Promise.resolve().then(() => opts.sheetNow()).catch(() => null) : Promise.resolve(null);
+      Promise.all([Promise.resolve().then(() => opts.sheetSources()), nowP])
+        .then(([src, now]) => { sheetSrcCache = src || {}; sheetNowCache = now && typeof now === 'object' ? now : null; drawFound(sheetSrcCache, sheetNowCache); })
         .catch(() => { found.innerHTML = ''; found.appendChild(h('small', {}, '목록을 못 읽었어요')); });
     } else if (!sheetSrcCache) {
       found.innerHTML = '';
       found.appendChild(h('small', {}, '(여기서는 찾은 시트를 볼 수 없어요 — 리수에서 열면 보여요)'));
     }
     // 틀 편집기 — 고치기 직전에 own()으로 스키마에 붙인다(보기만 해서는 스키마가 안 바뀐다)
+    // 칸 하나 = 한 줄 (이름 | 무엇 | 상한 | ✕), 이름표는 머리줄에 한 번 — 칸마다 세로로 쌓던 것이 너무 길었다 (실기 2026-11-29)
     const slotEditor = (arr, own) => {
       const box = h('div', { class: 'sce-sheet-slots' });
+      box.appendChild(h('div', { class: 'sce-sheet-slot-head', 'aria-hidden': 'true' },
+        h('span', {}, '칸 이름'), h('span', {}, '무엇'), h('span', {}, `글자 상한 (${LIM.slotMaxMin}~${LIM.slotMaxMax})`), h('span', {}, '')));
       arr.forEach((s, i) => {
         const del = h('button', { type: 'button', class: 'sce-btn sce-sheet-slot-del', title: '칸 빼기' }, '✕');
         del.disabled = arr.length <= LIM.slotsMin;
         del.onclick = () => { own(); arr.splice(i, 1); rerender(); };
         box.appendChild(h('div', { class: 'sce-sheet-slot-row' },
-          field('칸 이름', bindInput(s.id, (x) => { own(); s.id = x.trim(); rerender(); }, { cls: 'sce-w-s', ph: '관계' })),
-          field('무엇', bindInput(s.desc, (x) => { own(); s.desc = x; rerender(); }, { cls: 'sce-w-m', ph: '주인공·주요 인물과의 사이' })),
-          field('글자 상한', bindInput(s.max, (x) => { own(); s.max = Number(x); rerender(); }, { cls: 'sce-w-s', type: 'number' }), `${LIM.slotMaxMin}~${LIM.slotMaxMax}`),
+          bindInput(s.id, (x) => { own(); s.id = x.trim(); rerender(); }, { cls: 'sce-sheet-slot-id', ph: '관계', title: '칸 이름' }),
+          bindInput(s.desc, (x) => { own(); s.desc = x; rerender(); }, { cls: 'sce-sheet-slot-desc', ph: '주인공·주요 인물과의 사이', title: '무엇 — 보조 AI가 이 칸에 적을 것' }),
+          bindInput(s.max, (x) => { own(); s.max = Number(x); rerender(); }, { cls: 'sce-sheet-slot-max', type: 'number', title: `글자 상한 ${LIM.slotMaxMin}~${LIM.slotMaxMax}` }),
           del));
       });
       const add = addBtn('칸 더하기', () => { own(); arr.push({ id: `칸${arr.length + 1}`, desc: '', max: 150 }); rerender(); });
@@ -11487,7 +11524,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     wrap.appendChild(section('③ 기본 틀 — 칸 이름·무엇·글자 상한',
       h('p', { class: 'sce-hint' }, `칸은 시트당 ${LIM.slotsMin}~${LIM.slotsMax}개. 틀은 코드가 쥐어요 — 보조 AI는 틀에 없는 칸을 못 만들고, 상한을 넘으면 잘려요.`),
       slotEditor(baseArr, baseOwn),
-      Array.isArray(sh.slots) ? h('button', { type: 'button', class: 'sce-btn', onclick: () => { delete sh.slots; rerender(); } }, '심코어 기본 틀로 되돌리기') : null));
+      Array.isArray(sh.slots) ? h('button', { type: 'button', class: 'sce-btn sce-sheet-reset', onclick: () => { delete sh.slots; rerender(); } }, '심코어 기본 틀로 되돌리기') : null));
     // ④ 시트별 설정
     const items = Array.isArray(sh.items) ? sh.items : [];
     const itemBox = h('div', { class: 'sce-sheet-items' });
@@ -11501,6 +11538,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (Array.isArray(it.slots)) itemBox.appendChild(slotEditor(it.slots, () => {}));
     });
     const addItem = addBtn('시트별 설정 더하기', () => { if (!Array.isArray(sh.items)) sh.items = []; sh.items.push({ id: `시트${sh.items.length + 1}` }); rerender(); });
+    addItem.classList.add('sce-sheet-item-add');
     addItem.disabled = items.length >= LIM.items;
     wrap.appendChild(section('④ 시트별 설정 (선택)',
       h('p', { class: 'sce-hint' }, '마커만 달면 기본 틀로 돌아요. 장소·세력처럼 틀이 다른 시트나, 되감기에도 칸을 들고 가야 하는 시트(회귀자 페르소나)만 여기 적어요.'),

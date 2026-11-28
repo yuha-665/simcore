@@ -24,6 +24,8 @@
 // - 페르소나는 전송 때만 읽는다(db 권한 — 패널 뒤 확인창은 영구 거부로 저장된다) · 원본의 {{#if}} 조건 블록은 보조에게 안 보낸다(가린 글이 칸을 타고 새지 않게).
 //   원본은 부분마다 마커 쪽 6,000자 · 갱신 호출 한 번 상한 120초 · 페르소나를 바꾸면 사본을 다시 읽고, 원본이 없는 시트(모듈 로어북)는 db를 매번 안 읽는다.
 //   읽는 페르소나는 리수가 그 채팅에 쓰는 것 — 채팅에 묶인 페르소나가 먼저(실기: 전역 선택만 봐서 원본을 못 찾았다). 막간(v1.5.0~)의 페르소나 걷기도 같이 고쳤다.
+//   편집기 [시트] 탭 — 찾은 시트 아래에 이 채팅의 지금 칸(다음 턴에 붙는 그대로 · 몇 턴 · 왜)을 보여 준다. 번호 섹션이 제목 칸으로 흘러들어
+//   버튼이 칸 높이만큼 늘던 것을 고치고, 틀 칸은 한 줄(이름 · 무엇 · 상한 · ✕)로 (실기).
 // - 편집기 [시트] 탭(마커 복사·찾은 시트·틀·시점·지침) · 현황 패널 🪪 시트 카드 · 기능 지도 줄 · 패치는 [시트] 탭에서. 되감기는 칸도 되돌린다(keepOnRewind 시트는 지금 칸).
 // - 테스트: `테스트/test-sheet.js`(코어·엔진·세션·되감기·편집기) · `테스트/test-sheet-adapter.js`(가짜 리수 — 끼우기·원본·뒤에서 갱신·패널).
 //
@@ -5607,6 +5609,12 @@
     return sheetDropEmpty(messages, emptied);
   }
 
+  /** 이 채팅의 지금 칸 (편집기 [시트] 탭 — 실기 2026-11-29: 편집기에서 갱신된 글을 볼 곳이 없었다). 읽기만 */
+  async function sheetSlotNow() {
+    await loadForCurrentChar();
+    return session ? sheetMod.slotView(session.current, sheetMod.sheetsConfig(schema)) : {};
+  }
+
   /** 손으로 칸 고치기 (패널) — 턴 진행 중엔 안 받는다. 마지막 out(없으면 boot)에 저장 */
   async function sheetSetSlot(id, slot, text) {
     await loadForCurrentChar();
@@ -5936,7 +5944,7 @@
       collectSheetSources, sheetPersonaCopy, forgetPersonaMem: () => { sheetPersonaMem = null; },
       setSlotNow: sheetSetSlot,
       armNow: async (id) => { await loadForCurrentChar(); const r = session ? session.toggle(id) : null; await persistCurrent(); return r; },
-      runSheetUpdate, waitSheetRun, sheetRunNow, status: () => lastSheet, setWaitMs: (ms) => { sheetWaitMs = ms; }, sheetPanelHtml, sheetUndo,
+      runSheetUpdate, waitSheetRun, sheetRunNow, status: () => lastSheet, setWaitMs: (ms) => { sheetWaitMs = ms; }, sheetPanelHtml, sheetUndo, slotNow: sheetSlotNow,
       current: async () => { await loadForCurrentChar(); return session ? session.current : null; },
       // 사소함 수정 (2026-11-28) — 보조 호출 상태줄·출력 상한·응답 없는 호출 상한
       callAux: (p, n) => callAuxLLM(p, n), auxStatus: () => lastAux, auxCapNow,
@@ -11094,6 +11102,7 @@ count(목록)  has(목록, "항목")</pre>
         for (const [id, parts] of Object.entries(src)) out[id] = parts.map((p) => { const t = sheetMod.trimCbs(p.raw, {}); return { where: p.where, label: p.label, cbsBlocks: t.blocks, unclosed: t.unclosed }; });
         return out;
       },
+      sheetNow: () => sheetSlotNow(),   // 이 채팅의 지금 칸 — ② 찾은 시트 아래에 (실기 2026-11-29)
       // 편집 화면 취향 (v1.9.29) — 변수 카드 접힘·기본 모드. 캐릭터별 pluginStorage(기기 로컬). 스키마엔 안 남는다.
       uiPrefs: {
         load: async () => {

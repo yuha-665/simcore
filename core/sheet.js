@@ -214,6 +214,29 @@ function renderDelta(slots, frame) {
   return lines.length ? [SHEET_HEAD, ...lines].join('\n') : '';
 }
 
+/**
+ * 지금 칸 보기 (편집기 [시트] 탭 — 실기 2026-11-29) — { [시트]: { slots: [{ id, text }], turn, why } }.
+ * 칸은 renderDelta와 같은 것만(틀 순서·빈 칸과 틀 밖 칸 뺌·한 줄) — 다음 턴 프롬프트에 붙는 그대로다. 갱신 기록만 있는 시트도 나온다(빈 목록)
+ */
+function slotView(state, cfg) {
+  const out = {};
+  const sh = state && isObj(state.sheets) ? state.sheets : null;
+  if (!cfg || !sh) return out;
+  const ids = [...Object.keys(isObj(sh.slots) ? sh.slots : {}), ...Object.keys(isObj(sh.last) ? sh.last : {})];
+  for (const id of ids) {
+    if (Object.prototype.hasOwnProperty.call(out, id)) continue;
+    const cur = own(sh.slots, id);
+    const slots = [];
+    for (const s of frameFor(cfg, id)) {
+      const v = isObj(cur) ? own(cur, s.id) : undefined;
+      if (typeof v === 'string' && v.trim()) slots.push({ id: s.id, text: oneLine(v) });
+    }
+    const last = own(sh.last, id);
+    out[id] = { slots, turn: isObj(last) && Number.isInteger(last.turn) ? last.turn : null, why: isObj(last) && typeof last.why === 'string' ? last.why : '' };
+  }
+  return out;
+}
+
 // ── CBS 다듬기 ──────────────────────────────────────────────
 // 저장된 원문은 CBS를 거치기 전 글이라 {{#if…}}로 가린 글(메인이 못 본 글)까지 들어 있다. 그대로 보내면 보조가 그걸 칸에 적고,
 // 칸은 매 턴 메인에 실리니 가린 글이 샌다(설계 §6, design-비밀 "모르는 건 말할 수 없다"). 조건 블록은 통째로 뺀다.
@@ -604,7 +627,7 @@ function checkpointRestore(schema, state, saved) {
 module.exports = {
   SHEET_MARKER_RE, SHEET_ID_RE, SLOT_ID_RE, LIMITS, DEFAULT_SLOTS, SHEET_HEAD, DEFAULT_GUIDE,
   sheetsConfig, frameFor, keepOnRewind, validateSheets, validateSheetEffect,
-  findMarkers, hasSheetMarker, replaceMarkers, stripSheetMarkers, renderDelta, trimCbs, sourceText,
+  findMarkers, hasSheetMarker, replaceMarkers, stripSheetMarkers, renderDelta, slotView, trimCbs, sourceText,
   ensureSheets, whyOf, isSheetEffect, queueSheet, noteSeen, addNotes, resolveDue, auxAsk, auxBudget,
   buildUpdatePrompt, updateBudget, sanitizeUpdate, applyUpdate, undoLast, setSlot, conversationText,
   checkpointCopy, checkpointRestore, own,

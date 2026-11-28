@@ -512,6 +512,11 @@ const PROMPT = () => [
     await b5.drain.waitSheetRun(1000);
     ck('★ 변수 없는 봇 + 채팅에 묶은 페르소나 — /시트가 칸을 채운다', b5.world.llmCalls.length === 1 && b5.drain.status().state === 'done'
       && (await b5.drain.current())?.sheets?.slots?.기가차드?.몸 === '통나무 훈련으로 팔이 뻐근하다', J({ st: b5.drain.status(), n: b5.world.llmCalls.length }));
+    // 실기 2026-11-29 — 편집기 [시트] 탭이 이 채팅의 지금 칸을 보여 준다 (어댑터 훅 sheetNow = 이것)
+    const nowV = typeof b5.drain.slotNow === 'function' ? await b5.drain.slotNow() : null;
+    ck('★ 편집기 훅 — 이 채팅의 지금 칸 (틀 순서·턴·이유)', !!nowV && J(nowV.기가차드?.slots) === J([{ id: '몸', text: '통나무 훈련으로 팔이 뻐근하다' }])
+      && Number.isInteger(nowV.기가차드?.turn) && nowV.기가차드?.why === '명령', J(nowV));
+    ck('★ 편집기 훅이 sheetNow로 걸려 있다', /sheetNow: \(\) => sheetSlotNow\(\)/.test(src), '');
   });
   {
     const b = await boot({ llm: { result: '이건 JSON이 아니다', delay: 0 } });

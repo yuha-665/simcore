@@ -579,6 +579,23 @@ asyncTests.push(['⑤ 세션', async () => {
   ck('세션 — 패널에서 고친 칸이 다음 전송 상태에 실린다', send2.sheets.slots.리비아.몸 === '붕대' && send2.sheets.slots.리비아.관계 === '연인', J(send2.sheets.slots));
 }]);
 
+// ═══════════════ ⑤-2 지금 칸 보기 (실기 2026-11-29 — 편집기에서 갱신된 글을 볼 곳이 없었다) ═══════════════
+{
+  const cfg = sheet.sheetsConfig({ sheets: { items: [{ id: '나무', slots: [{ id: '잎', desc: '', max: 80 }, { id: '뿌리', desc: '', max: 80 }] }] } });
+  const st = { sheets: {
+    slots: { 기가차드: { 몸: '팔이\n뻐근하다', 관계: '가이와 친해짐', 없는칸: '틀 밖', 마음: '  ' }, 나무: { 뿌리: '깊다', 잎: '' } },
+    last: { 기가차드: { turn: 28, why: '명령' }, 빈시트: { turn: 3, why: '5턴마다' } } } };
+  const v = sheet.slotView(st, cfg);
+  ck('★ 지금 칸 보기 — 틀 순서로, 빈 칸·틀 밖 칸은 빼고 한 줄로 (프롬프트에 붙는 것과 같다)',
+    J(v.기가차드 && v.기가차드.slots) === J([{ id: '관계', text: '가이와 친해짐' }, { id: '몸', text: '팔이 뻐근하다' }]), J(v.기가차드));
+  ck('★ 지금 칸 보기 — 마지막 갱신 턴·이유', v.기가차드?.turn === 28 && v.기가차드?.why === '명령', J(v.기가차드));
+  ck('시트별 틀을 따른다 · 갱신 기록이 없으면 턴 null', J(v.나무) === J({ slots: [{ id: '뿌리', text: '깊다' }], turn: null, why: '' }), J(v.나무));
+  ck('갱신은 했는데 칸이 다 빈 시트도 나온다 (빈 목록)', J(v.빈시트) === J({ slots: [], turn: 3, why: '5턴마다' }), J(v.빈시트));
+  ck('시트 기능 꺼짐·상태 없음이면 빈 것', J(sheet.slotView(st, null)) === '{}' && J(sheet.slotView(null, cfg)) === '{}' && J(sheet.slotView({}, cfg)) === '{}', '');
+  const view = sheet.slotView(st, cfg);
+  ck('지금 칸 보기는 상태를 안 바꾼다', st.sheets.slots.기가차드.몸 === '팔이\n뻐근하다' && view !== st.sheets.slots, '');
+}
+
 // ═══════════════ ⑥ 편집기 [시트] 탭·기능 지도·번들 조각 (작업 9) ═══════════════
 // 가짜 DOM — test-featuremap과 같은 것 (편집기를 실제로 만들어 [시트] 탭을 눌러 본다)
 function makeDom() {
@@ -662,9 +679,11 @@ asyncTests.push(['⑥ 편집기', async () => {
   Object.defineProperty(global, 'navigator', { value: { clipboard: { writeText: async (t) => { copied = t; } } }, configurable: true, writable: true });
   let latest = null;
   const c = document.createElement('div');
-  const SRC = { 세라: [{ where: 'desc', label: '카드 설명', cbsBlocks: 2, unclosed: false }, { where: 'lore', label: '세라 보충', cbsBlocks: 0, unclosed: true }] };
+  const SRC = { 세라: [{ where: 'desc', label: '카드 설명', cbsBlocks: 2, unclosed: false }, { where: 'lore', label: '세라 보충', cbsBlocks: 0, unclosed: true }],
+    리비아: [{ where: 'persona', label: '리비아', cbsBlocks: 0, unclosed: false }] };
+  const NOW = { 세라: { slots: [{ id: '관계', text: '주인공에게 마음을 열기 시작함' }, { id: '몸', text: '왼팔 붕대, 회복 중' }], turn: 28, why: '명령' } };
   E.createSchemaEditor(c, { simcore: '0.1', meta: { name: '편집 시험' }, vars: [{ id: 'x', label: 'x', type: 'int', init: 1 }] },
-    { onChange: (s) => { latest = s; }, floor: 'deep', sheetSources: async () => SRC });
+    { onChange: (s) => { latest = s; }, floor: 'deep', sheetSources: async () => SRC, sheetNow: async () => NOW });
   const tabBtn = findAll(c, (e) => e.tagName === 'BUTTON' && (e.className || '').includes('sce-tab') && (e.textContent || '').trim().includes('시트'))[0];
   ck('★ [시트] 탭 버튼이 있다', !!tabBtn, String(findAll(c, (e) => (e.className || '').includes('sce-tab')).map((e) => e.textContent).join('|')).slice(0, 300));
   if (tabBtn) {
@@ -678,6 +697,24 @@ asyncTests.push(['⑥ 편집기', async () => {
     const ft = found ? found.textContent : '';
     ck('★ 찾은 시트 — 어디서·조건 블록 수·같은 이름 두 곳·닫히지 않은 {{#', ft.includes('🪪 세라') && ft.includes('카드 설명') && ft.includes('세라 보충') && ft.includes('조건 블록 2개')
       && ft.includes('같은 이름이 2곳') && ft.includes('닫히지 않은'), ft.slice(0, 300));
+    // 실기 2026-11-29 — 갱신된 글을 편집기에서 볼 곳이 없었다 / 번호 섹션이 2열 격자에서 제목 칸으로 흘러들었다 / 틀 칸이 세로로 길었다
+    const nowBox = byClass(c, 'sce-sheet-now');
+    ck('★ 찾은 시트 — 이 채팅의 지금 칸이 보인다 (칸 이름: 글 · 몇 턴 · 왜)', ft.includes('관계: 주인공에게 마음을 열기 시작함') && ft.includes('몸: 왼팔 붕대, 회복 중')
+      && ft.includes('28턴') && ft.includes('명령') && nowBox.length === 2, ft.slice(0, 500));
+    ck('★ 찾은 시트 — 아직 갱신 전인 시트는 그렇다고 쓴다', ft.includes('🪪 리비아') && /리비아[^🪪]*아직 갱신 전/.test(ft), ft.slice(0, 500));
+    const sheetWrap = byClass(c, 'sce-sheets')[0];
+    const secs = sheetWrap ? findAll(sheetWrap, (e) => e.tagName === 'SECTION' && (e.className || '').split(' ').includes('sce-board-section')) : [];
+    const cls = (e) => (e && e.className || '').split(' ');
+    ck('★ [시트] 탭 번호 섹션 — 제목 칸·본문 칸 둘뿐 (2열 격자에 본문이 제목 칸으로 흘러들지 않게)', secs.length >= 6
+      && secs.every((s) => s.children.length === 2 && cls(s.children[0]).includes('sce-board-section-head') && cls(s.children[1]).includes('sce-board-section-body')),
+      J(secs.map((s) => s.children.map((k) => k.className || k.tagName))));
+    const rows = byClass(c, 'sce-sheet-slot-row');
+    const head = byClass(c, 'sce-sheet-slot-head')[0];
+    ck('★ 틀 칸은 한 줄 — 칸마다 입력 셋(이름·무엇·상한) + ✕, 이름표는 머리줄에 한 번', rows.length === 5
+      && rows.every((r) => r.children.length === 4 && r.children.slice(0, 3).every((k) => k.tagName === 'INPUT') && r.children[3].tagName === 'BUTTON')
+      && !!head && ['칸 이름', '무엇', '글자 상한'].every((t) => head.textContent.includes(t)),
+      J(rows.map((r) => r.children.map((k) => k.tagName))));
+    ck('★ 틀 칸 줄 CSS — 격자(가로 한 줄)', /\.sce \.sce-sheet-slot-row, \.sce \.sce-sheet-slot-head \{[^}]*display:grid/.test(src), '');
     const nameIn = byClass(c, 'sce-sheet-name')[0];
     const copyBtn = byClass(c, 'sce-sheet-copy')[0];
     nameIn.value = '리비아'; nameIn.oninput();

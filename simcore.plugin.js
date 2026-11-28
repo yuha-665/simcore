@@ -23,6 +23,7 @@
 //   기본 틀(관계·몸·마음·가진 것·알게 된 것)과 칸 상한은 코드가 쥔다. 기본 지침 일곱 줄은 반목표를 심은 시험 대화로 다듬었다(지어낸 원본·인용·비우기·비밀 앞지름).
 // - 페르소나는 전송 때만 읽는다(db 권한 — 패널 뒤 확인창은 영구 거부로 저장된다) · 원본의 {{#if}} 조건 블록은 보조에게 안 보낸다(가린 글이 칸을 타고 새지 않게).
 //   원본은 부분마다 마커 쪽 6,000자 · 갱신 호출 한 번 상한 120초 · 페르소나를 바꾸면 사본을 다시 읽고, 원본이 없는 시트(모듈 로어북)는 db를 매번 안 읽는다.
+//   읽는 페르소나는 리수가 그 채팅에 쓰는 것 — 채팅에 묶인 페르소나가 먼저(실기: 전역 선택만 봐서 원본을 못 찾았다). 막간(v1.5.0~)의 페르소나 걷기도 같이 고쳤다.
 // - 편집기 [시트] 탭(마커 복사·찾은 시트·틀·시점·지침) · 현황 패널 🪪 시트 카드 · 기능 지도 줄 · 패치는 [시트] 탭에서. 되감기는 칸도 되돌린다(keepOnRewind 시트는 지금 칸).
 // - 테스트: `테스트/test-sheet.js`(코어·엔진·세션·되감기·편집기) · `테스트/test-sheet-adapter.js`(가짜 리수 — 끼우기·원본·뒤에서 갱신·패널).
 //
@@ -45523,16 +45524,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const sheetSrcKey = () => (charKey ? 'sim:sheetsrc:' + charKey : null);
 
   /** 전송 때만 부른다 (db 권한). 읽은 페르소나를 메모리 + pluginStorage에 사본으로 */
-  async function readSheetPersona() {
+  async function readSheetPersona(char, chat) {
     const key = sheetSrcKey();
     if (!key) return null;
     let persona = null;
     try {
       const db = await Risuai.getDatabase(['personas', 'selectedPersona']);
-      const list = Array.isArray(db?.personas) ? db.personas : [];
-      const sel = typeof db?.selectedPersona === 'number'
-        ? list[db.selectedPersona]
-        : (list.find((p) => p && (p.id === db?.selectedPersona || p.name === db?.selectedPersona)) ?? list[0]);
+      const sel = pickPersona(db, char, chat);   // 채팅에 묶인 페르소나 먼저 (리수와 같은 순서 — 막간 절 pickPersona)
       if (sel) persona = { id: String(sel.id ?? ''), name: String(sel.name ?? ''), text: String(sel.personaPrompt ?? sel.desc ?? '') };
     } catch (e) { console.log('[simcore] 시트 — 페르소나 읽기 실패:', e?.message ?? e); }
     if (!persona) return null;
@@ -45604,12 +45602,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   async function sheetMaybeReadPersona(seenIds, chat) {
     const copy = await sheetPersonaCopy();
     if (!seenIds.length && !copy) return;
-    const known = collectSheetSources(await Risuai.getCharacter(), chat, null);
+    const char = await Risuai.getCharacter();
+    const known = collectSheetSources(char, chat, null);
     const memo = sheetMemo();
     const unknown = seenIds.filter((id) => !known[id]);
     const unseenCopy = copy ? sheetMod.findMarkers(copy.text).filter((id) => !seenIds.includes(id)) : [];
     if (!unknown.some((id) => !memo.missing.has(id)) && !unseenCopy.some((id) => !memo.checked.has(id))) return;
-    const p = await readSheetPersona();
+    const p = await readSheetPersona(char, chat);
     const pIds = p ? sheetMod.findMarkers(p.text) : [];
     for (const id of unknown) { if (pIds.includes(id)) memo.missing.delete(id); else memo.missing.add(id); }
     for (const id of pIds) { if (seenIds.includes(id)) memo.checked.delete(id); else memo.checked.add(id); }
@@ -46063,15 +46062,31 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 무대로 끌어온다 (유저: "페르소나가 존재하면 억지로 계속 등장시켜서"). 유저가 손으로 하던
   // "프롬프트 토글에서 페르소나 칸 빼기"를 막간 액션이 켜진 턴에만 대신한다.
   // 실패(db 권한 거부·문구 불일치)는 조용히 넘어간다 — 지시문이 여전히 일을 한다.
-  async function readPersonaText() {
+
+  /**
+   * 리수가 이 채팅의 프롬프트에 쓰는 페르소나 — 채팅에 묶인 페르소나(chat.bindedPersona)가 먼저다:
+   * 캐릭터 전용 목록 → 전역 목록, 어디에도 없으면 전역 선택 (리수 personaScopes.getEffectivePersona와 같은 순서).
+   * 전역 선택만 보면 채팅마다 페르소나를 묶어 쓰는 유저는 엉뚱한 페르소나를 읽는다 — 막간이 못 걷어내고, 페르소나 시트는 원본을 못 찾았다 (나루토봇 실기 2026-11-28)
+   */
+  function pickPersona(db, char, chat) {
+    const list = Array.isArray(db?.personas) ? db.personas : [];
+    const bound = typeof chat?.bindedPersona === 'string' ? chat.bindedPersona : '';
+    if (bound) {
+      const hit = (Array.isArray(char?.personas) ? char.personas : []).find((p) => p && p.id === bound)
+        || list.find((p) => p && p.id === bound);
+      if (hit) return hit;
+    }
+    return typeof db?.selectedPersona === 'number'
+      ? list[db.selectedPersona]
+      : (list.find((p) => p && (p.id === db?.selectedPersona || p.name === db?.selectedPersona)) ?? list[0]);
+  }
+
+  async function readPersonaText(chat) {
     if (personaCache) return personaCache.text;
     let text = '';
     try {
       const db = await Risuai.getDatabase(['personas', 'selectedPersona']);
-      const list = Array.isArray(db?.personas) ? db.personas : [];
-      const sel = typeof db?.selectedPersona === 'number'
-        ? list[db.selectedPersona]
-        : (list.find((p) => p && (p.id === db?.selectedPersona || p.name === db?.selectedPersona)) ?? list[0]);
+      const sel = pickPersona(db, await Risuai.getCharacter(), chat);
       text = String(sel?.personaPrompt ?? sel?.desc ?? '').trim();
     } catch (e) { console.log('[simcore] 페르소나 읽기 실패:', e.message); }
     personaCache = { text };
@@ -46079,8 +46094,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   }
 
   /** 프롬프트에서 페르소나 원문을 지운다. 반환: 손질된 배열 (빈 껍데기 메시지는 빠진다) */
-  async function stripPersona(messages) {
-    const txt = await readPersonaText();
+  async function stripPersona(messages, chat) {
+    const txt = await readPersonaText(chat);
     // 짧은 페르소나("나는 김철수다.")를 지우려다 남의 문장까지 도려낼 수 있다 — 길이로 문턱을 둔다
     if (!txt || txt.length < 24) {
       if (txt) console.log('[simcore] 막간: 페르소나 문구가 너무 짧아 제거 생략 — 지시문만 나갑니다');
@@ -46194,7 +46209,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       lastPromptBlock = r.promptBlock;
       messages.push({ role: 'system', content: r.promptBlock });
       // 막간 (v1.5.0) — 이 턴만 페르소나 칸을 걷어낸다 (지시문은 promptBlock 끝에 이미 실렸다)
-      if (r.offstage) messages = await stripPersona(messages);
+      if (r.offstage) messages = await stripPersona(messages, chat);
       messages = sheetInsert(messages, r.state); // 동적 시트 (v1.27.0) — 막간 뒤에 (막간은 마커가 든 페르소나 원문과 글자로 대조한다)
       await mirrorVars(chaIdx, chatIdx);
       await writeBridgeControl(chaIdx, chatIdx);

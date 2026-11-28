@@ -23,7 +23,7 @@ const J = JSON.stringify;
 
 // ── 어댑터 정적 확인 ──
 {
-  ck('페르소나 제거는 막간 턴에만', src.includes('if (r.offstage) messages = await stripPersona(messages);'), '');
+  ck('페르소나 제거는 막간 턴에만', src.includes('if (r.offstage) messages = await stripPersona(messages, chat);'), '');
   ck('db에서 선택된 페르소나를 읽는다', src.includes("Risuai.getDatabase(['personas', 'selectedPersona'])"), '');
   ck('짧은 페르소나는 제거 생략 (남의 문장 보호)', src.includes('txt.length < 24'), '');
   ck('이번 입력(마지막 user)은 안 건드림', src.includes("lastUserIdx = messages.map((m) => m?.role).lastIndexOf('user')"), '');

@@ -352,6 +352,14 @@ DOM에 뜨는데 `showContainer('fullscreen')`한 플러그인 iframe이 그 위
   상태는 chat 변수로
 - Lua API 첫 인자는 항상 `triggerId`(콜백이 받은 접근 키). 이 키로 safe/lowLevel 권한이 검증된다
 
+## ★ 프롬프트의 페르소나 = 채팅에 묶인 페르소나 먼저 (2026-11-28 나루토봇 실기, 리스바드 소스맵 확인)
+
+채팅마다 페르소나를 묶을 수 있다 — `chat.bindedPersona` = 페르소나 id (리스바드는 `pinPersonaOnNewChat`이 켜져 있으면 새 채팅이 직전 페르소나를 묶는다).
+리수 `getPersonaPrompt`·`getUserName`(util.ts `checkPersonaBinded`)은 묶인 페르소나가 있으면 그것을 쓰고, 찾는 순서는 `personaScopes.resolvePersonaById` —
+**캐릭터 전용 목록(`char.personas`) → 전역 목록(`db.personas`)**, 둘 다 없으면 전역 선택(`db.personas[db.selectedPersona]`, `db.personaPrompt`).
+`getDatabase(['personas','selectedPersona'])`의 전역 선택만 보면 **프롬프트에 실린 것과 다른 페르소나를 읽는다** — 시트는 마커가 매 턴 보이는데 원본을 못 찾았고,
+막간은 묶인 페르소나 원문을 못 걷어냈다(v1.5.0부터). 어댑터 `pickPersona(db, char, chat)` 하나로 고른다 — 페르소나를 새로 읽는 곳은 이걸 쓸 것.
+
 ## getDatabase — 무인자 호출은 리수 DB 통째 직렬화 (v0.83.0)
 
 인자 없이 부르면 캐릭터·채팅·로어북이 다 실린 **리수 DB 전체가 샌드박스 브리지 너머로

@@ -46,7 +46,7 @@ async function boot({ schema = SCHEMA, desc = '세라는 견습 기사다.\n⟦�
     getCurrentChatIndex: async () => world.chatIdx,
     getChatFromIndex: async () => world.chats['c-sheet:' + world.chatIdx],
     setChatToIndex: async (_a, _b, c) => { world.chats['c-sheet:' + world.chatIdx] = c; },
-    getDatabase: async (keys) => { dbCalls.push({ keys, inBefore }); return { personas: [world.persona], selectedPersona: 0 }; },
+    getDatabase: async (keys) => { dbCalls.push({ keys, inBefore }); return world.db || { personas: [world.persona], selectedPersona: 0 }; },   // world.db — 페르소나 여럿·전역 선택을 테스트가 정할 때
     registerButton: async () => {}, unregisterUIPart: async () => {}, registerSetting: async () => {},
     addRisuReplacer: async (k, fn) => { (global.__hooks ??= {})[k] = fn; },
     addRisuScriptHandler: async (k, fn) => { (global.__hooks ??= {})[k] = fn; },
@@ -454,6 +454,64 @@ const PROMPT = () => [
     b.world.chats['c-sheet:0'].message.push({ role: 'char', data: '응답 ⟦simcore:4⟧' }, { role: 'user', data: '또' });
     await b.before(PROMPT().filter((m) => m.content !== PERSONA), 'model');
     ck('그 뒤엔 db를 다시 안 읽는다 (바뀐 페르소나엔 시트가 없다)', b.dbCalls.length === n, `${n} → ${b.dbCalls.length}`);
+  });
+  await safe('채팅에 묶은 페르소나 (나루토봇 실기 2026-11-28)', async () => {
+    // 리수는 채팅에 묶인 페르소나(bindedPersona)를 프롬프트에 쓴다 — 캐릭터 전용 목록 먼저, 다음 전역 목록, 없으면 전역 선택 (personaScopes.getEffectivePersona)
+    const GIGA = '기가차드는 센쥬 일족의 젊은 닌자다. 몸으로 부딪쳐 배운다.\n⟦시트:기가차드⟧';
+    const TEACHER = { id: 'g0', name: '선생', personaPrompt: '선생은 학원의 교사다.' };
+    const P = () => [{ role: 'system', content: GIGA }, { role: 'user', content: '안녕' }];
+    const b = await boot({ llm: { result: '{"sheets":{"기가차드":{"몸":"통나무 훈련으로 팔이 뻐근하다"}}}', delay: 0 } });
+    b.world.db = { personas: [TEACHER, { id: 'g1', name: '센쥬 기가차드', personaPrompt: GIGA }], selectedPersona: 0 };
+    b.world.chats['c-sheet:0'].bindedPersona = 'g1';
+    await turn(b, '/시트 기가차드', '기가차드가 통나무를 들어 올렸다.', P());
+    const copy = await b.drain.sheetPersonaCopy();
+    ck('★ 채팅에 묶은 페르소나를 읽는다 — 전역 선택(선생)이 아니라', !!copy && copy.name === '센쥬 기가차드' && copy.text.includes('⟦시트:기가차드⟧'), J(copy));
+    const srcs = b.drain.collectSheetSources(await Risuai.getCharacter(), b.world.chats['c-sheet:0'], copy);
+    ck('★ 그 시트의 원본 = 페르소나', srcs['기가차드']?.[0]?.where === 'persona', J(Object.keys(srcs)));
+    await b.drain.waitSheetRun(1000);
+    const sent = J(b.world.llmCalls);
+    ck('★ 갱신이 돈다 — 원본(묶인 페르소나 글)과 주인공 이름이 실리고 칸이 찬다', b.world.llmCalls.length === 1 && sent.includes('센쥬 일족') && sent.includes('센쥬 기가차드') && b.drain.status().state === 'done'
+      && (await b.drain.current())?.sheets?.slots?.기가차드?.몸 === '통나무 훈련으로 팔이 뻐근하다', J({ st: b.drain.status(), n: b.world.llmCalls.length }));
+    if (global.__unload) global.__unload();
+    // 캐릭터 전용 페르소나에 묶인 채팅
+    const b2 = await boot();
+    b2.world.db = { personas: [TEACHER], selectedPersona: 0 };
+    b2.world.chars[0].personas = [{ id: 'c1', name: '센쥬 기가차드', personaPrompt: GIGA }];
+    b2.world.chats['c-sheet:0'].bindedPersona = 'c1';
+    await b2.before(P(), 'model');
+    const c2 = await b2.drain.sheetPersonaCopy();
+    ck('★ 캐릭터 전용 페르소나에 묶여 있어도 그것을 읽는다', !!c2 && c2.name === '센쥬 기가차드', J(c2));
+    if (global.__unload) global.__unload();
+    // 묶인 id가 어디에도 없으면 전역 선택 (리수와 같다)
+    const T2 = '선생은 학원의 교사다.\n⟦시트:선생⟧';
+    const b3 = await boot();
+    b3.world.db = { personas: [{ id: 'g0', name: '선생', personaPrompt: T2 }], selectedPersona: 0 };
+    b3.world.chats['c-sheet:0'].bindedPersona = 'gone';
+    await b3.before([{ role: 'system', content: T2 }, { role: 'user', content: '안녕' }], 'model');
+    const c3 = await b3.drain.sheetPersonaCopy();
+    ck('묶인 페르소나가 지워졌으면 전역 선택', !!c3 && c3.name === '선생', J(c3));
+    if (global.__unload) global.__unload();
+    // 막간 — 시트 기능이 없는 봇도 묶인 페르소나의 원문을 걷어낸다 (같은 뿌리, v1.5.0부터)
+    const NS = { ...SCHEMA }; delete NS.sheets;
+    const PLAIN = '기가차드는 센쥬 일족의 젊은 닌자다. 몸으로 부딪쳐 배운다.';
+    const b4 = await boot({ schema: NS });
+    b4.world.db = { personas: [{ id: 'g0', name: '선생', personaPrompt: '선생은 키가 크고 늘 안경을 쓴 학원 교사다. 말수가 적다.' }, { id: 'g1', name: '센쥬 기가차드', personaPrompt: PLAIN }], selectedPersona: 0 };
+    b4.world.chats['c-sheet:0'].bindedPersona = 'g1';
+    await b4.drain.armNow('away');
+    const out = await b4.before([{ role: 'system', content: PLAIN }, { role: 'user', content: '안녕' }], 'model');
+    ck('★ 막간 — 채팅에 묶은 페르소나의 원문이 빠진다', !out.some((m) => String(m.content).includes('센쥬 일족')), J(out.map((m) => String(m.content).slice(0, 40))));
+    if (global.__unload) global.__unload();
+    // 그 봇 그대로 — 변수 0·AI 허용 0에 시트만 (매 턴 보조가 안 도는 봇). /시트는 그래도 돈다
+    const NARUTO = { simcore: '0.1', meta: { name: '새 시뮬레이션' }, vars: [], updater: { model: 'aux', allow: [] }, sheets: {} };
+    const b5 = await boot({ schema: NARUTO, desc: '나뭇잎 마을 시뮬레이터.', llm: { result: '{"sheets":{"기가차드":{"몸":"통나무 훈련으로 팔이 뻐근하다"}}}', delay: 0 } });
+    b5.world.db = { personas: [TEACHER, { id: 'g1', name: '센쥬 기가차드', personaPrompt: GIGA }], selectedPersona: 0 };
+    b5.world.chats['c-sheet:0'].bindedPersona = 'g1';
+    await turn(b5, '훈련을 한다', '기가차드가 통나무를 들었다.', P());
+    ck('변수 없는 봇 — 평범한 턴엔 보조를 안 부른다 (메모는 매 턴 보조에 얹혀 간다)', b5.world.llmCalls.length === 0, String(b5.world.llmCalls.length));
+    await turn(b5, '/시트 기가차드', '기가차드가 숨을 골랐다.', P());
+    await b5.drain.waitSheetRun(1000);
+    ck('★ 변수 없는 봇 + 채팅에 묶은 페르소나 — /시트가 칸을 채운다', b5.world.llmCalls.length === 1 && b5.drain.status().state === 'done'
+      && (await b5.drain.current())?.sheets?.slots?.기가차드?.몸 === '통나무 훈련으로 팔이 뻐근하다', J({ st: b5.drain.status(), n: b5.world.llmCalls.length }));
   });
   {
     const b = await boot({ llm: { result: '이건 JSON이 아니다', delay: 0 } });

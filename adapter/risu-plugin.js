@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.27.0
-//@display-name SimCore (시뮬 엔진) v1.27.0 🪪 동적 시트 — 마크한 시트에 채팅마다 '지금 달라진 점' 칸
+//@version 1.27.1
+//@display-name SimCore (시뮬 엔진) v1.27.1 🔀 새 채팅의 판은 따로 · 빈 판에서 새 프로필
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -13,6 +13,29 @@
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
 //
+// ── v1.27.1 ───────────────────────────────────────────────
+// 🔀 프로필 — 새 채팅의 판은 따로 고르고, 빈 판에서 새 프로필을 만든다 (커뮤니티 댓글 2026-11-29 "새 채팅을 파도 이전 프로필이 따라온다 ·
+//   다른 캐릭터로 새로 할 때 기존 것이 남지 않게" → 유저 "가로 가자": 저장 위치(스키마 = 캐릭터 로어북, 세이브 = 채팅별 플러그인 저장소)는 그대로, 고르는 규칙만).
+// - 판 바꾸기는 이 채팅만 — 전엔 바꿀 때마다 "새 채팅의 판"으로도 저장돼 새 채팅이 마지막으로 고른 판으로 섰다. 현황 [새 시작]의 판 고르기에
+//   🆕 새 채팅은 줄을 따로 두고 거기서만 저장한다(지금 채팅은 안 건드린다). 이미 저장된 새 채팅의 판은 그대로 둔다.
+// - 로드 규칙: 새 채팅의 판은 제 판을 적어 둔 적 없는 채팅만 따른다(스냅샷·시작 전 슬롯의 sim_profile, 스냅샷이 없으면 채팅 변수 미러).
+//   전엔 시작 전이면 늘 새 채팅의 판이 이겼다 — 둘을 떼자 시작 전 채팅에서 고른 판이 다시 열 때 되돌아가서(테스트로 잡음) 같이 고쳤다.
+//   처음 여는 채팅은 로드에서 판 이름을 미러에 적는다(기본 판이어도) — 그 이름이 그 채팅의 판으로 굳는다.
+// - ⬚ 빈 판으로 새 프로필([편집 작업공간 → 🔀 프로필]) — 기본 판의 변수·기능을 하나도 안 물려받은 판을 먼저 저장하고(아직 빈 판 — 고르면
+//   기본 판으로 돌고 알림) 편집기가 그 판을 붙잡는다. 변수나 기능을 하나 넣고 [캐릭터에 적용]하면 쓸 수 있다. 목록·칩은 ⚠ 대신 "빈 판"으로 보인다.
+// - 빈 작업본에 [적용]을 누르면 "작업본을 먼저 만들어 주세요"가 뜬다 — 옛 검증 문구와 대고 있어 "확인할 항목 1개"로 떴다.
+// - 최종 검토로 고친 것: 판 이름 없는 시작 전 슬롯(프로필이 생기기 전에 패널을 만진 채팅)은 처음 열 때 고른 판을 슬롯에 적어 굳힌다 — 안 그러면 새 채팅의 판을
+//   바꿀 때마다 그 채팅이 따라 뒤집혀 시작 전 값을 잃었다 · 로드의 미러는 새 시작 프리셋을 얹은 뒤에(첫 턴 로어북 CBS가 프리셋 전 값을 읽었다) ·
+//   빈 판·못 얹는 판은 🆕 새 채팅은 줄에서 꺼짐(새 채팅이 못 쓰는 판에 굳지 않게, 이 채팅 줄에선 고를 수 있다) · [⬚ 빈 판으로]·[편집기에 열기]는
+//   설치본과 다른 작업본이면 두 번 누르기(전엔 손댄 것만 봐서 [백업 복원]처럼 불러온 채 적용 안 한 작업본이 말없이 버려졌다).
+// - 채팅을 옮긴 직후 상태창이 앞 채팅 것으로 그려지던 것 (실기 2026-11-29 — 1번 채팅에 갔다 2번으로 돌아오자 2번 본문 아래 1번 채팅의 기본 판·체력 100.
+//   v1.27.1 전부터 모든 봇에 있던 것). 리수는 채팅을 옮기면 바로 그리는데 전환 감지는 1.5초 폴링이라 그사이 display 훅이 앞 채팅의 세션으로
+//   그렸고, 리수는 다시 그릴 때까지 그 화면을 둔다. 리수는 display 훅을 기다려 준다(리수바드 소스 `await e(t)`) — 이제 마커를 그리기 전에
+//   위치를 한 번 보고 바뀌었으면 그 채팅부터 읽는다(syncToView, 턴 중엔 안 함). 지난 창도 캐시에 없으면 그 시점 스냅샷을 기다려 그린다
+//   (전엔 "훅이 동기"라 믿고 지금 값으로 임시로 그렸다). 새 눈 검토로 고친 것: 폴링이 '본 자리'가 아니라 세션을 '세운 자리'와 댄다(포켓리스가
+//   본문 적재 전 사본을 주면 자리만 적히고 앞 세션이 남았다) · 읽는 중인 로드는 위치를 받은 뒤에 기다린다 · 세션까지만 기다린다(로드 꼬리의
+//   클릭 조작 권한 확인창까지 기다리면 확인창이 떠 있는 동안 메시지 그리기가 통째로 멈췄다) · 읽기가 멈춰도 3초 뒤엔 그린다.
+
 // ── v1.27.0 ───────────────────────────────────────────────
 // 🪪 동적 시트 — 마크한 시트에 채팅마다 '지금 달라진 점' 칸 (유저 제안 2026-11-27 · 설계 docs/design-동적-시트.md · 계획 docs/plans/2026-11-27-동적-시트.md).
 // - 카드 설명·카드 로어북·채팅 로어북·페르소나의 시트 끝에 `⟦시트:이름⟧` 한 줄 = 심코어가 그 시트를 다뤄도 된다는 허가. 리수 데이터에는 한 글자도 안 쓴다 —
@@ -3722,7 +3745,7 @@
   let currentProfile = null;    // 이 채팅의 판 이름 ('' = 기본) · null = 프로필 없는 봇 (상태에 손대지 않는다)
   let profileNote = null;       // 판을 못 얹어 기본 판으로 돌 때의 알림
   let activeWarnings = null;    // 지금 판의 검증 경고 (같은 채팅 재로드에서도 상태줄이 기본 판 경고로 바뀌지 않게)
-  let startProfile = null;      // 새 채팅이 시작할 판 — 캐릭터에 저장 (새 시작 프리셋과 같은 규약, v0.85.2)
+  let startProfile = null;      // 새 채팅이 시작할 판 — 캐릭터에 저장. 제 판을 적어 둔 적 없는 시작 전 채팅만 따른다 (v1.27.1 — 판 바꾸기와 따로 고른다)
   let startProfileKey = null;   // sim:start-profile:<캐릭터>
   const profileCache = new Map(); // comment → { base, content, item } — 덧칠·검증은 글이 바뀔 때만 다시
   const PROFILE_KEY = profileMod.PROFILE_KEY;
@@ -3754,11 +3777,20 @@
     if (!n) return { schema: baseSchema, profile: '', note: null, warnings: null };
     const e = profileMod.findProfile(profileList, n);
     if (!e) return { schema: baseSchema, profile: n, note: `이 채팅의 프로필 '${n}'이(가) 캐릭터에 없어요 — 기본 판으로 돌아요`, warnings: null };
+    if (isBlankProfile(e)) {
+      return { schema: baseSchema, profile: e.name, note: `프로필 '${e.name}'은(는) 아직 빈 판이에요 — 기본 판으로 돌아요 · [편집 작업공간 → 🔀 프로필 → 편집기에 열기]에서 변수나 기능을 넣고 [캐릭터에 적용]을 누르면 그 판으로 돌아요`, warnings: null };
+    }
     if (!e.ok) {
       const why = e.error || `검증 오류 ${e.errors.length}건 (${e.errors.slice(0, 2).map((x) => x.msg).join(' / ')})`;
       return { schema: baseSchema, profile: e.name, note: `프로필 '${e.name}'을(를) 못 얹었어요 — ${why}. 기본 판으로 돌아요 · [편집 작업공간 → 🔀 프로필]에서 고쳐요`, warnings: null };
     }
     return { schema: e.merged, profile: e.name, note: null, warnings: e.warnings };
+  }
+  /** ⬚ 빈 판 (v1.27.1) — 변수도 켜진 기능도 없는 프로필. 검증을 못 넘어 못 쓰는 판이지만 깨진 게 아니라 아직 안 만든 것이다
+   *  (오류 문구는 validate.js의 빈 스키마 오류 — 편집기 검증 리포트도 같은 문구로 알아본다) */
+  function isBlankProfile(p) {
+    return !!p && !p.ok && !p.error && Array.isArray(p.errors) && p.errors.length === 1
+      && p.errors[0].path === '$.vars' && String(p.errors[0].msg || '').startsWith('변수도 켜진 기능도 없음');
   }
   /** 세이브 파일의 판 이름 — 프로필 있는 봇에서만, 없으면 null */
   const savedProfOf = (data) => (profileList.length && typeof data?.current?.vars?.[PROFILE_KEY] === 'string' ? data.current.vars[PROFILE_KEY] : null);
@@ -4983,12 +5015,12 @@
   let schema = null;
   let lastChangeLog = [];
   // ── 과거 상태창 캐시 (v1.0 #1) — 과거 마커를 그 시점(out:N) 상태로 그린다 ──
-  // v0.11부터 주석으로만 남아 있던 원래 의도의 이행: display 핸들러가 동기라 비동기
-  // 스냅샷을 못 기다린다 → out 저장을 가로채 램에 같이 얹고(loadForCurrentChar에서 배선),
-  // 옛 채팅 로드 시엔 배경 프리페치. 캐시에 없으면 현재 상태 폴백 (keepN 밖 옛 메시지 포함).
-  // [live-test] 지연 적재분이 화면에 반영되는 시점 — 리수가 과거 메시지를 다시 그릴 때.
+  // v0.11부터 주석으로만 남아 있던 원래 의도의 이행: out 저장을 가로채 램에 같이 얹고(loadForCurrentChar에서 배선),
+  // 옛 채팅 로드 시엔 배경 프리페치. 캐시에 없으면 display 훅이 그 스냅샷을 기다려 그린다 (v1.27.1 — 리수는 display 훅을
+  // 기다려 준다. 전엔 "훅이 동기"라 믿고 지금 값으로 임시로 그렸는데, 리수가 다시 그릴 때까지 그 값이 남았다).
+  // 스냅샷이 아예 없으면(keepN 밖 옛 메시지) 현재 상태 폴백.
   let histStates = new Map();       // outIndex(Number) → 그 시점 상태 (조작 유령 제거본)
-  const histPending = new Set();
+  const histPending = new Map();    // outIndex → 적재 약속 (v1.27.1 — display 훅이 기다릴 수 있게. 끝나도 남겨 둬 없는 스냅샷을 렌더마다 다시 묻지 않는다)
   const HIST_CAP = 80;              // SnapshotStore keepN(60)보다 넉넉히
   function histPut(idx, st) {
     try {
@@ -5001,13 +5033,19 @@
     } catch { return; }
     if (histStates.size > HIST_CAP) histStates.delete(Math.min(...histStates.keys()));
   }
-  async function histFetch(idx) {
-    if (!session || histPending.has(idx) || histStates.has(idx)) return;
-    histPending.add(idx);
-    try {
-      const st = await session.store.load('out', idx);
-      if (st) histPut(idx, st);
-    } catch (e) { console.log('[simcore] 과거 스냅샷 적재 실패:', idx, e.message); }
+  function histFetch(idx) {
+    if (!session || histStates.has(idx)) return Promise.resolve();
+    if (histPending.has(idx)) return histPending.get(idx);
+    // 읽는 사이 채팅이 바뀌면(로드가 캐시를 새로 만든다) 옛 채팅의 스냅샷을 새 캐시에 넣지 않는다 (v1.27.1)
+    const sess = session, cache = histStates;
+    const p = (async () => {
+      try {
+        const st = await sess.store.load('out', idx);
+        if (st && cache === histStates) histPut(idx, st);
+      } catch (e) { console.log('[simcore] 과거 스냅샷 적재 실패:', idx, e.message); }
+    })();
+    histPending.set(idx, p);
+    return p;
   }
   async function histPrefetch() {
     if (!session) return;
@@ -5323,12 +5361,13 @@
     let inherited = false;
     try { inherited = await inheritFromSibling(sess, chat, chaIdx, char.chaId); } catch (e) { console.log('[simcore] 채팅 상속 실패:', e.message); }
     await realignTimeline(chat, lastCharIdx, '로드', { chaIdx, chatIdx, sess });
-    // 🔀 판 고르기 (v1.24.0) — 이 채팅의 상태(sim_profile)를 정합 없이 엿보고, 아직 시작 전(턴 0)이면 캐릭터에 저장된 "새 채팅의 판"이 이긴다
-    // (새 시작 프리셋과 같은 규약). 스냅샷이 없는 채팅(다른 기기에서 가져온 것)은 채팅 변수 미러의 $sim_profile을 믿는다.
+    // 🔀 판 고르기 (v1.24.0) — 이 채팅의 상태(sim_profile)를 정합 없이 엿보고, 제 판을 적어 둔 적 없는 시작 전(턴 0) 채팅이면 캐릭터에 저장된
+    // "새 채팅의 판"을 따른다 (v1.27.1 — 전엔 시작 전이면 늘 새 채팅의 판이 이겼다). 스냅샷이 없는 채팅(다른 기기에서 가져온 것)은 채팅 변수 미러의 $sim_profile을 믿는다.
     startProfileKey = `sim:start-profile:${currentChaId}`;
     try { const raw = await Risuai.pluginStorage.getItem(startProfileKey); startProfile = raw == null ? null : JSON.parse(raw); }
     catch { startProfile = null; }
     let freshSwitch = false;
+    let freezePick = false;
     if (profileList.length) {
       let raw = null;
       try { raw = await sess.peekState(lastCharIdx); } catch { raw = null; }
@@ -5336,7 +5375,14 @@
       const hasMirror = typeof mirrorP === 'string' && mirrorP !== 'null';
       let want = raw ? (typeof raw.vars?.[PROFILE_KEY] === 'string' ? raw.vars[PROFILE_KEY] : '') : (hasMirror ? mirrorP : '');
       const fresh = raw ? ((raw.meta?.turn ?? 0) === 0 && !raw.meta?.setupDone) : !hasMirror;
-      if (fresh && typeof startProfile === 'string' && (startProfile === '' || profileMod.findProfile(profileList, startProfile))) {
+      // 이 채팅이 제 판을 적어 둔 적이 있나 (v1.27.1) — 스냅샷(시작 전 슬롯 포함)의 sim_profile, 스냅샷이 없으면 채팅 변수 미러.
+      // 적어 둔 채팅은 "새 채팅의 판"을 안 따른다. 전엔 시작 전이면 늘 새 채팅의 판이 이겼다 — 판 바꾸기가 새 채팅의 판도 같이 바꿔서
+      // 맞아떨어졌을 뿐이고, 둘을 떼자 시작 전 채팅에서 고른 판이 다시 열 때 되돌아갔다(테스트로 잡음)
+      const ownPick = raw ? typeof raw.vars?.[PROFILE_KEY] === 'string' : hasMirror;
+      // 판 이름 없는 시작 전 슬롯(프로필이 생기기 전에 패널을 만진 채팅) — 여기서 고른 판을 아래에서 한 번 저장해 굳힌다 (v1.27.1 검토).
+      // 안 굳히면 이 채팅은 "아직 안 정한 채팅"으로 남아 새 채팅의 판을 바꿀 때마다 따라 뒤집히고 시작 전 값을 잃었다
+      freezePick = !!raw && fresh && !ownPick;
+      if (fresh && !ownPick && typeof startProfile === 'string' && (startProfile === '' || profileMod.findProfile(profileList, startProfile))) {
         freshSwitch = !!raw && want !== startProfile; // 시작 전 슬롯(boot)이 다른 판으로 서 있었다 — 새 판의 시작값으로 다시 세운다
         want = startProfile;
       }
@@ -5375,16 +5421,20 @@
     // 🔀 시작 전 채팅이 다른 판으로 서 있었으면 새 판의 시작값으로 (v1.24.0) — 정합만 하면 이름이 같은 변수가 옛 판의 시작값을 들고 간다
     if (freshSwitch) sess.current = sess.stampProfile(engine.initState(schema, { rng: sess._rng(-1, 'start') }));
     session = sess; // 여기서부터 바깥에 보인다 (v1.14.10)
-    if (inherited) { try { await mirrorVars(chaIdx, chatIdx); } catch {} }   // 미러는 복사 시점의 원본 최신값 — 상속한 자리의 값으로 (v1.14.13)
-    // 🔀 로어북 CBS({{getvar::sim_profile}})는 리수가 프롬프트를 짤 때 읽는다 — 전송 훅의 미러보다 먼저다. 새 채팅이 '새 채팅의 판'으로 서면
-    //   첫 턴의 로어가 빈 미러를 읽어 판 안내가 한 턴 늦었다 (v1.24.0 시험 번들 실측). 판 이름이 미러와 다를 때만 여기서 맞춘다.
-    else if (currentProfile !== null && (chat?.scriptstate?.['$' + PROFILE_KEY] ?? '') !== currentProfile) { try { await mirrorVars(chaIdx, chatIdx); } catch {} }
+    // 🔀 판 이름 없는 시작 전 슬롯에 고른 판을 적어 둔다 (v1.27.1 검토) — 프리셋을 얹기 전 상태로 (프리셋은 턴 0이면 로드마다 다시 얹는다)
+    if (freezePick) { try { await persistCurrent(); } catch (e) { console.log('[simcore] 🔀 시작 전 슬롯 판 이름 저장 실패:', e.message); } }
     if (startPresetId && session.current.meta.turn === 0 && !session.current.meta.setupDone) { // 최초설정이 끝난 턴 0엔 다시 안 덮는다 (v1.14.7, 영역 3 #3)
       if ((schema.setup?.presets || []).some((p) => p.id === startPresetId)) {
         session.applyPreset(startPresetId);
         console.log('[simcore] 새 시작 프리셋 자동 적용:', startPresetId);
       } else startPresetId = null; // 스키마가 바뀌어 이제 없는 프리셋 — 무시
     }
+    // 미러는 프리셋을 얹은 뒤에 (v1.27.1 검토) — 첫 턴의 로어북 CBS가 이 미러를 읽는데, 전엔 프리셋 전 시작값이 실렸다
+    if (inherited) { try { await mirrorVars(chaIdx, chatIdx); } catch {} }   // 미러는 복사 시점의 원본 최신값 — 상속한 자리의 값으로 (v1.14.13)
+    // 🔀 로어북 CBS({{getvar::sim_profile}})는 리수가 프롬프트를 짤 때 읽는다 — 전송 훅의 미러보다 먼저다. 새 채팅이 '새 채팅의 판'으로 서면
+    //   첫 턴의 로어가 빈 미러를 읽어 판 안내가 한 턴 늦었다 (v1.24.0 시험 번들 실측). 판 이름이 미러와 다를 때만 여기서 맞춘다.
+    //   미러가 아예 없으면 기본 판('')이어도 적는다 (v1.27.1) — 그 이름이 이 채팅의 판으로 굳어, 나중에 "새 채팅의 판"을 바꿔도 이 채팅이 따라가지 않는다
+    else if (currentProfile !== null && chat?.scriptstate?.['$' + PROFILE_KEY] !== currentProfile) { try { await mirrorVars(chaIdx, chatIdx); } catch {} }
     console.log('[simcore] 로드 완료:', schema.meta?.name, currentProfile ? `/ 🔀 ${currentProfile}` : '', '/ 상태:', session.current.vars);
     histPrefetch(); // 과거 상태창 (v1.0 #1) — 배경 적재, 실패해도 무해 (현재 상태 폴백)
   }
@@ -5414,13 +5464,11 @@
     return true;
   }
 
-  /** 🔀 패널에서 판 바꾸기 — 이 채팅에 적용하고 "새 채팅의 판"으로도 저장 (프리셋과 같은 규약) */
+  /** 🔀 패널에서 판 바꾸기 — 이 채팅에만. "새 채팅의 판"은 따로 고른다 (v1.27.1 — 전엔 같이 저장돼 새 채팅이 마지막으로 고른 판을 따라왔다) */
   async function switchProfile(name) {
     if (!session) return false;
     const fresh = session.current?.meta?.turn === 0 && !session.current?.meta?.setupDone;
     if (!(await applyProfileInPlace(name, { restart: fresh }))) return false;
-    startProfile = currentProfile ?? '';
-    try { if (startProfileKey) await Risuai.pluginStorage.setItem(startProfileKey, JSON.stringify(startProfile)); } catch {}
     await persistCurrent();
     try {
       const chaIdx = await Risuai.getCurrentCharacterIndex();
@@ -5435,6 +5483,7 @@
   try {
     globalThis.__simcoreProfile = {
       switchProfile, applyProfileInPlace, installedSchemaFor, schemaForState,
+      setStartProfile, renderProfileChips, blankProfileSchema, isBlankProfile,   // v1.27.1 새 채팅의 판 따로 · 빈 판
       install: (parsed, prof, meta) => installSchemaToCurrentChar(parsed, prof, meta),
       state: () => ({ schema, baseSchema, profileList, currentProfile, profileNote, startProfile, session, panelStatus }),
     };
@@ -5457,6 +5506,9 @@
     catch (e) { return null; }           // 아직 준비 전이거나 캐릭터가 없음
   };
   let lastSwitchSig = await readSwitchSig();   // 방금 로드한 위치가 기준선 (여기서 또 로드하지 않는다)
+  // 세션을 세운 자리 (v1.27.1 검토) — lastSwitchSig는 폴링이 '본' 자리라, 본문 적재 전(placeholder)이면 자리만 적고 앞 세션이 남는다.
+  // 화면 따라잡기(syncToView)는 이것과 댄다. 로드가 끝나고 placeholder가 아니었을 때만 적는다
+  let viewSig = placeholderRetry ? null : lastSwitchSig;
   const switchTick = async () => {
     // 생성이 취소되면 output이 안 와서 플래그가 영영 안 풀린다 — 2분이면 그 턴은 죽은 것으로 본다
     if (turnBusy && Date.now() - turnBusyAt < 120000) return;
@@ -5469,10 +5521,47 @@
     if (placeholderRetry) { placeholderRetry = false; lastSwitchSig = null; } // 본문 적재 전이었다 — 같은 자리라도 다시 읽는다 (v1.14.10)
     if (sig === lastSwitchSig && panelStatus.state !== 'no-char') return;
     lastSwitchSig = sig;
-    try { charKey = null; await loadForCurrentChar(); }  // 채팅이 바뀌면 세션도 새로 잡아야 한다
+    try { charKey = null; await loadForCurrentChar(); if (!placeholderRetry) viewSig = sig; }  // 채팅이 바뀌면 세션도 새로 잡아야 한다
     catch (e) { console.log('[simcore] 전환 감지 로드 실패:', e.message); }
   };
   const switchTimer = setInterval(switchTick, 1500);
+
+  // 화면이 먼저 옮겨 간 채팅 따라잡기 (v1.27.1 실기) — 리수는 채팅을 옮기면 메시지를 바로 그리는데 위 폴링은 1.5초마다라,
+  // 그사이 display 훅이 앞 채팅의 세션으로 상태창을 그렸다(최신 창 = 앞 채팅의 지금 값, 지난 창 = 앞 채팅의 같은 번호 스냅샷).
+  // 리수는 메시지를 다시 그릴 때까지 그 화면을 둔다 (2026-11-29: 2번 채팅 본문 아래 1번 채팅 상태창). 리수는 display 훅을
+  // 기다려 주므로, 마커를 그리기 전에 위치를 한 번 보고 바뀌었으면 그 채팅부터 읽는다. 같이 그려지는 메시지들은 확인 한 번을 같이 기다린다.
+  // 턴 중엔 switchTick처럼 세션을 안 갈아 끼운다(출력 훅이 그 세션에 쓴다). 남은 틈: 같은 번호 자리로 옮기는 전환(지금 채팅을 지워
+  // 다른 채팅이 그 번호로 오는 것)은 위치로는 안 보인다 — 폴링도 같다. 새 채팅은 맨 앞에 생기지만 마커가 없어 그릴 상태창이 없다.
+  // 새 눈 검토로 고친 셋: ① '폴링이 본 자리'(lastSwitchSig)가 아니라 '세운 자리'(viewSig)와 댄다 — 폴링이 본문 적재 전 사본을 읽었으면
+  // 자리만 적히고 앞 세션이 남는다(포켓리스) ② 읽는 중인 로드는 위치를 받은 **뒤에** 기다린다 — 폴링이 막 자리를 적고 읽기 시작했으면
+  // 그 결과로 그린다 ③ 세션이 설 때까지만 기다린다 — 로드 꼬리(버튼 재등록·클릭 조작 권한 확인창)까지 기다리면 확인창이 떠 있는 동안
+  // 메시지 그리기가 통째로 멈췄다(리수는 훅을 시간 제한 없이 기다린다). 읽기 자체가 멈추는 것은 display 쪽 상한(VIEW_SYNC_CAP_MS)이 받는다.
+  let viewSync = null;
+  const VIEW_SYNC_CAP_MS = 3000;
+  const turnLocked = () => turnBusy && Date.now() - turnBusyAt < 120000;
+  async function syncToViewOnce() {
+    if (turnLocked()) return;
+    const sig = await readSwitchSig();
+    if (sig === null) return;
+    if (loadingPromise) { try { await loadingPromise; } catch {} } // 읽는 중인 로드(폴링·전송·패널) — 이 자리를 읽고 있을 수 있다
+    if (turnLocked()) return;                                     // 기다리는 사이 턴이 시작됐으면 손대지 않는다
+    if (sig === viewSig && !placeholderRetry) return;
+    lastSwitchSig = sig;          // 폴링이 같은 자리를 또 읽지 않게
+    placeholderRetry = false;     // 이번 읽기가 또 본문 적재 전이면 다시 선다
+    const all = loadForCurrentChar();   // 같은 채팅이 이미 서 있으면 키를 보고 바로 돌아온다 (charKey를 비우지 않는다)
+    all.catch(() => {});                // 꼬리는 뒤에서 — 실패는 그쪽에서 로그한다
+    await (loadingPromise || all);      // 세션까지만
+    if (!placeholderRetry) viewSig = sig;
+  }
+  function syncToView() {
+    if (!viewSync) viewSync = syncToViewOnce().catch((e) => { console.log('[simcore] 화면 채팅 따라잡기 실패:', e.message); }).finally(() => { viewSync = null; });
+    return viewSync;
+  }
+  // 상한을 둔 기다림 — 넘기면 그냥 그린다 (예전처럼 지금 세션으로. 세션을 다시 세우는 중이면 마커만 숨는다)
+  function capWait(p, ms) {
+    let t = null;
+    return Promise.race([p, new Promise((r) => { t = setTimeout(r, ms); })]).finally(() => clearTimeout(t));
+  }
 
   // ── ① 전송: 상태 주입 (beforeRequest) ─────────────────────
   // ── ⓪ 유저 입력: 채팅 명령 ───────────────────────────────
@@ -6844,7 +6933,9 @@
   }
 
   // ── ④ 표시: 마커 → 상태창 HTML ────────────────────────────
-  await Risuai.addRisuScriptHandler('display', (content) => {
+  await Risuai.addRisuScriptHandler('display', async (content) => {
+    // 채팅을 막 옮긴 화면이면 그 채팅부터 읽는다 (v1.27.1 — syncToView). 마커가 있는 글만 — 메시지마다 위치를 묻지 않게
+    if (hasMarker(content)) await capWait(syncToView(), VIEW_SYNC_CAP_MS);
     // 에셋 태그 공백 정규화 (v1.5.4) — 모델이 <img="A   B">처럼 칸을 여러 개 쓰면
     // 이름 대조가 죽어 이미지가 안 나온다 (주입문 세 칸 본보기 사고의 과거분 구제 —
     // 이미 저장된 메시지와, 제 출력을 본보기 삼아 또 그러는 미래분까지 렌더에서 받는다).
@@ -6861,10 +6952,21 @@
     // 상태창 자체는 유실 복구가 성한 마커를 도로 붙인 다음 렌더부터 선다.
     content = content.replace(MARKER_TAIL_RE, '');
     if (!hasMarker(content)) return content;
+    // 지난 창은 그 시점 스냅샷을 기다려 그린다 (v1.27.1) — 캐시에 없으면 저장소에서 읽는다. 전엔 지금 값으로 임시로 그렸고 리수가 다시 그릴 때까지 남았다
+    {
+      const anchor = lastOutIndex >= 0 ? lastOutIndex : (histStates.size ? Math.max(...histStates.keys()) : -1);
+      const waits = [];
+      for (const m of content.matchAll(MARKER_RE)) {
+        const i = Number(m[1]);
+        if (isFinite(i) && anchor >= 0 && i < anchor && !histStates.has(i)) waits.push(histFetch(i));
+      }
+      if (waits.length) await Promise.all(waits);
+      if (!session) return stripMarkers(content); // 기다리는 사이 채팅이 또 바뀌어 다시 읽는 중 — 틀린 값 대신 빈자리 (리수가 다시 그릴 때 선다)
+    }
     const renderFor = (idxStr) => {
       try {
         // 마지막 메시지의 마커는 실시간 상태, 과거 마커는 해당 시점 스냅샷 (v1.0 #1 —
-        // v0.11부터 예고만 있던 것. 캐시에 없으면 현재 상태 폴백 + 배경 적재).
+        // v0.11부터 예고만 있던 것. 스냅샷이 아예 없으면 현재 상태 폴백 — 적재는 위에서 기다렸다, v1.27.1).
         // 과거 렌더는 하이라이트(changeLog)·액션 범례 없이 — 범례는 지금 조작으로 오독된다.
         // CSS는 메시지에 자체 포함 (mainDom 권한 불필요)
         // 액션은 '범례'로 넣는다 — 우상단 버튼은 글리프 하나만 보여줄 수 있어서
@@ -6886,7 +6988,7 @@
             // 🔀 그 시점의 판으로 (v1.24.0) — 판을 바꾼 채팅의 옛 메시지가 새 판 모양에 옛 값으로 그려지던 것
             return renderStatusHtml(schemaForState(cached), cached, null, null, { includeStyle: true, uid: idxStr });
           }
-          histFetch(idx); // 비동기 — 다음 재렌더부터 그 시점 상태
+          // 스냅샷이 없다 (위에서 기다려 읽었다 — keepN 밖 옛 메시지, 시간선 재정렬로 잃은 자리) — 지금 값으로, 범례 없이.
           // ⚠ v1.5.1 — 캐시가 없어도 '과거'라는 사실은 이미 안다. 예전엔 여기서 아래로 떨어져
           // **현재 상태 + 범례**로 임시 렌더를 했는데, 갓 연 채팅은 캐시가 비어 있어 과거
           // 메시지마다 범례가 보이다가 배경 적재가 끝나는 순간(≈1초) 전부 사라졌다
@@ -11030,7 +11132,8 @@ count(목록)  has(목록, "항목")</pre>
     const parsed = editor.getSchema();
     const v = validateSchema(parsed);
     if (!v.ok) {
-      const needsFirstBuild = v.errors.some((x) => x.path === '$.vars' && x.msg === '변수가 하나도 정의되지 않음');
+      // 빈 작업본 — validate의 빈 스키마 오류 문구로 알아본다 (v1.27.1: 옛 문구 '변수가 하나도…'와 대고 있어서 빈 판에 [적용]을 누르면 "확인할 항목 1개"가 떴다)
+      const needsFirstBuild = v.errors.some((x) => x.path === '$.vars' && String(x.msg || '').startsWith('변수도 켜진 기능도 없음'));
       const title = needsFirstBuild
         ? '작업본을 먼저 만들어 주세요.'
         : `작업본에서 확인할 항목이 ${v.errors.length}개 있어요.`;
@@ -11282,7 +11385,7 @@ count(목록)  has(목록, "항목")</pre>
   // 현황 [새 시작] 카드 = 이 채팅의 판 고르기 · 작업공간 [🔀 프로필] 카드 = 만들기·편집기에 열기·이름·지우기·되돌리기.
   // 확인은 패널 안 두 번 누르기 (규칙 #6 — 패널이 떠 있는 동안 리수 alert는 안 보이고 confirm은 조용히 '취소'가 된다)
   let profileArm = null; // 현황: 진행 중 채팅의 판 바꾸기 { name, until }
-  const profUi = { edit: null, editName: '', editDesc: '', delArm: null, openArm: null, newName: '', newDesc: '', busy: false };
+  const profUi = { edit: null, editName: '', editDesc: '', delArm: null, openArm: null, blankArm: null, newName: '', newDesc: '', busy: false };
   const profSay = (cls, html) => { const r = document.getElementById('sc-profile-report'); if (r) r.innerHTML = `<span class="${cls}">${html}</span>`; };
   const profTaken = (except) => profileList.filter((p) => p.name !== except).flatMap((p) => [p.name, ...(p.aka || [])]);
   const mkBtn = (text, cls, onclick) => { const b = document.createElement('button'); b.textContent = text; if (cls) b.className = cls; b.onclick = onclick; return b; };
@@ -11297,13 +11400,14 @@ count(목록)  has(목록, "항목")</pre>
     const cur = currentProfile ?? '';
     const fresh = session.current?.meta?.turn === 0 && !session.current?.meta?.setupDone;
     const armOn = profileArm && Date.now() < profileArm.until ? profileArm.name : null;
-    const items = [{ name: '', label: '기본', desc: '', bad: false },
-      ...profileList.map((p) => ({ name: p.name, label: p.name, desc: p.desc, bad: !p.ok }))];
+    const items = [{ name: '', label: '기본', desc: '', bad: false, blank: false },
+      ...profileList.map((p) => ({ name: p.name, label: p.name, desc: p.desc, bad: !p.ok, blank: isBlankProfile(p) }))];
+    const mark = (it) => (it.blank ? ' (빈 판)' : it.bad ? ' ⚠' : '');
     div.innerHTML = '';
     const head = document.createElement('div');
     head.className = 'muted';
     head.innerHTML = '<b>🔀 이 채팅의 판</b> — ' + (fresh
-      ? '시작 전이라 바로 바뀌어요. 새 채팅도 마지막으로 고른 판으로 시작해요.'
+      ? '시작 전이라 바로 바뀌어요. 이 채팅만 바뀌어요.'
       : '진행 중에 바꾸면 이름이 같은 변수는 값이 이어지고 새 변수는 시작값에서 출발해요. 지난 메시지의 상태창은 그때 판 그대로예요.');
     div.appendChild(head);
     const row = document.createElement('div');
@@ -11311,7 +11415,7 @@ count(목록)  has(목록, "항목")</pre>
     for (const it of items) {
       const on = it.name === cur;
       const armed = !on && armOn === it.name;
-      const b = mkBtn((on ? '✓ ' : '') + it.label + (it.bad ? ' ⚠' : '') + (armed ? ' — 한 번 더 누르면 바꿔요' : ''), on ? 'primary' : '', async () => {
+      const b = mkBtn((on ? '✓ ' : '') + it.label + mark(it) + (armed ? ' — 한 번 더 누르면 바꿔요' : ''), on ? 'primary' : '', async () => {
         if (on) return;
         if (turnBusy) { head.textContent = TURN_BUSY_MSG; return; }
         if (!fresh && !armed) { profileArm = { name: it.name, until: Date.now() + 8000 }; renderPanel(); return; }
@@ -11327,6 +11431,36 @@ count(목록)  has(목록, "항목")</pre>
     div.appendChild(row);
     const curItem = profileMod.findProfile(profileList, cur);
     if (curItem?.desc) { const d = document.createElement('div'); d.className = 'muted'; d.textContent = curItem.desc; div.appendChild(d); }
+    // 🆕 새 채팅의 판 (v1.27.1) — 판 바꾸기와 따로 고른다. 판이 아직 안 정해진 채팅(처음 여는 새 채팅)만 따른다.
+    // 저장된 이름이 없거나 사라진 판이면 새 채팅은 기본 판으로 선다 (로드 규칙과 같은 판정)
+    const startItem = typeof startProfile === 'string' && startProfile ? profileMod.findProfile(profileList, startProfile) : null;
+    const startCur = startItem ? startItem.name : '';
+    const sh = document.createElement('div');
+    sh.className = 'muted';
+    sh.innerHTML = '<b>🆕 새 채팅은</b> — 처음 여는 새 채팅이 이 판으로 시작해요. 이미 판이 정해진 채팅은 그대로예요.';
+    div.appendChild(sh);
+    const srow = document.createElement('div');
+    srow.className = 'sc-profile-row sc-profile-start';
+    for (const it of items) {
+      const on = it.name === startCur;
+      const b = mkBtn((on ? '✓ ' : '') + it.label + mark(it), on ? 'primary' : '', async () => {
+        if (on) return;
+        b.disabled = true;
+        let ok = false;
+        try { ok = await setStartProfile(it.name); } catch (e) { console.log('[simcore] 새 채팅의 판 저장 실패:', e.message); }
+        if (!ok) console.log('[simcore] 🔀 새 채팅의 판으로 못 고름 (없거나 아직 못 쓰는 판):', it.name);
+        renderPanel();
+      });
+      if (it.desc) b.title = it.desc;
+      // 빈 판·못 얹는 판은 새 채팅의 판으로 못 고른다 (v1.27.1 검토) — 고르면 새 채팅마다 그 이름으로 굳은 채 기본 판으로 돈다.
+      // 이 채팅 줄에선 고를 수 있다(빈 판을 만들면서 이 채팅에 쓰는 흐름)
+      if (!on && it.bad) {
+        b.disabled = true;
+        b.title = it.blank ? '빈 판은 변수나 기능을 넣고 [캐릭터에 적용]한 뒤에 새 채팅의 판으로 고를 수 있어요' : '못 얹는 판은 고친 뒤에 새 채팅의 판으로 고를 수 있어요';
+      }
+      srow.appendChild(b);
+    }
+    div.appendChild(srow);
   }
 
   function renderProfileManage() {
@@ -11353,7 +11487,9 @@ count(목록)  has(목록, "항목")</pre>
       const box = document.createElement('div');
       box.className = 'sc-profile-item';
       const bits = [];
+      const blank = !it.base && isBlankProfile(it);
       if (it.base) bits.push(`기본 판 · 변수 ${(baseSchema.vars || []).length}개`);
+      else if (blank) bits.push('⬚ 빈 판 — 아직 넣은 기능이 없어요. [편집기에 열기]로 변수나 기능을 넣고 [캐릭터에 적용]을 누르면 쓸 수 있어요');
       else {
         if (!it.ok) bits.push(`⚠ 못 얹음 — ${it.error || `검증 오류 ${it.errors.length}건`}`);
         const sum = it.error ? [] : profileMod.summarizeOverlay(baseSchema, it.overlay);
@@ -11366,7 +11502,7 @@ count(목록)  has(목록, "항목")</pre>
         + (editor && it.name === editorProfile ? ' <span class="muted">✎ 편집기</span>' : '')
         + (!it.base && it.desc ? ` <span class="muted">— ${escapeText(it.desc)}</span>` : '')
         + `<div class="muted">${escapeText(bits.join(' · '))}</div>`
-        + (!it.base && !it.ok && it.errors?.length
+        + (!it.base && !blank && !it.ok && it.errors?.length
           ? `<details class="sc-report-more"><summary>오류 ${it.errors.length}건 보기</summary>${it.errors.slice(0, 12)
             .map((x) => `<div class="report status-bad">✗ ${escapeText(x.path)} — ${escapeText(x.msg)}</div>`).join('')}</details>` : '');
       box.appendChild(head);
@@ -11397,11 +11533,17 @@ count(목록)  has(목록, "항목")</pre>
     const nb = mkBtn('＋ 지금 작업본을 새 프로필로', 'primary', () => createProfileFromEditor(profUi.newName.trim(), profUi.newDesc));
     nb.disabled = full || profUi.busy;
     nr.appendChild(nb);
+    // ⬚ 빈 판에서 (v1.27.1) — 기본 판을 안 물려받고 처음부터. 반영 안 한 작업본이 있으면 두 번 누르기 (작업본을 빈 판으로 바꾼다)
+    const bb = mkBtn(profUi.blankArm && profUi.blankArm === profUi.newName.trim() ? '한 번 더 누르면 작업본을 버리고 빈 판으로' : '⬚ 빈 판으로 새 프로필', '',
+      () => createBlankProfile(profUi.newName.trim(), profUi.newDesc));
+    bb.disabled = full || profUi.busy;
+    nr.appendChild(bb);
     div.appendChild(nr);
     const hint = document.createElement('div');
     hint.className = 'muted';
     hint.textContent = full ? `프로필은 ${profileMod.PROFILE_MAX}개까지예요.`
-      : '작업본 = 편집기에 열린 내용. 기본 판을 연 채로 누르면 기본 판을 복제한 새 판이 생겨요 — 그다음 편집기에서 고치고 [캐릭터에 적용]을 누르면 그 판에만 들어가요.';
+      : '작업본 = 편집기에 열린 내용. 기본 판을 연 채로 누르면 기본 판을 복제한 새 판이 생겨요 — 그다음 편집기에서 고치고 [캐릭터에 적용]을 누르면 그 판에만 들어가요. '
+        + '[⬚ 빈 판으로]는 기본 판의 변수·기능을 하나도 안 물려받은 판을 만들고 편집기에 열어요 — 다른 캐릭터로 처음부터 할 때.';
     div.appendChild(hint);
     const ur = document.createElement('div');
     ur.className = 'row';
@@ -11421,7 +11563,7 @@ count(목록)  has(목록, "항목")</pre>
   function openProfileInEditor(name) {
     const target = installedSchemaFor(name);
     if (!target) { profSay('status-bad', '그 판을 찾지 못했어요'); return; }
-    if (editor && editorIsDirty() && profUi.openArm !== name) {
+    if (editor && editorDiffersFromInstalled() && profUi.openArm !== name) { // 설치본과 다른 작업본 — 불러온 채 적용 안 한 것도 (v1.27.1 검토)
       profUi.openArm = name;
       profSay('status-warn', '편집기에 아직 반영 안 한 변경이 있어요 — [편집기에 열기]를 한 번 더 누르면 그 작업을 버리고 열어요.');
       renderPanel(); return;
@@ -11453,6 +11595,42 @@ count(목록)  has(목록, "항목")</pre>
     } finally { profUi.busy = false; renderPanel(); }
   }
 
+  /** ⬚ 빈 판 스키마 (v1.27.1) — 편집기의 빈 작업본과 같은 모양, 이름만 그 판으로 */
+  function blankProfileSchema(name) {
+    const s = BLANK_SCHEMA();
+    s.meta = { name: String(name || '') || s.meta.name };
+    return s;
+  }
+  /**
+   * ⬚ 빈 판에서 새 프로필 (v1.27.1 — 커뮤니티 댓글 "다른 캐릭터로 새로 할 때 기존 것이 남지 않게").
+   * 빈 판을 먼저 프로필로 저장하고(검증을 못 넘는 "아직 빈 판" — 고르면 기본 판으로 돈다) 편집기가 그 판을 붙잡는다.
+   * 작업본만 비우면 안 된다: 편집기가 고치는 판이 기본 판으로 남아 [캐릭터에 적용]이 기본 판을 빈 것으로 덮고,
+   * 없는 판 이름으로 붙잡으면 맞추기(syncEditorToChar)가 "고치던 판이 없어졌다"며 되돌린다.
+   */
+  async function createBlankProfile(name, desc) {
+    if (profUi.busy) return;
+    const bad = profileMod.checkProfileName(name, profTaken(null));
+    if (bad) { profSay('status-bad', escapeText(bad)); return; }
+    if (profileList.length >= profileMod.PROFILE_MAX) { profSay('status-bad', `프로필은 ${profileMod.PROFILE_MAX}개까지예요`); return; }
+    // 설치본과 다른 작업본이면 두 번 누르기 — [백업 복원]·템플릿처럼 불러온 채 아직 적용 안 한 작업본도 (손댄 것만 보면 그건 말없이 버려진다)
+    if (editor && editorDiffersFromInstalled() && profUi.blankArm !== name) {
+      profUi.blankArm = name;
+      profSay('status-warn', '편집기에 아직 반영 안 한 변경이 있어요 — [⬚ 빈 판으로]를 한 번 더 누르면 그 작업을 버리고 빈 판을 열어요.');
+      renderPanel(); return;
+    }
+    profUi.blankArm = null;
+    profUi.busy = true;
+    try {
+      const blank = blankProfileSchema(name);
+      const r = await installSchemaToCurrentChar(blank, name, { desc });
+      if (!r.ok) { profSay('status-bad', escapeText(r.msg)); return; }
+      loadIntoEditor(installedSchemaFor(name) ?? blank, name);
+      editorChatProfile = currentProfile ?? ''; // 채팅이 판을 바꾼 게 아니다 — 맞추기가 도로 되돌리지 않게
+      profUi.newName = ''; profUi.newDesc = '';
+      profSay('status-ok', `✓ '${escapeText(name)}' 빈 판을 만들고 편집기에 열었어요 — 변수나 기능을 하나 넣고 [캐릭터에 적용]을 누르면 쓸 수 있어요. 그 전엔 이 판을 골라도 기본 판으로 돌아요`);
+    } finally { profUi.busy = false; renderPanel(); }
+  }
+
   /** 프로필 항목 하나를 고쳐 쓰고 다시 읽는다 — fn(char, entry, base)가 항목을 고친다. 브리지는 판 세트로 다시 굽는다 */
   async function editProfileEntry(name, fn) {
     const char = await Risuai.getCharacter();
@@ -11471,6 +11649,16 @@ count(목록)  has(목록, "항목")</pre>
     return { ok: true };
   }
   const saveStartProfile = async () => { try { if (startProfileKey) await Risuai.pluginStorage.setItem(startProfileKey, JSON.stringify(startProfile ?? '')); } catch {} };
+  /** 🆕 새 채팅이 시작할 판을 고른다 (v1.27.1) — 판 바꾸기와 따로. 지금 채팅은 안 건드린다.
+   *  없는 판·아직 못 쓰는 판(빈 판·못 얹는 판)이면 false — 새 채팅이 그 이름으로 굳은 채 기본 판으로 돌게 되므로 */
+  async function setStartProfile(name) {
+    const n = typeof name === 'string' ? name : '';
+    const e = n ? profileMod.findProfile(profileList, n) : null;
+    if (n && (!e || !e.ok)) return false;
+    startProfile = e ? e.name : '';
+    await saveStartProfile();
+    return true;
+  }
   /** 이름이 바뀌면 붙잡고 있던 이름들(새 채팅의 판·편집기)도 따라간다 */
   const followRename = async (from, to) => {
     if (startProfile === from) { startProfile = to; await saveStartProfile(); }

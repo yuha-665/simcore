@@ -54,6 +54,18 @@ profileList = profileList.filter((p) => p.name !== '검사');
 syncEditorToChar();
 ck('지운 판을 들고 있던 깨끗한 편집기 → 이 채팅의 판', editorProfile === '마법사' && ids() === 'hp,mana', editorProfile + ' / ' + ids());
 
+// 5-2. ⬚ 빈 판 (v1.27.1) — 빈 판을 프로필로 먼저 저장하고 편집기에 열면, 손대기 전에도 맞추기가 그 판을 붙잡는다 (판이 있으니까)
+const BLANK = { simcore:'0.1', meta:{name:'새 인물'}, vars:[], statusUI:{mode:'auto',groups:[]} };
+profileList = [...profileList, ...P.readProfiles(BASE, [entry('새 인물', BLANK)], null)];
+loadIntoEditor(installedSchemaFor('새 인물'), '새 인물'); editorChatProfile = currentProfile ?? '';
+syncEditorToChar();
+ck('★ 빈 판을 연 깨끗한 편집기 — 맞추기가 그 판을 붙잡는다 (변수 0)', editorProfile === '새 인물' && ids() === '', editorProfile + ' / ' + ids());
+ck('빈 판을 연 직후 배너 없음 (그 판의 설치본과 같다)', !editorDiffersFromInstalled());
+// 대조 — 프로필로 저장하지 않고 없는 이름으로만 붙잡으면 되돌아간다 (그래서 createBlankProfile은 먼저 저장한다)
+loadIntoEditor(BLANK, '없는 판'); editorChatProfile = currentProfile ?? '';
+syncEditorToChar();
+ck('대조 — 없는 판 이름으로만 연 빈 작업본은 맞추기가 되돌린다', editorProfile === '마법사', editorProfile);
+
 // 6. 프로필이 하나도 없는 봇은 예전 그대로 (schema 기준)
 profileList = []; currentProfile = null; schema = BASE; editorProfile = '';
 syncEditorToChar();

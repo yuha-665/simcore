@@ -20,6 +20,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ck('부팅 직후 중복 로드를 하지 않는다', !src.includes('await switchTick();'), '');
   ck("'스키마 없음'은 재시도하지 않는다 (폴링 낭비 방지)",
     src.includes("panelStatus.state !== 'no-char'"), '');
+  // v1.27.1 — display 훅의 화면 따라잡기
+  ck('★ 화면 따라잡기도 턴 중엔 세션을 안 갈아 끼운다 (출력 훅이 그 세션에 쓴다) — 로드를 기다린 뒤에도 다시 본다',
+    src.includes('const turnLocked = () => turnBusy && Date.now() - turnBusyAt < 120000;')
+    && /async function syncToViewOnce\(\) \{\n\s*if \(turnLocked\(\)\) return;[\s\S]{0,400}?await loadingPromise;[^\n]*\n\s*if \(turnLocked\(\)\) return;/.test(src), '');
+  ck('★ display 훅은 마커가 있을 때만, 상한을 두고 따라잡는다', src.includes("addRisuScriptHandler('display', async (content) => {")
+    && /addRisuScriptHandler\('display', async \(content\) => \{\n[^\n]*\n\s*if \(hasMarker\(content\)\) await capWait\(syncToView\(\), VIEW_SYNC_CAP_MS\);/.test(src), '');
+  ck('★ 따라잡기는 폴링이 본 자리가 아니라 세운 자리와 댄다 (본문 적재 전 사본)', src.includes('if (sig === viewSig && !placeholderRetry) return;')
+    && src.includes('if (!placeholderRetry) viewSig = sig;'), '');
+  ck('★ 지난 창 적재는 읽는 사이 채팅이 바뀌면 버린다', src.includes('if (st && cache === histStates) histPut(idx, st);'), '');
 }
 
 // ── 가짜 리스에 붙여 실제로 굴린다 ──
@@ -125,7 +134,7 @@ const SCHEMA = {
   world.chats['c-sim:2'] = { id: 'ch3', message: [{ role: 'char', data: '첫인사 ⟦simcore:0⟧' }] };
   world.chatIdx = 2;
   await sleep(2200);
-  const html = global.__hooks?.display?.('⟦simcore:0⟧') ?? '';
+  const html = (await global.__hooks?.display?.('⟦simcore:0⟧')) ?? '';
   ck('★ 저장된 프리셋이 새 채팅 턴 0에 자동 적용된다 (hp 50→5)',
     /5</.test(String(html)) && !/50</.test(String(html)), String(html).slice(0, 200));
   // 없는 프리셋 id가 저장돼 있으면 조용히 무시한다 (스키마 교체 대비)
@@ -133,8 +142,113 @@ const SCHEMA = {
   world.chats['c-sim:3'] = { id: 'ch4', message: [{ role: 'char', data: '첫인사 ⟦simcore:0⟧' }] };
   world.chatIdx = 3;
   await sleep(2200);
-  const html2 = global.__hooks?.display?.('⟦simcore:0⟧') ?? '';
+  const html2 = (await global.__hooks?.display?.('⟦simcore:0⟧')) ?? '';
   ck('스키마에 없는 저장 프리셋은 무시된다 (초기값 유지)', /50</.test(String(html2)), String(html2).slice(0, 200));
+
+  // ── 채팅을 옮긴 직후 — 폴링(1.5초)이 알아채기 전에 리수가 먼저 그린다 (v1.27.1 실기) ──
+  // 실기 2026-11-29: 1번 채팅에 갔다가 2번으로 돌아오자 2번 본문 아래에 1번 채팅의 상태창(기본 · 체력 100)이 그려졌다.
+  // 리수는 메시지를 다시 그릴 때까지 그 화면을 둔다. 리수는 display 훅을 기다려 주므로, 그리기 전에 화면의 채팅을 보고 그 채팅부터 읽는다.
+  {
+    const msgs = () => [{ role: 'char', data: '옛 장면 ⟦simcore:0⟧' }, { role: 'user', data: '진행' }, { role: 'char', data: '지금 장면 ⟦simcore:2⟧' }];
+    const snap = (hp) => JSON.stringify({ vars: { hp, front: '없음' },
+      meta: { turn: 1, setupDone: true, armed: {}, actionLastUsed: {}, eventLastFired: {}, firedOnce: {}, pendingNotifies: [] } });
+    world.chats['c-sim:4'] = { id: 'chA', message: msgs() };
+    world.chats['c-sim:5'] = { id: 'chB', message: msgs() };
+    store.set('sim:c-sim:chA:out:0', snap(91)); store.set('sim:c-sim:chA:out:2', snap(92));
+    store.set('sim:c-sim:chB:out:0', snap(33)); store.set('sim:c-sim:chB:out:2', snap(44));
+    world.chatIdx = 4;
+    await sleep(2200);                         // A 채팅에 자리 잡기 — 폴링이 읽고 지난 창 캐시도 채운다
+    const disp = global.__hooks.display;
+    const body = (h) => String(h).replace(/<style>[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+    const a = String(await disp('지금 장면 ⟦simcore:2⟧'));
+    ck('A 채팅의 최신 창 = A 값 (92)', /92</.test(a), body(a));
+    // 마커 없는 글은 위치를 묻지 않는다 (메시지마다 왕복을 붙이지 않게)
+    let asks = 0;
+    const origIdx = global.Risuai.getCurrentChatIndex;
+    global.Risuai.getCurrentChatIndex = async () => { asks++; return origIdx(); };
+    const plain = String(await disp('그냥 지문'));
+    ck('마커 없는 글 — 그대로, 위치 확인 없음', plain === '그냥 지문' && asks === 0, `${plain} / ${asks}`);
+    global.Risuai.getCurrentChatIndex = origIdx;
+    world.chatIdx = 5;                         // B로 옮기고 — 폴링을 기다리지 않고 바로 그린다 (같이 그려지는 두 창)
+    const [bNow, bOld] = (await Promise.all([disp('지금 장면 ⟦simcore:2⟧'), disp('옛 장면 ⟦simcore:0⟧')])).map(String);
+    ck('★ 옮긴 직후의 최신 창 = 옮긴 채팅 값 (44) — 앞 채팅 값(92)이 아니라', /44</.test(bNow) && !/9[12]</.test(bNow), body(bNow));
+    ck('★ 옮긴 직후의 지난 창 = 그 채팅의 그 시점 (33) — 앞 채팅의 같은 번호(91)도, 지금 값(44)도 아니라', /33</.test(bOld) && !/(91|44)</.test(bOld), body(bOld));
+    await sleep(2200);                         // 폴링이 뒤늦게 와도 다시 읽지 않는다 (같은 자리)
+    const bAgain = String(await disp('지금 장면 ⟦simcore:2⟧'));
+    ck('폴링 뒤에도 B 그대로 (44)', /44</.test(bAgain), body(bAgain));
+
+    // ── 새 눈 검토(v1.27.1)가 짚은 세 길 — '폴링이 본 자리'와 대면 앞 세션으로 그린다 / 로드 꼬리를 기다리면 확인창에 묶인다 ──
+    const dispT = (t, ms = 6000) => Promise.race([disp(t).then(String), sleep(ms).then(() => 'TIMEOUT')]);   // 멈추면 실패로 (테스트가 같이 멈추지 않게)
+    const until = async (f, ms = 3000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await sleep(10); return f(); };
+    // (a) 포켓리스 지연 로딩 — 폴링이 본문 적재 전 사본(placeholder)을 읽어 자리만 적고 앞 세션(B)이 남은 채, 본문이 차서 리수가 그린다
+    {
+      world.chats['c-sim:6'] = { id: 'chC', _placeholder: true, message: [] };
+      store.set('sim:c-sim:chC:out:0', snap(55)); store.set('sim:c-sim:chC:out:2', snap(66));
+      let sawPh = false;
+      const origGet = global.Risuai.getChatFromIndex;
+      global.Risuai.getChatFromIndex = async (...a) => { const c = await origGet(...a); if (c && c._placeholder) sawPh = true; return c; };
+      world.chatIdx = 6;
+      await until(() => sawPh);                  // 폴링이 placeholder를 읽었다
+      await sleep(30);
+      global.Risuai.getChatFromIndex = origGet;
+      world.chats['c-sim:6'] = { id: 'chC', message: msgs() };   // 본문이 찼다 — 다음 폴링 전에 리수가 그린다
+      const cNow = await dispT('지금 장면 ⟦simcore:2⟧');
+      ck('★ (a) 폴링이 본문 적재 전 사본을 먼저 읽었어도 — 그 채팅 값 (66), 앞 채팅 값(44)이 아니라', sawPh && /66</.test(cNow) && !/44</.test(cNow), `${sawPh} / ${body(cNow)}`);
+    }
+    // (b) 폴링이 자리를 적고 막 읽기 시작한 순간에 그리기가 위치를 받으면 — 그 로드를 기다려 그린다
+    {
+      world.chats['c-sim:7'] = { id: 'chD', message: msgs() };
+      store.set('sim:c-sim:chD:out:0', snap(17)); store.set('sim:c-sim:chD:out:2', snap(18));
+      await sleep(300);                          // 앞 로드의 꼬리가 끝나게
+      const idxCalls = []; const charCalls = [];
+      const oIdx = global.Risuai.getCurrentChatIndex, oChar = global.Risuai.getCharacter;
+      global.Risuai.getCurrentChatIndex = () => new Promise((r) => idxCalls.push(() => r(oIdx())));
+      global.Risuai.getCharacter = () => new Promise((r) => charCalls.push(() => r(oChar())));
+      world.chatIdx = 7;
+      await until(() => idxCalls.length >= 1);   // 폴링이 위치를 묻는 중
+      const pD = dispT('지금 장면 ⟦simcore:2⟧');     // 그리기가 끼어든다 — 이쪽도 위치를 묻는다
+      await until(() => idxCalls.length >= 2);
+      global.Risuai.getCurrentChatIndex = oIdx;
+      idxCalls[0]();                            // 폴링이 먼저 답을 받아 자리를 적고 로드를 시작한다 (getCharacter에서 멈춤)
+      await until(() => charCalls.length >= 1);
+      idxCalls[1]();                            // 그다음 그리기가 같은 자리를 받는다
+      await sleep(30);
+      global.Risuai.getCharacter = oChar;
+      for (const f of charCalls) f();           // 로드가 마저 돈다
+      const dNow = await pD;
+      ck('★ (b) 폴링이 막 읽기 시작한 자리 — 그 로드를 기다려 그린다 (18)', idxCalls.length >= 2 && /18</.test(dNow) && !/66</.test(dNow), `${idxCalls.length}/${charCalls.length} / ${body(dNow)}`);
+    }
+    // (c) 로드 꼬리(클릭 조작 권한 확인창)가 안 돌아와도 — 그리기는 세션이 설 때까지만 기다린다
+    {
+      world.chats['c-sim:8'] = { id: 'chE', message: msgs() };
+      store.set('sim:c-sim:chE:out:0', snap(27)); store.set('sim:c-sim:chE:out:2', snap(28));
+      await sleep(300);
+      const oRoot = global.Risuai.getRootDocument;
+      global.Risuai.getRootDocument = () => new Promise(() => {});   // 권한 확인창이 떠 있다
+      world.chatIdx = 8;
+      const eNow = await Promise.race([disp('지금 장면 ⟦simcore:2⟧').then(String), sleep(2000).then(() => 'TIMEOUT')]);
+      ck('★ (c) 권한 확인창이 떠 있어도 상태창은 바로 (28)', /28</.test(eNow), eNow === 'TIMEOUT' ? 'TIMEOUT' : body(eNow));
+      global.Risuai.getRootDocument = oRoot;
+    }
+    // (d) 읽기 자체가 안 돌아와도(모듈 db 권한 확인창 등) — 상한 뒤엔 그린다 (본문과 남의 display 훅까지 막지 않게)
+    {
+      world.chats['c-sim:9'] = { id: 'chF', message: msgs() };
+      store.set('sim:c-sim:chF:out:2', snap(38));
+      await sleep(300);
+      const held = []; const oChar = global.Risuai.getCharacter;
+      global.Risuai.getCharacter = () => new Promise((r) => held.push(() => r(oChar())));
+      world.chatIdx = 9;
+      const t0 = Date.now();
+      const fNow = await Promise.race([disp('지금 장면 ⟦simcore:2⟧').then(String), sleep(6000).then(() => 'TIMEOUT')]);
+      const took = Date.now() - t0;
+      ck('★ (d) 읽기가 멈춰도 그리기는 상한 뒤 돌아온다', fNow !== 'TIMEOUT' && took < 5000, `${took}ms / ${fNow === 'TIMEOUT' ? 'TIMEOUT' : body(fNow)}`);
+      global.Risuai.getCharacter = oChar;
+      for (const f of held) f();
+      await sleep(200);
+      const fAfter = await dispT('지금 장면 ⟦simcore:2⟧');
+      ck('(d) 읽기가 풀리면 그 채팅으로 (38)', /38</.test(fAfter), body(fAfter));
+    }
+  }
 
   // 스키마 없는 캐릭터로 돌아가면 버튼이 걷힌다
   world.chaIdx = 0; world.chatIdx = 0;

@@ -122,7 +122,7 @@ const markers = (t) => (String(t).match(/⟦simcore:\d+⟧/g) ?? []);
     const out = await hooks.afterRequest('그가 가까이 다가왔다.', 'translate');
     ck('★ 번역 결과 끝에 제 마커가 선다', /^그가 가까이 다가왔다\.\n\n⟦simcore:2⟧$/.test(out), JSON.stringify(out));
     ck('번역은 우리 턴을 넘기지 않는다 (보조 호출 0회 추가)', world.llmCalls === callsAfterTurn, `${world.llmCalls}`);
-    const shown = hooks.display(out);
+    const shown = await hooks.display(out);
     ck('★ 되붙인 번역문이 상태창으로 그려진다', (shown.includes('<style') || shown.includes('sc-')) && !/⟦simcore/.test(shown), shown.slice(0, 60));
     const again = await hooks.afterRequest('또 다른 글', 'translate');
     ck('대기가 비면 손대지 않는다 (한 번 쓰면 끝)', again === '또 다른 글', JSON.stringify(again));

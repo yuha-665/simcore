@@ -6,7 +6,7 @@ const __P = (...p) => require('path').resolve(__dirname, ...p);
 //   ② 항목 — 이름 검사, 표식/통째 스키마/깨진 글, 옛 이름(aka)
 //   ③ 세션 — 이름 적기·엿보기·판 갈아 끼우기, 리롤은 마지막 선택, 되감기는 칸의 판으로
 //   ④ 검증 — sim_profile은 예약 키
-//   ⑤ 가짜 리수 — 채팅마다 판, 과거 상태창은 그때 판, 새 채팅의 판, 프로필 설치는 덧칠만, 못 얹으면 기본 판, 브리지는 판마다
+//   ⑤ 가짜 리수 — 채팅마다 판, 과거 상태창은 그때 판, 새 채팅의 판(v1.27.1 판 바꾸기와 따로), 빈 판에서 새 프로필(v1.27.1), 프로필 설치는 덧칠만, 못 얹으면 기본 판, 브리지는 판마다
 //   ⑥ 번들 — 유저가 만든 프로필은 남긴다
 const fs = require('fs');
 const src = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8');
@@ -31,6 +31,7 @@ const BASE = {
   ],
   statusUI: { mode: 'auto', groups: [{ label: '상태', items: [{ var: 'hp' }, { var: 'gold' }] }] },
   updater: { allow: [{ id: 'hp', maxDelta: 10 }, { id: 'gold', maxDelta: 50 }] },
+  setup: { presets: [{ id: 'rich', label: '부자', set: { gold: 500 } }] },
 };
 const MAGE = cp(BASE);
 MAGE.vars.push({ id: 'mana', label: '마나', type: 'int', init: 30, min: 0, max: 100, desc: '주문을 쓰면 준다' });
@@ -205,11 +206,18 @@ MAGE.updater.allow.push({ id: 'mana', maxDelta: 20 });
       'c-sim:0': { id: 'ch1', message: [{ role: 'char', data: '첫 장면 ⟦simcore:0⟧' }, { role: 'user', data: '진행' }, { role: 'char', data: '두 번째 장면 ⟦simcore:2⟧' }] },
       'c-sim:1': { id: 'ch2', message: [] },
       'c-sim:2': { id: 'ch3', message: [] },
+      'c-sim:3': { id: 'ch4', message: [] },
+      'c-sim:4': { id: 'ch5', message: [] },
+      'c-sim:5': { id: 'ch6', message: [] },
+      'c-sim:6': { id: 'ch7', message: [] },
     },
   };
   const store = new Map(Object.entries({
     'sim:c-sim:ch1:out:0': mk(90, 1),                                   // 기본 판 시절
     'sim:c-sim:ch1:out:2': mk(30, 2, { mana: 7, sim_profile: '마법사' }), // 마법사로 바꾼 뒤
+    // 프로필이 생기기 전에 만든 시작 전 채팅 — 시작 전 슬롯에 판 이름이 없다 (v1.27.1: 이런 채팅은 여전히 "새 채팅의 판"을 따른다)
+    'sim:c-sim:ch6:boot:0': JSON.stringify({ vars: { hp: 77, gold: 10 }, meta: { turn: 0, setupDone: false, armed: {}, actionLastUsed: {}, eventLastFired: {}, firedOnce: {}, pendingNotifies: [] } }),
+    'sim:c-sim:ch5:boot:0': JSON.stringify({ vars: { hp: 77, gold: 10 }, meta: { turn: 0, setupDone: false, armed: {}, actionLastUsed: {}, eventLastFired: {}, firedOnce: {}, pendingNotifies: [] } }),
   }));
   const cur = () => world.chars[world.chaIdx];
   const chatKey = () => `${cur().chaId}:${world.chatIdx}`;
@@ -251,8 +259,8 @@ MAGE.updater.allow.push({ id: 'mana', maxDelta: 20 });
   ck('로드 — 프로필 목록 1개, 얹힘', S.profileList.length === 1 && S.profileList[0].ok, JSON.stringify(S.profileList.map((p) => [p.name, p.ok, p.error])));
   ck('기본 판은 그대로 따로', S.baseSchema && !S.baseSchema.vars.some((v) => v.id === 'mana'), '');
   const disp = global.__hooks?.display;
-  const now = String(disp('두 번째 장면 ⟦simcore:2⟧') ?? '');
-  const old = String(disp('첫 장면 ⟦simcore:0⟧') ?? '');
+  const now = String(await disp('두 번째 장면 ⟦simcore:2⟧') ?? '');
+  const old = String(await disp('첫 장면 ⟦simcore:0⟧') ?? '');
   const body = (h) => h.replace(/<style>[\s\S]*?<\/style>/g, '').replace(/\s+/g, ' ');
   ck('★ 최신 상태창 = 마법사 판 (마나 7)', now.includes('마나') && /\b7\b|>7</.test(now), body(now).slice(0, 300));
   ck('★ 과거 상태창 = 그때 판 (기본 — 마나 칸 없음, hp 90)', !old.includes('마나') && /90/.test(old), body(old).slice(0, 400));
@@ -267,15 +275,130 @@ MAGE.updater.allow.push({ id: 'mana', maxDelta: 20 });
   ck('시작 전 판 바꾸기 — 새 판의 시작값으로 (mana 30, hp 50)', S.currentProfile === '마법사' && S.session.current.vars.mana === 30 && S.session.current.vars.hp === 50, JSON.stringify(S.session.current.vars));
   ck('상태에 판 이름', S.session.current.vars.sim_profile === '마법사', '');
   ck('시작 전 슬롯(boot)에 저장', JSON.parse(store.get('sim:c-sim:ch2:boot:0') || '{}')?.vars?.sim_profile === '마법사', String(store.get('sim:c-sim:ch2:boot:0')).slice(0, 120));
-  ck('"새 채팅의 판"으로 캐릭터에 저장', store.get('sim:start-profile:c-sim') === '"마법사"', String(store.get('sim:start-profile:c-sim')));
+  ck('★ 판 바꾸기는 이 채팅만 — "새 채팅의 판"은 안 건드린다 (v1.27.1 댓글: 새 채팅을 파도 이전 판이 따라왔다)', !store.has('sim:start-profile:c-sim'), String(store.get('sim:start-profile:c-sim')));
   ck('채팅 변수 미러 $sim_profile (로어북 CBS가 읽는다)', world.chats['c-sim:1'].scriptstate?.$sim_profile === '마법사', JSON.stringify(world.chats['c-sim:1'].scriptstate));
   world.chatIdx = 2;
   await sleep(1800);
   S = H.state();
-  ck('다른 새 채팅 — 마지막으로 고른 판으로 시작', S.currentProfile === '마법사' && S.session.current.vars.mana === 30, String(S.currentProfile));
-  ck('★ 그 채팅의 미러도 로드에서 맞춘다 (첫 턴 로어 CBS가 판 이름을 읽게)', world.chats['c-sim:2'].scriptstate?.$sim_profile === '마법사', JSON.stringify(world.chats['c-sim:2'].scriptstate));
+  ck('★ 다른 새 채팅은 기본 판 — 앞 채팅에서 바꾼 판이 따라오지 않는다', S.currentProfile === '' && !S.schema.vars.some((v) => v.id === 'mana'), String(S.currentProfile));
+  ck('★ 새 채팅은 로드에서 판 이름을 적는다 — 기본 판도 (그래야 이 채팅의 판으로 굳는다)', world.chats['c-sim:2'].scriptstate?.$sim_profile === '', JSON.stringify(world.chats['c-sim:2'].scriptstate));
+  world.chatIdx = 1;
+  await sleep(1800);
+  S = H.state();
+  ck('★ 시작 전에 고른 판은 다시 열어도 그대로 (마법사, mana 30)', S.currentProfile === '마법사' && S.session.current.vars.mana === 30, `${S.currentProfile} / ${JSON.stringify(S.session.current.vars)}`);
+
+  // 🆕 새 채팅의 판은 따로 고른다 (v1.27.1)
+  world.chatIdx = 2;
+  await sleep(1800);
+  ck('setStartProfile — 없는 판은 거절', (await H.setStartProfile('없는 판')) === false && !store.has('sim:start-profile:c-sim'), String(store.get('sim:start-profile:c-sim')));
+  ck('setStartProfile — 고른 판을 캐릭터에 저장', (await H.setStartProfile('마법사')) === true && store.get('sim:start-profile:c-sim') === '"마법사"', String(store.get('sim:start-profile:c-sim')));
+  ck('지금 채팅은 그대로 (기본)', H.state().currentProfile === '' && H.state().startProfile === '마법사', `${H.state().currentProfile} / ${H.state().startProfile}`);
+  world.chatIdx = 3;
+  await sleep(1800);
+  S = H.state();
+  ck('★ 처음 여는 새 채팅 — 새 채팅의 판(마법사)으로, 시작값으로', S.currentProfile === '마법사' && S.session.current.vars.mana === 30 && S.session.current.vars.hp === 50, `${S.currentProfile} / ${JSON.stringify(S.session.current.vars)}`);
+  ck('★ 그 채팅의 미러도 로드에서 맞춘다 (첫 턴 로어 CBS가 판 이름을 읽게)', world.chats['c-sim:3'].scriptstate?.$sim_profile === '마법사', JSON.stringify(world.chats['c-sim:3'].scriptstate));
+  world.chatIdx = 2;
+  await sleep(1800);
+  ck('★ 판이 이미 정해진 시작 전 채팅은 새 채팅의 판을 안 따른다 (기본 그대로)', H.state().currentProfile === '', String(H.state().currentProfile));
+  world.chatIdx = 4;
+  await sleep(1800);
+  S = H.state();
+  ck('판 이름 없는 옛 시작 전 슬롯 — 새 채팅의 판으로 다시 세운다 (hp 77 → 50, mana 30)', S.currentProfile === '마법사' && S.session.current.vars.hp === 50 && S.session.current.vars.mana === 30, `${S.currentProfile} / ${JSON.stringify(S.session.current.vars)}`);
+
+  // 현황 판 고르기 — 두 줄 (이 채팅 / 새 채팅은). 작은 가짜 DOM으로 실제로 그리고 누른다
+  const mkEl = (tag) => ({ tag, children: [], style: {}, className: '', textContent: '', innerHTML: '', title: '', disabled: false, onclick: null,
+    appendChild(c) { this.children.push(c); return c; } });
+  const texts = (n) => [n.innerHTML, n.textContent, ...n.children.flatMap(texts)].filter(Boolean);
+  const buttons = (n) => [...(n.tag === 'button' ? [n] : []), ...n.children.flatMap(buttons)];
+  const rowsOf = (n) => [...(/\bsc-profile-row\b/.test(n.className) ? [n] : []), ...n.children.flatMap(rowsOf)];
+  const realCreate = global.document.createElement;
+  /** 판 고르기를 작은 가짜 DOM에 그린다 */
+  const drawChips = () => {
+    global.document.createElement = mkEl;
+    try {
+      const div = mkEl('div');
+      H.renderProfileChips(div);
+      const rs = rowsOf(div);
+      const startEl = rs.find((r) => /\bsc-profile-start\b/.test(r.className));
+      return { all: texts(div).join(' | '), rs, startEl, chatRow: buttons(rs[0] || mkEl('div')), startRow: buttons(startEl || mkEl('div')), bs: buttons(div) };
+    } finally { global.document.createElement = realCreate; }
+  };
+  {
+    try {
+      world.chatIdx = 2;
+      await sleep(1800);
+      const { all, rs, startEl, chatRow, startRow, bs } = drawChips();
+      ck('판 고르기 — "새 채팅은" 줄이 따로 있다', all.includes('새 채팅은'), all.slice(0, 300));
+      ck('판 고르기 — "마지막으로 고른 판으로 시작" 안내는 없다', !all.includes('마지막으로 고른 판'), all.slice(0, 300));
+      ck('판 고르기 — 두 줄 다 기본·마법사 단추', rs.length === 2 && startEl && rs[0] !== startEl && chatRow.length === 2 && startRow.length === 2, bs.map((b) => b.textContent).join(','));
+      ck('판 고르기 — 이 채팅 줄 ✓ 기본 / 새 채팅 줄 ✓ 마법사', /✓ 기본/.test(chatRow[0]?.textContent) && /✓ 마법사/.test(startRow[1]?.textContent), bs.map((b) => b.textContent).join(','));
+      // 누르면 저장한 뒤 패널 전체를 다시 그린다(renderPanel) — 그 뼈대는 이 가짜 DOM에서 못 돈다. 그 오류만 삼킨다
+      try { await startRow[0].onclick(); } catch (e) { if (!/buildPanelSkeleton|renderPanel/.test(String(e.stack))) throw e; }
+      ck('★ "새 채팅은" 기본을 누르면 저장만 — 이 채팅은 그대로', store.get('sim:start-profile:c-sim') === '""' && H.state().currentProfile === '', `${store.get('sim:start-profile:c-sim')} / ${H.state().currentProfile}`);
+    } finally { global.document.createElement = realCreate; }
+  }
+
+  // 검토 1번 — 판 이름 없는 시작 전 슬롯은 처음 열 때 고른 판으로 굳는다 (전엔 새 채팅의 판을 바꿀 때마다 그 채팅이 따라 뒤집혔다)
+  world.chatIdx = 5;
+  await sleep(1800);
+  ck('판 이름 없는 시작 전 슬롯 + 새 채팅의 판 기본 — 기본 판, 값 그대로 (hp 77)', H.state().currentProfile === '' && H.state().session.current.vars.hp === 77, `${H.state().currentProfile} / ${JSON.stringify(H.state().session.current.vars)}`);
+  ck('★ 처음 열 때 시작 전 슬롯에 판 이름을 적어 굳힌다', JSON.parse(store.get('sim:c-sim:ch6:boot:0') || '{}')?.vars?.sim_profile === '' && JSON.parse(store.get('sim:c-sim:ch6:boot:0')).vars.hp === 77, String(store.get('sim:c-sim:ch6:boot:0')).slice(0, 160));
+  await H.setStartProfile('마법사');
+  world.chatIdx = 2;
+  await sleep(1800);
+  world.chatIdx = 5;
+  await sleep(1800);
+  ck('★ 그 채팅은 새 채팅의 판을 마법사로 바꿔도 기본 그대로 (hp 77)', H.state().currentProfile === '' && H.state().session.current.vars.hp === 77, `${H.state().currentProfile} / ${JSON.stringify(H.state().session.current.vars)}`);
+  await H.setStartProfile('');
+
+  // 검토 2번 — 로드의 미러는 새 시작 프리셋을 얹은 뒤에 (첫 턴 로어북 CBS가 프리셋 값을 읽게)
+  store.set('sim:start-preset:c-sim', 'rich');
+  world.chatIdx = 6;
+  await sleep(1800);
+  ck('새 채팅 + 새 시작 프리셋 — 상태에 프리셋 값 (gold 500)', H.state().session.current.vars.gold === 500, JSON.stringify(H.state().session.current.vars));
+  ck('★ 로드의 미러도 프리셋 값 ($gold 500)', world.chats['c-sim:6'].scriptstate?.$gold === '500', JSON.stringify(world.chats['c-sim:6'].scriptstate));
+  store.delete('sim:start-preset:c-sim');
+
+  // ⬚ 빈 판에서 새 프로필 (v1.27.1) — 기능 없는 판을 먼저 저장한다(아직 못 쓰는 판). 편집기가 그 판을 붙잡는다
+  {
+    world.chatIdx = 2;
+    await sleep(1800);
+    const blank = H.blankProfileSchema('새 인물');
+    ck('빈 판 스키마 — 변수·기능 없음', Array.isArray(blank.vars) && !blank.vars.length && blank.meta?.name === '새 인물' && !validateSchema(blank).ok, JSON.stringify(blank));
+    const r2 = await H.install(blank, '새 인물', { desc: '처음부터' });
+    S = H.state();
+    const it = S.profileList.find((p) => p.name === '새 인물');
+    ck('빈 판 — 프로필 항목이 생긴다 (설명 그대로)', r2.ok && !!it && it.desc === '처음부터', JSON.stringify(r2));
+    ck('빈 판 — 아직 못 쓰는 판 (검증 전)', it && !it.ok && !it.error, JSON.stringify(it && [it.ok, it.error, it.errors]));
+    ck('빈 판 — 빈 판으로 알아본다', H.isBlankProfile(it) && !H.isBlankProfile(S.profileList.find((p) => p.name === '마법사')), '');
+    ck('빈 판 — 편집기에 열 모양이 있다 (변수 0)', Array.isArray(H.installedSchemaFor('새 인물')?.vars) && H.installedSchemaFor('새 인물').vars.length === 0, JSON.stringify(H.installedSchemaFor('새 인물')));
+    ck('빈 판 — 기본 판은 그대로', world.chars[1].globalLore.find((l) => l.comment === '⚙simcore').content === JSON.stringify(BASE), '');
+    ck('★ 빈 판은 "새 채팅의 판"으로 못 고른다 (새 채팅이 못 쓰는 판에 굳지 않게)', (await H.setStartProfile('새 인물')) === false && store.get('sim:start-profile:c-sim') === '""', String(store.get('sim:start-profile:c-sim')));
+    {
+      const d = drawChips();
+      const nb = d.startRow.find((b) => /새 인물/.test(b.textContent));
+      const cb = d.chatRow.find((b) => /새 인물/.test(b.textContent));
+      ck('판 고르기 — 새 채팅은 줄의 빈 판 단추는 꺼짐, 이 채팅 줄은 고를 수 있다 (만들면서 이 채팅에 쓰려고)', !!nb && nb.disabled && /빈 판/.test(nb.textContent) && !!cb && !cb.disabled,
+        d.bs.map((b) => `${b.textContent}${b.disabled ? '(꺼짐)' : ''}`).join(','));
+    }
+    await H.applyProfileInPlace('새 인물');
+    S = H.state();
+    ck('빈 판을 고른 채팅 — 기본 판으로 돌고 "아직 빈 판" 알림', S.currentProfile === '새 인물' && !S.schema.vars.some((v) => v.id === 'mana') && /아직 빈 판/.test(S.profileNote || ''), String(S.profileNote));
+    await H.applyProfileInPlace('');
+    // 기능을 하나 넣고 적용하면 쓸 수 있는 판이 된다 — 기본 판의 변수는 안 따라온다
+    const built = cp(blank); built.vars = [{ id: 'chakra', label: '차크라', type: 'int', init: 40, min: 0, max: 100 }];
+    built.statusUI.groups = [{ label: '상태', items: [{ var: 'chakra' }] }];
+    await H.install(built, '새 인물');
+    const it2 = H.state().profileList.find((p) => p.name === '새 인물');
+    ck('★ 빈 판에서 만든 프로필 — 얹힌다, 자기 변수만 (hp·gold 없음)', it2?.ok && it2.merged.vars.map((v) => v.id).join(',') === 'chakra', JSON.stringify(it2 && [it2.ok, it2.errors, it2.merged?.vars?.map((v) => v.id)]));
+  }
 
   // 프로필에 설치 — 덧칠만, 기본 판은 안 바뀐다. 브리지가 있으면 판마다 굽는다
+  world.chatIdx = 1;   // 마법사로 고른 채팅
+  await sleep(1800);
+  ck('★ 시작 전에 고른 판(마법사)은 "새 채팅의 판"(기본)이 따로 있어도 다시 열 때 그대로', store.get('sim:start-profile:c-sim') === '""' && H.state().currentProfile === '마법사' && H.state().session.current.vars.mana === 30,
+    `${store.get('sim:start-profile:c-sim')} / ${H.state().currentProfile}`);
   world.chars[1].triggerscript = [{ comment: 'simcore-bridge', type: 'output', effect: [{ type: 'triggerlua', code: '-- old' }] }];
   const MAGE2 = cp(MAGE); MAGE2.vars.find((v) => v.id === 'mana').max = 200;
   const baseBefore = world.chars[1].globalLore.find((l) => l.comment === '⚙simcore').content;
@@ -312,6 +435,15 @@ MAGE.updater.allow.push({ id: 'mana', maxDelta: 20 });
     && src.includes('const pool = lore.filter((l) => l && !profileMod.isSchemaLore(l));'), '');
   ck('세이브 가져오기 — 세이브의 판으로 먼저', (src.match(/if \(session && sp !== null && sp !== \(currentProfile \?\? ''\)\) await applyProfileInPlace\(sp\);/g) || []).length === 2, '');
   ck('제거 — 프로필은 남기고 알린다', src.includes('🔀 프로필 ${keptProfiles}개는 로어북에 남겨 뒀어요'), '');
+  // v1.27.1
+  ck('판 바꾸기는 "새 채팅의 판"을 저장하지 않는다', (() => { const m = src.match(/async function switchProfile\(name\) \{[\s\S]*?\n  \}/); return !!m && !/startProfile|saveStartProfile/.test(m[0]); })(), '');
+  ck('⬚ 빈 판 — 먼저 프로필로 저장하고 그 판을 편집기에 연다', /const r = await installSchemaToCurrentChar\(blank, name, \{ desc \}\);[\s\S]{0,120}loadIntoEditor\(installedSchemaFor\(name\) \?\? blank, name\);\s*editorChatProfile = currentProfile \?\? '';/.test(src), '');
+  ck('⬚ 빈 판·편집기에 열기 — 설치본과 다른 작업본이면 두 번 누르기 (불러온 채 적용 안 한 것도)', src.includes("if (editor && editorDiffersFromInstalled() && profUi.blankArm !== name) {") && src.includes("if (editor && editorDiffersFromInstalled() && profUi.openArm !== name) {"), '');
+  {
+    const blankMsg = validateSchema({ simcore: '0.1', meta: { name: 'x' }, vars: [], statusUI: { mode: 'auto', groups: [] } }).errors[0]?.msg || '';
+    ck('빈 작업본 [적용] — validate의 빈 스키마 문구로 알아본다 ("작업본을 먼저 만들어 주세요")', blankMsg.startsWith('변수도 켜진 기능도 없음')
+      && src.includes("const needsFirstBuild = v.errors.some((x) => x.path === '$.vars' && String(x.msg || '').startsWith('변수도 켜진 기능도 없음'));"), blankMsg);
+  }
 
   try { await global.__unload?.(); } catch { /* 정리 실패는 결과와 무관 */ }
   let p = 0, f = 0;

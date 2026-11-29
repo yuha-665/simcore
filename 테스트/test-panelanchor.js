@@ -87,7 +87,7 @@ async function boot(preload) {
   await boot(Object.fromEntries(store));   // 같은 스토어로 재부팅 = 신안 재적용/재부팅 리로드
   await sleep(100);
   const disp = global.__hooks?.display;
-  const now = String(disp?.('두 번째 장면 ⟦simcore:2⟧') ?? '');
+  const now = String((await disp?.('두 번째 장면 ⟦simcore:2⟧')) ?? '');
   // CSS 안의 숫자에 안 걸리게 라벨 기준으로 값을 읽는다
   const hpShown = now.match(/체력[^0-9]*([0-9]+)/)?.[1];
   ck('★ 리로드 후에도 변경 생존 (hp 40)', hpShown === '40', `표시값 ${hpShown}`);

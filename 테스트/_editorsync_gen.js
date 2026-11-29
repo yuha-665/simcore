@@ -175,7 +175,8 @@ function installedSchemaFor(name) { if (!name) return baseSchema; const e = prof
     const parsed = editor.getSchema();
     const v = validateSchema(parsed);
     if (!v.ok) {
-      const needsFirstBuild = v.errors.some((x) => x.path === '$.vars' && x.msg === '변수가 하나도 정의되지 않음');
+      // 빈 작업본 — validate의 빈 스키마 오류 문구로 알아본다 (v1.27.1: 옛 문구 '변수가 하나도…'와 대고 있어서 빈 판에 [적용]을 누르면 "확인할 항목 1개"가 떴다)
+      const needsFirstBuild = v.errors.some((x) => x.path === '$.vars' && String(x.msg || '').startsWith('변수도 켜진 기능도 없음'));
       const title = needsFirstBuild
         ? '작업본을 먼저 만들어 주세요.'
         : `작업본에서 확인할 항목이 ${v.errors.length}개 있어요.`;

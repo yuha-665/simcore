@@ -19,9 +19,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ── 정적 확인 ──
 {
-  ck('캐시 미스 임시 렌더도 범례 없이 (v1.5.1)',
-    src.includes('histFetch(idx); // 비동기 — 다음 재렌더부터 그 시점 상태')
-    && /histFetch\(idx\);[\s\S]{0,700}?return renderStatusHtml\(schema, session\.current, null, null,/.test(src), '');
+  // v1.27.1 — 캐시 미스는 이제 그 스냅샷을 기다려 그린다. 스냅샷이 아예 없을 때의 폴백이 범례 없이 남는지 본다
+  ck('스냅샷 없는 과거 창 폴백도 범례 없이 (v1.5.1)',
+    /스냅샷이 없다 \(위에서 기다려 읽었다[\s\S]{0,700}?return renderStatusHtml\(schema, session\.current, null, null,/.test(src), '');
   ck('DOM 제자리 갱신도 과거 메시지엔 범례를 안 찍는다',
     src.includes('const isLast = !(isFinite(uidNum) && lastIdxNow >= 0 && uidNum < lastIdxNow);'), '');
   // 앵커가 뒤처져도 마지막 메시지에는 범례가 남아야 한다 (켤 자리가 사라지지 않게)
@@ -92,13 +92,13 @@ async function boot() {
   ck('display 핸들러 등록', typeof disp === 'function', '');
 
   // ── 과거 메시지 (마커 0) — 캐시가 비어 있는 갓 열린 채팅 ──
-  const past = String(disp('옛 장면 ⟦simcore:0⟧'));
+  const past = String(await disp('옛 장면 ⟦simcore:0⟧'));
   ck('★ 과거 메시지 — 캐시 미스여도 범례 없음 (1초 뒤 증발의 뿌리)',
     !past.includes('sim-hitact-'), past.slice(0, 120));
   ck('과거 메시지도 상태창 자체는 그린다', past.includes('sim-status'), '');
 
   // ── 최신 메시지 (마커 2 = lastOutIndex) — 범례가 여기 있다 ──
-  const last = String(disp('최신 장면 ⟦simcore:2⟧'));
+  const last = String(await disp('최신 장면 ⟦simcore:2⟧'));
   ck('★ 최신 메시지 — 범례 있음 (조작 자리)', last.includes('sim-hitact-offstage'), last.slice(-160));
   ck('무장 전 — ✅ 없음', !last.includes('✅'), '');
 
@@ -106,14 +106,14 @@ async function boot() {
   // 무장은 /액션 명령으로 건다 (범례 클릭과 같은 토글 경로 — 어댑터 내부 함수는 못 부른다)
   await global.__hooks.input('/액션 offstage');
   await sleep(30);
-  const last2 = String(disp('최신 장면 ⟦simcore:2⟧'));
+  const last2 = String(await disp('최신 장면 ⟦simcore:2⟧'));
   ck('★ 무장 후 — 최신 메시지에 발동 대기 표시', last2.includes('✅'), last2.slice(-200));
-  const past2 = String(disp('옛 장면 ⟦simcore:0⟧'));
+  const past2 = String(await disp('옛 장면 ⟦simcore:0⟧'));
   ck('★ 무장 후에도 과거 메시지엔 범례·표시 없음', !past2.includes('sim-hitact-') && !past2.includes('✅'), '');
 
   // ── 스냅샷이 적재된 뒤에도 같은 결과 (깜빡임 없음) ──
   await sleep(120);
-  const past3 = String(disp('옛 장면 ⟦simcore:0⟧'));
+  const past3 = String(await disp('옛 장면 ⟦simcore:0⟧'));
   ck('★ 캐시 적재 뒤에도 동일 — 범례가 나타났다 사라지지 않는다', !past3.includes('sim-hitact-'), '');
 
   try { await global.__unload?.(); } catch { /* 무관 */ }

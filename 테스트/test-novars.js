@@ -118,9 +118,9 @@ const base = (extra) => ({ simcore: '0.1', meta: { name: '변수 없음' }, vars
     const display = global.__hooks?.display;
     ck('display 훅이 걸렸다', typeof display === 'function', '');
     if (display) {
-      ck('★ 설치본 없는 캐릭터 — 마커가 화면에서 사라진다', display('옛 장면 ⟦simcore:3⟧') === '옛 장면', JSON.stringify(display('옛 장면 ⟦simcore:3⟧')));
-      ck('여러 개·잘린 꼬리도 (stripMarkers 규약대로 — 앞 공백은 그대로)', /^a\s*\n\nb$/.test(display('a ⟦simcore:1⟧\n\nb ⟦simcore:2⟧\n\n⟦simcore:')), JSON.stringify(display('a ⟦simcore:1⟧\n\nb ⟦simcore:2⟧\n\n⟦simcore:')));
-      ck('마커 없는 글은 그대로', display('그냥 글') === '그냥 글', '');
+      ck('★ 설치본 없는 캐릭터 — 마커가 화면에서 사라진다', await display('옛 장면 ⟦simcore:3⟧') === '옛 장면', JSON.stringify(await display('옛 장면 ⟦simcore:3⟧')));
+      ck('여러 개·잘린 꼬리도 (stripMarkers 규약대로 — 앞 공백은 그대로)', /^a\s*\n\nb$/.test(await display('a ⟦simcore:1⟧\n\nb ⟦simcore:2⟧\n\n⟦simcore:')), JSON.stringify(await display('a ⟦simcore:1⟧\n\nb ⟦simcore:2⟧\n\n⟦simcore:')));
+      ck('마커 없는 글은 그대로', await display('그냥 글') === '그냥 글', '');
       const before = world.chats['c-none:0'].message[0].data;
       ck('저장본은 안 건드린다 (다시 설치하면 과거 상태가 그 번호로 돌아온다)', before === '옛 장면 ⟦simcore:3⟧', before);
     }

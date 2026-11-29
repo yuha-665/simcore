@@ -131,12 +131,12 @@ async function boot() {
 
   // ── display: 잘린 꼬리 vs 성한 마커 ──
   {
-    const cut = hooks.display('그가 다가왔다.\n\n' + CUT);
+    const cut = await hooks.display('그가 다가왔다.\n\n' + CUT);
     ck('★ display: 잘린 꼬리는 화면에서 치운다', !cut.includes(CUT), JSON.stringify(cut));
     ck('display: 본문은 남긴다', cut.includes('그가 다가왔다.'), JSON.stringify(cut));
-    const good = hooks.display('그가 다가왔다.\n\n⟦simcore:2⟧');
+    const good = await hooks.display('그가 다가왔다.\n\n⟦simcore:2⟧');
     ck('★ display: 성한 마커는 상태창으로 그린다', good.includes('<style') || good.includes('sc-'), good.slice(0, 60));
-    const plain = hooks.display('마커 없는 글 ⟦중요⟧');
+    const plain = await hooks.display('마커 없는 글 ⟦중요⟧');
     ck('display: 무관한 글은 그대로', plain === '마커 없는 글 ⟦중요⟧', JSON.stringify(plain));
   }
 

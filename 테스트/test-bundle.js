@@ -10,8 +10,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ── 소스 정적 확인 ──
 {
-  ck('버전 1.27.0', src.includes('//@version 1.27.0'), '');
-  ck('display-name 동반 범프', /\/\/@display-name .*v1[.]27[.]0/.test(src), '');
+  ck('버전 1.27.1', src.includes('//@version 1.27.1'), '');
+  ck('display-name 동반 범프', /\/\/@display-name .*v1[.]27[.]1/.test(src), '');
   // v1.21.5 — 업데이트 버튼. 리수(리스바드·포켓리스 plugins.svelte.ts importPlugin)가 거부하는 머리말을 그대로 옮겨 잰다:
   // 모든 줄의 `//@`를 머리말로 읽는다 · update-url은 https · 그때 버전 필수 · `//@version` 줄 끝이 앞 500바이트 안 · link는 https
   {
@@ -193,7 +193,7 @@ async function boot(charOverride) {
   await boot({ ...receiver, chaId: 'c-recv2' });
   await sleep(50);
   const disp = global.__hooks?.display;
-  const html = String(disp?.('첫 장면 ⟦simcore:0⟧') ?? '');
+  const html = String((await disp?.('첫 장면 ⟦simcore:0⟧')) ?? '');
   ck('★ 번들로 온 ⚙simcore가 곧장 인식 — 상태창 렌더', html.includes('체력'), html.slice(0, 80));
 
   ck('언로드 후 배수구 정리', (await (async () => { try { await global.__unload?.(); } catch { /* 무관 */ }

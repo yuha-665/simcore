@@ -100,12 +100,12 @@ async function boot(preload) {
 
   const disp = global.__hooks?.display;
   ck('display 핸들러 등록됨', typeof disp === 'function', '');
-  const now = String(disp('두 번째 장면 ⟦simcore:2⟧') ?? '');
+  const now = String(await disp('두 번째 장면 ⟦simcore:2⟧') ?? '');
   ck('★ 최신 마커 = 현재 상태 (hp 30)', /30</.test(now) && !/90</.test(now), now.slice(0, 200));
-  const old = String(disp('첫 장면 ⟦simcore:0⟧') ?? '');
+  const old = String(await disp('첫 장면 ⟦simcore:0⟧') ?? '');
   ck('★ 과거 마커 = 그 시점 스냅샷 (hp 90)', /90</.test(old) && !/30</.test(old), old.slice(0, 200));
   // 스냅샷이 없는(keepN 밖) 과거 마커 — 현재 상태 폴백, 죽지 않는다
-  const miss = String(disp('사라진 장면 ⟦simcore:1⟧') ?? '');
+  const miss = String(await disp('사라진 장면 ⟦simcore:1⟧') ?? '');
   ck('스냅샷 없는 과거 마커 — 현재 상태 폴백', /30</.test(miss), miss.slice(0, 200));
 
   try { await global.__unload?.(); } catch { /* 정리 실패는 결과와 무관 */ }

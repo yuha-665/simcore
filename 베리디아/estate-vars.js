@@ -113,6 +113,22 @@ const BANDS = {
 };
 const RES_BAND = [0, 1, 1, 2];   // 자원 자리 1~4 → 띠
 const TER_BAND = [0, 1, 2];      // 지형 자리 1~3 → 띠 (서쪽 첫 지형 = 정본 "숲 초입 북서쪽" 취수구 — 가까운 띠와 맞는다)
+// ── 띠마다 탐사 속도 (2026-11-30 유저 "초반은 가까운 지형이니 빠르게, 멀어질수록 오래") ──
+// 다음에 나올 자리의 띠가 그 종류 게이지가 차는 속도를 정한다 — 가까운 곳 3배 · 안쪽 그대로 · 끝 0.6배.
+// 척후 12명 서 숲 실측(옛 → 새, 며칠째): 자원1 29→10 · 지형1 42→15 · 자원2 52→38 · 지형2 71→56 · 자원3 70→66 · 자원4 86→114 · 지형3 90→121.
+// 옛 "건진 게 있는 방향은 지리를 아니까 빨라진다(+0.1씩, 다섯 번까지)"는 뺐다 — 먼 곳일수록 오래 걸린다는 것과 거꾸로 돈다.
+// 진척 %는 "다음 자리까지 얼마나 왔나"라 100이 문턱인 건 그대로다(표시·발견·넘친 몫). 집중 답사·소문(pushFx)도 같은 배율을 받는다.
+// 둥지는 띠가 없는 순환 자리라 배율 1.
+const BAND_SPEED = [3, 1, 0.6];   // 가까운 곳 · 안쪽 · 끝
+for (const k of Object.keys(RES)) {
+  if (RES[k].length !== RES_BAND.length || TER[k].length !== TER_BAND.length) throw new Error(`띠 표와 자리 수가 다르다: ${k}`);
+}
+// 그 방향에서 다음 자원(r)·지형(t) 자리의 띠 배율 — 다 나온 뒤의 값은 몫이 0이라 안 쓰인다
+const bandSpeed = (kind, k) => {
+  const [cnt, bands] = kind === 'r' ? [`res_${k}`, RES_BAND] : [`ter_${k}`, TER_BAND];
+  return bands.slice(0, -1).reduceRight((acc, b, i) => `(${cnt} == ${i} ? ${BAND_SPEED[b]} : ${acc})`,
+    String(BAND_SPEED[bands[bands.length - 1]]));
+};
 const LAND_FARM_GAIN = 2;   // 개간지 하나 = 경작 상한 +2 (12 → 최대 16) [초안]
 // ── 정본 발견 (로어북 다이어트, 2026-08-17) ──
 // 로어북에 적혀 있던 "정답"들 — 방향마다 뭐가 사는지, 수맥이 어디 갇혀 있는지 — 을 여기로 옮겼다.
@@ -208,11 +224,12 @@ const scoutTxt = (k) => {
     + ` + (${liveH} ? (${liveR} or ${liveT} ? " · " : "") + "둥지 " + ${pctTxt(`exh_${k}`)} : "")`
     + ` + (${liveR} or ${liveT} or ${liveH} ? "" : "둥지가 길을 막음")`;
 };
-// 판정·소문이 지금 훑는 방향을 n만큼 민다 — 종류별 몫(xs_*)대로 갈라서. 100을 넘친 몫도 게이지에 그대로 남는다.
+// 판정·소문이 지금 훑는 방향을 n만큼 민다 — 종류별 몫(xs_*)대로 갈라서, 자원·지형은 다음 자리의 띠 배율까지. 100을 넘친 몫도 게이지에 그대로 남는다.
+const kindSpeed = (kind, k) => (kind === 'h' ? '' : ` * ${bandSpeed(kind, k)}`);
 const pushFx = (n) => EXPLORE.flatMap(([d, v2]) => {
   const k = v2.slice(4), on = `explore_dir == ${JSON.stringify(d)}`;
   return Object.entries(KIND_GAUGE).map(([kind, g]) =>
-    ({ set: `${g}_${k}`, expr: `${on} ? min(${GAUGE_MAX}, ${g}_${k} + ${n} * xs_${kind}) : ${g}_${k}` }));
+    ({ set: `${g}_${k}`, expr: `${on} ? min(${GAUGE_MAX}, ${g}_${k} + ${n} * xs_${kind}${kindSpeed(kind, k)}) : ${g}_${k}` }));
 });
 // 찾은 지형 중 개간지 수 — 자리 순서가 고정이라 "몇 개 찾았나"로 어느 쓰임까지 나왔는지 안다
 const landFarmExpr = EXPLORE.flatMap(([, v]) => {
@@ -981,13 +998,11 @@ const S = {
       expr: EXPLORE.reduceRight(
         (acc, [dir, v]) => `explore_dir == ${JSON.stringify(dir)} ? ${scoutTxt(v.slice(4))} : (${acc})`,
         '"보내지 않음"') },
-    // 지금 훑는 방향 — 이번 정산에 척후가 쌓는 진척(건진 게 있는 방향은 지리를 아니까 조금씩 빨라진다, 다섯 번까지)과
-    // 그걸 종류별로 가르는 몫. 정산(onTurn)과 답사·소문(pushFx)이 같은 몫을 읽는다
+    // 지금 훑는 방향 — 이번 정산에 척후가 쌓는 진척(척후 1명당 하루 0.6)과 그걸 종류별로 가르는 몫.
+    // 정산(onTurn)과 답사·소문(pushFx)이 같은 몫을 읽고, 자원·지형은 거기에 다음 자리의 띠 배율(bandSpeed)이 붙는다.
+    //   옛 "건진 게 있는 방향은 지리를 아니까 빨라진다(+0.1씩)"는 2026-11-30 띠 속도로 바꾸며 뺐다 — BAND_SPEED 주석
     { id: 'xgain', label: '(내부) 척후 진척',
-      expr: EXPLORE.reduceRight((acc, [dir, v]) => {
-        const k = v.slice(4);
-        return `explore_dir == ${JSON.stringify(dir)} ? round(scout_men * (0.6 + min(5, res_${k} + ter_${k} + lairs_${k}) * 0.1)) * span : (${acc})`;
-      }, '0') },
+      expr: 'explore_dir != "없음" ? round(scout_men * 0.6) * span : 0' },
     ...Object.keys(KIND_GAUGE).map((kind) => ({
       id: `xs_${kind}`, label: `(내부) ${{ r: '자원', t: '지형', h: '둥지' }[kind]} 몫`,
       expr: EXPLORE.reduceRight((acc, [dir, v, , , w]) =>
@@ -1407,6 +1422,7 @@ const S = {
         + ' - (health <= 10 ? round(pop * 0.03) : 0)) * min(span, 5) - round(pop * 0.04) * min(lack_food, 5))' },
       // ── 탐사 진척 (종류별 게이지, 2026-11-07) ──
       // ① 척후 진척(xgain)을 종류별 몫(xs_*)대로 쌓는다 — 지금 훑는 방향에만. 다 나온 종류의 게이지는 0으로(남은 몫은 버린다).
+      //   자원·지형은 다음 자리의 띠 배율을 곱한다(가까운 곳 3 · 안쪽 1 · 끝 0.6 — BAND_SPEED).
       //   둥지가 살아 있는 동안 둥지 게이지는 몫이 0이라 멈춰 있다 — 치우면 거기서 다시 찬다.
       // ② 100에 닿은 게이지가 있으면 **그 턴에** 칸(xfind_*)에 적는다 — 같은 턴의 발견 이벤트가 보고 터진다.
       //   칸이 하나라 한 방향에서 한 턴에 하나 — 자원 → 지형 → 둥지 순이고, 밀린 것은 다음 턴에. 척후를 불러들여도 이미 찬 것은 나온다.
@@ -1414,8 +1430,8 @@ const S = {
         const k = v.slice(4), on = `explore_dir == ${JSON.stringify(dir)}`;
         const liveR = `res_${k} < ${RES[k].length}`, liveT = `ter_${k} < ${TER[k].length}`;
         return [
-          { set: `exr_${k}`, expr: `${liveR} ? min(${GAUGE_MAX}, exr_${k} + (${on} ? xgain * xs_r : 0)) : 0` },
-          { set: `ext_${k}`, expr: `${liveT} ? min(${GAUGE_MAX}, ext_${k} + (${on} ? xgain * xs_t : 0)) : 0` },
+          { set: `exr_${k}`, expr: `${liveR} ? min(${GAUGE_MAX}, exr_${k} + (${on} ? xgain * xs_r * ${bandSpeed('r', k)} : 0)) : 0` },
+          { set: `ext_${k}`, expr: `${liveT} ? min(${GAUGE_MAX}, ext_${k} + (${on} ? xgain * xs_t * ${bandSpeed('t', k)} : 0)) : 0` },
           { set: `exh_${k}`, expr: `min(${GAUGE_MAX}, exh_${k} + (${on} ? xgain * xs_h : 0))` },
           { set: `xfind_${k}`, expr: `${liveR} and exr_${k} >= 100 ? 110 + res_${k}`
             + ` : (${liveT} and ext_${k} >= 100 ? 120 + ter_${k}`
@@ -3481,11 +3497,23 @@ console.log('\n━━ 탐사 ━━');
   }
 
   // 종류별 게이지 (2026-11-07) — 하루치 진척이 가중치 비율로 갈려 셋에 동시에 쌓인다. 남 [자원 1 · 지형 3 · 둥지 1]
+  //   띠 속도(2026-11-30): 처음엔 자원·지형 다음 자리가 다 가까운 곳(×3), 둥지는 ×1 → 3 : 9 : 1
   {
     const t = step(fresh({ labor_policy: '개척 우선', explore_dir: '남 평원' }), {}, 'sp1', 0).state, v = t.vars;
     const sum = v.exr_s + v.ext_s + v.exh_s;
-    ok('하루치가 1 : 3 : 1로 갈린다', sum > 0 && Number.isInteger(Math.round(sum * 1e6) / 1e6) && near(v.ext_s, v.exr_s * 3) && near(v.exh_s, v.exr_s),
+    ok('하루치가 1 : 3 : 1로 갈리고 가까운 곳은 3배 → 3 : 9 : 1', sum > 0 && near(v.ext_s, v.exr_s * 3) && near(v.exr_s, v.exh_s * 3),
       `하루 ${sum.toFixed(1)}% → 자원 ${v.exr_s.toFixed(2)} · 지형 ${v.ext_s.toFixed(2)} · 둥지 ${v.exh_s.toFixed(2)} · 표시 "${look(t)('scouting')}"`);
+  }
+
+  // 띠마다 속도 (2026-11-30 유저) — 다음 자원 자리가 가까운 곳 · 안쪽 · 끝이면 하루치가 3 : 1 : 0.6. 지형도 같다.
+  //   찾은 수가 늘어도 기본 진척은 그대로다(옛 +0.1씩 빨라지던 것 없음) — 그래서 끝 자리는 정확히 0.6배가 나온다
+  {
+    const dayOf = (extra) => step(fresh({ labor_policy: '개척 우선', explore_dir: '남 평원', ...extra }), {}, 'band', 0).state.vars;
+    const [a, b, c] = [dayOf({ res_s: 0 }), dayOf({ res_s: 1 }), dayOf({ res_s: 3 })];
+    const [ta, tc] = [dayOf({ ter_s: 0 }), dayOf({ ter_s: 2 })];
+    ok('띠 속도 — 자원 가까운 곳 · 안쪽 · 끝 = 3 : 1 : 0.6 · 지형 가까운 곳 : 끝 = 3 : 0.6',
+      b.exr_s > 0 && near(a.exr_s, b.exr_s * 3) && near(c.exr_s, b.exr_s * 0.6) && tc.ext_s > 0 && near(tc.ext_s * 5, ta.ext_s),
+      `자원 하루치 ${a.exr_s.toFixed(2)} · ${b.exr_s.toFixed(2)} · ${c.exr_s.toFixed(2)} / 지형 ${ta.ext_s.toFixed(2)} · ${tc.ext_s.toFixed(2)}`);
   }
 
   // 지형이 나와도 자원 게이지는 그대로 — 옛 판은 게이지가 하나라 지형 발견이 자원 몫까지 비웠다
@@ -3549,7 +3577,8 @@ console.log('\n━━ 탐사 ━━');
       `둥지 게이지 250 → ${o2.state.vars.exh_s}`);
   }
 
-  // 🧭 집중 답사도 종류별 몫대로 — 남 지형 몫 3/5. 100을 넘기면 넘친 몫도 남고 발견은 그 턴에 (같은 날 — 판정 몫만)
+  // 🧭 집중 답사도 종류별 몫대로 — 남 지형 몫 3/5 · 자원 1/5, 둘 다 다음 자리가 가까운 곳이라 ×3(2026-11-30 띠 속도).
+  //   100을 넘기면 넘친 몫도 남고 발견은 그 턴에 (같은 날 — 판정 몫만)
   {
     let pass = true; const seen = [];
     for (let seed = 0; seed < 12; seed++) {
@@ -3557,7 +3586,7 @@ console.log('\n━━ 탐사 ━━');
       const o = step(a, { skip_day: 0 }, 'sv', seed);
       const g = { 대성공: 30, 성공: 18, 실패: 5 }[o.state.meta.lastCheck?.grade];
       seen.push(o.state.meta.lastCheck?.grade);
-      if (!g || finds(o.state.vars, 's') !== 1 || !near(o.state.vars.ext_s, 99 + g * 0.6 - 100) || !near(o.state.vars.exr_s, g * 0.2)) pass = false;
+      if (!g || finds(o.state.vars, 's') !== 1 || !near(o.state.vars.ext_s, 99 + g * 0.6 * 3 - 100) || !near(o.state.vars.exr_s, g * 0.2 * 3)) pass = false;
     }
     ok('집중 답사 → 몫대로 갈림 · 99% 지형은 그 턴에 발견 · 넘친 몫 보존', pass, [...new Set(seen)].join('·'));
   }
@@ -3566,7 +3595,8 @@ console.log('\n━━ 탐사 ━━');
   {
     let t = fresh({ explore_dir: '남 평원', labor_policy: '개척 우선' });
     const kinds = []; let blocked = 0;
-    for (let i = 1; i <= 600 && !blocked; i++) {
+    // 곳간을 안 채운 판이라 사람이 줄어 척후가 몇 안 남는다 — 띠 속도(2026-11-30)로 끝 자리가 0.6배가 되며 600턴 안에 다 못 판다. 상한만 늘렸다
+    for (let i = 1; i <= 1500 && !blocked; i++) {
       const [r0, t0, l0] = [t.vars.res_s, t.vars.ter_s, t.vars.lairs_s];
       const o = step(t, {}, 'f', i); t = o.state;
       if (notes(o).some((n) => n.includes('길목을 막고'))) blocked = i;

@@ -2016,7 +2016,7 @@
     {
       "id": "xgain",
       "label": "(내부) 척후 진척",
-      "expr": "explore_dir == \"북 산맥\" ? round(scout_men * (0.6 + min(5, res_n + ter_n + lairs_n) * 0.1)) * span : (explore_dir == \"서 숲\" ? round(scout_men * (0.6 + min(5, res_w + ter_w + lairs_w) * 0.1)) * span : (explore_dir == \"남 평원\" ? round(scout_men * (0.6 + min(5, res_s + ter_s + lairs_s) * 0.1)) * span : (explore_dir == \"동 강가\" ? round(scout_men * (0.6 + min(5, res_e + ter_e + lairs_e) * 0.1)) * span : (0))))"
+      "expr": "explore_dir != \"없음\" ? round(scout_men * 0.6) * span : 0"
     },
     {
       "id": "xs_r",
@@ -2876,11 +2876,11 @@
       },
       {
         "set": "exr_n",
-        "expr": "res_n < 4 ? min(1000, exr_n + (explore_dir == \"북 산맥\" ? xgain * xs_r : 0)) : 0"
+        "expr": "res_n < 4 ? min(1000, exr_n + (explore_dir == \"북 산맥\" ? xgain * xs_r * (res_n == 0 ? 3 : (res_n == 1 ? 1 : (res_n == 2 ? 1 : 0.6))) : 0)) : 0"
       },
       {
         "set": "ext_n",
-        "expr": "ter_n < 3 ? min(1000, ext_n + (explore_dir == \"북 산맥\" ? xgain * xs_t : 0)) : 0"
+        "expr": "ter_n < 3 ? min(1000, ext_n + (explore_dir == \"북 산맥\" ? xgain * xs_t * (ter_n == 0 ? 3 : (ter_n == 1 ? 1 : 0.6)) : 0)) : 0"
       },
       {
         "set": "exh_n",
@@ -2892,11 +2892,11 @@
       },
       {
         "set": "exr_w",
-        "expr": "res_w < 4 ? min(1000, exr_w + (explore_dir == \"서 숲\" ? xgain * xs_r : 0)) : 0"
+        "expr": "res_w < 4 ? min(1000, exr_w + (explore_dir == \"서 숲\" ? xgain * xs_r * (res_w == 0 ? 3 : (res_w == 1 ? 1 : (res_w == 2 ? 1 : 0.6))) : 0)) : 0"
       },
       {
         "set": "ext_w",
-        "expr": "ter_w < 3 ? min(1000, ext_w + (explore_dir == \"서 숲\" ? xgain * xs_t : 0)) : 0"
+        "expr": "ter_w < 3 ? min(1000, ext_w + (explore_dir == \"서 숲\" ? xgain * xs_t * (ter_w == 0 ? 3 : (ter_w == 1 ? 1 : 0.6)) : 0)) : 0"
       },
       {
         "set": "exh_w",
@@ -2908,11 +2908,11 @@
       },
       {
         "set": "exr_s",
-        "expr": "res_s < 4 ? min(1000, exr_s + (explore_dir == \"남 평원\" ? xgain * xs_r : 0)) : 0"
+        "expr": "res_s < 4 ? min(1000, exr_s + (explore_dir == \"남 평원\" ? xgain * xs_r * (res_s == 0 ? 3 : (res_s == 1 ? 1 : (res_s == 2 ? 1 : 0.6))) : 0)) : 0"
       },
       {
         "set": "ext_s",
-        "expr": "ter_s < 3 ? min(1000, ext_s + (explore_dir == \"남 평원\" ? xgain * xs_t : 0)) : 0"
+        "expr": "ter_s < 3 ? min(1000, ext_s + (explore_dir == \"남 평원\" ? xgain * xs_t * (ter_s == 0 ? 3 : (ter_s == 1 ? 1 : 0.6)) : 0)) : 0"
       },
       {
         "set": "exh_s",
@@ -2924,11 +2924,11 @@
       },
       {
         "set": "exr_e",
-        "expr": "res_e < 4 ? min(1000, exr_e + (explore_dir == \"동 강가\" ? xgain * xs_r : 0)) : 0"
+        "expr": "res_e < 4 ? min(1000, exr_e + (explore_dir == \"동 강가\" ? xgain * xs_r * (res_e == 0 ? 3 : (res_e == 1 ? 1 : (res_e == 2 ? 1 : 0.6))) : 0)) : 0"
       },
       {
         "set": "ext_e",
-        "expr": "ter_e < 3 ? min(1000, ext_e + (explore_dir == \"동 강가\" ? xgain * xs_t : 0)) : 0"
+        "expr": "ter_e < 3 ? min(1000, ext_e + (explore_dir == \"동 강가\" ? xgain * xs_t * (ter_e == 0 ? 3 : (ter_e == 1 ? 1 : 0.6)) : 0)) : 0"
       },
       {
         "set": "exh_e",
@@ -5614,11 +5614,11 @@
           "effects": [
             {
               "set": "exr_n",
-              "expr": "explore_dir == \"북 산맥\" ? min(1000, exr_n + 15 * xs_r) : exr_n"
+              "expr": "explore_dir == \"북 산맥\" ? min(1000, exr_n + 15 * xs_r * (res_n == 0 ? 3 : (res_n == 1 ? 1 : (res_n == 2 ? 1 : 0.6)))) : exr_n"
             },
             {
               "set": "ext_n",
-              "expr": "explore_dir == \"북 산맥\" ? min(1000, ext_n + 15 * xs_t) : ext_n"
+              "expr": "explore_dir == \"북 산맥\" ? min(1000, ext_n + 15 * xs_t * (ter_n == 0 ? 3 : (ter_n == 1 ? 1 : 0.6))) : ext_n"
             },
             {
               "set": "exh_n",
@@ -5626,11 +5626,11 @@
             },
             {
               "set": "exr_w",
-              "expr": "explore_dir == \"서 숲\" ? min(1000, exr_w + 15 * xs_r) : exr_w"
+              "expr": "explore_dir == \"서 숲\" ? min(1000, exr_w + 15 * xs_r * (res_w == 0 ? 3 : (res_w == 1 ? 1 : (res_w == 2 ? 1 : 0.6)))) : exr_w"
             },
             {
               "set": "ext_w",
-              "expr": "explore_dir == \"서 숲\" ? min(1000, ext_w + 15 * xs_t) : ext_w"
+              "expr": "explore_dir == \"서 숲\" ? min(1000, ext_w + 15 * xs_t * (ter_w == 0 ? 3 : (ter_w == 1 ? 1 : 0.6))) : ext_w"
             },
             {
               "set": "exh_w",
@@ -5638,11 +5638,11 @@
             },
             {
               "set": "exr_s",
-              "expr": "explore_dir == \"남 평원\" ? min(1000, exr_s + 15 * xs_r) : exr_s"
+              "expr": "explore_dir == \"남 평원\" ? min(1000, exr_s + 15 * xs_r * (res_s == 0 ? 3 : (res_s == 1 ? 1 : (res_s == 2 ? 1 : 0.6)))) : exr_s"
             },
             {
               "set": "ext_s",
-              "expr": "explore_dir == \"남 평원\" ? min(1000, ext_s + 15 * xs_t) : ext_s"
+              "expr": "explore_dir == \"남 평원\" ? min(1000, ext_s + 15 * xs_t * (ter_s == 0 ? 3 : (ter_s == 1 ? 1 : 0.6))) : ext_s"
             },
             {
               "set": "exh_s",
@@ -5650,11 +5650,11 @@
             },
             {
               "set": "exr_e",
-              "expr": "explore_dir == \"동 강가\" ? min(1000, exr_e + 15 * xs_r) : exr_e"
+              "expr": "explore_dir == \"동 강가\" ? min(1000, exr_e + 15 * xs_r * (res_e == 0 ? 3 : (res_e == 1 ? 1 : (res_e == 2 ? 1 : 0.6)))) : exr_e"
             },
             {
               "set": "ext_e",
-              "expr": "explore_dir == \"동 강가\" ? min(1000, ext_e + 15 * xs_t) : ext_e"
+              "expr": "explore_dir == \"동 강가\" ? min(1000, ext_e + 15 * xs_t * (ter_e == 0 ? 3 : (ter_e == 1 ? 1 : 0.6))) : ext_e"
             },
             {
               "set": "exh_e",
@@ -6503,11 +6503,11 @@
           "effects": [
             {
               "set": "exr_n",
-              "expr": "explore_dir == \"북 산맥\" ? min(1000, exr_n + 30 * xs_r) : exr_n"
+              "expr": "explore_dir == \"북 산맥\" ? min(1000, exr_n + 30 * xs_r * (res_n == 0 ? 3 : (res_n == 1 ? 1 : (res_n == 2 ? 1 : 0.6)))) : exr_n"
             },
             {
               "set": "ext_n",
-              "expr": "explore_dir == \"북 산맥\" ? min(1000, ext_n + 30 * xs_t) : ext_n"
+              "expr": "explore_dir == \"북 산맥\" ? min(1000, ext_n + 30 * xs_t * (ter_n == 0 ? 3 : (ter_n == 1 ? 1 : 0.6))) : ext_n"
             },
             {
               "set": "exh_n",
@@ -6515,11 +6515,11 @@
             },
             {
               "set": "exr_w",
-              "expr": "explore_dir == \"서 숲\" ? min(1000, exr_w + 30 * xs_r) : exr_w"
+              "expr": "explore_dir == \"서 숲\" ? min(1000, exr_w + 30 * xs_r * (res_w == 0 ? 3 : (res_w == 1 ? 1 : (res_w == 2 ? 1 : 0.6)))) : exr_w"
             },
             {
               "set": "ext_w",
-              "expr": "explore_dir == \"서 숲\" ? min(1000, ext_w + 30 * xs_t) : ext_w"
+              "expr": "explore_dir == \"서 숲\" ? min(1000, ext_w + 30 * xs_t * (ter_w == 0 ? 3 : (ter_w == 1 ? 1 : 0.6))) : ext_w"
             },
             {
               "set": "exh_w",
@@ -6527,11 +6527,11 @@
             },
             {
               "set": "exr_s",
-              "expr": "explore_dir == \"남 평원\" ? min(1000, exr_s + 30 * xs_r) : exr_s"
+              "expr": "explore_dir == \"남 평원\" ? min(1000, exr_s + 30 * xs_r * (res_s == 0 ? 3 : (res_s == 1 ? 1 : (res_s == 2 ? 1 : 0.6)))) : exr_s"
             },
             {
               "set": "ext_s",
-              "expr": "explore_dir == \"남 평원\" ? min(1000, ext_s + 30 * xs_t) : ext_s"
+              "expr": "explore_dir == \"남 평원\" ? min(1000, ext_s + 30 * xs_t * (ter_s == 0 ? 3 : (ter_s == 1 ? 1 : 0.6))) : ext_s"
             },
             {
               "set": "exh_s",
@@ -6539,11 +6539,11 @@
             },
             {
               "set": "exr_e",
-              "expr": "explore_dir == \"동 강가\" ? min(1000, exr_e + 30 * xs_r) : exr_e"
+              "expr": "explore_dir == \"동 강가\" ? min(1000, exr_e + 30 * xs_r * (res_e == 0 ? 3 : (res_e == 1 ? 1 : (res_e == 2 ? 1 : 0.6)))) : exr_e"
             },
             {
               "set": "ext_e",
-              "expr": "explore_dir == \"동 강가\" ? min(1000, ext_e + 30 * xs_t) : ext_e"
+              "expr": "explore_dir == \"동 강가\" ? min(1000, ext_e + 30 * xs_t * (ter_e == 0 ? 3 : (ter_e == 1 ? 1 : 0.6))) : ext_e"
             },
             {
               "set": "exh_e",
@@ -6562,11 +6562,11 @@
           "effects": [
             {
               "set": "exr_n",
-              "expr": "explore_dir == \"북 산맥\" ? min(1000, exr_n + 18 * xs_r) : exr_n"
+              "expr": "explore_dir == \"북 산맥\" ? min(1000, exr_n + 18 * xs_r * (res_n == 0 ? 3 : (res_n == 1 ? 1 : (res_n == 2 ? 1 : 0.6)))) : exr_n"
             },
             {
               "set": "ext_n",
-              "expr": "explore_dir == \"북 산맥\" ? min(1000, ext_n + 18 * xs_t) : ext_n"
+              "expr": "explore_dir == \"북 산맥\" ? min(1000, ext_n + 18 * xs_t * (ter_n == 0 ? 3 : (ter_n == 1 ? 1 : 0.6))) : ext_n"
             },
             {
               "set": "exh_n",
@@ -6574,11 +6574,11 @@
             },
             {
               "set": "exr_w",
-              "expr": "explore_dir == \"서 숲\" ? min(1000, exr_w + 18 * xs_r) : exr_w"
+              "expr": "explore_dir == \"서 숲\" ? min(1000, exr_w + 18 * xs_r * (res_w == 0 ? 3 : (res_w == 1 ? 1 : (res_w == 2 ? 1 : 0.6)))) : exr_w"
             },
             {
               "set": "ext_w",
-              "expr": "explore_dir == \"서 숲\" ? min(1000, ext_w + 18 * xs_t) : ext_w"
+              "expr": "explore_dir == \"서 숲\" ? min(1000, ext_w + 18 * xs_t * (ter_w == 0 ? 3 : (ter_w == 1 ? 1 : 0.6))) : ext_w"
             },
             {
               "set": "exh_w",
@@ -6586,11 +6586,11 @@
             },
             {
               "set": "exr_s",
-              "expr": "explore_dir == \"남 평원\" ? min(1000, exr_s + 18 * xs_r) : exr_s"
+              "expr": "explore_dir == \"남 평원\" ? min(1000, exr_s + 18 * xs_r * (res_s == 0 ? 3 : (res_s == 1 ? 1 : (res_s == 2 ? 1 : 0.6)))) : exr_s"
             },
             {
               "set": "ext_s",
-              "expr": "explore_dir == \"남 평원\" ? min(1000, ext_s + 18 * xs_t) : ext_s"
+              "expr": "explore_dir == \"남 평원\" ? min(1000, ext_s + 18 * xs_t * (ter_s == 0 ? 3 : (ter_s == 1 ? 1 : 0.6))) : ext_s"
             },
             {
               "set": "exh_s",
@@ -6598,11 +6598,11 @@
             },
             {
               "set": "exr_e",
-              "expr": "explore_dir == \"동 강가\" ? min(1000, exr_e + 18 * xs_r) : exr_e"
+              "expr": "explore_dir == \"동 강가\" ? min(1000, exr_e + 18 * xs_r * (res_e == 0 ? 3 : (res_e == 1 ? 1 : (res_e == 2 ? 1 : 0.6)))) : exr_e"
             },
             {
               "set": "ext_e",
-              "expr": "explore_dir == \"동 강가\" ? min(1000, ext_e + 18 * xs_t) : ext_e"
+              "expr": "explore_dir == \"동 강가\" ? min(1000, ext_e + 18 * xs_t * (ter_e == 0 ? 3 : (ter_e == 1 ? 1 : 0.6))) : ext_e"
             },
             {
               "set": "exh_e",
@@ -6616,11 +6616,11 @@
           "effects": [
             {
               "set": "exr_n",
-              "expr": "explore_dir == \"북 산맥\" ? min(1000, exr_n + 5 * xs_r) : exr_n"
+              "expr": "explore_dir == \"북 산맥\" ? min(1000, exr_n + 5 * xs_r * (res_n == 0 ? 3 : (res_n == 1 ? 1 : (res_n == 2 ? 1 : 0.6)))) : exr_n"
             },
             {
               "set": "ext_n",
-              "expr": "explore_dir == \"북 산맥\" ? min(1000, ext_n + 5 * xs_t) : ext_n"
+              "expr": "explore_dir == \"북 산맥\" ? min(1000, ext_n + 5 * xs_t * (ter_n == 0 ? 3 : (ter_n == 1 ? 1 : 0.6))) : ext_n"
             },
             {
               "set": "exh_n",
@@ -6628,11 +6628,11 @@
             },
             {
               "set": "exr_w",
-              "expr": "explore_dir == \"서 숲\" ? min(1000, exr_w + 5 * xs_r) : exr_w"
+              "expr": "explore_dir == \"서 숲\" ? min(1000, exr_w + 5 * xs_r * (res_w == 0 ? 3 : (res_w == 1 ? 1 : (res_w == 2 ? 1 : 0.6)))) : exr_w"
             },
             {
               "set": "ext_w",
-              "expr": "explore_dir == \"서 숲\" ? min(1000, ext_w + 5 * xs_t) : ext_w"
+              "expr": "explore_dir == \"서 숲\" ? min(1000, ext_w + 5 * xs_t * (ter_w == 0 ? 3 : (ter_w == 1 ? 1 : 0.6))) : ext_w"
             },
             {
               "set": "exh_w",
@@ -6640,11 +6640,11 @@
             },
             {
               "set": "exr_s",
-              "expr": "explore_dir == \"남 평원\" ? min(1000, exr_s + 5 * xs_r) : exr_s"
+              "expr": "explore_dir == \"남 평원\" ? min(1000, exr_s + 5 * xs_r * (res_s == 0 ? 3 : (res_s == 1 ? 1 : (res_s == 2 ? 1 : 0.6)))) : exr_s"
             },
             {
               "set": "ext_s",
-              "expr": "explore_dir == \"남 평원\" ? min(1000, ext_s + 5 * xs_t) : ext_s"
+              "expr": "explore_dir == \"남 평원\" ? min(1000, ext_s + 5 * xs_t * (ter_s == 0 ? 3 : (ter_s == 1 ? 1 : 0.6))) : ext_s"
             },
             {
               "set": "exh_s",
@@ -6652,11 +6652,11 @@
             },
             {
               "set": "exr_e",
-              "expr": "explore_dir == \"동 강가\" ? min(1000, exr_e + 5 * xs_r) : exr_e"
+              "expr": "explore_dir == \"동 강가\" ? min(1000, exr_e + 5 * xs_r * (res_e == 0 ? 3 : (res_e == 1 ? 1 : (res_e == 2 ? 1 : 0.6)))) : exr_e"
             },
             {
               "set": "ext_e",
-              "expr": "explore_dir == \"동 강가\" ? min(1000, ext_e + 5 * xs_t) : ext_e"
+              "expr": "explore_dir == \"동 강가\" ? min(1000, ext_e + 5 * xs_t * (ter_e == 0 ? 3 : (ter_e == 1 ? 1 : 0.6))) : ext_e"
             },
             {
               "set": "exh_e",

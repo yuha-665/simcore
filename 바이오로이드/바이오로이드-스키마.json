@@ -589,6 +589,11 @@
       "label": "탱크 온도",
       "expr": "8 + round(power * 0.12)",
       "format": "{v}°C"
+    },
+    {
+      "id": "paid_label",
+      "label": "이자 납입",
+      "expr": "interest_paid ? \"납입 ✓\" : \"미납 — 일요일 통신판매에서\""
     }
   ],
   "schedule": {
@@ -617,6 +622,142 @@
     }
   },
   "actions": [
+    {
+      "id": "sell_milk",
+      "label": "🥛 우유 출하",
+      "mode": "oneshot",
+      "when": "weekday == \"일\" and milk > 0",
+      "inject": "[통신판매] 우유를 전부 출하했다 — 값은 장부에 들어왔다.",
+      "effects": [
+        {
+          "set": "credits",
+          "expr": "credits + round(milk * 9 * gmul)"
+        },
+        {
+          "set": "milk",
+          "expr": "0"
+        }
+      ]
+    },
+    {
+      "id": "sell_honey",
+      "label": "🍯 꿀 출하",
+      "mode": "oneshot",
+      "when": "weekday == \"일\" and honey > 0",
+      "inject": "[통신판매] 꿀을 전부 출하했다 — 값은 장부에 들어왔다.",
+      "effects": [
+        {
+          "set": "credits",
+          "expr": "credits + round(honey * 22 * gmul)"
+        },
+        {
+          "set": "honey",
+          "expr": "0"
+        }
+      ]
+    },
+    {
+      "id": "sell_liquor",
+      "label": "🍶 술 출하",
+      "mode": "oneshot",
+      "when": "weekday == \"일\" and liquor > 0",
+      "inject": "[통신판매] 술을 전부 출하했다 — 값은 장부에 들어왔다.",
+      "effects": [
+        {
+          "set": "credits",
+          "expr": "credits + round(liquor * 50 * gmul)"
+        },
+        {
+          "set": "liquor",
+          "expr": "0"
+        }
+      ]
+    },
+    {
+      "id": "sell_water",
+      "label": "💧 식수 출하 (10L 남김)",
+      "mode": "oneshot",
+      "when": "weekday == \"일\" and water > 10",
+      "inject": "[통신판매] 식수를 10L만 남기고 출하했다 — 값은 장부에 들어왔다.",
+      "effects": [
+        {
+          "set": "credits",
+          "expr": "credits + round((water - 10) * 2 * gmul)"
+        },
+        {
+          "set": "water",
+          "expr": "min(water, 10)"
+        }
+      ]
+    },
+    {
+      "id": "sell_fuel",
+      "label": "🪵 연료 출하 (한 주 치 남김)",
+      "mode": "oneshot",
+      "when": "weekday == \"일\" and fuel > fuel_need * 7",
+      "inject": "[통신판매] 연료를 한 주 치만 남기고 출하했다 — 값은 장부에 들어왔다.",
+      "effects": [
+        {
+          "set": "credits",
+          "expr": "credits + round((fuel - fuel_need * 7) * 12 * gmul)"
+        },
+        {
+          "set": "fuel",
+          "expr": "fuel_need * 7"
+        }
+      ]
+    },
+    {
+      "id": "buy_feed",
+      "label": "🌾 사료 20포대 (160cr)",
+      "mode": "oneshot",
+      "when": "weekday == \"일\" and credits >= 160",
+      "inject": "[통신판매] 사료 20포대를 주문했다 — 통신판매 트럭이 내려놓고 갔다.",
+      "effects": [
+        {
+          "set": "feed",
+          "expr": "feed + 20"
+        },
+        {
+          "set": "credits",
+          "expr": "credits - 160"
+        }
+      ]
+    },
+    {
+      "id": "pay_interest",
+      "label": "💰 이자 납입",
+      "mode": "oneshot",
+      "when": "weekday == \"일\" and not interest_paid and credits >= interest",
+      "inject": "[통신판매] 이번 주 이자를 냈다 — 영수증이 장부에 붙었다.",
+      "effects": [
+        {
+          "set": "credits",
+          "expr": "credits - interest"
+        },
+        {
+          "set": "interest_paid",
+          "expr": "true"
+        }
+      ]
+    },
+    {
+      "id": "pay_principal",
+      "label": "💳 원금 500 상환",
+      "mode": "oneshot",
+      "when": "weekday == \"일\" and credits >= 500 and debt > 0",
+      "inject": "[통신판매] 원금 500cr을 갚았다 — 다음 주 이자가 조금 준다.",
+      "effects": [
+        {
+          "set": "credits",
+          "expr": "credits - min(500, debt)"
+        },
+        {
+          "set": "debt",
+          "expr": "debt - min(500, debt)"
+        }
+      ]
+    },
     {
       "id": "sleep",
       "label": "🌙 하루 마감",
@@ -726,5 +867,69 @@
         }
       ]
     }
-  ]
+  ],
+  "party": {
+    "label": "공장",
+    "icon": "🏭",
+    "empty": "기본",
+    "points": "credits",
+    "tabs": [
+      {
+        "id": "diet",
+        "label": "🍳 식단",
+        "note": "맞는 품목 ×1.5 — 단백 → 우유 · 당분 → 꿀·술 · 수분 → 식수 · 섬유 → 연료. 다른 품목은 ×0.8, 비우면 기본(모두 ×1). 다음 하루 마감부터.",
+        "slots": [
+          {
+            "var": "diet",
+            "label": "이번 주 식단"
+          }
+        ]
+      },
+      {
+        "id": "store",
+        "label": "📦 창고",
+        "template": "<div><b>📦 창고</b> — {date} ({weekday})</div><div>우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병</div><div>식수 {water}L — 하루 마시기 1L, 밭일 날 3L 더</div><div>연료 {fuel}kg — 하루 {fuel_need}kg, 한 주 {fuel_need * 7}kg (탱크 {tank_temp}°C · 전력 {power}%)</div><div>사료 {feed}포대 — 하루 2포대 (포만 {satiety})</div><div>밭 {field}% — 100%면 수확(사료 14포대)</div>"
+      },
+      {
+        "id": "ledger",
+        "label": "📒 장부",
+        "template": "<div><b>📒 장부</b> — {week}주차</div><div>소지금 {credits}cr · 빚 {debt}cr</div><div>이번 주 이자 {interest}cr — {paid_label}</div><div>연체 {late}회 · 이번 주 등급 {grade} (생산일 컨디션 평균 — A ×1.2 · B ×1 · C ×0.8)</div>"
+      },
+      {
+        "id": "shop",
+        "label": "🏪 통신판매",
+        "actions": [
+          "sell_milk",
+          "sell_honey",
+          "sell_liquor",
+          "sell_water",
+          "sell_fuel",
+          "buy_feed",
+          "pay_interest",
+          "pay_principal"
+        ],
+        "items": [
+          {
+            "var": "upg_tank",
+            "max": 3,
+            "cost": "600 * (upg_tank + 1)",
+            "requires": "weekday == \"일\""
+          },
+          {
+            "var": "upg_boiler",
+            "max": 2,
+            "cost": "500 * (upg_boiler + 1)",
+            "requires": "weekday == \"일\""
+          },
+          {
+            "var": "upg_field",
+            "max": 2,
+            "cost": "400 * (upg_field + 1)",
+            "requires": "weekday == \"일\""
+          }
+        ],
+        "template": "<div><b>🏪 통신판매</b> — 일요일에만 트럭이 온다 · 오늘 {weekday}</div><div>값(cr): 우유 9 · 꿀 22 · 술 50 · 식수 2 · 연료 12 — 등급 {grade} ×{gmul}</div><div>식수는 10L, 연료는 한 주 치({fuel_need * 7}kg)를 남기고 판다 · 소지금 {credits}cr · 이번 주 이자 {interest}cr ({paid_label})</div>"
+      }
+    ]
+  }
 }

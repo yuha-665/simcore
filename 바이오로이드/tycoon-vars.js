@@ -198,6 +198,105 @@ const SLEEP = {
 };
 S.actions = [SLEEP];
 
+// ═══ 🏭 공장 패널 · 통신판매 (작업 3) — 일요일만 열린다. 버튼은 무장 → 다음 입력에 발동 ═══
+// 출하·납입은 배열에서 🌙보다 앞 — 같은 전송에 같이 걸면 판 돈으로 이자를 내고 그다음에 하루를 닫는다.
+const sellAll = (job, icon, obj) => {
+  const g = GOODS[job];
+  return {
+    id: `sell_${g.v}`, label: `${icon} ${job} 출하`, mode: 'oneshot', when: `${SUN} and ${g.v} > 0`,
+    inject: `[통신판매] ${obj} 전부 출하했다 — 값은 장부에 들어왔다.`,
+    effects: [
+      { set: 'credits', expr: `credits + round(${g.v} * ${g.price} * gmul)` },
+      { set: g.v, expr: '0' },
+    ],
+  };
+};
+const SHOP_ACTIONS = [
+  sellAll('우유', '🥛', '우유를'),
+  sellAll('꿀', '🍯', '꿀을'),
+  sellAll('술', '🍶', '술을'),
+  {
+    id: 'sell_water', label: '💧 식수 출하 (10L 남김)', mode: 'oneshot', when: `${SUN} and water > 10`,
+    inject: '[통신판매] 식수를 10L만 남기고 출하했다 — 값은 장부에 들어왔다.',
+    effects: [
+      { set: 'credits', expr: `credits + round((water - 10) * ${GOODS.식수.price} * gmul)` },
+      { set: 'water', expr: 'min(water, 10)' },
+    ],
+  },
+  {
+    id: 'sell_fuel', label: '🪵 연료 출하 (한 주 치 남김)', mode: 'oneshot', when: `${SUN} and fuel > fuel_need * 7`,
+    inject: '[통신판매] 연료를 한 주 치만 남기고 출하했다 — 값은 장부에 들어왔다.',
+    effects: [
+      { set: 'credits', expr: `credits + round((fuel - fuel_need * 7) * ${GOODS.연료.price} * gmul)` },
+      { set: 'fuel', expr: 'fuel_need * 7' },
+    ],
+  },
+  {
+    id: 'buy_feed', label: '🌾 사료 20포대 (160cr)', mode: 'oneshot', when: `${SUN} and credits >= 160`,
+    inject: '[통신판매] 사료 20포대를 주문했다 — 통신판매 트럭이 내려놓고 갔다.',
+    effects: [{ set: 'feed', expr: 'feed + 20' }, { set: 'credits', expr: 'credits - 160' }],
+  },
+  {
+    id: 'pay_interest', label: '💰 이자 납입', mode: 'oneshot', when: `${SUN} and not interest_paid and credits >= interest`,
+    inject: '[통신판매] 이번 주 이자를 냈다 — 영수증이 장부에 붙었다.',
+    effects: [{ set: 'credits', expr: 'credits - interest' }, { set: 'interest_paid', expr: 'true' }],
+  },
+  {
+    id: 'pay_principal', label: '💳 원금 500 상환', mode: 'oneshot', when: `${SUN} and credits >= 500 and debt > 0`,
+    inject: '[통신판매] 원금 500cr을 갚았다 — 다음 주 이자가 조금 준다.',
+    // 소지금을 먼저(남은 빚을 읽는다) — 빚이 500보다 적으면 남은 만큼만
+    effects: [{ set: 'credits', expr: 'credits - min(500, debt)' }, { set: 'debt', expr: 'debt - min(500, debt)' }],
+  },
+];
+S.actions = [...SHOP_ACTIONS, SLEEP];
+
+S.derived.push({ id: 'paid_label', label: '이자 납입', expr: 'interest_paid ? "납입 ✓" : "미납 — 일요일 통신판매에서"' });
+
+// 자리표시자는 식 값 그대로 들어간다(변수 format 안 탐) — 단위를 여기 쓴다
+const STORE_TPL = [
+  '<div><b>📦 창고</b> — {date} ({weekday})</div>',
+  '<div>우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병</div>',
+  '<div>식수 {water}L — 하루 마시기 1L, 밭일 날 3L 더</div>',
+  '<div>연료 {fuel}kg — 하루 {fuel_need}kg, 한 주 {fuel_need * 7}kg (탱크 {tank_temp}°C · 전력 {power}%)</div>',
+  '<div>사료 {feed}포대 — 하루 2포대 (포만 {satiety})</div>',
+  '<div>밭 {field}% — 100%면 수확(사료 14포대)</div>',
+].join('');
+const LEDGER_TPL = [
+  '<div><b>📒 장부</b> — {week}주차</div>',
+  '<div>소지금 {credits}cr · 빚 {debt}cr</div>',
+  '<div>이번 주 이자 {interest}cr — {paid_label}</div>',
+  '<div>연체 {late}회 · 이번 주 등급 {grade} (생산일 컨디션 평균 — A ×1.2 · B ×1 · C ×0.8)</div>',
+].join('');
+const SHOP_TPL = [
+  '<div><b>🏪 통신판매</b> — 일요일에만 트럭이 온다 · 오늘 {weekday}</div>',
+  `<div>값(cr): 우유 ${GOODS.우유.price} · 꿀 ${GOODS.꿀.price} · 술 ${GOODS.술.price} · 식수 ${GOODS.식수.price} · 연료 ${GOODS.연료.price} — 등급 {grade} ×{gmul}</div>`,
+  '<div>식수는 10L, 연료는 한 주 치({fuel_need * 7}kg)를 남기고 판다 · 소지금 {credits}cr · 이번 주 이자 {interest}cr ({paid_label})</div>',
+].join('');
+S.party = {
+  label: '공장', icon: '🏭',
+  empty: '기본',
+  points: 'credits',
+  tabs: [
+    {
+      id: 'diet', label: '🍳 식단',
+      note: '맞는 품목 ×1.5 — 단백 → 우유 · 당분 → 꿀·술 · 수분 → 식수 · 섬유 → 연료. 다른 품목은 ×0.8, 비우면 기본(모두 ×1). 다음 하루 마감부터.',
+      slots: [{ var: 'diet', label: '이번 주 식단' }],
+    },
+    { id: 'store', label: '📦 창고', template: STORE_TPL },
+    { id: 'ledger', label: '📒 장부', template: LEDGER_TPL },
+    {
+      id: 'shop', label: '🏪 통신판매',
+      actions: SHOP_ACTIONS.map((a) => a.id),
+      items: [
+        { var: 'upg_tank', max: 3, cost: '600 * (upg_tank + 1)', requires: SUN },
+        { var: 'upg_boiler', max: 2, cost: '500 * (upg_boiler + 1)', requires: SUN },
+        { var: 'upg_field', max: 2, cost: '400 * (upg_field + 1)', requires: SUN },
+      ],
+      template: SHOP_TPL,
+    },
+  ],
+};
+
 // ═══ 턴 도우미 (작업 2부터) ═══
 let turnNo = 0;
 /** 새 판 — 설정 턴을 건너뛴 시작 상태에 값을 얹는다 */
@@ -312,6 +411,79 @@ console.log('━━ 시간 · 일정 · 🌙 하루 마감 ━━');
     const r = turn(Q, fresh(Q), { dayPassed: true });
     return [r.state.vars.milk === 11 && look(Q, r.state, 'weekday') === '화' && look(Q, r.state, 'clock') === '07:00',
       J({ milk: r.state.vars.milk, wd: look(Q, r.state, 'weekday'), clock: look(Q, r.state, 'clock') })];
+  });
+}
+
+console.log('━━ 🏭 공장 패널 · 통신판매 · 주간 마감 ━━');
+{
+  const Q = quiet();
+  const party = SC.require('party');
+  const { renderPanelTemplate } = SC.require('render');
+  const sun0 = week1Sunday(Q);
+  const withVars = (st, vars) => { const s = JSON.parse(J(st)); Object.assign(s.vars, vars); return s; };
+  check('통신판매 버튼은 일요일에만 걸린다 (월 잠김 · 일 걸림)', () => {
+    const mon = engine.toggleAction(Q, fresh(Q, { milk: 10 }), 'sell_milk');
+    const sun = engine.toggleAction(Q, sun0, 'sell_milk');
+    return [!mon.armed && sun.armed === true, `월: ${mon.blocked || '걸림'} · 일: ${sun.armed ? '걸림' : sun.blocked}`];
+  });
+  let bought = null;
+  check('첫 주 일요일 — 우유·꿀 출하 + 이자 + 사료 → 소지금 544 (600 + 189 + 110 − 195 − 160)', () => {
+    bought = turn(Q, sun0, { arm: ['sell_milk', 'sell_honey', 'pay_interest', 'buy_feed'] }).state;
+    const got = pick(Q, bought, ['credits', 'milk', 'honey', 'feed', 'interest_paid']);
+    return [J(got) === J({ credits: 544, milk: 0, honey: 0, feed: 24, interest_paid: true }), J(got)];
+  });
+  check('이어서 일요일 🌙 → 월 07:00 · 2주차 · 연체 0 · 납입 표시·품질 누계 비움 (검토 초점 1)', () => {
+    const s = turn(Q, bought, { arm: ['sleep'] }).state;
+    const got = pick(Q, s, ['weekday', 'clock', 'week', 'late', 'debt', 'interest_paid', 'qsum', 'qdays', 'condition', 'feed', 'fuel']);
+    return [J(got) === J({ weekday: '월', clock: '07:00', week: 2, late: 0, debt: 30000, interest_paid: false, qsum: 0, qdays: 0, condition: 58, feed: 22, fuel: 4 }), J(got)];
+  });
+  check('이자를 안 내고 일요일 🌙 → 연체 1 · 빚 30195 · 다음 이자 196 (한 번만)', () => {
+    const s = turn(Q, sun0, { arm: ['sleep'] }).state;
+    const got = pick(Q, s, ['late', 'debt', 'interest']);
+    return [J(got) === J({ late: 1, debt: 30195, interest: 196 }), J(got)];
+  });
+  check('등급 A(평균 80) — 우유 10병 → 108cr', () => {
+    const s = turn(Q, withVars(sun0, { qsum: 320, qdays: 4, milk: 10, credits: 0 }), { arm: ['sell_milk'] }).state;
+    return [s.vars.credits === 108 && look(Q, s, 'grade') === 'A', J({ credits: s.vars.credits, grade: look(Q, s, 'grade') })];
+  });
+  check('식수는 10L · 연료는 한 주 치(14kg) 남기고 출하 → 30cr + 72cr', () => {
+    const s = turn(Q, withVars(sun0, { water: 25, fuel: 20, credits: 0 }), { arm: ['sell_water', 'sell_fuel'] }).state;
+    const got = pick(Q, s, ['credits', 'water', 'fuel']);
+    return [J(got) === J({ credits: 102, water: 10, fuel: 14 }), J(got)];
+  });
+  check('원금 500 상환 → 소지금 100 · 빚 29500 · 이자 192', () => {
+    const s = turn(Q, sun0, { arm: ['pay_principal'] }).state;
+    const got = pick(Q, s, ['credits', 'debt', 'interest']);
+    return [J(got) === J({ credits: 100, debt: 29500, interest: 192 }), J(got)];
+  });
+  check('개량 — 일요일 배양조 1단계 → 소지금 0 · 생산 배율 0.82 → 0.943 / 월요일엔 막힘', () => {
+    const base = withVars(sun0, { credits: 600, condition: 70, satiety: 70 });
+    const r = party.applyUpgrade(Q, base, 'upg_tank');
+    const s = r.ok ? withVars(base, r.changes) : base;
+    const pm = look(Q, s, 'pm');
+    const mon = party.applyUpgrade(Q, fresh(Q, { credits: 600 }), 'upg_tank');
+    return [r.ok && s.vars.credits === 0 && s.vars.upg_tank === 1 && Math.abs(pm - 0.943) < 1e-9 && !mon.ok,
+      J({ ok: r.ok, changes: r.changes, pm, mon: mon.reason || mon.ok })];
+  });
+  check('식단 칸 — 단백 고르기 · 비우면 기본 (검토 초점 5)', () => {
+    const a = party.applyPartyPick(Q, fresh(Q), 'diet', '단백');
+    const s = withVars(fresh(Q), a.changes || {});
+    const b = party.applyPartyPick(Q, s, 'diet', '기본');
+    const s2 = withVars(s, b.changes || {});
+    return [a.ok && s.vars.diet === '단백' && b.ok && s2.vars.diet === '기본', J({ a, b })];
+  });
+  check('대장 템플릿 셋(창고·장부·통신판매) 렌더 — 미치환 0', () => {
+    const tabs = (Q.party?.tabs || []).filter((t) => t.template);
+    const left = tabs.flatMap((t) => (String(renderPanelTemplate(Q, sun0, t.template)).match(/\{[a-z_]+\}/g) || []).map((m) => `${t.id}:${m}`));
+    return [tabs.length === 3 && left.length === 0, left.join(' ') || `${tabs.length}장`];
+  });
+  // 템플릿 자리표시자는 식 값 그대로다(변수 format은 자동 상태창 그룹에서만 붙는다) — 단위는 템플릿에 직접 쓴다
+  check('대장 템플릿에 단위가 붙는다 (1주차 · 600cr · 12kg · 15°C)', () => {
+    const text = (id) => String(renderPanelTemplate(Q, fresh(Q), Q.party.tabs.find((t) => t.id === id).template)).replace(/<[^>]+>/g, ' ');
+    const ledger = text('ledger'), store = text('store');
+    const need = [[ledger, '1주차'], [ledger, '소지금 600cr'], [ledger, '빚 30000cr'], [store, '연료 12kg'], [store, '탱크 15°C']];
+    const miss = need.filter(([t, w]) => !t.includes(w)).map(([, w]) => w);
+    return [miss.length === 0, miss.length ? '없음: ' + miss.join(', ') : '다 있음'];
   });
 }
 

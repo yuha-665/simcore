@@ -7,7 +7,7 @@ const { exposedDefs, SKIP_DAY, SKIP_MIN } = require('./time');
 const { scenarioConfig, currentActIndex } = require('./scenario');
 const { fightChipHtml } = require('./fight'); // 전투 안무 칩 (v1.6.0) — 교전 중일 때만 그려진다
 const { secretChipHtml } = require('./secret'); // 비밀 자물쇠 칩 (v1.10.0) — 반전은 아예 안 그린다
-const { chatSafeTemplate } = require('./validate'); // 리수 채팅 마크다운이 템플릿 HTML을 안 끊게 (v1.21.3)
+const { chatSafeTemplate, maskCbs } = require('./validate'); // 리수 채팅 마크다운이 템플릿 HTML을 안 끊게 (v1.21.3) · CSS 속 CBS 감추기 (v1.27.3)
 
 // 내장 테마 — .sim-status 하위 오버라이드
 const THEMES = {
@@ -630,9 +630,12 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
  * 커스텀 CSS를 .sim-status 하위로 강제 스코핑.
  * 주석 제거 후 중괄호 단위로 파싱 — @keyframes 내부(from/to/%)는 스코핑하지 않고,
  * @media/@supports/@container는 통과시키되 내부 셀렉터는 스코핑한다.
+ * CSS 속 CBS({{raw::질감}} · {{#when}}…{{/when}})는 감춘 채 읽고 그대로 돌려놓는다 (v1.27.3 — validate.maskCbs).
+ * 전엔 {{를 블록으로 읽어 `url({{raw::질감}})`이 망가졌다 → 제작자가 질감을 base64로 박아 상태창마다 CSS가 수십 KB였다.
  */
 function scopeCss(css, prefix = '.sim-status') {
-  css = String(css).replace(/\/\*[\s\S]*?\*\//g, ''); // 주석 제거
+  const cbs = maskCbs(String(css).replace(/\/\*[\s\S]*?\*\//g, '')); // 주석 제거 → CBS 감추기
+  css = cbs.text;
   const scopeSel = (sel) => sel.split(',').map((s) => {
     s = s.trim();
     if (!s) return s;
@@ -651,8 +654,11 @@ function scopeCss(css, prefix = '.sim-status') {
   for (let i = 0; i < css.length; i++) {
     const c = css[i];
     if (c === '{') {
-      const head = buf.trim();
+      // 규칙을 감싼 CBS({{#when::…}}·{{/when}})는 선택자가 아니다 — 떼어 앞에 두고 접두는 그 뒤에만 (v1.27.3).
+      // 안 떼면 '.sim-status {{#when}} .a'가 되어, 리수가 CBS를 지운 자리에 '.sim-status '만 남아 다음 규칙 머리에 붙는다
+      const [lead, head] = cbs.splitLead(buf.trim());
       buf = '';
+      if (lead) out += lead + ' ';
       if (head.startsWith('@')) {
         const isKf = /^@(-webkit-)?keyframes/i.test(head);
         stack.push(isKf ? 'kf' : 'wrap');
@@ -676,7 +682,7 @@ function scopeCss(css, prefix = '.sim-status') {
     }
   }
   out += buf.trim();
-  return out;
+  return cbs.restore(out);
 }
 
 /**

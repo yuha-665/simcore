@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.27.2
-//@display-name SimCore (시뮬 엔진) v1.27.2 🎨 번호 붙은 그림은 번호 없이 — 고르는 건 리수
+//@version 1.27.3
+//@display-name SimCore (시뮬 엔진) v1.27.3 🎨 CSS 질감은 카드 에셋 주소로 (base64 대신)
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -13,16 +13,15 @@
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
 //
-// ── v1.27.2 ───────────────────────────────────────────────
-// 🎨 번호 붙은 그림은 번호 없이 — 고르는 건 리수 (유저 2026-12-21: "에셋이 화남1·2·3, 기쁨1·2처럼 있으면 감정별 개수가 달라도 랜덤으로" ·
-//   리수는 같은 이름 에셋이면 그중 하나를 고른다는데 PC엔 같은 이름 파일을 못 둬서 번호를 붙이고, 그걸 리수에서 하나하나 지우는 건 비효율).
-// - 리수(리수바드 1.1.4 소스 실측)는 정확히 같은 이름이 없으면 비슷한 이름을 찾는데, 똑같이 가까운 이름을 전부 모아 '캐릭터 + 메시지 위치'로
-//   고정된 난수로 하나를 고른다 — 'azki.nude.happy'로 부르면 .1·.2·.3이 다 후보다(리수 함수를 번들에서 꺼내 돌려 확인). 번호를 안 지워도 된다.
-// - 심코어는 고르지 않고 그 이름을 "있다"고만 친다: 실존 대조 Set에 번호 뗀 이름을 더한다(코어 assets.assetNameSet — 런타임과 편집기
-//   커버리지가 같은 함수, 전엔 둘이 확장자 규약을 따로 들고 있었다). 전엔 번호 붙은 그림만 있는 카드에서 대조가 이름을 못 찾아 이미지가 통째로 빠졌다.
-// - 편집기: 🔍 자동 감지가 끝 번호를 칸으로 만들지 않는다(AI가 없는 번호를 부르던 자리) · 에셋 목록 아래 번호 무리 요약(이름 몇 개에 몇 장) ·
-//   조용히 안 나오는 그림 ⚠ 두 가지 — 자릿수가 섞인 번호(1~9 옆의 10은 리수가 안 고른다, 01·02로 맞추면 99장까지) · 번호 없는 같은 이름(그게 먼저 잡힌다).
-// - 기능 지도 에셋 팩 줄에 번호 규약 한 줄(편집기 어시스턴트용). 옛 리수(포켓리스 1.8.1)는 비슷한 이름 중 첫 장만 고른다 — 무작위 여부는 리수 판 몫.
+// ── v1.27.3 ───────────────────────────────────────────────
+// 🎨 상태창 CSS에 {{raw::}} — 질감은 카드 에셋 주소로 (커뮤니티 제보 2026-12-21: 상태창마다 기본·템플릿 CSS가 다시 들어가는데 질감 그림을 넣으면
+//   CSS가 수십 KB라 쌓일수록 무겁다). 뿌리 하나가 우리 쪽이었다 — scopeCss가 `url({{raw::질감}})`의 {{를 블록으로 읽어 CSS를 망가뜨려서
+//   제작자는 그림을 base64로 박을 수밖에 없었다. 리수는 display 뒤에 {{raw::}}를 에셋 주소로 풀고 <style> 안 나머지 CBS도 CSS 해석 전에 푼다.
+// - validate.maskCbs — CSS 속 CBS를 괄호 없는 자리표로 감춰 읽고 그대로 돌려놓는다(중첩 짝 세기, 안 닫힌 {{는 손 안 댐). scopeCss와
+//   검증기 cssChatProblems가 같이 쓴다(전엔 {{raw::}}를 "중첩 CSS"로, {{user}}를 "{user} 자리표시자"로 오진했다).
+// - 규칙을 감싼 CBS({{#when}}…{{/when}})는 선택자에서 떼어 앞에 둔다 — 범위 접두가 CBS 앞에 끼면 리수가 CBS를 지운 자리에 접두만 남아 다음 규칙이 깨진다.
+// - 편집기 미리보기·게임 패널은 리수를 안 거쳐 {{raw::}} 주소가 안 풀린다(그 그림만 빠진다) — 다음 판 후보.
+// - 같은 제보의 나머지(CSS를 메시지마다 넣지 말고 한 벌만 · 최근 N개만 펼치기)는 권한 단계 정책을 정한 뒤에.
 
 
 const SimCore = (() => {
@@ -3937,11 +3936,51 @@ function chatMarkdownLines(rawHtml) {
   return out;
 }
 
+/**
+ * CSS 속 CBS를 괄호 없는 자리표로 감춘다 (v1.27.3) — { text, restore(글), splitLead(머리) }.
+ * 리수는 <style> 안의 CBS를 CSS 해석 **전에** 푼다({{raw::이름}}은 display 직후 에셋 주소로, 나머지는 decodeStyleContent의 CBS 해석이).
+ * 그러니 CBS는 CSS 문법이 아니라 글자 덩어리다 — 중괄호로 CSS를 읽는 우리 도구(scopeCss·cssChatProblems)가 {{를 블록으로 읽으면
+ * CSS가 망가지거나 오진한다 (커뮤니티 제보 2026-12-21: 질감을 `url({{raw::질감}})`으로 못 걸어 base64로 박다 보니 상태창마다 CSS가 수십 KB).
+ * 평범한 CSS엔 {{가 없다(블록이 선택자 없이 바로 열리지 않는다). 중첩({{#when::{{getvar::x}}::is::1}})은 짝을 세어 한 덩어리로,
+ * 안 닫힌 {{는 그 뒤를 손대지 않는다(예전처럼 CSS 읽기가 본다).
+ * splitLead — 규칙 머리 앞에 붙은 CBS({{#when}}·{{/when}})를 선택자와 떼어 준다: 선택자가 아니라 규칙을 감싼 것이다.
+ */
+const CBS_MARK_RE = /\uE000(\d+)\uE001/g;
+function maskCbs(css) {
+  const s = String(css ?? '');
+  const saved = [];
+  let text = '';
+  let i = 0;
+  while (i < s.length) {
+    if (s.startsWith('{{', i)) {
+      let depth = 0, j = i;
+      while (j < s.length) {
+        if (s.startsWith('{{', j)) { depth++; j += 2; }
+        else if (s.startsWith('}}', j)) { depth--; j += 2; if (depth === 0) break; }
+        else j++;
+      }
+      if (depth !== 0) { text += s.slice(i); break; }
+      saved.push(s.slice(i, j));
+      text += `\uE000${saved.length - 1}\uE001`;
+      i = j;
+      continue;
+    }
+    text += s[i++];
+  }
+  const restore = (t) => String(t).replace(CBS_MARK_RE, (_, n) => saved[Number(n)] ?? '');
+  const splitLead = (head) => {
+    const m = /^(?:\s*\uE000\d+\uE001)+/.exec(head);
+    return m ? [m[0].trim(), head.slice(m[0].length).trim()] : ['', head];
+  };
+  return { text, restore, splitLead };
+}
+
 /** 상태창 CSS에서 리수 채팅이 걸리는 것 — kill = <style> 블록 통째로 버림, dead = 안쪽 규칙이 채팅에서 안 먹음 */
 function cssChatProblems(css) {
   const kill = [], dead = [];
   const PH = /\{\s*([A-Za-z_][\w.]*(?:\s*[-+*/%]\s*[\w.]+)*)\s*\}/g; // CSS엔 값이 안 들어간다 — {uid}만 렌더러가 메시지 번호로 바꾼다
-  const src = String(css).replace(/\/\*[\s\S]*?\*\//g, '');
+  // CBS({{raw::질감}}·{{user}}·{{#when}})는 리수가 CSS 해석 전에 푼다 — 감추고 본다 (v1.27.3, 전엔 {{를 중첩 CSS로 오진했다)
+  const src = maskCbs(String(css).replace(/\/\*[\s\S]*?\*\//g, '')).text;
   const ph = [...new Set([...src.matchAll(PH)].map((m) => m[1]).filter((n) => n !== 'uid'))];
   if (ph.length) kill.push(`{${ph.slice(0, 3).join('}·{')}} 자리표시자 (CSS엔 값이 안 들어갑니다 — {uid}만 됩니다)`);
   if (/#\{\s*uid\s*\}/.test(src)) kill.push('#{uid} (메시지 번호는 숫자라 #7 같은 id 선택자가 됩니다 — id="tab-{uid}"처럼 앞에 글자를)');
@@ -3997,7 +4036,7 @@ validateSchema.SHEET = { ID_RE: sheetMod.SHEET_ID_RE, SLOT_ID_RE: sheetMod.SLOT_
 // 같은 이유로 편집기 🎨 적용 경로가 쓰는 것도 매단다 (v1.21.3)
 validateSchema.dropBlankLines = dropBlankLines;
 validateSchema.cssChatProblems = cssChatProblems;
-module.exports = { validateSchema, varFreeWork, KNOWN_KEYS, activeSections, chatSafeTemplate, chatMarkdownLines, cssChatProblems, fixedIdRefs, dropBlankLines };
+module.exports = { validateSchema, varFreeWork, KNOWN_KEYS, activeSections, chatSafeTemplate, chatMarkdownLines, cssChatProblems, fixedIdRefs, dropBlankLines, maskCbs };
 
 });
 
@@ -14198,7 +14237,7 @@ const { exposedDefs, SKIP_DAY, SKIP_MIN } = require('./time');
 const { scenarioConfig, currentActIndex } = require('./scenario');
 const { fightChipHtml } = require('./fight'); // 전투 안무 칩 (v1.6.0) — 교전 중일 때만 그려진다
 const { secretChipHtml } = require('./secret'); // 비밀 자물쇠 칩 (v1.10.0) — 반전은 아예 안 그린다
-const { chatSafeTemplate } = require('./validate'); // 리수 채팅 마크다운이 템플릿 HTML을 안 끊게 (v1.21.3)
+const { chatSafeTemplate, maskCbs } = require('./validate'); // 리수 채팅 마크다운이 템플릿 HTML을 안 끊게 (v1.21.3) · CSS 속 CBS 감추기 (v1.27.3)
 
 // 내장 테마 — .sim-status 하위 오버라이드
 const THEMES = {
@@ -14821,9 +14860,12 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
  * 커스텀 CSS를 .sim-status 하위로 강제 스코핑.
  * 주석 제거 후 중괄호 단위로 파싱 — @keyframes 내부(from/to/%)는 스코핑하지 않고,
  * @media/@supports/@container는 통과시키되 내부 셀렉터는 스코핑한다.
+ * CSS 속 CBS({{raw::질감}} · {{#when}}…{{/when}})는 감춘 채 읽고 그대로 돌려놓는다 (v1.27.3 — validate.maskCbs).
+ * 전엔 {{를 블록으로 읽어 `url({{raw::질감}})`이 망가졌다 → 제작자가 질감을 base64로 박아 상태창마다 CSS가 수십 KB였다.
  */
 function scopeCss(css, prefix = '.sim-status') {
-  css = String(css).replace(/\/\*[\s\S]*?\*\//g, ''); // 주석 제거
+  const cbs = maskCbs(String(css).replace(/\/\*[\s\S]*?\*\//g, '')); // 주석 제거 → CBS 감추기
+  css = cbs.text;
   const scopeSel = (sel) => sel.split(',').map((s) => {
     s = s.trim();
     if (!s) return s;
@@ -14842,8 +14884,11 @@ function scopeCss(css, prefix = '.sim-status') {
   for (let i = 0; i < css.length; i++) {
     const c = css[i];
     if (c === '{') {
-      const head = buf.trim();
+      // 규칙을 감싼 CBS({{#when::…}}·{{/when}})는 선택자가 아니다 — 떼어 앞에 두고 접두는 그 뒤에만 (v1.27.3).
+      // 안 떼면 '.sim-status {{#when}} .a'가 되어, 리수가 CBS를 지운 자리에 '.sim-status '만 남아 다음 규칙 머리에 붙는다
+      const [lead, head] = cbs.splitLead(buf.trim());
       buf = '';
+      if (lead) out += lead + ' ';
       if (head.startsWith('@')) {
         const isKf = /^@(-webkit-)?keyframes/i.test(head);
         stack.push(isKf ? 'kf' : 'wrap');
@@ -14867,7 +14912,7 @@ function scopeCss(css, prefix = '.sim-status') {
     }
   }
   out += buf.trim();
-  return out;
+  return cbs.restore(out);
 }
 
 /**
@@ -40227,6 +40272,17 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
 });
 
+
+// ── v1.27.2 ───────────────────────────────────────────────
+// 🎨 번호 붙은 그림은 번호 없이 — 고르는 건 리수 (유저 2026-12-21: "에셋이 화남1·2·3, 기쁨1·2처럼 있으면 감정별 개수가 달라도 랜덤으로" ·
+//   리수는 같은 이름 에셋이면 그중 하나를 고른다는데 PC엔 같은 이름 파일을 못 둬서 번호를 붙이고, 그걸 리수에서 하나하나 지우는 건 비효율).
+// - 리수(리수바드 1.1.4 소스 실측)는 정확히 같은 이름이 없으면 비슷한 이름을 찾는데, 똑같이 가까운 이름을 전부 모아 '캐릭터 + 메시지 위치'로
+//   고정된 난수로 하나를 고른다 — 'azki.nude.happy'로 부르면 .1·.2·.3이 다 후보다(리수 함수를 번들에서 꺼내 돌려 확인). 번호를 안 지워도 된다.
+// - 심코어는 고르지 않고 그 이름을 "있다"고만 친다: 실존 대조 Set에 번호 뗀 이름을 더한다(코어 assets.assetNameSet — 런타임과 편집기
+//   커버리지가 같은 함수, 전엔 둘이 확장자 규약을 따로 들고 있었다). 전엔 번호 붙은 그림만 있는 카드에서 대조가 이름을 못 찾아 이미지가 통째로 빠졌다.
+// - 편집기: 🔍 자동 감지가 끝 번호를 칸으로 만들지 않는다(AI가 없는 번호를 부르던 자리) · 에셋 목록 아래 번호 무리 요약(이름 몇 개에 몇 장) ·
+//   조용히 안 나오는 그림 ⚠ 두 가지 — 자릿수가 섞인 번호(1~9 옆의 10은 리수가 안 고른다, 01·02로 맞추면 99장까지) · 번호 없는 같은 이름(그게 먼저 잡힌다).
+// - 기능 지도 에셋 팩 줄에 번호 규약 한 줄(편집기 어시스턴트용). 옛 리수(포켓리스 1.8.1)는 비슷한 이름 중 첫 장만 고른다 — 무작위 여부는 리수 판 몫.
 
 // ── v1.27.1 ───────────────────────────────────────────────
 // 🔀 프로필 — 새 채팅의 판은 따로 고르고, 빈 판에서 새 프로필을 만든다 (커뮤니티 댓글 2026-11-29 "새 채팅을 파도 이전 프로필이 따라온다 ·

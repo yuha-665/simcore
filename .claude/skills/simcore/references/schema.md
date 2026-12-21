@@ -392,7 +392,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 | `collapsible` | false면 바깥 `<details>` 없이 펼쳐진 채 |
 | `changeLog` | 변화 로그 표시 (v0.72): `open`(펼침) \| `collapsed`(기본, 접힘) \| `off`(숨김). 다른 값은 오류 |
 | `highlights` | 하이라이트 카드 (v0.86.4): 기본 켜짐, `'off'`로만 끈다. 이번 턴의 체감 나는 변화(판정 성패·돈·소지품·enum 전환)를 접힌 상자 **바깥** 맨 위에 게임 알림처럼 세운다. bool 변수·onTurn 틱·시간 소비는 안 세운다 |
-| `customCSS` | 자동으로 `.sim-status` 하위로 스코핑됨 |
+| `customCSS` | 자동으로 `.sim-status` 하위로 스코핑됨. **CSS 속 CBS는 그대로 넘긴다** (v1.27.3, 템플릿 `<style>`도 같다) — 질감은 base64로 박지 말고 카드 추가 에셋에 올려 `url({{raw::이름}})`로 건다(리수가 display 뒤에 에셋 주소로 푼다, 메시지마다 수십 KB → 수십 바이트). `{{#when}}…{{/when}}`으로 규칙을 감싸도 된다. 편집기 미리보기·게임 패널은 리수가 아니라 이 주소가 안 풀린다(그림만 빠짐) |
 | `groups[]` | `{ label, visibility: show\|collapsed\|hidden, showWhen, tab, items[] }` |
 | `groups[].tab` | (v1.12.1) 묶을 장 이름 — `tabs`·`accordion`·`popover`에서 같은 이름의 그룹이 **한 장 안에 제 이름표를 달고 쌓인다**. 장 순서 = 그 이름이 처음 나온 자리, tab 없는 그룹은 예전처럼 한 장. `stack`은 무시(경고), 빈 글자는 오류. 고른 탭 색은 봇 CSS의 `--sim-tab-on-bg`·`--sim-tab-on-line`으로 (조퇴악녀 "현황 \| 빙의자"가 본보기) |
 | `groups[].items[]` | `{ var, label, bar: {max}, color, showWhen }` — bar.max·color는 수식 가능 (rand 불가) |

@@ -2213,11 +2213,51 @@ function chatMarkdownLines(rawHtml) {
   return out;
 }
 
+/**
+ * CSS 속 CBS를 괄호 없는 자리표로 감춘다 (v1.27.3) — { text, restore(글), splitLead(머리) }.
+ * 리수는 <style> 안의 CBS를 CSS 해석 **전에** 푼다({{raw::이름}}은 display 직후 에셋 주소로, 나머지는 decodeStyleContent의 CBS 해석이).
+ * 그러니 CBS는 CSS 문법이 아니라 글자 덩어리다 — 중괄호로 CSS를 읽는 우리 도구(scopeCss·cssChatProblems)가 {{를 블록으로 읽으면
+ * CSS가 망가지거나 오진한다 (커뮤니티 제보 2026-12-21: 질감을 `url({{raw::질감}})`으로 못 걸어 base64로 박다 보니 상태창마다 CSS가 수십 KB).
+ * 평범한 CSS엔 {{가 없다(블록이 선택자 없이 바로 열리지 않는다). 중첩({{#when::{{getvar::x}}::is::1}})은 짝을 세어 한 덩어리로,
+ * 안 닫힌 {{는 그 뒤를 손대지 않는다(예전처럼 CSS 읽기가 본다).
+ * splitLead — 규칙 머리 앞에 붙은 CBS({{#when}}·{{/when}})를 선택자와 떼어 준다: 선택자가 아니라 규칙을 감싼 것이다.
+ */
+const CBS_MARK_RE = /\uE000(\d+)\uE001/g;
+function maskCbs(css) {
+  const s = String(css ?? '');
+  const saved = [];
+  let text = '';
+  let i = 0;
+  while (i < s.length) {
+    if (s.startsWith('{{', i)) {
+      let depth = 0, j = i;
+      while (j < s.length) {
+        if (s.startsWith('{{', j)) { depth++; j += 2; }
+        else if (s.startsWith('}}', j)) { depth--; j += 2; if (depth === 0) break; }
+        else j++;
+      }
+      if (depth !== 0) { text += s.slice(i); break; }
+      saved.push(s.slice(i, j));
+      text += `\uE000${saved.length - 1}\uE001`;
+      i = j;
+      continue;
+    }
+    text += s[i++];
+  }
+  const restore = (t) => String(t).replace(CBS_MARK_RE, (_, n) => saved[Number(n)] ?? '');
+  const splitLead = (head) => {
+    const m = /^(?:\s*\uE000\d+\uE001)+/.exec(head);
+    return m ? [m[0].trim(), head.slice(m[0].length).trim()] : ['', head];
+  };
+  return { text, restore, splitLead };
+}
+
 /** 상태창 CSS에서 리수 채팅이 걸리는 것 — kill = <style> 블록 통째로 버림, dead = 안쪽 규칙이 채팅에서 안 먹음 */
 function cssChatProblems(css) {
   const kill = [], dead = [];
   const PH = /\{\s*([A-Za-z_][\w.]*(?:\s*[-+*/%]\s*[\w.]+)*)\s*\}/g; // CSS엔 값이 안 들어간다 — {uid}만 렌더러가 메시지 번호로 바꾼다
-  const src = String(css).replace(/\/\*[\s\S]*?\*\//g, '');
+  // CBS({{raw::질감}}·{{user}}·{{#when}})는 리수가 CSS 해석 전에 푼다 — 감추고 본다 (v1.27.3, 전엔 {{를 중첩 CSS로 오진했다)
+  const src = maskCbs(String(css).replace(/\/\*[\s\S]*?\*\//g, '')).text;
   const ph = [...new Set([...src.matchAll(PH)].map((m) => m[1]).filter((n) => n !== 'uid'))];
   if (ph.length) kill.push(`{${ph.slice(0, 3).join('}·{')}} 자리표시자 (CSS엔 값이 안 들어갑니다 — {uid}만 됩니다)`);
   if (/#\{\s*uid\s*\}/.test(src)) kill.push('#{uid} (메시지 번호는 숫자라 #7 같은 id 선택자가 됩니다 — id="tab-{uid}"처럼 앞에 글자를)');
@@ -2273,4 +2313,4 @@ validateSchema.SHEET = { ID_RE: sheetMod.SHEET_ID_RE, SLOT_ID_RE: sheetMod.SLOT_
 // 같은 이유로 편집기 🎨 적용 경로가 쓰는 것도 매단다 (v1.21.3)
 validateSchema.dropBlankLines = dropBlankLines;
 validateSchema.cssChatProblems = cssChatProblems;
-module.exports = { validateSchema, varFreeWork, KNOWN_KEYS, activeSections, chatSafeTemplate, chatMarkdownLines, cssChatProblems, fixedIdRefs, dropBlankLines };
+module.exports = { validateSchema, varFreeWork, KNOWN_KEYS, activeSections, chatSafeTemplate, chatMarkdownLines, cssChatProblems, fixedIdRefs, dropBlankLines, maskCbs };

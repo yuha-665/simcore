@@ -150,6 +150,43 @@ console.log('── ⑦ 편집기 — AI 결과를 넣을 때 · 규격서');
   ck('버전 1.21.3 이상 + 체인지로그', /\/\/@version 1\.(2[1-9]\.([3-9]|\d\d)|2[2-9]\.\d+|[3-9]\d\.\d+)/.test(src) && src.includes('// ── v1.21.3 ──'), '');
 }
 
+console.log('── ⑧ CSS 속 CBS — 질감은 카드 에셋 주소로 (v1.27.3)');
+// 커뮤니티 제보(2026-12-21): 질감 그림을 템플릿에 넣으면 CSS가 수십 KB가 되어 상태창이 쌓일수록 무겁다. 뿌리 하나는 우리 쪽이었다 —
+// scopeCss가 `url({{raw::질감}})`의 {{를 블록으로 읽어 CSS를 망가뜨려서, 제작자는 그림을 base64로 박을 수밖에 없었다.
+// 리수는 display 뒤에 {{raw::}}를 에셋 주소로 풀고, <style> 안의 나머지 CBS도 CSS 해석 전에 푼다 — 우리는 그대로 넘기기만 하면 된다.
+{
+  const { scopeCss } = SimCore.require('render');
+  const sc = (css) => { try { return scopeCss(css); } catch (e) { return 'THROW ' + e.message; } };
+  ck('★ 값 속 {{raw::}}는 그대로 — 선택자만 범위 접두', sc('.paper{background:url({{raw::paper_tex}}) repeat}')
+    === '.sim-status .paper{background:url({{raw::paper_tex}}) repeat}', sc('.paper{background:url({{raw::paper_tex}}) repeat}'));
+  ck('중첩 CBS도 한 덩어리 ({{raw::{{getvar::skin}}_tex}})', sc('.a{background:url({{raw::{{getvar::skin}}_tex}})}')
+    === '.sim-status .a{background:url({{raw::{{getvar::skin}}_tex}})}', sc('.a{background:url({{raw::{{getvar::skin}}_tex}})}'));
+  const cond = sc('{{#when::{{getvar::dark}}::is::1}}.a{color:#fff}{{/when}}.b{color:red}');
+  ck('★ 규칙을 감싼 CBS — 접두는 CBS 뒤의 선택자에만 (CBS가 지워져도 CSS가 성하게)',
+    cond.startsWith('{{#when::{{getvar::dark}}::is::1}}') && cond.includes(' .sim-status .a{color:#fff}')
+    && cond.includes('{{/when}} .sim-status .b{color:red}') && !cond.includes('.sim-status {{'), cond);
+  ck('값 속 CBS의 쉼표·세미콜론은 CBS 안 것 ({{random::a,b}})', sc('.a::after{content:"{{random::a,b}}"}')
+    === '.sim-status .a::after{content:"{{random::a,b}}"}', sc('.a::after{content:"{{random::a,b}}"}'));
+  ck('안 닫힌 {{ — 던지지 않는다', !sc('.a{b:{{x}').startsWith('THROW'), sc('.a{b:{{x}'));
+  ck('CBS 없는 CSS는 전과 같다', sc('@media (max-width:400px){.a{color:red}}.b{color:blue}')
+    === '@media (max-width:400px){.sim-status .a{color:red}}.sim-status .b{color:blue}', sc('@media (max-width:400px){.a{color:red}}.b{color:blue}'));
+
+  const kill = (css) => V.cssChatProblems(css).kill;
+  ck('★ 검증기: {{raw::}}를 중첩 CSS로 오진하지 않는다', kill('.paper{background:url({{raw::paper_tex}}) repeat}').length === 0,
+    JSON.stringify(kill('.paper{background:url({{raw::paper_tex}}) repeat}')));
+  ck('검증기: {{user}} · 규칙을 감싼 {{#when}}도 문제없음', kill('.a::after{content:"{{user}}"}').length === 0
+    && kill('{{#when::{{getvar::dark}}::is::1}}.a{color:#fff}{{/when}}').length === 0,
+    JSON.stringify([kill('.a::after{content:"{{user}}"}'), kill('{{#when::{{getvar::dark}}::is::1}}.a{color:#fff}{{/when}}')]));
+  ck('검증기: 홑 중괄호 자리표시자는 여전히 잡는다 ({hp})', kill('.f{width:{hp}%}').length > 0, '');
+
+  const tex = mk('<style>.paper{background:url({{raw::paper_tex}}) repeat}</style><div class="paper">{hp}</div>');
+  const pc = statusCssParts(tex, '3');
+  ck('★ 템플릿 경로: 제작자 CSS에 {{raw::}}가 그대로 실린다', pc.custom.includes('.sim-status .paper{background:url({{raw::paper_tex}}) repeat}'), pc.custom);
+  const out = draw(tex, '3');
+  ck('상태창 출력의 제작자 <style>에 성한 규칙 그대로 (리수가 {{raw::}}를 에셋 주소로 푼다)',
+    /<style>[^<]*\.sim-status \.paper\{background:url\(\{\{raw::paper_tex\}\}\) repeat\}[^<]*<\/style>/.test(out), out.slice(-300));
+}
+
 let p = 0, f = 0;
 for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
 console.log(`\n[test-chathtml] ${p}/${p + f} 통과`);

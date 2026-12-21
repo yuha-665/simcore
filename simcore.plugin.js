@@ -30622,7 +30622,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         } }, '주간 일정 만들기'));
         return card;
       }
-      if (!S.days || typeof S.days !== 'object' || Array.isArray(S.days)) S.days = {};
+      // 그리기는 스키마를 안 고친다 — days가 없거나 모양이 틀려도 읽을 땐 빈 칸으로 보고, 칸을 고를 때 만든다
+      const isObjS = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+      const D = isObjS(S.days) ? S.days : {};
+      const setDay = (d, x) => { if (!isObjS(S.days)) S.days = {}; if (x) S.days[d] = x; else delete S.days[d]; };
       const W = tcfg.weekdays;
       const si = W.indexOf(S.settleDay);
       const order = si < 0 ? [...W] : W.map((_, i) => W[(si + 1 + i) % W.length]); // 정산날 다음 날부터, 정산날 마지막
@@ -30631,7 +30634,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         sField('버튼 이름', bindInput(S.label, (x) => { S.label = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '이번 주 일정' })),
         sField('아이콘', bindInput(S.icon, (x) => { S.icon = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '📅' })),
         sField('정산날', bindSelect(S.settleDay ?? '', [['', '없음'], ...W.map((d) => [d, d])], (x) => {
-          if (x) { S.settleDay = x; delete S.days[x]; } else delete S.settleDay;
+          if (x) { S.settleDay = x; if (isObjS(S.days)) delete S.days[x]; } else delete S.settleDay;
           if (S.fastForward && Array.isArray(S.fastForward.days)) S.fastForward.days = S.fastForward.days.filter((d) => d !== x);
           rerender();
         }), '정산날엔 칸을 두지 않습니다 — 빨리 가기는 정산날까지 갑니다.')));
@@ -30641,8 +30644,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const dayGrid = h('div', { class: 'sce-calendar-field-grid' });
       for (const d of order) {
         if (d === S.settleDay) continue;
-        dayGrid.appendChild(sField(`${d} 칸`, bindSelect(S.days[d] ?? '', [['', '칸 없음'], ...enums.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])],
-          (x) => { if (x) S.days[d] = x; else delete S.days[d]; rerender(); })));
+        dayGrid.appendChild(sField(`${d} 칸`, bindSelect(D[d] ?? '', [['', '칸 없음'], ...enums.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])],
+          (x) => { setDay(d, x); rerender(); })));
       }
       body.appendChild(dayGrid);
       const F = S.fastForward && typeof S.fastForward === 'object' && !Array.isArray(S.fastForward) ? S.fastForward : null;
@@ -30655,11 +30658,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           rerender();
         }), hasDc ? '정산날까지 남은 날을 계획대로 하루씩 넘깁니다 (사건이 날 날엔 멈춤).'
           : '하루 닫기 액션(dayClose)이 있어야 합니다 — [액션] 탭에서 하루 닫기를 켜세요.')));
+      const FD = F && Array.isArray(F.days) ? F.days : [];
       if (F) {
-        if (!Array.isArray(F.days)) F.days = [];
         body.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-hint' }, '쓸 수 있는 요일:'),
-          ...order.filter((d) => d !== S.settleDay).map((d) => bindCheck(F.days.includes(d), (on) => {
-            F.days = on ? order.filter((x) => x === d || F.days.includes(x)) : F.days.filter((x) => x !== d);
+          ...order.filter((d) => d !== S.settleDay).map((d) => bindCheck(FD.includes(d), (on) => {
+            F.days = on ? order.filter((x) => x === d || FD.includes(x)) : FD.filter((x) => x !== d);
             rerender();
           }, d))));
         body.appendChild(h('div', { class: 'sce-calendar-field-grid' },
@@ -30668,6 +30671,18 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             '참이 되면 그날 아침에서 서고 빨리 가기가 풀립니다. 이미 참이면 걸 수 없습니다.'),
           sField('몰아 쓰기 지침 (guide)', bindInput(F.guide, (x) => { F.guide = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '지나간 날들을 짧게 몰아 쓰고 …' }),
             '정산날까지 간 턴에 실립니다 — 도중에 서면 "그날 아침 장면에서 멈춰라"가 대신 갑니다.')));
+      }
+      // 남은 칸 정리 — [시간] 탭에서 요일 이름을 바꾼 뒤 남은 옛 키, JSON·패치로 들어온 정산날 칸, 빨리 가기 요일의 옛 이름.
+      // 위 칸들은 지금 요일만 그려서 이것들은 검증 오류가 계속 나는데도 카드로 못 지웠다 — 여기서 하나씩 뺀다
+      const why = (k) => (k === S.settleDay ? '정산날' : '요일 이름에 없음');
+      const staleDays = Object.keys(D).filter((k) => !W.includes(k) || k === S.settleDay);
+      const staleFf = FD.filter((d) => !W.includes(d) || d === S.settleDay);
+      if (staleDays.length || staleFf.length) {
+        body.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-hint' }, '정리할 칸:'),
+          ...staleDays.map((k) => h('button', { type: 'button', class: 'sce-btn sce-sched-stale', title: `요일 칸 '${k}' 지우기`,
+            onclick: () => { if (isObjS(S.days)) delete S.days[k]; rerender(); } }, `✕ ${k} 칸 (${why(k)})`)),
+          ...staleFf.map((d) => h('button', { type: 'button', class: 'sce-btn sce-sched-stale', title: `빨리 가기 요일에서 '${d}' 빼기`,
+            onclick: () => { if (F && Array.isArray(F.days)) F.days = F.days.filter((x) => x !== d); rerender(); } }, `✕ 빨리 가기 ${d} (${why(d)})`))));
       }
       body.appendChild(h('div', { class: 'sce-calendar-danger' },
         h('span', {}, '주간 일정을 작업본에서 제거합니다.'),
@@ -48543,6 +48558,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (!session || !schema) return;
     if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
     const armedNow = !!session.current.meta?.ff;
+    // 이미 걸렸는데 [건너뛰기]가 또 오면(저장을 기다리는 동안 남은 상자를 한 번 더 누름) 풀지 않고 상자만 닫는다
+    if (armedNow && step === 'go') { scheduleView.confirm = false; renderGamePanel(); return; }
     if (!armedNow && step !== 'go') { scheduleView.confirm = true; gameNotice = null; renderGamePanel(); return; }
     const r = engine.armFastForward(schema, session.current, !armedNow);
     scheduleView.confirm = false;

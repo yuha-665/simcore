@@ -731,6 +731,12 @@ if (sch && typeof engine.armFastForward === 'function') {
       const sat = mount('2026-05-23 10:00');
       const fb = button(sat.api.root, '빨리 가기');
       ck('⑥ 패널: 토요일엔 빨리 가기 버튼이 잠기고 사유가 보인다', fb && fb.disabled && sat.api.root.textContent.includes('빨리 가기를 쓸 수 없어요'), sat.api.root.textContent);
+      // [건너뛰기]를 빠르게 두 번 — 저장을 기다리는 동안 남은 상자의 두 번째 클릭이 풀기로 읽히면 안 된다 (유저 요청으로 고침)
+      const dbl = mount(null);
+      await button(dbl.api.root, '빨리 가기').click();
+      const go = button(dbl.api.root, '건너뛰기');
+      await Promise.all([go.click(), go.click()]);
+      ck('⑥ 패널: [건너뛰기] 두 번 → 걸린 채 (두 번째는 아무것도 안 한다)', !!dbl.session.current.meta.ff, dbl.api.notice());
     });
   }
 }
@@ -821,6 +827,22 @@ if (sch) {
     const make = findAll(n.c, (e) => e.tagName === 'BUTTON' && e.textContent === '주간 일정 만들기')[0];
     if (make) make.onclick({ preventDefault() {} });
     ck('⑦ [주간 일정 만들기] → 정산날 = 마지막 요일, 칸 없음', J(n.ed.getSchema().schedule) === J({ days: {}, settleDay: '일' }), J(n.ed.getSchema().schedule));
+    // 남은 칸 정리 — 요일 이름을 바꾼 뒤 남은 옛 키·JSON으로 들어온 정산날 칸·빨리 가기 요일의 옛 이름을 카드에서 지운다 (유저 요청으로 고침)
+    const stale = clone(BOT);
+    stale.schedule = { days: { ...DAYS, Mon: 'job_mon', 일: 'job_sat' }, settleDay: '일', fastForward: { days: ['월', 'Tue', '일'] } };
+    const sc = openCalendar(stale);
+    const staleBtns = findAll(sc.c, (e) => e.tagName === 'BUTTON' && (e.className || '').includes('sce-sched-stale'));
+    ck('⑦ 남은 칸 넷이 카드에 보인다 (옛 키 Mon·정산날 칸 일·빨리 가기 Tue·일)', staleBtns.length === 4, staleBtns.map((b) => b.textContent).join(' / '));
+    for (const b of staleBtns) b.onclick({ preventDefault() {} });
+    const after = sc.ed.getSchema().schedule;
+    ck('⑦ 남은 칸 지우기 → 요일 칸·빨리 가기 요일에서 빠진다', !('Mon' in after.days) && !('일' in after.days) && J(after.fastForward.days) === J(['월']) && after.days.월 === 'job_mon',
+      J(after));
+    // 그리기만 해서는 스키마를 고치지 않는다 — days가 없으면 칸을 고를 때 생긴다
+    const bare = clone(BOT); bare.schedule = { settleDay: '일' };
+    const bc = openCalendar(bare);
+    ck('⑦ 카드를 그리기만 해서는 스키마가 안 바뀐다 (days 없음 그대로)', !('days' in bc.ed.getSchema().schedule), J(bc.ed.getSchema().schedule));
+    setSel(bc.c, '월 칸', 'job_mon');
+    ck('⑦ 칸을 고르면 그때 days가 생긴다', J(bc.ed.getSchema().schedule.days) === J({ 월: 'job_mon' }), J(bc.ed.getSchema().schedule));
   } catch (e) {
     ck('⑦ 편집기 카드가 예외 없이 돈다', false, e.stack || String(e));
   }

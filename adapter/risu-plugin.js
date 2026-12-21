@@ -7630,6 +7630,8 @@
     if (!session || !schema) return;
     if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
     const armedNow = !!session.current.meta?.ff;
+    // 이미 걸렸는데 [건너뛰기]가 또 오면(저장을 기다리는 동안 남은 상자를 한 번 더 누름) 풀지 않고 상자만 닫는다
+    if (armedNow && step === 'go') { scheduleView.confirm = false; renderGamePanel(); return; }
     if (!armedNow && step !== 'go') { scheduleView.confirm = true; gameNotice = null; renderGamePanel(); return; }
     const r = engine.armFastForward(schema, session.current, !armedNow);
     scheduleView.confirm = false;

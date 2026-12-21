@@ -1,14 +1,19 @@
 //@name simcore-vn-stage-test
 //@api 3.0
-//@version 0.3.0
-//@display-name VN 무대 시험 0.3 (SimCore 실험 — 확인 끝나면 지울 것)
-//@arg layout string frame=무대 위 + 대사창 아래(기본) / overlay=무대가 패널 전체, 아래쪽에 반투명 대사창
-//@arg stage_pct string 무대 높이 비율(%) — 비우면 60, 25~85. 대사창이 나머지
+//@version 0.4.0
+//@display-name VN 무대 시험 0.4 (SimCore 실험 — 확인 끝나면 지울 것)
+//@arg layout string frame=무대 위 + 대사창 아래(기본) / overlay=무대가 패널 전체, 아래쪽에 반투명 대사창 — 메시지 안 패널의 배치
+//@arg stage_pct string 메시지 안 패널의 무대 높이 비율(%) — 비우면 60, 25~85. 대사창이 나머지
+//@arg box_w string 전체화면 대화창 폭(px) — 비우면 960, 480~2000
+//@arg box_h string 전체화면 대화창 높이(칸 높이의 %) — 비우면 34, 15~70
+//@arg fig_pct string 전체화면 인물 높이(칸 높이의 %) — 비우면 100, 60~150. 100을 넘기면 아래가 잘리며 더 크게
 
-// 무엇을 보나 (docs/design-VN-무대.md · VN무대시험/README.md "0.3"):
+// 무엇을 보나 (docs/design-VN-무대.md · VN무대시험/README.md "0.4"):
 //   기본     — 메시지 안 VN 패널(무대 + 대사창, 대사창만 스크롤). 무대엔 인물 최대 2명(한 명이면 가운데, 둘이면 왼쪽·오른쪽).
 //   전체화면 — 무대 왼쪽 위 [⛶ 전체화면]을 누르면 마지막 VN 메시지의 패널을 채팅 칸(왼쪽 패널 오른쪽 ~ 입력창 위)에 고정한다.
-//              [▭ 최소화]를 누르면 원래 자리. 리수가 메시지를 다시 그려도(스트리밍) 풀리지 않게 display 훅 출력에도 고정 스타일을 싣는다.
+//              미연시 배치: 배경이 칸 전체, 인물은 칸 높이만큼, 반투명 대화창은 가운데에 적당한 폭으로(0.4, 유저 요청).
+//              [▼ 대화창 숨기기]로 대화창을 내려 배경·인물을 본다. [▭ 최소화]를 누르면 원래 자리.
+//              리수가 메시지를 다시 그려도(스트리밍) 풀리지 않게 display 훅 출력에도 고정 스타일·클래스를 싣는다.
 // 지시문: [vn:장면 이름|배경 에셋|인물1 에셋|인물2 에셋] — 뒤 칸은 비우거나 빼도 된다. 에셋 이름은 리수가 {{raw::}}로 실제 그림으로 바꾼다.
 // 이 파일은 버린다. 본 기능은 SimCore 안에 다시 짓는다(설계 ①).
 
@@ -22,19 +27,25 @@
   const END_SEL = '.x-risu-vnt-end, .vnt-end';
   const FRAME_SEL = '.x-risu-vnt-frame, .vnt-frame';
   const FS_SEL = '.x-risu-vnt-fs, .vnt-fs';
+  const BOXBTN_SEL = '.x-risu-vnt-boxbtn, .vnt-boxbtn';
   const LAYOUT_NAME = { frame: '대사창', overlay: '겹친 대사창' };
   const FS_LABEL = { off: '⛶ 전체화면', on: '▭ 최소화' };
+  const BOX_LABEL = { shown: '▼ 대화창 숨기기', hidden: '▲ 대화창 보이기' };
 
   const readArg = async (k) => { try { return String((await Risuai.getArgument(k)) ?? '').trim().toLowerCase(); } catch { return ''; } };
+  const readInt = async (k, lo, hi, dflt) => { const n = Number.parseInt(await readArg(k), 10); return Number.isFinite(n) && n >= lo && n <= hi ? n : dflt; };
   const argLayout = await readArg('layout');
   const LAYOUT = LAYOUT_NAME[argLayout] ? argLayout : 'frame';
-  const pct = Number.parseInt(await readArg('stage_pct'), 10);
-  const STAGE_PCT = Number.isFinite(pct) && pct >= 25 && pct <= 85 ? pct : 60;
+  const STAGE_PCT = await readInt('stage_pct', 25, 85, 60);
+  const BOX_W = await readInt('box_w', 480, 2000, 960);
+  const BOX_H = await readInt('box_h', 15, 70, 34);
+  const FIG_PCT = await readInt('fig_pct', 60, 150, 100);
 
   // 전체화면 상태 — 플러그인 메모리에만 둔다(새로고침하면 꺼진다).
   //   target: 고정할 칸(채팅 상자에서 입력창을 뺀 곳) · comp: 고정이 어느 조상(스킨의 transform·filter 등)에 갇혔을 때 메우는 보정
   //   repins: 다시 고정한 횟수 — 스트리밍 중에 계속 오르면 리수가 다시 그릴 때마다 고정이 풀린다는 뜻
-  const fs = { on: false, target: null, comp: { x: 0, y: 0 }, repins: 0, inputFound: false, newestFirst: true };
+  //   boxHidden: 전체화면에서 대화창을 내렸는지 (최소화하면 다시 보이기로)
+  const fs = { on: false, target: null, comp: { x: 0, y: 0 }, repins: 0, inputFound: false, newestFirst: true, boxHidden: false };
   const px = (n) => `${Math.round(n)}px`;
   const pinCss = (t) => `position:fixed;left:${px(t.left - fs.comp.x)};top:${px(t.top - fs.comp.y)};width:${px(t.width)};height:${px(t.height)};z-index:40;margin:0;border-radius:0`;
   const sameRect = (r, t) => Math.abs(r.left - t.left) <= 1 && Math.abs(r.top - t.top) <= 1
@@ -57,6 +68,7 @@
     '.vnt-chbox{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);padding:18px 28px;border-radius:42% 42% 8px 8px;background:rgba(255,255,255,.2);color:#fff;font-weight:700;white-space:nowrap}',
     '.vnt-name{position:absolute;left:10px;top:8px;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.5);color:#fff;font-size:12px}',
     '.vnt-fs{position:absolute;left:10px;top:36px;z-index:3;padding:4px 12px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;cursor:pointer;user-select:none}',
+    '.vnt-boxbtn{position:absolute;left:10px;top:64px;z-index:3;display:none;padding:4px 12px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;cursor:pointer;user-select:none}',
     '.vnt-debug{position:absolute;right:8px;top:8px;z-index:2;max-width:68%;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.62);color:#9fe6a0;font:11px/1.45 ui-monospace,Consolas,monospace}',
     '.vnt-m{display:inline-block;width:0;height:1em;vertical-align:top}',
     '.vnt-end{display:inline-block;width:0;height:1em;vertical-align:bottom}',
@@ -73,6 +85,17 @@
       `.vnt-box{position:absolute;left:12px;right:12px;bottom:12px;height:${100 - STAGE_PCT}%;overflow-y:auto;overscroll-behavior:contain;padding:2px 16px 10px;background:rgba(12,14,20,.84);border:1px solid rgba(255,255,255,.14);border-radius:10px}`,
     ].join(''),
   };
+  // 전체화면(미연시 배치) — 틀에 vnt-full이 붙으면 무대가 칸 전체, 인물은 칸 높이만큼, 대화창은 가운데 반투명 상자.
+  // 메시지 안 배치(frame·overlay)와 상관없이 같다. 인물이 칸보다 크면(100% 초과) 머리가 잘리지 않게 위에 붙이고 아래를 자른다
+  const CSS_FULL = [
+    '.vnt-frame.vnt-full .vnt-boxbtn{display:inline-block}',
+    '.vnt-frame.vnt-full .vnt-stage{position:absolute;top:0;left:0;right:0;bottom:0;flex:none}',
+    FIG_PCT > 100
+      ? `.vnt-frame.vnt-full .vnt-ch{height:${FIG_PCT}%;top:2%;bottom:auto}`
+      : `.vnt-frame.vnt-full .vnt-ch{height:${FIG_PCT}%}`,
+    `.vnt-frame.vnt-full .vnt-box{position:absolute;left:0;right:0;bottom:18px;margin:0 auto;width:min(${BOX_W}px,94%);height:${BOX_H}%;flex:none;padding:10px 22px 14px;background:rgba(10,12,18,.74);border:1px solid rgba(255,255,255,.14);border-radius:12px;backdrop-filter:blur(3px);transition:transform .35s ease,opacity .35s ease}`,
+    '.vnt-frame.vnt-full.vnt-hidebox .vnt-box{transform:translateY(calc(100% + 30px));opacity:0;pointer-events:none}',
+  ].join('');
 
   function stageHtml(scenes) {
     const layers = scenes.map((s, i) => {
@@ -88,7 +111,8 @@
       return `<div class="vnt-layer vnt-l-${i}${i === 0 ? ' vnt-on' : ''}" style="${bg}">${figures}<span class="vnt-name">${i + 1}. ${esc(s.name)}</span></div>`;
     }).join('');
     return `<div class="vnt-stage">${layers}<span class="vnt-fs">${fs.on ? FS_LABEL.on : FS_LABEL.off}</span>`
-      + '<span class="vnt-debug">VN 무대 시험 0.3 · 플러그인 응답 대기 — 권한(메인 화면 접근)을 허락했는지 확인</span></div>';
+      + `<span class="vnt-boxbtn">${fs.boxHidden ? BOX_LABEL.hidden : BOX_LABEL.shown}</span>`
+      + '<span class="vnt-debug">VN 무대 시험 0.4 · 플러그인 응답 대기 — 권한(메인 화면 접근)을 허락했는지 확인</span></div>';
   }
 
   function transform(content) {
@@ -107,14 +131,15 @@
     let body = content.replace(/^[ \t]*\[vn:([^\]\n]{1,160})\][ \t]*\n+(?=[^<\s])/gm, (_, spec) => mark(spec));
     body = body.replace(/\[vn:([^\]\n]{1,160})\]/g, (_, spec) => mark(spec)).replace(/^\s+/, '').replace(/\s+$/, '');
     if (!scenes.length) return content;
-    const style = `<style>${CSS_COMMON}${CSS_LAYOUT[LAYOUT]}</style>`;
-    // 전체화면이 켜져 있으면 다시 그려진 패널도 처음부터 고정된 채로 나오게 한다(스트리밍 중 깜빡임 방지).
+    const style = `<style>${CSS_COMMON}${CSS_LAYOUT[LAYOUT]}${CSS_FULL}</style>`;
+    // 전체화면이 켜져 있으면 다시 그려진 패널도 처음부터 고정된 채(미연시 배치·대화창 숨김 그대로)로 나오게 한다(스트리밍 중 깜빡임 방지).
     // 지난 VN 메시지도 고정돼 나오지만 다음 순찰이 마지막 것만 남기고 숨긴다
     const pin = fs.on && fs.target ? ` style="${pinCss(fs.target)}"` : '';
+    const fullCls = fs.on ? ` vnt-full${fs.boxHidden ? ' vnt-hidebox' : ''}` : '';
     // 무대와 대사창 상자를 한 틀에. 여는 줄·닫는 줄을 빈 줄로 떼어 두면 그 사이 글은 마크다운으로 읽히고
     // 브라우저는 <p>들을 상자 안에 넣는다(CommonMark: HTML 블록은 빈 줄에서 끝난다). 끝 표식은 마지막 문단 안에 —
     // 대사창을 끝까지 내렸는지 재는 자(플러그인은 scrollTop을 못 읽는다)
-    return `<div class="vnt-frame vnt-${LAYOUT === 'overlay' ? 'overlay' : 'stacked'}"${pin}>${stageHtml(scenes)}${style}<div class="vnt-box">\n\n`
+    return `<div class="vnt-frame vnt-${LAYOUT === 'overlay' ? 'overlay' : 'stacked'}${fullCls}"${pin}>${stageHtml(scenes)}${style}<div class="vnt-box">\n\n`
       + body + '<span class="vnt-end"></span>\n\n</div></div>';
   }
 
@@ -226,6 +251,13 @@
     return { left: c.left, top: c.top, width: c.width, height: Math.max(120, bottom - c.top) };
   }
 
+  // 클래스는 리수가 붙이는 x-risu- 접두 꼴과 맨 꼴을 같이 — 어느 쪽 CSS가 살아 있든 맞게
+  async function setCls(el, c, on) {
+    for (const k of [`x-risu-${c}`, c]) {
+      try { await (on ? el.addClass(k) : el.removeClass(k)); } catch { /* addClass가 없는 리수 */ }
+    }
+  }
+
   async function syncFull(chatEl) {
     const t = await measureTarget(chatEl);
     fs.target = t;
@@ -242,6 +274,8 @@
       }
       if (sameRect(rects[i], t)) return;
       await f.setStyleAttribute(pinCss(t));
+      await setCls(f, 'vnt-full', true);
+      if (fs.boxHidden) await setCls(f, 'vnt-hidebox', true);
       fs.repins++;
       // 고정이 화면이 아니라 어느 조상에 갇혔으면(그 조상 기준으로 놓인다) 어긋난 만큼 메워 한 번 더
       const r2 = await f.getBoundingClientRect();
@@ -258,16 +292,37 @@
     fs.on = !fs.on;
     fs.repins = 0;
     fs.comp = { x: 0, y: 0 };
-    const [frames, btns] = await Promise.all([
+    fs.boxHidden = false;
+    const [frames, btns, boxBtns] = await Promise.all([
       doc.querySelectorAll(FRAME_SEL).then(list),
       doc.querySelectorAll(FS_SEL).then(list),
+      doc.querySelectorAll(BOXBTN_SEL).then(list),
     ]);
-    if (!fs.on) {
-      fs.target = null;
-      await Promise.all(frames.map((f) => f.setStyleAttribute(''))); // 숨긴 것까지 전부 원래 자리로
-    }
-    await Promise.all(btns.map((b) => b.setTextContent(fs.on ? FS_LABEL.on : FS_LABEL.off)));
+    await Promise.all(frames.map(async (f) => {
+      await setCls(f, 'vnt-full', fs.on); // 미연시 배치로 / 원래 배치로
+      await setCls(f, 'vnt-hidebox', false);
+      if (!fs.on) await f.setStyleAttribute(''); // 숨긴 것까지 전부 원래 자리로
+    }));
+    if (!fs.on) fs.target = null;
+    await Promise.all([
+      ...btns.map((b) => b.setTextContent(fs.on ? FS_LABEL.on : FS_LABEL.off)),
+      ...boxBtns.map((b) => b.setTextContent(BOX_LABEL.shown)),
+    ]);
     await update();
+  }
+
+  // 전체화면에서만: 대화창을 내려 배경·인물을 본다 / 다시 올린다
+  async function toggleBox() {
+    if (!fs.on) return;
+    fs.boxHidden = !fs.boxHidden;
+    const [frames, boxBtns] = await Promise.all([
+      doc.querySelectorAll(FRAME_SEL).then(list),
+      doc.querySelectorAll(BOXBTN_SEL).then(list),
+    ]);
+    await Promise.all([
+      ...frames.map((f) => setCls(f, 'vnt-hidebox', fs.boxHidden)),
+      ...boxBtns.map((b) => b.setTextContent(fs.boxHidden ? BOX_LABEL.hidden : BOX_LABEL.shown)),
+    ]);
   }
 
   // 메인 화면 클릭은 target 없이 좌표만 온다 — 단추 자리와 대 본다(SimCore 클릭 조작과 같은 길)
@@ -275,11 +330,18 @@
     const x = Number(ev && ev.clientX);
     const y = Number(ev && ev.clientY);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    const btns = await doc.querySelectorAll(FS_SEL).then(list);
-    if (!btns.length) return;
-    const rects = await Promise.all(btns.map((b) => b.getBoundingClientRect()));
-    const hit = rects.some((r) => r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
-    if (hit) await toggleFull();
+    const [fsBtns, boxBtns] = await Promise.all([
+      doc.querySelectorAll(FS_SEL).then(list),
+      doc.querySelectorAll(BOXBTN_SEL).then(list),
+    ]);
+    if (!fsBtns.length && !boxBtns.length) return;
+    const [fsRects, boxRects] = await Promise.all([
+      Promise.all(fsBtns.map((b) => b.getBoundingClientRect())),
+      Promise.all(boxBtns.map((b) => b.getBoundingClientRect())), // 전체화면이 아니면 display:none이라 크기 0
+    ]);
+    const inside = (r) => r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    if (fsRects.some(inside)) await toggleFull();
+    else if (boxRects.some(inside)) await toggleBox();
   }
 
   async function update() {

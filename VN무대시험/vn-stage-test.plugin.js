@@ -1,7 +1,8 @@
 //@name simcore-vn-stage-test
 //@api 3.0
-//@version 0.8.0
-//@display-name VN 무대 시험 0.8 (SimCore 실험 — 확인 끝나면 지울 것)
+//@version 0.9.0
+//@display-name VN 무대 시험 0.9 (SimCore 실험 — 확인 끝나면 지울 것)
+//@arg switch string 그림 바꾸는 길 — css=권한 없이 CSS 스크롤 애니메이션으로(기본, 0.9) / js=메인 화면을 읽어 플러그인이 바꾼다(0.8까지)
 //@arg debug string on=초록 진단 줄과 장면 번호를 보인다(기본, 시험용) / off=숨긴다(실제 플레이처럼)
 //@arg layout string frame=무대 위 + 대사창 아래(기본) / overlay=무대가 패널 전체, 아래쪽에 반투명 대사창 — 메시지 안 패널의 배치
 //@arg stage_pct string 메시지 안 패널의 무대 높이 비율(%) — 비우면 60, 25~85. 대사창이 나머지
@@ -24,6 +25,9 @@
 //              누르면 대화창이 아래로 내려가고 탭은 칸 아래 끝에 남는다.
 //              0.8: 세로 대화창 위에 상태창 칸, 아래에 패널 단추 칸(유저 그림) — 대화창이 짧아져 읽는 자리와 그림이 맞는다.
 //              셋이 한 기둥이라 숨기면 같이 빠진다. 시험판은 가짜 내용(자리·생김새만), 본 기능에선 심코어 상태창·게임 패널 단추.
+//   0.9 — 그림 바꾸기를 CSS로(switch=css, 기본): 마커마다 view-timeline, 층마다 그 타임라인을 따르는 애니메이션(timeline-scope로 틀에 올림).
+//         메인 화면 권한(mainDom) 없이 된다 → 메시지 안 패널이 권한 단계의 기본층이 될 수 있는지 리스바드·포켓리스에서 본다.
+//         못 쓰는 브라우저는 @supports가 거짓이라 첫 장면에 머문다. 이 모드에선 플러그인이 층 투명도를 안 만진다(진단 줄의 장면 번호는 비교용).
 //              리수가 메시지를 다시 그려도(스트리밍) 풀리지 않게 display 훅 출력에도 고정 스타일·클래스를 싣는다.
 // 지시문: [vn:장면 이름|배경 에셋|인물1 에셋|인물2 에셋] — 뒤 칸은 비우거나 빼도 된다. 에셋 이름은 리수가 {{raw::}}로 실제 그림으로 바꾼다.
 // 이 파일은 버린다. 본 기능은 SimCore 안에 다시 짓는다(설계 ①).
@@ -55,6 +59,9 @@
   const BOX_H = await readInt('box_h', 15, 70, 34);
   const FIG_PCT = await readInt('fig_pct', 60, 150, 100);
   const DEBUG = (await readArg('debug')) !== 'off';
+  // 0.9: 그림 바꾸는 길. css면 플러그인은 층을 안 만지고 CSS(@supports로 감쌈)가 바꾼다. 플러그인 쪽 CSS.supports는 진단 줄에 알리기만
+  const SWITCH = (await readArg('switch')) === 'js' ? 'js' : 'css';
+  const CSS_HERE = (() => { try { return typeof CSS === 'undefined' ? '모름' : (CSS.supports('animation-timeline', '--x') && CSS.supports('timeline-scope', '--x') ? '됨' : '안 됨'); } catch { return '모름'; } })();
   // 0.8: 세로 대화창 기둥(right·center·left)에만 상태창 칸 · 패널 단추 칸. bottom 배치엔 없다
   const COLUMN = FULL_LAYOUT !== 'bottom';
   const STATUS_PCT = COLUMN ? await readInt('status_pct', 0, 50, 34) : 0;
@@ -261,27 +268,42 @@
     }).join('');
     return `<div class="vnt-stage">${layers}${HUD_TOP_HTML}${HUD_BOT_HTML}<span class="vnt-fs">${fs.on ? FS_LABEL.on : FS_LABEL.off}</span>`
       + `<span class="vnt-boxbtn">${fs.boxHidden ? BOX_LABEL.hidden : BOX_LABEL.shown}</span>`
-      + (DEBUG ? '<span class="vnt-debug">VN 무대 시험 0.8 · 플러그인 응답 대기 — 권한(메인 화면 접근)을 허락했는지 확인</span>' : '')
+      + (DEBUG ? '<span class="vnt-debug">VN 무대 시험 0.9 · 플러그인 응답 대기 — 권한(메인 화면 접근)을 허락했는지 확인</span>' : '')
       + '</div>';
+  }
+
+  // 0.9: 권한 없이 그림 바꾸기 — 마커 i가 대화창 위쪽 1/3쯤을 지나면 층 i가 나타난다(크롬 스크롤 구동 애니메이션, 크롬 159 실측 JS 판정과 24/24 같음).
+  // 마커의 view-timeline을 timeline-scope로 틀까지 올려 무대의 층이 따른다. 뒤 층이 앞 층을 덮으므로 앞 층은 끌 필요가 없다.
+  // 끝 장면도 판정선까지 올라오게 대화창 끝에 높이 2/3 빈칸. 못 쓰는 브라우저는 @supports가 거짓이라 첫 장면에 머문다
+  // ⚠ 리수는 메시지 CSS를 화면 전체에 건다(.chattext) — 메시지마다 다른 값을 같은 선택자에 주면 나중 것이 앞 메시지를 덮는다.
+  // 그래서 timeline-scope 목록은 늘 같은 길이(SWITCH_MAX)로 내고, 번호별 규칙은 어느 메시지가 내도 글자가 같다. 그 넘는 장면은 CSS로 안 바뀐다
+  const SWITCH_MAX = 60;
+  const SCOPE_RULE = `.vnt-frame{timeline-scope:${Array.from({ length: SWITCH_MAX }, (_, i) => `--vnt${i}`).join(',')}}`;
+  function switchCss(n) {
+    if (SWITCH !== 'css' || n < 2) return '';
+    const m = Math.min(n, SWITCH_MAX);
+    const r = [SCOPE_RULE];
+    for (let i = 0; i < m; i++) r.push(`.vnt-s-${i}{view-timeline-name:--vnt${i}}`);
+    for (let i = 1; i < m; i++) r.push(`.vnt-l-${i}{animation:vnt-in linear both;animation-timeline:--vnt${i};animation-range:cover 55% cover 70%}`);
+    r.push('.vnt-box{container-type:size}', '.vnt-box::after{content:"";display:block;height:66cqh}');
+    return `@supports (animation-timeline: --x) {${r.join('')}}@keyframes vnt-in{from{opacity:0}to{opacity:1}}`;
   }
 
   function transform(content) {
     const scenes = [];
-    const idxOf = new Map();
+    // 지시문 하나 = 장면(층) 하나. 0.8까지는 같은 지시문을 한 층으로 묶었는데, CSS 전환은 마커마다 타임라인 이름이 하나여야 하고
+    // 뒤 층이 앞 층을 덮는 방식이라 같은 장면으로 돌아가는 것도 새 층이어야 한다
     const mark = (spec) => {
       const [name, bg, ...rest] = spec.split('|');
-      const key = spec.trim();
-      if (!idxOf.has(key)) {
-        idxOf.set(key, scenes.length);
-        scenes.push({ name: (name || '').trim() || '장면', bg: assetName(bg), chs: rest.map(assetName).filter(Boolean).slice(0, 2) });
-      }
-      return `<span class="vnt-m vnt-s-${idxOf.get(key)}"></span>`;
+      const i = scenes.length;
+      scenes.push({ name: (name || '').trim() || '장면', bg: assetName(bg), chs: rest.map(assetName).filter(Boolean).slice(0, 2) });
+      return `<span class="vnt-m vnt-s-${i}"></span>`;
     };
     // 지시문만 있는 줄은 다음 줄 앞에 붙인다 — 혼자 두면 빈 문단(<p>) 여백이 생긴다. 다음 줄이 태그면 그대로 둔다
     let body = content.replace(/^[ \t]*\[vn:([^\]\n]{1,160})\][ \t]*\n+(?=[^<\s])/gm, (_, spec) => mark(spec));
     body = body.replace(/\[vn:([^\]\n]{1,160})\]/g, (_, spec) => mark(spec)).replace(/^\s+/, '').replace(/\s+$/, '');
     if (!scenes.length) return content;
-    const style = `<style>${CSS_COMMON}${CSS_HUD}${CSS_LAYOUT[LAYOUT]}${CSS_FULL}</style>`;
+    const style = `<style>${CSS_COMMON}${CSS_HUD}${CSS_LAYOUT[LAYOUT]}${CSS_FULL}${switchCss(scenes.length)}</style>`;
     // 전체화면이 켜져 있으면 다시 그려진 패널도 처음부터 고정된 채(미연시 배치·대화창 숨김 그대로)로 나오게 한다(스트리밍 중 깜빡임 방지).
     // 지난 VN 메시지도 고정돼 나오지만 다음 순찰이 마지막 것만 남기고 숨긴다
     const pin = fs.on && fs.target ? ` style="${pinCss(fs.target)}"` : '';
@@ -361,9 +383,11 @@
     const line = judgeLine(ar.top, ar.bottom, contentBottom);
     const tail = `대사창 ${contentBottom > ar.bottom + 2 ? '↓ 더 있음' : '끝'}`;
     const scene = pickScene(mCls, mRects, line);
-    await Promise.all(layers.map((l, i) => l.setStyle('opacity', layerOf(lCls[i]) === scene ? '1' : '0')));
+    // css 모드면 층은 CSS가 바꾼다 — 여기서 투명도를 건드리면 CSS 실기가 안 된다(진단 줄의 장면 번호는 판정선 비교용으로만)
+    if (SWITCH === 'js') await Promise.all(layers.map((l, i) => l.setStyle('opacity', layerOf(lCls[i]) === scene ? '1' : '0')));
     if (dbg) {
-      await dbg.setTextContent(`${mode} · ${LAYOUT_NAME[LAYOUT]} · 마커 ${marks.length} · 장면 ${scene + 1}/${layers.length} · ${tail}`
+      const sw = SWITCH === 'css' ? `전환 CSS(플러그인 쪽 지원 ${CSS_HERE}) · 판정선 장면` : '전환 JS · 장면';
+      await dbg.setTextContent(`${mode} · ${LAYOUT_NAME[LAYOUT]} · 마커 ${marks.length} · ${sw} ${scene + 1}/${layers.length} · ${tail}`
         + fsText() + (clickOk ? '' : ' · 클릭 못 받음') + (chatFound ? '' : ' · 채팅 상자 못 찾음'));
     }
   }

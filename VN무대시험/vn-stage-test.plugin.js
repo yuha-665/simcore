@@ -1,17 +1,16 @@
 //@name simcore-vn-stage-test
 //@api 3.0
-//@version 0.2.0
-//@display-name VN 무대 시험 0.2 (SimCore 실험 — 확인 끝나면 지울 것)
-//@arg layout string frame=무대 위 + 대사창 아래, 대사창만 스크롤(기본) / overlay=무대 전체 + 아래쪽에 반투명 대사창 / sticky=0.1 방식(채팅이 스크롤, 무대만 위에 붙음)
-//@arg b_test string off=B안 시험 안 함(기본) / on=화면 위쪽에 고정 띠(B안)도 같이 띄워 본다
+//@version 0.3.0
+//@display-name VN 무대 시험 0.3 (SimCore 실험 — 확인 끝나면 지울 것)
+//@arg layout string frame=무대 위 + 대사창 아래(기본) / overlay=무대가 패널 전체, 아래쪽에 반투명 대사창
+//@arg stage_pct string 무대 높이 비율(%) — 비우면 60, 25~85. 대사창이 나머지
 
-// 무엇을 보나 (docs/design-VN-무대.md "확인용 플러그인"):
-//   frame·overlay — 메시지 안에 고정 높이 VN 화면(무대 + 대사창)을 만들고, 글은 대사창 안에서만 스크롤한다.
-//                   대사창 위쪽 1/3 판정선을 지난 마지막 지시문의 장면으로 무대를 바꾼다. (0.1 실기 뒤 유저 제안, 2026-12-15)
-//   sticky        — 0.1 방식. 무대를 position:sticky로 붙이고 채팅 전체가 스크롤한다.
-//   B안(선택)     — b_test=on이면 메인 DOM에 고정 띠를 하나 띄운다(z-index 40, 클릭 통과).
-// 지시문: [vn:장면 이름] 또는 [vn:장면 이름|배경 에셋 이름|인물 에셋 이름] — 에셋을 주면 리수가 {{raw::}}로 실제 그림을 넣는다.
-// 이 파일은 버린다. 본 기능은 SimCore 안에 다시 짓는다.
+// 무엇을 보나 (docs/design-VN-무대.md · VN무대시험/README.md "0.3"):
+//   기본     — 메시지 안 VN 패널(무대 + 대사창, 대사창만 스크롤). 무대엔 인물 최대 2명(한 명이면 가운데, 둘이면 왼쪽·오른쪽).
+//   전체화면 — 무대 왼쪽 위 [⛶ 전체화면]을 누르면 마지막 VN 메시지의 패널을 채팅 칸(왼쪽 패널 오른쪽 ~ 입력창 위)에 고정한다.
+//              [▭ 최소화]를 누르면 원래 자리. 리수가 메시지를 다시 그려도(스트리밍) 풀리지 않게 display 훅 출력에도 고정 스타일을 싣는다.
+// 지시문: [vn:장면 이름|배경 에셋|인물1 에셋|인물2 에셋] — 뒤 칸은 비우거나 빼도 된다. 에셋 이름은 리수가 {{raw::}}로 실제 그림으로 바꾼다.
+// 이 파일은 버린다. 본 기능은 SimCore 안에 다시 짓는다(설계 ①).
 
 (async () => {
   const TAG = '[vn-test]';
@@ -21,13 +20,27 @@
   const DEBUG_SEL = '.x-risu-vnt-debug, .vnt-debug';
   const BOX_SEL = '.x-risu-vnt-box, .vnt-box';
   const END_SEL = '.x-risu-vnt-end, .vnt-end';
-  const LAYOUT_NAME = { frame: '대사창', overlay: '겹친 대사창', sticky: 'sticky' };
+  const FRAME_SEL = '.x-risu-vnt-frame, .vnt-frame';
+  const FS_SEL = '.x-risu-vnt-fs, .vnt-fs';
+  const LAYOUT_NAME = { frame: '대사창', overlay: '겹친 대사창' };
+  const FS_LABEL = { off: '⛶ 전체화면', on: '▭ 최소화' };
 
   const readArg = async (k) => { try { return String((await Risuai.getArgument(k)) ?? '').trim().toLowerCase(); } catch { return ''; } };
   const argLayout = await readArg('layout');
   const LAYOUT = LAYOUT_NAME[argLayout] ? argLayout : 'frame';
+  const pct = Number.parseInt(await readArg('stage_pct'), 10);
+  const STAGE_PCT = Number.isFinite(pct) && pct >= 25 && pct <= 85 ? pct : 60;
 
-  // ── 1. display 훅: 지시문이 든 글에만 무대를 얹고, 지시문은 크기 없는 마커로 ──────────
+  // 전체화면 상태 — 플러그인 메모리에만 둔다(새로고침하면 꺼진다).
+  //   target: 고정할 칸(채팅 상자에서 입력창을 뺀 곳) · comp: 고정이 어느 조상(스킨의 transform·filter 등)에 갇혔을 때 메우는 보정
+  //   repins: 다시 고정한 횟수 — 스트리밍 중에 계속 오르면 리수가 다시 그릴 때마다 고정이 풀린다는 뜻
+  const fs = { on: false, target: null, comp: { x: 0, y: 0 }, repins: 0, inputFound: false, newestFirst: true };
+  const px = (n) => `${Math.round(n)}px`;
+  const pinCss = (t) => `position:fixed;left:${px(t.left - fs.comp.x)};top:${px(t.top - fs.comp.y)};width:${px(t.width)};height:${px(t.height)};z-index:40;margin:0;border-radius:0`;
+  const sameRect = (r, t) => Math.abs(r.left - t.left) <= 1 && Math.abs(r.top - t.top) <= 1
+    && Math.abs(r.width - t.width) <= 1 && Math.abs(r.height - t.height) <= 1;
+
+  // ── 1. display 훅: 지시문이 든 글에만 VN 패널을 얹고, 지시문은 크기 없는 마커로 ──────────
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const assetName = (s) => String(s || '').replace(/[{}()<>"'\\|\n]/g, '').trim(); // {{raw::}} 안에 들어간다
   const hue = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.codePointAt(0)) >>> 0; return h % 360; };
@@ -37,24 +50,27 @@
     '.vnt-stage{overflow:hidden;background:#101318}',
     '.vnt-layer{position:absolute;top:0;left:0;right:0;bottom:0;opacity:0;transition:opacity .45s ease;background-size:cover;background-position:center}',
     '.vnt-layer.vnt-on{opacity:1}',
-    '.vnt-ch{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:92%;width:auto;max-width:none;margin:0}',
+    '.vnt-ch{position:absolute;bottom:0;height:92%;width:auto;max-width:none;margin:0;transform:translateX(-50%)}',
+    '.vnt-ch-c{left:50%}',
+    '.vnt-ch-l{left:30%}',
+    '.vnt-ch-r{left:70%}',
     '.vnt-chbox{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);padding:18px 28px;border-radius:42% 42% 8px 8px;background:rgba(255,255,255,.2);color:#fff;font-weight:700;white-space:nowrap}',
     '.vnt-name{position:absolute;left:10px;top:8px;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.5);color:#fff;font-size:12px}',
+    '.vnt-fs{position:absolute;left:10px;top:36px;z-index:3;padding:4px 12px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;cursor:pointer;user-select:none}',
     '.vnt-debug{position:absolute;right:8px;top:8px;z-index:2;max-width:68%;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.62);color:#9fe6a0;font:11px/1.45 ui-monospace,Consolas,monospace}',
     '.vnt-m{display:inline-block;width:0;height:1em;vertical-align:top}',
     '.vnt-end{display:inline-block;width:0;height:1em;vertical-align:bottom}',
   ].join('');
   const CSS_LAYOUT = {
-    sticky: '.vnt-stage{position:sticky;top:0;z-index:4;height:min(38vh,320px);margin:0 0 14px;border-radius:8px;box-shadow:0 6px 16px rgba(0,0,0,.45)}',
     frame: [
       '.vnt-frame{display:flex;flex-direction:column;height:min(76vh,860px);margin:0 0 6px;border-radius:8px;overflow:hidden;background:#101318;box-shadow:0 6px 16px rgba(0,0,0,.45)}',
-      '.vnt-frame .vnt-stage{position:relative;flex:0 0 46%}',
+      `.vnt-frame .vnt-stage{position:relative;flex:0 0 ${STAGE_PCT}%}`,
       '.vnt-box{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 16px 12px;background:#15181e;border-top:1px solid rgba(255,255,255,.08)}',
     ].join(''),
     overlay: [
       '.vnt-frame{position:relative;height:min(76vh,860px);margin:0 0 6px;border-radius:8px;overflow:hidden;background:#101318;box-shadow:0 6px 16px rgba(0,0,0,.45)}',
       '.vnt-frame .vnt-stage{position:absolute;top:0;left:0;right:0;bottom:0}',
-      '.vnt-box{position:absolute;left:12px;right:12px;bottom:12px;height:42%;overflow-y:auto;overscroll-behavior:contain;padding:2px 16px 10px;background:rgba(12,14,20,.84);border:1px solid rgba(255,255,255,.14);border-radius:10px}',
+      `.vnt-box{position:absolute;left:12px;right:12px;bottom:12px;height:${100 - STAGE_PCT}%;overflow-y:auto;overscroll-behavior:contain;padding:2px 16px 10px;background:rgba(12,14,20,.84);border:1px solid rgba(255,255,255,.14);border-radius:10px}`,
     ].join(''),
   };
 
@@ -64,34 +80,41 @@
       const bg = s.bg
         ? `background-image:url({{raw::${s.bg}}})`
         : `background-image:linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;
-      const ch = s.ch ? `<img class="vnt-ch" src="{{raw::${s.ch}}}" alt="">` : `<span class="vnt-chbox">${esc(s.name)}</span>`;
-      return `<div class="vnt-layer vnt-l-${i}${i === 0 ? ' vnt-on' : ''}" style="${bg}">${ch}<span class="vnt-name">${i + 1}. ${esc(s.name)}</span></div>`;
+      let figures = `<span class="vnt-chbox">${esc(s.name)}</span>`;
+      if (s.chs.length) {
+        const pos = s.chs.length === 1 ? ['c'] : ['l', 'r']; // 한 명이면 가운데, 둘이면 적은 순서대로 왼쪽·오른쪽
+        figures = s.chs.map((c, k) => `<img class="vnt-ch vnt-ch-${pos[k]}" src="{{raw::${c}}}" alt="">`).join('');
+      }
+      return `<div class="vnt-layer vnt-l-${i}${i === 0 ? ' vnt-on' : ''}" style="${bg}">${figures}<span class="vnt-name">${i + 1}. ${esc(s.name)}</span></div>`;
     }).join('');
-    return `<div class="vnt-stage">${layers}<span class="vnt-debug">VN 무대 시험 · 플러그인 응답 대기 — 권한(메인 화면 접근)을 허락했는지 확인</span></div>`;
+    return `<div class="vnt-stage">${layers}<span class="vnt-fs">${fs.on ? FS_LABEL.on : FS_LABEL.off}</span>`
+      + '<span class="vnt-debug">VN 무대 시험 0.3 · 플러그인 응답 대기 — 권한(메인 화면 접근)을 허락했는지 확인</span></div>';
   }
 
   function transform(content) {
     const scenes = [];
     const idxOf = new Map();
     const mark = (spec) => {
-      const [name, bg, ch] = spec.split('|');
+      const [name, bg, ...rest] = spec.split('|');
       const key = spec.trim();
       if (!idxOf.has(key)) {
         idxOf.set(key, scenes.length);
-        scenes.push({ name: (name || '').trim() || '장면', bg: assetName(bg), ch: assetName(ch) });
+        scenes.push({ name: (name || '').trim() || '장면', bg: assetName(bg), chs: rest.map(assetName).filter(Boolean).slice(0, 2) });
       }
       return `<span class="vnt-m vnt-s-${idxOf.get(key)}"></span>`;
     };
     // 지시문만 있는 줄은 다음 줄 앞에 붙인다 — 혼자 두면 빈 문단(<p>) 여백이 생긴다. 다음 줄이 태그면 그대로 둔다
-    let body = content.replace(/^[ \t]*\[vn:([^\]\n]{1,80})\][ \t]*\n+(?=[^<\s])/gm, (_, spec) => mark(spec));
-    body = body.replace(/\[vn:([^\]\n]{1,80})\]/g, (_, spec) => mark(spec)).replace(/^\s+/, '').replace(/\s+$/, '');
+    let body = content.replace(/^[ \t]*\[vn:([^\]\n]{1,160})\][ \t]*\n+(?=[^<\s])/gm, (_, spec) => mark(spec));
+    body = body.replace(/\[vn:([^\]\n]{1,160})\]/g, (_, spec) => mark(spec)).replace(/^\s+/, '').replace(/\s+$/, '');
     if (!scenes.length) return content;
     const style = `<style>${CSS_COMMON}${CSS_LAYOUT[LAYOUT]}</style>`;
-    if (LAYOUT === 'sticky') return stageHtml(scenes) + style + '\n\n' + body;
+    // 전체화면이 켜져 있으면 다시 그려진 패널도 처음부터 고정된 채로 나오게 한다(스트리밍 중 깜빡임 방지).
+    // 지난 VN 메시지도 고정돼 나오지만 다음 순찰이 마지막 것만 남기고 숨긴다
+    const pin = fs.on && fs.target ? ` style="${pinCss(fs.target)}"` : '';
     // 무대와 대사창 상자를 한 틀에. 여는 줄·닫는 줄을 빈 줄로 떼어 두면 그 사이 글은 마크다운으로 읽히고
     // 브라우저는 <p>들을 상자 안에 넣는다(CommonMark: HTML 블록은 빈 줄에서 끝난다). 끝 표식은 마지막 문단 안에 —
     // 대사창을 끝까지 내렸는지 재는 자(플러그인은 scrollTop을 못 읽는다)
-    return `<div class="vnt-frame vnt-${LAYOUT === 'overlay' ? 'overlay' : 'stacked'}">${stageHtml(scenes)}${style}<div class="vnt-box">\n\n`
+    return `<div class="vnt-frame vnt-${LAYOUT === 'overlay' ? 'overlay' : 'stacked'}"${pin}>${stageHtml(scenes)}${style}<div class="vnt-box">\n\n`
       + body + '<span class="vnt-end"></span>\n\n</div></div>';
   }
 
@@ -105,15 +128,15 @@
     }
   });
 
-  // ── 2. 장면 추적: 스크롤을 보고 판정선을 지난 마지막 마커의 장면으로 ──────────────────
+  // ── 2. 장면 추적: 대사창 스크롤을 보고 판정선을 지난 마지막 마커의 장면으로 ──────────────────
   let doc = null;
   let mode = '준비 중';
+  let clickOk = false;
   let busy = false;
   let dirty = false;
   let timer = null;
   const sceneOf = (c) => { const m = /(?:^|\s)(?:x-risu-)?vnt-s-(\d+)(?=\s|$)/.exec(c || ''); return m ? Number(m[1]) : -1; };
   const layerOf = (c) => { const m = /(?:^|\s)(?:x-risu-)?vnt-l-(\d+)(?=\s|$)/.exec(c || ''); return m ? Number(m[1]) : -1; };
-  const isFrame = (c) => /(?:^|\s)(?:x-risu-)?vnt-frame(?=\s|$)/.test(c || '');
   // 프록시 목록 → 배열. 한 번 묻는 것마다 왕복이라 한꺼번에 (risu-facts "RPC 프록시")
   async function list(arr) {
     if (!arr) return [];
@@ -127,25 +150,31 @@
     for (let i = 0; i < mCls.length; i++) if (mRects[i].top <= line) scene = sceneOf(mCls[i]);
     return scene;
   }
-  // 판정선: 읽는 칸의 위쪽 1/3. 단 칸 밑에 숨은 글이 그보다 짧으면 남은 만큼 내려온다 —
+  // 판정선: 대사창의 위쪽 1/3. 단 칸 밑에 숨은 글이 그보다 짧으면 남은 만큼 내려온다 —
   // 안 그러면 끝 장면 지시문이 판정선까지 못 올라와 마지막 장면이 영영 안 뜬다(흉내 화면 1280×900 실측).
-  // 글 끝이 칸 안에 들어오면 판정선 = 칸 바닥 → 보이는 지시문은 다 읽은 것으로 친다.
   const judgeLine = (topEdge, bottomEdge, contentBottom) =>
     Math.max(topEdge + (bottomEdge - topEdge) / 3, bottomEdge - Math.max(0, contentBottom - bottomEdge));
 
-  async function updateStage(stage, sr, chat, chatFound) {
-    const parent = await stage.getParent();
-    if (!parent) return;
-    const pCls = await parent.getClassName();
-    const framed = isFrame(pCls);
-    const area = framed ? await parent.querySelector(BOX_SEL) : parent; // 마커가 사는 곳
+  function fsText() {
+    if (!fs.on) return '';
+    const t = fs.target;
+    let s = ` · 전체화면 ${t ? `${Math.round(t.width)}×${Math.round(t.height)}` : '칸 못 잼'} · 다시 고정 ${fs.repins}`;
+    if (fs.comp.x || fs.comp.y) s += ` · 갇힘 보정 ${Math.round(fs.comp.x)},${Math.round(fs.comp.y)}`;
+    if (!fs.inputFound) s += ' · 입력창 못 찾음';
+    return s;
+  }
+
+  async function updateStage(stage, chatFound) {
+    const frame = await stage.getParent();
+    if (!frame) return;
+    const area = await frame.querySelector(BOX_SEL); // 마커가 사는 곳 = 대사창
     if (!area) return;
     const [ar, marks, layers, dbg, end] = await Promise.all([
       area.getBoundingClientRect(),
       area.querySelectorAll(MARK_SEL).then(list),
       stage.querySelectorAll(LAYER_SEL).then(list),
       stage.querySelector(DEBUG_SEL),
-      framed ? area.querySelector(END_SEL) : null,
+      area.querySelector(END_SEL),
     ]);
     const [mRects, mCls, lCls, er] = await Promise.all([
       Promise.all(marks.map((m) => m.getBoundingClientRect())),
@@ -153,26 +182,104 @@
       Promise.all(layers.map((l) => l.getClassName())),
       end ? end.getBoundingClientRect() : null,
     ]);
-    let line;
-    let tail;
-    if (framed) {
-      // 읽는 칸 = 대사창 상자
-      const contentBottom = er ? er.bottom : ar.bottom;
-      line = judgeLine(ar.top, ar.bottom, contentBottom);
-      tail = `대사창 ${contentBottom > ar.bottom + 2 ? '↓ 더 있음' : '끝'}`;
-    } else {
-      // 읽는 칸 = 무대 아래의 채팅 화면
-      line = judgeLine(sr.bottom, chat.bottom, ar.bottom);
-      let sticky = '—';
-      if (ar.top < chat.top - 8) sticky = Math.abs(sr.top - chat.top) <= 3 ? '✓' : `✗(${Math.round(sr.top - chat.top)}px)`;
-      tail = `sticky ${sticky}`;
-    }
+    const contentBottom = er ? er.bottom : ar.bottom;
+    const line = judgeLine(ar.top, ar.bottom, contentBottom);
+    const tail = `대사창 ${contentBottom > ar.bottom + 2 ? '↓ 더 있음' : '끝'}`;
     const scene = pickScene(mCls, mRects, line);
     await Promise.all(layers.map((l, i) => l.setStyle('opacity', layerOf(lCls[i]) === scene ? '1' : '0')));
     if (dbg) {
-      await dbg.setTextContent(`${mode} · ${LAYOUT_NAME[framed ? LAYOUT : 'sticky']} · 마커 ${marks.length} · 장면 ${scene + 1}/${layers.length} · ${tail}`
-        + (chatFound ? '' : ' · 채팅 상자 못 찾음(화면 전체 기준)'));
+      await dbg.setTextContent(`${mode} · ${LAYOUT_NAME[LAYOUT]} · 마커 ${marks.length} · 장면 ${scene + 1}/${layers.length} · ${tail}`
+        + fsText() + (clickOk ? '' : ' · 클릭 못 받음') + (chatFound ? '' : ' · 채팅 상자 못 찾음'));
     }
+  }
+
+  // ── 3. 전체화면: 마지막 VN 메시지의 패널을 채팅 칸(입력창 위)에 고정 ──────────────────────
+  // 리스바드 1.1.4: 입력창은 채팅 상자(.default-chat-screen, flex-col-reverse 스크롤 상자) 안에 있다 —
+  // "입력창 고정"이면 sticky bottom-0. 그래서 채팅 상자에서 입력창 칸을 뺀 곳이 고정할 칸이다.
+  let inputBox = null; // 채팅 상자의 바로 아래 자식 중 입력창을 품은 것 (한 번 찾아 두고, 사라지면 다시 찾는다)
+  async function findInputBox(chatEl) {
+    const ta = await chatEl.querySelector('.text-input-area');
+    if (!ta) return null;
+    let node = ta;
+    for (let i = 0; i < 12; i++) {
+      const p = await node.getParent();
+      if (!p) return null;
+      const cls = await p.getClassName();
+      if (/(?:^|\s)default-chat-screen(?:\s|$)/.test(String(cls || ''))) return node;
+      node = p;
+    }
+    return null;
+  }
+  async function measureTarget(chatEl) {
+    if (!chatEl) return null;
+    const c = await chatEl.getBoundingClientRect();
+    if (!(c.width > 0 && c.height > 0)) return null;
+    let bottom = c.bottom;
+    if (!inputBox) inputBox = await findInputBox(chatEl);
+    fs.inputFound = !!inputBox;
+    if (inputBox) {
+      let ir = null;
+      try { ir = await inputBox.getBoundingClientRect(); } catch { inputBox = null; }
+      if (ir && ir.height > 0 && ir.top > c.top + 80 && ir.top < c.bottom) bottom = ir.top;
+      else if (ir && ir.height === 0) inputBox = null; // 다시 그려졌으면 다음 순찰에 다시 찾는다
+    }
+    return { left: c.left, top: c.top, width: c.width, height: Math.max(120, bottom - c.top) };
+  }
+
+  async function syncFull(chatEl) {
+    const t = await measureTarget(chatEl);
+    fs.target = t;
+    if (!t) return;
+    const frames = await doc.querySelectorAll(FRAME_SEL).then(list);
+    if (!frames.length) return;
+    const rects = await Promise.all(frames.map((f) => f.getBoundingClientRect()));
+    // 리스바드는 최신 메시지를 문서 앞쪽에 둔다(flex-col-reverse) — 꺼져 있을 때 잰 순서를 쓴다
+    const li = fs.newestFirst ? 0 : frames.length - 1;
+    await Promise.all(frames.map(async (f, i) => {
+      if (i !== li) {
+        if (rects[i].height > 0) await f.setStyleAttribute('display:none'); // 지난 VN 메시지는 전체화면 동안 숨긴다
+        return;
+      }
+      if (sameRect(rects[i], t)) return;
+      await f.setStyleAttribute(pinCss(t));
+      fs.repins++;
+      // 고정이 화면이 아니라 어느 조상에 갇혔으면(그 조상 기준으로 놓인다) 어긋난 만큼 메워 한 번 더
+      const r2 = await f.getBoundingClientRect();
+      const dx = r2.left - t.left;
+      const dy = r2.top - t.top;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+        fs.comp = { x: fs.comp.x + dx, y: fs.comp.y + dy };
+        await f.setStyleAttribute(pinCss(t));
+      }
+    }));
+  }
+
+  async function toggleFull() {
+    fs.on = !fs.on;
+    fs.repins = 0;
+    fs.comp = { x: 0, y: 0 };
+    const [frames, btns] = await Promise.all([
+      doc.querySelectorAll(FRAME_SEL).then(list),
+      doc.querySelectorAll(FS_SEL).then(list),
+    ]);
+    if (!fs.on) {
+      fs.target = null;
+      await Promise.all(frames.map((f) => f.setStyleAttribute(''))); // 숨긴 것까지 전부 원래 자리로
+    }
+    await Promise.all(btns.map((b) => b.setTextContent(fs.on ? FS_LABEL.on : FS_LABEL.off)));
+    await update();
+  }
+
+  // 메인 화면 클릭은 target 없이 좌표만 온다 — 단추 자리와 대 본다(SimCore 클릭 조작과 같은 길)
+  async function onClick(ev) {
+    const x = Number(ev && ev.clientX);
+    const y = Number(ev && ev.clientY);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    const btns = await doc.querySelectorAll(FS_SEL).then(list);
+    if (!btns.length) return;
+    const rects = await Promise.all(btns.map((b) => b.getBoundingClientRect()));
+    const hit = rects.some((r) => r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
+    if (hit) await toggleFull();
   }
 
   async function update() {
@@ -180,14 +287,18 @@
     busy = true;
     try {
       if (!doc) return;
+      const chatEl = await doc.querySelector('.default-chat-screen');
+      if (fs.on) await syncFull(chatEl);
       const stages = await doc.querySelectorAll(STAGE_SEL).then(list);
       if (!stages.length) return;
-      const chatEl = await doc.querySelector('.default-chat-screen');
       const chat = chatEl ? await chatEl.getBoundingClientRect() : { top: 0, bottom: await doc.clientHeight() };
       const rects = await Promise.all(stages.map((s) => s.getBoundingClientRect()));
-      const live = stages.map((s, i) => [s, rects[i]]).filter(([, r]) => r.height > 0 && r.bottom > chat.top && r.top < chat.bottom);
-      await Promise.all(live.map(([s, r]) => updateStage(s, r, chat, !!chatEl)));
-      if (bBand) await placeBand(chat);
+      // 최신 메시지가 문서 앞에 오는지 — 전체화면이 꺼져 있고 보이는 무대가 둘 이상일 때만 잰다
+      if (!fs.on && stages.length >= 2 && rects[0].height > 0 && rects[rects.length - 1].height > 0) {
+        fs.newestFirst = rects[0].top >= rects[rects.length - 1].top;
+      }
+      const live = stages.filter((s, i) => rects[i].height > 0 && rects[i].bottom > chat.top && rects[i].top < chat.bottom);
+      await Promise.all(live.map((s) => updateStage(s, !!chatEl)));
     } catch (e) {
       console.log(TAG, '갱신 오류', e && e.message);
     } finally {
@@ -197,32 +308,7 @@
   }
   const schedule = () => { if (!timer) timer = setTimeout(() => { timer = null; update(); }, 80); };
 
-  // ── 3. B안(선택): 메인 DOM에 고정 띠 ─────────────────────────────────────────
-  let bBand = null;
-  async function placeBand(box) {
-    const left = box.left ?? 0;
-    const width = box.width ?? (box.right != null ? box.right - left : null);
-    await bBand.setStyle('top', `${Math.round(box.top || 0)}px`);
-    if (width) { await bBand.setStyle('left', `${Math.round(left)}px`); await bBand.setStyle('width', `${Math.round(width)}px`); }
-  }
-  async function startBandTest() {
-    if ((await readArg('b_test')) !== 'on') return;
-    try {
-      const body = await doc.querySelector('body');
-      const el = await doc.createElement('div');
-      await el.setStyleAttribute('position:fixed;left:0;right:0;top:0;height:26vh;z-index:40;pointer-events:none;'
-        + 'background:linear-gradient(160deg,#355c7d,#2c3e50);color:#fff;display:flex;align-items:flex-end;justify-content:center;'
-        + 'padding:8px;font:600 13px system-ui,sans-serif;opacity:.9');
-      await el.setTextContent('B안 시험 띠 — 화면 고정 · z-index 40 · 클릭은 통과 (리수 메뉴·권한창이 이 위로 뜨는지 보세요)');
-      await body.appendChild(el);
-      bBand = el;
-      console.log(TAG, 'B안 띠를 띄웠다');
-    } catch (e) {
-      console.log(TAG, 'B안 띠 실패', e && e.message);
-    }
-  }
-
-  // ── 4. 시작: 메인 화면 권한 → 스크롤 이벤트(되면) 아니면 폴링 ─────────────────────
+  // ── 4. 시작: 메인 화면 권한 → 스크롤 이벤트(되면) 아니면 폴링 · 클릭 ─────────────────────
   try { doc = await Risuai.getRootDocument(); } catch { doc = null; }
   if (!doc) {
     console.log(TAG, '메인 화면 권한이 없다 — 리수 설정 → 플러그인 → 이 플러그인 줄의 방패 아이콘으로 권한을 초기화한 뒤 다시');
@@ -237,7 +323,18 @@
     mode = '폴링(이 리수는 scroll을 못 받음)';
     setInterval(update, 250);
   }
-  await startBandTest();
-  console.log(TAG, '시작 —', mode, '·', LAYOUT);
+  let clickChain = Promise.resolve();
+  try {
+    // 클릭은 하나씩 차례로 — 앞 클릭의 토글이 끝나기 전에 다음 클릭이 상태를 읽으면 두 번 뒤집힌다
+    await doc.addEventListener('click', (ev) => {
+      clickChain = clickChain.then(() => onClick(ev)).catch((e) => console.log(TAG, '클릭 오류', e && e.message));
+      return clickChain;
+    }, true);
+    clickOk = true;
+  } catch (e) {
+    console.log(TAG, '클릭을 못 받는다', e && e.message);
+  }
+  setInterval(() => { if (fs.on) schedule(); }, 200); // 전체화면 동안: 새 메시지·다시 그리기·창 크기 변화를 따라간다
+  console.log(TAG, '시작 —', mode, '·', LAYOUT, '· 무대', `${STAGE_PCT}%`);
   update();
 })();

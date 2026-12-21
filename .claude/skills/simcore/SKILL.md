@@ -37,6 +37,7 @@ v1.6까지를, **아틀리에**(Atelier Resleriana 이식) 실기가 v1.7 줄기
 | 이 PC 다리 | `simcore\tools\cli-bridge\simcore-cli-bridge.js` (+ `cli-bridge.bat`·README) — 편집기 생성을 이 PC의 Claude Code·Codex 구독으로. 플러그인 쪽은 어댑터 `probeCli`·`callCliLLM`, 편집기 `buildGenModelRow`의 `cli` 가지 (v1.20.0 ①). 가짜 실행 파일로 도는 `테스트/test-clibridge.js`. 배포판 = `node tools/cli-bridge/pack.js` → `배포\SimCore-bridge.zip`(bat·js·사용법 README.txt, 고치면 다시 만들 것) |
 | 베리디아 봇 | `simcore\베리디아\estate-vars.js` (생성기 — **여기만 고친다**, 실행에 3분쯤) → `make-bundle.js` → `베리디아-번들.json` · 지도 그림 `베리디아\에셋\map_estate.webp`(카드 추가 에셋 `map_estate`) |
 | **얼헌 봇** (이식·개조) | `simcore\얼헌\hunter-vars.js` (생성기 + 자체 테스트 — **여기만 고친다**, 실행하면 `헌터-신안.json` 재생성) · `convert-import.js` (원본 로어북·정규식 → 심코어판 JSON) · `hunter-dlc.js` (남의 DLC 호환 이름표 — 위 둘이 같이 읽는다) · `build-bundle.js` (배포 번들 조립) · 설계 `docs/design-얼헌-개조.md` |
+| **바이오로이드 봇** (개발 대상, v1.28.0~) | `simcore\바이오로이드\tycoon-vars.js` (생성기 + 자체 시험 — **여기만 고친다**, ❗면 안 씀) → `바이오로이드-스키마.json` · `make-bundle.js` → `바이오로이드-번들.json`(스키마 + 로어북, 정규식 없음) · 로어북 글 `lore.js` · 그림 이름 `list-assets.js` → `에셋-이름.json`(그림 480장은 리포 밖 `E:\0.Risu\nai\아즈키`) · 사용법 `README.md` · 설계 `docs/design-바이오로이드-타이쿤.md` §6.4 |
 | 배포글 | `simcore\배포\*.html` (패치 공지·가이드 11탄·후기·설치 안내) |
 | 설계 문서 | `simcore\docs\design-*.md` (시간·시나리오레이터·에셋 슬롯·편성표·모듈 애드온·UI 크롬·**비밀**(`design-비밀.md`, §9 미결: SECTIONS 패치 합류·새 시작 페이지 단계 강제 열기/닫기)·**권한 단계**(`design-권한-단계.md` — 기본층은 허가 없이 · 리수에 직접 손대는 건 허가 시 확장층, 금지 #14)…) + `docs\ai-mistakes.md` |
 | 이 스킬 | `simcore\.claude\skills\simcore\` — 리포에 같이 산다. 기능이 자라면 같이 고친다 |

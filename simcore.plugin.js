@@ -11621,6 +11621,7 @@ const frontMod = require('./front');    // 무대 뒤 (v1.12.0) — 유저가 �
 const gaugeMod = require('./gauge');    // 사건 게이지 (v1.14.0) — 랜덤 사건이 작중 시간으로 차는 숨은 게이지로 온다, 옵트인
 const sampleMod = require('./sample');  // 추첨 (v1.18.0) — 후보 풀에서 N개를 중복 없이 목록 변수에, 옵트인
 const sheetMod = require('./sheet');    // 동적 시트 (v1.27.0) — 마크한 시트의 채팅별 '지금 달라진 점' 칸, 옵트인
+const scheduleMod = require('./schedule'); // 주간 일정 (v1.28.0) — 요일 칸·today_job·⏩ 빨리 가기, 옵트인
 
 const DEFAULT_TEXT_MAXLEN = 200;
 const DEFAULT_SYSTEM_GUIDE =
@@ -12004,6 +12005,10 @@ function makeLookup(schema, vars) {
         if (v != null && v !== empty && !out.includes(v)) out.push(v);
       }
       return out;
+    }
+    // 주간 일정 오늘 칸 (v1.28.0) — 오늘 요일 칸 변수의 값(칸 없는 날·정산날은 ''). 같은 id의 파생이 있으면 양보 (deployed와 같은 결)
+    if (name === 'today_job' && schema.schedule && !derivedById.today_job) {
+      return scheduleMod.todayJob(scheduleMod.scheduleConfig(schema), vars, tcfg ? exposedValues(tcfg, vars[EPOCH_KEY]).weekday : null);
     }
     const d = derivedById[name];
     if (!d) return undefined;
@@ -12631,6 +12636,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   // 같은 사이클의 output(즉시·지연·브리지 소급 모두)에서 "방금 발동했다"를 알 수 없다.
   // 다음 sendPhase에서 통째로 리셋 → 리롤은 pre 스냅샷에서 재계산되므로 안전.
   state.meta.firedThisSend = {};
+  delete state.meta.ffRan;     // ⏩ 빨리 가기 결과는 그 전송의 것 (v1.28.0) — 1.6이 다시 적는다
   state.meta.suggestions = []; // 다음 행동 제안은 이번 입력으로 소비됐다 — 보조 AI가 새로 채운다
 
   // 0.5 갈림길 집행 — /선택은 명령 시점에 기록만 하고(pendingChoicePick) 여기서 집행한다.
@@ -12766,6 +12772,11 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   // 1.5 시간 진행 소비 — 액션(🌙 하루를 마친다 등)이 굳힌 진행량을 지금 반영해야
   // 아래 상태 블록의 날짜가 새 날로 나가고, AI가 이튿날 장면을 쓴다
   consumeTimeSkips(schema, state, changeLog);
+
+  // 1.6 ⏩ 빨리 가기 (v1.28.0 주간 일정) — 걸려 있으면 정산날까지 남은 날을 하루씩, 그날 일정으로 하루 닫기 액션을 돌린다.
+  // 1단계(버튼 경로)와 같은 일을 날마다 — 정산은 그 액션 한 벌. 버튼이 이미 오늘을 닫았으면 요일로 세므로 그다음 날부터다.
+  // 전송 단계라 리롤은 pre 스냅샷에서 같은 rng로 같은 결과. 결과는 meta.ffRan (응답 단계가 보조의 시간 입력을 버린다)
+  if (state.meta.ff) state.meta.ffRan = runFastForward(schema, state, rng, changeLog, injects);
 
   // 1.7 교전 방치 판정 (v1.14.6 — 3.93에서 앞당김) — 상태 블록·지시문이 fight_on을 읽기 **전에** 정리한다. 전엔 지시문이
   // "교전 중"을 보고 난 뒤에 정리돼 같은 프롬프트에 "교전 중" 지시문과 "흐지부지 끝났다"가 같이 실렸다. 줄은 3.93 자리에 싣는다.
@@ -13640,6 +13651,118 @@ function toggleAction(schema, prevState, actionId) {
   return { state, armed: true };
 }
 
+// ── ⏩ 빨리 가기 (v1.28.0 주간 일정) ─────────────────────────────
+// 설계 docs/design-바이오로이드-타이쿤.md §5.3 · 계획 docs/plans/2026-12-21-주간-일정.md "정한 것".
+// 걸면(meta.ff) 다음 전송 1.6단계가 정산날까지 남은 날을 하루씩 하루 닫기 액션으로 닫는다. 'event'만 걸린 채 남고 나머지는 푼다.
+
+/** 지금 요일 이름 — 시간 체계가 없으면 null (expose 목록과 무관하게 epoch에서 계산) */
+function weekdayNow(schema, vars) {
+  const tcfg = timeConfig(schema);
+  return tcfg ? exposedValues(tcfg, vars[EPOCH_KEY]).weekday : null;
+}
+
+/** 패널 [⏩ 빨리 가기] — on이면 걸고 아니면 푼다. 못 걸면 blocked = 사유 글 (toggleAction과 같은 모양) */
+function armFastForward(schema, prevState, on) {
+  const state = reconcileState(schema, clone(prevState));
+  if (!on) { delete state.meta.ff; return { state, armed: false }; }
+  if (!dayCloseAction(schema)) return { state, armed: false, blocked: '하루 닫기 액션이 없어요 — 빨리 가기는 날마다 그 정산을 돌린다' };
+  const can = scheduleMod.canFastForward(scheduleMod.scheduleConfig(schema), weekdayNow(schema, state.vars));
+  if (!can.ok) return { state, armed: false, blocked: can.reason };
+  state.meta.ff = { at: state.meta.turn };
+  return { state, armed: true };
+}
+
+/**
+ * 하루 닫기 한 번 — 전송 경로(1단계 버튼과 같은 일): 판정(전투 안무 판정은 건너뜀 — 응답 단계 5.4와 같음) → 효과 →
+ * 판정 줄은 이번 프롬프트로 → 그 액션의 시간 고정(set·add) → 시간 소비. 마지막 set 고정을 돌려준다(없으면 null).
+ * 액션의 inject는 날마다 되풀이하지 않는다(같은 글이 이미 있으면 건너뜀) — 날 줄과 guide가 그 몫을 한다.
+ */
+function closeDayAtSend(schema, state, dc, rng, changeLog, injects) {
+  const chk = dc.check ? (schema.checks || []).find((c) => c.id === dc.check) : null;
+  const res = chk && !(chk.fight && typeof chk.fight === 'object') ? rollCheck(schema, state, chk, rng, changeLog) : null;
+  applySets(schema, state, dc.effects, rng, changeLog, `action:${dc.id}`);
+  if (dc.inject && !injects.includes(dc.inject)) injects.push(dc.inject);
+  if (res) { injects.push(res.line); if (res.inject) injects.push(res.inject); }
+  const tcfg = timeConfig(schema);
+  const pins = tcfg ? tcfg.pins.filter((p) => p.action === dc.id) : [];
+  const setPin = applyTimePins(schema, state, pins, changeLog, 'timePin');
+  consumeTimeSkips(schema, state, changeLog);
+  return setPin || null;
+}
+
+/** 하루 닫기 한 번의 변화 — 숫자 변수의 처음→끝 증감 (시간 키·흐른 분은 뺀다) */
+function dayDeltas(schema, changes) {
+  const byId = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
+  const skip = new Set([EPOCH_KEY, SKIP_DAY, SKIP_MIN, TURN_MIN_KEY]);
+  const first = new Map();
+  const last = new Map();
+  for (const c of changes) {
+    const v = byId[c.id];
+    if (!v || skip.has(c.id) || (v.type !== 'int' && v.type !== 'float')) continue;
+    if (!first.has(c.id)) first.set(c.id, Number(c.from));
+    last.set(c.id, Number(c.to));
+  }
+  return [...first.keys()]
+    .map((id) => ({ label: byId[id].label || id, delta: last.get(id) - first.get(id) }))
+    .filter((d) => Number.isFinite(d.delta) && d.delta !== 0);
+}
+
+/** 그날이 사건이 날 날인가 — 작업 4가 채운다 (지금은 늘 아니다) */
+function predictEventDay(schema, state, ctx) { return false; }
+
+/**
+ * 빨리 가기 한 번 (전송 1.6). 바퀴마다: 정산날 → settle · 상한 → max · 사건 날 → event(정산 안 하고 선다) ·
+ * 하루 닫기 when 거짓 → gate · 닫기 · epoch가 안 늘면 stuck · stopWhen 참 → crisis.
+ * @returns {{ days: number, stop: string, from: string|null, to: string|null }}
+ */
+function runFastForward(schema, state, rng, changeLog, injects) {
+  const cfg = scheduleMod.scheduleConfig(schema);
+  const dc = dayCloseAction(schema);
+  const from = weekdayNow(schema, state.vars);
+  const res = { days: 0, stop: 'gate', from, to: from };
+  if (!cfg || !cfg.ff || !cfg.settleDay || !dc) {
+    delete state.meta.ff;
+    injects.push(scheduleMod.stopLine('gate', from, cfg && cfg.ff));
+    return res;
+  }
+  const lines = [];
+  const ctx = { first: true, prevTruth: {} };
+  let lastSetPin = null;
+  let stop;
+  for (;;) {
+    const today = weekdayNow(schema, state.vars);
+    if (today === cfg.settleDay) { stop = 'settle'; break; }
+    if (res.days >= scheduleMod.FF_MAX_DAYS) { stop = 'max'; break; }
+    if (predictEventDay(schema, state, ctx)) { stop = 'event'; break; }
+    ctx.first = false;
+    if (dc.when && !truthy(evaluate(dc.when, makeLookup(schema, state.vars), null))) { stop = 'gate'; break; }
+    const job = scheduleMod.todayJob(cfg, state.vars, today);
+    const mark = changeLog.length;
+    const epoch0 = state.vars[EPOCH_KEY];
+    const sp = closeDayAtSend(schema, state, dc, rng, changeLog, injects);
+    if (sp) lastSetPin = sp;
+    res.days++;
+    lines.push(scheduleMod.dayLine(today, job, dayDeltas(schema, changeLog.slice(mark))));
+    if (!(state.vars[EPOCH_KEY] > epoch0)) { stop = 'stuck'; break; }
+    if (cfg.ff.stopWhen && truthy(evaluate(cfg.ff.stopWhen, makeLookup(schema, state.vars), null))) { stop = 'crisis'; break; }
+  }
+  res.stop = stop;
+  res.to = weekdayNow(schema, state.vars);
+  if (stop !== 'event') delete state.meta.ff;
+  // 정산날에 건 채 남아 있던 경우(첫 바퀴가 정산날) — 아무것도 안 하고 푼다
+  if (res.days === 0 && stop === 'settle') return res;
+  if (res.days) injects.push(scheduleMod.headLine(from, res.to, res.days));
+  injects.push(...lines, scheduleMod.stopLine(stop, res.to, cfg.ff));
+  if (res.days) {
+    injects.push(cfg.ff.guide);
+    // 날짜는 반복이 정했다 — 하루 닫기가 이번 전송에 돈 것으로 치고(유령 밤 빗장·쿨다운) 보조의 skip_min 창구를 닫는다
+    state.meta.firedThisSend[dc.id] = true;
+    state.meta.actionLastUsed[dc.id] = state.meta.turn;
+    state.meta.timePin = lastSetPin ? { min: lastSetPin.min, label: lastSetPin.label || lastSetPin.action } : { min: 0, label: 'fastForward' };
+  }
+  return res;
+}
+
 // ── 낱말 자동 무장 (v1.7.7) — 유저 글에 액션의 keywords가 있으면 버튼을 안 눌러도 그 턴에 무장 ──
 // 판정(채집·조합·납품·교전)은 버튼이 유일한 통로였다 — "버튼 안 누르면 서사로만 지나가 주사위가 안 구른다"
 // (아틀리에 실기). 유저가 글로 의도를 밝히면 그게 곧 버튼이다. 이미 무장이면 손대지 않고(끄지 않는다),
@@ -14460,6 +14583,7 @@ module.exports = {
   sendPhase, outputPhase, toggleAction, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   renderTemplate, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
+  weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)
   DEFAULT_TEXT_MAXLEN, DEFAULT_LIST_MAX_ITEMS, DEFAULT_LIST_ITEM_MAXLEN,
 };
 

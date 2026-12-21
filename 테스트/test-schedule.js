@@ -186,6 +186,118 @@ if (sch) {
   }
 }
 
+// ── ② 엔진 — 노출·걸기·하루씩 반복 (작업 3) ──
+const engine = SC.require('engine');
+const { seededRng } = SC.require('rng');
+const rngOf = (i, l) => seededRng('sched', i, l);
+const PLAN = { job_wed: '우유', job_thu: '꿀', job_fri: '우유', job_sat: '휴식' };
+const boot = (schema = BOT, start = null, plan = PLAN) => {
+  const s = clone(schema); if (start) s.time.start = start;
+  const st = engine.initState(s); st.meta.setupDone = true; Object.assign(st.vars, plan);
+  return { s, st };
+};
+const look = (s, st) => engine.makeLookup(s, st.vars);
+const sendOf = (s, st, i = 0) => engine.sendPhase(s, st, { rng: rngOf(i, 's') });
+if (sch && typeof engine.armFastForward === 'function') {
+  {
+    const { s, st } = boot();
+    ck('② 2026-05-20은 수요일 (weekdayNow)', engine.weekdayNow(s, st.vars) === '수', String(engine.weekdayNow(s, st.vars)));
+    ck('② today_job 수 → 수요일 칸 값', look(s, st)('today_job') === '우유', String(look(s, st)('today_job')));
+    const sun = boot(BOT, '2026-05-24 09:00');
+    ck('② today_job 정산날(일) → 빈 글', engine.weekdayNow(sun.s, sun.st.vars) === '일' && look(sun.s, sun.st)('today_job') === '', '');
+    const plain = clone(BOT); delete plain.schedule;
+    ck('② 일정 없는 스키마는 today_job을 노출하지 않는다', engine.makeLookup(plain, engine.initState(plain).vars)('today_job') === undefined, '');
+  }
+  {
+    const sat = boot(BOT, '2026-05-23 10:00');
+    const a1 = engine.armFastForward(sat.s, sat.st, true);
+    ck('② 토요일엔 못 건다 + 사유', a1.armed === false && typeof a1.blocked === 'string' && !a1.state.meta.ff, J(a1.blocked));
+    const sun = boot(BOT, '2026-05-24 10:00');
+    ck('② 일요일엔 못 건다', engine.armFastForward(sun.s, sun.st, true).armed === false, '');
+    const noDc = clone(BOT); delete noDc.actions[0].dayClose; noDc.schedule = clone(SCHED);
+    const nd = boot(noDc);
+    const a2 = engine.armFastForward(nd.s, nd.st, true);
+    ck('② 하루 닫기 액션이 없으면 못 건다', a2.armed === false && typeof a2.blocked === 'string', J(a2));
+    const { s, st } = boot();
+    const a3 = engine.armFastForward(s, st, true);
+    ck('② 수요일엔 걸린다 (meta.ff)', a3.armed === true && !!a3.state.meta.ff, J(a3.state.meta.ff));
+    const a4 = engine.armFastForward(s, a3.state, false);
+    ck('② 풀기', a4.armed === false && !a4.state.meta.ff, '');
+  }
+  {
+    // 수 15:00에 걸고 보냄 → 수·목·금·토 닫기 네 번 → 일 07:00
+    const { s, st } = boot();
+    const send = sendOf(s, engine.armFastForward(s, st, true).state);
+    const L = look(s, send.state);
+    ck('② 수에 걸고 보내면 일요일 07:00', engine.weekdayNow(s, send.state.vars) === '일' && L('hour') === 7 && L('minute') === 0, `${engine.weekdayNow(s, send.state.vars)} ${L('clock')}`);
+    ck('② 날마다 그날 칸으로 생산 (수 우유·금 우유 = 20), 연료 네 번', send.state.vars.milk === 20 && send.state.vars.fuel === 5, J([send.state.vars.milk, send.state.vars.fuel]));
+    ck('② ffRan = 4일 · settle · 수 → 일', J(send.state.meta.ffRan) === J({ days: 4, stop: 'settle', from: '수', to: '일' }), J(send.state.meta.ffRan));
+    ck('② 정산날에 닿으면 풀린다', !send.state.meta.ff, '');
+    const pb = send.promptBlock;
+    const want = ['[빨리 가기] 수 → 일 (4일)', '[수] 우유 — 우유 +10 · 연료 -1', '[목] 꿀 — 연료 -1', '[금] 우유 — 우유 +10 · 연료 -1', '[토] 휴식 — 연료 -1',
+      '[빨리 가기] 일 정산날에 닿았다.', '지나간 날들을 짧게 몰아 쓰고, 정산날 아침 장면에서 멈춰라.'];
+    const missing = want.filter((w) => !pb.includes(w));
+    ck('② 프롬프트에 머리·날 줄 넷·정산 줄·지침', !missing.length, missing.join(' / '));
+    ck('② 줄 순서: 머리 → 수 → 토 → 정산 → 지침', pb.indexOf(want[0]) < pb.indexOf(want[1]) && pb.indexOf(want[4]) < pb.indexOf(want[5]) && pb.indexOf(want[5]) < pb.indexOf(want[6]), '');
+    ck('② 그 턴 보조의 시간 창구를 닫는다 (meta.timePin)', !!send.state.meta.timePin, J(send.state.meta.timePin));
+    ck('② 하루 닫기 액션이 이번 전송에 돈 것으로 친다', send.state.meta.firedThisSend.sleep === true, J(send.state.meta.firedThisSend));
+    // 리롤 — 같은 pre·같은 rng면 같은 결과 (검토 초점 1)
+    const again = sendOf(s, engine.armFastForward(s, st, true).state);
+    ck('② 리롤해도 같은 결과 (상태·프롬프트)', J(again.state) === J(send.state) && again.promptBlock === send.promptBlock, '');
+  }
+  {
+    // 위기 — 연료 2로 시작: 수 닫기 1, 목 닫기 0 → 금 아침 crisis, 풀림
+    const { s, st } = boot(); st.vars.fuel = 2;
+    const send = sendOf(s, engine.armFastForward(s, st, true).state);
+    ck('② stopWhen(연료 바닥) → 금 아침 crisis, 닫기 2번, 풀림', J(send.state.meta.ffRan) === J({ days: 2, stop: 'crisis', from: '수', to: '금' }) && !send.state.meta.ff, J(send.state.meta.ffRan));
+    ck('② crisis 줄', send.promptBlock.includes('[빨리 가기] 금 아침에서 멈췄다 — fuel <= 0 (빨리 가기 풀림)'), '');
+  }
+  {
+    // 하루 닫기 조건이 거짓 → gate, 닫기 0, 머리 줄 없음
+    const g = clone(BOT); g.actions[0].when = 'fuel > 100';
+    const { s, st } = boot(g);
+    const armed = engine.armFastForward(s, st, true);
+    const send = sendOf(s, armed.state);
+    ck('② 하루 닫기 when 거짓 → gate, 0일, 풀림', send.state.meta.ffRan && send.state.meta.ffRan.stop === 'gate' && send.state.meta.ffRan.days === 0 && !send.state.meta.ff, J(send.state.meta.ffRan));
+    ck('② gate 줄만, 머리 줄 없음', send.promptBlock.includes('[빨리 가기] 하루를 닫을 수 없어 멈췄다 (빨리 가기 풀림)') && !send.promptBlock.includes('[빨리 가기] 수 →'), '');
+  }
+  {
+    // [하루 마감] 버튼 + 빨리 가기 같이 → 수요일은 버튼이, 목~토는 반복이 (검토 초점 2)
+    const { s, st } = boot();
+    const both = engine.armFastForward(s, engine.toggleAction(s, st, 'sleep').state, true).state;
+    const send = sendOf(s, both);
+    ck('② 버튼 + 빨리 가기: 닫기 4번(버튼 1 + 반복 3), 일요일', engine.weekdayNow(s, send.state.vars) === '일' && send.state.vars.fuel === 5 && send.state.vars.milk === 20 && send.state.meta.ffRan.days === 3,
+      J([engine.weekdayNow(s, send.state.vars), send.state.vars, send.state.meta.ffRan]));
+  }
+  {
+    // 수요일 새벽 2시 — 첫 닫기는 수 07:00 (검토 초점 3)
+    const { s, st } = boot(BOT, '2026-05-20 02:00');
+    const send = sendOf(s, engine.armFastForward(s, st, true).state);
+    ck('② 새벽에 걸어도 일요일까지: 닫기 5번(수·수·목·금·토), settle', engine.weekdayNow(s, send.state.vars) === '일' && J(send.state.meta.ffRan) === J({ days: 5, stop: 'settle', from: '수', to: '일' }) && send.state.vars.fuel === 4,
+      J([send.state.meta.ffRan, send.state.vars.fuel]));
+  }
+  {
+    // 시간 고정표(set) 하루 닫기 — 효과에 skip_min 식이 없어도 고정표가 날을 넘긴다.
+    // set의 min은 "흐를 분"(시각이 아니다) — 하루치 1440분이면 수 15:00 → 일 15:00, 닫기 4번
+    const P = clone(BOT); P.actions[0].effects = P.actions[0].effects.filter((e) => e.set !== 'skip_min');
+    P.time.pins = [{ action: 'sleep', mode: 'set', min: 1440, label: '하루' }];
+    const { s, st } = boot(P);
+    const send = sendOf(s, engine.armFastForward(s, st, true).state);
+    const L = look(s, send.state);
+    ck('② 시간 고정표(set 1440분)로도 일요일, 4일', engine.weekdayNow(s, send.state.vars) === '일' && L('hour') === 15 && send.state.meta.ffRan.days === 4, J([engine.weekdayNow(s, send.state.vars), L('clock'), send.state.meta.ffRan]));
+    ck('② 그때 meta.timePin은 마지막 set 고정', send.state.meta.timePin && send.state.meta.timePin.min === 1440, J(send.state.meta.timePin));
+  }
+  {
+    // 옵트인 — 일정 없는 스키마의 전송 상태엔 ff·ffRan이 없다
+    const plain = clone(BOT); delete plain.schedule;
+    const st = engine.initState(plain); st.meta.setupDone = true;
+    const send = engine.sendPhase(plain, st, { rng: rngOf(0, 's') });
+    ck('② 일정 없는 스키마: meta.ff·ffRan 키 없음', !('ff' in send.state.meta) && !('ffRan' in send.state.meta), J(Object.keys(send.state.meta)));
+  }
+} else if (sch) {
+  ck('② engine.armFastForward가 있다', false, typeof engine.armFastForward);
+}
+
 // ── ⑤ 검증 배선 (작업 2) ──
 if (sch) {
   const V = SC.require('validate');

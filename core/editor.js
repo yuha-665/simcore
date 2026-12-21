@@ -24,7 +24,8 @@ const engine = require('./engine');
 const { TEMPLATES } = require('./templates');
 const { diagnose, compareDiagnoses } = require('./diagnose');
 const patchMod = require('./patch');
-const { composeName, renderTag, resolveInPack, auxImageSpec, mainInjectionText } = require('./assets');
+const { composeName, renderTag, resolveInPack, auxImageSpec, mainInjectionText,
+  stripImgExt, variantOf, assetNameSet, variantGroups } = require('./assets');
 const { timeConfig, exposedValues, EXPOSABLE, EXPOSED_LABELS, SKIP_DAY, SKIP_MIN } = require('./time');
 const { INTENSITIES } = require('./scenario');
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 종류·존재 알림 상수
@@ -4573,7 +4574,8 @@ const FEATURE_MAP = [
     what: '후보에서 N개를 중복 없이 뽑아 목록에 (풀은 탭에서, 효과 `sample`은 패치로 됨)',
     on: (s) => fmN(s.pools) > 0 },
   { id: 'assets', name: '에셋 팩', keys: ['assets'], where: '[에셋 관리자]',
-    what: '상황에 맞는 캐릭터 이미지를 서사에 싣기', on: (s) => fmN(s.assets?.packs) > 0 },
+    what: '상황에 맞는 캐릭터 이미지를 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2)로 올리고, 번호 없이 부르면 리수가 그중 무작위',
+    on: (s) => fmN(s.assets?.packs) > 0 },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
     what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
   { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
@@ -7132,14 +7134,22 @@ function changeVarType(v, newType) {
 // ── 에셋 팩: 실물 이름에서 슬롯 구조 감지 (🎨 층) ────────────
 // "Hiromi_angry_apron" 무리에서 구분자·칸 수·칸별 어휘를 읽어 팩 초안을 만든다.
 // 감지는 초안일 뿐 — format(출력 방언)은 봇의 표시 정규식에 맞게 사람이 확정한다.
+// 확장자 떼기·번호 떼기는 코어 assets(stripImgExt·variantOf) — 런타임 실존 대조와 같은 규약이다.
 // 알려진 이미지 확장자만 뗀다 — 일반 꼬리 규칙(\.[a-z0-9]+$)은 'Nakano_Miku.default'의
 // .default까지 확장자로 착각해 진짜 이름을 깎는다 (v0.83.2 실사고. party matchAssetName과 같은 목록)
-const IMG_EXT_RE = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
 
 function detectSlotsFromNames(names) {
   // 확장자는 떼고 본다 (v1.4.1) — 리수 버전따라 이름에 .webp가 붙어 와서 감지 어휘를
   // 오염시키고("Smile.webp") '.'가 구분자로 오인되던 실사고 (유저 제보: "이상하게 짤림")
-  const clean = [...new Set((names || []).map((n) => String(n).trim().replace(IMG_EXT_RE, '')).filter(Boolean))];
+  // 끝 번호도 뗀다 (v1.27.2) — 'azki.nude.determined.2'의 2는 칸이 아니라 같은 감정 그림의 몇 번째 장이다.
+  // 칸으로 두면 AI가 번호까지 골라 없는 번호를 부른다. 번호 없는 이름으로 부르면 리수가 그 번호들 중에서 고른다.
+  let numbered = 0;
+  const clean = [...new Set((names || []).map((n) => {
+    const s = stripImgExt(String(n).trim());
+    const v = s ? variantOf(s) : null;
+    if (v) { numbered++; return v.base; }
+    return s;
+  }).filter(Boolean))];
   if (clean.length < 2) return null;
   let sep = null, sepRows = [];
   for (const s of ['_', '-', '.', ' ']) {
@@ -7156,7 +7166,7 @@ function detectSlotsFromNames(names) {
     const values = [...new Set(rows.map((r) => r[c]).filter((v) => v != null))];
     cols.push({ values, optional: c >= minCols });
   }
-  return { sep, cols, covered: rows.length, total: clean.length };
+  return { sep, cols, covered: rows.length, total: clean.length, numbered };
 }
 
 // 감지 결과 → 팩 초안. 칸 이름은 관례 추정(0=인물, 1=감정)이고 사람이 고친다.
@@ -17340,6 +17350,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const A = ensureAssets();
       A.packs.push(packDraftFromDetect(det, 'pack' + (A.packs.length + 1)));
       assetNote = `구분자 '${det.sep}' 기준 ${det.covered}/${det.total}개 이름에서 칸 ${det.cols.length}개 감지 — ` +
+        (det.numbered ? `번호 붙은 그림 ${det.numbered}장은 번호를 떼고 묶었어요(같은 이름끼리 리수가 메시지마다 하나를 골라요). ` : '') +
         '출력 태그(format)는 봇의 표시 규약에 맞게 꼭 손볼 것.';
       rerender();
     } }, '에셋에서 자동 감지'));
@@ -17354,6 +17365,29 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
     if (assetNames) controls.appendChild(h('div', { class: 'sce-assets-count' },
       `실제 에셋 ${assetNames.length}개를 읽었어요. 각 팩 아래에서 조합 커버리지를 확인할 수 있습니다.`));
+    // 번호 무리 (v1.27.2) — 같은 감정 그림 여러 장(azki.nude.happy.1/.2). 고르는 건 리수다 — 여기선 이름마다 후보가 몇 장인지와
+    // 리수가 끝내 안 고르는 그림(자릿수가 섞인 번호 · 번호 없는 같은 이름에 가려진 번호)만 알린다. 둘 다 에러 없이 조용히 안 나온다.
+    if (assetNames) {
+      const vg = variantGroups(assetNames);
+      if (vg.length) {
+        const picks = vg.map((g) => g.picks.length);
+        const all = vg.reduce((n, g) => n + g.picks.length + g.wider.length, 0);
+        const lo = Math.min(...picks), hi = Math.max(...picks);
+        const few = (arr) => arr.slice(0, 6).join(', ') + (arr.length > 6 ? ' …' : '');
+        controls.appendChild(h('div', { class: 'sce-assets-count' },
+          `번호 붙은 그림 ${all}장을 이름 ${vg.length}개로 묶었어요 (이름 하나에 ${lo === hi ? lo : `${lo}~${hi}`}장). `
+          + '팩은 번호 없는 이름으로 부르고, 그중 한 장은 리수가 메시지마다 골라요 — 리수 판에 따라 늘 첫 장만 나오기도 해요(포켓리스 1.8.1).'));
+        const wider = vg.flatMap((g) => g.wider);
+        // 경고는 "번호 없이 부를 때"로 한정한다 — 번호 붙은 이름을 팩이 직접 부르는 봇(x와 x_2를 따로 쓰는)에선 그 그림도 나온다
+        if (wider.length) controls.appendChild(h('div', { class: 'sce-assets-note' },
+          `⚠ 번호 없이 부르면 안 나오는 번호 ${wider.length}장 — 번호 자릿수가 섞이면 리수는 짧은 쪽만 골라요: ${few(wider)}. `
+          + '한 이름에 10장 넘게 쓰려면 01, 02처럼 자릿수를 맞추세요.'));
+        const shadowed = vg.filter((g) => g.shadowed).map((g) => g.base);
+        if (shadowed.length) controls.appendChild(h('div', { class: 'sce-assets-note' },
+          `⚠ 번호 없는 같은 이름이 있어, 번호 없이 부르면 번호 붙은 그림은 안 나와요: ${few(shadowed)} — `
+          + '무작위로 쓰려면 번호 없는 쪽을 지우거나 번호를 붙이세요.'));
+      }
+    }
 
     // ── 모듈 팩 매니페스트 (v0.94) — 에셋 애드온을 모듈로 배포하는 통로 ──
     // 이미지는 모듈에 실리는데 팩 정의(지침)는 스키마에만 살던 구멍의 처방.
@@ -17432,12 +17466,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
 
     const packs = (a && a.packs) || [];
-    // 커버리지 대조도 확장자 관대화 (v1.4.1) — 팩 조합명엔 확장자가 없으니 뗀 꼴도 넣는다
-    // (v0.83.1 독트린: 대조는 양쪽에서 떼고 본다. 런타임 getAssetNameSet과 같은 규약)
-    const nameSet = assetNames ? new Set(assetNames.flatMap((n) => {
-      const b = String(n).replace(IMG_EXT_RE, '');
-      return b && b !== n ? [n, b] : [n];
-    })) : null;
+    // 커버리지 대조 Set = 런타임 getAssetNameSet과 **같은 함수**(코어 assetNameSet, v1.27.2) — 확장자 뗀 꼴(v1.4.1)과
+    // 번호 뗀 이름까지. 둘이 다르게 세면 "실존"이라 표시한 조합이 실제로는 빠지는 거짓말 표시가 된다.
+    const nameSet = assetNameSet(assetNames);
     const assetValidation = validateSchema(schema);
     const assetField = (label, control) => h('label', { class: 'sce-asset-field' },
       h('span', {}, label), control);

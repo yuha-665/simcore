@@ -1,7 +1,8 @@
 //@name simcore-vn-stage-test
 //@api 3.0
-//@version 0.5.0
-//@display-name VN 무대 시험 0.5 (SimCore 실험 — 확인 끝나면 지울 것)
+//@version 0.6.0
+//@display-name VN 무대 시험 0.6 (SimCore 실험 — 확인 끝나면 지울 것)
+//@arg debug string on=초록 진단 줄과 장면 번호를 보인다(기본, 시험용) / off=숨긴다(실제 플레이처럼)
 //@arg layout string frame=무대 위 + 대사창 아래(기본) / overlay=무대가 패널 전체, 아래쪽에 반투명 대사창 — 메시지 안 패널의 배치
 //@arg stage_pct string 메시지 안 패널의 무대 높이 비율(%) — 비우면 60, 25~85. 대사창이 나머지
 //@arg full_layout string 전체화면 배치 — right=왼쪽 무대 · 오른쪽 대화창(기본) / left=대화창이 왼쪽 / bottom=0.4처럼 아래 가운데 대화창
@@ -15,7 +16,8 @@
 //   기본     — 메시지 안 VN 패널(무대 + 대사창, 대사창만 스크롤). 무대엔 인물 최대 2명(한 명이면 가운데, 둘이면 왼쪽·오른쪽).
 //   전체화면 — 무대 왼쪽 위 [⛶ 전체화면]을 누르면 마지막 VN 메시지의 패널을 채팅 칸(왼쪽 패널 오른쪽 ~ 입력창 위)에 고정한다.
 //              미연시 배치: 배경이 칸 전체, 인물은 칸 높이만큼. 대화창은 0.5부터 기본이 오른쪽 세로 칸(무대와 영역 분리 — 인물을 안 가린다, 유저 그림),
-//              0.4의 아래 가운데 상자는 full_layout=bottom. [대화창 숨기기]로 대화창을 빼면 인물이 칸 가운데로 옮겨 간다. [▭ 최소화]를 누르면 원래 자리.
+//              0.4의 아래 가운데 상자는 full_layout=bottom. 대화창 가장자리의 손잡이(0.6)로 대화창을 빼면 인물이 칸 가운데로 옮겨 간다 —
+//              손잡이는 대화창에 붙어 같이 움직이고, 빼도 칸 끝에 남는다. [▭ 최소화]를 누르면 원래 자리.
 //              리수가 메시지를 다시 그려도(스트리밍) 풀리지 않게 display 훅 출력에도 고정 스타일·클래스를 싣는다.
 // 지시문: [vn:장면 이름|배경 에셋|인물1 에셋|인물2 에셋] — 뒤 칸은 비우거나 빼도 된다. 에셋 이름은 리수가 {{raw::}}로 실제 그림으로 바꾼다.
 // 이 파일은 버린다. 본 기능은 SimCore 안에 다시 짓는다(설계 ①).
@@ -46,10 +48,12 @@
   const BOX_W = await readInt('box_w', 480, 2000, 960);
   const BOX_H = await readInt('box_h', 15, 70, 34);
   const FIG_PCT = await readInt('fig_pct', 60, 150, 100);
+  const DEBUG = (await readArg('debug')) !== 'off';
+  // 대화창 손잡이 글 — 옆 칸이면 세로쓰기라 짧게
   const BOX_LABEL = {
-    right: { shown: '▶ 대화창 숨기기', hidden: '◀ 대화창 보이기' },
-    left: { shown: '◀ 대화창 숨기기', hidden: '▶ 대화창 보이기' },
-    bottom: { shown: '▼ 대화창 숨기기', hidden: '▲ 대화창 보이기' },
+    right: { shown: '▶ 숨기기', hidden: '◀ 대화창' },
+    left: { shown: '◀ 숨기기', hidden: '▶ 대화창' },
+    bottom: { shown: '▼ 숨기기', hidden: '▲ 대화창' },
   }[FULL_LAYOUT];
 
   // 전체화면 상태 — 플러그인 메모리에만 둔다(새로고침하면 꺼진다).
@@ -101,14 +105,18 @@
   function fullCss() {
     const fig = FIG_PCT > 100 ? `height:${FIG_PCT}%;top:2%;bottom:auto` : `height:${FIG_PCT}%`;
     const out = [
-      '.vnt-frame.vnt-full .vnt-boxbtn{display:inline-block}',
       '.vnt-frame.vnt-full .vnt-stage{position:absolute;top:0;left:0;right:0;bottom:0;flex:none}',
       `.vnt-frame.vnt-full .vnt-ch{${fig};transition:left .35s ease}`,
     ];
+    // 대화창 손잡이(0.6, 유저 요청 "대화창 쪽에 붙어있는 쪽이 UI적으로 더 편할 것") — 대화창 가장자리 바깥에 붙어 같이 움직이고,
+    // 대화창을 빼면 칸 끝에 남는다. 대화창 상자는 스크롤 상자라 그 안에 두면 바깥으로 못 나오므로 무대 쪽에 두고 자리를 맞춘다
+    const tab = 'display:flex;align-items:center;justify-content:center;background:rgba(10,12,18,.84);border:1px solid rgba(255,255,255,.16);font-size:12px;line-height:1.25;cursor:pointer;user-select:none';
     if (FULL_LAYOUT === 'bottom') { // 0.4: 아래 가운데 반투명 상자
       out.push(
         `.vnt-frame.vnt-full .vnt-box{position:absolute;left:0;right:0;bottom:18px;margin:0 auto;width:min(${BOX_W}px,94%);height:${BOX_H}%;flex:none;padding:10px 22px 14px;background:rgba(10,12,18,.74);border:1px solid rgba(255,255,255,.14);border-radius:12px;backdrop-filter:blur(3px);transition:transform .35s ease,opacity .35s ease}`,
         '.vnt-frame.vnt-full.vnt-hidebox .vnt-box{transform:translateY(calc(100% + 30px));opacity:0;pointer-events:none}',
+        `.vnt-frame.vnt-full .vnt-boxbtn{${tab};top:auto;left:50%;right:auto;bottom:calc(${BOX_H}% + 18px);transform:translateX(-50%);padding:5px 18px;border-bottom:0;border-radius:10px 10px 0 0;transition:bottom .35s ease}`,
+        '.vnt-frame.vnt-full.vnt-hidebox .vnt-boxbtn{bottom:0}',
       );
       return out.join('');
     }
@@ -128,7 +136,15 @@
       `.vnt-frame.vnt-full .vnt-box{position:absolute;top:0;bottom:0;${right ? `right:${SIDE_GAP}px;left:auto` : `left:${SIDE_GAP}px;right:auto`};width:${SIDE_W}%;height:auto;margin:0;flex:none;`
         + `padding:${right ? '44px' : '100px'} 22px 16px;background:rgba(10,12,18,.78);border:0;${right ? 'border-left' : 'border-right'}:1px solid rgba(255,255,255,.14);border-radius:0;backdrop-filter:blur(3px);transition:transform .35s ease,opacity .35s ease}`,
       `.vnt-frame.vnt-full.vnt-hidebox .vnt-box{transform:translateX(${right ? `calc(100% + ${SIDE_GAP}px + 24px)` : `calc(-100% - ${SIDE_GAP}px - 24px)`});opacity:0;pointer-events:none}`,
+      // 손잡이: 대화창의 안쪽 가장자리 바깥, 세로 가운데. 세로쓰기
+      `.vnt-frame.vnt-full .vnt-boxbtn{${tab};top:50%;${right ? `left:auto;right:calc(${SIDE_W}% + ${SIDE_GAP}px)` : `right:auto;left:calc(${SIDE_W}% + ${SIDE_GAP}px)`};`
+        + `transform:translateY(-50%);writing-mode:vertical-rl;padding:16px 7px;${right ? 'border-right:0;border-radius:10px 0 0 10px' : 'border-left:0;border-radius:0 10px 10px 0'};transition:${right ? 'right' : 'left'} .35s ease}`,
+      `.vnt-frame.vnt-full.vnt-hidebox .vnt-boxbtn{${right ? 'right' : 'left'}:${SIDE_GAP}px}`,
     );
+    // 진단 줄은 전체화면에서 무대 칸 아래 구석으로 — 대화창 글을 안 가리게
+    if (DEBUG) {
+      out.push(`.vnt-frame.vnt-full .vnt-debug{top:auto;bottom:8px;${right ? 'left:8px;right:auto' : 'right:8px;left:auto'};max-width:calc(100% - ${SIDE_W}% - ${SIDE_GAP}px - 60px)}`);
+    }
     return out.join('');
   }
   const CSS_FULL = fullCss();
@@ -144,11 +160,12 @@
         const pos = s.chs.length === 1 ? ['c'] : ['l', 'r']; // 한 명이면 가운데, 둘이면 적은 순서대로 왼쪽·오른쪽
         figures = s.chs.map((c, k) => `<img class="vnt-ch vnt-ch-${pos[k]}" src="{{raw::${c}}}" alt="">`).join('');
       }
-      return `<div class="vnt-layer vnt-l-${i}${i === 0 ? ' vnt-on' : ''}" style="${bg}">${figures}<span class="vnt-name">${i + 1}. ${esc(s.name)}</span></div>`;
+      return `<div class="vnt-layer vnt-l-${i}${i === 0 ? ' vnt-on' : ''}" style="${bg}">${figures}<span class="vnt-name">${DEBUG ? `${i + 1}. ` : ''}${esc(s.name)}</span></div>`;
     }).join('');
     return `<div class="vnt-stage">${layers}<span class="vnt-fs">${fs.on ? FS_LABEL.on : FS_LABEL.off}</span>`
       + `<span class="vnt-boxbtn">${fs.boxHidden ? BOX_LABEL.hidden : BOX_LABEL.shown}</span>`
-      + '<span class="vnt-debug">VN 무대 시험 0.5 · 플러그인 응답 대기 — 권한(메인 화면 접근)을 허락했는지 확인</span></div>';
+      + (DEBUG ? '<span class="vnt-debug">VN 무대 시험 0.6 · 플러그인 응답 대기 — 권한(메인 화면 접근)을 허락했는지 확인</span>' : '')
+      + '</div>';
   }
 
   function transform(content) {

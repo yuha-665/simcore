@@ -419,7 +419,7 @@ function makeLookup(schema, vars) {
     }
     // 주간 일정 오늘 칸 (v1.28.0) — 오늘 요일 칸 변수의 값(칸 없는 날·정산날은 ''). 같은 id의 파생이 있으면 양보 (deployed와 같은 결)
     if (name === 'today_job' && schema.schedule && !derivedById.today_job) {
-      return scheduleMod.todayJob(scheduleMod.scheduleConfig(schema), vars, tcfg ? exposedValues(tcfg, vars[EPOCH_KEY]).weekday : null);
+      return scheduleMod.todayJob(scheduleMod.scheduleConfig(schema), vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null);
     }
     const d = derivedById[name];
     if (!d) return undefined;
@@ -1033,6 +1033,8 @@ function flushCheckpoints(schema, state, changeLog) {
 // seenSheets (v1.27.0): 이번 프롬프트에 실린 시트 이름들 — 어댑터가 마커에서 모아 넘긴다(send 상태에 실려 리롤에도 같다)
 function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } = {}) {
   const state = reconcileState(schema, clone(prevState));
+  // ⏩ 빨리 가기 (v1.28.0) — "새로 참이 되는 사건"의 기준은 들어온 상태(직전 출력 단계가 본 것). 1단계 버튼이 날을 넘기기 전에 적는다
+  const ffEntryTruth = state.meta.ff ? eventTruth(schema, state) : null;
   if (seenSheets) sheetMod.noteSeen(state, seenSheets, state.meta.turn);
   const changeLog = [];
   const injects = [];
@@ -1187,7 +1189,17 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   // 1.6 ⏩ 빨리 가기 (v1.28.0 주간 일정) — 걸려 있으면 정산날까지 남은 날을 하루씩, 그날 일정으로 하루 닫기 액션을 돌린다.
   // 1단계(버튼 경로)와 같은 일을 날마다 — 정산은 그 액션 한 벌. 버튼이 이미 오늘을 닫았으면 요일로 세므로 그다음 날부터다.
   // 전송 단계라 리롤은 pre 스냅샷에서 같은 rng로 같은 결과. 결과는 meta.ffRan (응답 단계가 보조의 시간 입력을 버린다)
-  if (state.meta.ff) state.meta.ffRan = runFastForward(schema, state, rng, changeLog, injects);
+  // 쉬는 전송 (최종 검토) — 갈림길이 걸려 있으면 고를 때까지, 사건 날에서 선 다음 전송에 소식이 와 있으면 그 한 번(설계 §5.3 "그 턴을 사건에 내주고":
+  // 사건은 출력 단계가 터뜨려 다음 전송에 실린다 — 그 전송에서 반복이 돌면 사건이 몰아 쓰기 속에 묻혔다). 걸린 채 다음 입력에 이어 간다
+  if (state.meta.ff) {
+    const held = !!state.meta.ff.hold;
+    if (held) delete state.meta.ff.hold;
+    const rest = !!state.meta.pendingChoice || (held && state.meta.pendingNotifies.length > 0);
+    if (!rest) {
+      const ran = runFastForward(schema, state, rng, changeLog, injects, ffEntryTruth);
+      state.meta.ffRan = ran;
+    }
+  }
 
   // 1.7 교전 방치 판정 (v1.14.6 — 3.93에서 앞당김) — 상태 블록·지시문이 fight_on을 읽기 **전에** 정리한다. 전엔 지시문이
   // "교전 중"을 보고 난 뒤에 정리돼 같은 프롬프트에 "교전 중" 지시문과 "흐지부지 끝났다"가 같이 실렸다. 줄은 3.93 자리에 싣는다.
@@ -1731,7 +1743,9 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   {
     const tcfgP = timeConfig(schema);
     if (tcfgP && tcfgP.pins.length) {
-      const hit = tcfgP.pins.filter((p) => !p.action && pinMatchesText(p, pinText ?? seenText)); // 루아·off 모드도 서사+유저 글로 판정 (v1.14.6)
+      // 루아·off 모드도 서사+유저 글로 판정 (v1.14.6). ⏩ 빨리 가기 턴은 낱말을 안 본다 — 몰아 쓴 서사가 여러 날의 낱말을 담아
+      // add가 정산날 너머로 시계를 밀었다(최종 검토). 날짜는 반복이 정했다
+      const hit = state.meta.ffRan?.days > 0 ? [] : tcfgP.pins.filter((p) => !p.action && pinMatchesText(p, pinText ?? seenText));
       if (state.meta.timePin) {
         const from = Number(state.vars[SKIP_MIN]) || 0;
         // 전송 단계 set은 이미 굳었으니 0으로(보조 추정 버림). 대리 정산(proxy)의 set은 아직이라 그 값으로 갈아끼운다 (v1.14.5)
@@ -2049,10 +2063,16 @@ function toggleAction(schema, prevState, actionId) {
 // 설계 docs/design-바이오로이드-타이쿤.md §5.3 · 계획 docs/plans/2026-12-21-주간-일정.md "정한 것".
 // 걸면(meta.ff) 다음 전송 1.6단계가 정산날까지 남은 날을 하루씩 하루 닫기 액션으로 닫는다. 'event'만 걸린 채 남고 나머지는 푼다.
 
-/** 지금 요일 이름 — 시간 체계가 없으면 null (expose 목록과 무관하게 epoch에서 계산) */
+/** 요일 이름 — expose 목록과 무관하게 epoch에서 바로 (exposedValues는 expose에 든 이름만 돌려준다 — weekday를 안 보이는 봇도 일정이 돈다) */
+function weekdayOf(tcfg, epoch) {
+  const e = typeof epoch === 'number' && isFinite(epoch) ? epoch : tcfg.startEpoch;
+  return tcfg.weekdays[calendarOf(e, tcfg.calendar).wd];
+}
+
+/** 지금 요일 이름 — 시간 체계가 없으면 null */
 function weekdayNow(schema, vars) {
   const tcfg = timeConfig(schema);
-  return tcfg ? exposedValues(tcfg, vars[EPOCH_KEY]).weekday : null;
+  return tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null;
 }
 
 /** 패널 [⏩ 빨리 가기] — on이면 걸고 아니면 푼다. 못 걸면 blocked = 사유 글 (toggleAction과 같은 모양) */
@@ -2060,10 +2080,33 @@ function armFastForward(schema, prevState, on) {
   const state = reconcileState(schema, clone(prevState));
   if (!on) { delete state.meta.ff; return { state, armed: false }; }
   if (!dayCloseAction(schema)) return { state, armed: false, blocked: '하루 닫기 액션이 없어요 — 빨리 가기는 날마다 그 정산을 돌린다' };
-  const can = scheduleMod.canFastForward(scheduleMod.scheduleConfig(schema), weekdayNow(schema, state.vars));
+  const cfg = scheduleMod.scheduleConfig(schema);
+  const can = scheduleMod.canFastForward(cfg, weekdayNow(schema, state.vars));
   if (!can.ok) return { state, armed: false, blocked: can.reason };
+  // 멈춤 조건이 이미 참이면 걸지 않는다 — 걸면 위기 속에서 하루를 더 닫고서야 섰다 (최종 검토)
+  const sw = cfg.ff.stopWhen;
+  if (sw) {
+    let hot;
+    try { hot = truthy(evaluate(sw, makeLookup(schema, state.vars), null)); }
+    catch (e) { return { state, armed: false, blocked: `멈춤 조건(${sw})을 계산할 수 없어요 — ${e.message}` }; }
+    if (hot) return { state, armed: false, blocked: `지금 멈춤 조건(${sw})이 참이라 건너뛸 수 없어요` };
+  }
   state.meta.ff = { at: state.meta.turn };
   return { state, armed: true };
+}
+
+/** 조건 이벤트의 지금 참·거짓 — 빨리 가기가 "새로 참"을 가리는 기준 (깨진 식은 거짓 — 응답 단계 7과 같음) */
+function eventTruth(schema, state) {
+  const out = {};
+  const evs = schema.rules?.events || [];
+  if (!evs.length) return out;
+  const lk = makeLookup(schema, state.vars);
+  for (const ev of evs) {
+    let t = false;
+    try { t = truthy(evaluate(ev.when, lk, null)); } catch { t = false; }
+    out[ev.id] = t;
+  }
+  return out;
 }
 
 /**
@@ -2130,23 +2173,27 @@ function randomEligible(schema, state) {
 }
 
 /**
- * 그날이 사건이 날 날인가 (빨리 가기 한 바퀴의 맨 앞). 터뜨리지 않고 보기만 한다 — 그날 아침에서 서면 출력 단계가 지금처럼 터뜨린다.
- * - 조건 이벤트: 그날 상태로 when이 **새로 참**이 되면(첫 바퀴는 기록만). 응답 단계 7과 같은 거르기(터진 once·걸린 갈림길).
- * - 사건 게이지: 오늘 하루를 더 보내면 100에 닿나 — 흔들림 없는 평균(predictFill), 식힘 날은 먼저 뺀다. 옛 chancePerTurn은 못 본다.
+ * 지금 서면 이 턴 출력 단계가 사건을 터뜨리나 (빨리 가기 한 바퀴의 맨 앞). 터뜨리지 않고 보기만 한다 — 여기서 서면 출력 단계가 지금처럼 터뜨린다.
+ * - 조건 이벤트: when이 **새로 참**이 되면. 기준(ctx.prevTruth)은 전송에 들어온 상태 = 직전 출력 단계가 본 상태 — 1단계 버튼·1.5 소비가
+ *   이미 넘긴 날의 사건도 잡는다(최종 검토). 응답 단계 7과 같은 거르기(터진 once·걸린 갈림길).
+ * - 사건 게이지: 이번 전송에 흐른 시간만큼 차면 100에 닿나 — 출력 단계가 이 턴에 채울 양과 같은 셈(흔들림 없는 평균 predictFill),
+ *   식힘 날은 먼저 뺀다. 전엔 "오늘 하루를 더"를 얹어 하루 일찍 섰고, 출력은 그만큼 안 채워 사건이 안 터진 채 멈춤만 되풀이됐다(최종 검토).
+ *   옛 chancePerTurn은 못 본다.
  */
 function predictEventDay(schema, state, ctx) {
   let hit = false;
+  const now = eventTruth(schema, state);
   for (const ev of schema.rules?.events || []) {
+    const fresh = now[ev.id] && !ctx.prevTruth[ev.id];
+    ctx.prevTruth[ev.id] = now[ev.id];
+    if (!fresh) continue;
     if (ev.once && state.meta.firedOnce[ev.id]) continue;
     if (Array.isArray(ev.choices) && ev.choices.length && state.meta.pendingChoice) continue;
-    let t = false;
-    try { t = truthy(evaluate(ev.when, makeLookup(schema, state.vars), null)); } catch { t = false; }
-    if (!ctx.first && t && !ctx.prevTruth[ev.id]) hit = true;
-    ctx.prevTruth[ev.id] = t;
+    hit = true;
   }
   const gcfg = gaugeMod.gaugeConfig(schema);
   if (!hit && gcfg && randomEligible(schema, state).length) {
-    const days = timeConfig(schema) ? ((Number(state.vars[TURN_MIN_KEY]) || 0) + MIN_PER_DAY) / MIN_PER_DAY : 1;
+    const days = timeConfig(schema) ? (Number(state.vars[TURN_MIN_KEY]) || 0) / MIN_PER_DAY : 1;
     const cool = Number(state.vars[gaugeMod.COOL_KEY]) || 0;
     const g = Number(state.vars[gaugeMod.GAUGE_KEY]) || 0;
     const add = gaugeMod.predictFill(gcfg, makeLookup(schema, state.vars), Math.max(0, days - cool), !(cool > 0));
@@ -2155,51 +2202,77 @@ function predictEventDay(schema, state, ctx) {
   return hit;
 }
 
+// 새벽(이 시각 전)에 시작한 닫기는 같은 요일에 끝나도 된다 — 지난밤의 잠이다 (수 02:00 → 수 07:00). 낮에 시작한 닫기가 같은 요일에 끝나면 하루를 못 넘긴 것
+const FF_NIGHT_END_HOUR = 5;
+
 /**
- * 빨리 가기 한 번 (전송 1.6). 바퀴마다: 정산날 → settle · 상한 → max · 사건 날 → event(정산 안 하고 선다) ·
- * 하루 닫기 when 거짓 → gate · 닫기 · epoch가 안 늘면 stuck · stopWhen 참 → crisis.
+ * 빨리 가기 한 번 (전송 1.6). 바퀴마다: stopWhen 참 → crisis(닫기 전에 — 위기 속에서 하루를 더 닫지 않는다) · 정산날 → settle ·
+ * 상한 → max · 사건 날 → event(정산 안 하고 선다, 걸린 채 + 다음 전송은 사건 턴) · 하루 닫기 when 거짓 → gate ·
+ * 닫기 — 하루가 안 넘어갔으면(epoch 정지, 또는 낮에 시작해 같은 요일) 그 닫기를 되돌리고 stuck.
+ * 식이 실행 중에 던지면(검증은 통과하는 타입 오류) stopWhen → crisis, 하루 닫기 when → gate — 전송을 죽이지 않는다.
+ * @param entryTruth 전송에 들어온 상태의 조건 이벤트 참·거짓(eventTruth) — "새로 참"의 기준
  * @returns {{ days: number, stop: string, from: string|null, to: string|null }}
  */
-function runFastForward(schema, state, rng, changeLog, injects) {
+function runFastForward(schema, state, rng, changeLog, injects, entryTruth = null) {
   const cfg = scheduleMod.scheduleConfig(schema);
   const dc = dayCloseAction(schema);
   const from = weekdayNow(schema, state.vars);
   const res = { days: 0, stop: 'gate', from, to: from };
-  if (!cfg || !cfg.ff || !cfg.settleDay || !dc) {
+  const tcfg = timeConfig(schema);
+  if (!cfg || !cfg.ff || !cfg.settleDay || !dc || !tcfg) {
     delete state.meta.ff;
-    injects.push(scheduleMod.stopLine('gate', from, cfg && cfg.ff));
+    injects.push(scheduleMod.stopLine('gate', from, cfg && cfg.ff, 0));
     return res;
   }
   const lines = [];
-  const ctx = { first: true, prevTruth: {} };
+  const ctx = { prevTruth: { ...(entryTruth || eventTruth(schema, state)) } };
+  const holds = (src) => { try { return truthy(evaluate(src, makeLookup(schema, state.vars), null)); } catch { return null; } };
   let lastSetPin = null;
   let stop;
   for (;;) {
     const today = weekdayNow(schema, state.vars);
+    if (cfg.ff.stopWhen && holds(cfg.ff.stopWhen) !== false) { stop = 'crisis'; break; }   // 던지면(null)도 선다
     if (today === cfg.settleDay) { stop = 'settle'; break; }
     if (res.days >= scheduleMod.FF_MAX_DAYS) { stop = 'max'; break; }
     if (predictEventDay(schema, state, ctx)) { stop = 'event'; break; }
-    ctx.first = false;
-    if (dc.when && !truthy(evaluate(dc.when, makeLookup(schema, state.vars), null))) { stop = 'gate'; break; }
+    if (dc.when && holds(dc.when) !== true) { stop = 'gate'; break; }
     const job = scheduleMod.todayJob(cfg, state.vars, today);
-    const mark = changeLog.length;
+    const snap = clone(state);
+    const mark = changeLog.length, imark = injects.length;
     const epoch0 = state.vars[EPOCH_KEY];
+    const night = calendarOf(epoch0, tcfg.calendar).h < FF_NIGHT_END_HOUR;
     const sp = closeDayAtSend(schema, state, dc, rng, changeLog, injects);
+    if (!(state.vars[EPOCH_KEY] > epoch0) || (!night && weekdayNow(schema, state.vars) === today)) {
+      // 하루를 못 넘긴 닫기 — 되돌린다 (같은 요일을 또 정산하지 않게: 잠 8시간 set 고정이면 목을 세 번 닫았다).
+      // 제자리로 되돌린다 — state.meta·state.vars의 정체가 바뀌면 부르는 쪽이 먼저 잡은 참조(state.meta.ffRan = …)가 옛 객체에 쓴다
+      for (const k of Object.keys(state)) if (!(k in snap)) delete state[k];
+      for (const [k, v] of Object.entries(snap)) {
+        const cur = state[k];
+        if (v && typeof v === 'object' && !Array.isArray(v) && cur && typeof cur === 'object' && !Array.isArray(cur)) {
+          for (const kk of Object.keys(cur)) delete cur[kk];
+          Object.assign(cur, v);
+        } else state[k] = v;
+      }
+      changeLog.length = mark;
+      injects.length = imark;
+      stop = 'stuck';
+      break;
+    }
     if (sp) lastSetPin = sp;
     res.days++;
     lines.push(scheduleMod.dayLine(today, job, dayDeltas(schema, changeLog.slice(mark))));
-    if (!(state.vars[EPOCH_KEY] > epoch0)) { stop = 'stuck'; break; }
-    if (cfg.ff.stopWhen && truthy(evaluate(cfg.ff.stopWhen, makeLookup(schema, state.vars), null))) { stop = 'crisis'; break; }
   }
   res.stop = stop;
   res.to = weekdayNow(schema, state.vars);
-  if (stop !== 'event') delete state.meta.ff;
+  if (stop === 'event') state.meta.ff.hold = true;   // 사건 소식은 다음 전송에 실린다 — 그 전송은 사건 턴(1.6이 쉰다)
+  else delete state.meta.ff;
   // 정산날에 건 채 남아 있던 경우(첫 바퀴가 정산날) — 아무것도 안 하고 푼다
   if (res.days === 0 && stop === 'settle') return res;
   if (res.days) injects.push(scheduleMod.headLine(from, res.to, res.days));
-  injects.push(...lines, scheduleMod.stopLine(stop, res.to, cfg.ff));
+  injects.push(...lines, scheduleMod.stopLine(stop, res.to, cfg.ff, res.days));
   if (res.days) {
-    injects.push(cfg.ff.guide);
+    // 제작자 guide는 정산날까지 간 턴 것 — 도중에 서면 멈춘 날 아침 장면으로 (기본 guide가 "정산날 아침"을 말해 멈춤 줄과 어긋났다)
+    injects.push(stop === 'settle' ? cfg.ff.guide : scheduleMod.pauseGuideLine(res.to));
     // 날짜는 반복이 정했다 — 하루 닫기가 이번 전송에 돈 것으로 치고(유령 밤 빗장·쿨다운) 보조의 skip_min 창구를 닫는다
     state.meta.firedThisSend[dc.id] = true;
     state.meta.actionLastUsed[dc.id] = state.meta.turn;

@@ -1764,6 +1764,8 @@ function validateSchema(schema) {
     weekdays: tcfg ? tcfg.weekdays : null,
     varsById: varById,
     hasDayClose: (schema.actions || []).some((a) => a && a.dayClose === true),
+    // 하루 닫기 액션의 시간 고정 — 하루보다 짧은 set이면 빨리 가기가 같은 요일에서 멈춘다 (경고)
+    dayClosePins: tcfg ? tcfg.pins.filter((p) => p.action && (schema.actions || []).some((a) => a && a.dayClose === true && a.id === p.action)) : [],
     allowIds: new Set(((schema.updater && schema.updater.allow) || []).map((a) => (typeof a === 'string' ? a : a && a.id))),
     exprIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr,
   });

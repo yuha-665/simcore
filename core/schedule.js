@@ -46,7 +46,7 @@ function scheduleConfig(schema) {
  * 검증 — 경로 `$.schedule…`. weekdays가 없으면(시간 체계 없음) 그 하나만 오류.
  * exprIds·checkExpr는 validate.js의 것을 받는다 (checkExpr(src, path, knownIds, err, { allowRand })).
  */
-function validateSchedule(schema, { weekdays, varsById, hasDayClose, allowIds, exprIds, err, warn, checkExpr }) {
+function validateSchedule(schema, { weekdays, varsById, hasDayClose, dayClosePins, allowIds, exprIds, err, warn, checkExpr }) {
   const s = schema?.schedule;
   if (s === undefined) return;
   const P = '$.schedule';
@@ -102,6 +102,12 @@ function validateSchedule(schema, { weekdays, varsById, hasDayClose, allowIds, e
       }
     }
     if (f.stopWhen != null) checkExpr(f.stopWhen, `${FP}.stopWhen`, exprIds, err, { allowRand: false });
+    // set 고정의 min은 "흐를 분"이다 — 하루(1440분)보다 짧으면 낮에 시작한 닫기가 같은 요일에 머문다
+    for (const p of dayClosePins || []) {
+      if (p && p.mode === 'set' && Number(p.min) < 1440) {
+        warn(FP, `하루 닫기의 시간 고정(set ${p.min}분)이 하루(1440분)보다 짧아요 — 빨리 가기는 요일이 안 넘어간 닫기를 되돌리고 멈춥니다. 이튿날 아침까지 가는 skip_min 식을 권해요`);
+      }
+    }
   }
 }
 
@@ -188,18 +194,26 @@ function dayLine(day, job, deltas) {
 
 function headLine(from, to, n) { return `[빨리 가기] ${from} → ${to} (${n}일)`; }
 
-/** 멈춤 줄 — 'event'만 걸린 채 남고 나머지는 풀린다 (엔진이 판정) */
-function stopLine(stop, day, ffCfg) {
+/**
+ * 멈춤 줄 — 'event'만 걸린 채 남고 나머지는 풀린다 (엔진이 판정).
+ * days = 이번 전송에 닫은 날 수. 0이면 "아침"을 말하지 않는다 — 걸 때의 시각 그대로다.
+ * 'event'는 무슨 일인지 말하지 않는다 — 사건은 출력 단계가 터뜨려 다음 턴에 실린다(그 전에 모델이 지어내지 않게).
+ */
+function stopLine(stop, day, ffCfg, days = 1) {
+  const at = days > 0 ? `${day} 아침에서 ` : '';
   switch (stop) {
     case 'settle': return `[빨리 가기] ${day} 정산날에 닿았다.`;
-    case 'event': return `[빨리 가기] ${day} 아침에서 멈췄다 — 오늘 일이 생긴다. 다음 입력에 이어 간다.`;
-    case 'crisis': return `[빨리 가기] ${day} 아침에서 멈췄다 — ${ffCfg?.stopWhen ?? '위기'} (빨리 가기 풀림)`;
+    case 'event': return `[빨리 가기] ${days > 0 ? at : '여기서 '}잠시 멈췄다 — 남은 날은 나중에 이어 간다.`;
+    case 'crisis': return `[빨리 가기] ${at}멈췄다 — ${ffCfg?.stopWhen ?? '위기'} (빨리 가기 풀림)`;
     case 'gate': return '[빨리 가기] 하루를 닫을 수 없어 멈췄다 (빨리 가기 풀림)';
     case 'stuck': return '[빨리 가기] 하루가 넘어가지 않아 멈췄다 (빨리 가기 풀림)';
     case 'max': return `[빨리 가기] ${FF_MAX_DAYS}일에서 멈췄다 (빨리 가기 풀림)`;
     default: return '';
   }
 }
+
+/** 정산날 전에 선 턴의 몰아 쓰기 줄 — 제작자 guide는 정산날까지 간 턴 것이다(기본 글이 "정산날 아침"을 말한다) */
+function pauseGuideLine(day) { return `지나간 날들을 짧게 몰아 쓰고, ${day} 아침 장면에서 멈춰라.`; }
 
 /** 게임 패널 유틸 버튼 — 달력·지도와 같은 모양 */
 function scheduleButtonSpec(schema) {
@@ -210,5 +224,5 @@ function scheduleButtonSpec(schema) {
 module.exports = {
   SCHEDULE_DEFAULTS, FF_DEFAULTS, FF_MAX_DAYS,
   scheduleConfig, validateSchedule, todayJob, weekPos, isPastDay, canFastForward,
-  applySchedulePick, panelModel, dayLine, headLine, stopLine, scheduleButtonSpec,
+  applySchedulePick, panelModel, dayLine, headLine, stopLine, pauseGuideLine, scheduleButtonSpec,
 };

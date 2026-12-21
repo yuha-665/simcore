@@ -170,7 +170,7 @@ if (sch) {
     const ff = sch.scheduleConfig({ schedule: SCHED }).ff;
     const lines = {
       settle: '[빨리 가기] 일 정산날에 닿았다.',
-      event: '[빨리 가기] 금 아침에서 멈췄다 — 오늘 일이 생긴다. 다음 입력에 이어 간다.',
+      event: '[빨리 가기] 금 아침에서 잠시 멈췄다 — 남은 날은 나중에 이어 간다.',
       crisis: '[빨리 가기] 금 아침에서 멈췄다 — fuel <= 0 (빨리 가기 풀림)',
       gate: '[빨리 가기] 하루를 닫을 수 없어 멈췄다 (빨리 가기 풀림)',
       stuck: '[빨리 가기] 하루가 넘어가지 않아 멈췄다 (빨리 가기 풀림)',
@@ -180,6 +180,13 @@ if (sch) {
       const got = sch.stopLine(stop, stop === 'settle' ? '일' : '금', ff);
       ck(`stopLine ${stop}`, got === want, got);
     }
+    // 하루도 안 닫고 선 줄(0일)은 "아침"을 말하지 않는다 — 걸 때의 시각 그대로다 (최종 검토)
+    const ev0 = typeof sch.stopLine === 'function' ? sch.stopLine('event', '수', ff, 0) : '';
+    ck('stopLine event 0일', ev0 === '[빨리 가기] 여기서 잠시 멈췄다 — 남은 날은 나중에 이어 간다.', ev0);
+    const cr0 = typeof sch.stopLine === 'function' ? sch.stopLine('crisis', '수', ff, 0) : '';
+    ck('stopLine crisis 0일', cr0 === '[빨리 가기] 멈췄다 — fuel <= 0 (빨리 가기 풀림)', cr0);
+    const pg = typeof sch.pauseGuideLine === 'function' ? sch.pauseGuideLine('금') : '';
+    ck('pauseGuideLine — 도중에 멈춘 턴의 몰아 쓰기 줄', pg === '지나간 날들을 짧게 몰아 쓰고, 금 아침 장면에서 멈춰라.', pg);
   }
 
   // 버튼 spec
@@ -313,11 +320,15 @@ if (sch && typeof engine.armFastForward === 'function') {
     const send = sendOf(s, engine.armFastForward(s, st, true).state);
     ck('③ 조건 이벤트가 새로 참이 되는 금요일 아침에서 event, 닫기 2번', J(send.state.meta.ffRan) === J({ days: 2, stop: 'event', from: '수', to: '금' }), J(send.state.meta.ffRan));
     ck('③ event면 걸린 채 남는다', !!send.state.meta.ff, '');
-    ck('③ event 줄', send.promptBlock.includes('[빨리 가기] 금 아침에서 멈췄다 — 오늘 일이 생긴다. 다음 입력에 이어 간다.'), '');
+    ck('③ event 줄', send.promptBlock.includes('[빨리 가기] 금 아침에서 잠시 멈췄다 — 남은 날은 나중에 이어 간다.'), '');
     const out = outOf(s, send.state);
     ck('③ 그 턴 출력 단계에서 이벤트가 터진다', out.firedEvents.includes('fri'), J(out.firedEvents));
-    const next = sendOf(s, out.state, 1);
-    ck('③ 다음 입력에 금·토를 닫고 일요일 settle, 풀림', J(next.state.meta.ffRan) === J({ days: 2, stop: 'settle', from: '금', to: '일' }) && !next.state.meta.ff, J(next.state.meta.ffRan));
+    // 설계 §5.3 "그 턴을 사건에 내주고" — 사건 소식은 다음 전송에 실리므로 그 전송은 반복을 쉰다 (최종 검토)
+    const held = sendOf(s, out.state, 1);
+    ck('③ 다음 입력은 사건 턴 — 반복은 쉬고 걸린 채, 사건 소식이 실린다', !held.state.meta.ffRan && !!held.state.meta.ff && held.promptBlock.includes('[사건] 금요일 장날'),
+      J([held.state.meta.ffRan, held.state.meta.ff]));
+    const next = sendOf(s, outOf(s, held.state, 1).state, 2);
+    ck('③ 그다음 입력에 금·토를 닫고 일요일 settle, 풀림', J(next.state.meta.ffRan) === J({ days: 2, stop: 'settle', from: '금', to: '일' }) && !next.state.meta.ff, J(next.state.meta.ffRan));
   }
   {
     // 건 시점에 이미 참인 이벤트는 멈추게 하지 않는다
@@ -333,14 +344,15 @@ if (sch && typeof engine.armFastForward === 'function') {
     ck('③ 이미 터진 once 이벤트로는 안 선다', send.state.meta.ffRan.stop === 'settle', J(send.state.meta.ffRan));
   }
   {
-    // 사건 게이지(흔들림 0, 하루 25) — 60에서 시작: 수(60+25=85) 지나 목 아침(60+41.7)에서 선다
+    // 사건 게이지(흔들림 0, 하루 25) — 60에서 시작. 미리 보기는 출력 단계와 같은 셈(이번 전송에 흐른 시간만, 최종 검토):
+    // 수 15:00 → 목 07:00(16h, 76.7) → 금 07:00(40h, 101.7) — 금 아침에서 서고 그 턴 출력이 터뜨린다
     const g = clone(BOT); g.rules = { randomEvents: { gauge: { perDay: 25, jitter: 0 }, table: [{ id: 'visit', notify: '[사건] 손님', effects: [] }] } };
     const a = boot(g); a.st.vars.re_gauge = 60;
     const sa = sendOf(a.s, engine.armFastForward(a.s, a.st, true).state);
-    ck('③ 게이지가 차는 날(목) 아침에서 event, 닫기 1번', J(sa.state.meta.ffRan) === J({ days: 1, stop: 'event', from: '수', to: '목' }), J(sa.state.meta.ffRan));
+    ck('③ 게이지가 100을 넘는 날(금) 아침에서 event, 닫기 2번', J(sa.state.meta.ffRan) === J({ days: 2, stop: 'event', from: '수', to: '금' }), J(sa.state.meta.ffRan));
     const b = boot(g); b.st.vars.re_gauge = 60; b.st.vars.re_cool = 1;
     const sb = sendOf(b.s, engine.armFastForward(b.s, b.st, true).state);
-    ck('③ 식힘 1일이면 하루 늦게(금)', J(sb.state.meta.ffRan) === J({ days: 2, stop: 'event', from: '수', to: '금' }), J(sb.state.meta.ffRan));
+    ck('③ 식힘 1일이면 하루 늦게(토)', J(sb.state.meta.ffRan) === J({ days: 3, stop: 'event', from: '수', to: '토' }), J(sb.state.meta.ffRan));
     const c = clone(g); c.rules.randomEvents = { chancePerTurn: 0.5, table: [{ id: 'visit', notify: 'x', effects: [] }] };
     const cc = boot(c);
     const sc2 = sendOf(cc.s, engine.armFastForward(cc.s, cc.st, true).state);
@@ -392,6 +404,158 @@ if (sch && typeof engine.armFastForward === 'function') {
     const send = sendOf(s, engine.toggleAction(s, armed, 'load_cp').state, 1);
     ck('④ 빨리 가기를 건 채 되감으면 풀리고 반복도 안 돈다', !send.state.meta.ff && !send.state.meta.ffRan && engine.weekdayNow(s, send.state.vars) === '수',
       J([send.state.meta.ff, send.state.meta.ffRan, engine.weekdayNow(s, send.state.vars)]));
+  }
+}
+
+// ── ⑧ 최종 검토 수정 — 게이지 날·버튼 뒤 사건·weekday 미노출·몰아 쓰기 지침·짧은 하루·낱말 시간·던지는 식·사건 턴·갈림길·위기 ──
+if (sch && typeof engine.armFastForward === 'function') {
+  const outOf = (s, st, i = 0, opts = {}) => engine.outputPhase(s, st, {}, {}, { rng: rngOf(i, 'o'), ...opts });
+  const ffLines = (pb) => pb.split('\n').filter((l) => l.startsWith('[빨리 가기]'));
+  const PAUSE = (d) => `지나간 날들을 짧게 몰아 쓰고, ${d} 아침 장면에서 멈춰라.`;
+  const SETTLE_GUIDE = '지나간 날들을 짧게 몰아 쓰고, 정산날 아침 장면에서 멈춰라.';
+  const gaugeBot = () => {
+    const g = clone(BOT);
+    g.rules = { randomEvents: { gauge: { perDay: 25, jitter: 0 }, table: [{ id: 'visit', notify: '[사건] 손님', effects: [] }] } };
+    return g;
+  };
+  {
+    // 게이지 — 미리 보기가 출력 단계와 같은 셈이라 멈춘 그 턴에 터지고, 사건 턴 하나 쉬고 이어 간다
+    const { s, st } = boot(gaugeBot()); st.vars.re_gauge = 60;
+    const send = sendOf(s, engine.armFastForward(s, st, true).state);
+    const out = outOf(s, send.state);
+    ck('⑧ 게이지: 멈춘 그 턴 출력에서 터진다', out.firedEvents.includes('visit'), J([send.state.meta.ffRan, out.firedEvents, out.state.vars.re_gauge]));
+    const hold = sendOf(s, out.state, 1);
+    ck('⑧ 사건 턴: 다음 전송은 반복을 쉰다 (소식만, 빨리 가기 줄 없음, 걸린 채)',
+      !hold.state.meta.ffRan && !!hold.state.meta.ff && !ffLines(hold.promptBlock).length && hold.promptBlock.includes('[사건] 손님'),
+      J([hold.state.meta.ffRan, hold.state.meta.ff, ffLines(hold.promptBlock)]));
+    const next = sendOf(s, outOf(s, hold.state, 1).state, 2);
+    ck('⑧ 사건 턴 다음 입력에 이어 간다: 금·토 닫고 일요일 settle', J(next.state.meta.ffRan) === J({ days: 2, stop: 'settle', from: '금', to: '일' }) && !next.state.meta.ff,
+      J(next.state.meta.ffRan));
+  }
+  {
+    // 검토 재현(t14) — 보조가 매 턴 120분을 보내도 같은 멈춤 줄이 되풀이되지 않는다
+    const g = gaugeBot(); g.updater = { allow: [{ id: 'skip_min', maxGain: 720 }] };
+    const { s, st: st0 } = boot(g); st0.vars.re_gauge = 60;
+    let st = engine.armFastForward(s, st0, true).state;
+    const stops = []; let released = -1;
+    for (let i = 0; i < 8 && released < 0; i++) {
+      const send = sendOf(s, st, i);
+      if (send.state.meta.ffRan) stops.push(send.state.meta.ffRan.stop);
+      st = engine.outputPhase(s, send.state, { skip_min: 120 }, {}, { rng: rngOf(i, 'o'), seenText: 'x' }).state;
+      if (!st.meta.ff) released = i;
+    }
+    ck('⑧ 게이지 멈춤은 한 번, 사건 턴 하나 쉬고 정산날에 풀린다', J(stops) === J(['event', 'settle']) && released === 2, J([stops, released]));
+  }
+  {
+    // [하루 마감] 버튼 + 빨리 가기 — 버튼이 넘긴 목요일에 새로 참이 되는 사건도 본다 (기준 = 전송에 들어온 상태)
+    const b = clone(BOT); b.rules = { events: [{ id: 'thu', when: 'weekday == "목"', once: true, notify: '[사건] 목요일 손님', effects: [] }] };
+    const { s, st } = boot(b);
+    const both = engine.armFastForward(s, engine.toggleAction(s, st, 'sleep').state, true).state;
+    const send = sendOf(s, both);
+    ck('⑧ 버튼 + 빨리 가기: 버튼이 넘긴 목 아침에서 event, 반복 0일', J(send.state.meta.ffRan) === J({ days: 0, stop: 'event', from: '목', to: '목' }) && !!send.state.meta.ff,
+      J(send.state.meta.ffRan));
+    ck('⑧ 0일 event 줄은 "여기서"', send.promptBlock.includes('[빨리 가기] 여기서 잠시 멈췄다 — 남은 날은 나중에 이어 간다.'), J(ffLines(send.promptBlock)));
+    ck('⑧ 버튼 + 빨리 가기: 그 턴 출력에서 목요일 사건이 터진다', outOf(s, send.state).firedEvents.includes('thu'), '');
+  }
+  {
+    // time.expose에 weekday가 없어도 일정이 돈다 — 요일은 epoch에서 바로
+    const e = clone(BOT); e.time.expose = ['date', 'clock', 'hour', 'minute'];
+    const { s, st } = boot(e);
+    ck('⑧ weekday 미노출: weekdayNow = 수', engine.weekdayNow(s, st.vars) === '수', String(engine.weekdayNow(s, st.vars)));
+    ck('⑧ weekday 미노출: today_job = 수요일 칸', look(s, st)('today_job') === '우유', String(look(s, st)('today_job')));
+    const a = engine.armFastForward(s, st, true);
+    ck('⑧ weekday 미노출: 걸린다', a.armed === true, J(a.blocked));
+    const send = sendOf(s, a.state);
+    ck('⑧ weekday 미노출: 일요일까지 4일, 우유 20', J(send.state.meta.ffRan) === J({ days: 4, stop: 'settle', from: '수', to: '일' }) && send.state.vars.milk === 20,
+      J([send.state.meta.ffRan, send.state.vars.milk]));
+  }
+  {
+    // 몰아 쓰기 지침(guide)은 정산날까지 갔을 때만 — 도중에 서면 멈춘 날 아침 장면으로
+    const c = boot(); c.st.vars.fuel = 2;
+    const cs = sendOf(c.s, engine.armFastForward(c.s, c.st, true).state);
+    ck('⑧ crisis 턴: 정산날 지침 없음, 금 아침 줄', !cs.promptBlock.includes(SETTLE_GUIDE) && cs.promptBlock.includes(PAUSE('금')), J(cs.promptBlock.split('\n').slice(-3)));
+    const f = boot();
+    const fs_ = sendOf(f.s, engine.armFastForward(f.s, f.st, true).state);
+    ck('⑧ settle 턴: 정산날 지침 그대로, 멈춘 날 줄 없음', fs_.promptBlock.includes(SETTLE_GUIDE) && !fs_.promptBlock.includes(PAUSE('일')), '');
+    const ev = clone(BOT); ev.rules = { events: [{ id: 'fri', when: 'weekday == "금"', once: true, notify: 'x', effects: [] }] };
+    const e = boot(ev);
+    const es = sendOf(e.s, engine.armFastForward(e.s, e.st, true).state);
+    ck('⑧ event 턴: 정산날 지침 없음, 금 아침 줄', !es.promptBlock.includes(SETTLE_GUIDE) && es.promptBlock.includes(PAUSE('금')), J(ffLines(es.promptBlock)));
+  }
+  {
+    // 하루보다 짧은 set 고정(잠 8시간) — 같은 요일을 또 닫지 않는다: 그 닫기는 되돌리고 stuck
+    const P = clone(BOT); P.actions[0].effects = P.actions[0].effects.filter((x) => x.set !== 'skip_min');
+    P.time.pins = [{ action: 'sleep', mode: 'set', min: 480, label: '잠 8시간' }];
+    const { s, st } = boot(P, '2026-05-20 22:00');
+    const send = sendOf(s, engine.armFastForward(s, st, true).state);
+    const L = look(s, send.state);
+    ck('⑧ set 480분: 수 22:00 → 목 06:00 한 번 닫고 stuck, 풀림', J(send.state.meta.ffRan) === J({ days: 1, stop: 'stuck', from: '수', to: '목' }) && !send.state.meta.ff && L('hour') === 6,
+      J([send.state.meta.ffRan, L('clock')]));
+    ck('⑧ set 480분: 목요일은 정산 안 됨 (우유 = 수 몫 10, 연료 8)', send.state.vars.milk === 10 && send.state.vars.fuel === 8, J([send.state.vars.milk, send.state.vars.fuel]));
+    ck('⑧ set 480분: 되돌린 닫기의 날 줄 없음 + stuck 줄', !send.promptBlock.split('\n').some((l) => l.startsWith('[목]')) && send.promptBlock.includes('[빨리 가기] 하루가 넘어가지 않아 멈췄다 (빨리 가기 풀림)'),
+      J(send.promptBlock.split('\n')));
+    ck('⑧ set 480분: 그 턴 시간 고정은 성공한 닫기의 것', send.state.meta.timePin && send.state.meta.timePin.min === 480, J(send.state.meta.timePin));
+    const w = SC.require('validate').validateSchema(P).warnings;
+    ck('⑧ set 고정이 하루보다 짧으면 검증 경고', w.some((x) => x.path.startsWith('$.schedule.fastForward') && /480/.test(x.msg)), J(w));
+    const b2 = boot(P);
+    const s2 = sendOf(b2.s, engine.armFastForward(b2.s, b2.st, true).state);
+    ck('⑧ set 480분을 오후에 걸면 0일 stuck, 상태 그대로', J(s2.state.meta.ffRan) === J({ days: 0, stop: 'stuck', from: '수', to: '수' })
+      && s2.state.vars.milk === 0 && s2.state.vars.fuel === 9 && look(b2.s, s2.state)('hour') === 15 && !s2.state.meta.timePin,
+      J([s2.state.meta.ffRan, s2.state.vars.milk, s2.state.vars.fuel, s2.state.meta.timePin]));
+  }
+  {
+    // 빨리 가기 턴엔 낱말 시간 고정(add)도 안 얹는다 — 몰아 쓴 서사의 낱말이 시계를 정산날 너머로 밀지 않게
+    const P = clone(BOT); P.time.pins = [{ mentions: ['밭일'], mode: 'add', min: 180, label: '밭일' }, { mentions: ['밤샘'], mode: 'add', min: 600, label: '밤샘' }];
+    const { s, st } = boot(P);
+    const send = sendOf(s, engine.armFastForward(s, st, true).state);
+    const txt = '수요일 밭일, 목요일엔 밤샘으로 탱크를 고쳤다. 일요일 아침이 밝았다.';
+    const out = outOf(s, send.state, 0, { pinText: txt, seenText: txt });
+    ck('⑧ 빨리 가기 턴: 낱말 add가 시계를 안 민다', out.state.vars[time.EPOCH_KEY] === send.state.vars[time.EPOCH_KEY], String(out.state.vars[time.EPOCH_KEY] - send.state.vars[time.EPOCH_KEY]));
+    const plain = sendOf(s, st);
+    const out2 = outOf(s, plain.state, 0, { pinText: '밭일을 했다', seenText: '밭일을 했다' });
+    ck('⑧ 평소 턴: 낱말 add는 그대로 (+180)', out2.state.vars[time.EPOCH_KEY] - plain.state.vars[time.EPOCH_KEY] === 180, String(out2.state.vars[time.EPOCH_KEY] - plain.state.vars[time.EPOCH_KEY]));
+  }
+  {
+    // 실행 중에 던지는 식 — 전송이 죽지 않는다 (stopWhen → 걸 때 막고, 걸린 채면 crisis / 하루 닫기 when → gate)
+    const B = clone(BOT); B.schedule.fastForward.stopWhen = 'fuel - today_job < 3';
+    const { s, st } = boot(B);
+    const a = engine.armFastForward(s, st, true);
+    ck('⑧ 계산 안 되는 stopWhen은 걸 때 막고 사유', a.armed === false && /멈춤 조건/.test(a.blocked || ''), J(a.blocked));
+    const forced = clone(st); forced.meta.ff = { at: forced.meta.turn };
+    let send = null, err = null;
+    try { send = sendOf(s, forced); } catch (x) { err = x.message; }
+    ck('⑧ 계산 안 되는 stopWhen: 전송이 안 죽고 crisis, 풀림', !err && send.state.meta.ffRan.stop === 'crisis' && !send.state.meta.ff, err || J(send.state.meta.ffRan));
+    const G = clone(BOT); G.actions[0].when = 'fuel - today_job > 0';
+    const g = boot(G);
+    let gs = null, gerr = null;
+    try { gs = sendOf(g.s, engine.armFastForward(g.s, g.st, true).state); } catch (x) { gerr = x.message; }
+    ck('⑧ 계산 안 되는 하루 닫기 when: 전송이 안 죽고 gate, 풀림', !gerr && gs.state.meta.ffRan.stop === 'gate' && !gs.state.meta.ff, gerr || J(gs.state.meta.ffRan));
+  }
+  {
+    // 갈림길이 걸려 있으면 그 전송은 쉰다 — 고르고 나서 이어 간다
+    const c = clone(BOT);
+    c.rules = { events: [{ id: 'pick', when: 'fuel < 0', choices: [{ label: '가', effects: [] }, { label: '나', effects: [] }], effects: [] }] };
+    const { s, st } = boot(c);
+    st.meta.pendingChoice = { id: 'pick', turn: 0 };
+    const armed = engine.armFastForward(s, st, true).state;
+    const wait = sendOf(s, armed);
+    ck('⑧ 갈림길 대기: 반복 안 돌고 걸린 채, 빨리 가기 줄 없음', !wait.state.meta.ffRan && !!wait.state.meta.ff && !ffLines(wait.promptBlock).length,
+      J([wait.state.meta.ffRan, ffLines(wait.promptBlock)]));
+    const picked = clone(armed); picked.meta.pendingChoicePick = 0;
+    const go = sendOf(s, picked);
+    ck('⑧ 고른 전송: 갈림길 집행 뒤 반복이 돈다 (일요일)', !!go.state.meta.ffRan && go.state.meta.ffRan.stop === 'settle' && !go.state.meta.pendingChoice,
+      J([go.state.meta.ffRan, go.state.meta.pendingChoice]));
+  }
+  {
+    // 멈춤 조건이 이미 참이면 못 건다 · 걸린 채 위기가 오면 하루를 닫기 전에 선다
+    const { s, st } = boot(); st.vars.fuel = 0;
+    const a = engine.armFastForward(s, st, true);
+    ck('⑧ 멈춤 조건이 이미 참이면 못 건다 + 사유', a.armed === false && (a.blocked || '').includes('fuel <= 0'), J(a.blocked));
+    const forced = clone(st); forced.meta.ff = { at: forced.meta.turn };
+    const send = sendOf(s, forced);
+    ck('⑧ 걸린 채 위기: 닫지 않고 0일 crisis, 풀림', J(send.state.meta.ffRan) === J({ days: 0, stop: 'crisis', from: '수', to: '수' }) && !send.state.meta.ff && send.state.vars.milk === 0,
+      J([send.state.meta.ffRan, send.state.vars.milk]));
+    ck('⑧ 0일 crisis 줄', send.promptBlock.includes('[빨리 가기] 멈췄다 — fuel <= 0 (빨리 가기 풀림)'), J(ffLines(send.promptBlock)));
   }
 }
 

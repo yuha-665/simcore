@@ -559,6 +559,101 @@ if (sch && typeof engine.armFastForward === 'function') {
   }
 }
 
+// ── ⑨ perTurn 봇 · 보조 원장 (실기 뒤 유저 요청 — 사소함 보류 둘을 고침) ──
+if (sch && typeof engine.armFastForward === 'function') {
+  const outOf = (s, st, i = 0, opts = {}) => engine.outputPhase(s, st, {}, {}, { rng: rngOf(i, 'o'), ...opts });
+  // perTurn(1턴 = 1일) 봇 — 하루 닫기 액션에 시간 효과가 없다 (턴이 하루를 넘긴다)
+  const perTurnBot = (events = null) => {
+    const P = clone(BOT); P.time.advance = 'perTurn';
+    P.actions[0].effects = P.actions[0].effects.filter((x) => x.set !== 'skip_min');
+    if (events) P.rules = { events };
+    return P;
+  };
+  {
+    const { s, st } = boot(perTurnBot());
+    const send = sendOf(s, engine.armFastForward(s, st, true).state);
+    ck('⑨ perTurn: 반복이 날마다 하루씩 — 수 → 일 4일 (우유 20, 연료 5)',
+      J(send.state.meta.ffRan) === J({ days: 4, stop: 'settle', from: '수', to: '일', ticks: 4 }) && send.state.vars.milk === 20 && send.state.vars.fuel === 5,
+      J([send.state.meta.ffRan, send.state.vars.milk, send.state.vars.fuel]));
+    const out = outOf(s, send.state);
+    ck('⑨ perTurn: 빨리 가기 턴 출력은 하루를 더 얹지 않는다 (일요일 그대로)', out.state.vars[time.EPOCH_KEY] === send.state.vars[time.EPOCH_KEY],
+      `${engine.weekdayNow(s, out.state.vars)} +${out.state.vars[time.EPOCH_KEY] - send.state.vars[time.EPOCH_KEY]}분`);
+    const plain = outOf(s, sendOf(s, st).state);
+    ck('⑨ perTurn: 평소 턴은 출력 단계가 하루를 넘긴다 (+1440)', plain.state.vars[time.EPOCH_KEY] - st.vars[time.EPOCH_KEY] === 1440,
+      String(plain.state.vars[time.EPOCH_KEY] - st.vars[time.EPOCH_KEY]));
+  }
+  {
+    // 검토 재현(t4) — 하루 닫기가 시각도 넘기는 perTurn 봇: 정산날에 닿은 뒤 출력이 월요일로 넘기지 않는다
+    const P = clone(BOT); P.time.advance = 'perTurn';
+    const { s, st } = boot(P);
+    const send = sendOf(s, engine.armFastForward(s, st, true).state);
+    const out = outOf(s, send.state);
+    ck('⑨ perTurn + 시각 넘기는 닫기: 정산날에서 끝나고 출력 뒤에도 일요일', send.state.meta.ffRan.stop === 'settle' && engine.weekdayNow(s, out.state.vars) === '일',
+      J([send.state.meta.ffRan, engine.weekdayNow(s, out.state.vars)]));
+  }
+  {
+    // perTurn + [하루 마감] 버튼: 버튼이 닫은 오늘의 하루치는 반복이 내고(목부터), 출력은 안 얹는다 — 날마다 한 번씩만 정산
+    const { s, st } = boot(perTurnBot());
+    const both = engine.armFastForward(s, engine.toggleAction(s, st, 'sleep').state, true).state;
+    const send = sendOf(s, both);
+    const out = outOf(s, send.state);
+    ck('⑨ perTurn + 버튼: 수(버튼)·목·금·토 한 번씩 정산, 출력 뒤에도 일요일',
+      J(send.state.meta.ffRan) === J({ days: 3, stop: 'settle', from: '목', to: '일', ticks: 4 }) && send.state.vars.milk === 20 && send.state.vars.fuel === 5
+        && engine.weekdayNow(s, out.state.vars) === '일',
+      J([send.state.meta.ffRan, send.state.vars.milk, send.state.vars.fuel, engine.weekdayNow(s, out.state.vars)]));
+  }
+  {
+    // perTurn + 사건 날: 멈춘 턴·사건 턴엔 출력이 하루를 안 넘긴다 — 사건 날(금)도 반복이 계획대로 닫는다
+    const { s, st } = boot(perTurnBot([{ id: 'fri', when: 'weekday == "금"', once: true, notify: '[사건] 금요일 장날', effects: [] }]));
+    const s1 = sendOf(s, engine.armFastForward(s, st, true).state);
+    const o1 = outOf(s, s1.state);
+    const s2 = sendOf(s, o1.state, 1);
+    const o2 = outOf(s, s2.state, 1);
+    const s3 = sendOf(s, o2.state, 2);
+    ck('⑨ perTurn + 사건 날: 금에서 서고, 사건 턴에도 금, 그다음 금·토를 닫아 일요일 (우유 20)',
+      J(s1.state.meta.ffRan) === J({ days: 2, stop: 'event', from: '수', to: '금', ticks: 2 }) && engine.weekdayNow(s, o1.state.vars) === '금'
+        && !s2.state.meta.ffRan && engine.weekdayNow(s, o2.state.vars) === '금'
+        && J(s3.state.meta.ffRan) === J({ days: 2, stop: 'settle', from: '금', to: '일', ticks: 2 }) && s3.state.vars.milk === 20,
+      J([s1.state.meta.ffRan, engine.weekdayNow(s, o1.state.vars), s2.state.meta.ffRan, engine.weekdayNow(s, o2.state.vars), s3.state.meta.ffRan, s3.state.vars.milk]));
+  }
+  {
+    // perTurn + 사건 턴에 보조가 day_passed — 대리 정산이 닫은 그날은 출력 틱으로 넘어간다(안 넘기면 다음 반복이 같은 날을 또 닫는다)
+    const { s, st } = boot(perTurnBot([{ id: 'fri', when: 'weekday == "금"', once: true, notify: '[사건] 금요일 장날', effects: [] }]));
+    const s1 = sendOf(s, engine.armFastForward(s, st, true).state);
+    const o1 = outOf(s, s1.state);
+    const s2 = sendOf(s, o1.state, 1);
+    const o2 = outOf(s, s2.state, 1, { dayPassed: true });
+    const s3 = sendOf(s, o2.state, 2);
+    ck('⑨ perTurn + 사건 턴 day_passed: 금은 대리 정산 한 번, 토만 반복이 닫아 일요일 (우유 20, 연료 5)',
+      o2.dayClosed === true && engine.weekdayNow(s, o2.state.vars) === '토'
+        && J(s3.state.meta.ffRan) === J({ days: 1, stop: 'settle', from: '토', to: '일', ticks: 1 }) && s3.state.vars.milk === 20 && s3.state.vars.fuel === 5,
+      J([o2.dayClosed, engine.weekdayNow(s, o2.state.vars), s3.state.meta.ffRan, s3.state.vars.milk, s3.state.vars.fuel]));
+  }
+  {
+    // 보조 원장 — 빨리 가기가 닫은 날은 하나도 빠지지 않는다 (날마다 한 줄 + 흐른 시각 한 줄), 내부 이름이 안 샌다
+    const A = clone(BOT); A.updater = { allow: [{ id: 'milk', maxGain: 50 }, { id: 'skip_min', maxGain: 720 }] };
+    const auxOf = (s, st) => { const ap = engine.buildAuxPrompt(s, st, '서사', '유저 글', '', {}); return typeof ap === 'string' ? ap : JSON.stringify(ap); };
+    const DAYS4 = ['- [빨리 가기 · 수] 우유 0 → 10 (+10) · 연료 9 → 8 (-1)', '- [빨리 가기 · 목] 연료 8 → 7 (-1)',
+      '- [빨리 가기 · 금] 우유 10 → 20 (+10) · 연료 7 → 6 (-1)', '- [빨리 가기 · 토] 연료 6 → 5 (-1)'];
+    const { s, st } = boot(A);
+    const text = auxOf(s, sendOf(s, engine.armFastForward(s, st, true).state).state);
+    const miss = DAYS4.filter((w) => !text.includes(w));
+    ck('⑨ 보조 원장: 빨리 가기 나흘이 다 실린다 (수·목·금·토)', !miss.length, miss.join(' / '));
+    ck('⑨ 보조 원장: 흐른 시각 한 줄 (수 15:00 → 일 07:00, 빨리 가기 4일)', text.includes('- 시각 2026-05-20 15:00 → 2026-05-24 07:00 (빨리 가기 4일'), '');
+    ck('⑨ 보조 규칙: 내부 이름 fastForward가 안 보인다', !text.includes('fastForward'), '');
+    ck('⑨ 보조 규칙: 날짜는 빨리 가기가 넘겼다는 줄', text.includes('빨리 가기로 넘겼다(수 → 일, 4일)'), '');
+    // 앞 원장(상점·의뢰 등)이 꽉 차 있어도 빨리 가기 날은 다 남는다
+    const full = clone(st); full.meta.lastChanges = Array.from({ length: 12 }, (_, i) => `상점: 물건 ${i}`);
+    const t2 = auxOf(s, sendOf(s, engine.armFastForward(s, full, true).state).state);
+    const miss2 = DAYS4.filter((w) => !t2.includes(w));
+    ck('⑨ 보조 원장: 앞 원장이 꽉 차 있어도 빨리 가기 날은 다 남는다', !miss2.length, miss2.join(' / '));
+    // 평소 턴의 원장은 그대로 (8줄 상한)
+    const plain = clone(st); plain.meta.lastChanges = Array.from({ length: 12 }, (_, i) => `상점: 물건 ${i}`);
+    const ps = sendOf(s, engine.toggleAction(s, plain, 'sleep').state);
+    ck('⑨ 평소 턴 원장은 8줄 상한 그대로', ps.state.meta.lastChanges.length === 8, String(ps.state.meta.lastChanges.length));
+  }
+}
+
 // ── ⑥ 게임 패널 소스 핀 (작업 6) ──
 {
   const fnSeg = (name) => {

@@ -9,6 +9,7 @@ const gaugeMod = require('./gauge'); // 사건 게이지 (v1.14.0) — 예약 �
 const sampleMod = require('./sample'); // 추첨 (v1.18.0) — 후보 풀(pools)·추첨 효과 검증
 const mapMod = require('./map'); // 지도 (v1.23.0) — map 절 검증(validateMap)
 const sheetMod = require('./sheet'); // 동적 시트 (v1.27.0) — sheets 절·sheet 효과 검증
+const scheduleMod = require('./schedule'); // 주간 일정 (v1.28.0) — schedule 절 검증(validateSchedule)
 const { parseStart, timeConfig, EXPOSABLE, SKIP_DAY, SKIP_MIN, EPOCH_KEY, TURN_EXPOSED,
   RANDOM_BOUNDS: TIME_RANDOM_BOUNDS } = require('./time');
 
@@ -91,6 +92,7 @@ function activeSections(schema) {
   if (n(s.scenario?.acts)) out.push('시나리오');
   if (n(s.secrets)) out.push('비밀');
   if (obj(s.calendar)) out.push('달력');
+  if (obj(s.schedule)) out.push('일정');
   if (obj(s.party)) out.push('편성표');
   if (n(s.fronts)) out.push('무대 뒤');
   if (obj(s.checkpoint)) out.push('되감기');
@@ -224,6 +226,10 @@ function validateSchema(schema) {
   // 어느 조건식·자리표시자에서든 쓸 수 있다: has(deployed, '아린'). 실행은 engine.makeLookup이 맡는다.
   if (schema.party != null && typeof schema.party === 'object' && !Array.isArray(schema.party)) {
     allIds.add('deployed');
+  }
+  // 주간 일정 (v1.28.0) — 일정이 있으면 'today_job'(오늘 요일 칸의 값)을 조건식·자리표시자에서 쓴다. 실행은 engine.makeLookup.
+  if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
+    allIds.add('today_job');
   }
   // 시나리오 노출 (v0.90) — scn_act(막 id)·scn_label(라벨)·scn_turns(막 경과 턴).
   // 규칙·파생 검사보다 먼저 등록해야 `scn_act == "act2"` 같은 조건이 통과한다.
@@ -1752,6 +1758,20 @@ function validateSchema(schema) {
   // ── map (지도 v1.23.0 — 옵트인) — 검증은 map.validateMap (규격서가 이 함수 소스를 통째로 실어 크기 상한이 있다 — 추첨 풀과 같은 길) ──
   sheetMod.validateSheets(schema, { err, warn }); // 동적 시트 (v1.27.0)
   mapMod.validateMap(schema, { vars, exprIds: new Set([...allIds, ...exposedNames]), allIds, err, warn, checkExpr });
+
+  // ── schedule (주간 일정 v1.28.0 — 옵트인) — 검증은 schedule.validateSchedule ──
+  scheduleMod.validateSchedule(schema, {
+    weekdays: tcfg ? tcfg.weekdays : null,
+    varsById: varById,
+    hasDayClose: (schema.actions || []).some((a) => a && a.dayClose === true),
+    allowIds: new Set(((schema.updater && schema.updater.allow) || []).map((a) => (typeof a === 'string' ? a : a && a.id))),
+    exprIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr,
+  });
+  // 'today_job'은 오늘 칸 노출 이름 — 같은 id의 변수/파생이 있으면 그쪽이 가린다 (편성 deployed와 같은 종류의 사고)
+  if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)
+    && (varById.today_job || derived.some((d) => d && d.id === 'today_job'))) {
+    warn('$.schedule', "'today_job'이라는 변수/파생이 이미 있습니다 — 오늘 칸(today_job)이 가려져 일정을 읽지 않습니다. 다른 id를 권합니다");
+  }
 
   // ── liveChoices (보조가 쓰는 갈림길 v1.8.0 — 옵트인. 라벨은 보조가 즉석에서, 결과는 태그가 정한다 — docs/design-갈림길-확장.md) ──
   const liveIds = new Set();

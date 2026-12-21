@@ -150,7 +150,7 @@ async function chatRun(schema, text, reply) {
     ck('★ 표의 자리가 실제 탭 이름이다 (없는 탭으로 안내하면 안 된다)', !ghost.length, ghost.join(', '));
 
     const SAMPLE = { shop: { shop: {} }, shops: { shops: [{ id: 'a' }] }, board: { board: {} }, messenger: { messenger: {} }, questBoard: { questBoard: {} }, map: { map: {} },
-      party: { party: {} }, calendar: { calendar: {} }, scenario: { scenario: { acts: [{ id: 'a' }] } }, secrets: { secrets: [{ id: 's' }] }, fronts: { fronts: [{ id: 'f' }] },
+      party: { party: {} }, calendar: { calendar: {} }, schedule: { schedule: {} }, scenario: { scenario: { acts: [{ id: 'a' }] } }, secrets: { secrets: [{ id: 's' }] }, fronts: { fronts: [{ id: 'f' }] },
       checkpoint: { checkpoint: {} }, sheets: { sheets: {} }, liveChoices: { liveChoices: {} }, pools: { pools: [{ id: 'p' }] }, assets: { assets: { packs: [{ id: 'a' }] } }, suggest: { suggest: {} }, time: { time: {} } };
     const noSample = MAP.flatMap((f) => f.keys.filter((k) => !SAMPLE[k]));
     ck('시험 자료가 표의 키를 다 덮는다', !noSample.length, noSample.join(', '));
@@ -198,7 +198,8 @@ async function chatRun(schema, text, reply) {
     ck('"사고팔"도 상점이다', (await chatPrompt(BIZ, '손님한테 물건을 사고팔 수 있게 하고 싶어')).includes('### 상점 규격'), '');
     const pm = await chatPrompt(BIZ, '상점, 게시판, 메신저, 의뢰판, 달력 다 넣자');
     const heads = (pm.match(/^### .+ 규격$/gm) || []).join(' ');
-    ck('★ 규격은 셋까지, 최근에 말한 순', heads === '### 달력 규격 ### 의뢰판 규격 ### 메신저 규격', heads);
+    // v1.28.0 — 주간 일정(schedule)을 달력 줄에 얹어 이름이 '달력·일정' (지도 5KB 상한 때문에 따로 한 줄을 못 둔다)
+    ck('★ 규격은 셋까지, 최근에 말한 순', heads === '### 달력·일정 규격 ### 의뢰판 규격 ### 메신저 규격', heads);
     const pd = await chatPrompt(BIZ, '시나리오에 회귀도 넣자');
     ck('같은 규격은 한 번만 (시나리오·되감기)', (pd.match(/^### .+ 규격$/gm) || []).length === 1, (pd.match(/^### .+ 규격$/gm) || []).join(' '));
     const pt = await chatPrompt(BIZ, '문자열 변수는 어떻게 만들어?');

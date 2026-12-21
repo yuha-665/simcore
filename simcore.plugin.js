@@ -1732,6 +1732,7 @@ const gaugeMod = require('./gauge'); // 사건 게이지 (v1.14.0) — 예약 �
 const sampleMod = require('./sample'); // 추첨 (v1.18.0) — 후보 풀(pools)·추첨 효과 검증
 const mapMod = require('./map'); // 지도 (v1.23.0) — map 절 검증(validateMap)
 const sheetMod = require('./sheet'); // 동적 시트 (v1.27.0) — sheets 절·sheet 효과 검증
+const scheduleMod = require('./schedule'); // 주간 일정 (v1.28.0) — schedule 절 검증(validateSchedule)
 const { parseStart, timeConfig, EXPOSABLE, SKIP_DAY, SKIP_MIN, EPOCH_KEY, TURN_EXPOSED,
   RANDOM_BOUNDS: TIME_RANDOM_BOUNDS } = require('./time');
 
@@ -1814,6 +1815,7 @@ function activeSections(schema) {
   if (n(s.scenario?.acts)) out.push('시나리오');
   if (n(s.secrets)) out.push('비밀');
   if (obj(s.calendar)) out.push('달력');
+  if (obj(s.schedule)) out.push('일정');
   if (obj(s.party)) out.push('편성표');
   if (n(s.fronts)) out.push('무대 뒤');
   if (obj(s.checkpoint)) out.push('되감기');
@@ -1947,6 +1949,10 @@ function validateSchema(schema) {
   // 어느 조건식·자리표시자에서든 쓸 수 있다: has(deployed, '아린'). 실행은 engine.makeLookup이 맡는다.
   if (schema.party != null && typeof schema.party === 'object' && !Array.isArray(schema.party)) {
     allIds.add('deployed');
+  }
+  // 주간 일정 (v1.28.0) — 일정이 있으면 'today_job'(오늘 요일 칸의 값)을 조건식·자리표시자에서 쓴다. 실행은 engine.makeLookup.
+  if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
+    allIds.add('today_job');
   }
   // 시나리오 노출 (v0.90) — scn_act(막 id)·scn_label(라벨)·scn_turns(막 경과 턴).
   // 규칙·파생 검사보다 먼저 등록해야 `scn_act == "act2"` 같은 조건이 통과한다.
@@ -3475,6 +3481,20 @@ function validateSchema(schema) {
   // ── map (지도 v1.23.0 — 옵트인) — 검증은 map.validateMap (규격서가 이 함수 소스를 통째로 실어 크기 상한이 있다 — 추첨 풀과 같은 길) ──
   sheetMod.validateSheets(schema, { err, warn }); // 동적 시트 (v1.27.0)
   mapMod.validateMap(schema, { vars, exprIds: new Set([...allIds, ...exposedNames]), allIds, err, warn, checkExpr });
+
+  // ── schedule (주간 일정 v1.28.0 — 옵트인) — 검증은 schedule.validateSchedule ──
+  scheduleMod.validateSchedule(schema, {
+    weekdays: tcfg ? tcfg.weekdays : null,
+    varsById: varById,
+    hasDayClose: (schema.actions || []).some((a) => a && a.dayClose === true),
+    allowIds: new Set(((schema.updater && schema.updater.allow) || []).map((a) => (typeof a === 'string' ? a : a && a.id))),
+    exprIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr,
+  });
+  // 'today_job'은 오늘 칸 노출 이름 — 같은 id의 변수/파생이 있으면 그쪽이 가린다 (편성 deployed와 같은 종류의 사고)
+  if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)
+    && (varById.today_job || derived.some((d) => d && d.id === 'today_job'))) {
+    warn('$.schedule', "'today_job'이라는 변수/파생이 이미 있습니다 — 오늘 칸(today_job)이 가려져 일정을 읽지 않습니다. 다른 id를 권합니다");
+  }
 
   // ── liveChoices (보조가 쓰는 갈림길 v1.8.0 — 옵트인. 라벨은 보조가 즉석에서, 결과는 태그가 정한다 — docs/design-갈림길-확장.md) ──
   const liveIds = new Set();
@@ -9834,7 +9854,7 @@ const UNSUPPORTED_HINT = {
   checkpoint: '[시나리오] 탭 되감기 카드 또는 JSON 관리자', fronts: '[무대 뒤] 탭', assets: '[에셋 관리자]', party: '[편성표] 탭',
   calendar: '[달력] 탭', board: '[보드] 탭', messenger: '[메신저] 탭', shop: '[상점] 탭', shops: '[상점] 탭', questBoard: '[의뢰판] 탭', map: '[지도] 탭',
   liveChoices: '[규칙·이벤트] 탭 보조 갈림길 절', scenario: '[시나리오] 탭', secrets: '[비밀] 탭', rerollStableRng: '[규칙·이벤트] 탭',
-  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭',
+  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭',
 };
 const UNSUPPORTED = new Set(Object.keys(UNSUPPORTED_HINT));
 
@@ -21602,7 +21622,7 @@ const SCHEMA_HARD_RULES = [
   + '"이 중에서 N명"은 보조 AI에게 이름을 지어내게 하지 말고 이걸 쓰세요. 한 번만 뽑으려면 `once: true` 이벤트에 `"when": "count(목록) == 0"`.',
   '- `derived`는 계산 전용입니다. 효과의 `set` 대상이 될 수 없습니다.',
   '- 수식에서 참조하는 이름은 반드시 `vars` 또는 `derived`에 정의돼 있어야 합니다. 없는 이름을 쓰면 거부됩니다. '
-  + '(예외: 편성표 `party`가 있으면 `deployed` — 편성 슬롯에 앉은 이름들의 읽기 전용 목록 — 를 쓸 수 있습니다)',
+  + '(예외: 편성표 `party`가 있으면 `deployed` — 편성 슬롯에 앉은 이름들의 읽기 전용 목록 — 를, 주간 일정 `schedule`이 있으면 `today_job` — 오늘 요일 칸의 값 — 을 쓸 수 있습니다)',
   '- `updater.allow[].id`도 `vars`에 있어야 하며, 숫자형에는 `maxDelta`를 주는 것이 좋습니다(없으면 AI가 무제한으로 바꿉니다).',
   '- `updater.contextTurns`는 1~5 정수입니다.',
   '- `promptState.template`, `directives[].text`, `statusUI` 안의 `{이름}` 자리표시자도 정의된 변수여야 합니다.',
@@ -21624,6 +21644,8 @@ const SCHEMA_EXPR_RULES = [
   '편성표(`party`)가 있으면 `deployed`(편성 슬롯에 앉은 이름들, 읽기 전용 목록)가 자동 제공됩니다 — '
   + '`has(deployed, "아린")`으로 "지금 편성돼 있나"를 조건·showWhen·지시문 어디서든 묻습니다. '
   + '`party.tabs[].when`에 걸면 그 탭이 조건이 참일 때만 보입니다 (인물별 스킬트리 탭 걸러내기).',
+  '주간 일정(`schedule`)이 있으면 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)이 자동 제공됩니다 — '
+  + '하루 닫기 효과에서 `today_job == "우유"`처럼 그날 할 일을 읽습니다.',
   '**`rand()`는 효과(effects)에서만** 씁니다. 조건(`when`)과 `derived`에는 쓸 수 없습니다.',
   '  → 주사위가 필요하면 "효과에서 굴려 변수에 담고 → 그 변수로 분기"하는 2단 구조를 쓰세요.',
   '대입·반복문·점 접근(`a.b`)·배열 인덱싱은 없습니다. 목록은 `count`/`has`/`sum`으로만 다룹니다.',
@@ -21921,9 +21943,10 @@ const FEATURE_MAP = [
   { id: 'party', name: '편성표', keys: ['party'], where: '[편성표] 탭',
     what: '인물을 자리에 앉히는 편성·포인트로 올리는 스킬 탭·대장 화면',
     on: (s) => fmObj(s.party), words: /편성|파티|스킬\s?트리|\bparty\b/i, rules: SCHEMA_PARTY_RULES },
-  { id: 'calendar', name: '달력', keys: ['calendar'], where: '[달력] 탭',
-    what: '기념일 달력·날짜 클릭 일정 (시간 체계 필요)',
-    on: (s) => fmObj(s.calendar), words: /달력|기념일|일정|\bcalendar\b/i, rules: SCHEMA_CALENDAR_RULES },
+  // 주간 일정(v1.28.0 schedule)은 같은 [달력] 탭이라 이 줄에 얹는다 — 지도가 매 턴 5KB 상한에 거의 닿아 따로 한 줄을 둘 자리가 없다
+  { id: 'calendar', name: '달력·일정', keys: ['calendar', 'schedule'], where: '[달력] 탭',
+    what: '기념일 달력·날짜 클릭 일정·주간 일정 (시간 체계 필요)',
+    on: (s) => fmObj(s.calendar) || fmObj(s.schedule), words: /달력|기념일|일정|빨리\s?가기|today_job|\bcalendar\b|\bschedule\b/i, rules: SCHEMA_CALENDAR_RULES },
   { id: 'scenario', name: '시나리오', keys: ['scenario'], where: '[시나리오] 탭',
     what: '중심 이야기를 막 단위로 — 조건 해금, 숨은 글은 그 막까지 프롬프트에 안 감',
     on: (s) => fmN(s.scenario?.acts) > 0, words: /시나리오|기승전결|\bscenario\b/i, rules: SCHEMA_SCENARIO_RULES },
@@ -22203,6 +22226,14 @@ function patchIdDigest(schema) {
         : []),
       '- 조건식에서는 `deployed`(편성 슬롯에 앉은 이름들, 읽기 전용 목록)를 쓸 수 있습니다 — `has(deployed, "이름")`');
   }
+  // 주간 일정(v1.28.0) — 패치 병합 밖. 요일 칸 변수와 오늘 칸 이름만 알린다 (편성표 참조 절과 같은 결)
+  if (schema.schedule && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
+    const sdays = schema.schedule.days && typeof schema.schedule.days === 'object' ? schema.schedule.days : {};
+    const dayVars = [...new Set(Object.values(sdays).filter((v) => typeof v === 'string' && v))];
+    out.push('', '### 주간 일정 (schedule) — 패치로 못 다룹니다. 참조만 알아 두세요',
+      `- 요일 칸 변수: ${dayVars.map((v) => `\`${v}\``).join(' ') || '(없음)'} — **remove 금지** (지우면 가져오기 정지)`,
+      '- 조건식·자리표시자에서는 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)을 쓸 수 있습니다');
+  }
   // 매 턴 정산(onTurn, v1.9.22) — 커뮤니티 제보(에렌샤): "onTurn으로 옮긴 HP·MP 차감 공식을 어시스턴트가 '없다'고 한다".
   // 패치로 못 고치는 건 id 없는 순서 목록이라서(부분 패치 불성립)지만 못 읽게 할 이유는 없었다 — 편성표처럼 참조 절로 전문을 싣는다.
   // (인라인 구간 — 모듈 호출 없이 JSON만 쓴다)
@@ -22288,6 +22319,10 @@ function featureDigestLines(s) {
       + '해금 조건이 읽는 변수는 **remove 금지**. 조건식에서 `scn_act`·`scn_turns`를 읽을 수 있습니다');
   }
   if (fmObj(s.checkpoint)) lines.push(`- **되감기**: ${brief(s.checkpoint, ['notify'])}`);
+  if (fmObj(s.schedule)) {
+    const sd = fmObj(s.schedule.days) ? s.schedule.days : {};
+    lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd))}`);
+  }
   for (const lc of (Array.isArray(s.liveChoices) ? s.liveChoices.filter(fmObj) : fmObj(s.liveChoices) ? [s.liveChoices] : [])) lines.push(`- **보조 갈림길**: ${brief(lc)}`);
   if (fmObj(s.rules?.randomEvents?.gauge)) lines.push(`- **사건 게이지**: ${brief(s.rules.randomEvents.gauge)}`);
   if (fmN(s.pools)) lines.push(`- **후보 풀**: ${s.pools.filter(fmObj).map((p) => `\`${p.id}\`${p.label ? `(${p.label})` : ''} 후보 ${fmN(p.items)}개`).join(' · ')}`);
@@ -22409,7 +22444,7 @@ function schemaIsBlank(s) {
     + n(s.setup && s.setup.presets)
     // 변수 없이 도는 절 (v1.15.1) — 시나리오·게시판·비밀만 있는 봇도 빈 봇이 아니다. validate.activeSections와 같은 목록을
     // 여기 다시 적는 건 테스트 하니스가 이 함수를 잘라 쓰기 때문(금지 #8) — 절이 늘면 둘 다 고친다.
-    + [s.board, s.messenger, s.shop, s.questBoard, s.map, s.calendar, s.party, s.checkpoint, s.liveChoices, s.time, s.suggest, s.sheets]
+    + [s.board, s.messenger, s.shop, s.questBoard, s.map, s.calendar, s.schedule, s.party, s.checkpoint, s.liveChoices, s.time, s.suggest, s.sheets]
       .filter((o) => o && typeof o === 'object' && !Array.isArray(o)).length
     + n(s.shops) + n(s.scenario && s.scenario.acts) + n(s.secrets) + n(s.fronts) + n(s.liveChoices) === 0;
 }
@@ -25738,7 +25773,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const allIds = [...schema.vars.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
                     ...schema.derived.map((d) => [d.id, `${d.label ?? d.id} (${d.id}, 자동)`]),
                     // 시간 노출 파생 — 시간 체계가 켜져 있으면 날짜·시각도 상태창 항목이 된다
-                    ...(timeConfig(schema)?.expose ?? []).map((n) => [n, `${EXPOSED_LABELS[n]} (${n}, 시간)`])];
+                    ...(timeConfig(schema)?.expose ?? []).map((n) => [n, `${EXPOSED_LABELS[n]} (${n}, 시간)`]),
+                    // 주간 일정(v1.28.0) — 오늘 요일 칸의 값
+                    ...(schema.schedule && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)
+                      ? [['today_job', '오늘 일 (today_job, 일정)']] : [])];
     const initialStatusState = engine.initState(schema);
     const statusLookup = engine.makeLookup(schema, initialStatusState.vars);
     const statusValidation = validateSchema(schema);
@@ -34165,6 +34203,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       where = indexLabel('기념일', m);
     } else if (p.startsWith('$.calendar')) {
       where = '달력 설정';
+    } else if (p.startsWith('$.schedule')) {
+      where = '주간 일정';
     } else if (p.startsWith('$.board')) {
       where = '커뮤니티 보드';
     } else if (p.startsWith('$.assets')) {
@@ -35169,6 +35209,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (p.startsWith('$.statusUI')) return '상태창';
       if (p.startsWith('$.party')) return '편성표';
       if (p.startsWith('$.calendar')) return '달력';
+      if (p.startsWith('$.schedule')) return '달력';
       if (p.startsWith('$.time')) return '시간';
       if (p.startsWith('$.setup')) return '새 시작';
       if (p.startsWith('$.messenger')) return '메신저';

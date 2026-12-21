@@ -25,6 +25,29 @@ const varsById = Object.fromEntries(VARS.map((v) => [v.id, v]));
 const DAYS = { 월: 'job_mon', 화: 'job_tue', 수: 'job_wed', 목: 'job_thu', 금: 'job_fri', 토: 'job_sat' };
 const SCHED = { days: DAYS, settleDay: '일', fastForward: { days: ['월', '화', '수', '목', '금'], stopWhen: 'fuel <= 0' } };
 
+// 봇 픽스처 (작업 2~5) — 시간 체계 + 요일 칸 + 하루 닫기(잠들기 → 이튿날 07:00) + 빨리 가기.
+// 2026-05-20은 수요일. 우유 칸인 날 닫으면 우유 +10, 날마다 연료 -1.
+const BOT = {
+  simcore: '0.1', meta: { name: 'schedule-test' },
+  time: { start: '2026-05-20 15:00', advance: 'explicit' },
+  vars: [
+    ...DAY_VARS.map((id) => enumVar(id)),
+    { id: 'skip_min', label: '흐른 분', type: 'int', init: 0, min: 0, max: 1440 },
+    { id: 'fuel', label: '연료', type: 'int', init: 9, min: 0, max: 99 },
+    { id: 'milk', label: '우유', type: 'int', init: 0, min: 0, max: 999 },
+  ],
+  actions: [
+    { id: 'sleep', label: '🌙 잔다', mode: 'oneshot', dayClose: true,
+      effects: [
+        { set: 'milk', expr: 'milk + (today_job == "우유" ? 10 : 0)' },
+        { set: 'fuel', expr: 'max(fuel - 1, 0)' },
+        { set: 'skip_min', expr: 'skip_min + ((1859 - hour * 60 - minute) % 1440) + 1' },
+      ] },
+  ],
+  schedule: clone(SCHED),
+  promptState: { template: '{date} {clock} · 오늘 일: {today_job} · 우유 {milk} · 연료 {fuel}' },
+};
+
 // ── ① 순수 모듈 (작업 1) ──
 if (sch) {
   // 설정
@@ -161,6 +184,36 @@ if (sch) {
     ck('버튼 spec: 일정 없으면 null', sch.scheduleButtonSpec({}) === null, '');
     ck('버튼 spec: 이름·아이콘', J(sch.scheduleButtonSpec({ schedule: SCHED })) === J({ label: '이번 주 일정', icon: '📅' }), J(sch.scheduleButtonSpec({ schedule: SCHED })));
   }
+}
+
+// ── ⑤ 검증 배선 (작업 2) ──
+if (sch) {
+  const V = SC.require('validate');
+  const v = V.validateSchema(BOT);
+  ck('⑤ 픽스처 봇 검증 통과 (today_job을 효과 식·템플릿에서 씀)', v.ok && v.warnings.length === 0, J([v.errors, v.warnings]));
+  ck("⑤ activeSections에 '일정'", V.activeSections(BOT).includes('일정'), J(V.activeSections(BOT)));
+  const b1 = clone(BOT); b1.schedule.days.월 = 'nope';
+  const e1 = V.validateSchema(b1).errors;
+  ck('⑤ 일정 오류가 $.schedule 경로로 나온다', e1.some((e) => e.path.startsWith('$.schedule')), J(e1));
+  const b2 = clone(BOT); delete b2.schedule;
+  const e2 = V.validateSchema(b2).errors;
+  ck('⑤ 일정이 없으면 today_job은 모르는 이름 (템플릿 오류)', e2.some((e) => e.path === '$.promptState.template' && e.msg.includes('today_job')), J(e2));
+  const b3 = clone(BOT); b3.vars.push({ id: 'today_job', label: '가린 이름', type: 'text', init: '' });
+  const w3 = V.validateSchema(b3).warnings;
+  ck('⑤ today_job 이름의 변수 → 겹침 경고', w3.some((w) => w.path === '$.schedule' && w.msg.includes('today_job')), J(w3));
+  const b4 = clone(BOT); b4.updater = { allow: [{ id: 'job_wed', maxDelta: 0 }] };
+  const w4 = V.validateSchema(b4).warnings;
+  ck('⑤ 요일 칸 변수를 보조가 고칠 수 있음 → 경고', w4.some((w) => w.path.startsWith('$.schedule.days')), J(w4));
+  const T = SC.require('templates').TEMPLATES;
+  const noisy = Object.entries(T).filter(([, t]) => {
+    const r = V.validateSchema(t.schema);
+    return [...r.errors, ...r.warnings].some((x) => /schedule|today_job/.test(x.path + x.msg));
+  }).map(([k]) => k);
+  ck('⑤ 내장 템플릿 16종: 일정 관련 오류·경고 없음', Object.keys(T).length === 16 && !noisy.length, noisy.join(', '));
+  ck("⑤ patch 힌트: schedule → '[달력] 탭'", SC.require('patch').UNSUPPORTED_HINT.schedule === '[달력] 탭', String(SC.require('patch').UNSUPPORTED_HINT.schedule));
+  const seg = src.slice(src.indexOf('const areaLabel = (path)'));
+  const areaBody = seg.slice(0, seg.indexOf("return '작업본';"));
+  ck("⑤ 편집기 areaLabel: $.schedule → '달력'", /startsWith\('\$\.schedule'\)\) return '달력'/.test(areaBody), '');
 }
 
 let p = 0, f = 0;

@@ -3,7 +3,341 @@
   "meta": {
     "name": "바이오로이드 타이쿤"
   },
-  "vars": [],
+  "vars": [
+    {
+      "id": "job_mon",
+      "label": "월요일 일",
+      "type": "enum",
+      "enum": [
+        "우유",
+        "꿀",
+        "술",
+        "식수",
+        "연료",
+        "밭일",
+        "휴식"
+      ],
+      "init": "우유"
+    },
+    {
+      "id": "job_tue",
+      "label": "화요일 일",
+      "type": "enum",
+      "enum": [
+        "우유",
+        "꿀",
+        "술",
+        "식수",
+        "연료",
+        "밭일",
+        "휴식"
+      ],
+      "init": "꿀"
+    },
+    {
+      "id": "job_wed",
+      "label": "수요일 일",
+      "type": "enum",
+      "enum": [
+        "우유",
+        "꿀",
+        "술",
+        "식수",
+        "연료",
+        "밭일",
+        "휴식"
+      ],
+      "init": "우유"
+    },
+    {
+      "id": "job_thu",
+      "label": "목요일 일",
+      "type": "enum",
+      "enum": [
+        "우유",
+        "꿀",
+        "술",
+        "식수",
+        "연료",
+        "밭일",
+        "휴식"
+      ],
+      "init": "연료"
+    },
+    {
+      "id": "job_fri",
+      "label": "금요일 일",
+      "type": "enum",
+      "enum": [
+        "우유",
+        "꿀",
+        "술",
+        "식수",
+        "연료",
+        "밭일",
+        "휴식"
+      ],
+      "init": "밭일"
+    },
+    {
+      "id": "job_sat",
+      "label": "토요일 일",
+      "type": "enum",
+      "enum": [
+        "우유",
+        "꿀",
+        "술",
+        "식수",
+        "연료",
+        "밭일",
+        "휴식"
+      ],
+      "init": "휴식"
+    },
+    {
+      "id": "milk",
+      "label": "우유",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "format": "{v}병"
+    },
+    {
+      "id": "honey",
+      "label": "꿀",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "format": "{v}병"
+    },
+    {
+      "id": "liquor",
+      "label": "술",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "format": "{v}병"
+    },
+    {
+      "id": "water",
+      "label": "식수",
+      "type": "int",
+      "init": 20,
+      "min": 0,
+      "max": 9999,
+      "format": "{v}L"
+    },
+    {
+      "id": "fuel",
+      "label": "연료",
+      "type": "int",
+      "init": 12,
+      "min": 0,
+      "max": 9999,
+      "format": "{v}kg"
+    },
+    {
+      "id": "feed",
+      "label": "사료",
+      "type": "int",
+      "init": 16,
+      "min": 0,
+      "max": 9999,
+      "format": "{v}포대"
+    },
+    {
+      "id": "condition",
+      "label": "컨디션",
+      "type": "int",
+      "init": 70,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "satiety",
+      "label": "포만",
+      "type": "int",
+      "init": 70,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "intimacy",
+      "label": "친밀도",
+      "type": "int",
+      "init": 10,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "power",
+      "label": "전력",
+      "type": "int",
+      "init": 60,
+      "min": 0,
+      "max": 100,
+      "format": "{v}%"
+    },
+    {
+      "id": "field",
+      "label": "밭 생장",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 200,
+      "format": "{v}%"
+    },
+    {
+      "id": "upg_tank",
+      "label": "배양조 개량",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 3
+    },
+    {
+      "id": "upg_boiler",
+      "label": "보일러 개량",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 2
+    },
+    {
+      "id": "upg_field",
+      "label": "관개 설비",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 2
+    },
+    {
+      "id": "credits",
+      "label": "소지금",
+      "type": "int",
+      "init": 600,
+      "min": 0,
+      "max": 9999999,
+      "format": "{v}cr"
+    },
+    {
+      "id": "debt",
+      "label": "빚",
+      "type": "int",
+      "init": 30000,
+      "min": 0,
+      "max": 9999999,
+      "format": "{v}cr"
+    },
+    {
+      "id": "interest_paid",
+      "label": "이번 주 이자 냄",
+      "type": "bool",
+      "init": false
+    },
+    {
+      "id": "late",
+      "label": "연체",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
+      "format": "{v}회"
+    },
+    {
+      "id": "qsum",
+      "label": "품질 누계",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 999
+    },
+    {
+      "id": "qdays",
+      "label": "생산일 수",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 7
+    },
+    {
+      "id": "diet",
+      "label": "식단",
+      "type": "enum",
+      "enum": [
+        "기본",
+        "단백",
+        "당분",
+        "수분",
+        "섬유"
+      ],
+      "init": "기본"
+    },
+    {
+      "id": "location",
+      "label": "장소",
+      "type": "enum",
+      "enum": [
+        "배양조 구역",
+        "정제 설비",
+        "생산실",
+        "보일러실",
+        "창고",
+        "관리 사무실",
+        "숙소",
+        "부엌",
+        "밭",
+        "닭장",
+        "차고",
+        "하역장",
+        "진입로",
+        "밀브룩"
+      ],
+      "init": "숙소"
+    },
+    {
+      "id": "weather",
+      "label": "날씨",
+      "type": "enum",
+      "enum": [
+        "맑음",
+        "흐림",
+        "비",
+        "눈"
+      ],
+      "init": "맑음"
+    },
+    {
+      "id": "wx_roll",
+      "label": "날씨 굴림",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "difficulty",
+      "label": "난이도",
+      "type": "enum",
+      "enum": [
+        "평화",
+        "보통",
+        "위험"
+      ],
+      "init": "보통"
+    },
+    {
+      "id": "skip_min",
+      "label": "흐른 분",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1440
+    }
+  ],
   "assets": {
     "by": "main",
     "packs": [
@@ -175,5 +509,222 @@
         ]
       }
     ]
-  }
+  },
+  "time": {
+    "start": "2187-04-02 07:00",
+    "advance": "explicit",
+    "calendar": "gregorian"
+  },
+  "derived": [
+    {
+      "id": "week",
+      "label": "주차",
+      "expr": "floor(elapsed / 7) + 1",
+      "format": "{v}주차"
+    },
+    {
+      "id": "job_label",
+      "label": "오늘 일",
+      "expr": "today_job == \"\" ? \"🧾 정산날\" : today_job"
+    },
+    {
+      "id": "is_prod",
+      "label": "생산일",
+      "expr": "today_job == \"우유\" or today_job == \"꿀\" or today_job == \"술\" or today_job == \"식수\" or today_job == \"연료\""
+    },
+    {
+      "id": "interest",
+      "label": "이번 주 이자",
+      "expr": "round(debt * (difficulty == \"평화\" ? 0.004 : (difficulty == \"위험\" ? 0.009 : 0.0065)))",
+      "format": "{v}cr"
+    },
+    {
+      "id": "fuel_need",
+      "label": "하루 연료",
+      "expr": "max(1, 2 - upg_boiler + (difficulty == \"위험\" ? 1 : (difficulty == \"평화\" ? -1 : 0)))",
+      "format": "{v}kg"
+    },
+    {
+      "id": "pm",
+      "label": "생산 배율",
+      "expr": "(0.4 + 0.6 * condition / 100) * (satiety < 30 ? 0.6 : 1) * (1 + 0.15 * upg_tank)"
+    },
+    {
+      "id": "dm_milk",
+      "label": "우유 식단 배율",
+      "expr": "diet == \"단백\" ? 1.5 : (diet == \"기본\" ? 1 : 0.8)"
+    },
+    {
+      "id": "dm_honey",
+      "label": "꿀 식단 배율",
+      "expr": "diet == \"당분\" ? 1.5 : (diet == \"기본\" ? 1 : 0.8)"
+    },
+    {
+      "id": "dm_liquor",
+      "label": "술 식단 배율",
+      "expr": "diet == \"당분\" ? 1.5 : (diet == \"기본\" ? 1 : 0.8)"
+    },
+    {
+      "id": "dm_water",
+      "label": "식수 식단 배율",
+      "expr": "diet == \"수분\" ? 1.5 : (diet == \"기본\" ? 1 : 0.8)"
+    },
+    {
+      "id": "dm_fuel",
+      "label": "연료 식단 배율",
+      "expr": "diet == \"섬유\" ? 1.5 : (diet == \"기본\" ? 1 : 0.8)"
+    },
+    {
+      "id": "grade",
+      "label": "이번 주 등급",
+      "expr": "qdays == 0 ? \"B\" : (qsum / qdays >= 75 ? \"A\" : (qsum / qdays >= 50 ? \"B\" : \"C\"))"
+    },
+    {
+      "id": "gmul",
+      "label": "등급 배율",
+      "expr": "grade == \"A\" ? 1.2 : (grade == \"C\" ? 0.8 : 1)"
+    },
+    {
+      "id": "tank_temp",
+      "label": "탱크 온도",
+      "expr": "8 + round(power * 0.12)",
+      "format": "{v}°C"
+    }
+  ],
+  "schedule": {
+    "label": "이번 주 일정",
+    "icon": "📅",
+    "days": {
+      "월": "job_mon",
+      "화": "job_tue",
+      "수": "job_wed",
+      "목": "job_thu",
+      "금": "job_fri",
+      "토": "job_sat"
+    },
+    "settleDay": "일",
+    "fastForward": {
+      "label": "빨리 가기",
+      "days": [
+        "월",
+        "화",
+        "수",
+        "목",
+        "금"
+      ],
+      "confirm": "이번 주 남은 날을 건너뜁니다 — 다음 입력에 일요일 아침까지 날마다 계획대로 정산해요.",
+      "stopWhen": "fuel < fuel_need or feed < 2 or condition < 25 or satiety < 20"
+    }
+  },
+  "actions": [
+    {
+      "id": "sleep",
+      "label": "🌙 하루 마감",
+      "mode": "oneshot",
+      "dayClose": true,
+      "inject": "[하루 마감] 그날 일을 마치고 잠들었다 — 하루치 생산·소비는 시스템이 정산했다. 이튿날 아침 장면으로 이어 쓴다.",
+      "effects": [
+        {
+          "set": "qsum",
+          "expr": "qsum + (is_prod ? condition : 0)"
+        },
+        {
+          "set": "qdays",
+          "expr": "qdays + (is_prod ? 1 : 0)"
+        },
+        {
+          "set": "milk",
+          "expr": "milk + (today_job == \"우유\" ? round(14 * dm_milk * pm) : 0)"
+        },
+        {
+          "set": "honey",
+          "expr": "honey + (today_job == \"꿀\" ? round(6 * dm_honey * pm) : 0)"
+        },
+        {
+          "set": "liquor",
+          "expr": "liquor + (today_job == \"술\" ? round(3 * dm_liquor * pm) : 0)"
+        },
+        {
+          "set": "water",
+          "expr": "water + (today_job == \"식수\" ? round(16 * dm_water * pm) : 0)"
+        },
+        {
+          "set": "fuel",
+          "expr": "fuel + (today_job == \"연료\" ? round(8 * dm_fuel * pm) : 0)"
+        },
+        {
+          "set": "field",
+          "expr": "field + (today_job == \"밭일\" ? round(25 * (water >= 3 ? 1 : 0.5) * (1 + 0.25 * upg_field)) : 0)"
+        },
+        {
+          "set": "water",
+          "expr": "today_job == \"밭일\" ? max(water - 3, 0) : water"
+        },
+        {
+          "set": "feed",
+          "expr": "feed + (field >= 100 ? 14 : 0)"
+        },
+        {
+          "set": "field",
+          "expr": "field >= 100 ? field - 100 : field"
+        },
+        {
+          "set": "satiety",
+          "expr": "clamp(satiety + (feed >= 2 ? 20 : -35) - ((is_prod or today_job == \"밭일\") ? 10 : 0), 0, 100)"
+        },
+        {
+          "set": "feed",
+          "expr": "max(feed - 2, 0)"
+        },
+        {
+          "set": "power",
+          "expr": "fuel >= fuel_need ? min(100, power + 15) : max(0, power - 30)"
+        },
+        {
+          "set": "fuel",
+          "expr": "max(fuel - fuel_need, 0)"
+        },
+        {
+          "set": "condition",
+          "expr": "clamp(condition + (today_job == \"술\" ? -10 : (is_prod ? -6 : (today_job == \"밭일\" ? -8 : (today_job == \"휴식\" ? 15 : 5)))) + (power < 40 ? -10 : 0) + (satiety < 30 ? -10 : 0) + (water < 1 ? -10 : 0), 0, 100)"
+        },
+        {
+          "set": "water",
+          "expr": "max(water - 1, 0)"
+        },
+        {
+          "set": "wx_roll",
+          "expr": "rand(1, 100)"
+        },
+        {
+          "set": "weather",
+          "expr": "season == \"겨울\" ? (wx_roll <= 35 ? \"맑음\" : (wx_roll <= 60 ? \"흐림\" : (wx_roll <= 85 ? \"눈\" : \"비\"))) : (season == \"여름\" ? (wx_roll <= 60 ? \"맑음\" : (wx_roll <= 75 ? \"흐림\" : \"비\")) : (wx_roll <= 55 ? \"맑음\" : (wx_roll <= 80 ? \"흐림\" : \"비\")))"
+        },
+        {
+          "set": "skip_min",
+          "expr": "skip_min + ((1859 - hour * 60 - minute) % 1440) + 1"
+        },
+        {
+          "set": "late",
+          "expr": "(weekday == \"일\" and not interest_paid) ? late + 1 : late"
+        },
+        {
+          "set": "debt",
+          "expr": "(weekday == \"일\" and not interest_paid) ? debt + interest : debt"
+        },
+        {
+          "set": "interest_paid",
+          "expr": "weekday == \"일\" ? false : interest_paid"
+        },
+        {
+          "set": "qsum",
+          "expr": "weekday == \"일\" ? 0 : qsum"
+        },
+        {
+          "set": "qdays",
+          "expr": "weekday == \"일\" ? 0 : qdays"
+        }
+      ]
+    }
+  ]
 }

@@ -1,7 +1,7 @@
 //@name simcore-vn-stage-test
 //@api 3.0
-//@version 0.7.0
-//@display-name VN 무대 시험 0.7 (SimCore 실험 — 확인 끝나면 지울 것)
+//@version 0.8.0
+//@display-name VN 무대 시험 0.8 (SimCore 실험 — 확인 끝나면 지울 것)
 //@arg debug string on=초록 진단 줄과 장면 번호를 보인다(기본, 시험용) / off=숨긴다(실제 플레이처럼)
 //@arg layout string frame=무대 위 + 대사창 아래(기본) / overlay=무대가 패널 전체, 아래쪽에 반투명 대사창 — 메시지 안 패널의 배치
 //@arg stage_pct string 메시지 안 패널의 무대 높이 비율(%) — 비우면 60, 25~85. 대사창이 나머지
@@ -11,6 +11,8 @@
 //@arg box_w string bottom일 때 대화창 폭(px) — 비우면 960, 480~2000
 //@arg box_h string bottom일 때 대화창 높이(칸 높이의 %) — 비우면 34, 15~70
 //@arg fig_pct string 전체화면 인물 높이(칸 높이의 %) — 비우면 100, 60~150. 100을 넘기면 아래가 잘리며 더 크게
+//@arg status_pct string 전체화면 세로 대화창(right·center·left) 위 상태창 칸 높이(칸 높이의 %) — 비우면 34, 0이면 없음, 0~50
+//@arg buttons_pct string 전체화면 세로 대화창 아래 패널 단추 칸 높이(칸 높이의 %) — 비우면 15, 0이면 없음, 0~30
 
 // 무엇을 보나 (docs/design-VN-무대.md · VN무대시험/README.md "0.4"):
 //   기본     — 메시지 안 VN 패널(무대 + 대사창, 대사창만 스크롤). 무대엔 인물 최대 2명(한 명이면 가운데, 둘이면 왼쪽·오른쪽).
@@ -20,6 +22,8 @@
 //              손잡이는 대화창에 붙어 같이 움직이고, 빼도 칸 끝에 남는다. [▭ 최소화]를 누르면 원래 자리.
 //              0.7: full_layout=center(UI 2, 유저 그림) — 가운데 세로 대화창, 인물1은 왼쪽 칸·인물2는 오른쪽 칸. 손잡이는 대화창 위에 붙은 탭,
 //              누르면 대화창이 아래로 내려가고 탭은 칸 아래 끝에 남는다.
+//              0.8: 세로 대화창 위에 상태창 칸, 아래에 패널 단추 칸(유저 그림) — 대화창이 짧아져 읽는 자리와 그림이 맞는다.
+//              셋이 한 기둥이라 숨기면 같이 빠진다. 시험판은 가짜 내용(자리·생김새만), 본 기능에선 심코어 상태창·게임 패널 단추.
 //              리수가 메시지를 다시 그려도(스트리밍) 풀리지 않게 display 훅 출력에도 고정 스타일·클래스를 싣는다.
 // 지시문: [vn:장면 이름|배경 에셋|인물1 에셋|인물2 에셋] — 뒤 칸은 비우거나 빼도 된다. 에셋 이름은 리수가 {{raw::}}로 실제 그림으로 바꾼다.
 // 이 파일은 버린다. 본 기능은 SimCore 안에 다시 짓는다(설계 ①).
@@ -51,6 +55,10 @@
   const BOX_H = await readInt('box_h', 15, 70, 34);
   const FIG_PCT = await readInt('fig_pct', 60, 150, 100);
   const DEBUG = (await readArg('debug')) !== 'off';
+  // 0.8: 세로 대화창 기둥(right·center·left)에만 상태창 칸 · 패널 단추 칸. bottom 배치엔 없다
+  const COLUMN = FULL_LAYOUT !== 'bottom';
+  const STATUS_PCT = COLUMN ? await readInt('status_pct', 0, 50, 34) : 0;
+  const BUTTONS_PCT = COLUMN ? await readInt('buttons_pct', 0, 30, 15) : 0;
   // 대화창 손잡이 글 — 옆 칸이면 세로쓰기라 짧게
   const BOX_LABEL = {
     right: { shown: '▶ 숨기기', hidden: '◀ 대화창' },
@@ -114,6 +122,23 @@
     // 대화창 손잡이(0.6, 유저 요청 "대화창 쪽에 붙어있는 쪽이 UI적으로 더 편할 것") — 대화창 가장자리 바깥에 붙어 같이 움직이고,
     // 대화창을 빼면 칸 끝에 남는다. 대화창 상자는 스크롤 상자라 그 안에 두면 바깥으로 못 나오므로 무대 쪽에 두고 자리를 맞춘다
     const tab = 'display:flex;align-items:center;justify-content:center;background:rgba(10,12,18,.84);border:1px solid rgba(255,255,255,.16);font-size:12px;line-height:1.25;cursor:pointer;user-select:none';
+    // 0.8 (유저 그림): 세로 대화창 위 상태창 칸 · 아래 패널 단추 칸 — 대화창과 한 기둥(같은 폭·같은 가로 자리), 숨기면 같이 빠진다.
+    // 무대 안에 둔다(대화창 상자는 스크롤 상자라 그 안에 넣으면 같이 스크롤된다). 칸 높이 % = 칸(틀) 높이 기준
+    const glass = 'box-sizing:border-box;margin:0;background:rgba(14,16,24,.86);backdrop-filter:blur(3px);transition:transform .35s ease,opacity .35s ease';
+    const hud = (col, statusTop, hide, padTop) => {
+      const r = [];
+      if (STATUS_PCT) {
+        r.push(`.vnt-frame.vnt-full .vnt-hud-top{display:block;position:absolute;z-index:1;${statusTop};bottom:auto;height:${STATUS_PCT}%;${col};overflow:hidden;`
+          + `padding:${padTop}px 18px 10px;border:1px solid rgba(255,255,255,.14);border-bottom-color:rgba(255,255,255,.08);color:#e6e6ee;font-size:13px;line-height:1.6;${glass}}`,
+        `.vnt-frame.vnt-full.vnt-hidebox .vnt-hud-top{transform:${hide};opacity:0;pointer-events:none}`);
+      }
+      if (BUTTONS_PCT) {
+        r.push(`.vnt-frame.vnt-full .vnt-hud-bot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;position:absolute;z-index:1;top:auto;bottom:0;height:${BUTTONS_PCT}%;${col};`
+          + `padding:10px 14px;border:1px solid rgba(255,255,255,.14);border-top-color:rgba(255,255,255,.08);${glass}}`,
+        `.vnt-frame.vnt-full.vnt-hidebox .vnt-hud-bot{transform:${hide};opacity:0;pointer-events:none}`);
+      }
+      return r;
+    };
     if (FULL_LAYOUT === 'bottom') { // 0.4: 아래 가운데 반투명 상자
       out.push(
         `.vnt-frame.vnt-full .vnt-box{position:absolute;left:0;right:0;bottom:18px;margin:0 auto;width:min(${BOX_W}px,94%);height:${BOX_H}%;flex:none;padding:10px 22px 14px;background:rgba(10,12,18,.74);border:1px solid rgba(255,255,255,.14);border-radius:12px;backdrop-filter:blur(3px);transition:transform .35s ease,opacity .35s ease}`,
@@ -128,6 +153,11 @@
       const pct = (n) => `${Math.round(n * 100) / 100}%`;
       const TAB_H = 28; // 대화창 위에 붙은 손잡이 탭 높이(px) — 그만큼 대화창을 내려 둔다
       const line = 'rgba(255,255,255,.14)';
+      const col = `left:${pct(side)};right:auto;width:${SIDE_W}%`;
+      const boxTop = STATUS_PCT ? `calc(${TAB_H}px + ${STATUS_PCT}%)` : `${TAB_H}px`;
+      const boxBot = BUTTONS_PCT ? `${BUTTONS_PCT}%` : '0';
+      // 숨기면 기둥(상태창 칸 · 대화창 · 단추 칸)이 같은 거리를 같이 내려간다 — 맨 위 상태창 칸은 제 높이만큼으론 칸 밖으로 안 빠지므로 화면 높이만큼
+      const drop = 'translateY(110vh)';
       out.push(
         // 혼자면 인물1 자리(왼쪽 칸). 대화창을 내리면 인물이 가운데 쪽으로 모인다(혼자면 칸 가운데) — 다른 배치와 같은 자리
         `.vnt-frame.vnt-full .vnt-ch-c{left:${pct(side / 2)}}`,
@@ -136,9 +166,10 @@
         '.vnt-frame.vnt-full.vnt-hidebox .vnt-ch-c{left:50%}',
         '.vnt-frame.vnt-full.vnt-hidebox .vnt-ch-l{left:28%}',
         '.vnt-frame.vnt-full.vnt-hidebox .vnt-ch-r{left:72%}',
-        `.vnt-frame.vnt-full .vnt-box{position:absolute;top:${TAB_H}px;bottom:0;left:${pct(side)};right:auto;width:${SIDE_W}%;height:auto;margin:0;flex:none;box-sizing:border-box;`
+        `.vnt-frame.vnt-full .vnt-box{position:absolute;top:${boxTop};bottom:${boxBot};${col};height:auto;margin:0;flex:none;box-sizing:border-box;`
           + `padding:14px 22px 16px;background:rgba(10,12,18,.78);border:0;border-left:1px solid ${line};border-right:1px solid ${line};border-top:1px solid ${line};border-radius:0;backdrop-filter:blur(3px);transition:transform .35s ease,opacity .35s ease}`,
-        '.vnt-frame.vnt-full.vnt-hidebox .vnt-box{transform:translateY(calc(100% + 24px));opacity:0;pointer-events:none}',
+        `.vnt-frame.vnt-full.vnt-hidebox .vnt-box{transform:${drop};opacity:0;pointer-events:none}`,
+        ...hud(col, `top:${TAB_H}px`, drop, 12),
         // 손잡이: 대화창 위 가장자리 가운데에 붙은 탭. 누르면 대화창과 같이 내려가 칸 아래 끝에 남는다(bottom 배치의 숨긴 탭과 같은 모양)
         `.vnt-frame.vnt-full .vnt-boxbtn{${tab};top:0;bottom:auto;left:50%;right:auto;height:${TAB_H}px;box-sizing:border-box;transform:translateX(-50%);`
           + 'padding:0 18px;border-bottom:0;border-radius:10px 10px 0 0;transition:top .35s ease,transform .35s ease}',
@@ -154,6 +185,9 @@
     const room = `(100% - ${SIDE_W}% - ${SIDE_GAP}px)`; // 무대 칸 폭
     const from = right ? '0px' : `(${SIDE_W}% + ${SIDE_GAP}px)`; // 무대 칸 왼쪽 끝
     const at = (f) => `calc(${from} + ${room} * ${f})`;
+    const col = `${right ? `right:${SIDE_GAP}px;left:auto` : `left:${SIDE_GAP}px;right:auto`};width:${SIDE_W}%`;
+    const slide = right ? `translateX(calc(100% + ${SIDE_GAP}px + 24px))` : `translateX(calc(-100% - ${SIDE_GAP}px - 24px))`;
+    const mid = (STATUS_PCT + 100 - BUTTONS_PCT) / 2; // 손잡이는 대화창(상태창 칸과 단추 칸 사이) 높이의 가운데
     out.push(
       `.vnt-frame.vnt-full .vnt-ch-c{left:${at(0.5)}}`,
       `.vnt-frame.vnt-full .vnt-ch-l{left:${at(0.28)}}`,
@@ -161,11 +195,12 @@
       '.vnt-frame.vnt-full.vnt-hidebox .vnt-ch-c{left:50%}',
       '.vnt-frame.vnt-full.vnt-hidebox .vnt-ch-l{left:28%}',
       '.vnt-frame.vnt-full.vnt-hidebox .vnt-ch-r{left:72%}',
-      `.vnt-frame.vnt-full .vnt-box{position:absolute;top:0;bottom:0;${right ? `right:${SIDE_GAP}px;left:auto` : `left:${SIDE_GAP}px;right:auto`};width:${SIDE_W}%;height:auto;margin:0;flex:none;`
-        + `padding:${right ? '44px' : '100px'} 22px 16px;background:rgba(10,12,18,.78);border:0;${right ? 'border-left' : 'border-right'}:1px solid rgba(255,255,255,.14);border-radius:0;backdrop-filter:blur(3px);transition:transform .35s ease,opacity .35s ease}`,
-      `.vnt-frame.vnt-full.vnt-hidebox .vnt-box{transform:translateX(${right ? `calc(100% + ${SIDE_GAP}px + 24px)` : `calc(-100% - ${SIDE_GAP}px - 24px)`});opacity:0;pointer-events:none}`,
-      // 손잡이: 대화창의 안쪽 가장자리 바깥, 세로 가운데. 세로쓰기
-      `.vnt-frame.vnt-full .vnt-boxbtn{${tab};top:50%;${right ? `left:auto;right:calc(${SIDE_W}% + ${SIDE_GAP}px)` : `right:auto;left:calc(${SIDE_W}% + ${SIDE_GAP}px)`};`
+      `.vnt-frame.vnt-full .vnt-box{position:absolute;top:${STATUS_PCT ? `${STATUS_PCT}%` : '0'};bottom:${BUTTONS_PCT ? `${BUTTONS_PCT}%` : '0'};${col};height:auto;margin:0;flex:none;`
+        + `padding:${STATUS_PCT ? '14px' : (right ? '44px' : '100px')} 22px 16px;background:rgba(10,12,18,.78);border:0;${right ? 'border-left' : 'border-right'}:1px solid rgba(255,255,255,.14);border-radius:0;backdrop-filter:blur(3px);transition:transform .35s ease,opacity .35s ease}`,
+      `.vnt-frame.vnt-full.vnt-hidebox .vnt-box{transform:${slide};opacity:0;pointer-events:none}`,
+      ...hud(col, 'top:0', slide, right ? 12 : 70), // left 배치는 왼쪽 위 장면 이름·[▭ 최소화]를 피해 상태창 글을 내려 둔다
+      // 손잡이: 대화창의 안쪽 가장자리 바깥, 대화창 높이의 가운데. 세로쓰기
+      `.vnt-frame.vnt-full .vnt-boxbtn{${tab};top:${mid}%;${right ? `left:auto;right:calc(${SIDE_W}% + ${SIDE_GAP}px)` : `right:auto;left:calc(${SIDE_W}% + ${SIDE_GAP}px)`};`
         + `transform:translateY(-50%);writing-mode:vertical-rl;padding:16px 7px;${right ? 'border-right:0;border-radius:10px 0 0 10px' : 'border-left:0;border-radius:0 10px 10px 0'};transition:${right ? 'right' : 'left'} .35s ease}`,
       `.vnt-frame.vnt-full.vnt-hidebox .vnt-boxbtn{${right ? 'right' : 'left'}:${SIDE_GAP}px}`,
     );
@@ -176,6 +211,40 @@
     return out.join('');
   }
   const CSS_FULL = fullCss();
+
+  // 0.8: 상태창 칸 · 패널 단추 칸의 내용 — 시험판은 가짜(자리와 생김새만 본다). 본 기능에선 심코어 상태창과 게임 패널 단추가 들어온다.
+  // 칸을 끈 배치(bottom · 0%)면 안 그린다. 메시지 안 패널에선 CSS로 숨긴다(전체화면에서만 보인다). 단추는 눌러도 아무 일 없다
+  const bar = (v) => `<span class="vnt-st-bar"><span style="width:${v}%"></span></span>`;
+  const HUD_TOP_HTML = STATUS_PCT ? '<div class="vnt-hud-top">'
+    + '<div class="vnt-st-h"><b>3주차 · 수요일</b><span>새벽 05:40 · 맑음</span></div>'
+    + '<div class="vnt-st-r"><span class="vnt-st-k">💰 소지금</span><b>1,240 cr</b><span class="vnt-st-k">💳 이자</span><b>320 cr · 일요일</b></div>'
+    + `<div class="vnt-st-r"><span class="vnt-st-k">🧪 아즈키</span>컨디션${bar(82)}82 · 포만${bar(64)}64</div>`
+    + `<div class="vnt-st-r"><span class="vnt-st-k">🏭 생산</span>우유(메인) · 목표${bar(74)}74%</div>`
+    + '<div class="vnt-st-r"><span class="vnt-st-k">📦 창고</span>우유 12 · 꿀 4 · 식수 30 · 연료 8</div>'
+    + '<div class="vnt-st-r"><span class="vnt-st-k">⚡ 설비</span>전력 61% · 탱크 18°C</div>'
+    + '<div class="vnt-st-r"><span class="vnt-st-k">📋 오늘</span>사료 입고 · 밭일</div>'
+    + (DEBUG ? '<div class="vnt-st-cap">시험용 가짜 상태창 — 본 기능에선 심코어 상태창이 이 자리에</div>' : '')
+    + '</div>' : '';
+  const HUD_BOT_HTML = BUTTONS_PCT
+    ? `<div class="vnt-hud-bot">${['📅 일정', '📒 장부', '📦 창고', '🏪 통신판매', '🍳 식단', '⏩ 빨리 가기'].map((b) => `<span class="vnt-pb">${b}</span>`).join('')}</div>`
+    : '';
+  const CSS_HUD = [
+    ...(STATUS_PCT ? [
+      '.vnt-hud-top{display:none}',
+      '.vnt-st-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 6px;padding:0 0 6px;border-bottom:1px solid rgba(255,255,255,.12);font-size:14px}',
+      '.vnt-st-h span{color:#a9a9c8;font-size:12px}',
+      '.vnt-st-r{margin:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.vnt-st-k{display:inline-block;min-width:78px;color:#a9a9c8;font-size:12px}',
+      '.vnt-st-r b{margin-right:16px;color:#fff;font-weight:600}',
+      '.vnt-st-bar{display:inline-block;width:56px;height:6px;margin:0 6px;vertical-align:middle;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}',
+      '.vnt-st-bar span{display:block;height:100%;background:#8fd18f}',
+      ...(DEBUG ? ['.vnt-st-cap{margin-top:8px;color:#8a8aa6;font-size:11px}'] : []),
+    ] : []),
+    ...(BUTTONS_PCT ? [
+      '.vnt-hud-bot{display:none}',
+      '.vnt-pb{display:flex;align-items:center;justify-content:center;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e8e8f0;font-size:13px;user-select:none}',
+    ] : []),
+  ].join('');
 
   function stageHtml(scenes) {
     const layers = scenes.map((s, i) => {
@@ -190,9 +259,9 @@
       }
       return `<div class="vnt-layer vnt-l-${i}${i === 0 ? ' vnt-on' : ''}" style="${bg}">${figures}<span class="vnt-name">${DEBUG ? `${i + 1}. ` : ''}${esc(s.name)}</span></div>`;
     }).join('');
-    return `<div class="vnt-stage">${layers}<span class="vnt-fs">${fs.on ? FS_LABEL.on : FS_LABEL.off}</span>`
+    return `<div class="vnt-stage">${layers}${HUD_TOP_HTML}${HUD_BOT_HTML}<span class="vnt-fs">${fs.on ? FS_LABEL.on : FS_LABEL.off}</span>`
       + `<span class="vnt-boxbtn">${fs.boxHidden ? BOX_LABEL.hidden : BOX_LABEL.shown}</span>`
-      + (DEBUG ? '<span class="vnt-debug">VN 무대 시험 0.7 · 플러그인 응답 대기 — 권한(메인 화면 접근)을 허락했는지 확인</span>' : '')
+      + (DEBUG ? '<span class="vnt-debug">VN 무대 시험 0.8 · 플러그인 응답 대기 — 권한(메인 화면 접근)을 허락했는지 확인</span>' : '')
       + '</div>';
   }
 
@@ -212,7 +281,7 @@
     let body = content.replace(/^[ \t]*\[vn:([^\]\n]{1,160})\][ \t]*\n+(?=[^<\s])/gm, (_, spec) => mark(spec));
     body = body.replace(/\[vn:([^\]\n]{1,160})\]/g, (_, spec) => mark(spec)).replace(/^\s+/, '').replace(/\s+$/, '');
     if (!scenes.length) return content;
-    const style = `<style>${CSS_COMMON}${CSS_LAYOUT[LAYOUT]}${CSS_FULL}</style>`;
+    const style = `<style>${CSS_COMMON}${CSS_HUD}${CSS_LAYOUT[LAYOUT]}${CSS_FULL}</style>`;
     // 전체화면이 켜져 있으면 다시 그려진 패널도 처음부터 고정된 채(미연시 배치·대화창 숨김 그대로)로 나오게 한다(스트리밍 중 깜빡임 방지).
     // 지난 VN 메시지도 고정돼 나오지만 다음 순찰이 마지막 것만 남기고 숨긴다
     const pin = fs.on && fs.target ? ` style="${pinCss(fs.target)}"` : '';

@@ -9095,6 +9095,9 @@ function fillAmount(cfg, lookup, days, rng, withTurn = true) {
   return base * k;
 }
 
+/** 흔들림 없이 평균만 차는 양 — ⏩ 빨리 가기의 사건 날 미리 보기 (v1.28.0). 턴 rng를 안 먹는다 */
+function predictFill(cfg, lookup, days, withTurn = true) { return fillAmount(cfg, lookup, days, null, withTurn); }
+
 /** 평균 며칠(턴)에 한 번 터지나 — 식이 아닌 숫자 설정일 때만 (편집기 미리보기용). 후보가 늘 있다고 친 근사 */
 function meanInterval(cfg, lookup = () => 0) {
   const perDay = rateOf(cfg.perDay, lookup), perTurn = rateOf(cfg.perTurn, lookup);
@@ -9103,7 +9106,7 @@ function meanInterval(cfg, lookup = () => 0) {
 
 module.exports = {
   GAUGE_KEY, COOL_KEY, NEXT_KEY, GAUGE_MAX, DEFAULT_JITTER, DEFAULT_OMEN_AT, RESERVED,
-  gaugeConfig, gaugeExposedNames, ensureGaugeKeys, isGaugeEffect, applyGaugeEffect, fillAmount, meanInterval, omenInjectionText, tidy,
+  gaugeConfig, gaugeExposedNames, ensureGaugeKeys, isGaugeEffect, applyGaugeEffect, fillAmount, predictFill, meanInterval, omenInjectionText, tidy,
 };
 
 });
@@ -13437,24 +13440,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   const tcfgR = gcfg ? timeConfig(schema) : null;
   // 게이지 + 시간 체계면 항목 cooldown도 **날**로 잰다 — 턴으로 재면 같은 사건이 채팅 속도만큼 자주 돌아온다
   const nowMin = tcfgR ? Number(state.vars[EPOCH_KEY]) || 0 : null;
-  const eligibleNow = () => (re.table || []).filter((ev) => {
-    // 갈림길이 걸려 있는 동안 랜덤 갈림길도 후보에서 빠진다 (동시 1개 상한)
-    if (Array.isArray(ev.choices) && ev.choices.length && state.meta.pendingChoice) return false;
-    if (ev.cooldown != null) {
-      if (tcfgR) {
-        const at = state.meta.eventLastAt?.[ev.id];
-        if (at != null && (nowMin - at) / MIN_PER_DAY < ev.cooldown) return false;
-      } else {
-        const last = state.meta.eventLastFired[ev.id];
-        if (last != null && state.meta.turn - last < ev.cooldown) return false;
-      }
-    }
-    if (ev.when) {
-      const lookup = makeLookup(schema, state.vars);
-      if (!truthy(evaluate(ev.when, lookup, null))) return false;
-    }
-    return true;
-  });
+  const eligibleNow = () => randomEligible(schema, state); // 빨리 가기 미리 보기(v1.28.0)와 같은 한 벌
   // weight 비례로 하나 뽑는다 — 두 방식이 같은 한 벌을 쓴다 (옛 방식의 굴림 순서 그대로: 합계가 0보다 클 때만 rng 한 알)
   const pickOne = (eligible) => {
     const total = eligible.reduce((sum, e) => sum + (e.weight ?? 1), 0);
@@ -13707,8 +13693,59 @@ function dayDeltas(schema, changes) {
     .filter((d) => Number.isFinite(d.delta) && d.delta !== 0);
 }
 
-/** 그날이 사건이 날 날인가 — 작업 4가 채운다 (지금은 늘 아니다) */
-function predictEventDay(schema, state, ctx) { return false; }
+/**
+ * 랜덤 사건 후보 — 지금 터질 수 있는 표 항목 (응답 단계 8과 빨리 가기 미리 보기가 같은 한 벌을 쓴다, v1.28.0에서 꺼냄).
+ * 갈림길이 걸려 있으면 랜덤 갈림길은 빠진다(동시 1개). 게이지 + 시간 체계면 항목 cooldown은 날로 잰다.
+ */
+function randomEligible(schema, state) {
+  const re = schema.rules?.randomEvents;
+  if (!re) return [];
+  const tcfgR = gaugeMod.gaugeConfig(schema) ? timeConfig(schema) : null;
+  const nowMin = tcfgR ? Number(state.vars[EPOCH_KEY]) || 0 : null;
+  return (re.table || []).filter((ev) => {
+    if (Array.isArray(ev.choices) && ev.choices.length && state.meta.pendingChoice) return false;
+    if (ev.cooldown != null) {
+      if (tcfgR) {
+        const at = state.meta.eventLastAt?.[ev.id];
+        if (at != null && (nowMin - at) / MIN_PER_DAY < ev.cooldown) return false;
+      } else {
+        const last = state.meta.eventLastFired[ev.id];
+        if (last != null && state.meta.turn - last < ev.cooldown) return false;
+      }
+    }
+    if (ev.when) {
+      const lookup = makeLookup(schema, state.vars);
+      if (!truthy(evaluate(ev.when, lookup, null))) return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * 그날이 사건이 날 날인가 (빨리 가기 한 바퀴의 맨 앞). 터뜨리지 않고 보기만 한다 — 그날 아침에서 서면 출력 단계가 지금처럼 터뜨린다.
+ * - 조건 이벤트: 그날 상태로 when이 **새로 참**이 되면(첫 바퀴는 기록만). 응답 단계 7과 같은 거르기(터진 once·걸린 갈림길).
+ * - 사건 게이지: 오늘 하루를 더 보내면 100에 닿나 — 흔들림 없는 평균(predictFill), 식힘 날은 먼저 뺀다. 옛 chancePerTurn은 못 본다.
+ */
+function predictEventDay(schema, state, ctx) {
+  let hit = false;
+  for (const ev of schema.rules?.events || []) {
+    if (ev.once && state.meta.firedOnce[ev.id]) continue;
+    if (Array.isArray(ev.choices) && ev.choices.length && state.meta.pendingChoice) continue;
+    let t = false;
+    try { t = truthy(evaluate(ev.when, makeLookup(schema, state.vars), null)); } catch { t = false; }
+    if (!ctx.first && t && !ctx.prevTruth[ev.id]) hit = true;
+    ctx.prevTruth[ev.id] = t;
+  }
+  const gcfg = gaugeMod.gaugeConfig(schema);
+  if (!hit && gcfg && randomEligible(schema, state).length) {
+    const days = timeConfig(schema) ? ((Number(state.vars[TURN_MIN_KEY]) || 0) + MIN_PER_DAY) / MIN_PER_DAY : 1;
+    const cool = Number(state.vars[gaugeMod.COOL_KEY]) || 0;
+    const g = Number(state.vars[gaugeMod.GAUGE_KEY]) || 0;
+    const add = gaugeMod.predictFill(gcfg, makeLookup(schema, state.vars), Math.max(0, days - cool), !(cool > 0));
+    if (g + add >= gaugeMod.GAUGE_MAX) hit = true;
+  }
+  return hit;
+}
 
 /**
  * 빨리 가기 한 번 (전송 1.6). 바퀴마다: 정산날 → settle · 상한 → max · 사건 날 → event(정산 안 하고 선다) ·

@@ -298,6 +298,52 @@ if (sch && typeof engine.armFastForward === 'function') {
   ck('② engine.armFastForward가 있다', false, typeof engine.armFastForward);
 }
 
+// ── ③ 사건 날 미리 보기 (작업 4) ──
+if (sch && typeof engine.armFastForward === 'function') {
+  const withEvents = (events) => { const b = clone(BOT); b.rules = { events }; return b; };
+  const outOf = (s, st, i = 0) => engine.outputPhase(s, st, {}, {}, { rng: rngOf(i, 'o') });
+  {
+    // 금요일에 새로 참이 되는 조건 이벤트 → 금 아침에서 선다, 걸린 채 남는다, 그 턴에 이벤트가 터진다
+    const s0 = withEvents([{ id: 'fri', when: 'weekday == "금"', once: true, notify: '[사건] 금요일 장날', effects: [] }]);
+    const { s, st } = boot(s0);
+    const send = sendOf(s, engine.armFastForward(s, st, true).state);
+    ck('③ 조건 이벤트가 새로 참이 되는 금요일 아침에서 event, 닫기 2번', J(send.state.meta.ffRan) === J({ days: 2, stop: 'event', from: '수', to: '금' }), J(send.state.meta.ffRan));
+    ck('③ event면 걸린 채 남는다', !!send.state.meta.ff, '');
+    ck('③ event 줄', send.promptBlock.includes('[빨리 가기] 금 아침에서 멈췄다 — 오늘 일이 생긴다. 다음 입력에 이어 간다.'), '');
+    const out = outOf(s, send.state);
+    ck('③ 그 턴 출력 단계에서 이벤트가 터진다', out.firedEvents.includes('fri'), J(out.firedEvents));
+    const next = sendOf(s, out.state, 1);
+    ck('③ 다음 입력에 금·토를 닫고 일요일 settle, 풀림', J(next.state.meta.ffRan) === J({ days: 2, stop: 'settle', from: '금', to: '일' }) && !next.state.meta.ff, J(next.state.meta.ffRan));
+  }
+  {
+    // 건 시점에 이미 참인 이벤트는 멈추게 하지 않는다
+    const { s, st } = boot(withEvents([{ id: 'wed', when: 'weekday == "수"', notify: 'x', effects: [] }]));
+    const send = sendOf(s, engine.armFastForward(s, st, true).state);
+    ck('③ 건 시점에 이미 참인 이벤트로는 안 선다', send.state.meta.ffRan.stop === 'settle' && send.state.meta.ffRan.days === 4, J(send.state.meta.ffRan));
+  }
+  {
+    // 이미 터진 once는 안 멈춘다
+    const { s, st } = boot(withEvents([{ id: 'fri', when: 'weekday == "금"', once: true, notify: 'x', effects: [] }]));
+    st.meta.firedOnce = { fri: true };
+    const send = sendOf(s, engine.armFastForward(s, st, true).state);
+    ck('③ 이미 터진 once 이벤트로는 안 선다', send.state.meta.ffRan.stop === 'settle', J(send.state.meta.ffRan));
+  }
+  {
+    // 사건 게이지(흔들림 0, 하루 25) — 60에서 시작: 수(60+25=85) 지나 목 아침(60+41.7)에서 선다
+    const g = clone(BOT); g.rules = { randomEvents: { gauge: { perDay: 25, jitter: 0 }, table: [{ id: 'visit', notify: '[사건] 손님', effects: [] }] } };
+    const a = boot(g); a.st.vars.re_gauge = 60;
+    const sa = sendOf(a.s, engine.armFastForward(a.s, a.st, true).state);
+    ck('③ 게이지가 차는 날(목) 아침에서 event, 닫기 1번', J(sa.state.meta.ffRan) === J({ days: 1, stop: 'event', from: '수', to: '목' }), J(sa.state.meta.ffRan));
+    const b = boot(g); b.st.vars.re_gauge = 60; b.st.vars.re_cool = 1;
+    const sb = sendOf(b.s, engine.armFastForward(b.s, b.st, true).state);
+    ck('③ 식힘 1일이면 하루 늦게(금)', J(sb.state.meta.ffRan) === J({ days: 2, stop: 'event', from: '수', to: '금' }), J(sb.state.meta.ffRan));
+    const c = clone(g); c.rules.randomEvents = { chancePerTurn: 0.5, table: [{ id: 'visit', notify: 'x', effects: [] }] };
+    const cc = boot(c);
+    const sc2 = sendOf(cc.s, engine.armFastForward(cc.s, cc.st, true).state);
+    ck('③ 옛 방식(chancePerTurn)만 있으면 미리 못 보고 settle까지', sc2.state.meta.ffRan.stop === 'settle', J(sc2.state.meta.ffRan));
+  }
+}
+
 // ── ⑤ 검증 배선 (작업 2) ──
 if (sch) {
   const V = SC.require('validate');

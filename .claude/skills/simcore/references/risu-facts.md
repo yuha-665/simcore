@@ -68,6 +68,26 @@ RisuAI main 소스로 확인 (`ChatBody.svelte` · `translator.ts`, 2026-09-21. 
   DOM 번역기만 존중). 상태창 라벨이 번역돼 나온다는 제보가 오면 이 경로다.
 - ⚠ 교훈: **"새면 안 된다"로 지운 것이 누군가에겐 있어야 하는 것이다.** 뗄 때는 돌려줄 자리도 같이 정한다.
 
+## ★ 장기기억 요약기는 채팅 원문을 'memory' 요청으로 보낸다 (v1.18.3)
+
+포켓리스 1.8.1 소스(`process/memory/hypav3.ts`·`index.svelte.ts`) + 커뮤니티 플러그인 원본(HypaPlus v1.0.2·1.0.7·1.0.9 · HypaMinus v1.1.0,
+이 PC `E:\0.Risu\플러그인`)으로 확인 (2026-10-17). 리스바드는 HypaV3 호출부를 자체 기억(위키) 쪽으로 크게 고쳐 놓아 기준으로 삼지 않았다.
+
+| 요약기 | 읽는 것 | 요약 호출 |
+|---|---|---|
+| 내장 HypaV3 | `sendChat`이 만든 히스토리 — `msg.data` → `risuChatParser` → `editprocess` | `requestChatData(…, 'memory')` (로컬 Qwen 경로만 `chatCompletion` 직행 — 훅 안 거침) |
+| HypaPlus·HypaMinus (플러그인) | `getChatFromIndex` → `message.data` **원문** (자기 정규식·HTML 제외만) | `runLLMModel({ mode: 'memory', allowPlugins: true })` → `requestChatDataMain` = beforeRequest를 지난다 |
+
+- 요약 서식이 날짜를 요구한다 (HypaPlus·HypaMinus `시간: YYYY-MM-DD HH:mm → (날짜가 바뀌면 MM-DD) HH:mm`). 심코어 원문엔 날짜가 없다 —
+  상태창은 display 산물, 상태 블록은 그 턴의 메인 요청에만 실린다. 그래서 "미정"이거나 지어낸 날짜가 됐다 (커뮤니티 제보).
+- HypaPlus의 beforeRequest는 `type !== 'main' && type !== 'model'`이면 그냥 통과한다 — 우리 memory 처리와 부딪지 않는다.
+- 해법(v1.18.3): 'memory'에서만 ⟦simcore:N⟧을 `[Story time: …]` 도장으로 바꾼다(시작 pre:N-1, 끝 out:N, 시계를 안 보이는 봇은 날짜만).
+  메인 요청엔 안 넣는다 — 히스토리에 도장이 있으면 모델이 흉내 내 제 응답에 찍는다.
+- 스냅샷 보존은 keepN 60(≈ 최근 60턴). HypaPlus 30개·HypaMinus 22개 묶음 자동 요약엔 넉넉하지만, 오래된 채팅을 통째로 "기억하기"하면
+  앞부분은 도장 없이 나간다(틀린 날짜 < 없는 날짜).
+- 플러그인이 `nativeFetch`로 제 API를 직접 부르면(요약 모델을 플러그인 안에서 따로 연결하는 종류) beforeRequest를 안 지나 도장이 안 닿는다.
+- 여러 메시지를 한 통으로 이으므로 마커·잘린 꼬리가 **글 가운데** 있다 — 끝 고정 제거(`stripMarkers`)만으로는 빈 줄이 겹치고 꼬리가 샌다.
+
 ## runLLMModel / axLLM
 
 - `Risuai.runLLMModel({ mode, messages, staticModel?, allowPlugins? })` → `{ type:'success'|'fail', result }`
@@ -79,8 +99,16 @@ RisuAI main 소스로 확인 (`ChatBody.svelte` · `translator.ts`, 2026-09-21. 
   반드시 짧은 user 턴을 덧붙일 것
 - `"Plugin calls are blocked by the caller."` = 보조모델이 `pluginmodel:::`일 때 `blockPlugins` 가드.
   **`allowPlugins: true`로 공식 옵트인 가능**
+- `"Unknown Plugin detected…"`(`pluginProviderNotFound`, 리수가 낸다) = 모델이 `customV3ProviderMetaStore`에 있어 형식은 Plugin인데 `pluginV2.providers`에 실행 함수가 없는 상태.
+  플러그인 켜기·끄기·임포트·업데이트·삭제가 부르는 `loadPlugins()` → `loadV2Plugin`이 `providers.clear()`로 V3 것까지 비우고 메타 목록은 남긴다. 프로바이더 플러그인이 그 이름을 다시 등록하기 전이면 이 오류다.
+  메타에도 없으면 `getModelInfo` 폴백(OpenAICompatible, 화면에 `pluginmodel:::`가 붙어 보임)이라 다른 오류가 난다. 페이지를 새로 열면 두 목록이 다시 맞는다.
+  리스바드 0.9.86은 `v3PluginInstances.map`이 순회 중 splice해서 플러그인을 하나 걸러 재시작을 건너뛴다 — 건너뛴 프로바이더는 새로고침 전까지 이 상태다 (공식 main은 복사본 순회로 수정됨).
+  문구로 빌드를 가린다: 공식 main은 `Please`, 리스바드·포켓리스 1.8.1은 `please` (2026-11-01 실측)
 - 클래식 경로에서 `otherAx`는 `db.seperateModelsForAxModels`가 켜져 있으면 `db.seperateModels.otherAx`를
   쓰고, 아니면 `db.subModel`. **`submodel`에는 그런 분리 키가 없다**
+  그래서 **보조 모델 분리를 켜면 심코어의 두 경로가 다른 칸을 볼 수 있다** — 직접 호출(`runLLMModel` `submodel`)은 [보조 모델] 버튼만 보고, 루아 브리지(`axLLM`)는 OtherAx 칸이 차 있으면 그쪽을 본다. 루아는 `requestChatData`를 지나므로 폴백 목록(`db.fallbackModels.otherAx`)도 탄다.
+  OtherAx가 비어 있는데 루아가 되면 같은 모델이 같은 `providers.get`을 지난 것이라 직접 호출 실패는 그 순간의 상태다. OtherAx가 차 있으면 루아 성공은 [보조 모델] 버튼에 대한 증거가 아니다.
+  [연결 테스트]는 `aux_model_mode`가 lua여도 직접 경로만 시험한다. auto는 `blocked by the caller`일 때만 브리지로 넘어가므로 Unknown Plugin으로는 자동 전환되지 않는다 (2026-11-01 소스 확인)
 - **`runLLMModel`엔 출력 상한이 없다** (v3.svelte.ts — 위 4개 인자만 `requestChatDataMain`으로 넘기고,
   거기서 `targ.maxTokens = arg.maxTokens ?? db.maxResponse`라 항상 **메인과 같은 db.maxResponse**로 나간다.
   모드별 분리 파라미터 설정도 없음). 상한을 걸 유일한 통로는 `registerBodyIntercepter`
@@ -144,6 +172,34 @@ ADD_ATTR: ['allow','allowfullscreen','frameborder','scrolling','risu-ctrl','risu
 overflow:hidden 앱 컨테이너까지 스크롤되어 **화면 전체가 밀리고**(아래는 검은 여백)
 스크롤바가 없어 유저가 되돌릴 수도 없다. display:none이면 렌더가 안 되어 포커스 자체가 불가능하다.
 
+## ★ 메시지 HTML은 마크다운을, <style>은 엄격한 CSS 해석기를 한 번 더 탄다 — 미리보기와 갈라지는 자리 (v1.21.3 실사)
+
+커뮤니티 제보(2026-11-03): "상태창 2열 그리드가 편집기 결과창에선 깔끔한데 채팅에선 찌그러진다, 탭 체크박스가 가끔 안 먹는다." RisuAI main
+`src/ts/parser/parser.svelte.ts`(2026-11-03)를 옮긴 흉내 + 진짜 markdown-it 14·@adobe/css-tools 4.4.4(리수 고정 버전)·Edge 렌더로 재현했다.
+`ParseMarkdown` = editdisplay(플러그인 display 훅 포함) → `encodeStyle`(`<style>…</style>` → `<risu-style>16진</risu-style>`) → markdown-it → `trimMarkdown`(DOMPurify + risu-style 복원).
+편집기 미리보기는 innerHTML 그대로라 **둘 다 안 거친다**.
+
+**① 마크다운** — `markdownit({ html:true, breaks:true, typographer:true })` + `md.disable(['code'])`(들여쓴 코드 블록 끔).
+- HTML 블록(CommonMark 6형)은 줄이 `<div`·`<table`·`<details`·`</div` 같은 **블록 태그로 시작할 때** 열리고 **빈 줄에서** 끝난다. 그 안은 그대로 통과.
+- 그 밖의 줄은 문단 — `<p>`로 싸이고 줄마다 `<br>`(breaks)이 낀다. `<span>`·`<label>`·`<b>`·글자로 시작하는 줄, 그리고
+  **4칸 넘게 들여쓴 줄은 `<div>`여도 블록을 못 연다**(html_block이 `sCount ≥ 4`면 거절하고, 코드 블록은 꺼져 있어 문단으로 떨어진다).
+  `<input …>`처럼 태그 하나만 있는 줄(7형)은 빈 줄 뒤엔 블록을 열지만 문단을 끊지는 못한다.
+- 덫 셋: 태그 안 빈 줄 · 4칸 들여쓰기(AI 템플릿의 기본 모양) · **`<style>`로 시작하는 줄은 문단**이라 SimCore 상태창 머리 줄
+  (`<style>…</style><div class="sim-status">…<summary>제목</summary>`)이 문단이 되고, 거기 바로 붙은 템플릿 첫 줄과 이어지는 줄들이 `<br>`을 먹었다.
+  제목 밑 빈 `<p>`(prose 여백 1.25em)도 이 문단이 남긴 짝 없는 `</p>`다.
+- 결과: 그리드 칸이 `<p>`에 묶이거나 빈 `<p>`가 칸 하나를 먹고, 칸 안에 `<br>`이 끼고, 탭 라벨이 `<p>` 안으로 들어가 `:checked ~`가 못 닿는다.
+- 문단 안 글자는 typographer가 따옴표를 `<mark risu-mark="quote2">`로, `*`·`_`를 강조로 바꾼다 — HTML 블록 안은 안 바꾼다.
+- **SimCore v1.21.3**: 블록 태그로 시작하는 템플릿은 상태창을 `<div>`로 시작하고 `<style>`을 뒤로 내보내 통째로 HTML 블록이 되게, 태그 안 빈 줄은 `<!---->`로 메우고
+  블록 태그 줄은 들여쓰기를 뗀다(`validate.chatSafeTemplate`). 맨 바깥 빈 줄·글자 줄·글자로 시작하는 템플릿·그룹 모드는 예전 그대로 — 글자 줄은 그 `<br>`을 믿는다.
+
+**② 엄격한 CSS** — `decodeStyleContent`가 `risuChatParser`(CBS) → `@adobe/css-tools` parse → 선택자마다 클래스에 `x-risu-`(postcss-selector-parser) + 앞에 `.chattext `.
+- **해석 오류가 하나라도 나면 그 `<style>` 블록을 통째로 버린다**(설정 `returnCSSError`면 "CSS ERROR" 글자). 브라우저는 그 규칙 하나만 버려서 미리보기는 멀쩡하다.
+  통째로 죽는 것(4.4.4 실측): 선택자·값의 `{자리표시자}`(`#t1-{uid}`·`width:{hp}%`) · 중첩 CSS(`.a{ .b{} }`·`&:hover`) · 따옴표 안의 `{` · 닫는 `}` 빠짐.
+  견디는 것: `}` 하나 더 · `@media` 범위식 · `@container` · `:has()`·`:is()` · `@keyframes` · `@property` · `:root` 변수.
+- 안으로 들어가 접두를 붙이는 at-rule은 `media·supports·document·host·container`뿐 — **`@layer`·`@starting-style`·`@scope` 안 규칙은 접두가 안 붙어 채팅에서 아무것도 못 집는다**.
+- SimCore는 기본 CSS와 제작자 CSS를 한 블록에 싣고 있어서 제작자 오타 하나가 기본 CSS까지 지웠다 → v1.21.3에서 `<style>` 둘로(`render.statusCssParts`),
+  CSS의 `{uid}`는 메시지 번호로 치환. 나머지는 검증 경고(`validate.cssChatProblems`).
+
 ## ★ 잘라 내는 상자 안에 조작 버튼을 두지 마라 (v1.10.1 실사고)
 
 관리 패널 [현황]의 목록 변수는 항목마다 `칩 + ✕`로 뜬다. 제보: **"항목이 좀만 길면 잘려서
@@ -181,7 +237,15 @@ onOutput에서 setChat으로 메시지를 다시 쓰면 **낡은 사본으로 �
 ## ★ 메시지 속 HTML을 SafeElement로 제자리 갱신할 때 (v0.85.4→v0.87.1 실사고 연쇄)
 
 메시지 속 상태창은 **리수가 그 메시지를 다시 그릴 때만** 갱신된다 — 값을 저장해도 화면은
-옛 숫자다 (v0.85.4가 mainDom으로 상태창 루트를 찾아 제자리 재렌더를 도입한 이유). 함정 셋:
+옛 숫자다 (v0.85.4가 mainDom으로 상태창 루트를 찾아 제자리 재렌더를 도입한 이유).
+
+**display 훅은 async여도 된다 — 리수가 기다린다** (리수바드 소스 확인 2026-11-29: `for(let e of n$[n]){let n=await e(t);…}`,
+editinput·editoutput과 같은 고리). 오랫동안 "display 훅은 동기"라 믿고 지난 창을 지금 값으로 임시로 그렸다. 채팅을 옮기면 리수는
+**바로** 그리고 우리 전환 감지는 1.5초 폴링이라, 그사이 그린 창은 앞 채팅의 세션으로 그려져 다시 그릴 때까지 남는다(v1.27.1 실기 —
+2번 채팅 본문 아래 1번 채팅의 상태창). 그래서 v1.27.1부터 마커를 그리기 전에 위치를 한 번 보고(`syncToView`) 지난 창 스냅샷도 기다려 그린다.
+display 훅에서 리수 호출을 늘릴 땐 마커가 있는 글만 — 훅은 메시지마다 불린다.
+
+함정 셋:
 
 - **클래스 접두를 직접 붙여야 한다** (v0.86.5 실사고): 제자리 쓰기는 메시지 파이프라인을 안 타므로
   x-risu- 접두가 안 붙는다 — 이미 접두된 `<style>`과 어긋나 상태창이 통짜 텍스트로 깨진다.
@@ -228,6 +292,21 @@ SafeElement에 있는 것(전부 프록시 경유 await): appendChild/remove류,
 `setAttribute`(**x- 접두만 허용**), `setStyle(prop, val)`, add/remove/hasClass, `getClassName()`,
 `querySelectorAll` → SafeClassArray(`at(i)`·`length()` — 메서드다), `getBoundingClientRect()`.
 **입력창 value를 채우는 API는 없다** — "입력에 넣기"는 불가, 대신 sendChat(아래)으로 바로 보낸다.
+
+## ★ 플러그인 업데이트 버튼 — `//@update-url` (리스바드 0.9.71·포켓리스 1.8.1 소스, 2026-11-07 — v1.21.5가 쓴다)
+
+`plugins.svelte.ts` importPlugin · `pluginUpdate.ts` · `PluginSettings.svelte`:
+- **머리말 파서는 파일의 모든 줄을 본다** (`jsFile.split('\n')`를 끝까지 돌며 `line.startsWith('//@…')`). 본문에 줄머리 `//@`가 있으면 그것도 머리말이다.
+- `//@update-url <주소>` — `split(' ')[1]`이라 주소에 공백 불가, **https 아니면 임포트 거부**. 있으면 `//@version` 필수(없으면 거부), 버전은 0.0.1 이상.
+  `//@version` 줄 끝까지가 **앞 500바이트 안**이어야 한다(밖이면 거부 — 확인이 앞 512바이트만 받기 때문). `//@link <https 주소> <글>`은 목록에 링크 아이콘.
+- **확인 시점 = 설정 → 플러그인 화면이 그려질 때** (`{#await checkPluginUpdate(plugin)}`). 그 주소를 브라우저 `fetch`로 `Range: bytes=0-512`·`cache:'no-store'` 받아
+  `//@version\s+(\S+)`를 대고, 높으면 그 줄에 초록 버튼. 결과는 세션 캐시(같은 주소·더 높은 버전이면 다시 안 받음). **자동 설치는 없다 — 버튼을 눌러야 한다.**
+- 누르면 `fetchNative`로 전체를 받아 `importPlugin(source, { isUpdate: true, originalPluginName })` — **`//@name`이 다르면 거부**, 같으면 확인창 없이 그 자리를 통째로 갈아 끼운다.
+  새 `pluginData`라 **`realArg`(@arg 값)가 기본값('' / 0)으로 돌아간다** — 손 임포트도 같은 길이라 원래 그렇다. pluginStorage는 그대로.
+  → SimCore v1.22.1부터 칸에 적힌 값을 pluginStorage(`sim:arg:<키>`)에 기억하고 칸이 비면 그 값을 쓴다(`readArg`) — 설정 칸을 새로 읽는 자리는 반드시 `readArg`로.
+- 주소는 로그인 없이 받히고 CORS가 열린 곳이어야 한다(확인은 브라우저 fetch) — raw.githubusercontent.com은 된다. 비공개 리포·드라이브 공유 링크는 안 된다.
+- **실기 통과 (2026-11-08, 리스바드 0.9.71)** — 배포 리포에 v1.22.1을 올린 뒤 v1.21.5가 깔린 리스바드에서 초록 버튼이 떴고, 누르니 v1.22.1로 바뀌었다(save에 SimCore 한 벌).
+  save `secrets/credentials.json`의 realArg가 `"aux_model_mode": ""`·`"module_assets": ""`로 돌아간 것까지 확인했다. 위에 적은 소스 동작 그대로다.
 
 ## ★ 플러그인 권한 — 거부가 영구 저장된다 (mainDom·sendChat 등 6종)
 
@@ -281,6 +360,14 @@ DOM에 뜨는데 `showContainer('fullscreen')`한 플러그인 iframe이 그 위
   상태는 chat 변수로
 - Lua API 첫 인자는 항상 `triggerId`(콜백이 받은 접근 키). 이 키로 safe/lowLevel 권한이 검증된다
 
+## ★ 프롬프트의 페르소나 = 채팅에 묶인 페르소나 먼저 (2026-11-28 나루토봇 실기, 리스바드 소스맵 확인)
+
+채팅마다 페르소나를 묶을 수 있다 — `chat.bindedPersona` = 페르소나 id (리스바드는 `pinPersonaOnNewChat`이 켜져 있으면 새 채팅이 직전 페르소나를 묶는다).
+리수 `getPersonaPrompt`·`getUserName`(util.ts `checkPersonaBinded`)은 묶인 페르소나가 있으면 그것을 쓰고, 찾는 순서는 `personaScopes.resolvePersonaById` —
+**캐릭터 전용 목록(`char.personas`) → 전역 목록(`db.personas`)**, 둘 다 없으면 전역 선택(`db.personas[db.selectedPersona]`, `db.personaPrompt`).
+`getDatabase(['personas','selectedPersona'])`의 전역 선택만 보면 **프롬프트에 실린 것과 다른 페르소나를 읽는다** — 시트는 마커가 매 턴 보이는데 원본을 못 찾았고,
+막간은 묶인 페르소나 원문을 못 걷어냈다(v1.5.0부터). 어댑터 `pickPersona(db, char, chat)` 하나로 고른다 — 페르소나를 새로 읽는 곳은 이걸 쓸 것.
+
 ## getDatabase — 무인자 호출은 리수 DB 통째 직렬화 (v0.83.0)
 
 인자 없이 부르면 캐릭터·채팅·로어북이 다 실린 **리수 DB 전체가 샌드박스 브리지 너머로
@@ -288,6 +375,33 @@ DOM에 뜨는데 `showContainer('fullscreen')`한 플러그인 iframe이 그 위
 또 **일부 리수 빌드는 플러그인의 db 접근이 잠겨 있어** 모듈 에셋을 아예 못 읽는다
 (v0.54.6부터 반복 관측) — 그 경로는 느리기만 하고 아무것도 못 읽으니, SimCore는
 모듈 에셋 읽기를 기본 꺼짐(`module_assets` 인자)으로 둔다.
+
+## ★ type 'model' 요청은 메인 전송만이 아니다 (2026-10 점검, 포켓리스 1.8.1 번들 확인)
+
+`requestChatData(…, 'model')`을 부르는 곳이 다섯이다: 메인 전송(이어쓰기 포함) · 루아 `LLM()` · 루아 `simpleLLM()` · 트리거 효과
+`runLLM` · **요청 본문 미리보기**(`previewRequest`). 전부 `beforeRequest` replacer를 지난다. 그래서 "type === 'model'이면 우리 턴"은
+틀린 전제였다 — 루아 onOutput의 요약 `LLM()`이나 미리보기에 전송 단계가 돌아 유령 턴(무장 소비·이벤트 발동·턴 +1)이 생겼다(v1.14.10).
+**진짜 턴은 채팅 마지막 메시지가 user일 때뿐**으로 가른다. 루아 onInput은 user push 전에 돌고, onOutput·미리보기·이어쓰기는 마지막이
+char라 전부 걸러진다. (`runLLMModel`은 1.8.1에선 replacer 루프가 없는 `requestChatDataMain`으로 바로 가므로 `GEN_SENTINEL` 분기는 이
+판본에서 죽은 코드다 — 해는 없다.)
+
+- **이어쓰기(계속·autoContinueChat)**: 비스트리밍은 editoutput을 **두 번** 부른다 — 이어 쓴 조각만(길이 = length), 그 다음 기존 글+조각
+  (length−1). 턴으로 처리하면 교환 하나에 턴이 두 번 넘어간다. 위 규칙(마지막이 char)으로 같이 걸러지고 output도 건드리지 않는다.
+- **포켓리스 지연 로딩**: 채팅·캐릭터 전환은 `chatPage`를 먼저 바꾸고 본문을 비동기로 채운다. 그동안 `getChatFromIndex`는
+  `{ message: [], id: <진짜 id>, _placeholder: true }`를 준다. 이걸 빈 채팅으로 믿으면 initState로 고정된다 — `_placeholder`면 다음 틱에 다시.
+- **removeIncompleteResponse** 설정은 비스트리밍 저장 글을 끝 글자가 문장부호일 때까지 한 글자씩 자른다. `⟧`·숫자는 목록 밖, `:`는 안이라
+  `⟦simcore:12⟧`가 `⟦simcore:`로 남는다 — v1.9.27 "꼬리만 남는다" 제보의 실제 원인 후보. 마커 자가 복구(4초·12초)가 메운다.
+- **replacer 권한 거부**는 예외 없이 등록만 빠진다(`addRisuReplacer`가 `await AR(...) && add`). 그래서 beforeRequest가 안 도는 환경이
+  있고, 거기에 기대는 상태(턴당 1회 가드 해제 등)는 input 훅에서도 풀어야 한다.
+- **채팅 복사·분기**는 새 `chat.id`(`v4()`)를 받고 메시지 id도 `reissueMessageIds`로 전부 새로 — 스냅샷 접두가 `sim:<chaId>:<chat.id>`라
+  전엔 상태가 초기값으로 시작했다. 분기(Chat.svelte)는 `message.slice(0, idx+1)` 뒤에 role 'char'·`isComment`·`disabled`인 숨김 주석
+  `{{specialcomment::branchedfrom::<원본 chat.id>::<원본 이름>::<원본 메시지 chatId>::}}`를 붙인다(메시지 번호 보존, 새 채팅은 목록 0번).
+  복사(SideChatList.svelte)는 표식이 없고 메시지가 글자 그대로 같다(마커 포함, 원본은 복사 직전 hydrate됨). **v1.14.13**부터 스냅샷 없는
+  채팅을 로드할 때 원본을 찾아 스냅샷을 잘라 베낀다(`detectInheritSource` + `SimSession.inheritFrom`). [미러에서 복원]은 그대로 남는다.
+- **리수 요청 재시도**(`requestRetrys`·금지어)는 replacer를 다시 돌린다 — 매 시도마다 상태 블록을 push하면 겹겹이 쌓인다. 지난 블록을
+  걷어내고 붙인다(v1.14.10).
+- **스트리밍 flush는 `setTimeout(125)` → `requestAnimationFrame`** — 숨은 탭에선 rAF가 멈춰 저장 글도 editoutput도 멎지만 플러그인
+  타이머는 돈다. 확정은 `chat.isStreaming` 깃발을 봐야 한다(v1.14.10).
 
 ## 기타 확정 사실
 
@@ -302,6 +416,14 @@ DOM에 뜨는데 `showContainer('fullscreen')`한 플러그인 iframe이 그 위
   대조는 양쪽에서 확장자를 떼고 볼 것. 단 이름 안에 점이 있으면(`Nakano_Miku.default.avif`)
   꼬리 하나 떼는 규칙이 `.default`를 확장자로 착각해 진짜 이름까지 깎는다 — 오류 없이 얼굴만
   안 뜬다 (v0.83.2 실사고). "떼고/안 떼고" 네 조합을 다 맞춰 볼 것 (core/party.js matchAssetName)
+- **에셋 이름 찾기 — 같은 그림 여러 장은 리수가 고른다** (리수바드 1.1.4 `stores.svelte` 실측, 2026-12-21. 번들에서 함수를 꺼내 돌려 확인):
+  추가 에셋은 소문자 이름으로 묶이고, **같은 이름 + 같은 확장자**면 경로 배열 하나가 된다(확장자가 다르면 뒤의 것은 버려진다).
+  정확히 같은 이름이 없으면 비슷한 이름을 찾는다(`assetMaxDifference` "에셋 최대 차이", 기본 4 · "레거시 미디어 검색"을 켜면 안 찾음).
+  이때 양쪽에서 확장자를 떼고 구분자(`_`, 공백~`.`)를 지운 뒤 편집 거리를 재고, **가장 가까운 이름을 전부 모은다**.
+  그래서 `azki.nude.happy`로 부르면 `.1`·`.2`·`.3`(모두 한 글자 차이)이 다 후보다. 1~9 옆의 `.10`은 한 글자 더 멀어서 빠지고, 01~99처럼 자릿수를 맞추면 전부 후보다.
+  후보가 여럿이면 '캐릭터 + 메시지 위치' 시드 난수로 하나를 고른다. 다시 그려도 같고, 리롤해도 같다.
+  `{{emotion::}}`(감정 이미지 칸)은 첫 장만 쓴다. 포켓리스 1.8.1은 비슷한 이름 찾기가 한 장만 돌려줘서 늘 첫 장이다.
+  → 심코어는 번호 뗀 이름을 실존으로 칠 뿐 고르지 않는다(`assets.assetNameSet` v1.27.2, 설계 `docs/design-에셋-슬롯.md` "번호 변형")
 - **플러그인 API 세대**: SimCore는 `//@api 3.0`이고 호출 25종이 전부 `Risuai.*` 네임스페이스다 — 맨 전역을 쓰는
   **레거시 v2/v2.1 플러그인이 아니다**. PocketRisu 1.11 핫픽스("레거시 플러그인 이슈")류는 해당 없음. 단 SimCore가 기대는
   리수 동작(beforeRequest·display 훅·좌표 히트테스트·getDatabase)은 전에도 깨진 적이 있으니 "해당 없음 ≠ 안전"
@@ -317,3 +439,50 @@ DOM에 뜨는데 `showContainer('fullscreen')`한 플러그인 iframe이 그 위
   둘이 어긋나면 "있다고 보는데 지우지는 못하는" 구멍이 생긴다. 붙일 땐 있던 것을 걷어내고 새로 붙인다(멱등).
   같은 꼴의 위험: `⚙simcore` 로어 주석 · `⟦simcore:gen⟧` 센티널 · 에셋 태그 — 전부 완성형으로 볼 것.
 - **리수 권한 팝업 z-index = 50** (커뮤니티 제보 2026-09-06). 메인 DOM에 그 이상을 얹는 플러그인은 권한 동의를 막는다. SimCore는 메인 DOM에 요소를 안 넣고(상태창은 메시지 안, z-index ≤5), 패널·편집기는 플러그인 iframe 안이라 무관. 컨테이너가 떠 있는 동안 alertConfirm이 가려지는 건 별개 문제(규칙 #6).
+
+## ★ `@@inject_lore` — 로어북 항목이 다른 활성 로어북을 고친다, 모듈 항목도 (얼헌 DLC 호환, 포켓리스 1.8.1·리스바드 0.9.86 실행 검증)
+
+`lorebook.svelte.ts`: 활성 항목 중 `inject.lore`인 것을 걸러 프롬프트에서 빼고, 남은 활성 항목에서 `source === location`(대상의 comment 정확 일치)을 찾아 고친다. 카드·채팅·모듈 로어북이 한 목록이라 **카드 로어북이 모듈 항목을 고칠 수 있다** — 번들만으로 남의 모듈 동작을 고치는 유일한 통로.
+
+- `@@inject_lore 이름` = 뒤에 덧붙임 / `+ @@inject_prepend` = 앞에 / `+ @@inject_replace 찾을글자` = 첫 일치 치환 (`String.replace`, 공백 하나로 잇는다). 항목 본문이 넣을 글이다.
+- 시점: **활성화 뒤, CBS 평가 앞.** 대상 원문은 CBS가 안 풀린 채다 — `{{roll::500}}`을 바꿀 수 있고 `{{#if 0}}`…`{{/if}}`로 감싸 비울 수 있다. 활성화 자체는 못 막는다.
+- 대상이 안 떠 있으면 조용히 아무 일도 없고, 고치는 항목의 글자는 프롬프트에 안 실린다 — 모듈을 안 켠 판에 비용이 0이다.
+- 데코레이터 인자는 `,`로 나뉜다. 이름의 공백은 괜찮고 쉼표는 안 된다. 본문은 앞뒤를 `trim`한다.
+- 여닫기를 두 항목에 나누면 **활성 조건을 똑같이** 둘 것 — `{{#if 0}}`만 붙으면 안 닫힌다. 로어는 항목마다 따로 평가되니 번져도 그 항목 안이다.
+- 키 스캔: 포켓리스 1.8.1은 `messages.slice(messages.length - depth)`라 메시지 수가 스캔 깊이보다 적은 채팅 초반엔 음수 인덱스로 뒤쪽 몇 개만 본다. 리스바드는 `Math.max(0, …)`로 고쳤다. `@@exclude_keys`도 같은 범위를 본다.
+- 소스를 읽기만 하지 말고 돌릴 수 있다: 소스맵에서 lorebook·parser·cbs를 꺼내 TS 트랜스파일 → 화면 라이브러리는 빈 Proxy → `loadLoreBookV3Prompt`와 `risuChatParser`가 Node에서 그대로 돈다.
+
+## ★ 로어북 가져오기 파일 형식 (포켓리스 1.8.1 소스 — v1.16.0 봇 제작이 쓴다)
+
+`src/ts/process/lorebook.svelte.ts importLoreBook(mode)` — 캐릭터(global = `char.globalLore`)·채팅(local = `chat.localLore`)·전역 페이지(sglobal)와
+모듈 메뉴(ModuleMenu.svelte) 전부 **같은 형식**: `{ type:'risu', ver:1, data: loreBook[] }` 또는 CCv3 `{ entries: {…} }`(convertExternalLorebook).
+항목 필드 = `key`(쉼표 문자열)·`comment`(제목)·`content`·`mode:'normal'`·`insertorder:100`·`alwaysActive`·`secondkey:''`·`selective:false`.
+**폴더**(v1.17.0 봇 제작이 쓴다): 폴더 = `mode:'folder'` 항목 + `key:'\uf000folder:<uuid>'`(`addLorebookFolder`, content ''), 자식은 `loreBook.folder = <그 key>`
+(인터페이스 `folder?:string`). 가져오기는 `data`를 그대로 push하므로 **폴더 항목·folder 필드가 그대로 들어간다**. 폴더의 ☀(상시) 토글은 자식 전부의
+alwaysActive를 바꾸는 UI 동작일 뿐(프롬프트 조립엔 폴더 의미 없음). 폴더를 못 찾는 `folder`는 정렬에서 최상위에 남는다(드래그 정렬 코드).
+파일 선택은 `selectSingleFile(['json','lorebook'])` — 플러그인이 클립보드로 준 JSON은
+유저가 파일로 저장해야 들어간다(그래서 ⬇ 내려받기 버튼이 있다). 가져오기는 **덧붙임**(push)이라 같은 제목이 있어도 교체하지 않는다.
+
+---
+
+## ★ nativeFetch · globalFetch와 localhost — 웹 리수는 [직접 요청 보내기]를 켜야 PC에 닿는다 (v1.20.0 ① 다리 실사 RisuAI main 2026-10-14 · v1.21.2 실기 2026-11-03)
+
+- `Risuai.nativeFetch(url, init)` (v3, `v3.svelte.ts` → `globalApi.fetchNative`): 블랙리스트는 risuai.xyz·risuai.net·sionyw.com뿐.
+  **Tauri 데스크톱 = 네이티브 `streamed_fetch`** / 노드 셀프호스트 = 서버의 `/proxy2` / **웹 = 리수 프록시 서버(`hubURL/proxy2`)를 거친다**
+  (`throughProxy = !isTauri && !isNodeServer && !db.usePlainFetch`, 2026-11-03 main 그대로) → localhost는 `usePlainFetch`를 켠 웹에서만 브라우저가 직접 부른다.
+  - **화면 이름**: `usePlainFetch` = 한국어 UI **직접 요청 보내기** (`advancedSettingsData.ts` adv.plainFetch, labelKey `forcePlainFetch`). 고급 설정에서
+    **비권장 설정 보이기**(`showUnrecommended`)를 켜야 나타난다. "plain fetch"로 안내하면 유저가 못 찾는다 (실기). 리수 도움말: "브라우저 Fetch API를 사용 — CORS 오류가 발생할 수 있습니다".
+    `globalFetch`의 `forcePlainFetch`에도 `db.usePlainFetch`가 들어가 **모델 호출까지 브라우저 직통**이 된다 — 켠 채 두라고 안내하지 말 것.
+  - **꺼진 채 부르면**: 프록시(Cloudflare)가 127.0.0.1을 대신 부르다 **403 본문 `error code: 1003`**(Cloudflare "Direct IP access not allowed") — 예외가 아니라 응답으로 온다. 다리엔 아무것도 안 닿는다(다리 창 무반응). 어댑터 `cliViaWebProxy`가 `error code: 1xxx` 꼴을 잡는다 (v1.21.2).
+  - **켜고 부르면**: 브라우저 직통, Origin `https://risuai.xyz` → 다리 1.1.0 허용 목록 통과, 연결 확인 OK (유저 실기 2026-11-03). 크롬 로컬 네트워크 허용 창이 떴는지는 미기록.
+  - main에 새로 `arg.networkRoute === 'local_network'` 인자가 생겼다 — 이걸 넘기면 웹에선 "웹에서는 사설망 직접 호출 불가" 예외. 어댑터는 안 넘긴다(넘기지 말 것).
+  POST·PUT은 body 필수(문자열·Uint8Array), method 기본 POST. 응답은 `factory.ts`가 `Response`를 `{__specialType:'Response', value: body stream, init}`로
+  넘겨 게스트에서 `new Response(...)`로 복원 — `res.text()`·`res.json()` 그대로 된다. 본문은 `logFetch` 기본 true라 리수 fetch 로그에 남는다.
+- 리수 모델 시스템이 쓰는 `globalFetch`는 **웹에서 localhost·127.0.0.1·0.0.0.0을 아예 막는다**(`knownHostes` → "This is not allowed due to browser
+  security policy. Use the desktop version"). "커스텀 모델 주소를 localhost로"는 데스크톱·셀프호스트 전용이다.
+- 커스텀 엔드포인트 세 길: `reverse_proxy`(설정의 `forceReplaceUrl` + `customAPIFormat`), `xcustom:::<id>`(`db.customModels[].url/key`),
+  `pluginmodel:::`(플러그인 `addProvider` — 리수가 "강력하고 위험, 바뀔 수 있다"고 경고하는 API). `runLLMModel({ mode:'submodel', staticModel })`는
+  `targ.aiModel = staticModel`로 그대로 꽂힌다(`request.ts`) — 직접 지정에 커스텀 모델 id도 들어간다.
+- SimCore v1.20.0 ①(다리)은 이 위에 선다: **편집기 생성만** `nativeFetch`로 PC 다리(`tools/cli-bridge`, OpenAI 호환)에 보낸다. Claude Code는
+  messages 배열이 아니라 프롬프트 하나라 system은 파일·나머지는 `<user>/<assistant>` 태그로 평탄화된다 — 다턴 RP엔 둔하고 단발 생성·💬 대화엔 맞다.
+  실기(회사PC, claude 2.1.296 VS Code 확장): 연결 확인 → 짧은 요청 3.1초, prompt 625 토큰(Claude Code 자체 머리말 포함).

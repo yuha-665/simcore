@@ -464,7 +464,8 @@ const ED = SC.require('editor');
     const dd = ED.detectSlotsFromNames(['Miku_default.avif', 'Miku_smile.avif', 'Rin_default.avif']);
     ck('알려진 확장자만 — 이름 속 어휘는 보존', dd && dd.cols[1].values.includes('default')
       && !dd.cols[1].values.some((v) => v.includes('.avif')), JSON.stringify(dd));
-    ck('런타임 대조 Set도 뗀 꼴 합류 배선', src.includes('const b = String(n).replace(/\\.(png|jpe?g|gif|webp|avif|bmp)$/i, \'\');'), '');
+    // v1.27.2 — 런타임·편집기가 각자 들고 있던 뗀 꼴 규약을 코어 assetNameSet 하나로 (동작은 아래 번호 변형 절이 함수로 잰다)
+    ck('런타임 대조 Set도 뗀 꼴 합류 배선 (코어 assetNameSet 하나)', src.includes('return assetsMod.assetNameSet(names);'), '');
   }
   const draft = ED.packDraftFromDetect(det, 'p1');
   ck('초안 칸 이름 관례 (who/emo)', draft.slots[0].id === 'who' && draft.slots[1].id === 'emo', '');
@@ -505,6 +506,76 @@ const ED = SC.require('editor');
   ck('실물 목록 없으면 기준선 null (모르는 건 안 지어냄)', cMain.baseline === null, '');
   const Sf2 = snap(); Sf2.assets.by = 'aux_flow';
   ck('aux_flow도 메인 +0', ED.estAssetCost(Sf2, null).main === 0, '');
+}
+
+// ── 번호 변형 (v1.27.2) — 같은 감정 그림 여러 장 ──
+// PC에선 같은 이름 파일을 못 두니 'azki.nude.determined.1/.2/.3'처럼 번호를 붙여 올린다. 리수(리수바드 1.1.4 소스 실측)는
+// 정확히 같은 이름이 없으면 비슷한 이름을 찾고, 똑같이 가까운 이름은 전부 모아 메시지마다 하나를 고른다 — 번호 없이 부르면
+// 그 번호들이 다 후보다. 심코어는 그 이름을 "있다"고 쳐야 실존 대조에서 안 떨어진다. 고르는 건 리수 몫.
+{
+  const sv = (f) => { try { return f(); } catch (e) { return { __err: e.message }; } };
+  const vo = (n) => sv(() => AS.variantOf(n));
+  const V = vo('azki.nude.determined.2');
+  ck('★ 번호 변형: 끝 번호를 떼면 부를 이름', V && V.base === 'azki.nude.determined' && V.num === '2', JSON.stringify(V));
+  ck('번호 변형: 확장자는 먼저 뗀다', vo('azki.nude.determined.2.webp')?.base === 'azki.nude.determined',
+    JSON.stringify(vo('azki.nude.determined.2.webp')));
+  ck('번호 변형: _01 · 붙여 쓴 3 · 구분자 앞 숫자', vo('Hiromi_smile_01')?.base === 'Hiromi_smile' && vo('Hiromi_smile_01')?.num === '01'
+    && vo('happy3')?.base === 'happy' && vo('outfit2-1')?.base === 'outfit2',
+    JSON.stringify([vo('Hiromi_smile_01'), vo('happy3'), vo('outfit2-1')]));
+  ck('★ 번호 아님: 번호 없는 이름 · 네 자리(연도) · .default · 숫자뿐', vo('Hiromi_angry') === null && vo('img_2024') === null
+    && vo('abc1234') === null && vo('Nakano_Miku.default') === null && vo('7') === null,
+    JSON.stringify([vo('Hiromi_angry'), vo('img_2024'), vo('abc1234'), vo('Nakano_Miku.default'), vo('7')]));
+
+  const ns = sv(() => AS.assetNameSet(['azki.nude.determined.1.webp', 'azki.nude.determined.2.webp', 'Nakano_Miku.default']));
+  ck('★ 대조 Set: 원래 이름 · 확장자 뗀 꼴 · 번호 뗀 이름', ns instanceof Set && ns.has('azki.nude.determined.1.webp')
+    && ns.has('azki.nude.determined.1') && ns.has('azki.nude.determined') && ns.has('Nakano_Miku.default'),
+    JSON.stringify(ns instanceof Set ? [...ns] : ns));
+  ck('대조 Set: 없는 이름을 지어내지 않는다 (.default 보존, 6개)', ns instanceof Set && ns.size === 6,
+    JSON.stringify(ns instanceof Set ? [...ns] : ns));
+  ck('대조 Set: 이름이 없으면 null (대조 생략 — 예전 규약)',
+    sv(() => AS.assetNameSet([])) === null && sv(() => AS.assetNameSet(null)) === null, '');
+
+  const S = snap();
+  const vset = sv(() => AS.assetNameSet(['Hiromi_smile_1', 'Hiromi_smile_2', 'Hiromi_smile_3', 'Hiromi_neutral_1', 'Hiromi_neutral_2', 'Seiko_neutral']));
+  const r1 = sv(() => AS.resolveImage(S, { who: 'Hiromi', emo: 'smile' }, vset, L));
+  ck('★ 번호 붙은 그림만 있어도 번호 없는 이름으로 나간다 (무작위는 리수가)',
+    r1?.ok === true && r1.name === 'Hiromi_smile' && r1.tag === '<img="Hiromi_smile">' && r1.demoted === false, JSON.stringify(r1));
+  const r2 = sv(() => AS.resolveImage(S, { who: 'Hiromi', emo: 'angry' }, vset, L));
+  ck('폴백도 번호 무리로 산다 (angry 없음 → neutral 무리)', r2?.ok === true && r2.name === 'Hiromi_neutral' && r2.demoted === true,
+    JSON.stringify(r2));
+
+  const vg = sv(() => AS.variantGroups(['a.x.1', 'a.x.2', 'a.x.3', 'a.y.1.webp', 'a.y.2.webp', 'b.z']));
+  const gx = Array.isArray(vg) ? vg.find((g) => g.base === 'a.x') : null;
+  const gy = Array.isArray(vg) ? vg.find((g) => g.base === 'a.y') : null;
+  ck('★ 번호 무리: 이름마다 장수가 달라도 따로 센다 (번호 없는 b.z는 무리 아님)',
+    gx?.picks.length === 3 && gy?.picks.length === 2 && vg.length === 2, JSON.stringify(vg));
+  ck('번호 무리: 번호 없는 같은 이름이 없으면 shadowed 아님', gx?.shadowed === false && gx?.wider.length === 0, JSON.stringify(gx));
+  const ten = []; for (let k = 1; k <= 11; k++) ten.push('f.' + k);
+  const gf = sv(() => AS.variantGroups(ten))?.[0];
+  ck('★ 1~9 옆의 10·11은 리수가 안 고른다 (글자 차이가 하나 더 크다)', gf?.picks.length === 9 && gf.wider.join(',') === 'f.10,f.11',
+    JSON.stringify(gf));
+  const pad = []; for (let k = 1; k <= 12; k++) pad.push('g.' + String(k).padStart(2, '0'));
+  const gg = sv(() => AS.variantGroups(pad))?.[0];
+  ck('자릿수를 맞추면(01~12) 12장 전부 후보', gg?.picks.length === 12 && gg.wider.length === 0, JSON.stringify(gg));
+  const gh = sv(() => AS.variantGroups(['h.webp', 'h.1.webp', 'h.2.webp']))?.[0];
+  ck('★ 번호 없는 같은 이름이 있으면 번호 붙은 건 안 나온다 (shadowed)', gh?.base === 'h' && gh.shadowed === true, JSON.stringify(gh));
+
+  const dv = ED.detectSlotsFromNames(['azki.nude.determined.1.webp', 'azki.nude.determined.2.webp', 'azki.nude.determined.3.webp',
+    'azki.nude.flustered.1.webp', 'azki.nude.flustered.2.webp']);
+  ck('★ 자동 감지: 끝 번호는 칸이 아니다 (인물·의상·감정 3칸)', dv && dv.sep === '.' && dv.cols.length === 3
+    && dv.cols[2].values.join(',') === 'determined,flustered', JSON.stringify(dv));
+  ck('자동 감지: 번호 붙은 이름 수와 묶인 이름 수', dv?.numbered === 5 && dv.total === 2,
+    JSON.stringify(dv && { numbered: dv.numbered, total: dv.total }));
+  const dn = ED.detectSlotsFromNames(['Hiromi_angry', 'Hiromi_smile', 'Seiko_neutral']);
+  ck('자동 감지: 번호 없는 봇은 numbered 0', dn?.numbered === 0, JSON.stringify(dn));
+
+  const covV = sv(() => ED.packCoverage(S.assets.packs[0], AS.assetNameSet(['Hiromi_angry_1', 'Hiromi_angry_2', 'Hiromi_smile_1', 'Seiko_neutral_1'])));
+  ck('★ 커버리지: 번호 무리도 실존으로 센다', covV?.combos === 6 && covV.exist === 3, JSON.stringify(covV));
+  ck('편집기 커버리지도 같은 Set (런타임과 한 함수)', src.includes('const nameSet = assetNameSet(assetNames);'), '');
+  ck('편집기: 번호 무리 요약줄 · 안 나오는 번호 · 번호 없는 같은 이름 경고', src.includes('번호 붙은 그림 ${')
+    && src.includes('안 나오는 번호') && src.includes('번호 없는 같은 이름이 있어'), '');
+  ck('편집기: 자동 감지 알림이 번호 묶음을 말한다', src.includes('번호를 떼고 묶었어요'), '');
+  ck('기능 지도: 에셋 팩 줄이 번호 변형을 안다 (어시스턴트용)', src.includes('번호 없이 부르면 리수가 그중 무작위'), '');
 }
 
 // 번들 배선 (3단계)
@@ -781,13 +852,26 @@ async function bootLive(mutate, worldPatch) {
     ck('실부팅: 변수 0개여도 마커는 정상', /⟦simcore:1⟧$/.test(outO), outO.slice(-30));
 
     // ── display 공백 정규화 (v1.5.4) — 이미 저장된 <img="A   B">를 렌더에서 구제 ──
-    const disp = hk.display('민서connected가 놀란다. <img="Go Eun-bi   Casual clothes 2-1   scared">\n\n⟦simcore:1⟧');
+    const disp = await hk.display('민서connected가 놀란다. <img="Go Eun-bi   Casual clothes 2-1   scared">\n\n⟦simcore:1⟧');
     ck('★ display: 태그 안 연속 공백 → 한 칸 (과거 저장분 구제)',
       disp.includes('<img="Go Eun-bi Casual clothes 2-1 scared">'), disp.slice(0, 90));
-    const disp2 = hk.display('모듈 태그도. <mimg=" Hiromi   angry ">\n\n⟦simcore:1⟧');
+    const disp2 = await hk.display('모듈 태그도. <mimg=" Hiromi   angry ">\n\n⟦simcore:1⟧');
     ck('mimg + 앞뒤 공백도 정리', disp2.includes('<mimg="Hiromi angry">'), disp2.slice(0, 60));
-    const disp3 = hk.display('마커 없는 글의 <img="A   B">도 받는다');
+    const disp3 = await hk.display('마커 없는 글의 <img="A   B">도 받는다');
     ck('마커 없는 메시지(인사말 등)도 정규화', disp3.includes('<img="A B">'), disp3);
+    if (global.__unload) global.__unload();
+  }
+
+  // ── 배선: 번호 붙은 그림만 있는 카드 (v1.27.2) — 예전엔 실존 대조가 'Hiromi_smile'을 못 찾아 이미지를 뺐다 ──
+  {
+    const w5 = await bootLive(null, { moduleAssets: false });
+    w5.chars[0].additionalAssets.push(['Hiromi_smile_1', 'h1.webp', 'webp'], ['Hiromi_smile_2', 'h2.webp', 'webp']);
+    const hk = global.__hooks ?? {};
+    w5.auxResult = '{"changes":{},"reasons":{},"image":{"who":"Hiromi","emo":"smile"}}';
+    await hk.beforeRequest([{ role: 'user', content: '안녕' }], 'model');
+    const outV = await hk.output('히로미가 웃었다.');
+    ck('★ 실부팅: 번호 붙은 그림만 있어도 이미지가 붙는다 — 번호 없는 이름으로 (무작위는 리수)',
+      outV.startsWith('<img="Hiromi_smile">\n\n'), outV.slice(0, 60));
     if (global.__unload) global.__unload();
   }
 

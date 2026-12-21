@@ -13,19 +13,23 @@
 // 지금은 그 자리를 flex로 바꿔 둬서 꺼도 안 무너진다.
 const CARD_DRAG = true;
 
-const { validateSchema } = require('./validate');
+const { validateSchema, activeSections } = require('./validate');
 const { referencedVars, evaluate, truthy } = require('./expr');
 const { seededRng } = require('./rng');
 const { renderStatusHtml, THEMES, multiPanelTemplate, scopeCss: scopeCssFn, pickTemplate } = require('./render');
 const { monthView } = require('./calendar');
+const fightMod = require('./fight');   // 전투 안무 수 유형 기본표 (v1.15.0)
+const bibleMod = require('./bible');   // 🧑‍🎨 봇 제작 설정집 (v1.16.0)
 const engine = require('./engine');
 const { TEMPLATES } = require('./templates');
 const { diagnose, compareDiagnoses } = require('./diagnose');
 const patchMod = require('./patch');
-const { composeName, renderTag, resolveInPack, auxImageSpec, mainInjectionText } = require('./assets');
+const { composeName, renderTag, resolveInPack, auxImageSpec, mainInjectionText,
+  stripImgExt, variantOf, assetNameSet, variantGroups } = require('./assets');
 const { timeConfig, exposedValues, EXPOSABLE, EXPOSED_LABELS, SKIP_DAY, SKIP_MIN } = require('./time');
 const { INTENSITIES } = require('./scenario');
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 종류·존재 알림 상수
+const mapMod = require('./map');       // 지도 (v1.23.0) — 미리보기 그림·기본 모양 (패널과 같은 한 벌)
 
 // 편집기 크롬 CSS — v1.7.13: 커뮤니티 UI 개조본(v1.0.7 기준, 그래파이트·얇은 선·파란 강조·반응형)의 CSS 층을 이식.
 // 개조본 DOM 전용 셀렉터(우리 DOM에 없는 클래스 1,233규칙)는 걸러냈고, 기존 클래스 재스타일·토큰·@media만 남겼다.
@@ -645,6 +649,99 @@ const CSS = `
 .sce .sce-chat-input { width:100% !important; min-height:72px !important; font-family:inherit; line-height:1.6; }
 .sce .sce-chat-input-actions { display:flex; align-items:center; gap:8px; }
 .sce .sce-chat-input-actions .sce-ai-action-hint { margin-left:auto; }
+/* 📚 보낼 것 고르기 (v1.16.1) */
+.sce .sce-ctx-pick { margin:6px 0 2px; }
+.sce .sce-ctx-pick > summary { font-size:12.5px; cursor:pointer; }
+.sce .sce-ctx-pick-list { display:flex; flex-direction:column; gap:2px; max-height:220px; overflow:auto; margin-top:4px; }
+.sce .sce-ctx-pick-row { display:flex; align-items:center; gap:6px; font-size:12.5px; padding:1px 0; }
+.sce .sce-ctx-pick-row input { width:auto !important; margin:0; }
+.sce .sce-ctx-pick-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.sce .sce-ctx-pick-kb { margin-left:auto; color:var(--sce-muted); font-size:11px; font-variant-numeric:tabular-nums; }
+/* 🧑‍🎨 봇 제작 (v1.16.0) — 왼쪽 설정집 · 오른쪽 대화. 좁으면 위아래 */
+.sce .sce-bible-cols { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; align-items:start; margin-top:10px; }
+@media (max-width: 900px) { .sce .sce-bible-cols { grid-template-columns:1fr; } }
+.sce .sce-bible-book { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.sce .sce-bible-head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+.sce .sce-bible-meta { display:flex; flex-direction:column; gap:6px; }
+.sce .sce-bible-meta-row { display:flex; gap:6px; align-items:center; } /* 제목 + 되돌리기·비우기 (v1.18.2) */
+.sce .sce-bible-meta-row > input { flex:1; min-width:0; }
+.sce .sce-bible-meta-row > .sce-btn { flex:none; white-space:nowrap; }
+.sce .sce-bible-premise { min-height:44px !important; font-family:inherit; }
+.sce .sce-bible-group { border-top:1px dashed var(--sce-line); padding:6px 0; }
+.sce .sce-bible-group-title { font-weight:700; font-size:12px; color:var(--sce-muted); margin-bottom:4px; }
+.sce .sce-bible-card { border-top:1px dashed var(--sce-line); padding:6px 0; }
+.sce .sce-bible-card > summary { cursor:pointer; font-size:13px; }
+.sce .sce-bible-card-keys { color:var(--sce-muted); font-size:11.5px; margin-left:6px; }
+.sce .sce-bible-card-body { display:flex; flex-direction:column; gap:5px; margin-top:6px; }
+.sce .sce-bible-card-body textarea { min-height:90px !important; font-family:inherit; line-height:1.55; }
+.sce .sce-bible-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.sce .sce-bible-export { border-top:1px solid var(--sce-line); padding-top:8px; }
+.sce .sce-bible-chat .sce-chat-log { max-height:52vh; }
+.sce .sce-bible-sim-item { padding:4px 0; border-top:1px dashed var(--sce-line); font-size:12.5px; }
+.sce .sce-bible-sim-how { display:inline-block; padding:0 6px; border-radius:4px; background:color-mix(in srgb, var(--sce-accent) 14%, transparent); font-size:11px; margin-right:6px; }
+.sce .sce-bible-info > summary { font-size:12px; color:var(--sce-muted); cursor:pointer; }
+.sce .sce-bible-sec { border:1px solid var(--sce-line); border-radius:8px; padding:6px 10px; }
+.sce .sce-bible-sec > summary { cursor:pointer; display:flex; align-items:baseline; gap:8px; font-size:13px; }
+.sce .sce-bible-sec-count { color:var(--sce-muted); font-size:12px; }
+.sce .sce-bible-sec-body { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
+.sce .sce-bible-sec-body > .sce-bible-group:first-child { border-top:0; padding-top:0; }
+.sce .sce-bible-bar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; } /* 내보내기 셋만 (v1.18.2 — 되돌리기·비우기는 제목 줄) */
+.sce .sce-bible-bar .sce-btn { white-space:nowrap; }
+.sce .sce-bible-note:empty { display:none; }
+.sce .sce-bible-chatbar { display:flex; flex-direction:column; gap:6px; border:1px solid var(--sce-line); border-radius:8px; padding:8px 10px; margin-bottom:8px; }
+.sce .sce-bible-chatbar-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.sce .sce-bible-chatbar-lbl { font-size:12px; color:var(--sce-muted); }
+.sce .sce-bible-meter { font-size:11.5px; color:var(--sce-muted); margin-left:auto; }
+.sce .sce-bible-folder-chip { display:inline-flex; align-items:center; gap:6px; padding:2px 4px 2px 9px; border:1px solid var(--sce-line-strong); border-radius:999px; font-size:12px; }
+.sce .sce-bible-folder-chip .sce-btn { padding:0 6px; min-height:0; line-height:1.6; }
+.sce .sce-bible-sheet-format, .sce .sce-bible-source { min-height:70px !important; font-family:inherit; line-height:1.5; }
+.sce .sce-bible-sub { font-weight:700; font-size:12px; color:var(--sce-muted); margin-top:4px; }
+.sce .sce-pool-card { border:1px solid var(--sce-line); border-radius:8px; padding:8px 10px; margin:6px 0; display:flex; flex-direction:column; gap:5px; }
+.sce .sce-pool-items, .sce .sce-pool-groups { min-height:70px !important; font-family:inherit; line-height:1.5; }
+.sce .sce-effect-sample { flex-wrap:wrap; }
+/* 💬 OOC 막대 · ⚙ 접이식 설정 · 🗂 제안 상자 (v1.16.0 — 노벨 스튜디오 OOC·설정 정리 이식) */
+.sce .sce-ooc-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 10px; margin-bottom:8px;
+  border:1px solid var(--sce-line); border-radius:8px; background:var(--sce-surface); }
+.sce .sce-ooc-icon { font-size:15px; }
+.sce .sce-ooc-title { flex:1 1 160px; min-width:120px; min-height:34px !important; padding:4px 8px; font-weight:650;
+  border:1px solid transparent; background:transparent; }
+.sce .sce-ooc-title:hover, .sce .sce-ooc-title:focus { border-color:var(--sce-line); background:var(--sce-field); }
+.sce .sce-ooc-spacer { flex:1 1 auto; }
+.sce .sce-ooc-list { width:100%; display:flex; flex-direction:column; gap:4px; padding-top:6px; border-top:1px solid var(--sce-line); }
+.sce .sce-ooc-item { display:flex; align-items:center; gap:8px; }
+.sce .sce-ooc-open { flex:1; display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; min-height:40px; }
+.sce .sce-ooc-open b { font-size:13px; }
+.sce .sce-chat-settings { margin:0 0 8px; }
+.sce .sce-chat-settings > summary { cursor:pointer; color:var(--sce-muted); font-size:12.5px; }
+.sce .sce-chat-log { min-height:240px; }
+.sce .sce-chat-msg.is-extract { border-style:dashed; }
+.sce .sce-chat-input-actions .sce-ooc-spacer { flex:1 1 auto; }
+.sce .sce-proposal { border-left-color:var(--sce-accent); }
+.sce .sce-proposal-head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:4px; }
+.sce .sce-proposal-sum { color:var(--sce-muted); font-size:12px; }
+.sce .sce-proposal-note { margin:4px 0 8px; }
+.sce .sce-prop-item { margin:6px 0; padding:8px 10px; border:1px solid var(--sce-line); border-radius:6px; background:var(--sce-surface); }
+.sce .sce-prop-item.is-off { opacity:.55; }
+.sce .sce-prop-item.is-conflict { border-color:var(--sce-warning); }
+.sce .sce-prop-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.sce .sce-prop-head input[type=checkbox] { min-height:0; width:16px; height:16px; margin:0; }
+.sce .sce-prop-badge { font-size:11px; font-weight:700; padding:1px 7px; border-radius:999px; background:var(--sce-surface-soft); color:var(--sce-muted); }
+.sce .sce-prop-badge.is-add { background:var(--sce-success-bg); color:var(--sce-success); }
+.sce .sce-prop-badge.is-update { background:color-mix(in srgb, var(--sce-accent) 18%, transparent); color:var(--sce-accent); }
+.sce .sce-prop-badge.is-remove { background:var(--sce-danger-bg); color:var(--sce-danger); }
+.sce .sce-prop-badge.is-conflict { background:var(--sce-warning-bg); color:var(--sce-warning); }
+.sce .sce-prop-reason { margin-top:4px; color:var(--sce-muted); font-size:12.5px; }
+.sce .sce-prop-body { margin-top:6px; }
+.sce .sce-prop-code { margin:0; padding:8px; max-height:220px; overflow:auto; font-size:11.5px; line-height:1.45;
+  background:var(--sce-field); border-radius:4px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.sce .sce-prop-diff { display:flex; flex-direction:column; gap:2px; font-size:12px; }
+.sce .sce-prop-diff .k { color:var(--sce-text-strong); font-weight:650; }
+.sce .sce-prop-diff .b { color:var(--sce-danger); text-decoration:line-through; opacity:.8; }
+.sce .sce-prop-diff .a { color:var(--sce-success); }
+.sce .sce-proposal-foot { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px; padding-top:8px; border-top:1px solid var(--sce-line); }
+/* 🧹 패치가 지운 변수의 참조 정리 미리보기 (v1.20.1) */
+.sce .sce-purge-preview { margin:8px 0 4px; font-size:12.5px; }
+.sce .sce-purge-preview > summary { cursor:pointer; }
 /* 작업 내역 (v1.9.7) */
 .sce .sce-worklog { margin:10px 0; }
 .sce .sce-worklog > .sce-hint { margin:6px 0 8px; }
@@ -2825,7 +2922,7 @@ const CSS = `
 .sce .sce-board-section-copy { margin-top:4px; color:var(--sce-muted); font-size:11.5px; line-height:1.5; }
 .sce .sce-board-section-body, .sce .sce-board-stack { display:grid; gap:10px; min-width:0; }
 .sce .sce-board-field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-.sce .sce-board-field { display:grid; grid-template-rows:auto 40px minmax(30px,auto); gap:4px; min-width:0; }
+.sce .sce-board-field { display:grid; grid-template-rows:auto minmax(40px,auto) minmax(30px,auto); gap:4px; min-width:0; }
 .sce .sce-board-field.is-wide { grid-column:1 / -1; }
 .sce .sce-board-field > span { color:var(--sce-text-strong); font-size:11.5px; font-weight:720; }
 .sce .sce-board-field > small { min-height:30px; color:var(--sce-muted); font-size:10.5px; line-height:1.4; }
@@ -2838,6 +2935,31 @@ const CSS = `
 .sce .sce-board-advanced { border:1px solid var(--sce-line); border-radius:6px; background:var(--sce-surface); }
 .sce .sce-board-advanced > summary { padding:10px 11px; color:var(--sce-text-strong); font-size:11.5px; font-weight:720; cursor:pointer; }
 .sce .sce-board-advanced-body { padding:0 11px 11px; }
+/* [시트] 탭 (v1.27.0) — 마커 줄·찾은 시트·경고·틀 칸 줄. 틀 칸은 한 줄 격자(이름 | 무엇 | 상한 | ✕, 실기 2026-11-29). 버튼은 안 접힌다(금지 #16) */
+.sce .sce-sheet-mark-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+.sce .sce-sheet-marker { padding:4px 8px; border:1px solid var(--sce-line-strong); border-radius:6px; background:var(--sce-field); font-family:var(--sc-font-mono,ui-monospace,monospace); font-size:12px; overflow-wrap:anywhere; }
+.sce .sce-sheet-found, .sce .sce-sheet-slots, .sce .sce-sheet-items { display:grid; gap:8px; min-width:0; }
+.sce .sce-sheet-item { padding:8px 10px; border:1px solid var(--sce-line); border-radius:6px; background:var(--sce-surface); font-size:12px; line-height:1.5; min-width:0; overflow-wrap:anywhere; }
+.sce .sce-sheet-warn { margin-top:4px; color:var(--sce-warning); font-size:11.5px; line-height:1.45; }
+.sce .sce-sheet-now { margin-top:7px; padding:7px 9px; border-left:2px solid var(--sce-accent); border-radius:4px; background:var(--sce-field); display:grid; gap:3px; min-width:0; }
+.sce .sce-sheet-now.is-empty { border-left-color:var(--sce-line-strong); color:var(--sce-muted); }
+.sce .sce-sheet-now-head { color:var(--sce-muted); font-size:11px; font-weight:720; }
+.sce .sce-sheet-now-row { font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.sce .sce-sheet-now-row > b { color:var(--sce-text-strong); font-weight:720; }
+.sce .sce-sheet-now-hint { color:var(--sce-muted); font-size:11px; }
+.sce .sce-sheet-item-row { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; min-width:0; }
+.sce .sce-sheet-item-row > .sce-board-field { flex:1 1 140px; }
+.sce .sce-sheet-item-row > .sce-btn, .sce .sce-sheet-mark-row > .sce-btn { flex:0 0 auto; }
+.sce .sce-sheet-slot-row, .sce .sce-sheet-slot-head { display:grid; grid-template-columns:minmax(84px,1fr) minmax(0,2.6fr) 96px 40px; gap:8px; align-items:center; min-width:0; }
+.sce .sce-sheet-slot-head { color:var(--sce-muted); font-size:11px; font-weight:720; }
+.sce .sce-sheet-slot-row > input { box-sizing:border-box; width:100% !important; min-width:0 !important; height:36px !important; min-height:36px !important; margin:0; }
+.sce .sce-sheet-slot-row > .sce-btn { width:40px; height:36px; padding:0; }
+.sce .sce-sheet-slot-add, .sce .sce-sheet-reset, .sce .sce-sheet-item-add { justify-self:start; width:auto; }
+@media (max-width:560px) {
+.sce .sce-sheet-slot-row, .sce .sce-sheet-slot-head { grid-template-columns:minmax(0,1fr) 72px 40px; }
+.sce .sce-sheet-slot-row > .sce-sheet-slot-desc { grid-column:1 / -1; grid-row:2; }
+.sce .sce-sheet-slot-head > span:nth-child(2) { display:none; }
+}
 .sce .sce-board-danger { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:16px; padding:11px 12px; border:1px solid color-mix(in srgb, var(--sce-danger) 45%, transparent); border-radius:6px; background:color-mix(in srgb, var(--sce-danger-bg) 55%, transparent); }
 .sce .sce-board-danger strong { display:block; color:var(--sce-text-strong); font-size:12px; }
 .sce .sce-board-danger span { display:block; margin-top:3px; color:var(--sce-muted); font-size:10.5px; line-height:1.45; }
@@ -3554,6 +3676,22 @@ const CSS = `
 }
 /* 실행 중 실황 진단줄 (v1.2.4) — 2열 그리드의 전폭 행으로. 셀에 흘러들면 셀렉트가 짜부라진다 (실사고) */
 .sce .sce-assets-live { grid-column:1 / -1; min-width:0; margin:0; overflow-wrap:anywhere; line-height:1.5; }
+/* 지도 탭 (v1.23.0) — 미리보기를 누르면 좌표가 찍힌다 */
+.sce .sce-map-preview { max-width:560px; }
+.sce .sce-map-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 8px; }
+.sce .sce-map-pickbar { border:1px dashed var(--sce-warning); border-radius:8px; padding:6px 10px; color:var(--sce-text-strong); font-size:12.5px; }
+.sce .sce-map-rows { display:flex; flex-direction:column; gap:6px; }
+.sce .sce-map-row { border:1px solid var(--sce-line); border-radius:9px; padding:7px 8px; background:var(--sce-surface-soft); }
+.sce .sce-map-row.is-sel { border-color:var(--sce-accent); }
+.sce .sce-map-row-main { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.sce .sce-map-row-main > input[type=number] { width:64px; }
+.sce .sce-map-row-main > input[type=color] { width:38px; height:28px; padding:0 2px; }
+.sce .sce-map-row-main select { max-width:150px; }
+.sce .sce-map-row details { margin-top:6px; }
+.sce .sce-map-row details > summary { cursor:pointer; color:var(--sce-muted); font-size:12px; }
+.sce .sce-map-row details textarea { width:100%; min-height:54px; margin-top:4px; }
+.sce .sce-map-xy { color:var(--sce-muted); font-size:11.5px; }
+.sce .sce-map-issues { display:flex; flex-direction:column; gap:4px; margin:0 0 10px; }
 `;
 
 const VAR_TYPES = [
@@ -3676,16 +3814,247 @@ const CSS_SPEC_CLASSES = [
   ['.sim-log / .sim-log-item', '이번 턴 변화 로그'],
 ];
 
-const DESIGN_POLISH_PROMPT = [
-  '## 획일적인 AI 디자인 줄이기',
-  '- 요청한 장르와 분위기를 먼저 따르고, 흔한 AI 대시보드 형태를 기본값으로 삼지 마세요.',
-  '- 카드 중첩, 이유 없는 둥근 상자, 알약형 배지 남발을 피하세요.',
-  '- 장식용 그라데이션과 과한 그림자는 쓰지 말고 여백·글자·선·정렬로 위계를 만드세요.',
-  '- 기본·초점·처리 중·성공·경고·오류·비활성 상태를 색에만 의존하지 말고 구분하세요.',
-  '- 긴 텍스트, 빈 값, 모바일 폭과 글자 대비를 함께 점검하세요.',
+// ── 상태창 디자인 지침 (v1.22.0) ─────────────────────────────
+// 유저(2026-11-08): "상태창을 처음 만들 때나 꾸미기를 시킬 때 CSS가 AI가 딴 것처럼 딱딱하다."
+// 원인 넷 — ① 프롬프트에 봇 정보가 없어 어느 봇에나 맞는 기본값이 나왔다 ② 분위기 칸이 비면 예시 문구("낡은 신문지 느낌…")가
+// 그대로 실려 그쪽으로 쏠렸다 ③ "획일적인 AI 디자인 줄이기"가 Hallmark를 단다고 했지만 실제론 여섯 줄 요약뿐이었다 ④ 계획 없이 바로 CSS를 썼다.
+// 지침은 Hallmark(MIT, github.com/Nutlope/hallmark)와 Anthropic frontend-design(Apache-2.0, github.com/anthropics/skills)에서
+// 상태창에 해당하는 것만 골라 **새로 쓴** 것이다(원문 전재 아님 — SOURCES.md). 웹 페이지용(히어로·스크롤·사진)은 뺐고,
+// 채팅 사이에 매 턴 끼는 작은 창이라는 조건(웹폰트 차단·휴대폰 폭·밝은/어두운 테마)을 넣었다.
+// 기본 모양(render.js BASE_CSS)은 손대지 않는다 — 스킨 없는 기존 봇이 전부 달라 보이니까 (유저 결정, 같은 날).
+const DESIGN_FONT_SANS = '"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif';
+const DESIGN_FONT_SERIF = '"Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", serif';
+const DESIGN_FONT_MONO = 'ui-monospace, "D2Coding", Consolas, monospace';
+
+const STATUS_DESIGN_GUIDE = [
+  '## 디자인 지침 — 이 봇만의 상태창',
+  '### 1. 소재부터',
+  '- 이 상태창이 그 세계에 실제로 있는 물건이라면 무엇일지 먼저 정하세요 — 영지의 회계 장부, 길드 게시판에 핀으로 꽂힌 의뢰서, 함선 계기판, 학생 수첩, 연구 일지, 기획사 스케줄 보드처럼.',
+  '  색·글꼴·선·모서리는 그 물건의 재료(종이·가죽·금속·유리·천·화면)와 그 세계의 말투에서 나옵니다. 근거는 봇 정보·변수 이름·분위기 문구입니다.',
+  '- 분위기 문구가 방향을 정했으면 그게 우선입니다. 아래 "흔한 기본값"에 든 모양이라도 문구가 원하면 그대로 하세요. 문구가 비워 둔 부분에만 이 지침을 쓰세요.',
+  '### 2. 계획을 주석으로 먼저',
+  '- 규칙을 쓰기 전에 CSS 맨 위에 계획 주석 하나를 적으세요. 5줄 이내, 주석 안에 중괄호는 쓰지 마세요 (채팅에 그릴 때 시스템이 주석을 지웁니다):',
+  '  `/* 소재: … · 색: 바탕 #… 글자 #… 흐린 글자 #… 선 #… 강조 #… · 글꼴: … · 눈에 띄게 할 한 곳: … */`',
+  '- 적은 뒤 스스로 물어보세요: "다른 봇이 같은 요청을 했어도 똑같이 했을까?" 그렇다면 그 부분을 이 봇 쪽으로 고치세요.',
+  '### 3. 흔한 기본값 — 요청이 원하지 않으면 피하기',
+  '- 모든 걸 같은 둥근 상자·알약 배지로 감싸기, 상자 안의 상자, 어디에나 같은 흐린 그림자',
+  '- 파랑→보라(또는 아무 두 색) 그라데이션 게이지, 반투명 유리 + 블러(backdrop-filter), 네온 글로우',
+  '- 크림 바탕 + 명조 + 테라코타 강조, 거의 검정 바탕 + 형광 강조 하나 — 소재가 그걸 부를 때만',
+  '- 그룹 제목마다 자간 넓힌 대문자 라벨, 순서가 아닌데 붙인 번호(01·02), 줄마다 붙인 이모지 장식',
+  '- 모든 요소에 hover 효과·애니메이션, 계속 반짝이거나 도는 움직임',
+  '### 4. 위계와 절제',
+  '- 눈에 띄게 할 곳은 한 군데 — 게이지, 핵심 수치, 제목 줄 중 하나. 나머지는 조용히 두세요.',
+  '- 위계는 상자가 아니라 글자 크기·굵기·짙기, 여백, 선으로 만드세요. 선·테두리는 구분이나 묶음이라는 정보가 있을 때만.',
+  '- 모서리 반경은 한두 가지로, 소재에 맞게 (종이·금속은 각지게, 천·플라스틱은 둥글게).',
+  '- 그라데이션은 뜻이 있을 때만 (온도·위험도처럼 값이 오를수록 달라지는 것). 장식이면 단색으로.',
+  '- 다 쓰고 나면 장식 하나를 빼 보세요. 빼도 허전하지 않으면 원래 필요 없던 것입니다.',
+  '### 5. 상태창의 바닥선 (어기면 안 됨)',
+  '- 채팅 메시지 사이에 매 턴 끼는 작은 창입니다. 휴대폰 폭(360px)에서 줄이 넘치지 않게, 글자는 본문과 같거나 조금 작게(0.85~0.95em).',
+  '- 숫자에는 `font-variant-numeric: tabular-nums` (턴마다 값이 바뀌어도 자리가 안 흔들리게).',
+  '- 글자와 바탕의 대비는 4.5:1 이상. 흐린 글자도 이 선을 넘기세요 — 흐리게는 opacity가 아니라 색으로.',
+  '- 증가·감소·경고·잠김은 색만으로 가르지 말고 굵기·기호·선도 함께.',
+  `- 웹폰트는 막혀 있습니다. 기기에 있는 글꼴만 — 고딕: \`${DESIGN_FONT_SANS}\` / 명조: \`${DESIGN_FONT_SERIF}\` / 고정폭: \`${DESIGN_FONT_MONO}\`. 한 벌, 또는 분명히 다른 두 벌까지.`,
+];
+const STATUS_DESIGN_LAYOUT = [
+  '### 6. 배치',
+  '- 계획 주석은 `<style>` 블록 맨 위에 둡니다 (HTML 쪽엔 주석을 넣지 마세요).',
+  '- 배치도 그 물건을 따르세요 — 장부면 줄과 열, 계기판이면 계기 몇 개, 수첩이면 칸과 메모, 게시판이면 쪽지. 같은 카드를 격자로 늘어놓는 건 기본값입니다.',
+  '- 탭은 한 화면에 다 안 들어갈 때만. 항목이 적으면 한 장 안에서 위계로 나누는 편이 읽기 쉽습니다.',
 ];
 
-function buildCssSpecPrompt(schema, styleReq = '', designPolish = true) {
+// 재질 프리셋 (v1.22.0) — Hallmark 테마(MIT © 2026 Hallmark contributors)의 재질·색을 상태창 클래스에 옮긴 것.
+// oklch → hex, 웹폰트 → 기기 글꼴. 쓰임 둘: ① 상태창 탭 [재질 프리셋] 버튼(그대로 입힘) ② 꾸미기 생성의 출발 재질(모델이 이 위에서 봇에 맞게 변주).
+// 글자 대비 4.5:1·채팅 CSS 규칙은 test-cssdesign이 지킨다. 새 재질을 넣으면 거기서 같이 검사된다.
+const DIFF_LIGHT = '.sim-log-diff.plus, .sim-card .d-up { color:#1d6b2a; }\n.sim-log-diff.minus, .sim-card .d-down { color:#9b2c1c; }';
+const DIFF_DARK = '.sim-log-diff.plus, .sim-card .d-up { color:#8fd694; }\n.sim-log-diff.minus, .sim-card .d-down { color:#ff9b85; }';
+const STATUS_MATERIALS = [
+  { id: 'ledger', name: '기록부', from: 'almanac', fit: '경영·영지·통계·관리',
+    brief: '참고서의 기록면 — 서늘한 석판색 테 안에 밝은 인쇄면, 남흑 잉크, 굵기 두 가지 괘선(머리 아래 굵은 선 하나, 줄 사이 실선), 각진 모서리, 숫자는 고정폭. 색은 자홍 하나를 게이지에만. 권위는 선과 숫자에서 나온다 — 회색 대시보드가 아니다.',
+    css: `.sim-status { background:#e5eaef; color:#060e15; border:1px solid #a1a9af; border-top:2px solid #2b343b; border-radius:0; font-family:${DESIGN_FONT_SANS}; --sim-pop-bg:#e5eaef; --sim-pop-fg:#060e15; --sim-tab-on-bg:#c4cbd2; --sim-tab-on-line:#2b343b; }
+.sim-status summary { color:#182027; opacity:1; }
+.sim-group { border-top:1px solid #a1a9af; padding-top:6px; }
+.sim-group-label { color:#3b434b; opacity:1; font-weight:600; }
+.sim-row { border-bottom:1px solid #c4cbd2; padding:2px 0; }
+.sim-label { color:#3b434b; opacity:1; }
+.sim-value { font-family:${DESIGN_FONT_MONO}; color:#060e15; }
+.sim-bar { background:#c4cbd2; border-radius:0; height:6px; }
+.sim-bar-fill { background:#970d63; border-radius:0; }
+.sim-badge, .sim-tag { background:transparent; border:1px solid #2b343b; border-radius:2px; color:#182027; }
+.sim-action { border-color:#2b343b; border-radius:2px; color:#182027; }
+.sim-action.sim-armed { background:#970d63; border-color:#970d63; color:#f2f6f9; }
+.sim-log { color:#3b434b; opacity:1; }
+${DIFF_LIGHT}` },
+  { id: 'vellum', name: '양피지', from: 'vellum', fit: '판타지·중세·마법',
+    brief: '옛 인쇄소 — 양피지 바탕, 엄버(흑갈) 잉크, 제목은 명조, 실선과 이중 괘선, 모서리 2px, 안료는 군청 하나. 세월은 글꼴이 지니니 나머지는 꾸미지 않는다 — 선술집 소품이나 일부러 낡힌 흉내가 아니다.',
+    css: `.sim-status { background:#f3eada; color:#261a12; border:4px double #bcab96; border-radius:2px; font-family:${DESIGN_FONT_SERIF}; --sim-pop-bg:#f3eada; --sim-pop-fg:#261a12; --sim-tab-on-bg:#e9dcc7; --sim-tab-on-line:#bcab96; }
+.sim-status summary { color:#261a12; opacity:1; }
+.sim-group-label { color:#62554a; opacity:1; font-weight:700; border-bottom:1px solid #bcab96; }
+.sim-label { color:#3a2d24; opacity:1; }
+.sim-value { color:#261a12; font-weight:700; }
+.sim-bar { background:#e9dcc7; border:1px solid #bcab96; border-radius:2px; height:7px; }
+.sim-bar-fill { background:#2942ab; border-radius:0; }
+.sim-badge, .sim-tag { background:#e9dcc7; border:1px solid #bcab96; border-radius:2px; color:#3a2d24; }
+.sim-action { border-color:#bcab96; border-radius:2px; color:#3a2d24; }
+.sim-action.sim-armed { background:#2942ab; border-color:#1b2e87; color:#f5eee0; }
+.sim-log { color:#62554a; opacity:1; }
+${DIFF_LIGHT}` },
+  { id: 'newsprint', name: '석간 신문', from: 'newsprint', fit: '근대·추리·기자·정치',
+    brief: '석간 1면 — 바랜 신문지, 따뜻한 검정 잉크, 굵은 명조 제목, 평소엔 실선·큰 구분엔 이중선, 모서리 없음. 마른 벽돌색 신호는 글자와 선에만, 무엇도 채우지 않는다 — 둥근 카드 잡지가 아니다.',
+    css: `.sim-status { background:#eeebe3; color:#130e0a; border:0; border-top:3px double #3d3732; border-bottom:1px solid #9e978e; border-radius:0; font-family:${DESIGN_FONT_SERIF}; --sim-pop-bg:#eeebe3; --sim-pop-fg:#130e0a; --sim-tab-on-bg:#e4dfd5; --sim-tab-on-line:#3d3732; }
+.sim-status summary { color:#130e0a; opacity:1; font-weight:800; }
+.sim-group { border-top:1px solid #9e978e; padding-top:5px; }
+.sim-group-label { color:#8c2f1f; opacity:1; font-weight:700; }
+.sim-label { color:#2b2521; opacity:1; }
+.sim-value { color:#130e0a; font-weight:700; }
+.sim-bar { background:transparent; border:1px solid #3d3732; border-radius:0; height:7px; }
+.sim-bar-fill { background:#2b2521; border-radius:0; }
+.sim-badge, .sim-tag { background:transparent; border:0; border-bottom:1px solid #3d3732; border-radius:0; padding:0 2px; color:#2b2521; }
+.sim-action { border:1px solid #3d3732; border-radius:0; color:#130e0a; }
+.sim-action.sim-armed { background:transparent; border-color:#8c2f1f; color:#8c2f1f; text-decoration:underline; }
+.sim-log { color:#5e5650; opacity:1; }
+${DIFF_LIGHT}` },
+  { id: 'darkroom', name: '암실', from: 'darkroom', fit: '호러·느와르·미스터리',
+    brief: '불 끈 암실 — 인화지보다 한 톤 밝은 따뜻한 검정 바탕, 섬유 흰 잉크, 실선만, 모서리 없음. 색은 호박색 안전등 하나를 게이지와 발동 대기에만. 필름 소품이나 분위기용 그라데이션이 아니다.',
+    css: `.sim-status { background:#100c0a; color:#e9e4dc; border:1px solid #2f2a27; border-radius:0; font-family:${DESIGN_FONT_SANS}; --sim-pop-bg:#1b1613; --sim-pop-fg:#e9e4dc; --sim-tab-on-bg:#1b1613; --sim-tab-on-line:#2f2a27; }
+.sim-status summary { color:#c2bdb5; opacity:1; }
+.sim-group { border-top:1px solid #2f2a27; padding-top:6px; }
+.sim-group-label { color:#918b85; opacity:1; font-weight:500; }
+.sim-label { color:#c2bdb5; opacity:1; }
+.sim-value { color:#e9e4dc; }
+.sim-bar { background:#1b1613; border-radius:0; height:4px; }
+.sim-bar-fill { background:#ec8d38; border-radius:0; }
+.sim-badge, .sim-tag { background:#1b1613; border:1px solid #2f2a27; border-radius:0; color:#c2bdb5; }
+.sim-action { border-color:#2f2a27; border-radius:0; color:#c2bdb5; }
+.sim-action.sim-armed { background:transparent; border-color:#ec8d38; color:#ec8d38; }
+.sim-log { color:#918b85; opacity:1; }
+${DIFF_DARK}` },
+  { id: 'terminal', name: '단말기', from: 'terminal', fit: 'SF·해킹·우주선·디스토피아',
+    brief: '셸 화면 그 자체 — 초록 기운이 도는 검정 바탕 3단, 인광 잉크, 모든 글자 고정폭, 밝은 인광 초록 하나와 그 옅은 물빛(선택·추가 표시), 모서리 없음. 주사선·글로우를 두른 CRT 흉내가 아니다.',
+    css: `.sim-status { background:#080f0a; color:#e1f1de; border:1px solid #1d2a1f; border-radius:0; font-family:${DESIGN_FONT_MONO}; --sim-pop-bg:#101a12; --sim-pop-fg:#e1f1de; --sim-tab-on-bg:#062409; --sim-tab-on-line:#334934; }
+.sim-status summary { color:#7ef473; opacity:1; }
+.sim-group { border-left:1px solid #334934; padding-left:8px; }
+.sim-group-label { color:#8fae8e; opacity:1; font-weight:400; }
+.sim-label { color:#b2cdaf; opacity:1; }
+.sim-value { color:#e1f1de; }
+.sim-bar { background:#101a12; border:1px solid #334934; border-radius:0; height:8px; }
+.sim-bar-fill { background:#7ef473; border-radius:0; }
+.sim-badge, .sim-tag { background:#062409; border:1px solid #334934; border-radius:0; color:#b2cdaf; }
+.sim-action { border-color:#334934; border-radius:0; color:#b2cdaf; }
+.sim-action.sim-armed { background:#062409; border-color:#7ef473; color:#7ef473; }
+.sim-log { color:#8fae8e; opacity:1; }
+${DIFF_DARK}` },
+  { id: 'blueprint', name: '설계도', from: 'blueprint', fit: '메카·공학·건설·탐사',
+    brief: '제도판 위 청사진 — 프러시안 블루 종이, 흰 선이 곧 잉크, 상자 대신 이중 키라인, 치수처럼 고정폭 숫자. 신호는 색이 아니라 흰 선 하나뿐. 파란 그라데이션 다크 페이지나 네온 와이어프레임이 아니다.',
+    css: `.sim-status { background:#0d3970; color:#eef6fd; border:1px solid rgba(220,234,244,.85); outline:1px solid rgba(220,234,244,.32); outline-offset:-5px; border-radius:0; font-family:${DESIGN_FONT_SANS}; --sim-pop-bg:#062f61; --sim-pop-fg:#eef6fd; --sim-tab-on-bg:#062f61; --sim-tab-on-line:rgba(220,234,244,.85); }
+.sim-status summary { color:#eef6fd; opacity:1; font-weight:600; }
+.sim-group-label { color:#a6c2d9; opacity:1; font-weight:500; border-bottom:1px dashed rgba(220,234,244,.32); }
+.sim-label { color:#d0e1ee; opacity:1; }
+.sim-value { font-family:${DESIGN_FONT_MONO}; color:#eef6fd; }
+.sim-bar { background:transparent; border:1px solid rgba(220,234,244,.6); border-radius:0; height:7px; }
+.sim-bar-fill { background:#eef6fd; border-radius:0; }
+.sim-badge, .sim-tag { background:transparent; border:1px solid rgba(220,234,244,.6); border-radius:0; color:#d0e1ee; }
+.sim-action { border-color:rgba(220,234,244,.6); border-radius:0; color:#d0e1ee; }
+.sim-action.sim-armed { background:#eef6fd; border-color:#eef6fd; color:#06346a; }
+.sim-log { color:#a6c2d9; opacity:1; }
+${DIFF_DARK}` },
+  { id: 'garden', name: '텃밭 수첩', from: 'garden', fit: '힐링·농장·전원·계절',
+    brief: '재배자의 수첩 — 귀리색 종이, 초록빛 검정 잉크, 명조 제목 + 고딕 본문, 실선과 이끼색 옅은 칠, 잎사귀 초록 신호 하나. 회색도 광택도 상자도 없다 — 세이지·슬레이트 웰니스 페이지가 아니다.',
+    css: `.sim-status { background:#f7f1df; color:#072311; border:1px solid #c7c9b8; border-radius:4px; font-family:${DESIGN_FONT_SANS}; --sim-pop-bg:#f7f1df; --sim-pop-fg:#072311; --sim-tab-on-bg:#eee6d1; --sim-tab-on-line:#8c9f86; }
+.sim-status summary { color:#072311; opacity:1; font-family:${DESIGN_FONT_SERIF}; font-weight:700; }
+.sim-group-label { color:#4d5d4c; opacity:1; font-family:${DESIGN_FONT_SERIF}; font-weight:700; }
+.sim-label { color:#223c28; opacity:1; }
+.sim-value { color:#072311; font-weight:600; }
+.sim-bar { background:#eee6d1; border-radius:999px; height:6px; }
+.sim-bar-fill { background:#1f6a19; border-radius:999px; }
+.sim-badge, .sim-tag { background:#c3dba6; border:0; border-radius:999px; color:#072311; }
+.sim-action { border-color:#8c9f86; border-radius:4px; color:#223c28; }
+.sim-action.sim-armed { background:#1f6a19; border-color:#1f6a19; color:#f8f5ea; }
+.sim-log { color:#4d5d4c; opacity:1; }
+${DIFF_LIGHT}` },
+  { id: 'kiln', name: '가마', from: 'kiln', fit: '대장간·제작·전투·연금',
+    brief: '문이 살짝 열린 가마 — 거의 검정 바탕, 크림 잉크, 명조 제목 + 고딕 본문, 그을린 오목 칸. 열은 뜨거운 곳에만: 게이지는 재→적갈→불씨로 온도가 오르는 램프(장식이 아니라 값의 온도), 그 밖은 차갑게. 주황 버튼 하나 단 고급 다크 페이지가 아니다.',
+    css: `.sim-status { background:#170e0b; color:#f2eadd; border:1px solid #3a2b24; border-radius:6px; font-family:${DESIGN_FONT_SANS}; --sim-pop-bg:#221814; --sim-pop-fg:#f2eadd; --sim-tab-on-bg:#221814; --sim-tab-on-line:#4a3a31; }
+.sim-status summary { color:#f2eadd; opacity:1; font-family:${DESIGN_FONT_SERIF}; font-weight:700; }
+.sim-group { background:#0b0605; border-radius:6px; padding:6px 9px; }
+.sim-group-label { color:#b3a192; opacity:1; font-family:${DESIGN_FONT_SERIF}; }
+.sim-label { color:#d5c8b9; opacity:1; }
+.sim-value { color:#f2eadd; }
+.sim-bar { background:#221814; border-radius:3px; height:7px; }
+.sim-bar-fill { background:linear-gradient(90deg,#5a1a10,#b8320c 55%,#fe6a00); border-radius:3px; }
+.sim-badge, .sim-tag { background:#221814; border:1px solid #3a2b24; border-radius:4px; color:#d5c8b9; }
+.sim-action { border-color:#4a3a31; border-radius:4px; color:#d5c8b9; }
+.sim-action.sim-armed { background:#2a160c; border-color:#fe6a00; color:#ff8a00; }
+.sim-log { color:#b3a192; opacity:1; }
+${DIFF_DARK}` },
+  { id: 'sticker', name: '스티커', from: 'sticker', fit: '아이돌·학원·코미디·일상',
+    brief: '인쇄소 스티커 시트 — 따뜻한 오프화이트 종이, 따뜻한 검정 잉크, 도드라진 것은 굵은 잉크 테두리 + 번지지 않는 오프셋 그림자, 핫핑크와 라임은 옅은 색이 아니라 꽉 찬 채움. 깊이는 인쇄된 것이다 — 흐린 그림자의 파스텔 가게가 아니다.',
+    css: `.sim-status { background:#f5f0e7; color:#1b1813; border:2px solid #1b1813; border-radius:14px; box-shadow:4px 5px 0 #1b1813; font-family:${DESIGN_FONT_SANS}; --sim-pop-bg:#fffdf8; --sim-pop-fg:#1b1813; --sim-tab-on-bg:#cae649; --sim-tab-on-line:#1b1813; }
+.sim-status summary { color:#1b1813; opacity:1; font-weight:800; }
+.sim-group-label { color:#1b1813; opacity:1; font-weight:800; }
+.sim-label { color:#312d27; opacity:1; }
+.sim-value { color:#1b1813; font-weight:800; }
+.sim-bar { background:#fffdf8; border:2px solid #1b1813; border-radius:999px; height:10px; }
+.sim-bar-fill { background:#d3036a; border-radius:999px; }
+.sim-badge, .sim-tag { background:#cae649; border:2px solid #1b1813; border-radius:999px; color:#1b1813; font-weight:700; }
+.sim-action { background:#fffdf8; border:2px solid #1b1813; border-radius:10px; box-shadow:2px 2px 0 #1b1813; color:#1b1813; }
+.sim-action.sim-armed { background:#d3036a; border-color:#1b1813; color:#fefdfb; }
+.sim-log { color:#5f5750; opacity:1; }
+${DIFF_LIGHT}` },
+  { id: 'midnight', name: '한밤', from: 'midnight', fit: '로맨스·도시·밤·첩보',
+    brief: '고요한 밤의 계기 — 가장자리까지 깊은 자정 파랑 바탕, 차가운 흰 잉크, 가는 획에 자간을 넓힌 제목, 한 단계씩 밝아지는 파랑 면을 각지게, 하늘색 신호 하나. 네온 다크 모드도, 반투명 유리도 아니다.',
+    css: `.sim-status { background:#071129; color:#e7f0f9; border:1px solid #1c2a48; border-radius:0; font-family:${DESIGN_FONT_SANS}; --sim-pop-bg:#0f1c37; --sim-pop-fg:#e7f0f9; --sim-tab-on-bg:#0f1c37; --sim-tab-on-line:#364868; }
+.sim-status summary { color:#e7f0f9; opacity:1; font-weight:300; letter-spacing:.12em; }
+.sim-group { background:#0f1c37; padding:6px 9px; }
+.sim-group-label { color:#a3b4cc; opacity:1; font-weight:400; letter-spacing:.06em; }
+.sim-label { color:#bddcf7; opacity:1; }
+.sim-value { color:#e7f0f9; }
+.sim-bar { background:#02071d; border-radius:0; height:5px; }
+.sim-bar-fill { background:#6bcbf7; border-radius:0; }
+.sim-badge, .sim-tag { background:#02071d; border:1px solid #364868; border-radius:0; color:#bddcf7; }
+.sim-action { border-color:#364868; border-radius:0; color:#bddcf7; }
+.sim-action.sim-armed { background:#6bcbf7; border-color:#6bcbf7; color:#040c22; }
+.sim-log { color:#a3b4cc; opacity:1; }
+${DIFF_DARK}` },
+];
+
+const DESIGN_CTX_DESC = 1200; // 봇 설명은 앞부분만 — 소재를 고르는 데엔 이걸로 충분하고, 꾸미기 프롬프트가 설정집이 되면 안 된다
+
+/**
+ * 꾸미기용 봇 정보 (v1.22.0) — 이름·설명 앞부분·로어북 항목 **이름만**.
+ * 다른 생성 창구는 로어북 본문까지 싣지만(assembleBotContext) 디자인엔 장르·소재만 있으면 된다.
+ * ctx = getBotContext 결과 (📚 고르기를 거친 것) 또는 null — 그때는 스키마 이름만.
+ */
+function designCtxText(ctx, schema) {
+  const lines = [];
+  const metaName = String(schema?.meta?.name || '').trim();
+  const name = String(ctx?.name || '').trim() || (metaName && metaName !== '새 시뮬레이션' ? metaName : '');
+  if (name) lines.push(`이름: ${name}`);
+  const desc = String(ctx?.desc || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  if (desc) lines.push('설명 (앞부분):', desc.length > DESIGN_CTX_DESC ? desc.slice(0, DESIGN_CTX_DESC) + ' …' : desc);
+  const lore = (ctx?.lore || []).map((l) => String(l?.name || '').trim()).filter((n) => n && !n.includes('⚙simcore'));
+  if (lore.length) lines.push(`로어북 항목 이름: ${lore.slice(0, 30).join(', ')}${lore.length > 30 ? ` 외 ${lore.length - 30}개` : ''}`);
+  return lines.join('\n');
+}
+
+/** 꾸미기 규격서의 공통 꼬리 — 봇 정보·출발 재질 (스킨·배치 둘 다) */
+function designBriefLines(opts, layout) {
+  const out = [];
+  const ctx = String(opts?.botCtx || '').trim();
+  if (ctx) {
+    out.push('', '## 이 봇 (자동 동봉 — 소재와 분위기를 고르는 데만 쓰세요. 설정 문장을 상태창에 옮겨 적지 마세요)', ctx);
+  }
+  const m = STATUS_MATERIALS.find((x) => x.id === opts?.material);
+  if (m) {
+    out.push('', `## 출발 재질 — "${m.name}" (Hallmark 테마 "${m.from}"를 상태창용으로 옮긴 것)`, m.brief,
+      layout
+        ? '아래는 이 재질을 기본 상태창 클래스에 입힌 예시입니다. 새 템플릿의 클래스명에 맞게 옮기고, 색 하나·선 하나라도 이 봇 쪽으로 바꾸세요.'
+        : '아래는 이 재질을 이 상태창에 입힌 예시입니다. 그대로 베끼지 말고, 이 봇의 소재에 맞게 색 하나·선 하나라도 바꾸세요.',
+      '```css', m.css, '```');
+  }
+  return out;
+}
+
+function buildCssSpecPrompt(schema, styleReq = '', designPolish = true, opts = {}) {
   let skeleton = '(스키마에 오류가 있어 실제 구조를 못 뽑았습니다 — 위 클래스 목록만 보고 만들어 주세요)';
   try {
     const v = validateSchema(schema);
@@ -3701,9 +4070,12 @@ function buildCssSpecPrompt(schema, styleReq = '', designPolish = true) {
     '아래 규격에 맞는 CSS를 만들어 주세요. RisuAI용 시뮬레이션 플러그인(SimCore)의 상태창 스킨입니다.',
     '',
     '## 내가 원하는 분위기',
-    String(styleReq || '').trim()
-      || '(여기에 원하는 스타일을 적으세요 — 예: "낡은 신문지 느낌, 세리프 폰트, 붉은 도장 같은 포인트 색")',
-    ...(designPolish ? ['', ...DESIGN_POLISH_PROMPT] : []),
+    String(styleReq || '').trim() || (opts.gen
+      // 내장 생성에선 예시 문구를 싣지 않는다 (v1.22.0) — 비워 두면 "낡은 신문지"가 요청인 줄 알고 그쪽으로 쏠렸다
+      ? '(따로 적지 않았습니다 — 봇 정보와 변수 이름에서 소재를 골라 정해 주세요)'
+      : '(여기에 원하는 스타일을 적으세요 — 예: "낡은 신문지 느낌, 세리프 폰트, 붉은 도장 같은 포인트 색")'),
+    ...designBriefLines(opts, false),
+    ...(designPolish ? ['', ...STATUS_DESIGN_GUIDE] : []),
     '',
     '## 반드시 지킬 것',
     '- **CSS만** 출력하세요. HTML·JS·설명 없이 스타일 규칙만.',
@@ -3713,12 +4085,14 @@ function buildCssSpecPrompt(schema, styleReq = '', designPolish = true) {
     '  `font-family`는 기기에 이미 있는 폰트만 지정하세요.',
     '- `position: fixed` / `position: absolute`는 피하세요. 채팅 흐름 안에 들어가는 창입니다.',
     '- `@keyframes`와 `animation`, `transition`은 쓸 수 있습니다.',
-    '- 아래 목록에 **없는 클래스는 만들지 마세요.** 존재하지 않아서 아무 효과가 없습니다.',
+    '- **중첩 CSS(`.a { .b {…} }`, `&:hover`)와 `@layer`는 쓰지 마세요.** 리수 채팅은 CSS를 엄격하게 읽어서 하나라도 못 읽으면 스킨 전체를 버립니다 (미리보기에선 멀쩡해 보입니다).',
+    '- 아래 목록과 실제 구조에 **없는 클래스는 만들지 마세요.** 존재하지 않아서 아무 효과가 없습니다.',
     '- 밝은 테마/어두운 테마 어느 쪽에서도 글씨가 읽히도록 배경색과 글자색을 같이 지정하세요.',
     '',
-    '## 쓸 수 있는 클래스 (이게 전부입니다)',
+    '## 쓸 수 있는 클래스 (이 목록과 아래 실제 구조에 보이는 sim- 클래스가 전부입니다)',
     ...CSS_SPEC_CLASSES.map(([sel, desc]) => `- \`${sel}\` — ${desc}`),
     ...(schema.scenario ? ['- `.sim-scn / .sim-scn-prog` — 이야기 진행 칩 (현재 막 라벨) / 그 안의 (i/N막) 표시'] : []),
+    '- CSS 변수 — `--sim-pop-bg` / `--sim-pop-fg`(팝업 바탕·글자), `--sim-tab-on-bg` / `--sim-tab-on-line`(고른 탭). `.sim-status`에 선언하면 안쪽이 따라갑니다.',
     '',
     '## 이 봇의 실제 상태창 구조',
     '```html',
@@ -3762,7 +4136,7 @@ function activeTemplateSlot(schema) {
 // ── 배치까지 AI에게 맡기는 규격서 (커스텀 템플릿 통째) ─────────
 // 스킨 규격(위)과 달리 클래스는 자유, 대신 {자리표시자} 계약이 생명이다 —
 // 목록에 없는 자리표시자는 검증기가 거부하므로 "실패해도 안전"이 여기서도 성립한다.
-function buildLayoutSpecPrompt(schema, styleReq = '', designPolish = true) {
+function buildLayoutSpecPrompt(schema, styleReq = '', designPolish = true, opts = {}) {
   const ph = [
     ...(schema.vars || []).map((v) =>
       `- \`{${v.id}}\` — ${v.label ?? v.id} (${v.type}${v.type === 'list' ? `, 목록이라 \`{${v.id}:tags}\`로 칩 렌더 가능` : ''})`),
@@ -3780,9 +4154,11 @@ function buildLayoutSpecPrompt(schema, styleReq = '', designPolish = true) {
     '채팅 메시지마다 이 HTML이 그려지고, {자리표시자}가 실제 값으로 치환됩니다.',
     '',
     '## 내가 원하는 분위기·배치',
-    String(styleReq || '').trim()
-      || '(여기에 적으세요 — 예: "왼쪽에 칭호 칸, 오른쪽에 수치 2열, 하단에 계약 목록 칩")',
-    ...(designPolish ? ['', ...DESIGN_POLISH_PROMPT] : []),
+    String(styleReq || '').trim() || (opts.gen
+      ? '(따로 적지 않았습니다 — 봇 정보와 자리표시자 목록에서 소재와 배치를 골라 정해 주세요)'
+      : '(여기에 적으세요 — 예: "왼쪽에 칭호 칸, 오른쪽에 수치 2열, 하단에 계약 목록 칩")'),
+    ...designBriefLines(opts, true),
+    ...(designPolish ? ['', ...STATUS_DESIGN_GUIDE, ...STATUS_DESIGN_LAYOUT] : []),
     '',
     '## 반드시 지킬 것',
     '- 출력은 **`<style>` 블록 하나 + HTML**만. 코드펜스 밖에 설명을 덧붙이지 마세요.',
@@ -3792,8 +4168,12 @@ function buildLayoutSpecPrompt(schema, styleReq = '', designPolish = true) {
     '- **아래 목록에 없는 {자리표시자}를 쓰면 설치가 거부됩니다.** 꾸밈용 텍스트는 그냥 글자로 쓰세요.',
     '- 탭·팝업 같은 전환은 체크박스/라디오 + CSS로만 (JS 불가). 라디오·체크박스의 `id`/`name`에는',
     '  반드시 `{uid}`를 섞으세요 (예: `id="tab1-{uid}"`) — 메시지마다 상태창이 새로 그려져서, 없으면 서로 엉킵니다.',
+    '  CSS에서 그 id를 집을 때도 `#tab1-{uid}:checked ~ …`처럼 그대로 쓰면 메시지 번호로 바뀝니다. `{uid}` 말고 다른 {자리표시자}는 CSS에 쓰지 마세요 — 값이 안 들어가고 채팅에선 CSS 전체가 버려집니다. 값에 따라 바꿀 건 HTML의 `style="…"`이나 class에.',
     '- 숨김 라디오·체크박스는 반드시 `display:none`으로 숨기세요. `position:absolute` 0×0으로 숨기면',
     '  라벨 클릭 때 브라우저가 거기로 포커스 스크롤을 해서 앱 화면 전체가 밀립니다.',
+    '- **HTML 안에 빈 줄을 넣지 마세요.** 리수 채팅은 상태창 HTML을 마크다운으로 한 번 더 읽어서, 빈 줄 다음 줄이 `<span>`·`<label>`·글자로 시작하거나',
+    '  4칸 넘게 들여쓰이면 그 줄부터 `<p>`·`<br>`이 끼어 그리드·탭이 무너집니다 (미리보기엔 안 보입니다).',
+    '- **CSS에 중첩(`.a { .b {…} }`, `&:hover`)·`@layer`를 쓰지 마세요.** 리수 채팅은 CSS를 엄격하게 읽어서 하나라도 못 읽으면 `<style>` 전체를 버립니다.',
     '- 밝은 테마/어두운 테마 어느 쪽에서도 읽히도록 배경색과 글자색을 같이 지정하세요.',
     '',
     '## 쓸 수 있는 자리표시자 (이게 전부입니다)',
@@ -3840,9 +4220,14 @@ const SCHEMA_HARD_RULES = [
   '- `enum`은 `enum` 배열이 2개 이상이어야 하고 `init`이 그 목록 안에 있어야 합니다.',
   '- `int`/`float`은 `init`이 숫자여야 하고 `min` ≤ `init` ≤ `max` 여야 합니다.',
   '- `list`의 `init`은 문자열 배열입니다. **수식으로 대입할 수 없고** `{ "list": "아이디", "add": [...], "remove": [...] }` 형태로만 바꿉니다.',
+  '- 목록을 **무작위로 채우려면** 추첨 효과 `{ "sample": "풀id 또는 목록 변수", "into": "목록 변수", "n": 4 }`를 씁니다 (v1.18.0). 후보는 최상위 `pools`: '
+  + '`[{ "id": "npc_pool", "items": [{ "name": "아린", "weight": 2, "group": "경비대" }, "브란"], "groups": { "경비대": { "affinity": 1.5, "max": 2 } } }]` — '
+  + '중복 없이 뽑고, 이름은 풀에 있는 것만, 난수는 엔진이 굴립니다. 선택: `leader`(첫 당첨을 text/enum 변수에), `exclude`(그 목록의 이름은 안 뽑음), '
+  + '`append`(덧붙임 — 아니면 통째 교체), `stable`(true 고정 / false 리롤마다 새로 / 없으면 전역). 주민·학급·길드·등장인물 후보처럼 '
+  + '"이 중에서 N명"은 보조 AI에게 이름을 지어내게 하지 말고 이걸 쓰세요. 한 번만 뽑으려면 `once: true` 이벤트에 `"when": "count(목록) == 0"`.',
   '- `derived`는 계산 전용입니다. 효과의 `set` 대상이 될 수 없습니다.',
   '- 수식에서 참조하는 이름은 반드시 `vars` 또는 `derived`에 정의돼 있어야 합니다. 없는 이름을 쓰면 거부됩니다. '
-  + '(예외: 편성표 `party`가 있으면 `deployed` — 편성 슬롯에 앉은 이름들의 읽기 전용 목록 — 를 쓸 수 있습니다)',
+  + '(예외: 편성표 `party`가 있으면 `deployed` — 편성 슬롯에 앉은 이름들의 읽기 전용 목록 — 를, 주간 일정 `schedule`이 있으면 `today_job` — 오늘 요일 칸의 값 — 을 쓸 수 있습니다)',
   '- `updater.allow[].id`도 `vars`에 있어야 하며, 숫자형에는 `maxDelta`를 주는 것이 좋습니다(없으면 AI가 무제한으로 바꿉니다).',
   '- `updater.contextTurns`는 1~5 정수입니다.',
   '- `promptState.template`, `directives[].text`, `statusUI` 안의 `{이름}` 자리표시자도 정의된 변수여야 합니다.',
@@ -3864,6 +4249,8 @@ const SCHEMA_EXPR_RULES = [
   '편성표(`party`)가 있으면 `deployed`(편성 슬롯에 앉은 이름들, 읽기 전용 목록)가 자동 제공됩니다 — '
   + '`has(deployed, "아린")`으로 "지금 편성돼 있나"를 조건·showWhen·지시문 어디서든 묻습니다. '
   + '`party.tabs[].when`에 걸면 그 탭이 조건이 참일 때만 보입니다 (인물별 스킬트리 탭 걸러내기).',
+  '주간 일정(`schedule`)이 있으면 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)이 자동 제공됩니다 — '
+  + '하루 닫기 효과에서 `today_job == "우유"`처럼 그날 할 일을 읽습니다.',
   '**`rand()`는 효과(effects)에서만** 씁니다. 조건(`when`)과 `derived`에는 쓸 수 없습니다.',
   '  → 주사위가 필요하면 "효과에서 굴려 변수에 담고 → 그 변수로 분기"하는 2단 구조를 쓰세요.',
   '대입·반복문·점 접근(`a.b`)·배열 인덱싱은 없습니다. 목록은 `count`/`has`/`sum`으로만 다룹니다.',
@@ -3890,6 +4277,7 @@ const SCHEMA_ALLOW_RULES = [
   '- **매 턴 움직이는 핵심 수치**(돈·피로·시각류)에는 mentions를 달지 마세요 — 낱말을 놓친 턴의 변화가 통째로 사라집니다.',
   '- 상태창이 매 턴 찍는 단위 말("골드"처럼 어떤 변수의 `format`에 든 말)은 낱말로 금지 — 매 턴 화면에 찍혀 항상 열리므로 게이트가 무의미해집니다.',
   '- 낱말을 놓쳐도 안전망이 있습니다: 서사가 잠긴 변수의 변화를 서술하면 보조 AI가 신고하고 그 변수가 다음 턴 한 번 열립니다(감지 신고, 기본 켜짐). 그래도 유의어를 잘 갖출수록 반영이 한 턴 빠릅니다.',
+  '- **변수 상태로 여닫으려면 `when`(조건식)** — `"when": "pregnant"`, `"when": "scene == \'협상\'"`처럼 적으면 **그 조건이 참인 턴에만** 열립니다. 낱말과 달리 언어 무관·결정적이고 닫힌 동안 토큰이 들지 않습니다. "이 국면에서만 움직이는 값"(진행도·협상치)에 쓰고, 등장 여부는 변수에 없으니 인물 변수는 여전히 mentions입니다. mentions·whenArmed와 같이 걸면 전부 만족해야 열립니다.',
 ];
 
 // 반복 이벤트 패턴 — once 오남용은 실측 사고다 (맨션봇 시설 위기: once라 두 번째 고장부터 침묵).
@@ -3907,6 +4295,18 @@ const SCHEMA_EVENT_PATTERN_RULES = [
 ];
 
 // 시간 진행 — onTurn day+1 복제는 규격서에 참고할 패턴이 없어서 생긴 사고다 (설계: docs/design-시간.md)
+// 필드 사전 (v1.14.4) — 검증기의 아는 키 표(validate.js KNOWN_KEYS)를 섹션당 한 줄로. 같은 표에서 "알 수 없는 키" 경고가
+// 나오니 요청서와 검증기가 어긋날 수 없다. 감사(2026-10-09): 어시스턴트 프롬프트에 allow maxGain/maxLoss·actions keywords·
+// checks roll/mod/vs·vars cmd 같은 키 이름이 없어 AI가 지어내고 있었다 — 탭 내보내기만 규격표가 있었다.
+// 테스트 하네스가 이 구간을 validateSchema만 주입해 단독 평가하므로 함수에 매달린 사본(validateSchema.KNOWN_KEYS)으로 읽는다.
+const FIELD_DICT_SECTIONS = [['vars', '변수'], ['derived', '파생 변수'], ['events', '조건 이벤트'], ['randomEvents', '랜덤 이벤트'],
+  ['choices', '갈림길 선택지 choices[]'], ['actions', '액션'], ['checks', '판정'], ['grades', '판정 등급 grades[]'], ['directives', '지시문'], ['allow', 'allow']];
+function fieldDictLines() {
+  const K = validateSchema.KNOWN_KEYS || {};
+  return FIELD_DICT_SECTIONS.filter(([sec]) => Array.isArray(K[sec])).map(([sec, label]) =>
+    `- **${label}** (\`${sec}\`): ` + K[sec].map(([k, m]) => '`' + k + '`' + (m ? `(${m})` : '')).join(' '));
+}
+
 const SCHEMA_TIME_RULES = [
   '- **onTurn에 `day + 1`을 넣지 마세요** — 출력 하나가 하루가 되어 장면 단위 RP를 부숩니다.',
   '  날짜·요일·시각은 스키마 `time` 섹션(편집기 [시간] 탭)이 담당합니다. 켜져 있으면',
@@ -4022,6 +4422,24 @@ const SCHEMA_QUEST_RULES = [
   '- `mainInject`(기본 true)면 **지금 붙어 있는 게시 전부**(의뢰인·제목·등급·보수·기한·사정)가 메인 프롬프트에 실립니다 — 게시판(board)과 반대로 원문을 줍니다. 안 주면 모델이 벽보 장면마다 여기 없는 의뢰를 지어 붙입니다. when이 닫힌 곳에선 빠집니다.',
 ];
 
+// 지도(map, v1.23.0) — 좌표 위 장소·구역·이정표 + 안개로 채워지는 지도.
+const SCHEMA_MAP_RULES = [
+  '- 지도는 **우상단 버튼이 여는 그림 지도 패널**입니다. 좌표는 지도 크기에 대한 % (x 0=왼쪽~100=오른쪽, y 0=위~100=아래). `ratio`는 세로÷가로(기본 1).',
+  '- `places`: [{ "name", "x", "y", "sub"?, "cat"?, "desc"?, "rumor"?, "known"?, "alias"? }] — 핀 하나, 누르면 desc가 펼쳐집니다. `cat`은 `categories`([{ "label", "color" }])의 이름 — 분류 단추로 거릅니다.',
+  '- `zones`: [{ "label", "x", "y", "w", "h", "cat"?, "desc"?, "known"? }] — 구역(직사각형: 권역·지형·방향). `exits`: [{ "label", "dir": "n|ne|e|se|s|sw|w|nw" }] — 가장자리 이정표(지도 밖으로 이어지는 곳).',
+  '- `locVar` = 현재 위치 변수(enum 추천). 값이 장소 name·alias나 구역 label과 **똑같으면** 거기에 "현재 위치"가 찍힙니다 — **장소 이름을 위치 선택지와 맞추세요.** '
+  + '위치가 자유 글(text)이면 **품은 이름**으로도 찾습니다("영주 저택 집무실" → 영주 저택, 긴 이름 우선) — 그 변수 desc에 "지도의 장소 이름으로 시작해 적어라"와 이름들을 일러 주세요.',
+  '- **채워지는 지도**: `fog: true`면 못 가 본 구역은 안개로 가리고 모르는 장소는 안 그립니다. `seenVar`(list 변수)를 주면 **시스템이** 들른 장소·구역 이름을 적어 한 번 간 곳은 계속 보입니다 (allow에 안 넣어도 됨, maxItems ≥ 장소+구역 수).',
+  '- `known`: true = 처음부터 보임(집·출발지), 조건식 = 참이 되면 보임(소문·탐사 진척), 없음 = 가 봐야 보임. 보이지만 안 가 본 곳은 desc 대신 `rumor`가 나옵니다.',
+  '- `listVar`(list 변수) 항목 "이름 (구역)"은 그 구역 빈자리에 핀으로 꽂힙니다 — 보조가 서사로 찾아낸 곳(채집지·던전·발견물)을 적는 목록에. 그 목록 desc에 "이름 (구역)" 꼴을 못박으세요.',
+  '- `moreLists`: ["list 변수 id", …] — 찾아낸 곳으로 **함께 읽는** 목록들(최대 8). 발견이 종류별 목록에 나뉘어 쌓일 때(특산품·개척지…) 씁니다. 읽기만 합니다 — 플레이어가 적는 곳은 `listVar` 하나.',
+  '- 조건식이 들른 곳을 읽습니다 — `has(visited, "기온")`, `count(visited) >= 10` (지도를 채운 만큼 열리는 이벤트·막).',
+  '- **지도 여러 장**: `sheets`: [{ "id"(영문·숫자), "label", "bg"?, "ratio"?, "fog"?, "bgAlways"?, "zones"?, "places"?, "exits"? }] — 지금의 zones·places·exits가 첫 장(id `main`)이고 `sheets`가 그 뒤에 더하는 장입니다(도시 + 던전 상층 + 중층). '
+  + '장소·구역 이름은 **전 장에서 하나**여야 합니다. 장소·이정표에 `"to": "장 id"`를 달면 누를 때 그 장을 펼쳐 봅니다(구경만 — 이동은 위치 변수). 위치 값이 다른 장의 장소면 패널이 그 장을 띄웁니다. '
+  + '안개 낀 더한 장은 가 보기 전엔 배경 그림을 가립니다(`bgAlways: true`면 처음부터 보임).',
+  '- `addPlace: true` + `listVar`면 플레이어가 패널에서 찾아낸 곳을 직접 적고 고치고 지울 수 있습니다 (기본 끔 — 그 목록이 보조 전용이면 켜지 마세요).',
+];
+
 // 시나리오(scenario, v0.90) — 이야기의 척추. 생성 규칙은 루아 "중심 사건 생성기 v1.3"에서
 // 이식: 표면 상황만 / 내막·반전은 secret 칸으로 분리 / 주인공의 행동·결말 금지.
 // (그 규칙이 좋은 축을 만든다는 것은 v1.3이 실전에서 증명했다 — 설계 §1)
@@ -4098,6 +4516,120 @@ const SCHEMA_STATUS_RULES = [
   '- 한 그룹에 항목을 열 개 넘게 몰지 마세요. 주제별로 나누고, 자주 안 보는 묶음은 `collapsed`로 접어 두세요.',
 ];
 
+// ── 심코어 기능 지도 (v1.21.0) ──────────────────────────────
+// 커뮤니티 제보(2026-10-31): "대화 단위에선 자기 기능을 잘 모르나요 — 자체 상점이나 보드가 있어도 어떻게든 액션 버튼에 상태창을 연동하려 하고,
+// 물어보면 모르는 것처럼 말한다." 모델 탓이 아니었다. 작업본이 있는 봇의 대화·🗂 정리·✨ 창작이 받는 패치 규격서엔 패치 8섹션의 세계만 있었고
+// 상점·보드·메신저·의뢰판은 이름조차 없었다(경영 템플릿 실측 0건, 넷이 다 켜진 얼헌도 그 설정값 0건). 규칙은 SCHEMA_*_RULES로 다 써 있는데
+// 탭별 요청서만 쓰고 있었다. 이 표 하나가 세 곳을 먹인다 — 지도(featureMapLines) · 켜진 기능 현황(featureDigestLines) · 대화에 나온 기능의 규격(featureRuleLines).
+// 새 기능은 여기 한 줄. 빠뜨리면 모델은 그 기능을 모른다 — test-featuremap이 patch.js UNSUPPORTED_HINT·validate.activeSections와 대조한다.
+// (인라인 구간 — 테스트가 단독 평가하므로 모듈을 못 부른다. 금지 #8)
+const fmObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+const fmN = (a) => (Array.isArray(a) ? a.length : 0);
+const FEATURE_MAP = [
+  { id: 'shop', name: '상점', keys: ['shop', 'shops'], where: '[상점] 탭',
+    what: '돈으로 사고파는 일 — 진열·결제·매입·환전을 시스템이 처리',
+    need: '지갑(숫자 변수)·구매품 목록(list 변수)', on: (s) => fmObj(s.shop) || fmN(s.shops) > 0,
+    words: /상점|가게|구매|판매|매입|사고\s?팔|환전|진열|재고|\bshops?\b|\bstore\b/i, rules: SCHEMA_SHOP_RULES },
+  { id: 'board', name: '보드(게시판)', keys: ['board'], where: '[보드] 탭',
+    what: '세계 안 커뮤니티 게시판 — 글·댓글은 보조가 쓰고 메인엔 화제 한 줄만',
+    on: (s) => fmObj(s.board), words: /보드|게시판|게시글|커뮤니티|여론|\bboard\b/i, rules: SCHEMA_BOARD_RULES },
+  { id: 'messenger', name: '메신저', keys: ['messenger'], where: '[메신저] 탭',
+    what: '주인공의 문자·편지 패널 — 선톡·답장을 보조 턴에 얹음',
+    need: '연락처로 쓸 이름 목록(list 변수)', on: (s) => fmObj(s.messenger),
+    words: /메신저|문자(?!열)|카톡|단톡|선톡|연락처|편지|\bmessenger\b/i, rules: SCHEMA_MSGR_RULES },
+  { id: 'quest', name: '의뢰판', keys: ['questBoard'], where: '[의뢰판] 탭',
+    what: '보조가 의뢰를 게시, 수락·취소는 버튼 — 보수 밴드·기한을 시스템이 처리',
+    need: '수락한 의뢰가 들어갈 목록(list 변수)', on: (s) => fmObj(s.questBoard),
+    words: /의뢰|퀘스트|일감|\bquests?\b/i, rules: SCHEMA_QUEST_RULES },
+  { id: 'map', name: '지도', keys: ['map'], where: '[지도] 탭',
+    what: '좌표 위 장소·구역·이정표 그림 지도 — 현재 위치 표시, 안개를 켜면 가 본 만큼 채워짐, 여러 장(도시·던전 층…)과 누르면 다음 지도가 펼쳐지는 문',
+    need: '현재 위치 변수(enum 추천)', on: (s) => fmObj(s.map),
+    words: /지도|약도|안개|\bmap\b/i, rules: SCHEMA_MAP_RULES },
+  { id: 'party', name: '편성표', keys: ['party'], where: '[편성표] 탭',
+    what: '인물을 자리에 앉히는 편성·포인트로 올리는 스킬 탭·대장 화면',
+    on: (s) => fmObj(s.party), words: /편성|파티|스킬\s?트리|\bparty\b/i, rules: SCHEMA_PARTY_RULES },
+  // 주간 일정(v1.28.0 schedule)은 같은 [달력] 탭이라 이 줄에 얹는다 — 지도가 매 턴 5KB 상한에 거의 닿아 따로 한 줄을 둘 자리가 없다
+  { id: 'calendar', name: '달력·일정', keys: ['calendar', 'schedule'], where: '[달력] 탭',
+    what: '기념일 달력·날짜 클릭 일정·주간 일정 (시간 체계 필요)',
+    on: (s) => fmObj(s.calendar) || fmObj(s.schedule), words: /달력|기념일|일정|빨리\s?가기|today_job|\bcalendar\b|\bschedule\b/i, rules: SCHEMA_CALENDAR_RULES },
+  { id: 'scenario', name: '시나리오', keys: ['scenario'], where: '[시나리오] 탭',
+    what: '중심 이야기를 막 단위로 — 조건 해금, 숨은 글은 그 막까지 프롬프트에 안 감',
+    on: (s) => fmN(s.scenario?.acts) > 0, words: /시나리오|기승전결|\bscenario\b/i, rules: SCHEMA_SCENARIO_RULES },
+  { id: 'sheets', name: '시트', keys: ['sheets'], where: '[시트] 탭',
+    what: '마커(⟦시트:이름⟧)를 단 카드 설명·로어북·페르소나에 채팅마다 "지금 달라진 점" 칸을 붙이고 정한 때만 보조가 칸을 고친다 — 원본은 안 바뀐다',
+    on: (s) => fmObj(s.sheets), words: /캐릭터\s?시트|시트\s?갱신|달라진\s?점|⟦시트|\bsheets?\b/i },
+  { id: 'secrets', name: '비밀', keys: ['secrets'], where: '[비밀] 탭',
+    what: '밝혀지기 전엔 모델이 몰라야 하는 것 — 조건이 열릴 때까지 프롬프트에서 뺌',
+    on: (s) => fmN(s.secrets) > 0, words: /비밀|복선|정체|반전|스포일러|\bsecrets?\b/i, rules: SCHEMA_SECRET_RULES },
+  { id: 'fronts', name: '무대 뒤', keys: ['fronts'], where: '[무대 뒤] 탭',
+    what: '유저가 안 봐도 움직이는 세력 — 숨은 시계가 문턱을 넘으면 표면화',
+    on: (s) => fmN(s.fronts) > 0, words: /무대 뒤|세력|음모|\bfronts?\b/i, rules: SCHEMA_FRONT_RULES },
+  { id: 'checkpoint', name: '되감기', keys: ['checkpoint'], where: '[시나리오] 탭 되감기 카드',
+    what: '회귀물·타임루프 — 저장한 시점으로 되돌림 (켠 뒤 저장·되감기 효과는 패치로 됨)',
+    on: (s) => fmObj(s.checkpoint), words: /되감기|회귀|타임루프|체크포인트|\bcheckpoint\b/i, rules: SCHEMA_SCENARIO_RULES },
+  { id: 'liveChoices', name: '보조 갈림길', keys: ['liveChoices'], where: '[규칙·이벤트] 탭 보조 갈림길 절',
+    what: '선택지를 보조가 즉석에서 쓰고 결과는 태그가 정함 (미리 적는 `choices`는 패치로 됨)',
+    on: (s) => fmObj(s.liveChoices) || fmN(s.liveChoices) > 0 },
+  { id: 'gauge', name: '사건 게이지', keys: [], where: '[규칙·이벤트] 탭 발동 방식',
+    what: '랜덤 사건을 작중 시간으로 차는 게이지로 — 며칠을 건너뛰어도 사건 수가 맞음',
+    on: (s) => fmObj(s.rules?.randomEvents?.gauge) },
+  { id: 'pools', name: '후보 풀·추첨', keys: ['pools'], where: '[변수] 탭 🎲 후보 풀',
+    what: '후보에서 N개를 중복 없이 뽑아 목록에 (풀은 탭에서, 효과 `sample`은 패치로 됨)',
+    on: (s) => fmN(s.pools) > 0 },
+  { id: 'assets', name: '에셋 팩', keys: ['assets'], where: '[에셋 관리자]',
+    what: '상황에 맞는 캐릭터 이미지를 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2)로 올리고, 번호 없이 부르면 리수가 그중 무작위',
+    on: (s) => fmN(s.assets?.packs) > 0 },
+  { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
+    what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
+  { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
+    what: '날짜·시각을 시스템이 셈 — `date` `clock` 등을 조건식에서 읽음', on: (s) => fmObj(s.time) },
+  { id: 'fight', name: '전투 안무', keys: [], where: '[판정] 탭 ⚔ 전투 안무 절',
+    what: '교전을 라운드·게이지로 굴려 결착 (판정의 `fight` 필드라 패치로 됨)',
+    on: (s) => Array.isArray(s.checks) && s.checks.some((c) => fmObj(c) && fmObj(c.fight)) },
+];
+// 기능은 아니지만 패치로 못 고치는 자리 — FEATURE_MAP과 합치면 UNSUPPORTED_HINT 전부다 (simcore 표식 제외)
+const PATCH_OFF_SPOTS = [
+  ['statusUI', '상태창', '[상태창] 탭'], ['onTurn', '매 턴 정산', '[규칙·이벤트] 탭 첫 절'], ['setup', '시작 프리셋·첫 장면', '[새 시작] 탭'],
+  ['meta', '봇 이름·📌 작업 지침', '[상태창] 탭 제목 칸·📌 작업 지침'], ['promptState', '매 턴 보낼 상태 요약', '[AI 설정] 탭'], ['rerollStableRng', '리롤 안정', '[규칙·이벤트] 탭'],
+];
+
+/** 규격서에 싣는 지도 — schema를 주면 이 봇에 켜진 기능에 ✅. 빈 작업본 규격서는 안 준다 */
+function featureMapLines(schema = null) {
+  return [
+    '## 심코어 기능 지도 — 이미 있는 시스템 기능 (이 목록이 곧 "심코어가 할 수 있는 일"입니다)',
+    '- **시스템 기능이 맞는 일은 그 기능을 먼저 제안하세요.** 사고파는 일을 구매 액션으로, 게시판·문자를 변수와 상태창으로 흉내 내지 마세요 — 결제·보존·프롬프트 주입을 엔진이 이미 합니다. 사용자가 그래도 액션으로 하겠다면 따르세요.',
+    '- "없다"·"모른다"고 답하기 전에 이 지도를 보세요.' + (schema ? ' ✅ = 이 봇에 켜짐, 표시가 없으면 꺼져 있음.' : ''),
+    ...FEATURE_MAP.map((f) => `- ${schema && f.on(schema) ? '✅ ' : ''}**${f.name}** (${[...f.keys.map((k) => '`' + k + '`'), f.where].join(' · ')}): ${f.what}.${f.need ? ` 준비물: ${f.need}.` : ''}`),
+  ];
+}
+
+// 패치 규격서 전용 — 지도 바로 밑. "못 넣는다"와 "아무것도 안 한다"는 다르다 (제보: "대화 단위에서 안 된다 그러면 준비만 해 줄 줄 알았다")
+const PATCH_FEATURE_RULES = [
+  '### 패치로 못 넣는 기능 — 준비와 안내',
+  '- 패치 섹션은 위 8개뿐입니다. `shop`·`board` 같은 기능 키를 패치에 쓰면 **패치 전체가 거부**됩니다.',
+  '- 그래도 "못 한다"로 끝내지 마세요. 그 기능의 **준비물**(지갑·목록 변수 등)은 패치로 만들고, 나머지는 패치 최상위 `"note"`에 **어느 탭에서 무엇을 채울지** 적으세요 — 사용자에게 그대로 보입니다. 패치로 할 일이 없으면 `{"note": "…"}` 하나만.',
+  '- 탭마다 그 기능만 맡는 AI 창구가 있습니다 (`AI로 상점 만들기`·`🤖 편성표만 AI에게 맡기기` 같은 칸) — 규격을 아는 AI가 그 자리에서 만들어 주니 함께 알려 주세요.',
+  `- 그 밖에 패치로 못 고치는 자리: ${PATCH_OFF_SPOTS.map(([k, n, w]) => `${n}(\`${k}\`) → ${w}`).join(' · ')}.`,
+];
+
+/**
+ * 대화에 나온 기능의 규격 — 다 실으면 16KB가 매 턴 나가므로 말한 것만, 최근에 말한 순으로 셋까지 (기능을 줄줄이 나열한 답 하나가 다음 턴들을 불리지 않게).
+ * 켜져 있기만 한 기능은 안 싣는다 — 현황 줄이 실제 설정값을 주고, 얼헌처럼 다 켠 봇에서 언급도 없는 턴마다 9KB를 더 내게 된다 (실측). 같은 규격은 한 번만.
+ */
+function featureRuleLines(talk = '') {
+  const t = String(talk || '');
+  const lastAt = (re) => { let at = -1; for (const m of t.matchAll(new RegExp(re.source, 'gi'))) at = m.index; return at; };
+  const said = FEATURE_MAP.filter((f) => f.rules && f.words)
+    .map((f) => [f, lastAt(f.words)]).filter(([, at]) => at >= 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([f]) => f);
+  const seen = new Set(), body = [];
+  for (const f of said) {
+    if (seen.has(f.rules)) continue;
+    seen.add(f.rules);
+    body.push(`### ${f.name} 규격`, ...f.rules, '');
+  }
+  return body.length ? ['## 이 대화에 나온 기능의 규격 — 탭에서 채울 내용을 안내할 때 이것을 근거로 하세요', ...body] : [];
+}
+
 function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
   // gen = { request, botCtx } — 내장 AI 생성(위층)이 채워 보낼 때. 복붙 경로는 placeholder 유지.
   const ex = TEMPLATES[exampleKey] ?? TEMPLATES.business;
@@ -4116,8 +4648,10 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '',
     '## 출력 형식',
     '- **JSON 하나만** 출력하세요. 코드펜스 바깥에 설명을 덧붙이지 마세요.',
-    '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup`, `party`(선택 — 편성표가 어울리는 봇만), `calendar`(선택 — 시간 체계 켠 봇만), `scenario`(선택 — 중심 이야기를 막 단위로 끌고 가는 봇만), `secrets`(선택 — 밝혀지기 전엔 모델이 몰라야 하는 것이 있는 봇만), `fronts`(선택 — 유저가 안 봐도 움직이는 세력이 있는 봇만)',
+    '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup`, `shop`·`shops`(선택 — 사고파는 일이 있는 봇만), `board`(선택 — 세계 안 게시판이 어울리는 봇만), `messenger`(선택 — 문자·편지가 오가는 봇만), `questBoard`(선택 — 의뢰를 받아 수행하는 봇만), `map`(선택 — 장소를 오가는 봇만), `party`(선택 — 편성표가 어울리는 봇만), `calendar`(선택 — 시간 체계 켠 봇만), `scenario`(선택 — 중심 이야기를 막 단위로 끌고 가는 봇만), `secrets`(선택 — 밝혀지기 전엔 모델이 몰라야 하는 것이 있는 봇만), `fronts`(선택 — 유저가 안 봐도 움직이는 세력이 있는 봇만)',
     '- 변수는 8~16개가 적당합니다. 너무 많으면 플레이어도 모델도 못 따라갑니다.',
+    '',
+    ...featureMapLines(),
     '',
     '## 언어 규칙 — 필드마다 읽는 사람이 다릅니다',
     schemaLanguageTable(),
@@ -4137,6 +4671,21 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '',
     '## 반복 이벤트 — once인가 래치인가',
     ...SCHEMA_EVENT_PATTERN_RULES,
+    '',
+    '## 상점(shop·shops) — 사고파는 일이 있는 봇이면 (선택)',
+    ...SCHEMA_SHOP_RULES,
+    '',
+    '## 보드(board) — 세계 안 커뮤니티 게시판이 어울리는 봇이면 (선택)',
+    ...SCHEMA_BOARD_RULES,
+    '',
+    '## 메신저(messenger) — 문자·편지가 오가는 봇이면 (선택)',
+    ...SCHEMA_MSGR_RULES,
+    '',
+    '## 의뢰판(questBoard) — 의뢰를 받아 수행하는 봇이면 (선택)',
+    ...SCHEMA_QUEST_RULES,
+    '',
+    '## 지도(map) — 장소를 오가는 봇이면 (선택)',
+    ...SCHEMA_MAP_RULES,
     '',
     '## 편성표(party) — 인물을 자리에 앉히는 봇이면 (선택)',
     ...SCHEMA_PARTY_RULES,
@@ -4164,11 +4713,11 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
   if (includeValidator) {
     parts.push('',
       '## 부록: 검증기 원문',
-      '위 설명과 어긋나는 부분이 있으면 **이 코드가 정답**입니다. 플러그인이 실제로 돌리는 검사입니다 (주석 줄만 뺐습니다).',
+      '위 설명과 어긋나는 부분이 있으면 **이 코드가 정답**입니다. 플러그인이 실제로 돌리는 검사입니다 (주석 줄과 들여쓰기만 뺐습니다).',
       '```js',
-      // 주석만 있는 줄은 뺀다 (v1.13.0) — 코드는 한 글자도 안 바뀐다. 개발 경위 주석이 검증기의 1할이 넘어
+      // 주석만 있는 줄과 들여쓰기는 뺀다 (v1.13.0 · v1.21.0) — 코드는 한 글자도 안 바뀐다. 개발 경위 주석이 검증기의 1할이 넘어
       // 128KB 붙여넣기 상한에 닿았다 (test-aischema: 닿으면 상한을 올리지 말고 검증기 원문 동봉을 재고할 것)
-      String(validateSchema).split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n'),
+      String(validateSchema).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trimStart()).join('\n'),
       '```');
   }
   // 대화형(v1.9.0) 꼬리 — "JSON 하나만"은 코드펜스 안의 규칙이지 답 전체의 규칙이 아니다
@@ -4282,6 +4831,14 @@ function patchIdDigest(schema) {
         : []),
       '- 조건식에서는 `deployed`(편성 슬롯에 앉은 이름들, 읽기 전용 목록)를 쓸 수 있습니다 — `has(deployed, "이름")`');
   }
+  // 주간 일정(v1.28.0) — 패치 병합 밖. 요일 칸 변수와 오늘 칸 이름만 알린다 (편성표 참조 절과 같은 결)
+  if (schema.schedule && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
+    const sdays = schema.schedule.days && typeof schema.schedule.days === 'object' ? schema.schedule.days : {};
+    const dayVars = [...new Set(Object.values(sdays).filter((v) => typeof v === 'string' && v))];
+    out.push('', '### 주간 일정 (schedule) — 패치로 못 다룹니다. 참조만 알아 두세요',
+      `- 요일 칸 변수: ${dayVars.map((v) => `\`${v}\``).join(' ') || '(없음)'} — **remove 금지** (지우면 가져오기 정지)`,
+      '- 조건식·자리표시자에서는 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)을 쓸 수 있습니다');
+  }
   // 매 턴 정산(onTurn, v1.9.22) — 커뮤니티 제보(에렌샤): "onTurn으로 옮긴 HP·MP 차감 공식을 어시스턴트가 '없다'고 한다".
   // 패치로 못 고치는 건 id 없는 순서 목록이라서(부분 패치 불성립)지만 못 읽게 할 이유는 없었다 — 편성표처럼 참조 절로 전문을 싣는다.
   // (인라인 구간 — 모듈 호출 없이 JSON만 쓴다)
@@ -4329,7 +4886,54 @@ function patchIdDigest(schema) {
       `- 일정 목록 \`${schema.calendar.list}\` — **remove 금지** (달력 일정 등록이 이 목록에 삽니다). `
       + '항목의 `@숫자`는 날짜 기한 표기이니 지우지 마세요.');
   }
+  out.push(...featureDigestLines(schema));
   return out.join('\n');
+}
+
+/**
+ * 이 봇에 켜진 기능의 현황 — 설정 요약만 (css 제외, 긴 글은 자른다). 패치 대상이 아니지만 모르면 "없다"고 답하고 없는 것을 또 만든다.
+ * (인라인 구간 — 테스트가 patchIdDigest부터 buildPatchExportPrompt 앞까지만 잘라 쓰므로 밖의 것을 못 부른다. 금지 #8)
+ * 편성표·달력·비밀·무대 뒤·시간은 위에 자기 절이 있다. 막 본문·숨은 글은 안 싣는다 — 비밀 절과 같은 규율 (다이제스트는 습관적으로 복사된다).
+ */
+function featureDigestLines(s) {
+  const fmObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+  const fmN = (a) => (Array.isArray(a) ? a.length : 0);
+  const brief = (o, drop = []) => {
+    const t = JSON.stringify(o, (k, v) => (k === 'css' || drop.includes(k) ? undefined
+      : typeof v === 'string' && v.length > 80 ? v.slice(0, 79) + '…' : v)) ?? '';
+    return '`' + (t.length > 700 ? t.slice(0, 699) + '…' : t) + '`';
+  };
+  const held = (...ids) => {
+    const list = [...new Set(ids.filter((x) => typeof x === 'string' && x))];
+    return list.length ? ` — 쓰는 변수 ${list.map((x) => '`' + x + '`').join(' ')} **remove 금지** (지우면 가져오기가 막습니다)` : '';
+  };
+  const lines = [];
+  for (const sh of [...(fmObj(s.shop) ? [s.shop] : []), ...(Array.isArray(s.shops) ? s.shops.filter(fmObj) : [])]) {
+    lines.push(`- **상점**: ${brief({ label: sh.label, guide: sh.guide, ...sh })}${held(sh.currency, sh.buyTo, sh.sellFrom)}`); // 등급표가 길어 지침이 잘리지 않게 앞으로
+  }
+  if (fmObj(s.board)) lines.push(`- **보드**: ${brief(s.board)}`);
+  if (fmObj(s.messenger)) lines.push(`- **메신저**: ${brief(s.messenger)}${held(s.messenger.contactsVar, s.messenger.notesVar)}`);
+  if (fmObj(s.questBoard)) lines.push(`- **의뢰판**: ${brief(s.questBoard)}${held(s.questBoard.listVar)}`);
+  if (fmObj(s.map)) {
+    const M = s.map;
+    lines.push(`- **지도**: ${brief({ label: M.label, locVar: M.locVar, seenVar: M.seenVar, listVar: M.listVar, ...(fmN(M.moreLists) ? { moreLists: M.moreLists.join(',') } : {}), fog: M.fog, places: fmN(M.places), zones: fmN(M.zones), exits: fmN(M.exits), ...(fmN(M.sheets) ? { sheets: fmN(M.sheets) } : {}), ...(M.addPlace === true ? { addPlace: true } : {}) })}${held(M.locVar, M.seenVar, M.listVar)}`);
+  }
+  const acts = Array.isArray(s.scenario?.acts) ? s.scenario.acts.filter(fmObj) : [];
+  if (acts.length) {
+    lines.push(`- **시나리오**: 막 ${acts.length}개 — ${acts.map((a) => `\`${a.id}\`${a.label ? `(${a.label})` : ''}${a.unlock ? ` ← \`${a.unlock}\`` : ''}`).join(' → ')}. `
+      + '해금 조건이 읽는 변수는 **remove 금지**. 조건식에서 `scn_act`·`scn_turns`를 읽을 수 있습니다');
+  }
+  if (fmObj(s.checkpoint)) lines.push(`- **되감기**: ${brief(s.checkpoint, ['notify'])}`);
+  if (fmObj(s.schedule)) {
+    const sd = fmObj(s.schedule.days) ? s.schedule.days : {};
+    lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd))}`);
+  }
+  for (const lc of (Array.isArray(s.liveChoices) ? s.liveChoices.filter(fmObj) : fmObj(s.liveChoices) ? [s.liveChoices] : [])) lines.push(`- **보조 갈림길**: ${brief(lc)}`);
+  if (fmObj(s.rules?.randomEvents?.gauge)) lines.push(`- **사건 게이지**: ${brief(s.rules.randomEvents.gauge)}`);
+  if (fmN(s.pools)) lines.push(`- **후보 풀**: ${s.pools.filter(fmObj).map((p) => `\`${p.id}\`${p.label ? `(${p.label})` : ''} 후보 ${fmN(p.items)}개`).join(' · ')}`);
+  if (fmN(s.assets?.packs)) lines.push(`- **에셋 팩**: ${s.assets.packs.filter(fmObj).map((p) => '`' + (p.id ?? p.label ?? '?') + '`').join(' ')}`);
+  if (s.suggest) lines.push(`- **행동 제안**: ${brief(s.suggest)}`);
+  return lines.length ? ['', '### 이 봇에 켜진 시스템 기능 — 패치로 못 다룹니다. 지금 설정을 참조만 하세요 (고칠 자리는 기능 지도)', ...lines] : [];
 }
 
 function buildPatchExportPrompt(schema, opts = {}) {
@@ -4342,9 +4946,9 @@ function buildPatchExportPrompt(schema, opts = {}) {
       ...fixes.map((f, i) => `${i + 1}. ${f.sev === 'high' ? '🔴' : '🟡'} **[${f.tag}]** ${f.text}`),
       '',
       '- 한 지적이 여러 탭에 걸쳐도 됩니다 — 패치는 섹션을 자유롭게 넘나듭니다.',
-      '- **고칠 자리가 상태창·매 턴 정산(onTurn)·새 시작이면 패치로 못 다룹니다** — 그 사실을 JSON 대신 말로 알려주세요.',
+      '- **고칠 자리가 상태창·매 턴 정산(onTurn)·새 시작이거나 기능 지도의 시스템 기능이면 패치로 못 다룹니다** — 그 사실을 패치 최상위 `"note"`에 적으세요.',
       '- 진단은 보조 AI를 안 돌리고 굴린 결과라, **AI가 바꾸는 변수는 "안 움직임"으로 잘못 나옵니다.**',
-      '  그런 지적은 고치지 말고 그렇다고 말해 주세요.']
+      '  그런 지적은 고치지 말고 `"note"`에 그렇다고 적어 주세요.']
     : opts.request
       ? ['## 내가 원하는 것', opts.request]
       : ['## 내가 원하는 것',
@@ -4376,17 +4980,26 @@ function buildPatchExportPrompt(schema, opts = {}) {
     '- `update` = 기존 항목 수정. **기존 id만** 쓸 수 있고, **보낸 필드만 덮고 나머지 필드는 그대로** 남습니다 — 바꿀 필드만 주면 됩니다.',
     '  필드를 없애려면 `"max": null`처럼 null을 주세요. 단 `effects`·`choices`·`grades`·`mentions` 같은 배열·객체 필드는 **통째로** 바뀌니 그 배열은 전문을 다시 쓰세요 (아래 다이제스트에 전문이 있습니다).',
     '- **같은 id를 `remove`와 `add`에 함께 넣지 마세요** — 가져오기가 거부합니다. 항목을 갈아엎을 때도 `update`에 전문을 쓰면 됩니다.',
+    '- 쓸 수 있는 키 이름은 아래 **필드 사전**에 있는 것뿐입니다 — 다른 이름(`maxLen`·`limit`·`description`·`maxIncrease`…)은 엔진이 읽지 않아 패치가 "적용은 됐는데 효과가 없는" 상태가 되고 가져오기가 경고합니다.',
     '- `remove` = 삭제. **사용자가 명시적으로 지워달라고 한 것만** 넣으세요. 정리 차원의 임의 삭제 금지.',
+    '- 변수·파생을 `remove`하면 그 값을 쓰던 자리(상태 요약·상태창·새 시작처럼 패치로 못 다루는 곳 포함)는 **편집기가 같이 정리**합니다 — 그 자리 때문에 삭제를 망설이거나 우회하지 마세요. 단 이벤트·액션·지시문·파생처럼 패치로 다루는 항목이 그 값을 계속 써야 하면 `update`로 먼저 고쳐 주세요(안 고치면 그 조건·효과가 같이 지워집니다).',
     '- **🔒 보호 항목은 절대 update/remove 하지 마세요.** 다이제스트 맨 위 보호 목록의 id는 사용자가 잠근 것입니다 — 가져오기가 그 작업을 건너뛰고 경고합니다. 바꿔야 할 것 같으면 옆에 새 id로 add 하거나, 사용자에게 잠금 해제를 청하세요.',
     '- 섹션 키는 전부 평평하게: `vars` `derived` `checks` `events` `randomEvents` `directives` `actions` `allow`',
     '- `directives` 항목은 `id`·`when`·`text` 셋이 **전부 필수**입니다. 항상 켜 둘 지시문은 `"when": "true"`로 쓰세요 — 빠뜨리면 가져오기가 true로 채우고 경고합니다. 이벤트의 `when`은 채워 주지 않으니 반드시 쓰세요.',
     '- 랜덤 이벤트를 **이 봇에 처음** 넣을 때는 최상위에 `"randomEventsChance": 0.1` 처럼 턴당 발동률(0~1)을 함께 주세요.',
-    '- 상태창(statusUI)·onTurn·setup·meta·편성표(party)·달력(calendar)은 패치로 못 다룹니다. 그쪽 수정이 필요하면 JSON 대신 그 사실을 알려주세요. 단 onTurn(매 턴 정산)의 전문은 아래 다이제스트에 있으니 읽고 답하세요 — 거기 있는 공식을 "없다"고 하면 안 됩니다.',
+    '- 상태창(statusUI)·onTurn·setup·meta·편성표(party)·달력(calendar)과 아래 기능 지도의 시스템 기능은 패치로 못 다룹니다. 그쪽 수정이 필요하면 `"note"`에 어느 탭에서 무엇을 고칠지 적으세요. 단 onTurn(매 턴 정산)의 전문은 아래 다이제스트에 있으니 읽고 답하세요 — 거기 있는 공식을 "없다"고 하면 안 됩니다.',
     '- 새 변수·파생에는 `group`을 붙이세요 — 아래 변수 표의 그룹 중 가장 가까운 것, 없으면 새 이름. update는 기존 `group`을 자동으로 유지합니다.',
     '- 새 변수를 AI(보조 모델)가 서사에 따라 움직여야 하면 `allow`에도 같이 추가하세요.',
     '  단 **판정값·이벤트 플래그·날짜류 카운터·숨긴 정답은 allow에 넣지 마세요** — 시스템이 굴리는 값입니다.',
     '- 한 인물의 변수 여러 개(호감·기분·위치…)가 같은 mentions 낱말을 공유하는 것은 **정상 설계**입니다',
     '  (그 인물 장면에서 함께 열림). 경고를 지우려고 낱말을 억지로 나누지 마세요.',
+    '',
+    ...featureMapLines(schema),
+    '',
+    ...PATCH_FEATURE_RULES,
+    '',
+    '## 필드 사전 — 섹션마다 쓸 수 있는 키 (여기 없는 이름은 엔진이 무시하고 가져오기가 경고합니다)',
+    ...fieldDictLines(),
     '',
     '## 낱말 게이트 — `allow`의 `mentions`, 변수를 등장한 턴에만 열기',
     ...SCHEMA_ALLOW_RULES,
@@ -4407,6 +5020,8 @@ function buildPatchExportPrompt(schema, opts = {}) {
     '## 수식 언어',
     ...SCHEMA_EXPR_RULES.map((s) => '- ' + s),
     '',
+    // 나온 기능의 규격은 뒤쪽에 — 대화마다 달라지는 몫이라 앞부분 캐시를 안 깨게
+    ...featureRuleLines(opts.talk ?? opts.request ?? ''),
     opts.chat
       // 대화형(v1.9.0) — 패치는 바꾸는 턴의 코드펜스 안에서만 "하나만"이다
       ? '## 대화 규약이 우선 — 패치 JSON은 작업본을 바꾸는 턴의 답 끝에 **코드펜스 하나**로만. 그 앞은 사람에게 하는 말이고, 논의만인 턴에는 붙이지 마세요.'
@@ -4431,10 +5046,16 @@ function schemaIsBlank(s) {
     // 에셋 팩 (v0.64) — 변수 0개여도 팩이 있으면 빈 봇이 아니다. 여기서 빠뜨리면
     // 에셋 전용 봇이 "아직 스키마가 없습니다" 취급을 받아 기능 카드도 패치 경로도 안 열린다.
     + n(s.assets && s.assets.packs)
-    + n(s.setup && s.setup.presets) === 0;
+    + n(s.setup && s.setup.presets)
+    // 변수 없이 도는 절 (v1.15.1) — 시나리오·게시판·비밀만 있는 봇도 빈 봇이 아니다. validate.activeSections와 같은 목록을
+    // 여기 다시 적는 건 테스트 하니스가 이 함수를 잘라 쓰기 때문(금지 #8) — 절이 늘면 둘 다 고친다.
+    + [s.board, s.messenger, s.shop, s.questBoard, s.map, s.calendar, s.schedule, s.party, s.checkpoint, s.liveChoices, s.time, s.suggest, s.sheets]
+      .filter((o) => o && typeof o === 'object' && !Array.isArray(o)).length
+    + n(s.shops) + n(s.scenario && s.scenario.acts) + n(s.secrets) + n(s.fronts) + n(s.liveChoices) === 0;
 }
 
-const BOT_CTX_CAP = 20 * 1024; // 바이트 — 로어북이 수십 KB인 봇 방어
+const BOT_CTX_WARN = 20 * 1024; // 바이트 — 이 위면 ⚠ (v1.16.1: 자르지 않고 고르게 한다)
+const BOT_CTX_CAP = 64 * 1024;  // 바이트 — 최후 상한. 로어북이 수십 KB인 봇 방어 (전엔 20KB에서 앞에서부터 잘랐다 — 로어북 순서가 제각각이라 뭐가 잘리는지 알 수 없었다)
 
 function byteLen(s) { return new TextEncoder().encode(String(s)).length; }
 
@@ -4473,6 +5094,19 @@ function assembleBotContext(ctx, cap = BOT_CTX_CAP) {
   return { text, bytes: byteLen(text), truncated };
 }
 
+/** 로어북 항목 열쇠 — 이름이 있으면 이름(리수에서 순서를 바꿔도 유지), 없으면 자리 번호 */
+function loreKey(l, i) { const n = String(l?.name || '').trim(); return n || `#${i}`; }
+/**
+ * 📚 보낼 것 고르기 (v1.16.1) — pick = { desc: bool, off: Set<key> }. 유저 제안: "로어북 위치는 봇마다 제각각이라 앞에서부터
+ * 잘라 보내는 것보다 사용자가 정해서 보내는 게 낫다". 설명·로어북 항목마다 체크하고, 선택은 캐릭터별 uiPrefs(ctx)에 남는다.
+ * 세 창구(✨ 창작·💬 대화·🧑‍🎨 봇 제작)와 규격서 복사가 같은 선택을 쓴다. pick이 없으면 그대로.
+ */
+function filterBotCtx(ctx, pick) {
+  if (!ctx || !pick) return ctx;
+  const off = pick.off instanceof Set ? pick.off : new Set(Array.isArray(pick.off) ? pick.off : []);
+  return { ...ctx, desc: pick.desc === false ? '' : ctx.desc, lore: (ctx.lore || []).filter((l, i) => !off.has(loreKey(l, i))) };
+}
+
 /** 위층 생성 프롬프트 — 스키마가 비어 있으면 통짜 생성, 있으면 부분 패치. 유저는 구분을 몰라도 된다 */
 function buildAiRequestPrompt(schema, request, botCtxText) {
   return schemaIsBlank(schema)
@@ -4493,16 +5127,17 @@ function chatRules(blank) {
   return [
     '## 대화 규약 — 이 대화에서 답하는 방식 (아래 출력 형식보다 우선)',
     '- 당신은 SimCore 시뮬레이션 스키마 설계 어시스턴트입니다. 사용자와 **대화하며** 작업본을 함께 설계합니다.',
-    '- 답은 먼저 **사람에게 하는 말**(설명·이유·되묻기)입니다. 심코어의 구조·동작 질문에는 아래 규격을 근거로 답하세요.',
+    '- 답은 먼저 **사람에게 하는 말**(설명·이유·되묻기)입니다. 심코어의 구조·동작 질문에는 아래 규격을 근거로 답하세요. **어떤 기능이 있는지는 아래 "심코어 기능 지도"가 정답입니다.**',
+    // v1.16.0 — 대화는 상담(OOC)만. 반영은 [🗂 정리해서 반영]이 대화 전체를 받아 따로 정리한다 (노벨 스튜디오의 OOC·설정 정리).
+    '- **이 대화에서는 JSON을 붙이지 않습니다.** 작업본에 넣는 일은 사용자가 [🗂 정리해서 반영]을 누를 때 따로 요청됩니다 — 그때 대화 전체가 패치로 정리됩니다.',
     blank
-      ? '- 작업본이 아직 비어 있습니다. 무엇을 만들지 합의되면 답 끝에 규격에 맞는 **스키마 JSON 코드펜스(```json … ```) 하나**를 붙입니다. 논의·질문만이면 붙이지 마세요.'
-      : '- 작업본을 **바꿔야 할 때만** 답 끝에 **패치 JSON 코드펜스(```json … ```) 하나**를 붙입니다. 논의·질문·설명만이면 붙이지 마세요.',
-    '- 바꾸기 전에 확인이 필요하면 먼저 묻고, 그 턴에는 JSON을 붙이지 마세요. 사용자가 "해줘·반영해·넣어줘"라고 하면 붙입니다.',
-    '- JSON을 붙일 때는 **무엇을 왜 바꾸는지** 사람 말로 짧게 요약한 뒤 코드펜스를 둡니다. 코드펜스 뒤에는 아무 말도 쓰지 않습니다.',
+      ? '- 작업본이 아직 비어 있습니다. 무엇을 만들지(변수·규칙·상태창과 쓸 시스템 기능의 큰 그림)를 대화로 정하세요. 정해진 것을 항목으로 요약해 두면 정리 때 그대로 반영됩니다.'
+      : '- 사용자가 "해줘·반영해·넣어줘"라고 하면, 무엇을 어떻게 바꿀지 **항목별로 짧게 정리**한 뒤 "[🗂 정리해서 반영]을 누르면 작업본에 넣을 수 있어요"라고 알려 주세요. 합의가 덜 됐으면 먼저 물으세요.',
+    '- 답은 짧고 구체적으로 — 변수 id·조건식·수치는 실제 규격 어휘로 적어야 정리 때 그대로 옮겨집니다.',
     '- 이력의 "[적용됨 …]"은 사용자가 그 JSON을 작업본에 넣었다는 뜻, "[적용되지 않음]"은 버렸다는 뜻입니다. '
       + (blank ? '' : '아래 "이미 있는 항목"이 지금의 작업본이니 그것을 기준으로 답하세요.'),
     ...(blank ? [] : ['- 🔒 보호 항목(아래 다이제스트 맨 위 목록)은 손대지 말고 참조만 하세요. 사용자가 그걸 고쳐 달라고 하면 먼저 "잠겨 있으니 편집기에서 🔒를 풀어 달라"고 말하고 JSON은 붙이지 마세요.',
-      '- 상태창(statusUI)·onTurn·setup·meta·편성표·달력은 패치로 못 다룹니다 — 그쪽은 세부 편집기의 어느 탭에서 어떻게 고치는지 말로 안내하세요.',
+      '- 상태창(statusUI)·onTurn·setup·meta와 기능 지도의 시스템 기능은 패치로 못 다룹니다 — 그쪽은 세부 편집기의 어느 탭에서 어떻게 고치는지 말로 안내하세요. **그 기능 자체는 [🗂 정리해서 반영]으로 안 들어갑니다** — 위 문구 대신 그 탭의 AI 창구에 적을 내용을 정리해 주고, 🗂 버튼은 준비물(지갑·목록 변수 등)이 있을 때 그 준비물에 대해서만 말하세요.',
       '- 그때 쓰는 세부 편집기 지도 (자리를 정확히 대세요, "옵션 메뉴" 같은 뭉뚱그림 금지): [상태창] 탭 → "상태창 기본 설정"에 상태창 제목 · 구성 방식(그룹/HTML 직접) · 기본 테마 · 상태창 출력 위치(최상단/최하단) · **이번 턴 변화**(접어 두기/항상 펼치기/표시하지 않기 — 매 턴 상태창 아래에 붙는 변화 로그) · 그룹 표시 방식(쌓기/탭/접기/팝업) · 중요 변화 강조, 그 아래가 그룹·항목 편집. '
       + '매 턴 자동 규칙(onTurn)은 [규칙·이벤트] 탭 첫 절, 시작 프리셋·첫 장면 설정(setup)은 [새 시작] 탭, 봇 이름(meta)은 [상태창] 탭의 제목 칸, 편성표는 [편성표] 탭, 달력은 [달력] 탭, 비밀(밝혀지기 전엔 모델이 몰라야 하는 것 — 단계·여는 조건·존재 알림)은 [비밀] 탭.']),
     '',
@@ -4554,11 +5189,11 @@ function notesLines(schema) {
 }
 
 /** 대화 시스템 프롬프트 — 📌 작업 지침 + 규약 + 기존 규격서(통짜/패치, 대화용 꼬리) + 작업 내역 꼬리. 매 턴 새로 조립한다 */
-function buildChatSystemPrompt(schema, botCtxText, workLog = null) {
+function buildChatSystemPrompt(schema, botCtxText, workLog = null, talk = '') {
   const blank = schemaIsBlank(schema);
   const spec = blank
     ? buildSchemaSpecPrompt('business', true, { request: '(대화 이력과 마지막 메시지에 있습니다 — 위 대화 규약을 보세요)', botCtx: botCtxText, chat: true })
-    : buildPatchExportPrompt(schema, { request: '(대화 이력과 마지막 메시지에 있습니다 — 위 대화 규약을 보세요)', botCtx: botCtxText, chat: true, notes: false });
+    : buildPatchExportPrompt(schema, { request: '(대화 이력과 마지막 메시지에 있습니다 — 위 대화 규약을 보세요)', botCtx: botCtxText, chat: true, notes: false, talk });
   return notesLines(schema).join('\n') + (notesLines(schema).length ? '\n' : '') + chatRules(blank).join('\n') + '\n' + spec + workLogPromptText(workLog);
 }
 
@@ -4590,6 +5225,11 @@ function chatHistoryMessages(msgs, opts = {}) {
   return out;
 }
 
+/** 나온 기능의 규격을 고르는 재료 (v1.21.0) — 이번 전송에 실제로 실리는 이력만 본다 */
+function chatTalkText(msgs) {
+  return chatHistoryMessages(msgs).map((m) => m.content).join('\n');
+}
+
 /** 추론 블록 떼기 (v1.9.2) — 직결 호출은 리수의 후처리를 안 거쳐 제미니의 <Thoughts>…</Thoughts>가 본문에 그대로 온다
  *  (실기 제보). 말풍선·이력에서 뗀다. 닫힘 없는 여는 태그 하나만 있으면 그대로 둔다(본문을 통째 먹지 않게). */
 const THOUGHT_TAG_RE = /<(thoughts?|thinking|think|reasoning)>[\s\S]*?<\/\1>\s*/gi;
@@ -4619,6 +5259,123 @@ function splitChatResponse(raw) {
 /** 이번 전송 토큰 추정 (±30%) — 시스템 + 이력 + 이번 메시지 */
 function chatTurnEstimate(system, messages) {
   return estTokens(system) + (messages || []).reduce((a, m) => a + estTokens(m.content), 0);
+}
+
+// ── 🗂 정리해서 반영 (v1.16.0) — 대화는 상담, 반영은 버튼 ─────────────────────
+// 노벨 스튜디오를 직접 써 본 유저: "OOC로 대화하기도 편하고, 설정 정리 버튼으로 설정집을 만드는 것 자체가 쓰기 좋더라".
+// 옮긴 것: 말풍선에는 JSON이 없다. [🗂 정리해서 반영]이 대화 전체(+입력창의 추가 요청)를 받아 패치로 정리하고,
+// 항목마다 체크·이유·칸별 비교가 있는 제안 상자로 낸다. 어시스턴트가 규약을 어기고 JSON을 붙이면 버리지 않고 같은 상자로.
+const EXTRACT_TRANSCRIPT_BYTES = 48 * 1024;
+const CHAT_PERSIST_MSGS = 80, CHAT_PERSIST_SHELF = 12, CHAT_PERSIST_BYTES = 400 * 1024;
+const chatUid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const chatName = (title, msgs) => (title && String(title).trim()) || clipText((msgs || []).find((m) => m.role === 'user')?.text || '', 30) || '새 채팅';
+
+/** 대화 → 정리 요청에 실을 기록. 적용됨/안 됨 표식은 남기고(이미 들어간 것을 또 내지 않게) JSON 원문은 뺀다. 뒤에서부터 bytes 안 */
+function chatTranscript(msgs, bytes = EXTRACT_TRANSCRIPT_BYTES) {
+  const lines = [];
+  let used = 0;
+  for (let i = (msgs || []).length - 1; i >= 0; i--) {
+    const m = msgs[i];
+    let body = String(m.text || '').trim();
+    if (!body) continue;
+    if (m.role === 'ai' && m.applied) body += `\n[이 수정안은 작업본에 적용됨 — ${m.applied}]`;
+    else if (m.role === 'ai' && m.json && !m.pending) body += '\n[이 수정안은 적용되지 않음]';
+    const line = `${m.role === 'ai' ? '어시스턴트' : '제작자'}: ${body}`;
+    const b = byteLen(line);
+    if (lines.length && used + b > bytes) break;
+    lines.unshift(line); used += b;
+  }
+  return lines.join('\n\n');
+}
+
+function extractRules(blank) {
+  return [
+    '## 정리 규약 — 이번 답은 대화가 아니라 정리입니다',
+    '- 아래 <대화>는 제작자와 어시스턴트가 작업본을 두고 나눈 상담입니다. 거기서 **반영하기로 합의된 것**을 전부 골라 '
+      + (blank ? '규격에 맞는 **스키마 JSON 하나**' : '**패치 JSON 하나**') + '로 정리하세요.',
+    '- 합의되지 않은 아이디어·검토만 한 것·"나중에"라고 한 것은 넣지 마세요. 이미 "[적용됨]" 표식이 붙은 것은 다시 내지 마세요.',
+    '- 대화에 없는 내용을 지어내지 마세요. 애매하면 넣지 말고 note에 적으세요.',
+    ...(blank ? [] : [
+      '- 항목마다 왜 넣는지 한 줄 — 최상위 `"reasons": { "섹션:id": "이유" }` (섹션은 vars/derived/checks/events/randomEvents/directives/actions/allow).',
+      '- 패치로 못 다루는 것(상태창·onTurn·setup·meta와 기능 지도의 시스템 기능)은 JSON에 넣지 마세요 — `shop` 같은 키를 쓰면 패치 전체가 거부됩니다. 그 기능의 준비물(지갑·목록 변수 등)만 패치에 넣고, 나머지는 note에 "어느 탭에서 어떻게"로 적으세요.',
+    ]),
+    '- 반영할 것이 없으면 add/update/remove 없이 `{"note": "이유"}` 하나만.',
+    '- 출력은 **JSON 하나**(코드펜스 가능)이고 그 앞뒤에 다른 말을 쓰지 마세요. 최상위 `"note"`에 반영 안 한 것·확인할 것을 적으세요.',
+    '',
+  ];
+}
+
+/** 정리 요청 — 시스템(📌 지침 + 정리 규약 + 규격서 + 작업 내역)과 메시지 하나(<대화> + 추가 요청) */
+function buildExtractRequest(schema, msgs, instruction, botCtxText, workLog = null) {
+  const blank = schemaIsBlank(schema);
+  const extra = String(instruction || '').trim();
+  const request = '아래 <대화>에서 작업본에 반영하기로 합의된 것 전부' + (extra ? ` — 특히: ${extra}` : '');
+  const spec = blank
+    ? buildSchemaSpecPrompt('business', true, { request, botCtx: botCtxText })
+    : buildPatchExportPrompt(schema, { request, botCtx: botCtxText, notes: false, talk: `${chatTranscript(msgs)}\n${extra}` });
+  const system = notesLines(schema).join('\n') + (notesLines(schema).length ? '\n' : '') + extractRules(blank).join('\n') + '\n' + spec + workLogPromptText(workLog);
+  const user = ['<대화>', chatTranscript(msgs) || '(대화 없음)', '</대화>', '',
+    extra ? `제작자의 추가 요청: ${extra}` : null,
+    blank ? '위 대화에서 정한 대로 스키마 JSON 하나를 출력하세요.' : '위 대화에서 반영하기로 한 것을 패치 JSON 하나로 출력하세요 (reasons·note 포함).']
+    .filter((l) => l != null).join('\n');
+  return { system, messages: [{ role: 'user', content: user }] };
+}
+
+/** 정리 응답의 JSON에서 reasons·note를 떼어 패치 본문만 남긴다 (parsePatch는 모르는 최상위 키를 거부한다) */
+function splitProposal(jsonText) {
+  let obj;
+  try { obj = JSON.parse(String(jsonText)); } catch (e) { return { ok: false, error: `JSON 문법 오류 — ${e.message}` }; }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ok: false, error: 'JSON 객체가 아님' };
+  const reasons = {};
+  if (obj.reasons && typeof obj.reasons === 'object' && !Array.isArray(obj.reasons)) {
+    for (const [k, v] of Object.entries(obj.reasons)) if (typeof v === 'string' && v.trim()) reasons[String(k).trim()] = clipText(v, 200);
+  }
+  const note = typeof obj.note === 'string' ? clipText(obj.note, 600) : '';
+  const body = { ...obj }; delete body.reasons; delete body.note;
+  const empty = !Object.keys(body).filter((k) => k !== 'patchVersion').length;
+  return { ok: true, reasons, note, body: empty ? null : body };
+}
+
+/** 제안 상자의 체크대로 패치를 자른다 — picks['add:vars:hp'] === false 면 뺀다. remove는 체크한 것만(기본 해제) */
+function pickPatch(patch, picks) {
+  const p2 = JSON.parse(JSON.stringify(patch));
+  for (const op of ['add', 'update']) {
+    for (const [sec, list] of Object.entries(p2[op] || {})) {
+      p2[op][sec] = list.filter((e) => picks[`${op}:${sec}:${e.id}`] !== false);
+      if (!p2[op][sec].length) delete p2[op][sec];
+    }
+  }
+  for (const [sec, ids] of Object.entries(p2.remove || {})) {
+    p2.remove[sec] = ids.filter((id) => picks[`remove:${sec}:${id}`] === true);
+    if (!p2.remove[sec].length) delete p2.remove[sec];
+  }
+  return p2;
+}
+
+/** 수정 항목의 칸별 변화 — [{ key, before, after }] (planPatch의 update op: previous = 기존, entry = 병합 결과) */
+function entryDiffLines(before, after) {
+  const keys = [...new Set([...Object.keys(before || {}), ...Object.keys(after || {})])].filter((k) => k !== 'id');
+  const J = (v) => JSON.stringify(v);
+  return keys.filter((k) => J(before?.[k]) !== J(after?.[k])).map((k) => ({ key: k, before: before?.[k], after: after?.[k] }));
+}
+
+/** 저장소에서 온 대화를 믿지 않는다 — 모양·상한. JSON 원문·대기 표식은 안 남긴다(편집기를 닫으면 계획 상자도 없다) */
+function sanitizeChatMsgs(list, max = CHAT_PERSIST_MSGS) {
+  if (!Array.isArray(list)) return [];
+  return list.filter((m) => m && typeof m === 'object' && (m.role === 'user' || m.role === 'ai') && typeof m.text === 'string' && m.text)
+    .slice(-max).map((m) => ({ role: m.role, text: m.text.slice(0, 20000), ts: Number(m.ts) || 0,
+      ...(typeof m.applied === 'string' && m.applied ? { applied: clipText(m.applied, 200) } : {}),
+      ...(m.kind === 'extract' ? { kind: 'extract' } : {}) }));
+}
+function sanitizeChats(raw) {
+  const o = raw && typeof raw === 'object' ? raw : {};
+  const cur = o.current && typeof o.current === 'object' ? o.current : {};
+  const current = { id: typeof cur.id === 'string' ? cur.id : '', title: clipText(cur.title, 60), msgs: sanitizeChatMsgs(cur.msgs) };
+  let shelf = (Array.isArray(o.shelf) ? o.shelf : []).filter((c) => c && typeof c === 'object')
+    .map((c) => ({ id: typeof c.id === 'string' && c.id ? c.id : chatUid(), title: clipText(c.title, 60), msgs: sanitizeChatMsgs(c.msgs), at: Number(c.at) || 0 }))
+    .filter((c) => c.msgs.length).slice(0, CHAT_PERSIST_SHELF);
+  while (shelf.length && byteLen(JSON.stringify({ current, shelf })) > CHAT_PERSIST_BYTES) shelf.pop();
+  return { current, shelf };
 }
 
 // ── 탭 단위로 AI에게 맡기기 ──────────────────────────────────
@@ -4850,6 +5607,11 @@ function varReferenceIndex(schema) {
     add(f.set, where, what); add(f.list, where, what);
     ex(f.expr, where, what); ex(f.expire, where, what);
     if (f.gauge !== undefined) ex(String(f.gauge), where, what); // 사건 게이지 개입 (v1.14.0)
+    if (f.sample !== undefined) {   // 추첨 (v1.18.0) — sample은 풀 id일 수 있어 변수일 때만
+      if ((schema.vars || []).some((v) => v && v.id === f.sample)) add(f.sample, where, what);
+      add(f.into, where, what); add(f.leader, where, what); add(f.exclude, where, what);
+      if (typeof f.n === 'string') ex(f.n, where, what);
+    }
   });
   const evBlock = (e, where, what) => {
     ex(e.when, where, what); fx(e.effects, where, what);
@@ -4871,7 +5633,7 @@ function varReferenceIndex(schema) {
     ex(c.roll, '판정', c.label ?? c.id); ex(c.mod, '판정', c.label ?? c.id); ex(c.vs, '판정', c.label ?? c.id);
     (Array.isArray(c.grades) ? c.grades : []).forEach((g) => fx(g.effects, '판정', c.label ?? c.id));
   });
-  (schema.updater?.allow || []).forEach((a) => add(a?.id, 'AI 계약표', 'allow'));
+  (schema.updater?.allow || []).forEach((a) => { add(a?.id, 'AI 계약표', 'allow'); ex(a?.when, 'AI 계약표 조건 잠금', a?.id); });
   tpl(schema.promptState?.template, 'AI 상태요약', 'template');
   (schema.statusUI?.groups || []).forEach((g) => (g.items || []).forEach((it) => {
     if (!it || typeof it !== 'object') return;
@@ -4920,6 +5682,15 @@ function varReferenceIndex(schema) {
     for (const k of ['accept', 'cancel']) for (const e of (Array.isArray(schema.questBoard[k]) ? schema.questBoard[k] : [])) add(e?.set, '의뢰판', `${k} 효과`);
     ex(schema.questBoard.when, '의뢰판', 'when');
   }
+  if (schema.map && typeof schema.map === 'object') { // 지도 (v1.23.0)
+    add(schema.map.locVar, '지도', '현재 위치'); add(schema.map.seenVar, '지도', '발자취'); add(schema.map.listVar, '지도', '찾아낸 곳');
+    for (const id of (Array.isArray(schema.map.moreLists) ? schema.map.moreLists : [])) add(id, '지도', '함께 읽는 목록');
+    // 더한 장(sheets, v1.26.0)의 것도 같이 걷는다
+    for (const S of [schema.map, ...(Array.isArray(schema.map.sheets) ? schema.map.sheets : [])]) {
+      if (!S || typeof S !== 'object') continue;
+      for (const k of ['zones', 'places', 'exits']) for (const e of (Array.isArray(S[k]) ? S[k] : [])) if (typeof e?.known === 'string') ex(e.known, '지도', `${e.name ?? e.label ?? '?'} 공개 조건`);
+    }
+  }
   for (const L of (Array.isArray(schema.liveChoices) ? schema.liveChoices : schema.liveChoices ? [schema.liveChoices] : [])) { // 보조 갈림길 (v1.8.0, 여러 벌 v1.13.0)
     if (!L || typeof L !== 'object') continue;
     ex(L.when, '보조 갈림길', 'when');
@@ -4939,15 +5710,16 @@ function varReferenceIndex(schema) {
 
 /** 다른 탭이 실제로 참조 중인 변수 id — 변수 탭에서 지우면 그쪽이 깨진다 */
 function idsUsedElsewhere(schema) {
-  const rest = JSON.stringify({
-    rules: schema.rules, directives: schema.directives, actions: schema.actions,
-    updater: schema.updater, promptState: schema.promptState,
-    statusUI: schema.statusUI, setup: schema.setup,
-  });
+  // 전 구간 (v1.14.14 — 점검 영역 5 보류) — 전엔 rules·directives·actions·updater·promptState·statusUI·setup만 봐서 판정·무대 뒤·비밀·
+  // 보조 갈림길·편성표·상점·시나리오·되감기·파생의 참조가 "아무 데도 안 쓰임"으로 나와 정리 계획 없이 바로 지워졌다.
+  // 변수·파생의 정의 자체(id·label·desc)는 뺀다 — 파생은 계산식만 남긴다.
+  const { vars, derived, meta, ...rest } = schema || {};
+  rest.derived = (Array.isArray(derived) ? derived : []).map((d) => ({ expr: d?.expr }));
+  const text = JSON.stringify(rest);
   const out = [];
-  for (const v of [...(schema.vars || []), ...(schema.derived || [])]) {
+  for (const v of [...(vars || []), ...(derived || [])]) {
     if (!v || !EDITOR_ID_RE.test(v.id || '')) continue; // id가 성하지 않으면 정규식을 만들지 않는다
-    if (new RegExp(`\\b${v.id}\\b`).test(rest)) out.push(v.id);
+    if (new RegExp(`\\b${v.id}\\b`).test(text)) out.push(v.id);
   }
   return out;
 }
@@ -5006,12 +5778,17 @@ function planVarPurge(schema0, rootIds) {
   // 판정은 굴림식이 무너지면 통째로 못 쓴다 — 그 판정을 가리키던 곳도 뒤에서 정리한다
   const deadChecks = new Set();
   for (const c of (schema.checks || [])) {
-    if (exprHits(c.roll, doomed) || exprHits(c.mod, doomed) || exprHits(c.vs, doomed)) deadChecks.add(c.id);
+    if (exprHits(c.roll, doomed) || exprHits(c.mod, doomed) || exprHits(c.vs, doomed)
+      || (c.fight && typeof c.fight === 'object' && exprHits(String(c.fight.gauge ?? ''), doomed))) deadChecks.add(c.id); // 교전 게이지 식도 (v1.14.14)
   }
 
   const dropEffects = (arr, where) => (arr || []).filter((f) => {
-    const hit = doomed.has(f.set) || doomed.has(f.list) || exprHits(f.expr, doomed) || exprHits(f.expire, doomed);
-    if (hit) note(where, `효과 한 줄 (${f.set ?? f.list})`);
+    if (!f || typeof f !== 'object') return true;
+    const hit = doomed.has(f.set) || doomed.has(f.list) || exprHits(f.expr, doomed) || exprHits(f.expire, doomed)
+      || (f.front !== undefined && typeof f.add === 'string' && exprHits(f.add, doomed))   // 무대 뒤 개입 { front, add: 식 } (v1.14.14)
+      || (f.gauge !== undefined && exprHits(String(f.gauge), doomed))                       // 사건 게이지 개입 { gauge: 식 }
+      || (f.sample !== undefined && (doomed.has(f.sample) || doomed.has(f.into) || doomed.has(f.leader) || doomed.has(f.exclude) || (typeof f.n === 'string' && exprHits(f.n, doomed))));   // 추첨 (v1.18.0)
+    if (hit) note(where, `효과 한 줄 (${f.set ?? f.list ?? (f.front !== undefined ? '무대 뒤 ' + f.front : f.gauge !== undefined ? '게이지' : f.sample !== undefined ? '추첨 → ' + f.into : '?')})`);
     return !hit;
   });
 
@@ -5024,6 +5801,10 @@ function planVarPurge(schema0, rootIds) {
     const before = schema.updater.allow.length;
     schema.updater.allow = schema.updater.allow.filter((a) => !doomed.has(a.id));
     if (schema.updater.allow.length !== before) note('AI 설정', `허용 변수 ${before - schema.updater.allow.length}개`);
+    // 조건 잠금이 지울 값을 보면 잠금만 푼다 (v1.14.3) — 항목째 지우면 변수가 영영 안 움직인다
+    for (const a of schema.updater.allow) {
+      if (exprHits(a.when, doomed)) { delete a.when; note('AI 설정', `'${a.id}' 조건 잠금 해제 — 지울 값을 봄`); }
+    }
   }
   if (schema.setup?.ai?.vars) {
     const before = schema.setup.ai.vars.length;
@@ -5048,6 +5829,7 @@ function planVarPurge(schema0, rootIds) {
       e.choices = e.choices.filter((c) => {
         if (exprHits(c.when, doomed)) { note(where, `'${e.id}'의 선택지 '${c.label}'`); return false; }
         c.effects = dropEffects(c.effects, `${where} '${e.id}' 선택지`);
+        if (deadChecks.has(c.check)) { delete c.check; note(where, `'${e.id}' 선택지 '${c.label}'의 판정 연결`); } // (v1.14.14)
         return true;
       });
       if (!e.choices.length) delete e.choices;
@@ -5080,6 +5862,14 @@ function planVarPurge(schema0, rootIds) {
       g.effects = dropEffects(g.effects, `판정 '${c.id}' 등급`);
       return true;
     });
+    // 전투 안무 (v1.14.14) — 반격 판정 연결·승리 효과·패배 조건·상대 글 자리표시자
+    if (c.fight && typeof c.fight === 'object') {
+      const f = c.fight;
+      if (deadChecks.has(f.reply)) { delete f.reply; note('판정', `'${c.label ?? c.id}' 교전의 반격 판정 연결`); }
+      if (f.win && Array.isArray(f.win.effects)) f.win.effects = dropEffects(f.win.effects, `판정 '${c.id}' 교전 승리`);
+      if (f.lose && exprHits(f.lose.when, doomed)) { delete f.lose; note('판정', `'${c.label ?? c.id}' 교전의 패배 조건 — 지울 값을 봄`); }
+      if (typeof f.foe === 'string') { const fo = stripPlaceholders(f.foe, doomed); if (fo.hit) { f.foe = fo.text; note('판정', `'${c.label ?? c.id}' 교전 상대 글의 자리표시자`); } }
+    }
     return true;
   });
 
@@ -5092,6 +5882,7 @@ function planVarPurge(schema0, rootIds) {
         if (doomed.has(it.var)) return false;
         if (exprHits(it.showWhen, doomed)) { delete it.showWhen; note('상태창', `'${it.var}' 항목의 표시 조건`); }
         if (it.bar && exprHits(String(it.bar.max), doomed)) { delete it.bar; note('상태창', `'${it.var}' 항목의 게이지 최대값`); }
+        if (exprHits(it.color, doomed)) { delete it.color; note('상태창', `'${it.var}' 항목의 색 식`); } // (v1.14.14)
         return true;
       });
       if (g.items.length !== before) note('상태창', `'${g.label || '이름 없는 그룹'}'에서 항목 ${before - g.items.length}개`);
@@ -5118,21 +5909,161 @@ function planVarPurge(schema0, rootIds) {
     if (r.hit) { schema.promptState.template = r.text; note('AI 설정', '상태 요약의 자리표시자 (값이 안 남는 줄은 줄째)'); }
   }
 
+  // 7) 신설 섹션 (v1.14.14 — 점검 영역 5 보류): 게이지·무대 뒤·비밀·보조 갈림길·되감기·시나리오·편성표·상점·게시판·메신저·의뢰판·달력·에셋.
+  // 전엔 여기 참조가 남아 '새 오류'로 거부되고 유저가 손으로 고쳐야 했다. 지울 수 있는 것은 지우고(조건·식·효과 한 줄·자리표시자),
+  // 지우면 뜻이 바뀌는 '정체성' 참조(시나리오 해금·지갑·목록 변수·포인트)는 막는다(blockers) — 먼저 바꿔 달라고.
+  const blockers = [];
+  const block = (where, what) => blockers.push(`${where}: ${what} — 지우기 전에 먼저 바꿔 주세요`);
+  const dropWhen = (obj, key, where, what) => { if (obj && typeof obj === 'object' && exprHits(obj[key], doomed)) { delete obj[key]; note(where, what); } };
+  const stripTpl = (obj, key, where, what, dropEmpty = false) => {
+    if (!obj || typeof obj !== 'object' || typeof obj[key] !== 'string') return;
+    const r = stripPlaceholders(obj[key], doomed, dropEmpty);
+    if (r.hit) { obj[key] = r.text; note(where, what); }
+  };
+  if (rules.randomEvents && typeof rules.randomEvents === 'object') {
+    const re = rules.randomEvents;
+    if (typeof re.chancePerTurn === 'string' && exprHits(re.chancePerTurn, doomed)) { re.chancePerTurn = 0; note('규칙 · 랜덤 이벤트', '발동 확률식이 지울 값을 봄 — 0으로'); }
+    if (re.gauge && typeof re.gauge === 'object') for (const k of ['perDay', 'perTurn']) {
+      if (typeof re.gauge[k] === 'string' && exprHits(re.gauge[k], doomed)) { delete re.gauge[k]; note('규칙 · 랜덤 이벤트', `게이지 ${k} 속도식이 지울 값을 봄 — 빼냄`); }
+    }
+  }
+  stripTpl(schema.promptState, 'eventPriority', 'AI 설정', '이벤트 우선순위 글의 자리표시자');
+  stripTpl(schema.promptState, 'checkGuide', 'AI 설정', '판정 안내 글의 자리표시자');
+  for (const a of (Array.isArray(schema.scenario?.acts) ? schema.scenario.acts : [])) {
+    if (!a || typeof a !== 'object') continue;
+    const tag = `'${a.id ?? '막'}' 막`;
+    if (exprHits(a.unlock, doomed)) block('시나리오', `${tag}의 해금 조건(unlock)이 지울 값을 봄`);
+    if (Array.isArray(a.onEnter)) a.onEnter = dropEffects(a.onEnter, `시나리오 ${tag} 진입 효과`);
+    stripTpl(a, 'direct', '시나리오', `${tag} 연출 지시의 자리표시자`, true);
+    stripTpl(a, 'secret', '시나리오', `${tag} 숨은 글의 자리표시자`, true);
+  }
+  if (schema.checkpoint && typeof schema.checkpoint === 'object') {
+    const C = schema.checkpoint;
+    if (Array.isArray(C.keep)) { const b4 = C.keep.length; C.keep = C.keep.filter((id) => !doomed.has(id)); if (C.keep.length !== b4) note('되감기', `유지 목록(keep)에서 ${b4 - C.keep.length}개`); }
+    stripTpl(C, 'notify', '되감기', '안내문의 자리표시자');
+  }
+  for (const f of (Array.isArray(schema.fronts) ? schema.fronts : [])) {
+    if (!f || typeof f !== 'object') continue;
+    const tag = `'${f.label ?? f.id}'`;
+    dropWhen(f, 'when', '무대 뒤', `${tag}의 흐르는 조건 — 늘 흐르게`);
+    if (typeof f.rate === 'string' && exprHits(f.rate, doomed)) { delete f.rate; note('무대 뒤', `${tag}의 속도식 — 빼냄(시계가 멈춤)`); }
+    for (const st of (Array.isArray(f.stages) ? f.stages : [])) {
+      if (!st || typeof st !== 'object') continue;
+      for (const k of ['hint', 'backstage', 'surface']) stripTpl(st, k, '무대 뒤', `${tag} 문턱 ${st.at ?? ''} ${k}의 자리표시자`);
+      if (Array.isArray(st.effects)) st.effects = dropEffects(st.effects, `무대 뒤 ${tag} 문턱 ${st.at ?? ''}`);
+    }
+  }
+  for (const sc of (Array.isArray(schema.secrets) ? schema.secrets : [])) {
+    if (!sc || typeof sc !== 'object' || !Array.isArray(sc.tiers)) continue;
+    const tag = `'${sc.label ?? sc.id}'`;
+    sc.tiers = sc.tiers.filter((t, j) => {
+      if (!t || typeof t !== 'object') return true;
+      if (exprHits(t.when, doomed)) {
+        if (j === 0) { delete t.when; note('비밀', `${tag} 1단계 조건 — 처음부터 열림으로`); }
+        else { note('비밀', `${tag} ${j + 1}단계 통째로 — 조건이 지울 값을 봄`); return false; }
+      }
+      stripTpl(t, 'text', '비밀', `${tag} ${j + 1}단계 글의 자리표시자`);
+      return true;
+    });
+  }
+  for (const Lc of (Array.isArray(schema.liveChoices) ? schema.liveChoices : schema.liveChoices ? [schema.liveChoices] : [])) {
+    if (!Lc || typeof Lc !== 'object') continue;
+    const tag = `'${Lc.label ?? Lc.id ?? '보조 갈림길'}'`;
+    dropWhen(Lc, 'when', '보조 갈림길', `${tag}의 조건`);
+    if (typeof Lc.chance === 'string' && exprHits(Lc.chance, doomed)) { delete Lc.chance; note('보조 갈림길', `${tag}의 확률식 — 빼냄`); }
+    for (const t of (Array.isArray(Lc.tags) ? Lc.tags : [])) {
+      if (!t || typeof t !== 'object') continue;
+      if (Array.isArray(t.effects)) t.effects = dropEffects(t.effects, `보조 갈림길 ${tag} 태그 '${t.id}'`);
+      if (deadChecks.has(t.check)) { delete t.check; note('보조 갈림길', `${tag} 태그 '${t.id}'의 판정 연결`); }
+    }
+  }
+  if (schema.party && typeof schema.party === 'object') {
+    const pt = schema.party;
+    const tabs = Array.isArray(pt.tabs) && pt.tabs.length ? pt.tabs : [pt];
+    for (const t of tabs) {
+      if (!t || typeof t !== 'object') continue;
+      const tag = t === pt ? '편성표' : `'${t.label ?? '탭'}' 탭`;
+      for (const [k, nm] of [['roster', '보유 목록'], ['points', '포인트']]) if (doomed.has(t[k])) block('편성표', `${tag}의 ${nm} 변수 '${t[k]}'`);
+      dropWhen(t, 'when', '편성표', `${tag}의 표시 조건`);
+      if (Array.isArray(t.slots)) { const b4 = t.slots.length; t.slots = t.slots.filter((sl) => !doomed.has(sl?.var)); if (t.slots.length !== b4) note('편성표', `${tag} 슬롯 ${b4 - t.slots.length}개`); }
+      if (Array.isArray(t.items)) {
+        const b4 = t.items.length; t.items = t.items.filter((it) => !doomed.has(it?.var)); if (t.items.length !== b4) note('편성표', `${tag} 업그레이드 ${b4 - t.items.length}개`);
+        for (const it of t.items) {
+          if (!it || typeof it !== 'object') continue;
+          if (typeof it.cost === 'string' && exprHits(it.cost, doomed)) { delete it.cost; note('편성표', `${tag} '${it.var}'의 비용식 — 빼냄`); }
+          dropWhen(it, 'requires', '편성표', `${tag} '${it.var}'의 요구 조건`);
+          dropWhen(it, 'when', '편성표', `${tag} '${it.var}'의 표시 조건`);
+        }
+      }
+      stripTpl(t, 'template', '편성표', `${tag} 템플릿의 자리표시자`);
+    }
+    if (tabs[0] !== pt) for (const [k, nm] of [['roster', '보유 목록'], ['points', '포인트']]) if (doomed.has(pt[k])) block('편성표', `${nm} 변수 '${pt[k]}'`);
+  }
+  const shopList = [...(schema.shop && typeof schema.shop === 'object' ? [[schema.shop, '상점']] : []),
+    ...(Array.isArray(schema.shops) ? schema.shops.map((x) => [x, `상점(${x?.id ?? '?'})`]) : [])];
+  for (const [sh, tag] of shopList) {
+    if (!sh || typeof sh !== 'object') continue;
+    for (const [k, nm] of [['currency', '지갑'], ['buyTo', '구매 목록'], ['sellFrom', '매입 목록']]) if (doomed.has(sh[k])) block(tag, `${nm} 변수 '${sh[k]}'`);
+    const sx = Array.isArray(sh.exchange) ? sh.exchange : sh.exchange ? [sh.exchange] : [];
+    if (sx.some((e) => doomed.has(e?.var))) {
+      const kept = sx.filter((e) => !doomed.has(e?.var));
+      if (!kept.length) delete sh.exchange; else sh.exchange = Array.isArray(sh.exchange) ? kept : kept[0];
+      note(tag, '환전 지갑');
+    }
+    dropWhen(sh, 'when', tag, '여는 조건');
+    if (typeof sh.priceMul === 'string' && exprHits(sh.priceMul, doomed)) { delete sh.priceMul; note(tag, '시세식 — 빼냄'); }
+    else if (sh.priceMul && typeof sh.priceMul === 'object') {
+      for (const k of Object.keys(sh.priceMul)) if (exprHits(sh.priceMul[k], doomed)) { delete sh.priceMul[k]; note(tag, `시세식 '${k}' — 빼냄`); }
+      if (!Object.keys(sh.priceMul).length) delete sh.priceMul;
+    }
+  }
+  dropWhen(schema.board, 'when', '게시판', '여는 조건');
+  if (schema.messenger && typeof schema.messenger === 'object') {
+    dropWhen(schema.messenger, 'when', '메신저', '여는 조건');
+    for (const [k, nm] of [['contactsVar', '연락처 목록'], ['notesVar', '인물 변화 목록']]) if (doomed.has(schema.messenger[k])) block('메신저', `${nm} 변수 '${schema.messenger[k]}'`);
+  }
+  if (schema.questBoard && typeof schema.questBoard === 'object') {
+    const Q = schema.questBoard;
+    if (doomed.has(Q.listVar)) block('의뢰판', `수락 목록 변수 '${Q.listVar}'`);
+    for (const k of ['accept', 'cancel']) if (Array.isArray(Q[k])) Q[k] = dropEffects(Q[k], `의뢰판 ${k}`);
+    dropWhen(Q, 'when', '의뢰판', '여는 조건');
+  }
+  if (schema.map && typeof schema.map === 'object') { // 지도 (v1.23.0) — 연결 변수는 정체성(막는다), 공개 조건은 빼낸다(가 봐야 보임으로)
+    const M = schema.map;
+    for (const [k, nm] of [['locVar', '현재 위치 변수'], ['seenVar', '발자취 목록'], ['listVar', '찾아낸 곳 목록']]) if (doomed.has(M[k])) block('지도', `${nm} '${M[k]}'`);
+    if (Array.isArray(M.moreLists) && M.moreLists.some((id) => doomed.has(id))) {
+      const gone = M.moreLists.filter((id) => doomed.has(id));
+      M.moreLists = M.moreLists.filter((id) => !doomed.has(id));
+      if (!M.moreLists.length) delete M.moreLists;
+      note('지도', `함께 읽는 목록 '${gone.join("', '")}' — 빼냄`);
+    }
+    for (const S of [M, ...(Array.isArray(M.sheets) ? M.sheets : [])]) {   // 더한 장(v1.26.0)도
+      if (!S || typeof S !== 'object') continue;
+      for (const k of ['zones', 'places', 'exits']) for (const e of (Array.isArray(S[k]) ? S[k] : [])) dropWhen(e, 'known', '지도', `'${e?.name ?? e?.label ?? '?'}'의 공개 조건 — 빼냄`);
+    }
+  }
+  if (schema.calendar && typeof schema.calendar === 'object' && doomed.has(schema.calendar.list)) block('달력', `일정 목록 변수 '${schema.calendar.list}'`);
+  for (const pk of (Array.isArray(schema.assets?.packs) ? schema.assets.packs : [])) dropWhen(pk, 'when', '에셋', `팩 '${pk?.id ?? ''}'의 여는 조건`);
+
+  // 새 오류만 (v1.14.9) — 작성 중인 다른 항목의 오류가 아무 데도 안 쓰는 변수 삭제까지 막았다
+  const before = new Set(validateSchema(schema0).errors.map((e) => e.path + '|' + e.msg));
   const v = validateSchema(schema);
-  return { schema, notes, doomed: [...doomed], errors: v.errors.map((e) => `${e.path}: ${e.msg}`) };
+  return { schema, notes, doomed: [...doomed], blockers, errors: [...blockers, ...v.errors.filter((e) => !before.has(e.path + '|' + e.msg)).map((e) => `${e.path}: ${e.msg}`)] };
 }
 
 /** AI에게 "이 변수들만 써라"고 넘기는 계약표 — 탭 분할의 핵심 이득 */
 function varContractTable(schema) {
-  const rows = ['| id | 이름 | 타입 | 범위 / 선택지 | 시작값 |', '|---|---|---|---|---|'];
+  // 범위 칸에 필드 이름을 같이 적는다 (v1.14.3) — 제보: 어시스턴트가 text 최대 글자를 고치랬더니 `maxLen` 같은 이름을 지어내
+  // 효과 없는 패치를 냈다. 값만 보이고 키 이름이 프롬프트 어디에도 없어서다. 비어 있던 text 기본 200자도 적는다.
+  const rows = ['| id | 이름 | 타입 | 범위 / 선택지 (필드: 숫자 `min`·`max` / `enum` / text `maxLength` / list `maxItems`·`itemMaxLength`) | 시작값 |', '|---|---|---|---|---|'];
   for (const v of (schema.vars || [])) {
     let range = '';
     if (v.type === 'enum') range = (v.enum || []).join(' / ');
     else if (v.type === 'int' || v.type === 'float') {
       range = v.min != null && v.max != null ? `${v.min} ~ ${v.max}`
         : v.min != null ? `${v.min} 이상` : v.max != null ? `${v.max} 이하` : '제한 없음';
-    } else if (v.type === 'list') range = `최대 ${v.maxItems ?? 20}개`;
-    else if (v.type === 'text') range = v.maxLength ? `${v.maxLength}자 이내` : '';
+    } else if (v.type === 'list') range = `최대 ${v.maxItems ?? 20}개 · 항목 ${v.itemMaxLength ?? 40}자`;
+    else if (v.type === 'text') range = v.maxLength ? `${v.maxLength}자 이내` : '200자 이내 (기본 — `maxLength`로 변경)';
     rows.push(`| \`${v.id}\` | ${v.label ?? v.id} | ${v.type} | ${range} | ${JSON.stringify(v.init)} |`);
   }
   const out = [rows.join('\n')];
@@ -5195,7 +6126,7 @@ const TAB_SLICES = {
   commands: { keys: ['vars'], merge: 'cmd', label: '명령' },
   actions: { keys: ['actions'], label: '액션' },
   checks: { keys: ['checks'], label: '판정' },
-  rules: { keys: ['rules', 'directives'], label: '규칙·이벤트' },
+  rules: { keys: ['rules', 'directives', 'liveChoices'], label: '규칙·이벤트' }, // liveChoices도 왕복 (v1.14.9 — 요청서는 다룬다고 말하면서 가져오기가 버렸다)
   // 새 시작 탭은 setup을 통째로 갈아끼우면 AI 최초설정(setup.ai)의 지침·가이드까지 날아간다.
   // sub를 주면 그 키 하나만 바꾸고 나머지 setup은 그대로 둔다.
   presets: { keys: ['setup'], sub: 'presets', label: '시작 프리셋' },
@@ -5208,7 +6139,7 @@ const TAB_SLICES = {
   status: { keys: ['statusUI'], sub: 'groups', subOpt: ['layout', 'position'], label: '상태창' },
   // 달력(v0.63.1) — calendar 객체 통째 교체. css는 제작자 손값이라 원문 보존을 요청서가
   // 못박는다. 일정 목록 변수·만료 규칙은 vars/rules 절 몫 — 📅 카드가 순차로 나눠 맡긴다.
-  calendar: { keys: ['calendar'], label: '달력' },
+  calendar: { keys: ['calendar', 'schedule'], label: '달력' },   // 📅 주간 일정(v1.28.0)도 이 탭의 카드
   // 보드(v0.95) — board 객체 통째 교체. css·guide는 제작자 손값이라 원문 보존.
   board: { keys: ['board'], label: '보드' },
   // 상점(v0.96) — shop 객체 통째 교체. 같은 원문 보존 규약.
@@ -5217,11 +6148,15 @@ const TAB_SLICES = {
   msgr: { keys: ['messenger'], label: '메신저' },
   // 의뢰판(v1.7.9) — questBoard 객체 통째 교체. css·guide 원문 보존 규약.
   quest: { keys: ['questBoard'], label: '의뢰판' },
+  // 지도(v1.23.0) — map 객체 통째 교체. 좌표·css·desc는 제작자 손값이라 원문 보존.
+  map: { keys: ['map'], label: '지도' },
   // 시나리오(v0.91) — scenario 객체 통째 교체. 막의 선형 사슬이라 부분 교체가 오히려
   // 어긋난다 (unlock이 앞막의 흔적을 읽는 구조 — 한 막만 갈면 사슬이 끊긴다).
   scenario: { keys: ['scenario'], label: '시나리오' },
   // 비밀(v1.10.0) — secrets 배열 통째 교체. 단계는 누적 사다리라 부분 교체가 어긋난다 (시나리오와 같은 이유).
   secrets: { keys: ['secrets'], label: '비밀' },
+  // 동적 시트(v1.27.0) — sheets 객체 통째. 탭별 JSON 왕복·번들 조각이 키 단위로 그대로 싣는다
+  sheets: { keys: ['sheets'], label: '시트' },
   // 무대 뒤(v1.12.0) — fronts 배열 통째 교체. 문턱은 오름차순 사다리라 부분 교체가 어긋난다 (비밀과 같은 이유).
   fronts: { keys: ['fronts'], label: '무대 뒤' },
   // 시간(v1.0 #7) — time 객체 통째 교체. 일반 패치는 계속 금지 (예약 이름·달력 전환 위험)
@@ -5243,6 +6178,7 @@ const TAB_WANT_PH = {
   calendar: '예: 마을 축제는 매년 10월 15일, 정산일은 매달 1일, 약속 목록 연결',
   board: '예: 헌터 익명 커뮤니티 — 게이트 소식과 소문, 반말 밈 말투, 게이트 안에선 갱신 정지',
   msgr: '예: 단말기 문자 — 연락처는 동료 명부와 연동, 게이트 안에선 통신 두절',
+  map: '예: 교토 전도 — 권력·유흥·영험·거리 분류, 못 가 본 곳은 안개, 가장자리에 교토 밖 이정표',
   quest: '예: 길드 의뢰판 — 등급은 F~A, 보수는 등급별 밴드, 취소하면 평판 -3, 던전 안에선 안 보임',
   shop: '예: 코인으로 사는 시스템 상점 — 포션·스킬북·장비, 등급은 일반/레어/유니크만',
   scenario: '예: 흑막이 문파를 잠식하는 5막 — 처음엔 옅게, 조각 2개 모이면 전개로',
@@ -5283,12 +6219,18 @@ function tabItemCounts(schema, tabKey) {
   else if (tabKey === 'shop') { if (schema.shop) out.push(['shop', 1]); if (schema.shops) out.push(['shops', schema.shops.length]); }
   else if (tabKey === 'msgr') { if (schema.messenger) out.push(['messenger', 1]); }
   else if (tabKey === 'quest') { if (schema.questBoard) out.push(['questBoard', 1]); }
+  else if (tabKey === 'map') { push('map.places', schema.map?.places); push('map.zones', schema.map?.zones); push('map.exits', schema.map?.exits); push('map.sheets', schema.map?.sheets); }
   else if (tabKey === 'time') { if (schema.time) out.push(['time', 1]); }
   else if (tabKey === 'scenario') push('scenario.acts', schema.scenario?.acts);
   else if (tabKey === 'secrets') {
     push('secrets', schema.secrets);
     // 비밀 수만으로는 부족하다 — AI가 비밀은 남기고 단계만 솎아내면 전모가 사라진다
     out.push(['단계(전체)', (schema.secrets || []).reduce((n, s) => n + ((s && s.tiers) || []).length, 0)]);
+  }
+  else if (tabKey === 'sheets') {
+    const sh = schema.sheets && typeof schema.sheets === 'object' ? schema.sheets : null;
+    out.push(['시트별 설정', sh && Array.isArray(sh.items) ? sh.items.length : 0]);
+    out.push(['기본 틀 칸', sh && Array.isArray(sh.slots) ? sh.slots.length : 5]);
   }
   else if (tabKey === 'fronts') {
     push('fronts', schema.fronts);
@@ -5325,14 +6267,15 @@ const FEATURE_RECIPES = [
   },
   {
     id: 'shop', icon: '🛒', label: '상점',
-    desc: '돈을 쓰는 구매 액션 묶음 — 못 살 땐 버튼이 잠김',
+    desc: '진열·결제·매입·환전을 시스템이 처리하는 상점 패널 — 가격 밴드 밖 진열은 거부',
     needs: (s) => {
       if (!(s.vars || []).some((v) => v.type === 'int' || v.type === 'float')) return '돈으로 쓸 숫자 변수가 필요합니다';
       if (!(s.vars || []).some((v) => v.type === 'list')) return '소지품으로 쓸 목록 변수가 필요합니다';
       return null;
     },
-    steps: [{ tab: 'actions', want: '돈을 소모해 물건을 사는 상점 액션을 몇 개 만들어 주세요. '
-      + '살 돈이 모자라면 버튼이 잠기게 조건을 걸고, 산 물건은 소지품 목록에 들어가게 해 주세요.' }],
+    // v0.63 카드는 "구매 액션 묶음"을 시켰고 자체 상점(v0.96)이 생긴 뒤에도 그대로였다 — 제보 "자체 상점이 있어도 어떻게든 액션 버튼으로"의 한 뿌리 (v1.21.0)
+    steps: [{ tab: 'shop', want: '지금 있는 숫자 변수를 지갑(currency)으로, 목록 변수를 구매품 목록(buyTo)으로 쓰는 시스템 상점을 만들어 주세요. '
+      + '이 세계에 맞는 등급 어휘와 등급별 가격 밴드, 카테고리, 무엇을 파는 곳인지 적은 guide까지 넣어 주세요.' }],
   },
   {
     id: 'quest_board', icon: '📜', label: '의뢰판',
@@ -5459,6 +6402,8 @@ function tabItemIds(schema, tabKey) {
     if (schema.calendar?.list) out.push(`일정 목록 ${schema.calendar.list}`);
   } else if (tabKey === 'secrets') {
     (schema.secrets || []).forEach((s, i) => out.push(`비밀 ${s?.label || s?.about || s?.id || `#${i + 1}`}`));
+  } else if (tabKey === 'sheets') {
+    ((schema.sheets && schema.sheets.items) || []).forEach((it, i) => out.push(`시트 ${it?.id || `#${i + 1}`}`));
   } else if (tabKey === 'fronts') {
     (schema.fronts || []).forEach((f, i) => out.push(`진영 ${f?.label || f?.about || f?.id || `#${i + 1}`}`));
   } else if (tabKey === 'scenario') {
@@ -5467,6 +6412,10 @@ function tabItemIds(schema, tabKey) {
     add('이벤트', schema.rules?.events);
     add('랜덤', schema.rules?.randomEvents?.table);
     add('지시문', schema.directives);
+    // 매 턴 정산 줄도 신원으로 (v1.14.9 — 전엔 AI가 onTurn 세 줄을 빼먹어도 확인 없이 사라졌다). 대상 변수가 이름이다
+    add('정산', (schema.rules?.onTurn || []).map((r) => ({ id: r && (r.set ?? r.list) })));
+    const lcs = Array.isArray(schema.liveChoices) ? schema.liveChoices : schema.liveChoices ? [schema.liveChoices] : [];
+    add('보조 갈림길', lcs.map((L, i) => ({ id: L?.id ?? L?.label ?? `#${i + 1}` })));
   }
   return out;
 }
@@ -5884,6 +6833,28 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '  "guide": "길드 접수대에 붙는 의뢰 — 토벌·채집·호위·심부름. 보수는 위험과 품에 비례." } }',
       '```',
       '');
+  } else if (tabKey === 'map') {
+    const ones = (schema.vars || []).filter((v) => v.type === 'enum' || v.type === 'text');
+    const listsM = (schema.vars || []).filter((v) => v.type === 'list');
+    body.push('## 지도 규격', ...SCHEMA_MAP_RULES, '',
+      '## 이미 있는 변수 — locVar는 값 하나짜리(enum/text), seenVar·listVar는 list 중에서만',
+      ones.length ? ones.map((v) => `- \`${v.id}\` ${v.label ?? ''} (${v.type})${Array.isArray(v.enum) ? ' — 선택지: ' + v.enum.slice(0, 30).join(', ') : ''}`).join('\n') : '(위치 변수 없음 — [변수] 탭에서 위치 enum을 먼저 만드세요)',
+      listsM.length ? listsM.map((v) => `- \`${v.id}\` ${v.label ?? ''} (list, maxItems ${v.maxItems ?? 20})`).join('\n') : '(list 변수 없음 — 발자취를 쓰려면 [변수] 탭에서 list를 먼저)',
+      '',
+      '## ⚠ 좌표·css·desc가 이미 있으면 원문 그대로 옮겨 담으세요',
+      '봇 제작자가 손으로 맞춘 값입니다. 고치라는 요청이 없는 한 옮기지도, 지어내지도 마세요. 새 장소는 겹치지 않게 (서로 6 이상 떨어지게) 놓으세요.',
+      '',
+      '## 이런 모양으로 주세요',
+      '⚠ 아래 예시는 **다른 봇의 변수 이름**입니다. 형태만 보고, 이름은 반드시 위 목록의 것으로 바꿔 쓰세요.',
+      '```json',
+      '{ "map": { "label": "교토 전도", "icon": "🗺️", "ratio": 1, "locVar": "location", "seenVar": "visited", "fog": true,',
+      '  "categories": [{ "label": "권력", "color": "#b3392f" }, { "label": "유흥", "color": "#7a3fa0" }],',
+      '  "zones": [{ "label": "가모가와 동안", "x": 62, "y": 10, "w": 30, "h": 70, "desc": "강 건너 사찰과 유곽" }],',
+      '  "places": [{ "name": "어소", "sub": "御所", "cat": "권력", "x": 44, "y": 18, "known": true, "desc": "천황의 거처" },',
+      '    { "name": "기온", "cat": "유흥", "x": 74, "y": 46, "known": "has(rumors, \\"기온\\")", "rumor": "밤새 등불이 꺼지지 않는다는 거리", "desc": "…" }],',
+      '  "exits": [{ "label": "에도", "dir": "e" }, { "label": "오사카", "dir": "sw" }] } }',
+      '```',
+      '');
   } else if (tabKey === 'time') {
     body.push('## 시간 체계 규격', ...SCHEMA_TIME_RULES, '',
       '## time 섹션 필드',
@@ -6178,14 +7149,22 @@ function changeVarType(v, newType) {
 // ── 에셋 팩: 실물 이름에서 슬롯 구조 감지 (🎨 층) ────────────
 // "Hiromi_angry_apron" 무리에서 구분자·칸 수·칸별 어휘를 읽어 팩 초안을 만든다.
 // 감지는 초안일 뿐 — format(출력 방언)은 봇의 표시 정규식에 맞게 사람이 확정한다.
+// 확장자 떼기·번호 떼기는 코어 assets(stripImgExt·variantOf) — 런타임 실존 대조와 같은 규약이다.
 // 알려진 이미지 확장자만 뗀다 — 일반 꼬리 규칙(\.[a-z0-9]+$)은 'Nakano_Miku.default'의
 // .default까지 확장자로 착각해 진짜 이름을 깎는다 (v0.83.2 실사고. party matchAssetName과 같은 목록)
-const IMG_EXT_RE = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
 
 function detectSlotsFromNames(names) {
   // 확장자는 떼고 본다 (v1.4.1) — 리수 버전따라 이름에 .webp가 붙어 와서 감지 어휘를
   // 오염시키고("Smile.webp") '.'가 구분자로 오인되던 실사고 (유저 제보: "이상하게 짤림")
-  const clean = [...new Set((names || []).map((n) => String(n).trim().replace(IMG_EXT_RE, '')).filter(Boolean))];
+  // 끝 번호도 뗀다 (v1.27.2) — 'azki.nude.determined.2'의 2는 칸이 아니라 같은 감정 그림의 몇 번째 장이다.
+  // 칸으로 두면 AI가 번호까지 골라 없는 번호를 부른다. 번호 없는 이름으로 부르면 리수가 그 번호들 중에서 고른다.
+  let numbered = 0;
+  const clean = [...new Set((names || []).map((n) => {
+    const s = stripImgExt(String(n).trim());
+    const v = s ? variantOf(s) : null;
+    if (v) { numbered++; return v.base; }
+    return s;
+  }).filter(Boolean))];
   if (clean.length < 2) return null;
   let sep = null, sepRows = [];
   for (const s of ['_', '-', '.', ' ']) {
@@ -6202,7 +7181,7 @@ function detectSlotsFromNames(names) {
     const values = [...new Set(rows.map((r) => r[c]).filter((v) => v != null))];
     cols.push({ values, optional: c >= minCols });
   }
-  return { sep, cols, covered: rows.length, total: clean.length };
+  return { sep, cols, covered: rows.length, total: clean.length, numbered };
 }
 
 // 감지 결과 → 팩 초안. 칸 이름은 관례 추정(0=인물, 1=감정)이고 사람이 고친다.
@@ -6429,6 +7408,92 @@ function gaugeEffectRow(ef, gripEl, rerender, cls = 'sce-row') {
     gripEl);
 }
 
+// 추첨 줄 (v1.18.0) { sample, into, n, leader?, exclude?, stable?, append? } — 후보 풀(또는 목록)에서 N개를 중복 없이 목록 변수에.
+// 커뮤니티 피드백: "거주지 N명 로스터를 처음 만들 때 가챠풀에 같은 이름을 수백 번" — 목록 변수가 있는 봇이면 추가 버튼(풀이 없어도 목록→목록은 된다)
+const poolsOf = (schema) => (Array.isArray(schema.pools) ? schema.pools : []).filter((p) => p && typeof p.id === 'string' && p.id);
+const STABLE_OPTS = [['', '난수: 전역 따름'], ['true', '고정 — 리롤해도 같은 명단'], ['false', '리롤마다 새로']];
+function sampleEffectRow(schema, ef, gripEl, rerender, cls = 'sce-row') {
+  const listVars = schema.vars.filter((v) => v.type === 'list');
+  const srcOpts = [...poolsOf(schema).map((p) => [p.id, `🎲 풀: ${p.label || p.id}`]), ...listVars.map((v) => [v.id, `📜 목록: ${v.label ?? v.id} (${v.id})`])];
+  const listOpts = listVars.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]);
+  const leadOpts = [['', '(대표 없음)'], ...schema.vars.filter((v) => v.type === 'text' || v.type === 'enum').map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])];
+  const wrap = h('div', { class: `${cls} sce-effect-sample`, title: '후보 풀에서 N개를 중복 없이 뽑아 목록 변수에 넣는다 — 이름은 풀에 있는 것만, 난수는 엔진' });
+  wrap.appendChild(h('span', {}, '🎲'));
+  wrap.appendChild(pair('어디서', bindSelect(ef.sample, srcOpts.length ? srcOpts : [['', '(풀·목록 없음)']], (v) => { ef.sample = v; rerender(); }), '후보 풀([변수] 탭 🎲 후보 풀) 또는 목록 변수'));
+  wrap.appendChild(pair('몇 개', bindInput(ef.n ?? '', (x) => { const t = x.trim(); ef.n = /^\d+$/.test(t) ? Number(t) : t; rerender(); }, { cls: 'sce-w-s', ph: '4' }), '숫자 또는 식 (예: 4, count(residents) - 1)'));
+  wrap.appendChild(pair('어디로', bindSelect(ef.into, listOpts.length ? listOpts : [['', '(목록 변수 없음)']], (v) => { ef.into = v; rerender(); }), '뽑힌 이름이 들어갈 목록 변수 — 덧붙임이 아니면 통째로 새 명단'));
+  wrap.appendChild(pair('대표', bindSelect(ef.leader ?? '', leadOpts, (v) => { if (v) ef.leader = v; else delete ef.leader; rerender(); }), '첫 당첨 이름을 넣을 text/enum 변수 — 리더·첫 대상'));
+  wrap.appendChild(pair('빼고', bindSelect(ef.exclude ?? '', [['', '(없음)'], ...listOpts], (v) => { if (v) ef.exclude = v; else delete ef.exclude; rerender(); }), '이 목록에 있는 이름은 안 뽑는다'));
+  wrap.appendChild(pair('난수', bindSelect(ef.stable === true ? 'true' : ef.stable === false ? 'false' : '', STABLE_OPTS, (v) => { if (v === 'true') ef.stable = true; else if (v === 'false') ef.stable = false; else delete ef.stable; rerender(); }), '로스터처럼 한 번 정해지면 그대로면 고정, 가챠처럼 다시 뽑고 싶으면 리롤마다 새로. 비우면 [규칙·이벤트] 리롤 안정 설정을 따른다'));
+  wrap.appendChild(bindCheck(!!ef.append, (x) => { if (x) ef.append = true; else delete ef.append; rerender(); }, '덧붙임 (있는 이름은 안 뽑고 뒤에)'));
+  wrap.appendChild(gripEl);
+  return wrap;
+}
+
+// 🎲 후보 풀 편집 (v1.18.0) — [변수] 탭 맨 아래. 후보 줄 = "이름 | 가중치 | 그룹"(가중치·그룹 생략 가능), 그룹 줄 = "그룹 | 같이 뽑힐 배수 | 최대 인원"
+let poolsFoldOpen = false;
+const poolItemLine = (it) => {
+  if (typeof it === 'string') return it;
+  const name = String(it?.name ?? ''); const w = it?.weight != null ? String(it.weight) : ''; const g = it?.group ? String(it.group) : '';
+  if (g) return `${name} | ${w || '1'} | ${g}`;
+  return w && w !== '1' ? `${name} | ${w}` : name;
+};
+const parsePoolItems = (text) => String(text).split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+  const [name, w, g] = l.split('|').map((x) => x.trim());
+  const it = { name };
+  if (w !== undefined && w !== '' && Number.isFinite(Number(w))) it.weight = Number(w);
+  if (g) it.group = g;
+  return it;
+});
+const poolGroupLines = (groups) => Object.entries(groups && typeof groups === 'object' ? groups : {}).map(([g, c]) => `${g} | ${c?.affinity ?? ''} | ${c?.max ?? ''}`).join('\n');
+const parsePoolGroups = (text) => {
+  const out = {};
+  for (const l of String(text).split('\n').map((x) => x.trim()).filter(Boolean)) {
+    const [g, a, m] = l.split('|').map((x) => x.trim());
+    if (!g) continue;
+    const cfg = {};
+    if (a !== undefined && a !== '' && Number.isFinite(Number(a))) cfg.affinity = Number(a);
+    if (m !== undefined && m !== '' && Number.isFinite(Number(m))) cfg.max = Math.floor(Number(m));
+    out[g] = cfg;
+  }
+  return Object.keys(out).length ? out : undefined;
+};
+function poolsSection(schema, rerender) {
+  const pools = poolsOf(schema);
+  const det = h('details', { class: 'sce-fold sce-pools' });
+  det.open = poolsFoldOpen; det.addEventListener('toggle', () => { poolsFoldOpen = det.open; });
+  det.appendChild(h('summary', {}, `🎲 후보 풀 (${pools.length}) — 추첨 효과가 뽑는 이름 목록`));
+  det.appendChild(h('div', { class: 'sce-hint' },
+    '주민·학급·길드·등장인물 후보처럼 "이 중에서 N명"을 뽑을 이름 목록이에요. 규칙·이벤트·액션의 효과에 [+ 🎲 추첨]을 두면 여기서 중복 없이 뽑아 목록 변수에 넣어요 — '
+    + '이름은 풀에 있는 것만, 난수는 엔진이. 한 줄에 하나: 이름 | 가중치 | 그룹 (가중치·그룹은 생략 가능). 그룹 보정은 "그룹 | 같이 뽑힐 배수 | 최대 인원" — 1보다 큰 배수는 '
+    + '같은 그룹이 같이 뽑히기 쉽게, 작은 배수는 어렵게, 최대 인원은 상한이에요. 강제 묶음이 아니라 확률 보정이에요.'));
+  pools.forEach((p, i) => {
+    const card = h('div', { class: 'sce-pool-card' });
+    const itemsArea = h('textarea', { class: 'sce-pool-items', 'aria-label': `풀 ${p.id} 후보`, placeholder: '아린 | 2 | 경비대\n브란\n세실 | 1 | 상인' });
+    itemsArea.value = (Array.isArray(p.items) ? p.items : []).map(poolItemLine).join('\n');
+    itemsArea.onchange = () => { p.items = parsePoolItems(itemsArea.value); rerender(); };
+    const groupsArea = h('textarea', { class: 'sce-pool-groups', 'aria-label': `풀 ${p.id} 그룹`, placeholder: '경비대 | 1.5 | 2\n상인 | 0.5 |' });
+    groupsArea.value = poolGroupLines(p.groups);
+    groupsArea.onchange = () => { const g = parsePoolGroups(groupsArea.value); if (g) p.groups = g; else delete p.groups; rerender(); };
+    card.appendChild(h('div', { class: 'sce-row' },
+      pair('풀 ID', bindInput(p.id, (x) => { p.id = x.trim(); rerender(); }, { cls: 'sce-w-m', ph: 'residents_pool' }), '영문 식별자 — 효과의 "어디서"에 뜬다'),
+      pair('이름', bindInput(p.label ?? '', (x) => { if (x.trim()) p.label = x.trim(); else delete p.label; rerender(); }, { cls: 'sce-w-m', ph: '마을 주민 후보' })),
+      h('span', { class: 'sce-hint', style: 'margin:0' }, `후보 ${(Array.isArray(p.items) ? p.items : []).length}`),
+      h('button', { class: 'sce-btn sce-mini sce-danger', onclick: () => { schema.pools.splice(i, 1); if (!schema.pools.length) delete schema.pools; rerender(); } }, '✕ 풀 지우기')));
+    card.appendChild(h('div', { class: 'sce-hint' }, '후보 — 한 줄에 하나 (이름 | 가중치 | 그룹)'));
+    card.appendChild(itemsArea);
+    card.appendChild(h('div', { class: 'sce-hint' }, '그룹 보정 — 한 줄에 하나 (그룹 | 같이 뽑힐 배수 | 최대 인원). 비우면 보정 없음'));
+    card.appendChild(groupsArea);
+    det.appendChild(card);
+  });
+  det.appendChild(h('div', { class: 'sce-row' }, h('button', { class: 'sce-btn sce-add', onclick: () => {
+    if (!Array.isArray(schema.pools)) schema.pools = [];
+    let n = schema.pools.length + 1; while (schema.pools.some((x) => x && x.id === `pool${n}`)) n++;
+    schema.pools.push({ id: `pool${n}`, items: [] }); poolsFoldOpen = true; rerender();
+  } }, '+ 후보 풀 추가')));
+  return det;
+}
+
 function effectRows(schema, effects, rerender) {
   const wrap = h('div', { class: 'sce-sub' });
   const nonListVars = schema.vars.filter((v) => v.type !== 'list');
@@ -6439,6 +7504,7 @@ function effectRows(schema, effects, rerender) {
     if (ef.checkpoint !== undefined) { wrap.appendChild(checkpointEffectRow(ef, grip(effects, i, rerender), rerender)); return; }
     if (ef.front !== undefined) { wrap.appendChild(frontEffectRow(schema, ef, grip(effects, i, rerender), rerender)); return; }
     if (ef.gauge !== undefined) { wrap.appendChild(gaugeEffectRow(ef, grip(effects, i, rerender), rerender)); return; }
+    if (ef.sample !== undefined) { wrap.appendChild(sampleEffectRow(schema, ef, grip(effects, i, rerender), rerender)); return; }
     if (ef.list !== undefined) {
       wrap.appendChild(h('div', { class: 'sce-row' },
         bindSelect(ef.list, listOpts.length ? listOpts : [['', '(목록 변수 없음)']], (v) => { ef.list = v; rerender(); }),
@@ -6469,6 +7535,11 @@ function effectRows(schema, effects, rerender) {
       effects.push({ list: listVars[0].id, add: [], remove: [] });
       rerender();
     } }, '+ 아이템 효과'));
+    // 추첨 (v1.18.0) — 풀이 없어도 목록에서 목록으로 뽑을 수 있다
+    btnRow.appendChild(h('button', { class: 'sce-btn sce-add', style: 'flex:1', title: '후보 풀에서 N개를 중복 없이 목록 변수에', onclick: () => {
+      effects.push({ sample: poolsOf(schema)[0]?.id ?? listVars[0].id, into: listVars[0].id, n: 4 });
+      rerender();
+    } }, '+ 🎲 추첨'));
   }
   if (checkpointOn(schema)) {
     btnRow.appendChild(h('button', { class: 'sce-btn sce-add', style: 'flex:1', onclick: () => {
@@ -6519,7 +7590,7 @@ function runTrialTurns(schema, { preset = '', action = '', actionEvery = false, 
   const rows = [];
   let send = null, out = null;
   for (let t = 1; t <= N; t++) {
-    if (action && (t === 1 || actionEvery)) {
+    if (action && (t === 1 || actionEvery) && !st.meta?.armed?.[action]) { // 이미 무장된 hold를 또 토글하면 꺼진다 (v1.14.11)
       const tg = engine.toggleAction(schema, st, action);
       if (tg.blocked) { if (t === 1) blocked = tg.blocked; } else st = tg.state;
     }
@@ -6545,7 +7616,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // uiPrefs = { load()→Promise<obj|null>, save(obj)→Promise } — 편집 화면 취향(변수 카드 접힘 등)을 호스트가 캐릭터별로 보관.
   // 스키마가 아니라 "이 사람의 편집 화면" 상태다 — 어댑터는 pluginStorage(기기 로컬)에 둔다 (v1.9.29). // ai = { generate(prompt)→Promise<text|null|{blocked}>, getBotContext()→Promise } — 어댑터 주입
   // onRequestFloor(f): 편집기 안에서 층 이동이 필요할 때 호스트에게 부탁 — 사이드바 하이라이트까지 같이 옮기라고
-  // floor: 'top'|'json'|'assets'|'deep' — 호스트가 층을 사이드 내비로 직접 고르는 모드 (층 하나만 그림).
+  // floor: 'top'|'json'|'assets'|'deep'|'bible' — 호스트가 층을 사이드 내비로 직접 고르는 모드 (층 하나만 그림).
   // 안 주면 스택형(1층 + 2·3층 접기) — 플레이그라운드처럼 층 내비가 없는 호스트용 폴백.
   let floorView = floor ?? null;
   let schema = JSON.parse(JSON.stringify(initialSchema));
@@ -6554,6 +7625,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   let reportWarnOpen = false; // 검증 리포트의 경고 접기 상태 — rerender에도 유지
   // 변수 정리 상태 — rerender가 DOM을 새로 만들므로 탭 함수 바깥에 둔다
   let purge = null, purgeDone = null, purgeBackup = null;
+  // 지도 탭 (v1.23.0) — 찍기 대기(어느 칸에 좌표를 넣을지)·미리보기에서 고른 것·안개 걷은 모습
+  let mapPick = null, mapSel = null, mapReveal = true;
+  let mapSheet = 'main';              // 지도 탭이 고치는 장 (v1.26.0) — 'main' = 첫 장
+  const mapBgCache = new Map();       // 미리보기 배경 그림: 에셋 이름 → 주소 | null(읽는 중·없음)
   // 변수 카드의 접힘 상태는 편집 화면에만 남기고 스키마에는 기록하지 않는다.
   // v1.9.29: 예전엔 카드 **객체**를 열쇠로 한 WeakSet이라, 어시스턴트 패치·되돌리기·가져오기처럼 스키마 객체가 통째로 바뀌는
   // 순간 전부 풀렸고 편집기를 닫으면 사라졌다 (커뮤니티 제보: "변수 접고 AI 가이드 보고 돌아오면 도로 펼쳐져 있어 매번 다시 접는다").
@@ -6563,13 +7638,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   const collapsedVarGroups = new Set();   // 변수 그룹 접힘 (v1.9.14) — 이름 키, 다시 그려도 유지
   const foldListOf = (it) => (it && typeof it === 'object' && 'expr' in it ? 'derived' : 'vars');
   const foldKey = (it) => String(it?.id ?? '');
+  const botCtxPick = { desc: true, off: new Set() };   // 📚 보낼 것 고르기 (v1.16.1) — 캐릭터별 uiPrefs.ctx
   let foldSaveTimer = null;
   const saveFoldPrefs = () => {
     if (!uiPrefs?.save) return;
     clearTimeout(foldSaveTimer);
     foldSaveTimer = setTimeout(() => {
       const pack = (p) => ({ mode: p.mode, except: [...p.except] });
-      Promise.resolve(uiPrefs.save({ fold: { vars: pack(foldPrefs.vars), derived: pack(foldPrefs.derived), groups: [...collapsedVarGroups] } })).catch(() => {});
+      Promise.resolve(uiPrefs.save({ fold: { vars: pack(foldPrefs.vars), derived: pack(foldPrefs.derived), groups: [...collapsedVarGroups] },
+        ctx: { desc: botCtxPick.desc, off: [...botCtxPick.off] } })).catch(() => {});
     }, 250);
   };
   const collapsedVariableCards = {
@@ -6582,8 +7659,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   };
   if (uiPrefs?.load) {
     Promise.resolve(uiPrefs.load()).then((saved) => {
-      const f = saved?.fold;
-      if (destroyed || !f) return;
+      if (destroyed || !saved) return;
+      if (saved.ctx && typeof saved.ctx === 'object') {   // 📚 보낼 것 고르기 (v1.16.1)
+        if (saved.ctx.desc === false) botCtxPick.desc = false;
+        if (Array.isArray(saved.ctx.off)) for (const k of saved.ctx.off) botCtxPick.off.add(String(k));
+      }
+      const f = saved.fold;
+      if (!f) { rerender(); return; }
       for (const k of ['vars', 'derived']) {
         if (f[k]?.mode === 'closed' || f[k]?.mode === 'open') foldPrefs[k].mode = f[k].mode;
         if (Array.isArray(f[k]?.except)) foldPrefs[k].except = new Set(f[k].except.map(String));
@@ -6675,14 +7757,14 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }).catch(() => {});
   }
 
-  const style = h('style', {}, CSS);
+  const style = h('style', {}, CSS + mapMod.MAP_CSS); // 지도 미리보기 (v1.23.0) — 패널과 같은 기본 모양
   const root = h('div', { class: 'sce' });
   container.appendChild(style);
   container.appendChild(root);
 
   // 3층(심층 편집)의 탭들 — 진단은 1층(AI에게 맡기기 곁)으로, JSON은 2층(독립 작업대)으로 올라갔다
   const TABS = [
-    ['vars', '변수'], ['commands', '명령'], ['status', '상태창'], ['party', '편성표'], ['calendar', '달력'], ['board', '보드'], ['msgr', '메신저'], ['shop', '상점'], ['quest', '의뢰판'], ['rules', '규칙·이벤트'], ['scenario', '시나리오'], ['secrets', '비밀'], ['fronts', '무대 뒤'],
+    ['vars', '변수'], ['commands', '명령'], ['status', '상태창'], ['party', '편성표'], ['calendar', '달력'], ['board', '보드'], ['msgr', '메신저'], ['shop', '상점'], ['quest', '의뢰판'], ['map', '지도'], ['rules', '규칙·이벤트'], ['scenario', '시나리오'], ['secrets', '비밀'], ['sheets', '시트'], ['fronts', '무대 뒤'],
     ['actions', '액션'], ['checks', '판정'], ['time', '시간'], ['setup', '새 시작'], ['ai', 'AI 설정'],
   ];
 
@@ -7092,14 +8174,14 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         h('span', { class: 'sce-tag' }, `${schema.vars.length}개`),
         ...bulkControls(schema.vars, '$.vars'),
         schema.vars.length ? h('button', { class: 'sce-btn sce-mini', onclick: addVariable }, '+ 변수 추가') : null)));
-    // 에셋 전용 설치 (v0.64) — 변수 탭이 비어 있어도 되는 유일한 경우.
-    // 안 알려주면 "쓰지도 않을 변수를 하나 만들어 두는" 우회를 하게 된다.
-    const assetOnly = !schema.vars.length && (schema.assets?.packs?.length ?? 0) > 0;
+    // 변수 없이 도는 봇 (v0.64 에셋 전용 → v1.15.1 켜진 절 전부) — 켜진 절이 있으면 변수 탭은 비워 둬도 된다.
+    // 안 알려주면 "쓰지도 않을 변수를 하나 만들어 두는" 우회를 하게 된다 (그 껍데기는 상태창·보조 프롬프트에 평생 따라다닌다).
+    const sections = schema.vars.length ? [] : activeSections(schema);
     if (!schema.vars.length) wrap.appendChild(h('div', { class: 'sce-vars-empty' },
-      h('strong', {}, assetOnly ? '변수 없이 에셋만 쓰는 봇이에요' : '아직 기본 변수가 없어요'),
-      h('span', {}, assetOnly
-        ? '이 봇은 이미지 태그만 씁니다. 변수는 비워 둬도 그대로 설치되니 억지로 만들 필요 없어요.'
-        : '게임에서 기억할 값 하나를 먼저 만들어 주세요.'),
+      h('strong', {}, sections.length ? `변수 없이 ${sections.join('·')}만 쓰는 봇이에요` : '아직 변수가 없어요'),
+      h('span', {}, sections.length
+        ? '변수는 비워 둬도 그대로 설치돼요. 기억할 수치가 생기면 그때 만들면 됩니다.'
+        : '변수는 필수가 아니에요 — 기억할 값을 만들거나, 다른 탭에서 기능(시나리오·게시판·에셋 팩…)을 켜면 설치할 수 있어요.'),
       h('button', { class: 'sce-btn', onclick: addVariable }, '변수 만들기')));
 
     const variableList = h('div', { class: 'sce-variable-list sce-variable-list-root' });
@@ -7200,6 +8282,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       varCards.push(variableCard(v, `변수 ${i + 1}`, schema.vars, i,
         [identity, referenceNote(v), typeHelp, detail, preview, h('div', { class: 'sce-variable-description' }, description), aiAllowRow], issues, () => {
           if (!v.id) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
+          // 중복 id의 사본 하나는 그냥 지운다 (v1.14.9) — 정리 마법사는 id로 지워 둘 다, 참조까지 날렸다
+          if (schema.vars.filter((x) => x.id === v.id).length > 1) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
           const plan = planVarPurge(schema, [v.id]);
           if (!plan.notes.length && !plan.errors.length) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
           purge = { id: v.id, label: v.label ?? v.id, plan };
@@ -7240,11 +8324,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             { cls: 'sce-w-l', ph: '영문 ID' }), { issues: fieldIssues(path, 'id') }),
           variableField('계산식', bindInput(d.expr, (x) => { d.expr = x; rerender(); },
             { cls: 'sce-w-l', ph: 'round(population * 0.3) - military * 2' }),
-            { issues: fieldIssues(path, 'expr', 'card') }), groupField(d)), derivedNow(d), referenceNote(d)], issues,
+            { issues: fieldIssues(path, 'expr', 'card') }),
+          variableField('표시 형식', bindInput(d.format, (x) => { d.format = x || undefined; rerender(); },
+            { cls: 'sce-w-s', ph: '{v}% (비우면 숫자 그대로)' }), { issues: [] }), // 상태창이 읽는 format — 전엔 JSON으로만 (v1.14.9)
+          groupField(d)), derivedNow(d), referenceNote(d)], issues,
         () => deleteWithUndo('derived', i, `파생 변수 ${i + 1}`), variableSummary(d, true)));
     });
     groupedAppend(derivedList, schema.derived, derivedCards);
     wrap.appendChild(derivedList);
+    wrap.appendChild(poolsSection(schema, rerender));   // 🎲 후보 풀 (v1.18.0)
     return wrap;
   }
 
@@ -7254,7 +8342,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // 탭 내비 묶음 (v1.7.13 개조본 이식) — 메신저·의뢰판은 우리 쪽 탭.
   // v1.9.0: 기본 → 진행 → 세계 순. 세계 묶음은 전부 선택 모듈인데 필수 흐름(변수 → 규칙) 한가운데 앉아 있어서
   // 처음 만드는 사람이 [규칙·이벤트]를 못 보고 규칙을 변수 설명에 적었다 (실기 제보 — 얼추 돌다가 정산에서 깨짐).
-  const TAB_GROUPS = [['기본', ['vars', 'commands', 'status']], ['진행', ['rules', 'scenario', 'secrets', 'fronts', 'actions', 'checks', 'time', 'setup']], ['세계', ['party', 'calendar', 'board', 'msgr', 'shop', 'quest']], ['자동화', ['ai']]];
+  const TAB_GROUPS = [['기본', ['vars', 'commands', 'status']], ['진행', ['rules', 'scenario', 'secrets', 'sheets', 'fronts', 'actions', 'checks', 'time', 'setup']], ['세계', ['party', 'calendar', 'board', 'msgr', 'shop', 'quest', 'map']], ['자동화', ['ai']]];
   // 만드는 순서 띠 (v1.9.0) — 3층 머리에. 처음 설치 순서(1층)와 같은 모양으로 "변수 → AI 설정 → 규칙 → 상태창"
   const DEEP_FLOW = [
     ['vars', '① 변수', '추적할 값을 만들어요 — 설명(desc)에는 뜻만, 언제 어떻게 바뀌는지는 ③에'],
@@ -7270,7 +8358,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       strip.appendChild(h('button', { type: 'button', class: 'sce-deep-flow-step' + (activeTab === key ? ' on' : ''), title,
         onclick: () => { activeTab = key; render(); } }, label));
     });
-    strip.appendChild(h('span', { class: 'sce-deep-flow-note' }, '세계 묶음(편성표·달력·상점…)은 필요할 때만'));
+    strip.appendChild(h('span', { class: 'sce-deep-flow-note' }, '세계 묶음(편성표·달력·상점…)은 필요할 때만 · 변수는 필수가 아니에요'));
     return strip;
   }
   const collapsedAssetPackSettings = new WeakSet();
@@ -7290,7 +8378,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const allIds = [...schema.vars.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
                     ...schema.derived.map((d) => [d.id, `${d.label ?? d.id} (${d.id}, 자동)`]),
                     // 시간 노출 파생 — 시간 체계가 켜져 있으면 날짜·시각도 상태창 항목이 된다
-                    ...(timeConfig(schema)?.expose ?? []).map((n) => [n, `${EXPOSED_LABELS[n]} (${n}, 시간)`])];
+                    ...(timeConfig(schema)?.expose ?? []).map((n) => [n, `${EXPOSED_LABELS[n]} (${n}, 시간)`]),
+                    // 주간 일정(v1.28.0) — 오늘 요일 칸의 값
+                    ...(schema.schedule && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)
+                      ? [['today_job', '오늘 일 (today_job, 일정)']] : [])];
     const initialStatusState = engine.initState(schema);
     const statusLookup = engine.makeLookup(schema, initialStatusState.vars);
     const statusValidation = validateSchema(schema);
@@ -7467,10 +8558,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     };
     const themeKey = Object.hasOwn(themeInfo, ui.theme) ? ui.theme : 'clean';
     const layoutKey = Object.hasOwn(layoutInfo, ui.layout) ? ui.layout : 'stack';
-    const displayModeLabel = ui.mode === 'template' ? 'HTML 직접 작성' : layoutInfo[layoutKey].label;
-    const displayModeCopy = ui.mode === 'template'
-      ? '작성한 HTML 구조를 그대로 표시합니다.'
-      : layoutInfo[layoutKey].copy;
+    const displayModeLabel = ui.mode === 'off' ? '표시 안 함' : ui.mode === 'template' ? 'HTML 직접 작성' : layoutInfo[layoutKey].label;
+    const displayModeCopy = ui.mode === 'off'
+      ? '채팅에 상태창을 그리지 않아요. 변수·규칙·모델용 상태 블록은 그대로 돌아요.'
+      : ui.mode === 'template'
+        ? '작성한 HTML 구조를 그대로 표시합니다.'
+        : layoutInfo[layoutKey].copy;
     const themeSelect = bindSelect(themeKey, Object.entries(themeInfo).map(([key, info]) => [key, info.label]),
       (x) => { ui.theme = x === 'clean' ? undefined : x; rerender(); });
     const themePreview = h('div', { class: `sce-status-theme-preview sce-status-options-theme-preview is-${themeKey}` },
@@ -7493,8 +8586,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       }, { cls: 'sce-w-m', ph: '비우면 상태' }), '', 'sce-status-field-title'),
       statusField('구성 방식', bindSelect(ui.mode ?? 'auto', [
         ['auto', '그룹으로 구성 (권장)'], ['template', 'HTML 직접 작성 (고급)'],
+        ['off', '표시하지 않기 — 채팅에 상태창을 안 그려요'],
       ], (x) => { ui.mode = x; if (x === 'template' && !ui.template) ui.template = ''; rerender(); }),
-      '그룹 편집 또는 HTML 직접 작성 중 하나를 고릅니다.', 'sce-status-field-mode'),
+      ui.mode === 'off'
+        ? '상태창을 채팅에 그리지 않아요. 변수·규칙·모델용 상태 블록·액션 버튼·게임 패널은 그대로 돌고, 그룹 설정도 남아 있어 다시 켜면 그대로예요.'
+        : '그룹 편집 또는 HTML 직접 작성 중 하나를 고릅니다. 상태창이 필요 없으면 [표시하지 않기].', 'sce-status-field-mode'),
       statusField('기본 테마', themeSelect, '', 'sce-status-field-theme'), // 래퍼 없이 — 형제 칸과 같은 40px (v1.9.3)
       statusField('상태창 출력 위치', bindSelect(ui.position ?? 'bottom', [
         ['bottom', '최하단 — 답변 뒤에 표시 (기본)'],
@@ -7913,51 +9009,14 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const design = h('details', { class: 'sce-status-design' },
       h('summary', {}, '상태창 꾸미기 (선택)'));
     const designBody = h('div', { class: 'sce-status-design-body' });
-    designBody.appendChild(h('h4', {}, '디자인 레시피'));
-    const RECIPES = [
-      ['양피지 장부', `.sim-status { background:#f3ead3; border:1px solid #b09b6b; color:#4a3a26; font-family:Georgia,'Nanum Myeongjo',serif; }
-.sim-status summary { color:#6b512f; }
-.sim-group { border-bottom:1px dashed #cbb98d; padding-bottom:6px; }
-.sim-group-label { color:#8a6d45; letter-spacing:.08em; }
-.sim-label { color:#6b5638; opacity:1; }
-.sim-value { color:#9c2f21; font-weight:700; }
-.sim-badge, .sim-tag { background:#45351d; color:#f0e6cf; border:none; }
-.sim-bar { background:#ddd0ae; }
-.sim-bar-fill { background:#9c2f21; }
-.sim-action { border-color:#8a6d45; color:#6b512f; }
-.sim-log { color:#7a6a4c; }`],
-      ['한밤 유리', `.sim-status { background:rgba(20,28,48,.75); border:1px solid rgba(120,160,255,.25); border-radius:16px; backdrop-filter:blur(6px); box-shadow:0 8px 24px rgba(0,0,0,.35); }
-.sim-status summary { color:#9db8e8; }
-.sim-group { background:rgba(91,141,239,.07); border-radius:10px; padding:6px 8px; }
-.sim-badge, .sim-tag { background:rgba(91,141,239,.18); border:1px solid rgba(91,141,239,.3); }
-.sim-bar { background:rgba(91,141,239,.15); }
-.sim-bar-fill { background:linear-gradient(90deg,#5b8def,#9d6bef); }`],
-      ['로얄 골드', `.sim-status { background:#151310; border:1px solid #8a6d3b; color:#e8ddc4; }
-.sim-status summary { color:#d4af37; letter-spacing:.06em; }
-.sim-group-label { color:#d4af37; border-bottom:1px solid #3a3325; }
-.sim-value { color:#f1e3b8; }
-.sim-badge, .sim-tag { background:#2a2418; color:#d4af37; border:1px solid #8a6d3b66; }
-.sim-bar { background:#2a2418; }
-.sim-bar-fill { background:linear-gradient(90deg,#8a6d3b,#d4af37); }
-.sim-action { border-color:#8a6d3b; color:#d4af37; }`],
-      ['벚꽃', `.sim-status { background:#fff5f7; border:1px solid #f3c1cf; color:#5c4046; }
-.sim-status summary { color:#d16a8a; }
-.sim-group-label { color:#c25c7d; }
-.sim-value { color:#b03a5e; font-weight:600; }
-.sim-badge, .sim-tag { background:#fbe3ea; color:#a34565; border:1px solid #f3c1cf; }
-.sim-bar { background:#f8dde5; }
-.sim-bar-fill { background:linear-gradient(90deg,#f199b4,#d16a8a); }`],
-      ['픽셀 레트로', `.sim-status { background:#0b1020; border:2px solid #4a5aef; border-radius:0; color:#cdd6ff; font-family:'Galmuri11','DungGeunMo',monospace; }
-.sim-status summary { color:#7f8cff; }
-.sim-group-label { color:#ffd166; }
-.sim-bar { background:#1c2440; border-radius:0; height:10px; border:1px solid #4a5aef55; }
-.sim-bar-fill { border-radius:0; background:#4ade80; }
-.sim-badge, .sim-tag { border-radius:0; background:#1c2440; border:1px solid #4a5aef88; }
-.sim-action { border-radius:0; }`],
-    ];
+    // 재질 프리셋 (v1.22.0) — 옛 레시피 다섯(양피지 장부·한밤 유리·로얄 골드·벚꽃·픽셀 레트로)은 그 자체가 흔한 기본값이었다
+    // (유리 블러·파랑→보라 그라데이션). 이미 입힌 봇은 customCSS에 그대로 남는다 — 버튼만 바뀐다.
+    designBody.appendChild(h('h4', {}, '재질 프리셋'));
+    designBody.appendChild(h('div', { class: 'sce-status-note' },
+      'Hallmark 테마(MIT)에서 색과 재질을 옮겨 왔어요. 그대로 입히거나, 위 🎨 꾸미기에서 출발 재질로 골라 이 봇에 맞게 바꿔 달라고 할 수 있어요.'));
     const recipeRow = h('div', { class: 'sce-row' });
-    for (const [name, css] of RECIPES) {
-      recipeRow.appendChild(h('button', { class: 'sce-btn', onclick: () => { ui.customCSS = css; rerender(); } }, name));
+    for (const m of STATUS_MATERIALS) {
+      recipeRow.appendChild(h('button', { class: 'sce-btn', title: `${m.fit} — ${m.brief}`, onclick: () => applyMaterial(m) }, m.name));
     }
     recipeRow.appendChild(h('button', { class: 'sce-btn sce-danger', onclick: () => { ui.customCSS = undefined; rerender(); } }, 'CSS 지우기'));
     designBody.appendChild(recipeRow);
@@ -8004,6 +9063,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     [/^\$\.board\b/, '보드', false],
     [/^\$\.shops?\b/, '상점', false],
     [/^\$\.questBoard\b/, '의뢰판', false],
+    [/^\$\.map\b/, '지도', false],
     [/^\$\.time\b/, '시간', false],
     [/^\$\.scenario\b/, '시나리오', true],
     [/^\$\.secrets\b/, '비밀', true],
@@ -8040,7 +9100,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (!text) { tabAiMsg = { tabKey, text: '붙여넣은 내용이 없습니다.', warn: true }; return false; }
 
     let frag = null, why = '';
-    const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+    const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
     try { frag = JSON.parse(fenced ? fenced[1] : text); }
     catch (e) {
       why = e.message;
@@ -8079,6 +9139,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const beforeCounts = tabItemCounts(schema, tabKey);
     tabUndo = { tabKey, label: slice.label, before: JSON.parse(JSON.stringify(schema)) };
     Object.assign(schema, JSON.parse(JSON.stringify(picked)));
+    // 🔒 보호 항목 되살리기 (v1.14.9) — 탭별 ✨ 생성·🧩 기능 추가·진단 요청서가 AI 통 교체의 실제 경로인데 keep 검사가 없었다.
+    // 패치 경로와 같은 규율: 같은 id면 원본 전문으로, 지웠으면 다시 붙인다
+    const rk = patchMod.restoreKept(tabUndo.before, schema);
+    const keptTouched = rk.restored.length + rk.reverted.length;
+    if (keptTouched) schema = rk.schema;
     normalize();
     tabPending = null;
     const afterCounts = tabItemCounts(schema, tabKey);
@@ -8087,6 +9152,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     let warn = false;
     // 계획을 보고 눌렀다면 무엇을 지웠는지 결과에도 남긴다 (되돌리기 판단 재료)
     if (plan?.lost?.length) msg += ` ${plan.lost.length}개를 지웠습니다 (${plan.lost.slice(0, 6).join(', ')}${plan.lost.length > 6 ? ' 외' : ''}).`;
+    if (keptTouched) msg += ` 🔒 보호 항목 ${keptTouched}개는 원본으로 되돌렸습니다 (${[...rk.reverted, ...rk.restored].slice(0, 4).join(', ')}).`;
 
     // AI가 "고친 것만" 돌려주는 일이 잦다. 통째로 갈아끼우는 구조라 그러면 나머지가 조용히 날아간다.
     const lost = afterCounts
@@ -8285,7 +9351,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const varsMode = tabKey === 'vars';
     const commandsMode = tabKey === 'commands';
     const compactMode = varsMode || commandsMode;
-    const guidedWorldMode = tabKey === 'msgr' || tabKey === 'quest';
+    const guidedWorldMode = tabKey === 'msgr' || tabKey === 'quest' || tabKey === 'map';
     const wrap = h('div', { class: `sce-block sce-tab-ai-tools${compactMode ? ' sce-tab-ai-vars sce-tab-ai-compact' : ''}${guidedWorldMode ? ' sce-tab-ai-world' : ''}` });
     if (!compactMode && !guidedWorldMode) wrap.appendChild(h('h4', {}, `🤖 ${slice.label}만 AI에게 맡기기`));
     // 커스텀 템플릿 봇에서 이 창구는 헛돈다 — groups는 그려지지 않는다 (v1.7.4 실기 제보).
@@ -8577,6 +9643,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         if (ef.checkpoint !== undefined) { box.appendChild(checkpointEffectRow(ef, ruleGrip(effects, i), rerender, 'sce-row sce-rules-effect-row')); return; }
         if (ef.front !== undefined) { box.appendChild(frontEffectRow(schema, ef, ruleGrip(effects, i), rerender, 'sce-row sce-rules-effect-row')); return; }
         if (ef.gauge !== undefined) { box.appendChild(gaugeEffectRow(ef, ruleGrip(effects, i), rerender, 'sce-row sce-rules-effect-row')); return; }
+        if (ef.sample !== undefined) { box.appendChild(sampleEffectRow(schema, ef, ruleGrip(effects, i), rerender, 'sce-row sce-rules-effect-row')); return; }
         if (ef.list !== undefined) {
           box.appendChild(h('div', { class: 'sce-row sce-rules-effect-row is-list' },
             h('span', { class: 'sce-rules-effect-var' },
@@ -8634,6 +9701,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             rerender();
           },
         }, '+ 아이템 효과'));
+        // 추첨 (v1.18.0)
+        btnRow.appendChild(h('button', {
+          class: 'sce-btn sce-add', style: 'flex:1', title: '후보 풀에서 N개를 중복 없이 목록 변수에',
+          onclick: () => { effects.push({ sample: poolsOf(schema)[0]?.id ?? listVars[0].id, into: listVars[0].id, n: 4 }); rerender(); },
+        }, '+ 🎲 추첨'));
       }
       if (checkpointOn(schema)) {
         btnRow.appendChild(h('button', {
@@ -8857,6 +9929,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               { cls: 'sce-w-l', ph: '다음 턴에 전달할 문장 — 예: 기근이 시작되었다…' }),
             '이벤트가 일어났다는 사실을 다음 장면의 AI에게 알려줘요.',
             'is-wide'),
+          field('판정', bindSelect(ev.check ?? '',
+            [['', '(없음)'], ...(schema.checks || []).map((c) => [c.id, `${c.label || c.id} (${c.id})`])],
+            (x) => { if (x) ev.check = x; else delete ev.check; rerender(); }),
+            '발동할 때 굴려요 — [판정] 줄과 등급 효과가 이벤트 효과보다 먼저 (v1.14.9: 전엔 JSON으로만 넣을 수 있었어요)'),
           choiceEditor(ev),
         ),
       ));
@@ -9013,6 +10089,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               { cls: 'sce-w-l', ph: '산적이 상단을 습격했다…' }),
             '사건이 실제로 일어났을 때 다음 장면의 AI에게 알려줄 문장이에요.',
             'is-wide'),
+          field('판정', bindSelect(ev.check ?? '',
+            [['', '(없음)'], ...(schema.checks || []).map((c) => [c.id, `${c.label || c.id} (${c.id})`])],
+            (x) => { if (x) ev.check = x; else delete ev.check; rerender(); }),
+            '발동할 때 굴려요 — [판정] 줄과 등급 효과가 이벤트 효과보다 먼저 (v1.14.9: 전엔 JSON으로만 넣을 수 있었어요)'),
           reProbLine(ev, i),
           choiceEditor(ev),
         ),
@@ -10188,7 +11268,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('div', { class: 'sce-scenario-group-title' }, '⏪ 되감기 (체크포인트)'),
       h('div', { class: 'sce-scenario-note' },
         '회귀물·타임루프용이에요. 막의 진입 효과에 "체크포인트 저장", 게임오버 이벤트·선택지에 "체크포인트 되감기"를 넣으면 '
-        + '날짜·현재 막·변수가 저장 시점으로 돌아가요. 이벤트의 1회 기록도 되감겨 그 사건이 다시 일어나요. 턴 번호와 채팅은 그대로예요.'));
+        + '날짜·현재 막·변수가 저장 시점으로 돌아가요. 이벤트의 1회 기록도 되감겨 그 사건이 다시 일어나요. 턴 번호와 채팅은 그대로예요. '
+        + '시나리오가 없는 봇은 이벤트·액션의 효과에 저장을 두면 돼요 (막은 필요 없어요).'));
     const C = schema.checkpoint;
     if (!C || typeof C !== 'object') {
       sec.appendChild(addBtn('되감기 켜기', () => { schema.checkpoint = { keep: [] }; rerender(); }));
@@ -10246,6 +11327,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           };
           rerender();
         })));
+      wrap.appendChild(checkpointCard(field)); // 시나리오 없는 봇도 (v1.14.15 — 점검 영역 6 보류: 되감기는 이벤트·선택지만으로도 돈다)
       wrap.appendChild(aiTools());
       return wrap;
     }
@@ -10348,6 +11430,170 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   // 비밀 (v1.10.0) — 모르는 건 말할 수 없다. 규칙 #3: 엔진 기능엔 편집기 칸. 설계 docs/design-비밀.md
   // 의뢰판·메신저와 같은 번호 섹션 골격(sce-board-*)을 그대로 쓴다 — 비밀 하나 = 카드 하나, 단계는 카드 안의 사다리.
+  // ── 탭: 시트 (v1.27.0 동적 시트 — 설계 docs/design-동적-시트.md §15) ───────────────
+  // 편집기는 리수를 모른다: 찾은 시트 목록은 어댑터 훅(opts.sheetSources — 카드·채팅을 읽고 페르소나는 사본만), 상수는 validateSchema.SHEET 사본으로
+  let sheetSrcCache = null;   // 훅이 준 목록 — 다시 그릴 때마다 비우지 않는다(탭을 열 때 새로 읽는다)
+  let sheetNowCache = null;   // 이 채팅의 지금 칸 (opts.sheetNow — 실기 2026-11-29). null = 훅 없음·못 읽음 → 칸 줄을 안 그린다
+  function tabSheets() {
+    const SH = validateSchema.SHEET || {};
+    const ID_RE = SH.ID_RE || /^[^\s⟧:\n](?:[^⟧:\n]{0,22}[^\s⟧:\n])?$/;
+    const LIM = SH.LIMITS || { slotsMin: 2, slotsMax: 8, slotMaxMin: 40, slotMaxMax: 300, items: 8, everyMax: 500, minGapMax: 200 };
+    const DEF = () => (SH.DEFAULT_SLOTS || []).map((s) => ({ ...s }));
+    const wrap = h('div', { class: 'sce-board-editor sce-sheets' });
+    const field = (label, control, help = '', wide = false) => h('label',
+      { class: `sce-board-field${wide ? ' is-wide' : ''}` }, h('span', {}, label), control, help ? h('small', {}, help) : null);
+    // 번호 섹션은 2열 격자(제목 | 본문)라 자식이 딱 둘이어야 한다 — 전엔 본문 조각을 바로 넣어 제목 칸으로 흘러들고 버튼이 칸 높이만큼 늘었다 (실기 2026-11-29)
+    const section = (title, ...kids) => h('section', { class: 'sce-board-section' },
+      h('div', { class: 'sce-board-section-head' }, h('h4', {}, title)),
+      h('div', { class: 'sce-board-section-body' }, ...kids));
+    const sh = schema.sheets;
+    const on = !!sh && typeof sh === 'object' && !Array.isArray(sh);
+    wrap.appendChild(h('header', { class: 'sce-board-head' }, h('div', {},
+      h('h3', {}, '시트'),
+      h('p', {}, '카드 설명·로어북·페르소나의 시트 끝에 ⟦시트:이름⟧ 한 줄을 붙이면, 채팅마다 그 시트에 "지금 달라진 점" 칸이 붙고 정한 때에만 보조 AI가 칸을 고쳐요. '
+        + '원본은 한 글자도 안 바뀌어요 — 마크가 곧 허가예요.'))));
+    if (!on) {
+      wrap.appendChild(h('section', { class: 'sce-board-empty' },
+        h('div', { class: 'sce-board-empty-icon', 'aria-hidden': 'true' }, '🪪'),
+        h('div', {}, h('h4', {}, '시트 기능이 꺼져 있어요'),
+          h('p', {}, '켜면 마커를 단 시트가 기본 틀(관계·몸·마음·가진 것·알게 된 것)과 /시트 명령으로 돌아요. N턴마다·일단락 신호·이벤트 효과는 켠 뒤에 골라요.')),
+        h('button', { type: 'button', class: 'sce-btn', onclick: () => { schema.sheets = {}; rerender(); } }, '시트 켜기')));
+      return wrap;
+    }
+    // ① 마커 만들기
+    const markOut = h('code', { class: 'sce-sheet-marker' }, '⟦시트:이름⟧');
+    const markNote = h('small', { class: 'sce-sheet-note' }, '');
+    const copyBtn = h('button', { type: 'button', class: 'sce-btn sce-sheet-copy', disabled: 'disabled' }, '복사');
+    const nameIn = h('input', { type: 'text', class: 'sce-w-m sce-sheet-name', placeholder: '시트 이름 (예: 리비아)', maxlength: '24' });
+    nameIn.oninput = () => {
+      const v = nameIn.value;
+      const ok = ID_RE.test(v);
+      markOut.textContent = ok ? `⟦시트:${v}⟧` : '⟦시트:이름⟧';
+      copyBtn.disabled = !ok;
+      markNote.textContent = v && !ok ? '이름은 1~24자, ⟧·:·줄바꿈 없이, 앞뒤 공백 없이' : '';
+    };
+    copyBtn.onclick = async () => {
+      const ok = await bibleCopy(markOut.textContent);
+      markNote.textContent = ok ? '✓ 복사했어요 — 시트 본문 맨 끝에 붙여 넣으세요' : '복사가 막힌 환경이에요 — 위 글자를 직접 옮기세요';
+    };
+    wrap.appendChild(section('① 마커 만들기',
+      field('시트 이름', nameIn, '보통 인물 이름이에요. 같은 이름을 두 곳에 달면 한 시트로 묶여요.'),
+      h('div', { class: 'sce-sheet-mark-row' }, markOut, ' ', copyBtn), markNote,
+      h('p', { class: 'sce-hint' }, '설명 칸에 세계관까지 한데 들어 있으면, 마커는 인물 부분 끝에 다세요 — 칸은 마커 자리에 끼워져요. 페르소나는 페르소나 본문 끝에.')));
+    // ② 찾은 시트
+    const found = h('div', { class: 'sce-sheet-found' }, h('small', {}, '읽는 중…'));
+    wrap.appendChild(section('② 찾은 시트', found));
+    const WHERE = { desc: '카드 설명', lore: '로어북', chatlore: '채팅 로어북', persona: '페르소나' };
+    // 이 채팅의 지금 칸 — 다음 턴 프롬프트에 붙는 그대로(틀 순서·빈 칸 뺌). 고치기·되돌리기는 현황 패널 카드에서
+    const nowBlock = (v) => {
+      if (!v || (!v.slots.length && v.turn == null)) return h('div', { class: 'sce-sheet-now is-empty' }, '이 채팅: 아직 갱신 전이에요');
+      return h('div', { class: 'sce-sheet-now' },
+        h('div', { class: 'sce-sheet-now-head' }, `이 채팅의 지금 칸 · ${v.turn != null ? `${v.turn}턴` : '-'}${v.why ? ` · ${v.why}` : ''}`),
+        ...(v.slots.length
+          ? v.slots.map((s) => h('div', { class: 'sce-sheet-now-row' }, h('b', {}, `${s.id}: `), s.text))
+          : [h('small', {}, '칸이 다 비어 있어요 — 프롬프트에 붙는 것 없음')]));
+    };
+    const drawFound = (src, now) => {
+      found.innerHTML = '';
+      const ids = Object.keys(src || {});
+      for (const id of Object.keys(now || {})) if (!ids.includes(id)) ids.push(id);   // 원본을 지금 못 찾아도 칸이 남은 시트
+      if (!ids.length) {
+        found.appendChild(h('p', {}, '아직 마커를 단 시트가 없어요. 위에서 마커를 복사해 시트 끝에 붙인 뒤 이 탭을 다시 열어요. (페르소나 시트는 이 채팅에서 한 번 보낸 뒤에 보여요)'));
+        return;
+      }
+      for (const id of ids) {
+        const parts = (src && src[id]) || [];
+        const blocks = parts.reduce((n, p) => n + (p.cbsBlocks || 0), 0);
+        found.appendChild(h('div', { class: 'sce-sheet-item' },
+          h('strong', {}, `🪪 ${id}`),
+          h('span', {}, ' — ' + (parts.length ? parts.map((p) => (WHERE[p.where] || p.where) + ((p.where === 'lore' || p.where === 'chatlore') ? ` '${p.label}'` : '')).join(' · ') : '원본을 지금 못 찾음')),
+          blocks ? h('small', {}, ` · 조건 블록 ${blocks}개는 보조에게 안 보냄`) : null,
+          parts.length > 1 ? h('div', { class: 'sce-sheet-warn' }, `⚠ 같은 이름이 ${parts.length}곳에 있어요 — 한 시트로 묶여요`) : null,
+          parts.some((p) => p.unclosed) ? h('div', { class: 'sce-sheet-warn' }, '⚠ 닫히지 않은 {{#…}}가 있어요 — 그 뒤 글은 보조에게 안 가요') : null,
+          now ? nowBlock(now[id]) : null));
+      }
+      if (now) found.appendChild(h('small', { class: 'sce-sheet-now-hint' }, '칸 고치기·되돌리기·지금 갱신은 현황 탭의 🪪 시트 카드에서 해요.'));
+    };
+    if (sheetSrcCache) drawFound(sheetSrcCache, sheetNowCache);
+    if (typeof opts.sheetSources === 'function') {
+      const nowP = typeof opts.sheetNow === 'function' ? Promise.resolve().then(() => opts.sheetNow()).catch(() => null) : Promise.resolve(null);
+      Promise.all([Promise.resolve().then(() => opts.sheetSources()), nowP])
+        .then(([src, now]) => { sheetSrcCache = src || {}; sheetNowCache = now && typeof now === 'object' ? now : null; drawFound(sheetSrcCache, sheetNowCache); })
+        .catch(() => { found.innerHTML = ''; found.appendChild(h('small', {}, '목록을 못 읽었어요')); });
+    } else if (!sheetSrcCache) {
+      found.innerHTML = '';
+      found.appendChild(h('small', {}, '(여기서는 찾은 시트를 볼 수 없어요 — 리수에서 열면 보여요)'));
+    }
+    // 틀 편집기 — 고치기 직전에 own()으로 스키마에 붙인다(보기만 해서는 스키마가 안 바뀐다)
+    // 칸 하나 = 한 줄 (이름 | 무엇 | 상한 | ✕), 이름표는 머리줄에 한 번 — 칸마다 세로로 쌓던 것이 너무 길었다 (실기 2026-11-29)
+    const slotEditor = (arr, own) => {
+      const box = h('div', { class: 'sce-sheet-slots' });
+      box.appendChild(h('div', { class: 'sce-sheet-slot-head', 'aria-hidden': 'true' },
+        h('span', {}, '칸 이름'), h('span', {}, '무엇'), h('span', {}, `글자 상한 (${LIM.slotMaxMin}~${LIM.slotMaxMax})`), h('span', {}, '')));
+      arr.forEach((s, i) => {
+        const del = h('button', { type: 'button', class: 'sce-btn sce-sheet-slot-del', title: '칸 빼기' }, '✕');
+        del.disabled = arr.length <= LIM.slotsMin;
+        del.onclick = () => { own(); arr.splice(i, 1); rerender(); };
+        box.appendChild(h('div', { class: 'sce-sheet-slot-row' },
+          bindInput(s.id, (x) => { own(); s.id = x.trim(); rerender(); }, { cls: 'sce-sheet-slot-id', ph: '관계', title: '칸 이름' }),
+          bindInput(s.desc, (x) => { own(); s.desc = x; rerender(); }, { cls: 'sce-sheet-slot-desc', ph: '주인공·주요 인물과의 사이', title: '무엇 — 보조 AI가 이 칸에 적을 것' }),
+          bindInput(s.max, (x) => { own(); s.max = Number(x); rerender(); }, { cls: 'sce-sheet-slot-max', type: 'number', title: `글자 상한 ${LIM.slotMaxMin}~${LIM.slotMaxMax}` }),
+          del));
+      });
+      const add = addBtn('칸 더하기', () => { own(); arr.push({ id: `칸${arr.length + 1}`, desc: '', max: 150 }); rerender(); });
+      add.classList.add('sce-sheet-slot-add');
+      add.disabled = arr.length >= LIM.slotsMax;
+      box.appendChild(add);
+      return box;
+    };
+    // ③ 기본 틀
+    const baseArr = Array.isArray(sh.slots) ? sh.slots : DEF();
+    const baseOwn = () => { if (sh.slots !== baseArr) sh.slots = baseArr; };
+    wrap.appendChild(section('③ 기본 틀 — 칸 이름·무엇·글자 상한',
+      h('p', { class: 'sce-hint' }, `칸은 시트당 ${LIM.slotsMin}~${LIM.slotsMax}개. 틀은 코드가 쥐어요 — 보조 AI는 틀에 없는 칸을 못 만들고, 상한을 넘으면 잘려요.`),
+      slotEditor(baseArr, baseOwn),
+      Array.isArray(sh.slots) ? h('button', { type: 'button', class: 'sce-btn sce-sheet-reset', onclick: () => { delete sh.slots; rerender(); } }, '심코어 기본 틀로 되돌리기') : null));
+    // ④ 시트별 설정
+    const items = Array.isArray(sh.items) ? sh.items : [];
+    const itemBox = h('div', { class: 'sce-sheet-items' });
+    items.forEach((it, i) => {
+      if (!it || typeof it !== 'object') return;
+      itemBox.appendChild(h('div', { class: 'sce-sheet-item-row' },
+        field('시트 이름', bindInput(it.id, (x) => { it.id = x.trim(); rerender(); }, { cls: 'sce-w-s', ph: '리비아' })),
+        bindCheck(it.keepOnRewind === true, (x) => { if (x) it.keepOnRewind = true; else delete it.keepOnRewind; rerender(); }, '되감기에도 지금 칸 유지 (회귀자)'),
+        bindCheck(Array.isArray(it.slots), (x) => { if (x) it.slots = (Array.isArray(sh.slots) ? sh.slots : DEF()).map((s) => ({ ...s })); else delete it.slots; rerender(); }, '이 시트만 틀 따로'),
+        h('button', { type: 'button', class: 'sce-btn', onclick: () => { items.splice(i, 1); if (!items.length) delete sh.items; rerender(); } }, '✕')));
+      if (Array.isArray(it.slots)) itemBox.appendChild(slotEditor(it.slots, () => {}));
+    });
+    const addItem = addBtn('시트별 설정 더하기', () => { if (!Array.isArray(sh.items)) sh.items = []; sh.items.push({ id: `시트${sh.items.length + 1}` }); rerender(); });
+    addItem.classList.add('sce-sheet-item-add');
+    addItem.disabled = items.length >= LIM.items;
+    wrap.appendChild(section('④ 시트별 설정 (선택)',
+      h('p', { class: 'sce-hint' }, '마커만 달면 기본 틀로 돌아요. 장소·세력처럼 틀이 다른 시트나, 되감기에도 칸을 들고 가야 하는 시트(회귀자 페르소나)만 여기 적어요.'),
+      itemBox, addItem));
+    // ⑤ 갱신 시점
+    const num = (v, def) => (Number.isInteger(v) ? v : def);
+    wrap.appendChild(section('⑤ 갱신 시점',
+      bindCheck(sh.command !== false, (x) => { if (x) delete sh.command; else sh.command = false; rerender(); }, '/시트 명령 — 할 말 뒤에 /시트 · /시트 이름 (이번 응답 뒤에 갱신, 턴 없이는 현황 패널 [지금 갱신])'),
+      field('N턴마다', bindInput(num(sh.every, 0), (x) => { const n = Number(x); if (!n) delete sh.every; else sh.every = n; rerender(); }, { cls: 'sce-w-s sce-sheet-every', type: 'number' }),
+        `0 = 끔(기본). 마지막 갱신 시도(버튼·명령 포함, 실패해도)부터 다시 세요. 0~${LIM.everyMax}`),
+      // 빈 칸·숫자 아닌 값은 기본(5)으로 — Number('')는 0이라 "간격 없음"으로 읽혔다
+      field('자동 갱신 최소 간격(턴)', bindInput(num(sh.minGap, 5), (x) => { const n = Number(x); if (String(x).trim() === '' || !Number.isFinite(n) || n === 5) delete sh.minGap; else sh.minGap = n; rerender(); }, { cls: 'sce-w-s sce-sheet-mingap', type: 'number' }),
+        `N턴마다·일단락 신호에만 걸려요 (기본 5 — 비우면 기본, 0~${LIM.minGapMax})`),
+      bindCheck(sh.moment === true, (x) => { if (x) sh.moment = true; else delete sh.moment; rerender(); }, '일단락 신호 — 큰 사건이 끝났다고 보조 AI가 알리면 갱신 (켜면 시트가 실린 턴마다 보조 호출이 돌아요)'),
+      bindCheck(sh.notes !== false, (x) => { if (x) delete sh.notes; else sh.notes = false; rerender(); }, '매 턴 메모 — 보조 AI가 어차피 도는 턴에 "시트에 남길 일"을 한 줄씩 (호출은 안 늘어요)'),
+      (sh.every > 0 && sh.notes !== false) ? h('p', { class: 'sce-hint' }, '변수·제안 같은 보조 일이 없는 봇은 메모가 안 쌓여요 — N턴을 길게 잡으면 오래된 일은 빠질 수 있어요(갱신은 최근 대화 24,000자를 읽어요).') : null,
+      h('p', { class: 'sce-hint' }, '"큰 사건이 끝나면"은 그 사건의 이벤트·막 진입·액션 효과에 { "sheet": true }(지금 실린 시트 전부) 또는 { "sheet": ["리비아"] }를 달아요.')));
+    // ⑥ 갱신 지침
+    wrap.appendChild(section('⑥ 갱신 지침',
+      field('이 봇의 지침 (기본 지침 뒤에 붙어요)', bindArea(sh.guide, (x) => { if (x.trim()) sh.guide = x; else delete sh.guide; rerender(); }, '예: 존댓말 표현은 원문 그대로 / 사건 이름은 고유명사로'), '', true),
+      h('details', {}, h('summary', {}, '심코어 기본 지침 보기'), h('pre', { class: 'sce-pre' }, SH.DEFAULT_GUIDE || ''))));
+    // ⑦ 끄기
+    wrap.appendChild(h('div', { class: 'sce-board-foot' },
+      h('button', { type: 'button', class: 'sce-btn sce-danger', onclick: () => { delete schema.sheets; rerender(); } }, '시트 기능 끄기 (칸은 각 채팅 상태에 남아요)')));
+    return wrap;
+  }
+
   function tabSecrets() {
     const wrap = h('div', { class: 'sce-board-editor' });
     const field = (label, control, help = '', wide = false) => h('label',
@@ -10422,9 +11668,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         row.appendChild(h('div', { class: 'sce-board-toggle-copy is-wide' },
           h('strong', {}, j === 0 ? '1단계 — 낌새 (복선)' : `${j + 1}단계`),
           h('span', {}, j === 0
-            ? '처음부터 열려 있어요. 이유 없는 행동만 적으세요 — 왜는 다음 단계에. 모델은 이유를 모른 채 그 행동을 해요.'
+            ? '여는 조건이 비면 처음부터 열려 있어요. 이유 없는 행동만 적으세요 — 왜는 다음 단계에. 모델은 이유를 모른 채 그 행동을 해요.'
             : '조건이 참이 되는 순간 열려요.')));
-        if (j > 0) {
+        { // 0단계도 when을 가질 수 있다 — 엔진은 존중하는데 편집기가 숨겨 고칠 수 없었다 (v1.14.9)
           row.appendChild(field('여는 조건', bindInput(t.when, (x) => { t.when = x || undefined; rerender(); },
             { cls: 'sce-w-l', ph: 'affinity >= 60 / letter_found / scn_act == "act3"' }),
             '플레이가 세우는 변수로. rand()는 안 돼요 — 우연에 걸려면 랜덤 이벤트가 세운 변수를 읽게 하세요.', true));
@@ -10759,7 +12005,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             (x) => {
               const bands = {};
               for (const seg of x.split(',')) {
-                const m = seg.trim().match(/^(.+?)\s+(\d+)\s*~\s*(\d+)$/);
+                const m = seg.trim().match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*~\s*(\d+(?:\.\d+)?)$/); // 소수 밴드도 (v1.14.9 — 전엔 0.5~3이 안 걸려 조용히 삭제됐다)
                 if (m) bands[m[1]] = [Number(m[2]), Number(m[3])];
               }
               if (Object.keys(bands).length) SH.bands = bands; else delete SH.bands; rerender();
@@ -10908,7 +12154,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         field('보수 밴드', bindInput(Q.bands ? Object.entries(Q.bands).map(([g, [a, b]]) => `${g} ${a}~${b}`).join(', ') : '', (x) => {
           const bands = {};
           for (const seg of x.split(',')) {
-            const m = seg.trim().match(/^(.+?)\s+(\d+)\s*~\s*(\d+)$/);
+            const m = seg.trim().match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*~\s*(\d+(?:\.\d+)?)$/); // 소수 밴드도 (v1.14.9 — 전엔 0.5~3이 안 걸려 조용히 삭제됐다)
             if (m) bands[m[1]] = [Number(m[2]), Number(m[3])];
           }
           if (Object.keys(bands).length) Q.bands = bands; else delete Q.bands; rerender();
@@ -10962,6 +12208,406 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('button', { type: 'button', class: 'sce-btn sce-mini sce-danger', onclick: () => {
         if (confirm('의뢰판을 지울까요? (게시 상태는 세이브에 남아 있다가 다시 켜면 이어집니다)')) { delete schema.questBoard; rerender(); }
       } }, '의뢰판 삭제')));
+    wrap.appendChild(aiTools());
+    return wrap;
+  }
+
+  // 지도 (v1.23.0) — 규칙 #3: 엔진 기능엔 편집기 칸. 좌표는 손으로 치지 말고 미리보기를 눌러 찍는다.
+  function tabMap() {
+    const wrap = h('div', { class: 'sce-board-editor sce-map-editor' });
+    const field = (label, control, help = '', wide = false) => h('label',
+      { class: `sce-board-field${wide ? ' is-wide' : ''}` },
+      h('span', {}, label), control, help ? h('small', {}, help) : null);
+    const section = (step, title, copy, ...children) => h('section',
+      { class: 'sce-board-section' },
+      h('div', { class: 'sce-board-section-head' },
+        h('div', { class: 'sce-board-step' }, step),
+        h('div', { class: 'sce-board-section-title' }, title),
+        h('div', { class: 'sce-board-section-copy' }, copy)),
+      h('div', { class: 'sce-board-section-body' }, ...children));
+    const aiTools = () => h('details', { class: 'sce-board-ai' },
+      h('summary', {},
+        h('span', {}, h('strong', {}, 'AI로 지도 만들기'),
+          h('small', {}, '장소·구역·좌표를 한 번에 만들거나 고칠 때 사용해요. 위치 변수의 선택지에 맞춰 장소를 놓아 줘요.')),
+        h('span', { class: 'sce-ai-fold-more' }, h('span', { class: 'sce-ai-fold-hint', 'aria-hidden': 'true' }), h('span', { class: 'sce-board-ai-chevron', 'aria-hidden': 'true' }, '⌄'))),
+      h('div', { class: 'sce-board-ai-body' }, tabAiTools('map')));
+    const ones = (schema.vars || []).filter((v) => v.type === 'enum' || v.type === 'text');
+    const lists = (schema.vars || []).filter((v) => v.type === 'list');
+    if (!schema.map) {
+      wrap.appendChild(h('header', { class: 'sce-board-head' }, h('div', {},
+        h('h3', {}, '지도'),
+        h('p', {}, '장소·구역·이정표를 좌표에 놓는 그림 지도예요. 위치 변수가 가리키는 곳에 "현재 위치"가 찍히고, 안개를 켜면 가 본 만큼 지도가 채워져요.'))));
+      wrap.appendChild(h('section', { class: 'sce-board-empty' },
+        h('div', { class: 'sce-board-empty-icon', 'aria-hidden': 'true' }, '🗺'),
+        h('div', {}, h('h4', {}, '아직 지도가 없어요'),
+          h('p', {}, ones.length ? '만든 뒤 미리보기를 눌러 장소를 찍어요. 위치 선택지(enum)가 있으면 그 이름들로 장소를 미리 채워 둘게요.'
+            : '위치 변수(enum)가 있으면 "현재 위치"와 발자취가 돌아요. 없어도 지도는 만들 수 있어요.')),
+        h('button', { type: 'button', class: 'sce-btn', onclick: () => {
+          const loc = ones.find((v) => /loc|place|위치|장소/i.test(v.id + (v.label ?? ''))) ?? ones[0];
+          const M = { label: '지도', icon: '🗺️' };
+          if (loc) M.locVar = loc.id;
+          if (loc && Array.isArray(loc.enum) && loc.enum.length) {
+            // 선택지를 격자로 늘어놓는다 — 찍기로 옮기면 된다
+            const n = Math.min(loc.enum.length, 40), cols = Math.ceil(Math.sqrt(n));
+            M.places = loc.enum.slice(0, n).map((name, i) => ({ name: String(name), x: Math.round(12 + (76 * (i % cols)) / Math.max(1, cols - 1)), y: Math.round(12 + (76 * Math.floor(i / cols)) / Math.max(1, Math.ceil(n / cols) - 1)) }));
+          }
+          schema.map = M; mapPick = null; mapSel = null; mapSheet = 'main'; rerender();
+        } }, '지도 만들기')));
+      wrap.appendChild(aiTools());
+      return wrap;
+    }
+    const M = schema.map;
+    // 장 (v1.26.0) — 지금의 지도가 첫 장('main'), M.sheets가 더한 장. S = 지금 고치는 장 (구역·장소·이정표는 S의 것, 분류·변수 연결은 지도 전체 M의 것)
+    const moreSheets = (Array.isArray(M.sheets) ? M.sheets : []).filter((x) => x && typeof x === 'object' && !Array.isArray(x) && typeof x.id === 'string');
+    const allSheets = () => [M, ...(Array.isArray(M.sheets) ? M.sheets : []).filter((x) => x && typeof x === 'object' && !Array.isArray(x))];
+    if (mapSheet !== 'main' && !moreSheets.some((x) => x.id === mapSheet)) mapSheet = 'main';
+    const S = mapSheet === 'main' ? M : moreSheets.find((x) => x.id === mapSheet);
+    const isMain = S === M;
+    const sheetOpts = [['main', `첫 장 — ${M.label || '지도'}`], ...moreSheets.map((x) => [x.id, `${x.label || x.id} (${x.id})`])];
+    const ownerOf = (k) => (k === 'categories' ? M : S);
+    const arrOf = (k) => { const o = ownerOf(k); return Array.isArray(o[k]) ? o[k] : (o[k] = []); };
+    const tag = (el, name) => { el.setAttribute('data-map', name); return el; };   // 칸에 이름표 (테스트·스타일이 찾는다)
+    // 찾아낸 곳·발자취로 고른 목록은 함께 읽을 목록(moreLists)에서 뺀다 — 그 목록의 체크 칸은 숨으므로 남겨 두면 뺄 길이 없고 경고만 남는다
+    const dropMore = (id) => {
+      if (!id || !Array.isArray(M.moreLists)) return;
+      M.moreLists = M.moreLists.filter((x) => x !== id);
+      if (!M.moreLists.length) delete M.moreLists;
+    };
+    // 새 장소·구역의 기본 이름 — 이름은 지도 전체에서 하나라, 그 장의 개수가 아니라 전 장에 없는 첫 번호를 쓴다 (안 그러면 새 장에서 찍자마자 "겹칩니다")
+    const freshName = (prefix, start) => {
+      const taken = new Set();
+      for (const X of allSheets()) {
+        for (const p of (Array.isArray(X.places) ? X.places : [])) if (p && typeof p === 'object') for (const n of [p.name, ...(Array.isArray(p.alias) ? p.alias : [])]) taken.add(String(n ?? '').trim());
+        for (const z of (Array.isArray(X.zones) ? X.zones : [])) if (z && typeof z === 'object') for (const n of [z.label, ...(Array.isArray(z.match) ? z.match : [])]) taken.add(String(n ?? '').trim());
+      }
+      let n = start; while (taken.has(`${prefix} ${n}`)) n++;
+      return `${prefix} ${n}`;
+    };
+    const eachDoor = (fn) => { for (const X of allSheets()) for (const k of ['places', 'exits']) for (const e of (Array.isArray(X[k]) ? X[k] : [])) if (e && typeof e === 'object') fn(e); };
+    // 문 — 누르면 펼칠 장. 장이 하나뿐이면 칸을 안 그린다
+    const doorSelect = (e) => (sheetOpts.length < 2 ? null : tag(bindSelect(sheetOpts.some(([id]) => id === e.to && id !== mapSheet) ? e.to : '',
+      [['', '(문 없음)'], ...sheetOpts.filter(([id]) => id !== mapSheet).map(([id, l]) => [id, `🚪 ${l}`])], (x) => { if (x) e.to = x; else delete e.to; rerender(); }), 'door'));
+    const cats = (Array.isArray(M.categories) ? M.categories : []).map((c) => (typeof c === 'string' ? c : c?.label)).filter(Boolean);
+    const mapFog = M.fog === true;
+    const fogOn = (isMain ? M.fog : (S.fog ?? M.fog)) === true;   // 고친 장의 안개 (장마다 켜고 끌 수 있다)
+    const n2 = (x) => { const v = Number(x); return isFinite(v) ? Math.max(0, Math.min(100, Math.round(v * 10) / 10)) : null; };
+    const numInput = (val, apply, ph = '') => bindInput(val ?? '', (x) => { const v = n2(x); apply(v); rerender(); }, { type: 'number', ph, cls: '' });
+    const catSelect = (val, apply) => bindSelect(val ?? '', [['', '(분류 없음)'], ...cats.map((c) => [c, c])], (x) => { apply(x || undefined); rerender(); });
+    // 공개 조건 — true(처음부터) / 없음(가 봐야) / 식
+    const knownCtl = (e, { always = false } = {}) => {
+      const mode = e.known === true ? 'start' : typeof e.known === 'string' ? 'expr' : (always ? 'start' : 'visit');
+      const opts = always ? [['start', '항상 보임'], ['expr', '조건식이 참이면']]
+        : [['start', '처음부터 보임'], ['visit', '가 봐야 보임'], ['expr', '조건식이 참이면']];
+      const sel = bindSelect(mode, opts, (x) => {
+        if (x === 'start') { if (always) delete e.known; else e.known = true; }
+        else if (x === 'visit') delete e.known;
+        else e.known = typeof e.known === 'string' ? e.known : 'false';
+        rerender();
+      });
+      const exprIn = mode === 'expr' ? bindInput(e.known, (x) => { const t = x.trim(); if (t) e.known = t; else delete e.known; rerender(); }, { cls: 'sce-w-m', ph: '예: has(rumors, "기온")' }) : null;
+      return [sel, exprIn];
+    };
+    const pickBtn = (pick, label = '📍 찍기') => h('button', { type: 'button', class: 'sce-btn sce-mini', title: '누른 뒤 미리보기 지도를 누르면 그 자리로 옮겨요',
+      onclick: () => { mapPick = pick; rerender(); } }, label);
+    const delBtn = (k, i) => h('button', { type: 'button', class: 'sce-btn sce-mini sce-danger', title: '삭제', onclick: () => {
+      arrOf(k).splice(i, 1); if (!ownerOf(k)[k].length) delete ownerOf(k)[k]; mapSel = null; mapPick = null; rerender();
+    } }, '✕');
+
+    // 검증 — 이 탭 몫만
+    const v = validateSchema(schema);
+    const mine = [...v.errors.map((e) => ({ ...e, err: true })), ...v.warnings].filter((e) => String(e.path).startsWith('$.map'));
+    const nPl = (S.places || []).length, nZo = (S.zones || []).length, nEx = (S.exits || []).length;
+    const nAll = allSheets().reduce((n, X) => n + (Array.isArray(X.places) ? X.places.length : 0) + (Array.isArray(X.zones) ? X.zones.length : 0), 0);   // 발자취 칸 수의 기준 — 전 장
+    wrap.appendChild(h('header', { class: 'sce-board-head' },
+      h('div', {}, h('h3', {}, '지도'),
+        h('p', {}, '미리보기에서 📍 찍기를 누르고 지도를 누르면 그 자리에 놓여요. 구역은 두 번(한 모서리 → 맞은편 모서리) 눌러요.')),
+      h('div', { class: 'sce-board-summary' },
+        h('span', {}, `${M.icon || '🗺️'} ${M.label || '지도'}`),
+        h('span', {}, `장소 ${nPl}`), h('span', {}, `구역 ${nZo}`), h('span', {}, `이정표 ${nEx}`),
+        h('span', {}, fogOn ? '안개 켬' : '안개 끔'),
+        sheetOpts.length > 1 ? h('span', {}, `장 ${sheetOpts.length} · 지금: ${isMain ? '첫 장' : (S.label || S.id)}`) : null)));
+    if (mine.length) {
+      wrap.appendChild(h('div', { class: 'sce-map-issues' }, ...mine.slice(0, 12).map((e) => h('div', { class: 'sce-warn' },
+        `${e.err ? '× ' : '! '}${String(e.path).replace(/^\$\.map\.?/, '') || 'map'} — ${e.msg}`))));
+    }
+
+    wrap.appendChild(section('01', '기본 정보', '패널 버튼과 제목, 지도 모양을 정해요.',
+      h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
+        field('지도 이름', bindInput(M.label, (x) => { M.label = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '지도' }), '버튼과 패널 제목에 보여요.'),
+        field('아이콘', bindInput(M.icon, (x) => { M.icon = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '🗺️' }), '버튼 아이콘이에요.'),
+        field('세로 비율', bindInput(M.ratio ?? '', (x) => { const r = Number(x); if (x !== '' && isFinite(r)) M.ratio = Math.max(0.4, Math.min(2.5, r)); else delete M.ratio; rerender(); },
+          { type: 'number', cls: 'sce-w-s', ph: '1' }), '세로 ÷ 가로. 1은 정사각, 1.3은 세로로 긴 지도예요.'),
+        field('배경 그림', bindInput(M.bg, (x) => { M.bg = x.trim() || undefined; rerender(); }, { cls: 'sce-w-m', ph: '카드 에셋 이름 (선택)' }),
+          '카드에 넣은 이미지 에셋 이름이에요. 비우면 종이 지도 바탕을 써요. 아래 미리보기에도 깔려서 그림을 보며 찍을 수 있어요.'),
+        field('아래 설명', bindInput(M.note, (x) => { M.note = x || undefined; rerender(); }, { cls: 'sce-w-full', ph: '예: 교토 17곳 · 교토 밖 11곳' }), '지도 아래 작은 글씨예요.', true))));
+
+    wrap.appendChild(section('02', '위치와 채워지는 지도', '어느 변수가 "지금 여기"인지, 가 본 곳을 어디에 적을지 정해요.',
+      h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
+        field('현재 위치 변수', bindSelect(M.locVar ?? '', [['', '(없음)'], ...ones.map((x) => [x.id, `${x.label ?? x.id} (${x.id})`])],
+          (x) => { if (x) M.locVar = x; else delete M.locVar; rerender(); }), '값이 장소 이름·구역 이름과 똑같으면 거기에 현재 위치가 찍혀요. 선택지(enum)를 장소 이름과 맞추세요. 자유 글(text) 변수면 이름을 품기만 해도 잡아요("저택 2층 집무실" → 저택).'),
+        field('발자취 목록', h('div', { class: 'sce-map-tools' },
+          tag(bindSelect(M.seenVar ?? '', [['', '(없음)'], ...lists.map((x) => [x.id, `${x.label ?? x.id} (${x.id})`])],
+            (x) => { if (x) M.seenVar = x; else delete M.seenVar; dropMore(x); rerender(); }), 'seen-var'),
+          !M.seenVar && !(schema.vars || []).some((x) => x.id === 'visited') ? h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: () => {
+            schema.vars.push({ id: 'visited', label: '발자취', type: 'list', init: [], maxItems: Math.max(20, nAll + 4), itemMaxLength: 30,
+              desc: '지도에서 들른 곳 — 시스템이 위치를 보고 적는다. 직접 고치지 않는다.' });
+            M.seenVar = 'visited'; rerender();
+          } }, '발자취 목록 만들기') : null),
+          '시스템이 들른 장소·구역 이름을 여기 적어요. 한 번 간 곳은 안개가 다시 덮지 않아요.'),
+        field('찾아낸 곳 목록', tag(bindSelect(M.listVar ?? '', [['', '(없음)'], ...lists.map((x) => [x.id, `${x.label ?? x.id} (${x.id})`])],
+          (x) => { if (x) M.listVar = x; else delete M.listVar; dropMore(x); rerender(); }), 'list-var'), '항목 "이름 (구역)"이 그 구역 빈자리에 핀으로 꽂혀요. 보조 AI가 서사로 찾은 곳을 적는 목록에 써요.'),
+        // 함께 읽을 목록 (v1.26.1) — 발견이 종류별 목록에 나뉘어 쌓이는 봇. 변수 순서대로 담는다
+        (() => {
+          const cand = lists.filter((x) => x.id !== M.listVar && x.id !== M.seenVar);
+          if (!cand.length) return null;
+          const on = new Set(Array.isArray(M.moreLists) ? M.moreLists : []);
+          const flip = (id, yes) => {
+            if (yes) on.add(id); else on.delete(id);
+            const next = lists.map((x) => x.id).filter((x) => on.has(x) && x !== M.listVar);
+            if (next.length) M.moreLists = next; else delete M.moreLists;
+            rerender();
+          };
+          // 두 칸 폭 + div (v1.26.4): 목록 변수가 많으면 체크 칸이 여러 줄이라 반 칸·40px 줄에 안 들어갔다(아래 설명·토글을 덮었다 — 제보).
+          // label로 감싸면 제목·설명 글을 누를 때 첫 체크 칸이 뒤집힌다(label 안의 첫 조작 요소가 눌린다) — 체크 칸 여럿을 한 label에 넣지 않는다.
+          return h('div', { class: 'sce-board-field is-wide' },
+            h('span', {}, '함께 읽을 목록'),
+            h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px 12px' },
+              ...cand.map((x) => tag(bindCheck(on.has(x.id), (yes) => flip(x.id, yes), `${x.label ?? x.id} (${x.id})`), 'more-list'))),
+            h('small', {}, '이 목록들의 "이름 (구역)" 항목도 핀으로 꽂혀요(최대 8개). 읽기만 해요 — 플레이어가 적고 고치는 곳은 위의 찾아낸 곳 목록 하나예요.'));
+        })(),
+        h('div', { class: 'sce-board-toggle' },
+          h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '안개 — 가 본 만큼 채워지는 지도'),
+            h('span', {}, '못 가 본 구역은 가리고, 모르는 장소는 안 그려요. 장소마다 "처음부터 보임 / 가 봐야 보임 / 조건식"을 고를 수 있어요.')),
+          bindCheck(mapFog, (x) => { if (x) M.fog = true; else delete M.fog; rerender(); }, '사용')),
+        h('div', { class: 'sce-board-toggle', style: M.listVar ? '' : 'opacity:.55' },
+          h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '플레이어가 장소를 적어 넣기'),
+            h('span', {}, '패널에 [＋ 장소 적기]가 생겨요. 찾아낸 곳 목록에 "이름 (구역)"으로 적히고, 플레이어가 고치고 지울 수 있어요. 그 목록이 보조 AI 전용(예: 아는 채집지)이면 켜지 마세요. 찾아낸 곳 목록이 있어야 해요.')),
+          tag(bindCheck(M.addPlace === true, (x) => { if (x) M.addPlace = true; else delete M.addPlace; rerender(); }, '사용'), 'add-place')))));
+
+    // 장 줄 (v1.26.0)
+    {
+      const sheetSelect = tag(bindSelect(mapSheet, sheetOpts, (x) => { mapSheet = x; mapSel = null; mapPick = null; rerender(); }), 'sheet');
+      const full = sheetOpts.length >= mapMod.CAPS.SHEETS;
+      const addSheetBtn = h('button', { type: 'button', class: 'sce-btn sce-mini', title: full ? `지도는 첫 장을 포함해 ${mapMod.CAPS.SHEETS}장까지예요` : '장을 하나 더해요', onclick: () => {
+        if (full) return;
+        const ids = new Set(sheetOpts.map(([id]) => id));
+        let n = sheetOpts.length + 1; while (ids.has(`sheet${n}`)) n++;
+        (Array.isArray(M.sheets) ? M.sheets : (M.sheets = [])).push({ id: `sheet${n}`, label: `새 지도 ${n}` });
+        mapSheet = `sheet${n}`; mapSel = null; mapPick = null; rerender();
+      } }, '＋ 장');
+      const delSheetBtn = isMain ? null : h('button', { type: 'button', class: 'sce-btn sce-mini sce-danger', onclick: () => {
+        let n = 0; eachDoor((e) => { if (e.to === S.id) n++; });
+        if (confirm(`'${S.label || S.id}' 장을 지울까요? 이 장의 구역·장소·이정표가 같이 지워져요.${n ? ` 이 장을 가리키던 문 ${n}개도 같이 빠져요.` : ''}`)) {
+          const old = S.id;
+          M.sheets = M.sheets.filter((x) => x !== S); if (!M.sheets.length) delete M.sheets;
+          eachDoor((e) => { if (e.to === old) delete e.to; });
+          mapSheet = 'main'; mapSel = null; mapPick = null; rerender();
+        }
+      } }, '장 지우기');
+      const sheetFields = isMain ? h('small', {}, '첫 장의 이름·배경·비율·아래 설명은 위 01 기본 정보에서 정해요. 장을 더하려면 [＋ 장].')
+        : h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
+          field('장 이름', bindInput(S.label, (x) => { S.label = x.trim() || undefined; rerender(); }, { cls: 'sce-w-m', ph: '예: 던전 상층' }), '지도 위 띠와 "○○ 지도 펼치기" 단추에 보여요.'),
+          field('장 id', tag(bindInput(S.id, (x) => {
+            const t = x.trim();
+            if (t !== S.id && mapMod.SHEET_ID.test(t) && t !== 'main' && !sheetOpts.some(([id]) => id === t)) {
+              const old = S.id;
+              eachDoor((e) => { if (e.to === old) e.to = t; });   // 이 장을 가리키던 문도 같이
+              S.id = t; mapSheet = t;
+            }
+            rerender();
+          }, { cls: 'sce-w-s', ph: 'upper' }), 'sheet-id'), '영문·숫자·_·- . 문과 번들 조각이 이 이름으로 장을 찾아요 (main은 첫 장).'),
+          field('배경 그림', bindInput(S.bg, (x) => { S.bg = x.trim() || undefined; rerender(); }, { cls: 'sce-w-m', ph: '카드 에셋 이름 (선택)' }), '이 장의 그림이에요. 아래 미리보기에도 깔려요.'),
+          field('세로 비율', bindInput(S.ratio ?? '', (x) => { const v = Number(x); if (x !== '' && isFinite(v)) S.ratio = Math.max(0.4, Math.min(2.5, v)); else delete S.ratio; rerender(); },
+            { type: 'number', cls: 'sce-w-s', ph: '1' }), '세로 ÷ 가로. 그림의 비율과 맞춰야 핀이 안 밀려요.'),
+          field('안개', tag(bindSelect(S.fog === true ? 'on' : S.fog === false ? 'off' : '', [['', `지도 설정 따름 (지금: ${mapFog ? '켬' : '끔'})`], ['on', '켬'], ['off', '끔']],
+            (x) => { if (x === 'on') S.fog = true; else if (x === 'off') S.fog = false; else delete S.fog; rerender(); }), 'sheet-fog'), '이 장만 따로 정할 수 있어요 (도시는 다 보이고 던전만 안개).'),
+          field('아래 설명', bindInput(S.note, (x) => { S.note = x || undefined; rerender(); }, { cls: 'sce-w-full', ph: '지도 아래 작은 글씨' }), '', true),
+          h('div', { class: 'sce-board-toggle', style: fogOn ? '' : 'opacity:.55' },
+            h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '가 보기 전에도 배경 그림 보이기'),
+              h('span', {}, '안개 낀 장은 가 보기 전엔 문으로 들여다봐도 그림을 가려요(구조가 먼저 드러나지 않게). 켜면 처음부터 그림이 보여요 — 핀·구역의 안개는 그대로예요. 안개 낀 장에서만 뜻이 있어요.')),
+            tag(bindCheck(S.bgAlways === true, (x) => { if (x) S.bgAlways = true; else delete S.bgAlways; rerender(); }, '사용'), 'bg-always')));
+      wrap.appendChild(section('＋', '지도 장', '지도를 여러 장으로 나눠요(도시 · 던전 상층 · 중층…). 아래 미리보기·구역·장소·이정표는 여기서 고른 장의 것이에요. 장소·이정표에 "문"을 달면 누를 때 그 장이 펼쳐져요 — 구경만이고, 이동은 위치 변수가 해요.',
+        h('div', { class: 'sce-board-stack sce-board-workgroup' },
+          h('div', { class: 'sce-map-tools' }, sheetSelect, addSheetBtn, delSheetBtn),
+          sheetFields)));
+    }
+
+    // 미리보기 + 찍기
+    let st0;
+    try { st0 = engine.initState(schema); } catch { st0 = { vars: {} }; }
+    const view = mapMod.mapView(schema, st0, engine.makeLookup, { reveal: mapReveal, sheet: mapSheet });
+    const prev = h('div', { class: 'sce-map-preview' });
+    if (M.css) prev.appendChild(h('style', {}, scopeCssFn(String(M.css), '.sce-map-preview')));
+    const art = h('div', {});
+    // 배경 그림 (v1.26.0) — 편집기는 리수를 모른다. 어댑터가 넘긴 훅(opts.assetUrl: 에셋 이름 → 주소)으로 읽어 미리보기에 깐다 — 그림을 보며 찍게.
+    // 훅이 없거나 못 읽으면 지금처럼 종이 바탕. 같은 그림은 한 번만 청한다
+    const bgName = view && view.bg && typeof opts.assetUrl === 'function' ? view.bg : null;
+    art.innerHTML = mapMod.renderMapHtml(view, { sel: mapSel }, { pick: !!mapPick, bgUrl: bgName ? (mapBgCache.get(bgName) || null) : null });
+    if (bgName && !mapBgCache.has(bgName)) {
+      mapBgCache.set(bgName, null);
+      let asked = null;
+      try { asked = opts.assetUrl(bgName); } catch { asked = null; }
+      Promise.resolve(asked).then((url) => {
+        if (!url) return;
+        mapBgCache.set(bgName, String(url));
+        const surf = art.querySelector ? art.querySelector('.scm-surface') : null;   // 그 미리보기가 아직 떠 있으면 바로 끼운다 (다시 그릴 땐 캐시에서)
+        if (surf && surf.isConnected !== false && typeof surf.insertBefore === 'function') surf.insertBefore(h('img', { class: 'scm-bg', alt: '', src: String(url) }), surf.firstChild || null);
+      }).catch(() => { mapBgCache.delete(bgName); });
+    }
+    prev.appendChild(art);
+    const pickLabel = !mapPick ? null
+      : mapPick.kind === 'new' ? '새 장소를 놓을 자리를 누르세요'
+        : mapPick.kind === 'zone' ? (mapPick.step ? '맞은편 모서리를 누르세요' : `구역 '${S.zones?.[mapPick.i]?.label ?? ''}'의 한 모서리를 누르세요`)
+          : `'${S.places?.[mapPick.i]?.name ?? ''}'를 놓을 자리를 누르세요`;
+    art.onclick = (ev) => {
+      if (mapPick) {
+        const surf = art.querySelector('.scm-surface');
+        if (!surf) return;
+        const r = surf.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const x = n2(((ev.clientX - r.left) / r.width) * 100), y = n2(((ev.clientY - r.top) / r.height) * 100);
+        if (x == null || y == null) return;
+        if (mapPick.kind === 'new') {
+          const list = arrOf('places');
+          list.push({ name: freshName('새 장소', list.length + 1), x, y });
+          mapSel = `p${list.length - 1}`; mapPick = null;
+        } else if (mapPick.kind === 'place') {
+          const pl = S.places?.[mapPick.i]; if (pl) { pl.x = x; pl.y = y; }
+          mapPick = null;
+        } else if (mapPick.kind === 'zone') {
+          if (!mapPick.step) { mapPick = { ...mapPick, step: 1, x0: x, y0: y }; rerender(); return; }
+          const z = S.zones?.[mapPick.i];
+          if (z) {
+            z.x = Math.min(x, mapPick.x0); z.y = Math.min(y, mapPick.y0);
+            z.w = Math.max(3, Math.round(Math.abs(x - mapPick.x0) * 10) / 10); z.h = Math.max(3, Math.round(Math.abs(y - mapPick.y0) * 10) / 10);
+          }
+          mapPick = null;
+        }
+        rerender();
+        return;
+      }
+      // 띠·문을 누르면 그 장을 고친다 (v1.26.0) — 패널에서는 구경이지만 편집기에선 고칠 장을 고르는 것
+      const go = ev.target && ev.target.closest ? ev.target.closest('[data-scm-sheet],[data-scm-go]') : null;
+      if (go) {
+        const id = go.hasAttribute('data-scm-go') ? go.getAttribute('data-scm-go') : go.getAttribute('data-scm-sheet');
+        mapSheet = id || view.hereSheet || 'main'; mapSel = null; rerender(); return;
+      }
+      const t = ev.target && ev.target.closest ? ev.target.closest('[data-scm]') : null;
+      if (t) { const k = t.getAttribute('data-scm'); mapSel = mapSel === k ? null : k; rerender(); }
+    };
+    wrap.appendChild(section('03', '미리보기', '여기를 눌러 장소를 찍어요. 장소를 누르면 아래 칸이 표시돼요.',
+      h('div', { class: 'sce-board-stack sce-board-workgroup' },
+        h('div', { class: 'sce-map-tools' },
+          pickBtn({ kind: 'new' }, '＋ 장소 찍어 넣기'),
+          bindCheck(mapReveal, (x) => { mapReveal = x; rerender(); }, '안개 걷은 모습'),
+          mapPick ? h('span', { class: 'sce-map-pickbar' }, `📍 ${pickLabel}`) : null,
+          mapPick ? h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: () => { mapPick = null; rerender(); } }, '찍기 취소') : null),
+        prev,
+        h('small', {}, '안개 걷은 모습을 끄면 새 시작 직후 플레이어가 보는 모습이에요 (발자취·공개 조건 반영).'))));
+
+    // 분류
+    const catRows = h('div', { class: 'sce-map-rows' });
+    (Array.isArray(M.categories) ? M.categories : []).forEach((c, i) => {
+      if (typeof c === 'string') M.categories[i] = c = { label: c };
+      catRows.appendChild(h('div', { class: 'sce-map-row' }, h('div', { class: 'sce-map-row-main' },
+        bindInput(c.label, (x) => {
+          const old = c.label; const t = x.trim(); if (!t) return;
+          c.label = t;
+          for (const X of allSheets()) for (const k of ['places', 'zones']) for (const e of (Array.isArray(X[k]) ? X[k] : [])) if (e && e.cat === old) e.cat = t; // 이름이 열쇠 — 전 장에서 같이 바꾼다
+          rerender();
+        }, { cls: 'sce-w-m', ph: '분류 이름' }),
+        bindInput(c.color || mapMod.PALETTE[i % mapMod.PALETTE.length], (x) => { c.color = x; rerender(); }, { type: 'color', cls: '' }),
+        delBtn('categories', i))));
+    });
+    wrap.appendChild(section('04', '분류', '지도 위 분류 단추(전체/권력/유흥…)와 핀 색이에요. 없어도 돼요.',
+      h('div', { class: 'sce-board-stack sce-board-workgroup' }, catRows,
+        h('div', {}, h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: () => {
+          const list = arrOf('categories'); if (list.length >= 10) return;
+          list.push({ label: `분류 ${list.length + 1}`, color: mapMod.PALETTE[list.length % mapMod.PALETTE.length] }); rerender();
+        } }, '＋ 분류')))));
+
+    // 구역
+    const zoneRows = h('div', { class: 'sce-map-rows' });
+    (S.zones || []).forEach((z, i) => {
+      if (!z || typeof z !== 'object') return;
+      zoneRows.appendChild(h('div', { class: `sce-map-row${mapSel === `z${i}` ? ' is-sel' : ''}` },
+        h('div', { class: 'sce-map-row-main' },
+          bindInput(z.label, (x) => { const t = x.trim(); if (t) z.label = t; rerender(); }, { cls: 'sce-w-m', ph: '구역 이름' }),
+          cats.length ? catSelect(z.cat, (x) => { if (x) z.cat = x; else delete z.cat; }) : null,
+          numInput(z.x, (x) => { z.x = x ?? 0; }, 'x'), numInput(z.y, (x) => { z.y = x ?? 0; }, 'y'),
+          numInput(z.w, (x) => { z.w = x || 10; }, 'w'), numInput(z.h, (x) => { z.h = x || 10; }, 'h'),
+          pickBtn({ kind: 'zone', i }, '📍 두 번 찍기'),
+          ...(fogOn ? knownCtl(z) : []),
+          delBtn('zones', i)),
+        h('details', {}, h('summary', {}, '설명 · 다른 이름'),
+          bindArea(z.desc, (x) => { z.desc = x || undefined; rerender(); }, '누르면 펼쳐질 이 구역의 사정'),
+          bindInput((z.match || []).join(', '), (x) => { const a = x.split(',').map((t) => t.trim()).filter(Boolean); if (a.length) z.match = a; else delete z.match; rerender(); },
+            { cls: 'sce-w-full', ph: '다른 이름 (쉼표) — 위치 값·찾아낸 곳 꼬리표가 이 이름이어도 이 구역' }))));
+    });
+    wrap.appendChild(section('05', '구역', '권역·지형·방향처럼 넓은 땅이에요. 안개는 구역 단위로 걷혀요. 찾아낸 곳 "이름 (구역)"이 여기 꽂혀요.',
+      h('div', { class: 'sce-board-stack sce-board-workgroup' }, zoneRows,
+        h('div', {}, h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: () => {
+          const list = arrOf('zones'); list.push({ label: freshName('구역', list.length + 1), x: 10, y: 10, w: 30, h: 25 });
+          mapPick = { kind: 'zone', i: list.length - 1 }; rerender();
+        } }, '＋ 구역 (두 번 찍기)')))));
+
+    // 장소
+    const placeRows = h('div', { class: 'sce-map-rows' });
+    (S.places || []).forEach((pl, i) => {
+      if (!pl || typeof pl !== 'object') return;
+      placeRows.appendChild(h('div', { class: `sce-map-row${mapSel === `p${i}` ? ' is-sel' : ''}` },
+        h('div', { class: 'sce-map-row-main' },
+          bindInput(pl.name, (x) => { const t = x.trim(); if (t) pl.name = t; rerender(); }, { cls: 'sce-w-m', ph: '장소 이름' }),
+          bindInput(pl.sub, (x) => { pl.sub = x.trim() || undefined; rerender(); }, { cls: 'sce-w-s', ph: '부제 (御所)' }),
+          cats.length ? catSelect(pl.cat, (x) => { if (x) pl.cat = x; else delete pl.cat; }) : null,
+          h('span', { class: 'sce-map-xy' }, `(${pl.x ?? '?'}, ${pl.y ?? '?'})`),
+          pickBtn({ kind: 'place', i }),
+          doorSelect(pl),
+          ...(fogOn ? knownCtl(pl) : []),
+          delBtn('places', i)),
+        h('details', {}, h('summary', {}, '설명 · 소문 · 다른 이름'),
+          bindArea(pl.desc, (x) => { pl.desc = x || undefined; rerender(); }, '누르면 펼쳐질 이곳의 사정'),
+          fogOn ? bindArea(pl.rumor, (x) => { pl.rumor = x || undefined; rerender(); }, '소문 — 보이지만 아직 안 가 본 때 설명 대신 나와요') : null,
+          bindInput((pl.alias || []).join(', '), (x) => { const a = x.split(',').map((t) => t.trim()).filter(Boolean); if (a.length) pl.alias = a; else delete pl.alias; rerender(); },
+            { cls: 'sce-w-full', ph: '다른 이름 (쉼표) — 위치 값이 이 이름이어도 여기' }))));
+    });
+    wrap.appendChild(section('06', '장소', '핀 하나가 한 곳이에요. 좌표는 📍 찍기로 옮겨요.',
+      h('div', { class: 'sce-board-stack sce-board-workgroup' }, placeRows,
+        h('div', {}, pickBtn({ kind: 'new' }, '＋ 장소 찍어 넣기')))));
+
+    // 이정표
+    const exitRows = h('div', { class: 'sce-map-rows' });
+    const DIR_OPTS = Object.entries(mapMod.DIRS).map(([k, a]) => [k, `${a} ${k}`]);
+    (S.exits || []).forEach((e, i) => {
+      if (!e || typeof e !== 'object') return;
+      exitRows.appendChild(h('div', { class: 'sce-map-row' }, h('div', { class: 'sce-map-row-main' },
+        bindInput(e.label, (x) => { const t = x.trim(); if (t) e.label = t; rerender(); }, { cls: 'sce-w-m', ph: '이정표 (예: 에도)' }),
+        bindSelect(e.dir ?? 'n', DIR_OPTS, (x) => { e.dir = x; rerender(); }),
+        numInput(e.at, (x) => { if (x == null) delete e.at; else e.at = x; }, '자리(자동)'),
+        doorSelect(e),
+        ...knownCtl(e, { always: true }),
+        delBtn('exits', i))));
+    });
+    wrap.appendChild(section('07', '가장자리 이정표', '지도 밖으로 이어지는 곳이에요. 같은 변에 선 것들은 자동으로 나눠 놓여요.',
+      h('div', { class: 'sce-board-stack sce-board-workgroup' }, exitRows,
+        h('div', {}, h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: () => {
+          const list = arrOf('exits'); list.push({ label: `이정표 ${list.length + 1}`, dir: 'e' }); rerender();
+        } }, '＋ 이정표')))));
+
+    wrap.appendChild(section('08', '화면 꾸미기', '필요할 때만 지도 모양을 CSS로 바꿔요.',
+      h('details', { class: 'sce-board-advanced' },
+        h('summary', {}, '고급 CSS 열기'),
+        h('div', { class: 'sce-board-advanced-body' },
+          field('지도 CSS', bindArea(M.css, (x) => { M.css = x || undefined; rerender(); },
+            '.scm-surface(바탕) .scm-zone(구역) .scm-pin .scm-dot .scm-name(핀) .scm-exit(이정표) .scm-detail(사정 카드)를 덮어써요 (#sc-game 범위로 자동 격리)'),
+            '비워 두면 낡은 종이 지도 모양이에요.', true)))));
+
+    wrap.appendChild(h('section', { class: 'sce-board-danger' },
+      h('div', {}, h('strong', {}, '지도 설정 삭제'),
+        h('span', {}, '설정만 지워요. 발자취·찾아낸 곳 목록 변수는 그대로 남아요.')),
+      h('button', { type: 'button', class: 'sce-btn sce-mini sce-danger', onclick: () => {
+        if (confirm('지도를 지울까요? (발자취 목록은 남습니다)')) { delete schema.map; mapPick = null; mapSel = null; mapSheet = 'main'; rerender(); }
+      } }, '지도 삭제')));
     wrap.appendChild(aiTools());
     return wrap;
   }
@@ -11229,6 +12875,92 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           } }, '시간 탭으로 이동'))));
       return wrap;
     }
+    // 📅 주간 일정 (v1.28.0) — 달력이 없어도 쓴다(시간 체계만 있으면). 요일 칸 = enum 변수, 정산날엔 칸 없음,
+    // ⏩ 빨리 가기는 하루 닫기 액션(dayClose)이 있어야 한다. 검증 오류는 '달력' 이름표로 알린다(areaLabel).
+    const scheduleCard = () => {
+      const sField = (label, control, help = '') => h('label', { class: 'sce-calendar-field' },
+        h('span', {}, label), control, help ? h('small', {}, help) : null);
+      const body = h('div', { class: 'sce-calendar-section-body' });
+      const card = h('section', { class: 'sce-calendar-section sce-schedule-card' },
+        h('div', { class: 'sce-calendar-section-head' },
+          h('div', { class: 'sce-calendar-step' }, '📅'),
+          h('div', { class: 'sce-calendar-section-title' }, '주간 일정'),
+          h('div', { class: 'sce-calendar-section-copy' }, '요일마다 할 일을 고르는 한 주 계획 — 오늘 칸은 조건식·상태창에서 today_job으로 읽습니다.')),
+        body);
+      const S = schema.schedule;
+      if (!S || typeof S !== 'object' || Array.isArray(S)) {
+        body.appendChild(h('button', { type: 'button', class: 'sce-btn', onclick: () => {
+          schema.schedule = { days: {}, settleDay: tcfg.weekdays[tcfg.weekdays.length - 1] }; rerender();
+        } }, '주간 일정 만들기'));
+        return card;
+      }
+      // 그리기는 스키마를 안 고친다 — days가 없거나 모양이 틀려도 읽을 땐 빈 칸으로 보고, 칸을 고를 때 만든다
+      const isObjS = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+      const D = isObjS(S.days) ? S.days : {};
+      const setDay = (d, x) => { if (!isObjS(S.days)) S.days = {}; if (x) S.days[d] = x; else delete S.days[d]; };
+      const W = tcfg.weekdays;
+      const si = W.indexOf(S.settleDay);
+      const order = si < 0 ? [...W] : W.map((_, i) => W[(si + 1 + i) % W.length]); // 정산날 다음 날부터, 정산날 마지막
+      const enums = schema.vars.filter((v) => v.type === 'enum');
+      body.appendChild(h('div', { class: 'sce-calendar-field-grid' },
+        sField('버튼 이름', bindInput(S.label, (x) => { S.label = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '이번 주 일정' })),
+        sField('아이콘', bindInput(S.icon, (x) => { S.icon = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '📅' })),
+        sField('정산날', bindSelect(S.settleDay ?? '', [['', '없음'], ...W.map((d) => [d, d])], (x) => {
+          if (x) { S.settleDay = x; if (isObjS(S.days)) delete S.days[x]; } else delete S.settleDay;
+          if (S.fastForward && Array.isArray(S.fastForward.days)) S.fastForward.days = S.fastForward.days.filter((d) => d !== x);
+          rerender();
+        }), '정산날엔 칸을 두지 않습니다 — 빨리 가기는 정산날까지 갑니다.')));
+      if (!enums.length) {
+        body.appendChild(h('div', { class: 'sce-hint' }, '고를 일 목록이 될 enum 변수가 없어요 — [변수] 탭에서 enum 변수(예: 우유·꿀·휴식)를 먼저 만드세요.'));
+      }
+      const dayGrid = h('div', { class: 'sce-calendar-field-grid' });
+      for (const d of order) {
+        if (d === S.settleDay) continue;
+        dayGrid.appendChild(sField(`${d} 칸`, bindSelect(D[d] ?? '', [['', '칸 없음'], ...enums.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])],
+          (x) => { setDay(d, x); rerender(); })));
+      }
+      body.appendChild(dayGrid);
+      const F = S.fastForward && typeof S.fastForward === 'object' && !Array.isArray(S.fastForward) ? S.fastForward : null;
+      const hasDc = (schema.actions || []).some((a) => a && a.dayClose === true);
+      body.appendChild(h('div', { class: 'sce-calendar-field-grid' },
+        sField('⏩ 빨리 가기', bindSelect(F ? 'on' : '', [['', '안 씀'], ['on', '씀']], (x) => {
+          // 기본 요일 = 정산날과 그 전날을 뺀 앞쪽 날들 (정산날 일 → 월~금)
+          if (x) S.fastForward = { days: order.slice(0, Math.max(0, order.length - 2)).filter((d) => d !== S.settleDay) };
+          else delete S.fastForward;
+          rerender();
+        }), hasDc ? '정산날까지 남은 날을 계획대로 하루씩 넘깁니다 (사건이 날 날엔 멈춤).'
+          : '하루 닫기 액션(dayClose)이 있어야 합니다 — [액션] 탭에서 하루 닫기를 켜세요.')));
+      const FD = F && Array.isArray(F.days) ? F.days : [];
+      if (F) {
+        body.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-hint' }, '쓸 수 있는 요일:'),
+          ...order.filter((d) => d !== S.settleDay).map((d) => bindCheck(FD.includes(d), (on) => {
+            F.days = on ? order.filter((x) => x === d || FD.includes(x)) : FD.filter((x) => x !== d);
+            rerender();
+          }, d))));
+        body.appendChild(h('div', { class: 'sce-calendar-field-grid' },
+          sField('경고 글', bindInput(F.confirm, (x) => { F.confirm = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '이번 주를 건너뜁니다 — …' })),
+          sField('멈춤 조건 (stopWhen)', bindInput(F.stopWhen, (x) => { F.stopWhen = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: 'fuel <= 0' }),
+            '참이 되면 그날 아침에서 서고 빨리 가기가 풀립니다. 이미 참이면 걸 수 없습니다.'),
+          sField('몰아 쓰기 지침 (guide)', bindInput(F.guide, (x) => { F.guide = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '지나간 날들을 짧게 몰아 쓰고 …' }),
+            '정산날까지 간 턴에 실립니다 — 도중에 서면 "그날 아침 장면에서 멈춰라"가 대신 갑니다.')));
+      }
+      // 남은 칸 정리 — [시간] 탭에서 요일 이름을 바꾼 뒤 남은 옛 키, JSON·패치로 들어온 정산날 칸, 빨리 가기 요일의 옛 이름.
+      // 위 칸들은 지금 요일만 그려서 이것들은 검증 오류가 계속 나는데도 카드로 못 지웠다 — 여기서 하나씩 뺀다
+      const why = (k) => (k === S.settleDay ? '정산날' : '요일 이름에 없음');
+      const staleDays = Object.keys(D).filter((k) => !W.includes(k) || k === S.settleDay);
+      const staleFf = FD.filter((d) => !W.includes(d) || d === S.settleDay);
+      if (staleDays.length || staleFf.length) {
+        body.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-hint' }, '정리할 칸:'),
+          ...staleDays.map((k) => h('button', { type: 'button', class: 'sce-btn sce-sched-stale', title: `요일 칸 '${k}' 지우기`,
+            onclick: () => { if (isObjS(S.days)) delete S.days[k]; rerender(); } }, `✕ ${k} 칸 (${why(k)})`)),
+          ...staleFf.map((d) => h('button', { type: 'button', class: 'sce-btn sce-sched-stale', title: `빨리 가기 요일에서 '${d}' 빼기`,
+            onclick: () => { if (F && Array.isArray(F.days)) F.days = F.days.filter((x) => x !== d); rerender(); } }, `✕ 빨리 가기 ${d} (${why(d)})`))));
+      }
+      body.appendChild(h('div', { class: 'sce-calendar-danger' },
+        h('span', {}, '주간 일정을 작업본에서 제거합니다.'),
+        h('button', { type: 'button', class: 'sce-btn sce-danger', onclick: () => { delete schema.schedule; rerender(); } }, '주간 일정 제거')));
+      return card;
+    };
     const lists = schema.vars.filter((v) => v.type === 'list');
     const calendarAiTools = () => h('details', { class: 'sce-calendar-ai' },
       h('summary', {}, h('span', {}, 'AI로 달력 초안 만들기'),
@@ -11246,6 +12978,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             rerender();
           } }, '달력 만들기'))));
       wrap.appendChild(calendarAiTools());
+      wrap.appendChild(scheduleCard());
       return wrap;
     }
 
@@ -11493,6 +13226,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('button', { type: 'button', class: 'sce-btn sce-danger', onclick: () => {
         delete schema.calendar; rerender();
       } }, '달력 제거')));
+    wrap.appendChild(scheduleCard());
     return wrap;
   }
 
@@ -11650,6 +13384,86 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             { when: 'total >= vs', label: '성공' }, { label: '실패' }] });
         rerender();
       })));
+    // ⚔ 전투 안무 (v1.14.15 — 점검 영역 6 보류: v1.6.0부터 JSON 관리자로만 짤 수 있던 자리). 규약은 core/fight.js 머리말 —
+    // 결착은 게이지가 정하고 라운드 입구는 ⚔ 액션 하나. 여기선 설정만: 게이지 크기·반격 판정·상대·개시 비트·방치·규칙/대기 줄·승리/패배.
+    const fightOn = (c) => !!(c.fight && typeof c.fight === 'object' && !Array.isArray(c.fight));
+    const fightSection = (c) => {
+      const sec = h('section', { class: 'sce-check-card-section sce-check-fight' },
+        h('div', { class: 'sce-check-group-title' }, '⚔ 전투 안무'),
+        h('div', { class: 'sce-check-group-copy' }, '이 판정을 교전 라운드로 굴려요. 등급의 유효량(gain)이 상대 게이지에 쌓이고, 게이지가 차야 결착 비트가 나와요 — '
+          + '모델이 혼자 전투를 끝낼 길이 없어요. 라운드 입구는 이 판정을 단 ⚔ 액션 버튼 하나예요.'));
+      if (!fightOn(c)) {
+        sec.appendChild(addBtn('⚔ 전투 안무 켜기', () => {
+          c.fight = { gauge: 30 };
+          // 등급 중 하나는 gain > 0이어야 결착이 난다 — 조건 있는 첫 등급(대개 성공)에 10
+          if (!(c.grades || []).some((g) => g && Number(g.gain) > 0)) { const g0 = (c.grades || []).find((g) => g && g.when) || (c.grades || [])[0]; if (g0) g0.gain = 10; }
+          rerender();
+        }));
+        return sec;
+      }
+      const f = c.fight;
+      const others = schema.checks.filter((o) => o && o.id && o !== c && !fightOn(o));
+      sec.appendChild(h('div', { class: 'sce-check-field-grid is-roll' },
+        checkField('상대 게이지 크기', bindInput(f.gauge ?? '', (x) => {
+          const t = String(x).trim(); if (!t) delete f.gauge; else { const n = Number(t); f.gauge = Number.isFinite(n) && String(n) === t ? n : t; } rerender();
+        }, { cls: 'sce-w-m', ph: '30 + opp_n * 25' }), '숫자 또는 식. 등급 gain이 여기까지 쌓이면 결착 — 클수록 라운드가 길어져요.'),
+        checkField('반격 판정', bindSelect(f.reply ?? '', [['', '(없음 — 주인공만 때림)'], ...others.map((o) => [o.id, `${o.label || o.id} (${o.id})`])],
+          (v) => { if (v) f.reply = v; else delete f.reply; rerender(); }), '상대가 되받아치는 비트를 굴릴 평판정(회피·방어). 전투 안무가 달린 판정은 못 써요.'),
+        checkField('방치 턴', bindInput(f.idleTurns ?? '', (x) => { const n = parseInt(String(x).trim(), 10); if (Number.isInteger(n) && n >= 1) f.idleTurns = n; else delete f.idleTurns; rerender(); },
+          { cls: 'sce-w-s', ph: '8' }), '⚔ 없이 이만큼 지나면 교전을 정리해요 (기본 8).')));
+      sec.appendChild(h('div', { class: 'sce-check-field-grid is-grade' },
+        checkField('상대 이름', bindInput(f.foe ?? '', (x) => { if (x && x.trim()) f.foe = x; else delete f.foe; rerender(); }, { cls: 'sce-w-l', ph: '(선택) {변수} 가능 — 예: {target} 또는 산적 두목' }),
+          '개전 때 굳어 상태창 칩과 대기 줄에 실려요. 비우면 유저 글에서 짐작해요.', 'is-wide'),
+        checkField('개시 비트 후보 (한 줄에 하나)', bindArea((Array.isArray(f.flavor) ? f.flavor : []).join('\n'), (x) => {
+          const arr = String(x).split('\n').map((t) => t.trim()).filter(Boolean); if (arr.length) f.flavor = arr; else delete f.flavor; rerender();
+        }, '(비우면 기본 5종) 상대의 기술·습성이 드러나는 수 하나 / 지형·주변 사물을 쓰는 수 / …'),
+          '유저가 "대충 싸웠다"처럼 짧게 쓰고 ⚔를 누르면 시스템이 이 중 하나를 골라 개시 비트까지 써 줘요.', 'is-wide'),
+        checkField('시트 규칙 줄', bindArea(f.rule ?? '', (x) => { if (x && x.trim()) f.rule = x; else delete f.rule; rerender(); }, '(비우면 기본) 시스템이 굴린 결과다. 순서대로, 비트마다 한 문단 이상 …'),
+          '안무 시트 머리에 붙는 지시예요.', 'is-wide'),
+        checkField('대기 줄 (⚔ 없는 턴)', bindArea(f.hold ?? '', (x) => { if (x && x.trim()) f.hold = x; else delete f.hold; rerender(); }, '(비우면 기본) [교전 중 — 상대: {fight_foe} · 누적 {fight_gauge}/{fight_max}] 공방 없이 …'),
+          '교전이 열린 채 ⚔ 없이 보내는 턴마다 끝에 실려요. {fight_foe}·{fight_gauge}·{fight_max}·{fight_round} 사용 가능.', 'is-wide')));
+      f.win = f.win && typeof f.win === 'object' && !Array.isArray(f.win) ? f.win : {};
+      sec.appendChild(h('div', { class: 'sce-check-effect-group' }, h('div', { class: 'sce-check-subtitle' }, '🏆 승리 — 상태 효과 (게이지가 찬 라운드)'),
+        effectRows(schema, f.win.effects = f.win.effects || [], rerender)));
+      sec.appendChild(h('div', { class: 'sce-check-field-grid is-grade' },
+        checkField('승리 연출 지시', bindInput(f.win.inject ?? '', (x) => { if (x && x.trim()) f.win.inject = x; else delete f.win.inject; rerender(); },
+          { cls: 'sce-w-l', ph: '(비우면 기본) 결착 — 상대는 더 싸울 수 없다. 도주·항복·전투 불능 중 하나로 …' }), '', 'is-wide'),
+        checkField('패배 조건', bindInput(f.lose && typeof f.lose === 'object' ? f.lose.when ?? '' : '', (x) => {
+          const t = String(x).trim(); if (t) { if (!f.lose || typeof f.lose !== 'object') f.lose = {}; f.lose.when = t; } else delete f.lose; rerender();
+        }, { cls: 'sce-w-m', ph: '(선택) hp <= 0' }), '참이 되면 주인공 쪽 결착(패배) 비트. 비우면 패배 결착 없음.'),
+        checkField('패배 연출 지시', bindInput(f.lose && typeof f.lose === 'object' ? f.lose.inject ?? '' : '', (x) => {
+          if (!f.lose || typeof f.lose !== 'object') return; if (x && x.trim()) f.lose.inject = x; else delete f.lose.inject; rerender();
+        }, { cls: 'sce-w-l', ph: '(비우면 기본) 결착 — 주인공 쪽이 무너진다 …' }), '패배 조건이 있을 때만 써요.', 'is-wide')));
+      // 수 유형 (v1.15.0) — 주인공 수 낱말(비우면 기본표)·상대 수 가중치
+      sec.appendChild(h('div', { class: 'sce-check-group-copy' }, '수 유형: 유저 글의 낱말로 주인공의 수(공격·기술·수비·견제)를 읽고, 상대의 수(공격·밀어붙이기·수세·탐색)는 '
+        + '판세(몰림·주인공의 수·라운드)를 보고 시스템이 뽑아요. 낱말 칸을 비우면 기본 낱말표, 가중치를 비우면 기본 비율이에요.'));
+      if (f.moves && (typeof f.moves !== 'object' || Array.isArray(f.moves))) delete f.moves;
+      if (f.foeMoves && (typeof f.foeMoves !== 'object' || Array.isArray(f.foeMoves))) delete f.foeMoves;
+      sec.appendChild(h('div', { class: 'sce-check-field-grid is-grade' }, ...fightMod.MOVE_TYPES.map((k) => checkField(`주인공 수 낱말 — ${fightMod.MOVE_LABEL[k]}`,
+        bindInput((Array.isArray(f.moves?.[k]) ? f.moves[k] : []).join(', '), (x) => {
+          const arr = String(x).split(',').map((t) => t.trim()).filter(Boolean);
+          if (arr.length) { f.moves = f.moves || {}; f.moves[k] = arr; } else if (f.moves) { delete f.moves[k]; if (!Object.keys(f.moves).length) delete f.moves; }
+          rerender();
+        }, { cls: 'sce-w-l', ph: `(기본) ${fightMod.DEFAULT_MOVES[k].slice(0, 6).join(', ')} …` }),
+        '쉼표로 구분, 활용형으로("막는, 막아"). 글에서 가장 뒤에 나온 낱말의 유형이 그 턴의 수예요.', 'is-wide'))));
+      sec.appendChild(h('div', { class: 'sce-check-field-grid is-roll' }, ...fightMod.FOE_MOVES.map((k) => checkField(`상대 수 가중치 — ${fightMod.FOE_LABEL[k]}`,
+        bindInput(f.foeMoves?.[k] ?? '', (x) => {
+          const t = String(x).trim(); const n = Number(t);
+          if (t && Number.isFinite(n) && n >= 0) { f.foeMoves = f.foeMoves || {}; f.foeMoves[k] = n; } else if (f.foeMoves) { delete f.foeMoves[k]; if (!Object.keys(f.foeMoves).length) delete f.foeMoves; }
+          rerender();
+        }, { cls: 'sce-w-s', ph: String(fightMod.DEFAULT_FOE_MOVES[k]) }), k === 'attack' ? '기본 비율 위에 판세가 얹혀요 — 전부 탐색이면 공방 없는 전투가 돼요.' : ''))));
+      const hasLeave = (schema.actions || []).some((a) => a && (a.fightEnd === true || (typeof a.fightEnd === 'string' && a.fightEnd.trim())));
+      sec.appendChild(h('div', { class: 'sce-check-grade-actions' },
+        h('button', { class: 'sce-btn', style: 'flex:1', disabled: hasLeave || undefined, onclick: () => {
+          if ((schema.actions || []).some((a) => a && a.fightEnd)) return;
+          const taken = new Set(schema.actions.map((a) => a.id));
+          let id = 'leave_fight', n = 2; while (taken.has(id)) id = 'leave_fight' + (n++);
+          schema.actions.push({ id, label: '🚪 이탈', mode: 'oneshot', fightEnd: true, effects: [] });
+          rerender();
+        } }, hasLeave ? '✓ 이탈 버튼 있음' : '🚪 이탈 버튼 만들기 (교전만 닫음)'),
+        h('button', { class: 'sce-btn sce-danger', style: 'flex:1', onclick: () => { delete c.fight; rerender(); } }, '전투 안무 끄기 (등급 gain은 남음)')));
+      return sec;
+    };
     appendFoldBar(wrap, schema.checks);
     schema.checks.forEach((c, i) => {
       const hasBtn = (schema.actions || []).some((a) => a.check === c.id);
@@ -11659,7 +13473,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       block.appendChild(h('div', { class: 'sce-check-card-head' },
         h('div', { class: 'sce-check-identity' }, h('span', { class: 'sce-check-index' }, String(i + 1).padStart(2, '0')),
           h('div', {}, h('strong', {}, c.label || '이름 없는 판정'),
-            h('small', {}, `${c.id || 'ID 없음'} · ${c.roll || '굴림식 없음'}${c.vs != null && c.vs !== '' ? ` · 목표 ${c.vs}` : ''}`))),
+            h('small', {}, `${c.id || 'ID 없음'} · ${c.roll || '굴림식 없음'}${c.vs != null && c.vs !== '' ? ` · 목표 ${c.vs}` : ''}${c.fight && typeof c.fight === 'object' ? ' · ⚔ 전투 안무' : ''}`))),
         keepBtn(c, c.label || c.id || `판정 ${i + 1}`),
         foldBtn(c, c.label || c.id || `판정 ${i + 1}`),
         grip(schema.checks, i, rerender)));
@@ -11699,7 +13513,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               { cls: 'sce-w-m', ph: '(비우면 항상 — 기본 등급) roll == 20' }),
               'roll · mod · total · vs를 사용할 수 있습니다.'),
             checkField('등급 이름', bindInput(g.label, (x) => { g.label = x; rerender(); }, { cls: 'sce-w-s', ph: '등급 이름' }),
-              '판정 결과에 표시할 이름입니다.')),
+              '판정 결과에 표시할 이름입니다.'),
+            // 유효량 (v1.14.15) — 전투 안무가 켜진 판정만. 이 등급이 상대 게이지에 쌓는 양. 0이면 빗나감
+            c.fight && typeof c.fight === 'object' ? checkField('유효량 (gain)', bindInput(g.gain ?? '', (x) => {
+              const n = Number(String(x).trim()); if (String(x).trim() && Number.isFinite(n) && n >= 0) g.gain = n; else delete g.gain; rerender();
+            }, { cls: 'sce-w-s', ph: '0' }), '이 등급이 상대 게이지에 쌓는 양. 0·빈칸이면 빗나감. 하나는 0보다 커야 결착이 나요.') : null),
           h('div', { class: 'sce-check-effect-group' },
             h('div', { class: 'sce-check-subtitle' }, '상태 효과'),
             effectRows(schema, g.effects = g.effects || [], rerender)),
@@ -11718,11 +13536,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           const taken = new Set(schema.actions.map((a) => a.id));
           let id = 'roll_' + (c.id || 'check'), n = 2;
           while (taken.has(id)) id = 'roll_' + (c.id || 'check') + (n++);
-          schema.actions.push({ id, label: '🎲 ' + (c.label || c.id || '판정'), mode: 'oneshot', check: c.id, effects: [] });
+          schema.actions.push({ id, label: (c.fight && typeof c.fight === 'object' ? '⚔ ' : '🎲 ') + (c.label || c.id || '판정'), mode: 'oneshot', check: c.id, effects: [] });
           rerender();
-        } }, hasBtn ? '✓ 액션 버튼 있음' : '🎲 액션 버튼 만들기'),
+        } }, hasBtn ? '✓ 액션 버튼 있음' : (c.fight && typeof c.fight === 'object' ? '⚔ 액션 버튼 만들기' : '🎲 액션 버튼 만들기')),
       ));
       body.appendChild(grades);
+      body.appendChild(fightSection(c));
       if (!ckFold) block.appendChild(body);
       wrap.appendChild(block);
     });
@@ -12366,6 +14185,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           + '돈처럼 AI가 자꾸 임의로 바꾸는 변수에 걸어두면, 유저가 버튼을 켠 턴에만 움직여요.'
           + (actionOpts ? ` 현재 액션: ${actionOpts}` : ' (⚠ 아직 액션이 없다 — [액션] 탭에서 먼저 만들 것)'))));
       }
+      // 조건 잠금(when, v1.14.3) — 변수 상태로 여닫는다. 낱말(어휘 규약·확률)·액션(버튼)과 다른 세 번째 결.
+      row.append(h('div', { class: 'sce-ai-settings-gate' },
+        h('div', { class: 'sce-ai-settings-gate-head' },
+          h('strong', {}, '조건 잠금'),
+          h('small', {}, '조건식이 참인 턴에만 이 변수를 엽니다.')),
+        pair('조건식', bindInput(a.when, (x) => { a.when = x || undefined; rerender(); },
+          { cls: 'sce-w-m', ph: '예: pregnant / scene == "협상" (비우면 잠금 없음)' }),
+          '변수 상태로 여닫아요. "이 국면에서만 움직이는 값"(임신 진행도·협상치처럼)에 걸면 그 밖의 턴엔 보조 AI에게 보이지도 않아 토큰도 안 들어요. '
+          + '어떤 언어로 채팅해도 똑같고, 메인 모델이 특정 말을 써 주길 기다릴 필요가 없어요. 낱말·액션 잠금과 같이 걸면 전부 만족해야 열려요. '
+          + '루아 브리지 모드에선 프롬프트엔 실리고 적용할 때만 걸러요.')));
       row.prepend(h('div', { class: 'sce-ai-settings-allow-head' },
         h('div', {}, h('strong', {}, def?.label || a.id || '변수 미선택'), h('small', {}, a.id || 'ID 없음')),
         grip(allow, i, rerender)));
@@ -12409,6 +14238,25 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   let patchChoices = {};   // 충돌 해소 선택('cf:키'), 개명 id('rn:키'), 삭제 체크('rm:섹션:id')
   let patchBackup = null;  // 적용 직전 스키마 — 되돌리기 1슬롯
   let patchReport = null;  // 마지막 적용 내역 (rerender를 넘어 보여줘야 해서 상태로)
+  // 패치가 지운 변수의 참조 정리 (v1.20.1) — [변수] 탭 🧹 정리하고 지우기와 같은 planVarPurge를 applyPatch에 넘긴다.
+  // 💬 대화·🗂 정리해서 반영·✨ 창작·② 붙여넣기가 다 이 문으로 들어온다 (제보: 상태 요약의 {id} 하나가 삭제 패치 전체를 막았다)
+  const patchPurgeOpts = { purge: (s, ids) => { const p = planVarPurge(s, ids); return { schema: p.schema, notes: p.notes, blockers: p.blockers }; } };
+  /** 지금 체크대로 시험 반영해 보고 — 지운 변수를 쓰던 자리가 같이 걷히면 반영 전에 보인다. 지울 변수가 없으면 시험도 안 한다 */
+  function purgePreviewBox(p2, resolutions) {
+    const ids = [...((p2.remove || {}).vars || []), ...((p2.remove || {}).derived || [])];
+    if (!ids.length) return null;
+    let r;
+    try { r = patchMod.applyPatch(schema, p2, resolutions, patchPurgeOpts); } catch { return null; }
+    if (!r.ok) {   // 충돌 미선택 같은 실패는 [반영]을 누를 때 뜬다 — 여기선 정리가 막힌 것만 미리
+      return r.purgeBlocked ? h('div', { class: 'sce-purge-preview' }, ...r.errors.map((e) => h('div', { class: 'sce-err' }, `✖ ${e}`))) : null;
+    }
+    const notes = r.applied.purged || [];
+    if (!notes.length) return null;
+    return h('details', { class: 'sce-fold sce-purge-preview', open: notes.length <= 6 ? 'open' : null },
+      h('summary', {}, `🧹 지운 변수를 쓰던 자리도 같이 정리돼요 — ${notes.length}곳`),
+      ...notes.map((n) => h('div', { class: 'sce-hint', style: 'margin:0' }, '· ' + n)));
+  }
+  const purgedTail = (a) => (a && a.purged && a.purged.length ? ` · 참조 정리 ${a.purged.length}곳` : '');
   let jsonDraft = null;    // 원본 JSON 편집 중 내용 (null = 현재 작업본과 같음)
   let jsonDraftDirty = false;
   let jsonImportPreview = null; // 전체 교체 전 검사 결과
@@ -12418,10 +14266,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // ── 위층 (AI에게 맡기기) 상태 — docs/design-내장-AI-생성.md ──
   let aiReq = '';           // 요청 문구
   let aiCtxOn = true;       // 봇 설명·로어북 동봉 여부
+  const assembleCtx = (ctx) => assembleBotContext(filterBotCtx(ctx, botCtxPick));   // 📚 고른 것만 (v1.16.1)
   let aiBotCtx;             // getBotContext 결과 캐시 (undefined = 아직 안 읽음, null = 못 읽음)
   let aiBotCtxError = null; // 캐릭터 연결 실패를 실제 빈 컨텍스트와 구분
   let aiGenModel;           // 생성 모델 선택 캐시 { choice, staticId } (undefined = 아직 안 읽음)
   let aiModelIds;           // 리수 DB의 모델 id { main, sub } (undefined = 미시도, null = 못 읽음)
+  let aiCli;                // 이 PC 다리 연결 확인 결과 (undefined = 미시도, null = 확인 중, { ok, models, backends } | { error })
   // 생성 모델 선택 줄 (v0.78) — 예전엔 [AI 어시스턴트] 탭 안에만 있었다. 그런데 생성은
   // 거기서만 일어나지 않는다: 에셋 팩 변환도, 상태창 꾸미기도 같은 `ai.generate`를 탄다.
   // 설정은 전역이라 이미 적용되고 있었는데 **고르는 자리가 안 보여서** 늘 보조 모델로
@@ -12436,12 +14286,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         gmLine.appendChild(h('span', { class: 'sce-hint', style: 'margin:0' }, '생성 모델 읽는 중…'));
         return;
       }
-      const save = () => ai.setGenModel({ choice: aiGenModel.choice, staticId: aiGenModel.staticId });
+      const save = () => ai.setGenModel({ choice: aiGenModel.choice, staticId: aiGenModel.staticId, cliUrl: aiGenModel.cliUrl, cliModel: aiGenModel.cliModel });
       gmLine.appendChild(h('span', { class: 'sce-hint', style: 'margin:0' }, '생성 모델:'));
       gmLine.appendChild(bindSelect(aiGenModel.choice, [
         ['aux', '보조 모델 (기본)'],
         ['main', '메인 모델 (대화용 그대로)'],
         ['static', '직접 지정 (실험적)'],
+        ['cli', '이 PC의 Claude Code · Codex (구독)'],
       ], (x) => { aiGenModel.choice = x; save(); rerender(); }));
       if (aiGenModel.choice === 'static') {
         gmLine.appendChild(bindInput(aiGenModel.staticId, (x) => { aiGenModel.staticId = x.trim(); save(); },
@@ -12466,12 +14317,47 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             'id를 못 읽는 리수 버전입니다 — 보조 모델을 상위로 교체하는 우회를 쓰세요'));
         }
       }
+      if (aiGenModel.choice === 'cli') {
+        // 이 PC 다리 (v1.15.0) — 주소 → [연결 확인] → 다리가 준 모델 목록. 확인 결과는 이 편집기 인스턴스에만 산다.
+        const CLI_URL = 'http://127.0.0.1:5181';
+        if (!aiGenModel.cliUrl) aiGenModel.cliUrl = CLI_URL;
+        gmLine.appendChild(bindInput(aiGenModel.cliUrl, (x) => { aiGenModel.cliUrl = x.trim() || CLI_URL; aiCli = undefined; save(); renderGmLine(); },
+          { cls: 'sce-w-m', ph: CLI_URL, title: '이 PC에서 cli-bridge.bat이 켜진 주소' }));
+        const probe = () => {
+          if (!ai.probeCli) { aiCli = { error: '이 플러그인 판은 연결 확인이 없어요 — 플러그인을 다시 임포트해 주세요' }; renderGmLine(); return; }
+          aiCli = null; renderGmLine();
+          Promise.resolve(ai.probeCli(aiGenModel.cliUrl))
+            .then((v) => { aiCli = v && (v.ok || v.error) ? v : { error: '응답 없음' }; })
+            .catch((e) => { aiCli = { error: e.message }; })
+            .then(() => { if (!destroyed) renderGmLine(); });
+        };
+        if (aiCli === undefined) {
+          gmLine.appendChild(h('button', { class: 'sce-btn sce-mini', onclick: probe }, '🔌 연결 확인'));
+        } else if (aiCli === null) {
+          gmLine.appendChild(h('span', { class: 'sce-hint', style: 'margin:0' }, '확인 중…'));
+        } else if (aiCli.ok) {
+          const models = aiCli.models && aiCli.models.length ? aiCli.models : [{ id: 'claude-code', label: 'Claude Code (기본 모델)' }];
+          if (!models.some((m) => m.id === aiGenModel.cliModel)) { aiGenModel.cliModel = models[0].id; save(); }
+          gmLine.appendChild(bindSelect(aiGenModel.cliModel, models.map((m) => [m.id, m.label || m.id]), (x) => { aiGenModel.cliModel = x; save(); }));
+          const b = aiCli.backends || {};
+          const cc = b['claude-code']; const cx = b.codex;
+          const parts = [cc && cc.found ? ('Claude Code ' + (cc.version || '')).trim() : 'Claude Code 없음',
+            cx && cx.found ? (cx.loggedIn === false ? 'Codex 로그인 안 됨' : 'Codex') : 'Codex 없음'];
+          gmLine.appendChild(h('span', { class: 'sce-hint', style: 'margin:0' }, '✓ ' + parts.join(' · ')));
+          gmLine.appendChild(h('button', { class: 'sce-btn sce-mini', onclick: probe }, '다시 확인'));
+        } else {
+          gmLine.appendChild(h('span', { class: 'sce-hint', style: 'margin:0' }, '✗ ' + (aiCli.error || '연결 실패')));
+          gmLine.appendChild(h('button', { class: 'sce-btn sce-mini', onclick: probe }, '다시 확인'));
+        }
+      }
       const copy = aiGenModel.choice === 'aux'
         ? (compact ? '보조 모델로 변환해요 — 결과가 부실하면 메인 모델로 바꿔 보세요.'
           : '보조 모델로 생성해요. 품질이 낮으면 더 높은 성능의 모델로 바꿔 보세요.')
         : aiGenModel.choice === 'main'
           ? '대화 모델로 보내요. 일부 환경에서는 인증 문제로 실패할 수 있어요.'
-          : '입력한 모델 id로 보내요. Risu 모델 설정에 표시된 id를 사용해 주세요.';
+          : aiGenModel.choice === 'cli'
+            ? '이 PC에서 켜 둔 다리(tools/cli-bridge)를 거쳐 Claude Code·Codex 구독으로 생성해요. 리수 데스크톱·셀프호스트용이에요. 웹 리수는 실험적으로 — 고급 설정 → [비권장 설정 보이기]를 켜면 나오는 [직접 요청 보내기]를 켜면 닿아요(리수의 모든 요청이 브라우저에서 바로 나가서 모델에 따라 오류가 날 수 있으니 다리를 쓸 때만). 포켓리스에서는 안 돼요. RP 채팅은 그대로 리수 모델이에요.'
+            : '입력한 모델 id로 보내요. Risu 모델 설정에 표시된 id를 사용해 주세요.';
       gmLine.appendChild(h('div', { class: 'sce-ai-model-copy' }, copy));
     };
     renderGmLine();
@@ -12491,7 +14377,86 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   let patchSource = 'json'; // 패치 계획·적용 UI를 어느 층에 그릴까: 'top'(위층 생성) | 'json'(② 붙여넣기) | 'chat'(💬 대화)
   // 💬 대화 상태 (v1.9.0) — 편집기 인스턴스에만 산다(닫으면 사라진다). msgs[]: { role:'user'|'ai', text, json?, pending?, applied?, jsonError? }
   // sent/got = 이 대화에서 보낸·받은 토큰 추정 누적 — 리수 호출 결과에 사용량이 안 실려 와서 추정이 한계다.
-  let chat = { msgs: [], busy: false, seq: 0, note: null, sent: 0, got: 0, draft: '' };
+  let chat = { id: '', title: '', msgs: [], busy: false, seq: 0, note: null, sent: 0, got: 0, draft: '' };
+  // 🧑‍🎨 봇 제작 (v1.16.0) — 설정집(캐릭터별 저장) + 전용 대화(편집기를 닫으면 사라짐). 설계 docs/design-봇제작-대화.md
+  let bible = bibleMod.emptyBible();
+  let bibleChat = { msgs: [], busy: false, seq: 0, note: null, sent: 0, got: 0, draft: '' };
+  let bibleUndo = [];           // 수정안 적용·지우기 전 설정집 (최근 10)
+  let bibleClearArm = false;
+  let bibleOpen = false;        // 스택형 폴백의 접기
+  let bibleSheetFormat = '';    // 🪪 시트 형식(OOC 명령어) — 기기 공통(ai.loadBiblePrefs/saveBiblePrefs), 모든 봇이 같이 쓴다 (v1.17.0)
+  let bibleFolderDraft = '';    // 📁 새 폴더 이름 입력칸 (다시 그려도 남게)
+  const bibleSecOpen = {};      // 구역 접힘 기억 (v1.18.1) — 📚 항목·📁 폴더·🪪 시트·🧩 심코어로 갈 것. 처음은 내용이 있으면 열고, 그 뒤는 유저가 접은 대로
+  let biblePrefsTimer = null;
+  const biblePrefsPersist = () => {
+    if (!(ai && typeof ai.saveBiblePrefs === 'function')) return;
+    clearTimeout(biblePrefsTimer);
+    biblePrefsTimer = setTimeout(() => { try { Promise.resolve(ai.saveBiblePrefs({ sheetFormat: bibleSheetFormat })).catch(() => {}); } catch { /* 방어 */ } }, 250);
+  };
+  if (ai && typeof ai.loadBiblePrefs === 'function') {
+    try {
+      Promise.resolve(ai.loadBiblePrefs()).then((p) => { if (destroyed || !p) return; bibleSheetFormat = String(p.sheetFormat || '').slice(0, bibleMod.LIMITS.sheetFormatChars); if (bibleSheetFormat) render(); }).catch(() => {});
+    } catch { /* 방어 */ }
+  }
+  let bibleSaveTimer = null;
+  const biblePersist = () => {
+    if (!(ai && typeof ai.saveBible === 'function')) return;
+    clearTimeout(bibleSaveTimer);
+    bibleSaveTimer = setTimeout(() => { try { Promise.resolve(ai.saveBible(bible)).catch(() => {}); } catch { /* 방어 */ } }, 250);
+  };
+  if (ai && typeof ai.loadBible === 'function') {
+    try {
+      Promise.resolve(ai.loadBible()).then((raw) => { if (destroyed || !raw) return; bible = bibleMod.normalizeBible(raw); if (!bibleMod.bibleIsBlank(bible)) render(); }).catch(() => {});
+    } catch { /* 방어 */ }
+  }
+  // 📂 여러 채팅 + 저장 (v1.16.0) — 지금 채팅과 지난 채팅을 캐릭터별로 남긴다(어댑터 ai.loadChats/saveChats). 노벨 스튜디오의
+  // 새 채팅·지난 채팅. "대화는 안 남긴다"(2026-09-10)를 뒤집는 결정 — 유저가 노벨 스튜디오를 써 보고 그쪽 모양을 원했다.
+  let chatShelf = [];            // { id, title, msgs, at } — 새것부터
+  let chatListOpen = false;      // 📂 목록 펼침
+  let chatDelArm = false;        // 🗑 두 번 누르기 (규칙 #6 — 패널 위 confirm 금지)
+  let chatSettingsOpen = false;  // ⚙ 모델·전송·지침 접이식
+  let chatProposal = null;       // 🗂 제안 상자 부가 { reasons, note, picks, fresh } — patchPlan·patchChoices·aiFull은 창작 탭과 공유
+  let chatPersistTimer = null;
+  const chatPersist = () => {
+    if (!(ai && typeof ai.saveChats === 'function')) return;
+    if (chatPersistTimer) clearTimeout(chatPersistTimer);
+    chatPersistTimer = setTimeout(() => {
+      chatPersistTimer = null;
+      try { Promise.resolve(ai.saveChats({ current: { id: chat.id, title: chat.title, msgs: sanitizeChatMsgs(chat.msgs) }, shelf: chatShelf })).catch(() => {}); } catch { /* 방어 */ }
+    }, 400);
+  };
+  const dropChatProposal = () => { if (patchSource === 'chat') { patchPlan = null; patchChoices = {}; aiFull = null; chatProposal = null; } };
+  /** 지금 채팅을 지난 채팅 맨 앞에 (비었으면 안 넣는다) */
+  const shelveChat = () => {
+    if (!chat.msgs.length) return;
+    chatShelf.unshift({ id: chat.id || chatUid(), title: chat.title, msgs: sanitizeChatMsgs(chat.msgs), at: Date.now() });
+    chatShelf = sanitizeChats({ shelf: chatShelf }).shelf;
+  };
+  const freshChat = (keepDraft = true) => ({ id: chatUid(), title: '', msgs: [], busy: false, seq: chat.seq + 1, note: null, sent: 0, got: 0, draft: keepDraft ? chat.draft : '' });
+  function newChat() { if (chat.busy) return; dropChatProposal(); for (const m of chat.msgs) if (m.pending) m.pending = false; shelveChat(); chat = freshChat(); chatListOpen = false; chatDelArm = false; chatPersist(); rerender(); }
+  function clearChat() { if (chat.busy) return; dropChatProposal(); chat = freshChat(); chatDelArm = false; chatPersist(); rerender(); }
+  function openChat(id) {
+    if (chat.busy) return;
+    const x = chatShelf.find((c) => c.id === id);
+    if (!x) return;
+    dropChatProposal();
+    chatShelf = chatShelf.filter((c) => c.id !== id);
+    shelveChat();
+    chat = { ...freshChat(), id: x.id, title: x.title, msgs: x.msgs.map((m) => ({ ...m })) };
+    chatListOpen = false; chatPersist(); rerender();
+  }
+  function deleteShelved(id) { chatShelf = chatShelf.filter((c) => c.id !== id); if (!chatShelf.length) chatListOpen = false; chatPersist(); rerender(); }
+  if (ai && typeof ai.loadChats === 'function') {
+    try {
+      Promise.resolve(ai.loadChats()).then((raw) => {
+        if (destroyed) return;
+        const s = sanitizeChats(raw);
+        if (!chat.msgs.length && s.current.msgs.length) { chat.id = s.current.id || chatUid(); chat.title = s.current.title; chat.msgs = s.current.msgs; }
+        chatShelf = s.shelf;
+        if (s.current.msgs.length || s.shelf.length) render();
+      }).catch(() => {});
+    } catch { /* 방어 */ }
+  }
   // 템플릿에서 시작 (v1.9.1) — 1층 창작·대화 탭 안에서도 내장 템플릿을 연다. 패널의 [편집 작업공간 → 템플릿에서 시작]과 같은 일.
   // 실기 제보: "대화는 AI 어시스턴트에 있는데 템플릿은 다른 메뉴라 찾기 불편하다" + 빈 작업본은 통짜 규격서(42K)가 나가고
   // 빈 템플릿만 열어도 패치 경로(8.6K)로 떨어진다 — 대화로 새 봇을 만들 때 첫 수가 템플릿이어야 싸다.
@@ -12566,6 +14531,51 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return aiBotCtx;
   }
 
+  // 📚 보낼 것 고르기 (v1.16.1) — 설명·로어북 항목마다 체크. 선택은 캐릭터별 uiPrefs(ctx)에 남고 세 창구가 같이 쓴다.
+  // 체크 하나는 다시 그리지 않고(접힘 유지) 요약줄·미터만 갱신, [모두 켜기/끄기]는 다시 그린다.
+  let ctxPickOpen = false;
+  function botCtxPicker(onChange) {
+    const ctx = aiBotCtx;
+    if (!ctx) return null;
+    const lore = (ctx.lore || []).map((l, i) => ({ l, key: loreKey(l, i), bytes: byteLen(String(l.content || '').trim()),
+      skip: String(l.name || '').includes('⚙simcore') || !String(l.content || '').trim() })).filter((x) => !x.skip);
+    const descBytes = byteLen(String(ctx.desc || '').trim());
+    const det = h('details', { class: 'sce-fold sce-ctx-pick' });
+    det.open = ctxPickOpen;
+    det.addEventListener('toggle', () => { ctxPickOpen = det.open; });
+    const sum = h('summary', {});
+    const refreshSum = () => {
+      const a = assembleCtx(ctx);
+      const on = lore.filter((x) => !botCtxPick.off.has(x.key)).length;
+      sum.textContent = `📚 보낼 것 고르기 — 설명 ${botCtxPick.desc && descBytes ? '✓' : '✗'} · 로어북 ${on}/${lore.length} · ${(a.bytes / 1024).toFixed(1)}KB${a.truncated ? ' ⚠ 64KB에서 잘림' : a.bytes > BOT_CTX_WARN ? ' ⚠ 20KB 넘음' : ''}`;
+    };
+    refreshSum();
+    det.appendChild(sum);
+    det.appendChild(h('div', { class: 'sce-hint' },
+      '로어북 위치는 봇마다 제각각이라 앞에서부터 자르지 않아요 — 체크한 것만 보내고, 선택은 이 캐릭터에 기억해요. 20KB를 넘으면 ⚠, 64KB에서는 잘려요.'));
+    const changed = () => { saveFoldPrefs(); refreshSum(); if (onChange) onChange(); };
+    const row = (checked, label, bytes, onToggle) => {
+      const cb = h('input', { type: 'checkbox' }); cb.checked = checked;
+      cb.onchange = () => { onToggle(cb.checked); changed(); };
+      return h('label', { class: 'sce-ctx-pick-row' }, cb, h('span', { class: 'sce-ctx-pick-name' }, label), h('span', { class: 'sce-ctx-pick-kb' }, `${(bytes / 1024).toFixed(1)}KB`));
+    };
+    det.appendChild(h('div', { class: 'sce-row' },
+      h('button', { class: 'sce-btn sce-mini', onclick: () => { botCtxPick.desc = true; botCtxPick.off.clear(); changed(); rerender(); } }, '모두 켜기'),
+      h('button', { class: 'sce-btn sce-mini', onclick: () => { botCtxPick.desc = false; for (const x of lore) botCtxPick.off.add(x.key); changed(); rerender(); } }, '모두 끄기'),
+      // 리수에서 로어북을 고쳤거나 캐릭터 정보가 묵었을 때 — 캐시를 비우고 다시 읽는다 (v1.16.3)
+      h('button', { class: 'sce-btn sce-mini', title: '리수에서 설명·로어북을 고친 뒤 편집기를 닫지 않고 다시 읽어요', onclick: async () => {
+        aiBotCtx = undefined; aiBotCtxError = null; rerender();
+        await fetchBotCtx(true);
+        if (!destroyed) rerender();
+      } }, '↻ 다시 읽기')));
+    const list = h('div', { class: 'sce-ctx-pick-list' });
+    if (descBytes) list.appendChild(row(botCtxPick.desc, '봇 설명 (description)', descBytes, (on) => { botCtxPick.desc = on; }));
+    for (const x of lore) list.appendChild(row(!botCtxPick.off.has(x.key), (x.l.folder ? `${x.l.folder} › ` : '') + (x.l.name || '(이름 없음)'), x.bytes, (on) => { if (on) botCtxPick.off.delete(x.key); else botCtxPick.off.add(x.key); }));
+    if (!descBytes && !lore.length) list.appendChild(h('div', { class: 'sce-hint' }, '보낼 설명·로어북이 없어요.'));
+    det.appendChild(list);
+    return det;
+  }
+
   // diag = { findings, stats } — 진단 결과에서 바로 부를 때. 요청 문구 대신 문제 목록이 실린다.
   async function runAiGenerate(diag = null) {
     if (!ai || !ai.generate || aiGen.busy) return;
@@ -12577,12 +14587,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     rerender();
 
     let ctxText = '';
-    if (aiCtxOn) ctxText = assembleBotContext(await fetchBotCtx()).text;
+    if (aiCtxOn) ctxText = assembleCtx(await fetchBotCtx()).text;
     if (aiGen.seq !== mySeq || destroyed) return;
 
     const blank = !diag && schemaIsBlank(schema); // 진단은 스키마가 있어야 돌았으니 항상 패치 모드
     const stripFence = (raw) => {
-      const m = String(raw).trim().match(/```(?:json)?\s*([\s\S]*?)```/);
+      const m = String(raw).trim().match(/```(?:json)?\s*([\s\S]*?)```/i);
       return (m ? m[1] : String(raw)).trim();
     };
     const jsonParseFailure = (raw, error) => {
@@ -12611,6 +14621,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       let parsedJson;
       try { parsedJson = JSON.parse(stripFence(text)); }
       catch (e) {
+        // 패치로 못 하는 일을 말로 알려 온 답 (v1.21.0) — "[상점] 탭에서…"는 규격이 시킨 대로 한 것이지 형식 실패가 아니다.
+        // 재시도하면 "JSON 하나만"에 떠밀려 액션으로 흉내 낸 패치가 온다. 중괄호 없이 탭을 가리키는 답만 — 그 밖의 산문은 종전대로 재시도
+        if (!blank && !String(text).includes('{') && /\[[^\]\n]{1,24}\]/.test(text)) return { ok: false, guide: String(text).trim() };
         const failure = jsonParseFailure(text, e);
         // 잘림 감지 — 짧은 출력의 문법 오류는 모델 실수(재시도가 약)지만, 길게 쓰다
         // 안 닫힌 채 끝난 건 응답 길이 한계(재시도가 무익)다. 갈래를 나눠 안내한다.
@@ -12623,6 +14636,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         if (!v.ok) return { ok: false, errors: v.errors.map((e) => `${e.path} — ${e.msg}`) };
         return { ok: true, full: { schema: parsedJson, warnings: v.warnings } };
       }
+      // 패치로 할 일이 없고 안내만 있는 답 (v1.21.0) — 규격의 { "note": "…" } 꼴
+      if (parsedJson && typeof parsedJson.note === 'string' && parsedJson.note.trim() && !parsedJson.add && !parsedJson.update && !parsedJson.remove) {
+        return { ok: false, guide: parsedJson.note.trim() };
+      }
       const p = patchMod.parsePatch(text);
       if (!p.ok) return { ok: false, errors: p.errors };
       const plan = patchMod.planPatch(schema, p.patch);
@@ -12634,6 +14651,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ? buildPatchExportPrompt(schema, { findings: diag.findings, stats: diag.stats, botCtx: ctxText })
       : buildAiRequestPrompt(schema, req, ctxText);
     const selectedModelLabel = aiGenModel?.choice === 'main' ? '메인 모델'
+      : aiGenModel?.choice === 'cli' ? '이 PC의 Claude Code·Codex'
       : aiGenModel?.choice === 'static' ? '직접 지정 모델' : '보조 모델';
     let fatal = null, text = null, got = null;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -12655,7 +14673,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       text = res;
       got = inspect(res);
       if (got.ok) break;
-      if (got.truncated) break; // 잘린 출력은 재시도해도 같은 자리에서 잘린다 — 안내로 직행
+      if (got.truncated || got.guide) break; // 잘린 출력은 재시도해도 같은 자리에서 잘린다 — 안내로 직행. 말로 온 안내도 그대로 보여 준다
     }
 
     aiGen.busy = false;
@@ -12664,6 +14682,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     } else if (fatal) {
       aiGen.note = `⚠ ${selectedModelLabel} 호출 실패 — ${fatal.msg}`
         + ' · 생성 모델을 바꾸거나 [규격서 복사]를 이용해 주세요.';
+    } else if (!got.ok && got.guide) {
+      aiGen.note = `💬 ${selectedModelLabel}의 답 — ${got.guide}`;
     } else if (!got.ok && got.truncated) {
       aiGen.note = `⚠ ${selectedModelLabel} 응답이 중간에 잘렸어요 — JSON이 닫히지 않은 채 `
         + `${Math.max(1, Math.round(text.length / 1024))}KB에서 끊겼습니다. 보통 모델의 **응답 최대 길이** 한계라 `
@@ -12697,13 +14717,33 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   let cssDesignPolish = true;
   let cssGen = { busy: false, seq: 0, note: null };
   let cssBackup = null;     // { mode, template, customCSS } — 꾸미기 적용 직전 상태 (되돌리기 1슬롯)
+  let cssMaterial = '';     // 출발 재질 id (v1.22.0) — '' = 자동(봇 정보에서 소재를 고르게)
+
+  // 되돌리기 1슬롯 — templates[]까지 떠 놓는다 (배치 적용이 그 안의 한 장을 갈아끼우므로)
+  function snapshotCss() {
+    const ui = schema.statusUI;
+    cssBackup = { mode: ui.mode, template: ui.template, customCSS: ui.customCSS,
+      templates: ui.templates ? JSON.parse(JSON.stringify(ui.templates)) : undefined };
+  }
+  // 재질 프리셋 그대로 입히기 (v1.22.0) — 옛 레시피 버튼은 되돌리기가 없어 손으로 쓴 CSS를 말없이 덮었다
+  function applyMaterial(m) {
+    snapshotCss();
+    schema.statusUI.customCSS = m.css;
+    cssGen.note = `✅ 재질 "${m.name}"을 입혔습니다 — 마음에 안 들면 [꾸미기 되돌리기].`;
+    rerender();
+  }
+  // 꾸미기 규격서의 봇 정보 — 📚 고르기·동봉 끄기를 따른다. 복사 옆문은 동기라 읽어 둔 것만 쓴다
+  const designOpts = (ctx) => ({ material: cssMaterial,
+    botCtx: designCtxText(aiCtxOn && ctx ? filterBotCtx(ctx, botCtxPick) : null, schema) });
 
   function statusPreviewEl(uid) {
     // uid는 채팅 메시지 번호·다른 미리보기와 겹치지 않게 — 접기 상태가 서로를 건드리면 안 된다
     const pv = h('div', { class: 'sce-preview' });
     try {
       const v = validateSchema(schema);
-      if (v.ok) {
+      if (schema.statusUI?.mode === 'off') {
+        pv.textContent = '상태창을 표시하지 않기로 했어요 — 채팅에 아무것도 안 그려요. 변수·규칙·모델용 상태 블록은 그대로 돌아요.';
+      } else if (v.ok) {
         pv.innerHTML = renderStatusHtml(schema, engine.initState(schema), null,
           (schema.actions || []).map((a) => ({ id: a.id, label: a.label ?? a.id, armed: false })),
           { includeStyle: true, uid });
@@ -12736,10 +14776,26 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
     wrap.appendChild(modeSwitch);
 
+    // 봇 정보는 미리 읽어 둔다 — 복사 옆문(동기)이 쓸 수 있게. 다 읽어도 다시 그리지 않는다 (누를 때 쓰면 그만)
+    if (aiBotCtx === undefined && aiCtxOn && ai && ai.getBotContext) fetchBotCtx().catch(() => {});
+
+    // 출발 재질 (v1.22.0) — 자동이면 봇 정보에서 소재를 고르게 하고, 고르면 그 재질 위에서 이 봇에 맞게 변주하게 한다
+    const mat = STATUS_MATERIALS.find((m) => m.id === cssMaterial) || null;
+    const matRow = h('div', { class: 'sce-row sce-design-material' },
+      h('span', { class: 'sce-hint', style: 'margin:0' }, '출발 재질'),
+      bindSelect(cssMaterial, [['', '자동 — 봇 설정을 보고 정하기'],
+        ...STATUS_MATERIALS.map((m) => [m.id, `${m.name} · ${m.fit}`])], (x) => { cssMaterial = x; rerender(); }));
+    if (mat && !layoutMode) {
+      matRow.appendChild(h('button', { class: 'sce-btn sce-mini', title: '생성 없이 이 재질을 그대로 입혀요 (되돌리기 가능)',
+        onclick: () => applyMaterial(mat) }, '그대로 입히기'));
+    }
+    wrap.appendChild(matRow);
+    if (mat) wrap.appendChild(h('div', { class: 'sce-hint' }, mat.brief));
+
     const cssActions = h('div', { class: 'sce-design-actions' });
     const cssRequest = bindArea(cssReq, (x) => { cssReq = x; }, layoutMode
-      ? '원하는 배치·분위기 — 예: 왼쪽 칭호 칸, 오른쪽 수치 2열, 하단 계약 칩 / 작전 지도: 배경 에셋 worldmap 위에 거점 핀'
-      : '원하는 분위기 — 예: 낡은 신문지 느낌, 세리프 폰트, 붉은 도장 포인트');
+      ? '원하는 배치·분위기 (비워 두면 봇 설정을 보고 정해요) — 예: 왼쪽 칭호 칸, 오른쪽 수치 2열, 하단 계약 칩 / 작전 지도: 배경 에셋 worldmap 위에 거점 핀'
+      : '원하는 분위기 (비워 두면 봇 설정을 보고 정해요) — 예: 낡은 신문지 느낌, 명조, 붉은 도장 포인트');
     cssRequest.className = 'sce-design-request';
     cssRequest.setAttribute('aria-label', layoutMode ? '원하는 배치와 분위기' : '원하는 분위기');
     cssActions.appendChild(cssRequest);
@@ -12775,7 +14831,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     wrap.appendChild(h('div', { class: 'sce-design-polish' },
       bindCheck(cssDesignPolish, (x) => { cssDesignPolish = x; rerender(); }, '획일적인 AI 디자인 줄이기'),
       h('span', { class: 'sce-hint', style: 'margin:0' },
-        'Hallmark 가이드를 보정 지침으로 더해 흔한 카드·배지 남발을 줄여요.'),
+        '디자인 지침을 같이 보내요 — 봇의 세계에서 소재 고르기, 계획을 먼저 적기, 흔한 기본값 피하기, 글자 대비. '
+        + 'Hallmark와 Anthropic frontend-design에서 상태창에 맞는 것만 추렸어요.'),
       h('a', { class: 'sce-hallmark-link', href: 'https://github.com/Nutlope/hallmark',
         target: '_blank', rel: 'noopener noreferrer', title: 'Hallmark GitHub 저장소 열기' }, 'GitHub ↗')));
 
@@ -12793,8 +14850,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         : '분위기 문구와 이 봇의 실제 상태창 구조가 담긴 규격서를 복사해요. 웹 AI에게 주고, '
           + '받은 CSS는 세부 편집기 상태창 탭의 커스텀 CSS 칸에 붙여넣으세요.',
       () => (cssMode === 'layout'
-        ? buildLayoutSpecPrompt(schema, cssReq, cssDesignPolish)
-        : buildCssSpecPrompt(schema, cssReq, cssDesignPolish)), [], { collapsible: true }).mount(external);
+        ? buildLayoutSpecPrompt(schema, cssReq, cssDesignPolish, designOpts(aiBotCtx))
+        : buildCssSpecPrompt(schema, cssReq, cssDesignPolish, designOpts(aiBotCtx))), [], { collapsible: true }).mount(external);
     wrap.appendChild(external);
     return wrap;
   }
@@ -12807,9 +14864,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     rerender();
     let res = null;
     try {
+      // 봇 정보를 같이 보낸다 (v1.22.0) — 없으면 모델은 어느 봇에나 맞는 기본값을 낸다. 못 읽어도 생성은 계속한다
+      const dOpts = { ...designOpts(aiCtxOn ? await fetchBotCtx().catch(() => null) : null), gen: true };
+      if (cssGen.seq !== mySeq || destroyed) return;
       res = await ai.generate(layout
-        ? buildLayoutSpecPrompt(schema, cssReq, cssDesignPolish)
-        : buildCssSpecPrompt(schema, cssReq, cssDesignPolish));
+        ? buildLayoutSpecPrompt(schema, cssReq, cssDesignPolish, dOpts)
+        : buildCssSpecPrompt(schema, cssReq, cssDesignPolish, dOpts));
     } catch (e) { res = { error: '호출 예외: ' + e.message }; }
     if (cssGen.seq !== mySeq || destroyed) return;
     cssGen.busy = false;
@@ -12821,11 +14881,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       rerender(); return;
     }
     const ui = schema.statusUI;
-    // 되돌리기 1슬롯 — templates[]까지 떠 놓는다 (배치 적용이 그 안의 한 장을 갈아끼우므로)
-    const takeBackup = () => {
-      cssBackup = { mode: ui.mode, template: ui.template, customCSS: ui.customCSS,
-        templates: ui.templates ? JSON.parse(JSON.stringify(ui.templates)) : undefined };
-    };
+    const takeBackup = snapshotCss;
     const restoreBackup = () => {
       ui.mode = cssBackup.mode; ui.template = cssBackup.template; ui.customCSS = cssBackup.customCSS;
       if (cssBackup.templates) ui.templates = JSON.parse(JSON.stringify(cssBackup.templates));
@@ -12843,7 +14899,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       // 적용은 즉시, 안전은 이중으로 — 스코핑(.sim-status 제한)은 렌더러가 자동으로 하고, 되돌리기 1슬롯
       takeBackup();
       ui.customCSS = css;
-      cssGen.note = '✅ 적용됐습니다 — 아래 미리보기가 새 스킨입니다.';
+      // 리수 채팅이 통째로 버리는 문법이면 알린다 (v1.21.3) — 미리보기는 그 규칙만 빼고 그려서 멀쩡해 보인다
+      const chatKill = validateSchema.cssChatProblems(css).kill;
+      cssGen.note = chatKill.length
+        ? `⚠ 적용은 했지만 리수 채팅에서는 이 스킨이 통째로 버려집니다 — ${chatKill.join(' · ')}. 다시 시키거나 그 부분을 고쳐 주세요.`
+        : '✅ 적용됐습니다 — 아래 미리보기가 새 스킨입니다.';
       rerender(); return;
     }
 
@@ -12855,6 +14915,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       cssGen.note = '⚠ HTML 템플릿으로 보이지 않는 응답입니다 — 앞부분: ' + tpl.slice(0, 80);
       rerender(); return;
     }
+    // 빈 줄을 걷는다 (v1.21.3) — 리수 채팅은 HTML을 마크다운으로 한 번 더 읽어서 빈 줄에서 HTML이 끊기고 그 뒤가 <p>·<br>로 무너진다.
+    // 미리보기엔 안 보이는 고장이라 모델이 규칙을 어겨도 여기서 막는다. 사람이 쓴 템플릿은 안 건드린다(검증 경고만).
+    tpl = validateSchema.dropBlankLines(tpl);
     // 원자 적용 — 자리표시자 계약은 검증기가 지킨다. 새 오류가 생기면 통째로 되돌린다.
     const beforeErrs = new Set(validateSchema(schema).errors.map((e) => e.path + '|' + e.msg));
     // 규격서가 보여준 그 칸에 넣는다 — 다른 칸에 쓰면 렌더러가 안 보고 "적용됐는데 그대로"가 된다 (v1.7.4)
@@ -12885,6 +14948,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (e.checkpoint !== undefined) return `${e.checkpoint === 'load' ? '체크포인트 되감기' : '체크포인트 저장'} (${e.slot || 'main'})`;
       if (e.front !== undefined) return `무대 뒤 ${e.front} 시계 ${String(e.add ?? '')}`;
       if (e.gauge !== undefined) return `사건 게이지 ${String(e.gauge)}`;
+      if (e.sample !== undefined) return `추첨 ${e.sample} → ${e.into} ×${String(e.n ?? '')}${e.leader ? ` (대표 ${e.leader})` : ''}${e.append ? ' 덧붙임' : ''}`;
       if (e.set) return `${e.set} ← ${e.expr}`;
       if (e.list) {
         const ops = [];
@@ -13046,25 +15110,28 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (!text) return;
     syncChatPending();
     // 계획 상자에 뜬 채 다음 말을 하면 그 수정안은 지나간 것 — 적용 안 됨으로 접고 상자를 치운다
-    if (patchSource === 'chat') { patchPlan = null; patchChoices = {}; aiFull = null; }
+    dropChatProposal();
     for (const m of chat.msgs) if (m.pending) m.pending = false;
     const mySeq = ++chat.seq;
+    if (!chat.id) chat.id = chatUid();
     chat.msgs.push({ role: 'user', text, ts: Date.now() });
-    chat.draft = ''; chat.busy = true; chat.note = null;
+    chat.draft = ''; chat.busy = true; chat.note = null; chatDelArm = false;
+    chatPersist();
     rerender();
 
     let ctxText = '';
-    if (aiCtxOn) ctxText = assembleBotContext(await fetchBotCtx()).text;
+    if (aiCtxOn) ctxText = assembleCtx(await fetchBotCtx()).text;
     if (chat.seq !== mySeq || destroyed) return;
 
     const blank = schemaIsBlank(schema);
-    const system = buildChatSystemPrompt(schema, ctxText, workLog);
+    const system = buildChatSystemPrompt(schema, ctxText, workLog, chatTalkText(chat.msgs));
     const messages = [...chatHistoryMessages(chat.msgs.slice(0, -1)), { role: 'user', content: text }];
     chat.sent += chatTurnEstimate(system, messages);
     const selectedModelLabel = aiGenModel?.choice === 'main' ? '메인 모델'
+      : aiGenModel?.choice === 'cli' ? '이 PC의 Claude Code·Codex'
       : aiGenModel?.choice === 'static' ? '직접 지정 모델' : '보조 모델';
     const stripFence = (raw) => {
-      const m = String(raw).trim().match(/```(?:json)?\s*([\s\S]*?)```/);
+      const m = String(raw).trim().match(/```(?:json)?\s*([\s\S]*?)```/i);
       return (m ? m[1] : String(raw)).trim();
     };
     // 붙어 온 JSON 검사 — 통짜는 validateSchema, 패치는 parsePatch+planPatch. 불합격이면 스키마는 안 변한다
@@ -13106,6 +15173,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       res = r;
       split = splitChatResponse(r);
       if (!split.json) break;          // 논의 턴 — 검사할 JSON이 없다
+      // 안내만 든 JSON은 말이다 (v1.21.1) — 규격의 {"note":"…"} 꼴. 패치가 아니라서 형식 오류로 돌리면 재시도가 한 번 더 나가고 안내는 ⚠ 밑에 묻힌다
+      const said = splitProposal(split.json);
+      if (said.ok && !said.body && said.note) { split = { prose: [split.prose, said.note].filter(Boolean).join('\n'), json: null }; break; }
       got = inspect(split.json);
       if (got.ok) break;
     }
@@ -13113,8 +15183,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const msg = { role: 'ai', ts: Date.now(),
       text: split.prose || (split.json ? (blank ? '(설명 없이 스키마만 보냈어요)' : '(설명 없이 수정안만 보냈어요)') : res.trim()) };
     if (split.json && got && got.ok) {
+      // 규약상 대화엔 JSON이 없지만, 그래도 오면 버리지 않고 🗂 제안 상자로 (v1.16.0)
       msg.json = split.json; msg.pending = true;
       patchSource = 'chat';
+      chatProposal = { reasons: {}, note: '', picks: {}, fresh: false };
       if (blank) { aiFull = got.full; aiFullReport = null; }
       else { patchText = split.json; patchPlan = { patch: got.patch, plan: got.plan }; patchChoices = {}; }
     } else if (split.json) {
@@ -13123,7 +15195,236 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
     chat.msgs.push(msg);
     chat.busy = false;
+    chatPersist();
     rerender();
+  }
+
+  // ── 🗂 정리해서 반영 (v1.16.0) — 대화 전체(+입력창의 추가 요청)를 패치로 정리해 제안 상자로 ──
+  async function runChatExtract() {
+    if (!ai || !ai.generate || chat.busy) return;
+    const instruction = chat.draft.trim();
+    if (!chat.msgs.length && !instruction) return;
+    syncChatPending();
+    dropChatProposal();
+    for (const m of chat.msgs) if (m.pending) m.pending = false;
+    const mySeq = ++chat.seq;
+    if (!chat.id) chat.id = chatUid();
+    chat.msgs.push({ role: 'user', kind: 'extract', text: instruction ? `🗂 정리해서 반영 — ${instruction}` : '🗂 정리해서 반영', ts: Date.now() });
+    chat.draft = ''; chat.busy = true; chat.note = null; chatDelArm = false;
+    chatPersist();
+    rerender();
+
+    let ctxText = '';
+    if (aiCtxOn) ctxText = assembleCtx(await fetchBotCtx()).text;
+    if (chat.seq !== mySeq || destroyed) return;
+
+    const blank = schemaIsBlank(schema);
+    const req = buildExtractRequest(schema, chat.msgs.slice(0, -1), instruction, ctxText, workLog);
+    chat.sent += chatTurnEstimate(req.system, req.messages);
+    const selectedModelLabel = aiGenModel?.choice === 'main' ? '메인 모델'
+      : aiGenModel?.choice === 'cli' ? '이 PC의 Claude Code·Codex'
+      : aiGenModel?.choice === 'static' ? '직접 지정 모델' : '보조 모델';
+    // 붙어 온 JSON 검사 — reasons·note를 떼고 통짜는 validateSchema, 패치는 parsePatch+planPatch
+    const inspect = (json) => {
+      const sp = splitProposal(json);
+      if (!sp.ok) return { ok: false, errors: [sp.error] };
+      if (!sp.body) return { ok: true, empty: true, note: sp.note };
+      if (blank) {
+        const v = validateSchema(sp.body);
+        if (!v.ok) return { ok: false, errors: v.errors.map((e) => `${e.path} — ${e.msg}`) };
+        return { ok: true, full: { schema: sp.body, warnings: v.warnings }, note: sp.note, reasons: sp.reasons };
+      }
+      const p = patchMod.parsePatch(sp.body);
+      if (!p.ok) return { ok: false, errors: p.errors };
+      const plan = patchMod.planPatch(schema, p.patch);
+      if (plan.errors.length) return { ok: false, errors: plan.errors };
+      return { ok: true, patch: p.patch, plan, note: sp.note, reasons: sp.reasons };
+    };
+
+    let res = null, split = null, got = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const msgs = attempt === 0 ? req.messages
+        : [...req.messages, { role: 'assistant', content: res }, { role: 'user', content:
+            '방금 출력한 JSON이 형식 검사에서 거부되었습니다:\n' + got.errors.slice(0, 8).map((e) => '- ' + e).join('\n')
+            + '\n\n설명 없이, 고친 JSON 하나만 다시 출력하세요.' }];
+      if (attempt) chat.sent += chatTurnEstimate(req.system, msgs);
+      let r = null;
+      try { r = await ai.generate({ system: req.system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
+      if (chat.seq !== mySeq || destroyed) return;
+      if (typeof r !== 'string' || !r.trim()) {
+        chat.busy = false;
+        chat.note = r && r.blocked
+          ? `⚠ ${selectedModelLabel} 호출이 이 환경에서 차단됐어요 — 정리는 직결 호출이 되는 환경에서만 됩니다.`
+          : `⚠ ${selectedModelLabel} 호출 실패 — ${(r && r.error) || '원인 불명 — 콘솔(F12)의 [simcore] 생성 호출 로그를 확인하세요'}`;
+        chatPersist(); rerender();
+        return;
+      }
+      chat.got += estTokens(r);
+      res = r;
+      split = splitChatResponse(r);
+      if (!split.json) { got = { ok: false, errors: ['JSON이 없음 — 정리 결과는 JSON 하나여야 합니다'] }; continue; }
+      got = inspect(split.json);
+      if (got.ok) break;
+    }
+
+    const msg = { role: 'ai', kind: 'extract', ts: Date.now(), text: '' };
+    if (got && got.ok && got.empty) {
+      msg.text = '🗂 반영할 것이 없대요' + (got.note ? ` — ${got.note}` : '.');
+    } else if (got && got.ok) {
+      msg.text = got.note ? `🗂 정리했어요 — ${got.note}` : '🗂 정리했어요. 아래에서 확인하고 반영할 것만 고르세요.';
+      msg.json = split.json; msg.pending = true;
+      patchSource = 'chat';
+      chatProposal = { reasons: got.reasons || {}, note: got.note || '', picks: {}, fresh: false };
+      if (blank) { aiFull = got.full; aiFullReport = null; }
+      else { patchText = split.json; patchPlan = { patch: got.patch, plan: got.plan }; patchChoices = {}; }
+    } else if (split && split.json) {
+      msg.text = split.prose || '(정리 결과가 형식 검사를 통과하지 못했어요)';
+      msg.jsonError = got.errors[0] + (got.errors.length > 1 ? ` (외 ${got.errors.length - 1}건)` : '');
+      msg.jsonRaw = split.json;
+    } else {
+      msg.text = (split && split.prose) || String(res || '').trim() || '(빈 답)';
+    }
+    chat.msgs.push(msg);
+    chat.busy = false;
+    chatPersist();
+    rerender();
+  }
+
+  /**
+   * 🗂 제안 상자 (v1.16.0) — 노벨 스튜디오 설정 정리 제안처럼 항목마다 체크·이유·비교. 창작·JSON 경로의 변경 계획(planBoxUI)과
+   * 같은 patchPlan 위에서 돌되 모양만 다르다: 새 항목은 본문, 수정은 칸별 전/후, 삭제는 기본 해제, 충돌은 기본 해제 + 교체/새 id.
+   */
+  function proposalReviewUI() {
+    const wrap = h('div');
+    const renderBox = () => {
+      wrap.replaceChildren();
+      if (!patchPlan) return;
+      const { patch, plan } = patchPlan;
+      const meta = chatProposal || (chatProposal = { reasons: {}, note: '', picks: {}, fresh: false });
+      const picks = meta.picks;
+      const box = h('div', { class: 'sce-block sce-proposal' });
+      if (plan.errors.length) {
+        box.append(h('div', { class: 'sce-err' }, '제안을 적용할 수 없습니다:'), ...plan.errors.map((e) => h('div', { class: 'sce-err' }, `- ${e}`)));
+        wrap.appendChild(box); return;
+      }
+      const secLabel = (s) => patchMod.SECTIONS[s]?.label ?? s;
+      const entryName = (e) => e?.label ?? e?.notify ?? e?.text ?? '';
+      const conflictByKey = new Map(plan.conflicts.map((c) => [`${c.section}:${c.id}`, c]));
+      const items = plan.ops.map((o) => ({ o, key: `${o.op}:${o.section}:${o.id}`, conflict: o.op === 'add' ? conflictByKey.get(`${o.section}:${o.id}`) ?? null : null }));
+      const isOn = (it) => picks[it.key] ?? (it.o.op !== 'remove' && !it.conflict); // 삭제·충돌은 기본 해제 — 조용한 교체가 없게
+      const chosen = () => items.filter(isOn);
+
+      box.appendChild(h('div', { class: 'sce-proposal-head' },
+        h('div', { class: 'sce-patch-title' }, '🗂 정리 제안'),
+        h('div', { class: 'sce-proposal-sum' }, `추가 ${plan.summary.add} · 수정 ${plan.summary.update} · 삭제 ${plan.summary.remove}${plan.conflicts.length ? ` · 충돌 ${plan.conflicts.length}` : ''}`)));
+      box.appendChild(h('div', { class: 'sce-hint', style: 'margin:0 0 6px' }, '체크한 것만 반영돼요. 반영하기 전엔 작업본이 안 바뀝니다.'));
+      const noteText = meta.note || patch.note; // 🗂는 note를 떼어 meta로 주고, 💬에 붙어 온 패치는 패치 안에 있다 (v1.21.1)
+      if (noteText) box.appendChild(h('div', { class: 'sce-hint sce-proposal-note' }, '💡 ' + noteText));
+      if (patch.randomEventsChance != null) box.appendChild(h('div', {}, `랜덤 이벤트 발동률 → ${patch.randomEventsChance}`));
+      for (const w of plan.warnings) box.appendChild(h('div', { class: 'sce-warn' }, `⚠ ${w}`));
+      if (items.length >= 4) {
+        box.appendChild(h('div', { class: 'sce-row' },
+          h('button', { class: 'sce-btn sce-mini', onclick: () => { for (const it of items) if (it.o.op !== 'remove' && !it.conflict) picks[it.key] = true; renderBox(); } }, '추가·수정 전체 선택'),
+          h('button', { class: 'sce-btn sce-mini', onclick: () => { for (const it of items) picks[it.key] = false; renderBox(); } }, '전체 해제')));
+      }
+
+      const V = (v) => { const s = JSON.stringify(v); return s === undefined ? '(없음)' : s.length > 90 ? s.slice(0, 89) + '…' : s; };
+      for (const it of items) {
+        const { o } = it;
+        const on = isOn(it);
+        const card = h('div', { class: 'sce-prop-item' + (on ? '' : ' is-off') + (it.conflict ? ' is-conflict' : '') });
+        const cb = h('input', { type: 'checkbox', 'aria-label': '이 항목 반영' });
+        cb.checked = on;
+        cb.onchange = () => { picks[it.key] = !!cb.checked; renderBox(); };
+        const badge = it.conflict ? '충돌' : o.op === 'add' ? '새 항목' : o.op === 'update' ? '수정' : '삭제';
+        const name = entryName(o.entry) || entryName(o.previous);
+        card.appendChild(h('div', { class: 'sce-prop-head' }, cb,
+          h('span', { class: 'sce-prop-badge is-' + (it.conflict ? 'conflict' : o.op) }, badge),
+          h('b', {}, `${secLabel(o.section)} · ${o.id}`),
+          name ? h('span', { class: 'sce-hint', style: 'margin:0' }, String(name).slice(0, 60)) : null));
+        const reason = meta.reasons[`${o.section}:${o.id}`] || meta.reasons[o.id];
+        if (reason) card.appendChild(h('div', { class: 'sce-prop-reason' }, '💡 ' + reason));
+        if (on) {
+          const body = h('div', { class: 'sce-prop-body' });
+          if (it.conflict) {
+            const c = it.conflict, cf = `cf:${c.key}`, rn = `rn:${c.key}`;
+            const mode = patchChoices[cf] ?? (c.options.includes('replace') ? 'replace' : 'rename');
+            patchChoices[cf] = mode;
+            const OPT_LABEL = { replace: '기존을 교체', rename: '새 id로 추가', skip: '건너뛰기' };
+            body.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-warn' }, `⚠ ${c.reason}`),
+              bindSelect(mode, c.options.map((x) => [x, OPT_LABEL[x]]), (x) => { patchChoices[cf] = x; renderBox(); })));
+            if (mode === 'rename') {
+              const suggested = patchChoices[rn] ?? patchMod.suggestFreeId(schema, patch, c.section, c.id);
+              patchChoices[rn] = suggested;
+              body.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-hint', style: 'margin:0' }, '새 id'),
+                bindInput(suggested, (x) => { patchChoices[rn] = x.trim(); }, { cls: 'sce-w-m' })));
+            }
+            body.appendChild(h('div', { class: 'sce-hint', style: 'margin:0' },
+              `기존: ${entryName(c.existing) || '(이름 없음)'} ↔ 새것: ${entryName(c.incoming) || '(이름 없음)'}`));
+          } else if (o.op === 'add') {
+            const txt = JSON.stringify(o.entry, null, 1);
+            body.appendChild(h('pre', { class: 'sce-prop-code' }, txt.length > 700 ? txt.slice(0, 699) + '…' : txt));
+          } else if (o.op === 'update') {
+            const lines = entryDiffLines(o.previous, o.entry);
+            if (!lines.length) body.appendChild(h('div', { class: 'sce-hint', style: 'margin:0' }, '본문은 그대로예요 — 바뀌는 칸이 없어요.'));
+            else body.appendChild(h('div', { class: 'sce-prop-diff' }, ...lines.map((d) => h('div', {},
+              h('span', { class: 'k' }, d.key + ': '), h('span', { class: 'b' }, V(d.before)), ' → ', h('span', { class: 'a' }, V(d.after))))));
+          } else {
+            body.appendChild(h('div', { class: 'sce-hint', style: 'margin:0' },
+              `지우면 '${entryName(o.previous) || o.id}' 항목이 작업본에서 사라져요 — 반영 뒤 [적용 전으로 되돌리기]가 돼요.`));
+          }
+          card.appendChild(body);
+        }
+        box.appendChild(card);
+      }
+      // 체크대로 고른 패치 + 충돌 해소안 — 미리보기와 [반영]이 같은 것을 쓴다
+      const build = () => {
+        const eff = {};
+        for (const it of items) eff[it.key] = isOn(it);
+        const p2 = pickPatch(patch, eff);
+        const resolutions = {};
+        for (const c of plan.conflicts) {
+          const on = eff[`add:${c.section}:${c.id}`];
+          const m = on ? (patchChoices[`cf:${c.key}`] ?? 'skip') : 'skip';
+          resolutions[c.key] = m === 'rename' ? { rename: patchChoices[`rn:${c.key}`] } : m;
+        }
+        return { p2, resolutions };
+      };
+      { const b = build(); const pv = purgePreviewBox(b.p2, b.resolutions); if (pv) box.appendChild(pv); }
+      for (const e of (patchPlan.applyErrors || [])) box.appendChild(h('div', { class: 'sce-err' }, `✖ ${e}`));
+
+      const n = chosen().length;
+      const freshCb = h('input', { type: 'checkbox' });
+      freshCb.checked = !!meta.fresh;
+      freshCb.onchange = () => { meta.fresh = !!freshCb.checked; };
+      box.appendChild(h('div', { class: 'sce-proposal-foot' },
+        h('label', { class: 'sce-chip', style: 'cursor:pointer' }, freshCb, '반영한 뒤 새 채팅으로 (지금 채팅은 📂 지난 채팅에 남아요)'),
+        h('span', { class: 'sce-ooc-spacer' }),
+        h('button', { class: 'sce-btn', onclick: () => { dropChatProposal(); for (const m of chat.msgs) if (m.pending) m.pending = false; chatPersist(); rerender(); } }, '버리기'),
+        h('button', { class: 'sce-btn sce-ai-primary', disabled: n ? null : 'disabled', onclick: () => {
+          const { p2, resolutions } = build();
+          const r = patchMod.applyPatch(schema, p2, resolutions, patchPurgeOpts);
+          if (!r.ok) { patchPlan.applyErrors = r.errors; renderBox(); return; }
+          patchBackup = JSON.parse(JSON.stringify(schema));
+          patchReport = r.applied;
+          const a = r.applied;
+          chatMarkApplied(([['추가', a.added], ['교체', a.updated], ['삭제', a.removed]]
+            .filter(([, l]) => l.length).map(([k, l]) => `${k} ${l.join(', ')}`).join(' · ') || '변화 없음') + purgedTail(a));
+          recordWork({ via: 'chat', req: lastChatUserText(), why: meta.note || lastChatAiWhy(),
+            sum: ([['추가', a.added.length], ['교체', a.updated.length], ['삭제', a.removed.length]].filter(([, k]) => k).map(([k, c]) => `${k} ${c}`).join(' · ') || '변화 없음') + purgedTail(a),
+            ids: [...a.added, ...a.updated, ...a.removed] });
+          patchText = ''; patchPlan = null; patchChoices = {};
+          schema = r.schema;
+          const fresh = !!meta.fresh;
+          chatProposal = null;
+          if (fresh) { shelveChat(); chat = freshChat(); chatListOpen = false; }
+          chatPersist();
+          rerender();
+        } }, `선택한 ${n}개 반영`)));
+      wrap.appendChild(box);
+    };
+    renderBox();
+    return wrap;
   }
 
   /** 🗂 작업 내역 카드 (v1.9.7) — 적용한 것만, 새것부터. 저장 통로가 없고(플레이그라운드) 내역도 없으면 안 그린다 */
@@ -13188,14 +15489,55 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     syncChatPending();
     const box = h('div', { class: 'sce-chat' });
     const blank = schemaIsBlank(schema);
-    box.appendChild(h('div', { class: 'sce-hint' },
-      '규격서와 지금 작업본을 든 채 대화해요. 심코어 구조를 묻거나 설계를 논의할 수 있고, 바꾸기로 하면 수정안이 아래 변경 계획으로 와요 — '
-      + '적용을 누르기 전엔 작업본이 안 바뀝니다. 편집기를 닫으면 대화는 사라져요. 끝난 곁가지는 말풍선의 ✕로 지우면 다음 전송부터 안 실려 토큰을 아껴요.'));
-    { // 📌 작업 지침 (v1.9.18) — 답하기 전에 먼저 읽는 상시 규칙. 봇 JSON(meta.notes)에 저장, 요청서에도 동봉
-      const notes = String(schema.meta?.notes ?? '');
-      const n = notes.trim().length;
+    const canStore = !!(ai && typeof ai.saveChats === 'function');
+    const modelLabel = !aiGenModel || aiGenModel.choice === 'aux' ? '보조 모델'
+      : aiGenModel.choice === 'main' ? '메인 모델' : aiGenModel.choice === 'cli' ? '이 PC의 Claude Code·Codex' : '직접 지정 모델';
+
+    // ── 💬 채팅 막대 (v1.16.0) — 노벨 스튜디오 OOC처럼: 이름 · 개수 · [＋ 새 채팅] · [📂 지난 채팅] · [🗑] ──
+    const bar = h('div', { class: 'sce-ooc-bar' });
+    const titleIn = h('input', { class: 'sce-ooc-title', placeholder: chatName('', chat.msgs), 'aria-label': '채팅 이름',
+      title: '이 채팅 이름 — 비워 두면 첫 질문이 이름이 돼요' });
+    titleIn.value = chat.title || '';
+    titleIn.onchange = () => { chat.title = titleIn.value.trim().slice(0, 60); chatPersist(); };
+    const busyOrEmpty = (chat.busy || !chat.msgs.length) ? 'disabled' : null;
+    const delBtn = h('button', { class: 'sce-btn sce-mini' + (chatDelArm ? ' sce-danger' : ''), disabled: busyOrEmpty,
+      title: '지금 채팅 지우기 (되돌릴 수 없어요) — 남겨 두려면 [＋ 새 채팅]',
+      onclick: () => { if (!chatDelArm) { chatDelArm = true; rerender(); return; } clearChat(); } },
+      chatDelArm ? '한 번 더 누르면 지워요' : '🗑 지우기');
+    bar.append(h('span', { class: 'sce-ooc-icon', title: '지금 채팅' }, '💬'), titleIn,
+      h('span', { class: 'sce-hint', style: 'margin:0' }, chat.msgs.length ? `메시지 ${chat.msgs.length}개` : '빈 채팅'),
+      h('span', { class: 'sce-ooc-spacer' }),
+      h('button', { class: 'sce-btn sce-mini', disabled: busyOrEmpty, title: '지금 채팅은 📂 지난 채팅에 넣어 두고 새로 시작해요',
+        onclick: () => newChat() }, '＋ 새 채팅'),
+      h('button', { class: 'sce-btn sce-mini' + (chatListOpen ? ' is-on' : ''), disabled: chatShelf.length ? null : 'disabled',
+        title: '넣어 둔 채팅 — 열면 지금 채팅과 자리를 바꿔요', onclick: () => { chatListOpen = !chatListOpen; rerender(); } },
+        `📂 지난 채팅 ${chatShelf.length}`),
+      delBtn);
+    if (chatListOpen && chatShelf.length) {
+      const list = h('div', { class: 'sce-ooc-list' },
+        h('div', { class: 'sce-hint', style: 'margin:0' }, '이 캐릭터의 지난 채팅 — 열면 지금 채팅은 이 목록으로 들어와요'));
+      for (const c of chatShelf) {
+        list.appendChild(h('div', { class: 'sce-ooc-item' },
+          h('button', { class: 'sce-btn sce-ooc-open', disabled: chat.busy ? 'disabled' : null, onclick: () => openChat(c.id) },
+            h('b', {}, chatName(c.title, c.msgs)),
+            h('span', { class: 'sce-hint', style: 'margin:0' }, `메시지 ${c.msgs.length}개${c.at ? ' · ' + workLogStamp(c.at) : ''}`)),
+          h('button', { class: 'sce-btn sce-mini', title: '이 채팅 지우기 (되돌릴 수 없어요)', 'aria-label': '이 채팅 지우기',
+            onclick: () => deleteShelved(c.id) }, '🗑')));
+      }
+      bar.appendChild(list);
+    }
+    box.appendChild(bar);
+    if (!canStore) box.appendChild(h('div', { class: 'sce-hint' }, '이 환경엔 저장 통로가 없어 편집기를 닫으면 대화가 사라져요.'));
+
+    // ── ⚙ 모델·전송·지침 — 접이식. 대화가 주인공이라 설정은 한 줄로 접는다 (v1.16.0) ──
+    const notes = String(schema.meta?.notes ?? '');
+    const notesN = notes.trim().length;
+    const settings = h('details', { class: 'sce-fold sce-chat-settings', open: chatSettingsOpen ? 'open' : null },
+      h('summary', {}, `⚙ 모델·전송·지침 — ${modelLabel}${notesN ? ` · 📌 지침 ${notesN}자` : ''}${workLog.length ? ` · 🗂 작업 내역 ${workLog.length}건` : ''}`));
+    settings.ontoggle = () => { chatSettingsOpen = !!settings.open; };
+    { // 📌 작업 지침 (v1.9.18) — 답하기 전에 먼저 읽는 상시 규칙. 봇 JSON(meta.notes)에 저장, 요청서·정리 요청에도 동봉
       const ta = h('textarea', { class: 'sce-chat-notes-input', 'aria-label': '작업 지침',
-        placeholder: '예)\n- 실제 제작(JSON)은 상담이 끝나고 내가 "반영해줘"라고 할 때만.\n- 질문에는 추론 말고 다이제스트의 실제 데이터를 확인하고 답할 것. 모르면 지어내지 말고 모른다고 할 것.\n- 이번 작업: 시간에 따라 변하는 생존 스테이터스. HP는 구상 중이라 손대지 말 것.\n- 장기: HTML 봇을 심코어로 이식 중 — 심코어 데이터 밖의 로어북 설정은 "개편 이전" 정보로 볼 것.' });
+        placeholder: '예)\n- 질문에는 추론 말고 다이제스트의 실제 데이터를 확인하고 답할 것. 모르면 지어내지 말고 모른다고 할 것.\n- 이번 작업: 시간에 따라 변하는 생존 스테이터스. HP는 구상 중이라 손대지 말 것.\n- 장기: HTML 봇을 심코어로 이식 중 — 심코어 데이터 밖의 로어북 설정은 "개편 이전" 정보로 볼 것.' });
       ta.value = notes;
       ta.onchange = () => {
         const v = ta.value;
@@ -13203,19 +15545,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         if (v.trim()) schema.meta.notes = v; else delete schema.meta.notes;
         rerender();
       };
-      box.appendChild(h('details', { class: 'sce-fold sce-chat-notes', open: n ? null : null },
-        h('summary', {}, `📌 작업 지침 ${n ? `(켜짐 · ${n}자 — 매 턴 맨 앞에 실려요)` : '(비어 있음)'}`),
+      settings.appendChild(h('details', { class: 'sce-fold sce-chat-notes', open: notesN ? null : null },
+        h('summary', {}, `📌 작업 지침 ${notesN ? `(켜짐 · ${notesN}자 — 매 턴 맨 앞에 실려요)` : '(비어 있음)'}`),
         h('div', { class: 'sce-hint' },
-          '어시스턴트가 답하기 전에 먼저 읽는 상시 규칙이에요. 대화 방식(언제 JSON을 붙일지, 모르면 모른다고), 이번 작업 범위, 장기 방향 같은 걸 적어 두면 매번 다시 설명할 필요가 없어요. '
-          + '규격 내보내기 요청서에도 같이 실리고, 봇 JSON에 저장되며 개조 번들에는 안 실려요.'),
+          '어시스턴트가 답하기 전에 먼저 읽는 상시 규칙이에요. 이번 작업 범위, 장기 방향, 답하는 태도 같은 걸 적어 두면 매번 다시 설명할 필요가 없어요. '
+          + '정리 요청과 규격 내보내기 요청서에도 같이 실리고, 봇 JSON에 저장되며 개조 번들에는 안 실려요.'),
         ta));
     }
-    box.appendChild(templateStartBlock('chat'));
-    { const wl = workLogBlock(); if (wl) box.appendChild(wl); }
-
-    // 설정 — 모델(메인급 권장) + 전송 정보(캐릭터 동봉·토큰 추정)
+    settings.appendChild(templateStartBlock('chat'));
+    { const wl = workLogBlock(); if (wl) settings.appendChild(wl); }
     const grid = h('div', { class: 'sce-ai-settings-grid' });
-    box.appendChild(grid);
+    settings.appendChild(grid);
     {
       const gmLine = buildGenModelRow(true);
       if (gmLine) {
@@ -13232,45 +15572,58 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const renderMeter = () => {
       meter.replaceChildren();
       if (baseTok == null) {
-        const ctxText = aiCtxOn && aiBotCtx ? assembleBotContext(aiBotCtx).text : '';
-        baseTok = chatTurnEstimate(buildChatSystemPrompt(schema, ctxText, workLog), chatHistoryMessages(chat.msgs));
+        const ctxText = aiCtxOn && aiBotCtx ? assembleCtx(aiBotCtx).text : '';
+        baseTok = chatTurnEstimate(buildChatSystemPrompt(schema, ctxText, workLog, chatTalkText(chat.msgs)), chatHistoryMessages(chat.msgs));
       }
       meter.appendChild(h('span', {}, `이번 전송 약 ${(baseTok + estTokens(chat.draft)).toLocaleString()} 토큰`));
       meter.appendChild(h('span', {}, `이 대화 누적 보낸 약 ${chat.sent.toLocaleString()} · 받은 약 ${chat.got.toLocaleString()}`));
     };
+    let renderCtx = () => {};
     {
       const card = h('div', { class: 'sce-ai-setting-card' }, h('div', { class: 'sce-ai-setting-name' }, '전송 정보'));
-      const a = assembleBotContext(aiBotCtx);
-      if (a.text) {
+      // 캐릭터 정보(설명·로어북) 포함 토글 — 봇 컨텍스트는 비동기로 오므로 자리를 비워 두고 도착하면 채운다
+      // (대화 탭을 먼저 열면 첫 렌더에 토글이 없어 "로어북 가져오던 게 없어졌나" 싶었다 — 유저 실기 2026-10-22)
+      const ctxSlot = h('div');
+      renderCtx = () => {
+        ctxSlot.replaceChildren();
+        if (!aiBotCtx) return;   // 이름뿐이어도 고르기 칸(↻ 다시 읽기)은 그린다 (v1.16.3)
+        const a = assembleCtx(aiBotCtx);
         const ctxCheck = h('input', { type: 'checkbox' });
         ctxCheck.checked = aiCtxOn;
         ctxCheck.onchange = () => { aiCtxOn = ctxCheck.checked; baseTok = null; renderMeter(); };
-        card.appendChild(h('label', { class: 'sce-ai-context-toggle' }, ctxCheck,
+        ctxSlot.appendChild(h('label', { class: 'sce-ai-context-toggle' }, ctxCheck,
           h('span', {}, '현재 캐릭터 정보 포함', h('span', { class: 'sce-ai-context-note' }, `설명·로어북 ${(a.bytes / 1024).toFixed(1)}KB`))));
-      }
+        const pk = botCtxPicker(() => { baseTok = null; renderMeter(); }); if (pk) ctxSlot.appendChild(pk);
+      };
+      renderCtx();
+      card.appendChild(ctxSlot);
       card.appendChild(meter);
       card.appendChild(h('div', { class: 'sce-ai-context-note' },
-        '규격서와 작업본이 매 턴 함께 가요(±30% 추정, 리수가 실제 사용량을 안 알려줘요). 대화가 길어지면 초기화가 비용을 줄여요 — 앞부분 캐시가 되는 모델은 추정보다 덜 나가요.'));
+        '규격서와 작업본이 매 턴 함께 가요(±30% 추정, 리수가 실제 사용량을 안 알려줘요). 대화가 길어지면 [＋ 새 채팅]이 비용을 줄여요 — 앞부분 캐시가 되는 모델은 추정보다 덜 나가요.'));
       grid.appendChild(card);
     }
     renderMeter();
-    if (aiBotCtx === undefined) fetchBotCtx().then(() => { if (!destroyed) { baseTok = null; renderMeter(); } });
+    if (aiBotCtx === undefined) fetchBotCtx().then(() => { if (!destroyed) { baseTok = null; renderCtx(); renderMeter(); } });
+    box.appendChild(settings);
 
-    // 말풍선
+    // ── 말풍선 ──
     const log = h('div', { class: 'sce-chat-log', 'aria-live': 'polite' });
     if (!chat.msgs.length) {
       log.appendChild(h('div', { class: 'sce-chat-empty' },
-        blank
+        h('div', {}, h('b', {}, '작업본 밖 상담이에요.'), ' 규격서와 지금 작업본을 든 채 이야기해요 — 심코어 구조를 묻거나 설계를 논의할 수 있어요. 여기서 나눈 말은 작업본을 바로 바꾸지 않아요.'),
+        h('div', { style: 'margin-top:6px' }, '넣기로 정한 게 생기면 ', h('b', {}, '[🗂 정리해서 반영]'), '을 누르세요. 대화에서 정한 것을 패치로 정리해 보여 주고, 체크한 것만 작업본에 들어가요. 입력창에 쓴 글은 추가 요청으로 같이 가요.'),
+        h('div', { style: 'margin-top:6px' }, '대화가 길어지면 위의 ', h('b', {}, '[＋ 새 채팅]'), ' — 지금 채팅은 📂 지난 채팅에 남아 언제든 다시 열 수 있어요. 끝난 곁가지는 말풍선의 ✕로 지우면 다음 전송부터 안 실려요.'),
+        h('div', { style: 'margin-top:6px', class: 'sce-hint' }, blank
           ? '예: "학원 러브코메 봇인데 머릿속 선택지가 주인공을 괴롭히는 구조로 만들고 싶어. 변수는 뭘 두면 좋을까?"'
-          : '예: "지금 이벤트들이 왜 이렇게 짜였는지 설명해줘" · "산적 습격을 넣고 싶은데 어느 탭에 뭘 두면 돼?" · "그럼 그렇게 반영해줘"'));
+          : '예: "지금 이벤트들이 왜 이렇게 짜였는지 설명해줘" · "산적 습격을 넣고 싶은데 어느 탭에 뭘 두면 돼?" → 정하고 나서 [🗂 정리해서 반영]')));
     }
-    // 말풍선 지우기 (v1.9.19) — 커뮤니티 제보(에렌샤): "A를 논의하다 파생된 B를 풀고 A로 돌아오면 B는 이미 끝난 불필요한
-    // 데이터. 리수처럼 특정 질문·답만 지우고 올릴 내용만 보내고 싶다". 이력은 chat.msgs가 곧 프롬프트라 빼면 다음 전송부터
-    // 안 실린다. 계획 상자에 떠 있던 수정안(pending)을 지우면 상자도 같이 치운다 — 근거 말풍선 없는 계획은 남기지 않는다.
+    // 말풍선 지우기 (v1.9.19) — 이력은 chat.msgs가 곧 프롬프트라 빼면 다음 전송부터 안 실린다.
+    // 제안 상자에 떠 있던 수정안(pending)을 지우면 상자도 같이 치운다 — 근거 말풍선 없는 제안은 남기지 않는다.
     const chatDrop = (idx, count) => {
       if (chat.busy) return;
       const removed = chat.msgs.splice(idx, count);
-      if (removed.some((m) => m.pending) && patchSource === 'chat') { patchPlan = null; patchChoices = {}; aiFull = null; }
+      if (removed.some((m) => m.pending)) dropChatProposal();
+      chatPersist();
       rerender();
     };
     chat.msgs.forEach((m, i) => {
@@ -13281,13 +15634,14 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           ? h('button', { class: 'sce-btn sce-mini sce-chat-del', title: '여기부터 아래 전부 지우기',
             'aria-label': '여기부터 아래 지우기', onclick: () => chatDrop(i, chat.msgs.length - i) }, '⌫ 여기부터')
           : null);
-      const bubble = h('div', { class: 'sce-chat-msg ' + (m.role === 'ai' ? 'is-ai' : 'is-user') },
-        h('div', { class: 'sce-chat-who' }, h('span', {}, m.role === 'ai' ? '🤖 어시스턴트' : '🙂 나'), tools),
+      const who = m.role === 'ai' ? (m.kind === 'extract' ? '🗂 정리' : '🤖 어시스턴트') : '🙂 나';
+      const bubble = h('div', { class: 'sce-chat-msg ' + (m.role === 'ai' ? 'is-ai' : 'is-user') + (m.kind === 'extract' ? ' is-extract' : '') },
+        h('div', { class: 'sce-chat-who' }, h('span', {}, who), tools),
         h('div', { class: 'sce-chat-text' }, m.text));
       if (m.role === 'ai') {
         if (m.applied) bubble.appendChild(h('div', { class: 'sce-ok sce-chat-tag' }, `✅ 적용됨 — ${m.applied}`));
         else if (m.json && !m.pending) bubble.appendChild(h('div', { class: 'sce-hint sce-chat-tag' }, '수정안이 있었지만 적용하지 않았어요.'));
-        else if (m.pending) bubble.appendChild(h('div', { class: 'sce-hint sce-chat-tag' }, '📦 수정안이 아래 변경 계획에 떠 있어요 — 적용하거나 다음 말로 넘기면 버려져요.'));
+        else if (m.pending) bubble.appendChild(h('div', { class: 'sce-hint sce-chat-tag' }, '📦 수정안이 아래 제안 상자에 떠 있어요 — 반영하거나 다음 말로 넘기면 버려져요.'));
         if (m.jsonError) {
           const rawArea = h('textarea', { style: 'height:90px', readonly: 'readonly' });
           rawArea.value = m.jsonRaw || '';
@@ -13296,42 +15650,435 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         }
       }
       log.appendChild(bubble);
-      // 마지막 AI 말풍선 아래 — 계획 상자·통짜 확인·적용 내역 (창작 탭과 같은 UI, 같은 규율)
+      // 마지막 AI 말풍선 아래 — 적용 내역 · 🗂 제안 상자 · 통짜 확인 (같은 안전망, 모양만 제안 상자)
       if (i === chat.msgs.length - 1 && m.role === 'ai' && patchSource === 'chat') {
         const rb = patchReportBox();
         if (rb) log.appendChild(rb);
-        if (patchPlan) log.appendChild(planBoxUI());
+        if (patchPlan) log.appendChild(proposalReviewUI());
         for (const el of aiFullBoxes()) log.appendChild(el);
       }
     });
-    if (chat.busy) log.appendChild(h('div', { class: 'sce-generation-state' }, '답을 기다리고 있어요… 다른 탭을 봐도 결과는 여기에 남아요.'));
+    if (chat.busy) log.appendChild(h('div', { class: 'sce-generation-state' },
+      chat.msgs.at(-1)?.kind === 'extract' ? '🗂 정리하고 있어요… 대화에서 정한 것을 패치로 모아요.' : '답을 기다리고 있어요… 다른 탭을 봐도 결과는 여기에 남아요.'));
     if (chat.note) log.appendChild(h('div', { class: 'sce-warn' }, chat.note));
     box.appendChild(log);
-    // 새 말풍선·계획 상자가 붙었으면 로그를 맨 아래로 (v1.9.6). 붙은 뒤 레이아웃이 잡혀야 scrollHeight가 맞는다
+    // 새 말풍선·제안 상자가 붙었으면 로그를 맨 아래로 (v1.9.6). 붙은 뒤 레이아웃이 잡혀야 scrollHeight가 맞는다
     if (chat.msgs.length) {
       const toBottom = () => { try { log.scrollTop = log.scrollHeight; } catch { /* 가짜 DOM */ } };
       (typeof window !== 'undefined' && window.requestAnimationFrame) ? window.requestAnimationFrame(toBottom) : setTimeout(toBottom, 0);
     }
 
-    // 입력줄
+    // ── 입력줄 — [보내기]는 상담, [🗂 정리해서 반영]은 반영 ──
     const area = h('textarea', { class: 'sce-chat-input', 'aria-label': '어시스턴트에게 보낼 말',
-      placeholder: blank ? '무엇을 만들지 이야기해 보세요' : '물어보거나, 바꿀 것을 이야기해 보세요' });
+      placeholder: blank ? '무엇을 만들지 이야기해 보세요' : '물어보거나, 바꿀 것을 이야기해 보세요 — 정했으면 [🗂 정리해서 반영]' });
     area.value = chat.draft;
     const sendBtn = chat.busy
       ? h('button', { class: 'sce-btn', onclick: () => { chat.seq++; chat.busy = false; rerender(); } }, '취소')
       : h('button', { class: 'sce-btn sce-ai-primary', onclick: () => runChatSend() }, '보내기');
-    const refresh = () => { if (!chat.busy) sendBtn.disabled = !chat.draft.trim(); };
+    const extractBtn = h('button', { class: 'sce-btn', disabled: chat.busy ? 'disabled' : null,
+      title: '대화에서 정한 것을 패치로 정리해 제안 상자로 — 체크한 것만 반영돼요. 입력창에 쓴 글은 추가 요청으로 같이 가요',
+      onclick: () => runChatExtract() }, '🗂 정리해서 반영');
+    const refresh = () => {
+      if (chat.busy) return;
+      sendBtn.disabled = !chat.draft.trim();
+      extractBtn.disabled = !(chat.msgs.length || chat.draft.trim());
+    };
     area.oninput = () => { chat.draft = area.value; renderMeter(); refresh(); };
     area.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runChatSend(); } };
     refresh();
-    const resetBtn = h('button', { class: 'sce-btn sce-mini', disabled: chat.msgs.length ? null : 'disabled', onclick: () => {
-      chat.seq++;
-      if (patchSource === 'chat') { patchPlan = null; patchChoices = {}; aiFull = null; }
-      chat = { msgs: [], busy: false, seq: chat.seq, note: null, sent: 0, got: 0, draft: chat.draft };
+    box.appendChild(h('div', { class: 'sce-chat-input-row' }, area,
+      h('div', { class: 'sce-chat-input-actions' },
+        h('span', { class: 'sce-ai-action-hint', style: 'margin-left:0' }, 'Ctrl+Enter로 보내기'),
+        h('span', { class: 'sce-ooc-spacer' }), extractBtn, sendBtn)));
+    return box;
+  }
+
+  // ── 🧑‍🎨 봇 제작 (v1.16.0) — 설정집을 대화로 정리하고 로어북·캐릭터 시트를 컴파일한다. 설계 docs/design-봇제작-대화.md ──
+  // 1단계: 캐릭터에는 아무것도 쓰지 않는다 — 로어북 JSON(리수 [가져오기] 형식)·시트를 복사/내려받기로 내보낸다.
+  // 수정안은 자동 적용(우리 작업본일 뿐이라 계획 상자 없음) + ↩ 되돌리기 10단계. 설정집은 어댑터가 캐릭터별로 저장(ai.loadBible/saveBible).
+  // ⚠ 이 구간에서 setCharacter·globalLore·customscript를 부르지 말 것 — 2단계(허가 체크·항목 단위 diff)가 그 자리다 (test-bible이 핀).
+  function buildBibleSystemPrompt(botCtxText) {
+    const lines = [...notesLines(schema), ...bibleMod.bibleRules(), bibleMod.bibleDigest(bible).text, '', ...bibleMod.bibleUserBlocks(bible, bibleSheetFormat).lines];
+    const vars = (schema.vars || []).map((v) => `${v.id}${v.label ? `(${v.label})` : ''}`);
+    if (vars.length) lines.push('## 심코어 작업본이 이미 쥔 값 (변수) — 이것들은 로어북 본문에도 sim에도 다시 적지 마세요', clipText(vars.join(', '), 1500), '');
+    if (botCtxText) lines.push('## 현재 캐릭터 — 리수에 저장된 설명·로어북 (보완·정리의 기준. 같은 내용을 새 항목으로 복제하지 마세요)', botCtxText, '');
+    return lines.join('\n');
+  }
+  async function bibleCopy(text) {
+    try { if (typeof navigator !== 'undefined' && navigator.clipboard) { await navigator.clipboard.writeText(text); return true; } } catch { /* 샌드박스 차단 */ }
+    try {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return !!ok;
+    } catch { return false; }
+  }
+  function bibleDownload(name, text) {
+    try {
+      const blob = new Blob([text], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href);
+      return true;
+    } catch { return false; }
+  }
+  function bibleSnapshot() { bibleUndo.push(JSON.parse(JSON.stringify(bible))); if (bibleUndo.length > 10) bibleUndo.shift(); }
+
+  async function runBibleSend() {
+    if (!ai || !ai.generate || bibleChat.busy) return;
+    const text = bibleChat.draft.trim();
+    if (!text) return;
+    const mySeq = ++bibleChat.seq;
+    bibleChat.msgs.push({ role: 'user', text, ts: Date.now() });
+    bibleChat.draft = ''; bibleChat.busy = true; bibleChat.note = null;
+    rerender();
+    let ctxText = '';
+    if (aiCtxOn) ctxText = assembleCtx(await fetchBotCtx()).text;
+    if (bibleChat.seq !== mySeq || destroyed) return;
+    const system = buildBibleSystemPrompt(ctxText);
+    const messages = [...chatHistoryMessages(bibleChat.msgs.slice(0, -1)), { role: 'user', content: text }];
+    bibleChat.sent += chatTurnEstimate(system, messages);
+    const modelLabel = aiGenModel?.choice === 'main' ? '메인 모델' : aiGenModel?.choice === 'static' ? '직접 지정 모델' : '보조 모델';
+    let res = null, split = null, got = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const msgs = attempt === 0 ? messages
+        // 붙은 JSON이 형식 불합격 — 오류를 첨부해 한 번 더 (💬과 같은 규율). 설명은 이미 받았으니 JSON만
+        : [...messages, { role: 'assistant', content: res }, { role: 'user', content:
+            '방금 붙인 JSON이 형식 검사에서 거부되었습니다:\n' + got.errors.slice(0, 8).map((e) => '- ' + e).join('\n')
+            + '\n\n앞의 설명은 반복하지 말고, 고친 JSON 코드펜스 하나만 다시 붙이세요.' }];
+      if (attempt) bibleChat.sent += chatTurnEstimate(system, msgs);
+      let r = null;
+      try { r = await ai.generate({ system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
+      if (bibleChat.seq !== mySeq || destroyed) return; // 취소 — 결과를 버린다
+      if (typeof r !== 'string' || !r.trim()) {
+        bibleChat.busy = false;
+        bibleChat.note = r && r.blocked
+          ? `⚠ ${modelLabel} 호출이 이 환경에서 차단됐어요 — 봇 제작 대화는 직결 호출이 되는 환경에서만 됩니다.`
+          : `⚠ ${modelLabel} 호출 실패 — ${(r && r.error) || '원인 불명 — 콘솔(F12)의 [simcore] 생성 호출 로그를 확인하세요'}`;
+        rerender();
+        return;
+      }
+      bibleChat.got += estTokens(r);
+      res = r;
+      split = bibleMod.splitBibleResponse(r);
+      if (!split.json) break;          // 논의 턴 — 검사할 JSON이 없다
+      try { got = bibleMod.applyBibleUpdate(bible, JSON.parse(split.json)); }
+      catch (e) { got = { ok: false, errors: [`JSON 문법 오류 — ${e.message}`] }; }
+      if (got.ok) break;
+    }
+    const msg = { role: 'ai', ts: Date.now(), text: split.prose || (split.json ? '(설명 없이 수정안만 보냈어요)' : res.trim()) };
+    if (split.json && got && got.ok) {
+      bibleSnapshot();
+      bible = got.bible; biblePersist();
+      msg.json = split.json; msg.applied = got.summary;   // chatHistoryMessages가 "[적용됨 — 요약]"으로 접는다
+    } else if (split.json) {
+      msg.jsonError = got.errors[0] + (got.errors.length > 1 ? ` (외 ${got.errors.length - 1}건)` : '');
+      msg.jsonRaw = split.json;
+    }
+    bibleChat.msgs.push(msg);
+    bibleChat.busy = false;
+    rerender();
+  }
+
+  function bibleCard(s) {
+    const det = h('details', { class: 'sce-bible-card' },
+      h('summary', {}, h('b', {}, s.name), h('span', { class: 'sce-bible-card-keys' },
+        (s.keys.length ? s.keys.join(', ') : '낱말 없음') + (s.always ? ' · 상시' : '') + (!s.body.trim() ? ' · 본문 없음' : ''))));
+    const name = h('input', { placeholder: '이름 (로어북 항목 제목)', 'aria-label': '항목 이름' }); name.value = s.name;
+    name.onchange = () => { s.name = name.value.trim().slice(0, bibleMod.LIMITS.nameChars) || s.name; biblePersist(); rerender(); };
+    const kind = h('select', { 'aria-label': '종류' }, ...bibleMod.KINDS.map((k) => { const o = h('option', { value: k }, bibleMod.KIND_LABEL[k]); if (k === s.kind) o.selected = true; return o; }));
+    kind.onchange = () => { s.kind = kind.value; biblePersist(); rerender(); };
+    // 📁 폴더 (v1.17.0) — 설정집에 폴더가 있을 때만. 내보낸 JSON에서 이 폴더 안으로 들어간다
+    const fsel = bible.folders.length ? h('select', { 'aria-label': '폴더', title: '이 항목이 들어갈 로어북 폴더' },
+      h('option', { value: '' }, '📁 폴더 없음'), ...bible.folders.map((f) => { const o = h('option', { value: f.id }, `📁 ${f.name}`); if (f.id === s.folder) o.selected = true; return o; })) : null;
+    if (fsel) fsel.onchange = () => { if (fsel.value) s.folder = fsel.value; else delete s.folder; biblePersist(); rerender(); };
+    const keys = h('input', { placeholder: '낱말 — 쉼표로 (장면에 실제로 나올 말 2~6개)', 'aria-label': '낱말' }); keys.value = s.keys.join(', ');
+    keys.onchange = () => { s.keys = bibleMod.normalizeBible({ sections: [{ id: s.id, name: s.name, keys: keys.value }] }).sections[0].keys; biblePersist(); rerender(); };
+    const always = h('input', { type: 'checkbox' }); always.checked = s.always;
+    always.onchange = () => { s.always = always.checked; biblePersist(); rerender(); };
+    const body = h('textarea', { placeholder: '본문 — 모델이 읽는 정보. 현재형 사실·관계·말투·금기', 'aria-label': '본문' }); body.value = s.body;
+    body.onchange = () => { s.body = body.value.slice(0, bibleMod.LIMITS.bodyChars); biblePersist(); rerender(); };
+    const note = h('span', { class: 'sce-hint', style: 'margin:0' });
+    const copyBtn = h('button', { class: 'sce-btn sce-mini', onclick: async () => {
+      note.textContent = (await bibleCopy(bibleMod.sectionText(s))) ? '✓ 복사됨 — 리수 로어북 항목에 붙이세요' : '복사 실패 — 본문을 직접 선택하세요';
+    } }, '📋 이 항목 복사');
+    const delBtn = h('button', { class: 'sce-btn sce-mini sce-danger', onclick: () => {
+      bibleSnapshot(); bible.sections = bible.sections.filter((x) => x !== s); biblePersist(); rerender();
+    } }, '✕ 지우기');
+    det.appendChild(h('div', { class: 'sce-bible-card-body' },
+      h('div', { class: 'sce-bible-row' }, name, kind, fsel, h('label', { class: 'sce-bible-row' }, always, h('span', {}, '상시'))),
+      keys, body, h('div', { class: 'sce-bible-row' }, copyBtn, delBtn, note)));
+    return det;
+  }
+
+  // 📁 로어북 폴더 (v1.17.0) — 유저 제안: "로어북이 그룹 기능도 지원하니 어떤 그룹을 만들지, 어떤 그룹에 로어북을 생성할지 정할 수 있으면 봇 제작이 더 수월".
+  // 리수 폴더 = mode:'folder' 항목 + 자식의 folder(=폴더 key). 가져오기가 그대로 push하니 JSON에 폴더째 실린다(compileLorebook). 리수에 이미 있는 폴더는
+  // 캐릭터 정보(getBotContext.folders)에서 가져오면 key가 붙어 — 같은 캐릭터로 가져올 때 — 그 폴더 안으로 들어간다. 폴더가 있으면 어시스턴트도 새 항목을 폴더에 넣는다.
+  // v1.18.1 UI 정리: "리수에 있는 폴더" 버튼 벽(폴더 21개 봇에서 화면 절반 — 유저 스샷) → 셀렉트 한 칸 + [가져오기]. 가져온 것만 칩으로.
+  let bibleFolderPickKey = '';   // 리수 폴더 셀렉트에서 고른 key (다시 그려도 남게)
+  function bibleFolderBox() {
+    const box = h('div', { class: 'sce-bible-sec-body' });
+    const count = (f) => bible.sections.filter((s) => s.folder === f.id).length;
+    if (bible.folders.length) {
+      const chips = h('div', { class: 'sce-chips' });
+      for (const f of bible.folders) {
+        chips.appendChild(h('span', { class: 'sce-bible-folder-chip', title: f.key ? '리수에 이미 있는 폴더 — 같은 캐릭터로 가져오면 그 폴더 안으로 들어가요' : '내보낼 때 새 폴더로 만들어요' },
+          `📁 ${f.name} · ${count(f)}${f.key ? ' · 리수에 있음' : ''}`,
+          h('button', { class: 'sce-btn sce-mini', title: '폴더 지우기 — 항목은 폴더 밖으로 나와요', 'aria-label': `폴더 ${f.name} 지우기`, onclick: () => {
+            bibleSnapshot(); bible.folders = bible.folders.filter((x) => x !== f);
+            for (const s of bible.sections) if (s.folder === f.id) delete s.folder;
+            biblePersist(); rerender();
+          } }, '✕')));
+      }
+      box.appendChild(chips);
+    }
+    const add = (name, key) => {
+      const nm = String(name || '').trim(); if (!nm) return;
+      if (bible.folders.some((f) => (key && f.key === key) || f.name === nm)) return;
+      const next = bibleMod.normalizeBible({ ...bible, folders: [...bible.folders, { name: nm, ...(key ? { key } : {}) }] });
+      if (next.folders.length === bible.folders.length) return;   // 상한
+      bibleSnapshot(); bible = next; bibleFolderDraft = ''; biblePersist(); rerender();
+    };
+    const nameIn = h('input', { placeholder: '새 폴더 이름 (예: 기초 설정집)', 'aria-label': '새 폴더 이름', title: '폴더를 정해 두면 어시스턴트가 새 항목을 알맞은 폴더에 넣고, 내보낸 JSON에 폴더째 실려요' }); nameIn.value = bibleFolderDraft;
+    nameIn.oninput = () => { bibleFolderDraft = nameIn.value; };
+    nameIn.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); add(nameIn.value); } };
+    const row = h('div', { class: 'sce-bible-row' }, nameIn, h('button', { class: 'sce-btn sce-mini', onclick: () => add(nameIn.value) }, '+ 폴더 만들기'));
+    const have = aiBotCtx && Array.isArray(aiBotCtx.folders) ? aiBotCtx.folders.filter((f) => f && f.key && String(f.name || '').trim()) : [];
+    if (have.length) {
+      const avail = have.filter((f) => !bible.folders.some((x) => x.key === f.key));
+      const pick = h('select', { 'aria-label': '리수에 있는 폴더', title: '리수 로어북에 이미 있는 폴더 — 가져오면 새 항목이 그 폴더 안으로 들어가요 (같은 캐릭터로 가져올 때)' },
+        h('option', { value: '' }, avail.length ? `리수에 있는 폴더 고르기… (${avail.length})` : '리수 폴더는 전부 가져왔어요'),
+        ...avail.map((f) => { const o = h('option', { value: f.key }, f.name); if (f.key === bibleFolderPickKey) o.selected = true; return o; }));
+      const importBtn = h('button', { class: 'sce-btn sce-mini', disabled: avail.some((f) => f.key === bibleFolderPickKey) ? null : 'disabled', onclick: () => {
+        const f = avail.find((x) => x.key === pick.value); if (!f) return;
+        bibleFolderPickKey = ''; add(f.name, f.key);
+      } }, '가져오기');
+      pick.onchange = () => { bibleFolderPickKey = pick.value; importBtn.disabled = !avail.some((f) => f.key === pick.value); };
+      row.appendChild(pick); row.appendChild(importBtn);
+    }
+    box.appendChild(row);
+    return box;
+  }
+
+  // 설정집 기둥 — v1.18.1 UI 정리(유저: "난잡하다"): 구역 넷(📚 항목·📁 폴더·🪪 시트·🧩 심코어로 갈 것)을 같은 모양의 접기 카드로, 설명 글은 ⓘ 접기와 툴팁으로,
+  // 되돌리기·비우기는 제목 줄 오른쪽(v1.18.2 — 막대에 다섯을 두면 열 폭이 모자라 둘째 줄로 밀려 어긋나 보였다). 내보내기는 바닥 도구 막대 한 줄(셋뿐이라 안 감긴다). 접힘은 편집기 인스턴스 안에서 기억한다(bibleSecOpen).
+  function bibleBook() {
+    const side = h('div', { class: 'sce-bible-book' });
+    const st = bibleMod.bibleStats(bible);
+    const section = (key, title, count, body, defaultOpen) => {
+      const det = h('details', { class: `sce-fold sce-bible-sec sce-bible-sec-${key}` });
+      const open = bibleSecOpen[key]; det.open = open == null ? !!defaultOpen : open;
+      det.addEventListener('toggle', () => { bibleSecOpen[key] = det.open; });
+      det.appendChild(h('summary', {}, h('b', {}, title), h('span', { class: 'sce-bible-sec-count' }, count)));
+      det.appendChild(body);
+      return det;
+    };
+    const titleIn = h('input', { class: 'sce-bible-title', placeholder: '제목 (봇 이름·작업명)', 'aria-label': '설정집 제목' }); titleIn.value = bible.title;
+    titleIn.onchange = () => { bible.title = titleIn.value.trim().slice(0, bibleMod.LIMITS.nameChars); biblePersist(); };
+    const premIn = h('textarea', { class: 'sce-bible-premise', placeholder: '한 줄 전제 — 어떤 봇인지', 'aria-label': '전제' }); premIn.value = bible.premise;
+    premIn.onchange = () => { bible.premise = premIn.value.trim().slice(0, bibleMod.LIMITS.premiseChars); biblePersist(); };
+    const undoBtn = h('button', { class: 'sce-btn', disabled: bibleUndo.length ? null : 'disabled', title: '수정안 적용·지우기 전으로 (최근 10단계)', onclick: () => {
+      const prev = bibleUndo.pop(); if (!prev) return; bible = bibleMod.normalizeBible(prev); biblePersist(); rerender();
+    } }, `↩ 되돌리기${bibleUndo.length ? ` (${bibleUndo.length})` : ''}`);
+    const clearBtn = h('button', { class: 'sce-btn' + (bibleClearArm ? ' sce-danger' : ''), disabled: bibleMod.bibleIsBlank(bible) ? 'disabled' : null, title: '설정집을 비워요 (두 번 누르기 · 되돌리기 가능)', onclick: () => {
+      if (!bibleClearArm) { bibleClearArm = true; rerender(); return; }
+      bibleSnapshot(); bible = bibleMod.emptyBible(); bibleClearArm = false; biblePersist(); rerender();
+    } }, bibleClearArm ? '한 번 더 누르면 설정집을 비워요' : '🧹 설정집 비우기');
+    side.appendChild(h('div', { class: 'sce-bible-meta' }, h('div', { class: 'sce-bible-meta-row' }, titleIn, undoBtn, clearBtn), premIn)); // v1.18.2: 설정집 전체에 작용하는 둘은 제목 줄 오른쪽 — 입력칸과 같은 높이
+
+    { // 📚 항목 — 폴더가 있으면 폴더별, 없으면 종류별 묶음
+      const body = h('div', { class: 'sce-bible-sec-body' });
+      const group = (title, list) => {
+        const grp = h('div', { class: 'sce-bible-group' }, h('div', { class: 'sce-bible-group-title' }, `${title} · ${list.length}`));
+        for (const s of list) grp.appendChild(bibleCard(s));
+        body.appendChild(grp);
+      };
+      if (!bible.sections.length) body.appendChild(h('div', { class: 'sce-hint', style: 'margin:0' }, '아직 없어요 — 오른쪽에서 봇 이야기를 하고 "정리해줘"라고 하면 여기에 쌓여요. 손으로 고쳐도 되고, 고친 것은 다음 턴부터 어시스턴트가 봐요.'));
+      else if (bible.folders.length) {   // 폴더가 있으면 폴더별로 (v1.17.0) — 리수 로어북에 들어갈 모양 그대로
+        for (const f of bible.folders) { const list = bible.sections.filter((s) => s.folder === f.id); if (list.length) group(`📁 ${f.name}`, list); }
+        const loose = bible.sections.filter((s) => !s.folder);
+        if (loose.length) group('폴더 없음', loose);
+      } else {
+        for (const kind of bibleMod.KINDS) { const list = bible.sections.filter((s) => s.kind === kind); if (list.length) group(bibleMod.KIND_LABEL[kind], list); }
+      }
+      side.appendChild(section('items', '📚 항목', st.sections ? `${st.sections} · 상시 ${st.always} · ${(st.bodyBytes / 1024).toFixed(1)}KB` : '0', body, true));
+    }
+    side.appendChild(section('folders', '📁 폴더', bible.folders.length ? String(bible.folders.length) : '0 — 정하면 어시스턴트가 알맞은 폴더에 넣어요', bibleFolderBox(), bible.folders.length > 0));
+    { // 🪪 캐릭터 시트 — 시트 형식(OOC 명령어) → 📥 캐릭 설정집 원문 적재 → 설명란·첫 메시지 초안 (손편집 가능).
+      // v1.17.0 유저 제안: "원하는 캐릭터 시트 OOC 명령어를 붙여 넣는 곳을 만들고, 그 아래 캐릭 설정집 적재를 만들고".
+      const fmt = h('textarea', { class: 'sce-bible-sheet-format', placeholder: '시트 형식 — 원하는 캐릭터 시트 양식·OOC 명령어를 붙여 넣으세요. 어시스턴트가 이 형식 그대로 시트를 써요', 'aria-label': '캐릭터 시트 형식' });
+      fmt.value = bibleSheetFormat;
+      fmt.onchange = () => { bibleSheetFormat = fmt.value.slice(0, bibleMod.LIMITS.sheetFormatChars); biblePrefsPersist(); rerender(); };
+      const srcOn = h('input', { type: 'checkbox', 'aria-label': '원문 동봉' }); srcOn.checked = bible.sourceOn !== false;
+      srcOn.onchange = () => { bible.sourceOn = srcOn.checked; biblePersist(); rerender(); };
+      const srcArea = h('textarea', { class: 'sce-bible-source', placeholder: '캐릭 설정집 적재 — 이미 있는 설정집·메모 원문을 붙여 넣으세요. 어시스턴트가 이걸 재료로 항목을 정리하고 시트를 써요', 'aria-label': '캐릭 설정집 원문' });
+      srcArea.value = bible.source;
+      srcArea.onchange = () => { bible.source = srcArea.value.slice(0, bibleMod.LIMITS.sourceChars); biblePersist(); rerender(); };
+      const ub = bibleMod.bibleUserBlocks(bible, bibleSheetFormat);
+      const srcKb = (ub.source.bytes / 1024).toFixed(1);
+      const askBtn = h('button', { class: 'sce-btn sce-mini', disabled: ai && ai.generate ? null : 'disabled', title: '오른쪽 대화 입력칸에 요청문을 넣어요', onclick: () => {
+        bibleChat.draft = bibleSheetFormat.trim()
+          ? '시트 형식대로 캐릭터 시트(desc)를 써줘 — 적재한 원문과 설정집을 재료로. 상태 숫자·현재 상황은 빼고.'
+          : '캐릭터 시트(desc)를 정리해줘 — 적재한 원문과 설정집을 재료로. 상태 숫자·현재 상황은 빼고.';
+        rerender();
+      } }, '🪪 시트 써 달라기');
+      const nm = h('input', { placeholder: '이름', 'aria-label': '캐릭터 이름' }); nm.value = bible.sheet.name;
+      nm.onchange = () => { bible.sheet.name = nm.value.trim().slice(0, bibleMod.LIMITS.nameChars); biblePersist(); };
+      const desc = h('textarea', { placeholder: '캐릭터 설명란(description)에 넣을 글 — 인물 핵심·외양·말투·관계·금기. 상태 숫자는 적지 않아요', 'aria-label': '캐릭터 설명' }); desc.value = bible.sheet.desc;
+      desc.onchange = () => { bible.sheet.desc = desc.value.slice(0, bibleMod.LIMITS.sheetChars); biblePersist(); rerender(); };
+      const first = h('textarea', { placeholder: '첫 메시지 초안', 'aria-label': '첫 메시지' }); first.value = bible.sheet.first;
+      first.onchange = () => { bible.sheet.first = first.value.slice(0, bibleMod.LIMITS.sheetChars); biblePersist(); rerender(); };
+      const body = h('div', { class: 'sce-bible-card-body' },
+        h('div', { class: 'sce-bible-sub', title: '유저 취향이라 모든 봇에서 같이 써요 (기기 로컬)' }, '시트 형식 (OOC 명령어)'), fmt,
+        h('div', { class: 'sce-bible-sub', title: '이 봇에만 — 이미 있는 설정집·메모 원문을 붙여 넣으면 정리와 시트의 재료가 돼요' }, '📥 캐릭 설정집 적재'),
+        h('div', { class: 'sce-bible-row' }, h('label', { class: 'sce-bible-row' }, srcOn,
+          h('span', {}, `원문 동봉 ${srcKb}KB${ub.source.truncated ? ' ⚠ 48KB에서 잘려요 — 줄이거나 나눠 넣으세요' : ub.source.bytes > BOT_CTX_WARN ? ' ⚠ 20KB 넘음' : ''}`)), askBtn),
+        srcArea,
+        h('div', { class: 'sce-bible-sub', title: '"🪪 시트 써 달라기" 또는 대화에서 "캐릭터 시트 정리해줘"' }, '결과 — 설명란(desc) · 첫 메시지'), nm, desc, first);
+      const cnt = `${st.sheet ? '✓' : '비어 있음'}${bibleSheetFormat.trim() ? ' · 형식 ✓' : ''}${ub.source.bytes ? ` · 원문 ${srcKb}KB${ub.source.on ? '' : ' (동봉 안 함)'}` : ''}`;
+      side.appendChild(section('sheet', '🪪 캐릭터 시트', cnt, body, !!(st.sheet || ub.source.bytes || bibleSheetFormat.trim())));
+    }
+    { // 🧩 심코어로 갈 것 — 로어북이 아니라 시스템이 쥘 것. 💬 어시스턴트에게 요청문으로 넘긴다
+      const items = bible.sim.map((x) => h('div', { class: 'sce-bible-sim-item' }, h('span', { class: 'sce-bible-sim-how' }, x.how), h('b', {}, x.what), x.why ? h('span', { class: 'sce-hint', style: 'margin:0 0 0 6px' }, '— ' + x.why) : null));
+      const sendBtn = h('button', { class: 'sce-btn sce-mini', disabled: bible.sim.length ? null : 'disabled', title: '이 목록을 요청문으로 만들어 💬 대화 탭 입력칸에 넣어요 — 작업본(변수·이벤트·비밀)에 넣는 건 거기서', onclick: () => {
+        chat.draft = bibleMod.simRequestText(bible); topTab = 'chat';
+        if (floorView && onRequestFloor) { onRequestFloor('top'); return; } // 호스트가 사이드바와 함께 전환
+        if (floorView) floorView = 'top';
+        rerender();
+      } }, '💬 어시스턴트에게 보내기');
+      const body = h('div', { class: 'sce-bible-sec-body' },
+        ...(items.length ? items : [h('div', { class: 'sce-hint', style: 'margin:0' }, '아직 없어요 — 플레이가 바꾸는 값(호감·소지금·상태)과 밝혀지기 전엔 몰라야 하는 것은 어시스턴트가 로어북 대신 여기로 나눠요.')]),
+        h('div', { class: 'sce-row' }, sendBtn));
+      side.appendChild(section('sim', '🧩 심코어로 갈 것', bible.sim.length ? `${bible.sim.length} — 로어북이 아니라 변수·이벤트·비밀로` : '0', body, bible.sim.length > 0));
+    }
+    { // 내보내기 도구 막대 — 1단계는 여기까지. 캐릭터엔 아무것도 안 쓴다. 셋뿐 (되돌리기·비우기는 제목 줄, v1.18.2)
+      const note = h('div', { class: 'sce-hint sce-bible-note' });
+      const lore = bibleMod.compileLorebook(bible);
+      const loreJson = JSON.stringify(lore, null, 2);
+      const nFold = lore.data.filter((e) => e.mode === 'folder').length;
+      const cnt = `항목 ${lore.data.length - nFold}${nFold ? ` · 새 폴더 ${nFold}` : ''}`;
+      const fname = `lorebook-${(bible.title || bible.sheet.name || 'simcore').replace(/[^\w가-힣-]/g, '_')}.json`;
+      const bar = h('div', { class: 'sce-bible-bar' },
+        h('button', { class: 'sce-btn sce-ai-primary', disabled: lore.data.length ? null : 'disabled', title: '리수 로어북 [가져오기]가 받는 형식(type: risu). 폴더도 같이 실려요 — 리수에 있는 폴더로 보낸 항목은 같은 캐릭터로 가져올 때 그 폴더 안으로. 캐릭터엔 아무것도 쓰지 않아요', onclick: async () => {
+          note.textContent = (await bibleCopy(loreJson)) ? `✓ 로어북 JSON 복사됨 (${cnt}) — 파일로 저장해 리수 로어북 [가져오기]에 넣으세요` : '복사 실패 — ⬇ 내려받기를 쓰세요';
+        } }, '📋 로어북 JSON 복사'),
+        h('button', { class: 'sce-btn', disabled: lore.data.length ? null : 'disabled', title: '파일로 내려받아 리수 캐릭터 로어북의 [가져오기]에 넣어요', onclick: () => {
+          note.textContent = bibleDownload(fname, loreJson) ? `✓ ${fname} 내려받음 (${cnt}) — 리수 캐릭터 로어북의 [가져오기]로 넣으세요` : '이 환경에선 내려받기가 안 돼요 — 복사를 쓰세요';
+        } }, '⬇ lorebook.json'),
+        h('button', { class: 'sce-btn', disabled: st.sheet ? null : 'disabled', title: '리수 캐릭터 설명란·첫 메시지에 붙여 넣을 글', onclick: async () => {
+          note.textContent = (await bibleCopy(bibleMod.compileSheet(bible))) ? '✓ 캐릭터 시트 복사됨 — 리수 캐릭터 설명란·첫 메시지에 붙이세요' : '복사 실패';
+        } }, '📋 캐릭터 시트 복사'));
+      side.appendChild(h('div', { class: 'sce-bible-export' }, bar, note));
+    }
+    return side;
+  }
+
+  // 대화 기둥 — v1.18.1: 모델·캐릭터 정보·미터를 위쪽 설정 띠 하나로 압축하고 로그가 바로 아래서 넓게. 빈 상태 예시는 입력칸 placeholder로
+  function bibleChatPane() {
+    const box = h('div', { class: 'sce-chat sce-bible-chat' });
+    const bar = h('div', { class: 'sce-bible-chatbar' });
+    box.appendChild(bar);
+    {
+      const gmLine = buildGenModelRow(true);
+      if (gmLine) bar.appendChild(h('div', { class: 'sce-bible-chatbar-row' }, h('span', { class: 'sce-bible-chatbar-lbl' }, '모델'), gmLine));
+    }
+    const meter = h('span', { class: 'sce-bible-meter', title: '봇 제작 규약과 설정집이 매 턴 함께 가요 (±30% 추정). 💬 대화 탭의 📌 작업 지침도 맨 앞에 실려요' });
+    let baseTok = null;
+    const renderMeter = () => {
+      if (baseTok == null) {
+        const ctxText = aiCtxOn && aiBotCtx ? assembleCtx(aiBotCtx).text : '';
+        baseTok = chatTurnEstimate(buildBibleSystemPrompt(ctxText), chatHistoryMessages(bibleChat.msgs));
+      }
+      meter.textContent = `이번 전송 약 ${(baseTok + estTokens(bibleChat.draft)).toLocaleString()} 토큰 · 누적 보낸 ${bibleChat.sent.toLocaleString()} · 받은 ${bibleChat.got.toLocaleString()}`;
+    };
+    let renderCtx = () => {};
+    {
+      const row = h('div', { class: 'sce-bible-chatbar-row' });
+      // 캐릭터 정보는 비동기로 온다 — 자리를 비워 두고 도착하면 채운다 (💬 대화 탭의 2026-10-22 수리를 여기도, v1.20.0)
+      const ctxSlot = h('span', { style: 'display:contents' });
+      const pkSlot = h('div', { style: 'display:contents' });
+      renderCtx = () => {
+        ctxSlot.replaceChildren(); pkSlot.replaceChildren();
+        if (!aiBotCtx) return;   // 이름뿐이어도 고르기 칸(↻ 다시 읽기)은 그린다 (v1.16.3)
+        const a = assembleCtx(aiBotCtx);
+        const ctxCheck = h('input', { type: 'checkbox' });
+        ctxCheck.checked = aiCtxOn;
+        ctxCheck.onchange = () => { aiCtxOn = ctxCheck.checked; baseTok = null; renderMeter(); };
+        ctxSlot.appendChild(h('label', { class: 'sce-ai-context-toggle', title: '리수에 저장된 설명·로어북을 같이 보내요 — 있는 봇을 정리할 때 켜 두세요' }, ctxCheck,
+          h('span', {}, '현재 캐릭터 정보 포함', h('span', { class: 'sce-ai-context-note' }, ` ${(a.bytes / 1024).toFixed(1)}KB`))));
+        const pk = botCtxPicker(() => { baseTok = null; renderMeter(); }); if (pk) pkSlot.appendChild(pk);
+      };
+      renderCtx();
+      row.appendChild(ctxSlot);
+      row.appendChild(meter);
+      bar.appendChild(row);
+      bar.appendChild(pkSlot);
+      if (!aiGenModel || aiGenModel.choice === 'aux') {
+        bar.appendChild(h('div', { class: 'sce-warn sce-chat-model-warn' }, '봇 제작은 메인급 모델을 권해요 — 보조 자리엔 보통 번역·요약용 싼 모델이 꽂혀 있어 설정이 얕아요.'));
+      }
+      const dg = bibleMod.bibleDigest(bible);
+      if (dg.omitted) bar.appendChild(h('div', { class: 'sce-warn' }, `⚠ 설정집이 상한을 넘어 항목 ${dg.omitted}개의 본문이 생략돼요 — 항목을 합치거나 지우세요.`));
+    }
+    renderMeter();
+    if (aiBotCtx === undefined) fetchBotCtx().then(() => { if (!destroyed) { baseTok = null; renderCtx(); renderMeter(); } });
+
+    const log = h('div', { class: 'sce-chat-log', 'aria-live': 'polite' });
+    const drop = (idx, count) => { if (bibleChat.busy) return; bibleChat.msgs.splice(idx, count); rerender(); };
+    bibleChat.msgs.forEach((m, i) => {
+      const tools = bibleChat.busy ? null : h('span', { class: 'sce-chat-tools' },
+        h('button', { class: 'sce-btn sce-mini sce-chat-del', title: '이 말풍선만 지우기 — 다음 전송부터 안 실려요', 'aria-label': '이 말풍선 지우기', onclick: () => drop(i, 1) }, '✕'),
+        i < bibleChat.msgs.length - 1
+          ? h('button', { class: 'sce-btn sce-mini sce-chat-del', title: '여기부터 아래 전부 지우기', 'aria-label': '여기부터 아래 지우기', onclick: () => drop(i, bibleChat.msgs.length - i) }, '⌫ 여기부터')
+          : null);
+      const bubble = h('div', { class: 'sce-chat-msg ' + (m.role === 'ai' ? 'is-ai' : 'is-user') },
+        h('div', { class: 'sce-chat-who' }, h('span', {}, m.role === 'ai' ? '🤖 어시스턴트' : '🙂 나'), tools),
+        h('div', { class: 'sce-chat-text' }, m.text));
+      if (m.role === 'ai' && m.applied) bubble.appendChild(h('div', { class: 'sce-ok sce-chat-tag' }, `✅ 설정집 반영 — ${m.applied}`));
+      if (m.role === 'ai' && m.jsonError) {
+        const rawArea = h('textarea', { style: 'height:90px', readonly: 'readonly' });
+        rawArea.value = m.jsonRaw || '';
+        bubble.appendChild(h('div', { class: 'sce-warn sce-chat-tag' }, `⚠ 붙은 JSON이 두 번 모두 형식 검사를 통과하지 못해 버렸어요 — ${m.jsonError}`));
+        bubble.appendChild(h('details', { class: 'sce-fold' }, h('summary', {}, '거부된 JSON 원문'), rawArea));
+      }
+      log.appendChild(bubble);
+    });
+    if (bibleChat.busy) log.appendChild(h('div', { class: 'sce-generation-state' }, '답을 기다리고 있어요… 다른 탭을 봐도 결과는 여기에 남아요.'));
+    if (bibleChat.note) log.appendChild(h('div', { class: 'sce-warn' }, bibleChat.note));
+    box.appendChild(log);
+    if (bibleChat.msgs.length) {
+      const toBottom = () => { try { log.scrollTop = log.scrollHeight; } catch { /* 가짜 DOM */ } };
+      (typeof window !== 'undefined' && window.requestAnimationFrame) ? window.requestAnimationFrame(toBottom) : setTimeout(toBottom, 0);
+    }
+    const area = h('textarea', { class: 'sce-chat-input', 'aria-label': '봇 제작 어시스턴트에게 보낼 말',
+      placeholder: bibleMod.bibleIsBlank(bible)
+        ? '어떤 봇을 만들지 이야기해 보세요 — 예: "북쪽 변경 마을 생존 봇. 마을엔 감시탑이 있고, 경비대장 아린이 뭔가 숨기고 있어". 정리가 됐다 싶으면 "정리해줘"'
+        : '물어보거나 바꿀 것을 말하세요 — "아린 항목을 더 자세히" · "세력 하나 추가하자" · "캐릭터 시트 정리해줘" · "변수로 빼야 할 게 뭐야?"' });
+    area.value = bibleChat.draft;
+    const sendBtn = bibleChat.busy
+      ? h('button', { class: 'sce-btn', onclick: () => { bibleChat.seq++; bibleChat.busy = false; rerender(); } }, '취소')
+      : h('button', { class: 'sce-btn sce-ai-primary', onclick: () => runBibleSend() }, '보내기');
+    const refresh = () => { if (!bibleChat.busy) sendBtn.disabled = !bibleChat.draft.trim(); };
+    area.oninput = () => { bibleChat.draft = area.value; renderMeter(); refresh(); };
+    area.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runBibleSend(); } };
+    refresh();
+    const resetBtn = h('button', { class: 'sce-btn sce-mini', disabled: bibleChat.msgs.length ? null : 'disabled', title: '말풍선을 전부 지워요 — 설정집은 그대로', onclick: () => {
+      bibleChat.seq++;
+      bibleChat = { msgs: [], busy: false, seq: bibleChat.seq, note: null, sent: 0, got: 0, draft: bibleChat.draft };
       rerender();
     } }, '🧹 대화 초기화');
     box.appendChild(h('div', { class: 'sce-chat-input-row' }, area,
       h('div', { class: 'sce-chat-input-actions' }, resetBtn, h('span', { class: 'sce-ai-action-hint' }, 'Ctrl+Enter로 보내기'), sendBtn)));
+    return box;
+  }
+
+  function bibleFloor() {
+    const box = h('div', { class: 'sce-block sce-top sce-bible' });
+    const chatOn = !!(ai && ai.generate);
+    // 설명은 접어 둔다 (v1.18.1) — 머리글 한 줄(호스트 FLOOR_HEADS)이면 충분하고, 자세한 건 열어 본다
+    box.appendChild(h('details', { class: 'sce-fold sce-bible-info' }, h('summary', {}, 'ⓘ 이 화면은?'),
+      h('div', { class: 'sce-hint' },
+        '봇의 설정을 어시스턴트와 대화로 정리해요. 정리된 것은 설정집에 쌓이고, 로어북 JSON과 캐릭터 시트로 내보내 리수에 붙여요. '
+        + '플레이로 변하는 값(호감·소지금·상태)과 밝혀지기 전엔 몰라야 하는 것은 로어북이 아니라 "심코어로 갈 것"으로 나뉘어요 — 그게 OOC로 짜는 것과의 차이예요. '
+        + '로어북 폴더를 정해 두면 폴더째 내보내고, 시트 형식(OOC 명령어)과 설정집 원문을 적재하면 그대로 재료가 돼요. '
+        + '대화는 편집기를 닫으면 사라지고 설정집만 캐릭터에 남아요. 이 화면은 캐릭터에 아무것도 쓰지 않아요(1단계).')));
+    if (!chatOn) box.appendChild(h('div', { class: 'sce-warn' }, '이 환경엔 직결 호출이 없어 대화는 안 돼요 — 설정집 손편집과 내보내기만 됩니다.'));
+    box.appendChild(h('div', { class: 'sce-bible-cols' }, bibleBook(), chatOn ? bibleChatPane() : null));
     return box;
   }
 
@@ -13527,7 +16274,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           `캐릭터 정보를 읽지 못했어요 — ${aiBotCtxError}`));
         ctxLine.appendChild(reconnect());
       }
-      const a = assembleBotContext(aiBotCtx);
+      const a = assembleCtx(aiBotCtx);
       if (!aiBotCtxError && a.text) {
         const descBytes = byteLen(String(aiBotCtx?.desc || '').trim());
         const loreCount = (aiBotCtx?.lore || []).filter((l) => (l.content || '').trim()).length;
@@ -13537,7 +16284,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         ctxLine.appendChild(h('label', { class: 'sce-ai-context-toggle' }, ctxCheck,
           h('span', {}, '현재 캐릭터 정보 포함',
             h('span', { class: 'sce-ai-context-note' },
-              a.truncated ? '20KB를 넘는 내용은 생략해서 보내요.' : '설명과 로어북을 생성 요청에 함께 보내요.'))));
+              a.truncated ? '⚠ 64KB 상한에서 잘렸어요 — 아래에서 항목을 줄이세요' : a.bytes > BOT_CTX_WARN ? '⚠ 20KB가 넘어요 — 아래에서 필요한 항목만 고르세요' : '체크한 설명·로어북을 생성 요청에 함께 보내요.'))));
+        { const pk = botCtxPicker(() => renderCtxLine()); if (pk) ctxLine.appendChild(pk); }
         const total = byteLen(buildAiRequestPrompt(schema, aiReq, aiCtxOn ? a.text : ''));
         ctxLine.appendChild(h('div', { class: 'sce-ai-context-meta' },
           h('span', {}, `캐릭터 ${(a.bytes / 1024).toFixed(1)}KB`),
@@ -13626,7 +16374,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       + 'AI 호출이 차단됐거나 API 없이 웹 AI(공홈)를 쓸 때만: 규격서를 복사해 다른 AI에 붙여넣고, '
       + '받은 JSON을 🧾 JSON 관리자에 넣으면 돼요 (패치는 ②, 전체 작업본은 ④).',
       () => {
-        const a = aiCtxOn ? assembleBotContext(aiBotCtx) : { text: '' };
+        const a = aiCtxOn ? assembleCtx(aiBotCtx) : { text: '' };
         return buildAiRequestPrompt(schema, aiReq, a.text);
       }, [], { collapsible: true }).mount(aiAlt);
 
@@ -13757,6 +16505,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             h('span', {}, label), h('strong', {}, String(value))))));
       const body = h('div', { class: 'sce-patch-body' });
       box.appendChild(body);
+      if (patch.note) body.appendChild(h('div', { class: 'sce-hint sce-proposal-note' }, '💡 ' + patch.note)); // 패치로 못 넣는 것의 안내 (v1.21.0)
       if (patch.randomEventsChance != null)
         body.appendChild(h('div', {}, `랜덤 이벤트 발동률 → ${patch.randomEventsChance}`));
       for (const w of plan.warnings) body.appendChild(h('div', { class: 'sce-warn' }, `⚠ ${w}`));
@@ -13834,10 +16583,25 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         }
         for (const o of removeOps) {
           const key = `rm:${o.section}:${o.id}`;
-          body.appendChild(h('div', {}, bindCheck(patchChoices[key], (x) => { patchChoices[key] = x; },
+          // 체크가 바뀌면 다시 그린다 — 아래 🧹 정리 미리보기가 체크를 따라간다 (v1.20.1)
+          body.appendChild(h('div', {}, bindCheck(patchChoices[key], (x) => { patchChoices[key] = x; renderPlanBox(); },
             `삭제: ${secLabel(o.section)} ${o.id} ${entryName(o.previous)}`)));
         }
       }
+
+      // 체크 안 된 remove를 뺀 패치 + 충돌 해소안 — 미리보기와 [패치 적용]이 같은 것을 쓴다
+      const build = () => {
+        const p2 = JSON.parse(JSON.stringify(patch));
+        for (const [sec, ids] of Object.entries(p2.remove || {}))
+          p2.remove[sec] = ids.filter((id) => patchChoices[`rm:${sec}:${id}`]);
+        const resolutions = {};
+        for (const c of plan.conflicts) {
+          const m = patchChoices[`cf:${c.key}`] ?? 'skip';
+          resolutions[c.key] = m === 'rename' ? { rename: patchChoices[`rn:${c.key}`] } : m;
+        }
+        return { p2, resolutions };
+      };
+      { const b = build(); const pv = purgePreviewBox(b.p2, b.resolutions); if (pv) body.appendChild(pv); }
 
       // 직전 적용 시도의 실패 사유 — 계획·충돌 선택 UI는 남겨서 고르고 다시 시도할 수 있게
       for (const e of (patchPlan.applyErrors || []))
@@ -13846,16 +16610,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       box.appendChild(h('div', { class: 'sce-patch-actions' },
         h('button', { class: 'sce-btn', onclick: () => { patchPlan = null; patchChoices = {}; rerender(); } }, '취소'),
         h('button', { class: 'sce-btn sce-ai-primary', onclick: () => {
-          // 체크 안 된 remove는 패치에서 뺀다
-          const p2 = JSON.parse(JSON.stringify(patch));
-          for (const [sec, ids] of Object.entries(p2.remove || {}))
-            p2.remove[sec] = ids.filter((id) => patchChoices[`rm:${sec}:${id}`]);
-          const resolutions = {};
-          for (const c of plan.conflicts) {
-            const m = patchChoices[`cf:${c.key}`] ?? 'skip';
-            resolutions[c.key] = m === 'rename' ? { rename: patchChoices[`rn:${c.key}`] } : m;
-          }
-          const r = patchMod.applyPatch(schema, p2, resolutions);
+          const { p2, resolutions } = build();
+          const r = patchMod.applyPatch(schema, p2, resolutions, patchPurgeOpts);
           if (!r.ok) {
             patchPlan.applyErrors = r.errors;
             renderPlanBox();
@@ -13865,15 +16621,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           patchReport = r.applied;
           if (patchSource === 'chat') { // 💬 대화가 낸 패치 — 이력에 "[적용됨 — …]"으로 접힌다
             const a = r.applied;
-            chatMarkApplied([['추가', a.added], ['교체', a.updated], ['삭제', a.removed]]
-              .filter(([, l]) => l.length).map(([k, l]) => `${k} ${l.join(', ')}`).join(' · ') || '변화 없음');
+            chatMarkApplied(([['추가', a.added], ['교체', a.updated], ['삭제', a.removed]]
+              .filter(([, l]) => l.length).map(([k, l]) => `${k} ${l.join(', ')}`).join(' · ') || '변화 없음') + purgedTail(a));
           }
           { // 작업 내역 (v1.9.7) — 통로가 무엇이든 적용된 것은 남긴다
             const a = r.applied;
             recordWork({ via: patchSource === 'chat' ? 'chat' : patchSource === 'top' ? 'make' : 'json',
               req: patchSource === 'chat' ? lastChatUserText() : patchSource === 'top' ? aiReq : '',
               why: patchSource === 'chat' ? lastChatAiWhy() : '',
-              sum: [['추가', a.added.length], ['교체', a.updated.length], ['삭제', a.removed.length]].filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(' · ') || '변화 없음',
+              sum: ([['추가', a.added.length], ['교체', a.updated.length], ['삭제', a.removed.length]].filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(' · ') || '변화 없음') + purgedTail(a),
               ids: [...a.added, ...a.updated, ...a.removed] });
           }
           patchText = ''; patchPlan = null; patchChoices = {};
@@ -13896,9 +16652,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (rep.updated.length) lines.push(`교체 ${rep.updated.length} (${rep.updated.join(', ')})`);
     if (rep.removed.length) lines.push(`삭제 ${rep.removed.length} (${rep.removed.join(', ')})`);
     if (rep.skipped.length) lines.push(`건너뜀 ${rep.skipped.length} (${rep.skipped.join(', ')})`);
+    const purged = rep.purged || [];   // 지운 변수의 참조 정리 (v1.20.1)
+    if (purged.length) lines.push(`참조 정리 ${purged.length}곳`);
     const repWarns = (rep.warnings || []).map((w) => h('div', { class: 'sce-warn' }, `⚠ ${w}`));
     return h('div', { class: 'sce-block sce-patch-report' },
       h('div', { class: 'sce-ok' }, `패치 적용 완료 — ${lines.join(' · ') || '변화 없음'}`),
+      purged.length ? h('details', { class: 'sce-fold' }, h('summary', {}, `🧹 지운 변수를 쓰던 자리 ${purged.length}곳을 같이 정리했어요`),
+        ...purged.map((n) => h('div', { class: 'sce-hint', style: 'margin:0' }, '· ' + n))) : null,
       ...(repWarns.length > 3
         ? [h('details', { class: 'sce-fold' },
             h('summary', { class: 'sce-warn' }, `⚠ 경고 ${repWarns.length}건 — 눌러서 펼치기`),
@@ -14062,10 +16822,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('button', { class: 'sce-btn', onclick: () => {
         // AI가 코드펜스를 붙여 주는 일이 잦다 — 벗겨내고 파싱한다
         const raw = String(area.value).trim();
-        const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
+        const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
         const src = fenced ? fenced[1] : raw;
         try {
           const candidate = JSON.parse(src);
+          // 🧩 번들 파일을 여기 넣으면 "vars는 배열이어야…" 같은 엉뚱한 오류만 뜬다 — 번들 칸을 가리킨다 (v1.25.0)
+          if (candidate && typeof candidate === 'object' && !Array.isArray(candidate) && candidate.simcoreBundle != null) {
+            sourceState.textContent = '번들 파일이에요 — 여기(스키마 JSON)가 아니라 설정의 💾 세이브 탭 → 🧳 개조 번들의 [번들 넣기]로 넣어 주세요.';
+            sourceState.className = 'sce-json-source-state sce-err';
+            return;
+          }
           jsonImportPreview = { candidate, validation: validateSchema(candidate) };
           renderImportPreview();
           setDraftState('검사가 끝났어요. 아래 내용을 확인해 주세요.');
@@ -14130,6 +16896,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       where = indexLabel('기념일', m);
     } else if (p.startsWith('$.calendar')) {
       where = '달력 설정';
+    } else if (p.startsWith('$.schedule')) {
+      where = '주간 일정';
     } else if (p.startsWith('$.board')) {
       where = '커뮤니티 보드';
     } else if (p.startsWith('$.assets')) {
@@ -14690,6 +17458,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const A = ensureAssets();
       A.packs.push(packDraftFromDetect(det, 'pack' + (A.packs.length + 1)));
       assetNote = `구분자 '${det.sep}' 기준 ${det.covered}/${det.total}개 이름에서 칸 ${det.cols.length}개 감지 — ` +
+        (det.numbered ? `번호 붙은 그림 ${det.numbered}장은 번호를 떼고 묶었어요(같은 이름끼리 리수가 메시지마다 하나를 골라요). ` : '') +
         '출력 태그(format)는 봇의 표시 규약에 맞게 꼭 손볼 것.';
       rerender();
     } }, '에셋에서 자동 감지'));
@@ -14704,6 +17473,29 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
     if (assetNames) controls.appendChild(h('div', { class: 'sce-assets-count' },
       `실제 에셋 ${assetNames.length}개를 읽었어요. 각 팩 아래에서 조합 커버리지를 확인할 수 있습니다.`));
+    // 번호 무리 (v1.27.2) — 같은 감정 그림 여러 장(azki.nude.happy.1/.2). 고르는 건 리수다 — 여기선 이름마다 후보가 몇 장인지와
+    // 리수가 끝내 안 고르는 그림(자릿수가 섞인 번호 · 번호 없는 같은 이름에 가려진 번호)만 알린다. 둘 다 에러 없이 조용히 안 나온다.
+    if (assetNames) {
+      const vg = variantGroups(assetNames);
+      if (vg.length) {
+        const picks = vg.map((g) => g.picks.length);
+        const all = vg.reduce((n, g) => n + g.picks.length + g.wider.length, 0);
+        const lo = Math.min(...picks), hi = Math.max(...picks);
+        const few = (arr) => arr.slice(0, 6).join(', ') + (arr.length > 6 ? ' …' : '');
+        controls.appendChild(h('div', { class: 'sce-assets-count' },
+          `번호 붙은 그림 ${all}장을 이름 ${vg.length}개로 묶었어요 (이름 하나에 ${lo === hi ? lo : `${lo}~${hi}`}장). `
+          + '팩은 번호 없는 이름으로 부르고, 그중 한 장은 리수가 메시지마다 골라요 — 리수 판에 따라 늘 첫 장만 나오기도 해요(포켓리스 1.8.1).'));
+        const wider = vg.flatMap((g) => g.wider);
+        // 경고는 "번호 없이 부를 때"로 한정한다 — 번호 붙은 이름을 팩이 직접 부르는 봇(x와 x_2를 따로 쓰는)에선 그 그림도 나온다
+        if (wider.length) controls.appendChild(h('div', { class: 'sce-assets-note' },
+          `⚠ 번호 없이 부르면 안 나오는 번호 ${wider.length}장 — 번호 자릿수가 섞이면 리수는 짧은 쪽만 골라요: ${few(wider)}. `
+          + '한 이름에 10장 넘게 쓰려면 01, 02처럼 자릿수를 맞추세요.'));
+        const shadowed = vg.filter((g) => g.shadowed).map((g) => g.base);
+        if (shadowed.length) controls.appendChild(h('div', { class: 'sce-assets-note' },
+          `⚠ 번호 없는 같은 이름이 있어, 번호 없이 부르면 번호 붙은 그림은 안 나와요: ${few(shadowed)} — `
+          + '무작위로 쓰려면 번호 없는 쪽을 지우거나 번호를 붙이세요.'));
+      }
+    }
 
     // ── 모듈 팩 매니페스트 (v0.94) — 에셋 애드온을 모듈로 배포하는 통로 ──
     // 이미지는 모듈에 실리는데 팩 정의(지침)는 스키마에만 살던 구멍의 처방.
@@ -14782,12 +17574,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
 
     const packs = (a && a.packs) || [];
-    // 커버리지 대조도 확장자 관대화 (v1.4.1) — 팩 조합명엔 확장자가 없으니 뗀 꼴도 넣는다
-    // (v0.83.1 독트린: 대조는 양쪽에서 떼고 본다. 런타임 getAssetNameSet과 같은 규약)
-    const nameSet = assetNames ? new Set(assetNames.flatMap((n) => {
-      const b = String(n).replace(IMG_EXT_RE, '');
-      return b && b !== n ? [n, b] : [n];
-    })) : null;
+    // 커버리지 대조 Set = 런타임 getAssetNameSet과 **같은 함수**(코어 assetNameSet, v1.27.2) — 확장자 뗀 꼴(v1.4.1)과
+    // 번호 뗀 이름까지. 둘이 다르게 세면 "실존"이라 표시한 조합이 실제로는 빠지는 거짓말 표시가 된다.
+    const nameSet = assetNameSet(assetNames);
     const assetValidation = validateSchema(schema);
     const assetField = (label, control) => h('label', { class: 'sce-asset-field' },
       h('span', {}, label), control);
@@ -15095,7 +17884,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // 블록마다 숫자를 박던 방식이라 820·960·1040·680이 섞여 한 탭 안에서 오른쪽 끝이
   // 네 군데로 갈라져 있었다 (실측 제보). 새 블록이 늘어도 이 상자를 못 넘어간다.
   function deepBody() {
-    const body = { vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, scenario: tabScenario, secrets: tabSecrets, fronts: tabFronts, rules: tabRules, actions: tabActions,
+    const body = { vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
       checks: tabChecks, time: tabTime, setup: tabSetup, ai: tabAi }[activeTab]();
     return h('div', { class: 'sce-deep-body' }, deepFlowStrip(), body);
   }
@@ -15113,10 +17902,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (p.startsWith('$.statusUI')) return '상태창';
       if (p.startsWith('$.party')) return '편성표';
       if (p.startsWith('$.calendar')) return '달력';
+      if (p.startsWith('$.schedule')) return '달력';
       if (p.startsWith('$.time')) return '시간';
       if (p.startsWith('$.setup')) return '새 시작';
       if (p.startsWith('$.messenger')) return '메신저';
       if (p.startsWith('$.questBoard')) return '의뢰판';
+      if (p.startsWith('$.map')) return '지도';
       if (p.startsWith('$.board')) return '보드';
       if (p.startsWith('$.shop') || p.startsWith('$.shops')) return '상점';
       if (p.startsWith('$.assets')) return '에셋 팩';
@@ -15134,15 +17925,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       + `<span>${escText(e.msg)}</span></div>`
       + `<details class="sce-validation-tech"><summary>기술 위치 보기</summary><code>${escText(e.path)}</code></details></div>`;
     const needsFirstVariable = v.errors.some((e) => e.path === '$.vars'
-      && String(e.msg || '').includes('변수가 하나도 정의되지 않음'));
+      && String(e.msg || '').includes('변수도 켜진 기능도 없음'));
     const visibleErrors = needsFirstVariable
-      ? v.errors.filter((e) => !(e.path === '$.vars' && String(e.msg || '').includes('변수가 하나도 정의되지 않음')))
+      ? v.errors.filter((e) => !(e.path === '$.vars' && String(e.msg || '').includes('변수도 켜진 기능도 없음')))
       : v.errors;
     let html = '<div class="sce-validation-report">';
     if (needsFirstVariable) html += '<div class="sce-validation-start">'
       + '<span class="sce-validation-start-mark" aria-hidden="true">1</span>'
-      + '<div><strong>기본 변수를 하나 만들어 주세요</strong>'
-      + '<span>체력·호감도·돈처럼 시뮬레이션이 기억할 값을 먼저 정하면 나머지 기능을 연결할 수 있어요.</span></div>'
+      + '<div><strong>변수를 만들거나 기능을 켜 주세요</strong>'
+      + '<span>변수는 필수가 아니지만, 변수도 켜진 기능도 없으면 심코어가 할 일이 없어요. 체력·호감도·돈 같은 값을 하나 만들거나, '
+      + '시나리오·게시판·에셋 팩 같은 기능을 켜 주세요. 심코어를 이 캐릭터에서 빼려는 거라면 [캐릭터 설치 관리]의 [캐릭터에서 제거]예요.</span></div>'
       + '<button type="button" class="sce-btn" data-sce-create-first-var>기본 변수 만들기</button></div>';
     if (visibleErrors.length) html += `<div class="sce-validation-head"><strong>고칠 항목 ${visibleErrors.length}개</strong><span>수정하면 바로 다시 확인돼요</span></div>`
       + visibleErrors.map((e) => issueHtml(e, false)).join('');
@@ -15198,6 +17990,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       } else if (floorView === 'deep') {
         // v1.7.15: 한 기둥(.sce-deep-side)에 묶는다 — 넓은 화면에서 탭 묶음이 오른쪽 sticky 사이드로 간다
         root.appendChild(h('div', { class: 'sce-deep sce-deep-side' }, deepTabs(), deepBody(), reportEl));
+      } else if (floorView === 'bible') {
+        root.appendChild(bibleFloor());   // 🧑‍🎨 봇 제작 (v1.16.0)
       } else {
         root.appendChild(topFloor());
       }
@@ -15221,6 +18015,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     assetFold.addEventListener('toggle', () => { assetsOpen = assetFold.open; });
     root.appendChild(assetFold);
 
+    const bibleFold = h('details', { class: 'sce-lower' },
+      h('summary', {}, '🧑‍🎨 봇 제작 — 설정집 대화 (로어북·캐릭터 시트 초안)'),
+      bibleFloor());
+    bibleFold.open = bibleOpen;
+    bibleFold.addEventListener('toggle', () => { bibleOpen = bibleFold.open; });
+    root.appendChild(bibleFold);
+
     // 탭 바·본문·오류줄을 한 기둥에 넣는다. 폭 상한은 본문이 아니라 **이 기둥**에 걸린다 —
     // 본문만 좁히면 탭 바 밑줄이 혼자 패널 끝까지 가서 탭마다 오른쪽이 어긋나 보인다 (실측 제보).
     const lower = h('details', { class: 'sce-lower' },
@@ -15239,6 +18040,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (!def) return raw;
     if (def.type === 'int' || def.type === 'float') return num(raw);
     if (def.type === 'bool') return raw === 'true' || raw === '1' || raw === 'ON';
+    if (def.type === 'list') { // 프리셋의 list 값 (v1.14.9 — 전엔 문자열 그대로 저장돼 늘 검증 오류)
+      try { const a = JSON.parse(raw); if (Array.isArray(a)) return a.map(String); } catch { /* 쉼표 목록으로 */ }
+      return String(raw).split(',').map((x) => x.trim()).filter(Boolean);
+    }
     return raw;
   }
 
@@ -15247,11 +18052,18 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   return {
     getSchema: () => JSON.parse(JSON.stringify(schema)),
     setSchema: (s) => { schema = JSON.parse(JSON.stringify(s)); rerender(); },
-    setFloor: (f) => { floorView = f || null; render(); }, // 'top'|'json'|'assets'|'deep'|null(스택형)
+    setFloor: (f) => { floorView = f || null; render(); }, // 'top'|'json'|'assets'|'deep'|'bible'|null(스택형)
     validateNow: () => validateSchema(schema),
     destroy: () => { destroyed = true; container.innerHTML = ''; },
   };
 }
 
 module.exports = { createSchemaEditor, schemaIsBlank, detectSlotsFromNames, packDraftFromDetect, packCoverage, buildPackImportPrompt, estTokens, estAssetCost,
-  activeTemplateSlot, buildLayoutSpecPrompt, buildTabExportPrompt, runTrialTurns };
+  activeTemplateSlot, buildLayoutSpecPrompt, buildTabExportPrompt, runTrialTurns,
+  // 🗂 정리해서 반영·채팅 저장 (v1.16.0) — 테스트가 순수 함수로 본다
+  chatTranscript, extractRules, buildExtractRequest, splitProposal, pickPatch, entryDiffLines, sanitizeChats, sanitizeChatMsgs, chatName,
+  // 기능 지도 (v1.21.0) — test-featuremap이 UNSUPPORTED_HINT·activeSections와 대조한다
+  FEATURE_MAP, PATCH_OFF_SPOTS,
+  // 🧩 번들 조각 (v1.25.0) — core/bundle.js가 딸린 것 묶기·탭 고르기에 쓴다
+  varReferenceIndex, TAB_SLICES,
+  planVarPurge };

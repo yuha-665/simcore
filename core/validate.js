@@ -6,14 +6,52 @@ const secretMod = require('./secret'); // 비밀 (v1.10.0) — 예약 이름 sec
 const cpMod = require('./checkpoint'); // 체크포인트 (v1.11.0) — 되감기 효과·칸 짝 검증
 const frontMod = require('./front'); // 무대 뒤 (v1.12.0) — 예약 이름 fr_·frs_·문턱·개입 효과 검증
 const gaugeMod = require('./gauge'); // 사건 게이지 (v1.14.0) — 예약 이름 re_gauge·re_cool·설정·개입 효과 검증
+const sampleMod = require('./sample'); // 추첨 (v1.18.0) — 후보 풀(pools)·추첨 효과 검증
+const mapMod = require('./map'); // 지도 (v1.23.0) — map 절 검증(validateMap)
+const sheetMod = require('./sheet'); // 동적 시트 (v1.27.0) — sheets 절·sheet 효과 검증
+const scheduleMod = require('./schedule'); // 주간 일정 (v1.28.0) — schedule 절 검증(validateSchedule)
 const { parseStart, timeConfig, EXPOSABLE, SKIP_DAY, SKIP_MIN, EPOCH_KEY, TURN_EXPOSED,
   RANDOM_BOUNDS: TIME_RANDOM_BOUNDS } = require('./time');
 
 const VAR_TYPES = ['int', 'float', 'text', 'bool', 'enum', 'list'];
-// 변수 정의가 읽는 키 전부 (v1.14.2) — 편집기 변수 카드·AI 요청서 규격표(editor.js VAR_FIELD_SPEC)와 같은 목록.
-// 여기 없는 키는 엔진이 안 읽는다. 밑줄로 시작하는 키(_note 등)는 제작자 메모로 보고 넘어간다.
-const VAR_KEYS = new Set(['id', 'label', 'type', 'init', 'min', 'max', 'enum', 'maxItems', 'maxLength',
-  'itemMaxLength', 'format', 'desc', 'cmd', 'group']);
+// 섹션별 "아는 키" 표 (v1.14.4) — 엔진·편집기·검증기가 읽는 키 전부와 한 줄 뜻. 두 군데가 이 표에서 나온다:
+//   ① 검증기 끝의 "알 수 없는 키" 경고 (모든 섹션)   ② AI 요청서·어시스턴트의 "필드 사전" (editor.js fieldDictLines)
+// 제보로 드러난 구멍(v1.14.2~3): 어시스턴트가 text 최대 글자를 고치랬더니 `maxLen`을 지어냈고, 패치 병합은 보낸 필드를
+// 그대로 얹으니 효과 없는 키만 붙었다 — 값은 보였지만 키 이름이 프롬프트 어디에도 없었고, 검증기도 변수 말고는 모르는 키를
+// 말없이 통과시켰다. 감사(2026-10-09)로 allow maxGain/maxLoss·actions keywords·checks roll/mod/vs 등 같은 구멍 열몇 개가 더 나왔다.
+// 한 표에서 경고와 요청서가 같이 나오면 둘이 어긋날 수 없다. 밑줄로 시작하는 키(_note)는 제작자 메모로 보고 넘어간다.
+// 새 필드를 엔진에 넣으면 여기 한 줄을 같이 적는다 — 안 적으면 그 필드를 쓴 봇마다 경고가 뜬다 (테스트가 템플릿 전부로 잡는다).
+const KNOWN_KEYS = {
+  vars: [['id', ''], ['label', '화면 이름'], ['type', 'int|float|text|bool|enum|list'], ['init', '시작값'], ['min', ''], ['max', '숫자 범위'],
+    ['enum', '선택지 배열'], ['maxLength', 'text 글자 상한, 기본 200'], ['maxItems', ''], ['itemMaxLength', 'list 상한'], ['format', '표시 형식 {v}'],
+    ['desc', 'AI용 설명 — 보조 계약표에 실림'], ['cmd', '채팅 명령 이름'], ['group', '편집기 묶음'], ['keep', '🔒 보호']],
+  derived: [['id', ''], ['label', ''], ['expr', '계산식'], ['format', ''], ['group', ''], ['keep', '🔒']],
+  events: [['id', ''], ['when', '조건식'], ['effects', '[{set,expr} | {list,add,remove,expire} | {sample,into,n,leader?,exclude?,stable?,append?} | {sheet: true | [시트 이름]}]'], ['notify', '다음 턴 서술'], ['once', '한 번만'],
+    ['check', '판정 id'], ['choices', '갈림길 선택지'], ['timeout', '갈림길 자동 결정 턴'], ['strict', '갈림길 엄격'], ['liveChoices', '보조 갈림길'],
+    ['keep', '🔒']],
+  randomEvents: [['id', ''], ['when', '조건식(선택)'], ['effects', ''], ['notify', ''], ['weight', '가중치'], ['cooldown', '재발동 간격 — 턴, 게이지면 일'],
+    ['omen', '징조 글(게이지)'], ['check', '판정 id'], ['choices', ''], ['timeout', ''], ['strict', ''], ['liveChoices', ''], ['keep', '🔒']],
+  actions: [['id', ''], ['label', '맨 앞 이모지가 아이콘'], ['mode', 'oneshot|hold'], ['when', '사용 조건'], ['effects', ''], ['cooldown', '턴'],
+    ['keywords', '자동 무장 낱말 배열'], ['check', '판정 id'], ['inject', '발동 시 AI에게'], ['offstage', '막간'], ['dayClose', '하루 닫기 정산'],
+    ['fightEnd', '교전 이탈'], ['impactExempt', '진단 지적 끄기'], ['keep', '🔒']],
+  checks: [['id', ''], ['label', ''], ['roll', '굴림식, rand 가능'], ['mod', '보정식'], ['vs', '목표치'], ['grades', '[{when?,label,effects,inject?}]'],
+    ['fight', '전투 안무'], ['keep', '🔒']],
+  directives: [['id', ''], ['when', '조건식'], ['text', '지시문'], ['keep', '🔒']],
+  allow: [['id', '변수 id'], ['maxDelta', '증감 한도 양쪽'], ['maxGain', '증가 한도'], ['maxLoss', '감소 한도'], ['maxLength', 'text 글자 상한'],
+    ['mentions', '낱말 게이트'], ['whenArmed', '액션 잠금'], ['when', '조건 잠금'], ['keep', '🔒']],
+  choices: [['id', '(선택) 표식'], ['label', ''], ['when', '선택지 조건'], ['effects', ''], ['inject', ''], ['check', '판정 id']],
+  grades: [['id', '(선택) 표식'], ['label', ''], ['when', 'roll·mod·total·vs 식'], ['effects', ''], ['inject', ''], ['gain', '전투 게이지 유효량']],
+  // 추첨 후보 풀 (v1.18.0) — 최상위 pools[]. 검증은 sample.validatePools(알 수 없는 키도 거기서), 이 줄은 AI 필드 사전용
+  pools: [['id', ''], ['label', '편집기 이름'], ['items', '[{name,weight?,group?}] 또는 이름 문자열'], ['groups', '{ 그룹: { affinity, max } }']],
+};
+const KNOWN_SET = Object.fromEntries(Object.entries(KNOWN_KEYS).map(([k, v]) => [k, new Set(v.map(([n]) => n))]));
+// 아는 이름이지만 그 섹션에선 안 읽는 키 (v1.14.5) — 점검에서 드러남: 조건 이벤트에 cooldown을 표에 넣었는데 엔진은
+// 랜덤 표·액션에서만 읽는다(조건 이벤트는 참인 동안 매 턴). 일반 "알 수 없는 키" 대신 왜 안 되는지와 대안을 말한다.
+const KNOWN_BUT_IGNORED = {
+  events: { cooldown: '조건 이벤트엔 쿨다운이 없습니다 — 조건이 참인 동안 매 턴 발동합니다. 반복을 막으려면 once(일회성)나 래치 짝(경보 변수)을 쓰세요' },
+};
+const KNOWN_LABEL = { vars: '변수', derived: '파생 변수', events: '이벤트', randomEvents: '랜덤 이벤트', actions: '액션', checks: '판정',
+  directives: '지시문', allow: 'allow 항목', choices: '선택지', grades: '등급', pools: '후보 풀' };
 const ID_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
 // 숫자 대응표 라벨 감지 — "계절 (0겨울 1봄 2여름 3가을)"처럼 코드북을 라벨에 넣는 AI 상습 실수.
@@ -33,11 +71,41 @@ const RESERVED = new Set(['true', 'false', 'and', 'or', 'not',
  * 변수 하나 없이도 실제로 뭔가를 하는 기능이 켜져 있나 — 에셋 전용 설치의 통과 조건.
  * 나머지 기능(상태창·이벤트·시간·편성·달력·판정)은 전부 변수를 읽거나 쓰므로 여기 없다.
  */
-function varFreeWork(schema) {
-  if (Array.isArray(schema.assets?.packs) && schema.assets.packs.length) return true;
-  if (schema.suggest) return true;
-  return false;
+// 변수 없이도 도는 절 (v1.15.1) — 켜진 것의 이름표. 변수 0개 판정·설치 경고·편집기 빈 변수 탭이 같은 목록을 본다.
+// v0.64엔 에셋 팩 하나였고 v0.7x에 행동 제안이 붙었다. 그 뒤 게시판·메신저·상점·의뢰판·시나리오·비밀·무대 뒤·되감기·
+// 사건 게이지…가 생겨 "변수가 없으면 할 일이 없다"가 거짓이 됐는데 판정은 그대로라, 변수를 안 쓰는 봇에 껍데기 변수를
+// 강요했다 (커뮤니티: "한번 만들어지면 제거하는 법이 없다"). 변수에 기대는 절(onTurn·명령·허용 목록·상태창 그룹)은
+// 여기 없다 — 그것들은 변수가 없으면 각자의 검증이 따로 잡는다.
+function activeSections(schema) {
+  const s = schema && typeof schema === 'object' ? schema : {};
+  const n = (a) => (Array.isArray(a) ? a.length : 0);
+  const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+  const out = [];
+  if (n(s.assets?.packs)) out.push('에셋 팩');
+  if (s.suggest) out.push('행동 제안');
+  if (obj(s.board)) out.push('게시판');
+  if (obj(s.messenger)) out.push('메신저');
+  if (obj(s.shop) || n(s.shops)) out.push('상점');
+  if (obj(s.questBoard)) out.push('의뢰판');
+  if (obj(s.map)) out.push('지도');
+  if (obj(s.sheets)) out.push('시트');
+  if (n(s.scenario?.acts)) out.push('시나리오');
+  if (n(s.secrets)) out.push('비밀');
+  if (obj(s.calendar)) out.push('달력');
+  if (obj(s.schedule)) out.push('일정');
+  if (obj(s.party)) out.push('편성표');
+  if (n(s.fronts)) out.push('무대 뒤');
+  if (obj(s.checkpoint)) out.push('되감기');
+  if (obj(s.liveChoices) || n(s.liveChoices)) out.push('보조 갈림길');
+  if (obj(s.time)) out.push('시간');
+  if (n(s.directives)) out.push('지시문');
+  if (n(s.checks)) out.push('판정');
+  if (n(s.actions)) out.push('액션');
+  if (n(s.rules?.events)) out.push('이벤트');
+  if (n(s.rules?.randomEvents?.table)) out.push('랜덤 사건');
+  return out;
 }
+function varFreeWork(schema) { return activeSections(schema).length > 0; }
 // 상태창 그룹이 묶일 장 이름 (v1.12.1) — render.mergeTabs와 같은 판정
 const tabName = (g) => (typeof g?.tab === 'string' && g.tab.trim()) || '';
 
@@ -66,11 +134,15 @@ function validateSchema(schema) {
   if (!Array.isArray(schema.vars)) {
     err('$.vars', 'vars는 배열이어야 합니다 (변수를 안 쓰더라도 빈 배열 []은 있어야 함)');
   } else if (!vars.length) {
-    if (varFreeWork(schema)) {
-      warn('$.vars', '변수가 없습니다 — 에셋(이미지 태그)만 쓰는 봇으로 설치됩니다. '
-        + '상태창·명령·이벤트·시간은 뜨지 않습니다');
+    const on = activeSections(schema);
+    if (on.length) {
+      warn('$.vars', `변수가 없습니다 — 변수·변수 상태창 없이 ${on.join('·')}만으로 설치됩니다. `
+        + '수치 갱신·채팅 명령·변수 상태창은 뜨지 않습니다 (기억할 수치가 생기면 그때 만들면 됩니다)');
     } else {
-      err('$.vars', '변수가 하나도 정의되지 않음 — 변수 없이 도는 기능(에셋 팩)이라도 하나는 켜져 있어야 합니다');
+      // 편집기 검증 리포트가 이 문구('변수도 켜진 기능도 없음')로 첫 안내 블록을 세운다 — 바꾸면 같이
+      err('$.vars', '변수도 켜진 기능도 없음 — 아무 일도 안 하는 스키마라 설치하지 않습니다. 변수를 하나 만들거나 '
+        + '다른 탭에서 기능(시나리오·게시판·에셋 팩…)을 켜 주세요. 심코어를 이 캐릭터에서 빼려는 거라면 '
+        + '[편집 작업공간 → 캐릭터 설치 관리 → 캐릭터에서 제거]입니다');
     }
   }
   const ids = new Set();
@@ -79,6 +151,7 @@ function validateSchema(schema) {
     const v = vars[i], p = `$.vars[${i}]`;
     if (!v.id || !ID_RE.test(v.id)) { err(p, `잘못된 id: '${v.id}' (영문자/숫자/_, 영문자 시작)`); continue; }
     if (RESERVED.has(v.id)) err(p, `'${v.id}'는 예약어라 변수 id로 쓸 수 없음`);
+    if (v.id === 'sim_profile') err(p, `'sim_profile'은 이 채팅의 프로필 이름을 담는 예약 키입니다 (v1.24.0) — 변수 id를 바꾸세요`);
     if (ids.has(v.id)) err(p, `중복된 id: '${v.id}'`);
     ids.add(v.id);
     // 모르는 키 (v1.14.2) — 실제 제보: AI에게 변수 설명을 채우게 했더니 `description`을 지어 넣어 영문 설명이 통째로
@@ -93,10 +166,7 @@ function validateSchema(schema) {
         warn(p, `'description'은 읽지 않습니다 — 보조 AI는 desc만 봅니다. description을 지우거나 desc에 합치세요`);
       }
     }
-    for (const k of Object.keys(v)) {
-      if (VAR_KEYS.has(k) || k === 'description' || k.startsWith('_')) continue;
-      warn(p, `알 수 없는 키 '${k}' — 엔진이 읽지 않습니다 (변수가 쓰는 키: ${[...VAR_KEYS].join(', ')})`);
-    }
+    // (그 밖의 모르는 키는 검증기 끝의 통합 패스가 모든 섹션에 대해 경고한다 — v1.14.4)
     if (!VAR_TYPES.includes(v.type)) err(p, `알 수 없는 type: '${v.type}'`);
     if (v.type === 'enum') {
       if (!Array.isArray(v.enum) || v.enum.length < 2) err(p, 'enum 타입은 enum 배열(2개 이상) 필요');
@@ -121,7 +191,7 @@ function validateSchema(schema) {
     }
     // 채팅 명령 이름 — 공백/'-'가 들어가면 파서가 인자와 구분을 못 한다
     // 상태창 자리표시자와 이름이 겹치면 {commands}가 그 변수로 잡혀 명령 목록이 안 나온다.
-    if (v.id === 'commands' || v.id === 'lastcheck' || v.id === 'scenario' || v.id === 'fight' || v.id === 'secrets') {
+    if (['commands', 'lastcheck', 'scenario', 'fight', 'secrets', 'uid', 'choices'].includes(v.id)) { // uid·choices도 예약 자리 (v1.14.8)
       warn(p, `'${v.id}'는 상태창 자리표시자 {${v.id}}가 쓰는 이름입니다 — 변수 id를 바꾸세요`);
     }
     if (v.cmd != null) {
@@ -157,6 +227,10 @@ function validateSchema(schema) {
   if (schema.party != null && typeof schema.party === 'object' && !Array.isArray(schema.party)) {
     allIds.add('deployed');
   }
+  // 주간 일정 (v1.28.0) — 일정이 있으면 'today_job'(오늘 요일 칸의 값)을 조건식·자리표시자에서 쓴다. 실행은 engine.makeLookup.
+  if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
+    allIds.add('today_job');
+  }
   // 시나리오 노출 (v0.90) — scn_act(막 id)·scn_label(라벨)·scn_turns(막 경과 턴).
   // 규칙·파생 검사보다 먼저 등록해야 `scn_act == "act2"` 같은 조건이 통과한다.
   if (schema.scenario != null && typeof schema.scenario === 'object' && !Array.isArray(schema.scenario)) {
@@ -171,6 +245,7 @@ function validateSchema(schema) {
   // 사건 게이지 예약 이름 (v1.14.0) — re_gauge(0~100)·re_cool(남은 식힘). 조건식이 읽는다(`re_gauge >= 80` 전조 지시문).
   // 엔진이 vars에 직접 쓰는 키라 변수/파생이 같은 이름을 쓰면 오류 — 덮어쓰기 사고를 구조로 막는다 (전투 안무와 같은 규약)
   const gaugeOn = !!gaugeMod.gaugeConfig(schema);
+  const sheetsOn = !!sheetMod.sheetsConfig(schema); // 동적 시트 (v1.27.0) — checkSet의 sheet 분기가 쓴다
   if (gaugeOn) {
     const declared = new Set([...ids, ...derived.map((d) => d && d.id)]);
     for (const rid of gaugeMod.RESERVED) {
@@ -420,7 +495,23 @@ function validateSchema(schema) {
     }
   };
   // exprIds: 판정 등급의 when/effects는 roll/mod/total(/vs)을 임시 식별자로 쓸 수 있다
+  // 추첨 (v1.18.0) — 풀 id·풀별 이름·변수 정의 (checkSet의 sample 분기가 쓴다)
+  const poolIds = new Set(sampleMod.poolsConfig(schema).map((x) => x.id));
+  const poolNamesById = sampleMod.poolNames(schema);
+  const varDefs = new Map(vars.filter((v) => v && typeof v === 'object').map((v) => [v.id, v]));
   const checkSet = (rule, p, exprIds = allIds) => {
+    // 추첨 (v1.18.0) { sample, into, n, leader?, exclude?, stable?, append? }
+    if (rule && typeof rule === 'object' && rule.sample !== undefined) {
+      sampleMod.validateSampleEffect(rule, p, { err, warn, listIds, poolIds, poolNames: poolNamesById, varDefs,
+        checkExpr: (src, pp) => checkExpr(src, pp, exprIds, err, { allowRand: true }) });
+      return;
+    }
+    // 동적 시트 (v1.27.0) { sheet: true | [시트 이름] } — 갱신 요청. 이름은 마커(스키마 밖)에 있을 수 있어 존재는 안 본다
+    if (rule && typeof rule === 'object' && rule.sheet !== undefined) {
+      sheetMod.validateSheetEffect(rule, p, { err, warn });
+      if (!sheetsOn) err(p, 'sheet 효과를 쓰려면 sheets 절(시트 기능)이 켜져 있어야 함 — [시트] 탭에서 켜세요');
+      return;
+    }
     // 체크포인트 (v1.11.0)
     if (rule && typeof rule === 'object' && rule.checkpoint !== undefined) {
       if (!cpMod.CP_OPS.includes(rule.checkpoint)) err(p, `checkpoint는 'save' 또는 'load' (현재: '${rule.checkpoint}')`);
@@ -475,6 +566,7 @@ function validateSchema(schema) {
   const rules = schema.rules || {};
   (rules.onTurn || []).forEach((r, i) => {
     checkSet(r, `$.rules.onTurn[${i}]`);
+    if (r && r.sheet !== undefined) err(`$.rules.onTurn[${i}]`, 'onTurn에서 시트 갱신(sheet)을 걸면 매 턴 갱신이 돈다 — 이벤트·액션·막 진입에 두세요');
     if (r && r.checkpoint === 'load') err(`$.rules.onTurn[${i}]`, 'onTurn에서 되감기(load)를 하면 매 턴 되감겨 이야기가 영영 제자리입니다 — 게임오버 이벤트·선택지에 두세요');
   });
   // 시간 등호 + 래치 없음 — 명시적 진행에서는 하루가 여러 턴이라 `dom == 급여일`이 래치 없이는
@@ -546,6 +638,8 @@ function validateSchema(schema) {
       else if (eventIds.has(e.id)) err(p, `중복 이벤트 id: '${e.id}'`);
       else eventIds.add(e.id);
       if (e.weight != null && (typeof e.weight !== 'number' || e.weight <= 0)) err(p, 'weight는 양수');
+      // cooldown 타입 (v1.14.5) — 문자열이면 엔진 비교가 NaN이 되어 쿨다운이 조용히 꺼진다
+      if (e.cooldown != null && (typeof e.cooldown !== 'number' || !Number.isFinite(e.cooldown) || e.cooldown < 0)) err(p + '.cooldown', 'cooldown은 0 이상의 숫자');
       if (e.when != null) checkExpr(e.when, p + '.when', allIds, err, { allowRand: false });
       // 징조 글 (v1.14.1) — 사건 게이지가 미리 뽑아 둔 다음 사건이면 메인에 이유 없는 징후로 깔린다. 게이지가 없으면 비칠 자리가 없다
       if (e.omen != null) {
@@ -570,10 +664,14 @@ function validateSchema(schema) {
   if (up.wordDetect != null && typeof up.wordDetect !== 'boolean')
     err('$.updater.wordDetect', `wordDetect는 true/false여야 함 (현재: '${up.wordDetect}')`);
   const varById = Object.fromEntries(vars.map((v) => [v.id, v]));
+  const allowSeen = new Set();
   (up.allow || []).forEach((a, i) => {
     const p = `$.updater.allow[${i}]`;
     const v = varById[a.id];
     if (!v) { err(p, `allow 대상 '${a.id}'이 vars에 없음`); return; }
+    // 중복 id (v1.14.5) — 둘 다 열리면 프롬프트엔 상한이 다른 두 줄, 적용은 마지막 항목의 상한
+    if (allowSeen.has(a.id)) err(p, `allow에 '${a.id}'이 두 번 있음 — 하나로 합치세요`);
+    allowSeen.add(a.id);
     // 한도를 거는 쪽이 오히려 드물다. 변수 자체에 min/max가 있으면 값이 이미 묶여 있으므로
     // 경고하지 않는다 — 안 그러면 숫자 변수 수만큼 경고가 쏟아져 진짜 지적이 묻힌다.
     // 위아래 어느 쪽으로도 막혀 있지 않은 변수만 남긴다.
@@ -635,6 +733,11 @@ function validateSchema(schema) {
           if (!actionIds.has(k)) err(p, `whenArmed의 '${k}'가 actions에 없음`);
         }
       }
+    }
+    // 조건 잠금 (v1.14.3) — 변수 상태로 여닫는 조건식. rand 금지: 턴마다 흔들리면 열림이 복권이 된다
+    if (a.when != null) {
+      if (typeof a.when !== 'string') err(p + '.when', 'when(조건 잠금)은 조건식 문자열이어야 함');
+      else checkExpr(a.when, p + '.when', allIds, err, { allowRand: false });
     }
     // (text의 maxLength 미지정은 기본 200자가 적용되는 정상 동작이라 경고하지 않음)
   });
@@ -723,14 +826,31 @@ function validateSchema(schema) {
     checkTemplateRefs(schema.promptState.checkGuide, '$.promptState.checkGuide', allIds, err);
   }
   const ui = schema.statusUI || {};
+  // 리수 채팅이 한 번 더 읽어서 생기는 고장 (v1.21.3) — 미리보기는 멀쩡해 보이니 여기서 알려 준다
+  const chatCss = (css, p) => {
+    const r = cssChatProblems(css);
+    if (r.kill.length) warn(p, `리수 채팅이 이 CSS를 통째로 버립니다 — ${r.kill.join(' · ')}. 미리보기는 그 규칙만 빼고 그려서 멀쩡해 보입니다`);
+    if (r.dead.length) warn(p, `${r.dead.join('·')} 안의 규칙은 리수 채팅에서 안 먹습니다 (리수가 안쪽 클래스에 접두를 안 붙입니다) — 밖으로 꺼내세요`);
+  };
+  const chatTpl = (tpl, p) => {
+    const md = chatMarkdownLines(String(tpl).replace(/<style[^>]*>[\s\S]*?<\/style>/gi, ''));
+    if (md.length) warn(p, `"${md[0].slice(0, 40)}" 줄${md.length > 1 ? ` 외 ${md.length - 1}줄` : ''}이 리수 채팅에서 마크다운 문단(<p>·<br>)이 됩니다 — `
+      + '미리보기엔 안 보이는 줄바꿈·여백이 낍니다. 감싸는 태그를 <div>로 시작하게 하거나, 그 앞 맨 바깥 빈 줄을 지우세요');
+    const ids = fixedIdRefs(tpl);
+    if (ids.length) warn(p, `${ids.slice(0, 3).join(' ')}에 {uid}가 없습니다 — 상태창은 메시지마다 그려져서 다른 메시지의 체크박스·탭이 눌립니다 (예: id="tab1-{uid}")`);
+    chatCss(extractStyleCss(tpl), p);
+  };
+  if (typeof ui.customCSS === 'string' && ui.customCSS.trim()) chatCss(ui.customCSS, '$.statusUI.customCSS');
   if (ui.mode === 'template') {
     // <style> 블록은 CSS이므로 자리표시자 검사에서 제외 (통짜 붙여넣기 지원)
     const stripStyle = (s) => String(s).replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '');
     const conds = Array.isArray(ui.templates) ? ui.templates : [];
     if (!conds.length && (typeof ui.template !== 'string' || !ui.template.trim()))
       err('$.statusUI.template', '템플릿 모드인데 template이 비어 있음');
-    if (typeof ui.template === 'string' && ui.template.trim())
+    if (typeof ui.template === 'string' && ui.template.trim()) {
       checkTemplateRefs(stripStyle(ui.template), '$.statusUI.template', allIds, err);
+      chatTpl(ui.template, '$.statusUI.template');
+    }
 
     const tplIds = new Set();
     let sawUnconditional = false;
@@ -742,7 +862,7 @@ function validateSchema(schema) {
       else if (tplIds.has(t.id)) err(p, `중복 템플릿 id: '${t.id}'`);
       else tplIds.add(t.id);
       if (typeof t.template !== 'string' || !t.template.trim()) err(p, 'template이 비어 있음');
-      else checkTemplateRefs(stripStyle(t.template), p + '.template', allIds, err);
+      else { checkTemplateRefs(stripStyle(t.template), p + '.template', allIds, err); chatTpl(t.template, p + '.template'); }
       if (t.when != null && String(t.when).trim()) {
         checkExpr(t.when, p + '.when', allIds, err, { allowRand: false });
         if (sawUnconditional) warn(p, '조건 없는 템플릿보다 뒤에 있어 영원히 안 뜸 — 위로 올리세요');
@@ -1288,6 +1408,7 @@ function validateSchema(schema) {
               + '(month+dom=매년, dom만=매달, weekday만=매주)');
           }
           if (mk.month != null && (!Number.isInteger(mk.month) || mk.month < 1 || mk.month > 12)) err(p, 'month는 1~12 정수');
+          if (mk.year != null && !Number.isInteger(mk.year)) err(p, 'year는 정수 (1회 지정 — 그 해에만 표시)');
           const maxDom = ct?.calendar === 'flat30' ? 30 : 31;
           if (mk.dom != null && (!Number.isInteger(mk.dom) || mk.dom < 1 || mk.dom > maxDom)) err(p, `dom은 1~${maxDom} 정수`);
           // 존재하지 않는 날짜(2월 30일 등)는 영영 안 오는 기념일이다 — 윤년 2/29는 허용
@@ -1634,6 +1755,26 @@ function validateSchema(schema) {
     }
   }
 
+  // ── map (지도 v1.23.0 — 옵트인) — 검증은 map.validateMap (규격서가 이 함수 소스를 통째로 실어 크기 상한이 있다 — 추첨 풀과 같은 길) ──
+  sheetMod.validateSheets(schema, { err, warn }); // 동적 시트 (v1.27.0)
+  mapMod.validateMap(schema, { vars, exprIds: new Set([...allIds, ...exposedNames]), allIds, err, warn, checkExpr });
+
+  // ── schedule (주간 일정 v1.28.0 — 옵트인) — 검증은 schedule.validateSchedule ──
+  scheduleMod.validateSchedule(schema, {
+    weekdays: tcfg ? tcfg.weekdays : null,
+    varsById: varById,
+    hasDayClose: (schema.actions || []).some((a) => a && a.dayClose === true),
+    // 하루 닫기 액션의 시간 고정 — 하루보다 짧은 set이면 빨리 가기가 같은 요일에서 멈춘다 (경고)
+    dayClosePins: tcfg ? tcfg.pins.filter((p) => p.action && (schema.actions || []).some((a) => a && a.dayClose === true && a.id === p.action)) : [],
+    allowIds: new Set(((schema.updater && schema.updater.allow) || []).map((a) => (typeof a === 'string' ? a : a && a.id))),
+    exprIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr,
+  });
+  // 'today_job'은 오늘 칸 노출 이름 — 같은 id의 변수/파생이 있으면 그쪽이 가린다 (편성 deployed와 같은 종류의 사고)
+  if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)
+    && (varById.today_job || derived.some((d) => d && d.id === 'today_job'))) {
+    warn('$.schedule', "'today_job'이라는 변수/파생이 이미 있습니다 — 오늘 칸(today_job)이 가려져 일정을 읽지 않습니다. 다른 id를 권합니다");
+  }
+
   // ── liveChoices (보조가 쓰는 갈림길 v1.8.0 — 옵트인. 라벨은 보조가 즉석에서, 결과는 태그가 정한다 — docs/design-갈림길-확장.md) ──
   const liveIds = new Set();
   liveSets.forEach((L, li) => {
@@ -1944,6 +2085,18 @@ function validateSchema(schema) {
   }
 
   // 🔒 보호 표식 (v1.9.13) — 있으면 불린이어야 한다. 엔진은 안 읽고 패치·통짜 교체만 본다
+  const SEC_OF_BASE = { '$.vars': 'vars', '$.derived': 'derived', '$.checks': 'checks', '$.rules.events': 'events',
+    '$.rules.randomEvents.table': 'randomEvents', '$.directives': 'directives', '$.actions': 'actions', '$.updater.allow': 'allow' };
+  const unknownKeys = (obj, sec, path) => {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj) || !KNOWN_SET[sec]) return;
+    const known = KNOWN_SET[sec];
+    for (const k of Object.keys(obj)) {
+      if (known.has(k) || k.startsWith('_') || (sec === 'vars' && k === 'description')) continue; // description은 변수 루프가 따로 알렸다
+      const ignored = KNOWN_BUT_IGNORED[sec]?.[k];
+      if (ignored) { warn(path, `'${k}' — ${ignored}`); continue; }
+      warn(path, `알 수 없는 키 '${k}' — 엔진이 읽지 않습니다 (${KNOWN_LABEL[sec]}이 쓰는 키: ${[...known].join(', ')})`);
+    }
+  };
   {
     const lists = [['$.vars', schema.vars], ['$.derived', schema.derived], ['$.checks', schema.checks],
       ['$.rules.events', schema.rules && schema.rules.events],
@@ -1951,8 +2104,15 @@ function validateSchema(schema) {
       ['$.directives', schema.directives], ['$.actions', schema.actions], ['$.updater.allow', schema.updater && schema.updater.allow]];
     for (const [base, arr] of lists) {
       if (!Array.isArray(arr)) continue;
+      const sec = SEC_OF_BASE[base];
       arr.forEach((e, i) => {
         if (e && e.keep != null && typeof e.keep !== 'boolean') err(`${base}[${i}].keep`, 'keep은 true/false — 🔒 보호 표식');
+        // 알 수 없는 키 (v1.14.4) — 모든 섹션 + 갈림길 선택지·판정 등급. 변수만 보던 v1.14.2 경고의 확장.
+        unknownKeys(e, sec, `${base}[${i}]`);
+        if ((sec === 'events' || sec === 'randomEvents') && e && Array.isArray(e.choices))
+          e.choices.forEach((c, j) => unknownKeys(c, 'choices', `${base}[${i}].choices[${j}]`));
+        if (sec === 'checks' && e && Array.isArray(e.grades))
+          e.grades.forEach((g, j) => unknownKeys(g, 'grades', `${base}[${i}].grades[${j}]`));
         // 변수 그룹 (v1.9.14) — 변수·파생만. 편집기 묶음 이름이라 짧은 문자열
         if ((base === '$.vars' || base === '$.derived') && e && e.group != null) {
           if (typeof e.group !== 'string') err(`${base}[${i}].group`, 'group은 문자열 — 편집기 묶음 이름');
@@ -1962,6 +2122,9 @@ function validateSchema(schema) {
       });
     }
   }
+
+  // ── pools (추첨 후보 풀 v1.18.0) — 풀 id·후보·그룹 보정. 효과 쪽 참조는 checkSet의 sample 분기
+  sampleMod.validatePools(schema, { err, warn, ids: allIds });
 
   return { ok: errors.length === 0, errors, warnings };
 }
@@ -2007,4 +2170,169 @@ function checkTemplateRefs(tpl, path, knownIds, err) {
   }
 }
 
-module.exports = { validateSchema, varFreeWork };
+// ── 리수 채팅이 상태창을 한 번 더 읽는 규칙 (v1.21.3 실사 — RisuAI main parser.svelte.ts 2026-11-03) ──
+// 편집기 미리보기는 innerHTML 그대로라 아래 둘을 안 거친다. 그래서 "미리보기는 멀쩡한데 채팅에서 찌그러진다"가 된다.
+// ① 메시지 HTML은 markdown-it(html·breaks, 들여쓴 코드 끔)을 탄다. HTML 블록은 블록 태그(div·table…)로 시작하는 줄에서 열려 빈 줄에서 끝난다.
+//    그 밖의 줄은 문단이 되어 <p>로 싸이고 줄마다 <br>이 낀다 — 그리드 칸이 <p>에 묶이고 탭 라벨이 라디오의 형제가 아니게 된다.
+//    덫 셋: 빈 줄 · 4칸 넘는 들여쓰기(<div>여도 블록을 못 연다) · 상태창 머리 줄(<style>로 시작해 문단이다)에 템플릿 첫 줄이 붙는 것.
+// ② 메시지 <style>은 @adobe/css-tools 4.4.4가 읽는다. 하나라도 못 읽으면 그 <style> 블록을 통째로 버린다 (브라우저는 그 규칙 하나만 버린다).
+//    @media·@supports·@container 안만 클래스 접두(x-risu-)를 붙여서 @layer·@starting-style·@scope 안 규칙은 채팅에서 아무것도 못 집는다.
+const MD_BLOCK6 = /^<\/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:\s|\/?>|$)/i;
+const MD_BLOCK7 = /^(?:<[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*\/?>|<\/[A-Za-z][A-Za-z0-9-]*\s*>)\s*$/;
+const MD_RAW = [ // 1~5형 — 끝 표시가 나오는 줄까지 그대로 통과
+  [/^<(?:script|pre|style|textarea)(?:\s|>|$)/i, /<\/(?:script|pre|style|textarea)>/i],
+  [/^<!--/, /-->/], [/^<\?/, /\?>/], [/^<![A-Za-z]/, />/], [/^<!\[CDATA\[/, /\]\]>/]];
+const VOID_TAG = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
+const tagDepth = (line, depth) => {
+  for (const m of line.matchAll(/<(\/?)([A-Za-z][\w-]*)\b[^>]*?(\/?)>/g)) {
+    if (!m[3] && !VOID_TAG.test(m[2])) depth = m[1] ? Math.max(0, depth - 1) : depth + 1;
+  }
+  return depth;
+};
+
+/**
+ * 템플릿 HTML을 리수 채팅이 HTML 그대로 읽게 다듬는다 (렌더러가 매 렌더에 쓴다). 화면은 미리보기와 같다 —
+ * 태그 안쪽의 빈 줄은 빈 주석으로 메우고(HTML 블록이 거기서 안 끊기게), 블록 태그로 시작하는 줄은 들여쓰기를 뗀다.
+ * 맨 바깥(태그 밖) 빈 줄과 글자 줄은 그대로 둔다 — 글자만 쓴 템플릿은 그 줄바꿈이 채팅에서 <br>이 되는 걸 믿고 있다.
+ * blockFirst = 첫 줄이 블록 태그 → 렌더러가 상태창을 <div>로 시작하게 내보내 머리 줄째 HTML 블록이 된다.
+ */
+function chatSafeTemplate(html) {
+  let depth = 0;
+  const lines = String(html).split('\n').map((line, i) => {
+    const d0 = depth;
+    depth = tagDepth(line, depth);
+    if (!line.trim()) return i > 0 && d0 > 0 ? '<!---->' : line; // 첫 줄은 머리 줄에 붙어 있어 빈 줄이 아니다
+    const s = line.trimStart();
+    return MD_BLOCK6.test(s) ? s : line;
+  });
+  const first = lines.find((l) => l.trim());
+  return { html: lines.join('\n'), blockFirst: !!first && MD_BLOCK6.test(first.trimStart()) };
+}
+
+/** chatSafeTemplate를 거친 뒤에도 리수 채팅이 마크다운 문단으로 읽는 줄 — 태그 안쪽(깊이 1 이상)만. 미리보기와 갈라지는 자리다 */
+function chatMarkdownLines(rawHtml) {
+  const { html, blockFirst } = chatSafeTemplate(rawHtml);
+  const out = [];
+  let state = blockFirst ? 'html' : 'para', end = null, depth = 0; // 첫 줄은 상태창 머리 줄의 이음 (머리 줄이 <div>면 HTML 블록, <style>이면 문단)
+  for (const [i, line] of html.split('\n').entries()) {
+    const d0 = depth;
+    depth = tagDepth(line, depth);
+    if (i === 0) continue;
+    if (end) { if (end.test(line)) end = null; continue; }
+    if (!line.trim()) { state = 'none'; continue; }
+    if (state === 'html') continue;
+    let ind = 0;
+    for (const ch of line) { if (ch === ' ') ind++; else if (ch === '\t') ind += 4 - (ind % 4); else break; }
+    const s = line.trimStart();
+    if (ind <= 3) {
+      const raw = MD_RAW.find(([a]) => a.test(s));
+      if (raw) { state = 'none'; if (!raw[1].test(s)) end = raw[1]; continue; }
+      if (MD_BLOCK6.test(s) || (state === 'none' && MD_BLOCK7.test(s))) { state = 'html'; continue; } // 7형(태그 하나만 있는 줄)은 문단을 못 끊는다
+    }
+    state = 'para';
+    if (d0 > 0) out.push(s);
+  }
+  return out;
+}
+
+/**
+ * CSS 속 CBS를 괄호 없는 자리표로 감춘다 (v1.27.3) — { text, restore(글), splitLead(머리) }.
+ * 리수는 <style> 안의 CBS를 CSS 해석 **전에** 푼다({{raw::이름}}은 display 직후 에셋 주소로, 나머지는 decodeStyleContent의 CBS 해석이).
+ * 그러니 CBS는 CSS 문법이 아니라 글자 덩어리다 — 중괄호로 CSS를 읽는 우리 도구(scopeCss·cssChatProblems)가 {{를 블록으로 읽으면
+ * CSS가 망가지거나 오진한다 (커뮤니티 제보 2026-12-21: 질감을 `url({{raw::질감}})`으로 못 걸어 base64로 박다 보니 상태창마다 CSS가 수십 KB).
+ * 평범한 CSS엔 {{가 없다(블록이 선택자 없이 바로 열리지 않는다). 중첩({{#when::{{getvar::x}}::is::1}})은 짝을 세어 한 덩어리로,
+ * 안 닫힌 {{는 그 뒤를 손대지 않는다(예전처럼 CSS 읽기가 본다).
+ * splitLead — 규칙 머리 앞에 붙은 CBS({{#when}}·{{/when}})를 선택자와 떼어 준다: 선택자가 아니라 규칙을 감싼 것이다.
+ */
+const CBS_MARK_RE = /\uE000(\d+)\uE001/g;
+function maskCbs(css) {
+  const s = String(css ?? '');
+  const saved = [];
+  let text = '';
+  let i = 0;
+  while (i < s.length) {
+    if (s.startsWith('{{', i)) {
+      let depth = 0, j = i;
+      while (j < s.length) {
+        if (s.startsWith('{{', j)) { depth++; j += 2; }
+        else if (s.startsWith('}}', j)) { depth--; j += 2; if (depth === 0) break; }
+        else j++;
+      }
+      if (depth !== 0) { text += s.slice(i); break; }
+      saved.push(s.slice(i, j));
+      text += `\uE000${saved.length - 1}\uE001`;
+      i = j;
+      continue;
+    }
+    text += s[i++];
+  }
+  const restore = (t) => String(t).replace(CBS_MARK_RE, (_, n) => saved[Number(n)] ?? '');
+  const splitLead = (head) => {
+    const m = /^(?:\s*\uE000\d+\uE001)+/.exec(head);
+    return m ? [m[0].trim(), head.slice(m[0].length).trim()] : ['', head];
+  };
+  return { text, restore, splitLead };
+}
+
+/** 상태창 CSS에서 리수 채팅이 걸리는 것 — kill = <style> 블록 통째로 버림, dead = 안쪽 규칙이 채팅에서 안 먹음 */
+function cssChatProblems(css) {
+  const kill = [], dead = [];
+  const PH = /\{\s*([A-Za-z_][\w.]*(?:\s*[-+*/%]\s*[\w.]+)*)\s*\}/g; // CSS엔 값이 안 들어간다 — {uid}만 렌더러가 메시지 번호로 바꾼다
+  // CBS({{raw::질감}}·{{user}}·{{#when}})는 리수가 CSS 해석 전에 푼다 — 감추고 본다 (v1.27.3, 전엔 {{를 중첩 CSS로 오진했다)
+  const src = maskCbs(String(css).replace(/\/\*[\s\S]*?\*\//g, '')).text;
+  const ph = [...new Set([...src.matchAll(PH)].map((m) => m[1]).filter((n) => n !== 'uid'))];
+  if (ph.length) kill.push(`{${ph.slice(0, 3).join('}·{')}} 자리표시자 (CSS엔 값이 안 들어갑니다 — {uid}만 됩니다)`);
+  if (/#\{\s*uid\s*\}/.test(src)) kill.push('#{uid} (메시지 번호는 숫자라 #7 같은 id 선택자가 됩니다 — id="tab-{uid}"처럼 앞에 글자를)');
+  const stack = [];
+  let head = '', nested = false;
+  for (const c of src.replace(PH, '0')) {
+    if (c === '{') {
+      if (stack[stack.length - 1] === 'rule') nested = true;
+      const h = head.trim();
+      if (/^@(?:layer|starting-style|scope)\b/i.test(h)) dead.push(h.split(/\s/)[0]);
+      stack.push(/^@(?:-webkit-)?keyframes\b/i.test(h) ? 'kf' : /^@(?:media|supports|container|layer|document|scope|starting-style)\b/i.test(h) ? 'wrap' : 'rule');
+      head = '';
+    } else if (c === '}') { stack.pop(); head = ''; }
+    else if (c === ';' && stack[stack.length - 1] !== 'rule') head = '';
+    else head += c;
+  }
+  if (nested) kill.push('중첩 CSS (.a { .b {…} } · &:hover) 또는 따옴표 안의 {');
+  if (stack.length) kill.push(`닫는 } ${stack.length}개 빠짐`);
+  return { kill, dead: [...new Set(dead)] };
+}
+
+/** 메시지마다 똑같이 찍혀 다른 메시지와 엉키는 id·for·라디오 name ({uid}가 없는 것) */
+function fixedIdRefs(html) {
+  const bad = new Set();
+  const val = (m) => m[2] ?? m[3] ?? '';
+  for (const tag of String(html).match(/<(?:input|label)\b[^>]*>/gi) || []) {
+    const isInput = /^<input/i.test(tag);
+    for (const m of tag.matchAll(/\s(id|for|name)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+      const a = m[1].toLowerCase();
+      if (a === 'for' && isInput) continue;
+      if (a === 'name' && !(isInput && /\stype\s*=\s*["']?radio/i.test(tag))) continue; // name이 묶는 건 라디오뿐
+      if (a === 'id' && !isInput) continue;
+      if (!val(m).includes('{uid}')) bad.add(`${a}="${val(m)}"`);
+    }
+  }
+  return [...bad];
+}
+
+function extractStyleCss(tpl) {
+  return [...String(tpl).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n');
+}
+
+/** 템플릿의 빈 줄을 지운다 (<style> 안은 그대로) — 리수 채팅에서 HTML 블록이 끊기지 않게. AI가 만든 템플릿을 넣을 때 쓴다 */
+function dropBlankLines(html) {
+  return String(html).split(/(<style[^>]*>[\s\S]*?<\/style>)/i)
+    .map((part, i) => (i % 2 ? part : part.replace(/\n[ \t]*(?=\n)/g, ''))).join('');
+}
+
+// 편집기의 필드 사전(fieldDictLines)이 읽는다 — 테스트 하네스가 편집기 구간을 validateSchema만 주입해 단독 평가하므로 함수에 매단다
+validateSchema.KNOWN_KEYS = KNOWN_KEYS;
+// 동적 시트 (v1.27.0) — 편집기 [시트] 탭이 쓰는 상수. 편집기는 sheet 모듈을 따로 부르지 않고 이 사본으로 읽는다(금지 #8 — 하니스가 validateSchema만 주입한다)
+validateSchema.SHEET = { ID_RE: sheetMod.SHEET_ID_RE, SLOT_ID_RE: sheetMod.SLOT_ID_RE, LIMITS: sheetMod.LIMITS, DEFAULT_SLOTS: sheetMod.DEFAULT_SLOTS, DEFAULT_GUIDE: sheetMod.DEFAULT_GUIDE };
+// 같은 이유로 편집기 🎨 적용 경로가 쓰는 것도 매단다 (v1.21.3)
+validateSchema.dropBlankLines = dropBlankLines;
+validateSchema.cssChatProblems = cssChatProblems;
+module.exports = { validateSchema, varFreeWork, KNOWN_KEYS, activeSections, chatSafeTemplate, chatMarkdownLines, cssChatProblems, fixedIdRefs, dropBlankLines, maskCbs };

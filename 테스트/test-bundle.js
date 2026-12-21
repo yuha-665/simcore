@@ -10,8 +10,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ── 소스 정적 확인 ──
 {
-  ck('버전 1.14.2', src.includes('//@version 1.14.2'), '');
-  ck('display-name 동반 범프', /\/\/@display-name .*v1\.14\.2/.test(src), '');
+  ck('버전 1.28.0', src.includes('//@version 1.28.0'), '');
+  ck('display-name 동반 범프', /\/\/@display-name .*v1[.]28[.]0/.test(src), '');
+  // v1.21.5 — 업데이트 버튼. 리수(리스바드·포켓리스 plugins.svelte.ts importPlugin)가 거부하는 머리말을 그대로 옮겨 잰다:
+  // 모든 줄의 `//@`를 머리말로 읽는다 · update-url은 https · 그때 버전 필수 · `//@version` 줄 끝이 앞 500바이트 안 · link는 https
+  {
+    const heads = src.split('\n').filter((l) => l.startsWith('//@'));
+    const upd = heads.filter((l) => l.startsWith('//@update-url'));
+    const url = upd[0] ? upd[0].split(' ')[1] : '';
+    ck('update-url 한 줄 · 배포 리포 raw · https', upd.length === 1
+      && url === 'https://raw.githubusercontent.com/yuha-665/simcore-release/main/simcore.plugin.js', url);
+    const vAt = src.indexOf('//@version'), vLine = src.slice(vAt).split('\n')[0];
+    ck('//@version이 앞 512바이트 안 (리수 기준 500)', vAt >= 0 && Buffer.byteLength(src.slice(0, vAt) + vLine) <= 500,
+      `${Buffer.byteLength(src.slice(0, vAt) + vLine)}바이트`);
+    ck('//@link는 https', heads.filter((l) => l.startsWith('//@link')).every((l) => (l.split(' ')[1] || '').startsWith('https')), '');
+    // 머리말은 파일 맨 앞 덩어리에만 — 본문에 줄머리 `//@`가 생기면 리수가 머리말로 읽는다(이름·링크·주소가 바뀐다)
+    const lines = src.split('\n'); let i = 0; while (i < lines.length && lines[i].startsWith('//@')) i++;
+    ck('본문에 줄머리 //@ 없음', !lines.slice(i).some((l) => l.startsWith('//@')), `머리말 ${i}줄`);
+  }
   // v1.7.10 — 아틀리에 실사고: 번들 `regex`(통째 교체)로 퍼메 푸터 제거 3종을 실었더니 카드의 에셋 정규식까지 날아갔다.
   // `regexAdd`는 카드 정규식을 유지한 채 같은 comment만 갈아 끼우고 나머지를 뒤에 붙인다. 순수 함수라 소스에서 꺼내 돌린다.
   {
@@ -48,8 +64,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   // v1.0.6 회귀 — 실사고: 갓 임포트한 원본 카드에서 번들 적용이 안 먹힘
   ck('적용 후 되읽기 레이스 재시도 (v0.85.1 결)', src.includes('리수 반영이 늦어요'), '');
-  ck('적용 후 편집기 작업본 동기화 (세이브와 같은 규약)', src.includes('if (editor) loadIntoEditor(bundled);'), '');
-  ck('되돌리기도 편집기 동기화', src.includes('validateSchema(p).ok && editor) loadIntoEditor(p);'), '');
+  ck('적용 후 편집기 작업본 동기화 (세이브와 같은 규약 · 기본 판으로 v1.24.0)', src.includes("if (editor) loadIntoEditor(bundled, '');"), '');
+  ck('되돌리기도 편집기 동기화', src.includes("validateSchema(restored).ok && editor) loadIntoEditor(restored, '');"), '');
   // v1.0.7 회귀 ① — runInstall이 스켈레톤 안에 살면 renderPanel의 배너에서 참조가 끊긴다
   // ("runInstall is not defined" 실사고). IIFE 레벨(2칸 들여쓰기) 선언을 강제한다.
   ck('runInstall은 IIFE 레벨', /\n  async function runInstall\(/.test(src), '');
@@ -177,7 +193,7 @@ async function boot(charOverride) {
   await boot({ ...receiver, chaId: 'c-recv2' });
   await sleep(50);
   const disp = global.__hooks?.display;
-  const html = String(disp?.('첫 장면 ⟦simcore:0⟧') ?? '');
+  const html = String((await disp?.('첫 장면 ⟦simcore:0⟧')) ?? '');
   ck('★ 번들로 온 ⚙simcore가 곧장 인식 — 상태창 렌더', html.includes('체력'), html.slice(0, 80));
 
   ck('언로드 후 배수구 정리', (await (async () => { try { await global.__unload?.(); } catch { /* 무관 */ }

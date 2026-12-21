@@ -10,6 +10,9 @@ const { SimSession } = require('../core/session');
 const { MapBackend } = require('../core/store');
 const { renderStatusHtml, scopeCss, buildStatusCss } = require('../core/render');
 const FIXTURE = require('./fixture-estate');
+const bibleMod = require('../core/bible');
+const sampleMod = require('../core/sample');
+const rngMod = require('../core/rng');
 
 // 큐 기반 하네스 — async 테스트를 순차 실행
 const queue = [];
@@ -225,6 +228,398 @@ test('whenArmed: hold 무장 중엔 계속 개방, 해제하면 폐쇄', () => {
   delete cur.meta.armed.guard;
   const send3 = engine.sendPhase(s, cur, {});
   eq(engine.outputPhase(s, send3.state, { money: -10 }, {}).state.vars.money, 80, '해제 후 폐쇄');
+});
+
+// ── 알 수 없는 키 — 모든 섹션 (v1.14.4) ──
+test('알 수 없는 키: 섹션마다 경고, 아는 키·밑줄 키는 조용, 내장 템플릿 전부 오탐 0', () => {
+  const { KNOWN_KEYS } = require('../core/validate');
+  const s = fx();
+  s.vars.push({ id: 'k_allow', type: 'int', init: 0, label: '허용 실험' });
+  s.updater.allow.push({ id: 'k_allow', maxIncrease: 5, _memo: 'x' }); // (v1.14.5부터 같은 id 중복은 오류라 새 변수로)
+  s.rules.events.push({ id: 'ev_bad', when: 'gold > 1', effects: [], cooldownTurns: 3, choices: [{ label: '가', effects: [], pick: 1 }] });
+  s.actions.push({ id: 'act_bad', label: '테스트', mode: 'oneshot', keyword: ['x'] });
+  s.checks = (s.checks || []).concat([{ id: 'chk_bad', label: '판정', roll: 'rand(1,20)', dice: 'd20', grades: [{ label: '성공', effects: [], bonus: 1 }] }]);
+  s.directives.push({ id: 'dir_bad', when: 'true', text: 'x', prompt: 'y' });
+  s.derived.push({ id: 'der_bad', expr: 'gold * 2', formula: 'x' });
+  const r = validateSchema(s);
+  eq(r.ok, true, JSON.stringify(r.errors));
+  const has = (path, key) => r.warnings.some((w) => w.path === path && w.msg.includes("'" + key + "'") && w.msg.includes('알 수 없는 키'));
+  const ai = s.updater.allow.length - 1, ei = s.rules.events.length - 1, ci = s.rules.events[ei].choices.length - 1;
+  assert.ok(has('$.updater.allow[' + ai + ']', 'maxIncrease'), 'allow');
+  assert.ok(!has('$.updater.allow[' + ai + ']', '_memo'), '밑줄 키는 메모');
+  assert.ok(has('$.rules.events[' + ei + ']', 'cooldownTurns'), 'events');
+  assert.ok(has('$.rules.events[' + ei + '].choices[' + ci + ']', 'pick'), 'choices');
+  assert.ok(has('$.actions[' + (s.actions.length - 1) + ']', 'keyword'), 'actions');
+  assert.ok(has('$.checks[' + (s.checks.length - 1) + ']', 'dice'), 'checks');
+  assert.ok(has('$.checks[' + (s.checks.length - 1) + '].grades[0]', 'bonus'), 'grades');
+  assert.ok(has('$.directives[' + (s.directives.length - 1) + ']', 'prompt'), 'directives');
+  assert.ok(has('$.derived[' + (s.derived.length - 1) + ']', 'formula'), 'derived');
+  // 아는 키 표에 적힌 키는 어떤 섹션에서도 경고가 없다
+  for (const [sec, keys] of Object.entries(KNOWN_KEYS)) assert.ok(keys.every(([k]) => typeof k === 'string' && k), sec + ' 표 모양');
+  // 내장 템플릿 전부 — 오탐 0
+  const { TEMPLATES } = require('../core/templates');
+  for (const [name, t] of Object.entries(TEMPLATES)) {
+    const sch = JSON.parse(JSON.stringify(t.schema || t));
+    if (!sch || !sch.vars) continue;
+    const bad = validateSchema(sch).warnings.filter((w) => w.msg.includes('알 수 없는 키'));
+    deep(bad, [], name + ': ' + JSON.stringify(bad));
+  }
+});
+
+// ── 전체 점검 1차 (v1.14.5) — 보조 왕복·턴 정산 ──
+test('목록 자르기: 꼬리표(@기한·+값)는 살리고 본문만 자른다 / remove 부분 일치 / 가득 참 사유', () => {
+  const def = { id: 'l', type: 'list', itemMaxLength: 20, maxItems: 2 };
+  const notes = [];
+  const r = engine.applyListOps(def, [], { add: ['북부 성채 보급 계약 매주 밀가루 열 포대 +12 @1530'] }, notes);
+  eq(r.length, 1); assert.ok(r[0].length <= 20 && / \+12 @1530$/.test(r[0]), r[0]);
+  eq(engine.applyListOps(def, [], { add: ['아주아주아주아주아주아주아주 긴 이름의 물건'] })[0].length, 20, '꼬리표 없으면 그냥 자른다');
+  const r2 = engine.applyListOps(def, ['회복약 @452', '단검'], { remove: ['회복약'] });
+  deep(r2, ['단검'], '완전일치가 안 되면 앞부분 일치 하나');
+  const n3 = [];
+  const r3 = engine.applyListOps(def, ['회복약 A', '회복약 B'], { remove: ['회복약'] }, n3);
+  eq(r3.length, 2, '둘 이상 걸리면 안 뺀다'); assert.ok(n3[0].includes('여러 항목'), n3.join());
+  const n4 = [];
+  const r4 = engine.applyListOps(def, ['a', 'b'], { add: ['c'] }, n4);
+  deep(r4, ['a', 'b']); assert.ok(n4[0].includes('가득 참'), n4.join());
+});
+
+test('거부 원장: 허용 밖·숫자 아님·선택지 밖·목록 통째 교체·text 잘림이 rejected로 돌아온다', () => {
+  const s = fx();
+  s.vars.push({ id: 'mood', type: 'enum', enum: ['좋음', '나쁨'], init: '좋음' }, { id: 'memo', type: 'text', init: '', maxLength: 5 }, { id: 'bag', type: 'list', init: [] });
+  s.updater.allow.push({ id: 'mood' }, { id: 'memo' }, { id: 'bag' });
+  const st = engine.sendPhase(s, engine.initState(s), {}).state;
+  const out = engine.outputPhase(s, st, { ghost: 1, gold: 'abc', mood: '애매', memo: '열두글자짜리긴메모', bag: ['통째'] }, {});
+  const why = Object.fromEntries(out.rejected.map((x) => [x.id, x.why]));
+  assert.ok(/없는 변수/.test(why.ghost), JSON.stringify(why));
+  assert.ok(/숫자 아님/.test(why.gold), JSON.stringify(why));
+  assert.ok(/선택지 밖/.test(why.mood), JSON.stringify(why));
+  assert.ok(/잘림/.test(why.memo) && out.state.vars.memo.length === 5, JSON.stringify(why));
+  assert.ok(/연산만/.test(why.bag), JSON.stringify(why));
+});
+
+test('rng 갈래: 보드·의뢰·갈림길용 라벨이 따로 요청되고, 없으면 옛 줄기', () => {
+  const s = fx();
+  const st = engine.sendPhase(s, engine.initState(s), {}).state;
+  const labels = [];
+  engine.outputPhase(s, st, {}, {}, { rng: seededRng('c', 1, 'output'), rngSub: (l) => { labels.push(l); return seededRng('c', 1, 'output:' + l); } });
+  assert.ok(!labels.includes('board'), '보드가 없는 봇은 안 부른다');
+  const r = engine.outputPhase(s, st, {}, {}, { rng: seededRng('c', 1, 'output') });
+  assert.ok(r.state, 'rngSub 없이도 돈다');
+});
+
+test('보조 갈림길 깃발은 걸릴 때까지 산다: 빈 응답이면 liveAsk 유지, 걸리면 소비', () => {
+  const choice = require('../core/choice');
+  const s = { ...fx(), liveChoices: { label: '선택', tags: [{ id: 'A' }, { id: 'B' }], count: [2, 2] } };
+  const st = engine.initState(s); st.meta.liveAsk = true;
+  const r0 = choice.applyLive(s, st, null, seededRng('c', 1, 'x'));
+  eq(r0.posted, 0); eq(st.meta.liveAsk, true, '빈 응답엔 깃발 유지');
+  const r1 = choice.applyLive(s, st, [{ label: '가', tag: 'A' }, { label: '나', tag: 'B' }], seededRng('c', 1, 'x'));
+  assert.ok(r1.posted === 2 && st.meta.liveAsk === false, JSON.stringify(r1));
+});
+
+test('하루 닫기 대리 정산: 판정·전달문·쿨다운 기록이 버튼 경로와 같다', () => {
+  const s = fx();
+  s.vars.push({ id: 'hp', type: 'int', init: 10, min: 0, max: 99 });
+  s.checks = [{ id: 'sleep', label: '수면', roll: '10', grades: [{ label: '푹', effects: [{ set: 'hp', expr: 'hp + 5' }], inject: '[잘 잤다]' }] }];
+  s.actions.push({ id: 'end_day', label: '🌙', mode: 'oneshot', dayClose: true, cooldown: 2, check: 'sleep', inject: '[하루 끝]', effects: [] });
+  const st = engine.sendPhase(s, engine.initState(s), {}).state;
+  const out = engine.outputPhase(s, st, {}, {}, { dayPassed: true });
+  eq(out.state.vars.hp, 15, '판정 등급 효과 반영');
+  assert.ok(out.state.meta.pendingNotifies.some((n) => n.includes('[하루 끝]')) && out.state.meta.pendingNotifies.some((n) => n.includes('[잘 잤다]')), JSON.stringify(out.state.meta.pendingNotifies));
+  eq(typeof out.state.meta.actionLastUsed.end_day, 'number', '쿨다운 기록');
+  eq(out.dayClosed, true);
+});
+
+test('예약한 갈림길 선택이 그새 잠기면 무효 (본문 일치 경로와 같은 기준)', () => {
+  const s = fx();
+  s.rules.events.push({ id: 'fork', when: 'gold >= 0', once: true, choices: [
+    { label: '산다', when: 'gold >= 100', effects: [{ set: 'gold', expr: 'gold - 100' }] },
+    { label: '외면', effects: [] },
+  ] });
+  let st = engine.initState(s); st.vars.gold = 150;
+  st = engine.outputPhase(s, engine.sendPhase(s, st, {}).state, {}, {}).state;
+  assert.ok(st.meta.pendingChoice && st.meta.pendingChoice.id === 'fork', '갈림길이 걸림');
+  st.meta.pendingChoicePick = 0; st.vars.gold = 0; // 예약 뒤 조건 변수가 바뀜
+  const send = engine.sendPhase(s, st, {});
+  eq(send.state.vars.gold, 0, '잠긴 선택지 효과가 집행되지 않는다');
+  assert.ok(send.promptBlock.includes('잠겨 무효'), send.promptBlock);
+});
+
+test('검증: 조건 이벤트 cooldown은 안 읽는 키로 따로 알림 / 랜덤 표 cooldown 타입 / allow 중복 id', () => {
+  const s = fx();
+  s.rules.events.push({ id: 'cd', when: 'gold > 1', effects: [], cooldown: 3 });
+  const r = validateSchema(s);
+  assert.ok(r.warnings.some((w) => w.path.includes('events') && w.msg.includes('쿨다운이 없습니다')), JSON.stringify(r.warnings));
+  assert.ok(!r.warnings.some((w) => w.msg.includes("알 수 없는 키 'cooldown'")), '일반 경고로 겹치지 않는다');
+  const s2 = fx();
+  s2.rules.randomEvents = { chancePerTurn: 0.1, table: [{ id: 'r', effects: [], cooldown: '3일' }] };
+  assert.ok(validateSchema(s2).errors.some((e) => e.path.includes('cooldown')), 'cooldown 문자열은 오류');
+  const s3 = fx();
+  s3.updater.allow.push({ ...s3.updater.allow[0] });
+  assert.ok(validateSchema(s3).errors.some((e) => e.msg.includes('두 번')), 'allow 중복');
+});
+
+test('판정 등급 효과의 front·gauge·expire 식도 roll/total을 읽는다 (overlay)', () => {
+  const s = fx();
+  s.vars.push({ id: 'hp', type: 'int', init: 10, min: 0, max: 99 }, { id: 'todo', type: 'list', init: ['a @1', 'b @100'] });
+  s.rules.onTurn = s.rules.onTurn || [];
+  s.checks = [{ id: 'c', label: '판정', roll: '10', grades: [{ label: 'g', effects: [
+    { list: 'todo', expire: 'total' },  // total(=10)보다 작은 기한 항목이 빠져야 한다
+    { set: 'hp', expr: 'hp + total' },
+  ] }] }];
+  const st = engine.initState(s);
+  const log = [];
+  engine.rollCheck(s, st, s.checks[0], seededRng('c', 1, 'x'), log);
+  eq(st.vars.hp, 20, 'set은 전부터 됐다');
+  deep(st.vars.todo, ['b @100'], 'expire 식이 total을 읽어 @1을 만료시킨다 (전엔 예외로 무시)');
+});
+
+// ── 전체 점검 2차 (v1.14.6) — 프롬프트가 연 집합·시간 고정표 글 ──
+test('소급 적용은 프롬프트가 연 집합(meta.auxOpen)을 쓴다 — 감지 해제로 열린 변수가 지연 적용에서도 산다', () => {
+  const s = fx();
+  s.vars.push({ id: 'aff', type: 'int', init: 0, min: 0, max: 100, label: '리아나 호감' });
+  s.updater.allow.push({ id: 'aff', maxDelta: 10, mentions: ['리아나'] });
+  const st = engine.sendPhase(s, engine.initState(s), {}).state;
+  st.meta.wordUnlock = { aff: true }; // 지난 턴 감지 신고로 이번 전송 한 번 열림
+  const out = engine.outputPhase(s, st, {}, {}, { seenText: '리아나는 없다' });
+  assert.ok(Array.isArray(out.state.meta.auxOpen) && out.state.meta.auxOpen.includes('aff'), JSON.stringify(out.state.meta.auxOpen));
+  // 지연 경로: outputPhase가 wordUnlock을 이미 지웠고 글에도 이름이 없다 — 전엔 여기서 조용히 폐기됐다
+  const late = engine.applyChangesToState(s, out.state, { aff: 3 }, {}, '리아나는 없다');
+  eq(late.state.vars.aff, 3, '프롬프트가 연 집합으로 적용');
+  // 집합 밖은 여전히 거부
+  const late2 = engine.applyChangesToState(s, out.state, { ghost: 1 }, {}, null);
+  assert.ok(late2.rejected.some((x) => x.id === 'ghost'));
+});
+
+test('낱말 시간 고정표는 pinText로 판정한다 (seenText가 없는 루아·off 모드)', () => {
+  const s = fx();
+  s.time = { start: '2026-01-01 09:00', advance: 'explicit', expose: ['date', 'clock'], format: { date: 'YYYY-MM-DD', clock: 'HH:mm' }, pins: [{ label: '수업', mentions: ['수업'], min: 50 }] }; // 픽스처의 season 변수와 노출 이름이 겹치지 않게
+  s.vars.push({ id: 'skip_min', type: 'int', init: 0, min: 0, max: 1440, label: '진행(분)' }, { id: 'skip_day', type: 'int', init: 0, min: 0, max: 365, label: '진행(일)' });
+  const v = validateSchema(s); eq(v.ok, true, JSON.stringify(v.errors));
+  const st = engine.sendPhase(s, engine.initState(s), {}).state;
+  const out = engine.outputPhase(s, st, {}, {}, { seenText: null, pinText: '오전 수업이 끝났다' });
+  assert.ok(out.changeLog.some((c) => c.id === '시간 고정' && String(c.to).includes('수업')), JSON.stringify(out.changeLog));
+});
+
+// ── 전체 점검 3차 (v1.14.7) — 저장·복원 ──
+test('reconcileState: 타입이 바뀐 옛 값은 coerce, 못 고치면 시작값, 범위 밖은 클램프', () => {
+  const s = fx();
+  s.vars.push({ id: 'rank', type: 'int', init: 1, min: 0, max: 5 }, { id: 'mood', type: 'enum', enum: ['좋음', '나쁨'], init: '좋음' }, { id: 'bag', type: 'list', init: [] });
+  const st = engine.initState(s);
+  st.vars.rank = '평범'; st.vars.mood = '애매'; st.vars.bag = 'a,b'; st.vars.gold = 99999;
+  const r = engine.reconcileState(s, st);
+  eq(r.vars.rank, 0, '문자열 → 숫자 실패 → 0(min)으로 클램프');
+  eq(r.vars.mood, '좋음', '선택지 밖 → 시작값');
+  deep(r.vars.bag, ['a', 'b'], '문자열 → 목록');
+  assert.ok(typeof r.vars.gold === 'number', 'gold는 숫자 유지');
+  // 맞는 값은 그대로
+  const st2 = engine.initState(s); st2.vars.rank = 3;
+  eq(engine.reconcileState(s, st2).vars.rank, 3);
+});
+
+test('체크포인트 칸 이름 __proto__·constructor·prototype은 거부', () => {
+  const cp = require('../core/checkpoint');
+  for (const bad of ['__proto__', 'constructor', 'prototype']) assert.ok(!cp.SLOT_RE.test(bad), bad);
+  assert.ok(cp.SLOT_RE.test('main') && cp.SLOT_RE.test('_a1'));
+});
+
+test('세션: 첫 전송 전 슬롯(boot) — char 메시지가 없어도 저장·복원된다, out이 생기면 out이 이긴다', async () => {
+  const s = fx();
+  const backend = new MapBackend();
+  const a = new SimSession(s, backend, { chatId: 'c1' });
+  await a.init(-1);
+  a.current.vars.gold = 777;
+  await a.store.save('boot', 0, a.current);
+  const b = new SimSession(s, backend, { chatId: 'c1' });
+  await b.init(-1);
+  eq(b.current.vars.gold, 777, 'boot 슬롯에서 복원');
+  await b.onSend(0, '');
+  await b.onOutput(1, null);
+  const c = new SimSession(s, backend, { chatId: 'c1' });
+  await c.init(1);
+  eq(c.current.meta.turn, b.current.meta.turn, 'out:1이 있으면 그걸로');
+});
+
+test('세션: 미러 복원이 예약 키를 살리고 setup.ai 봇은 최초설정이 지난 것으로 본다', () => {
+  const s = fx();
+  s.setup = { ...(s.setup || {}), ai: { enabled: true, vars: ['gold'] } };
+  s.time = { start: '2026-01-01 09:00', advance: 'explicit', expose: ['date', 'clock'] };
+  s.vars.push({ id: 'skip_min', type: 'int', init: 0, min: 0, max: 1440 }, { id: 'skip_day', type: 'int', init: 0, min: 0, max: 365 });
+  const v = validateSchema(s); eq(v.ok, true, JSON.stringify(v.errors));
+  const ses = new SimSession(s, new MapBackend(), { chatId: 'c2' });
+  const n = ses.restoreFromMirror({ '$gold': '42', '$time_epoch': '123456' });
+  assert.ok(n >= 2, String(n));
+  eq(ses.current.vars.gold, 42);
+  eq(ses.current.vars.time_epoch, 123456, '예약 키 복원');
+  eq(ses.current.meta.setupDone, true, '최초설정 지남');
+  eq(engine.isSetupPending(s, ses.current), false);
+});
+
+test('세션: 세이브 가져오기(같은 채팅)는 먼저 쓰고 파일에 없는 것만 지운다', async () => {
+  const s = fx();
+  const backend = new MapBackend();
+  const a = new SimSession(s, backend, { chatId: 'c3' });
+  await a.init(-1); await a.onSend(0, ''); await a.onOutput(1, null); await a.onSend(2, ''); await a.onOutput(3, null);
+  const data = await a.exportData(3);
+  delete data.snapshots['out:3']; // 파일에서 한 턴을 지웠다
+  const r = await a.importData(data, 3);
+  eq(r.sameChat, true);
+  eq(await a.store.load('out', 3), null, '파일에 없는 스냅샷은 지워진다');
+  assert.ok(await a.store.load('out', 1), '파일에 있는 것은 남는다');
+});
+
+test('reconcileState: fight 판정을 뺀 스키마에선 열린 교전을 닫는다', () => {
+  const fight = require('../core/fight');
+  const s = fx();
+  const st = engine.initState(s);
+  st.vars[fight.FIGHT_KEYS.max] = 30; st.vars[fight.FIGHT_KEYS.gauge] = 5; st.vars[fight.FIGHT_KEYS.check] = 'gone';
+  assert.ok(fight.fightActive(st.vars));
+  const r = engine.reconcileState(s, st);
+  eq(fight.fightActive(r.vars), false);
+});
+
+// ── 전체 점검 4차 (v1.14.8) — 렌더 ──
+test('scopeCss: 문장형 at-rule은 그대로, 다음 규칙은 스코프, :root는 상자, 템플릿 접두 아래 .sim-status', () => {
+  const r1 = scopeCss('@import url(x.css); *{margin:0} :root{--a:1}');
+  assert.ok(r1.includes('@import url(x.css);') && r1.includes('.sim-status *{margin:0}') && r1.includes('.sim-status{--a:1}'), r1);
+  const r2 = scopeCss('.sim-status{background:#000} .box{color:red}', '.sim-status .sim-tpl-A');
+  assert.ok(r2.includes('.sim-status .sim-tpl-A{background:#000}') && r2.includes('.sim-status .sim-tpl-A .box{color:red}'), r2);
+});
+
+test('게임 패널 템플릿은 값을 전부 이스케이프한다 (플러그인 iframe엔 새니타이저가 없다)', () => {
+  const { renderPanelTemplate } = require('../core/render');
+  const s = fx();
+  s.vars.push({ id: 'note', type: 'text', init: '' });
+  const st = engine.initState(s);
+  st.vars.note = '<img src=x onerror=alert(1)> "q" \'s\'';
+  const html = renderPanelTemplate(s, st, "<p title='{note}'>{note}</p>");
+  assert.ok(!html.includes('<img'), html);
+  assert.ok(html.includes('&lt;img') && html.includes('&#39;s&#39;') && html.includes('&quot;q&quot;'), html);
+});
+
+test('하이라이트 카드: 목록 다중집합 차 — 같은 물건 둘째 개도 카드에 선다 / 로그 집계는 constructor 항목도', () => {
+  const s = fx();
+  s.vars.push({ id: 'bag', label: '가방', type: 'list', init: [] });
+  const st = engine.initState(s);
+  st.vars.bag = ['포션', '포션'];
+  const html = renderStatusHtml(s, st, [{ id: 'bag', from: ['포션'], to: ['포션', '포션'], source: 'llm' }, { id: 'bag', from: [], to: ['constructor'], source: 'llm' }], null, { includeStyle: false });
+  assert.ok(html.includes('+포션'), html);
+  assert.ok(html.includes('constructor'), html);
+});
+
+test('그룹 모드: 파생 하나의 런타임 오류가 상태창 전체를 비우지 않는다', () => {
+  const s = fx();
+  s.vars.push({ id: 'mood', type: 'enum', enum: ['a', 'b'], init: 'a' });
+  s.derived.push({ id: 'bad', label: '나쁜 파생', expr: 'mood > 3' });
+  s.statusUI.groups.push({ label: '시험', items: [{ var: 'bad' }, { var: 'gold' }] });
+  const st = engine.initState(s);
+  const html = renderStatusHtml(s, st, null, null, { includeStyle: false });
+  assert.ok(html.includes('시험') && html.includes('?'), html.slice(0, 300));
+});
+
+test('검증: 변수 id가 uid·choices면 자리표시자 충돌 경고', () => {
+  const s = fx();
+  s.vars.push({ id: 'uid', type: 'int', init: 0 }, { id: 'choices', type: 'int', init: 0 });
+  const r = validateSchema(s);
+  assert.ok(r.warnings.some((w) => w.msg.includes("'uid'")) && r.warnings.some((w) => w.msg.includes("'choices'")), JSON.stringify(r.warnings));
+});
+
+// ── 전체 점검 5차 (v1.14.9) — 패치·가져오기 ──
+test('패치: 미지원 섹션은 탭 안내, updater의 guide는 오류, JSON 대문자 펜스', () => {
+  const patch = require('../core/patch');
+  const p1 = patch.parsePatch('{"update":{"secrets":[{"id":"x"}]}}');
+  assert.ok(!p1.ok && p1.errors.some((e) => e.includes('[비밀] 탭')), JSON.stringify(p1));
+  const p2 = patch.parsePatch('{"update":{"updater":{"guide":"새 지침"},"vars":[{"id":"gold","max":500}]}}');
+  assert.ok(!p2.ok && p2.errors.some((e) => e.includes('updater.guide')), JSON.stringify(p2));
+  const p3 = patch.parsePatch('```JSON\n{"update":{"vars":[{"id":"gold","max":500}]}}\n```');
+  assert.ok(p3.ok, JSON.stringify(p3));
+});
+
+test('패치: 기존 오류는 막지 않고 새 오류만 막는다 / 첫 랜덤 이벤트 가드는 빈 표·발동률 0에도 걸린다', () => {
+  const patch = require('../core/patch');
+  const s = fx();
+  s.rules.randomEvents = { chancePerTurn: 0, table: [] }; // 편집기 normalize가 채워 두는 빈 표
+  s.directives.push({ id: 'broken', when: 'ghost > 1', text: 'x' }); // 작업본에 원래 있던 오류
+  const r1 = patch.applyPatch(s, { add: {}, update: { vars: [{ id: 'gold', max: 99999 }] }, remove: {} }, {});
+  assert.ok(r1.ok && r1.schema.vars.find((v) => v.id === 'gold').max === 99999, JSON.stringify(r1.errors));
+  assert.ok(r1.warnings.some((w) => w.includes('원래 있던 오류')), JSON.stringify(r1.warnings));
+  const r2 = patch.applyPatch(s, { add: {}, update: { vars: [{ id: 'gold', type: 'enum' }] }, remove: {} }, {});
+  assert.ok(!r2.ok, '새 오류는 막는다');
+  const plan = patch.planPatch(s, { add: { randomEvents: [{ id: 'raid', weight: 1, effects: [] }] }, update: {}, remove: {} });
+  assert.ok(plan.errors.some((e) => e.includes('발동률')), JSON.stringify(plan.errors));
+});
+
+test('달력: year가 있는 기념일은 그 해에만', () => {
+  const s = fx();
+  s.time = { start: '2026-05-10 09:00', advance: 'explicit', expose: ['date', 'clock'] };
+  s.vars.push({ id: 'skip_min', type: 'int', init: 0, min: 0, max: 1440 }, { id: 'skip_day', type: 'int', init: 0, min: 0, max: 365 });
+  s.calendar = { marks: [{ label: '한 번뿐', year: 2026, month: 5, dom: 14 }, { label: '매년', month: 5, dom: 20 }] };
+  const v = validateSchema(s); eq(v.ok, true, JSON.stringify(v.errors));
+  const cal = require('../core/calendar');
+  const st = engine.initState(s);
+  const now = cal.monthView(s, st, { year: 2026, month: 5 });
+  const next = cal.monthView(s, st, { year: 2027, month: 5 });
+  const has = (view, label) => view.cells.some((c) => c.marks.some((m) => m.label === label));
+  assert.ok(has(now, '한 번뿐') && !has(next, '한 번뿐') && has(next, '매년'), JSON.stringify({ now: now.cells.filter((c) => c.marks.length) }));
+});
+
+// ── when (조건 잠금) — v1.14.3 ──
+function whenFx() {
+  return {
+    simcore: '0.1', meta: { name: '조건잠금' },
+    vars: [
+      { id: 'pregnant', label: '임신', type: 'bool', init: false },
+      { id: 'progress', label: '진행도', type: 'int', init: 0, min: 0, max: 100 },
+      { id: 'scene', label: '장면', type: 'enum', enum: ['일상', '협상'], init: '일상' },
+      { id: 'offer', label: '제안가', type: 'int', init: 0, min: 0 },
+    ],
+    updater: { allow: [
+      { id: 'progress', maxDelta: 20, when: 'pregnant' },
+      { id: 'offer', maxDelta: 100, when: "scene == '협상'" },
+    ] },
+    statusUI: { mode: 'auto', groups: [] },
+  };
+}
+
+test('when: 검증 — 조건식 통과, 없는 변수·rand·비문자열은 오류', () => {
+  const s = whenFx();
+  eq(validateSchema(s).ok, true, JSON.stringify(validateSchema(s).errors));
+  s.updater.allow[0].when = 'ghost > 1';
+  assert.ok(validateSchema(s).errors.some((e) => e.path === '$.updater.allow[0].when' && e.msg.includes('ghost')));
+  s.updater.allow[0].when = 'rand(1,2) > 1';
+  assert.ok(validateSchema(s).errors.some((e) => e.path === '$.updater.allow[0].when' && e.msg.includes('rand')));
+  s.updater.allow[0].when = 5;
+  assert.ok(validateSchema(s).errors.some((e) => e.path === '$.updater.allow[0].when'));
+});
+
+test('when: 조건이 거짓이면 프롬프트에서 빠지고 적용도 거부, 참이면 둘 다 열림', () => {
+  const s = whenFx();
+  const st = engine.initState(s);
+  const closedPrompt = engine.buildAuxPrompt(s, engine.sendPhase(s, st, {}).state, '서사', null);
+  assert.ok(!closedPrompt.includes('- progress'), '닫힌 변수는 계약표에 없음');
+  assert.ok(!closedPrompt.includes('- offer'), '다른 닫힌 변수도 없음');
+  const out = engine.outputPhase(s, engine.sendPhase(s, st, {}).state, { progress: 20, offer: 50 }, {});
+  eq(out.state.vars.progress, 0, '닫힌 변수는 안 움직임');
+  eq(out.state.vars.offer, 0, '닫힌 변수는 안 움직임');
+  st.vars.pregnant = true;
+  st.vars.scene = '협상';
+  const openPrompt = engine.buildAuxPrompt(s, engine.sendPhase(s, st, {}).state, '서사', null);
+  assert.ok(openPrompt.includes('- progress'), '열린 변수는 계약표에 실림');
+  assert.ok(openPrompt.includes('- offer'), 'enum 비교 조건도 열림');
+  const out2 = engine.outputPhase(s, engine.sendPhase(s, st, {}).state, { progress: 20, offer: 50 }, {});
+  eq(out2.state.vars.progress, 20, '열린 턴엔 적용');
+  eq(out2.state.vars.offer, 50, '열린 턴엔 적용');
+});
+
+test('when: 브리지 템플릿(allowAll)은 전부 싣고, 보조 예산은 열린 변수만 센다', () => {
+  const s = whenFx();
+  const st = engine.initState(s);
+  const baked = engine.buildAuxPrompt(s, st, '{{narrative}}', null, null, { allowAll: true });
+  assert.ok(baked.includes('- progress') && baked.includes('- offer'), '설치 시점 템플릿은 조건을 안 거른다');
+  const closed = engine.auxOutputBudget(s, st, '서사');
+  st.vars.pregnant = true; st.vars.scene = '협상';
+  const open = engine.auxOutputBudget(s, st, '서사');
+  assert.ok(open >= closed, '열리면 예산이 줄지 않는다');
 });
 
 test('whenArmed: 닫힌 턴에는 보조 프롬프트에서도 빠짐 (프롬프트=적용 동일 기준)', () => {
@@ -1058,6 +1453,236 @@ test('customCSS 스코핑', () => {
 });
 
 // ═══════════════════════ 실행 & 결과 ═══════════════════════
+test('oneshot 무장이 조건 미충족이면 그 턴에 풀린다, hold는 남는다 (v1.14.12)', () => {
+  const S = {
+    simcore: '0.1', meta: { name: 'x' },
+    vars: [{ id: 'place', label: '위치', type: 'enum', enum: ['마을', '들판'], init: '마을' }, { id: 'hp', label: '체력', type: 'int', init: 50, min: 0, max: 100 }],
+    actions: [
+      { id: 'gather', label: '채집', mode: 'oneshot', when: "place == '들판'", effects: [{ set: 'hp', expr: 'hp - 5' }] },
+      { id: 'sneak', label: '잠입', mode: 'hold', when: "place == '들판'", inject: '[잠입 중]', effects: [] },
+    ],
+  };
+  assert.ok(validateSchema(S).ok, JSON.stringify(validateSchema(S).errors));
+  let st = engine.initState(S); st.meta.setupDone = true; st.vars.place = '들판';
+  st = engine.toggleAction(S, st, 'gather').state; st = engine.toggleAction(S, st, 'sneak').state;
+  st.vars.place = '마을';
+  const r = engine.sendPhase(S, st, {});
+  assert.strictEqual(r.state.meta.armed.gather, undefined, 'oneshot 해제');
+  assert.strictEqual(r.state.meta.armed.sneak, true, 'hold 유지');
+  assert.strictEqual(r.state.vars.hp, 50);
+  assert.ok(r.changeLog.some((c) => c.id === '액션' && c.source === 'action:gather' && /취소/.test(c.to)), JSON.stringify(r.changeLog));
+  assert.ok(!r.promptBlock.includes('[잠입 중]'));
+  const html = renderStatusHtml({ ...S, statusUI: { mode: 'auto', changeLog: 'open', groups: [{ label: '상태', items: [{ var: 'hp' }] }] } }, r.state, r.changeLog);
+  assert.ok(html.includes('🧭') && html.includes('취소'), html);
+});
+
+test('징조로 뽑아 둔 사건이 후보에서 빠지면 그 턴은 안 터뜨리고 다시 뽑는다 (v1.14.12)', () => {
+  const S = {
+    simcore: '0.1', meta: { name: 'x' },
+    vars: [{ id: 'calm', label: '잠잠', type: 'bool', init: true }, { id: 'gold', label: '금', type: 'int', init: 0, min: 0 }],
+    rules: { randomEvents: { gauge: { perTurn: 100, jitter: 0, omenAt: 50 }, table: [
+      { id: 'rain', weight: 1, when: 'calm', omen: '구름이 낀다', effects: [{ set: 'gold', expr: 'gold + 1' }] },
+      { id: 'wind', weight: 1, omen: '바람이 분다', effects: [{ set: 'gold', expr: 'gold + 10' }] },
+    ] } },
+  };
+  assert.ok(validateSchema(S).ok, JSON.stringify(validateSchema(S).errors));
+  let st = engine.initState(S); st.meta.setupDone = true;
+  st.vars.re_gauge = 100; st.vars.re_next = 'rain'; st.vars.calm = false;
+  const o1 = engine.outputPhase(S, st, {}, {}, { rng: seededRng('om', 1, 'o') });
+  assert.deepStrictEqual(o1.firedEvents, [], '빠진 사건 대신 딴 사건이 터지면 안 된다');
+  assert.strictEqual(o1.state.vars.re_next, 'wind', '징조를 다시 뽑는다');
+  assert.strictEqual(o1.state.vars.re_gauge, 100, '게이지는 가득 찬 채 기다린다');
+  const o2 = engine.outputPhase(S, o1.state, {}, {}, { rng: seededRng('om', 2, 'o') });
+  assert.deepStrictEqual(o2.firedEvents, ['wind'], '다음 턴에 새 징조의 사건이 터진다');
+  assert.strictEqual(o2.state.vars.gold, 10);
+});
+
+test('hold 낱말 무장은 최근 창에서 낱말이 사라지면 풀린다; 손으로 켠 hold는 그대로 (v1.14.12)', () => {
+  const S = { simcore: '0.1', meta: { name: 'x' }, vars: [{ id: 'hp', label: '체력', type: 'int', init: 50, min: 0, max: 100 }],
+    actions: [
+      { id: 'sneak', label: '잠입', mode: 'hold', keywords: ['잠입'], inject: '[잠입 중]', effects: [] },
+      { id: 'gather', label: '채집', mode: 'oneshot', keywords: ['채집'], effects: [{ set: 'hp', expr: 'hp - 1' }] },
+    ] };
+  assert.ok(validateSchema(S).ok, JSON.stringify(validateSchema(S).errors));
+  const st = engine.initState(S); st.meta.setupDone = true;
+  const r1 = engine.autoArmActions(S, st, '몰래 잠입한다', { recent: [] });
+  assert.deepStrictEqual(r1.armed, ['sneak']); assert.strictEqual(r1.state.meta.autoArmed.sneak, true);
+  const r2 = engine.autoArmActions(S, r1.state, '안쪽으로 간다', { recent: ['…', '몰래 잠입한다', '경비가 지나간다'] });
+  assert.deepStrictEqual(r2.released, []); assert.strictEqual(r2.state.meta.armed.sneak, true, '창 안에 낱말 — 유지');
+  const r3 = engine.autoArmActions(S, r2.state, '밖으로 나온다', { recent: ['a', 'b', 'c', 'd'] });
+  assert.deepStrictEqual(r3.released, ['sneak']); assert.strictEqual(r3.state.meta.armed.sneak, undefined); assert.strictEqual(r3.state.meta.autoArmed.sneak, undefined);
+  const r4 = engine.autoArmActions(S, r1.state, '밖으로 나온다');
+  assert.deepStrictEqual(r4.released, []); assert.strictEqual(r4.state.meta.armed.sneak, true, '창을 모르면 끄지 않는다');
+  const r5 = engine.autoArmActions(S, st, '그냥 걷는다', { recent: ['몰래 잠입한다'] });
+  assert.deepStrictEqual(r5.armed, [], '켜는 쪽은 이번 글만');
+  const manual = engine.toggleAction(S, st, 'sneak').state;
+  const r6 = engine.autoArmActions(S, manual, '밖으로 나온다', { recent: [] });
+  assert.deepStrictEqual(r6.released, []); assert.strictEqual(r6.state.meta.armed.sneak, true, '손으로 켠 hold는 그대로');
+  const off = engine.toggleAction(S, r1.state, 'sneak').state;
+  assert.strictEqual(off.meta.autoArmed.sneak, undefined, '손으로 끄면 autoArmed도 지운다');
+  const r7 = engine.autoArmActions(S, st, '채집한다', { recent: [] });
+  assert.deepStrictEqual(r7.armed, ['gather']); assert.strictEqual(r7.state.meta.autoArmed?.gather, undefined, 'oneshot은 창과 무관');
+});
+
+test('복사·분기 채팅 상속: 원본 찾기 + 스냅샷 베끼기 (v1.14.13)', async () => {
+  const { detectInheritSource } = require('../core/session');
+  const mk = (role, data) => ({ role, data });
+  const src = { id: 'A', message: [mk('user', 'u0'), mk('char', 'c1 ⟦simcore:1⟧'), mk('user', 'u2'), mk('char', 'c3 ⟦simcore:3⟧')] };
+  const branch = { id: 'B', message: [...src.message.slice(0, 2), mk('char', '{{specialcomment::branchedfrom::A::이름::msgid::}}')] };
+  assert.deepStrictEqual(detectInheritSource(branch, []), { srcId: 'A', cut: 1, how: '분기' });
+  const copy = { id: 'C', message: src.message.map((m) => ({ ...m })) };
+  assert.deepStrictEqual(detectInheritSource(copy, [{ id: 'A', _placeholder: true, message: [] }, src]), { srcId: 'A', cut: 3, how: '복사' });
+  assert.strictEqual(detectInheritSource(copy, [{ ...src, id: 'C' }]), null, '자기 자신은 원본이 아니다');
+  assert.strictEqual(detectInheritSource({ id: 'D', message: [mk('user', 'x')] }, [src]), null);
+  assert.strictEqual(detectInheritSource({ id: 'E', message: [] }, [src]), null);
+  const S = { simcore: '0.1', meta: { name: 'x' }, vars: [{ id: 'gold', label: '금', type: 'int', init: 1000, min: 0 }],
+    rules: { onTurn: [{ set: 'gold', expr: 'gold - 10' }] }, updater: { allow: [{ id: 'gold', maxDelta: 1000 }] } };
+  const be = new MapBackend();
+  const a = new SimSession(S, be, { chatId: 'A', prefix: 'sim:ch:A' });
+  await a.init(-1); a.current.meta.setupDone = true;
+  await a.onSend(0); await a.onOutput(1, '{"changes":{"gold":-100},"reasons":{"gold":"x"}}');
+  await a.onSend(2); await a.onOutput(3, '{"changes":{"gold":-100},"reasons":{"gold":"x"}}');
+  const b = new SimSession(S, be, { chatId: 'B', prefix: 'sim:ch:B' });
+  assert.strictEqual(await b.hasSnapshots(), false);
+  const n = await b.inheritFrom('sim:ch:A', 1);
+  assert.ok(n >= 3, String(n));   // pre:0 send:0 out:1
+  assert.strictEqual(await b.hasSnapshots(), true);
+  assert.ok(await b.store.load('out', 1)); assert.strictEqual(await b.store.load('out', 3), null, 'cut 뒤는 안 베낀다');
+  await b.init(2);
+  assert.strictEqual(b.current.vars.gold, (await a.store.load('out', 1)).vars.gold);
+  assert.strictEqual(b.current.meta.turn, 1);
+  assert.ok(await a.store.load('out', 3), '원본은 그대로');
+  assert.strictEqual(await b.inheritFrom('sim:ch:B', 1), 0, '자기 접두는 거부');
+});
+
+// ═══════════════════════ 봇 제작 설정집 (v1.16.0, core/bible) ═══════════════════════
+section('봇 제작 설정집 (core/bible)');
+
+test('정규화 — 쓰레기 입력은 빈 설정집, 종류 모르면 other, id 중복은 접미', () => {
+  deep(bibleMod.normalizeBible(null), bibleMod.emptyBible());
+  const b = bibleMod.normalizeBible({ sections: [{ name: '아린', kind: 'hero', body: 1 }, { id: '아린', name: '아린2' }], sim: [{ what: 'x', how: '마법' }] });
+  eq(b.sections[0].kind, 'other'); eq(b.sections[0].id, '아린'); eq(b.sections[1].id, '아린-2'); eq(b.sim[0].how, '기타');
+});
+
+test('수정안 적용 — id 덮어쓰기·추가·remove·sheet 칸만·sim 통째', () => {
+  let r = bibleMod.applyBibleUpdate(bibleMod.emptyBible(), { bible: { premise: 'p', sections: [{ id: 'a', kind: 'character', name: 'A', keys: 'A, 에이', body: 'b1' }], sheet: { desc: 'd' }, sim: [{ what: 'w', how: '변수' }] } });
+  eq(r.ok, true); eq(r.bible.sections[0].keys.join('|'), 'A|에이'); eq(r.bible.sheet.desc, 'd'); eq(r.bible.sim.length, 1);
+  r = bibleMod.applyBibleUpdate(r.bible, { bible: { sections: [{ id: 'a', body: 'b2' }, { name: '새 항목', body: 'x' }], sheet: { first: 'f' } } });
+  eq(r.ok, true); eq(r.bible.sections[0].body, 'b2'); eq(r.bible.sections[0].name, 'A'); eq(r.bible.sections.length, 2);
+  eq(r.bible.sheet.desc, 'd'); eq(r.bible.sheet.first, 'f'); eq(r.bible.sim.length, 1);
+  r = bibleMod.applyBibleUpdate(r.bible, { bible: { remove: ['새-항목'] } });
+  eq(r.ok, true); eq(r.bible.sections.length, 1);
+});
+
+test('수정안 거부 — 모르는 키·없는 kind·없는 remove id·배열 아님은 거부되고 설정집은 안 변한다', () => {
+  const b0 = bibleMod.applyBibleUpdate(bibleMod.emptyBible(), { bible: { sections: [{ id: 'a', name: 'A', body: 'x' }] } }).bible;
+  const r = bibleMod.applyBibleUpdate(b0, { bible: { foo: 1, sections: [{ id: 'a', kind: 'villain' }], remove: ['zzz'], sim: {} } });
+  eq(r.ok, false); eq(r.errors.length, 4); eq(r.bible, b0);
+  eq(bibleMod.applyBibleUpdate(b0, 'x').ok, false);
+});
+
+test('로어북 컴파일 — 리수 가져오기 형식, 본문 없는 항목 제외, order → insertorder', () => {
+  const b = bibleMod.normalizeBible({ sections: [{ id: 'a', name: 'A', keys: ['A', '에이'], always: true, body: 'x', order: 5 }, { id: 'e', name: 'E', body: '' }] });
+  const l = bibleMod.compileLorebook(b);
+  eq(l.type, 'risu'); eq(l.ver, 1); eq(l.data.length, 1);
+  deep(l.data[0], { key: 'A, 에이', comment: 'A', content: 'x', mode: 'normal', insertorder: 105, alwaysActive: true, secondkey: '', selective: false });
+});
+
+test('다이제스트 — 머리줄은 전부, 본문은 상한 안에서, 넘친 항목은 생략 표시', () => {
+  const b = bibleMod.normalizeBible({ sections: [{ id: 'a', name: 'A', body: 'x'.repeat(3000) }, { id: 'b', name: 'B', body: 'y'.repeat(3000) }] });
+  const d = bibleMod.bibleDigest(b, 3500);
+  eq(d.omitted, 1); eq(d.text.includes('#### [b]'), true); eq(d.text.includes('(본문 생략 — 상한)'), true);
+});
+
+test('응답 가르기 — 마지막 json 펜스, 추론 블록 제거, 펜스 없으면 산문', () => {
+  deep(bibleMod.splitBibleResponse('<thinking>t</thinking>말\n```json\n{"bible":{}}\n```'), { prose: '말', json: '{"bible":{}}' });
+  deep(bibleMod.splitBibleResponse('그냥 말'), { prose: '그냥 말', json: null });
+});
+
+test('규약·요청문 — 분담 규칙과 형식 설명이 실린다, sim 없으면 요청문 없음', () => {
+  const t = bibleMod.bibleRules().join('\n');
+  eq(t.includes('로어북 = 안 변하는 것'), true); eq(t.includes('"bible"'), true); eq(t.includes('how="비밀"'), true);
+  eq(bibleMod.simRequestText(bibleMod.emptyBible()), '');
+  eq(bibleMod.simRequestText(bibleMod.normalizeBible({ sim: [{ what: '호감', how: '변수', why: 'w' }] })).includes('- [변수] 호감 — w'), true);
+});
+
+test('폴더(v1.17.0) — folders 덮어쓰기, sections.folder 검증(없는 폴더 거부·빈 값은 폴더 밖), 컴파일에 폴더 항목·자식 folder key', () => {
+  let r = bibleMod.applyBibleUpdate(bibleMod.emptyBible(), { bible: { folders: [{ name: '기초 설정집' }], sections: [{ id: 'a', name: 'A', body: 'x', folder: '기초-설정집' }, { id: 'b', name: 'B', body: 'y' }] } });
+  eq(r.ok, true); eq(r.bible.folders[0].id, '기초-설정집'); eq(r.bible.sections[0].folder, '기초-설정집'); eq(r.bible.sections[1].folder, undefined); eq(r.summary.includes('폴더 1'), true);
+  eq(bibleMod.applyBibleUpdate(r.bible, { bible: { sections: [{ id: 'b', folder: 'nope' }] } }).ok, false);
+  eq(bibleMod.applyBibleUpdate(r.bible, { bible: { folders: [{ id: 'x', name: 'X', key: 'k' }] } }).ok, false);   // key는 AI가 못 정한다
+  r = bibleMod.applyBibleUpdate(r.bible, { bible: { sections: [{ id: 'a', folder: '' }] } });
+  eq(r.ok, true); eq(r.bible.sections[0].folder, undefined);
+  const b = bibleMod.normalizeBible({ folders: [{ id: 'f', name: 'F' }, { id: 'k', name: 'K', key: bibleMod.FOLDER_KEY_PREFIX + 'zzz' }, { id: 'e', name: '빈' }], sections: [{ id: 'a', name: 'A', body: 'x', folder: 'f' }, { id: 'b', name: 'B', body: 'y', folder: 'k' }, { id: 'c', name: 'C', body: 'z' }] });
+  const l = bibleMod.compileLorebook(b);
+  eq(l.data.length, 4); eq(l.data[0].mode, 'folder'); eq(l.data[0].comment, 'F'); eq(l.data[0].key.startsWith(bibleMod.FOLDER_KEY_PREFIX), true); eq(l.data[0].content, '');
+  eq(l.data[1].folder, l.data[0].key); eq(l.data[2].folder, bibleMod.FOLDER_KEY_PREFIX + 'zzz'); eq('folder' in l.data[3], false);
+  eq(bibleMod.normalizeBible({ folders: [{ name: 'f', key: 'junk' }], sections: [{ name: 's', folder: 'zzz', body: 'b' }] }).sections[0].folder, undefined);
+  eq(bibleMod.bibleDigest(b).text.includes('로어북 폴더'), true); eq(bibleMod.bibleDigest(b).text.includes('· 폴더: f'), true);
+});
+
+test('원문·시트 형식(v1.17.0) — 수정안 밖, 사용자 블록은 다이제스트 뒤에, 동봉 끄기·상한', () => {
+  eq(bibleMod.applyBibleUpdate(bibleMod.emptyBible(), { bible: { source: 'x' } }).ok, false);
+  eq(bibleMod.bibleIsBlank(bibleMod.normalizeBible({ source: '원문' })), false);
+  const ub = bibleMod.bibleUserBlocks(bibleMod.normalizeBible({ source: '원문' }), '양식');
+  eq(ub.lines.join('\n').includes('## 캐릭터 시트 형식'), true); eq(ub.lines.join('\n').includes('\n양식\n'), true); eq(ub.lines.join('\n').includes('## 적재한 원문'), true);
+  eq(ub.source.on, true); eq(ub.source.truncated, false);
+  eq(bibleMod.bibleUserBlocks(bibleMod.normalizeBible({ source: '원문', sourceOn: false }), '').lines.length, 0);
+  eq(bibleMod.bibleUserBlocks(bibleMod.normalizeBible({ source: 'x'.repeat(60000) }), '', 1024).source.truncated, true);
+});
+
+// ═══════════════════════ 추첨 효과 (v1.18.0, core/sample) ═══════════════════════
+section('추첨 효과 (core/sample)');
+
+test('추첨 — 중복 없이 n개, 가중치 0은 안 뽑힘, 같은 시드면 같은 명단, 모자라면 있는 만큼', () => {
+  const cands = [{ name: 'a', weight: 1 }, { name: 'b', weight: 1 }, { name: 'c', weight: 0 }, { name: 'd', weight: 5 }];
+  const r1 = sampleMod.drawSample(cands, 3, {}, rngMod.seededRng('c', 1, 's')), r2 = sampleMod.drawSample(cands, 3, {}, rngMod.seededRng('c', 1, 's'));
+  deep(r1, r2); eq(r1.length, 3); eq(new Set(r1).size, 3); eq(r1.includes('c'), false);
+  eq(sampleMod.drawSample(cands, 10, {}, rngMod.seededRng('c', 2, 's')).length, 3);
+});
+
+test('추첨 — 그룹 max 상한, affinity로 같은 그룹이 같이(>1)·흩어짐(<1)', () => {
+  const grp = [{ name: 'g1', group: 'g' }, { name: 'g2', group: 'g' }, { name: 'g3', group: 'g' }, { name: 'h1', group: 'h' }, { name: 'h2', group: 'h' }];
+  for (let i = 0; i < 30; i++) { const r = sampleMod.drawSample(grp, 4, { g: { max: 1 } }, rngMod.seededRng('m', i, 's')); eq(r.filter((x) => x[0] === 'g').length <= 1, true); eq(r.length, 3); }
+  let together = 0, apart = 0;
+  for (let i = 0; i < 200; i++) {
+    if (sampleMod.drawSample(grp, 2, { g: { affinity: 100 }, h: { affinity: 100 } }, rngMod.seededRng('a', i, 's')).map((x) => x[0]).join('') .match(/^(.)\1$/)) together++;
+    if (!sampleMod.drawSample(grp, 2, { g: { affinity: 0.01 }, h: { affinity: 0.01 } }, rngMod.seededRng('b', i, 's')).map((x) => x[0]).join('').match(/^(.)\1$/)) apart++;
+  }
+  eq(together > 180, true); eq(apart > 180, true);
+});
+
+test('추첨 효과 — 풀→목록(leader·exclude·maxItems), 목록 변수가 후보, append, stable 고르기', () => {
+  const schema = { vars: [{ id: 'res', type: 'list', init: [], maxItems: 3 }, { id: 'here', type: 'list', init: [] }, { id: 'ban', type: 'list', init: [] }, { id: 'lead', type: 'text', init: '' }, { id: 'pick', type: 'enum', enum: ['a', 'b', 'c', 'd'], init: 'a' }],
+    pools: [{ id: 'npc', items: ['a', 'b', { name: 'c', weight: 2, group: 'x' }, { name: 'd', group: 'x' }], groups: { x: { max: 1 } } }] };
+  const state = { vars: { res: [], here: [], ban: ['a'], lead: '', pick: 'a' } };
+  const lk = (n) => state.vars[n]; const log = [];
+  sampleMod.applySampleEffect(schema, state, { sample: 'npc', into: 'res', n: 10, leader: 'lead', exclude: 'ban' }, lk, rngMod.seededRng('e', 1, 's'), log, 'test');
+  // 후보 b·c·d (a는 exclude) 중 그룹 x(c·d)는 최대 1 → b + (c|d) = 2명에서 멈춘다 (n·maxItems보다 그룹 상한이 먼저)
+  eq(state.vars.res.length, 2); eq(state.vars.res.includes('a'), false); eq(state.vars.lead, state.vars.res[0]); eq(log.length, 2);
+  eq(state.vars.res.filter((x) => x === 'c' || x === 'd').length, 1);
+  sampleMod.applySampleEffect(schema, state, { sample: 'res', into: 'here', n: 'count(res) - 1' }, lk, rngMod.seededRng('e', 2, 's'), log, 'test');
+  eq(state.vars.here.length, 1); eq(state.vars.here.every((x) => state.vars.res.includes(x)), true);
+  state.vars.here = ['zz'];
+  sampleMod.applySampleEffect(schema, state, { sample: 'npc', into: 'here', n: 1, append: true, leader: 'pick' }, lk, rngMod.seededRng('e', 3, 's'), log, 'test');
+  eq(state.vars.here.length, 2); eq(state.vars.here[0], 'zz'); eq(state.vars.pick, state.vars.here[1]);
+  const base = () => 0.1, st = () => 0.2, fr = () => 0.3; base.stable = st; base.free = fr; const bare = () => 0.5;
+  eq(sampleMod.pickRng(base, true), st); eq(sampleMod.pickRng(base, false), fr); eq(sampleMod.pickRng(base, undefined), base); eq(sampleMod.pickRng(bare, false), bare);
+  eq(sampleMod.effectTargets({ sample: 'npc', into: 'res', leader: 'lead' }).join(','), 'res,lead'); eq(sampleMod.effectTargets({ set: 'x' }).length, 0);
+});
+
+test('추첨 검증 — 풀·효과 오류와 경고', () => {
+  const base = () => ({ simcore: '0.1', meta: { name: 't' }, vars: [{ id: 'res', type: 'list', init: [] }, { id: 'g', type: 'int', init: 0 }, { id: 'e', type: 'enum', enum: ['a', 'zz'], init: 'a' }],
+    pools: [{ id: 'p', items: ['a', 'b'] }], rules: { events: [{ id: 'x', when: 'count(res) == 0', once: true, effects: [{ sample: 'p', into: 'res', n: 2 }] }] }, statusUI: { mode: 'auto', groups: [] } });
+  eq(validateSchema(base()).ok, true);
+  let s = base(); s.rules.events[0].effects = [{ sample: 'zz', into: 'g', stable: 1 }];
+  let r = validateSchema(s); eq(r.ok, false); eq(['.sample', '.into', '.n', '.stable'].every((k) => r.errors.some((x) => x.path.endsWith(k))), true);
+  s = base(); s.rules.events[0].effects[0].leader = 'e'; r = validateSchema(s); eq(r.errors.some((x) => x.msg.includes("'e'에 풀 'p'의 후보가 없음")), true);
+  s = base(); s.pools[0].id = 'g'; eq(validateSchema(s).errors.some((x) => x.msg.includes('겹칩니다')), true);
+  s = base(); s.pools[0].items.push('a'); eq(validateSchema(s).errors.some((x) => x.msg.includes("중복 후보: 'a'")), true);
+  s = base(); s.pools = 'x'; eq(validateSchema(s).errors.some((x) => x.path === '$.pools'), true);
+});
+
 (async () => {
   let passed = 0, failed = 0;
   const failures = [];

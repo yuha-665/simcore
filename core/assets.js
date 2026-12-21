@@ -78,6 +78,79 @@ function renderTag(pack, name, choice) {
   });
 }
 
+// ── 실존 대조 Set · 번호 변형 (v1.27.2) ───────────────────────
+// 같은 감정 그림 여러 장 — PC에선 같은 이름 파일을 못 두니 'azki.nude.determined.1/.2/.3'처럼 번호를 붙여 올린다.
+// 리수(리수바드 1.1.4 소스 실측, docs/design-에셋-슬롯.md "번호 변형")는 정확히 같은 이름이 없으면 비슷한 이름을 찾는다:
+// 확장자와 구분자(공백~'.' · '_')를 지운 뒤 글자 차이를 세고(에셋 최대 차이, 기본 4), **똑같이 가까운 이름을 전부 모아**
+// '캐릭터 + 메시지 위치'로 고정된 난수로 하나를 고른다. 그래서 번호 없는 이름으로 부르면 그 번호들이 다 후보다.
+// 심코어는 고르지 않는다 — 그 이름이 "있다"고만 쳐서 실존 대조·폴백 사다리에서 떨어뜨리지 않는다.
+// 알려진 이미지 확장자만 뗀다 — 일반 꼬리 규칙(\.[a-z0-9]+$)은 'Nakano_Miku.default'를 깎는다 (v0.83.2 실사고).
+const IMG_EXT_RE = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
+// 번호 = 이름 끝 1~3자리 숫자. 구분자(. _ - 공백)가 있으면 앞이 숫자로 끝나도 되고(outfit2-1 → outfit2),
+// 붙여 쓰면 앞이 글자로 끝나야 한다(happy3 → happy). 네 자리 이상(img_2024)·숫자뿐인 이름은 번호가 아니다.
+const VARIANT_SEP_RE = /^(.*[^._\- ])[._\- ](\d{1,3})$/;
+const VARIANT_TIGHT_RE = /^(.*[^._\-\s\d])(\d{1,3})$/;
+
+function stripImgExt(name) {
+  return String(name ?? '').replace(IMG_EXT_RE, '');
+}
+
+/** 이름 끝 번호를 뗀다 — { base: 부를 이름, num: 번호 글자 } 또는 null (확장자는 먼저 뗀다) */
+function variantOf(name) {
+  const n = stripImgExt(name);
+  const m = VARIANT_SEP_RE.exec(n) || VARIANT_TIGHT_RE.exec(n);
+  return m ? { base: m[1], num: m[2] } : null;
+}
+
+/**
+ * 실존 대조 Set — 원래 이름 + 확장자 뗀 꼴(v1.4.1, 리수 버전마다 이름에 확장자가 붙기도 한다) + 번호 뗀 이름(v1.27.2).
+ * 런타임(어댑터 getAssetNameSet)과 편집기 커버리지가 같이 쓴다 — 둘이 다르게 세면 커버리지 표시가 거짓말이 된다.
+ * 이름이 하나도 없으면 null (대조 생략 — 정조합 신뢰, 예전 규약 그대로).
+ */
+function assetNameSet(names) {
+  const set = new Set();
+  for (const raw of names || []) {
+    if (raw == null) continue;
+    const n = String(raw);
+    set.add(n);
+    const b = stripImgExt(n);
+    if (b && b !== n) set.add(b);
+    const v = variantOf(b);
+    if (v) set.add(v.base);
+  }
+  return set.size ? set : null;
+}
+
+/**
+ * 번호 무리 — 편집기 진단용. [{ base, picks, wider, shadowed }] (처음 나온 순서)
+ * picks    = 리수가 고르는 후보: 번호 자릿수가 가장 짧은 것들 (리수는 글자 차이가 가장 적은 이름만 모은다 —
+ *            1~9 옆의 10은 한 글자 더 멀어서 빠진다. 01~12처럼 자릿수를 맞추면 전부 후보)
+ * wider    = 자릿수가 더 길어 안 나오는 것
+ * shadowed = 번호 없는 같은 이름이 있다 — 그게 정확히 맞아 먼저 잡히므로 번호 붙은 그림은 안 나온다
+ */
+function variantGroups(names) {
+  const plain = new Set();
+  const groups = new Map();
+  for (const raw of names || []) {
+    if (raw == null || raw === '') continue;
+    const n = stripImgExt(raw);
+    const v = variantOf(n);
+    if (!v) { plain.add(n); continue; }
+    if (!groups.has(v.base)) groups.set(v.base, []);
+    groups.get(v.base).push({ name: n, width: v.num.length });
+  }
+  return [...groups.entries()].map(([base, all]) => {
+    const min = Math.min(...all.map((x) => x.width));
+    const names = (keep) => [...new Set(all.filter(keep).map((x) => x.name))];
+    return {
+      base,
+      picks: names((x) => x.width === min),
+      wider: names((x) => x.width > min),
+      shadowed: plain.has(base),
+    };
+  });
+}
+
 /**
  * 실존 대조 + 폴백 사다리 (팩 단위) — 슬롯 방식의 유일한 약점(비어 있는 칸 조합)을 흡수한다.
  * 인물별 이미지 개수·감정 목록이 달라도 팩은 합집합 한 번만 선언하면 되는 이유.
@@ -430,6 +503,7 @@ function mergeModulePacks(schema, manifests, validateFn, cap = 8) {
 module.exports = {
   packOpen, openPacks, packChars, whoSlot, routePack, routePacks,
   composeName, renderTag, resolveInPack, resolveImage, findAnchor, placeImages,
+  IMG_EXT_RE, stripImgExt, variantOf, assetNameSet, variantGroups,
   mainInjectionText, auxImageSpec,
   MANIFEST_COMMENT, isManifestComment, parseManifest, mergeModulePacks,
 };

@@ -93,7 +93,7 @@ async function boot(position) {
   // 기본(bottom): 마커 자리를 그대로 치환 — 본문이 먼저, 상태창이 뒤
   {
     const disp = await boot(null);
-    const out = String(disp('첫 장면 ⟦simcore:0⟧'));
+    const out = String(await disp('첫 장면 ⟦simcore:0⟧'));
     ck('★ 기본: 상태창이 본문 뒤 (마커 자리 치환)', out.startsWith('첫 장면') && /50</.test(out), out.slice(0, 60));
     ck('기본: 마커는 화면에서 사라진다', !out.includes('⟦simcore:'), '');
     try { await global.__unload?.(); } catch { /* 정리 실패 무관 */ }
@@ -101,12 +101,12 @@ async function boot(position) {
   // top: 마커 자리는 비우고 상태창이 본문 앞
   {
     const disp = await boot('top');
-    const out = String(disp('첫 장면 ⟦simcore:0⟧'));
+    const out = String(await disp('첫 장면 ⟦simcore:0⟧'));
     const iBody = out.indexOf('첫 장면'), iHp = out.search(/50</);
     ck('★ top: 상태창이 본문 앞', iHp >= 0 && iBody > iHp, out.slice(0, 60));
     ck('top: 본문은 그대로 살아 있다', iBody >= 0, '');
     ck('top: 마커는 화면에서 사라진다', !out.includes('⟦simcore:'), '');
-    ck('top: 마커 없는 글은 건드리지 않는다', String(disp('그냥 지문')) === '그냥 지문', '');
+    ck('top: 마커 없는 글은 건드리지 않는다', String(await disp('그냥 지문')) === '그냥 지문', '');
     try { await global.__unload?.(); } catch { /* 정리 실패 무관 */ }
   }
 

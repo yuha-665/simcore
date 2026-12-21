@@ -131,12 +131,12 @@ async function boot() {
 
   // ── display: 잘린 꼬리 vs 성한 마커 ──
   {
-    const cut = hooks.display('그가 다가왔다.\n\n' + CUT);
+    const cut = await hooks.display('그가 다가왔다.\n\n' + CUT);
     ck('★ display: 잘린 꼬리는 화면에서 치운다', !cut.includes(CUT), JSON.stringify(cut));
     ck('display: 본문은 남긴다', cut.includes('그가 다가왔다.'), JSON.stringify(cut));
-    const good = hooks.display('그가 다가왔다.\n\n⟦simcore:2⟧');
+    const good = await hooks.display('그가 다가왔다.\n\n⟦simcore:2⟧');
     ck('★ display: 성한 마커는 상태창으로 그린다', good.includes('<style') || good.includes('sc-'), good.slice(0, 60));
-    const plain = hooks.display('마커 없는 글 ⟦중요⟧');
+    const plain = await hooks.display('마커 없는 글 ⟦중요⟧');
     ck('display: 무관한 글은 그대로', plain === '마커 없는 글 ⟦중요⟧', JSON.stringify(plain));
   }
 
@@ -149,6 +149,18 @@ async function boot() {
     ck('★ beforeRequest: 잘린 꼬리 제거', !out[0].content.includes(CUT), JSON.stringify(out[0].content));
     ck('beforeRequest: 성한 마커도 제거', !out[1].content.includes('⟦simcore:0⟧'), JSON.stringify(out[1].content));
     ck('beforeRequest: 본문 보존', out[0].content === '지난 장면.', JSON.stringify(out[0].content));
+  }
+  // ── beforeRequest: 표지 없는 메시지는 손대지 않는다 (v1.22.1) — 전엔 모든 요청의 모든 메시지 끝 공백을 잘랐다 ──
+  {
+    const tail = '심코어와 무관한 지시문.\n\n';
+    const msgs = [{ role: 'system', content: tail }, { role: 'assistant', content: '장면 끝.  ' }, { role: 'user', content: '계속\n' }];
+    for (const type of ['model', 'translate', 'memory', 'submodel']) {
+      const copy = msgs.map((m) => ({ ...m }));
+      const out = await hooks.beforeRequest(copy, type);
+      ck(`★ beforeRequest(${type}): 표지 없는 메시지는 끝 공백까지 그대로`,
+        out[0].content === tail && out[1].content === '장면 끝.  ' && out[2].content === '계속\n',
+        JSON.stringify(out.map((m) => m.content)));
+    }
   }
 
   // ── 마커 유실 복구(4초)가 잘린 꼬리를 갈아 세운다 ──

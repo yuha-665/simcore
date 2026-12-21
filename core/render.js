@@ -7,6 +7,7 @@ const { exposedDefs, SKIP_DAY, SKIP_MIN } = require('./time');
 const { scenarioConfig, currentActIndex } = require('./scenario');
 const { fightChipHtml } = require('./fight'); // 전투 안무 칩 (v1.6.0) — 교전 중일 때만 그려진다
 const { secretChipHtml } = require('./secret'); // 비밀 자물쇠 칩 (v1.10.0) — 반전은 아예 안 그린다
+const { chatSafeTemplate, maskCbs } = require('./validate'); // 리수 채팅 마크다운이 템플릿 HTML을 안 끊게 (v1.21.3) · CSS 속 CBS 감추기 (v1.27.3)
 
 // 내장 테마 — .sim-status 하위 오버라이드
 const THEMES = {
@@ -34,14 +35,26 @@ const THEMES = {
 };
 
 /** 상태창용 전체 CSS (기본 + 테마 + 스코프된 커스텀) — 메시지 내 <style> 자체 포함용 */
-function buildStatusCss(schema) {
+function buildStatusCss(schema, uid = null) {
+  const c = statusCssParts(schema, uid);
+  return c.base + '\n' + c.custom;
+}
+
+/**
+ * 기본(+배치·테마)과 제작자 CSS를 따로 (v1.21.3). 리수 채팅은 <style> 한 블록에서 하나라도 못 읽으면 그 블록을 통째로 버린다 —
+ * 한 블록이던 때는 제작자 CSS의 오타 하나가 기본 CSS까지 지워 상태창이 날것으로 나왔다. 렌더러는 둘을 <style> 두 개로 싣는다.
+ * uid를 주면 제작자 CSS의 {uid}를 그 메시지 번호로 바꾼다 — `#tab1-{uid}:checked ~ …`가 그대로 돈다
+ * (전엔 안 바뀐 {uid}의 중괄호 때문에 리수가 CSS를 통째로 버렸다. 미리보기는 그 규칙만 빠져 멀쩡해 보였다).
+ */
+function statusCssParts(schema, uid = null) {
   const ui = schema?.statusUI || {};
   const theme = THEMES[ui.theme] ?? '';
-  let custom = ui.customCSS ? scopeCss(ui.customCSS) : '';
+  const U = (css) => (uid == null ? css : String(css).replace(/\{\s*uid\s*\}/g, uid));
+  let custom = ui.customCSS ? scopeCss(U(ui.customCSS)) : '';
   if (ui.mode === 'template') {
     if (ui.template) {
       const embedded = extractTemplateParts(ui.template).css;
-      if (embedded.trim()) custom += '\n' + scopeCss(embedded);
+      if (embedded.trim()) custom += '\n' + scopeCss(U(embedded));
     }
     // 여기서 state를 볼 수 없으니 어느 템플릿이 뜰지 모른다 → 전부 싣되, 각자 자기 id 껍데기에 가둔다.
     // 그래서 두 템플릿이 `.status-modal-window`를 똑같이 정의해도 서로를 덮어쓰지 않는다.
@@ -49,10 +62,10 @@ function buildStatusCss(schema) {
       if (!t?.template) continue;
       const embedded = extractTemplateParts(t.template).css;
       if (!embedded.trim()) continue;
-      custom += '\n' + (t.id ? scopeCss(embedded, `.sim-status .sim-tpl-${t.id}`) : scopeCss(embedded));
+      custom += '\n' + (t.id ? scopeCss(U(embedded), `.sim-status .sim-tpl-${t.id}`) : scopeCss(U(embedded)));
     }
   }
-  return BASE_CSS + layoutCss(ui) + theme + '\n' + custom;
+  return { base: BASE_CSS + layoutCss(ui) + theme, custom };
 }
 
 const BASE_CSS = `
@@ -311,7 +324,7 @@ function highlightCards(schema, changeLog, varById, dueNow = null) {
   const keep = changeLog.filter((c) => (c.source === 'llm' || c.source?.startsWith('action:')
     || c.source?.startsWith('check:') || c.source?.startsWith('event:')
     || c.source?.startsWith('random:') || c.source?.startsWith('choice')
-    || c.source?.startsWith('scenario:') || c.source?.startsWith('secret:'))
+    || c.source?.startsWith('scenario:') || c.source?.startsWith('secret:') || c.source?.startsWith('fight:') || c.source?.startsWith('checkpoint:'))
     // 시간 우편함(skip_day/skip_min)은 보조가 적어도 카드가 아니다 — 같은 턴에 시각으로 굳고 0이 된다 (v1.12.2,
     // 조퇴악녀 실기 "📊 분 진행 +5 (현재 5)": 현재는 이미 0인데 스탯 오른 것처럼 섰다. 보조 원장 changeMemoLines와 같은 규칙)
     && c.id !== SKIP_DAY && c.id !== SKIP_MIN);
@@ -356,8 +369,12 @@ function highlightCards(schema, changeLog, varById, dueNow = null) {
     const label = esc(def.label ?? id);
     if (Array.isArray(from) || Array.isArray(to)) {
       const fa = Array.isArray(from) ? from : []; const ta = Array.isArray(to) ? to : [];
-      const added = ta.filter((x) => !fa.includes(x));
-      const removed = fa.filter((x) => !ta.includes(x));
+      // 다중집합 차 (v1.14.8) — 전엔 집합 차집합이라 '포션' 하나 더 얻은 것·하나 쓴 것이 카드에서 빠졌다 (목록은 중복을 허용한다)
+      const cnt = (arr) => { const m = new Map(); for (const x of arr) m.set(x, (m.get(x) || 0) + 1); return m; };
+      const fc = cnt(fa), tc = cnt(ta);
+      const added = [], removed = [];
+      for (const [k, n] of tc) for (let i = (fc.get(k) || 0); i < n; i++) added.push(k);
+      for (const [k, n] of fc) for (let i = (tc.get(k) || 0); i < n; i++) removed.push(k);
       if (!added.length && !removed.length) continue;
       // 차집합은 저장된 원문끼리 낸 뒤, 글자만 환산해 보여준다 (v1.7.1)
       const show = dueNow ? (x) => dueText(String(x), dueNow(id)) : String;
@@ -387,6 +404,9 @@ function highlightCards(schema, changeLog, varById, dueNow = null) {
 
 function renderStatusHtml(schema, state, changeLog = null, actionStates = null, opts = {}) {
   const ui = schema.statusUI || {};
+  // 표시하지 않기 (v1.15.1) — statusUI.mode 'off'는 검증 한 줄에만 있고 아무도 안 읽었다. 채팅에 상태창을
+  // 안 그린다. 마커는 그대로 박힌다(상태·되감기·과거 스냅샷은 산다) — display 훅이 빈 문자열로 바꿀 뿐.
+  if (ui.mode === 'off') return '';
   const lookup = makeLookup(schema, state.vars);
   const dueNow = dueClock(schema, state);   // 목록 기한 환산용 시계 (목록마다 1회 평가)
   // uid — 이 상태창이 그려진 메시지를 가리키는 꼬리표. 템플릿에서 {uid}로 쓴다.
@@ -405,6 +425,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
     [...schema.vars, ...(schema.derived || []), ...exposedDefs(schema)].map((v) => [v.id, v]));
 
   let inner = '';
+  let blockFirst = false; // 템플릿 첫 줄이 블록 태그 — 상태창을 <div>로 시작해 머리 줄째 HTML 블록으로 낸다 (v1.21.3)
 
   if (ui.mode === 'template' && (ui.template || (ui.templates || []).length)) {
     // 조건부 템플릿: 조건이 참인 첫 번째 것만 그린다 (한 봇에 두 가지 플레이가 있을 때).
@@ -412,7 +433,11 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
     // CSS가 각자 자기 껍데기 안으로 갇혀서 서로를 덮어쓰지 않는다.
     const pick = pickTemplate(ui, lookup);
     if (pick) {
-      const html = renderTemplate(extractTemplateParts(pick.template).html, lookup, extras, quoteSafe, dueNow);
+      const tplHtml = extractTemplateParts(pick.template).html;
+      // 리수 채팅은 상태창 HTML을 마크다운으로 한 번 더 읽는다 — 태그 안 빈 줄·4칸 들여쓰기에서 HTML이 끊겨 <p>·<br>이 끼던 것 (v1.21.3 실기 제보:
+      // "미리보기는 깔끔한데 채팅에서 2열 그리드가 찌그러진다"). 머리 줄 선택은 치환 전 템플릿으로 — {choices}가 떴다 말았다 해도 판마다 같게
+      blockFirst = chatSafeTemplate(tplHtml).blockFirst;
+      const html = chatSafeTemplate(renderTemplate(tplHtml, lookup, extras, quoteSafe, dueNow)).html;
       inner = pick.id ? `<div class="sim-tpl-${esc(pick.id)}">${html}</div>` : html;
     }
   } else {
@@ -425,7 +450,8 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
       for (const it of g.items || []) {
         if (it.showWhen && !truthy(evalSafe(it.showWhen, lookup) ?? 0)) continue; // 조건부 항목
         const def = varById[it.var];
-        const val = lookup(it.var);
+        let val;
+        try { val = lookup(it.var); } catch { val = '?'; } // 파생 하나의 런타임 오류가 상태창 전체를 비우지 않게 (v1.14.8)
         if (val === undefined) continue;
         const label = esc(it.label || def?.label || it.var); // 빈 문자열 라벨은 id로 폴백
         let valueHtml;
@@ -451,7 +477,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
           let color = '';
           if (it.color) {
             const c = evalSafe(it.color, lookup);
-            if (typeof c === 'string') color = `;background:${esc(c)}`;
+            if (typeof c === 'string') color = `;background:${esc(c).replace(/[;{}]/g, '')}`; // ';position:fixed…' 같은 스타일 탈출 차단 (v1.14.8)
           }
           barHtml = `<span class="sim-bar"><span class="sim-bar-fill" style="width:${pct.toFixed(1)}%${color}"></span></span>`;
         }
@@ -501,7 +527,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
     const open = actionStates.filter((a) => !a.disabled);
     const locked = actionStates.filter((a) => a.disabled);
     inner += `<div class="sim-actions">`;
-    inner += `<span class="sim-action-hint">눌러서 무장 (안 눌리면 /액션 이름 으로도 된다)</span>`;
+    if (schema.statusUI?.actionHint !== 'off') inner += `<span class="sim-action-hint">눌러서 무장 (안 눌리면 /액션 이름 으로도 된다)</span>`; // 상태창 탭 '액션 사용 안내 — 숨김'이 아무 일도 안 하던 것 (v1.14.9)
     for (const a of open) inner += actionChip(a);
     if (locked.length) {
       inner += `<details class="sim-actlocked"><summary>🔒 잠긴 액션 ${locked.length}개 — 해금 조건 보기</summary>`
@@ -519,8 +545,16 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
     const items = changeLog
       .filter((c) => c.source === 'llm' || c.source?.startsWith('event:') || c.source?.startsWith('random:')
         || c.source?.startsWith('action:') || c.source?.startsWith('check:') || c.source?.startsWith('scenario:')
-        || c.source?.startsWith('fight:'))
+        || c.source?.startsWith('fight:') || c.source?.startsWith('choice:') || c.source?.startsWith('checkpoint:'))
       .map((c) => {
+        // 갈림길 결정·되감기 줄 (v1.14.8) — 변수 변화가 아니라 사건 요약 (from 없음, to = 요약). 효과의 변수 변화는 아래 diff로
+        if ((c.source?.startsWith('choice:') || c.source?.startsWith('checkpoint:')) && c.from == null && typeof c.to === 'string') {
+          return `<div class="sim-log-item">${c.source.startsWith('choice:') ? '🔀' : '⏪'} ${esc(String(c.id))} ${esc(String(c.to))}</div>`;
+        }
+        // 액션 취소 줄 (v1.14.12) — 조건 미충족으로 풀린 oneshot (id '액션', to = 요약). 효과는 안 돌았으니 변수 변화도 없다
+        if (c.source?.startsWith('action:') && c.id === '액션' && c.from == null && typeof c.to === 'string') {
+          return `<div class="sim-log-item">🧭 ${esc(String(c.to))}</div>`;
+        }
         // 교전 줄 (v1.6.0) — 개전·결착·이탈은 굴림 결과와 같은 꼴 (from 없음, to = 요약). win effects의 변수 변화는 아래 diff로
         if (c.source?.startsWith('fight:') && c.from == null && typeof c.to === 'string') {
           return `<div class="sim-log-item">⚔ ${esc(String(c.to))}</div>`;
@@ -540,12 +574,12 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
         } else if (Array.isArray(c.to) || Array.isArray(c.from)) {
           const fromArr = Array.isArray(c.from) ? c.from : [];
           const toArr = Array.isArray(c.to) ? c.to : [];
-          const counted = (arr) => arr.reduce((m, x) => (m[x] = (m[x] || 0) + 1, m), {});
+          const counted = (arr) => { const m = new Map(); for (const x of arr) m.set(x, (m.get(x) || 0) + 1); return m; }; // Map — 'constructor' 같은 항목이 프로토타입 이름과 부딪히던 것 (v1.14.8)
           const fc = counted(fromArr), tc = counted(toArr);
           const parts = [];
           const shown = (k) => esc(dueText(String(k), dueNow(c.id)));
           for (const k of new Set([...fromArr, ...toArr])) {
-            const d = (tc[k] || 0) - (fc[k] || 0);
+            const d = (tc.get(k) || 0) - (fc.get(k) || 0);
             if (d > 0) parts.push(`+${shown(k)}${d > 1 ? '×' + d : ''}`);
             if (d < 0) parts.push(`-${shown(k)}${d < -1 ? '×' + -d : ''}`);
           }
@@ -578,23 +612,39 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   // 변화(판정 성패·돈·소지품·스탯)를 게임 알림처럼 세운다. 실기 제보: 변화가 전부
   // 접힌 로그 속에 있어서 "플레이가 남긴 흔적"이 채팅에서 안 보였다.
   const cards = highlightCards(schema, changeLog, varById, dueNow);
-  const styleTag = opts.includeStyle ? `<style>${buildStatusCss(schema)}</style>` : '';
+  let styleTag = '';
+  if (opts.includeStyle) {
+    const css = statusCssParts(schema, uid);
+    styleTag = `<style>${css.base}</style>` + (css.custom.trim() ? `<style>${css.custom}</style>` : '');
+  }
   // id에 uid를 섞는다 (규칙 #4) — 어댑터가 패널 조작 직후 이 손잡이로 상태창을 찾아
   // 제자리 갱신한다 (v0.85.4). 새니타이저 허용 속성이 id뿐이라 data-*는 못 쓴다.
-  return `${styleTag}<div class="sim-status" id="simst-${uid}">${cards}${body}</div>`;
+  const box = `<div class="sim-status" id="simst-${uid}">${cards}${body}</div>`;
+  // 블록 태그로 시작하는 템플릿은 <style>을 뒤로 (v1.21.3) — 리수가 <style>을 <risu-style>로 바꾼 뒤 마크다운을 돌려서, 그게 맨 앞이면
+  // 머리 줄이 문단이 되고 거기 붙은 템플릿 첫 줄들이 <br>을 먹는다 (제목 밑 빈 <p> 여백도 여기서 났다). <div>로 시작하면 통째로 HTML 블록이다.
+  // 그룹 모드·글자로 시작하는 템플릿은 예전 그대로 — 글자 줄은 그 문단의 <br>을 믿고 있다. 제자리 갱신은 루트 안만 갈아서 <style>이 어디 있든 무관
+  return blockFirst ? box + styleTag : styleTag + box;
 }
 
 /**
  * 커스텀 CSS를 .sim-status 하위로 강제 스코핑.
  * 주석 제거 후 중괄호 단위로 파싱 — @keyframes 내부(from/to/%)는 스코핑하지 않고,
  * @media/@supports/@container는 통과시키되 내부 셀렉터는 스코핑한다.
+ * CSS 속 CBS({{raw::질감}} · {{#when}}…{{/when}})는 감춘 채 읽고 그대로 돌려놓는다 (v1.27.3 — validate.maskCbs).
+ * 전엔 {{를 블록으로 읽어 `url({{raw::질감}})`이 망가졌다 → 제작자가 질감을 base64로 박아 상태창마다 CSS가 수십 KB였다.
  */
 function scopeCss(css, prefix = '.sim-status') {
-  css = String(css).replace(/\/\*[\s\S]*?\*\//g, ''); // 주석 제거
+  const cbs = maskCbs(String(css).replace(/\/\*[\s\S]*?\*\//g, '')); // 주석 제거 → CBS 감추기
+  css = cbs.text;
   const scopeSel = (sel) => sel.split(',').map((s) => {
     s = s.trim();
     if (!s) return s;
     if (s.startsWith(prefix)) return s;
+    // :root는 상자 자신 (v1.14.8 — 전엔 '.sim-status :root'가 되어 변수 선언이 죽었다)
+    if (s === ':root') return prefix;
+    // templates[] 접두('.sim-status .sim-tpl-X') 아래에서 '.sim-status …'로 쓴 셀렉터는 접두가 그 자리를 대신한다 (v1.14.8 —
+    // 전엔 '.sim-status .sim-tpl-X .sim-status …'가 되어 상자·제목줄 스타일이 조용히 사라졌다)
+    if (s.startsWith('.sim-status') && prefix.startsWith('.sim-status ') ) return prefix + s.slice('.sim-status'.length);
     return `${prefix} ${s}`;
   }).filter(Boolean).join(', ');
 
@@ -604,8 +654,11 @@ function scopeCss(css, prefix = '.sim-status') {
   for (let i = 0; i < css.length; i++) {
     const c = css[i];
     if (c === '{') {
-      const head = buf.trim();
+      // 규칙을 감싼 CBS({{#when::…}}·{{/when}})는 선택자가 아니다 — 떼어 앞에 두고 접두는 그 뒤에만 (v1.27.3).
+      // 안 떼면 '.sim-status {{#when}} .a'가 되어, 리수가 CBS를 지운 자리에 '.sim-status '만 남아 다음 규칙 머리에 붙는다
+      const [lead, head] = cbs.splitLead(buf.trim());
       buf = '';
+      if (lead) out += lead + ' ';
       if (head.startsWith('@')) {
         const isKf = /^@(-webkit-)?keyframes/i.test(head);
         stack.push(isKf ? 'kf' : 'wrap');
@@ -619,12 +672,17 @@ function scopeCss(css, prefix = '.sim-status') {
       out += buf.trim() + '}';
       buf = '';
       stack.pop();
+    } else if (c === ';' && !stack.length) {
+      // 블록 밖의 문장형 at-rule(@import …; @layer base; @charset) — 그대로 내보낸다 (v1.14.8). 전엔 다음 규칙의 머리에 붙어
+      // '@import url(x); *{…}'가 통째로 at-rule로 취급돼 '*'가 스코프 없이 채팅 전체에 샜다
+      out += buf.trim() + ';';
+      buf = '';
     } else {
       buf += c;
     }
   }
   out += buf.trim();
-  return out;
+  return cbs.restore(out);
 }
 
 /**
@@ -858,6 +916,7 @@ function extractTemplateParts(template) {
  *     안 눌리는 버튼을 그리면 고장으로 보이므로 아예 안 그린다.
  * 임베드 <style>은 #sc-game 범위로 가둬 함께 돌려준다 (party.css와 같은 안전 규약).
  */
+const panelSafe = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 function renderPanelTemplate(schema, state, tpl) {
   const lookup = makeLookup(schema, state.vars);
   const lc = state.meta?.lastCheck;
@@ -868,7 +927,9 @@ function renderPanelTemplate(schema, state, tpl) {
     fight: fightChipHtml(state.vars, esc) };
   const parts = extractTemplateParts(tpl);
   const styleTag = parts.css.trim() ? `<style>${scopeCss(parts.css, '#sc-game')}</style>` : '';
-  return styleTag + renderTemplate(parts.html, lookup, extras, quoteSafe, dueClock(schema, state));
+  // 값은 전부 이스케이프 (v1.14.8) — 게임 패널은 플러그인 iframe이라 DOMPurify가 없다. 전엔 quoteSafe(큰따옴표만)라 보조가 text·목록에
+  // 쓴 값이 날것으로 꽂혔다(점검 영역 8 F1 — 서사 주입으로 보조가 <img onerror>를 쓰게 하면 플러그인 권한이 넘어간다). 템플릿 HTML 자체는 제작자 신뢰
+  return styleTag + renderTemplate(parts.html, lookup, extras, panelSafe, dueClock(schema, state));
 }
 
 function evalSafe(src, lookup) {
@@ -879,6 +940,6 @@ function fmtNum(n) {
   return Number.isInteger(n) ? n.toLocaleString('en-US') : (Math.round(n * 100) / 100).toLocaleString('en-US');
 }
 
-module.exports = { renderStatusHtml, renderPanelTemplate, actionGlyph, scopeCss, buildStatusCss, extractTemplateParts,
+module.exports = { renderStatusHtml, renderPanelTemplate, actionGlyph, scopeCss, buildStatusCss, statusCssParts, extractTemplateParts,
   pickTemplate,
   layoutGroups, layoutCss, multiPanelTemplate, decodeHitClass, scenarioChipHtml, BASE_CSS, THEMES };

@@ -30,7 +30,17 @@ const SECTIONS = {
   allow:        { label: 'AI 허용 변수', ns: 'allow', noRename: true },
 };
 const SECTION_KEYS = Object.keys(SECTIONS);
-const UNSUPPORTED = new Set(['statusUI', 'onTurn', 'setup', 'meta', 'promptState', 'suggest', 'simcore', 'time', 'checkpoint', 'fronts']); // checkpoint(v1.11.0): 시나리오 탭 되감기 카드·JSON / fronts(v1.12.0): [무대 뒤] 탭
+// 패치 병합 미지원 섹션과 그 자리 (v1.14.9 — 전엔 assets·party·liveChoices·secrets 등 실재 섹션 열둘이 "알 수 없는 섹션"으로 떨어져
+// 다이제스트의 "패치로 못 다룹니다"와 말이 엇갈렸다)
+const UNSUPPORTED_HINT = {
+  statusUI: '[상태창] 탭', onTurn: '[규칙·이벤트] 탭 첫 절(매 턴 정산)', setup: '[새 시작] 탭', meta: '[상태창] 탭 제목 칸·📌 작업 지침',
+  promptState: '[AI 설정] 탭', suggest: '[AI 설정] 탭', simcore: '(버전 표식 — 손대지 않음)', time: '[시간] 탭',
+  checkpoint: '[시나리오] 탭 되감기 카드 또는 JSON 관리자', fronts: '[무대 뒤] 탭', assets: '[에셋 관리자]', party: '[편성표] 탭',
+  calendar: '[달력] 탭', board: '[보드] 탭', messenger: '[메신저] 탭', shop: '[상점] 탭', shops: '[상점] 탭', questBoard: '[의뢰판] 탭', map: '[지도] 탭',
+  liveChoices: '[규칙·이벤트] 탭 보조 갈림길 절', scenario: '[시나리오] 탭', secrets: '[비밀] 탭', rerollStableRng: '[규칙·이벤트] 탭',
+  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭',
+};
+const UNSUPPORTED = new Set(Object.keys(UNSUPPORTED_HINT));
 
 function getList(schema, key) {
   switch (key) {
@@ -72,7 +82,7 @@ function parsePatch(raw) {
   let obj = raw;
   if (typeof raw === 'string') {
     const s = raw.trim();
-    const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/);
+    const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i); // ```JSON 펜스도 (v1.14.9)
     try { obj = JSON.parse(fence ? fence[1] : s); }
     catch (e) { return { ok: false, errors: [`패치 JSON 파싱 실패: ${e.message}`] }; }
   }
@@ -82,12 +92,14 @@ function parsePatch(raw) {
     return { ok: false, errors: [`지원하지 않는 patchVersion: ${obj.patchVersion} (지원: 1)`] };
 
   for (const k of Object.keys(obj)) {
-    if (!['patchVersion', 'add', 'update', 'remove', 'randomEventsChance'].includes(k))
+    if (!['patchVersion', 'add', 'update', 'remove', 'randomEventsChance', 'note'].includes(k))
       err(`패치 최상위에는 add/update/remove만 옵니다 — '${k}'는 알 수 없음`
         + (SECTION_KEYS.includes(k) ? ` (새 항목이면 add 안에, 기존 수정이면 update 안에 넣으세요)` : ''));
   }
 
   const patch = { add: {}, update: {}, remove: {} };
+  // 패치로 못 넣는 일의 안내 (v1.21.0) — 변경 계획 상자에 그대로 보인다. 병합과는 무관한 말이라 계획·적용은 이 칸을 안 읽는다
+  if (typeof obj.note === 'string' && obj.note.trim()) patch.note = obj.note.trim().slice(0, 800);
   // 랜덤 이벤트 발동률 — 섹션이 아니라 randomEvents의 설정값이다. 첫 랜덤 이벤트를
   // 패치로 추가할 때 이게 없으면 병합 결과가 검증(0~1 필요)에서 무조건 죽으므로 받아준다.
   const takeChance = (v, where) => {
@@ -162,10 +174,11 @@ function normalizeSectionMap(rawOp, opName, err, takeChance) {
       if (takeChance) takeChance(v, `${opName}.randomEventsChance`);
     } else if (k === 'updater' && v && typeof v === 'object') {
       put('allow', v.allow, 'updater.allow');
+      for (const uk of Object.keys(v)) if (uk !== 'allow') err(`${opName}.updater.${uk}: 패치 병합 미지원 — [AI 설정] 탭에서 고치세요`); // 전엔 guide·contextTurns가 조용히 사라졌다 (v1.14.9)
     } else if (SECTION_KEYS.includes(k)) {
       put(k, v, k);
     } else if (UNSUPPORTED.has(k)) {
-      err(`${opName}.${k}: 이 섹션은 패치 병합 미지원 — 기존 통 교체 가져오기를 쓰세요`);
+      err(`${opName}.${k}: 이 섹션은 패치 병합 미지원 — ${UNSUPPORTED_HINT[k]}에서 고치거나 탭 단위 가져오기를 쓰세요`);
     } else {
       err(`${opName}.${k}: 알 수 없는 섹션 (가능: ${SECTION_KEYS.join(', ')})`);
     }
@@ -328,8 +341,10 @@ function planPatch(schema, patch) {
   }
 
   // 첫 랜덤 이벤트인데 발동률이 없으면 병합 결과가 검증에서 무조건 죽는다 — 여기서 먼저, 해법과 함께
-  if (((patch.add || {}).randomEvents || []).length
-      && !(schema.rules && schema.rules.randomEvents) && patch.randomEventsChance == null)
+  const reNow = schema.rules && schema.rules.randomEvents;
+  // "처음"의 기준 (v1.14.9): 표가 비고 게이지도 없고 발동률이 0·없음 — 편집기 normalize가 빈 표를 미리 채워 두어 전엔 가드가 죽어 있었다
+  const reFresh = !reNow || (!(reNow.table || []).length && !reNow.gauge && !(typeof reNow.chancePerTurn === 'string' || Number(reNow.chancePerTurn) > 0));
+  if (((patch.add || {}).randomEvents || []).length && reFresh && patch.randomEventsChance == null)
     err('이 스키마엔 랜덤 이벤트가 처음이라 발동률이 없음 — 패치 최상위에 "randomEventsChance": 0.1 처럼 턴당 발동률(0~1)을 함께 주세요');
 
   const count = (op) => ops.filter((o) => o.op === op).length;
@@ -343,39 +358,62 @@ function planPatch(schema, patch) {
 
 // 섹션별 식(expr) 필드 자리 — 검증기가 아는 자리와 같은 목록.
 // 새 필드가 생기면 여기도 늘려야 한다 (안 늘리면 개명이 그 자리만 빼먹는다).
+/** {id}·{id:형식} 자리표시자 개명 — 정확 일치 (v1.14.14: 전엔 지시문의 {id}만 봐서 {id:fmt}·통지문·inject가 빠졌다) */
+function renamePlaceholders(text, from, to) {
+  if (typeof text !== 'string') return text;
+  return text.replace(new RegExp('\\{' + from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[:}])', 'g'), '{' + to);
+}
+
 function renameEffects(effects, from, to) {
   for (const r of (effects || [])) {
+    if (!r || typeof r !== 'object') continue;
     if (r.set === from) r.set = to;
     if (r.list === from) r.list = to;
     if (typeof r.expr === 'string') r.expr = renameVar(r.expr, from, to);
     if (typeof r.expire === 'string') r.expire = renameVar(r.expire, from, to);
+    if (r.front !== undefined && typeof r.add === 'string') r.add = renameVar(r.add, from, to); // 무대 뒤 개입 { front, add: 식 } (v1.14.14)
+    if (typeof r.gauge === 'string') r.gauge = renameVar(r.gauge, from, to);                     // 사건 게이지 개입 { gauge: 식 }
+    if (r.sample !== undefined) {   // 추첨 (v1.18.0) — 목록 변수 참조 셋 + n 식 (sample이 풀 id면 변수 이름과 안 겹친다 — 검증이 막는다)
+      for (const k of ['sample', 'into', 'leader', 'exclude']) if (r[k] === from) r[k] = to;
+      if (typeof r.n === 'string') r.n = renameVar(r.n, from, to);
+    }
   }
 }
 
 function renameVarRefsInEntry(section, e, from, to) {
   if (typeof e.when === 'string') e.when = renameVar(e.when, from, to);
   renameEffects(e.effects, from, to);
+  // 산문 자리표시자 — 통지문·inject·징조·지시문 본문 (v1.14.14: 지시문 밖에도 {id}가 산다)
+  for (const k of ['notify', 'inject', 'omen', 'text']) if (typeof e[k] === 'string') e[k] = renamePlaceholders(e[k], from, to);
   switch (section) {
     case 'derived':
       if (typeof e.expr === 'string') e.expr = renameVar(e.expr, from, to);
       break;
     case 'events': case 'randomEvents':
       for (const c of (e.choices || [])) {
+        if (!c || typeof c !== 'object') continue;
         if (typeof c.when === 'string') c.when = renameVar(c.when, from, to);
         renameEffects(c.effects, from, to);
+        if (typeof c.inject === 'string') c.inject = renamePlaceholders(c.inject, from, to);
       }
-      break;
-    case 'directives':
-      // 지시문 본문은 {변수id} 자리표시자 — 식이 아니라 정확 일치 치환
-      if (typeof e.text === 'string') e.text = e.text.split(`{${from}}`).join(`{${to}}`);
       break;
     case 'checks':
       if (typeof e.roll === 'string') e.roll = renameVar(e.roll, from, to);
       if (typeof e.mod === 'string') e.mod = renameVar(e.mod, from, to);
       if (typeof e.vs === 'string') e.vs = renameVar(e.vs, from, to);
       for (const g of (e.grades || [])) {
+        if (!g || typeof g !== 'object') continue;
         if (typeof g.when === 'string') g.when = renameVar(g.when, from, to);
         renameEffects(g.effects, from, to);
+        if (typeof g.inject === 'string') g.inject = renamePlaceholders(g.inject, from, to);
+      }
+      // 전투 안무 (v1.14.14) — 게이지 식·상대 글·승리 효과·패배 조건
+      if (e.fight && typeof e.fight === 'object') {
+        const f = e.fight;
+        if (typeof f.gauge === 'string') f.gauge = renameVar(f.gauge, from, to);
+        if (typeof f.foe === 'string') f.foe = renamePlaceholders(f.foe, from, to);
+        if (f.win && typeof f.win === 'object') { renameEffects(f.win.effects, from, to); if (typeof f.win.inject === 'string') f.win.inject = renamePlaceholders(f.win.inject, from, to); }
+        if (f.lose && typeof f.lose === 'object') { if (typeof f.lose.when === 'string') f.lose.when = renameVar(f.lose.when, from, to); if (typeof f.lose.inject === 'string') f.lose.inject = renamePlaceholders(f.lose.inject, from, to); }
       }
       break;
   }
@@ -393,10 +431,15 @@ function renameInPatch(patch, section, from, to) {
           renameVarRefsInEntry(key, e, from, to);
           if (key === 'allow' && e.id === from) e.id = to;
         } else if (section === 'checks') {
-          // 판정 개명 → 이벤트·액션의 check 참조만
+          // 판정 개명 → 이벤트·액션의 check + 갈림길 선택지의 check + 전투 안무의 반격 판정(fight.reply) (v1.14.14)
           if (e.check === from) e.check = to;
+          for (const c of (Array.isArray(e.choices) ? e.choices : [])) if (c && c.check === from) c.check = to;
+          if (e.fight && typeof e.fight === 'object' && e.fight.reply === from) e.fight.reply = to;
+        } else if (section === 'actions') {
+          // 액션 개명 → AI 허용 변수의 액션 잠금(whenArmed) (v1.14.14). 시간 고정표(time.pins[].action)는 패치 밖 — 검증이 잡는다
+          if (key === 'allow' && e.whenArmed === from) e.whenArmed = to;
         }
-        // 이벤트·액션·지시문 id는 다른 항목이 참조하지 않는다
+        // 이벤트·지시문 id는 다른 항목이 참조하지 않는다
       }
     }
   }
@@ -426,9 +469,10 @@ function suggestFreeId(schema, patch, section, base) {
 /**
  * 충돌 해소안까지 받아 병합. 성공 시에만 새 스키마 반환 — 원본은 절대 안 바뀐다.
  * @param resolutions { 'events:bandit_raid': 'replace' | 'skip' | { rename: 'bandit_raid2' } }
- * @returns { ok, schema?, errors[], warnings[], applied? }
+ * @param opts { purge?: (schema, ids) => { schema, notes[], blockers[] } } — 지운 변수의 참조 정리기 (v1.20.1, 편집기가 planVarPurge로 준다)
+ * @returns { ok, schema?, errors[], warnings[], applied?, purgeBlocked? }
  */
-function applyPatch(schema, patch0, resolutions = {}) {
+function applyPatch(schema, patch0, resolutions = {}, opts = {}) {
   // 개명이 패치를 바꾸므로 사본으로 작업 — 호출자의 패치도 원본 유지
   const patch = JSON.parse(JSON.stringify(patch0));
   let plan = planPatch(schema, patch);
@@ -461,9 +505,10 @@ function applyPatch(schema, patch0, resolutions = {}) {
     return { ok: false, errors: unresolved.map((c) => `충돌 미해결: ${c.reason} (${c.key})${decided.has(c.key) ? '' : ' — 개명한 id가 또 겹친 것일 수 있음'}`), warnings: plan.warnings };
 
   // 병합 — 깊은 사본에만 쓴다
-  const merged = JSON.parse(JSON.stringify(schema));
-  const applied = { added: [], updated: [], removed: [], skipped: [], warnings: plan.warnings,
+  let merged = JSON.parse(JSON.stringify(schema));
+  const applied = { added: [], updated: [], removed: [], skipped: [], purged: [], warnings: plan.warnings,
     protected: plan.protected.map((p) => `${p.section}:${p.id} (${p.op})`) };   // 🔒 건너뛴 것 (v1.9.13)
+  const gone = [];   // 지운 변수·파생 id — 참조 정리 대상 (v1.20.1)
   for (const o of plan.ops) {
     const list = (getList(merged, o.section) || []).slice();
     const idx = list.findIndex((e) => e && e.id === o.id);
@@ -478,6 +523,7 @@ function applyPatch(schema, patch0, resolutions = {}) {
     } else {
       list.splice(idx, 1);
       applied.removed.push(`${o.section}:${o.id}`);
+      if (o.section === 'vars' || o.section === 'derived') gone.push(o.id);
     }
     setList(merged, o.section, list);
   }
@@ -491,16 +537,45 @@ function applyPatch(schema, patch0, resolutions = {}) {
     applied.updated.push(`randomEvents 발동률 → ${patch.randomEventsChance}`);
   }
 
-  // 원자성의 마지막 관문 — 병합 결과가 통짜 검증을 못 넘으면 아무것도 적용하지 않는다
+  // 지운 변수의 참조 정리 (v1.20.1) — 커뮤니티 제보: 💬 대화로 변수를 지우면 "$.promptState.template: 템플릿의 알 수 없는 변수"로
+  // 아무것도 안 들어갔다. 상태 요약(promptState)·상태창·새 시작은 패치로 못 고치는 자리라 AI가 같이 지울 길이 없고, 그 {id} 하나가
+  // 아래 관문에서 '새 오류'가 되어 패치 전체를 거부했다. 호출자가 정리기를 주면(편집기 = [변수] 탭 🧹 정리하고 지우기와 같은 planVarPurge)
+  // 병합본에서 그 참조를 걷는다. 정리기가 못 걷는 정체성 참조(시나리오 해금 등)와 🔒 보호 항목을 건드려야 하는 경우는 통째로 거부.
+  if (gone.length && opts && typeof opts.purge === 'function') {
+    const pr = opts.purge(merged, gone) || {};
+    const stop = (head, list) => ({ ok: false, purgeBlocked: true, warnings: plan.warnings, errors: [head, ...list] });
+    if (pr.blockers && pr.blockers.length) return stop('지운 변수를 쓰는 자리 중 자동으로 못 걷는 곳이 있어 아무것도 적용되지 않음', pr.blockers);
+    if (pr.schema) {
+      const keptHit = [];
+      for (const key of SECTION_KEYS) {
+        const after = new Map((getList(pr.schema, key) || []).filter((e) => e && e.id != null).map((e) => [e.id, e]));
+        for (const e of (getList(merged, key) || [])) {
+          if (!e || e.id == null || !isKept(merged, key, e.id)) continue;
+          const a = after.get(e.id);
+          if (!a || JSON.stringify(a) !== JSON.stringify(e)) keptHit.push(`🔒 ${SECTIONS[key].label} '${e.id}'가 지운 변수를 씀 — 보호를 풀거나 그 항목을 먼저 고치세요`);
+        }
+      }
+      if (keptHit.length) return stop('지운 변수를 🔒 보호된 항목이 쓰고 있어 아무것도 적용되지 않음', keptHit);
+      merged = pr.schema;
+      applied.purged = Array.isArray(pr.notes) ? pr.notes : [];
+    }
+  }
+
+  // 원자성의 마지막 관문 — 병합이 **새 오류**를 만들면 아무것도 적용하지 않는다. 작업본에 이미 있던 오류(패치 불가 섹션의 오타 등)는
+  // 이 패치의 잘못이 아니니 막지 않는다 (v1.14.9 — 전엔 "오류 0"이 조건이라 기존 오류 하나가 무관한 패치를 전부 거부했고,
+  // 사용자는 AI 패치가 틀린 줄 알았다). 🎨 배치 적용의 증분 규율과 같다
+  const before = new Set(validateSchema(schema).errors.map((e) => e.path + '|' + e.msg));
   const v = validateSchema(merged);
-  if (!v.ok) {
+  const fresh = v.errors.filter((e) => !before.has(e.path + '|' + e.msg));
+  if (fresh.length) {
     return {
       ok: false, warnings: plan.warnings,
       errors: ['병합 결과가 검증에 실패 — 아무것도 적용되지 않음',
-        ...v.errors.map((e) => `${e.path}: ${e.msg}`)],
+        ...fresh.map((e) => `${e.path}: ${e.msg}`)],
     };
   }
   applied.warnings = plan.warnings.concat(v.warnings.map((w) => `${w.path}: ${w.msg}`));
+  if (v.errors.length) applied.warnings.push(`작업본에 원래 있던 오류 ${v.errors.length}건은 그대로입니다 (이 패치와 무관) — 라이브 검증 보고를 보세요`);
   return { ok: true, schema: merged, errors: [], warnings: applied.warnings, applied };
 }
 
@@ -515,10 +590,13 @@ const DIFF_AREAS = [
   ['setup', (s) => s?.setup, '새 시작(setup)'], ['updater', (s) => { const u = { ...(s?.updater || {}) }; delete u.allow; return u; }, '보조 AI 설정(updater, allow 제외)'],
   ['time', (s) => s?.time, '시간(time)'], ['calendar', (s) => s?.calendar, '달력'], ['party', (s) => s?.party, '편성표'],
   ['scenario', (s) => s?.scenario, '시나리오'], ['board', (s) => s?.board, '게시판'], ['shop', (s) => s?.shop, '상점'],
-  ['messenger', (s) => s?.messenger, '메신저'], ['questBoard', (s) => s?.questBoard, '의뢰판'], ['assets', (s) => s?.assets, '에셋'],
+  ['messenger', (s) => s?.messenger, '메신저'], ['questBoard', (s) => s?.questBoard, '의뢰판'], ['map', (s) => s?.map, '지도'], ['assets', (s) => s?.assets, '에셋'],
+  ['secrets', (s) => s?.secrets, '비밀'], ['shops', (s) => s?.shops, '상점(여러)'], ['liveChoices', (s) => s?.liveChoices, '보조 갈림길'],
+  ['rerollStableRng', (s) => s?.rerollStableRng, '리롤 안정'], // (v1.14.9 — 전엔 비밀만 바뀐 판이 "같습니다"로 나왔다)
   ['liveChoices', (s) => s?.liveChoices, '갈림길 설정'], ['suggest', (s) => s?.suggest, '행동 제안'],
   ['checkpoint', (s) => s?.checkpoint, '되감기(checkpoint)'],
   ['fronts', (s) => s?.fronts, '무대 뒤(fronts)'],
+  ['pools', (s) => s?.pools, '후보 풀(pools)'],
 ];
 const nameOfEntry = (e) => (e && (e.label ?? e.notify ?? e.text ?? e.title)) || '';
 function diffSchemas(a, b) {
@@ -564,4 +642,4 @@ function patchNotePrompt(d, opts = {}) {
 }
 
 module.exports = {
-  diffSchemas, diffText, patchNotePrompt, DIFF_AREAS, mergeUpdate, parsePatch, planPatch, applyPatch, renameInPatch, suggestFreeId, SECTIONS, isKept, keptEntries, restoreKept };
+  diffSchemas, diffText, patchNotePrompt, DIFF_AREAS, mergeUpdate, parsePatch, planPatch, applyPatch, renameInPatch, suggestFreeId, SECTIONS, UNSUPPORTED_HINT, isKept, keptEntries, restoreKept };

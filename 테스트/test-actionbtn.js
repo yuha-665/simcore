@@ -38,6 +38,8 @@ const boardMod = globalThis.__SC.require('board'); // v0.95 — syncUtilButtons�
 const shopMod = globalThis.__SC.require('shop');   // v0.96 — 상점 버튼도
 const msgrMod = globalThis.__SC.require('messenger'); // v1.2.0 — 메신저 버튼도
 const questMod = globalThis.__SC.require('quest');   // v1.7.9 — 의뢰판 버튼도
+const mapMod = globalThis.__SC.require('map');       // v1.23.0 — 지도 버튼도
+const scheduleMod = globalThis.__SC.require('schedule'); // v1.28.0 — 주간 일정 버튼도
 const engine2 = globalThis.__SC.require('engine'); // shop when 평가용 makeLookup
 if (!engine.makeLookup) engine.makeLookup = engine2.makeLookup;
 let panelBuilt = false;
@@ -53,6 +55,8 @@ let gameVisible = false;
 let gameKind = null;
 let gameNotice = null;
 let gameOpenSlot = null;
+let turnBusy = false; // v1.14.6 — 생성 중 조작 가드가 읽는다 (여기선 늘 유휴)
+const TURN_BUSY_MSG = '⚠ 턴이 진행 중이에요';
 
 eval(body);
 

@@ -1,8 +1,10 @@
 //@name simcore-vn-stage-test
 //@api 3.0
-//@version 0.9.0
-//@display-name VN 무대 시험 0.9 (SimCore 실험 — 확인 끝나면 지울 것)
+//@version 0.10.0
+//@display-name VN 무대 시험 0.10 (SimCore 실험 — 확인 끝나면 지울 것)
 //@arg switch string 그림 바꾸는 길 — css=권한 없이 CSS 스크롤 애니메이션으로(기본, 0.9) / js=메인 화면을 읽어 플러그인이 바꾼다(0.8까지)
+//@arg top_hold string 맨 위 예외(px, 0.10) — 대사창이 맨 위면 첫 그림만 보이고, 이만큼 내리는 동안 다음 그림으로 넘어간다. 비우면 40, 0이면 끔(0.9처럼), 0~200
+//@arg strip string on=입력창 위에 가짜 조작줄을 띄운다(기본, 0.10 — 전체화면 아래 끝이 그 위에서 멈추는지 보기) / off=안 띄운다
 //@arg debug string on=초록 진단 줄과 장면 번호를 보인다(기본, 시험용) / off=숨긴다(실제 플레이처럼)
 //@arg layout string frame=무대 위 + 대사창 아래(기본) / overlay=무대가 패널 전체, 아래쪽에 반투명 대사창 — 메시지 안 패널의 배치
 //@arg stage_pct string 메시지 안 패널의 무대 높이 비율(%) — 비우면 60, 25~85. 대사창이 나머지
@@ -28,6 +30,9 @@
 //   0.9 — 그림 바꾸기를 CSS로(switch=css, 기본): 마커마다 view-timeline, 층마다 그 타임라인을 따르는 애니메이션(timeline-scope로 틀에 올림).
 //         메인 화면 권한(mainDom) 없이 된다 → 메시지 안 패널이 권한 단계의 기본층이 될 수 있는지 리스바드·포켓리스에서 본다.
 //         못 쓰는 브라우저는 @supports가 거짓이라 첫 장면에 머문다. 이 모드에선 플러그인이 층 투명도를 안 만진다(진단 줄의 장면 번호는 비교용).
+//   0.10 — 맨 위 예외(top_hold, 유저 요청): 대사창이 맨 위면 둘째 마커가 이미 판정 구간에 있어도 첫 그림만. 둘째 그림부터는 대사창을 내리기 시작해야(40px) 나온다.
+//          층마다 애니메이션 하나 더 — 대사창 scroll-timeline을 따라 filter:opacity 0→1(투명도와 곱해진다). JS 판정(js 모드·진단 줄)도 같은 예외.
+//          전체화면 칸은 입력창 위 플러그인 패널(심코어 조작줄 자리, setChatPanel)도 비켜 준다 — 시험용 가짜 조작줄(strip)로 본다.
 //              리수가 메시지를 다시 그려도(스트리밍) 풀리지 않게 display 훅 출력에도 고정 스타일·클래스를 싣는다.
 // 지시문: [vn:장면 이름|배경 에셋|인물1 에셋|인물2 에셋] — 뒤 칸은 비우거나 빼도 된다. 에셋 이름은 리수가 {{raw::}}로 실제 그림으로 바꾼다.
 // 이 파일은 버린다. 본 기능은 SimCore 안에 다시 짓는다(설계 ①).
@@ -40,6 +45,7 @@
   const DEBUG_SEL = '.x-risu-vnt-debug, .vnt-debug';
   const BOX_SEL = '.x-risu-vnt-box, .vnt-box';
   const END_SEL = '.x-risu-vnt-end, .vnt-end';
+  const TOP_SEL = '.x-risu-vnt-top, .vnt-top';
   const FRAME_SEL = '.x-risu-vnt-frame, .vnt-frame';
   const FS_SEL = '.x-risu-vnt-fs, .vnt-fs';
   const BOXBTN_SEL = '.x-risu-vnt-boxbtn, .vnt-boxbtn';
@@ -59,6 +65,9 @@
   const BOX_H = await readInt('box_h', 15, 70, 34);
   const FIG_PCT = await readInt('fig_pct', 60, 150, 100);
   const DEBUG = (await readArg('debug')) !== 'off';
+  // 0.10: 맨 위 예외 — 이 px만큼 내리는 동안 첫 그림에서 그 자리 그림으로 넘어간다(0이면 0.9처럼 예외 없음)
+  const TOP_HOLD = await readInt('top_hold', 0, 200, 40);
+  const STRIP = (await readArg('strip')) !== 'off';
   // 0.9: 그림 바꾸는 길. css면 플러그인은 층을 안 만지고 CSS(@supports로 감쌈)가 바꾼다. 플러그인 쪽 CSS.supports는 진단 줄에 알리기만
   const SWITCH = (await readArg('switch')) === 'js' ? 'js' : 'css';
   const CSS_HERE = (() => { try { return typeof CSS === 'undefined' ? '모름' : (CSS.supports('animation-timeline', '--x') && CSS.supports('timeline-scope', '--x') ? '됨' : '안 됨'); } catch { return '모름'; } })();
@@ -78,7 +87,7 @@
   //   target: 고정할 칸(채팅 상자에서 입력창을 뺀 곳) · comp: 고정이 어느 조상(스킨의 transform·filter 등)에 갇혔을 때 메우는 보정
   //   repins: 다시 고정한 횟수 — 스트리밍 중에 계속 오르면 리수가 다시 그릴 때마다 고정이 풀린다는 뜻
   //   boxHidden: 전체화면에서 대화창을 내렸는지 (최소화하면 다시 보이기로)
-  const fs = { on: false, target: null, comp: { x: 0, y: 0 }, repins: 0, inputFound: false, newestFirst: true, boxHidden: false };
+  const fs = { on: false, target: null, comp: { x: 0, y: 0 }, repins: 0, inputFound: false, stripFound: false, newestFirst: true, boxHidden: false };
   const px = (n) => `${Math.round(n)}px`;
   const pinCss = (t) => `position:fixed;left:${px(t.left - fs.comp.x)};top:${px(t.top - fs.comp.y)};width:${px(t.width)};height:${px(t.height)};z-index:40;margin:0;border-radius:0`;
   const sameRect = (r, t) => Math.abs(r.left - t.left) <= 1 && Math.abs(r.top - t.top) <= 1
@@ -105,12 +114,13 @@
     '.vnt-debug{position:absolute;right:8px;top:8px;z-index:2;max-width:68%;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.62);color:#9fe6a0;font:11px/1.45 ui-monospace,Consolas,monospace}',
     '.vnt-m{display:inline-block;width:0;height:1em;vertical-align:top}',
     '.vnt-end{display:inline-block;width:0;height:1em;vertical-align:bottom}',
+    '.vnt-top{position:absolute;top:0;left:0;width:0;height:0}',
   ].join('');
   const CSS_LAYOUT = {
     frame: [
       '.vnt-frame{display:flex;flex-direction:column;height:min(76vh,860px);margin:0 0 6px;border-radius:8px;overflow:hidden;background:#101318;box-shadow:0 6px 16px rgba(0,0,0,.45)}',
       `.vnt-frame .vnt-stage{position:relative;flex:0 0 ${STAGE_PCT}%}`,
-      '.vnt-box{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 16px 12px;background:#15181e;border-top:1px solid rgba(255,255,255,.08)}',
+      '.vnt-box{position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 16px 12px;background:#15181e;border-top:1px solid rgba(255,255,255,.08)}',
     ].join(''),
     overlay: [
       '.vnt-frame{position:relative;height:min(76vh,860px);margin:0 0 6px;border-radius:8px;overflow:hidden;background:#101318;box-shadow:0 6px 16px rgba(0,0,0,.45)}',
@@ -268,7 +278,7 @@
     }).join('');
     return `<div class="vnt-stage">${layers}${HUD_TOP_HTML}${HUD_BOT_HTML}<span class="vnt-fs">${fs.on ? FS_LABEL.on : FS_LABEL.off}</span>`
       + `<span class="vnt-boxbtn">${fs.boxHidden ? BOX_LABEL.hidden : BOX_LABEL.shown}</span>`
-      + (DEBUG ? '<span class="vnt-debug">VN 무대 시험 0.9 · 플러그인 응답 대기 — 권한(메인 화면 접근)을 허락했는지 확인</span>' : '')
+      + (DEBUG ? '<span class="vnt-debug">VN 무대 시험 0.10 · 플러그인 응답 대기 — 권한(메인 화면 접근)을 허락했는지 확인</span>' : '')
       + '</div>';
   }
 
@@ -278,15 +288,21 @@
   // ⚠ 리수는 메시지 CSS를 화면 전체에 건다(.chattext) — 메시지마다 다른 값을 같은 선택자에 주면 나중 것이 앞 메시지를 덮는다.
   // 그래서 timeline-scope 목록은 늘 같은 길이(SWITCH_MAX)로 내고, 번호별 규칙은 어느 메시지가 내도 글자가 같다. 그 넘는 장면은 CSS로 안 바뀐다
   const SWITCH_MAX = 60;
-  const SCOPE_RULE = `.vnt-frame{timeline-scope:${Array.from({ length: SWITCH_MAX }, (_, i) => `--vnt${i}`).join(',')}}`;
+  // 0.10: --vntg = 대사창 자체의 스크롤 타임라인(맨 위 예외). 목록 글자는 top_hold와 상관없이 늘 같다
+  const SCOPE_RULE = `.vnt-frame{timeline-scope:--vntg,${Array.from({ length: SWITCH_MAX }, (_, i) => `--vnt${i}`).join(',')}}`;
   function switchCss(n) {
     if (SWITCH !== 'css' || n < 2) return '';
     const m = Math.min(n, SWITCH_MAX);
     const r = [SCOPE_RULE];
     for (let i = 0; i < m; i++) r.push(`.vnt-s-${i}{view-timeline-name:--vnt${i}}`);
-    for (let i = 1; i < m; i++) r.push(`.vnt-l-${i}{animation:vnt-in linear both;animation-timeline:--vnt${i};animation-range:cover 55% cover 70%}`);
-    r.push('.vnt-box{container-type:size}', '.vnt-box::after{content:"";display:block;height:66cqh}');
-    return `@supports (animation-timeline: --x) {${r.join('')}}@keyframes vnt-in{from{opacity:0}to{opacity:1}}`;
+    // 맨 위 예외: 층마다 둘째 애니메이션이 대사창 스크롤 0→TOP_HOLD px 동안 filter:opacity 0→1 — 투명도(마커 쪽)와 곱해져
+    // 맨 위에선 어느 마커가 판정 구간에 있든 층 1부터 안 보인다(= 첫 그림). 내리면 원래 규칙대로
+    for (let i = 1; i < m; i++) r.push(TOP_HOLD > 0
+      ? `.vnt-l-${i}{animation:vnt-in linear both,vnt-hold linear both;animation-timeline:--vnt${i},--vntg;animation-range:cover 55% cover 70%,0px ${TOP_HOLD}px}`
+      : `.vnt-l-${i}{animation:vnt-in linear both;animation-timeline:--vnt${i};animation-range:cover 55% cover 70%}`);
+    r.push(`.vnt-box{container-type:size${TOP_HOLD > 0 ? ';scroll-timeline-name:--vntg' : ''}}`, '.vnt-box::after{content:"";display:block;height:66cqh}');
+    const hold = TOP_HOLD > 0 ? '@keyframes vnt-hold{from{filter:opacity(0)}to{filter:opacity(1)}}' : '';
+    return `@supports (animation-timeline: --x) {${r.join('')}}@keyframes vnt-in{from{opacity:0}to{opacity:1}}${hold}`;
   }
 
   function transform(content) {
@@ -311,7 +327,7 @@
     // 무대와 대사창 상자를 한 틀에. 여는 줄·닫는 줄을 빈 줄로 떼어 두면 그 사이 글은 마크다운으로 읽히고
     // 브라우저는 <p>들을 상자 안에 넣는다(CommonMark: HTML 블록은 빈 줄에서 끝난다). 끝 표식은 마지막 문단 안에 —
     // 대사창을 끝까지 내렸는지 재는 자(플러그인은 scrollTop을 못 읽는다)
-    return `<div class="vnt-frame vnt-${LAYOUT === 'overlay' ? 'overlay' : 'stacked'}${fullCls}"${pin}>${stageHtml(scenes)}${style}<div class="vnt-box">\n\n`
+    return `<div class="vnt-frame vnt-${LAYOUT === 'overlay' ? 'overlay' : 'stacked'}${fullCls}"${pin}>${stageHtml(scenes)}${style}<div class="vnt-box"><span class="vnt-top"></span>\n\n`
       + body + '<span class="vnt-end"></span>\n\n</div></div>';
   }
 
@@ -358,6 +374,7 @@
     let s = ` · 전체화면 ${t ? `${Math.round(t.width)}×${Math.round(t.height)}` : '칸 못 잼'} · 다시 고정 ${fs.repins}`;
     if (fs.comp.x || fs.comp.y) s += ` · 갇힘 보정 ${Math.round(fs.comp.x)},${Math.round(fs.comp.y)}`;
     if (!fs.inputFound) s += ' · 입력창 못 찾음';
+    if (fs.stripFound) s += ' · 조작줄 비킴';
     return s;
   }
 
@@ -366,28 +383,35 @@
     if (!frame) return;
     const area = await frame.querySelector(BOX_SEL); // 마커가 사는 곳 = 대사창
     if (!area) return;
-    const [ar, marks, layers, dbg, end] = await Promise.all([
+    const [ar, marks, layers, dbg, end, topRuler] = await Promise.all([
       area.getBoundingClientRect(),
       area.querySelectorAll(MARK_SEL).then(list),
       stage.querySelectorAll(LAYER_SEL).then(list),
       stage.querySelector(DEBUG_SEL),
       area.querySelector(END_SEL),
+      area.querySelector(TOP_SEL),
     ]);
-    const [mRects, mCls, lCls, er] = await Promise.all([
+    const [mRects, mCls, lCls, er, tr] = await Promise.all([
       Promise.all(marks.map((m) => m.getBoundingClientRect())),
       Promise.all(marks.map((m) => m.getClassName())),
       Promise.all(layers.map((l) => l.getClassName())),
       end ? end.getBoundingClientRect() : null,
+      topRuler ? topRuler.getBoundingClientRect() : null,
     ]);
     const contentBottom = er ? er.bottom : ar.bottom;
     const line = judgeLine(ar.top, ar.bottom, contentBottom);
     const tail = `대사창 ${contentBottom > ar.bottom + 2 ? '↓ 더 있음' : '끝'}`;
-    const scene = pickScene(mCls, mRects, line);
+    // 맨 위 예외(0.10): 내린 거리 = 대사창 위 − 맨 위 자(플러그인은 scrollTop을 못 읽는다). CSS가 0→TOP_HOLD에 걸쳐 넘기니 JS는 그 가운데서 넘긴다
+    const scrolled = tr ? Math.max(0, Math.round(ar.top - tr.top)) : Infinity;
+    const judged = pickScene(mCls, mRects, line);
+    const first = mCls.length ? sceneOf(mCls[0]) : 0;
+    const held = TOP_HOLD > 0 && scrolled < TOP_HOLD / 2 && judged !== first;
+    const scene = held ? first : judged;
     // css 모드면 층은 CSS가 바꾼다 — 여기서 투명도를 건드리면 CSS 실기가 안 된다(진단 줄의 장면 번호는 판정선 비교용으로만)
     if (SWITCH === 'js') await Promise.all(layers.map((l, i) => l.setStyle('opacity', layerOf(lCls[i]) === scene ? '1' : '0')));
     if (dbg) {
       const sw = SWITCH === 'css' ? `전환 CSS(플러그인 쪽 지원 ${CSS_HERE}) · 판정선 장면` : '전환 JS · 장면';
-      await dbg.setTextContent(`${mode} · ${LAYOUT_NAME[LAYOUT]} · 마커 ${marks.length} · ${sw} ${scene + 1}/${layers.length} · ${tail}`
+      await dbg.setTextContent(`${mode} · ${LAYOUT_NAME[LAYOUT]} · 마커 ${marks.length} · ${sw} ${scene + 1}/${layers.length}${held ? ` (맨 위 예외 — 판정선은 ${judged + 1})` : ''} · ${tail}`
         + fsText() + (clickOk ? '' : ' · 클릭 못 받음') + (chatFound ? '' : ' · 채팅 상자 못 찾음'));
     }
   }
@@ -422,6 +446,13 @@
       if (ir && ir.height > 0 && ir.top > c.top + 80 && ir.top < c.bottom) bottom = ir.top;
       else if (ir && ir.height === 0) inputBox = null; // 다시 그려졌으면 다음 순찰에 다시 찾는다
     }
+    // 0.10: 입력창 위 플러그인 패널(setChatPanel — 심코어 조작줄이 여기 산다: 다음 행동 칩 · 준비된 행동 · 갈림길)도 비켜 준다.
+    // 리스바드 1.1.4: 채팅 상자의 자식이 입력창 칸 → 패널 묶음(sticky 아님) → 메시지 순서라 패널은 입력창 바로 위에 있다(채팅이 맨 아래일 때)
+    fs.stripFound = false;
+    let panels = [];
+    try { panels = await chatEl.querySelectorAll('[data-plugin-chat-panel]').then(list); } catch { panels = []; }
+    const prs = await Promise.all(panels.map(async (p) => { try { return await p.getBoundingClientRect(); } catch { return null; } }));
+    for (const r of prs) if (r && r.height > 0 && r.top > c.top + 80 && r.top < bottom) { bottom = r.top; fs.stripFound = true; }
     return { left: c.left, top: c.top, width: c.width, height: Math.max(120, bottom - c.top) };
   }
 
@@ -549,6 +580,13 @@
   if (!doc) {
     console.log(TAG, '메인 화면 권한이 없다 — 리수 설정 → 플러그인 → 이 플러그인 줄의 방패 아이콘으로 권한을 초기화한 뒤 다시');
     return;
+  }
+  // 0.10: 가짜 조작줄 — 심코어 조작줄(setChatPanel)과 같은 자리(입력창 바로 위)에 뜬다. 전체화면 아래 끝이 이 줄 위에서 멈추는지 본다
+  if (STRIP) {
+    try {
+      await Risuai.setChatPanel('<div style="font-size:12px;opacity:.85">🧪 VN 시험 0.10 · 가짜 조작줄 — 전체화면 아래 끝이 이 줄 위에서 멈춰야 한다 (플러그인 설정 strip=off로 끈다)</div>', { id: 'vnt-strip' });
+      try { await Risuai.onUnload(() => Risuai.setChatPanel(null, { id: 'vnt-strip' })); } catch { /* onUnload가 없는 리수 */ }
+    } catch (e) { console.log(TAG, '가짜 조작줄을 못 띄움', e && e.message); }
   }
   try {
     // 캡처로 문서에 건다 — scroll은 버블하지 않지만 캡처 단계는 문서를 지난다. 채팅이든 대사창 상자든 받는다

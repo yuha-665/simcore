@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.27.1
-//@display-name SimCore (시뮬 엔진) v1.27.1 🔀 새 채팅의 판은 따로 · 빈 판에서 새 프로필
+//@version 1.27.2
+//@display-name SimCore (시뮬 엔진) v1.27.2 🎨 번호 붙은 그림은 번호 없이 — 고르는 건 리수
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -13,28 +13,16 @@
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
 //
-// ── v1.27.1 ───────────────────────────────────────────────
-// 🔀 프로필 — 새 채팅의 판은 따로 고르고, 빈 판에서 새 프로필을 만든다 (커뮤니티 댓글 2026-11-29 "새 채팅을 파도 이전 프로필이 따라온다 ·
-//   다른 캐릭터로 새로 할 때 기존 것이 남지 않게" → 유저 "가로 가자": 저장 위치(스키마 = 캐릭터 로어북, 세이브 = 채팅별 플러그인 저장소)는 그대로, 고르는 규칙만).
-// - 판 바꾸기는 이 채팅만 — 전엔 바꿀 때마다 "새 채팅의 판"으로도 저장돼 새 채팅이 마지막으로 고른 판으로 섰다. 현황 [새 시작]의 판 고르기에
-//   🆕 새 채팅은 줄을 따로 두고 거기서만 저장한다(지금 채팅은 안 건드린다). 이미 저장된 새 채팅의 판은 그대로 둔다.
-// - 로드 규칙: 새 채팅의 판은 제 판을 적어 둔 적 없는 채팅만 따른다(스냅샷·시작 전 슬롯의 sim_profile, 스냅샷이 없으면 채팅 변수 미러).
-//   전엔 시작 전이면 늘 새 채팅의 판이 이겼다 — 둘을 떼자 시작 전 채팅에서 고른 판이 다시 열 때 되돌아가서(테스트로 잡음) 같이 고쳤다.
-//   처음 여는 채팅은 로드에서 판 이름을 미러에 적는다(기본 판이어도) — 그 이름이 그 채팅의 판으로 굳는다.
-// - ⬚ 빈 판으로 새 프로필([편집 작업공간 → 🔀 프로필]) — 기본 판의 변수·기능을 하나도 안 물려받은 판을 먼저 저장하고(아직 빈 판 — 고르면
-//   기본 판으로 돌고 알림) 편집기가 그 판을 붙잡는다. 변수나 기능을 하나 넣고 [캐릭터에 적용]하면 쓸 수 있다. 목록·칩은 ⚠ 대신 "빈 판"으로 보인다.
-// - 빈 작업본에 [적용]을 누르면 "작업본을 먼저 만들어 주세요"가 뜬다 — 옛 검증 문구와 대고 있어 "확인할 항목 1개"로 떴다.
-// - 최종 검토로 고친 것: 판 이름 없는 시작 전 슬롯(프로필이 생기기 전에 패널을 만진 채팅)은 처음 열 때 고른 판을 슬롯에 적어 굳힌다 — 안 그러면 새 채팅의 판을
-//   바꿀 때마다 그 채팅이 따라 뒤집혀 시작 전 값을 잃었다 · 로드의 미러는 새 시작 프리셋을 얹은 뒤에(첫 턴 로어북 CBS가 프리셋 전 값을 읽었다) ·
-//   빈 판·못 얹는 판은 🆕 새 채팅은 줄에서 꺼짐(새 채팅이 못 쓰는 판에 굳지 않게, 이 채팅 줄에선 고를 수 있다) · [⬚ 빈 판으로]·[편집기에 열기]는
-//   설치본과 다른 작업본이면 두 번 누르기(전엔 손댄 것만 봐서 [백업 복원]처럼 불러온 채 적용 안 한 작업본이 말없이 버려졌다).
-// - 채팅을 옮긴 직후 상태창이 앞 채팅 것으로 그려지던 것 (실기 2026-11-29 — 1번 채팅에 갔다 2번으로 돌아오자 2번 본문 아래 1번 채팅의 기본 판·체력 100.
-//   v1.27.1 전부터 모든 봇에 있던 것). 리수는 채팅을 옮기면 바로 그리는데 전환 감지는 1.5초 폴링이라 그사이 display 훅이 앞 채팅의 세션으로
-//   그렸고, 리수는 다시 그릴 때까지 그 화면을 둔다. 리수는 display 훅을 기다려 준다(리수바드 소스 `await e(t)`) — 이제 마커를 그리기 전에
-//   위치를 한 번 보고 바뀌었으면 그 채팅부터 읽는다(syncToView, 턴 중엔 안 함). 지난 창도 캐시에 없으면 그 시점 스냅샷을 기다려 그린다
-//   (전엔 "훅이 동기"라 믿고 지금 값으로 임시로 그렸다). 새 눈 검토로 고친 것: 폴링이 '본 자리'가 아니라 세션을 '세운 자리'와 댄다(포켓리스가
-//   본문 적재 전 사본을 주면 자리만 적히고 앞 세션이 남았다) · 읽는 중인 로드는 위치를 받은 뒤에 기다린다 · 세션까지만 기다린다(로드 꼬리의
-//   클릭 조작 권한 확인창까지 기다리면 확인창이 떠 있는 동안 메시지 그리기가 통째로 멈췄다) · 읽기가 멈춰도 3초 뒤엔 그린다.
+// ── v1.27.2 ───────────────────────────────────────────────
+// 🎨 번호 붙은 그림은 번호 없이 — 고르는 건 리수 (유저 2026-12-21: "에셋이 화남1·2·3, 기쁨1·2처럼 있으면 감정별 개수가 달라도 랜덤으로" ·
+//   리수는 같은 이름 에셋이면 그중 하나를 고른다는데 PC엔 같은 이름 파일을 못 둬서 번호를 붙이고, 그걸 리수에서 하나하나 지우는 건 비효율).
+// - 리수(리수바드 1.1.4 소스 실측)는 정확히 같은 이름이 없으면 비슷한 이름을 찾는데, 똑같이 가까운 이름을 전부 모아 '캐릭터 + 메시지 위치'로
+//   고정된 난수로 하나를 고른다 — 'azki.nude.happy'로 부르면 .1·.2·.3이 다 후보다(리수 함수를 번들에서 꺼내 돌려 확인). 번호를 안 지워도 된다.
+// - 심코어는 고르지 않고 그 이름을 "있다"고만 친다: 실존 대조 Set에 번호 뗀 이름을 더한다(코어 assets.assetNameSet — 런타임과 편집기
+//   커버리지가 같은 함수, 전엔 둘이 확장자 규약을 따로 들고 있었다). 전엔 번호 붙은 그림만 있는 카드에서 대조가 이름을 못 찾아 이미지가 통째로 빠졌다.
+// - 편집기: 🔍 자동 감지가 끝 번호를 칸으로 만들지 않는다(AI가 없는 번호를 부르던 자리) · 에셋 목록 아래 번호 무리 요약(이름 몇 개에 몇 장) ·
+//   조용히 안 나오는 그림 ⚠ 두 가지 — 자릿수가 섞인 번호(1~9 옆의 10은 리수가 안 고른다, 01·02로 맞추면 99장까지) · 번호 없는 같은 이름(그게 먼저 잡힌다).
+// - 기능 지도 에셋 팩 줄에 번호 규약 한 줄(편집기 어시스턴트용). 옛 리수(포켓리스 1.8.1)는 비슷한 이름 중 첫 장만 고른다 — 무작위 여부는 리수 판 몫.
 
 
 const SimCore = (() => {
@@ -4094,6 +4082,79 @@ function renderTag(pack, name, choice) {
   });
 }
 
+// ── 실존 대조 Set · 번호 변형 (v1.27.2) ───────────────────────
+// 같은 감정 그림 여러 장 — PC에선 같은 이름 파일을 못 두니 'azki.nude.determined.1/.2/.3'처럼 번호를 붙여 올린다.
+// 리수(리수바드 1.1.4 소스 실측, docs/design-에셋-슬롯.md "번호 변형")는 정확히 같은 이름이 없으면 비슷한 이름을 찾는다:
+// 확장자와 구분자(공백~'.' · '_')를 지운 뒤 글자 차이를 세고(에셋 최대 차이, 기본 4), **똑같이 가까운 이름을 전부 모아**
+// '캐릭터 + 메시지 위치'로 고정된 난수로 하나를 고른다. 그래서 번호 없는 이름으로 부르면 그 번호들이 다 후보다.
+// 심코어는 고르지 않는다 — 그 이름이 "있다"고만 쳐서 실존 대조·폴백 사다리에서 떨어뜨리지 않는다.
+// 알려진 이미지 확장자만 뗀다 — 일반 꼬리 규칙(\.[a-z0-9]+$)은 'Nakano_Miku.default'를 깎는다 (v0.83.2 실사고).
+const IMG_EXT_RE = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
+// 번호 = 이름 끝 1~3자리 숫자. 구분자(. _ - 공백)가 있으면 앞이 숫자로 끝나도 되고(outfit2-1 → outfit2),
+// 붙여 쓰면 앞이 글자로 끝나야 한다(happy3 → happy). 네 자리 이상(img_2024)·숫자뿐인 이름은 번호가 아니다.
+const VARIANT_SEP_RE = /^(.*[^._\- ])[._\- ](\d{1,3})$/;
+const VARIANT_TIGHT_RE = /^(.*[^._\-\s\d])(\d{1,3})$/;
+
+function stripImgExt(name) {
+  return String(name ?? '').replace(IMG_EXT_RE, '');
+}
+
+/** 이름 끝 번호를 뗀다 — { base: 부를 이름, num: 번호 글자 } 또는 null (확장자는 먼저 뗀다) */
+function variantOf(name) {
+  const n = stripImgExt(name);
+  const m = VARIANT_SEP_RE.exec(n) || VARIANT_TIGHT_RE.exec(n);
+  return m ? { base: m[1], num: m[2] } : null;
+}
+
+/**
+ * 실존 대조 Set — 원래 이름 + 확장자 뗀 꼴(v1.4.1, 리수 버전마다 이름에 확장자가 붙기도 한다) + 번호 뗀 이름(v1.27.2).
+ * 런타임(어댑터 getAssetNameSet)과 편집기 커버리지가 같이 쓴다 — 둘이 다르게 세면 커버리지 표시가 거짓말이 된다.
+ * 이름이 하나도 없으면 null (대조 생략 — 정조합 신뢰, 예전 규약 그대로).
+ */
+function assetNameSet(names) {
+  const set = new Set();
+  for (const raw of names || []) {
+    if (raw == null) continue;
+    const n = String(raw);
+    set.add(n);
+    const b = stripImgExt(n);
+    if (b && b !== n) set.add(b);
+    const v = variantOf(b);
+    if (v) set.add(v.base);
+  }
+  return set.size ? set : null;
+}
+
+/**
+ * 번호 무리 — 편집기 진단용. [{ base, picks, wider, shadowed }] (처음 나온 순서)
+ * picks    = 리수가 고르는 후보: 번호 자릿수가 가장 짧은 것들 (리수는 글자 차이가 가장 적은 이름만 모은다 —
+ *            1~9 옆의 10은 한 글자 더 멀어서 빠진다. 01~12처럼 자릿수를 맞추면 전부 후보)
+ * wider    = 자릿수가 더 길어 안 나오는 것
+ * shadowed = 번호 없는 같은 이름이 있다 — 그게 정확히 맞아 먼저 잡히므로 번호 붙은 그림은 안 나온다
+ */
+function variantGroups(names) {
+  const plain = new Set();
+  const groups = new Map();
+  for (const raw of names || []) {
+    if (raw == null || raw === '') continue;
+    const n = stripImgExt(raw);
+    const v = variantOf(n);
+    if (!v) { plain.add(n); continue; }
+    if (!groups.has(v.base)) groups.set(v.base, []);
+    groups.get(v.base).push({ name: n, width: v.num.length });
+  }
+  return [...groups.entries()].map(([base, all]) => {
+    const min = Math.min(...all.map((x) => x.width));
+    const names = (keep) => [...new Set(all.filter(keep).map((x) => x.name))];
+    return {
+      base,
+      picks: names((x) => x.width === min),
+      wider: names((x) => x.width > min),
+      shadowed: plain.has(base),
+    };
+  });
+}
+
 /**
  * 실존 대조 + 폴백 사다리 (팩 단위) — 슬롯 방식의 유일한 약점(비어 있는 칸 조합)을 흡수한다.
  * 인물별 이미지 개수·감정 목록이 달라도 팩은 합집합 한 번만 선언하면 되는 이유.
@@ -4446,6 +4507,7 @@ function mergeModulePacks(schema, manifests, validateFn, cap = 8) {
 module.exports = {
   packOpen, openPacks, packChars, whoSlot, routePack, routePacks,
   composeName, renderTag, resolveInPack, resolveImage, findAnchor, placeImages,
+  IMG_EXT_RE, stripImgExt, variantOf, assetNameSet, variantGroups,
   mainInjectionText, auxImageSpec,
   MANIFEST_COMMENT, isManifestComment, parseManifest, mergeModulePacks,
 };
@@ -17074,7 +17136,8 @@ const engine = require('./engine');
 const { TEMPLATES } = require('./templates');
 const { diagnose, compareDiagnoses } = require('./diagnose');
 const patchMod = require('./patch');
-const { composeName, renderTag, resolveInPack, auxImageSpec, mainInjectionText } = require('./assets');
+const { composeName, renderTag, resolveInPack, auxImageSpec, mainInjectionText,
+  stripImgExt, variantOf, assetNameSet, variantGroups } = require('./assets');
 const { timeConfig, exposedValues, EXPOSABLE, EXPOSED_LABELS, SKIP_DAY, SKIP_MIN } = require('./time');
 const { INTENSITIES } = require('./scenario');
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 종류·존재 알림 상수
@@ -21623,7 +21686,8 @@ const FEATURE_MAP = [
     what: '후보에서 N개를 중복 없이 뽑아 목록에 (풀은 탭에서, 효과 `sample`은 패치로 됨)',
     on: (s) => fmN(s.pools) > 0 },
   { id: 'assets', name: '에셋 팩', keys: ['assets'], where: '[에셋 관리자]',
-    what: '상황에 맞는 캐릭터 이미지를 서사에 싣기', on: (s) => fmN(s.assets?.packs) > 0 },
+    what: '상황에 맞는 캐릭터 이미지를 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2)로 올리고, 번호 없이 부르면 리수가 그중 무작위',
+    on: (s) => fmN(s.assets?.packs) > 0 },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
     what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
   { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
@@ -24182,14 +24246,22 @@ function changeVarType(v, newType) {
 // ── 에셋 팩: 실물 이름에서 슬롯 구조 감지 (🎨 층) ────────────
 // "Hiromi_angry_apron" 무리에서 구분자·칸 수·칸별 어휘를 읽어 팩 초안을 만든다.
 // 감지는 초안일 뿐 — format(출력 방언)은 봇의 표시 정규식에 맞게 사람이 확정한다.
+// 확장자 떼기·번호 떼기는 코어 assets(stripImgExt·variantOf) — 런타임 실존 대조와 같은 규약이다.
 // 알려진 이미지 확장자만 뗀다 — 일반 꼬리 규칙(\.[a-z0-9]+$)은 'Nakano_Miku.default'의
 // .default까지 확장자로 착각해 진짜 이름을 깎는다 (v0.83.2 실사고. party matchAssetName과 같은 목록)
-const IMG_EXT_RE = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
 
 function detectSlotsFromNames(names) {
   // 확장자는 떼고 본다 (v1.4.1) — 리수 버전따라 이름에 .webp가 붙어 와서 감지 어휘를
   // 오염시키고("Smile.webp") '.'가 구분자로 오인되던 실사고 (유저 제보: "이상하게 짤림")
-  const clean = [...new Set((names || []).map((n) => String(n).trim().replace(IMG_EXT_RE, '')).filter(Boolean))];
+  // 끝 번호도 뗀다 (v1.27.2) — 'azki.nude.determined.2'의 2는 칸이 아니라 같은 감정 그림의 몇 번째 장이다.
+  // 칸으로 두면 AI가 번호까지 골라 없는 번호를 부른다. 번호 없는 이름으로 부르면 리수가 그 번호들 중에서 고른다.
+  let numbered = 0;
+  const clean = [...new Set((names || []).map((n) => {
+    const s = stripImgExt(String(n).trim());
+    const v = s ? variantOf(s) : null;
+    if (v) { numbered++; return v.base; }
+    return s;
+  }).filter(Boolean))];
   if (clean.length < 2) return null;
   let sep = null, sepRows = [];
   for (const s of ['_', '-', '.', ' ']) {
@@ -24206,7 +24278,7 @@ function detectSlotsFromNames(names) {
     const values = [...new Set(rows.map((r) => r[c]).filter((v) => v != null))];
     cols.push({ values, optional: c >= minCols });
   }
-  return { sep, cols, covered: rows.length, total: clean.length };
+  return { sep, cols, covered: rows.length, total: clean.length, numbered };
 }
 
 // 감지 결과 → 팩 초안. 칸 이름은 관례 추정(0=인물, 1=감정)이고 사람이 고친다.
@@ -34390,6 +34462,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const A = ensureAssets();
       A.packs.push(packDraftFromDetect(det, 'pack' + (A.packs.length + 1)));
       assetNote = `구분자 '${det.sep}' 기준 ${det.covered}/${det.total}개 이름에서 칸 ${det.cols.length}개 감지 — ` +
+        (det.numbered ? `번호 붙은 그림 ${det.numbered}장은 번호를 떼고 묶었어요(같은 이름끼리 리수가 메시지마다 하나를 골라요). ` : '') +
         '출력 태그(format)는 봇의 표시 규약에 맞게 꼭 손볼 것.';
       rerender();
     } }, '에셋에서 자동 감지'));
@@ -34404,6 +34477,29 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
     if (assetNames) controls.appendChild(h('div', { class: 'sce-assets-count' },
       `실제 에셋 ${assetNames.length}개를 읽었어요. 각 팩 아래에서 조합 커버리지를 확인할 수 있습니다.`));
+    // 번호 무리 (v1.27.2) — 같은 감정 그림 여러 장(azki.nude.happy.1/.2). 고르는 건 리수다 — 여기선 이름마다 후보가 몇 장인지와
+    // 리수가 끝내 안 고르는 그림(자릿수가 섞인 번호 · 번호 없는 같은 이름에 가려진 번호)만 알린다. 둘 다 에러 없이 조용히 안 나온다.
+    if (assetNames) {
+      const vg = variantGroups(assetNames);
+      if (vg.length) {
+        const picks = vg.map((g) => g.picks.length);
+        const all = vg.reduce((n, g) => n + g.picks.length + g.wider.length, 0);
+        const lo = Math.min(...picks), hi = Math.max(...picks);
+        const few = (arr) => arr.slice(0, 6).join(', ') + (arr.length > 6 ? ' …' : '');
+        controls.appendChild(h('div', { class: 'sce-assets-count' },
+          `번호 붙은 그림 ${all}장을 이름 ${vg.length}개로 묶었어요 (이름 하나에 ${lo === hi ? lo : `${lo}~${hi}`}장). `
+          + '팩은 번호 없는 이름으로 부르고, 그중 한 장은 리수가 메시지마다 골라요 — 리수 판에 따라 늘 첫 장만 나오기도 해요(포켓리스 1.8.1).'));
+        const wider = vg.flatMap((g) => g.wider);
+        // 경고는 "번호 없이 부를 때"로 한정한다 — 번호 붙은 이름을 팩이 직접 부르는 봇(x와 x_2를 따로 쓰는)에선 그 그림도 나온다
+        if (wider.length) controls.appendChild(h('div', { class: 'sce-assets-note' },
+          `⚠ 번호 없이 부르면 안 나오는 번호 ${wider.length}장 — 번호 자릿수가 섞이면 리수는 짧은 쪽만 골라요: ${few(wider)}. `
+          + '한 이름에 10장 넘게 쓰려면 01, 02처럼 자릿수를 맞추세요.'));
+        const shadowed = vg.filter((g) => g.shadowed).map((g) => g.base);
+        if (shadowed.length) controls.appendChild(h('div', { class: 'sce-assets-note' },
+          `⚠ 번호 없는 같은 이름이 있어, 번호 없이 부르면 번호 붙은 그림은 안 나와요: ${few(shadowed)} — `
+          + '무작위로 쓰려면 번호 없는 쪽을 지우거나 번호를 붙이세요.'));
+      }
+    }
 
     // ── 모듈 팩 매니페스트 (v0.94) — 에셋 애드온을 모듈로 배포하는 통로 ──
     // 이미지는 모듈에 실리는데 팩 정의(지침)는 스키마에만 살던 구멍의 처방.
@@ -34482,12 +34578,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
 
     const packs = (a && a.packs) || [];
-    // 커버리지 대조도 확장자 관대화 (v1.4.1) — 팩 조합명엔 확장자가 없으니 뗀 꼴도 넣는다
-    // (v0.83.1 독트린: 대조는 양쪽에서 떼고 본다. 런타임 getAssetNameSet과 같은 규약)
-    const nameSet = assetNames ? new Set(assetNames.flatMap((n) => {
-      const b = String(n).replace(IMG_EXT_RE, '');
-      return b && b !== n ? [n, b] : [n];
-    })) : null;
+    // 커버리지 대조 Set = 런타임 getAssetNameSet과 **같은 함수**(코어 assetNameSet, v1.27.2) — 확장자 뗀 꼴(v1.4.1)과
+    // 번호 뗀 이름까지. 둘이 다르게 세면 "실존"이라 표시한 조합이 실제로는 빠지는 거짓말 표시가 된다.
+    const nameSet = assetNameSet(assetNames);
     const assetValidation = validateSchema(schema);
     const assetField = (label, control) => h('label', { class: 'sce-asset-field' },
       h('span', {}, label), control);
@@ -40134,6 +40227,29 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
 });
 
+
+// ── v1.27.1 ───────────────────────────────────────────────
+// 🔀 프로필 — 새 채팅의 판은 따로 고르고, 빈 판에서 새 프로필을 만든다 (커뮤니티 댓글 2026-11-29 "새 채팅을 파도 이전 프로필이 따라온다 ·
+//   다른 캐릭터로 새로 할 때 기존 것이 남지 않게" → 유저 "가로 가자": 저장 위치(스키마 = 캐릭터 로어북, 세이브 = 채팅별 플러그인 저장소)는 그대로, 고르는 규칙만).
+// - 판 바꾸기는 이 채팅만 — 전엔 바꿀 때마다 "새 채팅의 판"으로도 저장돼 새 채팅이 마지막으로 고른 판으로 섰다. 현황 [새 시작]의 판 고르기에
+//   🆕 새 채팅은 줄을 따로 두고 거기서만 저장한다(지금 채팅은 안 건드린다). 이미 저장된 새 채팅의 판은 그대로 둔다.
+// - 로드 규칙: 새 채팅의 판은 제 판을 적어 둔 적 없는 채팅만 따른다(스냅샷·시작 전 슬롯의 sim_profile, 스냅샷이 없으면 채팅 변수 미러).
+//   전엔 시작 전이면 늘 새 채팅의 판이 이겼다 — 둘을 떼자 시작 전 채팅에서 고른 판이 다시 열 때 되돌아가서(테스트로 잡음) 같이 고쳤다.
+//   처음 여는 채팅은 로드에서 판 이름을 미러에 적는다(기본 판이어도) — 그 이름이 그 채팅의 판으로 굳는다.
+// - ⬚ 빈 판으로 새 프로필([편집 작업공간 → 🔀 프로필]) — 기본 판의 변수·기능을 하나도 안 물려받은 판을 먼저 저장하고(아직 빈 판 — 고르면
+//   기본 판으로 돌고 알림) 편집기가 그 판을 붙잡는다. 변수나 기능을 하나 넣고 [캐릭터에 적용]하면 쓸 수 있다. 목록·칩은 ⚠ 대신 "빈 판"으로 보인다.
+// - 빈 작업본에 [적용]을 누르면 "작업본을 먼저 만들어 주세요"가 뜬다 — 옛 검증 문구와 대고 있어 "확인할 항목 1개"로 떴다.
+// - 최종 검토로 고친 것: 판 이름 없는 시작 전 슬롯(프로필이 생기기 전에 패널을 만진 채팅)은 처음 열 때 고른 판을 슬롯에 적어 굳힌다 — 안 그러면 새 채팅의 판을
+//   바꿀 때마다 그 채팅이 따라 뒤집혀 시작 전 값을 잃었다 · 로드의 미러는 새 시작 프리셋을 얹은 뒤에(첫 턴 로어북 CBS가 프리셋 전 값을 읽었다) ·
+//   빈 판·못 얹는 판은 🆕 새 채팅은 줄에서 꺼짐(새 채팅이 못 쓰는 판에 굳지 않게, 이 채팅 줄에선 고를 수 있다) · [⬚ 빈 판으로]·[편집기에 열기]는
+//   설치본과 다른 작업본이면 두 번 누르기(전엔 손댄 것만 봐서 [백업 복원]처럼 불러온 채 적용 안 한 작업본이 말없이 버려졌다).
+// - 채팅을 옮긴 직후 상태창이 앞 채팅 것으로 그려지던 것 (실기 2026-11-29 — 1번 채팅에 갔다 2번으로 돌아오자 2번 본문 아래 1번 채팅의 기본 판·체력 100.
+//   v1.27.1 전부터 모든 봇에 있던 것). 리수는 채팅을 옮기면 바로 그리는데 전환 감지는 1.5초 폴링이라 그사이 display 훅이 앞 채팅의 세션으로
+//   그렸고, 리수는 다시 그릴 때까지 그 화면을 둔다. 리수는 display 훅을 기다려 준다(리수바드 소스 `await e(t)`) — 이제 마커를 그리기 전에
+//   위치를 한 번 보고 바뀌었으면 그 채팅부터 읽는다(syncToView, 턴 중엔 안 함). 지난 창도 캐시에 없으면 그 시점 스냅샷을 기다려 그린다
+//   (전엔 "훅이 동기"라 믿고 지금 값으로 임시로 그렸다). 새 눈 검토로 고친 것: 폴링이 '본 자리'가 아니라 세션을 '세운 자리'와 댄다(포켓리스가
+//   본문 적재 전 사본을 주면 자리만 적히고 앞 세션이 남았다) · 읽는 중인 로드는 위치를 받은 뒤에 기다린다 · 세션까지만 기다린다(로드 꼬리의
+//   클릭 조작 권한 확인창까지 기다리면 확인창이 떠 있는 동안 메시지 그리기가 통째로 멈췄다) · 읽기가 멈춰도 3초 뒤엔 그린다.
 
 // ── v1.27.0 ───────────────────────────────────────────────
 // 🪪 동적 시트 — 마크한 시트에 채팅마다 '지금 달라진 점' 칸 (유저 제안 2026-11-27 · 설계 docs/design-동적-시트.md · 계획 docs/plans/2026-11-27-동적-시트.md).
@@ -46489,21 +46605,15 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   /** 대조용 Set — 출처 무관 합집합. 하나도 없으면 null(대조 생략, 정조합 신뢰). 권한 요청 없음. */
   async function getAssetNameSet() {
     const { sources } = await getAssetSources(false);
-    const set = new Set();
-    // 확장자 관대화 (v1.4.1) — 리수 버전마다 에셋 이름에 확장자가 붙기도 한다 (v0.83.1 독트린:
-    // 대조는 양쪽에서 떼고 본다). 팩 조합명엔 확장자가 없으니 뗀 꼴도 Set에 넣는다 —
-    // 안 넣으면 .webp 붙은 카드에서 실존 대조가 전부 실패해 이미지가 조용히 생략된다.
-    // 알려진 이미지 확장자만 (일반 꼬리 규칙은 .default까지 깎는다 — v0.83.2 실사고).
-    const add = (n) => {
-      set.add(n);
-      const b = String(n).replace(/\.(png|jpe?g|gif|webp|avif|bmp)$/i, '');
-      if (b && b !== n) set.add(b);
-    };
-    for (const s of sources) for (const n of s.names) add(n);
+    // 규약은 코어 assets.assetNameSet 하나 — 편집기 커버리지와 같은 함수다 (v1.27.2, 전엔 둘이 따로 들고 있었다):
+    // 확장자 관대화 (v1.4.1) — 리수 버전마다 에셋 이름에 확장자가 붙기도 한다. 팩 조합명엔 확장자가 없으니 뗀 꼴도 넣는다 —
+    //   안 넣으면 .webp 붙은 카드에서 실존 대조가 전부 실패해 이미지가 조용히 생략된다 (알려진 이미지 확장자만 — .default 보호).
+    // 번호 변형 (v1.27.2) — 같은 감정 그림 여러 장은 번호를 붙여 올린다(azki.nude.happy.1/.2). 번호 없는 이름으로 부르면 리수가
+    //   그중 하나를 고르므로 그 이름도 "있다"로 친다 — 안 치면 번호 붙은 그림만 있는 카드에서 이미지가 통째로 빠진다.
     // 매니페스트 모듈의 이미지 이름 — module_assets가 꺼져 있어도 실존 대조에 넣는다
     // (매니페스트 팩의 이미지는 그 모듈에 산다. 팩만 받고 대조를 못 하면 전부 강등된다)
-    for (const n of modulePackState.moduleAssetNames) add(n);
-    return set.size ? set : null;
+    const names = [...sources.flatMap((s) => s.names), ...modulePackState.moduleAssetNames];
+    return assetsMod.assetNameSet(names);
   }
 
   // ── 모듈 팩 매니페스트 (v0.94) ────────────────────────────

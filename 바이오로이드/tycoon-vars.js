@@ -297,6 +297,80 @@ S.party = {
   ],
 };
 
+// ═══ 사건 · 난이도 (작업 4) ═══
+// 게이지 — 작중 시간으로 찬다(채팅 속도가 빈도를 정하지 않게). 하루 15면 평균 일주일에 한 번꼴, 터진 뒤 이틀은 안 찬다.
+// ⏩는 사건 날을 미리 보고 그 아침에서 선다. 통지 글엔 숫자를 쓰지 않는다 — 숫자는 효과가, 묘사는 모델이.
+const EVENTS = [
+  {
+    id: 'boiler_heat', weight: 3, when: 'fuel >= 3',
+    omen: '보일러실에서 가끔 쇳소리가 난다.',
+    notify: '보일러 압력계 바늘이 빨간 칸을 넘었다 — 밤새 연료를 평소보다 많이 먹었고, 배관이 한동안 덜 따뜻했다.',
+    effects: [{ set: 'fuel', expr: 'max(fuel - 3, 0)' }, { set: 'power', expr: 'max(power - 10, 0)' }],
+  },
+  {
+    id: 'blackout', weight: 2,
+    omen: '형광등이 평소보다 자주 깜빡인다.',
+    notify: '배전반 차단기가 내려가 있었다 — 탱크 순환 펌프가 한동안 멈춰 있었다.',
+    effects: [{ set: 'power', expr: 'max(power - 25, 0)' }],
+  },
+  {
+    id: 'storm', weight: 2, when: 'season != "겨울"',
+    omen: '서쪽 하늘이 낮게 깔리고 바람이 눅눅하다.',
+    notify: '밤새 폭우가 쏟아져 밭고랑이 패였다.',
+    effects: [{ set: 'field', expr: 'max(field - 15, 0)' }, { set: 'weather', expr: '"비"' }],
+  },
+  {
+    id: 'sunshine', weight: 2, when: 'season == "봄" or season == "여름"',
+    notify: '볕 좋은 날이 이어져 밭 작물이 쑥 자랐다.',
+    effects: [{ set: 'field', expr: 'min(field + 15, 100)' }],
+  },
+  {
+    id: 'tank_alert', weight: 2,
+    omen: '배양조 모니터의 그래프가 가끔 튄다.',
+    notify: '배양조 모니터에 이상 신호가 떴다 — 아즈키가 하루 종일 기운이 없었다.',
+    effects: [{ set: 'condition', expr: 'max(condition - 12, 0)' }],
+  },
+  {
+    id: 'merchant', weight: 2, when: 'liquor >= 2',
+    notify: '밀브룩 잡화점의 브램 머서가 들러, 술을 웃돈을 얹어 전부 사 갔다.',
+    effects: [{ set: 'credits', expr: 'credits + liquor * 60' }, { set: 'liquor', expr: '0' }],
+  },
+  {
+    id: 'coop_news', weight: 3,
+    notify: '섹터 7 협동조합 소식지가 우편함에 꽂혀 있었다 — 이번 주 시세와 마을 소식이 실렸다.',
+    effects: [],
+  },
+  {
+    id: 'azki_gift', weight: 1, when: 'intimacy >= 30',
+    notify: '아즈키가 밭 가장자리에서 꺾어 온 들꽃을 관리 사무실 책상에 놓아 두었다.',
+    effects: [{ set: 'intimacy', expr: 'min(intimacy + 3, 100)' }],
+  },
+];
+S.rules = {
+  randomEvents: {
+    gauge: { perDay: 'difficulty == "평화" ? 12 : (difficulty == "위험" ? 19 : 15)', jitter: 0.5, cooldown: 2 },
+    table: EVENTS,
+  },
+  events: [
+    {
+      id: 'foreclosure_warn', when: 'late >= 2', once: true, effects: [],
+      notify: '중앙신용청에서 압류 경고장이 날아왔다 — 연체가 이어지면 설비를 차압할 수 있다는 내용이다.',
+    },
+    {
+      id: 'debt_clear', when: 'debt <= 0', once: true, effects: [],
+      notify: '중앙신용청에서 완납 증명서가 왔다 — 정제소의 빚이 모두 청산됐다.',
+    },
+  ],
+};
+// 난이도 = 문턱을 민다(이율·하루 연료·사건 속도) — 사건을 켜고 끄지 않는다. 값만 쓸 수 있다(식 불가)
+S.setup = {
+  presets: [
+    { id: 'peace', label: '🌱 평화 — 이자 낮고 연료 덜 먹음', set: { difficulty: '평화', credits: 900 } },
+    { id: 'normal', label: '⚖️ 보통', set: {} },
+    { id: 'hard', label: '🔥 위험 — 이자 높고 연료 더 먹음', set: { difficulty: '위험', credits: 400 } },
+  ],
+};
+
 // ═══ 턴 도우미 (작업 2부터) ═══
 let turnNo = 0;
 /** 새 판 — 설정 턴을 건너뛴 시작 상태에 값을 얹는다 */
@@ -366,6 +440,8 @@ const pick = (schema, st, ks) => Object.fromEntries(ks.map((k) => [k, look(schem
 const sleepDays = (schema, st, n) => { let s = st; for (let i = 0; i < n; i++) s = turn(schema, s, { arm: ['sleep'] }).state; return s; };
 /** 기본 계획으로 🌙 여섯 번 굴린 첫 주 일요일 07:00 (작업 3이 쓴다) */
 const week1Sunday = (schema = quiet()) => sleepDays(schema, fresh(schema), 6);
+/** 첫 주 일요일 상태에 값을 얹는다 — 사건 시험용(사건 없는 사본으로 굴려 일요일에 닿은 뒤 진짜 스키마로 이어 간다) */
+const withSunday = (vars) => { const s = week1Sunday(); Object.assign(s.vars, vars); return s; };
 const WEEK_KEYS = ['milk', 'honey', 'liquor', 'water', 'fuel', 'feed', 'field', 'condition', 'satiety', 'power', 'qsum', 'qdays'];
 // 손으로 구한 값 (§6.4 효과 순서): 월 우유 11 · 화 꿀 5 · 수 우유 10 · 목 연료 6 · 금 밭 +25 · 토 휴식
 const WEEK1 = { milk: 21, honey: 5, liquor: 0, water: 11, fuel: 6, feed: 4, field: 25, condition: 53, satiety: 100, power: 100, qsum: 244, qdays: 4 };
@@ -484,6 +560,51 @@ console.log('━━ 🏭 공장 패널 · 통신판매 · 주간 마감 ━━')
     const need = [[ledger, '1주차'], [ledger, '소지금 600cr'], [ledger, '빚 30000cr'], [store, '연료 12kg'], [store, '탱크 15°C']];
     const miss = need.filter(([t, w]) => !t.includes(w)).map(([, w]) => w);
     return [miss.length === 0, miss.length ? '없음: ' + miss.join(', ') : '다 있음'];
+  });
+}
+
+console.log('━━ 사건 · 난이도 ━━');
+{
+  check('새 시작 프리셋 — 평화 120cr·1kg·900cr / 보통 195·2·600 / 위험 270·3·400', () => {
+    const want = { peace: { interest: 120, fuel_need: 1, credits: 900 }, normal: { interest: 195, fuel_need: 2, credits: 600 }, hard: { interest: 270, fuel_need: 3, credits: 400 } };
+    const got = Object.fromEntries(Object.keys(want).map((id) => {
+      const r = engine.applyPreset(S, fresh(S), id);
+      return [id, r.applied ? pick(S, r.state, ['interest', 'fuel_need', 'credits']) : '없음'];
+    }));
+    return [J(got) === J(want), J(got)];
+  });
+  check('위기 — 연료 3으로 월요일 ⏩ → 화 아침에서 crisis, 풀림 (검토 초점 3)', () => {
+    const r = turn(S, fresh(S, { fuel: 3 }), { ff: true });
+    return [J(r.state.meta.ffRan) === J({ days: 1, stop: 'crisis', from: '월', to: '화' }) && !r.state.meta.ff, J(r.state.meta.ffRan) + ` ff=${J(r.state.meta.ff)}`];
+  });
+  check('사건 날 — 게이지 95로 월요일 ⏩ → event로 선다', () => {
+    const r = turn(S, fresh(S, { re_gauge: 95 }), { ff: true });
+    return [r.state.meta.ffRan?.stop === 'event', J(r.state.meta.ffRan)];
+  });
+  const notified = (st, word) => J(st.meta.pendingNotifies || []).includes(word);
+  check('연체가 2가 되는 턴에 압류 경고 한 번 · 다음 턴엔 다시 안 옴', () => {
+    const s1 = turn(S, withSunday({ late: 1 }), { arm: ['sleep'] }).state;   // 일요일 미납 → 연체 2
+    const s2 = turn(S, s1, { arm: ['sleep'] }).state;
+    return [s1.vars.late === 2 && notified(s1, '압류') && !notified(s2, '압류'), J({ late: s1.vars.late, n1: s1.meta.pendingNotifies, n2: s2.meta.pendingNotifies })];
+  });
+  check('빚을 다 갚으면 청산 통지 한 번', () => {
+    const s1 = turn(S, withSunday({ debt: 400, credits: 600 }), { arm: ['pay_principal'] }).state;
+    return [s1.vars.debt === 0 && notified(s1, '완납'), J({ debt: s1.vars.debt, n: s1.meta.pendingNotifies })];
+  });
+  check('사건 여덟 — 하나씩 터뜨려도 통지가 오고 값이 범위 안', () => {
+    const table = S.rules?.randomEvents?.table || [];
+    const bad = [];
+    for (const ev of table) {
+      const one = JSON.parse(J(S));
+      one.rules.randomEvents.table = [ev];
+      const st = turn(one, fresh(one, { liquor: 5, intimacy: 40, re_gauge: 99 }), { arm: ['sleep'] }).state;
+      if (!notified(st, ev.notify.slice(0, 8))) bad.push(`${ev.id}:통지 없음`);
+      for (const v of one.vars) {
+        const x = st.vars[v.id];
+        if ((v.type === 'int' || v.type === 'float') && (!Number.isFinite(x) || x < v.min || x > v.max)) bad.push(`${ev.id}:${v.id}=${x}`);
+      }
+    }
+    return [table.length === 8 && bad.length === 0, bad.join(' ') || `${table.length}종`];
   });
 }
 

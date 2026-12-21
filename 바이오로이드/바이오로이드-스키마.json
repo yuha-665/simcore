@@ -931,5 +931,161 @@
         "template": "<div><b>🏪 통신판매</b> — 일요일에만 트럭이 온다 · 오늘 {weekday}</div><div>값(cr): 우유 9 · 꿀 22 · 술 50 · 식수 2 · 연료 12 — 등급 {grade} ×{gmul}</div><div>식수는 10L, 연료는 한 주 치({fuel_need * 7}kg)를 남기고 판다 · 소지금 {credits}cr · 이번 주 이자 {interest}cr ({paid_label})</div>"
       }
     ]
+  },
+  "rules": {
+    "randomEvents": {
+      "gauge": {
+        "perDay": "difficulty == \"평화\" ? 12 : (difficulty == \"위험\" ? 19 : 15)",
+        "jitter": 0.5,
+        "cooldown": 2
+      },
+      "table": [
+        {
+          "id": "boiler_heat",
+          "weight": 3,
+          "when": "fuel >= 3",
+          "omen": "보일러실에서 가끔 쇳소리가 난다.",
+          "notify": "보일러 압력계 바늘이 빨간 칸을 넘었다 — 밤새 연료를 평소보다 많이 먹었고, 배관이 한동안 덜 따뜻했다.",
+          "effects": [
+            {
+              "set": "fuel",
+              "expr": "max(fuel - 3, 0)"
+            },
+            {
+              "set": "power",
+              "expr": "max(power - 10, 0)"
+            }
+          ]
+        },
+        {
+          "id": "blackout",
+          "weight": 2,
+          "omen": "형광등이 평소보다 자주 깜빡인다.",
+          "notify": "배전반 차단기가 내려가 있었다 — 탱크 순환 펌프가 한동안 멈춰 있었다.",
+          "effects": [
+            {
+              "set": "power",
+              "expr": "max(power - 25, 0)"
+            }
+          ]
+        },
+        {
+          "id": "storm",
+          "weight": 2,
+          "when": "season != \"겨울\"",
+          "omen": "서쪽 하늘이 낮게 깔리고 바람이 눅눅하다.",
+          "notify": "밤새 폭우가 쏟아져 밭고랑이 패였다.",
+          "effects": [
+            {
+              "set": "field",
+              "expr": "max(field - 15, 0)"
+            },
+            {
+              "set": "weather",
+              "expr": "\"비\""
+            }
+          ]
+        },
+        {
+          "id": "sunshine",
+          "weight": 2,
+          "when": "season == \"봄\" or season == \"여름\"",
+          "notify": "볕 좋은 날이 이어져 밭 작물이 쑥 자랐다.",
+          "effects": [
+            {
+              "set": "field",
+              "expr": "min(field + 15, 100)"
+            }
+          ]
+        },
+        {
+          "id": "tank_alert",
+          "weight": 2,
+          "omen": "배양조 모니터의 그래프가 가끔 튄다.",
+          "notify": "배양조 모니터에 이상 신호가 떴다 — 아즈키가 하루 종일 기운이 없었다.",
+          "effects": [
+            {
+              "set": "condition",
+              "expr": "max(condition - 12, 0)"
+            }
+          ]
+        },
+        {
+          "id": "merchant",
+          "weight": 2,
+          "when": "liquor >= 2",
+          "notify": "밀브룩 잡화점의 브램 머서가 들러, 술을 웃돈을 얹어 전부 사 갔다.",
+          "effects": [
+            {
+              "set": "credits",
+              "expr": "credits + liquor * 60"
+            },
+            {
+              "set": "liquor",
+              "expr": "0"
+            }
+          ]
+        },
+        {
+          "id": "coop_news",
+          "weight": 3,
+          "notify": "섹터 7 협동조합 소식지가 우편함에 꽂혀 있었다 — 이번 주 시세와 마을 소식이 실렸다.",
+          "effects": []
+        },
+        {
+          "id": "azki_gift",
+          "weight": 1,
+          "when": "intimacy >= 30",
+          "notify": "아즈키가 밭 가장자리에서 꺾어 온 들꽃을 관리 사무실 책상에 놓아 두었다.",
+          "effects": [
+            {
+              "set": "intimacy",
+              "expr": "min(intimacy + 3, 100)"
+            }
+          ]
+        }
+      ]
+    },
+    "events": [
+      {
+        "id": "foreclosure_warn",
+        "when": "late >= 2",
+        "once": true,
+        "effects": [],
+        "notify": "중앙신용청에서 압류 경고장이 날아왔다 — 연체가 이어지면 설비를 차압할 수 있다는 내용이다."
+      },
+      {
+        "id": "debt_clear",
+        "when": "debt <= 0",
+        "once": true,
+        "effects": [],
+        "notify": "중앙신용청에서 완납 증명서가 왔다 — 정제소의 빚이 모두 청산됐다."
+      }
+    ]
+  },
+  "setup": {
+    "presets": [
+      {
+        "id": "peace",
+        "label": "🌱 평화 — 이자 낮고 연료 덜 먹음",
+        "set": {
+          "difficulty": "평화",
+          "credits": 900
+        }
+      },
+      {
+        "id": "normal",
+        "label": "⚖️ 보통",
+        "set": {}
+      },
+      {
+        "id": "hard",
+        "label": "🔥 위험 — 이자 높고 연료 더 먹음",
+        "set": {
+          "difficulty": "위험",
+          "credits": 400
+        }
+      }
+    ]
   }
 }

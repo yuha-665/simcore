@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.27.3
-//@display-name SimCore (시뮬 엔진) v1.27.3 🎨 CSS 질감은 카드 에셋 주소로 (base64 대신)
+//@version 1.28.0
+//@display-name SimCore (시뮬 엔진) v1.28.0 📅 주간 일정 · ⏩ 빨리 가기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -13,6 +13,18 @@
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
 //
+// ── v1.28.0 ───────────────────────────────────────────────
+// 📅 주간 일정 + ⏩ 빨리 가기 (유저 2026-12-21 — 바이오로이드 타이쿤 봇의 첫 기능: 프린세스 메이커처럼 한 주를 짜고, 채팅 반·게임 화면 반.
+//   설계 docs/design-바이오로이드-타이쿤.md §5 · 계획 docs/plans/2026-12-21-주간-일정.md).
+// - 스키마 schedule: { days: {요일: enum 변수}, settleDay, fastForward: { days, confirm, stopWhen, guide } } — 요일 칸은 그냥 enum 변수
+//   (편성표 슬롯과 같은 계약). 오늘 칸은 노출 이름 today_job — 하루 닫기 효과·지시문·상태창이 today_job == "우유"처럼 읽는다.
+// - 게임 패널 8호 [📅]: 요일마다 칩 · 지난 요일 잠금 · 오늘 표시. [⏩ 빨리 가기]는 설정 요일(보통 월~금)에만 — 누르면 패널 안 경고 상자
+//   ("이번 주를 건너뜁니다", 금지 #6). 걸어 두면 다음 입력 하나에 엔진이 정산날까지 남은 날을 하루씩 하루 닫기 액션으로 닫는다(전송 1.6).
+//   날마다 그날 칸으로 정산하고, 사건이 날 날(조건 이벤트가 새로 참 · 사건 게이지가 그날 찰 참)이면 그날 아침에서 서서 사건은 지금처럼
+//   채팅에 나오고 다음 입력에 이어 간다. stopWhen(연료 바닥 등)이면 서고 풀린다. 날 줄·머리·지침이 그 프롬프트에 실려 모델이 몰아 쓴다.
+// - 그 턴엔 보조의 날짜·시각 창구(skip_day·skip_min·day_passed·시각 보고)를 닫는다 — 몰아 쓴 서사의 "며칠 뒤"를 또 세지 않게. 되감기면 풀린다.
+// - 편집기 [달력] 탭 📅 주간 일정 카드(달력이 없어도) · 기능 지도는 매 턴 5KB 상한 때문에 달력 줄에 얹었다('달력·일정').
+
 // ── v1.27.3 ───────────────────────────────────────────────
 // 🎨 상태창 CSS에 {{raw::}} — 질감은 카드 에셋 주소로 (커뮤니티 제보 2026-12-21: 상태창마다 기본·템플릿 CSS가 다시 들어가는데 질감 그림을 넣으면
 //   CSS가 수십 KB라 쌓일수록 무겁다). 뿌리 하나가 우리 쪽이었다 — scopeCss가 `url({{raw::질감}})`의 {{를 블록으로 읽어 CSS를 망가뜨려서
@@ -3653,6 +3665,7 @@
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
   const questMod = SimCore.require('quest');       // 의뢰판 (v1.7.9)
   const mapMod = SimCore.require('map');           // 지도 (v1.23.0)
+  const scheduleMod = SimCore.require('schedule'); // 📅 주간 일정 (v1.28.0) — 게임 패널 8호
   const profileMod = SimCore.require('profile');   // 🔀 프로필 (v1.24.0) — 한 봇에 판 여러 벌, 채팅마다 하나
   const bundleMod = SimCore.require('bundle');     // 🧩 번들 조각 · 업데이트 병합 (v1.25.0)
   const choiceMod = SimCore.require('choice');     // 보조 갈림길 (v1.8.0) — 지연 경로 적용 (v1.14.6)
@@ -5194,6 +5207,7 @@
   let msgrView = { mode: 'list', roomId: null, kind: 'dm', picked: [], gname: '' };
   let questView = { tab: 'offers' };                // 의뢰판 (v1.7.9): 'offers' 게시 | 'mine' 수주 중
   let mapUi = { cat: null, sel: null, sheet: null }; // 지도 (v1.23.0): 분류 거르기 · 고른 장소 열쇠 · 구경 중인 장(v1.26.0, null = 지금 여기를 따라간다)
+  let scheduleView = { confirm: false };             // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나
   let questBusy = false;
   let msgrBusy = false;                             // 메신저 전용 보조 호출 진행 중
   let startPresetId = null;  // 이 캐릭터에 저장된 새 시작 프리셋 (v0.85.2 — 새 채팅마다 자동 적용)
@@ -7126,6 +7140,8 @@
       // 지도 (v1.23.0) — 게임 패널 7호. 보기 전용이라 게이트가 없다
       const mp = mapMod.mapButtonSpec(schema);
       if (mp) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
+      const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0)
+      if (sc) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
       // 메신저 (v1.2.0) — 게임 패널 5호. 열람은 항상이므로 when이 닫혀도 버튼은 둔다 (보드 규약)
       const mg = msgrMod.msgrConfig(schema);
       if (mg) specs.push({ key: 'msgr', kind: 'msgr', tab: null, label: mg.label, icon: mg.icon });
@@ -7245,6 +7261,15 @@
       #sc-game .scg-chip.scg-clear { border-color:#8f3a4c; color:#f2aab6; background:#241019; }
       #sc-game .scg-roster { margin-top:10px; color:#7d8aa5; font-size:12px; }
       #sc-game .scg-notice { margin-top:10px; font-size:12.5px; color:#ffd166; min-height:1.2em; }
+      #sc-game .scs-day { display:flex; align-items:center; gap:10px; padding:7px 10px; border-bottom:1px solid #1f2b47; }
+      #sc-game .scs-day.scs-today { background:#16203a; border-radius:8px; }
+      #sc-game .scs-day.scs-past { opacity:.55; }
+      #sc-game .scs-name { flex:0 0 auto; min-width:56px; color:#9db8e8; font-size:12.5px; }
+      #sc-game .scs-chips { display:flex; flex-wrap:wrap; gap:6px; }
+      #sc-game .scs-mark { color:#5d6b87; font-size:12px; }
+      #sc-game .scs-ff { margin-top:12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+      #sc-game .scs-confirm { border:1px solid #7a5d1e; border-radius:10px; background:#241c0b; padding:10px 12px; }
+      #sc-game .scs-confirm p { margin:0 0 4px; width:100%; color:#ffd166; font-size:13px; }
       /* 상점 (v0.96) — 기본 스킨. 봇의 shop.css가 덮어쓴다 */
       #sc-game .sch-wallet { font-size:13px; color:#8fd6a8; font-weight:700; margin:2px 0 6px; }
       #sc-game .sch-tabs { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:8px; }
@@ -7485,6 +7510,7 @@
     msgrView = { mode: 'list', roomId: null, kind: 'dm', picked: [], gname: '', draft: '' }; // 메신저는 방 목록부터
     questView = { tab: 'offers' };   // 의뢰판은 열 때마다 게시부터
     mapUi = { cat: null, sel: null, sheet: null };   // 지도는 열 때마다 전체·고른 것 없이 · 지금 여기의 장부터
+    scheduleView = { confirm: false };               // 주간 일정은 경고 상자 닫힌 채로
     applyGameCss();
     // 편집기 패널이 같은 컨테이너에 있다 — 겹치면 안 되므로 자리를 비켜 준다
     const editorRoot = document.getElementById('sc-root');
@@ -7516,6 +7542,107 @@
     else if (gameKind === 'msgr') renderMsgrPanel(root);
     else if (gameKind === 'quest') renderQuestPanel(root);
     else if (gameKind === 'map') renderMapPanel(root);
+    else if (gameKind === 'schedule') renderSchedulePanel(root);
+  }
+
+  // ── 주간 일정 (v1.28.0) — 게임 패널 8호 ────────────────────────────
+  // 요일 칸(enum 변수)마다 칩 · 지난 요일 잠금 · 오늘 표시. 고르기는 편성표와 같은 길(commitPanelChanges).
+  // [⏩ 빨리 가기]는 설정 요일(보통 월~금)에만 — 누르면 패널 안 경고 상자(금지 #6: 패널이 떠 있으면 리수 알림창이 가려진다),
+  // [건너뛰기]면 걸어 두고 다음 입력에 엔진(전송 1.6)이 정산날까지 하루씩 닫는다. 걸린 채 누르면 바로 푼다.
+  function scheduleWeekdays() { return timeMod.timeConfig(schema)?.weekdays || []; }
+
+  function renderSchedulePanel(root) {
+    const cfg = scheduleMod.scheduleConfig(schema);
+    if (!cfg) { root.innerHTML = ''; return; }
+    const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
+    const today = engine.weekdayNow(schema, session.current.vars);
+    const m = scheduleMod.panelModel(cfg, varsById, session.current.vars, today, scheduleWeekdays(), !!session.current.meta?.ff);
+    root.innerHTML = '';
+    const card = document.createElement('div');
+    card.className = 'scg-card scs-card';
+    card.addEventListener('click', (ev) => ev.stopPropagation());
+    const title = document.createElement('div');
+    title.className = 'scg-title';
+    title.append(Object.assign(document.createElement('span'), { textContent: m.title }));
+    const x = Object.assign(document.createElement('button'), { className: 'scg-x', textContent: '✕', title: '닫기' });
+    x.onclick = () => closeGamePanel();
+    title.appendChild(x);
+    card.appendChild(title);
+    for (const d of m.days) {
+      const row = document.createElement('div');
+      row.className = 'scs-day' + (d.today ? ' scs-today' : '') + (d.past ? ' scs-past' : '') + (d.settle ? ' scs-settle' : '');
+      row.appendChild(Object.assign(document.createElement('span'), { className: 'scs-name', textContent: d.today ? `${d.name} · 오늘` : d.name }));
+      const chips = document.createElement('div');
+      chips.className = 'scs-chips';
+      if (d.settle) chips.appendChild(Object.assign(document.createElement('span'), { className: 'scs-mark', textContent: '🧾 정산날' }));
+      else if (!d.var) chips.appendChild(Object.assign(document.createElement('span'), { className: 'scs-mark', textContent: '—' }));
+      else {
+        for (const opt of d.options) {
+          const chip = Object.assign(document.createElement('button'), {
+            className: 'scg-chip' + (opt === d.value ? ' scg-on' : '') + (d.past ? ' scg-locked' : ''), textContent: opt,
+          });
+          if (d.past) { chip.disabled = true; chip.title = '이미 지난 요일이에요'; } else chip.onclick = () => onSchedulePick(d.name, opt);
+          chips.appendChild(chip);
+        }
+      }
+      row.appendChild(chips);
+      card.appendChild(row);
+    }
+    if (m.ff) {
+      const box = document.createElement('div');
+      box.className = 'scs-ff';
+      if (scheduleView.confirm && !m.ff.armed) {
+        box.classList.add('scs-confirm');
+        box.appendChild(Object.assign(document.createElement('p'), { textContent: `⏩ ${m.ff.confirm}` }));
+        const go = Object.assign(document.createElement('button'), { className: 'scg-act', textContent: '건너뛰기' });
+        go.onclick = () => onFastForwardClick('go');
+        const no = Object.assign(document.createElement('button'), { className: 'scg-act', textContent: '취소' });
+        no.onclick = () => { scheduleView.confirm = false; renderGamePanel(); };
+        box.append(go, no);
+      } else {
+        const b = Object.assign(document.createElement('button'), {
+          className: 'scg-act', textContent: m.ff.armed ? '⏩ 다음 입력에 정산날까지 · 누르면 취소' : `⏩ ${m.ff.label} → 정산날`,
+        });
+        if (!m.ff.armed && !m.ff.can) { b.disabled = true; b.title = m.ff.reason; }
+        b.onclick = () => onFastForwardClick(null);
+        box.appendChild(b);
+        if (!m.ff.armed && !m.ff.can && m.ff.reason) box.appendChild(Object.assign(document.createElement('div'), { className: 'scg-note', textContent: m.ff.reason }));
+      }
+      card.appendChild(box);
+    }
+    if (gameNotice) card.appendChild(Object.assign(document.createElement('div'), { className: 'scg-notice', textContent: gameNotice }));
+    root.appendChild(card);
+  }
+
+  async function onSchedulePick(day, value) {
+    if (!session || !schema) return;
+    const cfg = scheduleMod.scheduleConfig(schema);
+    const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
+    const today = engine.weekdayNow(schema, session.current.vars);
+    const r = scheduleMod.applySchedulePick(cfg, varsById, session.current.vars, day, value, today, scheduleWeekdays());
+    if (r.error) { gameNotice = `⚠ ${r.error}`; renderGamePanel(); return; }
+    gameNotice = `✓ ${day} — ${value}`;
+    await commitPanelChanges(r.changes, '일정 변경');
+  }
+
+  // step 'go' = 경고 상자의 [건너뛰기]. 걸린 채 누르면 경고 없이 바로 푼다.
+  async function onFastForwardClick(step) {
+    if (!session || !schema) return;
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
+    const armedNow = !!session.current.meta?.ff;
+    // 이미 걸렸는데 [건너뛰기]가 또 오면(저장을 기다리는 동안 남은 상자를 한 번 더 누름) 풀지 않고 상자만 닫는다
+    if (armedNow && step === 'go') { scheduleView.confirm = false; renderGamePanel(); return; }
+    if (!armedNow && step !== 'go') { scheduleView.confirm = true; gameNotice = null; renderGamePanel(); return; }
+    const r = engine.armFastForward(schema, session.current, !armedNow);
+    scheduleView.confirm = false;
+    if (r.blocked) { gameNotice = `⚠ ${r.blocked}`; renderGamePanel(); return; }
+    const meta = { ...session.current.meta };
+    if (r.armed) meta.ff = r.state.meta.ff; else delete meta.ff;
+    session.current.meta = meta;
+    gameNotice = r.armed ? '⏩ 다음 입력을 보내면 정산날까지 계획대로 흘러가요' : '⏩ 빨리 가기를 풀었어요';
+    try { await persistCurrent(); } catch (e) { console.log('[simcore] 빨리 가기 저장 실패:', e.message); }
+    await syncControls();
+    renderGamePanel();
   }
 
   // ── 지도 (v1.23.0) — 게임 패널 7호 ────────────────────────────────

@@ -4227,7 +4227,7 @@ const SCHEMA_HARD_RULES = [
   + '"이 중에서 N명"은 보조 AI에게 이름을 지어내게 하지 말고 이걸 쓰세요. 한 번만 뽑으려면 `once: true` 이벤트에 `"when": "count(목록) == 0"`.',
   '- `derived`는 계산 전용입니다. 효과의 `set` 대상이 될 수 없습니다.',
   '- 수식에서 참조하는 이름은 반드시 `vars` 또는 `derived`에 정의돼 있어야 합니다. 없는 이름을 쓰면 거부됩니다. '
-  + '(예외: 편성표 `party`가 있으면 `deployed` — 편성 슬롯에 앉은 이름들의 읽기 전용 목록 — 를 쓸 수 있습니다)',
+  + '(예외: 편성표 `party`가 있으면 `deployed` — 편성 슬롯에 앉은 이름들의 읽기 전용 목록 — 를, 주간 일정 `schedule`이 있으면 `today_job` — 오늘 요일 칸의 값 — 을 쓸 수 있습니다)',
   '- `updater.allow[].id`도 `vars`에 있어야 하며, 숫자형에는 `maxDelta`를 주는 것이 좋습니다(없으면 AI가 무제한으로 바꿉니다).',
   '- `updater.contextTurns`는 1~5 정수입니다.',
   '- `promptState.template`, `directives[].text`, `statusUI` 안의 `{이름}` 자리표시자도 정의된 변수여야 합니다.',
@@ -4249,6 +4249,8 @@ const SCHEMA_EXPR_RULES = [
   '편성표(`party`)가 있으면 `deployed`(편성 슬롯에 앉은 이름들, 읽기 전용 목록)가 자동 제공됩니다 — '
   + '`has(deployed, "아린")`으로 "지금 편성돼 있나"를 조건·showWhen·지시문 어디서든 묻습니다. '
   + '`party.tabs[].when`에 걸면 그 탭이 조건이 참일 때만 보입니다 (인물별 스킬트리 탭 걸러내기).',
+  '주간 일정(`schedule`)이 있으면 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)이 자동 제공됩니다 — '
+  + '하루 닫기 효과에서 `today_job == "우유"`처럼 그날 할 일을 읽습니다.',
   '**`rand()`는 효과(effects)에서만** 씁니다. 조건(`when`)과 `derived`에는 쓸 수 없습니다.',
   '  → 주사위가 필요하면 "효과에서 굴려 변수에 담고 → 그 변수로 분기"하는 2단 구조를 쓰세요.',
   '대입·반복문·점 접근(`a.b`)·배열 인덱싱은 없습니다. 목록은 `count`/`has`/`sum`으로만 다룹니다.',
@@ -4546,9 +4548,10 @@ const FEATURE_MAP = [
   { id: 'party', name: '편성표', keys: ['party'], where: '[편성표] 탭',
     what: '인물을 자리에 앉히는 편성·포인트로 올리는 스킬 탭·대장 화면',
     on: (s) => fmObj(s.party), words: /편성|파티|스킬\s?트리|\bparty\b/i, rules: SCHEMA_PARTY_RULES },
-  { id: 'calendar', name: '달력', keys: ['calendar'], where: '[달력] 탭',
-    what: '기념일 달력·날짜 클릭 일정 (시간 체계 필요)',
-    on: (s) => fmObj(s.calendar), words: /달력|기념일|일정|\bcalendar\b/i, rules: SCHEMA_CALENDAR_RULES },
+  // 주간 일정(v1.28.0 schedule)은 같은 [달력] 탭이라 이 줄에 얹는다 — 지도가 매 턴 5KB 상한에 거의 닿아 따로 한 줄을 둘 자리가 없다
+  { id: 'calendar', name: '달력·일정', keys: ['calendar', 'schedule'], where: '[달력] 탭',
+    what: '기념일 달력·날짜 클릭 일정·주간 일정 (시간 체계 필요)',
+    on: (s) => fmObj(s.calendar) || fmObj(s.schedule), words: /달력|기념일|일정|빨리\s?가기|today_job|\bcalendar\b|\bschedule\b/i, rules: SCHEMA_CALENDAR_RULES },
   { id: 'scenario', name: '시나리오', keys: ['scenario'], where: '[시나리오] 탭',
     what: '중심 이야기를 막 단위로 — 조건 해금, 숨은 글은 그 막까지 프롬프트에 안 감',
     on: (s) => fmN(s.scenario?.acts) > 0, words: /시나리오|기승전결|\bscenario\b/i, rules: SCHEMA_SCENARIO_RULES },
@@ -4828,6 +4831,14 @@ function patchIdDigest(schema) {
         : []),
       '- 조건식에서는 `deployed`(편성 슬롯에 앉은 이름들, 읽기 전용 목록)를 쓸 수 있습니다 — `has(deployed, "이름")`');
   }
+  // 주간 일정(v1.28.0) — 패치 병합 밖. 요일 칸 변수와 오늘 칸 이름만 알린다 (편성표 참조 절과 같은 결)
+  if (schema.schedule && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
+    const sdays = schema.schedule.days && typeof schema.schedule.days === 'object' ? schema.schedule.days : {};
+    const dayVars = [...new Set(Object.values(sdays).filter((v) => typeof v === 'string' && v))];
+    out.push('', '### 주간 일정 (schedule) — 패치로 못 다룹니다. 참조만 알아 두세요',
+      `- 요일 칸 변수: ${dayVars.map((v) => `\`${v}\``).join(' ') || '(없음)'} — **remove 금지** (지우면 가져오기 정지)`,
+      '- 조건식·자리표시자에서는 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)을 쓸 수 있습니다');
+  }
   // 매 턴 정산(onTurn, v1.9.22) — 커뮤니티 제보(에렌샤): "onTurn으로 옮긴 HP·MP 차감 공식을 어시스턴트가 '없다'고 한다".
   // 패치로 못 고치는 건 id 없는 순서 목록이라서(부분 패치 불성립)지만 못 읽게 할 이유는 없었다 — 편성표처럼 참조 절로 전문을 싣는다.
   // (인라인 구간 — 모듈 호출 없이 JSON만 쓴다)
@@ -4913,6 +4924,10 @@ function featureDigestLines(s) {
       + '해금 조건이 읽는 변수는 **remove 금지**. 조건식에서 `scn_act`·`scn_turns`를 읽을 수 있습니다');
   }
   if (fmObj(s.checkpoint)) lines.push(`- **되감기**: ${brief(s.checkpoint, ['notify'])}`);
+  if (fmObj(s.schedule)) {
+    const sd = fmObj(s.schedule.days) ? s.schedule.days : {};
+    lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd))}`);
+  }
   for (const lc of (Array.isArray(s.liveChoices) ? s.liveChoices.filter(fmObj) : fmObj(s.liveChoices) ? [s.liveChoices] : [])) lines.push(`- **보조 갈림길**: ${brief(lc)}`);
   if (fmObj(s.rules?.randomEvents?.gauge)) lines.push(`- **사건 게이지**: ${brief(s.rules.randomEvents.gauge)}`);
   if (fmN(s.pools)) lines.push(`- **후보 풀**: ${s.pools.filter(fmObj).map((p) => `\`${p.id}\`${p.label ? `(${p.label})` : ''} 후보 ${fmN(p.items)}개`).join(' · ')}`);
@@ -5034,7 +5049,7 @@ function schemaIsBlank(s) {
     + n(s.setup && s.setup.presets)
     // 변수 없이 도는 절 (v1.15.1) — 시나리오·게시판·비밀만 있는 봇도 빈 봇이 아니다. validate.activeSections와 같은 목록을
     // 여기 다시 적는 건 테스트 하니스가 이 함수를 잘라 쓰기 때문(금지 #8) — 절이 늘면 둘 다 고친다.
-    + [s.board, s.messenger, s.shop, s.questBoard, s.map, s.calendar, s.party, s.checkpoint, s.liveChoices, s.time, s.suggest, s.sheets]
+    + [s.board, s.messenger, s.shop, s.questBoard, s.map, s.calendar, s.schedule, s.party, s.checkpoint, s.liveChoices, s.time, s.suggest, s.sheets]
       .filter((o) => o && typeof o === 'object' && !Array.isArray(o)).length
     + n(s.shops) + n(s.scenario && s.scenario.acts) + n(s.secrets) + n(s.fronts) + n(s.liveChoices) === 0;
 }
@@ -6124,7 +6139,7 @@ const TAB_SLICES = {
   status: { keys: ['statusUI'], sub: 'groups', subOpt: ['layout', 'position'], label: '상태창' },
   // 달력(v0.63.1) — calendar 객체 통째 교체. css는 제작자 손값이라 원문 보존을 요청서가
   // 못박는다. 일정 목록 변수·만료 규칙은 vars/rules 절 몫 — 📅 카드가 순차로 나눠 맡긴다.
-  calendar: { keys: ['calendar'], label: '달력' },
+  calendar: { keys: ['calendar', 'schedule'], label: '달력' },   // 📅 주간 일정(v1.28.0)도 이 탭의 카드
   // 보드(v0.95) — board 객체 통째 교체. css·guide는 제작자 손값이라 원문 보존.
   board: { keys: ['board'], label: '보드' },
   // 상점(v0.96) — shop 객체 통째 교체. 같은 원문 보존 규약.
@@ -8363,7 +8378,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const allIds = [...schema.vars.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
                     ...schema.derived.map((d) => [d.id, `${d.label ?? d.id} (${d.id}, 자동)`]),
                     // 시간 노출 파생 — 시간 체계가 켜져 있으면 날짜·시각도 상태창 항목이 된다
-                    ...(timeConfig(schema)?.expose ?? []).map((n) => [n, `${EXPOSED_LABELS[n]} (${n}, 시간)`])];
+                    ...(timeConfig(schema)?.expose ?? []).map((n) => [n, `${EXPOSED_LABELS[n]} (${n}, 시간)`]),
+                    // 주간 일정(v1.28.0) — 오늘 요일 칸의 값
+                    ...(schema.schedule && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)
+                      ? [['today_job', '오늘 일 (today_job, 일정)']] : [])];
     const initialStatusState = engine.initState(schema);
     const statusLookup = engine.makeLookup(schema, initialStatusState.vars);
     const statusValidation = validateSchema(schema);
@@ -12857,6 +12875,92 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           } }, '시간 탭으로 이동'))));
       return wrap;
     }
+    // 📅 주간 일정 (v1.28.0) — 달력이 없어도 쓴다(시간 체계만 있으면). 요일 칸 = enum 변수, 정산날엔 칸 없음,
+    // ⏩ 빨리 가기는 하루 닫기 액션(dayClose)이 있어야 한다. 검증 오류는 '달력' 이름표로 알린다(areaLabel).
+    const scheduleCard = () => {
+      const sField = (label, control, help = '') => h('label', { class: 'sce-calendar-field' },
+        h('span', {}, label), control, help ? h('small', {}, help) : null);
+      const body = h('div', { class: 'sce-calendar-section-body' });
+      const card = h('section', { class: 'sce-calendar-section sce-schedule-card' },
+        h('div', { class: 'sce-calendar-section-head' },
+          h('div', { class: 'sce-calendar-step' }, '📅'),
+          h('div', { class: 'sce-calendar-section-title' }, '주간 일정'),
+          h('div', { class: 'sce-calendar-section-copy' }, '요일마다 할 일을 고르는 한 주 계획 — 오늘 칸은 조건식·상태창에서 today_job으로 읽습니다.')),
+        body);
+      const S = schema.schedule;
+      if (!S || typeof S !== 'object' || Array.isArray(S)) {
+        body.appendChild(h('button', { type: 'button', class: 'sce-btn', onclick: () => {
+          schema.schedule = { days: {}, settleDay: tcfg.weekdays[tcfg.weekdays.length - 1] }; rerender();
+        } }, '주간 일정 만들기'));
+        return card;
+      }
+      // 그리기는 스키마를 안 고친다 — days가 없거나 모양이 틀려도 읽을 땐 빈 칸으로 보고, 칸을 고를 때 만든다
+      const isObjS = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+      const D = isObjS(S.days) ? S.days : {};
+      const setDay = (d, x) => { if (!isObjS(S.days)) S.days = {}; if (x) S.days[d] = x; else delete S.days[d]; };
+      const W = tcfg.weekdays;
+      const si = W.indexOf(S.settleDay);
+      const order = si < 0 ? [...W] : W.map((_, i) => W[(si + 1 + i) % W.length]); // 정산날 다음 날부터, 정산날 마지막
+      const enums = schema.vars.filter((v) => v.type === 'enum');
+      body.appendChild(h('div', { class: 'sce-calendar-field-grid' },
+        sField('버튼 이름', bindInput(S.label, (x) => { S.label = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '이번 주 일정' })),
+        sField('아이콘', bindInput(S.icon, (x) => { S.icon = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '📅' })),
+        sField('정산날', bindSelect(S.settleDay ?? '', [['', '없음'], ...W.map((d) => [d, d])], (x) => {
+          if (x) { S.settleDay = x; if (isObjS(S.days)) delete S.days[x]; } else delete S.settleDay;
+          if (S.fastForward && Array.isArray(S.fastForward.days)) S.fastForward.days = S.fastForward.days.filter((d) => d !== x);
+          rerender();
+        }), '정산날엔 칸을 두지 않습니다 — 빨리 가기는 정산날까지 갑니다.')));
+      if (!enums.length) {
+        body.appendChild(h('div', { class: 'sce-hint' }, '고를 일 목록이 될 enum 변수가 없어요 — [변수] 탭에서 enum 변수(예: 우유·꿀·휴식)를 먼저 만드세요.'));
+      }
+      const dayGrid = h('div', { class: 'sce-calendar-field-grid' });
+      for (const d of order) {
+        if (d === S.settleDay) continue;
+        dayGrid.appendChild(sField(`${d} 칸`, bindSelect(D[d] ?? '', [['', '칸 없음'], ...enums.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])],
+          (x) => { setDay(d, x); rerender(); })));
+      }
+      body.appendChild(dayGrid);
+      const F = S.fastForward && typeof S.fastForward === 'object' && !Array.isArray(S.fastForward) ? S.fastForward : null;
+      const hasDc = (schema.actions || []).some((a) => a && a.dayClose === true);
+      body.appendChild(h('div', { class: 'sce-calendar-field-grid' },
+        sField('⏩ 빨리 가기', bindSelect(F ? 'on' : '', [['', '안 씀'], ['on', '씀']], (x) => {
+          // 기본 요일 = 정산날과 그 전날을 뺀 앞쪽 날들 (정산날 일 → 월~금)
+          if (x) S.fastForward = { days: order.slice(0, Math.max(0, order.length - 2)).filter((d) => d !== S.settleDay) };
+          else delete S.fastForward;
+          rerender();
+        }), hasDc ? '정산날까지 남은 날을 계획대로 하루씩 넘깁니다 (사건이 날 날엔 멈춤).'
+          : '하루 닫기 액션(dayClose)이 있어야 합니다 — [액션] 탭에서 하루 닫기를 켜세요.')));
+      const FD = F && Array.isArray(F.days) ? F.days : [];
+      if (F) {
+        body.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-hint' }, '쓸 수 있는 요일:'),
+          ...order.filter((d) => d !== S.settleDay).map((d) => bindCheck(FD.includes(d), (on) => {
+            F.days = on ? order.filter((x) => x === d || FD.includes(x)) : FD.filter((x) => x !== d);
+            rerender();
+          }, d))));
+        body.appendChild(h('div', { class: 'sce-calendar-field-grid' },
+          sField('경고 글', bindInput(F.confirm, (x) => { F.confirm = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '이번 주를 건너뜁니다 — …' })),
+          sField('멈춤 조건 (stopWhen)', bindInput(F.stopWhen, (x) => { F.stopWhen = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: 'fuel <= 0' }),
+            '참이 되면 그날 아침에서 서고 빨리 가기가 풀립니다. 이미 참이면 걸 수 없습니다.'),
+          sField('몰아 쓰기 지침 (guide)', bindInput(F.guide, (x) => { F.guide = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '지나간 날들을 짧게 몰아 쓰고 …' }),
+            '정산날까지 간 턴에 실립니다 — 도중에 서면 "그날 아침 장면에서 멈춰라"가 대신 갑니다.')));
+      }
+      // 남은 칸 정리 — [시간] 탭에서 요일 이름을 바꾼 뒤 남은 옛 키, JSON·패치로 들어온 정산날 칸, 빨리 가기 요일의 옛 이름.
+      // 위 칸들은 지금 요일만 그려서 이것들은 검증 오류가 계속 나는데도 카드로 못 지웠다 — 여기서 하나씩 뺀다
+      const why = (k) => (k === S.settleDay ? '정산날' : '요일 이름에 없음');
+      const staleDays = Object.keys(D).filter((k) => !W.includes(k) || k === S.settleDay);
+      const staleFf = FD.filter((d) => !W.includes(d) || d === S.settleDay);
+      if (staleDays.length || staleFf.length) {
+        body.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-hint' }, '정리할 칸:'),
+          ...staleDays.map((k) => h('button', { type: 'button', class: 'sce-btn sce-sched-stale', title: `요일 칸 '${k}' 지우기`,
+            onclick: () => { if (isObjS(S.days)) delete S.days[k]; rerender(); } }, `✕ ${k} 칸 (${why(k)})`)),
+          ...staleFf.map((d) => h('button', { type: 'button', class: 'sce-btn sce-sched-stale', title: `빨리 가기 요일에서 '${d}' 빼기`,
+            onclick: () => { if (F && Array.isArray(F.days)) F.days = F.days.filter((x) => x !== d); rerender(); } }, `✕ 빨리 가기 ${d} (${why(d)})`))));
+      }
+      body.appendChild(h('div', { class: 'sce-calendar-danger' },
+        h('span', {}, '주간 일정을 작업본에서 제거합니다.'),
+        h('button', { type: 'button', class: 'sce-btn sce-danger', onclick: () => { delete schema.schedule; rerender(); } }, '주간 일정 제거')));
+      return card;
+    };
     const lists = schema.vars.filter((v) => v.type === 'list');
     const calendarAiTools = () => h('details', { class: 'sce-calendar-ai' },
       h('summary', {}, h('span', {}, 'AI로 달력 초안 만들기'),
@@ -12874,6 +12978,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             rerender();
           } }, '달력 만들기'))));
       wrap.appendChild(calendarAiTools());
+      wrap.appendChild(scheduleCard());
       return wrap;
     }
 
@@ -13121,6 +13226,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('button', { type: 'button', class: 'sce-btn sce-danger', onclick: () => {
         delete schema.calendar; rerender();
       } }, '달력 제거')));
+    wrap.appendChild(scheduleCard());
     return wrap;
   }
 
@@ -16790,6 +16896,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       where = indexLabel('기념일', m);
     } else if (p.startsWith('$.calendar')) {
       where = '달력 설정';
+    } else if (p.startsWith('$.schedule')) {
+      where = '주간 일정';
     } else if (p.startsWith('$.board')) {
       where = '커뮤니티 보드';
     } else if (p.startsWith('$.assets')) {
@@ -17794,6 +17902,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (p.startsWith('$.statusUI')) return '상태창';
       if (p.startsWith('$.party')) return '편성표';
       if (p.startsWith('$.calendar')) return '달력';
+      if (p.startsWith('$.schedule')) return '달력';
       if (p.startsWith('$.time')) return '시간';
       if (p.startsWith('$.setup')) return '새 시작';
       if (p.startsWith('$.messenger')) return '메신저';

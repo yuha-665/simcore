@@ -117,6 +117,9 @@ function fillAmount(cfg, lookup, days, rng, withTurn = true) {
   return base * k;
 }
 
+/** 흔들림 없이 평균만 차는 양 — ⏩ 빨리 가기의 사건 날 미리 보기 (v1.28.0). 턴 rng를 안 먹는다 */
+function predictFill(cfg, lookup, days, withTurn = true) { return fillAmount(cfg, lookup, days, null, withTurn); }
+
 /** 평균 며칠(턴)에 한 번 터지나 — 식이 아닌 숫자 설정일 때만 (편집기 미리보기용). 후보가 늘 있다고 친 근사 */
 function meanInterval(cfg, lookup = () => 0) {
   const perDay = rateOf(cfg.perDay, lookup), perTurn = rateOf(cfg.perTurn, lookup);
@@ -125,5 +128,5 @@ function meanInterval(cfg, lookup = () => 0) {
 
 module.exports = {
   GAUGE_KEY, COOL_KEY, NEXT_KEY, GAUGE_MAX, DEFAULT_JITTER, DEFAULT_OMEN_AT, RESERVED,
-  gaugeConfig, gaugeExposedNames, ensureGaugeKeys, isGaugeEffect, applyGaugeEffect, fillAmount, meanInterval, omenInjectionText, tidy,
+  gaugeConfig, gaugeExposedNames, ensureGaugeKeys, isGaugeEffect, applyGaugeEffect, fillAmount, predictFill, meanInterval, omenInjectionText, tidy,
 };

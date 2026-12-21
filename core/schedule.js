@@ -1,0 +1,228 @@
+// 주간 일정 — 게임 패널 (v1.28.0). 요일 칸(enum 변수)으로 짜는 한 주 계획과 ⏩ 빨리 가기.
+//
+// 원칙: **새 저장소를 만들지 않는다** — 요일 칸 = 평범한 enum 변수 (편성표 슬롯과 같은 계약:
+// 값 목록 = 고를 일, 제작자가 확정, AI는 명사를 못 만든다). 그래서 상태창 `{job_mon}`·조건식·지시문이 그대로 읽는다.
+// 오늘 칸은 엔진이 makeLookup에서 `today_job`으로 노출한다 — 여기는 요일 이름을 받아 값만 고른다.
+// 빨리 가기의 반복(하루 닫기 액션을 날마다 돌리기·사건 날 미리 보기)은 엔진 몫이고, 여기는 설정·검증·판정·글만.
+// require 없음(순수). 설계: docs/design-바이오로이드-타이쿤.md §5 · 계획: docs/plans/2026-12-21-주간-일정.md
+
+const SCHEDULE_DEFAULTS = Object.freeze({ label: '이번 주 일정', icon: '📅' });
+const FF_DEFAULTS = Object.freeze({
+  label: '빨리 가기',
+  confirm: '이번 주를 건너뜁니다 — 남은 날은 계획대로 흘러가고 정산날에 멈춰요.',
+  guide: '지나간 날들을 짧게 몰아 쓰고, 정산날 아침 장면에서 멈춰라.',
+});
+const FF_MAX_DAYS = 7;   // 빨리 가기 한 번에 닫는 날 상한 (안전판 — 정산날까지는 많아야 6일)
+const DELTA_MAX = 6;     // 보고 줄 하나에 싣는 변화 수
+
+const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
+const str = (x, d) => (typeof x === 'string' && x.trim() ? x : d);
+
+/** 일정 설정 — 없거나 객체가 아니면 null, 나머지는 기본값을 채운 사본 */
+function scheduleConfig(schema) {
+  const s = schema?.schedule;
+  if (!isObj(s)) return null;
+  let ff = null;
+  if (isObj(s.fastForward)) {
+    const f = s.fastForward;
+    ff = {
+      label: str(f.label, FF_DEFAULTS.label),
+      days: Array.isArray(f.days) ? f.days.map(String) : [],
+      confirm: str(f.confirm, FF_DEFAULTS.confirm),
+      stopWhen: typeof f.stopWhen === 'string' && f.stopWhen.trim() ? f.stopWhen : null,
+      guide: str(f.guide, FF_DEFAULTS.guide),
+    };
+  }
+  return {
+    label: str(s.label, SCHEDULE_DEFAULTS.label),
+    icon: str(s.icon, SCHEDULE_DEFAULTS.icon),
+    days: isObj(s.days) ? { ...s.days } : {},
+    settleDay: typeof s.settleDay === 'string' && s.settleDay ? s.settleDay : null,
+    ff,
+  };
+}
+
+/**
+ * 검증 — 경로 `$.schedule…`. weekdays가 없으면(시간 체계 없음) 그 하나만 오류.
+ * exprIds·checkExpr는 validate.js의 것을 받는다 (checkExpr(src, path, knownIds, err, { allowRand })).
+ */
+function validateSchedule(schema, { weekdays, varsById, hasDayClose, dayClosePins, allowIds, exprIds, err, warn, checkExpr }) {
+  const s = schema?.schedule;
+  if (s === undefined) return;
+  const P = '$.schedule';
+  if (!isObj(s)) { err(P, '일정(schedule)은 객체여야 해요'); return; }
+  if (!Array.isArray(weekdays) || !weekdays.length) { err(P, '일정은 시간 체계(time)가 있어야 해요 — 요일로 오늘 칸을 고른다'); return; }
+  const wd = new Set(weekdays);
+
+  if (!isObj(s.days) || !Object.keys(s.days).length) {
+    err(`${P}.days`, '요일 칸이 하나도 없어요 — { "월": "변수 id" } 꼴');
+  } else {
+    const seen = new Map();
+    for (const [day, vid] of Object.entries(s.days)) {
+      const p = `${P}.days.${day}`;
+      if (!wd.has(day)) { err(p, `'${day}'는 요일 이름이 아니에요 (${weekdays.join('·')})`); continue; }
+      const v = varsById?.[vid];
+      if (!v) { err(p, `없는 변수 '${vid}'`); continue; }
+      if (v.type !== 'enum') { err(p, `'${vid}'는 enum 변수여야 해요 — 값 목록이 고를 일이다`); continue; }
+      if (seen.has(vid)) { err(p, `'${vid}'를 '${seen.get(vid)}'에도 썼어요 — 요일마다 다른 변수`); continue; }
+      seen.set(vid, day);
+      if (allowIds && allowIds.has(vid)) warn(p, `'${vid}'를 보조가 고칠 수 있어요(updater.allow) — 일정은 패널에서 정하는 것`);
+    }
+  }
+
+  const settle = s.settleDay;
+  let settleOk = false;
+  if (settle !== undefined && settle !== null) {
+    if (typeof settle !== 'string' || !wd.has(settle)) {
+      err(`${P}.settleDay`, `정산날 '${settle}'는 요일 이름이 아니에요`);
+    } else {
+      settleOk = true;
+      if (isObj(s.days) && Object.prototype.hasOwnProperty.call(s.days, settle)) {
+        err(`${P}.days.${settle}`, `정산날(${settle})엔 칸을 두지 않아요 — 정산하는 날이다`);
+      }
+    }
+  }
+
+  if (s.fastForward !== undefined) {
+    const f = s.fastForward;
+    const FP = `${P}.fastForward`;
+    if (!isObj(f)) { err(FP, '빨리 가기(fastForward)는 객체여야 해요'); return; }
+    if (settle == null) err(FP, '빨리 가기는 정산날(settleDay)이 있어야 해요 — 거기까지 간다');
+    if (!hasDayClose) err(FP, '빨리 가기는 하루 닫기 액션(actions[].dayClose)이 있어야 해요 — 날마다 그 정산을 돌린다');
+    if (!Array.isArray(f.days) || !f.days.length) {
+      err(`${FP}.days`, '빨리 가기를 쓸 요일이 없어요');
+    } else {
+      for (const d of f.days) {
+        if (!wd.has(d)) err(`${FP}.days`, `'${d}'는 요일 이름이 아니에요`);
+        else if (settleOk && d === settle) err(`${FP}.days`, `정산날(${settle})엔 빨리 가기가 뜻이 없어요`);
+      }
+      if (settleOk) {
+        const before = weekdays[(weekdays.indexOf(settle) + weekdays.length - 1) % weekdays.length];
+        if (f.days.includes(before)) warn(`${FP}.days`, `정산날 전날(${before})엔 건너뛸 날이 하루뿐이에요 — 빼도 된다`);
+      }
+    }
+    if (f.stopWhen != null) checkExpr(f.stopWhen, `${FP}.stopWhen`, exprIds, err, { allowRand: false });
+    // set 고정의 min은 "흐를 분"이다 — 하루(1440분)보다 짧으면 낮에 시작한 닫기가 같은 요일에 머문다
+    for (const p of dayClosePins || []) {
+      if (p && p.mode === 'set' && Number(p.min) < 1440) {
+        warn(FP, `하루 닫기의 시간 고정(set ${p.min}분)이 하루(1440분)보다 짧아요 — 빨리 가기는 요일이 안 넘어간 닫기를 되돌리고 멈춥니다. 이튿날 아침까지 가는 skip_min 식을 권해요`);
+      }
+    }
+  }
+}
+
+/** 오늘 칸 값 — 칸 없는 요일·정산날이면 '' */
+function todayJob(cfg, vars, weekdayName) {
+  if (!cfg || weekdayName == null || weekdayName === cfg.settleDay) return '';
+  const vid = cfg.days[weekdayName];
+  if (!vid) return '';
+  const v = vars?.[vid];
+  return v == null ? '' : String(v);
+}
+
+/** 주 안 위치 — 정산날 다음 날 0 … 정산날 6. 정산날이 없으면 weekdays 순서 그대로. 모르는 이름은 -1 */
+function weekPos(weekdays, settleDay, name) {
+  const n = weekdays.length;
+  const i = weekdays.indexOf(name);
+  if (i < 0) return -1;
+  const s = settleDay != null ? weekdays.indexOf(settleDay) : -1;
+  return s < 0 ? i : (i - s - 1 + n) % n;
+}
+
+/** 이번 주에 이미 지난 요일인가 — 정산날엔 다음 주를 짜므로 지난 칸이 없다 */
+function isPastDay(weekdays, settleDay, day, today) {
+  if (settleDay != null && today === settleDay) return false;
+  const a = weekPos(weekdays, settleDay, day);
+  const b = weekPos(weekdays, settleDay, today);
+  return a >= 0 && b >= 0 && a < b;
+}
+
+/** 오늘 빨리 가기를 걸 수 있나 — 엔진 걸기·패널 버튼이 같이 쓴다 */
+function canFastForward(cfg, today) {
+  if (!cfg || !cfg.ff) return { ok: false, reason: '빨리 가기가 없어요' };
+  if (!cfg.settleDay) return { ok: false, reason: '정산날이 없어요' };
+  if (today === cfg.settleDay || !cfg.ff.days.includes(today)) return { ok: false, reason: `오늘(${today})은 빨리 가기를 쓸 수 없어요` };
+  return { ok: true };
+}
+
+/** 칩 고르기 — 바뀔 변수만 돌려준다 (적용은 호스트 — 편성표와 같은 계약) */
+function applySchedulePick(cfg, varsById, vars, day, value, today, weekdays) {
+  if (!cfg) return { error: '일정이 없어요' };
+  const vid = day === cfg.settleDay ? null : cfg.days[day];
+  if (!vid) return { error: `${day}엔 칸이 없어요` };
+  const v = varsById?.[vid];
+  if (!v || v.type !== 'enum' || !Array.isArray(v.enum)) return { error: `'${vid}'는 고를 수 있는 칸이 아니에요` };
+  if (!v.enum.includes(value)) return { error: `'${value}'는 고를 수 없는 일이에요` };
+  if (isPastDay(weekdays, cfg.settleDay, day, today)) return { error: `${day}은 이미 지났어요` };
+  return { changes: { [vid]: value } };
+}
+
+/** 패널이 그릴 것 — 주 순서(정산날 다음 날부터, 정산날 마지막) */
+function panelModel(cfg, varsById, vars, today, weekdays, ffArmed) {
+  const order = [...weekdays].sort((a, b) => weekPos(weekdays, cfg.settleDay, a) - weekPos(weekdays, cfg.settleDay, b));
+  const days = order.map((name) => {
+    const settle = name === cfg.settleDay;
+    const vid = settle ? null : (cfg.days[name] || null);
+    const v = vid ? varsById?.[vid] : null;
+    return {
+      name, var: vid,
+      value: vid && vars?.[vid] != null ? String(vars[vid]) : '',
+      options: v && Array.isArray(v.enum) ? [...v.enum] : [],
+      past: isPastDay(weekdays, cfg.settleDay, name, today),
+      today: name === today,
+      settle,
+    };
+  });
+  let ff = null;
+  if (cfg.ff) {
+    const c = canFastForward(cfg, today);
+    ff = { label: cfg.ff.label, armed: !!ffArmed, can: c.ok, reason: c.reason || '', confirm: cfg.ff.confirm };
+  }
+  return { title: `${cfg.icon} ${cfg.label}`, days, ff };
+}
+
+const fmtNum = (d) => (Number.isInteger(d) ? String(d) : String(Math.round(d * 100) / 100));
+
+/** 빨리 가기 보고 — 닫은 날 하나 */
+function dayLine(day, job, deltas) {
+  const parts = (deltas || [])
+    .filter((x) => x && Number.isFinite(x.delta) && x.delta !== 0)
+    .slice(0, DELTA_MAX)
+    .map((x) => `${x.label} ${x.delta > 0 ? '+' : '-'}${fmtNum(Math.abs(x.delta))}`);
+  return `[${day}] ${job || '일정 없음'} — ${parts.length ? parts.join(' · ') : '변화 없음'}`;
+}
+
+function headLine(from, to, n) { return `[빨리 가기] ${from} → ${to} (${n}일)`; }
+
+/**
+ * 멈춤 줄 — 'event'만 걸린 채 남고 나머지는 풀린다 (엔진이 판정).
+ * days = 이번 전송에 닫은 날 수. 0이면 "아침"을 말하지 않는다 — 걸 때의 시각 그대로다.
+ * 'event'는 무슨 일인지 말하지 않는다 — 사건은 출력 단계가 터뜨려 다음 턴에 실린다(그 전에 모델이 지어내지 않게).
+ */
+function stopLine(stop, day, ffCfg, days = 1) {
+  const at = days > 0 ? `${day} 아침에서 ` : '';
+  switch (stop) {
+    case 'settle': return `[빨리 가기] ${day} 정산날에 닿았다.`;
+    case 'event': return `[빨리 가기] ${days > 0 ? at : '여기서 '}잠시 멈췄다 — 남은 날은 나중에 이어 간다.`;
+    case 'crisis': return `[빨리 가기] ${at}멈췄다 — ${ffCfg?.stopWhen ?? '위기'} (빨리 가기 풀림)`;
+    case 'gate': return '[빨리 가기] 하루를 닫을 수 없어 멈췄다 (빨리 가기 풀림)';
+    case 'stuck': return '[빨리 가기] 하루가 넘어가지 않아 멈췄다 (빨리 가기 풀림)';
+    case 'max': return `[빨리 가기] ${FF_MAX_DAYS}일에서 멈췄다 (빨리 가기 풀림)`;
+    default: return '';
+  }
+}
+
+/** 정산날 전에 선 턴의 몰아 쓰기 줄 — 제작자 guide는 정산날까지 간 턴 것이다(기본 글이 "정산날 아침"을 말한다) */
+function pauseGuideLine(day) { return `지나간 날들을 짧게 몰아 쓰고, ${day} 아침 장면에서 멈춰라.`; }
+
+/** 게임 패널 유틸 버튼 — 달력·지도와 같은 모양 */
+function scheduleButtonSpec(schema) {
+  const c = scheduleConfig(schema);
+  return c ? { label: c.label, icon: c.icon } : null;
+}
+
+module.exports = {
+  SCHEDULE_DEFAULTS, FF_DEFAULTS, FF_MAX_DAYS,
+  scheduleConfig, validateSchedule, todayJob, weekPos, isPastDay, canFastForward,
+  applySchedulePick, panelModel, dayLine, headLine, stopLine, pauseGuideLine, scheduleButtonSpec,
+};

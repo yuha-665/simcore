@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.27.3
-//@display-name SimCore (시뮬 엔진) v1.27.3 🎨 CSS 질감은 카드 에셋 주소로 (base64 대신)
+//@version 1.28.0
+//@display-name SimCore (시뮬 엔진) v1.28.0 📅 주간 일정 · ⏩ 빨리 가기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -13,15 +13,17 @@
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
 //
-// ── v1.27.3 ───────────────────────────────────────────────
-// 🎨 상태창 CSS에 {{raw::}} — 질감은 카드 에셋 주소로 (커뮤니티 제보 2026-12-21: 상태창마다 기본·템플릿 CSS가 다시 들어가는데 질감 그림을 넣으면
-//   CSS가 수십 KB라 쌓일수록 무겁다). 뿌리 하나가 우리 쪽이었다 — scopeCss가 `url({{raw::질감}})`의 {{를 블록으로 읽어 CSS를 망가뜨려서
-//   제작자는 그림을 base64로 박을 수밖에 없었다. 리수는 display 뒤에 {{raw::}}를 에셋 주소로 풀고 <style> 안 나머지 CBS도 CSS 해석 전에 푼다.
-// - validate.maskCbs — CSS 속 CBS를 괄호 없는 자리표로 감춰 읽고 그대로 돌려놓는다(중첩 짝 세기, 안 닫힌 {{는 손 안 댐). scopeCss와
-//   검증기 cssChatProblems가 같이 쓴다(전엔 {{raw::}}를 "중첩 CSS"로, {{user}}를 "{user} 자리표시자"로 오진했다).
-// - 규칙을 감싼 CBS({{#when}}…{{/when}})는 선택자에서 떼어 앞에 둔다 — 범위 접두가 CBS 앞에 끼면 리수가 CBS를 지운 자리에 접두만 남아 다음 규칙이 깨진다.
-// - 편집기 미리보기·게임 패널은 리수를 안 거쳐 {{raw::}} 주소가 안 풀린다(그 그림만 빠진다) — 다음 판 후보.
-// - 같은 제보의 나머지(CSS를 메시지마다 넣지 말고 한 벌만 · 최근 N개만 펼치기)는 권한 단계 정책을 정한 뒤에.
+// ── v1.28.0 ───────────────────────────────────────────────
+// 📅 주간 일정 + ⏩ 빨리 가기 (유저 2026-12-21 — 바이오로이드 타이쿤 봇의 첫 기능: 프린세스 메이커처럼 한 주를 짜고, 채팅 반·게임 화면 반.
+//   설계 docs/design-바이오로이드-타이쿤.md §5 · 계획 docs/plans/2026-12-21-주간-일정.md).
+// - 스키마 schedule: { days: {요일: enum 변수}, settleDay, fastForward: { days, confirm, stopWhen, guide } } — 요일 칸은 그냥 enum 변수
+//   (편성표 슬롯과 같은 계약). 오늘 칸은 노출 이름 today_job — 하루 닫기 효과·지시문·상태창이 today_job == "우유"처럼 읽는다.
+// - 게임 패널 8호 [📅]: 요일마다 칩 · 지난 요일 잠금 · 오늘 표시. [⏩ 빨리 가기]는 설정 요일(보통 월~금)에만 — 누르면 패널 안 경고 상자
+//   ("이번 주를 건너뜁니다", 금지 #6). 걸어 두면 다음 입력 하나에 엔진이 정산날까지 남은 날을 하루씩 하루 닫기 액션으로 닫는다(전송 1.6).
+//   날마다 그날 칸으로 정산하고, 사건이 날 날(조건 이벤트가 새로 참 · 사건 게이지가 그날 찰 참)이면 그날 아침에서 서서 사건은 지금처럼
+//   채팅에 나오고 다음 입력에 이어 간다. stopWhen(연료 바닥 등)이면 서고 풀린다. 날 줄·머리·지침이 그 프롬프트에 실려 모델이 몰아 쓴다.
+// - 그 턴엔 보조의 날짜·시각 창구(skip_day·skip_min·day_passed·시각 보고)를 닫는다 — 몰아 쓴 서사의 "며칠 뒤"를 또 세지 않게. 되감기면 풀린다.
+// - 편집기 [달력] 탭 📅 주간 일정 카드(달력이 없어도) · 기능 지도는 매 턴 5KB 상한 때문에 달력 줄에 얹었다('달력·일정').
 
 
 const SimCore = (() => {
@@ -1732,6 +1734,7 @@ const gaugeMod = require('./gauge'); // 사건 게이지 (v1.14.0) — 예약 �
 const sampleMod = require('./sample'); // 추첨 (v1.18.0) — 후보 풀(pools)·추첨 효과 검증
 const mapMod = require('./map'); // 지도 (v1.23.0) — map 절 검증(validateMap)
 const sheetMod = require('./sheet'); // 동적 시트 (v1.27.0) — sheets 절·sheet 효과 검증
+const scheduleMod = require('./schedule'); // 주간 일정 (v1.28.0) — schedule 절 검증(validateSchedule)
 const { parseStart, timeConfig, EXPOSABLE, SKIP_DAY, SKIP_MIN, EPOCH_KEY, TURN_EXPOSED,
   RANDOM_BOUNDS: TIME_RANDOM_BOUNDS } = require('./time');
 
@@ -1814,6 +1817,7 @@ function activeSections(schema) {
   if (n(s.scenario?.acts)) out.push('시나리오');
   if (n(s.secrets)) out.push('비밀');
   if (obj(s.calendar)) out.push('달력');
+  if (obj(s.schedule)) out.push('일정');
   if (obj(s.party)) out.push('편성표');
   if (n(s.fronts)) out.push('무대 뒤');
   if (obj(s.checkpoint)) out.push('되감기');
@@ -1947,6 +1951,10 @@ function validateSchema(schema) {
   // 어느 조건식·자리표시자에서든 쓸 수 있다: has(deployed, '아린'). 실행은 engine.makeLookup이 맡는다.
   if (schema.party != null && typeof schema.party === 'object' && !Array.isArray(schema.party)) {
     allIds.add('deployed');
+  }
+  // 주간 일정 (v1.28.0) — 일정이 있으면 'today_job'(오늘 요일 칸의 값)을 조건식·자리표시자에서 쓴다. 실행은 engine.makeLookup.
+  if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
+    allIds.add('today_job');
   }
   // 시나리오 노출 (v0.90) — scn_act(막 id)·scn_label(라벨)·scn_turns(막 경과 턴).
   // 규칙·파생 검사보다 먼저 등록해야 `scn_act == "act2"` 같은 조건이 통과한다.
@@ -3475,6 +3483,22 @@ function validateSchema(schema) {
   // ── map (지도 v1.23.0 — 옵트인) — 검증은 map.validateMap (규격서가 이 함수 소스를 통째로 실어 크기 상한이 있다 — 추첨 풀과 같은 길) ──
   sheetMod.validateSheets(schema, { err, warn }); // 동적 시트 (v1.27.0)
   mapMod.validateMap(schema, { vars, exprIds: new Set([...allIds, ...exposedNames]), allIds, err, warn, checkExpr });
+
+  // ── schedule (주간 일정 v1.28.0 — 옵트인) — 검증은 schedule.validateSchedule ──
+  scheduleMod.validateSchedule(schema, {
+    weekdays: tcfg ? tcfg.weekdays : null,
+    varsById: varById,
+    hasDayClose: (schema.actions || []).some((a) => a && a.dayClose === true),
+    // 하루 닫기 액션의 시간 고정 — 하루보다 짧은 set이면 빨리 가기가 같은 요일에서 멈춘다 (경고)
+    dayClosePins: tcfg ? tcfg.pins.filter((p) => p.action && (schema.actions || []).some((a) => a && a.dayClose === true && a.id === p.action)) : [],
+    allowIds: new Set(((schema.updater && schema.updater.allow) || []).map((a) => (typeof a === 'string' ? a : a && a.id))),
+    exprIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr,
+  });
+  // 'today_job'은 오늘 칸 노출 이름 — 같은 id의 변수/파생이 있으면 그쪽이 가린다 (편성 deployed와 같은 종류의 사고)
+  if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)
+    && (varById.today_job || derived.some((d) => d && d.id === 'today_job'))) {
+    warn('$.schedule', "'today_job'이라는 변수/파생이 이미 있습니다 — 오늘 칸(today_job)이 가려져 일정을 읽지 않습니다. 다른 id를 권합니다");
+  }
 
   // ── liveChoices (보조가 쓰는 갈림길 v1.8.0 — 옵트인. 라벨은 보조가 즉석에서, 결과는 태그가 정한다 — docs/design-갈림길-확장.md) ──
   const liveIds = new Set();
@@ -5066,6 +5090,238 @@ function removePlan(schema, state, item) {
 }
 
 module.exports = { calendarConfig, calendarButtonSpec, monthView, addPlan, removePlan, planLabel };
+
+});
+
+SimCore.define("schedule", function (require, module, exports) {
+// 주간 일정 — 게임 패널 (v1.28.0). 요일 칸(enum 변수)으로 짜는 한 주 계획과 ⏩ 빨리 가기.
+//
+// 원칙: **새 저장소를 만들지 않는다** — 요일 칸 = 평범한 enum 변수 (편성표 슬롯과 같은 계약:
+// 값 목록 = 고를 일, 제작자가 확정, AI는 명사를 못 만든다). 그래서 상태창 `{job_mon}`·조건식·지시문이 그대로 읽는다.
+// 오늘 칸은 엔진이 makeLookup에서 `today_job`으로 노출한다 — 여기는 요일 이름을 받아 값만 고른다.
+// 빨리 가기의 반복(하루 닫기 액션을 날마다 돌리기·사건 날 미리 보기)은 엔진 몫이고, 여기는 설정·검증·판정·글만.
+// require 없음(순수). 설계: docs/design-바이오로이드-타이쿤.md §5 · 계획: docs/plans/2026-12-21-주간-일정.md
+
+const SCHEDULE_DEFAULTS = Object.freeze({ label: '이번 주 일정', icon: '📅' });
+const FF_DEFAULTS = Object.freeze({
+  label: '빨리 가기',
+  confirm: '이번 주를 건너뜁니다 — 남은 날은 계획대로 흘러가고 정산날에 멈춰요.',
+  guide: '지나간 날들을 짧게 몰아 쓰고, 정산날 아침 장면에서 멈춰라.',
+});
+const FF_MAX_DAYS = 7;   // 빨리 가기 한 번에 닫는 날 상한 (안전판 — 정산날까지는 많아야 6일)
+const DELTA_MAX = 6;     // 보고 줄 하나에 싣는 변화 수
+
+const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
+const str = (x, d) => (typeof x === 'string' && x.trim() ? x : d);
+
+/** 일정 설정 — 없거나 객체가 아니면 null, 나머지는 기본값을 채운 사본 */
+function scheduleConfig(schema) {
+  const s = schema?.schedule;
+  if (!isObj(s)) return null;
+  let ff = null;
+  if (isObj(s.fastForward)) {
+    const f = s.fastForward;
+    ff = {
+      label: str(f.label, FF_DEFAULTS.label),
+      days: Array.isArray(f.days) ? f.days.map(String) : [],
+      confirm: str(f.confirm, FF_DEFAULTS.confirm),
+      stopWhen: typeof f.stopWhen === 'string' && f.stopWhen.trim() ? f.stopWhen : null,
+      guide: str(f.guide, FF_DEFAULTS.guide),
+    };
+  }
+  return {
+    label: str(s.label, SCHEDULE_DEFAULTS.label),
+    icon: str(s.icon, SCHEDULE_DEFAULTS.icon),
+    days: isObj(s.days) ? { ...s.days } : {},
+    settleDay: typeof s.settleDay === 'string' && s.settleDay ? s.settleDay : null,
+    ff,
+  };
+}
+
+/**
+ * 검증 — 경로 `$.schedule…`. weekdays가 없으면(시간 체계 없음) 그 하나만 오류.
+ * exprIds·checkExpr는 validate.js의 것을 받는다 (checkExpr(src, path, knownIds, err, { allowRand })).
+ */
+function validateSchedule(schema, { weekdays, varsById, hasDayClose, dayClosePins, allowIds, exprIds, err, warn, checkExpr }) {
+  const s = schema?.schedule;
+  if (s === undefined) return;
+  const P = '$.schedule';
+  if (!isObj(s)) { err(P, '일정(schedule)은 객체여야 해요'); return; }
+  if (!Array.isArray(weekdays) || !weekdays.length) { err(P, '일정은 시간 체계(time)가 있어야 해요 — 요일로 오늘 칸을 고른다'); return; }
+  const wd = new Set(weekdays);
+
+  if (!isObj(s.days) || !Object.keys(s.days).length) {
+    err(`${P}.days`, '요일 칸이 하나도 없어요 — { "월": "변수 id" } 꼴');
+  } else {
+    const seen = new Map();
+    for (const [day, vid] of Object.entries(s.days)) {
+      const p = `${P}.days.${day}`;
+      if (!wd.has(day)) { err(p, `'${day}'는 요일 이름이 아니에요 (${weekdays.join('·')})`); continue; }
+      const v = varsById?.[vid];
+      if (!v) { err(p, `없는 변수 '${vid}'`); continue; }
+      if (v.type !== 'enum') { err(p, `'${vid}'는 enum 변수여야 해요 — 값 목록이 고를 일이다`); continue; }
+      if (seen.has(vid)) { err(p, `'${vid}'를 '${seen.get(vid)}'에도 썼어요 — 요일마다 다른 변수`); continue; }
+      seen.set(vid, day);
+      if (allowIds && allowIds.has(vid)) warn(p, `'${vid}'를 보조가 고칠 수 있어요(updater.allow) — 일정은 패널에서 정하는 것`);
+    }
+  }
+
+  const settle = s.settleDay;
+  let settleOk = false;
+  if (settle !== undefined && settle !== null) {
+    if (typeof settle !== 'string' || !wd.has(settle)) {
+      err(`${P}.settleDay`, `정산날 '${settle}'는 요일 이름이 아니에요`);
+    } else {
+      settleOk = true;
+      if (isObj(s.days) && Object.prototype.hasOwnProperty.call(s.days, settle)) {
+        err(`${P}.days.${settle}`, `정산날(${settle})엔 칸을 두지 않아요 — 정산하는 날이다`);
+      }
+    }
+  }
+
+  if (s.fastForward !== undefined) {
+    const f = s.fastForward;
+    const FP = `${P}.fastForward`;
+    if (!isObj(f)) { err(FP, '빨리 가기(fastForward)는 객체여야 해요'); return; }
+    if (settle == null) err(FP, '빨리 가기는 정산날(settleDay)이 있어야 해요 — 거기까지 간다');
+    if (!hasDayClose) err(FP, '빨리 가기는 하루 닫기 액션(actions[].dayClose)이 있어야 해요 — 날마다 그 정산을 돌린다');
+    if (!Array.isArray(f.days) || !f.days.length) {
+      err(`${FP}.days`, '빨리 가기를 쓸 요일이 없어요');
+    } else {
+      for (const d of f.days) {
+        if (!wd.has(d)) err(`${FP}.days`, `'${d}'는 요일 이름이 아니에요`);
+        else if (settleOk && d === settle) err(`${FP}.days`, `정산날(${settle})엔 빨리 가기가 뜻이 없어요`);
+      }
+      if (settleOk) {
+        const before = weekdays[(weekdays.indexOf(settle) + weekdays.length - 1) % weekdays.length];
+        if (f.days.includes(before)) warn(`${FP}.days`, `정산날 전날(${before})엔 건너뛸 날이 하루뿐이에요 — 빼도 된다`);
+      }
+    }
+    if (f.stopWhen != null) checkExpr(f.stopWhen, `${FP}.stopWhen`, exprIds, err, { allowRand: false });
+    // set 고정의 min은 "흐를 분"이다 — 하루(1440분)보다 짧으면 낮에 시작한 닫기가 같은 요일에 머문다
+    for (const p of dayClosePins || []) {
+      if (p && p.mode === 'set' && Number(p.min) < 1440) {
+        warn(FP, `하루 닫기의 시간 고정(set ${p.min}분)이 하루(1440분)보다 짧아요 — 빨리 가기는 요일이 안 넘어간 닫기를 되돌리고 멈춥니다. 이튿날 아침까지 가는 skip_min 식을 권해요`);
+      }
+    }
+  }
+}
+
+/** 오늘 칸 값 — 칸 없는 요일·정산날이면 '' */
+function todayJob(cfg, vars, weekdayName) {
+  if (!cfg || weekdayName == null || weekdayName === cfg.settleDay) return '';
+  const vid = cfg.days[weekdayName];
+  if (!vid) return '';
+  const v = vars?.[vid];
+  return v == null ? '' : String(v);
+}
+
+/** 주 안 위치 — 정산날 다음 날 0 … 정산날 6. 정산날이 없으면 weekdays 순서 그대로. 모르는 이름은 -1 */
+function weekPos(weekdays, settleDay, name) {
+  const n = weekdays.length;
+  const i = weekdays.indexOf(name);
+  if (i < 0) return -1;
+  const s = settleDay != null ? weekdays.indexOf(settleDay) : -1;
+  return s < 0 ? i : (i - s - 1 + n) % n;
+}
+
+/** 이번 주에 이미 지난 요일인가 — 정산날엔 다음 주를 짜므로 지난 칸이 없다 */
+function isPastDay(weekdays, settleDay, day, today) {
+  if (settleDay != null && today === settleDay) return false;
+  const a = weekPos(weekdays, settleDay, day);
+  const b = weekPos(weekdays, settleDay, today);
+  return a >= 0 && b >= 0 && a < b;
+}
+
+/** 오늘 빨리 가기를 걸 수 있나 — 엔진 걸기·패널 버튼이 같이 쓴다 */
+function canFastForward(cfg, today) {
+  if (!cfg || !cfg.ff) return { ok: false, reason: '빨리 가기가 없어요' };
+  if (!cfg.settleDay) return { ok: false, reason: '정산날이 없어요' };
+  if (today === cfg.settleDay || !cfg.ff.days.includes(today)) return { ok: false, reason: `오늘(${today})은 빨리 가기를 쓸 수 없어요` };
+  return { ok: true };
+}
+
+/** 칩 고르기 — 바뀔 변수만 돌려준다 (적용은 호스트 — 편성표와 같은 계약) */
+function applySchedulePick(cfg, varsById, vars, day, value, today, weekdays) {
+  if (!cfg) return { error: '일정이 없어요' };
+  const vid = day === cfg.settleDay ? null : cfg.days[day];
+  if (!vid) return { error: `${day}엔 칸이 없어요` };
+  const v = varsById?.[vid];
+  if (!v || v.type !== 'enum' || !Array.isArray(v.enum)) return { error: `'${vid}'는 고를 수 있는 칸이 아니에요` };
+  if (!v.enum.includes(value)) return { error: `'${value}'는 고를 수 없는 일이에요` };
+  if (isPastDay(weekdays, cfg.settleDay, day, today)) return { error: `${day}은 이미 지났어요` };
+  return { changes: { [vid]: value } };
+}
+
+/** 패널이 그릴 것 — 주 순서(정산날 다음 날부터, 정산날 마지막) */
+function panelModel(cfg, varsById, vars, today, weekdays, ffArmed) {
+  const order = [...weekdays].sort((a, b) => weekPos(weekdays, cfg.settleDay, a) - weekPos(weekdays, cfg.settleDay, b));
+  const days = order.map((name) => {
+    const settle = name === cfg.settleDay;
+    const vid = settle ? null : (cfg.days[name] || null);
+    const v = vid ? varsById?.[vid] : null;
+    return {
+      name, var: vid,
+      value: vid && vars?.[vid] != null ? String(vars[vid]) : '',
+      options: v && Array.isArray(v.enum) ? [...v.enum] : [],
+      past: isPastDay(weekdays, cfg.settleDay, name, today),
+      today: name === today,
+      settle,
+    };
+  });
+  let ff = null;
+  if (cfg.ff) {
+    const c = canFastForward(cfg, today);
+    ff = { label: cfg.ff.label, armed: !!ffArmed, can: c.ok, reason: c.reason || '', confirm: cfg.ff.confirm };
+  }
+  return { title: `${cfg.icon} ${cfg.label}`, days, ff };
+}
+
+const fmtNum = (d) => (Number.isInteger(d) ? String(d) : String(Math.round(d * 100) / 100));
+
+/** 빨리 가기 보고 — 닫은 날 하나 */
+function dayLine(day, job, deltas) {
+  const parts = (deltas || [])
+    .filter((x) => x && Number.isFinite(x.delta) && x.delta !== 0)
+    .slice(0, DELTA_MAX)
+    .map((x) => `${x.label} ${x.delta > 0 ? '+' : '-'}${fmtNum(Math.abs(x.delta))}`);
+  return `[${day}] ${job || '일정 없음'} — ${parts.length ? parts.join(' · ') : '변화 없음'}`;
+}
+
+function headLine(from, to, n) { return `[빨리 가기] ${from} → ${to} (${n}일)`; }
+
+/**
+ * 멈춤 줄 — 'event'만 걸린 채 남고 나머지는 풀린다 (엔진이 판정).
+ * days = 이번 전송에 닫은 날 수. 0이면 "아침"을 말하지 않는다 — 걸 때의 시각 그대로다.
+ * 'event'는 무슨 일인지 말하지 않는다 — 사건은 출력 단계가 터뜨려 다음 턴에 실린다(그 전에 모델이 지어내지 않게).
+ */
+function stopLine(stop, day, ffCfg, days = 1) {
+  const at = days > 0 ? `${day} 아침에서 ` : '';
+  switch (stop) {
+    case 'settle': return `[빨리 가기] ${day} 정산날에 닿았다.`;
+    case 'event': return `[빨리 가기] ${days > 0 ? at : '여기서 '}잠시 멈췄다 — 남은 날은 나중에 이어 간다.`;
+    case 'crisis': return `[빨리 가기] ${at}멈췄다 — ${ffCfg?.stopWhen ?? '위기'} (빨리 가기 풀림)`;
+    case 'gate': return '[빨리 가기] 하루를 닫을 수 없어 멈췄다 (빨리 가기 풀림)';
+    case 'stuck': return '[빨리 가기] 하루가 넘어가지 않아 멈췄다 (빨리 가기 풀림)';
+    case 'max': return `[빨리 가기] ${FF_MAX_DAYS}일에서 멈췄다 (빨리 가기 풀림)`;
+    default: return '';
+  }
+}
+
+/** 정산날 전에 선 턴의 몰아 쓰기 줄 — 제작자 guide는 정산날까지 간 턴 것이다(기본 글이 "정산날 아침"을 말한다) */
+function pauseGuideLine(day) { return `지나간 날들을 짧게 몰아 쓰고, ${day} 아침 장면에서 멈춰라.`; }
+
+/** 게임 패널 유틸 버튼 — 달력·지도와 같은 모양 */
+function scheduleButtonSpec(schema) {
+  const c = scheduleConfig(schema);
+  return c ? { label: c.label, icon: c.icon } : null;
+}
+
+module.exports = {
+  SCHEDULE_DEFAULTS, FF_DEFAULTS, FF_MAX_DAYS,
+  scheduleConfig, validateSchedule, todayJob, weekPos, isPastDay, canFastForward,
+  applySchedulePick, panelModel, dayLine, headLine, stopLine, pauseGuideLine, scheduleButtonSpec,
+};
 
 });
 
@@ -8465,6 +8721,8 @@ function restore(schema, state, snap, isSecretKey = () => false) {
   // 되감기 전 세계가 내민 갈림길은 되감긴 세계에 없다
   state.meta.pendingChoice = null;
   state.meta.pendingChoicePick = null;
+  // 걸어 둔 ⏩ 빨리 가기도 (v1.28.0 주간 일정) — 과거로 가면 풀린다
+  delete state.meta.ff;
   // 동적 시트 (v1.27.0) — 칸은 저장 때로(keepOnRewind 시트는 지금 칸), 지워진 시간선의 메모·요청은 버린다
   sheetMod.checkpointRestore(schema, state, snap.sheets);
 }
@@ -8857,6 +9115,9 @@ function fillAmount(cfg, lookup, days, rng, withTurn = true) {
   return base * k;
 }
 
+/** 흔들림 없이 평균만 차는 양 — ⏩ 빨리 가기의 사건 날 미리 보기 (v1.28.0). 턴 rng를 안 먹는다 */
+function predictFill(cfg, lookup, days, withTurn = true) { return fillAmount(cfg, lookup, days, null, withTurn); }
+
 /** 평균 며칠(턴)에 한 번 터지나 — 식이 아닌 숫자 설정일 때만 (편집기 미리보기용). 후보가 늘 있다고 친 근사 */
 function meanInterval(cfg, lookup = () => 0) {
   const perDay = rateOf(cfg.perDay, lookup), perTurn = rateOf(cfg.perTurn, lookup);
@@ -8865,7 +9126,7 @@ function meanInterval(cfg, lookup = () => 0) {
 
 module.exports = {
   GAUGE_KEY, COOL_KEY, NEXT_KEY, GAUGE_MAX, DEFAULT_JITTER, DEFAULT_OMEN_AT, RESERVED,
-  gaugeConfig, gaugeExposedNames, ensureGaugeKeys, isGaugeEffect, applyGaugeEffect, fillAmount, meanInterval, omenInjectionText, tidy,
+  gaugeConfig, gaugeExposedNames, ensureGaugeKeys, isGaugeEffect, applyGaugeEffect, fillAmount, predictFill, meanInterval, omenInjectionText, tidy,
 };
 
 });
@@ -9616,7 +9877,7 @@ const UNSUPPORTED_HINT = {
   checkpoint: '[시나리오] 탭 되감기 카드 또는 JSON 관리자', fronts: '[무대 뒤] 탭', assets: '[에셋 관리자]', party: '[편성표] 탭',
   calendar: '[달력] 탭', board: '[보드] 탭', messenger: '[메신저] 탭', shop: '[상점] 탭', shops: '[상점] 탭', questBoard: '[의뢰판] 탭', map: '[지도] 탭',
   liveChoices: '[규칙·이벤트] 탭 보조 갈림길 절', scenario: '[시나리오] 탭', secrets: '[비밀] 탭', rerollStableRng: '[규칙·이벤트] 탭',
-  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭',
+  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭',
 };
 const UNSUPPORTED = new Set(Object.keys(UNSUPPORTED_HINT));
 
@@ -11383,6 +11644,7 @@ const frontMod = require('./front');    // 무대 뒤 (v1.12.0) — 유저가 �
 const gaugeMod = require('./gauge');    // 사건 게이지 (v1.14.0) — 랜덤 사건이 작중 시간으로 차는 숨은 게이지로 온다, 옵트인
 const sampleMod = require('./sample');  // 추첨 (v1.18.0) — 후보 풀에서 N개를 중복 없이 목록 변수에, 옵트인
 const sheetMod = require('./sheet');    // 동적 시트 (v1.27.0) — 마크한 시트의 채팅별 '지금 달라진 점' 칸, 옵트인
+const scheduleMod = require('./schedule'); // 주간 일정 (v1.28.0) — 요일 칸·today_job·⏩ 빨리 가기, 옵트인
 
 const DEFAULT_TEXT_MAXLEN = 200;
 const DEFAULT_SYSTEM_GUIDE =
@@ -11615,12 +11877,15 @@ function reconcileState(schema, state) {
 // 정기 틱(onTurn)은 뺀다 — 매 턴 같은 줄이 반복되어 정보량이 없고, "정기 수입·소비는
 // 시스템이 계산하니 반영하지 마라"는 규칙이 이미 그 몫을 한다.
 const CHANGE_MEMO_MAX = 8;
-function changeMemoLines(schema, changeLog) {
+/** @param ffDays 빨리 가기가 닫은 날의 변화 로그 구간 [{ day, start, end }] — 그 안의 항목은 여기서 빼고 ffMemoLines가 날마다 한 줄로 싣는다 */
+function changeMemoLines(schema, changeLog, ffDays = null) {
   const cfg = timeConfig(schema);
   const varById = Object.fromEntries([...schema.vars, ...(schema.derived || [])].map((v) => [v.id, v]));
   const out = [];
-  for (const c of changeLog || []) {
+  const inFf = (i) => !!ffDays && ffDays.some((d) => i >= d.start && i < d.end);
+  for (const [i, c] of (changeLog || []).entries()) {
     if (out.length >= CHANGE_MEMO_MAX) break;
+    if (inFf(i)) continue;
     if (c.source === 'onTurn') continue;
     // 무대 뒤 (v1.12.0) — 시계·문턱·결과는 보조 원장에도 안 싣는다 (보조는 기록자고, 무대 뒤는 아무도 모르는 일이다)
     if (String(c.source || '').startsWith(frontMod.SOURCE_PREFIX)) continue;
@@ -11654,12 +11919,63 @@ function changeMemoLines(schema, changeLog) {
   return out.map((s) => s.slice(0, 140));
 }
 
-/** @param append true면 이번 사이클에 이어 붙인다 (전송 단계 → 응답 단계 순서 보존) */
-function recordChangeMemo(schema, state, changeLog, append = false) {
-  const lines = changeMemoLines(schema, changeLog);
-  state.meta.lastChanges = append
+/**
+ * ⏩ 빨리 가기 원장 (v1.28.0) — 반복이 닫은 날마다 한 줄(그날 바뀐 것 전부: 숫자는 처음→끝, 목록은 +/-, 판정 결과) + 흐른 시각 한 줄.
+ * 상한도 글자 자르기도 없다 — 정산과 정산 사이의 날이 하나라도 빠지면 생산 변수를 고칠 수 있는 보조가 그날 몫을 또 센다(유저 요청).
+ * 날 수는 빨리 가기 상한(FF_MAX_DAYS)이 막는다.
+ */
+function ffMemoLines(schema, changeLog, ffDays) {
+  if (!ffDays || !ffDays.length) return [];
+  const cfg = timeConfig(schema);
+  const varById = Object.fromEntries([...schema.vars, ...(schema.derived || [])].map((v) => [v.id, v]));
+  const out = [];
+  let e0 = null, e1 = null;
+  for (const d of ffDays) {
+    const agg = new Map();
+    const rolls = [];
+    for (let i = d.start; i < d.end; i++) {
+      const c = changeLog[i];
+      if (!c || c.source === 'onTurn' || String(c.source || '').startsWith(frontMod.SOURCE_PREFIX)) continue;
+      if (c.id === SKIP_DAY || c.id === SKIP_MIN) continue;
+      if (c.id === EPOCH_KEY) { if (e0 == null) e0 = c.from; e1 = c.to; continue; }
+      if (c.from == null && typeof c.to === 'string') { rolls.push(`${c.id}: ${c.to}`); continue; }
+      const a = agg.get(c.id);
+      if (a) a.to = c.to; else agg.set(c.id, { from: c.from, to: c.to });
+    }
+    const parts = [];
+    for (const [id, { from, to }] of agg) {
+      const name = varById[id]?.label || id;
+      if (typeof from === 'number' && typeof to === 'number') {
+        const dlt = to - from;
+        if (dlt) parts.push(`${name} ${from} → ${to} (${dlt > 0 ? '+' : ''}${Math.round(dlt * 100) / 100})`);
+      } else if (Array.isArray(from) || Array.isArray(to)) {
+        const f = Array.isArray(from) ? from : [], t = Array.isArray(to) ? to : [];
+        const ps = [...t.filter((x) => !f.includes(x)).map((x) => `+${x}`), ...f.filter((x) => !t.includes(x)).map((x) => `-${x}`)];
+        if (ps.length) parts.push(`${name} ${ps.join(', ')}`);
+      } else if (from !== to) {
+        parts.push(`${name} ${from} → ${to}`);
+      }
+    }
+    out.push(`- [빨리 가기 · ${d.day}] ${[...parts, ...rolls].join(' · ') || '변화 없음'}`);
+  }
+  if (cfg && e0 != null) {
+    const stamp = (e) => { const cal = calendarOf(e, cfg.calendar); return `${formatDate(cfg.dateFmt, cal)} ${formatClock(cfg.clockFmt, cal)}`; };
+    out.push(`- 시각 ${stamp(e0)} → ${stamp(e1)} (빨리 가기 ${ffDays.length}일, ${e1 - e0}분 진행)`);
+  }
+  return out;
+}
+
+/**
+ * @param append true면 이번 사이클에 이어 붙인다 (전송 단계 → 응답 단계 순서 보존)
+ * @param ffDays 빨리 가기가 닫은 날 구간 — 그 날 줄은 상한(CHANGE_MEMO_MAX) 밖에 전부 붙는다
+ */
+function recordChangeMemo(schema, state, changeLog, append = false, ffDays = null) {
+  const lines = changeMemoLines(schema, changeLog, ffDays);
+  const base = append
     ? [...(state.meta.lastChanges || []), ...lines].slice(-CHANGE_MEMO_MAX)
     : lines;
+  const ff = ffMemoLines(schema, changeLog, ffDays);
+  state.meta.lastChanges = ff.length ? [...base, ...ff] : base;
 }
 
 /**
@@ -11766,6 +12082,10 @@ function makeLookup(schema, vars) {
         if (v != null && v !== empty && !out.includes(v)) out.push(v);
       }
       return out;
+    }
+    // 주간 일정 오늘 칸 (v1.28.0) — 오늘 요일 칸 변수의 값(칸 없는 날·정산날은 ''). 같은 id의 파생이 있으면 양보 (deployed와 같은 결)
+    if (name === 'today_job' && schema.schedule && !derivedById.today_job) {
+      return scheduleMod.todayJob(scheduleMod.scheduleConfig(schema), vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null);
     }
     const d = derivedById[name];
     if (!d) return undefined;
@@ -12379,6 +12699,8 @@ function flushCheckpoints(schema, state, changeLog) {
 // seenSheets (v1.27.0): 이번 프롬프트에 실린 시트 이름들 — 어댑터가 마커에서 모아 넘긴다(send 상태에 실려 리롤에도 같다)
 function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } = {}) {
   const state = reconcileState(schema, clone(prevState));
+  // ⏩ 빨리 가기 (v1.28.0) — "새로 참이 되는 사건"의 기준은 들어온 상태(직전 출력 단계가 본 것). 1단계 버튼이 날을 넘기기 전에 적는다
+  const ffEntryTruth = state.meta.ff ? eventTruth(schema, state) : null;
   if (seenSheets) sheetMod.noteSeen(state, seenSheets, state.meta.turn);
   const changeLog = [];
   const injects = [];
@@ -12393,6 +12715,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   // 같은 사이클의 output(즉시·지연·브리지 소급 모두)에서 "방금 발동했다"를 알 수 없다.
   // 다음 sendPhase에서 통째로 리셋 → 리롤은 pre 스냅샷에서 재계산되므로 안전.
   state.meta.firedThisSend = {};
+  delete state.meta.ffRan;     // ⏩ 빨리 가기 결과는 그 전송의 것 (v1.28.0) — 1.6이 다시 적는다
   state.meta.suggestions = []; // 다음 행동 제안은 이번 입력으로 소비됐다 — 보조 AI가 새로 채운다
 
   // 0.5 갈림길 집행 — /선택은 명령 시점에 기록만 하고(pendingChoicePick) 여기서 집행한다.
@@ -12528,6 +12851,27 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   // 1.5 시간 진행 소비 — 액션(🌙 하루를 마친다 등)이 굳힌 진행량을 지금 반영해야
   // 아래 상태 블록의 날짜가 새 날로 나가고, AI가 이튿날 장면을 쓴다
   consumeTimeSkips(schema, state, changeLog);
+
+  // 1.6 ⏩ 빨리 가기 (v1.28.0 주간 일정) — 걸려 있으면 정산날까지 남은 날을 하루씩, 그날 일정으로 하루 닫기 액션을 돌린다.
+  // 1단계(버튼 경로)와 같은 일을 날마다 — 정산은 그 액션 한 벌. 버튼이 이미 오늘을 닫았으면 요일로 세므로 그다음 날부터다.
+  // 전송 단계라 리롤은 pre 스냅샷에서 같은 rng로 같은 결과. 결과는 meta.ffRan (응답 단계가 보조의 시간 입력을 버린다)
+  // 쉬는 전송 (최종 검토) — 갈림길이 걸려 있으면 고를 때까지, 사건 날에서 선 다음 전송에 소식이 와 있으면 그 한 번(설계 §5.3 "그 턴을 사건에 내주고":
+  // 사건은 출력 단계가 터뜨려 다음 전송에 실린다 — 그 전송에서 반복이 돌면 사건이 몰아 쓰기 속에 묻혔다). 걸린 채 다음 입력에 이어 간다
+  const ffMarks = [];   // 반복이 닫은 날마다의 변화 로그 구간 — 보조 원장이 날마다 한 줄로 싣는다(정산 사이의 날이 빠지지 않게)
+  if (state.meta.ff) {
+    const held = !!state.meta.ff.hold;
+    if (held) delete state.meta.ff.hold;
+    const rest = !!state.meta.pendingChoice || (held && state.meta.pendingNotifies.length > 0);
+    // perTurn(1턴 = 1일) 봇 — 빨리 가기가 걸려 있는 동안 날짜는 빨리 가기가 넘긴다(출력 단계의 턴 틱은 쉰다, 5.5).
+    // 1단계 [하루 마감] 버튼이 오늘을 닫았으면 그 하루치 틱을 여기서 낸다 — 안 내면 반복(또는 다음 전송)이 같은 날을 또 닫는다
+    let owed = 0;
+    const dcP = timeConfig(schema)?.advance === 'perTurn' ? dayCloseAction(schema) : null;
+    if (dcP && state.meta.firedThisSend[dcP.id]) { consumeTimeSkips(schema, state, changeLog, { perTurnTick: true }); owed = 1; }
+    if (!rest) {
+      const ran = runFastForward(schema, state, rng, changeLog, injects, { entryTruth: ffEntryTruth, ticks: owed, marks: ffMarks });
+      state.meta.ffRan = ran;
+    }
+  }
 
   // 1.7 교전 방치 판정 (v1.14.6 — 3.93에서 앞당김) — 상태 블록·지시문이 fight_on을 읽기 **전에** 정리한다. 전엔 지시문이
   // "교전 중"을 보고 난 뒤에 정리돼 같은 프롬프트에 "교전 중" 지시문과 "흐지부지 끝났다"가 같이 실렸다. 줄은 3.93 자리에 싣는다.
@@ -12683,7 +13027,8 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
 
   // 전송 단계에서 일어난 것(무장 액션 효과·시간 소비)도 "이미 반영됨"에 이어 붙인다 —
   // 이번 턴 보조 호출은 이 뒤에 오므로, 보조가 그걸 자기 몫으로 또 세면 안 된다.
-  recordChangeMemo(schema, state, changeLog, true);
+  // ⏩ 빨리 가기가 닫은 날은 날마다 한 줄로, 상한 밖에 전부 (정산 사이의 날이 하나라도 빠지면 보조가 그날 몫을 또 센다)
+  recordChangeMemo(schema, state, changeLog, true, ffMarks);
 
   return { state, promptBlock: lines.join('\n'), consumedActions, changeLog, activeDirectives,
     offstage: offstageFired(schema, state),
@@ -13071,7 +13416,9 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   {
     const tcfgP = timeConfig(schema);
     if (tcfgP && tcfgP.pins.length) {
-      const hit = tcfgP.pins.filter((p) => !p.action && pinMatchesText(p, pinText ?? seenText)); // 루아·off 모드도 서사+유저 글로 판정 (v1.14.6)
+      // 루아·off 모드도 서사+유저 글로 판정 (v1.14.6). ⏩ 빨리 가기 턴은 낱말을 안 본다 — 몰아 쓴 서사가 여러 날의 낱말을 담아
+      // add가 정산날 너머로 시계를 밀었다(최종 검토). 날짜는 반복이 정했다
+      const hit = state.meta.ffRan?.days > 0 ? [] : tcfgP.pins.filter((p) => !p.action && pinMatchesText(p, pinText ?? seenText));
       if (state.meta.timePin) {
         const from = Number(state.vars[SKIP_MIN]) || 0;
         // 전송 단계 set은 이미 굳었으니 0으로(보조 추정 버림). 대리 정산(proxy)의 set은 아직이라 그 값으로 갈아끼운다 (v1.14.5)
@@ -13090,7 +13437,10 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
 
   // 5.5 시간 진행 소비 — 보조가 보고한 진행량(skip_day/skip_min 델타)을 epoch에 굳힌다.
   // onTurn·이벤트보다 먼저라, 날짜 조건(dom == 1 등)이 걸린 이벤트가 새 날짜를 보고 발동한다.
-  consumeTimeSkips(schema, state, changeLog, { perTurnTick: true });
+  // perTurn 턴 틱은 ⏩ 빨리 가기가 걸려 있거나(멈춘 턴·사건 턴 — 남은 날은 반복이 넘긴다) 이번 전송에 틱을 냈으면 쉰다 —
+  // 안 쉬면 정산날에 닿은 뒤 하루가 더 갔다(일 → 월, 최종 검토 사소함 → 유저 요청으로 고침).
+  // 단 이번 응답 단계에서 하루 닫기 대리(5.4, 보조의 day_passed)가 그날을 닫았으면 틱을 낸다 — 안 내면 다음 반복이 같은 날을 또 닫는다
+  consumeTimeSkips(schema, state, changeLog, { perTurnTick: dayClosed || !(state.meta.ff || state.meta.ffRan?.ticks > 0) });
 
   // 5.7 커뮤니티 보드 (v0.95) — 보조가 실어 온 델타 적용 + 지표 표류(매 턴, 시드 rng).
   // 시간 소비 뒤여야 새 글의 날짜 도장이 이번 턴의 새 날짜로 찍힌다.
@@ -13188,24 +13538,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   const tcfgR = gcfg ? timeConfig(schema) : null;
   // 게이지 + 시간 체계면 항목 cooldown도 **날**로 잰다 — 턴으로 재면 같은 사건이 채팅 속도만큼 자주 돌아온다
   const nowMin = tcfgR ? Number(state.vars[EPOCH_KEY]) || 0 : null;
-  const eligibleNow = () => (re.table || []).filter((ev) => {
-    // 갈림길이 걸려 있는 동안 랜덤 갈림길도 후보에서 빠진다 (동시 1개 상한)
-    if (Array.isArray(ev.choices) && ev.choices.length && state.meta.pendingChoice) return false;
-    if (ev.cooldown != null) {
-      if (tcfgR) {
-        const at = state.meta.eventLastAt?.[ev.id];
-        if (at != null && (nowMin - at) / MIN_PER_DAY < ev.cooldown) return false;
-      } else {
-        const last = state.meta.eventLastFired[ev.id];
-        if (last != null && state.meta.turn - last < ev.cooldown) return false;
-      }
-    }
-    if (ev.when) {
-      const lookup = makeLookup(schema, state.vars);
-      if (!truthy(evaluate(ev.when, lookup, null))) return false;
-    }
-    return true;
-  });
+  const eligibleNow = () => randomEligible(schema, state); // 빨리 가기 미리 보기(v1.28.0)와 같은 한 벌
   // weight 비례로 하나 뽑는다 — 두 방식이 같은 한 벌을 쓴다 (옛 방식의 굴림 순서 그대로: 합계가 0보다 클 때만 rng 한 알)
   const pickOne = (eligible) => {
     const total = eligible.reduce((sum, e) => sum + (e.weight ?? 1), 0);
@@ -13400,6 +13733,237 @@ function toggleAction(schema, prevState, actionId) {
   state.meta.armed[actionId] = true;
   if (state.meta.autoArmed) delete state.meta.autoArmed[actionId];     // 손으로 켠 hold는 낱말이 사라져도 안 끈다
   return { state, armed: true };
+}
+
+// ── ⏩ 빨리 가기 (v1.28.0 주간 일정) ─────────────────────────────
+// 설계 docs/design-바이오로이드-타이쿤.md §5.3 · 계획 docs/plans/2026-12-21-주간-일정.md "정한 것".
+// 걸면(meta.ff) 다음 전송 1.6단계가 정산날까지 남은 날을 하루씩 하루 닫기 액션으로 닫는다. 'event'만 걸린 채 남고 나머지는 푼다.
+
+/** 요일 이름 — expose 목록과 무관하게 epoch에서 바로 (exposedValues는 expose에 든 이름만 돌려준다 — weekday를 안 보이는 봇도 일정이 돈다) */
+function weekdayOf(tcfg, epoch) {
+  const e = typeof epoch === 'number' && isFinite(epoch) ? epoch : tcfg.startEpoch;
+  return tcfg.weekdays[calendarOf(e, tcfg.calendar).wd];
+}
+
+/** 지금 요일 이름 — 시간 체계가 없으면 null */
+function weekdayNow(schema, vars) {
+  const tcfg = timeConfig(schema);
+  return tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null;
+}
+
+/** 패널 [⏩ 빨리 가기] — on이면 걸고 아니면 푼다. 못 걸면 blocked = 사유 글 (toggleAction과 같은 모양) */
+function armFastForward(schema, prevState, on) {
+  const state = reconcileState(schema, clone(prevState));
+  if (!on) { delete state.meta.ff; return { state, armed: false }; }
+  if (!dayCloseAction(schema)) return { state, armed: false, blocked: '하루 닫기 액션이 없어요 — 빨리 가기는 날마다 그 정산을 돌린다' };
+  const cfg = scheduleMod.scheduleConfig(schema);
+  const can = scheduleMod.canFastForward(cfg, weekdayNow(schema, state.vars));
+  if (!can.ok) return { state, armed: false, blocked: can.reason };
+  // 멈춤 조건이 이미 참이면 걸지 않는다 — 걸면 위기 속에서 하루를 더 닫고서야 섰다 (최종 검토)
+  const sw = cfg.ff.stopWhen;
+  if (sw) {
+    let hot;
+    try { hot = truthy(evaluate(sw, makeLookup(schema, state.vars), null)); }
+    catch (e) { return { state, armed: false, blocked: `멈춤 조건(${sw})을 계산할 수 없어요 — ${e.message}` }; }
+    if (hot) return { state, armed: false, blocked: `지금 멈춤 조건(${sw})이 참이라 건너뛸 수 없어요` };
+  }
+  state.meta.ff = { at: state.meta.turn };
+  return { state, armed: true };
+}
+
+/** 조건 이벤트의 지금 참·거짓 — 빨리 가기가 "새로 참"을 가리는 기준 (깨진 식은 거짓 — 응답 단계 7과 같음) */
+function eventTruth(schema, state) {
+  const out = {};
+  const evs = schema.rules?.events || [];
+  if (!evs.length) return out;
+  const lk = makeLookup(schema, state.vars);
+  for (const ev of evs) {
+    let t = false;
+    try { t = truthy(evaluate(ev.when, lk, null)); } catch { t = false; }
+    out[ev.id] = t;
+  }
+  return out;
+}
+
+/**
+ * 하루 닫기 한 번 — 전송 경로(1단계 버튼과 같은 일): 판정(전투 안무 판정은 건너뜀 — 응답 단계 5.4와 같음) → 효과 →
+ * 판정 줄은 이번 프롬프트로 → 그 액션의 시간 고정(set·add) → 시간 소비. 마지막 set 고정을 돌려준다(없으면 null).
+ * 액션의 inject는 날마다 되풀이하지 않는다(같은 글이 이미 있으면 건너뜀) — 날 줄과 guide가 그 몫을 한다.
+ * perTurn(1턴 = 1일) 봇은 닫기 하나가 하루다 — 턴 틱을 여기서 낸다(출력 단계는 그 턴 틱을 건너뛴다, 5.5).
+ */
+function closeDayAtSend(schema, state, dc, rng, changeLog, injects) {
+  const chk = dc.check ? (schema.checks || []).find((c) => c.id === dc.check) : null;
+  const res = chk && !(chk.fight && typeof chk.fight === 'object') ? rollCheck(schema, state, chk, rng, changeLog) : null;
+  applySets(schema, state, dc.effects, rng, changeLog, `action:${dc.id}`);
+  if (dc.inject && !injects.includes(dc.inject)) injects.push(dc.inject);
+  if (res) { injects.push(res.line); if (res.inject) injects.push(res.inject); }
+  const tcfg = timeConfig(schema);
+  const pins = tcfg ? tcfg.pins.filter((p) => p.action === dc.id) : [];
+  const setPin = applyTimePins(schema, state, pins, changeLog, 'timePin');
+  consumeTimeSkips(schema, state, changeLog, { perTurnTick: true });
+  return setPin || null;
+}
+
+/** 하루 닫기 한 번의 변화 — 숫자 변수의 처음→끝 증감 (시간 키·흐른 분은 뺀다) */
+function dayDeltas(schema, changes) {
+  const byId = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
+  const skip = new Set([EPOCH_KEY, SKIP_DAY, SKIP_MIN, TURN_MIN_KEY]);
+  const first = new Map();
+  const last = new Map();
+  for (const c of changes) {
+    const v = byId[c.id];
+    if (!v || skip.has(c.id) || (v.type !== 'int' && v.type !== 'float')) continue;
+    if (!first.has(c.id)) first.set(c.id, Number(c.from));
+    last.set(c.id, Number(c.to));
+  }
+  return [...first.keys()]
+    .map((id) => ({ label: byId[id].label || id, delta: last.get(id) - first.get(id) }))
+    .filter((d) => Number.isFinite(d.delta) && d.delta !== 0);
+}
+
+/**
+ * 랜덤 사건 후보 — 지금 터질 수 있는 표 항목 (응답 단계 8과 빨리 가기 미리 보기가 같은 한 벌을 쓴다, v1.28.0에서 꺼냄).
+ * 갈림길이 걸려 있으면 랜덤 갈림길은 빠진다(동시 1개). 게이지 + 시간 체계면 항목 cooldown은 날로 잰다.
+ */
+function randomEligible(schema, state) {
+  const re = schema.rules?.randomEvents;
+  if (!re) return [];
+  const tcfgR = gaugeMod.gaugeConfig(schema) ? timeConfig(schema) : null;
+  const nowMin = tcfgR ? Number(state.vars[EPOCH_KEY]) || 0 : null;
+  return (re.table || []).filter((ev) => {
+    if (Array.isArray(ev.choices) && ev.choices.length && state.meta.pendingChoice) return false;
+    if (ev.cooldown != null) {
+      if (tcfgR) {
+        const at = state.meta.eventLastAt?.[ev.id];
+        if (at != null && (nowMin - at) / MIN_PER_DAY < ev.cooldown) return false;
+      } else {
+        const last = state.meta.eventLastFired[ev.id];
+        if (last != null && state.meta.turn - last < ev.cooldown) return false;
+      }
+    }
+    if (ev.when) {
+      const lookup = makeLookup(schema, state.vars);
+      if (!truthy(evaluate(ev.when, lookup, null))) return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * 지금 서면 이 턴 출력 단계가 사건을 터뜨리나 (빨리 가기 한 바퀴의 맨 앞). 터뜨리지 않고 보기만 한다 — 여기서 서면 출력 단계가 지금처럼 터뜨린다.
+ * - 조건 이벤트: when이 **새로 참**이 되면. 기준(ctx.prevTruth)은 전송에 들어온 상태 = 직전 출력 단계가 본 상태 — 1단계 버튼·1.5 소비가
+ *   이미 넘긴 날의 사건도 잡는다(최종 검토). 응답 단계 7과 같은 거르기(터진 once·걸린 갈림길).
+ * - 사건 게이지: 이번 전송에 흐른 시간만큼 차면 100에 닿나 — 출력 단계가 이 턴에 채울 양과 같은 셈(흔들림 없는 평균 predictFill),
+ *   식힘 날은 먼저 뺀다. 전엔 "오늘 하루를 더"를 얹어 하루 일찍 섰고, 출력은 그만큼 안 채워 사건이 안 터진 채 멈춤만 되풀이됐다(최종 검토).
+ *   옛 chancePerTurn은 못 본다.
+ */
+function predictEventDay(schema, state, ctx) {
+  let hit = false;
+  const now = eventTruth(schema, state);
+  for (const ev of schema.rules?.events || []) {
+    const fresh = now[ev.id] && !ctx.prevTruth[ev.id];
+    ctx.prevTruth[ev.id] = now[ev.id];
+    if (!fresh) continue;
+    if (ev.once && state.meta.firedOnce[ev.id]) continue;
+    if (Array.isArray(ev.choices) && ev.choices.length && state.meta.pendingChoice) continue;
+    hit = true;
+  }
+  const gcfg = gaugeMod.gaugeConfig(schema);
+  if (!hit && gcfg && randomEligible(schema, state).length) {
+    const days = timeConfig(schema) ? (Number(state.vars[TURN_MIN_KEY]) || 0) / MIN_PER_DAY : 1;
+    const cool = Number(state.vars[gaugeMod.COOL_KEY]) || 0;
+    const g = Number(state.vars[gaugeMod.GAUGE_KEY]) || 0;
+    const add = gaugeMod.predictFill(gcfg, makeLookup(schema, state.vars), Math.max(0, days - cool), !(cool > 0));
+    if (g + add >= gaugeMod.GAUGE_MAX) hit = true;
+  }
+  return hit;
+}
+
+// 새벽(이 시각 전)에 시작한 닫기는 같은 요일에 끝나도 된다 — 지난밤의 잠이다 (수 02:00 → 수 07:00). 낮에 시작한 닫기가 같은 요일에 끝나면 하루를 못 넘긴 것
+const FF_NIGHT_END_HOUR = 5;
+
+/**
+ * 빨리 가기 한 번 (전송 1.6). 바퀴마다: stopWhen 참 → crisis(닫기 전에 — 위기 속에서 하루를 더 닫지 않는다) · 정산날 → settle ·
+ * 상한 → max · 사건 날 → event(정산 안 하고 선다, 걸린 채 + 다음 전송은 사건 턴) · 하루 닫기 when 거짓 → gate ·
+ * 닫기 — 하루가 안 넘어갔으면(epoch 정지, 또는 낮에 시작해 같은 요일) 그 닫기를 되돌리고 stuck.
+ * 식이 실행 중에 던지면(검증은 통과하는 타입 오류) stopWhen → crisis, 하루 닫기 when → gate — 전송을 죽이지 않는다.
+ * @param opts.entryTruth 전송에 들어온 상태의 조건 이벤트 참·거짓(eventTruth) — "새로 참"의 기준
+ * @param opts.ticks 반복 전에 이미 낸 perTurn 틱 수(1단계 버튼이 닫은 오늘 몫) — 결과 ticks에 더한다
+ * @param opts.marks 닫은 날마다 { day, start, end }(변화 로그 구간)를 받아 갈 배열 — 보조 원장이 날마다 한 줄로 싣는다
+ * @returns {{ days: number, stop: string, from: string|null, to: string|null, ticks?: number }} — ticks는 perTurn 봇에서 반복이 낸
+ *   턴 틱 수(0이면 키 없음). 있으면 출력 단계가 그 턴 틱을 건너뛴다(날짜는 반복이 이미 넘겼다)
+ */
+function runFastForward(schema, state, rng, changeLog, injects, { entryTruth = null, ticks = 0, marks = null } = {}) {
+  const cfg = scheduleMod.scheduleConfig(schema);
+  const dc = dayCloseAction(schema);
+  const from = weekdayNow(schema, state.vars);
+  const res = { days: 0, stop: 'gate', from, to: from };
+  const tcfg = timeConfig(schema);
+  if (!cfg || !cfg.ff || !cfg.settleDay || !dc || !tcfg) {
+    delete state.meta.ff;
+    injects.push(scheduleMod.stopLine('gate', from, cfg && cfg.ff, 0));
+    if (ticks) res.ticks = ticks;
+    return res;
+  }
+  const perTurn = tcfg.advance === 'perTurn';
+  const lines = [];
+  const ctx = { prevTruth: { ...(entryTruth || eventTruth(schema, state)) } };
+  const holds = (src) => { try { return truthy(evaluate(src, makeLookup(schema, state.vars), null)); } catch { return null; } };
+  let lastSetPin = null;
+  let stop;
+  for (;;) {
+    const today = weekdayNow(schema, state.vars);
+    if (cfg.ff.stopWhen && holds(cfg.ff.stopWhen) !== false) { stop = 'crisis'; break; }   // 던지면(null)도 선다
+    if (today === cfg.settleDay) { stop = 'settle'; break; }
+    if (res.days >= scheduleMod.FF_MAX_DAYS) { stop = 'max'; break; }
+    if (predictEventDay(schema, state, ctx)) { stop = 'event'; break; }
+    if (dc.when && holds(dc.when) !== true) { stop = 'gate'; break; }
+    const job = scheduleMod.todayJob(cfg, state.vars, today);
+    const snap = clone(state);
+    const mark = changeLog.length, imark = injects.length;
+    const epoch0 = state.vars[EPOCH_KEY];
+    const night = calendarOf(epoch0, tcfg.calendar).h < FF_NIGHT_END_HOUR;
+    const sp = closeDayAtSend(schema, state, dc, rng, changeLog, injects);
+    if (!(state.vars[EPOCH_KEY] > epoch0) || (!night && weekdayNow(schema, state.vars) === today)) {
+      // 하루를 못 넘긴 닫기 — 되돌린다 (같은 요일을 또 정산하지 않게: 잠 8시간 set 고정이면 목을 세 번 닫았다).
+      // 제자리로 되돌린다 — state.meta·state.vars의 정체가 바뀌면 부르는 쪽이 먼저 잡은 참조(state.meta.ffRan = …)가 옛 객체에 쓴다
+      for (const k of Object.keys(state)) if (!(k in snap)) delete state[k];
+      for (const [k, v] of Object.entries(snap)) {
+        const cur = state[k];
+        if (v && typeof v === 'object' && !Array.isArray(v) && cur && typeof cur === 'object' && !Array.isArray(cur)) {
+          for (const kk of Object.keys(cur)) delete cur[kk];
+          Object.assign(cur, v);
+        } else state[k] = v;
+      }
+      changeLog.length = mark;
+      injects.length = imark;
+      stop = 'stuck';
+      break;
+    }
+    if (sp) lastSetPin = sp;
+    if (perTurn) ticks++;
+    res.days++;
+    if (marks) marks.push({ day: today, start: mark, end: changeLog.length });
+    lines.push(scheduleMod.dayLine(today, job, dayDeltas(schema, changeLog.slice(mark))));
+  }
+  res.stop = stop;
+  res.to = weekdayNow(schema, state.vars);
+  if (ticks) res.ticks = ticks;
+  if (stop === 'event') state.meta.ff.hold = true;   // 사건 소식은 다음 전송에 실린다 — 그 전송은 사건 턴(1.6이 쉰다)
+  else delete state.meta.ff;
+  // 정산날에 건 채 남아 있던 경우(첫 바퀴가 정산날) — 아무것도 안 하고 푼다
+  if (res.days === 0 && stop === 'settle') return res;
+  if (res.days) injects.push(scheduleMod.headLine(from, res.to, res.days));
+  injects.push(...lines, scheduleMod.stopLine(stop, res.to, cfg.ff, res.days));
+  if (res.days) {
+    // 제작자 guide는 정산날까지 간 턴 것 — 도중에 서면 멈춘 날 아침 장면으로 (기본 guide가 "정산날 아침"을 말해 멈춤 줄과 어긋났다)
+    injects.push(stop === 'settle' ? cfg.ff.guide : scheduleMod.pauseGuideLine(res.to));
+    // 날짜는 반복이 정했다 — 하루 닫기가 이번 전송에 돈 것으로 치고(유령 밤 빗장·쿨다운) 보조의 skip_min 창구를 닫는다
+    state.meta.firedThisSend[dc.id] = true;
+    state.meta.actionLastUsed[dc.id] = state.meta.turn;
+    state.meta.timePin = lastSetPin ? { min: lastSetPin.min, label: lastSetPin.label || lastSetPin.action } : { min: 0, label: '빨리 가기' };
+  }
+  return res;
 }
 
 // ── 낱말 자동 무장 (v1.7.7) — 유저 글에 액션의 keywords가 있으면 버튼을 안 눌러도 그 턴에 무장 ──
@@ -13613,6 +14177,8 @@ function auxAllowList(schema, text, state = null) {
   }
   // 시간 고정 턴 (v1.9.11) — 액션 set 항목이 굳힌 턴엔 보조 추정을 받아도 버리니 창구를 아예 닫는다
   if (state?.meta?.timePin) allow = allow.filter((a) => a.id !== SKIP_MIN);
+  // ⏩ 빨리 가기 턴 (v1.28.0) — 날짜·시각은 반복이 정했다. 보조의 날 창구도 닫는다(몰아 쓴 서사의 "며칠 뒤"를 또 세지 않게)
+  if (state?.meta?.ffRan?.days > 0) allow = allow.filter((a) => a.id !== SKIP_DAY && a.id !== SKIP_MIN);
   // 갈림길 대기 중엔 그 선택지들이 만질 변수만 잠깐 뺀다 — 서사가 결과를 앞질러 굳히는 것을 막는다.
   // 전부 잠그면 선택과 무관한 값(호감도 등)까지 얼어붙으므로, 해당 변수만이다.
   if (state?.meta?.pendingChoice) {
@@ -13740,7 +14306,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   // 숫자를 직접 줄 수 있는 봇(romance)은 그쪽이 더 표현력이 크고, 두 창구를 같이 열면
   // "자정 넘을 때만 skip_day" 규칙과 "하루 넘어가면 day_passed"가 서로 부딪친다.
   // 브리지 굽기(allowAll)에는 안 싣는다 — 브리지는 changes/reasons만 회수한다.
-  const dayCloseSpec = (!opts.allowAll && !allow.some((a) => a.id === SKIP_DAY))
+  // ⏩ 빨리 가기 턴(v1.28.0)엔 안 싣는다 — 반복이 이미 날을 닫았다
+  const dayCloseSpec = (!opts.allowAll && !allow.some((a) => a.id === SKIP_DAY) && !(state?.meta?.ffRan?.days > 0))
     ? dayCloseAction(schema) : null;
 
   // 신고 전용 불일치 채널 (v0.71) — 허용 목록에 아예 없는 변수 = 서사가 손대면 안 되는
@@ -13784,7 +14351,10 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     memo ? '- 위 "이미 반영된 변화"는 시스템이 이미 끝낸 일이다. 같은 것을 다시 세지 마라. 이번 턴 서사에서 **새로** 일어난 것만 보고하라.' : null,
     historyText ? '- 앞선 대화는 맥락 파악용이다. 거기서 이미 반영된 변화를 다시 세지 마라. 이번 턴 서사에서 새로 일어난 것만 반영하라.' : null,
     // 시간 — 절대 시점 서술("저녁이 되었다")을 [지금] 기준의 델타로 바꾸게 한다
-    state?.meta?.timePin ? `- 이번 턴에 흐르는 시간은 시스템이 "${state.meta.timePin.label}" ${state.meta.timePin.min}분으로 굳혔다 — ${SKIP_MIN}은 적지 마라.` : null,
+    // ⏩ 빨리 가기 턴 — 시간 고정 줄 대신(그 깃발은 반복의 마지막 닫기 몫이라 "N분"이 틀리다) 날짜를 누가 넘겼는지 말한다
+    state?.meta?.ffRan?.days > 0
+      ? `- 이번 턴의 날짜는 시스템이 빨리 가기로 넘겼다(${state.meta.ffRan.from} → ${state.meta.ffRan.to}, ${state.meta.ffRan.days}일) — 날짜·시간은 적지 마라. 그 날들의 정산은 위 "이미 반영된 변화"에 다 있다.`
+      : state?.meta?.timePin ? `- 이번 턴에 흐르는 시간은 시스템이 "${state.meta.timePin.label}" ${state.meta.timePin.min}분으로 굳혔다 — ${SKIP_MIN}은 적지 마라.` : null,
     // 시각 보고 (v1.19.0) — 빼기를 시키지 않는다. 시각은 두 번 적어도 같은 시각이라 "밤이 되었다"를 다시 읽어도 시계가 더 안 밀린다
     clockAsk
       ? `- 시간은 분으로 계산하지 말고 시각으로 보고하라: 이번 서사가 끝난 시점의 시각을 최상위(changes 바깥) "clock"에 "HH:mm"(24시간)으로 적어라 — 흐른 분은 시스템이 [지금]과 비교해 계산한다. 시간이 흐르지 않았으면 clock을 넣지 마라. 회상·약속·대사 속 시각이 아니라, 장면이 끝난 지금의 시각이다.`
@@ -14222,6 +14792,7 @@ module.exports = {
   sendPhase, outputPhase, toggleAction, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   renderTemplate, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
+  weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)
   DEFAULT_TEXT_MAXLEN, DEFAULT_LIST_MAX_ITEMS, DEFAULT_LIST_ITEM_MAXLEN,
 };
 
@@ -21384,7 +21955,7 @@ const SCHEMA_HARD_RULES = [
   + '"이 중에서 N명"은 보조 AI에게 이름을 지어내게 하지 말고 이걸 쓰세요. 한 번만 뽑으려면 `once: true` 이벤트에 `"when": "count(목록) == 0"`.',
   '- `derived`는 계산 전용입니다. 효과의 `set` 대상이 될 수 없습니다.',
   '- 수식에서 참조하는 이름은 반드시 `vars` 또는 `derived`에 정의돼 있어야 합니다. 없는 이름을 쓰면 거부됩니다. '
-  + '(예외: 편성표 `party`가 있으면 `deployed` — 편성 슬롯에 앉은 이름들의 읽기 전용 목록 — 를 쓸 수 있습니다)',
+  + '(예외: 편성표 `party`가 있으면 `deployed` — 편성 슬롯에 앉은 이름들의 읽기 전용 목록 — 를, 주간 일정 `schedule`이 있으면 `today_job` — 오늘 요일 칸의 값 — 을 쓸 수 있습니다)',
   '- `updater.allow[].id`도 `vars`에 있어야 하며, 숫자형에는 `maxDelta`를 주는 것이 좋습니다(없으면 AI가 무제한으로 바꿉니다).',
   '- `updater.contextTurns`는 1~5 정수입니다.',
   '- `promptState.template`, `directives[].text`, `statusUI` 안의 `{이름}` 자리표시자도 정의된 변수여야 합니다.',
@@ -21406,6 +21977,8 @@ const SCHEMA_EXPR_RULES = [
   '편성표(`party`)가 있으면 `deployed`(편성 슬롯에 앉은 이름들, 읽기 전용 목록)가 자동 제공됩니다 — '
   + '`has(deployed, "아린")`으로 "지금 편성돼 있나"를 조건·showWhen·지시문 어디서든 묻습니다. '
   + '`party.tabs[].when`에 걸면 그 탭이 조건이 참일 때만 보입니다 (인물별 스킬트리 탭 걸러내기).',
+  '주간 일정(`schedule`)이 있으면 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)이 자동 제공됩니다 — '
+  + '하루 닫기 효과에서 `today_job == "우유"`처럼 그날 할 일을 읽습니다.',
   '**`rand()`는 효과(effects)에서만** 씁니다. 조건(`when`)과 `derived`에는 쓸 수 없습니다.',
   '  → 주사위가 필요하면 "효과에서 굴려 변수에 담고 → 그 변수로 분기"하는 2단 구조를 쓰세요.',
   '대입·반복문·점 접근(`a.b`)·배열 인덱싱은 없습니다. 목록은 `count`/`has`/`sum`으로만 다룹니다.',
@@ -21703,9 +22276,10 @@ const FEATURE_MAP = [
   { id: 'party', name: '편성표', keys: ['party'], where: '[편성표] 탭',
     what: '인물을 자리에 앉히는 편성·포인트로 올리는 스킬 탭·대장 화면',
     on: (s) => fmObj(s.party), words: /편성|파티|스킬\s?트리|\bparty\b/i, rules: SCHEMA_PARTY_RULES },
-  { id: 'calendar', name: '달력', keys: ['calendar'], where: '[달력] 탭',
-    what: '기념일 달력·날짜 클릭 일정 (시간 체계 필요)',
-    on: (s) => fmObj(s.calendar), words: /달력|기념일|일정|\bcalendar\b/i, rules: SCHEMA_CALENDAR_RULES },
+  // 주간 일정(v1.28.0 schedule)은 같은 [달력] 탭이라 이 줄에 얹는다 — 지도가 매 턴 5KB 상한에 거의 닿아 따로 한 줄을 둘 자리가 없다
+  { id: 'calendar', name: '달력·일정', keys: ['calendar', 'schedule'], where: '[달력] 탭',
+    what: '기념일 달력·날짜 클릭 일정·주간 일정 (시간 체계 필요)',
+    on: (s) => fmObj(s.calendar) || fmObj(s.schedule), words: /달력|기념일|일정|빨리\s?가기|today_job|\bcalendar\b|\bschedule\b/i, rules: SCHEMA_CALENDAR_RULES },
   { id: 'scenario', name: '시나리오', keys: ['scenario'], where: '[시나리오] 탭',
     what: '중심 이야기를 막 단위로 — 조건 해금, 숨은 글은 그 막까지 프롬프트에 안 감',
     on: (s) => fmN(s.scenario?.acts) > 0, words: /시나리오|기승전결|\bscenario\b/i, rules: SCHEMA_SCENARIO_RULES },
@@ -21985,6 +22559,14 @@ function patchIdDigest(schema) {
         : []),
       '- 조건식에서는 `deployed`(편성 슬롯에 앉은 이름들, 읽기 전용 목록)를 쓸 수 있습니다 — `has(deployed, "이름")`');
   }
+  // 주간 일정(v1.28.0) — 패치 병합 밖. 요일 칸 변수와 오늘 칸 이름만 알린다 (편성표 참조 절과 같은 결)
+  if (schema.schedule && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
+    const sdays = schema.schedule.days && typeof schema.schedule.days === 'object' ? schema.schedule.days : {};
+    const dayVars = [...new Set(Object.values(sdays).filter((v) => typeof v === 'string' && v))];
+    out.push('', '### 주간 일정 (schedule) — 패치로 못 다룹니다. 참조만 알아 두세요',
+      `- 요일 칸 변수: ${dayVars.map((v) => `\`${v}\``).join(' ') || '(없음)'} — **remove 금지** (지우면 가져오기 정지)`,
+      '- 조건식·자리표시자에서는 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)을 쓸 수 있습니다');
+  }
   // 매 턴 정산(onTurn, v1.9.22) — 커뮤니티 제보(에렌샤): "onTurn으로 옮긴 HP·MP 차감 공식을 어시스턴트가 '없다'고 한다".
   // 패치로 못 고치는 건 id 없는 순서 목록이라서(부분 패치 불성립)지만 못 읽게 할 이유는 없었다 — 편성표처럼 참조 절로 전문을 싣는다.
   // (인라인 구간 — 모듈 호출 없이 JSON만 쓴다)
@@ -22070,6 +22652,10 @@ function featureDigestLines(s) {
       + '해금 조건이 읽는 변수는 **remove 금지**. 조건식에서 `scn_act`·`scn_turns`를 읽을 수 있습니다');
   }
   if (fmObj(s.checkpoint)) lines.push(`- **되감기**: ${brief(s.checkpoint, ['notify'])}`);
+  if (fmObj(s.schedule)) {
+    const sd = fmObj(s.schedule.days) ? s.schedule.days : {};
+    lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd))}`);
+  }
   for (const lc of (Array.isArray(s.liveChoices) ? s.liveChoices.filter(fmObj) : fmObj(s.liveChoices) ? [s.liveChoices] : [])) lines.push(`- **보조 갈림길**: ${brief(lc)}`);
   if (fmObj(s.rules?.randomEvents?.gauge)) lines.push(`- **사건 게이지**: ${brief(s.rules.randomEvents.gauge)}`);
   if (fmN(s.pools)) lines.push(`- **후보 풀**: ${s.pools.filter(fmObj).map((p) => `\`${p.id}\`${p.label ? `(${p.label})` : ''} 후보 ${fmN(p.items)}개`).join(' · ')}`);
@@ -22191,7 +22777,7 @@ function schemaIsBlank(s) {
     + n(s.setup && s.setup.presets)
     // 변수 없이 도는 절 (v1.15.1) — 시나리오·게시판·비밀만 있는 봇도 빈 봇이 아니다. validate.activeSections와 같은 목록을
     // 여기 다시 적는 건 테스트 하니스가 이 함수를 잘라 쓰기 때문(금지 #8) — 절이 늘면 둘 다 고친다.
-    + [s.board, s.messenger, s.shop, s.questBoard, s.map, s.calendar, s.party, s.checkpoint, s.liveChoices, s.time, s.suggest, s.sheets]
+    + [s.board, s.messenger, s.shop, s.questBoard, s.map, s.calendar, s.schedule, s.party, s.checkpoint, s.liveChoices, s.time, s.suggest, s.sheets]
       .filter((o) => o && typeof o === 'object' && !Array.isArray(o)).length
     + n(s.shops) + n(s.scenario && s.scenario.acts) + n(s.secrets) + n(s.fronts) + n(s.liveChoices) === 0;
 }
@@ -23281,7 +23867,7 @@ const TAB_SLICES = {
   status: { keys: ['statusUI'], sub: 'groups', subOpt: ['layout', 'position'], label: '상태창' },
   // 달력(v0.63.1) — calendar 객체 통째 교체. css는 제작자 손값이라 원문 보존을 요청서가
   // 못박는다. 일정 목록 변수·만료 규칙은 vars/rules 절 몫 — 📅 카드가 순차로 나눠 맡긴다.
-  calendar: { keys: ['calendar'], label: '달력' },
+  calendar: { keys: ['calendar', 'schedule'], label: '달력' },   // 📅 주간 일정(v1.28.0)도 이 탭의 카드
   // 보드(v0.95) — board 객체 통째 교체. css·guide는 제작자 손값이라 원문 보존.
   board: { keys: ['board'], label: '보드' },
   // 상점(v0.96) — shop 객체 통째 교체. 같은 원문 보존 규약.
@@ -25520,7 +26106,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const allIds = [...schema.vars.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
                     ...schema.derived.map((d) => [d.id, `${d.label ?? d.id} (${d.id}, 자동)`]),
                     // 시간 노출 파생 — 시간 체계가 켜져 있으면 날짜·시각도 상태창 항목이 된다
-                    ...(timeConfig(schema)?.expose ?? []).map((n) => [n, `${EXPOSED_LABELS[n]} (${n}, 시간)`])];
+                    ...(timeConfig(schema)?.expose ?? []).map((n) => [n, `${EXPOSED_LABELS[n]} (${n}, 시간)`]),
+                    // 주간 일정(v1.28.0) — 오늘 요일 칸의 값
+                    ...(schema.schedule && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)
+                      ? [['today_job', '오늘 일 (today_job, 일정)']] : [])];
     const initialStatusState = engine.initState(schema);
     const statusLookup = engine.makeLookup(schema, initialStatusState.vars);
     const statusValidation = validateSchema(schema);
@@ -30014,6 +30603,92 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           } }, '시간 탭으로 이동'))));
       return wrap;
     }
+    // 📅 주간 일정 (v1.28.0) — 달력이 없어도 쓴다(시간 체계만 있으면). 요일 칸 = enum 변수, 정산날엔 칸 없음,
+    // ⏩ 빨리 가기는 하루 닫기 액션(dayClose)이 있어야 한다. 검증 오류는 '달력' 이름표로 알린다(areaLabel).
+    const scheduleCard = () => {
+      const sField = (label, control, help = '') => h('label', { class: 'sce-calendar-field' },
+        h('span', {}, label), control, help ? h('small', {}, help) : null);
+      const body = h('div', { class: 'sce-calendar-section-body' });
+      const card = h('section', { class: 'sce-calendar-section sce-schedule-card' },
+        h('div', { class: 'sce-calendar-section-head' },
+          h('div', { class: 'sce-calendar-step' }, '📅'),
+          h('div', { class: 'sce-calendar-section-title' }, '주간 일정'),
+          h('div', { class: 'sce-calendar-section-copy' }, '요일마다 할 일을 고르는 한 주 계획 — 오늘 칸은 조건식·상태창에서 today_job으로 읽습니다.')),
+        body);
+      const S = schema.schedule;
+      if (!S || typeof S !== 'object' || Array.isArray(S)) {
+        body.appendChild(h('button', { type: 'button', class: 'sce-btn', onclick: () => {
+          schema.schedule = { days: {}, settleDay: tcfg.weekdays[tcfg.weekdays.length - 1] }; rerender();
+        } }, '주간 일정 만들기'));
+        return card;
+      }
+      // 그리기는 스키마를 안 고친다 — days가 없거나 모양이 틀려도 읽을 땐 빈 칸으로 보고, 칸을 고를 때 만든다
+      const isObjS = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+      const D = isObjS(S.days) ? S.days : {};
+      const setDay = (d, x) => { if (!isObjS(S.days)) S.days = {}; if (x) S.days[d] = x; else delete S.days[d]; };
+      const W = tcfg.weekdays;
+      const si = W.indexOf(S.settleDay);
+      const order = si < 0 ? [...W] : W.map((_, i) => W[(si + 1 + i) % W.length]); // 정산날 다음 날부터, 정산날 마지막
+      const enums = schema.vars.filter((v) => v.type === 'enum');
+      body.appendChild(h('div', { class: 'sce-calendar-field-grid' },
+        sField('버튼 이름', bindInput(S.label, (x) => { S.label = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '이번 주 일정' })),
+        sField('아이콘', bindInput(S.icon, (x) => { S.icon = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '📅' })),
+        sField('정산날', bindSelect(S.settleDay ?? '', [['', '없음'], ...W.map((d) => [d, d])], (x) => {
+          if (x) { S.settleDay = x; if (isObjS(S.days)) delete S.days[x]; } else delete S.settleDay;
+          if (S.fastForward && Array.isArray(S.fastForward.days)) S.fastForward.days = S.fastForward.days.filter((d) => d !== x);
+          rerender();
+        }), '정산날엔 칸을 두지 않습니다 — 빨리 가기는 정산날까지 갑니다.')));
+      if (!enums.length) {
+        body.appendChild(h('div', { class: 'sce-hint' }, '고를 일 목록이 될 enum 변수가 없어요 — [변수] 탭에서 enum 변수(예: 우유·꿀·휴식)를 먼저 만드세요.'));
+      }
+      const dayGrid = h('div', { class: 'sce-calendar-field-grid' });
+      for (const d of order) {
+        if (d === S.settleDay) continue;
+        dayGrid.appendChild(sField(`${d} 칸`, bindSelect(D[d] ?? '', [['', '칸 없음'], ...enums.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])],
+          (x) => { setDay(d, x); rerender(); })));
+      }
+      body.appendChild(dayGrid);
+      const F = S.fastForward && typeof S.fastForward === 'object' && !Array.isArray(S.fastForward) ? S.fastForward : null;
+      const hasDc = (schema.actions || []).some((a) => a && a.dayClose === true);
+      body.appendChild(h('div', { class: 'sce-calendar-field-grid' },
+        sField('⏩ 빨리 가기', bindSelect(F ? 'on' : '', [['', '안 씀'], ['on', '씀']], (x) => {
+          // 기본 요일 = 정산날과 그 전날을 뺀 앞쪽 날들 (정산날 일 → 월~금)
+          if (x) S.fastForward = { days: order.slice(0, Math.max(0, order.length - 2)).filter((d) => d !== S.settleDay) };
+          else delete S.fastForward;
+          rerender();
+        }), hasDc ? '정산날까지 남은 날을 계획대로 하루씩 넘깁니다 (사건이 날 날엔 멈춤).'
+          : '하루 닫기 액션(dayClose)이 있어야 합니다 — [액션] 탭에서 하루 닫기를 켜세요.')));
+      const FD = F && Array.isArray(F.days) ? F.days : [];
+      if (F) {
+        body.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-hint' }, '쓸 수 있는 요일:'),
+          ...order.filter((d) => d !== S.settleDay).map((d) => bindCheck(FD.includes(d), (on) => {
+            F.days = on ? order.filter((x) => x === d || FD.includes(x)) : FD.filter((x) => x !== d);
+            rerender();
+          }, d))));
+        body.appendChild(h('div', { class: 'sce-calendar-field-grid' },
+          sField('경고 글', bindInput(F.confirm, (x) => { F.confirm = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '이번 주를 건너뜁니다 — …' })),
+          sField('멈춤 조건 (stopWhen)', bindInput(F.stopWhen, (x) => { F.stopWhen = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: 'fuel <= 0' }),
+            '참이 되면 그날 아침에서 서고 빨리 가기가 풀립니다. 이미 참이면 걸 수 없습니다.'),
+          sField('몰아 쓰기 지침 (guide)', bindInput(F.guide, (x) => { F.guide = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '지나간 날들을 짧게 몰아 쓰고 …' }),
+            '정산날까지 간 턴에 실립니다 — 도중에 서면 "그날 아침 장면에서 멈춰라"가 대신 갑니다.')));
+      }
+      // 남은 칸 정리 — [시간] 탭에서 요일 이름을 바꾼 뒤 남은 옛 키, JSON·패치로 들어온 정산날 칸, 빨리 가기 요일의 옛 이름.
+      // 위 칸들은 지금 요일만 그려서 이것들은 검증 오류가 계속 나는데도 카드로 못 지웠다 — 여기서 하나씩 뺀다
+      const why = (k) => (k === S.settleDay ? '정산날' : '요일 이름에 없음');
+      const staleDays = Object.keys(D).filter((k) => !W.includes(k) || k === S.settleDay);
+      const staleFf = FD.filter((d) => !W.includes(d) || d === S.settleDay);
+      if (staleDays.length || staleFf.length) {
+        body.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-hint' }, '정리할 칸:'),
+          ...staleDays.map((k) => h('button', { type: 'button', class: 'sce-btn sce-sched-stale', title: `요일 칸 '${k}' 지우기`,
+            onclick: () => { if (isObjS(S.days)) delete S.days[k]; rerender(); } }, `✕ ${k} 칸 (${why(k)})`)),
+          ...staleFf.map((d) => h('button', { type: 'button', class: 'sce-btn sce-sched-stale', title: `빨리 가기 요일에서 '${d}' 빼기`,
+            onclick: () => { if (F && Array.isArray(F.days)) F.days = F.days.filter((x) => x !== d); rerender(); } }, `✕ 빨리 가기 ${d} (${why(d)})`))));
+      }
+      body.appendChild(h('div', { class: 'sce-calendar-danger' },
+        h('span', {}, '주간 일정을 작업본에서 제거합니다.'),
+        h('button', { type: 'button', class: 'sce-btn sce-danger', onclick: () => { delete schema.schedule; rerender(); } }, '주간 일정 제거')));
+      return card;
+    };
     const lists = schema.vars.filter((v) => v.type === 'list');
     const calendarAiTools = () => h('details', { class: 'sce-calendar-ai' },
       h('summary', {}, h('span', {}, 'AI로 달력 초안 만들기'),
@@ -30031,6 +30706,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             rerender();
           } }, '달력 만들기'))));
       wrap.appendChild(calendarAiTools());
+      wrap.appendChild(scheduleCard());
       return wrap;
     }
 
@@ -30278,6 +30954,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('button', { type: 'button', class: 'sce-btn sce-danger', onclick: () => {
         delete schema.calendar; rerender();
       } }, '달력 제거')));
+    wrap.appendChild(scheduleCard());
     return wrap;
   }
 
@@ -33947,6 +34624,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       where = indexLabel('기념일', m);
     } else if (p.startsWith('$.calendar')) {
       where = '달력 설정';
+    } else if (p.startsWith('$.schedule')) {
+      where = '주간 일정';
     } else if (p.startsWith('$.board')) {
       where = '커뮤니티 보드';
     } else if (p.startsWith('$.assets')) {
@@ -34951,6 +35630,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (p.startsWith('$.statusUI')) return '상태창';
       if (p.startsWith('$.party')) return '편성표';
       if (p.startsWith('$.calendar')) return '달력';
+      if (p.startsWith('$.schedule')) return '달력';
       if (p.startsWith('$.time')) return '시간';
       if (p.startsWith('$.setup')) return '새 시작';
       if (p.startsWith('$.messenger')) return '메신저';
@@ -40273,6 +40953,16 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 });
 
 
+// ── v1.27.3 ───────────────────────────────────────────────
+// 🎨 상태창 CSS에 {{raw::}} — 질감은 카드 에셋 주소로 (커뮤니티 제보 2026-12-21: 상태창마다 기본·템플릿 CSS가 다시 들어가는데 질감 그림을 넣으면
+//   CSS가 수십 KB라 쌓일수록 무겁다). 뿌리 하나가 우리 쪽이었다 — scopeCss가 `url({{raw::질감}})`의 {{를 블록으로 읽어 CSS를 망가뜨려서
+//   제작자는 그림을 base64로 박을 수밖에 없었다. 리수는 display 뒤에 {{raw::}}를 에셋 주소로 풀고 <style> 안 나머지 CBS도 CSS 해석 전에 푼다.
+// - validate.maskCbs — CSS 속 CBS를 괄호 없는 자리표로 감춰 읽고 그대로 돌려놓는다(중첩 짝 세기, 안 닫힌 {{는 손 안 댐). scopeCss와
+//   검증기 cssChatProblems가 같이 쓴다(전엔 {{raw::}}를 "중첩 CSS"로, {{user}}를 "{user} 자리표시자"로 오진했다).
+// - 규칙을 감싼 CBS({{#when}}…{{/when}})는 선택자에서 떼어 앞에 둔다 — 범위 접두가 CBS 앞에 끼면 리수가 CBS를 지운 자리에 접두만 남아 다음 규칙이 깨진다.
+// - 편집기 미리보기·게임 패널은 리수를 안 거쳐 {{raw::}} 주소가 안 풀린다(그 그림만 빠진다) — 다음 판 후보.
+// - 같은 제보의 나머지(CSS를 메시지마다 넣지 말고 한 벌만 · 최근 N개만 펼치기)는 권한 단계 정책을 정한 뒤에.
+
 // ── v1.27.2 ───────────────────────────────────────────────
 // 🎨 번호 붙은 그림은 번호 없이 — 고르는 건 리수 (유저 2026-12-21: "에셋이 화남1·2·3, 기쁨1·2처럼 있으면 감정별 개수가 달라도 랜덤으로" ·
 //   리수는 같은 이름 에셋이면 그중 하나를 고른다는데 PC엔 같은 이름 파일을 못 둬서 번호를 붙이고, 그걸 리수에서 하나하나 지우는 건 비효율).
@@ -43903,6 +44593,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
   const questMod = SimCore.require('quest');       // 의뢰판 (v1.7.9)
   const mapMod = SimCore.require('map');           // 지도 (v1.23.0)
+  const scheduleMod = SimCore.require('schedule'); // 📅 주간 일정 (v1.28.0) — 게임 패널 8호
   const profileMod = SimCore.require('profile');   // 🔀 프로필 (v1.24.0) — 한 봇에 판 여러 벌, 채팅마다 하나
   const bundleMod = SimCore.require('bundle');     // 🧩 번들 조각 · 업데이트 병합 (v1.25.0)
   const choiceMod = SimCore.require('choice');     // 보조 갈림길 (v1.8.0) — 지연 경로 적용 (v1.14.6)
@@ -45444,6 +46135,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   let msgrView = { mode: 'list', roomId: null, kind: 'dm', picked: [], gname: '' };
   let questView = { tab: 'offers' };                // 의뢰판 (v1.7.9): 'offers' 게시 | 'mine' 수주 중
   let mapUi = { cat: null, sel: null, sheet: null }; // 지도 (v1.23.0): 분류 거르기 · 고른 장소 열쇠 · 구경 중인 장(v1.26.0, null = 지금 여기를 따라간다)
+  let scheduleView = { confirm: false };             // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나
   let questBusy = false;
   let msgrBusy = false;                             // 메신저 전용 보조 호출 진행 중
   let startPresetId = null;  // 이 캐릭터에 저장된 새 시작 프리셋 (v0.85.2 — 새 채팅마다 자동 적용)
@@ -47376,6 +48068,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       // 지도 (v1.23.0) — 게임 패널 7호. 보기 전용이라 게이트가 없다
       const mp = mapMod.mapButtonSpec(schema);
       if (mp) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
+      const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0)
+      if (sc) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
       // 메신저 (v1.2.0) — 게임 패널 5호. 열람은 항상이므로 when이 닫혀도 버튼은 둔다 (보드 규약)
       const mg = msgrMod.msgrConfig(schema);
       if (mg) specs.push({ key: 'msgr', kind: 'msgr', tab: null, label: mg.label, icon: mg.icon });
@@ -47495,6 +48189,15 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       #sc-game .scg-chip.scg-clear { border-color:#8f3a4c; color:#f2aab6; background:#241019; }
       #sc-game .scg-roster { margin-top:10px; color:#7d8aa5; font-size:12px; }
       #sc-game .scg-notice { margin-top:10px; font-size:12.5px; color:#ffd166; min-height:1.2em; }
+      #sc-game .scs-day { display:flex; align-items:center; gap:10px; padding:7px 10px; border-bottom:1px solid #1f2b47; }
+      #sc-game .scs-day.scs-today { background:#16203a; border-radius:8px; }
+      #sc-game .scs-day.scs-past { opacity:.55; }
+      #sc-game .scs-name { flex:0 0 auto; min-width:56px; color:#9db8e8; font-size:12.5px; }
+      #sc-game .scs-chips { display:flex; flex-wrap:wrap; gap:6px; }
+      #sc-game .scs-mark { color:#5d6b87; font-size:12px; }
+      #sc-game .scs-ff { margin-top:12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+      #sc-game .scs-confirm { border:1px solid #7a5d1e; border-radius:10px; background:#241c0b; padding:10px 12px; }
+      #sc-game .scs-confirm p { margin:0 0 4px; width:100%; color:#ffd166; font-size:13px; }
       /* 상점 (v0.96) — 기본 스킨. 봇의 shop.css가 덮어쓴다 */
       #sc-game .sch-wallet { font-size:13px; color:#8fd6a8; font-weight:700; margin:2px 0 6px; }
       #sc-game .sch-tabs { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:8px; }
@@ -47735,6 +48438,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     msgrView = { mode: 'list', roomId: null, kind: 'dm', picked: [], gname: '', draft: '' }; // 메신저는 방 목록부터
     questView = { tab: 'offers' };   // 의뢰판은 열 때마다 게시부터
     mapUi = { cat: null, sel: null, sheet: null };   // 지도는 열 때마다 전체·고른 것 없이 · 지금 여기의 장부터
+    scheduleView = { confirm: false };               // 주간 일정은 경고 상자 닫힌 채로
     applyGameCss();
     // 편집기 패널이 같은 컨테이너에 있다 — 겹치면 안 되므로 자리를 비켜 준다
     const editorRoot = document.getElementById('sc-root');
@@ -47766,6 +48470,107 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     else if (gameKind === 'msgr') renderMsgrPanel(root);
     else if (gameKind === 'quest') renderQuestPanel(root);
     else if (gameKind === 'map') renderMapPanel(root);
+    else if (gameKind === 'schedule') renderSchedulePanel(root);
+  }
+
+  // ── 주간 일정 (v1.28.0) — 게임 패널 8호 ────────────────────────────
+  // 요일 칸(enum 변수)마다 칩 · 지난 요일 잠금 · 오늘 표시. 고르기는 편성표와 같은 길(commitPanelChanges).
+  // [⏩ 빨리 가기]는 설정 요일(보통 월~금)에만 — 누르면 패널 안 경고 상자(금지 #6: 패널이 떠 있으면 리수 알림창이 가려진다),
+  // [건너뛰기]면 걸어 두고 다음 입력에 엔진(전송 1.6)이 정산날까지 하루씩 닫는다. 걸린 채 누르면 바로 푼다.
+  function scheduleWeekdays() { return timeMod.timeConfig(schema)?.weekdays || []; }
+
+  function renderSchedulePanel(root) {
+    const cfg = scheduleMod.scheduleConfig(schema);
+    if (!cfg) { root.innerHTML = ''; return; }
+    const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
+    const today = engine.weekdayNow(schema, session.current.vars);
+    const m = scheduleMod.panelModel(cfg, varsById, session.current.vars, today, scheduleWeekdays(), !!session.current.meta?.ff);
+    root.innerHTML = '';
+    const card = document.createElement('div');
+    card.className = 'scg-card scs-card';
+    card.addEventListener('click', (ev) => ev.stopPropagation());
+    const title = document.createElement('div');
+    title.className = 'scg-title';
+    title.append(Object.assign(document.createElement('span'), { textContent: m.title }));
+    const x = Object.assign(document.createElement('button'), { className: 'scg-x', textContent: '✕', title: '닫기' });
+    x.onclick = () => closeGamePanel();
+    title.appendChild(x);
+    card.appendChild(title);
+    for (const d of m.days) {
+      const row = document.createElement('div');
+      row.className = 'scs-day' + (d.today ? ' scs-today' : '') + (d.past ? ' scs-past' : '') + (d.settle ? ' scs-settle' : '');
+      row.appendChild(Object.assign(document.createElement('span'), { className: 'scs-name', textContent: d.today ? `${d.name} · 오늘` : d.name }));
+      const chips = document.createElement('div');
+      chips.className = 'scs-chips';
+      if (d.settle) chips.appendChild(Object.assign(document.createElement('span'), { className: 'scs-mark', textContent: '🧾 정산날' }));
+      else if (!d.var) chips.appendChild(Object.assign(document.createElement('span'), { className: 'scs-mark', textContent: '—' }));
+      else {
+        for (const opt of d.options) {
+          const chip = Object.assign(document.createElement('button'), {
+            className: 'scg-chip' + (opt === d.value ? ' scg-on' : '') + (d.past ? ' scg-locked' : ''), textContent: opt,
+          });
+          if (d.past) { chip.disabled = true; chip.title = '이미 지난 요일이에요'; } else chip.onclick = () => onSchedulePick(d.name, opt);
+          chips.appendChild(chip);
+        }
+      }
+      row.appendChild(chips);
+      card.appendChild(row);
+    }
+    if (m.ff) {
+      const box = document.createElement('div');
+      box.className = 'scs-ff';
+      if (scheduleView.confirm && !m.ff.armed) {
+        box.classList.add('scs-confirm');
+        box.appendChild(Object.assign(document.createElement('p'), { textContent: `⏩ ${m.ff.confirm}` }));
+        const go = Object.assign(document.createElement('button'), { className: 'scg-act', textContent: '건너뛰기' });
+        go.onclick = () => onFastForwardClick('go');
+        const no = Object.assign(document.createElement('button'), { className: 'scg-act', textContent: '취소' });
+        no.onclick = () => { scheduleView.confirm = false; renderGamePanel(); };
+        box.append(go, no);
+      } else {
+        const b = Object.assign(document.createElement('button'), {
+          className: 'scg-act', textContent: m.ff.armed ? '⏩ 다음 입력에 정산날까지 · 누르면 취소' : `⏩ ${m.ff.label} → 정산날`,
+        });
+        if (!m.ff.armed && !m.ff.can) { b.disabled = true; b.title = m.ff.reason; }
+        b.onclick = () => onFastForwardClick(null);
+        box.appendChild(b);
+        if (!m.ff.armed && !m.ff.can && m.ff.reason) box.appendChild(Object.assign(document.createElement('div'), { className: 'scg-note', textContent: m.ff.reason }));
+      }
+      card.appendChild(box);
+    }
+    if (gameNotice) card.appendChild(Object.assign(document.createElement('div'), { className: 'scg-notice', textContent: gameNotice }));
+    root.appendChild(card);
+  }
+
+  async function onSchedulePick(day, value) {
+    if (!session || !schema) return;
+    const cfg = scheduleMod.scheduleConfig(schema);
+    const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
+    const today = engine.weekdayNow(schema, session.current.vars);
+    const r = scheduleMod.applySchedulePick(cfg, varsById, session.current.vars, day, value, today, scheduleWeekdays());
+    if (r.error) { gameNotice = `⚠ ${r.error}`; renderGamePanel(); return; }
+    gameNotice = `✓ ${day} — ${value}`;
+    await commitPanelChanges(r.changes, '일정 변경');
+  }
+
+  // step 'go' = 경고 상자의 [건너뛰기]. 걸린 채 누르면 경고 없이 바로 푼다.
+  async function onFastForwardClick(step) {
+    if (!session || !schema) return;
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
+    const armedNow = !!session.current.meta?.ff;
+    // 이미 걸렸는데 [건너뛰기]가 또 오면(저장을 기다리는 동안 남은 상자를 한 번 더 누름) 풀지 않고 상자만 닫는다
+    if (armedNow && step === 'go') { scheduleView.confirm = false; renderGamePanel(); return; }
+    if (!armedNow && step !== 'go') { scheduleView.confirm = true; gameNotice = null; renderGamePanel(); return; }
+    const r = engine.armFastForward(schema, session.current, !armedNow);
+    scheduleView.confirm = false;
+    if (r.blocked) { gameNotice = `⚠ ${r.blocked}`; renderGamePanel(); return; }
+    const meta = { ...session.current.meta };
+    if (r.armed) meta.ff = r.state.meta.ff; else delete meta.ff;
+    session.current.meta = meta;
+    gameNotice = r.armed ? '⏩ 다음 입력을 보내면 정산날까지 계획대로 흘러가요' : '⏩ 빨리 가기를 풀었어요';
+    try { await persistCurrent(); } catch (e) { console.log('[simcore] 빨리 가기 저장 실패:', e.message); }
+    await syncControls();
+    renderGamePanel();
   }
 
   // ── 지도 (v1.23.0) — 게임 패널 7호 ────────────────────────────────

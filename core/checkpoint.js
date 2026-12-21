@@ -90,6 +90,8 @@ function restore(schema, state, snap, isSecretKey = () => false) {
   // 되감기 전 세계가 내민 갈림길은 되감긴 세계에 없다
   state.meta.pendingChoice = null;
   state.meta.pendingChoicePick = null;
+  // 걸어 둔 ⏩ 빨리 가기도 (v1.28.0 주간 일정) — 과거로 가면 풀린다
+  delete state.meta.ff;
   // 동적 시트 (v1.27.0) — 칸은 저장 때로(keepOnRewind 시트는 지금 칸), 지워진 시간선의 메모·요청은 버린다
   sheetMod.checkpointRestore(schema, state, snap.sheets);
 }

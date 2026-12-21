@@ -136,7 +136,7 @@ setCharacter·globalLore 없음을 핀). 코어는 `core/bible.js`(순수 함수
 | `presets` | 시작 프리셋 | `setup` | `sub: 'presets'` — setup.ai 지침은 안 건드림 |
 | `party` | 편성표 | `party` | 통째 교체 — portraits·css는 "원문 그대로" 요청서가 못박음 |
 | `status` | 상태창 | `statusUI` | `sub: 'groups'`, `subOpt: ['layout']` — **구조 창구** (v0.62). customCSS·커스텀 템플릿·테마는 보존 — 꾸미기는 👁 결과 탭 몫 |
-| `calendar` | 달력 | `calendar` | 통째 교체 — css 원문 보존을 요청서가 못박음 |
+| `calendar` | 달력 | `calendar` · `schedule` | 통째 교체 — css 원문 보존을 요청서가 못박음. 📅 주간 일정(v1.28.0)도 이 탭의 카드라 같이 실린다 |
 | `scenario` | 시나리오 | `scenario` | 통째 교체 — 막이 선형 사슬이라 부분 교체가 오히려 어긋남 |
 | `secrets` | 비밀 | `secrets` | 통째 교체 (v1.10.0) — 단계가 누적 사슬이라 같은 이유. 일반 패치(SECTIONS) 미지원, 다이제스트엔 참조 절만(내용 안 실음) |
 | `sheets` | 시트 | `sheets` | 통째 교체 (v1.27.0) — 일반 패치(SECTIONS) 미지원, 탭별 AI 요청서·기능 추가 카드 없음 |
@@ -155,6 +155,8 @@ setCharacter·globalLore 없음을 핀). 코어는 `core/bible.js`(순수 함수
   타임라인 + 통지 + 최종 diff. 시드 고정·다른 운 재굴림. 보조 AI 없는 시스템 축 전용.
 - **[새 시작]**: 프리셋마다 [👁 미리보기] — 기본→적용값 diff + startAt + 그 상태의 상태창.
 - **[달력]**: 시작 날짜 기준 실물 카드 미리보기 (기념일·일정·기한 점 + 사용자 CSS 격리 적용).
+  맨 아래 **📅 주간 일정** 카드(v1.28.0, 달력이 없어도 뜬다 — 시간 체계만 있으면): 만들기 · 이름·아이콘 · 정산날(바꾸면 그 요일 칸 비움) · 요일마다 enum 변수 ·
+  ⏩ 빨리 가기 켜기(기본 요일 = 정산날·전날 뺀 앞날) · 요일 체크 · 경고 글 · `stopWhen` · `guide` · 제거.
 - **과거 상태창 (#1, 어댑터)**: 과거 마커를 out:N 스냅샷으로 렌더 (램 캐시 histStates —
   저장 가로채기 + 프리페치, 미스는 현재 폴백. 과거 렌더는 범례·하이라이트 없음).
 

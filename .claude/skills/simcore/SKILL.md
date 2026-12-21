@@ -24,14 +24,14 @@ v0.93 이후 큰 줄기: **v0.95~0.98 게시판·상점·환전** → **v1.0 정
 ③ **💬 대화는 상담, 반영은 [🗂 정리해서 반영]**(노벨 스튜디오 OOC·설정 정리 이식 — 말풍선에 JSON 없음, 정리 버튼이 대화 전체를 패치로, 항목 체크 제안 상자, 새 채팅·지난 채팅 저장 `sim:chats:<chaId>`) →
 **v1.20.1 🧹 패치로 지운 변수의 참조도 같이 정리** → **v1.20.2 🔌 다리에 못 닿으면 못 닿았다고** →
 **v1.21 🗺 대화가 자기 기능을 안다**(편집기 `FEATURE_MAP` 표 하나가 기능 지도·켜진 기능 현황·대화에 나온 기능의 규격을 먹인다, 패치 `note`) →
-**v1.22 🎨 꾸미기가 봇을 보고 디자인**(디자인 지침·봇 정보 동봉·재질 프리셋 10종 — 기본 모양은 그대로, editor.md "상태창 꾸미기") → **v1.27 🪪 동적 시트**(`core/sheet.js` — 마크(`⟦시트:이름⟧`)한 카드 설명·로어북·페르소나에 채팅마다 '지금 달라진 점' 칸. 원본은 안 바뀌고 AI는 칸만, 갱신은 /시트·패널 버튼·효과·N턴·일단락, 설계 `docs/design-동적-시트.md`). 얼헌(얼터헌터) 개조가
-v1.6까지를, **아틀리에**(Atelier Resleriana 이식) 실기가 v1.7 줄기를 견인했다. 코어 모듈은 **32개** (v1.27.0 `sheet` 🪪 동적 시트 — 순수 모듈(require 없음), 칸은 `state.sheets` · v1.25.0 `bundle` 🧩 번들 조각 — 고른 것만 담는 번들(simcoreBundle: 2) + 번들 id별 기준 지문으로 3자 비교해 내 것을 남긴 채 얹기 · v1.23.0 `map` 🗺️ 지도 — 좌표 위 장소·구역·이정표, 안개로 가 본 만큼 채워짐 · v1.24.0 `profile` 🔀 프로필 — 한 봇에 판 여러 벌, 채팅마다 하나: 로어북 `⚙simcore:<이름>` = 기본 판에서 달라진 부분만, 이 채팅의 판 = 예약 키 `sim_profile`).
+**v1.22 🎨 꾸미기가 봇을 보고 디자인**(디자인 지침·봇 정보 동봉·재질 프리셋 10종 — 기본 모양은 그대로, editor.md "상태창 꾸미기") → **v1.27 🪪 동적 시트**(`core/sheet.js` — 마크(`⟦시트:이름⟧`)한 카드 설명·로어북·페르소나에 채팅마다 '지금 달라진 점' 칸. 원본은 안 바뀌고 AI는 칸만, 갱신은 /시트·패널 버튼·효과·N턴·일단락, 설계 `docs/design-동적-시트.md`) → **v1.28 📅 주간 일정 + ⏩ 빨리 가기**(`core/schedule.js` — 요일 칸 = enum 변수, 오늘 칸 `today_job`, 월~금에 걸면 다음 입력 하나에 정산날까지 하루 닫기 액션을 하루씩, 사건 날엔 그날 아침에서 선다. 바이오로이드 타이쿤 봇 발단, 설계 `docs/design-바이오로이드-타이쿤.md` §5, schema.md "schedule"). 얼헌(얼터헌터) 개조가
+v1.6까지를, **아틀리에**(Atelier Resleriana 이식) 실기가 v1.7 줄기를 견인했다. 코어 모듈은 **33개** (v1.28.0 `schedule` 📅 주간 일정 — 순수 모듈(require 없음), 걸림은 `meta.ff`·결과는 `meta.ffRan`, 반복은 engine `runFastForward` · v1.27.0 `sheet` 🪪 동적 시트 — 순수 모듈(require 없음), 칸은 `state.sheets` · v1.25.0 `bundle` 🧩 번들 조각 — 고른 것만 담는 번들(simcoreBundle: 2) + 번들 id별 기준 지문으로 3자 비교해 내 것을 남긴 채 얹기 · v1.23.0 `map` 🗺️ 지도 — 좌표 위 장소·구역·이정표, 안개로 가 본 만큼 채워짐 · v1.24.0 `profile` 🔀 프로필 — 한 봇에 판 여러 벌, 채팅마다 하나: 로어북 `⚙simcore:<이름>` = 기본 판에서 달라진 부분만, 이 채팅의 판 = 예약 키 `sim_profile`).
 
 ## 파일 위치 (실수 잦음)
 
 | | |
 |---|---|
-| **소스** | `E:\0.리수봇\simcore\core\*.js` (엔진 모듈 **32개** — build.js `CORE` 순서(`fight` 뒤에 **sheet**, `profile` 뒤에 **bundle**): expr·rng·store·time·**fight**·**sheet**·validate·assets·party·calendar·scenario·board·messenger·shop·**quest**·**map**·**choice**·**secret**·**checkpoint**·**front**·**gauge**·**sample**·**bible**·patch·**profile**·engine·render·session·diagnose·editor·templates) + `adapter\risu-plugin.js` (헤더·버전·체인지로그) |
+| **소스** | `E:\0.리수봇\simcore\core\*.js` (엔진 모듈 **33개** — build.js `CORE` 순서(`fight` 뒤에 **sheet**, `calendar` 뒤에 **schedule**, `profile` 뒤에 **bundle**): expr·rng·store·time·**fight**·**sheet**·validate·assets·party·calendar·**schedule**·scenario·board·messenger·shop·**quest**·**map**·**choice**·**secret**·**checkpoint**·**front**·**gauge**·**sample**·**bible**·patch·**profile**·engine·render·session·diagnose·editor·templates) + `adapter\risu-plugin.js` (헤더·버전·체인지로그) |
 | 번들 = 빌드 산출물 | `E:\0.리수봇\simcore\simcore.plugin.js` — 리수에 임포트하는 것. `node build.js` 산출물과 **바이트 일치** 유지 |
 | 테스트 | `simcore\테스트\test-*.js` (실측 **127종** — 2026-11-15) + `test\run-tests.js` (코어 단위 130, Node만 필요) |
 | 이 PC 다리 | `simcore\tools\cli-bridge\simcore-cli-bridge.js` (+ `cli-bridge.bat`·README) — 편집기 생성을 이 PC의 Claude Code·Codex 구독으로. 플러그인 쪽은 어댑터 `probeCli`·`callCliLLM`, 편집기 `buildGenModelRow`의 `cli` 가지 (v1.20.0 ①). 가짜 실행 파일로 도는 `테스트/test-clibridge.js`. 배포판 = `node tools/cli-bridge/pack.js` → `배포\SimCore-bridge.zip`(bat·js·사용법 README.txt, 고치면 다시 만들 것) |

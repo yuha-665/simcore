@@ -1,6 +1,6 @@
 # 설계 — 바이오로이드 타이쿤 (📅 일정 + ⏩ 빨리 가기)
 
-> 상태: **승인됨** (2026-12-21, 빨리 가기 ② 한 번에 + 사건 날 멈춤). 다음: 구현 계획 → 브랜치 `feat/schedule`.
+> 상태: **구현됨 v1.28.0** (2026-12-21, 빨리 가기 ② 한 번에 + 사건 날 멈춤, 브랜치 `feat/schedule`). 계획·판정 기록: `docs/plans/2026-12-21-주간-일정.md`. 다음: 유저 실기 → 봇 스키마(§6) 계획.
 > 개발 대상 봇 하나와, 그 봇이 끌어내는 심코어 새 기능(📅 일정) 하나.
 > 사용자가 정한 것은 §2에만 있다. "(내 판단)"이 붙은 줄은 설계자가 채운 제안이다 — 사용자 동의로 적지 않는다.
 > 작업자 점검(같은 날, 새 에이전트가 문서만 읽고 질문): ① 빨리 가기 두 갈래 → 사용자에게 물음 → ② 쪽, 사건 날 멈춤을 더해 §5.3을 고침
@@ -110,7 +110,7 @@ Sector 7 Agro-Industrial Basin, an aging rural district on the frontier colony p
 - **요일 칸 = enum 변수 하나** — 편성표 슬롯과 같은 규약(값 목록 = 고를 일, 제작자가 확정, AI는 명사를 못 만든다, 저장은 그냥 변수).
   상태창 `{job_mon}`·조건식·지시문이 그대로 읽는다.
 - 요일 이름은 시간 체계 `time.weekdays`(기본 월~일, `[0]=월`)와 같아야 한다 — 아니면 검증 오류. 시간 체계가 없으면 일정도 없다.
-- **노출 이름 `today_job`(가칭)** — 오늘 요일 칸의 값. 정산날·칸 없는 요일은 빈 값. 예약 키가 아니라 `date`·`clock`처럼 makeLookup 위임으로(금지 #7).
+- **노출 이름 `today_job`** — 오늘 요일 칸의 값. 정산날·칸 없는 요일은 빈 값. 예약 키가 아니라 `date`·`clock`처럼 makeLookup 위임으로(금지 #7).
 - `fastForward`는 선택 — 없으면 일정표만.
 
 ### 5.2 패널
@@ -154,7 +154,7 @@ Sector 7 Agro-Industrial Basin, an aging rural district on the frontier colony p
 ### 5.4 같이 해야 하는 것 (금지 목록)
 
 - 편집기 칸 — 일정 탭 또는 기존 탭 안 카드 (금지 #3). 하니스 주입 목록 (금지 #8).
-- `FEATURE_MAP` 한 줄 (금지 #18), `validate.activeSections`와 편집기 `schemaIsBlank` (변수 없는 설치).
+- `FEATURE_MAP` 한 줄 (금지 #18), `validate.activeSections`와 편집기 `schemaIsBlank` (변수 없는 설치). (구현: 기능 지도가 매 턴 5KB 상한에 닿아 따로 한 줄을 못 두고 달력 줄에 얹었다 — 이름 '달력·일정', keys calendar+schedule)
 - 검증: 요일 칸이 enum인지, 요일 이름이 `time.weekdays`에 있는지, 정산날 칸이 없는지, `fastForward.days`에 정산날·그 전날이 없는지(경고),
   하루 닫기 액션이 없으면 빨리 가기 오류, `stopWhen` 식 오타.
 - 권한: 기본층이다 — 패널 iframe 안, 저장된 메시지 안 건드림 (`design-권한-단계.md`).
@@ -229,8 +229,8 @@ Sector 7 Agro-Industrial Basin, an aging rural district on the frontier colony p
 
 ## 10. 작업자에게 맡긴 것 · 열린 것
 
-- 이름: 노출 이름(`today_job` 가칭), 빨리 가기를 걸어 두는 상태 키.
-- 하루 닫기 블록을 떼어 낼 때 시간 고정(`set`은 보조 추정을 갈아끼우는 proxy 표식)을 하루마다 어떻게 굳힐지 — 루프 안에선 보조 추정이 없다.
+- 이름(확정): 노출 이름 `today_job` · 걸림 `meta.ff = { at }` · 이번 전송 결과 `meta.ffRan = { days, stop, from, to }`(전송마다 새로).
+- 시간 고정(구현): 반복은 전송 경로(1단계 버튼과 같은 일)라 `closeDayAtSend`가 그 액션의 set·add 고정을 다 적용하고 바로 소비한다. 다 돌면 마지막 set 고정(없으면 0분 표식)을 `meta.timePin`에 — 보조의 skip_min 창구가 닫힌다.
 - 빨리 가기 턴의 과거 상태창 — 한 메시지가 여러 날을 품는다. 그 턴 끝 상태로 그린다(내 판단).
 - 사용자에게 열린 것은 없다 — ②(한 번에) + 사건 날 멈춤으로 확정(2026-12-21 승인). 사건으로 멈춘 뒤 걸어 둔 채 이어 가기, 위기 때 풀기, `stopWhen`은 내 판단이다.
 

@@ -1,18 +1,21 @@
 //@name simcore-vn-stage-test
 //@api 3.0
-//@version 0.4.0
-//@display-name VN 무대 시험 0.4 (SimCore 실험 — 확인 끝나면 지울 것)
+//@version 0.5.0
+//@display-name VN 무대 시험 0.5 (SimCore 실험 — 확인 끝나면 지울 것)
 //@arg layout string frame=무대 위 + 대사창 아래(기본) / overlay=무대가 패널 전체, 아래쪽에 반투명 대사창 — 메시지 안 패널의 배치
 //@arg stage_pct string 메시지 안 패널의 무대 높이 비율(%) — 비우면 60, 25~85. 대사창이 나머지
-//@arg box_w string 전체화면 대화창 폭(px) — 비우면 960, 480~2000
-//@arg box_h string 전체화면 대화창 높이(칸 높이의 %) — 비우면 34, 15~70
+//@arg full_layout string 전체화면 배치 — right=왼쪽 무대 · 오른쪽 대화창(기본) / left=대화창이 왼쪽 / bottom=0.4처럼 아래 가운데 대화창
+//@arg side_w string right·left일 때 대화창 폭(칸 폭의 %) — 비우면 28, 18~50
+//@arg side_gap string right·left일 때 대화창과 칸 끝 사이 여백(px) — 비우면 0, 0~600. 리스바드 오른쪽 단추 줄을 피할 때
+//@arg box_w string bottom일 때 대화창 폭(px) — 비우면 960, 480~2000
+//@arg box_h string bottom일 때 대화창 높이(칸 높이의 %) — 비우면 34, 15~70
 //@arg fig_pct string 전체화면 인물 높이(칸 높이의 %) — 비우면 100, 60~150. 100을 넘기면 아래가 잘리며 더 크게
 
 // 무엇을 보나 (docs/design-VN-무대.md · VN무대시험/README.md "0.4"):
 //   기본     — 메시지 안 VN 패널(무대 + 대사창, 대사창만 스크롤). 무대엔 인물 최대 2명(한 명이면 가운데, 둘이면 왼쪽·오른쪽).
 //   전체화면 — 무대 왼쪽 위 [⛶ 전체화면]을 누르면 마지막 VN 메시지의 패널을 채팅 칸(왼쪽 패널 오른쪽 ~ 입력창 위)에 고정한다.
-//              미연시 배치: 배경이 칸 전체, 인물은 칸 높이만큼, 반투명 대화창은 가운데에 적당한 폭으로(0.4, 유저 요청).
-//              [▼ 대화창 숨기기]로 대화창을 내려 배경·인물을 본다. [▭ 최소화]를 누르면 원래 자리.
+//              미연시 배치: 배경이 칸 전체, 인물은 칸 높이만큼. 대화창은 0.5부터 기본이 오른쪽 세로 칸(무대와 영역 분리 — 인물을 안 가린다, 유저 그림),
+//              0.4의 아래 가운데 상자는 full_layout=bottom. [대화창 숨기기]로 대화창을 빼면 인물이 칸 가운데로 옮겨 간다. [▭ 최소화]를 누르면 원래 자리.
 //              리수가 메시지를 다시 그려도(스트리밍) 풀리지 않게 display 훅 출력에도 고정 스타일·클래스를 싣는다.
 // 지시문: [vn:장면 이름|배경 에셋|인물1 에셋|인물2 에셋] — 뒤 칸은 비우거나 빼도 된다. 에셋 이름은 리수가 {{raw::}}로 실제 그림으로 바꾼다.
 // 이 파일은 버린다. 본 기능은 SimCore 안에 다시 짓는다(설계 ①).
@@ -30,16 +33,24 @@
   const BOXBTN_SEL = '.x-risu-vnt-boxbtn, .vnt-boxbtn';
   const LAYOUT_NAME = { frame: '대사창', overlay: '겹친 대사창' };
   const FS_LABEL = { off: '⛶ 전체화면', on: '▭ 최소화' };
-  const BOX_LABEL = { shown: '▼ 대화창 숨기기', hidden: '▲ 대화창 보이기' };
 
   const readArg = async (k) => { try { return String((await Risuai.getArgument(k)) ?? '').trim().toLowerCase(); } catch { return ''; } };
   const readInt = async (k, lo, hi, dflt) => { const n = Number.parseInt(await readArg(k), 10); return Number.isFinite(n) && n >= lo && n <= hi ? n : dflt; };
   const argLayout = await readArg('layout');
   const LAYOUT = LAYOUT_NAME[argLayout] ? argLayout : 'frame';
   const STAGE_PCT = await readInt('stage_pct', 25, 85, 60);
+  const argFull = await readArg('full_layout');
+  const FULL_LAYOUT = ['right', 'left', 'bottom'].includes(argFull) ? argFull : 'right';
+  const SIDE_W = await readInt('side_w', 18, 50, 28);
+  const SIDE_GAP = await readInt('side_gap', 0, 600, 0);
   const BOX_W = await readInt('box_w', 480, 2000, 960);
   const BOX_H = await readInt('box_h', 15, 70, 34);
   const FIG_PCT = await readInt('fig_pct', 60, 150, 100);
+  const BOX_LABEL = {
+    right: { shown: '▶ 대화창 숨기기', hidden: '◀ 대화창 보이기' },
+    left: { shown: '◀ 대화창 숨기기', hidden: '▶ 대화창 보이기' },
+    bottom: { shown: '▼ 대화창 숨기기', hidden: '▲ 대화창 보이기' },
+  }[FULL_LAYOUT];
 
   // 전체화면 상태 — 플러그인 메모리에만 둔다(새로고침하면 꺼진다).
   //   target: 고정할 칸(채팅 상자에서 입력창을 뺀 곳) · comp: 고정이 어느 조상(스킨의 transform·filter 등)에 갇혔을 때 메우는 보정
@@ -85,17 +96,42 @@
       `.vnt-box{position:absolute;left:12px;right:12px;bottom:12px;height:${100 - STAGE_PCT}%;overflow-y:auto;overscroll-behavior:contain;padding:2px 16px 10px;background:rgba(12,14,20,.84);border:1px solid rgba(255,255,255,.14);border-radius:10px}`,
     ].join(''),
   };
-  // 전체화면(미연시 배치) — 틀에 vnt-full이 붙으면 무대가 칸 전체, 인물은 칸 높이만큼, 대화창은 가운데 반투명 상자.
+  // 전체화면(미연시 배치) — 틀에 vnt-full이 붙으면 무대(배경)가 칸 전체, 인물은 칸 높이만큼.
   // 메시지 안 배치(frame·overlay)와 상관없이 같다. 인물이 칸보다 크면(100% 초과) 머리가 잘리지 않게 위에 붙이고 아래를 자른다
-  const CSS_FULL = [
-    '.vnt-frame.vnt-full .vnt-boxbtn{display:inline-block}',
-    '.vnt-frame.vnt-full .vnt-stage{position:absolute;top:0;left:0;right:0;bottom:0;flex:none}',
-    FIG_PCT > 100
-      ? `.vnt-frame.vnt-full .vnt-ch{height:${FIG_PCT}%;top:2%;bottom:auto}`
-      : `.vnt-frame.vnt-full .vnt-ch{height:${FIG_PCT}%}`,
-    `.vnt-frame.vnt-full .vnt-box{position:absolute;left:0;right:0;bottom:18px;margin:0 auto;width:min(${BOX_W}px,94%);height:${BOX_H}%;flex:none;padding:10px 22px 14px;background:rgba(10,12,18,.74);border:1px solid rgba(255,255,255,.14);border-radius:12px;backdrop-filter:blur(3px);transition:transform .35s ease,opacity .35s ease}`,
-    '.vnt-frame.vnt-full.vnt-hidebox .vnt-box{transform:translateY(calc(100% + 30px));opacity:0;pointer-events:none}',
-  ].join('');
+  function fullCss() {
+    const fig = FIG_PCT > 100 ? `height:${FIG_PCT}%;top:2%;bottom:auto` : `height:${FIG_PCT}%`;
+    const out = [
+      '.vnt-frame.vnt-full .vnt-boxbtn{display:inline-block}',
+      '.vnt-frame.vnt-full .vnt-stage{position:absolute;top:0;left:0;right:0;bottom:0;flex:none}',
+      `.vnt-frame.vnt-full .vnt-ch{${fig};transition:left .35s ease}`,
+    ];
+    if (FULL_LAYOUT === 'bottom') { // 0.4: 아래 가운데 반투명 상자
+      out.push(
+        `.vnt-frame.vnt-full .vnt-box{position:absolute;left:0;right:0;bottom:18px;margin:0 auto;width:min(${BOX_W}px,94%);height:${BOX_H}%;flex:none;padding:10px 22px 14px;background:rgba(10,12,18,.74);border:1px solid rgba(255,255,255,.14);border-radius:12px;backdrop-filter:blur(3px);transition:transform .35s ease,opacity .35s ease}`,
+        '.vnt-frame.vnt-full.vnt-hidebox .vnt-box{transform:translateY(calc(100% + 30px));opacity:0;pointer-events:none}',
+      );
+      return out.join('');
+    }
+    // 0.5: 영역 분리 — 대화창은 세로 칸(위아래 꽉), 인물은 남은 무대 칸 안에서 가운데(둘이면 28%·72% 자리).
+    // 배경은 칸 전체에 깔고 대화창은 반투명이라 이어져 보인다. 대화창을 빼면 인물이 칸 전체의 가운데로 옮겨 간다
+    const right = FULL_LAYOUT === 'right';
+    const room = `(100% - ${SIDE_W}% - ${SIDE_GAP}px)`; // 무대 칸 폭
+    const from = right ? '0px' : `(${SIDE_W}% + ${SIDE_GAP}px)`; // 무대 칸 왼쪽 끝
+    const at = (f) => `calc(${from} + ${room} * ${f})`;
+    out.push(
+      `.vnt-frame.vnt-full .vnt-ch-c{left:${at(0.5)}}`,
+      `.vnt-frame.vnt-full .vnt-ch-l{left:${at(0.28)}}`,
+      `.vnt-frame.vnt-full .vnt-ch-r{left:${at(0.72)}}`,
+      '.vnt-frame.vnt-full.vnt-hidebox .vnt-ch-c{left:50%}',
+      '.vnt-frame.vnt-full.vnt-hidebox .vnt-ch-l{left:28%}',
+      '.vnt-frame.vnt-full.vnt-hidebox .vnt-ch-r{left:72%}',
+      `.vnt-frame.vnt-full .vnt-box{position:absolute;top:0;bottom:0;${right ? `right:${SIDE_GAP}px;left:auto` : `left:${SIDE_GAP}px;right:auto`};width:${SIDE_W}%;height:auto;margin:0;flex:none;`
+        + `padding:${right ? '44px' : '100px'} 22px 16px;background:rgba(10,12,18,.78);border:0;${right ? 'border-left' : 'border-right'}:1px solid rgba(255,255,255,.14);border-radius:0;backdrop-filter:blur(3px);transition:transform .35s ease,opacity .35s ease}`,
+      `.vnt-frame.vnt-full.vnt-hidebox .vnt-box{transform:translateX(${right ? `calc(100% + ${SIDE_GAP}px + 24px)` : `calc(-100% - ${SIDE_GAP}px - 24px)`});opacity:0;pointer-events:none}`,
+    );
+    return out.join('');
+  }
+  const CSS_FULL = fullCss();
 
   function stageHtml(scenes) {
     const layers = scenes.map((s, i) => {
@@ -112,7 +148,7 @@
     }).join('');
     return `<div class="vnt-stage">${layers}<span class="vnt-fs">${fs.on ? FS_LABEL.on : FS_LABEL.off}</span>`
       + `<span class="vnt-boxbtn">${fs.boxHidden ? BOX_LABEL.hidden : BOX_LABEL.shown}</span>`
-      + '<span class="vnt-debug">VN 무대 시험 0.4 · 플러그인 응답 대기 — 권한(메인 화면 접근)을 허락했는지 확인</span></div>';
+      + '<span class="vnt-debug">VN 무대 시험 0.5 · 플러그인 응답 대기 — 권한(메인 화면 접근)을 허락했는지 확인</span></div>';
   }
 
   function transform(content) {
@@ -397,6 +433,6 @@
     console.log(TAG, '클릭을 못 받는다', e && e.message);
   }
   setInterval(() => { if (fs.on) schedule(); }, 200); // 전체화면 동안: 새 메시지·다시 그리기·창 크기 변화를 따라간다
-  console.log(TAG, '시작 —', mode, '·', LAYOUT, '· 무대', `${STAGE_PCT}%`);
+  console.log(TAG, '시작 —', mode, '·', LAYOUT, '· 무대', `${STAGE_PCT}%`, '· 전체화면', FULL_LAYOUT);
   update();
 })();

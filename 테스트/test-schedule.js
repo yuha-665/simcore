@@ -1,0 +1,169 @@
+const __P = (...p) => require('path').resolve(__dirname, ...p);
+// v1.28.0 📅 주간 일정 + ⏩ 빨리 가기 (schedule)
+//
+// 설계: docs/design-바이오로이드-타이쿤.md §5 · 계획: docs/plans/2026-12-21-주간-일정.md
+// 요일 칸 = enum 변수, 오늘 칸 = today_job, 빨리 가기 = 걸어 두면 다음 전송 하나에 남은 날을 하루씩 정산해 정산날까지
+// (사건이 날 날 아침에선 선다). 정산은 하루 닫기 액션 한 벌.
+const fs = require('fs');
+const src = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8');
+(0, eval)(src.slice(src.indexOf('const SimCore = (() => {'), src.indexOf('(async () => {')) + '\n;globalThis.__SC = SimCore;');
+const SC = globalThis.__SC;
+
+const R = []; const ck = (n, c, x = '') => R.push([c, n, x]);
+const J = JSON.stringify;
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+let sch = null;
+try { sch = SC.require('schedule'); } catch (e) { ck('schedule 모듈이 번들에 있다', false, e.message); }
+
+const WD = ['월', '화', '수', '목', '금', '토', '일'];
+const JOBS = ['휴식', '우유', '꿀'];
+const enumVar = (id, vals = JOBS) => ({ id, label: id, type: 'enum', init: vals[0], enum: vals });
+const DAY_VARS = ['job_mon', 'job_tue', 'job_wed', 'job_thu', 'job_fri', 'job_sat'];
+const VARS = [...DAY_VARS.map((id) => enumVar(id)), enumVar('job_sun'), { id: 'cnt', label: '개수', type: 'int', init: 0 }];
+const varsById = Object.fromEntries(VARS.map((v) => [v.id, v]));
+const DAYS = { 월: 'job_mon', 화: 'job_tue', 수: 'job_wed', 목: 'job_thu', 금: 'job_fri', 토: 'job_sat' };
+const SCHED = { days: DAYS, settleDay: '일', fastForward: { days: ['월', '화', '수', '목', '금'], stopWhen: 'fuel <= 0' } };
+
+// ── ① 순수 모듈 (작업 1) ──
+if (sch) {
+  // 설정
+  {
+    ck('일정 없으면 null', sch.scheduleConfig({}) === null && sch.scheduleConfig({ schedule: 'x' }) === null, '');
+    const c = sch.scheduleConfig({ schedule: { days: { 월: 'job_mon' } } });
+    ck('기본 이름·아이콘', c && c.label === '이번 주 일정' && c.icon === '📅', J(c));
+    ck('정산날 없으면 null, 빨리 가기 없으면 null', c && c.settleDay === null && c.ff === null, J(c));
+    ck('요일 칸 그대로', c && J(c.days) === J({ 월: 'job_mon' }), J(c && c.days));
+    const f = sch.scheduleConfig({ schedule: SCHED });
+    ck('빨리 가기 기본 글', f && f.ff && f.ff.label === '빨리 가기'
+      && f.ff.confirm === '이번 주를 건너뜁니다 — 남은 날은 계획대로 흘러가고 정산날에 멈춰요.'
+      && f.ff.guide === '지나간 날들을 짧게 몰아 쓰고, 정산날 아침 장면에서 멈춰라.', J(f && f.ff));
+    ck('빨리 가기 요일·stopWhen', f && J(f.ff.days) === J(['월', '화', '수', '목', '금']) && f.ff.stopWhen === 'fuel <= 0', J(f && f.ff));
+    const g = sch.scheduleConfig({ schedule: { ...SCHED, label: '공장 일정', icon: '🏭', fastForward: { days: ['월'], label: '건너뛰기' } } });
+    ck('제작자 이름·아이콘·버튼 이름 유지', g.label === '공장 일정' && g.icon === '🏭' && g.ff.label === '건너뛰기' && g.ff.stopWhen === null, J(g));
+    ck('상한 FF_MAX_DAYS = 7', sch.FF_MAX_DAYS === 7, String(sch.FF_MAX_DAYS));
+  }
+
+  // 검증 — 한 가지씩 틀리면 오류도 하나씩
+  {
+    const fakeCheck = (s, p, ids, err) => { if (typeof s !== 'string' || /\?\?/.test(s)) err(p, '표현식 오류'); };
+    const runV = (sched, over = {}) => {
+      const errs = [], warns = [];
+      sch.validateSchedule({ schedule: sched }, {
+        weekdays: WD, varsById, hasDayClose: true, allowIds: new Set(), exprIds: new Set(['fuel', ...VARS.map((v) => v.id)]),
+        err: (p, m) => errs.push({ p, m }), warn: (p, m) => warns.push({ p, m }), checkExpr: fakeCheck, ...over,
+      });
+      return { errs, warns };
+    };
+    const one = (name, sched, over) => {
+      const { errs } = runV(sched, over);
+      ck(`검증 오류 하나 — ${name}`, errs.length === 1 && errs[0].p.startsWith('$.schedule'), J(errs));
+    };
+    const ok = runV(SCHED);
+    ck('정상 일정은 오류·경고 0', ok.errs.length === 0 && ok.warns.length === 0, J(ok));
+    one('객체 아님', 'x');
+    one('days 빈 객체', { ...SCHED, days: {} });
+    one('days 배열', { ...SCHED, days: [] });
+    one('요일 이름 오타', { ...SCHED, days: { 월요일: 'job_mon', 화: 'job_tue' } });
+    one('없는 변수', { ...SCHED, days: { ...DAYS, 월: 'nope' } });
+    one('enum 아닌 변수', { ...SCHED, days: { ...DAYS, 월: 'cnt' } });
+    one('같은 변수 두 요일', { ...SCHED, days: { ...DAYS, 화: 'job_mon' } });
+    one('정산날 오타', { ...SCHED, settleDay: '일요일' });
+    one('정산날에 칸', { ...SCHED, days: { ...DAYS, 일: 'job_sun' } });
+    one('빨리 가기인데 정산날 없음', { days: DAYS, fastForward: SCHED.fastForward });
+    one('빨리 가기인데 하루 닫기 없음', SCHED, { hasDayClose: false });
+    one('빨리 가기 요일 비었음', { ...SCHED, fastForward: { days: [] } });
+    one('빨리 가기 요일 오타', { ...SCHED, fastForward: { days: ['월요일'] } });
+    one('빨리 가기에 정산날', { ...SCHED, fastForward: { days: ['월', '일'] } });
+    one('stopWhen 식 오류', { ...SCHED, fastForward: { days: ['월'], stopWhen: 'fuel ?? 0' } });
+    one('시간 체계 없음', SCHED, { weekdays: null });
+    const w1 = runV({ ...SCHED, fastForward: { days: ['월', '토'] } });
+    ck('정산날 전날(토) 포함 → 경고 하나, 오류 0', w1.errs.length === 0 && w1.warns.length === 1, J(w1));
+    const w2 = runV(SCHED, { allowIds: new Set(['job_wed']) });
+    ck('요일 칸 변수를 보조가 고칠 수 있음 → 경고 하나', w2.errs.length === 0 && w2.warns.length === 1, J(w2));
+  }
+
+  // 주 안 위치 · 지난 요일
+  {
+    ck('weekPos 정산날 일: 월 0 … 토 5, 일 6', WD.map((d) => sch.weekPos(WD, '일', d)).join() === '0,1,2,3,4,5,6', '');
+    ck('weekPos 정산날 토: 일 0, 월 1, 토 6', sch.weekPos(WD, '토', '일') === 0 && sch.weekPos(WD, '토', '월') === 1 && sch.weekPos(WD, '토', '토') === 6, '');
+    ck('weekPos 정산날 없으면 순서 그대로', sch.weekPos(WD, null, '월') === 0 && sch.weekPos(WD, null, '일') === 6, '');
+    const past = (today) => WD.filter((d) => sch.isPastDay(WD, '일', d, today)).join();
+    ck('오늘 수 → 월·화가 지남', past('수') === '월,화', past('수'));
+    ck('오늘 일(정산날) → 지난 칸 없음 (다음 주를 짠다)', past('일') === '', past('일'));
+    ck('정산날 토, 오늘 월 → 일이 지남', WD.filter((d) => sch.isPastDay(WD, '토', d, '월')).join() === '일', '');
+  }
+
+  // 오늘 칸 · 고르기 · 빨리 가기 가능
+  {
+    const cfg = sch.scheduleConfig({ schedule: SCHED });
+    const vars = { job_mon: '우유', job_tue: '꿀', job_wed: '우유', job_thu: '휴식', job_fri: '꿀', job_sat: '휴식' };
+    ck('todayJob 수 → 그 칸 값', sch.todayJob(cfg, vars, '수') === '우유', '');
+    ck('todayJob 정산날 → 빈 글', sch.todayJob(cfg, vars, '일') === '', '');
+    ck('todayJob 칸 없는 요일 → 빈 글', sch.todayJob(sch.scheduleConfig({ schedule: { days: { 월: 'job_mon' } } }), vars, '화') === '', '');
+    const pick = (day, value, today) => sch.applySchedulePick(cfg, varsById, vars, day, value, today, WD);
+    ck('enum 밖 값 → 오류', typeof pick('목', '술', '수').error === 'string', J(pick('목', '술', '수')));
+    ck('지난 요일 → 오류', typeof pick('월', '꿀', '수').error === 'string', J(pick('월', '꿀', '수')));
+    ck('칸 없는 요일(정산날) → 오류', typeof pick('일', '꿀', '수').error === 'string', '');
+    ck('정상 → 그 칸 변수 하나만 바뀜', J(pick('목', '꿀', '수')) === J({ changes: { job_thu: '꿀' } }), J(pick('목', '꿀', '수')));
+    ck('정산날엔 다음 주 월요일을 고칠 수 있다', J(pick('월', '꿀', '일')) === J({ changes: { job_mon: '꿀' } }), J(pick('월', '꿀', '일')));
+    ck('오늘 칸은 고칠 수 있다 (아직 정산 전)', J(pick('수', '꿀', '수')) === J({ changes: { job_wed: '꿀' } }), '');
+    const can = (t) => sch.canFastForward(cfg, t);
+    ck('빨리 가기: 토·일은 못 씀 + 사유', !can('토').ok && !can('일').ok && can('토').reason && can('일').reason, J([can('토'), can('일')]));
+    ck('빨리 가기: 수는 씀', can('수').ok === true, J(can('수')));
+    const noFf = sch.scheduleConfig({ schedule: { days: DAYS, settleDay: '일' } });
+    ck('빨리 가기 없는 일정 → 못 씀 + 사유', !sch.canFastForward(noFf, '수').ok && sch.canFastForward(noFf, '수').reason, '');
+  }
+
+  // 패널 모델
+  {
+    const cfg = sch.scheduleConfig({ schedule: SCHED });
+    const vars = { job_mon: '우유', job_tue: '꿀', job_wed: '우유', job_thu: '휴식', job_fri: '꿀', job_sat: '휴식' };
+    const m = sch.panelModel(cfg, varsById, vars, '수', WD, false);
+    ck('제목 = 아이콘 + 이름', m.title === '📅 이번 주 일정', m.title);
+    ck('주 순서 월~일, 7칸', m.days.map((d) => d.name).join() === WD.join(), J(m.days.map((d) => d.name)));
+    ck('월·화 past, 수 today', m.days[0].past && m.days[1].past && !m.days[2].past && m.days[2].today && !m.days[3].today, J(m.days.slice(0, 4)));
+    ck('정산날 칸: settle, 변수 없음', m.days[6].settle && m.days[6].var === null && m.days[6].value === '', J(m.days[6]));
+    ck('칸: 변수·값·선택지', m.days[3].var === 'job_thu' && m.days[3].value === '휴식' && J(m.days[3].options) === J(JOBS), J(m.days[3]));
+    ck('빨리 가기: 이름·걸림·가능·경고 글', m.ff && m.ff.label === '빨리 가기' && m.ff.armed === false && m.ff.can === true && m.ff.confirm === cfg.ff.confirm, J(m.ff));
+    const sat = sch.panelModel(cfg, varsById, vars, '토', WD, true);
+    ck('토요일: 못 씀 + 사유, 걸림 표시', sat.ff.can === false && sat.ff.reason && sat.ff.armed === true, J(sat.ff));
+    ck('빨리 가기 없는 일정 → ff null', sch.panelModel(sch.scheduleConfig({ schedule: { days: DAYS, settleDay: '일' } }), varsById, vars, '수', WD, false).ff === null, '');
+  }
+
+  // 보고 줄
+  {
+    ck('dayLine 기본', sch.dayLine('수', '우유', [{ label: '우유', delta: 12 }, { label: '연료', delta: -3 }]) === '[수] 우유 — 우유 +12 · 연료 -3',
+      sch.dayLine('수', '우유', [{ label: '우유', delta: 12 }, { label: '연료', delta: -3 }]));
+    ck('dayLine 빈 일·빈 변화', sch.dayLine('목', '', []) === '[목] 일정 없음 — 변화 없음', sch.dayLine('목', '', []));
+    ck('dayLine 0은 빼고 소수는 둘째 자리까지', sch.dayLine('금', '꿀', [{ label: 'a', delta: 0 }, { label: 'b', delta: 1.25 }]) === '[금] 꿀 — b +1.25',
+      sch.dayLine('금', '꿀', [{ label: 'a', delta: 0 }, { label: 'b', delta: 1.25 }]));
+    const seven = Array.from({ length: 7 }, (_, i) => ({ label: 'v' + i, delta: 1 }));
+    ck('dayLine 변화는 6개까지', sch.dayLine('월', '꿀', seven).split(' · ').length === 6, sch.dayLine('월', '꿀', seven));
+    ck('headLine', sch.headLine('수', '일', 4) === '[빨리 가기] 수 → 일 (4일)', sch.headLine('수', '일', 4));
+    const ff = sch.scheduleConfig({ schedule: SCHED }).ff;
+    const lines = {
+      settle: '[빨리 가기] 일 정산날에 닿았다.',
+      event: '[빨리 가기] 금 아침에서 멈췄다 — 오늘 일이 생긴다. 다음 입력에 이어 간다.',
+      crisis: '[빨리 가기] 금 아침에서 멈췄다 — fuel <= 0 (빨리 가기 풀림)',
+      gate: '[빨리 가기] 하루를 닫을 수 없어 멈췄다 (빨리 가기 풀림)',
+      stuck: '[빨리 가기] 하루가 넘어가지 않아 멈췄다 (빨리 가기 풀림)',
+      max: '[빨리 가기] 7일에서 멈췄다 (빨리 가기 풀림)',
+    };
+    for (const [stop, want] of Object.entries(lines)) {
+      const got = sch.stopLine(stop, stop === 'settle' ? '일' : '금', ff);
+      ck(`stopLine ${stop}`, got === want, got);
+    }
+  }
+
+  // 버튼 spec
+  {
+    ck('버튼 spec: 일정 없으면 null', sch.scheduleButtonSpec({}) === null, '');
+    ck('버튼 spec: 이름·아이콘', J(sch.scheduleButtonSpec({ schedule: SCHED })) === J({ label: '이번 주 일정', icon: '📅' }), J(sch.scheduleButtonSpec({ schedule: SCHED })));
+  }
+}
+
+let p = 0, f = 0;
+for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
+console.log(`\n${p} passed, ${f} failed`);
+process.exit(f ? 1 : 0);

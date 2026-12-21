@@ -10,6 +10,9 @@ const src = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8');
 const SC = globalThis.__SC;
 
 const R = []; const ck = (n, c, x = '') => R.push([c, n, x]);
+// 비동기 검사(패널 클릭) — 끝의 집계가 기다린다
+const ASYNC = [];
+const await_ = (fn) => { ASYNC.push(Promise.resolve().then(fn).catch((e) => ck('비동기 검사 오류', false, e.stack || String(e)))); };
 const J = JSON.stringify;
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -392,6 +395,87 @@ if (sch && typeof engine.armFastForward === 'function') {
   }
 }
 
+// ── ⑥ 게임 패널 소스 핀 (작업 6) ──
+{
+  const fnSeg = (name) => {
+    const i = src.indexOf(`function ${name}(`);
+    if (i < 0) return null;
+    const from = i + `function ${name}(`.length;
+    const j = src.slice(from).search(/\n {2}(async )?function /);
+    return src.slice(i, j < 0 ? src.length : from + j);
+  };
+  const rs = fnSeg('renderSchedulePanel');
+  const ff = fnSeg('onFastForwardClick');
+  ck('⑥ renderSchedulePanel이 있다', !!rs, '');
+  ck('⑥ onFastForwardClick이 있다', !!ff, '');
+  const hostDialog = /Risuai\.alert|alertConfirm|[^.\w]confirm\(/;
+  ck('⑥ 일정 패널·빨리 가기에 리수 알림창·confirm( 없음 (금지 #6)', !!rs && !!ff && !hostDialog.test(rs) && !hostDialog.test(ff), '');
+  ck('⑥ 빨리 가기는 턴 진행 중(turnBusy)을 본다', !!ff && ff.includes('turnBusy'), '');
+  ck('⑥ 유틸 버튼에 일정 (scheduleButtonSpec)', (fnSeg('syncUtilButtons') || '').includes('scheduleButtonSpec'), '');
+  ck("⑥ renderGamePanel에 'schedule' 갈래", /gameKind === 'schedule'/.test(fnSeg('renderGamePanel') || ''), '');
+
+  // 패널을 실제로 돌려 본다 — 번들에서 일정 패널 구간을 떼어 가짜 DOM·가짜 세션으로 (test-featuremap의 makeDom과 같은 결)
+  const a0 = src.indexOf('  function scheduleWeekdays()');
+  const a1 = src.indexOf('  async function onFastForwardClick(');
+  if (rs && ff && a0 > 0 && a1 > a0 && typeof engine.armFastForward === 'function') {
+    const mkEl = (tag) => {
+      const el = { tagName: String(tag).toUpperCase(), children: [], className: '', disabled: false, title: '', _text: '',
+        classList: { add(...c) { for (const x of c) if (!el.className.split(' ').includes(x)) el.className = (el.className + ' ' + x).trim(); } },
+        appendChild(c) { el.children.push(c); return c; }, append(...cs) { for (const c of cs) el.appendChild(c); },
+        addEventListener() {}, click() { return el.onclick?.(); } };
+      Object.defineProperty(el, 'textContent', { get() { return el._text + el.children.map((c) => c.textContent).join(''); }, set(v) { el._text = String(v); el.children = []; } });
+      Object.defineProperty(el, 'innerHTML', { get: () => '', set() { el.children = []; el._text = ''; } });
+      return el;
+    };
+    const doc = { createElement: mkEl };
+    const all = (root, pred, out = []) => { for (const c of root.children) { if (pred(c)) out.push(c); all(c, pred, out); } return out; };
+    const button = (root, text) => all(root, (e) => e.tagName === 'BUTTON' && e.textContent.includes(text))[0];
+    const mount = (start) => {
+      const { s, st } = boot(BOT, start);
+      const session = { current: st };
+      const hooks = { commits: [], persisted: 0 };
+      const api = new Function('document', 'schema', 'session', 'engine', 'scheduleMod', 'timeMod', 'hooks',
+        `let gameNotice = null; let scheduleView = { confirm: false }; let turnBusy = false; const TURN_BUSY_MSG = 'BUSY';
+         const root = document.createElement('div');
+         const renderGamePanel = () => renderSchedulePanel(root);
+         const closeGamePanel = () => {};
+         const commitPanelChanges = async (changes) => { Object.assign(session.current.vars, changes); hooks.commits.push(changes); renderGamePanel(); };
+         const persistCurrent = async () => { hooks.persisted++; };
+         const syncControls = async () => {};
+         ${src.slice(a0, a1)}
+         async ${ff}
+         return { root, render: () => renderSchedulePanel(root), notice: () => gameNotice, busy: (b) => { turnBusy = b; } };`,
+      )(doc, s, session, engine, sch, time, hooks);
+      api.render();
+      return { s, session, hooks, api };
+    };
+    const w = mount(null); // 수 15:00
+    const rows = all(w.api.root, (e) => e.className.startsWith('scs-day'));
+    ck('⑥ 패널: 요일 줄 7개(월~일), 수에 오늘 표시, 일에 정산날', rows.length === 7 && rows[2].textContent.includes('수 · 오늘') && rows[6].textContent.includes('🧾 정산날'), rows.map((r) => r.textContent).join(' | '));
+    const monChips = all(rows[0], (e) => e.tagName === 'BUTTON');
+    ck('⑥ 패널: 지난 월요일 칩은 잠김', monChips.length === 3 && monChips.every((c) => c.disabled && !c.onclick), '');
+    await_(async () => {
+      await all(rows[3], (e) => e.tagName === 'BUTTON' && e.textContent === '우유')[0].click();
+      ck('⑥ 패널: 목요일 칩 고르기 → 변수·공지', w.session.current.vars.job_thu === '우유' && w.api.notice() === '✓ 목 — 우유' && w.hooks.commits.length === 1, J([w.session.current.vars.job_thu, w.api.notice()]));
+      await button(w.api.root, '빨리 가기').click();
+      ck('⑥ 패널: [빨리 가기] → 패널 안 경고 상자 (아직 안 걸림)', !!button(w.api.root, '건너뛰기') && w.api.root.textContent.includes('이번 주를 건너뜁니다') && !w.session.current.meta.ff, '');
+      await button(w.api.root, '취소').click();
+      ck('⑥ 패널: [취소] → 상자 닫힘, 안 걸림', !button(w.api.root, '건너뛰기') && !w.session.current.meta.ff, '');
+      await button(w.api.root, '빨리 가기').click();
+      await button(w.api.root, '건너뛰기').click();
+      ck('⑥ 패널: [건너뛰기] → 걸림 + 저장 + 버튼 글이 바뀜', !!w.session.current.meta.ff && w.hooks.persisted >= 1 && !!button(w.api.root, '다음 입력에 정산날까지'), w.api.root.textContent);
+      await button(w.api.root, '다음 입력에 정산날까지').click();
+      ck('⑥ 패널: 걸린 채 누르면 바로 풀림', !w.session.current.meta.ff && w.api.notice() === '⏩ 빨리 가기를 풀었어요', w.api.notice());
+      w.api.busy(true);
+      await button(w.api.root, '빨리 가기').click();
+      ck('⑥ 패널: 턴 진행 중이면 막고 알림', w.api.notice() === 'BUSY' && !button(w.api.root, '건너뛰기'), w.api.notice());
+      const sat = mount('2026-05-23 10:00');
+      const fb = button(sat.api.root, '빨리 가기');
+      ck('⑥ 패널: 토요일엔 빨리 가기 버튼이 잠기고 사유가 보인다', fb && fb.disabled && sat.api.root.textContent.includes('빨리 가기를 쓸 수 없어요'), sat.api.root.textContent);
+    });
+  }
+}
+
 // ── ⑤ 검증 배선 (작업 2) ──
 if (sch) {
   const V = SC.require('validate');
@@ -422,7 +506,9 @@ if (sch) {
   ck("⑤ 편집기 areaLabel: $.schedule → '달력'", /startsWith\('\$\.schedule'\)\) return '달력'/.test(areaBody), '');
 }
 
-let p = 0, f = 0;
-for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
-console.log(`\n${p} passed, ${f} failed`);
-process.exit(f ? 1 : 0);
+Promise.all(ASYNC).then(() => {
+  let p = 0, f = 0;
+  for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
+  console.log(`\n${p} passed, ${f} failed`);
+  process.exit(f ? 1 : 0);
+});

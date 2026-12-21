@@ -152,7 +152,8 @@ S.schedule = {
     label: '빨리 가기',
     days: ['월', '화', '수', '목', '금'],
     confirm: '이번 주 남은 날을 건너뜁니다 — 다음 입력에 일요일 아침까지 날마다 계획대로 정산해요.',
-    stopWhen: 'fuel < fuel_need or feed < 2 or condition < 25 or satiety < 20',
+    // 그날 밤 모자랄 것(연료·사료·식수 — 추위·배고픔·목마름)과 바닥난 아즈키. 식수는 마시기 전에 1L 없으면 목마르다
+    stopWhen: 'fuel < fuel_need or feed < 2 or water < 1 or condition < 25 or satiety < 20',
   },
 };
 
@@ -185,9 +186,10 @@ const SLEEP = {
     // 6. 마시기
     { set: 'water', expr: 'max(water - 1, 0)' },
     // 7. 내일 날씨 → 이튿날 07:00 (잠은 skip_min — skip_day + 1은 시각을 보존해 아침이 안 된다)
+    // 덮어쓴다 — 대리 정산(day_passed)은 보조가 같은 턴에 적은 분 뒤에 돌아서, 더하면 그 분만큼 07:00을 지나친다
     { set: 'wx_roll', expr: 'rand(1, 100)' },
     { set: 'weather', expr: WEATHER_EXPR },
-    { set: 'skip_min', expr: 'skip_min + ((1859 - hour * 60 - minute) % 1440) + 1' },
+    { set: 'skip_min', expr: '((1859 - hour * 60 - minute) % 1440) + 1' },
     // 8. 일요일 밤 주간 마감 — 이자를 안 냈으면 연체 +1 · 빚에 얹는다(연체를 먼저 — 빚이 바뀌면 이자도 바뀐다)
     { set: 'late', expr: `(${SUN} and not interest_paid) ? late + 1 : late` },
     { set: 'debt', expr: `(${SUN} and not interest_paid) ? debt + interest : debt` },
@@ -199,7 +201,9 @@ const SLEEP = {
 S.actions = [SLEEP];
 
 // ═══ 🏭 공장 패널 · 통신판매 (작업 3) — 일요일만 열린다. 버튼은 무장 → 다음 입력에 발동 ═══
-// 출하·납입은 배열에서 🌙보다 앞 — 같은 전송에 같이 걸면 판 돈으로 이자를 내고 그다음에 하루를 닫는다.
+// 처리 차례 = 배열 순서: 출하 → 이자 → 사료 → 원금 → 🌙. 같이 걸면 판 돈으로 이자부터 내고, 돈이 모자라면 뒤엣것이 취소된다.
+// 버튼은 걸 때와 발동할 때 when을 두 번 본다 — 소지금이 이자보다 적으면 이자는 안 걸리니 출하를 먼저 보낸다.
+// 순서를 바꾸면 SHOP_TPL의 안내 줄과 README도 같이.
 const sellAll = (job, icon, obj) => {
   const g = GOODS[job];
   return {
@@ -232,14 +236,14 @@ const SHOP_ACTIONS = [
     ],
   },
   {
-    id: 'buy_feed', label: '🌾 사료 20포대 (160cr)', mode: 'oneshot', when: `${SUN} and credits >= 160`,
-    inject: '[통신판매] 사료 20포대를 주문했다 — 통신판매 트럭이 내려놓고 갔다.',
-    effects: [{ set: 'feed', expr: 'feed + 20' }, { set: 'credits', expr: 'credits - 160' }],
-  },
-  {
     id: 'pay_interest', label: '💰 이자 납입', mode: 'oneshot', when: `${SUN} and not interest_paid and credits >= interest`,
     inject: '[통신판매] 이번 주 이자를 냈다 — 영수증이 장부에 붙었다.',
     effects: [{ set: 'credits', expr: 'credits - interest' }, { set: 'interest_paid', expr: 'true' }],
+  },
+  {
+    id: 'buy_feed', label: '🌾 사료 20포대 (160cr)', mode: 'oneshot', when: `${SUN} and credits >= 160`,
+    inject: '[통신판매] 사료 20포대를 주문했다 — 통신판매 트럭이 내려놓고 갔다.',
+    effects: [{ set: 'feed', expr: 'feed + 20' }, { set: 'credits', expr: 'credits - 160' }],
   },
   {
     id: 'pay_principal', label: '💳 원금 500 상환', mode: 'oneshot', when: `${SUN} and credits >= 500 and debt > 0`,
@@ -271,6 +275,7 @@ const SHOP_TPL = [
   '<div><b>🏪 통신판매</b> — 일요일에만 트럭이 온다 · 오늘 {weekday}</div>',
   `<div>값(cr): 우유 ${GOODS.우유.price} · 꿀 ${GOODS.꿀.price} · 술 ${GOODS.술.price} · 식수 ${GOODS.식수.price} · 연료 ${GOODS.연료.price} — 등급 {grade} ×{gmul}</div>`,
   '<div>식수는 10L, 연료는 한 주 치({fuel_need * 7}kg)를 남기고 판다 · 소지금 {credits}cr · 이번 주 이자 {interest}cr ({paid_label})</div>',
+  '<div>같이 걸면 출하 → 이자 → 사료 → 원금 차례 — 돈이 모자라면 뒤엣것이 취소된다 · 개량은 누르는 즉시 값이 빠진다</div>',
 ].join('');
 S.party = {
   label: '공장', icon: '🏭',
@@ -289,7 +294,9 @@ S.party = {
       actions: SHOP_ACTIONS.map((a) => a.id),
       items: [
         { var: 'upg_tank', max: 3, cost: '600 * (upg_tank + 1)', requires: SUN },
-        { var: 'upg_boiler', max: 2, cost: '500 * (upg_boiler + 1)', requires: SUN },
+        // 하루 연료는 1kg 아래로 안 내려간다 — 평화는 처음부터, 보통은 1단 뒤에 더 줄일 데가 없다
+        { var: 'upg_boiler', max: 2, cost: '500 * (upg_boiler + 1)', requires: `${SUN} and fuel_need > 1`,
+          requiresLabel: '일요일에만 — 하루 연료가 이미 1kg이면 더 줄일 수 없다' },
         { var: 'upg_field', max: 2, cost: '400 * (upg_field + 1)', requires: SUN },
       ],
       template: SHOP_TPL,
@@ -407,7 +414,7 @@ S.promptState = {
     '아즈키: 컨디션 {condition} · 포만 {satiety} · 친밀도 {intimacy}',
     '창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대',
     '공장: 전력 {power}% · 탱크 {tank_temp}°C · 밭 {field}%',
-    '장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회',
+    '장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회 · 이번 주 배치 등급 {grade}',
   ].join('\n'),
   systemGuide: [
     '[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.',
@@ -547,6 +554,13 @@ console.log('━━ 시간 · 일정 · 🌙 하루 마감 ━━');
     return [r.state.vars.milk === 11 && look(Q, r.state, 'weekday') === '화' && look(Q, r.state, 'clock') === '07:00',
       J({ milk: r.state.vars.milk, wd: look(Q, r.state, 'weekday'), clock: look(Q, r.state, 'clock') })];
   });
+  // 대리 정산은 보조 변화(분) 뒤에 돈다 — 보조가 같은 턴에 적은 분이 07:00 위에 얹히면 안 된다 (최종 검토 중요 2)
+  check('보조가 분과 day_passed를 같이 보내도 이튿날 07:00 (월 18:00 + 120분 신고)', () => {
+    const s1 = turn(Q, fresh(Q), { changes: { skip_min: 660 } }).state;
+    const s2 = turn(Q, s1, { changes: { skip_min: 120 }, dayPassed: true }).state;
+    return [look(Q, s1, 'clock') === '18:00' && look(Q, s2, 'weekday') === '화' && look(Q, s2, 'clock') === '07:00' && s2.vars.milk === 11,
+      J({ s1: look(Q, s1, 'clock'), wd: look(Q, s2, 'weekday'), clock: look(Q, s2, 'clock'), milk: s2.vars.milk })];
+  });
 }
 
 console.log('━━ 🏭 공장 패널 · 통신판매 · 주간 마감 ━━');
@@ -571,6 +585,12 @@ console.log('━━ 🏭 공장 패널 · 통신판매 · 주간 마감 ━━')
     const s = turn(Q, bought, { arm: ['sleep'] }).state;
     const got = pick(Q, s, ['weekday', 'clock', 'week', 'late', 'debt', 'interest_paid', 'qsum', 'qdays', 'condition', 'feed', 'fuel']);
     return [J(got) === J({ weekday: '월', clock: '07:00', week: 2, late: 0, debt: 30000, interest_paid: false, qsum: 0, qdays: 0, condition: 58, feed: 22, fuel: 4 }), J(got)];
+  });
+  // 버튼은 배열 순서로 발동하고 발동할 때 when을 다시 본다 — 돈이 둘 다는 안 되는 주에 이자가 사료에 밀려 취소되면 안 된다 (최종 검토 중요 1)
+  check('같이 건 사료·이자 — 이자가 먼저 (소지금 300 → 이자 내고 사료는 취소 · 연체 0)', () => {
+    const s = turn(Q, withVars(sun0, { credits: 300 }), { arm: ['buy_feed', 'pay_interest', 'sleep'] }).state;
+    const got = pick(Q, s, ['credits', 'feed', 'late', 'debt']);
+    return [J(got) === J({ credits: 105, feed: 2, late: 0, debt: 30000 }), J(got)];
   });
   check('이자를 안 내고 일요일 🌙 → 연체 1 · 빚 30195 · 다음 이자 196 (한 번만)', () => {
     const s = turn(Q, sun0, { arm: ['sleep'] }).state;
@@ -599,6 +619,12 @@ console.log('━━ 🏭 공장 패널 · 통신판매 · 주간 마감 ━━')
     const mon = party.applyUpgrade(Q, fresh(Q, { credits: 600 }), 'upg_tank');
     return [r.ok && s.vars.credits === 0 && s.vars.upg_tank === 1 && Math.abs(pm - 0.943) < 1e-9 && !mon.ok,
       J({ ok: r.ok, changes: r.changes, pm, mon: mon.reason || mon.ok })];
+  });
+  // 하루 연료는 1kg 아래로 안 내려간다 — 이미 1kg인 난이도·단계에서 돈만 받고 아무것도 안 바뀌는 개량을 팔지 않는다 (최종 검토 중요 4)
+  check('보일러 개량 — 하루 연료가 이미 1kg이면 막힘 (평화 0단 · 보통 1단) / 보통 0단 · 위험 1단은 산다', () => {
+    const buy = (vars) => party.applyUpgrade(Q, withVars(sun0, { credits: 5000, ...vars }), 'upg_boiler').ok;
+    const got = [buy({ difficulty: '평화' }), buy({ upg_boiler: 1 }), buy({}), buy({ difficulty: '위험', upg_boiler: 1 })];
+    return [J(got) === J([false, false, true, true]), J(got)];
   });
   check('식단 칸 — 단백 고르기 · 비우면 기본 (검토 초점 5)', () => {
     const a = party.applyPartyPick(Q, fresh(Q), 'diet', '단백');
@@ -635,6 +661,12 @@ console.log('━━ 사건 · 난이도 ━━');
   check('위기 — 연료 3으로 월요일 ⏩ → 화 아침에서 crisis, 풀림 (검토 초점 3)', () => {
     const r = turn(S, fresh(S, { fuel: 3 }), { ff: true });
     return [J(r.state.meta.ffRan) === J({ days: 1, stop: 'crisis', from: '월', to: '화' }) && !r.state.meta.ff, J(r.state.meta.ffRan) + ` ff=${J(r.state.meta.ff)}`];
+  });
+  // 목마름도 추위·배고픔처럼 컨디션을 깎는다 — 식수가 바닥난 아침에 서야 식수 날을 넣을 수 있다 (최종 검토 판단 보류 → 발견)
+  check('식수가 떨어지면 ⏩가 그 아침에서 선다 (식수 1로 월요일 ⏩ → 화 아침 crisis)', () => {
+    const Q = quiet();
+    const r = turn(Q, fresh(Q, { water: 1 }), { ff: true });
+    return [J(r.state.meta.ffRan) === J({ days: 1, stop: 'crisis', from: '월', to: '화' }), J(r.state.meta.ffRan) + ` 식수 ${r.state.vars.water}`];
   });
   check('사건 날 — 게이지 95로 월요일 ⏩ → event로 선다', () => {
     const r = turn(S, fresh(S, { re_gauge: 95 }), { ff: true });
@@ -682,7 +714,8 @@ console.log('━━ 상태창 · 현황 · 지시문 · 보조 ━━');
   });
   check('첫 주 일요일 전송 프롬프트에 현황·지시문이 실린다', () => {
     const p = String(engine.sendPhase(S, withSunday({}), { rng: seededRng('tycoon', 'prompt', 's') }).promptBlock);
-    const need = ['우유 21병', '꿀 5병', '소지금 600cr', '이번 주 이자 195cr', '[결]', '[숫자]', '[장면]'];
+    // 지시문 [결]이 배치 등급을 쓰라고 하니 현황이 그 값을 준다 — 안 주면 모델이 등급을 지어낸다 (최종 검토 사소 8 → 중요)
+    const need = ['우유 21병', '꿀 5병', '소지금 600cr', '이번 주 이자 195cr', '배치 등급 B', '[결]', '[숫자]', '[장면]'];
     const miss = need.filter((w) => !p.includes(w));
     return [miss.length === 0, miss.length ? '없음: ' + miss.join(', ') : '다 있음'];
   });

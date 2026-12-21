@@ -621,7 +621,7 @@
         "금"
       ],
       "confirm": "이번 주 남은 날을 건너뜁니다 — 다음 입력에 일요일 아침까지 날마다 계획대로 정산해요.",
-      "stopWhen": "fuel < fuel_need or feed < 2 or condition < 25 or satiety < 20"
+      "stopWhen": "fuel < fuel_need or feed < 2 or water < 1 or condition < 25 or satiety < 20"
     }
   },
   "actions": [
@@ -711,23 +711,6 @@
       ]
     },
     {
-      "id": "buy_feed",
-      "label": "🌾 사료 20포대 (160cr)",
-      "mode": "oneshot",
-      "when": "weekday == \"일\" and credits >= 160",
-      "inject": "[통신판매] 사료 20포대를 주문했다 — 통신판매 트럭이 내려놓고 갔다.",
-      "effects": [
-        {
-          "set": "feed",
-          "expr": "feed + 20"
-        },
-        {
-          "set": "credits",
-          "expr": "credits - 160"
-        }
-      ]
-    },
-    {
       "id": "pay_interest",
       "label": "💰 이자 납입",
       "mode": "oneshot",
@@ -741,6 +724,23 @@
         {
           "set": "interest_paid",
           "expr": "true"
+        }
+      ]
+    },
+    {
+      "id": "buy_feed",
+      "label": "🌾 사료 20포대 (160cr)",
+      "mode": "oneshot",
+      "when": "weekday == \"일\" and credits >= 160",
+      "inject": "[통신판매] 사료 20포대를 주문했다 — 통신판매 트럭이 내려놓고 갔다.",
+      "effects": [
+        {
+          "set": "feed",
+          "expr": "feed + 20"
+        },
+        {
+          "set": "credits",
+          "expr": "credits - 160"
         }
       ]
     },
@@ -846,7 +846,7 @@
         },
         {
           "set": "skip_min",
-          "expr": "skip_min + ((1859 - hour * 60 - minute) % 1440) + 1"
+          "expr": "((1859 - hour * 60 - minute) % 1440) + 1"
         },
         {
           "set": "late",
@@ -907,8 +907,8 @@
           "sell_liquor",
           "sell_water",
           "sell_fuel",
-          "buy_feed",
           "pay_interest",
+          "buy_feed",
           "pay_principal"
         ],
         "items": [
@@ -922,7 +922,8 @@
             "var": "upg_boiler",
             "max": 2,
             "cost": "500 * (upg_boiler + 1)",
-            "requires": "weekday == \"일\""
+            "requires": "weekday == \"일\" and fuel_need > 1",
+            "requiresLabel": "일요일에만 — 하루 연료가 이미 1kg이면 더 줄일 수 없다"
           },
           {
             "var": "upg_field",
@@ -931,7 +932,7 @@
             "requires": "weekday == \"일\""
           }
         ],
-        "template": "<div><b>🏪 통신판매</b> — 일요일에만 트럭이 온다 · 오늘 {weekday}</div><div>값(cr): 우유 9 · 꿀 22 · 술 50 · 식수 2 · 연료 12 — 등급 {grade} ×{gmul}</div><div>식수는 10L, 연료는 한 주 치({fuel_need * 7}kg)를 남기고 판다 · 소지금 {credits}cr · 이번 주 이자 {interest}cr ({paid_label})</div>"
+        "template": "<div><b>🏪 통신판매</b> — 일요일에만 트럭이 온다 · 오늘 {weekday}</div><div>값(cr): 우유 9 · 꿀 22 · 술 50 · 식수 2 · 연료 12 — 등급 {grade} ×{gmul}</div><div>식수는 10L, 연료는 한 주 치({fuel_need * 7}kg)를 남기고 판다 · 소지금 {credits}cr · 이번 주 이자 {interest}cr ({paid_label})</div><div>같이 걸면 출하 → 이자 → 사료 → 원금 차례 — 돈이 모자라면 뒤엣것이 취소된다 · 개량은 누르는 즉시 값이 빠진다</div>"
       }
     ]
   },
@@ -1218,7 +1219,7 @@
     ]
   },
   "promptState": {
-    "template": "[현황] {date}({weekday}) {clock} · {week}주차 · 장소 {location} · 날씨 {weather}\n오늘 일: {job_label} · 식단: {diet}\n아즈키: 컨디션 {condition} · 포만 {satiety} · 친밀도 {intimacy}\n창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 밭 {field}%\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회",
+    "template": "[현황] {date}({weekday}) {clock} · {week}주차 · 장소 {location} · 날씨 {weather}\n오늘 일: {job_label} · 식단: {diet}\n아즈키: 컨디션 {condition} · 포만 {satiety} · 친밀도 {intimacy}\n창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 밭 {field}%\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회 · 이번 주 배치 등급 {grade}",
     "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·재고·돈은 시스템이 정한다 — 현황의 숫자를 그대로 쓰고 지어내지 마라.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다."
   },
   "updater": {

@@ -188,6 +188,7 @@ if (sch) {
 
 // ── ② 엔진 — 노출·걸기·하루씩 반복 (작업 3) ──
 const engine = SC.require('engine');
+const time = SC.require('time');
 const { seededRng } = SC.require('rng');
 const rngOf = (i, l) => seededRng('sched', i, l);
 const PLAN = { job_wed: '우유', job_thu: '꿀', job_fri: '우유', job_sat: '휴식' };
@@ -341,6 +342,53 @@ if (sch && typeof engine.armFastForward === 'function') {
     const cc = boot(c);
     const sc2 = sendOf(cc.s, engine.armFastForward(cc.s, cc.st, true).state);
     ck('③ 옛 방식(chancePerTurn)만 있으면 미리 못 보고 settle까지', sc2.state.meta.ffRan.stop === 'settle', J(sc2.state.meta.ffRan));
+  }
+}
+
+// ── ④ 빨리 가기 턴의 보조 시간 입력 · 되감기 (작업 5) ──
+if (sch && typeof engine.armFastForward === 'function') {
+  const auxText = (s, st) => { const ap = engine.buildAuxPrompt(s, st, '서사', '유저 글', '', {}); return typeof ap === 'string' ? ap : JSON.stringify(ap); };
+  const CLOCK_RULE = '시간은 분으로 계산하지 말고 시각으로 보고하라';
+  {
+    // skip_day는 안 열고 skip_min만 연 봇 — 평소엔 day_passed·시각 보고가 열린다
+    const A = clone(BOT); A.updater = { allow: [{ id: 'skip_min', maxGain: 720 }] };
+    const { s, st } = boot(A);
+    const plain = sendOf(s, st).state;
+    const ffSend = sendOf(s, engine.armFastForward(s, st, true).state).state;
+    const tp = auxText(s, plain), tf = auxText(s, ffSend);
+    ck('④ 평소 턴: 보조 규격에 day_passed·시각 보고·skip_min', tp.includes('day_passed') && tp.includes(CLOCK_RULE) && tp.includes('- skip_min ('), '');
+    ck('④ 빨리 가기 턴: day_passed·시각 보고·skip_min 없음', !tf.includes('day_passed') && !tf.includes(CLOCK_RULE) && !tf.includes('- skip_min ('),
+      [tf.includes('day_passed'), tf.includes(CLOCK_RULE), tf.includes('- skip_min (')].join());
+  }
+  {
+    // skip_day까지 연 봇 — 빨리 가기 턴엔 skip_day도 닫는다
+    const Bs = clone(BOT); Bs.vars.push({ id: 'skip_day', label: '흐른 날', type: 'int', init: 0, min: 0, max: 30 });
+    Bs.updater = { allow: [{ id: 'skip_day', maxGain: 30 }, { id: 'skip_min', maxGain: 720 }] };
+    const { s, st } = boot(Bs);
+    const tp = auxText(s, sendOf(s, st).state);
+    const ffSend = sendOf(s, engine.armFastForward(s, st, true).state).state;
+    const tf = auxText(s, ffSend);
+    ck('④ 평소 턴: skip_day 칸이 열린다', tp.includes('- skip_day ('), '');
+    ck('④ 빨리 가기 턴: skip_day 칸이 닫힌다', !tf.includes('- skip_day ('), '');
+    // 보조가 "사흘 뒤"라며 날짜·분·시각·day_passed를 다 보내도 날짜는 반복이 정한 그대로 (검토 초점 5)
+    const out = engine.outputPhase(s, ffSend, { skip_day: 3, skip_min: 600 }, {}, { rng: rngOf(0, 'o'), dayPassed: true, clock: '09:30' });
+    ck('④ 빨리 가기 턴: 보조의 skip_day·skip_min·시각·day_passed가 다 버려진다', out.state.vars[time.EPOCH_KEY] === ffSend.vars[time.EPOCH_KEY] && out.dayClosed === false,
+      J([out.state.vars[time.EPOCH_KEY] - ffSend.vars[time.EPOCH_KEY], out.dayClosed]));
+    const normal = sendOf(s, st).state;
+    const out2 = engine.outputPhase(s, normal, { skip_min: 60 }, {}, { rng: rngOf(0, 'o') });
+    ck('④ 평소 턴은 보조의 skip_min이 그대로 반영된다', out2.state.vars[time.EPOCH_KEY] - normal.vars[time.EPOCH_KEY] === 60, String(out2.state.vars[time.EPOCH_KEY] - normal.vars[time.EPOCH_KEY]));
+  }
+  {
+    // 되감기 — 저장해 둔 아침으로 되감으면 걸어 둔 빨리 가기가 풀린다 (검토 초점 4)
+    const C = clone(BOT);
+    C.actions.push({ id: 'save_cp', label: '저장', mode: 'oneshot', effects: [{ checkpoint: 'save' }] },
+      { id: 'load_cp', label: '되감기', mode: 'oneshot', effects: [{ checkpoint: 'load' }] });
+    const { s, st } = boot(C);
+    const saved = engine.outputPhase(s, sendOf(s, engine.toggleAction(s, st, 'save_cp').state).state, {}, {}, { rng: rngOf(0, 'o') }).state;
+    const armed = engine.armFastForward(s, saved, true).state;
+    const send = sendOf(s, engine.toggleAction(s, armed, 'load_cp').state, 1);
+    ck('④ 빨리 가기를 건 채 되감으면 풀리고 반복도 안 돈다', !send.state.meta.ff && !send.state.meta.ffRan && engine.weekdayNow(s, send.state.vars) === '수',
+      J([send.state.meta.ff, send.state.meta.ffRan, engine.weekdayNow(s, send.state.vars)]));
   }
 }
 

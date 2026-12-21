@@ -2419,6 +2419,8 @@ function auxAllowList(schema, text, state = null) {
   }
   // 시간 고정 턴 (v1.9.11) — 액션 set 항목이 굳힌 턴엔 보조 추정을 받아도 버리니 창구를 아예 닫는다
   if (state?.meta?.timePin) allow = allow.filter((a) => a.id !== SKIP_MIN);
+  // ⏩ 빨리 가기 턴 (v1.28.0) — 날짜·시각은 반복이 정했다. 보조의 날 창구도 닫는다(몰아 쓴 서사의 "며칠 뒤"를 또 세지 않게)
+  if (state?.meta?.ffRan?.days > 0) allow = allow.filter((a) => a.id !== SKIP_DAY && a.id !== SKIP_MIN);
   // 갈림길 대기 중엔 그 선택지들이 만질 변수만 잠깐 뺀다 — 서사가 결과를 앞질러 굳히는 것을 막는다.
   // 전부 잠그면 선택과 무관한 값(호감도 등)까지 얼어붙으므로, 해당 변수만이다.
   if (state?.meta?.pendingChoice) {
@@ -2546,7 +2548,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   // 숫자를 직접 줄 수 있는 봇(romance)은 그쪽이 더 표현력이 크고, 두 창구를 같이 열면
   // "자정 넘을 때만 skip_day" 규칙과 "하루 넘어가면 day_passed"가 서로 부딪친다.
   // 브리지 굽기(allowAll)에는 안 싣는다 — 브리지는 changes/reasons만 회수한다.
-  const dayCloseSpec = (!opts.allowAll && !allow.some((a) => a.id === SKIP_DAY))
+  // ⏩ 빨리 가기 턴(v1.28.0)엔 안 싣는다 — 반복이 이미 날을 닫았다
+  const dayCloseSpec = (!opts.allowAll && !allow.some((a) => a.id === SKIP_DAY) && !(state?.meta?.ffRan?.days > 0))
     ? dayCloseAction(schema) : null;
 
   // 신고 전용 불일치 채널 (v0.71) — 허용 목록에 아예 없는 변수 = 서사가 손대면 안 되는

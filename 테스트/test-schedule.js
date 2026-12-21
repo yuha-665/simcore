@@ -476,6 +476,97 @@ if (sch && typeof engine.armFastForward === 'function') {
   }
 }
 
+// ── ⑦ 편집기 [달력] 탭 📅 주간 일정 카드 (작업 7) ──
+if (sch) {
+  const E = SC.require('editor');
+  ck('⑦ TAB_SLICES.calendar에 schedule (탭별 JSON 왕복·번들 조각이 같이 싣는다)', (E.TAB_SLICES.calendar.keys || []).includes('schedule'), J(E.TAB_SLICES.calendar));
+  // 실제 편집기를 가짜 DOM에 띄운다 (test-editortabs의 makeDom과 같은 결)
+  const makeFullDom = () => {
+    const mkEl = (tag) => {
+      const el = {
+        tagName: String(tag).toUpperCase(), nodeType: 1, children: [], childNodes: [], style: { cssText: '' }, dataset: {}, attrs: {}, _text: '',
+        className: '', value: '', checked: false, open: false, disabled: false,
+        classList: {
+          add(...c) { for (const x of c) if (!el.className.split(' ').includes(x)) el.className = (el.className + ' ' + x).trim(); },
+          remove(...c) { el.className = el.className.split(' ').filter((x) => !c.includes(x)).join(' '); },
+          contains: (c) => el.className.split(' ').includes(c),
+          toggle(c, on) { if (on === false || (on === undefined && el.classList.contains(c))) el.classList.remove(c); else el.classList.add(c); },
+        },
+        setAttribute(k, v) { el.attrs[k] = String(v); if (k === 'open') el.open = true; if (k === 'disabled') el.disabled = true; },
+        getAttribute: (k) => (k in el.attrs ? el.attrs[k] : null), removeAttribute(k) { delete el.attrs[k]; },
+        appendChild(c) { el.children.push(c); el.childNodes.push(c); c.parentNode = el; return c; },
+        append(...cs) { for (const c of cs) el.appendChild(c); },
+        insertBefore(c, ref) { const i = el.children.indexOf(ref); el.children.splice(i < 0 ? el.children.length : i, 0, c); el.childNodes = el.children; c.parentNode = el; return c; },
+        removeChild(c) { const i = el.children.indexOf(c); if (i >= 0) { el.children.splice(i, 1); el.childNodes = el.children; } return c; },
+        remove() { if (el.parentNode) el.parentNode.removeChild(el); },
+        addEventListener() {}, removeEventListener() {}, focus() {}, blur() {}, click() { el.onclick?.({ preventDefault() {} }); },
+        scrollIntoView() {}, getBoundingClientRect: () => ({ top: 0, left: 0, width: 200, height: 30, bottom: 30, right: 200 }),
+        setPointerCapture() {}, releasePointerCapture() {},
+        replaceChildren(...cs) { el.children = []; el.childNodes = []; for (const c of cs) el.appendChild(c); },
+        prepend(...cs) { el.children.unshift(...cs); el.childNodes = el.children; },
+        querySelector: () => null, querySelectorAll: () => [], closest: () => null, contains: () => false, cloneNode: () => mkEl(tag),
+      };
+      Object.defineProperty(el, 'textContent', {
+        get() { return el._text + el.children.map((c) => c.textContent ?? '').join(''); },
+        set(v) { el._text = String(v); el.children = []; el.childNodes = []; },
+      });
+      Object.defineProperty(el, 'innerHTML', { get: () => el._html ?? '', set(v) { el._html = String(v); el.children = []; el.childNodes = []; } });
+      Object.defineProperty(el, 'firstChild', { get: () => el.children[0] ?? null });
+      Object.defineProperty(el, 'lastChild', { get: () => el.children[el.children.length - 1] ?? null });
+      return el;
+    };
+    const doc = { createElement: mkEl, createElementNS: (_ns, tag) => mkEl(tag),
+      createTextNode: (t) => { const n = mkEl('#text'); n.nodeType = 3; n._text = String(t); return n; },
+      createDocumentFragment: () => mkEl('#frag'), getElementById: () => null, querySelector: () => null, querySelectorAll: () => [],
+      addEventListener() {}, removeEventListener() {} };
+    doc.body = mkEl('body'); doc.head = mkEl('head'); doc.documentElement = mkEl('html');
+    return doc;
+  };
+  const findAll = (root, pred, out = []) => { for (const c of root.children || []) { if (pred(c)) out.push(c); findAll(c, pred, out); } return out; };
+  global.document = makeFullDom();
+  global.window = { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }),
+    getComputedStyle: () => ({ getPropertyValue: () => '' }), requestAnimationFrame: (f) => f(), setTimeout, clearTimeout };
+  global.navigator = { clipboard: { writeText: async () => {} } };
+  const openCalendar = (schema) => {
+    const c = document.createElement('div');
+    const ed = E.createSchemaEditor(c, clone(schema), { onChange: () => {} });
+    const openLower = () => { for (const d of findAll(c, (e) => e.tagName === 'DETAILS' && e.className.includes('sce-lower'))) d.open = true; };
+    openLower();
+    findAll(c, (e) => e.tagName === 'BUTTON' && e.className.includes('sce-tab') && (e.textContent || '').includes('달력'))[0].onclick({ preventDefault() {} });
+    openLower();
+    return { c, ed };
+  };
+  const fieldOf = (c, label, tag) => {
+    const lab = findAll(c, (e) => e.tagName === 'LABEL' && e.children[0] && e.children[0].textContent === label)[0];
+    return lab ? findAll(lab, (e) => e.tagName === tag)[0] : null;
+  };
+  const setSel = (c, label, v) => { const s = fieldOf(c, label, 'SELECT'); s.value = v; s.onchange(); };
+  try {
+    const { c, ed } = openCalendar(BOT);
+    ck('⑦ 달력이 없어도 [달력] 탭에 주간 일정 카드', c.textContent.includes('주간 일정') && fieldOf(c, '월 칸', 'SELECT')?.value === 'job_mon', '');
+    ck('⑦ 정산날 칸은 요일 칸 목록에 없다', !fieldOf(c, '일 칸', 'SELECT') && fieldOf(c, '정산날', 'SELECT')?.value === '일', '');
+    setSel(c, '월 칸', '');
+    ck('⑦ 요일 칸을 "칸 없음"으로 → days에서 빠진다', !('월' in ed.getSchema().schedule.days), J(ed.getSchema().schedule.days));
+    setSel(c, '⏩ 빨리 가기', '');
+    ck('⑦ 빨리 가기 끄기 → fastForward 없음', !ed.getSchema().schedule.fastForward, '');
+    setSel(c, '⏩ 빨리 가기', 'on');
+    ck('⑦ 빨리 가기 켜기 → 기본 요일 월~금 (정산날·전날 뺌)', J(ed.getSchema().schedule.fastForward?.days) === J(['월', '화', '수', '목', '금']), J(ed.getSchema().schedule.fastForward));
+    const wed = findAll(c, (e) => e.tagName === 'LABEL' && e.className.includes('sce-chip') && e.textContent === '수')[0];
+    const cb = wed && findAll(wed, (e) => e.tagName === 'INPUT')[0];
+    if (cb) { cb.checked = false; cb.onchange(); }
+    ck('⑦ 빨리 가기 요일 체크 해제 → 그 요일만 빠진다', J(ed.getSchema().schedule.fastForward?.days) === J(['월', '화', '목', '금']), J(ed.getSchema().schedule.fastForward));
+    setSel(c, '정산날', '토');
+    ck('⑦ 정산날을 토로 → 토요일 칸은 비운다', ed.getSchema().schedule.settleDay === '토' && !('토' in ed.getSchema().schedule.days), J(ed.getSchema().schedule));
+    const none = clone(BOT); delete none.schedule;
+    const n = openCalendar(none);
+    const make = findAll(n.c, (e) => e.tagName === 'BUTTON' && e.textContent === '주간 일정 만들기')[0];
+    if (make) make.onclick({ preventDefault() {} });
+    ck('⑦ [주간 일정 만들기] → 정산날 = 마지막 요일, 칸 없음', J(n.ed.getSchema().schedule) === J({ days: {}, settleDay: '일' }), J(n.ed.getSchema().schedule));
+  } catch (e) {
+    ck('⑦ 편집기 카드가 예외 없이 돈다', false, e.stack || String(e));
+  }
+}
+
 // ── ⑤ 검증 배선 (작업 2) ──
 if (sch) {
   const V = SC.require('validate');

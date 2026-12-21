@@ -6139,7 +6139,7 @@ const TAB_SLICES = {
   status: { keys: ['statusUI'], sub: 'groups', subOpt: ['layout', 'position'], label: '상태창' },
   // 달력(v0.63.1) — calendar 객체 통째 교체. css는 제작자 손값이라 원문 보존을 요청서가
   // 못박는다. 일정 목록 변수·만료 규칙은 vars/rules 절 몫 — 📅 카드가 순차로 나눠 맡긴다.
-  calendar: { keys: ['calendar'], label: '달력' },
+  calendar: { keys: ['calendar', 'schedule'], label: '달력' },   // 📅 주간 일정(v1.28.0)도 이 탭의 카드
   // 보드(v0.95) — board 객체 통째 교체. css·guide는 제작자 손값이라 원문 보존.
   board: { keys: ['board'], label: '보드' },
   // 상점(v0.96) — shop 객체 통째 교체. 같은 원문 보존 규약.
@@ -12875,6 +12875,76 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           } }, '시간 탭으로 이동'))));
       return wrap;
     }
+    // 📅 주간 일정 (v1.28.0) — 달력이 없어도 쓴다(시간 체계만 있으면). 요일 칸 = enum 변수, 정산날엔 칸 없음,
+    // ⏩ 빨리 가기는 하루 닫기 액션(dayClose)이 있어야 한다. 검증 오류는 '달력' 이름표로 알린다(areaLabel).
+    const scheduleCard = () => {
+      const sField = (label, control, help = '') => h('label', { class: 'sce-calendar-field' },
+        h('span', {}, label), control, help ? h('small', {}, help) : null);
+      const body = h('div', { class: 'sce-calendar-section-body' });
+      const card = h('section', { class: 'sce-calendar-section sce-schedule-card' },
+        h('div', { class: 'sce-calendar-section-head' },
+          h('div', { class: 'sce-calendar-step' }, '📅'),
+          h('div', { class: 'sce-calendar-section-title' }, '주간 일정'),
+          h('div', { class: 'sce-calendar-section-copy' }, '요일마다 할 일을 고르는 한 주 계획 — 오늘 칸은 조건식·상태창에서 today_job으로 읽습니다.')),
+        body);
+      const S = schema.schedule;
+      if (!S || typeof S !== 'object' || Array.isArray(S)) {
+        body.appendChild(h('button', { type: 'button', class: 'sce-btn', onclick: () => {
+          schema.schedule = { days: {}, settleDay: tcfg.weekdays[tcfg.weekdays.length - 1] }; rerender();
+        } }, '주간 일정 만들기'));
+        return card;
+      }
+      if (!S.days || typeof S.days !== 'object' || Array.isArray(S.days)) S.days = {};
+      const W = tcfg.weekdays;
+      const si = W.indexOf(S.settleDay);
+      const order = si < 0 ? [...W] : W.map((_, i) => W[(si + 1 + i) % W.length]); // 정산날 다음 날부터, 정산날 마지막
+      const enums = schema.vars.filter((v) => v.type === 'enum');
+      body.appendChild(h('div', { class: 'sce-calendar-field-grid' },
+        sField('버튼 이름', bindInput(S.label, (x) => { S.label = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '이번 주 일정' })),
+        sField('아이콘', bindInput(S.icon, (x) => { S.icon = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '📅' })),
+        sField('정산날', bindSelect(S.settleDay ?? '', [['', '없음'], ...W.map((d) => [d, d])], (x) => {
+          if (x) { S.settleDay = x; delete S.days[x]; } else delete S.settleDay;
+          if (S.fastForward && Array.isArray(S.fastForward.days)) S.fastForward.days = S.fastForward.days.filter((d) => d !== x);
+          rerender();
+        }), '정산날엔 칸을 두지 않습니다 — 빨리 가기는 정산날까지 갑니다.')));
+      if (!enums.length) {
+        body.appendChild(h('div', { class: 'sce-hint' }, '고를 일 목록이 될 enum 변수가 없어요 — [변수] 탭에서 enum 변수(예: 우유·꿀·휴식)를 먼저 만드세요.'));
+      }
+      const dayGrid = h('div', { class: 'sce-calendar-field-grid' });
+      for (const d of order) {
+        if (d === S.settleDay) continue;
+        dayGrid.appendChild(sField(`${d} 칸`, bindSelect(S.days[d] ?? '', [['', '칸 없음'], ...enums.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])],
+          (x) => { if (x) S.days[d] = x; else delete S.days[d]; rerender(); })));
+      }
+      body.appendChild(dayGrid);
+      const F = S.fastForward && typeof S.fastForward === 'object' && !Array.isArray(S.fastForward) ? S.fastForward : null;
+      const hasDc = (schema.actions || []).some((a) => a && a.dayClose === true);
+      body.appendChild(h('div', { class: 'sce-calendar-field-grid' },
+        sField('⏩ 빨리 가기', bindSelect(F ? 'on' : '', [['', '안 씀'], ['on', '씀']], (x) => {
+          // 기본 요일 = 정산날과 그 전날을 뺀 앞쪽 날들 (정산날 일 → 월~금)
+          if (x) S.fastForward = { days: order.slice(0, Math.max(0, order.length - 2)).filter((d) => d !== S.settleDay) };
+          else delete S.fastForward;
+          rerender();
+        }), hasDc ? '정산날까지 남은 날을 계획대로 하루씩 넘깁니다 (사건이 날 날엔 멈춤).'
+          : '하루 닫기 액션(dayClose)이 있어야 합니다 — [액션] 탭에서 하루 닫기를 켜세요.')));
+      if (F) {
+        if (!Array.isArray(F.days)) F.days = [];
+        body.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-hint' }, '쓸 수 있는 요일:'),
+          ...order.filter((d) => d !== S.settleDay).map((d) => bindCheck(F.days.includes(d), (on) => {
+            F.days = on ? order.filter((x) => x === d || F.days.includes(x)) : F.days.filter((x) => x !== d);
+            rerender();
+          }, d))));
+        body.appendChild(h('div', { class: 'sce-calendar-field-grid' },
+          sField('경고 글', bindInput(F.confirm, (x) => { F.confirm = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '이번 주를 건너뜁니다 — …' })),
+          sField('멈춤 조건 (stopWhen)', bindInput(F.stopWhen, (x) => { F.stopWhen = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: 'fuel <= 0' }),
+            '참이 되면 그날 아침에서 서고 빨리 가기가 풀립니다.'),
+          sField('몰아 쓰기 지침 (guide)', bindInput(F.guide, (x) => { F.guide = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '지나간 날들을 짧게 몰아 쓰고 …' }))));
+      }
+      body.appendChild(h('div', { class: 'sce-calendar-danger' },
+        h('span', {}, '주간 일정을 작업본에서 제거합니다.'),
+        h('button', { type: 'button', class: 'sce-btn sce-danger', onclick: () => { delete schema.schedule; rerender(); } }, '주간 일정 제거')));
+      return card;
+    };
     const lists = schema.vars.filter((v) => v.type === 'list');
     const calendarAiTools = () => h('details', { class: 'sce-calendar-ai' },
       h('summary', {}, h('span', {}, 'AI로 달력 초안 만들기'),
@@ -12892,6 +12962,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             rerender();
           } }, '달력 만들기'))));
       wrap.appendChild(calendarAiTools());
+      wrap.appendChild(scheduleCard());
       return wrap;
     }
 
@@ -13139,6 +13210,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('button', { type: 'button', class: 'sce-btn sce-danger', onclick: () => {
         delete schema.calendar; rerender();
       } }, '달력 제거')));
+    wrap.appendChild(scheduleCard());
     return wrap;
   }
 

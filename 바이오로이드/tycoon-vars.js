@@ -371,6 +371,65 @@ S.setup = {
   ],
 };
 
+// ═══ 상태창 · 현황 · 지시문 · 보조 (작업 5) ═══
+// 상태창은 화면용, 메인이 값을 받는 통로는 promptState.template뿐(금지 #9). 템플릿 자리표시자는 식 값 그대로라 단위를 직접 쓴다.
+S.statusUI = {
+  mode: 'auto',
+  layout: 'tabs',
+  groups: [
+    {
+      label: '오늘',
+      items: [{ var: 'date' }, { var: 'weekday', label: '요일' }, { var: 'clock', label: '시각' }, { var: 'week' }, { var: 'job_label' },
+        { var: 'diet' }, { var: 'location' }, { var: 'weather' }],
+    },
+    {
+      label: '아즈키',
+      items: [{ var: 'condition', bar: { max: 100 } }, { var: 'satiety', bar: { max: 100 } }, { var: 'intimacy', bar: { max: 100 } }],
+    },
+    {
+      label: '창고',
+      items: [{ var: 'milk' }, { var: 'honey' }, { var: 'liquor' }, { var: 'water' }, { var: 'fuel' }, { var: 'feed' }],
+    },
+    {
+      label: '공장',
+      items: [{ var: 'power', bar: { max: 100 } }, { var: 'tank_temp' }, { var: 'field', bar: { max: 100 } }],
+    },
+    {
+      label: '장부',
+      items: [{ var: 'credits' }, { var: 'debt' }, { var: 'interest' }, { var: 'paid_label' }, { var: 'late' }, { var: 'grade' }],
+    },
+  ],
+};
+S.promptState = {
+  template: [
+    '[현황] {date}({weekday}) {clock} · {week}주차 · 장소 {location} · 날씨 {weather}',
+    '오늘 일: {job_label} · 식단: {diet}',
+    '아즈키: 컨디션 {condition} · 포만 {satiety} · 친밀도 {intimacy}',
+    '창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대',
+    '공장: 전력 {power}% · 탱크 {tank_temp}°C · 밭 {field}%',
+    '장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회',
+  ].join('\n'),
+  systemGuide: [
+    '[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.',
+    '[숫자] 생산량·재고·돈은 시스템이 정한다 — 현황의 숫자를 그대로 쓰고 지어내지 마라.',
+    '[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다.',
+  ].join('\n'),
+};
+// 보조는 기록자 — 서사가 정하는 것만(장소·친밀도·하루 안의 시간). 하루 넘김은 day_passed(🌙 대리 정산)가 자동으로 붙는다
+S.updater = {
+  allow: [
+    { id: 'skip_min', maxGain: 720 },
+    { id: 'location' },
+    { id: 'intimacy', maxGain: 3, maxLoss: 5 },
+  ],
+};
+const DESC = {
+  skip_min: '이번 응답에서 흐른 시간(분) — 대화 몇 분, 일 한두 시간. 잠들어 이튿날이 되는 건 여기 적지 말고 day_passed로.',
+  location: '장면이 다른 곳으로 옮겨 가면 바꾼다 — 목록의 이름 그대로. 옮기지 않았으면 적지 마라.',
+  intimacy: '매니저와 아즈키의 친밀도 — 다정한 대화·돌봄·관계 장면이면 +1~3, 무시·거친 대우면 −1~5. 변화가 없으면 적지 마라.',
+};
+for (const v of S.vars) if (DESC[v.id]) v.desc = DESC[v.id];
+
 // ═══ 턴 도우미 (작업 2부터) ═══
 let turnNo = 0;
 /** 새 판 — 설정 턴을 건너뛴 시작 상태에 값을 얹는다 */
@@ -605,6 +664,33 @@ console.log('━━ 사건 · 난이도 ━━');
       }
     }
     return [table.length === 8 && bad.length === 0, bad.join(' ') || `${table.length}종`];
+  });
+}
+
+console.log('━━ 상태창 · 현황 · 지시문 · 보조 ━━');
+{
+  const { renderStatusHtml } = SC.require('render');
+  check('검증 오류 0 · 경고 0', () => {
+    const v = validateSchema(S);
+    return [v.errors.length === 0 && v.warnings.length === 0, J({ e: v.errors.slice(0, 2), w: v.warnings.slice(0, 3) })];
+  });
+  check('상태창 렌더 — 그룹 다섯 · 미치환 0', () => {
+    const html = String(renderStatusHtml(S, fresh(S)));
+    const left = html.replace(/<style[\s\S]*?<\/style>/g, '').match(/\{[a-z_]+\}/g) || [];
+    const groups = (S.statusUI?.groups || []).length;
+    return [groups === 5 && left.length === 0 && html.includes('컨디션') && html.includes('소지금'), J({ groups, left, len: html.length })];
+  });
+  check('첫 주 일요일 전송 프롬프트에 현황·지시문이 실린다', () => {
+    const p = String(engine.sendPhase(S, withSunday({}), { rng: seededRng('tycoon', 'prompt', 's') }).promptBlock);
+    const need = ['우유 21병', '꿀 5병', '소지금 600cr', '이번 주 이자 195cr', '[결]', '[숫자]', '[장면]'];
+    const miss = need.filter((w) => !p.includes(w));
+    return [miss.length === 0, miss.length ? '없음: ' + miss.join(', ') : '다 있음'];
+  });
+  check('보조 허용 셋(skip_min · location · intimacy) · 요청서에 day_passed 있고 skip_day 없음', () => {
+    const ids = (S.updater?.allow || []).map((a) => a.id).sort();
+    const p = J(engine.buildAuxPrompt(S, fresh(S), '아즈키가 배양조 구역으로 걸어갔다.', '일하러 가자', ''));
+    return [J(ids) === J(['intimacy', 'location', 'skip_min']) && p.includes('day_passed') && !p.includes('skip_day'),
+      J({ ids, day_passed: p.includes('day_passed'), skip_day: p.includes('skip_day') })];
   });
 }
 

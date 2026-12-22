@@ -17975,6 +17975,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ...[['breathe', '숨쉬기'], ['enter', '등장 — 새 사람은 옆에서, 표정이 바뀌면 살짝'], ['drift', '배경이 천천히 다가오기']].map(([k, label]) => mark(bindCheck(fx[k] === true, (x) => setFx(k, x), label), `fx-${k}`)),
       field('세기', mark(bindSelect(String(fx.power ?? 1), [...new Set(['0.6', '1', '1.6', String(fx.power ?? 1)])].map((x) => [x, { 0.6: '약하게', 1: '보통', 1.6: '세게' }[x] || x]),
         (x) => setFx('power', Number(x) === 1 ? null : Number(x))), 'fx-power'))));
+    // 표정 효과 (v1.39.0) — 표정 이름을 쉼표로
+    const mood = isObj(fx.mood) ? fx.mood : {};
+    const setMood = (k, x) => {
+      const next = { ...mood }, list = x.split(/[,，]/).map((v) => v.trim()).filter(Boolean);
+      if (list.length) next[k] = [...new Set(list)]; else delete next[k];
+      setFx('mood', Object.keys(next).length ? next : null);
+    };
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '표정 효과 — 에셋 팩의 표정 이름을 쉼표로 적으면, 그 표정이 나올 때 움직여요. 가끔 나오는 표정만 넣는 것이 좋아요.'));
+    body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
+      ...[['pop', '톡 튀기', '예: surprised, joyful'], ['shake', '흔들기', '예: angry'], ['close', '얼굴로 다가오기', '예: embarrassed'], ['sink', '가라앉기 · 어두워지기', '예: sad']].map(([k, label, ph]) =>
+        field(label, mark(bindInput((Array.isArray(mood[k]) ? mood[k] : []).join(', '), (x) => setMood(k, x), { cls: 'sce-w-full', ph }), `fx-mood-${k}`)))));
     body.appendChild(h('div', { class: 'sce-board-section-copy' }, '날씨 효과 — 위에서부터 처음 맞는 줄이 무대에 내려요. 아래에 적은 실내 장소에서는 안 내려요.'));
     body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
       ...sky.map((r, i) => h('div', { class: 'sce-row' },

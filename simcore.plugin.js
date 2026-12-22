@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.38.1
-//@display-name SimCore (시뮬 엔진) v1.38.1 🎬 움직이는 무대
+//@version 1.39.0
+//@display-name SimCore (시뮬 엔진) v1.39.0 🎬 움직이는 무대
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,11 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.39.0 ───────────────────────────────────────────────
+// 😳 표정 효과 (2026-12-23, 바이오로이드 타이쿤). vn.fx.mood를 안 적은 봇은 그대로다.
+// - vn.fx.mood { pop, shake, close, sink } — 에셋 팩의 표정 이름을 적으면 그 표정이 나올 때 톡 튀고 · 흔들리고 · 얼굴로 다가오고 · 가라앉는다(화면도 어두워진다).
+//   튀기와 흔들기는 그림이 선 뒤 0.25초에 한 번 — 스크롤로 지나친 그림은 안 한다. 다가오기와 가라앉기는 그 표정이 떠 있는 동안 자세가 남는다. 모델에게 새로 시키는 것은 없다.
 //
 // ── v1.38.1 ───────────────────────────────────────────────
 // - 고침: 브라우저의 자동 다크 모드에서 눈송이와 빗줄기가 검게 나오던 것 (2026-12-23 실기). 날씨 층만 뒤집기에서 뺐다.
@@ -4720,6 +4725,7 @@ const VN_DEFAULTS = Object.freeze({
   stagePct: 60, layout: 'right', sideW: 28, statusPct: 34, buttonsPct: 15, figPct: 100,
   bg: Object.freeze({ pattern: 'bg.{place}.{time}.{weather}' }),
 });
+const VN_MOODS = ['pop', 'shake', 'close', 'sink'];   // 표정 효과 — 톡 튀기 · 흔들기 · 다가오기 · 가라앉기 (v1.39.0)
 const VN_POWER = [0.3, 2];                 // 움직임 세기 (vn.fx.power)
 const VN_RANGES = { stagePct: [25, 85], sideW: [18, 50], statusPct: [0, 60], buttonsPct: [0, 30], figPct: [60, 150] };
 const STEP_RE = /\{(place|time|weather)\}/g;
@@ -4776,7 +4782,13 @@ function fxConfig(x) {
     breathe: x.breathe === true, enter: x.enter === true, drift: x.drift === true, power: powerOk(x.power) ? x.power : 1,
     sky: Array.isArray(x.sky) ? x.sky.filter((r) => isObj(r) && VN_SKIES.includes(r.fx) && filled(r.when)).map((r) => ({ fx: r.fx, when: r.when })) : [],
     indoor: Array.isArray(x.indoor) ? x.indoor.filter(filled).map((n) => n.trim()) : [],
+    ...(isObj(x.mood) ? { mood: Object.fromEntries(VN_MOODS.map((k) => [k, Array.isArray(x.mood[k]) ? x.mood[k].filter(filled).map((n) => n.trim()) : []])) } : {}),
   };
+}
+/** 그림 이름 → 표정 효과. 그 팩의 칸 값 가운데 하나라도 표(fx.mood)에 있으면 그 효과 — 모델에게 새로 시키는 것이 없다 */
+function moodOf(cfg, pack, name) {
+  const m = cfg.fx?.mood, vals = m && pack ? Object.values(routeTag(pack, name) || {}) : [];
+  return vals.length ? VN_MOODS.find((k) => m[k].some((v) => vals.includes(v))) || null : null;
 }
 /** 이 상태에서 무대에 내릴 날씨 — 처음 참인 줄. 실내 장소면 없다 */
 function skyFx(cfg, place, lookup) {
@@ -4815,7 +4827,7 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
     else v.actions.forEach((id, i) => { if (!ids.has(id)) err(`${P}.actions[${i}]`, `'${id}'는 없는 액션 id예요`); });
   }
   const on = v.on === true;
-  if (v.fx != null) validateFx(v.fx, `${P}.fx`, { exprIds, mapNames: on ? mapNames : null, err, warn, checkExpr });
+  if (v.fx != null) validateFx(v.fx, `${P}.fx`, { exprIds, mapNames: on ? mapNames : null, slotVals: on ? new Set((schema.assets?.packs || []).flatMap((p) => (p?.slots || []).flatMap((s) => s?.values || []))) : null, err, warn, checkExpr });
   if (on && packCount === 0) warn(P, '에셋 팩이 없어요 — 인물 없이 배경만 나와요');
 
   if (v.bg != null && !isObj(v.bg)) { err(`${P}.bg`, '배경(bg)은 객체여야 해요'); return; }
@@ -4861,8 +4873,16 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
   }
 }
 
-function validateFx(x, P, { exprIds, mapNames, err, warn, checkExpr }) {
-  if (!isObj(x)) { err(P, '움직임(fx)은 { breathe, enter, drift, power, sky, indoor } 객체예요'); return; }
+function validateFx(x, P, { exprIds, mapNames, slotVals, err, warn, checkExpr }) {
+  if (!isObj(x)) { err(P, '움직임(fx)은 { breathe, enter, drift, power, sky, indoor, mood } 객체예요'); return; }
+  if (x.mood != null) {
+    if (!isObj(x.mood)) err(`${P}.mood`, `표정 효과(mood)는 { ${VN_MOODS.join(', ')} } 객체예요 — 값은 표정 이름 배열`);
+    else for (const [k, list] of Object.entries(x.mood)) {
+      if (!VN_MOODS.includes(k)) err(`${P}.mood.${k}`, `표정 효과는 ${VN_MOODS.join(' · ')} 넷이에요`);
+      else if (!Array.isArray(list) || list.some((n) => !filled(n))) err(`${P}.mood.${k}`, `${k}는 표정 이름(에셋 팩의 칸 값) 배열이에요`);
+      else if (slotVals?.size) list.forEach((n, i) => { if (!slotVals.has(n.trim())) warn(`${P}.mood.${k}[${i}]`, `'${n}'는 에셋 팩의 칸 값에 없어요`); });
+    }
+  }
   for (const k of ['breathe', 'enter', 'drift']) if (x[k] != null && typeof x[k] !== 'boolean') err(`${P}.${k}`, `${k}는 true/false예요`);
   if (x.power != null && !powerOk(x.power)) err(`${P}.power`, `움직임 세기(power)는 ${VN_POWER.join('~')} 숫자예요 (1 = 보통)`);
   if (x.sky != null) {
@@ -5223,8 +5243,10 @@ function vnPick(base, picks, seed, prev) {
  * 컷 목록 → 층 목록 (층 i = 컷 i의 완성 화면). 뒤 층이 앞 층을 덮으므로 층마다 배경 · 인물을 다 싣는다.
  * 번호 그림은 바뀔 때만 새로 고른다 — 인물은 그 사람의 컷에서만, 배경은 장소가 바뀔 때만(컷마다 고르면 같은 자리에서 배경이 흔들린다).
  * 인물의 mv = 이 층이 켜질 때의 움직임: 새로 선 사람은 'in'(등장), 있던 사람의 그림이 바뀌면 'nod'(까딱), 그대로면 없음 (v1.37.0).
+ * act = 그 그림의 표정 효과(컷의 act, v1.39.0). 튀기 · 흔들기는 그 층에서만, 다가오기 · 가라앉기는 그림이 그대로인 뒤 층에도 자세가 남는다(keep). dim = 화면이 어두워지는 층(가라앉은 사람의 차례).
  * prevChars = 앞 VN 메시지의 마지막 인물 이름들. 이 글에 그림 컷이 하나도 없을 때(생성 중 등) 이어 보인다.
  */
+const POSES = ['close', 'sink'];   // 그 표정이 떠 있는 동안 남는 자세
 function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, startSky, endSky, prevChars }) {
   const pick = (i, base, prev) => (base == null ? null : vnPick(base, picks?.get(base), seedOf(n, i, base), prev));
   const start = startBg == null && startPlace == null ? { bg: endBg, place: endPlace, sky: endSky } : { bg: startBg, place: startPlace, sky: startSky };
@@ -5233,7 +5255,7 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
   let bgBase = start.bg;
   const seats = [];   // 자리 0 = 왼쪽, 1 = 오른쪽 — { who, name, last }
   if (!cuts.some((c) => c.kind === 'img')) for (const name of (prevChars || []).slice(0, 2)) seats.push({ who: null, name, last: -1 });
-  let before = null;   // 앞 층의 { 사람: 그림 }
+  let before = null, dim = false;   // 앞 층의 { 사람: 그림 }
   return (cuts.length ? cuts : [{ kind: 'start' }]).map((c, i) => {
     if (c.kind === 'move' || c.scene) {
       const to = c.scene || { bg: endBg, place: endPlace, sky: endSky };   // scene = 무대 지시가 정한 장면
@@ -5247,15 +5269,19 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
         if (seats.length < 2) seats.push(seat);
         else seats[seats[0].last <= seats[1].last ? 0 : 1] = seat;
       }
+      const same = seat.base === c.name && seat.act !== undefined;   // 같은 표정이 이어진다 — 다시 하지 않는다
       seat.name = pick(i, c.name, seat.name);
       seat.last = i;
+      Object.assign(seat, { base: c.name, act: same ? seat.act : c.act || null, at: same ? seat.at : i });
+      dim = seat.act === 'sink';
     }
     const pos = seats.length > 1 ? ['l', 'r'] : ['c'];
     const now = new Map(seats.map((s) => [s.who ?? s.name, s.name]));
     const mvOf = (s) => { const had = before?.get(s.who ?? s.name); return !before || had === s.name ? {} : { mv: had === undefined ? 'in' : 'nod' }; };
-    const chars = seats.map((s, k) => ({ name: s.name, pos: pos[k], ...mvOf(s) }));
+    const actOf = (s) => (!s.act || (s.at !== i && !POSES.includes(s.act)) ? {} : { act: s.act, ...(s.at !== i ? { keep: true } : {}) });
+    const chars = seats.map((s, k) => ({ name: s.name, pos: pos[k], ...mvOf(s), ...actOf(s) }));
     before = now;
-    return { ...scene, chars };
+    return { ...scene, chars, ...(dim ? { dim } : {}) };
   });
 }
 
@@ -5275,7 +5301,7 @@ const PILL = 'padding:4px 12px;border-radius:6px;background:rgba(0,0,0,.62);colo
 const GLASS = 'background:rgba(14,16,24,.86);backdrop-filter:blur(3px)';
 const LINE = '1px solid rgba(255,255,255,.14)';
 const MOVE = 'transition:transform .35s ease,opacity .35s ease';
-const SLIDE = 'translate .6s cubic-bezier(.2,.8,.3,1)';
+const SLIDE = 'translate .6s cubic-bezier(.2,.8,.3,1),transform .9s cubic-bezier(.3,.6,.3,1)';
 const FILL = 'position:absolute;top:0;left:0;right:0;bottom:0';
 
 const BASE_RULES = [
@@ -5326,7 +5352,7 @@ function pagedRules(F, C, W, side) {
     `${P} .sim-vn-box{top:max(var(--simvn-fit,var(--simvn-top)),calc(100% - var(--simvn-bot) - max(230px,${PAGE_H}%)));font-size:1.08em}`, `${C}.sim-vn-paged .sim-vn-box{top:max(calc(${TAB_H}px + var(--simvn-fit,var(--simvn-top))),calc(100% - var(--simvn-bot) - max(230px,${PAGE_H}%)))}`,
     // 새 그림은 앞 그림 위로 떠오르고, 앞 그림은 다 덮인 뒤에 사라진다 — 바뀌는 동안 어두워지지 않게
     `${P} .sim-vn-layer{animation:none;z-index:-1;--simvn-on:0;--simvn-see:hidden}`, `${P} .sim-vn-layer.sim-vn-lon{z-index:0;--simvn-on:1;--simvn-see:visible}`,
-    `${P} .sim-vn-layer:not(.sim-vn-lon) .sim-vn-scene{transition:opacity 0s linear .5s,visibility .5s linear}`, `${P} .sim-vn-layer:not(.sim-vn-lon) .sim-vn-ch{transition:left .35s ease,translate 0s linear .5s}`,
+    `${P} .sim-vn-layer:not(.sim-vn-lon) .sim-vn-scene{transition:opacity 0s linear .5s,visibility .5s linear}`, `${P} .sim-vn-layer:not(.sim-vn-lon) .sim-vn-ch{transition:left .35s ease,translate 0s linear .5s,transform 0s linear .5s}`,
     // 글은 전광판처럼 점으로 먼저 켜지고 뒤따라 글자로 찬다 — 점 무늬(가운데 층)는 앞서 가는 빛(셋째 층) 안에서만 보인다
     `${body}{mask-image:linear-gradient(177deg,#000 49%,transparent 51%),radial-gradient(circle,#000 38%,transparent 55%),linear-gradient(177deg,#000 49%,transparent 51%);mask-size:100% calc(260% + 80px),3px 3px,100% calc(260% + 80px);mask-repeat:no-repeat,repeat,no-repeat;mask-composite:add,intersect;animation:simvn-type 400ms linear both}`,
     ...Array.from({ length: VN_TYPE_MAX - 1 }, (_, i) => `${P} .sim-vn-t-${i + 2}.sim-vn-at>:not(.sim-vn-cut):not(.sim-vn-who):not(.sim-vn-inline){animation-duration:${(i + 2) * VN_TYPE_STEP}ms}`),
@@ -5392,6 +5418,28 @@ function fullRules(cfg) {
   ];
 }
 
+const BREATH = 'simvn-breathe var(--simvn-bd,3.6s) ease-in-out var(--simvn-bl,0s) infinite alternate';
+/**
+ * 표정 효과 (v1.39.0). 한 번짜리(튀기 · 흔들기)는 층이 켜지는 순간 @container style()이 애니메이션을 새로 건다 — 0.25초 기다렸다 하니, 스크롤로 지나친 그림은 그 전에 덮여 안 보인다.
+ * 다시 그릴 때 이미 서 있던 층(sim-vn-was)은 되풀이하지 않는다. 숨쉬기는 같은 줄에 같이 적어 끊기지 않게 한다. 자세(다가오기 · 가라앉기)는 켜짐 값을 따라가고, 이어지는 층(sim-vn-keep)은 처음부터 그 자세다.
+ */
+function moodRules(fx, num) {
+  const m = fx.mood, p = fx.power;
+  if (!m || !VN_MOODS.some((k) => m[k].length)) return [];
+  const once = (k, sec, ease) => `@container style(--simvn-on:1){.sim-vn-layer:not(.sim-vn-was) .sim-vn-do-${k}{animation:${fx.breathe ? `${BREATH},` : ''}simvn-${k} ${sec}s ${ease} .25s}}`;
+  const sq = (x, y) => `scale(${num(1 + (x - 1) * p)},${num(1 + (y - 1) * p)})`;
+  const X = 'translateX(-50%)', on = 'var(--simvn-on)', P = 'var(--simvn-pose)';
+  return [
+    ...(m.close.length || m.sink.length ? [`.sim-vn-do-close,.sim-vn-do-sink{--simvn-pose:${on}}`, '.sim-vn-do-close.sim-vn-keep,.sim-vn-do-sink.sim-vn-keep{--simvn-pose:1}'] : []),
+    ...(m.pop.length ? [once('pop', 0.6, 'ease-in-out'), '.sim-vn-do-pop{transform-origin:50% 100%}',   // 발은 붙이고 몸만 늘인다 — 통째로 띄우면 그림의 잘린 아랫단이 드러난다
+      `@keyframes simvn-pop{0%{transform:${X}}18%{transform:${X} ${sq(1.012, 0.98)}}48%{transform:${X} ${sq(0.985, 1.05)}}76%{transform:${X} ${sq(1.005, 0.99)}}100%{transform:${X}}}`] : []),
+    ...(m.shake.length ? [once('shake', 0.5, 'linear'), `@keyframes simvn-shake{${[0, -1, 1, -0.8, 0.8, -0.4, 0.4, 0].map((x, k) => `${num(k / 7 * 100)}%{transform:translateX(${num(-50 + x * 1.5 * p)}%)}`).join('')}}`] : []),
+    ...(m.close.length ? [`.sim-vn-do-close{transform-origin:50% 18%;transform:${X} translateY(calc(${P} * ${num(4 * p)}%)) scale(calc(1 + ${P} * ${num(0.28 * p)}))}`] : []),
+    ...(m.sink.length ? [`.sim-vn-do-sink{transform:${X} translateY(calc(${P} * ${num(3 * p)}%)) rotate(calc(${P} * ${num(-1.2 * p)}deg))}`,
+      `.sim-vn-dim{${FILL};pointer-events:none;background:linear-gradient(rgba(8,14,40,${num(Math.min(0.75, 0.46 * p))}),rgba(8,14,40,${num(Math.min(0.6, 0.26 * p))}));opacity:${on};transition:opacity .9s ease}`] : []),
+  ];
+}
+
 /**
  * 움직임 (v1.37.0) — 켠 것만 싣는다. 매 프레임 다시 칠하지 않게 전부 transform · opacity 쪽(scale · translate)만 움직인다.
  * 숨 · 배경 흐르기는 모든 층이 같은 박자로 돈다 — 그림이 바뀌어도 자세가 안 튄다. 등장은 켜고 끄는 값(--simvn-on)을 따라간다.
@@ -5407,10 +5455,11 @@ function fxRules(fx) {
   const tile = (sel, w, h, list, op, name, sec) => [`${sel}{background-image:${dots(list)};background-size:${w}px ${h}px;opacity:${op};animation:${name} ${sec}s linear infinite}`];
   const R = '.sim-vn-sky-rain', S = '.sim-vn-sky-snow';
   return [
-    ...(fx.breathe ? ['.sim-vn-ch{transform-origin:50% 100%;animation:simvn-breathe 3.6s ease-in-out infinite alternate}', '.sim-vn-ch-r{animation-duration:4.2s;animation-delay:-1.7s}',
+    ...(fx.breathe ? [`.sim-vn-ch{transform-origin:50% 100%;animation:${BREATH}}`, '.sim-vn-ch-r{--simvn-bd:4.2s;--simvn-bl:-1.7s}',
       `@keyframes simvn-breathe{from{scale:1 1}to{scale:1 ${num(1 + 0.012 * p)}}}`] : []),
     ...(fx.drift ? ['.sim-vn-bg{transform-origin:50% 60%;animation:simvn-drift 24s ease-in-out infinite alternate}', `@keyframes simvn-drift{from{scale:1}to{scale:${num(1 + 0.06 * p)}}}`] : []),
     ...(fx.enter ? [`.sim-vn-in{translate:calc(${away} * ${num(-8 * p)}%) 0}`, `.sim-vn-ch-r.sim-vn-in{translate:calc(${away} * ${num(8 * p)}%) 0}`, `.sim-vn-nod{translate:0 calc(${away} * ${num(1.4 * p)}%)}`] : []),
+    ...moodRules(fx, num),
     ...(fx.sky.length ? [`.sim-vn-sky{${FILL};overflow:hidden;pointer-events:none;color-scheme:only light}`] : []),
     ...(has('rain') ? [`${R}{background:rgba(20,34,70,.16);color:#d3e2ff}`, `${R}::before,${R}::after{content:"";position:absolute;top:-30%;left:-20%;right:-20%;bottom:-30%}`,
       ...tile(`${R}::before`, 150, 240, [drop(44, 14, 24), drop(34, 48, 70), drop(40, 82, 40)], 0.55, 'simvn-rain', 0.34),
@@ -5421,7 +5470,7 @@ function fxRules(fx) {
       ...tile(`${S}::after`, 310, 390, [flake(1.4, 8, 12), flake(1.1, 29, 33), flake(1.6, 57, 8), flake(1.2, 83, 21), flake(1.5, 44, 52), flake(1.1, 95, 58), flake(1.3, 16, 67), flake(1.6, 68, 74), flake(1.2, 36, 91), flake(1.4, 88, 94)], 0.7, 'simvn-sway 7s ease-in-out infinite alternate-reverse,simvn-snow2', 13),
       '@keyframes simvn-snow{from{transform:translateY(0)}to{transform:translateY(520px)}}', '@keyframes simvn-snow2{from{transform:translateY(0)}to{transform:translateY(390px)}}', '@keyframes simvn-sway{from{translate:-16px 0}to{translate:16px 0}}'] : []),
     ...(has('heat') ? ['.sim-vn-sky-heat{background:radial-gradient(120% 80% at 50% 0%,rgba(255,196,84,.42),rgba(255,140,60,.12) 60%,transparent);animation:simvn-heat 3.2s ease-in-out infinite alternate}', '@keyframes simvn-heat{from{opacity:.55}to{opacity:1}}'] : []),
-    '@media (prefers-reduced-motion:reduce){.sim-vn-frame .sim-vn-ch,.sim-vn-frame .sim-vn-bg{animation:none!important;translate:none!important}.sim-vn-frame .sim-vn-sky{display:none}}',
+    '@media (prefers-reduced-motion:reduce){.sim-vn-frame .sim-vn-ch,.sim-vn-frame .sim-vn-bg{animation:none!important;translate:none!important;transition:none!important}.sim-vn-frame .sim-vn-sky{display:none}}',
   ];
 }
 
@@ -5524,12 +5573,12 @@ const hueOf = (s) => { let h = 0; for (const ch of String(s ?? '')) h = (h * 31 
 /** 전체화면 고정 — 훅 출력과 어댑터가 같은 글자를 쓴다. z-index는 리수 메뉴 · 권한창(50~)보다 아래 */
 const vnPinStyle = (p) => `position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0${p.fit > 0 ? `;--simvn-fit:${p.fit}px` : ''}`;
 
-function layerHtml(layer, i, on) {
+function layerHtml(layer, i, on, was) {
   const h = hueOf(layer.place);
   const bg = layer.bg ? `url(${assetUrl(layer.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;
-  const chars = layer.chars.map((c) => `<img class="sim-vn-ch sim-vn-ch-${c.pos}${c.mv ? ` sim-vn-${c.mv}` : ''}" src="${assetUrl(c.name)}" alt="">`).join('');
+  const chars = layer.chars.map((c) => `<img class="sim-vn-ch sim-vn-ch-${c.pos}${c.mv ? ` sim-vn-${c.mv}` : ''}${c.act ? ` sim-vn-do-${c.act}${c.keep ? ' sim-vn-keep' : ''}` : ''}" src="${assetUrl(c.name)}" alt="">`).join('');
   const sky = VN_SKIES.includes(layer.sky) ? `<div class="sim-vn-sky sim-vn-sky-${layer.sky}"></div>` : '';
-  return `<div class="${on ? 'sim-vn-lon ' : ''}sim-vn-layer sim-vn-l-${i}"><div class="sim-vn-scene"><div class="sim-vn-bg" style="background-image:${bg}"></div>${chars}${sky}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div></div>`;
+  return `<div class="${on ? 'sim-vn-lon ' : ''}sim-vn-layer sim-vn-l-${i}${was ? ' sim-vn-was' : ''}"><div class="sim-vn-scene"><div class="sim-vn-bg" style="background-image:${bg}"></div>${chars}${layer.dim ? '<div class="sim-vn-dim"></div>' : ''}${sky}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div></div>`;
 }
 
 /**
@@ -5541,6 +5590,7 @@ function renderVnMessage(content, ctx) {
   const { cfg, n, assetSet, picks, fs } = ctx;
   const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names });
   body.text = dropCues(body.text);   // 컷이 못 된 지시(줄 가운데 · 상한 뒤)는 글에서 걷는다
+  if (cfg.fx?.mood) for (const c of body.cuts) if (c.kind === 'img') c.act = moodOf(cfg, ctx.packs.find((p) => p.id === c.pack), c.name);
   const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words, cfg.bg.fallback), assetSet) : null);
   const cues = body.cuts.filter((c) => c.cue), scenes = cues.length && ctx.cueScenes ? ctx.cueScenes(cues.map((c) => c.cue)) : [];
   cues.forEach((c, i) => { if (scenes[i]) c.scene = { bg: bgOf(scenes[i].words), place: scenes[i].place, sky: scenes[i].sky }; });
@@ -5548,6 +5598,7 @@ function renderVnMessage(content, ctx) {
     n, picks, startBg: bgOf(ctx.startWords), endBg: bgOf(ctx.endWords),
     startPlace: ctx.startWords ? ctx.startPlace ?? '' : null, endPlace: ctx.endPlace, startSky: ctx.startSky, endSky: ctx.endSky, prevChars: ctx.prevChars,
   });
+  const acting = layers.some((l) => l.chars.some((c) => c.act));
   const buttons = ctx.buttons || [];
   // 묶음 (v1.35.0) — at = 이 글에서 지금 보는 묶음 { i, age(ms) }. 다시 그려져도 읽던 자리, 켜지던 글도 켜지던 데서
   const { pages, groups } = wrapPages(body.text);
@@ -5564,7 +5615,7 @@ function renderVnMessage(content, ctx) {
   const pin = fs?.pin ? ` style="${vnPinStyle(fs.pin)}"` : '';
   const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
   const html = [
-    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage"><div class="sim-vn-layers">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit)).join('')}</div>`
+    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage"><div class="sim-vn-layers">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit, acting && i === lit && !ctx.fresh)).join('')}</div>`
       + `<span class="sim-vn-fs sim-hit sim-hitvn-fs">${twin('⛶ 전체화면', '▭ 최소화')}</span>`
       + '<span class="sim-vn-swap sim-hit sim-hitvn-swap">⇄ 배치</span>'
       + `<span class="sim-vn-read sim-hit sim-hitvn-read">${twin('👆 눌러서 읽기', '☰ 스크롤로 읽기')}</span>`
@@ -5580,7 +5631,7 @@ function renderVnMessage(content, ctx) {
 }
 
 module.exports = {
-  dropCues, cueState, VN_DEFAULTS, VN_RANGES, VN_POWER, VN_SKIES, skyFx, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
+  dropCues, cueState, VN_DEFAULTS, VN_RANGES, VN_POWER, VN_SKIES, VN_MOODS, moodOf, skyFx, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   placeBgName, vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
   tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
   vnCss, vnPinStyle, renderVnMessage, wrapPages, VN_READS, VN_TYPE_STEP,
@@ -37636,6 +37687,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ...[['breathe', '숨쉬기'], ['enter', '등장 — 새 사람은 옆에서, 표정이 바뀌면 살짝'], ['drift', '배경이 천천히 다가오기']].map(([k, label]) => mark(bindCheck(fx[k] === true, (x) => setFx(k, x), label), `fx-${k}`)),
       field('세기', mark(bindSelect(String(fx.power ?? 1), [...new Set(['0.6', '1', '1.6', String(fx.power ?? 1)])].map((x) => [x, { 0.6: '약하게', 1: '보통', 1.6: '세게' }[x] || x]),
         (x) => setFx('power', Number(x) === 1 ? null : Number(x))), 'fx-power'))));
+    // 표정 효과 (v1.39.0) — 표정 이름을 쉼표로
+    const mood = isObj(fx.mood) ? fx.mood : {};
+    const setMood = (k, x) => {
+      const next = { ...mood }, list = x.split(/[,，]/).map((v) => v.trim()).filter(Boolean);
+      if (list.length) next[k] = [...new Set(list)]; else delete next[k];
+      setFx('mood', Object.keys(next).length ? next : null);
+    };
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '표정 효과 — 에셋 팩의 표정 이름을 쉼표로 적으면, 그 표정이 나올 때 움직여요. 가끔 나오는 표정만 넣는 것이 좋아요.'));
+    body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
+      ...[['pop', '톡 튀기', '예: surprised, joyful'], ['shake', '흔들기', '예: angry'], ['close', '얼굴로 다가오기', '예: embarrassed'], ['sink', '가라앉기 · 어두워지기', '예: sad']].map(([k, label, ph]) =>
+        field(label, mark(bindInput((Array.isArray(mood[k]) ? mood[k] : []).join(', '), (x) => setMood(k, x), { cls: 'sce-w-full', ph }), `fx-mood-${k}`)))));
     body.appendChild(h('div', { class: 'sce-board-section-copy' }, '날씨 효과 — 위에서부터 처음 맞는 줄이 무대에 내려요. 아래에 적은 실내 장소에서는 안 내려요.'));
     body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
       ...sky.map((r, i) => h('div', { class: 'sce-row' },
@@ -50150,6 +50212,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
         at: { i: at.i, age: at.done ? 1e9 : Date.now() - at.t },
+        fresh: n >= last && !at.done && Date.now() - at.t < 300,   // 막 온 글 — 첫 그림의 표정 효과를 한 번 튼다. 뒤이어 다시 그릴 때는 안 튼다 (v1.39.0)
         fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged } : null,
       });
       vnKeep(mem.pages, n, r.pages);

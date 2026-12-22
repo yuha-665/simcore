@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.38.1
-//@display-name SimCore (시뮬 엔진) v1.38.1 🎬 움직이는 무대
+//@version 1.39.0
+//@display-name SimCore (시뮬 엔진) v1.39.0 🎬 움직이는 무대
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,11 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.39.0 ───────────────────────────────────────────────
+// 😳 표정 효과 (2026-12-23, 바이오로이드 타이쿤). vn.fx.mood를 안 적은 봇은 그대로다.
+// - vn.fx.mood { pop, shake, close, sink } — 에셋 팩의 표정 이름을 적으면 그 표정이 나올 때 톡 튀고 · 흔들리고 · 얼굴로 다가오고 · 가라앉는다(화면도 어두워진다).
+//   튀기와 흔들기는 그림이 선 뒤 0.25초에 한 번 — 스크롤로 지나친 그림은 안 한다. 다가오기와 가라앉기는 그 표정이 떠 있는 동안 자세가 남는다. 모델에게 새로 시키는 것은 없다.
 //
 // ── v1.38.1 ───────────────────────────────────────────────
 // - 고침: 브라우저의 자동 다크 모드에서 눈송이와 빗줄기가 검게 나오던 것 (2026-12-23 실기). 날씨 층만 뒤집기에서 뺐다.
@@ -7170,6 +7175,7 @@
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
         at: { i: at.i, age: at.done ? 1e9 : Date.now() - at.t },
+        fresh: n >= last && !at.done && Date.now() - at.t < 300,   // 막 온 글 — 첫 그림의 표정 효과를 한 번 튼다. 뒤이어 다시 그릴 때는 안 튼다 (v1.39.0)
         fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged } : null,
       });
       vnKeep(mem.pages, n, r.pages);

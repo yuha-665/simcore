@@ -136,6 +136,10 @@ async function sweep(pg, k, tag) {
     const DUO = { ...PACK, slots: [{ id: 'who', values: ['azki', 'mina'] }, { id: 'emo', values: NAMES }] };
     const ACT = [['azki.smile', '하나'], ['azki.sad', '둘'], ['mina.joy', '셋'], ['mina.joy', '넷'], ['azki.cry', '다섯']].map(([n, t]) => `<img="${n}">\n\n"${t}."\n\n${P}`).join('\n\n');
     const LOOK = `window.__look = () => { const f = document.querySelector('.sim-vn-frame'); return [...f.querySelectorAll('.sim-vn-scene')].map((s) => { const c = getComputedStyle(s); return { op: Number(c.opacity), see: c.visibility === 'visible', ch: [...s.querySelectorAll('.sim-vn-ch')].map((x) => getComputedStyle(x).translate) }; }); };
+      // 시간은 멈춰 세우고 본다 — 바쁜 기계에서는 초당 몇 장만 그려져, 기다렸다 재면 0.5초짜리 움직임을 놓친다
+      const fades = () => document.getAnimations().filter((a) => a instanceof CSSTransition);
+      window.__hold = async (ms) => { for (let i = 0; i < 90 && !fades().some((a) => a.transitionProperty === 'opacity'); i++) await new Promise((r) => requestAnimationFrame(r)); for (const a of fades()) { a.pause(); a.currentTime = ms; } };
+      window.__free = async () => { for (const a of fades()) a.finish(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); };
       window.__go = (y) => { document.querySelector('.sim-vn-box').scrollTop = y; return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); };`;
     const pinFs = { pin: { left: 0, top: 0, width: 1200, height: 800 }, hidden: false, center: false };
     const stageOf = async (o = {}) => { const pg = await open([make(ACT, 1, { cfg: FX, packs: [DUO], fs: pinFs, ...o })], undefined, ''); await pg.addScriptTag({ content: LOOK }); await pg.waitForTimeout(100); return pg; };
@@ -144,16 +148,16 @@ async function sweep(pg, k, tag) {
     jobs.push((async () => {
       const pg = await stageOf(), y = await spot(pg, 1, 0.35), y2 = await spot(pg, 2, 0.35), y0 = await spot(pg, 1, 0.46);
       await pg.evaluate((v) => window.__go(v), y0); await pg.waitForTimeout(600); const a = await pg.evaluate(() => window.__look());
-      await pg.evaluate((v) => window.__go(v), y); await pg.waitForTimeout(120); const b = await pg.evaluate(() => window.__look()); await pg.waitForTimeout(650); const c = await pg.evaluate(() => window.__look());
+      await pg.evaluate(async (v) => { document.querySelector('.sim-vn-box').scrollTop = v; await window.__hold(150); }, y); const b = await pg.evaluate(() => window.__look()); await pg.evaluate(() => window.__free()); const c = await pg.evaluate(() => window.__look());
       ck('움직임: 자리를 지나는 순간 켜져서, 멈춰 있어도 저 혼자 다 떠오른다', a[1].op === 0 && b[1].op > 0.02 && b[1].op < 0.98 && c[1].op === 1, JSON.stringify([a, b, c]));
       ck('움직임: 떠오르는 동안 앞 그림이 밑에 있고, 다 덮이면 앞 그림은 쉰다', b[0].see && b[0].op === 1 && !c[0].see && c[1].see, JSON.stringify([b, c]));
       const px = (t) => String(t).split(' ').map((v) => parseFloat(v) || 0);
       ck('움직임: 같은 사람의 표정이 바뀌면 살짝 올라온다', px(a[1].ch[0])[0] === 0 && px(a[1].ch[0])[1] > 0 && px(c[1].ch[0]).every((v) => v === 0), JSON.stringify([a[1], c[1]]));
       ck('움직임: 새 사람은 제 쪽에서 들어온다 (있던 사람은 가만히)', px(c[2].ch[0])[0] === 0 && px(c[2].ch[1])[0] > 0, JSON.stringify(c[2]));
       ck('움직임: 그림이 그대로면 아무도 안 움직인다', c[3].ch.every((t) => px(t).every((v) => v === 0)), JSON.stringify(c[3]));
-      await pg.evaluate((v) => window.__go(v), y2); await pg.waitForTimeout(700); await pg.evaluate((v) => window.__go(v), y);
-      const d = await pg.evaluate(async () => { let v; for (let i = 0; i < 60; i++) { v = window.__look(); if (v[2].op < 1) break; await new Promise((r) => requestAnimationFrame(r)); } return v; });   // 사라지기 시작한 첫 프레임
-      await pg.waitForTimeout(700); const e = await pg.evaluate(() => window.__look());
+      await pg.evaluate(async (v) => { document.querySelector('.sim-vn-box').scrollTop = v; await window.__hold(10); await window.__free(); }, y2);
+      const d = await pg.evaluate(async (v) => { document.querySelector('.sim-vn-box').scrollTop = v; await window.__hold(20); return window.__look(); }, y);   // 막 사라지기 시작했을 때
+      await pg.evaluate(() => window.__free()); const e = await pg.evaluate(() => window.__look());
       ck('움직임: 되올리면 밑의 그림이 바로 있고(까맣게 비지 않는다) 위 그림이 사라진다', d[1].see && d[1].op === 1 && d[2].op > 0 && e[2].op === 0 && !e[2].see && e[1].see, JSON.stringify([d, e]));
       const max = await pg.evaluate(() => { const b = document.querySelector('.sim-vn-box'); return b.scrollHeight - b.clientHeight; }), bad = [];
       await pg.addStyleTag({ content: '.sim-vn-scene{transition-duration:.03s,.03s!important}' });
@@ -165,10 +169,31 @@ async function sweep(pg, k, tag) {
     })());
     jobs.push((async () => {   // 눌러서 읽기 — 스위치가 클래스일 뿐 나머지는 같다
       const pg = await stageOf({ fs: { ...pinFs, paged: true } }), sw = (a, b) => pg.evaluate(([x, y]) => { const l = document.querySelectorAll('.sim-vn-layer'); l[x].classList.remove('sim-vn-lon'); l[y].classList.add('sim-vn-lon'); }, [a, b]);
-      const a = await pg.evaluate(() => window.__look()); await sw(0, 2); await pg.waitForTimeout(150); const b = await pg.evaluate(() => window.__look());
+      const a = await pg.evaluate(() => window.__look()); await sw(0, 2); await pg.evaluate(() => window.__hold(150)); const b = await pg.evaluate(() => window.__look());
       const under = await pg.evaluate(() => { const z = document.elementsFromPoint(40, 400).map((e) => e.className); return [z.indexOf('sim-vn-bg'), z.lastIndexOf('sim-vn-bg'), z.indexOf('sim-vn-screen')]; });
-      ck('움직임(클릭): 떠오르는 동안 앞 그림이 바탕색 위에 있다 (화면이 어두워지지 않는다)', under[0] >= 0 && under[1] > under[0] && under[1] < under[2], JSON.stringify(under)); await pg.waitForTimeout(650); const c = await pg.evaluate(() => window.__look());
+      ck('움직임(클릭): 떠오르는 동안 앞 그림이 바탕색 위에 있다 (화면이 어두워지지 않는다)', under[0] >= 0 && under[1] > under[0] && under[1] < under[2], JSON.stringify(under)); await pg.evaluate(() => window.__free()); const c = await pg.evaluate(() => window.__look());
       ck('움직임(클릭): 새 그림이 앞 그림 위로 떠오르고, 앞 그림은 다 덮인 뒤에 사라진다', a[0].see && a[0].op === 1 && b[0].see && b[0].op === 1 && b[2].op > 0 && b[2].op < 1 && b[2].ch[1] !== '0px' && c[2].op === 1 && c.filter((l) => l.see).length === 1 && c[2].see, JSON.stringify([a, b, c]));
+      await pg.close();
+    })());
+    // 표정 효과 (v1.39.0)
+    const MOOD = vn.vnConfig({ vn: { on: true, fx: { breathe: true, enter: true, mood: { pop: ['joy'], shake: ['angry'], close: ['shy'], sink: ['sad'] } } } });
+    for (const paged of [false, true]) jobs.push((async () => {
+      const tag = paged ? '표정(클릭)' : '표정(스크롤)';
+      const body = [['azki.smile', '하나'], ['azki.joy', '둘'], ['azki.angry', '셋'], ['azki.shy', '넷'], ['mina.smile', '다섯'], ['azki.sad', '여섯']].map(([n, t]) => `<img="${n}">\n\n"${t}."\n\n${P}`).join('\n\n');
+      const pg = await open([make(body, 1, { cfg: MOOD, packs: [DUO], fs: { ...pinFs, paged } })], undefined, ''); await pg.addScriptTag({ content: LOOK });
+      await pg.evaluate(() => { window.__m = (k, w = 0) => { const s = document.querySelectorAll('.sim-vn-scene')[k], c = s.querySelectorAll('.sim-vn-ch')[w], m = new DOMMatrix(getComputedStyle(c).transform), d = s.querySelector('.sim-vn-dim'); return { x: +(m.e / c.offsetWidth * 100 + 50).toFixed(2), y: +(m.f / c.offsetHeight * 100).toFixed(2), s: +Math.hypot(m.a, m.b).toFixed(3), h: +m.d.toFixed(3), gap: +(document.querySelector('.sim-vn-stage').getBoundingClientRect().bottom - c.getBoundingClientRect().bottom).toFixed(1), r: +(Math.atan2(m.b, m.a) * 180 / Math.PI).toFixed(2), dim: d ? Number(getComputedStyle(d).opacity) : null }; };
+        window.__act = async (k, name) => { const el = document.querySelectorAll('.sim-vn-scene')[k].querySelector('.sim-vn-ch'); let a; for (let i = 0; i < 90 && !a; i++) { await new Promise((r) => requestAnimationFrame(r)); a = el.getAnimations().find((x) => x.animationName === name); } if (!a) return null; for (const x of document.getAnimations()) if (x instanceof CSSTransition) x.finish(); a.pause(); const v = []; for (let t = 0; t <= 850; t += 25) { a.currentTime = t; v.push([t, window.__m(k)]); } a.finish(); return { v, times: a.effect.getTiming().iterations, wait: a.effect.getTiming().delay, end: window.__m(k) }; }; });
+      let cur = 0; const to = async (k, act = null) => {   // act = 볼 애니메이션 이름
+        const y = paged ? null : await spot(pg, k, 0.35), v = await pg.evaluate(async ([a, b, top, t]) => { if (top == null) { const l = document.querySelectorAll('.sim-vn-layer'); l[a].classList.remove('sim-vn-lon'); l[b].classList.add('sim-vn-lon'); } else document.querySelector('.sim-vn-box').scrollTop = top; return t ? window.__act(b, t) : null; }, [cur, k, y, act]);
+        cur = k; return v; };
+      const pop = await to(1, 'simvn-pop'), pv = pop?.v || [], early = pv.filter((v) => v[0] < 240), high = Math.max(...pv.map((v) => v[1].h)), lift = Math.max(...pv.map((v) => v[1].gap)), end = pop?.end || {};
+      ck(`${tag}: 기쁨 — 멈춘 뒤에 한 번 튀고 제자리, 아랫단은 바닥에 붙어 있다`, pop && pop.times === 1 && pop.wait === 250 && early.every((v) => v[1].h === 1) && high > 1.03 && lift <= 0.6 && end.h === 1 && end.s === 1, JSON.stringify([early.length, high, lift, end]));
+      const shook = await to(2, 'simvn-shake'), sh = (shook?.v || []).map((v) => v[1].x);
+      ck(`${tag}: 화남 — 좌우로 흔들리고 제자리`, shook && shook.times === 1 && Math.min(...sh) < -1 && Math.max(...sh) > 1 && Math.abs(shook.end.x) < 0.05, JSON.stringify([Math.min(...sh), Math.max(...sh), shook?.end]));
+      await to(3); await pg.waitForTimeout(1200); const near = await pg.evaluate(() => window.__m(3)); await to(4); await pg.waitForTimeout(60); const keep = await pg.evaluate(() => window.__m(4)); await pg.waitForTimeout(600);
+      ck(`${tag}: 부끄러움 — 다가오고, 남이 말하는 동안 그 자세로 있는다`, near.s > 1.15 && near.s < 1.4 && keep.s === near.s, JSON.stringify([near, keep]));
+      await to(5); await pg.waitForTimeout(1200); const low = await pg.evaluate(() => window.__m(5));
+      ck(`${tag}: 슬픔 — 가라앉고 화면이 어두워진다`, low.y > 1.5 && low.r < -0.5 && low.dim === 1 && low.gap <= 0, JSON.stringify(low));
       await pg.close();
     })());
     for (const sky of ['rain', 'snow', 'heat']) jobs.push((async () => {

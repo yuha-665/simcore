@@ -108,10 +108,12 @@ if (vn) {
     ['sky가 배열 아님', { sky: {} }, '$.vn.fx.sky'], ['sky 모르는 날씨', { sky: [{ fx: 'fog', when: '1' }] }, '$.vn.fx.sky[0].fx'],
     ['sky 식 없음', { sky: [{ fx: 'rain' }] }, '$.vn.fx.sky[0].when'], ['sky 모르는 변수', { sky: [{ fx: 'rain', when: 'nope' }] }, '$.vn.fx.sky[0].when'],
     ['indoor가 글', { indoor: '숙소' }, '$.vn.fx.indoor'],
+    ['mood가 배열', { mood: [] }, '$.vn.fx.mood'], ['mood 모르는 효과', { mood: { spin: ['joy'] } }, '$.vn.fx.mood.spin'], ['mood 값이 글', { mood: { pop: 'joy' } }, '$.vn.fx.mood.pop'],
   ]) eq(`① 움직임 검증 오류: ${n}`, run({ ...GOOD, fx }), { E: [path], W: [] });
   eq('① 움직임 검증 경고: 지도에 없는 실내 장소', run({ ...GOOD, fx: { indoor: ['달기지'] } }), { E: [], W: ['$.vn.fx.indoor[0]'] });
   eq('① 움직임 설정: 켠 것만 · 세기는 범위 밖이면 1 · 없으면 칸도 없다', [vn.vnConfig({ vn: { on: true, fx: { breathe: true, enter: 'x', power: 9 } } }).fx, 'fx' in vn.vnConfig({ vn: { on: true } })],
     [{ breathe: true, enter: false, drift: false, power: 1, sky: [], indoor: [] }, false]);
+  eq('① 표정 효과 설정: 네 가지, 안 적은 것은 빈 목록', vn.vnConfig({ vn: { on: true, fx: { mood: { pop: ['joy', ' sad '], spin: ['x'] } } } }).fx.mood, { pop: ['joy', 'sad'], shake: [], close: [], sink: [] });
   {
     const c = vn.vnConfig({ vn: { ...GOOD, fx: FX } }), look = (w) => (id) => (id === 'weather' ? w : undefined);
     eq('① 날씨 효과: 처음 참인 줄 · 실내면 없음 · 움직임이 없는 봇이면 없음', [vn.skyFx(c, '부두', look('비')), vn.skyFx(c, '부두', look('맑음')), vn.skyFx(c, '숙소', look('비')), vn.skyFx(vn.vnConfig({ vn: GOOD }), '부두', look('비'))], ['rain', 'snow', '', '']);
@@ -260,6 +262,12 @@ if (vn && vn.extractCuts) {
   // 움직임 (v1.37.0) — 새로 선 사람은 등장(in), 있던 사람의 표정이 바뀌면 까딱(nod), 그대로면 가만히. 첫 화면은 움직이지 않는다
   const mvs = (cuts, o) => st(cuts, o).map((l) => l.chars.map((c) => c.mv || '-').join(' '));
   eq('② 움직임: 새 사람은 등장, 표정만 바뀌면 까딱, 그대로면 가만히', mvs([im('a', 'a1'), im('a', 'a2'), im('b', 'b1'), im('b', 'b1'), im('c', 'c1')]), ['-', 'nod', '- in', '- -', 'in -']);
+  // 표정 효과 (v1.39.0) — act는 그 표정이 나온 층에서만. 다가오기 · 가라앉기는 그 그림이 떠 있는 동안 자세가 남는다(keep). 어두워지는 것은 그 사람의 차례에만
+  const acts = (cuts) => st(cuts).map((l) => l.chars.map((c) => (c.act || '-') + (c.keep ? '=' : '')).join(' ') + (l.dim ? ' 어둠' : ''));
+  const am = (who, name, act) => ({ ...im(who, name), act });
+  eq('② 표정 효과: 튀기는 한 번, 자세는 남는다', acts([am('a', 'a1', 'pop'), im('b', 'b1'), am('a', 'a2', 'close'), im('b', 'b2'), im('a', 'a3')]), ['pop', '- -', 'close -', 'close= -', '- -']);
+  eq('② 표정 효과: 가라앉기는 화면도 어두워지고, 남이 말하면 밝아진다', acts([am('a', 'a1', 'sink'), { kind: 'move' }, im('b', 'b1')]), ['sink 어둠', 'sink= 어둠', 'sink= -']);
+  eq('② 표정 효과: 같은 그림이 또 나오면 다시 하지 않는다', [acts([am('a', 'a1', 'close'), am('a', 'a1', 'close')]), acts([am('a', 'a1', 'pop'), am('a', 'a1', 'pop'), am('a', 'a2', 'pop')])], [['close', 'close='], ['pop', '-', 'pop']]);
   eq('② 날씨: 이동 앞뒤로 다르게 (밖 → 실내)', st([im('a', 'a1'), { kind: 'move' }], { startSky: 'rain', endSky: '' }).map((l) => l.sky || '-'), ['rain', '-']);
   eq('② 무대 지시: 제 장면으로 바뀌고, 뒤의 이동은 다시 끝 상태로', st([{ kind: 'move', cue: 'x', scene: { bg: 'L', place: '호수', sky: 'snow' } }, { ...im('a', 'a1'), cue: 'y', scene: { bg: 'M', place: '산' } }, { kind: 'move' }]).map((l) => `${l.bg}/${l.place}/${l.sky || '-'}/${l.chars.map((c) => c.name)}`), ['L/호수/snow/', 'M/산/-/a1', 'E/부두/-/a1']);
   eq('② 날씨: 시작 상태가 없으면 끝 상태 것', st([im('a', 'a1')], { startBg: null, startPlace: null, startSky: '', endSky: 'snow' }).map((l) => l.sky), ['snow']);
@@ -289,7 +297,7 @@ if (vn && vn.renderVnMessage) {
   // 괄호를 세며 중첩을 본다 — 리수의 css-tools는 하나라도 못 읽으면 <style>을 통째로 버린다
   const nest = (s) => { let d = 0, max = 0, bad = false, head = '', stack = [];
     for (const c of s) {
-      if (c === '{') { stack.push(head.trim()); head = ''; d++; max = Math.max(max, d); if (d > 1 && !/^@(supports|keyframes|media)/.test(stack[0])) bad = true; }
+      if (c === '{') { stack.push(head.trim()); head = ''; d++; max = Math.max(max, d); if (d > 1 && !/^@(supports|keyframes|media|container)/.test(stack[0])) bad = true; }
       else if (c === '}') { stack.pop(); d--; head = ''; if (d < 0) bad = true; } else if (c === ';') head = ''; else head += c;
     }
     return { d, max, bad }; };
@@ -318,6 +326,8 @@ if (vn && vn.renderVnMessage) {
     ck('③ 움직임 CSS: 세기가 들어간다 (숨 1.2% · 배경 6% · 등장 8%의 두 배)', /simvn-breathe\{from\{scale:1 1\}to\{scale:1 1\.024\}\}/.test(all) && /simvn-drift\{from\{scale:1\}to\{scale:1\.12\}\}/.test(all) && /\* -16%/.test(all), '');
     ck('③ 움직임 CSS: 쓰는 날씨만 싣고, 매 프레임 다시 칠하는 background-position은 안 움직인다', all.includes('.sim-vn-sky-rain') && !all.includes('.sim-vn-sky-snow') && !/@keyframes simvn-rain\{[^@]*background/.test(all), '');
     ck('③ 움직임 CSS: 움직임을 줄인 기기에서는 다 멈춘다', /@media \(prefers-reduced-motion:reduce\)\{[^@]*\.sim-vn-ch[^@]*animation:none/.test(all), '');
+    const mood = vn.vnCss(vn.vnConfig({ vn: { on: true, fx: { breathe: true, power: 0.5, mood: { pop: ['a'], close: ['b'] } } } }), 3);
+    ck('③ 표정 효과 CSS: 쓰는 것만 · 세기 · 괄호', mood.includes('@keyframes simvn-pop') && !mood.includes('simvn-shake') && !mood.includes('sim-vn-dim') && /\* \.14/.test(mood.replace(/0\.14/g, '.14')) && nest(mood).d === 0 && !nest(mood).bad, mood.match(/@container[^}]*\}[^}]*\}/)?.[0]);
     const one = vn.vnCss(vn.vnConfig({ vn: { on: true, fx: { breathe: true } } }), 3);
     ck('③ 움직임 CSS: 켠 것만 싣는다', one.includes('simvn-breathe') && !one.includes('simvn-drift') && !/\.sim-vn-in\{/.test(one), '');
   }
@@ -341,7 +351,7 @@ if (vn && vn.renderVnMessage) {
   eq('③ HTML: 본문 · 닫는 부분 · 상태창 · 단추 칸이 빈 줄로 떨어진 제 블록', [tail[1], tail.slice(-3)[0], tail.slice(-3)[1]], ['<div class="sim-vn-cut"><span class="sim-vn-m sim-vn-s-0"></span></div><div class="sim-vn-inline"><img="azki.smile"></div>', '</div></div>', STATUS]);
   ck('③ HTML: 단추 칸이 틀을 닫는다 (이름은 글자로)', /^<div class="sim-vn-btns">.*sim-hitvn-btn-0.*🗺️ 지도.*sim-hitvn-btn-1.*상점 &lt;b&gt;.*<\/div><\/div>$/.test(tail[tail.length - 1]), tail[tail.length - 1]);
   ck('③ HTML: <div>의 짝이 맞다', (r.html.match(/<div/g) || []).length === (r.html.match(/<\/div>/g) || []).length, '');
-  const layersOf = (h) => [...h.matchAll(/<div class="(?:sim-vn-lon )?sim-vn-layer sim-vn-l-(\d+)"><div class="sim-vn-scene"><div class="sim-vn-bg" style="([^"]*)"><\/div>(.*?)<\/div><\/div>(?=<div class="(?:sim-vn-lon )?sim-vn-layer|<\/div><span class="sim-vn-fs)/g)].map((m) => [m[1], m[2], m[3]]);
+  const layersOf = (h) => [...h.matchAll(/<div class="(?:sim-vn-lon )?sim-vn-layer sim-vn-l-(\d+)(?: sim-vn-was)?"><div class="sim-vn-scene"><div class="sim-vn-bg" style="([^"]*)"><\/div>(.*?)<\/div><\/div>(?=<div class="(?:sim-vn-lon )?sim-vn-layer|<\/div><span class="sim-vn-fs)/g)].map((m) => [m[1], m[2], m[3]]);
   eq('③ 층: 배경 · 인물 · 장소 이름', layersOf(open), [
     ['0', 'background-image:url({{raw::bg.quarters}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.smile}}" alt=""><span class="sim-vn-place">숙소</span>'],
     ['1', 'background-image:url({{raw::bg.dock.day}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.smile}}" alt=""><span class="sim-vn-place">부두</span>'],
@@ -350,6 +360,9 @@ if (vn && vn.renderVnMessage) {
     const fxCfg = vn.vnConfig({ vn: { on: true, fx: { enter: true, sky: [{ fx: 'rain', when: '1' }] } } });
     const got = layersOf(vn.renderVnMessage(BODY.replace('azki.sad', 'mina.sad'), ctx({ cfg: fxCfg, startSky: '', endSky: 'rain', moveAnchor: '부두에 닿았다' })).html).map((l) => l[2]);
     ck('③ 층: 날씨는 그 장소의 층에만, 인물 앞 · 장소 이름 뒤', !got[0].includes('sim-vn-sky') && got.slice(1).every((x) => /alt=""><div class="sim-vn-sky sim-vn-sky-rain"><\/div><span class="sim-vn-place">/.test(x)), J(got));
+    const mo = vn.vnConfig({ vn: { on: true, fx: { mood: { sink: ['sad'], pop: ['smile'] } } } }), mh = (o) => vn.renderVnMessage(BODY, ctx({ cfg: mo, moveAnchor: '부두에 닿았다', ...o })).html, ml = (o) => layersOf(mh(o)).map((l) => l[2]);
+    ck('③ 표정 효과: 이름의 표정 칸으로 고른다', / sim-vn-do-pop"/.test(ml()[0]) && !/sim-vn-do/.test(ml()[1]) && /sim-vn-do-sink"/.test(ml()[2]) && ml()[2].includes('<div class="sim-vn-dim"></div>'), J(ml()));
+    eq('③ 표정 효과: 다시 그릴 때 이미 서 있던 층은 되풀이하지 않는다 — 막 온 글만 한 번', [mh(), mh({ fresh: true })].map((h) => /sim-vn-was/.test(h.slice(0, h.indexOf('<style')))), [true, false]);
     ck('③ 층: 새 사람은 등장 표시', /sim-vn-ch-r sim-vn-in"/.test(got[2]) && !/sim-vn-in/.test(got[0] + got[1]), J(got));
   }
   eq('③ lastChars: 마지막 층의 인물 이름', [r.lastChars, vn.renderVnMessage('글', ctx()).lastChars, vn.renderVnMessage('글', ctx({ prevChars: [] })).lastChars], [['azki.sad'], ['mina.sad'], []]);
@@ -762,6 +775,8 @@ if (SHOW_SRC && FULL_SRC) {
     eq('⑧ 움직임: 날씨 효과 줄', e.vn().fx.sky, [{ fx: 'rain', when: 'weather == "비"' }, { fx: 'snow', when: 'weather == "눈"' }]);
     e.input('fx-indoor-new').value = '숙소'; e.press('fx-indoor-add'); eq('⑧ 움직임: 실내 장소', e.vn().fx.indoor, ['숙소']);
     eq('⑧ 움직임: 검증을 통과한다', VAL.validateSchema(e.ed.getSchema()).errors, []);
+    e.set('fx-mood-pop', 'smile, sad ,, smile'); e.set('fx-mood-sink', 'sad'); e.set('fx-mood-pop', 'smile'); eq('⑧ 표정 효과: 쉼표로 적는다', e.vn().fx.mood, { pop: ['smile'], sink: ['sad'] });
+    e.set('fx-mood-pop', ''); e.set('fx-mood-sink', ''); ck('⑧ 표정 효과: 비우면 칸째 없앤다', !('mood' in e.vn().fx), J(e.vn().fx));
     e.press('fx-indoor-del'); e.press('fx-sky-del', 1); e.press('fx-sky-del', 0); e.set('fx-breathe', false); e.set('fx-enter', false); eq('⑧ 움직임: 다 지우면 칸째 없앤다', e.vn(), { on: true });
     // 장소 표
     ck('⑧ 지도가 있으면 장소 변수 칸이 없다', !e.at('placeVar').length, '');

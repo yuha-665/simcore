@@ -120,12 +120,12 @@ async function browserPart(out) {
   const bio = JSON.parse(fs.readFileSync(__P('../바이오로이드/바이오로이드-스키마.json'), 'utf8'));
   const code = `${CORE};
     const R = SimCore.require, engine = R('engine'), partyMod = R('party'), tabletMod = R('tablet'), scheduleMod = R('schedule'), timeMod = R('time'), mapMod = R('map'), { renderPanelTemplate, scopeCss } = R('render'), { SimSession } = R('session');
-    let schema, session, gameBuilt = false, gameKind = 'party', gameVisible = true, gameNotice = null, gameOpenSlot = null, gameOpenTab = null, scheduleView = { confirm: false }, turnBusy = false, panelBuilt = false, shopView = null, closed = 0, saved = 0;
+    let schema, session, gameBuilt = false, gameKind = 'party', gameVisible = true, gameNotice = null, gameOpenSlot = null, gameOpenTab = null, scheduleView = { confirm: false }, turnBusy = false, panelBuilt = false, shopView = null, mapUi = { cat: null, sel: null, sheet: null }, currentChaId = 'c', portraitCache = new Map(), closed = 0, saved = 0;
     const TURN_BUSY_MSG = '바쁨', humanCond = (x) => x, escapeText = (x) => String(x).replace(/</g, '&lt;');
     const closeGamePanel = () => { closed++; }, persistCurrent = async () => { saved++; }, syncControls = async () => { renderGamePanel(); }, syncUtilButtons = async () => {}, refreshStatusDom = async () => true, renderPanel = () => {}, updateControlStrip = async () => {};
     const commitPanelChanges = async (c) => { Object.assign(session.current.vars, c); saved++; renderGamePanel(); };
     const renderGamePanel = () => renderPartyPanel(document.getElementById('sc-game'));
-    ${['function safeAvailability(', 'function currentActionStates()', 'function buildGameSkeleton()', 'function applyGameCss()', 'function scheduleWeekdays()', 'function scheduleBody(', 'async function onCrewPick(', 'async function onFastForwardClick(', 'function renderTablet(', 'function renderPartyPanel(', 'async function onPartyPick(', 'async function onUpgradeClick(', 'async function onActionButton('].map((h) => (h.includes('scheduleWeekdays') ? ADAPTER.match(/\n  function scheduleWeekdays\(\)[^\n]*/)[0] : fnOf(h))).join('\n')}
+    ${['function safeAvailability(', 'function currentActionStates()', 'function buildGameSkeleton()', 'function applyGameCss()', 'function scheduleWeekdays()', 'function scheduleBody(', 'async function onCrewPick(', 'async function onFastForwardClick(', 'function mapViewNow(', 'function mapBody(', 'function renderTablet(', 'function renderPartyPanel(', 'async function onPartyPick(', 'async function onUpgradeClick(', 'async function onActionButton('].map((h) => (h.includes('scheduleWeekdays') ? ADAPTER.match(/\n  function scheduleWeekdays\(\)[^\n]*/)[0] : fnOf(h))).join('\n')}
     window.start = (s, vars, steps) => { schema = s; session = new SimSession(s, {}, { chatId: 'x' }); session.current = engine.initState(s); session.current.meta.setupDone = true; let t = session.current;
       for (let i = 0; i < steps; i++) { t = engine.sendPhase(s, engine.toggleAction(s, t, 'sleep').state, { rng: () => 0.5 }).state; t = engine.outputPhase(s, t, {}, {}, { rng: () => 0.5 }).state; }
       Object.assign(t.vars, vars); session.current = t; gameOpenTab = null; gameOpenSlot = null; gameNotice = null; buildGameSkeleton(); applyGameCss(); document.getElementById('sc-game').style.display = 'flex'; renderGamePanel(); };
@@ -133,8 +133,10 @@ async function browserPart(out) {
   const rich = { credits: 1284, milk: 56, milk_val: 450, honey: 24, honey_val: 380, feed: 4, water: 5, fuel: 6, bean: 9, beet: 4, veg: 2, meat: 3, upg_kitchen: 1, upg_ranch: 1, upg_field: 1, fame: 47, order_good: '꿀', order_left: 22, order_weeks: 1, market: '꿀 +4 · 우유 −2',
     a_cond: 58, a_mood: 74, menu_1: '콩 스튜', menu_2: '콩 스튜', menu_3: '고기 구이', menu_4: '콩 그라탱', menu_5: '사탕무 조림', menu_6: '콩 그라탱', veg: 1 };
   const errors = [];
-  for (const [name, w, h] of [['pc', 1200, 800], ['phone', 360, 780]]) {
+  // PC와 폰을 같이 돌린다 — 서로 다른 페이지라 안 섞인다
+  await Promise.all([['pc', 1200, 800], ['phone', 360, 780]].map(async ([name, w, h]) => {
     const p = await b.newPage({ viewport: { width: w, height: h } });
+    p.setDefaultTimeout(5000);
     p.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
     await p.setContent('<!doctype html><body style="margin:0;background:#222"></body>');
     await p.addScriptTag({ content: code });
@@ -163,10 +165,25 @@ async function browserPart(out) {
     await go('home'); await p.click('.sct-app[data-sct-go="works"]'); await p.click('[data-sct-buy="upg_store"]'); const u = (await peek()).vars.upg_store;
     await go('home'); await p.click('.sct-app[data-sct-go="crew"]'); await p.locator('.scs-chips .scg-chip', { hasText: /^꿀$/ }).first().click(); const job = await peek();
     ck(`크롬 ${name} — 시설 올리기 · 📅 배정이 태블릿 안에서 된다`, () => [u === 1 && job.vars.a_job === '꿀' && job.tab === 'crew', J([u, job.vars.a_job, job.tab])]);
+    // 밀브룩 (v1.32.0) — 투자하면 나들이 후보가 열리고, 지도에 새 핀이 뜬다
+    await go('home'); await p.click('.sct-app[data-sct-go="map"]'); await p.click('[data-scm-sheet="millbrook"]'); const pins = () => p.$$eval('.scm-pin', (l) => l.length), n0 = await pins();
+    await go('home'); await p.click('.sct-app[data-sct-go="town"]'); await p.evaluate(() => { window.peek().vars.credits = 9000; }); await p.click('[data-sct-buy="town_nature"]'); await p.click('[data-sct-buy="town_nature"]'); await p.click('[data-sct-buy="town_leisure"]'); await look('town-up');
+    const t = await peek();
+    await go('home'); await p.click('.sct-app[data-sct-go="trip"]'); await p.click('[data-sct-pick="trip|숲속 산책로"]'); await look('trip-pick');
+    const shut = await p.$eval('[data-sct-pick="trip|해변"]', (x) => x.disabled), trip = (await peek()).vars.trip;
+    await go('home'); await p.click('.sct-app[data-sct-go="map"]'); const n1 = await pins(); await p.click('.scm-pin[aria-label="호수 공원"] .scm-name'); await look('map-town');
+    const card = await p.$eval('.scm-detail', (x) => x.textContent); const seen = await p.evaluate(() => { const d = document.querySelector('.scm-detail').getBoundingClientRect(), v = document.querySelector('.sct-view').getBoundingClientRect(); return d.bottom <= v.bottom + 1 && d.top >= v.top; });
+    // 핀 이름표끼리 안 겹친다 — 다 열린 지도에서
+    await p.evaluate(() => { for (const k of ['town_nature', 'town_leisure', 'town_life', 'town_industry']) window.peek().vars[k] = 5; }); await p.click('[data-scm-sheet="main"]'); await look('map-plant');
+    const hit = () => p.$$eval('.scm-name,.scm-zl', (l) => { const b = l.map((x) => [x.textContent, x.getBoundingClientRect()]), f = document.querySelector('.scm-frame').getBoundingClientRect(), out = []; for (let i = 0; i < b.length; i++) { if (b[i][1].right > f.right + 1 || b[i][1].left < f.left - 1 || b[i][1].bottom > f.bottom + 1) out.push(b[i][0] + ' 밖'); for (let j = i + 1; j < b.length; j++) { const A = b[i][1], B = b[j][1]; if (A.left < B.right - 1 && B.left < A.right - 1 && A.top < B.bottom - 1 && B.top < A.bottom - 1) out.push(b[i][0] + '×' + b[j][0]); } } return out; });
+    const h1 = await hit(); await p.click('[data-scm-sheet="millbrook"]'); await look('map-full'); const h2 = await hit();
+    ck(`크롬 ${name} — 밀브룩: 투자 → 나들이 후보 · 지도 핀이 같이 열린다`, () => [n0 === 2 && t.vars.town_nature === 2 && t.vars.credits === 9000 - 250 - 400 - 300 && shut && trip === '숲속 산책로' && n1 === 5 && card.includes('나무 데크') && seen, J([n0, n1, t.vars.credits, shut, trip, seen])]);
+    ck(`크롬 ${name} — 지도 두 장: 다 열려도 이름표가 안 겹치고 밖으로 안 나간다`, () => [!h1.length && !h2.length, J([h1, h2])]);
+    ck(`크롬 ${name} — 밀브룩 화면들이 화면 밖으로 안 넘친다`, () => [!wide.length, wide.join()]);
     await p.click('[data-sct-close]'); const end = await peek();
     ck(`크롬 ${name} — 닫기`, () => [end.closed === 1, String(end.closed)]);
     await p.close();
-  }
+  }));
   ck('크롬 — 스크립트 오류 없음', () => [!errors.length, errors.join(' / ')]);
   await b.close();
 }

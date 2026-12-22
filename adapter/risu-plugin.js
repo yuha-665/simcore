@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.31.0
-//@display-name SimCore (시뮬 엔진) v1.31.0 📟 태블릿 화면
+//@version 1.32.0
+//@display-name SimCore (시뮬 엔진) v1.32.0 🏘️ 자라는 마을
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,14 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.32.0 ───────────────────────────────────────────────
+// 🏘️ 자라는 마을 (2026-12-22, 바이오로이드 타이쿤 5단계 밀브룩 — 계획 docs/plans/2026-12-22-세층-5단계-밀브룩.md). 안 적은 봇은 그대로다.
+// - updater.allow[].values { "값": "조건식" } — enum 값마다 여닫는다. 닫힌 값은 보조 요청의 선택지에 안 나가고, 보내와도 안 받는다(아직 없는 장소로 안 간다).
+// - vn.bg.places의 값에 [{ word, when }] — 같은 장소라도 상태에 따라 다른 그림(마을 초기 · 중기 · 후기).
+// - vn.bg.fallback { time, weather } — 그 시간 · 날씨 그림이 없으면 대신 찾을 낱말. 그림을 차례로 만드는 동안 배경이 비지 않는다.
+// - party.tabs[].panel: 'map' — 🗺️ 지도가 태블릿 앱으로 들어오고 따로 있던 단추는 빠진다.
+// - party items[].inject — 올린 것을 다음 전송의 [한 일]로 전한다. 태블릿에서는 items[].note에 자리표시자. 칸이 하나뿐인 board는 후보를 바로 편다.
 //
 // ── v1.31.0 ───────────────────────────────────────────────
 // 📟 태블릿 화면 (2026-12-22, 바이오로이드 타이쿤 화면 — 계획 docs/plans/2026-12-22-태블릿-화면.md). 안 적은 봇은 그대로다.
@@ -7448,10 +7456,10 @@
       }
       // 지도 (v1.23.0) — 게임 패널 7호. 보기 전용이라 게이트가 없다
       const mp = mapMod.mapButtonSpec(schema);
-      if (mp) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
-      const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0) — 태블릿 앱으로 들어갔으면(v1.31.0) 단추는 하나로
-      const inTablet = schema.party?.nav === 'apps' && partyMod.partyTabs(schema).some((t) => t.panel === 'schedule');
-      if (sc && !inTablet) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
+      const inTablet = (kind) => schema.party?.nav === 'apps' && partyMod.partyTabs(schema).some((t) => t.panel === kind);   // 태블릿 앱으로 들어간 것은 단추를 따로 안 둔다 (v1.31.0 일정 · v1.32.0 지도)
+      if (mp && !inTablet('map')) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
+      const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0)
+      if (sc && !inTablet('schedule')) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
       // 메신저 (v1.2.0) — 게임 패널 5호. 열람은 항상이므로 when이 닫혀도 버튼은 둔다 (보드 규약)
       const mg = msgrMod.msgrConfig(schema);
       if (mg) specs.push({ key: 'msgr', kind: 'msgr', tab: null, label: mg.label, icon: mg.icon });
@@ -7804,7 +7812,7 @@
   function applyGameCss() {
     let el = document.getElementById('sc-game-custom');
     if (!el) { el = document.createElement('style'); el.id = 'sc-game-custom'; document.head.appendChild(el); }
-    const css = gameKind === 'party' ? schema?.party?.css
+    const css = gameKind === 'party' ? [schema?.party?.css, schema?.party?.nav === 'apps' && schema.map?.css].filter(Boolean).join('\n')   // 태블릿 안의 지도도 제 모양으로
       : gameKind === 'calendar' ? schema?.calendar?.css
         : gameKind === 'board' ? schema?.board?.css
           : gameKind === 'shop' ? shopMod.shopConfig(schema, shopView?.shopId ?? undefined)?.css
@@ -8021,14 +8029,20 @@
   // 배경 그림(map.bg)은 카드 에셋 이름 — 초상과 같은 길(resolvePortraitUrl)로 읽고, 늦게 오면 자리에 끼운다.
   // 장 여러 개 (v1.26.0): 문(data-scm-go)·띠(data-scm-sheet)를 누르면 그 장을 구경한다 — mapUi.sheet(램)만 바뀌고 상태는 안 건드린다.
   // 위치 변수가 다른 장으로 가면 따라가고(sheet가 null일 때), 구경 중이면 보던 장에 머문다.
-  function renderMapPanel(root) {
+  /** 지금 보일 장의 재료 — 패널과 태블릿 앱이 같이 쓴다 */
+  function mapViewNow() {
     const view = mapMod.mapView(schema, session.current, engine.makeLookup, { sheet: mapUi.sheet });
-    if (!view) { root.innerHTML = ''; return; }
+    if (!view) return null;
     // 보던 장이 사라졌거나(번들 교체) 지금 여기의 장이 됐으면 구경을 끝낸다 — 그 뒤로는 위치를 따라간다
     if (mapUi.sheet && (view.sheet !== mapUi.sheet || !view.peek)) mapUi = { ...mapUi, sheet: null };
     // 장이 바뀌면 고른 것을 놓는다 — 열쇠(p0·z0)는 장 안에서만 뜻이 있다
     if (mapUi.shown !== view.sheet) mapUi = { ...mapUi, sel: mapUi.shown === undefined ? mapUi.sel : null, shown: view.sheet };
     if (mapUi.sel && !mapMod.detailOf(view, mapUi.sel)) mapUi.sel = null; // 정산으로 사라진 것을 고르고 있었으면 놓는다
+    return view;
+  }
+  function renderMapPanel(root) {
+    const view = mapViewNow();
+    if (!view) { root.innerHTML = ''; return; }
     root.innerHTML = '';
     const card = document.createElement('div');
     card.className = 'scg-card scm-card';
@@ -8040,6 +8054,13 @@
     x.onclick = () => closeGamePanel();
     title.appendChild(x);
     card.appendChild(title);
+    mapBody(card, view);
+    if (gameNotice) card.appendChild(Object.assign(document.createElement('div'), { className: 'scg-notice', textContent: gameNotice }));
+    root.appendChild(card);
+  }
+
+  /** 지도 본문 — 제목 아래 전부. 패널과 태블릿 앱(v1.32.0, tabs[].panel: 'map')이 같이 쓴다 */
+  function mapBody(card, view) {
     const cacheKey = view.bg ? `${currentChaId}:${view.bg}` : null;
     const bgUrl = cacheKey && portraitCache.has(cacheKey) ? portraitCache.get(cacheKey) : null;
     const body = document.createElement('div');
@@ -8104,8 +8125,6 @@
       renderGamePanel();
     });
     card.appendChild(body);
-    if (gameNotice) card.appendChild(Object.assign(document.createElement('div'), { className: 'scg-notice', textContent: gameNotice }));
-    root.appendChild(card);
     if (cacheKey && !portraitCache.has(cacheKey)) {
       resolvePortraitUrl(view.bg).then((url) => {
         const surf = body.querySelector('.scm-surface');
@@ -8177,6 +8196,8 @@
       const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
       scheduleBody(mount, cfg, scheduleMod.panelModel(cfg, varsById, session.current.vars, engine.weekdayNow(schema, session.current.vars), scheduleWeekdays(), !!session.current.meta?.ff));
     }
+    const mapAt = box.querySelector('[data-sct-mount="map"]'), mapNow = mapAt && mapViewNow();
+    if (mapNow) mapBody(mapAt, mapNow);
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
       if (!b) { if (ev.target === root) closeGamePanel(); return; }
@@ -9498,6 +9519,7 @@
     if (!r.ok) { gameNotice = `⚠ ${r.reason}`; renderGamePanel(); return; }
     const label = (schema.vars.find((v) => v.id === itemVar)?.label) ?? itemVar;
     gameNotice = `✓ ${label} Lv ${r.level}`;
+    if (r.deed) engine.noteDeed(session.current, r.deed);   // v1.32.0
     await commitPanelChanges(r.changes, '업그레이드');
   }
 

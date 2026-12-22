@@ -13,7 +13,7 @@ const TABLET_CSS = `
  --sct-line:#2f3e60;--sct-ink:#eef2fa;--sct-dim:#a0aec8;--sct-accent:#8fb4ff;--sct-btn:linear-gradient(#4a78dc,#345fc0);--sct-btn-ink:#fff;--sct-chip:#24314f;--sct-tile:linear-gradient(160deg,#33456e,#22304f);
  --sct-ok:#8fd6b4;--sct-warn:#ffd98a;--sct-bad:#ff9d9d;--sct-bad-card:#3a2230;
  position:relative;width:min(980px,100%);height:min(600px,100%);display:flex;flex-direction:column;padding:10px 18px 18px;border-radius:24px;background:var(--sct-case);box-shadow:0 0 0 1px var(--sct-rim),0 18px 44px rgba(0,0,0,.6);color:var(--sct-ink);font-size:15px;line-height:1.55}
-#sc-game .sct button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:inherit}
+#sc-game .sct button:where(:not(.scm *)){font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:inherit}
 #sc-game .sct button:focus-visible{outline:2px solid var(--sct-accent);outline-offset:2px}
 #sc-game .sct-plate{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px 8px;color:var(--sct-case-ink);font-size:12.5px;font-weight:700}
 #sc-game .sct button.sct-x{padding:5px 14px;border-radius:14px;background:var(--sct-btn);color:var(--sct-btn-ink);font-size:14px;white-space:nowrap}
@@ -56,6 +56,8 @@ const TABLET_CSS = `
 #sc-game .sct .scs-crew{background:var(--sct-card);border:0;border-radius:10px;padding:11px 5px 8px;margin-bottom:9px}#sc-game .sct .scs-crew-head{font-size:15px}#sc-game .sct .scs-mark,#sc-game .sct .scs-name{color:var(--sct-dim);font-size:13px}#sc-game .sct .scs-confirm{background:var(--sct-bad-card);border-color:var(--sct-bad)}#sc-game .sct .scs-confirm p{color:var(--sct-ink)}
 @media (max-width:640px){#sc-game:has(>.sct){padding:6px}#sc-game .sct{height:100%;padding:8px 8px 11px;border-radius:20px}#sc-game .sct-home{grid-template-columns:1fr}#sc-game .sct-app i{width:58px;height:58px;font-size:27px}#sc-game .sct-app small{display:none}
 #sc-game .sct-board{grid-template-columns:repeat(3,minmax(0,1fr))}#sc-game .sct-view{padding:13px 11px}#sc-game .sct-bar{padding:8px 11px;gap:4px 10px}#sc-game .sct-bar .sct-min{display:none}#sc-game .sct-picks{grid-template-columns:1fr}#sc-game .sct .scs-day{align-items:flex-start}}
+/* 지도 앱 (v1.32.0) — 고른 곳의 소개는 화면 아래에 붙는다. 지도가 길어 밑으로 밀리면 눌러도 안 보인다 */
+#sc-game .sct .scm{display:flex;flex-direction:column}#sc-game .sct .scm-under{display:contents}#sc-game .sct .scm-hereline{align-self:flex-start;margin-top:9px}#sc-game .sct .scm-detail{position:sticky;bottom:0;z-index:6;box-shadow:0 -6px 18px rgba(0,0,0,.35)}
 @media (prefers-reduced-motion:reduce){#sc-game .sct-app i{transition:none}}
 `.trim();
 
@@ -67,7 +69,7 @@ function appBody(tab, ui, tplHtml) {
   if (tab.panel) h += `<div data-sct-mount="${esc(tab.panel)}"></div>`;
   const pick = (s, c, cls, inner) => `<button type="button" class="${cls}${c.name === s.value ? ' sct-on' : ''}" data-sct-pick="${esc(s.var)}|${esc(c.name)}"${c.locked ? ` disabled title="${esc(c.lockReason || '아직 고를 수 없어요')}"` : ''}>${inner}</button>`;
   if (tab.slots.length && tab.view === 'board') {
-    const open = tab.slots.find((s) => s.var === ui.slot);
+    const open = tab.slots.find((s) => s.var === ui.slot) || (tab.slots.length === 1 ? tab.slots[0] : undefined);   // 칸이 하나뿐이면 늘 펴 둔다
     h += `<div class="sct-board">${tab.slots.map((s) => `<button type="button" class="sct-cell${s.bad ? ' sct-no' : ''}${s === open ? ' sct-sel' : ''}" data-sct-slot="${esc(s.var)}"><b>${esc(s.label)}</b><span>${esc(s.isEmpty ? '비움' : s.value)}</span>${s.say ? `<small>${esc(s.say)}</small>` : ''}</button>`).join('')}</div>`;
     h += `<h4 class="sct-pickhd">${open ? `${esc(open.label)} — 무엇으로 할까요?` : '칸을 누르면 고를 수 있어요'}</h4>`;
     if (open) {
@@ -142,10 +144,11 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   if (t.badge != null) checkExpr(t.badge, `${p}.badge`, allIds, err, { allowRand: false });
   if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
   if (t.panel != null) {
-    if (t.panel !== 'schedule') err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정)");
-    else if (!schema.schedule) err(`${p}.panel`, 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
+    if (t.panel !== 'schedule' && t.panel !== 'map') err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도)");
+    else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
     if (P.nav !== 'apps') warn(`${p}.panel`, "panel은 nav: 'apps'에서만 보입니다");
   }
+  (Array.isArray(t.items) ? t.items : []).forEach((it, i) => { if (P.nav === 'apps') tplRef(it?.note, `${p}.items[${i}].note`); tplRef(it?.inject, `${p}.items[${i}].inject`); });
   slots.forEach((s, i) => { tplRef(s?.say, `${p}.slots[${i}].say`); if (s?.bad != null) checkExpr(s.bad, `${p}.slots[${i}].bad`, allIds, err, { allowRand: false }); });
   if (t.choices != null) {
     if (typeof t.choices !== 'object' || Array.isArray(t.choices)) err(`${p}.choices`, 'choices는 { "후보": { note, when, lock } }');

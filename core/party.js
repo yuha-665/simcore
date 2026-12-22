@@ -223,7 +223,7 @@ function partyView(schema, state, opts = {}) {
     const items = t.items.map((it) => {
       const def = byId[it.var] || {};
       return {
-        var: it.var, label: it.label ?? def.label ?? it.var, note: it.note ?? null, ...(it.icon ? { icon: it.icon } : {}),
+        var: it.var, label: it.label ?? def.label ?? it.var, note: apps && it.note ? say(it.note) : it.note ?? null, ...(it.icon ? { icon: it.icon } : {}),
         ...itemState(schema, state, t, it),
       };
     });
@@ -321,7 +321,10 @@ function applyUpgrade(schema, state, itemVar) {
     if (!s.canBuy) return { ok: false, reason: s.reason || '지금은 찍을 수 없음' };
     const changes = { [item.var]: s.level + 1 };
     if (s.cost != null && s.cost > 0 && t.points) changes[t.points] = s.points - s.cost;
-    return { ok: true, changes, level: s.level + 1 };
+    // 한 일 (v1.32.0, items[].inject) — 올린 뒤의 값으로 채운 글. 다음 전송의 [한 일]에 싣는 것은 어댑터(engine.noteDeed)
+    const { renderTemplate, makeLookup } = require('./engine');
+    const deed = typeof item.inject === 'string' && item.inject.trim() ? String(renderTemplate(item.inject, makeLookup(schema, { ...state.vars, ...changes }))).trim() : null;
+    return { ok: true, changes, level: s.level + 1, ...(deed ? { deed } : {}) };
   }
   return { ok: false, reason: `'${itemVar}'는 업그레이드 항목이 아님` };
 }

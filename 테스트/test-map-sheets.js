@@ -233,8 +233,8 @@ const view = (schema, vars, opts) => MAP.mapView(schema, st(schema, vars), engin
 
   console.log('── ④ 패널 — 문 · 따라가기 (renderMapPanel 구간을 소스에서 떼어 가짜 DOM으로, 규칙 #8)');
   const panelRig = (schema0, vars0 = {}) => {
-    const a = src.indexOf('  function renderMapPanel(root) {');
-    const b = src.indexOf('\n  }\n', a) + 4;
+    const a = src.indexOf('  function mapViewNow() {');
+    const b = src.indexOf('\n  }\n', src.indexOf('  function mapBody(card, view) {', a)) + 4;   // 재료 → 패널 → 본문, 세 함수 (v1.32.0)
     const mk = (tag) => {
       const el = { tag, children: [], listeners: {}, className: '', _html: '', isConnected: true, textContent: '',
         addEventListener(t, fn) { (el.listeners[t] = el.listeners[t] || []).push(fn); },

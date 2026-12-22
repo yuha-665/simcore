@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.31.0
-//@display-name SimCore (시뮬 엔진) v1.31.0 📟 태블릿 화면
+//@version 1.32.0
+//@display-name SimCore (시뮬 엔진) v1.32.0 🏘️ 자라는 마을
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,14 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.32.0 ───────────────────────────────────────────────
+// 🏘️ 자라는 마을 (2026-12-22, 바이오로이드 타이쿤 5단계 밀브룩 — 계획 docs/plans/2026-12-22-세층-5단계-밀브룩.md). 안 적은 봇은 그대로다.
+// - updater.allow[].values { "값": "조건식" } — enum 값마다 여닫는다. 닫힌 값은 보조 요청의 선택지에 안 나가고, 보내와도 안 받는다(아직 없는 장소로 안 간다).
+// - vn.bg.places의 값에 [{ word, when }] — 같은 장소라도 상태에 따라 다른 그림(마을 초기 · 중기 · 후기).
+// - vn.bg.fallback { time, weather } — 그 시간 · 날씨 그림이 없으면 대신 찾을 낱말. 그림을 차례로 만드는 동안 배경이 비지 않는다.
+// - party.tabs[].panel: 'map' — 🗺️ 지도가 태블릿 앱으로 들어오고 따로 있던 단추는 빠진다.
+// - party items[].inject — 올린 것을 다음 전송의 [한 일]로 전한다. 태블릿에서는 items[].note에 자리표시자. 칸이 하나뿐인 board는 후보를 바로 편다.
 //
 // ── v1.31.0 ───────────────────────────────────────────────
 // 📟 태블릿 화면 (2026-12-22, 바이오로이드 타이쿤 화면 — 계획 docs/plans/2026-12-22-태블릿-화면.md). 안 적은 봇은 그대로다.
@@ -1789,7 +1797,7 @@ const KNOWN_KEYS = {
     ['fight', '전투 안무'], ['keep', '🔒']],
   directives: [['id', ''], ['when', '조건식'], ['text', '지시문'], ['keep', '🔒']],
   allow: [['id', '변수 id'], ['maxDelta', '증감 한도 양쪽'], ['maxGain', '증가 한도'], ['maxLoss', '감소 한도'], ['maxLength', 'text 글자 상한'],
-    ['mentions', '낱말 게이트'], ['whenArmed', '액션 잠금'], ['when', '조건 잠금'], ['keep', '🔒']],
+    ['mentions', '낱말 게이트'], ['whenArmed', '액션 잠금'], ['when', '조건 잠금'], ['values', 'enum 값마다 여는 조건식'], ['keep', '🔒']],
   choices: [['id', '(선택) 표식'], ['label', ''], ['when', '선택지 조건'], ['effects', ''], ['inject', ''], ['check', '판정 id']],
   grades: [['id', '(선택) 표식'], ['label', ''], ['when', 'roll·mod·total·vs 식'], ['effects', ''], ['inject', ''], ['gain', '전투 게이지 유효량']],
   // 추첨 후보 풀 (v1.18.0) — 최상위 pools[]. 검증은 sample.validatePools(알 수 없는 키도 거기서), 이 줄은 AI 필드 사전용
@@ -2492,6 +2500,16 @@ function validateSchema(schema) {
     if (a.when != null) {
       if (typeof a.when !== 'string') err(p + '.when', 'when(조건 잠금)은 조건식 문자열이어야 함');
       else checkExpr(a.when, p + '.when', allIds, err, { allowRand: false });
+    }
+    // 값마다 여닫기 (v1.32.0) — 닫힌 값은 보조가 보지도 고르지도 못한다
+    if (a.values != null) {
+      const v = varById[a.id];
+      if (typeof a.values !== 'object' || Array.isArray(a.values)) err(p + '.values', 'values는 { "값": "조건식" } 객체여야 함');
+      else if (v && v.type !== 'enum') err(p + '.values', 'values는 enum 변수에만 씁니다');
+      else for (const [k, e] of Object.entries(a.values)) {
+        if (v && !v.enum?.includes(k)) err(`${p}.values.${k}`, `'${k}'은(는) '${a.id}'의 enum에 없음`);
+        checkExpr(e, `${p}.values.${k}`, allIds, err, { allowRand: false });
+      }
     }
     // (text의 maxLength 미지정은 기본 200자가 적용되는 정상 동작이라 경고하지 않음)
   });
@@ -4657,6 +4675,17 @@ const patternOk = (p) => filled(p) && !/[{}]/.test(p.replace(STEP_RE, ''));
 /** 낱말 표에서 찾기 — 표가 물려받은 이름(constructor 등)은 낱말이 아니다 */
 const wordIn = (table, key) => (isObj(table) && Object.prototype.hasOwnProperty.call(table, key) && filled(table[key]) ? table[key].trim() : '');
 
+/** 장소 낱말 — 글 하나, 또는 상태에 따라 다른 낱말 [{ word, when }] (v1.32.0, 처음 참인 줄) */
+const placeWord = (table, key, lookup) => {
+  const list = isObj(table) && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null;
+  return Array.isArray(list) ? bandOf(list, lookup)?.word.trim() ?? '' : wordIn(table, key);
+};
+/** [{ word, when }]에서 처음 참인 줄. 식 오류 = 거짓 */
+const bandOf = (list, lookup) => list.find((t) => {
+  if (!isObj(t) || !filled(t.word) || !filled(t.when)) return false;
+  try { return truthy(evaluate(t.when, lookup)); } catch (e) { return false; }
+});
+
 /** 설정 — 꺼져 있으면 null. 범위 밖 값은 기본값으로 읽는다 (검증이 오류로 잡지만 화면은 깨지지 않게) */
 function vnConfig(schema) {
   const v = schema?.vn;
@@ -4674,6 +4703,7 @@ function vnConfig(schema) {
       placeVar: filled(b.placeVar) ? b.placeVar : null,
       weatherVar: filled(b.weatherVar) ? b.weatherVar : null,
       weather: isObj(b.weather) && Object.keys(b.weather).length ? { ...b.weather } : null,
+      ...(isObj(b.fallback) ? { fallback: Object.fromEntries(['time', 'weather'].map((k) => [k, Array.isArray(b.fallback[k]) ? b.fallback[k].filter(filled).map((x) => x.trim()) : []])) } : {}),
     },
     ...(filled(v.css) ? { css: v.css } : {}), ...(isObj(v.names) ? { names: { ...v.names } } : {}),
     ...(Array.isArray(v.actions) ? { actions: v.actions.filter(filled) } : {}),
@@ -4725,12 +4755,20 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
     if (b[k] == null) return;
     if (!isObj(b[k])) { err(`${B}.${k}`, `${name}는 { "이름": "낱말" } 객체여야 해요`); return; }
     for (const [key, w] of Object.entries(b[k])) {
-      if (!filled(w)) err(`${B}.${k}.${key}`, `'${key}'의 낱말이 비었어요 — 그림 이름에 들어갈 글자예요`);
+      if (k === 'places' && Array.isArray(w)) {   // 상태마다 다른 그림 (v1.32.0)
+        w.forEach((t, i) => {
+          const p = `${B}.places.${key}[${i}]`;
+          if (!isObj(t) || !filled(t.word)) err(p, '상태마다 다른 낱말은 [{ word, when }] 이에요');
+          else checkExpr(t.when, `${p}.when`, exprIds, err, { allowRand: false });
+        });
+        if (on && mapNames && !mapNames.has(key)) warn(`${B}.${k}.${key}`, `'${key}'는 지도의 장소 · 구역 이름에 없어요`);
+      } else if (!filled(w)) err(`${B}.${k}.${key}`, `'${key}'의 낱말이 비었어요 — 그림 이름에 들어갈 글자예요`);
       else if (k === 'places' && on && mapNames && !mapNames.has(key)) warn(`${B}.${k}.${key}`, `'${key}'는 지도의 장소 · 구역 이름에 없어요`);
     }
   };
   table('places', '장소 낱말 표');
   table('weather', '날씨 낱말 표');
+  if (b.fallback != null && (!isObj(b.fallback) || Object.entries(b.fallback).some(([k, x]) => !['time', 'weather'].includes(k) || !Array.isArray(x) || x.some((w) => !filled(w))))) err(`${B}.fallback`, 'fallback은 { "time": ["day"], "weather": ["clear"] } — 그림이 없을 때 대신 찾을 낱말이에요');
   if (b.times != null) {
     if (!Array.isArray(b.times)) err(`${B}.times`, '시간대 띠는 [{ word, when }] 배열이어야 해요');
     else b.times.forEach((t, i) => {
@@ -4750,12 +4788,10 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
 /** 상태 → 배경 낱말 셋. 못 정한 단계는 빈 글 — 이름이 거기서 잘린다 */
 function bgWords(cfg, { placeName, lookup, weatherValue }) {
   const b = cfg.bg;
-  const band = b.times.find((t) => {
-    try { return truthy(evaluate(t.when, lookup)); } catch (e) { return false; }   // 식 오류 = 거짓
-  });
+  const band = bandOf(b.times, lookup);
   const w = String(weatherValue ?? '').trim();
   return {
-    place: wordIn(b.places, String(placeName ?? '').trim()),
+    place: placeWord(b.places, String(placeName ?? '').trim(), lookup),
     time: band ? band.word : '',
     weather: b.weather ? wordIn(b.weather, w) : w.toLowerCase(),
   };
@@ -4770,8 +4806,18 @@ function stateScene(schema, cfg, state, { makeLookup, mapView }) {
   return { place, words: bgWords(cfg, { placeName: place, lookup, weatherValue: read(cfg.bg.weatherVar) }) };
 }
 
-/** 이름 후보 — 다 채운 이름부터 끝 단계를 하나씩 뗀 것까지. 빈 단계를 만나면 그 뒤는 버린다 */
-function bgCandidates(pattern, words) {
+/**
+ * 이름 후보 — 다 채운 이름부터 끝 단계를 하나씩 뗀 것까지. 빈 단계를 만나면 그 뒤는 버린다.
+ * fallback(v1.32.0) = 그림이 없을 때 대신 찾을 시간 · 날씨 낱말. 날씨를 먼저 바꿔 보고 그다음 시간 — 비 오는 밤이면 맑은 밤, 그다음 낮.
+ * 장소만 남은 이름(bg.dock)은 늘 맨 끝이다.
+ */
+function bgCandidates(pattern, words, fallback = null) {
+  if (!fallback || !words?.place) return plainCandidates(pattern, words);
+  const all = [], last = plainCandidates(pattern, { place: words.place });
+  for (const time of [words.time, ...(fallback.time || [])]) for (const weather of [words.weather, ...(fallback.weather || [])]) all.push(...plainCandidates(pattern, { place: words.place, time, weather }));
+  return [...new Set([...all.filter((n) => !last.includes(n)), ...last])];
+}
+function plainCandidates(pattern, words) {
   const steps = [...pattern.matchAll(STEP_RE)];
   if (!steps.length) return [pattern];
   const out = [];
@@ -5208,7 +5254,7 @@ function layerHtml(layer, i) {
 function renderVnMessage(content, ctx) {
   const { cfg, n, assetSet, picks, fs } = ctx;
   const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names });
-  const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words), assetSet) : null);
+  const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words, cfg.bg.fallback), assetSet) : null);
   const layers = stageLayers(body.cuts, {
     n, picks, startBg: bgOf(ctx.startWords), endBg: bgOf(ctx.endWords),
     startPlace: ctx.startWords ? ctx.startPlace ?? '' : null, endPlace: ctx.endPlace, prevChars: ctx.prevChars,
@@ -5468,7 +5514,7 @@ function partyView(schema, state, opts = {}) {
     const items = t.items.map((it) => {
       const def = byId[it.var] || {};
       return {
-        var: it.var, label: it.label ?? def.label ?? it.var, note: it.note ?? null, ...(it.icon ? { icon: it.icon } : {}),
+        var: it.var, label: it.label ?? def.label ?? it.var, note: apps && it.note ? say(it.note) : it.note ?? null, ...(it.icon ? { icon: it.icon } : {}),
         ...itemState(schema, state, t, it),
       };
     });
@@ -5566,7 +5612,10 @@ function applyUpgrade(schema, state, itemVar) {
     if (!s.canBuy) return { ok: false, reason: s.reason || '지금은 찍을 수 없음' };
     const changes = { [item.var]: s.level + 1 };
     if (s.cost != null && s.cost > 0 && t.points) changes[t.points] = s.points - s.cost;
-    return { ok: true, changes, level: s.level + 1 };
+    // 한 일 (v1.32.0, items[].inject) — 올린 뒤의 값으로 채운 글. 다음 전송의 [한 일]에 싣는 것은 어댑터(engine.noteDeed)
+    const { renderTemplate, makeLookup } = require('./engine');
+    const deed = typeof item.inject === 'string' && item.inject.trim() ? String(renderTemplate(item.inject, makeLookup(schema, { ...state.vars, ...changes }))).trim() : null;
+    return { ok: true, changes, level: s.level + 1, ...(deed ? { deed } : {}) };
   }
   return { ok: false, reason: `'${itemVar}'는 업그레이드 항목이 아님` };
 }
@@ -5618,7 +5667,7 @@ const TABLET_CSS = `
  --sct-line:#2f3e60;--sct-ink:#eef2fa;--sct-dim:#a0aec8;--sct-accent:#8fb4ff;--sct-btn:linear-gradient(#4a78dc,#345fc0);--sct-btn-ink:#fff;--sct-chip:#24314f;--sct-tile:linear-gradient(160deg,#33456e,#22304f);
  --sct-ok:#8fd6b4;--sct-warn:#ffd98a;--sct-bad:#ff9d9d;--sct-bad-card:#3a2230;
  position:relative;width:min(980px,100%);height:min(600px,100%);display:flex;flex-direction:column;padding:10px 18px 18px;border-radius:24px;background:var(--sct-case);box-shadow:0 0 0 1px var(--sct-rim),0 18px 44px rgba(0,0,0,.6);color:var(--sct-ink);font-size:15px;line-height:1.55}
-#sc-game .sct button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:inherit}
+#sc-game .sct button:where(:not(.scm *)){font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:inherit}
 #sc-game .sct button:focus-visible{outline:2px solid var(--sct-accent);outline-offset:2px}
 #sc-game .sct-plate{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px 8px;color:var(--sct-case-ink);font-size:12.5px;font-weight:700}
 #sc-game .sct button.sct-x{padding:5px 14px;border-radius:14px;background:var(--sct-btn);color:var(--sct-btn-ink);font-size:14px;white-space:nowrap}
@@ -5661,6 +5710,8 @@ const TABLET_CSS = `
 #sc-game .sct .scs-crew{background:var(--sct-card);border:0;border-radius:10px;padding:11px 5px 8px;margin-bottom:9px}#sc-game .sct .scs-crew-head{font-size:15px}#sc-game .sct .scs-mark,#sc-game .sct .scs-name{color:var(--sct-dim);font-size:13px}#sc-game .sct .scs-confirm{background:var(--sct-bad-card);border-color:var(--sct-bad)}#sc-game .sct .scs-confirm p{color:var(--sct-ink)}
 @media (max-width:640px){#sc-game:has(>.sct){padding:6px}#sc-game .sct{height:100%;padding:8px 8px 11px;border-radius:20px}#sc-game .sct-home{grid-template-columns:1fr}#sc-game .sct-app i{width:58px;height:58px;font-size:27px}#sc-game .sct-app small{display:none}
 #sc-game .sct-board{grid-template-columns:repeat(3,minmax(0,1fr))}#sc-game .sct-view{padding:13px 11px}#sc-game .sct-bar{padding:8px 11px;gap:4px 10px}#sc-game .sct-bar .sct-min{display:none}#sc-game .sct-picks{grid-template-columns:1fr}#sc-game .sct .scs-day{align-items:flex-start}}
+/* 지도 앱 (v1.32.0) — 고른 곳의 소개는 화면 아래에 붙는다. 지도가 길어 밑으로 밀리면 눌러도 안 보인다 */
+#sc-game .sct .scm{display:flex;flex-direction:column}#sc-game .sct .scm-under{display:contents}#sc-game .sct .scm-hereline{align-self:flex-start;margin-top:9px}#sc-game .sct .scm-detail{position:sticky;bottom:0;z-index:6;box-shadow:0 -6px 18px rgba(0,0,0,.35)}
 @media (prefers-reduced-motion:reduce){#sc-game .sct-app i{transition:none}}
 `.trim();
 
@@ -5672,7 +5723,7 @@ function appBody(tab, ui, tplHtml) {
   if (tab.panel) h += `<div data-sct-mount="${esc(tab.panel)}"></div>`;
   const pick = (s, c, cls, inner) => `<button type="button" class="${cls}${c.name === s.value ? ' sct-on' : ''}" data-sct-pick="${esc(s.var)}|${esc(c.name)}"${c.locked ? ` disabled title="${esc(c.lockReason || '아직 고를 수 없어요')}"` : ''}>${inner}</button>`;
   if (tab.slots.length && tab.view === 'board') {
-    const open = tab.slots.find((s) => s.var === ui.slot);
+    const open = tab.slots.find((s) => s.var === ui.slot) || (tab.slots.length === 1 ? tab.slots[0] : undefined);   // 칸이 하나뿐이면 늘 펴 둔다
     h += `<div class="sct-board">${tab.slots.map((s) => `<button type="button" class="sct-cell${s.bad ? ' sct-no' : ''}${s === open ? ' sct-sel' : ''}" data-sct-slot="${esc(s.var)}"><b>${esc(s.label)}</b><span>${esc(s.isEmpty ? '비움' : s.value)}</span>${s.say ? `<small>${esc(s.say)}</small>` : ''}</button>`).join('')}</div>`;
     h += `<h4 class="sct-pickhd">${open ? `${esc(open.label)} — 무엇으로 할까요?` : '칸을 누르면 고를 수 있어요'}</h4>`;
     if (open) {
@@ -5747,10 +5798,11 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   if (t.badge != null) checkExpr(t.badge, `${p}.badge`, allIds, err, { allowRand: false });
   if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
   if (t.panel != null) {
-    if (t.panel !== 'schedule') err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정)");
-    else if (!schema.schedule) err(`${p}.panel`, 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
+    if (t.panel !== 'schedule' && t.panel !== 'map') err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도)");
+    else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
     if (P.nav !== 'apps') warn(`${p}.panel`, "panel은 nav: 'apps'에서만 보입니다");
   }
+  (Array.isArray(t.items) ? t.items : []).forEach((it, i) => { if (P.nav === 'apps') tplRef(it?.note, `${p}.items[${i}].note`); tplRef(it?.inject, `${p}.items[${i}].inject`); });
   slots.forEach((s, i) => { tplRef(s?.say, `${p}.slots[${i}].say`); if (s?.bad != null) checkExpr(s.bad, `${p}.slots[${i}].bad`, allIds, err, { allowRand: false }); });
   if (t.choices != null) {
     if (typeof t.choices !== 'object' || Array.isArray(t.choices)) err(`${p}.choices`, 'choices는 { "후보": { note, when, lock } }');
@@ -14390,6 +14442,7 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
     } else {
       to = coerce(def, proposed); // enum(목록 밖 거부) / bool
       if (to === undefined) { rejected.push({ id, why: `선택지 밖(${short(proposed)})` }); continue; }
+      if (to !== from && !valueOpen(schema, state, allow, to)) { rejected.push({ id, why: `아직 닫힌 값(${short(to)})` }); continue; }
     }
     if (to === undefined || to === from) continue;
     if (def.type === 'list' && JSON.stringify(to) === JSON.stringify(from)) continue;
@@ -14824,9 +14877,14 @@ function runInstant(schema, prevState, actionId) {
   const changeLog = [];
   applySets(schema, state, action.effects, null, changeLog, `action:${action.id}`);
   state.meta.actionLastUsed[action.id] = state.meta.turn;
-  const line = action.inject ? DEED + action.inject : null;
-  if (line && !state.meta.pendingNotifies.includes(line)) state.meta.pendingNotifies.push(line);
+  noteDeed(state, action.inject);
   return { state, done: true, changeLog };
+}
+/** 화면에서 한 일 하나를 다음 전송의 [한 일]에 얹는다 — 즉시 액션과 업그레이드(items[].inject)가 같이 쓴다. 상태를 바로 바꾼다 */
+function noteDeed(state, text) {
+  if (!text) return;
+  const line = DEED + text, list = (state.meta.pendingNotifies ??= []);
+  if (!list.includes(line)) list.push(line);
 }
 
 // ── ⏩ 빨리 가기 (v1.28.0 주간 일정) ─────────────────────────────
@@ -15277,6 +15335,13 @@ function actionGateOpen(state, ids) {
   return [].concat(ids).some((id) => (m.armed && m.armed[id]) || (m.firedThisSend && m.firedThisSend[id]));
 }
 
+/** 값마다 여닫기 (v1.32.0, allow[].values { "값": "조건식" }) — 적지 않은 값은 늘 열려 있다. 못 재는 식은 닫힌 것으로 (조건 잠금과 같은 규칙) */
+function valueOpen(schema, state, allow, value) {
+  const t = allow?.values;
+  if (!t || typeof t !== 'object' || !Object.prototype.hasOwnProperty.call(t, value)) return true;
+  try { return truthy(evaluate(String(t[value]), makeLookup(schema, state?.vars || {}), null)); } catch { return false; }
+}
+
 function auxAllowList(schema, text, state = null) {
   let allow = schema.updater?.allow || [];
   // 액션 잠금 — 낱말 필터보다 먼저, 상태만 있으면 텍스트 없이도(브리지 소급 적용) 작동한다
@@ -15379,7 +15444,7 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
       return `- ${a.id} (${v.label ?? a.id}, 숫자): 현재 ${cur}. 변화량(델타)으로 제시. ${capDesc}${desc}`;
     }
     if (v.type === 'enum')
-      return `- ${a.id} (${v.label ?? a.id}, 선택): 현재 ${cur}. 다음 중 하나로만: ${v.enum.join(' | ')}${desc}`;
+      return `- ${a.id} (${v.label ?? a.id}, 선택): 현재 ${cur}. 다음 중 하나로만: ${v.enum.filter((x) => opts.allowAll || x === state?.vars?.[a.id] || valueOpen(schema, state, a, x)).join(' | ')}${desc}`;
     if (v.type === 'bool')
       return `- ${a.id} (${v.label ?? a.id}, 참/거짓): 현재 ${cur}. true 또는 false로 제시${desc}`;
     if (v.type === 'list')
@@ -15916,7 +15981,7 @@ module.exports = {
   checkpointSlots: cpMod.slotsUsed, // 체크포인트 (v1.11.0) — 편집기 되감기 카드가 쓰는 칸 요약
   gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, // 사건 게이지 (v1.14.0) — 편집기 미리보기
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
-  sendPhase, outputPhase, toggleAction, runInstant, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
+  sendPhase, outputPhase, toggleAction, runInstant, noteDeed, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)
@@ -36816,6 +36881,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const left = names ? names.filter((x) => !(x in rows)) : null;
       const box = h('div', { class: 'sce-board-stack sce-board-workgroup' });
       for (const [key, word] of Object.entries(rows)) {
+        if (Array.isArray(word)) {   // 상태마다 다른 그림 (v1.32.0) — 여기서는 보여 주기만. 고치기는 JSON 관리자
+          box.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-chip' }, key), h('span', {}, `→ ${word.map((t) => t?.word).join(' · ')} (상태마다 다름 — JSON에서 고쳐요)`)));
+          continue;
+        }
         box.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-chip' }, key), h('span', {}, '→'),
           mark(bindInput(word, (x) => setBg(k, { ...rows, [key]: x.trim() }), { cls: 'sce-w-m', ph }), `${tag}-word`),
           mini('지우기', `${tag}-del`, () => { const next = { ...rows }; delete next[key]; setBg(k, next); })));
@@ -36858,7 +36927,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     try {
       const cfg = vnMod.vnConfig(schema);
       const sc = vnMod.stateScene(schema, cfg, engine.initState(schema), { makeLookup: engine.makeLookup, mapView: mapMod.mapView });
-      const names = vnMod.bgCandidates(cfg.bg.pattern, sc.words);
+      const names = vnMod.bgCandidates(cfg.bg.pattern, sc.words, cfg.bg.fallback);
       const set = assetNames ? assetNameSet(assetNames) : null;
       const hit = set ? vnMod.pickBg(names, set) : null;
       now = !names.length ? `장소 '${sc.place || '(빈 값)'}'에 맞는 낱말이 없어요 — 배경 대신 무늬 바탕이 깔려요.`
@@ -49638,10 +49707,10 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       }
       // 지도 (v1.23.0) — 게임 패널 7호. 보기 전용이라 게이트가 없다
       const mp = mapMod.mapButtonSpec(schema);
-      if (mp) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
-      const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0) — 태블릿 앱으로 들어갔으면(v1.31.0) 단추는 하나로
-      const inTablet = schema.party?.nav === 'apps' && partyMod.partyTabs(schema).some((t) => t.panel === 'schedule');
-      if (sc && !inTablet) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
+      const inTablet = (kind) => schema.party?.nav === 'apps' && partyMod.partyTabs(schema).some((t) => t.panel === kind);   // 태블릿 앱으로 들어간 것은 단추를 따로 안 둔다 (v1.31.0 일정 · v1.32.0 지도)
+      if (mp && !inTablet('map')) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
+      const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0)
+      if (sc && !inTablet('schedule')) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
       // 메신저 (v1.2.0) — 게임 패널 5호. 열람은 항상이므로 when이 닫혀도 버튼은 둔다 (보드 규약)
       const mg = msgrMod.msgrConfig(schema);
       if (mg) specs.push({ key: 'msgr', kind: 'msgr', tab: null, label: mg.label, icon: mg.icon });
@@ -49994,7 +50063,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   function applyGameCss() {
     let el = document.getElementById('sc-game-custom');
     if (!el) { el = document.createElement('style'); el.id = 'sc-game-custom'; document.head.appendChild(el); }
-    const css = gameKind === 'party' ? schema?.party?.css
+    const css = gameKind === 'party' ? [schema?.party?.css, schema?.party?.nav === 'apps' && schema.map?.css].filter(Boolean).join('\n')   // 태블릿 안의 지도도 제 모양으로
       : gameKind === 'calendar' ? schema?.calendar?.css
         : gameKind === 'board' ? schema?.board?.css
           : gameKind === 'shop' ? shopMod.shopConfig(schema, shopView?.shopId ?? undefined)?.css
@@ -50211,14 +50280,20 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 배경 그림(map.bg)은 카드 에셋 이름 — 초상과 같은 길(resolvePortraitUrl)로 읽고, 늦게 오면 자리에 끼운다.
   // 장 여러 개 (v1.26.0): 문(data-scm-go)·띠(data-scm-sheet)를 누르면 그 장을 구경한다 — mapUi.sheet(램)만 바뀌고 상태는 안 건드린다.
   // 위치 변수가 다른 장으로 가면 따라가고(sheet가 null일 때), 구경 중이면 보던 장에 머문다.
-  function renderMapPanel(root) {
+  /** 지금 보일 장의 재료 — 패널과 태블릿 앱이 같이 쓴다 */
+  function mapViewNow() {
     const view = mapMod.mapView(schema, session.current, engine.makeLookup, { sheet: mapUi.sheet });
-    if (!view) { root.innerHTML = ''; return; }
+    if (!view) return null;
     // 보던 장이 사라졌거나(번들 교체) 지금 여기의 장이 됐으면 구경을 끝낸다 — 그 뒤로는 위치를 따라간다
     if (mapUi.sheet && (view.sheet !== mapUi.sheet || !view.peek)) mapUi = { ...mapUi, sheet: null };
     // 장이 바뀌면 고른 것을 놓는다 — 열쇠(p0·z0)는 장 안에서만 뜻이 있다
     if (mapUi.shown !== view.sheet) mapUi = { ...mapUi, sel: mapUi.shown === undefined ? mapUi.sel : null, shown: view.sheet };
     if (mapUi.sel && !mapMod.detailOf(view, mapUi.sel)) mapUi.sel = null; // 정산으로 사라진 것을 고르고 있었으면 놓는다
+    return view;
+  }
+  function renderMapPanel(root) {
+    const view = mapViewNow();
+    if (!view) { root.innerHTML = ''; return; }
     root.innerHTML = '';
     const card = document.createElement('div');
     card.className = 'scg-card scm-card';
@@ -50230,6 +50305,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     x.onclick = () => closeGamePanel();
     title.appendChild(x);
     card.appendChild(title);
+    mapBody(card, view);
+    if (gameNotice) card.appendChild(Object.assign(document.createElement('div'), { className: 'scg-notice', textContent: gameNotice }));
+    root.appendChild(card);
+  }
+
+  /** 지도 본문 — 제목 아래 전부. 패널과 태블릿 앱(v1.32.0, tabs[].panel: 'map')이 같이 쓴다 */
+  function mapBody(card, view) {
     const cacheKey = view.bg ? `${currentChaId}:${view.bg}` : null;
     const bgUrl = cacheKey && portraitCache.has(cacheKey) ? portraitCache.get(cacheKey) : null;
     const body = document.createElement('div');
@@ -50294,8 +50376,6 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       renderGamePanel();
     });
     card.appendChild(body);
-    if (gameNotice) card.appendChild(Object.assign(document.createElement('div'), { className: 'scg-notice', textContent: gameNotice }));
-    root.appendChild(card);
     if (cacheKey && !portraitCache.has(cacheKey)) {
       resolvePortraitUrl(view.bg).then((url) => {
         const surf = body.querySelector('.scm-surface');
@@ -50367,6 +50447,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
       scheduleBody(mount, cfg, scheduleMod.panelModel(cfg, varsById, session.current.vars, engine.weekdayNow(schema, session.current.vars), scheduleWeekdays(), !!session.current.meta?.ff));
     }
+    const mapAt = box.querySelector('[data-sct-mount="map"]'), mapNow = mapAt && mapViewNow();
+    if (mapNow) mapBody(mapAt, mapNow);
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
       if (!b) { if (ev.target === root) closeGamePanel(); return; }
@@ -51688,6 +51770,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (!r.ok) { gameNotice = `⚠ ${r.reason}`; renderGamePanel(); return; }
     const label = (schema.vars.find((v) => v.id === itemVar)?.label) ?? itemVar;
     gameNotice = `✓ ${label} Lv ${r.level}`;
+    if (r.deed) engine.noteDeed(session.current, r.deed);   // v1.32.0
     await commitPanelChanges(r.changes, '업그레이드');
   }
 

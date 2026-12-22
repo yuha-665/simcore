@@ -17942,6 +17942,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const left = names ? names.filter((x) => !(x in rows)) : null;
       const box = h('div', { class: 'sce-board-stack sce-board-workgroup' });
       for (const [key, word] of Object.entries(rows)) {
+        if (Array.isArray(word)) {   // 상태마다 다른 그림 (v1.32.0) — 여기서는 보여 주기만. 고치기는 JSON 관리자
+          box.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-chip' }, key), h('span', {}, `→ ${word.map((t) => t?.word).join(' · ')} (상태마다 다름 — JSON에서 고쳐요)`)));
+          continue;
+        }
         box.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-chip' }, key), h('span', {}, '→'),
           mark(bindInput(word, (x) => setBg(k, { ...rows, [key]: x.trim() }), { cls: 'sce-w-m', ph }), `${tag}-word`),
           mini('지우기', `${tag}-del`, () => { const next = { ...rows }; delete next[key]; setBg(k, next); })));
@@ -17984,7 +17988,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     try {
       const cfg = vnMod.vnConfig(schema);
       const sc = vnMod.stateScene(schema, cfg, engine.initState(schema), { makeLookup: engine.makeLookup, mapView: mapMod.mapView });
-      const names = vnMod.bgCandidates(cfg.bg.pattern, sc.words);
+      const names = vnMod.bgCandidates(cfg.bg.pattern, sc.words, cfg.bg.fallback);
       const set = assetNames ? assetNameSet(assetNames) : null;
       const hit = set ? vnMod.pickBg(names, set) : null;
       now = !names.length ? `장소 '${sc.place || '(빈 값)'}'에 맞는 낱말이 없어요 — 배경 대신 무늬 바탕이 깔려요.`

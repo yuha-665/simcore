@@ -28,6 +28,17 @@ const patternOk = (p) => filled(p) && !/[{}]/.test(p.replace(STEP_RE, ''));
 /** 낱말 표에서 찾기 — 표가 물려받은 이름(constructor 등)은 낱말이 아니다 */
 const wordIn = (table, key) => (isObj(table) && Object.prototype.hasOwnProperty.call(table, key) && filled(table[key]) ? table[key].trim() : '');
 
+/** 장소 낱말 — 글 하나, 또는 상태에 따라 다른 낱말 [{ word, when }] (v1.32.0, 처음 참인 줄) */
+const placeWord = (table, key, lookup) => {
+  const list = isObj(table) && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null;
+  return Array.isArray(list) ? bandOf(list, lookup)?.word.trim() ?? '' : wordIn(table, key);
+};
+/** [{ word, when }]에서 처음 참인 줄. 식 오류 = 거짓 */
+const bandOf = (list, lookup) => list.find((t) => {
+  if (!isObj(t) || !filled(t.word) || !filled(t.when)) return false;
+  try { return truthy(evaluate(t.when, lookup)); } catch (e) { return false; }
+});
+
 /** 설정 — 꺼져 있으면 null. 범위 밖 값은 기본값으로 읽는다 (검증이 오류로 잡지만 화면은 깨지지 않게) */
 function vnConfig(schema) {
   const v = schema?.vn;
@@ -45,6 +56,7 @@ function vnConfig(schema) {
       placeVar: filled(b.placeVar) ? b.placeVar : null,
       weatherVar: filled(b.weatherVar) ? b.weatherVar : null,
       weather: isObj(b.weather) && Object.keys(b.weather).length ? { ...b.weather } : null,
+      ...(isObj(b.fallback) ? { fallback: Object.fromEntries(['time', 'weather'].map((k) => [k, Array.isArray(b.fallback[k]) ? b.fallback[k].filter(filled).map((x) => x.trim()) : []])) } : {}),
     },
     ...(filled(v.css) ? { css: v.css } : {}), ...(isObj(v.names) ? { names: { ...v.names } } : {}),
     ...(Array.isArray(v.actions) ? { actions: v.actions.filter(filled) } : {}),
@@ -96,12 +108,20 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
     if (b[k] == null) return;
     if (!isObj(b[k])) { err(`${B}.${k}`, `${name}는 { "이름": "낱말" } 객체여야 해요`); return; }
     for (const [key, w] of Object.entries(b[k])) {
-      if (!filled(w)) err(`${B}.${k}.${key}`, `'${key}'의 낱말이 비었어요 — 그림 이름에 들어갈 글자예요`);
+      if (k === 'places' && Array.isArray(w)) {   // 상태마다 다른 그림 (v1.32.0)
+        w.forEach((t, i) => {
+          const p = `${B}.places.${key}[${i}]`;
+          if (!isObj(t) || !filled(t.word)) err(p, '상태마다 다른 낱말은 [{ word, when }] 이에요');
+          else checkExpr(t.when, `${p}.when`, exprIds, err, { allowRand: false });
+        });
+        if (on && mapNames && !mapNames.has(key)) warn(`${B}.${k}.${key}`, `'${key}'는 지도의 장소 · 구역 이름에 없어요`);
+      } else if (!filled(w)) err(`${B}.${k}.${key}`, `'${key}'의 낱말이 비었어요 — 그림 이름에 들어갈 글자예요`);
       else if (k === 'places' && on && mapNames && !mapNames.has(key)) warn(`${B}.${k}.${key}`, `'${key}'는 지도의 장소 · 구역 이름에 없어요`);
     }
   };
   table('places', '장소 낱말 표');
   table('weather', '날씨 낱말 표');
+  if (b.fallback != null && (!isObj(b.fallback) || Object.entries(b.fallback).some(([k, x]) => !['time', 'weather'].includes(k) || !Array.isArray(x) || x.some((w) => !filled(w))))) err(`${B}.fallback`, 'fallback은 { "time": ["day"], "weather": ["clear"] } — 그림이 없을 때 대신 찾을 낱말이에요');
   if (b.times != null) {
     if (!Array.isArray(b.times)) err(`${B}.times`, '시간대 띠는 [{ word, when }] 배열이어야 해요');
     else b.times.forEach((t, i) => {
@@ -121,12 +141,10 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
 /** 상태 → 배경 낱말 셋. 못 정한 단계는 빈 글 — 이름이 거기서 잘린다 */
 function bgWords(cfg, { placeName, lookup, weatherValue }) {
   const b = cfg.bg;
-  const band = b.times.find((t) => {
-    try { return truthy(evaluate(t.when, lookup)); } catch (e) { return false; }   // 식 오류 = 거짓
-  });
+  const band = bandOf(b.times, lookup);
   const w = String(weatherValue ?? '').trim();
   return {
-    place: wordIn(b.places, String(placeName ?? '').trim()),
+    place: placeWord(b.places, String(placeName ?? '').trim(), lookup),
     time: band ? band.word : '',
     weather: b.weather ? wordIn(b.weather, w) : w.toLowerCase(),
   };
@@ -141,8 +159,18 @@ function stateScene(schema, cfg, state, { makeLookup, mapView }) {
   return { place, words: bgWords(cfg, { placeName: place, lookup, weatherValue: read(cfg.bg.weatherVar) }) };
 }
 
-/** 이름 후보 — 다 채운 이름부터 끝 단계를 하나씩 뗀 것까지. 빈 단계를 만나면 그 뒤는 버린다 */
-function bgCandidates(pattern, words) {
+/**
+ * 이름 후보 — 다 채운 이름부터 끝 단계를 하나씩 뗀 것까지. 빈 단계를 만나면 그 뒤는 버린다.
+ * fallback(v1.32.0) = 그림이 없을 때 대신 찾을 시간 · 날씨 낱말. 날씨를 먼저 바꿔 보고 그다음 시간 — 비 오는 밤이면 맑은 밤, 그다음 낮.
+ * 장소만 남은 이름(bg.dock)은 늘 맨 끝이다.
+ */
+function bgCandidates(pattern, words, fallback = null) {
+  if (!fallback || !words?.place) return plainCandidates(pattern, words);
+  const all = [], last = plainCandidates(pattern, { place: words.place });
+  for (const time of [words.time, ...(fallback.time || [])]) for (const weather of [words.weather, ...(fallback.weather || [])]) all.push(...plainCandidates(pattern, { place: words.place, time, weather }));
+  return [...new Set([...all.filter((n) => !last.includes(n)), ...last])];
+}
+function plainCandidates(pattern, words) {
   const steps = [...pattern.matchAll(STEP_RE)];
   if (!steps.length) return [pattern];
   const out = [];
@@ -579,7 +607,7 @@ function layerHtml(layer, i) {
 function renderVnMessage(content, ctx) {
   const { cfg, n, assetSet, picks, fs } = ctx;
   const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names });
-  const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words), assetSet) : null);
+  const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words, cfg.bg.fallback), assetSet) : null);
   const layers = stageLayers(body.cuts, {
     n, picks, startBg: bgOf(ctx.startWords), endBg: bgOf(ctx.endWords),
     startPlace: ctx.startWords ? ctx.startPlace ?? '' : null, endPlace: ctx.endPlace, prevChars: ctx.prevChars,

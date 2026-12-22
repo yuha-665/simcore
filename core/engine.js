@@ -1787,6 +1787,7 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
     } else {
       to = coerce(def, proposed); // enum(목록 밖 거부) / bool
       if (to === undefined) { rejected.push({ id, why: `선택지 밖(${short(proposed)})` }); continue; }
+      if (to !== from && !valueOpen(schema, state, allow, to)) { rejected.push({ id, why: `아직 닫힌 값(${short(to)})` }); continue; }
     }
     if (to === undefined || to === from) continue;
     if (def.type === 'list' && JSON.stringify(to) === JSON.stringify(from)) continue;
@@ -2221,9 +2222,14 @@ function runInstant(schema, prevState, actionId) {
   const changeLog = [];
   applySets(schema, state, action.effects, null, changeLog, `action:${action.id}`);
   state.meta.actionLastUsed[action.id] = state.meta.turn;
-  const line = action.inject ? DEED + action.inject : null;
-  if (line && !state.meta.pendingNotifies.includes(line)) state.meta.pendingNotifies.push(line);
+  noteDeed(state, action.inject);
   return { state, done: true, changeLog };
+}
+/** 화면에서 한 일 하나를 다음 전송의 [한 일]에 얹는다 — 즉시 액션과 업그레이드(items[].inject)가 같이 쓴다. 상태를 바로 바꾼다 */
+function noteDeed(state, text) {
+  if (!text) return;
+  const line = DEED + text, list = (state.meta.pendingNotifies ??= []);
+  if (!list.includes(line)) list.push(line);
 }
 
 // ── ⏩ 빨리 가기 (v1.28.0 주간 일정) ─────────────────────────────
@@ -2674,6 +2680,13 @@ function actionGateOpen(state, ids) {
   return [].concat(ids).some((id) => (m.armed && m.armed[id]) || (m.firedThisSend && m.firedThisSend[id]));
 }
 
+/** 값마다 여닫기 (v1.32.0, allow[].values { "값": "조건식" }) — 적지 않은 값은 늘 열려 있다. 못 재는 식은 닫힌 것으로 (조건 잠금과 같은 규칙) */
+function valueOpen(schema, state, allow, value) {
+  const t = allow?.values;
+  if (!t || typeof t !== 'object' || !Object.prototype.hasOwnProperty.call(t, value)) return true;
+  try { return truthy(evaluate(String(t[value]), makeLookup(schema, state?.vars || {}), null)); } catch { return false; }
+}
+
 function auxAllowList(schema, text, state = null) {
   let allow = schema.updater?.allow || [];
   // 액션 잠금 — 낱말 필터보다 먼저, 상태만 있으면 텍스트 없이도(브리지 소급 적용) 작동한다
@@ -2776,7 +2789,7 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
       return `- ${a.id} (${v.label ?? a.id}, 숫자): 현재 ${cur}. 변화량(델타)으로 제시. ${capDesc}${desc}`;
     }
     if (v.type === 'enum')
-      return `- ${a.id} (${v.label ?? a.id}, 선택): 현재 ${cur}. 다음 중 하나로만: ${v.enum.join(' | ')}${desc}`;
+      return `- ${a.id} (${v.label ?? a.id}, 선택): 현재 ${cur}. 다음 중 하나로만: ${v.enum.filter((x) => opts.allowAll || x === state?.vars?.[a.id] || valueOpen(schema, state, a, x)).join(' | ')}${desc}`;
     if (v.type === 'bool')
       return `- ${a.id} (${v.label ?? a.id}, 참/거짓): 현재 ${cur}. true 또는 false로 제시${desc}`;
     if (v.type === 'list')
@@ -3313,7 +3326,7 @@ module.exports = {
   checkpointSlots: cpMod.slotsUsed, // 체크포인트 (v1.11.0) — 편집기 되감기 카드가 쓰는 칸 요약
   gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, // 사건 게이지 (v1.14.0) — 편집기 미리보기
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
-  sendPhase, outputPhase, toggleAction, runInstant, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
+  sendPhase, outputPhase, toggleAction, runInstant, noteDeed, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)

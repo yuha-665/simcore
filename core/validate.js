@@ -40,7 +40,7 @@ const KNOWN_KEYS = {
     ['fight', '전투 안무'], ['keep', '🔒']],
   directives: [['id', ''], ['when', '조건식'], ['text', '지시문'], ['keep', '🔒']],
   allow: [['id', '변수 id'], ['maxDelta', '증감 한도 양쪽'], ['maxGain', '증가 한도'], ['maxLoss', '감소 한도'], ['maxLength', 'text 글자 상한'],
-    ['mentions', '낱말 게이트'], ['whenArmed', '액션 잠금'], ['when', '조건 잠금'], ['keep', '🔒']],
+    ['mentions', '낱말 게이트'], ['whenArmed', '액션 잠금'], ['when', '조건 잠금'], ['values', 'enum 값마다 여는 조건식'], ['keep', '🔒']],
   choices: [['id', '(선택) 표식'], ['label', ''], ['when', '선택지 조건'], ['effects', ''], ['inject', ''], ['check', '판정 id']],
   grades: [['id', '(선택) 표식'], ['label', ''], ['when', 'roll·mod·total·vs 식'], ['effects', ''], ['inject', ''], ['gain', '전투 게이지 유효량']],
   // 추첨 후보 풀 (v1.18.0) — 최상위 pools[]. 검증은 sample.validatePools(알 수 없는 키도 거기서), 이 줄은 AI 필드 사전용
@@ -743,6 +743,16 @@ function validateSchema(schema) {
     if (a.when != null) {
       if (typeof a.when !== 'string') err(p + '.when', 'when(조건 잠금)은 조건식 문자열이어야 함');
       else checkExpr(a.when, p + '.when', allIds, err, { allowRand: false });
+    }
+    // 값마다 여닫기 (v1.32.0) — 닫힌 값은 보조가 보지도 고르지도 못한다
+    if (a.values != null) {
+      const v = varById[a.id];
+      if (typeof a.values !== 'object' || Array.isArray(a.values)) err(p + '.values', 'values는 { "값": "조건식" } 객체여야 함');
+      else if (v && v.type !== 'enum') err(p + '.values', 'values는 enum 변수에만 씁니다');
+      else for (const [k, e] of Object.entries(a.values)) {
+        if (v && !v.enum?.includes(k)) err(`${p}.values.${k}`, `'${k}'은(는) '${a.id}'의 enum에 없음`);
+        checkExpr(e, `${p}.values.${k}`, allIds, err, { allowRand: false });
+      }
     }
     // (text의 maxLength 미지정은 기본 200자가 적용되는 정상 동작이라 경고하지 않음)
   });

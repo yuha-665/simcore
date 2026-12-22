@@ -315,6 +315,7 @@ stamina를 회복시킴), 문턱 변수를 올린다(smith noble_offer — 모�
 | `allow[].maxLength` | text 최대 글자 (기본 200) |
 | `allow[].mentions` | `true`(label을 낱말로) 또는 문자열/배열. **이번 턴 서사에 그 말이 있을 때만 열린다** |
 | `allow[].whenArmed` | 액션 id 또는 배열 (v0.39). **그 액션이 무장 중(hold)이거나 이번 전송에서 발동(oneshot)된 턴에만 열린다.** 여러 개면 하나만 열려도 개방. mentions와 같이 걸면 둘 다 만족해야. id가 actions에 없으면 검증 오류 |
+| `allow[].values` | (v1.32.0, enum만) `{ "값": "조건식" }` — 값마다 여닫는다. 거짓인 값은 보조 요청의 선택지에 안 나가고, 보내와도 거절한다. 적지 않은 값은 늘 열림, 지금 값은 닫혀 있어도 목록에 남는다. 아직 없는 장소로 장면이 옮겨 가지 않게 할 때. 메인 모델은 모르니 현황 템플릿에 갈 수 있는 곳을 적어 줄 것 |
 | `allow[].when` | 조건식 (v1.14.3). **변수 상태가 참인 턴에만 열린다** — 보조 호출 직전 상태로 평가, 프롬프트와 적용이 같은 판정. 닫힌 동안 토큰 0·언어 무관·결정적. rand 금지·변수 참조 검사. 셋(mentions·whenArmed·when)을 같이 걸면 전부 만족해야. 브리지 템플릿(allowAll)은 전부 싣고 적용 때 거른다. 등장 여부는 변수에 없으니 인물 변수는 여전히 mentions |
 | `contextTurns` | 보조 AI에게 함께 보낼 최근 대화 (1~5 정수, 기본 1) |
 | `wordDetect` | 낱말 감지 신고 (v0.74) — true/false, 기본 켜짐. 다른 값은 오류 |
@@ -621,6 +622,8 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 | `figPct` | 전체화면 인물 높이 % (60~150, 100) — 100을 넘기면 다리 쪽을 자르며 커진다 |
 | `bg.pattern` | 배경 그림 이름 꼴 (기본 `bg.{place}.{time}.{weather}`). 자리는 셋뿐 |
 | `bg.places` | `{ "장소 이름": "낱말" }` — 지도가 있으면 지도의 장소 · 구역 이름(다른 이름이면 경고), 없으면 장소 변수의 값 |
+| ↳ 값에 배열 (v1.32.0) | `"언덕": [{ "word": "hill_late", "when": "town >= 14" }, …, { "word": "hill", "when": "true" }]` — 같은 장소라도 상태에 따라 다른 그림. 처음 참인 줄 |
+| `bg.fallback` | (v1.32.0) `{ "time": ["day"], "weather": ["clear"] }` — 그 시간·날씨의 그림이 없을 때 대신 찾을 낱말. 날씨를 먼저 바꿔 보고(비 오는 밤 → 맑은 밤) 그다음 시간. 장소만 남은 이름(`bg.dock`)은 맨 끝 |
 | `bg.placeVar` | 지도 없는 봇이 장소를 읽을 변수. 없으면 `map.locVar` |
 | `bg.times` | `[{ word, when }]` — 처음 참인 줄의 낱말. `{time}`을 쓰면 `time.expose`에 `hour`(없으면 경고) |
 | `bg.weatherVar` / `bg.weather` | 날씨 변수 · `{ "값": "낱말" }`. 표가 없으면 값을 소문자로 그대로 |
@@ -673,8 +676,10 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
   - `view: 'board'` — 칸을 격자로 놓고, 누른 칸의 후보를 아래에 카드로. `slots[].say`(칸 아래 한 줄) · `slots[].bad`(식 — 참이면 빨갛게)
   - `choices: { "후보": { note, when, lock } }` — 후보 설명과 잠금. `when`이 거짓이면 화면에서도 `applyPartyPick`에서도 막힌다 (nav와 상관없이 먹는다)
   - `actionInfo: { "액션 id": { title, note, button, showWhen } }` — 단추를 설명 있는 줄로
-  - `panel: 'schedule'` — 📅 주간 일정을 앱으로 넣는다. 따로 있던 📅 단추는 빠진다
-  - `items[].icon` · `items[].note`
+  - `panel: 'schedule'` — 📅 주간 일정을 앱으로 넣는다. 따로 있던 📅 단추는 빠진다. **`panel: 'map'`** (v1.32.0) — 🗺️ 지도도 같은 식. `map.css`가 태블릿 안에서도 먹는다
+  - `items[].icon` · `items[].note`(v1.32.0부터 자리표시자 — 다음 단계의 값을 지금 값으로 적는다)
+  - `items[].inject` (v1.32.0, nav와 상관없음) — 올린 것을 다음 전송의 `[한 일]`로 전하는 글. 자리표시자는 **올린 뒤의 값**
+  - `view: 'board'`인데 칸이 하나뿐이면 누르지 않아도 후보가 펴져 있다 (v1.32.0)
 - **`deployed` 가상 목록**: 편성 슬롯에 앉은 이름들을 읽기 전용 목록으로 노출 —
   `has(deployed, '아린')`이 showWhen·탭 when·지시문·이벤트·requires 어디서든 통한다.
   같은 id의 변수/파생이 있으면 그쪽이 가린다 (경고)

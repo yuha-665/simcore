@@ -346,8 +346,17 @@ console.log('━━ 🏪 통신판매 · 시설 · 주간 마감 ━━');
     const poor = { milk: 0, milk_val: 0, credits: 2, feed: 0, water: 0, fuel: 0 }, s0 = sunday(S, poor), cost = look(Q, s0, 'supply_cost'), s = turn(Q, s0, { arm: ['relief'] }), v = s.state.vars;
     const can = (x) => canDo(Q, sunday(S, { ...poor, ...x }), 'relief'), g = [can({}), can({ credits: cost }), can({ milk: 40, milk_val: cost }), can({ credits: cost - 1 }), canDo(Q, fresh(Q, poor), 'relief'), canDo(Q, turn(Q, s0, { arm: ['relief'] }).state, 'relief')];
     const P = SC.require('party'), rich = withVars(s.state, { credits: 9000 }), paid = turn(Q, rich, { arm: ['pay_relief'] }).state, buy = (st) => ZONES.map((z) => z.v).concat('upg_refine').map((k) => P.applyUpgrade(S, st, k).ok), grow = (st) => canDo(TWO, sunday(TWO, st), 'grow_b');
-    const lock = buy(rich).every((x) => !x) && buy(paid).every(Boolean) && paid.vars.relief_owed === 0 && paid.vars.credits === 9000 - Math.round(cost * (1 + T.relief)) && !canDo(Q, s.state, 'pay_relief') && !grow({ credits: 9000, relief_owed: 1 }) && grow({ credits: 9000 });
-    return [lock && v.relief_owed === Math.round(cost * (1 + T.relief)) && v.debt === 30000 && v.credits === 2 && J([v.feed, v.water, v.fuel]) === J([KEEP_DAYS, KEEP_DAYS, 3 * KEEP_DAYS]) && J(g) === J([true, false, false, true, false, false]) && String(s.send.promptBlock).includes('[한 일]') && screen(S, s0).includes('구제 대출을 받을 수 있다') && screen(S, s0, 'shop').includes('외상으로 받기') && !screen(S, sunday(S, base), 'shop').includes('외상'), J([cost, v.relief_owed, lock, g])];
+    const lock = buy(rich).every((x) => !x) && buy(paid).every(Boolean) && paid.vars.relief_owed === 0 && paid.vars.credits === 9000 - Math.round(cost * T.relief.rates[0]) && !canDo(Q, s.state, 'pay_relief') && !grow({ credits: 9000, relief_owed: 1 }) && grow({ credits: 9000 });
+    return [lock && v.relief_owed === Math.round(cost * T.relief.rates[0]) && v.debt === 30000 && v.credits === 2 && J([v.feed, v.water, v.fuel]) === J([KEEP_DAYS, KEEP_DAYS, 3 * KEEP_DAYS]) && J(g) === J([true, false, false, true, false, false]) && String(s.send.promptBlock).includes('[한 일]') && screen(S, s0).includes('구제 대출을 받을 수 있다') && screen(S, s0, 'shop').includes('외상으로 받기') && !screen(S, sunday(S, base), 'shop').includes('외상'), J([cost, v.relief_owed, lock, g])];
+  });
+  check('구제 대출 — 쓸수록 1.5 → 1.75 → 2배에서 멈추고, 8주를 안 빌리면 1.5배로 돌아간다(7주로는 안 된다)', () => {
+    const broke = { milk: 0, milk_val: 0, credits: 0, feed: 0, water: 0, fuel: 0 }, rates = [], back = [];
+    let s = sunday(S, broke);
+    for (let i = 0; i < 4; i++) { s = withVars(s, broke); const cost = look(Q, s, 'supply_cost'), owed = s.vars.relief_owed; s = engine.runInstant(Q, s, 'relief').state; rates.push((s.vars.relief_owed - owed) / cost); }
+    s = turn(Q, sunday(S, broke), { arm: ['relief'] }).state;
+    for (let w = 1; w <= 8; w++) { s = nights(Q, withVars(s, { feed: 50, water: 50, fuel: 60 }), 7); back.push(look(Q, s, 'relief_rate')); }
+    const say = screen(S, sunday(S, { ...broke, relief_n: 1, relief_calm: 3 }), 'shop');
+    return [J(rates) === J([1.5, 1.75, 2, 2]) && J(back) === J([1.75, 1.75, 1.75, 1.75, 1.75, 1.75, 1.75, 1.5]) && look(Q, s, 'weekday') === '일' && say.includes('두 번째라 살림값의 1.75배, 364cr'), J([rates, back]) + (say.match(/살림을 살 돈이.{0,170}/) || [''])[0]];
   });
   check('무너진 판에서 돌아온다 — 둘 다 쓰러지고 살림·전력이 0이어도, 일요일마다 대출을 쓰면 여섯 주 안에 대출 없이 산다', () => {
     const D = quiet(TWO), out = [];

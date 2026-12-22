@@ -144,6 +144,7 @@ function buildSchema(people, pics) {
     int('debt', '빚', T.start.debt, 0, 9999999, { format: '{v}cr' }),
     { id: 'interest_paid', label: '이번 주 이자 냄', type: 'bool', init: false },
     int('relief_owed', '구제 대출', 0, 0, 999999, { format: '{v}cr' }),   // 빚과 따로 — 이자는 없지만 갚을 때까지 투자를 못 한다
+    int('relief_n', '구제 대출 횟수', 0, 0, T.relief.rates.length - 1, Q1), int('relief_calm', '대출 값이 돌아올 때까지', 0, 0, T.relief.calm, Q1),   // 쓸수록 비싸지고, 쉬면 처음 값으로
     int('late', '연체', 0, 0, 99, { format: '{v}회' }),
     // 시세와 주문은 일요일 아침에 예고하고(_next) 그날 밤에 바뀐다 — 다음 주 배정을 짜는 자리에서 보이게
     enm('market', '이달 시세', [FLAT, ...MARKETS.map((m) => m.text)], FLAT),
@@ -249,7 +250,8 @@ function buildSchema(people, pics) {
     { id: 'lack_water', label: '모자란 식수', expr: `max(0, heads * ${KEEP_DAYS} - water)` },
     { id: 'lack_fuel', label: '모자란 연료', expr: `max(0, fuel_need * ${KEEP_DAYS} - fuel)` },
     { id: 'supply_cost', label: '살림값', expr: `lack_feed * ${T.living.feed} + lack_water * ${T.living.water} + lack_fuel * ${T.utility.연료.price}`, format: '{v}cr' },
-    { id: 'relief_cost', label: '구제 대출 값', expr: `round(supply_cost * ${1 + T.relief})`, format: '{v}cr' },
+    { id: 'relief_rate', label: '구제 대출 배수', expr: byLevel(T.relief.rates, 'relief_n') },
+    { id: 'relief_cost', label: '구제 대출 값', expr: 'round(supply_cost * relief_rate)', format: '{v}cr' },
     { id: 'relief_ok', label: '구제 대출 됨', expr: `${SUN} and supply_cost > 0 and credits + ${Object.values(GOODS).map((g) => `${g.v}_worth`).join(' + ')} < supply_cost` },
     ...(cands.length ? [
       { id: 'grow_cost', label: '배양값', expr: byLevel([...costOf, ...costOf.slice(-1)], `min(joined, ${costOf.length}) - 1`), format: '{v}cr' },
@@ -404,6 +406,7 @@ function buildSchema(people, pics) {
       { set: 'late', expr: `(${SUN} and not interest_paid and interest > 0) ? late + 1 : late` },
       { set: 'debt', expr: `(${SUN} and not interest_paid) ? debt + interest : debt` },
       { set: 'interest_paid', expr: `${SUN} ? false : interest_paid` },
+      { set: 'relief_calm', expr: `${SUN} ? max(relief_calm - 1, 0) : relief_calm` }, { set: 'relief_n', expr: 'relief_calm == 0 ? 0 : relief_n' },
       ...NEWS,
       // 잠은 숙소에서 — 안 옮기면 이튿날 아침 장면이 어제 있던 곳의 배경으로 시작한다
       { set: 'location', expr: '"숙소"' },
@@ -471,7 +474,8 @@ function buildSchema(people, pics) {
       // 막다른 길을 없앤다 — 굶으면 쓰러지고, 쓰러지면 못 벌어 돌아올 길이 없었다. 현금은 안 준다(빌려서 투자하지 않게)
       id: 'relief', label: '🆘 구제 대출', mode: 'oneshot', instant: true, when: 'relief_ok',
       inject: '[구제 대출] 살림이 바닥나 섹터 7 협동조합이 한 주 치 사료·식수·연료를 외상으로 실어다 줬다 — 값은 웃돈을 얹어 나중에 갚기로 했다.',
-      effects: [{ set: 'relief_owed', expr: 'relief_owed + relief_cost' }, ...['feed', 'water', 'fuel'].map((v) => ({ set: v, expr: `${v} + lack_${v}` }))],   // 값 먼저 — 살림이 차면 값이 0이 된다
+      effects: [{ set: 'relief_owed', expr: 'relief_owed + relief_cost' }, ...['feed', 'water', 'fuel'].map((v) => ({ set: v, expr: `${v} + lack_${v}` })),
+        { set: 'relief_n', expr: `min(relief_n + 1, ${T.relief.rates.length - 1})` }, { set: 'relief_calm', expr: String(T.relief.calm) }],   // 값 먼저 — 살림이 차면 값이 0이 된다
     },
     {
       id: 'pay_relief', label: '🤝 구제 대출 갚기', mode: 'oneshot', instant: true, when: `${SUN} and relief_owed > 0 and credits >= relief_owed`,
@@ -589,7 +593,7 @@ function buildSchema(people, pics) {
           sell_fuel: { ...info('남는 연료', `한 주 치를 남기고 {max(fuel - fuel_need * ${KEEP_DAYS}, 0)}kg`, `{max(fuel - fuel_need * ${KEEP_DAYS}, 0) * ${T.utility.연료.price}}cr에 팔기`), showWhen: `fuel > fuel_need * ${KEEP_DAYS}` },
           pay_interest: info('이번 주 이자', '{interest_paid ? "이번 주는 냈다" : (interest > 0 ? "안 내고 일요일을 넘기면 연체가 쌓이고 빚에 얹힌다" : "빚이 없다")}', '{interest}cr 내기'),
           buy_supply: info('한 주 살림', '모자란 사료 {lack_feed} · 식수 {lack_water} · 연료 {lack_fuel} — 돈이 모자라면 되는 만큼', '{supply_cost}cr 사기'),
-          relief: { ...info('구제 대출', `살림을 살 돈이 없다. 협동조합이 모자란 한 주 치를 외상으로 실어다 준다 — 살림값에 ${pct(T.relief)}%를 얹어 {relief_cost}cr를 나중에 갚는다. 갚을 때까지 시설 · 마을 · 배양에 돈을 못 쓴다`, '외상으로 받기'), showWhen: 'relief_ok' },
+          relief: { ...info('구제 대출', `살림을 살 돈이 없다. 협동조합이 모자란 한 주 치를 외상으로 실어다 준다 — {relief_n == 0 ? "" : (relief_n == 1 ? "두 번째라 " : "여러 번 빌려 ")}살림값의 {relief_rate}배, {relief_cost}cr를 나중에 갚는다. 갚을 때까지 시설 · 마을 · 배양에 돈을 못 쓴다. {relief_n < ${T.relief.rates.length - 1} ? "다음엔 더 비싸지고, " : ""}${T.relief.calm}주 동안 안 빌리면 ${T.relief.rates[0]}배로 돌아간다`, '외상으로 받기'), showWhen: 'relief_ok' },
           pay_relief: { ...info('구제 대출 갚기', '갚으면 다시 투자할 수 있다. 다음 주 살림부터 채우고 갚는다', '{relief_owed}cr 갚기'), showWhen: 'relief_owed > 0' },
           pay_principal: info('원금 갚기', '빚 {debt}cr — 갚은 만큼 다음 주 이자가 준다', '{min(500, debt)}cr 갚기'),
         },

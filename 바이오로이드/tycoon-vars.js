@@ -980,6 +980,13 @@ console.log('━━ 🎬 VN 무대 ━━');
     const hot = [['밭', 12, '맑음'], ['밭', 22, '맑음'], ['밭', 12, '흐림'], ['숙소', 12, '맑음']].map(([location, h, weather]) => sky({ location, weather, temp: 36 }, h));
     return [!bad.length && all.length === 40 && INDOOR.length === 14 && INDOOR.every((x) => all.includes(x)) && J(hot) === J(['heat', '', '', '']), J([bad, all.length, INDOOR.length, hot])];
   });
+  check('시험본문 · 날씨-구경 — 지시마다 그 장소 · 시간 · 날씨의 그림이 있고, 적힌 인물 그림도 다 있다', () => {
+    const text = fs.readFileSync(__dirname + '/시험본문/날씨-구경.txt', 'utf8'), cfg = vn.vnConfig(S), cues = vn.extractCuts(text, S.assets.packs, {}).cuts.filter((c) => c.cue);
+    let st = fresh(S); const real = NAMES.bg ? new Set(NAMES.bg) : null, places = S.vars.find((v) => v.id === 'location').enum;
+    const got = cues.map((c) => { st = vn.cueState(S, cfg, st, c.cue); const sc = scene(st), name = vn.bgCandidates(cfg.bg.pattern, sc.words)[0]; return { cue: c.cue, name, sky: sc.sky, ok: places.includes(sc.place) && /^bg\.[a-z_]+\.(day|evening|night)\.(clear|rain|snow)$/.test(name || '') && (!real || real.has(name)) }; });
+    const people = [...text.matchAll(/<img="(\w+)\.([\w.]+)">/g)].filter((m) => NAMES.people[m[1]] && !NAMES.people[m[1]].face.some((n) => n === `${m[1]}.${m[2]}` || n.startsWith(`${m[1]}.${m[2]}.`))).map((m) => m[0]);
+    return [got.length === 11 && got.every((g) => g.ok) && !people.length && J([...new Set(got.map((g) => g.sky))].sort()) === J(['', 'heat', 'rain', 'snow']), J(got.filter((g) => !g.ok)) + people.join() + ' ' + got.map((g) => g.sky || '-').join(' ')];
+  });
   check('장소를 옮긴 응답 — 보조에게 move_at을 묻고, 그 자리부터 배경이 바뀐다', () => {
     const text = '<img="azki.nude.smile">\n"일하러 가요, 매니저님."\n\n둘은 배양조 앞에 섰다.\n\n<img="azki.nude.curious">\n"온도가 좀 낮네요."';
     const ask = J(engine.buildAuxPrompt(S, fresh(S), text, '일하러 가자', '')).includes('move_at');

@@ -491,6 +491,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"'{}]/g, (c) => `&#${c.charCodeA
 const assetUrl = (name) => `{{raw::${String(name).replace(/[{}()<>"'\\|\r\n]/g, '').trim()}}}`;   // 리수가 display 뒤에 주소로 바꾼다
 const hueOf = (s) => { let h = 0; for (const ch of String(s ?? '')) h = (h * 31 + ch.codePointAt(0)) >>> 0; return h % 360; };
 
+/** 전체화면 고정 — 훅 출력과 어댑터가 같은 글자를 쓴다. z-index는 리수 메뉴 · 권한창(50~)보다 아래 */
+const vnPinStyle = (p) => `position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0`;
+
 function layerHtml(layer, i) {
   const h = hueOf(layer.place);
   const bg = layer.bg ? `url(${assetUrl(layer.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;
@@ -515,8 +518,7 @@ function renderVnMessage(content, ctx) {
   const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
     fs && 'sim-vn-full', fs?.hidden && 'sim-vn-hidebox', fs?.center && 'sim-vn-center'].filter(Boolean).join(' ');
-  const p = fs?.pin;
-  const pin = p ? ` style="position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0"` : '';
+  const pin = fs?.pin ? ` style="${vnPinStyle(fs.pin)}"` : '';
   const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
   const html = [
     `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage">${layers.slice(0, VN_MAX_CUTS).map(layerHtml).join('')}`
@@ -536,5 +538,5 @@ module.exports = {
   VN_DEFAULTS, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   vnConfig, placeVarOf, validateVn, bgWords, bgCandidates, pickBg,
   tagPatterns, routeTag, extractCuts, seedOf, vnPick, stageLayers,
-  vnCss, renderVnMessage,
+  vnCss, vnPinStyle, renderVnMessage,
 };

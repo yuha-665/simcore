@@ -378,7 +378,216 @@ const cloneJ = (o) => JSON.parse(JSON.stringify(o));
   ck('⑤ session이 넘긴다', /moveAt: parsed\.moveAt \?\? null/.test(src), '');
 }
 
-let p = 0, f = 0;
-for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
-console.log(`\n${p} passed, ${f} failed`);
-process.exit(f ? 1 : 0);
+// ── ⑤-2 지연 보조 응답의 move_at (작업 7) ──
+{
+  const E = SC.require('engine');
+  const st = E.outputPhase(VNBOT, E.initState(VNBOT), {}, {}, { rng: () => 0.5 }).state;
+  const late = (ch, moveAt) => E.applyChangesToState(VNBOT, st, ch, {}, null, null, null, null, { moveAt }).state.meta.vnMove;
+  eq('⑤ 지연 응답: 장소가 바뀌면 인용을 적고, 아니면 그대로', [late({ loc: '부두' }, '부두에 닿았다'), late({ hp: -1 }, '부두에 닿았다')], [{ anchor: '부두에 닿았다' }, null]);
+  ck('⑤ 어댑터 지연 경로가 넘긴다', /dayPassed: parsed\.dayPassed, moveAt: parsed\.moveAt \}/.test(src), '');
+}
+
+// ── ⑥ 어댑터 — VN 표시 (작업 7) · ⑦ 전체화면 (작업 8) ──
+const cutSrc = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b); return i >= 0 && j > i ? src.slice(i, j) : ''; };
+const SHOW_SRC = cutSrc('// ── VN 표시 ──', '// ── VN 표시 끝 ──');
+const FULL_SRC = cutSrc('// ── VN 전체화면 ──', '// ── VN 전체화면 끝 ──');
+const ASYNC = [];
+const later = (name, fn) => ASYNC.push(Promise.resolve().then(fn).catch((e) => ck(name + ' — 오류', false, e.stack || String(e))));
+ck('⑥ VN 표시 구간이 번들에 있다', !!SHOW_SRC, ''); ck('⑦ VN 전체화면 구간이 번들에 있다', !!FULL_SRC, '');
+
+/** 두 구간을 가짜 바깥과 함께 세운다 — 구간이 부르는 바깥 이름은 여기 적은 것뿐이어야 한다(금지 #8) */
+function rig(o = {}) {
+  const E = SC.require('engine');
+  const w = {
+    schema: cloneJ(VNBOT), histStates: new Map(), lastOutIndex: 5, hitState: 'on', hitDoc: null, currentChaId: 'c1', loads: [], opened: [], store: {}, kv: {}, assetReads: 0,
+    names: ['azki.smile', 'azki.sad', 'mina.sad', 'bg.quarters.day.clear', 'bg.dock.day.clear'], specs: [{ key: 'map', kind: 'map', tab: null, label: '지도', icon: '🗺️' }, { key: 'shop_a', kind: 'shop', tab: 'a', label: '상점', icon: '🛒' }], ...o,
+  };
+  w.state = (vars = {}, meta = {}) => { const s = E.initState(w.schema); Object.assign(s.vars, vars); Object.assign(s.meta, meta); return s; };
+  w.session = { current: w.state(), store: { load: async (ph, i) => { w.loads.push(ph + ':' + i); const v = w.store[ph + ':' + i]; return v ? cloneJ(v) : null; } } };
+  w.env = {
+    engine: E, mapMod: SC.require('map'), vnMod: vn, assetsMod: SC.require('assets'), modulePackState: { moduleAssetNames: [] },
+    schemaForState: () => w.oldSchema || w.schema, histFetch: async () => {}, utilButtonSpecs: () => w.specs,
+    getAssetSources: async () => { w.assetReads++; return { sources: w.names.length ? [{ label: '캐릭터', names: w.names }] : [] }; },
+    collectAssetNames: null, MARKER_RE: /⟦simcore:(\d+)⟧/g, stripMarkers: (t) => t.replace(/⟦simcore:\d+⟧/g, '').trimEnd(),
+    openGamePanel: async (k, t) => { w.opened.push([k, t]); }, console: { log: (...a) => { w.log = (w.log || '') + a.join(' ') + '\n'; } },
+    Risuai: { pluginStorage: { getItem: async (k) => w.kv[k] ?? null, setItem: async (k, v) => { w.kv[k] = v; } } },
+    safeCall: async (ob, m, p) => (typeof ob[m] === 'function' ? ob[m]() : ob[p]),
+  };
+  const live = ['schema', 'session', 'histStates', 'lastOutIndex', 'hitState', 'hitDoc', 'currentChaId'];   // 어댑터에서 let인 것 — 늘 지금 값을 읽는다
+  const scope = new Proxy({}, { has: (t, k) => k !== 'vnFs' && k !== 'vnCache' && (live.includes(k) || k in w.env), get: (t, k) => (live.includes(k) ? w[k] : w.env[k]) });
+  w.api = new Function('scope', `with (scope) { let vnFs = null; let vnCache = null; ${SHOW_SRC}\n${FULL_SRC}
+    return { vnRender, vnFsOn, vnFsOff, vnSync, vnOnHit, vnRevealFs, vnStateText, vnHitRoot, fs: () => vnFs, setFs: (v) => { vnFs = v; } }; }`)(scope);
+  w.draw = (text, n) => w.api.vnRender(`${text}\n\n⟦simcore:${n}⟧`, (i) => `<div class="sim-status" id="simst-${i}">상태${i}</div>`);
+  return w;
+}
+const bgsOf = (html) => [...html.matchAll(/sim-vn-l-\d+" style="background-image:([^"]*)"/g)].map((m) => /raw::([^}]*)/.exec(m[1])?.[1] ?? '무늬');
+const T2 = (n) => `<img="azki.${n}">`;
+
+if (SHOW_SRC && FULL_SRC) {
+  later('⑥ 마지막 메시지', async () => {
+    const w = rig(); w.store['send:4'] = w.state();
+    const h = await w.draw(T2('smile') + '\n\n안녕.', 5);
+    ck('⑥ 마지막 메시지: 틀 · 상태창이 틀 안 · 마커는 없다', h && h.startsWith('<div class="sim-vn-frame sim-vn-n-5') && h.includes('상태5') && h.endsWith('</div></div>') && !h.includes('⟦'), String(h).slice(0, 200) + (w.log || ''));
+    eq('⑥ 배경: 지도 장소 · 시각 · 날씨로 지은 이름', bgsOf(h), ['bg.quarters.day.clear']);
+    ck('⑥ 이름표 = 지도의 지금 자리', h.includes('<span class="sim-vn-place">숙소</span>'), '');
+    ck('⑥ 단추 칸 = 게임 패널 단추 목록', h.includes('🗺️ 지도') && h.includes('🛒 상점'), '');
+    ck('⑥ 클릭 조작이 켜졌을 때만 [⛶]', h.includes('sim-vn-fsok"') || / sim-vn-fsok[ "]/.test(h.slice(0, 200)), h.slice(0, 120));
+    w.hitState = 'denied';
+    ck('⑥ 권한이 없으면 [⛶]가 안 보인다', !/ sim-vn-fsok[ "]/.test((await w.draw('글', 5)).slice(0, 200)), '');
+  });
+  later('⑥ 장소 이동', async () => {
+    const w = rig(); w.store['send:4'] = w.state(); w.session.current = w.state({ loc: '부두' }, { vnMove: { anchor: '부두에 닿았다' } });
+    const text = T2('smile') + '\n\n가자.\n\n부두에 닿았다.\n\n' + T2('sad') + '\n\n바람.';
+    eq('⑥ 장소가 바뀐 자리부터 새 배경', bgsOf(await w.draw(text, 5)), ['bg.quarters.day.clear', 'bg.dock.day.clear', 'bg.dock.day.clear']);
+    w.session.current.meta.vnMove = null;
+    eq('⑥ 인용이 없으면 그 메시지는 시작 장소 그대로', bgsOf(await w.draw(text, 5)), ['bg.quarters.day.clear', 'bg.quarters.day.clear']);
+    w.session.current.meta.vnMove = { anchor: '부두에 닿았다' };
+    eq('⑥ 생성 중인 글(새 번호)엔 지난 턴의 인용을 안 쓴다', bgsOf(await w.draw(text, 7)).includes('bg.dock.day.clear') && !w.store['send:6'], true);
+  });
+  later('⑥ 시작 상태', async () => {
+    const w = rig(); w.store['pre:4'] = w.state(); w.session.current = w.state({ loc: '부두' });
+    eq('⑥ send가 없으면 pre로', bgsOf(await w.draw('글', 5)), ['bg.quarters.day.clear']);
+    const w2 = rig(); w2.session.current = w2.state({ loc: '부두' });
+    eq('⑥ 둘 다 없으면 끝 배경 하나', bgsOf(await w2.draw('글', 5)), ['bg.dock.day.clear']);
+    await w2.draw('글', 5); await w2.draw('글자가 더 늘었다', 5);
+    eq('⑥ 다시 그려도 저장소 · 에셋 목록을 다시 안 읽는다', [w2.loads.length, w2.assetReads], [2, 1]);
+  });
+  later('⑥ 지난 메시지', async () => {
+    const w = rig(); w.histStates.set(3, w.state({ loc: '부두', weather: '비' })); w.names.push('bg.dock.day.rain', 'bg.pier');
+    eq('⑥ 지난 메시지는 그때 상태로', bgsOf(await w.draw('글', 3)), ['bg.dock.day.rain']);
+    w.oldSchema = cloneJ(VNBOT); w.oldSchema.vn.bg.places.부두 = 'pier';
+    eq('⑥ 지난 메시지는 그때 판으로', bgsOf(await w.draw('글', 3)), ['bg.pier']);
+  });
+  later('⑥ 인물 잇기', async () => {
+    const w = rig(); w.histStates.set(3, w.state());
+    await w.draw(T2('sad') + '\n\n글', 3);
+    ck('⑥ 컷이 없는 글은 앞 메시지의 마지막 인물을 잇는다', (await w.draw('생성 중인 글', 5)).includes('raw::azki.sad'), '');
+    ck('⑥ 뒤 메시지의 인물은 안 끌어온다', !(await w.draw('글', 3)).includes('raw::azki'), '');
+    w.histStates = new Map();
+    ck('⑥ 채팅이 바뀌면(캐시가 새로 서면) 인물도 잊는다', !(await w.draw('글', 5)).includes('raw::azki'), '');
+  });
+  later('⑥ 번호 그림', async () => {
+    const w = rig({ names: ['azki.smile.1', 'azki.smile.2', 'azki.sad'] });
+    ck('⑥ 번호 무리는 번호 붙은 이름으로', /raw::azki\.smile\.[12]\}/.test(await w.draw(T2('smile') + '\n\n글', 5)), '');
+  });
+  later('⑥ VN이 아닌 것', async () => {
+    const w = rig(); const off = rig({ schema: { ...cloneJ(VNBOT), vn: undefined } });
+    eq('⑥ VN 없는 봇 · 마커 없는 글 → null', [await off.draw('글', 5), await w.api.vnRender('마커 없는 글', () => '')], [null, null]);
+    eq('⑥ VN 없는 봇은 저장소 · 에셋을 안 읽는다', [off.loads.length, off.assetReads], [0, 0]);
+    const boom = rig(); boom.env.getAssetSources = async () => { throw new Error('막힘'); };
+    ck('⑥ 에셋을 못 읽어도 그린다 (이름을 믿는다)', (await boom.draw(T2('smile') + '\n\n글', 5) || '').includes('raw::azki.smile'), boom.log || '');
+    const nomap = cloneJ(VNBOT); delete nomap.map; nomap.vn.bg.placeVar = 'loc';
+    eq('⑥ 지도 없는 봇: 장소 변수로', bgsOf(await rig({ schema: nomap }).draw('글', 5)), ['bg.quarters.day.clear']);
+  });
+  {
+    const hook = src.slice(src.indexOf("addRisuScriptHandler('display'"));
+    const at = (t) => hook.indexOf(t);
+    ck('⑥ 훅: renderFor 뒤 · position 분기 앞에서 부른다', at('const renderFor') > 0 && at('await vnRender(content, renderFor)') > at('const renderFor') && at("position === 'top'") > at('await vnRender(content, renderFor)'), '');
+    ck('⑥ syncUtilButtons가 utilButtonSpecs를 부른다', /const specs = utilButtonSpecs\(\);/.test(src), '');
+    ck('⑥ 새 전송이 저장되면 시작 상태 캐시를 버린다', /vnForgetStart\(index\)/.test(src), '');
+  }
+
+  // ── ⑦ ──
+  const D = SC.require('render').decodeHitClass;
+  eq('⑦ 적중 클래스', ['x-risu-sim-vn-pb x-risu-sim-hit x-risu-sim-hitvn-btn-3', 'sim-hitvn-fs', 'x-risu-sim-hitvn-hide', 'sim-hit sim-hitvn-swap'].map(D),
+    [{ kind: 'vn', op: 'btn', idx: 3 }, { kind: 'vn', op: 'fs' }, { kind: 'vn', op: 'hide' }, { kind: 'vn', op: 'swap' }]);
+
+  /** 가짜 채팅 화면: 채팅 상자 370~2470 × 0~1300, 입력창 칸 1220~, 틀은 고정되면 스타일대로(+갇힘) 놓인다 */
+  function screen(w, ns, opt = {}) {
+    const d = { frames: [], panels: opt.panels || [], trap: opt.trap || { x: 0, y: 0 }, writes: 0 };
+    const R4 = (l, t, wd, h) => ({ left: l, top: t, width: wd, height: h, right: l + wd, bottom: t + h });
+    const arr = (xs) => ({ length: async () => xs.length, at: async (i) => xs[i] });
+    const el = (cls, rect, kids = []) => ({ cls: new Set(cls.split(' ')), style: '', kids,
+      getClassName: async function () { return [...this.cls].join(' '); }, addClass: async function (c) { d.writes++; this.cls.add(c); }, removeClass: async function (c) { d.writes++; this.cls.delete(c); },
+      setStyleAttribute: async function (v) { d.writes++; this.style = v; }, getBoundingClientRect: async function () { return typeof rect === 'function' ? rect(this) : rect; },
+      querySelector: async function (q) { return this.find(q)[0] ?? null; }, querySelectorAll: async function (q) { return arr(this.find(q)); }, getParent: async function () { return this.parent ?? null; },
+      find(q) { const out = []; const hit = (e) => { const m = /class\*="([^"]+)"/.exec(q); return m ? [...e.cls].some((c) => c.includes(m[1])) : q === '[data-plugin-chat-panel]' ? !!e.panel : q.startsWith('.') ? e.cls.has(q.slice(1)) : false; };
+        const go = (e) => { for (const k of e.kids) { if (hit(k)) out.push(k); go(k); } }; go(this); return out; } });
+    d.add = (n) => { const f = el('x-risu-sim-vn-frame x-risu-sim-vn-n-' + n, (e) => {
+      if (/display:none/.test(e.style)) return R4(0, 0, 0, 0);
+      const m = /left:([-\d.]+)px;top:([-\d.]+)px;width:([\d.]+)px;height:([\d.]+)px/.exec(e.style);
+      return m ? R4(+m[1] + d.trap.x, +m[2] + d.trap.y, +m[3], +m[4]) : R4(400, 100, 1000, 700); },
+      [el('x-risu-sim-vn-stage', R4(370, 0, 2100, 1220)), el('x-risu-sim-status', R4(1900, 0, 570, 400)), el('x-risu-sim-vn-box', R4(1900, 400, 570, 600)), el('x-risu-sim-vn-btns', R4(1900, 1000, 570, 220))]); f.n = n; d.frames.push(f); chat.kids.push(f); return f; };
+    const ta = el('text-input-area', R4(400, 1240, 900, 40)); const inBox = el('sticky', R4(370, 1220, 2100, 80), [ta]); ta.parent = inBox;
+    const chat = el('default-chat-screen', R4(370, 0, 2100, 1300), [inBox]); inBox.parent = chat;
+    d.setPanels = (tops) => { chat.kids = chat.kids.filter((k) => !k.panel); for (const t of tops) { const p = el('panel', R4(370, t, 2100, 60)); p.panel = true; chat.kids.push(p); } };
+    d.setPanels(d.panels); d.chat = chat;
+    const root = el('root', R4(0, 0, 2560, 1300), [chat]); w.hitDoc = root; ns.forEach(d.add); return d;
+  }
+  const pinOf = (f) => { const m = /left:([-\d.]+)px;top:([-\d.]+)px;width:([\d.]+)px;height:([\d.]+)px;z-index:(\d+)/.exec(f.style); return m ? m.slice(1).map(Number) : f.style; };
+  const has = (f, c) => f.cls.has('x-risu-' + c) || f.cls.has(c);
+  const clean = (d) => d.frames.every((f) => f.style === '' && !['sim-vn-full', 'sim-vn-hidebox', 'sim-vn-center'].some((c) => has(f, c)));
+
+  later('⑦ 켜기', async () => {
+    const w = rig(); const d = screen(w, [3, 5]);
+    await w.api.vnSync();
+    ck('⑦ 누르기 전엔 메인 화면에 아무것도 안 쓴다', d.writes === 0, String(d.writes));
+    await w.api.vnOnHit({ kind: 'vn', op: 'fs' });
+    eq('⑦ [⛶] → 가장 큰 번호의 틀을 입력창 위까지 고정', [pinOf(d.frames[1]), has(d.frames[1], 'sim-vn-full')], [[370, 0, 2100, 1220, 40], true]);
+    ck('⑦ 지난 VN 메시지는 숨긴다', d.frames[0].style === 'display:none', d.frames[0].style);
+    d.setPanels([1150]); await w.api.vnSync(); eq('⑦ 조작줄이 생기면 그 위까지', pinOf(d.frames[1])[3], 1150);
+    d.setPanels([1150, 1080]); await w.api.vnSync(); eq('⑦ 패널이 둘이면 더 위', pinOf(d.frames[1])[3], 1080);
+    d.setPanels([1500, -300]); await w.api.vnSync(); eq('⑦ 화면 밖 패널은 무시', pinOf(d.frames[1])[3], 1220);
+    const f7 = d.add(7); await w.api.vnSync();
+    eq('⑦ 새 메시지가 오면 옮겨 간다', [pinOf(f7), d.frames[1].style, has(f7, 'sim-vn-full')], [[370, 0, 2100, 1220, 40], 'display:none', true]);
+    const html = await w.draw('글', 8);
+    ck('⑦ 다시 그려지는 틀은 고정된 채로 나온다', /sim-vn-full/.test(html.slice(0, 200)) && html.includes('position:fixed;left:370px;top:0px;width:2100px;height:1220px;z-index:40'), html.slice(0, 260));
+    ck('⑦ 지난 메시지는 고정 없이 나온다', !/sim-vn-full/.test((await w.draw('글', 3)).slice(0, 200)), '');
+    ck('⑦ 진단 줄', /전체화면 켜짐\(7번 메시지/.test(w.api.vnStateText()), w.api.vnStateText());
+    await w.api.vnOnHit({ kind: 'vn', op: 'fs' });
+    ck('⑦ [▭] → 스타일 · 숨김 · 클래스가 하나도 안 남는다', clean(d) && w.api.fs() === null, d.frames.map((f) => f.style + '|' + [...f.cls]).join(' / '));
+    const n = d.writes; await new Promise((r) => setTimeout(r, 450));
+    ck('⑦ 끈 뒤 순찰이 멈춘다', d.writes === n, '');
+  });
+  later('⑦ 갇힘 보정', async () => {
+    const w = rig(); const d = screen(w, [5], { trap: { x: 443, y: 0 } });
+    await w.api.vnOnHit({ kind: 'vn', op: 'fs' });
+    const r = await d.frames[0].getBoundingClientRect();
+    eq('⑦ 조상에 갇혀 443px 밀리면 그만큼 메운다', [r.left, r.top, r.width], [370, 0, 2100]);
+    ck('⑦ 다시 그려지는 틀에도 보정이 실린다', (await w.draw('글', 5)).includes('left:-73px'), '');
+    const n = d.writes; await w.api.vnSync(); ck('⑦ 제자리면 다시 안 쓴다', d.writes === n, String(d.writes - n));
+    await w.api.vnFsOff();
+  });
+  later('⑦ 손잡이 · 배치 · 단추', async () => {
+    const w = rig(); const d = screen(w, [5]); await w.draw('글', 5);
+    await w.api.vnOnHit({ kind: 'vn', op: 'hide' }); ck('⑦ 전체화면이 아니면 손잡이는 아무 일 없다', d.writes === 0, '');
+    await w.api.vnOnHit({ kind: 'vn', op: 'fs' });
+    await w.api.vnOnHit({ kind: 'vn', op: 'hide' }); ck('⑦ 손잡이 → 기둥 숨기기', has(d.frames[0], 'sim-vn-hidebox'), '');
+    await w.api.vnOnHit({ kind: 'vn', op: 'hide' }); ck('⑦ 다시 → 꺼내기', !has(d.frames[0], 'sim-vn-hidebox'), '');
+    await w.api.vnOnHit({ kind: 'vn', op: 'swap' }); eq('⑦ [⇄] → UI 2, 캐릭터별로 기억', [has(d.frames[0], 'sim-vn-center'), w.kv['sim:vn-layout:c1']], [true, 'center']);
+    w.specs = [{ key: 'x', kind: 'x', tab: null, label: 'x', icon: '' }];   // 그린 뒤 목록이 바뀌어도 그려진 단추가 여는 것은 그대로
+    await w.api.vnOnHit({ kind: 'vn', op: 'btn', idx: 1 }); eq('⑦ 단추 k → 그 게임 패널', w.opened, [['shop', 'a']]);
+    await w.api.vnOnHit({ kind: 'vn', op: 'btn', idx: 9 }); eq('⑦ 없는 단추는 무시', w.opened.length, 1);
+    await w.api.vnFsOff(); ck('⑦ 끄면 배치 클래스도 걷힌다', clean(d), '');
+    await w.api.vnOnHit({ kind: 'vn', op: 'fs' }); ck('⑦ 다시 켜면 고른 배치로', has(d.frames[0], 'sim-vn-center'), ''); await w.api.vnFsOff();
+  });
+  later('⑦ 클릭 자리', async () => {
+    const w = rig(); const d = screen(w, [3, 5]);
+    ck('⑦ 전체화면이 아니면 화면 전체에서 찾는다', await w.api.vnHitRoot(2000, 100) === w.hitDoc, '');
+    await w.api.vnOnHit({ kind: 'vn', op: 'fs' });
+    const k = d.frames[1].kids; const roots = [];
+    for (const [x, y] of [[2000, 100], [2000, 700], [2000, 1100], [800, 100], [800, 1280]]) roots.push(await w.api.vnHitRoot(x, y));
+    ck('⑦ 전체화면: 상태창 칸 · 대사창(없음) · 단추 칸 · 무대 · 칸 밖(전체)', roots[0] === k[1] && roots[1] === null && roots[2] === k[3] && roots[3] === k[0] && roots[4] === w.hitDoc, roots.map((r) => (r ? [...r.cls].join('.') : r)).join(' / '));
+    await w.api.vnFsOff();
+  });
+  later('⑦ 권한 · 걷기', async () => {
+    const w = rig(); const d = screen(w, [5]); const p = w.api.vnOnHit({ kind: 'vn', op: 'fs' }); const q = w.api.vnFsOff(); await Promise.all([p, q]); await w.api.vnFsOff();
+    ck('⑦ 켜는 도중에 걷어도 고정이 안 남는다', clean(d) && w.api.fs() === null, d.frames[0].style);
+    await w.api.vnRevealFs(); ck('⑦ 나중에 권한이 켜지면 [⛶]를 보인다', has(d.frames[0], 'sim-vn-fsok'), '');
+    const off = rig({ schema: { ...cloneJ(VNBOT), vn: undefined } }); const d2 = screen(off, [5]); await off.api.vnRevealFs(); ck('⑦ VN 없는 봇은 안 건드린다', d2.writes === 0, '');
+    const no = rig({ hitState: 'denied' }); ck('⑦ 진단: 권한 없음', /권한 없음/.test(no.api.vnStateText()), no.api.vnStateText());
+  });
+  ck('⑦ 이 구간은 확인창을 안 띄운다', !/Risuai\.alert|alertConfirm|confirm\(/.test(SHOW_SRC + FULL_SRC), '');
+  ck('⑦ 세션이 바뀌면 걷는다 (전송마다가 아니라)', /if \(session !== was\) await vnFsOff\(\)/.test(src), '');
+  ck('⑦ 언로드 · 제거에서 걷는다', /onUnload\(\(\) => \{\s*vnFsOff\(\)/.test(src) && src.slice(src.indexOf("getElementById('sc-uninstall').onclick"), src.indexOf("getElementById('sc-uninstall').onclick") + 2600).includes('vnFsOff()'), '');
+  ck('⑦ 클릭 조작이 켜진 직후 [⛶]를 보인다', /hitState = 'on';[\s\S]{0,300}vnRevealFs\(\)/.test(src), '');
+  ck("⑦ 클릭 처리에 'vn' 갈래 · 찾는 자리", /hit\.kind === 'vn'\) await vnOnHit\(hit\)/.test(src) && src.includes('await vnHitRoot(ev.clientX, ev.clientY)'), '');
+  ck('⑦ 진단 자리', src.includes('id="sc-vnstate"') && src.includes("getElementById('sc-vnstate')"), '');
+}
+
+Promise.all(ASYNC).then(() => {
+  let p = 0, f = 0;
+  for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
+  console.log(`\n${p} passed, ${f} failed`);
+  process.exit(f ? 1 : 0);
+});

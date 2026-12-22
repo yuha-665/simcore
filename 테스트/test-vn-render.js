@@ -151,6 +151,56 @@ async function sweep(pg, k, tag) {
       ck('강등: 무대는 감추고 글 속 그림 9장이 보이며 글이 다 펴진다', v.stage === 0 && v.imgs === 9 && v.full, JSON.stringify(v));
       await pg.close();
     })());
+    jobs.push((async () => {   // 어댑터 — 리수바드처럼 생긴 화면에서 진짜로 누른다 (fixed를 가두는 조상 · 거꾸로 쌓는 채팅 · 입력창 · 조작줄)
+      const cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
+      const code = cut('// ── VN 표시 ──', '// ── VN 표시 끝 ──') + cut('// ── VN 전체화면 ──', '// ── VN 전체화면 끝 ──') + cut('let hitScanBusy = false;', '// 제안 칩 클릭 (v0.43)');
+      const old = make(LONG, 1), last = make(LONG, 3).replace('<div>항목 80</div>', '<div class="sim-hit sim-hitact-sleep">잔다</div>');
+      const pg = await br.newPage({ viewport: { width: 1400, height: 900 } });
+      await pg.setContent(`<!doctype html><html><head><style>body{margin:0;background:#222;color:#ddd;font:16px/1.6 sans-serif}
+        .side{position:absolute;left:0;top:0;width:200px;height:900px}main{position:absolute;left:200px;top:0;width:1200px;height:900px;contain:layout}
+        .default-chat-screen{height:900px;overflow-y:auto;display:flex;flex-direction:column-reverse}.bar{position:sticky;bottom:0;height:70px;flex:none;background:#333;z-index:30}</style></head><body><div class="side">메뉴</div>
+        <main><div class="default-chat-screen"><div class="bar"><textarea class="text-input-area"></textarea></div><div data-plugin-chat-panel style="height:40px;flex:none">조작줄</div>
+        <div class="chattext">${chat(last)}</div><div class="chattext">${chat(old)}</div></div></main></body></html>`);
+      await pg.addScriptTag({ content: src.slice(src.indexOf('const SimCore = (() => {'), src.indexOf('(async () => {')) + ';window.SC = SimCore;' });
+      await pg.addScriptTag({ content: PROBE });
+      await pg.evaluate((body) => {
+        const wrap = (e) => e && { getClassName: async () => e.className, addClass: async (c) => e.classList.add(c), removeClass: async (c) => e.classList.remove(c), setStyleAttribute: async (v) => e.setAttribute('style', v),
+          getBoundingClientRect: async () => e.getBoundingClientRect(), getParent: async () => wrap(e.parentElement), querySelector: async (q) => wrap(e.querySelector(q)),
+          querySelectorAll: async (q) => { const xs = [...e.querySelectorAll(q)]; return { length: async () => xs.length, at: async (i) => wrap(xs[i]) }; } };
+        window.acts = []; const kv = {};
+        const env = { vnMod: SC.require('vn'), decodeHitClass: SC.require('render').decodeHitClass, schema: { vn: { on: true } }, session: {}, hitDoc: wrap(document.documentElement), hitState: 'on', panelVisible: false, hitLastClick: null, histStates: new Map(), currentChaId: 'c',
+          safeCall: async (o, m, p) => (typeof o[m] === 'function' ? o[m]() : o[p]), onActionButton: async (id) => { acts.push(id); }, openGamePanel: async (k) => { acts.push('panel:' + k); }, Risuai: { pluginStorage: { getItem: async (k) => kv[k] ?? null, setItem: async (k, v) => { kv[k] = v; } } } };
+        window.api = new Function('env', `with (env) { let vnFs = null, vnCache = null; ${body}\nvnMem().btns.set(3, [{ kind: 'map', tab: null }]); return { onDocClick, vnFsOff, vnStateText, fs: () => vnFs }; }`)(env);
+        document.addEventListener('click', (ev) => { window.busy = api.onDocClick(ev); }, true);
+      }, code);
+      const click = async (x, y) => { await pg.mouse.click(x, y); await pg.evaluate(() => window.busy); };
+      const mid = (q) => pg.evaluate((s) => { const b = document.querySelector('.sim-vn-n-3').querySelector(s).getBoundingClientRect(); return [(b.left + b.right) / 2, (b.top + b.bottom) / 2]; }, q);
+      const box = () => pg.evaluate(() => { const b = document.querySelector('.sim-vn-n-3').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); });
+      await pg.evaluate(() => document.querySelector('.sim-vn-n-3 .sim-vn-fs').scrollIntoView({ block: 'center' }));
+      await click(...await mid('.sim-vn-fs'));
+      await pg.waitForTimeout(350);   // 지난 메시지가 숨으며 조작줄이 도로 내려온다 — 순찰 한 바퀴
+      const strip = await pg.evaluate(() => Math.round(document.querySelector('[data-plugin-chat-panel]').getBoundingClientRect().top));
+      const on = await box();
+      ck('어댑터: [⛶]를 누르면 왼쪽 메뉴 · 입력창 · 조작줄을 안 덮고 채팅 칸에 꽉 찬다', on[0] === 200 && on[1] === 0 && on[2] === 1400 && on[3] === 790 && strip === 790, JSON.stringify([on, strip]));
+      ck('어댑터: 지난 VN 메시지는 숨는다', await pg.evaluate(() => document.querySelector('.sim-vn-n-1').offsetHeight === 0), '');
+      await sweep(pg, 0, '어댑터 전체화면');
+      await click(...await mid('.sim-hitact-sleep'));
+      ck('어댑터: 상태창 칸의 액션이 눌린다', (await pg.evaluate(() => acts.splice(0))).join() === 'sleep', '');
+      await pg.evaluate(() => { document.querySelector('.sim-vn-n-3 .sim-status').scrollTop = 0; });
+      // 상태창을 칸 밖으로 밀면 그 액션이 좌표로는 다른 칸에 있다 — 대사창을 눌러도 안 켜져야 한다
+      await pg.evaluate(() => { const s = document.querySelector('.sim-vn-n-3 .sim-status'); s.insertAdjacentHTML('afterbegin', '<div style="height:330px"></div>'); });
+      await click(...await mid('.sim-hitact-sleep'));
+      ck('어댑터: 칸에 가려진 액션은 안 눌린다', (await pg.evaluate(() => acts.splice(0))).length === 0, '');
+      await click(...await mid('.sim-hitvn-btn-0'));
+      ck('어댑터: 단추 칸 → 게임 패널', (await pg.evaluate(() => acts.splice(0))).join() === 'panel:map', '');
+      await click(...await mid('.sim-vn-swap')); await pg.waitForTimeout(450);
+      ck('어댑터: [⇄] → 기둥이 가운데로', await pg.evaluate(() => { const b = document.querySelector('.sim-vn-n-3 .sim-vn-box').getBoundingClientRect(); return Math.abs((b.left + b.right) / 2 - 800) < 2; }), '');
+      await pg.setViewportSize({ width: 1400, height: 900 }); await pg.evaluate(() => { document.querySelector('main').style.width = '1000px'; }); await pg.waitForTimeout(700);
+      ck('어댑터: 칸이 좁아지면 순찰이 따라간다', (await box())[2] === 1200, JSON.stringify(await box()));
+      await click(...await mid('.sim-vn-fs'));
+      ck('어댑터: [▭] → 전부 제자리', await pg.evaluate(() => [...document.querySelectorAll('.sim-vn-frame')].every((f) => !f.getAttribute('style') && !/sim-vn-(full|center|hidebox)/.test(f.className) && f.offsetHeight > 0) && !api.fs()), '');
+      await pg.close();
+    })());
     await Promise.all(jobs);
     if (process.env.SIMCORE_SHOT) {   // 눈으로 볼 때: SIMCORE_SHOT=폴더
       for (const [n, o] of [['inline', {}], ['ui1', { fs: { pin: { left: 0, top: 0, width: 1280, height: 860 }, hidden: false, center: false } }], ['ui2', { fs: { pin: { left: 0, top: 0, width: 1280, height: 860 }, hidden: false, center: true } }]]) {

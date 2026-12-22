@@ -82,7 +82,8 @@ const R = []; const ck = (n, c, x = '') => R.push([c, n, x]);
   const makeLoop = (els, hits) => {
     const f = new Function('session', 'schema', 'hitDoc', 'panelVisible',
       'decodeHitClass', 'onActionButton', 'onChoiceClick', 'onSuggestionClick', 'console',
-      'let hitLastClick = null;\n' + body + '\nreturn onDocClick;');
+      // VN 전체화면이 꺼진 때 — 화면 전체에서 찾는다 (v1.29.0, 켠 때는 test-vn ⑦)
+      'let hitLastClick = null; const vnHitRoot = async () => hitDoc, vnOnHit = async () => {}, vnRevealFs = async () => {};\n' + body + '\nreturn onDocClick;');
     return f({ current: { meta: {} } }, { vars: [] },
       { querySelectorAll: async () => els }, false, decodeHitClass,
       async (id) => hits.push(['action', id]),

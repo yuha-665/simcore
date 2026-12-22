@@ -1604,7 +1604,15 @@ function parseSetupResponse(text) {
 // 반환: { state, changeLog, firedEvents }
 
 /** 보조 모델 델타만 적용 (캡·검증) — outputPhase 내부와 지연 소급 적용에서 공용 */
-function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false } = {}) {
+/** 장소가 정말 바뀌었을 때만 { anchor: 인용 } (VN 무대 v1.29.0) */
+function vnMoveOf(schema, before, after, moveAt) {
+  const pv = vnMod.placeVarOf(schema);
+  if (!pv || !moveAt) return null;
+  const at = (s) => String(makeLookup(schema, s.vars)(pv) ?? '');
+  return at(before) !== at(after) ? { anchor: moveAt } : null;
+}
+
+function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false, moveAt = null } = {}) {
   const state = reconcileState(schema, clone(prevState));
   const changeLog = [];
   const openIds = Array.isArray(prevState?.meta?.auxOpen) ? new Set(prevState.meta.auxOpen) : null; // 프롬프트가 연 집합 (v1.14.6)
@@ -1623,6 +1631,7 @@ function applyChangesToState(schema, prevState, changes, reasons, seenText = nul
     const det = sanitizeDetected(schema, detected);
     if (det.length) state.meta.wordUnlock = { ...(state.meta.wordUnlock || {}), ...Object.fromEntries(det.map((id) => [id, true])) };
   }
+  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, prevState, state, moveAt) ?? state.meta.vnMove ?? null;
   // 지연·브리지 소급 경로 — outputPhase가 이미 자기 몫을 쓴 뒤라 이어 붙인다
   recordChangeMemo(schema, state, changeLog, true);
   return { state, changeLog, rejected };
@@ -2098,11 +2107,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   sheetMod.resolveDue(schema, state, { moment: sheetMoment === true });
 
   // 8.98 VN 무대 (v1.29.0) — 이번 응답에서 장소가 바뀐 자리. 켠 봇만 자리를 만들고, 매 턴 새로 쓴다(지난 인용이 남지 않게)
-  if (vnMod.vnConfig(schema)) {
-    const pv = vnMod.placeVarOf(schema);
-    const placeOf = (s) => (pv ? String(makeLookup(schema, s.vars)(pv) ?? '') : '');
-    state.meta.vnMove = moveAt && placeOf(state) !== placeOf(sendState) ? { anchor: moveAt } : null;
-  }
+  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, sendState, state, moveAt);
 
   // 9. 턴 카운터
   state.meta.turn += 1;

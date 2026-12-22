@@ -5085,6 +5085,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"'{}]/g, (c) => `&#${c.charCodeA
 const assetUrl = (name) => `{{raw::${String(name).replace(/[{}()<>"'\\|\r\n]/g, '').trim()}}}`;   // 리수가 display 뒤에 주소로 바꾼다
 const hueOf = (s) => { let h = 0; for (const ch of String(s ?? '')) h = (h * 31 + ch.codePointAt(0)) >>> 0; return h % 360; };
 
+/** 전체화면 고정 — 훅 출력과 어댑터가 같은 글자를 쓴다. z-index는 리수 메뉴 · 권한창(50~)보다 아래 */
+const vnPinStyle = (p) => `position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0`;
+
 function layerHtml(layer, i) {
   const h = hueOf(layer.place);
   const bg = layer.bg ? `url(${assetUrl(layer.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;
@@ -5109,8 +5112,7 @@ function renderVnMessage(content, ctx) {
   const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
     fs && 'sim-vn-full', fs?.hidden && 'sim-vn-hidebox', fs?.center && 'sim-vn-center'].filter(Boolean).join(' ');
-  const p = fs?.pin;
-  const pin = p ? ` style="position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0"` : '';
+  const pin = fs?.pin ? ` style="${vnPinStyle(fs.pin)}"` : '';
   const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
   const html = [
     `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage">${layers.slice(0, VN_MAX_CUTS).map(layerHtml).join('')}`
@@ -5130,7 +5132,7 @@ module.exports = {
   VN_DEFAULTS, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   vnConfig, placeVarOf, validateVn, bgWords, bgCandidates, pickBg,
   tagPatterns, routeTag, extractCuts, seedOf, vnPick, stageLayers,
-  vnCss, renderVnMessage,
+  vnCss, vnPinStyle, renderVnMessage,
 };
 
 });
@@ -13774,7 +13776,15 @@ function parseSetupResponse(text) {
 // 반환: { state, changeLog, firedEvents }
 
 /** 보조 모델 델타만 적용 (캡·검증) — outputPhase 내부와 지연 소급 적용에서 공용 */
-function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false } = {}) {
+/** 장소가 정말 바뀌었을 때만 { anchor: 인용 } (VN 무대 v1.29.0) */
+function vnMoveOf(schema, before, after, moveAt) {
+  const pv = vnMod.placeVarOf(schema);
+  if (!pv || !moveAt) return null;
+  const at = (s) => String(makeLookup(schema, s.vars)(pv) ?? '');
+  return at(before) !== at(after) ? { anchor: moveAt } : null;
+}
+
+function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false, moveAt = null } = {}) {
   const state = reconcileState(schema, clone(prevState));
   const changeLog = [];
   const openIds = Array.isArray(prevState?.meta?.auxOpen) ? new Set(prevState.meta.auxOpen) : null; // 프롬프트가 연 집합 (v1.14.6)
@@ -13793,6 +13803,7 @@ function applyChangesToState(schema, prevState, changes, reasons, seenText = nul
     const det = sanitizeDetected(schema, detected);
     if (det.length) state.meta.wordUnlock = { ...(state.meta.wordUnlock || {}), ...Object.fromEntries(det.map((id) => [id, true])) };
   }
+  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, prevState, state, moveAt) ?? state.meta.vnMove ?? null;
   // 지연·브리지 소급 경로 — outputPhase가 이미 자기 몫을 쓴 뒤라 이어 붙인다
   recordChangeMemo(schema, state, changeLog, true);
   return { state, changeLog, rejected };
@@ -14268,11 +14279,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   sheetMod.resolveDue(schema, state, { moment: sheetMoment === true });
 
   // 8.98 VN 무대 (v1.29.0) — 이번 응답에서 장소가 바뀐 자리. 켠 봇만 자리를 만들고, 매 턴 새로 쓴다(지난 인용이 남지 않게)
-  if (vnMod.vnConfig(schema)) {
-    const pv = vnMod.placeVarOf(schema);
-    const placeOf = (s) => (pv ? String(makeLookup(schema, s.vars)(pv) ?? '') : '');
-    state.meta.vnMove = moveAt && placeOf(state) !== placeOf(sendState) ? { anchor: moveAt } : null;
-  }
+  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, sendState, state, moveAt);
 
   // 9. 턴 카운터
   state.meta.turn += 1;
@@ -15650,6 +15657,8 @@ function decodeHitClass(className) {
   if (m) return { kind: 'choice', idx: Number(m[1]) };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitsug-(\d+)/); // 다음 행동 제안 칩 (v0.43, 조작줄 전용)
   if (m) return { kind: 'suggest', idx: Number(m[1]) };
+  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitvn-(fs|hide|swap|btn)(?:-(\d+))?(?=\s|$)/); // VN 무대의 단추 (v1.29.0)
+  if (m) return m[1] === 'btn' ? { kind: 'vn', op: 'btn', idx: Number(m[2]) } : { kind: 'vn', op: m[1] };
   return null;
 }
 
@@ -45172,6 +45181,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
   const questMod = SimCore.require('quest');       // 의뢰판 (v1.7.9)
   const mapMod = SimCore.require('map');           // 지도 (v1.23.0)
+  const vnMod = SimCore.require('vn');             // 🎬 VN 무대 (v1.29.0)
   const scheduleMod = SimCore.require('schedule'); // 📅 주간 일정 (v1.28.0) — 게임 패널 8호
   const profileMod = SimCore.require('profile');   // 🔀 프로필 (v1.24.0) — 한 봇에 판 여러 벌, 채팅마다 하나
   const bundleMod = SimCore.require('bundle');     // 🧩 번들 조각 · 업데이트 병합 (v1.25.0)
@@ -46563,6 +46573,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 기다려 준다. 전엔 "훅이 동기"라 믿고 지금 값으로 임시로 그렸는데, 리수가 다시 그릴 때까지 그 값이 남았다).
   // 스냅샷이 아예 없으면(keepN 밖 옛 메시지) 현재 상태 폴백.
   let histStates = new Map();       // outIndex(Number) → 그 시점 상태 (조작 유령 제거본)
+  // VN 무대 (v1.29.0) — 구현은 'VN 표시' · 'VN 전체화면' 절. 최초 로드가 vnFsOff를 부르므로 선언은 여기 (TDZ)
+  let vnFs = null;                  // 전체화면이 켜져 있으면 { n, pin, comp, hidden, center, … }
+  let vnCache = null;               // 채팅별 기억 — vnMem()
   const histPending = new Map();    // outIndex → 적재 약속 (v1.27.1 — display 훅이 기다릴 수 있게. 끝나도 남겨 둬 없는 스냅샷을 렌더마다 다시 묻지 않는다)
   const HIST_CAP = 80;              // SnapshotStore keepN(60)보다 넉넉히
   function histPut(idx, st) {
@@ -46725,7 +46738,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 어느 경로로 빠져나가든(캐릭터 없음/스키마 없음/검증 실패 포함) 조작줄·유틸 버튼을 현재 상태에 맞춘다
   async function loadForCurrentChar() {
     if (loadingPromise) { await loadingPromise; return; } // 겹친 호출은 진행 중인 로드를 기다린다 (v1.14.10)
-    loadingPromise = (async () => { try { await loadForCurrentCharInner(); } finally { loadingPromise = null; } })();
+    const was = session;
+    loadingPromise = (async () => {
+      try { await loadForCurrentCharInner(); }
+      finally { loadingPromise = null; if (session !== was) await vnFsOff(); }   // 채팅 · 캐릭터가 바뀌었다 — 전송마다 부르는 로드에선 안 걷는다
+    })();
     try { await loadingPromise; }
     finally {
       try { await syncControls(); }
@@ -46885,13 +46902,14 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     sess.store.save = async (phase, index, state) => {
       await origStoreSave(phase, index, state);
       if (phase === 'out') histPut(index, state);
+      else vnForgetStart(index);
     };
     // 유령 시간선 정리(v1.7.3)가 저장소에서 옛 미래를 지우면 램 캐시도 같이 비운다 — 안 비우면
     // display 훅이 지워진 out:N을 캐시에서 꺼내 옛 상태창을 그대로 그린다
     const origPruneFrom = sess.store.pruneFrom.bind(sess.store);
     sess.store.pruneFrom = async (index) => {
       const n = await origPruneFrom(index);
-      for (const k of [...histStates.keys()]) if (k >= index) histStates.delete(k);
+      for (const k of [...histStates.keys()]) if (k >= index) { histStates.delete(k); vnForgetStart(k); }
       return n;
     };
 
@@ -48359,7 +48377,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
             if (!parsed) { console.log('[simcore] 지연 응답 JSON 파싱 실패:', text.slice(0, 150)); return; }
             if (parsed.truncated) console.log('[simcore] 지연 응답 잘림 — 완성된 항목만 반영');
             const amended = engine.applyChangesToState(schema, session.current, parsed.changes, parsed.reasons, seenText, parsed.suggest, parsed.conflicts, parsed.detected,
-              { clock: parsed.clock, dayPassed: parsed.dayPassed }); // 지연 경로도 시각 보고 프롬프트로 물었다 — 안 넘기면 시간이 멈춘다 (v1.19.0)
+              { clock: parsed.clock, dayPassed: parsed.dayPassed, moveAt: parsed.moveAt }); // 지연 경로도 시각 보고 프롬프트로 물었다 — 안 넘기면 시간이 멈춘다 (v1.19.0)
             session.current = amended.state;
             // 보드 델타 (v0.95) — 지연 경로에서도 적용. 표류 rng는 비시드(소급이라 리롤 정합 무관)
             if (parsed.board && boardMod.boardConfig(schema)) {
@@ -48470,6 +48488,262 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       return { content: (imgTag ? imgTag + '\n\n' : '') + content };
   }
 
+  // ── VN 표시 ── (v1.29.0) 설계 docs/design-VN-무대.md §9 — 재료를 모아 vn.renderVnMessage에 넘긴다. 화면 전용: 상태 · 저장된 글은 안 바꾼다.
+  // 이 구간과 아래 'VN 전체화면' 구간은 test-vn이 떼어 돌린다 — 새 바깥 이름을 부르면 그쪽 목록에도 넣을 것 (금지 #8)
+  const VN_KEEP = 80;            // 메시지별로 기억하는 것의 상한 (histStates와 같은 크기)
+  const VN_ASSETS_TTL_MS = 10000;
+  /** 채팅별 기억 — 상태 캐시(histStates)가 새로 서면 같이 새로 선다 (채팅 전환 · 초기화) */
+  function vnMem() {
+    if (!vnCache || vnCache.key !== histStates) vnCache = { key: histStates, start: new Map(), chars: new Map(), btns: new Map(), assets: null, assetsAt: 0 };
+    return vnCache;
+  }
+  function vnKeep(map, k, v) {
+    map.set(k, v);
+    if (map.size > VN_KEEP) map.delete(Math.min(...map.keys()));
+  }
+  /** 전송 · 되감기로 시작 상태가 새로 저장되면 옛 것을 버린다 (리롤이 같은 번호를 다시 쓴다) */
+  function vnForgetStart(index) { if (vnCache) vnCache.start.delete(Number(index)); }
+
+  /** 메시지 N의 시작 상태 = 전송 스냅샷 send:N-1 → pre:N-1 → 없음(null). 저장소는 번호마다 한 번만 읽는다 */
+  function vnStartState(n) {
+    const mem = vnMem(), at = n - 1;
+    if (!mem.start.has(at)) {
+      const store = session.store;
+      vnKeep(mem.start, at, (async () => {
+        try {
+          const st = (await store.load('send', at)) ?? (await store.load('pre', at));
+          return st ? engine.reconcileState(schemaForState(st), st) : null;
+        } catch (e) { console.log('[simcore] VN 시작 상태 읽기 실패:', at, e.message); return null; }
+      })());
+    }
+    return mem.start.get(at);
+  }
+
+  /** 에셋 이름 — 실존 대조 Set과 번호 무리. 스트리밍 조각마다 카드를 다시 읽지 않게 잠깐 들고, 오래되면 뒤에서 새로 읽는다 */
+  function vnAssetIndex() {
+    const mem = vnMem();
+    const read = async () => {
+      try {
+        const { sources } = await getAssetSources(false);
+        const names = [...sources.flatMap((s) => s.names), ...modulePackState.moduleAssetNames];
+        return { set: assetsMod.assetNameSet(names), picks: new Map(assetsMod.variantGroups(names).filter((g) => !g.shadowed).map((g) => [g.base, g.picks])) };
+      } catch (e) { console.log('[simcore] VN 에셋 이름 읽기 실패:', e.message); return { set: null, picks: new Map() }; }
+    };
+    if (!mem.assets) { mem.assets = read(); mem.assetsAt = Date.now(); }
+    else if (Date.now() - mem.assetsAt > VN_ASSETS_TTL_MS) {
+      mem.assetsAt = Date.now();
+      read().then((v) => { mem.assets = Promise.resolve(v); });
+    }
+    return mem.assets;
+  }
+
+  /** 상태 하나에서 배경 재료 — 장소 이름과 낱말 셋 */
+  function vnScene(sch, cfg, st) {
+    const lookup = engine.makeLookup(sch, st.vars);
+    const read = (id) => { try { return id ? lookup(id) : null; } catch { return null; } };
+    let place = String(read(vnMod.placeVarOf(sch)) ?? '').trim();
+    if (mapMod.mapConfig(sch)) place = mapMod.mapView(sch, st, engine.makeLookup)?.here?.name ?? place;   // 지도가 별칭 · "품은 이름"까지 풀어 준다
+    return { place, words: vnMod.bgWords(cfg, { placeName: place, lookup, weatherValue: read(cfg.bg.weatherVar) }) };
+  }
+
+  /** 마커가 붙은 글 하나 → VN 틀 HTML. VN 봇이 아니거나 못 그리면 null — 훅이 지금까지의 길로 그린다 */
+  async function vnRender(content, renderFor) {
+    const base = vnMod.vnConfig(schema);
+    if (!base || !session) return null;
+    const marks = [...content.matchAll(MARKER_RE)];
+    if (!marks.length) return null;
+    try {
+      const idxStr = marks[marks.length - 1][1], n = Number(idxStr);
+      const mem = vnMem();
+      const [start, assets] = await Promise.all([vnStartState(n), vnAssetIndex()]);
+      if (!session || mem.key !== histStates) return null;   // 기다리는 사이 채팅이 바뀌었다
+      // '지난 메시지' 판정은 renderFor와 같다 — 앵커보다 작은 번호만
+      const last = lastOutIndex >= 0 ? lastOutIndex : (histStates.size ? Math.max(...histStates.keys()) : -1);
+      const snap = last >= 0 && n < last ? histStates.get(n) ?? null : session.current;
+      const st = snap || session.current;
+      const sch = snap && snap !== session.current ? schemaForState(snap) : schema;
+      const cfg = { ...base, bg: (vnMod.vnConfig(sch) || base).bg };   // 칸 값은 지금 판 — 메시지마다 다르면 CSS가 서로 덮는다
+      const end = vnScene(sch, cfg, st);
+      const from = start && snap ? vnScene(schemaForState(start), cfg, start) : null;
+      const lookup = engine.makeLookup(sch, st.vars);
+      const packs = sch.assets?.packs || [], open = assetsMod.openPacks(sch, lookup);
+      let prev = -1;
+      for (const k of mem.chars.keys()) if (k < n && k > prev) prev = k;
+      const buttons = cfg.buttonsPct ? utilButtonSpecs() : [];
+      let clickable = false;
+      try { clickable = hitState === 'on'; } catch { /* 부팅 중 — 클릭 조작이 아직 안 섰다 */ }
+      const r = vnMod.renderVnMessage(stripMarkers(content), {
+        cfg, n, assetSet: assets.set, picks: assets.picks,
+        packs: [...open, ...packs.filter((p) => !open.includes(p))],   // 닫힌 팩도 뒤에 — 이미 쓴 태그는 조건이 닫힌 뒤에도 그림이다
+        startWords: from && from.words, startPlace: from && from.place, endWords: end.words, endPlace: end.place,
+        moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
+        prevChars: prev >= 0 ? mem.chars.get(prev) : [],
+        statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
+        fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center } : null,
+      });
+      if (r.lastChars.length) vnKeep(mem.chars, n, r.lastChars); else mem.chars.delete(n);
+      vnKeep(mem.btns, n, buttons);
+      return r.html;
+    } catch (e) { console.log('[simcore] VN 표시 오류 — 지금까지의 모양으로 그린다:', e.message); return null; }
+  }
+  // ── VN 표시 끝 ──
+
+  // ── VN 전체화면 ── (v1.29.0, 확장층 — docs/design-권한-단계.md) 마지막 VN 메시지의 틀을 채팅 칸에 고정한다.
+  // 플레이어가 [⛶]를 누르는 것이 곧 허가다: 누르기 전엔 메인 화면에 아무것도 안 쓰고, [▭] · 채팅 전환 · 언로드 · 제거에서 전부 걷는다.
+  // 리수바드는 fixed를 화면이 아니라 어느 조상(main[data-chat-pane], contain:layout)에 가둔다 — 놓인 자리를 재서 어긋난 만큼 메운다.
+  const VN_FULL = ['sim-vn-full', 'sim-vn-hidebox', 'sim-vn-center'];
+  let vnSyncing = null;
+  async function vnList(root, sel) {
+    const els = await root.querySelectorAll(sel);
+    const n = typeof els.length === 'function' ? await els.length() : els.length;
+    return Promise.all(Array.from({ length: n }, (_, i) => (typeof els.at === 'function' ? els.at(i) : els[i])));
+  }
+  /** 화면의 VN 틀들 — [{ el, n }] */
+  async function vnFrames() {
+    const els = (await vnList(hitDoc, '[class*="sim-vn-frame"]')).filter(Boolean);
+    const cls = await Promise.all(els.map((el) => safeCall(el, 'getClassName', 'className')));
+    return els.map((el, i) => ({ el, n: Number(/sim-vn-n-(\d+)/.exec(String(cls[i] ?? ''))?.[1] ?? -1) }));
+  }
+  // 클래스는 리수가 붙이는 x-risu- 꼴과 맨 꼴을 같이 — 어느 쪽 CSS가 살아 있든 맞게
+  async function vnSetClass(el, c, on) {
+    for (const k of [`x-risu-${c}`, c]) await (on ? el.addClass(k) : el.removeClass(k));
+  }
+
+  /** 고정할 칸 — 채팅 상자에서 입력창 칸과 그 위 플러그인 패널(조작줄)을 뺀 곳 */
+  async function vnMeasure(chatEl) {
+    const c = chatEl && await chatEl.getBoundingClientRect();
+    if (!c || !(c.width > 0 && c.height > 0)) return null;
+    let bottom = c.bottom, strip = false;
+    let box = await chatEl.querySelector('.text-input-area');
+    for (let i = 0; box && i < 12; i++) {   // 입력창 칸 = 입력창을 품은, 채팅 상자 바로 아래 자식
+      const up = await box.getParent();
+      if (!up || /(?:^|\s)default-chat-screen(?:\s|$)/.test(String(await safeCall(up, 'getClassName', 'className') ?? ''))) { if (!up) box = null; break; }
+      box = up;
+    }
+    const lower = (r) => r && r.height > 0 && r.top > c.top + 80 && r.top < bottom;   // 채팅이 밀려 화면 밖에 있는 패널은 무시
+    const ir = box && await box.getBoundingClientRect();
+    if (lower(ir)) bottom = ir.top;
+    for (const p of await vnList(chatEl, '[data-plugin-chat-panel]')) {
+      const r = p && await p.getBoundingClientRect();
+      if (lower(r)) { bottom = r.top; strip = true; }
+    }
+    return { left: c.left, top: c.top, width: c.width, height: Math.max(120, bottom - c.top), strip };
+  }
+
+  /** 한 번 맞추기 — 가장 큰 번호의 틀을 칸에 고정하고 나머지는 숨긴다. 200ms마다 돈다(창 크기 · 새 메시지 · 다시 그리기) */
+  function vnSync() {
+    if (!vnFs || !hitDoc) return Promise.resolve();
+    if (vnSyncing) return vnSyncing;
+    const me = vnFs;
+    const gone = () => vnFs !== me;   // 도는 사이 걷었다 — 아무것도 더 쓰지 않는다
+    vnSyncing = (async () => {
+      try {
+        const [t, frames] = await Promise.all([vnMeasure(await hitDoc.querySelector('.default-chat-screen')), vnFrames()]);
+        if (gone() || !t || !frames.length) return;
+        const top = frames.reduce((a, b) => (b.n > a.n ? b : a));
+        const rects = await Promise.all(frames.map((f) => f.el.getBoundingClientRect()));
+        const place = () => { me.pin = { left: t.left - me.comp.x, top: t.top - me.comp.y, width: t.width, height: t.height }; return top.el.setStyleAttribute(vnMod.vnPinStyle(me.pin)); };
+        const off = (r) => Math.max(Math.abs(r.left - t.left), Math.abs(r.top - t.top), Math.abs(r.width - t.width), Math.abs(r.height - t.height)) > 1;
+        me.strip = t.strip;
+        for (let i = 0; i < frames.length; i++) {
+          if (gone()) return;
+          if (frames[i] !== top) { if (rects[i].height > 0) await frames[i].el.setStyleAttribute('display:none'); continue; }
+          me.n = top.n;
+          if (!off(rects[i])) continue;
+          await place();
+          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden], ['sim-vn-center', me.center]]) await vnSetClass(top.el, c, on);
+          me.pins++;
+          if (gone()) return;
+          const r = await top.el.getBoundingClientRect();
+          if (Math.abs(r.left - t.left) > 1 || Math.abs(r.top - t.top) > 1) {
+            me.comp = { x: me.comp.x + r.left - t.left, y: me.comp.y + r.top - t.top };
+            if (!gone()) await place();
+          }
+        }
+      } catch (e) { console.log('[simcore] VN 전체화면 맞추기 실패:', e.message); }
+    })().finally(() => { vnSyncing = null; });
+    return vnSyncing;
+  }
+
+  const vnLayoutKey = () => `sim:vn-layout:${currentChaId}`;
+  async function vnFsOn() {
+    const cfg = vnMod.vnConfig(schema);
+    if (vnFs || !hitDoc || !cfg) return;
+    const me = vnFs = { n: -1, pin: null, comp: { x: 0, y: 0 }, hidden: false, center: cfg.layout === 'center', pins: 0, strip: false, timer: null };
+    try {
+      const saved = await Risuai.pluginStorage.getItem(vnLayoutKey());
+      if (saved === 'center' || saved === 'right') me.center = saved === 'center';
+    } catch { /* 못 읽으면 봇 기본 배치 */ }
+    if (vnFs !== me) return;
+    me.timer = setInterval(vnSync, 200);
+    await vnSync();
+  }
+  /** 전부 걷는다 — 고정 · 숨김 · 클래스 · 순찰. 켜져 있지 않으면 아무 일도 안 한다 */
+  async function vnFsOff() {
+    if (!vnFs) return;
+    clearInterval(vnFs.timer);
+    vnFs = null;
+    try {
+      if (vnSyncing) await vnSyncing;
+      if (vnFs || !hitDoc) return;   // 기다리는 사이 다시 켰다
+      await Promise.all((await vnFrames()).map(async ({ el }) => {
+        await el.setStyleAttribute('');
+        for (const c of VN_FULL) await vnSetClass(el, c, false);
+      }));
+    } catch (e) { console.log('[simcore] VN 전체화면 걷기 실패:', e.message); }
+  }
+
+  /** VN 단추가 눌렸다 — 클릭 조작(onDocClick)이 부른다 */
+  async function vnOnHit(hit) {
+    if (hit.op === 'fs') { await (vnFs ? vnFsOff() : vnFsOn()); return; }
+    if (!vnFs) return;   // 나머지 단추는 전체화면에만 있다
+    if (hit.op === 'btn') {
+      const sp = vnMem().btns.get(vnFs.n)?.[hit.idx];   // 그 틀을 그릴 때의 목록 — 그사이 상점 문이 닫혀도 번호가 안 밀린다
+      if (sp) await openGamePanel(sp.kind, sp.tab);
+      return;
+    }
+    const swap = hit.op === 'swap';
+    if (swap) vnFs.center = !vnFs.center; else vnFs.hidden = !vnFs.hidden;
+    const on = swap ? vnFs.center : vnFs.hidden, n = vnFs.n;
+    for (const f of await vnFrames()) if (f.n === n) await vnSetClass(f.el, swap ? 'sim-vn-center' : 'sim-vn-hidebox', on);
+    if (swap) { try { await Risuai.pluginStorage.setItem(vnLayoutKey(), on ? 'center' : 'right'); } catch { /* 기억만 못 한다 */ } }
+  }
+
+  /**
+   * 클릭 자리에서 단추를 찾을 상자 — 전체화면이면 눌린 칸 하나만. 덮인 메시지의 단추나, 스크롤 상자 밖으로 밀려 안 보이는 상태창 단추도
+   * 좌표로는 그 자리에 있어서, 화면 전체에서 찾으면 대사창을 눌렀을 때 엉뚱한 액션이 켜진다. null = 누를 것이 없는 칸(대사창)
+   */
+  async function vnHitRoot(x, y) {
+    if (!vnFs) return hitDoc;
+    const inside = async (el) => { const r = el && await el.getBoundingClientRect(); return !!r && r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+    const f = (await vnFrames()).find((q) => q.n === vnFs?.n);
+    if (!f || !(await inside(f.el))) return hitDoc;
+    for (const c of ['sim-status', 'sim-vn-btns']) {
+      const el = await f.el.querySelector(`[class*="${c}"]`);
+      if (await inside(el)) return el;
+    }
+    if (await inside(await f.el.querySelector('[class*="sim-vn-box"]'))) return null;
+    return f.el.querySelector('[class*="sim-vn-stage"]');
+  }
+
+  /** 클릭 조작이 늦게 켜졌을 때 — 이미 그려진 틀에도 [⛶]를 보인다 (다음 렌더부터는 훅이 싣는다) */
+  async function vnRevealFs() {
+    if (!vnMod.vnConfig(schema) || !hitDoc) return;
+    try { for (const f of await vnFrames()) await vnSetClass(f.el, 'sim-vn-fsok', true); }
+    catch (e) { console.log('[simcore] VN 전체화면 단추 보이기 실패:', e.message); }
+  }
+
+  function vnStateText() {
+    if (!vnMod.vnConfig(schema)) return '';
+    let css = '모름';
+    try { css = CSS.supports('animation-timeline: --x') ? '됨' : '안 됨'; } catch { /* 플러그인 쪽에 CSS가 없다 */ }
+    const full = hitState !== 'on' ? '권한 없음 → [⛶] 숨김'
+      : !vnFs ? '꺼짐'
+        : `켜짐(${vnFs.n}번 메시지 · 다시 고정 ${vnFs.pins} · 갇힘 보정 ${Math.round(vnFs.comp.x)},${Math.round(vnFs.comp.y)}${vnFs.strip ? ' · 조작줄 비킴' : ''})`;
+    return `VN 무대 · CSS 전환 ${css} · 전체화면 ${full}`;
+  }
+  // ── VN 전체화면 끝 ──
+
   // ── ④ 표시: 마커 → 상태창 HTML ────────────────────────────
   await Risuai.addRisuScriptHandler('display', async (content) => {
     // 채팅을 막 옮긴 화면이면 그 채팅부터 읽는다 (v1.27.1 — syncToView). 마커가 있는 글만 — 메시지마다 위치를 묻지 않게
@@ -48542,6 +48816,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         return '';
       }
     };
+    // 🎬 VN 무대 (v1.29.0, 옵트인) — 켠 봇만. null이면 아래 지금까지의 길
+    const vnHtml = await vnRender(content, renderFor);
+    if (vnHtml != null) return vnHtml;
     // 위치 (v1.0.2) — statusUI.position: 'top'이면 상태창을 본문 **앞**에 그린다.
     // 저장되는 마커는 항상 끝 고정 (스트리밍 부분 반환·마커 유실 복구·beforeRequest 제거가
     // 전부 "끝에 있다"를 전제) — 옮기는 건 렌더 시점의 이 분기뿐이다.
@@ -48618,7 +48895,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (gameVisible) { try { renderGamePanel(); } catch (e) { console.log('[simcore] 게임 패널 갱신 실패:', e.message); } }
   }
 
-  async function syncUtilButtons() {
+  /** 지금 봇에 달 게임 패널 단추 — 우상단 단추와 VN 단추 칸(v1.29.0)이 같은 목록 · 같은 문을 쓴다 */
+  function utilButtonSpecs() {
     // 유틸 버튼은 스키마에 그 패널이 정의돼 있을 때만 단다 — 배포받은 유저에게
     // 빈 패널 버튼이 보이면 안 된다. 사양이 안 바뀌면 재등록도 안 한다.
     const specs = [];
@@ -48655,6 +48933,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       const mg = msgrMod.msgrConfig(schema);
       if (mg) specs.push({ key: 'msgr', kind: 'msgr', tab: null, label: mg.label, icon: mg.icon });
     }
+    return specs;
+  }
+
+  async function syncUtilButtons() {
+    const specs = utilButtonSpecs();
     const sig = JSON.stringify(specs);
     if (sig === utilBtnSig) return;
     utilBtnSig = sig;
@@ -50639,6 +50922,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       await hitDoc.addEventListener('click', (ev) => { onDocClick(ev); }, true);
       hitState = 'on';
       console.log('[simcore] 클릭 조작 켜짐 — 상태창 범례·선택지·제안 칩을 직접 누를 수 있다');
+      vnRevealFs().catch(() => {});
     } catch (e) { hitDoc = null; hitState = 'error'; console.log('[simcore] 클릭 리스너 등록 실패:', e.message); }
   }
 
@@ -50742,7 +51026,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     try {
       if (!session || !schema || !hitDoc || panelVisible) return; // 우리 전체화면 패널이 덮는 동안은 무시
       if ((ev.button ?? 0) !== 0) return;
-      const els = await hitDoc.querySelectorAll('[class*="sim-hit"]');
+      const root = await vnHitRoot(ev.clientX, ev.clientY);   // VN 전체화면이면 눌린 칸 하나만 (v1.29.0)
+      if (!root) return;
+      const els = await root.querySelectorAll('[class*="sim-hit"]');
       const n = typeof els.length === 'function' ? await els.length() : els.length;
       // 진단 보강: 후보가 0일 때 "상태창/조작줄이 화면에 있기나 한가"까지 같이 남긴다 —
       // 빈 채팅에서 눌러 보고 "안 된다"로 읽는 사고를 진단 줄이 스스로 걸러 준다
@@ -50771,6 +51057,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         if (hit.kind === 'action') await onActionButton(hit.id);
         else if (hit.kind === 'choice') await onChoiceClick(hit.idx);
         else if (hit.kind === 'suggest') await onSuggestionClick(hit.idx);
+        else if (hit.kind === 'vn') await vnOnHit(hit);
         return; // 첫 명중 하나만
       }
     } catch (e) { console.log('[simcore] 클릭 처리 오류:', e.message); }
@@ -51686,6 +51973,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
               <details class="sc-connection-details">
                 <summary>상세 진단</summary>
                 <div id="sc-hitstate" class="sc-connection-state">-</div>
+                <div id="sc-vnstate" class="sc-connection-state" hidden></div>
               </details>
             </section>
             <section class="sc-card">
@@ -52144,6 +52432,7 @@ count(목록)  has(목록, "항목")</pre>
       // 🔀 프로필(⚙simcore:이름)은 남긴다 (v1.24.0) — 키가 절대 안 걸리는 꺼진 항목이라 무해하고, 기본 판을 다시 설치하면 그대로 이어진다
       const keptProfiles = char.globalLore.filter((l) => profileMod.profileNameOf(l) != null).length;
       await Risuai.setCharacter(char);
+      await vnFsOff();
       charKey = null; session = null; schema = null;
       await loadForCurrentChar();
       renderPanel();
@@ -53516,6 +53805,8 @@ count(목록)  has(목록, "항목")</pre>
     const hitStateEl = document.getElementById('sc-hitstate');
     const hitBadgeEl = document.getElementById('sc-hit-badge');
     const auxBadgeEl = document.getElementById('sc-aux-badge');
+    const vnStateEl = document.getElementById('sc-vnstate');   // VN 켠 봇만 (v1.29.0)
+    if (vnStateEl) { const t = vnStateText(); vnStateEl.textContent = t; vnStateEl.hidden = !t; }
     if (hitStateEl) {
       const label = { idle: '아직 시도 안 함', pending: '패널이 닫히면 켜기를 시도', on: '✓ 켜짐',
         denied: '꺼짐 — mainDom 권한 없음 (거부했었다면 리수 설정 → 플러그인 → simcore 방패 아이콘으로 초기화)',
@@ -53932,6 +54223,7 @@ count(목록)  has(목록, "항목")</pre>
   }
 
   await Risuai.onUnload(() => {
+    vnFsOff();   // 고정 · 숨김을 걷는다 (v1.29.0)
     clearInterval(switchTimer);
     if (luaPollTimer) clearInterval(luaPollTimer);
     if (outSettle) { clearTimeout(outSettle.timer); outSettle = null; }

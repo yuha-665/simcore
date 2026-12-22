@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.35.1
-//@display-name SimCore (시뮬 엔진) v1.35.1 💬 한 묶음씩 읽기
+//@version 1.36.0
+//@display-name SimCore (시뮬 엔진) v1.36.0 💡 전광판 태블릿
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,12 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.36.0 ───────────────────────────────────────────────
+// 💡 전광판 태블릿 (2026-12-22, 바이오로이드 타이쿤 실기 피드백 — 시세 화면의 모양을 전 화면으로). party.led를 안 켠 봇은 그대로다.
+// - party.led: true가 이제 태블릿 전체를 덮는다: 앱 · 칸 · 시설 · 액션의 이름과 주간 일정의 숫자는 도트로, 카드는 검은 판으로, 고른 것은 켜진 램프로.
+// - 탭 템플릿용 조각(core/tablet.js): sct-bds > sct-bd(판) · sct-cols · sct-tr(표) · sct-stat(이름 + 숫자) · sct-gauge(점 눈금) · sct-c-*(색). led를 안 켜도 쓸 수 있다.
+// - 전광판 글자에 sct-led-w를 붙이면 좁은 화면에서는 보통 글자로 남는다.
 //
 // ── v1.35.1 ───────────────────────────────────────────────
 // - VN 전체화면 동안 리수 화면 모서리의 심코어 버튼(태블릿 · 상점 …)을 뗀다 (2026-12-22, 바이오로이드 타이쿤 실기 피드백). 아래 단추 칸에 같은 단추가
@@ -8071,7 +8077,7 @@
   }
 
   /** 📅 본문 — 제목 아래 전부. 패널과 태블릿 앱(v1.31.0)이 같이 쓴다 */
-  function scheduleBody(card, cfg, m) {
+  function scheduleBody(card, cfg, m, opts = {}) {
     // 사람별 배정 (v1.30.0) — 사람마다 이름·상태 한 줄, 담당 칩, 쉬는 날 칩
     const crew = engine.crewPanel(schema, session.current);
     for (const c of crew) {
@@ -8079,7 +8085,15 @@
       box.className = 'scs-crew';
       const head = document.createElement('div');
       head.className = 'scs-crew-head';
-      head.append(
+      if (opts.led) {   // 💡 전광판 (v1.36.0) — 이름과 숫자는 도트로, 숫자 이름은 그 위에 작게
+        head.append(Object.assign(document.createElement('b'), { className: 'sct-led', textContent: c.label }));
+        for (const [i, x] of [...(c.today ? [{ name: '오늘', value: c.today }] : []), ...tabletMod.statBits(c.info)].entries()) {
+          const cell = Object.assign(document.createElement('span'), { className: x.value == null ? 'scs-mark' : 'sct-stat' });
+          if (x.value == null) cell.textContent = x.name;
+          else cell.append(Object.assign(document.createElement('small'), { textContent: x.name }), Object.assign(document.createElement('span'), { className: `sct-led sct-led-s ${c.today && !i ? 'sct-c-warn' : 'sct-c-ok'}`, textContent: x.value }));
+          head.append(cell);
+        }
+      } else head.append(
         Object.assign(document.createElement('b'), { textContent: c.label }),
         Object.assign(document.createElement('span'), { className: 'scs-mark', textContent: [c.today ? `오늘 ${c.today}` : '', c.info].filter(Boolean).join(' · ') }));
       box.appendChild(head);
@@ -8096,7 +8110,7 @@
           chip.onclick = () => onCrewPick(c, kind, opt);
           chips.appendChild(chip);
         }
-        if (kind === 'rest' && c.off.length) chips.appendChild(Object.assign(document.createElement('span'), { className: 'scs-mark', textContent: c.off.join(' · ') }));
+        if (kind === 'rest' && c.off.length) chips.appendChild(Object.assign(document.createElement('span'), { className: opts.led ? 'sct-led sct-led-s sct-c-dim' : 'scs-mark', textContent: c.off.join(' · ') }));
         row.appendChild(chips);
         box.appendChild(row);
       }
@@ -8372,7 +8386,7 @@
     const cfg = mount && scheduleMod.scheduleConfig(schema);
     if (cfg) {
       const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
-      scheduleBody(mount, cfg, scheduleMod.panelModel(cfg, varsById, session.current.vars, engine.weekdayNow(schema, session.current.vars), scheduleWeekdays(), !!session.current.meta?.ff));
+      scheduleBody(mount, cfg, scheduleMod.panelModel(cfg, varsById, session.current.vars, engine.weekdayNow(schema, session.current.vars), scheduleWeekdays(), !!session.current.meta?.ff), { led: view.led });
     }
     const mapAt = box.querySelector('[data-sct-mount="map"]'), mapNow = mapAt && mapViewNow();
     if (mapNow) mapBody(mapAt, mapNow, { led: view.led });

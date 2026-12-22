@@ -1,7 +1,7 @@
 // 💡 전광판 글자 (v1.34.0) — 우리 iframe 화면(태블릿 · 지도)의 글자를 도트로 켠다. 메시지 안 상태창에는 못 쓴다(리수가 캔버스를 지운다).
 //
 // 제작자는 글자에 클래스만 붙인다: <b class="sct-led">꿀 +4</b>
-//   · sct-led-s 작게 · sct-led-l 크게 · sct-led-run 옆으로 흐르기. 색은 그 글자의 CSS color 그대로, 이모지는 제 색으로.
+//   · sct-led-s 작게 · sct-led-l 크게 · sct-led-run 옆으로 흐르기 · sct-led-w 넓은 화면에서만(폰에선 보통 글자). 색은 그 글자의 CSS color 그대로, 이모지는 제 색으로.
 // 도트 글꼴로 12px 칸에 찍어 읽고, 켜진 점마다 동그라미를 하나씩 그린다. 글꼴이나 캔버스를 못 쓰면 보통 글자로 남는다.
 
 const LED_ROWS = 14;                               // 한 줄의 점 수 (글꼴 12 + 위아래 틈)
@@ -93,14 +93,15 @@ function ledCanvas(win, text, pitch, color) {
 
 /** root 안의 .sct-led를 전부 켠다. 글꼴이 늦게 오면 온 다음에 — 그사이 화면이 바뀌었으면 그 자리는 건너뛴다 */
 async function lightLeds(root, win) {
-  const els = [...root.querySelectorAll('.sct-led')].filter((el) => el.textContent.trim());
+  const narrow = win.innerWidth <= 640;
+  const els = [...root.querySelectorAll('.sct-led')].filter((el) => el.textContent.trim() && !(narrow && el.classList.contains('sct-led-w')));
   if (!els.length || !(await loadLedFont(win))) return 0;
   let n = 0;
   for (const el of els) {
     if (!el.isConnected || el.querySelector('canvas')) continue;
     try {
       const text = el.textContent.replace(/\s+/g, ' ').trim(), run = el.classList.contains('sct-led-run');
-      const pitch = ledPitch(el.className, win.innerWidth <= 640), color = win.getComputedStyle(el).color;
+      const pitch = ledPitch(el.className, narrow), color = win.getComputedStyle(el).color;
       const one = ledCanvas(win, text, pitch, color);
       one.setAttribute('role', 'img'); one.setAttribute('aria-label', text);
       if (run) {

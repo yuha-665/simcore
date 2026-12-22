@@ -96,6 +96,19 @@ ck('안 적은 봇 — 뷰와 VN 설정에 새 칸이 안 생긴다', () => {
   });
 }
 
+// ── 전광판 태블릿 (v1.36.0) ──
+{
+  const T = tablet, v = { label: 'P', empty: '비움', home: { bar: ['x'], right: '5cr', todoLabel: '할 일', todoDone: '끝', todo: [] }, tabs: [{ id: 'a', name: '창고', icon: '📦', view: 'board',
+    slots: [{ var: 'm', label: '월', value: '콩', candidates: [{ name: '콩' }, { name: '팥', locked: true }] }, { var: 'n', label: '화', isEmpty: true, candidates: [] }],
+    items: [{ var: 'u', label: '부엌', icon: '🍳', level: 1, max: 3, cost: 5, canBuy: true }], actions: [{ id: 'go', label: '출하' }] }] };
+  const on = T.renderTabletHtml({ ...v, led: true }, { tab: 'a', slot: 'm' }), off = T.renderTabletHtml(v, { tab: 'a', slot: 'm' }), home = T.renderTabletHtml({ ...v, led: true }, {});
+  ck('전광판 — 칸 · 후보 · 시설 · 액션의 이름이 도트로', () => [['<span class="sct-led sct-led-s sct-led-w">콩</span>', '<b class="sct-led sct-led-s sct-led-w">콩</b>', '<h4 class="sct-led sct-led-s">🍳 부엌</h4>', '<h4 class="sct-led sct-led-s">출하</h4>', '<div class="sct sct-lit"'].every((x) => on.includes(x)), on]);
+  ck('전광판 — 빈 칸 · 잠긴 후보는 보통 글자, 단계는 램프 점', () => [on.includes('<span>비움</span>') && on.includes('<b>🔒 팥</b>') && on.includes('<i class="sct-lamp"></i><i></i><i></i>') && !on.includes('■'), on]);
+  ck('전광판 — 홈의 할 일 제목과 아이콘', () => [home.includes('<h3 class="sct-led sct-led-s">할 일</h3>') && home.includes('<i class="sct-led sct-led-l">📦</i>'), home]);
+  ck('전광판을 안 켠 봇은 지금까지의 모양 그대로', () => [!/sct-led|sct-lit|sct-dots/.test(off) && off.includes('<h4>🍳 부엌</h4><span class="sct-pips" title="1단계">■□□</span>') && off.includes('<b>콩</b>'), off]);
+  ck('상태 글 나누기 — 숫자로 끝나는 조각만 이름과 숫자로', () => [J(T.statBits('컨디션 60 · 불량 0% · 하루 값 −4 · 감기')) === J([{ name: '컨디션', value: '60' }, { name: '불량', value: '0%' }, { name: '하루 값', value: '−4' }, { name: '감기', value: null }]) && J(T.statBits('')) === '[]', J(T.statBits('컨디션 60 · 불량 0% · 하루 값 −4 · 감기'))]);
+}
+
 // ── 진짜 크롬 — 어댑터 조각 그대로 ──
 function findPlaywright() {
   for (const p of [process.env.SIMCORE_PLAYWRIGHT, 'playwright', __P('../../autoqa/node_modules/playwright')]) { if (!p) continue; try { return require(p); } catch { /* 다음 */ } }
@@ -146,10 +159,13 @@ async function browserPart(out) {
     const shot = async (k) => { if (out) await p.screenshot({ path: path.join(out, `${name}-${k}.png`) }); };
     const wide = [];
     const look = async (k) => { await shot(k); if (await p.evaluate(() => { const v = document.querySelector('.sct-view'), t = document.querySelector('.sct').getBoundingClientRect(); return v.scrollWidth > v.clientWidth + 1 || t.right > innerWidth + 1 || t.bottom > innerHeight + 1; })) wide.push(k); };
+    const dull = [];   // 안 켜진 도트 글자 · 판이 아닌 카드
+    const lit = async (k) => { const bad = await p.evaluate(() => { const bg = (e) => getComputedStyle(e).backgroundColor, low = innerWidth <= 640; return [...document.querySelectorAll('.sct-led')].filter((e) => e.textContent.trim() && !(low && e.classList.contains('sct-led-w'))).map((e) => '글자 ' + e.textContent).concat([...document.querySelectorAll('.sct-card,.sct-row,.sct-cell:not(.sct-no),.scs-crew,.sct-bd,.sct-todo')].filter((e) => bg(e) !== 'rgb(6, 13, 32)').map((e) => e.className + ' ' + bg(e))); }); if (bad.length) dull.push(`${k}: ${bad.slice(0, 3)}`); };
     const go = (id) => p.click(`[data-sct-go="${id}"]`), peek = () => p.evaluate(() => window.peek());
     await look('home');
     const apps = await p.$$eval('.sct-app', (l) => l.map((x) => x.getAttribute('data-sct-go')));
-    for (const id of apps) { await p.click(`.sct-app[data-sct-go="${id}"]`); await look(id); await go('home'); }
+    for (const id of apps) { await p.click(`.sct-app[data-sct-go="${id}"]`); await p.waitForTimeout(60); await look(id); await lit(id); await go('home'); }
+    ck(`크롬 ${name} — 모든 앱의 도트가 켜지고 카드가 같은 전광판 판이다`, () => [!dull.length, dull.join(' / ')]);
     ck(`크롬 ${name} — 홈과 앱 ${apps.length}개가 화면 밖으로 안 넘친다`, () => [apps.length >= 7 && !wide.length, wide.join() || apps.join(' ')]);
     // 식단: 부족한 날을 눌러 다른 요리로
     await p.click('.sct-app[data-sct-go="cook"]'); await p.click('[data-sct-slot="menu_6"]'); await look('cook-open');

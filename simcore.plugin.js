@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.35.1
-//@display-name SimCore (시뮬 엔진) v1.35.1 💬 한 묶음씩 읽기
+//@version 1.36.0
+//@display-name SimCore (시뮬 엔진) v1.36.0 💡 전광판 태블릿
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,12 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.36.0 ───────────────────────────────────────────────
+// 💡 전광판 태블릿 (2026-12-22, 바이오로이드 타이쿤 실기 피드백 — 시세 화면의 모양을 전 화면으로). party.led를 안 켠 봇은 그대로다.
+// - party.led: true가 이제 태블릿 전체를 덮는다: 앱 · 칸 · 시설 · 액션의 이름과 주간 일정의 숫자는 도트로, 카드는 검은 판으로, 고른 것은 켜진 램프로.
+// - 탭 템플릿용 조각(core/tablet.js): sct-bds > sct-bd(판) · sct-cols · sct-tr(표) · sct-stat(이름 + 숫자) · sct-gauge(점 눈금) · sct-c-*(색). led를 안 켜도 쓸 수 있다.
+// - 전광판 글자에 sct-led-w를 붙이면 좁은 화면에서는 보통 글자로 남는다.
 //
 // ── v1.35.1 ───────────────────────────────────────────────
 // - VN 전체화면 동안 리수 화면 모서리의 심코어 버튼(태블릿 · 상점 …)을 뗀다 (2026-12-22, 바이오로이드 타이쿤 실기 피드백). 아래 단추 칸에 같은 단추가
@@ -5903,7 +5909,7 @@ SimCore.define("led", function (require, module, exports) {
 // 💡 전광판 글자 (v1.34.0) — 우리 iframe 화면(태블릿 · 지도)의 글자를 도트로 켠다. 메시지 안 상태창에는 못 쓴다(리수가 캔버스를 지운다).
 //
 // 제작자는 글자에 클래스만 붙인다: <b class="sct-led">꿀 +4</b>
-//   · sct-led-s 작게 · sct-led-l 크게 · sct-led-run 옆으로 흐르기. 색은 그 글자의 CSS color 그대로, 이모지는 제 색으로.
+//   · sct-led-s 작게 · sct-led-l 크게 · sct-led-run 옆으로 흐르기 · sct-led-w 넓은 화면에서만(폰에선 보통 글자). 색은 그 글자의 CSS color 그대로, 이모지는 제 색으로.
 // 도트 글꼴로 12px 칸에 찍어 읽고, 켜진 점마다 동그라미를 하나씩 그린다. 글꼴이나 캔버스를 못 쓰면 보통 글자로 남는다.
 
 const LED_ROWS = 14;                               // 한 줄의 점 수 (글꼴 12 + 위아래 틈)
@@ -5995,14 +6001,15 @@ function ledCanvas(win, text, pitch, color) {
 
 /** root 안의 .sct-led를 전부 켠다. 글꼴이 늦게 오면 온 다음에 — 그사이 화면이 바뀌었으면 그 자리는 건너뛴다 */
 async function lightLeds(root, win) {
-  const els = [...root.querySelectorAll('.sct-led')].filter((el) => el.textContent.trim());
+  const narrow = win.innerWidth <= 640;
+  const els = [...root.querySelectorAll('.sct-led')].filter((el) => el.textContent.trim() && !(narrow && el.classList.contains('sct-led-w')));
   if (!els.length || !(await loadLedFont(win))) return 0;
   let n = 0;
   for (const el of els) {
     if (!el.isConnected || el.querySelector('canvas')) continue;
     try {
       const text = el.textContent.replace(/\s+/g, ' ').trim(), run = el.classList.contains('sct-led-run');
-      const pitch = ledPitch(el.className, win.innerWidth <= 640), color = win.getComputedStyle(el).color;
+      const pitch = ledPitch(el.className, narrow), color = win.getComputedStyle(el).color;
       const one = ledCanvas(win, text, pitch, color);
       one.setAttribute('role', 'img'); one.setAttribute('aria-label', text);
       if (run) {
@@ -6085,9 +6092,33 @@ const TABLET_CSS = `
 /* 지도 앱 (v1.32.0) — 고른 곳의 소개는 화면 아래에 붙는다. 지도가 길어 밑으로 밀리면 눌러도 안 보인다 */
 #sc-game .sct .scm{display:flex;flex-direction:column}#sc-game .sct .scm-under{display:contents}#sc-game .sct .scm-hereline{align-self:flex-start;margin-top:9px}#sc-game .sct .scm:not(.scm-route) .scm-detail{position:sticky;bottom:0;z-index:6;box-shadow:0 -6px 18px rgba(0,0,0,.35)}
 @media (prefers-reduced-motion:reduce){#sc-game .sct-app i{transition:none}}
+/* 💡 전광판 판 (v1.36.0) — 탭 템플릿이 쓰는 조각. sct-bds(묶음) > sct-bd(판) · sct-cols(나란히) · sct-tr(표 줄, --c = 칸) · sct-stat(이름 + 숫자) · sct-gauge(점 눈금) · sct-c-*(색) */
+#sc-game .sct{--sct-board:#060d20;--sct-off:#1a2850}
+#sc-game .sct-tpl>.sct-bds{display:flex;flex-direction:column;gap:14px;padding:0;border:0}#sc-game .sct-bds p{margin:0;color:var(--sct-dim);font-size:14px}#sc-game .sct-bds p:empty{display:none}
+#sc-game .sct-bd{min-width:0;padding:13px 18px;background:var(--sct-board);border:1px solid var(--sct-line);border-radius:10px;box-shadow:inset 0 0 22px rgba(80,130,255,.13)}#sc-game .sct-bd h4{margin:0 0 8px;color:var(--sct-dim);font-size:14.5px}#sc-game .sct-bd p{margin-top:6px}
+#sc-game .sct-bd.sct-belt{padding:8px 0;overflow:hidden;color:var(--sct-warn)}
+#sc-game .sct-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px}
+#sc-game .sct-tr{display:grid;grid-template-columns:var(--c,repeat(auto-fit,minmax(0,1fr)));align-items:center;gap:6px 12px;padding:7px 0;border-top:1px solid rgba(120,155,255,.16)}#sc-game .sct-tr:first-child{border-top:0}#sc-game .sct-tr.sct-th{padding:0 0 4px;color:var(--sct-dim);font-size:13px}
+#sc-game .sct-stats{display:flex;flex-wrap:wrap;gap:8px 26px}#sc-game .sct-stat small{display:block;margin-bottom:4px;color:var(--sct-dim);font-size:13px;line-height:1.4}
+#sc-game .sct-gauge{position:relative;height:13px;margin:9px 0 5px;background:radial-gradient(circle,var(--sct-off) 4px,transparent 4.6px) 0 0/13px 13px}#sc-game .sct-gauge i{position:absolute;left:0;top:0;bottom:0;max-width:100%;background:radial-gradient(circle,var(--sct-warn) 4px,transparent 5px) 0 0/13px 13px;filter:drop-shadow(0 0 3px var(--sct-warn))}#sc-game .sct-tr .sct-gauge{margin:0}
+#sc-game .sct-c-ice{color:var(--sct-accent)}#sc-game .sct-c-ok{color:var(--sct-ok)}#sc-game .sct-c-warn{color:var(--sct-warn)}#sc-game .sct-c-bad{color:var(--sct-bad)}#sc-game .sct-c-dim{color:var(--sct-dim)}
+/* party.led — 태블릿 전체를 전광판으로: 카드는 판, 고른 것은 켜진 램프. 버튼을 색으로만 가르지 않게 램프 점을 같이 켠다 */
+#sc-game .sct.sct-lit{--sct-card:var(--sct-board);--sct-chip:#0c1734;--sct-tile:var(--sct-board);--sct-bad-card:#2a0f1e}
+#sc-game .sct.sct-lit :is(.sct-todo,.sct-card,.sct-row,.sct-cell,.sct-pick,.sct-back,.scs-crew,.sct-tpl:not(:has(.sct-bds))){border:1px solid var(--sct-line);box-shadow:inset 0 0 22px rgba(80,130,255,.13)}#sc-game .sct.sct-lit .sct-tpl:not(:has(.sct-bds)):not(:empty){padding:6px 16px;border-radius:10px;background:var(--sct-board)}
+#sc-game .sct.sct-lit :is(.sct-todo h3,.sct-card h4,.sct-row h4,.sct-pick b,.scs-crew-head b){color:var(--sct-accent)}#sc-game .sct.sct-lit .sct-cell>span{color:var(--sct-warn);font-weight:700}#sc-game .sct.sct-lit .sct-cell.sct-no>span{color:var(--sct-bad)}
+#sc-game .sct.sct-lit :is(.sct-chip,.scg-chip)::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#2a3a6b;vertical-align:.08em}
+#sc-game .sct.sct-lit :is(.sct-chip.sct-on,.scg-chip.scg-on){background:#2b2413;border-color:var(--sct-warn);color:var(--sct-warn);box-shadow:0 0 12px rgba(255,217,138,.22)}#sc-game .sct.sct-lit :is(.sct-on,.scg-on)::before{background:var(--sct-warn);box-shadow:0 0 8px var(--sct-warn)}
+#sc-game .sct.sct-lit .sct-pick.sct-on{background:#2b2413;border-color:var(--sct-warn)}#sc-game .sct.sct-lit .sct-pick.sct-on b{color:var(--sct-warn)}
+#sc-game .sct.sct-lit .sct-do i{box-shadow:0 0 8px var(--c,transparent)}#sc-game .sct-dots{display:flex;gap:6px;padding:3px 0}#sc-game .sct-dots i{width:12px;height:12px;border-radius:50%;background:var(--sct-off)}#sc-game .sct-dots i.sct-lamp{background:var(--sct-warn);box-shadow:0 0 8px var(--sct-warn)}
+#sc-game .sct.sct-lit .scs-crew{padding:13px 8px 10px}#sc-game .sct.sct-lit .scs-crew-head{align-items:center;gap:6px 26px;padding-bottom:8px}#sc-game .sct.sct-lit .scs-chips{align-items:center}
+@media (max-width:640px){#sc-game .sct-bd{padding:10px 12px}#sc-game .sct-tpl>.sct-bds,#sc-game .sct-cols{gap:9px}#sc-game .sct-stats{gap:7px 18px}#sc-game .sct.sct-lit .scs-crew-head{gap:6px 16px}}
 `.trim();
 
 const HOME = 'home';
+/** 전광판이면 도트 글자의 클래스를, 아니면 빈 글을 — ' class="…"'째로 */
+const litAs = (led, size = 's', more = '') => { const c = [led && 'sct-led', led && size !== 'm' && `sct-led-${size}`, led && more].filter(Boolean).join(' '); return c ? ` class="${c}"` : ''; };
+/** '컨디션 60 · 기분 59' → [{ name: '컨디션', value: '60' }, …]. 숫자로 안 끝나는 조각은 value가 null */
+const statBits = (text) => String(text ?? '').split(' · ').map((x) => x.trim()).filter(Boolean).map((x) => { const m = /^(.*\S)\s+([-+−]?\d\S*)$/.exec(x); return m ? { name: m[1], value: m[2] } : { name: x, value: null }; });
 
 /** 앱(탭) 한 장의 본문 — 칸 → 업그레이드 → 단추 → 템플릿 차례. tplHtml = 이미 만든 템플릿 HTML */
 function appBody(tab, ui, tplHtml) {
@@ -6096,29 +6127,30 @@ function appBody(tab, ui, tplHtml) {
   const pick = (s, c, cls, inner) => `<button type="button" class="${cls}${c.name === s.value ? ' sct-on' : ''}" data-sct-pick="${esc(s.var)}|${esc(c.name)}"${c.locked ? ` disabled title="${esc(c.lockReason || '아직 고를 수 없어요')}"` : ''}>${inner}</button>`;
   if (tab.slots.length && tab.view === 'board') {
     const open = tab.slots.find((s) => s.var === ui.slot) || (tab.slots.length === 1 ? tab.slots[0] : undefined);   // 칸이 하나뿐이면 늘 펴 둔다
-    h += `<div class="sct-board">${tab.slots.map((s) => `<button type="button" class="sct-cell${s.bad ? ' sct-no' : ''}${s === open ? ' sct-sel' : ''}" data-sct-slot="${esc(s.var)}"><b>${esc(s.label)}</b><span>${esc(s.isEmpty ? '비움' : s.value)}</span>${s.say ? `<small>${esc(s.say)}</small>` : ''}</button>`).join('')}</div>`;
+    h += `<div class="sct-board">${tab.slots.map((s) => `<button type="button" class="sct-cell${s.bad ? ' sct-no' : ''}${s === open ? ' sct-sel' : ''}" data-sct-slot="${esc(s.var)}"><b>${esc(s.label)}</b><span${litAs(ui.led && !s.isEmpty, 's', 'sct-led-w')}>${esc(s.isEmpty ? '비움' : s.value)}</span>${s.say ? `<small>${esc(s.say)}</small>` : ''}</button>`).join('')}</div>`;
     h += `<h4 class="sct-pickhd">${open ? `${esc(open.label)} — 무엇으로 할까요?` : '칸을 누르면 고를 수 있어요'}</h4>`;
     if (open) {
-      h += '<div class="sct-picks">' + open.candidates.map((c) => pick(open, c, 'sct-pick', `<b>${c.locked ? '🔒 ' : ''}${esc(c.name)}</b>${c.locked && c.lockReason ? `<small>${esc(c.lockReason)}</small>` : c.note ? `<small>${esc(c.note)}</small>` : ''}`)).join('');
+      h += '<div class="sct-picks">' + open.candidates.map((c) => pick(open, c, 'sct-pick', `<b${litAs(ui.led && !c.locked, 's', 'sct-led-w')}>${c.locked ? '🔒 ' : ''}${esc(c.name)}</b>${c.locked && c.lockReason ? `<small>${esc(c.lockReason)}</small>` : c.note ? `<small>${esc(c.note)}</small>` : ''}`)).join('');
       if (ui.empty != null && !open.isEmpty) h += `<button type="button" class="sct-pick" data-sct-pick="${esc(open.var)}|${esc(ui.empty)}"><b>비우기</b></button>`;
       h += '</div>';
     }
   } else if (tab.slots.length) {
-    h += `<div class="sct-grid">${tab.slots.map((s) => `<div class="sct-card"><h4>${esc(s.label)}</h4><div class="sct-chips">${s.candidates.map((c) => pick(s, c, 'sct-chip', `${c.locked ? '🔒 ' : ''}${esc(c.name)}`)).join('')}`
+    h += `<div class="sct-grid">${tab.slots.map((s) => `<div class="sct-card"><h4${litAs(ui.led)}>${esc(s.label)}</h4><div class="sct-chips">${s.candidates.map((c) => pick(s, c, 'sct-chip', `${c.locked ? '🔒 ' : ''}${esc(c.name)}`)).join('')}`
       + `${ui.empty != null ? `<button type="button" class="sct-chip${s.isEmpty ? ' sct-on' : ''}" data-sct-pick="${esc(s.var)}|${esc(ui.empty)}">비움</button>` : ''}</div>${s.say ? `<small>${esc(s.say)}</small>` : ''}</div>`).join('')}</div>`;
   }
   if (tab.items.length) {
     const unit = tab.points?.unit ?? '';
     h += `<div class="sct-grid">${tab.items.map((it) => {
-      const pips = it.max != null && it.max <= 10 ? `<span class="sct-pips" title="${it.level}단계">${'■'.repeat(Math.max(0, Math.min(it.max, it.level)))}${'□'.repeat(Math.max(0, it.max - it.level))}</span>` : `<span>Lv ${esc(it.level)}</span>`;
+      const pips = it.max != null && it.max <= 10 && ui.led ? `<span class="sct-dots" title="${it.level}단계">${Array.from({ length: it.max }, (_, i) => `<i${i < it.level ? ' class="sct-lamp"' : ''}></i>`).join('')}</span>`
+        : it.max != null && it.max <= 10 ? `<span class="sct-pips" title="${it.level}단계">${'■'.repeat(Math.max(0, Math.min(it.max, it.level)))}${'□'.repeat(Math.max(0, it.max - it.level))}</span>` : `<span>Lv ${esc(it.level)}</span>`;
       const buy = it.maxed ? '<span class="sct-full">끝까지 올렸어요</span>'
         : `<button type="button" class="sct-go" data-sct-buy="${esc(it.var)}"${it.canBuy ? '' : ' disabled'}>${it.cost > 0 ? `${Number(it.cost).toLocaleString('en-US')}${esc(unit)} ` : ''}올리기</button>`;
-      return `<div class="sct-card"><h4>${it.icon ? esc(it.icon) + ' ' : ''}${esc(it.label)}</h4>${pips}${it.note ? `<small>${esc(it.note)}</small>` : ''}${!it.maxed && !it.canBuy && it.reason ? `<small>🔒 ${esc(it.reason)}</small>` : ''}${buy}</div>`;
+      return `<div class="sct-card"><h4${litAs(ui.led)}>${it.icon ? esc(it.icon) + ' ' : ''}${esc(it.label)}</h4>${pips}${it.note ? `<small>${esc(it.note)}</small>` : ''}${!it.maxed && !it.canBuy && it.reason ? `<small>🔒 ${esc(it.reason)}</small>` : ''}${buy}</div>`;
     }).join('')}</div>`;
   }
   for (const a of tab.actions.filter((x) => !x.hidden)) {
     const why = a.disabled ? a.reason || '지금은 쓸 수 없어요' : '';
-    h += `<div class="sct-row"><div><h4>${esc(a.title || a.label)}</h4>${a.note ? `<small>${esc(a.note)}</small>` : ''}${why && !a.note ? `<small>${esc(why)}</small>` : ''}</div>`
+    h += `<div class="sct-row"><div><h4${litAs(ui.led)}>${esc(a.title || a.label)}</h4>${a.note ? `<small>${esc(a.note)}</small>` : ''}${why && !a.note ? `<small>${esc(why)}</small>` : ''}</div>`
       + `<button type="button" class="sct-go" data-sct-act="${esc(a.id)}"${a.disabled ? ` disabled title="${esc(why)}"` : ''}>${esc(a.armed ? '예약됨 · 취소' : a.button || (a.instant ? '하기' : '예약하기'))}</button></div>`;
   }
   if (tplHtml) h += `<div class="sct-tpl">${tplHtml}</div>`;
@@ -6130,7 +6162,7 @@ function appBody(tab, ui, tplHtml) {
  * tab이 null · 'home' · 지금 숨은 탭이면 홈.
  */
 function renderTabletHtml(view, ui = {}) {
-  const led = view.led ? ' sct-led sct-led-s' : '';   // 💡 제목 · 오른쪽 끝 글자를 전광판으로 (v1.34.0, party.led)
+  const led = view.led ? ' sct-led sct-led-s' : '';   // 💡 party.led — 제목 · 이름 · 숫자는 도트로, 카드는 전광판 판으로 (v1.34.0 제목만 → v1.36.0 전체)
   const home = view.home || { bar: [], right: '', todo: [] };
   const tab = view.tabs.find((t) => t.id === ui.tab) || null;
   const bar = `<div class="sct-bar">${home.bar.filter(Boolean).map((x, i) => (i ? `<span${i > 1 ? ' class="sct-min"' : ''}>${esc(x)}</span>` : `<b>${esc(x)}</b>`)).join('')}${home.right ? `<span class="sct-right${led}">${esc(home.right)}</span>` : ''}</div>`;
@@ -6138,15 +6170,15 @@ function renderTabletHtml(view, ui = {}) {
   if (tab) {
     body = `<div class="sct-hd"><button type="button" class="sct-back" data-sct-go="${HOME}">‹ 홈</button><h2${led ? ` class="${led.trim()}"` : ''}>${esc(tab.name)}</h2>${tab.sub ? `<span>${esc(tab.sub)}</span>` : ''}</div>`
       + (tab.note ? `<p class="sct-note">${esc(tab.note)}</p>` : '')
-      + appBody(tab, { slot: ui.slot, empty: view.empty }, tab.template && ui.tpl ? ui.tpl(tab) : '');
+      + appBody(tab, { slot: ui.slot, empty: view.empty, led: !!led }, tab.template && ui.tpl ? ui.tpl(tab) : '');
   } else {
     const has = home.todoLabel != null;
-    const todo = !has ? '' : `<div class="sct-todo"><h3>${esc(home.todoLabel)}</h3>${home.todo.length
+    const todo = !has ? '' : `<div class="sct-todo"><h3${litAs(led)}>${esc(home.todoLabel)}</h3>${home.todo.length
       ? home.todo.map((t) => `<button type="button" class="sct-do sct-t-${TONES.includes(t.tone) ? t.tone : 'none'}"${t.tab ? ` data-sct-go="${esc(t.tab)}"` : ' disabled'}><i></i><span>${esc(t.text)}</span></button>`).join('')
       : `<span class="sct-full">${esc(home.todoDone)}</span>`}</div>`;
-    body = `<div class="sct-home${has ? '' : ' sct-notodo'}">${todo}<div class="sct-apps">${view.tabs.map((t) => `<button type="button" class="sct-app" data-sct-go="${esc(t.id)}"><i>${esc(t.icon || '📄')}</i>${esc(t.name)}${t.sub ? `<small>${esc(t.sub)}</small>` : ''}${t.badge > 0 ? `<u>${esc(t.badge)}</u>` : ''}</button>`).join('')}</div></div>`;
+    body = `<div class="sct-home${has ? '' : ' sct-notodo'}">${todo}<div class="sct-apps">${view.tabs.map((t) => `<button type="button" class="sct-app" data-sct-go="${esc(t.id)}"><i${litAs(led, 'l')}>${esc(t.icon || '📄')}</i>${esc(t.name)}${t.sub ? `<small>${esc(t.sub)}</small>` : ''}${t.badge > 0 ? `<u>${esc(t.badge)}</u>` : ''}</button>`).join('')}</div></div>`;
   }
-  return `<div class="sct" role="dialog" aria-label="${esc(view.label)}"><div class="sct-plate"><span>${esc(view.note || view.label)}</span><button type="button" class="sct-x" data-sct-close="1">✕ 닫기</button></div>`
+  return `<div class="sct${led ? ' sct-lit' : ''}" role="dialog" aria-label="${esc(view.label)}"><div class="sct-plate"><span>${esc(view.note || view.label)}</span><button type="button" class="sct-x" data-sct-close="1">✕ 닫기</button></div>`
     + `<div class="sct-scr">${bar}<div class="sct-view" data-sct-view="${esc(tab ? tab.id : HOME)}">${body}</div>${ui.notice ? `<div class="sct-notice" role="status">${esc(ui.notice)}</div>` : ''}</div></div>`;
 }
 
@@ -6225,7 +6257,7 @@ function validateHome(P, { tabIds, allIds, err, warn, checkExpr, checkTemplateRe
   }
 }
 
-module.exports = { TABLET_CSS, HOME, TONES, renderTabletHtml, validateInstant, validateTab, validateHome };
+module.exports = { TABLET_CSS, HOME, TONES, renderTabletHtml, validateInstant, validateTab, validateHome, statBits };
 
 });
 
@@ -30300,7 +30332,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         hasTabs ? pair('편성표 선택 방식', bindSelect(P.nav ?? 'tabs',
           [['tabs', '이름 버튼으로 전환'], ['select', '목록에서 검색해 선택'], ['apps', '태블릿 — 홈 화면에서 앱으로']],
           (x) => { if (x === 'tabs') delete P.nav; else P.nav = x; rerender(); })) : null,
-        P.nav === 'apps' ? bindCheck(P.led === true, (x) => { if (x) P.led = true; else delete P.led; rerender(); }, '태블릿 제목과 오른쪽 위 글자를 전광판(도트) 글자로') : null,   // 💡 (v1.34.0)
+        P.nav === 'apps' ? bindCheck(P.led === true, (x) => { if (x) P.led = true; else delete P.led; rerender(); }, '태블릿 전체를 전광판으로 — 제목 · 이름 · 숫자는 도트, 카드는 검은 판') : null,   // 💡 (v1.34.0)
         // 넓은 패널 (v1.7.6) — 지도·도감처럼 가로가 넓은 대장 템플릿용 (440 → 640px)
         bindCheck(P.wide === true, (x) => { if (x) P.wide = true; else delete P.wide; rerender(); }, '넓은 패널 (640px) — 지도·도감 템플릿용'),
       ),
@@ -50863,7 +50895,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   }
 
   /** 📅 본문 — 제목 아래 전부. 패널과 태블릿 앱(v1.31.0)이 같이 쓴다 */
-  function scheduleBody(card, cfg, m) {
+  function scheduleBody(card, cfg, m, opts = {}) {
     // 사람별 배정 (v1.30.0) — 사람마다 이름·상태 한 줄, 담당 칩, 쉬는 날 칩
     const crew = engine.crewPanel(schema, session.current);
     for (const c of crew) {
@@ -50871,7 +50903,15 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       box.className = 'scs-crew';
       const head = document.createElement('div');
       head.className = 'scs-crew-head';
-      head.append(
+      if (opts.led) {   // 💡 전광판 (v1.36.0) — 이름과 숫자는 도트로, 숫자 이름은 그 위에 작게
+        head.append(Object.assign(document.createElement('b'), { className: 'sct-led', textContent: c.label }));
+        for (const [i, x] of [...(c.today ? [{ name: '오늘', value: c.today }] : []), ...tabletMod.statBits(c.info)].entries()) {
+          const cell = Object.assign(document.createElement('span'), { className: x.value == null ? 'scs-mark' : 'sct-stat' });
+          if (x.value == null) cell.textContent = x.name;
+          else cell.append(Object.assign(document.createElement('small'), { textContent: x.name }), Object.assign(document.createElement('span'), { className: `sct-led sct-led-s ${c.today && !i ? 'sct-c-warn' : 'sct-c-ok'}`, textContent: x.value }));
+          head.append(cell);
+        }
+      } else head.append(
         Object.assign(document.createElement('b'), { textContent: c.label }),
         Object.assign(document.createElement('span'), { className: 'scs-mark', textContent: [c.today ? `오늘 ${c.today}` : '', c.info].filter(Boolean).join(' · ') }));
       box.appendChild(head);
@@ -50888,7 +50928,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           chip.onclick = () => onCrewPick(c, kind, opt);
           chips.appendChild(chip);
         }
-        if (kind === 'rest' && c.off.length) chips.appendChild(Object.assign(document.createElement('span'), { className: 'scs-mark', textContent: c.off.join(' · ') }));
+        if (kind === 'rest' && c.off.length) chips.appendChild(Object.assign(document.createElement('span'), { className: opts.led ? 'sct-led sct-led-s sct-c-dim' : 'scs-mark', textContent: c.off.join(' · ') }));
         row.appendChild(chips);
         box.appendChild(row);
       }
@@ -51164,7 +51204,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const cfg = mount && scheduleMod.scheduleConfig(schema);
     if (cfg) {
       const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
-      scheduleBody(mount, cfg, scheduleMod.panelModel(cfg, varsById, session.current.vars, engine.weekdayNow(schema, session.current.vars), scheduleWeekdays(), !!session.current.meta?.ff));
+      scheduleBody(mount, cfg, scheduleMod.panelModel(cfg, varsById, session.current.vars, engine.weekdayNow(schema, session.current.vars), scheduleWeekdays(), !!session.current.meta?.ff), { led: view.led });
     }
     const mapAt = box.querySelector('[data-sct-mount="map"]'), mapNow = mapAt && mapViewNow();
     if (mapNow) mapBody(mapAt, mapNow, { led: view.led });

@@ -10822,7 +10822,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         hasTabs ? pair('편성표 선택 방식', bindSelect(P.nav ?? 'tabs',
           [['tabs', '이름 버튼으로 전환'], ['select', '목록에서 검색해 선택'], ['apps', '태블릿 — 홈 화면에서 앱으로']],
           (x) => { if (x === 'tabs') delete P.nav; else P.nav = x; rerender(); })) : null,
-        P.nav === 'apps' ? bindCheck(P.led === true, (x) => { if (x) P.led = true; else delete P.led; rerender(); }, '태블릿 제목과 오른쪽 위 글자를 전광판(도트) 글자로') : null,   // 💡 (v1.34.0)
+        P.nav === 'apps' ? bindCheck(P.led === true, (x) => { if (x) P.led = true; else delete P.led; rerender(); }, '태블릿 전체를 전광판으로 — 제목 · 이름 · 숫자는 도트, 카드는 검은 판') : null,   // 💡 (v1.34.0)
         // 넓은 패널 (v1.7.6) — 지도·도감처럼 가로가 넓은 대장 템플릿용 (440 → 640px)
         bindCheck(P.wide === true, (x) => { if (x) P.wide = true; else delete P.wide; rerender(); }, '넓은 패널 (640px) — 지도·도감 템플릿용'),
       ),

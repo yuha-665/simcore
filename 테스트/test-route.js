@@ -65,7 +65,7 @@ const text = (s) => JSON.stringify(issues(s));
   eq('⑤ 글자 나누기 — 이모지는 한 덩이', L.ledCells(' 🥛  꿀 1 ').map((c) => [c.ch, c.emoji]), [['🥛', true], [' ', false], ['꿀', false], [' ', false], ['1', false]]);
   eq('⑤ 크기 — 클래스 · 좁은 화면', [L.ledPitch('sct-led', false), L.ledPitch('x sct-led-l', false), L.ledPitch('sct-led sct-led-s', true)], [3, 4, 1.5]);
   const v = { label: 'P', tabs: [{ id: 'a', name: '창고', slots: [], items: [], actions: [] }], home: { bar: ['x'], right: '5cr', todo: [] } }, on = T.renderTabletHtml({ ...v, led: true }, { tab: 'a' }), off = T.renderTabletHtml(v, { tab: 'a' });
-  ck('⑤ party.led — 제목과 오른쪽 위 글자만, 안 켜면 그대로', on.includes('<h2 class="sct-led sct-led-s">창고</h2>') && on.includes('class="sct-right sct-led sct-led-s"') && !off.includes('sct-led') && off.includes('<h2>창고</h2>'), on);
+  ck('⑤ party.led — 제목과 오른쪽 위 글자, 안 켜면 그대로', on.includes('<h2 class="sct-led sct-led-s">창고</h2>') && on.includes('class="sct-right sct-led sct-led-s"') && !off.includes('sct-led') && off.includes('<h2>창고</h2>'), on);
   const font = fs.readFileSync(__P('../core/led-font.js'), 'utf8');
   ck('⑤ 글꼴에 저작권 표시와 허락 전문이 붙어 있다', /Copyright .*Lee Minseo/.test(font) && font.includes('SIL OPEN FONT LICENSE Version 1.1') && src.includes('SIL OPEN FONT LICENSE Version 1.1'), '');
   ck('⑤ 어댑터 — 태블릿을 그린 뒤 켜고, 고른 장소의 배경을 읽는다', src.includes('ledMod.lightLeds(box, window)') && src.includes('mapMod.bgPlaceOf(view, mapUi.sel)'), '');

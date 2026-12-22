@@ -867,6 +867,10 @@
         {
           "set": "qdays",
           "expr": "weekday == \"일\" ? 0 : qdays"
+        },
+        {
+          "set": "location",
+          "expr": "\"숙소\""
         }
       ]
     }
@@ -1237,5 +1241,53 @@
         "maxLoss": 5
       }
     ]
+  },
+  "vn": {
+    "on": true,
+    "bg": {
+      "pattern": "bg.{place}.{time}.{weather}",
+      "placeVar": "location",
+      "places": {
+        "배양조 구역": "tanks",
+        "정제 설비": "refinery",
+        "생산실": "production",
+        "보일러실": "boiler",
+        "창고": "warehouse",
+        "관리 사무실": "office",
+        "숙소": "quarters",
+        "부엌": "kitchen",
+        "밭": "farm",
+        "닭장": "coop",
+        "차고": "garage",
+        "하역장": "dock",
+        "진입로": "road",
+        "밀브룩": "millbrook"
+      },
+      "times": [
+        {
+          "word": "dawn",
+          "when": "location == \"숙소\" and hour >= 5 and hour < 8 and (weather == \"맑음\" or weather == \"흐림\")"
+        },
+        {
+          "word": "day",
+          "when": "hour >= 6 and hour < 17"
+        },
+        {
+          "word": "evening",
+          "when": "hour >= 17 and hour < 20"
+        },
+        {
+          "word": "night",
+          "when": "true"
+        }
+      ],
+      "weatherVar": "weather",
+      "weather": {
+        "맑음": "clear",
+        "흐림": "cloudy",
+        "비": "rain",
+        "눈": "snow"
+      }
+    }
   }
 }

@@ -75,7 +75,7 @@ S.assets = {
 const JOBS = ['우유', '꿀', '술', '식수', '연료', '밭일', '휴식'];
 const DAY_VAR = { 월: 'job_mon', 화: 'job_tue', 수: 'job_wed', 목: 'job_thu', 금: 'job_fri', 토: 'job_sat' };
 const PLAN = { 월: '우유', 화: '꿀', 수: '우유', 목: '연료', 금: '밭일', 토: '휴식' };   // 기본 계획
-// 장소 ↔ 배경 그림 이름(bg.<장소>.<시간>.<날씨>) — VN 배경 고르기가 읽을 자리 (§6.4 VN과 맞물림)
+// 장소 · 날씨 ↔ 배경 그림 이름(bg.<장소>.<시간>.<날씨>)의 낱말 — 아래 S.vn.bg가 쓴다 (§6.4 VN과 맞물림)
 const LOCATION_BG = {
   '배양조 구역': 'tanks', '정제 설비': 'refinery', '생산실': 'production', '보일러실': 'boiler', '창고': 'warehouse',
   '관리 사무실': 'office', '숙소': 'quarters', '부엌': 'kitchen', '밭': 'farm', '닭장': 'coop', '차고': 'garage',
@@ -196,6 +196,8 @@ const SLEEP = {
     { set: 'interest_paid', expr: `${SUN} ? false : interest_paid` },
     { set: 'qsum', expr: `${SUN} ? 0 : qsum` },
     { set: 'qdays', expr: `${SUN} ? 0 : qdays` },
+    // 9. 잠은 숙소에서 — 안 옮기면 이튿날 아침 장면이 어제 있던 곳(하역장 등)의 배경으로 시작한다
+    { set: 'location', expr: '"숙소"' },
   ],
 };
 S.actions = [SLEEP];
@@ -436,6 +438,35 @@ const DESC = {
   intimacy: '매니저와 아즈키의 친밀도 — 다정한 대화·돌봄·관계 장면이면 +1~3, 무시·거친 대우면 −1~5. 변화가 없으면 적지 마라.',
 };
 for (const v of S.vars) if (DESC[v.id]) v.desc = DESC[v.id];
+
+// ═══ 🎬 VN 무대 (v1.29.0) — 그림은 무대로, 글은 대사창으로. 배경은 장소·시각·날씨로 심코어가 고른다 ═══
+// 칸 크기·배치는 플러그인 기본값(무대 60% · 기둥 오른쪽) — 화면을 보고 바꾼다. 한 장짜리 실내는 bg.boiler.day.clear → bg.boiler로 떼어 찾는다.
+S.vn = {
+  on: true,
+  bg: {
+    pattern: 'bg.{place}.{time}.{weather}',
+    placeVar: 'location',
+    places: LOCATION_BG,
+    times: [
+      // 새벽 그림은 숙소 맑은 날 한 장뿐 — 날마다 07:00에 깨므로 7시대까지 쓴다. 비·눈 오는 아침은 날씨가 보이는 그림으로
+      { word: 'dawn', when: 'location == "숙소" and hour >= 5 and hour < 8 and (weather == "맑음" or weather == "흐림")' },
+      { word: 'day', when: 'hour >= 6 and hour < 17' },
+      { word: 'evening', when: 'hour >= 17 and hour < 20' },
+      { word: 'night', when: 'true' },
+    ],
+    weatherVar: 'weather',
+    weather: WEATHER_BG,
+  },
+};
+
+// ── VN 배경 그림 이름 — 그림 폴더가 없는 PC에서도 시험하게 표로 짓는다(VN무대시험/README.md "배경 그림 넣기"의 표) ──
+const BG_FULL = ['dock', 'farm', 'millbrook', 'office', 'quarters', 'refinery', 'road', 'tanks'];   // 시간 셋 × 날씨 넷
+const BG_ONE = ['boiler', 'coop', 'garage', 'kitchen', 'production', 'warehouse'];                    // 실내 한 장짜리
+const BG_NAMES = [
+  ...BG_FULL.flatMap((p) => ['day', 'evening', 'night'].flatMap((t) => Object.values(WEATHER_BG).map((w) => `bg.${p}.${t}.${w}`))),
+  'bg.quarters.dawn',
+  ...BG_ONE.map((p) => `bg.${p}`),
+].sort();
 
 // ═══ 턴 도우미 (작업 2부터) ═══
 let turnNo = 0;
@@ -724,6 +755,75 @@ console.log('━━ 상태창 · 현황 · 지시문 · 보조 ━━');
     const p = J(engine.buildAuxPrompt(S, fresh(S), '아즈키가 배양조 구역으로 걸어갔다.', '일하러 가자', ''));
     return [J(ids) === J(['intimacy', 'location', 'skip_min']) && p.includes('day_passed') && !p.includes('skip_day'),
       J({ ids, day_passed: p.includes('day_passed'), skip_day: p.includes('skip_day') })];
+  });
+}
+
+console.log('━━ 🎬 VN 무대 ━━');
+{
+  const vn = SC.require('vn');
+  const { mapView } = SC.require('map');
+  const bgSet = assetsMod.assetNameSet(BG_NAMES);
+  // 어댑터가 배경을 고르는 길 그대로 — 상태 → 낱말 → 이름 후보 → 실물에 있는 첫 이름
+  const scene = (st) => vn.stateScene(S, vn.vnConfig(S), st, { makeLookup: engine.makeLookup, mapView });
+  const bgOf = (st) => vn.pickBg(vn.bgCandidates(vn.vnConfig(S).bg.pattern, scene(st).words), bgSet);
+  const at = (location, clock, weather) => {
+    const [h, m] = clock.split(':').map(Number);
+    let st = fresh(S, { location });
+    // 보조가 한 번에 흘릴 수 있는 분은 720까지 — 나눠서 간다
+    for (let left = (h * 60 + m - 420 + 1440) % 1440; left > 0; left -= 720) st = turn(S, st, { changes: { skip_min: Math.min(left, 720) } }).state;
+    st.vars.weather = weather;
+    if (look(S, st, 'clock') !== clock) throw new Error(`시각 ${look(S, st, 'clock')} ≠ ${clock}`);
+    return bgOf(st);
+  };
+  check('배경 이름 103개 — 폴더에서 뽑은 목록이 있으면 그것과 같다', () => {
+    const real = NAMES.bg ? [...NAMES.bg].sort() : null;
+    const bases = real && [...new Set(real.map(baseOf))].sort();
+    const diff = real ? [...BG_NAMES.filter((n) => !bases.includes(n)).map((n) => '폴더에 없음 ' + n), ...bases.filter((n) => !BG_NAMES.includes(n)).map((n) => '표에 없음 ' + n)] : [];
+    return [BG_NAMES.length === 103 && diff.length === 0, diff.slice(0, 5).join(', ') || (real ? `폴더 ${real.length}장과 같음` : '표만 봄 — 폴더 목록은 집 PC에서 list-assets.js')];
+  });
+  check('VN 켜짐 · 장소 14곳과 날씨 넷의 낱말이 다 있다', () => {
+    const c = vn.vnConfig(S);
+    const enumOf = (id) => S.vars.find((v) => v.id === id).enum;
+    const miss = [...enumOf('location').filter((x) => !c?.bg.places[x]), ...enumOf('weather').filter((x) => !c?.bg.weather?.[x])];
+    return [!!c && miss.length === 0, miss.join(', ') || '다 있음'];
+  });
+  check('장소 14 × 24시간 × 날씨 넷 — 배경이 늘 있고, 103장이 다 한 번은 쓰인다', () => {
+    const used = new Set(), none = [];
+    for (const location of Object.keys(LOCATION_BG)) for (let h = 0; h < 24; h++) for (const weather of Object.keys(WEATHER_BG)) {
+      const n = at(location, `${String(h).padStart(2, '0')}:00`, weather);
+      if (n) used.add(n); else none.push(`${location} ${h}시 ${weather}`);
+    }
+    const idle = BG_NAMES.filter((n) => !used.has(n));
+    return [none.length === 0 && idle.length === 0, none[0] || idle.slice(0, 5).join(', ') || `${used.size}장`];
+  });
+  check('자리마다 맞는 그림 — 새 판 숙소 07:00 · 비 오는 아침 · 저녁 · 밤 · 한 장짜리', () => {
+    const want = [
+      ['숙소', '07:00', '맑음', 'bg.quarters.dawn'], ['숙소', '07:00', '비', 'bg.quarters.day.rain'], ['숙소', '08:00', '맑음', 'bg.quarters.day.clear'],
+      ['하역장', '07:00', '맑음', 'bg.dock.day.clear'], ['하역장', '05:00', '눈', 'bg.dock.night.snow'], ['배양조 구역', '16:59', '흐림', 'bg.tanks.day.cloudy'],
+      ['밭', '17:00', '맑음', 'bg.farm.evening.clear'], ['밀브룩', '20:00', '비', 'bg.millbrook.night.rain'], ['보일러실', '23:00', '눈', 'bg.boiler'],
+    ];
+    const wrong = want.map(([p, c, w, n]) => [p, c, w, n, at(p, c, w)]).filter((r) => r[3] !== r[4]);
+    return [bgOf(fresh(S)) === 'bg.quarters.dawn' && wrong.length === 0, wrong.map((r) => r.join(' ')).join(' / ') || `${want.length + 1}가지`];
+  });
+  check('🌙 · ⏩ 뒤의 아침은 숙소에서 시작한다 (하역장에서 잠들어도)', () => {
+    const a = engine.sendPhase(S, engine.toggleAction(S, fresh(S, { location: '하역장' }), 'sleep').state, { rng: seededRng('tycoon', 'vn', 's') }).state;
+    const Q = quiet();
+    const b = turn(Q, fresh(Q, { location: '하역장' }), { ff: true }).state;
+    return [a.vars.location === '숙소' && b.vars.location === '숙소' && /^bg\.quarters\./.test(bgOf(a)), J({ 하루마감: bgOf(a), 빨리가기: b.vars.location })];
+  });
+  check('장소를 옮긴 응답 — 보조에게 move_at을 묻고, 그 자리부터 배경이 바뀐다', () => {
+    const text = '<img="azki.nude.smile">\n"일하러 가요, 매니저님."\n\n둘은 배양조 앞에 섰다.\n\n<img="azki.nude.curious">\n"온도가 좀 낮네요."';
+    const ask = J(engine.buildAuxPrompt(S, fresh(S), text, '일하러 가자', '')).includes('move_at');
+    const st0 = fresh(S);
+    const st1 = turn(S, st0, { changes: { location: '배양조 구역', skip_min: 90, move_at: '둘은 배양조 앞에 섰다' } }).state;
+    const from = scene(st0), end = scene(st1);
+    const r = vn.renderVnMessage(text, {
+      cfg: vn.vnConfig(S), n: 1, assetSet: assetsMod.assetNameSet([...NAMES.face, ...NAMES.scene, ...BG_NAMES]), picks: new Map(), packs: S.assets.packs,
+      startWords: from.words, startPlace: from.place, endWords: end.words, endPlace: end.place, moveAnchor: st1.meta.vnMove?.anchor ?? null,
+      prevChars: [], statusHtml: '', statusTop: false, buttons: [], fsOk: false, fs: null,
+    });
+    const bgs = [...new Set(String(r.html).match(/bg\.[a-z_.]+/g) || [])];
+    return [ask && J(bgs) === J(['bg.quarters.dawn', 'bg.tanks.day.clear']), J({ ask, bgs })];
   });
 }
 

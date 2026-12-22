@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.29.0
-//@display-name SimCore (시뮬 엔진) v1.29.0 🎬 VN 무대
+//@version 1.29.1
+//@display-name SimCore (시뮬 엔진) v1.29.1 🎬 VN 무대
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,13 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.29.1 ───────────────────────────────────────────────
+// 하루 마감 · 빨리 가기 손질 (2026-12-22, 바이오로이드 타이쿤 검토에서 미뤄 둔 엔진 쪽 셋).
+// - 📅 주간 일정 봇: 보조가 분(skip_min)으로 자정을 넘기면 하루 마감 없이 요일만 바뀌어 그날 일과 정산날 마감이 빠졌다.
+//   이제 그날 23:59에서 멈추고, 날짜는 하루 마감(버튼 · 채팅으로 잠듦)이 넘긴다. 일정이 없는 봇(새벽까지 깨어 있는 장면)과 skip_day를 연 봇은 그대로.
+// - ⏩ 빨리 가기: 멈춘 까닭이 조건식 원문으로 나가던 것 → fastForward.stopLabel. 날 보고가 여섯 칸에서 잘리던 것 → fastForward.report로 고른다.
+// - 진단이 📅 요일 칸을 "바꾸는 곳 없음"으로 잡던 오탐.
 //
 // ── v1.29.0 ───────────────────────────────────────────────
 // 🎬 VN 무대 (유저 2026-12-15 — "심코어 이용해서 VN 기능 확장해서 봇이나 만들어볼까". 설계 docs/design-VN-무대.md §9 · 계획 docs/plans/2026-12-22-VN-무대.md,
@@ -5737,6 +5744,8 @@ function scheduleConfig(schema) {
       days: Array.isArray(f.days) ? f.days.map(String) : [],
       confirm: str(f.confirm, FF_DEFAULTS.confirm),
       stopWhen: typeof f.stopWhen === 'string' && f.stopWhen.trim() ? f.stopWhen : null,
+      stopLabel: str(f.stopLabel, null),                                                   // 멈춘 까닭을 사람 말로 (v1.29.1)
+      report: Array.isArray(f.report) && f.report.length ? f.report.map(String) : null,    // 날 줄에 실을 변수 (v1.29.1)
       guide: str(f.guide, FF_DEFAULTS.guide),
     };
   }
@@ -5809,6 +5818,18 @@ function validateSchedule(schema, { weekdays, varsById, hasDayClose, dayClosePin
       }
     }
     if (f.stopWhen != null) checkExpr(f.stopWhen, `${FP}.stopWhen`, exprIds, err, { allowRand: false });
+    if (f.stopLabel != null) {
+      if (typeof f.stopLabel !== 'string') err(`${FP}.stopLabel`, '멈춤 이름(stopLabel)은 글이어야 해요');
+      else for (const m of f.stopLabel.matchAll(/\{([^{}]+)\}/g)) checkExpr(m[1], `${FP}.stopLabel`, exprIds, err, { allowRand: false });
+    }
+    if (f.report != null) {
+      if (!Array.isArray(f.report)) err(`${FP}.report`, '보고 변수(report)는 변수 id 배열이어야 해요');
+      else for (const id of f.report) {
+        const v = varsById?.[id];
+        if (!v) err(`${FP}.report`, `없는 변수 '${id}'`);
+        else if (v.type !== 'int' && v.type !== 'float') warn(`${FP}.report`, `'${id}'는 숫자가 아니라 날 줄에 안 나와요`);
+      }
+    }
     // set 고정의 min은 "흐를 분"이다 — 하루(1440분)보다 짧으면 낮에 시작한 닫기가 같은 요일에 머문다
     for (const p of dayClosePins || []) {
       if (p && p.mode === 'set' && Number(p.min) < 1440) {
@@ -5890,11 +5911,11 @@ function panelModel(cfg, varsById, vars, today, weekdays, ffArmed) {
 
 const fmtNum = (d) => (Number.isInteger(d) ? String(d) : String(Math.round(d * 100) / 100));
 
-/** 빨리 가기 보고 — 닫은 날 하나 */
-function dayLine(day, job, deltas) {
+/** 빨리 가기 보고 — 닫은 날 하나. all = 제작자가 고른 변수(report)라 개수를 안 자른다 */
+function dayLine(day, job, deltas, all = false) {
   const parts = (deltas || [])
     .filter((x) => x && Number.isFinite(x.delta) && x.delta !== 0)
-    .slice(0, DELTA_MAX)
+    .slice(0, all ? undefined : DELTA_MAX)
     .map((x) => `${x.label} ${x.delta > 0 ? '+' : '-'}${fmtNum(Math.abs(x.delta))}`);
   return `[${day}] ${job || '일정 없음'} — ${parts.length ? parts.join(' · ') : '변화 없음'}`;
 }
@@ -5904,14 +5925,15 @@ function headLine(from, to, n) { return `[빨리 가기] ${from} → ${to} (${n}
 /**
  * 멈춤 줄 — 'event'만 걸린 채 남고 나머지는 풀린다 (엔진이 판정).
  * days = 이번 전송에 닫은 날 수. 0이면 "아침"을 말하지 않는다 — 걸 때의 시각 그대로다.
+ * why = 멈춤 이름(stopLabel)을 지금 값으로 채운 글 — 없으면 멈춤 조건 식 원문.
  * 'event'는 무슨 일인지 말하지 않는다 — 사건은 출력 단계가 터뜨려 다음 턴에 실린다(그 전에 모델이 지어내지 않게).
  */
-function stopLine(stop, day, ffCfg, days = 1) {
+function stopLine(stop, day, ffCfg, days = 1, why = null) {
   const at = days > 0 ? `${day} 아침에서 ` : '';
   switch (stop) {
     case 'settle': return `[빨리 가기] ${day} 정산날에 닿았다.`;
     case 'event': return `[빨리 가기] ${days > 0 ? at : '여기서 '}잠시 멈췄다 — 남은 날은 나중에 이어 간다.`;
-    case 'crisis': return `[빨리 가기] ${at}멈췄다 — ${ffCfg?.stopWhen ?? '위기'} (빨리 가기 풀림)`;
+    case 'crisis': return `[빨리 가기] ${at}멈췄다 — ${why ?? ffCfg?.stopWhen ?? '위기'} (빨리 가기 풀림)`;
     case 'gate': return '[빨리 가기] 하루를 닫을 수 없어 멈췄다 (빨리 가기 풀림)';
     case 'stuck': return '[빨리 가기] 하루가 넘어가지 않아 멈췄다 (빨리 가기 풀림)';
     case 'max': return `[빨리 가기] ${FF_MAX_DAYS}일에서 멈췄다 (빨리 가기 풀림)`;
@@ -13013,6 +13035,28 @@ function applyClockReport(schema, state, clockText, changeLog, dayPassed = false
   return total;
 }
 
+/**
+ * 보조의 분(skip_min)이 자정을 넘기면 그날 23:59에서 멈춘다 (v1.29.1) — 📅 주간 일정 + 하루 닫기 버튼 봇만(날짜 창구 skip_day를 열었으면 뺀다).
+ * 하루 마감이 '오늘 요일'의 일을 정산하는데 요일이 먼저 바뀌면, 그날 일과 정산날 마감이 빠지고 이튿날 일이 두 번 정산된다.
+ * 일정이 없는 봇은 안 막는다 — 새벽까지 깨어 있다가 같은 날 아침에 깨는 것이 정상이다(내장 daily · zombie, test-timetpl).
+ * 거두는 건 이번 보조 몫뿐이다(효과가 세운 분은 그대로). 🌙 깃발이 선 동안은 시각을 동기화가 정하니 손대지 않는다.
+ */
+function trimMidnight(schema, state, changeLog) {
+  const now = state.vars[EPOCH_KEY];
+  if (!scheduleMod.scheduleConfig(schema) || !dayCloseAction(schema) || typeof now !== 'number') return;
+  const open = state.meta.auxOpen || (schema.updater?.allow || []).map((a) => a.id);
+  if (open.includes(SKIP_DAY) || dayBreakPending(schema, state)) return;
+  const i = changeLog.findIndex((c) => c.id === SKIP_MIN && c.source === 'llm');
+  if (i < 0) return;
+  const entry = changeLog[i];
+  const gain = Number(entry.to) - Number(entry.from);
+  const over = Number(state.vars[SKIP_MIN]) - (MIN_PER_DAY - 1 - (((now % MIN_PER_DAY) + MIN_PER_DAY) % MIN_PER_DAY));
+  if (!(gain > 0) || !(over > 0)) return;
+  const cut = Math.min(over, gain);
+  state.vars[SKIP_MIN] -= cut;
+  changeLog[i] = { ...entry, to: entry.to - cut, reason: '자정에서 멈춤 — 날짜는 하루 마감이 넘긴다' };
+}
+
 // ── 🌙 메아리 (v1.19.1) ─────────────────────────────────────
 // 하루 닫기 버튼(dayClose)이 넘긴 밤을 보조가 skip_day로 또 넘기는 일 — day_passed 유령 밤 빗장(5.4 ①)의 숫자판이다.
 // 버튼은 두 꼴로 밤을 넘긴다: 시계를 바로 옮기거나(아틀리에 — 다음으로 돌아오는 07:00), 깃발만 세우고 동기화 이벤트가
@@ -13854,6 +13898,7 @@ function applyChangesToState(schema, prevState, changes, reasons, seenText = nul
   // 시각 보고 (v1.19.0) — 지연 경로도 시각 보고 프롬프트로 물었다. 안 받으면 보조가 분을 안 적었으니 시간이 통째로 멈춘다.
   // 옮긴 skip_day/skip_min은 다음 전송 단계의 소비가 굳힌다 (소급 경로의 다른 시간 보고와 같다)
   applyClockReport(schema, state, clock, changeLog, dayPassed);
+  trimMidnight(schema, state, changeLog);
   if (suggest != null) state.meta.suggestions = sanitizeSuggestions(schema, suggest);
   // 불일치 신고 — 소급 경로에서도 통지로만. 다음 전송에 실린다 (한 턴 늦지만 안 실리는 것보단 낫다)
   pushConflictNotifies(state, conflicts);
@@ -14040,6 +14085,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
       dayClosed = true;
     }
   }
+  if (!dayClosed) trimMidnight(schema, state, changeLog);   // 정산 없이 자정을 넘기지 않는다 (v1.29.1)
 
   // 5.45 시간 고정표 — 낱말 항목 + 전송 단계 액션 set의 마무리 (v1.9.11).
   // 액션 set이 이미 굳었으면 이번 턴 보조 추정(skip_min 델타)은 0으로 버리고, 낱말 add만 그 위에 더한다.
@@ -14385,6 +14431,12 @@ function weekdayNow(schema, vars) {
   return tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null;
 }
 
+/** 멈춤 이름(stopLabel) — 자리표시자를 지금 값으로 채운 글. 안 적었거나 비면 null (부르는 쪽이 식 원문으로) */
+function stopWhy(schema, state, ff) {
+  if (!ff?.stopLabel) return null;
+  return String(renderTemplate(ff.stopLabel, makeLookup(schema, state.vars))).trim() || null;
+}
+
 /** 패널 [⏩ 빨리 가기] — on이면 걸고 아니면 푼다. 못 걸면 blocked = 사유 글 (toggleAction과 같은 모양) */
 function armFastForward(schema, prevState, on) {
   const state = reconcileState(schema, clone(prevState));
@@ -14399,7 +14451,8 @@ function armFastForward(schema, prevState, on) {
     let hot;
     try { hot = truthy(evaluate(sw, makeLookup(schema, state.vars), null)); }
     catch (e) { return { state, armed: false, blocked: `멈춤 조건(${sw})을 계산할 수 없어요 — ${e.message}` }; }
-    if (hot) return { state, armed: false, blocked: `지금 멈춤 조건(${sw})이 참이라 건너뛸 수 없어요` };
+    const why = hot ? stopWhy(schema, state, cfg.ff) : null;
+    if (hot) return { state, armed: false, blocked: why ? `지금은 건너뛸 수 없어요 — ${why}` : `지금 멈춤 조건(${sw})이 참이라 건너뛸 수 없어요` };
   }
   state.meta.ff = { at: state.meta.turn };
   return { state, armed: true };
@@ -14438,8 +14491,8 @@ function closeDayAtSend(schema, state, dc, rng, changeLog, injects) {
   return setPin || null;
 }
 
-/** 하루 닫기 한 번의 변화 — 숫자 변수의 처음→끝 증감 (시간 키·흐른 분은 뺀다) */
-function dayDeltas(schema, changes) {
+/** 하루 닫기 한 번의 변화 — 숫자 변수의 처음→끝 증감 (시간 키·흐른 분은 뺀다). report를 주면 그 변수만 그 차례로 */
+function dayDeltas(schema, changes, report = null) {
   const byId = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
   const skip = new Set([EPOCH_KEY, SKIP_DAY, SKIP_MIN, TURN_MIN_KEY]);
   const first = new Map();
@@ -14450,7 +14503,7 @@ function dayDeltas(schema, changes) {
     if (!first.has(c.id)) first.set(c.id, Number(c.from));
     last.set(c.id, Number(c.to));
   }
-  return [...first.keys()]
+  return (report ? report.filter((id) => first.has(id)) : [...first.keys()])
     .map((id) => ({ label: byId[id].label || id, delta: last.get(id) - first.get(id) }))
     .filter((d) => Number.isFinite(d.delta) && d.delta !== 0);
 }
@@ -14578,7 +14631,7 @@ function runFastForward(schema, state, rng, changeLog, injects, { entryTruth = n
     if (perTurn) ticks++;
     res.days++;
     if (marks) marks.push({ day: today, start: mark, end: changeLog.length });
-    lines.push(scheduleMod.dayLine(today, job, dayDeltas(schema, changeLog.slice(mark))));
+    lines.push(scheduleMod.dayLine(today, job, dayDeltas(schema, changeLog.slice(mark), cfg.ff.report), !!cfg.ff.report));
   }
   res.stop = stop;
   res.to = weekdayNow(schema, state.vars);
@@ -14588,7 +14641,7 @@ function runFastForward(schema, state, rng, changeLog, injects, { entryTruth = n
   // 정산날에 건 채 남아 있던 경우(첫 바퀴가 정산날) — 아무것도 안 하고 푼다
   if (res.days === 0 && stop === 'settle') return res;
   if (res.days) injects.push(scheduleMod.headLine(from, res.to, res.days));
-  injects.push(...lines, scheduleMod.stopLine(stop, res.to, cfg.ff, res.days));
+  injects.push(...lines, scheduleMod.stopLine(stop, res.to, cfg.ff, res.days, stop === 'crisis' ? stopWhy(schema, state, cfg.ff) : null));
   if (res.days) {
     // 제작자 guide는 정산날까지 간 턴 것 — 도중에 서면 멈춘 날 아침 장면으로 (기본 guide가 "정산날 아침"을 말해 멈춤 줄과 어긋났다)
     injects.push(stop === 'settle' ? cfg.ff.guide : scheduleMod.pauseGuideLine(res.to));
@@ -16886,6 +16939,8 @@ function writerMap(schema) {
   for (const s of require('./party').allSlots(schema)) add(s.var, '편성');
   // 달력(v0.61) — 일정 목록은 유저가 팝업에서 등록한다. 시뮬은 못 움직이지만 죽은 변수가 아니다
   if (schema.calendar?.list) add(schema.calendar.list, '달력');
+  // 주간 일정(v1.28.0) — 요일 칸은 유저가 📅 패널에서 고른다 (v1.29.1, 전엔 여섯 칸이 🔴 고정 변수로)
+  for (const id of Object.values(require('./schedule').scheduleConfig(schema)?.days || {})) add(id, '일정');
   // 시나리오(v0.92) — 막 전환의 onEnter도 어엿한 쓰기 경로다. 빠지면 전환 효과만 받는
   // 변수가 "고정 변수"로 오탐된다
   for (const a of (scenarioConfig(schema)?.acts || []))
@@ -17708,7 +17763,7 @@ function diagnose(schema, opts = {}) {
   // 그중 하나라도 시뮬 밖(보조 AI·명령·의뢰판·편성·달력)이 움직이는 값이면 — 이 값의 정지는 입력의 정지를 옮겨 적은 것이다.
   // 베리디아 pet_n = count(petitions): 맡은 청원은 청원함 버튼과 보조만 넣고 뺀다. 결함이 아니라 잴 수 없는 것.
   // 목록 규칙(expire 등)이 섞이거나 파생·이벤트가 끼면 판단하지 않는다 (좁게 — 진짜 결함을 덮지 않게).
-  const OUTSIDE = new Set(['AI', '명령', '의뢰판', '편성', '달력']);
+  const OUTSIDE = new Set(['AI', '명령', '의뢰판', '편성', '달력', '일정']);
   const isStill = (id) => new Set([...idle, ...play].flatMap((r) => r.hist.map((h) => JSON.stringify(h[id])))).size === 1;
   const followsOutside = (id) => {
     const w = [...(writers[id] || [])].filter((who) => IN_PLAY.has(who));
@@ -31318,6 +31373,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           sField('경고 글', bindInput(F.confirm, (x) => { F.confirm = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '이번 주를 건너뜁니다 — …' })),
           sField('멈춤 조건 (stopWhen)', bindInput(F.stopWhen, (x) => { F.stopWhen = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: 'fuel <= 0' }),
             '참이 되면 그날 아침에서 서고 빨리 가기가 풀립니다. 이미 참이면 걸 수 없습니다.'),
+          sField('멈춤 이름 (stopLabel)', bindInput(F.stopLabel, (x) => { F.stopLabel = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '연료가 떨어졌다' }),
+            '멈춘 까닭을 사람 말로 — 비우면 조건식이 그대로 보입니다. {식}을 넣으면 그때 값으로 채웁니다.'),
+          sField('날 보고 변수 (report)', bindInput(Array.isArray(F.report) ? F.report.join(', ') : '', (x) => {
+            const ids = String(x || '').split(',').map((v) => v.trim()).filter(Boolean);
+            F.report = ids.length ? ids : undefined; rerender();
+          }, { cls: 'sce-w-l', ph: 'milk, fuel' }),
+            '지나간 날마다 보여 줄 변수 id를 쉼표로 — 비우면 바뀐 숫자 앞에서부터 여섯 개.'),
           sField('몰아 쓰기 지침 (guide)', bindInput(F.guide, (x) => { F.guide = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '지나간 날들을 짧게 몰아 쓰고 …' }),
             '정산날까지 간 턴에 실립니다 — 도중에 서면 "그날 아침 장면에서 멈춰라"가 대신 갑니다.')));
       }

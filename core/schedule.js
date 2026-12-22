@@ -30,6 +30,8 @@ function scheduleConfig(schema) {
       days: Array.isArray(f.days) ? f.days.map(String) : [],
       confirm: str(f.confirm, FF_DEFAULTS.confirm),
       stopWhen: typeof f.stopWhen === 'string' && f.stopWhen.trim() ? f.stopWhen : null,
+      stopLabel: str(f.stopLabel, null),                                                   // 멈춘 까닭을 사람 말로 (v1.29.1)
+      report: Array.isArray(f.report) && f.report.length ? f.report.map(String) : null,    // 날 줄에 실을 변수 (v1.29.1)
       guide: str(f.guide, FF_DEFAULTS.guide),
     };
   }
@@ -102,6 +104,18 @@ function validateSchedule(schema, { weekdays, varsById, hasDayClose, dayClosePin
       }
     }
     if (f.stopWhen != null) checkExpr(f.stopWhen, `${FP}.stopWhen`, exprIds, err, { allowRand: false });
+    if (f.stopLabel != null) {
+      if (typeof f.stopLabel !== 'string') err(`${FP}.stopLabel`, '멈춤 이름(stopLabel)은 글이어야 해요');
+      else for (const m of f.stopLabel.matchAll(/\{([^{}]+)\}/g)) checkExpr(m[1], `${FP}.stopLabel`, exprIds, err, { allowRand: false });
+    }
+    if (f.report != null) {
+      if (!Array.isArray(f.report)) err(`${FP}.report`, '보고 변수(report)는 변수 id 배열이어야 해요');
+      else for (const id of f.report) {
+        const v = varsById?.[id];
+        if (!v) err(`${FP}.report`, `없는 변수 '${id}'`);
+        else if (v.type !== 'int' && v.type !== 'float') warn(`${FP}.report`, `'${id}'는 숫자가 아니라 날 줄에 안 나와요`);
+      }
+    }
     // set 고정의 min은 "흐를 분"이다 — 하루(1440분)보다 짧으면 낮에 시작한 닫기가 같은 요일에 머문다
     for (const p of dayClosePins || []) {
       if (p && p.mode === 'set' && Number(p.min) < 1440) {
@@ -183,11 +197,11 @@ function panelModel(cfg, varsById, vars, today, weekdays, ffArmed) {
 
 const fmtNum = (d) => (Number.isInteger(d) ? String(d) : String(Math.round(d * 100) / 100));
 
-/** 빨리 가기 보고 — 닫은 날 하나 */
-function dayLine(day, job, deltas) {
+/** 빨리 가기 보고 — 닫은 날 하나. all = 제작자가 고른 변수(report)라 개수를 안 자른다 */
+function dayLine(day, job, deltas, all = false) {
   const parts = (deltas || [])
     .filter((x) => x && Number.isFinite(x.delta) && x.delta !== 0)
-    .slice(0, DELTA_MAX)
+    .slice(0, all ? undefined : DELTA_MAX)
     .map((x) => `${x.label} ${x.delta > 0 ? '+' : '-'}${fmtNum(Math.abs(x.delta))}`);
   return `[${day}] ${job || '일정 없음'} — ${parts.length ? parts.join(' · ') : '변화 없음'}`;
 }
@@ -197,14 +211,15 @@ function headLine(from, to, n) { return `[빨리 가기] ${from} → ${to} (${n}
 /**
  * 멈춤 줄 — 'event'만 걸린 채 남고 나머지는 풀린다 (엔진이 판정).
  * days = 이번 전송에 닫은 날 수. 0이면 "아침"을 말하지 않는다 — 걸 때의 시각 그대로다.
+ * why = 멈춤 이름(stopLabel)을 지금 값으로 채운 글 — 없으면 멈춤 조건 식 원문.
  * 'event'는 무슨 일인지 말하지 않는다 — 사건은 출력 단계가 터뜨려 다음 턴에 실린다(그 전에 모델이 지어내지 않게).
  */
-function stopLine(stop, day, ffCfg, days = 1) {
+function stopLine(stop, day, ffCfg, days = 1, why = null) {
   const at = days > 0 ? `${day} 아침에서 ` : '';
   switch (stop) {
     case 'settle': return `[빨리 가기] ${day} 정산날에 닿았다.`;
     case 'event': return `[빨리 가기] ${days > 0 ? at : '여기서 '}잠시 멈췄다 — 남은 날은 나중에 이어 간다.`;
-    case 'crisis': return `[빨리 가기] ${at}멈췄다 — ${ffCfg?.stopWhen ?? '위기'} (빨리 가기 풀림)`;
+    case 'crisis': return `[빨리 가기] ${at}멈췄다 — ${why ?? ffCfg?.stopWhen ?? '위기'} (빨리 가기 풀림)`;
     case 'gate': return '[빨리 가기] 하루를 닫을 수 없어 멈췄다 (빨리 가기 풀림)';
     case 'stuck': return '[빨리 가기] 하루가 넘어가지 않아 멈췄다 (빨리 가기 풀림)';
     case 'max': return `[빨리 가기] ${FF_MAX_DAYS}일에서 멈췄다 (빨리 가기 풀림)`;

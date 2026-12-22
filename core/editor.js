@@ -12944,6 +12944,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           sField('경고 글', bindInput(F.confirm, (x) => { F.confirm = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '이번 주를 건너뜁니다 — …' })),
           sField('멈춤 조건 (stopWhen)', bindInput(F.stopWhen, (x) => { F.stopWhen = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: 'fuel <= 0' }),
             '참이 되면 그날 아침에서 서고 빨리 가기가 풀립니다. 이미 참이면 걸 수 없습니다.'),
+          sField('멈춤 이름 (stopLabel)', bindInput(F.stopLabel, (x) => { F.stopLabel = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '연료가 떨어졌다' }),
+            '멈춘 까닭을 사람 말로 — 비우면 조건식이 그대로 보입니다. {식}을 넣으면 그때 값으로 채웁니다.'),
+          sField('날 보고 변수 (report)', bindInput(Array.isArray(F.report) ? F.report.join(', ') : '', (x) => {
+            const ids = String(x || '').split(',').map((v) => v.trim()).filter(Boolean);
+            F.report = ids.length ? ids : undefined; rerender();
+          }, { cls: 'sce-w-l', ph: 'milk, fuel' }),
+            '지나간 날마다 보여 줄 변수 id를 쉼표로 — 비우면 바뀐 숫자 앞에서부터 여섯 개.'),
           sField('몰아 쓰기 지침 (guide)', bindInput(F.guide, (x) => { F.guide = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '지나간 날들을 짧게 몰아 쓰고 …' }),
             '정산날까지 간 턴에 실립니다 — 도중에 서면 "그날 아침 장면에서 멈춰라"가 대신 갑니다.')));
       }

@@ -65,6 +65,8 @@ function writerMap(schema) {
   for (const s of require('./party').allSlots(schema)) add(s.var, '편성');
   // 달력(v0.61) — 일정 목록은 유저가 팝업에서 등록한다. 시뮬은 못 움직이지만 죽은 변수가 아니다
   if (schema.calendar?.list) add(schema.calendar.list, '달력');
+  // 주간 일정(v1.28.0) — 요일 칸은 유저가 📅 패널에서 고른다 (v1.29.1, 전엔 여섯 칸이 🔴 고정 변수로)
+  for (const id of Object.values(require('./schedule').scheduleConfig(schema)?.days || {})) add(id, '일정');
   // 시나리오(v0.92) — 막 전환의 onEnter도 어엿한 쓰기 경로다. 빠지면 전환 효과만 받는
   // 변수가 "고정 변수"로 오탐된다
   for (const a of (scenarioConfig(schema)?.acts || []))
@@ -887,7 +889,7 @@ function diagnose(schema, opts = {}) {
   // 그중 하나라도 시뮬 밖(보조 AI·명령·의뢰판·편성·달력)이 움직이는 값이면 — 이 값의 정지는 입력의 정지를 옮겨 적은 것이다.
   // 베리디아 pet_n = count(petitions): 맡은 청원은 청원함 버튼과 보조만 넣고 뺀다. 결함이 아니라 잴 수 없는 것.
   // 목록 규칙(expire 등)이 섞이거나 파생·이벤트가 끼면 판단하지 않는다 (좁게 — 진짜 결함을 덮지 않게).
-  const OUTSIDE = new Set(['AI', '명령', '의뢰판', '편성', '달력']);
+  const OUTSIDE = new Set(['AI', '명령', '의뢰판', '편성', '달력', '일정']);
   const isStill = (id) => new Set([...idle, ...play].flatMap((r) => r.hist.map((h) => JSON.stringify(h[id])))).size === 1;
   const followsOutside = (id) => {
     const w = [...(writers[id] || [])].filter((who) => IN_PLAY.has(who));

@@ -165,6 +165,7 @@ if (sch) {
     ck('dayLine 0은 빼고 소수는 둘째 자리까지', sch.dayLine('금', '꿀', [{ label: 'a', delta: 0 }, { label: 'b', delta: 1.25 }]) === '[금] 꿀 — b +1.25',
       sch.dayLine('금', '꿀', [{ label: 'a', delta: 0 }, { label: 'b', delta: 1.25 }]));
     const seven = Array.from({ length: 7 }, (_, i) => ({ label: 'v' + i, delta: 1 }));
+    ck('dayLine 고른 변수(report)면 개수 제한 없음', sch.dayLine('월', '꿀', seven, true).split(' · ').length === 7, sch.dayLine('월', '꿀', seven, true));
     ck('dayLine 변화는 6개까지', sch.dayLine('월', '꿀', seven).split(' · ').length === 6, sch.dayLine('월', '꿀', seven));
     ck('headLine', sch.headLine('수', '일', 4) === '[빨리 가기] 수 → 일 (4일)', sch.headLine('수', '일', 4));
     const ff = sch.scheduleConfig({ schedule: SCHED }).ff;
@@ -516,6 +517,29 @@ if (sch && typeof engine.armFastForward === 'function') {
     ck('⑧ 평소 턴: 낱말 add는 그대로 (+180)', out2.state.vars[time.EPOCH_KEY] - plain.state.vars[time.EPOCH_KEY] === 180, String(out2.state.vars[time.EPOCH_KEY] - plain.state.vars[time.EPOCH_KEY]));
   }
   {
+    // 멈춤 이름 · 보고 변수 (v1.29.1) — 식 원문이 프롬프트와 패널에 나가고, 장부용 변수가 여섯 칸을 채워 정작 볼 변화가 잘렸다
+    {
+      const L = clone(BOT);
+      L.schedule.fastForward.stopLabel = '{fuel <= 0 ? "연료가 떨어졌다" : "지쳤다"}';
+      L.schedule.fastForward.report = ['fuel', 'milk'];
+      const lv = SC.require('validate').validateSchema(L);
+      ck('⑨ stopLabel · report 검증 통과', lv.errors.length === 0, J(lv.errors));
+      const st = engine.initState(L); st.meta.setupDone = true; st.vars.fuel = 2; st.vars.job_wed = '우유';
+      const send = engine.sendPhase(L, engine.armFastForward(L, st, true).state, { rng: seededRng('lbl', 1, 's') });
+      ck('⑨ 멈춤 줄이 이름으로 (식 원문 없음)', send.promptBlock.includes('멈췄다 — 연료가 떨어졌다 (빨리 가기 풀림)') && !send.promptBlock.includes('fuel <= 0'), send.promptBlock);
+      ck('⑨ 날 줄은 고른 변수만 그 차례로', send.promptBlock.includes('[수] 우유 — 연료 -1 · 우유 +10'), send.promptBlock);
+      st.vars.fuel = 0;
+      const no = engine.armFastForward(L, st, true);
+      ck('⑨ 못 거는 사유도 이름으로', !no.armed && /연료가 떨어졌다/.test(no.blocked) && !/fuel/.test(no.blocked), J(no.blocked));
+      const plain = clone(L); plain.schedule.fastForward.stopLabel = '물자가 바닥났다';
+      ck('⑨ 그냥 글도 된다', /물자가 바닥났다/.test(engine.armFastForward(plain, st, true).blocked || ''), '');
+      const badL = clone(L); badL.schedule.fastForward.stopLabel = '{fuel ?? 0}'; badL.schedule.fastForward.report = ['없는변수'];
+      const be = SC.require('validate').validateSchema(badL).errors.map((e) => e.path);
+      ck('⑨ 깨진 식 · 없는 변수는 오류', be.some((x) => x.includes('stopLabel')) && be.some((x) => x.includes('report')), J(be));
+      const w = SC.require('diagnose');
+      const rep = J(w.diagnose ? w.diagnose(L) : w);
+      ck('⑨ 진단이 요일 칸을 고정 변수로 안 잡는다 (패널이 바꾼다)', !/'job_(mon|tue|wed|thu|fri|sat)'[^"]*(바꾸는 곳이 하나도|안 변했습니다)/.test(rep), (rep.match(/'job_[a-z]+'[^"]{0,60}/) || [''])[0]);
+    }
     // 실행 중에 던지는 식 — 전송이 죽지 않는다 (stopWhen → 걸 때 막고, 걸린 채면 crisis / 하루 닫기 when → gate)
     const B = clone(BOT); B.schedule.fastForward.stopWhen = 'fuel - today_job < 3';
     const { s, st } = boot(B);

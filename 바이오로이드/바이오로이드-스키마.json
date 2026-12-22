@@ -147,6 +147,115 @@
       "format": "{v}회"
     },
     {
+      "id": "market",
+      "label": "이달 시세",
+      "type": "enum",
+      "enum": [
+        "평소 값",
+        "우유 +2 · 꿀 −4",
+        "우유 +2 · 술 −6",
+        "꿀 +4 · 우유 −2",
+        "꿀 +4 · 술 −6",
+        "술 +6 · 우유 −2",
+        "술 +6 · 꿀 −4"
+      ],
+      "init": "평소 값"
+    },
+    {
+      "id": "market_next",
+      "label": "다음 달 시세",
+      "type": "enum",
+      "enum": [
+        "—",
+        "우유 +2 · 꿀 −4",
+        "우유 +2 · 술 −6",
+        "꿀 +4 · 우유 −2",
+        "꿀 +4 · 술 −6",
+        "술 +6 · 우유 −2",
+        "술 +6 · 꿀 −4"
+      ],
+      "init": "—",
+      "quiet": "market_next == \"—\""
+    },
+    {
+      "id": "order_good",
+      "label": "납품 주문",
+      "type": "enum",
+      "enum": [
+        "없음",
+        "우유",
+        "꿀",
+        "술"
+      ],
+      "init": "없음"
+    },
+    {
+      "id": "order_left",
+      "label": "주문 남은 양",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 999,
+      "format": "{v}병"
+    },
+    {
+      "id": "order_next",
+      "label": "다음 주문",
+      "type": "enum",
+      "enum": [
+        "없음",
+        "우유",
+        "꿀",
+        "술"
+      ],
+      "init": "없음",
+      "quiet": "order_next == \"없음\""
+    },
+    {
+      "id": "order_weeks",
+      "label": "주문 남은 일요일",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 3,
+      "quiet": true
+    },
+    {
+      "id": "fame",
+      "label": "명성",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99999
+    },
+    {
+      "id": "news_roll",
+      "label": "시세 · 주문 굴림",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 100,
+      "quiet": true
+    },
+    {
+      "id": "deal_n",
+      "label": "방금 납품한 양",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "deal_val",
+      "label": "방금 납품한 값",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 999999,
+      "quiet": true
+    },
+    {
       "id": "diet",
       "label": "식단",
       "type": "enum",
@@ -602,6 +711,80 @@
       "expr": "interest_paid ? \"납입 ✓\" : (interest > 0 ? \"미납 — 일요일 통신판매에서\" : \"빚 없음\")"
     },
     {
+      "id": "milk_adj",
+      "label": "우유 시세",
+      "expr": "(market == \"우유 +2 · 꿀 −4\" or market == \"우유 +2 · 술 −6\") ? 2 : ((market == \"꿀 +4 · 우유 −2\" or market == \"술 +6 · 우유 −2\") ? -2 : 0)"
+    },
+    {
+      "id": "milk_worth",
+      "label": "우유 팔면",
+      "expr": "milk_val + milk * milk_adj",
+      "format": "{v}cr"
+    },
+    {
+      "id": "honey_adj",
+      "label": "꿀 시세",
+      "expr": "(market == \"꿀 +4 · 우유 −2\" or market == \"꿀 +4 · 술 −6\") ? 4 : ((market == \"우유 +2 · 꿀 −4\" or market == \"술 +6 · 꿀 −4\") ? -4 : 0)"
+    },
+    {
+      "id": "honey_worth",
+      "label": "꿀 팔면",
+      "expr": "honey_val + honey * honey_adj",
+      "format": "{v}cr"
+    },
+    {
+      "id": "liquor_adj",
+      "label": "술 시세",
+      "expr": "(market == \"술 +6 · 우유 −2\" or market == \"술 +6 · 꿀 −4\") ? 6 : ((market == \"우유 +2 · 술 −6\" or market == \"꿀 +4 · 술 −6\") ? -6 : 0)"
+    },
+    {
+      "id": "liquor_worth",
+      "label": "술 팔면",
+      "expr": "liquor_val + liquor * liquor_adj",
+      "format": "{v}cr"
+    },
+    {
+      "id": "rank",
+      "label": "등급 단계",
+      "expr": "(fame >= 400 ? 4 : (fame >= 220 ? 3 : (fame >= 100 ? 2 : (fame >= 30 ? 1 : 0))))"
+    },
+    {
+      "id": "rank_name",
+      "label": "정제소 등급",
+      "expr": "(rank == 1 ? \"동네 납품처\" : (rank == 2 ? \"조합 인증\" : (rank == 3 ? \"섹터 명산지\" : (rank == 4 ? \"코어 납품처\" : \"무명\"))))"
+    },
+    {
+      "id": "rank_next",
+      "label": "다음 등급까지",
+      "expr": "rank >= 4 ? 0 : (rank == 1 ? 100 : (rank == 2 ? 220 : (rank == 3 ? 400 : 30))) - fame"
+    },
+    {
+      "id": "order_bonus",
+      "label": "주문 보너스",
+      "expr": "(rank == 1 ? 250 : (rank == 2 ? 400 : (rank == 3 ? 600 : (rank == 4 ? 900 : 150))))",
+      "format": "{v}cr"
+    },
+    {
+      "id": "order_stock",
+      "label": "주문 품목 재고",
+      "expr": "(order_good == \"우유\" ? milk : (order_good == \"꿀\" ? honey : (order_good == \"술\" ? liquor : 0)))"
+    },
+    {
+      "id": "order_due",
+      "label": "주문 기한",
+      "expr": "order_weeks <= 1 ? (weekday == \"일\" ? \"오늘까지\" : \"이번 주 일요일까지\") : (order_weeks == 2 ? \"다음 주 일요일까지\" : \"다다음 주 일요일까지\")"
+    },
+    {
+      "id": "order_label",
+      "label": "납품 주문",
+      "expr": "order_good == \"없음\" ? \"없음\" : (order_left > 0 ? (order_good == \"우유\" ? \"섹터 7 협동조합 — 우유\" : (order_good == \"꿀\" ? \"섹터 7 협동조합 — 꿀\" : (order_good == \"술\" ? \"브램 머서의 잡화점 — 술\" : \"\"))) + \" \" + order_left + \"병 남음, \" + order_due + \" (다 채우면 +\" + order_bonus + \"cr)\" : order_good + \" 주문을 다 채웠다\")"
+    },
+    {
+      "id": "news",
+      "label": "소식",
+      "expr": "(market_next != \"—\" ? \"다음 달 시세 \" + market_next : \"\") + (market_next != \"—\" and order_next != \"없음\" ? \" / \" : \"\") + (order_next != \"없음\" ? \"내일부터 새 납품 주문 — \" + order_next + \" \" + (order_next == \"우유\" ? 45 : (order_next == \"꿀\" ? 22 : (order_next == \"술\" ? 15 : 0))) + \"병, 2주 안\" : \"\")"
+    },
+    {
       "id": "lack_feed",
       "label": "모자란 사료",
       "expr": "max(0, heads * 8 - feed)"
@@ -706,15 +889,80 @@
   },
   "actions": [
     {
+      "id": "deliver",
+      "label": "🚚 주문 납품",
+      "mode": "oneshot",
+      "when": "order_left > 0 and order_stock > 0",
+      "inject": "[납품] 주문받은 품목을 실어 보냈다 — 값은 장부에 들어왔다. 주문이 얼마나 찼는지는 현황의 납품 주문대로.",
+      "effects": [
+        {
+          "set": "deal_n",
+          "expr": "min(order_left, order_stock)"
+        },
+        {
+          "set": "deal_val",
+          "expr": "(order_good == \"우유\" ? round(milk_val * deal_n / max(milk, 1)) : (order_good == \"꿀\" ? round(honey_val * deal_n / max(honey, 1)) : (order_good == \"술\" ? round(liquor_val * deal_n / max(liquor, 1)) : 0)))"
+        },
+        {
+          "set": "credits",
+          "expr": "credits + deal_val + deal_n * (order_good == \"우유\" ? milk_adj : (order_good == \"꿀\" ? honey_adj : (order_good == \"술\" ? liquor_adj : 0))) + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
+        },
+        {
+          "set": "fame",
+          "expr": "fame + (deal_n > 0 and deal_n >= order_left ? 10 : 0)"
+        },
+        {
+          "set": "milk_val",
+          "expr": "milk_val - (order_good == \"우유\" ? deal_val : 0)"
+        },
+        {
+          "set": "milk",
+          "expr": "milk - (order_good == \"우유\" ? deal_n : 0)"
+        },
+        {
+          "set": "honey_val",
+          "expr": "honey_val - (order_good == \"꿀\" ? deal_val : 0)"
+        },
+        {
+          "set": "honey",
+          "expr": "honey - (order_good == \"꿀\" ? deal_n : 0)"
+        },
+        {
+          "set": "liquor_val",
+          "expr": "liquor_val - (order_good == \"술\" ? deal_val : 0)"
+        },
+        {
+          "set": "liquor",
+          "expr": "liquor - (order_good == \"술\" ? deal_n : 0)"
+        },
+        {
+          "set": "order_left",
+          "expr": "order_left - deal_n"
+        }
+      ]
+    },
+    {
       "id": "sell_milk",
       "label": "🥛 우유 출하",
       "mode": "oneshot",
       "when": "weekday == \"일\" and milk > 0",
-      "inject": "[통신판매] 우유를 전부 출하했다 — 값은 등급대로 장부에 들어왔다.",
+      "inject": "[통신판매] 우유를 전부 출하했다 — 값은 등급과 이달 시세대로 장부에 들어왔다.",
       "effects": [
         {
+          "set": "deal_n",
+          "expr": "order_good == \"우유\" ? min(order_left, milk) : 0"
+        },
+        {
           "set": "credits",
-          "expr": "credits + milk_val"
+          "expr": "credits + milk_worth + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
+        },
+        {
+          "set": "fame",
+          "expr": "fame + (deal_n > 0 and deal_n >= order_left ? 10 : 0)"
+        },
+        {
+          "set": "order_left",
+          "expr": "order_left - deal_n"
         },
         {
           "set": "milk",
@@ -731,11 +979,23 @@
       "label": "🍯 꿀 출하",
       "mode": "oneshot",
       "when": "weekday == \"일\" and honey > 0",
-      "inject": "[통신판매] 꿀을 전부 출하했다 — 값은 등급대로 장부에 들어왔다.",
+      "inject": "[통신판매] 꿀을 전부 출하했다 — 값은 등급과 이달 시세대로 장부에 들어왔다.",
       "effects": [
         {
+          "set": "deal_n",
+          "expr": "order_good == \"꿀\" ? min(order_left, honey) : 0"
+        },
+        {
           "set": "credits",
-          "expr": "credits + honey_val"
+          "expr": "credits + honey_worth + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
+        },
+        {
+          "set": "fame",
+          "expr": "fame + (deal_n > 0 and deal_n >= order_left ? 10 : 0)"
+        },
+        {
+          "set": "order_left",
+          "expr": "order_left - deal_n"
         },
         {
           "set": "honey",
@@ -752,11 +1012,23 @@
       "label": "🍶 술 출하",
       "mode": "oneshot",
       "when": "weekday == \"일\" and liquor > 0",
-      "inject": "[통신판매] 술을 전부 출하했다 — 값은 등급대로 장부에 들어왔다.",
+      "inject": "[통신판매] 술을 전부 출하했다 — 값은 등급과 이달 시세대로 장부에 들어왔다.",
       "effects": [
         {
+          "set": "deal_n",
+          "expr": "order_good == \"술\" ? min(order_left, liquor) : 0"
+        },
+        {
           "set": "credits",
-          "expr": "credits + liquor_val"
+          "expr": "credits + liquor_worth + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
+        },
+        {
+          "set": "fame",
+          "expr": "fame + (deal_n > 0 and deal_n >= order_left ? 10 : 0)"
+        },
+        {
+          "set": "order_left",
+          "expr": "order_left - deal_n"
         },
         {
           "set": "liquor",
@@ -905,6 +1177,10 @@
           "expr": "(a_did == \"우유\" or a_did == \"꿀\" or a_did == \"술\") ? (a_r1 <= a_bad ? \"불량\" : (a_r2 <= a_hi ? \"상급\" : (a_r2 <= a_hi + a_mid ? \"보통\" : \"하급\"))) : ((a_did == \"식수\" or a_did == \"연료\") ? (a_r1 <= a_bad ? \"불량\" : \"보통\") : \"—\")"
         },
         {
+          "set": "fame",
+          "expr": "fame + (a_res == \"상급\" ? 1 : 0)"
+        },
+        {
           "set": "a_got",
           "expr": "(a_res == \"—\" or a_res == \"불량\") ? 0 : (a_did == \"우유\" ? max(0, min(12 + (diet == \"단백\" ? 2 : 0) + (upg_refine == 1 ? 1 : (upg_refine == 2 ? 2 : (upg_refine == 3 ? 3 : 0))), 80 - milk)) : (a_did == \"꿀\" ? max(0, min(6 + (diet == \"당분\" ? 1 : 0) + (upg_refine == 1 ? 1 : (upg_refine == 2 ? 1 : (upg_refine == 3 ? 2 : 0))), 40 - honey)) : (a_did == \"술\" ? max(0, min(4 + (diet == \"당분\" ? 1 : 0) + (upg_refine == 1 ? 0 : (upg_refine == 2 ? 1 : (upg_refine == 3 ? 1 : 0))), 26 - liquor)) : (a_did == \"식수\" ? 32 + (diet == \"수분\" ? 5 : 0) : (a_did == \"연료\" ? 19 + (diet == \"섬유\" ? 3 : 0) : 0)))))"
         },
@@ -1009,6 +1285,46 @@
           "expr": "weekday == \"일\" ? false : interest_paid"
         },
         {
+          "set": "market",
+          "expr": "(weekday == \"일\" and market_next != \"—\") ? market_next : market"
+        },
+        {
+          "set": "market_next",
+          "expr": "weekday == \"일\" ? \"—\" : market_next"
+        },
+        {
+          "set": "order_good",
+          "expr": "(weekday == \"일\" and order_next != \"없음\") ? order_next : order_good"
+        },
+        {
+          "set": "order_left",
+          "expr": "(weekday == \"일\" and order_next != \"없음\") ? (order_next == \"우유\" ? 45 : (order_next == \"꿀\" ? 22 : (order_next == \"술\" ? 15 : 0))) : order_left"
+        },
+        {
+          "set": "order_weeks",
+          "expr": "weekday == \"일\" ? (order_next != \"없음\" ? 2 : max(order_weeks - 1, 0)) : order_weeks"
+        },
+        {
+          "set": "order_next",
+          "expr": "weekday == \"일\" ? \"없음\" : order_next"
+        },
+        {
+          "set": "news_roll",
+          "expr": "rand(1, 6)"
+        },
+        {
+          "set": "market_next",
+          "expr": "(weekday == \"토\" and dom < (month == 2 ? 28 : ((month == 4 or month == 6 or month == 9 or month == 11) ? 30 : 31)) and dom + 8 > (month == 2 ? 28 : ((month == 4 or month == 6 or month == 9 or month == 11) ? 30 : 31))) ? (news_roll == 1 ? \"우유 +2 · 꿀 −4\" : (news_roll == 2 ? \"우유 +2 · 술 −6\" : (news_roll == 3 ? \"꿀 +4 · 우유 −2\" : (news_roll == 4 ? \"꿀 +4 · 술 −6\" : (news_roll == 5 ? \"술 +6 · 우유 −2\" : \"술 +6 · 꿀 −4\"))))) : market_next"
+        },
+        {
+          "set": "news_roll",
+          "expr": "rand(1, 3)"
+        },
+        {
+          "set": "order_next",
+          "expr": "(weekday == \"토\" and order_weeks <= 1) ? (news_roll == 1 ? \"우유\" : (news_roll == 2 ? \"꿀\" : \"술\")) : order_next"
+        },
+        {
           "set": "location",
           "expr": "\"숙소\""
         }
@@ -1035,12 +1351,20 @@
       {
         "id": "store",
         "label": "📦 창고",
-        "template": "<div><b>📦 창고</b> — {date} ({weekday})</div><div>우유 {milk} / 80병 — 팔면 {milk_val}cr</div><div>꿀 {honey} / 40병 — 팔면 {honey_val}cr</div><div>술 {liquor} / 26병 — 팔면 {liquor_val}cr</div><div>사료 {feed}포대 · 식수 {water}L — 하루 {heads}씩</div><div>연료 {fuel}kg — 하루 {fuel_need}kg (탱크 {tank_temp}°C · 전력 {power}%)</div><div>용량을 넘긴 품목은 버려진다</div>"
+        "template": "<div><b>📦 창고</b> — {date} ({weekday})</div><div>우유 {milk} / 80병 — 팔면 {milk_worth}cr</div><div>꿀 {honey} / 40병 — 팔면 {honey_worth}cr</div><div>술 {liquor} / 26병 — 팔면 {liquor_worth}cr</div><div>사료 {feed}포대 · 식수 {water}L — 하루 {heads}씩</div><div>연료 {fuel}kg — 하루 {fuel_need}kg (탱크 {tank_temp}°C · 전력 {power}%)</div><div>용량을 넘긴 품목은 버려진다</div>"
       },
       {
         "id": "ledger",
         "label": "📒 장부",
         "template": "<div><b>📒 장부</b> — {week}주차</div><div>소지금 {credits}cr · 빚 {debt}cr</div><div>이번 주 이자 {interest}cr — {paid_label} · 연체 {late}회</div><div>{a_in and a_did != \"—\" ? \"아즈키 — 지난 하루 \" + a_say : \"\"}</div>"
+      },
+      {
+        "id": "market",
+        "label": "📋 시세·주문",
+        "actions": [
+          "deliver"
+        ],
+        "template": "<div><b>📋 시세</b> — 이달 {market}</div><div>한 병 값(cr) 상·보통·하: 우유 {11 + milk_adj}·{8 + milk_adj}·{5 + milk_adj} / 꿀 {21 + honey_adj}·{16 + honey_adj}·{11 + honey_adj} / 술 {32 + liquor_adj}·{24 + liquor_adj}·{16 + liquor_adj}</div><div><b>🚚 납품 주문</b> — {order_label}</div><div>{order_left > 0 ? \"창고에 \" + order_good + \" \" + order_stock + \"병\" : \"\"}</div><div>{news != \"\" ? \"📮 \" + news : \"\"}</div><div><b>🏅 정제소 등급</b> — {rank_name} · 명성 {fame}{rank_next > 0 ? \" (다음 등급까지 \" + rank_next + \")\" : \" (끝 등급)\"}</div><div>주문을 다 채우면 명성 +10, 상급이 나온 날 한 사람마다 +1. 등급이 오르면 주문 보너스가 150 → 250 → 400 → 600 → 900cr로 커진다.</div><div>주문 품목은 평소처럼 값을 받고, 기한 안에 다 채우면 보너스가 붙는다. 나눠 내도 되고 일요일 출하도 주문부터 채운다.</div><div>시세는 달마다, 주문은 2주마다 바뀐다 — 일요일 아침에 미리 알리고 그날 밤부터 적용된다.</div>"
       },
       {
         "id": "shop",
@@ -1055,7 +1379,7 @@
           "buy_supply",
           "pay_principal"
         ],
-        "template": "<div><b>🏪 통신판매</b> — 일요일에만 트럭이 온다 · 오늘 {weekday}</div><div>값(cr) 상·보통·하: 우유 11·8·5 / 꿀 21·16·11 / 술 32·24·16 · 식수 3 · 연료 5 · 사료 8</div><div>소지금 {credits}cr · 이번 주 이자 {interest}cr ({paid_label}) · 한 주 살림 {supply_cost}cr</div><div>같이 걸면 출하 → 이자 → 살림 → 원금 차례 — 돈이 모자라면 뒤엣것이 취소된다 · 시설은 누르는 즉시 값이 빠진다</div>"
+        "template": "<div><b>🏪 통신판매</b> — 일요일에만 트럭이 온다 · 오늘 {weekday}</div><div>이달 값(cr) 상·보통·하: 우유 {11 + milk_adj}·{8 + milk_adj}·{5 + milk_adj} / 꿀 {21 + honey_adj}·{16 + honey_adj}·{11 + honey_adj} / 술 {32 + liquor_adj}·{24 + liquor_adj}·{16 + liquor_adj} · 식수 3 · 연료 5 · 사료 8</div><div>소지금 {credits}cr · 이번 주 이자 {interest}cr ({paid_label}) · 한 주 살림 {supply_cost}cr</div><div>같이 걸면 출하 → 이자 → 살림 → 원금 차례 — 돈이 모자라면 뒤엣것이 취소된다 · 시설은 누르는 즉시 값이 빠진다</div>"
       },
       {
         "id": "works",
@@ -1160,12 +1484,12 @@
         {
           "id": "merchant",
           "weight": 2,
-          "when": "liquor >= 2",
+          "when": "liquor >= 2 and not (order_good == \"술\" and order_left > 0)",
           "notify": "밀브룩 잡화점의 브램 머서가 들러, 술을 웃돈을 얹어 전부 사 갔다.",
           "effects": [
             {
               "set": "credits",
-              "expr": "credits + liquor_val + liquor * 6"
+              "expr": "credits + liquor_worth + liquor * 6"
             },
             {
               "set": "liquor",
@@ -1199,6 +1523,41 @@
     },
     "events": [
       {
+        "id": "first_news",
+        "when": "order_good == \"없음\"",
+        "notify": "관리 사무실 책상에 이달 시세표와 납품 주문서가 놓여 있었다 — 내용은 현황의 시세와 납품 주문대로다.",
+        "effects": [
+          {
+            "set": "news_roll",
+            "expr": "rand(1, 6)"
+          },
+          {
+            "set": "market",
+            "expr": "(news_roll == 1 ? \"우유 +2 · 꿀 −4\" : (news_roll == 2 ? \"우유 +2 · 술 −6\" : (news_roll == 3 ? \"꿀 +4 · 우유 −2\" : (news_roll == 4 ? \"꿀 +4 · 술 −6\" : (news_roll == 5 ? \"술 +6 · 우유 −2\" : \"술 +6 · 꿀 −4\")))))"
+          },
+          {
+            "set": "news_roll",
+            "expr": "rand(1, 3)"
+          },
+          {
+            "set": "order_good",
+            "expr": "(news_roll == 1 ? \"우유\" : (news_roll == 2 ? \"꿀\" : \"술\"))"
+          },
+          {
+            "set": "order_left",
+            "expr": "(order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : 0)))"
+          },
+          {
+            "set": "order_weeks",
+            "expr": "weekday == \"일\" ? 3 : 2"
+          },
+          {
+            "set": "order_next",
+            "expr": "\"없음\""
+          }
+        ]
+      },
+      {
         "id": "foreclosure_warn",
         "when": "late >= 2",
         "once": true,
@@ -1211,6 +1570,34 @@
         "once": true,
         "effects": [],
         "notify": "중앙신용청에서 완납 증명서가 왔다 — 정제소의 빚이 모두 청산됐다."
+      },
+      {
+        "id": "rank_1",
+        "when": "rank >= 1",
+        "once": true,
+        "effects": [],
+        "notify": "섹터 7 협동조합 소식지에 정제소 이야기가 실렸다 — 이제 '동네 납품처'로 불린다."
+      },
+      {
+        "id": "rank_2",
+        "when": "rank >= 2",
+        "once": true,
+        "effects": [],
+        "notify": "섹터 7 협동조합 소식지에 정제소 이야기가 실렸다 — 이제 '조합 인증'으로 불린다."
+      },
+      {
+        "id": "rank_3",
+        "when": "rank >= 3",
+        "once": true,
+        "effects": [],
+        "notify": "섹터 7 협동조합 소식지에 정제소 이야기가 실렸다 — 이제 '섹터 명산지'로 불린다."
+      },
+      {
+        "id": "rank_4",
+        "when": "rank >= 4",
+        "once": true,
+        "effects": [],
+        "notify": "섹터 7 협동조합 소식지에 정제소 이야기가 실렸다 — 이제 '코어 납품처'로 불린다."
       },
       {
         "id": "a_faint",
@@ -1377,14 +1764,26 @@
           },
           {
             "var": "late"
+          },
+          {
+            "var": "market"
+          },
+          {
+            "var": "order_label"
+          },
+          {
+            "var": "rank_name"
+          },
+          {
+            "var": "fame"
           }
         ]
       }
     ]
   },
   "promptState": {
-    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} · 식단 {diet}\n아즈키: 오늘 {a_now} · 컨디션 {a_cond} · 기분 {a_mood} · 포만 {a_sat} · 친밀도 {a_int} · 지난 하루 {a_say}\n창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대\n공장: 전력 {power}% · 탱크 {tank_temp}°C\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회",
-    "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·품질·재고·돈은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
+    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} · 식단 {diet}\n아즈키: 오늘 {a_now} · 컨디션 {a_cond} · 기분 {a_mood} · 포만 {a_sat} · 친밀도 {a_int} · 지난 하루 {a_say}\n창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대\n공장: 전력 {power}% · 탱크 {tank_temp}°C\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회\n시세: 이달 {market} (한 병 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n{news != \"\" ? \"소식: \" + news : \"\"}",
+    "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
   },
   "updater": {
     "allow": [

@@ -26,7 +26,8 @@ function play(seed, opt) {
   const lv = Object.fromEntries(Object.keys(T.cost).map((k) => [k, 0]));
   lv.사람 = o.people - 1;
   Object.assign(lv, o.lv || {});
-  let cash = T.start.credits, debt = T.start.debt, late = 0, sold = 0, townSum = 0, faints = 0, wasted = 0, orders = 0, orderDone = 0;
+  let cash = T.start.credits, debt = T.start.debt, late = 0, sold = 0, townSum = 0, faints = 0, wasted = 0, orders = 0, orderDone = 0, fame = 0;
+  const rank = () => T.fame.at.filter((x) => fame >= x).length - 1;
   let swing = {}, order = null, growing = [], earn = 0;
   const log = [];
   for (let w = 0; w < o.weeks; w++) {
@@ -41,7 +42,7 @@ function play(seed, opt) {
     let jobs;
     if (o.pick === 'flex') {
       const by = [...GOODS].sort((a, b) => value(b) - value(a));
-      if (order && order.left > 0 && value(order.g) * 4 + T.order.bonus / T.order.every > value(by[0]) * 4) by.sort((a, b) => (b === order.g) - (a === order.g));
+      if (order && order.left > 0 && value(order.g) * 4 + T.fame.bonus[rank()] / T.order.every > value(by[0]) * 4) by.sort((a, b) => (b === order.g) - (a === order.g));
       jobs = ps.map((_, i) => by[i % 3]);
     } else jobs = ps.map(() => o.pick);
     let util = 0;
@@ -82,6 +83,7 @@ function play(seed, opt) {
         if (R() < at(T.defect, p.c)[1]) p.m = cl(p.m + T.heart.defect);
         else {
           const [, hi, mid] = at(T.grade, p.m), x = R(), k = x < hi ? 0 : x < hi + mid ? 1 : 2;
+          if (k === 0) fame += T.fame.fine;
           const n = g.q + (dishes.includes(jobs[i]) ? g.dish[lv.부엌 >= 2 ? 1 : 0] : 0) + g.refine[lv.정제실];
           const fit = Math.max(0, Math.min(n, g.store[lv.창고] - s.n));
           s.n += fit; s.v += fit * (g.price[k] + swing[jobs[i]]); wasted += n - fit;
@@ -92,7 +94,7 @@ function play(seed, opt) {
     }
     // 일요일 정산 — 판매 · 주문 · 마을 → 이자 → 생활비 → 투자
     let inc = GOODS.reduce((a, g) => a + stock[g].v, 0) + util;
-    if (order && order.left > 0) { order.left -= stock[order.g].n; if (order.left <= 0) { inc += T.order.bonus; orderDone++; } }
+    if (order && order.left > 0) { order.left -= stock[order.g].n; if (order.left <= 0) { inc += T.fame.bonus[rank()]; fame += T.fame.order; orderDone++; } }
     const town = ZONES.reduce((a, z) => a + T.town[z][o.town ? 5 : lv[z]], 0);
     const heads = ps.length + growing.length;
     const live = 7 * (heads * (T.living.feed + T.living.water) + T.living.fuel[lv.보일러]) + T.ranch.feed[lv.목장] - Math.min(grown, 7 * heads * T.living.feed);   // 밭 사료는 먹는 만큼만 값을 한다
@@ -118,7 +120,7 @@ function play(seed, opt) {
       if (!next.length && debt > 0 && cash > keep) { const x = Math.min(debt, cash - keep); debt -= x; cash -= x; }
     }
     earn += net;
-    log.push({ w: w + 1, inc, town, net, cheapest, bought, n: ps.length, debt, cash });
+    log.push({ w: w + 1, inc, town, net, cheapest, bought, n: ps.length, debt, cash, fame, rank: rank(), orders, orderDone });
   }
   return { earn, cash, debt, late, sold, townSum, faints, wasted, orders, orderDone, log, lv, c: ps[0].c, m: ps[0].m };
 }
@@ -197,6 +199,15 @@ console.log('━━ 6. 품목 · 주문 ━━');
   }
   const d = avg({ weeks: 12, people: 2, buy: 'none' }, (r) => r.orderDone / r.orders);
   check('두 명이면 주문을 절반 넘게 채운다', d > 0.5 && d < 0.98, `${r0(d * 100)}%`);
+}
+console.log('━━ 6-0. 명성과 등급 (사람 먼저 모으는 운영) ━━');
+{
+  const last = T.fame.at.length - 1, first = (k, opt = {}) => med({ weeks: 60, ...opt }, (r) => (r.log.find((l) => l.rank >= k) || { w: 99 }).w);
+  const at = T.fame.at.slice(1).map((_, i) => first(i + 1)), slow = first(1, { care: false });
+  check('둘째 등급은 10주 안, 끝 등급은 30~45주', at[0].mid <= 10 && slow.mid <= 13 && at[last - 1].mid >= 30 && at[last - 1].mid <= 45, at.map((x, i) => `${T.fame.names[i + 1]} ${x.mid}주`).join(' · ') + ` (대화 없이 첫 승급 ${slow.mid}주)`);
+  // 등급마다 그 등급에 머문 주의 판매 수입 대비 — 보너스는 두 주에 한 번이라 반으로 센다
+  const share = T.fame.bonus.map((b, k) => { let inc = 0, n = 0; for (let i = 0; i < N; i++) for (const l of play(i * 7919 + 13, { weeks: 60 }).log) if (l.rank === k) { inc += l.inc; n++; } return b / T.order.every / (inc / n); });
+  check('주문 보너스가 어느 등급에서나 주 벌이의 8~18% — 갈수록 묻히지 않는다', share.every((x) => x > 0.08 && x < 0.18), share.map((x) => r0(x * 100) + '%').join(' · '));
 }
 console.log('━━ 6-1. 밭일 담당 (벌이 − 생활비 − 이자, 16주) ━━');
 {

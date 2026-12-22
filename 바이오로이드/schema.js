@@ -546,42 +546,46 @@ function buildSchema(people, pics) {
   S.actions = [DELIVER, ...SHOP_ACTIONS, SLEEP];
 
   // ═══ 🏭 공장 패널 ═══ 자리표시자는 식 값 그대로 들어간다(변수 format 안 탐) — 단위를 여기 쓴다
-  const STORE_TPL = [
-    '<div><b>📦 창고</b> — {date} ({weekday})</div>',
-    ...Object.entries(GOODS).map(([job, g]) => `<div>${job} {${g.v}} / {${g.v}_cap}${g.unit} — 팔면 {${g.v}_worth}cr</div>`),
-    '<div>재료 콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat}</div>',
-    '<div>사료 {feed}포대 — 하루 {heads} · 식수 {water}L — 오늘 {water_need}{ranch_feed > 0 ? " (새가 일요일마다 사료 " + ranch_feed + "포대)" : ""}</div>',
-    '<div>연료 {fuel}kg — 오늘 {fuel_need}kg (탱크 {tank_temp}°C · 전력 {power}%)</div>',
-    '<div>용량을 넘긴 품목은 버려진다</div>',
-  ].join('');
-  const LEDGER_TPL = [
-    '<div><b>📒 장부</b> — {week}주차</div>',
-    '<div>소지금 {credits}cr · 빚 {debt}cr</div>',
-    '<div>이번 주 이자 {interest}cr — {paid_label} · 연체 {late}회{relief_owed > 0 ? " · 구제 대출 " + relief_owed + "cr" : ""}</div>',
-    ...people.map((p) => `<div>{${p.id}_in and ${p.id}_did != "—" ? ${Q(`${p.name} — 지난 하루 `)} + ${p.id}_say : ""}</div>`),
-  ].join('');
+  // 💡 화면은 엔진의 전광판 조각으로 짠다 (v1.36.0, core/tablet.js): sct-bds > sct-bd(판) · sct-tr(표) · sct-stat(이름 + 숫자) · sct-gauge(눈금).
+  // 규칙 하나 — 제목 · 이름 · 숫자 · 아이콘은 도트(sct-led), 긴 설명은 보통 글자
+  const led = (text, cls = '') => `<b class="sct-led${cls ? ' ' + cls : ''}">${text}</b>`;
+  const stat = (name, value, cls = 'sct-c-ice', size = '') => `<div class="sct-stat"><small>${name}</small>${led(value, `${size ? size + ' ' : ''}${cls}`)}</div>`;
+  const board = (title, body) => `<div class="sct-bd">${title ? `<h4>${title}</h4>` : ''}${body}</div>`;
+  const row = (cols, cells, cls = '') => `<div class="sct-tr${cls ? ' ' + cls : ''}"${cols ? ` style="--c:${cols}"` : ''}>${cells.join('')}</div>`;
+  const gauge = (part, all) => `<div class="sct-gauge"><i style="width:{round(100 * min(1, (${part}) / max(1, ${all})))}%"></i></div>`;
+  const boards = (...parts) => `<div class="sct-bds">${parts.join('')}</div>`;
+  const cols = (...parts) => `<div class="sct-cols">${parts.join('')}</div>`;
+  const GOOD_ICON = { 우유: '🥛', 꿀: '🍯', 술: '🍶' };
+  const enough = (have, need) => `{${have} < ${need} ? "sct-c-bad" : "sct-c-ok"}`;
+  const STORE_COLS = 'minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,2fr) minmax(0,1.1fr)';
+  const STORE_TPL = boards(
+    board('', row(STORE_COLS, ['<span>📦 창고</span>', '<span>재고</span>', '<span>찬 만큼</span>', '<span>팔면</span>'], 'sct-th')
+      + Object.entries(GOODS).map(([j, g]) => row(STORE_COLS, [led(`${GOOD_ICON[j]} ${j}`), led(`{${g.v}}/{${g.v}_cap}${g.unit}`, 'sct-c-ice'), gauge(g.v, `${g.v}_cap`), led(`{${g.v}_worth}cr`, 'sct-c-warn')])).join('')
+      + '<p>용량을 넘긴 품목은 버려진다</p>'),
+    cols(
+      board('🥕 재료', `<div class="sct-stats">${Object.entries(LARDER).map(([n, v]) => stat(n, `{${v}}`)).join('')}</div>`),
+      board('🔋 살림', `<div class="sct-stats">${stat('사료 · 하루 {heads}', '{feed}포대', enough('feed', 'heads'))}${stat('식수 · 오늘 {water_need}', '{water}L', enough('water', 'water_need'))}${stat('연료 · 오늘 {fuel_need}', '{fuel}kg', enough('fuel', 'fuel_need'))}</div><p>탱크 {tank_temp}°C · 전력 {power}%{ranch_feed > 0 ? " · 새가 일요일마다 사료 " + ranch_feed + "포대" : ""}</p>`)),
+    board('📒 장부 — {week}주차', `<div class="sct-stats">${stat('소지금', '{credits}cr', 'sct-c-warn')}${stat('빚', '{debt}cr', '{debt > 0 ? "sct-c-bad" : "sct-c-ok"}')}${stat('이번 주 이자', '{interest}cr', '{interest > 0 and not interest_paid ? "sct-c-bad" : "sct-c-ok"}')}</div><p>{paid_label} · 연체 {late}회{relief_owed > 0 ? " · 구제 대출 " + relief_owed + "cr" : ""}</p>`
+      + people.map((p) => `<p>{${p.id}_in and ${p.id}_did != "—" ? ${Q(`${p.name} — 지난 하루 `)} + ${p.id}_say : ""}</p>`).join('')));
   // 이달 값 — 병마다 오르내림을 얹은 등급별 값
-  // 📈 전광판 (v1.34.0 sct-led) — 제목 · 숫자 · 이모지는 도트로, 긴 설명은 보통 글자로
-  const MK_ICON = { 우유: '🥛', 꿀: '🍯', 술: '🍶' }, ORDER_QTY = orderQty('order_good');
-  const MARKET_TPL = '<div class="mk">' + [
-    `<div class="mk-run"><b class="sct-led sct-led-run">{news != "" ? "📮 " + news : "📈 이달 시세 " + market} 　 🚚 납품 주문 {order_label} 　 🏅 정제소 등급 {rank_name}</b></div>`,
-    '<div class="mk-tb"><div class="mk-r mk-h"><span>한 병 값(cr)</span><span>상급</span><span>보통</span><span>하급</span><span>이달</span></div>',
-    ...Object.entries(GOODS).map(([j, g]) => `<div class="mk-r"><b class="sct-led">${MK_ICON[j]} ${j}</b>${T.goods[j].price.map((p) => `<b class="sct-led mk-n">{${p} + ${g.v}_adj}</b>`).join('')}<b class="sct-led {${g.v}_adj > 0 ? "mk-up" : (${g.v}_adj < 0 ? "mk-down" : "mk-flat")}">{${g.v}_adj > 0 ? "▲" + ${g.v}_adj : (${g.v}_adj < 0 ? "▼" + abs(${g.v}_adj) : "―")}</b></div>`),
-    '</div><div class="mk-2"><div class="mk-c"><h4>🚚 납품 주문</h4>',
-    `<b class="sct-led sct-led-l mk-gold">{order_good == ${Q(NONE)} ? "없음" : order_good + " " + (${ORDER_QTY} - order_left) + "/" + ${ORDER_QTY}}</b><div class="mk-g"><i style="width:{order_good == ${Q(NONE)} ? 0 : round(100 * (${ORDER_QTY} - order_left) / max(1, ${ORDER_QTY}))}%"></i></div>`,
-    '<p>{order_label}</p></div><div class="mk-c"><h4>🏅 정제소 등급</h4><b class="sct-led sct-led-l mk-up">{rank_name}</b><p>명성 {fame}{rank_next > 0 ? " · 다음 등급까지 " + rank_next : " · 끝 등급"}</p>',
-    `<p>주문을 다 채우면 명성 +${T.fame.order}, 상급이 나온 날 한 사람마다 +${T.fame.fine}. 등급이 오르면 주문 보너스가 ${T.fame.bonus.join(' → ')}cr로 커진다.</p></div></div>`,
-    `<p>식수 ${T.utility.식수.price} · 연료 ${T.utility.연료.price} · 사료 ${T.living.feed} — 시세는 달마다, 주문은 2주마다 바뀐다. 일요일 아침에 미리 알리고 그날 밤부터 적용된다.</p>`,
-  ].join('') + '</div>';
+  const ORDER_QTY = orderQty('order_good'), PRICE_COLS = 'minmax(0,1.5fr) repeat(4,minmax(0,1fr))';
+  const MARKET_TPL = boards(
+    `<div class="sct-bd sct-belt">${led('{news != "" ? "📮 " + news : "📈 이달 시세 " + market} 　 🚚 납품 주문 {order_label} 　 🏅 정제소 등급 {rank_name}', 'sct-led-run')}</div>`,
+    board('', row(PRICE_COLS, ['한 병 값(cr)', '상급', '보통', '하급', '이달'].map((x) => `<span>${x}</span>`), 'sct-th')
+      + Object.entries(GOODS).map(([j, g]) => row(PRICE_COLS, [led(`${GOOD_ICON[j]} ${j}`), ...T.goods[j].price.map((p) => led(`{${p} + ${g.v}_adj}`, 'sct-c-ice')),
+        led(`{${g.v}_adj > 0 ? "▲" + ${g.v}_adj : (${g.v}_adj < 0 ? "▼" + abs(${g.v}_adj) : "―")}`, `{${g.v}_adj > 0 ? "sct-c-ok" : (${g.v}_adj < 0 ? "sct-c-bad" : "sct-c-dim")}`)])).join('')),
+    cols(
+      board('🚚 납품 주문', led(`{order_good == ${Q(NONE)} ? "없음" : order_good + " " + (${ORDER_QTY} - order_left) + "/" + ${ORDER_QTY}}`, 'sct-led-l sct-c-warn') + gauge(`order_good == ${Q(NONE)} ? 0 : ${ORDER_QTY} - order_left`, ORDER_QTY) + '<p>{order_label}</p>'),
+      board('🏅 정제소 등급', led('{rank_name}', 'sct-led-l sct-c-ok') + `<p>명성 {fame}{rank_next > 0 ? " · 다음 등급까지 " + rank_next : " · 끝 등급"}</p><p>주문을 다 채우면 명성 +${T.fame.order}, 상급이 나온 날 한 사람마다 +${T.fame.fine}. 등급이 오르면 주문 보너스가 ${T.fame.bonus.join(' → ')}cr로 커진다.</p>`)),
+    `<p>식수 ${T.utility.식수.price} · 연료 ${T.utility.연료.price} · 사료 ${T.living.feed} — 시세는 달마다, 주문은 2주마다 바뀐다. 일요일 아침에 미리 알리고 그날 밤부터 적용된다.</p>`);
   const levelCost = (list, v) => byLevel(list, v);
   const onSunday = (more, label) => ({ requires: `${SUN} and relief_owed == 0${more ? ` and ${more}` : ''}`, ...(label ? { requiresLabel: `${label} · 구제 대출이 있으면 갚은 뒤에` } : {}) });
   const growIds = cands.map((p) => `grow_${p.id}`);
-  const FIELD_TPL = [
-    '<div><b>다음 토요일 수확</b> — 콩 {bean_plots * plot_grow} · 사탕무 {beet_plots * plot_grow} · 채소 {veg_plots * plot_grow}</div>',
-    '<div><b>🐔 목장</b> — {upg_ranch > 0 ? ranch_name + " · 매주 고기 " + ranch_meat + "개 · 먹이 사료 " + ranch_feed + "포대" : "아직 비어 있다 — 🔧 시설에서 닭부터"}</div>',
-    `<div>지금 콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat} — 칸마다 ${T.field.max}개까지, 넘치면 버려진다</div>`,
-    `<div>농장 담당은 하루에 구획마다 하나씩 더 거두고 사료 ${T.farm.feed / T.living.feed}포대를 얻는다. 목장이 있으면 고기도 하나.</div>`,
-  ].join('');
+  const FIELD_TPL = boards(
+    cols(
+      board('🧺 다음 토요일 수확', `<div class="sct-stats">${Object.entries(CROPS).map(([n, v]) => stat(n, `{${v}_plots > 0 ? "+" + ${v}_plots * plot_grow : "0"}`, `{${v}_plots > 0 ? "sct-c-ok" : "sct-c-dim"}`)).join('')}</div><p>농장 담당은 하루에 구획마다 하나씩 더 거두고 사료 ${T.farm.feed / T.living.feed}포대를 얻는다</p>`),
+      board('🥕 지금 있는 재료', `<div class="sct-stats">${Object.entries(LARDER).map(([n, v]) => stat(n, `{${v}}`)).join('')}</div><p>칸마다 ${T.field.max}개까지, 넘치면 버려진다</p>`),
+      board('🐔 목장', led('{upg_ranch > 0 ? ranch_name : "비어 있음"}', '{upg_ranch > 0 ? "sct-c-warn" : "sct-c-dim"}') + '<p>{upg_ranch > 0 ? "매주 고기 " + ranch_meat + "개 · 먹이 사료 " + ranch_feed + "포대. 농장 담당이 있으면 고기도 하루 하나" : "🔧 시설에서 닭부터 들인다"}</p>')));
   // 📟 태블릿 (v1.31.0 nav: 'apps') — 탭 하나가 앱 하나. 모양은 skin.js
   const info = (title, note, button) => ({ title, note, button });
   const works = [
@@ -598,20 +602,18 @@ function buildSchema(people, pics) {
   const zoneNote = (z) => `매주 {${z.v}_pay}cr{${z.v} < ${z.top} ? " → " + ${byLevel(T.town[z.key].slice(1).concat(0), z.v)} + "cr · 다음엔 " + ${byLevel(T.cost[z.key].map((_, i) => Q(opensAt(z.key, i + 1))).concat('""'), z.v)} : " · 다 지었다"}`;
   const tone7 = (k) => byTemp(`ft_${k}`, (b) => Q({ 폭염: 'hot', 더움: 'warm', 한파: 'cold', 추움: 'cool' }[b.name] || 'mild'));
   const bodySay = (b) => { const s = (n) => (n > 0 ? `+${n}` : `−${-n}`); return [b.work && b.work === b.rest ? `컨디션 ${s(b.work)}` : b.work ? `일하면 컨디션 ${s(b.work)}, 쉬면 ${s(b.rest)}` : '', b.farm ? `농장은 ${s(b.farm)} 더` : '', b.water ? `식수 한 사람 ${b.water}L 더` : '', b.fuel ? `연료 ${b.fuel}kg 더` : ''].filter(Boolean).join(' · ') || '영향 없음'; };
-  const SKY_TPL = [
-    `<div class="wx-week">${DAY7.map((k) => `<div class="wx-day wx-{${tone7(k)}} wx-{(${ahead(k)}) ? "next" : "past"}"><b>${WEEK[k - 1]}</b><i>{${iconOf(`fw_${k}`)}}</i><strong>{ft_${k}}°</strong><small>{(${ahead(k)}) ? ${byTemp(`ft_${k}`, (b) => Q(b.name))} : "지남"}</small></div>`).join('')}</div>`,
-    '<div><b>오늘</b> — {sky_icon} {weather} {temp}°C, {temp_band}</div>',
-    '<div><b>몸</b> — {sky_note}</div>',
-    ...SKY.bands.filter((b) => b.name !== '포근함').map((b) => `<div><b>${b.name}</b> ${b.lo > -50 ? `${b.lo}°부터` : `${BAND.추움.lo - 1}°부터 아래`} — ${bodySay(b)}</div>`),
-    '<div>{upg_quarters > 0 ? "숙소 " + upg_quarters + "단계 덕에 더위와 추위로 깎이는 컨디션이 " + upg_quarters + "씩 준다" : "숙소를 올리면 더위와 추위를 덜 탄다"}</div>',
-    `<div>맑은 날 — 농장 담당 사료 +${SKY.sunFeed}포대, 나들이 기분 +${SKY.trip.sun} / 비 오는 날 — 식수가 안 든다, 야외 나들이는 절반</div>`,
-  ].join('');
-  const TOWN_TPL = [
-    '<div><b>🏘️ 마을 모습</b> — {town_name} (구역 단계 합 {town_sum} / 20)</div>',
-    '<div><b>수익</b> — 매주 {town_income}cr, 토요일 밤에 들어온다</div>',
-    '<div><b>갈 수 있는 곳</b> — {open_places}</div>',
-    `<div>단계 합이 ${T.stages.at[1]}이면 ${T.stages.names[1]}, ${T.stages.at[2]}면 ${T.stages.names[2]} — 언덕 전망대와 마을 중심가의 풍경이 바뀐다.</div>`,
-  ].join('');
+  const SKY_TONE = { 폭염: 'wx-n-hot', 더움: 'wx-n-warm', 선선함: 'sct-c-ok', 추움: 'sct-c-ice', 한파: 'wx-n-cold' };
+  const SKY_TPL = boards(
+    `<div class="wx-week">${DAY7.map((k) => `<div class="wx-day wx-{${tone7(k)}} wx-{(${ahead(k)}) ? "next" : "past"}"><b>${WEEK[k - 1]}</b><i class="sct-led">{${iconOf(`fw_${k}`)}}</i><strong class="sct-led sct-led-s">{ft_${k}}°</strong><small>{(${ahead(k)}) ? ${byTemp(`ft_${k}`, (b) => Q(b.name))} : "지남"}</small></div>`).join('')}</div>`,
+    cols(
+      board('오늘', led('{sky_icon} {weather} {temp}°', 'sct-c-warn') + '<p>{temp_band} — {sky_note}</p>'),
+      board('알아 둘 것', `<p>맑은 날 — 농장 담당 사료 +${SKY.sunFeed}포대, 나들이 기분 +${SKY.trip.sun}</p><p>비 오는 날 — 식수가 안 든다, 야외 나들이는 절반</p><p>{upg_quarters > 0 ? "숙소 " + upg_quarters + "단계 덕에 더위와 추위로 깎이는 컨디션이 " + upg_quarters + "씩 준다" : "숙소를 올리면 더위와 추위를 덜 탄다"}</p>`)),
+    board('', row('', ['<span>체감</span>', '<span>기온</span>', '<span>몸에 오는 것</span>'], 'sct-th wx-t')
+      + SKY.bands.filter((b) => b.name !== '포근함').map((b) => row('', [led(b.name, `sct-led-s ${SKY_TONE[b.name]}`), `<span>${b.lo > -50 ? `${b.lo}°부터` : `${BAND.추움.lo - 1}° 아래`}</span>`, `<span>${bodySay(b)}</span>`], 'wx-t')).join('')));
+  const TOWN_TPL = boards(cols(
+    board('🏘️ 마을 모습', led('{town_name}', 'sct-c-ok') + gauge('town_sum', 20) + `<p>구역 단계 합 {town_sum} / 20 — ${T.stages.at[1]}이면 ${T.stages.names[1]}, ${T.stages.at[2]}면 ${T.stages.names[2]}. 언덕 전망대와 마을 중심가의 풍경이 바뀐다</p>`),
+    board('💰 매주 수익', led('{town_income}cr', 'sct-c-warn') + '<p>토요일 밤에 들어온다</p>'),
+    board('🚶 갈 수 있는 곳', '<p>{open_places}</p>')));
   S.party = {
     label: '태블릿', icon: '📟', note: 'SECTOR 7 현장 단말', empty: EMPTY, unique: false, points: 'credits', nav: 'apps', led: true, css: SKIN.TABLET,   // unique: 같은 요리 · 같은 작물을 여러 칸에
     home: {
@@ -663,7 +665,7 @@ function buildSchema(people, pics) {
         },
       },
       { id: 'market', label: '시세·주문', icon: '📈', sub: '이달 {market}', template: MARKET_TPL },
-      { id: 'store', label: '창고·장부', icon: '📦', sub: '우유 {milk} · 꿀 {honey} · 술 {liquor}', template: STORE_TPL + LEDGER_TPL },
+      { id: 'store', label: '창고·장부', icon: '📦', sub: '우유 {milk} · 꿀 {honey} · 술 {liquor}', template: STORE_TPL },
       {
         id: 'works', label: '시설', icon: '🔧', sub: '일요일에만 올린다',
         items: works.map(([k, id, icon, note]) => ({ var: id, label: k, icon, note, inject: `[시설] ${built[id]}.`, max: T.cost[k].length, cost: levelCost(T.cost[k], id),

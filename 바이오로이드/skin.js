@@ -10,26 +10,19 @@ const C = {
 const GEM = 'content:"";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #f5f8ff,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none';
 
 const TABLET = [
-  `.sct{--sct-case:${C.case};--sct-rim:${C.rim};--sct-case-ink:${C.caseInk};--sct-screen:${C.screen};--sct-bar:${C.bar};--sct-card:${C.card};--sct-line:${C.line};--sct-ink:${C.ink};--sct-dim:${C.dim};--sct-accent:${C.ice};--sct-btn:${C.btn};--sct-btn-ink:${C.btnInk};--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#fff,#d3e0f6);--sct-ok:${C.ok};--sct-warn:${C.warn};--sct-bad:${C.bad};--sct-bad-card:${C.badCard}}`,
+  `.sct{--sct-case:${C.case};--sct-rim:${C.rim};--sct-case-ink:${C.caseInk};--sct-screen:${C.screen};--sct-bar:${C.bar};--sct-card:${C.card};--sct-line:${C.line};--sct-ink:${C.ink};--sct-dim:${C.dim};--sct-accent:${C.ice};--sct-btn:${C.blue};--sct-btn-ink:#fff;--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#fff,#d3e0f6);--sct-ok:${C.ok};--sct-warn:${C.warn};--sct-bad:${C.bad};--sct-bad-card:${C.badCard}}`,
   `.sct::before{${GEM};left:50%;top:-6px;margin-left:-6px}`,
   `.sct::after{${GEM};left:50%;bottom:-6px;margin-left:-6px}`,
-  `.sct button.sct-x{background:${C.blue};color:#fff}`,
   `.sct-right.sct-led{color:${C.warn}}`, `.sct-hd h2.sct-led{color:${C.ice}}`,
-  // 📈 시세 · 주문 — 전광판(core/led.js)
-  '.sct .sct-tpl .mk{display:flex;flex-direction:column;gap:14px;padding:0;border:0}',
-  `.sct .mk-run,.sct .mk-tb,.sct .mk-c{background:#060d20;border:1px solid ${C.line};border-radius:10px;box-shadow:inset 0 0 22px rgba(80,130,255,.13)}`,
-  `.sct .mk-run{padding:8px 0;overflow:hidden;color:${C.warn}}`, '.sct .mk-tb{padding:10px 18px}', '.sct .mk-c{padding:13px 16px;min-width:0}',
-  '.sct .mk-r{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr));align-items:center;gap:6px;padding:7px 0;border-top:1px solid #16264f}', `.sct .mk-r.mk-h{padding:0 0 4px;border:0;color:${C.dim};font-size:13px}`,
-  `.sct .mk-n{color:${C.ice}}`, `.sct .mk-up{color:${C.ok}}`, `.sct .mk-down{color:${C.bad}}`, `.sct .mk-flat{color:${C.dim}}`, `.sct .mk-gold{color:${C.warn}}`,
-  '.sct .mk-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}', `.sct .mk-c h4{margin:0 0 8px;font-size:14.5px;color:${C.dim}}`, `.sct .mk p{margin:5px 0 0;color:${C.dim};font-size:14px}`,
-  `.sct .mk-g{position:relative;height:13px;margin:11px 0 7px;background:radial-gradient(circle,#1a2850 4px,transparent 4.6px) 0 0/13px 13px}`, `.sct .mk-g i{position:absolute;left:0;top:0;bottom:0;background:radial-gradient(circle,${C.warn} 4px,rgba(255,223,158,.25) 5px,transparent 6.4px) 0 0/13px 13px}`,
-  '@media (max-width:640px){.sct .mk-2{grid-template-columns:1fr}.sct .mk-tb{padding:9px 11px}}',
+  // 판 · 표 · 눈금은 엔진의 전광판 조각(core/tablet.js sct-bd …)을 쓴다. 여기는 이 봇만의 것
+  '@media (max-width:640px){.sct .bt-price{--c:minmax(0,1.5fr) repeat(4,minmax(0,1fr))!important}}',
   // 🌤️ 일기예보 — 이레를 한 줄에, 더운 날은 붉게 추운 날은 푸르게
-  '.sct .sct-tpl .wx-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;padding:0 0 12px;border:0}',
-  `.sct .sct-tpl .wx-day{display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 2px;border:0;border-bottom:3px solid ${C.line};border-radius:10px;background:${C.card};text-align:center}`,
+  '.sct .wx-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}',
+  `.sct .wx-day{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 2px 9px;border:1px solid ${C.line};border-bottom:3px solid ${C.line};border-radius:10px;background:#060d20;box-shadow:inset 0 0 22px rgba(80,130,255,.13);text-align:center;color:${C.ice}}`,
   '.sct .wx-day i{font-style:normal;font-size:26px;line-height:1.2}', '.sct .wx-day strong{font-size:18px;font-variant-numeric:tabular-nums}', `.sct .wx-day b,.sct .wx-day small{color:${C.dim};font-weight:600}`,
-  '.sct .sct-tpl .wx-day.wx-hot{background:#4a2140;border-bottom-color:#ff7a6b}', '.sct .sct-tpl .wx-day.wx-warm{border-bottom-color:#ffb25e}', '.sct .sct-tpl .wx-day.wx-cool{border-bottom-color:#8fc4ff}', '.sct .sct-tpl .wx-day.wx-cold{background:#17427a;border-bottom-color:#d8efff}', '.sct .wx-day.wx-past{opacity:.4}',
-  '@media (max-width:640px){.sct .sct-tpl .wx-week{gap:3px}.sct .wx-day i{font-size:20px}.sct .wx-day strong{font-size:14px}.sct .wx-day small{font-size:11px}}',
+  '.sct .wx-day.wx-hot{color:#ff8d7d;background:#1f0b14;border-color:#7a3040;border-bottom-color:#ff7a6b}', '.sct .wx-day.wx-warm{color:#ffb25e;border-bottom-color:#ffb25e}', '.sct .wx-day.wx-mild{color:#8fdcd2}', '.sct .wx-day.wx-cool{border-bottom-color:#8fc4ff}', '.sct .wx-day.wx-cold{color:#d8efff;background:#0a1f3f;border-color:#2f6099;border-bottom-color:#d8efff}', '.sct .wx-day.wx-past{opacity:.4}',
+  '.sct .wx-n-hot{color:#ff8d7d}', '.sct .wx-n-warm{color:#ffb25e}', '.sct .wx-n-cold{color:#d8efff}', '.sct .wx-t{--c:120px 110px minmax(0,1fr)}',
+  '@media (max-width:640px){.sct .wx-week{gap:3px}.sct .wx-day i{font-size:20px}.sct .wx-day strong{font-size:14px}.sct .wx-day small{font-size:11px}.sct .wx-t{--c:62px 74px minmax(0,1fr)}}',
 ].join('\n');
 
 // 상태창 — 작은 태블릿. 제목 줄이 기기 이름표, 탭과 본문이 화면
@@ -69,11 +62,11 @@ const STATUS = [
 // 지도 — 노선도(core/route.js). 줄 색은 village.js
 const MAP = [
   `.scm-frame{border:1px solid ${C.line};border-radius:12px;box-shadow:inset 0 0 0 1px #3c63b5}`,
-  `.scm-sbtn{border-color:${C.line};background:${C.card};color:${C.ink};padding:9px 24px;border-radius:9px;font-size:15.5px}`, `.scm-sbtn.scm-on{background:${C.blue};border-color:#6c9bff;color:#fff}`,
-  `.scm-hereline{border-color:${C.line};background:${C.card}}`,
-  `.scm-rgate{background:${C.btn};color:${C.btnInk}}`,
+  `.scm-sbtn{border-color:${C.line};background:#0c1734;color:${C.ink};padding:9px 24px;border-radius:9px;font-size:15.5px}`, `.scm-sbtn.scm-on{background:#2b2413;border-color:${C.warn};color:${C.warn};box-shadow:0 0 12px rgba(255,217,138,.22)}`,
+  `.scm-hereline{border-color:${C.line};background:#060d20}`,
+  `.scm-rgate{background:${C.blue};color:#fff}`,
   `.scm-detail{border-color:#6c9bff}`, `.scm-dt-title{color:${C.warn}}`,
-  `.scm-dt-go{background:${C.btn};border-color:#8ea6d2;color:${C.btnInk};padding:8px 16px;font-size:14px}`,
+  `.scm-dt-go{background:${C.blue};border-color:#6c9bff;color:#fff;padding:8px 16px;font-size:14px}`,
 ].join('\n');
 
 // 대화창 — 메시지 안(작은 화면)에서는 흰 틀, 전체화면에서는 가운데 기둥만 흰 선으로 두른다

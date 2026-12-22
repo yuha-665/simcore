@@ -396,9 +396,9 @@ console.log('━━ 🏪 통신판매 · 시설 · 주간 마감 ━━');
   check('패널 글 — 미치환 0, 단위가 붙는다 (한 명 · 두 명)', () => {
     const left = [], miss = [];
     for (const sch of [S, TWO]) for (const t of sch.party.tabs.filter((x) => x.template)) {
-      const h = String(renderPanelTemplate(sch, fresh(sch, { a_did: '우유', a_got: 12, a_res: '상급' }), t.template)).replace(/<[^>]+>/g, ' ');
+      const h = String(renderPanelTemplate(sch, fresh(sch, { a_did: '우유', a_got: 12, a_res: '상급' }), t.template)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
       if (/[{}]|undefined|NaN/.test(h)) left.push(`${t.id}: ${h.slice(0, 120)}`);
-      if (t.id === 'store' && !(h.includes('우유 0 / 80병') && h.includes('아즈키 — 지난 하루 우유 12병 상급'))) miss.push(h);
+      if (t.id === 'store' && !(h.includes('우유 0/80병 0cr') && h.includes('아즈키 — 지난 하루 우유 12병 상급'))) miss.push(h);
     }
     return [!left.length && !miss.length, [...left, ...miss].join(' / ') || '다 맞음'];
   });
@@ -574,7 +574,7 @@ console.log('━━ 🍳 요리 · 🌱 밭 · 🐔 목장 · 🔧 시설 ━━
   });
   check('태블릿 — 식단 앱(칸마다 되는지 · 잠긴 요리) · 밭 앱 · 현황', () => {
     const s = sunday(S, { bean: 1, beet: 0, veg: 0, meat: 0, ...menu(), menu_1: '콩 스튜', menu_2: '콩 스튜' }), a = screen(Q, s, 'cook', 'menu_2'), b = screen(Q, fresh(Q, { upg_ranch: 2, upg_field: 1 }), 'field'), c = String(engine.sendPhase(Q, fresh(Q), { rng: seededRng('t', 1, 's') }).promptBlock);
-    const miss = [[a, '월요일 콩 스튜 우유 +2'], [a, '화요일 콩 스튜 재료가 모자라 기본식'], [a, '수요일 비움 기본식'], [a, '🔒 농장 정식 부엌 Lv3부터'], [a, '채소 수프 채소 1 → 식수 +5 · 연료 +3'], [b, '구획마다 4개'], [b, '수확 — 콩 8 · 사탕무 4 · 채소 0'], [b, '오리 · 매주 고기 6개 · 먹이 사료 1포대'], [c, '오늘 식탁 콩 스튜'], [c, '재료 콩 4 사탕무 2']].filter(([t, w]) => !t.includes(w)).map((x) => x[1]);
+    const miss = [[a, '월요일 콩 스튜 우유 +2'], [a, '화요일 콩 스튜 재료가 모자라 기본식'], [a, '수요일 비움 기본식'], [a, '🔒 농장 정식 부엌 Lv3부터'], [a, '채소 수프 채소 1 → 식수 +5 · 연료 +3'], [b, '구획마다 4개'], [b, '수확 콩 +8 사탕무 +4 채소 0'], [b, '목장 오리 매주 고기 6개 · 먹이 사료 1포대'], [c, '오늘 식탁 콩 스튜'], [c, '재료 콩 4 사탕무 2']].filter(([t, w]) => !t.includes(w)).map((x) => x[1]);
     return [!miss.length && !/undefined|NaN|[{}]/.test(a + b), miss.join(' / ') || a.slice(0, 160)];
   });
   check('보조는 재료 · 식단 · 밭 · 시설을 못 바꾼다', () => {

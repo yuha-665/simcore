@@ -25,7 +25,7 @@ const VAR_TYPES = ['int', 'float', 'text', 'bool', 'enum', 'list'];
 const KNOWN_KEYS = {
   vars: [['id', ''], ['label', '화면 이름'], ['type', 'int|float|text|bool|enum|list'], ['init', '시작값'], ['min', ''], ['max', '숫자 범위'],
     ['enum', '선택지 배열'], ['maxLength', 'text 글자 상한, 기본 200'], ['maxItems', ''], ['itemMaxLength', 'list 상한'], ['format', '표시 형식 {v}'],
-    ['desc', 'AI용 설명 — 보조 계약표에 실림'], ['cmd', '채팅 명령 이름'], ['group', '편집기 묶음'], ['keep', '🔒 보호']],
+    ['desc', 'AI용 설명 — 보조 계약표에 실림'], ['cmd', '채팅 명령 이름'], ['group', '편집기 묶음'], ['keep', '🔒 보호'], ['quiet', '장부용(true 또는 조건식) — 변화 카드·원장에 안 보임']],
   derived: [['id', ''], ['label', ''], ['expr', '계산식'], ['format', ''], ['group', ''], ['keep', '🔒']],
   events: [['id', ''], ['when', '조건식'], ['effects', '[{set,expr} | {list,add,remove,expire} | {sample,into,n,leader?,exclude?,stable?,append?} | {sheet: true | [시트 이름]}]'], ['notify', '다음 턴 서술'], ['once', '한 번만'],
     ['check', '판정 id'], ['choices', '갈림길 선택지'], ['timeout', '갈림길 자동 결정 턴'], ['strict', '갈림길 엄격'], ['liveChoices', '보조 갈림길'],
@@ -169,6 +169,7 @@ function validateSchema(schema) {
       }
     }
     // (그 밖의 모르는 키는 검증기 끝의 통합 패스가 모든 섹션에 대해 경고한다 — v1.14.4)
+    if (v.quiet !== undefined && typeof v.quiet !== 'boolean' && typeof v.quiet !== 'string') err(`${p}.quiet`, 'quiet(장부용)는 true/false 또는 조건식');
     if (!VAR_TYPES.includes(v.type)) err(p, `알 수 없는 type: '${v.type}'`);
     if (v.type === 'enum') {
       if (!Array.isArray(v.enum) || v.enum.length < 2) err(p, 'enum 타입은 enum 배열(2개 이상) 필요');
@@ -232,6 +233,7 @@ function validateSchema(schema) {
   // 주간 일정 (v1.28.0) — 일정이 있으면 'today_job'(오늘 요일 칸의 값)을 조건식·자리표시자에서 쓴다. 실행은 engine.makeLookup.
   if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
     allIds.add('today_job');
+    if (Array.isArray(schema.schedule.crew)) for (const m of schema.schedule.crew) if (m && typeof m.id === 'string') allIds.add(`today_${m.id}`);   // 사람별 배정 (v1.30.0)
   }
   // 시나리오 노출 (v0.90) — scn_act(막 id)·scn_label(라벨)·scn_turns(막 경과 턴).
   // 규칙·파생 검사보다 먼저 등록해야 `scn_act == "act2"` 같은 조건이 통과한다.
@@ -1761,6 +1763,7 @@ function validateSchema(schema) {
   sheetMod.validateSheets(schema, { err, warn }); // 동적 시트 (v1.27.0)
   mapMod.validateMap(schema, { vars, exprIds: new Set([...allIds, ...exposedNames]), allIds, err, warn, checkExpr });
 
+  vars.forEach((v, i) => { if (v && typeof v.quiet === 'string') checkExpr(v.quiet, `$.vars[${i}].quiet`, new Set([...allIds, ...exposedNames]), err, { allowRand: false }); });
   // ── schedule (주간 일정 v1.28.0 — 옵트인) — 검증은 schedule.validateSchedule ──
   scheduleMod.validateSchedule(schema, {
     weekdays: tcfg ? tcfg.weekdays : null,

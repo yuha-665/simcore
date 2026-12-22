@@ -1,7 +1,7 @@
 // 상태창 렌더 (auto 모드) + 커스텀 CSS 스코핑
 // 산출물은 리스 표시 파이프라인(DOMPurify)을 통과하므로 표준 태그 + 인라인/클래스 스타일만 사용.
 
-const { makeLookup, renderTemplate, quoteSafe, dueClock, dueText, commandSpecs: engineCommandSpecs, pendingChoiceEvent, checkOdds } = require('./engine');
+const { makeLookup, quietIds, renderTemplate, quoteSafe, dueClock, dueText, commandSpecs: engineCommandSpecs, pendingChoiceEvent, checkOdds } = require('./engine');
 const { evaluate, truthy } = require('./expr');
 const { exposedDefs, SKIP_DAY, SKIP_MIN } = require('./time');
 const { scenarioConfig, currentActIndex } = require('./scenario');
@@ -320,7 +320,7 @@ function scenarioChipHtml(schema, vars) {
  * 출처는 액션·판정·이벤트·랜덤·보조 AI만 — onTurn 틱·시간 소비는 매 턴 있는 배경이다.
  * statusUI.highlights: 'off' 로 끌 수 있다.
  */
-function highlightCards(schema, changeLog, varById, dueNow = null) {
+function highlightCards(schema, changeLog, varById, dueNow = null, quiet = new Set()) {
   if (schema.statusUI?.highlights === 'off') return '';
   if (!changeLog || !changeLog.length) return '';
   const keep = changeLog.filter((c) => (c.source === 'llm' || c.source?.startsWith('action:')
@@ -329,7 +329,7 @@ function highlightCards(schema, changeLog, varById, dueNow = null) {
     || c.source?.startsWith('scenario:') || c.source?.startsWith('secret:') || c.source?.startsWith('fight:') || c.source?.startsWith('checkpoint:'))
     // 시간 우편함(skip_day/skip_min)은 보조가 적어도 카드가 아니다 — 같은 턴에 시각으로 굳고 0이 된다 (v1.12.2,
     // 조퇴악녀 실기 "📊 분 진행 +5 (현재 5)": 현재는 이미 0인데 스탯 오른 것처럼 섰다. 보조 원장 changeMemoLines와 같은 규칙)
-    && c.id !== SKIP_DAY && c.id !== SKIP_MIN);
+    && c.id !== SKIP_DAY && c.id !== SKIP_MIN && !quiet.has(c.id));
   if (!keep.length) return '';
   const cards = [];
   // 막 전환 — 이야기가 다음 막으로 넘어간 순간은 이번 턴의 머리기사다 (§6 미결 3: notify는
@@ -411,6 +411,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   if (ui.mode === 'off') return '';
   const lookup = makeLookup(schema, state.vars);
   const dueNow = dueClock(schema, state);   // 목록 기한 환산용 시계 (목록마다 1회 평가)
+  const quiet = changeLog && changeLog.length ? quietIds(schema, state.vars) : new Set();   // 장부용 변수 (v1.30.0)
   // uid — 이 상태창이 그려진 메시지를 가리키는 꼬리표. 템플릿에서 {uid}로 쓴다.
   // 라디오/체크박스로 탭을 짤 때 id·name에 반드시 섞어야 메시지끼리 안 엉킨다.
   const uid = String(opts.uid ?? 'x').replace(/[^A-Za-z0-9_-]/g, '') || 'x';
@@ -545,6 +546,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
     ? schema.statusUI.changeLog : 'collapsed';
   if (logMode !== 'off' && changeLog && changeLog.length) {
     const items = changeLog
+      .filter((c) => !quiet.has(c.id))   // 장부용 변수 (v1.30.0)
       .filter((c) => c.source === 'llm' || c.source?.startsWith('event:') || c.source?.startsWith('random:')
         || c.source?.startsWith('action:') || c.source?.startsWith('check:') || c.source?.startsWith('scenario:')
         || c.source?.startsWith('fight:') || c.source?.startsWith('choice:') || c.source?.startsWith('checkpoint:'))
@@ -613,7 +615,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   // 하이라이트 카드 (v0.86.4) — 접힌 상자 **바깥**, 상태창 맨 위. 이번 턴의 체감 나는
   // 변화(판정 성패·돈·소지품·스탯)를 게임 알림처럼 세운다. 실기 제보: 변화가 전부
   // 접힌 로그 속에 있어서 "플레이가 남긴 흔적"이 채팅에서 안 보였다.
-  const cards = highlightCards(schema, changeLog, varById, dueNow);
+  const cards = highlightCards(schema, changeLog, varById, dueNow, quiet);
   let styleTag = '';
   if (opts.includeStyle) {
     const css = statusCssParts(schema, uid);

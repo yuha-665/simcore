@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.29.1
-//@display-name SimCore (시뮬 엔진) v1.29.1 🎬 VN 무대
+//@version 1.30.0
+//@display-name SimCore (시뮬 엔진) v1.30.0 🎬 VN 무대
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,15 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.30.0 ───────────────────────────────────────────────
+// 📅 사람별 배정 (2026-12-22, 바이오로이드 타이쿤 2단계 — 설계 docs/design-바이오로이드-세층-타이쿤.md §3.2).
+// - schedule.crew: 요일마다 한 칸(days) 대신 사람마다 담당(enum) + 쉬는 날 수(enum). 쉬는 요일은 restDays, 있는 사람인지는 when.
+//   노출 이름 today_<id>(그 사람의 오늘 일) · today_job은 모두 이은 글("아즈키 우유 · 카나타 휴식") — ⏩ 날 줄에도 그대로 나온다.
+// - 편성표로는 못 한다: 칸 하나 = 인물 하나라 같은 일을 둘에게 맡기면 먼저 칸이 비었다.
+// - days를 쓰는 봇은 그대로다.
+// - vars[].quiet: true 또는 조건식 = 장부용 변수. 값은 그대로 바뀌고 변화 카드 · 이번 턴 변화 · 보조 원장 · 시스템 관리 항목 · ⏩ 날 줄에서만 빠진다
+//   (주사위를 변수에 굴리는 봇은 카드 여덟 칸이 "불량 굴림 +52"로 찼다).
 //
 // ── v1.29.1 ───────────────────────────────────────────────
 // 하루 마감 · 빨리 가기 손질 (2026-12-22, 바이오로이드 타이쿤 검토에서 미뤄 둔 엔진 쪽 셋).
@@ -7555,6 +7564,9 @@
       #sc-game .scg-roster { margin-top:10px; color:#7d8aa5; font-size:12px; }
       #sc-game .scg-notice { margin-top:10px; font-size:12.5px; color:#ffd166; min-height:1.2em; }
       #sc-game .scs-day { display:flex; align-items:center; gap:10px; padding:7px 10px; border-bottom:1px solid #1f2b47; }
+      #sc-game .scs-crew { padding:8px 0 4px; border-bottom:1px solid #2b3d63; }
+      #sc-game .scs-crew-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; padding:0 10px 2px; }
+      #sc-game .scs-crew .scs-day { border-bottom:0; padding:4px 10px; }
       #sc-game .scs-day.scs-today { background:#16203a; border-radius:8px; }
       #sc-game .scs-day.scs-past { opacity:.55; }
       #sc-game .scs-name { flex:0 0 auto; min-width:56px; color:#9db8e8; font-size:12.5px; }
@@ -7861,7 +7873,37 @@
     x.onclick = () => closeGamePanel();
     title.appendChild(x);
     card.appendChild(title);
-    for (const d of m.days) {
+    // 사람별 배정 (v1.30.0) — 사람마다 이름·상태 한 줄, 담당 칩, 쉬는 날 칩
+    const crew = engine.crewPanel(schema, session.current);
+    for (const c of crew) {
+      const box = document.createElement('div');
+      box.className = 'scs-crew';
+      const head = document.createElement('div');
+      head.className = 'scs-crew-head';
+      head.append(
+        Object.assign(document.createElement('b'), { textContent: c.label }),
+        Object.assign(document.createElement('span'), { className: 'scs-mark', textContent: [c.today ? `오늘 ${c.today}` : '', c.info].filter(Boolean).join(' · ') }));
+      box.appendChild(head);
+      for (const [kind, name] of [['job', '담당'], ['rest', '쉬는 날']]) {
+        const cell = c[kind];
+        if (!cell) continue;
+        const row = document.createElement('div');
+        row.className = 'scs-day';
+        row.appendChild(Object.assign(document.createElement('span'), { className: 'scs-name', textContent: name }));
+        const chips = document.createElement('div');
+        chips.className = 'scs-chips';
+        for (const opt of cell.options) {
+          const chip = Object.assign(document.createElement('button'), { className: 'scg-chip' + (opt === cell.value ? ' scg-on' : ''), textContent: opt });
+          chip.onclick = () => onCrewPick(c, kind, opt);
+          chips.appendChild(chip);
+        }
+        if (kind === 'rest' && c.off.length) chips.appendChild(Object.assign(document.createElement('span'), { className: 'scs-mark', textContent: c.off.join(' · ') }));
+        row.appendChild(chips);
+        box.appendChild(row);
+      }
+      card.appendChild(box);
+    }
+    for (const d of crew.length || cfg.crew ? [] : m.days) {
       const row = document.createElement('div');
       row.className = 'scs-day' + (d.today ? ' scs-today' : '') + (d.past ? ' scs-past' : '') + (d.settle ? ' scs-settle' : '');
       row.appendChild(Object.assign(document.createElement('span'), { className: 'scs-name', textContent: d.today ? `${d.name} · 오늘` : d.name }));
@@ -7916,6 +7958,15 @@
     if (r.error) { gameNotice = `⚠ ${r.error}`; renderGamePanel(); return; }
     gameNotice = `✓ ${day} — ${value}`;
     await commitPanelChanges(r.changes, '일정 변경');
+  }
+
+  async function onCrewPick(c, kind, value) {
+    if (!session || !schema) return;
+    const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
+    const r = scheduleMod.applyCrewPick(scheduleMod.scheduleConfig(schema), varsById, session.current.vars, c.id, kind, value);
+    if (r.error) { gameNotice = `⚠ ${r.error}`; renderGamePanel(); return; }
+    gameNotice = `✓ ${c.label} — ${kind === 'rest' ? '쉬는 날 ' : ''}${value}`;
+    await commitPanelChanges(r.changes, '배정 변경');
   }
 
   // step 'go' = 경고 상자의 [건너뛰기]. 걸린 채 누르면 경고 없이 바로 푼다.

@@ -66,7 +66,8 @@ function writerMap(schema) {
   // 달력(v0.61) — 일정 목록은 유저가 팝업에서 등록한다. 시뮬은 못 움직이지만 죽은 변수가 아니다
   if (schema.calendar?.list) add(schema.calendar.list, '달력');
   // 주간 일정(v1.28.0) — 요일 칸은 유저가 📅 패널에서 고른다 (v1.29.1, 전엔 여섯 칸이 🔴 고정 변수로)
-  for (const id of Object.values(require('./schedule').scheduleConfig(schema)?.days || {})) add(id, '일정');
+  const sched = require('./schedule').scheduleConfig(schema);
+  for (const id of [...Object.values(sched?.days || {}), ...(sched?.crew || []).flatMap((m) => [m.job, m.rest])]) if (id) add(id, '일정');
   // 시나리오(v0.92) — 막 전환의 onEnter도 어엿한 쓰기 경로다. 빠지면 전환 효과만 받는
   // 변수가 "고정 변수"로 오탐된다
   for (const a of (scenarioConfig(schema)?.acts || []))

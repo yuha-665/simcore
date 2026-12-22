@@ -4251,7 +4251,7 @@ const SCHEMA_EXPR_RULES = [
   + '`has(deployed, "아린")`으로 "지금 편성돼 있나"를 조건·showWhen·지시문 어디서든 묻습니다. '
   + '`party.tabs[].when`에 걸면 그 탭이 조건이 참일 때만 보입니다 (인물별 스킬트리 탭 걸러내기).',
   '주간 일정(`schedule`)이 있으면 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)이 자동 제공됩니다 — '
-  + '하루 닫기 효과에서 `today_job == "우유"`처럼 그날 할 일을 읽습니다.',
+  + '하루 닫기 효과에서 `today_job == "우유"`처럼 그날 할 일을 읽습니다. 사람별 배정(`schedule.crew`)이면 사람마다 `today_<id>`를 읽습니다.',
   '**`rand()`는 효과(effects)에서만** 씁니다. 조건(`when`)과 `derived`에는 쓸 수 없습니다.',
   '  → 주사위가 필요하면 "효과에서 굴려 변수에 담고 → 그 변수로 분기"하는 2단 구조를 쓰세요.',
   '대입·반복문·점 접근(`a.b`)·배열 인덱싱은 없습니다. 목록은 `count`/`has`/`sum`으로만 다룹니다.',
@@ -4835,10 +4835,12 @@ function patchIdDigest(schema) {
   // 주간 일정(v1.28.0) — 패치 병합 밖. 요일 칸 변수와 오늘 칸 이름만 알린다 (편성표 참조 절과 같은 결)
   if (schema.schedule && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
     const sdays = schema.schedule.days && typeof schema.schedule.days === 'object' ? schema.schedule.days : {};
-    const dayVars = [...new Set(Object.values(sdays).filter((v) => typeof v === 'string' && v))];
+    const screw = Array.isArray(schema.schedule.crew) ? schema.schedule.crew.filter((m) => m && typeof m === 'object') : [];
+    const dayVars = [...new Set([...Object.values(sdays), ...screw.flatMap((m) => [m.job, m.rest])].filter((v) => typeof v === 'string' && v))];
     out.push('', '### 주간 일정 (schedule) — 패치로 못 다룹니다. 참조만 알아 두세요',
       `- 요일 칸 변수: ${dayVars.map((v) => `\`${v}\``).join(' ') || '(없음)'} — **remove 금지** (지우면 가져오기 정지)`,
-      '- 조건식·자리표시자에서는 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)을 쓸 수 있습니다');
+      '- 조건식·자리표시자에서는 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)을 쓸 수 있습니다'
+        + (screw.length ? ` · 사람마다 ${screw.map((m) => `\`today_${m.id}\``).join(' ')}` : ''));
   }
   // 매 턴 정산(onTurn, v1.9.22) — 커뮤니티 제보(에렌샤): "onTurn으로 옮긴 HP·MP 차감 공식을 어시스턴트가 '없다'고 한다".
   // 패치로 못 고치는 건 id 없는 순서 목록이라서(부분 패치 불성립)지만 못 읽게 할 이유는 없었다 — 편성표처럼 참조 절로 전문을 싣는다.
@@ -4927,7 +4929,7 @@ function featureDigestLines(s) {
   if (fmObj(s.checkpoint)) lines.push(`- **되감기**: ${brief(s.checkpoint, ['notify'])}`);
   if (fmObj(s.schedule)) {
     const sd = fmObj(s.schedule.days) ? s.schedule.days : {};
-    lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd))}`);
+    lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd), ...(Array.isArray(s.schedule.crew) ? s.schedule.crew.flatMap((m) => [m?.job, m?.rest]).filter(Boolean) : []))}`);
   }
   for (const lc of (Array.isArray(s.liveChoices) ? s.liveChoices.filter(fmObj) : fmObj(s.liveChoices) ? [s.liveChoices] : [])) lines.push(`- **보조 갈림길**: ${brief(lc)}`);
   if (fmObj(s.rules?.randomEvents?.gauge)) lines.push(`- **사건 게이지**: ${brief(s.rules.randomEvents.gauge)}`);
@@ -12913,12 +12915,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           if (S.fastForward && Array.isArray(S.fastForward.days)) S.fastForward.days = S.fastForward.days.filter((d) => d !== x);
           rerender();
         }), '정산날엔 칸을 두지 않습니다 — 빨리 가기는 정산날까지 갑니다.')));
-      if (!enums.length) {
+      // 사람별 배정(crew v1.30.0) 봇 — 요일 칸을 그리지 않는다 (칸을 고르면 days가 생겨 검증 오류가 된다). 사람 줄은 [JSON]에서 고친다
+      const crew = Array.isArray(S.crew) ? S.crew.filter(isObjS) : null;
+      if (crew) {
+        body.appendChild(h('div', { class: 'sce-hint' }, `사람별 배정 — ${crew.map((m) => m.label || m.id).join(' · ') || '(빈 줄)'}. 사람 줄(crew)과 쉬는 요일(restDays)은 [JSON]에서 고칩니다.`));
+      }
+      if (!crew && !enums.length) {
         body.appendChild(h('div', { class: 'sce-hint' }, '고를 일 목록이 될 enum 변수가 없어요 — [변수] 탭에서 enum 변수(예: 우유·꿀·휴식)를 먼저 만드세요.'));
       }
       const dayGrid = h('div', { class: 'sce-calendar-field-grid' });
       for (const d of order) {
-        if (d === S.settleDay) continue;
+        if (crew || d === S.settleDay) continue;
         dayGrid.appendChild(sField(`${d} 칸`, bindSelect(D[d] ?? '', [['', '칸 없음'], ...enums.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])],
           (x) => { setDay(d, x); rerender(); })));
       }

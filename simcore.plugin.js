@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.29.1
-//@display-name SimCore (시뮬 엔진) v1.29.1 🎬 VN 무대
+//@version 1.30.0
+//@display-name SimCore (시뮬 엔진) v1.30.0 🎬 VN 무대
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,15 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.30.0 ───────────────────────────────────────────────
+// 📅 사람별 배정 (2026-12-22, 바이오로이드 타이쿤 2단계 — 설계 docs/design-바이오로이드-세층-타이쿤.md §3.2).
+// - schedule.crew: 요일마다 한 칸(days) 대신 사람마다 담당(enum) + 쉬는 날 수(enum). 쉬는 요일은 restDays, 있는 사람인지는 when.
+//   노출 이름 today_<id>(그 사람의 오늘 일) · today_job은 모두 이은 글("아즈키 우유 · 카나타 휴식") — ⏩ 날 줄에도 그대로 나온다.
+// - 편성표로는 못 한다: 칸 하나 = 인물 하나라 같은 일을 둘에게 맡기면 먼저 칸이 비었다.
+// - days를 쓰는 봇은 그대로다.
+// - vars[].quiet: true 또는 조건식 = 장부용 변수. 값은 그대로 바뀌고 변화 카드 · 이번 턴 변화 · 보조 원장 · 시스템 관리 항목 · ⏩ 날 줄에서만 빠진다
+//   (주사위를 변수에 굴리는 봇은 카드 여덟 칸이 "불량 굴림 +52"로 찼다).
 //
 // ── v1.29.1 ───────────────────────────────────────────────
 // 하루 마감 · 빨리 가기 손질 (2026-12-22, 바이오로이드 타이쿤 검토에서 미뤄 둔 엔진 쪽 셋).
@@ -1757,7 +1766,7 @@ const VAR_TYPES = ['int', 'float', 'text', 'bool', 'enum', 'list'];
 const KNOWN_KEYS = {
   vars: [['id', ''], ['label', '화면 이름'], ['type', 'int|float|text|bool|enum|list'], ['init', '시작값'], ['min', ''], ['max', '숫자 범위'],
     ['enum', '선택지 배열'], ['maxLength', 'text 글자 상한, 기본 200'], ['maxItems', ''], ['itemMaxLength', 'list 상한'], ['format', '표시 형식 {v}'],
-    ['desc', 'AI용 설명 — 보조 계약표에 실림'], ['cmd', '채팅 명령 이름'], ['group', '편집기 묶음'], ['keep', '🔒 보호']],
+    ['desc', 'AI용 설명 — 보조 계약표에 실림'], ['cmd', '채팅 명령 이름'], ['group', '편집기 묶음'], ['keep', '🔒 보호'], ['quiet', '장부용(true 또는 조건식) — 변화 카드·원장에 안 보임']],
   derived: [['id', ''], ['label', ''], ['expr', '계산식'], ['format', ''], ['group', ''], ['keep', '🔒']],
   events: [['id', ''], ['when', '조건식'], ['effects', '[{set,expr} | {list,add,remove,expire} | {sample,into,n,leader?,exclude?,stable?,append?} | {sheet: true | [시트 이름]}]'], ['notify', '다음 턴 서술'], ['once', '한 번만'],
     ['check', '판정 id'], ['choices', '갈림길 선택지'], ['timeout', '갈림길 자동 결정 턴'], ['strict', '갈림길 엄격'], ['liveChoices', '보조 갈림길'],
@@ -1901,6 +1910,7 @@ function validateSchema(schema) {
       }
     }
     // (그 밖의 모르는 키는 검증기 끝의 통합 패스가 모든 섹션에 대해 경고한다 — v1.14.4)
+    if (v.quiet !== undefined && typeof v.quiet !== 'boolean' && typeof v.quiet !== 'string') err(`${p}.quiet`, 'quiet(장부용)는 true/false 또는 조건식');
     if (!VAR_TYPES.includes(v.type)) err(p, `알 수 없는 type: '${v.type}'`);
     if (v.type === 'enum') {
       if (!Array.isArray(v.enum) || v.enum.length < 2) err(p, 'enum 타입은 enum 배열(2개 이상) 필요');
@@ -1964,6 +1974,7 @@ function validateSchema(schema) {
   // 주간 일정 (v1.28.0) — 일정이 있으면 'today_job'(오늘 요일 칸의 값)을 조건식·자리표시자에서 쓴다. 실행은 engine.makeLookup.
   if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
     allIds.add('today_job');
+    if (Array.isArray(schema.schedule.crew)) for (const m of schema.schedule.crew) if (m && typeof m.id === 'string') allIds.add(`today_${m.id}`);   // 사람별 배정 (v1.30.0)
   }
   // 시나리오 노출 (v0.90) — scn_act(막 id)·scn_label(라벨)·scn_turns(막 경과 턴).
   // 규칙·파생 검사보다 먼저 등록해야 `scn_act == "act2"` 같은 조건이 통과한다.
@@ -3493,6 +3504,7 @@ function validateSchema(schema) {
   sheetMod.validateSheets(schema, { err, warn }); // 동적 시트 (v1.27.0)
   mapMod.validateMap(schema, { vars, exprIds: new Set([...allIds, ...exposedNames]), allIds, err, warn, checkExpr });
 
+  vars.forEach((v, i) => { if (v && typeof v.quiet === 'string') checkExpr(v.quiet, `$.vars[${i}].quiet`, new Set([...allIds, ...exposedNames]), err, { allowRand: false }); });
   // ── schedule (주간 일정 v1.28.0 — 옵트인) — 검증은 schedule.validateSchedule ──
   scheduleMod.validateSchedule(schema, {
     weekdays: tcfg ? tcfg.weekdays : null,
@@ -5729,6 +5741,8 @@ const FF_DEFAULTS = Object.freeze({
 const FF_MAX_DAYS = 7;   // 빨리 가기 한 번에 닫는 날 상한 (안전판 — 정산날까지는 많아야 6일)
 const DELTA_MAX = 6;     // 보고 줄 하나에 싣는 변화 수
 
+const CREW_MAX = 12;     // 사람별 배정 — 패널에 줄로 서는 수
+
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 const str = (x, d) => (typeof x === 'string' && x.trim() ? x : d);
 
@@ -5754,6 +5768,10 @@ function scheduleConfig(schema) {
     icon: str(s.icon, SCHEDULE_DEFAULTS.icon),
     days: isObj(s.days) ? { ...s.days } : {},
     settleDay: typeof s.settleDay === 'string' && s.settleDay ? s.settleDay : null,
+    // 사람별 배정 (v1.30.0) — 요일 칸(days) 대신. 사람마다 담당 하나 + 쉬는 날 수, 쉬는 요일은 restDays가 정한다
+    crew: Array.isArray(s.crew) ? s.crew.filter((m) => isObj(m) && typeof m.id === 'string' && m.id) : null,
+    restDays: isObj(s.restDays) ? s.restDays : {},
+    restWord: str(s.restWord, '휴식'),
     ff,
   };
 }
@@ -5770,7 +5788,11 @@ function validateSchedule(schema, { weekdays, varsById, hasDayClose, dayClosePin
   if (!Array.isArray(weekdays) || !weekdays.length) { err(P, '일정은 시간 체계(time)가 있어야 해요 — 요일로 오늘 칸을 고른다'); return; }
   const wd = new Set(weekdays);
 
-  if (!isObj(s.days) || !Object.keys(s.days).length) {
+  const hasCrew = s.crew !== undefined;
+  if (hasCrew) {
+    if (s.days !== undefined) err(`${P}.days`, '요일 칸(days)과 사람별 배정(crew)은 하나만 써요');
+    validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr });
+  } else if (!isObj(s.days) || !Object.keys(s.days).length) {
     err(`${P}.days`, '요일 칸이 하나도 없어요 — { "월": "변수 id" } 꼴');
   } else {
     const seen = new Map();
@@ -5837,6 +5859,74 @@ function validateSchedule(schema, { weekdays, varsById, hasDayClose, dayClosePin
       }
     }
   }
+}
+
+/** 사람별 배정 검증 (v1.30.0) */
+function validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr }) {
+  const C = '$.schedule.crew';
+  if (!Array.isArray(s.crew) || !s.crew.length) { err(C, 'crew는 사람 줄이 하나 이상인 배열이어야 해요 — [{ id, label, job, rest }]'); return; }
+  if (s.crew.length > CREW_MAX) err(C, `사람 줄은 ${CREW_MAX}개까지예요 (지금 ${s.crew.length}개)`);
+  const rd = isObj(s.restDays) ? s.restDays : {};
+  if (s.restDays !== undefined && !isObj(s.restDays)) err('$.schedule.restDays', '쉬는 요일은 { "2일": ["수", "토"] } 꼴이어야 해요');
+  for (const [k, days] of Object.entries(rd)) {
+    const p = `$.schedule.restDays.${k}`;
+    if (!Array.isArray(days)) { err(p, '쉬는 요일은 요일 이름 배열이어야 해요'); continue; }
+    for (const d of days) {
+      if (!wd.has(d)) err(p, `'${d}'는 요일 이름이 아니에요`);
+      else if (d === s.settleDay) err(p, `정산날(${d})은 원래 쉬는 날이라 넣지 않아요`);
+    }
+  }
+  const word = str(s.restWord, '휴식');
+  const ids = new Set(), used = new Map();
+  s.crew.forEach((m, i) => {
+    const p = `${C}[${i}]`;
+    if (!isObj(m)) { err(p, '사람 줄은 객체여야 해요 — { id, label, job, rest }'); return; }
+    if (typeof m.id !== 'string' || !/^[A-Za-z][A-Za-z0-9_]*$/.test(m.id)) err(`${p}.id`, '영문 식별자여야 해요 — 조건식이 today_<id>로 읽는다');
+    else if (m.id === 'job') err(`${p}.id`, "'job'은 못 써요 — today_job과 겹친다");
+    else if (ids.has(m.id)) err(`${p}.id`, `id '${m.id}'가 겹쳐요`);
+    else ids.add(m.id);
+    if (typeof m.label !== 'string' || !m.label.trim()) err(`${p}.label`, '이름(label)이 필요해요');
+    for (const key of ['job', 'rest']) {
+      const vid = m[key], v = varsById?.[vid];
+      if (key === 'rest' && vid === undefined) continue;   // 쉬는 날 칸 없이도 된다
+      if (!v) { err(`${p}.${key}`, `없는 변수 '${vid}'`); continue; }
+      if (v.type !== 'enum') { err(`${p}.${key}`, `'${vid}'는 enum 변수여야 해요`); continue; }
+      if (used.has(vid)) err(`${p}.${key}`, `'${vid}'를 ${used.get(vid)}에서도 썼어요 — 칸마다 다른 변수`);
+      used.set(vid, `${m.label || m.id}`);
+      if (allowIds && allowIds.has(vid)) warn(`${p}.${key}`, `'${vid}'를 보조가 고칠 수 있어요(updater.allow) — 배정은 패널에서 정하는 것`);
+      if (key === 'rest') for (const x of v.enum || []) if (!Object.prototype.hasOwnProperty.call(rd, x)) err(`${p}.rest`, `쉬는 날 값 '${x}'의 요일이 restDays에 없어요`);
+      if (key === 'job' && (v.enum || []).includes(word)) warn(`${p}.job`, `담당 값 '${word}'이 쉬는 날 글(restWord)과 같아요 — 둘을 못 가린다`);
+    }
+    if (m.when != null) checkExpr(m.when, `${p}.when`, exprIds, err, { allowRand: false });
+    if (m.info != null) {
+      if (typeof m.info !== 'string') err(`${p}.info`, '상태 글(info)은 글이어야 해요');
+      else for (const x of m.info.matchAll(/\{([^{}]+)\}/g)) checkExpr(x[1], `${p}.info`, exprIds, err, { allowRand: false });
+    }
+    if (typeof m.id === 'string' && varsById?.[`today_${m.id}`]) warn(p, `'today_${m.id}'라는 변수가 이미 있어요 — 그 사람의 오늘 일이 가려진다`);
+  });
+}
+
+/** 한 사람의 오늘 일 — 정산날이면 '', 쉬는 요일이면 쉬는 날 글. 있는 사람인지(when)는 부르는 쪽(엔진)이 본다 */
+function crewJob(cfg, m, vars, weekdayName) {
+  if (!cfg || !m || weekdayName == null || weekdayName === cfg.settleDay) return '';
+  const off = cfg.restDays[String(vars?.[m.rest])];
+  if (Array.isArray(off) && off.includes(weekdayName)) return cfg.restWord;
+  const v = vars?.[m.job];
+  return v == null ? '' : String(v);
+}
+
+/** 이은 글 — "아즈키 우유 · 카나타 휴식". 일이 없는 사람은 뺀다 */
+function crewLine(list) { return list.filter((x) => x.job).map((x) => `${x.label} ${x.job}`).join(' · '); }
+
+/** 배정 고르기 — 바뀔 변수만. 편성표와 달리 같은 일을 여럿이 맡을 수 있다 (남의 칸을 안 비운다) */
+function applyCrewPick(cfg, varsById, vars, id, kind, value) {
+  const m = (cfg?.crew || []).find((x) => x.id === id);
+  if (!m) return { error: '배정할 사람이 없어요' };
+  const vid = kind === 'job' || kind === 'rest' ? m[kind] : null;
+  const v = vid ? varsById?.[vid] : null;
+  if (!v || v.type !== 'enum' || !Array.isArray(v.enum)) return { error: '고를 수 있는 칸이 아니에요' };
+  if (!v.enum.includes(value)) return { error: `'${value}'는 고를 수 없어요` };
+  return { changes: { [vid]: value } };
 }
 
 /** 오늘 칸 값 — 칸 없는 요일·정산날이면 '' */
@@ -5952,7 +6042,7 @@ function scheduleButtonSpec(schema) {
 
 module.exports = {
   SCHEDULE_DEFAULTS, FF_DEFAULTS, FF_MAX_DAYS,
-  scheduleConfig, validateSchedule, todayJob, weekPos, isPastDay, canFastForward,
+  scheduleConfig, validateSchedule, todayJob, crewJob, crewLine, applyCrewPick, weekPos, isPastDay, canFastForward,
   applySchedulePick, panelModel, dayLine, headLine, stopLine, pauseGuideLine, scheduleButtonSpec,
 };
 
@@ -12511,8 +12601,23 @@ function reconcileState(schema, state) {
 // 정기 틱(onTurn)은 뺀다 — 매 턴 같은 줄이 반복되어 정보량이 없고, "정기 수입·소비는
 // 시스템이 계산하니 반영하지 마라"는 규칙이 이미 그 몫을 한다.
 const CHANGE_MEMO_MAX = 8;
+
+/** 장부용 변수 (vars[].quiet v1.30.0) — true거나 조건식이 지금 참인 id들. 변화 카드·원장·시스템 관리 항목에서 뺀다 */
+function quietIds(schema, vars) {
+  const out = new Set();
+  let lk = null;
+  for (const v of schema.vars || []) {
+    if (v.quiet === true) out.add(v.id);
+    else if (typeof v.quiet === 'string') {
+      lk = lk || makeLookup(schema, vars);
+      try { if (truthy(evaluate(v.quiet, lk, null))) out.add(v.id); } catch { /* 검증이 거른다 — 못 재면 보인다 */ }
+    }
+  }
+  return out;
+}
+
 /** @param ffDays 빨리 가기가 닫은 날의 변화 로그 구간 [{ day, start, end }] — 그 안의 항목은 여기서 빼고 ffMemoLines가 날마다 한 줄로 싣는다 */
-function changeMemoLines(schema, changeLog, ffDays = null) {
+function changeMemoLines(schema, changeLog, ffDays = null, quiet = new Set()) {
   const cfg = timeConfig(schema);
   const varById = Object.fromEntries([...schema.vars, ...(schema.derived || [])].map((v) => [v.id, v]));
   const out = [];
@@ -12525,6 +12630,7 @@ function changeMemoLines(schema, changeLog, ffDays = null) {
     if (String(c.source || '').startsWith(frontMod.SOURCE_PREFIX)) continue;
     // 시간 우편함(skip_day/skip_min)은 건너뛴다 — 소비 결과가 아래 '시각' 줄이라 두 번 말하게 된다
     if (c.id === SKIP_DAY || c.id === SKIP_MIN) continue;
+    if (quiet.has(c.id)) continue;   // 장부용 변수 (v1.30.0)
     if (c.id === EPOCH_KEY) {
       if (!cfg) continue;
       const stamp = (e) => {
@@ -12558,7 +12664,7 @@ function changeMemoLines(schema, changeLog, ffDays = null) {
  * 상한도 글자 자르기도 없다 — 정산과 정산 사이의 날이 하나라도 빠지면 생산 변수를 고칠 수 있는 보조가 그날 몫을 또 센다(유저 요청).
  * 날 수는 빨리 가기 상한(FF_MAX_DAYS)이 막는다.
  */
-function ffMemoLines(schema, changeLog, ffDays) {
+function ffMemoLines(schema, changeLog, ffDays, quiet = new Set()) {
   if (!ffDays || !ffDays.length) return [];
   const cfg = timeConfig(schema);
   const varById = Object.fromEntries([...schema.vars, ...(schema.derived || [])].map((v) => [v.id, v]));
@@ -12570,7 +12676,7 @@ function ffMemoLines(schema, changeLog, ffDays) {
     for (let i = d.start; i < d.end; i++) {
       const c = changeLog[i];
       if (!c || c.source === 'onTurn' || String(c.source || '').startsWith(frontMod.SOURCE_PREFIX)) continue;
-      if (c.id === SKIP_DAY || c.id === SKIP_MIN) continue;
+      if (c.id === SKIP_DAY || c.id === SKIP_MIN || quiet.has(c.id)) continue;
       if (c.id === EPOCH_KEY) { if (e0 == null) e0 = c.from; e1 = c.to; continue; }
       if (c.from == null && typeof c.to === 'string') { rolls.push(`${c.id}: ${c.to}`); continue; }
       const a = agg.get(c.id);
@@ -12604,11 +12710,12 @@ function ffMemoLines(schema, changeLog, ffDays) {
  * @param ffDays 빨리 가기가 닫은 날 구간 — 그 날 줄은 상한(CHANGE_MEMO_MAX) 밖에 전부 붙는다
  */
 function recordChangeMemo(schema, state, changeLog, append = false, ffDays = null) {
-  const lines = changeMemoLines(schema, changeLog, ffDays);
+  const quiet = quietIds(schema, state.vars);
+  const lines = changeMemoLines(schema, changeLog, ffDays, quiet);
   const base = append
     ? [...(state.meta.lastChanges || []), ...lines].slice(-CHANGE_MEMO_MAX)
     : lines;
-  const ff = ffMemoLines(schema, changeLog, ffDays);
+  const ff = ffMemoLines(schema, changeLog, ffDays, quiet);
   state.meta.lastChanges = ff.length ? [...base, ...ff] : base;
 }
 
@@ -12686,6 +12793,14 @@ function makeLookup(schema, vars) {
     if (tVals === null || e !== tEpoch) { tEpoch = e; tVals = exposedValues(tcfg, e); }
     return tVals[name];
   };
+  // 사람별 배정 — 조회기 하나에 설정은 한 번만 읽는다. 있는 사람인지(when)는 이 조회기로 잰다
+  let crewMemo;
+  const crewCfg = () => {
+    if (crewMemo === undefined) { const c = scheduleMod.scheduleConfig(schema); crewMemo = c?.crew?.length ? c : null; }
+    return crewMemo;
+  };
+  const crewToday = (m) => (m.when && !truthy(evaluate(m.when, lookup, null)) ? ''
+    : scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null));
   const lookup = (name) => {
     if (name in vars) return vars[name];
     // 이번 정산에서 흐른 시간 (v1.9.11) — turn_min은 vars에 살아 위에서 잡혔고, 시·일은 여기서 나눈다
@@ -12719,7 +12834,13 @@ function makeLookup(schema, vars) {
     }
     // 주간 일정 오늘 칸 (v1.28.0) — 오늘 요일 칸 변수의 값(칸 없는 날·정산날은 ''). 같은 id의 파생이 있으면 양보 (deployed와 같은 결)
     if (name === 'today_job' && schema.schedule && !derivedById.today_job) {
+      if (crewCfg()) return scheduleMod.crewLine(crewCfg().crew.map((m) => ({ label: m.label, job: crewToday(m) })));
       return scheduleMod.todayJob(scheduleMod.scheduleConfig(schema), vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null);
+    }
+    // 사람별 배정 (v1.30.0) — today_<id> = 그 사람의 오늘 일
+    if (typeof name === 'string' && name.startsWith('today_') && schema.schedule && !derivedById[name]) {
+      const m = crewCfg()?.crew.find((x) => `today_${x.id}` === name);
+      if (m) return crewToday(m);
     }
     const d = derivedById[name];
     if (!d) return undefined;
@@ -14437,6 +14558,22 @@ function stopWhy(schema, state, ff) {
   return String(renderTemplate(ff.stopLabel, makeLookup(schema, state.vars))).trim() || null;
 }
 
+/** 📅 패널의 사람 줄 (v1.30.0) — 지금 있는 사람만. off = 이번 주 쉬는 요일, info = 제작자 상태 글을 지금 값으로 */
+function crewPanel(schema, state) {
+  const cfg = scheduleMod.scheduleConfig(schema);
+  if (!cfg?.crew?.length) return [];
+  const lk = makeLookup(schema, state.vars);
+  const cell = (vid) => {
+    const v = schema.vars.find((x) => x.id === vid);
+    return v ? { value: String(state.vars[vid] ?? v.init ?? ''), options: [...(v.enum || [])] } : null;
+  };
+  return cfg.crew.filter((m) => { if (!m.when) return true; try { return truthy(evaluate(m.when, lk, null)); } catch { return false; } })
+    .map((m) => ({
+      id: m.id, label: m.label, job: cell(m.job), rest: cell(m.rest), today: lk(`today_${m.id}`),
+      off: cfg.restDays[String(state.vars[m.rest])] || [], info: m.info ? String(renderTemplate(m.info, lk)).trim() : '',
+    }));
+}
+
 /** 패널 [⏩ 빨리 가기] — on이면 걸고 아니면 푼다. 못 걸면 blocked = 사유 글 (toggleAction과 같은 모양) */
 function armFastForward(schema, prevState, on) {
   const state = reconcileState(schema, clone(prevState));
@@ -14492,14 +14629,14 @@ function closeDayAtSend(schema, state, dc, rng, changeLog, injects) {
 }
 
 /** 하루 닫기 한 번의 변화 — 숫자 변수의 처음→끝 증감 (시간 키·흐른 분은 뺀다). report를 주면 그 변수만 그 차례로 */
-function dayDeltas(schema, changes, report = null) {
+function dayDeltas(schema, changes, report = null, quiet = new Set()) {
   const byId = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
   const skip = new Set([EPOCH_KEY, SKIP_DAY, SKIP_MIN, TURN_MIN_KEY]);
   const first = new Map();
   const last = new Map();
   for (const c of changes) {
     const v = byId[c.id];
-    if (!v || skip.has(c.id) || (v.type !== 'int' && v.type !== 'float')) continue;
+    if (!v || (quiet.has(c.id) && !report) || skip.has(c.id) || (v.type !== 'int' && v.type !== 'float')) continue;
     if (!first.has(c.id)) first.set(c.id, Number(c.from));
     last.set(c.id, Number(c.to));
   }
@@ -14605,7 +14742,7 @@ function runFastForward(schema, state, rng, changeLog, injects, { entryTruth = n
     if (res.days >= scheduleMod.FF_MAX_DAYS) { stop = 'max'; break; }
     if (predictEventDay(schema, state, ctx)) { stop = 'event'; break; }
     if (dc.when && holds(dc.when) !== true) { stop = 'gate'; break; }
-    const job = scheduleMod.todayJob(cfg, state.vars, today);
+    const job = cfg.crew?.length ? String(makeLookup(schema, state.vars)('today_job')) : scheduleMod.todayJob(cfg, state.vars, today);
     const snap = clone(state);
     const mark = changeLog.length, imark = injects.length;
     const epoch0 = state.vars[EPOCH_KEY];
@@ -14631,7 +14768,7 @@ function runFastForward(schema, state, rng, changeLog, injects, { entryTruth = n
     if (perTurn) ticks++;
     res.days++;
     if (marks) marks.push({ day: today, start: mark, end: changeLog.length });
-    lines.push(scheduleMod.dayLine(today, job, dayDeltas(schema, changeLog.slice(mark), cfg.ff.report), !!cfg.ff.report));
+    lines.push(scheduleMod.dayLine(today, job, dayDeltas(schema, changeLog.slice(mark), cfg.ff.report, quietIds(schema, state.vars)), !!cfg.ff.report));
   }
   res.stop = stop;
   res.to = weekdayNow(schema, state.vars);
@@ -15007,8 +15144,9 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   // 실리니 변수는 안전하고, 통지로만 흘러 유저와 다음 턴 서사가 불일치를 알게 된다.
   // 브리지 템플릿 굽기(allowAll)에는 안 싣는다 — 브리지는 changes/reasons만 회수한다.
   const allowedIds = new Set((schema.updater?.allow || []).map((a) => a.id));
+  const hush = state ? quietIds(schema, state.vars) : new Set(schema.vars.filter((v) => v.quiet === true).map((v) => v.id));
   const systemLabels = (!opts.allowAll && !noVars)
-    ? schema.vars.filter((v) => !allowedIds.has(v.id)).map((v) => v.label ?? v.id).slice(0, 24)
+    ? schema.vars.filter((v) => !allowedIds.has(v.id) && !hush.has(v.id)).map((v) => v.label ?? v.id).slice(0, 24)
     : [];
 
   // 감지 신고 채널 (v0.74) — 낱말 게이트에만 닫힌 변수의 **label만** 싣는다 (현재값·상한은
@@ -15486,7 +15624,7 @@ module.exports = {
   gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, // 사건 게이지 (v1.14.0) — 편집기 미리보기
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
   sendPhase, outputPhase, toggleAction, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
-  renderTemplate, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
+  renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)
   DEFAULT_TEXT_MAXLEN, DEFAULT_LIST_MAX_ITEMS, DEFAULT_LIST_ITEM_MAXLEN,
@@ -15498,7 +15636,7 @@ SimCore.define("render", function (require, module, exports) {
 // 상태창 렌더 (auto 모드) + 커스텀 CSS 스코핑
 // 산출물은 리스 표시 파이프라인(DOMPurify)을 통과하므로 표준 태그 + 인라인/클래스 스타일만 사용.
 
-const { makeLookup, renderTemplate, quoteSafe, dueClock, dueText, commandSpecs: engineCommandSpecs, pendingChoiceEvent, checkOdds } = require('./engine');
+const { makeLookup, quietIds, renderTemplate, quoteSafe, dueClock, dueText, commandSpecs: engineCommandSpecs, pendingChoiceEvent, checkOdds } = require('./engine');
 const { evaluate, truthy } = require('./expr');
 const { exposedDefs, SKIP_DAY, SKIP_MIN } = require('./time');
 const { scenarioConfig, currentActIndex } = require('./scenario');
@@ -15817,7 +15955,7 @@ function scenarioChipHtml(schema, vars) {
  * 출처는 액션·판정·이벤트·랜덤·보조 AI만 — onTurn 틱·시간 소비는 매 턴 있는 배경이다.
  * statusUI.highlights: 'off' 로 끌 수 있다.
  */
-function highlightCards(schema, changeLog, varById, dueNow = null) {
+function highlightCards(schema, changeLog, varById, dueNow = null, quiet = new Set()) {
   if (schema.statusUI?.highlights === 'off') return '';
   if (!changeLog || !changeLog.length) return '';
   const keep = changeLog.filter((c) => (c.source === 'llm' || c.source?.startsWith('action:')
@@ -15826,7 +15964,7 @@ function highlightCards(schema, changeLog, varById, dueNow = null) {
     || c.source?.startsWith('scenario:') || c.source?.startsWith('secret:') || c.source?.startsWith('fight:') || c.source?.startsWith('checkpoint:'))
     // 시간 우편함(skip_day/skip_min)은 보조가 적어도 카드가 아니다 — 같은 턴에 시각으로 굳고 0이 된다 (v1.12.2,
     // 조퇴악녀 실기 "📊 분 진행 +5 (현재 5)": 현재는 이미 0인데 스탯 오른 것처럼 섰다. 보조 원장 changeMemoLines와 같은 규칙)
-    && c.id !== SKIP_DAY && c.id !== SKIP_MIN);
+    && c.id !== SKIP_DAY && c.id !== SKIP_MIN && !quiet.has(c.id));
   if (!keep.length) return '';
   const cards = [];
   // 막 전환 — 이야기가 다음 막으로 넘어간 순간은 이번 턴의 머리기사다 (§6 미결 3: notify는
@@ -15908,6 +16046,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   if (ui.mode === 'off') return '';
   const lookup = makeLookup(schema, state.vars);
   const dueNow = dueClock(schema, state);   // 목록 기한 환산용 시계 (목록마다 1회 평가)
+  const quiet = changeLog && changeLog.length ? quietIds(schema, state.vars) : new Set();   // 장부용 변수 (v1.30.0)
   // uid — 이 상태창이 그려진 메시지를 가리키는 꼬리표. 템플릿에서 {uid}로 쓴다.
   // 라디오/체크박스로 탭을 짤 때 id·name에 반드시 섞어야 메시지끼리 안 엉킨다.
   const uid = String(opts.uid ?? 'x').replace(/[^A-Za-z0-9_-]/g, '') || 'x';
@@ -16042,6 +16181,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
     ? schema.statusUI.changeLog : 'collapsed';
   if (logMode !== 'off' && changeLog && changeLog.length) {
     const items = changeLog
+      .filter((c) => !quiet.has(c.id))   // 장부용 변수 (v1.30.0)
       .filter((c) => c.source === 'llm' || c.source?.startsWith('event:') || c.source?.startsWith('random:')
         || c.source?.startsWith('action:') || c.source?.startsWith('check:') || c.source?.startsWith('scenario:')
         || c.source?.startsWith('fight:') || c.source?.startsWith('choice:') || c.source?.startsWith('checkpoint:'))
@@ -16110,7 +16250,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   // 하이라이트 카드 (v0.86.4) — 접힌 상자 **바깥**, 상태창 맨 위. 이번 턴의 체감 나는
   // 변화(판정 성패·돈·소지품·스탯)를 게임 알림처럼 세운다. 실기 제보: 변화가 전부
   // 접힌 로그 속에 있어서 "플레이가 남긴 흔적"이 채팅에서 안 보였다.
-  const cards = highlightCards(schema, changeLog, varById, dueNow);
+  const cards = highlightCards(schema, changeLog, varById, dueNow, quiet);
   let styleTag = '';
   if (opts.includeStyle) {
     const css = statusCssParts(schema, uid);
@@ -16940,7 +17080,8 @@ function writerMap(schema) {
   // 달력(v0.61) — 일정 목록은 유저가 팝업에서 등록한다. 시뮬은 못 움직이지만 죽은 변수가 아니다
   if (schema.calendar?.list) add(schema.calendar.list, '달력');
   // 주간 일정(v1.28.0) — 요일 칸은 유저가 📅 패널에서 고른다 (v1.29.1, 전엔 여섯 칸이 🔴 고정 변수로)
-  for (const id of Object.values(require('./schedule').scheduleConfig(schema)?.days || {})) add(id, '일정');
+  const sched = require('./schedule').scheduleConfig(schema);
+  for (const id of [...Object.values(sched?.days || {}), ...(sched?.crew || []).flatMap((m) => [m.job, m.rest])]) if (id) add(id, '일정');
   // 시나리오(v0.92) — 막 전환의 onEnter도 어엿한 쓰기 경로다. 빠지면 전환 효과만 받는
   // 변수가 "고정 변수"로 오탐된다
   for (const a of (scenarioConfig(schema)?.acts || []))
@@ -22680,7 +22821,7 @@ const SCHEMA_EXPR_RULES = [
   + '`has(deployed, "아린")`으로 "지금 편성돼 있나"를 조건·showWhen·지시문 어디서든 묻습니다. '
   + '`party.tabs[].when`에 걸면 그 탭이 조건이 참일 때만 보입니다 (인물별 스킬트리 탭 걸러내기).',
   '주간 일정(`schedule`)이 있으면 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)이 자동 제공됩니다 — '
-  + '하루 닫기 효과에서 `today_job == "우유"`처럼 그날 할 일을 읽습니다.',
+  + '하루 닫기 효과에서 `today_job == "우유"`처럼 그날 할 일을 읽습니다. 사람별 배정(`schedule.crew`)이면 사람마다 `today_<id>`를 읽습니다.',
   '**`rand()`는 효과(effects)에서만** 씁니다. 조건(`when`)과 `derived`에는 쓸 수 없습니다.',
   '  → 주사위가 필요하면 "효과에서 굴려 변수에 담고 → 그 변수로 분기"하는 2단 구조를 쓰세요.',
   '대입·반복문·점 접근(`a.b`)·배열 인덱싱은 없습니다. 목록은 `count`/`has`/`sum`으로만 다룹니다.',
@@ -23264,10 +23405,12 @@ function patchIdDigest(schema) {
   // 주간 일정(v1.28.0) — 패치 병합 밖. 요일 칸 변수와 오늘 칸 이름만 알린다 (편성표 참조 절과 같은 결)
   if (schema.schedule && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
     const sdays = schema.schedule.days && typeof schema.schedule.days === 'object' ? schema.schedule.days : {};
-    const dayVars = [...new Set(Object.values(sdays).filter((v) => typeof v === 'string' && v))];
+    const screw = Array.isArray(schema.schedule.crew) ? schema.schedule.crew.filter((m) => m && typeof m === 'object') : [];
+    const dayVars = [...new Set([...Object.values(sdays), ...screw.flatMap((m) => [m.job, m.rest])].filter((v) => typeof v === 'string' && v))];
     out.push('', '### 주간 일정 (schedule) — 패치로 못 다룹니다. 참조만 알아 두세요',
       `- 요일 칸 변수: ${dayVars.map((v) => `\`${v}\``).join(' ') || '(없음)'} — **remove 금지** (지우면 가져오기 정지)`,
-      '- 조건식·자리표시자에서는 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)을 쓸 수 있습니다');
+      '- 조건식·자리표시자에서는 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)을 쓸 수 있습니다'
+        + (screw.length ? ` · 사람마다 ${screw.map((m) => `\`today_${m.id}\``).join(' ')}` : ''));
   }
   // 매 턴 정산(onTurn, v1.9.22) — 커뮤니티 제보(에렌샤): "onTurn으로 옮긴 HP·MP 차감 공식을 어시스턴트가 '없다'고 한다".
   // 패치로 못 고치는 건 id 없는 순서 목록이라서(부분 패치 불성립)지만 못 읽게 할 이유는 없었다 — 편성표처럼 참조 절로 전문을 싣는다.
@@ -23356,7 +23499,7 @@ function featureDigestLines(s) {
   if (fmObj(s.checkpoint)) lines.push(`- **되감기**: ${brief(s.checkpoint, ['notify'])}`);
   if (fmObj(s.schedule)) {
     const sd = fmObj(s.schedule.days) ? s.schedule.days : {};
-    lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd))}`);
+    lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd), ...(Array.isArray(s.schedule.crew) ? s.schedule.crew.flatMap((m) => [m?.job, m?.rest]).filter(Boolean) : []))}`);
   }
   for (const lc of (Array.isArray(s.liveChoices) ? s.liveChoices.filter(fmObj) : fmObj(s.liveChoices) ? [s.liveChoices] : [])) lines.push(`- **보조 갈림길**: ${brief(lc)}`);
   if (fmObj(s.rules?.randomEvents?.gauge)) lines.push(`- **사건 게이지**: ${brief(s.rules.randomEvents.gauge)}`);
@@ -31342,12 +31485,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           if (S.fastForward && Array.isArray(S.fastForward.days)) S.fastForward.days = S.fastForward.days.filter((d) => d !== x);
           rerender();
         }), '정산날엔 칸을 두지 않습니다 — 빨리 가기는 정산날까지 갑니다.')));
-      if (!enums.length) {
+      // 사람별 배정(crew v1.30.0) 봇 — 요일 칸을 그리지 않는다 (칸을 고르면 days가 생겨 검증 오류가 된다). 사람 줄은 [JSON]에서 고친다
+      const crew = Array.isArray(S.crew) ? S.crew.filter(isObjS) : null;
+      if (crew) {
+        body.appendChild(h('div', { class: 'sce-hint' }, `사람별 배정 — ${crew.map((m) => m.label || m.id).join(' · ') || '(빈 줄)'}. 사람 줄(crew)과 쉬는 요일(restDays)은 [JSON]에서 고칩니다.`));
+      }
+      if (!crew && !enums.length) {
         body.appendChild(h('div', { class: 'sce-hint' }, '고를 일 목록이 될 enum 변수가 없어요 — [변수] 탭에서 enum 변수(예: 우유·꿀·휴식)를 먼저 만드세요.'));
       }
       const dayGrid = h('div', { class: 'sce-calendar-field-grid' });
       for (const d of order) {
-        if (d === S.settleDay) continue;
+        if (crew || d === S.settleDay) continue;
         dayGrid.appendChild(sField(`${d} 칸`, bindSelect(D[d] ?? '', [['', '칸 없음'], ...enums.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])],
           (x) => { setDay(d, x); rerender(); })));
       }
@@ -49310,6 +49458,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       #sc-game .scg-roster { margin-top:10px; color:#7d8aa5; font-size:12px; }
       #sc-game .scg-notice { margin-top:10px; font-size:12.5px; color:#ffd166; min-height:1.2em; }
       #sc-game .scs-day { display:flex; align-items:center; gap:10px; padding:7px 10px; border-bottom:1px solid #1f2b47; }
+      #sc-game .scs-crew { padding:8px 0 4px; border-bottom:1px solid #2b3d63; }
+      #sc-game .scs-crew-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; padding:0 10px 2px; }
+      #sc-game .scs-crew .scs-day { border-bottom:0; padding:4px 10px; }
       #sc-game .scs-day.scs-today { background:#16203a; border-radius:8px; }
       #sc-game .scs-day.scs-past { opacity:.55; }
       #sc-game .scs-name { flex:0 0 auto; min-width:56px; color:#9db8e8; font-size:12.5px; }
@@ -49616,7 +49767,37 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     x.onclick = () => closeGamePanel();
     title.appendChild(x);
     card.appendChild(title);
-    for (const d of m.days) {
+    // 사람별 배정 (v1.30.0) — 사람마다 이름·상태 한 줄, 담당 칩, 쉬는 날 칩
+    const crew = engine.crewPanel(schema, session.current);
+    for (const c of crew) {
+      const box = document.createElement('div');
+      box.className = 'scs-crew';
+      const head = document.createElement('div');
+      head.className = 'scs-crew-head';
+      head.append(
+        Object.assign(document.createElement('b'), { textContent: c.label }),
+        Object.assign(document.createElement('span'), { className: 'scs-mark', textContent: [c.today ? `오늘 ${c.today}` : '', c.info].filter(Boolean).join(' · ') }));
+      box.appendChild(head);
+      for (const [kind, name] of [['job', '담당'], ['rest', '쉬는 날']]) {
+        const cell = c[kind];
+        if (!cell) continue;
+        const row = document.createElement('div');
+        row.className = 'scs-day';
+        row.appendChild(Object.assign(document.createElement('span'), { className: 'scs-name', textContent: name }));
+        const chips = document.createElement('div');
+        chips.className = 'scs-chips';
+        for (const opt of cell.options) {
+          const chip = Object.assign(document.createElement('button'), { className: 'scg-chip' + (opt === cell.value ? ' scg-on' : ''), textContent: opt });
+          chip.onclick = () => onCrewPick(c, kind, opt);
+          chips.appendChild(chip);
+        }
+        if (kind === 'rest' && c.off.length) chips.appendChild(Object.assign(document.createElement('span'), { className: 'scs-mark', textContent: c.off.join(' · ') }));
+        row.appendChild(chips);
+        box.appendChild(row);
+      }
+      card.appendChild(box);
+    }
+    for (const d of crew.length || cfg.crew ? [] : m.days) {
       const row = document.createElement('div');
       row.className = 'scs-day' + (d.today ? ' scs-today' : '') + (d.past ? ' scs-past' : '') + (d.settle ? ' scs-settle' : '');
       row.appendChild(Object.assign(document.createElement('span'), { className: 'scs-name', textContent: d.today ? `${d.name} · 오늘` : d.name }));
@@ -49671,6 +49852,15 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (r.error) { gameNotice = `⚠ ${r.error}`; renderGamePanel(); return; }
     gameNotice = `✓ ${day} — ${value}`;
     await commitPanelChanges(r.changes, '일정 변경');
+  }
+
+  async function onCrewPick(c, kind, value) {
+    if (!session || !schema) return;
+    const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
+    const r = scheduleMod.applyCrewPick(scheduleMod.scheduleConfig(schema), varsById, session.current.vars, c.id, kind, value);
+    if (r.error) { gameNotice = `⚠ ${r.error}`; renderGamePanel(); return; }
+    gameNotice = `✓ ${c.label} — ${kind === 'rest' ? '쉬는 날 ' : ''}${value}`;
+    await commitPanelChanges(r.changes, '배정 변경');
   }
 
   // step 'go' = 경고 상자의 [건너뛰기]. 걸린 채 누르면 경고 없이 바로 푼다.

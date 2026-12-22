@@ -22,6 +22,7 @@
 |---|---|
 | `id` | 영문 식별자 (필수). 예약어(true/false/and/or/not/함수명) 불가. `commands`·`lastcheck`·`scenario`는 상태창 자리표시자와 겹치므로 경고 |
 | `label` | 화면에 뜨는 이름 (한국어). `mentions: true`면 이게 낱말이 된다 |
+| `quiet` | **장부용 (v1.30.0)** — `true` 또는 조건식. 값은 그대로 바뀌고 변화 카드 · 이번 턴 변화 · 보조 원장 · 시스템 관리 항목 · ⏩ 날 줄(`report` 없을 때)에서만 빠진다. 굴림을 담는 변수, 아직 안 나온 인물의 변수에 |
 | `type` | `int` \| `float` \| `text` \| `bool` \| `enum` \| `list` |
 | `init` | 시작값. 타입과 맞아야 함 (bool은 true/false, list는 배열). min/max 범위 밖이면 오류 |
 | `min` / `max` | 숫자형 범위. `min > max`면 오류 |
@@ -564,6 +565,18 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 ---
 
 ## schedule — 📅 주간 일정 + ⏩ 빨리 가기 (v1.28.0, 옵트인)
+
+**사람별 배정 (v1.30.0)** — 요일 칸(`days`) 대신 `crew`. 둘 다 쓰면 오류.
+
+| 필드 | |
+|---|---|
+| `crew[]` | `{ id, label, job, rest?, when?, info? }` 최대 12 — `job`·`rest` = enum 변수(칸마다 다른 변수), `when` = 있는 사람인가(조건식), `info` = 패널 상태 글(`{식}`) |
+| `restDays` | `{ "2일": ["수", "토"] }` — `rest` 값마다 쉬는 요일. 값이 하나라도 빠지면 오류, 정산날은 못 넣는다 |
+| `restWord` | 쉬는 날 `today_<id>` 값 (기본 `휴식`) — 담당 값과 같으면 경고 |
+
+- 노출 이름: `today_<id>` = 그 사람의 오늘 일(정산날·`when` 거짓이면 빈 글), `today_job` = 모두 이은 글("아즈키 우유 · 카나타 휴식"). ⏩ 날 줄도 이 글.
+- 편성표(`party` 슬롯)로는 못 한다 — 칸 하나 = 인물 하나라 같은 일을 둘에게 맡기면 먼저 칸이 빈다.
+- 코어: `schedule.crewJob` · `crewLine` · `applyCrewPick` / `engine.crewPanel(schema, state)`(패널 재료). 편집기 카드는 이름만 보여 주고 고치기는 [JSON]. 시험 `테스트/test-crew.js`.
 
 요일마다 할 일을 고르는 한 주 계획(게임 패널 8호). **시간 체계(time) 위에서만 선다.** 설계 `docs/design-바이오로이드-타이쿤.md` §5, 코어 `core/schedule.js`(순수).
 

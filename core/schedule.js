@@ -15,6 +15,8 @@ const FF_DEFAULTS = Object.freeze({
 const FF_MAX_DAYS = 7;   // 빨리 가기 한 번에 닫는 날 상한 (안전판 — 정산날까지는 많아야 6일)
 const DELTA_MAX = 6;     // 보고 줄 하나에 싣는 변화 수
 
+const CREW_MAX = 12;     // 사람별 배정 — 패널에 줄로 서는 수
+
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 const str = (x, d) => (typeof x === 'string' && x.trim() ? x : d);
 
@@ -40,6 +42,10 @@ function scheduleConfig(schema) {
     icon: str(s.icon, SCHEDULE_DEFAULTS.icon),
     days: isObj(s.days) ? { ...s.days } : {},
     settleDay: typeof s.settleDay === 'string' && s.settleDay ? s.settleDay : null,
+    // 사람별 배정 (v1.30.0) — 요일 칸(days) 대신. 사람마다 담당 하나 + 쉬는 날 수, 쉬는 요일은 restDays가 정한다
+    crew: Array.isArray(s.crew) ? s.crew.filter((m) => isObj(m) && typeof m.id === 'string' && m.id) : null,
+    restDays: isObj(s.restDays) ? s.restDays : {},
+    restWord: str(s.restWord, '휴식'),
     ff,
   };
 }
@@ -56,7 +62,11 @@ function validateSchedule(schema, { weekdays, varsById, hasDayClose, dayClosePin
   if (!Array.isArray(weekdays) || !weekdays.length) { err(P, '일정은 시간 체계(time)가 있어야 해요 — 요일로 오늘 칸을 고른다'); return; }
   const wd = new Set(weekdays);
 
-  if (!isObj(s.days) || !Object.keys(s.days).length) {
+  const hasCrew = s.crew !== undefined;
+  if (hasCrew) {
+    if (s.days !== undefined) err(`${P}.days`, '요일 칸(days)과 사람별 배정(crew)은 하나만 써요');
+    validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr });
+  } else if (!isObj(s.days) || !Object.keys(s.days).length) {
     err(`${P}.days`, '요일 칸이 하나도 없어요 — { "월": "변수 id" } 꼴');
   } else {
     const seen = new Map();
@@ -123,6 +133,74 @@ function validateSchedule(schema, { weekdays, varsById, hasDayClose, dayClosePin
       }
     }
   }
+}
+
+/** 사람별 배정 검증 (v1.30.0) */
+function validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr }) {
+  const C = '$.schedule.crew';
+  if (!Array.isArray(s.crew) || !s.crew.length) { err(C, 'crew는 사람 줄이 하나 이상인 배열이어야 해요 — [{ id, label, job, rest }]'); return; }
+  if (s.crew.length > CREW_MAX) err(C, `사람 줄은 ${CREW_MAX}개까지예요 (지금 ${s.crew.length}개)`);
+  const rd = isObj(s.restDays) ? s.restDays : {};
+  if (s.restDays !== undefined && !isObj(s.restDays)) err('$.schedule.restDays', '쉬는 요일은 { "2일": ["수", "토"] } 꼴이어야 해요');
+  for (const [k, days] of Object.entries(rd)) {
+    const p = `$.schedule.restDays.${k}`;
+    if (!Array.isArray(days)) { err(p, '쉬는 요일은 요일 이름 배열이어야 해요'); continue; }
+    for (const d of days) {
+      if (!wd.has(d)) err(p, `'${d}'는 요일 이름이 아니에요`);
+      else if (d === s.settleDay) err(p, `정산날(${d})은 원래 쉬는 날이라 넣지 않아요`);
+    }
+  }
+  const word = str(s.restWord, '휴식');
+  const ids = new Set(), used = new Map();
+  s.crew.forEach((m, i) => {
+    const p = `${C}[${i}]`;
+    if (!isObj(m)) { err(p, '사람 줄은 객체여야 해요 — { id, label, job, rest }'); return; }
+    if (typeof m.id !== 'string' || !/^[A-Za-z][A-Za-z0-9_]*$/.test(m.id)) err(`${p}.id`, '영문 식별자여야 해요 — 조건식이 today_<id>로 읽는다');
+    else if (m.id === 'job') err(`${p}.id`, "'job'은 못 써요 — today_job과 겹친다");
+    else if (ids.has(m.id)) err(`${p}.id`, `id '${m.id}'가 겹쳐요`);
+    else ids.add(m.id);
+    if (typeof m.label !== 'string' || !m.label.trim()) err(`${p}.label`, '이름(label)이 필요해요');
+    for (const key of ['job', 'rest']) {
+      const vid = m[key], v = varsById?.[vid];
+      if (key === 'rest' && vid === undefined) continue;   // 쉬는 날 칸 없이도 된다
+      if (!v) { err(`${p}.${key}`, `없는 변수 '${vid}'`); continue; }
+      if (v.type !== 'enum') { err(`${p}.${key}`, `'${vid}'는 enum 변수여야 해요`); continue; }
+      if (used.has(vid)) err(`${p}.${key}`, `'${vid}'를 ${used.get(vid)}에서도 썼어요 — 칸마다 다른 변수`);
+      used.set(vid, `${m.label || m.id}`);
+      if (allowIds && allowIds.has(vid)) warn(`${p}.${key}`, `'${vid}'를 보조가 고칠 수 있어요(updater.allow) — 배정은 패널에서 정하는 것`);
+      if (key === 'rest') for (const x of v.enum || []) if (!Object.prototype.hasOwnProperty.call(rd, x)) err(`${p}.rest`, `쉬는 날 값 '${x}'의 요일이 restDays에 없어요`);
+      if (key === 'job' && (v.enum || []).includes(word)) warn(`${p}.job`, `담당 값 '${word}'이 쉬는 날 글(restWord)과 같아요 — 둘을 못 가린다`);
+    }
+    if (m.when != null) checkExpr(m.when, `${p}.when`, exprIds, err, { allowRand: false });
+    if (m.info != null) {
+      if (typeof m.info !== 'string') err(`${p}.info`, '상태 글(info)은 글이어야 해요');
+      else for (const x of m.info.matchAll(/\{([^{}]+)\}/g)) checkExpr(x[1], `${p}.info`, exprIds, err, { allowRand: false });
+    }
+    if (typeof m.id === 'string' && varsById?.[`today_${m.id}`]) warn(p, `'today_${m.id}'라는 변수가 이미 있어요 — 그 사람의 오늘 일이 가려진다`);
+  });
+}
+
+/** 한 사람의 오늘 일 — 정산날이면 '', 쉬는 요일이면 쉬는 날 글. 있는 사람인지(when)는 부르는 쪽(엔진)이 본다 */
+function crewJob(cfg, m, vars, weekdayName) {
+  if (!cfg || !m || weekdayName == null || weekdayName === cfg.settleDay) return '';
+  const off = cfg.restDays[String(vars?.[m.rest])];
+  if (Array.isArray(off) && off.includes(weekdayName)) return cfg.restWord;
+  const v = vars?.[m.job];
+  return v == null ? '' : String(v);
+}
+
+/** 이은 글 — "아즈키 우유 · 카나타 휴식". 일이 없는 사람은 뺀다 */
+function crewLine(list) { return list.filter((x) => x.job).map((x) => `${x.label} ${x.job}`).join(' · '); }
+
+/** 배정 고르기 — 바뀔 변수만. 편성표와 달리 같은 일을 여럿이 맡을 수 있다 (남의 칸을 안 비운다) */
+function applyCrewPick(cfg, varsById, vars, id, kind, value) {
+  const m = (cfg?.crew || []).find((x) => x.id === id);
+  if (!m) return { error: '배정할 사람이 없어요' };
+  const vid = kind === 'job' || kind === 'rest' ? m[kind] : null;
+  const v = vid ? varsById?.[vid] : null;
+  if (!v || v.type !== 'enum' || !Array.isArray(v.enum)) return { error: '고를 수 있는 칸이 아니에요' };
+  if (!v.enum.includes(value)) return { error: `'${value}'는 고를 수 없어요` };
+  return { changes: { [vid]: value } };
 }
 
 /** 오늘 칸 값 — 칸 없는 요일·정산날이면 '' */
@@ -238,6 +316,6 @@ function scheduleButtonSpec(schema) {
 
 module.exports = {
   SCHEDULE_DEFAULTS, FF_DEFAULTS, FF_MAX_DAYS,
-  scheduleConfig, validateSchedule, todayJob, weekPos, isPastDay, canFastForward,
+  scheduleConfig, validateSchedule, todayJob, crewJob, crewLine, applyCrewPick, weekPos, isPastDay, canFastForward,
   applySchedulePick, panelModel, dayLine, headLine, stopLine, pauseGuideLine, scheduleButtonSpec,
 };

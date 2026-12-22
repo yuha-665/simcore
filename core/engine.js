@@ -266,8 +266,23 @@ function reconcileState(schema, state) {
 // 정기 틱(onTurn)은 뺀다 — 매 턴 같은 줄이 반복되어 정보량이 없고, "정기 수입·소비는
 // 시스템이 계산하니 반영하지 마라"는 규칙이 이미 그 몫을 한다.
 const CHANGE_MEMO_MAX = 8;
+
+/** 장부용 변수 (vars[].quiet v1.30.0) — true거나 조건식이 지금 참인 id들. 변화 카드·원장·시스템 관리 항목에서 뺀다 */
+function quietIds(schema, vars) {
+  const out = new Set();
+  let lk = null;
+  for (const v of schema.vars || []) {
+    if (v.quiet === true) out.add(v.id);
+    else if (typeof v.quiet === 'string') {
+      lk = lk || makeLookup(schema, vars);
+      try { if (truthy(evaluate(v.quiet, lk, null))) out.add(v.id); } catch { /* 검증이 거른다 — 못 재면 보인다 */ }
+    }
+  }
+  return out;
+}
+
 /** @param ffDays 빨리 가기가 닫은 날의 변화 로그 구간 [{ day, start, end }] — 그 안의 항목은 여기서 빼고 ffMemoLines가 날마다 한 줄로 싣는다 */
-function changeMemoLines(schema, changeLog, ffDays = null) {
+function changeMemoLines(schema, changeLog, ffDays = null, quiet = new Set()) {
   const cfg = timeConfig(schema);
   const varById = Object.fromEntries([...schema.vars, ...(schema.derived || [])].map((v) => [v.id, v]));
   const out = [];
@@ -280,6 +295,7 @@ function changeMemoLines(schema, changeLog, ffDays = null) {
     if (String(c.source || '').startsWith(frontMod.SOURCE_PREFIX)) continue;
     // 시간 우편함(skip_day/skip_min)은 건너뛴다 — 소비 결과가 아래 '시각' 줄이라 두 번 말하게 된다
     if (c.id === SKIP_DAY || c.id === SKIP_MIN) continue;
+    if (quiet.has(c.id)) continue;   // 장부용 변수 (v1.30.0)
     if (c.id === EPOCH_KEY) {
       if (!cfg) continue;
       const stamp = (e) => {
@@ -313,7 +329,7 @@ function changeMemoLines(schema, changeLog, ffDays = null) {
  * 상한도 글자 자르기도 없다 — 정산과 정산 사이의 날이 하나라도 빠지면 생산 변수를 고칠 수 있는 보조가 그날 몫을 또 센다(유저 요청).
  * 날 수는 빨리 가기 상한(FF_MAX_DAYS)이 막는다.
  */
-function ffMemoLines(schema, changeLog, ffDays) {
+function ffMemoLines(schema, changeLog, ffDays, quiet = new Set()) {
   if (!ffDays || !ffDays.length) return [];
   const cfg = timeConfig(schema);
   const varById = Object.fromEntries([...schema.vars, ...(schema.derived || [])].map((v) => [v.id, v]));
@@ -325,7 +341,7 @@ function ffMemoLines(schema, changeLog, ffDays) {
     for (let i = d.start; i < d.end; i++) {
       const c = changeLog[i];
       if (!c || c.source === 'onTurn' || String(c.source || '').startsWith(frontMod.SOURCE_PREFIX)) continue;
-      if (c.id === SKIP_DAY || c.id === SKIP_MIN) continue;
+      if (c.id === SKIP_DAY || c.id === SKIP_MIN || quiet.has(c.id)) continue;
       if (c.id === EPOCH_KEY) { if (e0 == null) e0 = c.from; e1 = c.to; continue; }
       if (c.from == null && typeof c.to === 'string') { rolls.push(`${c.id}: ${c.to}`); continue; }
       const a = agg.get(c.id);
@@ -359,11 +375,12 @@ function ffMemoLines(schema, changeLog, ffDays) {
  * @param ffDays 빨리 가기가 닫은 날 구간 — 그 날 줄은 상한(CHANGE_MEMO_MAX) 밖에 전부 붙는다
  */
 function recordChangeMemo(schema, state, changeLog, append = false, ffDays = null) {
-  const lines = changeMemoLines(schema, changeLog, ffDays);
+  const quiet = quietIds(schema, state.vars);
+  const lines = changeMemoLines(schema, changeLog, ffDays, quiet);
   const base = append
     ? [...(state.meta.lastChanges || []), ...lines].slice(-CHANGE_MEMO_MAX)
     : lines;
-  const ff = ffMemoLines(schema, changeLog, ffDays);
+  const ff = ffMemoLines(schema, changeLog, ffDays, quiet);
   state.meta.lastChanges = ff.length ? [...base, ...ff] : base;
 }
 
@@ -441,6 +458,14 @@ function makeLookup(schema, vars) {
     if (tVals === null || e !== tEpoch) { tEpoch = e; tVals = exposedValues(tcfg, e); }
     return tVals[name];
   };
+  // 사람별 배정 — 조회기 하나에 설정은 한 번만 읽는다. 있는 사람인지(when)는 이 조회기로 잰다
+  let crewMemo;
+  const crewCfg = () => {
+    if (crewMemo === undefined) { const c = scheduleMod.scheduleConfig(schema); crewMemo = c?.crew?.length ? c : null; }
+    return crewMemo;
+  };
+  const crewToday = (m) => (m.when && !truthy(evaluate(m.when, lookup, null)) ? ''
+    : scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null));
   const lookup = (name) => {
     if (name in vars) return vars[name];
     // 이번 정산에서 흐른 시간 (v1.9.11) — turn_min은 vars에 살아 위에서 잡혔고, 시·일은 여기서 나눈다
@@ -474,7 +499,13 @@ function makeLookup(schema, vars) {
     }
     // 주간 일정 오늘 칸 (v1.28.0) — 오늘 요일 칸 변수의 값(칸 없는 날·정산날은 ''). 같은 id의 파생이 있으면 양보 (deployed와 같은 결)
     if (name === 'today_job' && schema.schedule && !derivedById.today_job) {
+      if (crewCfg()) return scheduleMod.crewLine(crewCfg().crew.map((m) => ({ label: m.label, job: crewToday(m) })));
       return scheduleMod.todayJob(scheduleMod.scheduleConfig(schema), vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null);
+    }
+    // 사람별 배정 (v1.30.0) — today_<id> = 그 사람의 오늘 일
+    if (typeof name === 'string' && name.startsWith('today_') && schema.schedule && !derivedById[name]) {
+      const m = crewCfg()?.crew.find((x) => `today_${x.id}` === name);
+      if (m) return crewToday(m);
     }
     const d = derivedById[name];
     if (!d) return undefined;
@@ -2192,6 +2223,22 @@ function stopWhy(schema, state, ff) {
   return String(renderTemplate(ff.stopLabel, makeLookup(schema, state.vars))).trim() || null;
 }
 
+/** 📅 패널의 사람 줄 (v1.30.0) — 지금 있는 사람만. off = 이번 주 쉬는 요일, info = 제작자 상태 글을 지금 값으로 */
+function crewPanel(schema, state) {
+  const cfg = scheduleMod.scheduleConfig(schema);
+  if (!cfg?.crew?.length) return [];
+  const lk = makeLookup(schema, state.vars);
+  const cell = (vid) => {
+    const v = schema.vars.find((x) => x.id === vid);
+    return v ? { value: String(state.vars[vid] ?? v.init ?? ''), options: [...(v.enum || [])] } : null;
+  };
+  return cfg.crew.filter((m) => { if (!m.when) return true; try { return truthy(evaluate(m.when, lk, null)); } catch { return false; } })
+    .map((m) => ({
+      id: m.id, label: m.label, job: cell(m.job), rest: cell(m.rest), today: lk(`today_${m.id}`),
+      off: cfg.restDays[String(state.vars[m.rest])] || [], info: m.info ? String(renderTemplate(m.info, lk)).trim() : '',
+    }));
+}
+
 /** 패널 [⏩ 빨리 가기] — on이면 걸고 아니면 푼다. 못 걸면 blocked = 사유 글 (toggleAction과 같은 모양) */
 function armFastForward(schema, prevState, on) {
   const state = reconcileState(schema, clone(prevState));
@@ -2247,14 +2294,14 @@ function closeDayAtSend(schema, state, dc, rng, changeLog, injects) {
 }
 
 /** 하루 닫기 한 번의 변화 — 숫자 변수의 처음→끝 증감 (시간 키·흐른 분은 뺀다). report를 주면 그 변수만 그 차례로 */
-function dayDeltas(schema, changes, report = null) {
+function dayDeltas(schema, changes, report = null, quiet = new Set()) {
   const byId = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
   const skip = new Set([EPOCH_KEY, SKIP_DAY, SKIP_MIN, TURN_MIN_KEY]);
   const first = new Map();
   const last = new Map();
   for (const c of changes) {
     const v = byId[c.id];
-    if (!v || skip.has(c.id) || (v.type !== 'int' && v.type !== 'float')) continue;
+    if (!v || (quiet.has(c.id) && !report) || skip.has(c.id) || (v.type !== 'int' && v.type !== 'float')) continue;
     if (!first.has(c.id)) first.set(c.id, Number(c.from));
     last.set(c.id, Number(c.to));
   }
@@ -2360,7 +2407,7 @@ function runFastForward(schema, state, rng, changeLog, injects, { entryTruth = n
     if (res.days >= scheduleMod.FF_MAX_DAYS) { stop = 'max'; break; }
     if (predictEventDay(schema, state, ctx)) { stop = 'event'; break; }
     if (dc.when && holds(dc.when) !== true) { stop = 'gate'; break; }
-    const job = scheduleMod.todayJob(cfg, state.vars, today);
+    const job = cfg.crew?.length ? String(makeLookup(schema, state.vars)('today_job')) : scheduleMod.todayJob(cfg, state.vars, today);
     const snap = clone(state);
     const mark = changeLog.length, imark = injects.length;
     const epoch0 = state.vars[EPOCH_KEY];
@@ -2386,7 +2433,7 @@ function runFastForward(schema, state, rng, changeLog, injects, { entryTruth = n
     if (perTurn) ticks++;
     res.days++;
     if (marks) marks.push({ day: today, start: mark, end: changeLog.length });
-    lines.push(scheduleMod.dayLine(today, job, dayDeltas(schema, changeLog.slice(mark), cfg.ff.report), !!cfg.ff.report));
+    lines.push(scheduleMod.dayLine(today, job, dayDeltas(schema, changeLog.slice(mark), cfg.ff.report, quietIds(schema, state.vars)), !!cfg.ff.report));
   }
   res.stop = stop;
   res.to = weekdayNow(schema, state.vars);
@@ -2762,8 +2809,9 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   // 실리니 변수는 안전하고, 통지로만 흘러 유저와 다음 턴 서사가 불일치를 알게 된다.
   // 브리지 템플릿 굽기(allowAll)에는 안 싣는다 — 브리지는 changes/reasons만 회수한다.
   const allowedIds = new Set((schema.updater?.allow || []).map((a) => a.id));
+  const hush = state ? quietIds(schema, state.vars) : new Set(schema.vars.filter((v) => v.quiet === true).map((v) => v.id));
   const systemLabels = (!opts.allowAll && !noVars)
-    ? schema.vars.filter((v) => !allowedIds.has(v.id)).map((v) => v.label ?? v.id).slice(0, 24)
+    ? schema.vars.filter((v) => !allowedIds.has(v.id) && !hush.has(v.id)).map((v) => v.label ?? v.id).slice(0, 24)
     : [];
 
   // 감지 신고 채널 (v0.74) — 낱말 게이트에만 닫힌 변수의 **label만** 싣는다 (현재값·상한은
@@ -3241,7 +3289,7 @@ module.exports = {
   gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, // 사건 게이지 (v1.14.0) — 편집기 미리보기
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
   sendPhase, outputPhase, toggleAction, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
-  renderTemplate, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
+  renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)
   DEFAULT_TEXT_MAXLEN, DEFAULT_LIST_MAX_ITEMS, DEFAULT_LIST_ITEM_MAXLEN,

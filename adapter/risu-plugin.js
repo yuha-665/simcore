@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.30.0
-//@display-name SimCore (시뮬 엔진) v1.30.0 🎬 VN 무대
+//@version 1.31.0
+//@display-name SimCore (시뮬 엔진) v1.31.0 📟 태블릿 화면
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,14 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.31.0 ───────────────────────────────────────────────
+// 📟 태블릿 화면 (2026-12-22, 바이오로이드 타이쿤 화면 — 계획 docs/plans/2026-12-22-태블릿-화면.md). 안 적은 봇은 그대로다.
+// - party.nav: 'apps' — 게임 패널이 팝업 태블릿으로 뜬다. 홈(할 일 + 앱) → 앱(탭) → ‹ 홈. 그림은 core/tablet.js가 HTML 한 벌로, 클릭은 data-sct-* 위임.
+//   tabs[].panel: 'schedule'이면 📅 주간 일정이 앱 하나로 들어오고 따로 있던 📅 단추는 빠진다.
+// - actions[].instant — 누르는 즉시 처리(출하 · 이자처럼 장부만 바뀌는 것). 한 일은 다음 전송에 [한 일] 한 줄.
+// - tabs[].choices — 후보마다 설명과 잠금 조건. 잠긴 후보는 화면에서도, 값을 넣는 함수에서도 안 들어간다.
+// - vn.css · vn.names · vn.actions — VN 틀 꾸미기, 대사 앞 이름표, 전체화면 단추 칸에 함께 둘 액션.
 //
 // ── v1.30.0 ───────────────────────────────────────────────
 // 📅 사람별 배정 (2026-12-22, 바이오로이드 타이쿤 2단계 — 설계 docs/design-바이오로이드-세층-타이쿤.md §3.2).
@@ -3686,6 +3694,7 @@
   const { itemValue, itemExpiry } = SimCore.require('expr');
   const assetsMod = SimCore.require('assets');
   const partyMod = SimCore.require('party');
+  const tabletMod = SimCore.require('tablet');   // 📟 태블릿 (v1.31.0) — 편성표 패널의 앱 모양
   const calendarMod = SimCore.require('calendar');
   const timeMod = SimCore.require('time');
   const boardMod = SimCore.require('board');       // 커뮤니티 보드 (v0.95)
@@ -7074,7 +7083,9 @@
       const packs = sch.assets?.packs || [], open = assetsMod.openPacks(sch, lookup);
       let prev = -1;
       for (const k of mem.chars.keys()) if (k < n && k > prev) prev = k;
-      const buttons = cfg.buttonsPct ? utilButtonSpecs() : [];
+      // vn.actions (v1.31.0) — 전체화면 단추 칸에 함께 둘 액션(하루 마감처럼 늘 쓰는 것). 누르면 상태창 단추와 같은 길로 걸린다
+      const acts = (cfg.actions || []).map((id) => (schema.actions || []).find((a) => a.id === id)).filter(Boolean).map((a) => ({ key: `act_${a.id}`, kind: 'action', tab: a.id, label: a.label ?? a.id, icon: '' }));
+      const buttons = cfg.buttonsPct ? [...utilButtonSpecs(), ...acts] : [];
       let clickable = false;
       try { clickable = hitState === 'on'; } catch { /* 부팅 중 — 클릭 조작이 아직 안 섰다 */ }
       const r = vnMod.renderVnMessage(stripMarkers(content), {
@@ -7209,7 +7220,8 @@
     if (!vnFs) return;   // 나머지 단추는 전체화면에만 있다
     if (hit.op === 'btn') {
       const sp = vnMem().btns.get(vnFs.n)?.[hit.idx];   // 그 틀을 그릴 때의 목록 — 그사이 상점 문이 닫혀도 번호가 안 밀린다
-      if (sp) await openGamePanel(sp.kind, sp.tab);
+      if (sp?.kind === 'action') await onActionButton(sp.tab);
+      else if (sp) await openGamePanel(sp.kind, sp.tab);
       return;
     }
     const swap = hit.op === 'swap';
@@ -7437,8 +7449,9 @@
       // 지도 (v1.23.0) — 게임 패널 7호. 보기 전용이라 게이트가 없다
       const mp = mapMod.mapButtonSpec(schema);
       if (mp) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
-      const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0)
-      if (sc) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
+      const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0) — 태블릿 앱으로 들어갔으면(v1.31.0) 단추는 하나로
+      const inTablet = schema.party?.nav === 'apps' && partyMod.partyTabs(schema).some((t) => t.panel === 'schedule');
+      if (sc && !inTablet) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
       // 메신저 (v1.2.0) — 게임 패널 5호. 열람은 항상이므로 when이 닫혀도 버튼은 둔다 (보드 규약)
       const mg = msgrMod.msgrConfig(schema);
       if (mg) specs.push({ key: 'msgr', kind: 'msgr', tab: null, label: mg.label, icon: mg.icon });
@@ -7474,6 +7487,12 @@
       return;
     }
     const r = session.toggle(actionId);
+    if (r.done) {   // 즉시 액션 (v1.31.0) — 벌써 처리됐다. 편성표 조작과 같은 길로 저장 · 미러 · 상태창 갱신
+      gameNotice = `✓ ${schema.actions.find((a) => a.id === actionId)?.label ?? actionId}`;
+      await commitPanelChanges({}, `즉시 처리 ${actionId}`);
+      await syncUtilButtons();
+      return;
+    }
     console.log('[simcore] 액션', actionId, r.armed ? '무장 ●' : '해제', r.blocked ? `(차단: ${r.blocked})` : '');
     if (r.blocked) {
       const def = schema?.actions?.find((a) => a.id === actionId);
@@ -7770,6 +7789,8 @@
     mapStyle.id = 'sc-game-map';
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
+    // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: tabletMod.TABLET_CSS }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -7873,6 +7894,13 @@
     x.onclick = () => closeGamePanel();
     title.appendChild(x);
     card.appendChild(title);
+    scheduleBody(card, cfg, m);
+    if (gameNotice) card.appendChild(Object.assign(document.createElement('div'), { className: 'scg-notice', textContent: gameNotice }));
+    root.appendChild(card);
+  }
+
+  /** 📅 본문 — 제목 아래 전부. 패널과 태블릿 앱(v1.31.0)이 같이 쓴다 */
+  function scheduleBody(card, cfg, m) {
     // 사람별 배정 (v1.30.0) — 사람마다 이름·상태 한 줄, 담당 칩, 쉬는 날 칩
     const crew = engine.crewPanel(schema, session.current);
     for (const c of crew) {
@@ -7945,8 +7973,6 @@
       }
       card.appendChild(box);
     }
-    if (gameNotice) card.appendChild(Object.assign(document.createElement('div'), { className: 'scg-notice', textContent: gameNotice }));
-    root.appendChild(card);
   }
 
   async function onSchedulePick(day, value) {
@@ -8135,10 +8161,44 @@
     }).catch(() => {});
   }
 
+  // ── 📟 태블릿 (v1.31.0) — party.nav: 'apps'. 그림은 코어(tablet.js), 여기는 끼우기 · 위임 클릭 · 스크롤 자리 지키기만 ──
+  function renderTablet(root, view) {
+    const old = root.querySelector('.sct-view');
+    const at = old ? { id: old.getAttribute('data-sct-view'), top: old.scrollTop } : null;
+    const box = document.createElement('div');
+    box.style.display = 'contents';
+    box.innerHTML = tabletMod.renderTabletHtml(view, {
+      tab: gameOpenTab, slot: gameOpenSlot, notice: gameNotice,
+      tpl: (t) => { try { return renderPanelTemplate(schema, session.current, t.template); } catch (e) { return escapeText(`화면을 못 그렸어요 — ${e.message}`); } },
+    });
+    const mount = box.querySelector('[data-sct-mount="schedule"]');
+    const cfg = mount && scheduleMod.scheduleConfig(schema);
+    if (cfg) {
+      const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
+      scheduleBody(mount, cfg, scheduleMod.panelModel(cfg, varsById, session.current.vars, engine.weekdayNow(schema, session.current.vars), scheduleWeekdays(), !!session.current.meta?.ff));
+    }
+    box.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!b) { if (ev.target === root) closeGamePanel(); return; }
+      if (b.disabled) return;
+      const d = (k) => b.getAttribute(`data-sct-${k}`);
+      if (d('close') != null) return closeGamePanel();
+      if (d('go') != null) { gameOpenTab = d('go') === tabletMod.HOME ? null : d('go'); gameOpenSlot = null; gameNotice = null; scheduleView.confirm = false; renderGamePanel(); return; }
+      if (d('slot') != null) { gameOpenSlot = gameOpenSlot === d('slot') ? null : d('slot'); gameNotice = null; renderGamePanel(); return; }
+      if (d('pick') != null) { const p = d('pick'), i = p.indexOf('|'), keep = gameOpenSlot; onPartyPick(p.slice(0, i), p.slice(i + 1), keep); return; }
+      if (d('buy') != null) { onUpgradeClick(d('buy')); return; }
+      if (d('act') != null) onActionButton(d('act'));
+    });
+    root.replaceChildren(box);
+    const now = root.querySelector('.sct-view');
+    if (at && now && now.getAttribute('data-sct-view') === at.id) now.scrollTop = at.top;
+  }
+
   function renderPartyPanel(root) {
     // 액션 상태는 범례·조작줄과 같은 출처(currentActionStates) — 탭 버튼과 짝이 맞아야 한다
     const view = partyMod.partyView(schema, session.current, { actionStates: currentActionStates() });
     if (!view) { root.innerHTML = ''; return; }
+    if (schema.party?.nav === 'apps') { renderTablet(root, view); return; }   // 📟 (v1.31.0)
     root.innerHTML = '';
     const card = document.createElement('div');
     // party.wide (v1.7.6) — 대장 템플릿이 넓을 때 게시판과 같은 640px
@@ -9418,14 +9478,15 @@
     root.appendChild(card);
   }
 
-  async function onPartyPick(slotVar, value) {
+  // keepSlot — 태블릿(v1.31.0)은 고른 뒤에도 칸을 열어 둔다 (바꾼 결과를 보며 다시 고르게)
+  async function onPartyPick(slotVar, value, keepSlot = null) {
     if (!session || !schema) return;
     const r = partyMod.applyPartyPick(schema, session.current, slotVar, value);
     if (!r.ok) { gameNotice = `⚠ ${r.reason}`; renderGamePanel(); return; }
-    gameOpenSlot = null;
+    gameOpenSlot = keepSlot;
     if (Object.keys(r.changes).length) {
       const moved = r.moved ? ` (${r.moved.from}에서 이동)` : '';
-      gameNotice = `✓ ${value === (schema.party?.empty ?? null) ? '비웠어요' : `${value} 편성${moved}`}`;
+      gameNotice = `✓ ${value === (schema.party?.empty ?? null) ? '비웠어요' : schema.party?.nav === 'apps' ? value : `${value} 편성${moved}`}`;
       await commitPanelChanges(r.changes, '편성 변경');
     } else renderGamePanel();
   }
@@ -12693,6 +12754,7 @@ count(목록)  has(목록, "항목")</pre>
         if (turnBusy) { renderPanel(); return; }
         const r = session.toggle(a.id);
         if (r.blocked) console.log('[simcore] 액션 차단:', a.id, r.blocked);
+        else if (r.done) await commitPanelChanges({}, `즉시 처리 ${a.id}`);   // v1.31.0
         else { try { await persistCurrent(); } catch (e) { console.log('[simcore] 무장 저장 실패:', e.message); } }
         await syncControls(); renderPanel();
       };

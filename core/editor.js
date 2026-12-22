@@ -10819,7 +10819,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         bindCheck(P.unique !== false, (x) => { if (x) delete P.unique; else P.unique = false; rerender(); },
           '중복 편성 금지 (이미 앉은 인물을 고르면 이동/맞교환)'),
         hasTabs ? pair('편성표 선택 방식', bindSelect(P.nav ?? 'tabs',
-          [['tabs', '이름 버튼으로 전환'], ['select', '목록에서 검색해 선택']],
+          [['tabs', '이름 버튼으로 전환'], ['select', '목록에서 검색해 선택'], ['apps', '태블릿 — 홈 화면에서 앱으로']],
           (x) => { if (x === 'tabs') delete P.nav; else P.nav = x; rerender(); })) : null,
         // 넓은 패널 (v1.7.6) — 지도·도감처럼 가로가 넓은 대장 템플릿용 (440 → 640px)
         bindCheck(P.wide === true, (x) => { if (x) P.wide = true; else delete P.wide; rerender(); }, '넓은 패널 (640px) — 지도·도감 템플릿용'),

@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.30.0
-//@display-name SimCore (시뮬 엔진) v1.30.0 🎬 VN 무대
+//@version 1.31.0
+//@display-name SimCore (시뮬 엔진) v1.31.0 📟 태블릿 화면
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,14 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.31.0 ───────────────────────────────────────────────
+// 📟 태블릿 화면 (2026-12-22, 바이오로이드 타이쿤 화면 — 계획 docs/plans/2026-12-22-태블릿-화면.md). 안 적은 봇은 그대로다.
+// - party.nav: 'apps' — 게임 패널이 팝업 태블릿으로 뜬다. 홈(할 일 + 앱) → 앱(탭) → ‹ 홈. 그림은 core/tablet.js가 HTML 한 벌로, 클릭은 data-sct-* 위임.
+//   tabs[].panel: 'schedule'이면 📅 주간 일정이 앱 하나로 들어오고 따로 있던 📅 단추는 빠진다.
+// - actions[].instant — 누르는 즉시 처리(출하 · 이자처럼 장부만 바뀌는 것). 한 일은 다음 전송에 [한 일] 한 줄.
+// - tabs[].choices — 후보마다 설명과 잠금 조건. 잠긴 후보는 화면에서도, 값을 넣는 함수에서도 안 들어간다.
+// - vn.css · vn.names · vn.actions — VN 틀 꾸미기, 대사 앞 이름표, 전체화면 단추 칸에 함께 둘 액션.
 //
 // ── v1.30.0 ───────────────────────────────────────────────
 // 📅 사람별 배정 (2026-12-22, 바이오로이드 타이쿤 2단계 — 설계 docs/design-바이오로이드-세층-타이쿤.md §3.2).
@@ -1743,6 +1751,7 @@ SimCore.define("validate", function (require, module, exports) {
 
 const { compile, referencedVars, ExprError } = require('./expr');
 const fightMod = require('./fight'); // 전투 안무 (v1.6.0) — checks[].fight 검증·예약 이름
+const tabletMod = require('./tablet');
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 예약 이름 sec_<id>·종류·단계 검증
 const cpMod = require('./checkpoint'); // 체크포인트 (v1.11.0) — 되감기 효과·칸 짝 검증
 const frontMod = require('./front'); // 무대 뒤 (v1.12.0) — 예약 이름 fr_·frs_·문턱·개입 효과 검증
@@ -1775,7 +1784,7 @@ const KNOWN_KEYS = {
     ['omen', '징조 글(게이지)'], ['check', '판정 id'], ['choices', ''], ['timeout', ''], ['strict', ''], ['liveChoices', ''], ['keep', '🔒']],
   actions: [['id', ''], ['label', '맨 앞 이모지가 아이콘'], ['mode', 'oneshot|hold'], ['when', '사용 조건'], ['effects', ''], ['cooldown', '턴'],
     ['keywords', '자동 무장 낱말 배열'], ['check', '판정 id'], ['inject', '발동 시 AI에게'], ['offstage', '막간'], ['dayClose', '하루 닫기 정산'],
-    ['fightEnd', '교전 이탈'], ['impactExempt', '진단 지적 끄기'], ['keep', '🔒']],
+    ['fightEnd', '교전 이탈'], ['instant', '즉시 처리'], ['impactExempt', '진단 지적 끄기'], ['keep', '🔒']],
   checks: [['id', ''], ['label', ''], ['roll', '굴림식, rand 가능'], ['mod', '보정식'], ['vs', '목표치'], ['grades', '[{when?,label,effects,inject?}]'],
     ['fight', '전투 안무'], ['keep', '🔒']],
   directives: [['id', ''], ['when', '조건식'], ['text', '지시문'], ['keep', '🔒']],
@@ -2741,6 +2750,9 @@ function validateSchema(schema) {
     if (a.mode && !['oneshot', 'hold'].includes(a.mode)) err(p, `mode는 oneshot|hold (현재: '${a.mode}')`);
     if (a.when != null) checkExpr(a.when, p + '.when', allIds, err, { allowRand: false });
     (a.effects || []).forEach((r, j) => checkSet(r, `${p}.effects[${j}]`));
+    // 즉시 처리 (v1.31.0) — 턴을 안 기다리니 턴에 기대는 것과 같이 못 쓴다
+    if (a.instant != null && typeof a.instant !== 'boolean') err(p + '.instant', 'instant는 true/false (누르는 즉시 처리)');
+    if (a.instant === true) tabletMod.validateInstant(a, p, err);
     if (a.cooldown != null && (typeof a.cooldown !== 'number' || a.cooldown < 0)) err(p, 'cooldown은 0 이상');
     // 낱말 자동 무장 (v1.7.7) — 유저 글에 이 낱말이 있으면 버튼 없이 무장
     if (a.keywords != null) {
@@ -3003,6 +3015,8 @@ function validateSchema(schema) {
           else if (t.fab.trim().length > 8) err(`${p}.fab`, 'fab은 이모지 한두 글자만 — 긴 글은 버튼에 안 들어갑니다');
           else if (!hasTabs) warn(`${p}.fab`, 'fab은 tabs 구조에서만 씁니다 — 축약형(탭 하나)은 편성표 버튼이 이미 그 탭을 엽니다');
         }
+        tabletMod.validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, checkExpr, checkTemplateRefs });   // 태블릿 (v1.31.0)
+        if (t.panel != null && P.nav === 'apps') { anyContent = true; if (!slots.length && !acts.length && !items.length && !tpl) continue; }
         if (!slots.length && !acts.length && !items.length && !tpl) {
           err(p, '슬롯도 액션도 없는 탭 — slots(편성)·actions(시설 버튼)·items(업그레이드)·template(대장) 중 하나는 필요합니다');
           continue;
@@ -3088,9 +3102,11 @@ function validateSchema(schema) {
         if (P[k] != null && typeof P[k] !== 'string') err(`$.party.${k}`, `${name}(${k})은 문자열이어야 함`);
       }
       // 탭 표시 방식 (v0.58.1) — 탭이 적으면 탭 바, 인물이 많으면 셀렉트+검색. 제작자가 고른다.
-      if (P.nav != null && !['tabs', 'select'].includes(P.nav)) {
-        err('$.party.nav', "nav는 'tabs'(탭 바) 또는 'select'(셀렉트+검색)");
+      if (P.nav != null && !['tabs', 'select', 'apps'].includes(P.nav)) {
+        err('$.party.nav', "nav는 'tabs'(탭 바) · 'select'(셀렉트+검색) · 'apps'(태블릿 홈 + 앱)");
       }
+      if (P.nav === 'apps' && !hasTabs) err('$.party.nav', "nav: 'apps'는 tabs 구조에서만 씁니다 — 탭 하나가 앱 하나입니다");
+      tabletMod.validateHome(P, { tabIds, allIds, err, warn, checkExpr, checkTemplateRefs });
       // 넓은 패널 (v1.7.6) — 대장 템플릿(지도·도감)이 넓을 때 640px
       if (P.wide != null && typeof P.wide !== 'boolean') err('$.party.wide', 'wide는 true/false');
       // 초상 (v0.57) — 이름 → 에셋 이름. 오타는 이미지가 조용히 안 뜨는 사고가 되므로 여기서 잡는다
@@ -4659,6 +4675,8 @@ function vnConfig(schema) {
       weatherVar: filled(b.weatherVar) ? b.weatherVar : null,
       weather: isObj(b.weather) && Object.keys(b.weather).length ? { ...b.weather } : null,
     },
+    ...(filled(v.css) ? { css: v.css } : {}), ...(isObj(v.names) ? { names: { ...v.names } } : {}),
+    ...(Array.isArray(v.actions) ? { actions: v.actions.filter(filled) } : {}),
   };
 }
 
@@ -4684,6 +4702,13 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
     if (v[k] != null && !inRange(k, v[k])) err(`${P}.${k}`, `${k}는 ${lo}~${hi} 숫자예요`);
   }
   if (v.layout != null && !VN_LAYOUTS.includes(v.layout)) err(`${P}.layout`, `배치는 ${VN_LAYOUTS.join(' · ')} 중 하나예요`);
+  if (v.css != null && typeof v.css !== 'string') err(`${P}.css`, 'css는 문자열이에요 (.sim-vn-frame 안쪽만 꾸며요)');
+  if (v.names != null && (!isObj(v.names) || Object.values(v.names).some((x) => typeof x !== 'string'))) err(`${P}.names`, 'names는 { "그림 이름의 인물 낱말": "보일 이름" }이에요');
+  if (v.actions != null) {
+    const ids = new Set((schema.actions || []).map((a) => a?.id));
+    if (!Array.isArray(v.actions)) err(`${P}.actions`, 'actions는 액션 id 배열이에요 (전체화면 단추 칸)');
+    else v.actions.forEach((id, i) => { if (!ids.has(id)) err(`${P}.actions[${i}]`, `'${id}'는 없는 액션 id예요`); });
+  }
   const on = v.on === true;
   if (on && packCount === 0) warn(P, '에셋 팩이 없어요 — 인물 없이 배경만 나와요');
 
@@ -4918,7 +4943,7 @@ function balanceHtml(text) {
  *     층 0은 처음부터 보이므로 그냥 두면 새 장소가 미리 보인다.
  *   · 실물에 못 맞춘 그림과 상한을 넘은 그림은 컷이 아니다 — 글 속 그림으로 남는다(무대에도 글에도 없는 그림이 안 생기게).
  */
-function extractCuts(text, packs, { anchor, assetSet }) {
+function extractCuts(text, packs, { anchor, assetSet, names }) {
   const byStart = new Map();
   for (const { re, keys, pack } of tagPatterns(packs)) {
     for (const m of text.matchAll(re)) {
@@ -4974,7 +4999,10 @@ function extractCuts(text, packs, { anchor, assetSet }) {
         }
         body += text.slice(done, to);
         if (!boxed) {
-          block(cutBlock(head) + mine.map(inline).join(''));
+          // 이름표 (v1.31.0, vn.names) — 그림 바로 뒤가 대사일 때만. 혼잣말 없는 장면 그림에 이름이 붙지 않게
+          const last = mine[mine.length - 1], who = names?.[last.cut.who];
+          const tag = head && who && /^\s*["“”「『]/.test(text.slice(last.end)) ? `<div class="sim-vn-who">${esc(who)}</div>` : '';
+          block(cutBlock(head) + tag + mine.map(inline).join(''));
           if (head) body = body.trimStart();
         }
         if (body.trim()) push(body);
@@ -5119,6 +5147,12 @@ function fullRules(cfg) {
   ];
 }
 
+/** 봇이 꾸민 VN 틀 (v1.31.0, vn.css) — .sim-vn-frame 안으로 가두고 한 줄로. 리수가 <style>을 버리지 않게 꺾쇠는 뺀다 */
+function skinCss(cfg) {
+  const own = (cfg.names ? '.sim-vn-who{display:inline-block;margin:8px 0 2px;padding:1px 12px;border-radius:12px;background:rgba(255,255,255,.14);font-weight:700;font-size:.92em}' : '');
+  return own + (cfg.css ? require('./render').scopeCss(cfg.css, '.sim-vn-frame').replace(/</g, '').replace(/\s*\n\s*/g, ' ') : '');
+}
+
 function vnCss(cfg, nCuts) {
   const m = Math.min(nCuts, VN_MAX_CUTS);
   const move = [
@@ -5146,6 +5180,7 @@ function vnCss(cfg, nCuts) {
     `@supports not (animation-timeline: --x) {${still.join('')}}`,
     '@keyframes simvn-in{from{opacity:0}to{opacity:1}}',
     '@keyframes simvn-hold{from{filter:opacity(0)}to{filter:opacity(1)}}',   // 맨 위 예외 — 위 투명도와 곱해진다
+    skinCss(cfg),
   ].join('');
 }
 
@@ -5172,7 +5207,7 @@ function layerHtml(layer, i) {
  */
 function renderVnMessage(content, ctx) {
   const { cfg, n, assetSet, picks, fs } = ctx;
-  const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet });
+  const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names });
   const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words), assetSet) : null);
   const layers = stageLayers(body.cuts, {
     n, picks, startBg: bgOf(ctx.startWords), endBg: bgOf(ctx.endWords),
@@ -5253,6 +5288,10 @@ function partyTabs(schema) {
       // 탭별 플로팅 버튼 (v0.89) — 적으면 우상단 유틸 버튼 줄에 이 탭 전용 버튼이 생기고,
       // 누르면 패널이 이 탭으로 바로 열린다 (📋 인물 대장, 🗺️ 탐사 지도 식).
       fab: typeof t.fab === 'string' && t.fab.trim() ? t.fab.trim() : null,
+      // 태블릿 (v1.31.0, nav: 'apps') — 앱 아이콘 · 밑글 · 숫자 표시 · 칸 모양 · 끼울 패널 · 후보 설명/잠금 · 단추 줄 설명
+      icon: t.icon ?? null, sub: t.sub ?? null, badge: t.badge ?? null, view: t.view ?? null, panel: t.panel ?? null,
+      choices: t.choices && typeof t.choices === 'object' ? t.choices : null,
+      actionInfo: t.actionInfo && typeof t.actionInfo === 'object' ? t.actionInfo : null,
     }));
   }
   const slots = Array.isArray(p.slots) ? p.slots : [];
@@ -5352,6 +5391,7 @@ function partyView(schema, state, opts = {}) {
   if (!p) return null;
   const tabs = partyTabs(schema);
   const unique = p.unique !== false;
+  const apps = p.nav === 'apps';
   const empty = p.empty ?? null;
   // 초상 (v0.57) — 이름 → 캐릭터 에셋 이름. 한글 함명↔영문 에셋명은 자동 유도가 안 되므로
   // 제작자가 명시한다. 실물 읽기(readImage)는 어댑터 몫 — 여기서는 이름만 얹는다.
@@ -5382,6 +5422,13 @@ function partyView(schema, state, opts = {}) {
     });
   }
 
+  // 태블릿 글 (v1.31.0) — 자리표시자를 지금 값으로. 적은 봇만 계산한다
+  let lkMemo = null;
+  const lk = () => (lkMemo ??= require('./engine').makeLookup(schema, state.vars));
+  const say = (tpl) => (typeof tpl === 'string' && tpl ? String(require('./engine').renderTemplate(tpl, lk())).trim() : '');
+  const val = (src, bad) => { const { evaluate } = require('./expr'); try { return evaluate(String(src), lk(), null); } catch { return bad; } };
+  const yes = (src, bad) => { const { truthy } = require('./expr'); const v = val(src, undefined); return v === undefined ? bad : truthy(v); };
+
   const viewTabs = visible.map((t) => {
     const rosterDef = t.roster ? byId[t.roster] : null;
     const rosterItems = rosterDef ? (state.vars[t.roster] ?? rosterDef.init ?? []) : null;
@@ -5391,13 +5438,19 @@ function partyView(schema, state, opts = {}) {
       const isEmpty = empty != null && value === empty;
       const candidates = (def.enum || [])
         .filter((name) => name !== empty)
-        .map((name) => ({
-          name,
-          usedBy: unique && seat[name] && seat[name] !== s.var ? seat[name] : null,
-          locked: rosterItems != null && !rosterHas(rosterItems, name),
-          portrait: portraits[name] ?? null,
-        }));
+        .map((name) => {
+          const c = t.choices?.[name];
+          const shut = c?.when != null && !yes(c.when, false);   // 못 읽는 조건은 잠근다 — 검증이 먼저 잡는다
+          return {
+            name,
+            usedBy: unique && seat[name] && seat[name] !== s.var ? seat[name] : null,
+            locked: shut || (rosterItems != null && !rosterHas(rosterItems, name)),
+            portrait: portraits[name] ?? null,
+            ...(c ? { note: say(c.note), lockReason: shut ? say(c.lock) || '아직 고를 수 없음' : '' } : {}),
+          };
+        });
       return {
+        ...(s.say != null ? { say: say(s.say) } : {}), ...(s.bad != null ? { bad: yes(s.bad, false) } : {}),
         var: s.var, label: s.label ?? def.label ?? s.var, value, isEmpty, candidates,
         portrait: (!isEmpty && value != null) ? (portraits[value] ?? null) : null,
       };
@@ -5405,12 +5458,17 @@ function partyView(schema, state, opts = {}) {
     // 탭의 액션 버튼 — 모르는 id는 조용히 떨구지 않고 잠긴 채 보여 준다 (제작 실수 가시화)
     const actions = t.actions.map((id) => stById[id]
       ?? { id, label: (schema.actions || []).find((a) => a.id === id)?.label ?? id,
-        armed: !!state.meta?.armed?.[id], disabled: false, reason: '' });
+        armed: !!state.meta?.armed?.[id], disabled: false, reason: '' })
+      .map((a) => {
+        const info = t.actionInfo?.[a.id];
+        const inst = (schema.actions || []).find((x) => x.id === a.id)?.instant === true;
+        return info || inst ? { ...a, instant: inst, title: say(info?.title), note: say(info?.note), button: say(info?.button), hidden: info?.showWhen != null && !yes(info.showWhen, true) } : a;
+      });
     // 업그레이드 항목 (v0.58) — 레벨·비용·잠금을 뷰와 applyUpgrade가 같은 계산으로 본다
     const items = t.items.map((it) => {
       const def = byId[it.var] || {};
       return {
-        var: it.var, label: it.label ?? def.label ?? it.var, note: it.note ?? null,
+        var: it.var, label: it.label ?? def.label ?? it.var, note: it.note ?? null, ...(it.icon ? { icon: it.icon } : {}),
         ...itemState(schema, state, t, it),
       };
     });
@@ -5425,12 +5483,23 @@ function partyView(schema, state, opts = {}) {
         : null,
       slots, actions, items,
       template: t.template, fab: t.fab,   // v0.89 — 렌더(HTML 치환)는 어댑터가 render 모듈로
+      ...(apps ? {
+        icon: t.icon, name: t.label, sub: say(t.sub), badge: t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel,
+        points: pointsDef ? { var: t.points, label: pointsDef.label ?? t.points, value: Number(state.vars[t.points] ?? pointsDef.init ?? 0), unit: String(pointsDef.format ?? '').replace('{v}', '').trim() } : null,
+      } : {}),
     };
   });
 
+  const H = p.home && typeof p.home === 'object' ? p.home : {};
   return {
     label: p.label ?? '편성표', icon: p.icon ?? '⚔️', note: p.note ?? null,
     empty, unique, tabs: viewTabs,
+    ...(apps ? { home: {
+      bar: (Array.isArray(H.bar) ? H.bar : []).map(say), right: say(H.right),
+      todoLabel: Array.isArray(H.todo) ? H.todoLabel ?? '오늘 할 일' : null, todoDone: H.todoDone ?? '급한 일은 다 했어요',
+      todo: (Array.isArray(H.todo) ? H.todo : []).filter((x) => x && (x.when == null || yes(x.when, false)))
+        .map((x) => ({ text: say(x.text), tab: viewTabs.some((t) => t.id === x.tab) ? x.tab : null, tone: x.tone ?? null })),
+    } } : {}),
   };
 }
 
@@ -5457,6 +5526,7 @@ function applyPartyPick(schema, state, slotVar, value) {
     return { ok: false, reason: `'${value}'는 ${slot.label} 후보에 없음` };
   }
   const cand = slot.candidates.find((c) => c.name === value);
+  if (cand?.locked && cand.lockReason) return { ok: false, reason: `'${value}' — ${cand.lockReason}` };
   if (cand?.locked) {
     const tab = view.tabs.find((t) => t.slots.some((s) => s.var === slotVar));
     return { ok: false, reason: `'${value}'는 아직 보유하지 않음 (${tab?.roster?.label ?? '보유 목록'}에 없음)` };
@@ -5529,6 +5599,204 @@ function matchAssetName(names, want) {
 }
 
 module.exports = { partyConfig, partyButtonSpec, partyFabSpecs, partyTabs, allSlots, allItems, partyView, applyPartyPick, applyUpgrade, rosterName, rosterHas, itemState, matchAssetName };
+
+});
+
+SimCore.define("tablet", function (require, module, exports) {
+// 📟 태블릿 (v1.31.0) — 편성표 패널의 세 번째 모양 (party.nav: 'apps'). 홈 화면에 앱(탭)이 깔리고, 누르면 그 탭이 열린다.
+// 계획: docs/plans/2026-12-22-태블릿-화면.md
+//
+// 지도(map.js)와 같은 방식이다: 여기서 HTML 한 벌을 만들고, 어댑터는 끼우고 위임 클릭(data-sct-*)만 받는다. 우리 iframe DOM이라 data-*가 산다.
+// 값은 전부 esc를 거친다. 탭 템플릿만 어댑터가 render.renderPanelTemplate으로 만든 HTML을 그대로 받는다(거기서 이미 이스케이프).
+// 색은 --sct-* 변수 — 봇은 party.css에서 이것만 바꿔도 된다.
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const TONES = ['bad', 'warn', 'ok'];
+
+const TABLET_CSS = `
+#sc-game .sct{--sct-case:linear-gradient(160deg,#59657c,#3b465c 45%,#2a3346);--sct-rim:#6f7f9f;--sct-case-ink:#dfe7f5;--sct-screen:#101828;--sct-bar:#0b1120;--sct-card:#1a2540;
+ --sct-line:#2f3e60;--sct-ink:#eef2fa;--sct-dim:#a0aec8;--sct-accent:#8fb4ff;--sct-btn:linear-gradient(#4a78dc,#345fc0);--sct-btn-ink:#fff;--sct-chip:#24314f;--sct-tile:linear-gradient(160deg,#33456e,#22304f);
+ --sct-ok:#8fd6b4;--sct-warn:#ffd98a;--sct-bad:#ff9d9d;--sct-bad-card:#3a2230;
+ position:relative;width:min(980px,100%);height:min(600px,100%);display:flex;flex-direction:column;padding:10px 18px 18px;border-radius:24px;background:var(--sct-case);box-shadow:0 0 0 1px var(--sct-rim),0 18px 44px rgba(0,0,0,.6);color:var(--sct-ink);font-size:15px;line-height:1.55}
+#sc-game .sct button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:inherit}
+#sc-game .sct button:focus-visible{outline:2px solid var(--sct-accent);outline-offset:2px}
+#sc-game .sct-plate{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px 8px;color:var(--sct-case-ink);font-size:12.5px;font-weight:700}
+#sc-game .sct button.sct-x{padding:5px 14px;border-radius:14px;background:var(--sct-btn);color:var(--sct-btn-ink);font-size:14px;white-space:nowrap}
+#sc-game .sct-scr{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-radius:12px;background:var(--sct-screen);box-shadow:inset 0 0 0 1px var(--sct-line)}
+#sc-game .sct-bar{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap;padding:8px 16px;background:var(--sct-bar);color:var(--sct-dim);font-size:13.5px;font-variant-numeric:tabular-nums}
+#sc-game .sct-bar b{color:var(--sct-ink)}#sc-game .sct-bar .sct-right{margin-left:auto;color:var(--sct-warn);font-weight:700}
+#sc-game .sct-view{flex:1;min-height:0;overflow:auto;padding:16px;overscroll-behavior:contain}
+#sc-game .sct-home{display:grid;grid-template-columns:minmax(240px,300px) 1fr;gap:18px;align-items:start}
+#sc-game .sct-home.sct-notodo{grid-template-columns:1fr}
+#sc-game .sct-todo{background:var(--sct-card);border-radius:12px;padding:13px 16px}#sc-game .sct-todo h3{margin:0 0 6px;font-size:15px}
+#sc-game .sct button.sct-do{display:flex;gap:10px;width:100%;padding:8px 0;border-top:1px solid var(--sct-line)}#sc-game .sct button.sct-do:not([disabled]):hover{color:var(--sct-accent)}#sc-game .sct button.sct-do[disabled]{cursor:default}
+#sc-game .sct-do i{flex:0 0 10px;height:10px;margin-top:.45em;border-radius:50%;background:var(--sct-dim)}
+#sc-game .sct-t-bad{--c:var(--sct-bad)}#sc-game .sct-t-warn{--c:var(--sct-warn)}#sc-game .sct-t-ok{--c:var(--sct-ok)}#sc-game .sct-do.sct-t-bad i,#sc-game .sct-do.sct-t-warn i,#sc-game .sct-do.sct-t-ok i{background:var(--c)}
+#sc-game .sct-apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 8px}
+#sc-game .sct button.sct-app{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:14px;min-width:0}
+#sc-game .sct-app i{font-style:normal;width:68px;height:68px;border-radius:16px;display:grid;place-items:center;font-size:31px;line-height:1;background:var(--sct-tile);box-shadow:0 0 0 1px var(--sct-line),0 5px 14px rgba(0,0,0,.35);transition:transform .12s}#sc-game .sct-app:hover i{transform:translateY(-3px)}
+#sc-game .sct-app small{color:var(--sct-dim);font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+#sc-game .sct-app u{position:absolute;top:-6px;left:calc(50% + 22px);min-width:21px;padding:0 5px;border-radius:11px;background:var(--sct-bad);color:#3d0a14;font-size:12px;font-weight:700;line-height:21px;text-decoration:none}
+#sc-game .sct-hd{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-bottom:12px}#sc-game .sct-hd h2{margin:0;font-size:19px}#sc-game .sct-hd span{color:var(--sct-dim)}
+#sc-game .sct button.sct-back{padding:7px 14px 7px 10px;border-radius:8px;background:var(--sct-card);white-space:nowrap}
+#sc-game .sct-note{margin:0 0 12px;color:var(--sct-dim);font-size:13.5px}
+#sc-game .sct-board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#sc-game .sct button.sct-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:104px;padding:10px 7px;border-radius:10px;background:var(--sct-card);border:1px solid transparent;text-align:center;overflow-wrap:anywhere}
+#sc-game .sct button.sct-cell:hover,#sc-game .sct button.sct-cell.sct-sel{border-color:var(--sct-accent)}#sc-game .sct-cell b{color:var(--sct-dim);font-weight:600}#sc-game .sct-cell small{color:var(--sct-ok);font-size:12.5px;line-height:1.35}
+#sc-game .sct button.sct-cell.sct-no{background:var(--sct-bad-card)}#sc-game .sct-cell.sct-no small{color:var(--sct-bad)}
+#sc-game .sct-pickhd{margin:16px 0 8px;font-size:15px}
+#sc-game .sct-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+#sc-game .sct button.sct-pick{padding:10px 13px;border-radius:10px;background:var(--sct-card);border:1px solid transparent}#sc-game .sct button.sct-pick:not([disabled]):hover,#sc-game .sct button.sct-pick.sct-on{border-color:var(--sct-accent)}
+#sc-game .sct-pick b,#sc-game .sct-pick small{display:block}#sc-game .sct-pick small{color:var(--sct-dim)}#sc-game .sct button[disabled]{cursor:not-allowed}#sc-game .sct button.sct-pick[disabled]{opacity:.45}
+#sc-game .sct-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px;margin-bottom:10px}
+#sc-game .sct-card{display:flex;flex-direction:column;gap:5px;background:var(--sct-card);border-radius:10px;padding:12px 15px;min-width:0}#sc-game .sct-card h4,#sc-game .sct-row h4{margin:0;font-size:15.5px}#sc-game .sct-card small,#sc-game .sct-row small{color:var(--sct-dim);font-size:13px}
+#sc-game .sct-pips{letter-spacing:3px;color:var(--sct-accent)}
+#sc-game .sct-chips{display:flex;flex-wrap:wrap;gap:7px}#sc-game .sct button.sct-chip,#sc-game .sct button.scg-chip{padding:6px 13px;border-radius:8px;background:var(--sct-chip);border:1px solid var(--sct-line);color:var(--sct-ink);font-size:14px}
+#sc-game .sct button.sct-chip:not([disabled]):hover,#sc-game .sct button.scg-chip:hover{border-color:var(--sct-accent)}#sc-game .sct button.sct-chip.sct-on,#sc-game .sct button.scg-chip.scg-on{background:var(--sct-btn);color:var(--sct-btn-ink);border-color:var(--sct-accent);font-weight:700}#sc-game .sct button.sct-chip[disabled]{opacity:.45}
+#sc-game .sct button.sct-go,#sc-game .sct button.scg-act{padding:9px 18px;border-radius:9px;border:0;background:var(--sct-btn);color:var(--sct-btn-ink);font-weight:700;font-size:14.5px;text-align:center}#sc-game .sct button.sct-go[disabled],#sc-game .sct button.scg-act[disabled]{background:var(--sct-chip);color:var(--sct-dim)}
+#sc-game .sct-card .sct-go{margin-top:auto}#sc-game .sct-full{color:var(--sct-ok);font-weight:600}
+#sc-game .sct-row{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;background:var(--sct-card);border-radius:10px;padding:12px 15px;margin-bottom:9px}#sc-game .sct-row>div{flex:1 1 210px;min-width:0}#sc-game .sct-row small{display:block}
+#sc-game .sct-tpl{overflow-wrap:anywhere}#sc-game .sct-tpl>div{padding:6px 2px;border-bottom:1px solid var(--sct-line)}#sc-game .sct-tpl>div:last-child{border-bottom:0}#sc-game .sct-tpl>div:empty{display:none}
+#sc-game .sct-notice{padding:9px 16px;background:var(--sct-bar);color:var(--sct-warn);font-size:13.5px}
+#sc-game .sct .scs-crew{background:var(--sct-card);border:0;border-radius:10px;padding:11px 5px 8px;margin-bottom:9px}#sc-game .sct .scs-crew-head{font-size:15px}#sc-game .sct .scs-mark,#sc-game .sct .scs-name{color:var(--sct-dim);font-size:13px}#sc-game .sct .scs-confirm{background:var(--sct-bad-card);border-color:var(--sct-bad)}#sc-game .sct .scs-confirm p{color:var(--sct-ink)}
+@media (max-width:640px){#sc-game:has(>.sct){padding:6px}#sc-game .sct{height:100%;padding:8px 8px 11px;border-radius:20px}#sc-game .sct-home{grid-template-columns:1fr}#sc-game .sct-app i{width:58px;height:58px;font-size:27px}#sc-game .sct-app small{display:none}
+#sc-game .sct-board{grid-template-columns:repeat(3,minmax(0,1fr))}#sc-game .sct-view{padding:13px 11px}#sc-game .sct-bar{padding:8px 11px;gap:4px 10px}#sc-game .sct-bar .sct-min{display:none}#sc-game .sct-picks{grid-template-columns:1fr}#sc-game .sct .scs-day{align-items:flex-start}}
+@media (prefers-reduced-motion:reduce){#sc-game .sct-app i{transition:none}}
+`.trim();
+
+const HOME = 'home';
+
+/** 앱(탭) 한 장의 본문 — 칸 → 업그레이드 → 단추 → 템플릿 차례. tplHtml = 이미 만든 템플릿 HTML */
+function appBody(tab, ui, tplHtml) {
+  let h = '';
+  if (tab.panel) h += `<div data-sct-mount="${esc(tab.panel)}"></div>`;
+  const pick = (s, c, cls, inner) => `<button type="button" class="${cls}${c.name === s.value ? ' sct-on' : ''}" data-sct-pick="${esc(s.var)}|${esc(c.name)}"${c.locked ? ` disabled title="${esc(c.lockReason || '아직 고를 수 없어요')}"` : ''}>${inner}</button>`;
+  if (tab.slots.length && tab.view === 'board') {
+    const open = tab.slots.find((s) => s.var === ui.slot);
+    h += `<div class="sct-board">${tab.slots.map((s) => `<button type="button" class="sct-cell${s.bad ? ' sct-no' : ''}${s === open ? ' sct-sel' : ''}" data-sct-slot="${esc(s.var)}"><b>${esc(s.label)}</b><span>${esc(s.isEmpty ? '비움' : s.value)}</span>${s.say ? `<small>${esc(s.say)}</small>` : ''}</button>`).join('')}</div>`;
+    h += `<h4 class="sct-pickhd">${open ? `${esc(open.label)} — 무엇으로 할까요?` : '칸을 누르면 고를 수 있어요'}</h4>`;
+    if (open) {
+      h += '<div class="sct-picks">' + open.candidates.map((c) => pick(open, c, 'sct-pick', `<b>${c.locked ? '🔒 ' : ''}${esc(c.name)}</b>${c.locked && c.lockReason ? `<small>${esc(c.lockReason)}</small>` : c.note ? `<small>${esc(c.note)}</small>` : ''}`)).join('');
+      if (ui.empty != null && !open.isEmpty) h += `<button type="button" class="sct-pick" data-sct-pick="${esc(open.var)}|${esc(ui.empty)}"><b>비우기</b></button>`;
+      h += '</div>';
+    }
+  } else if (tab.slots.length) {
+    h += `<div class="sct-grid">${tab.slots.map((s) => `<div class="sct-card"><h4>${esc(s.label)}</h4><div class="sct-chips">${s.candidates.map((c) => pick(s, c, 'sct-chip', `${c.locked ? '🔒 ' : ''}${esc(c.name)}`)).join('')}`
+      + `${ui.empty != null ? `<button type="button" class="sct-chip${s.isEmpty ? ' sct-on' : ''}" data-sct-pick="${esc(s.var)}|${esc(ui.empty)}">비움</button>` : ''}</div>${s.say ? `<small>${esc(s.say)}</small>` : ''}</div>`).join('')}</div>`;
+  }
+  if (tab.items.length) {
+    const unit = tab.points?.unit ?? '';
+    h += `<div class="sct-grid">${tab.items.map((it) => {
+      const pips = it.max != null && it.max <= 10 ? `<span class="sct-pips" title="${it.level}단계">${'■'.repeat(Math.max(0, Math.min(it.max, it.level)))}${'□'.repeat(Math.max(0, it.max - it.level))}</span>` : `<span>Lv ${esc(it.level)}</span>`;
+      const buy = it.maxed ? '<span class="sct-full">끝까지 올렸어요</span>'
+        : `<button type="button" class="sct-go" data-sct-buy="${esc(it.var)}"${it.canBuy ? '' : ' disabled'}>${it.cost > 0 ? `${Number(it.cost).toLocaleString('en-US')}${esc(unit)} ` : ''}올리기</button>`;
+      return `<div class="sct-card"><h4>${it.icon ? esc(it.icon) + ' ' : ''}${esc(it.label)}</h4>${pips}${it.note ? `<small>${esc(it.note)}</small>` : ''}${!it.maxed && !it.canBuy && it.reason ? `<small>🔒 ${esc(it.reason)}</small>` : ''}${buy}</div>`;
+    }).join('')}</div>`;
+  }
+  for (const a of tab.actions.filter((x) => !x.hidden)) {
+    const why = a.disabled ? a.reason || '지금은 쓸 수 없어요' : '';
+    h += `<div class="sct-row"><div><h4>${esc(a.title || a.label)}</h4>${a.note ? `<small>${esc(a.note)}</small>` : ''}${why && !a.note ? `<small>${esc(why)}</small>` : ''}</div>`
+      + `<button type="button" class="sct-go" data-sct-act="${esc(a.id)}"${a.disabled ? ` disabled title="${esc(why)}"` : ''}>${esc(a.armed ? '예약됨 · 취소' : a.button || (a.instant ? '하기' : '예약하기'))}</button></div>`;
+  }
+  if (tplHtml) h += `<div class="sct-tpl">${tplHtml}</div>`;
+  return h;
+}
+
+/**
+ * 태블릿 한 벌. view = party.partyView 결과, ui = { tab, slot, notice, tpl(탭 → HTML) }.
+ * tab이 null · 'home' · 지금 숨은 탭이면 홈.
+ */
+function renderTabletHtml(view, ui = {}) {
+  const home = view.home || { bar: [], right: '', todo: [] };
+  const tab = view.tabs.find((t) => t.id === ui.tab) || null;
+  const bar = `<div class="sct-bar">${home.bar.filter(Boolean).map((x, i) => (i ? `<span${i > 1 ? ' class="sct-min"' : ''}>${esc(x)}</span>` : `<b>${esc(x)}</b>`)).join('')}${home.right ? `<span class="sct-right">${esc(home.right)}</span>` : ''}</div>`;
+  let body;
+  if (tab) {
+    body = `<div class="sct-hd"><button type="button" class="sct-back" data-sct-go="${HOME}">‹ 홈</button><h2>${esc(tab.name)}</h2>${tab.sub ? `<span>${esc(tab.sub)}</span>` : ''}</div>`
+      + (tab.note ? `<p class="sct-note">${esc(tab.note)}</p>` : '')
+      + appBody(tab, { slot: ui.slot, empty: view.empty }, tab.template && ui.tpl ? ui.tpl(tab) : '');
+  } else {
+    const has = home.todoLabel != null;
+    const todo = !has ? '' : `<div class="sct-todo"><h3>${esc(home.todoLabel)}</h3>${home.todo.length
+      ? home.todo.map((t) => `<button type="button" class="sct-do sct-t-${TONES.includes(t.tone) ? t.tone : 'none'}"${t.tab ? ` data-sct-go="${esc(t.tab)}"` : ' disabled'}><i></i><span>${esc(t.text)}</span></button>`).join('')
+      : `<span class="sct-full">${esc(home.todoDone)}</span>`}</div>`;
+    body = `<div class="sct-home${has ? '' : ' sct-notodo'}">${todo}<div class="sct-apps">${view.tabs.map((t) => `<button type="button" class="sct-app" data-sct-go="${esc(t.id)}"><i>${esc(t.icon || '📄')}</i>${esc(t.name)}${t.sub ? `<small>${esc(t.sub)}</small>` : ''}${t.badge > 0 ? `<u>${esc(t.badge)}</u>` : ''}</button>`).join('')}</div></div>`;
+  }
+  return `<div class="sct" role="dialog" aria-label="${esc(view.label)}"><div class="sct-plate"><span>${esc(view.note || view.label)}</span><button type="button" class="sct-x" data-sct-close="1">✕ 닫기</button></div>`
+    + `<div class="sct-scr">${bar}<div class="sct-view" data-sct-view="${esc(tab ? tab.id : HOME)}">${body}</div>${ui.notice ? `<div class="sct-notice" role="status">${esc(ui.notice)}</div>` : ''}</div></div>`;
+}
+
+// ── 검증 ── validate.js가 부른다. 여기 두는 까닭: AI 규격서가 validate.js 원문을 통째로 싣는다(128KB 상한, test-aischema)
+
+/** 즉시 처리 액션 — 턴을 안 기다리니 턴에 기대는 것과 같이 못 쓴다 */
+function validateInstant(a, p, err) {
+  const clash = [a.check && 'check', a.dayClose === true && 'dayClose', a.fightEnd && 'fightEnd', a.offstage === true && 'offstage', a.keywords && 'keywords', a.mode === 'hold' && 'mode: hold'].filter(Boolean);
+  if (clash.length) err(p + '.instant', `즉시 처리는 ${clash.join(' · ')}와(과) 같이 못 씁니다 — 턴이 돌 때 처리하는 기능입니다`);
+  (a.effects || []).forEach((r, j) => {
+    if (!r || (r.set == null && r.list == null)) err(`${p}.effects[${j}]`, '즉시 처리 액션의 효과는 set · list만 됩니다');
+    else if (/\brand\s*\(/.test(JSON.stringify(r))) err(`${p}.effects[${j}]`, '즉시 처리 액션에는 rand()를 못 씁니다 — 굴림은 턴이 돌 때만 합니다');
+  });
+}
+
+/** 탭에 적는 태블릿 칸들 */
+function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, checkExpr, checkTemplateRefs }) {
+  const P = schema.party;
+  const str = (k, max) => { if (t[k] != null && (typeof t[k] !== 'string' || (max && t[k].trim().length > max))) err(`${p}.${k}`, max ? `${k}은 이모지 한두 글자` : `${k}는 문자열이어야 함`); };
+  const tplRef = (s, at) => { if (s == null) return; if (typeof s !== 'string') err(at, '문자열이어야 함'); else checkTemplateRefs(s, at, allIds, err); };
+  str('icon', 8); tplRef(t.sub, `${p}.sub`);
+  if (t.badge != null) checkExpr(t.badge, `${p}.badge`, allIds, err, { allowRand: false });
+  if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
+  if (t.panel != null) {
+    if (t.panel !== 'schedule') err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정)");
+    else if (!schema.schedule) err(`${p}.panel`, 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
+    if (P.nav !== 'apps') warn(`${p}.panel`, "panel은 nav: 'apps'에서만 보입니다");
+  }
+  slots.forEach((s, i) => { tplRef(s?.say, `${p}.slots[${i}].say`); if (s?.bad != null) checkExpr(s.bad, `${p}.slots[${i}].bad`, allIds, err, { allowRand: false }); });
+  if (t.choices != null) {
+    if (typeof t.choices !== 'object' || Array.isArray(t.choices)) err(`${p}.choices`, 'choices는 { "후보": { note, when, lock } }');
+    else for (const [name, c] of Object.entries(t.choices)) {
+      const cp = `${p}.choices.${name}`;
+      if (!slots.some((s) => varById[s?.var]?.enum?.includes(name))) warn(cp, `'${name}'이(가) 이 탭의 후보에 없습니다`);
+      if (!c || typeof c !== 'object') { err(cp, '객체여야 함'); continue; }
+      tplRef(c.note, `${cp}.note`); tplRef(c.lock, `${cp}.lock`);
+      if (c.when != null) checkExpr(c.when, `${cp}.when`, allIds, err, { allowRand: false });
+    }
+  }
+  if (t.actionInfo != null) {
+    if (typeof t.actionInfo !== 'object' || Array.isArray(t.actionInfo)) err(`${p}.actionInfo`, 'actionInfo는 { "액션 id": { title, note, button, showWhen } }');
+    else for (const [id, c] of Object.entries(t.actionInfo)) {
+      const cp = `${p}.actionInfo.${id}`;
+      if (!acts.includes(id)) err(cp, `'${id}'는 이 탭의 actions에 없습니다`);
+      for (const k of ['title', 'note', 'button']) tplRef(c?.[k], `${cp}.${k}`);
+      if (c?.showWhen != null) checkExpr(c.showWhen, `${cp}.showWhen`, allIds, err, { allowRand: false });
+    }
+  }
+}
+
+/** party.home */
+function validateHome(P, { tabIds, allIds, err, warn, checkExpr, checkTemplateRefs }) {
+  if (P.home != null) {
+    const H = P.home, ref = (s, at) => { if (s == null) return; if (typeof s !== 'string') err(at, '문자열이어야 함'); else checkTemplateRefs(s, at, allIds, err); };
+    if (typeof H !== 'object' || Array.isArray(H)) err('$.party.home', 'home은 객체여야 함');
+    else {
+      if (P.nav !== 'apps') warn('$.party.home', "home은 nav: 'apps'에서만 보입니다");
+      if (H.bar != null && !Array.isArray(H.bar)) err('$.party.home.bar', 'bar는 글 배열이어야 함');
+      else (H.bar || []).forEach((s, i) => ref(s, `$.party.home.bar[${i}]`));
+      ref(H.right, '$.party.home.right');
+      if (H.todo != null && !Array.isArray(H.todo)) err('$.party.home.todo', 'todo는 배열이어야 함');
+      else (H.todo || []).forEach((x, i) => {
+        const at = `$.party.home.todo[${i}]`;
+        if (!x || typeof x !== 'object' || typeof x.text !== 'string') { err(at, 'text(글)가 필요함'); return; }
+        ref(x.text, `${at}.text`);
+        if (x.when != null) checkExpr(x.when, `${at}.when`, allIds, err, { allowRand: false });
+        if (x.tab != null && !tabIds.has(x.tab)) err(`${at}.tab`, `'${x.tab}'은(는) 없는 탭 id`);
+        if (x.tone != null && !['bad', 'warn', 'ok'].includes(x.tone)) err(`${at}.tone`, 'tone은 bad · warn · ok');
+      });
+    }
+  }
+}
+
+module.exports = { TABLET_CSS, HOME, TONES, renderTabletHtml, validateInstant, validateTab, validateHome };
 
 });
 
@@ -13668,7 +13936,10 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   }
 
   // 2. 직전 턴 이벤트 통지 합류
-  const notifies = state.meta.pendingNotifies.splice(0);
+  // 즉시 액션이 남긴 [한 일]은 이벤트가 아니다 — 한 줄로 모아 액션 글 자리에 싣는다 (v1.31.0)
+  const waiting = state.meta.pendingNotifies.splice(0);
+  const deeds = waiting.filter((n) => String(n).startsWith(DEED)), notifies = deeds.length ? waiting.filter((n) => !deeds.includes(n)) : waiting;
+  if (deeds.length) injects.unshift(`[한 일] 유저가 이번 입력 전에 화면에서 처리했다 — ${deeds.map((n) => n.slice(DEED.length)).join(' / ')}`);
 
   // 3. 상태 블록 렌더
   const lookup = makeLookup(schema, state.vars);
@@ -14524,6 +14795,7 @@ function toggleAction(schema, prevState, actionId) {
   const state = reconcileState(schema, clone(prevState));
   const action = (schema.actions || []).find((a) => a.id === actionId);
   if (!action) return { state, armed: false, blocked: '알 수 없는 액션' };
+  if (action.instant === true) return { state, armed: false, blocked: '누르는 즉시 처리하는 액션 — runInstant로' };
   if (state.meta.armed[actionId]) {
     delete state.meta.armed[actionId];
     if (state.meta.autoArmed) delete state.meta.autoArmed[actionId];   // 손으로 끈 것 — 낱말 창 판정에서 빠진다 (v1.14.12)
@@ -14534,6 +14806,27 @@ function toggleAction(schema, prevState, actionId) {
   state.meta.armed[actionId] = true;
   if (state.meta.autoArmed) delete state.meta.autoArmed[actionId];     // 손으로 켠 hold는 낱말이 사라져도 안 끈다
   return { state, armed: true };
+}
+
+const DEED = '[한 일] ';
+/**
+ * 즉시 액션 (v1.31.0, actions[].instant) — 걸어 두지 않고 누르는 자리에서 효과를 낸다. 장부 정리처럼 주사위도 서사도 필요 없는 조작용.
+ * 한 일(inject)은 다음 전송에 [한 일] 한 줄로 모인다 — 이벤트가 아니라서 "반드시 드러내라" 규칙을 안 탄다. 같은 글은 한 번만.
+ * 난수는 없다(검증이 rand를 막는다). 반환 { state, done, changeLog } | { state(그대로), done:false, blocked }
+ */
+function runInstant(schema, prevState, actionId) {
+  const no = (blocked) => ({ state: prevState, done: false, blocked });
+  const action = (schema.actions || []).find((a) => a.id === actionId);
+  if (!action || action.instant !== true) return no('즉시 처리하는 액션이 아님');
+  const state = reconcileState(schema, clone(prevState));
+  const avail = actionAvailability(schema, state, action);
+  if (!avail.ok) return no(avail.reason);
+  const changeLog = [];
+  applySets(schema, state, action.effects, null, changeLog, `action:${action.id}`);
+  state.meta.actionLastUsed[action.id] = state.meta.turn;
+  const line = action.inject ? DEED + action.inject : null;
+  if (line && !state.meta.pendingNotifies.includes(line)) state.meta.pendingNotifies.push(line);
+  return { state, done: true, changeLog };
 }
 
 // ── ⏩ 빨리 가기 (v1.28.0 주간 일정) ─────────────────────────────
@@ -15623,7 +15916,7 @@ module.exports = {
   checkpointSlots: cpMod.slotsUsed, // 체크포인트 (v1.11.0) — 편집기 되감기 카드가 쓰는 칸 요약
   gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, // 사건 게이지 (v1.14.0) — 편집기 미리보기
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
-  sendPhase, outputPhase, toggleAction, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
+  sendPhase, outputPhase, toggleAction, runInstant, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)
@@ -16139,6 +16432,11 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   // 꺼져 있으면 표시용 범례 + /액션 명령이 토글을 맡는다.
   // (메시지 안의 <button>은 리스가 클릭 이벤트의 target을 잘라내 구조적으로 동작하지 않는다 —
   //  그래서 버튼 태그가 아니라 좌표 히트테스트다)
+  // 태블릿 · 편성표에 자리가 있는 즉시 액션(v1.31.0)은 여기 또 늘어놓지 않는다 — 상태창에서 잘못 눌러 바로 처리되는 일도 막는다
+  if (actionStates?.length && (schema.actions || []).some((a) => a.instant === true)) {
+    const inPanel = new Set(require('./party').partyTabs(schema).flatMap((t) => t.actions));
+    actionStates = actionStates.filter((a) => !(inPanel.has(a.id) && schema.actions.find((x) => x.id === a.id)?.instant === true));
+  }
   if (actionStates && actionStates.length) {
     const actionChip = (a) => {
       // 클릭 조작(v0.42): 잠긴 액션은 히트 없음 — 눌러도 잠김 안내만 나올 자리라 아예 비활성
@@ -16698,6 +16996,12 @@ class SimSession {
 
   /** 액션 토글 (턴 사이). 반환 { armed, blocked? } */
   toggle(actionId) {
+    // 즉시 액션 (v1.31.0) — 걸지 않고 그 자리에서 처리한다. 저장 · 미러는 부르는 쪽(어댑터) 몫
+    if ((this.schema.actions || []).find((a) => a.id === actionId)?.instant === true) {
+      const r = engine.runInstant(this.schema, this.current, actionId);
+      this.current = r.state;
+      return { ...r, armed: false };
+    }
     const r = engine.toggleAction(this.schema, this.current, actionId);
     this.current = r.state;
     return r;
@@ -29389,7 +29693,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         bindCheck(P.unique !== false, (x) => { if (x) delete P.unique; else P.unique = false; rerender(); },
           '중복 편성 금지 (이미 앉은 인물을 고르면 이동/맞교환)'),
         hasTabs ? pair('편성표 선택 방식', bindSelect(P.nav ?? 'tabs',
-          [['tabs', '이름 버튼으로 전환'], ['select', '목록에서 검색해 선택']],
+          [['tabs', '이름 버튼으로 전환'], ['select', '목록에서 검색해 선택'], ['apps', '태블릿 — 홈 화면에서 앱으로']],
           (x) => { if (x === 'tabs') delete P.nav; else P.nav = x; rerender(); })) : null,
         // 넓은 패널 (v1.7.6) — 지도·도감처럼 가로가 넓은 대장 템플릿용 (440 → 640px)
         bindCheck(P.wide === true, (x) => { if (x) P.wide = true; else delete P.wide; rerender(); }, '넓은 패널 (640px) — 지도·도감 템플릿용'),
@@ -45580,6 +45884,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const { itemValue, itemExpiry } = SimCore.require('expr');
   const assetsMod = SimCore.require('assets');
   const partyMod = SimCore.require('party');
+  const tabletMod = SimCore.require('tablet');   // 📟 태블릿 (v1.31.0) — 편성표 패널의 앱 모양
   const calendarMod = SimCore.require('calendar');
   const timeMod = SimCore.require('time');
   const boardMod = SimCore.require('board');       // 커뮤니티 보드 (v0.95)
@@ -48968,7 +49273,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       const packs = sch.assets?.packs || [], open = assetsMod.openPacks(sch, lookup);
       let prev = -1;
       for (const k of mem.chars.keys()) if (k < n && k > prev) prev = k;
-      const buttons = cfg.buttonsPct ? utilButtonSpecs() : [];
+      // vn.actions (v1.31.0) — 전체화면 단추 칸에 함께 둘 액션(하루 마감처럼 늘 쓰는 것). 누르면 상태창 단추와 같은 길로 걸린다
+      const acts = (cfg.actions || []).map((id) => (schema.actions || []).find((a) => a.id === id)).filter(Boolean).map((a) => ({ key: `act_${a.id}`, kind: 'action', tab: a.id, label: a.label ?? a.id, icon: '' }));
+      const buttons = cfg.buttonsPct ? [...utilButtonSpecs(), ...acts] : [];
       let clickable = false;
       try { clickable = hitState === 'on'; } catch { /* 부팅 중 — 클릭 조작이 아직 안 섰다 */ }
       const r = vnMod.renderVnMessage(stripMarkers(content), {
@@ -49103,7 +49410,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (!vnFs) return;   // 나머지 단추는 전체화면에만 있다
     if (hit.op === 'btn') {
       const sp = vnMem().btns.get(vnFs.n)?.[hit.idx];   // 그 틀을 그릴 때의 목록 — 그사이 상점 문이 닫혀도 번호가 안 밀린다
-      if (sp) await openGamePanel(sp.kind, sp.tab);
+      if (sp?.kind === 'action') await onActionButton(sp.tab);
+      else if (sp) await openGamePanel(sp.kind, sp.tab);
       return;
     }
     const swap = hit.op === 'swap';
@@ -49331,8 +49639,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       // 지도 (v1.23.0) — 게임 패널 7호. 보기 전용이라 게이트가 없다
       const mp = mapMod.mapButtonSpec(schema);
       if (mp) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
-      const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0)
-      if (sc) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
+      const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0) — 태블릿 앱으로 들어갔으면(v1.31.0) 단추는 하나로
+      const inTablet = schema.party?.nav === 'apps' && partyMod.partyTabs(schema).some((t) => t.panel === 'schedule');
+      if (sc && !inTablet) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
       // 메신저 (v1.2.0) — 게임 패널 5호. 열람은 항상이므로 when이 닫혀도 버튼은 둔다 (보드 규약)
       const mg = msgrMod.msgrConfig(schema);
       if (mg) specs.push({ key: 'msgr', kind: 'msgr', tab: null, label: mg.label, icon: mg.icon });
@@ -49368,6 +49677,12 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       return;
     }
     const r = session.toggle(actionId);
+    if (r.done) {   // 즉시 액션 (v1.31.0) — 벌써 처리됐다. 편성표 조작과 같은 길로 저장 · 미러 · 상태창 갱신
+      gameNotice = `✓ ${schema.actions.find((a) => a.id === actionId)?.label ?? actionId}`;
+      await commitPanelChanges({}, `즉시 처리 ${actionId}`);
+      await syncUtilButtons();
+      return;
+    }
     console.log('[simcore] 액션', actionId, r.armed ? '무장 ●' : '해제', r.blocked ? `(차단: ${r.blocked})` : '');
     if (r.blocked) {
       const def = schema?.actions?.find((a) => a.id === actionId);
@@ -49664,6 +49979,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     mapStyle.id = 'sc-game-map';
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
+    // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: tabletMod.TABLET_CSS }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -49767,6 +50084,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     x.onclick = () => closeGamePanel();
     title.appendChild(x);
     card.appendChild(title);
+    scheduleBody(card, cfg, m);
+    if (gameNotice) card.appendChild(Object.assign(document.createElement('div'), { className: 'scg-notice', textContent: gameNotice }));
+    root.appendChild(card);
+  }
+
+  /** 📅 본문 — 제목 아래 전부. 패널과 태블릿 앱(v1.31.0)이 같이 쓴다 */
+  function scheduleBody(card, cfg, m) {
     // 사람별 배정 (v1.30.0) — 사람마다 이름·상태 한 줄, 담당 칩, 쉬는 날 칩
     const crew = engine.crewPanel(schema, session.current);
     for (const c of crew) {
@@ -49839,8 +50163,6 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       }
       card.appendChild(box);
     }
-    if (gameNotice) card.appendChild(Object.assign(document.createElement('div'), { className: 'scg-notice', textContent: gameNotice }));
-    root.appendChild(card);
   }
 
   async function onSchedulePick(day, value) {
@@ -50029,10 +50351,44 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     }).catch(() => {});
   }
 
+  // ── 📟 태블릿 (v1.31.0) — party.nav: 'apps'. 그림은 코어(tablet.js), 여기는 끼우기 · 위임 클릭 · 스크롤 자리 지키기만 ──
+  function renderTablet(root, view) {
+    const old = root.querySelector('.sct-view');
+    const at = old ? { id: old.getAttribute('data-sct-view'), top: old.scrollTop } : null;
+    const box = document.createElement('div');
+    box.style.display = 'contents';
+    box.innerHTML = tabletMod.renderTabletHtml(view, {
+      tab: gameOpenTab, slot: gameOpenSlot, notice: gameNotice,
+      tpl: (t) => { try { return renderPanelTemplate(schema, session.current, t.template); } catch (e) { return escapeText(`화면을 못 그렸어요 — ${e.message}`); } },
+    });
+    const mount = box.querySelector('[data-sct-mount="schedule"]');
+    const cfg = mount && scheduleMod.scheduleConfig(schema);
+    if (cfg) {
+      const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
+      scheduleBody(mount, cfg, scheduleMod.panelModel(cfg, varsById, session.current.vars, engine.weekdayNow(schema, session.current.vars), scheduleWeekdays(), !!session.current.meta?.ff));
+    }
+    box.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!b) { if (ev.target === root) closeGamePanel(); return; }
+      if (b.disabled) return;
+      const d = (k) => b.getAttribute(`data-sct-${k}`);
+      if (d('close') != null) return closeGamePanel();
+      if (d('go') != null) { gameOpenTab = d('go') === tabletMod.HOME ? null : d('go'); gameOpenSlot = null; gameNotice = null; scheduleView.confirm = false; renderGamePanel(); return; }
+      if (d('slot') != null) { gameOpenSlot = gameOpenSlot === d('slot') ? null : d('slot'); gameNotice = null; renderGamePanel(); return; }
+      if (d('pick') != null) { const p = d('pick'), i = p.indexOf('|'), keep = gameOpenSlot; onPartyPick(p.slice(0, i), p.slice(i + 1), keep); return; }
+      if (d('buy') != null) { onUpgradeClick(d('buy')); return; }
+      if (d('act') != null) onActionButton(d('act'));
+    });
+    root.replaceChildren(box);
+    const now = root.querySelector('.sct-view');
+    if (at && now && now.getAttribute('data-sct-view') === at.id) now.scrollTop = at.top;
+  }
+
   function renderPartyPanel(root) {
     // 액션 상태는 범례·조작줄과 같은 출처(currentActionStates) — 탭 버튼과 짝이 맞아야 한다
     const view = partyMod.partyView(schema, session.current, { actionStates: currentActionStates() });
     if (!view) { root.innerHTML = ''; return; }
+    if (schema.party?.nav === 'apps') { renderTablet(root, view); return; }   // 📟 (v1.31.0)
     root.innerHTML = '';
     const card = document.createElement('div');
     // party.wide (v1.7.6) — 대장 템플릿이 넓을 때 게시판과 같은 640px
@@ -51312,14 +51668,15 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     root.appendChild(card);
   }
 
-  async function onPartyPick(slotVar, value) {
+  // keepSlot — 태블릿(v1.31.0)은 고른 뒤에도 칸을 열어 둔다 (바꾼 결과를 보며 다시 고르게)
+  async function onPartyPick(slotVar, value, keepSlot = null) {
     if (!session || !schema) return;
     const r = partyMod.applyPartyPick(schema, session.current, slotVar, value);
     if (!r.ok) { gameNotice = `⚠ ${r.reason}`; renderGamePanel(); return; }
-    gameOpenSlot = null;
+    gameOpenSlot = keepSlot;
     if (Object.keys(r.changes).length) {
       const moved = r.moved ? ` (${r.moved.from}에서 이동)` : '';
-      gameNotice = `✓ ${value === (schema.party?.empty ?? null) ? '비웠어요' : `${value} 편성${moved}`}`;
+      gameNotice = `✓ ${value === (schema.party?.empty ?? null) ? '비웠어요' : schema.party?.nav === 'apps' ? value : `${value} 편성${moved}`}`;
       await commitPanelChanges(r.changes, '편성 변경');
     } else renderGamePanel();
   }
@@ -54587,6 +54944,7 @@ count(목록)  has(목록, "항목")</pre>
         if (turnBusy) { renderPanel(); return; }
         const r = session.toggle(a.id);
         if (r.blocked) console.log('[simcore] 액션 차단:', a.id, r.blocked);
+        else if (r.done) await commitPanelChanges({}, `즉시 처리 ${a.id}`);   // v1.31.0
         else { try { await persistCurrent(); } catch (e) { console.log('[simcore] 무장 저장 실패:', e.message); } }
         await syncControls(); renderPanel();
       };

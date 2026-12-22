@@ -110,6 +110,12 @@ class SimSession {
 
   /** 액션 토글 (턴 사이). 반환 { armed, blocked? } */
   toggle(actionId) {
+    // 즉시 액션 (v1.31.0) — 걸지 않고 그 자리에서 처리한다. 저장 · 미러는 부르는 쪽(어댑터) 몫
+    if ((this.schema.actions || []).find((a) => a.id === actionId)?.instant === true) {
+      const r = engine.runInstant(this.schema, this.current, actionId);
+      this.current = r.state;
+      return { ...r, armed: false };
+    }
     const r = engine.toggleAction(this.schema, this.current, actionId);
     this.current = r.state;
     return r;

@@ -46,6 +46,8 @@ function vnConfig(schema) {
       weatherVar: filled(b.weatherVar) ? b.weatherVar : null,
       weather: isObj(b.weather) && Object.keys(b.weather).length ? { ...b.weather } : null,
     },
+    ...(filled(v.css) ? { css: v.css } : {}), ...(isObj(v.names) ? { names: { ...v.names } } : {}),
+    ...(Array.isArray(v.actions) ? { actions: v.actions.filter(filled) } : {}),
   };
 }
 
@@ -71,6 +73,13 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
     if (v[k] != null && !inRange(k, v[k])) err(`${P}.${k}`, `${k}는 ${lo}~${hi} 숫자예요`);
   }
   if (v.layout != null && !VN_LAYOUTS.includes(v.layout)) err(`${P}.layout`, `배치는 ${VN_LAYOUTS.join(' · ')} 중 하나예요`);
+  if (v.css != null && typeof v.css !== 'string') err(`${P}.css`, 'css는 문자열이에요 (.sim-vn-frame 안쪽만 꾸며요)');
+  if (v.names != null && (!isObj(v.names) || Object.values(v.names).some((x) => typeof x !== 'string'))) err(`${P}.names`, 'names는 { "그림 이름의 인물 낱말": "보일 이름" }이에요');
+  if (v.actions != null) {
+    const ids = new Set((schema.actions || []).map((a) => a?.id));
+    if (!Array.isArray(v.actions)) err(`${P}.actions`, 'actions는 액션 id 배열이에요 (전체화면 단추 칸)');
+    else v.actions.forEach((id, i) => { if (!ids.has(id)) err(`${P}.actions[${i}]`, `'${id}'는 없는 액션 id예요`); });
+  }
   const on = v.on === true;
   if (on && packCount === 0) warn(P, '에셋 팩이 없어요 — 인물 없이 배경만 나와요');
 
@@ -305,7 +314,7 @@ function balanceHtml(text) {
  *     층 0은 처음부터 보이므로 그냥 두면 새 장소가 미리 보인다.
  *   · 실물에 못 맞춘 그림과 상한을 넘은 그림은 컷이 아니다 — 글 속 그림으로 남는다(무대에도 글에도 없는 그림이 안 생기게).
  */
-function extractCuts(text, packs, { anchor, assetSet }) {
+function extractCuts(text, packs, { anchor, assetSet, names }) {
   const byStart = new Map();
   for (const { re, keys, pack } of tagPatterns(packs)) {
     for (const m of text.matchAll(re)) {
@@ -361,7 +370,10 @@ function extractCuts(text, packs, { anchor, assetSet }) {
         }
         body += text.slice(done, to);
         if (!boxed) {
-          block(cutBlock(head) + mine.map(inline).join(''));
+          // 이름표 (v1.31.0, vn.names) — 그림 바로 뒤가 대사일 때만. 혼잣말 없는 장면 그림에 이름이 붙지 않게
+          const last = mine[mine.length - 1], who = names?.[last.cut.who];
+          const tag = head && who && /^\s*["“”「『]/.test(text.slice(last.end)) ? `<div class="sim-vn-who">${esc(who)}</div>` : '';
+          block(cutBlock(head) + tag + mine.map(inline).join(''));
           if (head) body = body.trimStart();
         }
         if (body.trim()) push(body);
@@ -506,6 +518,12 @@ function fullRules(cfg) {
   ];
 }
 
+/** 봇이 꾸민 VN 틀 (v1.31.0, vn.css) — .sim-vn-frame 안으로 가두고 한 줄로. 리수가 <style>을 버리지 않게 꺾쇠는 뺀다 */
+function skinCss(cfg) {
+  const own = (cfg.names ? '.sim-vn-who{display:inline-block;margin:8px 0 2px;padding:1px 12px;border-radius:12px;background:rgba(255,255,255,.14);font-weight:700;font-size:.92em}' : '');
+  return own + (cfg.css ? require('./render').scopeCss(cfg.css, '.sim-vn-frame').replace(/</g, '').replace(/\s*\n\s*/g, ' ') : '');
+}
+
 function vnCss(cfg, nCuts) {
   const m = Math.min(nCuts, VN_MAX_CUTS);
   const move = [
@@ -533,6 +551,7 @@ function vnCss(cfg, nCuts) {
     `@supports not (animation-timeline: --x) {${still.join('')}}`,
     '@keyframes simvn-in{from{opacity:0}to{opacity:1}}',
     '@keyframes simvn-hold{from{filter:opacity(0)}to{filter:opacity(1)}}',   // 맨 위 예외 — 위 투명도와 곱해진다
+    skinCss(cfg),
   ].join('');
 }
 
@@ -559,7 +578,7 @@ function layerHtml(layer, i) {
  */
 function renderVnMessage(content, ctx) {
   const { cfg, n, assetSet, picks, fs } = ctx;
-  const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet });
+  const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names });
   const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words), assetSet) : null);
   const layers = stageLayers(body.cuts, {
     n, picks, startBg: bgOf(ctx.startWords), endBg: bgOf(ctx.endWords),

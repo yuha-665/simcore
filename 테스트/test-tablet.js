@@ -1,0 +1,177 @@
+const __P = (...p) => require('path').resolve(__dirname, ...p);
+// v1.31.0 📟 태블릿 화면 — party.nav: 'apps' · actions[].instant · tabs[].choices · vn.css · vn.names
+// 계획: docs/plans/2026-12-22-태블릿-화면.md
+// 앞은 코어 단언, 뒤는 어댑터의 진짜 조각(태블릿 · 📅 본문 · 고르기 · 올리기 · 단추)을 진짜 크롬에서 눌러 본다. 플레이라이트가 없으면 뒤는 건너뛴다.
+// 그림으로 보려면: node 테스트/test-tablet.js <폴더>
+const fs = require('fs'), path = require('path');
+const src = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8');
+const CORE = src.slice(src.indexOf('const SimCore = (() => {'), src.indexOf('(async () => {'));
+(0, eval)(CORE + '\n;globalThis.__SC = SimCore;');
+const SC = globalThis.__SC, engine = SC.require('engine'), party = SC.require('party'), tablet = SC.require('tablet'), vn = SC.require('vn');
+const { validateSchema } = SC.require('validate'), { SimSession } = SC.require('session');
+const R = [], J = JSON.stringify, clone = (o) => JSON.parse(J(o));
+const ck = (n, fn) => { let r; try { r = fn(); } catch (e) { r = [false, '던짐: ' + e.message]; } R.push([!!r[0], n, r[1] ?? '']); };
+
+const int = (id, init, max = 999, x = {}) => ({ id, label: id, type: 'int', init, min: 0, max, ...x });
+const BOT = {
+  simcore: '0.1', meta: { name: 'tablet-test' },
+  vars: [int('gold', 100, 9999, { format: '{v}cr' }), int('milk', 5), int('lv', 0, 3), int('due', 1, 1), { id: 'note', label: 'note', type: 'text', init: '<img src=x onerror=1>' },
+    { id: 'm1', label: 'm1', type: 'enum', enum: ['비움', '스튜', '정식'], init: '비움' }, { id: 'm2', label: 'm2', type: 'enum', enum: ['비움', '스튜', '정식'], init: '스튜' }],
+  actions: [
+    { id: 'sell', label: '🥛 출하', mode: 'oneshot', instant: true, when: 'milk > 0', inject: '우유를 다 팔았다.', effects: [{ set: 'gold', expr: 'gold + milk * 10' }, { set: 'milk', expr: '0' }] },
+    { id: 'pay', label: '💰 이자', mode: 'oneshot', instant: true, when: 'due == 1 and gold >= 120', inject: '이자를 냈다.', effects: [{ set: 'gold', expr: 'gold - 120' }, { set: 'due', expr: '0' }] },
+    { id: 'sleep', label: '🌙 잔다', mode: 'oneshot', effects: [{ set: 'milk', expr: 'milk + 5' }] },
+  ],
+  party: {
+    label: '태블릿', icon: '📟', empty: '비움', unique: false, points: 'gold', nav: 'apps',
+    home: { bar: ['우유 {milk}', '{note}'], right: '{gold}cr', todo: [{ when: 'due == 1', text: '이자 내기', tab: 'shop', tone: 'bad' }, { when: 'milk > 90', text: '안 보임', tab: 'shop' }] },
+    tabs: [
+      { id: 'cook', label: '식단', icon: '🍳', sub: '우유 {milk}', badge: 'due', view: 'board',
+        slots: [{ var: 'm1', label: '월', say: '{m1}!', bad: 'm1 == "스튜"' }, { var: 'm2', label: '화' }], choices: { 정식: { note: '맛있다', when: 'lv >= 2', lock: '부엌 Lv2부터' }, 스튜: { note: '그냥' } } },
+      { id: 'shop', label: '장터', icon: '🚚', actions: ['sell', 'pay', 'sleep'], actionInfo: { sell: { title: '우유 {milk}병', note: '{milk * 10}cr', button: '팔기', showWhen: 'milk > 0' } } },
+      { id: 'works', label: '시설', icon: '🔧', items: [{ var: 'lv', label: '부엌', icon: '🍳', cost: '50 + lv * 50', note: '새 요리' }] },
+      { id: 'info', label: '장부', template: '<div>메모 {note}</div>' },
+    ],
+  },
+  promptState: { template: '우유 {milk} · 골드 {gold}' }, updater: { allow: [] },
+};
+const fresh = (s = BOT, v = {}) => { const st = engine.initState(s); st.meta.setupDone = true; Object.assign(st.vars, v); return st; };
+const view = (s, st) => party.partyView(s, st, { actionStates: s.actions.map((a) => { const r = engine.actionAvailability(s, st, a); return { id: a.id, label: a.label, armed: !!st.meta.armed[a.id], disabled: !r.ok, reason: r.reason || '' }; }) });
+const html = (st, ui = {}, s = BOT) => tablet.renderTabletHtml(view(s, st), { tpl: (t) => SC.require('render').renderPanelTemplate(s, st, t.template), ...ui });
+const errs = (mut) => { const s = clone(BOT); mut(s); const v = validateSchema(s); return v.errors.map((e) => e.path + ' ' + e.msg).join(' | '); };
+
+ck('검증 — 오류 0 · 경고 0', () => { const v = validateSchema(BOT); return [!v.errors.length && !v.warnings.length, J([v.errors, v.warnings])]; });
+ck('검증 — 즉시 처리와 같이 못 쓰는 것 · 없는 탭 · 모르는 변수를 잡는다', () => {
+  const g = [errs((s) => { s.actions[0].dayClose = true; }), errs((s) => { s.actions[0].effects[0].expr = 'rand(1, 6)'; }), errs((s) => { s.actions[0].effects.push({ checkpoint: 'save' }); }), errs((s) => { s.party.home.todo[0].tab = 'nope'; }),
+    errs((s) => { s.party.tabs[0].sub = '{nope}'; }), errs((s) => { s.party.tabs[0].choices.정식.when = 'nope > 1'; }), errs((s) => { s.party.tabs[1].actionInfo.zzz = {}; }), errs((s) => { s.party.tabs[0].panel = 'schedule'; }), errs((s) => { s.party.nav = 'phone'; })];
+  const want = ['dayClose', 'rand', '효과', 'todo[0].tab', 'nope', 'choices', 'actionInfo.zzz', 'panel', 'party.nav'];
+  return [want.every((w, i) => g[i].includes(w)), J(g.map((x, i) => (x.includes(want[i]) ? 'ok' : x)))];
+});
+ck('즉시 처리 — 값이 바로 바뀌고, 조건이 안 되면 아무것도 안 바뀐다 · 원본 상태는 그대로', () => {
+  const s = fresh(), a = engine.runInstant(BOT, s, 'sell'), b = engine.runInstant(BOT, fresh(), 'pay'), c = engine.runInstant(BOT, a.state, 'pay'), d = engine.runInstant(BOT, fresh(), 'sleep');
+  return [a.done && a.state.vars.gold === 150 && s.vars.gold === 100 && !b.done && !!b.blocked && c.state.vars.gold === 30 && !d.done, J([a.state.vars.gold, b.blocked, c.state.vars.gold, d.blocked])];
+});
+ck('한 일은 다음 전송에 한 줄 · 한 번만 · 이벤트 규칙은 안 붙는다', () => {
+  let s = engine.runInstant(BOT, engine.runInstant(BOT, fresh(), 'sell').state, 'pay').state;
+  s = clone(s);   // 저장했다 읽어도 남는다
+  const a = engine.sendPhase(BOT, s, {}), b = engine.sendPhase(BOT, a.state, {}), p = String(a.promptBlock), l = p.split('\n').filter((x) => x.includes('[한 일]'));
+  return [l.length === 1 && l[0].endsWith('우유를 다 팔았다. / 이자를 냈다.') && !p.includes('[이벤트]') && !p.includes('※') && !String(b.promptBlock).includes('[한 일]'), l.join('|')];
+});
+ck('세션의 단추 길 — 즉시 액션은 걸리지 않고, 다른 액션은 예전처럼 걸린다', () => {
+  const s = new SimSession(BOT, {}, { chatId: 'x' }); s.current = fresh();
+  const a = s.toggle('sell'), b = s.toggle('sleep');
+  return [a.done && !a.armed && s.current.vars.gold === 150 && b.armed && !s.current.meta.armed.sell && s.current.meta.armed.sleep, J([a.done, b.armed])];
+});
+ck('잠긴 후보 — 화면에서도, 값을 넣는 함수에서도 안 들어간다. 조건이 되면 열린다', () => {
+  const s = fresh(), no = party.applyPartyPick(BOT, s, 'm1', '정식'), yes = party.applyPartyPick(BOT, fresh(BOT, { lv: 2 }), 'm1', '정식'), h = html(s, { tab: 'cook', slot: 'm1' });
+  return [!no.ok && no.reason.includes('부엌 Lv2부터') && yes.ok && /data-sct-pick="m1\|정식" disabled/.test(h) && h.includes('🔒 정식'), no.reason];
+});
+ck('같은 값을 여러 칸에 (unique: false)', () => { const r = party.applyPartyPick(BOT, fresh(), 'm1', '스튜'); return [r.ok && J(r.changes) === '{"m1":"스튜"}', J(r)]; });
+ck('홈 — 할 일은 조건이 참인 것만, 앱마다 아이콘 · 밑글 · 숫자', () => {
+  const h = html(fresh()), done = html(fresh(BOT, { due: 0 }));
+  return [h.includes('이자 내기') && !h.includes('안 보임') && (h.match(/class="sct-app"/g) || []).length === 4 && h.includes('<u>1</u>') && h.includes('우유 5') && done.includes('급한 일은 다 했어요') && !done.includes('<u>'), ''];
+});
+ck('앱 — 조건이 거짓인 단추 줄은 숨고, 못 하는 것은 까닭과 함께 잠긴다', () => {
+  const a = html(fresh(), { tab: 'shop' }), b = html(fresh(BOT, { milk: 0 }), { tab: 'shop' });
+  return [a.includes('우유 5병') && a.includes('50cr') && a.includes('팔기') && !b.includes('data-sct-act="sell"') && /data-sct-act="pay" disabled/.test(a), ''];
+});
+ck('값이 HTML로 새지 않는다', () => { const all = [null, 'cook', 'shop', 'works', 'info'].map((tab) => html(fresh(), { tab, slot: 'm1', notice: '<b>x</b>' })).join(''); return [!/<img|<b>x/.test(all) && all.includes('&#60;img'), '']; });
+ck('안 적은 봇 — 뷰와 VN 설정에 새 칸이 안 생긴다', () => {
+  const s = clone(BOT); delete s.party.home; s.party.nav = 'tabs'; s.party.tabs = [{ id: 'a', label: '가', slots: [{ var: 'm1', label: '월' }], actions: ['sleep'] }];
+  const v = view(s, fresh(s)), c = vn.vnConfig({ vn: { on: true } });
+  return [!('home' in v) && J(Object.keys(v.tabs[0])) === J(['id', 'label', 'note', 'roster', 'points', 'slots', 'actions', 'items', 'template', 'fab']) && J(Object.keys(v.tabs[0].slots[0].candidates[0])) === J(['name', 'usedBy', 'locked', 'portrait']) && !('css' in c) && !('names' in c), J(Object.keys(v.tabs[0]))];
+});
+{
+  const PACK = { id: 'p', sep: '.', format: '<img="{name}">', slots: [{ id: 'who', values: ['azki', 'kana'] }, { id: 'emo', values: ['smile'] }] };
+  const make = (cfg, body) => vn.renderVnMessage(body, { cfg: vn.vnConfig({ vn: { on: true, ...cfg } }), packs: [PACK], n: 1, assetSet: null, picks: new Map(), startWords: null, endWords: { place: '', time: '', weather: '' }, startPlace: null, endPlace: '', moveAnchor: null, prevChars: [], statusHtml: '', statusTop: false, buttons: [], fsOk: false, fs: null }).html;
+  const BODY = '<img="azki.smile">\n"안녕하세요."\n\n<img="azki.smile">\n아즈키가 문을 열었다.\n\n<img="kana.smile">\n"왔어요?"';
+  ck('VN 단추 칸 액션 — 설정에 실리고, 없는 액션은 검증이 잡는다 · 어댑터가 상태창 단추와 같은 길로 건다', () => {
+    const e = errs((s) => { s.vn = { on: true, actions: ['sleep', 'nope'] }; });
+    return [J(vn.vnConfig({ vn: { on: true, actions: ['sleep'] } }).actions) === '["sleep"]' && e.includes("'nope'") && !e.includes("'sleep'") && /sp\?\.kind === 'action'\) await onActionButton\(sp\.tab\)/.test(src), e];
+  });
+  ck('VN 이름표 — 그림 뒤가 대사일 때만, 이름을 적은 사람만', () => { const h = make({ names: { azki: '아즈키<' } }, BODY); return [(h.match(/<div class="sim-vn-who">/g) || []).length === 1 && h.includes('아즈키&lt;'), (h.match(/<div class="sim-vn-who">[^<]*/g) || []).join()]; });
+  ck('VN 꾸미기 — .sim-vn-frame 안으로 갇히고 한 줄이다 · 안 적으면 없다', () => {
+    const h = make({ css: '.sim-vn-box{\n color:red;\n}\nbody .x{color:blue}</style><b>' }, BODY), css = h.slice(h.indexOf('<style>') + 7, h.indexOf('</style>'));
+    return [css.includes('.sim-vn-frame .sim-vn-box{color:red;}') && css.includes('.sim-vn-frame body .x{') && !css.includes('\n') && !make({}, BODY).includes('color:red') && !make({}, BODY).includes('sim-vn-who'), css.slice(-120)];
+  });
+}
+
+// ── 진짜 크롬 — 어댑터 조각 그대로 ──
+function findPlaywright() {
+  for (const p of [process.env.SIMCORE_PLAYWRIGHT, 'playwright', __P('../../autoqa/node_modules/playwright')]) { if (!p) continue; try { return require(p); } catch { /* 다음 */ } }
+  return null;
+}
+async function launch(pw) {
+  try { return await pw.chromium.launch(); } catch { /* 받아 둔 다른 판 */ }
+  const root = path.join(process.env.LOCALAPPDATA || '', 'ms-playwright');
+  for (const d of (fs.existsSync(root) ? fs.readdirSync(root) : []).filter((x) => x.startsWith('chromium_headless_shell-')).sort().reverse()) {
+    const exe = path.join(root, d, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe');
+    if (fs.existsSync(exe)) return pw.chromium.launch({ executablePath: exe });
+  }
+  return null;
+}
+/** 어댑터에서 함수 하나를 통째로 — 머리부터 같은 들여쓰기의 닫는 괄호까지 */
+const ADAPTER = src.slice(src.indexOf('(async () => {'));
+const fnOf = (head) => { const i = ADAPTER.indexOf('\n  ' + head); if (i < 0) throw new Error('어댑터에 없음: ' + head); return ADAPTER.slice(i, ADAPTER.indexOf('\n  }\n', i) + 5); };
+
+async function browserPart(out) {
+  const pw = findPlaywright(), b = pw && await launch(pw);
+  if (!b) { console.log('(플레이라이트가 없어 크롬 시험은 건너뜀)'); return; }
+  const bio = JSON.parse(fs.readFileSync(__P('../바이오로이드/바이오로이드-스키마.json'), 'utf8'));
+  const code = `${CORE};
+    const R = SimCore.require, engine = R('engine'), partyMod = R('party'), tabletMod = R('tablet'), scheduleMod = R('schedule'), timeMod = R('time'), mapMod = R('map'), { renderPanelTemplate, scopeCss } = R('render'), { SimSession } = R('session');
+    let schema, session, gameBuilt = false, gameKind = 'party', gameVisible = true, gameNotice = null, gameOpenSlot = null, gameOpenTab = null, scheduleView = { confirm: false }, turnBusy = false, panelBuilt = false, shopView = null, closed = 0, saved = 0;
+    const TURN_BUSY_MSG = '바쁨', humanCond = (x) => x, escapeText = (x) => String(x).replace(/</g, '&lt;');
+    const closeGamePanel = () => { closed++; }, persistCurrent = async () => { saved++; }, syncControls = async () => { renderGamePanel(); }, syncUtilButtons = async () => {}, refreshStatusDom = async () => true, renderPanel = () => {}, updateControlStrip = async () => {};
+    const commitPanelChanges = async (c) => { Object.assign(session.current.vars, c); saved++; renderGamePanel(); };
+    const renderGamePanel = () => renderPartyPanel(document.getElementById('sc-game'));
+    ${['function safeAvailability(', 'function currentActionStates()', 'function buildGameSkeleton()', 'function applyGameCss()', 'function scheduleWeekdays()', 'function scheduleBody(', 'async function onCrewPick(', 'async function onFastForwardClick(', 'function renderTablet(', 'function renderPartyPanel(', 'async function onPartyPick(', 'async function onUpgradeClick(', 'async function onActionButton('].map((h) => (h.includes('scheduleWeekdays') ? ADAPTER.match(/\n  function scheduleWeekdays\(\)[^\n]*/)[0] : fnOf(h))).join('\n')}
+    window.start = (s, vars, steps) => { schema = s; session = new SimSession(s, {}, { chatId: 'x' }); session.current = engine.initState(s); session.current.meta.setupDone = true; let t = session.current;
+      for (let i = 0; i < steps; i++) { t = engine.sendPhase(s, engine.toggleAction(s, t, 'sleep').state, { rng: () => 0.5 }).state; t = engine.outputPhase(s, t, {}, {}, { rng: () => 0.5 }).state; }
+      Object.assign(t.vars, vars); session.current = t; gameOpenTab = null; gameOpenSlot = null; gameNotice = null; buildGameSkeleton(); applyGameCss(); document.getElementById('sc-game').style.display = 'flex'; renderGamePanel(); };
+    window.peek = () => ({ vars: session.current.vars, tab: gameOpenTab, notice: gameNotice, closed, saved });`;
+  const rich = { credits: 1284, milk: 56, milk_val: 450, honey: 24, honey_val: 380, feed: 4, water: 5, fuel: 6, bean: 9, beet: 4, veg: 2, meat: 3, upg_kitchen: 1, upg_ranch: 1, upg_field: 1, fame: 47, order_good: '꿀', order_left: 22, order_weeks: 1, market: '꿀 +4 · 우유 −2',
+    a_cond: 58, a_mood: 74, menu_1: '콩 스튜', menu_2: '콩 스튜', menu_3: '고기 구이', menu_4: '콩 그라탱', menu_5: '사탕무 조림', menu_6: '콩 그라탱', veg: 1 };
+  const errors = [];
+  for (const [name, w, h] of [['pc', 1200, 800], ['phone', 360, 780]]) {
+    const p = await b.newPage({ viewport: { width: w, height: h } });
+    p.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
+    await p.setContent('<!doctype html><body style="margin:0;background:#222"></body>');
+    await p.addScriptTag({ content: code });
+    await p.evaluate(([s, v]) => window.start(s, v, 6), [bio, rich]);
+    const shot = async (k) => { if (out) await p.screenshot({ path: path.join(out, `${name}-${k}.png`) }); };
+    const wide = [];
+    const look = async (k) => { await shot(k); if (await p.evaluate(() => { const v = document.querySelector('.sct-view'), t = document.querySelector('.sct').getBoundingClientRect(); return v.scrollWidth > v.clientWidth + 1 || t.right > innerWidth + 1 || t.bottom > innerHeight + 1; })) wide.push(k); };
+    const go = (id) => p.click(`[data-sct-go="${id}"]`), peek = () => p.evaluate(() => window.peek());
+    await look('home');
+    const apps = await p.$$eval('.sct-app', (l) => l.map((x) => x.getAttribute('data-sct-go')));
+    for (const id of apps) { await p.click(`.sct-app[data-sct-go="${id}"]`); await look(id); await go('home'); }
+    ck(`크롬 ${name} — 홈과 앱 ${apps.length}개가 화면 밖으로 안 넘친다`, () => [apps.length >= 7 && !wide.length, wide.join() || apps.join(' ')]);
+    // 식단: 부족한 날을 눌러 다른 요리로
+    await p.click('.sct-app[data-sct-go="cook"]'); await p.click('[data-sct-slot="menu_6"]'); await look('cook-open');
+    const lockedOff = await p.$eval('[data-sct-pick="menu_6|농장 정식"]', (x) => x.disabled), badBefore = await p.$$eval('.sct-cell.sct-no', (l) => l.length);
+    await p.evaluate(() => { document.querySelector('.sct-view').scrollTop = 60; });
+    const top0 = await p.$eval('.sct-view', (x) => x.scrollTop);
+    await p.click('[data-sct-pick="menu_6|콩 스튜"]');
+    const after = await peek(), badAfter = await p.$$eval('.sct-cell.sct-no', (l) => l.length), top1 = await p.$eval('.sct-view', (x) => x.scrollTop), open = await p.$$eval('.sct-pick', (l) => l.length);
+    ck(`크롬 ${name} — 식단 고르기: 값이 바뀌고 ⚠가 사라지고, 칸과 스크롤이 그대로다`, () => [lockedOff && badBefore === 1 && badAfter === 0 && after.vars.menu_6 === '콩 스튜' && open > 3 && Math.abs(top1 - Math.min(top0, 9999)) <= 60, J([lockedOff, badBefore, badAfter, top0, top1])]);
+    // 장터: 납품 → 이자 → 살림 즉시
+    await go('home'); await p.click('.sct-app[data-sct-go="shop"]');
+    const c0 = (await peek()).vars.credits; await p.click('[data-sct-act="deliver"]'); const c1 = (await peek()).vars; await p.click('[data-sct-act="pay_interest"]'); await p.click('[data-sct-act="buy_supply"]'); const c2 = await peek(); await look('shop-done');
+    ck(`크롬 ${name} — 장터: 누르는 즉시 처리되고 저장된다`, () => [c1.credits > c0 && c1.order_left === 0 && c2.vars.interest_paid === true && c2.vars.feed >= 8 && c2.saved >= 4 && String(c2.notice).startsWith('✓'), J([c0, c1.credits, c2.vars.credits, c2.notice])]);
+    // 시설 · 배정 · 닫기
+    await go('home'); await p.click('.sct-app[data-sct-go="works"]'); await p.click('[data-sct-buy="upg_store"]'); const u = (await peek()).vars.upg_store;
+    await go('home'); await p.click('.sct-app[data-sct-go="crew"]'); await p.locator('.scs-chips .scg-chip', { hasText: /^꿀$/ }).first().click(); const job = await peek();
+    ck(`크롬 ${name} — 시설 올리기 · 📅 배정이 태블릿 안에서 된다`, () => [u === 1 && job.vars.a_job === '꿀' && job.tab === 'crew', J([u, job.vars.a_job, job.tab])]);
+    await p.click('[data-sct-close]'); const end = await peek();
+    ck(`크롬 ${name} — 닫기`, () => [end.closed === 1, String(end.closed)]);
+    await p.close();
+  }
+  ck('크롬 — 스크립트 오류 없음', () => [!errors.length, errors.join(' / ')]);
+  await b.close();
+}
+browserPart(process.argv[2]).catch((e) => ck('크롬 시험', () => [false, e.message])).then(() => {
+  for (const [ok, n, x] of R) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : '→ ' + x);
+  const bad = R.filter((r) => !r[0]).length;
+  console.log(`\n${R.length - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0);
+});

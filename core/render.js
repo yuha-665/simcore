@@ -504,6 +504,11 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   // 꺼져 있으면 표시용 범례 + /액션 명령이 토글을 맡는다.
   // (메시지 안의 <button>은 리스가 클릭 이벤트의 target을 잘라내 구조적으로 동작하지 않는다 —
   //  그래서 버튼 태그가 아니라 좌표 히트테스트다)
+  // 태블릿 · 편성표에 자리가 있는 즉시 액션(v1.31.0)은 여기 또 늘어놓지 않는다 — 상태창에서 잘못 눌러 바로 처리되는 일도 막는다
+  if (actionStates?.length && (schema.actions || []).some((a) => a.instant === true)) {
+    const inPanel = new Set(require('./party').partyTabs(schema).flatMap((t) => t.actions));
+    actionStates = actionStates.filter((a) => !(inPanel.has(a.id) && schema.actions.find((x) => x.id === a.id)?.instant === true));
+  }
   if (actionStates && actionStates.length) {
     const actionChip = (a) => {
       // 클릭 조작(v0.42): 잠긴 액션은 히트 없음 — 눌러도 잠김 안내만 나올 자리라 아예 비활성

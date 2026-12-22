@@ -93,6 +93,7 @@ stamina를 회복시킴), 문턱 변수를 올린다(smith noble_offer — 모�
 | `perTurn` | 숫자 ≥0 또는 식 | 턴마다 차는 양 (기본 0 — 날이 안 가면 사건도 안 오는 게 자연스럽다) |
 | `jitter` | 0~1 (기본 0.5) | 차는 양 × (1−j ~ 1+j) |
 | `cooldown` | 숫자 ≥0 (기본 0) | 터진 뒤 안 차는 날 (시간 없으면 턴). 턴 도중에 끝나면 남은 날은 찬다 |
+| `instant` | **즉시 처리 (v1.31.0)** — 걸어 두지 않고 누르는 자리에서 효과를 낸다. 장부만 바뀌는 조작(팔기 · 갚기)용. `inject`는 다음 전송에 `[한 일]` 한 줄로 모인다(이벤트가 아니다). check · dayClose · fightEnd · offstage · keywords · hold · rand와 같이 못 쓰고 효과는 set · list만. 편성표 탭에 있으면 상태창 범례에서 빠진다 |
 | `omenAt` | 1~99 (v1.14.1) | 징조 선 — 넘으면 다음 사건을 미리 뽑아 둔다(`re_next`). 비우면 표에 `omen`이 있을 때 80, 0이면 끔. 뽑아 둔 사건이 터질 때 후보에서 빠져 있으면(조건·쿨다운) 그 턴은 안 터뜨리고 다시 뽑는다(v1.14.12) |
 
 - 숨은 게이지 `re_gauge`(0~100) — 100이면 후보 중 weight 비례로 하나 터지고 0으로, `re_cool`에 cooldown. 둘 다 **예약 키**
@@ -612,6 +613,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 
 | 필드 | |
 |---|---|
+| `css` / `names` / `actions` | (v1.31.0) 틀 꾸미기 — `.sim-vn-frame` 안으로 갇힌다(`.sim-vn-screen` · `.sim-vn-box` · `.sim-vn-btns`, 전체화면은 `.sim-vn-full`, 가운데 기둥은 `.sim-vn-center`) / `{ "azki": "아즈키" }` — 그림 바로 뒤가 대사면 이름표(`.sim-vn-who`) / 전체화면 단추 칸에 함께 둘 액션 id |
 | `on` | **`true`일 때만** 켜진다. 없거나 `false`면 이 절이 없는 봇과 한 글자도 안 다르다 |
 | `stagePct` | 메시지 안 무대 높이 % (25~85, 기본 60) — 나머지가 대사창 |
 | `layout` | 전체화면 기본 배치 `right`(UI 1 — 왼쪽 무대 · 오른쪽 기둥, 기본) \| `center`(UI 2 — 가운데 기둥 · 양옆 인물). 플레이어가 [⇄]로 바꾼 것은 기기에 남는다 |
@@ -647,7 +649,8 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 | `empty` | 빈 슬롯 값 — 각 슬롯 enum에 이 값이 있어야 비울 수 있다 (없으면 오류). 아예 없으면 "맞교환만 된다" 경고 |
 | `roster` | 공용 보유 목록 (list 변수 id) |
 | `points` | 공용 포인트 변수 (숫자 타입) — items 비용의 지갑 |
-| `nav` | `tabs`(탭 바) \| `select`(셀렉트+검색, 인물 많을 때) (v0.58.1) |
+| `nav` | `tabs`(탭 바) \| `select`(셀렉트+검색, 인물 많을 때) (v0.58.1) \| **`apps`**(팝업 태블릿 — 탭 하나가 앱 하나, v1.31.0. 아래 "태블릿") |
+| `home` | 태블릿 홈 (v1.31.0) — `{ bar: ['{date}', …], right: '{gold}cr', todoLabel, todoDone, todo: [{ when, text, tab, tone: bad\|warn\|ok }] }`. 글은 자리표시자, `todo`는 조건이 참인 것만 · 누르면 그 앱 |
 | `wide` | `true`면 카드 640px (기본 440) — 지도·도감처럼 가로가 넓은 대장 템플릿용 (v1.7.6) |
 | `portraits` | `{ "이름": "에셋이름" }` — 슬롯 후보에 없는 이름은 경고 |
 | `tabs[]` | 아래. **tabs와 최상위 slots/actions/items/template을 섞으면 오류** (축약형 = 탭 하나) |
@@ -665,6 +668,13 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 | `template` | **대장 템플릿** (v0.89) — 상태창과 같은 자리표시자 문법의 HTML 탭. 변수 오타는 검증이 잡는다 |
 | `fab` | 탭별 플로팅 버튼 글리프 (v0.89) — 이모지 한두 글자 (8자 초과 오류). tabs 구조 전용 |
 
+- **태블릿 (`nav: 'apps'`, v1.31.0)** — 그림은 `core/tablet.js`(HTML 한 벌 + `data-sct-*` 위임 클릭), 색은 `party.css`에서 `.sct`의 `--sct-*` 변수로 바꾼다. 탭에 더 적는 것:
+  - `icon`(이모지) · `sub`(밑글, 자리표시자) · `badge`(식 — 0보다 크면 빨간 숫자)
+  - `view: 'board'` — 칸을 격자로 놓고, 누른 칸의 후보를 아래에 카드로. `slots[].say`(칸 아래 한 줄) · `slots[].bad`(식 — 참이면 빨갛게)
+  - `choices: { "후보": { note, when, lock } }` — 후보 설명과 잠금. `when`이 거짓이면 화면에서도 `applyPartyPick`에서도 막힌다 (nav와 상관없이 먹는다)
+  - `actionInfo: { "액션 id": { title, note, button, showWhen } }` — 단추를 설명 있는 줄로
+  - `panel: 'schedule'` — 📅 주간 일정을 앱으로 넣는다. 따로 있던 📅 단추는 빠진다
+  - `items[].icon` · `items[].note`
 - **`deployed` 가상 목록**: 편성 슬롯에 앉은 이름들을 읽기 전용 목록으로 노출 —
   `has(deployed, '아린')`이 showWhen·탭 when·지시문·이벤트·requires 어디서든 통한다.
   같은 id의 변수/파생이 있으면 그쪽이 가린다 (경고)

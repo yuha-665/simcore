@@ -2,6 +2,7 @@
 
 const { compile, referencedVars, ExprError } = require('./expr');
 const fightMod = require('./fight'); // 전투 안무 (v1.6.0) — checks[].fight 검증·예약 이름
+const tabletMod = require('./tablet');
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 예약 이름 sec_<id>·종류·단계 검증
 const cpMod = require('./checkpoint'); // 체크포인트 (v1.11.0) — 되감기 효과·칸 짝 검증
 const frontMod = require('./front'); // 무대 뒤 (v1.12.0) — 예약 이름 fr_·frs_·문턱·개입 효과 검증
@@ -34,7 +35,7 @@ const KNOWN_KEYS = {
     ['omen', '징조 글(게이지)'], ['check', '판정 id'], ['choices', ''], ['timeout', ''], ['strict', ''], ['liveChoices', ''], ['keep', '🔒']],
   actions: [['id', ''], ['label', '맨 앞 이모지가 아이콘'], ['mode', 'oneshot|hold'], ['when', '사용 조건'], ['effects', ''], ['cooldown', '턴'],
     ['keywords', '자동 무장 낱말 배열'], ['check', '판정 id'], ['inject', '발동 시 AI에게'], ['offstage', '막간'], ['dayClose', '하루 닫기 정산'],
-    ['fightEnd', '교전 이탈'], ['impactExempt', '진단 지적 끄기'], ['keep', '🔒']],
+    ['fightEnd', '교전 이탈'], ['instant', '즉시 처리'], ['impactExempt', '진단 지적 끄기'], ['keep', '🔒']],
   checks: [['id', ''], ['label', ''], ['roll', '굴림식, rand 가능'], ['mod', '보정식'], ['vs', '목표치'], ['grades', '[{when?,label,effects,inject?}]'],
     ['fight', '전투 안무'], ['keep', '🔒']],
   directives: [['id', ''], ['when', '조건식'], ['text', '지시문'], ['keep', '🔒']],
@@ -1000,6 +1001,9 @@ function validateSchema(schema) {
     if (a.mode && !['oneshot', 'hold'].includes(a.mode)) err(p, `mode는 oneshot|hold (현재: '${a.mode}')`);
     if (a.when != null) checkExpr(a.when, p + '.when', allIds, err, { allowRand: false });
     (a.effects || []).forEach((r, j) => checkSet(r, `${p}.effects[${j}]`));
+    // 즉시 처리 (v1.31.0) — 턴을 안 기다리니 턴에 기대는 것과 같이 못 쓴다
+    if (a.instant != null && typeof a.instant !== 'boolean') err(p + '.instant', 'instant는 true/false (누르는 즉시 처리)');
+    if (a.instant === true) tabletMod.validateInstant(a, p, err);
     if (a.cooldown != null && (typeof a.cooldown !== 'number' || a.cooldown < 0)) err(p, 'cooldown은 0 이상');
     // 낱말 자동 무장 (v1.7.7) — 유저 글에 이 낱말이 있으면 버튼 없이 무장
     if (a.keywords != null) {
@@ -1262,6 +1266,8 @@ function validateSchema(schema) {
           else if (t.fab.trim().length > 8) err(`${p}.fab`, 'fab은 이모지 한두 글자만 — 긴 글은 버튼에 안 들어갑니다');
           else if (!hasTabs) warn(`${p}.fab`, 'fab은 tabs 구조에서만 씁니다 — 축약형(탭 하나)은 편성표 버튼이 이미 그 탭을 엽니다');
         }
+        tabletMod.validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, checkExpr, checkTemplateRefs });   // 태블릿 (v1.31.0)
+        if (t.panel != null && P.nav === 'apps') { anyContent = true; if (!slots.length && !acts.length && !items.length && !tpl) continue; }
         if (!slots.length && !acts.length && !items.length && !tpl) {
           err(p, '슬롯도 액션도 없는 탭 — slots(편성)·actions(시설 버튼)·items(업그레이드)·template(대장) 중 하나는 필요합니다');
           continue;
@@ -1347,9 +1353,11 @@ function validateSchema(schema) {
         if (P[k] != null && typeof P[k] !== 'string') err(`$.party.${k}`, `${name}(${k})은 문자열이어야 함`);
       }
       // 탭 표시 방식 (v0.58.1) — 탭이 적으면 탭 바, 인물이 많으면 셀렉트+검색. 제작자가 고른다.
-      if (P.nav != null && !['tabs', 'select'].includes(P.nav)) {
-        err('$.party.nav', "nav는 'tabs'(탭 바) 또는 'select'(셀렉트+검색)");
+      if (P.nav != null && !['tabs', 'select', 'apps'].includes(P.nav)) {
+        err('$.party.nav', "nav는 'tabs'(탭 바) · 'select'(셀렉트+검색) · 'apps'(태블릿 홈 + 앱)");
       }
+      if (P.nav === 'apps' && !hasTabs) err('$.party.nav', "nav: 'apps'는 tabs 구조에서만 씁니다 — 탭 하나가 앱 하나입니다");
+      tabletMod.validateHome(P, { tabIds, allIds, err, warn, checkExpr, checkTemplateRefs });
       // 넓은 패널 (v1.7.6) — 대장 템플릿(지도·도감)이 넓을 때 640px
       if (P.wide != null && typeof P.wide !== 'boolean') err('$.party.wide', 'wide는 true/false');
       // 초상 (v0.57) — 이름 → 에셋 이름. 오타는 이미지가 조용히 안 뜨는 사고가 되므로 여기서 잡는다

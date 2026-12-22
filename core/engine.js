@@ -1333,7 +1333,10 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   }
 
   // 2. 직전 턴 이벤트 통지 합류
-  const notifies = state.meta.pendingNotifies.splice(0);
+  // 즉시 액션이 남긴 [한 일]은 이벤트가 아니다 — 한 줄로 모아 액션 글 자리에 싣는다 (v1.31.0)
+  const waiting = state.meta.pendingNotifies.splice(0);
+  const deeds = waiting.filter((n) => String(n).startsWith(DEED)), notifies = deeds.length ? waiting.filter((n) => !deeds.includes(n)) : waiting;
+  if (deeds.length) injects.unshift(`[한 일] 유저가 이번 입력 전에 화면에서 처리했다 — ${deeds.map((n) => n.slice(DEED.length)).join(' / ')}`);
 
   // 3. 상태 블록 렌더
   const lookup = makeLookup(schema, state.vars);
@@ -2189,6 +2192,7 @@ function toggleAction(schema, prevState, actionId) {
   const state = reconcileState(schema, clone(prevState));
   const action = (schema.actions || []).find((a) => a.id === actionId);
   if (!action) return { state, armed: false, blocked: '알 수 없는 액션' };
+  if (action.instant === true) return { state, armed: false, blocked: '누르는 즉시 처리하는 액션 — runInstant로' };
   if (state.meta.armed[actionId]) {
     delete state.meta.armed[actionId];
     if (state.meta.autoArmed) delete state.meta.autoArmed[actionId];   // 손으로 끈 것 — 낱말 창 판정에서 빠진다 (v1.14.12)
@@ -2199,6 +2203,27 @@ function toggleAction(schema, prevState, actionId) {
   state.meta.armed[actionId] = true;
   if (state.meta.autoArmed) delete state.meta.autoArmed[actionId];     // 손으로 켠 hold는 낱말이 사라져도 안 끈다
   return { state, armed: true };
+}
+
+const DEED = '[한 일] ';
+/**
+ * 즉시 액션 (v1.31.0, actions[].instant) — 걸어 두지 않고 누르는 자리에서 효과를 낸다. 장부 정리처럼 주사위도 서사도 필요 없는 조작용.
+ * 한 일(inject)은 다음 전송에 [한 일] 한 줄로 모인다 — 이벤트가 아니라서 "반드시 드러내라" 규칙을 안 탄다. 같은 글은 한 번만.
+ * 난수는 없다(검증이 rand를 막는다). 반환 { state, done, changeLog } | { state(그대로), done:false, blocked }
+ */
+function runInstant(schema, prevState, actionId) {
+  const no = (blocked) => ({ state: prevState, done: false, blocked });
+  const action = (schema.actions || []).find((a) => a.id === actionId);
+  if (!action || action.instant !== true) return no('즉시 처리하는 액션이 아님');
+  const state = reconcileState(schema, clone(prevState));
+  const avail = actionAvailability(schema, state, action);
+  if (!avail.ok) return no(avail.reason);
+  const changeLog = [];
+  applySets(schema, state, action.effects, null, changeLog, `action:${action.id}`);
+  state.meta.actionLastUsed[action.id] = state.meta.turn;
+  const line = action.inject ? DEED + action.inject : null;
+  if (line && !state.meta.pendingNotifies.includes(line)) state.meta.pendingNotifies.push(line);
+  return { state, done: true, changeLog };
 }
 
 // ── ⏩ 빨리 가기 (v1.28.0 주간 일정) ─────────────────────────────
@@ -3288,7 +3313,7 @@ module.exports = {
   checkpointSlots: cpMod.slotsUsed, // 체크포인트 (v1.11.0) — 편집기 되감기 카드가 쓰는 칸 요약
   gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, // 사건 게이지 (v1.14.0) — 편집기 미리보기
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
-  sendPhase, outputPhase, toggleAction, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
+  sendPhase, outputPhase, toggleAction, runInstant, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)

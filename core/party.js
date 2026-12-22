@@ -43,6 +43,10 @@ function partyTabs(schema) {
       // 탭별 플로팅 버튼 (v0.89) — 적으면 우상단 유틸 버튼 줄에 이 탭 전용 버튼이 생기고,
       // 누르면 패널이 이 탭으로 바로 열린다 (📋 인물 대장, 🗺️ 탐사 지도 식).
       fab: typeof t.fab === 'string' && t.fab.trim() ? t.fab.trim() : null,
+      // 태블릿 (v1.31.0, nav: 'apps') — 앱 아이콘 · 밑글 · 숫자 표시 · 칸 모양 · 끼울 패널 · 후보 설명/잠금 · 단추 줄 설명
+      icon: t.icon ?? null, sub: t.sub ?? null, badge: t.badge ?? null, view: t.view ?? null, panel: t.panel ?? null,
+      choices: t.choices && typeof t.choices === 'object' ? t.choices : null,
+      actionInfo: t.actionInfo && typeof t.actionInfo === 'object' ? t.actionInfo : null,
     }));
   }
   const slots = Array.isArray(p.slots) ? p.slots : [];
@@ -142,6 +146,7 @@ function partyView(schema, state, opts = {}) {
   if (!p) return null;
   const tabs = partyTabs(schema);
   const unique = p.unique !== false;
+  const apps = p.nav === 'apps';
   const empty = p.empty ?? null;
   // 초상 (v0.57) — 이름 → 캐릭터 에셋 이름. 한글 함명↔영문 에셋명은 자동 유도가 안 되므로
   // 제작자가 명시한다. 실물 읽기(readImage)는 어댑터 몫 — 여기서는 이름만 얹는다.
@@ -172,6 +177,13 @@ function partyView(schema, state, opts = {}) {
     });
   }
 
+  // 태블릿 글 (v1.31.0) — 자리표시자를 지금 값으로. 적은 봇만 계산한다
+  let lkMemo = null;
+  const lk = () => (lkMemo ??= require('./engine').makeLookup(schema, state.vars));
+  const say = (tpl) => (typeof tpl === 'string' && tpl ? String(require('./engine').renderTemplate(tpl, lk())).trim() : '');
+  const val = (src, bad) => { const { evaluate } = require('./expr'); try { return evaluate(String(src), lk(), null); } catch { return bad; } };
+  const yes = (src, bad) => { const { truthy } = require('./expr'); const v = val(src, undefined); return v === undefined ? bad : truthy(v); };
+
   const viewTabs = visible.map((t) => {
     const rosterDef = t.roster ? byId[t.roster] : null;
     const rosterItems = rosterDef ? (state.vars[t.roster] ?? rosterDef.init ?? []) : null;
@@ -181,13 +193,19 @@ function partyView(schema, state, opts = {}) {
       const isEmpty = empty != null && value === empty;
       const candidates = (def.enum || [])
         .filter((name) => name !== empty)
-        .map((name) => ({
-          name,
-          usedBy: unique && seat[name] && seat[name] !== s.var ? seat[name] : null,
-          locked: rosterItems != null && !rosterHas(rosterItems, name),
-          portrait: portraits[name] ?? null,
-        }));
+        .map((name) => {
+          const c = t.choices?.[name];
+          const shut = c?.when != null && !yes(c.when, false);   // 못 읽는 조건은 잠근다 — 검증이 먼저 잡는다
+          return {
+            name,
+            usedBy: unique && seat[name] && seat[name] !== s.var ? seat[name] : null,
+            locked: shut || (rosterItems != null && !rosterHas(rosterItems, name)),
+            portrait: portraits[name] ?? null,
+            ...(c ? { note: say(c.note), lockReason: shut ? say(c.lock) || '아직 고를 수 없음' : '' } : {}),
+          };
+        });
       return {
+        ...(s.say != null ? { say: say(s.say) } : {}), ...(s.bad != null ? { bad: yes(s.bad, false) } : {}),
         var: s.var, label: s.label ?? def.label ?? s.var, value, isEmpty, candidates,
         portrait: (!isEmpty && value != null) ? (portraits[value] ?? null) : null,
       };
@@ -195,12 +213,17 @@ function partyView(schema, state, opts = {}) {
     // 탭의 액션 버튼 — 모르는 id는 조용히 떨구지 않고 잠긴 채 보여 준다 (제작 실수 가시화)
     const actions = t.actions.map((id) => stById[id]
       ?? { id, label: (schema.actions || []).find((a) => a.id === id)?.label ?? id,
-        armed: !!state.meta?.armed?.[id], disabled: false, reason: '' });
+        armed: !!state.meta?.armed?.[id], disabled: false, reason: '' })
+      .map((a) => {
+        const info = t.actionInfo?.[a.id];
+        const inst = (schema.actions || []).find((x) => x.id === a.id)?.instant === true;
+        return info || inst ? { ...a, instant: inst, title: say(info?.title), note: say(info?.note), button: say(info?.button), hidden: info?.showWhen != null && !yes(info.showWhen, true) } : a;
+      });
     // 업그레이드 항목 (v0.58) — 레벨·비용·잠금을 뷰와 applyUpgrade가 같은 계산으로 본다
     const items = t.items.map((it) => {
       const def = byId[it.var] || {};
       return {
-        var: it.var, label: it.label ?? def.label ?? it.var, note: it.note ?? null,
+        var: it.var, label: it.label ?? def.label ?? it.var, note: it.note ?? null, ...(it.icon ? { icon: it.icon } : {}),
         ...itemState(schema, state, t, it),
       };
     });
@@ -215,12 +238,23 @@ function partyView(schema, state, opts = {}) {
         : null,
       slots, actions, items,
       template: t.template, fab: t.fab,   // v0.89 — 렌더(HTML 치환)는 어댑터가 render 모듈로
+      ...(apps ? {
+        icon: t.icon, name: t.label, sub: say(t.sub), badge: t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel,
+        points: pointsDef ? { var: t.points, label: pointsDef.label ?? t.points, value: Number(state.vars[t.points] ?? pointsDef.init ?? 0), unit: String(pointsDef.format ?? '').replace('{v}', '').trim() } : null,
+      } : {}),
     };
   });
 
+  const H = p.home && typeof p.home === 'object' ? p.home : {};
   return {
     label: p.label ?? '편성표', icon: p.icon ?? '⚔️', note: p.note ?? null,
     empty, unique, tabs: viewTabs,
+    ...(apps ? { home: {
+      bar: (Array.isArray(H.bar) ? H.bar : []).map(say), right: say(H.right),
+      todoLabel: Array.isArray(H.todo) ? H.todoLabel ?? '오늘 할 일' : null, todoDone: H.todoDone ?? '급한 일은 다 했어요',
+      todo: (Array.isArray(H.todo) ? H.todo : []).filter((x) => x && (x.when == null || yes(x.when, false)))
+        .map((x) => ({ text: say(x.text), tab: viewTabs.some((t) => t.id === x.tab) ? x.tab : null, tone: x.tone ?? null })),
+    } } : {}),
   };
 }
 
@@ -247,6 +281,7 @@ function applyPartyPick(schema, state, slotVar, value) {
     return { ok: false, reason: `'${value}'는 ${slot.label} 후보에 없음` };
   }
   const cand = slot.candidates.find((c) => c.name === value);
+  if (cand?.locked && cand.lockReason) return { ok: false, reason: `'${value}' — ${cand.lockReason}` };
   if (cand?.locked) {
     const tab = view.tabs.find((t) => t.slots.some((s) => s.var === slotVar));
     return { ok: false, reason: `'${value}'는 아직 보유하지 않음 (${tab?.roster?.label ?? '보유 목록'}에 없음)` };

@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const CORE = ['expr', 'rng', 'store', 'time', 'fight', 'sheet', 'validate', 'assets', 'vn', 'party', 'tablet', 'calendar', 'schedule', 'scenario', 'board', 'messenger', 'shop', 'quest', 'map', 'choice', 'secret', 'checkpoint', 'front', 'gauge', 'sample', 'bible', 'patch', 'profile', 'bundle', 'engine', 'render', 'session', 'diagnose', 'editor', 'templates'];
+const CORE = ['expr', 'rng', 'store', 'time', 'fight', 'sheet', 'validate', 'assets', 'vn', 'party', 'led-font', 'led', 'tablet', 'calendar', 'schedule', 'scenario', 'board', 'messenger', 'shop', 'quest', 'route', 'map', 'choice', 'secret', 'checkpoint', 'front', 'gauge', 'sample', 'bible', 'patch', 'profile', 'bundle', 'engine', 'render', 'session', 'diagnose', 'editor', 'templates'];
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 
 // ── CJS → 브라우저 심 ──────────────────────────────────────

@@ -57,7 +57,7 @@ const TABLET_CSS = `
 @media (max-width:640px){#sc-game:has(>.sct){padding:6px}#sc-game .sct{height:100%;padding:8px 8px 11px;border-radius:20px}#sc-game .sct-home{grid-template-columns:1fr}#sc-game .sct-app i{width:58px;height:58px;font-size:27px}#sc-game .sct-app small{display:none}
 #sc-game .sct-board{grid-template-columns:repeat(3,minmax(0,1fr))}#sc-game .sct-view{padding:13px 11px}#sc-game .sct-bar{padding:8px 11px;gap:4px 10px}#sc-game .sct-bar .sct-min{display:none}#sc-game .sct-picks{grid-template-columns:1fr}#sc-game .sct .scs-day{align-items:flex-start}}
 /* 지도 앱 (v1.32.0) — 고른 곳의 소개는 화면 아래에 붙는다. 지도가 길어 밑으로 밀리면 눌러도 안 보인다 */
-#sc-game .sct .scm{display:flex;flex-direction:column}#sc-game .sct .scm-under{display:contents}#sc-game .sct .scm-hereline{align-self:flex-start;margin-top:9px}#sc-game .sct .scm-detail{position:sticky;bottom:0;z-index:6;box-shadow:0 -6px 18px rgba(0,0,0,.35)}
+#sc-game .sct .scm{display:flex;flex-direction:column}#sc-game .sct .scm-under{display:contents}#sc-game .sct .scm-hereline{align-self:flex-start;margin-top:9px}#sc-game .sct .scm:not(.scm-route) .scm-detail{position:sticky;bottom:0;z-index:6;box-shadow:0 -6px 18px rgba(0,0,0,.35)}
 @media (prefers-reduced-motion:reduce){#sc-game .sct-app i{transition:none}}
 `.trim();
 
@@ -104,12 +104,13 @@ function appBody(tab, ui, tplHtml) {
  * tab이 null · 'home' · 지금 숨은 탭이면 홈.
  */
 function renderTabletHtml(view, ui = {}) {
+  const led = view.led ? ' sct-led sct-led-s' : '';   // 💡 제목 · 오른쪽 끝 글자를 전광판으로 (v1.34.0, party.led)
   const home = view.home || { bar: [], right: '', todo: [] };
   const tab = view.tabs.find((t) => t.id === ui.tab) || null;
-  const bar = `<div class="sct-bar">${home.bar.filter(Boolean).map((x, i) => (i ? `<span${i > 1 ? ' class="sct-min"' : ''}>${esc(x)}</span>` : `<b>${esc(x)}</b>`)).join('')}${home.right ? `<span class="sct-right">${esc(home.right)}</span>` : ''}</div>`;
+  const bar = `<div class="sct-bar">${home.bar.filter(Boolean).map((x, i) => (i ? `<span${i > 1 ? ' class="sct-min"' : ''}>${esc(x)}</span>` : `<b>${esc(x)}</b>`)).join('')}${home.right ? `<span class="sct-right${led}">${esc(home.right)}</span>` : ''}</div>`;
   let body;
   if (tab) {
-    body = `<div class="sct-hd"><button type="button" class="sct-back" data-sct-go="${HOME}">‹ 홈</button><h2>${esc(tab.name)}</h2>${tab.sub ? `<span>${esc(tab.sub)}</span>` : ''}</div>`
+    body = `<div class="sct-hd"><button type="button" class="sct-back" data-sct-go="${HOME}">‹ 홈</button><h2${led ? ` class="${led.trim()}"` : ''}>${esc(tab.name)}</h2>${tab.sub ? `<span>${esc(tab.sub)}</span>` : ''}</div>`
       + (tab.note ? `<p class="sct-note">${esc(tab.note)}</p>` : '')
       + appBody(tab, { slot: ui.slot, empty: view.empty }, tab.template && ui.tpl ? ui.tpl(tab) : '');
   } else {
@@ -173,6 +174,10 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
 
 /** party.home */
 function validateHome(P, { tabIds, allIds, err, warn, checkExpr, checkTemplateRefs }) {
+  if (P.led != null) {
+    if (typeof P.led !== 'boolean') err('$.party.led', 'led는 true/false');
+    else if (P.led && P.nav !== 'apps') warn('$.party.led', "전광판 제목은 nav: 'apps'(태블릿)에서만 보입니다");
+  }
   if (P.home != null) {
     const H = P.home, ref = (s, at) => { if (s == null) return; if (typeof s !== 'string') err(at, '문자열이어야 함'); else checkTemplateRefs(s, at, allIds, err); };
     if (typeof H !== 'object' || Array.isArray(H)) err('$.party.home', 'home은 객체여야 함');

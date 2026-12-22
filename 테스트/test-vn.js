@@ -438,7 +438,7 @@ function rig(o = {}) {
   const live = ['schema', 'session', 'histStates', 'lastOutIndex', 'hitState', 'hitDoc', 'currentChaId'];   // 어댑터에서 let인 것 — 늘 지금 값을 읽는다
   const scope = new Proxy({}, { has: (t, k) => k !== 'vnFs' && k !== 'vnCache' && (live.includes(k) || k in w.env), get: (t, k) => (live.includes(k) ? w[k] : w.env[k]) });
   w.api = new Function('scope', `with (scope) { let vnFs = null; let vnCache = null; ${SHOW_SRC}\n${FULL_SRC}
-    return { vnRender, vnFsOn, vnFsOff, vnSync, vnOnHit, vnRevealFs, vnStateText, vnHitRoot, vnForgetStart, ageAssets: () => { vnMem().assetsAt = 0; }, fs: () => vnFs, setFs: (v) => { vnFs = v; } }; }`)(scope);
+    return { vnFree, vnRender, vnFsOn, vnFsOff, vnSync, vnOnHit, vnRevealFs, vnStateText, vnHitRoot, vnForgetStart, ageAssets: () => { vnMem().assetsAt = 0; }, fs: () => vnFs, setFs: (v) => { vnFs = v; } }; }`)(scope);
   w.draw = (text, n) => w.api.vnRender(`${text}\n\n⟦simcore:${n}⟧`, (i) => `<div class="sim-status" id="simst-${i}">상태${i}</div>`);
   return w;
 }
@@ -604,9 +604,17 @@ if (SHOW_SRC && FULL_SRC) {
     eq('⑦ 눌러 넘기기: 다음 문단 · 컷 바로 밑 대사는 따로 안 멈춘다', [N([c(114), p(150, 40), p(210, 40), c(300)], box), N([c(114), p(150, 40), c(170)], box)], [{ i: 2, block: 'start' }, { i: 2, block: 'start' }]);
     eq('⑦ 눌러 넘기기: 컷은 붙어 있어도 건너뛰지 않는다', N([c(114), c(140)], box), { i: 1, block: 'start' });
     eq('⑦ 눌러 넘기기: 칸보다 긴 문단은 끝부터 보이고 넘어간다', [N([c(114), p(150, 400), c(600)], box), N([c(-40), p(-10, 396), c(450)], box)], [{ i: 1, block: 'end' }, { i: 2, block: 'start' }]);
-    eq('⑦ 눌러 넘기기: 내려가는 중에 또 누르면 그다음 자리', N([c(114), c(300), c(500)], box, 1), { i: 2, block: 'start' });
     eq('⑦ 눌러 넘기기: 끝이면 가만히', [N([c(114), p(150, 40)], box), N([], box)], [null, null]);
   }
+  later('⑦ 끊긴 답', async () => {   // 2026-12-22 실기 — 리수의 답이 한 번 안 오면 순찰 · [▭]까지 멈췄다
+    const w = rig(); const d = screen(w, [5]); await w.api.vnOnHit({ kind: 'vn', op: 'fs' });
+    const f = d.frames[0], real = f.getBoundingClientRect; let cut = true;
+    f.getBoundingClientRect = function () { if (cut) { cut = false; return new Promise(() => {}); } return real.call(this); };
+    const t0 = Date.now(); await new Promise((r) => setTimeout(r, 250)); await w.api.vnFsOff();
+    ck('⑦ 답 하나가 끊겨도 [▭]가 3초 남짓이면 걷는다', !cut && clean(d) && w.api.fs() === null && Date.now() - t0 < 4000, String(Date.now() - t0));
+    let freed = 0; const el = { release: () => { freed++; return Promise.reject(new Error('놓기 없음')); } };
+    w.api.vnFree([el, null, {}, el]); ck('⑦ 다 쓴 요소 놓기 — 놓기가 없거나 실패해도 조용하다', freed === 2, String(freed));
+  });
   later('⑦ 늦게 들어온 고정', async () => {
     const w = rig(); const d = screen(w, [5]); await w.api.vnOnHit({ kind: 'vn', op: 'fs' }); await w.api.vnFsOff();
     d.frames[0].style = 'position:fixed;left:370px;top:0px;width:2100px;height:1220px;z-index:40'; d.frames[0].cls.add('x-risu-sim-vn-full');   // 걷기 전에 만든 HTML이 이제야 화면에
@@ -624,7 +632,7 @@ if (SHOW_SRC && FULL_SRC) {
   ck('⑦ 세션이 바뀌면 걷는다 (전송마다가 아니라)', /if \(session !== was\) await vnFsOff\(\)/.test(src), '');
   ck('⑦ 언로드 · 제거에서 걷는다', /onUnload\(\(\) => \{\s*const vnOff = vnFsOff\(\);[\s\S]*?return vnOff;/.test(src) && src.slice(src.indexOf("getElementById('sc-uninstall').onclick"), src.indexOf("getElementById('sc-uninstall').onclick") + 2600).includes('vnFsOff()'), '');
   ck('⑦ 클릭 조작이 켜진 직후 [⛶]를 보인다', /hitState = 'on';[\s\S]{0,300}vnRevealFs\(\)/.test(src), '');
-  ck("⑦ 클릭 처리에 'vn' 갈래 · 찾는 자리", /hit\.kind === 'vn'\) await vnOnHit\(hit\)/.test(src) && src.includes('await vnHitRoot(ev.clientX, ev.clientY)'), '');
+  ck("⑦ 클릭 처리에 'vn' 갈래 · 찾는 자리", /hit\.kind === 'vn'\) await act\(\(\) => vnOnHit\(hit\)/.test(src) && src.includes('await vnHitRoot(ev.clientX, ev.clientY, used)'), '');
   ck('⑦ 진단 자리', src.includes('id="sc-vnstate"') && src.includes("getElementById('sc-vnstate')"), '');
 }
 

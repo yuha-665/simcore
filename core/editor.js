@@ -4438,6 +4438,7 @@ const SCHEMA_MAP_RULES = [
   '- **지도 여러 장**: `sheets`: [{ "id"(영문·숫자), "label", "bg"?, "ratio"?, "fog"?, "bgAlways"?, "zones"?, "places"?, "exits"? }] — 지금의 zones·places·exits가 첫 장(id `main`)이고 `sheets`가 그 뒤에 더하는 장입니다(도시 + 던전 상층 + 중층). '
   + '장소·구역 이름은 **전 장에서 하나**여야 합니다. 장소·이정표에 `"to": "장 id"`를 달면 누를 때 그 장을 펼쳐 봅니다(구경만 — 이동은 위치 변수). 위치 값이 다른 장의 장소면 패널이 그 장을 띄웁니다. '
   + '안개 낀 더한 장은 가 보기 전엔 배경 그림을 가립니다(`bgAlways: true`면 처음부터 보임).',
+  '- **노선도 (v1.34.0)**: `routes`: [{ "label"?, "color"?, "path": ["장소 이름", …] }] (첫 장은 map에, 더한 장은 sheets[]에) — 장소를 길로 이은 노선도로 그립니다. 아직 안 열린 장소(known이 거짓)는 꺼진 점이라 **투자·해금으로 넓어지는 마을**에 맞습니다. `placeBg: true`면 고른 장소의 배경 그림(vn.bg)이 뒤에 깔립니다.',
   '- `addPlace: true` + `listVar`면 플레이어가 패널에서 찾아낸 곳을 직접 적고 고치고 지울 수 있습니다 (기본 끔 — 그 목록이 보조 전용이면 켜지 마세요).',
 ];
 
@@ -4543,9 +4544,9 @@ const FEATURE_MAP = [
     need: '수락한 의뢰가 들어갈 목록(list 변수)', on: (s) => fmObj(s.questBoard),
     words: /의뢰|퀘스트|일감|\bquests?\b/i, rules: SCHEMA_QUEST_RULES },
   { id: 'map', name: '지도', keys: ['map'], where: '[지도] 탭',
-    what: '좌표 위 장소·구역·이정표 그림 지도 — 현재 위치 표시, 안개를 켜면 가 본 만큼 채워짐, 여러 장(도시·던전 층…)과 문',
+    what: '좌표 위 장소·구역·이정표 지도나 노선도 — 현재 위치, 안개를 켜면 가 본 만큼 채워짐, 여러 장(도시·던전 층…)과 문',
     need: '현재 위치 변수(enum 추천)', on: (s) => fmObj(s.map),
-    words: /지도|약도|안개|\bmap\b/i, rules: SCHEMA_MAP_RULES },
+    words: /지도|약도|안개|노선|\bmap\b/i, rules: SCHEMA_MAP_RULES },
   { id: 'party', name: '편성표', keys: ['party'], where: '[편성표] 탭',
     what: '인물을 자리에 앉히는 편성·포인트로 올리는 스킬 탭·대장 화면',
     on: (s) => fmObj(s.party), words: /편성|파티|스킬\s?트리|\bparty\b/i, rules: SCHEMA_PARTY_RULES },
@@ -10821,6 +10822,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         hasTabs ? pair('편성표 선택 방식', bindSelect(P.nav ?? 'tabs',
           [['tabs', '이름 버튼으로 전환'], ['select', '목록에서 검색해 선택'], ['apps', '태블릿 — 홈 화면에서 앱으로']],
           (x) => { if (x === 'tabs') delete P.nav; else P.nav = x; rerender(); })) : null,
+        P.nav === 'apps' ? bindCheck(P.led === true, (x) => { if (x) P.led = true; else delete P.led; rerender(); }, '태블릿 제목과 오른쪽 위 글자를 전광판(도트) 글자로') : null,   // 💡 (v1.34.0)
         // 넓은 패널 (v1.7.6) — 지도·도감처럼 가로가 넓은 대장 템플릿용 (440 → 640px)
         bindCheck(P.wide === true, (x) => { if (x) P.wide = true; else delete P.wide; rerender(); }, '넓은 패널 (640px) — 지도·도감 템플릿용'),
       ),
@@ -12384,6 +12386,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '안개 — 가 본 만큼 채워지는 지도'),
             h('span', {}, '못 가 본 구역은 가리고, 모르는 장소는 안 그려요. 장소마다 "처음부터 보임 / 가 봐야 보임 / 조건식"을 고를 수 있어요.')),
           bindCheck(mapFog, (x) => { if (x) M.fog = true; else delete M.fog; rerender(); }, '사용')),
+        h('div', { class: 'sce-board-toggle' },
+          h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '고른 장소의 배경 그림 깔기'),
+            h('span', {}, '장소를 누르면 그곳의 배경 그림이 지도 뒤에 깔려요. VN 무대의 배경 이름 표를 그대로 써요 — VN 무대를 켠 봇에서만 보여요. 미리보기에는 안 깔려요.')),
+          tag(bindCheck(M.placeBg === true, (x) => { if (x) M.placeBg = true; else delete M.placeBg; rerender(); }, '사용'), 'place-bg')),
         h('div', { class: 'sce-board-toggle', style: M.listVar ? '' : 'opacity:.55' },
           h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '플레이어가 장소를 적어 넣기'),
             h('span', {}, '패널에 [＋ 장소 적기]가 생겨요. 찾아낸 곳 목록에 "이름 (구역)"으로 적히고, 플레이어가 고치고 지울 수 있어요. 그 목록이 보조 AI 전용(예: 아는 채집지)이면 켜지 마세요. 찾아낸 곳 목록이 있어야 해요.')),
@@ -12447,7 +12453,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     // 배경 그림 (v1.26.0) — 편집기는 리수를 모른다. 어댑터가 넘긴 훅(opts.assetUrl: 에셋 이름 → 주소)으로 읽어 미리보기에 깐다 — 그림을 보며 찍게.
     // 훅이 없거나 못 읽으면 지금처럼 종이 바탕. 같은 그림은 한 번만 청한다
     const bgName = view && view.bg && typeof opts.assetUrl === 'function' ? view.bg : null;
-    art.innerHTML = mapMod.renderMapHtml(view, { sel: mapSel }, { pick: !!mapPick, bgUrl: bgName ? (mapBgCache.get(bgName) || null) : null });
+    art.innerHTML = mapMod.renderMapHtml(view, { sel: mapSel }, { wide: true, pick: !!mapPick, bgUrl: bgName ? (mapBgCache.get(bgName) || null) : null });
     if (bgName && !mapBgCache.has(bgName)) {
       mapBgCache.set(bgName, null);
       let asked = null;
@@ -12556,13 +12562,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           mapPick = { kind: 'zone', i: list.length - 1 }; rerender();
         } }, '＋ 구역 (두 번 찍기)')))));
 
+    // 노선이 적어 둔 이름도 같이 바꾼다 (v1.34.0) — 이름이 열쇠다
+    const renameStop = (old, now) => { for (const r of (Array.isArray(S.routes) ? S.routes : [])) if (r && Array.isArray(r.path)) r.path = r.path.map((x) => (x === old ? now : x)); };
+
     // 장소
     const placeRows = h('div', { class: 'sce-map-rows' });
     (S.places || []).forEach((pl, i) => {
       if (!pl || typeof pl !== 'object') return;
       placeRows.appendChild(h('div', { class: `sce-map-row${mapSel === `p${i}` ? ' is-sel' : ''}` },
         h('div', { class: 'sce-map-row-main' },
-          bindInput(pl.name, (x) => { const t = x.trim(); if (t) pl.name = t; rerender(); }, { cls: 'sce-w-m', ph: '장소 이름' }),
+          bindInput(pl.name, (x) => { const t = x.trim(); if (t) { renameStop(pl.name, t); pl.name = t; } rerender(); }, { cls: 'sce-w-m', ph: '장소 이름' }),
           bindInput(pl.sub, (x) => { pl.sub = x.trim() || undefined; rerender(); }, { cls: 'sce-w-s', ph: '부제 (御所)' }),
           cats.length ? catSelect(pl.cat, (x) => { if (x) pl.cat = x; else delete pl.cat; }) : null,
           h('span', { class: 'sce-map-xy' }, `(${pl.x ?? '?'}, ${pl.y ?? '?'})`),
@@ -12586,7 +12595,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     (S.exits || []).forEach((e, i) => {
       if (!e || typeof e !== 'object') return;
       exitRows.appendChild(h('div', { class: 'sce-map-row' }, h('div', { class: 'sce-map-row-main' },
-        bindInput(e.label, (x) => { const t = x.trim(); if (t) e.label = t; rerender(); }, { cls: 'sce-w-m', ph: '이정표 (예: 에도)' }),
+        bindInput(e.label, (x) => { const t = x.trim(); if (t) { renameStop(e.label, t); e.label = t; } rerender(); }, { cls: 'sce-w-m', ph: '이정표 (예: 에도)' }),
         bindSelect(e.dir ?? 'n', DIR_OPTS, (x) => { e.dir = x; rerender(); }),
         numInput(e.at, (x) => { if (x == null) delete e.at; else e.at = x; }, '자리(자동)'),
         doorSelect(e),
@@ -12599,7 +12608,26 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           const list = arrOf('exits'); list.push({ label: `이정표 ${list.length + 1}`, dir: 'e' }); rerender();
         } }, '＋ 이정표')))));
 
-    wrap.appendChild(section('08', '화면 꾸미기', '필요할 때만 지도 모양을 CSS로 바꿔요.',
+    // 🚉 노선 (v1.34.0) — 하나라도 있으면 이 장은 노선도로 그려진다
+    const routeRows = h('div', { class: 'sce-map-rows' });
+    (S.routes || []).forEach((r, i) => {
+      if (!r || typeof r !== 'object') return;
+      routeRows.appendChild(h('div', { class: 'sce-map-row' },
+        h('div', { class: 'sce-map-row-main' },
+          bindInput(r.label, (x) => { r.label = x.trim() || undefined; rerender(); }, { cls: 'sce-w-m', ph: '줄 이름 (선택)' }),
+          bindInput(r.color || mapMod.route.LINE_COLORS[i % mapMod.route.LINE_COLORS.length], (x) => { r.color = x; rerender(); }, { type: 'color', cls: '' }),
+          delBtn('routes', i)),
+        tag(bindInput((Array.isArray(r.path) ? r.path : []).join(' → '), (x) => { r.path = x.split(/→|->|,/).map((t) => t.trim()).filter(Boolean); rerender(); },
+          { cls: 'sce-w-full', ph: '지나는 차례대로: 숙소 → 부엌 → 관리 사무실' }), 'route-path')));
+    });
+    wrap.appendChild(section('08', '노선', '장소를 길로 이으면 이 장이 노선도로 바뀌어요. 아직 안 보이는 장소는 꺼진 점으로 남아요. 구역 칸은 안 그려지고, 오른쪽 위(가로 73% 오른쪽 · 세로 40% 위)는 고른 곳의 설명이 뜨는 자리라 비워 두면 좋아요.',
+      h('div', { class: 'sce-board-stack sce-board-workgroup' }, routeRows,
+        h('div', {}, h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: () => {
+          const list = arrOf('routes'); if (list.length >= mapMod.route.CAP_ROUTES) return;
+          list.push({ label: `노선 ${list.length + 1}`, color: mapMod.route.LINE_COLORS[list.length % mapMod.route.LINE_COLORS.length], path: (S.places || []).slice(0, 2).map((p) => p?.name).filter(Boolean) }); rerender();
+        } }, '＋ 노선')))));
+
+    wrap.appendChild(section('09', '화면 꾸미기', '필요할 때만 지도 모양을 CSS로 바꿔요.',
       h('details', { class: 'sce-board-advanced' },
         h('summary', {}, '고급 CSS 열기'),
         h('div', { class: 'sce-board-advanced-body' },

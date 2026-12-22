@@ -192,7 +192,7 @@ async function sweep(pg, k, tag) {
     })());
     jobs.push((async () => {   // 어댑터 — 리수바드처럼 생긴 화면에서 진짜로 누른다 (fixed를 가두는 조상 · 거꾸로 쌓는 채팅 · 입력창 · 조작줄)
       const cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
-      const code = cut('// ── VN 표시 ──', '// ── VN 표시 끝 ──') + cut('// ── VN 전체화면 ──', '// ── VN 전체화면 끝 ──') + cut('let hitScanBusy = false;', '// 제안 칩 클릭 (v0.43)');
+      const code = cut('// ── VN 표시 ──', '// ── VN 표시 끝 ──') + cut('// ── VN 전체화면 ──', '// ── VN 전체화면 끝 ──') + cut('const HIT_SCAN_MS = ', '// 제안 칩 클릭 (v0.43)');
       const old = make(LONG, 1), last = make(LONG, 3).replace('<div>항목 80</div>', '<div class="sim-hit sim-hitact-sleep">잔다</div>');
       const pg = await br.newPage({ viewport: { width: 1400, height: 900 } });
       await pg.setContent(`<!doctype html><html><head><style>body{margin:0;background:#222;color:#ddd;font:16px/1.6 sans-serif}

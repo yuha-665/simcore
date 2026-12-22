@@ -249,6 +249,7 @@ function partyView(schema, state, opts = {}) {
   return {
     label: p.label ?? '편성표', icon: p.icon ?? '⚔️', note: p.note ?? null,
     empty, unique, tabs: viewTabs,
+    ...(apps && p.led === true ? { led: true } : {}),
     ...(apps ? { home: {
       bar: (Array.isArray(H.bar) ? H.bar : []).map(say), right: say(H.right),
       todoLabel: Array.isArray(H.todo) ? H.todoLabel ?? '오늘 할 일' : null, todoDone: H.todoDone ?? '급한 일은 다 했어요',

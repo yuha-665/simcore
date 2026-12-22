@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.35.0
-//@display-name SimCore (시뮬 엔진) v1.35.0 💬 한 묶음씩 읽기
+//@version 1.35.1
+//@display-name SimCore (시뮬 엔진) v1.35.1 💬 한 묶음씩 읽기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,11 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.35.1 ───────────────────────────────────────────────
+// - VN 전체화면 동안 리수 화면 모서리의 심코어 버튼(태블릿 · 상점 …)을 뗀다 (2026-12-22, 바이오로이드 타이쿤 실기 피드백). 아래 단추 칸에 같은 단추가
+//   다 있다. [▭ 최소화]하면 돌아온다. 단추 칸을 끈 봇(buttonsPct: 0)은 그대로 둔다. 다른 플러그인의 버튼은 안 건드린다.
+// - 고침: VN 대사창의 문단 간격이 사라진 것(v1.35.0부터) — 묶음마다 씌운 상자 때문에 리수와 테마의 첫 · 마지막 문단 규칙이 문단마다 걸렸다.
 //
 // ── v1.35.0 ───────────────────────────────────────────────
 // 💬 한 묶음씩 읽기 (2026-12-23, 바이오로이드 타이쿤 실기 피드백). VN 전체화면만 달라진다.
@@ -7225,7 +7230,12 @@
     const run = async () => {
       try {
         const [t, frames] = await Promise.all([vnMeasure(await hitDoc.querySelector('.default-chat-screen'), used), vnFrames(used)]);
-        if (gone() || !t || !frames.length) return;
+        if (gone()) return;
+        // 틀이 섰나 — 서 있는 동안 리수 화면의 심코어 버튼을 뗀다 (v1.35.1). 다시 그리는 찰나에 잠깐 없는 것은 넘긴다
+        me.miss = t && frames.length ? 0 : (me.miss || 0) + 1;
+        const up = !me.miss || (!!me.up && me.miss < 5);
+        if (up !== !!me.up) { me.up = up; syncUtilButtons().catch(() => {}); }
+        if (me.miss) return;
         const top = frames.reduce((a, b) => (b.n > a.n ? b : a));
         const rects = await Promise.all(frames.map((f) => f.el.getBoundingClientRect()));
         const place = () => { me.pin = { left: t.left - me.comp.x, top: t.top - me.comp.y, width: t.width, height: t.height, fit: me.fit }; return top.el.setStyleAttribute(vnMod.vnPinStyle(me.pin)); };
@@ -7319,7 +7329,13 @@
 
   /** VN 단추가 눌렸다 — 클릭 조작(onDocClick)이 부른다 */
   async function vnOnHit(hit) {
-    if (hit.op === 'fs') { await (vnFs ? vnFsOff() : vnFsOn()); return; }
+    if (hit.op === 'fs') {
+      if (!vnFs) { await vnFsOn(); return; }
+      const off = vnFsOff();   // 꺼진 것으로 바로 바뀐다 — 버튼은 걷는 답을 기다리지 않고 돌려준다
+      syncUtilButtons().catch(() => {});
+      await off;
+      return;
+    }
     if (!vnFs) return;   // 나머지 단추는 전체화면에만 있다
     if (hit.op === 'btn') {
       const sp = vnMem().btns.get(vnFs.n)?.[hit.idx];   // 그 틀을 그릴 때의 목록 — 그사이 상점 문이 닫혀도 번호가 안 밀린다
@@ -7614,25 +7630,24 @@
     return specs;
   }
 
+  /** 전체화면이 떠 있고, 그 단추 칸에 같은 단추가 다 있다 (v1.35.1) */
+  function vnHasButtons() { return !!(vnFs?.up && vnMod.vnConfig(schema)?.buttonsPct); }
+
   async function syncUtilButtons() {
-    const specs = utilButtonSpecs();
+    const specs = vnHasButtons() ? [] : utilButtonSpecs();
     const sig = JSON.stringify(specs);
     if (sig === utilBtnSig) return;
     utilBtnSig = sig;
-    const wanted = new Set();
-    for (const sp of specs) {
-      const btnId = UTIL_BTN_PREFIX + sp.key;
-      wanted.add(btnId);
-      await Risuai.registerButton(
-        { name: sp.label, icon: escapeText(sp.icon), iconType: 'html', location: 'action', id: btnId },
+    // 단 것 · 뗄 것을 기다리기 전에 적고 한꺼번에 보낸다 (v1.35.1) — 전체화면을 빠르게 켰다 끄면 두 번이 겹쳐, 늦게 끝난 쪽이 단 것을 잊었다
+    const old = utilBtnIds, wanted = utilBtnIds = new Set(specs.map((sp) => UTIL_BTN_PREFIX + sp.key));
+    await Promise.all([
+      ...specs.map((sp) => Risuai.registerButton(
+        { name: sp.label, icon: escapeText(sp.icon), iconType: 'html', location: 'action', id: UTIL_BTN_PREFIX + sp.key },
         // 프로미스를 돌려줘야 클릭 처리가 클릭 단위로 직렬화된다 (v0.42 교훈)
         () => openGamePanel(sp.kind, sp.tab),
-      );
-    }
-    for (const old of utilBtnIds) {
-      if (!wanted.has(old)) { try { await Risuai.unregisterUIPart(old); } catch {} }
-    }
-    utilBtnIds = wanted;
+      )),
+      ...[...old].filter((id) => !wanted.has(id)).map(async (id) => { try { await Risuai.unregisterUIPart(id); } catch {} }),
+    ]);
   }
 
   async function onActionButton(actionId) {

@@ -40,6 +40,8 @@ const msgrMod = globalThis.__SC.require('messenger'); // v1.2.0 — 메신저 �
 const questMod = globalThis.__SC.require('quest');   // v1.7.9 — 의뢰판 버튼도
 const mapMod = globalThis.__SC.require('map');       // v1.23.0 — 지도 버튼도
 const scheduleMod = globalThis.__SC.require('schedule'); // v1.28.0 — 주간 일정 버튼도
+const vnMod = globalThis.__SC.require('vn');         // v1.35.1 — 전체화면이면 유틸 버튼을 뗀다
+let vnFs = null;
 const engine2 = globalThis.__SC.require('engine'); // shop when 평가용 makeLookup
 if (!engine.makeLookup) engine.makeLookup = engine2.makeLookup;
 let panelBuilt = false;
@@ -108,6 +110,30 @@ const check = (name, cond, extra = '') => { results.push([cond, name, extra]); }
   check('사양 변경 시 재등록', calls > 0 && registered.get('simcore:util:party').name === '함대 편성',
     registered.get('simcore:util:party').name);
   Risuai.registerButton = orig;
+
+  // 5.5 VN 전체화면 (v1.35.1) — 아래 단추 칸에 같은 단추가 다 있으니 그동안 뗀다
+  schema.vn = { on: true, buttonsPct: 10 };
+  vnFs = { up: false }; await syncControls();
+  check('전체화면을 켰어도 틀이 아직 안 섰으면 그대로', registered.size === 1, `size=${registered.size}`);
+  vnFs.up = true; await syncControls();
+  check('★ 전체화면 동안 유틸 버튼이 없다', registered.size === 0, `size=${registered.size}`);
+  vnFs = null; await syncControls();
+  check('★ 최소화하면 돌아온다 (이름 · 누르는 일까지)', registered.get('simcore:util:party')?.name === '함대 편성' && typeof registered.get('simcore:util:party').cb === 'function', [...registered.keys()].join(','));
+  schema.vn = { on: true, buttonsPct: 0 }; vnFs = { up: true }; await syncControls();
+  check('단추 칸을 끈 봇은 전체화면에서도 남는다 (열 길이 그것뿐)', registered.size === 1, `size=${registered.size}`);
+  delete schema.vn; await syncControls();
+  check('VN이 아닌 봇도 그대로', registered.size === 1, `size=${registered.size}`);
+  // 빠르게 켰다 껐다 — 떼는 답이 늦게 와도 달아 둔 것을 잊지 않는다 (잊으면 다음부터 영영 안 떨어진다)
+  schema.vn = { on: true, buttonsPct: 10 };
+  const unreg = Risuai.unregisterUIPart;
+  Risuai.unregisterUIPart = async (id) => { registered.delete(id); await new Promise((r) => setTimeout(r, 30)); };
+  const slow = syncControls(); await new Promise((r) => setTimeout(r, 5));
+  vnFs = null; await syncUtilButtons(); await slow;
+  check('빠르게 껐을 때: 버튼이 있다', registered.size === 1, `size=${registered.size}`);
+  vnFs = { up: true }; await syncUtilButtons();
+  check('★ 그다음 전체화면에서도 떨어진다', registered.size === 0, `size=${registered.size}`);
+  Risuai.unregisterUIPart = unreg;
+  vnFs = null; delete schema.vn; await syncControls();
 
   // 6. 편성표를 떼면 버튼도 사라진다
   delete schema.party;

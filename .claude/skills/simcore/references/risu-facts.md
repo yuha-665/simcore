@@ -192,6 +192,10 @@ overflow:hidden 앱 컨테이너까지 스크롤되어 **화면 전체가 밀리
 - **SimCore v1.21.3**: 블록 태그로 시작하는 템플릿은 상태창을 `<div>`로 시작하고 `<style>`을 뒤로 내보내 통째로 HTML 블록이 되게, 태그 안 빈 줄은 `<!---->`로 메우고
   블록 태그 줄은 들여쓰기를 뗀다(`validate.chatSafeTemplate`). 맨 바깥 빈 줄·글자 줄·글자로 시작하는 템플릿·그룹 모드는 예전 그대로 — 글자 줄은 그 `<br>`을 믿는다.
 
+- **문단을 상자로 감싸면 문단 간격이 준다** (v1.35.0 실사고) — 리수 기본 `.chattext p:first-child{margin-top:.3rem}`에 테마의 `p:last-child{margin-bottom:0}`(커스텀 테마에 흔하다)이
+  겹치면, 상자 하나에 문단 하나일 때 모든 문단이 첫 · 마지막 자식이라 간격이 사라진다. VN은 상자 앞뒤에 안 보이는 `<div class="sim-vn-gap">`을 끼워 피한다.
+  간격은 리수 CSS와 실제 테마를 입혀 재야 보인다 — 민무늬 시험 화면에서는 멀쩡했다.
+
 **② 엄격한 CSS** — `decodeStyleContent`가 `risuChatParser`(CBS) → `@adobe/css-tools` parse → 선택자마다 클래스에 `x-risu-`(postcss-selector-parser) + 앞에 `.chattext `.
 - **해석 오류가 하나라도 나면 그 `<style>` 블록을 통째로 버린다**(설정 `returnCSSError`면 "CSS ERROR" 글자). 브라우저는 그 규칙 하나만 버려서 미리보기는 멀쩡하다.
   통째로 죽는 것(4.4.4 실측): 선택자·값의 `{자리표시자}`(`#t1-{uid}`·`width:{hp}%`) · 중첩 CSS(`.a{ .b{} }`·`&:hover`) · 따옴표 안의 `{` · 닫는 `}` 빠짐.

@@ -112,6 +112,14 @@ async function sweep(pg, k, tag) {
       ck('화면 높이 min(76vh,860px), 상태창은 화면 밑', Math.round(vis.h) === 684 && vis.below, JSON.stringify(vis));
       await pg.close();
     })());
+    // 문단 간격 (v1.35.1) — 리수의 p:first-child, 테마의 p:last-child가 문단마다 걸려 간격이 사라졌다. 묶음 상자가 없을 때와 같아야 한다
+    for (const [tag, fsOpt, want] of [['메시지 안', null, 20], ['전체화면 스크롤', { pin: { left: 0, top: 0, width: 1200, height: 800 }, hidden: false, center: false }, 20]]) jobs.push((async () => {
+      const pg = await open([make('첫 문단.\n\n둘째 문단.\n\n<img="azki.smile">\n\n"대사."\n\n셋째 문단.\n\n넷째 문단.', 1, fsOpt ? { fs: fsOpt } : {})]);
+      await pg.addStyleTag({ content: '.chattext p{margin:20px 0 13px}.chattext p:first-child{margin-top:5px}.chattext p:last-child{margin-bottom:0}' });
+      const g = await pg.evaluate(() => { const r = [...document.querySelectorAll('.sim-vn-box p')].map((p) => p.getBoundingClientRect()); return r.slice(1).map((b, i) => Math.round(b.top - r[i].bottom)); });
+      ck(`문단 간격 ${tag}: 테마가 첫 · 마지막 문단을 줄여도 그대로`, g.length === 4 && g.every((x) => x === want), JSON.stringify(g));
+      await pg.close();
+    })());
     jobs.push((async () => {   // 맨 위 예외 — 둘째 컷이 처음부터 판정 구간에 있다
       const pg = await open([make(`<img="azki.smile">\n\n짧은 글.\n\n<img="azki.sad">\n\n${P}\n\n${P}\n\n${P}`, 1)], { width: 1280, height: 1100 });
       const v = [];
@@ -208,7 +216,7 @@ async function sweep(pg, k, tag) {
           querySelectorAll: async (q) => { const xs = [...e.querySelectorAll(q)]; return { length: async () => xs.length, at: async (i) => wrap(xs[i]) }; } };
         window.acts = []; const kv = {};
         const env = { vnMod: SC.require('vn'), decodeHitClass: SC.require('render').decodeHitClass, schema: { vn: { on: true } }, session: {}, hitDoc: wrap(document.documentElement), hitState: 'on', panelVisible: false, hitLastClick: null, histStates: new Map(), currentChaId: 'c',
-          safeCall: async (o, m, p) => (typeof o[m] === 'function' ? o[m]() : o[p]), onActionButton: async (id) => { acts.push(id); }, openGamePanel: async (k) => { acts.push('panel:' + k); }, Risuai: { pluginStorage: { getItem: async (k) => kv[k] ?? null, setItem: async (k, v) => { kv[k] = v; } } } };
+          safeCall: async (o, m, p) => (typeof o[m] === 'function' ? o[m]() : o[p]), onActionButton: async (id) => { acts.push(id); }, openGamePanel: async (k) => { acts.push('panel:' + k); }, syncUtilButtons: async () => {}, Risuai: { pluginStorage: { getItem: async (k) => kv[k] ?? null, setItem: async (k, v) => { kv[k] = v; } } } };
         window.api = new Function('env', `with (env) { let vnFs = null, vnCache = null; ${body}\nvnMem().btns.set(3, [{ kind: 'map', tab: null }]); return { onDocClick, vnFsOff, vnStateText, fs: () => vnFs }; }`)(env);
         document.addEventListener('click', (ev) => { window.busy = api.onDocClick(ev); }, true);
       }, code);

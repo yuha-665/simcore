@@ -421,7 +421,7 @@ ck('⑥ VN 표시 구간이 번들에 있다', !!SHOW_SRC, ''); ck('⑦ VN 전�
 function rig(o = {}) {
   const E = SC.require('engine');
   const w = {
-    schema: cloneJ(VNBOT), histStates: new Map(), lastOutIndex: 5, hitState: 'on', hitDoc: null, currentChaId: 'c1', loads: [], opened: [], store: {}, kv: {}, assetReads: 0,
+    schema: cloneJ(VNBOT), histStates: new Map(), lastOutIndex: 5, hitState: 'on', hitDoc: null, currentChaId: 'c1', loads: [], opened: [], store: {}, kv: {}, assetReads: 0, utils: [],
     names: ['azki.smile', 'azki.sad', 'mina.sad', 'bg.quarters.day.clear', 'bg.dock.day.clear'], specs: [{ key: 'map', kind: 'map', tab: null, label: '지도', icon: '🗺️' }, { key: 'shop_a', kind: 'shop', tab: 'a', label: '상점', icon: '🛒' }], ...o,
   };
   w.state = (vars = {}, meta = {}) => { const s = E.initState(w.schema); Object.assign(s.vars, vars); Object.assign(s.meta, meta); return s; };
@@ -431,6 +431,7 @@ function rig(o = {}) {
     schemaForState: () => w.oldSchema || w.schema, histFetch: async () => {}, utilButtonSpecs: () => w.specs,
     getAssetSources: async () => { w.assetReads++; return { sources: w.names.length ? [{ label: '캐릭터', names: w.names }] : [] }; },
     collectAssetNames: null, MARKER_RE: /⟦simcore:(\d+)⟧/g, stripMarkers: (t) => t.replace(/⟦simcore:\d+⟧/g, '').trimEnd(),
+    syncUtilButtons: async () => { w.utils.push(!!w.api.fs()?.up); },
     openGamePanel: async (k, t) => { w.opened.push([k, t]); }, console: { log: (...a) => { w.log = (w.log || '') + a.join(' ') + '\n'; } },
     Risuai: { pluginStorage: { getItem: async (k) => w.kv[k] ?? null, setItem: async (k, v) => { w.kv[k] = v; } } },
     safeCall: async (ob, m, p) => (typeof ob[m] === 'function' ? ob[m]() : ob[p]),
@@ -512,7 +513,7 @@ if (SHOW_SRC && FULL_SRC) {
     const hook = src.slice(src.indexOf("addRisuScriptHandler('display'"));
     const at = (t) => hook.indexOf(t);
     ck('⑥ 훅: renderFor 뒤 · position 분기 앞에서 부른다', at('const renderFor') > 0 && at('await vnRender(content, renderFor)') > at('const renderFor') && at("position === 'top'") > at('await vnRender(content, renderFor)'), '');
-    ck('⑥ syncUtilButtons가 utilButtonSpecs를 부른다', /const specs = utilButtonSpecs\(\);/.test(src), '');
+    ck('⑥ syncUtilButtons가 utilButtonSpecs를 부른다', /const specs = vnHasButtons\(\) \? \[\] : utilButtonSpecs\(\);/.test(src), '');
     ck('⑥ 새 전송이 저장되면 시작 상태 캐시를 버린다', /vnForgetStart\(index\)/.test(src), '');
   }
 
@@ -567,6 +568,20 @@ if (SHOW_SRC && FULL_SRC) {
     ck('⑦ [▭] → 스타일 · 숨김 · 클래스가 하나도 안 남는다', clean(d) && w.api.fs() === null, d.frames.map((f) => f.style + '|' + [...f.cls]).join(' / '));
     const n = d.writes; await new Promise((r) => setTimeout(r, 450));
     ck('⑦ 끈 뒤 순찰이 멈춘다', d.writes === n, '');
+  });
+  later('⑦ 심코어 버튼 떼기', async () => {   // v1.35.1 — 리수 화면에 띄운 우리 버튼은 전체화면 동안 뗀다
+    const w = rig(); const d = screen(w, [3, 5]);
+    await w.api.vnSync(); eq('⑦ 전체화면이 아니면 버튼을 안 건드린다', w.utils, []);
+    await w.api.vnOnHit({ kind: 'vn', op: 'fs' }); eq('⑦ 틀이 서면 버튼을 맞춘다 (한 번)', w.utils, [true]);
+    await w.api.vnSync(); await w.api.vnSync(); eq('⑦ 순찰마다 부르지 않는다', w.utils, [true]);
+    const kids = d.chat.kids; d.chat.kids = kids.filter((k) => k.n == null);
+    await w.api.vnSync(); eq('⑦ 틀이 잠깐 없는 것(다시 그리는 중)은 넘긴다', w.utils, [true]);
+    for (let i = 0; i < 5; i++) await w.api.vnSync();
+    eq('⑦ 틀이 사라진 채면(글을 지웠다) 버튼을 돌려준다', w.utils, [true, false]);
+    d.chat.kids = kids; await w.api.vnSync(); eq('⑦ 틀이 다시 서면 또 뗀다', w.utils, [true, false, true]);
+    const off = w.api.vnOnHit({ kind: 'vn', op: 'fs' });
+    eq('⑦ [▭] → 걷는 답을 기다리지 않고 바로 돌려준다', w.utils, [true, false, true, false]); await off;
+    eq('⑦ 다 걷은 뒤에도 그대로', [w.utils.length, w.api.fs()], [4, null]);
   });
   later('⑦ 갇힘 보정', async () => {
     const w = rig(); const d = screen(w, [5], { trap: { x: 443, y: 0 } });

@@ -7,7 +7,7 @@
 //   dir · face · scene   그림이 든 폴더(list-assets.js가 읽는다)
 //   start  처음부터 있는 사람. 없으면 배양 후보
 //   job · rest   처음 배정
-//   good · likes · weak  잘하는 일 · 좋아하는 요리 · 약점 — 자리만. 요리(3단계)와 함께 효과를 붙인다
+//   good · likes · weak  잘하는 일(상급 확률 +10%p) · 좋아하는 요리(먹은 날 기분 +2, 이름은 numbers.js의 dishes) · 약점(불량 확률 +10%p)
 module.exports = [
   {
     id: 'a', name: '아즈키', key: 'azki', outfit: 'nude', start: true, job: '우유', rest: '2일',

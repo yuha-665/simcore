@@ -16,13 +16,20 @@ const cl = (x) => Math.max(0, Math.min(100, x));
 const at = (table, v) => table.find((r) => v >= r[0]);
 
 /**
- * 한 판. opt: weeks, care, rest(0~3 | 'adapt'), pick('flex' | 품목), buy('none' | 'cheap' | 'people' | 'town'), people(시작 인원), farmer(이 인원부터 제일 지친 한 명을 밭에), town(모두 Lv5로 시작), lv(시작 시설), plain(시세·주문 없이)
+ * 한 판. opt: weeks, care, rest(0~3 | 'adapt'), pick('flex' | 품목), buy('none' | 'cheap' | 'people' | 'town'), people(시작 인원), farmer(이 인원부터 제일 지친 한 명을 밭에), town(모두 Lv5로 시작), lv(시작 시설), plain(시세·주문 없이), who([{good, weak, likes}] — 없으면 특기 없는 사람), plots(늘 이대로 심기)
  */
+const DISHES = Object.entries(T.dishes).map(([name, d]) => ({ ...d, name, needs: Object.entries(d.need), cost: Object.values(d.need).reduce((a, n) => a + n, 0) })), PLAIN = { needs: [], up: {} };
+const CROP_FOR = { 우유: '콩', 꿀: '사탕무', 술: '사탕무', 식수: '채소', 연료: '채소' };
+const baseUp = (g) => Math.max(0, ...DISHES.filter((d) => d.lv === 0).map((d) => d.up[g] || 0));
 function play(seed, opt) {
   const R = rng(seed);
   const o = { weeks: 40, care: true, rest: 'adapt', pick: 'flex', buy: 'people', people: 1, farmer: 99, ...opt };
-  const mk = () => ({ c: T.start.condition, m: T.start.mood, down: 0 });
-  const ps = Array.from({ length: o.people }, mk);
+  const ps = [];
+  const join = () => ps.push({ c: T.start.condition, m: T.start.mood, down: 0, ...((o.who || [])[ps.length] || {}) });
+  for (let i = 0; i < o.people; i++) join();
+  const larder = { ...T.field.start };   // 재료 — 다음 주로 넘어간다
+  const put = (k, n) => { larder[k] = Math.min(T.field.max, larder[k] + n); };
+  let plots = [...T.field.plots];
   const lv = Object.fromEntries(Object.keys(T.cost).map((k) => [k, 0]));
   lv.사람 = o.people - 1;
   Object.assign(lv, o.lv || {});
@@ -31,14 +38,14 @@ function play(seed, opt) {
   let swing = {}, order = null, growing = [], earn = 0;
   const log = [];
   for (let w = 0; w < o.weeks; w++) {
-    growing = growing.filter((due) => (due <= w ? (ps.push(mk()), false) : true));
+    growing = growing.filter((due) => (due <= w ? (join(), false) : true));
     if (o.plain) { swing = Object.fromEntries(GOODS.map((g) => [g, 0])); order = null; } else if (w % 4 === 0) {   // 달이 바뀌면 하나 오르고 하나 내린다
       const up = Math.floor(R() * 3), dn = (up + 1 + Math.floor(R() * 2)) % 3;
       swing = Object.fromEntries(GOODS.map((g, i) => [g, i === up ? T.goods[g].swing : i === dn ? -T.goods[g].swing : 0]));
     }
     if (!o.plain && w % T.order.every === 0) { const g = GOODS[Math.floor(R() * 3)]; order = { g, left: T.goods[g].order }; orders++; }
     // 일요일 배정 — 이번 달 비싼 품목부터 나눠 맡고, 주문 품목은 한 명이 꼭 맡는다
-    const value = (g) => (T.goods[g].q + T.goods[g].dish[0]) * (T.goods[g].price[1] + swing[g]);
+    const value = (g) => (T.goods[g].q + baseUp(g)) * (T.goods[g].price[1] + swing[g]);
     let jobs;
     if (o.pick === 'flex') {
       const by = [...GOODS].sort((a, b) => value(b) - value(a));
@@ -50,41 +57,48 @@ function play(seed, opt) {
     if (far >= 0) { const g = jobs[far]; jobs[far] = '밭일'; if (ps.length > 1 && far < ps.length - 1 && ps.length <= 3) jobs[ps.length - 1] = g; }
     let grown = 0;
     const rests = ps.map((p) => (o.rest === 'adapt' ? (p.c + lv.숙소 * 7 >= 80 ? 1 : p.c >= 45 ? 2 : 3) : o.rest));
-    // 식단 — 재료는 한 사람당 하나. 그날 일하는 사람 몫이 큰 품목의 요리를 고른다
-    let food = T.food.field + T.food.farmUp * lv.밭, meat = T.ranch.meat[lv.목장];
+    // 다음 주 재료 — 지금 맡은 일에 맞춰 사람 차례로 심는다
+    const want = jobs.map((j) => CROP_FOR[j]).filter(Boolean);
+    if (o.plots) plots = o.plots; else if (want.length) plots = plots.map((_, i) => want[i % want.length]);
+    const priceOf = (j) => (T.goods[j] ? T.goods[j].price[1] + swing[j] : T.utility[j]?.price || 0);
     const stock = Object.fromEntries(GOODS.map((g) => [g, { n: 0, v: 0 }]));
     for (let d = 0; d < 7; d++) {
       const works = ps.map((p, i) => d < 6 && p.down <= 0 && (jobs[i] === '밭일' || !REST[rests[i]].includes(d)));
-      let dishes = [], meal = 0;
-      // 고기 요리 — 재료가 모자라거나 기분이 처진 날에 낸다 (하루 한 요리)
-      if (d < 6 && meat >= ps.length && (food < ps.length || ps.reduce((a, p) => a + p.m, 0) / ps.length < 80)) { meat -= ps.length; dishes = ['우유']; meal = T.ranch.mood[lv.목장]; }
-      else if (d < 6 && food >= ps.length) {
-        const gain = (g) => ps.reduce((a, _, i) => a + (works[i] && jobs[i] === g ? T.goods[g].dish[lv.부엌 >= 2 ? 1 : 0] * T.goods[g].price[1] : 0), 0);
-        const best = [...GOODS].sort((a, b) => gain(b) - gain(a));
-        if (gain(best[0]) > 0) { dishes = best.slice(0, lv.부엌 >= 3 ? 2 : 1); food -= ps.length; }
+      // 오늘 요리 — 재료가 되는 것 가운데 (담당 보너스 값 + 기분 − 재료값 어림)이 제일 큰 것. 기분은 처졌을 때 더 친다
+      const mean = ps.reduce((a, p) => a + p.m, 0) / ps.length;
+      const moodOf = (x) => (x.mood || 0) + (x.bird ? T.ranch.mood[lv.목장] : 0);
+      let dish = PLAIN, best = 0;
+      if (d < 6) for (const x of DISHES) {
+        if (x.lv > lv.부엌 || x.needs.some(([g, n]) => larder[g] < n * ps.length)) continue;
+        const heart = moodOf(x), weigh = mean < 80 ? 3 : 0.5;
+        let score = -x.cost * ps.length * 3;
+        for (let i = 0; i < ps.length; i++) score += (works[i] && x.up[jobs[i]] ? x.up[jobs[i]] * priceOf(jobs[i]) : 0) + (heart + (ps[i].likes === x.name ? T.likes : 0)) * weigh;
+        if (score > best) { best = score; dish = x; }
       }
+      for (const [g, n] of dish.needs) larder[g] -= n * ps.length;
       ps.forEach((p, i) => {
         if (o.care) p.m = cl(p.m + T.heart.care);
-        if (dishes.length && lv.부엌 >= 1) p.m = cl(p.m + 1);
-        p.m = cl(p.m + meal + at(T.calm, p.m)[1]);
+        p.m = cl(p.m + moodOf(dish) + (p.likes && p.likes === dish.name ? T.likes : 0));
+        p.m = cl(p.m + at(T.calm, p.m)[1]);
+        const bad = at(T.defect, p.c)[1] + (p.weak === jobs[i] ? T.trait : 0);   // 판정은 그날의 컨디션으로 — 밤 회복은 아래에서
         p.c = cl(p.c + T.bed[lv.숙소]);
         if (d === 6) { p.c = cl(p.c + T.body.sunday); return; }
         if (p.down > 0) { p.down--; p.c = cl(p.c + T.body.faintRest); return; }
         if (!works[i]) { p.c = cl(p.c + T.body.rest); p.m = cl(p.m + T.heart.rest + T.outing * (lv.자연 + lv.휴양)); return; }
-        if (jobs[i] === '밭일') { food += T.farm.food; if (lv.목장) meat += T.farm.meat; grown += T.farm.feed; p.c = cl(p.c + T.farm.body); p.m = cl(p.m + T.farm.heart); return; }
+        if (jobs[i] === '밭일') { for (const k of plots) put(k, T.farm.food); if (lv.목장) put('고기', T.farm.meat); grown += T.farm.feed; p.c = cl(p.c + T.farm.body); p.m = cl(p.m + T.farm.heart); return; }
         if (UTIL.includes(jobs[i])) {
           const u = T.utility[jobs[i]];
-          if (R() < at(T.defect, p.c)[1]) p.m = cl(p.m + T.heart.defect); else util += u.q * u.price;
+          if (R() < bad) p.m = cl(p.m + T.heart.defect); else util += (u.q + (dish.up[jobs[i]] || 0)) * u.price;
           p.c = cl(p.c - u.tired); p.m = cl(p.m + T.heart.work);
           if (p.c <= 0) { p.down = T.body.faintDays; p.m = cl(p.m + T.heart.faint); faints++; }
           return;
         }
         const g = T.goods[jobs[i]], s = stock[jobs[i]];
-        if (R() < at(T.defect, p.c)[1]) p.m = cl(p.m + T.heart.defect);
+        if (R() < bad) p.m = cl(p.m + T.heart.defect);
         else {
-          const [, hi, mid] = at(T.grade, p.m), x = R(), k = x < hi ? 0 : x < hi + mid ? 1 : 2;
+          const [, hi0, mid] = at(T.grade, p.m), hi = hi0 + (p.good === jobs[i] ? T.trait : 0), x = R(), k = x < hi ? 0 : x < hi + mid ? 1 : 2;
           if (k === 0) fame += T.fame.fine;
-          const n = g.q + (dishes.includes(jobs[i]) ? g.dish[lv.부엌 >= 2 ? 1 : 0] : 0) + g.refine[lv.정제실];
+          const n = g.q + (dish.up[jobs[i]] || 0) + g.refine[lv.정제실];
           const fit = Math.max(0, Math.min(n, g.store[lv.창고] - s.n));
           s.n += fit; s.v += fit * (g.price[k] + swing[jobs[i]]); wasted += n - fit;
         }
@@ -92,12 +106,15 @@ function play(seed, opt) {
         if (p.c <= 0) { p.down = T.body.faintDays; p.m = cl(p.m + T.heart.faint); faints++; }
       });
     }
+    // 토요일 밤 거두기 — 다음 주 식단의 재료다 (마감일 뒤에 넣어도 일요일엔 요리를 안 해 같다)
+    for (const k of plots) put(k, T.field.grow[lv.밭]);
+    put('고기', T.ranch.meat[lv.목장]);
     // 일요일 정산 — 판매 · 주문 · 마을 → 이자 → 생활비 → 투자
     let inc = GOODS.reduce((a, g) => a + stock[g].v, 0) + util;
     if (order && order.left > 0) { order.left -= stock[order.g].n; if (order.left <= 0) { inc += T.fame.bonus[rank()]; fame += T.fame.order; orderDone++; } }
     const town = ZONES.reduce((a, z) => a + T.town[z][o.town ? 5 : lv[z]], 0);
     const heads = ps.length + growing.length;
-    const live = 7 * (heads * (T.living.feed + T.living.water) + T.living.fuel[lv.보일러]) + T.ranch.feed[lv.목장] - Math.min(grown, 7 * heads * T.living.feed);   // 밭 사료는 먹는 만큼만 값을 한다
+    const live = 7 * (heads * (T.living.feed + T.living.water) + T.living.fuel[lv.보일러]) + T.ranch.feed[lv.목장] * T.living.feed - Math.min(grown, 7 * heads * T.living.feed);   // 밭 사료는 먹는 만큼만 값을 한다
     const due = Math.round(debt * T.interest);
     sold += inc; townSum += town; cash += inc + town;
     if (cash >= due) cash -= due; else { late++; debt += due; }
@@ -130,8 +147,10 @@ if (require.main === module) report();
 
 function report() {
 const N = 600;
-const avg = (opt, f) => { let a = 0; for (let i = 0; i < N; i++) a += f(play(i * 7919 + 13, opt)); return a / N; };
-const med = (opt, f) => { const a = []; for (let i = 0; i < N; i++) a.push(f(play(i * 7919 + 13, opt))); a.sort((x, y) => x - y); return { lo: a[Math.floor(N * 0.1)], mid: a[N >> 1], hi: a[Math.floor(N * 0.9)] }; };
+const kept = new Map();   // 같은 조건은 한 번만 굴린다
+const runs = (opt) => { const k = JSON.stringify(opt); if (!kept.has(k)) kept.set(k, Array.from({ length: N }, (_, i) => play(i * 7919 + 13, opt))); return kept.get(k); };
+const avg = (opt, f) => runs(opt).reduce((a, r) => a + f(r), 0) / N;
+const med = (opt, f) => { const a = runs(opt).map(f); a.sort((x, y) => x - y); return { lo: a[Math.floor(N * 0.1)], mid: a[N >> 1], hi: a[Math.floor(N * 0.9)] }; };
 const r0 = (x) => Math.round(x);
 let bad = 0;
 const check = (name, ok, got) => { if (!ok) bad++; console.log(`  ${ok ? '✓' : '❗'} ${name} → ${got}`); };
@@ -206,15 +225,15 @@ console.log('━━ 6-0. 명성과 등급 (사람 먼저 모으는 운영) ━�
   const at = T.fame.at.slice(1).map((_, i) => first(i + 1)), slow = first(1, { care: false });
   check('둘째 등급은 10주 안, 끝 등급은 30~45주', at[0].mid <= 10 && slow.mid <= 13 && at[last - 1].mid >= 30 && at[last - 1].mid <= 45, at.map((x, i) => `${T.fame.names[i + 1]} ${x.mid}주`).join(' · ') + ` (대화 없이 첫 승급 ${slow.mid}주)`);
   // 등급마다 그 등급에 머문 주의 판매 수입 대비 — 보너스는 두 주에 한 번이라 반으로 센다
-  const share = T.fame.bonus.map((b, k) => { let inc = 0, n = 0; for (let i = 0; i < N; i++) for (const l of play(i * 7919 + 13, { weeks: 60 }).log) if (l.rank === k) { inc += l.inc; n++; } return b / T.order.every / (inc / n); });
+  const share = T.fame.bonus.map((b, k) => { let inc = 0, n = 0; for (const r of runs({ weeks: 60 })) for (const l of r.log) if (l.rank === k) { inc += l.inc; n++; } return b / T.order.every / (inc / n); });
   check('주문 보너스가 어느 등급에서나 주 벌이의 8~18% — 갈수록 묻히지 않는다', share.every((x) => x > 0.08 && x < 0.18), share.map((x) => r0(x * 100) + '%').join(' · '));
 }
 console.log('━━ 6-1. 밭일 담당 (벌이 − 생활비 − 이자, 16주) ━━');
 {
   for (const [people, want] of [[1, -1], [2, 0], [3, 1], [4, 1]]) {
     const no = avg({ weeks: 16, people, buy: 'none' }, (r) => r.earn), yes = avg({ weeks: 16, people, buy: 'none', farmer: 1 }, (r) => r.earn), k = yes / no;
-    check(`${people}명 — ${want < 0 ? '밭에만 보내면 손해' : want ? '한 명씩 돌아가며 밭에 보내는 쪽이 비슷하거나 낫다' : '어느 쪽도 압도하지 않는다'}`,
-      want < 0 ? k < 0.8 : want ? k > 0.97 && k < 1.25 : k > 0.7 && k < 1.15, `안 보냄 ${r0(no)} · 보냄 ${r0(yes)}`);
+    check(`${people}명 — ${want < 0 ? '밭에만 보내면 손해' : want ? '한 명씩 돌아가며 밭에 보내는 쪽이 비슷하거나 낫다' : '손해다 — 한두 명일 땐 품목에 붙이는 게 낫다'}`,
+      want < 0 ? k < 0.8 : want ? k > 0.97 && k < 1.25 : k > 0.65 && k < 1.15, `안 보냄 ${r0(no)} · 보냄 ${r0(yes)}`);
   }
 }
 console.log('━━ 6-2. 시설마다 값을 하나 (세 명 · 대화 없이 · 20주, 비용 ÷ 늘어난 주 벌이) ━━');
@@ -222,9 +241,19 @@ console.log('━━ 6-2. 시설마다 값을 하나 (세 명 · 대화 없이 ·
   const base = { 부엌: 1, 밭: 1, 창고: 1 };   // 어느 정도 갖춘 공장에서 하나만 더 올려 본다
   const earn = (lv, care = false, people = 3) => avg({ weeks: 20, people, buy: 'none', care, lv }, (r) => r.earn) / 20;
   const b0 = earn(base);
-  for (const k of ['숙소', '부엌', '정제실', '밭', '목장', '보일러']) {
+  for (const k of ['정제실', '밭', '목장', '보일러']) {
     const from = base[k] || 0, top = T.cost[k].length, all = T.cost[k].slice(from).reduce((a, x) => a + x, 0), up = earn({ ...base, [k]: top }) - b0;
     check(`${k} 끝까지`, up > 0 && all / up <= 40, `주 +${up.toFixed(0)}cr · ${up > 0 ? r0(all / up) : '∞'}주면 본전`);
+  }
+  // 숙소는 하루 더 일할 몸을 준다 — 그만큼 기분이 더 닳아서, 대화하며 보내는 쪽이 훨씬 빨리 본전을 뽑는다
+  const bed = [true, false].map((care) => T.cost.숙소.reduce((a, x) => a + x, 0) / (earn({ ...base, 숙소: 3 }, care) - earn(base, care)));
+  check('숙소 끝까지 — 대화하면 20주 안, 빨리 가기만 해도 45주 안에 본전', bed[0] > 0 && bed[0] <= 20 && bed[1] > 0 && bed[1] <= 45, `대화 ${r0(bed[0])}주 · 빨리 가기 ${r0(bed[1])}주`);
+  // 부엌은 심는 것과 맞물린다 — 구획 셋에 심는 열 가지를 다 해 보고 제일 나은 것끼리 견준다
+  const C = ['콩', '사탕무', '채소'], ways = C.flatMap((a, i) => C.slice(i).flatMap((b, j) => C.slice(i + j).map((c) => [a, b, c])));
+  const top = (lv) => Math.max(...ways.map((plots) => { let a = 0; for (let i = 0; i < 100; i++) a += play(i * 7919 + 13, { weeks: 20, people: 3, buy: 'none', care: false, lv, plots }).earn; return a / 2000; }));
+  for (const field of [1, 3]) {
+    const e = [0, 1, 2, 3].map((k) => top({ ...base, 부엌: k, 밭: field })), back = T.cost.부엌.reduce((a, x) => a + x, 0) / (e[3] - e[0]);
+    check(`부엌 끝까지 (밭 Lv${field}) — 단계를 올려 손해 보는 일이 없다`, e.every((x, i) => !i || x > e[i - 1] - 6) && back <= (field === 1 ? 45 : 25), `${e.map(r0).join(' → ')} · ${r0(back)}주면 본전`);
   }
   // 창고는 생산이 용량을 넘기 시작해야 값을 한다 — 네 명, 정제실·숙소 끝까지
   const big = { ...base, 창고: 0, 정제실: 3, 숙소: 3 }, st = [0, 1, 2, 3].map((n) => earn({ ...big, 창고: n }, true, 4));

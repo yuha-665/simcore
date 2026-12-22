@@ -5315,6 +5315,42 @@
         "비": "rain",
         "눈": "snow"
       }
+    },
+    "fx": {
+      "breathe": true,
+      "enter": true,
+      "drift": true,
+      "power": 1,
+      "indoor": [
+        "배양조 구역",
+        "생산실",
+        "보일러실",
+        "창고",
+        "관리 사무실",
+        "숙소",
+        "부엌",
+        "닭장",
+        "차고",
+        "마을회관",
+        "의료센터",
+        "교육센터",
+        "복합상가",
+        "연구센터"
+      ],
+      "sky": [
+        {
+          "fx": "rain",
+          "when": "weather == \"비\""
+        },
+        {
+          "fx": "snow",
+          "when": "weather == \"눈\""
+        },
+        {
+          "fx": "heat",
+          "when": "temp_band == \"폭염\" and weather == \"맑음\" and hour >= 9 and hour < 18"
+        }
+      ]
     }
   }
 }

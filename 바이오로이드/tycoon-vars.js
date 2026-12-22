@@ -14,7 +14,7 @@ const assetsMod = SC.require('assets');
 const engine = SC.require('engine');
 const { seededRng } = SC.require('rng');
 const PEOPLE = require('./people');
-const { buildSchema, T, CROPS, LARDER, DISHES, PLAIN, EMPTY, MARKETS, GOODS, JOBS, KEEP_DAYS, LOCATION_BG, WEATHER_BG, ZONES, TRIPS } = require('./schema');
+const { buildSchema, T, CROPS, LARDER, DISHES, PLAIN, EMPTY, MARKETS, GOODS, JOBS, KEEP_DAYS, LOCATION_BG, WEATHER_BG, INDOOR, ZONES, TRIPS } = require('./schema');
 const TOWN = require('./village');
 
 // 오래 걸리는 시험(이름 앞머리) — 하나씩 따로 띄워 나란히 돌린다. PART = 이 프로세스가 맡은 번호
@@ -972,6 +972,13 @@ console.log('━━ 🎬 VN 무대 ━━');
     const Q = quiet();
     const b = turn(Q, fresh(Q, { location: '하역장' }), { ff: true }).state;
     return [a.vars.location === '숙소' && b.vars.location === '숙소' && /^bg\.quarters\./.test(bgOf(a)), J({ 하루마감: bgOf(a), 빨리가기: b.vars.location })];
+  });
+  check('무대 날씨 — 비 · 눈은 바깥 그림에만, 무더위는 맑은 폭염 낮에만', () => {
+    const sky = (vars, h) => { const st = fresh(S, { weather: '맑음', temp: 20, ...vars }); st.vars[SC.require('time').EPOCH_KEY] += (h - 7) * 60; return scene(st).sky; }, bad = [], T0 = 12;
+    const all = S.vars.find((v) => v.id === 'location').enum;
+    for (const location of all) { const out = !INDOOR.includes(location); if (sky({ location, weather: '비' }, T0) !== (out ? 'rain' : '') || sky({ location, weather: '눈' }, T0) !== (out ? 'snow' : '') || sky({ location }, T0) !== '') bad.push(location); }
+    const hot = [['밭', 12, '맑음'], ['밭', 22, '맑음'], ['밭', 12, '흐림'], ['숙소', 12, '맑음']].map(([location, h, weather]) => sky({ location, weather, temp: 36 }, h));
+    return [!bad.length && all.length === 40 && INDOOR.length === 14 && INDOOR.every((x) => all.includes(x)) && J(hot) === J(['heat', '', '', '']), J([bad, all.length, INDOOR.length, hot])];
   });
   check('장소를 옮긴 응답 — 보조에게 move_at을 묻고, 그 자리부터 배경이 바뀐다', () => {
     const text = '<img="azki.nude.smile">\n"일하러 가요, 매니저님."\n\n둘은 배양조 앞에 섰다.\n\n<img="azki.nude.curious">\n"온도가 좀 낮네요."';

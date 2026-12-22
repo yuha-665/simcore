@@ -40,16 +40,19 @@ const CASES = [
       const lk = engine.makeLookup(S, go.state.vars), open = S.assets.packs.filter((p) => (assetsMod.packOpen ? assetsMod.packOpen(p, lk) : !p.when)).map((p) => p.id);
       return { ok: open.some((id) => id.startsWith('azki')) && open.some((id) => id.startsWith('kanata')) && go.look(go.state, 'heads') === 2, say: `사람 ${go.look(go.state, 'heads')} · 열린 팩 ${open.join(' ')}` };
     } }] : []),
+  // 무대의 날씨 — 밭(바깥)에서 시작한다. 숙소로 들어가면 그쳐야 한다
+  ...[['7-비-오는-밭', '비', 17], ['8-눈-내리는-밭', '눈', -2]].map(([file, weather, temp]) => ({ file, day: 14, hour: 12, vars: { ...LIVING, ...NEWS, credits: 900, ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true } : {}), location: '밭', weather, temp },
+    want: (go) => { const vn = SC.require('vn'), sky = vn.stateScene(S, vn.vnConfig(S), go.state, { makeLookup: engine.makeLookup, mapView: SC.require('map').mapView }).sky; return { ok: sky === (weather === '비' ? 'rain' : 'snow') && go.look(go.state, 'hour') === 12, say: `밭 · 12시 · 무대 날씨 ${sky}` }; } })),
 ];
 
 const known = new Set(S.vars.map((v) => v.id));
-function build({ day, vars, choice }) {
+function build({ day, hour = 7, vars, choice }) {
   const st = engine.initState(S);
   st.meta.setupDone = true;
   const lost = Object.keys(vars).filter((k) => !known.has(k));
   if (lost.length) throw new Error(`봇에 없는 변수: ${lost.join(', ')}`);
   Object.assign(st.vars, vars);
-  st.vars[EPOCH_KEY] += day * 1440;
+  st.vars[EPOCH_KEY] += day * 1440 + (hour - 7) * 60;
   if (choice) {
     const ev = S.rules.randomEvents.table.find((e) => e.id === choice);
     st.vars.ev_dow = engine.makeLookup(S, st.vars)('dow');

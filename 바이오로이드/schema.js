@@ -32,6 +32,8 @@ const LOCATION_BG = {
   '하역장': 'dock', '진입로': 'road', '밀브룩': 'millbrook',
 };
 const WEATHER_BG = { 맑음: 'clear', 흐림: 'cloudy', 비: 'rain', 눈: 'snow' };
+// 그림이 실내인 곳 — 무대에 비와 눈이 안 내린다. 이름이 아니라 그림을 보고 정했다(닭장 · 차고는 실내, 정제 설비는 건물 밖). 밀브룩 쪽은 village.js의 in
+const INDOOR = ['배양조 구역', '생산실', '보일러실', '창고', '관리 사무실', '숙소', '부엌', '닭장', '차고', ...TOWN.LIST.filter((p) => p.in).map((p) => p.name)];
 
 const SUN = 'weekday == "일"';
 // ── 날씨 ── 한 주 예보 · 기온이 몸에 닿는 만큼. 표는 numbers.js의 sky
@@ -804,8 +806,13 @@ function buildSchema(people, pics) {
       ],
       weatherVar: 'weather', weather: WEATHER_BG,
     },
+    // 무대의 움직임 (유저 2026-12-23) — 숨쉬기 · 등장 · 배경 흐르기 · 날씨
+    fx: {
+      breathe: true, enter: true, drift: true, power: 1, indoor: INDOOR,
+      sky: [{ fx: 'rain', when: 'weather == "비"' }, { fx: 'snow', when: 'weather == "눈"' }, { fx: 'heat', when: 'temp_band == "폭염" and weather == "맑음" and hour >= 9 and hour < 18' }],
+    },
   };
   return S;
 }
 
-module.exports = { buildSchema, T, CROPS, LARDER, DISHES, PLAIN, EMPTY, MARKETS, GOODS, UTIL, JOBS, REST_DAYS, KEEP_DAYS, LOCATION_BG, WEATHER_BG, ZONES, TRIPS };
+module.exports = { buildSchema, T, CROPS, LARDER, DISHES, PLAIN, EMPTY, MARKETS, GOODS, UTIL, JOBS, REST_DAYS, KEEP_DAYS, LOCATION_BG, WEATHER_BG, INDOOR, ZONES, TRIPS };

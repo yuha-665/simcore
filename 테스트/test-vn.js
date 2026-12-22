@@ -226,6 +226,14 @@ if (vn && vn.extractCuts) {
   eq('② 배경 컷: 인용이 코드 울타리 안이면 울타리가 닫힌 뒤에', mv('```\n📍 부두 창고 | 22:00\n\n맑음\n```\n본문.', '부두 창고 | 22:00').text, `\`\`\`\n📍 부두 창고 | 22:00\n\n맑음\n\`\`\`\n\n${C(1)}\n\n본문.`);
   eq('② 배경 컷: 표 · 상자 뒤에는 제 블록으로', [mv('| 부두 창고 | 밤 |\n\n본문.', '부두 창고').text, mv('<div class="a">\n부두 창고\n</div>\n\n본문.', '부두 창고').text], [`| 부두 창고 | 밤 |\n\n${C(1)}\n\n본문.`, `<div class="a">\n부두 창고\n</div>\n\n${C(1)}\n\n본문.`]);
 
+  // 무대 지시 (v1.38.0) — 글에 적은 ⟦무대: …⟧ 한 줄. 화면에만 듣는다
+  const cue = (t, o = {}) => cut(t, [AZ], o);
+  eq('② 무대 지시: 줄이 사라지고 그 자리에 배경 컷', cue(`하나.\n\n⟦무대: 호수 공원 | 눈 | 22시⟧\n\n둘.`), { text: `하나.\n\n${C(1)}\n\n둘.`, cuts: [{ kind: 'start' }, { kind: 'move', cue: '호수 공원 | 눈 | 22시' }] });
+  eq('② 무대 지시: 바로 뒤의 인물과 한 장면 — 맨 앞이면 그것이 첫 화면이다', cue(`⟦무대: 밭 | 비⟧\n\n${T('azki.nude.smile')} "안녕."\n\n글.`).cuts, [{ kind: 'img', pack: 'azki', who: 'azki', name: 'azki.nude.smile', cue: '밭 | 비' }]);
+  eq('② 무대 지시: 글 뒤에서도 한 장면, 사이에 글이 있으면 따로', [`하나.\n\n⟦무대: 밭⟧\n${T('azki.nude.smile')}\n\n둘.`, `⟦무대: 밭⟧\n\n하나.\n\n${T('azki.nude.smile')}\n\n둘.`, '하나.\n\n⟦무대: 밭⟧'].map((t) => cue(t).cuts.map((c) => [c.kind, c.cue, c.name].filter(Boolean).join(':'))), [['start', 'img:밭:azki.nude.smile'], ['move:밭', 'img:azki.nude.smile'], ['start', 'move:밭']]);
+  eq('② 무대 지시: 줄 가운데 · 울타리 안 · 빈 지시는 컷이 아니다', [cue('가 ⟦무대: 밭⟧ 나').cuts, cue('```\n⟦무대: 밭⟧\n```').cuts, cue('⟦무대: ⟧\n\n글').cuts], [[], [], []]);
+  eq('② 무대 지시: 걷어 내기 (모델에게 보낼 때 · VN이 아닐 때)', [vn.dropCues('하나.\n\n⟦무대: 밭 | 비⟧\n둘 ⟦stage: x⟧ 셋'), vn.dropCues('그냥 ⟦simcore:3⟧')], ['하나.\n\n둘 셋', '그냥 ⟦simcore:3⟧']);
+
   // 본문이 틀을 깨지 않게 — 안 닫힌 것은 닫고 남는 닫기는 뺀다
   const B = vn.balanceHtml || ((x) => x);
   eq('② 안 닫힌 상자 · 표는 닫는다', [B('<div class="p">글'), B('<div><table><tr><td>글')], ['<div class="p">글\n\n</div>', '<div><table><tr><td>글\n\n</table></div>']);
@@ -253,6 +261,7 @@ if (vn && vn.extractCuts) {
   const mvs = (cuts, o) => st(cuts, o).map((l) => l.chars.map((c) => c.mv || '-').join(' '));
   eq('② 움직임: 새 사람은 등장, 표정만 바뀌면 까딱, 그대로면 가만히', mvs([im('a', 'a1'), im('a', 'a2'), im('b', 'b1'), im('b', 'b1'), im('c', 'c1')]), ['-', 'nod', '- in', '- -', 'in -']);
   eq('② 날씨: 이동 앞뒤로 다르게 (밖 → 실내)', st([im('a', 'a1'), { kind: 'move' }], { startSky: 'rain', endSky: '' }).map((l) => l.sky || '-'), ['rain', '-']);
+  eq('② 무대 지시: 제 장면으로 바뀌고, 뒤의 이동은 다시 끝 상태로', st([{ kind: 'move', cue: 'x', scene: { bg: 'L', place: '호수', sky: 'snow' } }, { ...im('a', 'a1'), cue: 'y', scene: { bg: 'M', place: '산' } }, { kind: 'move' }]).map((l) => `${l.bg}/${l.place}/${l.sky || '-'}/${l.chars.map((c) => c.name)}`), ['L/호수/snow/', 'M/산/-/a1', 'E/부두/-/a1']);
   eq('② 날씨: 시작 상태가 없으면 끝 상태 것', st([im('a', 'a1')], { startBg: null, startPlace: null, startSky: '', endSky: 'snow' }).map((l) => l.sky), ['snow']);
 
   // 번호 고르기
@@ -511,6 +520,15 @@ if (SHOW_SRC && FULL_SRC) {
     w.session.current.meta.vnMove = { anchor: '부두에 닿았다' }; w.store['send:6'] = w.state();
     eq('⑥ 아직 정산 전인 새 번호엔 지난 턴의 인용을 안 쓴다', bgsOf(await w.draw(text, 7)), ['bg.quarters.day.clear', 'bg.quarters.day.clear']);
   });
+  later('⑥ 무대 지시', async () => {
+    const schema = cloneJ(VNBOT); schema.vn.fx = { enter: true, sky: [{ fx: 'rain', when: 'weather == "비" and hp > 50' }], indoor: ['숙소'] };
+    const w = rig({ schema }); w.names.push('bg.dock.day.rain', 'bg.dock.night.rain', 'bg.quarters.night.clear'); w.store['send:4'] = w.state(); const before = J(w.session.current);
+    const h = String(await w.draw(T2('smile') + '\n\n하나.\n\n⟦무대: 부두 | 비⟧\n\n둘.\n\n⟦무대: 22:30⟧\n\n셋.\n\n⟦무대: hp=10⟧\n\n넷.\n\n⟦무대: 숙소 | 맑음 | 밤⟧\n\n다섯.', 5));
+    eq('⑥ 무대 지시: 적은 것만 바뀌고 나머지는 앞 지시를 잇는다', bgsOf(h), ['bg.quarters.day.clear', 'bg.dock.day.rain', 'bg.dock.night.rain', 'bg.dock.night.rain', 'bg.quarters.night.clear']);
+    eq('⑥ 무대 지시: 날씨 효과도 그 장면의 값으로', h.split('<div class="sim-vn-scene">').slice(1).map((x) => x.includes('sim-vn-sky-rain"')), [false, true, true, false, false]);
+    ck('⑥ 무대 지시: 상태는 안 바뀌고 글에 남지 않는다', J(w.session.current) === before && !h.includes('⟦'), '');
+  });
+  ck('⑥ 무대 지시: 모델에게 보낼 때 뺀다', /m\.content = vnMod\.dropCues\(m\.content\);[^\n]*\n[^\n]*m\.content = stripMarkers\(m\.content\)/.test(src), '');
   later('⑥ 날씨 효과', async () => {
     const schema = cloneJ(VNBOT); schema.vn.fx = { enter: true, sky: [{ fx: 'rain', when: 'weather == "비"' }], indoor: ['숙소'] };
     const w = rig({ schema }); w.store['send:4'] = w.state({ weather: '비' }); w.session.current = w.state({ loc: '부두', weather: '비' }, { vnMove: { anchor: '부두에 닿았다' } });

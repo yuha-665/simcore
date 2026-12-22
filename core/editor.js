@@ -18042,6 +18042,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       body.appendChild(table('weather', 'weather', Array.isArray(wVar?.enum) ? wVar.enum.map(String) : null, '예: rain'));
     }
 
+    body.appendChild(h('div', { class: 'sce-hint' }, '배경과 날씨를 구경하려면: 마지막 응답을 편집해 ⟦무대: 장소 | 날씨 | 22시⟧ 한 줄을 적어 보세요. 그 자리부터 무대만 바뀌고, 상태는 그대로예요.'));
     // 지금 배경 — 새 채팅의 시작 상태로 지어 본다
     let now = '아직 지을 수 없어요 — 위 칸을 먼저 채워 주세요.';
     try {

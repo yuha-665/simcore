@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.37.0
-//@display-name SimCore (시뮬 엔진) v1.37.0 🎬 움직이는 무대
+//@version 1.38.0
+//@display-name SimCore (시뮬 엔진) v1.38.0 🎬 움직이는 무대
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,10 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.38.0 ───────────────────────────────────────────────
+// - 무대 지시 (2026-12-23) — 응답 글에 `⟦무대: 호수 공원 | 눈 | 22시⟧` 한 줄을 적으면 그 자리부터 VN 무대가 그 장면이 된다(장소 · 날씨 · 시각 · 변수=값, 안 적은 것은 앞 그대로).
+//   화면에만 듣는다: 상태는 안 바뀌고, 모델에게 보낼 때는 빠진다. 진행하지 않고 배경과 날씨를 구경하거나 정해 둔 장면을 보일 때. 모델에게는 안 가르친다.
 //
 // ── v1.37.0 ───────────────────────────────────────────────
 // 🎬 움직이는 무대 (2026-12-23, 바이오로이드 타이쿤). vn.fx를 안 적은 봇은 그림이 바뀌는 방식만 아래처럼 달라진다.
@@ -6331,6 +6335,7 @@
     // 표지가 든 메시지만 손댄다 (v1.22.1) — 전엔 모든 요청의 모든 메시지에 stripMarkers를 돌려 끝 공백까지 잘랐다.
     // 심코어가 없는 봇·남의 플러그인 요청까지 다듬는 것이라 금지 #1(우리 턴이 아닌 요청은 안 만진다)에 어긋났다. 잘린 꼬리도 '⟦'로 시작한다
     for (const m of messages ?? []) {
+      if (m && typeof m.content === 'string') m.content = vnMod.dropCues(m.content);   // 무대 지시는 화면에만 듣는다 (v1.38.0)
       if (m && typeof m.content === 'string' && m.content.includes('⟦')) m.content = stripMarkers(m.content);
     }
     if (trFound) { try { trRemember(messages, trFound); } catch (e) { console.log('[simcore] 번역 마커 기억 실패:', e?.message ?? e); } }
@@ -6924,7 +6929,7 @@
           const back = (ctxTurns - 1) * 2;
           historyText = engine.formatHistory(
             msgs.slice(Math.max(0, lastUserIdx - back), lastUserIdx)
-              .map((m) => ({ role: m.role, text: stripMarkers(String(m.data ?? '')).replace(/<m?img="[^"]*">/g, '') }))); // 마커·이미지 태그는 보조에게 안 샌다 (v1.14.6, 브리지와 같은 규약)
+              .map((m) => ({ role: m.role, text: stripMarkers(vnMod.dropCues(String(m.data ?? ''))).replace(/<m?img="[^"]*">/g, '') }))); // 마커·이미지 태그는 보조에게 안 샌다 (v1.14.6, 브리지와 같은 규약)
         }
         // 프롬프트를 만들 때 본 글과 델타를 받을 때 보는 글이 같아야 한다 (mentions 필터 기준)
         seenText = [content, lastUserText, historyText].filter(Boolean).join('\n');
@@ -7157,6 +7162,7 @@
         cfg, n, assetSet: assets.set, picks: assets.picks,
         packs: [...open, ...packs.filter((p) => !open.includes(p))],   // 닫힌 팩도 뒤에 — 이미 쓴 태그는 조건이 닫힌 뒤에도 그림이다
         startWords: from && from.words, startPlace: from && from.place, endWords: end.words, endPlace: end.place, startSky: from && from.sky, endSky: end.sky,
+        cueScenes: (specs) => { let s = st; return specs.map((x) => vnScene(sch, cfg, s = vnMod.cueState(sch, cfg, s, x))); },   // 무대 지시 (v1.38.0) — 앞 지시에 이어 쌓는다
         moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
@@ -7474,7 +7480,7 @@
     // 잘린 마커 꼬리는 화면에서도 치운다 (v1.9.27 포켓리스 — 답변 끝에 `⟦simcore:`가 덩그러니).
     // 상태창 자체는 유실 복구가 성한 마커를 도로 붙인 다음 렌더부터 선다.
     content = content.replace(MARKER_TAIL_RE, '');
-    if (!hasMarker(content)) return content;
+    if (!hasMarker(content)) return vnMod.dropCues(content);
     // 지난 창은 그 시점 스냅샷을 기다려 그린다 (v1.27.1) — 캐시에 없으면 저장소에서 읽는다. 전엔 지금 값으로 임시로 그렸고 리수가 다시 그릴 때까지 남았다
     {
       const anchor = lastOutIndex >= 0 ? lastOutIndex : (histStates.size ? Math.max(...histStates.keys()) : -1);
@@ -7530,6 +7536,7 @@
     // 🎬 VN 무대 (v1.29.0, 옵트인) — 켠 봇만. null이면 아래 지금까지의 길
     const vnHtml = await vnRender(content, renderFor);
     if (vnHtml != null) return vnHtml;
+    content = vnMod.dropCues(content);   // 무대 지시는 무대가 있을 때만 뜻이 있다
     // 위치 (v1.0.2) — statusUI.position: 'top'이면 상태창을 본문 **앞**에 그린다.
     // 저장되는 마커는 항상 끝 고정 (스트리밍 부분 반환·마커 유실 복구·beforeRequest 제거가
     // 전부 "끝에 있다"를 전제) — 옮기는 건 렌더 시점의 이 분기뿐이다.

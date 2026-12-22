@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.36.1
-//@display-name SimCore (시뮬 엔진) v1.36.1 💡 전광판 태블릿
+//@version 1.37.0
+//@display-name SimCore (시뮬 엔진) v1.37.0 🎬 움직이는 무대
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,14 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.37.0 ───────────────────────────────────────────────
+// 🎬 움직이는 무대 (2026-12-23, 바이오로이드 타이쿤). vn.fx를 안 적은 봇은 그림이 바뀌는 방식만 아래처럼 달라진다.
+// - vn.fx { breathe, enter, drift, power, sky, indoor } — 숨쉬기 · 등장(새 사람은 옆에서, 표정이 바뀌면 살짝) · 배경이 천천히 다가오기 · 날씨(비 · 눈 · 무더위).
+//   날씨는 식(when)으로 고르고 실내로 적은 장소에는 안 내린다. 편집기 [에셋 관리자] 🎬 카드에 칸이 있다. 권한도 플러그인 JS도 안 쓴다.
+// - 그림은 이제 스크롤 자리가 아니라 시간으로 떠오른다: 자리를 지나는 순간 켜져 멈춰 있어도 끝까지 간다(휠이 선 데서 반쯤 겹친 채 남던 것이 없어진다).
+//   덮인 그림은 쉬게 해서 컷이 많은 글의 그래픽 메모리가 절반으로 준다.
+// - 고침: 눌러서 읽을 때 그림이 바뀌는 순간 화면이 잠깐 어두워지던 것(v1.35.0부터) — 앞 그림이 화면 바탕색 밑으로 깔렸다.
 //
 // ── v1.36.1 ───────────────────────────────────────────────
 // - VN 전체화면을 스크롤로 읽을 때, 그림이 바뀌는 자리 앞을 다시 벌린다(v1.35.0에서 뺐던 것). 대사가 연달아 나오면 휠 한 칸에 그림 둘이 지나갔다.
@@ -7148,7 +7156,7 @@
       const r = vnMod.renderVnMessage(stripMarkers(content), {
         cfg, n, assetSet: assets.set, picks: assets.picks,
         packs: [...open, ...packs.filter((p) => !open.includes(p))],   // 닫힌 팩도 뒤에 — 이미 쓴 태그는 조건이 닫힌 뒤에도 그림이다
-        startWords: from && from.words, startPlace: from && from.place, endWords: end.words, endPlace: end.place,
+        startWords: from && from.words, startPlace: from && from.place, endWords: end.words, endPlace: end.place, startSky: from && from.sky, endSky: end.sky,
         moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,

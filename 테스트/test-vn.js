@@ -100,6 +100,23 @@ if (vn) {
   eq('① 검증: 지도 없이 placeVar만 있으면 경고 없음', run(bg({ placeVar: 'loc' }), { mapNames: null }), { E: [], W: [] });
   eq('① 검증: 꺼 둔 vn은 경고하지 않는다', run({ ...GOOD, on: false }, { packCount: 0, hasHour: false, mapNames: null }), { E: [], W: [] });
 
+  // 움직임 (v1.37.0)
+  const FX = { breathe: true, enter: true, drift: false, power: 1.5, sky: [{ fx: 'rain', when: 'weather == "비"' }, { fx: 'snow', when: '1' }], indoor: ['숙소'] };
+  eq('① 움직임: 정상이면 오류 · 경고 0', run({ ...GOOD, fx: FX }), { E: [], W: [] });
+  for (const [n, fx, path] of [
+    ['객체 아님', true, '$.vn.fx'], ['breathe가 글자', { breathe: '1' }, '$.vn.fx.breathe'], ['power 3', { power: 3 }, '$.vn.fx.power'],
+    ['sky가 배열 아님', { sky: {} }, '$.vn.fx.sky'], ['sky 모르는 날씨', { sky: [{ fx: 'fog', when: '1' }] }, '$.vn.fx.sky[0].fx'],
+    ['sky 식 없음', { sky: [{ fx: 'rain' }] }, '$.vn.fx.sky[0].when'], ['sky 모르는 변수', { sky: [{ fx: 'rain', when: 'nope' }] }, '$.vn.fx.sky[0].when'],
+    ['indoor가 글', { indoor: '숙소' }, '$.vn.fx.indoor'],
+  ]) eq(`① 움직임 검증 오류: ${n}`, run({ ...GOOD, fx }), { E: [path], W: [] });
+  eq('① 움직임 검증 경고: 지도에 없는 실내 장소', run({ ...GOOD, fx: { indoor: ['달기지'] } }), { E: [], W: ['$.vn.fx.indoor[0]'] });
+  eq('① 움직임 설정: 켠 것만 · 세기는 범위 밖이면 1 · 없으면 칸도 없다', [vn.vnConfig({ vn: { on: true, fx: { breathe: true, enter: 'x', power: 9 } } }).fx, 'fx' in vn.vnConfig({ vn: { on: true } })],
+    [{ breathe: true, enter: false, drift: false, power: 1, sky: [], indoor: [] }, false]);
+  {
+    const c = vn.vnConfig({ vn: { ...GOOD, fx: FX } }), look = (w) => (id) => (id === 'weather' ? w : undefined);
+    eq('① 날씨 효과: 처음 참인 줄 · 실내면 없음 · 움직임이 없는 봇이면 없음', [vn.skyFx(c, '부두', look('비')), vn.skyFx(c, '부두', look('맑음')), vn.skyFx(c, '숙소', look('비')), vn.skyFx(vn.vnConfig({ vn: GOOD }), '부두', look('비'))], ['rain', 'snow', '', '']);
+  }
+
   // 배경 낱말
   const cfg = vn.vnConfig({ vn: GOOD });
   const words = (placeName, hour, weatherValue, c = cfg) => vn.bgWords(c, { placeName, lookup: (id) => (id === 'hour' ? hour : undefined), weatherValue });
@@ -232,6 +249,12 @@ if (vn && vn.extractCuts) {
   eq('② 무대: 시작 상태가 없으면 전부 끝 배경', st([im('a', 'a1'), { kind: 'move' }], { startBg: null, startPlace: null }).map((l) => `${l.bg}/${l.place}`), ['E/부두', 'E/부두']);
   eq('② 무대: 시작 장소는 아는데 그림만 없으면 무늬 바탕 (끝 배경을 미리 안 보인다)', st([im('a', 'a1'), { kind: 'move' }], { startBg: null }).map((l) => l.bg), [null, 'E']);
 
+  // 움직임 (v1.37.0) — 새로 선 사람은 등장(in), 있던 사람의 표정이 바뀌면 까딱(nod), 그대로면 가만히. 첫 화면은 움직이지 않는다
+  const mvs = (cuts, o) => st(cuts, o).map((l) => l.chars.map((c) => c.mv || '-').join(' '));
+  eq('② 움직임: 새 사람은 등장, 표정만 바뀌면 까딱, 그대로면 가만히', mvs([im('a', 'a1'), im('a', 'a2'), im('b', 'b1'), im('b', 'b1'), im('c', 'c1')]), ['-', 'nod', '- in', '- -', 'in -']);
+  eq('② 날씨: 이동 앞뒤로 다르게 (밖 → 실내)', st([im('a', 'a1'), { kind: 'move' }], { startSky: 'rain', endSky: '' }).map((l) => l.sky || '-'), ['rain', '-']);
+  eq('② 날씨: 시작 상태가 없으면 끝 상태 것', st([im('a', 'a1')], { startBg: null, startPlace: null, startSky: '', endSky: 'snow' }).map((l) => l.sky), ['snow']);
+
   // 번호 고르기
   eq('② vnPick: 씨앗으로 고르고, 앞과 같으면 다음 칸', [vn.vnPick('x', ['x.1', 'x.2', 'x.3'], 4, null), vn.vnPick('x', ['x.1', 'x.2', 'x.3'], 4, 'x.2'), vn.vnPick('x', ['x.1', 'x.2', 'x.3'], 5, 'x.3')], ['x.2', 'x.3', 'x.1']);
   eq('② vnPick: 1장이면 그 장, 무리가 아니면 이름 그대로', [vn.vnPick('x', ['x.1'], 9, 'x.1'), vn.vnPick('x', undefined, 9, null)], ['x.1', 'x']);
@@ -267,13 +290,28 @@ if (vn && vn.renderVnMessage) {
   const other = vn.vnCss(vn.vnConfig({ vn: { on: true, stagePct: 40, layout: 'center' } }), 9);
   ck('③ CSS: timeline-scope 글자는 늘 같다 (대사창 + 표식 60개)', scope(css) === scope(other) && scope(css) === ['--simvng', ...Array.from({ length: 60 }, (_, i) => `--simvn${i}`)].join(','), scope(css).slice(0, 60));
   const layerRules = (s) => s.match(/\.sim-vn-l-\d+\{animation:[^}]*\}/g) || [];
-  eq('③ CSS: 층 규칙은 컷 수 − 1개, 60에서 멈춘다', [layerRules(css).length, layerRules(vn.vnCss(cfg, 1)).length, layerRules(vn.vnCss(cfg, 99)).length], [2, 0, 59]);
-  eq('③ CSS: 층 규칙 글자', layerRules(css)[1],
-    '.sim-vn-l-2{animation:simvn-in linear both,simvn-hold linear both;animation-timeline:--simvn2,--simvng;animation-range:cover 55% cover 70%,0px 40px}');
+  eq('③ CSS: 층 규칙은 컷마다 하나, 60에서 멈춘다. 컷이 하나면 없다', [layerRules(css).length, layerRules(vn.vnCss(cfg, 1)).length, layerRules(vn.vnCss(cfg, 99)).length], [3, 0, 60]);
+  eq('③ CSS: 층 규칙 글자 — 첫 층은 다음 그림이 덮으면 쉬고, 나머지는 켜졌다가 쉰다. 맨 위에서는 첫 그림만', layerRules(css), [
+    '.sim-vn-l-0{animation:simvn-gone linear forwards,simvn-top linear backwards;animation-timeline:--simvn1,--simvng;animation-range:cover 58% cover 58.1%,0px 20px}',
+    '.sim-vn-l-1{animation:simvn-on linear forwards,simvn-gone linear forwards,simvn-head linear backwards;animation-timeline:--simvn1,--simvn2,--simvng;animation-range:cover 58% cover 58.1%,cover 58% cover 58.1%,0px 20px}',
+    '.sim-vn-l-2{animation:simvn-on linear forwards,simvn-gone linear forwards,simvn-head linear backwards;animation-timeline:--simvn2,--simvn3,--simvng;animation-range:cover 58% cover 58.1%,cover 58% cover 58.1%,0px 20px}']);
+  eq('③ CSS: 층 규칙은 번호만으로 정해진다 — 컷 수가 다른 메시지가 서로 안 덮게', layerRules(vn.vnCss(cfg, 60)).slice(0, 3), layerRules(css));
   ck('③ CSS: 컷 수가 달라도 나머지 글자는 같다 (메시지끼리 서로 안 덮는다)', (() => {
     const strip = (s) => s.replace(/\.sim-vn-l-\d+\{animation:[^}]*\}/g, '').replace(/\.sim-vn-s-\d+\{view[^}]*\}/g, '');
     return strip(vn.vnCss(cfg, 1)) === strip(vn.vnCss(cfg, 9)); })(), '');
-  ck('③ CSS: 키프레임 둘', (css.match(/@keyframes simvn-(in|hold)\{/g) || []).length === 2, '');
+  eq('③ CSS: 켜고 끄는 키프레임은 값만 바꾼다 (바뀌는 모양은 시간이 정한다)', css.match(/@keyframes simvn-(?:on|gone|head|top)\{.*?\}\}/g), [
+    '@keyframes simvn-on{from,to{--simvn-on:1;--simvn-see:visible}}', '@keyframes simvn-gone{from,to{--simvn-see:hidden}}',
+    '@keyframes simvn-head{from,to{--simvn-on:0;--simvn-see:hidden}}', '@keyframes simvn-top{from,to{--simvn-see:visible}}']);
+  {
+    const all = vn.vnCss(vn.vnConfig({ vn: { on: true, fx: { breathe: true, enter: true, drift: true, power: 2, sky: [{ fx: 'rain', when: '1' }] } } }), 3);
+    ck('③ 움직임 CSS: 안 적은 봇에는 한 글자도 없다', !/simvn-(breathe|drift|rain|snow|heat)|sim-vn-(in|nod|sky)\b/.test(css), '');
+    ck('③ 움직임 CSS: 괄호 짝 · 한 줄 · {자리} 없음', (() => { const n = nest(all); return n.d === 0 && !n.bad && !all.includes('\n') && !/\{[a-z0-9_]*\}/i.test(all); })(), '');
+    ck('③ 움직임 CSS: 세기가 들어간다 (숨 1.2% · 배경 6% · 등장 8%의 두 배)', /simvn-breathe\{from\{scale:1 1\}to\{scale:1 1\.024\}\}/.test(all) && /simvn-drift\{from\{scale:1\}to\{scale:1\.12\}\}/.test(all) && /\* -16%/.test(all), '');
+    ck('③ 움직임 CSS: 쓰는 날씨만 싣고, 매 프레임 다시 칠하는 background-position은 안 움직인다', all.includes('.sim-vn-sky-rain') && !all.includes('.sim-vn-sky-snow') && !/@keyframes simvn-rain\{[^@]*background/.test(all), '');
+    ck('③ 움직임 CSS: 움직임을 줄인 기기에서는 다 멈춘다', /@media \(prefers-reduced-motion:reduce\)\{[^@]*\.sim-vn-ch[^@]*animation:none/.test(all), '');
+    const one = vn.vnCss(vn.vnConfig({ vn: { on: true, fx: { breathe: true } } }), 3);
+    ck('③ 움직임 CSS: 켠 것만 싣는다', one.includes('simvn-breathe') && !one.includes('simvn-drift') && !/\.sim-vn-in\{/.test(one), '');
+  }
   const no = /@supports not \(animation-timeline: --x\) \{((?:[^{}]*\{[^{}]*\})*)\}/.exec(css)?.[1] || '';
   ck('③ CSS: 못 쓰는 브라우저 — 무대를 감추고 글을 편다', /\.sim-vn-stage\{display:none\}/.test(no) && /\.sim-vn-screen\{[^}]*height:auto/.test(no) && /\.sim-vn-box\{[^}]*overflow:visible/.test(no), no);
   ck('③ CSS: 상태창 칸은 세로로 스크롤, 가로로 안 자른다 (금지 #16)', /\.sim-vn-frame\.sim-vn-full \.sim-status\{[^}]*overflow-y:auto[^}]*max-width:100%|\.sim-vn-frame\.sim-vn-full \.sim-status\{[^}]*max-width:100%[^}]*overflow-y:auto/.test(css), '');
@@ -294,11 +332,17 @@ if (vn && vn.renderVnMessage) {
   eq('③ HTML: 본문 · 닫는 부분 · 상태창 · 단추 칸이 빈 줄로 떨어진 제 블록', [tail[1], tail.slice(-3)[0], tail.slice(-3)[1]], ['<div class="sim-vn-cut"><span class="sim-vn-m sim-vn-s-0"></span></div><div class="sim-vn-inline"><img="azki.smile"></div>', '</div></div>', STATUS]);
   ck('③ HTML: 단추 칸이 틀을 닫는다 (이름은 글자로)', /^<div class="sim-vn-btns">.*sim-hitvn-btn-0.*🗺️ 지도.*sim-hitvn-btn-1.*상점 &lt;b&gt;.*<\/div><\/div>$/.test(tail[tail.length - 1]), tail[tail.length - 1]);
   ck('③ HTML: <div>의 짝이 맞다', (r.html.match(/<div/g) || []).length === (r.html.match(/<\/div>/g) || []).length, '');
-  const L = [...open.matchAll(/<div class="(?:sim-vn-lon )?sim-vn-layer sim-vn-l-(\d+)" style="([^"]*)">(.*?)<\/div>/g)];
-  eq('③ 층: 배경 · 인물 · 장소 이름', L.map((m) => [m[1], m[2], m[3]]), [
+  const layersOf = (h) => [...h.matchAll(/<div class="(?:sim-vn-lon )?sim-vn-layer sim-vn-l-(\d+)"><div class="sim-vn-scene"><div class="sim-vn-bg" style="([^"]*)"><\/div>(.*?)<\/div><\/div>(?=<div class="(?:sim-vn-lon )?sim-vn-layer|<\/div><span class="sim-vn-fs)/g)].map((m) => [m[1], m[2], m[3]]);
+  eq('③ 층: 배경 · 인물 · 장소 이름', layersOf(open), [
     ['0', 'background-image:url({{raw::bg.quarters}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.smile}}" alt=""><span class="sim-vn-place">숙소</span>'],
     ['1', 'background-image:url({{raw::bg.dock.day}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.smile}}" alt=""><span class="sim-vn-place">부두</span>'],
-    ['2', 'background-image:url({{raw::bg.dock.day}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.sad}}" alt=""><span class="sim-vn-place">부두</span>']]);
+    ['2', 'background-image:url({{raw::bg.dock.day}})', '<img class="sim-vn-ch sim-vn-ch-c sim-vn-nod" src="{{raw::azki.sad}}" alt=""><span class="sim-vn-place">부두</span>']]);
+  {
+    const fxCfg = vn.vnConfig({ vn: { on: true, fx: { enter: true, sky: [{ fx: 'rain', when: '1' }] } } });
+    const got = layersOf(vn.renderVnMessage(BODY.replace('azki.sad', 'mina.sad'), ctx({ cfg: fxCfg, startSky: '', endSky: 'rain', moveAnchor: '부두에 닿았다' })).html).map((l) => l[2]);
+    ck('③ 층: 날씨는 그 장소의 층에만, 인물 앞 · 장소 이름 뒤', !got[0].includes('sim-vn-sky') && got.slice(1).every((x) => /alt=""><div class="sim-vn-sky sim-vn-sky-rain"><\/div><span class="sim-vn-place">/.test(x)), J(got));
+    ck('③ 층: 새 사람은 등장 표시', /sim-vn-ch-r sim-vn-in"/.test(got[2]) && !/sim-vn-in/.test(got[0] + got[1]), J(got));
+  }
   eq('③ lastChars: 마지막 층의 인물 이름', [r.lastChars, vn.renderVnMessage('글', ctx()).lastChars, vn.renderVnMessage('글', ctx({ prevChars: [] })).lastChars], [['azki.sad'], ['mina.sad'], []]);
   const cls = (o, body = BODY) => /^<div class="([^"]*)"/.exec(vn.renderVnMessage(body, ctx(o)).html)[1].split(' ');
   eq('③ 틀 클래스: 기본', cls({}), ['sim-vn-frame', 'sim-vn-n-7', 'sim-vn-multi', 'sim-vn-fsok']);
@@ -308,9 +352,9 @@ if (vn && vn.renderVnMessage) {
   ck('③ 전체화면: 고정 스타일과 클래스', f.startsWith('<div class="sim-vn-frame sim-vn-n-7 sim-vn-multi sim-vn-fsok sim-vn-full sim-vn-hidebox sim-vn-center" style="position:fixed;left:10px;top:20.5px;width:800px;height:600px;z-index:40;margin:0;border-radius:0">'), f.slice(0, 260));
   ck('③ 고정이 없으면 틀에 style이 없다', /^<div class="[^"]*">/.test(r.html), '');
   const bare = vn.renderVnMessage(BODY, ctx({ assetSet: new Set(['azki.smile']), startPlace: '"><script>', startWords: { place: '', time: '', weather: '' } })).html;
-  ck('③ 배경 그림이 없으면 무늬 바탕 · 장소 이름은 글자로', /sim-vn-l-0" style="background-image:linear-gradient\(/.test(bare) && !bare.includes('<script') && bare.includes('&lt;script&gt;'), '');
+  ck('③ 배경 그림이 없으면 무늬 바탕 · 장소 이름은 글자로', /sim-vn-l-0"><div class="sim-vn-scene"><div class="sim-vn-bg" style="background-image:linear-gradient\(/.test(bare) && !bare.includes('<script') && bare.includes('&lt;script&gt;'), '');
   ck('③ 그림 이름에서 위험한 글자를 뺀다', !/raw::[^}]*["<>()]/.test(vn.renderVnMessage('글', ctx({ prevChars: ['a"><b>(x)'] })).html), '');
-  ck('③ 시작 상태가 없으면(null) 끝 상태 하나로', /sim-vn-l-0" style="background-image:url\(\{\{raw::bg\.dock\.day\}\}\)/.test(vn.renderVnMessage(BODY, ctx({ startWords: null, startPlace: null })).html), '');
+  ck('③ 시작 상태가 없으면(null) 끝 상태 하나로', /sim-vn-l-0"><div class="sim-vn-scene"><div class="sim-vn-bg" style="background-image:url\(\{\{raw::bg\.dock\.day\}\}\)/.test(vn.renderVnMessage(BODY, ctx({ startWords: null, startPlace: null })).html), '');
   ck('③ 컷이 60을 넘으면 층은 60까지 (안 바뀌는 층이 위를 덮지 않게)', (vn.renderVnMessage(Array.from({ length: 65 }, (_, i) => `글${i} <img="azki.${i % 2 ? 'sad' : 'smile'}"> 끝`).join('\n\n'), ctx()).html.match(/class="sim-vn-layer/g) || []).length <= 60, '');
   ck('③ 안 닫힌 <div>가 있어도 틀의 짝이 맞다', (() => { const h = vn.renderVnMessage('<div class="phone">쓰다 만', ctx()).html; return (h.match(/<div/g) || []).length === (h.match(/<\/div>/g) || []).length; })(), '');
   ck('③ 윈도우 줄바꿈도 문단으로 읽는다', vn.renderVnMessage('부두에 닿았다.\r\n\r\n끝.', ctx({ moveAnchor: '부두에 닿았다' })).html.includes('sim-vn-s-1"></span></div>\n\n끝.'), '');
@@ -443,7 +487,7 @@ function rig(o = {}) {
   w.draw = (text, n) => w.api.vnRender(`${text}\n\n⟦simcore:${n}⟧`, (i) => `<div class="sim-status" id="simst-${i}">상태${i}</div>`);
   return w;
 }
-const bgsOf = (html) => [...html.matchAll(/sim-vn-l-\d+" style="background-image:([^"]*)"/g)].map((m) => /raw::([^}]*)/.exec(m[1])?.[1] ?? '무늬');
+const bgsOf = (html) => [...html.matchAll(/class="sim-vn-bg" style="background-image:([^"]*)"/g)].map((m) => /raw::([^}]*)/.exec(m[1])?.[1] ?? '무늬');
 const T2 = (n) => `<img="azki.${n}">`;
 
 if (SHOW_SRC && FULL_SRC) {
@@ -466,6 +510,12 @@ if (SHOW_SRC && FULL_SRC) {
     eq('⑥ 인용이 없으면 그 메시지는 시작 장소 그대로', bgsOf(await w.draw(text, 5)), ['bg.quarters.day.clear', 'bg.quarters.day.clear']);
     w.session.current.meta.vnMove = { anchor: '부두에 닿았다' }; w.store['send:6'] = w.state();
     eq('⑥ 아직 정산 전인 새 번호엔 지난 턴의 인용을 안 쓴다', bgsOf(await w.draw(text, 7)), ['bg.quarters.day.clear', 'bg.quarters.day.clear']);
+  });
+  later('⑥ 날씨 효과', async () => {
+    const schema = cloneJ(VNBOT); schema.vn.fx = { enter: true, sky: [{ fx: 'rain', when: 'weather == "비"' }], indoor: ['숙소'] };
+    const w = rig({ schema }); w.store['send:4'] = w.state({ weather: '비' }); w.session.current = w.state({ loc: '부두', weather: '비' }, { vnMove: { anchor: '부두에 닿았다' } });
+    const h = await w.draw(T2('smile') + '\n\n가자.\n\n부두에 닿았다.\n\n' + T2('sad') + '\n\n바람.', 5);
+    eq('⑥ 비 오는 날: 숙소 안에는 안 내리고, 부두로 나간 자리부터 내린다', String(h).split('<div class="sim-vn-scene">').slice(1).map((x) => x.includes('sim-vn-sky-rain"')), [false, true, true]);
   });
   later('⑥ 시작 상태', async () => {
     const w = rig(); w.store['pre:4'] = w.state(); w.session.current = w.state({ loc: '부두' });
@@ -687,6 +737,14 @@ if (SHOW_SRC && FULL_SRC) {
     e.set('layout', 'right'); eq('⑧ 기본 배치로 돌리면 키를 뺀다', e.vn(), { on: true });
     e.set('stagePct', '45'); e.set('sideW', '99'); eq('⑧ 숫자 칸: 범위 안으로', e.vn(), { on: true, stagePct: 45, sideW: 50 });
     e.set('stagePct', ''); e.set('sideW', ''); eq('⑧ 비우면 기본값(키를 뺀다)', e.vn(), { on: true });
+    // 움직임 (v1.37.0)
+    e.set('fx-breathe', true); e.set('fx-enter', true); eq('⑧ 움직임: 켠 것만 적는다', e.vn(), { on: true, fx: { breathe: true, enter: true } });
+    e.set('fx-power', '1.6'); eq('⑧ 움직임: 세기', e.vn().fx.power, 1.6); e.set('fx-power', '1'); ck('⑧ 움직임: 보통 세기는 안 적는다', !('power' in e.vn().fx), J(e.vn()));
+    e.press('fx-sky-add'); e.set('fx-sky-when', 'weather == "비"'); e.press('fx-sky-add'); e.set('fx-sky-fx', 'snow', 1); e.set('fx-sky-when', 'weather == "눈"', 1);
+    eq('⑧ 움직임: 날씨 효과 줄', e.vn().fx.sky, [{ fx: 'rain', when: 'weather == "비"' }, { fx: 'snow', when: 'weather == "눈"' }]);
+    e.input('fx-indoor-new').value = '숙소'; e.press('fx-indoor-add'); eq('⑧ 움직임: 실내 장소', e.vn().fx.indoor, ['숙소']);
+    eq('⑧ 움직임: 검증을 통과한다', VAL.validateSchema(e.ed.getSchema()).errors, []);
+    e.press('fx-indoor-del'); e.press('fx-sky-del', 1); e.press('fx-sky-del', 0); e.set('fx-breathe', false); e.set('fx-enter', false); eq('⑧ 움직임: 다 지우면 칸째 없앤다', e.vn(), { on: true });
     // 장소 표
     ck('⑧ 지도가 있으면 장소 변수 칸이 없다', !e.at('placeVar').length, '');
     eq('⑧ 장소 이름은 지도에서 고른다', findAll(e.at('place-new-key')[0], (x) => x.tagName === 'OPTION').map((o) => o.attrs.value), ['숙소', '부두']);

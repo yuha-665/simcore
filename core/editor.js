@@ -4579,7 +4579,7 @@ const FEATURE_MAP = [
     what: '후보에서 N개를 중복 없이 뽑아 목록에 (풀은 탭에서, 효과 `sample`은 패치로 됨)',
     on: (s) => fmN(s.pools) > 0 },
   { id: 'assets', name: '에셋 팩·VN 무대', keys: ['assets', 'vn'], where: '[에셋 관리자]',
-    what: '상황에 맞는 캐릭터 이미지를 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2), 번호 없이 부르면 무작위. VN 무대를 켜면 응답이 그림 + 대사창',
+    what: '상황에 맞는 캐릭터 이미지를 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2), 번호 없이 부르면 무작위. VN 무대 = 응답을 그림 + 대사창(움직임)',
     on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
     what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
@@ -4935,7 +4935,7 @@ function featureDigestLines(s) {
   for (const lc of (Array.isArray(s.liveChoices) ? s.liveChoices.filter(fmObj) : fmObj(s.liveChoices) ? [s.liveChoices] : [])) lines.push(`- **보조 갈림길**: ${brief(lc)}`);
   if (fmObj(s.rules?.randomEvents?.gauge)) lines.push(`- **사건 게이지**: ${brief(s.rules.randomEvents.gauge)}`);
   if (fmN(s.pools)) lines.push(`- **후보 풀**: ${s.pools.filter(fmObj).map((p) => `\`${p.id}\`${p.label ? `(${p.label})` : ''} 후보 ${fmN(p.items)}개`).join(' · ')}`);
-  if (fmObj(s.vn) && s.vn.on === true) lines.push(`- **VN 무대**: 배치 ${s.vn.layout ?? 'right'} · 배경 \`${s.vn.bg?.pattern ?? 'bg.{place}.{time}.{weather}'}\``);
+  if (fmObj(s.vn) && s.vn.on === true) lines.push(`- **VN 무대**: 배치 ${s.vn.layout ?? 'right'} · 배경 \`${s.vn.bg?.pattern ?? 'bg.{place}.{time}.{weather}'}\`${fmObj(s.vn.fx) ? ' · 움직임 켜짐' : ''}`);
   if (fmN(s.assets?.packs)) lines.push(`- **에셋 팩**: ${s.assets.packs.filter(fmObj).map((p) => '`' + (p.id ?? p.label ?? '?') + '`').join(' ')}`);
   if (s.suggest) lines.push(`- **행동 제안**: ${brief(s.suggest)}`);
   return lines.length ? ['', '### 이 봇에 켜진 시스템 기능 — 패치로 못 다룹니다. 지금 설정을 참조만 하세요 (고칠 자리는 기능 지도)', ...lines] : [];
@@ -17960,6 +17960,29 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       num('buttonsPct', '단추 칸 높이', '기둥 맨 아래 게임 패널 단추예요. 0이면 없어요'),
       num('figPct', '전체화면 인물 크기', '100을 넘기면 다리 쪽이 잘리며 커져요')));
 
+    // ── 움직임 (v1.37.0) ── 켠 것만 적고, 다 비면 절째 뺀다
+    const fx = isObj(V.fx) ? V.fx : {};
+    const setFx = (k, v) => {
+      const next = { ...fx };
+      if (v === false || v == null || (Array.isArray(v) && !v.length)) delete next[k]; else next[k] = v;
+      if (Object.keys(next).length) V.fx = next; else delete V.fx;
+      rerender();
+    };
+    const sky = Array.isArray(fx.sky) ? fx.sky : [], indoor = Array.isArray(fx.indoor) ? fx.indoor : [];
+    const setSky = (i, patch) => setFx('sky', sky.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '움직임 — 그림이 살아 있는 것처럼 움직여요. 스크롤로 읽어도 멈춘 자리에서 저 혼자 끝까지 움직여요.'));
+    body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
+      ...[['breathe', '숨쉬기'], ['enter', '등장 — 새 사람은 옆에서, 표정이 바뀌면 살짝'], ['drift', '배경이 천천히 다가오기']].map(([k, label]) => mark(bindCheck(fx[k] === true, (x) => setFx(k, x), label), `fx-${k}`)),
+      field('세기', mark(bindSelect(String(fx.power ?? 1), [...new Set(['0.6', '1', '1.6', String(fx.power ?? 1)])].map((x) => [x, { 0.6: '약하게', 1: '보통', 1.6: '세게' }[x] || x]),
+        (x) => setFx('power', Number(x) === 1 ? null : Number(x))), 'fx-power'))));
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '날씨 효과 — 위에서부터 처음 맞는 줄이 무대에 내려요. 아래에 적은 실내 장소에서는 안 내려요.'));
+    body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
+      ...sky.map((r, i) => h('div', { class: 'sce-row' },
+        mark(bindSelect(r?.fx, [['rain', '비'], ['snow', '눈'], ['heat', '무더위']], (x) => setSky(i, { fx: x })), 'fx-sky-fx'),
+        mark(bindInput(r?.when, (x) => setSky(i, { when: x.trim() }), { cls: 'sce-w-l', ph: '예: weather == "비"' }), 'fx-sky-when'),
+        mini('지우기', 'fx-sky-del', () => setFx('sky', sky.filter((_, j) => j !== i))))),
+      h('div', { class: 'sce-row' }, mini('줄 더하기', 'fx-sky-add', () => setFx('sky', [...sky, { fx: 'rain', when: 'false' }])))));
+
     // ── 배경 ──
     const vars = [...(schema.vars || []), ...(schema.derived || [])].filter((x) => x && x.id && x.type !== 'list');
     const varOpts = [['', '(없음)'], ...vars.map((x) => [x.id, `${x.label ?? x.id} (${x.id})`])];
@@ -17987,6 +18010,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         mini('더하기', `${tag}-add`, () => { const a = String(keyEl.value || '').trim(), b = String(wordEl.value || '').trim(); if (a && b) setBg(k, { ...rows, [a]: b }); })));
       return box;
     };
+    if (sky.length) {
+      const left = mapNames ? mapNames.filter((x) => !indoor.includes(x)) : null;
+      const pickEl = mark(left ? bindSelect(left[0], left.map((x) => [x, x]), () => {}) : bindInput('', () => {}, { cls: 'sce-w-m', ph: '장소 이름' }), 'fx-indoor-new');
+      body.appendChild(h('div', { class: 'sce-row' }, h('span', {}, '실내 장소'), ...indoor.map((n, i) => h('span', { class: 'sce-chip' }, n, mini('지우기', 'fx-indoor-del', () => setFx('indoor', indoor.filter((_, j) => j !== i))))),
+        pickEl, mini('더하기', 'fx-indoor-add', () => { const x = String(pickEl.value || '').trim(); if (x && !indoor.includes(x)) setFx('indoor', [...indoor, x]); })));
+    }
     const times = Array.isArray(bg.times) ? bg.times : [];
     const setTime = (i, patch) => setBg('times', times.map((t, j) => (j === i ? { ...t, ...patch } : t)));
     const wVar = (schema.vars || []).find((x) => x && x.id === bg.weatherVar);

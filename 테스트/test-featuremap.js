@@ -210,7 +210,7 @@ async function chatRun(schema, text, reply) {
       && ex.system.includes('`shop` 같은 키를 쓰면 패치 전체가 거부') && ex.system.includes('준비물(지갑·목록 변수 등)만 패치에 넣고'), '');
     ck('🗂 추가 요청의 낱말도 본다', E.buildExtractRequest(BIZ, [{ role: 'user', text: '좋아' }], '메신저도', '').system.includes('### 메신저 규격'), '');
     const bytes = Buffer.byteLength(p.slice(p.indexOf('## 심코어 기능 지도'), p.indexOf('## 필드 사전')));
-    ck('★ 지도 + 준비·안내가 5KB 안 (매 턴 나가는 몫)', bytes < 5 * 1024, (bytes / 1024).toFixed(1) + 'KB');
+    ck('★ 지도 + 준비·안내가 5KB 안 (매 턴 나가는 몫)', bytes < 5 * 1024, bytes + 'B');
   }
 
   console.log('── ③ 현황 — 켜진 기능이 보이고 안 샌다');

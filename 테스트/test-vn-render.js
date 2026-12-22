@@ -60,14 +60,14 @@ function mdLike(text) {
 const chat = (s) => mdLike(s.replace(/<img="([^"]+)">/g, `<div class="bot-img"><img alt="$1" src="${svg}" width="80"></div>`).replace(/\{\{raw::([^}]*)\}\}/g, svg));
 const page = (msgs) => `<!doctype html><html><head><style>body{margin:0;background:#222;color:#ddd;font:16px/1.6 sans-serif}</style></head><body>${msgs.map((m) => `<div class="chattext">${chat(m)}</div>`).join('')}</body></html>`;
 
-// 화면에 보이는 층 = 투명도(opacity × filter)가 반을 넘는 마지막 층. 판정선 = 대사창 위쪽 40%(판정 구간 30~45%의 안쪽)
+// 화면에 보이는 층 = 투명도가 반을 넘는 마지막 층. 판정선 = 대사창 위에서 42%. 떠오르는 시간(0.45초)은 꺼 두고 본다 — 시간은 '움직임' 절에서
 const PROBE = `window.__probe = async (k, y) => {
   const f = document.querySelectorAll('.sim-vn-frame')[k], box = f.querySelector('.sim-vn-box');
   if (y != null) { box.scrollTop = y; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }
-  const op = [...f.querySelectorAll('.sim-vn-layer')].map((l) => { const c = getComputedStyle(l); const m = /opacity\\(([^)]*)\\)/.exec(c.filter); return Number(c.opacity) * (m ? Number(m[1]) : 1); });
+  const op = [...f.querySelectorAll('.sim-vn-scene')].map((l) => Number(getComputedStyle(l).opacity));
   const b = box.getBoundingClientRect();
   let line = 0;
-  f.querySelectorAll('.sim-vn-m').forEach((m) => { if (m.getBoundingClientRect().top <= b.top + b.height * 0.375) line = Number(/sim-vn-s-(\\d+)/.exec(m.className)[1]); });
+  f.querySelectorAll('.sim-vn-m').forEach((m) => { if (m.getBoundingClientRect().top <= b.top + b.height * 0.42) line = Number(/sim-vn-s-(\\d+)/.exec(m.className)[1]); });
   if (box.scrollTop < 20) line = 0;
   let shown = 0; op.forEach((v, i) => { if (v > 0.5) shown = i; });
   return { op, shown, line, y: box.scrollTop, max: box.scrollHeight - box.clientHeight };
@@ -92,9 +92,10 @@ async function sweep(pg, k, tag) {
   const br = pw && await launch(pw).catch(() => null);
   if (!br) { console.log('[test-vn-render] 0/0 통과 (건너뜀 — 플레이라이트 없음)'); return; }
   try {
-    const open = async (msgs, size = { width: 1280, height: 900 }) => {
+    const NOWAIT = '.sim-vn-scene{transition:none!important}';
+    const open = async (msgs, size = { width: 1280, height: 900 }, css = NOWAIT) => {
       const pg = await br.newPage({ viewport: size });
-      await pg.setContent(page(msgs)); await pg.addScriptTag({ content: PROBE });
+      await pg.setContent(page(msgs)); await pg.addScriptTag({ content: PROBE }); if (css) await pg.addStyleTag({ content: css });
       return pg;
     };
     const jobs = [];
@@ -130,11 +131,61 @@ async function sweep(pg, k, tag) {
       ck('틈: 첫 그림 앞과 서술 문단 사이는 안 벌어진다', s.first < 40 && s.talk < 40, JSON.stringify(s));
       ck('틈: 눌러서 읽기 · 메시지 안은 그대로', k.over === 0 && m.step.every((x) => x < 100), JSON.stringify([k, m]));
     })());
+    // 움직임 (v1.37.0) — 스크롤은 스위치만 넣고 나머지는 시간으로 돈다
+    const FX = vn.vnConfig({ vn: { on: true, fx: { breathe: true, enter: true, drift: true, sky: [{ fx: 'rain', when: '1' }, { fx: 'snow', when: '1' }, { fx: 'heat', when: '1' }] } } });
+    const DUO = { ...PACK, slots: [{ id: 'who', values: ['azki', 'mina'] }, { id: 'emo', values: NAMES }] };
+    const ACT = [['azki.smile', '하나'], ['azki.sad', '둘'], ['mina.joy', '셋'], ['mina.joy', '넷'], ['azki.cry', '다섯']].map(([n, t]) => `<img="${n}">\n\n"${t}."\n\n${P}`).join('\n\n');
+    const LOOK = `window.__look = () => { const f = document.querySelector('.sim-vn-frame'); return [...f.querySelectorAll('.sim-vn-scene')].map((s) => { const c = getComputedStyle(s); return { op: Number(c.opacity), see: c.visibility === 'visible', ch: [...s.querySelectorAll('.sim-vn-ch')].map((x) => getComputedStyle(x).translate) }; }); };
+      window.__go = (y) => { document.querySelector('.sim-vn-box').scrollTop = y; return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); };`;
+    const pinFs = { pin: { left: 0, top: 0, width: 1200, height: 800 }, hidden: false, center: false };
+    const stageOf = async (o = {}) => { const pg = await open([make(ACT, 1, { cfg: FX, packs: [DUO], fs: pinFs, ...o })], undefined, ''); await pg.addScriptTag({ content: LOOK }); await pg.waitForTimeout(100); return pg; };
+    /** 컷 i의 표식이 위에서 at(비율)에 오는 스크롤 자리 */
+    const spot = (pg, i, at) => pg.evaluate(([k, r]) => { const b = document.querySelector('.sim-vn-box'), m = document.querySelector('.sim-vn-s-' + k); return b.scrollTop + m.getBoundingClientRect().top - b.getBoundingClientRect().top - b.clientHeight * r; }, [i, at]);
+    jobs.push((async () => {
+      const pg = await stageOf(), y = await spot(pg, 1, 0.35), y2 = await spot(pg, 2, 0.35), y0 = await spot(pg, 1, 0.46);
+      await pg.evaluate((v) => window.__go(v), y0); await pg.waitForTimeout(600); const a = await pg.evaluate(() => window.__look());
+      await pg.evaluate((v) => window.__go(v), y); await pg.waitForTimeout(120); const b = await pg.evaluate(() => window.__look()); await pg.waitForTimeout(650); const c = await pg.evaluate(() => window.__look());
+      ck('움직임: 자리를 지나는 순간 켜져서, 멈춰 있어도 저 혼자 다 떠오른다', a[1].op === 0 && b[1].op > 0.02 && b[1].op < 0.98 && c[1].op === 1, JSON.stringify([a, b, c]));
+      ck('움직임: 떠오르는 동안 앞 그림이 밑에 있고, 다 덮이면 앞 그림은 쉰다', b[0].see && b[0].op === 1 && !c[0].see && c[1].see, JSON.stringify([b, c]));
+      const px = (t) => String(t).split(' ').map((v) => parseFloat(v) || 0);
+      ck('움직임: 같은 사람의 표정이 바뀌면 살짝 올라온다', px(a[1].ch[0])[0] === 0 && px(a[1].ch[0])[1] > 0 && px(c[1].ch[0]).every((v) => v === 0), JSON.stringify([a[1], c[1]]));
+      ck('움직임: 새 사람은 제 쪽에서 들어온다 (있던 사람은 가만히)', px(c[2].ch[0])[0] === 0 && px(c[2].ch[1])[0] > 0, JSON.stringify(c[2]));
+      ck('움직임: 그림이 그대로면 아무도 안 움직인다', c[3].ch.every((t) => px(t).every((v) => v === 0)), JSON.stringify(c[3]));
+      await pg.evaluate((v) => window.__go(v), y2); await pg.waitForTimeout(700); await pg.evaluate((v) => window.__go(v), y); const d = await pg.evaluate(() => window.__look()); await pg.waitForTimeout(700); const e = await pg.evaluate(() => window.__look());
+      ck('움직임: 되올리면 밑의 그림이 바로 있고(까맣게 비지 않는다) 위 그림이 사라진다', d[1].see && d[1].op === 1 && d[2].op > 0 && e[2].op === 0 && !e[2].see && e[1].see, JSON.stringify([d, e]));
+      const max = await pg.evaluate(() => { const b = document.querySelector('.sim-vn-box'); return b.scrollHeight - b.clientHeight; }), bad = [];
+      await pg.addStyleTag({ content: '.sim-vn-scene{transition-duration:.03s,.03s!important}' });
+      for (let i = 0; i <= 30; i++) { await pg.evaluate((v) => window.__go(v), Math.round((max * i) / 30)); await pg.waitForTimeout(60); const v = await pg.evaluate(() => window.__look()); if (v.some((l) => l.op > 0 && l.op < 1) || v.filter((l) => l.see).length !== 1) bad.push([i, v.map((l) => [l.op, l.see])]); }
+      ck('움직임: 어디서 멈춰도 반쯤 겹친 그림이 없고, 도는 그림은 늘 하나', !bad.length, JSON.stringify(bad.slice(0, 3)));
+      const t = await pg.evaluate(() => [...document.querySelectorAll('.sim-vn-ch-c,.sim-vn-ch-l')].map((x) => x.getAnimations().filter((k) => k.animationName === 'simvn-breathe').map((k) => Math.round(k.currentTime))[0]));
+      ck('움직임: 숨은 모든 층이 같은 박자 (그림이 바뀌어도 자세가 안 튄다)', t.length > 3 && t[0] > 0 && t.every((x) => Math.abs(x - t[0]) < 2), JSON.stringify(t));
+      await pg.close();
+    })());
+    jobs.push((async () => {   // 눌러서 읽기 — 스위치가 클래스일 뿐 나머지는 같다
+      const pg = await stageOf({ fs: { ...pinFs, paged: true } }), sw = (a, b) => pg.evaluate(([x, y]) => { const l = document.querySelectorAll('.sim-vn-layer'); l[x].classList.remove('sim-vn-lon'); l[y].classList.add('sim-vn-lon'); }, [a, b]);
+      const a = await pg.evaluate(() => window.__look()); await sw(0, 2); await pg.waitForTimeout(150); const b = await pg.evaluate(() => window.__look());
+      const under = await pg.evaluate(() => { const z = document.elementsFromPoint(40, 400).map((e) => e.className); return [z.indexOf('sim-vn-bg'), z.lastIndexOf('sim-vn-bg'), z.indexOf('sim-vn-screen')]; });
+      ck('움직임(클릭): 떠오르는 동안 앞 그림이 바탕색 위에 있다 (화면이 어두워지지 않는다)', under[0] >= 0 && under[1] > under[0] && under[1] < under[2], JSON.stringify(under)); await pg.waitForTimeout(650); const c = await pg.evaluate(() => window.__look());
+      ck('움직임(클릭): 새 그림이 앞 그림 위로 떠오르고, 앞 그림은 다 덮인 뒤에 사라진다', a[0].see && a[0].op === 1 && b[0].see && b[0].op === 1 && b[2].op > 0 && b[2].op < 1 && b[2].ch[1] !== '0px' && c[2].op === 1 && c.filter((l) => l.see).length === 1 && c[2].see, JSON.stringify([a, b, c]));
+      await pg.close();
+    })());
+    for (const sky of ['rain', 'snow', 'heat']) jobs.push((async () => {
+      const pg = await stageOf({ endSky: sky });
+      const g = await pg.evaluate((k) => { const e = document.querySelector('.sim-vn-l-0 .sim-vn-sky-' + k), r = e && e.getBoundingClientRect(), st = document.querySelector('.sim-vn-stage').getBoundingClientRect(), kf = e ? [e, '::before', '::after'].flatMap((x) => (typeof x === 'string' ? document.getAnimations().filter((a) => a.effect.target === e && a.effect.pseudoElement === x) : x.getAnimations())) : [];
+        return { fit: !!r && r.width === st.width && r.height === st.height, names: kf.map((a) => a.animationName), props: [...new Set(kf.flatMap((a) => a.effect.getKeyframes().flatMap((q) => Object.keys(q))))].filter((x) => !/offset|easing|composite/i.test(x)), over: document.querySelector('.sim-vn-stage').scrollWidth <= st.width }; }, sky);
+      ck(`움직임: ${sky} — 무대에 꼭 맞고, 다시 칠하지 않는 값만 움직인다`, g.fit && g.names.length > 0 && g.props.every((x) => ['transform', 'translate', 'opacity'].includes(x)), JSON.stringify(g));
+      await pg.close();
+    })());
+    jobs.push((async () => {
+      const pg = await stageOf({ endSky: 'rain' }); await pg.emulateMedia({ reducedMotion: 'reduce' }); await pg.waitForTimeout(50);
+      const n = await pg.evaluate(() => document.getAnimations().filter((a) => /^simvn-(breathe|drift|rain|snow|sway|heat)/.test(a.animationName || '')).length);
+      ck('움직임: 기기에서 움직임을 줄여 두면 멈춘다', n === 0, String(n)); await pg.close();
+    })());
     jobs.push((async () => {   // 맨 위 예외 — 둘째 컷이 처음부터 판정 구간에 있다
       const pg = await open([make(`<img="azki.smile">\n\n짧은 글.\n\n<img="azki.sad">\n\n${P}\n\n${P}\n\n${P}`, 1)], { width: 1280, height: 1100 });
       const v = [];
-      for (const y of [0, 10, 20, 40, 80]) v.push((await pg.evaluate((q) => window.__probe(0, q), y)).op[1]);
-      ck('맨 위: 둘째 컷이 0에서 시작해 내릴수록 나타난다', v[0] === 0 && v.every((x, i) => i === 0 || x >= v[i - 1]) && v[1] > 0 && v[1] < v[3] && v[4] > 0.9, JSON.stringify(v));
+      for (const y of [0, 10, 30, 80, 10, 0]) v.push((await pg.evaluate((q) => window.__probe(0, q), y)).op[1]);
+      ck('맨 위: 둘째 컷은 내리기 시작해야 나온다 (되돌리면 다시 첫 그림)', JSON.stringify(v) === '[0,0,1,1,0,0]', JSON.stringify(v));
       await pg.close();
     })());
     jobs.push((async () => {   // 짧은 글 — 스크롤할 거리가 없어도 둘째 컷까지 갈 수 있어야 한다
@@ -219,7 +270,7 @@ async function sweep(pg, k, tag) {
         <main><div class="default-chat-screen"><div class="bar"><textarea class="text-input-area"></textarea></div><div data-plugin-chat-panel style="height:40px;flex:none">조작줄</div>
         <div class="chattext">${chat(last)}</div><div class="chattext">${chat(old)}</div></div></main></body></html>`);
       await pg.addScriptTag({ content: src.slice(src.indexOf('const SimCore = (() => {'), src.indexOf('(async () => {')) + ';window.SC = SimCore;' });
-      await pg.addScriptTag({ content: PROBE });
+      await pg.addScriptTag({ content: PROBE }); await pg.addStyleTag({ content: NOWAIT });
       await pg.evaluate((body) => {
         const wrap = (e) => e && { getClassName: async () => e.className, addClass: async (c) => e.classList.add(c), removeClass: async (c) => e.classList.remove(c), setStyleAttribute: async (v) => e.setAttribute('style', v),
           getBoundingClientRect: async () => e.getBoundingClientRect(), getParent: async () => wrap(e.parentElement), querySelector: async (q) => wrap(e.querySelector(q)), scrollIntoView: async (o) => e.scrollIntoView(o), setTextContent: async (x) => { e.textContent = x; },

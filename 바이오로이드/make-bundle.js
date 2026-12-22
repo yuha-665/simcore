@@ -25,7 +25,9 @@ const J = (x) => JSON.stringify(x);
 const SCHEMA_TEXT = fs.readFileSync(__P('바이오로이드-스키마.json'), 'utf8');
 const SCHEMA = JSON.parse(SCHEMA_TEXT);
 let LORE = [];
-try { LORE = require('./lore'); } catch (e) { console.log(`  (lore.js를 못 읽음: ${e.message})`); }
+// 그림이 있는 사람(스키마의 에셋 팩)의 시트만
+const inBot = (e) => !e.person || (SCHEMA.assets?.packs || []).some((k) => k.slots?.[0]?.values?.includes(e.person));
+try { LORE = require('./lore').filter(inBot); } catch (e) { console.log(`  (lore.js를 못 읽음: ${e.message})`); }
 
 /** comment → 고정 uuid (v4 모양) */
 function uuidOf(s) {
@@ -45,7 +47,7 @@ function build() {
     key: ' __simcore_never__', comment: '⚙simcore', content: JSON.stringify(SCHEMA), mode: 'normal', insertorder: 0,
     alwaysActive: false, secondkey: '', selective: false, useRegex: false, bookVersion: 2, id: uuidOf('⚙simcore'),
   };
-  return { simcoreBundle: 1, id: 'bioroid-tycoon', rev: 2, name: '바이오로이드 타이쿤', lorebook: [schemaEntry, ...LORE.map(entry)] };
+  return { simcoreBundle: 1, id: 'bioroid-tycoon', rev: 3, name: '바이오로이드 타이쿤', lorebook: [schemaEntry, ...LORE.map(entry)] };
 }
 
 console.log('━━ 바이오로이드 번들 ━━');
@@ -62,12 +64,15 @@ ok('⚙simcore 하나 — 스키마 그대로 · 검증 오류 0 · 경고 0 · 
   J({ n: sc.length, e: v.errors.length, w: v.warnings.length }));
 const wrongShape = lb.filter((l) => J(Object.keys(l).sort()) !== J([...ENTRY_KEYS].sort()));
 ok('항목 키 모양 = 리수 내보내기', wrongShape.length === 0, wrongShape.map((l) => l.comment).join(', ') || `${lb.length}개`);
-const names = ['🌍 세계', '🧬 아즈키', '🏭 정제소', '🏘 밀브룩', '📜 통신판매·채권'];
+const crew = (SCHEMA.schedule?.crew || []).map((m) => `🧬 ${m.label}`);
+const names = ['🌍 세계', ...crew, '🏭 정제소', '🏘 밀브룩', '📜 통신판매·채권'];
 const missing = names.filter((n) => !lb.some((l) => l.comment === n));
 const keyed = lb.filter((l) => l.comment !== '⚙simcore' && !l.alwaysActive);
-ok('로어북 다섯 — 항상 켜짐 셋 · 낱말로 걸림 둘(키 있음)',
-  missing.length === 0 && LORE.length === 5 && keyed.length === 2 && keyed.every((l) => l.key.trim()),
+ok('로어북 — 세계 · 정제소 · 밀브룩 · 채권 + 봇에 있는 사람의 시트, 낱말로 거는 것은 키가 있다',
+  missing.length === 0 && LORE.length === names.length && keyed.length === 1 + crew.length && keyed.every((l) => l.key.trim()),
   missing.length ? '없음: ' + missing.join(', ') : keyed.map((l) => `${l.comment}[${l.key}]`).join(' '));
+const blank = LORE.filter((e) => !String(e.content).trim()).map((e) => e.comment);
+ok('빈 시트가 없다 (lore.js에 채운다)', blank.length === 0, blank.join(', '));
 // 세계 = 설계 §1의 사용자 원문 그대로 (고쳐 쓰면 안 되는 글)
 const design = fs.readFileSync(__P('../docs/design-바이오로이드-타이쿤.md'), 'utf8');
 const m = design.match(/세계관 \(사용자 작성[^\n]*\n\s*\n```\n([\s\S]*?)\n```/);

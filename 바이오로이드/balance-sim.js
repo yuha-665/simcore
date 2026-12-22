@@ -1,41 +1,10 @@
 'use strict';
 // 세 층 타이쿤 수치 모의실험 — 설계 docs/design-바이오로이드-세층-타이쿤.md §9.
-// 봇을 만들기 전에 숫자표(T)를 맞추는 도구다. 봇 생성기와 이어져 있지 않다.
+// 숫자표(numbers.js)를 맞추는 도구다. 봇 생성기(tycoon-vars.js)도 같은 표를 읽는다 — 숫자를 고치면 둘 다 다시 돌린다.
 // 실행: node 바이오로이드/balance-sim.js   (기준을 하나라도 못 넘으면 종료 코드 1)
 
-// ═══ 숫자표 — 여기만 고친다 ═══
-const T = {
-  start: { credits: 600, debt: 30000, condition: 70, mood: 60 },
-  interest: 0.0065,                       // 주 이자(보통 난이도)
-  // 품목 — q 기준량, price [상, 보통, 하], tired 하루 컨디션, dish 요리 보너스[부엌 0~1, 2~3], refine 정제실 Lv0~3, swing 월 시세 폭, order 주문 수량, store 창고 Lv0~3
-  goods: {
-    우유: { q: 12, price: [11, 8, 5], tired: 10, dish: [2, 3], refine: [0, 1, 2, 3], swing: 2, order: 45, store: [80, 110, 150, 200] },
-    꿀: { q: 6, price: [21, 16, 11], tired: 10, dish: [1, 2], refine: [0, 1, 1, 2], swing: 4, order: 22, store: [40, 55, 75, 100] },
-    술: { q: 4, price: [32, 24, 16], tired: 12, dish: [1, 1], refine: [0, 0, 1, 1], swing: 6, order: 15, store: [26, 36, 50, 66] },
-  },
-  defect: [[60, 0], [40, 0.10], [20, 0.35], [0, 0.70]],
-  grade: [[80, 0.60, 0.35], [60, 0.40, 0.50], [40, 0.20, 0.55], [0, 0.05, 0.45]],   // 기분 하한, 상급, 보통
-  body: { rest: 20, sunday: 10, faintDays: 3, faintRest: 15 },
-  heart: { work: -4, rest: 6, care: 3, defect: -5, faint: -15 },
-  // 기분은 밤마다 보통으로 조금 돌아간다 — 없으면 작은 보너스 하나로도 끝내 100이나 바닥에 붙는다
-  calm: [[80, -3], [65, -2], [40, 0], [0, 2]],
-  living: { feed: 8, water: 3, fuel: [15, 10, 5] },   // 한 사람 하루 사료 · 식수, 공장 하루 연료(보일러 Lv0~2, 값 cr)
-  food: { field: 6, farmUp: 5 },             // 매주 재료 — 매니저가 돌보는 작은 밭, 밭 개량 한 단계마다
-  // 목장 Lv1 닭 · Lv2 오리 · Lv3 칠면조 — 매주 고기(달걀), 고기 요리는 우유 보너스 + 모두 기분, 새 먹이(주, cr)
-  ranch: { meat: [0, 3, 6, 9], mood: [0, 2, 3, 4], feed: [0, 5, 10, 15] },
-  farm: { body: 5, heart: 1, food: 3, meat: 1, feed: 32 },   // 밭일 담당 하루 — 볕 쬐는 가벼운 일이라 컨디션이 오른다. 재료, 사료(값, cr)
-  bed: [0, 1, 2, 3],
-  cost: {
-    사람: [1800, 2800, 4000],
-    숙소: [400, 800, 1400], 부엌: [300, 700, 1200], 정제실: [500, 1000, 1700], 창고: [250, 550, 1000], 밭: [300, 600, 1000], 목장: [300, 600, 1000], 보일러: [400, 800],
-    자연: [250, 400, 600, 850, 1150], 휴양: [300, 450, 650, 900, 1200],
-    생활: [300, 450, 650, 900, 1200], 산업교통: [350, 550, 800, 1100, 1450],
-  },
-  town: { 자연: [0, 10, 25, 45, 70, 100], 휴양: [0, 15, 35, 60, 90, 125], 생활: [0, 20, 45, 75, 110, 150], 산업교통: [0, 25, 55, 95, 140, 190] },
-  outing: 1,                                 // 쉬는 날 기분 + (자연 + 휴양 레벨) × 이 값
-  order: { every: 2, bonus: 150 },
-  grow: 2,                                   // 배양 주문에서 합류까지 몇 주 (그동안 생활비는 이미 한 사람 몫)
-};
+const T = require('./numbers');   // 숫자표 — 봇 생성기와 같이 읽는다
+const UTIL = Object.keys(T.utility);   // 식수 · 연료 — 등급 없이 값이 하나
 const GOODS = Object.keys(T.goods), ZONES = Object.keys(T.town);
 const REST = { 0: [], 1: [3], 2: [2, 5], 3: [1, 3, 5] };
 
@@ -47,7 +16,7 @@ const cl = (x) => Math.max(0, Math.min(100, x));
 const at = (table, v) => table.find((r) => v >= r[0]);
 
 /**
- * 한 판. opt: weeks, care, rest(0~3 | 'adapt'), pick('flex' | 품목), buy('none' | 'cheap' | 'people' | 'town'), people(시작 인원), farmer(이 인원부터 제일 지친 한 명을 밭에), town(모두 Lv5로 시작), lv(시작 시설)
+ * 한 판. opt: weeks, care, rest(0~3 | 'adapt'), pick('flex' | 품목), buy('none' | 'cheap' | 'people' | 'town'), people(시작 인원), farmer(이 인원부터 제일 지친 한 명을 밭에), town(모두 Lv5로 시작), lv(시작 시설), plain(시세·주문 없이)
  */
 function play(seed, opt) {
   const R = rng(seed);
@@ -62,11 +31,11 @@ function play(seed, opt) {
   const log = [];
   for (let w = 0; w < o.weeks; w++) {
     growing = growing.filter((due) => (due <= w ? (ps.push(mk()), false) : true));
-    if (w % 4 === 0) {   // 달이 바뀌면 하나 오르고 하나 내린다
+    if (o.plain) { swing = Object.fromEntries(GOODS.map((g) => [g, 0])); order = null; } else if (w % 4 === 0) {   // 달이 바뀌면 하나 오르고 하나 내린다
       const up = Math.floor(R() * 3), dn = (up + 1 + Math.floor(R() * 2)) % 3;
       swing = Object.fromEntries(GOODS.map((g, i) => [g, i === up ? T.goods[g].swing : i === dn ? -T.goods[g].swing : 0]));
     }
-    if (w % T.order.every === 0) { const g = GOODS[Math.floor(R() * 3)]; order = { g, left: T.goods[g].order }; orders++; }
+    if (!o.plain && w % T.order.every === 0) { const g = GOODS[Math.floor(R() * 3)]; order = { g, left: T.goods[g].order }; orders++; }
     // 일요일 배정 — 이번 달 비싼 품목부터 나눠 맡고, 주문 품목은 한 명이 꼭 맡는다
     const value = (g) => (T.goods[g].q + T.goods[g].dish[0]) * (T.goods[g].price[1] + swing[g]);
     let jobs;
@@ -75,6 +44,7 @@ function play(seed, opt) {
       if (order && order.left > 0 && value(order.g) * 4 + T.order.bonus / T.order.every > value(by[0]) * 4) by.sort((a, b) => (b === order.g) - (a === order.g));
       jobs = ps.map((_, i) => by[i % 3]);
     } else jobs = ps.map(() => o.pick);
+    let util = 0;
     const far = ps.length >= o.farmer ? ps.reduce((a, p, i) => (p.c < ps[a].c ? i : a), 0) : -1;
     if (far >= 0) { const g = jobs[far]; jobs[far] = '밭일'; if (ps.length > 1 && far < ps.length - 1 && ps.length <= 3) jobs[ps.length - 1] = g; }
     let grown = 0;
@@ -101,6 +71,13 @@ function play(seed, opt) {
         if (p.down > 0) { p.down--; p.c = cl(p.c + T.body.faintRest); return; }
         if (!works[i]) { p.c = cl(p.c + T.body.rest); p.m = cl(p.m + T.heart.rest + T.outing * (lv.자연 + lv.휴양)); return; }
         if (jobs[i] === '밭일') { food += T.farm.food; if (lv.목장) meat += T.farm.meat; grown += T.farm.feed; p.c = cl(p.c + T.farm.body); p.m = cl(p.m + T.farm.heart); return; }
+        if (UTIL.includes(jobs[i])) {
+          const u = T.utility[jobs[i]];
+          if (R() < at(T.defect, p.c)[1]) p.m = cl(p.m + T.heart.defect); else util += u.q * u.price;
+          p.c = cl(p.c - u.tired); p.m = cl(p.m + T.heart.work);
+          if (p.c <= 0) { p.down = T.body.faintDays; p.m = cl(p.m + T.heart.faint); faints++; }
+          return;
+        }
         const g = T.goods[jobs[i]], s = stock[jobs[i]];
         if (R() < at(T.defect, p.c)[1]) p.m = cl(p.m + T.heart.defect);
         else {
@@ -114,7 +91,7 @@ function play(seed, opt) {
       });
     }
     // 일요일 정산 — 판매 · 주문 · 마을 → 이자 → 생활비 → 투자
-    let inc = GOODS.reduce((a, g) => a + stock[g].v, 0);
+    let inc = GOODS.reduce((a, g) => a + stock[g].v, 0) + util;
     if (order && order.left > 0) { order.left -= stock[order.g].n; if (order.left <= 0) { inc += T.order.bonus; orderDone++; } }
     const town = ZONES.reduce((a, z) => a + T.town[z][o.town ? 5 : lv[z]], 0);
     const heads = ps.length + growing.length;
@@ -146,6 +123,10 @@ function play(seed, opt) {
   return { earn, cash, debt, late, sold, townSum, faints, wasted, orders, orderDone, log, lv, c: ps[0].c, m: ps[0].m };
 }
 
+module.exports = { play };
+if (require.main === module) report();
+
+function report() {
 const N = 600;
 const avg = (opt, f) => { let a = 0; for (let i = 0; i < N; i++) a += f(play(i * 7919 + 13, opt)); return a / N; };
 const med = (opt, f) => { const a = []; for (let i = 0; i < N; i++) a.push(f(play(i * 7919 + 13, opt))); a.sort((x, y) => x - y); return { lo: a[Math.floor(N * 0.1)], mid: a[N >> 1], hi: a[Math.floor(N * 0.9)] }; };
@@ -208,6 +189,12 @@ console.log('━━ 6. 품목 · 주문 ━━');
     const s = Object.fromEntries([...GOODS, 'flex'].map((g) => [g, avg({ weeks: 12, people: 3, pick: g, buy: 'none', lv: { 창고: 3, 정제실: 3, 부엌: 3, 숙소: 3 } }, (r) => r.sold)]));
     check('시설을 다 올린 3명 — 그래도 한 품목 몰기가 정답이 아니다', s.flex > Math.max(...GOODS.map((g) => s[g])), Object.entries(s).map(([k, v]) => `${k === 'flex' ? '나눠서' : k + '만'} ${r0(v)}`).join(' · '));
   }
+  {
+    const s = Object.fromEntries([...UTIL, 'flex'].map((g) => [g, Math.max(...[1, 2].map((rest) => avg({ weeks: 12, pick: g, rest, buy: 'none' }, (r) => r.sold)))]));
+    const lazy = Object.fromEntries(UTIL.map((g) => [g, avg({ weeks: 12, pick: g, rest: 1, care: false, buy: 'none' }, (r) => r.sold)]));
+    check('식수 · 연료 담당 — 덜 지치지만 벌이는 품목 생산의 6~9할 (대화를 안 해도 안 떨어진다)', UTIL.every((g) => s[g] > s.flex * 0.6 && s[g] < s.flex * 0.9 && lazy[g] > s[g] * 0.97),
+      UTIL.map((g) => `${g} ${r0(s[g])} (대화 없이 ${r0(lazy[g])})`).join(' · ') + ` · 품목 ${r0(s.flex)}`);
+  }
   const d = avg({ weeks: 12, people: 2, buy: 'none' }, (r) => r.orderDone / r.orders);
   check('두 명이면 주문을 절반 넘게 채운다', d > 0.5 && d < 0.98, `${r0(d * 100)}%`);
 }
@@ -245,3 +232,4 @@ if (process.argv[2] === '--weeks') {
 }
 console.log(bad ? `\n❗ ${bad}건` : '\n모두 통과');
 process.exit(bad ? 1 : 0);
+}

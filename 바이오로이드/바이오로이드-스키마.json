@@ -5,96 +5,6 @@
   },
   "vars": [
     {
-      "id": "job_mon",
-      "label": "월요일 일",
-      "type": "enum",
-      "enum": [
-        "우유",
-        "꿀",
-        "술",
-        "식수",
-        "연료",
-        "밭일",
-        "휴식"
-      ],
-      "init": "우유"
-    },
-    {
-      "id": "job_tue",
-      "label": "화요일 일",
-      "type": "enum",
-      "enum": [
-        "우유",
-        "꿀",
-        "술",
-        "식수",
-        "연료",
-        "밭일",
-        "휴식"
-      ],
-      "init": "꿀"
-    },
-    {
-      "id": "job_wed",
-      "label": "수요일 일",
-      "type": "enum",
-      "enum": [
-        "우유",
-        "꿀",
-        "술",
-        "식수",
-        "연료",
-        "밭일",
-        "휴식"
-      ],
-      "init": "우유"
-    },
-    {
-      "id": "job_thu",
-      "label": "목요일 일",
-      "type": "enum",
-      "enum": [
-        "우유",
-        "꿀",
-        "술",
-        "식수",
-        "연료",
-        "밭일",
-        "휴식"
-      ],
-      "init": "연료"
-    },
-    {
-      "id": "job_fri",
-      "label": "금요일 일",
-      "type": "enum",
-      "enum": [
-        "우유",
-        "꿀",
-        "술",
-        "식수",
-        "연료",
-        "밭일",
-        "휴식"
-      ],
-      "init": "밭일"
-    },
-    {
-      "id": "job_sat",
-      "label": "토요일 일",
-      "type": "enum",
-      "enum": [
-        "우유",
-        "꿀",
-        "술",
-        "식수",
-        "연료",
-        "밭일",
-        "휴식"
-      ],
-      "init": "휴식"
-    },
-    {
       "id": "milk",
       "label": "우유",
       "type": "int",
@@ -102,6 +12,16 @@
       "min": 0,
       "max": 9999,
       "format": "{v}병"
+    },
+    {
+      "id": "milk_val",
+      "label": "우유 값",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 999999,
+      "format": "{v}cr",
+      "quiet": true
     },
     {
       "id": "honey",
@@ -113,6 +33,16 @@
       "format": "{v}병"
     },
     {
+      "id": "honey_val",
+      "label": "꿀 값",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 999999,
+      "format": "{v}cr",
+      "quiet": true
+    },
+    {
       "id": "liquor",
       "label": "술",
       "type": "int",
@@ -122,10 +52,20 @@
       "format": "{v}병"
     },
     {
+      "id": "liquor_val",
+      "label": "술 값",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 999999,
+      "format": "{v}cr",
+      "quiet": true
+    },
+    {
       "id": "water",
       "label": "식수",
       "type": "int",
-      "init": 20,
+      "init": 12,
       "min": 0,
       "max": 9999,
       "format": "{v}L"
@@ -134,7 +74,7 @@
       "id": "fuel",
       "label": "연료",
       "type": "int",
-      "init": 12,
+      "init": 24,
       "min": 0,
       "max": 9999,
       "format": "{v}kg"
@@ -143,35 +83,10 @@
       "id": "feed",
       "label": "사료",
       "type": "int",
-      "init": 16,
+      "init": 10,
       "min": 0,
       "max": 9999,
       "format": "{v}포대"
-    },
-    {
-      "id": "condition",
-      "label": "컨디션",
-      "type": "int",
-      "init": 70,
-      "min": 0,
-      "max": 100
-    },
-    {
-      "id": "satiety",
-      "label": "포만",
-      "type": "int",
-      "init": 70,
-      "min": 0,
-      "max": 100
-    },
-    {
-      "id": "intimacy",
-      "label": "친밀도",
-      "type": "int",
-      "init": 10,
-      "min": 0,
-      "max": 100,
-      "desc": "매니저와 아즈키의 친밀도 — 다정한 대화·돌봄·관계 장면이면 +1~3, 무시·거친 대우면 −1~5. 변화가 없으면 적지 마라."
     },
     {
       "id": "power",
@@ -183,17 +98,8 @@
       "format": "{v}%"
     },
     {
-      "id": "field",
-      "label": "밭 생장",
-      "type": "int",
-      "init": 0,
-      "min": 0,
-      "max": 200,
-      "format": "{v}%"
-    },
-    {
-      "id": "upg_tank",
-      "label": "배양조 개량",
+      "id": "upg_refine",
+      "label": "정제실",
       "type": "int",
       "init": 0,
       "min": 0,
@@ -201,15 +107,7 @@
     },
     {
       "id": "upg_boiler",
-      "label": "보일러 개량",
-      "type": "int",
-      "init": 0,
-      "min": 0,
-      "max": 2
-    },
-    {
-      "id": "upg_field",
-      "label": "관개 설비",
+      "label": "보일러",
       "type": "int",
       "init": 0,
       "min": 0,
@@ -247,22 +145,6 @@
       "min": 0,
       "max": 99,
       "format": "{v}회"
-    },
-    {
-      "id": "qsum",
-      "label": "품질 누계",
-      "type": "int",
-      "init": 0,
-      "min": 0,
-      "max": 999
-    },
-    {
-      "id": "qdays",
-      "label": "생산일 수",
-      "type": "int",
-      "init": 0,
-      "min": 0,
-      "max": 7
     },
     {
       "id": "diet",
@@ -318,7 +200,17 @@
       "type": "int",
       "init": 0,
       "min": 0,
-      "max": 100
+      "max": 100,
+      "quiet": true
+    },
+    {
+      "id": "bought",
+      "label": "방금 산 개수",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
     },
     {
       "id": "difficulty",
@@ -339,6 +231,150 @@
       "min": 0,
       "max": 1440,
       "desc": "이번 응답에서 흐른 시간(분) — 대화 몇 분, 일 한두 시간. 자정을 넘겨도 깨어 있으면 아직 그날 밤이다. 잠들어 이튿날이 되거나 밤을 새워 날이 밝으면 여기 적지 말고 day_passed로."
+    },
+    {
+      "id": "a_in",
+      "label": "아즈키 합류",
+      "type": "bool",
+      "init": true
+    },
+    {
+      "id": "a_job",
+      "label": "아즈키 담당",
+      "type": "enum",
+      "enum": [
+        "우유",
+        "꿀",
+        "술",
+        "식수",
+        "연료",
+        "농장"
+      ],
+      "init": "우유"
+    },
+    {
+      "id": "a_rest",
+      "label": "아즈키 쉬는 날",
+      "type": "enum",
+      "enum": [
+        "0일",
+        "1일",
+        "2일",
+        "3일"
+      ],
+      "init": "2일"
+    },
+    {
+      "id": "a_cond",
+      "label": "아즈키 컨디션",
+      "type": "int",
+      "init": 70,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "a_sat",
+      "label": "아즈키 포만",
+      "type": "int",
+      "init": 70,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "a_mood",
+      "label": "아즈키 기분",
+      "type": "int",
+      "init": 60,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "a_int",
+      "label": "아즈키 친밀도",
+      "type": "int",
+      "init": 10,
+      "min": 0,
+      "max": 100,
+      "desc": "매니저와 아즈키의 친밀도 — 다정한 대화·돌봄·관계 장면이면 +1~3, 무시·거친 대우면 −1~5. 변화가 없으면 적지 마라."
+    },
+    {
+      "id": "a_care",
+      "label": "아즈키 오늘 돌봄",
+      "type": "int",
+      "init": 0,
+      "min": -5,
+      "max": 3,
+      "quiet": true,
+      "desc": "오늘 하루 아즈키의 기분에 닿은 일 — 다정한 대화·칭찬·함께 보낸 시간이면 +1~3, 다툼·무시면 −1~5. 먹은 음식은 세지 마라(시스템 몫). 없으면 적지 마라."
+    },
+    {
+      "id": "a_down",
+      "label": "아즈키 쓰러진 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 3,
+      "quiet": true
+    },
+    {
+      "id": "a_did",
+      "label": "아즈키 지난 하루",
+      "type": "enum",
+      "enum": [
+        "—",
+        "쓰러짐",
+        "정산날",
+        "휴식",
+        "우유",
+        "꿀",
+        "술",
+        "식수",
+        "연료",
+        "농장"
+      ],
+      "init": "—",
+      "quiet": true
+    },
+    {
+      "id": "a_res",
+      "label": "아즈키 지난 품질",
+      "type": "enum",
+      "enum": [
+        "—",
+        "상급",
+        "보통",
+        "하급",
+        "불량"
+      ],
+      "init": "—",
+      "quiet": true
+    },
+    {
+      "id": "a_got",
+      "label": "아즈키 지난 생산",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 999,
+      "quiet": true
+    },
+    {
+      "id": "a_r1",
+      "label": "아즈키 불량 굴림",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 100,
+      "quiet": true
+    },
+    {
+      "id": "a_r2",
+      "label": "아즈키 등급 굴림",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 100,
+      "quiet": true
     }
   ],
   "assets": {
@@ -349,7 +385,7 @@
         "source": "아즈키 감정 (심코어) — 바이오로이드/에셋-이름.json",
         "sep": ".",
         "format": "<img=\"{name}\">",
-        "usage": "아즈키가 등장하거나 말할 때마다 그 대화문 앞에 1장 — 지금 표정으로. 못 고르겠으면 default.",
+        "usage": "아즈키 등장·대사마다 그 대화문 앞에 1장 — 지금 표정으로. 못 고르겠으면 default.",
         "slots": [
           {
             "id": "who",
@@ -531,14 +567,16 @@
       "expr": "hour < 5 ? \"밤\" : (hour < 11 ? \"아침\" : (hour < 14 ? \"낮\" : (hour < 17 ? \"오후\" : (hour < 20 ? \"저녁\" : \"밤\"))))"
     },
     {
-      "id": "job_label",
-      "label": "오늘 일",
-      "expr": "today_job == \"\" ? \"🧾 정산날\" : today_job"
+      "id": "joined",
+      "label": "식구",
+      "expr": "(a_in ? 1 : 0)",
+      "format": "{v}명"
     },
     {
-      "id": "is_prod",
-      "label": "생산일",
-      "expr": "today_job == \"우유\" or today_job == \"꿀\" or today_job == \"술\" or today_job == \"식수\" or today_job == \"연료\""
+      "id": "heads",
+      "label": "먹는 입",
+      "expr": "joined",
+      "format": "{v}명"
     },
     {
       "id": "interest",
@@ -549,48 +587,8 @@
     {
       "id": "fuel_need",
       "label": "하루 연료",
-      "expr": "max(1, 2 - upg_boiler + (difficulty == \"위험\" ? 1 : (difficulty == \"평화\" ? -1 : 0)))",
+      "expr": "max(1, 3 - upg_boiler + (difficulty == \"위험\" ? 1 : (difficulty == \"평화\" ? -1 : 0)))",
       "format": "{v}kg"
-    },
-    {
-      "id": "pm",
-      "label": "생산 배율",
-      "expr": "(0.4 + 0.6 * condition / 100) * (satiety < 30 ? 0.6 : 1) * (1 + 0.15 * upg_tank)"
-    },
-    {
-      "id": "dm_milk",
-      "label": "우유 식단 배율",
-      "expr": "diet == \"단백\" ? 1.5 : (diet == \"기본\" ? 1 : 0.8)"
-    },
-    {
-      "id": "dm_honey",
-      "label": "꿀 식단 배율",
-      "expr": "diet == \"당분\" ? 1.5 : (diet == \"기본\" ? 1 : 0.8)"
-    },
-    {
-      "id": "dm_liquor",
-      "label": "술 식단 배율",
-      "expr": "diet == \"당분\" ? 1.5 : (diet == \"기본\" ? 1 : 0.8)"
-    },
-    {
-      "id": "dm_water",
-      "label": "식수 식단 배율",
-      "expr": "diet == \"수분\" ? 1.5 : (diet == \"기본\" ? 1 : 0.8)"
-    },
-    {
-      "id": "dm_fuel",
-      "label": "연료 식단 배율",
-      "expr": "diet == \"섬유\" ? 1.5 : (diet == \"기본\" ? 1 : 0.8)"
-    },
-    {
-      "id": "grade",
-      "label": "이번 주 등급",
-      "expr": "qdays == 0 ? \"B\" : (qsum / qdays >= 75 ? \"A\" : (qsum / qdays >= 50 ? \"B\" : \"C\"))"
-    },
-    {
-      "id": "gmul",
-      "label": "등급 배율",
-      "expr": "grade == \"A\" ? 1.2 : (grade == \"C\" ? 0.8 : 1)"
     },
     {
       "id": "tank_temp",
@@ -602,20 +600,86 @@
       "id": "paid_label",
       "label": "이자 납입",
       "expr": "interest_paid ? \"납입 ✓\" : (interest > 0 ? \"미납 — 일요일 통신판매에서\" : \"빚 없음\")"
+    },
+    {
+      "id": "lack_feed",
+      "label": "모자란 사료",
+      "expr": "max(0, heads * 8 - feed)"
+    },
+    {
+      "id": "lack_water",
+      "label": "모자란 식수",
+      "expr": "max(0, heads * 8 - water)"
+    },
+    {
+      "id": "lack_fuel",
+      "label": "모자란 연료",
+      "expr": "max(0, fuel_need * 8 - fuel)"
+    },
+    {
+      "id": "supply_cost",
+      "label": "살림값",
+      "expr": "lack_feed * 8 + lack_water * 3 + lack_fuel * 5",
+      "format": "{v}cr"
+    },
+    {
+      "id": "a_bad",
+      "label": "아즈키 불량 확률",
+      "expr": "(a_cond >= 60 ? 0 : (a_cond >= 40 ? 10 : (a_cond >= 20 ? 35 : 70)))",
+      "format": "{v}%"
+    },
+    {
+      "id": "a_hi",
+      "label": "아즈키 상급 확률",
+      "expr": "(a_mood >= 80 ? 60 : (a_mood >= 60 ? 40 : (a_mood >= 40 ? 20 : 5)))",
+      "format": "{v}%"
+    },
+    {
+      "id": "a_mid",
+      "label": "아즈키 보통 확률",
+      "expr": "(a_mood >= 80 ? 35 : (a_mood >= 60 ? 50 : (a_mood >= 40 ? 55 : 45)))",
+      "format": "{v}%"
+    },
+    {
+      "id": "a_now",
+      "label": "아즈키 오늘 일",
+      "expr": "a_down > 0 ? \"쓰러져 쉼\" : (today_a == \"\" ? \"정산날\" : today_a)"
+    },
+    {
+      "id": "a_say",
+      "label": "아즈키 지난 하루",
+      "expr": "a_did + (a_res == \"불량\" ? \" 불량(전부 버림)\" : (a_got > 0 ? \" \" + a_got + (a_did == \"우유\" ? \"병\" : (a_did == \"꿀\" ? \"병\" : (a_did == \"술\" ? \"병\" : (a_did == \"식수\" ? \"L\" : (a_did == \"연료\" ? \"kg\" : \"\"))))) + (a_did == \"우유\" or a_did == \"꿀\" or a_did == \"술\" ? \" \" + a_res : \"\") : \"\"))"
     }
   ],
   "schedule": {
-    "label": "이번 주 일정",
+    "label": "이번 주 배정",
     "icon": "📅",
-    "days": {
-      "월": "job_mon",
-      "화": "job_tue",
-      "수": "job_wed",
-      "목": "job_thu",
-      "금": "job_fri",
-      "토": "job_sat"
-    },
     "settleDay": "일",
+    "restWord": "휴식",
+    "restDays": {
+      "0일": [],
+      "1일": [
+        "목"
+      ],
+      "2일": [
+        "수",
+        "토"
+      ],
+      "3일": [
+        "화",
+        "목",
+        "토"
+      ]
+    },
+    "crew": [
+      {
+        "id": "a",
+        "label": "아즈키",
+        "job": "a_job",
+        "rest": "a_rest",
+        "info": "컨디션 {a_cond} · 기분 {a_mood} · 불량 {a_bad}% · 상급 {a_hi}%"
+      }
+    ],
     "fastForward": {
       "label": "빨리 가기",
       "days": [
@@ -625,9 +689,9 @@
         "목",
         "금"
       ],
-      "confirm": "이번 주 남은 날을 건너뜁니다 — 다음 입력에 일요일 아침까지 날마다 계획대로 정산해요.",
-      "stopWhen": "fuel < fuel_need or feed < 2 or water < 1 or condition < 25 or satiety < 20",
-      "stopLabel": "{fuel < fuel_need ? \"연료가 모자란다\" : (feed < 2 ? \"사료가 모자란다\" : (water < 1 ? \"식수가 바닥났다\" : (condition < 25 ? \"아즈키가 지쳤다\" : \"아즈키가 굶주렸다\")))}",
+      "confirm": "이번 주 남은 날을 건너뜁니다 — 다음 입력에 일요일 아침까지 날마다 배정대로 정산해요. 대화가 없는 날은 기분이 안 올라요.",
+      "stopWhen": "fuel < fuel_need or feed < heads or water < heads or (a_in and a_cond < 25) or (a_in and a_sat < 20)",
+      "stopLabel": "{(fuel < fuel_need ? \"연료가 모자란다\" : (feed < heads ? \"사료가 모자란다\" : (water < heads ? \"식수가 모자란다\" : ((a_in and a_cond < 25) ? (a_in and a_cond < 25 ? \"아즈키가 지쳤다\" : \"\") : (a_in and a_sat < 20 ? \"아즈키가 굶주렸다\" : \"\")))))}",
       "report": [
         "milk",
         "honey",
@@ -635,10 +699,8 @@
         "water",
         "fuel",
         "feed",
-        "field",
-        "condition",
-        "satiety",
-        "power"
+        "a_cond",
+        "a_mood"
       ]
     }
   },
@@ -648,14 +710,18 @@
       "label": "🥛 우유 출하",
       "mode": "oneshot",
       "when": "weekday == \"일\" and milk > 0",
-      "inject": "[통신판매] 우유를 전부 출하했다 — 값은 장부에 들어왔다.",
+      "inject": "[통신판매] 우유를 전부 출하했다 — 값은 등급대로 장부에 들어왔다.",
       "effects": [
         {
           "set": "credits",
-          "expr": "credits + round(milk * 9 * gmul)"
+          "expr": "credits + milk_val"
         },
         {
           "set": "milk",
+          "expr": "0"
+        },
+        {
+          "set": "milk_val",
           "expr": "0"
         }
       ]
@@ -665,14 +731,18 @@
       "label": "🍯 꿀 출하",
       "mode": "oneshot",
       "when": "weekday == \"일\" and honey > 0",
-      "inject": "[통신판매] 꿀을 전부 출하했다 — 값은 장부에 들어왔다.",
+      "inject": "[통신판매] 꿀을 전부 출하했다 — 값은 등급대로 장부에 들어왔다.",
       "effects": [
         {
           "set": "credits",
-          "expr": "credits + round(honey * 22 * gmul)"
+          "expr": "credits + honey_val"
         },
         {
           "set": "honey",
+          "expr": "0"
+        },
+        {
+          "set": "honey_val",
           "expr": "0"
         }
       ]
@@ -682,49 +752,53 @@
       "label": "🍶 술 출하",
       "mode": "oneshot",
       "when": "weekday == \"일\" and liquor > 0",
-      "inject": "[통신판매] 술을 전부 출하했다 — 값은 장부에 들어왔다.",
+      "inject": "[통신판매] 술을 전부 출하했다 — 값은 등급대로 장부에 들어왔다.",
       "effects": [
         {
           "set": "credits",
-          "expr": "credits + round(liquor * 50 * gmul)"
+          "expr": "credits + liquor_val"
         },
         {
           "set": "liquor",
+          "expr": "0"
+        },
+        {
+          "set": "liquor_val",
           "expr": "0"
         }
       ]
     },
     {
       "id": "sell_water",
-      "label": "💧 식수 출하 (10L 남김)",
+      "label": "💧 남는 식수 출하",
       "mode": "oneshot",
-      "when": "weekday == \"일\" and water > 10",
-      "inject": "[통신판매] 식수를 10L만 남기고 출하했다 — 값은 장부에 들어왔다.",
+      "when": "weekday == \"일\" and water > heads * 8",
+      "inject": "[통신판매] 한 주 치만 남기고 식수를 출하했다 — 값은 장부에 들어왔다.",
       "effects": [
         {
           "set": "credits",
-          "expr": "credits + round((water - 10) * 2 * gmul)"
+          "expr": "credits + (water - heads * 8) * 3"
         },
         {
           "set": "water",
-          "expr": "min(water, 10)"
+          "expr": "heads * 8"
         }
       ]
     },
     {
       "id": "sell_fuel",
-      "label": "🪵 연료 출하 (한 주 치 남김)",
+      "label": "🪵 남는 연료 출하",
       "mode": "oneshot",
-      "when": "weekday == \"일\" and fuel > fuel_need * 7",
-      "inject": "[통신판매] 연료를 한 주 치만 남기고 출하했다 — 값은 장부에 들어왔다.",
+      "when": "weekday == \"일\" and fuel > fuel_need * 8",
+      "inject": "[통신판매] 한 주 치만 남기고 연료를 출하했다 — 값은 장부에 들어왔다.",
       "effects": [
         {
           "set": "credits",
-          "expr": "credits + round((fuel - fuel_need * 7) * 12 * gmul)"
+          "expr": "credits + (fuel - fuel_need * 8) * 5"
         },
         {
           "set": "fuel",
-          "expr": "fuel_need * 7"
+          "expr": "fuel_need * 8"
         }
       ]
     },
@@ -746,19 +820,47 @@
       ]
     },
     {
-      "id": "buy_feed",
-      "label": "🌾 사료 20포대 (160cr)",
+      "id": "buy_supply",
+      "label": "🛒 한 주 살림 채우기",
       "mode": "oneshot",
-      "when": "weekday == \"일\" and credits >= 160",
-      "inject": "[통신판매] 사료 20포대를 주문했다 — 통신판매 트럭이 내려놓고 갔다.",
+      "when": "weekday == \"일\" and supply_cost > 0 and credits >= 3",
+      "inject": "[통신판매] 한 주 치 살림(사료·식수·연료)을 주문했다 — 통신판매 트럭이 내려놓고 갔다.",
       "effects": [
         {
-          "set": "feed",
-          "expr": "feed + 20"
+          "set": "bought",
+          "expr": "min(lack_feed, floor(credits / 8))"
         },
         {
           "set": "credits",
-          "expr": "credits - 160"
+          "expr": "credits - bought * 8"
+        },
+        {
+          "set": "feed",
+          "expr": "feed + bought"
+        },
+        {
+          "set": "bought",
+          "expr": "min(lack_water, floor(credits / 3))"
+        },
+        {
+          "set": "credits",
+          "expr": "credits - bought * 3"
+        },
+        {
+          "set": "water",
+          "expr": "water + bought"
+        },
+        {
+          "set": "bought",
+          "expr": "min(lack_fuel, floor(credits / 5))"
+        },
+        {
+          "set": "credits",
+          "expr": "credits - bought * 5"
+        },
+        {
+          "set": "fuel",
+          "expr": "fuel + bought"
         }
       ]
     },
@@ -784,59 +886,63 @@
       "label": "🌙 하루 마감",
       "mode": "oneshot",
       "dayClose": true,
-      "inject": "[하루 마감] 그날 일을 마치고 잠들었다 — 하루치 생산·소비는 시스템이 정산했다. 이튿날 아침 장면으로 이어 쓴다.",
+      "inject": "[하루 마감] 그날 일을 마치고 잠들었다 — 하루치 생산·소비는 시스템이 정산했다(현황의 \"지난 하루\"). 이튿날 아침 장면으로 이어 쓴다.",
       "effects": [
         {
-          "set": "qsum",
-          "expr": "qsum + (is_prod ? condition : 0)"
+          "set": "a_did",
+          "expr": "not a_in ? \"—\" : (a_down > 0 ? \"쓰러짐\" : (today_a == \"\" ? \"정산날\" : today_a))"
         },
         {
-          "set": "qdays",
-          "expr": "qdays + (is_prod ? 1 : 0)"
+          "set": "a_r1",
+          "expr": "rand(1, 100)"
+        },
+        {
+          "set": "a_r2",
+          "expr": "rand(1, 100)"
+        },
+        {
+          "set": "a_res",
+          "expr": "(a_did == \"우유\" or a_did == \"꿀\" or a_did == \"술\") ? (a_r1 <= a_bad ? \"불량\" : (a_r2 <= a_hi ? \"상급\" : (a_r2 <= a_hi + a_mid ? \"보통\" : \"하급\"))) : ((a_did == \"식수\" or a_did == \"연료\") ? (a_r1 <= a_bad ? \"불량\" : \"보통\") : \"—\")"
+        },
+        {
+          "set": "a_got",
+          "expr": "(a_res == \"—\" or a_res == \"불량\") ? 0 : (a_did == \"우유\" ? max(0, min(12 + (diet == \"단백\" ? 2 : 0) + (upg_refine == 1 ? 1 : (upg_refine == 2 ? 2 : (upg_refine == 3 ? 3 : 0))), 80 - milk)) : (a_did == \"꿀\" ? max(0, min(6 + (diet == \"당분\" ? 1 : 0) + (upg_refine == 1 ? 1 : (upg_refine == 2 ? 1 : (upg_refine == 3 ? 2 : 0))), 40 - honey)) : (a_did == \"술\" ? max(0, min(4 + (diet == \"당분\" ? 1 : 0) + (upg_refine == 1 ? 0 : (upg_refine == 2 ? 1 : (upg_refine == 3 ? 1 : 0))), 26 - liquor)) : (a_did == \"식수\" ? 32 + (diet == \"수분\" ? 5 : 0) : (a_did == \"연료\" ? 19 + (diet == \"섬유\" ? 3 : 0) : 0)))))"
         },
         {
           "set": "milk",
-          "expr": "milk + (today_job == \"우유\" ? round(14 * dm_milk * pm) : 0)"
+          "expr": "milk + (a_did == \"우유\" ? a_got : 0)"
+        },
+        {
+          "set": "milk_val",
+          "expr": "milk_val + (a_did == \"우유\" ? a_got * (a_res == \"상급\" ? 11 : (a_res == \"보통\" ? 8 : 5)) : 0)"
         },
         {
           "set": "honey",
-          "expr": "honey + (today_job == \"꿀\" ? round(6 * dm_honey * pm) : 0)"
+          "expr": "honey + (a_did == \"꿀\" ? a_got : 0)"
+        },
+        {
+          "set": "honey_val",
+          "expr": "honey_val + (a_did == \"꿀\" ? a_got * (a_res == \"상급\" ? 21 : (a_res == \"보통\" ? 16 : 11)) : 0)"
         },
         {
           "set": "liquor",
-          "expr": "liquor + (today_job == \"술\" ? round(3 * dm_liquor * pm) : 0)"
+          "expr": "liquor + (a_did == \"술\" ? a_got : 0)"
+        },
+        {
+          "set": "liquor_val",
+          "expr": "liquor_val + (a_did == \"술\" ? a_got * (a_res == \"상급\" ? 32 : (a_res == \"보통\" ? 24 : 16)) : 0)"
         },
         {
           "set": "water",
-          "expr": "water + (today_job == \"식수\" ? round(16 * dm_water * pm) : 0)"
+          "expr": "water + (a_did == \"식수\" ? a_got : 0)"
         },
         {
           "set": "fuel",
-          "expr": "fuel + (today_job == \"연료\" ? round(8 * dm_fuel * pm) : 0)"
-        },
-        {
-          "set": "field",
-          "expr": "field + (today_job == \"밭일\" ? round(25 * (water >= 3 ? 1 : 0.5) * (1 + 0.25 * upg_field)) : 0)"
-        },
-        {
-          "set": "water",
-          "expr": "today_job == \"밭일\" ? max(water - 3, 0) : water"
+          "expr": "fuel + (a_did == \"연료\" ? a_got : 0)"
         },
         {
           "set": "feed",
-          "expr": "feed + (field >= 100 ? 14 : 0)"
-        },
-        {
-          "set": "field",
-          "expr": "field >= 100 ? field - 100 : field"
-        },
-        {
-          "set": "satiety",
-          "expr": "clamp(satiety + (feed >= 2 ? 20 : -35) - ((is_prod or today_job == \"밭일\") ? 10 : 0), 0, 100)"
-        },
-        {
-          "set": "feed",
-          "expr": "max(feed - 2, 0)"
+          "expr": "feed + (a_did == \"농장\" ? 4 : 0)"
         },
         {
           "set": "power",
@@ -847,12 +953,36 @@
           "expr": "max(fuel - fuel_need, 0)"
         },
         {
-          "set": "condition",
-          "expr": "clamp(condition + (today_job == \"술\" ? -10 : (is_prod ? -6 : (today_job == \"밭일\" ? -8 : (today_job == \"휴식\" ? 15 : 5)))) + (power < 40 ? -10 : 0) + (satiety < 30 ? -10 : 0) + (water < 1 ? -10 : 0), 0, 100)"
+          "set": "a_sat",
+          "expr": "a_in ? clamp(a_sat + (feed >= heads ? 20 : -35) - (a_did == \"우유\" or a_did == \"꿀\" or a_did == \"술\" or a_did == \"식수\" or a_did == \"연료\" or a_did == \"농장\" ? 10 : 0), 0, 100) : a_sat"
+        },
+        {
+          "set": "a_cond",
+          "expr": "a_in ? clamp(a_cond + (a_did == \"우유\" ? -10 : (a_did == \"꿀\" ? -10 : (a_did == \"술\" ? -12 : (a_did == \"식수\" ? -6 : (a_did == \"연료\" ? -6 : (a_did == \"농장\" ? 5 : (a_did == \"휴식\" ? 20 : (a_did == \"쓰러짐\" ? 15 : (a_did == \"정산날\" ? 10 : 0))))))))) + (power < 40 ? -10 : 0) + (a_sat < 30 ? -10 : 0) + (water < heads ? -10 : 0), 0, 100) : a_cond"
+        },
+        {
+          "set": "a_mood",
+          "expr": "a_in ? clamp(a_mood + a_care, 0, 100) : a_mood"
+        },
+        {
+          "set": "a_mood",
+          "expr": "a_in ? clamp(a_mood + (a_mood >= 80 ? -3 : (a_mood >= 65 ? -2 : (a_mood >= 40 ? 0 : 2))) + (a_did == \"우유\" ? -4 : (a_did == \"꿀\" ? -4 : (a_did == \"술\" ? -4 : (a_did == \"식수\" ? -4 : (a_did == \"연료\" ? -4 : (a_did == \"농장\" ? 1 : (a_did == \"휴식\" ? 6 : 0))))))) + (a_res == \"불량\" ? -5 : 0) + (a_sat < 30 ? -5 : 0) + (a_down == 0 and a_cond <= 0 ? -15 : 0), 0, 100) : a_mood"
+        },
+        {
+          "set": "a_down",
+          "expr": "a_in ? (a_down > 0 ? a_down - 1 : (a_cond <= 0 ? 3 : 0)) : 0"
+        },
+        {
+          "set": "a_care",
+          "expr": "0"
+        },
+        {
+          "set": "feed",
+          "expr": "max(feed - heads, 0)"
         },
         {
           "set": "water",
-          "expr": "max(water - 1, 0)"
+          "expr": "max(water - heads, 0)"
         },
         {
           "set": "wx_roll",
@@ -879,14 +1009,6 @@
           "expr": "weekday == \"일\" ? false : interest_paid"
         },
         {
-          "set": "qsum",
-          "expr": "weekday == \"일\" ? 0 : qsum"
-        },
-        {
-          "set": "qdays",
-          "expr": "weekday == \"일\" ? 0 : qdays"
-        },
-        {
           "set": "location",
           "expr": "\"숙소\""
         }
@@ -902,7 +1024,7 @@
       {
         "id": "diet",
         "label": "🍳 식단",
-        "note": "맞는 품목 ×1.5 — 단백 → 우유 · 당분 → 꿀·술 · 수분 → 식수 · 섬유 → 연료. 다른 품목은 ×0.8, 비우면 기본(모두 ×1). 다음 하루 마감부터.",
+        "note": "다 같이 한 식탁. 맞는 담당이 더 낸다 — 단백 우유 +2병 · 당분 꿀 +1병, 술 +1병 · 수분 식수 +5L · 섬유 연료 +3kg. 비우면 기본. 다음 하루 마감부터.",
         "slots": [
           {
             "var": "diet",
@@ -913,12 +1035,12 @@
       {
         "id": "store",
         "label": "📦 창고",
-        "template": "<div><b>📦 창고</b> — {date} ({weekday})</div><div>우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병</div><div>식수 {water}L — 하루 마시기 1L, 밭일 날 3L 더</div><div>연료 {fuel}kg — 하루 {fuel_need}kg, 한 주 {fuel_need * 7}kg (탱크 {tank_temp}°C · 전력 {power}%)</div><div>사료 {feed}포대 — 하루 2포대 (포만 {satiety})</div><div>밭 {field}% — 100%면 수확(사료 14포대)</div>"
+        "template": "<div><b>📦 창고</b> — {date} ({weekday})</div><div>우유 {milk} / 80병 — 팔면 {milk_val}cr</div><div>꿀 {honey} / 40병 — 팔면 {honey_val}cr</div><div>술 {liquor} / 26병 — 팔면 {liquor_val}cr</div><div>사료 {feed}포대 · 식수 {water}L — 하루 {heads}씩</div><div>연료 {fuel}kg — 하루 {fuel_need}kg (탱크 {tank_temp}°C · 전력 {power}%)</div><div>용량을 넘긴 품목은 버려진다</div>"
       },
       {
         "id": "ledger",
         "label": "📒 장부",
-        "template": "<div><b>📒 장부</b> — {week}주차</div><div>소지금 {credits}cr · 빚 {debt}cr</div><div>이번 주 이자 {interest}cr — {paid_label}</div><div>연체 {late}회 · 이번 주 등급 {grade} (생산일 컨디션 평균 — A ×1.2 · B ×1 · C ×0.8)</div>"
+        "template": "<div><b>📒 장부</b> — {week}주차</div><div>소지금 {credits}cr · 빚 {debt}cr</div><div>이번 주 이자 {interest}cr — {paid_label} · 연체 {late}회</div><div>{a_in and a_did != \"—\" ? \"아즈키 — 지난 하루 \" + a_say : \"\"}</div>"
       },
       {
         "id": "shop",
@@ -930,31 +1052,30 @@
           "sell_water",
           "sell_fuel",
           "pay_interest",
-          "buy_feed",
+          "buy_supply",
           "pay_principal"
         ],
+        "template": "<div><b>🏪 통신판매</b> — 일요일에만 트럭이 온다 · 오늘 {weekday}</div><div>값(cr) 상·보통·하: 우유 11·8·5 / 꿀 21·16·11 / 술 32·24·16 · 식수 3 · 연료 5 · 사료 8</div><div>소지금 {credits}cr · 이번 주 이자 {interest}cr ({paid_label}) · 한 주 살림 {supply_cost}cr</div><div>같이 걸면 출하 → 이자 → 살림 → 원금 차례 — 돈이 모자라면 뒤엣것이 취소된다 · 시설은 누르는 즉시 값이 빠진다</div>"
+      },
+      {
+        "id": "works",
+        "label": "🔧 시설",
+        "note": "정제실 — 하루 생산 우유 +1/+2/+3 · 꿀 +1/+1/+2 · 술 +0/+1/+1. 보일러 — 하루 연료 1kg씩 덜 든다.",
         "items": [
           {
-            "var": "upg_tank",
+            "var": "upg_refine",
             "max": 3,
-            "cost": "600 * (upg_tank + 1)",
+            "cost": "(upg_refine == 1 ? 1000 : (upg_refine == 2 ? 1700 : 500))",
             "requires": "weekday == \"일\""
           },
           {
             "var": "upg_boiler",
             "max": 2,
-            "cost": "500 * (upg_boiler + 1)",
+            "cost": "(upg_boiler == 1 ? 800 : 400)",
             "requires": "weekday == \"일\" and fuel_need > 1",
             "requiresLabel": "일요일에만 — 하루 연료가 이미 1kg이면 더 줄일 수 없다"
-          },
-          {
-            "var": "upg_field",
-            "max": 2,
-            "cost": "400 * (upg_field + 1)",
-            "requires": "weekday == \"일\""
           }
-        ],
-        "template": "<div><b>🏪 통신판매</b> — 일요일에만 트럭이 온다 · 오늘 {weekday}</div><div>값(cr): 우유 9 · 꿀 22 · 술 50 · 식수 2 · 연료 12 — 등급 {grade} ×{gmul}</div><div>식수는 10L, 연료는 한 주 치({fuel_need * 7}kg)를 남기고 판다 · 소지금 {credits}cr · 이번 주 이자 {interest}cr ({paid_label})</div><div>같이 걸면 출하 → 이자 → 사료 → 원금 차례 — 돈이 모자라면 뒤엣것이 취소된다 · 개량은 누르는 즉시 값이 빠진다</div>"
+        ]
       }
     ]
   },
@@ -1000,11 +1121,11 @@
           "weight": 2,
           "when": "season != \"겨울\"",
           "omen": "서쪽 하늘이 낮게 깔리고 바람이 눅눅하다.",
-          "notify": "밤새 폭우가 쏟아져 밭고랑이 패였다.",
+          "notify": "밤새 폭우가 쏟아져 창고 지붕이 샜다 — 사료 몇 포대가 젖어 못 쓰게 됐다.",
           "effects": [
             {
-              "set": "field",
-              "expr": "max(field - 15, 0)"
+              "set": "feed",
+              "expr": "max(feed - 2, 0)"
             },
             {
               "set": "weather",
@@ -1016,11 +1137,11 @@
           "id": "sunshine",
           "weight": 2,
           "when": "season == \"봄\" or season == \"여름\"",
-          "notify": "볕 좋은 날이 이어져 밭 작물이 쑥 자랐다.",
+          "notify": "볕 좋은 날이 이어져 밭에서 거둔 것이 넉넉했다 — 사료가 늘었다.",
           "effects": [
             {
-              "set": "field",
-              "expr": "min(field + 15, 100)"
+              "set": "feed",
+              "expr": "feed + 4"
             }
           ]
         },
@@ -1031,8 +1152,8 @@
           "notify": "배양조 모니터에 이상 신호가 떴다 — 아즈키가 하루 종일 기운이 없었다.",
           "effects": [
             {
-              "set": "condition",
-              "expr": "max(condition - 12, 0)"
+              "set": "a_cond",
+              "expr": "max(a_cond - 12, 0)"
             }
           ]
         },
@@ -1044,10 +1165,14 @@
           "effects": [
             {
               "set": "credits",
-              "expr": "credits + liquor * 60"
+              "expr": "credits + liquor_val + liquor * 6"
             },
             {
               "set": "liquor",
+              "expr": "0"
+            },
+            {
+              "set": "liquor_val",
               "expr": "0"
             }
           ]
@@ -1061,12 +1186,12 @@
         {
           "id": "azki_gift",
           "weight": 1,
-          "when": "intimacy >= 30",
+          "when": "a_int >= 30",
           "notify": "아즈키가 밭 가장자리에서 꺾어 온 들꽃을 관리 사무실 책상에 놓아 두었다.",
           "effects": [
             {
-              "set": "intimacy",
-              "expr": "min(intimacy + 3, 100)"
+              "set": "a_int",
+              "expr": "min(a_int + 3, 100)"
             }
           ]
         }
@@ -1086,6 +1211,12 @@
         "once": true,
         "effects": [],
         "notify": "중앙신용청에서 완납 증명서가 왔다 — 정제소의 빚이 모두 청산됐다."
+      },
+      {
+        "id": "a_faint",
+        "when": "a_down > 0",
+        "effects": [],
+        "notify": "아즈키가 지쳐 쓰러졌다 — 며칠은 일을 못 하고 누워 있어야 한다."
       }
     ]
   },
@@ -1135,9 +1266,6 @@
             "var": "week"
           },
           {
-            "var": "job_label"
-          },
-          {
             "var": "diet"
           },
           {
@@ -1152,22 +1280,40 @@
         "label": "아즈키",
         "items": [
           {
-            "var": "condition",
+            "var": "a_now",
+            "label": "오늘"
+          },
+          {
+            "var": "a_cond",
+            "label": "컨디션",
             "bar": {
               "max": 100
             }
           },
           {
-            "var": "satiety",
+            "var": "a_mood",
+            "label": "기분",
             "bar": {
               "max": 100
             }
           },
           {
-            "var": "intimacy",
+            "var": "a_sat",
+            "label": "포만",
             "bar": {
               "max": 100
             }
+          },
+          {
+            "var": "a_int",
+            "label": "친밀도",
+            "bar": {
+              "max": 100
+            }
+          },
+          {
+            "var": "a_say",
+            "label": "지난 하루"
           }
         ]
       },
@@ -1207,10 +1353,10 @@
             "var": "tank_temp"
           },
           {
-            "var": "field",
-            "bar": {
-              "max": 100
-            }
+            "var": "upg_refine"
+          },
+          {
+            "var": "upg_boiler"
           }
         ]
       },
@@ -1231,17 +1377,14 @@
           },
           {
             "var": "late"
-          },
-          {
-            "var": "grade"
           }
         ]
       }
     ]
   },
   "promptState": {
-    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather}\n오늘 일: {job_label} · 식단: {diet}\n아즈키: 컨디션 {condition} · 포만 {satiety} · 친밀도 {intimacy}\n창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 밭 {field}%\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회 · 이번 주 배치 등급 {grade}",
-    "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·재고·돈은 시스템이 정한다 — 현황의 숫자를 그대로 쓰고 지어내지 마라.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
+    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} · 식단 {diet}\n아즈키: 오늘 {a_now} · 컨디션 {a_cond} · 기분 {a_mood} · 포만 {a_sat} · 친밀도 {a_int} · 지난 하루 {a_say}\n창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대\n공장: 전력 {power}% · 탱크 {tank_temp}°C\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회",
+    "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·품질·재고·돈은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
   },
   "updater": {
     "allow": [
@@ -1253,7 +1396,12 @@
         "id": "location"
       },
       {
-        "id": "intimacy",
+        "id": "a_int",
+        "maxGain": 3,
+        "maxLoss": 5
+      },
+      {
+        "id": "a_care",
         "maxGain": 3,
         "maxLoss": 5
       }

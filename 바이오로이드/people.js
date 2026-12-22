@@ -1,0 +1,23 @@
+'use strict';
+// 바이오로이드 인물표 — 한 줄이 한 사람. 그림이 준비된 사람만 봇에 들어간다(에셋-이름.json에 그 key의 그림이 있을 때).
+//
+// 새 사람 더하기: ① 그림 폴더를 정리하고 ② 여기 한 줄 ③ lore.js에 시트 ④ node 바이오로이드/list-assets.js → tycoon-vars.js → make-bundle.js
+//   id     변수 앞 글자(a_cond …) — 한번 나간 뒤엔 바꾸지 않는다(세이브가 잃는다)
+//   key    그림 이름 첫 칸(azki.nude.smile의 azki) · outfit 둘째 칸
+//   dir · face · scene   그림이 든 폴더(list-assets.js가 읽는다)
+//   start  처음부터 있는 사람. 없으면 배양 후보
+//   job · rest   처음 배정
+//   good · likes · weak  잘하는 일 · 좋아하는 요리 · 약점 — 자리만. 요리(3단계)와 함께 효과를 붙인다
+module.exports = [
+  {
+    id: 'a', name: '아즈키', key: 'azki', outfit: 'nude', start: true, job: '우유', rest: '2일',
+    dir: 'E:/0.Risu/nai/아즈키', face: '아즈키 감정 (심코어)', scene: '아즈키 NSFW (심코어)',
+    good: '우유', likes: '콩 스튜', weak: '술',
+  },
+  {
+    // 임시 — 시트가 오면 고친다
+    id: 'b', name: '카나타', key: 'kanata', outfit: 'nude', start: false, job: '꿀', rest: '2일',
+    dir: 'E:/0.Risu/nai/카나타', face: '카나타 감정 (심코어)', scene: '카나타 NSFW (심코어)',
+    good: '꿀', likes: '사탕무 조림', weak: '연료',
+  },
+];

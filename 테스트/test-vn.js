@@ -127,6 +127,112 @@ if (vn) {
   eq('① pickBg: 하나도 없으면 null', vn.pickBg(C, new Set(['x'])), null);
 }
 
+// ── ② 컷 · 무대 모델 · 번호 고르기 (작업 3) ──
+if (vn && vn.extractCuts) {
+  const AZ = { id: 'azki', sep: '.', format: '<img="{name}">', slots: [
+    { id: 'who', values: ['azki', 'mina', 'rin'] }, { id: 'wear', values: ['nude', 'coat'] },
+    { id: 'emo', values: ['smile', 'sad', 'acting_coy', 'default'], fallback: 'default' }] };
+  const NOZ = { id: 'noz', sep: '-', chars: ['Nozomi'], format: '<char-noz emotion="{emo}">', slots: [{ id: 'emo', values: ['happy', 'sad'] }] };
+  const SP = { id: 'sp', sep: ' ', format: '<img="{name}">', slots: [
+    { id: 'who', values: ['Lim Seol-hee', 'Lim'] }, { id: 'wear', values: ['underwear'], optional: true }, { id: 'emo', values: ['default', 'joy'] }] };
+  const SET = new Set(['azki.nude.smile', 'azki.nude.sad', 'azki.coat.smile', 'azki.nude.default', 'mina.coat.sad', 'rin.coat.smile']);
+  const M = (i) => `<span class="sim-vn-m sim-vn-s-${i}"></span>`;
+  const IN = (t) => `<span class="sim-vn-inline">${t}</span>`;
+  const DV = (t) => `<div class="sim-vn-inline">${t}</div>`;
+  const cut = (text, packs = [AZ], o = {}) => vn.extractCuts(text, packs, { anchor: null, assetSet: SET, ...o });
+  const names = (r) => r.cuts.map((c) => (c.kind === 'img' ? c.name : c.kind));
+  const T = (n) => `<img="${n}">`;
+
+  // 이름 → 칸
+  eq('② routeTag: 칸 순서대로', vn.routeTag(AZ, 'azki.nude.acting_coy'), { who: 'azki', wear: 'nude', emo: 'acting_coy' });
+  eq('② routeTag: 구분자가 값 안에도 있는 팩 (긴 값 먼저)', [vn.routeTag(SP, 'Lim Seol-hee underwear joy'), vn.routeTag(SP, 'Lim joy')],
+    [{ who: 'Lim Seol-hee', wear: 'underwear', emo: 'joy' }, { who: 'Lim', emo: 'joy' }]);
+  eq('② routeTag: 이 팩의 인물이 아니면 null', [vn.routeTag(AZ, 'bob.nude.smile'), vn.routeTag(AZ, 'map')], [null, null]);
+  eq('② routeTag: 인물 칸이 없는 팩은 아는 값이 하나는 있어야', [vn.routeTag(NOZ, 'happy'), vn.routeTag(NOZ, 'map')], [{ emo: 'happy' }, null]);
+
+  // 태그 알아보기
+  eq('② 태그: 줄 안의 태그 — 표식은 태그 앞, 태그는 감싸 남긴다', cut(`그녀가 ${T('azki.nude.smile')} 웃었다.`),
+    { text: `그녀가 ${M(0)}${IN(T('azki.nude.smile'))} 웃었다.`, cuts: [{ kind: 'img', pack: 'azki', who: 'azki', name: 'azki.nude.smile' }] });
+  eq('② 태그: <mimg=>도 받는다', names(cut('가 <mimg="azki.nude.sad"> 나')), ['azki.nude.sad']);
+  eq('② 태그: 사용자 format {{img::…}}', names(cut('가 {{img::azki.nude.sad}} 나', [{ ...AZ, format: '{{img::{name}}}' }])), ['azki.nude.sad']);
+  eq('② 태그: 칸 자리로 쓴 format', cut('가 <char-noz emotion="happy"> 나', [NOZ], { assetSet: new Set(['happy']) }).cuts, [{ kind: 'img', pack: 'noz', who: 'Nozomi', name: 'happy' }]);
+  eq('② 태그: 이름의 연속 공백은 한 칸으로', names(cut('가 <img="Lim Seol-hee   joy"> 나', [SP], { assetSet: null })), ['Lim Seol-hee joy']);
+  eq('② 태그: 어느 팩에도 안 맞으면 컷이 아니고 글이 그대로', cut(`가 ${T('world_map')} 나\n\n${T('bob.x')}\n\n다`), { text: `가 ${T('world_map')} 나\n\n${T('bob.x')}\n\n다`, cuts: [] });
+  eq('② 태그: 0개', cut('그냥 글.\n\n둘째.'), { text: '그냥 글.\n\n둘째.', cuts: [] });
+  eq('② 태그: 팩이 없어도 안 깨진다', cut('글', []), { text: '글', cuts: [] });
+  eq('② 태그: 구조가 맞는 팩이 먼저 (앞 팩의 사다리가 삼키지 않는다)', cut(`가 ${T('azki.kiss')} 나`,
+    [AZ, { id: 'act', sep: '.', format: '<img="{name}">', slots: [{ id: 'who', values: ['azki'] }, { id: 'act', values: ['kiss'] }] }],
+    { assetSet: new Set([...SET, 'azki.kiss']) }).cuts, [{ kind: 'img', pack: 'act', who: 'azki', name: 'azki.kiss' }]);
+
+  // 이름 맞추기 — 사다리
+  eq('② 이름: 틀린 이름은 사다리로 (smilee → 폴백 default)', names(cut(`가 ${T('azki.nude.smilee')} 나`)), ['azki.nude.default']);
+  eq('② 이름: 사다리도 못 건지면 컷은 되고 이름은 null', names(cut(`가 ${T('rin.nude.sad')} 나`)), [null]);
+  eq('② 이름: 이름을 못 읽는 환경이면 쓴 그대로', names(cut(`가 ${T('rin.nude.sad')} 나`, [AZ], { assetSet: null })), ['rin.nude.sad']);
+
+  // 줄 모양 — 태그만 있는 줄은 블록으로 떼고, 표식은 다음 글 앞에
+  eq('② aux: 맨 앞 1장', cut(`${T('azki.nude.smile')}\n\n첫 문단.\n\n둘째.`).text, `${DV(T('azki.nude.smile'))}\n\n${M(0)}첫 문단.\n\n둘째.`);
+  {
+    const r = cut(`하나.\n\n${T('azki.nude.smile')}\n\n둘.\n\n${T('mina.coat.sad')}\n\n셋.\n\n${T('azki.nude.sad')}`);
+    eq('② aux_flow: 표식이 다음 문단 맨 앞 · 마지막 태그는 그 자리', r.text,
+      `하나.\n\n${DV(T('azki.nude.smile'))}\n\n${M(0)}둘.\n\n${DV(T('mina.coat.sad'))}\n\n${M(1)}셋.\n\n${DV(T('azki.nude.sad'))}\n\n${M(2)}`);
+    eq('② aux_flow: 컷 셋', names(r), ['azki.nude.smile', 'mina.coat.sad', 'azki.nude.sad']);
+  }
+  eq('② main: 대사 바로 윗줄 태그 — 빈 줄 없이도 블록으로 뗀다', cut(`${T('azki.nude.smile')}\n"안녕."\n그녀가 웃었다.`).text,
+    `${DV(T('azki.nude.smile'))}\n\n${M(0)}"안녕."\n그녀가 웃었다.`);
+  eq('② main: 문단 가운데 줄 태그', cut(`글.\n${T('azki.nude.smile')}\n"안녕."`).text, `글.\n\n${DV(T('azki.nude.smile'))}\n\n${M(0)}"안녕."`);
+  eq('② main: 한 줄에 태그 둘 · 연달아 두 줄', cut(`${T('azki.nude.smile')}${T('mina.coat.sad')}\n${T('azki.nude.sad')}\n글.`).text,
+    `${DV(T('azki.nude.smile'))}${DV(T('mina.coat.sad'))}\n\n${DV(T('azki.nude.sad'))}\n\n${M(0)}${M(1)}${M(2)}글.`);
+  eq('② 마크다운: 제목 · 인용 · 목록은 기호 뒤에 표식', ['# 제목', '> 인용', '- 목록', '1. 하나'].map((l) => cut(`${T('azki.nude.smile')}\n\n${l}`).text.split('\n\n')[1]),
+    [`# ${M(0)}제목`, `> ${M(0)}인용`, `- ${M(0)}목록`, `1. ${M(0)}하나`]);
+  eq('② 마크다운: 가로줄 · 코드 · HTML 블록 · 표는 건드리지 않고 표식만 앞에', ['---', '* * *', '```js', '<div>상자</div>', '| a | b |'].map((l) => cut(`${T('azki.nude.smile')}\n\n${l}`).text.split('\n\n').slice(1)),
+    ['---', '* * *', '```js', '<div>상자</div>', '| a | b |'].map((l) => [M(0), l]));
+  eq('② 마크다운: 강조로 시작하는 글은 보통 글', cut(`${T('azki.nude.smile')}\n\n*웃는다.* 안녕`).text.split('\n\n')[1], `${M(0)}*웃는다.* 안녕`);
+
+  // 배경 컷
+  const mv = (t, anchor) => cut(t, [AZ], { anchor });
+  eq('② 배경 컷: 인용이 든 문단 끝에 표식', mv(`${T('azki.nude.smile')}\n\n하나.\n\n부두에 닿았다. 바람이 분다.\n\n셋.`, '부두에 닿았다'),
+    { text: `${DV(T('azki.nude.smile'))}\n\n${M(0)}하나.\n\n부두에 닿았다. 바람이 분다.${M(1)}\n\n셋.`, cuts: [{ kind: 'img', pack: 'azki', who: 'azki', name: 'azki.nude.smile' }, { kind: 'move' }] });
+  eq('② 배경 컷: 못 찾으면 없음', names(mv('하나.\n\n둘.', '본문에 없는 인용문')), []);
+  eq('② 배경 컷: 마지막 문단이면 본문 끝', mv(`가 ${T('azki.nude.smile')} 나.\n\n부두다.`, '부두다').text.endsWith(`부두다.${M(1)}`), true);
+  {
+    const r = mv('하나.\n\n부두에 닿았다.\n\n셋.', '부두에 닿았다');
+    eq('② 배경 컷이 첫 컷이면 시작 층을 앞에 둔다 (새 장소가 처음부터 보이지 않게)', r, { text: `하나.\n\n부두에 닿았다.${M(1)}\n\n셋.`, cuts: [{ kind: 'start' }, { kind: 'move' }] });
+  }
+  eq('② 배경 컷 뒤의 그림 컷 — 번호는 본문 순서', mv(`부두에 닿았다.\n\n${T('azki.nude.sad')}\n\n끝.`, '부두에 닿았다').text, `부두에 닿았다.${M(1)}\n\n${DV(T('azki.nude.sad'))}\n\n${M(2)}끝.`);
+
+  // 무대 모델
+  const im = (who, name) => ({ kind: 'img', pack: 'azki', who, name });
+  const base = { n: 5, picks: new Map(), startBg: 'S', endBg: 'E', startPlace: '숙소', endPlace: '부두', prevChars: ['old'] };
+  const st = (cuts, o = {}) => vn.stageLayers(cuts, { ...base, ...o });
+  const chars = (cuts, o) => st(cuts, o).map((l) => l.chars.map((c) => `${c.pos}:${c.name}`).join(' '));
+  eq('② 무대: 한 명 → 가운데, 둘 → 왼쪽 · 오른쪽 (먼저 나온 사람이 왼쪽)', chars([im('a', 'a1'), im('b', 'b1'), im('a', 'a2')]), ['c:a1', 'l:a1 r:b1', 'l:a2 r:b1']);
+  eq('② 무대: 셋째는 가장 오래 안 나온 사람 자리', chars([im('a', 'a1'), im('b', 'b1'), im('a', 'a2'), im('c', 'c1')])[3], 'l:a2 r:c1');
+  eq('② 무대: 이름이 null인 컷은 직전 인물 유지', chars([im('a', null), im('a', 'a1'), im('b', null)]), ['', 'c:a1', 'c:a1']);
+  eq('② 무대: 컷 0개 → 층 하나, 앞 메시지의 인물', st([]), [{ bg: 'S', place: '숙소', chars: [{ name: 'old', pos: 'c' }] }]);
+  eq('② 무대: 배경 컷만 있으면 앞 인물이 이어진다', chars([{ kind: 'start' }, { kind: 'move' }], { prevChars: ['p', 'q'] }), ['l:p r:q', 'l:p r:q']);
+  eq('② 무대: 배경 컷 앞은 시작, 뒤는 끝', st([im('a', 'a1'), { kind: 'move' }, im('a', 'a2')]).map((l) => `${l.bg}/${l.place}`), ['S/숙소', 'E/부두', 'E/부두']);
+  eq('② 무대: 배경 컷이 없으면 끝까지 시작 배경', st([im('a', 'a1'), im('a', 'a2')]).map((l) => l.bg), ['S', 'S']);
+  eq('② 무대: 시작 상태가 없으면 전부 끝 배경', st([im('a', 'a1'), { kind: 'move' }], { startBg: null, startPlace: null }).map((l) => `${l.bg}/${l.place}`), ['E/부두', 'E/부두']);
+  eq('② 무대: 시작 장소는 아는데 그림만 없으면 무늬 바탕 (끝 배경을 미리 안 보인다)', st([im('a', 'a1'), { kind: 'move' }], { startBg: null }).map((l) => l.bg), [null, 'E']);
+
+  // 번호 고르기
+  eq('② vnPick: 씨앗으로 고르고, 앞과 같으면 다음 칸', [vn.vnPick('x', ['x.1', 'x.2', 'x.3'], 4, null), vn.vnPick('x', ['x.1', 'x.2', 'x.3'], 4, 'x.2'), vn.vnPick('x', ['x.1', 'x.2', 'x.3'], 5, 'x.3')], ['x.2', 'x.3', 'x.1']);
+  eq('② vnPick: 1장이면 그 장, 무리가 아니면 이름 그대로', [vn.vnPick('x', ['x.1'], 9, 'x.1'), vn.vnPick('x', undefined, 9, null)], ['x.1', 'x']);
+  const seeds = [vn.seedOf(1, 0, 'x'), vn.seedOf(2, 0, 'x'), vn.seedOf(1, 1, 'x'), vn.seedOf(1, 0, 'y')];
+  ck('② seedOf: N · 컷 · 이름이 다르면 다르고, 같으면 같다 (32비트 양수)', new Set(seeds).size === 4 && vn.seedOf(1, 0, 'x') === seeds[0] && seeds.every((s) => Number.isInteger(s) && s >= 0 && s < 2 ** 32), J(seeds));
+  {
+    const picks = new Map([['a1', ['a1.1', 'a1.2', 'a1.3']], ['S', ['S.1', 'S.2', 'S.3']]]);
+    const ls = st([im('a', 'a1'), im('a', 'a1'), im('b', 'b1'), im('a', 'a1')], { picks });
+    const a = ls.map((l) => l.chars[0].name);
+    ck('② 번호: 같은 표정이 이어지면 다른 장', a[0] !== a[1] && a.every((x) => picks.get('a1').includes(x)), J(a));
+    ck('② 번호: 남이 말하는 컷에선 내 그림이 안 바뀐다', a[1] === a[2] && a[2] !== a[3], J(a));
+    ck('② 번호: 배경은 장소가 그대로면 한 장으로 간다', new Set(ls.map((l) => l.bg)).size === 1 && picks.get('S').includes(ls[0].bg), J(ls.map((l) => l.bg)));
+    const same = st([im('a', 'a1'), { kind: 'move' }], { picks, startBg: null, startPlace: null, endBg: 'S' }).map((l) => l.bg);
+    ck('② 번호: 배경 컷이어도 그림 이름이 같으면 장을 안 바꾼다', same[0] === same[1] && picks.get('S').includes(same[0]), J(same));
+    eq('② 번호: 다시 그려도 같다', st([im('a', 'a1'), im('a', 'a1'), im('b', 'b1'), im('a', 'a1')], { picks }), ls);
+  }
+} else ck('② extractCuts가 있다', false, '작업 3 아직');
+
 let p = 0, f = 0;
 for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
 console.log(`\n${p} passed, ${f} failed`);

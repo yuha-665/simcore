@@ -8,6 +8,7 @@
 // 설계: docs/design-VN-무대.md §9 · 계획: docs/plans/2026-12-22-VN-무대.md
 
 const { evaluate, truthy } = require('./expr');
+const { findAnchor, packChars, resolveInPack } = require('./assets');
 
 const VN_LAYOUTS = ['right', 'center'];   // 전체화면 배치 — UI 1(기둥 오른쪽) · UI 2(기둥 가운데)
 const VN_MAX_CUTS = 60;                   // CSS가 바꾸는 컷 상한 (timeline-scope 글자가 고정이라 끝이 있다)
@@ -145,7 +146,240 @@ function pickBg(candidates, assetSet) {
   return candidates.find((n) => assetSet.has(n)) ?? null;
 }
 
+// ── 컷 뽑기 ──────────────────────────────────────────────────
+// 컷 = 본문의 팩 태그 하나, 또는 장소가 바뀐 자리 하나. 저장된 글은 안 고친다 — 화면 출력에만 표식을 넣는다.
+// 태그는 지우지 않고 감싸 남긴다: 스크롤 애니메이션이 없는 브라우저는 CSS가 무대를 감추고 이 글 속 그림을 보인다.
+
+const TOKEN_RE = /\{([a-zA-Z0-9_]+)\}/g;
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const tidy = (s) => String(s).replace(/\s+/g, ' ').trim();   // 이름의 연속 공백 — 어댑터 display 훅의 정규화와 같다
+
+/** 팩 format → 태그 정규식. keys = 잡은 자리 이름(name 또는 칸 id). `<img=` 꼴은 `<mimg=`도 받는다 */
+function tagPatterns(packs) {
+  const out = [];
+  for (const pack of packs || []) {
+    const f = String(pack.format || '');
+    const toks = [...f.matchAll(TOKEN_RE)];
+    if (!toks.length) continue;
+    let body = '', last = 0;
+    for (const t of toks) {
+      const end = t.index + t[0].length;
+      body += escRe(f.slice(last, t.index)) + (end < f.length ? '([^"<>{}\\n]+?)' : '([^"<>{}\\s]+)');
+      last = end;
+    }
+    body += escRe(f.slice(last));
+    out.push({ re: new RegExp(body.replace(/^<img=/, '<m?img='), 'g'), keys: toks.map((t) => t[1]), pack });
+  }
+  return out;
+}
+
+/** 칸이 받는 값 — who 칸은 팩 인물 전부 */
+const slotValues = (pack, s) => (s.id === 'who' ? packChars(pack) : s.values || []);
+const knownValue = (pack, s, v) => slotValues(pack, s).find((x) => String(x).toLowerCase() === v.toLowerCase());
+
+/**
+ * 이름을 팩 칸에 맞춘다 → { choice, cost } 또는 null. cost 0 = 모든 칸이 아는 값.
+ * 값 안에 구분자가 들어 있을 수 있어(sep=' ', 'Lim Seol-hee') 쪼개지 않고 아는 값부터 맞춰 본다.
+ * 모르는 값(1) · 빠진 필수 칸(2)은 봐주되 — 실물에 맞추는 건 폴백 사다리 몫 — 인물은 아는 이름이어야 한다.
+ */
+function matchName(pack, name) {
+  const slots = pack.slots || [];
+  const sep = pack.sep ?? '_';
+  let best = null;
+  const walk = (i, rest, picked, cost, known) => {
+    if (best && cost >= best.cost) return;
+    if (i === slots.length) {
+      if (rest == null && known) best = { cost, picked };
+      return;
+    }
+    const s = slots[i];
+    if (rest != null) {
+      for (const v of slotValues(pack, s)) {
+        const t = String(v);
+        if (!t || rest.slice(0, t.length).toLowerCase() !== t.toLowerCase()) continue;
+        const after = rest.slice(t.length);
+        if (after === '') walk(i + 1, null, [...picked, [s.id, v]], cost, true);
+        else if (after.startsWith(sep)) walk(i + 1, after.slice(sep.length), [...picked, [s.id, v]], cost, true);
+      }
+      if (s.id !== 'who') {   // 모르는 값 — 구분자 하나까지, 또는 남은 전부
+        const at = sep ? rest.indexOf(sep) : -1;
+        if (at > 0) walk(i + 1, rest.slice(at + sep.length), [...picked, [s.id, rest.slice(0, at)]], cost + 1, known);
+        if (rest) walk(i + 1, null, [...picked, [s.id, rest]], cost + 1, known);
+      }
+    }
+    if (s.id !== 'who') walk(i + 1, rest, picked, cost + (s.optional ? 0 : 2), known);
+  };
+  walk(0, tidy(name), [], 0, false);
+  return best && { choice: Object.fromEntries(best.picked), cost: best.cost };
+}
+
+function routeTag(pack, name) {
+  return matchName(pack, name)?.choice ?? null;
+}
+
+/** 태그 하나 → 컷 (맞는 팩이 없으면 null). 후보 팩은 칸이 잘 맞는 순서 — 앞 팩의 사다리가 뒷 팩의 선택을 삼키지 않게 */
+function cutOf(cands, assetSet) {
+  const fits = [];
+  for (const { pack, keys, groups } of cands) {
+    const at = keys.indexOf('name');
+    if (at >= 0) {
+      const m = matchName(pack, groups[at]);
+      if (m) fits.push({ pack, ...m });
+      continue;
+    }
+    // 칸 자리로 쓴 format (`<char-noz emotion="{emo}">`) — 태그 모양 자체가 이 팩의 것이다
+    const choice = {};
+    let cost = 0, ok = true;
+    for (const s of pack.slots || []) {
+      const k = keys.indexOf(s.id);
+      if (k < 0) { if (s.id === 'who') ok = false; else if (!s.optional) cost += 2; continue; }
+      const v = tidy(groups[k]);
+      const kv = knownValue(pack, s, v);
+      if (kv == null) { if (s.id === 'who') ok = false; cost++; }
+      choice[s.id] = kv ?? v;
+    }
+    if (ok) fits.push({ pack, choice, cost });
+  }
+  if (!fits.length) return null;
+  fits.sort((a, b) => a.cost - b.cost);
+  let hit = fits[0], name = null;
+  for (const f of fits) {
+    const r = resolveInPack(f.pack, f.choice, assetSet);
+    if (r) { hit = f; name = r.name; break; }
+  }
+  return { kind: 'img', pack: hit.pack.id, who: hit.choice.who ?? packChars(hit.pack)[0] ?? hit.pack.id, name };
+}
+
+// 표식을 줄머리에 넣으면 마크다운이 깨지는 줄 — 제목 · 인용 · 목록은 기호 뒤에 넣고, 나머지는 표식을 따로 앞 문단에 둔다
+const MD_PREFIX_RE = /^\s{0,3}(?:(?:>\s?|#{1,6}\s+|[-*+]\s+|\d{1,9}[.)]\s+))+/;
+const MD_SOLID_RE = /^\s{0,3}(?:([-*_])[ \t]*(?:\1[ \t]*){2,}$|```|~~~|\||<!--|<\/?(?!(?:m?img|span|b|i|em|strong|q|font|u|s|small|br|ruby|mark|a|code|sub|sup)\b)[a-z])/i;
+const markOf = (i) => `<span class="sim-vn-m sim-vn-s-${i}"></span>`;
+
+/**
+ * 본문에서 컷을 뽑고 표식 · 감싸개를 넣은 글을 돌려준다. 컷 번호 = 본문에 나온 순서 = 무대 층 번호.
+ *   · 태그만 있는 줄 → 블록(<div>)으로 떼고 표식은 다음 글 맨 앞에. 봇 정규식이 태그를 <div> 상자로 바꿔도 감싸개 안에 남는다
+ *     (<p> 안의 <span>이면 브라우저가 <div>에서 문단을 닫아 감싸개 밖으로 나온다).
+ *   · 글 속 태그 → 제자리에서 <span>으로.
+ *   · 배경 컷 → 인용(anchor)이 든 문단 끝. 이게 첫 컷이면 시작 층({kind:'start'}, 표식 없음)을 앞에 둔다 —
+ *     층 0은 처음부터 보이므로 그냥 두면 새 장소가 미리 보인다.
+ */
+function extractCuts(text, packs, { anchor, assetSet }) {
+  const byStart = new Map();
+  for (const { re, keys, pack } of tagPatterns(packs)) {
+    for (const m of text.matchAll(re)) {
+      const cur = byStart.get(m.index);
+      const cand = { pack, keys, groups: m.slice(1) };
+      if (!cur) byStart.set(m.index, { start: m.index, end: m.index + m[0].length, cands: [cand] });
+      else if (cur.end === m.index + m[0].length) cur.cands.push(cand);
+    }
+  }
+  const hits = [];
+  for (const h of [...byStart.values()].sort((a, b) => a.start - b.start)) {
+    if (hits.length && h.start < hits[hits.length - 1].end) continue;
+    const cut = cutOf(h.cands, assetSet);
+    if (cut) hits.push({ ...h, cut });
+  }
+  const at = findAnchor(text, anchor);
+  if (!hits.length && at < 0) return { text, cuts: [] };
+  let moveEnd = -1;
+  if (at >= 0) {
+    const gap = /\n[ \t]*\n/.exec(text.slice(at));
+    moveEnd = text.slice(0, gap ? at + gap.index : text.length).trimEnd().length;
+  }
+
+  const cuts = [], out = [];
+  let pending = '', gapDue = false, pos = 0;
+  const push = (line) => { if (gapDue && line.trim()) out.push(''); gapDue = false; out.push(line); };
+  const block = (html) => { if (out.length && out[out.length - 1].trim()) out.push(''); gapDue = false; out.push(html); gapDue = true; };
+  const add = (cut) => { cuts.push(cut); return markOf(cuts.length - 1); };
+  for (const line of text.split('\n')) {
+    const from = pos, to = pos + line.length;
+    pos = to + 1;
+    const mine = hits.filter((h) => h.start >= from && h.end <= to);
+    let rest = '', done = from;
+    for (const h of mine) { rest += text.slice(done, h.start); done = h.end; }
+    rest += text.slice(done, to);
+    const moveHere = moveEnd > from && moveEnd <= to;
+    const addMove = () => { if (!cuts.length) cuts.push({ kind: 'start' }); return add({ kind: 'move' }); };
+    if (mine.length && !rest.trim()) {
+      for (const h of mine) pending += add(h.cut);
+      block(mine.map((h) => `<div class="sim-vn-inline">${text.slice(h.start, h.end)}</div>`).join(''));
+      if (moveHere) pending += addMove();
+      continue;
+    }
+    if (!line.trim()) { push(line); continue; }
+    let body = '';
+    done = from;
+    for (const h of mine) {
+      body += text.slice(done, h.start) + add(h.cut) + `<span class="sim-vn-inline">${text.slice(h.start, h.end)}</span>`;
+      done = h.end;
+    }
+    body += text.slice(done, to);
+    if (pending) {
+      if (MD_SOLID_RE.test(line)) block(pending);
+      else {
+        const n = (MD_PREFIX_RE.exec(line) || [''])[0].length;
+        body = body.slice(0, n) + pending + body.slice(n);
+      }
+      pending = '';
+    }
+    if (moveHere) body += addMove();
+    push(body);
+  }
+  if (pending) block(pending);
+  return { text: out.join('\n'), cuts };
+}
+
+// ── 무대 모델 ────────────────────────────────────────────────
+
+/** 컷 자리마다 고정된 씨앗 (FNV-1a 32비트) — 다시 그려도 같은 그림이 나온다 */
+function seedOf(n, i, base) {
+  let h = 0x811c9dc5;
+  for (const ch of `${n}:${i}:${base}`) h = Math.imul(h ^ ch.codePointAt(0), 0x01000193) >>> 0;
+  return h;
+}
+
+/** 번호 무리에서 한 장 — 바로 앞과 같은 장이면 다음 칸. 무리가 아니면 이름 그대로 */
+function vnPick(base, picks, seed, prev) {
+  if (!picks || !picks.length) return base;
+  const k = seed % picks.length;
+  return picks[k] === prev && picks.length > 1 ? picks[(k + 1) % picks.length] : picks[k];
+}
+
+/**
+ * 컷 목록 → 층 목록 (층 i = 컷 i의 완성 화면). 뒤 층이 앞 층을 덮으므로 층마다 배경 · 인물을 다 싣는다.
+ * 번호 그림은 바뀔 때만 새로 고른다 — 인물은 그 사람의 컷에서만, 배경은 장소가 바뀔 때만(컷마다 고르면 같은 자리에서 배경이 흔들린다).
+ * prevChars = 앞 VN 메시지의 마지막 인물 이름들. 이 글에 그림 컷이 하나도 없을 때(생성 중 등) 이어 보인다.
+ */
+function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, prevChars }) {
+  const pick = (i, base, prev) => (base == null ? null : vnPick(base, picks?.get(base), seedOf(n, i, base), prev));
+  const start = startBg == null && startPlace == null ? { bg: endBg, place: endPlace } : { bg: startBg, place: startPlace };
+  let scene = { bg: pick(0, start.bg, null), place: start.place ?? null };
+  let bgBase = start.bg;
+  const seats = [];   // 자리 0 = 왼쪽, 1 = 오른쪽 — { who, name, last }
+  if (!cuts.some((c) => c.kind === 'img')) for (const name of (prevChars || []).slice(0, 2)) seats.push({ who: null, name, last: -1 });
+  return (cuts.length ? cuts : [{ kind: 'start' }]).map((c, i) => {
+    if (c.kind === 'move') {
+      scene = { bg: endBg === bgBase ? scene.bg : pick(i, endBg, null), place: endPlace ?? null };
+      bgBase = endBg;
+    }
+    else if (c.kind === 'img' && c.name != null) {
+      let seat = seats.find((s) => s.who === c.who);
+      if (!seat) {
+        seat = { who: c.who, name: null, last: i };
+        if (seats.length < 2) seats.push(seat);
+        else seats[seats[0].last <= seats[1].last ? 0 : 1] = seat;
+      }
+      seat.name = pick(i, c.name, seat.name);
+      seat.last = i;
+    }
+    const pos = seats.length > 1 ? ['l', 'r'] : ['c'];
+    return { ...scene, chars: seats.map((s, k) => ({ name: s.name, pos: pos[k] })) };
+  });
+}
+
 module.exports = {
   VN_DEFAULTS, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   vnConfig, placeVarOf, validateVn, bgWords, bgCandidates, pickBg,
+  tagPatterns, routeTag, extractCuts, seedOf, vnPick, stageLayers,
 };

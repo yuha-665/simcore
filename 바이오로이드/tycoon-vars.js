@@ -973,6 +973,12 @@ console.log('━━ 🎬 VN 무대 ━━');
     const b = turn(Q, fresh(Q, { location: '하역장' }), { ff: true }).state;
     return [a.vars.location === '숙소' && b.vars.location === '숙소' && /^bg\.quarters\./.test(bgOf(a)), J({ 하루마감: bgOf(a), 빨리가기: b.vars.location })];
   });
+  check('화면 색 — 흰 바탕이 없고, 세 화면 다 다크 모드가 손대지 않는다 (누구에게나 같은 색)', () => {
+    const css = { 태블릿: S.party.css, 상태창: S.statusUI.customCSS, 대화창: S.vn.css, 지도: S.map.css }, lum = (h) => { const n = h.length === 4 ? [...h.slice(1)].map((c) => c + c) : h.slice(1).match(/../g); return n.map((x) => parseInt(x, 16)).reduce((a, x, i) => a + x * [0.299, 0.587, 0.114][i], 0); };
+    const white = Object.entries(css).flatMap(([k, c]) => [...c.matchAll(/(?:background(?:-color)?|--sct-(?:case|tile|btn|chip|card|bar|screen)):([^;}]*)/g)].flatMap((m) => (m[1].match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/g) || []).filter((h) => lum(h) > 205).map((h) => `${k} ${h}`)));
+    const roots = [[css.태블릿, '.sct{'], [css.상태창, '.sim-status{'], [css.대화창, '.sim-vn-frame{']].filter(([c, r]) => !c.includes(r + 'color-scheme:only dark')).map((x) => x[1]);
+    return [!white.length && !roots.length, [...white, ...roots].join(', ') || '바탕 다 어두움'];
+  });
   check('무대 날씨 — 비 · 눈은 바깥 그림에만, 무더위는 맑은 폭염 낮에만', () => {
     const sky = (vars, h) => { const st = fresh(S, { weather: '맑음', temp: 20, ...vars }); st.vars[SC.require('time').EPOCH_KEY] += (h - 7) * 60; return scene(st).sky; }, bad = [], T0 = 12;
     const all = S.vars.find((v) => v.id === 'location').enum;

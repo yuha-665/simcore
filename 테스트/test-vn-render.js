@@ -41,8 +41,23 @@ const make = (body, n, o = {}) => vn.renderVnMessage(body, {
 
 // 리수 흉내 — 에셋 자리 · 봇 정규식(태그 → <div> 상자 속 그림) · 마크다운(빈 줄로 블록을 가르고 <div>로 시작하면 HTML)
 const svg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#c88"/></svg>')}`;
-const chat = (s) => s.replace(/<img="([^"]+)">/g, `<div class="bot-img"><img alt="$1" src="${svg}" width="80"></div>`).replace(/\{\{raw::([^}]*)\}\}/g, svg)
-  .split(/\n\n+/).map((b) => (/^<\/?(div|style)/.test(b.trim()) ? b : `<p>${b.replace(/\n/g, '<br>')}</p>`)).join('\n');
+const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+/** 마크다운 흉내 — 코드 울타리 · HTML 블록(블록 태그로 시작해 빈 줄까지) · 표 줄 · 문단 */
+function mdLike(text) {
+  const out = []; const L = text.split('\n'); let i = 0;
+  const html = /^\s{0,3}<\/?(div|style|table|section|details)\b/i, fence = /^ {0,3}(`{3,}|~{3,})/;
+  while (i < L.length) {
+    if (!L[i].trim()) { i++; continue; }
+    const f = fence.exec(L[i]);
+    if (f) { const b = []; i++; while (i < L.length && !(fence.test(L[i]) && L[i].trim() === f[1])) b.push(L[i++]); i++; out.push(`<pre><code>${esc(b.join('\n'))}</code></pre>`); continue; }
+    const b = [];
+    if (html.test(L[i])) { while (i < L.length && L[i].trim()) b.push(L[i++]); out.push(b.join('\n')); continue; }
+    while (i < L.length && L[i].trim() && !(b.length && (html.test(L[i]) || fence.test(L[i])))) b.push(L[i++]);
+    out.push(`<p>${b.join('<br>')}</p>`);
+  }
+  return out.join('\n');
+}
+const chat = (s) => mdLike(s.replace(/<img="([^"]+)">/g, `<div class="bot-img"><img alt="$1" src="${svg}" width="80"></div>`).replace(/\{\{raw::([^}]*)\}\}/g, svg));
 const page = (msgs) => `<!doctype html><html><head><style>body{margin:0;background:#222;color:#ddd;font:16px/1.6 sans-serif}</style></head><body>${msgs.map((m) => `<div class="chattext">${chat(m)}</div>`).join('')}</body></html>`;
 
 // 화면에 보이는 층 = 투명도(opacity × filter)가 반을 넘는 마지막 층. 판정선 = 대사창 위쪽 40%(판정 구간 30~45%의 안쪽)
@@ -109,6 +124,30 @@ async function sweep(pg, k, tag) {
       const a = await pg.evaluate(() => window.__probe(0, 0)), b = await pg.evaluate(() => window.__probe(0, 1e6)), c = await pg.evaluate(() => window.__probe(1, 0));
       ck('짧은 글: 맨 위 첫 컷 → 끝까지 내리면 둘째 컷', a.shown === 0 && a.op[1] === 0 && b.shown === 1, JSON.stringify([a, b]));
       ck('컷이 하나면 빈칸도 스크롤도 안 붙는다', c.max === 0 && c.shown === 0, JSON.stringify(c));
+      await pg.close();
+    })());
+    jobs.push((async () => {   // 실제 RP 글이 틀을 깨는 꼴들 (최종 검토에서 나온 것)
+      const fill = `\n\n${P}\n\n${P}\n\n${P}`;
+      const move = { startWords: { place: 'a', time: '', weather: '' }, startPlace: '숙소', endWords: { place: 'b', time: '', weather: '' }, endPlace: '부두', moveAnchor: '부두 창고 | 22:00' };
+      const bad = {
+        '대사와 같은 줄의 그림': [`<img="azki.smile"> "안녕."${fill}\n\n"잘 가." <img="azki.sad">${fill}`, {}],
+        '안 닫힌 상자': [`<img="azki.smile">\n\n글${fill}\n\n<img="azki.sad">\n\n<div class="phone">쓰다 만 상자${fill}`, {}],
+        '남는 닫기': [`<img="azki.smile">\n\n글</div>${fill}\n\n<img="azki.sad">${fill}`, {}],
+        '코드 울타리 머리말에서 이동': [`\`\`\`\n📍 부두 창고 | 22:00\n\`\`\`${fill}`, move],
+        '안 닫힌 울타리': [`<img="azki.smile">\n\n글${fill}\n\n<img="azki.sad">${fill}\n\n\`\`\`\n쓰다 만 코드`, {}],
+        '자르는 상자 안의 그림': [`<img="azki.smile">\n\n글${fill}\n\n<div style="overflow:hidden;border-radius:8px">\n<img="azki.sad">\n상자 글\n</div>${fill}`, {}],
+      };
+      const names = Object.keys(bad);
+      const pg = await open(names.map((k, i) => make(bad[k][0], i * 2 + 1, bad[k][1])), { width: 900, height: 900 });
+      for (let i = 0; i < names.length; i++) {
+        const top = await pg.evaluate((k) => window.__probe(k, 0), i), end = await pg.evaluate((k) => window.__probe(k, 1e6), i);
+        const g = await pg.evaluate((k) => {
+          const f = document.querySelectorAll('.sim-vn-frame')[k], scr = f.querySelector('.sim-vn-screen'), st = f.querySelector('.sim-status'), box = f.querySelector('.sim-vn-box');
+          return { status: !!st && st.parentElement === f, box: box.offsetHeight / scr.offsetHeight, inBox: [...scr.children].map((c) => c.className || c.tagName).join(), dup: [...f.querySelectorAll('.bot-img')].some((x) => x.offsetHeight > 0), btns: f.querySelector('.sim-vn-btns')?.parentElement === f };
+        }, i);
+        ck(`깨는 글 — ${names[i]}: 화면 · 상태창이 제자리`, g.status && g.btns && g.box > 0.35 && g.inBox === 'sim-vn-stage,STYLE,sim-vn-box', JSON.stringify(g));
+        ck(`깨는 글 — ${names[i]}: 그림이 한 번만, 끝에서 다음 컷으로`, !g.dup && top.shown === 0 && end.shown === 1 && end.op[1] > 0.9, JSON.stringify([g.dup, top.op, end.op]));
+      }
       await pg.close();
     })());
     for (const center of [false, true]) jobs.push((async () => {   // 전체화면

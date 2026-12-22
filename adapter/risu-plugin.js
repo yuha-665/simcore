@@ -7000,14 +7000,14 @@
   /** 전송 · 되감기로 시작 상태가 새로 저장되면 옛 것을 버린다 (리롤이 같은 번호를 다시 쓴다) */
   function vnForgetStart(index) { if (vnCache) vnCache.start.delete(Number(index)); }
 
-  /** 메시지 N의 시작 상태 = 전송 스냅샷 send:N-1 → pre:N-1 → 없음(null). 저장소는 번호마다 한 번만 읽는다 */
+  /** 메시지 N의 시작 상태 = 전송 스냅샷 send:N-1 → pre:N-1 → 앞 메시지의 끝 out:N-2(메시지를 지워 시간선이 다시 선 채팅) → 없음(null). 저장소는 번호마다 한 번만 읽는다 */
   function vnStartState(n) {
     const mem = vnMem(), at = n - 1;
     if (!mem.start.has(at)) {
       const store = session.store;
       vnKeep(mem.start, at, (async () => {
         try {
-          const st = (await store.load('send', at)) ?? (await store.load('pre', at));
+          const st = (await store.load('send', at)) ?? (await store.load('pre', at)) ?? (await store.load('out', at - 1));
           return st ? engine.reconcileState(schemaForState(st), st) : null;
         } catch (e) { console.log('[simcore] VN 시작 상태 읽기 실패:', at, e.message); return null; }
       })());
@@ -7087,11 +7087,11 @@
     const n = typeof els.length === 'function' ? await els.length() : els.length;
     return Promise.all(Array.from({ length: n }, (_, i) => (typeof els.at === 'function' ? els.at(i) : els[i])));
   }
-  /** 화면의 VN 틀들 — [{ el, n }] */
+  /** 화면의 VN 틀들 — [{ el, cls, n }] */
   async function vnFrames() {
     const els = (await vnList(hitDoc, '[class*="sim-vn-frame"]')).filter(Boolean);
     const cls = await Promise.all(els.map((el) => safeCall(el, 'getClassName', 'className')));
-    return els.map((el, i) => ({ el, n: Number(/sim-vn-n-(\d+)/.exec(String(cls[i] ?? ''))?.[1] ?? -1) }));
+    return els.map((el, i) => ({ el, cls: String(cls[i] ?? ''), n: Number(/sim-vn-n-(\d+)/.exec(String(cls[i] ?? ''))?.[1] ?? -1) }));
   }
   // 클래스는 리수가 붙이는 x-risu- 꼴과 맨 꼴을 같이 — 어느 쪽 CSS가 살아 있든 맞게
   async function vnSetClass(el, c, on) {
@@ -7167,6 +7167,13 @@
     me.timer = setInterval(vnSync, 200);
     await vnSync();
   }
+  async function vnClear(which) {
+    if (vnFs || !hitDoc) return;   // 기다리는 사이 다시 켰다
+    await Promise.all((await vnFrames()).filter(which).map(async ({ el }) => {
+      await el.setStyleAttribute('');
+      for (const c of VN_FULL) await vnSetClass(el, c, false);
+    }));
+  }
   /** 전부 걷는다 — 고정 · 숨김 · 클래스 · 순찰. 켜져 있지 않으면 아무 일도 안 한다 */
   async function vnFsOff() {
     if (!vnFs) return;
@@ -7174,11 +7181,9 @@
     vnFs = null;
     try {
       if (vnSyncing) await vnSyncing;
-      if (vnFs || !hitDoc) return;   // 기다리는 사이 다시 켰다
-      await Promise.all((await vnFrames()).map(async ({ el }) => {
-        await el.setStyleAttribute('');
-        for (const c of VN_FULL) await vnSetClass(el, c, false);
-      }));
+      await vnClear(() => true);
+      // 걷기 직전에 훅이 만든 고정 HTML이 이제야 화면에 들어올 수 있다 — 조금 뒤 남은 것만 한 번 더
+      setTimeout(() => { vnClear((f) => /sim-vn-full/.test(f.cls)).catch(() => {}); }, 600);
     } catch (e) { console.log('[simcore] VN 전체화면 걷기 실패:', e.message); }
   }
 
@@ -9411,7 +9416,8 @@
       await hitDoc.addEventListener('click', (ev) => { onDocClick(ev); }, true);
       hitState = 'on';
       console.log('[simcore] 클릭 조작 켜짐 — 상태창 범례·선택지·제안 칩을 직접 누를 수 있다');
-      vnRevealFs().catch(() => {});
+      // 이 사이에 그려지던 메시지는 단추 없이 들어온다 — 조금 뒤에도 훑는다
+      for (const ms of [0, 1000, 3000]) setTimeout(() => { vnRevealFs().catch(() => {}); }, ms);
     } catch (e) { hitDoc = null; hitState = 'error'; console.log('[simcore] 클릭 리스너 등록 실패:', e.message); }
   }
 
@@ -12712,13 +12718,14 @@ count(목록)  has(목록, "항목")</pre>
   }
 
   await Risuai.onUnload(() => {
-    vnFsOff();   // 고정 · 숨김을 걷는다 (v1.29.0)
+    const vnOff = vnFsOff();   // 고정 · 숨김을 걷는다 (v1.29.0) — 여러 왕복이라 끝날 때까지 리수가 기다리게 약속을 돌려준다
     clearInterval(switchTimer);
     if (luaPollTimer) clearInterval(luaPollTimer);
     if (outSettle) { clearTimeout(outSettle.timer); outSettle = null; }
     try { delete globalThis.__simcoreDrainTurn; } catch { /* 전역이 막힌 환경 */ }
     try { delete globalThis.__simcoreBundle; } catch { /* 전역이 막힌 환경 */ }
     console.log('[simcore] 언로드');
+    return vnOff;
   });
   console.log('[simcore] 플러그인 초기화 완료 — 채팅 화면의 ⚙️ 버튼 또는 설정 메뉴에서 패널 열기');
 })();

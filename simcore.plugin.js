@@ -4853,18 +4853,51 @@ function cutOf(cands, assetSet) {
   return { kind: 'img', pack: hit.pack.id, who: hit.choice.who ?? packChars(hit.pack)[0] ?? hit.pack.id, name };
 }
 
-// 표식을 줄머리에 넣으면 마크다운이 깨지는 줄 — 제목 · 인용 · 목록은 기호 뒤에 넣고, 나머지는 표식을 따로 앞 문단에 둔다
-const MD_PREFIX_RE = /^\s{0,3}(?:(?:>\s?|#{1,6}\s+|[-*+]\s+|\d{1,9}[.)]\s+))+/;
-const MD_SOLID_RE = /^\s{0,3}(?:([-*_])[ \t]*(?:\1[ \t]*){2,}$|```|~~~|\||<!--|<\/?(?!(?:m?img|span|b|i|em|strong|q|font|u|s|small|br|ruby|mark|a|code|sub|sup)\b)[a-z])/i;
 const markOf = (i) => `<span class="sim-vn-m sim-vn-s-${i}"></span>`;
+const cutBlock = (marks) => (marks ? `<div class="sim-vn-cut">${marks}</div>` : '');
+const FENCE_RE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
+const BOX_RE = /<(\/?)(div|table|section|article|aside|details|blockquote|center|ul|ol)\b[^<>]*>/gi;
+/** 떼어 내면 깨지는 줄 — HTML 블록 · 표 */
+const SOLID_RE = /^\s{0,3}(?:\||<!--|<\/?(?!(?:m?img|span|b|i|em|strong|q|font|u|s|small|br|ruby|mark|a|code|sub|sup)\b)[a-z])/i;
+
+/**
+ * 본문이 틀을 깨지 않게 다듬는다. 안 닫힌 <div> 하나면 틀을 닫는 </div>가 그걸 닫는 데 쓰여 상태창이 대사창 자리로 들어온다 —
+ * 생성 중인 글은 상자를 다 쓸 때까지 늘 그렇다. 안 닫힌 것(<div> · <table> · 코드 울타리 · 주석 · <style>)은 닫고, 남는 닫기는 뺀다.
+ */
+function balanceHtml(text) {
+  const RE = /(^|\n)( {0,3})(`{3,}|~{3,})[^\n]*|`[^`\n]+`|<!--[\s\S]*?(-->|$)|<(style|script|textarea)\b[^>]*>[\s\S]*?(<\/\5\s*>|$)|<(\/?)(div|table)\b[^<>]*>/gi;
+  let out = '', last = 0, m, fence = '';
+  const open = [];
+  while ((m = RE.exec(text))) {
+    if (m[3]) {   // 코드 울타리 — 닫는 줄까지 통째로 건너뛴다
+      const end = new RegExp(`\\n {0,3}${m[3][0]}{${m[3].length},}[ \\t]*(?=\\n|$)`, 'g');
+      end.lastIndex = m.index + m[0].length;
+      const e = end.exec(text);
+      if (!e) { fence = `\n${m[3]}`; break; }
+      RE.lastIndex = e.index + e[0].length;
+    } else if (m[8]) {
+      const tag = m[8].toLowerCase();
+      if (!m[7]) { open.push(tag); continue; }
+      const at = open.lastIndexOf(tag), wall = tag === 'div' ? open.lastIndexOf('table') : -1;   // 표 안에서 표 밖의 상자는 못 닫는다
+      if (at > wall) open.length = at;
+      else { out += text.slice(last, m.index); last = m.index + m[0].length; }
+    } else if (m[0].startsWith('<!--') && !m[4]) fence = '-->';
+    else if (m[5] && !m[6]) fence = `</${m[5]}>`;
+  }
+  out += text.slice(last);
+  if (!fence) out = out.replace(/<(?=\/?[a-z][^<>]*$)(?![^<>]*\s[<>=]\s)/i, (lt, i, all) => (/^<\/?[a-z][\w-]*(?:\s+[\w-]+\s*(?:=|$)|\/?$)/i.test(all.slice(i)) ? '&lt;' : lt));   // 쓰다 만 태그
+  return out + fence + (open.length ? '\n\n' + open.reverse().map((t) => `</${t}>`).join('') : '');
+}
 
 /**
  * 본문에서 컷을 뽑고 표식 · 감싸개를 넣은 글을 돌려준다. 컷 번호 = 본문에 나온 순서 = 무대 층 번호.
- *   · 태그만 있는 줄 → 블록(<div>)으로 떼고 표식은 다음 글 맨 앞에. 봇 정규식이 태그를 <div> 상자로 바꿔도 감싸개 안에 남는다
- *     (<p> 안의 <span>이면 브라우저가 <div>에서 문단을 닫아 감싸개 밖으로 나온다).
- *   · 글 속 태그 → 제자리에서 <span>으로.
- *   · 배경 컷 → 인용(anchor)이 든 문단 끝. 이게 첫 컷이면 시작 층({kind:'start'}, 표식 없음)을 앞에 둔다 —
+ *   · 태그는 그 줄 앞의 제 블록(<div>)으로 떼어 감싼다. 봇 정규식이 태그를 <div> · <table>로 바꿔도 감싸개 안에 남는다
+ *     (<p> 안이면 브라우저가 거기서 문단을 닫아 감싸개 밖으로 나오고, 무대와 글 속에 두 번 보인다).
+ *   · 표식은 높이 0인 제 블록 — 다음 줄을 한 글자도 안 바꾸니 마크다운도, 줄 단위 봇 정규식도 그대로다. 글 뒤에 온 태그의 표식만 제자리.
+ *   · 모델이 쓴 상자(<div>…) · 표 안에서는 줄을 쪼개지 않고 제자리에 넣는다. 코드 울타리 안은 글자라 안 건드린다.
+ *   · 배경 컷 → 인용(anchor)이 든 문단 뒤. 이게 첫 컷이면 시작 층({kind:'start'}, 표식 없음)을 앞에 둔다 —
  *     층 0은 처음부터 보이므로 그냥 두면 새 장소가 미리 보인다.
+ *   · 실물에 못 맞춘 그림과 상한을 넘은 그림은 컷이 아니다 — 글 속 그림으로 남는다(무대에도 글에도 없는 그림이 안 생기게).
  */
 function extractCuts(text, packs, { anchor, assetSet }) {
   const byStart = new Map();
@@ -4878,9 +4911,10 @@ function extractCuts(text, packs, { anchor, assetSet }) {
   }
   const hits = [];
   for (const h of [...byStart.values()].sort((a, b) => a.start - b.start)) {
+    if (hits.length === VN_MAX_CUTS - 2) break;   // 시작 층과 배경 컷 몫
     if (hits.length && h.start < hits[hits.length - 1].end) continue;
     const cut = cutOf(h.cands, assetSet);
-    if (cut) hits.push({ ...h, cut });
+    if (cut && cut.name != null) hits.push({ ...h, cut });
   }
   const at = findAnchor(text, anchor);
   if (!hits.length && at < 0) return { text, cuts: [] };
@@ -4891,45 +4925,49 @@ function extractCuts(text, packs, { anchor, assetSet }) {
   }
 
   const cuts = [], out = [];
-  let pending = '', gapDue = false, pos = 0;
+  let gapDue = false, pos = 0, depth = 0, fence = null, moveDue = false;
   const push = (line) => { if (gapDue && line.trim()) out.push(''); gapDue = false; out.push(line); };
   const block = (html) => { if (out.length && out[out.length - 1].trim()) out.push(''); gapDue = false; out.push(html); gapDue = true; };
   const add = (cut) => { cuts.push(cut); return markOf(cuts.length - 1); };
+  const inline = (h) => `<div class="sim-vn-inline">${text.slice(h.start, h.end)}</div>`;
   for (const line of text.split('\n')) {
     const from = pos, to = pos + line.length;
     pos = to + 1;
-    const mine = hits.filter((h) => h.start >= from && h.end <= to);
-    let rest = '', done = from;
-    for (const h of mine) { rest += text.slice(done, h.start); done = h.end; }
-    rest += text.slice(done, to);
-    const moveHere = moveEnd > from && moveEnd <= to;
-    const addMove = () => { if (!cuts.length) cuts.push({ kind: 'start' }); return add({ kind: 'move' }); };
-    if (mine.length && !rest.trim()) {
-      for (const h of mine) pending += add(h.cut);
-      block(mine.map((h) => `<div class="sim-vn-inline">${text.slice(h.start, h.end)}</div>`).join(''));
-      if (moveHere) pending += addMove();
-      continue;
-    }
-    if (!line.trim()) { push(line); continue; }
-    let body = '';
-    done = from;
-    for (const h of mine) {
-      body += text.slice(done, h.start) + add(h.cut) + `<span class="sim-vn-inline">${text.slice(h.start, h.end)}</span>`;
-      done = h.end;
-    }
-    body += text.slice(done, to);
-    if (pending) {
-      if (MD_SOLID_RE.test(line)) block(pending);
+    if (moveEnd > from && moveEnd <= to) moveDue = true;
+    const f = FENCE_RE.exec(line);
+    if (fence || f) {
+      push(line);
+      if (!fence) fence = f[1];
+      else if (f && f[1][0] === fence[0] && f[1].length >= fence.length && line.trim() === f[1]) fence = null;
+      if (fence) continue;
+    } else {
+      const mine = hits.filter((h) => h.start >= from && h.end <= to);
+      const boxed = depth > 0 || SOLID_RE.test(line);
+      for (const m of line.matchAll(BOX_RE)) depth = Math.max(0, depth + (m[1] ? -1 : 1));
+      if (!mine.length) push(line);
       else {
-        const n = (MD_PREFIX_RE.exec(line) || [''])[0].length;
-        body = body.slice(0, n) + pending + body.slice(n);
+        let head = '', body = '', done = from;
+        for (const h of mine) {
+          body += text.slice(done, h.start);
+          done = h.end;
+          if (boxed) body += add(h.cut) + inline(h);
+          else if (body.trim()) body += add(h.cut); else head += add(h.cut);
+        }
+        body += text.slice(done, to);
+        if (!boxed) {
+          block(cutBlock(head) + mine.map(inline).join(''));
+          if (head) body = body.trimStart();
+        }
+        if (body.trim()) push(body);
       }
-      pending = '';
     }
-    if (moveHere) body += addMove();
-    push(body);
+    if (moveDue) {
+      moveDue = false;
+      if (!cuts.length) cuts.push({ kind: 'start' });
+      const mark = cutBlock(add({ kind: 'move' }));
+      if (depth > 0) out[out.length - 1] += mark; else block(mark);
+    }
   }
-  if (pending) block(pending);
   return { text: out.join('\n'), cuts };
 }
 
@@ -5006,6 +5044,10 @@ const BASE_RULES = [
   '.sim-vn-ch-c{left:50%}', '.sim-vn-ch-l{left:30%}', '.sim-vn-ch-r{left:70%}',
   '.sim-vn-place{position:absolute;left:10px;top:8px;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.5);color:#fff;font-size:12px}',
   '.sim-vn-m{display:inline-block;width:0;height:1em;vertical-align:top}',
+  '.sim-vn-cut{position:relative;margin:0}',   // 높이 0 — 표식은 띄워 두어 문단 사이가 안 벌어진다
+  '.sim-vn-cut .sim-vn-m{position:absolute;top:0;left:0}',
+  // overflow를 자르는 상자 안의 표식은 그 상자를 스크롤 기준으로 잡아 그림이 안 바뀐다. clip은 똑같이 자르면서 스크롤 상자가 안 된다
+  '.sim-vn-box :is(div,section,article,aside,details,td):has(.sim-vn-m):not([style*="auto"]):not([style*="scroll"]){overflow:clip !important}',
   '.sim-vn-top{position:absolute;top:0;left:0;width:0;height:0}',
   `.sim-vn-fs{position:absolute;left:10px;top:36px;z-index:3;display:none;${PILL}}`,
   '.sim-vn-fsok .sim-vn-fs{display:block}',
@@ -5111,7 +5153,7 @@ function layerHtml(layer, i) {
  */
 function renderVnMessage(content, ctx) {
   const { cfg, n, assetSet, picks, fs } = ctx;
-  const body = extractCuts(String(content).trim(), ctx.packs, { anchor: ctx.moveAnchor, assetSet });
+  const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet });
   const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words), assetSet) : null);
   const layers = stageLayers(body.cuts, {
     n, picks, startBg: bgOf(ctx.startWords), endBg: bgOf(ctx.endWords),
@@ -5140,7 +5182,7 @@ function renderVnMessage(content, ctx) {
 module.exports = {
   VN_DEFAULTS, VN_RANGES, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
-  tagPatterns, routeTag, extractCuts, seedOf, vnPick, stageLayers,
+  tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
   vnCss, vnPinStyle, renderVnMessage,
 };
 
@@ -13785,6 +13827,14 @@ function parseSetupResponse(text) {
 // 반환: { state, changeLog, firedEvents }
 
 /** 보조 모델 델타만 적용 (캡·검증) — outputPhase 내부와 지연 소급 적용에서 공용 */
+/** changes 안에 넣어 온 move_at을 끌어올린다 — VN 봇이고 그 이름의 변수가 없을 때만 (liftClock과 같은 관대함) */
+function liftMove(schema, changes, moveAt) {
+  const v = changes?.move_at;
+  if (v === undefined || !vnMod.vnConfig(schema) || (schema.vars || []).some((x) => x.id === 'move_at')) return { changes, moveAt };
+  const { move_at: _, ...rest } = changes;
+  return { changes: rest, moveAt: moveAt ?? (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : null) };
+}
+
 /** 장소가 정말 바뀌었을 때만 { anchor: 인용 } (VN 무대 v1.29.0) */
 function vnMoveOf(schema, before, after, moveAt) {
   const pv = vnMod.placeVarOf(schema);
@@ -13797,6 +13847,7 @@ function applyChangesToState(schema, prevState, changes, reasons, seenText = nul
   const state = reconcileState(schema, clone(prevState));
   const changeLog = [];
   const openIds = Array.isArray(prevState?.meta?.auxOpen) ? new Set(prevState.meta.auxOpen) : null; // 프롬프트가 연 집합 (v1.14.6)
+  ({ changes, moveAt } = liftMove(schema, changes, moveAt));
   ({ changes, clock } = liftClock(schema, changes, clock));
   const rejected = applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenText, openIds);
   trimDayCloseEcho(schema, state, changeLog);   // 🌙 메아리 (v1.19.1) — 소급 경로도 그 출력의 보고다 (firedThisSend·깃발은 그 턴 것 그대로)
@@ -13916,6 +13967,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   const state = reconcileState(schema, clone(sendState));
   const changeLog = [];
   const firedEvents = [];
+  ({ changes, moveAt } = liftMove(schema, changes, moveAt));
   ({ changes, clock } = liftClock(schema, changes, clock));   // 시각 보고 (v1.19.0) — changes 안에 넣어 온 것도
 
   // 5. 보조 모델 델타 적용 — 지난 턴 신고(wordUnlock)가 있으면 여기서 소비된다
@@ -14859,7 +14911,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
 
   // VN 무대 (v1.29.0, 옵트인) — 장소가 바뀐 문단의 인용을 같이 받는다. 배경이 장소를 쓰고, 장소를 읽을 변수가 있을 때만
   const vnCfg = (!opts.allowAll && state) ? vnMod.vnConfig(schema) : null;
-  const movePlace = vnCfg && vnCfg.bg.pattern.includes('{place}') ? vnMod.placeVarOf(schema) : null;
+  const movePlace = vnCfg && vnCfg.bg.pattern.includes('{place}')
+    ? allow.find((a) => a.id === vnMod.placeVarOf(schema))?.id ?? null : null;   // 이번 턴에 보조가 바꿀 수 있는 장소만
 
   // 조정할 변수가 하나도 없는 호출 — 에셋 전용 봇(변수 0개)이거나 이번 턴에 mentions 게이트가
   // 전부 닫힌 경우다. 그때 "상태 변수의 변화만 출력하라 / [조정 가능 변수] (빈칸)"을 그대로 보내면
@@ -15343,7 +15396,6 @@ function parseAuxResponse(text) {
   // 동적 시트 (v1.27.0) — changes 안에 넣어 온 모델도 받는다 (day_passed와 같은 관대함)
   const sheetNotesRaw = obj.sheet_notes ?? changes.sheet_notes; delete changes.sheet_notes;
   const sheetMomentRaw = obj.sheet_moment ?? changes.sheet_moment; delete changes.sheet_moment;
-  const moveRaw = obj.move_at ?? changes.move_at; delete changes.move_at;   // VN 무대 (v1.29.0)
   const confNested = Array.isArray(changes.conflicts) ? changes.conflicts : null; delete changes.conflicts;
   const dayRaw = obj.day_passed ?? dayNested;
   const conflicts = Array.isArray(obj.conflicts) ? obj.conflicts : confNested;
@@ -15371,7 +15423,7 @@ function parseAuxResponse(text) {
     sheetNotes: (sheetNotesRaw && typeof sheetNotesRaw === 'object' && !Array.isArray(sheetNotesRaw)) ? sheetNotesRaw : null,
     sheetMoment: sheetMomentRaw === true || sheetMomentRaw === 'true' || sheetMomentRaw === 1,
     // VN 무대 (v1.29.0) — 새 장소가 시작되는 문단의 인용. 장소가 정말 바뀌었는지는 엔진 outputPhase가 본다
-    moveAt: (typeof moveRaw === 'string' && moveRaw.trim()) ? moveRaw.trim().slice(0, 80) : null,
+    moveAt: (typeof obj.move_at === 'string' && obj.move_at.trim()) ? obj.move_at.trim().slice(0, 80) : null,
     truncated: obj.__truncated === true };  // 잘린 응답을 구제한 것 (v1.9.8) — 어댑터가 상태줄·콘솔에 알린다
 }
 
@@ -48648,14 +48700,14 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   /** 전송 · 되감기로 시작 상태가 새로 저장되면 옛 것을 버린다 (리롤이 같은 번호를 다시 쓴다) */
   function vnForgetStart(index) { if (vnCache) vnCache.start.delete(Number(index)); }
 
-  /** 메시지 N의 시작 상태 = 전송 스냅샷 send:N-1 → pre:N-1 → 없음(null). 저장소는 번호마다 한 번만 읽는다 */
+  /** 메시지 N의 시작 상태 = 전송 스냅샷 send:N-1 → pre:N-1 → 앞 메시지의 끝 out:N-2(메시지를 지워 시간선이 다시 선 채팅) → 없음(null). 저장소는 번호마다 한 번만 읽는다 */
   function vnStartState(n) {
     const mem = vnMem(), at = n - 1;
     if (!mem.start.has(at)) {
       const store = session.store;
       vnKeep(mem.start, at, (async () => {
         try {
-          const st = (await store.load('send', at)) ?? (await store.load('pre', at));
+          const st = (await store.load('send', at)) ?? (await store.load('pre', at)) ?? (await store.load('out', at - 1));
           return st ? engine.reconcileState(schemaForState(st), st) : null;
         } catch (e) { console.log('[simcore] VN 시작 상태 읽기 실패:', at, e.message); return null; }
       })());
@@ -48735,11 +48787,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const n = typeof els.length === 'function' ? await els.length() : els.length;
     return Promise.all(Array.from({ length: n }, (_, i) => (typeof els.at === 'function' ? els.at(i) : els[i])));
   }
-  /** 화면의 VN 틀들 — [{ el, n }] */
+  /** 화면의 VN 틀들 — [{ el, cls, n }] */
   async function vnFrames() {
     const els = (await vnList(hitDoc, '[class*="sim-vn-frame"]')).filter(Boolean);
     const cls = await Promise.all(els.map((el) => safeCall(el, 'getClassName', 'className')));
-    return els.map((el, i) => ({ el, n: Number(/sim-vn-n-(\d+)/.exec(String(cls[i] ?? ''))?.[1] ?? -1) }));
+    return els.map((el, i) => ({ el, cls: String(cls[i] ?? ''), n: Number(/sim-vn-n-(\d+)/.exec(String(cls[i] ?? ''))?.[1] ?? -1) }));
   }
   // 클래스는 리수가 붙이는 x-risu- 꼴과 맨 꼴을 같이 — 어느 쪽 CSS가 살아 있든 맞게
   async function vnSetClass(el, c, on) {
@@ -48815,6 +48867,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     me.timer = setInterval(vnSync, 200);
     await vnSync();
   }
+  async function vnClear(which) {
+    if (vnFs || !hitDoc) return;   // 기다리는 사이 다시 켰다
+    await Promise.all((await vnFrames()).filter(which).map(async ({ el }) => {
+      await el.setStyleAttribute('');
+      for (const c of VN_FULL) await vnSetClass(el, c, false);
+    }));
+  }
   /** 전부 걷는다 — 고정 · 숨김 · 클래스 · 순찰. 켜져 있지 않으면 아무 일도 안 한다 */
   async function vnFsOff() {
     if (!vnFs) return;
@@ -48822,11 +48881,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     vnFs = null;
     try {
       if (vnSyncing) await vnSyncing;
-      if (vnFs || !hitDoc) return;   // 기다리는 사이 다시 켰다
-      await Promise.all((await vnFrames()).map(async ({ el }) => {
-        await el.setStyleAttribute('');
-        for (const c of VN_FULL) await vnSetClass(el, c, false);
-      }));
+      await vnClear(() => true);
+      // 걷기 직전에 훅이 만든 고정 HTML이 이제야 화면에 들어올 수 있다 — 조금 뒤 남은 것만 한 번 더
+      setTimeout(() => { vnClear((f) => /sim-vn-full/.test(f.cls)).catch(() => {}); }, 600);
     } catch (e) { console.log('[simcore] VN 전체화면 걷기 실패:', e.message); }
   }
 
@@ -51059,7 +51116,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       await hitDoc.addEventListener('click', (ev) => { onDocClick(ev); }, true);
       hitState = 'on';
       console.log('[simcore] 클릭 조작 켜짐 — 상태창 범례·선택지·제안 칩을 직접 누를 수 있다');
-      vnRevealFs().catch(() => {});
+      // 이 사이에 그려지던 메시지는 단추 없이 들어온다 — 조금 뒤에도 훑는다
+      for (const ms of [0, 1000, 3000]) setTimeout(() => { vnRevealFs().catch(() => {}); }, ms);
     } catch (e) { hitDoc = null; hitState = 'error'; console.log('[simcore] 클릭 리스너 등록 실패:', e.message); }
   }
 
@@ -54360,13 +54418,14 @@ count(목록)  has(목록, "항목")</pre>
   }
 
   await Risuai.onUnload(() => {
-    vnFsOff();   // 고정 · 숨김을 걷는다 (v1.29.0)
+    const vnOff = vnFsOff();   // 고정 · 숨김을 걷는다 (v1.29.0) — 여러 왕복이라 끝날 때까지 리수가 기다리게 약속을 돌려준다
     clearInterval(switchTimer);
     if (luaPollTimer) clearInterval(luaPollTimer);
     if (outSettle) { clearTimeout(outSettle.timer); outSettle = null; }
     try { delete globalThis.__simcoreDrainTurn; } catch { /* 전역이 막힌 환경 */ }
     try { delete globalThis.__simcoreBundle; } catch { /* 전역이 막힌 환경 */ }
     console.log('[simcore] 언로드');
+    return vnOff;
   });
   console.log('[simcore] 플러그인 초기화 완료 — 채팅 화면의 ⚙️ 버튼 또는 설정 메뉴에서 패널 열기');
 })();

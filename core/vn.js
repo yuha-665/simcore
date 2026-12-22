@@ -259,18 +259,51 @@ function cutOf(cands, assetSet) {
   return { kind: 'img', pack: hit.pack.id, who: hit.choice.who ?? packChars(hit.pack)[0] ?? hit.pack.id, name };
 }
 
-// 표식을 줄머리에 넣으면 마크다운이 깨지는 줄 — 제목 · 인용 · 목록은 기호 뒤에 넣고, 나머지는 표식을 따로 앞 문단에 둔다
-const MD_PREFIX_RE = /^\s{0,3}(?:(?:>\s?|#{1,6}\s+|[-*+]\s+|\d{1,9}[.)]\s+))+/;
-const MD_SOLID_RE = /^\s{0,3}(?:([-*_])[ \t]*(?:\1[ \t]*){2,}$|```|~~~|\||<!--|<\/?(?!(?:m?img|span|b|i|em|strong|q|font|u|s|small|br|ruby|mark|a|code|sub|sup)\b)[a-z])/i;
 const markOf = (i) => `<span class="sim-vn-m sim-vn-s-${i}"></span>`;
+const cutBlock = (marks) => (marks ? `<div class="sim-vn-cut">${marks}</div>` : '');
+const FENCE_RE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
+const BOX_RE = /<(\/?)(div|table|section|article|aside|details|blockquote|center|ul|ol)\b[^<>]*>/gi;
+/** 떼어 내면 깨지는 줄 — HTML 블록 · 표 */
+const SOLID_RE = /^\s{0,3}(?:\||<!--|<\/?(?!(?:m?img|span|b|i|em|strong|q|font|u|s|small|br|ruby|mark|a|code|sub|sup)\b)[a-z])/i;
+
+/**
+ * 본문이 틀을 깨지 않게 다듬는다. 안 닫힌 <div> 하나면 틀을 닫는 </div>가 그걸 닫는 데 쓰여 상태창이 대사창 자리로 들어온다 —
+ * 생성 중인 글은 상자를 다 쓸 때까지 늘 그렇다. 안 닫힌 것(<div> · <table> · 코드 울타리 · 주석 · <style>)은 닫고, 남는 닫기는 뺀다.
+ */
+function balanceHtml(text) {
+  const RE = /(^|\n)( {0,3})(`{3,}|~{3,})[^\n]*|`[^`\n]+`|<!--[\s\S]*?(-->|$)|<(style|script|textarea)\b[^>]*>[\s\S]*?(<\/\5\s*>|$)|<(\/?)(div|table)\b[^<>]*>/gi;
+  let out = '', last = 0, m, fence = '';
+  const open = [];
+  while ((m = RE.exec(text))) {
+    if (m[3]) {   // 코드 울타리 — 닫는 줄까지 통째로 건너뛴다
+      const end = new RegExp(`\\n {0,3}${m[3][0]}{${m[3].length},}[ \\t]*(?=\\n|$)`, 'g');
+      end.lastIndex = m.index + m[0].length;
+      const e = end.exec(text);
+      if (!e) { fence = `\n${m[3]}`; break; }
+      RE.lastIndex = e.index + e[0].length;
+    } else if (m[8]) {
+      const tag = m[8].toLowerCase();
+      if (!m[7]) { open.push(tag); continue; }
+      const at = open.lastIndexOf(tag), wall = tag === 'div' ? open.lastIndexOf('table') : -1;   // 표 안에서 표 밖의 상자는 못 닫는다
+      if (at > wall) open.length = at;
+      else { out += text.slice(last, m.index); last = m.index + m[0].length; }
+    } else if (m[0].startsWith('<!--') && !m[4]) fence = '-->';
+    else if (m[5] && !m[6]) fence = `</${m[5]}>`;
+  }
+  out += text.slice(last);
+  if (!fence) out = out.replace(/<(?=\/?[a-z][^<>]*$)(?![^<>]*\s[<>=]\s)/i, (lt, i, all) => (/^<\/?[a-z][\w-]*(?:\s+[\w-]+\s*(?:=|$)|\/?$)/i.test(all.slice(i)) ? '&lt;' : lt));   // 쓰다 만 태그
+  return out + fence + (open.length ? '\n\n' + open.reverse().map((t) => `</${t}>`).join('') : '');
+}
 
 /**
  * 본문에서 컷을 뽑고 표식 · 감싸개를 넣은 글을 돌려준다. 컷 번호 = 본문에 나온 순서 = 무대 층 번호.
- *   · 태그만 있는 줄 → 블록(<div>)으로 떼고 표식은 다음 글 맨 앞에. 봇 정규식이 태그를 <div> 상자로 바꿔도 감싸개 안에 남는다
- *     (<p> 안의 <span>이면 브라우저가 <div>에서 문단을 닫아 감싸개 밖으로 나온다).
- *   · 글 속 태그 → 제자리에서 <span>으로.
- *   · 배경 컷 → 인용(anchor)이 든 문단 끝. 이게 첫 컷이면 시작 층({kind:'start'}, 표식 없음)을 앞에 둔다 —
+ *   · 태그는 그 줄 앞의 제 블록(<div>)으로 떼어 감싼다. 봇 정규식이 태그를 <div> · <table>로 바꿔도 감싸개 안에 남는다
+ *     (<p> 안이면 브라우저가 거기서 문단을 닫아 감싸개 밖으로 나오고, 무대와 글 속에 두 번 보인다).
+ *   · 표식은 높이 0인 제 블록 — 다음 줄을 한 글자도 안 바꾸니 마크다운도, 줄 단위 봇 정규식도 그대로다. 글 뒤에 온 태그의 표식만 제자리.
+ *   · 모델이 쓴 상자(<div>…) · 표 안에서는 줄을 쪼개지 않고 제자리에 넣는다. 코드 울타리 안은 글자라 안 건드린다.
+ *   · 배경 컷 → 인용(anchor)이 든 문단 뒤. 이게 첫 컷이면 시작 층({kind:'start'}, 표식 없음)을 앞에 둔다 —
  *     층 0은 처음부터 보이므로 그냥 두면 새 장소가 미리 보인다.
+ *   · 실물에 못 맞춘 그림과 상한을 넘은 그림은 컷이 아니다 — 글 속 그림으로 남는다(무대에도 글에도 없는 그림이 안 생기게).
  */
 function extractCuts(text, packs, { anchor, assetSet }) {
   const byStart = new Map();
@@ -284,9 +317,10 @@ function extractCuts(text, packs, { anchor, assetSet }) {
   }
   const hits = [];
   for (const h of [...byStart.values()].sort((a, b) => a.start - b.start)) {
+    if (hits.length === VN_MAX_CUTS - 2) break;   // 시작 층과 배경 컷 몫
     if (hits.length && h.start < hits[hits.length - 1].end) continue;
     const cut = cutOf(h.cands, assetSet);
-    if (cut) hits.push({ ...h, cut });
+    if (cut && cut.name != null) hits.push({ ...h, cut });
   }
   const at = findAnchor(text, anchor);
   if (!hits.length && at < 0) return { text, cuts: [] };
@@ -297,45 +331,49 @@ function extractCuts(text, packs, { anchor, assetSet }) {
   }
 
   const cuts = [], out = [];
-  let pending = '', gapDue = false, pos = 0;
+  let gapDue = false, pos = 0, depth = 0, fence = null, moveDue = false;
   const push = (line) => { if (gapDue && line.trim()) out.push(''); gapDue = false; out.push(line); };
   const block = (html) => { if (out.length && out[out.length - 1].trim()) out.push(''); gapDue = false; out.push(html); gapDue = true; };
   const add = (cut) => { cuts.push(cut); return markOf(cuts.length - 1); };
+  const inline = (h) => `<div class="sim-vn-inline">${text.slice(h.start, h.end)}</div>`;
   for (const line of text.split('\n')) {
     const from = pos, to = pos + line.length;
     pos = to + 1;
-    const mine = hits.filter((h) => h.start >= from && h.end <= to);
-    let rest = '', done = from;
-    for (const h of mine) { rest += text.slice(done, h.start); done = h.end; }
-    rest += text.slice(done, to);
-    const moveHere = moveEnd > from && moveEnd <= to;
-    const addMove = () => { if (!cuts.length) cuts.push({ kind: 'start' }); return add({ kind: 'move' }); };
-    if (mine.length && !rest.trim()) {
-      for (const h of mine) pending += add(h.cut);
-      block(mine.map((h) => `<div class="sim-vn-inline">${text.slice(h.start, h.end)}</div>`).join(''));
-      if (moveHere) pending += addMove();
-      continue;
-    }
-    if (!line.trim()) { push(line); continue; }
-    let body = '';
-    done = from;
-    for (const h of mine) {
-      body += text.slice(done, h.start) + add(h.cut) + `<span class="sim-vn-inline">${text.slice(h.start, h.end)}</span>`;
-      done = h.end;
-    }
-    body += text.slice(done, to);
-    if (pending) {
-      if (MD_SOLID_RE.test(line)) block(pending);
+    if (moveEnd > from && moveEnd <= to) moveDue = true;
+    const f = FENCE_RE.exec(line);
+    if (fence || f) {
+      push(line);
+      if (!fence) fence = f[1];
+      else if (f && f[1][0] === fence[0] && f[1].length >= fence.length && line.trim() === f[1]) fence = null;
+      if (fence) continue;
+    } else {
+      const mine = hits.filter((h) => h.start >= from && h.end <= to);
+      const boxed = depth > 0 || SOLID_RE.test(line);
+      for (const m of line.matchAll(BOX_RE)) depth = Math.max(0, depth + (m[1] ? -1 : 1));
+      if (!mine.length) push(line);
       else {
-        const n = (MD_PREFIX_RE.exec(line) || [''])[0].length;
-        body = body.slice(0, n) + pending + body.slice(n);
+        let head = '', body = '', done = from;
+        for (const h of mine) {
+          body += text.slice(done, h.start);
+          done = h.end;
+          if (boxed) body += add(h.cut) + inline(h);
+          else if (body.trim()) body += add(h.cut); else head += add(h.cut);
+        }
+        body += text.slice(done, to);
+        if (!boxed) {
+          block(cutBlock(head) + mine.map(inline).join(''));
+          if (head) body = body.trimStart();
+        }
+        if (body.trim()) push(body);
       }
-      pending = '';
     }
-    if (moveHere) body += addMove();
-    push(body);
+    if (moveDue) {
+      moveDue = false;
+      if (!cuts.length) cuts.push({ kind: 'start' });
+      const mark = cutBlock(add({ kind: 'move' }));
+      if (depth > 0) out[out.length - 1] += mark; else block(mark);
+    }
   }
-  if (pending) block(pending);
   return { text: out.join('\n'), cuts };
 }
 
@@ -412,6 +450,10 @@ const BASE_RULES = [
   '.sim-vn-ch-c{left:50%}', '.sim-vn-ch-l{left:30%}', '.sim-vn-ch-r{left:70%}',
   '.sim-vn-place{position:absolute;left:10px;top:8px;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.5);color:#fff;font-size:12px}',
   '.sim-vn-m{display:inline-block;width:0;height:1em;vertical-align:top}',
+  '.sim-vn-cut{position:relative;margin:0}',   // 높이 0 — 표식은 띄워 두어 문단 사이가 안 벌어진다
+  '.sim-vn-cut .sim-vn-m{position:absolute;top:0;left:0}',
+  // overflow를 자르는 상자 안의 표식은 그 상자를 스크롤 기준으로 잡아 그림이 안 바뀐다. clip은 똑같이 자르면서 스크롤 상자가 안 된다
+  '.sim-vn-box :is(div,section,article,aside,details,td):has(.sim-vn-m):not([style*="auto"]):not([style*="scroll"]){overflow:clip !important}',
   '.sim-vn-top{position:absolute;top:0;left:0;width:0;height:0}',
   `.sim-vn-fs{position:absolute;left:10px;top:36px;z-index:3;display:none;${PILL}}`,
   '.sim-vn-fsok .sim-vn-fs{display:block}',
@@ -517,7 +559,7 @@ function layerHtml(layer, i) {
  */
 function renderVnMessage(content, ctx) {
   const { cfg, n, assetSet, picks, fs } = ctx;
-  const body = extractCuts(String(content).trim(), ctx.packs, { anchor: ctx.moveAnchor, assetSet });
+  const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet });
   const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words), assetSet) : null);
   const layers = stageLayers(body.cuts, {
     n, picks, startBg: bgOf(ctx.startWords), endBg: bgOf(ctx.endWords),
@@ -546,6 +588,6 @@ function renderVnMessage(content, ctx) {
 module.exports = {
   VN_DEFAULTS, VN_RANGES, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
-  tagPatterns, routeTag, extractCuts, seedOf, vnPick, stageLayers,
+  tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
   vnCss, vnPinStyle, renderVnMessage,
 };

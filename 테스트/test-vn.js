@@ -137,7 +137,7 @@ if (vn && vn.extractCuts) {
     { id: 'who', values: ['Lim Seol-hee', 'Lim'] }, { id: 'wear', values: ['underwear'], optional: true }, { id: 'emo', values: ['default', 'joy'] }] };
   const SET = new Set(['azki.nude.smile', 'azki.nude.sad', 'azki.coat.smile', 'azki.nude.default', 'mina.coat.sad', 'rin.coat.smile']);
   const M = (i) => `<span class="sim-vn-m sim-vn-s-${i}"></span>`;
-  const IN = (t) => `<span class="sim-vn-inline">${t}</span>`;
+  const C = (...i) => `<div class="sim-vn-cut">${i.map(M).join('')}</div>`;   // 줄 앞 표식 — 높이 0인 제 블록
   const DV = (t) => `<div class="sim-vn-inline">${t}</div>`;
   const cut = (text, packs = [AZ], o = {}) => vn.extractCuts(text, packs, { anchor: null, assetSet: SET, ...o });
   const names = (r) => r.cuts.map((c) => (c.kind === 'img' ? c.name : c.kind));
@@ -151,8 +151,10 @@ if (vn && vn.extractCuts) {
   eq('② routeTag: 인물 칸이 없는 팩은 아는 값이 하나는 있어야', [vn.routeTag(NOZ, 'happy'), vn.routeTag(NOZ, 'map')], [{ emo: 'happy' }, null]);
 
   // 태그 알아보기
-  eq('② 태그: 줄 안의 태그 — 표식은 태그 앞, 태그는 감싸 남긴다', cut(`그녀가 ${T('azki.nude.smile')} 웃었다.`),
-    { text: `그녀가 ${M(0)}${IN(T('azki.nude.smile'))} 웃었다.`, cuts: [{ kind: 'img', pack: 'azki', who: 'azki', name: 'azki.nude.smile' }] });
+  eq('② 태그: 글 가운데 태그 — 표식은 제자리, 태그는 줄 앞 블록으로 떼어 감싼다', cut(`그녀가 ${T('azki.nude.smile')} 웃었다.`),
+    { text: `${DV(T('azki.nude.smile'))}
+
+그녀가 ${M(0)} 웃었다.`, cuts: [{ kind: 'img', pack: 'azki', who: 'azki', name: 'azki.nude.smile' }] });
   eq('② 태그: <mimg=>도 받는다', names(cut('가 <mimg="azki.nude.sad"> 나')), ['azki.nude.sad']);
   eq('② 태그: 사용자 format {{img::…}}', names(cut('가 {{img::azki.nude.sad}} 나', [{ ...AZ, format: '{{img::{name}}}' }])), ['azki.nude.sad']);
   eq('② 태그: 칸 자리로 쓴 format', cut('가 <char-noz emotion="happy"> 나', [NOZ], { assetSet: new Set(['happy']) }).cuts, [{ kind: 'img', pack: 'noz', who: 'Nozomi', name: 'happy' }]);
@@ -166,39 +168,54 @@ if (vn && vn.extractCuts) {
 
   // 이름 맞추기 — 사다리
   eq('② 이름: 틀린 이름은 사다리로 (smilee → 폴백 default)', names(cut(`가 ${T('azki.nude.smilee')} 나`)), ['azki.nude.default']);
-  eq('② 이름: 사다리도 못 건지면 컷은 되고 이름은 null', names(cut(`가 ${T('rin.nude.sad')} 나`)), [null]);
+  eq('② 이름: 사다리도 못 건지면 컷이 아니다 — 글 속 그림을 그대로 둔다 (지금보다 덜 보이지 않게)', cut(`가 ${T('rin.nude.sad')} 나`), { text: `가 ${T('rin.nude.sad')} 나`, cuts: [] });
   eq('② 이름: 이름을 못 읽는 환경이면 쓴 그대로', names(cut(`가 ${T('rin.nude.sad')} 나`, [AZ], { assetSet: null })), ['rin.nude.sad']);
 
   // 줄 모양 — 태그만 있는 줄은 블록으로 떼고, 표식은 다음 글 앞에
-  eq('② aux: 맨 앞 1장', cut(`${T('azki.nude.smile')}\n\n첫 문단.\n\n둘째.`).text, `${DV(T('azki.nude.smile'))}\n\n${M(0)}첫 문단.\n\n둘째.`);
+  eq('② aux: 맨 앞 1장', cut(`${T('azki.nude.smile')}\n\n첫 문단.\n\n둘째.`).text, `${C(0)}${DV(T('azki.nude.smile'))}\n\n첫 문단.\n\n둘째.`);
   {
     const r = cut(`하나.\n\n${T('azki.nude.smile')}\n\n둘.\n\n${T('mina.coat.sad')}\n\n셋.\n\n${T('azki.nude.sad')}`);
-    eq('② aux_flow: 표식이 다음 문단 맨 앞 · 마지막 태그는 그 자리', r.text,
-      `하나.\n\n${DV(T('azki.nude.smile'))}\n\n${M(0)}둘.\n\n${DV(T('mina.coat.sad'))}\n\n${M(1)}셋.\n\n${DV(T('azki.nude.sad'))}\n\n${M(2)}`);
+    eq('② aux_flow: 문단 사이마다 표식 + 그림 블록', r.text,
+      `하나.\n\n${C(0)}${DV(T('azki.nude.smile'))}\n\n둘.\n\n${C(1)}${DV(T('mina.coat.sad'))}\n\n셋.\n\n${C(2)}${DV(T('azki.nude.sad'))}`);
     eq('② aux_flow: 컷 셋', names(r), ['azki.nude.smile', 'mina.coat.sad', 'azki.nude.sad']);
   }
   eq('② main: 대사 바로 윗줄 태그 — 빈 줄 없이도 블록으로 뗀다', cut(`${T('azki.nude.smile')}\n"안녕."\n그녀가 웃었다.`).text,
-    `${DV(T('azki.nude.smile'))}\n\n${M(0)}"안녕."\n그녀가 웃었다.`);
-  eq('② main: 문단 가운데 줄 태그', cut(`글.\n${T('azki.nude.smile')}\n"안녕."`).text, `글.\n\n${DV(T('azki.nude.smile'))}\n\n${M(0)}"안녕."`);
+    `${C(0)}${DV(T('azki.nude.smile'))}\n\n"안녕."\n그녀가 웃었다.`);
+  eq('② main: 문단 가운데 줄 태그', cut(`글.\n${T('azki.nude.smile')}\n"안녕."`).text, `글.\n\n${C(0)}${DV(T('azki.nude.smile'))}\n\n"안녕."`);
   eq('② main: 한 줄에 태그 둘 · 연달아 두 줄', cut(`${T('azki.nude.smile')}${T('mina.coat.sad')}\n${T('azki.nude.sad')}\n글.`).text,
-    `${DV(T('azki.nude.smile'))}${DV(T('mina.coat.sad'))}\n\n${DV(T('azki.nude.sad'))}\n\n${M(0)}${M(1)}${M(2)}글.`);
-  eq('② 마크다운: 제목 · 인용 · 목록은 기호 뒤에 표식', ['# 제목', '> 인용', '- 목록', '1. 하나'].map((l) => cut(`${T('azki.nude.smile')}\n\n${l}`).text.split('\n\n')[1]),
-    [`# ${M(0)}제목`, `> ${M(0)}인용`, `- ${M(0)}목록`, `1. ${M(0)}하나`]);
-  eq('② 마크다운: 가로줄 · 코드 · HTML 블록 · 표는 건드리지 않고 표식만 앞에', ['---', '* * *', '```js', '<div>상자</div>', '| a | b |'].map((l) => cut(`${T('azki.nude.smile')}\n\n${l}`).text.split('\n\n').slice(1)),
-    ['---', '* * *', '```js', '<div>상자</div>', '| a | b |'].map((l) => [M(0), l]));
-  eq('② 마크다운: 강조로 시작하는 글은 보통 글', cut(`${T('azki.nude.smile')}\n\n*웃는다.* 안녕`).text.split('\n\n')[1], `${M(0)}*웃는다.* 안녕`);
+    `${C(0, 1)}${DV(T('azki.nude.smile'))}${DV(T('mina.coat.sad'))}\n\n${C(2)}${DV(T('azki.nude.sad'))}\n\n글.`);
+  eq('② main: 대사와 같은 줄의 태그 — 앞이면 줄 앞 블록으로, 뒤면 표식만 제자리에', [cut(`${T('azki.nude.smile')} "안녕."`).text, cut(`"안녕." ${T('azki.nude.smile')}`).text],
+    [`${C(0)}${DV(T('azki.nude.smile'))}\n\n"안녕."`, `${DV(T('azki.nude.smile'))}\n\n"안녕." ${M(0)}`]);
+  eq('② 마크다운: 태그 다음 줄은 어떤 꼴이든 한 글자도 안 바뀐다 (봇의 줄 단위 정규식도 그대로 맞는다)',
+    ['# 제목', '> 인용', '- 목록', '---', '```js\nx\n```', '<div>상자</div>', '| a | b |', '*웃는다.* 안녕', '"대사"'].filter((l) => cut(`${T('azki.nude.smile')}\n\n${l}`).text !== `${C(0)}${DV(T('azki.nude.smile'))}\n\n${l}`), []);
+  {
+    const code = `가.\n\n\`\`\`\n${T('azki.nude.smile')}\n\`\`\`\n\n나.`;
+    eq('② 코드 울타리 안의 태그는 컷이 아니다', cut(code), { text: code, cuts: [] });
+  }
+  eq('② 상자 안의 태그: 상자를 쪼개지 않고 제자리에서', cut(`<div class="phone">\n${T('azki.nude.smile')}\n글\n</div>\n\n끝`).text, `<div class="phone">\n${M(0)}${DV(T('azki.nude.smile'))}\n글\n</div>\n\n끝`);
+  eq('② 60컷 뒤의 태그는 글 속 그림으로 남는다', (() => { const r = cut(Array.from({ length: 70 }, (_, i) => T(i % 2 ? 'azki.nude.sad' : 'azki.nude.smile') + '\n\n글' + i).join('\n\n')); return [r.cuts.length <= 60, (r.text.match(/sim-vn-inline/g) || []).length === r.cuts.length]; })(), [true, true]);
 
   // 배경 컷
   const mv = (t, anchor) => cut(t, [AZ], { anchor });
   eq('② 배경 컷: 인용이 든 문단 끝에 표식', mv(`${T('azki.nude.smile')}\n\n하나.\n\n부두에 닿았다. 바람이 분다.\n\n셋.`, '부두에 닿았다'),
-    { text: `${DV(T('azki.nude.smile'))}\n\n${M(0)}하나.\n\n부두에 닿았다. 바람이 분다.${M(1)}\n\n셋.`, cuts: [{ kind: 'img', pack: 'azki', who: 'azki', name: 'azki.nude.smile' }, { kind: 'move' }] });
+    { text: `${C(0)}${DV(T('azki.nude.smile'))}\n\n하나.\n\n부두에 닿았다. 바람이 분다.\n\n${C(1)}\n\n셋.`, cuts: [{ kind: 'img', pack: 'azki', who: 'azki', name: 'azki.nude.smile' }, { kind: 'move' }] });
   eq('② 배경 컷: 못 찾으면 없음', names(mv('하나.\n\n둘.', '본문에 없는 인용문')), []);
-  eq('② 배경 컷: 마지막 문단이면 본문 끝', mv(`가 ${T('azki.nude.smile')} 나.\n\n부두다.`, '부두다').text.endsWith(`부두다.${M(1)}`), true);
+  eq('② 배경 컷: 마지막 문단이면 본문 끝', mv(`가 ${T('azki.nude.smile')} 나.\n\n부두다.`, '부두다').text.endsWith(`부두다.\n\n${C(1)}`), true);
   {
     const r = mv('하나.\n\n부두에 닿았다.\n\n셋.', '부두에 닿았다');
-    eq('② 배경 컷이 첫 컷이면 시작 층을 앞에 둔다 (새 장소가 처음부터 보이지 않게)', r, { text: `하나.\n\n부두에 닿았다.${M(1)}\n\n셋.`, cuts: [{ kind: 'start' }, { kind: 'move' }] });
+    eq('② 배경 컷이 첫 컷이면 시작 층을 앞에 둔다 (새 장소가 처음부터 보이지 않게)', r, { text: `하나.\n\n부두에 닿았다.\n\n${C(1)}\n\n셋.`, cuts: [{ kind: 'start' }, { kind: 'move' }] });
   }
-  eq('② 배경 컷 뒤의 그림 컷 — 번호는 본문 순서', mv(`부두에 닿았다.\n\n${T('azki.nude.sad')}\n\n끝.`, '부두에 닿았다').text, `부두에 닿았다.${M(1)}\n\n${DV(T('azki.nude.sad'))}\n\n${M(2)}끝.`);
+  eq('② 배경 컷 뒤의 그림 컷 — 번호는 본문 순서', mv(`부두에 닿았다.\n\n${T('azki.nude.sad')}\n\n끝.`, '부두에 닿았다').text, `부두에 닿았다.\n\n${C(1)}\n\n${C(2)}${DV(T('azki.nude.sad'))}\n\n끝.`);
+  eq('② 배경 컷: 인용이 코드 울타리 안이면 울타리가 닫힌 뒤에', mv('```\n📍 부두 창고 | 22:00\n\n맑음\n```\n본문.', '부두 창고 | 22:00').text, `\`\`\`\n📍 부두 창고 | 22:00\n\n맑음\n\`\`\`\n\n${C(1)}\n\n본문.`);
+  eq('② 배경 컷: 표 · 상자 뒤에는 제 블록으로', [mv('| 부두 창고 | 밤 |\n\n본문.', '부두 창고').text, mv('<div class="a">\n부두 창고\n</div>\n\n본문.', '부두 창고').text], [`| 부두 창고 | 밤 |\n\n${C(1)}\n\n본문.`, `<div class="a">\n부두 창고\n</div>\n\n${C(1)}\n\n본문.`]);
+
+  // 본문이 틀을 깨지 않게 — 안 닫힌 것은 닫고 남는 닫기는 뺀다
+  const B = vn.balanceHtml || ((x) => x);
+  eq('② 안 닫힌 상자 · 표는 닫는다', [B('<div class="p">글'), B('<div><table><tr><td>글')], ['<div class="p">글\n\n</div>', '<div><table><tr><td>글\n\n</table></div>']);
+  eq('② 남는 닫기는 뺀다 · 짝이 맞으면 그대로', [B('글</div> 뒤'), B('<div>가</div><table></table>')], ['글 뒤', '<div>가</div><table></table>']);
+  eq('② 쓰다 만 태그 · 울타리 · 주석 (생성 중)', [B('글 <div class="pho'), B('```\n코드 <div>'), B('글 <!-- 메모')], ['글 &lt;div class="pho', '```\n코드 <div>\n```', '글 <!-- 메모-->']);
+  eq('② 울타리 · 백틱 안의 <div>는 글자다', [B('```\n<div>\n```\n뒤'), B('`<div>` 뒤')], ['```\n<div>\n```\n뒤', '`<div>` 뒤']);
+  eq('② 부등호가 든 보통 글은 그대로', B('3 < 5, <3 그리고 a<b 끝'), '3 < 5, <3 그리고 a<b 끝');
 
   // 무대 모델
   const im = (who, name) => ({ kind: 'img', pack: 'azki', who, name });
@@ -274,7 +291,7 @@ if (vn && vn.renderVnMessage) {
   const r = vn.renderVnMessage(BODY, ctx({ moveAnchor: '부두에 닿았다' }));
   const [open, ...tail] = r.html.split('\n\n');
   ck('③ HTML: 여는 부분은 한 블록 — <div>로 시작하고 빈 줄이 없다', open.startsWith('<div class="sim-vn-frame') && open.endsWith('<span class="sim-vn-top"></span>') && open.includes('<div class="sim-vn-box">'), open.slice(-80));
-  eq('③ HTML: 본문 · 닫는 부분 · 상태창 · 단추 칸이 빈 줄로 떨어진 제 블록', [tail[0], tail.slice(-3)[0], tail.slice(-3)[1]], ['<div class="sim-vn-inline"><img="azki.smile"></div>', '</div></div>', STATUS]);
+  eq('③ HTML: 본문 · 닫는 부분 · 상태창 · 단추 칸이 빈 줄로 떨어진 제 블록', [tail[0], tail.slice(-3)[0], tail.slice(-3)[1]], ['<div class="sim-vn-cut"><span class="sim-vn-m sim-vn-s-0"></span></div><div class="sim-vn-inline"><img="azki.smile"></div>', '</div></div>', STATUS]);
   ck('③ HTML: 단추 칸이 틀을 닫는다 (이름은 글자로)', /^<div class="sim-vn-btns">.*sim-hitvn-btn-0.*🗺️ 지도.*sim-hitvn-btn-1.*상점 &lt;b&gt;.*<\/div><\/div>$/.test(tail[tail.length - 1]), tail[tail.length - 1]);
   ck('③ HTML: <div>의 짝이 맞다', (r.html.match(/<div/g) || []).length === (r.html.match(/<\/div>/g) || []).length, '');
   const L = [...open.matchAll(/<div class="sim-vn-layer sim-vn-l-(\d+)" style="([^"]*)">(.*?)<\/div>/g)];
@@ -294,7 +311,9 @@ if (vn && vn.renderVnMessage) {
   ck('③ 배경 그림이 없으면 무늬 바탕 · 장소 이름은 글자로', /sim-vn-l-0" style="background-image:linear-gradient\(/.test(bare) && !bare.includes('<script') && bare.includes('&lt;script&gt;'), '');
   ck('③ 그림 이름에서 위험한 글자를 뺀다', !/raw::[^}]*["<>()]/.test(vn.renderVnMessage('글', ctx({ prevChars: ['a"><b>(x)'] })).html), '');
   ck('③ 시작 상태가 없으면(null) 끝 상태 하나로', /sim-vn-l-0" style="background-image:url\(\{\{raw::bg\.dock\.day\}\}\)/.test(vn.renderVnMessage(BODY, ctx({ startWords: null, startPlace: null })).html), '');
-  ck('③ 컷이 60을 넘으면 층은 60까지 (안 바뀌는 층이 위를 덮지 않게)', (vn.renderVnMessage(Array.from({ length: 65 }, (_, i) => `글${i} <img="azki.${i % 2 ? 'sad' : 'smile'}"> 끝`).join('\n\n'), ctx()).html.match(/class="sim-vn-layer/g) || []).length === 60, '');
+  ck('③ 컷이 60을 넘으면 층은 60까지 (안 바뀌는 층이 위를 덮지 않게)', (vn.renderVnMessage(Array.from({ length: 65 }, (_, i) => `글${i} <img="azki.${i % 2 ? 'sad' : 'smile'}"> 끝`).join('\n\n'), ctx()).html.match(/class="sim-vn-layer/g) || []).length <= 60, '');
+  ck('③ 안 닫힌 <div>가 있어도 틀의 짝이 맞다', (() => { const h = vn.renderVnMessage('<div class="phone">쓰다 만', ctx()).html; return (h.match(/<div/g) || []).length === (h.match(/<\/div>/g) || []).length; })(), '');
+  ck('③ 윈도우 줄바꿈도 문단으로 읽는다', vn.renderVnMessage('부두에 닿았다.\r\n\r\n끝.', ctx({ moveAnchor: '부두에 닿았다' })).html.includes('sim-vn-s-1"></span></div>\n\n끝.'), '');
 } else ck('③ renderVnMessage가 있다', false, '작업 4 아직');
 
 // ── ④ 검증 배선 · 기능 지도 · 이름표 (작업 5) ──
@@ -357,6 +376,7 @@ const cloneJ = (o) => JSON.parse(JSON.stringify(o));
   for (const [n, fn] of [['VN 끔', (s) => { s.vn.on = false; }], ['VN 없음', (s) => { delete s.vn; }], ['장소 변수 없음', (s) => { delete s.map; }], ['{place}가 없는 이름 꼴', (s) => { s.vn.bg.pattern = 'bg.{time}'; }]]) {
     ck(`⑤ 보조 지시: ${n} → 없음`, !pr(mut(fn)).includes('move_at'), '');
   }
+  ck('⑤ 보조 지시: 보조가 못 바꾸는 장소면 없음', !pr(mut((s) => { s.updater.allow = s.updater.allow.filter((a) => a.id !== 'loc'); })).includes('move_at'), '');
   ck('⑤ 보조 지시: 루아 브리지 굽기에는 없다', !E.buildAuxPrompt(VNBOT, E.initState(VNBOT), '서사', '', null, { allowAll: true }).includes('move_at'), '');
   eq('⑤ 끈 봇의 프롬프트 = 절이 없는 봇의 프롬프트', pr(mut((s) => { s.vn.on = false; })), pr(mut((s) => { delete s.vn; })));
   ck('⑤ 내장 템플릿 16종: 보조 지시에 없다', Object.values(TPL).every((t) => !E.buildAuxPrompt(t.schema, E.initState(t.schema), '서사.', '', null).includes('move_at')), '');
@@ -365,10 +385,12 @@ const cloneJ = (o) => JSON.parse(JSON.stringify(o));
   eq('⑤ 읽기: 앞뒤 공백을 뗀다', pa('  사무실 문을 열자  '), '사무실 문을 열자');
   eq('⑤ 읽기: 숫자 · 빈 글 · null → null', [pa(3), pa('  '), pa(null)], [null, null, null]);
   eq('⑤ 읽기: 80자에서 자른다', pa('가'.repeat(81)).length, 80);
-  eq('⑤ 읽기: move_at만 온 응답도 알아듣는다 · changes 안에 넣어 온 것도', [E.parseAuxResponse('{"move_at":"부두에 닿았다"}')?.moveAt, E.parseAuxResponse('{"changes":{"loc":"부두","move_at":"부두에 닿았다"}}')], ['부두에 닿았다', { ...E.parseAuxResponse('{"changes":{"loc":"부두"}}'), moveAt: '부두에 닿았다' }]);
+  eq('⑤ 읽기: move_at만 온 응답도 알아듣는다', E.parseAuxResponse('{"move_at":"부두에 닿았다"}')?.moveAt, '부두에 닿았다');
+  eq('⑤ 읽기: changes 안의 것은 건드리지 않는다 (그 이름의 변수가 있는 봇)', E.parseAuxResponse('{"changes":{"move_at":3,"hp":1}}').changes, { move_at: 3, hp: 1 });
 
   const out = (s, changes, moveAt) => E.outputPhase(s, E.initState(s), changes, {}, { rng: () => 0.5, moveAt }).state;
   eq('⑤ 정산: 장소가 바뀌고 인용이 있으면 적는다', out(VNBOT, { loc: '부두' }, '부두에 닿았다').meta.vnMove, { anchor: '부두에 닿았다' });
+  eq('⑤ 정산: changes 안에 넣어 온 인용도 받는다 (VN 봇만)', out(VNBOT, { loc: '부두', move_at: ' 부두에 닿았다 ' }, null).meta.vnMove, { anchor: '부두에 닿았다' });
   eq('⑤ 정산: 장소가 그대로거나 인용이 없으면 null', [out(VNBOT, { hp: -1 }, '부두에 닿았다').meta.vnMove, out(VNBOT, { loc: '부두' }, null).meta.vnMove, out(VNBOT, { loc: '숙소' }, 'x').meta.vnMove], [null, null, null]);
   ck('⑤ 정산: 끈 봇에는 자리도 안 생긴다', !('vnMove' in out(mut((s) => { s.vn.on = false; }), { loc: '부두' }, '부두에 닿았다').meta), '');
   {
@@ -416,7 +438,7 @@ function rig(o = {}) {
   const live = ['schema', 'session', 'histStates', 'lastOutIndex', 'hitState', 'hitDoc', 'currentChaId'];   // 어댑터에서 let인 것 — 늘 지금 값을 읽는다
   const scope = new Proxy({}, { has: (t, k) => k !== 'vnFs' && k !== 'vnCache' && (live.includes(k) || k in w.env), get: (t, k) => (live.includes(k) ? w[k] : w.env[k]) });
   w.api = new Function('scope', `with (scope) { let vnFs = null; let vnCache = null; ${SHOW_SRC}\n${FULL_SRC}
-    return { vnRender, vnFsOn, vnFsOff, vnSync, vnOnHit, vnRevealFs, vnStateText, vnHitRoot, fs: () => vnFs, setFs: (v) => { vnFs = v; } }; }`)(scope);
+    return { vnRender, vnFsOn, vnFsOff, vnSync, vnOnHit, vnRevealFs, vnStateText, vnHitRoot, vnForgetStart, ageAssets: () => { vnMem().assetsAt = 0; }, fs: () => vnFs, setFs: (v) => { vnFs = v; } }; }`)(scope);
   w.draw = (text, n) => w.api.vnRender(`${text}\n\n⟦simcore:${n}⟧`, (i) => `<div class="sim-status" id="simst-${i}">상태${i}</div>`);
   return w;
 }
@@ -441,16 +463,23 @@ if (SHOW_SRC && FULL_SRC) {
     eq('⑥ 장소가 바뀐 자리부터 새 배경', bgsOf(await w.draw(text, 5)), ['bg.quarters.day.clear', 'bg.dock.day.clear', 'bg.dock.day.clear']);
     w.session.current.meta.vnMove = null;
     eq('⑥ 인용이 없으면 그 메시지는 시작 장소 그대로', bgsOf(await w.draw(text, 5)), ['bg.quarters.day.clear', 'bg.quarters.day.clear']);
-    w.session.current.meta.vnMove = { anchor: '부두에 닿았다' };
-    eq('⑥ 생성 중인 글(새 번호)엔 지난 턴의 인용을 안 쓴다', bgsOf(await w.draw(text, 7)).includes('bg.dock.day.clear') && !w.store['send:6'], true);
+    w.session.current.meta.vnMove = { anchor: '부두에 닿았다' }; w.store['send:6'] = w.state();
+    eq('⑥ 아직 정산 전인 새 번호엔 지난 턴의 인용을 안 쓴다', bgsOf(await w.draw(text, 7)), ['bg.quarters.day.clear', 'bg.quarters.day.clear']);
   });
   later('⑥ 시작 상태', async () => {
     const w = rig(); w.store['pre:4'] = w.state(); w.session.current = w.state({ loc: '부두' });
     eq('⑥ send가 없으면 pre로', bgsOf(await w.draw('글', 5)), ['bg.quarters.day.clear']);
+    const w1 = rig(); w1.store['out:3'] = w1.state(); w1.session.current = w1.state({ loc: '부두' });
+    eq('⑥ pre도 없으면 앞 메시지의 끝 상태로 (메시지를 지워 시간선이 다시 선 채팅)', bgsOf(await w1.draw('글', 5)), ['bg.quarters.day.clear']);
     const w2 = rig(); w2.session.current = w2.state({ loc: '부두' });
     eq('⑥ 둘 다 없으면 끝 배경 하나', bgsOf(await w2.draw('글', 5)), ['bg.dock.day.clear']);
     await w2.draw('글', 5); await w2.draw('글자가 더 늘었다', 5);
-    eq('⑥ 다시 그려도 저장소 · 에셋 목록을 다시 안 읽는다', [w2.loads.length, w2.assetReads], [2, 1]);
+    eq('⑥ 다시 그려도 저장소 · 에셋 목록을 다시 안 읽는다', [w2.loads.length, w2.assetReads], [3, 1]);
+    w.store['send:4'] = w.state({ weather: '비' }); w.names.push('bg.quarters.day.rain'); w.api.vnForgetStart(4); w.api.ageAssets();
+    await w.draw('글', 5); await new Promise((r) => setTimeout(r, 0));
+    eq('⑥ 리롤로 시작 상태가 새로 저장되면 다시 읽고, 오래된 에셋 목록은 뒤에서 새로 읽는다', bgsOf(await w.draw('글', 5)), ['bg.quarters.day.rain']);
+    const w3 = rig(); w3.env.getAssetSources = async () => { w3.histStates = new Map(); return { sources: [] }; };
+    eq('⑥ 기다리는 사이 채팅이 바뀌면 안 그린다', await w3.draw('글', 5), null);
   });
   later('⑥ 지난 메시지', async () => {
     const w = rig(); w.histStates.set(3, w.state({ loc: '부두', weather: '비' })); w.names.push('bg.dock.day.rain', 'bg.pier');
@@ -570,6 +599,12 @@ if (SHOW_SRC && FULL_SRC) {
     ck('⑦ 전체화면: 상태창 칸 · 대사창(없음) · 단추 칸 · 무대 · 칸 밖(전체)', roots[0] === k[1] && roots[1] === null && roots[2] === k[3] && roots[3] === k[0] && roots[4] === w.hitDoc, roots.map((r) => (r ? [...r.cls].join('.') : r)).join(' / '));
     await w.api.vnFsOff();
   });
+  later('⑦ 늦게 들어온 고정', async () => {
+    const w = rig(); const d = screen(w, [5]); await w.api.vnOnHit({ kind: 'vn', op: 'fs' }); await w.api.vnFsOff();
+    d.frames[0].style = 'position:fixed;left:370px;top:0px;width:2100px;height:1220px;z-index:40'; d.frames[0].cls.add('x-risu-sim-vn-full');   // 걷기 전에 만든 HTML이 이제야 화면에
+    await new Promise((r) => setTimeout(r, 900));
+    ck('⑦ 걷은 뒤 늦게 들어온 고정 틀도 한 번 더 걷는다', clean(d), d.frames[0].style);
+  });
   later('⑦ 권한 · 걷기', async () => {
     const w = rig(); const d = screen(w, [5]); const p = w.api.vnOnHit({ kind: 'vn', op: 'fs' }); const q = w.api.vnFsOff(); await Promise.all([p, q]); await w.api.vnFsOff();
     ck('⑦ 켜는 도중에 걷어도 고정이 안 남는다', clean(d) && w.api.fs() === null, d.frames[0].style);
@@ -579,7 +614,7 @@ if (SHOW_SRC && FULL_SRC) {
   });
   ck('⑦ 이 구간은 확인창을 안 띄운다', !/Risuai\.alert|alertConfirm|confirm\(/.test(SHOW_SRC + FULL_SRC), '');
   ck('⑦ 세션이 바뀌면 걷는다 (전송마다가 아니라)', /if \(session !== was\) await vnFsOff\(\)/.test(src), '');
-  ck('⑦ 언로드 · 제거에서 걷는다', /onUnload\(\(\) => \{\s*vnFsOff\(\)/.test(src) && src.slice(src.indexOf("getElementById('sc-uninstall').onclick"), src.indexOf("getElementById('sc-uninstall').onclick") + 2600).includes('vnFsOff()'), '');
+  ck('⑦ 언로드 · 제거에서 걷는다', /onUnload\(\(\) => \{\s*const vnOff = vnFsOff\(\);[\s\S]*?return vnOff;/.test(src) && src.slice(src.indexOf("getElementById('sc-uninstall').onclick"), src.indexOf("getElementById('sc-uninstall').onclick") + 2600).includes('vnFsOff()'), '');
   ck('⑦ 클릭 조작이 켜진 직후 [⛶]를 보인다', /hitState = 'on';[\s\S]{0,300}vnRevealFs\(\)/.test(src), '');
   ck("⑦ 클릭 처리에 'vn' 갈래 · 찾는 자리", /hit\.kind === 'vn'\) await vnOnHit\(hit\)/.test(src) && src.includes('await vnHitRoot(ev.clientX, ev.clientY)'), '');
   ck('⑦ 진단 자리', src.includes('id="sc-vnstate"') && src.includes("getElementById('sc-vnstate')"), '');

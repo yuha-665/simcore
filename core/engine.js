@@ -1604,6 +1604,14 @@ function parseSetupResponse(text) {
 // 반환: { state, changeLog, firedEvents }
 
 /** 보조 모델 델타만 적용 (캡·검증) — outputPhase 내부와 지연 소급 적용에서 공용 */
+/** changes 안에 넣어 온 move_at을 끌어올린다 — VN 봇이고 그 이름의 변수가 없을 때만 (liftClock과 같은 관대함) */
+function liftMove(schema, changes, moveAt) {
+  const v = changes?.move_at;
+  if (v === undefined || !vnMod.vnConfig(schema) || (schema.vars || []).some((x) => x.id === 'move_at')) return { changes, moveAt };
+  const { move_at: _, ...rest } = changes;
+  return { changes: rest, moveAt: moveAt ?? (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : null) };
+}
+
 /** 장소가 정말 바뀌었을 때만 { anchor: 인용 } (VN 무대 v1.29.0) */
 function vnMoveOf(schema, before, after, moveAt) {
   const pv = vnMod.placeVarOf(schema);
@@ -1616,6 +1624,7 @@ function applyChangesToState(schema, prevState, changes, reasons, seenText = nul
   const state = reconcileState(schema, clone(prevState));
   const changeLog = [];
   const openIds = Array.isArray(prevState?.meta?.auxOpen) ? new Set(prevState.meta.auxOpen) : null; // 프롬프트가 연 집합 (v1.14.6)
+  ({ changes, moveAt } = liftMove(schema, changes, moveAt));
   ({ changes, clock } = liftClock(schema, changes, clock));
   const rejected = applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenText, openIds);
   trimDayCloseEcho(schema, state, changeLog);   // 🌙 메아리 (v1.19.1) — 소급 경로도 그 출력의 보고다 (firedThisSend·깃발은 그 턴 것 그대로)
@@ -1735,6 +1744,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   const state = reconcileState(schema, clone(sendState));
   const changeLog = [];
   const firedEvents = [];
+  ({ changes, moveAt } = liftMove(schema, changes, moveAt));
   ({ changes, clock } = liftClock(schema, changes, clock));   // 시각 보고 (v1.19.0) — changes 안에 넣어 온 것도
 
   // 5. 보조 모델 델타 적용 — 지난 턴 신고(wordUnlock)가 있으면 여기서 소비된다
@@ -2678,7 +2688,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
 
   // VN 무대 (v1.29.0, 옵트인) — 장소가 바뀐 문단의 인용을 같이 받는다. 배경이 장소를 쓰고, 장소를 읽을 변수가 있을 때만
   const vnCfg = (!opts.allowAll && state) ? vnMod.vnConfig(schema) : null;
-  const movePlace = vnCfg && vnCfg.bg.pattern.includes('{place}') ? vnMod.placeVarOf(schema) : null;
+  const movePlace = vnCfg && vnCfg.bg.pattern.includes('{place}')
+    ? allow.find((a) => a.id === vnMod.placeVarOf(schema))?.id ?? null : null;   // 이번 턴에 보조가 바꿀 수 있는 장소만
 
   // 조정할 변수가 하나도 없는 호출 — 에셋 전용 봇(변수 0개)이거나 이번 턴에 mentions 게이트가
   // 전부 닫힌 경우다. 그때 "상태 변수의 변화만 출력하라 / [조정 가능 변수] (빈칸)"을 그대로 보내면
@@ -3162,7 +3173,6 @@ function parseAuxResponse(text) {
   // 동적 시트 (v1.27.0) — changes 안에 넣어 온 모델도 받는다 (day_passed와 같은 관대함)
   const sheetNotesRaw = obj.sheet_notes ?? changes.sheet_notes; delete changes.sheet_notes;
   const sheetMomentRaw = obj.sheet_moment ?? changes.sheet_moment; delete changes.sheet_moment;
-  const moveRaw = obj.move_at ?? changes.move_at; delete changes.move_at;   // VN 무대 (v1.29.0)
   const confNested = Array.isArray(changes.conflicts) ? changes.conflicts : null; delete changes.conflicts;
   const dayRaw = obj.day_passed ?? dayNested;
   const conflicts = Array.isArray(obj.conflicts) ? obj.conflicts : confNested;
@@ -3190,7 +3200,7 @@ function parseAuxResponse(text) {
     sheetNotes: (sheetNotesRaw && typeof sheetNotesRaw === 'object' && !Array.isArray(sheetNotesRaw)) ? sheetNotesRaw : null,
     sheetMoment: sheetMomentRaw === true || sheetMomentRaw === 'true' || sheetMomentRaw === 1,
     // VN 무대 (v1.29.0) — 새 장소가 시작되는 문단의 인용. 장소가 정말 바뀌었는지는 엔진 outputPhase가 본다
-    moveAt: (typeof moveRaw === 'string' && moveRaw.trim()) ? moveRaw.trim().slice(0, 80) : null,
+    moveAt: (typeof obj.move_at === 'string' && obj.move_at.trim()) ? obj.move_at.trim().slice(0, 80) : null,
     truncated: obj.__truncated === true };  // 잘린 응답을 구제한 것 (v1.9.8) — 어댑터가 상태줄·콘솔에 알린다
 }
 

@@ -27,7 +27,16 @@ const FACILITY = `[섹터 7 바이오 정제소 — 시설]
 const MILLBROOK = `[밀브룩 Millbrook]
 - 정제소에서 흙길을 따라 내려가면 나오는 조용한 농촌 마을. 섹터 7 협동조합이 소식지를 돌린다.
 - 브램 머서: 마을 외곽 잡화점 주인. 픽업트럭을 몰고 가끔 정제소에 들러 물건을 보고 간다. 술이라면 웃돈도 얹는다.
-- 통신판매 말고 사람을 만나는 자리 — 마을 일·소문·거래가 오간다.`;
+- 통신판매 말고 사람을 만나는 자리 — 마을 일·소문·거래가 오간다.
+- 정제소가 번 돈을 마을 구역(자연 · 휴양 · 생활 · 산업·교통)에 투자하면 새 장소가 문을 열고 매주 몫이 돌아온다. 무엇이 생겼는지는 현황의 '갈 수 있는 곳'을 따른다 — 거기 없는 곳은 아직 없다.
+- 투자가 쌓일수록 마을이 자란다. 처음엔 흙길과 드문드문한 농가, 나중엔 포장도로와 가로등, 더 나중엔 밤에도 불빛이 이어지는 읍내.`;
+// 장소 소개는 지도와 같은 글(village.js) — 구역마다 한 항목, 그 장소 이름이 나올 때만 실린다
+const TOWN = require('./village');
+const zoneLore = (key) => {
+  const z = TOWN.ZONES[key], list = TOWN.LIST.filter((p) => p.zone === key);
+  return { comment: `${z.icon} 밀브룩 — ${z.label}`, key: list.map((p) => p.name.replace(/^(언덕|마을) /, '')).join(', '), alwaysActive: false, insertorder: 101,
+    content: `[밀브룩의 ${z.label} 구역] 현황의 '갈 수 있는 곳'에 있는 곳만 열려 있다.\n${list.map((p) => `- ${p.name}: ${p.d}`).join('\n')}` };
+};
 
 const TRADE = `[통신판매와 빚]
 - 통신판매 트럭은 일요일에만 온다 — 출하(팔기)와 주문(사료·식수·연료)은 그날 한꺼번에 한다. 값은 시스템이 매긴다.
@@ -35,6 +44,7 @@ const TRADE = `[통신판매와 빚]
 - 납품 주문: 섹터 7 협동조합과 브램 머서의 잡화점이 두 주마다 품목 하나를 주문한다. 기한 안에 다 채우면 웃돈을 준다. 못 채워도 벌은 없다.
 - 정제소 등급: 주문을 잘 채우고 상급품을 내면 이름이 알려진다. 무명 → 동네 납품처 → 조합 인증 → 섹터 명산지 → 코어 납품처. 이름이 알려질수록 웃돈이 커진다. 지금 등급은 현황을 따른다.
 - 빚: 정제소를 넘겨받으며 함께 떠안은 빚. 채권자는 중앙신용청. 매주 일요일 이자를 낸다 — 못 내면 연체가 쌓이고 이자가 빚에 얹힌다.
+- 구제 대출: 살림을 살 돈마저 떨어지면 섹터 7 협동조합이 한 주 치 사료·식수·연료를 외상으로 실어다 준다. 공짜는 아니다 — 웃돈을 얹어 갚아야 하고, 갚기 전엔 시설이나 마을에 돈을 쓰지 않는 게 약속이다.
 - 원금을 갚으면 다음 주 이자가 준다. 빚을 다 갚으면 정제소는 온전히 매니저의 것이 된다.`;
 
 // person = 인물표의 key. 그림이 없는 사람의 시트는 번들에 안 실린다. 나중에 합류하는 사람은 alwaysActive 없이 이름으로 걸리게 둔다 —
@@ -45,5 +55,6 @@ module.exports = [
   { comment: '🧬 카나타', person: 'kanata', key: '카나타, Kanata', alwaysActive: false, insertorder: 12, content: '' },   // 시트를 여기에
   { comment: '🏭 정제소', key: '', alwaysActive: true, insertorder: 12, content: FACILITY },
   { comment: '🏘 밀브룩', key: '밀브룩, Millbrook, 브램', alwaysActive: false, insertorder: 100, content: MILLBROOK },
+  ...Object.keys(TOWN.ZONES).map(zoneLore),
   { comment: '📜 통신판매·채권', key: '통신판매, 이자, 상환, 빚, 채권, 중앙신용청, 시세, 납품, 주문서', alwaysActive: false, insertorder: 100, content: TRADE },
 ];

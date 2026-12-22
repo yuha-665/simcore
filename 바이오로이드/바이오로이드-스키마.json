@@ -178,6 +178,15 @@
       "init": false
     },
     {
+      "id": "relief_owed",
+      "label": "구제 대출",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 999999,
+      "format": "{v}cr"
+    },
+    {
       "id": "late",
       "label": "연체",
       "type": "int",
@@ -503,6 +512,147 @@
       "quiet": true
     },
     {
+      "id": "town_nature",
+      "label": "자연 구역",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 5
+    },
+    {
+      "id": "town_leisure",
+      "label": "휴양 구역",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 5
+    },
+    {
+      "id": "town_life",
+      "label": "생활 구역",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 5
+    },
+    {
+      "id": "town_industry",
+      "label": "산업·교통 구역",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 5
+    },
+    {
+      "id": "trip",
+      "label": "쉬는 날 나들이",
+      "type": "enum",
+      "enum": [
+        "비움",
+        "언덕 전망대",
+        "호수 공원",
+        "숲속 산책로",
+        "강변",
+        "꽃밭",
+        "해변",
+        "캠핑장",
+        "온천",
+        "천문 관측소",
+        "놀이공원"
+      ],
+      "init": "언덕 전망대"
+    },
+    {
+      "id": "been_overlook",
+      "label": "언덕 전망대 나들이 해 봄",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "been_lake",
+      "label": "호수 공원 나들이 해 봄",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "been_forest_trail",
+      "label": "숲속 산책로 나들이 해 봄",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "been_riverside",
+      "label": "강변 나들이 해 봄",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "been_flower_field",
+      "label": "꽃밭 나들이 해 봄",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "been_beach",
+      "label": "해변 나들이 해 봄",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "been_campsite",
+      "label": "캠핑장 나들이 해 봄",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "been_hot_springs",
+      "label": "온천 나들이 해 봄",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "been_observatory",
+      "label": "천문 관측소 나들이 해 봄",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "been_amusement_park",
+      "label": "놀이공원 나들이 해 봄",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "went",
+      "label": "지난 나들이",
+      "type": "enum",
+      "enum": [
+        "—",
+        "언덕 전망대",
+        "호수 공원",
+        "숲속 산책로",
+        "강변",
+        "꽃밭",
+        "해변",
+        "캠핑장",
+        "온천",
+        "천문 관측소",
+        "놀이공원"
+      ],
+      "init": "—",
+      "quiet": true
+    },
+    {
       "id": "location",
       "label": "장소",
       "type": "enum",
@@ -520,7 +670,33 @@
         "차고",
         "하역장",
         "진입로",
-        "밀브룩"
+        "밀브룩",
+        "언덕 전망대",
+        "호수 공원",
+        "숲속 산책로",
+        "강변",
+        "꽃밭",
+        "해변",
+        "캠핑장",
+        "온천",
+        "천문 관측소",
+        "놀이공원",
+        "마을 중심가",
+        "농산물 시장",
+        "광장",
+        "주택가",
+        "식당가",
+        "마을회관",
+        "의료센터",
+        "교육센터",
+        "복합상가",
+        "공동 농업단지",
+        "물류 터미널",
+        "발전 시설",
+        "건설단지",
+        "철도역",
+        "연구센터",
+        "소형 우주항"
       ],
       "init": "숙소",
       "desc": "장면이 다른 곳으로 옮겨 가면 바꾼다 — 목록의 이름 그대로. 옮기지 않았으면 적지 마라."
@@ -1272,6 +1448,86 @@
       "expr": "(weekday == \"일\" and order_left > 0 and order_weeks <= 1 ? \"납품 주문이 오늘까지\" : (weekday == \"일\" and not interest_paid and interest > 0 ? \"이자 미납\" : (fuel < fuel_need ? \"연료 부족\" : (feed < heads ? \"사료 부족\" : (water < heads ? \"식수 부족\" : (menu_bad > 0 ? \"식단 재료 부족\" : \"없음\"))))))"
     },
     {
+      "id": "town_nature_pay",
+      "label": "자연 수익",
+      "expr": "(town_nature == 1 ? 10 : (town_nature == 2 ? 25 : (town_nature == 3 ? 45 : (town_nature == 4 ? 70 : (town_nature == 5 ? 100 : 0)))))",
+      "format": "{v}cr"
+    },
+    {
+      "id": "town_leisure_pay",
+      "label": "휴양 수익",
+      "expr": "(town_leisure == 1 ? 15 : (town_leisure == 2 ? 35 : (town_leisure == 3 ? 60 : (town_leisure == 4 ? 90 : (town_leisure == 5 ? 125 : 0)))))",
+      "format": "{v}cr"
+    },
+    {
+      "id": "town_life_pay",
+      "label": "생활 수익",
+      "expr": "(town_life == 1 ? 20 : (town_life == 2 ? 45 : (town_life == 3 ? 75 : (town_life == 4 ? 110 : (town_life == 5 ? 150 : 0)))))",
+      "format": "{v}cr"
+    },
+    {
+      "id": "town_industry_pay",
+      "label": "산업·교통 수익",
+      "expr": "(town_industry == 1 ? 25 : (town_industry == 2 ? 55 : (town_industry == 3 ? 95 : (town_industry == 4 ? 140 : (town_industry == 5 ? 190 : 0)))))",
+      "format": "{v}cr"
+    },
+    {
+      "id": "town_income",
+      "label": "마을 수익",
+      "expr": "town_nature_pay + town_leisure_pay + town_life_pay + town_industry_pay",
+      "format": "매주 {v}cr"
+    },
+    {
+      "id": "town_sum",
+      "label": "구역 단계 합",
+      "expr": "town_nature + town_leisure + town_life + town_industry"
+    },
+    {
+      "id": "town_stage",
+      "label": "마을 단계",
+      "expr": "(town_sum >= 14 ? 2 : (town_sum >= 7 ? 1 : 0))"
+    },
+    {
+      "id": "town_name",
+      "label": "마을 모습",
+      "expr": "(town_stage == 1 ? \"중기\" : (town_stage == 2 ? \"후기\" : \"초기\"))"
+    },
+    {
+      "id": "open_places",
+      "label": "갈 수 있는 곳",
+      "expr": "\"언덕 전망대\" + \" · \" + \"마을 중심가\" + (town_nature >= 1 ? \" · 호수 공원\" : \"\") + (town_nature >= 2 ? \" · 숲속 산책로\" : \"\") + (town_nature >= 3 ? \" · 강변\" : \"\") + (town_nature >= 4 ? \" · 꽃밭\" : \"\") + (town_nature >= 5 ? \" · 해변\" : \"\") + (town_leisure >= 1 ? \" · 캠핑장\" : \"\") + (town_leisure >= 2 ? \" · 온천\" : \"\") + (town_leisure >= 3 ? \" · 천문 관측소\" : \"\") + (town_leisure >= 4 ? \" · 놀이공원\" : \"\") + (town_life >= 1 ? \" · 농산물 시장\" : \"\") + (town_life >= 1 ? \" · 광장\" : \"\") + (town_life >= 2 ? \" · 주택가\" : \"\") + (town_life >= 2 ? \" · 식당가\" : \"\") + (town_life >= 3 ? \" · 마을회관\" : \"\") + (town_life >= 3 ? \" · 의료센터\" : \"\") + (town_life >= 4 ? \" · 교육센터\" : \"\") + (town_life >= 5 ? \" · 복합상가\" : \"\") + (town_industry >= 1 ? \" · 공동 농업단지\" : \"\") + (town_industry >= 1 ? \" · 물류 터미널\" : \"\") + (town_industry >= 2 ? \" · 발전 시설\" : \"\") + (town_industry >= 3 ? \" · 건설단지\" : \"\") + (town_industry >= 3 ? \" · 철도역\" : \"\") + (town_industry >= 4 ? \" · 연구센터\" : \"\") + (town_industry >= 5 ? \" · 소형 우주항\" : \"\")"
+    },
+    {
+      "id": "trip_new",
+      "label": "처음 가는 곳",
+      "expr": "(trip == \"언덕 전망대\" and not been_overlook) or (trip == \"호수 공원\" and not been_lake) or (trip == \"숲속 산책로\" and not been_forest_trail) or (trip == \"강변\" and not been_riverside) or (trip == \"꽃밭\" and not been_flower_field) or (trip == \"해변\" and not been_beach) or (trip == \"캠핑장\" and not been_campsite) or (trip == \"온천\" and not been_hot_springs) or (trip == \"천문 관측소\" and not been_observatory) or (trip == \"놀이공원\" and not been_amusement_park)"
+    },
+    {
+      "id": "trip_mood",
+      "label": "나들이 기분",
+      "expr": "trip == \"비움\" ? 0 : (trip == \"언덕 전망대\" ? 1 : (trip == \"호수 공원\" ? 2 : (trip == \"숲속 산책로\" ? 3 : (trip == \"강변\" ? 4 : (trip == \"꽃밭\" ? 5 : (trip == \"해변\" ? 6 : (trip == \"캠핑장\" ? 3 : (trip == \"온천\" ? 5 : (trip == \"천문 관측소\" ? 7 : (trip == \"놀이공원\" ? (town_leisure >= 5 ? 10 : 8) : 0)))))))))) + (trip_new ? 4 : 0)"
+    },
+    {
+      "id": "trip_left",
+      "label": "안 가 본 나들이 장소",
+      "expr": "(true and not been_overlook ? 1 : 0) + (town_nature >= 1 and not been_lake ? 1 : 0) + (town_nature >= 2 and not been_forest_trail ? 1 : 0) + (town_nature >= 3 and not been_riverside ? 1 : 0) + (town_nature >= 4 and not been_flower_field ? 1 : 0) + (town_nature >= 5 and not been_beach ? 1 : 0) + (town_leisure >= 1 and not been_campsite ? 1 : 0) + (town_leisure >= 2 and not been_hot_springs ? 1 : 0) + (town_leisure >= 3 and not been_observatory ? 1 : 0) + (town_leisure >= 4 and not been_amusement_park ? 1 : 0)"
+    },
+    {
+      "id": "trip_label",
+      "label": "쉬는 날",
+      "expr": "trip == \"비움\" ? \"숙소에서 쉼\" : trip + \" 나들이\""
+    },
+    {
+      "id": "town_min",
+      "label": "가장 싼 투자",
+      "expr": "min((town_nature == 1 ? 400 : (town_nature == 2 ? 600 : (town_nature == 3 ? 850 : (town_nature == 4 ? 1150 : (town_nature == 5 ? 999999 : 250))))), (town_leisure == 1 ? 450 : (town_leisure == 2 ? 650 : (town_leisure == 3 ? 900 : (town_leisure == 4 ? 1200 : (town_leisure == 5 ? 999999 : 300))))), (town_life == 1 ? 450 : (town_life == 2 ? 650 : (town_life == 3 ? 900 : (town_life == 4 ? 1200 : (town_life == 5 ? 999999 : 300))))), (town_industry == 1 ? 550 : (town_industry == 2 ? 800 : (town_industry == 3 ? 1100 : (town_industry == 4 ? 1450 : (town_industry == 5 ? 999999 : 350))))))"
+    },
+    {
+      "id": "spare_cash",
+      "label": "낼 것 빼고 남는 돈",
+      "expr": "credits - (interest_paid ? 0 : interest) - supply_cost"
+    },
+    {
       "id": "dish_today",
       "label": "오늘 요리",
       "expr": "(dow == 1 and cook_1 ? menu_1 : (dow == 2 and cook_2 ? menu_2 : (dow == 3 and cook_3 ? menu_3 : (dow == 4 and cook_4 ? menu_4 : (dow == 5 and cook_5 ? menu_5 : (dow == 6 and cook_6 ? menu_6 : \"기본식\"))))))"
@@ -1298,6 +1554,17 @@
       "format": "{v}cr"
     },
     {
+      "id": "relief_cost",
+      "label": "구제 대출 값",
+      "expr": "round(supply_cost * 1.5)",
+      "format": "{v}cr"
+    },
+    {
+      "id": "relief_ok",
+      "label": "구제 대출 됨",
+      "expr": "weekday == \"일\" and supply_cost > 0 and credits + milk_worth + honey_worth + liquor_worth < supply_cost"
+    },
+    {
       "id": "a_bad",
       "label": "아즈키 불량 확률",
       "expr": "min(100, (a_cond >= 60 ? 0 : (a_cond >= 40 ? 10 : (a_cond >= 20 ? 35 : 70))) + (a_job == \"술\" ? 10 : 0))",
@@ -1318,12 +1585,12 @@
     {
       "id": "a_now",
       "label": "아즈키 오늘 일",
-      "expr": "a_down > 0 ? \"쓰러져 쉼\" : (today_a == \"\" ? \"정산날\" : today_a)"
+      "expr": "a_down > 0 ? \"쓰러져 쉼\" : (today_a == \"\" ? \"정산날\" : (today_a == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_a))"
     },
     {
       "id": "a_say",
       "label": "아즈키 지난 하루",
-      "expr": "a_did + (a_res == \"불량\" ? \" 불량(전부 버림)\" : (a_got > 0 ? \" \" + a_got + (a_did == \"우유\" ? \"병\" : (a_did == \"꿀\" ? \"병\" : (a_did == \"술\" ? \"병\" : (a_did == \"식수\" ? \"L\" : (a_did == \"연료\" ? \"kg\" : \"\"))))) + (a_did == \"우유\" or a_did == \"꿀\" or a_did == \"술\" ? \" \" + a_res : \"\") : \"\"))"
+      "expr": "a_did + (a_did == \"휴식\" and went != \"—\" ? \" · \" + went + \" 나들이\" : \"\") + (a_res == \"불량\" ? \" 불량(전부 버림)\" : (a_got > 0 ? \" \" + a_got + (a_did == \"우유\" ? \"병\" : (a_did == \"꿀\" ? \"병\" : (a_did == \"술\" ? \"병\" : (a_did == \"식수\" ? \"L\" : (a_did == \"연료\" ? \"kg\" : \"\"))))) + (a_did == \"우유\" or a_did == \"꿀\" or a_did == \"술\" ? \" \" + a_res : \"\") : \"\"))"
     }
   ],
   "schedule": {
@@ -1368,6 +1635,7 @@
       "stopWhen": "fuel < fuel_need or feed < heads or water < heads or (a_in and a_cond < 25) or (a_in and a_sat < 20)",
       "stopLabel": "{(fuel < fuel_need ? \"연료가 모자란다\" : (feed < heads ? \"사료가 모자란다\" : (water < heads ? \"식수가 모자란다\" : ((a_in and a_cond < 25) ? (a_in and a_cond < 25 ? \"아즈키가 지쳤다\" : \"\") : (a_in and a_sat < 20 ? \"아즈키가 굶주렸다\" : \"\")))))}",
       "report": [
+        "credits",
         "milk",
         "honey",
         "liquor",
@@ -1637,6 +1905,50 @@
       ]
     },
     {
+      "id": "relief",
+      "label": "🆘 구제 대출",
+      "mode": "oneshot",
+      "instant": true,
+      "when": "relief_ok",
+      "inject": "[구제 대출] 살림이 바닥나 섹터 7 협동조합이 한 주 치 사료·식수·연료를 외상으로 실어다 줬다 — 값은 웃돈을 얹어 나중에 갚기로 했다.",
+      "effects": [
+        {
+          "set": "relief_owed",
+          "expr": "relief_owed + relief_cost"
+        },
+        {
+          "set": "feed",
+          "expr": "feed + lack_feed"
+        },
+        {
+          "set": "water",
+          "expr": "water + lack_water"
+        },
+        {
+          "set": "fuel",
+          "expr": "fuel + lack_fuel"
+        }
+      ]
+    },
+    {
+      "id": "pay_relief",
+      "label": "🤝 구제 대출 갚기",
+      "mode": "oneshot",
+      "instant": true,
+      "when": "weekday == \"일\" and relief_owed > 0 and credits >= relief_owed",
+      "inject": "[구제 대출] 협동조합에 진 외상을 다 갚았다.",
+      "effects": [
+        {
+          "set": "credits",
+          "expr": "credits - relief_owed"
+        },
+        {
+          "set": "relief_owed",
+          "expr": "0"
+        }
+      ]
+    },
+    {
       "id": "pay_principal",
       "label": "💳 원금 500 상환",
       "mode": "oneshot",
@@ -1774,6 +2086,14 @@
           "expr": "weekday == \"토\" ? min(meat + ranch_meat, 30) : meat"
         },
         {
+          "set": "credits",
+          "expr": "credits + (weekday == \"토\" ? town_income : 0)"
+        },
+        {
+          "set": "went",
+          "expr": "(a_did == \"휴식\") and trip != \"비움\" ? trip : \"—\""
+        },
+        {
           "set": "power",
           "expr": "fuel >= fuel_need ? min(100, power + 15) : max(0, power - 30)"
         },
@@ -1795,7 +2115,7 @@
         },
         {
           "set": "a_mood",
-          "expr": "a_in ? clamp(a_mood + (a_mood >= 80 ? -3 : (a_mood >= 65 ? -2 : (a_mood >= 40 ? 0 : 2))) + (a_did == \"우유\" ? -4 : (a_did == \"꿀\" ? -4 : (a_did == \"술\" ? -4 : (a_did == \"식수\" ? -4 : (a_did == \"연료\" ? -4 : (a_did == \"농장\" ? 1 : (a_did == \"휴식\" ? 6 : 0))))))) + (a_res == \"불량\" ? -5 : 0) + (a_sat < 30 ? -5 : 0) + (a_down == 0 and a_cond <= 0 ? -15 : 0), 0, 100) : a_mood"
+          "expr": "a_in ? clamp(a_mood + (a_mood >= 80 ? -3 : (a_mood >= 65 ? -2 : (a_mood >= 40 ? 0 : 2))) + (a_did == \"우유\" ? -4 : (a_did == \"꿀\" ? -4 : (a_did == \"술\" ? -4 : (a_did == \"식수\" ? -4 : (a_did == \"연료\" ? -4 : (a_did == \"농장\" ? 1 : (a_did == \"휴식\" ? (6 + trip_mood) : 0))))))) + (a_res == \"불량\" ? -5 : 0) + (a_sat < 30 ? -5 : 0) + (a_down == 0 and a_cond <= 0 ? -15 : 0), 0, 100) : a_mood"
         },
         {
           "set": "a_down",
@@ -1804,6 +2124,46 @@
         {
           "set": "a_care",
           "expr": "0"
+        },
+        {
+          "set": "been_overlook",
+          "expr": "been_overlook or went == \"언덕 전망대\""
+        },
+        {
+          "set": "been_lake",
+          "expr": "been_lake or went == \"호수 공원\""
+        },
+        {
+          "set": "been_forest_trail",
+          "expr": "been_forest_trail or went == \"숲속 산책로\""
+        },
+        {
+          "set": "been_riverside",
+          "expr": "been_riverside or went == \"강변\""
+        },
+        {
+          "set": "been_flower_field",
+          "expr": "been_flower_field or went == \"꽃밭\""
+        },
+        {
+          "set": "been_beach",
+          "expr": "been_beach or went == \"해변\""
+        },
+        {
+          "set": "been_campsite",
+          "expr": "been_campsite or went == \"캠핑장\""
+        },
+        {
+          "set": "been_hot_springs",
+          "expr": "been_hot_springs or went == \"온천\""
+        },
+        {
+          "set": "been_observatory",
+          "expr": "been_observatory or went == \"천문 관측소\""
+        },
+        {
+          "set": "been_amusement_park",
+          "expr": "been_amusement_park or went == \"놀이공원\""
         },
         {
           "set": "feed",
@@ -1905,6 +2265,18 @@
       "todoDone": "급한 일은 다 했어요",
       "todo": [
         {
+          "when": "relief_ok",
+          "text": "살림을 살 돈이 없다 — 구제 대출을 받을 수 있다",
+          "tab": "shop",
+          "tone": "bad"
+        },
+        {
+          "when": "weekday == \"일\" and relief_owed > 0 and credits >= relief_owed",
+          "text": "구제 대출 {relief_owed}cr 갚기 — 갚아야 다시 투자할 수 있다",
+          "tab": "shop",
+          "tone": "warn"
+        },
+        {
           "when": "weekday == \"일\" and order_left > 0",
           "text": "납품 주문 {order_good} {order_left}병, {order_due} — 창고에 {order_stock}병",
           "tab": "shop",
@@ -1950,6 +2322,18 @@
           "when": "weekday == \"일\"",
           "text": "다음 주 배정 확인하기",
           "tab": "crew",
+          "tone": "ok"
+        },
+        {
+          "when": "weekday == \"일\" and trip_left > 0 and not trip_new",
+          "text": "안 가 본 나들이 장소가 {trip_left}곳 있다",
+          "tab": "trip",
+          "tone": "ok"
+        },
+        {
+          "when": "weekday == \"일\" and relief_owed == 0 and spare_cash >= town_min",
+          "text": "밀브룩에 투자할 수 있다 — 낼 것 빼고 {spare_cash}cr",
+          "tab": "town",
           "tone": "ok"
         }
       ]
@@ -2090,6 +2474,8 @@
           "sell_fuel",
           "pay_interest",
           "buy_supply",
+          "relief",
+          "pay_relief",
           "pay_principal"
         ],
         "actionInfo": {
@@ -2138,6 +2524,18 @@
             "note": "모자란 사료 {lack_feed} · 식수 {lack_water} · 연료 {lack_fuel} — 돈이 모자라면 되는 만큼",
             "button": "{supply_cost}cr 사기"
           },
+          "relief": {
+            "title": "구제 대출",
+            "note": "살림을 살 돈이 없다. 협동조합이 모자란 한 주 치를 외상으로 실어다 준다 — 살림값에 50%를 얹어 {relief_cost}cr를 나중에 갚는다. 갚을 때까지 시설 · 마을 · 배양에 돈을 못 쓴다",
+            "button": "외상으로 받기",
+            "showWhen": "relief_ok"
+          },
+          "pay_relief": {
+            "title": "구제 대출 갚기",
+            "note": "갚으면 다시 투자할 수 있다. 다음 주 살림부터 채우고 갚는다",
+            "button": "{relief_owed}cr 갚기",
+            "showWhen": "relief_owed > 0"
+          },
           "pay_principal": {
             "title": "원금 갚기",
             "note": "빚 {debt}cr — 갚은 만큼 다음 주 이자가 준다",
@@ -2157,7 +2555,7 @@
         "label": "창고·장부",
         "icon": "📦",
         "sub": "우유 {milk} · 꿀 {honey} · 술 {liquor}",
-        "template": "<div><b>📦 창고</b> — {date} ({weekday})</div><div>우유 {milk} / {milk_cap}병 — 팔면 {milk_worth}cr</div><div>꿀 {honey} / {honey_cap}병 — 팔면 {honey_worth}cr</div><div>술 {liquor} / {liquor_cap}병 — 팔면 {liquor_worth}cr</div><div>재료 콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat}</div><div>사료 {feed}포대 · 식수 {water}L — 하루 {heads}씩{ranch_feed > 0 ? \" (새가 일요일마다 사료 \" + ranch_feed + \"포대)\" : \"\"}</div><div>연료 {fuel}kg — 하루 {fuel_need}kg (탱크 {tank_temp}°C · 전력 {power}%)</div><div>용량을 넘긴 품목은 버려진다</div><div><b>📒 장부</b> — {week}주차</div><div>소지금 {credits}cr · 빚 {debt}cr</div><div>이번 주 이자 {interest}cr — {paid_label} · 연체 {late}회</div><div>{a_in and a_did != \"—\" ? \"아즈키 — 지난 하루 \" + a_say : \"\"}</div>"
+        "template": "<div><b>📦 창고</b> — {date} ({weekday})</div><div>우유 {milk} / {milk_cap}병 — 팔면 {milk_worth}cr</div><div>꿀 {honey} / {honey_cap}병 — 팔면 {honey_worth}cr</div><div>술 {liquor} / {liquor_cap}병 — 팔면 {liquor_worth}cr</div><div>재료 콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat}</div><div>사료 {feed}포대 · 식수 {water}L — 하루 {heads}씩{ranch_feed > 0 ? \" (새가 일요일마다 사료 \" + ranch_feed + \"포대)\" : \"\"}</div><div>연료 {fuel}kg — 하루 {fuel_need}kg (탱크 {tank_temp}°C · 전력 {power}%)</div><div>용량을 넘긴 품목은 버려진다</div><div><b>📒 장부</b> — {week}주차</div><div>소지금 {credits}cr · 빚 {debt}cr</div><div>이번 주 이자 {interest}cr — {paid_label} · 연체 {late}회{relief_owed > 0 ? \" · 구제 대출 \" + relief_owed + \"cr\" : \"\"}</div><div>{a_in and a_did != \"—\" ? \"아즈키 — 지난 하루 \" + a_say : \"\"}</div>"
       },
       {
         "id": "works",
@@ -2170,70 +2568,571 @@
             "label": "정제실",
             "icon": "🧪",
             "note": "하루 생산 — 우유 +1/+2/+3 · 꿀 +1/+1/+2 · 술 +0/+1/+1",
+            "inject": "[시설] 정제실 설비를 올렸다.",
             "max": 3,
             "cost": "(upg_refine == 1 ? 1000 : (upg_refine == 2 ? 1700 : 500))",
-            "requires": "weekday == \"일\"",
-            "requiresLabel": "일요일에만"
+            "requires": "weekday == \"일\" and relief_owed == 0",
+            "requiresLabel": "일요일에만 · 구제 대출이 있으면 갚은 뒤에"
           },
           {
             "var": "upg_quarters",
             "label": "숙소",
             "icon": "🛏️",
             "note": "밤마다 컨디션 +1/+2/+3",
+            "inject": "[시설] 숙소를 손봤다.",
             "max": 3,
             "cost": "(upg_quarters == 1 ? 800 : (upg_quarters == 2 ? 1400 : 400))",
-            "requires": "weekday == \"일\"",
-            "requiresLabel": "일요일에만"
+            "requires": "weekday == \"일\" and relief_owed == 0",
+            "requiresLabel": "일요일에만 · 구제 대출이 있으면 갚은 뒤에"
           },
           {
             "var": "upg_kitchen",
             "label": "부엌",
             "icon": "🍳",
             "note": "올릴 때마다 새 요리 둘",
+            "inject": "[시설] 부엌을 손봐 새 요리를 할 수 있게 됐다.",
             "max": 3,
             "cost": "(upg_kitchen == 1 ? 700 : (upg_kitchen == 2 ? 1200 : 300))",
-            "requires": "weekday == \"일\"",
-            "requiresLabel": "일요일에만"
+            "requires": "weekday == \"일\" and relief_owed == 0",
+            "requiresLabel": "일요일에만 · 구제 대출이 있으면 갚은 뒤에"
           },
           {
             "var": "upg_store",
             "label": "창고",
             "icon": "📦",
             "note": "용량 — 우유 80/110/150/200 · 꿀 40/55/75/100 · 술 26/36/50/66",
+            "inject": "[시설] 창고를 넓혔다.",
             "max": 3,
             "cost": "(upg_store == 1 ? 550 : (upg_store == 2 ? 1000 : 250))",
-            "requires": "weekday == \"일\"",
-            "requiresLabel": "일요일에만"
+            "requires": "weekday == \"일\" and relief_owed == 0",
+            "requiresLabel": "일요일에만 · 구제 대출이 있으면 갚은 뒤에"
           },
           {
             "var": "upg_field",
             "label": "밭",
             "icon": "🌱",
             "note": "구획마다 2/4/5/7개",
+            "inject": "[시설] 밭을 손봐 넓혔다.",
             "max": 3,
             "cost": "(upg_field == 1 ? 600 : (upg_field == 2 ? 1000 : 300))",
-            "requires": "weekday == \"일\"",
-            "requiresLabel": "일요일에만"
+            "requires": "weekday == \"일\" and relief_owed == 0",
+            "requiresLabel": "일요일에만 · 구제 대출이 있으면 갚은 뒤에"
           },
           {
             "var": "upg_ranch",
             "label": "목장",
             "icon": "🐔",
             "note": "닭 → 오리 → 칠면조, 매주 고기 3/6/9개",
+            "inject": "[시설] 목장에 {(upg_ranch == 1 ? \"닭을\" : (upg_ranch == 2 ? \"오리를\" : (upg_ranch == 3 ? \"칠면조를\" : \"없음을\")))} 들였다.",
             "max": 3,
             "cost": "(upg_ranch == 1 ? 600 : (upg_ranch == 2 ? 1000 : 300))",
-            "requires": "weekday == \"일\"",
-            "requiresLabel": "일요일에만"
+            "requires": "weekday == \"일\" and relief_owed == 0",
+            "requiresLabel": "일요일에만 · 구제 대출이 있으면 갚은 뒤에"
           },
           {
             "var": "upg_boiler",
             "label": "보일러",
             "icon": "🔥",
             "note": "하루 연료 1kg씩 덜 든다",
+            "inject": "[시설] 보일러를 손봐 연료가 덜 든다.",
             "max": 2,
             "cost": "(upg_boiler == 1 ? 800 : 400)",
-            "requires": "weekday == \"일\" and fuel_need > 1",
-            "requiresLabel": "일요일에만 — 하루 연료가 이미 1kg이면 더 줄일 수 없다"
+            "requires": "weekday == \"일\" and relief_owed == 0 and fuel_need > 1",
+            "requiresLabel": "일요일에만 — 하루 연료가 이미 1kg이면 더 줄일 수 없다 · 구제 대출이 있으면 갚은 뒤에"
+          }
+        ]
+      },
+      {
+        "id": "town",
+        "label": "밀브룩",
+        "icon": "🏘️",
+        "sub": "{town_name} · 매주 {town_income}cr",
+        "note": "구역에 투자하면 매주 고정 수익이 들어오고 새 장소가 열린다. 투자는 일요일에만.",
+        "template": "<div><b>🏘️ 마을 모습</b> — {town_name} (구역 단계 합 {town_sum} / 20)</div><div><b>수익</b> — 매주 {town_income}cr, 토요일 밤에 들어온다</div><div><b>갈 수 있는 곳</b> — {open_places}</div><div>단계 합이 7이면 중기, 14면 후기 — 언덕 전망대와 마을 중심가의 풍경이 바뀐다.</div>",
+        "items": [
+          {
+            "var": "town_nature",
+            "label": "자연",
+            "icon": "🌳",
+            "note": "매주 {town_nature_pay}cr{town_nature < 5 ? \" → \" + (town_nature == 1 ? 25 : (town_nature == 2 ? 45 : (town_nature == 3 ? 70 : (town_nature == 4 ? 100 : (town_nature == 5 ? 0 : 10))))) + \"cr · 다음엔 \" + (town_nature == 1 ? \"숲속 산책로\" : (town_nature == 2 ? \"강변\" : (town_nature == 3 ? \"꽃밭\" : (town_nature == 4 ? \"해변\" : (town_nature == 5 ? \"\" : \"호수 공원\"))))) : \" · 다 지었다\"}",
+            "max": 5,
+            "cost": "(town_nature == 1 ? 400 : (town_nature == 2 ? 600 : (town_nature == 3 ? 850 : (town_nature == 4 ? 1150 : 250))))",
+            "requires": "weekday == \"일\" and relief_owed == 0",
+            "requiresLabel": "일요일에만 · 구제 대출이 있으면 갚은 뒤에",
+            "inject": "[밀브룩] 자연 구역에 투자했다 — 새로 문을 연 곳: {(town_nature == 1 ? \"호수 공원\" : (town_nature == 2 ? \"숲속 산책로\" : (town_nature == 3 ? \"강변\" : (town_nature == 4 ? \"꽃밭\" : (town_nature == 5 ? \"해변\" : \"\")))))}."
+          },
+          {
+            "var": "town_leisure",
+            "label": "휴양",
+            "icon": "🎡",
+            "note": "매주 {town_leisure_pay}cr{town_leisure < 5 ? \" → \" + (town_leisure == 1 ? 35 : (town_leisure == 2 ? 60 : (town_leisure == 3 ? 90 : (town_leisure == 4 ? 125 : (town_leisure == 5 ? 0 : 15))))) + \"cr · 다음엔 \" + (town_leisure == 1 ? \"온천\" : (town_leisure == 2 ? \"천문 관측소\" : (town_leisure == 3 ? \"놀이공원\" : (town_leisure == 4 ? \"놀이공원 야간 개장\" : (town_leisure == 5 ? \"\" : \"캠핑장\"))))) : \" · 다 지었다\"}",
+            "max": 5,
+            "cost": "(town_leisure == 1 ? 450 : (town_leisure == 2 ? 650 : (town_leisure == 3 ? 900 : (town_leisure == 4 ? 1200 : 300))))",
+            "requires": "weekday == \"일\" and relief_owed == 0",
+            "requiresLabel": "일요일에만 · 구제 대출이 있으면 갚은 뒤에",
+            "inject": "[밀브룩] 휴양 구역에 투자했다 — 새로 문을 연 곳: {(town_leisure == 1 ? \"캠핑장\" : (town_leisure == 2 ? \"온천\" : (town_leisure == 3 ? \"천문 관측소\" : (town_leisure == 4 ? \"놀이공원\" : (town_leisure == 5 ? \"놀이공원 야간 개장\" : \"\")))))}."
+          },
+          {
+            "var": "town_life",
+            "label": "생활",
+            "icon": "🏘️",
+            "note": "매주 {town_life_pay}cr{town_life < 5 ? \" → \" + (town_life == 1 ? 45 : (town_life == 2 ? 75 : (town_life == 3 ? 110 : (town_life == 4 ? 150 : (town_life == 5 ? 0 : 20))))) + \"cr · 다음엔 \" + (town_life == 1 ? \"주택가 · 식당가\" : (town_life == 2 ? \"마을회관 · 의료센터\" : (town_life == 3 ? \"교육센터\" : (town_life == 4 ? \"복합상가\" : (town_life == 5 ? \"\" : \"농산물 시장 · 광장\"))))) : \" · 다 지었다\"}",
+            "max": 5,
+            "cost": "(town_life == 1 ? 450 : (town_life == 2 ? 650 : (town_life == 3 ? 900 : (town_life == 4 ? 1200 : 300))))",
+            "requires": "weekday == \"일\" and relief_owed == 0",
+            "requiresLabel": "일요일에만 · 구제 대출이 있으면 갚은 뒤에",
+            "inject": "[밀브룩] 생활 구역에 투자했다 — 새로 문을 연 곳: {(town_life == 1 ? \"농산물 시장 · 광장\" : (town_life == 2 ? \"주택가 · 식당가\" : (town_life == 3 ? \"마을회관 · 의료센터\" : (town_life == 4 ? \"교육센터\" : (town_life == 5 ? \"복합상가\" : \"\")))))}."
+          },
+          {
+            "var": "town_industry",
+            "label": "산업·교통",
+            "icon": "🚂",
+            "note": "매주 {town_industry_pay}cr{town_industry < 5 ? \" → \" + (town_industry == 1 ? 55 : (town_industry == 2 ? 95 : (town_industry == 3 ? 140 : (town_industry == 4 ? 190 : (town_industry == 5 ? 0 : 25))))) + \"cr · 다음엔 \" + (town_industry == 1 ? \"발전 시설\" : (town_industry == 2 ? \"건설단지 · 철도역\" : (town_industry == 3 ? \"연구센터\" : (town_industry == 4 ? \"소형 우주항\" : (town_industry == 5 ? \"\" : \"공동 농업단지 · 물류 터미널\"))))) : \" · 다 지었다\"}",
+            "max": 5,
+            "cost": "(town_industry == 1 ? 550 : (town_industry == 2 ? 800 : (town_industry == 3 ? 1100 : (town_industry == 4 ? 1450 : 350))))",
+            "requires": "weekday == \"일\" and relief_owed == 0",
+            "requiresLabel": "일요일에만 · 구제 대출이 있으면 갚은 뒤에",
+            "inject": "[밀브룩] 산업·교통 구역에 투자했다 — 새로 문을 연 곳: {(town_industry == 1 ? \"공동 농업단지 · 물류 터미널\" : (town_industry == 2 ? \"발전 시설\" : (town_industry == 3 ? \"건설단지 · 철도역\" : (town_industry == 4 ? \"연구센터\" : (town_industry == 5 ? \"소형 우주항\" : \"\")))))}."
+          }
+        ]
+      },
+      {
+        "id": "trip",
+        "label": "나들이",
+        "icon": "🚶",
+        "view": "board",
+        "sub": "{trip_label}",
+        "note": "쉬는 날, 그날 쉬는 사람이 다 같이 다녀온다. 안 바꾸면 다음 주에도 그대로. 처음 가는 곳은 기분 +4 더. 비우면 숙소에서 쉰다.",
+        "slots": [
+          {
+            "var": "trip",
+            "label": "쉬는 날 갈 곳",
+            "say": "{trip == \"비움\" ? \"숙소에서 쉼\" : \"기분 +\" + trip_mood}"
+          }
+        ],
+        "choices": {
+          "언덕 전망대": {
+            "note": "기분 +{1}{been_overlook ? \"\" : \" · 처음이면 +4 더\"}"
+          },
+          "호수 공원": {
+            "note": "기분 +{2}{been_lake ? \"\" : \" · 처음이면 +4 더\"}",
+            "when": "town_nature >= 1",
+            "lock": "자연 Lv1부터"
+          },
+          "숲속 산책로": {
+            "note": "기분 +{3}{been_forest_trail ? \"\" : \" · 처음이면 +4 더\"}",
+            "when": "town_nature >= 2",
+            "lock": "자연 Lv2부터"
+          },
+          "강변": {
+            "note": "기분 +{4}{been_riverside ? \"\" : \" · 처음이면 +4 더\"}",
+            "when": "town_nature >= 3",
+            "lock": "자연 Lv3부터"
+          },
+          "꽃밭": {
+            "note": "기분 +{5}{been_flower_field ? \"\" : \" · 처음이면 +4 더\"}",
+            "when": "town_nature >= 4",
+            "lock": "자연 Lv4부터"
+          },
+          "해변": {
+            "note": "기분 +{6}{been_beach ? \"\" : \" · 처음이면 +4 더\"}",
+            "when": "town_nature >= 5",
+            "lock": "자연 Lv5부터"
+          },
+          "캠핑장": {
+            "note": "기분 +{3}{been_campsite ? \"\" : \" · 처음이면 +4 더\"}",
+            "when": "town_leisure >= 1",
+            "lock": "휴양 Lv1부터"
+          },
+          "온천": {
+            "note": "기분 +{5}{been_hot_springs ? \"\" : \" · 처음이면 +4 더\"}",
+            "when": "town_leisure >= 2",
+            "lock": "휴양 Lv2부터"
+          },
+          "천문 관측소": {
+            "note": "기분 +{7}{been_observatory ? \"\" : \" · 처음이면 +4 더\"}",
+            "when": "town_leisure >= 3",
+            "lock": "휴양 Lv3부터"
+          },
+          "놀이공원": {
+            "note": "기분 +{(town_leisure >= 5 ? 10 : 8)}{been_amusement_park ? \"\" : \" · 처음이면 +4 더\"}",
+            "when": "town_leisure >= 4",
+            "lock": "휴양 Lv4부터"
+          }
+        }
+      },
+      {
+        "id": "map",
+        "label": "지도",
+        "icon": "🗺️",
+        "panel": "map",
+        "sub": "지금 {location}"
+      }
+    ]
+  },
+  "map": {
+    "label": "정제소",
+    "icon": "🗺️",
+    "ratio": 0.46,
+    "locVar": "location",
+    "css": ".scm-frame{border:1px solid #2c4988;border-radius:12px;box-shadow:inset 0 0 0 1px #3c63b5}\n.scm-surface{color:#f3f6ff;background-color:#0d1c43;background-image:linear-gradient(rgba(156,194,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(156,194,255,.07) 1px,transparent 1px);background-size:26px 26px}\n.scm-zone{border:1px solid var(--scm-c);background:color-mix(in srgb,var(--scm-c) 16%,transparent);border-radius:12px}\n.scm-zone:hover{border-color:#fff}\n.scm-zone.scm-sel{outline:2px solid #9cc2ff}\n.scm-zl{color:#fff;background:none;font-size:12px;left:8px;top:5px;text-shadow:0 1px 2px #081229}\n.scm-dot{background:#9cc2ff;border-color:#fff}\n.scm-name{color:#f3f6ff;background:rgba(10,21,49,.88);border-color:#2c4988;font-size:12px;line-height:18px;padding:0 7px}\n.scm-pin:hover .scm-name,.scm-pin:focus-visible .scm-name{background:#152a5c;border-color:#9cc2ff}\n.scm-pin.scm-sel .scm-name{background:#fff;color:#0b2257;border-color:#fff}\n.scm-pin.scm-here .scm-dot{background:#ffdf9e;border-color:#fff}\n.scm-pin.scm-here .scm-dot::after{border-color:#ffdf9e}\n.scm-pin.scm-here .scm-name{border-color:#ffdf9e}\n.scm-now,.scm-zhere{color:#ffdf9e}\n.scm-pin.scm-sel .scm-now{color:#8a5b00}\n.scm-exit{color:#0b2257;background:linear-gradient(#fff,#d6e3fa);border-color:#8ea6d2;font-size:12px;line-height:20px;padding:0 9px}\n.scm-exit.scm-door{text-decoration:none}\n.scm-exit.scm-door:hover,.scm-exit.scm-door:focus-visible{background:#fff}\n.scm-sbtn{border-color:#2c4988;background:#152a5c;color:#f3f6ff;padding:6px 16px;font-size:13.5px}\n.scm-sbtn.scm-on{background:linear-gradient(#5c93ff,#2458cc);border-color:#6c9bff;color:#fff}\n.scm-hereline{border-color:#2c4988;background:#152a5c}\n.scm-detail{background:#152a5c;color:#f3f6ff;border-left-color:#9cc2ff}\n.scm-dt-sub,.scm-dt-where{color:#a3b6dd}\n.scm-dt-badge{color:#ffdf9e;border-color:#ffdf9e}\n@media (max-width:640px){.scm-frame::before{padding-top:175%}.scm-name{font-size:10.5px;line-height:15px;padding:0 4px;top:-8px}.scm-zl{font-size:11px;left:5px;top:3px}.scm-exit{font-size:11px;line-height:16px}}\n.scm-dt-list span{border-color:#2c4988;background:#0a1531}\n.scm-dt-go{background:linear-gradient(#fff,#d6e3fa);border-color:#8ea6d2;color:#0b2257}",
+    "zones": [
+      {
+        "label": "공장동",
+        "color": "#7fa6e8",
+        "x": 4,
+        "y": 6,
+        "w": 50,
+        "h": 52,
+        "desc": "탱크와 배관이 모인 낡은 본관."
+      },
+      {
+        "label": "생활동",
+        "color": "#f2b661",
+        "x": 58,
+        "y": 6,
+        "w": 38,
+        "h": 38,
+        "desc": "먹고 자고 장부를 쓰는 곳."
+      },
+      {
+        "label": "농장 구역",
+        "color": "#4fae8b",
+        "x": 58,
+        "y": 50,
+        "w": 38,
+        "h": 32,
+        "desc": "세 구획짜리 밭과 닭장."
+      },
+      {
+        "label": "바깥 마당",
+        "color": "#a9b6cf",
+        "x": 4,
+        "y": 64,
+        "w": 50,
+        "h": 30,
+        "desc": "트럭이 드나드는 마당과 흙길."
+      }
+    ],
+    "places": [
+      {
+        "name": "배양조 구역",
+        "x": 8,
+        "y": 15,
+        "desc": "바이오로이드를 키워 낸 낡은 배양조들이 줄지어 있다."
+      },
+      {
+        "name": "정제 설비",
+        "x": 30,
+        "y": 23,
+        "desc": "낸 것을 거르고 식히는 배관 숲."
+      },
+      {
+        "name": "생산실",
+        "x": 10,
+        "y": 31,
+        "desc": "그날의 일을 하는 방. 병이 줄지어 선 선반이 있다."
+      },
+      {
+        "name": "보일러실",
+        "x": 32,
+        "y": 39,
+        "desc": "고형 연료를 때서 탱크를 덥힌다. 늘 따뜻하다."
+      },
+      {
+        "name": "창고",
+        "x": 14,
+        "y": 48,
+        "desc": "일요일 트럭을 기다리는 병과 자루들."
+      },
+      {
+        "name": "관리 사무실",
+        "x": 61,
+        "y": 16,
+        "desc": "장부와 계산기, 식은 커피."
+      },
+      {
+        "name": "숙소",
+        "x": 93,
+        "y": 25,
+        "desc": "좁지만 볕이 드는 방들."
+      },
+      {
+        "name": "부엌",
+        "x": 61,
+        "y": 35,
+        "desc": "다 같이 앉는 긴 식탁이 있다."
+      },
+      {
+        "name": "밭",
+        "x": 62,
+        "y": 61,
+        "desc": "콩 · 사탕무 · 채소를 심는 세 구획."
+      },
+      {
+        "name": "닭장",
+        "x": 93,
+        "y": 72,
+        "desc": "돈이 모이면 닭, 오리, 칠면조가 차례로 들어온다."
+      },
+      {
+        "name": "하역장",
+        "x": 8,
+        "y": 72,
+        "desc": "일요일마다 통신판매 트럭이 서는 자리."
+      },
+      {
+        "name": "차고",
+        "x": 34,
+        "y": 78,
+        "desc": "낡은 픽업트럭 한 대."
+      },
+      {
+        "name": "진입로",
+        "x": 8,
+        "y": 84,
+        "desc": "밀브룩으로 이어지는 흙길."
+      },
+      {
+        "name": "밀브룩",
+        "x": 30,
+        "y": 90,
+        "desc": "흙길 끝의 조용한 농촌 마을. 여기는 마을 어귀다.",
+        "to": "millbrook"
+      }
+    ],
+    "sheets": [
+      {
+        "id": "millbrook",
+        "label": "밀브룩",
+        "ratio": 0.5,
+        "note": "구역에 투자할수록 새 장소가 나타난다.",
+        "zones": [
+          {
+            "label": "자연",
+            "color": "#4fae8b",
+            "x": 3,
+            "y": 4,
+            "w": 45,
+            "h": 44,
+            "desc": "언덕과 물가, 숲길. 쉬는 날 바람 쐬러 가는 곳들."
+          },
+          {
+            "label": "휴양",
+            "color": "#c58af0",
+            "x": 52,
+            "y": 4,
+            "w": 45,
+            "h": 34,
+            "desc": "하루를 통째로 쉬어 가는 곳들."
+          },
+          {
+            "label": "생활",
+            "color": "#f2b661",
+            "x": 3,
+            "y": 53,
+            "w": 53,
+            "h": 43,
+            "desc": "마을 사람들이 장을 보고 모이는 거리."
+          },
+          {
+            "label": "산업·교통",
+            "color": "#7fa6e8",
+            "x": 60,
+            "y": 43,
+            "w": 37,
+            "h": 53,
+            "desc": "마을을 먹여 살리는 일터와 바깥으로 나가는 길."
+          }
+        ],
+        "places": [
+          {
+            "name": "언덕 전망대",
+            "x": 9,
+            "y": 14,
+            "desc": "낡은 난간 너머로 정제소 굴뚝과 밀밭, 마을 급수탑이 한눈에 보인다."
+          },
+          {
+            "name": "호수 공원",
+            "x": 23,
+            "y": 20,
+            "desc": "물가로 이어지는 나무 데크와 벤치. 잔잔한 물에 고리 행성이 비친다.",
+            "known": "town_nature >= 1"
+          },
+          {
+            "name": "숲속 산책로",
+            "x": 9,
+            "y": 26,
+            "desc": "벨드라 특유의 잎이 섞인 오래된 숲길. 길 끝에서 들판이 열린다.",
+            "known": "town_nature >= 2"
+          },
+          {
+            "name": "강변",
+            "x": 30,
+            "y": 32,
+            "desc": "갈대밭을 따라 다리까지 이어지는 물길.",
+            "known": "town_nature >= 3"
+          },
+          {
+            "name": "꽃밭",
+            "x": 14,
+            "y": 38,
+            "desc": "풍차가 서 있는 너른 꽃밭.",
+            "known": "town_nature >= 4"
+          },
+          {
+            "name": "해변",
+            "x": 32,
+            "y": 44,
+            "desc": "행성이 수평선에 걸리는 조용한 바닷가.",
+            "known": "town_nature >= 5"
+          },
+          {
+            "name": "캠핑장",
+            "x": 57,
+            "y": 14,
+            "desc": "모닥불 자리와 나무 탁자. 먹을 것은 가져와서 굽는다.",
+            "known": "town_leisure >= 1"
+          },
+          {
+            "name": "온천",
+            "x": 91,
+            "y": 20,
+            "desc": "김이 오르는 노천탕이 딸린 휴양지.",
+            "known": "town_leisure >= 2"
+          },
+          {
+            "name": "천문 관측소",
+            "x": 57,
+            "y": 26,
+            "desc": "언덕 위의 작은 돔. 맑은 밤이면 코어 월드 쪽 별이 보인다.",
+            "known": "town_leisure >= 3"
+          },
+          {
+            "name": "놀이공원",
+            "x": 91,
+            "y": 32,
+            "desc": "관람차에서 마을이 내려다보이는 아담한 놀이공원.",
+            "known": "town_leisure >= 4"
+          },
+          {
+            "name": "마을 중심가",
+            "x": 8,
+            "y": 61,
+            "desc": "잡화점과 협동조합이 마주 선 큰길."
+          },
+          {
+            "name": "농산물 시장",
+            "x": 29,
+            "y": 65,
+            "desc": "이웃 농가들이 아침마다 좌판을 편다.",
+            "known": "town_life >= 1"
+          },
+          {
+            "name": "광장",
+            "x": 12,
+            "y": 69,
+            "desc": "분수와 게시판이 있는 마을 한가운데.",
+            "known": "town_life >= 1"
+          },
+          {
+            "name": "주택가",
+            "x": 34,
+            "y": 73,
+            "desc": "낮은 울타리와 텃밭이 이어지는 집들.",
+            "known": "town_life >= 2"
+          },
+          {
+            "name": "식당가",
+            "x": 8,
+            "y": 77,
+            "desc": "저녁이면 간판에 불이 들어오는 골목.",
+            "known": "town_life >= 2"
+          },
+          {
+            "name": "마을회관",
+            "x": 30,
+            "y": 81,
+            "desc": "긴 탁자가 놓인 회의실. 마을 일을 여기서 정한다.",
+            "known": "town_life >= 3"
+          },
+          {
+            "name": "의료센터",
+            "x": 10,
+            "y": 85,
+            "desc": "진료실 두 칸짜리 작은 병원.",
+            "known": "town_life >= 3"
+          },
+          {
+            "name": "교육센터",
+            "x": 31,
+            "y": 89,
+            "desc": "낮에는 아이들, 저녁에는 어른들이 배우는 교실.",
+            "known": "town_life >= 4"
+          },
+          {
+            "name": "복합상가",
+            "x": 12,
+            "y": 93,
+            "desc": "유리 천장 아래 가게들이 늘어선 실내 거리.",
+            "known": "town_life >= 5"
+          },
+          {
+            "name": "공동 농업단지",
+            "x": 62,
+            "y": 52,
+            "desc": "농가들이 기계와 창고를 같이 쓰는 곳.",
+            "known": "town_industry >= 1"
+          },
+          {
+            "name": "물류 터미널",
+            "x": 93,
+            "y": 58.5,
+            "desc": "통신판매 트럭이 짐을 싣고 내리는 하역장.",
+            "known": "town_industry >= 1"
+          },
+          {
+            "name": "발전 시설",
+            "x": 62,
+            "y": 65,
+            "desc": "들판에 줄지어 선 풍력발전기.",
+            "known": "town_industry >= 2"
+          },
+          {
+            "name": "건설단지",
+            "x": 93,
+            "y": 71.5,
+            "desc": "크레인과 자재 더미. 마을이 커지는 소리가 난다.",
+            "known": "town_industry >= 3"
+          },
+          {
+            "name": "철도역",
+            "x": 62,
+            "y": 78,
+            "desc": "하루 몇 번 열차가 서는 작은 역.",
+            "known": "town_industry >= 3"
+          },
+          {
+            "name": "연구센터",
+            "x": 93,
+            "y": 84.5,
+            "desc": "농업단지를 내다보며 작물과 바이오 설비를 연구한다.",
+            "known": "town_industry >= 4"
+          },
+          {
+            "name": "소형 우주항",
+            "x": 62,
+            "y": 91,
+            "desc": "궤도 화물선이 드나드는 작은 이착륙장.",
+            "known": "town_industry >= 5"
+          }
+        ],
+        "exits": [
+          {
+            "label": "정제소",
+            "dir": "w",
+            "at": 50,
+            "to": "main"
           }
         ]
       }
@@ -2436,6 +3335,20 @@
         "notify": "섹터 7 협동조합 소식지에 정제소 이야기가 실렸다 — 이제 '코어 납품처'로 불린다."
       },
       {
+        "id": "town_mid",
+        "when": "town_stage >= 1",
+        "once": true,
+        "effects": [],
+        "notify": "밀브룩이 달라졌다 — 흙길이 포장되고 새 집과 가게가 늘었다. 저녁이면 길을 따라 가로등이 켜진다."
+      },
+      {
+        "id": "town_late",
+        "when": "town_stage >= 2",
+        "once": true,
+        "effects": [],
+        "notify": "밀브룩이 몰라보게 커졌다 — 언덕 전망대에서 내려다보면 밤에도 불빛이 끊이지 않는다."
+      },
+      {
         "id": "a_faint",
         "when": "a_down > 0",
         "effects": [],
@@ -2623,6 +3536,48 @@
         ]
       },
       {
+        "label": "마을",
+        "items": [
+          {
+            "var": "town_name"
+          },
+          {
+            "var": "town_income"
+          },
+          {
+            "var": "town_nature",
+            "label": "자연",
+            "bar": {
+              "max": 5
+            }
+          },
+          {
+            "var": "town_leisure",
+            "label": "휴양",
+            "bar": {
+              "max": 5
+            }
+          },
+          {
+            "var": "town_life",
+            "label": "생활",
+            "bar": {
+              "max": 5
+            }
+          },
+          {
+            "var": "town_industry",
+            "label": "산업·교통",
+            "bar": {
+              "max": 5
+            }
+          },
+          {
+            "var": "trip_label"
+          }
+        ]
+      },
+      {
         "label": "장부",
         "items": [
           {
@@ -2641,6 +3596,10 @@
             "var": "late"
           },
           {
+            "var": "relief_owed",
+            "showWhen": "relief_owed > 0"
+          },
+          {
             "var": "market"
           },
           {
@@ -2657,8 +3616,8 @@
     ]
   },
   "promptState": {
-    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} · 오늘 식탁 {dish_today}\n아즈키: 오늘 {a_now} · 컨디션 {a_cond} · 기분 {a_mood} · 포만 {a_sat} · 친밀도 {a_int} · 지난 하루 {a_say}\n창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대 · 재료 콩 {bean} 사탕무 {beet} 채소 {veg} 고기 {meat}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name}\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회\n시세: 이달 {market} (한 병 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n{news != \"\" ? \"소식: \" + news : \"\"}",
-    "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
+    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} · 오늘 식탁 {dish_today}\n아즈키: 오늘 {a_now} · 컨디션 {a_cond} · 기분 {a_mood} · 포만 {a_sat} · 친밀도 {a_int} · 지난 하루 {a_say}\n창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대 · 재료 콩 {bean} 사탕무 {beet} 채소 {veg} 고기 {meat}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name}\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: 이달 {market} (한 병 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{news != \"\" ? \"소식: \" + news : \"\"}",
+    "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[마을] 밀브룩에서 갈 수 있는 곳은 현황에 적힌 곳뿐이다 — 거기 없는 시설은 아직 생기지 않았다. 쉬는 날 나들이는 현황대로 다녀온 것으로 친다.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
   },
   "updater": {
     "allow": [
@@ -2667,7 +3626,33 @@
         "maxGain": 720
       },
       {
-        "id": "location"
+        "id": "location",
+        "values": {
+          "호수 공원": "town_nature >= 1",
+          "숲속 산책로": "town_nature >= 2",
+          "강변": "town_nature >= 3",
+          "꽃밭": "town_nature >= 4",
+          "해변": "town_nature >= 5",
+          "캠핑장": "town_leisure >= 1",
+          "온천": "town_leisure >= 2",
+          "천문 관측소": "town_leisure >= 3",
+          "놀이공원": "town_leisure >= 4",
+          "농산물 시장": "town_life >= 1",
+          "광장": "town_life >= 1",
+          "주택가": "town_life >= 2",
+          "식당가": "town_life >= 2",
+          "마을회관": "town_life >= 3",
+          "의료센터": "town_life >= 3",
+          "교육센터": "town_life >= 4",
+          "복합상가": "town_life >= 5",
+          "공동 농업단지": "town_industry >= 1",
+          "물류 터미널": "town_industry >= 1",
+          "발전 시설": "town_industry >= 2",
+          "건설단지": "town_industry >= 3",
+          "철도역": "town_industry >= 3",
+          "연구센터": "town_industry >= 4",
+          "소형 우주항": "town_industry >= 5"
+        }
       },
       {
         "id": "a_int",
@@ -2708,7 +3693,67 @@
         "차고": "garage",
         "하역장": "dock",
         "진입로": "road",
-        "밀브룩": "millbrook"
+        "밀브룩": "millbrook",
+        "언덕 전망대": [
+          {
+            "word": "overlook_late",
+            "when": "town_stage >= 2"
+          },
+          {
+            "word": "overlook_mid",
+            "when": "town_stage >= 1"
+          },
+          {
+            "word": "overlook",
+            "when": "true"
+          }
+        ],
+        "호수 공원": "lake",
+        "숲속 산책로": "forest_trail",
+        "강변": "riverside",
+        "꽃밭": "flower_field",
+        "해변": "beach",
+        "캠핑장": "campsite",
+        "온천": "hot_springs",
+        "천문 관측소": "observatory",
+        "놀이공원": "amusement_park",
+        "마을 중심가": [
+          {
+            "word": "town_center_late",
+            "when": "town_stage >= 2"
+          },
+          {
+            "word": "town_center_mid",
+            "when": "town_stage >= 1"
+          },
+          {
+            "word": "town_center",
+            "when": "true"
+          }
+        ],
+        "농산물 시장": "farmers_market",
+        "광장": "town_square",
+        "주택가": "residential",
+        "식당가": "restaurant_row",
+        "마을회관": "town_hall",
+        "의료센터": "medical_center",
+        "교육센터": "education_center",
+        "복합상가": "shopping_arcade",
+        "공동 농업단지": "farm_coop",
+        "물류 터미널": "freight_terminal",
+        "발전 시설": "power_plant",
+        "건설단지": "construction_site",
+        "철도역": "railway_station",
+        "연구센터": "research_center",
+        "소형 우주항": "spaceport"
+      },
+      "fallback": {
+        "time": [
+          "day"
+        ],
+        "weather": [
+          "clear"
+        ]
       },
       "times": [
         {

@@ -45,6 +45,27 @@ const STATUS = [
   `.sim-action.sim-armed{background:${C.btn};border-color:#8ea6d2;color:${C.btnInk}}`,
 ].join('\n');
 
+// 지도 — 종이 대신 화면. 구역 색은 village.js
+const MAP = [
+  `.scm-frame{border:1px solid ${C.line};border-radius:12px;box-shadow:inset 0 0 0 1px #3c63b5}`,
+  `.scm-surface{color:${C.ink};background-color:#0d1c43;background-image:linear-gradient(rgba(156,194,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(156,194,255,.07) 1px,transparent 1px);background-size:26px 26px}`,
+  '.scm-zone{border:1px solid var(--scm-c);background:color-mix(in srgb,var(--scm-c) 16%,transparent);border-radius:12px}',
+  '.scm-zone:hover{border-color:#fff}', `.scm-zone.scm-sel{outline:2px solid ${C.ice}}`,
+  `.scm-zl{color:#fff;background:none;font-size:12px;left:8px;top:5px;text-shadow:0 1px 2px #081229}`,
+  `.scm-dot{background:${C.ice};border-color:#fff}`,
+  `.scm-name{color:${C.ink};background:rgba(10,21,49,.88);border-color:${C.line};font-size:12px;line-height:18px;padding:0 7px}`,
+  `.scm-pin:hover .scm-name,.scm-pin:focus-visible .scm-name{background:${C.card};border-color:${C.ice}}`,
+  `.scm-pin.scm-sel .scm-name{background:#fff;color:${C.btnInk};border-color:#fff}`,
+  `.scm-pin.scm-here .scm-dot{background:${C.warn};border-color:#fff}`, `.scm-pin.scm-here .scm-dot::after{border-color:${C.warn}}`,
+  `.scm-pin.scm-here .scm-name{border-color:${C.warn}}`, `.scm-now,.scm-zhere{color:${C.warn}}`, `.scm-pin.scm-sel .scm-now{color:#8a5b00}`,
+  `.scm-exit{color:${C.btnInk};background:${C.btn};border-color:#8ea6d2;font-size:12px;line-height:20px;padding:0 9px}`, '.scm-exit.scm-door{text-decoration:none}', '.scm-exit.scm-door:hover,.scm-exit.scm-door:focus-visible{background:#fff}',
+  `.scm-sbtn{border-color:${C.line};background:${C.card};color:${C.ink};padding:6px 16px;font-size:13.5px}`, `.scm-sbtn.scm-on{background:${C.blue};border-color:#6c9bff;color:#fff}`,
+  `.scm-hereline{border-color:${C.line};background:${C.card}}`,
+  `.scm-detail{background:${C.card};color:${C.ink};border-left-color:${C.ice}}`, `.scm-dt-sub,.scm-dt-where{color:${C.dim}}`, `.scm-dt-badge{color:${C.warn};border-color:${C.warn}}`,
+  '@media (max-width:640px){.scm-frame::before{padding-top:175%}.scm-name{font-size:10.5px;line-height:15px;padding:0 4px;top:-8px}.scm-zl{font-size:11px;left:5px;top:3px}.scm-exit{font-size:11px;line-height:16px}}',   // 폰 — 세로로 길게
+  `.scm-dt-list span{border-color:${C.line};background:${C.bar}}`, `.scm-dt-go{background:${C.btn};border-color:#8ea6d2;color:${C.btnInk}}`,
+].join('\n');
+
 // 대화창 — 메시지 안(작은 화면)에서는 흰 틀, 전체화면에서는 가운데 기둥만 흰 선으로 두른다
 const VN = [
   `.sim-vn-screen{border:8px solid #dfe7f5;border-radius:14px;box-shadow:0 0 0 1px ${C.rim},0 12px 30px rgba(0,0,0,.5);background:#0a1734}`,
@@ -63,4 +84,4 @@ const VN = [
   `.sim-vn-frame.sim-vn-full .sim-vn-pb{background:${C.btn};border:1px solid #8ea6d2;color:#16357a;font-weight:600}`,
 ].join('\n');
 
-module.exports = { C, TABLET, STATUS, VN };
+module.exports = { C, TABLET, MAP, STATUS, VN };

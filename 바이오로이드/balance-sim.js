@@ -16,7 +16,7 @@ const cl = (x) => Math.max(0, Math.min(100, x));
 const at = (table, v) => table.find((r) => v >= r[0]);
 
 /**
- * 한 판. opt: weeks, care, rest(0~3 | 'adapt'), pick('flex' | 품목), buy('none' | 'cheap' | 'people' | 'town'), people(시작 인원), farmer(이 인원부터 제일 지친 한 명을 밭에), town(모두 Lv5로 시작), lv(시작 시설), plain(시세·주문 없이), who([{good, weak, likes}] — 없으면 특기 없는 사람), plots(늘 이대로 심기)
+ * 한 판. opt: weeks, care, rest(0~3 | 'adapt'), pick('flex' | 품목), buy('none' | 'cheap' | 'people' | 'town'), people(시작 인원), farmer(이 인원부터 제일 지친 한 명을 밭에), town(모두 Lv5로 시작), lv(시작 시설), plain(시세·주문 없이), who([{good, weak, likes}] — 없으면 특기 없는 사람), plots(늘 이대로 심기), trip(false면 나들이 없이)
  */
 const DISHES = Object.entries(T.dishes).map(([name, d]) => ({ ...d, name, needs: Object.entries(d.need), cost: Object.values(d.need).reduce((a, n) => a + n, 0) })), PLAIN = { needs: [], up: {} };
 const CROP_FOR = { 우유: '콩', 꿀: '사탕무', 술: '사탕무', 식수: '채소', 연료: '채소' };
@@ -36,6 +36,9 @@ function play(seed, opt) {
   let cash = T.start.credits, debt = T.start.debt, late = 0, sold = 0, townSum = 0, faints = 0, wasted = 0, orders = 0, orderDone = 0, fame = 0;
   const rank = () => T.fame.at.filter((x) => fame >= x).length - 1;
   let swing = {}, order = null, growing = [], earn = 0;
+  const been = new Set();
+  const tripMood = (x) => T.trip.mood[x] + (x === '놀이공원' && lv.휴양 >= 5 ? T.trip.night : 0);
+  const openTrips = () => Object.keys(T.trip.mood).filter((x) => ['자연', '휴양'].some((z) => T.places[z].slice(0, lv[z] + 1).some((l) => l.includes(x))));
   const log = [];
   for (let w = 0; w < o.weeks; w++) {
     growing = growing.filter((due) => (due <= w ? (join(), false) : true));
@@ -62,6 +65,9 @@ function play(seed, opt) {
     if (o.plots) plots = o.plots; else if (want.length) plots = plots.map((_, i) => want[i % want.length]);
     const priceOf = (j) => (T.goods[j] ? T.goods[j].price[1] + swing[j] : T.utility[j]?.price || 0);
     const stock = Object.fromEntries(GOODS.map((g) => [g, { n: 0, v: 0 }]));
+    // 이번 주 나들이 — 일요일에 한 곳을 정해 둔다. 안 가 본 곳의 덤까지 쳐서 제일 나은 곳
+    const worth = (x) => tripMood(x) + (been.has(x) ? 0 : T.trip.first);
+    const trip = o.trip === false ? null : openTrips().sort((a, b) => worth(b) - worth(a))[0];
     for (let d = 0; d < 7; d++) {
       const works = ps.map((p, i) => d < 6 && p.down <= 0 && (jobs[i] === '밭일' || !REST[rests[i]].includes(d)));
       // 오늘 요리 — 재료가 되는 것 가운데 (담당 보너스 값 + 기분 − 재료값 어림)이 제일 큰 것. 기분은 처졌을 때 더 친다
@@ -76,6 +82,8 @@ function play(seed, opt) {
         if (score > best) { best = score; dish = x; }
       }
       for (const [g, n] of dish.needs) larder[g] -= n * ps.length;
+      const outing = trip ? worth(trip) : 0;   // 그날 쉬는 사람은 같이 간다 — '처음' 덤도 다 같이
+      let went = false;
       ps.forEach((p, i) => {
         if (o.care) p.m = cl(p.m + T.heart.care);
         p.m = cl(p.m + moodOf(dish) + (p.likes && p.likes === dish.name ? T.likes : 0));
@@ -84,7 +92,7 @@ function play(seed, opt) {
         p.c = cl(p.c + T.bed[lv.숙소]);
         if (d === 6) { p.c = cl(p.c + T.body.sunday); return; }
         if (p.down > 0) { p.down--; p.c = cl(p.c + T.body.faintRest); return; }
-        if (!works[i]) { p.c = cl(p.c + T.body.rest); p.m = cl(p.m + T.heart.rest + T.outing * (lv.자연 + lv.휴양)); return; }
+        if (!works[i]) { p.c = cl(p.c + T.body.rest); p.m = cl(p.m + T.heart.rest + outing); went = true; return; }
         if (jobs[i] === '밭일') { for (const k of plots) put(k, T.farm.food); if (lv.목장) put('고기', T.farm.meat); grown += T.farm.feed; p.c = cl(p.c + T.farm.body); p.m = cl(p.m + T.farm.heart); return; }
         if (UTIL.includes(jobs[i])) {
           const u = T.utility[jobs[i]];
@@ -105,6 +113,7 @@ function play(seed, opt) {
         p.c = cl(p.c - g.tired); p.m = cl(p.m + T.heart.work);
         if (p.c <= 0) { p.down = T.body.faintDays; p.m = cl(p.m + T.heart.faint); faints++; }
       });
+      if (went && trip) been.add(trip);
     }
     // 토요일 밤 거두기 — 다음 주 식단의 재료다 (마감일 뒤에 넣어도 일요일엔 요리를 안 해 같다)
     for (const k of plots) put(k, T.field.grow[lv.밭]);
@@ -265,6 +274,17 @@ console.log('━━ 7. 마을만 올리는 길 ━━');
 {
   const t = avg({ weeks: 30, buy: 'town' }, (r) => r.log[29].net), p = avg({ weeks: 30 }, (r) => r.log[29].net);
   check('30주째 벌이는 사람·시설을 키운 쪽이 많다', p > t * 1.3, `${r0(p)} 대 마을만 ${r0(t)}`);
+}
+console.log('━━ 8. 구역마다 값을 하나 · 나들이 (수익 + 나들이로 는 판매) ━━');
+{
+  const names = Object.values(T.places).flat(2), trips = Object.keys(T.trip.mood), step = (z) => T.town[z].slice(1).map((x, i) => T.cost[z][i] / (x - T.town[z][i]));
+  check('숫자표 — 구역마다 여섯 줄, 장소 이름이 안 겹치고, 나들이 장소는 자연 · 휴양에 있다', ZONES.every((z) => T.places[z].length === T.town[z].length && T.cost[z].length === T.town[z].length - 1) && new Set(names).size === names.length && trips.every((x) => [...T.places.자연, ...T.places.휴양].flat().includes(x)), `장소 ${names.length}곳 · 나들이 ${trips.length}곳`);
+  check('생활 · 산업은 수익만으로 30주 안에 본전, 위 단계일수록 천천히', ['생활', '산업교통'].every((z) => step(z).every((x, i, l) => x <= 30 && (!i || x >= l[i - 1]))), ['생활', '산업교통'].map((z) => `${z} ${step(z).map(r0).join('·')}주`).join(' / '));
+  for (const care of [true, false]) {
+    const sold = (lv, more = {}) => avg({ weeks: 20, people: 3, buy: 'none', care, lv, ...more }, (r) => r.sold) / 20, none = sold({}, { trip: false }), start = sold({}), full = sold({ 자연: 5, 휴양: 5 });
+    const back = (z) => T.cost[z].reduce((a, x) => a + x, 0) / (T.town[z][5] + sold({ [z]: 5 }) - start), b = ['자연', '휴양'].map(back);
+    check(`나들이 (세 명 · ${care ? '대화' : '빨리 가기'}) — 다 열면 판매가 3~15% 늘고, 자연 · 휴양도 32주 안에 본전`, full > none * 1.03 && full < none * 1.15 && b.every((x) => x <= 32), `없이 ${r0(none)} · 전망대만 ${r0(start)} · 다 열면 ${r0(full)} · 본전 자연 ${r0(b[0])} · 휴양 ${r0(b[1])}주`);
+  }
 }
 if (process.argv[2] === '--weeks') {
   const r = play(13, { weeks: 40 });

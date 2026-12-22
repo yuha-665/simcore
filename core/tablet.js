@@ -12,7 +12,7 @@ const TABLET_CSS = `
 #sc-game .sct{--sct-case:linear-gradient(160deg,#59657c,#3b465c 45%,#2a3346);--sct-rim:#6f7f9f;--sct-case-ink:#dfe7f5;--sct-screen:#101828;--sct-bar:#0b1120;--sct-card:#1a2540;
  --sct-line:#2f3e60;--sct-ink:#eef2fa;--sct-dim:#a0aec8;--sct-accent:#8fb4ff;--sct-btn:linear-gradient(#4a78dc,#345fc0);--sct-btn-ink:#fff;--sct-chip:#24314f;--sct-tile:linear-gradient(160deg,#33456e,#22304f);
  --sct-ok:#8fd6b4;--sct-warn:#ffd98a;--sct-bad:#ff9d9d;--sct-bad-card:#3a2230;
- position:relative;width:min(980px,100%);height:min(600px,100%);display:flex;flex-direction:column;padding:10px 18px 18px;border-radius:24px;background:var(--sct-case);box-shadow:0 0 0 1px var(--sct-rim),0 18px 44px rgba(0,0,0,.6);color:var(--sct-ink);font-size:15px;line-height:1.55}
+ position:relative;width:min(1470px,100%);height:min(900px,100%);display:flex;flex-direction:column;padding:10px 18px 18px;border-radius:24px;background:var(--sct-case);box-shadow:0 0 0 1px var(--sct-rim),0 18px 44px rgba(0,0,0,.6);color:var(--sct-ink);font-size:15px;line-height:1.55}
 #sc-game .sct button:where(:not(.scm *)){font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:inherit}
 #sc-game .sct button:focus-visible{outline:2px solid var(--sct-accent);outline-offset:2px}
 #sc-game .sct-plate{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px 8px;color:var(--sct-case-ink);font-size:12.5px;font-weight:700}

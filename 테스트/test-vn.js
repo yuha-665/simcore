@@ -599,6 +599,14 @@ if (SHOW_SRC && FULL_SRC) {
     ck('⑦ 전체화면: 상태창 칸 · 대사창(없음) · 단추 칸 · 무대 · 칸 밖(전체)', roots[0] === k[1] && roots[1] === null && roots[2] === k[3] && roots[3] === k[0] && roots[4] === w.hitDoc, roots.map((r) => (r ? [...r.cls].join('.') : r)).join(' / '));
     await w.api.vnFsOff();
   });
+  {
+    const N = vn.vnNextStop, box = { top: 100, bottom: 400 }, c = (top) => ({ top, bottom: top + 16, cut: true }), p = (top, h) => ({ top, bottom: top + h, cut: false });
+    eq('⑦ 눌러 넘기기: 다음 문단 · 컷 바로 밑 대사는 따로 안 멈춘다', [N([c(114), p(150, 40), p(210, 40), c(300)], box), N([c(114), p(150, 40), c(170)], box)], [{ i: 2, block: 'start' }, { i: 2, block: 'start' }]);
+    eq('⑦ 눌러 넘기기: 컷은 붙어 있어도 건너뛰지 않는다', N([c(114), c(140)], box), { i: 1, block: 'start' });
+    eq('⑦ 눌러 넘기기: 칸보다 긴 문단은 끝부터 보이고 넘어간다', [N([c(114), p(150, 400), c(600)], box), N([c(-40), p(-10, 396), c(450)], box)], [{ i: 1, block: 'end' }, { i: 2, block: 'start' }]);
+    eq('⑦ 눌러 넘기기: 내려가는 중에 또 누르면 그다음 자리', N([c(114), c(300), c(500)], box, 1), { i: 2, block: 'start' });
+    eq('⑦ 눌러 넘기기: 끝이면 가만히', [N([c(114), p(150, 40)], box), N([], box)], [null, null]);
+  }
   later('⑦ 늦게 들어온 고정', async () => {
     const w = rig(); const d = screen(w, [5]); await w.api.vnOnHit({ kind: 'vn', op: 'fs' }); await w.api.vnFsOff();
     d.frames[0].style = 'position:fixed;left:370px;top:0px;width:2100px;height:1220px;z-index:40'; d.frames[0].cls.add('x-risu-sim-vn-full');   // 걷기 전에 만든 HTML이 이제야 화면에

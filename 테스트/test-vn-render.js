@@ -204,7 +204,7 @@ async function sweep(pg, k, tag) {
       await pg.addScriptTag({ content: PROBE });
       await pg.evaluate((body) => {
         const wrap = (e) => e && { getClassName: async () => e.className, addClass: async (c) => e.classList.add(c), removeClass: async (c) => e.classList.remove(c), setStyleAttribute: async (v) => e.setAttribute('style', v),
-          getBoundingClientRect: async () => e.getBoundingClientRect(), getParent: async () => wrap(e.parentElement), querySelector: async (q) => wrap(e.querySelector(q)),
+          getBoundingClientRect: async () => e.getBoundingClientRect(), getParent: async () => wrap(e.parentElement), querySelector: async (q) => wrap(e.querySelector(q)), scrollIntoView: async (o) => e.scrollIntoView(o),
           querySelectorAll: async (q) => { const xs = [...e.querySelectorAll(q)]; return { length: async () => xs.length, at: async (i) => wrap(xs[i]) }; } };
         window.acts = []; const kv = {};
         const env = { vnMod: SC.require('vn'), decodeHitClass: SC.require('render').decodeHitClass, schema: { vn: { on: true } }, session: {}, hitDoc: wrap(document.documentElement), hitState: 'on', panelVisible: false, hitLastClick: null, histStates: new Map(), currentChaId: 'c',
@@ -236,6 +236,22 @@ async function sweep(pg, k, tag) {
       ck('어댑터: [⇄] → 기둥이 가운데로', await pg.evaluate(() => { const b = document.querySelector('.sim-vn-n-3 .sim-vn-box').getBoundingClientRect(); return Math.abs((b.left + b.right) / 2 - 800) < 2; }), '');
       await pg.setViewportSize({ width: 1400, height: 900 }); await pg.evaluate(() => { document.querySelector('main').style.width = '1000px'; }); await pg.waitForTimeout(700);
       ck('어댑터: 칸이 좁아지면 순찰이 따라간다', (await box())[2] === 1200, JSON.stringify(await box()));
+      // 눌러 넘기기 (v1.33.0) — 대사창 · 무대의 빈 곳을 누르면 다음 자리로. 컷을 건너뛰지 않고, 맨 위에 선 컷의 그림이 보이고, 채팅은 안 움직인다
+      const walk = await pg.evaluate(async () => {
+        const f = document.querySelector('.sim-vn-n-3'), b = f.querySelector('.sim-vn-box'), chatBox = document.querySelector('.default-chat-screen'), at = chatBox.scrollTop;
+        b.scrollTop = 0; const seen = new Set([0]), bad = []; let n = 0, prev = -1;
+        const rest = async () => { let y = -1; for (let i = 0; i < 80 && y !== b.scrollTop; i++) { y = b.scrollTop; await new Promise((r) => setTimeout(r, 60)); } };
+        const shown = () => [...f.querySelectorAll('.sim-vn-layer')].reduce((m, l, i) => { const c = getComputedStyle(l), h = /opacity\(([^)]*)\)/.exec(c.filter); return Number(c.opacity) * (h ? parseFloat(h[1]) : 1) > 0.95 ? i : m; }, 0);
+        while (n < 60 && prev !== b.scrollTop) {
+          prev = b.scrollTop; const r = (n % 2 ? b : f.querySelector('.sim-vn-stage')).getBoundingClientRect();
+          document.elementFromPoint(n % 2 ? r.left + 30 : r.left + 20, r.top + r.height / 2).dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: n % 2 ? r.left + 30 : r.left + 20, clientY: r.top + r.height / 2 }));
+          await window.busy; await new Promise((r2) => setTimeout(r2, 60)); await rest(); api.fs().step = null; n++;
+          const top = b.getBoundingClientRect().top; let cur = 0; f.querySelectorAll('.sim-vn-m').forEach((m, i) => { if (m.getBoundingClientRect().top <= top + 30) cur = i; });
+          seen.add(cur); if (b.scrollTop !== prev && shown() !== cur) bad.push([n, cur, shown()]);
+        }
+        return { n, seen: seen.size, cuts: f.querySelectorAll('.sim-vn-m').length, bad, moved: chatBox.scrollTop - at };
+      });
+      ck('어댑터: 눌러 넘기기 — 컷을 다 지나고, 그 컷의 그림이 보이고, 채팅은 제자리', walk.seen === walk.cuts && !walk.bad.length && walk.moved === 0 && walk.n < 60, JSON.stringify(walk));
       await click(...await mid('.sim-vn-fs'));
       ck('어댑터: [▭] → 전부 제자리', await pg.evaluate(() => [...document.querySelectorAll('.sim-vn-frame')].every((f) => !f.getAttribute('style') && !/sim-vn-(full|center|hidebox)/.test(f.className) && f.offsetHeight > 0) && !api.fs()), '');
       await pg.close();

@@ -528,6 +528,9 @@ function fullRules(cfg) {
     `${F} .sim-vn-box{position:absolute;top:var(--simvn-top);bottom:var(--simvn-bot);right:0;left:auto;width:${W}%;margin:0;flex:none;box-sizing:border-box;padding:14px 22px 16px;background:rgba(10,12,18,.78);backdrop-filter:blur(3px);border:0;border-left:${LINE};${MOVE}}`,
     `${F} .sim-vn-btns{position:absolute;z-index:1;bottom:0;right:0;left:auto;width:${W}%;height:var(--simvn-bot);display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(34px,1fr);gap:8px;overflow-y:auto;box-sizing:border-box;margin:0;padding:10px 14px;border:${LINE};${GLASS};${MOVE}}`,
     `${F}.sim-vn-nobt .sim-vn-btns{display:none}`,
+    // 눌러 넘기기 (v1.33.0) — 컷 첫머리가 맨 위에 섰을 때 다음 컷이 벌써 바뀌는 구간(위쪽 45%)에 들어와 있지 않게 벌린다
+    `${F} .sim-vn-box{scroll-padding:${VN_STOP_PAD}px 0;cursor:pointer}`, `${F} .sim-vn-stage{cursor:pointer}`,
+    `${F} .sim-vn-box .sim-vn-cut{margin-top:clamp(0px,calc(50cqh - 66px),260px)}`, `${F} .sim-vn-box .sim-vn-top~.sim-vn-cut:nth-child(2),${F} .sim-vn-box .sim-vn-cut+.sim-vn-cut{margin-top:0}`,
     '.sim-vn-pb{display:flex;align-items:center;justify-content:center;min-width:0;text-align:center;overflow-wrap:anywhere;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e8e8f0;font-size:13px;line-height:1.25;cursor:pointer;user-select:none}',
     `${C} .sim-status,${C} .sim-vn-stage::after{top:${TAB_H}px;right:auto;left:${side}%}`,
     `${C} .sim-vn-box{top:calc(${TAB_H}px + var(--simvn-top));right:auto;left:${side}%;border-right:${LINE}}`,
@@ -583,6 +586,29 @@ function vnCss(cfg, nCuts) {
   ].join('');
 }
 
+// ── 눌러 넘기기 (v1.33.0) ─────────────────────────────────────
+// 전체화면에서 화면을 누르면 다음 멈출 자리(그림이 바뀌는 자리 · 문단 첫머리)까지 내려간다. 스크롤은 그대로고 이건 덧붙이는 편의다.
+
+const VN_STOP_PAD = 14;    // 멈춘 줄 위에 남기는 틈 — CSS scroll-padding과 같은 값
+const VN_STOP_NEAR = 56;   // 앞 자리에서 이만큼 안에 시작하는 문단은 따로 안 멈춘다 (이름표 바로 밑 대사)
+
+/**
+ * 다음에 멈출 자리. stops = [{ top, bottom, cut }] 위에서부터, box = { top, bottom }, after = 방금 보낸 자리 번호(내려가는 중에 또 눌렀을 때).
+ * → { i, block: 'start' | 'end' } 또는 null(끝). 다음 자리로 가면 못 읽고 지나칠 긴 문단이 있으면 그 끝부터 보인다.
+ */
+function vnNextStop(stops, box, after = -1) {
+  let prev = -Infinity, to = -1;
+  for (let i = 0; i < stops.length; i++) {
+    const s = stops[i];
+    if (!s.cut && s.top - prev < VN_STOP_NEAR) continue;
+    prev = s.top;
+    if (after >= 0 ? i > after : s.top > box.top + VN_STOP_PAD + 10) { to = i; break; }
+  }
+  const last = to < 0 ? stops.length : to;
+  if (after < 0) for (let i = 0; i < last; i++) if (!stops[i].cut && stops[i].top < box.bottom && stops[i].bottom > box.bottom + 4) return { i, block: 'end' };
+  return to < 0 ? null : { i: to, block: 'start' };
+}
+
 // ── 조립 ─────────────────────────────────────────────────────
 
 const esc = (s) => String(s ?? '').replace(/[&<>"'{}]/g, (c) => `&#${c.charCodeAt(0)};`).replace(/&#60;/g, '&lt;').replace(/&#62;/g, '&gt;').replace(/&#38;/g, '&amp;');
@@ -636,5 +662,5 @@ module.exports = {
   VN_DEFAULTS, VN_RANGES, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
   tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
-  vnCss, vnPinStyle, renderVnMessage,
+  vnCss, vnPinStyle, renderVnMessage, vnNextStop, VN_STOP_PAD,
 };

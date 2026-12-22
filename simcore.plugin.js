@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.32.0
-//@display-name SimCore (시뮬 엔진) v1.32.0 🏘️ 자라는 마을
+//@version 1.33.0
+//@display-name SimCore (시뮬 엔진) v1.33.0 👆 눌러 넘기기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,13 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.33.0 ───────────────────────────────────────────────
+// 👆 눌러 넘기기 (2026-12-22, 바이오로이드 타이쿤 집 점검 피드백 — 바이오로이드/집-점검표.md).
+// - VN 전체화면에서 대사창이나 무대의 빈 곳을 누르면 다음 멈출 자리(그림이 바뀌는 자리 · 문단 첫머리)까지 내려간다. 스크롤은 그대로다.
+//   그림이 바뀌는 자리는 안 건너뛰고, 칸보다 긴 문단은 끝을 보인 뒤 넘어간다. 글을 긁으면(6px 넘게 끌면) 안 넘긴다.
+//   전체화면에서는 그림이 바뀌는 자리 앞이 조금 벌어진다 — 붙어 있으면 앞 대사를 읽는 동안 다음 그림이 먼저 나온다.
+// - 📟 태블릿이 1.5배로 (980×600 → 1470×900). 창이 작으면 창에 맞춘다. 폰은 그대로.
 //
 // ── v1.32.0 ───────────────────────────────────────────────
 // 🏘️ 자라는 마을 (2026-12-22, 바이오로이드 타이쿤 5단계 밀브룩 — 계획 docs/plans/2026-12-22-세층-5단계-밀브룩.md). 안 적은 봇은 그대로다.
@@ -5175,6 +5182,9 @@ function fullRules(cfg) {
     `${F} .sim-vn-box{position:absolute;top:var(--simvn-top);bottom:var(--simvn-bot);right:0;left:auto;width:${W}%;margin:0;flex:none;box-sizing:border-box;padding:14px 22px 16px;background:rgba(10,12,18,.78);backdrop-filter:blur(3px);border:0;border-left:${LINE};${MOVE}}`,
     `${F} .sim-vn-btns{position:absolute;z-index:1;bottom:0;right:0;left:auto;width:${W}%;height:var(--simvn-bot);display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(34px,1fr);gap:8px;overflow-y:auto;box-sizing:border-box;margin:0;padding:10px 14px;border:${LINE};${GLASS};${MOVE}}`,
     `${F}.sim-vn-nobt .sim-vn-btns{display:none}`,
+    // 눌러 넘기기 (v1.33.0) — 컷 첫머리가 맨 위에 섰을 때 다음 컷이 벌써 바뀌는 구간(위쪽 45%)에 들어와 있지 않게 벌린다
+    `${F} .sim-vn-box{scroll-padding:${VN_STOP_PAD}px 0;cursor:pointer}`, `${F} .sim-vn-stage{cursor:pointer}`,
+    `${F} .sim-vn-box .sim-vn-cut{margin-top:clamp(0px,calc(50cqh - 66px),260px)}`, `${F} .sim-vn-box .sim-vn-top~.sim-vn-cut:nth-child(2),${F} .sim-vn-box .sim-vn-cut+.sim-vn-cut{margin-top:0}`,
     '.sim-vn-pb{display:flex;align-items:center;justify-content:center;min-width:0;text-align:center;overflow-wrap:anywhere;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e8e8f0;font-size:13px;line-height:1.25;cursor:pointer;user-select:none}',
     `${C} .sim-status,${C} .sim-vn-stage::after{top:${TAB_H}px;right:auto;left:${side}%}`,
     `${C} .sim-vn-box{top:calc(${TAB_H}px + var(--simvn-top));right:auto;left:${side}%;border-right:${LINE}}`,
@@ -5230,6 +5240,29 @@ function vnCss(cfg, nCuts) {
   ].join('');
 }
 
+// ── 눌러 넘기기 (v1.33.0) ─────────────────────────────────────
+// 전체화면에서 화면을 누르면 다음 멈출 자리(그림이 바뀌는 자리 · 문단 첫머리)까지 내려간다. 스크롤은 그대로고 이건 덧붙이는 편의다.
+
+const VN_STOP_PAD = 14;    // 멈춘 줄 위에 남기는 틈 — CSS scroll-padding과 같은 값
+const VN_STOP_NEAR = 56;   // 앞 자리에서 이만큼 안에 시작하는 문단은 따로 안 멈춘다 (이름표 바로 밑 대사)
+
+/**
+ * 다음에 멈출 자리. stops = [{ top, bottom, cut }] 위에서부터, box = { top, bottom }, after = 방금 보낸 자리 번호(내려가는 중에 또 눌렀을 때).
+ * → { i, block: 'start' | 'end' } 또는 null(끝). 다음 자리로 가면 못 읽고 지나칠 긴 문단이 있으면 그 끝부터 보인다.
+ */
+function vnNextStop(stops, box, after = -1) {
+  let prev = -Infinity, to = -1;
+  for (let i = 0; i < stops.length; i++) {
+    const s = stops[i];
+    if (!s.cut && s.top - prev < VN_STOP_NEAR) continue;
+    prev = s.top;
+    if (after >= 0 ? i > after : s.top > box.top + VN_STOP_PAD + 10) { to = i; break; }
+  }
+  const last = to < 0 ? stops.length : to;
+  if (after < 0) for (let i = 0; i < last; i++) if (!stops[i].cut && stops[i].top < box.bottom && stops[i].bottom > box.bottom + 4) return { i, block: 'end' };
+  return to < 0 ? null : { i: to, block: 'start' };
+}
+
 // ── 조립 ─────────────────────────────────────────────────────
 
 const esc = (s) => String(s ?? '').replace(/[&<>"'{}]/g, (c) => `&#${c.charCodeAt(0)};`).replace(/&#60;/g, '&lt;').replace(/&#62;/g, '&gt;').replace(/&#38;/g, '&amp;');
@@ -5283,7 +5316,7 @@ module.exports = {
   VN_DEFAULTS, VN_RANGES, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
   tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
-  vnCss, vnPinStyle, renderVnMessage,
+  vnCss, vnPinStyle, renderVnMessage, vnNextStop, VN_STOP_PAD,
 };
 
 });
@@ -5666,7 +5699,7 @@ const TABLET_CSS = `
 #sc-game .sct{--sct-case:linear-gradient(160deg,#59657c,#3b465c 45%,#2a3346);--sct-rim:#6f7f9f;--sct-case-ink:#dfe7f5;--sct-screen:#101828;--sct-bar:#0b1120;--sct-card:#1a2540;
  --sct-line:#2f3e60;--sct-ink:#eef2fa;--sct-dim:#a0aec8;--sct-accent:#8fb4ff;--sct-btn:linear-gradient(#4a78dc,#345fc0);--sct-btn-ink:#fff;--sct-chip:#24314f;--sct-tile:linear-gradient(160deg,#33456e,#22304f);
  --sct-ok:#8fd6b4;--sct-warn:#ffd98a;--sct-bad:#ff9d9d;--sct-bad-card:#3a2230;
- position:relative;width:min(980px,100%);height:min(600px,100%);display:flex;flex-direction:column;padding:10px 18px 18px;border-radius:24px;background:var(--sct-case);box-shadow:0 0 0 1px var(--sct-rim),0 18px 44px rgba(0,0,0,.6);color:var(--sct-ink);font-size:15px;line-height:1.55}
+ position:relative;width:min(1470px,100%);height:min(900px,100%);display:flex;flex-direction:column;padding:10px 18px 18px;border-radius:24px;background:var(--sct-case);box-shadow:0 0 0 1px var(--sct-rim),0 18px 44px rgba(0,0,0,.6);color:var(--sct-ink);font-size:15px;line-height:1.55}
 #sc-game .sct button:where(:not(.scm *)){font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:inherit}
 #sc-game .sct button:focus-visible{outline:2px solid var(--sct-accent);outline-offset:2px}
 #sc-game .sct-plate{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px 8px;color:var(--sct-case-ink);font-size:12.5px;font-weight:700}
@@ -49507,6 +49540,29 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     return f.el.querySelector('[class*="sim-vn-stage"]');
   }
 
+  /** 누르기 시작한 자리 — 글을 긁어 고르려고 끈 것이면 넘기지 않는다 */
+  let vnDown = null;
+  /** 눌러 넘기기 (v1.33.0) — 대사창을 다음 멈출 자리까지 내린다. 자리는 core/vn.js의 vnNextStop이 고른다 */
+  async function vnNext(ev) {
+    const me = vnFs;
+    if (!me || me.hidden) return;
+    if (vnDown && Math.hypot(ev.clientX - vnDown.x, ev.clientY - vnDown.y) > 6) return;
+    const f = (await vnFrames()).find((q) => q.n === me.n);
+    const box = f && await f.el.querySelector('[class*="sim-vn-box"]');
+    if (!box) return;
+    const [cuts, paras, b] = await Promise.all([vnList(box, '[class*="sim-vn-m"]'), vnList(box, 'p'), box.getBoundingClientRect()]);
+    const stops = (await Promise.all([...cuts.map((el) => [el, true]), ...paras.map((el) => [el, false])].filter(([el]) => el)
+      .map(async ([el, cut]) => { const r = await el.getBoundingClientRect(); return { el, cut, top: r.top, bottom: r.bottom }; })))
+      .filter((s) => s.cut || s.bottom > s.top).sort((x, y) => x.top - y.top || y.cut - x.cut);
+    const again = me.step && me.step.n === me.n && me.step.of === stops.length && Date.now() - me.step.at < 700;
+    const to = vnMod.vnNextStop(stops, b, again ? me.step.i : -1);
+    if (!to || vnFs !== me) return;
+    me.step = to.block === 'start' ? { n: me.n, of: stops.length, i: to.i, at: Date.now() } : null;
+    let calm = false;
+    try { calm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* 못 물으면 부드럽게 */ }
+    await stops[to.i].el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: to.block });
+  }
+
   /** 클릭 조작이 늦게 켜졌을 때 — 이미 그려진 틀에도 [⛶]를 보인다 (다음 렌더부터는 훅이 싣는다) */
   async function vnRevealFs() {
     if (!vnMod.vnConfig(schema) || !hitDoc) return;
@@ -51806,6 +51862,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       // 입력창·조작줄처럼 중간 어딘가가 버블을 삼키는 영역의 클릭도 반드시 잡힌다.
       // (SafeDocument.addEventListener는 options의 capture를 그대로 통과시킨다 — 소스 확인)
       await hitDoc.addEventListener('click', (ev) => { onDocClick(ev); }, true);
+      try { await hitDoc.addEventListener('mousedown', (ev) => { vnDown = { x: ev.clientX, y: ev.clientY }; }, true); } catch { /* 긁기를 못 가릴 뿐이다 */ }
       hitState = 'on';
       console.log('[simcore] 클릭 조작 켜짐 — 상태창 범례·선택지·제안 칩을 직접 누를 수 있다');
       // 이 사이에 그려지던 메시지는 단추 없이 들어온다 — 조금 뒤에도 훑는다
@@ -51914,7 +51971,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (!session || !schema || !hitDoc || panelVisible) return; // 우리 전체화면 패널이 덮는 동안은 무시
       if ((ev.button ?? 0) !== 0) return;
       const root = await vnHitRoot(ev.clientX, ev.clientY);   // VN 전체화면이면 눌린 칸 하나만 (v1.29.0)
-      if (!root) return;
+      if (!root) { await vnNext(ev); return; }   // 대사창 — 다음 자리로 (v1.33.0)
       const els = await root.querySelectorAll('[class*="sim-hit"]');
       const n = typeof els.length === 'function' ? await els.length() : els.length;
       // 진단 보강: 후보가 0일 때 "상태창/조작줄이 화면에 있기나 한가"까지 같이 남긴다 —
@@ -51947,6 +52004,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         else if (hit.kind === 'vn') await vnOnHit(hit);
         return; // 첫 명중 하나만
       }
+      if (vnFs && root !== hitDoc && /sim-vn-stage/.test(String(await safeCall(root, 'getClassName', 'className') ?? ''))) await vnNext(ev);   // 무대의 빈 곳
     } catch (e) { console.log('[simcore] 클릭 처리 오류:', e.message); }
     finally { hitScanBusy = false; }
   }

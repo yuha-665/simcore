@@ -785,6 +785,7 @@ function buildSchema(people, pics) {
   // 칸 크기·배치는 플러그인 기본값. 한 장짜리 실내는 bg.boiler.day.clear → bg.boiler로 떼어 찾는다.
   S.vn = {
     on: true, layout: 'center',   // 전체화면 = 가운데 기둥(상태창 · 대화창 · 단추), 양옆 인물 (유저 2026-12-22)
+    statusPct: 48, buttonsPct: 10,   // 상태창 탭 한 장이 스크롤 없이 들어오게 — 1920×950에서 잰 값 (유저 2026-12-22: 상태창을 더 크게)
     actions: ['sleep'], css: SKIN.VN, names: Object.fromEntries(people.map((p) => [p.key, p.name])),
     bg: {
       pattern: 'bg.{place}.{time}.{weather}', placeVar: 'location', places: { ...LOCATION_BG, ...Object.fromEntries(TOWN.LIST.map((p) => [p.name, TOWN.bgWord(p)])) },

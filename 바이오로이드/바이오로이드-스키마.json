@@ -5169,6 +5169,8 @@
   "vn": {
     "on": true,
     "layout": "center",
+    "statusPct": 48,
+    "buttonsPct": 10,
     "actions": [
       "sleep"
     ],

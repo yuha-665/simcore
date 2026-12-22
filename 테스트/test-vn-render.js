@@ -16,13 +16,13 @@ function findPlaywright() {
   }
   return null;
 }
-async function launch(pw) {
-  try { return await pw.chromium.launch(); } catch (e) { /* 받아 둔 다른 판을 찾는다 */ }
+async function launch(pw, args = []) {
+  try { return await pw.chromium.launch({ args }); } catch (e) { /* 받아 둔 다른 판을 찾는다 */ }
   const root = path.join(process.env.LOCALAPPDATA || '', 'ms-playwright');
   const dirs = fs.existsSync(root) ? fs.readdirSync(root).filter((d) => d.startsWith('chromium_headless_shell-')).sort().reverse() : [];
   for (const d of dirs) {
     const exe = path.join(root, d, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe');
-    if (fs.existsSync(exe)) return pw.chromium.launch({ executablePath: exe });
+    if (fs.existsSync(exe)) return pw.chromium.launch({ executablePath: exe, args });
   }
   return null;
 }
@@ -151,7 +151,9 @@ async function sweep(pg, k, tag) {
       ck('움직임: 같은 사람의 표정이 바뀌면 살짝 올라온다', px(a[1].ch[0])[0] === 0 && px(a[1].ch[0])[1] > 0 && px(c[1].ch[0]).every((v) => v === 0), JSON.stringify([a[1], c[1]]));
       ck('움직임: 새 사람은 제 쪽에서 들어온다 (있던 사람은 가만히)', px(c[2].ch[0])[0] === 0 && px(c[2].ch[1])[0] > 0, JSON.stringify(c[2]));
       ck('움직임: 그림이 그대로면 아무도 안 움직인다', c[3].ch.every((t) => px(t).every((v) => v === 0)), JSON.stringify(c[3]));
-      await pg.evaluate((v) => window.__go(v), y2); await pg.waitForTimeout(700); await pg.evaluate((v) => window.__go(v), y); const d = await pg.evaluate(() => window.__look()); await pg.waitForTimeout(700); const e = await pg.evaluate(() => window.__look());
+      await pg.evaluate((v) => window.__go(v), y2); await pg.waitForTimeout(700); await pg.evaluate((v) => window.__go(v), y);
+      const d = await pg.evaluate(async () => { let v; for (let i = 0; i < 60; i++) { v = window.__look(); if (v[2].op < 1) break; await new Promise((r) => requestAnimationFrame(r)); } return v; });   // 사라지기 시작한 첫 프레임
+      await pg.waitForTimeout(700); const e = await pg.evaluate(() => window.__look());
       ck('움직임: 되올리면 밑의 그림이 바로 있고(까맣게 비지 않는다) 위 그림이 사라진다', d[1].see && d[1].op === 1 && d[2].op > 0 && e[2].op === 0 && !e[2].see && e[1].see, JSON.stringify([d, e]));
       const max = await pg.evaluate(() => { const b = document.querySelector('.sim-vn-box'); return b.scrollHeight - b.clientHeight; }), bad = [];
       await pg.addStyleTag({ content: '.sim-vn-scene{transition-duration:.03s,.03s!important}' });
@@ -175,6 +177,16 @@ async function sweep(pg, k, tag) {
         return { fit: !!r && r.width === st.width && r.height === st.height, names: kf.map((a) => a.animationName), props: [...new Set(kf.flatMap((a) => a.effect.getKeyframes().flatMap((q) => Object.keys(q))))].filter((x) => !/offset|easing|composite/i.test(x)), over: document.querySelector('.sim-vn-stage').scrollWidth <= st.width }; }, sky);
       ck(`움직임: ${sky} — 무대에 꼭 맞고, 다시 칠하지 않는 값만 움직인다`, g.fit && g.names.length > 0 && g.props.every((x) => ['transform', 'translate', 'opacity'].includes(x)), JSON.stringify(g));
       await pg.close();
+    })());
+    jobs.push((async () => {   // 브라우저의 자동 다크 모드 (2026-12-23 실기 — 눈송이가 검게 나왔다). 그릴 때 밝은 배경 무늬를 뒤집으니 색을 어떻게 적어도 소용없고, 그 층을 빼 달라고 해야 한다
+      const dark = await launch(pw, ['--blink-settings=forceDarkModeEnabled=true']), pg = await dark.newPage({ viewport: { width: 420, height: 300 } });
+      const px = async (sky) => {
+        await pg.setContent(`<!doctype html><style>body{margin:0}${vn.vnCss(FX, 1)}.sim-vn-sky::before,.sim-vn-sky::after{animation:none!important}</style><div style="position:relative;width:420px;height:300px"><img style="position:absolute;width:420px;height:300px" src="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="420" height="300"><rect width="420" height="300" fill="#5a6f8a"/></svg>')}"><div class="sim-vn-sky sim-vn-sky-${sky}"></div></div>`);
+        const shot = (await pg.screenshot()).toString('base64');
+        return pg.evaluate(async (d) => { const i = new Image(); i.src = 'data:image/png;base64,' + d; await i.decode(); const c = new OffscreenCanvas(420, 300).getContext('2d'); c.drawImage(i, 0, 0); const a = c.getImageData(0, 0, 420, 300).data; let hi = 0, lo = 999; for (let j = 0; j < a.length; j += 4) { const s = (a[j] + a[j + 1] + a[j + 2]) / 3; hi = Math.max(hi, s); lo = Math.min(lo, s); } return [Math.round(hi), Math.round(lo)]; }, shot);
+      };
+      const snow = await px('snow'), rain = await px('rain');
+      ck('움직임: 자동 다크 모드에서도 눈은 희고 비는 바탕보다 밝다', snow[0] > 200 && snow[1] > 90 && rain[0] > 125, JSON.stringify([snow, rain])); await dark.close();
     })());
     jobs.push((async () => {
       const pg = await stageOf({ endSky: 'rain' }); await pg.emulateMedia({ reducedMotion: 'reduce' }); await pg.waitForTimeout(50);

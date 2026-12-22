@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.38.0
-//@display-name SimCore (시뮬 엔진) v1.38.0 🎬 움직이는 무대
+//@version 1.38.1
+//@display-name SimCore (시뮬 엔진) v1.38.1 🎬 움직이는 무대
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,9 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.38.1 ───────────────────────────────────────────────
+// - 고침: 브라우저의 자동 다크 모드에서 눈송이와 빗줄기가 검게 나오던 것 (2026-12-23 실기). 날씨 층만 뒤집기에서 뺐다.
 //
 // ── v1.38.0 ───────────────────────────────────────────────
 // - 무대 지시 (2026-12-23) — 응답 글에 `⟦무대: 호수 공원 | 눈 | 22시⟧` 한 줄을 적으면 그 자리부터 VN 무대가 그 장면이 된다(장소 · 날씨 · 시각 · 변수=값, 안 적은 것은 앞 그대로).
@@ -5392,7 +5395,8 @@ function fullRules(cfg) {
 /**
  * 움직임 (v1.37.0) — 켠 것만 싣는다. 매 프레임 다시 칠하지 않게 전부 transform · opacity 쪽(scale · translate)만 움직인다.
  * 숨 · 배경 흐르기는 모든 층이 같은 박자로 돈다 — 그림이 바뀌어도 자세가 안 튄다. 등장은 켜고 끄는 값(--simvn-on)을 따라간다.
- * 비와 눈의 색은 color로 준다 — 화면을 어둡게 바꾸는 확장이 밝은 배경색을 검게 뒤집어도 글자색은 밝게 남는다.
+ * 날씨 층은 color-scheme: only light — 브라우저의 자동 다크 모드(크롬 계열)가 그릴 때 밝은 무늬를 뒤집어 눈송이가 검게 나왔다(v1.38.1, 실기).
+ *   색을 color로 주는 것으로는 못 막는다. 확장 프로그램(글자색은 밝게 둔다)에는 그쪽이 듣는다 — 둘 다 둔다.
  */
 function fxRules(fx) {
   if (!fx) return [];
@@ -5407,7 +5411,7 @@ function fxRules(fx) {
       `@keyframes simvn-breathe{from{scale:1 1}to{scale:1 ${num(1 + 0.012 * p)}}}`] : []),
     ...(fx.drift ? ['.sim-vn-bg{transform-origin:50% 60%;animation:simvn-drift 24s ease-in-out infinite alternate}', `@keyframes simvn-drift{from{scale:1}to{scale:${num(1 + 0.06 * p)}}}`] : []),
     ...(fx.enter ? [`.sim-vn-in{translate:calc(${away} * ${num(-8 * p)}%) 0}`, `.sim-vn-ch-r.sim-vn-in{translate:calc(${away} * ${num(8 * p)}%) 0}`, `.sim-vn-nod{translate:0 calc(${away} * ${num(1.4 * p)}%)}`] : []),
-    ...(fx.sky.length ? [`.sim-vn-sky{${FILL};overflow:hidden;pointer-events:none}`] : []),
+    ...(fx.sky.length ? [`.sim-vn-sky{${FILL};overflow:hidden;pointer-events:none;color-scheme:only light}`] : []),
     ...(has('rain') ? [`${R}{background:rgba(20,34,70,.16);color:#d3e2ff}`, `${R}::before,${R}::after{content:"";position:absolute;top:-30%;left:-20%;right:-20%;bottom:-30%}`,
       ...tile(`${R}::before`, 150, 240, [drop(44, 14, 24), drop(34, 48, 70), drop(40, 82, 40)], 0.55, 'simvn-rain', 0.34),
       ...tile(`${R}::after`, 110, 180, [drop(26, 22, 60), drop(22, 56, 20), drop(28, 88, 78)], 0.32, 'simvn-rain2', 0.38),

@@ -17,12 +17,12 @@ const VN_DEFAULTS = Object.freeze({
   stagePct: 60, layout: 'right', sideW: 28, statusPct: 34, buttonsPct: 15, figPct: 100,
   bg: Object.freeze({ pattern: 'bg.{place}.{time}.{weather}' }),
 });
-const RANGES = { stagePct: [25, 85], sideW: [18, 50], statusPct: [0, 50], buttonsPct: [0, 30], figPct: [60, 150] };
+const VN_RANGES = { stagePct: [25, 85], sideW: [18, 50], statusPct: [0, 50], buttonsPct: [0, 30], figPct: [60, 150] };
 const STEP_RE = /\{(place|time|weather)\}/g;
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 const filled = (x) => typeof x === 'string' && x.trim() !== '';
-const inRange = (k, v) => typeof v === 'number' && v >= RANGES[k][0] && v <= RANGES[k][1];
+const inRange = (k, v) => typeof v === 'number' && v >= VN_RANGES[k][0] && v <= VN_RANGES[k][1];
 /** 이름 꼴이 쓸 수 있는 글인가 — 아는 자리만 있고 괄호가 남지 않는다 */
 const patternOk = (p) => filled(p) && !/[{}]/.test(p.replace(STEP_RE, ''));
 /** 낱말 표에서 찾기 — 표가 물려받은 이름(constructor 등)은 낱말이 아니다 */
@@ -34,7 +34,7 @@ function vnConfig(schema) {
   if (!isObj(v) || v.on !== true) return null;
   const b = isObj(v.bg) ? v.bg : {};
   const out = { layout: VN_LAYOUTS.includes(v.layout) ? v.layout : VN_DEFAULTS.layout };
-  for (const k of Object.keys(RANGES)) out[k] = inRange(k, v[k]) ? v[k] : VN_DEFAULTS[k];
+  for (const k of Object.keys(VN_RANGES)) out[k] = inRange(k, v[k]) ? v[k] : VN_DEFAULTS[k];
   return {
     stagePct: out.stagePct, layout: out.layout, sideW: out.sideW,
     statusPct: out.statusPct, buttonsPct: out.buttonsPct, figPct: out.figPct,
@@ -67,7 +67,7 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
   const P = '$.vn';
   if (!isObj(v)) { err(P, 'VN 무대(vn)는 객체여야 해요'); return; }
   if (typeof v.on !== 'boolean') err(`${P}.on`, 'on은 true/false — true일 때만 켜져요');
-  for (const [k, [lo, hi]] of Object.entries(RANGES)) {
+  for (const [k, [lo, hi]] of Object.entries(VN_RANGES)) {
     if (v[k] != null && !inRange(k, v[k])) err(`${P}.${k}`, `${k}는 ${lo}~${hi} 숫자예요`);
   }
   if (v.layout != null && !VN_LAYOUTS.includes(v.layout)) err(`${P}.layout`, `배치는 ${VN_LAYOUTS.join(' · ')} 중 하나예요`);
@@ -121,6 +121,15 @@ function bgWords(cfg, { placeName, lookup, weatherValue }) {
     time: band ? band.word : '',
     weather: b.weather ? wordIn(b.weather, w) : w.toLowerCase(),
   };
+}
+
+/** 상태 하나 → { place: 장소 이름, words: 배경 낱말 }. 지도가 있으면 지도가 푼 이름(별칭 · 품은 이름)을 쓴다 */
+function stateScene(schema, cfg, state, { makeLookup, mapView }) {
+  const lookup = makeLookup(schema, state.vars);
+  const read = (id) => { try { return id ? lookup(id) : null; } catch (e) { return null; } };
+  let place = String(read(placeVarOf(schema)) ?? '').trim();
+  if (isObj(schema.map)) place = mapView(schema, state, makeLookup)?.here?.name ?? place;
+  return { place, words: bgWords(cfg, { placeName: place, lookup, weatherValue: read(cfg.bg.weatherVar) }) };
 }
 
 /** 이름 후보 — 다 채운 이름부터 끝 단계를 하나씩 뗀 것까지. 빈 단계를 만나면 그 뒤는 버린다 */
@@ -535,8 +544,8 @@ function renderVnMessage(content, ctx) {
 }
 
 module.exports = {
-  VN_DEFAULTS, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
-  vnConfig, placeVarOf, validateVn, bgWords, bgCandidates, pickBg,
+  VN_DEFAULTS, VN_RANGES, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
+  vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
   tagPatterns, routeTag, extractCuts, seedOf, vnPick, stageLayers,
   vnCss, vnPinStyle, renderVnMessage,
 };

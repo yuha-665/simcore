@@ -585,6 +585,61 @@ if (SHOW_SRC && FULL_SRC) {
   ck('⑦ 진단 자리', src.includes('id="sc-vnstate"') && src.includes("getElementById('sc-vnstate')"), '');
 }
 
+// ── ⑧ 편집기 — 🎬 VN 무대 카드 (작업 9) ── 진짜 편집기를 가짜 DOM에 (DOM은 test-editortabs의 것)
+{
+  const et = fs.readFileSync(__P('test-editortabs.js'), 'utf8');
+  const { makeDom, findAll } = new Function(et.slice(et.indexOf('function makeDom()'), et.indexOf('// ── 실험대 스키마')) + '\nreturn { makeDom, findAll };')();
+  global.document = makeDom();
+  global.window = { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }), getComputedStyle: () => ({ getPropertyValue: () => '' }), requestAnimationFrame: (f) => f(), setTimeout, clearTimeout };
+  const { createSchemaEditor } = SC.require('editor');
+  const open = (schema) => {
+    const box = document.createElement('div');
+    const ed = createSchemaEditor(box, schema, { onChange: () => {}, ai: { getAssetNames: async () => ['azki.smile', 'bg.quarters.day'], getAssetSources: async () => ({ sources: [{ label: '캐릭터', names: ['azki.smile', 'bg.quarters.day'] }] }) } });
+    const card = () => findAll(box, (e) => (e.className || '').split(' ').includes('sce-vn-card'))[0];
+    const at = (id) => findAll(card(), (e) => e.attrs['data-vn'] === id);
+    const input = (id, i = 0) => { const e = at(id)[i]; return !e ? null : /INPUT|SELECT/.test(e.tagName) ? e : findAll(e, (x) => /INPUT|SELECT/.test(x.tagName))[0]; };
+    const set = (id, v, i = 0) => { const e = input(id, i); if (typeof v === 'boolean') e.checked = v; else e.value = v; e.onchange(); };
+    return { ed, box, card, at, input, set, vn: () => ed.getSchema().vn, press: (id, i = 0) => at(id)[i].onclick({ preventDefault() {} }) };
+  };
+  const bare = cloneJ(VNBOT); delete bare.vn;
+  const e = open(bare);
+  ck('⑧ 에셋 관리자에 카드가 있다', !!e.card(), '');
+  if (e.card()) {
+    ck('⑧ 꺼져 있으면 켜기 칸만', e.at('on').length === 1 && !e.at('layout').length, '');
+    e.set('on', true);
+    eq('⑧ 켜기 → {on:true}만 (기본값은 안 쓴다)', e.vn(), { on: true });
+    e.set('layout', 'center'); eq('⑧ 배치 UI 2', e.vn(), { on: true, layout: 'center' });
+    e.set('layout', 'right'); eq('⑧ 기본 배치로 돌리면 키를 뺀다', e.vn(), { on: true });
+    e.set('stagePct', '45'); e.set('sideW', '99'); eq('⑧ 숫자 칸: 범위 안으로', e.vn(), { on: true, stagePct: 45, sideW: 50 });
+    e.set('stagePct', ''); e.set('sideW', ''); eq('⑧ 비우면 기본값(키를 뺀다)', e.vn(), { on: true });
+    // 장소 표
+    ck('⑧ 지도가 있으면 장소 변수 칸이 없다', !e.at('placeVar').length, '');
+    eq('⑧ 장소 이름은 지도에서 고른다', findAll(e.at('place-new-key')[0], (x) => x.tagName === 'OPTION').map((o) => o.attrs.value), ['숙소', '부두']);
+    e.input('place-new-key').value = '숙소'; e.input('place-new-word').value = 'quarters'; e.press('place-add');
+    e.input('place-new-key').value = '부두'; e.input('place-new-word').value = 'dock'; e.press('place-add');
+    eq('⑧ 장소 줄 더하기', e.vn(), { on: true, bg: { places: { 숙소: 'quarters', 부두: 'dock' } } });
+    e.set('place-word', 'port', 1); eq('⑧ 낱말 고치기', e.vn().bg.places, { 숙소: 'quarters', 부두: 'port' });
+    e.press('place-del', 1); eq('⑧ 장소 줄 지우기', e.vn().bg.places, { 숙소: 'quarters' });
+    // 시간대
+    e.press('time-preset'); const T = e.vn().bg.times; const L = (h) => vn.bgWords(vn.vnConfig({ vn: e.vn() }), { placeName: '', lookup: () => h, weatherValue: null }).time;
+    eq('⑧ 시간대 기본 넷 — 하루를 빈틈없이 덮는다', [T.length, ...[4, 5, 7, 16, 17, 20, 23].map(L)], [4, 'night', 'dawn', 'day', 'day', 'evening', 'night', 'night']);
+    e.press('time-del', 0); e.set('time-word', 'noon', 0); eq('⑧ 시간대 지우기 · 고치기', e.vn().bg.times.map((t) => t.word), ['noon', 'evening', 'night']);
+    e.press('time-add'); eq('⑧ 시간대 더하기', e.vn().bg.times.length, 4); e.press('time-del', 3);
+    // 날씨
+    e.set('weatherVar', 'weather'); e.input('weather-new-key').value = '맑음'; e.input('weather-new-word').value = 'clear'; e.press('weather-add');
+    eq('⑧ 날씨 변수 · 낱말', [e.vn().bg.weatherVar, e.vn().bg.weather], ['weather', { 맑음: 'clear' }]);
+    eq('⑧ 고친 스키마가 검증을 통과한다', VAL.validateSchema(e.ed.getSchema()).errors, []);
+    ck('⑧ 지금 배경: 지은 이름을 보인다', e.at('now')[0].textContent.includes('bg.quarters.noon.clear'), e.at('now')[0].textContent);
+    e.set('pattern', 'bg.{place}.{season}'); ck('⑧ 검증 오류가 카드에 뜬다', /배경 이름 꼴/.test(e.at('issues')[0]?.textContent || ''), '');
+    e.set('pattern', ''); ck('⑧ 이름 꼴을 비우면 기본으로', !('pattern' in e.vn().bg) && !e.at('issues').length, J(e.vn()));
+    e.set('on', false); eq('⑧ 끄면 설정은 남긴다', [e.vn().on, e.vn().bg.places], [false, { 숙소: 'quarters' }]);
+    const e2 = open(bare); e2.set('on', true); e2.set('on', false); eq('⑧ 아무것도 안 고치고 끄면 절째 없앤다', e2.vn(), undefined);
+    const nomap = cloneJ(bare); delete nomap.map; const e3 = open(nomap); e3.set('on', true); e3.set('placeVar', 'loc');
+    eq('⑧ 지도 없는 봇: 장소 변수를 고른다', e3.vn(), { on: true, bg: { placeVar: 'loc' } });
+    e3.set('placeVar', ''); eq('⑧ 빈 bg는 남기지 않는다', e3.vn(), { on: true });
+  }
+}
+
 Promise.all(ASYNC).then(() => {
   let p = 0, f = 0;
   for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }

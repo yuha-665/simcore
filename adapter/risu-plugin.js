@@ -7021,14 +7021,7 @@
     return mem.assets;
   }
 
-  /** 상태 하나에서 배경 재료 — 장소 이름과 낱말 셋 */
-  function vnScene(sch, cfg, st) {
-    const lookup = engine.makeLookup(sch, st.vars);
-    const read = (id) => { try { return id ? lookup(id) : null; } catch { return null; } };
-    let place = String(read(vnMod.placeVarOf(sch)) ?? '').trim();
-    if (mapMod.mapConfig(sch)) place = mapMod.mapView(sch, st, engine.makeLookup)?.here?.name ?? place;   // 지도가 별칭 · "품은 이름"까지 풀어 준다
-    return { place, words: vnMod.bgWords(cfg, { placeName: place, lookup, weatherValue: read(cfg.bg.weatherVar) }) };
-  }
+  const vnScene = (sch, cfg, st) => vnMod.stateScene(sch, cfg, st, { makeLookup: engine.makeLookup, mapView: mapMod.mapView });
 
   /** 마커가 붙은 글 하나 → VN 틀 HTML. VN 봇이 아니거나 못 그리면 null — 훅이 지금까지의 길로 그린다 */
   async function vnRender(content, renderFor) {

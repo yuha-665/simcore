@@ -732,12 +732,184 @@
       "init": "맑음"
     },
     {
+      "id": "temp",
+      "label": "기온",
+      "type": "int",
+      "init": 19,
+      "min": -60,
+      "max": 60,
+      "format": "{v}°C"
+    },
+    {
       "id": "wx_roll",
       "label": "날씨 굴림",
       "type": "int",
       "init": 0,
-      "min": 0,
+      "min": -100,
       "max": 100,
+      "quiet": true
+    },
+    {
+      "id": "wx_week",
+      "label": "그 주 기온 치우침",
+      "type": "int",
+      "init": 0,
+      "min": -20,
+      "max": 20,
+      "quiet": true
+    },
+    {
+      "id": "fw_1",
+      "label": "월요일 날씨",
+      "type": "enum",
+      "enum": [
+        "맑음",
+        "흐림",
+        "비",
+        "눈"
+      ],
+      "init": "맑음",
+      "quiet": true
+    },
+    {
+      "id": "ft_1",
+      "label": "월요일 기온",
+      "type": "int",
+      "init": 19,
+      "min": -60,
+      "max": 60,
+      "quiet": true
+    },
+    {
+      "id": "fw_2",
+      "label": "화요일 날씨",
+      "type": "enum",
+      "enum": [
+        "맑음",
+        "흐림",
+        "비",
+        "눈"
+      ],
+      "init": "맑음",
+      "quiet": true
+    },
+    {
+      "id": "ft_2",
+      "label": "화요일 기온",
+      "type": "int",
+      "init": 21,
+      "min": -60,
+      "max": 60,
+      "quiet": true
+    },
+    {
+      "id": "fw_3",
+      "label": "수요일 날씨",
+      "type": "enum",
+      "enum": [
+        "맑음",
+        "흐림",
+        "비",
+        "눈"
+      ],
+      "init": "흐림",
+      "quiet": true
+    },
+    {
+      "id": "ft_3",
+      "label": "수요일 기온",
+      "type": "int",
+      "init": 20,
+      "min": -60,
+      "max": 60,
+      "quiet": true
+    },
+    {
+      "id": "fw_4",
+      "label": "목요일 날씨",
+      "type": "enum",
+      "enum": [
+        "맑음",
+        "흐림",
+        "비",
+        "눈"
+      ],
+      "init": "맑음",
+      "quiet": true
+    },
+    {
+      "id": "ft_4",
+      "label": "목요일 기온",
+      "type": "int",
+      "init": 22,
+      "min": -60,
+      "max": 60,
+      "quiet": true
+    },
+    {
+      "id": "fw_5",
+      "label": "금요일 날씨",
+      "type": "enum",
+      "enum": [
+        "맑음",
+        "흐림",
+        "비",
+        "눈"
+      ],
+      "init": "비",
+      "quiet": true
+    },
+    {
+      "id": "ft_5",
+      "label": "금요일 기온",
+      "type": "int",
+      "init": 18,
+      "min": -60,
+      "max": 60,
+      "quiet": true
+    },
+    {
+      "id": "fw_6",
+      "label": "토요일 날씨",
+      "type": "enum",
+      "enum": [
+        "맑음",
+        "흐림",
+        "비",
+        "눈"
+      ],
+      "init": "흐림",
+      "quiet": true
+    },
+    {
+      "id": "ft_6",
+      "label": "토요일 기온",
+      "type": "int",
+      "init": 19,
+      "min": -60,
+      "max": 60,
+      "quiet": true
+    },
+    {
+      "id": "fw_7",
+      "label": "일요일 날씨",
+      "type": "enum",
+      "enum": [
+        "맑음",
+        "흐림",
+        "비",
+        "눈"
+      ],
+      "init": "맑음",
+      "quiet": true
+    },
+    {
+      "id": "ft_7",
+      "label": "일요일 기온",
+      "type": "int",
+      "init": 20,
+      "min": -60,
+      "max": 60,
       "quiet": true
     },
     {
@@ -1122,10 +1294,99 @@
       "format": "{v}cr"
     },
     {
-      "id": "fuel_need",
-      "label": "하루 연료",
+      "id": "fuel_base",
+      "label": "하루 연료 기본",
       "expr": "max(1, 3 - upg_boiler + (difficulty == \"위험\" ? 1 : (difficulty == \"평화\" ? -1 : 0)))",
       "format": "{v}kg"
+    },
+    {
+      "id": "temp_band",
+      "label": "체감",
+      "expr": "(temp >= 33 ? \"폭염\" : (temp >= 28 ? \"더움\" : (temp >= 18 ? \"포근함\" : (temp >= 5 ? \"선선함\" : (temp >= -9 ? \"추움\" : \"한파\")))))"
+    },
+    {
+      "id": "sky_work",
+      "label": "날씨 — 일한 날",
+      "expr": "(temp >= 33 ? min(0, -4 + upg_quarters * 1) : (temp >= 28 ? min(0, -2 + upg_quarters * 1) : (temp >= 18 ? 0 : (temp >= 5 ? 1 : (temp >= -9 ? 0 : min(0, -3 + upg_quarters * 1))))))"
+    },
+    {
+      "id": "sky_rest",
+      "label": "날씨 — 쉰 날",
+      "expr": "(temp >= 33 ? min(0, -4 + upg_quarters * 1) : (temp >= 28 ? min(0, -1 + upg_quarters * 1) : (temp >= 18 ? 0 : (temp >= 5 ? 1 : (temp >= -9 ? 0 : min(0, -3 + upg_quarters * 1))))))"
+    },
+    {
+      "id": "sky_farm",
+      "label": "날씨 — 농장",
+      "expr": "(temp >= 33 ? min(0, -10 + upg_quarters * 1) : (temp >= 28 ? min(0, -2 + upg_quarters * 1) : (temp >= 18 ? 0 : (temp >= 5 ? 1 : (temp >= -9 ? 0 : min(0, -6 + upg_quarters * 1))))))"
+    },
+    {
+      "id": "sky_icon",
+      "label": "날씨 그림",
+      "expr": "(weather == \"맑음\" ? \"☀️\" : (weather == \"흐림\" ? \"☁️\" : (weather == \"비\" ? \"🌧️\" : \"❄️\")))"
+    },
+    {
+      "id": "fuel_need",
+      "label": "하루 연료",
+      "expr": "fuel_base + (temp >= 33 ? 0 : (temp >= 28 ? 0 : (temp >= 18 ? 0 : (temp >= 5 ? 0 : (temp >= -9 ? 1 : 2)))))",
+      "format": "{v}kg"
+    },
+    {
+      "id": "water_need",
+      "label": "하루 식수",
+      "expr": "weather == \"비\" ? 0 : heads * (1 + (temp >= 33 ? 1 : (temp >= 28 ? 0 : (temp >= 18 ? 0 : (temp >= 5 ? 0 : (temp >= -9 ? 0 : 0))))))",
+      "format": "{v}L"
+    },
+    {
+      "id": "fuel_week",
+      "label": "한 주 연료",
+      "expr": "fuel_need + fuel_base * 7 + (ft_1 >= 33 ? 0 : (ft_1 >= 28 ? 0 : (ft_1 >= 18 ? 0 : (ft_1 >= 5 ? 0 : (ft_1 >= -9 ? 1 : 2))))) + (ft_2 >= 33 ? 0 : (ft_2 >= 28 ? 0 : (ft_2 >= 18 ? 0 : (ft_2 >= 5 ? 0 : (ft_2 >= -9 ? 1 : 2))))) + (ft_3 >= 33 ? 0 : (ft_3 >= 28 ? 0 : (ft_3 >= 18 ? 0 : (ft_3 >= 5 ? 0 : (ft_3 >= -9 ? 1 : 2))))) + (ft_4 >= 33 ? 0 : (ft_4 >= 28 ? 0 : (ft_4 >= 18 ? 0 : (ft_4 >= 5 ? 0 : (ft_4 >= -9 ? 1 : 2))))) + (ft_5 >= 33 ? 0 : (ft_5 >= 28 ? 0 : (ft_5 >= 18 ? 0 : (ft_5 >= 5 ? 0 : (ft_5 >= -9 ? 1 : 2))))) + (ft_6 >= 33 ? 0 : (ft_6 >= 28 ? 0 : (ft_6 >= 18 ? 0 : (ft_6 >= 5 ? 0 : (ft_6 >= -9 ? 1 : 2))))) + (ft_7 >= 33 ? 0 : (ft_7 >= 28 ? 0 : (ft_7 >= 18 ? 0 : (ft_7 >= 5 ? 0 : (ft_7 >= -9 ? 1 : 2)))))",
+      "format": "{v}kg"
+    },
+    {
+      "id": "water_week",
+      "label": "한 주 식수",
+      "expr": "heads * (8 + (temp >= 33 ? 1 : (temp >= 28 ? 0 : (temp >= 18 ? 0 : (temp >= 5 ? 0 : (temp >= -9 ? 0 : 0))))) + (ft_1 >= 33 ? 1 : (ft_1 >= 28 ? 0 : (ft_1 >= 18 ? 0 : (ft_1 >= 5 ? 0 : (ft_1 >= -9 ? 0 : 0))))) + (ft_2 >= 33 ? 1 : (ft_2 >= 28 ? 0 : (ft_2 >= 18 ? 0 : (ft_2 >= 5 ? 0 : (ft_2 >= -9 ? 0 : 0))))) + (ft_3 >= 33 ? 1 : (ft_3 >= 28 ? 0 : (ft_3 >= 18 ? 0 : (ft_3 >= 5 ? 0 : (ft_3 >= -9 ? 0 : 0))))) + (ft_4 >= 33 ? 1 : (ft_4 >= 28 ? 0 : (ft_4 >= 18 ? 0 : (ft_4 >= 5 ? 0 : (ft_4 >= -9 ? 0 : 0))))) + (ft_5 >= 33 ? 1 : (ft_5 >= 28 ? 0 : (ft_5 >= 18 ? 0 : (ft_5 >= 5 ? 0 : (ft_5 >= -9 ? 0 : 0))))) + (ft_6 >= 33 ? 1 : (ft_6 >= 28 ? 0 : (ft_6 >= 18 ? 0 : (ft_6 >= 5 ? 0 : (ft_6 >= -9 ? 0 : 0))))) + (ft_7 >= 33 ? 1 : (ft_7 >= 28 ? 0 : (ft_7 >= 18 ? 0 : (ft_7 >= 5 ? 0 : (ft_7 >= -9 ? 0 : 0))))))",
+      "format": "{v}L"
+    },
+    {
+      "id": "hot_days",
+      "label": "남은 폭염",
+      "expr": "((dow == 0 or 1 >= dow) and ft_1 >= 33 ? 1 : 0) + ((dow == 0 or 2 >= dow) and ft_2 >= 33 ? 1 : 0) + ((dow == 0 or 3 >= dow) and ft_3 >= 33 ? 1 : 0) + ((dow == 0 or 4 >= dow) and ft_4 >= 33 ? 1 : 0) + ((dow == 0 or 5 >= dow) and ft_5 >= 33 ? 1 : 0) + ((dow == 0 or 6 >= dow) and ft_6 >= 33 ? 1 : 0) + ((dow == 0 or 7 >= dow) and ft_7 >= 33 ? 1 : 0)",
+      "format": "{v}일"
+    },
+    {
+      "id": "warm_days",
+      "label": "남은 더운 날",
+      "expr": "((dow == 0 or 1 >= dow) and ft_1 >= 28 ? 1 : 0) + ((dow == 0 or 2 >= dow) and ft_2 >= 28 ? 1 : 0) + ((dow == 0 or 3 >= dow) and ft_3 >= 28 ? 1 : 0) + ((dow == 0 or 4 >= dow) and ft_4 >= 28 ? 1 : 0) + ((dow == 0 or 5 >= dow) and ft_5 >= 28 ? 1 : 0) + ((dow == 0 or 6 >= dow) and ft_6 >= 28 ? 1 : 0) + ((dow == 0 or 7 >= dow) and ft_7 >= 28 ? 1 : 0)",
+      "format": "{v}일"
+    },
+    {
+      "id": "cold_days",
+      "label": "남은 한파",
+      "expr": "((dow == 0 or 1 >= dow) and ft_1 < -9 ? 1 : 0) + ((dow == 0 or 2 >= dow) and ft_2 < -9 ? 1 : 0) + ((dow == 0 or 3 >= dow) and ft_3 < -9 ? 1 : 0) + ((dow == 0 or 4 >= dow) and ft_4 < -9 ? 1 : 0) + ((dow == 0 or 5 >= dow) and ft_5 < -9 ? 1 : 0) + ((dow == 0 or 6 >= dow) and ft_6 < -9 ? 1 : 0) + ((dow == 0 or 7 >= dow) and ft_7 < -9 ? 1 : 0)",
+      "format": "{v}일"
+    },
+    {
+      "id": "rain_days",
+      "label": "남은 비",
+      "expr": "((dow == 0 or 1 >= dow) and fw_1 == \"비\" ? 1 : 0) + ((dow == 0 or 2 >= dow) and fw_2 == \"비\" ? 1 : 0) + ((dow == 0 or 3 >= dow) and fw_3 == \"비\" ? 1 : 0) + ((dow == 0 or 4 >= dow) and fw_4 == \"비\" ? 1 : 0) + ((dow == 0 or 5 >= dow) and fw_5 == \"비\" ? 1 : 0) + ((dow == 0 or 6 >= dow) and fw_6 == \"비\" ? 1 : 0) + ((dow == 0 or 7 >= dow) and fw_7 == \"비\" ? 1 : 0)",
+      "format": "{v}일"
+    },
+    {
+      "id": "snow_days",
+      "label": "남은 눈",
+      "expr": "((dow == 0 or 1 >= dow) and fw_1 == \"눈\" ? 1 : 0) + ((dow == 0 or 2 >= dow) and fw_2 == \"눈\" ? 1 : 0) + ((dow == 0 or 3 >= dow) and fw_3 == \"눈\" ? 1 : 0) + ((dow == 0 or 4 >= dow) and fw_4 == \"눈\" ? 1 : 0) + ((dow == 0 or 5 >= dow) and fw_5 == \"눈\" ? 1 : 0) + ((dow == 0 or 6 >= dow) and fw_6 == \"눈\" ? 1 : 0) + ((dow == 0 or 7 >= dow) and fw_7 == \"눈\" ? 1 : 0)",
+      "format": "{v}일"
+    },
+    {
+      "id": "sky_week",
+      "label": "이번 주 날씨",
+      "expr": "hot_days + cold_days + warm_days + rain_days + snow_days == 0 ? \"무난한 한 주\" : (hot_days > 0 ? \"폭염 \" + hot_days + \"일 \" : (warm_days > 0 ? \"더운 날 \" + warm_days + \"일 \" : \"\")) + (cold_days > 0 ? \"한파 \" + cold_days + \"일 \" : \"\") + (rain_days > 0 ? \"비 \" + rain_days + \"일 \" : \"\") + (snow_days > 0 ? \"눈 \" + snow_days + \"일\" : \"\")"
+    },
+    {
+      "id": "sky_note",
+      "label": "날씨와 몸",
+      "expr": "(temp >= 33 ? \"높은 체온에 무더위가 겹쳐 다들 축 처진다. 그늘과 찬물을 찾는다\" : (temp >= 28 ? \"몸의 열이 잘 안 빠져 땀이 많고 금방 나른해진다\" : (temp >= 18 ? \"지내기 무난한 날이다\" : (temp >= 5 ? \"몸의 열이 알맞게 식어 움직임이 가볍다\" : (temp >= -9 ? \"사람이라면 껴입을 날씨지만 높은 체온 덕에 맨몸으로도 버틴다\" : \"높은 체온으로도 버겁다. 보일러와 난로 곁에 모인다\")))))"
     },
     {
       "id": "tank_temp",
@@ -1463,7 +1724,7 @@
     {
       "id": "todo_line",
       "label": "챙길 일",
-      "expr": "(weekday == \"일\" and order_left > 0 and order_weeks <= 1 ? \"납품 주문이 오늘까지\" : (weekday == \"일\" and not interest_paid and interest > 0 ? \"이자 미납\" : (fuel < fuel_need ? \"연료 부족\" : (feed < heads ? \"사료 부족\" : (water < heads ? \"식수 부족\" : (menu_bad > 0 ? \"식단 재료 부족\" : \"없음\"))))))"
+      "expr": "(weekday == \"일\" and order_left > 0 and order_weeks <= 1 ? \"납품 주문이 오늘까지\" : (weekday == \"일\" and not interest_paid and interest > 0 ? \"이자 미납\" : (fuel < fuel_need ? \"연료 부족\" : (feed < heads ? \"사료 부족\" : (water < water_need ? \"식수 부족\" : (menu_bad > 0 ? \"식단 재료 부족\" : \"없음\"))))))"
     },
     {
       "id": "town_nature_pay",
@@ -1521,9 +1782,14 @@
       "expr": "(trip == \"언덕 전망대\" and not been_overlook) or (trip == \"호수 공원\" and not been_lake) or (trip == \"숲속 산책로\" and not been_forest_trail) or (trip == \"강변\" and not been_riverside) or (trip == \"꽃밭\" and not been_flower_field) or (trip == \"해변\" and not been_beach) or (trip == \"캠핑장\" and not been_campsite) or (trip == \"온천\" and not been_hot_springs) or (trip == \"천문 관측소\" and not been_observatory) or (trip == \"놀이공원\" and not been_amusement_park)"
     },
     {
+      "id": "trip_base",
+      "label": "나들이 기분(날씨 빼고)",
+      "expr": "(trip == \"언덕 전망대\" ? 1 : (trip == \"호수 공원\" ? 2 : (trip == \"숲속 산책로\" ? 3 : (trip == \"강변\" ? 4 : (trip == \"꽃밭\" ? 5 : (trip == \"해변\" ? 6 : (trip == \"캠핑장\" ? 3 : (trip == \"온천\" ? 5 : (trip == \"천문 관측소\" ? 7 : (trip == \"놀이공원\" ? (town_leisure >= 5 ? 10 : 8) : 0))))))))))"
+    },
+    {
       "id": "trip_mood",
       "label": "나들이 기분",
-      "expr": "trip == \"비움\" ? 0 : (trip == \"언덕 전망대\" ? 1 : (trip == \"호수 공원\" ? 2 : (trip == \"숲속 산책로\" ? 3 : (trip == \"강변\" ? 4 : (trip == \"꽃밭\" ? 5 : (trip == \"해변\" ? 6 : (trip == \"캠핑장\" ? 3 : (trip == \"온천\" ? 5 : (trip == \"천문 관측소\" ? 7 : (trip == \"놀이공원\" ? (town_leisure >= 5 ? 10 : 8) : 0)))))))))) + (trip_new ? 4 : 0)"
+      "expr": "trip == \"비움\" ? 0 : (weather == \"비\" and not (trip == \"온천\") ? floor(trip_base * 0.5) : trip_base) + (weather == \"맑음\" ? 2 : 0) + (temp >= 28 and (trip == \"호수 공원\" or trip == \"강변\" or trip == \"해변\") ? 3 : 0) + ((weather == \"눈\" or temp < 5) and (trip == \"온천\") ? 3 : 0) + (trip_new ? 4 : 0)"
     },
     {
       "id": "trip_left",
@@ -1558,12 +1824,12 @@
     {
       "id": "lack_water",
       "label": "모자란 식수",
-      "expr": "max(0, heads * 8 - water)"
+      "expr": "max(0, water_week - water)"
     },
     {
       "id": "lack_fuel",
       "label": "모자란 연료",
-      "expr": "max(0, fuel_need * 8 - fuel)"
+      "expr": "max(0, fuel_week - fuel)"
     },
     {
       "id": "supply_cost",
@@ -1655,8 +1921,8 @@
         "금"
       ],
       "confirm": "이번 주 남은 날을 건너뜁니다 — 다음 입력에 일요일 아침까지 날마다 배정대로 정산해요. 대화가 없는 날은 기분이 안 올라요.",
-      "stopWhen": "fuel < fuel_need or feed < heads or water < heads or (a_in and a_cond < 25) or (a_in and a_sat < 20)",
-      "stopLabel": "{(fuel < fuel_need ? \"연료가 모자란다\" : (feed < heads ? \"사료가 모자란다\" : (water < heads ? \"식수가 모자란다\" : ((a_in and a_cond < 25) ? (a_in and a_cond < 25 ? \"아즈키가 지쳤다\" : \"\") : (a_in and a_sat < 20 ? \"아즈키가 굶주렸다\" : \"\")))))}",
+      "stopWhen": "fuel < fuel_need or feed < heads or water < water_need or (a_in and a_cond < 25) or (a_in and a_sat < 20)",
+      "stopLabel": "{(fuel < fuel_need ? \"연료가 모자란다\" : (feed < heads ? \"사료가 모자란다\" : (water < water_need ? \"식수가 모자란다\" : ((a_in and a_cond < 25) ? (a_in and a_cond < 25 ? \"아즈키가 지쳤다\" : \"\") : (a_in and a_sat < 20 ? \"아즈키가 굶주렸다\" : \"\")))))}",
       "report": [
         "credits",
         "milk",
@@ -1832,16 +2098,16 @@
       "label": "💧 남는 식수 출하",
       "mode": "oneshot",
       "instant": true,
-      "when": "weekday == \"일\" and water > heads * 8",
+      "when": "weekday == \"일\" and water > water_week",
       "inject": "[통신판매] 한 주 치만 남기고 식수를 출하했다 — 값은 장부에 들어왔다.",
       "effects": [
         {
           "set": "credits",
-          "expr": "credits + (water - heads * 8) * 3"
+          "expr": "credits + (water - water_week) * 3"
         },
         {
           "set": "water",
-          "expr": "heads * 8"
+          "expr": "water_week"
         }
       ]
     },
@@ -1850,16 +2116,16 @@
       "label": "🪵 남는 연료 출하",
       "mode": "oneshot",
       "instant": true,
-      "when": "weekday == \"일\" and fuel > fuel_need * 8",
+      "when": "weekday == \"일\" and fuel > fuel_week",
       "inject": "[통신판매] 한 주 치만 남기고 연료를 출하했다 — 값은 장부에 들어왔다.",
       "effects": [
         {
           "set": "credits",
-          "expr": "credits + (fuel - fuel_need * 8) * 5"
+          "expr": "credits + (fuel - fuel_week) * 5"
         },
         {
           "set": "fuel",
-          "expr": "fuel_need * 8"
+          "expr": "fuel_week"
         }
       ]
     },
@@ -2082,7 +2348,7 @@
         },
         {
           "set": "feed",
-          "expr": "feed + (a_did == \"농장\" ? 4 : 0)"
+          "expr": "feed + (a_did == \"농장\" ? 4 + (weather == \"맑음\" ? 1 : 0) : 0)"
         },
         {
           "set": "bean",
@@ -2138,7 +2404,7 @@
         },
         {
           "set": "a_cond",
-          "expr": "a_in ? clamp(a_cond + (a_did == \"우유\" ? -10 : (a_did == \"꿀\" ? -10 : (a_did == \"술\" ? -12 : (a_did == \"식수\" ? -6 : (a_did == \"연료\" ? -6 : (a_did == \"농장\" ? 5 : (a_did == \"휴식\" ? 20 : (a_did == \"쓰러짐\" ? 15 : (a_did == \"정산날\" ? 10 : 0))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (power < 40 ? -10 : 0) + (a_sat < 30 ? -10 : 0) + (water < heads ? -10 : 0), 0, 100) : a_cond"
+          "expr": "a_in ? clamp(a_cond + (a_did == \"우유\" ? -10 : (a_did == \"꿀\" ? -10 : (a_did == \"술\" ? -12 : (a_did == \"식수\" ? -6 : (a_did == \"연료\" ? -6 : (a_did == \"농장\" ? 5 : (a_did == \"휴식\" ? 20 : (a_did == \"쓰러짐\" ? 15 : (a_did == \"정산날\" ? 10 : 0))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (a_did == \"농장\" ? sky_farm : ((a_did == \"우유\" or a_did == \"꿀\" or a_did == \"술\" or a_did == \"식수\" or a_did == \"연료\" or a_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (a_sat < 30 ? -10 : 0) + (water < water_need ? -10 : 0), 0, 100) : a_cond"
         },
         {
           "set": "a_mood",
@@ -2202,15 +2468,159 @@
         },
         {
           "set": "water",
-          "expr": "max(water - heads, 0)"
+          "expr": "max(water - water_need, 0)"
+        },
+        {
+          "set": "weather",
+          "expr": "(dow == 0 ? fw_1 : (dow == 1 ? fw_2 : (dow == 2 ? fw_3 : (dow == 3 ? fw_4 : (dow == 4 ? fw_5 : (dow == 5 ? fw_6 : fw_7))))))"
+        },
+        {
+          "set": "temp",
+          "expr": "(dow == 0 ? ft_1 : (dow == 1 ? ft_2 : (dow == 2 ? ft_3 : (dow == 3 ? ft_4 : (dow == 4 ? ft_5 : (dow == 5 ? ft_6 : ft_7))))))"
+        },
+        {
+          "set": "wx_week",
+          "expr": "rand(-5, 5)"
+        },
+        {
+          "set": "wx_roll",
+          "expr": "rand(-3, 3)"
+        },
+        {
+          "set": "ft_1",
+          "expr": "weekday == \"토\" ? (month == 1 ? -6 : (month == 2 ? -3 : (month == 3 ? 7 : (month == 4 ? 15 : (month == 5 ? 21 : (month == 6 ? 27 : (month == 7 ? 31 : (month == 8 ? 31 : (month == 9 ? 25 : (month == 10 ? 16 : (month == 11 ? 7 : -2))))))))))) + wx_week + wx_roll : ft_1"
         },
         {
           "set": "wx_roll",
           "expr": "rand(1, 100)"
         },
         {
-          "set": "weather",
-          "expr": "season == \"겨울\" ? (wx_roll <= 35 ? \"맑음\" : (wx_roll <= 60 ? \"흐림\" : (wx_roll <= 85 ? \"눈\" : \"비\"))) : (season == \"여름\" ? (wx_roll <= 60 ? \"맑음\" : (wx_roll <= 75 ? \"흐림\" : \"비\")) : (wx_roll <= 55 ? \"맑음\" : (wx_roll <= 80 ? \"흐림\" : \"비\")))"
+          "set": "fw_1",
+          "expr": "weekday == \"토\" ? (wx_roll <= 25 ? (ft_1 <= 1 ? \"눈\" : \"비\") : (wx_roll <= 50 ? \"흐림\" : \"맑음\")) : fw_1"
+        },
+        {
+          "set": "ft_1",
+          "expr": "weekday == \"토\" and fw_1 == \"비\" ? ft_1 + -3 : ft_1"
+        },
+        {
+          "set": "wx_roll",
+          "expr": "rand(-3, 3)"
+        },
+        {
+          "set": "ft_2",
+          "expr": "weekday == \"토\" ? (month == 1 ? -6 : (month == 2 ? -3 : (month == 3 ? 7 : (month == 4 ? 15 : (month == 5 ? 21 : (month == 6 ? 27 : (month == 7 ? 31 : (month == 8 ? 31 : (month == 9 ? 25 : (month == 10 ? 16 : (month == 11 ? 7 : -2))))))))))) + wx_week + wx_roll : ft_2"
+        },
+        {
+          "set": "wx_roll",
+          "expr": "rand(1, 100)"
+        },
+        {
+          "set": "fw_2",
+          "expr": "weekday == \"토\" ? (wx_roll <= 25 ? (ft_2 <= 1 ? \"눈\" : \"비\") : (wx_roll <= 50 ? \"흐림\" : \"맑음\")) : fw_2"
+        },
+        {
+          "set": "ft_2",
+          "expr": "weekday == \"토\" and fw_2 == \"비\" ? ft_2 + -3 : ft_2"
+        },
+        {
+          "set": "wx_roll",
+          "expr": "rand(-3, 3)"
+        },
+        {
+          "set": "ft_3",
+          "expr": "weekday == \"토\" ? (month == 1 ? -6 : (month == 2 ? -3 : (month == 3 ? 7 : (month == 4 ? 15 : (month == 5 ? 21 : (month == 6 ? 27 : (month == 7 ? 31 : (month == 8 ? 31 : (month == 9 ? 25 : (month == 10 ? 16 : (month == 11 ? 7 : -2))))))))))) + wx_week + wx_roll : ft_3"
+        },
+        {
+          "set": "wx_roll",
+          "expr": "rand(1, 100)"
+        },
+        {
+          "set": "fw_3",
+          "expr": "weekday == \"토\" ? (wx_roll <= 25 ? (ft_3 <= 1 ? \"눈\" : \"비\") : (wx_roll <= 50 ? \"흐림\" : \"맑음\")) : fw_3"
+        },
+        {
+          "set": "ft_3",
+          "expr": "weekday == \"토\" and fw_3 == \"비\" ? ft_3 + -3 : ft_3"
+        },
+        {
+          "set": "wx_roll",
+          "expr": "rand(-3, 3)"
+        },
+        {
+          "set": "ft_4",
+          "expr": "weekday == \"토\" ? (month == 1 ? -6 : (month == 2 ? -3 : (month == 3 ? 7 : (month == 4 ? 15 : (month == 5 ? 21 : (month == 6 ? 27 : (month == 7 ? 31 : (month == 8 ? 31 : (month == 9 ? 25 : (month == 10 ? 16 : (month == 11 ? 7 : -2))))))))))) + wx_week + wx_roll : ft_4"
+        },
+        {
+          "set": "wx_roll",
+          "expr": "rand(1, 100)"
+        },
+        {
+          "set": "fw_4",
+          "expr": "weekday == \"토\" ? (wx_roll <= 25 ? (ft_4 <= 1 ? \"눈\" : \"비\") : (wx_roll <= 50 ? \"흐림\" : \"맑음\")) : fw_4"
+        },
+        {
+          "set": "ft_4",
+          "expr": "weekday == \"토\" and fw_4 == \"비\" ? ft_4 + -3 : ft_4"
+        },
+        {
+          "set": "wx_roll",
+          "expr": "rand(-3, 3)"
+        },
+        {
+          "set": "ft_5",
+          "expr": "weekday == \"토\" ? (month == 1 ? -6 : (month == 2 ? -3 : (month == 3 ? 7 : (month == 4 ? 15 : (month == 5 ? 21 : (month == 6 ? 27 : (month == 7 ? 31 : (month == 8 ? 31 : (month == 9 ? 25 : (month == 10 ? 16 : (month == 11 ? 7 : -2))))))))))) + wx_week + wx_roll : ft_5"
+        },
+        {
+          "set": "wx_roll",
+          "expr": "rand(1, 100)"
+        },
+        {
+          "set": "fw_5",
+          "expr": "weekday == \"토\" ? (wx_roll <= 25 ? (ft_5 <= 1 ? \"눈\" : \"비\") : (wx_roll <= 50 ? \"흐림\" : \"맑음\")) : fw_5"
+        },
+        {
+          "set": "ft_5",
+          "expr": "weekday == \"토\" and fw_5 == \"비\" ? ft_5 + -3 : ft_5"
+        },
+        {
+          "set": "wx_roll",
+          "expr": "rand(-3, 3)"
+        },
+        {
+          "set": "ft_6",
+          "expr": "weekday == \"토\" ? (month == 1 ? -6 : (month == 2 ? -3 : (month == 3 ? 7 : (month == 4 ? 15 : (month == 5 ? 21 : (month == 6 ? 27 : (month == 7 ? 31 : (month == 8 ? 31 : (month == 9 ? 25 : (month == 10 ? 16 : (month == 11 ? 7 : -2))))))))))) + wx_week + wx_roll : ft_6"
+        },
+        {
+          "set": "wx_roll",
+          "expr": "rand(1, 100)"
+        },
+        {
+          "set": "fw_6",
+          "expr": "weekday == \"토\" ? (wx_roll <= 25 ? (ft_6 <= 1 ? \"눈\" : \"비\") : (wx_roll <= 50 ? \"흐림\" : \"맑음\")) : fw_6"
+        },
+        {
+          "set": "ft_6",
+          "expr": "weekday == \"토\" and fw_6 == \"비\" ? ft_6 + -3 : ft_6"
+        },
+        {
+          "set": "wx_roll",
+          "expr": "rand(-3, 3)"
+        },
+        {
+          "set": "ft_7",
+          "expr": "weekday == \"토\" ? (month == 1 ? -6 : (month == 2 ? -3 : (month == 3 ? 7 : (month == 4 ? 15 : (month == 5 ? 21 : (month == 6 ? 27 : (month == 7 ? 31 : (month == 8 ? 31 : (month == 9 ? 25 : (month == 10 ? 16 : (month == 11 ? 7 : -2))))))))))) + wx_week + wx_roll : ft_7"
+        },
+        {
+          "set": "wx_roll",
+          "expr": "rand(1, 100)"
+        },
+        {
+          "set": "fw_7",
+          "expr": "weekday == \"토\" ? (wx_roll <= 25 ? (ft_7 <= 1 ? \"눈\" : \"비\") : (wx_roll <= 50 ? \"흐림\" : \"맑음\")) : fw_7"
+        },
+        {
+          "set": "ft_7",
+          "expr": "weekday == \"토\" and fw_7 == \"비\" ? ft_7 + -3 : ft_7"
         },
         {
           "set": "skip_min",
@@ -2291,11 +2701,11 @@
     "unique": false,
     "points": "credits",
     "nav": "apps",
-    "css": ".sct{--sct-case:linear-gradient(160deg,#fff,#e6edf9 30%,#c9d6ec 75%,#a9bbdb);--sct-rim:#7f97c4;--sct-case-ink:#23427f;--sct-screen:linear-gradient(180deg,#10234f,#0b1939);--sct-bar:#0a1531;--sct-card:#152a5c;--sct-line:#2c4988;--sct-ink:#f3f6ff;--sct-dim:#a3b6dd;--sct-accent:#9cc2ff;--sct-btn:linear-gradient(#fff,#d6e3fa);--sct-btn-ink:#0b2257;--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#fff,#d3e0f6);--sct-ok:#8fdcd2;--sct-warn:#ffdf9e;--sct-bad:#ff9aa8;--sct-bad-card:#33204a}\n.sct::before{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #f5f8ff,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;top:-6px;margin-left:-6px}\n.sct::after{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #f5f8ff,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;bottom:-6px;margin-left:-6px}\n.sct button.sct-x{background:linear-gradient(#5c93ff,#2458cc);color:#fff}",
+    "css": ".sct{--sct-case:linear-gradient(160deg,#fff,#e6edf9 30%,#c9d6ec 75%,#a9bbdb);--sct-rim:#7f97c4;--sct-case-ink:#23427f;--sct-screen:linear-gradient(180deg,#10234f,#0b1939);--sct-bar:#0a1531;--sct-card:#152a5c;--sct-line:#2c4988;--sct-ink:#f3f6ff;--sct-dim:#a3b6dd;--sct-accent:#9cc2ff;--sct-btn:linear-gradient(#fff,#d6e3fa);--sct-btn-ink:#0b2257;--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#fff,#d3e0f6);--sct-ok:#8fdcd2;--sct-warn:#ffdf9e;--sct-bad:#ff9aa8;--sct-bad-card:#33204a}\n.sct::before{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #f5f8ff,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;top:-6px;margin-left:-6px}\n.sct::after{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #f5f8ff,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;bottom:-6px;margin-left:-6px}\n.sct button.sct-x{background:linear-gradient(#5c93ff,#2458cc);color:#fff}\n.sct .sct-tpl .wx-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;padding:0 0 12px;border:0}\n.sct .sct-tpl .wx-day{display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 2px;border:0;border-bottom:3px solid #2c4988;border-radius:10px;background:#152a5c;text-align:center}\n.sct .wx-day i{font-style:normal;font-size:26px;line-height:1.2}\n.sct .wx-day strong{font-size:18px;font-variant-numeric:tabular-nums}\n.sct .wx-day b,.sct .wx-day small{color:#a3b6dd;font-weight:600}\n.sct .sct-tpl .wx-day.wx-hot{background:#4a2140;border-bottom-color:#ff7a6b}\n.sct .sct-tpl .wx-day.wx-warm{border-bottom-color:#ffb25e}\n.sct .sct-tpl .wx-day.wx-cool{border-bottom-color:#8fc4ff}\n.sct .sct-tpl .wx-day.wx-cold{background:#17427a;border-bottom-color:#d8efff}\n.sct .wx-day.wx-past{opacity:.4}\n@media (max-width:640px){.sct .sct-tpl .wx-week{gap:3px}.sct .wx-day i{font-size:20px}.sct .wx-day strong{font-size:14px}.sct .wx-day small{font-size:11px}}",
     "home": {
       "bar": [
         "{month}월 {dom}일 {weekday}",
-        "{tod}",
+        "{tod} {sky_icon} {temp}°",
         "{week}주차",
         "🏅 {rank_name}"
       ],
@@ -2328,7 +2738,7 @@
           "tone": "bad"
         },
         {
-          "when": "fuel < fuel_need or feed < heads or water < heads",
+          "when": "fuel < fuel_need or feed < heads or water < water_need",
           "text": "{fuel < fuel_need ? \"연료\" : (feed < heads ? \"사료\" : \"식수\")}가 하루치도 안 남았다",
           "tab": "shop",
           "tone": "bad"
@@ -2358,6 +2768,18 @@
           "tone": "ok"
         },
         {
+          "when": "weekday == \"일\" and hot_days >= 2",
+          "text": "다음 주 폭염 {hot_days}일 — 쉬는 날을 늘릴지 보기",
+          "tab": "crew",
+          "tone": "warn"
+        },
+        {
+          "when": "weekday == \"일\" and cold_days >= 2",
+          "text": "다음 주 한파 {cold_days}일 — 연료와 쉬는 날 보기",
+          "tab": "crew",
+          "tone": "warn"
+        },
+        {
           "when": "weekday == \"일\"",
           "text": "다음 주 배정 확인하기",
           "tab": "crew",
@@ -2382,8 +2804,16 @@
         "id": "crew",
         "label": "주간 배정",
         "icon": "📅",
-        "sub": "그날 밤부터 적용",
+        "sub": "{sky_week}",
         "panel": "schedule"
+      },
+      {
+        "id": "sky",
+        "label": "일기예보",
+        "icon": "🌤️",
+        "sub": "{weekday == \"일\" ? \"다음 주 \" : \"\"}{sky_week}",
+        "note": "일요일 아침에 다음 한 주가 나온다. 예보는 늘 맞는다 — 쉬는 날과 나들이를 여기에 맞춘다.",
+        "template": "<div class=\"wx-week\"><div class=\"wx-day wx-{(ft_1 >= 33 ? \"hot\" : (ft_1 >= 28 ? \"warm\" : (ft_1 >= 18 ? \"mild\" : (ft_1 >= 5 ? \"mild\" : (ft_1 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 1 >= dow) ? \"next\" : \"past\"}\"><b>월</b><i>{(fw_1 == \"맑음\" ? \"☀️\" : (fw_1 == \"흐림\" ? \"☁️\" : (fw_1 == \"비\" ? \"🌧️\" : \"❄️\")))}</i><strong>{ft_1}°</strong><small>{(dow == 0 or 1 >= dow) ? (ft_1 >= 33 ? \"폭염\" : (ft_1 >= 28 ? \"더움\" : (ft_1 >= 18 ? \"포근함\" : (ft_1 >= 5 ? \"선선함\" : (ft_1 >= -9 ? \"추움\" : \"한파\"))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_2 >= 33 ? \"hot\" : (ft_2 >= 28 ? \"warm\" : (ft_2 >= 18 ? \"mild\" : (ft_2 >= 5 ? \"mild\" : (ft_2 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 2 >= dow) ? \"next\" : \"past\"}\"><b>화</b><i>{(fw_2 == \"맑음\" ? \"☀️\" : (fw_2 == \"흐림\" ? \"☁️\" : (fw_2 == \"비\" ? \"🌧️\" : \"❄️\")))}</i><strong>{ft_2}°</strong><small>{(dow == 0 or 2 >= dow) ? (ft_2 >= 33 ? \"폭염\" : (ft_2 >= 28 ? \"더움\" : (ft_2 >= 18 ? \"포근함\" : (ft_2 >= 5 ? \"선선함\" : (ft_2 >= -9 ? \"추움\" : \"한파\"))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_3 >= 33 ? \"hot\" : (ft_3 >= 28 ? \"warm\" : (ft_3 >= 18 ? \"mild\" : (ft_3 >= 5 ? \"mild\" : (ft_3 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 3 >= dow) ? \"next\" : \"past\"}\"><b>수</b><i>{(fw_3 == \"맑음\" ? \"☀️\" : (fw_3 == \"흐림\" ? \"☁️\" : (fw_3 == \"비\" ? \"🌧️\" : \"❄️\")))}</i><strong>{ft_3}°</strong><small>{(dow == 0 or 3 >= dow) ? (ft_3 >= 33 ? \"폭염\" : (ft_3 >= 28 ? \"더움\" : (ft_3 >= 18 ? \"포근함\" : (ft_3 >= 5 ? \"선선함\" : (ft_3 >= -9 ? \"추움\" : \"한파\"))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_4 >= 33 ? \"hot\" : (ft_4 >= 28 ? \"warm\" : (ft_4 >= 18 ? \"mild\" : (ft_4 >= 5 ? \"mild\" : (ft_4 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 4 >= dow) ? \"next\" : \"past\"}\"><b>목</b><i>{(fw_4 == \"맑음\" ? \"☀️\" : (fw_4 == \"흐림\" ? \"☁️\" : (fw_4 == \"비\" ? \"🌧️\" : \"❄️\")))}</i><strong>{ft_4}°</strong><small>{(dow == 0 or 4 >= dow) ? (ft_4 >= 33 ? \"폭염\" : (ft_4 >= 28 ? \"더움\" : (ft_4 >= 18 ? \"포근함\" : (ft_4 >= 5 ? \"선선함\" : (ft_4 >= -9 ? \"추움\" : \"한파\"))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_5 >= 33 ? \"hot\" : (ft_5 >= 28 ? \"warm\" : (ft_5 >= 18 ? \"mild\" : (ft_5 >= 5 ? \"mild\" : (ft_5 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 5 >= dow) ? \"next\" : \"past\"}\"><b>금</b><i>{(fw_5 == \"맑음\" ? \"☀️\" : (fw_5 == \"흐림\" ? \"☁️\" : (fw_5 == \"비\" ? \"🌧️\" : \"❄️\")))}</i><strong>{ft_5}°</strong><small>{(dow == 0 or 5 >= dow) ? (ft_5 >= 33 ? \"폭염\" : (ft_5 >= 28 ? \"더움\" : (ft_5 >= 18 ? \"포근함\" : (ft_5 >= 5 ? \"선선함\" : (ft_5 >= -9 ? \"추움\" : \"한파\"))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_6 >= 33 ? \"hot\" : (ft_6 >= 28 ? \"warm\" : (ft_6 >= 18 ? \"mild\" : (ft_6 >= 5 ? \"mild\" : (ft_6 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 6 >= dow) ? \"next\" : \"past\"}\"><b>토</b><i>{(fw_6 == \"맑음\" ? \"☀️\" : (fw_6 == \"흐림\" ? \"☁️\" : (fw_6 == \"비\" ? \"🌧️\" : \"❄️\")))}</i><strong>{ft_6}°</strong><small>{(dow == 0 or 6 >= dow) ? (ft_6 >= 33 ? \"폭염\" : (ft_6 >= 28 ? \"더움\" : (ft_6 >= 18 ? \"포근함\" : (ft_6 >= 5 ? \"선선함\" : (ft_6 >= -9 ? \"추움\" : \"한파\"))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_7 >= 33 ? \"hot\" : (ft_7 >= 28 ? \"warm\" : (ft_7 >= 18 ? \"mild\" : (ft_7 >= 5 ? \"mild\" : (ft_7 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 7 >= dow) ? \"next\" : \"past\"}\"><b>일</b><i>{(fw_7 == \"맑음\" ? \"☀️\" : (fw_7 == \"흐림\" ? \"☁️\" : (fw_7 == \"비\" ? \"🌧️\" : \"❄️\")))}</i><strong>{ft_7}°</strong><small>{(dow == 0 or 7 >= dow) ? (ft_7 >= 33 ? \"폭염\" : (ft_7 >= 28 ? \"더움\" : (ft_7 >= 18 ? \"포근함\" : (ft_7 >= 5 ? \"선선함\" : (ft_7 >= -9 ? \"추움\" : \"한파\"))))) : \"지남\"}</small></div></div><div><b>오늘</b> — {sky_icon} {weather} {temp}°C, {temp_band}</div><div><b>몸</b> — {sky_note}</div><div><b>폭염</b> 33°부터 — 컨디션 −4 · 농장은 −6 더 · 식수 한 사람 1L 더</div><div><b>더움</b> 28°부터 — 일하면 컨디션 −2, 쉬면 −1</div><div><b>선선함</b> 5°부터 — 컨디션 +1</div><div><b>추움</b> -9°부터 — 연료 1kg 더</div><div><b>한파</b> -10°부터 아래 — 컨디션 −3 · 농장은 −3 더 · 연료 2kg 더</div><div>{upg_quarters > 0 ? \"숙소 \" + upg_quarters + \"단계 덕에 더위와 추위로 깎이는 컨디션이 \" + upg_quarters + \"씩 준다\" : \"숙소를 올리면 더위와 추위를 덜 탄다\"}</div><div>맑은 날 — 농장 담당 사료 +1포대, 나들이 기분 +2 / 비 오는 날 — 식수가 안 든다, 야외 나들이는 절반</div>"
       },
       {
         "id": "cook",
@@ -2543,15 +2973,15 @@
           },
           "sell_water": {
             "title": "남는 식수",
-            "note": "한 주 치를 남기고 {max(water - heads * 8, 0)}L",
-            "button": "{max(water - heads * 8, 0) * 3}cr에 팔기",
-            "showWhen": "water > heads * 8"
+            "note": "한 주 치를 남기고 {max(water - water_week, 0)}L",
+            "button": "{max(water - water_week, 0) * 3}cr에 팔기",
+            "showWhen": "water > water_week"
           },
           "sell_fuel": {
             "title": "남는 연료",
-            "note": "한 주 치를 남기고 {max(fuel - fuel_need * 8, 0)}kg",
-            "button": "{max(fuel - fuel_need * 8, 0) * 5}cr에 팔기",
-            "showWhen": "fuel > fuel_need * 8"
+            "note": "한 주 치를 남기고 {max(fuel - fuel_week, 0)}kg",
+            "button": "{max(fuel - fuel_week, 0) * 5}cr에 팔기",
+            "showWhen": "fuel > fuel_week"
           },
           "pay_interest": {
             "title": "이번 주 이자",
@@ -2594,7 +3024,7 @@
         "label": "창고·장부",
         "icon": "📦",
         "sub": "우유 {milk} · 꿀 {honey} · 술 {liquor}",
-        "template": "<div><b>📦 창고</b> — {date} ({weekday})</div><div>우유 {milk} / {milk_cap}병 — 팔면 {milk_worth}cr</div><div>꿀 {honey} / {honey_cap}병 — 팔면 {honey_worth}cr</div><div>술 {liquor} / {liquor_cap}병 — 팔면 {liquor_worth}cr</div><div>재료 콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat}</div><div>사료 {feed}포대 · 식수 {water}L — 하루 {heads}씩{ranch_feed > 0 ? \" (새가 일요일마다 사료 \" + ranch_feed + \"포대)\" : \"\"}</div><div>연료 {fuel}kg — 하루 {fuel_need}kg (탱크 {tank_temp}°C · 전력 {power}%)</div><div>용량을 넘긴 품목은 버려진다</div><div><b>📒 장부</b> — {week}주차</div><div>소지금 {credits}cr · 빚 {debt}cr</div><div>이번 주 이자 {interest}cr — {paid_label} · 연체 {late}회{relief_owed > 0 ? \" · 구제 대출 \" + relief_owed + \"cr\" : \"\"}</div><div>{a_in and a_did != \"—\" ? \"아즈키 — 지난 하루 \" + a_say : \"\"}</div>"
+        "template": "<div><b>📦 창고</b> — {date} ({weekday})</div><div>우유 {milk} / {milk_cap}병 — 팔면 {milk_worth}cr</div><div>꿀 {honey} / {honey_cap}병 — 팔면 {honey_worth}cr</div><div>술 {liquor} / {liquor_cap}병 — 팔면 {liquor_worth}cr</div><div>재료 콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat}</div><div>사료 {feed}포대 — 하루 {heads} · 식수 {water}L — 오늘 {water_need}{ranch_feed > 0 ? \" (새가 일요일마다 사료 \" + ranch_feed + \"포대)\" : \"\"}</div><div>연료 {fuel}kg — 오늘 {fuel_need}kg (탱크 {tank_temp}°C · 전력 {power}%)</div><div>용량을 넘긴 품목은 버려진다</div><div><b>📒 장부</b> — {week}주차</div><div>소지금 {credits}cr · 빚 {debt}cr</div><div>이번 주 이자 {interest}cr — {paid_label} · 연체 {late}회{relief_owed > 0 ? \" · 구제 대출 \" + relief_owed + \"cr\" : \"\"}</div><div>{a_in and a_did != \"—\" ? \"아즈키 — 지난 하루 \" + a_say : \"\"}</div>"
       },
       {
         "id": "works",
@@ -2676,7 +3106,7 @@
             "inject": "[시설] 보일러를 손봐 연료가 덜 든다.",
             "max": 2,
             "cost": "(upg_boiler == 1 ? 800 : 400)",
-            "requires": "weekday == \"일\" and relief_owed == 0 and fuel_need > 1",
+            "requires": "weekday == \"일\" and relief_owed == 0 and fuel_base > 1",
             "requiresLabel": "일요일에만 — 하루 연료가 이미 1kg이면 더 줄일 수 없다 · 구제 대출이 있으면 갚은 뒤에"
           }
         ]
@@ -2740,13 +3170,13 @@
         "label": "나들이",
         "icon": "🚶",
         "view": "board",
-        "sub": "{trip_label}",
-        "note": "쉬는 날, 그날 쉬는 사람이 다 같이 다녀온다. 안 바꾸면 다음 주에도 그대로. 처음 가는 곳은 기분 +4 더. 비우면 숙소에서 쉰다.",
+        "sub": "{trip_label} · 🌤️ {sky_week}",
+        "note": "쉬는 날, 그날 쉬는 사람이 다 같이 다녀온다. 안 바꾸면 다음 주에도 그대로. 처음 가는 곳은 기분 +4 더. 비우면 숙소에서 쉰다. 맑은 날은 +2, 비 오는 날 야외는 절반.",
         "slots": [
           {
             "var": "trip",
             "label": "쉬는 날 갈 곳",
-            "say": "{trip == \"비움\" ? \"숙소에서 쉼\" : \"기분 +\" + trip_mood}"
+            "say": "{trip == \"비움\" ? \"숙소에서 쉼\" : \"기분 +\" + (trip_base + (trip_new ? 4 : 0))}"
           }
         ],
         "choices": {
@@ -2754,7 +3184,7 @@
             "note": "기분 +{1}{been_overlook ? \"\" : \" · 처음이면 +4 더\"}"
           },
           "호수 공원": {
-            "note": "기분 +{2}{been_lake ? \"\" : \" · 처음이면 +4 더\"}",
+            "note": "기분 +{2}{been_lake ? \"\" : \" · 처음이면 +4 더\"} · 더운 날 +3",
             "when": "town_nature >= 1",
             "lock": "자연 Lv1부터"
           },
@@ -2764,7 +3194,7 @@
             "lock": "자연 Lv2부터"
           },
           "강변": {
-            "note": "기분 +{4}{been_riverside ? \"\" : \" · 처음이면 +4 더\"}",
+            "note": "기분 +{4}{been_riverside ? \"\" : \" · 처음이면 +4 더\"} · 더운 날 +3",
             "when": "town_nature >= 3",
             "lock": "자연 Lv3부터"
           },
@@ -2774,7 +3204,7 @@
             "lock": "자연 Lv4부터"
           },
           "해변": {
-            "note": "기분 +{6}{been_beach ? \"\" : \" · 처음이면 +4 더\"}",
+            "note": "기분 +{6}{been_beach ? \"\" : \" · 처음이면 +4 더\"} · 더운 날 +3",
             "when": "town_nature >= 5",
             "lock": "자연 Lv5부터"
           },
@@ -2784,7 +3214,7 @@
             "lock": "휴양 Lv1부터"
           },
           "온천": {
-            "note": "기분 +{5}{been_hot_springs ? \"\" : \" · 처음이면 +4 더\"}",
+            "note": "기분 +{5}{been_hot_springs ? \"\" : \" · 처음이면 +4 더\"} · 추운 날 +3, 비가 와도 그대로",
             "when": "town_leisure >= 2",
             "lock": "휴양 Lv2부터"
           },
@@ -3217,24 +3647,20 @@
         {
           "id": "storm",
           "weight": 2,
-          "when": "season != \"겨울\"",
+          "when": "weather == \"비\"",
           "omen": "서쪽 하늘이 낮게 깔리고 바람이 눅눅하다.",
           "notify": "밤새 폭우가 쏟아져 창고 지붕이 샜다 — 사료 몇 포대가 젖어 못 쓰게 됐다.",
           "effects": [
             {
               "set": "feed",
               "expr": "max(feed - 2, 0)"
-            },
-            {
-              "set": "weather",
-              "expr": "\"비\""
             }
           ]
         },
         {
           "id": "sunshine",
           "weight": 2,
-          "when": "season == \"봄\" or season == \"여름\"",
+          "when": "weather == \"맑음\" and (season == \"봄\" or season == \"여름\")",
           "notify": "볕 좋은 날이 이어져 밭에서 거둔 것이 넉넉했다 — 사료가 늘었다.",
           "effects": [
             {
@@ -3452,6 +3878,12 @@
             "var": "weather"
           },
           {
+            "var": "temp"
+          },
+          {
+            "var": "temp_band"
+          },
+          {
             "var": "todo_line"
           }
         ]
@@ -3655,7 +4087,7 @@
     ]
   },
   "promptState": {
-    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} · 오늘 식탁 {dish_today}\n아즈키: 오늘 {a_now} · 컨디션 {a_cond} · 기분 {a_mood} · 포만 {a_sat} · 친밀도 {a_int} · 지난 하루 {a_say}\n창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대 · 재료 콩 {bean} 사탕무 {beet} 채소 {veg} 고기 {meat}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name}\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: 이달 {market} (한 병 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{news != \"\" ? \"소식: \" + news : \"\"}",
+    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n몸과 날씨: {sky_note}\n아즈키: 오늘 {a_now} · 컨디션 {a_cond} · 기분 {a_mood} · 포만 {a_sat} · 친밀도 {a_int} · 지난 하루 {a_say}\n창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대 · 재료 콩 {bean} 사탕무 {beet} 채소 {veg} 고기 {meat}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name}\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: 이달 {market} (한 병 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{news != \"\" ? \"소식: \" + news : \"\"}",
     "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[마을] 밀브룩에서 갈 수 있는 곳은 현황에 적힌 곳뿐이다 — 거기 없는 시설은 아직 생기지 않았다. 쉬는 날 나들이는 현황대로 다녀온 것으로 친다.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
   },
   "updater": {

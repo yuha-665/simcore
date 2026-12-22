@@ -15,6 +15,14 @@ const AZKI = `[아즈키 — 1세대 바이오로이드 AZ-01] (초안 — 성�
 - 상태: 컨디션·기분·포만·친밀도는 현황을 따른다. 컨디션이 낮으면 지쳐 보이고 불량이 나기 쉽다. 기분이 좋으면 좋은 등급이 잘 나온다.
 - 관계: 친밀도가 낮을 땐 업무적이고, 높아질수록 마음을 연다.`;
 
+const BODY = `[바이오로이드의 몸]
+- 배양조에서 성인체로 깨어난다. 몸 안에서 늘 무언가를 만들어 내느라 열이 나서, 체온이 사람보다 몇 도 높다.
+- 옷을 걸치면 열이 갇혀 금세 지친다. 그래서 바이오로이드는 알몸으로 지낸다 — 본인도 매니저도 당연하게 여긴다.
+- 밀브룩에 나가도 그대로다. 변방 행성 벨드라에서 바이오로이드의 맨몸은 늘 보는 풍경이라, 마을 사람들도 놀라거나 눈여겨보지 않고 여느 이웃처럼 대한다.
+- 더위에 약하다. 한여름엔 그늘과 찬물, 바람이 드는 자리를 찾고 폭염엔 눈에 띄게 처진다. 땡볕 아래 농장 일은 특히 버겁다.
+- 추위는 웬만큼 버틴다. 선선한 날이 가장 지내기 좋고, 사람이 껴입는 날씨에도 맨몸으로 다닌다. 다만 한파는 버거워 보일러와 난로 곁에 모인다.
+- 오늘의 날씨와 기온, 몸 상태는 현황을 따른다.`;
+
 const FACILITY = `[섹터 7 바이오 정제소 — 시설]
 - 배양조 구역: 바이오로이드를 키워 낸 낡은 배양조(탱크)들. 탱크는 전력과 난방이 있어야 순환한다. 새 식구를 들일지는 매니저가 정한다 — 한 번에 한 명, 두 주가 걸린다.
 - 정제 설비 · 생산실: 바이오로이드가 낸 것을 거르고 병에 담는 곳.
@@ -53,6 +61,7 @@ module.exports = [
   { comment: '🌍 세계', key: '', alwaysActive: true, insertorder: 10, content: WORLD },
   { comment: '🧬 아즈키', person: 'azki', key: '', alwaysActive: true, insertorder: 11, content: AZKI },
   { comment: '🧬 카나타', person: 'kanata', key: '카나타, Kanata', alwaysActive: false, insertorder: 12, content: '' },   // 시트를 여기에
+  { comment: '🌡️ 바이오로이드의 몸', key: '', alwaysActive: true, insertorder: 11, content: BODY },
   { comment: '🏭 정제소', key: '', alwaysActive: true, insertorder: 12, content: FACILITY },
   { comment: '🏘 밀브룩', key: '밀브룩, Millbrook, 브램', alwaysActive: false, insertorder: 100, content: MILLBROOK },
   ...Object.keys(TOWN.ZONES).map(zoneLore),

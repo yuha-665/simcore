@@ -109,8 +109,9 @@ function screen(schema, st, id = null, slot = null) {
 const nights = (schema, st, n) => { let s = st; for (let i = 0; i < n; i++) s = turn(schema, s, { arm: ['sleep'] }).state; return s; };
 const when = (schema, st) => look(schema, st, 'weekday') + look(schema, st, 'clock');
 const withVars = (st, vars) => { const s = JSON.parse(J(st)); Object.assign(s.vars, vars); return s; };
-/** 첫 주 일요일 07:00 상태에 값을 얹는다 */
-const sunday = (schema, vars = {}) => withVars(nights(quiet(schema), fresh(quiet(schema)), 6), vars);
+/** 첫 주 일요일 07:00 상태에 값을 얹는다 — 다음 주 예보는 순한 첫 주 것으로 고정한다(굴림이 살림값을 흔들지 않게) */
+const MILD = Object.fromEntries(T.sky.first.flatMap(([w, t], i) => [[`fw_${i + 1}`, w], [`ft_${i + 1}`, t]]));
+const sunday = (schema, vars = {}) => withVars(nights(quiet(schema), fresh(quiet(schema)), 6), { ...MILD, ...vars });
 const { play } = require('./balance-sim');
 const WHO = PEOPLE[0];   // 모의실험에 아즈키의 특기 · 약점 · 좋아하는 요리를 넣는다
 
@@ -192,7 +193,7 @@ console.log('━━ 하루 판정 ━━');
     const z = turn(Q, sunday(S, { a_cond: 60 }), { arm: ['sleep'] }).state.vars.a_cond - 60;
     return [J([...g.slice(0, 4), r, z]) === J([-10, -12, -6, 5, 20, 10]), J([...g.slice(0, 4), r, z])];
   });
-  check('농장 — 사료 +4포대, 창고엔 안 들어간다', () => { const v = day({ a_job: '농장', feed: 10 }).vars; return [v.feed === 13 && v.milk === 0 && v.a_res === '—', J([v.feed, v.a_res])]; });
+  check('농장 — 사료 +4포대(맑은 날 +5), 창고엔 안 들어간다', () => { const v = day({ a_job: '농장', feed: 10, weather: '흐림' }).vars; return [v.feed === 13 && day({ a_job: '농장', feed: 10, weather: '맑음' }).vars.feed === 14 && v.milk === 0 && v.a_res === '—', J([v.feed, v.a_res])]; });
   check('굶고 춥고 목마르면 컨디션이 더 깎인다 (사료 0 · 전력 35 · 식수 0)', () => {
     const v = day({ a_rest: '0일', a_job: '농장', a_cond: 80, a_sat: 40, feed: 0, fuel: 0, power: 35, water: 0 }).vars;
     // 농장이 사료 4포대를 거둬 끼니는 때운다 — 추위와 목마름만
@@ -415,7 +416,7 @@ console.log('━━ 사건 · 난이도 ━━');
     const table = S.rules.randomEvents.table, wrong = [];
     for (const ev of table) {
       const one = JSON.parse(J(S)); one.rules.randomEvents.table = [ev];
-      const st = turn(one, fresh(one, { liquor: 5, liquor_val: 120, a_int: 40, re_gauge: 99, order_good: '우유', order_left: 45, order_weeks: 2 }), { arm: ['sleep'] }).state;
+      const st = turn(one, fresh(one, { liquor: 5, liquor_val: 120, a_int: 40, re_gauge: 99, order_good: '우유', order_left: 45, order_weeks: 2, fw_2: ev.id === 'storm' ? '비' : '맑음' }), { arm: ['sleep'] }).state;   // 폭우는 비가 예보된 날에만
       if (!notified(st, ev.notify.slice(0, 8))) wrong.push(`${ev.id}:통지 없음`);
       for (const v of one.vars) { const x = st.vars[v.id]; if (v.type === 'int' && (!Number.isFinite(x) || x < v.min || x > v.max)) wrong.push(`${ev.id}:${v.id}=${x}`); }
     }
@@ -473,7 +474,7 @@ console.log('━━ 🍳 요리 · 🌱 밭 · 🐔 목장 · 🔧 시설 ━━
     return [g.every((l, lv) => l.slice(0, 5).every((x) => x === '[0,0,0,0]') && l[5] === J([T.field.grow[lv] * 2, 0, T.field.grow[lv], 0]) && l[6] === l[5]) && max[5] === '[30,0,0,0]', g.map((l) => l[5]).join(' ') + ' ' + max[5]];
   });
   check('농장 담당 — 구획마다 하나씩, 목장이 있으면 고기도 하나, 사료 4포대', () => {
-    const v = (vars) => night({ bean: 0, beet: 0, veg: 0, a_job: '농장', feed: 10, ...vars }), a = v({}), b = v({ upg_ranch: 1, plot_1: '채소', plot_2: '채소', plot_3: '채소' });
+    const v = (vars) => night({ bean: 0, beet: 0, veg: 0, a_job: '농장', feed: 10, weather: '흐림', ...vars }), a = v({}), b = v({ upg_ranch: 1, plot_1: '채소', plot_2: '채소', plot_3: '채소' });
     return [J([food(a), a.feed, food(b)]) === J([[2, 1, 0, 0], 13, [0, 0, 3, 1]]), J([food(a), a.feed, food(b)])];
   });
   check('목장 — 매주 고기 3·6·9, 일요일 밤 새 먹이, 살림 채우기도 먹이를 더 산다', () => {
@@ -651,6 +652,66 @@ console.log('━━ 📋 시세 · 납품 주문 ━━');
   });
 }
 
+console.log('━━ 🌤️ 날씨 ━━');
+{
+  const Q = quiet(), K = T.sky, { EPOCH_KEY } = SC.require('time'), D7 = [1, 2, 3, 4, 5, 6, 7], full = { feed: 60, water: 90, fuel: 90, power: 100, a_cond: 60, a_mood: 50 };
+  const sky = (v) => D7.map((k) => [v[`fw_${k}`], v[`ft_${k}`]]), night = (vars) => turn(Q, fresh(Q, { ...menu(), ...full, trip: EMPTY, a_rest: '0일', ...vars }), { arm: ['sleep'] }).state.vars;
+  check('첫 주는 정해 둔 날씨 · 예보는 늘 맞는다 — 40주 동안 일요일에 본 그대로 월~일이 온다', () => {
+    let s = fresh(Q), plan = sky(s.vars), wrong = [], all = [];
+    if (J(plan) !== J(K.first) || J([s.vars.weather, s.vars.temp]) !== J(K.first[0])) wrong.push('첫 주');
+    for (let d = 1; d < 280; d++) {
+      s = turn(Q, withVars(s, full), { arm: ['sleep'] }).state; const i = d % 7, next = plan;
+      if (i === 6) plan = sky(s.vars);
+      if (J([s.vars.weather, s.vars.temp]) !== J(next[i])) wrong.push(`${d}일 ${s.vars.weather}${s.vars.temp}≠${next[i]}`);
+      all.push([look(Q, s, 'month'), s.vars.weather, s.vars.temp]);
+    }
+    const snow = all.filter((x) => x[1] === '눈'), rain = all.filter((x) => x[1] === '비');
+    return [!wrong.length && snow.length > 0 && snow.every((x) => x[2] <= K.snowAt) && rain.length > 25 && rain.length + snow.length < 105, wrong[0] || `비 ${rain.length}일 · 눈 ${snow.length}일 · 최고 ${Math.max(...all.map((x) => x[2]))}° · 최저 ${Math.min(...all.map((x) => x[2]))}°`];
+  });
+  check('⏩로 넘겨도 예보대로 — 같은 주를 🌙 여섯 번과 똑같이 정산한다', () => {
+    const v = { ...menu(), ...full, a_cond: 100, trip: EMPTY, weather: '맑음', temp: 34, ...Object.fromEntries(D7.flatMap((k) => [[`fw_${k}`, '맑음'], [`ft_${k}`, 34]])) }, a = nights(Q, fresh(Q, v), 6).vars, b = turn(Q, fresh(Q, v), { ff: true }).state.vars;
+    const g = (x) => [x.a_cond, x.water, x.fuel, x.temp]; return [J(g(a)) === J(g(b)) && a.water === 90 - 12, J([g(a), g(b)])];
+  });
+  check('기온과 컨디션 — 여섯 구간 × 일 · 쉼 · 농장이 표대로, 숙소 3단계면 더위와 추위를 덜 탄다', () => {
+    const wrong = [], mid = { 폭염: 33, 더움: 28, 포근함: 18, 선선함: 5, 추움: -9, 한파: -10 }, bear = (n, q) => (n < 0 ? Math.min(0, n + q * K.shield) : n);
+    for (const b of K.bands) for (const q of [0, 3]) {
+      const t = { temp: mid[b.name], upg_quarters: q, weather: '흐림' }, g = [night(t).a_cond, night({ ...t, a_job: '농장' }).a_cond, night({ ...t, a_down: 2 }).a_cond].map((x) => x - 60 - T.bed[q]);
+      const want = [-T.goods.우유.tired + bear(b.work, q), T.farm.body + bear(b.work + b.farm, q), T.body.faintRest + bear(b.rest, q)];
+      if (J(g) !== J(want)) wrong.push(`${b.name} 숙소${q} ${J(g)}≠${J(want)}`);
+    }
+    return [!wrong.length, wrong[0] || K.bands.map((b) => `${b.name} ${b.work}`).join(' · ')];
+  });
+  check('살림 — 폭염엔 식수 둘, 비 오면 0, 추우면 연료 +1 · 한파 +2. 한 주 치는 예보까지 세고 그만큼 사면 안 모자란다', () => {
+    const use = (v) => { const a = night(v); return [90 - a.water, 90 - a.fuel]; }, g = [use({ temp: 34 }), use({ weather: '비' }), use({ temp: 0 }), use({ temp: -12 }), use({ temp: 20 })];
+    const cold = Object.fromEntries(D7.flatMap((k) => [[`fw_${k}`, k < 4 ? '눈' : '맑음'], [`ft_${k}`, k < 4 ? -12 : 34]])), s0 = sunday(S, { ...cold, credits: 5000, feed: 0, water: 0, fuel: 0, temp: 20 }), s = turn(Q, s0, { arm: ['buy_supply'] }).state, end = nights(Q, s, 7).vars, w = [s.vars.water, s.vars.fuel];
+    return [J(g) === J([[2, 3], [0, 3], [1, 4], [1, 5], [1, 3]]) && J(w) === J([1 + 3 + 8, 3 + 15 + 12]) && nights(Q, s, 8).vars.a_sat >= 0 && end.water === 2 && end.fuel === 3, J([g, w, end.water, end.fuel])];
+  });
+  check('목마름 — 비 오는 날은 식수 0이어도 괜찮고, 폭염엔 한 사람 몫만 있으면 모자란다', () => { const g = [night({ weather: '비', water: 0 }).a_cond, night({ temp: 34, water: 1 }).a_cond, night({ temp: 34, water: 2 }).a_cond]; return [J(g) === J([50, 36, 46]), J(g)]; });
+  check('나들이와 날씨 — 맑으면 +2, 비 오면 야외는 절반(온천은 그대로), 더우면 물가 +3, 춥거나 눈 오면 온천 +3', () => {
+    const m = (trip, weather, temp) => look(Q, fresh(Q, { trip, weather, temp, been_beach: true, been_hot_springs: true, been_riverside: true, been_overlook: true }), 'trip_mood');
+    const g = [m('해변', '흐림', 20), m('해변', '맑음', 20), m('해변', '비', 20), m('해변', '맑음', 30), m('온천', '비', 20), m('온천', '눈', 0), m('온천', '흐림', 3), m('강변', '비', 30), m('언덕 전망대', '비', 20), m(EMPTY, '맑음', 30)];
+    return [J(g) === J([6, 8, 3, 11, 5, 8, 8, 5, 0, 0]), J(g)];
+  });
+  check('예보 화면 — 이레가 다 나오고 지난 날은 흐리게, 폭염이 이틀 넘으면 할 일에 뜬다 · 현황에 기온과 몸', () => {
+    const hot = Object.fromEntries([1, 2, 3].map((k) => [`ft_${k}`, 35])), s = sunday(S, hot), w = nights(Q, fresh(Q), 2), raw = (st) => SC.require('render').renderPanelTemplate(S, st, S.party.tabs.find((t) => t.id === 'sky').template);
+    const a = screen(S, s, 'sky'), b = raw(w), p = String(engine.sendPhase(Q, withVars(w, { temp: 35 }), { rng: seededRng('t', 1, 's') }).promptBlock);
+    const g = [a.includes('폭염 3일'), a.includes('35°'), (raw(s).match(/wx-hot/g) || []).length === 3, (b.match(/wx-past/g) || []).length === 2, (b.match(/wx-day/g) || []).length === 7, screen(S, s).includes('다음 주 폭염 3일'), screen(S, s, 'trip').includes('폭염 3일'), !screen(S, fresh(S)).includes('폭염'), p.includes('35°C(폭염)'), p.includes('무더위가 겹쳐'), !/undefined|NaN|\{/.test(a + b)];
+    return [g.every(Boolean), J(g) + a.slice(0, 160)];
+  });
+  check('한여름 여덟 주 — 모의실험과 8% 안 (우유 · 늘 이틀 휴식 · 대화 없음)', () => {
+    let sum = 0; const runs = 24;
+    for (let r = 0; r < runs; r++) {
+      const roll = (s, d) => engine.outputPhase(Q, engine.sendPhase(Q, engine.toggleAction(Q, withVars(s, { feed: 50, water: 50, fuel: 50, power: 100 }), 'sleep').state, { rng: seededRng('tycoon', r * 1000 + d, 'sun') }).state, {}, {}, { rng: seededRng('tycoon', d, 'o') }).state;
+      let s = fresh(Q, { plot_3: '콩', trip: '언덕 전망대' }); s.vars[EPOCH_KEY] += 91 * 1440;   // 7월 2일 월요일
+      for (let d = 0; d < 7; d++) s = roll(s, 900 + d);                                       // 첫 주(정해 둔 날씨)는 버린다
+      s = withVars(s, { a_cond: 70, a_mood: 60, a_down: 0, milk: 0, milk_val: 0, been_overlook: false, bean: 4, beet: 2 });
+      for (let d = 0; d < 56; d++) { if (look(Q, s, 'weekday') === '일') { sum += s.vars.milk_val; s = withVars(s, { milk: 0, milk_val: 0 }); } s = roll(s, d); }
+    }
+    let sim = 0; for (let i = 0; i < 400; i++) sim += play(i * 7919 + 13, { weeks: 8, rest: 2, care: false, buy: 'none', pick: '우유', plain: true, who: [WHO], plots: ['콩', '콩', '콩'], sky: 'summer' }).sold;
+    const a = sum / runs, b = sim / 400; return [Math.abs(a / b - 1) < 0.08, `봇 ${Math.round(a)} · 모의실험 ${Math.round(b)}`];
+  });
+}
+
 console.log('━━ 🏘️ 밀브룩 ━━');
 {
   const Q = quiet(), D = quiet(TWO), party = SC.require('party'), { mapView } = SC.require('map'), vn = SC.require('vn');
@@ -676,7 +737,7 @@ console.log('━━ 🏘️ 밀브룩 ━━');
     const start = fresh(Q, { ...menu(), ...allUp, a_cond: 100 }), a = nights(Q, start, 6).vars, b = turn(Q, start, { ff: true }), line = String(b.send.promptBlock).split('\n').find((l) => l.startsWith('[토]')) || String(b.send.promptBlock);
     return [J([inc(s), inc(fri), inc(sun)]) === J([565, 0, 0]) && a.credits === 1165 && b.state.vars.credits === 1165 && a.a_mood === b.state.vars.a_mood, J([inc(s), inc(fri), inc(sun), a.credits, b.state.vars.credits, a.a_mood, b.state.vars.a_mood])];
   });
-  const restDay = (sch, vars) => withVars(nights(quiet(sch), fresh(quiet(sch), menu()), 2), { ...menu(), a_mood: 50, a_care: 0, ...vars });   // 수요일 — 이틀 쉬는 사람은 쉰다
+  const restDay = (sch, vars) => withVars(nights(quiet(sch), fresh(quiet(sch), menu()), 2), { ...menu(), a_cond: 100, a_mood: 50, a_care: 0, ...vars });   // 수요일 — 이틀 쉬는 사람은 쉰다
   check('나들이 — 쉬는 사람만 기분이 장소 값만큼 더 오르고, 처음 간 날만 +4 더 · 비우면 0 · 일하면 0', () => {
     const base = tick(Q, restDay(S, { trip: EMPTY })).vars.a_mood, wrong = [], got = (vars) => tick(Q, restDay(S, { ...allUp, ...vars })).vars;
     for (const p of TRIPS) {

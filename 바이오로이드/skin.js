@@ -14,6 +14,12 @@ const TABLET = [
   `.sct::before{${GEM};left:50%;top:-6px;margin-left:-6px}`,
   `.sct::after{${GEM};left:50%;bottom:-6px;margin-left:-6px}`,
   `.sct button.sct-x{background:${C.blue};color:#fff}`,
+  // 🌤️ 일기예보 — 이레를 한 줄에, 더운 날은 붉게 추운 날은 푸르게
+  '.sct .sct-tpl .wx-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;padding:0 0 12px;border:0}',
+  `.sct .sct-tpl .wx-day{display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 2px;border:0;border-bottom:3px solid ${C.line};border-radius:10px;background:${C.card};text-align:center}`,
+  '.sct .wx-day i{font-style:normal;font-size:26px;line-height:1.2}', '.sct .wx-day strong{font-size:18px;font-variant-numeric:tabular-nums}', `.sct .wx-day b,.sct .wx-day small{color:${C.dim};font-weight:600}`,
+  '.sct .sct-tpl .wx-day.wx-hot{background:#4a2140;border-bottom-color:#ff7a6b}', '.sct .sct-tpl .wx-day.wx-warm{border-bottom-color:#ffb25e}', '.sct .sct-tpl .wx-day.wx-cool{border-bottom-color:#8fc4ff}', '.sct .sct-tpl .wx-day.wx-cold{background:#17427a;border-bottom-color:#d8efff}', '.sct .wx-day.wx-past{opacity:.4}',
+  '@media (max-width:640px){.sct .sct-tpl .wx-week{gap:3px}.sct .wx-day i{font-size:20px}.sct .wx-day strong{font-size:14px}.sct .wx-day small{font-size:11px}}',
 ].join('\n');
 
 // 상태창 — 작은 태블릿. 제목 줄이 기기 이름표, 탭과 본문이 화면

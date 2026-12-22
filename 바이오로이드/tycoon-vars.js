@@ -60,8 +60,9 @@ S.assets = {
       source: '아즈키 NSFW (심코어) — 바이오로이드/에셋-이름.json',
       sep: '.', format: '<img="{name}">',
       // §7 쓰임새 — 생산 품목마다 맞는 그림. 200자 안(검증)
-      usage: '생산·관계 장면이면 표정 대신 그 행위 1장. 생산: 우유 hand_milking·nipples_*, 꿀 female_ejaculation·masturbation, '
-        + '식수 pee, 연료 bowel_movements, 술 alcohol. 단계(normal·hard·cum)는 장면 강도대로.',
+      // 이름은 목록 값 그대로 — 단계 없이 적으면(nipples_*) 모델이 없는 이름을 써서 그림이 안 뜬다
+      usage: '생산·관계 장면이면 표정 대신 그 행위 1장, 이름은 목록 그대로. 우유 hand_milking·nipples_tweaked.normal, '
+        + '꿀 female_ejaculation·masturbation.cum, 식수 pee, 연료 bowel_movements, 술 alcohol. 끝말 normal·hard·cum은 강도.',
       slots: [
         { id: 'who', label: '인물', values: ['azki'] },
         { id: 'outfit', label: '의상', values: ['nude'], fallback: 'nude' },
@@ -129,6 +130,9 @@ S.vars = [
 const dmExpr = (match) => `diet == "${match}" ? 1.5 : (diet == "기본" ? 1 : 0.8)`;
 S.derived = [
   { id: 'week', label: '주차', expr: 'floor(elapsed / 7) + 1', format: '{v}주차' },
+  // 때 — 사람과 메인에겐 이것만 보인다. 분 단위 시계는 속에서 돌고 보조만 [지금]에서 본다.
+  // 새벽은 없다 — 하루는 밤에서 멈추고 하루 마감이 이튿날 아침으로 넘긴다. 17·20시 경계는 VN 배경(S.vn.bg.times)과 같다
+  { id: 'tod', label: '때', expr: 'hour < 5 ? "밤" : (hour < 11 ? "아침" : (hour < 14 ? "낮" : (hour < 17 ? "오후" : (hour < 20 ? "저녁" : "밤"))))' },
   { id: 'job_label', label: '오늘 일', expr: 'today_job == "" ? "🧾 정산날" : today_job' },
   { id: 'is_prod', label: '생산일', expr: Object.keys(GOODS).map((j) => `today_job == "${j}"`).join(' or ') },
   { id: 'interest', label: '이번 주 이자', expr: 'round(debt * (difficulty == "평화" ? 0.004 : (difficulty == "위험" ? 0.009 : 0.0065)))', format: '{v}cr' },
@@ -154,6 +158,10 @@ S.schedule = {
     confirm: '이번 주 남은 날을 건너뜁니다 — 다음 입력에 일요일 아침까지 날마다 계획대로 정산해요.',
     // 그날 밤 모자랄 것(연료·사료·식수 — 추위·배고픔·목마름)과 바닥난 아즈키. 식수는 마시기 전에 1L 없으면 목마르다
     stopWhen: 'fuel < fuel_need or feed < 2 or water < 1 or condition < 25 or satiety < 20',
+    // 급한 것 하나만 — 차례는 stopWhen과 같다
+    stopLabel: '{fuel < fuel_need ? "연료가 모자란다" : (feed < 2 ? "사료가 모자란다" : (water < 1 ? "식수가 바닥났다" : (condition < 25 ? "아즈키가 지쳤다" : "아즈키가 굶주렸다")))}',
+    // 날 줄에 보일 것 — 품질 누계·날씨 굴림 같은 장부용 변수는 뺀다
+    report: ['milk', 'honey', 'liquor', 'water', 'fuel', 'feed', 'field', 'condition', 'satiety', 'power'],
   },
 };
 
@@ -191,7 +199,7 @@ const SLEEP = {
     { set: 'weather', expr: WEATHER_EXPR },
     { set: 'skip_min', expr: '((1859 - hour * 60 - minute) % 1440) + 1' },
     // 8. 일요일 밤 주간 마감 — 이자를 안 냈으면 연체 +1 · 빚에 얹는다(연체를 먼저 — 빚이 바뀌면 이자도 바뀐다)
-    { set: 'late', expr: `(${SUN} and not interest_paid) ? late + 1 : late` },
+    { set: 'late', expr: `(${SUN} and not interest_paid and interest > 0) ? late + 1 : late` },
     { set: 'debt', expr: `(${SUN} and not interest_paid) ? debt + interest : debt` },
     { set: 'interest_paid', expr: `${SUN} ? false : interest_paid` },
     { set: 'qsum', expr: `${SUN} ? 0 : qsum` },
@@ -238,7 +246,7 @@ const SHOP_ACTIONS = [
     ],
   },
   {
-    id: 'pay_interest', label: '💰 이자 납입', mode: 'oneshot', when: `${SUN} and not interest_paid and credits >= interest`,
+    id: 'pay_interest', label: '💰 이자 납입', mode: 'oneshot', when: `${SUN} and not interest_paid and interest > 0 and credits >= interest`,
     inject: '[통신판매] 이번 주 이자를 냈다 — 영수증이 장부에 붙었다.',
     effects: [{ set: 'credits', expr: 'credits - interest' }, { set: 'interest_paid', expr: 'true' }],
   },
@@ -256,7 +264,7 @@ const SHOP_ACTIONS = [
 ];
 S.actions = [...SHOP_ACTIONS, SLEEP];
 
-S.derived.push({ id: 'paid_label', label: '이자 납입', expr: 'interest_paid ? "납입 ✓" : "미납 — 일요일 통신판매에서"' });
+S.derived.push({ id: 'paid_label', label: '이자 납입', expr: 'interest_paid ? "납입 ✓" : (interest > 0 ? "미납 — 일요일 통신판매에서" : "빚 없음")' });
 
 // 자리표시자는 식 값 그대로 들어간다(변수 format 안 탐) — 단위를 여기 쓴다
 const STORE_TPL = [
@@ -346,7 +354,7 @@ const EVENTS = [
   },
   {
     id: 'coop_news', weight: 3,
-    notify: '섹터 7 협동조합 소식지가 우편함에 꽂혀 있었다 — 이번 주 시세와 마을 소식이 실렸다.',
+    notify: '섹터 7 협동조합 소식지가 우편함에 꽂혀 있었다 — 밀브룩과 이웃 농가의 소식이 실렸다.',
     effects: [],
   },
   {
@@ -388,7 +396,7 @@ S.statusUI = {
   groups: [
     {
       label: '오늘',
-      items: [{ var: 'date' }, { var: 'weekday', label: '요일' }, { var: 'clock', label: '시각' }, { var: 'week' }, { var: 'job_label' },
+      items: [{ var: 'date' }, { var: 'weekday', label: '요일' }, { var: 'tod' }, { var: 'week' }, { var: 'job_label' },
         { var: 'diet' }, { var: 'location' }, { var: 'weather' }],
     },
     {
@@ -411,7 +419,7 @@ S.statusUI = {
 };
 S.promptState = {
   template: [
-    '[현황] {date}({weekday}) {clock} · {week}주차 · 장소 {location} · 날씨 {weather}',
+    '[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather}',
     '오늘 일: {job_label} · 식단: {diet}',
     '아즈키: 컨디션 {condition} · 포만 {satiety} · 친밀도 {intimacy}',
     '창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대',
@@ -421,7 +429,7 @@ S.promptState = {
   systemGuide: [
     '[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.',
     '[숫자] 생산량·재고·돈은 시스템이 정한다 — 현황의 숫자를 그대로 쓰고 지어내지 마라.',
-    '[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다.',
+    '[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다.',
   ].join('\n'),
 };
 // 보조는 기록자 — 서사가 정하는 것만(장소·친밀도·하루 안의 시간). 하루 넘김은 day_passed(🌙 대리 정산)가 자동으로 붙는다
@@ -433,7 +441,7 @@ S.updater = {
   ],
 };
 const DESC = {
-  skip_min: '이번 응답에서 흐른 시간(분) — 대화 몇 분, 일 한두 시간. 잠들어 이튿날이 되는 건 여기 적지 말고 day_passed로.',
+  skip_min: '이번 응답에서 흐른 시간(분) — 대화 몇 분, 일 한두 시간. 자정을 넘겨도 깨어 있으면 아직 그날 밤이다. 잠들어 이튿날이 되거나 밤을 새워 날이 밝으면 여기 적지 말고 day_passed로.',
   location: '장면이 다른 곳으로 옮겨 가면 바꾼다 — 목록의 이름 그대로. 옮기지 않았으면 적지 마라.',
   intimacy: '매니저와 아즈키의 친밀도 — 다정한 대화·돌봄·관계 장면이면 +1~3, 무시·거친 대우면 −1~5. 변화가 없으면 적지 마라.',
 };
@@ -758,6 +766,66 @@ console.log('━━ 상태창 · 현황 · 지시문 · 보조 ━━');
   });
 }
 
+console.log('━━ 마지막 검토에서 미룬 것 (v1.29.1) ━━');
+{
+  check('일요일 23:30에 보조가 60분을 적어도 일요일 — 🌙를 눌러야 주간 마감(연체 1)', () => {
+    const Q = quiet();
+    let s = week1Sunday(Q);
+    for (const m of [720, 270]) s = turn(Q, s, { changes: { skip_min: m } }).state;   // 07:00 → 23:30
+    const over = turn(Q, s, { changes: { skip_min: 60 } }).state;
+    const slept = turn(Q, over, { arm: ['sleep'] }).state;
+    const got = { over: look(Q, over, 'weekday') + look(Q, over, 'clock'), slept: look(Q, slept, 'weekday') + look(Q, slept, 'clock'), late: slept.vars.late };
+    return [J(got) === J({ over: '일23:59', slept: '월07:00', late: 1 }), J(got)];
+  });
+  check('때 이름 — 아침 · 낮 · 오후 · 저녁 · 밤, 경계 시각마다', () => {
+    const { EPOCH_KEY } = SC.require('time');
+    const tod = (h) => { const s = fresh(S); s.vars[EPOCH_KEY] += (h - 7) * 60; return look(S, s, 'tod'); };
+    const got = [7, 10, 11, 13, 14, 16, 17, 19, 20, 23].map(tod).join(' ');
+    return [got === '아침 아침 낮 낮 오후 오후 저녁 저녁 밤 밤', got];
+  });
+  check('상태창과 현황엔 때만 — 숫자 시각은 안 보이고, 보조만 [지금]에서 본다', () => {
+    const s = fresh(S), html = String(SC.require('render').renderStatusHtml(S, s)).replace(/<style[\s\S]*?<\/style>/g, '');
+    const p = String(engine.sendPhase(S, s, { rng: seededRng('tycoon', 'tod', 's') }).promptBlock);
+    const aux = String(engine.buildAuxPrompt(S, s, '아즈키가 웃었다.', '안녕', ''));
+    const got = { 창: html.includes('아침'), 창숫자: /\d\d:\d\d/.test(html), 현황: p.includes('(월) 아침'), 현황숫자: /\d\d:\d\d/.test(p), 보조: aux.includes('07:00') };
+    return [J(got) === J({ 창: true, 창숫자: false, 현황: true, 현황숫자: false, 보조: true }), J(got)];
+  });
+  check('자정을 넘긴 장면은 밤에 멈추고, 날이 새면(day_passed) 정산하고 이튿날 아침', () => {
+    const Q = quiet();
+    let s = fresh(Q);
+    for (const m of [720, 270, 120, 120]) s = turn(Q, s, { changes: { skip_min: m } }).state;
+    const n = turn(Q, s, { dayPassed: true }).state;
+    const aux = String(engine.buildAuxPrompt(Q, s, '둘은 밤을 새웠다.', '', ''));
+    const got = { 밤: look(Q, s, 'weekday') + look(Q, s, 'tod') + s.vars.milk, 새벽: look(Q, n, 'weekday') + look(Q, n, 'tod') + n.vars.milk, 안내: aux.includes('밤을 새워 날이 밝') };
+    return [J(got) === J({ 밤: '월밤0', 새벽: '화아침11', 안내: true }), J(got)];
+  });
+  check('빚을 다 갚았으면 이자 버튼이 안 걸리고, 일요일을 넘겨도 연체 0', () => {
+    const Q = quiet();
+    const s = week1Sunday(Q); Object.assign(s.vars, { debt: 0, credits: 600 });
+    const btn = engine.toggleAction(Q, s, 'pay_interest');
+    const n = turn(Q, s, { arm: ['sleep'] }).state;
+    return [!btn.armed && n.vars.late === 0 && look(Q, s, 'paid_label') === '빚 없음', J({ armed: !!btn.armed, late: n.vars.late, label: look(Q, s, 'paid_label') })];
+  });
+  check('⏩ 날 줄에 하루 살림이 다 보이고 장부용 변수는 안 보인다', () => {
+    const p = String(turn(quiet(), fresh(quiet()), { ff: true }).send.promptBlock);
+    const mon = p.split('\n').find((l) => l.startsWith('[월]')) || '';
+    const need = ['우유 +11', '식수 -1', '연료 -2', '사료 -2', '컨디션 -6'], miss = need.filter((w) => !mon.includes(w));
+    return [miss.length === 0 && !/누계|생산일 수|굴림/.test(p), mon];
+  });
+  check('⏩ 멈춘 까닭이 사람 말로 (연료 · 사료 · 식수 · 지침 · 배고픔)', () => {
+    const why = (vars) => engine.armFastForward(S, fresh(S, vars), true).blocked || '';
+    const got = [why({ fuel: 0 }), why({ feed: 0 }), why({ water: 0 }), why({ condition: 10 }), why({ satiety: 5 }), why({ fuel: 0, feed: 0 })];
+    return [['연료', '사료', '식수', '지쳤', '굶주', '연료'].every((w, i) => got[i].includes(w)) && got.every((g) => !/[a-z]{3}/.test(g)), got.join(' / ')];
+  });
+  check('장면 팩 쓰임새에 적힌 이름이 다 실제 값', () => {
+    const u = S.assets.packs.find((p) => p.id === 'azki_scene').usage;
+    const names = (u.match(/[a-z][a-z_]*(?:\.[a-z]+)?/g) || []).filter((w) => !['normal', 'hard', 'cum'].includes(w));
+    const miss = names.filter((n) => !SCENE_VALUES.includes(n));
+    return [names.length >= 7 && miss.length === 0 && u.length <= 200, miss.join(', ') || `${names.length}개 · ${u.length}자`];
+  });
+  check('사건 통지가 없는 시스템(시세 변동)을 말하지 않는다', () => [!J(S.rules).includes('시세'), '']);
+}
+
 console.log('━━ 🎬 VN 무대 ━━');
 {
   const vn = SC.require('vn');
@@ -768,10 +836,8 @@ console.log('━━ 🎬 VN 무대 ━━');
   const bgOf = (st) => vn.pickBg(vn.bgCandidates(vn.vnConfig(S).bg.pattern, scene(st).words), bgSet);
   const at = (location, clock, weather) => {
     const [h, m] = clock.split(':').map(Number);
-    let st = fresh(S, { location });
-    // 보조가 한 번에 흘릴 수 있는 분은 720까지 — 나눠서 간다
-    for (let left = (h * 60 + m - 420 + 1440) % 1440; left > 0; left -= 720) st = turn(S, st, { changes: { skip_min: Math.min(left, 720) } }).state;
-    st.vars.weather = weather;
+    const st = fresh(S, { location, weather });
+    st.vars[SC.require('time').EPOCH_KEY] += (h * 60 + m - 420 + 1440) % 1440;   // 시계를 바로 놓는다 — 보조의 분으로는 자정을 못 넘긴다
     if (look(S, st, 'clock') !== clock) throw new Error(`시각 ${look(S, st, 'clock')} ≠ ${clock}`);
     return bgOf(st);
   };

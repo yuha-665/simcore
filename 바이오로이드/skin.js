@@ -90,6 +90,10 @@ const VN = [
   '.sim-vn-frame.sim-vn-full.sim-vn-center .sim-vn-box{border-left:2px solid #dfe7f5;border-right:2px solid #dfe7f5}',
   `.sim-vn-frame.sim-vn-full .sim-status{border-radius:0;box-shadow:inset 0 0 0 1px #fff}`,
   '.sim-vn-frame.sim-vn-full .sim-status>*{flex:none}',
+  // 눌러서 읽기 — 전광판 바탕. 아래쪽에 낮게 깔리니 네 변을 다 두른다
+  `.sim-vn-frame.sim-vn-full.sim-vn-paged .sim-vn-box{background:radial-gradient(circle,rgba(130,165,255,.1) 0 1px,transparent 1.4px) 0 0/5px 5px,rgba(8,18,46,.92);box-shadow:inset 0 0 26px rgba(80,130,255,.16)}`,
+  `.sim-vn-frame.sim-vn-full.sim-vn-paged .sim-vn-back{background:${C.btn};color:#16357a;font-weight:600}`, `.sim-vn-frame.sim-vn-full.sim-vn-paged .sim-vn-more{color:${C.warn}}`,
+  `.sim-vn-frame.sim-vn-full .sim-vn-pb.sim-vn-armed{background:${C.blue};border-color:#6c9bff;color:#fff}`,
   `.sim-vn-frame.sim-vn-full .sim-vn-btns{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));background:${C.case};border:0;border-top:1px solid ${C.rim}}`,
   `.sim-vn-frame.sim-vn-full .sim-vn-pb{background:${C.btn};border:1px solid #8ea6d2;color:#16357a;font-weight:600}`,
 ].join('\n');

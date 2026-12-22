@@ -671,6 +671,31 @@
       "quiet": true
     },
     {
+      "id": "fest",
+      "label": "오늘 축제",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "ev_dow",
+      "label": "사건 난 요일",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 6,
+      "quiet": true
+    },
+    {
+      "id": "snow_seen",
+      "label": "첫눈",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 2,
+      "quiet": true
+    },
+    {
       "id": "location",
       "label": "장소",
       "type": "enum",
@@ -1034,6 +1059,7 @@
         "쓰러짐",
         "정산날",
         "휴식",
+        "축제",
         "우유",
         "꿀",
         "술",
@@ -1874,7 +1900,7 @@
     {
       "id": "a_now",
       "label": "아즈키 오늘 일",
-      "expr": "a_down > 0 ? \"쓰러져 쉼\" : (today_a == \"\" ? \"정산날\" : (today_a == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_a))"
+      "expr": "a_down > 0 ? \"쓰러져 쉼\" : (fest ? \"광장 축제\" : today_a == \"\" ? \"정산날\" : (today_a == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_a))"
     },
     {
       "id": "a_say",
@@ -2292,7 +2318,7 @@
         },
         {
           "set": "a_did",
-          "expr": "not a_in ? \"—\" : (a_down > 0 ? \"쓰러짐\" : (today_a == \"\" ? \"정산날\" : today_a))"
+          "expr": "not a_in ? \"—\" : (a_down > 0 ? \"쓰러짐\" : (fest ? \"축제\" : (today_a == \"\" ? \"정산날\" : today_a)))"
         },
         {
           "set": "a_r1",
@@ -2404,7 +2430,7 @@
         },
         {
           "set": "a_cond",
-          "expr": "a_in ? clamp(a_cond + (a_did == \"우유\" ? -10 : (a_did == \"꿀\" ? -10 : (a_did == \"술\" ? -12 : (a_did == \"식수\" ? -6 : (a_did == \"연료\" ? -6 : (a_did == \"농장\" ? 5 : (a_did == \"휴식\" ? 20 : (a_did == \"쓰러짐\" ? 15 : (a_did == \"정산날\" ? 10 : 0))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (a_did == \"농장\" ? sky_farm : ((a_did == \"우유\" or a_did == \"꿀\" or a_did == \"술\" or a_did == \"식수\" or a_did == \"연료\" or a_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (a_sat < 30 ? -10 : 0) + (water < water_need ? -10 : 0), 0, 100) : a_cond"
+          "expr": "a_in ? clamp(a_cond + (a_did == \"우유\" ? -10 : (a_did == \"꿀\" ? -10 : (a_did == \"술\" ? -12 : (a_did == \"식수\" ? -6 : (a_did == \"연료\" ? -6 : (a_did == \"농장\" ? 5 : (a_did == \"휴식\" ? 20 : (a_did == \"쓰러짐\" ? 15 : (a_did == \"정산날\" ? 10 : (a_did == \"축제\" ? 18 : 0)))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (a_did == \"농장\" ? sky_farm : ((a_did == \"우유\" or a_did == \"꿀\" or a_did == \"술\" or a_did == \"식수\" or a_did == \"연료\" or a_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (a_sat < 30 ? -10 : 0) + (water < water_need ? -10 : 0), 0, 100) : a_cond"
         },
         {
           "set": "a_mood",
@@ -2412,7 +2438,7 @@
         },
         {
           "set": "a_mood",
-          "expr": "a_in ? clamp(a_mood + (a_mood >= 80 ? -3 : (a_mood >= 65 ? -2 : (a_mood >= 40 ? 0 : 2))) + (a_did == \"우유\" ? -4 : (a_did == \"꿀\" ? -4 : (a_did == \"술\" ? -4 : (a_did == \"식수\" ? -4 : (a_did == \"연료\" ? -4 : (a_did == \"농장\" ? 1 : (a_did == \"휴식\" ? (6 + trip_mood) : 0))))))) + (a_res == \"불량\" ? -5 : 0) + (a_sat < 30 ? -5 : 0) + (a_down == 0 and a_cond <= 0 ? -15 : 0), 0, 100) : a_mood"
+          "expr": "a_in ? clamp(a_mood + (a_mood >= 80 ? -3 : (a_mood >= 65 ? -2 : (a_mood >= 40 ? 0 : 2))) + (a_did == \"우유\" ? -4 : (a_did == \"꿀\" ? -4 : (a_did == \"술\" ? -4 : (a_did == \"식수\" ? -4 : (a_did == \"연료\" ? -4 : (a_did == \"농장\" ? 1 : (a_did == \"휴식\" ? (6 + trip_mood) : (a_did == \"축제\" ? 12 : 0)))))))) + (a_res == \"불량\" ? -5 : 0) + (a_sat < 30 ? -5 : 0) + (a_down == 0 and a_cond <= 0 ? -15 : 0), 0, 100) : a_mood"
         },
         {
           "set": "a_down",
@@ -2421,6 +2447,14 @@
         {
           "set": "a_care",
           "expr": "0"
+        },
+        {
+          "set": "fest",
+          "expr": "false"
+        },
+        {
+          "set": "snow_seen",
+          "expr": "month >= 4 and month <= 10 ? 0 : (snow_seen == 1 ? 2 : snow_seen)"
         },
         {
           "set": "been_overlook",
@@ -3617,7 +3651,8 @@
       "table": [
         {
           "id": "boiler_heat",
-          "weight": 3,
+          "weight": 2,
+          "cooldown": 18,
           "when": "fuel >= 3",
           "omen": "보일러실에서 가끔 쇳소리가 난다.",
           "notify": "보일러 압력계 바늘이 빨간 칸을 넘었다 — 밤새 연료를 평소보다 많이 먹었고, 배관이 한동안 덜 따뜻했다.",
@@ -3635,6 +3670,7 @@
         {
           "id": "blackout",
           "weight": 2,
+          "cooldown": 18,
           "omen": "형광등이 평소보다 자주 깜빡인다.",
           "notify": "배전반 차단기가 내려가 있었다 — 탱크 순환 펌프가 한동안 멈춰 있었다.",
           "effects": [
@@ -3645,8 +3681,61 @@
           ]
         },
         {
-          "id": "storm",
+          "id": "tank_alert",
           "weight": 2,
+          "cooldown": 18,
+          "omen": "배양조 모니터의 그래프가 가끔 튄다.",
+          "notify": "배양조 모니터에 이상 신호가 떴다 — 아즈키가 하루 종일 기운이 없었다.",
+          "effects": [
+            {
+              "set": "a_cond",
+              "expr": "max(a_cond - 8, 0)"
+            }
+          ]
+        },
+        {
+          "id": "mice",
+          "weight": 2,
+          "cooldown": 21,
+          "when": "bean + beet + veg >= 12",
+          "omen": "밤이면 창고 벽 안쪽에서 사각거리는 소리가 난다.",
+          "notify": "창고에 쥐가 들었다 — 재료 자루마다 귀퉁이가 갉혀 있고, 사료 포대에도 구멍이 났다.",
+          "effects": [
+            {
+              "set": "bean",
+              "expr": "max(bean - 2, 0)"
+            },
+            {
+              "set": "beet",
+              "expr": "max(beet - 2, 0)"
+            },
+            {
+              "set": "veg",
+              "expr": "max(veg - 2, 0)"
+            },
+            {
+              "set": "feed",
+              "expr": "max(feed - 1, 0)"
+            }
+          ]
+        },
+        {
+          "id": "ducklings",
+          "weight": 2,
+          "cooldown": 84,
+          "when": "upg_ranch == 2",
+          "notify": "닭장 구석의 둥지에서 새끼 오리들이 알을 깨고 나왔다 — 노란 솜털 뭉치들이 사람 뒤를 졸졸 따라다닌다.",
+          "effects": [
+            {
+              "set": "a_mood",
+              "expr": "a_in ? clamp(a_mood + 6, 0, 100) : a_mood"
+            }
+          ]
+        },
+        {
+          "id": "storm",
+          "weight": 8,
+          "cooldown": 14,
           "when": "weather == \"비\"",
           "omen": "서쪽 하늘이 낮게 깔리고 바람이 눅눅하다.",
           "notify": "밤새 폭우가 쏟아져 창고 지붕이 샜다 — 사료 몇 포대가 젖어 못 쓰게 됐다.",
@@ -3659,7 +3748,8 @@
         },
         {
           "id": "sunshine",
-          "weight": 2,
+          "weight": 4,
+          "cooldown": 14,
           "when": "weather == \"맑음\" and (season == \"봄\" or season == \"여름\")",
           "notify": "볕 좋은 날이 이어져 밭에서 거둔 것이 넉넉했다 — 사료가 늘었다.",
           "effects": [
@@ -3670,20 +3760,39 @@
           ]
         },
         {
-          "id": "tank_alert",
-          "weight": 2,
-          "omen": "배양조 모니터의 그래프가 가끔 튄다.",
-          "notify": "배양조 모니터에 이상 신호가 떴다 — 아즈키가 하루 종일 기운이 없었다.",
+          "id": "snowed_in",
+          "weight": 12,
+          "cooldown": 10,
+          "when": "weather == \"눈\" and snow_seen == 2",
+          "notify": "밤새 내린 눈에 진입로가 파묻혔다 — 아침부터 다 같이 삽을 들고 길을 냈다. 이웃 농가가 트랙터를 몰고 와 거들었다.",
           "effects": [
             {
               "set": "a_cond",
-              "expr": "max(a_cond - 12, 0)"
+              "expr": "a_in ? clamp(a_cond + 6, 0, 100) : a_cond"
+            },
+            {
+              "set": "a_mood",
+              "expr": "a_in ? clamp(a_mood + 2, 0, 100) : a_mood"
+            }
+          ]
+        },
+        {
+          "id": "meteors",
+          "weight": 4,
+          "cooldown": 28,
+          "when": "(town_leisure >= 3) and weather == \"맑음\"",
+          "notify": "천문 관측소에서 오늘 밤 별똥별이 쏟아질 거라고 알려 왔다 — 정제소 마당에서도 보인다고 한다.",
+          "effects": [
+            {
+              "set": "a_mood",
+              "expr": "a_in ? clamp(a_mood + 6, 0, 100) : a_mood"
             }
           ]
         },
         {
           "id": "merchant",
           "weight": 2,
+          "cooldown": 14,
           "when": "liquor >= 2 and not (order_good == \"술\" and order_left > 0)",
           "notify": "밀브룩 잡화점의 브램 머서가 들러, 술을 웃돈을 얹어 전부 사 갔다.",
           "effects": [
@@ -3702,20 +3811,218 @@
           ]
         },
         {
+          "id": "market_day",
+          "weight": 2,
+          "cooldown": 14,
+          "when": "(town_life >= 1) and honey >= 4 and not (order_good == \"꿀\" and order_left > 0)",
+          "notify": "농산물 시장에 큰 장이 섰다 — 정제소 꿀이 좌판에 오르자마자 웃돈까지 붙어 전부 팔렸다.",
+          "effects": [
+            {
+              "set": "credits",
+              "expr": "credits + honey_worth + honey * 4"
+            },
+            {
+              "set": "honey",
+              "expr": "0"
+            },
+            {
+              "set": "honey_val",
+              "expr": "0"
+            }
+          ]
+        },
+        {
           "id": "coop_news",
-          "weight": 3,
+          "weight": 2,
+          "cooldown": 14,
           "notify": "섹터 7 협동조합 소식지가 우편함에 꽂혀 있었다 — 밀브룩과 이웃 농가의 소식이 실렸다.",
           "effects": []
         },
         {
+          "id": "festival",
+          "weight": 8,
+          "cooldown": 28,
+          "when": "(town_life >= 1) and weekday != \"일\" and weather != \"비\" and ((a_in and a_down == 0 and today_a != \"\" and today_a != \"휴식\"))",
+          "notify": "밀브룩 광장에 천막과 등불이 걸렸다 — 오늘 하루 마을 축제가 열린다며 정제소 식구들도 놀러 오라는 전갈이 왔다.",
+          "effects": [
+            {
+              "set": "ev_dow",
+              "expr": "dow"
+            }
+          ],
+          "timeout": 3,
+          "choices": [
+            {
+              "label": "🎪 오늘 일을 쉬고 다 같이 간다 (생산 없음 · 기분 +12 · 컨디션 +18)",
+              "when": "dow == ev_dow",
+              "effects": [
+                {
+                  "set": "fest",
+                  "expr": "true"
+                }
+              ],
+              "inject": "[축제] 오늘은 일을 쉬고 정제소 식구가 다 같이 광장 축제에 간다."
+            },
+            {
+              "label": "🏭 그냥 일한다 (기분 +2)",
+              "effects": [
+                {
+                  "set": "a_mood",
+                  "expr": "a_in ? clamp(a_mood + 2, 0, 100) : a_mood"
+                }
+              ],
+              "inject": "[축제] 축제에는 안 가고 평소대로 일했다 — 이웃이 축제 음식을 한 바구니 싸다 줬다."
+            }
+          ]
+        },
+        {
+          "id": "train_guest",
+          "weight": 3,
+          "cooldown": 14,
+          "when": "(town_industry >= 3) and feed >= heads + 1",
+          "notify": "막차를 놓친 여행객이 정제소 문을 두드렸다 — 하룻밤 재워 주면 숙박비를 치르겠다고 한다.",
+          "effects": [
+            {
+              "set": "ev_dow",
+              "expr": "dow"
+            }
+          ],
+          "timeout": 3,
+          "choices": [
+            {
+              "label": "🛏️ 재워 준다 (숙박비 80cr · 모두 컨디션 −6)",
+              "when": "dow == ev_dow",
+              "effects": [
+                {
+                  "set": "credits",
+                  "expr": "credits + 80"
+                },
+                {
+                  "set": "feed",
+                  "expr": "max(feed - 1, 0)"
+                },
+                {
+                  "set": "a_cond",
+                  "expr": "a_in ? clamp(a_cond + -6, 0, 100) : a_cond"
+                }
+              ],
+              "inject": "[손님] 여행객을 하룻밤 재워 주기로 했다 — 방을 내주고 밥상을 하나 더 차린다."
+            },
+            {
+              "label": "🚪 마을 여관을 알려 준다 (모두 푹 쉬어 컨디션 +3)",
+              "effects": [
+                {
+                  "set": "a_cond",
+                  "expr": "a_in ? clamp(a_cond + 3, 0, 100) : a_cond"
+                }
+              ],
+              "inject": "[손님] 여행객에게 마을 여관 가는 길을 알려 주고 보냈다 — 정제소는 조용한 밤을 보낸다."
+            }
+          ]
+        },
+        {
+          "id": "researcher",
+          "weight": 3,
+          "cooldown": 28,
+          "when": "(town_industry >= 4) and weekday != \"일\"",
+          "notify": "연구센터에서 연구원이 찾아왔다 — 체내 생산 설비를 하루 동안 재고 기록하게 해 주면 사례금을 내겠다고 한다.",
+          "effects": [
+            {
+              "set": "ev_dow",
+              "expr": "dow"
+            }
+          ],
+          "timeout": 3,
+          "choices": [
+            {
+              "label": "🔬 협조한다 (사례금 160cr · 모두 컨디션 −10 · 기분 −5)",
+              "when": "dow == ev_dow",
+              "effects": [
+                {
+                  "set": "credits",
+                  "expr": "credits + 160"
+                },
+                {
+                  "set": "a_cond",
+                  "expr": "a_in ? clamp(a_cond + -10, 0, 100) : a_cond"
+                },
+                {
+                  "set": "a_mood",
+                  "expr": "a_in ? clamp(a_mood + -5, 0, 100) : a_mood"
+                }
+              ],
+              "inject": "[연구원] 하루 동안의 측정에 협조하기로 했다 — 온종일 기계를 달고 지낸다."
+            },
+            {
+              "label": "✋ 정중히 거절한다 (모두 기분 +4)",
+              "effects": [
+                {
+                  "set": "a_mood",
+                  "expr": "a_in ? clamp(a_mood + 4, 0, 100) : a_mood"
+                }
+              ],
+              "inject": "[연구원] 측정 제안을 거절했다 — 연구원은 명함만 남기고 돌아갔다. 식구들은 내심 마음을 놓은 눈치다."
+            }
+          ]
+        },
+        {
           "id": "azki_gift",
           "weight": 1,
+          "cooldown": 14,
           "when": "a_int >= 30",
           "notify": "아즈키가 밭 가장자리에서 꺾어 온 들꽃을 관리 사무실 책상에 놓아 두었다.",
           "effects": [
             {
               "set": "a_int",
-              "expr": "min(a_int + 3, 100)"
+              "expr": "clamp(a_int + 3, 0, 100)"
+            }
+          ]
+        },
+        {
+          "id": "a_nightmare",
+          "weight": 2,
+          "cooldown": 10,
+          "when": "a_in and a_mood < 40",
+          "notify": "아즈키가 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
+          "effects": [
+            {
+              "set": "a_cond",
+              "expr": "clamp(a_cond + -5, 0, 100)"
+            },
+            {
+              "set": "a_int",
+              "expr": "clamp(a_int + 2, 0, 100)"
+            }
+          ]
+        },
+        {
+          "id": "a_catalog",
+          "weight": 2,
+          "cooldown": 21,
+          "when": "a_in and a_int >= 30 and credits >= 60",
+          "notify": "아즈키가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
+          "effects": [],
+          "timeout": 3,
+          "choices": [
+            {
+              "label": "🎁 사 준다 (60cr · 아즈키 기분 +8)",
+              "when": "credits >= 60",
+              "effects": [
+                {
+                  "set": "credits",
+                  "expr": "credits - 60"
+                },
+                {
+                  "set": "a_mood",
+                  "expr": "clamp(a_mood + 8, 0, 100)"
+                }
+              ],
+              "inject": "[카탈로그] 아즈키가 접어 둔 물건을 주문해 선물했다. 무엇인지는 아즈키에게 어울리는 소박한 것으로 정한다."
+            },
+            {
+              "label": "📖 모른 척 다음으로 미룬다",
+              "effects": [],
+              "inject": "[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — 아즈키에게 따로 말하지는 않았다."
             }
           ]
         }
@@ -3754,6 +4061,21 @@
           {
             "set": "order_next",
             "expr": "\"없음\""
+          }
+        ]
+      },
+      {
+        "id": "first_snow",
+        "when": "weather == \"눈\" and snow_seen == 0",
+        "notify": "올겨울 첫눈이 내린다 — 정제소 굴뚝과 밀밭이 하얗게 덮였다.",
+        "effects": [
+          {
+            "set": "snow_seen",
+            "expr": "1"
+          },
+          {
+            "set": "a_mood",
+            "expr": "a_in ? clamp(a_mood + 5, 0, 100) : a_mood"
           }
         ]
       },
@@ -3849,7 +4171,7 @@
   "statusUI": {
     "mode": "auto",
     "layout": "tabs",
-    "customCSS": ".sim-status{position:relative;display:flex;flex-direction:column;padding:8px 12px 12px;border:0;border-radius:18px;background:linear-gradient(160deg,#fff,#e6edf9 30%,#c9d6ec 75%,#a9bbdb);box-shadow:inset 0 0 0 1px #fff,0 0 0 1px #7f97c4,0 10px 26px rgba(0,0,0,.45);color:#f3f6ff}\n.sim-status details>summary{color:#23427f;opacity:1;font-size:.86em;padding:0 6px 6px}\n.sim-tabs{border-radius:11px;overflow:hidden;background:linear-gradient(180deg,#10234f,#0b1939);box-shadow:inset 0 0 0 1px #3c63b5}\n.sim-tabbar{flex-wrap:nowrap;overflow-x:auto;gap:0;margin:0;background:#0a1531;border-bottom:1px solid #2c4988;scrollbar-width:none;--sim-tab-on-bg:#152a5c;--sim-tab-on-line:transparent}\n.sim-tab{flex:1 0 auto;text-align:center;margin:0;padding:8px 13px;border:0;border-radius:0;color:#a3b6dd;opacity:1;font-weight:600}\n.sim-panels{padding:10px 16px 14px;color:#f3f6ff}\n.sim-row{margin:0;padding:5px 0;border-bottom:1px solid #223b73}\n.sim-row:last-child{border-bottom:0}\n.sim-label{opacity:1;color:#a3b6dd}\n.sim-value,.sim-badge{margin-left:auto;text-align:right}\n.sim-badge{background:none;padding:0;font-size:1em}\n.sim-bar{height:9px;border-radius:3px;background:#081229}\n.sim-bar-fill{border-radius:3px;background:#9cc2ff}\n.sim-cards{order:2;flex-direction:row;flex-wrap:wrap;gap:5px;margin:9px 2px 0}\n.sim-card{padding:2px 11px;border-width:1px;border-radius:12px;font-size:.82em}\n.sim-card-now{display:none}\n.sim-card{background:#152a5c;border-color:#2c4988;border-left-color:#9cc2ff;color:#f3f6ff}\n.sim-card.good{border-left-color:#8fdcd2}\n.sim-card.bad{border-left-color:#ff9aa8}\n.sim-card .d-up{color:#8fdcd2}\n.sim-card .d-down{color:#ff9aa8}\n.sim-log{opacity:1;margin-top:8px;padding:6px 12px;border-radius:9px;background:linear-gradient(180deg,#10234f,#0b1939);color:#a3b6dd}\n.sim-status details.sim-log>summary{color:#a3b6dd;padding:0}\n.sim-log-diff.plus{color:#8fdcd2}\n.sim-log-diff.minus{color:#ff9aa8}\n.sim-actions{justify-content:center;padding:2px 4px 0;color:#23427f}\n.sim-action{background:linear-gradient(#5c93ff,#2458cc);border-color:#1d469f;color:#fff;padding:7px 22px;border-radius:10px;font-weight:600}\n.sim-action.sim-armed{background:linear-gradient(#fff,#d6e3fa);border-color:#8ea6d2;color:#0b2257}",
+    "customCSS": ".sim-status{position:relative;display:flex;flex-direction:column;padding:8px 12px 12px;border:0;border-radius:18px;background:linear-gradient(160deg,#fff,#e6edf9 30%,#c9d6ec 75%,#a9bbdb);box-shadow:inset 0 0 0 1px #fff,0 0 0 1px #7f97c4,0 10px 26px rgba(0,0,0,.45);color:#f3f6ff}\n.sim-status details>summary{color:#23427f;opacity:1;font-size:.86em;padding:0 6px 6px}\n.sim-tabs{border-radius:11px;overflow:hidden;background:linear-gradient(180deg,#10234f,#0b1939);box-shadow:inset 0 0 0 1px #3c63b5}\n.sim-tabbar{flex-wrap:nowrap;overflow-x:auto;gap:0;margin:0;background:#0a1531;border-bottom:1px solid #2c4988;scrollbar-width:none;--sim-tab-on-bg:#152a5c;--sim-tab-on-line:transparent}\n.sim-tab{flex:1 0 auto;text-align:center;margin:0;padding:8px 13px;border:0;border-radius:0;color:#a3b6dd;opacity:1;font-weight:600}\n.sim-panels{padding:10px 16px 14px;color:#f3f6ff}\n.sim-row{margin:0;padding:5px 0;border-bottom:1px solid #223b73}\n.sim-row:last-child{border-bottom:0}\n.sim-label{opacity:1;color:#a3b6dd}\n.sim-value,.sim-badge{margin-left:auto;text-align:right}\n.sim-badge{background:none;padding:0;font-size:1em}\n.sim-bar{height:9px;border-radius:3px;background:#081229}\n.sim-bar-fill{border-radius:3px;background:#9cc2ff}\n.sim-choices{margin-top:8px;padding:10px 12px;border:1px solid #ffdf9e;border-radius:11px;background:#152a5c;color:#f3f6ff}\n.sim-choices-desc{opacity:1;font-size:.9em;margin-bottom:8px}\n.sim-choices-hint{opacity:1;color:#a3b6dd}\n.sim-choice{margin:5px 0;padding:7px 12px;border-radius:8px;border:1px solid #8ea6d2;background:linear-gradient(#fff,#d6e3fa);color:#0b2257;font-weight:600}\n.sim-choice.sim-locked{opacity:1;background:#0a1531;border-color:#2c4988;color:#a3b6dd;font-weight:400}\n.sim-cards{order:2;flex-direction:row;flex-wrap:wrap;gap:5px;margin:9px 2px 0}\n.sim-card{padding:2px 11px;border-width:1px;border-radius:12px;font-size:.82em}\n.sim-card-now{display:none}\n.sim-card{background:#152a5c;border-color:#2c4988;border-left-color:#9cc2ff;color:#f3f6ff}\n.sim-card.good{border-left-color:#8fdcd2}\n.sim-card.bad{border-left-color:#ff9aa8}\n.sim-card .d-up{color:#8fdcd2}\n.sim-card .d-down{color:#ff9aa8}\n.sim-log{opacity:1;margin-top:8px;padding:6px 12px;border-radius:9px;background:linear-gradient(180deg,#10234f,#0b1939);color:#a3b6dd}\n.sim-status details.sim-log>summary{color:#a3b6dd;padding:0}\n.sim-log-diff.plus{color:#8fdcd2}\n.sim-log-diff.minus{color:#ff9aa8}\n.sim-actions{justify-content:center;padding:2px 4px 0;color:#23427f}\n.sim-action{background:linear-gradient(#5c93ff,#2458cc);border-color:#1d469f;color:#fff;padding:7px 22px;border-radius:10px;font-weight:600}\n.sim-action.sim-armed{background:linear-gradient(#fff,#d6e3fa);border-color:#8ea6d2;color:#0b2257}",
     "actionHint": "off",
     "groups": [
       {

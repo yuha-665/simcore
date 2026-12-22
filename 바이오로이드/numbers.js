@@ -79,5 +79,16 @@ module.exports = {
   order: { every: 2 },
   // 정제소 명성 — 주문을 다 채우거나 상급이 나온 날 오르고, 안 내려간다. at 등급마다 드는 명성, bonus 그 등급의 주문 보너스(cr)
   fame: { order: 10, fine: 1, names: ['무명', '동네 납품처', '조합 인증', '섹터 명산지', '코어 납품처'], at: [0, 30, 100, 220, 400], bonus: [150, 250, 400, 600, 900] },
+  // 랜덤 사건(events.js) — 평균 일주일에 하나. weight 나올 수 있는 것끼리의 비중, rest 같은 사건이 다시 나오기까지 며칠.
+  // 날씨 · 요일에 걸린 것은 weight를 크게 — 게이지 80에서 미리 뽑아 두고 터지는 날 조건이 안 맞으면 거두기 때문에 적은 값 그대로면 거의 안 나온다
+  events: {
+    boiler_heat: { weight: 2, rest: 18, fuel: 3, power: 10 }, blackout: { weight: 2, rest: 18, power: 25 }, tank_alert: { weight: 2, rest: 18, cond: 8 },
+    mice: { weight: 2, rest: 21, from: 12, food: 2, feed: 1 }, ducklings: { weight: 2, rest: 84, mood: 6 },
+    storm: { weight: 8, rest: 14, feed: 2 }, sunshine: { weight: 4, rest: 14, feed: 4 }, snowed_in: { weight: 12, rest: 10, cond: 6, mood: 2 }, meteors: { weight: 4, rest: 28, mood: 6 }, first_snow: { mood: 5 },
+    merchant: { weight: 2, rest: 14, over: 6 }, market_day: { weight: 2, rest: 14, from: 4, over: 4 }, coop_news: { weight: 2, rest: 14 },
+    festival: { weight: 8, rest: 28, mood: 12, cond: 18, stay: 2 },          // 가면 그날 생산이 없다
+    train_guest: { weight: 3, rest: 14, pay: 80, cond: 6, calm: 3 }, researcher: { weight: 3, rest: 28, pay: 160, cond: 10, mood: 5, trust: 4 },
+    azki_gift: { weight: 1, rest: 14, int: 3 }, nightmare: { weight: 2, rest: 10, under: 40, cond: 5, int: 2 }, catalog: { weight: 2, rest: 21, from: 30, cost: 60, mood: 8 },
+  },
   grow: 2,                                   // 배양 주문에서 합류까지 몇 주 (그동안 생활비는 이미 한 사람 몫)
 };

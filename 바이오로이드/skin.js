@@ -37,6 +37,11 @@ const STATUS = [
   '.sim-badge{background:none;padding:0;font-size:1em}',
   '.sim-bar{height:9px;border-radius:3px;background:#081229}',
   `.sim-bar-fill{border-radius:3px;background:${C.ice}}`,
+  // 고르는 사건 — 화면 아래에 뜬 알림 한 장. 줄마다 단추
+  `.sim-choices{margin-top:8px;padding:10px 12px;border:1px solid ${C.warn};border-radius:11px;background:${C.card};color:${C.ink}}`,
+  '.sim-choices-desc{opacity:1;font-size:.9em;margin-bottom:8px}', `.sim-choices-hint{opacity:1;color:${C.dim}}`,
+  `.sim-choice{margin:5px 0;padding:7px 12px;border-radius:8px;border:1px solid #8ea6d2;background:${C.btn};color:${C.btnInk};font-weight:600}`,
+  `.sim-choice.sim-locked{opacity:1;background:${C.bar};border-color:${C.line};color:${C.dim};font-weight:400}`,
   // 변화 알림 — 태블릿을 밀어내지 않게 아래에 작은 알약으로
   '.sim-cards{order:2;flex-direction:row;flex-wrap:wrap;gap:5px;margin:9px 2px 0}',
   '.sim-card{padding:2px 11px;border-width:1px;border-radius:12px;font-size:.82em}', '.sim-card-now{display:none}',

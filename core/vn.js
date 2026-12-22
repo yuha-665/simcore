@@ -378,8 +378,163 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, pre
   });
 }
 
+// ── CSS ──────────────────────────────────────────────────────
+// 리수의 두 규칙에 맞춘다:
+//   · css-tools가 하나라도 못 읽으면 <style>을 통째로 버린다 → 한 줄, 중첩 없음, `{자리}` 없음.
+//   · 메시지 CSS가 화면 전체에 걸린다 → 메시지마다 다른 값을 같은 선택자에 주지 않는다. 메시지마다 다른 것은 틀의 클래스로 가르고,
+//     컷 번호 규칙은 번호만으로 글자가 정해진다. timeline-scope 목록도 늘 60개다.
+// 그림 바꾸기: 컷 i의 표식이 대사창 위쪽 30~45%를 지나는 동안 층 i가 나타난다(뒤 층이 앞 층을 덮는다). 권한도 플러그인 JS도 필요 없다.
+
+const TAB_H = 28;   // UI 2에서 기둥 위에 붙는 손잡이 탭 높이(px)
+const SCOPE_RULE = `.sim-vn-frame{timeline-scope:--simvng,${Array.from({ length: VN_MAX_CUTS }, (_, i) => `--simvn${i}`).join(',')}}`;
+const PILL = 'padding:4px 12px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;line-height:1.5;cursor:pointer;user-select:none';
+const GLASS = 'background:rgba(14,16,24,.86);backdrop-filter:blur(3px)';
+const LINE = '1px solid rgba(255,255,255,.14)';
+const MOVE = 'transition:transform .35s ease,opacity .35s ease';
+
+const BASE_RULES = [
+  '.sim-vn-frame{position:relative;display:flex;flex-direction:column;margin:0 0 6px}',
+  '.sim-vn-stop .sim-status{order:-1;margin:0 0 8px}',
+  '.sim-vn-screen{display:flex;flex-direction:column;height:min(76vh,860px);border-radius:8px;overflow:hidden;background:#101318;box-shadow:0 6px 16px rgba(0,0,0,.45)}',
+  '.sim-vn-box{position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 16px 12px;background:#15181e;border-top:1px solid rgba(255,255,255,.08)}',
+  '.sim-vn-layer{position:absolute;top:0;left:0;right:0;bottom:0;opacity:0;background-size:cover;background-position:center}',
+  '.sim-vn-l-0{opacity:1}',
+  '.sim-vn-ch{position:absolute;bottom:0;height:92%;width:auto;max-width:none;margin:0;transform:translateX(-50%)}',
+  '.sim-vn-ch-c{left:50%}', '.sim-vn-ch-l{left:30%}', '.sim-vn-ch-r{left:70%}',
+  '.sim-vn-place{position:absolute;left:10px;top:8px;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.5);color:#fff;font-size:12px}',
+  '.sim-vn-m{display:inline-block;width:0;height:1em;vertical-align:top}',
+  '.sim-vn-top{position:absolute;top:0;left:0;width:0;height:0}',
+  `.sim-vn-fs{position:absolute;left:10px;top:36px;z-index:3;display:none;${PILL}}`,
+  '.sim-vn-fsok .sim-vn-fs{display:block}',
+  `.sim-vn-swap{position:absolute;left:10px;top:66px;z-index:3;display:none;${PILL}}`,
+  '.sim-vn-hide{display:none}',
+  '.sim-vn-btns{display:none}',
+  '.sim-vn-off{display:none}',
+];
+
+/** 전체화면 — 틀에 sim-vn-full이 붙었을 때. 기본이 UI 1(기둥 오른쪽), sim-vn-center면 UI 2(기둥 가운데) */
+function fullRules(cfg) {
+  const F = '.sim-vn-frame.sim-vn-full', C = `${F}.sim-vn-center`;
+  const W = cfg.sideW, side = (100 - W) / 2;
+  const at = (x) => `calc((100% - ${W}%) * ${x})`;
+  const hidden = (sel, move) => `${sel}{transform:${move};opacity:0;pointer-events:none}`;
+  const column = (root) => ['.sim-status', '.sim-vn-box', '.sim-vn-btns', '.sim-vn-stage::after'].map((q) => `${root}.sim-vn-hidebox ${q}`).join(',');
+  const fig = cfg.figPct > 100 ? `height:${cfg.figPct}%;top:2%;bottom:auto` : `height:${cfg.figPct}%`;   // 칸보다 크면 머리를 위에 붙이고 아래를 자른다
+  return [
+    `.sim-vn-frame{--simvn-top:${cfg.statusPct}%;--simvn-bot:${cfg.buttonsPct}%}`,
+    '.sim-vn-nost{--simvn-top:0%}', '.sim-vn-nobt{--simvn-bot:0%}',
+    `${F}{overflow:hidden;background:#101318}`,
+    `${F} .sim-vn-screen{position:absolute;top:0;left:0;right:0;bottom:0;height:auto;border-radius:0;box-shadow:none}`,
+    `${F} .sim-vn-stage{position:absolute;top:0;left:0;right:0;bottom:0;flex:none}`,
+    `${F} .sim-vn-ch{${fig};transition:left .35s ease}`,
+    `${F} .sim-vn-ch-c{left:${at(0.5)}}`, `${F} .sim-vn-ch-l{left:${at(0.28)}}`, `${F} .sim-vn-ch-r{left:${at(0.72)}}`,
+    `${C} .sim-vn-ch-c,${C} .sim-vn-ch-l{left:${side / 2}%}`, `${C} .sim-vn-ch-r{left:${100 - side / 2}%}`,
+    `${F}.sim-vn-hidebox .sim-vn-ch-c{left:50%}`, `${F}.sim-vn-hidebox .sim-vn-ch-l{left:28%}`, `${F}.sim-vn-hidebox .sim-vn-ch-r{left:72%}`,
+    // 기둥 셋 — 상태창 칸 · 대사창 · 단추 칸. 상태창 바탕(::after)은 따로 깐다: 테마 바탕이 비쳐서 그림 위에서 글이 안 읽힌다
+    `${F} .sim-vn-stage::after{content:"";position:absolute;z-index:1;top:0;right:0;left:auto;width:${W}%;height:var(--simvn-top);${GLASS};${MOVE}}`,
+    `${F} .sim-status{position:absolute;z-index:1;top:0;right:0;left:auto;width:${W}%;height:var(--simvn-top);max-width:100%;overflow-y:auto;margin:0;border-radius:0;box-sizing:border-box;${MOVE}}`,
+    ...(cfg.statusPct ? [] : [`${F} .sim-status{display:none}`]),
+    `${F} .sim-vn-box{position:absolute;top:var(--simvn-top);bottom:var(--simvn-bot);right:0;left:auto;width:${W}%;margin:0;flex:none;box-sizing:border-box;padding:14px 22px 16px;background:rgba(10,12,18,.78);backdrop-filter:blur(3px);border:0;border-left:${LINE};${MOVE}}`,
+    `${F} .sim-vn-btns{position:absolute;z-index:1;bottom:0;right:0;left:auto;width:${W}%;height:var(--simvn-bot);display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(34px,1fr);gap:8px;overflow-y:auto;box-sizing:border-box;margin:0;padding:10px 14px;border:${LINE};${GLASS};${MOVE}}`,
+    `${F}.sim-vn-nobt .sim-vn-btns{display:none}`,
+    '.sim-vn-pb{display:flex;align-items:center;justify-content:center;min-width:0;text-align:center;overflow-wrap:anywhere;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e8e8f0;font-size:13px;line-height:1.25;cursor:pointer;user-select:none}',
+    `${C} .sim-status,${C} .sim-vn-stage::after{top:${TAB_H}px;right:auto;left:${side}%}`,
+    `${C} .sim-vn-box{top:calc(${TAB_H}px + var(--simvn-top));right:auto;left:${side}%;border-right:${LINE}}`,
+    `${C} .sim-vn-btns{right:auto;left:${side}%}`,
+    hidden(column(F), 'translateX(calc(100% + 24px))'),
+    hidden(column(C), 'translateY(110vh)'),   // 셋이 같은 거리를 내려간다 — 맨 위 칸은 제 높이만큼으론 칸 밖으로 안 빠진다
+    // 손잡이 — UI 1은 기둥 왼쪽 가장자리(대사창 높이 가운데), UI 2는 기둥 위 탭. 기둥을 숨기면 칸 끝에 남는다
+    `${F} .sim-vn-hide{position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;top:calc((var(--simvn-top) + 100% - var(--simvn-bot)) / 2);right:${W}%;transform:translateY(-50%);writing-mode:vertical-rl;padding:16px 7px;border:${LINE};border-right:0;border-radius:10px 0 0 10px;background:rgba(10,12,18,.84);color:#fff;font-size:12px;line-height:1.25;cursor:pointer;user-select:none;transition:right .35s ease,top .35s ease,transform .35s ease}`,
+    `${F}.sim-vn-hidebox .sim-vn-hide{right:0}`,
+    `${C} .sim-vn-hide{top:0;right:auto;left:50%;height:${TAB_H}px;box-sizing:border-box;transform:translateX(-50%);writing-mode:horizontal-tb;padding:0 18px;border:${LINE};border-bottom:0;border-radius:10px 10px 0 0}`,
+    `${C}.sim-vn-hidebox .sim-vn-hide{top:100%;right:auto;transform:translate(-50%,-100%)}`,
+    `${F} .sim-vn-swap{display:block}`,
+    // 켜고 끄는 이름표 — 글자를 고쳐 쓰지 않고 클래스로 가른다
+    `${F} .sim-vn-fs .sim-vn-on{display:none}`, `${F} .sim-vn-fs .sim-vn-off{display:inline}`,
+    `${F}.sim-vn-hidebox .sim-vn-hide .sim-vn-on{display:none}`, `${F}.sim-vn-hidebox .sim-vn-hide .sim-vn-off{display:inline}`,
+  ];
+}
+
+function vnCss(cfg, nCuts) {
+  const m = Math.min(nCuts, VN_MAX_CUTS);
+  const move = [
+    SCOPE_RULE,
+    '.sim-vn-inline{display:none}',
+    '.sim-vn-box{container-type:size;scroll-timeline-name:--simvng}',
+    // 끝 컷도 판정 구간까지 올라오게 끝에 빈칸. 글이 짧아도 맨 위 예외(40px)를 지날 만큼은 내릴 수 있게
+    // 맨 위 자를 늘인다 (폭이 0이면 스크롤 넓이에 안 들어간다)
+    '.sim-vn-multi .sim-vn-box::after{content:"";display:block;height:66cqh}',
+    `.sim-vn-multi .sim-vn-top{width:1px;height:calc(100% + ${VN_HOLD_PX * 2}px)}`,
+  ];
+  for (let i = 0; i < m; i++) move.push(`.sim-vn-s-${i}{view-timeline-name:--simvn${i}}`);
+  for (let i = 1; i < m; i++) {
+    move.push(`.sim-vn-l-${i}{animation:simvn-in linear both,simvn-hold linear both;animation-timeline:--simvn${i},--simvng;animation-range:cover 55% cover 70%,0px ${VN_HOLD_PX}px}`);
+  }
+  // 스크롤 애니메이션이 없는 브라우저 — 무대를 감추고 지금처럼 글 사이 그림으로
+  const still = [
+    '.sim-vn-stage{display:none}',
+    '.sim-vn-screen{height:auto;background:none;box-shadow:none}',
+    '.sim-vn-box{overflow:visible;padding:0;background:none;border:0}',
+  ];
+  return [
+    ...BASE_RULES, `.sim-vn-stage{position:relative;flex:0 0 ${cfg.stagePct}%;overflow:hidden;background:#101318}`, ...fullRules(cfg),
+    `@supports (animation-timeline: --x) {${move.join('')}}`,
+    `@supports not (animation-timeline: --x) {${still.join('')}}`,
+    '@keyframes simvn-in{from{opacity:0}to{opacity:1}}',
+    '@keyframes simvn-hold{from{filter:opacity(0)}to{filter:opacity(1)}}',   // 맨 위 예외 — 위 투명도와 곱해진다
+  ].join('');
+}
+
+// ── 조립 ─────────────────────────────────────────────────────
+
+const esc = (s) => String(s ?? '').replace(/[&<>"'{}]/g, (c) => `&#${c.charCodeAt(0)};`).replace(/&#60;/g, '&lt;').replace(/&#62;/g, '&gt;').replace(/&#38;/g, '&amp;');
+const assetUrl = (name) => `{{raw::${String(name).replace(/[{}()<>"'\\|\r\n]/g, '').trim()}}}`;   // 리수가 display 뒤에 주소로 바꾼다
+const hueOf = (s) => { let h = 0; for (const ch of String(s ?? '')) h = (h * 31 + ch.codePointAt(0)) >>> 0; return h % 360; };
+
+function layerHtml(layer, i) {
+  const h = hueOf(layer.place);
+  const bg = layer.bg ? `url(${assetUrl(layer.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;
+  const chars = layer.chars.map((c) => `<img class="sim-vn-ch sim-vn-ch-${c.pos}" src="${assetUrl(c.name)}" alt="">`).join('');
+  return `<div class="sim-vn-layer sim-vn-l-${i}" style="background-image:${bg}">${chars}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div>`;
+}
+
+/**
+ * 마커를 뗀 본문 → VN 틀 HTML. ctx 항목은 계획 "정한 것 — renderVnMessage".
+ * 틀은 빈 줄로 뗀 블록들이다: 여는 부분 · 본문 · 대사창 닫기 · 상태창 · 단추 칸. 본문과 상태창은 지금 채팅에서처럼 마크다운을 탄다
+ * (글자형 상태창의 줄바꿈이 마크다운 몫이라, 닫는 부분에 붙이면 한 줄로 뭉친다).
+ */
+function renderVnMessage(content, ctx) {
+  const { cfg, n, assetSet, picks, fs } = ctx;
+  const body = extractCuts(String(content).trim(), ctx.packs, { anchor: ctx.moveAnchor, assetSet });
+  const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words), assetSet) : null);
+  const layers = stageLayers(body.cuts, {
+    n, picks, startBg: bgOf(ctx.startWords), endBg: bgOf(ctx.endWords),
+    startPlace: ctx.startWords ? ctx.startPlace ?? '' : null, endPlace: ctx.endPlace, prevChars: ctx.prevChars,
+  });
+  const buttons = ctx.buttons || [];
+  const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
+    layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
+    fs && 'sim-vn-full', fs?.hidden && 'sim-vn-hidebox', fs?.center && 'sim-vn-center'].filter(Boolean).join(' ');
+  const p = fs?.pin;
+  const pin = p ? ` style="position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0"` : '';
+  const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
+  const html = [
+    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage">${layers.slice(0, VN_MAX_CUTS).map(layerHtml).join('')}`
+      + `<span class="sim-vn-fs sim-hit sim-hitvn-fs">${twin('⛶ 전체화면', '▭ 최소화')}</span>`
+      + '<span class="sim-vn-swap sim-hit sim-hitvn-swap">⇄ 배치</span>'
+      + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
+      + `</div><style>${vnCss(cfg, layers.length)}</style><div class="sim-vn-box"><span class="sim-vn-top"></span>`,
+    body.text,
+    '</div></div>',
+    ctx.statusHtml,
+    `<div class="sim-vn-btns">${buttons.map((b, k) => `<span class="sim-vn-pb sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
+  ].filter(Boolean).join('\n\n');
+  return { html, lastChars: layers[layers.length - 1].chars.map((c) => c.name) };
+}
+
 module.exports = {
   VN_DEFAULTS, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   vnConfig, placeVarOf, validateVn, bgWords, bgCandidates, pickBg,
   tagPatterns, routeTag, extractCuts, seedOf, vnPick, stageLayers,
+  vnCss, renderVnMessage,
 };

@@ -233,6 +233,70 @@ if (vn && vn.extractCuts) {
   }
 } else ck('② extractCuts가 있다', false, '작업 3 아직');
 
+// ── ③ CSS · 틀 HTML · 조립 (작업 4) ──
+if (vn && vn.renderVnMessage) {
+  const cfg = vn.vnConfig({ vn: { on: true } });
+  const css = vn.vnCss(cfg, 3);
+  // 괄호를 세며 중첩을 본다 — 리수의 css-tools는 하나라도 못 읽으면 <style>을 통째로 버린다
+  const nest = (s) => { let d = 0, max = 0, bad = false, head = '', stack = [];
+    for (const c of s) {
+      if (c === '{') { stack.push(head.trim()); head = ''; d++; max = Math.max(max, d); if (d > 1 && !/^@(supports|keyframes)/.test(stack[0])) bad = true; }
+      else if (c === '}') { stack.pop(); d--; head = ''; if (d < 0) bad = true; } else if (c === ';') head = ''; else head += c;
+    }
+    return { d, max, bad }; };
+  eq('③ CSS: 괄호 짝이 맞고 @supports · @keyframes 말고는 중첩이 없다', nest(css), { d: 0, max: 2, bad: false });
+  ck('③ CSS: 한 줄 · {자리} 없음 · 따옴표 안 괄호 없음', !css.includes('\n') && !/\{[a-z0-9_]*\}/i.test(css) && !/"[^"]*[{}][^"]*"/.test(css.replace(/""/g, '')) && !css.includes('</'), '');
+  const scope = (s) => /\.sim-vn-frame\{timeline-scope:([^}]*)\}/.exec(s)[1];
+  const other = vn.vnCss(vn.vnConfig({ vn: { on: true, stagePct: 40, layout: 'center' } }), 9);
+  ck('③ CSS: timeline-scope 글자는 늘 같다 (대사창 + 표식 60개)', scope(css) === scope(other) && scope(css) === ['--simvng', ...Array.from({ length: 60 }, (_, i) => `--simvn${i}`)].join(','), scope(css).slice(0, 60));
+  const layerRules = (s) => s.match(/\.sim-vn-l-\d+\{animation:[^}]*\}/g) || [];
+  eq('③ CSS: 층 규칙은 컷 수 − 1개, 60에서 멈춘다', [layerRules(css).length, layerRules(vn.vnCss(cfg, 1)).length, layerRules(vn.vnCss(cfg, 99)).length], [2, 0, 59]);
+  eq('③ CSS: 층 규칙 글자', layerRules(css)[1],
+    '.sim-vn-l-2{animation:simvn-in linear both,simvn-hold linear both;animation-timeline:--simvn2,--simvng;animation-range:cover 55% cover 70%,0px 40px}');
+  ck('③ CSS: 컷 수가 달라도 나머지 글자는 같다 (메시지끼리 서로 안 덮는다)', (() => {
+    const strip = (s) => s.replace(/\.sim-vn-l-\d+\{animation:[^}]*\}/g, '').replace(/\.sim-vn-s-\d+\{view[^}]*\}/g, '');
+    return strip(vn.vnCss(cfg, 1)) === strip(vn.vnCss(cfg, 9)); })(), '');
+  ck('③ CSS: 키프레임 둘', (css.match(/@keyframes simvn-(in|hold)\{/g) || []).length === 2, '');
+  const no = /@supports not \(animation-timeline: --x\) \{((?:[^{}]*\{[^{}]*\})*)\}/.exec(css)?.[1] || '';
+  ck('③ CSS: 못 쓰는 브라우저 — 무대를 감추고 글을 편다', /\.sim-vn-stage\{display:none\}/.test(no) && /\.sim-vn-screen\{[^}]*height:auto/.test(no) && /\.sim-vn-box\{[^}]*overflow:visible/.test(no), no);
+  ck('③ CSS: 상태창 칸은 세로로 스크롤, 가로로 안 자른다 (금지 #16)', /\.sim-vn-frame\.sim-vn-full \.sim-status\{[^}]*overflow-y:auto[^}]*max-width:100%|\.sim-vn-frame\.sim-vn-full \.sim-status\{[^}]*max-width:100%[^}]*overflow-y:auto/.test(css), '');
+  ck('③ CSS: 설정 값이 들어간다', /flex:0 0 40%/.test(other) && /width:28%/.test(css) && /--simvn-top:34%;--simvn-bot:15%/.test(css), '');
+
+  // 조립
+  const PACK = { id: 'azki', sep: '.', format: '<img="{name}">', slots: [{ id: 'who', values: ['azki', 'mina'] }, { id: 'emo', values: ['smile', 'sad'] }] };
+  const STATUS = '<div class="sim-status" id="simst-7"><b>체력</b> 80</div><style>.a{color:red}</style><style>.b{color:red}</style>';
+  const ctx = (o = {}) => ({
+    cfg, packs: [PACK], n: 7, assetSet: new Set(['azki.smile', 'azki.sad', 'mina.sad', 'bg.quarters', 'bg.dock.day']), picks: new Map(),
+    startWords: { place: 'quarters', time: 'day', weather: '' }, endWords: { place: 'dock', time: 'day', weather: '' }, startPlace: '숙소', endPlace: '부두',
+    moveAnchor: null, prevChars: ['mina.sad'], statusHtml: STATUS, statusTop: false, buttons: [{ label: '지도', icon: '🗺️' }, { label: '상점 <b>', icon: '' }], fsOk: true, fs: null, ...o,
+  });
+  const BODY = '<img="azki.smile">\n\n"안녕."\n\n부두에 닿았다.\n\n<img="azki.sad">\n\n끝.';
+  const r = vn.renderVnMessage(BODY, ctx({ moveAnchor: '부두에 닿았다' }));
+  const [open, ...tail] = r.html.split('\n\n');
+  ck('③ HTML: 여는 부분은 한 블록 — <div>로 시작하고 빈 줄이 없다', open.startsWith('<div class="sim-vn-frame') && open.endsWith('<span class="sim-vn-top"></span>') && open.includes('<div class="sim-vn-box">'), open.slice(-80));
+  eq('③ HTML: 본문 · 닫는 부분 · 상태창 · 단추 칸이 빈 줄로 떨어진 제 블록', [tail[0], tail.slice(-3)[0], tail.slice(-3)[1]], ['<div class="sim-vn-inline"><img="azki.smile"></div>', '</div></div>', STATUS]);
+  ck('③ HTML: 단추 칸이 틀을 닫는다 (이름은 글자로)', /^<div class="sim-vn-btns">.*sim-hitvn-btn-0.*🗺️ 지도.*sim-hitvn-btn-1.*상점 &lt;b&gt;.*<\/div><\/div>$/.test(tail[tail.length - 1]), tail[tail.length - 1]);
+  ck('③ HTML: <div>의 짝이 맞다', (r.html.match(/<div/g) || []).length === (r.html.match(/<\/div>/g) || []).length, '');
+  const L = [...open.matchAll(/<div class="sim-vn-layer sim-vn-l-(\d+)" style="([^"]*)">(.*?)<\/div>/g)];
+  eq('③ 층: 배경 · 인물 · 장소 이름', L.map((m) => [m[1], m[2], m[3]]), [
+    ['0', 'background-image:url({{raw::bg.quarters}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.smile}}" alt=""><span class="sim-vn-place">숙소</span>'],
+    ['1', 'background-image:url({{raw::bg.dock.day}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.smile}}" alt=""><span class="sim-vn-place">부두</span>'],
+    ['2', 'background-image:url({{raw::bg.dock.day}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.sad}}" alt=""><span class="sim-vn-place">부두</span>']]);
+  eq('③ lastChars: 마지막 층의 인물 이름', [r.lastChars, vn.renderVnMessage('글', ctx()).lastChars, vn.renderVnMessage('글', ctx({ prevChars: [] })).lastChars], [['azki.sad'], ['mina.sad'], []]);
+  const cls = (o, body = BODY) => /^<div class="([^"]*)"/.exec(vn.renderVnMessage(body, ctx(o)).html)[1].split(' ');
+  eq('③ 틀 클래스: 기본', cls({}), ['sim-vn-frame', 'sim-vn-n-7', 'sim-vn-multi', 'sim-vn-fsok']);
+  eq('③ 틀 클래스: 컷 하나 · 권한 없음 · 상태창 없음 · 단추 없음 · 상태창 위', cls({ fsOk: false, statusHtml: '', buttons: [], statusTop: true }, '글'), ['sim-vn-frame', 'sim-vn-n-7', 'sim-vn-nost', 'sim-vn-nobt', 'sim-vn-stop']);
+  ck('③ [⛶]는 sim-vn-fsok일 때만 보인다', /\.sim-vn-fs\{[^}]*display:none/.test(css) && /\.sim-vn-fsok \.sim-vn-fs\{display:/.test(css) && open.includes('sim-hitvn-fs'), '');
+  const f = vn.renderVnMessage(BODY, ctx({ fs: { pin: { left: 10, top: 20.5, width: 800, height: 600 }, hidden: true, center: true } })).html;
+  ck('③ 전체화면: 고정 스타일과 클래스', f.startsWith('<div class="sim-vn-frame sim-vn-n-7 sim-vn-multi sim-vn-fsok sim-vn-full sim-vn-hidebox sim-vn-center" style="position:fixed;left:10px;top:20.5px;width:800px;height:600px;z-index:40;margin:0;border-radius:0">'), f.slice(0, 260));
+  ck('③ 고정이 없으면 틀에 style이 없다', /^<div class="[^"]*">/.test(r.html), '');
+  const bare = vn.renderVnMessage(BODY, ctx({ assetSet: new Set(['azki.smile']), startPlace: '"><script>', startWords: { place: '', time: '', weather: '' } })).html;
+  ck('③ 배경 그림이 없으면 무늬 바탕 · 장소 이름은 글자로', /sim-vn-l-0" style="background-image:linear-gradient\(/.test(bare) && !bare.includes('<script') && bare.includes('&lt;script&gt;'), '');
+  ck('③ 그림 이름에서 위험한 글자를 뺀다', !/raw::[^}]*["<>()]/.test(vn.renderVnMessage('글', ctx({ prevChars: ['a"><b>(x)'] })).html), '');
+  ck('③ 시작 상태가 없으면(null) 끝 상태 하나로', /sim-vn-l-0" style="background-image:url\(\{\{raw::bg\.dock\.day\}\}\)/.test(vn.renderVnMessage(BODY, ctx({ startWords: null, startPlace: null })).html), '');
+  ck('③ 컷이 60을 넘으면 층은 60까지 (안 바뀌는 층이 위를 덮지 않게)', (vn.renderVnMessage(Array.from({ length: 65 }, (_, i) => `글${i} <img="azki.${i % 2 ? 'sad' : 'smile'}"> 끝`).join('\n\n'), ctx()).html.match(/class="sim-vn-layer/g) || []).length === 60, '');
+} else ck('③ renderVnMessage가 있다', false, '작업 4 아직');
+
 let p = 0, f = 0;
 for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
 console.log(`\n${p} passed, ${f} failed`);

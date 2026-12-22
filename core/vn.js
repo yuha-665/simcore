@@ -10,6 +10,7 @@
 const { evaluate, truthy } = require('./expr');
 const { findAnchor, packChars, resolveInPack } = require('./assets');
 
+const VN_READS = ['scroll', 'click'];     // 전체화면에서 읽는 법 — 스크롤 · 눌러서 한 묶음씩 (v1.35.0)
 const VN_LAYOUTS = ['right', 'center'];   // 전체화면 배치 — UI 1(기둥 오른쪽) · UI 2(기둥 가운데)
 const VN_MAX_CUTS = 60;                   // CSS가 바꾸는 컷 상한 (timeline-scope 글자가 고정이라 끝이 있다)
 const VN_HOLD_PX = 40;                    // 맨 위 예외 — 대사창을 이만큼 내리는 동안 둘째 그림으로 넘어간다
@@ -17,7 +18,7 @@ const VN_DEFAULTS = Object.freeze({
   stagePct: 60, layout: 'right', sideW: 28, statusPct: 34, buttonsPct: 15, figPct: 100,
   bg: Object.freeze({ pattern: 'bg.{place}.{time}.{weather}' }),
 });
-const VN_RANGES = { stagePct: [25, 85], sideW: [18, 50], statusPct: [0, 50], buttonsPct: [0, 30], figPct: [60, 150] };
+const VN_RANGES = { stagePct: [25, 85], sideW: [18, 50], statusPct: [0, 60], buttonsPct: [0, 30], figPct: [60, 150] };
 const STEP_RE = /\{(place|time|weather)\}/g;
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
@@ -45,6 +46,7 @@ function vnConfig(schema) {
   if (!isObj(v) || v.on !== true) return null;
   const b = isObj(v.bg) ? v.bg : {};
   const out = { layout: VN_LAYOUTS.includes(v.layout) ? v.layout : VN_DEFAULTS.layout };
+  const read = VN_READS.includes(v.read) ? v.read : 'scroll';
   for (const k of Object.keys(VN_RANGES)) out[k] = inRange(k, v[k]) ? v[k] : VN_DEFAULTS[k];
   return {
     stagePct: out.stagePct, layout: out.layout, sideW: out.sideW,
@@ -58,6 +60,7 @@ function vnConfig(schema) {
       weather: isObj(b.weather) && Object.keys(b.weather).length ? { ...b.weather } : null,
       ...(isObj(b.fallback) ? { fallback: Object.fromEntries(['time', 'weather'].map((k) => [k, Array.isArray(b.fallback[k]) ? b.fallback[k].filter(filled).map((x) => x.trim()) : []])) } : {}),
     },
+    ...(read !== 'scroll' ? { read } : {}),
     ...(filled(v.css) ? { css: v.css } : {}), ...(isObj(v.names) ? { names: { ...v.names } } : {}),
     ...(Array.isArray(v.actions) ? { actions: v.actions.filter(filled) } : {}),
   };
@@ -85,6 +88,7 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
     if (v[k] != null && !inRange(k, v[k])) err(`${P}.${k}`, `${k}는 ${lo}~${hi} 숫자예요`);
   }
   if (v.layout != null && !VN_LAYOUTS.includes(v.layout)) err(`${P}.layout`, `배치는 ${VN_LAYOUTS.join(' · ')} 중 하나예요`);
+  if (v.read != null && !VN_READS.includes(v.read)) err(`${P}.read`, `읽는 법은 ${VN_READS.join(' · ')} 중 하나예요`);
   if (v.css != null && typeof v.css !== 'string') err(`${P}.css`, 'css는 문자열이에요 (.sim-vn-frame 안쪽만 꾸며요)');
   if (v.names != null && (!isObj(v.names) || Object.values(v.names).some((x) => typeof x !== 'string'))) err(`${P}.names`, 'names는 { "그림 이름의 인물 낱말": "보일 이름" }이에요');
   if (v.actions != null) {
@@ -483,6 +487,7 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, pre
 //     컷 번호 규칙은 번호만으로 글자가 정해진다. timeline-scope 목록도 늘 60개다.
 // 그림 바꾸기: 컷 i의 표식이 대사창 위쪽 30~45%를 지나는 동안 층 i가 나타난다(뒤 층이 앞 층을 덮는다). 권한도 플러그인 JS도 필요 없다.
 
+const PAGE_H = 28;  // 클릭으로 읽을 때 대사창 높이(%)
 const TAB_H = 28;   // UI 2에서 기둥 위에 붙는 손잡이 탭 높이(px)
 const SCOPE_RULE = `.sim-vn-frame{timeline-scope:--simvng,${Array.from({ length: VN_MAX_CUTS }, (_, i) => `--simvn${i}`).join(',')}}`;
 const PILL = 'padding:4px 12px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;line-height:1.5;cursor:pointer;user-select:none';
@@ -510,9 +515,41 @@ const BASE_RULES = [
   '.sim-vn-fsok .sim-vn-fs{display:block}',
   `.sim-vn-swap{position:absolute;left:10px;top:66px;z-index:3;display:none;${PILL}}`,
   '.sim-vn-hide{display:none}',
+  '.sim-vn-read,.sim-vn-pgbar{display:none}',
   '.sim-vn-btns{display:none}',
   '.sim-vn-off{display:none}',
 ];
+
+/** 전체화면 단추 칸에 있는 액션은 상태창에서 뺀다 — 같은 단추가 위아래로 둘이 되지 않게 (유저 2026-12-23) */
+function ownActions(F, ids) {
+  if (!ids?.length) return [];
+  const mine = ids.filter((x) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(x)).map((x) => `.sim-hitact-${x}`).join(',');
+  return mine ? [`${F}:not(.sim-vn-nobt) .sim-status :is(${mine}){display:none}`, `${F}:not(.sim-vn-nobt) .sim-status .sim-actions:not(:has(.sim-action:not(${mine}))){display:none}`] : [];
+}
+
+/** 클릭으로 읽기 — 틀에 sim-vn-paged가 붙었을 때. 묶음 하나(sim-vn-at)와 층 하나(sim-vn-lon)만 보인다. 그림은 스크롤이 아니라 시간으로 바뀐다 */
+function pagedRules(F, C, W, side) {
+  const P = `${F}.sim-vn-paged`, now = `${P} .sim-vn-pg.sim-vn-at`, body = `${now}>:not(.sim-vn-cut):not(.sim-vn-who):not(.sim-vn-inline)`;
+  return [
+    `${P} .sim-vn-read .sim-vn-on{display:none}`, `${P} .sim-vn-read .sim-vn-off{display:inline}`,
+    `${P} .sim-vn-box{cursor:pointer;user-select:none;scroll-padding:14px 0;padding-bottom:44px}`, `${P} .sim-vn-stage{cursor:pointer;user-select:none;background:none}`,
+    `${P} .sim-vn-box::after{display:none}`, `${P} .sim-vn-box .sim-vn-top{height:0}`,
+    `${P} .sim-vn-pg{display:none}`, `${now}{display:block}`,
+    // 한 묶음은 짧다 — 대사창을 아래쪽에 낮게 깔고 그 위로는 배경이 보인다. 상태창이 길면 그 밑까지만
+    `${P} .sim-vn-box{top:max(var(--simvn-fit,var(--simvn-top)),calc(100% - var(--simvn-bot) - max(230px,${PAGE_H}%)));font-size:1.08em}`, `${C}.sim-vn-paged .sim-vn-box{top:max(calc(${TAB_H}px + var(--simvn-fit,var(--simvn-top))),calc(100% - var(--simvn-bot) - max(230px,${PAGE_H}%)))}`,
+    // 새 그림은 앞 그림 위로 떠오르고, 앞 그림은 다 덮인 뒤에 사라진다 — 바뀌는 동안 어두워지지 않게
+    `${P} .sim-vn-layer{animation:none;opacity:0;z-index:-1;transition:opacity 0s linear .5s}`, `${P} .sim-vn-layer.sim-vn-lon{opacity:1;z-index:0;transition:opacity .45s ease}`,
+    // 글은 전광판처럼 점으로 먼저 켜지고 뒤따라 글자로 찬다 — 점 무늬(가운데 층)는 앞서 가는 빛(셋째 층) 안에서만 보인다
+    `${body}{mask-image:linear-gradient(177deg,#000 49%,transparent 51%),radial-gradient(circle,#000 38%,transparent 55%),linear-gradient(177deg,#000 49%,transparent 51%);mask-size:100% calc(260% + 80px),3px 3px,100% calc(260% + 80px);mask-repeat:no-repeat,repeat,no-repeat;mask-composite:add,intersect;animation:simvn-type 400ms linear both}`,
+    ...Array.from({ length: VN_TYPE_MAX - 1 }, (_, i) => `${P} .sim-vn-t-${i + 2}.sim-vn-at>:not(.sim-vn-cut):not(.sim-vn-who):not(.sim-vn-inline){animation-duration:${(i + 2) * VN_TYPE_STEP}ms}`),
+    `${P} .sim-vn-pg.sim-vn-done.sim-vn-at>:not(.sim-vn-cut):not(.sim-vn-who):not(.sim-vn-inline){animation:none;mask-image:none}`,
+    `${P} .sim-vn-pgbar{position:absolute;z-index:3;right:0;bottom:var(--simvn-bot);display:flex;align-items:center;gap:10px;height:40px;padding:0 16px;color:#dfe7f5;font-size:13px;user-select:none;${MOVE}}`,
+    `${C}.sim-vn-paged .sim-vn-pgbar{right:${side}%}`, `${P}.sim-vn-hidebox .sim-vn-pgbar{opacity:0;pointer-events:none}`,
+    `${P} .sim-vn-back{padding:4px 12px;border-radius:7px;background:rgba(255,255,255,.12);cursor:pointer}`,
+    `${P} .sim-vn-more{animation:simvn-more .9s ease-in-out infinite alternate}`, `${P}.sim-vn-last .sim-vn-more{visibility:hidden}`,
+    `@media (prefers-reduced-motion:reduce){${body}{animation:none!important;mask-image:none!important}${P} .sim-vn-layer.sim-vn-lon{transition:none}${P} .sim-vn-more{animation:none}}`,
+  ];
+}
 
 /** 전체화면 — 틀에 sim-vn-full이 붙었을 때. 기본이 UI 1(기둥 오른쪽), sim-vn-center면 UI 2(기둥 가운데) */
 function fullRules(cfg) {
@@ -533,29 +570,33 @@ function fullRules(cfg) {
     `${C} .sim-vn-ch-c,${C} .sim-vn-ch-l{left:${side / 2}%}`, `${C} .sim-vn-ch-r{left:${100 - side / 2}%}`,
     `${F}.sim-vn-hidebox .sim-vn-ch-c{left:50%}`, `${F}.sim-vn-hidebox .sim-vn-ch-l{left:28%}`, `${F}.sim-vn-hidebox .sim-vn-ch-r{left:72%}`,
     // 기둥 셋 — 상태창 칸 · 대사창 · 단추 칸. 상태창 바탕(::after)은 따로 깐다: 테마 바탕이 비쳐서 그림 위에서 글이 안 읽힌다
-    `${F} .sim-vn-stage::after{content:"";position:absolute;z-index:1;top:0;right:0;left:auto;width:${W}%;height:var(--simvn-top);${GLASS};${MOVE}}`,
-    `${F} .sim-status{position:absolute;z-index:1;top:0;right:0;left:auto;width:${W}%;height:var(--simvn-top);max-width:100%;overflow-y:auto;margin:0;border-radius:0;box-sizing:border-box;${MOVE}}`,
+    `${F} .sim-vn-stage::after{content:"";position:absolute;z-index:1;top:0;right:0;left:auto;width:${W}%;height:var(--simvn-fit,var(--simvn-top));${GLASS};${MOVE}}`,
+    `${F} .sim-status{position:absolute;z-index:1;top:0;right:0;left:auto;width:${W}%;height:auto;max-height:var(--simvn-top);max-width:100%;overflow-y:auto;margin:0;border-radius:0;box-sizing:border-box;${MOVE}}`,
+    // 상태창 칸은 내용만큼만 (v1.35.0) — 탭을 바꿀 때 대사창이 오르내리지 않게 모든 탭을 겹쳐 두고 가장 긴 탭의 높이로 선다. 대사창 자리(--simvn-fit)는 어댑터가 잰다
+    `${F} .sim-panels{display:grid}`, `${F} .sim-panels>.sim-panel{display:block;grid-area:1/1;visibility:hidden}`,
+    ...Array.from({ length: 16 }, (_, i) => `${F} .sim-tabin-${i}:checked~.sim-panels>.sim-panel-${i}{visibility:visible}`),
+    ...ownActions(F, cfg.actions),
     ...(cfg.statusPct ? [] : [`${F} .sim-status{display:none}`]),
-    `${F} .sim-vn-box{position:absolute;top:var(--simvn-top);bottom:var(--simvn-bot);right:0;left:auto;width:${W}%;margin:0;flex:none;box-sizing:border-box;padding:14px 22px 16px;background:rgba(10,12,18,.78);backdrop-filter:blur(3px);border:0;border-left:${LINE};${MOVE}}`,
+    `${F} .sim-vn-box{position:absolute;top:var(--simvn-fit,var(--simvn-top));bottom:var(--simvn-bot);right:0;left:auto;width:${W}%;margin:0;flex:none;box-sizing:border-box;padding:14px 22px 16px;background:rgba(10,12,18,.78);backdrop-filter:blur(3px);border:0;border-left:${LINE};${MOVE}}`,
     `${F} .sim-vn-btns{position:absolute;z-index:1;bottom:0;right:0;left:auto;width:${W}%;height:var(--simvn-bot);display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(34px,1fr);gap:8px;overflow-y:auto;box-sizing:border-box;margin:0;padding:10px 14px;border:${LINE};${GLASS};${MOVE}}`,
     `${F}.sim-vn-nobt .sim-vn-btns{display:none}`,
-    // 눌러 넘기기 (v1.33.0) — 컷 첫머리가 맨 위에 섰을 때 다음 컷이 벌써 바뀌는 구간(위쪽 45%)에 들어와 있지 않게 벌린다
-    `${F} .sim-vn-box{scroll-padding:${VN_STOP_PAD}px 0;cursor:pointer;user-select:none}`, `${F} .sim-vn-stage{cursor:pointer;user-select:none}`,   // 빨리 누르면 낱말이 긁힌다 — 글을 고르려면 전체화면을 끈다
-    `${F} .sim-vn-box .sim-vn-cut{margin-top:clamp(0px,calc(50cqh - 66px),260px)}`, `${F} .sim-vn-box .sim-vn-top~.sim-vn-cut:nth-child(2),${F} .sim-vn-box .sim-vn-cut+.sim-vn-cut{margin-top:0}`,
+    '.sim-vn-pb.sim-vn-armed::before{content:"✓";margin-right:5px}',
     '.sim-vn-pb{display:flex;align-items:center;justify-content:center;min-width:0;text-align:center;overflow-wrap:anywhere;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e8e8f0;font-size:13px;line-height:1.25;cursor:pointer;user-select:none}',
     `${C} .sim-status,${C} .sim-vn-stage::after{top:${TAB_H}px;right:auto;left:${side}%}`,
-    `${C} .sim-vn-box{top:calc(${TAB_H}px + var(--simvn-top));right:auto;left:${side}%;border-right:${LINE}}`,
+    `${C} .sim-vn-box{top:calc(${TAB_H}px + var(--simvn-fit,var(--simvn-top)));right:auto;left:${side}%;border-right:${LINE}}`,
     `${C} .sim-vn-btns{right:auto;left:${side}%}`,
     hidden(column(F), 'translateX(calc(100% + 24px))'),
     hidden(column(C), 'translateY(110vh)'),   // 셋이 같은 거리를 내려간다 — 맨 위 칸은 제 높이만큼으론 칸 밖으로 안 빠진다
     // 손잡이 — UI 1은 기둥 왼쪽 가장자리(대사창 높이 가운데), UI 2는 기둥 위 탭. 기둥을 숨기면 칸 끝에 남는다
-    `${F} .sim-vn-hide{position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;top:calc((var(--simvn-top) + 100% - var(--simvn-bot)) / 2);right:${W}%;transform:translateY(-50%);writing-mode:vertical-rl;padding:16px 7px;border:${LINE};border-right:0;border-radius:10px 0 0 10px;background:rgba(10,12,18,.84);color:#fff;font-size:12px;line-height:1.25;cursor:pointer;user-select:none;transition:right .35s ease,top .35s ease,transform .35s ease}`,
+    `${F} .sim-vn-hide{position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;top:calc((var(--simvn-fit,var(--simvn-top)) + 100% - var(--simvn-bot)) / 2);right:${W}%;transform:translateY(-50%);writing-mode:vertical-rl;padding:16px 7px;border:${LINE};border-right:0;border-radius:10px 0 0 10px;background:rgba(10,12,18,.84);color:#fff;font-size:12px;line-height:1.25;cursor:pointer;user-select:none;transition:right .35s ease,top .35s ease,transform .35s ease}`,
     `${F}.sim-vn-hidebox .sim-vn-hide{right:0}`,
     `${C} .sim-vn-hide{top:0;right:auto;left:50%;height:${TAB_H}px;box-sizing:border-box;transform:translateX(-50%);writing-mode:horizontal-tb;padding:0 18px;border:${LINE};border-bottom:0;border-radius:10px 10px 0 0}`,
     `${C}.sim-vn-hidebox .sim-vn-hide{top:100%;right:auto;transform:translate(-50%,-100%)}`,
     `${F} .sim-vn-swap{display:block}`,
     // 켜고 끄는 이름표 — 글자를 고쳐 쓰지 않고 클래스로 가른다
     `${F} .sim-vn-fs .sim-vn-on{display:none}`, `${F} .sim-vn-fs .sim-vn-off{display:inline}`,
+    `${F} .sim-vn-read{position:absolute;left:10px;top:96px;z-index:3;display:block;${PILL}}`,
+    ...pagedRules(F, C, W, side),
     `${F}.sim-vn-hidebox .sim-vn-hide .sim-vn-on{display:none}`, `${F}.sim-vn-hidebox .sim-vn-hide .sim-vn-off{display:inline}`,
   ];
 }
@@ -591,33 +632,58 @@ function vnCss(cfg, nCuts) {
     ...BASE_RULES, `.sim-vn-stage{position:relative;flex:0 0 ${cfg.stagePct}%;overflow:hidden;background:#101318}`, ...fullRules(cfg),
     `@supports (animation-timeline: --x) {${move.join('')}}`,
     `@supports not (animation-timeline: --x) {${still.join('')}}`,
+    '@keyframes simvn-type{from{mask-position:0 100%,0 0,0 100%}70%{mask-position:0 30%,0 0,0 0}to{mask-position:0 0,0 0,0 0}}',
+    '@keyframes simvn-more{from{transform:translateY(-2px)}to{transform:translateY(3px)}}',
     '@keyframes simvn-in{from{opacity:0}to{opacity:1}}',
     '@keyframes simvn-hold{from{filter:opacity(0)}to{filter:opacity(1)}}',   // 맨 위 예외 — 위 투명도와 곱해진다
     skinCss(cfg),
   ].join('');
 }
 
-// ── 눌러 넘기기 (v1.33.0) ─────────────────────────────────────
-// 전체화면에서 화면을 누르면 다음 멈출 자리(그림이 바뀌는 자리 · 문단 첫머리)까지 내려간다. 스크롤은 그대로고 이건 덧붙이는 편의다.
+// ── 묶음 (v1.35.0) ───────────────────────────────────────────
+// 클릭으로 읽기(vn.read: 'click')의 한 화면 = 이름표 + 대사, 또는 서술 한 문단. 본문의 덩이마다 감싸개를 둘러 두고, 전체화면에서 하나씩만 보인다.
+// 스크롤로 읽을 때는 감싸개가 아무 일도 안 한다 — 그래서 켜고 끄는 데 다시 그릴 필요가 없다.
 
-const VN_STOP_PAD = 14;    // 멈춘 줄 위에 남기는 틈 — CSS scroll-padding과 같은 값
-const VN_STOP_NEAR = 56;   // 앞 자리에서 이만큼 안에 시작하는 문단은 따로 안 멈춘다 (이름표 바로 밑 대사)
+const VN_TYPE_STEP = 200, VN_TYPE_MAX = 12;   // 글이 켜지는 시간 = 단계 × 200ms (클래스로 싣는다 — 메시지 style의 변수는 리수가 거를 수 있다)
+/** 글자 수 → 켜지는 단계 (2~12) */
+const typeStep = (chars) => Math.max(2, Math.min(VN_TYPE_MAX, Math.ceil(chars * 18 / VN_TYPE_STEP)));
+const OWN_BLOCK_RE = /^<div class="sim-vn-(?:cut|who|inline)">/;
+const plainOf = (s) => s.replace(/<(style|script)\b[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->|<[^<>]*>/gi, ' ').replace(/\s+/g, ' ').trim();
+const unclosed = (s) => ['style', 'script', 'textarea'].some((k) => (s.match(new RegExp(`<${k}\\b`, 'gi')) || []).length > (s.match(new RegExp(`</${k}\\s*>`, 'gi')) || []).length)
+  || (s.match(/<!--/g) || []).length > (s.match(/-->/g) || []).length;
 
 /**
- * 다음에 멈출 자리. stops = [{ top, bottom, cut }] 위에서부터, box = { top, bottom }.
- * → { i, block: 'start' | 'end' } 또는 null(끝). 다음 자리로 가면 못 읽고 지나칠 긴 문단이 있으면 그 끝부터 보인다.
+ * extractCuts가 낸 글 → { text, pages: [{ layer, step }] }. 덩이 = 빈 줄로 갈린 것. 우리가 넣은 표식 · 이름표와 글자 없는 줄(구분선)은 다음 글에 붙는다.
+ * 코드 울타리 · 모델이 쓴 상자 · 표 안에서는 가르지 않는다. layer = 그 묶음에서 보일 무대 층.
  */
-function vnNextStop(stops, box) {
-  let prev = -Infinity, to = -1;
-  for (let i = 0; i < stops.length; i++) {
-    const s = stops[i];
-    if (!s.cut && s.top - prev < VN_STOP_NEAR) continue;
-    prev = s.top;
-    if (s.top > box.top + VN_STOP_PAD + 10) { to = i; break; }
+function wrapPages(text) {
+  const blocks = [];
+  let cur = [], fence = null, depth = 0;
+  const cut = () => { if (cur.length) blocks.push(cur.join('\n')); cur = []; };
+  for (const line of String(text).split('\n')) {
+    const f = FENCE_RE.exec(line);
+    if (fence) { cur.push(line); if (f && f[1][0] === fence[0] && f[1].length >= fence.length && line.trim() === f[1]) fence = null; continue; }
+    if (f) { fence = f[1]; cur.push(line); continue; }
+    if (!line.trim() && depth === 0 && !unclosed(cur.join('\n'))) { cut(); continue; }
+    cur.push(line);
+    for (const m of line.matchAll(BOX_RE)) depth = Math.max(0, depth + (m[1] ? -1 : 1));
   }
-  const last = to < 0 ? stops.length : to;
-  for (let i = 0; i < last; i++) if (!stops[i].cut && stops[i].top < box.bottom && stops[i].bottom > box.bottom + 4) return { i, block: 'end' };
-  return to < 0 ? null : { i: to, block: 'start' };
+  cut();
+  const groups = [];
+  let lead = [];
+  for (const b of blocks) {
+    lead.push(b);
+    if (OWN_BLOCK_RE.test(b) || !/[\p{L}\p{N}]/u.test(plainOf(b))) { if (!/<(?:m?img|video|table|iframe|audio)\b/i.test(b) || OWN_BLOCK_RE.test(b)) continue; }
+    groups.push(lead); lead = [];
+  }
+  if (lead.length) { if (groups.length) groups[groups.length - 1].push(...lead); else groups.push(lead); }
+  let layer = 0;
+  const pages = groups.map((g) => {
+    const all = g.join('\n');
+    for (const m of all.matchAll(/sim-vn-s-(\d+)/g)) layer = Number(m[1]);
+    return { layer, step: typeStep(plainOf(g.filter((b) => !OWN_BLOCK_RE.test(b)).join(' ')).length) };
+  });
+  return { pages, groups };
 }
 
 // ── 조립 ─────────────────────────────────────────────────────
@@ -627,13 +693,13 @@ const assetUrl = (name) => `{{raw::${String(name).replace(/[{}()<>"'\\|\r\n]/g, 
 const hueOf = (s) => { let h = 0; for (const ch of String(s ?? '')) h = (h * 31 + ch.codePointAt(0)) >>> 0; return h % 360; };
 
 /** 전체화면 고정 — 훅 출력과 어댑터가 같은 글자를 쓴다. z-index는 리수 메뉴 · 권한창(50~)보다 아래 */
-const vnPinStyle = (p) => `position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0`;
+const vnPinStyle = (p) => `position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0${p.fit > 0 ? `;--simvn-fit:${p.fit}px` : ''}`;
 
-function layerHtml(layer, i) {
+function layerHtml(layer, i, on) {
   const h = hueOf(layer.place);
   const bg = layer.bg ? `url(${assetUrl(layer.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;
   const chars = layer.chars.map((c) => `<img class="sim-vn-ch sim-vn-ch-${c.pos}" src="${assetUrl(c.name)}" alt="">`).join('');
-  return `<div class="sim-vn-layer sim-vn-l-${i}" style="background-image:${bg}">${chars}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div>`;
+  return `<div class="${on ? 'sim-vn-lon ' : ''}sim-vn-layer sim-vn-l-${i}" style="background-image:${bg}">${chars}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div>`;
 }
 
 /**
@@ -650,28 +716,36 @@ function renderVnMessage(content, ctx) {
     startPlace: ctx.startWords ? ctx.startPlace ?? '' : null, endPlace: ctx.endPlace, prevChars: ctx.prevChars,
   });
   const buttons = ctx.buttons || [];
+  // 묶음 (v1.35.0) — at = 이 글에서 지금 보는 묶음 { i, age(ms) }. 다시 그려져도 읽던 자리, 켜지던 글도 켜지던 데서
+  const { pages, groups } = wrapPages(body.text);
+  const last = Math.max(0, pages.length - 1), at = Math.max(0, Math.min(last, ctx.at?.i || 0)), age = Math.max(0, ctx.at?.age || 0);
+  const typed = pages[at] && age >= pages[at].step * VN_TYPE_STEP;
+  const pageHtml = groups.map((g, i) => `<div class="sim-vn-pg sim-vn-pg-${i} sim-vn-t-${pages[i].step} sim-vn-pl-${pages[i].layer}${i === at ? ` sim-vn-at${typed ? ' sim-vn-done' : ''}` : ''}">\n\n${g.join('\n\n')}\n\n</div>`).join('\n\n');
+  const lit = Math.min(pages[at]?.layer ?? 0, VN_MAX_CUTS - 1);
   const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
-    fs && 'sim-vn-full', fs?.hidden && 'sim-vn-hidebox', fs?.center && 'sim-vn-center'].filter(Boolean).join(' ');
+    fs && 'sim-vn-full', fs?.hidden && 'sim-vn-hidebox', fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', at === last && 'sim-vn-last'].filter(Boolean).join(' ');
   const pin = fs?.pin ? ` style="${vnPinStyle(fs.pin)}"` : '';
   const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
   const html = [
-    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage">${layers.slice(0, VN_MAX_CUTS).map(layerHtml).join('')}`
+    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit)).join('')}`
       + `<span class="sim-vn-fs sim-hit sim-hitvn-fs">${twin('⛶ 전체화면', '▭ 최소화')}</span>`
       + '<span class="sim-vn-swap sim-hit sim-hitvn-swap">⇄ 배치</span>'
+      + `<span class="sim-vn-read sim-hit sim-hitvn-read">${twin('👆 눌러서 읽기', '☰ 스크롤로 읽기')}</span>`
+      + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
       + `</div><style>${vnCss(cfg, layers.length)}</style><div class="sim-vn-box"><span class="sim-vn-top"></span>`,
-    body.text,
+    pageHtml,
     '</div></div>',
     ctx.statusHtml,
-    `<div class="sim-vn-btns">${buttons.map((b, k) => `<span class="sim-vn-pb sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
+    `<div class="sim-vn-btns">${buttons.map((b, k) => `<span class="sim-vn-pb${b.armed ? ' sim-vn-armed' : ''} sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
   ].filter(Boolean).join('\n\n');
-  return { html, lastChars: layers[layers.length - 1].chars.map((c) => c.name) };
+  return { html, pages, lastChars: layers[layers.length - 1].chars.map((c) => c.name) };
 }
 
 module.exports = {
   VN_DEFAULTS, VN_RANGES, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   placeBgName, vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
   tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
-  vnCss, vnPinStyle, renderVnMessage, vnNextStop, VN_STOP_PAD,
+  vnCss, vnPinStyle, renderVnMessage, wrapPages, VN_READS, VN_TYPE_STEP,
 };

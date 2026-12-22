@@ -17952,9 +17952,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
       field('전체화면 배치', mark(bindSelect(V.layout ?? D.layout, [['right', 'UI 1 — 왼쪽 무대 · 오른쪽 기둥'], ['center', 'UI 2 — 가운데 기둥 · 양옆 인물']],
         (x) => { if (x === D.layout) delete V.layout; else V.layout = x; rerender(); }), 'layout'), '플레이어가 전체화면 안에서 [⇄]로 바꿀 수 있어요.'),
+      field('전체화면에서 읽는 법', mark(bindSelect(V.read ?? 'scroll', [['scroll', '스크롤 — 대사창을 내리며'], ['click', '클릭 — 누를 때마다 한 묶음씩']],
+        (x) => { if (x === 'scroll') delete V.read; else V.read = x; rerender(); }), 'read'), '한 묶음 = 이름표와 대사, 또는 서술 한 문단이에요. 플레이어가 전체화면 안에서 바꿀 수 있어요.'),
       num('stagePct', '메시지 안 무대 높이', '나머지가 대사창이에요'),
       num('sideW', '기둥 폭', '전체화면에서 상태창 · 대사창 · 단추가 모인 기둥이에요'),
-      num('statusPct', '상태창 칸 높이', '기둥 맨 위예요. 0이면 없어요'),
+      num('statusPct', '상태창 칸 최대 높이', '내용만큼만 서고 여기까지 자라요. 0이면 없어요'),
       num('buttonsPct', '단추 칸 높이', '기둥 맨 아래 게임 패널 단추예요. 0이면 없어요'),
       num('figPct', '전체화면 인물 크기', '100을 넘기면 다리 쪽이 잘리며 커져요')));
 

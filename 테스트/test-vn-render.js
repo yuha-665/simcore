@@ -204,7 +204,7 @@ async function sweep(pg, k, tag) {
       await pg.addScriptTag({ content: PROBE });
       await pg.evaluate((body) => {
         const wrap = (e) => e && { getClassName: async () => e.className, addClass: async (c) => e.classList.add(c), removeClass: async (c) => e.classList.remove(c), setStyleAttribute: async (v) => e.setAttribute('style', v),
-          getBoundingClientRect: async () => e.getBoundingClientRect(), getParent: async () => wrap(e.parentElement), querySelector: async (q) => wrap(e.querySelector(q)), scrollIntoView: async (o) => e.scrollIntoView(o),
+          getBoundingClientRect: async () => e.getBoundingClientRect(), getParent: async () => wrap(e.parentElement), querySelector: async (q) => wrap(e.querySelector(q)), scrollIntoView: async (o) => e.scrollIntoView(o), setTextContent: async (x) => { e.textContent = x; },
           querySelectorAll: async (q) => { const xs = [...e.querySelectorAll(q)]; return { length: async () => xs.length, at: async (i) => wrap(xs[i]) }; } };
         window.acts = []; const kv = {};
         const env = { vnMod: SC.require('vn'), decodeHitClass: SC.require('render').decodeHitClass, schema: { vn: { on: true } }, session: {}, hitDoc: wrap(document.documentElement), hitState: 'on', panelVisible: false, hitLastClick: null, histStates: new Map(), currentChaId: 'c',
@@ -236,22 +236,27 @@ async function sweep(pg, k, tag) {
       ck('어댑터: [⇄] → 기둥이 가운데로', await pg.evaluate(() => { const b = document.querySelector('.sim-vn-n-3 .sim-vn-box').getBoundingClientRect(); return Math.abs((b.left + b.right) / 2 - 800) < 2; }), '');
       await pg.setViewportSize({ width: 1400, height: 900 }); await pg.evaluate(() => { document.querySelector('main').style.width = '1000px'; }); await pg.waitForTimeout(700);
       ck('어댑터: 칸이 좁아지면 순찰이 따라간다', (await box())[2] === 1200, JSON.stringify(await box()));
-      // 눌러 넘기기 (v1.33.0) — 대사창 · 무대의 빈 곳을 누르면 다음 자리로. 컷을 건너뛰지 않고, 맨 위에 선 컷의 그림이 보이고, 채팅은 안 움직인다
-      const walk = await pg.evaluate(async () => {
-        const f = document.querySelector('.sim-vn-n-3'), b = f.querySelector('.sim-vn-box'), chatBox = document.querySelector('.default-chat-screen'), at = chatBox.scrollTop;
-        b.scrollTop = 0; const seen = new Set([0]), bad = []; let n = 0, prev = -1;
-        const rest = async () => { let y = -1; for (let i = 0; i < 80 && y !== b.scrollTop; i++) { y = b.scrollTop; await new Promise((r) => setTimeout(r, 60)); } };
-        const shown = () => [...f.querySelectorAll('.sim-vn-layer')].reduce((m, l, i) => { const c = getComputedStyle(l), h = /opacity\(([^)]*)\)/.exec(c.filter); return Number(c.opacity) * (h ? parseFloat(h[1]) : 1) > 0.95 ? i : m; }, 0);
-        while (n < 60 && prev !== b.scrollTop) {
-          prev = b.scrollTop; const r = (n % 2 ? b : f.querySelector('.sim-vn-stage')).getBoundingClientRect();
-          document.elementFromPoint(n % 2 ? r.left + 30 : r.left + 20, r.top + r.height / 2).dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: n % 2 ? r.left + 30 : r.left + 20, clientY: r.top + r.height / 2 }));
-          await window.busy; await new Promise((r2) => setTimeout(r2, 60)); await rest(); api.fs().step = null; n++;
-          const top = b.getBoundingClientRect().top; let cur = 0; f.querySelectorAll('.sim-vn-m').forEach((m, i) => { if (m.getBoundingClientRect().top <= top + 30) cur = i; });
-          seen.add(cur); if (b.scrollTop !== prev && shown() !== cur) bad.push([n, cur, shown()]);
-        }
-        return { n, seen: seen.size, cuts: f.querySelectorAll('.sim-vn-m').length, bad, moved: chatBox.scrollTop - at };
-      });
-      ck('어댑터: 눌러 넘기기 — 컷을 다 지나고, 그 컷의 그림이 보이고, 채팅은 제자리', walk.seen === walk.cuts && !walk.bad.length && walk.moved === 0 && walk.n < 60, JSON.stringify(walk));
+      // 눌러서 읽기 (v1.35.0) — 스크롤로 읽을 때는 눌러도 가만히, 바꾸면 누를 때마다 한 묶음. 켜지는 중에 누르면 마저 켠다. 채팅은 안 움직인다
+      const look = () => pg.evaluate(() => { const f = document.querySelector('.sim-vn-n-3'), up = [...f.querySelectorAll('.sim-vn-layer')].findIndex((l) => getComputedStyle(l).zIndex === '0'), vis = [...f.querySelectorAll('.sim-vn-pg')].filter((x) => x.offsetHeight > 0), marks = [...f.querySelectorAll('.sim-vn-pg')].map((x) => [...x.querySelectorAll('.sim-vn-m')].length), at = [...f.querySelectorAll('.sim-vn-pg')].indexOf(vis[0]);
+        return { vis: vis.length, at, no: f.querySelector('.sim-vn-pgno').textContent, up, want: Math.max(0, marks.slice(0, at + 1).reduce((a, b) => a + b, 0) - 1), done: /sim-vn-done/.test(vis[0].className), last: /sim-vn-last/.test(f.className), top: f.querySelector('.sim-vn-box').scrollTop, chat: document.querySelector('.default-chat-screen').scrollTop }; });
+      const s0 = await look(); await click(...await mid('.sim-vn-box')); await pg.waitForTimeout(200); const s1 = await look();
+      ck('어댑터: 스크롤로 읽을 때는 눌러도 안 넘어간다', s1.vis > 1 && s1.top === s0.top, JSON.stringify([s0, s1]));
+      await click(...await mid('.sim-vn-read')); const a0 = await look(); await pg.waitForTimeout(200); await click(...await mid('.sim-vn-box')); const a1 = await look(); await pg.waitForTimeout(170); await click(...await mid('.sim-vn-box')); const a2 = await look();
+      ck('어댑터: [눌러서 읽기] → 한 묶음만. 채팅을 다시 읽어 기억이 비었어도 화면에서 되읽어 넘어간다', a0.vis === 1 && a1.at === a0.at + 1 && a1.vis === 1, JSON.stringify([a0, a1]));
+      ck('어댑터: 켜지는 중에 누르면 넘기지 않고 마저 켠다', !a1.done && a2.at === a1.at && a2.done, JSON.stringify([a1, a2]));
+      const walk = { n: 0, bad: [] }; let w = a2;
+      const stage = await pg.evaluate(() => { const b = document.querySelector('.sim-vn-n-3 .sim-vn-stage').getBoundingClientRect(); return [b.left + 200, b.top + b.height / 2]; });
+      while (!w.last && walk.n++ < 40) {   // 켜지는 중이면 마저 켜고, 칸보다 길면 끝을 보이고, 그다음에 넘어간다 — 많아야 세 번
+        const from = w.at; let k = 0;
+        do { await pg.waitForTimeout(k ? 320 : 170); await click(...(k % 2 ? stage : await mid('.sim-vn-box'))); w = await look(); } while (w.at === from && ++k < 4);
+        if (w.vis !== 1 || w.up !== w.want || w.at !== from + 1 || w.no !== `${w.at + 1} / ${a0.no.split(' / ')[1]}`) walk.bad.push(w);
+      }
+      ck('어댑터: 끝까지 한 묶음씩 — 건너뛰지 않고, 그림과 쪽수가 맞고, 채팅은 제자리', w.last && !walk.bad.length && w.chat === s0.chat, JSON.stringify([walk, w]).slice(0, 500));
+      for (let k = 0; k < 3; k++) { await pg.waitForTimeout(320); await click(...await mid('.sim-vn-box')); } const e1 = await look(); await click(...await mid('.sim-vn-back')); const e2 = await look();
+      ck('어댑터: 끝에서는 가만히 · [◀]는 앞 묶음을 다 켜진 채로', e1.at === w.at && e2.at === w.at - 1 && e2.done && !e2.last, JSON.stringify([e1, e2]));
+      await click(...await mid('.sim-vn-read')); ck('어댑터: [스크롤로 읽기] → 전부 다시 보인다', (await look()).vis > 1, '');
+      const fitted = await pg.evaluate(() => { const f = document.querySelector('.sim-vn-n-3'), s = f.querySelector('.sim-status'), h0 = s.offsetHeight; [...s.children].forEach((x, i) => { if (i < 1 || i > 4) x.remove(); }); return new Promise((ok) => setTimeout(() => { const a = s.getBoundingClientRect(), b = f.querySelector('.sim-vn-box').getBoundingClientRect(); ok([Math.round(a.height), Math.round(b.top - a.bottom), h0]); }, 900)); });
+      ck('어댑터: 상태창이 짧아지면 대사창이 바로 밑까지 올라온다', fitted[0] < fitted[2] && Math.abs(fitted[1]) <= 2, JSON.stringify(fitted));
       await click(...await mid('.sim-vn-fs'));
       ck('어댑터: [▭] → 전부 제자리', await pg.evaluate(() => [...document.querySelectorAll('.sim-vn-frame')].every((f) => !f.getAttribute('style') && !/sim-vn-(full|center|hidebox)/.test(f.className) && f.offsetHeight > 0) && !api.fs()), '');
       await pg.close();

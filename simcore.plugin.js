@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.34.0
-//@display-name SimCore (시뮬 엔진) v1.34.0 🚉 노선도 · 전광판
+//@version 1.35.0
+//@display-name SimCore (시뮬 엔진) v1.35.0 💬 한 묶음씩 읽기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,13 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.35.0 ───────────────────────────────────────────────
+// 💬 한 묶음씩 읽기 (2026-12-23, 바이오로이드 타이쿤 실기 피드백). VN 전체화면만 달라진다.
+// - vn.read: 'click' — 누를 때마다 이름표 + 대사, 또는 서술 한 문단이 하나씩 나온다. 글은 전광판처럼 점으로 켜지고, 켜지는 중에 누르면 마저 켠다.
+//   그림은 시간으로 떠오른다. [◀]로 되짚고, [☰ 스크롤로 읽기]로 언제든 바꾼다(캐릭터마다 기억). 기본은 'scroll'.
+// - 스크롤로 읽을 때는 눌러도 안 넘어가고(v1.33.0의 눌러 넘기기를 대신한다), 글을 다시 긁을 수 있다.
+// - 상태창 칸이 내용만큼만 선다 — statusPct는 이제 가장 클 때의 높이. 전체화면 단추 칸에 있는 액션은 상태창에서 빠지고, 걸어 두면 단추에 ✓가 붙는다.
 //
 // ── v1.34.0 ───────────────────────────────────────────────
 // 🚉 노선도 · 💡 전광판 (2026-12-22, 바이오로이드 타이쿤 집 점검 피드백). 안 적은 봇은 그대로다.
@@ -4673,6 +4680,7 @@ SimCore.define("vn", function (require, module, exports) {
 const { evaluate, truthy } = require('./expr');
 const { findAnchor, packChars, resolveInPack } = require('./assets');
 
+const VN_READS = ['scroll', 'click'];     // 전체화면에서 읽는 법 — 스크롤 · 눌러서 한 묶음씩 (v1.35.0)
 const VN_LAYOUTS = ['right', 'center'];   // 전체화면 배치 — UI 1(기둥 오른쪽) · UI 2(기둥 가운데)
 const VN_MAX_CUTS = 60;                   // CSS가 바꾸는 컷 상한 (timeline-scope 글자가 고정이라 끝이 있다)
 const VN_HOLD_PX = 40;                    // 맨 위 예외 — 대사창을 이만큼 내리는 동안 둘째 그림으로 넘어간다
@@ -4680,7 +4688,7 @@ const VN_DEFAULTS = Object.freeze({
   stagePct: 60, layout: 'right', sideW: 28, statusPct: 34, buttonsPct: 15, figPct: 100,
   bg: Object.freeze({ pattern: 'bg.{place}.{time}.{weather}' }),
 });
-const VN_RANGES = { stagePct: [25, 85], sideW: [18, 50], statusPct: [0, 50], buttonsPct: [0, 30], figPct: [60, 150] };
+const VN_RANGES = { stagePct: [25, 85], sideW: [18, 50], statusPct: [0, 60], buttonsPct: [0, 30], figPct: [60, 150] };
 const STEP_RE = /\{(place|time|weather)\}/g;
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
@@ -4708,6 +4716,7 @@ function vnConfig(schema) {
   if (!isObj(v) || v.on !== true) return null;
   const b = isObj(v.bg) ? v.bg : {};
   const out = { layout: VN_LAYOUTS.includes(v.layout) ? v.layout : VN_DEFAULTS.layout };
+  const read = VN_READS.includes(v.read) ? v.read : 'scroll';
   for (const k of Object.keys(VN_RANGES)) out[k] = inRange(k, v[k]) ? v[k] : VN_DEFAULTS[k];
   return {
     stagePct: out.stagePct, layout: out.layout, sideW: out.sideW,
@@ -4721,6 +4730,7 @@ function vnConfig(schema) {
       weather: isObj(b.weather) && Object.keys(b.weather).length ? { ...b.weather } : null,
       ...(isObj(b.fallback) ? { fallback: Object.fromEntries(['time', 'weather'].map((k) => [k, Array.isArray(b.fallback[k]) ? b.fallback[k].filter(filled).map((x) => x.trim()) : []])) } : {}),
     },
+    ...(read !== 'scroll' ? { read } : {}),
     ...(filled(v.css) ? { css: v.css } : {}), ...(isObj(v.names) ? { names: { ...v.names } } : {}),
     ...(Array.isArray(v.actions) ? { actions: v.actions.filter(filled) } : {}),
   };
@@ -4748,6 +4758,7 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
     if (v[k] != null && !inRange(k, v[k])) err(`${P}.${k}`, `${k}는 ${lo}~${hi} 숫자예요`);
   }
   if (v.layout != null && !VN_LAYOUTS.includes(v.layout)) err(`${P}.layout`, `배치는 ${VN_LAYOUTS.join(' · ')} 중 하나예요`);
+  if (v.read != null && !VN_READS.includes(v.read)) err(`${P}.read`, `읽는 법은 ${VN_READS.join(' · ')} 중 하나예요`);
   if (v.css != null && typeof v.css !== 'string') err(`${P}.css`, 'css는 문자열이에요 (.sim-vn-frame 안쪽만 꾸며요)');
   if (v.names != null && (!isObj(v.names) || Object.values(v.names).some((x) => typeof x !== 'string'))) err(`${P}.names`, 'names는 { "그림 이름의 인물 낱말": "보일 이름" }이에요');
   if (v.actions != null) {
@@ -5146,6 +5157,7 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, pre
 //     컷 번호 규칙은 번호만으로 글자가 정해진다. timeline-scope 목록도 늘 60개다.
 // 그림 바꾸기: 컷 i의 표식이 대사창 위쪽 30~45%를 지나는 동안 층 i가 나타난다(뒤 층이 앞 층을 덮는다). 권한도 플러그인 JS도 필요 없다.
 
+const PAGE_H = 28;  // 클릭으로 읽을 때 대사창 높이(%)
 const TAB_H = 28;   // UI 2에서 기둥 위에 붙는 손잡이 탭 높이(px)
 const SCOPE_RULE = `.sim-vn-frame{timeline-scope:--simvng,${Array.from({ length: VN_MAX_CUTS }, (_, i) => `--simvn${i}`).join(',')}}`;
 const PILL = 'padding:4px 12px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;line-height:1.5;cursor:pointer;user-select:none';
@@ -5173,9 +5185,41 @@ const BASE_RULES = [
   '.sim-vn-fsok .sim-vn-fs{display:block}',
   `.sim-vn-swap{position:absolute;left:10px;top:66px;z-index:3;display:none;${PILL}}`,
   '.sim-vn-hide{display:none}',
+  '.sim-vn-read,.sim-vn-pgbar{display:none}',
   '.sim-vn-btns{display:none}',
   '.sim-vn-off{display:none}',
 ];
+
+/** 전체화면 단추 칸에 있는 액션은 상태창에서 뺀다 — 같은 단추가 위아래로 둘이 되지 않게 (유저 2026-12-23) */
+function ownActions(F, ids) {
+  if (!ids?.length) return [];
+  const mine = ids.filter((x) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(x)).map((x) => `.sim-hitact-${x}`).join(',');
+  return mine ? [`${F}:not(.sim-vn-nobt) .sim-status :is(${mine}){display:none}`, `${F}:not(.sim-vn-nobt) .sim-status .sim-actions:not(:has(.sim-action:not(${mine}))){display:none}`] : [];
+}
+
+/** 클릭으로 읽기 — 틀에 sim-vn-paged가 붙었을 때. 묶음 하나(sim-vn-at)와 층 하나(sim-vn-lon)만 보인다. 그림은 스크롤이 아니라 시간으로 바뀐다 */
+function pagedRules(F, C, W, side) {
+  const P = `${F}.sim-vn-paged`, now = `${P} .sim-vn-pg.sim-vn-at`, body = `${now}>:not(.sim-vn-cut):not(.sim-vn-who):not(.sim-vn-inline)`;
+  return [
+    `${P} .sim-vn-read .sim-vn-on{display:none}`, `${P} .sim-vn-read .sim-vn-off{display:inline}`,
+    `${P} .sim-vn-box{cursor:pointer;user-select:none;scroll-padding:14px 0;padding-bottom:44px}`, `${P} .sim-vn-stage{cursor:pointer;user-select:none;background:none}`,
+    `${P} .sim-vn-box::after{display:none}`, `${P} .sim-vn-box .sim-vn-top{height:0}`,
+    `${P} .sim-vn-pg{display:none}`, `${now}{display:block}`,
+    // 한 묶음은 짧다 — 대사창을 아래쪽에 낮게 깔고 그 위로는 배경이 보인다. 상태창이 길면 그 밑까지만
+    `${P} .sim-vn-box{top:max(var(--simvn-fit,var(--simvn-top)),calc(100% - var(--simvn-bot) - max(230px,${PAGE_H}%)));font-size:1.08em}`, `${C}.sim-vn-paged .sim-vn-box{top:max(calc(${TAB_H}px + var(--simvn-fit,var(--simvn-top))),calc(100% - var(--simvn-bot) - max(230px,${PAGE_H}%)))}`,
+    // 새 그림은 앞 그림 위로 떠오르고, 앞 그림은 다 덮인 뒤에 사라진다 — 바뀌는 동안 어두워지지 않게
+    `${P} .sim-vn-layer{animation:none;opacity:0;z-index:-1;transition:opacity 0s linear .5s}`, `${P} .sim-vn-layer.sim-vn-lon{opacity:1;z-index:0;transition:opacity .45s ease}`,
+    // 글은 전광판처럼 점으로 먼저 켜지고 뒤따라 글자로 찬다 — 점 무늬(가운데 층)는 앞서 가는 빛(셋째 층) 안에서만 보인다
+    `${body}{mask-image:linear-gradient(177deg,#000 49%,transparent 51%),radial-gradient(circle,#000 38%,transparent 55%),linear-gradient(177deg,#000 49%,transparent 51%);mask-size:100% calc(260% + 80px),3px 3px,100% calc(260% + 80px);mask-repeat:no-repeat,repeat,no-repeat;mask-composite:add,intersect;animation:simvn-type 400ms linear both}`,
+    ...Array.from({ length: VN_TYPE_MAX - 1 }, (_, i) => `${P} .sim-vn-t-${i + 2}.sim-vn-at>:not(.sim-vn-cut):not(.sim-vn-who):not(.sim-vn-inline){animation-duration:${(i + 2) * VN_TYPE_STEP}ms}`),
+    `${P} .sim-vn-pg.sim-vn-done.sim-vn-at>:not(.sim-vn-cut):not(.sim-vn-who):not(.sim-vn-inline){animation:none;mask-image:none}`,
+    `${P} .sim-vn-pgbar{position:absolute;z-index:3;right:0;bottom:var(--simvn-bot);display:flex;align-items:center;gap:10px;height:40px;padding:0 16px;color:#dfe7f5;font-size:13px;user-select:none;${MOVE}}`,
+    `${C}.sim-vn-paged .sim-vn-pgbar{right:${side}%}`, `${P}.sim-vn-hidebox .sim-vn-pgbar{opacity:0;pointer-events:none}`,
+    `${P} .sim-vn-back{padding:4px 12px;border-radius:7px;background:rgba(255,255,255,.12);cursor:pointer}`,
+    `${P} .sim-vn-more{animation:simvn-more .9s ease-in-out infinite alternate}`, `${P}.sim-vn-last .sim-vn-more{visibility:hidden}`,
+    `@media (prefers-reduced-motion:reduce){${body}{animation:none!important;mask-image:none!important}${P} .sim-vn-layer.sim-vn-lon{transition:none}${P} .sim-vn-more{animation:none}}`,
+  ];
+}
 
 /** 전체화면 — 틀에 sim-vn-full이 붙었을 때. 기본이 UI 1(기둥 오른쪽), sim-vn-center면 UI 2(기둥 가운데) */
 function fullRules(cfg) {
@@ -5196,29 +5240,33 @@ function fullRules(cfg) {
     `${C} .sim-vn-ch-c,${C} .sim-vn-ch-l{left:${side / 2}%}`, `${C} .sim-vn-ch-r{left:${100 - side / 2}%}`,
     `${F}.sim-vn-hidebox .sim-vn-ch-c{left:50%}`, `${F}.sim-vn-hidebox .sim-vn-ch-l{left:28%}`, `${F}.sim-vn-hidebox .sim-vn-ch-r{left:72%}`,
     // 기둥 셋 — 상태창 칸 · 대사창 · 단추 칸. 상태창 바탕(::after)은 따로 깐다: 테마 바탕이 비쳐서 그림 위에서 글이 안 읽힌다
-    `${F} .sim-vn-stage::after{content:"";position:absolute;z-index:1;top:0;right:0;left:auto;width:${W}%;height:var(--simvn-top);${GLASS};${MOVE}}`,
-    `${F} .sim-status{position:absolute;z-index:1;top:0;right:0;left:auto;width:${W}%;height:var(--simvn-top);max-width:100%;overflow-y:auto;margin:0;border-radius:0;box-sizing:border-box;${MOVE}}`,
+    `${F} .sim-vn-stage::after{content:"";position:absolute;z-index:1;top:0;right:0;left:auto;width:${W}%;height:var(--simvn-fit,var(--simvn-top));${GLASS};${MOVE}}`,
+    `${F} .sim-status{position:absolute;z-index:1;top:0;right:0;left:auto;width:${W}%;height:auto;max-height:var(--simvn-top);max-width:100%;overflow-y:auto;margin:0;border-radius:0;box-sizing:border-box;${MOVE}}`,
+    // 상태창 칸은 내용만큼만 (v1.35.0) — 탭을 바꿀 때 대사창이 오르내리지 않게 모든 탭을 겹쳐 두고 가장 긴 탭의 높이로 선다. 대사창 자리(--simvn-fit)는 어댑터가 잰다
+    `${F} .sim-panels{display:grid}`, `${F} .sim-panels>.sim-panel{display:block;grid-area:1/1;visibility:hidden}`,
+    ...Array.from({ length: 16 }, (_, i) => `${F} .sim-tabin-${i}:checked~.sim-panels>.sim-panel-${i}{visibility:visible}`),
+    ...ownActions(F, cfg.actions),
     ...(cfg.statusPct ? [] : [`${F} .sim-status{display:none}`]),
-    `${F} .sim-vn-box{position:absolute;top:var(--simvn-top);bottom:var(--simvn-bot);right:0;left:auto;width:${W}%;margin:0;flex:none;box-sizing:border-box;padding:14px 22px 16px;background:rgba(10,12,18,.78);backdrop-filter:blur(3px);border:0;border-left:${LINE};${MOVE}}`,
+    `${F} .sim-vn-box{position:absolute;top:var(--simvn-fit,var(--simvn-top));bottom:var(--simvn-bot);right:0;left:auto;width:${W}%;margin:0;flex:none;box-sizing:border-box;padding:14px 22px 16px;background:rgba(10,12,18,.78);backdrop-filter:blur(3px);border:0;border-left:${LINE};${MOVE}}`,
     `${F} .sim-vn-btns{position:absolute;z-index:1;bottom:0;right:0;left:auto;width:${W}%;height:var(--simvn-bot);display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(34px,1fr);gap:8px;overflow-y:auto;box-sizing:border-box;margin:0;padding:10px 14px;border:${LINE};${GLASS};${MOVE}}`,
     `${F}.sim-vn-nobt .sim-vn-btns{display:none}`,
-    // 눌러 넘기기 (v1.33.0) — 컷 첫머리가 맨 위에 섰을 때 다음 컷이 벌써 바뀌는 구간(위쪽 45%)에 들어와 있지 않게 벌린다
-    `${F} .sim-vn-box{scroll-padding:${VN_STOP_PAD}px 0;cursor:pointer;user-select:none}`, `${F} .sim-vn-stage{cursor:pointer;user-select:none}`,   // 빨리 누르면 낱말이 긁힌다 — 글을 고르려면 전체화면을 끈다
-    `${F} .sim-vn-box .sim-vn-cut{margin-top:clamp(0px,calc(50cqh - 66px),260px)}`, `${F} .sim-vn-box .sim-vn-top~.sim-vn-cut:nth-child(2),${F} .sim-vn-box .sim-vn-cut+.sim-vn-cut{margin-top:0}`,
+    '.sim-vn-pb.sim-vn-armed::before{content:"✓";margin-right:5px}',
     '.sim-vn-pb{display:flex;align-items:center;justify-content:center;min-width:0;text-align:center;overflow-wrap:anywhere;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e8e8f0;font-size:13px;line-height:1.25;cursor:pointer;user-select:none}',
     `${C} .sim-status,${C} .sim-vn-stage::after{top:${TAB_H}px;right:auto;left:${side}%}`,
-    `${C} .sim-vn-box{top:calc(${TAB_H}px + var(--simvn-top));right:auto;left:${side}%;border-right:${LINE}}`,
+    `${C} .sim-vn-box{top:calc(${TAB_H}px + var(--simvn-fit,var(--simvn-top)));right:auto;left:${side}%;border-right:${LINE}}`,
     `${C} .sim-vn-btns{right:auto;left:${side}%}`,
     hidden(column(F), 'translateX(calc(100% + 24px))'),
     hidden(column(C), 'translateY(110vh)'),   // 셋이 같은 거리를 내려간다 — 맨 위 칸은 제 높이만큼으론 칸 밖으로 안 빠진다
     // 손잡이 — UI 1은 기둥 왼쪽 가장자리(대사창 높이 가운데), UI 2는 기둥 위 탭. 기둥을 숨기면 칸 끝에 남는다
-    `${F} .sim-vn-hide{position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;top:calc((var(--simvn-top) + 100% - var(--simvn-bot)) / 2);right:${W}%;transform:translateY(-50%);writing-mode:vertical-rl;padding:16px 7px;border:${LINE};border-right:0;border-radius:10px 0 0 10px;background:rgba(10,12,18,.84);color:#fff;font-size:12px;line-height:1.25;cursor:pointer;user-select:none;transition:right .35s ease,top .35s ease,transform .35s ease}`,
+    `${F} .sim-vn-hide{position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;top:calc((var(--simvn-fit,var(--simvn-top)) + 100% - var(--simvn-bot)) / 2);right:${W}%;transform:translateY(-50%);writing-mode:vertical-rl;padding:16px 7px;border:${LINE};border-right:0;border-radius:10px 0 0 10px;background:rgba(10,12,18,.84);color:#fff;font-size:12px;line-height:1.25;cursor:pointer;user-select:none;transition:right .35s ease,top .35s ease,transform .35s ease}`,
     `${F}.sim-vn-hidebox .sim-vn-hide{right:0}`,
     `${C} .sim-vn-hide{top:0;right:auto;left:50%;height:${TAB_H}px;box-sizing:border-box;transform:translateX(-50%);writing-mode:horizontal-tb;padding:0 18px;border:${LINE};border-bottom:0;border-radius:10px 10px 0 0}`,
     `${C}.sim-vn-hidebox .sim-vn-hide{top:100%;right:auto;transform:translate(-50%,-100%)}`,
     `${F} .sim-vn-swap{display:block}`,
     // 켜고 끄는 이름표 — 글자를 고쳐 쓰지 않고 클래스로 가른다
     `${F} .sim-vn-fs .sim-vn-on{display:none}`, `${F} .sim-vn-fs .sim-vn-off{display:inline}`,
+    `${F} .sim-vn-read{position:absolute;left:10px;top:96px;z-index:3;display:block;${PILL}}`,
+    ...pagedRules(F, C, W, side),
     `${F}.sim-vn-hidebox .sim-vn-hide .sim-vn-on{display:none}`, `${F}.sim-vn-hidebox .sim-vn-hide .sim-vn-off{display:inline}`,
   ];
 }
@@ -5254,33 +5302,58 @@ function vnCss(cfg, nCuts) {
     ...BASE_RULES, `.sim-vn-stage{position:relative;flex:0 0 ${cfg.stagePct}%;overflow:hidden;background:#101318}`, ...fullRules(cfg),
     `@supports (animation-timeline: --x) {${move.join('')}}`,
     `@supports not (animation-timeline: --x) {${still.join('')}}`,
+    '@keyframes simvn-type{from{mask-position:0 100%,0 0,0 100%}70%{mask-position:0 30%,0 0,0 0}to{mask-position:0 0,0 0,0 0}}',
+    '@keyframes simvn-more{from{transform:translateY(-2px)}to{transform:translateY(3px)}}',
     '@keyframes simvn-in{from{opacity:0}to{opacity:1}}',
     '@keyframes simvn-hold{from{filter:opacity(0)}to{filter:opacity(1)}}',   // 맨 위 예외 — 위 투명도와 곱해진다
     skinCss(cfg),
   ].join('');
 }
 
-// ── 눌러 넘기기 (v1.33.0) ─────────────────────────────────────
-// 전체화면에서 화면을 누르면 다음 멈출 자리(그림이 바뀌는 자리 · 문단 첫머리)까지 내려간다. 스크롤은 그대로고 이건 덧붙이는 편의다.
+// ── 묶음 (v1.35.0) ───────────────────────────────────────────
+// 클릭으로 읽기(vn.read: 'click')의 한 화면 = 이름표 + 대사, 또는 서술 한 문단. 본문의 덩이마다 감싸개를 둘러 두고, 전체화면에서 하나씩만 보인다.
+// 스크롤로 읽을 때는 감싸개가 아무 일도 안 한다 — 그래서 켜고 끄는 데 다시 그릴 필요가 없다.
 
-const VN_STOP_PAD = 14;    // 멈춘 줄 위에 남기는 틈 — CSS scroll-padding과 같은 값
-const VN_STOP_NEAR = 56;   // 앞 자리에서 이만큼 안에 시작하는 문단은 따로 안 멈춘다 (이름표 바로 밑 대사)
+const VN_TYPE_STEP = 200, VN_TYPE_MAX = 12;   // 글이 켜지는 시간 = 단계 × 200ms (클래스로 싣는다 — 메시지 style의 변수는 리수가 거를 수 있다)
+/** 글자 수 → 켜지는 단계 (2~12) */
+const typeStep = (chars) => Math.max(2, Math.min(VN_TYPE_MAX, Math.ceil(chars * 18 / VN_TYPE_STEP)));
+const OWN_BLOCK_RE = /^<div class="sim-vn-(?:cut|who|inline)">/;
+const plainOf = (s) => s.replace(/<(style|script)\b[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->|<[^<>]*>/gi, ' ').replace(/\s+/g, ' ').trim();
+const unclosed = (s) => ['style', 'script', 'textarea'].some((k) => (s.match(new RegExp(`<${k}\\b`, 'gi')) || []).length > (s.match(new RegExp(`</${k}\\s*>`, 'gi')) || []).length)
+  || (s.match(/<!--/g) || []).length > (s.match(/-->/g) || []).length;
 
 /**
- * 다음에 멈출 자리. stops = [{ top, bottom, cut }] 위에서부터, box = { top, bottom }.
- * → { i, block: 'start' | 'end' } 또는 null(끝). 다음 자리로 가면 못 읽고 지나칠 긴 문단이 있으면 그 끝부터 보인다.
+ * extractCuts가 낸 글 → { text, pages: [{ layer, step }] }. 덩이 = 빈 줄로 갈린 것. 우리가 넣은 표식 · 이름표와 글자 없는 줄(구분선)은 다음 글에 붙는다.
+ * 코드 울타리 · 모델이 쓴 상자 · 표 안에서는 가르지 않는다. layer = 그 묶음에서 보일 무대 층.
  */
-function vnNextStop(stops, box) {
-  let prev = -Infinity, to = -1;
-  for (let i = 0; i < stops.length; i++) {
-    const s = stops[i];
-    if (!s.cut && s.top - prev < VN_STOP_NEAR) continue;
-    prev = s.top;
-    if (s.top > box.top + VN_STOP_PAD + 10) { to = i; break; }
+function wrapPages(text) {
+  const blocks = [];
+  let cur = [], fence = null, depth = 0;
+  const cut = () => { if (cur.length) blocks.push(cur.join('\n')); cur = []; };
+  for (const line of String(text).split('\n')) {
+    const f = FENCE_RE.exec(line);
+    if (fence) { cur.push(line); if (f && f[1][0] === fence[0] && f[1].length >= fence.length && line.trim() === f[1]) fence = null; continue; }
+    if (f) { fence = f[1]; cur.push(line); continue; }
+    if (!line.trim() && depth === 0 && !unclosed(cur.join('\n'))) { cut(); continue; }
+    cur.push(line);
+    for (const m of line.matchAll(BOX_RE)) depth = Math.max(0, depth + (m[1] ? -1 : 1));
   }
-  const last = to < 0 ? stops.length : to;
-  for (let i = 0; i < last; i++) if (!stops[i].cut && stops[i].top < box.bottom && stops[i].bottom > box.bottom + 4) return { i, block: 'end' };
-  return to < 0 ? null : { i: to, block: 'start' };
+  cut();
+  const groups = [];
+  let lead = [];
+  for (const b of blocks) {
+    lead.push(b);
+    if (OWN_BLOCK_RE.test(b) || !/[\p{L}\p{N}]/u.test(plainOf(b))) { if (!/<(?:m?img|video|table|iframe|audio)\b/i.test(b) || OWN_BLOCK_RE.test(b)) continue; }
+    groups.push(lead); lead = [];
+  }
+  if (lead.length) { if (groups.length) groups[groups.length - 1].push(...lead); else groups.push(lead); }
+  let layer = 0;
+  const pages = groups.map((g) => {
+    const all = g.join('\n');
+    for (const m of all.matchAll(/sim-vn-s-(\d+)/g)) layer = Number(m[1]);
+    return { layer, step: typeStep(plainOf(g.filter((b) => !OWN_BLOCK_RE.test(b)).join(' ')).length) };
+  });
+  return { pages, groups };
 }
 
 // ── 조립 ─────────────────────────────────────────────────────
@@ -5290,13 +5363,13 @@ const assetUrl = (name) => `{{raw::${String(name).replace(/[{}()<>"'\\|\r\n]/g, 
 const hueOf = (s) => { let h = 0; for (const ch of String(s ?? '')) h = (h * 31 + ch.codePointAt(0)) >>> 0; return h % 360; };
 
 /** 전체화면 고정 — 훅 출력과 어댑터가 같은 글자를 쓴다. z-index는 리수 메뉴 · 권한창(50~)보다 아래 */
-const vnPinStyle = (p) => `position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0`;
+const vnPinStyle = (p) => `position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0${p.fit > 0 ? `;--simvn-fit:${p.fit}px` : ''}`;
 
-function layerHtml(layer, i) {
+function layerHtml(layer, i, on) {
   const h = hueOf(layer.place);
   const bg = layer.bg ? `url(${assetUrl(layer.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;
   const chars = layer.chars.map((c) => `<img class="sim-vn-ch sim-vn-ch-${c.pos}" src="${assetUrl(c.name)}" alt="">`).join('');
-  return `<div class="sim-vn-layer sim-vn-l-${i}" style="background-image:${bg}">${chars}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div>`;
+  return `<div class="${on ? 'sim-vn-lon ' : ''}sim-vn-layer sim-vn-l-${i}" style="background-image:${bg}">${chars}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div>`;
 }
 
 /**
@@ -5313,30 +5386,38 @@ function renderVnMessage(content, ctx) {
     startPlace: ctx.startWords ? ctx.startPlace ?? '' : null, endPlace: ctx.endPlace, prevChars: ctx.prevChars,
   });
   const buttons = ctx.buttons || [];
+  // 묶음 (v1.35.0) — at = 이 글에서 지금 보는 묶음 { i, age(ms) }. 다시 그려져도 읽던 자리, 켜지던 글도 켜지던 데서
+  const { pages, groups } = wrapPages(body.text);
+  const last = Math.max(0, pages.length - 1), at = Math.max(0, Math.min(last, ctx.at?.i || 0)), age = Math.max(0, ctx.at?.age || 0);
+  const typed = pages[at] && age >= pages[at].step * VN_TYPE_STEP;
+  const pageHtml = groups.map((g, i) => `<div class="sim-vn-pg sim-vn-pg-${i} sim-vn-t-${pages[i].step} sim-vn-pl-${pages[i].layer}${i === at ? ` sim-vn-at${typed ? ' sim-vn-done' : ''}` : ''}">\n\n${g.join('\n\n')}\n\n</div>`).join('\n\n');
+  const lit = Math.min(pages[at]?.layer ?? 0, VN_MAX_CUTS - 1);
   const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
-    fs && 'sim-vn-full', fs?.hidden && 'sim-vn-hidebox', fs?.center && 'sim-vn-center'].filter(Boolean).join(' ');
+    fs && 'sim-vn-full', fs?.hidden && 'sim-vn-hidebox', fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', at === last && 'sim-vn-last'].filter(Boolean).join(' ');
   const pin = fs?.pin ? ` style="${vnPinStyle(fs.pin)}"` : '';
   const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
   const html = [
-    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage">${layers.slice(0, VN_MAX_CUTS).map(layerHtml).join('')}`
+    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit)).join('')}`
       + `<span class="sim-vn-fs sim-hit sim-hitvn-fs">${twin('⛶ 전체화면', '▭ 최소화')}</span>`
       + '<span class="sim-vn-swap sim-hit sim-hitvn-swap">⇄ 배치</span>'
+      + `<span class="sim-vn-read sim-hit sim-hitvn-read">${twin('👆 눌러서 읽기', '☰ 스크롤로 읽기')}</span>`
+      + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
       + `</div><style>${vnCss(cfg, layers.length)}</style><div class="sim-vn-box"><span class="sim-vn-top"></span>`,
-    body.text,
+    pageHtml,
     '</div></div>',
     ctx.statusHtml,
-    `<div class="sim-vn-btns">${buttons.map((b, k) => `<span class="sim-vn-pb sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
+    `<div class="sim-vn-btns">${buttons.map((b, k) => `<span class="sim-vn-pb${b.armed ? ' sim-vn-armed' : ''} sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
   ].filter(Boolean).join('\n\n');
-  return { html, lastChars: layers[layers.length - 1].chars.map((c) => c.name) };
+  return { html, pages, lastChars: layers[layers.length - 1].chars.map((c) => c.name) };
 }
 
 module.exports = {
   VN_DEFAULTS, VN_RANGES, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   placeBgName, vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
   tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
-  vnCss, vnPinStyle, renderVnMessage, vnNextStop, VN_STOP_PAD,
+  vnCss, vnPinStyle, renderVnMessage, wrapPages, VN_READS, VN_TYPE_STEP,
 };
 
 });
@@ -16716,7 +16797,7 @@ function decodeHitClass(className) {
   if (m) return { kind: 'choice', idx: Number(m[1]) };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitsug-(\d+)/); // 다음 행동 제안 칩 (v0.43, 조작줄 전용)
   if (m) return { kind: 'suggest', idx: Number(m[1]) };
-  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitvn-(fs|hide|swap|btn)(?:-(\d+))?(?=\s|$)/); // VN 무대의 단추 (v1.29.0)
+  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitvn-(fs|hide|swap|read|back|btn)(?:-(\d+))?(?=\s|$)/); // VN 무대의 단추 (v1.29.0)
   if (m) return m[1] === 'btn' ? { kind: 'vn', op: 'btn', idx: Number(m[2]) } : { kind: 'vn', op: m[1] };
   return null;
 }
@@ -37340,9 +37421,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
       field('전체화면 배치', mark(bindSelect(V.layout ?? D.layout, [['right', 'UI 1 — 왼쪽 무대 · 오른쪽 기둥'], ['center', 'UI 2 — 가운데 기둥 · 양옆 인물']],
         (x) => { if (x === D.layout) delete V.layout; else V.layout = x; rerender(); }), 'layout'), '플레이어가 전체화면 안에서 [⇄]로 바꿀 수 있어요.'),
+      field('전체화면에서 읽는 법', mark(bindSelect(V.read ?? 'scroll', [['scroll', '스크롤 — 대사창을 내리며'], ['click', '클릭 — 누를 때마다 한 묶음씩']],
+        (x) => { if (x === 'scroll') delete V.read; else V.read = x; rerender(); }), 'read'), '한 묶음 = 이름표와 대사, 또는 서술 한 문단이에요. 플레이어가 전체화면 안에서 바꿀 수 있어요.'),
       num('stagePct', '메시지 안 무대 높이', '나머지가 대사창이에요'),
       num('sideW', '기둥 폭', '전체화면에서 상태창 · 대사창 · 단추가 모인 기둥이에요'),
-      num('statusPct', '상태창 칸 높이', '기둥 맨 위예요. 0이면 없어요'),
+      num('statusPct', '상태창 칸 최대 높이', '내용만큼만 서고 여기까지 자라요. 0이면 없어요'),
       num('buttonsPct', '단추 칸 높이', '기둥 맨 아래 게임 패널 단추예요. 0이면 없어요'),
       num('figPct', '전체화면 인물 크기', '100을 넘기면 다리 쪽이 잘리며 커져요')));
 
@@ -49753,7 +49836,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const VN_ASSETS_TTL_MS = 10000;
   /** 채팅별 기억 — 상태 캐시(histStates)가 새로 서면 같이 새로 선다 (채팅 전환 · 초기화) */
   function vnMem() {
-    if (!vnCache || vnCache.key !== histStates) vnCache = { key: histStates, start: new Map(), chars: new Map(), btns: new Map(), assets: null, assetsAt: 0 };
+    if (!vnCache || vnCache.key !== histStates) vnCache = { key: histStates, start: new Map(), chars: new Map(), btns: new Map(), pages: new Map(), at: new Map(), assets: null, assetsAt: 0 };
     return vnCache;
   }
   function vnKeep(map, k, v) {
@@ -49798,6 +49881,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
   const vnScene = (sch, cfg, st) => vnMod.stateScene(sch, cfg, st, { makeLookup: engine.makeLookup, mapView: mapMod.mapView });
 
+  /** 걸어 둔 액션 id들 — 전체화면 단추에 ✓를 단다 */
+  function vnArmed() {
+    try { return currentActionStates().filter((s) => s.armed).map((s) => s.id); } catch { return []; }
+  }
+
   /** 마커가 붙은 글 하나 → VN 틀 HTML. VN 봇이 아니거나 못 그리면 null — 훅이 지금까지의 길로 그린다 */
   async function vnRender(content, renderFor) {
     const base = vnMod.vnConfig(schema);
@@ -49822,8 +49910,12 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       let prev = -1;
       for (const k of mem.chars.keys()) if (k < n && k > prev) prev = k;
       // vn.actions (v1.31.0) — 전체화면 단추 칸에 함께 둘 액션(하루 마감처럼 늘 쓰는 것). 누르면 상태창 단추와 같은 길로 걸린다
-      const acts = (cfg.actions || []).map((id) => (schema.actions || []).find((a) => a.id === id)).filter(Boolean).map((a) => ({ key: `act_${a.id}`, kind: 'action', tab: a.id, label: a.label ?? a.id, icon: '' }));
+      const acts = (cfg.actions || []).map((id) => (schema.actions || []).find((a) => a.id === id)).filter(Boolean).map((a) => ({ key: `act_${a.id}`, kind: 'action', tab: a.id, label: a.label ?? a.id, icon: '', armed: vnArmed().includes(a.id) }));
       const buttons = cfg.buttonsPct ? [...utilButtonSpecs(), ...acts] : [];
+      // 지금 보는 묶음 (v1.35.0) — 글머리가 바뀌면(리롤 · 새 글) 처음부터, 뒤가 자라는 중이면 읽던 자리 그대로
+      const sig = content.replace(/^\s+/, '').slice(0, 24);
+      let at = mem.at.get(n);
+      if (!at || at.sig !== sig) vnKeep(mem.at, n, at = { i: 0, t: Date.now(), sig, done: false });
       let clickable = false;
       try { clickable = hitState === 'on'; } catch { /* 부팅 중 — 클릭 조작이 아직 안 섰다 */ }
       const r = vnMod.renderVnMessage(stripMarkers(content), {
@@ -49833,8 +49925,10 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
-        fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center } : null,
+        at: { i: at.i, age: at.done ? 1e9 : Date.now() - at.t },
+        fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged } : null,
       });
+      vnKeep(mem.pages, n, r.pages);
       if (r.lastChars.length) vnKeep(mem.chars, n, r.lastChars); else mem.chars.delete(n);
       vnKeep(mem.btns, n, buttons);
       return r.html;
@@ -49845,7 +49939,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // ── VN 전체화면 ── (v1.29.0, 확장층 — docs/design-권한-단계.md) 마지막 VN 메시지의 틀을 채팅 칸에 고정한다.
   // 플레이어가 [⛶]를 누르는 것이 곧 허가다: 누르기 전엔 메인 화면에 아무것도 안 쓰고, [▭] · 채팅 전환 · 언로드 · 제거에서 전부 걷는다.
   // 리수바드는 fixed를 화면이 아니라 어느 조상(main[data-chat-pane], contain:layout)에 가둔다 — 놓인 자리를 재서 어긋난 만큼 메운다.
-  const VN_FULL = ['sim-vn-full', 'sim-vn-hidebox', 'sim-vn-center'];
+  const VN_FULL = ['sim-vn-full', 'sim-vn-hidebox', 'sim-vn-center', 'sim-vn-paged'];
   let vnSyncing = null;
   /**
    * 리수에게 물은 것의 답을 ms까지만 기다린다 (v1.34.0). 답은 드물게 영영 안 온다 — 그때 기다리는 채로 두면 클릭 잠금 · 순찰이 안 풀려
@@ -49869,6 +49963,12 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (used) used.push(...out);
     return out;
   }
+  /** 클래스 이름이 꼭 맞는 요소 하나 — 번호가 붙은 이름은 부분 일치로 찾으면 1이 10에 걸린다 */
+  async function vnPart(root, c, used) {
+    const el = await root.querySelector(`.x-risu-${c},.${c}`);
+    if (used) used.push(el);
+    return el;
+  }
   /** 화면의 VN 틀들 — [{ el, cls, n }] */
   async function vnFrames(used) {
     const els = (await vnList(hitDoc, '[class*="sim-vn-frame"]', used)).filter(Boolean);
@@ -49877,7 +49977,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   }
   // 클래스는 리수가 붙이는 x-risu- 꼴과 맨 꼴을 같이 — 어느 쪽 CSS가 살아 있든 맞게
   async function vnSetClass(el, c, on) {
-    for (const k of [`x-risu-${c}`, c]) await (on ? el.addClass(k) : el.removeClass(k));
+    await Promise.all([`x-risu-${c}`, c].map((k) => (on ? el.addClass(k) : el.removeClass(k))));
   }
 
   /** 고정할 칸 — 채팅 상자에서 입력창 칸과 그 위 플러그인 패널(조작줄)을 뺀 곳 */
@@ -49916,16 +50016,39 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         if (gone() || !t || !frames.length) return;
         const top = frames.reduce((a, b) => (b.n > a.n ? b : a));
         const rects = await Promise.all(frames.map((f) => f.el.getBoundingClientRect()));
-        const place = () => { me.pin = { left: t.left - me.comp.x, top: t.top - me.comp.y, width: t.width, height: t.height }; return top.el.setStyleAttribute(vnMod.vnPinStyle(me.pin)); };
+        const place = () => { me.pin = { left: t.left - me.comp.x, top: t.top - me.comp.y, width: t.width, height: t.height, fit: me.fit }; return top.el.setStyleAttribute(vnMod.vnPinStyle(me.pin)); };
         const off = (r) => Math.max(Math.abs(r.left - t.left), Math.abs(r.top - t.top), Math.abs(r.width - t.width), Math.abs(r.height - t.height)) > 1;
+        // 상태창 칸은 내용만큼만 — 대사창이 그 바로 밑에서 시작하게 높이를 재서 싣는다 (v1.35.0)
+        const fit = async () => {
+          if (me.hidden || gone()) return;
+          const st = await top.el.querySelector('[class*="sim-status"]');
+          used.push(st);
+          const a = st && await st.getBoundingClientRect();
+          if (!a) return;
+          if (!(a.height > 0) || Math.abs((me.fit || 0) - a.height) <= 1.5 || gone()) return;
+          me.fit = Math.round(a.height * 10) / 10;
+          await place();
+        };
+        // 걸어 둔 액션의 ✓ — 다른 데(조작줄 · 상태창)서 걸거나 풀어도 따라간다
+        const marks = async () => {
+          const on = vnArmed(), sig = on.join();
+          if (me.armed === sig || gone()) return;
+          me.armed = sig;
+          const btns = vnMem().btns.get(me.n) || [];
+          for (let k = 0; k < btns.length; k++) {
+            if (btns[k].kind !== 'action') continue;
+            const el = await vnPart(top.el, `sim-hitvn-btn-${k}`, used);
+            if (el) await vnSetClass(el, 'sim-vn-armed', on.includes(btns[k].tab));
+          }
+        };
         me.strip = t.strip;
         for (let i = 0; i < frames.length; i++) {
           if (gone()) return;
           if (frames[i] !== top) { if (rects[i].height > 0) await frames[i].el.setStyleAttribute('display:none'); continue; }
           me.n = top.n;
-          if (!off(rects[i])) continue;
+          if (!off(rects[i])) { await fit(); await marks(); continue; }
           await place();
-          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden], ['sim-vn-center', me.center]]) await vnSetClass(top.el, c, on);
+          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden], ['sim-vn-center', me.center], ['sim-vn-paged', me.paged]]) await vnSetClass(top.el, c, on);
           me.pins++;
           if (gone()) return;
           const r = await top.el.getBoundingClientRect();
@@ -49933,6 +50056,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
             me.comp = { x: me.comp.x + r.left - t.left, y: me.comp.y + r.top - t.top };
             if (!gone()) await place();
           }
+          await fit();
         }
       } catch (e) { console.log('[simcore] VN 전체화면 맞추기 실패:', e.message); }
     };
@@ -49941,18 +50065,25 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     return vnSyncing;
   }
 
-  const vnLayoutKey = () => `sim:vn-layout:${currentChaId}`;
+  const vnLayoutKey = () => `sim:vn-layout:${currentChaId}`, vnReadKey = () => `sim:vn-read:${currentChaId}`;
   async function vnFsOn() {
     const cfg = vnMod.vnConfig(schema);
     if (vnFs || !hitDoc || !cfg) return;
-    const me = vnFs = { n: -1, pin: null, comp: { x: 0, y: 0 }, hidden: false, center: cfg.layout === 'center', pins: 0, strip: false, timer: null };
+    const me = vnFs = { n: -1, pin: null, comp: { x: 0, y: 0 }, hidden: false, center: cfg.layout === 'center', paged: cfg.read === 'click', fit: 0, armed: vnArmed().join(), pins: 0, strip: false, timer: null };
     try {
-      const saved = await Risuai.pluginStorage.getItem(vnLayoutKey());
+      const [saved, read] = await Promise.all([vnLayoutKey(), vnReadKey()].map((k) => Risuai.pluginStorage.getItem(k)));
       if (saved === 'center' || saved === 'right') me.center = saved === 'center';
+      if (read === 'click' || read === 'scroll') me.paged = read === 'click';
     } catch { /* 못 읽으면 봇 기본 배치 */ }
     if (vnFs !== me) return;
     me.timer = setInterval(vnSync, 200);
     await vnSync();
+    vnWake();
+  }
+  /** 묶음 읽기가 화면에 막 켜졌다 — 지금 묶음의 글이 이제부터 켜진다 */
+  function vnWake() {
+    const at = vnFs?.paged && vnMem().at.get(vnFs.n);
+    if (at && !at.done) at.t = Date.now();
   }
   async function vnClear(which) {
     if (vnFs || !hitDoc) return;   // 기다리는 사이 다시 켰다
@@ -49984,11 +50115,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       else if (sp) await openGamePanel(sp.kind, sp.tab);
       return;
     }
-    const swap = hit.op === 'swap';
-    if (swap) vnFs.center = !vnFs.center; else vnFs.hidden = !vnFs.hidden;
-    const on = swap ? vnFs.center : vnFs.hidden, n = vnFs.n;
-    for (const f of await vnFrames()) if (f.n === n) await vnSetClass(f.el, swap ? 'sim-vn-center' : 'sim-vn-hidebox', on);
-    if (swap) { try { await Risuai.pluginStorage.setItem(vnLayoutKey(), on ? 'center' : 'right'); } catch { /* 기억만 못 한다 */ } }
+    if (hit.op === 'back') { await vnTurn(-1); return; }
+    const [k, c] = { swap: ['center', 'sim-vn-center'], read: ['paged', 'sim-vn-paged'], hide: ['hidden', 'sim-vn-hidebox'] }[hit.op];
+    const on = vnFs[k] = !vnFs[k], n = vnFs.n;
+    for (const f of await vnFrames()) if (f.n === n) await vnSetClass(f.el, c, on);
+    if (hit.op === 'read') vnWake();
+    const keep = { swap: [vnLayoutKey(), on ? 'center' : 'right'], read: [vnReadKey(), on ? 'click' : 'scroll'] }[hit.op];
+    if (keep) { try { await Risuai.pluginStorage.setItem(...keep); } catch { /* 기억만 못 한다 */ } }
   }
 
   /**
@@ -50001,7 +50134,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const part = async (q) => { const el = await f.el.querySelector(q); used.push(el); return el; };
     const f = (await vnFrames(used)).find((q) => q.n === vnFs?.n);
     if (!f || !(await inside(f.el))) return hitDoc;
-    for (const c of ['sim-status', 'sim-vn-btns']) {
+    for (const c of ['sim-vn-pgbar', 'sim-status', 'sim-vn-btns']) {
       const el = await part(`[class*="${c}"]`);
       if (await inside(el)) return el;
     }
@@ -50010,31 +50143,51 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   }
 
   /**
-   * 눌러 넘기기 (v1.33.0) — 대사창을 다음 멈출 자리까지 내린다. 자리는 core/vn.js의 vnNextStop이 고른다.
-   * 내려가는 동안의 클릭은 안 받는다(v1.34.0, 유저: 애니메이션이 끝나고 다음 문단으로) — 한 번에 한 자리씩, 그림이 바뀌는 걸 다 보고 넘어간다.
+   * 눌러서 읽기 (v1.35.0) — 묶음(이름표 + 대사, 또는 서술 한 문단)을 하나씩 넘긴다. step = 1 다음 · -1 앞.
+   * 글이 켜지는 중에 누르면 넘기지 않고 마저 켠다 — 연출이 겹치지 않고, 급하면 두 번 눌러 넘어간다. 칸보다 긴 글은 끝을 보인 뒤에.
    */
-  const VN_STEP_MIN = 320, VN_STEP_MAX = 1200;   // 넘긴 뒤 다음 클릭을 받기까지(ms) — 자리에 닿으면 바로, 못 닿는 자리(글 끝)면 최대까지
-  async function vnNext() {
+  async function vnTurn(step) {
     const me = vnFs;
-    if (!me || me.hidden || (me.step && Date.now() - me.step.at < VN_STEP_MIN)) return;
-    const used = [];
+    if (!me || me.hidden || !me.paged) return;   // 스크롤로 읽을 때는 눌러도 가만히
+    const mem = vnMem(), used = [];
     try {
       const f = (await vnFrames(used)).find((q) => q.n === me.n);
-      const box = f && await f.el.querySelector('[class*="sim-vn-box"]');
-      if (!box) return;
-      used.push(box);
-      const [cuts, paras, b] = await Promise.all([vnList(box, '[class*="sim-vn-m"]', used), vnList(box, 'p', used), box.getBoundingClientRect()]);
-      const stops = (await Promise.all([...cuts.map((el) => [el, true]), ...paras.map((el) => [el, false])].filter(([el]) => el)
-        .map(async ([el, cut]) => { const r = await el.getBoundingClientRect(); return { el, cut, top: r.top, bottom: r.bottom }; })))
-        .filter((s) => s.cut || s.bottom > s.top).sort((x, y) => x.top - y.top || y.cut - x.cut);
-      const go = me.step, on = go && go.n === me.n && go.of === stops.length ? stops[go.i] : null;
-      if (on && Date.now() - go.at < VN_STEP_MAX && Math.abs(go.block === 'start' ? on.top - b.top - vnMod.VN_STOP_PAD : on.bottom - b.bottom + vnMod.VN_STOP_PAD) > 3) return;   // 아직 내려가는 중
-      const to = vnMod.vnNextStop(stops, b);
-      if (!to || vnFs !== me) return;
-      me.step = { n: me.n, of: stops.length, i: to.i, block: to.block, at: Date.now() };
-      let calm = false;
-      try { calm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* 못 물으면 부드럽게 */ }
-      await stops[to.i].el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: to.block });
+      if (!f) return;
+      let pages = mem.pages.get(me.n), at = mem.at.get(me.n);
+      if (!pages || !at) {   // 채팅을 다시 읽어 기억이 비었다 — 화면에 그려진 것에서 되읽는다
+        const els = await vnList(f.el, '[class*="sim-vn-pg-"]', used);
+        const cls = (await Promise.all(els.map((el) => safeCall(el, 'getClassName', 'className')))).map(String), num = (c, k) => Number(new RegExp(`sim-vn-${k}-(\\d+)`).exec(c)?.[1] ?? 0);
+        vnKeep(mem.pages, me.n, pages = cls.map((c) => ({ layer: num(c, 'pl'), step: num(c, 't') })));
+        vnKeep(mem.at, me.n, at = { i: Math.max(0, cls.findIndex((c) => /sim-vn-at(?:\s|$)/.test(c))), t: 0, sig: null, done: true });
+      }
+      if (!pages.length) return;
+      const i = Math.min(at.i, pages.length - 1), went = Date.now() - at.t;
+      const now = await vnPart(f.el, `sim-vn-pg-${i}`, used);
+      if (!now) return;
+      if (step > 0) {
+        if (!at.done && went < pages[i].step * vnMod.VN_TYPE_STEP) {
+          if (went < 150) return;   // 방금 넘긴 클릭이 두 번 들어온 것
+          at.done = true;
+          await vnSetClass(now, 'sim-vn-done', true);
+          return;
+        }
+        const box = await vnPart(f.el, 'sim-vn-box', used);
+        const [a, b] = await Promise.all([now.getBoundingClientRect(), box.getBoundingClientRect()]);
+        if (a.bottom > b.bottom + 4) { await now.scrollIntoView({ behavior: 'smooth', block: 'end' }); return; }
+      }
+      const to = i + step;
+      if (to < 0 || to >= pages.length || vnFs !== me) return;
+      const next = await vnPart(f.el, `sim-vn-pg-${to}`, used);
+      if (!next) return;
+      Object.assign(at, { i: to, t: Date.now(), done: step < 0 });   // 되짚어 볼 때는 다시 켜지 않는다
+      const layer = (k) => vnPart(f.el, `sim-vn-l-${pages[k].layer}`, used), moved = pages[to].layer !== pages[i].layer;
+      const [off, on, no] = await Promise.all([moved && layer(i), moved && layer(to), vnPart(f.el, 'sim-vn-pgno', used)]);
+      await Promise.all([
+        vnSetClass(next, 'sim-vn-done', step < 0), vnSetClass(next, 'sim-vn-at', true), vnSetClass(now, 'sim-vn-at', false),
+        on && vnSetClass(on, 'sim-vn-lon', true), off && vnSetClass(off, 'sim-vn-lon', false),
+        vnSetClass(f.el, 'sim-vn-last', to === pages.length - 1), no && no.setTextContent(`${to + 1} / ${pages.length}`),
+      ]);
+      await next.scrollIntoView({ behavior: 'auto', block: 'start' });
     } finally { vnFree(used); }
   }
 
@@ -52467,7 +52620,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (!session || !schema || !hitDoc || panelVisible) return; // 우리 전체화면 패널이 덮는 동안은 무시
       if ((ev.button ?? 0) !== 0) return;
       const root = await vnHitRoot(ev.clientX, ev.clientY, used);   // VN 전체화면이면 눌린 칸 하나만 (v1.29.0)
-      if (!root) { await vnNext(); return; }   // 대사창 — 다음 자리로 (v1.33.0)
+      if (!root) { await vnTurn(1); return; }   // 대사창 — 다음 자리로 (v1.33.0)
       const els = await root.querySelectorAll('[class*="sim-hit"]');
       const n = typeof els.length === 'function' ? await els.length() : els.length;
       // 진단 보강: 후보가 0일 때 "상태창/조작줄이 화면에 있기나 한가"까지 같이 남긴다 —
@@ -52501,7 +52654,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         else if (hit.kind === 'vn') await act(() => vnOnHit(hit), hit.op === 'btn' ? HIT_ACT_MS : HIT_SCAN_MS);   // 전체화면 켜고 끄기에는 기다릴 알림창이 없다
         return; // 첫 명중 하나만
       }
-      if (vnFs && root !== hitDoc && /sim-vn-stage/.test(String(await safeCall(root, 'getClassName', 'className') ?? ''))) await vnNext();   // 무대의 빈 곳
+      if (vnFs && root !== hitDoc && /sim-vn-stage/.test(String(await safeCall(root, 'getClassName', 'className') ?? ''))) await vnTurn(1);   // 무대의 빈 곳
     } catch (e) { console.log('[simcore] 클릭 처리 오류:', e.message); }
     finally { vnFree(used); if (hitScan === mine) hitScan = null; }
   }

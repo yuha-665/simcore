@@ -257,12 +257,12 @@ if (vn && vn.renderVnMessage) {
   // 괄호를 세며 중첩을 본다 — 리수의 css-tools는 하나라도 못 읽으면 <style>을 통째로 버린다
   const nest = (s) => { let d = 0, max = 0, bad = false, head = '', stack = [];
     for (const c of s) {
-      if (c === '{') { stack.push(head.trim()); head = ''; d++; max = Math.max(max, d); if (d > 1 && !/^@(supports|keyframes)/.test(stack[0])) bad = true; }
+      if (c === '{') { stack.push(head.trim()); head = ''; d++; max = Math.max(max, d); if (d > 1 && !/^@(supports|keyframes|media)/.test(stack[0])) bad = true; }
       else if (c === '}') { stack.pop(); d--; head = ''; if (d < 0) bad = true; } else if (c === ';') head = ''; else head += c;
     }
     return { d, max, bad }; };
-  eq('③ CSS: 괄호 짝이 맞고 @supports · @keyframes 말고는 중첩이 없다', nest(css), { d: 0, max: 2, bad: false });
-  ck('③ CSS: 한 줄 · {자리} 없음 · 따옴표 안 괄호 없음', !css.includes('\n') && !/\{[a-z0-9_]*\}/i.test(css) && !/"[^"]*[{}][^"]*"/.test(css.replace(/""/g, '')) && !css.includes('</'), '');
+  eq('③ CSS: 괄호 짝이 맞고 @supports · @keyframes · @media 말고는 중첩이 없다', nest(css), { d: 0, max: 2, bad: false });
+  ck('③ CSS: 한 줄 · {자리} 없음 · 따옴표 안 괄호 없음', !css.includes('\n') && !/\{[a-z0-9_]*\}/i.test(css) && !/"[^"]*[{}][^"]*"/.test(css.replace(/"[^"{}]*"/g, '')) && !css.includes('</'), '');
   const scope = (s) => /\.sim-vn-frame\{timeline-scope:([^}]*)\}/.exec(s)[1];
   const other = vn.vnCss(vn.vnConfig({ vn: { on: true, stagePct: 40, layout: 'center' } }), 9);
   ck('③ CSS: timeline-scope 글자는 늘 같다 (대사창 + 표식 60개)', scope(css) === scope(other) && scope(css) === ['--simvng', ...Array.from({ length: 60 }, (_, i) => `--simvn${i}`)].join(','), scope(css).slice(0, 60));
@@ -291,10 +291,10 @@ if (vn && vn.renderVnMessage) {
   const r = vn.renderVnMessage(BODY, ctx({ moveAnchor: '부두에 닿았다' }));
   const [open, ...tail] = r.html.split('\n\n');
   ck('③ HTML: 여는 부분은 한 블록 — <div>로 시작하고 빈 줄이 없다', open.startsWith('<div class="sim-vn-frame') && open.endsWith('<span class="sim-vn-top"></span>') && open.includes('<div class="sim-vn-box">'), open.slice(-80));
-  eq('③ HTML: 본문 · 닫는 부분 · 상태창 · 단추 칸이 빈 줄로 떨어진 제 블록', [tail[0], tail.slice(-3)[0], tail.slice(-3)[1]], ['<div class="sim-vn-cut"><span class="sim-vn-m sim-vn-s-0"></span></div><div class="sim-vn-inline"><img="azki.smile"></div>', '</div></div>', STATUS]);
+  eq('③ HTML: 본문 · 닫는 부분 · 상태창 · 단추 칸이 빈 줄로 떨어진 제 블록', [tail[1], tail.slice(-3)[0], tail.slice(-3)[1]], ['<div class="sim-vn-cut"><span class="sim-vn-m sim-vn-s-0"></span></div><div class="sim-vn-inline"><img="azki.smile"></div>', '</div></div>', STATUS]);
   ck('③ HTML: 단추 칸이 틀을 닫는다 (이름은 글자로)', /^<div class="sim-vn-btns">.*sim-hitvn-btn-0.*🗺️ 지도.*sim-hitvn-btn-1.*상점 &lt;b&gt;.*<\/div><\/div>$/.test(tail[tail.length - 1]), tail[tail.length - 1]);
   ck('③ HTML: <div>의 짝이 맞다', (r.html.match(/<div/g) || []).length === (r.html.match(/<\/div>/g) || []).length, '');
-  const L = [...open.matchAll(/<div class="sim-vn-layer sim-vn-l-(\d+)" style="([^"]*)">(.*?)<\/div>/g)];
+  const L = [...open.matchAll(/<div class="(?:sim-vn-lon )?sim-vn-layer sim-vn-l-(\d+)" style="([^"]*)">(.*?)<\/div>/g)];
   eq('③ 층: 배경 · 인물 · 장소 이름', L.map((m) => [m[1], m[2], m[3]]), [
     ['0', 'background-image:url({{raw::bg.quarters}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.smile}}" alt=""><span class="sim-vn-place">숙소</span>'],
     ['1', 'background-image:url({{raw::bg.dock.day}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.smile}}" alt=""><span class="sim-vn-place">부두</span>'],
@@ -302,7 +302,7 @@ if (vn && vn.renderVnMessage) {
   eq('③ lastChars: 마지막 층의 인물 이름', [r.lastChars, vn.renderVnMessage('글', ctx()).lastChars, vn.renderVnMessage('글', ctx({ prevChars: [] })).lastChars], [['azki.sad'], ['mina.sad'], []]);
   const cls = (o, body = BODY) => /^<div class="([^"]*)"/.exec(vn.renderVnMessage(body, ctx(o)).html)[1].split(' ');
   eq('③ 틀 클래스: 기본', cls({}), ['sim-vn-frame', 'sim-vn-n-7', 'sim-vn-multi', 'sim-vn-fsok']);
-  eq('③ 틀 클래스: 컷 하나 · 권한 없음 · 상태창 없음 · 단추 없음 · 상태창 위', cls({ fsOk: false, statusHtml: '', buttons: [], statusTop: true }, '글'), ['sim-vn-frame', 'sim-vn-n-7', 'sim-vn-nost', 'sim-vn-nobt', 'sim-vn-stop']);
+  eq('③ 틀 클래스: 컷 하나 · 권한 없음 · 상태창 없음 · 단추 없음 · 상태창 위', cls({ fsOk: false, statusHtml: '', buttons: [], statusTop: true }, '글'), ['sim-vn-frame', 'sim-vn-n-7', 'sim-vn-nost', 'sim-vn-nobt', 'sim-vn-stop', 'sim-vn-last']);
   ck('③ [⛶]는 sim-vn-fsok일 때만 보인다', /\.sim-vn-fs\{[^}]*display:none/.test(css) && /\.sim-vn-fsok \.sim-vn-fs\{display:/.test(css) && open.includes('sim-hitvn-fs'), '');
   const f = vn.renderVnMessage(BODY, ctx({ fs: { pin: { left: 10, top: 20.5, width: 800, height: 600 }, hidden: true, center: true } })).html;
   ck('③ 전체화면: 고정 스타일과 클래스', f.startsWith('<div class="sim-vn-frame sim-vn-n-7 sim-vn-multi sim-vn-fsok sim-vn-full sim-vn-hidebox sim-vn-center" style="position:fixed;left:10px;top:20.5px;width:800px;height:600px;z-index:40;margin:0;border-radius:0">'), f.slice(0, 260));
@@ -599,12 +599,21 @@ if (SHOW_SRC && FULL_SRC) {
     ck('⑦ 전체화면: 상태창 칸 · 대사창(없음) · 단추 칸 · 무대 · 칸 밖(전체)', roots[0] === k[1] && roots[1] === null && roots[2] === k[3] && roots[3] === k[0] && roots[4] === w.hitDoc, roots.map((r) => (r ? [...r.cls].join('.') : r)).join(' / '));
     await w.api.vnFsOff();
   });
-  {
-    const N = vn.vnNextStop, box = { top: 100, bottom: 400 }, c = (top) => ({ top, bottom: top + 16, cut: true }), p = (top, h) => ({ top, bottom: top + h, cut: false });
-    eq('⑦ 눌러 넘기기: 다음 문단 · 컷 바로 밑 대사는 따로 안 멈춘다', [N([c(114), p(150, 40), p(210, 40), c(300)], box), N([c(114), p(150, 40), c(170)], box)], [{ i: 2, block: 'start' }, { i: 2, block: 'start' }]);
-    eq('⑦ 눌러 넘기기: 컷은 붙어 있어도 건너뛰지 않는다', N([c(114), c(140)], box), { i: 1, block: 'start' });
-    eq('⑦ 눌러 넘기기: 칸보다 긴 문단은 끝부터 보이고 넘어간다', [N([c(114), p(150, 400), c(600)], box), N([c(-40), p(-10, 396), c(450)], box)], [{ i: 1, block: 'end' }, { i: 2, block: 'start' }]);
-    eq('⑦ 눌러 넘기기: 끝이면 가만히', [N([c(114), p(150, 40)], box), N([], box)], [null, null]);
+  {   // 묶음 (v1.35.0) — 유저가 고른 단위: 이름표 + 대사 하나, 서술 한 문단 하나
+    const W = (s) => vn.wrapPages(s), first = (s) => W(s).groups.map((g) => g.join(' ⏎ ')), S = (i) => `<div class="sim-vn-cut"><span class="sim-vn-m sim-vn-s-${i}"></span></div>`, A = '<div class="sim-vn-who">아즈키</div>';
+    eq('⑦ 묶음: 이름표와 대사가 하나, 서술은 문단마다', first(`${S(0)}${A}\n\n"대사."\n\n서술 하나.\n\n서술 둘.`), [`${S(0)}${A} ⏎ "대사."`, '서술 하나.', '서술 둘.']);
+    eq('⑦ 묶음: 그림은 그 묶음의 마지막 표식, 없으면 앞 그대로', W(`글.\n\n${S(0)}\n\n"가."\n\n나.\n\n${S(1)}\n\n${S(2)}\n\n다.`).pages.map((p) => p.layer), [0, 0, 0, 2]);
+    eq('⑦ 묶음: 글 뒤에 남은 표식 · 구분선은 앞 묶음에, 사이의 구분선은 다음 글에', first(`가.\n\n---\n\n나.\n\n${S(1)}`), ['가.', `--- ⏎ 나. ⏎ ${S(1)}`]);
+    eq('⑦ 묶음: 코드 울타리 · 상자 · 스타일 안의 빈 줄에서 안 가른다', first('```\n가\n\n나\n```\n\n<div class="x">\n\n다\n\n라\n\n</div>\n\n<style>\n.a{}\n\n.b{}\n</style>\n\n마').length, 3);
+    eq('⑦ 묶음: 켜지는 시간은 글 길이대로, 끝이 있다', [W('짧다').pages[0].step, W('가'.repeat(60)).pages[0].step, W('가'.repeat(900)).pages[0].step], [2, 6, 12]);
+    eq('⑦ 묶음: 빈 글', [W('').pages, W(S(0)).pages.length], [[], 1]);
+    const long = '<img="azki.smile">\n\n"가."\n\n나.\n\n<img="azki.sad">\n\n다.', R = (at) => vn.renderVnMessage(long, { cfg: vn.vnConfig({ vn: { on: true } }), packs: [{ id: 'p', sep: '.', format: '<img="{name}">', slots: [{ id: 'who', values: ['azki'] }, { id: 'emo', values: ['smile', 'sad'] }] }], n: 7, assetSet: null, picks: new Map(), startWords: null, endWords: null, prevChars: [], statusHtml: '', buttons: [{ label: 'x', armed: true }], fsOk: true, at, fs: { pin: { left: 0, top: 0, width: 9, height: 9, fit: 120.5 }, paged: true } }).html;
+    const at = (h) => [/sim-vn-pg-(\d+)[^"]* sim-vn-at( sim-vn-done)?"/.exec(h)?.slice(1).join(''), /sim-vn-lon sim-vn-layer sim-vn-l-(\d+)/.exec(h)?.[1], /sim-vn-pgno">([^<]*)/.exec(h)?.[1], / sim-vn-last"/.test(h)];
+    eq('⑦ 다시 그려도 읽던 묶음 · 그림 · 쪽수', [at(R()), at(R({ i: 2, age: 0 })), at(R({ i: 1, age: 9999 })), at(R({ i: 99, age: 0 }))], [['0', '0', '1 / 3', false], ['2', '1', '3 / 3', true], ['1 sim-vn-done', '0', '2 / 3', false], ['2', '1', '3 / 3', true]]);
+    ck('⑦ 켜진 액션 단추의 ✓ · 상태창 높이 · 클릭으로 읽기 클래스', R().includes('sim-vn-pb sim-vn-armed ') && R().includes(';--simvn-fit:120.5px"') && R().slice(0, 200).includes('sim-vn-paged'), R().slice(0, 300));
+    const css = vn.vnCss(vn.vnConfig({ vn: { on: true, actions: ['sleep', 'x"y'] } }), 2);
+    ck('⑦ 단추 칸에 있는 액션은 전체화면 상태창에서 뺀다 (이상한 id는 거른다)', css.includes('.sim-status :is(.sim-hitact-sleep){display:none}') && !css.includes('x"y') && !vn.vnCss(vn.vnConfig({ vn: { on: true } }), 2).includes('sim-hitact-'), '');
+    eq('⑦ 읽는 법 — 기본은 스크롤, 모르는 값도', [vn.vnConfig({ vn: { on: true } }).read, vn.vnConfig({ vn: { on: true, read: 'click' } }).read, vn.vnConfig({ vn: { on: true, read: '?' } }).read], [undefined, 'click', undefined]);
   }
   later('⑦ 끊긴 답', async () => {   // 2026-12-22 실기 — 리수의 답이 한 번 안 오면 순찰 · [▭]까지 멈췄다
     const w = rig(); const d = screen(w, [5]); await w.api.vnOnHit({ kind: 'vn', op: 'fs' });

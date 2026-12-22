@@ -117,8 +117,18 @@ async function sweep(pg, k, tag) {
       const pg = await open([make('첫 문단.\n\n둘째 문단.\n\n<img="azki.smile">\n\n"대사."\n\n셋째 문단.\n\n넷째 문단.', 1, fsOpt ? { fs: fsOpt } : {})]);
       await pg.addStyleTag({ content: '.chattext p{margin:20px 0 13px}.chattext p:first-child{margin-top:5px}.chattext p:last-child{margin-bottom:0}' });
       const g = await pg.evaluate(() => { const r = [...document.querySelectorAll('.sim-vn-box p')].map((p) => p.getBoundingClientRect()); return r.slice(1).map((b, i) => Math.round(b.top - r[i].bottom)); });
-      ck(`문단 간격 ${tag}: 테마가 첫 · 마지막 문단을 줄여도 그대로`, g.length === 4 && g.every((x) => x === want), JSON.stringify(g));
+      ck(`문단 간격 ${tag}: 테마가 첫 · 마지막 문단을 줄여도 그대로`, g.length === 4 && g.every((x, i) => (fsOpt && i === 1 ? x > want : x === want)), JSON.stringify(g));   // 전체화면은 그림이 바뀌는 자리(둘째 틈)만 더 넓다
       await pg.close();
+    })());
+    // 그림이 바뀌는 자리 앞의 틈 (v1.36.1) — 스크롤로 읽을 때 대사가 연달아 나와도 그림이 한꺼번에 지나가지 않게. 다음 그림은 앞 대사가 거의 올라간 뒤에 떠오른다
+    jobs.push((async () => {
+      const talk = '<img="azki.smile">\n\n"하나."\n\n<img="azki.sad">\n\n"둘."\n\n<img="azki.smile">\n\n"셋."\n\n서술 하나.\n\n서술 둘.', pin = { left: 0, top: 0, width: 1200, height: 800 };
+      const look = async (opt) => { const pg = await open([make(talk, 1, opt)]); const g = await pg.evaluate(() => { const b = document.querySelector('.sim-vn-box'), t = b.getBoundingClientRect().top, H = b.clientHeight, m = [...b.querySelectorAll('.sim-vn-cut .sim-vn-m')].map((x) => x.getBoundingClientRect().top - t), p = [...b.querySelectorAll('p')].filter((x) => x.offsetHeight).map((x) => { const r = x.getBoundingClientRect(); return [r.top - t, r.bottom - t]; });
+        return { H, first: Math.round(m[0]), step: m.slice(1).map((y, i) => Math.round(y - m[i])), left: m.slice(1).map((y) => Math.round(H * 0.45 - (y - p.filter((q) => q[1] <= y + 1).pop()?.[1]))), talk: p.length > 4 ? Math.round(p[4][0] - p[3][1]) : null, over: b.scrollHeight - b.clientHeight }; }); await pg.close(); return g; };
+      const s = await look({ fs: { pin, hidden: false, center: false } }), c = await look({ fs: { pin, hidden: false, center: true } }), k = await look({ fs: { pin, hidden: false, center: false, paged: true } }), m = await look({});
+      ck('틈: 스크롤로 읽을 때 그림 사이가 휠 한 칸(100px)보다 넓고, 다음 그림이 뜰 때 앞 대사는 위쪽 5분의 1 안', [s, c].every((g) => g.step.length === 2 && g.step.every((x) => x > 100) && g.left.every((x) => x <= g.H * 0.2)), JSON.stringify([s, c]));
+      ck('틈: 첫 그림 앞과 서술 문단 사이는 안 벌어진다', s.first < 40 && s.talk < 40, JSON.stringify(s));
+      ck('틈: 눌러서 읽기 · 메시지 안은 그대로', k.over === 0 && m.step.every((x) => x < 100), JSON.stringify([k, m]));
     })());
     jobs.push((async () => {   // 맨 위 예외 — 둘째 컷이 처음부터 판정 구간에 있다
       const pg = await open([make(`<img="azki.smile">\n\n짧은 글.\n\n<img="azki.sad">\n\n${P}\n\n${P}\n\n${P}`, 1)], { width: 1280, height: 1100 });

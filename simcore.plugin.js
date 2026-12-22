@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.36.0
-//@display-name SimCore (시뮬 엔진) v1.36.0 💡 전광판 태블릿
+//@version 1.36.1
+//@display-name SimCore (시뮬 엔진) v1.36.1 💡 전광판 태블릿
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,10 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.36.1 ───────────────────────────────────────────────
+// - VN 전체화면을 스크롤로 읽을 때, 그림이 바뀌는 자리 앞을 다시 벌린다(v1.35.0에서 뺐던 것). 대사가 연달아 나오면 휠 한 칸에 그림 둘이 지나갔다.
+//   눌러서 읽기와 메시지 안의 화면은 그대로다.
 //
 // ── v1.36.0 ───────────────────────────────────────────────
 // 💡 전광판 태블릿 (2026-12-22, 바이오로이드 타이쿤 실기 피드백 — 시세 화면의 모양을 전 화면으로). party.led를 안 켠 봇은 그대로다.
@@ -5278,6 +5282,9 @@ function fullRules(cfg) {
     // 켜고 끄는 이름표 — 글자를 고쳐 쓰지 않고 클래스로 가른다
     `${F} .sim-vn-fs .sim-vn-on{display:none}`, `${F} .sim-vn-fs .sim-vn-off{display:inline}`,
     `${F} .sim-vn-read{position:absolute;left:10px;top:96px;z-index:3;display:block;${PILL}}`,
+    // 스크롤로 읽을 때 그림이 바뀌는 자리 앞의 틈 (v1.36.1) — 대사가 연달아 나오면 휠 한 칸에 그림 둘이 지나갔다. 연출 · 효과음이 붙으면 한꺼번에 터진다.
+    // 다음 그림은 표식이 위에서 45%에 닿을 때 떠오른다(cover 55%) — 그때 앞 대사의 끝이 한 줄쯤만 남게 절반에서 두 줄을 뺀다. 첫 묶음과 눌러서 읽기에는 없다
+    `${F}:not(.sim-vn-paged) .sim-vn-pg~.sim-vn-pg .sim-vn-cut{margin-top:clamp(0px,calc(50cqh - 66px),260px)}`, `${F} .sim-vn-box .sim-vn-pg .sim-vn-cut+.sim-vn-cut{margin-top:0}`,
     ...pagedRules(F, C, W, side),
     `${F}.sim-vn-hidebox .sim-vn-hide .sim-vn-on{display:none}`, `${F}.sim-vn-hidebox .sim-vn-hide .sim-vn-off{display:inline}`,
   ];

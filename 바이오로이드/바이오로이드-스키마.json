@@ -1109,7 +1109,7 @@
     {
       "id": "menu_1_say",
       "label": "월 식단",
-      "expr": "(dow > 0 and 1 < dow) ? \"지남\" : (menu_1 == \"비움\" ? \"기본식\" : menu_1 + (cook_1 ? \" ✓\" : (upg_kitchen < (menu_1 == \"콩 그라탱\" ? 1 : (menu_1 == \"사탕무 파이\" ? 1 : (menu_1 == \"진한 콩 스튜\" ? 2 : (menu_1 == \"사탕무 절임\" ? 2 : (menu_1 == \"농장 정식\" ? 3 : (menu_1 == \"보양 전골\" ? 3 : 0)))))) ? \" ⚠ 부엌 단계가 모자라 기본식\" : \" ⚠ 재료가 모자라 기본식\")))"
+      "expr": "(dow > 0 and 1 < dow) ? \"지남\" : (menu_1 == \"비움\" ? \"기본식\" : (cook_1 ? (menu_1 == \"콩 스튜\" ? \"우유 +2\" : (menu_1 == \"사탕무 조림\" ? \"꿀 +1 · 술 +1\" : (menu_1 == \"채소 수프\" ? \"식수 +5 · 연료 +3\" : (menu_1 == \"고기 구이\" ? \"우유 +2 · 모두 기분 +\" + (0 + ranch_mood) + \"\" : (menu_1 == \"콩 그라탱\" ? \"우유 +2 · 모두 기분 +3\" : (menu_1 == \"사탕무 파이\" ? \"꿀 +1 · 술 +1 · 모두 기분 +3\" : (menu_1 == \"진한 콩 스튜\" ? \"우유 +3\" : (menu_1 == \"사탕무 절임\" ? \"꿀 +2 · 술 +1\" : (menu_1 == \"농장 정식\" ? \"우유 +4 · 꿀 +2 · 술 +1\" : (menu_1 == \"보양 전골\" ? \"우유 +3 · 꿀 +1 · 술 +1 · 식수 +5 · 연료 +3 · 모두 기분 +\" + (2 + ranch_mood) + \"\" : \"\")))))))))) : (upg_kitchen < (menu_1 == \"콩 그라탱\" ? 1 : (menu_1 == \"사탕무 파이\" ? 1 : (menu_1 == \"진한 콩 스튜\" ? 2 : (menu_1 == \"사탕무 절임\" ? 2 : (menu_1 == \"농장 정식\" ? 3 : (menu_1 == \"보양 전골\" ? 3 : 0)))))) ? \"부엌 단계가 모자라 기본식\" : \"재료가 모자라 기본식\")))"
     },
     {
       "id": "cook_2",
@@ -1139,7 +1139,7 @@
     {
       "id": "menu_2_say",
       "label": "화 식단",
-      "expr": "(dow > 0 and 2 < dow) ? \"지남\" : (menu_2 == \"비움\" ? \"기본식\" : menu_2 + (cook_2 ? \" ✓\" : (upg_kitchen < (menu_2 == \"콩 그라탱\" ? 1 : (menu_2 == \"사탕무 파이\" ? 1 : (menu_2 == \"진한 콩 스튜\" ? 2 : (menu_2 == \"사탕무 절임\" ? 2 : (menu_2 == \"농장 정식\" ? 3 : (menu_2 == \"보양 전골\" ? 3 : 0)))))) ? \" ⚠ 부엌 단계가 모자라 기본식\" : \" ⚠ 재료가 모자라 기본식\")))"
+      "expr": "(dow > 0 and 2 < dow) ? \"지남\" : (menu_2 == \"비움\" ? \"기본식\" : (cook_2 ? (menu_2 == \"콩 스튜\" ? \"우유 +2\" : (menu_2 == \"사탕무 조림\" ? \"꿀 +1 · 술 +1\" : (menu_2 == \"채소 수프\" ? \"식수 +5 · 연료 +3\" : (menu_2 == \"고기 구이\" ? \"우유 +2 · 모두 기분 +\" + (0 + ranch_mood) + \"\" : (menu_2 == \"콩 그라탱\" ? \"우유 +2 · 모두 기분 +3\" : (menu_2 == \"사탕무 파이\" ? \"꿀 +1 · 술 +1 · 모두 기분 +3\" : (menu_2 == \"진한 콩 스튜\" ? \"우유 +3\" : (menu_2 == \"사탕무 절임\" ? \"꿀 +2 · 술 +1\" : (menu_2 == \"농장 정식\" ? \"우유 +4 · 꿀 +2 · 술 +1\" : (menu_2 == \"보양 전골\" ? \"우유 +3 · 꿀 +1 · 술 +1 · 식수 +5 · 연료 +3 · 모두 기분 +\" + (2 + ranch_mood) + \"\" : \"\")))))))))) : (upg_kitchen < (menu_2 == \"콩 그라탱\" ? 1 : (menu_2 == \"사탕무 파이\" ? 1 : (menu_2 == \"진한 콩 스튜\" ? 2 : (menu_2 == \"사탕무 절임\" ? 2 : (menu_2 == \"농장 정식\" ? 3 : (menu_2 == \"보양 전골\" ? 3 : 0)))))) ? \"부엌 단계가 모자라 기본식\" : \"재료가 모자라 기본식\")))"
     },
     {
       "id": "cook_3",
@@ -1169,7 +1169,7 @@
     {
       "id": "menu_3_say",
       "label": "수 식단",
-      "expr": "(dow > 0 and 3 < dow) ? \"지남\" : (menu_3 == \"비움\" ? \"기본식\" : menu_3 + (cook_3 ? \" ✓\" : (upg_kitchen < (menu_3 == \"콩 그라탱\" ? 1 : (menu_3 == \"사탕무 파이\" ? 1 : (menu_3 == \"진한 콩 스튜\" ? 2 : (menu_3 == \"사탕무 절임\" ? 2 : (menu_3 == \"농장 정식\" ? 3 : (menu_3 == \"보양 전골\" ? 3 : 0)))))) ? \" ⚠ 부엌 단계가 모자라 기본식\" : \" ⚠ 재료가 모자라 기본식\")))"
+      "expr": "(dow > 0 and 3 < dow) ? \"지남\" : (menu_3 == \"비움\" ? \"기본식\" : (cook_3 ? (menu_3 == \"콩 스튜\" ? \"우유 +2\" : (menu_3 == \"사탕무 조림\" ? \"꿀 +1 · 술 +1\" : (menu_3 == \"채소 수프\" ? \"식수 +5 · 연료 +3\" : (menu_3 == \"고기 구이\" ? \"우유 +2 · 모두 기분 +\" + (0 + ranch_mood) + \"\" : (menu_3 == \"콩 그라탱\" ? \"우유 +2 · 모두 기분 +3\" : (menu_3 == \"사탕무 파이\" ? \"꿀 +1 · 술 +1 · 모두 기분 +3\" : (menu_3 == \"진한 콩 스튜\" ? \"우유 +3\" : (menu_3 == \"사탕무 절임\" ? \"꿀 +2 · 술 +1\" : (menu_3 == \"농장 정식\" ? \"우유 +4 · 꿀 +2 · 술 +1\" : (menu_3 == \"보양 전골\" ? \"우유 +3 · 꿀 +1 · 술 +1 · 식수 +5 · 연료 +3 · 모두 기분 +\" + (2 + ranch_mood) + \"\" : \"\")))))))))) : (upg_kitchen < (menu_3 == \"콩 그라탱\" ? 1 : (menu_3 == \"사탕무 파이\" ? 1 : (menu_3 == \"진한 콩 스튜\" ? 2 : (menu_3 == \"사탕무 절임\" ? 2 : (menu_3 == \"농장 정식\" ? 3 : (menu_3 == \"보양 전골\" ? 3 : 0)))))) ? \"부엌 단계가 모자라 기본식\" : \"재료가 모자라 기본식\")))"
     },
     {
       "id": "cook_4",
@@ -1199,7 +1199,7 @@
     {
       "id": "menu_4_say",
       "label": "목 식단",
-      "expr": "(dow > 0 and 4 < dow) ? \"지남\" : (menu_4 == \"비움\" ? \"기본식\" : menu_4 + (cook_4 ? \" ✓\" : (upg_kitchen < (menu_4 == \"콩 그라탱\" ? 1 : (menu_4 == \"사탕무 파이\" ? 1 : (menu_4 == \"진한 콩 스튜\" ? 2 : (menu_4 == \"사탕무 절임\" ? 2 : (menu_4 == \"농장 정식\" ? 3 : (menu_4 == \"보양 전골\" ? 3 : 0)))))) ? \" ⚠ 부엌 단계가 모자라 기본식\" : \" ⚠ 재료가 모자라 기본식\")))"
+      "expr": "(dow > 0 and 4 < dow) ? \"지남\" : (menu_4 == \"비움\" ? \"기본식\" : (cook_4 ? (menu_4 == \"콩 스튜\" ? \"우유 +2\" : (menu_4 == \"사탕무 조림\" ? \"꿀 +1 · 술 +1\" : (menu_4 == \"채소 수프\" ? \"식수 +5 · 연료 +3\" : (menu_4 == \"고기 구이\" ? \"우유 +2 · 모두 기분 +\" + (0 + ranch_mood) + \"\" : (menu_4 == \"콩 그라탱\" ? \"우유 +2 · 모두 기분 +3\" : (menu_4 == \"사탕무 파이\" ? \"꿀 +1 · 술 +1 · 모두 기분 +3\" : (menu_4 == \"진한 콩 스튜\" ? \"우유 +3\" : (menu_4 == \"사탕무 절임\" ? \"꿀 +2 · 술 +1\" : (menu_4 == \"농장 정식\" ? \"우유 +4 · 꿀 +2 · 술 +1\" : (menu_4 == \"보양 전골\" ? \"우유 +3 · 꿀 +1 · 술 +1 · 식수 +5 · 연료 +3 · 모두 기분 +\" + (2 + ranch_mood) + \"\" : \"\")))))))))) : (upg_kitchen < (menu_4 == \"콩 그라탱\" ? 1 : (menu_4 == \"사탕무 파이\" ? 1 : (menu_4 == \"진한 콩 스튜\" ? 2 : (menu_4 == \"사탕무 절임\" ? 2 : (menu_4 == \"농장 정식\" ? 3 : (menu_4 == \"보양 전골\" ? 3 : 0)))))) ? \"부엌 단계가 모자라 기본식\" : \"재료가 모자라 기본식\")))"
     },
     {
       "id": "cook_5",
@@ -1229,7 +1229,7 @@
     {
       "id": "menu_5_say",
       "label": "금 식단",
-      "expr": "(dow > 0 and 5 < dow) ? \"지남\" : (menu_5 == \"비움\" ? \"기본식\" : menu_5 + (cook_5 ? \" ✓\" : (upg_kitchen < (menu_5 == \"콩 그라탱\" ? 1 : (menu_5 == \"사탕무 파이\" ? 1 : (menu_5 == \"진한 콩 스튜\" ? 2 : (menu_5 == \"사탕무 절임\" ? 2 : (menu_5 == \"농장 정식\" ? 3 : (menu_5 == \"보양 전골\" ? 3 : 0)))))) ? \" ⚠ 부엌 단계가 모자라 기본식\" : \" ⚠ 재료가 모자라 기본식\")))"
+      "expr": "(dow > 0 and 5 < dow) ? \"지남\" : (menu_5 == \"비움\" ? \"기본식\" : (cook_5 ? (menu_5 == \"콩 스튜\" ? \"우유 +2\" : (menu_5 == \"사탕무 조림\" ? \"꿀 +1 · 술 +1\" : (menu_5 == \"채소 수프\" ? \"식수 +5 · 연료 +3\" : (menu_5 == \"고기 구이\" ? \"우유 +2 · 모두 기분 +\" + (0 + ranch_mood) + \"\" : (menu_5 == \"콩 그라탱\" ? \"우유 +2 · 모두 기분 +3\" : (menu_5 == \"사탕무 파이\" ? \"꿀 +1 · 술 +1 · 모두 기분 +3\" : (menu_5 == \"진한 콩 스튜\" ? \"우유 +3\" : (menu_5 == \"사탕무 절임\" ? \"꿀 +2 · 술 +1\" : (menu_5 == \"농장 정식\" ? \"우유 +4 · 꿀 +2 · 술 +1\" : (menu_5 == \"보양 전골\" ? \"우유 +3 · 꿀 +1 · 술 +1 · 식수 +5 · 연료 +3 · 모두 기분 +\" + (2 + ranch_mood) + \"\" : \"\")))))))))) : (upg_kitchen < (menu_5 == \"콩 그라탱\" ? 1 : (menu_5 == \"사탕무 파이\" ? 1 : (menu_5 == \"진한 콩 스튜\" ? 2 : (menu_5 == \"사탕무 절임\" ? 2 : (menu_5 == \"농장 정식\" ? 3 : (menu_5 == \"보양 전골\" ? 3 : 0)))))) ? \"부엌 단계가 모자라 기본식\" : \"재료가 모자라 기본식\")))"
     },
     {
       "id": "cook_6",
@@ -1259,7 +1259,17 @@
     {
       "id": "menu_6_say",
       "label": "토 식단",
-      "expr": "(dow > 0 and 6 < dow) ? \"지남\" : (menu_6 == \"비움\" ? \"기본식\" : menu_6 + (cook_6 ? \" ✓\" : (upg_kitchen < (menu_6 == \"콩 그라탱\" ? 1 : (menu_6 == \"사탕무 파이\" ? 1 : (menu_6 == \"진한 콩 스튜\" ? 2 : (menu_6 == \"사탕무 절임\" ? 2 : (menu_6 == \"농장 정식\" ? 3 : (menu_6 == \"보양 전골\" ? 3 : 0)))))) ? \" ⚠ 부엌 단계가 모자라 기본식\" : \" ⚠ 재료가 모자라 기본식\")))"
+      "expr": "(dow > 0 and 6 < dow) ? \"지남\" : (menu_6 == \"비움\" ? \"기본식\" : (cook_6 ? (menu_6 == \"콩 스튜\" ? \"우유 +2\" : (menu_6 == \"사탕무 조림\" ? \"꿀 +1 · 술 +1\" : (menu_6 == \"채소 수프\" ? \"식수 +5 · 연료 +3\" : (menu_6 == \"고기 구이\" ? \"우유 +2 · 모두 기분 +\" + (0 + ranch_mood) + \"\" : (menu_6 == \"콩 그라탱\" ? \"우유 +2 · 모두 기분 +3\" : (menu_6 == \"사탕무 파이\" ? \"꿀 +1 · 술 +1 · 모두 기분 +3\" : (menu_6 == \"진한 콩 스튜\" ? \"우유 +3\" : (menu_6 == \"사탕무 절임\" ? \"꿀 +2 · 술 +1\" : (menu_6 == \"농장 정식\" ? \"우유 +4 · 꿀 +2 · 술 +1\" : (menu_6 == \"보양 전골\" ? \"우유 +3 · 꿀 +1 · 술 +1 · 식수 +5 · 연료 +3 · 모두 기분 +\" + (2 + ranch_mood) + \"\" : \"\")))))))))) : (upg_kitchen < (menu_6 == \"콩 그라탱\" ? 1 : (menu_6 == \"사탕무 파이\" ? 1 : (menu_6 == \"진한 콩 스튜\" ? 2 : (menu_6 == \"사탕무 절임\" ? 2 : (menu_6 == \"농장 정식\" ? 3 : (menu_6 == \"보양 전골\" ? 3 : 0)))))) ? \"부엌 단계가 모자라 기본식\" : \"재료가 모자라 기본식\")))"
+    },
+    {
+      "id": "menu_bad",
+      "label": "재료 모자란 날",
+      "expr": "((dow == 0 or 1 >= dow) and menu_1 != \"비움\" and not cook_1 ? 1 : 0) + ((dow == 0 or 2 >= dow) and menu_2 != \"비움\" and not cook_2 ? 1 : 0) + ((dow == 0 or 3 >= dow) and menu_3 != \"비움\" and not cook_3 ? 1 : 0) + ((dow == 0 or 4 >= dow) and menu_4 != \"비움\" and not cook_4 ? 1 : 0) + ((dow == 0 or 5 >= dow) and menu_5 != \"비움\" and not cook_5 ? 1 : 0) + ((dow == 0 or 6 >= dow) and menu_6 != \"비움\" and not cook_6 ? 1 : 0)"
+    },
+    {
+      "id": "todo_line",
+      "label": "챙길 일",
+      "expr": "(weekday == \"일\" and order_left > 0 and order_weeks <= 1 ? \"납품 주문이 오늘까지\" : (weekday == \"일\" and not interest_paid and interest > 0 ? \"이자 미납\" : (fuel < fuel_need ? \"연료 부족\" : (feed < heads ? \"사료 부족\" : (water < heads ? \"식수 부족\" : (menu_bad > 0 ? \"식단 재료 부족\" : \"없음\"))))))"
     },
     {
       "id": "dish_today",
@@ -1374,6 +1384,7 @@
       "id": "deliver",
       "label": "🚚 주문 납품",
       "mode": "oneshot",
+      "instant": true,
       "when": "order_left > 0 and order_stock > 0",
       "inject": "[납품] 주문받은 품목을 실어 보냈다 — 값은 장부에 들어왔다. 주문이 얼마나 찼는지는 현황의 납품 주문대로.",
       "effects": [
@@ -1427,6 +1438,7 @@
       "id": "sell_milk",
       "label": "🥛 우유 출하",
       "mode": "oneshot",
+      "instant": true,
       "when": "weekday == \"일\" and milk > 0",
       "inject": "[통신판매] 우유를 전부 출하했다 — 값은 등급과 이달 시세대로 장부에 들어왔다.",
       "effects": [
@@ -1460,6 +1472,7 @@
       "id": "sell_honey",
       "label": "🍯 꿀 출하",
       "mode": "oneshot",
+      "instant": true,
       "when": "weekday == \"일\" and honey > 0",
       "inject": "[통신판매] 꿀을 전부 출하했다 — 값은 등급과 이달 시세대로 장부에 들어왔다.",
       "effects": [
@@ -1493,6 +1506,7 @@
       "id": "sell_liquor",
       "label": "🍶 술 출하",
       "mode": "oneshot",
+      "instant": true,
       "when": "weekday == \"일\" and liquor > 0",
       "inject": "[통신판매] 술을 전부 출하했다 — 값은 등급과 이달 시세대로 장부에 들어왔다.",
       "effects": [
@@ -1526,6 +1540,7 @@
       "id": "sell_water",
       "label": "💧 남는 식수 출하",
       "mode": "oneshot",
+      "instant": true,
       "when": "weekday == \"일\" and water > heads * 8",
       "inject": "[통신판매] 한 주 치만 남기고 식수를 출하했다 — 값은 장부에 들어왔다.",
       "effects": [
@@ -1543,6 +1558,7 @@
       "id": "sell_fuel",
       "label": "🪵 남는 연료 출하",
       "mode": "oneshot",
+      "instant": true,
       "when": "weekday == \"일\" and fuel > fuel_need * 8",
       "inject": "[통신판매] 한 주 치만 남기고 연료를 출하했다 — 값은 장부에 들어왔다.",
       "effects": [
@@ -1560,6 +1576,7 @@
       "id": "pay_interest",
       "label": "💰 이자 납입",
       "mode": "oneshot",
+      "instant": true,
       "when": "weekday == \"일\" and not interest_paid and interest > 0 and credits >= interest",
       "inject": "[통신판매] 이번 주 이자를 냈다 — 영수증이 장부에 붙었다.",
       "effects": [
@@ -1577,6 +1594,7 @@
       "id": "buy_supply",
       "label": "🛒 한 주 살림 채우기",
       "mode": "oneshot",
+      "instant": true,
       "when": "weekday == \"일\" and supply_cost > 0 and credits >= 3",
       "inject": "[통신판매] 한 주 치 살림(사료·식수·연료)을 주문했다 — 통신판매 트럭이 내려놓고 갔다.",
       "effects": [
@@ -1622,6 +1640,7 @@
       "id": "pay_principal",
       "label": "💳 원금 500 상환",
       "mode": "oneshot",
+      "instant": true,
       "when": "weekday == \"일\" and credits >= 500 and debt > 0",
       "inject": "[통신판매] 원금 500cr을 갚았다 — 다음 주 이자가 조금 준다.",
       "effects": [
@@ -1866,48 +1885,180 @@
     }
   ],
   "party": {
-    "label": "공장",
-    "icon": "🏭",
+    "label": "태블릿",
+    "icon": "📟",
+    "note": "SECTOR 7 현장 단말",
     "empty": "비움",
     "unique": false,
     "points": "credits",
+    "nav": "apps",
+    "css": ".sct{--sct-case:linear-gradient(160deg,#fff,#e6edf9 30%,#c9d6ec 75%,#a9bbdb);--sct-rim:#7f97c4;--sct-case-ink:#23427f;--sct-screen:linear-gradient(180deg,#10234f,#0b1939);--sct-bar:#0a1531;--sct-card:#152a5c;--sct-line:#2c4988;--sct-ink:#f3f6ff;--sct-dim:#a3b6dd;--sct-accent:#9cc2ff;--sct-btn:linear-gradient(#fff,#d6e3fa);--sct-btn-ink:#0b2257;--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#fff,#d3e0f6);--sct-ok:#8fdcd2;--sct-warn:#ffdf9e;--sct-bad:#ff9aa8;--sct-bad-card:#33204a}\n.sct::before{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #f5f8ff,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;top:-6px;margin-left:-6px}\n.sct::after{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #f5f8ff,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;bottom:-6px;margin-left:-6px}\n.sct button.sct-x{background:linear-gradient(#5c93ff,#2458cc);color:#fff}",
+    "home": {
+      "bar": [
+        "{month}월 {dom}일 {weekday}",
+        "{tod}",
+        "{week}주차",
+        "🏅 {rank_name}"
+      ],
+      "right": "{credits}cr",
+      "todoLabel": "오늘 할 일",
+      "todoDone": "급한 일은 다 했어요",
+      "todo": [
+        {
+          "when": "weekday == \"일\" and order_left > 0",
+          "text": "납품 주문 {order_good} {order_left}병, {order_due} — 창고에 {order_stock}병",
+          "tab": "shop",
+          "tone": "bad"
+        },
+        {
+          "when": "weekday == \"일\" and not interest_paid and interest > 0",
+          "text": "이번 주 이자 {interest}cr 내기",
+          "tab": "shop",
+          "tone": "bad"
+        },
+        {
+          "when": "fuel < fuel_need or feed < heads or water < heads",
+          "text": "{fuel < fuel_need ? \"연료\" : (feed < heads ? \"사료\" : \"식수\")}가 하루치도 안 남았다",
+          "tab": "shop",
+          "tone": "bad"
+        },
+        {
+          "when": "weekday == \"일\" and supply_cost > 0",
+          "text": "한 주 살림 채우기 {supply_cost}cr",
+          "tab": "shop",
+          "tone": "warn"
+        },
+        {
+          "when": "menu_bad > 0",
+          "text": "식단 — 재료가 모자란 날 {menu_bad}일",
+          "tab": "cook",
+          "tone": "warn"
+        },
+        {
+          "when": "not (weekday == \"일\") and order_left > 0 and order_stock >= order_left",
+          "text": "납품할 {order_good}이 다 모였다",
+          "tab": "shop",
+          "tone": "ok"
+        },
+        {
+          "when": "news != \"\"",
+          "text": "📮 {news}",
+          "tab": "market",
+          "tone": "ok"
+        },
+        {
+          "when": "weekday == \"일\"",
+          "text": "다음 주 배정 확인하기",
+          "tab": "crew",
+          "tone": "ok"
+        }
+      ]
+    },
     "tabs": [
       {
+        "id": "crew",
+        "label": "주간 배정",
+        "icon": "📅",
+        "sub": "그날 밤부터 적용",
+        "panel": "schedule"
+      },
+      {
         "id": "cook",
-        "label": "🍳 요리",
-        "note": "월~토 하루에 하나, 다 같이 먹는다. 그날 밤 정산에 들어간다. 안 바꾸면 다음 주에도 그대로. 비운 날과 일요일은 기본식.",
+        "label": "식단",
+        "icon": "🍳",
+        "view": "board",
+        "badge": "menu_bad",
+        "sub": "콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat}",
+        "note": "하루에 하나, 다 같이 먹는다. 그날 밤 정산에 들어가고, 안 바꾸면 다음 주에도 그대로. 비운 날과 일요일은 기본식.",
         "slots": [
           {
             "var": "menu_1",
-            "label": "월"
+            "label": "월요일",
+            "say": "{menu_1_say}",
+            "bad": "(dow == 0 or 1 >= dow) and menu_1 != \"비움\" and not cook_1"
           },
           {
             "var": "menu_2",
-            "label": "화"
+            "label": "화요일",
+            "say": "{menu_2_say}",
+            "bad": "(dow == 0 or 2 >= dow) and menu_2 != \"비움\" and not cook_2"
           },
           {
             "var": "menu_3",
-            "label": "수"
+            "label": "수요일",
+            "say": "{menu_3_say}",
+            "bad": "(dow == 0 or 3 >= dow) and menu_3 != \"비움\" and not cook_3"
           },
           {
             "var": "menu_4",
-            "label": "목"
+            "label": "목요일",
+            "say": "{menu_4_say}",
+            "bad": "(dow == 0 or 4 >= dow) and menu_4 != \"비움\" and not cook_4"
           },
           {
             "var": "menu_5",
-            "label": "금"
+            "label": "금요일",
+            "say": "{menu_5_say}",
+            "bad": "(dow == 0 or 5 >= dow) and menu_5 != \"비움\" and not cook_5"
           },
           {
             "var": "menu_6",
-            "label": "토"
+            "label": "토요일",
+            "say": "{menu_6_say}",
+            "bad": "(dow == 0 or 6 >= dow) and menu_6 != \"비움\" and not cook_6"
           }
         ],
-        "template": "<div><b>🧺 재료</b> — 콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat} (한 번 요리에 식구 {joined}명 몫)</div><div>월 — {menu_1_say}</div><div>화 — {menu_2_say}</div><div>수 — {menu_3_say}</div><div>목 — {menu_4_say}</div><div>금 — {menu_5_say}</div><div>토 — {menu_6_say}</div><div><b>📖 레시피</b> (한 사람당 재료 → 그날 효과)</div><div>콩 스튜: 콩 1 → 우유 +2</div><div>사탕무 조림: 사탕무 1 → 꿀 +1 · 술 +1</div><div>채소 수프: 채소 1 → 식수 +5 · 연료 +3</div><div>고기 구이: 고기 1 → 우유 +2 · 모두 기분 +목장</div><div>{upg_kitchen >= 1 ? \"\" : \"🔒 부엌 Lv1 \"}콩 그라탱: 콩 1 · 채소 1 → 우유 +2 · 모두 기분 +3</div><div>{upg_kitchen >= 1 ? \"\" : \"🔒 부엌 Lv1 \"}사탕무 파이: 사탕무 1 · 채소 1 → 꿀 +1 · 술 +1 · 모두 기분 +3</div><div>{upg_kitchen >= 2 ? \"\" : \"🔒 부엌 Lv2 \"}진한 콩 스튜: 콩 1 → 우유 +3</div><div>{upg_kitchen >= 2 ? \"\" : \"🔒 부엌 Lv2 \"}사탕무 절임: 사탕무 1 → 꿀 +2 · 술 +1</div><div>{upg_kitchen >= 3 ? \"\" : \"🔒 부엌 Lv3 \"}농장 정식: 콩 1 · 사탕무 1 → 우유 +4 · 꿀 +2 · 술 +1</div><div>{upg_kitchen >= 3 ? \"\" : \"🔒 부엌 Lv3 \"}보양 전골: 고기 1 · 채소 1 → 우유 +3 · 꿀 +1 · 술 +1 · 식수 +5 · 연료 +3 · 모두 기분 +목장</div><div>목장 기분 +{ranch_mood}. 좋아하는 요리면 그 사람 기분이 더 오른다. 장면에서 따로 먹는 음식은 숫자에 영향이 없다.</div>"
+        "choices": {
+          "콩 스튜": {
+            "note": "콩 1 → 우유 +2"
+          },
+          "사탕무 조림": {
+            "note": "사탕무 1 → 꿀 +1 · 술 +1"
+          },
+          "채소 수프": {
+            "note": "채소 1 → 식수 +5 · 연료 +3"
+          },
+          "고기 구이": {
+            "note": "고기 1 → 우유 +2 · 모두 기분 +{0 + ranch_mood}"
+          },
+          "콩 그라탱": {
+            "note": "콩 1 + 채소 1 → 우유 +2 · 모두 기분 +3",
+            "when": "upg_kitchen >= 1",
+            "lock": "부엌 Lv1부터"
+          },
+          "사탕무 파이": {
+            "note": "사탕무 1 + 채소 1 → 꿀 +1 · 술 +1 · 모두 기분 +3",
+            "when": "upg_kitchen >= 1",
+            "lock": "부엌 Lv1부터"
+          },
+          "진한 콩 스튜": {
+            "note": "콩 1 → 우유 +3",
+            "when": "upg_kitchen >= 2",
+            "lock": "부엌 Lv2부터"
+          },
+          "사탕무 절임": {
+            "note": "사탕무 1 → 꿀 +2 · 술 +1",
+            "when": "upg_kitchen >= 2",
+            "lock": "부엌 Lv2부터"
+          },
+          "농장 정식": {
+            "note": "콩 1 + 사탕무 1 → 우유 +4 · 꿀 +2 · 술 +1",
+            "when": "upg_kitchen >= 3",
+            "lock": "부엌 Lv3부터"
+          },
+          "보양 전골": {
+            "note": "고기 1 + 채소 1 → 우유 +3 · 꿀 +1 · 술 +1 · 식수 +5 · 연료 +3 · 모두 기분 +{2 + ranch_mood}",
+            "when": "upg_kitchen >= 3",
+            "lock": "부엌 Lv3부터"
+          }
+        }
       },
       {
         "id": "field",
-        "label": "🌱 밭·목장",
-        "note": "구획마다 작물 하나. 토요일 밤에 거두니 다음 주 식단을 보고 미리 심는다.",
+        "label": "밭·목장",
+        "icon": "🌱",
+        "sub": "토요일 밤에 구획마다 {plot_grow}개",
+        "note": "구획마다 작물 하나. 다음 주 식단을 보고 미리 심는다.",
         "slots": [
           {
             "var": "plot_1",
@@ -1922,30 +2073,16 @@
             "label": "3구획"
           }
         ],
-        "template": "<div><b>🌱 밭</b> — 토요일 밤마다 구획당 {plot_grow}개 · 다음 토요일에 콩 {bean_plots * plot_grow} · 사탕무 {beet_plots * plot_grow} · 채소 {veg_plots * plot_grow}</div><div><b>🐔 목장</b> — {upg_ranch > 0 ? ranch_name + \" · 매주 고기 \" + ranch_meat + \"개 · 먹이 사료 \" + ranch_feed + \"포대\" : \"아직 비어 있다 — 🔧 시설에서 닭부터\"}</div><div>지금 콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat} — 칸마다 30개까지. 넘치면 버려진다.</div><div>농장 담당은 하루에 구획마다 하나씩 더 거두고 사료 4포대를 얻는다. 목장이 있으면 고기도 하나.</div>"
-      },
-      {
-        "id": "store",
-        "label": "📦 창고",
-        "template": "<div><b>📦 창고</b> — {date} ({weekday})</div><div>우유 {milk} / {milk_cap}병 — 팔면 {milk_worth}cr</div><div>꿀 {honey} / {honey_cap}병 — 팔면 {honey_worth}cr</div><div>술 {liquor} / {liquor_cap}병 — 팔면 {liquor_worth}cr</div><div>재료 콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat}</div><div>사료 {feed}포대 · 식수 {water}L — 하루 {heads}씩{ranch_feed > 0 ? \" (새가 일요일마다 사료 \" + ranch_feed + \"포대)\" : \"\"}</div><div>연료 {fuel}kg — 하루 {fuel_need}kg (탱크 {tank_temp}°C · 전력 {power}%)</div><div>용량을 넘긴 품목은 버려진다</div>"
-      },
-      {
-        "id": "ledger",
-        "label": "📒 장부",
-        "template": "<div><b>📒 장부</b> — {week}주차</div><div>소지금 {credits}cr · 빚 {debt}cr</div><div>이번 주 이자 {interest}cr — {paid_label} · 연체 {late}회</div><div>{a_in and a_did != \"—\" ? \"아즈키 — 지난 하루 \" + a_say : \"\"}</div>"
-      },
-      {
-        "id": "market",
-        "label": "📋 시세·주문",
-        "actions": [
-          "deliver"
-        ],
-        "template": "<div><b>📋 시세</b> — 이달 {market}</div><div>한 병 값(cr) 상·보통·하: 우유 {11 + milk_adj}·{8 + milk_adj}·{5 + milk_adj} / 꿀 {21 + honey_adj}·{16 + honey_adj}·{11 + honey_adj} / 술 {32 + liquor_adj}·{24 + liquor_adj}·{16 + liquor_adj}</div><div><b>🚚 납품 주문</b> — {order_label}</div><div>{order_left > 0 ? \"창고에 \" + order_good + \" \" + order_stock + \"병\" : \"\"}</div><div>{news != \"\" ? \"📮 \" + news : \"\"}</div><div><b>🏅 정제소 등급</b> — {rank_name} · 명성 {fame}{rank_next > 0 ? \" (다음 등급까지 \" + rank_next + \")\" : \" (끝 등급)\"}</div><div>주문을 다 채우면 명성 +10, 상급이 나온 날 한 사람마다 +1. 등급이 오르면 주문 보너스가 150 → 250 → 400 → 600 → 900cr로 커진다.</div><div>주문 품목은 평소처럼 값을 받고, 기한 안에 다 채우면 보너스가 붙는다. 나눠 내도 되고 일요일 출하도 주문부터 채운다.</div><div>시세는 달마다, 주문은 2주마다 바뀐다 — 일요일 아침에 미리 알리고 그날 밤부터 적용된다.</div>"
+        "template": "<div><b>다음 토요일 수확</b> — 콩 {bean_plots * plot_grow} · 사탕무 {beet_plots * plot_grow} · 채소 {veg_plots * plot_grow}</div><div><b>🐔 목장</b> — {upg_ranch > 0 ? ranch_name + \" · 매주 고기 \" + ranch_meat + \"개 · 먹이 사료 \" + ranch_feed + \"포대\" : \"아직 비어 있다 — 🔧 시설에서 닭부터\"}</div><div>지금 콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat} — 칸마다 30개까지, 넘치면 버려진다</div><div>농장 담당은 하루에 구획마다 하나씩 더 거두고 사료 4포대를 얻는다. 목장이 있으면 고기도 하나.</div>"
       },
       {
         "id": "shop",
-        "label": "🏪 통신판매",
+        "label": "장터",
+        "icon": "🚚",
+        "badge": "weekday == \"일\" ? (order_left > 0 ? 1 : 0) + (not interest_paid and interest > 0 ? 1 : 0) : 0",
+        "sub": "{weekday == \"일\" ? \"오늘 트럭이 와 있다\" : \"트럭은 일요일에 온다\"}",
         "actions": [
+          "deliver",
           "sell_milk",
           "sell_honey",
           "sell_liquor",
@@ -1955,60 +2092,148 @@
           "buy_supply",
           "pay_principal"
         ],
-        "template": "<div><b>🏪 통신판매</b> — 일요일에만 트럭이 온다 · 오늘 {weekday}</div><div>이달 값(cr) 상·보통·하: 우유 {11 + milk_adj}·{8 + milk_adj}·{5 + milk_adj} / 꿀 {21 + honey_adj}·{16 + honey_adj}·{11 + honey_adj} / 술 {32 + liquor_adj}·{24 + liquor_adj}·{16 + liquor_adj} · 식수 3 · 연료 5 · 사료 8</div><div>소지금 {credits}cr · 이번 주 이자 {interest}cr ({paid_label}) · 한 주 살림 {supply_cost}cr</div><div>같이 걸면 출하 → 이자 → 살림 → 원금 차례 — 돈이 모자라면 뒤엣것이 취소된다 · 시설은 누르는 즉시 값이 빠진다</div>"
+        "actionInfo": {
+          "deliver": {
+            "title": "납품 주문",
+            "note": "{order_label}",
+            "button": "납품하기"
+          },
+          "sell_milk": {
+            "title": "우유 출하",
+            "note": "{milk}병 — 이달 시세로 {milk_worth}cr{order_good == \"우유\" and order_left > 0 ? \" (주문 몫부터 채운다)\" : \"\"}",
+            "button": "출하하기",
+            "showWhen": "milk > 0"
+          },
+          "sell_honey": {
+            "title": "꿀 출하",
+            "note": "{honey}병 — 이달 시세로 {honey_worth}cr{order_good == \"꿀\" and order_left > 0 ? \" (주문 몫부터 채운다)\" : \"\"}",
+            "button": "출하하기",
+            "showWhen": "honey > 0"
+          },
+          "sell_liquor": {
+            "title": "술 출하",
+            "note": "{liquor}병 — 이달 시세로 {liquor_worth}cr{order_good == \"술\" and order_left > 0 ? \" (주문 몫부터 채운다)\" : \"\"}",
+            "button": "출하하기",
+            "showWhen": "liquor > 0"
+          },
+          "sell_water": {
+            "title": "남는 식수",
+            "note": "한 주 치를 남기고 {max(water - heads * 8, 0)}L",
+            "button": "{max(water - heads * 8, 0) * 3}cr에 팔기",
+            "showWhen": "water > heads * 8"
+          },
+          "sell_fuel": {
+            "title": "남는 연료",
+            "note": "한 주 치를 남기고 {max(fuel - fuel_need * 8, 0)}kg",
+            "button": "{max(fuel - fuel_need * 8, 0) * 5}cr에 팔기",
+            "showWhen": "fuel > fuel_need * 8"
+          },
+          "pay_interest": {
+            "title": "이번 주 이자",
+            "note": "{interest_paid ? \"이번 주는 냈다\" : (interest > 0 ? \"안 내고 일요일을 넘기면 연체가 쌓이고 빚에 얹힌다\" : \"빚이 없다\")}",
+            "button": "{interest}cr 내기"
+          },
+          "buy_supply": {
+            "title": "한 주 살림",
+            "note": "모자란 사료 {lack_feed} · 식수 {lack_water} · 연료 {lack_fuel} — 돈이 모자라면 되는 만큼",
+            "button": "{supply_cost}cr 사기"
+          },
+          "pay_principal": {
+            "title": "원금 갚기",
+            "note": "빚 {debt}cr — 갚은 만큼 다음 주 이자가 준다",
+            "button": "{min(500, debt)}cr 갚기"
+          }
+        }
+      },
+      {
+        "id": "market",
+        "label": "시세·주문",
+        "icon": "📈",
+        "sub": "이달 {market}",
+        "template": "<div><b>한 병 값(cr)</b> 상·보통·하 — 우유 {11 + milk_adj}·{8 + milk_adj}·{5 + milk_adj} / 꿀 {21 + honey_adj}·{16 + honey_adj}·{11 + honey_adj} / 술 {32 + liquor_adj}·{24 + liquor_adj}·{16 + liquor_adj}</div><div>식수 3 · 연료 5 · 사료 8</div><div><b>🚚 납품 주문</b> — {order_label}</div><div>{news != \"\" ? \"📮 \" + news : \"\"}</div><div><b>🏅 정제소 등급</b> — {rank_name} · 명성 {fame}{rank_next > 0 ? \" (다음 등급까지 \" + rank_next + \")\" : \" (끝 등급)\"}</div><div>주문을 다 채우면 명성 +10, 상급이 나온 날 한 사람마다 +1. 등급이 오르면 주문 보너스가 150 → 250 → 400 → 600 → 900cr로 커진다.</div><div>시세는 달마다, 주문은 2주마다 바뀐다 — 일요일 아침에 미리 알리고 그날 밤부터 적용된다.</div>"
+      },
+      {
+        "id": "store",
+        "label": "창고·장부",
+        "icon": "📦",
+        "sub": "우유 {milk} · 꿀 {honey} · 술 {liquor}",
+        "template": "<div><b>📦 창고</b> — {date} ({weekday})</div><div>우유 {milk} / {milk_cap}병 — 팔면 {milk_worth}cr</div><div>꿀 {honey} / {honey_cap}병 — 팔면 {honey_worth}cr</div><div>술 {liquor} / {liquor_cap}병 — 팔면 {liquor_worth}cr</div><div>재료 콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat}</div><div>사료 {feed}포대 · 식수 {water}L — 하루 {heads}씩{ranch_feed > 0 ? \" (새가 일요일마다 사료 \" + ranch_feed + \"포대)\" : \"\"}</div><div>연료 {fuel}kg — 하루 {fuel_need}kg (탱크 {tank_temp}°C · 전력 {power}%)</div><div>용량을 넘긴 품목은 버려진다</div><div><b>📒 장부</b> — {week}주차</div><div>소지금 {credits}cr · 빚 {debt}cr</div><div>이번 주 이자 {interest}cr — {paid_label} · 연체 {late}회</div><div>{a_in and a_did != \"—\" ? \"아즈키 — 지난 하루 \" + a_say : \"\"}</div>"
       },
       {
         "id": "works",
-        "label": "🔧 시설",
-        "note": "정제실 — 하루 생산 우유 +1/+2/+3 · 꿀 +1/+1/+2 · 술 +0/+1/+1. 보일러 — 하루 연료 1kg씩 덜 든다. 숙소 — 밤마다 컨디션 +1/+2/+3. 부엌 — 단계마다 새 요리 둘. 창고 — 우유 80/110/150/200 · 꿀 40/55/75/100 · 술 26/36/50/66. 밭 — 구획마다 2/4/5/7개. 목장 — 닭·오리·칠면조, 매주 고기 3/6/9.",
+        "label": "시설",
+        "icon": "🔧",
+        "sub": "일요일에만 올린다",
         "items": [
           {
             "var": "upg_refine",
+            "label": "정제실",
+            "icon": "🧪",
+            "note": "하루 생산 — 우유 +1/+2/+3 · 꿀 +1/+1/+2 · 술 +0/+1/+1",
             "max": 3,
             "cost": "(upg_refine == 1 ? 1000 : (upg_refine == 2 ? 1700 : 500))",
-            "requires": "weekday == \"일\""
-          },
-          {
-            "var": "upg_boiler",
-            "max": 2,
-            "cost": "(upg_boiler == 1 ? 800 : 400)",
-            "requires": "weekday == \"일\" and fuel_need > 1",
-            "requiresLabel": "일요일에만 — 하루 연료가 이미 1kg이면 더 줄일 수 없다"
+            "requires": "weekday == \"일\"",
+            "requiresLabel": "일요일에만"
           },
           {
             "var": "upg_quarters",
             "label": "숙소",
+            "icon": "🛏️",
+            "note": "밤마다 컨디션 +1/+2/+3",
             "max": 3,
             "cost": "(upg_quarters == 1 ? 800 : (upg_quarters == 2 ? 1400 : 400))",
-            "requires": "weekday == \"일\""
+            "requires": "weekday == \"일\"",
+            "requiresLabel": "일요일에만"
           },
           {
             "var": "upg_kitchen",
             "label": "부엌",
+            "icon": "🍳",
+            "note": "올릴 때마다 새 요리 둘",
             "max": 3,
             "cost": "(upg_kitchen == 1 ? 700 : (upg_kitchen == 2 ? 1200 : 300))",
-            "requires": "weekday == \"일\""
+            "requires": "weekday == \"일\"",
+            "requiresLabel": "일요일에만"
           },
           {
             "var": "upg_store",
             "label": "창고",
+            "icon": "📦",
+            "note": "용량 — 우유 80/110/150/200 · 꿀 40/55/75/100 · 술 26/36/50/66",
             "max": 3,
             "cost": "(upg_store == 1 ? 550 : (upg_store == 2 ? 1000 : 250))",
-            "requires": "weekday == \"일\""
+            "requires": "weekday == \"일\"",
+            "requiresLabel": "일요일에만"
           },
           {
             "var": "upg_field",
             "label": "밭",
+            "icon": "🌱",
+            "note": "구획마다 2/4/5/7개",
             "max": 3,
             "cost": "(upg_field == 1 ? 600 : (upg_field == 2 ? 1000 : 300))",
-            "requires": "weekday == \"일\""
+            "requires": "weekday == \"일\"",
+            "requiresLabel": "일요일에만"
           },
           {
             "var": "upg_ranch",
             "label": "목장",
+            "icon": "🐔",
+            "note": "닭 → 오리 → 칠면조, 매주 고기 3/6/9개",
             "max": 3,
             "cost": "(upg_ranch == 1 ? 600 : (upg_ranch == 2 ? 1000 : 300))",
-            "requires": "weekday == \"일\""
+            "requires": "weekday == \"일\"",
+            "requiresLabel": "일요일에만"
+          },
+          {
+            "var": "upg_boiler",
+            "label": "보일러",
+            "icon": "🔥",
+            "note": "하루 연료 1kg씩 덜 든다",
+            "max": 2,
+            "cost": "(upg_boiler == 1 ? 800 : 400)",
+            "requires": "weekday == \"일\" and fuel_need > 1",
+            "requiresLabel": "일요일에만 — 하루 연료가 이미 1kg이면 더 줄일 수 없다"
           }
         ]
       }
@@ -2246,6 +2471,8 @@
   "statusUI": {
     "mode": "auto",
     "layout": "tabs",
+    "customCSS": ".sim-status{position:relative;display:flex;flex-direction:column;padding:8px 12px 12px;border:0;border-radius:18px;background:linear-gradient(160deg,#fff,#e6edf9 30%,#c9d6ec 75%,#a9bbdb);box-shadow:inset 0 0 0 1px #fff,0 0 0 1px #7f97c4,0 10px 26px rgba(0,0,0,.45);color:#f3f6ff}\n.sim-status details>summary{color:#23427f;opacity:1;font-size:.86em;padding:0 6px 6px}\n.sim-tabs{border-radius:11px;overflow:hidden;background:linear-gradient(180deg,#10234f,#0b1939);box-shadow:inset 0 0 0 1px #3c63b5}\n.sim-tabbar{flex-wrap:nowrap;overflow-x:auto;gap:0;margin:0;background:#0a1531;border-bottom:1px solid #2c4988;scrollbar-width:none;--sim-tab-on-bg:#152a5c;--sim-tab-on-line:transparent}\n.sim-tab{flex:1 0 auto;text-align:center;margin:0;padding:8px 13px;border:0;border-radius:0;color:#a3b6dd;opacity:1;font-weight:600}\n.sim-panels{padding:10px 16px 14px;color:#f3f6ff}\n.sim-row{margin:0;padding:5px 0;border-bottom:1px solid #223b73}\n.sim-row:last-child{border-bottom:0}\n.sim-label{opacity:1;color:#a3b6dd}\n.sim-value,.sim-badge{margin-left:auto;text-align:right}\n.sim-badge{background:none;padding:0;font-size:1em}\n.sim-bar{height:9px;border-radius:3px;background:#081229}\n.sim-bar-fill{border-radius:3px;background:#9cc2ff}\n.sim-cards{order:2;flex-direction:row;flex-wrap:wrap;gap:5px;margin:9px 2px 0}\n.sim-card{padding:2px 11px;border-width:1px;border-radius:12px;font-size:.82em}\n.sim-card-now{display:none}\n.sim-card{background:#152a5c;border-color:#2c4988;border-left-color:#9cc2ff;color:#f3f6ff}\n.sim-card.good{border-left-color:#8fdcd2}\n.sim-card.bad{border-left-color:#ff9aa8}\n.sim-card .d-up{color:#8fdcd2}\n.sim-card .d-down{color:#ff9aa8}\n.sim-log{opacity:1;margin-top:8px;padding:6px 12px;border-radius:9px;background:linear-gradient(180deg,#10234f,#0b1939);color:#a3b6dd}\n.sim-status details.sim-log>summary{color:#a3b6dd;padding:0}\n.sim-log-diff.plus{color:#8fdcd2}\n.sim-log-diff.minus{color:#ff9aa8}\n.sim-actions{justify-content:center;padding:2px 4px 0;color:#23427f}\n.sim-action{background:linear-gradient(#5c93ff,#2458cc);border-color:#1d469f;color:#fff;padding:7px 22px;border-radius:10px;font-weight:600}\n.sim-action.sim-armed{background:linear-gradient(#fff,#d6e3fa);border-color:#8ea6d2;color:#0b2257}",
+    "actionHint": "off",
     "groups": [
       {
         "label": "오늘",
@@ -2271,6 +2498,9 @@
           },
           {
             "var": "weather"
+          },
+          {
+            "var": "todo_line"
           }
         ]
       },
@@ -2286,21 +2516,24 @@
             "label": "컨디션",
             "bar": {
               "max": 100
-            }
+            },
+            "color": "a_cond < 40 ? \"#ff9aa8\" : (a_cond < 60 ? \"#ffdf9e\" : \"#8fdcd2\")"
           },
           {
             "var": "a_mood",
             "label": "기분",
             "bar": {
               "max": 100
-            }
+            },
+            "color": "a_mood < 40 ? \"#ff9aa8\" : (a_mood < 60 ? \"#ffdf9e\" : \"#8fdcd2\")"
           },
           {
             "var": "a_sat",
             "label": "포만",
             "bar": {
               "max": 100
-            }
+            },
+            "color": "a_sat < 40 ? \"#ff9aa8\" : (a_sat < 60 ? \"#ffdf9e\" : \"#8fdcd2\")"
           },
           {
             "var": "a_int",
@@ -2450,6 +2683,14 @@
   },
   "vn": {
     "on": true,
+    "layout": "center",
+    "actions": [
+      "sleep"
+    ],
+    "css": ".sim-vn-screen{border:8px solid #dfe7f5;border-radius:14px;box-shadow:0 0 0 1px #7f97c4,0 12px 30px rgba(0,0,0,.5);background:#0a1734}\n.sim-vn-box{background:linear-gradient(180deg,#12275a,#0c1b3e);border-top:2px solid #6c9bff;color:#f3f6ff;padding:4px 20px 14px}\n.sim-vn-who{background:linear-gradient(#fff,#dbe5f7);color:#12306f;box-shadow:0 0 0 1px #6c9bff,0 2px 6px rgba(0,0,0,.4);padding:2px 18px;border-radius:15px}\n.sim-vn-place{background:rgba(10,23,52,.78);border:1px solid #6c9bff;border-radius:11px;padding:2px 12px}\n.sim-vn-frame::before{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #f5f8ff,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:-5px;top:min(38vh,430px)}\n.sim-vn-frame::after{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #f5f8ff,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;right:-5px;top:min(38vh,430px)}\n.sim-vn-frame.sim-vn-full::before,.sim-vn-frame.sim-vn-full::after{display:none}\n.sim-vn-frame.sim-vn-full .sim-vn-screen{border:0;border-radius:0;box-shadow:none}\n.sim-vn-frame.sim-vn-full .sim-vn-box{background:rgba(12,27,62,.86);border-top:2px solid #6c9bff}\n.sim-vn-frame.sim-vn-full.sim-vn-center .sim-vn-box{border-left:2px solid #dfe7f5;border-right:2px solid #dfe7f5}\n.sim-vn-frame.sim-vn-full .sim-status{border-radius:0;box-shadow:inset 0 0 0 1px #fff}\n.sim-vn-frame.sim-vn-full .sim-status>*{flex:none}\n.sim-vn-frame.sim-vn-full .sim-vn-btns{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));background:linear-gradient(160deg,#fff,#e6edf9 30%,#c9d6ec 75%,#a9bbdb);border:0;border-top:1px solid #7f97c4}\n.sim-vn-frame.sim-vn-full .sim-vn-pb{background:linear-gradient(#fff,#d6e3fa);border:1px solid #8ea6d2;color:#16357a;font-weight:600}",
+    "names": {
+      "azki": "아즈키"
+    },
     "bg": {
       "pattern": "bg.{place}.{time}.{weather}",
       "placeVar": "location",

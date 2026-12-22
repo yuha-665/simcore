@@ -4,6 +4,7 @@
 //
 // 숫자는 시스템, 묘사는 LLM — 생산·재고·돈·합류는 🌙 하루 마감과 패널 버튼의 효과식만 움직인다.
 const T = require('./numbers');
+const SKIN = require('./skin');
 
 // ── 품목 ── v 재고 변수, val 창고에 든 값(등급대로 쌓은 판매가 합), unit 단위
 const GOODS = {
@@ -47,8 +48,11 @@ const byLevel = (list, x) => list.slice(1).reduceRight((rest, v, i) => `(${x} ==
 const byGood = (x, f, other) => Object.entries(GOODS).reduceRight((rest, [j, g]) => `(${x} == ${Q(j)} ? ${f(j, g)} : ${rest})`, String(other));
 /** 요리 이름으로 고르기 — 값이 0인 요리는 식에서 뺀다 */
 const byDish = (x, f) => DISHES.map(([k, d]) => [k, f(d, k)]).filter((r) => r[1]).reduceRight((rest, [k, v]) => `(${x} == ${Q(k)} ? ${v} : ${rest})`, '0');
-/** 요리 한 줄 — 재료 → 효과 */
-const dishSay = (d) => `${Object.entries(d.need).map(([g, n]) => `${g} ${n}`).join(' · ')} → ${[...Object.entries(d.up).map(([j, n]) => `${j} +${n}`), ...(d.bird ? ['모두 기분 +목장'] : d.mood ? [`모두 기분 +${d.mood}`] : [])].join(' · ')}`;
+/** 요리 효과 · 요리 한 줄(재료 → 효과). 고기 요리의 기분은 목장 단계 몫이 더 붙는다 */
+const upSay = (d) => [...Object.entries(d.up).map(([j, n]) => `${j} +${n}`), ...(d.mood || d.bird ? [`모두 기분 +${d.bird ? `{${d.mood || 0} + ranch_mood}` : d.mood}`] : [])].join(' · ');
+/** 위 글을 식으로 — "앞 {식} 뒤" → "앞" + (식) + "뒤" */
+const sayExpr = (t) => t.split(/\{([^}]*)\}/).map((x, i) => (i % 2 ? `(${x})` : Q(x))).join(' + ');
+const dishSay = (d) => `${Object.entries(d.need).map(([g, n]) => `${g} ${n}`).join(' + ')} → ${upSay(d)}`;
 /** 1부터 굴린 눈으로 글 고르기 */
 const byRoll = (list, x) => list.slice(0, -1).reduceRight((rest, v, i) => `(${x} == ${i + 1} ? ${Q(v)} : ${rest})`, Q(list[list.length - 1]));
 
@@ -204,9 +208,13 @@ function buildSchema(people, pics) {
       return [
         { id: `cook_${k}`, label: `${COOK_DAYS[i]} 요리됨`, expr: `(dow == 0 or ${k} >= dow) and ${menu} != ${Q(EMPTY)} and upg_kitchen >= ${byDish(menu, (d) => d.lv)} and ${Object.entries(LARDER).map(([g, id]) => `${had(id)} >= ${need(g)} * joined`).join(' and ')}` },
         ...Object.entries(LARDER).map(([g, id]) => ({ id: `${id}_after_${k}`, label: `${COOK_DAYS[i]} 뒤 ${g}`, expr: `${had(id)} - (cook_${k} ? ${need(g)} * joined : 0)` })),
-        { id: `menu_${k}_say`, label: `${COOK_DAYS[i]} 식단`, expr: `(dow > 0 and ${k} < dow) ? "지남" : (${menu} == ${Q(EMPTY)} ? ${Q(PLAIN)} : ${menu} + (cook_${k} ? " ✓" : (upg_kitchen < ${byDish(menu, (d) => d.lv)} ? " ⚠ 부엌 단계가 모자라 기본식" : " ⚠ 재료가 모자라 기본식")))` },
+        { id: `menu_${k}_say`, label: `${COOK_DAYS[i]} 식단`, expr: `(dow > 0 and ${k} < dow) ? "지남" : (${menu} == ${Q(EMPTY)} ? ${Q(PLAIN)} : (cook_${k} ? ${DISHES.reduceRight((rest, [n, d]) => `(${menu} == ${Q(n)} ? ${sayExpr(upSay(d))} : ${rest})`, '""')} : (upg_kitchen < ${byDish(menu, (d) => d.lv)} ? "부엌 단계가 모자라 기본식" : "재료가 모자라 기본식")))` },
       ];
     }),
+    { id: 'menu_bad', label: '재료 모자란 날', expr: COOK_DAYS.map((_, i) => `((dow == 0 or ${i + 1} >= dow) and menu_${i + 1} != ${Q(EMPTY)} and not cook_${i + 1} ? 1 : 0)`).join(' + ') },
+    { id: 'todo_line', label: '챙길 일', expr: [
+      [`${SUN} and order_left > 0 and order_weeks <= 1`, '납품 주문이 오늘까지'], [`${SUN} and not interest_paid and interest > 0`, '이자 미납'], ['fuel < fuel_need', '연료 부족'], ['feed < heads', '사료 부족'], ['water < heads', '식수 부족'], ['menu_bad > 0', '식단 재료 부족'],
+    ].reduceRight((rest, [c, say]) => `(${c} ? ${Q(say)} : ${rest})`, '"없음"') },
     { id: 'dish_today', label: '오늘 요리', expr: COOK_DAYS.reduceRight((rest, _, i) => `(dow == ${i + 1} and cook_${i + 1} ? menu_${i + 1} : ${rest})`, Q(PLAIN)) },
     // 살림 채우기 — 한 주 치에서 모자란 만큼
     { id: 'lack_feed', label: '모자란 사료', expr: `max(0, heads * ${KEEP_DAYS} + ranch_feed - feed)` },
@@ -368,17 +376,15 @@ function buildSchema(people, pics) {
     ],
   };
 
-  // ═══ 🏪 통신판매 · 🧬 배양 ═══ 일요일만. 버튼은 무장 → 다음 입력에 발동
-  // 처리 차례 = 배열 순서: 출하 → 이자 → 살림 → 배양 → 원금 → 🌙. 같이 걸면 판 돈으로 이자부터 내고, 돈이 모자라면 뒤엣것이 취소된다.
-  // 버튼은 걸 때와 발동할 때 when을 두 번 본다 — 소지금이 이자보다 적으면 이자는 안 걸리니 출하를 먼저 보낸다.
-  // 순서를 바꾸면 SHOP_TPL의 안내 줄과 README도 같이.
+  // ═══ 🏪 통신판매 · 🧬 배양 ═══ 일요일만. 태블릿에서 누르는 즉시 처리한다(instant, v1.31.0) —
+  // 돈이 모자란 단추는 잠겨 있고, 한 일은 다음 입력에 [한 일] 한 줄로 모델에게 간다. 화면의 줄 순서 = 배열 순서(납품 → 출하 → 이자 → 살림 → 원금).
   const BONUS = `(deal_n > 0 and deal_n >= order_left ? order_bonus : 0)`;
   // 명성은 돈 다음에 — 이번 주문의 보너스는 채울 때의 등급으로 받는다
   const PRAISE = { set: 'fame', expr: `fame + (deal_n > 0 and deal_n >= order_left ? ${T.fame.order} : 0)` };
   const sellAll = (job, icon, obj) => {
     const g = GOODS[job];
     return {
-      id: `sell_${g.v}`, label: `${icon} ${job} 출하`, mode: 'oneshot', when: `${SUN} and ${g.v} > 0`,
+      id: `sell_${g.v}`, label: `${icon} ${job} 출하`, mode: 'oneshot', instant: true, when: `${SUN} and ${g.v} > 0`,
       inject: `[통신판매] ${obj} 전부 출하했다 — 값은 등급과 이달 시세대로 장부에 들어왔다.`,
       // 주문받은 품목이면 주문 몫부터 채운다 — 모르고 다 팔아서 주문을 놓치지 않게
       effects: [
@@ -391,7 +397,7 @@ function buildSchema(people, pics) {
   };
   // 납품만 따로 — 아무 요일이나. 나머지 재고는 그대로 두고 주문 몫만 이달 시세로 넘긴다. 되는 만큼 나눠 내도 된다
   const DELIVER = {
-    id: 'deliver', label: '🚚 주문 납품', mode: 'oneshot', when: 'order_left > 0 and order_stock > 0',
+    id: 'deliver', label: '🚚 주문 납품', mode: 'oneshot', instant: true, when: 'order_left > 0 and order_stock > 0',
     inject: '[납품] 주문받은 품목을 실어 보냈다 — 값은 장부에 들어왔다. 주문이 얼마나 찼는지는 현황의 납품 주문대로.',
     effects: [
       { set: 'deal_n', expr: 'min(order_left, order_stock)' },
@@ -405,7 +411,7 @@ function buildSchema(people, pics) {
     ],
   };
   const spare = (v, need, price, id, label, inject) => ({
-    id, label, mode: 'oneshot', when: `${SUN} and ${v} > ${need} * ${KEEP_DAYS}`, inject,
+    id, label, mode: 'oneshot', instant: true, when: `${SUN} and ${v} > ${need} * ${KEEP_DAYS}`, inject,
     effects: [{ set: 'credits', expr: `credits + (${v} - ${need} * ${KEEP_DAYS}) * ${price}` }, { set: v, expr: `${need} * ${KEEP_DAYS}` }],
   });
   const SHOP_ACTIONS = [
@@ -413,13 +419,13 @@ function buildSchema(people, pics) {
     spare('water', 'heads', T.utility.식수.price, 'sell_water', '💧 남는 식수 출하', '[통신판매] 한 주 치만 남기고 식수를 출하했다 — 값은 장부에 들어왔다.'),
     spare('fuel', 'fuel_need', T.utility.연료.price, 'sell_fuel', '🪵 남는 연료 출하', '[통신판매] 한 주 치만 남기고 연료를 출하했다 — 값은 장부에 들어왔다.'),
     {
-      id: 'pay_interest', label: '💰 이자 납입', mode: 'oneshot', when: `${SUN} and not interest_paid and interest > 0 and credits >= interest`,
+      id: 'pay_interest', label: '💰 이자 납입', mode: 'oneshot', instant: true, when: `${SUN} and not interest_paid and interest > 0 and credits >= interest`,
       inject: '[통신판매] 이번 주 이자를 냈다 — 영수증이 장부에 붙었다.',
       effects: [{ set: 'credits', expr: 'credits - interest' }, { set: 'interest_paid', expr: 'true' }],
     },
     {
       // 돈이 모자라면 되는 만큼 — 사료, 식수, 연료 차례. 산 개수를 먼저 담아 둔다 — 재고나 돈을 바꾸면 모자란 양도 따라 바뀐다
-      id: 'buy_supply', label: '🛒 한 주 살림 채우기', mode: 'oneshot', when: `${SUN} and supply_cost > 0 and credits >= ${T.utility.식수.price}`,
+      id: 'buy_supply', label: '🛒 한 주 살림 채우기', mode: 'oneshot', instant: true, when: `${SUN} and supply_cost > 0 and credits >= ${T.utility.식수.price}`,
       inject: '[통신판매] 한 주 치 살림(사료·식수·연료)을 주문했다 — 통신판매 트럭이 내려놓고 갔다.',
       effects: [['feed', 'lack_feed', T.living.feed], ['water', 'lack_water', T.living.water], ['fuel', 'lack_fuel', T.utility.연료.price]].flatMap(([v, lack, price]) => [
         { set: 'bought', expr: `min(${lack}, floor(credits / ${price}))` },
@@ -428,12 +434,12 @@ function buildSchema(people, pics) {
       ]),
     },
     ...cands.map((p) => ({
-      id: `grow_${p.id}`, label: `🧬 ${p.name} 배양`, mode: 'oneshot', when: `${SUN} and not ${p.id}_in and grow_left == 0 and credits >= grow_cost`,
+      id: `grow_${p.id}`, label: `🧬 ${p.name} 배양`, mode: 'oneshot', instant: true, when: `${SUN} and not ${p.id}_in and grow_left == 0 and credits >= grow_cost`,
       inject: `[배양조] ${p.name}의 배양을 시작했다 — 두 주를 꼬박 키우면 깨어난다. 아직은 탱크 속에서 잠들어 있다.`,
       effects: [{ set: 'credits', expr: 'credits - grow_cost' }, { set: 'grow_who', expr: Q(p.name) }, { set: 'grow_left', expr: String(T.grow + 1) }],
     })),
     {
-      id: 'pay_principal', label: '💳 원금 500 상환', mode: 'oneshot', when: `${SUN} and credits >= 500 and debt > 0`,
+      id: 'pay_principal', label: '💳 원금 500 상환', mode: 'oneshot', instant: true, when: `${SUN} and credits >= 500 and debt > 0`,
       inject: '[통신판매] 원금 500cr을 갚았다 — 다음 주 이자가 조금 준다.',
       // 소지금을 먼저(남은 빚을 읽는다) — 빚이 500보다 적으면 남은 만큼만
       effects: [{ set: 'credits', expr: 'credits - min(500, debt)' }, { set: 'debt', expr: 'debt - min(500, debt)' }],
@@ -459,66 +465,87 @@ function buildSchema(people, pics) {
   // 이달 값 — 병마다 오르내림을 얹은 등급별 값
   const PRICES = Object.entries(GOODS).map(([j, g]) => `${j} ${T.goods[j].price.map((p) => `{${p} + ${g.v}_adj}`).join('·')}`).join(' / ');
   const MARKET_TPL = [
-    '<div><b>📋 시세</b> — 이달 {market}</div>',
-    `<div>한 병 값(cr) 상·보통·하: ${PRICES}</div>`,
+    `<div><b>한 병 값(cr)</b> 상·보통·하 — ${PRICES}</div>`,
+    `<div>식수 ${T.utility.식수.price} · 연료 ${T.utility.연료.price} · 사료 ${T.living.feed}</div>`,
     '<div><b>🚚 납품 주문</b> — {order_label}</div>',
-    '<div>{order_left > 0 ? "창고에 " + order_good + " " + order_stock + "병" : ""}</div>',
     '<div>{news != "" ? "📮 " + news : ""}</div>',
-    `<div><b>🏅 정제소 등급</b> — {rank_name} · 명성 {fame}{rank_next > 0 ? " (다음 등급까지 " + rank_next + ")" : " (끝 등급)"}</div>`,
+    '<div><b>🏅 정제소 등급</b> — {rank_name} · 명성 {fame}{rank_next > 0 ? " (다음 등급까지 " + rank_next + ")" : " (끝 등급)"}</div>',
     `<div>주문을 다 채우면 명성 +${T.fame.order}, 상급이 나온 날 한 사람마다 +${T.fame.fine}. 등급이 오르면 주문 보너스가 ${T.fame.bonus.join(' → ')}cr로 커진다.</div>`,
-    '<div>주문 품목은 평소처럼 값을 받고, 기한 안에 다 채우면 보너스가 붙는다. 나눠 내도 되고 일요일 출하도 주문부터 채운다.</div>',
     '<div>시세는 달마다, 주문은 2주마다 바뀐다 — 일요일 아침에 미리 알리고 그날 밤부터 적용된다.</div>',
-  ].join('');
-  const SHOP_TPL = [
-    '<div><b>🏪 통신판매</b> — 일요일에만 트럭이 온다 · 오늘 {weekday}</div>',
-    `<div>이달 값(cr) 상·보통·하: ${PRICES} · 식수 ${T.utility.식수.price} · 연료 ${T.utility.연료.price} · 사료 ${T.living.feed}</div>`,
-    '<div>소지금 {credits}cr · 이번 주 이자 {interest}cr ({paid_label}) · 한 주 살림 {supply_cost}cr</div>',
-    `<div>같이 걸면 출하 → 이자 → 살림 → ${cands.length ? '배양 → ' : ''}원금 차례 — 돈이 모자라면 뒤엣것이 취소된다 · 시설은 누르는 즉시 값이 빠진다</div>`,
   ].join('');
   const levelCost = (list, v) => byLevel(list, v);
   const onSunday = (more, label) => ({ requires: `${SUN}${more ? ` and ${more}` : ''}`, ...(label ? { requiresLabel: label } : {}) });
   const growIds = cands.map((p) => `grow_${p.id}`);
-  // 요리 — 고른 요일마다 되는지, 재료가 어디서 떨어지는지. 잠긴 요리는 부엌 단계를 적는다
-  const COOK_TPL = [
-    '<div><b>🧺 재료</b> — 콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat} (한 번 요리에 식구 {joined}명 몫)</div>',
-    ...COOK_DAYS.map((d, i) => `<div>${d} — {menu_${i + 1}_say}</div>`),
-    '<div><b>📖 레시피</b> (한 사람당 재료 → 그날 효과)</div>',
-    ...DISHES.map(([k, d]) => `<div>${d.lv ? `{upg_kitchen >= ${d.lv} ? "" : "🔒 부엌 Lv${d.lv} "}` : ''}${k}: ${dishSay(d)}</div>`),
-    '<div>목장 기분 +{ranch_mood}. 좋아하는 요리면 그 사람 기분이 더 오른다. 장면에서 따로 먹는 음식은 숫자에 영향이 없다.</div>',
-  ].join('');
   const FIELD_TPL = [
-    '<div><b>🌱 밭</b> — 토요일 밤마다 구획당 {plot_grow}개 · 다음 토요일에 콩 {bean_plots * plot_grow} · 사탕무 {beet_plots * plot_grow} · 채소 {veg_plots * plot_grow}</div>',
+    '<div><b>다음 토요일 수확</b> — 콩 {bean_plots * plot_grow} · 사탕무 {beet_plots * plot_grow} · 채소 {veg_plots * plot_grow}</div>',
     '<div><b>🐔 목장</b> — {upg_ranch > 0 ? ranch_name + " · 매주 고기 " + ranch_meat + "개 · 먹이 사료 " + ranch_feed + "포대" : "아직 비어 있다 — 🔧 시설에서 닭부터"}</div>',
-    `<div>지금 콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat} — 칸마다 ${T.field.max}개까지. 넘치면 버려진다.</div>`,
+    `<div>지금 콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat} — 칸마다 ${T.field.max}개까지, 넘치면 버려진다</div>`,
     `<div>농장 담당은 하루에 구획마다 하나씩 더 거두고 사료 ${T.farm.feed / T.living.feed}포대를 얻는다. 목장이 있으면 고기도 하나.</div>`,
   ].join('');
+  // 📟 태블릿 (v1.31.0 nav: 'apps') — 탭 하나가 앱 하나. 모양은 skin.js
+  const info = (title, note, button) => ({ title, note, button });
+  const works = [
+    ['정제실', 'upg_refine', '🧪', `하루 생산 — 우유 ${T.goods.우유.refine.slice(1).map((x) => '+' + x).join('/')} · 꿀 ${T.goods.꿀.refine.slice(1).map((x) => '+' + x).join('/')} · 술 ${T.goods.술.refine.slice(1).map((x) => '+' + x).join('/')}`],
+    ['숙소', 'upg_quarters', '🛏️', `밤마다 컨디션 ${T.bed.slice(1).map((x) => '+' + x).join('/')}`],
+    ['부엌', 'upg_kitchen', '🍳', '올릴 때마다 새 요리 둘'],
+    ['창고', 'upg_store', '📦', `용량 — 우유 ${T.goods.우유.store.join('/')} · 꿀 ${T.goods.꿀.store.join('/')} · 술 ${T.goods.술.store.join('/')}`],
+    ['밭', 'upg_field', '🌱', `구획마다 ${T.field.grow.join('/')}개`],
+    ['목장', 'upg_ranch', '🐔', `닭 → 오리 → 칠면조, 매주 고기 ${T.ranch.meat.slice(1).join('/')}개`],
+    ['보일러', 'upg_boiler', '🔥', '하루 연료 1kg씩 덜 든다'],
+  ];
   S.party = {
-    label: '공장', icon: '🏭', empty: EMPTY, unique: false, points: 'credits',   // 같은 요리 · 같은 작물을 여러 칸에 놓을 수 있다
+    label: '태블릿', icon: '📟', note: 'SECTOR 7 현장 단말', empty: EMPTY, unique: false, points: 'credits', nav: 'apps', css: SKIN.TABLET,   // unique: 같은 요리 · 같은 작물을 여러 칸에
+    home: {
+      bar: ['{month}월 {dom}일 {weekday}', '{tod}', '{week}주차', '🏅 {rank_name}'], right: '{credits}cr',
+      todoLabel: '오늘 할 일', todoDone: '급한 일은 다 했어요',
+      todo: [
+        { when: `${SUN} and order_left > 0`, text: '납품 주문 {order_good} {order_left}병, {order_due} — 창고에 {order_stock}병', tab: 'shop', tone: 'bad' },
+        { when: `${SUN} and not interest_paid and interest > 0`, text: '이번 주 이자 {interest}cr 내기', tab: 'shop', tone: 'bad' },
+        { when: 'fuel < fuel_need or feed < heads or water < heads', text: '{fuel < fuel_need ? "연료" : (feed < heads ? "사료" : "식수")}가 하루치도 안 남았다', tab: 'shop', tone: 'bad' },
+        { when: `${SUN} and supply_cost > 0`, text: '한 주 살림 채우기 {supply_cost}cr', tab: 'shop', tone: 'warn' },
+        { when: 'menu_bad > 0', text: '식단 — 재료가 모자란 날 {menu_bad}일', tab: 'cook', tone: 'warn' },
+        { when: `not (${SUN}) and order_left > 0 and order_stock >= order_left`, text: '납품할 {order_good}이 다 모였다', tab: 'shop', tone: 'ok' },
+        { when: 'news != ""', text: '📮 {news}', tab: 'market', tone: 'ok' },
+        { when: SUN, text: '다음 주 배정 확인하기', tab: 'crew', tone: 'ok' },
+      ],
+    },
     tabs: [
+      { id: 'crew', label: '주간 배정', icon: '📅', sub: '그날 밤부터 적용', panel: 'schedule' },
       {
-        id: 'cook', label: '🍳 요리', note: '월~토 하루에 하나, 다 같이 먹는다. 그날 밤 정산에 들어간다. 안 바꾸면 다음 주에도 그대로. 비운 날과 일요일은 기본식.',
-        slots: COOK_DAYS.map((d, i) => ({ var: `menu_${i + 1}`, label: d })), template: COOK_TPL,
+        id: 'cook', label: '식단', icon: '🍳', view: 'board', badge: 'menu_bad', sub: '콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat}',
+        note: '하루에 하나, 다 같이 먹는다. 그날 밤 정산에 들어가고, 안 바꾸면 다음 주에도 그대로. 비운 날과 일요일은 기본식.',
+        slots: COOK_DAYS.map((d, i) => ({ var: `menu_${i + 1}`, label: `${d}요일`, say: `{menu_${i + 1}_say}`, bad: `(dow == 0 or ${i + 1} >= dow) and menu_${i + 1} != ${Q(EMPTY)} and not cook_${i + 1}` })),
+        choices: Object.fromEntries(DISHES.map(([k, d]) => [k, { note: dishSay(d), ...(d.lv ? { when: `upg_kitchen >= ${d.lv}`, lock: `부엌 Lv${d.lv}부터` } : {}) }])),
       },
       {
-        id: 'field', label: '🌱 밭·목장', note: '구획마다 작물 하나. 토요일 밤에 거두니 다음 주 식단을 보고 미리 심는다.',
+        id: 'field', label: '밭·목장', icon: '🌱', sub: '토요일 밤에 구획마다 {plot_grow}개', note: '구획마다 작물 하나. 다음 주 식단을 보고 미리 심는다.',
         slots: PLOTS.map((id, i) => ({ var: id, label: `${i + 1}구획` })), template: FIELD_TPL,
       },
-      { id: 'store', label: '📦 창고', template: STORE_TPL },
-      { id: 'ledger', label: '📒 장부', template: LEDGER_TPL },
-      { id: 'market', label: '📋 시세·주문', actions: ['deliver'], template: MARKET_TPL },
-      { id: 'shop', label: '🏪 통신판매', actions: SHOP_ACTIONS.map((a) => a.id).filter((id) => !growIds.includes(id)), template: SHOP_TPL },
       {
-        id: 'works', label: '🔧 시설', note: `정제실 — 하루 생산 우유 ${T.goods.우유.refine.slice(1).map((x) => '+' + x).join('/')} · 꿀 ${T.goods.꿀.refine.slice(1).map((x) => '+' + x).join('/')} · 술 ${T.goods.술.refine.slice(1).map((x) => '+' + x).join('/')}. 보일러 — 하루 연료 1kg씩 덜 든다. 숙소 — 밤마다 컨디션 ${T.bed.slice(1).map((x) => '+' + x).join('/')}. 부엌 — 단계마다 새 요리 둘. 창고 — 우유 ${T.goods.우유.store.join('/')} · 꿀 ${T.goods.꿀.store.join('/')} · 술 ${T.goods.술.store.join('/')}. 밭 — 구획마다 ${T.field.grow.join('/')}개. 목장 — 닭·오리·칠면조, 매주 고기 ${T.ranch.meat.slice(1).join('/')}.`,
-        items: [
-          { var: 'upg_refine', max: T.cost.정제실.length, cost: levelCost(T.cost.정제실, 'upg_refine'), ...onSunday() },
+        id: 'shop', label: '장터', icon: '🚚', badge: `${SUN} ? (order_left > 0 ? 1 : 0) + (not interest_paid and interest > 0 ? 1 : 0) : 0`, sub: `{${SUN} ? "오늘 트럭이 와 있다" : "트럭은 일요일에 온다"}`,
+        actions: ['deliver', ...SHOP_ACTIONS.map((a) => a.id).filter((id) => !cands.some((p) => id === `grow_${p.id}`))],
+        actionInfo: {
+          deliver: info('납품 주문', '{order_label}', '납품하기'),
+          ...Object.fromEntries(Object.entries(GOODS).map(([j, g]) => [`sell_${g.v}`, { ...info(`${j} 출하`, `{${g.v}}병 — 이달 시세로 {${g.v}_worth}cr{order_good == ${Q(j)} and order_left > 0 ? " (주문 몫부터 채운다)" : ""}`, '출하하기'), showWhen: `${g.v} > 0` }])),
+          sell_water: { ...info('남는 식수', `한 주 치를 남기고 {max(water - heads * ${KEEP_DAYS}, 0)}L`, `{max(water - heads * ${KEEP_DAYS}, 0) * ${T.utility.식수.price}}cr에 팔기`), showWhen: `water > heads * ${KEEP_DAYS}` },
+          sell_fuel: { ...info('남는 연료', `한 주 치를 남기고 {max(fuel - fuel_need * ${KEEP_DAYS}, 0)}kg`, `{max(fuel - fuel_need * ${KEEP_DAYS}, 0) * ${T.utility.연료.price}}cr에 팔기`), showWhen: `fuel > fuel_need * ${KEEP_DAYS}` },
+          pay_interest: info('이번 주 이자', '{interest_paid ? "이번 주는 냈다" : (interest > 0 ? "안 내고 일요일을 넘기면 연체가 쌓이고 빚에 얹힌다" : "빚이 없다")}', '{interest}cr 내기'),
+          buy_supply: info('한 주 살림', '모자란 사료 {lack_feed} · 식수 {lack_water} · 연료 {lack_fuel} — 돈이 모자라면 되는 만큼', '{supply_cost}cr 사기'),
+          pay_principal: info('원금 갚기', '빚 {debt}cr — 갚은 만큼 다음 주 이자가 준다', '{min(500, debt)}cr 갚기'),
+        },
+      },
+      { id: 'market', label: '시세·주문', icon: '📈', sub: '이달 {market}', template: MARKET_TPL },
+      { id: 'store', label: '창고·장부', icon: '📦', sub: '우유 {milk} · 꿀 {honey} · 술 {liquor}', template: STORE_TPL + LEDGER_TPL },
+      {
+        id: 'works', label: '시설', icon: '🔧', sub: '일요일에만 올린다',
+        items: works.map(([k, id, icon, note]) => ({ var: id, label: k, icon, note, max: T.cost[k].length, cost: levelCost(T.cost[k], id),
           // 하루 연료는 1kg 아래로 안 내려간다 — 더 줄일 데가 없으면 안 판다
-          { var: 'upg_boiler', max: T.cost.보일러.length, cost: levelCost(T.cost.보일러, 'upg_boiler'), ...onSunday('fuel_need > 1', '일요일에만 — 하루 연료가 이미 1kg이면 더 줄일 수 없다') },
-          ...[['숙소', 'upg_quarters'], ['부엌', 'upg_kitchen'], ['창고', 'upg_store'], ['밭', 'upg_field'], ['목장', 'upg_ranch']].map(([k, id]) => ({ var: id, label: k, max: T.cost[k].length, cost: levelCost(T.cost[k], id), ...onSunday() })),
-        ],
+          ...(id === 'upg_boiler' ? onSunday('fuel_need > 1', '일요일에만 — 하루 연료가 이미 1kg이면 더 줄일 수 없다') : onSunday('', '일요일에만')) })),
       },
       ...(cands.length ? [{
-        id: 'tank', label: '🧬 배양조', when: `grow_left > 0 or ${cands.map((p) => `not ${p.id}_in`).join(' or ')}`, actions: growIds,
-        template: '<div><b>🧬 배양조</b> — {grow_label}</div><div>지금 배양값 {grow_cost}cr · 소지금 {credits}cr · 일요일에만 주문한다</div><div>한 번에 한 명. 키우는 동안에도 한 사람 몫의 사료와 식수를 먹는다.</div>',
+        id: 'tank', label: '배양조', icon: '🧬', sub: '{grow_label}', when: `grow_left > 0 or ${cands.map((p) => `not ${p.id}_in`).join(' or ')}`, actions: growIds,
+        note: '한 번에 한 명. 키우는 동안에도 한 사람 몫의 사료와 식수를 먹는다.',
+        actionInfo: Object.fromEntries(cands.map((p) => [`grow_${p.id}`, { ...info(`${p.name} 배양`, '두 주를 꼬박 키우면 월요일 아침에 깨어난다 · 일요일에만 주문한다', '{grow_cost}cr 주문'), showWhen: `not ${p.id}_in` }])),
       }] : []),
     ],
   };
@@ -583,15 +610,15 @@ function buildSchema(people, pics) {
 
   // ═══ 상태창 · 현황 · 지시문 · 보조 ═══
   // 상태창은 화면용, 메인이 값을 받는 통로는 promptState.template뿐(금지 #9). 자리표시자는 식 값 그대로라 단위를 직접 쓴다.
-  const bar = { max: 100 };
+  const bar = { max: 100 }, tone = (id) => ({ bar, color: `${id} < 40 ? "#ff9aa8" : (${id} < 60 ? "#ffdf9e" : "#8fdcd2")` });
   S.statusUI = {
-    mode: 'auto', layout: 'tabs',
+    mode: 'auto', layout: 'tabs', customCSS: SKIN.STATUS, actionHint: 'off',
     groups: [
-      { label: '오늘', items: [{ var: 'date' }, { var: 'weekday', label: '요일' }, { var: 'tod' }, { var: 'week' }, { var: 'dish_today' }, { var: 'location' }, { var: 'weather' }] },
+      { label: '오늘', items: [{ var: 'date' }, { var: 'weekday', label: '요일' }, { var: 'tod' }, { var: 'week' }, { var: 'dish_today' }, { var: 'location' }, { var: 'weather' }, { var: 'todo_line' }] },
       ...people.map((p) => ({
         label: p.name, ...(p.start ? {} : { showWhen: `${p.id}_in` }),
-        items: [{ var: `${p.id}_now`, label: '오늘' }, { var: `${p.id}_cond`, label: '컨디션', bar }, { var: `${p.id}_mood`, label: '기분', bar },
-          { var: `${p.id}_sat`, label: '포만', bar }, { var: `${p.id}_int`, label: '친밀도', bar }, { var: `${p.id}_say`, label: '지난 하루' }],
+        items: [{ var: `${p.id}_now`, label: '오늘' }, { var: `${p.id}_cond`, label: '컨디션', ...tone(`${p.id}_cond`) }, { var: `${p.id}_mood`, label: '기분', ...tone(`${p.id}_mood`) },
+          { var: `${p.id}_sat`, label: '포만', ...tone(`${p.id}_sat`) }, { var: `${p.id}_int`, label: '친밀도', bar }, { var: `${p.id}_say`, label: '지난 하루' }],
       })),
       { label: '창고', items: [...Object.values(GOODS).map((g) => ({ var: g.v })), { var: 'water' }, { var: 'fuel' }, { var: 'feed' }, ...Object.values(LARDER).map((id) => ({ var: id }))] },
       { label: '공장', items: [{ var: 'power', bar }, { var: 'tank_temp' }, { var: 'upg_refine' }, { var: 'upg_boiler' }, { var: 'upg_quarters', label: '숙소' }, { var: 'upg_kitchen', label: '부엌' }, { var: 'upg_store', label: '창고' }, { var: 'upg_field', label: '밭' }, { var: 'ranch_name' }, ...(cands.length ? [{ var: 'grow_label' }] : [])] },
@@ -633,7 +660,8 @@ function buildSchema(people, pics) {
   // ═══ 🎬 VN 무대 ═══ 그림은 무대로, 글은 대사창으로. 배경은 장소·시각·날씨로 심코어가 고른다.
   // 칸 크기·배치는 플러그인 기본값. 한 장짜리 실내는 bg.boiler.day.clear → bg.boiler로 떼어 찾는다.
   S.vn = {
-    on: true,
+    on: true, layout: 'center',   // 전체화면 = 가운데 기둥(상태창 · 대화창 · 단추), 양옆 인물 (유저 2026-12-22)
+    actions: ['sleep'], css: SKIN.VN, names: Object.fromEntries(people.map((p) => [p.key, p.name])),
     bg: {
       pattern: 'bg.{place}.{time}.{weather}', placeVar: 'location', places: LOCATION_BG,
       times: [

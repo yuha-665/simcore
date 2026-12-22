@@ -14,6 +14,16 @@ const TABLET = [
   `.sct::before{${GEM};left:50%;top:-6px;margin-left:-6px}`,
   `.sct::after{${GEM};left:50%;bottom:-6px;margin-left:-6px}`,
   `.sct button.sct-x{background:${C.blue};color:#fff}`,
+  `.sct-right.sct-led{color:${C.warn}}`, `.sct-hd h2.sct-led{color:${C.ice}}`,
+  // 📈 시세 · 주문 — 전광판(core/led.js)
+  '.sct .sct-tpl .mk{display:flex;flex-direction:column;gap:14px;padding:0;border:0}',
+  `.sct .mk-run,.sct .mk-tb,.sct .mk-c{background:#060d20;border:1px solid ${C.line};border-radius:10px;box-shadow:inset 0 0 22px rgba(80,130,255,.13)}`,
+  `.sct .mk-run{padding:8px 0;overflow:hidden;color:${C.warn}}`, '.sct .mk-tb{padding:10px 18px}', '.sct .mk-c{padding:13px 16px;min-width:0}',
+  '.sct .mk-r{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr));align-items:center;gap:6px;padding:7px 0;border-top:1px solid #16264f}', `.sct .mk-r.mk-h{padding:0 0 4px;border:0;color:${C.dim};font-size:13px}`,
+  `.sct .mk-n{color:${C.ice}}`, `.sct .mk-up{color:${C.ok}}`, `.sct .mk-down{color:${C.bad}}`, `.sct .mk-flat{color:${C.dim}}`, `.sct .mk-gold{color:${C.warn}}`,
+  '.sct .mk-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}', `.sct .mk-c h4{margin:0 0 8px;font-size:14.5px;color:${C.dim}}`, `.sct .mk p{margin:5px 0 0;color:${C.dim};font-size:14px}`,
+  `.sct .mk-g{position:relative;height:13px;margin:11px 0 7px;background:radial-gradient(circle,#1a2850 4px,transparent 4.6px) 0 0/13px 13px}`, `.sct .mk-g i{position:absolute;left:0;top:0;bottom:0;background:radial-gradient(circle,${C.warn} 4px,rgba(255,223,158,.25) 5px,transparent 6.4px) 0 0/13px 13px}`,
+  '@media (max-width:640px){.sct .mk-2{grid-template-columns:1fr}.sct .mk-tb{padding:9px 11px}}',
   // 🌤️ 일기예보 — 이레를 한 줄에, 더운 날은 붉게 추운 날은 푸르게
   '.sct .sct-tpl .wx-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;padding:0 0 12px;border:0}',
   `.sct .sct-tpl .wx-day{display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 2px;border:0;border-bottom:3px solid ${C.line};border-radius:10px;background:${C.card};text-align:center}`,
@@ -56,25 +66,14 @@ const STATUS = [
   `.sim-action.sim-armed{background:${C.btn};border-color:#8ea6d2;color:${C.btnInk}}`,
 ].join('\n');
 
-// 지도 — 종이 대신 화면. 구역 색은 village.js
+// 지도 — 노선도(core/route.js). 줄 색은 village.js
 const MAP = [
   `.scm-frame{border:1px solid ${C.line};border-radius:12px;box-shadow:inset 0 0 0 1px #3c63b5}`,
-  `.scm-surface{color:${C.ink};background-color:#0d1c43;background-image:linear-gradient(rgba(156,194,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(156,194,255,.07) 1px,transparent 1px);background-size:26px 26px}`,
-  '.scm-zone{border:1px solid var(--scm-c);background:color-mix(in srgb,var(--scm-c) 16%,transparent);border-radius:12px}',
-  '.scm-zone:hover{border-color:#fff}', `.scm-zone.scm-sel{outline:2px solid ${C.ice}}`,
-  `.scm-zl{color:#fff;background:none;font-size:12px;left:8px;top:5px;text-shadow:0 1px 2px #081229}`,
-  `.scm-dot{background:${C.ice};border-color:#fff}`,
-  `.scm-name{color:${C.ink};background:rgba(10,21,49,.88);border-color:${C.line};font-size:12px;line-height:18px;padding:0 7px}`,
-  `.scm-pin:hover .scm-name,.scm-pin:focus-visible .scm-name{background:${C.card};border-color:${C.ice}}`,
-  `.scm-pin.scm-sel .scm-name{background:#fff;color:${C.btnInk};border-color:#fff}`,
-  `.scm-pin.scm-here .scm-dot{background:${C.warn};border-color:#fff}`, `.scm-pin.scm-here .scm-dot::after{border-color:${C.warn}}`,
-  `.scm-pin.scm-here .scm-name{border-color:${C.warn}}`, `.scm-now,.scm-zhere{color:${C.warn}}`, `.scm-pin.scm-sel .scm-now{color:#8a5b00}`,
-  `.scm-exit{color:${C.btnInk};background:${C.btn};border-color:#8ea6d2;font-size:12px;line-height:20px;padding:0 9px}`, '.scm-exit.scm-door{text-decoration:none}', '.scm-exit.scm-door:hover,.scm-exit.scm-door:focus-visible{background:#fff}',
-  `.scm-sbtn{border-color:${C.line};background:${C.card};color:${C.ink};padding:6px 16px;font-size:13.5px}`, `.scm-sbtn.scm-on{background:${C.blue};border-color:#6c9bff;color:#fff}`,
+  `.scm-sbtn{border-color:${C.line};background:${C.card};color:${C.ink};padding:9px 24px;border-radius:9px;font-size:15.5px}`, `.scm-sbtn.scm-on{background:${C.blue};border-color:#6c9bff;color:#fff}`,
   `.scm-hereline{border-color:${C.line};background:${C.card}}`,
-  `.scm-detail{background:${C.card};color:${C.ink};border-left-color:${C.ice}}`, `.scm-dt-sub,.scm-dt-where{color:${C.dim}}`, `.scm-dt-badge{color:${C.warn};border-color:${C.warn}}`,
-  '@media (max-width:640px){.scm-frame::before{padding-top:175%}.scm-name{font-size:10.5px;line-height:15px;padding:0 4px;top:-8px}.scm-zl{font-size:11px;left:5px;top:3px}.scm-exit{font-size:11px;line-height:16px}}',   // 폰 — 세로로 길게
-  `.scm-dt-list span{border-color:${C.line};background:${C.bar}}`, `.scm-dt-go{background:${C.btn};border-color:#8ea6d2;color:${C.btnInk}}`,
+  `.scm-rgate{background:${C.btn};color:${C.btnInk}}`,
+  `.scm-detail{border-color:#6c9bff}`, `.scm-dt-title{color:${C.warn}}`,
+  `.scm-dt-go{background:${C.btn};border-color:#8ea6d2;color:${C.btnInk};padding:8px 16px;font-size:14px}`,
 ].join('\n');
 
 // 대화창 — 메시지 안(작은 화면)에서는 흰 틀, 전체화면에서는 가운데 기둥만 흰 선으로 두른다

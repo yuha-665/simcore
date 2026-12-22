@@ -665,7 +665,7 @@ console.log('━━ 📋 시세 · 납품 주문 ━━');
     const need = [
       [prompt(now), ['꿀 +4 · ', '브램 머서의 잡화점 — 술 15병 남음, 다음 주 일요일까지 (다 채우면 +150cr)'], ['소식']],
       [prompt(eve), ['소식: 다음 달 시세', ' / 내일부터 새 납품 주문 — 우유 45병', '오늘까지'], []],
-      [tab('market', now), ['꿀 25·20·15', '술 15병 남음', '이달 꿀 +4'], ['📮']], [tab('market', eve), ['📮 다음 달 시세'], []], [tab('shop', now), ['술 15병 남음', '트럭은 일요일에 온다'], []],
+      [tab('market', now).replace(/\s+/g, ''), ['🍯꿀252015▲4', '술15병남음', '이달꿀+4', '술0/15'], ['📮']], [tab('market', eve), ['📮 다음 달 시세'], []], [tab('shop', now), ['술 15병 남음', '트럭은 일요일에 온다'], []],
       [tab(null, eve), ['납품 주문 술 15병, 오늘까지 — 창고에 0병', '이번 주 이자', '📮 다음 달 시세', '시세·주문'], []],
       [String(renderStatusHtml(Q, now)), ['이달 시세', '술 15병 남음'], []],
       [prompt(fresh(Q)), ['납품 주문: 없음'], ['소식']], [prompt(fresh(Q, { ...base, order_left: 0 })), ['술 주문을 다 채웠다'], ['병 남음']],
@@ -794,6 +794,16 @@ console.log('━━ 🏘️ 밀브룩 ━━');
     const diff = [...inNumbers.filter((n) => !TOWN.PLACES[n]), ...Object.keys(TOWN.PLACES).filter((n) => !inNumbers.includes(n)), ...en.filter((n) => !inMap.includes(n)), ...inMap.filter((n) => !en.includes(n))];
     const w = TOWN.LIST.map((p) => p.w), lore = require('./lore').map((l) => l.content).join('\n'), untold = inNumbers.filter((n) => !lore.includes(`- ${n}:`));
     return [!diff.length && !untold.length && en.length === 40 && new Set(w).size === 26 && !w.some((x) => Object.values(LOCATION_BG).includes(x)), J([diff, untold, en.length])];
+  });
+  check('노선도 — 모든 장소가 노선에 있고, 밀브룩은 줄 끝으로만 넓어지고, 소개가 뜨는 오른쪽 위는 비어 있다', () => {
+    const lvOf = Object.fromEntries(TOWN.LIST.map((p) => [p.name, p.lv])), bad = [], sheets = [S.map, S.map.sheets[0]];
+    for (const m of sheets) {
+      const on = new Set(m.routes.flatMap((r) => r.path)), spot = new Set();
+      for (const p of m.places) { if (!on.has(p.name)) bad.push(`${p.name} 노선 밖`); if (p.x > 72 && p.y < 45) bad.push(`${p.name} 소개 자리`); const k = `${p.x},${p.y}`; if (spot.has(k)) bad.push(`${p.name} 겹침`); spot.add(k); }
+      for (const n of on) if (![...m.places.map((p) => p.name), ...(m.exits || []).map((e) => e.label)].includes(n)) bad.push(`${n} 없는 곳`);
+    }
+    for (const r of TOWN.TOWN_ROUTES.filter((x) => x.label)) { const lv = r.path.slice(1).map((n) => lvOf[n]); if (lv.some((x, i) => i && x < lv[i - 1])) bad.push(`${r.label} ${lv}`); }
+    return [!bad.length, bad.join(' / ') || `${sheets.map((m) => m.places.length).join(' + ')}곳`];
   });
   check('투자 — 구역마다 숫자표대로 돈이 나가고, 일요일만, 끝 단계에서 멈춘다', () => {
     const wrong = [];

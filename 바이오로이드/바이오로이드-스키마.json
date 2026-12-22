@@ -3258,7 +3258,8 @@
     "unique": false,
     "points": "credits",
     "nav": "apps",
-    "css": ".sct{--sct-case:linear-gradient(160deg,#fff,#e6edf9 30%,#c9d6ec 75%,#a9bbdb);--sct-rim:#7f97c4;--sct-case-ink:#23427f;--sct-screen:linear-gradient(180deg,#10234f,#0b1939);--sct-bar:#0a1531;--sct-card:#152a5c;--sct-line:#2c4988;--sct-ink:#f3f6ff;--sct-dim:#a3b6dd;--sct-accent:#9cc2ff;--sct-btn:linear-gradient(#fff,#d6e3fa);--sct-btn-ink:#0b2257;--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#fff,#d3e0f6);--sct-ok:#8fdcd2;--sct-warn:#ffdf9e;--sct-bad:#ff9aa8;--sct-bad-card:#33204a}\n.sct::before{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #f5f8ff,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;top:-6px;margin-left:-6px}\n.sct::after{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #f5f8ff,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;bottom:-6px;margin-left:-6px}\n.sct button.sct-x{background:linear-gradient(#5c93ff,#2458cc);color:#fff}\n.sct .sct-tpl .wx-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;padding:0 0 12px;border:0}\n.sct .sct-tpl .wx-day{display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 2px;border:0;border-bottom:3px solid #2c4988;border-radius:10px;background:#152a5c;text-align:center}\n.sct .wx-day i{font-style:normal;font-size:26px;line-height:1.2}\n.sct .wx-day strong{font-size:18px;font-variant-numeric:tabular-nums}\n.sct .wx-day b,.sct .wx-day small{color:#a3b6dd;font-weight:600}\n.sct .sct-tpl .wx-day.wx-hot{background:#4a2140;border-bottom-color:#ff7a6b}\n.sct .sct-tpl .wx-day.wx-warm{border-bottom-color:#ffb25e}\n.sct .sct-tpl .wx-day.wx-cool{border-bottom-color:#8fc4ff}\n.sct .sct-tpl .wx-day.wx-cold{background:#17427a;border-bottom-color:#d8efff}\n.sct .wx-day.wx-past{opacity:.4}\n@media (max-width:640px){.sct .sct-tpl .wx-week{gap:3px}.sct .wx-day i{font-size:20px}.sct .wx-day strong{font-size:14px}.sct .wx-day small{font-size:11px}}",
+    "led": true,
+    "css": ".sct{--sct-case:linear-gradient(160deg,#fff,#e6edf9 30%,#c9d6ec 75%,#a9bbdb);--sct-rim:#7f97c4;--sct-case-ink:#23427f;--sct-screen:linear-gradient(180deg,#10234f,#0b1939);--sct-bar:#0a1531;--sct-card:#152a5c;--sct-line:#2c4988;--sct-ink:#f3f6ff;--sct-dim:#a3b6dd;--sct-accent:#9cc2ff;--sct-btn:linear-gradient(#fff,#d6e3fa);--sct-btn-ink:#0b2257;--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#fff,#d3e0f6);--sct-ok:#8fdcd2;--sct-warn:#ffdf9e;--sct-bad:#ff9aa8;--sct-bad-card:#33204a}\n.sct::before{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #f5f8ff,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;top:-6px;margin-left:-6px}\n.sct::after{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #f5f8ff,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;bottom:-6px;margin-left:-6px}\n.sct button.sct-x{background:linear-gradient(#5c93ff,#2458cc);color:#fff}\n.sct-right.sct-led{color:#ffdf9e}\n.sct-hd h2.sct-led{color:#9cc2ff}\n.sct .sct-tpl .mk{display:flex;flex-direction:column;gap:14px;padding:0;border:0}\n.sct .mk-run,.sct .mk-tb,.sct .mk-c{background:#060d20;border:1px solid #2c4988;border-radius:10px;box-shadow:inset 0 0 22px rgba(80,130,255,.13)}\n.sct .mk-run{padding:8px 0;overflow:hidden;color:#ffdf9e}\n.sct .mk-tb{padding:10px 18px}\n.sct .mk-c{padding:13px 16px;min-width:0}\n.sct .mk-r{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr));align-items:center;gap:6px;padding:7px 0;border-top:1px solid #16264f}\n.sct .mk-r.mk-h{padding:0 0 4px;border:0;color:#a3b6dd;font-size:13px}\n.sct .mk-n{color:#9cc2ff}\n.sct .mk-up{color:#8fdcd2}\n.sct .mk-down{color:#ff9aa8}\n.sct .mk-flat{color:#a3b6dd}\n.sct .mk-gold{color:#ffdf9e}\n.sct .mk-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}\n.sct .mk-c h4{margin:0 0 8px;font-size:14.5px;color:#a3b6dd}\n.sct .mk p{margin:5px 0 0;color:#a3b6dd;font-size:14px}\n.sct .mk-g{position:relative;height:13px;margin:11px 0 7px;background:radial-gradient(circle,#1a2850 4px,transparent 4.6px) 0 0/13px 13px}\n.sct .mk-g i{position:absolute;left:0;top:0;bottom:0;background:radial-gradient(circle,#ffdf9e 4px,rgba(255,223,158,.25) 5px,transparent 6.4px) 0 0/13px 13px}\n@media (max-width:640px){.sct .mk-2{grid-template-columns:1fr}.sct .mk-tb{padding:9px 11px}}\n.sct .sct-tpl .wx-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;padding:0 0 12px;border:0}\n.sct .sct-tpl .wx-day{display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 2px;border:0;border-bottom:3px solid #2c4988;border-radius:10px;background:#152a5c;text-align:center}\n.sct .wx-day i{font-style:normal;font-size:26px;line-height:1.2}\n.sct .wx-day strong{font-size:18px;font-variant-numeric:tabular-nums}\n.sct .wx-day b,.sct .wx-day small{color:#a3b6dd;font-weight:600}\n.sct .sct-tpl .wx-day.wx-hot{background:#4a2140;border-bottom-color:#ff7a6b}\n.sct .sct-tpl .wx-day.wx-warm{border-bottom-color:#ffb25e}\n.sct .sct-tpl .wx-day.wx-cool{border-bottom-color:#8fc4ff}\n.sct .sct-tpl .wx-day.wx-cold{background:#17427a;border-bottom-color:#d8efff}\n.sct .wx-day.wx-past{opacity:.4}\n@media (max-width:640px){.sct .sct-tpl .wx-week{gap:3px}.sct .wx-day i{font-size:20px}.sct .wx-day strong{font-size:14px}.sct .wx-day small{font-size:11px}}",
     "home": {
       "bar": [
         "{month}월 {dom}일 {weekday}",
@@ -3574,7 +3575,7 @@
         "label": "시세·주문",
         "icon": "📈",
         "sub": "이달 {market}",
-        "template": "<div><b>한 병 값(cr)</b> 상·보통·하 — 우유 {11 + milk_adj}·{8 + milk_adj}·{5 + milk_adj} / 꿀 {21 + honey_adj}·{16 + honey_adj}·{11 + honey_adj} / 술 {32 + liquor_adj}·{24 + liquor_adj}·{16 + liquor_adj}</div><div>식수 3 · 연료 5 · 사료 8</div><div><b>🚚 납품 주문</b> — {order_label}</div><div>{news != \"\" ? \"📮 \" + news : \"\"}</div><div><b>🏅 정제소 등급</b> — {rank_name} · 명성 {fame}{rank_next > 0 ? \" (다음 등급까지 \" + rank_next + \")\" : \" (끝 등급)\"}</div><div>주문을 다 채우면 명성 +10, 상급이 나온 날 한 사람마다 +1. 등급이 오르면 주문 보너스가 150 → 250 → 400 → 600 → 900cr로 커진다.</div><div>시세는 달마다, 주문은 2주마다 바뀐다 — 일요일 아침에 미리 알리고 그날 밤부터 적용된다.</div>"
+        "template": "<div class=\"mk\"><div class=\"mk-run\"><b class=\"sct-led sct-led-run\">{news != \"\" ? \"📮 \" + news : \"📈 이달 시세 \" + market} 　 🚚 납품 주문 {order_label} 　 🏅 정제소 등급 {rank_name}</b></div><div class=\"mk-tb\"><div class=\"mk-r mk-h\"><span>한 병 값(cr)</span><span>상급</span><span>보통</span><span>하급</span><span>이달</span></div><div class=\"mk-r\"><b class=\"sct-led\">🥛 우유</b><b class=\"sct-led mk-n\">{11 + milk_adj}</b><b class=\"sct-led mk-n\">{8 + milk_adj}</b><b class=\"sct-led mk-n\">{5 + milk_adj}</b><b class=\"sct-led {milk_adj > 0 ? \"mk-up\" : (milk_adj < 0 ? \"mk-down\" : \"mk-flat\")}\">{milk_adj > 0 ? \"▲\" + milk_adj : (milk_adj < 0 ? \"▼\" + abs(milk_adj) : \"―\")}</b></div><div class=\"mk-r\"><b class=\"sct-led\">🍯 꿀</b><b class=\"sct-led mk-n\">{21 + honey_adj}</b><b class=\"sct-led mk-n\">{16 + honey_adj}</b><b class=\"sct-led mk-n\">{11 + honey_adj}</b><b class=\"sct-led {honey_adj > 0 ? \"mk-up\" : (honey_adj < 0 ? \"mk-down\" : \"mk-flat\")}\">{honey_adj > 0 ? \"▲\" + honey_adj : (honey_adj < 0 ? \"▼\" + abs(honey_adj) : \"―\")}</b></div><div class=\"mk-r\"><b class=\"sct-led\">🍶 술</b><b class=\"sct-led mk-n\">{32 + liquor_adj}</b><b class=\"sct-led mk-n\">{24 + liquor_adj}</b><b class=\"sct-led mk-n\">{16 + liquor_adj}</b><b class=\"sct-led {liquor_adj > 0 ? \"mk-up\" : (liquor_adj < 0 ? \"mk-down\" : \"mk-flat\")}\">{liquor_adj > 0 ? \"▲\" + liquor_adj : (liquor_adj < 0 ? \"▼\" + abs(liquor_adj) : \"―\")}</b></div></div><div class=\"mk-2\"><div class=\"mk-c\"><h4>🚚 납품 주문</h4><b class=\"sct-led sct-led-l mk-gold\">{order_good == \"없음\" ? \"없음\" : order_good + \" \" + ((order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : 0))) - order_left) + \"/\" + (order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : 0)))}</b><div class=\"mk-g\"><i style=\"width:{order_good == \"없음\" ? 0 : round(100 * ((order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : 0))) - order_left) / max(1, (order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : 0)))))}%\"></i></div><p>{order_label}</p></div><div class=\"mk-c\"><h4>🏅 정제소 등급</h4><b class=\"sct-led sct-led-l mk-up\">{rank_name}</b><p>명성 {fame}{rank_next > 0 ? \" · 다음 등급까지 \" + rank_next : \" · 끝 등급\"}</p><p>주문을 다 채우면 명성 +10, 상급이 나온 날 한 사람마다 +1. 등급이 오르면 주문 보너스가 150 → 250 → 400 → 600 → 900cr로 커진다.</p></div></div><p>식수 3 · 연료 5 · 사료 8 — 시세는 달마다, 주문은 2주마다 바뀐다. 일요일 아침에 미리 알리고 그날 밤부터 적용된다.</p></div>"
       },
       {
         "id": "store",
@@ -3818,356 +3819,324 @@
   "map": {
     "label": "정제소",
     "icon": "🗺️",
-    "ratio": 0.46,
+    "ratio": 0.44,
     "locVar": "location",
-    "css": ".scm-frame{border:1px solid #2c4988;border-radius:12px;box-shadow:inset 0 0 0 1px #3c63b5}\n.scm-surface{color:#f3f6ff;background-color:#0d1c43;background-image:linear-gradient(rgba(156,194,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(156,194,255,.07) 1px,transparent 1px);background-size:26px 26px}\n.scm-zone{border:1px solid var(--scm-c);background:color-mix(in srgb,var(--scm-c) 16%,transparent);border-radius:12px}\n.scm-zone:hover{border-color:#fff}\n.scm-zone.scm-sel{outline:2px solid #9cc2ff}\n.scm-zl{color:#fff;background:none;font-size:12px;left:8px;top:5px;text-shadow:0 1px 2px #081229}\n.scm-dot{background:#9cc2ff;border-color:#fff}\n.scm-name{color:#f3f6ff;background:rgba(10,21,49,.88);border-color:#2c4988;font-size:12px;line-height:18px;padding:0 7px}\n.scm-pin:hover .scm-name,.scm-pin:focus-visible .scm-name{background:#152a5c;border-color:#9cc2ff}\n.scm-pin.scm-sel .scm-name{background:#fff;color:#0b2257;border-color:#fff}\n.scm-pin.scm-here .scm-dot{background:#ffdf9e;border-color:#fff}\n.scm-pin.scm-here .scm-dot::after{border-color:#ffdf9e}\n.scm-pin.scm-here .scm-name{border-color:#ffdf9e}\n.scm-now,.scm-zhere{color:#ffdf9e}\n.scm-pin.scm-sel .scm-now{color:#8a5b00}\n.scm-exit{color:#0b2257;background:linear-gradient(#fff,#d6e3fa);border-color:#8ea6d2;font-size:12px;line-height:20px;padding:0 9px}\n.scm-exit.scm-door{text-decoration:none}\n.scm-exit.scm-door:hover,.scm-exit.scm-door:focus-visible{background:#fff}\n.scm-sbtn{border-color:#2c4988;background:#152a5c;color:#f3f6ff;padding:6px 16px;font-size:13.5px}\n.scm-sbtn.scm-on{background:linear-gradient(#5c93ff,#2458cc);border-color:#6c9bff;color:#fff}\n.scm-hereline{border-color:#2c4988;background:#152a5c}\n.scm-detail{background:#152a5c;color:#f3f6ff;border-left-color:#9cc2ff}\n.scm-dt-sub,.scm-dt-where{color:#a3b6dd}\n.scm-dt-badge{color:#ffdf9e;border-color:#ffdf9e}\n@media (max-width:640px){.scm-frame::before{padding-top:175%}.scm-name{font-size:10.5px;line-height:15px;padding:0 4px;top:-8px}.scm-zl{font-size:11px;left:5px;top:3px}.scm-exit{font-size:11px;line-height:16px}}\n.scm-dt-list span{border-color:#2c4988;background:#0a1531}\n.scm-dt-go{background:linear-gradient(#fff,#d6e3fa);border-color:#8ea6d2;color:#0b2257}",
-    "zones": [
-      {
-        "label": "공장동",
-        "color": "#7fa6e8",
-        "x": 4,
-        "y": 6,
-        "w": 50,
-        "h": 52,
-        "desc": "탱크와 배관이 모인 낡은 본관."
-      },
-      {
-        "label": "생활동",
-        "color": "#f2b661",
-        "x": 58,
-        "y": 6,
-        "w": 38,
-        "h": 38,
-        "desc": "먹고 자고 장부를 쓰는 곳."
-      },
-      {
-        "label": "농장 구역",
-        "color": "#4fae8b",
-        "x": 58,
-        "y": 50,
-        "w": 38,
-        "h": 32,
-        "desc": "세 구획짜리 밭과 닭장."
-      },
-      {
-        "label": "바깥 마당",
-        "color": "#a9b6cf",
-        "x": 4,
-        "y": 64,
-        "w": 50,
-        "h": 30,
-        "desc": "트럭이 드나드는 마당과 흙길."
-      }
-    ],
+    "placeBg": true,
+    "css": ".scm-frame{border:1px solid #2c4988;border-radius:12px;box-shadow:inset 0 0 0 1px #3c63b5}\n.scm-sbtn{border-color:#2c4988;background:#152a5c;color:#f3f6ff;padding:9px 24px;border-radius:9px;font-size:15.5px}\n.scm-sbtn.scm-on{background:linear-gradient(#5c93ff,#2458cc);border-color:#6c9bff;color:#fff}\n.scm-hereline{border-color:#2c4988;background:#152a5c}\n.scm-rgate{background:linear-gradient(#fff,#d6e3fa);color:#0b2257}\n.scm-detail{border-color:#6c9bff}\n.scm-dt-title{color:#ffdf9e}\n.scm-dt-go{background:linear-gradient(#fff,#d6e3fa);border-color:#8ea6d2;color:#0b2257;padding:8px 16px;font-size:14px}",
     "places": [
       {
         "name": "배양조 구역",
-        "x": 8,
-        "y": 15,
+        "x": 14,
+        "y": 50,
         "desc": "바이오로이드를 키워 낸 낡은 배양조들이 줄지어 있다."
       },
       {
         "name": "정제 설비",
-        "x": 30,
-        "y": 23,
+        "x": 29,
+        "y": 50,
         "desc": "낸 것을 거르고 식히는 배관 숲."
       },
       {
         "name": "생산실",
-        "x": 10,
-        "y": 31,
+        "x": 44,
+        "y": 50,
         "desc": "그날의 일을 하는 방. 병이 줄지어 선 선반이 있다."
       },
       {
         "name": "보일러실",
-        "x": 32,
-        "y": 39,
+        "x": 59,
+        "y": 50,
         "desc": "고형 연료를 때서 탱크를 덥힌다. 늘 따뜻하다."
       },
       {
         "name": "창고",
-        "x": 14,
-        "y": 48,
+        "x": 74,
+        "y": 50,
         "desc": "일요일 트럭을 기다리는 병과 자루들."
       },
       {
         "name": "관리 사무실",
-        "x": 61,
-        "y": 16,
+        "x": 44,
+        "y": 24,
         "desc": "장부와 계산기, 식은 커피."
       },
       {
         "name": "숙소",
-        "x": 93,
-        "y": 25,
+        "x": 14,
+        "y": 24,
         "desc": "좁지만 볕이 드는 방들."
       },
       {
         "name": "부엌",
-        "x": 61,
-        "y": 35,
+        "x": 29,
+        "y": 24,
         "desc": "다 같이 앉는 긴 식탁이 있다."
       },
       {
         "name": "밭",
-        "x": 62,
-        "y": 61,
+        "x": 57,
+        "y": 24,
         "desc": "콩 · 사탕무 · 채소를 심는 세 구획."
       },
       {
         "name": "닭장",
-        "x": 93,
-        "y": 72,
+        "x": 67,
+        "y": 10,
         "desc": "돈이 모이면 닭, 오리, 칠면조가 차례로 들어온다."
       },
       {
         "name": "하역장",
-        "x": 8,
-        "y": 72,
+        "x": 74,
+        "y": 76,
         "desc": "일요일마다 통신판매 트럭이 서는 자리."
       },
       {
         "name": "차고",
-        "x": 34,
-        "y": 78,
+        "x": 59,
+        "y": 76,
         "desc": "낡은 픽업트럭 한 대."
       },
       {
         "name": "진입로",
-        "x": 8,
-        "y": 84,
+        "x": 44,
+        "y": 76,
         "desc": "밀브룩으로 이어지는 흙길."
       },
       {
         "name": "밀브룩",
-        "x": 30,
-        "y": 90,
+        "x": 26,
+        "y": 76,
         "desc": "흙길 끝의 조용한 농촌 마을. 여기는 마을 어귀다.",
         "to": "millbrook"
+      }
+    ],
+    "routes": [
+      {
+        "label": "공장동",
+        "color": "#7fa6e8",
+        "path": [
+          "배양조 구역",
+          "정제 설비",
+          "생산실",
+          "보일러실",
+          "창고"
+        ]
+      },
+      {
+        "label": "생활동",
+        "color": "#f2b661",
+        "path": [
+          "숙소",
+          "부엌",
+          "관리 사무실",
+          "생산실"
+        ]
+      },
+      {
+        "label": "농장 구역",
+        "color": "#4fae8b",
+        "path": [
+          "관리 사무실",
+          "밭",
+          "닭장"
+        ]
+      },
+      {
+        "label": "바깥 마당",
+        "color": "#c3cde2",
+        "path": [
+          "창고",
+          "하역장",
+          "차고",
+          "진입로",
+          "밀브룩"
+        ]
       }
     ],
     "sheets": [
       {
         "id": "millbrook",
         "label": "밀브룩",
-        "ratio": 0.5,
-        "note": "구역에 투자할수록 새 장소가 나타난다.",
-        "zones": [
-          {
-            "label": "자연",
-            "color": "#4fae8b",
-            "x": 3,
-            "y": 4,
-            "w": 45,
-            "h": 44,
-            "desc": "언덕과 물가, 숲길. 쉬는 날 바람 쐬러 가는 곳들."
-          },
-          {
-            "label": "휴양",
-            "color": "#c58af0",
-            "x": 52,
-            "y": 4,
-            "w": 45,
-            "h": 34,
-            "desc": "하루를 통째로 쉬어 가는 곳들."
-          },
-          {
-            "label": "생활",
-            "color": "#f2b661",
-            "x": 3,
-            "y": 53,
-            "w": 53,
-            "h": 43,
-            "desc": "마을 사람들이 장을 보고 모이는 거리."
-          },
-          {
-            "label": "산업·교통",
-            "color": "#7fa6e8",
-            "x": 60,
-            "y": 43,
-            "w": 37,
-            "h": 53,
-            "desc": "마을을 먹여 살리는 일터와 바깥으로 나가는 길."
-          }
-        ],
+        "ratio": 0.44,
+        "note": "구역에 투자할수록 줄 끝으로 불이 켜진다.",
         "places": [
           {
             "name": "언덕 전망대",
-            "x": 9,
-            "y": 14,
+            "x": 13,
+            "y": 30,
             "desc": "낡은 난간 너머로 정제소 굴뚝과 밀밭, 마을 급수탑이 한눈에 보인다."
           },
           {
             "name": "호수 공원",
             "x": 23,
-            "y": 20,
+            "y": 12,
             "desc": "물가로 이어지는 나무 데크와 벤치. 잔잔한 물에 고리 행성이 비친다.",
             "known": "town_nature >= 1"
           },
           {
             "name": "숲속 산책로",
-            "x": 9,
-            "y": 26,
+            "x": 34,
+            "y": 12,
             "desc": "벨드라 특유의 잎이 섞인 오래된 숲길. 길 끝에서 들판이 열린다.",
             "known": "town_nature >= 2"
           },
           {
             "name": "강변",
-            "x": 30,
-            "y": 32,
+            "x": 45,
+            "y": 12,
             "desc": "갈대밭을 따라 다리까지 이어지는 물길.",
             "known": "town_nature >= 3"
           },
           {
             "name": "꽃밭",
-            "x": 14,
-            "y": 38,
+            "x": 56,
+            "y": 12,
             "desc": "풍차가 서 있는 너른 꽃밭.",
             "known": "town_nature >= 4"
           },
           {
             "name": "해변",
-            "x": 32,
-            "y": 44,
+            "x": 67,
+            "y": 12,
             "desc": "행성이 수평선에 걸리는 조용한 바닷가.",
             "known": "town_nature >= 5"
           },
           {
             "name": "캠핑장",
-            "x": 57,
-            "y": 14,
+            "x": 34,
+            "y": 32,
             "desc": "모닥불 자리와 나무 탁자. 먹을 것은 가져와서 굽는다.",
             "known": "town_leisure >= 1"
           },
           {
             "name": "온천",
-            "x": 91,
-            "y": 20,
+            "x": 45,
+            "y": 32,
             "desc": "김이 오르는 노천탕이 딸린 휴양지.",
             "known": "town_leisure >= 2"
           },
           {
             "name": "천문 관측소",
-            "x": 57,
-            "y": 26,
+            "x": 56,
+            "y": 32,
             "desc": "언덕 위의 작은 돔. 맑은 밤이면 코어 월드 쪽 별이 보인다.",
             "known": "town_leisure >= 3"
           },
           {
             "name": "놀이공원",
-            "x": 91,
+            "x": 67,
             "y": 32,
             "desc": "관람차에서 마을이 내려다보이는 아담한 놀이공원.",
             "known": "town_leisure >= 4"
           },
           {
             "name": "마을 중심가",
-            "x": 8,
-            "y": 61,
+            "x": 13,
+            "y": 52,
             "desc": "잡화점과 협동조합이 마주 선 큰길."
           },
           {
             "name": "농산물 시장",
-            "x": 29,
-            "y": 65,
+            "x": 33,
+            "y": 52,
             "desc": "이웃 농가들이 아침마다 좌판을 편다.",
             "known": "town_life >= 1"
           },
           {
             "name": "광장",
-            "x": 12,
-            "y": 69,
+            "x": 23,
+            "y": 52,
             "desc": "분수와 게시판이 있는 마을 한가운데.",
             "known": "town_life >= 1"
           },
           {
             "name": "주택가",
-            "x": 34,
-            "y": 73,
+            "x": 53,
+            "y": 52,
             "desc": "낮은 울타리와 텃밭이 이어지는 집들.",
             "known": "town_life >= 2"
           },
           {
             "name": "식당가",
-            "x": 8,
-            "y": 77,
+            "x": 43,
+            "y": 52,
             "desc": "저녁이면 간판에 불이 들어오는 골목.",
             "known": "town_life >= 2"
           },
           {
             "name": "마을회관",
-            "x": 30,
-            "y": 81,
+            "x": 63,
+            "y": 52,
             "desc": "긴 탁자가 놓인 회의실. 마을 일을 여기서 정한다.",
             "known": "town_life >= 3"
           },
           {
             "name": "의료센터",
-            "x": 10,
-            "y": 85,
+            "x": 73,
+            "y": 52,
             "desc": "진료실 두 칸짜리 작은 병원.",
             "known": "town_life >= 3"
           },
           {
             "name": "교육센터",
-            "x": 31,
-            "y": 89,
+            "x": 83,
+            "y": 52,
             "desc": "낮에는 아이들, 저녁에는 어른들이 배우는 교실.",
             "known": "town_life >= 4"
           },
           {
             "name": "복합상가",
-            "x": 12,
-            "y": 93,
+            "x": 93,
+            "y": 52,
             "desc": "유리 천장 아래 가게들이 늘어선 실내 거리.",
             "known": "town_life >= 5"
           },
           {
             "name": "공동 농업단지",
-            "x": 62,
-            "y": 52,
+            "x": 33,
+            "y": 74,
             "desc": "농가들이 기계와 창고를 같이 쓰는 곳.",
             "known": "town_industry >= 1"
           },
           {
             "name": "물류 터미널",
-            "x": 93,
-            "y": 58.5,
+            "x": 43,
+            "y": 74,
             "desc": "통신판매 트럭이 짐을 싣고 내리는 하역장.",
             "known": "town_industry >= 1"
           },
           {
             "name": "발전 시설",
-            "x": 62,
-            "y": 65,
+            "x": 53,
+            "y": 74,
             "desc": "들판에 줄지어 선 풍력발전기.",
             "known": "town_industry >= 2"
           },
           {
             "name": "건설단지",
-            "x": 93,
-            "y": 71.5,
+            "x": 63,
+            "y": 74,
             "desc": "크레인과 자재 더미. 마을이 커지는 소리가 난다.",
             "known": "town_industry >= 3"
           },
           {
             "name": "철도역",
-            "x": 62,
-            "y": 78,
+            "x": 73,
+            "y": 74,
             "desc": "하루 몇 번 열차가 서는 작은 역.",
             "known": "town_industry >= 3"
           },
           {
             "name": "연구센터",
-            "x": 93,
-            "y": 84.5,
+            "x": 83,
+            "y": 74,
             "desc": "농업단지를 내다보며 작물과 바이오 설비를 연구한다.",
             "known": "town_industry >= 4"
           },
           {
             "name": "소형 우주항",
-            "x": 62,
-            "y": 91,
+            "x": 93,
+            "y": 74,
             "desc": "궤도 화물선이 드나드는 작은 이착륙장.",
             "known": "town_industry >= 5"
           }
@@ -4176,8 +4145,70 @@
           {
             "label": "정제소",
             "dir": "w",
-            "at": 50,
+            "at": 52,
             "to": "main"
+          }
+        ],
+        "routes": [
+          {
+            "label": "생활",
+            "color": "#f2b661",
+            "path": [
+              "마을 중심가",
+              "광장",
+              "농산물 시장",
+              "식당가",
+              "주택가",
+              "마을회관",
+              "의료센터",
+              "교육센터",
+              "복합상가"
+            ]
+          },
+          {
+            "label": "자연",
+            "color": "#4fae8b",
+            "path": [
+              "마을 중심가",
+              "언덕 전망대",
+              "호수 공원",
+              "숲속 산책로",
+              "강변",
+              "꽃밭",
+              "해변"
+            ]
+          },
+          {
+            "label": "휴양",
+            "color": "#c58af0",
+            "path": [
+              "광장",
+              "캠핑장",
+              "온천",
+              "천문 관측소",
+              "놀이공원"
+            ]
+          },
+          {
+            "label": "산업·교통",
+            "color": "#7fa6e8",
+            "path": [
+              "광장",
+              "공동 농업단지",
+              "물류 터미널",
+              "발전 시설",
+              "건설단지",
+              "철도역",
+              "연구센터",
+              "소형 우주항"
+            ]
+          },
+          {
+            "color": "#dfe7f5",
+            "path": [
+              "정제소",
+              "마을 중심가"
+            ]
           }
         ]
       }

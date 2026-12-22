@@ -561,16 +561,18 @@ function buildSchema(people, pics) {
     ...people.map((p) => `<div>{${p.id}_in and ${p.id}_did != "—" ? ${Q(`${p.name} — 지난 하루 `)} + ${p.id}_say : ""}</div>`),
   ].join('');
   // 이달 값 — 병마다 오르내림을 얹은 등급별 값
-  const PRICES = Object.entries(GOODS).map(([j, g]) => `${j} ${T.goods[j].price.map((p) => `{${p} + ${g.v}_adj}`).join('·')}`).join(' / ');
-  const MARKET_TPL = [
-    `<div><b>한 병 값(cr)</b> 상·보통·하 — ${PRICES}</div>`,
-    `<div>식수 ${T.utility.식수.price} · 연료 ${T.utility.연료.price} · 사료 ${T.living.feed}</div>`,
-    '<div><b>🚚 납품 주문</b> — {order_label}</div>',
-    '<div>{news != "" ? "📮 " + news : ""}</div>',
-    '<div><b>🏅 정제소 등급</b> — {rank_name} · 명성 {fame}{rank_next > 0 ? " (다음 등급까지 " + rank_next + ")" : " (끝 등급)"}</div>',
-    `<div>주문을 다 채우면 명성 +${T.fame.order}, 상급이 나온 날 한 사람마다 +${T.fame.fine}. 등급이 오르면 주문 보너스가 ${T.fame.bonus.join(' → ')}cr로 커진다.</div>`,
-    '<div>시세는 달마다, 주문은 2주마다 바뀐다 — 일요일 아침에 미리 알리고 그날 밤부터 적용된다.</div>',
-  ].join('');
+  // 📈 전광판 (v1.34.0 sct-led) — 제목 · 숫자 · 이모지는 도트로, 긴 설명은 보통 글자로
+  const MK_ICON = { 우유: '🥛', 꿀: '🍯', 술: '🍶' }, ORDER_QTY = orderQty('order_good');
+  const MARKET_TPL = '<div class="mk">' + [
+    `<div class="mk-run"><b class="sct-led sct-led-run">{news != "" ? "📮 " + news : "📈 이달 시세 " + market} 　 🚚 납품 주문 {order_label} 　 🏅 정제소 등급 {rank_name}</b></div>`,
+    '<div class="mk-tb"><div class="mk-r mk-h"><span>한 병 값(cr)</span><span>상급</span><span>보통</span><span>하급</span><span>이달</span></div>',
+    ...Object.entries(GOODS).map(([j, g]) => `<div class="mk-r"><b class="sct-led">${MK_ICON[j]} ${j}</b>${T.goods[j].price.map((p) => `<b class="sct-led mk-n">{${p} + ${g.v}_adj}</b>`).join('')}<b class="sct-led {${g.v}_adj > 0 ? "mk-up" : (${g.v}_adj < 0 ? "mk-down" : "mk-flat")}">{${g.v}_adj > 0 ? "▲" + ${g.v}_adj : (${g.v}_adj < 0 ? "▼" + abs(${g.v}_adj) : "―")}</b></div>`),
+    '</div><div class="mk-2"><div class="mk-c"><h4>🚚 납품 주문</h4>',
+    `<b class="sct-led sct-led-l mk-gold">{order_good == ${Q(NONE)} ? "없음" : order_good + " " + (${ORDER_QTY} - order_left) + "/" + ${ORDER_QTY}}</b><div class="mk-g"><i style="width:{order_good == ${Q(NONE)} ? 0 : round(100 * (${ORDER_QTY} - order_left) / max(1, ${ORDER_QTY}))}%"></i></div>`,
+    '<p>{order_label}</p></div><div class="mk-c"><h4>🏅 정제소 등급</h4><b class="sct-led sct-led-l mk-up">{rank_name}</b><p>명성 {fame}{rank_next > 0 ? " · 다음 등급까지 " + rank_next : " · 끝 등급"}</p>',
+    `<p>주문을 다 채우면 명성 +${T.fame.order}, 상급이 나온 날 한 사람마다 +${T.fame.fine}. 등급이 오르면 주문 보너스가 ${T.fame.bonus.join(' → ')}cr로 커진다.</p></div></div>`,
+    `<p>식수 ${T.utility.식수.price} · 연료 ${T.utility.연료.price} · 사료 ${T.living.feed} — 시세는 달마다, 주문은 2주마다 바뀐다. 일요일 아침에 미리 알리고 그날 밤부터 적용된다.</p>`,
+  ].join('') + '</div>';
   const levelCost = (list, v) => byLevel(list, v);
   const onSunday = (more, label) => ({ requires: `${SUN} and relief_owed == 0${more ? ` and ${more}` : ''}`, ...(label ? { requiresLabel: `${label} · 구제 대출이 있으면 갚은 뒤에` } : {}) });
   const growIds = cands.map((p) => `grow_${p.id}`);
@@ -611,7 +613,7 @@ function buildSchema(people, pics) {
     `<div>단계 합이 ${T.stages.at[1]}이면 ${T.stages.names[1]}, ${T.stages.at[2]}면 ${T.stages.names[2]} — 언덕 전망대와 마을 중심가의 풍경이 바뀐다.</div>`,
   ].join('');
   S.party = {
-    label: '태블릿', icon: '📟', note: 'SECTOR 7 현장 단말', empty: EMPTY, unique: false, points: 'credits', nav: 'apps', css: SKIN.TABLET,   // unique: 같은 요리 · 같은 작물을 여러 칸에
+    label: '태블릿', icon: '📟', note: 'SECTOR 7 현장 단말', empty: EMPTY, unique: false, points: 'credits', nav: 'apps', led: true, css: SKIN.TABLET,   // unique: 같은 요리 · 같은 작물을 여러 칸에
     home: {
       bar: ['{month}월 {dom}일 {weekday}', '{tod} {sky_icon} {temp}°', '{week}주차', '🏅 {rank_name}'], right: '{credits}cr',
       todoLabel: '오늘 할 일', todoDone: '급한 일은 다 했어요',

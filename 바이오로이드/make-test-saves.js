@@ -1,0 +1,82 @@
+'use strict';
+// 집에서 화면을 볼 때 쓰는 점검용 세이브 — 확인할 상황 바로 앞에서 시작한다. 점검표는 집-점검표.md.
+//   node 바이오로이드/make-test-saves.js   → 점검세이브/*.json (봇 스키마를 고쳤으면 다시 만든다)
+// 스키마는 안 넣는다 — 가져와도 카드에 설치된 봇이 바뀌지 않는다. 채팅의 숫자만 바뀐다.
+const fs = require('fs'), path = require('path');
+const __P = (...p) => path.resolve(__dirname, ...p);
+const src = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8');
+(0, eval)(src.slice(src.indexOf('const SimCore = (() => {'), src.indexOf('(async () => {')) + '\n;globalThis.__SC = SimCore;');
+const SC = globalThis.__SC, engine = SC.require('engine'), { SimSession } = SC.require('session'), { EPOCH_KEY } = SC.require('time');
+const { seededRng } = SC.require('rng'), { applyUpgrade } = SC.require('party');
+const S = JSON.parse(fs.readFileSync(__P('바이오로이드-스키마.json'), 'utf8'));
+const OUT = __P('점검세이브');
+
+const week = (days) => Object.fromEntries(days.flatMap(([w, t], i) => [[`fw_${i + 1}`, w], [`ft_${i + 1}`, t]]));
+const TOWN = (n) => ({ town_nature: n, town_leisure: n, town_life: n, town_industry: n });
+const NEWS = { market: '꿀 +4 · 술 −6', order_good: '우유', order_left: 45, order_weeks: 1 };
+const STOCK = { milk: 60, milk_val: 500, honey: 10, honey_val: 160, liquor: 4, liquor_val: 96 };
+const LIVING = { feed: 30, water: 30, fuel: 40, power: 100 };
+
+/** day = 4월 2일 월요일부터 며칠 뒤 (6 = 첫 일요일) */
+const CASES = [
+  { file: '1-일요일-장터', day: 6, vars: { ...STOCK, ...NEWS, credits: 2600, feed: 4, water: 6, fuel: 9, power: 100, weather: '맑음', temp: 20, bean: 6, beet: 4 },
+    want: (go) => {
+      let s = go.state; const c0 = s.vars.credits, worth = go.look(s, 'milk_worth'), cost = go.look(s, 'interest');
+      s = go.inst(s, 'sell_milk'); const c1 = s.vars.credits; s = go.inst(s, 'pay_interest'); const c2 = s.vars.credits;
+      const up = applyUpgrade(S, s, 'upg_kitchen');
+      return { ok: c1 - c0 === worth + 150 && c2 - c1 === -cost && up.ok, say: `우유 출하 ${c0} → ${c1} · 이자 → ${c2} · 부엌 → ${up.changes?.credits}` };
+    } },
+  { file: '2-축제-고르기', day: 15, choice: 'festival', vars: { ...LIVING, ...NEWS, order_weeks: 2, credits: 900, town_life: 1, weather: '맑음', temp: 21, a_cond: 55, a_mood: 55 },
+    want: (go) => { const a = go.pick(go.state, 0), b = go.pick(go.state, 1); return { ok: a.vars.a_did === '축제' && a.vars.a_got === 0 && b.vars.a_did === '우유', say: `축제 → 컨디션 ${a.vars.a_cond} · 기분 ${a.vars.a_mood} · 생산 0 / 일하면 컨디션 ${b.vars.a_cond} · 우유 ${b.vars.a_got}병` }; } },
+  { file: '3-다-지은-마을', day: 195, vars: { ...LIVING, ...STOCK, ...NEWS, ...TOWN(5), credits: 8000, weather: '맑음', temp: 17, trip: '놀이공원', a_int: 60, upg_kitchen: 3, upg_field: 3, upg_ranch: 2, upg_refine: 2, upg_quarters: 2, upg_store: 2, bean: 20, beet: 20, veg: 20, meat: 12, fame: 230, ...week([['맑음', 15], ['흐림', 14], ['맑음', 16], ['비', 11], ['맑음', 14], ['맑음', 15], ['흐림', 13]]) },
+    want: (go) => ({ ok: go.look(go.state, 'town_stage') === 2 && go.look(go.state, 'town_income') === 565, say: `${go.look(go.state, 'town_name')} · 매주 ${go.look(go.state, 'town_income')}cr` }) },
+  { file: '4-폭염-예보', day: 97, vars: { ...LIVING, ...STOCK, ...NEWS, credits: 900, weather: '맑음', temp: 34, town_nature: 1, ...week([['맑음', 34], ['맑음', 35], ['흐림', 33], ['비', 28], ['맑음', 33], ['맑음', 31], ['흐림', 29]]) },
+    want: (go) => ({ ok: go.look(go.state, 'hot_days') === 4 && go.look(go.state, 'weekday') === '일', say: String(go.look(go.state, 'sky_week')).trim() }) },
+  { file: '5-구제-대출', day: 13, vars: { ...NEWS, credits: 20, milk: 2, milk_val: 16, honey: 0, honey_val: 0, liquor: 0, liquor_val: 0, feed: 1, water: 1, fuel: 2, power: 60, a_cond: 35, weather: '흐림', temp: 19, interest_paid: false },
+    want: (go) => { const s = go.inst(go.state, 'relief'), up = applyUpgrade(S, { ...s, vars: { ...s.vars, credits: 9999 } }, 'upg_kitchen'); return { ok: s.vars.relief_owed > 0 && s.vars.feed > 1 && !up.ok, say: `대출 뒤 사료 ${s.vars.feed} · 식수 ${s.vars.water} · 연료 ${s.vars.fuel} · 갚을 돈 ${s.vars.relief_owed}cr · 시설 잠김` }; } },
+];
+
+const known = new Set(S.vars.map((v) => v.id));
+function build({ day, vars, choice }) {
+  const st = engine.initState(S);
+  st.meta.setupDone = true;
+  const lost = Object.keys(vars).filter((k) => !known.has(k));
+  if (lost.length) throw new Error(`봇에 없는 변수: ${lost.join(', ')}`);
+  Object.assign(st.vars, vars);
+  st.vars[EPOCH_KEY] += day * 1440;
+  if (choice) {
+    const ev = S.rules.randomEvents.table.find((e) => e.id === choice);
+    st.vars.ev_dow = engine.makeLookup(S, st.vars)('dow');
+    st.meta.pendingChoice = { id: choice, turn: st.meta.turn };
+    st.meta.pendingNotifies.push(ev.notify);
+  }
+  return st;
+}
+class Mem { constructor() { this.m = new Map(); } async get(k) { return this.m.get(k) ?? null; } async set(k, v) { this.m.set(k, v); } async remove(k) { this.m.delete(k); } async keys() { return [...this.m.keys()]; } }
+
+(async () => {
+  let bad = 0;
+  const files = [];
+  for (const c of CASES) {
+    const data = { simcoreSave: 1, schemaName: S.meta.name, chatId: null, lastOutIndex: -1, current: build(c), snapshots: {} };
+    // 플러그인이 하는 그대로 다른 채팅에 가져와 보고, 거기서 단추를 눌러 본다
+    const session = new SimSession(S, new Mem(), { chatId: 'check' });
+    await session.init(-1);
+    const res = await session.importData(JSON.parse(JSON.stringify(data)), 0);
+    const state = session.current, same = Object.keys(c.vars).filter((k) => JSON.stringify(state.vars[k]) !== JSON.stringify(c.vars[k]));
+    const go = {
+      state, look: (s, k) => engine.makeLookup(S, s.vars)(k),
+      inst: (s, id) => { const r = engine.runInstant(S, s, id); if (!r.done) throw new Error(`${id} 못 함: ${r.blocked}`); return r.state; },
+      pick: (s, i) => { const t = JSON.parse(JSON.stringify(s)); t.meta.pendingChoicePick = i; return engine.sendPhase(S, engine.toggleAction(S, t, 'sleep').state, { rng: seededRng('save', 1) }).state; },
+    };
+    let r; try { r = c.want(go); } catch (e) { r = { ok: false, say: e.message }; }
+    const ok = res?.ok && !same.length && r.ok;
+    if (!ok) bad++;
+    console.log(`  ${ok ? '✓' : '❗'} ${c.file} — ${go.look(state, 'month')}월 ${go.look(state, 'dom')}일 ${go.look(state, 'weekday')} · ${r.say}${same.length ? ' · 값이 바뀜: ' + same : ''}`);
+    files.push([c.file, data]);
+  }
+  if (bad) { console.log(`\n❗ ${bad}건 — 저장하지 않는다`); process.exit(1); }
+  fs.mkdirSync(OUT, { recursive: true });
+  for (const [f, d] of files) fs.writeFileSync(path.join(OUT, f + '.json'), JSON.stringify(d, null, 1) + '\n');
+  console.log(`\n저장: 점검세이브/ ${files.length}개`);
+})();

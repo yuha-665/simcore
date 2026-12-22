@@ -5350,7 +5350,31 @@
           "fx": "heat",
           "when": "temp_band == \"폭염\" and weather == \"맑음\" and hour >= 9 and hour < 18"
         }
-      ]
+      ],
+      "mood": {
+        "pop": [
+          "surprised",
+          "joyful",
+          "eureka"
+        ],
+        "shake": [
+          "angry",
+          "scared"
+        ],
+        "close": [
+          "embarrassed",
+          "flustered",
+          "acting_coy",
+          "lovestruck"
+        ],
+        "sink": [
+          "sad",
+          "depressed",
+          "guilty",
+          "crying_with_eyes_open",
+          "exhausted"
+        ]
+      }
     }
   }
 }

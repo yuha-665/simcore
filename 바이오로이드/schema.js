@@ -35,6 +35,12 @@ const WEATHER_BG = { 맑음: 'clear', 흐림: 'cloudy', 비: 'rain', 눈: 'snow'
 // 그림이 실내인 곳 — 무대에 비와 눈이 안 내린다. 이름이 아니라 그림을 보고 정했다(닭장 · 차고는 실내, 정제 설비는 건물 밖). 밀브룩 쪽은 village.js의 in
 const INDOOR = ['배양조 구역', '생산실', '보일러실', '창고', '관리 사무실', '숙소', '부엌', '닭장', '차고', ...TOWN.LIST.filter((p) => p.in).map((p) => p.name)];
 
+// 표정 → 무대 효과(S.vn.fx.mood). 톡 튀기 · 흔들기 · 다가오기 · 가라앉기. 여기 없는 표정은 가만히 있는다 — 자주 나오는 표정(smile · curious …)은 넣지 않는다, 말할 때마다 흔들리면 금방 질린다
+const MOOD = {
+  pop: ['surprised', 'joyful', 'eureka'], shake: ['angry', 'scared'],
+  close: ['embarrassed', 'flustered', 'acting_coy', 'lovestruck'], sink: ['sad', 'depressed', 'guilty', 'crying_with_eyes_open', 'exhausted'],
+};
+
 const SUN = 'weekday == "일"';
 // ── 날씨 ── 한 주 예보 · 기온이 몸에 닿는 만큼. 표는 numbers.js의 sky
 const SKY = T.sky, WEEK = ['월', '화', '수', '목', '금', '토', '일'], DAY7 = [1, 2, 3, 4, 5, 6, 7], BAND = Object.fromEntries(SKY.bands.map((b) => [b.name, b]));
@@ -810,6 +816,7 @@ function buildSchema(people, pics) {
     fx: {
       breathe: true, enter: true, drift: true, power: 1, indoor: INDOOR,
       sky: [{ fx: 'rain', when: 'weather == "비"' }, { fx: 'snow', when: 'weather == "눈"' }, { fx: 'heat', when: 'temp_band == "폭염" and weather == "맑음" and hour >= 9 and hour < 18' }],
+      mood: MOOD,
     },
   };
   return S;

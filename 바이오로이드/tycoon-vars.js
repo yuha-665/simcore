@@ -986,6 +986,11 @@ console.log('━━ 🎬 VN 무대 ━━');
     const hot = [['밭', 12, '맑음'], ['밭', 22, '맑음'], ['밭', 12, '흐림'], ['숙소', 12, '맑음']].map(([location, h, weather]) => sky({ location, weather, temp: 36 }, h));
     return [!bad.length && all.length === 40 && INDOOR.length === 14 && INDOOR.every((x) => all.includes(x)) && J(hot) === J(['heat', '', '', '']), J([bad, all.length, INDOOR.length, hot])];
   });
+  check('표정 효과 — 적은 표정이 모두 모든 사람에게 있고, 두 효과에 겹치지 않는다', () => {
+    const m = S.vn.fx.mood, all = Object.values(m).flat(), miss = READY.flatMap((p) => { const have = new Set(NAMES.people[p.key].face.map((n) => n.split('.')[2])); return all.filter((v) => !have.has(v)).map((v) => `${p.name} ${v}`); });
+    const text = fs.readFileSync(__dirname + '/시험본문/표정-구경.txt', 'utf8'), seen = new Set(vn.extractCuts(text, S.assets.packs, {}).cuts.filter((c) => c.kind === 'img').map((c) => vn.moodOf(vn.vnConfig(S), S.assets.packs.find((p) => p.id === c.pack), c.name)));
+    return [!miss.length && new Set(all).size === all.length && ['pop', 'shake', 'close', 'sink', null].every((k) => seen.has(k)), miss.join(', ') || `${all.length}가지 · 구경 본문에 ${[...seen].join(' ')}`];
+  });
   check('시험본문 · 날씨-구경 — 지시마다 그 장소 · 시간 · 날씨의 그림이 있고, 적힌 인물 그림도 다 있다', () => {
     const text = fs.readFileSync(__dirname + '/시험본문/날씨-구경.txt', 'utf8'), cfg = vn.vnConfig(S), cues = vn.extractCuts(text, S.assets.packs, {}).cuts.filter((c) => c.cue);
     let st = fresh(S); const real = NAMES.bg ? new Set(NAMES.bg) : null, places = S.vars.find((v) => v.id === 'location').enum;

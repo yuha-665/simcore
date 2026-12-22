@@ -23,6 +23,7 @@ const boardMod = require('./board'); // 커뮤니티 보드 (v0.95) — 옵트�
 const shopMod = require('./shop');   // 상점 (v0.96) — 옵트인
 const msgrMod = require('./messenger'); // 메신저 (v1.2.0) — 옵트인
 const questMod = require('./quest');    // 의뢰판 (v1.7.9) — 옵트인
+const vnMod = require('./vn');          // VN 무대 (v1.29.0) — 장소가 바뀐 자리(move_at)만 엔진 몫, 옵트인
 const mapMod = require('./map');        // 지도 (v1.23.0) — 들른 곳 기록, 옵트인
 const choiceMod = require('./choice');  // 보조가 쓰는 갈림길 (v1.8.0) — 옵트인
 const fightMod = require('./fight');    // 전투 안무 (v1.6.0) — checks[].fight, 옵트인
@@ -1603,10 +1604,27 @@ function parseSetupResponse(text) {
 // 반환: { state, changeLog, firedEvents }
 
 /** 보조 모델 델타만 적용 (캡·검증) — outputPhase 내부와 지연 소급 적용에서 공용 */
-function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false } = {}) {
+/** changes 안에 넣어 온 move_at을 끌어올린다 — VN 봇이고 그 이름의 변수가 없을 때만 (liftClock과 같은 관대함) */
+function liftMove(schema, changes, moveAt) {
+  const v = changes?.move_at;
+  if (v === undefined || !vnMod.vnConfig(schema) || (schema.vars || []).some((x) => x.id === 'move_at')) return { changes, moveAt };
+  const { move_at: _, ...rest } = changes;
+  return { changes: rest, moveAt: moveAt ?? (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : null) };
+}
+
+/** 장소가 정말 바뀌었을 때만 { anchor: 인용 } (VN 무대 v1.29.0) */
+function vnMoveOf(schema, before, after, moveAt) {
+  const pv = vnMod.placeVarOf(schema);
+  if (!pv || !moveAt) return null;
+  const at = (s) => String(makeLookup(schema, s.vars)(pv) ?? '');
+  return at(before) !== at(after) ? { anchor: moveAt } : null;
+}
+
+function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false, moveAt = null } = {}) {
   const state = reconcileState(schema, clone(prevState));
   const changeLog = [];
   const openIds = Array.isArray(prevState?.meta?.auxOpen) ? new Set(prevState.meta.auxOpen) : null; // 프롬프트가 연 집합 (v1.14.6)
+  ({ changes, moveAt } = liftMove(schema, changes, moveAt));
   ({ changes, clock } = liftClock(schema, changes, clock));
   const rejected = applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenText, openIds);
   trimDayCloseEcho(schema, state, changeLog);   // 🌙 메아리 (v1.19.1) — 소급 경로도 그 출력의 보고다 (firedThisSend·깃발은 그 턴 것 그대로)
@@ -1622,6 +1640,7 @@ function applyChangesToState(schema, prevState, changes, reasons, seenText = nul
     const det = sanitizeDetected(schema, detected);
     if (det.length) state.meta.wordUnlock = { ...(state.meta.wordUnlock || {}), ...Object.fromEntries(det.map((id) => [id, true])) };
   }
+  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, prevState, state, moveAt) ?? state.meta.vnMove ?? null;
   // 지연·브리지 소급 경로 — outputPhase가 이미 자기 몫을 쓴 뒤라 이어 붙인다
   recordChangeMemo(schema, state, changeLog, true);
   return { state, changeLog, rejected };
@@ -1721,10 +1740,11 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
 }
 
 // ── ② 응답 단계 (afterRequest/output) ────────────────────────
-function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false } = {}) {
+function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null } = {}) {
   const state = reconcileState(schema, clone(sendState));
   const changeLog = [];
   const firedEvents = [];
+  ({ changes, moveAt } = liftMove(schema, changes, moveAt));
   ({ changes, clock } = liftClock(schema, changes, clock));   // 시각 보고 (v1.19.0) — changes 안에 넣어 온 것도
 
   // 5. 보조 모델 델타 적용 — 지난 턴 신고(wordUnlock)가 있으면 여기서 소비된다
@@ -2095,6 +2115,9 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   // 8.97 동적 시트 (v1.27.0) — 갱신 시점인지 판정한다(되감은 턴은 건너뜀). 갱신 호출 자체는 어댑터가 응답이 뜬 뒤에 (설계 §10·§13).
   // 시트가 없는 봇은 지울 것만 지운다 (옵트인)
   sheetMod.resolveDue(schema, state, { moment: sheetMoment === true });
+
+  // 8.98 VN 무대 (v1.29.0) — 이번 응답에서 장소가 바뀐 자리. 켠 봇만 자리를 만들고, 매 턴 새로 쓴다(지난 인용이 남지 않게)
+  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, sendState, state, moveAt);
 
   // 9. 턴 카운터
   state.meta.turn += 1;
@@ -2663,6 +2686,11 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   const imgSpec = (!opts.allowAll && state)
     ? auxImageSpec(schema, makeLookup(schema, state.vars)).instruction : '';
 
+  // VN 무대 (v1.29.0, 옵트인) — 장소가 바뀐 문단의 인용을 같이 받는다. 배경이 장소를 쓰고, 장소를 읽을 변수가 있을 때만
+  const vnCfg = (!opts.allowAll && state) ? vnMod.vnConfig(schema) : null;
+  const movePlace = vnCfg && vnCfg.bg.pattern.includes('{place}')
+    ? allow.find((a) => a.id === vnMod.placeVarOf(schema))?.id ?? null : null;   // 이번 턴에 보조가 바꿀 수 있는 장소만
+
   // 조정할 변수가 하나도 없는 호출 — 에셋 전용 봇(변수 0개)이거나 이번 턴에 mentions 게이트가
   // 전부 닫힌 경우다. 그때 "상태 변수의 변화만 출력하라 / [조정 가능 변수] (빈칸)"을 그대로 보내면
   // 시킨 일이 없는 지시서가 된다 — 모델이 image·suggest까지 같이 흘려버린다.
@@ -2801,6 +2829,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     sheetAsk ? `시트 메모${sheetAsk.moment ? '·일단락' : ''}은 최상위에 — 예: {"changes": {…}, "reasons": {…}, "sheet_notes": {"${sheetAsk.ids[0]}": "왼팔을 다쳤다"}${sheetAsk.moment ? ', "sheet_moment": true' : ''}}` : null,
     imgSpec ? '' : null,
     imgSpec || null,
+    movePlace ? '' : null,
+    movePlace ? `If the scene moves to another place in this reply (you change "${movePlace}"), also include "move_at": a short quote (10-25 chars) copied EXACTLY from the paragraph where the new place begins.` : null,
   ].filter((x) => x !== null).join('\n');
 }
 
@@ -3134,7 +3164,7 @@ function parseAuxResponse(text) {
   const obj = extractJsonObject(text, 'changes');
   if (!obj) return null;
   // (함수 안에 두는 이유: test-parse가 이 함수를 단독 추출해 평가한다)
-  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment'];
+  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at'];
   // (v1.14.5) 아는 최상위 키가 하나도 없는 객체({"delta":…})는 형식 위반 — "변화 없음"으로 삼키면 어댑터의 재시도 기회를 잃는다
   if (!KNOWN_AUX_KEYS.some((k) => k in obj)) return null;
   const changes = (obj.changes && typeof obj.changes === 'object' && !Array.isArray(obj.changes)) ? { ...obj.changes } : {};
@@ -3169,6 +3199,8 @@ function parseAuxResponse(text) {
     // 동적 시트 메모·일단락 (v1.27.0) — 정제(허용 이름·60자)는 엔진 outputPhase가
     sheetNotes: (sheetNotesRaw && typeof sheetNotesRaw === 'object' && !Array.isArray(sheetNotesRaw)) ? sheetNotesRaw : null,
     sheetMoment: sheetMomentRaw === true || sheetMomentRaw === 'true' || sheetMomentRaw === 1,
+    // VN 무대 (v1.29.0) — 새 장소가 시작되는 문단의 인용. 장소가 정말 바뀌었는지는 엔진 outputPhase가 본다
+    moveAt: (typeof obj.move_at === 'string' && obj.move_at.trim()) ? obj.move_at.trim().slice(0, 80) : null,
     truncated: obj.__truncated === true };  // 잘린 응답을 구제한 것 (v1.9.8) — 어댑터가 상태줄·콘솔에 알린다
 }
 

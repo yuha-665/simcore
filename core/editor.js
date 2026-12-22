@@ -29,6 +29,7 @@ const { composeName, renderTag, resolveInPack, auxImageSpec, mainInjectionText,
 const { timeConfig, exposedValues, EXPOSABLE, EXPOSED_LABELS, SKIP_DAY, SKIP_MIN } = require('./time');
 const { INTENSITIES } = require('./scenario');
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 종류·존재 알림 상수
+const vnMod = require('./vn');         // VN 무대 (v1.29.0) — 기본값 · 배경 이름 (화면과 같은 한 벌)
 const mapMod = require('./map');       // 지도 (v1.23.0) — 미리보기 그림·기본 모양 (패널과 같은 한 벌)
 
 // 편집기 크롬 CSS — v1.7.13: 커뮤니티 UI 개조본(v1.0.7 기준, 그래파이트·얇은 선·파란 강조·반응형)의 CSS 층을 이식.
@@ -4542,7 +4543,7 @@ const FEATURE_MAP = [
     need: '수락한 의뢰가 들어갈 목록(list 변수)', on: (s) => fmObj(s.questBoard),
     words: /의뢰|퀘스트|일감|\bquests?\b/i, rules: SCHEMA_QUEST_RULES },
   { id: 'map', name: '지도', keys: ['map'], where: '[지도] 탭',
-    what: '좌표 위 장소·구역·이정표 그림 지도 — 현재 위치 표시, 안개를 켜면 가 본 만큼 채워짐, 여러 장(도시·던전 층…)과 누르면 다음 지도가 펼쳐지는 문',
+    what: '좌표 위 장소·구역·이정표 그림 지도 — 현재 위치 표시, 안개를 켜면 가 본 만큼 채워짐, 여러 장(도시·던전 층…)과 문',
     need: '현재 위치 변수(enum 추천)', on: (s) => fmObj(s.map),
     words: /지도|약도|안개|\bmap\b/i, rules: SCHEMA_MAP_RULES },
   { id: 'party', name: '편성표', keys: ['party'], where: '[편성표] 탭',
@@ -4576,9 +4577,9 @@ const FEATURE_MAP = [
   { id: 'pools', name: '후보 풀·추첨', keys: ['pools'], where: '[변수] 탭 🎲 후보 풀',
     what: '후보에서 N개를 중복 없이 뽑아 목록에 (풀은 탭에서, 효과 `sample`은 패치로 됨)',
     on: (s) => fmN(s.pools) > 0 },
-  { id: 'assets', name: '에셋 팩', keys: ['assets'], where: '[에셋 관리자]',
-    what: '상황에 맞는 캐릭터 이미지를 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2)로 올리고, 번호 없이 부르면 리수가 그중 무작위',
-    on: (s) => fmN(s.assets?.packs) > 0 },
+  { id: 'assets', name: '에셋 팩·VN 무대', keys: ['assets', 'vn'], where: '[에셋 관리자]',
+    what: '상황에 맞는 캐릭터 이미지를 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2), 번호 없이 부르면 무작위. VN 무대를 켜면 응답이 그림 + 대사창',
+    on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
     what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
   { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
@@ -4931,6 +4932,7 @@ function featureDigestLines(s) {
   for (const lc of (Array.isArray(s.liveChoices) ? s.liveChoices.filter(fmObj) : fmObj(s.liveChoices) ? [s.liveChoices] : [])) lines.push(`- **보조 갈림길**: ${brief(lc)}`);
   if (fmObj(s.rules?.randomEvents?.gauge)) lines.push(`- **사건 게이지**: ${brief(s.rules.randomEvents.gauge)}`);
   if (fmN(s.pools)) lines.push(`- **후보 풀**: ${s.pools.filter(fmObj).map((p) => `\`${p.id}\`${p.label ? `(${p.label})` : ''} 후보 ${fmN(p.items)}개`).join(' · ')}`);
+  if (fmObj(s.vn) && s.vn.on === true) lines.push(`- **VN 무대**: 배치 ${s.vn.layout ?? 'right'} · 배경 \`${s.vn.bg?.pattern ?? 'bg.{place}.{time}.{weather}'}\``);
   if (fmN(s.assets?.packs)) lines.push(`- **에셋 팩**: ${s.assets.packs.filter(fmObj).map((p) => '`' + (p.id ?? p.label ?? '?') + '`').join(' ')}`);
   if (s.suggest) lines.push(`- **행동 제안**: ${brief(s.suggest)}`);
   return lines.length ? ['', '### 이 봇에 켜진 시스템 기능 — 패치로 못 다룹니다. 지금 설정을 참조만 하세요 (고칠 자리는 기능 지도)', ...lines] : [];
@@ -5046,6 +5048,7 @@ function schemaIsBlank(s) {
     // 에셋 팩 (v0.64) — 변수 0개여도 팩이 있으면 빈 봇이 아니다. 여기서 빠뜨리면
     // 에셋 전용 봇이 "아직 스키마가 없습니다" 취급을 받아 기능 카드도 패치 경로도 안 열린다.
     + n(s.assets && s.assets.packs)
+    + (s.vn && s.vn.on === true ? 1 : 0)   // VN 무대 (v1.29.0) — 배경만 쓰는 VN도 절 하나
     + n(s.setup && s.setup.presets)
     // 변수 없이 도는 절 (v1.15.1) — 시나리오·게시판·비밀만 있는 봇도 빈 봇이 아니다. validate.activeSections와 같은 목록을
     // 여기 다시 적는 건 테스트 하니스가 이 함수를 잘라 쓰기 때문(금지 #8) — 절이 늘면 둘 다 고친다.
@@ -17858,7 +17861,129 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (assetImportNote) importBody.appendChild(h('div', {
       class: 'sce-assets-import-state ' + (assetImportNote.startsWith('팩 ') ? 'sce-ok' : 'sce-warn'),
       'aria-live': 'polite' }, assetImportNote));
+    box.appendChild(vnCard());
     return box;
+  }
+
+  // 🎬 VN 무대 (v1.29.0) — 규칙 #3: 엔진 기능엔 편집기 칸. 기본값은 스키마에 안 쓴다(바꾼 칸만).
+  function vnCard() {
+    const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+    const V = isObj(schema.vn) ? schema.vn : null;
+    const on = V?.on === true;
+    const D = vnMod.VN_DEFAULTS;
+    const bg = isObj(V?.bg) ? V.bg : {};
+    // 배경 칸 고치기 — 빈 표 · 빈 bg는 남기지 않는다
+    const setBg = (k, v) => {
+      const next = { ...bg };
+      const empty = v == null || v === '' || (Array.isArray(v) ? !v.length : isObj(v) && !Object.keys(v).length);
+      if (empty) delete next[k]; else next[k] = v;
+      if (Object.keys(next).length) V.bg = next; else delete V.bg;
+      rerender();
+    };
+    const mark = (el, id) => { el.setAttribute('data-vn', id); return el; };
+    const field = (label, control, help = '', wide = false) => h('label', { class: `sce-board-field${wide ? ' is-wide' : ''}` },
+      h('span', {}, label), control, help ? h('small', {}, help) : null);
+    const mini = (text, id, act) => mark(h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: act }, text), id);
+    const wrap = h('section', { class: 'sce-board-section sce-vn-card', 'data-sce-validation-path': '$.vn' },
+      h('div', { class: 'sce-board-section-head' },
+        h('div', { class: 'sce-board-step' }, '🎬'),
+        h('div', { class: 'sce-board-section-title' }, 'VN 무대'),
+        h('div', { class: 'sce-board-section-copy' }, '응답을 그림 화면과 대사창으로 보여요. 읽어 내려가는 자리에 맞춰 인물과 배경이 바뀌어요.')));
+    const body = h('div', { class: 'sce-board-section-body' });
+    wrap.appendChild(body);
+    body.appendChild(mark(bindCheck(on, (x) => {
+      if (x) schema.vn = { ...(V || {}), on: true };
+      else if (Object.keys(V || {}).length > 1) V.on = false;   // 고쳐 둔 설정은 남긴다
+      else delete schema.vn;
+      rerender();
+    }, 'VN 무대 켜기'), 'on'));
+    if (!on) return wrap;
+
+    const num = (k, label, help) => {
+      const [lo, hi] = vnMod.VN_RANGES[k];
+      return field(label, mark(bindInput(V[k] ?? '', (x) => {
+        const n = Number(x);
+        if (String(x).trim() === '' || !isFinite(n)) delete V[k]; else V[k] = Math.max(lo, Math.min(hi, n));
+        rerender();
+      }, { type: 'number', cls: 'sce-w-s', ph: String(D[k]) }), k), `${help} (${lo}~${hi}%)`);
+    };
+    body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
+      field('전체화면 배치', mark(bindSelect(V.layout ?? D.layout, [['right', 'UI 1 — 왼쪽 무대 · 오른쪽 기둥'], ['center', 'UI 2 — 가운데 기둥 · 양옆 인물']],
+        (x) => { if (x === D.layout) delete V.layout; else V.layout = x; rerender(); }), 'layout'), '플레이어가 전체화면 안에서 [⇄]로 바꿀 수 있어요.'),
+      num('stagePct', '메시지 안 무대 높이', '나머지가 대사창이에요'),
+      num('sideW', '기둥 폭', '전체화면에서 상태창 · 대사창 · 단추가 모인 기둥이에요'),
+      num('statusPct', '상태창 칸 높이', '기둥 맨 위예요. 0이면 없어요'),
+      num('buttonsPct', '단추 칸 높이', '기둥 맨 아래 게임 패널 단추예요. 0이면 없어요'),
+      num('figPct', '전체화면 인물 크기', '100을 넘기면 다리 쪽이 잘리며 커져요')));
+
+    // ── 배경 ──
+    const vars = [...(schema.vars || []), ...(schema.derived || [])].filter((x) => x && x.id && x.type !== 'list');
+    const varOpts = [['', '(없음)'], ...vars.map((x) => [x.id, `${x.label ?? x.id} (${x.id})`])];
+    const mapNames = mapMod.mapConfig(schema)
+      ? [...new Set(mapMod.sheetsOf(schema.map).flatMap((s) => [...(s.places || []).map((p) => p?.name), ...(s.zones || []).map((z) => z?.label)]).filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()))]
+      : null;
+    /** 이름 → 낱말 표. 다 채운 줄만 더해서 만들다 만 줄이 저장을 막지 않는다 */
+    const table = (k, tag, names, ph) => {
+      const rows = isObj(bg[k]) ? bg[k] : {};
+      const left = names ? names.filter((x) => !(x in rows)) : null;
+      const box = h('div', { class: 'sce-board-stack sce-board-workgroup' });
+      for (const [key, word] of Object.entries(rows)) {
+        box.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-chip' }, key), h('span', {}, '→'),
+          mark(bindInput(word, (x) => setBg(k, { ...rows, [key]: x.trim() }), { cls: 'sce-w-m', ph }), `${tag}-word`),
+          mini('지우기', `${tag}-del`, () => { const next = { ...rows }; delete next[key]; setBg(k, next); })));
+      }
+      if (left && !left.length) return box;
+      const keyEl = mark(left ? bindSelect(left[0], left.map((x) => [x, x]), () => {}) : bindInput('', () => {}, { cls: 'sce-w-m', ph: '이름' }), `${tag}-new-key`);
+      const wordEl = mark(bindInput('', () => {}, { cls: 'sce-w-m', ph }), `${tag}-new-word`);
+      box.appendChild(h('div', { class: 'sce-row' }, keyEl, h('span', {}, '→'), wordEl,
+        mini('더하기', `${tag}-add`, () => { const a = String(keyEl.value || '').trim(), b = String(wordEl.value || '').trim(); if (a && b) setBg(k, { ...rows, [a]: b }); })));
+      return box;
+    };
+    const times = Array.isArray(bg.times) ? bg.times : [];
+    const setTime = (i, patch) => setBg('times', times.map((t, j) => (j === i ? { ...t, ...patch } : t)));
+    const wVar = (schema.vars || []).find((x) => x && x.id === bg.weatherVar);
+    body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
+      field('배경 그림 이름 꼴', mark(bindInput(bg.pattern ?? '', (x) => setBg('pattern', x.trim()), { cls: 'sce-w-full', ph: D.bg.pattern }), 'pattern'),
+        '카드에 넣은 그림 이름이에요. {place} · {time} · {weather} 자리에 아래 낱말이 들어가요. 그 이름의 그림이 없으면 끝 단계부터 떼어 찾아요.', true),
+      mapNames ? null : field('장소 변수', mark(bindSelect(bg.placeVar ?? '', varOpts, (x) => setBg('placeVar', x)), 'placeVar'), '지도가 없는 봇이 장소를 읽을 변수예요.'),
+      field('날씨 변수', mark(bindSelect(bg.weatherVar ?? '', varOpts, (x) => setBg('weatherVar', x)), 'weatherVar'), '없으면 날씨 단계를 빼고 찾아요.')));
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, mapNames ? '장소 낱말 — 지도의 장소 · 구역 이름을 그림 이름에 쓸 낱말로 바꿔요.' : '장소 낱말 — 장소 변수의 값을 그림 이름에 쓸 낱말로 바꿔요.'));
+    body.appendChild(table('places', 'place', mapNames, '예: dock'));
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '시간대 — 위에서부터 처음 맞는 줄의 낱말을 써요.'));
+    body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
+      ...times.map((t, i) => h('div', { class: 'sce-row' },
+        mark(bindInput(t?.word, (x) => setTime(i, { word: x.trim() }), { cls: 'sce-w-s', ph: '예: day' }), 'time-word'),
+        mark(bindInput(t?.when, (x) => setTime(i, { when: x.trim() }), { cls: 'sce-w-l', ph: '예: hour >= 7 and hour < 17' }), 'time-when'),
+        mini('지우기', 'time-del', () => setBg('times', times.filter((_, j) => j !== i))))),
+      h('div', { class: 'sce-row' },
+        mini('줄 더하기', 'time-add', () => setBg('times', [...times, { word: 'day', when: 'hour >= 7 and hour < 17' }])),
+        times.length ? null : mini('새벽 · 낮 · 저녁 · 밤 넣기', 'time-preset', () => setBg('times', [
+          { word: 'dawn', when: 'hour >= 5 and hour < 7' }, { word: 'day', when: 'hour >= 7 and hour < 17' },
+          { word: 'evening', when: 'hour >= 17 and hour < 20' }, { word: 'night', when: 'hour >= 20 or hour < 5' }])))));
+    if (bg.weatherVar) {
+      body.appendChild(h('div', { class: 'sce-board-section-copy' }, '날씨 낱말 — 비워 두면 날씨 변수의 값을 그대로 써요.'));
+      body.appendChild(table('weather', 'weather', Array.isArray(wVar?.enum) ? wVar.enum.map(String) : null, '예: rain'));
+    }
+
+    // 지금 배경 — 새 채팅의 시작 상태로 지어 본다
+    let now = '아직 지을 수 없어요 — 위 칸을 먼저 채워 주세요.';
+    try {
+      const cfg = vnMod.vnConfig(schema);
+      const sc = vnMod.stateScene(schema, cfg, engine.initState(schema), { makeLookup: engine.makeLookup, mapView: mapMod.mapView });
+      const names = vnMod.bgCandidates(cfg.bg.pattern, sc.words);
+      const set = assetNames ? assetNameSet(assetNames) : null;
+      const hit = set ? vnMod.pickBg(names, set) : null;
+      now = !names.length ? `장소 '${sc.place || '(빈 값)'}'에 맞는 낱말이 없어요 — 배경 대신 무늬 바탕이 깔려요.`
+        : `${names[0]} — ${!set ? '에셋 목록을 읽으면 그림이 있는지 알려 드려요' : !hit ? '✗ 그림이 없어요 (무늬 바탕이 깔려요)' : hit === names[0] ? '✓ 있어요' : `✓ ${hit} 그림을 써요 (끝 단계를 뗐어요)`}`;
+    } catch { /* 오류는 아래 검증 줄이 말한다 */ }
+    body.appendChild(mark(h('div', { class: 'sce-hint' }, `새 채팅을 시작할 때의 배경: ${now}`), 'now'));
+    const v = validateSchema(schema);
+    const mine = [...v.errors.map((x) => ({ ...x, bad: true })), ...v.warnings].filter((x) => String(x.path).startsWith('$.vn'));
+    if (mine.length) {
+      body.appendChild(mark(h('div', { class: 'sce-map-issues' },
+        ...mine.slice(0, 12).map((x) => h('div', { class: 'sce-warn' }, `${x.bad ? '× ' : '! '}${x.msg}`))), 'issues'));
+    }
+    return wrap;
   }
 
   function deepTabs() {
@@ -17911,6 +18036,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (p.startsWith('$.board')) return '보드';
       if (p.startsWith('$.shop') || p.startsWith('$.shops')) return '상점';
       if (p.startsWith('$.assets')) return '에셋 팩';
+      if (p.startsWith('$.vn')) return '에셋 팩';   // 🎬 VN 무대 카드가 그 탭에 있다
       if (p.startsWith('$.actions')) return '액션';
       if (p.startsWith('$.checks')) return '판정';
       if (p.startsWith('$.scenario')) return '시나리오';

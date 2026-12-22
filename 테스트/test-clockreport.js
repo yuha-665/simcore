@@ -211,7 +211,7 @@ console.log('── 지연(소급) 경로');
   const am2 = engine.applyChangesToState(S, r.st, { clock: '09:30' }, {}, null, null, null, null);
   ck('소급 경로도 changes 안의 clock을 끌어올린다', am2.state.vars.skip_min === 60 && !am2.rejected.some((x) => x.id === 'clock'), J(am2.rejected));
   ck('세션이 clock을 넘긴다', /clock: parsed\.clock \?\? null/.test(fs.readFileSync(__P('../core/session.js'), 'utf8')), '');
-  ck('어댑터의 소급 두 곳이 clock을 넘긴다', (src.match(/\{ clock: parsed\.clock, dayPassed: parsed\.dayPassed \}/g) || []).length === 2, '');
+  ck('어댑터의 소급 두 곳이 clock을 넘긴다', (src.match(/\{ clock: parsed\.clock, dayPassed: parsed\.dayPassed(?:, moveAt: parsed\.moveAt)? \}/g) || []).length === 2, '');
 }
 
 console.log('── 실제 템플릿');

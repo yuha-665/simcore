@@ -9,6 +9,7 @@ const gaugeMod = require('./gauge'); // 사건 게이지 (v1.14.0) — 예약 �
 const sampleMod = require('./sample'); // 추첨 (v1.18.0) — 후보 풀(pools)·추첨 효과 검증
 const mapMod = require('./map'); // 지도 (v1.23.0) — map 절 검증(validateMap)
 const sheetMod = require('./sheet'); // 동적 시트 (v1.27.0) — sheets 절·sheet 효과 검증
+const vnMod = require('./vn'); // VN 무대 (v1.29.0) — vn 절 검증(validateVn)
 const scheduleMod = require('./schedule'); // 주간 일정 (v1.28.0) — schedule 절 검증(validateSchedule)
 const { parseStart, timeConfig, EXPOSABLE, SKIP_DAY, SKIP_MIN, EPOCH_KEY, TURN_EXPOSED,
   RANDOM_BOUNDS: TIME_RANDOM_BOUNDS } = require('./time');
@@ -82,6 +83,7 @@ function activeSections(schema) {
   const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const out = [];
   if (n(s.assets?.packs)) out.push('에셋 팩');
+  if (obj(s.vn) && s.vn.on === true) out.push('VN 무대');
   if (s.suggest) out.push('행동 제안');
   if (obj(s.board)) out.push('게시판');
   if (obj(s.messenger)) out.push('메신저');
@@ -1768,6 +1770,18 @@ function validateSchema(schema) {
     dayClosePins: tcfg ? tcfg.pins.filter((p) => p.action && (schema.actions || []).some((a) => a && a.dayClose === true && a.id === p.action)) : [],
     allowIds: new Set(((schema.updater && schema.updater.allow) || []).map((a) => (typeof a === 'string' ? a : a && a.id))),
     exprIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr,
+  });
+  // ── vn (VN 무대 v1.29.0 — 옵트인) — 검증은 vn.validateVn ──
+  vnMod.validateVn(schema, {
+    varsById: varById,
+    exprIds: new Set([...allIds, ...exposedNames]),
+    mapNames: mapMod.mapConfig(schema)
+      ? new Set(mapMod.sheetsOf(schema.map).flatMap((sh) => [...(Array.isArray(sh.places) ? sh.places.map((p) => p?.name) : []), ...(Array.isArray(sh.zones) ? sh.zones.map((z) => z?.label) : [])])
+        .filter((x) => typeof x === 'string').map((x) => x.trim()))
+      : null,
+    hasHour: exposedNames.has('hour'),
+    packCount: Array.isArray(schema.assets?.packs) ? schema.assets.packs.length : 0,
+    err, warn, checkExpr,
   });
   // 'today_job'은 오늘 칸 노출 이름 — 같은 id의 변수/파생이 있으면 그쪽이 가린다 (편성 deployed와 같은 종류의 사고)
   if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)

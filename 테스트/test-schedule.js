@@ -670,7 +670,7 @@ if (sch && typeof engine.armFastForward === 'function') {
   const hostDialog = /Risuai\.alert|alertConfirm|[^.\w]confirm\(/;
   ck('⑥ 일정 패널·빨리 가기에 리수 알림창·confirm( 없음 (금지 #6)', !!rs && !!ff && !hostDialog.test(rs) && !hostDialog.test(ff), '');
   ck('⑥ 빨리 가기는 턴 진행 중(turnBusy)을 본다', !!ff && ff.includes('turnBusy'), '');
-  ck('⑥ 유틸 버튼에 일정 (scheduleButtonSpec)', (fnSeg('syncUtilButtons') || '').includes('scheduleButtonSpec'), '');
+  ck('⑥ 유틸 버튼에 일정 (scheduleButtonSpec)', (fnSeg('utilButtonSpecs') || '').includes('scheduleButtonSpec') && (fnSeg('syncUtilButtons') || '').includes('utilButtonSpecs()'), '');
   ck("⑥ renderGamePanel에 'schedule' 갈래", /gameKind === 'schedule'/.test(fnSeg('renderGamePanel') || ''), '');
 
   // 패널을 실제로 돌려 본다 — 번들에서 일정 패널 구간을 떼어 가짜 DOM·가짜 세션으로 (test-featuremap의 makeDom과 같은 결)

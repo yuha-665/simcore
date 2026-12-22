@@ -1,0 +1,683 @@
+const __P = (...p) => require('path').resolve(__dirname, ...p);
+// v1.29.0 🎬 VN 무대 (vn)
+//
+// 설계: docs/design-VN-무대.md §9 · 계획: docs/plans/2026-12-22-VN-무대.md
+// 심코어 마커가 붙은 응답 하나를 VN 화면(무대 + 대사창)으로 그린다. 옵트인 — vn.on === true 일 때만.
+const fs = require('fs');
+const src = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8');
+(0, eval)(src.slice(src.indexOf('const SimCore = (() => {'), src.indexOf('(async () => {')) + '\n;globalThis.__SC = SimCore;');
+const SC = globalThis.__SC;
+
+const R = []; const ck = (n, c, x = '') => R.push([c, n, x]);
+const J = JSON.stringify;
+const eq = (n, got, want) => ck(n, J(got) === J(want), `받음 ${J(got)} · 기대 ${J(want)}`);
+
+let vn = null;
+try { vn = SC.require('vn'); } catch (e) { ck('vn 모듈이 번들에 있다', false, e.message); }
+
+// ── ① 설정 · 검증 · 배경 이름 (작업 2) ──
+if (vn) {
+  // 설정 — 옵트인
+  for (const [n, s] of [['vn 없음', {}], ['빈 vn', { vn: {} }], ['on:false', { vn: { on: false } }], ["on:'true'", { vn: { on: 'true' } }],
+    ['vn이 배열', { vn: [] }], ['schema null', null]]) eq(`① vnConfig: ${n} → null`, vn.vnConfig(s), null);
+  eq('① vnConfig: on만 켜면 기본값 전부', vn.vnConfig({ vn: { on: true } }), {
+    stagePct: 60, layout: 'right', sideW: 28, statusPct: 34, buttonsPct: 15, figPct: 100,
+    bg: { pattern: 'bg.{place}.{time}.{weather}', places: {}, times: [], placeVar: null, weatherVar: null, weather: null },
+  });
+  const cfgOf = (x) => vn.vnConfig({ vn: { on: true, ...x } });
+  eq('① vnConfig: 범위 밖 숫자는 기본값', [cfgOf({ stagePct: 5 }).stagePct, cfgOf({ sideW: 51 }).sideW, cfgOf({ figPct: '120' }).figPct], [60, 28, 100]);
+  eq('① vnConfig: 범위 끝 값은 그대로 (0 = 칸 없음)', [cfgOf({ stagePct: 25 }).stagePct, cfgOf({ stagePct: 85 }).stagePct, cfgOf({ statusPct: 0 }).statusPct, cfgOf({ buttonsPct: 0 }).buttonsPct], [25, 85, 0, 0]);
+  eq('① vnConfig: 배치', [cfgOf({ layout: 'center' }).layout, cfgOf({ layout: 'left' }).layout], ['center', 'right']);
+  eq('① vnConfig: 깨진 bg도 기본값으로', cfgOf({ bg: 'x' }).bg.pattern, 'bg.{place}.{time}.{weather}');
+  {
+    const s = { vn: { on: true, bg: { places: { 부두: 'dock' } } } };
+    const c = vn.vnConfig(s); c.bg.places.부두 = 'x'; c.stagePct = 1;
+    ck('① vnConfig: 돌려준 값을 고쳐도 스키마 · 다음 설정은 그대로', s.vn.bg.places.부두 === 'dock' && vn.vnConfig(s).stagePct === 60, J(s));
+  }
+  eq('① 상수', [vn.VN_MAX_CUTS, vn.VN_HOLD_PX, vn.VN_LAYOUTS], [60, 40, ['right', 'center']]);
+
+  // 장소 변수
+  eq('① placeVarOf: bg.placeVar > map.locVar > null', [
+    vn.placeVarOf({ map: { locVar: 'loc' }, vn: { on: true, bg: { placeVar: 'here' } } }),
+    vn.placeVarOf({ map: { locVar: 'loc' }, vn: { on: true } }), vn.placeVarOf({ vn: { on: true } })], ['here', 'loc', null]);
+
+  // 검증
+  const checkExpr = (s, path, ids, err, { allowRand }) => {   // validate.js와 같은 계약 (배선은 ④에서 진짜로)
+    const E = SC.require('expr');
+    if (typeof s !== 'string' || !s.trim()) { err(path, '표현식 필요'); return; }
+    try {
+      E.compile(s);
+      for (const n of E.referencedVars(s)) if (!ids.has(n)) err(path, `알 수 없는 변수 '${n}'`);
+      if (!allowRand && /\brand\s*\(/.test(s)) err(path, 'rand 불가');
+    } catch (e) { err(path, e.message); }
+  };
+  const VARS = { loc: { id: 'loc', type: 'text' }, weather: { id: 'weather', type: 'enum' }, bag: { id: 'bag', type: 'list' } };
+  const run = (v, over = {}) => {
+    const E = [], W = [];
+    vn.validateVn({ vn: v }, {
+      varsById: VARS, exprIds: new Set(['loc', 'weather', 'bag', 'sky', 'hour']), mapNames: new Set(['부두', '숙소']), hasHour: true, packCount: 1,
+      err: (p) => E.push(p), warn: (p) => W.push(p), checkExpr, ...over,
+    });
+    return { E, W };
+  };
+  const GOOD = {
+    on: true, stagePct: 60, layout: 'right', sideW: 28, statusPct: 34, buttonsPct: 15, figPct: 100,
+    bg: {
+      pattern: 'bg.{place}.{time}.{weather}', places: { 부두: 'dock', 숙소: 'quarters' },
+      times: [{ word: 'dawn', when: 'hour >= 5 and hour < 7' }, { word: 'day', when: 'hour >= 7 and hour < 17' }, { word: 'night', when: '1' }],
+      weatherVar: 'weather', weather: { 맑음: 'clear', 비: 'rain' },
+    },
+  };
+  const bg = (x) => ({ ...GOOD, bg: { ...GOOD.bg, ...x } });
+  eq('① 검증: 정상 스키마는 오류 · 경고 0', run(GOOD), { E: [], W: [] });
+  eq('① 검증: vn이 없으면 아무것도 안 본다', run(undefined, { packCount: 0 }), { E: [], W: [] });
+  for (const [n, v, path] of [
+    ['vn이 객체 아님', 'x', '$.vn'], ['vn이 배열', [], '$.vn'], ['on이 boolean 아님', { ...GOOD, on: 'true' }, '$.vn.on'],
+    ['on이 없음', { ...GOOD, on: undefined }, '$.vn.on'],
+    ['stagePct 24', { ...GOOD, stagePct: 24 }, '$.vn.stagePct'], ['stagePct 글자', { ...GOOD, stagePct: '60' }, '$.vn.stagePct'],
+    ['sideW 51', { ...GOOD, sideW: 51 }, '$.vn.sideW'], ['statusPct -1', { ...GOOD, statusPct: -1 }, '$.vn.statusPct'],
+    ['buttonsPct 31', { ...GOOD, buttonsPct: 31 }, '$.vn.buttonsPct'], ['figPct 151', { ...GOOD, figPct: 151 }, '$.vn.figPct'],
+    ['layout 모름', { ...GOOD, layout: 'left' }, '$.vn.layout'],
+    ['bg가 객체 아님', { ...GOOD, bg: 'x' }, '$.vn.bg'],
+    ['pattern 모르는 자리', bg({ pattern: 'bg.{place}.{season}' }), '$.vn.bg.pattern'],
+    ['pattern 안 닫힌 괄호', bg({ pattern: 'bg.{place' }), '$.vn.bg.pattern'], ['pattern 빈 글', bg({ pattern: ' ' }), '$.vn.bg.pattern'],
+    ['places가 객체 아님', bg({ places: [] }), '$.vn.bg.places'], ['places 낱말이 빈 글', bg({ places: { 부두: '' } }), '$.vn.bg.places.부두'],
+    ['times가 배열 아님', bg({ times: {} }), '$.vn.bg.times'], ['times 낱말 없음', bg({ times: [{ when: '1' }] }), '$.vn.bg.times[0].word'],
+    ['times 식 문법', bg({ times: [{ word: 'day', when: 'hour >=' }] }), '$.vn.bg.times[0].when'],
+    ['times 식 없음', bg({ times: [{ word: 'day' }] }), '$.vn.bg.times[0].when'],
+    ['times 모르는 변수', bg({ times: [{ word: 'day', when: 'nope' }] }), '$.vn.bg.times[0].when'],
+    ['times rand', bg({ times: [{ word: 'day', when: 'rand(0,1)' }] }), '$.vn.bg.times[0].when'],
+    ['weatherVar 없는 변수', bg({ weatherVar: 'nope' }), '$.vn.bg.weatherVar'], ['weatherVar가 list', bg({ weatherVar: 'bag' }), '$.vn.bg.weatherVar'],
+    ['placeVar 없는 변수', bg({ placeVar: 'nope' }), '$.vn.bg.placeVar'], ['weather 낱말이 숫자', bg({ weather: { 비: 3 } }), '$.vn.bg.weather.비'],
+  ]) eq(`① 검증 오류: ${n}`, run(v), { E: [path], W: [] });
+  eq('① 검증: 파생 변수(vars에 없고 식에서 읽히는 이름)도 날씨 변수로 된다', run(bg({ weatherVar: 'sky' })), { E: [], W: [] });
+  for (const [n, v, over, path] of [
+    ['{time}인데 hour가 노출 안 됨', GOOD, { hasHour: false }, '$.vn.bg.pattern'],
+    ['{place}인데 지도도 placeVar도 없음', GOOD, { mapNames: null }, '$.vn.bg.pattern'],
+    ['places 열쇠가 지도에 없음', bg({ places: { 부두: 'dock', 달기지: 'moon' } }), {}, '$.vn.bg.places.달기지'],
+    ['에셋 팩 0개', GOOD, { packCount: 0 }, '$.vn'],
+  ]) eq(`① 검증 경고: ${n}`, run(v, over), { E: [], W: [path] });
+  eq('① 검증: 지도 없이 placeVar만 있으면 경고 없음', run(bg({ placeVar: 'loc' }), { mapNames: null }), { E: [], W: [] });
+  eq('① 검증: 꺼 둔 vn은 경고하지 않는다', run({ ...GOOD, on: false }, { packCount: 0, hasHour: false, mapNames: null }), { E: [], W: [] });
+
+  // 배경 낱말
+  const cfg = vn.vnConfig({ vn: GOOD });
+  const words = (placeName, hour, weatherValue, c = cfg) => vn.bgWords(c, { placeName, lookup: (id) => (id === 'hour' ? hour : undefined), weatherValue });
+  eq('① bgWords: 표에 있는 장소 · 첫 참 시간대(새벽) · 날씨', words('부두', 6, '비'), { place: 'dock', time: 'dawn', weather: 'rain' });
+  eq('① bgWords: 12시 → day, 22시 → 마지막 띠', [words('부두', 12, '비').time, words('부두', 22, '비').time], ['day', 'night']);
+  eq('① bgWords: 표에 없는 장소 · 날씨 → 빈 값', words('달기지', 12, '눈보라'), { place: '', time: 'day', weather: '' });
+  eq("① bgWords: 물려받은 이름('constructor')을 표 낱말로 읽지 않는다", words('constructor', 12, 'constructor'), { place: '', time: 'day', weather: '' });
+  eq('① bgWords: 빈 재료(null)에도 안 깨진다', words(null, undefined, null), { place: '', time: 'night', weather: '' });
+  const broken = cfgOf({ bg: { times: [{ word: 'a', when: 'hour >=' }, { word: 'b', when: 'nope' }, { word: 'c', when: 'rand(1,1)' }, { word: 'ok', when: 'hour > 1' }] } });
+  eq('① bgWords: 식이 오류인 띠는 건너뛴다', words('', 12, null, broken).time, 'ok');
+  eq('① bgWords: 날씨 표가 없으면 값을 소문자로', words('', 12, ' Rain ', broken).weather, 'rain');
+
+  // 이름 후보
+  const P = 'bg.{place}.{time}.{weather}';
+  eq('① bgCandidates: 끝 단계부터 뗀다', vn.bgCandidates(P, { place: 'dock', time: 'night', weather: 'rain' }), ['bg.dock.night.rain', 'bg.dock.night', 'bg.dock']);
+  eq('① bgCandidates: 빈 단계에서 자른다 (뒤 단계도 버린다)', vn.bgCandidates(P, { place: 'dock', time: '', weather: 'rain' }), ['bg.dock']);
+  eq('① bgCandidates: 장소가 비면 후보 없음', vn.bgCandidates(P, { place: '', time: 'night', weather: 'rain' }), []);
+  eq('① bgCandidates: 다른 구분자 · 꼬리 글', vn.bgCandidates('{place}_{time}_bg', { place: 'dock', time: 'day', weather: '' }), ['dock_day_bg', 'dock']);
+  eq('① bgCandidates: 자리 없는 이름은 그 이름 하나', vn.bgCandidates('bg.room', { place: '', time: '', weather: '' }), ['bg.room']);
+
+  // 고르기
+  const C = ['bg.dock.night.rain', 'bg.dock.night', 'bg.dock'];
+  eq('① pickBg: 실물에 있는 첫 후보', [vn.pickBg(C, new Set(['bg.dock'])), vn.pickBg(C, new Set(['bg.dock', 'bg.dock.night']))], ['bg.dock', 'bg.dock.night']);
+  eq('① pickBg: 이름을 못 읽으면(null) 첫 후보', [vn.pickBg(C, null), vn.pickBg([], null)], ['bg.dock.night.rain', null]);
+  eq('① pickBg: 하나도 없으면 null', vn.pickBg(C, new Set(['x'])), null);
+}
+
+// ── ② 컷 · 무대 모델 · 번호 고르기 (작업 3) ──
+if (vn && vn.extractCuts) {
+  const AZ = { id: 'azki', sep: '.', format: '<img="{name}">', slots: [
+    { id: 'who', values: ['azki', 'mina', 'rin'] }, { id: 'wear', values: ['nude', 'coat'] },
+    { id: 'emo', values: ['smile', 'sad', 'acting_coy', 'default'], fallback: 'default' }] };
+  const NOZ = { id: 'noz', sep: '-', chars: ['Nozomi'], format: '<char-noz emotion="{emo}">', slots: [{ id: 'emo', values: ['happy', 'sad'] }] };
+  const SP = { id: 'sp', sep: ' ', format: '<img="{name}">', slots: [
+    { id: 'who', values: ['Lim Seol-hee', 'Lim'] }, { id: 'wear', values: ['underwear'], optional: true }, { id: 'emo', values: ['default', 'joy'] }] };
+  const SET = new Set(['azki.nude.smile', 'azki.nude.sad', 'azki.coat.smile', 'azki.nude.default', 'mina.coat.sad', 'rin.coat.smile']);
+  const M = (i) => `<span class="sim-vn-m sim-vn-s-${i}"></span>`;
+  const C = (...i) => `<div class="sim-vn-cut">${i.map(M).join('')}</div>`;   // 줄 앞 표식 — 높이 0인 제 블록
+  const DV = (t) => `<div class="sim-vn-inline">${t}</div>`;
+  const cut = (text, packs = [AZ], o = {}) => vn.extractCuts(text, packs, { anchor: null, assetSet: SET, ...o });
+  const names = (r) => r.cuts.map((c) => (c.kind === 'img' ? c.name : c.kind));
+  const T = (n) => `<img="${n}">`;
+
+  // 이름 → 칸
+  eq('② routeTag: 칸 순서대로', vn.routeTag(AZ, 'azki.nude.acting_coy'), { who: 'azki', wear: 'nude', emo: 'acting_coy' });
+  eq('② routeTag: 구분자가 값 안에도 있는 팩 (긴 값 먼저)', [vn.routeTag(SP, 'Lim Seol-hee underwear joy'), vn.routeTag(SP, 'Lim joy')],
+    [{ who: 'Lim Seol-hee', wear: 'underwear', emo: 'joy' }, { who: 'Lim', emo: 'joy' }]);
+  eq('② routeTag: 이 팩의 인물이 아니면 null', [vn.routeTag(AZ, 'bob.nude.smile'), vn.routeTag(AZ, 'map')], [null, null]);
+  eq('② routeTag: 인물 칸이 없는 팩은 아는 값이 하나는 있어야', [vn.routeTag(NOZ, 'happy'), vn.routeTag(NOZ, 'map')], [{ emo: 'happy' }, null]);
+
+  // 태그 알아보기
+  eq('② 태그: 글 가운데 태그 — 표식은 제자리, 태그는 줄 앞 블록으로 떼어 감싼다', cut(`그녀가 ${T('azki.nude.smile')} 웃었다.`),
+    { text: `${DV(T('azki.nude.smile'))}
+
+그녀가 ${M(0)} 웃었다.`, cuts: [{ kind: 'img', pack: 'azki', who: 'azki', name: 'azki.nude.smile' }] });
+  eq('② 태그: <mimg=>도 받는다', names(cut('가 <mimg="azki.nude.sad"> 나')), ['azki.nude.sad']);
+  eq('② 태그: 사용자 format {{img::…}}', names(cut('가 {{img::azki.nude.sad}} 나', [{ ...AZ, format: '{{img::{name}}}' }])), ['azki.nude.sad']);
+  eq('② 태그: 칸 자리로 쓴 format', cut('가 <char-noz emotion="happy"> 나', [NOZ], { assetSet: new Set(['happy']) }).cuts, [{ kind: 'img', pack: 'noz', who: 'Nozomi', name: 'happy' }]);
+  eq('② 태그: 이름의 연속 공백은 한 칸으로', names(cut('가 <img="Lim Seol-hee   joy"> 나', [SP], { assetSet: null })), ['Lim Seol-hee joy']);
+  eq('② 태그: 어느 팩에도 안 맞으면 컷이 아니고 글이 그대로', cut(`가 ${T('world_map')} 나\n\n${T('bob.x')}\n\n다`), { text: `가 ${T('world_map')} 나\n\n${T('bob.x')}\n\n다`, cuts: [] });
+  eq('② 태그: 0개', cut('그냥 글.\n\n둘째.'), { text: '그냥 글.\n\n둘째.', cuts: [] });
+  eq('② 태그: 팩이 없어도 안 깨진다', cut('글', []), { text: '글', cuts: [] });
+  eq('② 태그: 구조가 맞는 팩이 먼저 (앞 팩의 사다리가 삼키지 않는다)', cut(`가 ${T('azki.kiss')} 나`,
+    [AZ, { id: 'act', sep: '.', format: '<img="{name}">', slots: [{ id: 'who', values: ['azki'] }, { id: 'act', values: ['kiss'] }] }],
+    { assetSet: new Set([...SET, 'azki.kiss']) }).cuts, [{ kind: 'img', pack: 'act', who: 'azki', name: 'azki.kiss' }]);
+
+  // 이름 맞추기 — 사다리
+  eq('② 이름: 틀린 이름은 사다리로 (smilee → 폴백 default)', names(cut(`가 ${T('azki.nude.smilee')} 나`)), ['azki.nude.default']);
+  eq('② 이름: 사다리도 못 건지면 컷이 아니다 — 글 속 그림을 그대로 둔다 (지금보다 덜 보이지 않게)', cut(`가 ${T('rin.nude.sad')} 나`), { text: `가 ${T('rin.nude.sad')} 나`, cuts: [] });
+  eq('② 이름: 이름을 못 읽는 환경이면 쓴 그대로', names(cut(`가 ${T('rin.nude.sad')} 나`, [AZ], { assetSet: null })), ['rin.nude.sad']);
+
+  // 줄 모양 — 태그만 있는 줄은 블록으로 떼고, 표식은 다음 글 앞에
+  eq('② aux: 맨 앞 1장', cut(`${T('azki.nude.smile')}\n\n첫 문단.\n\n둘째.`).text, `${C(0)}${DV(T('azki.nude.smile'))}\n\n첫 문단.\n\n둘째.`);
+  {
+    const r = cut(`하나.\n\n${T('azki.nude.smile')}\n\n둘.\n\n${T('mina.coat.sad')}\n\n셋.\n\n${T('azki.nude.sad')}`);
+    eq('② aux_flow: 문단 사이마다 표식 + 그림 블록', r.text,
+      `하나.\n\n${C(0)}${DV(T('azki.nude.smile'))}\n\n둘.\n\n${C(1)}${DV(T('mina.coat.sad'))}\n\n셋.\n\n${C(2)}${DV(T('azki.nude.sad'))}`);
+    eq('② aux_flow: 컷 셋', names(r), ['azki.nude.smile', 'mina.coat.sad', 'azki.nude.sad']);
+  }
+  eq('② main: 대사 바로 윗줄 태그 — 빈 줄 없이도 블록으로 뗀다', cut(`${T('azki.nude.smile')}\n"안녕."\n그녀가 웃었다.`).text,
+    `${C(0)}${DV(T('azki.nude.smile'))}\n\n"안녕."\n그녀가 웃었다.`);
+  eq('② main: 문단 가운데 줄 태그', cut(`글.\n${T('azki.nude.smile')}\n"안녕."`).text, `글.\n\n${C(0)}${DV(T('azki.nude.smile'))}\n\n"안녕."`);
+  eq('② main: 한 줄에 태그 둘 · 연달아 두 줄', cut(`${T('azki.nude.smile')}${T('mina.coat.sad')}\n${T('azki.nude.sad')}\n글.`).text,
+    `${C(0, 1)}${DV(T('azki.nude.smile'))}${DV(T('mina.coat.sad'))}\n\n${C(2)}${DV(T('azki.nude.sad'))}\n\n글.`);
+  eq('② main: 대사와 같은 줄의 태그 — 앞이면 줄 앞 블록으로, 뒤면 표식만 제자리에', [cut(`${T('azki.nude.smile')} "안녕."`).text, cut(`"안녕." ${T('azki.nude.smile')}`).text],
+    [`${C(0)}${DV(T('azki.nude.smile'))}\n\n"안녕."`, `${DV(T('azki.nude.smile'))}\n\n"안녕." ${M(0)}`]);
+  eq('② 마크다운: 태그 다음 줄은 어떤 꼴이든 한 글자도 안 바뀐다 (봇의 줄 단위 정규식도 그대로 맞는다)',
+    ['# 제목', '> 인용', '- 목록', '---', '```js\nx\n```', '<div>상자</div>', '| a | b |', '*웃는다.* 안녕', '"대사"'].filter((l) => cut(`${T('azki.nude.smile')}\n\n${l}`).text !== `${C(0)}${DV(T('azki.nude.smile'))}\n\n${l}`), []);
+  {
+    const code = `가.\n\n\`\`\`\n${T('azki.nude.smile')}\n\`\`\`\n\n나.`;
+    eq('② 코드 울타리 안의 태그는 컷이 아니다', cut(code), { text: code, cuts: [] });
+  }
+  eq('② 상자 안의 태그: 상자를 쪼개지 않고 제자리에서', cut(`<div class="phone">\n${T('azki.nude.smile')}\n글\n</div>\n\n끝`).text, `<div class="phone">\n${M(0)}${DV(T('azki.nude.smile'))}\n글\n</div>\n\n끝`);
+  eq('② 60컷 뒤의 태그는 글 속 그림으로 남는다', (() => { const r = cut(Array.from({ length: 70 }, (_, i) => T(i % 2 ? 'azki.nude.sad' : 'azki.nude.smile') + '\n\n글' + i).join('\n\n')); return [r.cuts.length <= 60, (r.text.match(/sim-vn-inline/g) || []).length === r.cuts.length]; })(), [true, true]);
+
+  // 배경 컷
+  const mv = (t, anchor) => cut(t, [AZ], { anchor });
+  eq('② 배경 컷: 인용이 든 문단 끝에 표식', mv(`${T('azki.nude.smile')}\n\n하나.\n\n부두에 닿았다. 바람이 분다.\n\n셋.`, '부두에 닿았다'),
+    { text: `${C(0)}${DV(T('azki.nude.smile'))}\n\n하나.\n\n부두에 닿았다. 바람이 분다.\n\n${C(1)}\n\n셋.`, cuts: [{ kind: 'img', pack: 'azki', who: 'azki', name: 'azki.nude.smile' }, { kind: 'move' }] });
+  eq('② 배경 컷: 못 찾으면 없음', names(mv('하나.\n\n둘.', '본문에 없는 인용문')), []);
+  eq('② 배경 컷: 마지막 문단이면 본문 끝', mv(`가 ${T('azki.nude.smile')} 나.\n\n부두다.`, '부두다').text.endsWith(`부두다.\n\n${C(1)}`), true);
+  {
+    const r = mv('하나.\n\n부두에 닿았다.\n\n셋.', '부두에 닿았다');
+    eq('② 배경 컷이 첫 컷이면 시작 층을 앞에 둔다 (새 장소가 처음부터 보이지 않게)', r, { text: `하나.\n\n부두에 닿았다.\n\n${C(1)}\n\n셋.`, cuts: [{ kind: 'start' }, { kind: 'move' }] });
+  }
+  eq('② 배경 컷 뒤의 그림 컷 — 번호는 본문 순서', mv(`부두에 닿았다.\n\n${T('azki.nude.sad')}\n\n끝.`, '부두에 닿았다').text, `부두에 닿았다.\n\n${C(1)}\n\n${C(2)}${DV(T('azki.nude.sad'))}\n\n끝.`);
+  eq('② 배경 컷: 인용이 코드 울타리 안이면 울타리가 닫힌 뒤에', mv('```\n📍 부두 창고 | 22:00\n\n맑음\n```\n본문.', '부두 창고 | 22:00').text, `\`\`\`\n📍 부두 창고 | 22:00\n\n맑음\n\`\`\`\n\n${C(1)}\n\n본문.`);
+  eq('② 배경 컷: 표 · 상자 뒤에는 제 블록으로', [mv('| 부두 창고 | 밤 |\n\n본문.', '부두 창고').text, mv('<div class="a">\n부두 창고\n</div>\n\n본문.', '부두 창고').text], [`| 부두 창고 | 밤 |\n\n${C(1)}\n\n본문.`, `<div class="a">\n부두 창고\n</div>\n\n${C(1)}\n\n본문.`]);
+
+  // 본문이 틀을 깨지 않게 — 안 닫힌 것은 닫고 남는 닫기는 뺀다
+  const B = vn.balanceHtml || ((x) => x);
+  eq('② 안 닫힌 상자 · 표는 닫는다', [B('<div class="p">글'), B('<div><table><tr><td>글')], ['<div class="p">글\n\n</div>', '<div><table><tr><td>글\n\n</table></div>']);
+  eq('② 남는 닫기는 뺀다 · 짝이 맞으면 그대로', [B('글</div> 뒤'), B('<div>가</div><table></table>')], ['글 뒤', '<div>가</div><table></table>']);
+  eq('② 쓰다 만 태그 · 울타리 · 주석 (생성 중)', [B('글 <div class="pho'), B('```\n코드 <div>'), B('글 <!-- 메모')], ['글 &lt;div class="pho', '```\n코드 <div>\n```', '글 <!-- 메모-->']);
+  eq('② 울타리 · 백틱 안의 <div>는 글자다', [B('```\n<div>\n```\n뒤'), B('`<div>` 뒤')], ['```\n<div>\n```\n뒤', '`<div>` 뒤']);
+  eq('② 부등호가 든 보통 글은 그대로', B('3 < 5, <3 그리고 a<b 끝'), '3 < 5, <3 그리고 a<b 끝');
+
+  // 무대 모델
+  const im = (who, name) => ({ kind: 'img', pack: 'azki', who, name });
+  const base = { n: 5, picks: new Map(), startBg: 'S', endBg: 'E', startPlace: '숙소', endPlace: '부두', prevChars: ['old'] };
+  const st = (cuts, o = {}) => vn.stageLayers(cuts, { ...base, ...o });
+  const chars = (cuts, o) => st(cuts, o).map((l) => l.chars.map((c) => `${c.pos}:${c.name}`).join(' '));
+  eq('② 무대: 한 명 → 가운데, 둘 → 왼쪽 · 오른쪽 (먼저 나온 사람이 왼쪽)', chars([im('a', 'a1'), im('b', 'b1'), im('a', 'a2')]), ['c:a1', 'l:a1 r:b1', 'l:a2 r:b1']);
+  eq('② 무대: 셋째는 가장 오래 안 나온 사람 자리', chars([im('a', 'a1'), im('b', 'b1'), im('a', 'a2'), im('c', 'c1')])[3], 'l:a2 r:c1');
+  eq('② 무대: 이름이 null인 컷은 직전 인물 유지', chars([im('a', null), im('a', 'a1'), im('b', null)]), ['', 'c:a1', 'c:a1']);
+  eq('② 무대: 컷 0개 → 층 하나, 앞 메시지의 인물', st([]), [{ bg: 'S', place: '숙소', chars: [{ name: 'old', pos: 'c' }] }]);
+  eq('② 무대: 배경 컷만 있으면 앞 인물이 이어진다', chars([{ kind: 'start' }, { kind: 'move' }], { prevChars: ['p', 'q'] }), ['l:p r:q', 'l:p r:q']);
+  eq('② 무대: 배경 컷 앞은 시작, 뒤는 끝', st([im('a', 'a1'), { kind: 'move' }, im('a', 'a2')]).map((l) => `${l.bg}/${l.place}`), ['S/숙소', 'E/부두', 'E/부두']);
+  eq('② 무대: 배경 컷이 없으면 끝까지 시작 배경', st([im('a', 'a1'), im('a', 'a2')]).map((l) => l.bg), ['S', 'S']);
+  eq('② 무대: 시작 상태가 없으면 전부 끝 배경', st([im('a', 'a1'), { kind: 'move' }], { startBg: null, startPlace: null }).map((l) => `${l.bg}/${l.place}`), ['E/부두', 'E/부두']);
+  eq('② 무대: 시작 장소는 아는데 그림만 없으면 무늬 바탕 (끝 배경을 미리 안 보인다)', st([im('a', 'a1'), { kind: 'move' }], { startBg: null }).map((l) => l.bg), [null, 'E']);
+
+  // 번호 고르기
+  eq('② vnPick: 씨앗으로 고르고, 앞과 같으면 다음 칸', [vn.vnPick('x', ['x.1', 'x.2', 'x.3'], 4, null), vn.vnPick('x', ['x.1', 'x.2', 'x.3'], 4, 'x.2'), vn.vnPick('x', ['x.1', 'x.2', 'x.3'], 5, 'x.3')], ['x.2', 'x.3', 'x.1']);
+  eq('② vnPick: 1장이면 그 장, 무리가 아니면 이름 그대로', [vn.vnPick('x', ['x.1'], 9, 'x.1'), vn.vnPick('x', undefined, 9, null)], ['x.1', 'x']);
+  const seeds = [vn.seedOf(1, 0, 'x'), vn.seedOf(2, 0, 'x'), vn.seedOf(1, 1, 'x'), vn.seedOf(1, 0, 'y')];
+  ck('② seedOf: N · 컷 · 이름이 다르면 다르고, 같으면 같다 (32비트 양수)', new Set(seeds).size === 4 && vn.seedOf(1, 0, 'x') === seeds[0] && seeds.every((s) => Number.isInteger(s) && s >= 0 && s < 2 ** 32), J(seeds));
+  {
+    const picks = new Map([['a1', ['a1.1', 'a1.2', 'a1.3']], ['S', ['S.1', 'S.2', 'S.3']]]);
+    const ls = st([im('a', 'a1'), im('a', 'a1'), im('b', 'b1'), im('a', 'a1')], { picks });
+    const a = ls.map((l) => l.chars[0].name);
+    ck('② 번호: 같은 표정이 이어지면 다른 장', a[0] !== a[1] && a.every((x) => picks.get('a1').includes(x)), J(a));
+    ck('② 번호: 남이 말하는 컷에선 내 그림이 안 바뀐다', a[1] === a[2] && a[2] !== a[3], J(a));
+    ck('② 번호: 배경은 장소가 그대로면 한 장으로 간다', new Set(ls.map((l) => l.bg)).size === 1 && picks.get('S').includes(ls[0].bg), J(ls.map((l) => l.bg)));
+    const same = st([im('a', 'a1'), { kind: 'move' }], { picks, startBg: null, startPlace: null, endBg: 'S' }).map((l) => l.bg);
+    ck('② 번호: 배경 컷이어도 그림 이름이 같으면 장을 안 바꾼다', same[0] === same[1] && picks.get('S').includes(same[0]), J(same));
+    eq('② 번호: 다시 그려도 같다', st([im('a', 'a1'), im('a', 'a1'), im('b', 'b1'), im('a', 'a1')], { picks }), ls);
+  }
+} else ck('② extractCuts가 있다', false, '작업 3 아직');
+
+// ── ③ CSS · 틀 HTML · 조립 (작업 4) ──
+if (vn && vn.renderVnMessage) {
+  const cfg = vn.vnConfig({ vn: { on: true } });
+  const css = vn.vnCss(cfg, 3);
+  // 괄호를 세며 중첩을 본다 — 리수의 css-tools는 하나라도 못 읽으면 <style>을 통째로 버린다
+  const nest = (s) => { let d = 0, max = 0, bad = false, head = '', stack = [];
+    for (const c of s) {
+      if (c === '{') { stack.push(head.trim()); head = ''; d++; max = Math.max(max, d); if (d > 1 && !/^@(supports|keyframes)/.test(stack[0])) bad = true; }
+      else if (c === '}') { stack.pop(); d--; head = ''; if (d < 0) bad = true; } else if (c === ';') head = ''; else head += c;
+    }
+    return { d, max, bad }; };
+  eq('③ CSS: 괄호 짝이 맞고 @supports · @keyframes 말고는 중첩이 없다', nest(css), { d: 0, max: 2, bad: false });
+  ck('③ CSS: 한 줄 · {자리} 없음 · 따옴표 안 괄호 없음', !css.includes('\n') && !/\{[a-z0-9_]*\}/i.test(css) && !/"[^"]*[{}][^"]*"/.test(css.replace(/""/g, '')) && !css.includes('</'), '');
+  const scope = (s) => /\.sim-vn-frame\{timeline-scope:([^}]*)\}/.exec(s)[1];
+  const other = vn.vnCss(vn.vnConfig({ vn: { on: true, stagePct: 40, layout: 'center' } }), 9);
+  ck('③ CSS: timeline-scope 글자는 늘 같다 (대사창 + 표식 60개)', scope(css) === scope(other) && scope(css) === ['--simvng', ...Array.from({ length: 60 }, (_, i) => `--simvn${i}`)].join(','), scope(css).slice(0, 60));
+  const layerRules = (s) => s.match(/\.sim-vn-l-\d+\{animation:[^}]*\}/g) || [];
+  eq('③ CSS: 층 규칙은 컷 수 − 1개, 60에서 멈춘다', [layerRules(css).length, layerRules(vn.vnCss(cfg, 1)).length, layerRules(vn.vnCss(cfg, 99)).length], [2, 0, 59]);
+  eq('③ CSS: 층 규칙 글자', layerRules(css)[1],
+    '.sim-vn-l-2{animation:simvn-in linear both,simvn-hold linear both;animation-timeline:--simvn2,--simvng;animation-range:cover 55% cover 70%,0px 40px}');
+  ck('③ CSS: 컷 수가 달라도 나머지 글자는 같다 (메시지끼리 서로 안 덮는다)', (() => {
+    const strip = (s) => s.replace(/\.sim-vn-l-\d+\{animation:[^}]*\}/g, '').replace(/\.sim-vn-s-\d+\{view[^}]*\}/g, '');
+    return strip(vn.vnCss(cfg, 1)) === strip(vn.vnCss(cfg, 9)); })(), '');
+  ck('③ CSS: 키프레임 둘', (css.match(/@keyframes simvn-(in|hold)\{/g) || []).length === 2, '');
+  const no = /@supports not \(animation-timeline: --x\) \{((?:[^{}]*\{[^{}]*\})*)\}/.exec(css)?.[1] || '';
+  ck('③ CSS: 못 쓰는 브라우저 — 무대를 감추고 글을 편다', /\.sim-vn-stage\{display:none\}/.test(no) && /\.sim-vn-screen\{[^}]*height:auto/.test(no) && /\.sim-vn-box\{[^}]*overflow:visible/.test(no), no);
+  ck('③ CSS: 상태창 칸은 세로로 스크롤, 가로로 안 자른다 (금지 #16)', /\.sim-vn-frame\.sim-vn-full \.sim-status\{[^}]*overflow-y:auto[^}]*max-width:100%|\.sim-vn-frame\.sim-vn-full \.sim-status\{[^}]*max-width:100%[^}]*overflow-y:auto/.test(css), '');
+  ck('③ CSS: 설정 값이 들어간다', /flex:0 0 40%/.test(other) && /width:28%/.test(css) && /--simvn-top:34%;--simvn-bot:15%/.test(css), '');
+
+  // 조립
+  const PACK = { id: 'azki', sep: '.', format: '<img="{name}">', slots: [{ id: 'who', values: ['azki', 'mina'] }, { id: 'emo', values: ['smile', 'sad'] }] };
+  const STATUS = '<div class="sim-status" id="simst-7"><b>체력</b> 80</div><style>.a{color:red}</style><style>.b{color:red}</style>';
+  const ctx = (o = {}) => ({
+    cfg, packs: [PACK], n: 7, assetSet: new Set(['azki.smile', 'azki.sad', 'mina.sad', 'bg.quarters', 'bg.dock.day']), picks: new Map(),
+    startWords: { place: 'quarters', time: 'day', weather: '' }, endWords: { place: 'dock', time: 'day', weather: '' }, startPlace: '숙소', endPlace: '부두',
+    moveAnchor: null, prevChars: ['mina.sad'], statusHtml: STATUS, statusTop: false, buttons: [{ label: '지도', icon: '🗺️' }, { label: '상점 <b>', icon: '' }], fsOk: true, fs: null, ...o,
+  });
+  const BODY = '<img="azki.smile">\n\n"안녕."\n\n부두에 닿았다.\n\n<img="azki.sad">\n\n끝.';
+  const r = vn.renderVnMessage(BODY, ctx({ moveAnchor: '부두에 닿았다' }));
+  const [open, ...tail] = r.html.split('\n\n');
+  ck('③ HTML: 여는 부분은 한 블록 — <div>로 시작하고 빈 줄이 없다', open.startsWith('<div class="sim-vn-frame') && open.endsWith('<span class="sim-vn-top"></span>') && open.includes('<div class="sim-vn-box">'), open.slice(-80));
+  eq('③ HTML: 본문 · 닫는 부분 · 상태창 · 단추 칸이 빈 줄로 떨어진 제 블록', [tail[0], tail.slice(-3)[0], tail.slice(-3)[1]], ['<div class="sim-vn-cut"><span class="sim-vn-m sim-vn-s-0"></span></div><div class="sim-vn-inline"><img="azki.smile"></div>', '</div></div>', STATUS]);
+  ck('③ HTML: 단추 칸이 틀을 닫는다 (이름은 글자로)', /^<div class="sim-vn-btns">.*sim-hitvn-btn-0.*🗺️ 지도.*sim-hitvn-btn-1.*상점 &lt;b&gt;.*<\/div><\/div>$/.test(tail[tail.length - 1]), tail[tail.length - 1]);
+  ck('③ HTML: <div>의 짝이 맞다', (r.html.match(/<div/g) || []).length === (r.html.match(/<\/div>/g) || []).length, '');
+  const L = [...open.matchAll(/<div class="sim-vn-layer sim-vn-l-(\d+)" style="([^"]*)">(.*?)<\/div>/g)];
+  eq('③ 층: 배경 · 인물 · 장소 이름', L.map((m) => [m[1], m[2], m[3]]), [
+    ['0', 'background-image:url({{raw::bg.quarters}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.smile}}" alt=""><span class="sim-vn-place">숙소</span>'],
+    ['1', 'background-image:url({{raw::bg.dock.day}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.smile}}" alt=""><span class="sim-vn-place">부두</span>'],
+    ['2', 'background-image:url({{raw::bg.dock.day}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.sad}}" alt=""><span class="sim-vn-place">부두</span>']]);
+  eq('③ lastChars: 마지막 층의 인물 이름', [r.lastChars, vn.renderVnMessage('글', ctx()).lastChars, vn.renderVnMessage('글', ctx({ prevChars: [] })).lastChars], [['azki.sad'], ['mina.sad'], []]);
+  const cls = (o, body = BODY) => /^<div class="([^"]*)"/.exec(vn.renderVnMessage(body, ctx(o)).html)[1].split(' ');
+  eq('③ 틀 클래스: 기본', cls({}), ['sim-vn-frame', 'sim-vn-n-7', 'sim-vn-multi', 'sim-vn-fsok']);
+  eq('③ 틀 클래스: 컷 하나 · 권한 없음 · 상태창 없음 · 단추 없음 · 상태창 위', cls({ fsOk: false, statusHtml: '', buttons: [], statusTop: true }, '글'), ['sim-vn-frame', 'sim-vn-n-7', 'sim-vn-nost', 'sim-vn-nobt', 'sim-vn-stop']);
+  ck('③ [⛶]는 sim-vn-fsok일 때만 보인다', /\.sim-vn-fs\{[^}]*display:none/.test(css) && /\.sim-vn-fsok \.sim-vn-fs\{display:/.test(css) && open.includes('sim-hitvn-fs'), '');
+  const f = vn.renderVnMessage(BODY, ctx({ fs: { pin: { left: 10, top: 20.5, width: 800, height: 600 }, hidden: true, center: true } })).html;
+  ck('③ 전체화면: 고정 스타일과 클래스', f.startsWith('<div class="sim-vn-frame sim-vn-n-7 sim-vn-multi sim-vn-fsok sim-vn-full sim-vn-hidebox sim-vn-center" style="position:fixed;left:10px;top:20.5px;width:800px;height:600px;z-index:40;margin:0;border-radius:0">'), f.slice(0, 260));
+  ck('③ 고정이 없으면 틀에 style이 없다', /^<div class="[^"]*">/.test(r.html), '');
+  const bare = vn.renderVnMessage(BODY, ctx({ assetSet: new Set(['azki.smile']), startPlace: '"><script>', startWords: { place: '', time: '', weather: '' } })).html;
+  ck('③ 배경 그림이 없으면 무늬 바탕 · 장소 이름은 글자로', /sim-vn-l-0" style="background-image:linear-gradient\(/.test(bare) && !bare.includes('<script') && bare.includes('&lt;script&gt;'), '');
+  ck('③ 그림 이름에서 위험한 글자를 뺀다', !/raw::[^}]*["<>()]/.test(vn.renderVnMessage('글', ctx({ prevChars: ['a"><b>(x)'] })).html), '');
+  ck('③ 시작 상태가 없으면(null) 끝 상태 하나로', /sim-vn-l-0" style="background-image:url\(\{\{raw::bg\.dock\.day\}\}\)/.test(vn.renderVnMessage(BODY, ctx({ startWords: null, startPlace: null })).html), '');
+  ck('③ 컷이 60을 넘으면 층은 60까지 (안 바뀌는 층이 위를 덮지 않게)', (vn.renderVnMessage(Array.from({ length: 65 }, (_, i) => `글${i} <img="azki.${i % 2 ? 'sad' : 'smile'}"> 끝`).join('\n\n'), ctx()).html.match(/class="sim-vn-layer/g) || []).length <= 60, '');
+  ck('③ 안 닫힌 <div>가 있어도 틀의 짝이 맞다', (() => { const h = vn.renderVnMessage('<div class="phone">쓰다 만', ctx()).html; return (h.match(/<div/g) || []).length === (h.match(/<\/div>/g) || []).length; })(), '');
+  ck('③ 윈도우 줄바꿈도 문단으로 읽는다', vn.renderVnMessage('부두에 닿았다.\r\n\r\n끝.', ctx({ moveAnchor: '부두에 닿았다' })).html.includes('sim-vn-s-1"></span></div>\n\n끝.'), '');
+} else ck('③ renderVnMessage가 있다', false, '작업 4 아직');
+
+// ── ④ 검증 배선 · 기능 지도 · 이름표 (작업 5) ──
+const VAL = SC.require('validate');
+const TPL = SC.require('templates').TEMPLATES;
+const readJson = (p) => JSON.parse(fs.readFileSync(__P(p), 'utf8'));
+/** 지도 + 시간 + 에셋 팩이 있는 VN 봇 (④~⑧이 같이 쓴다) */
+const VNBOT = {
+  simcore: '0.1', meta: { name: 'vn-test' },
+  time: { start: '2026-05-20 15:00', advance: 'explicit', expose: ['hour', 'minute'] },
+  vars: [
+    { id: 'loc', label: '위치', type: 'enum', init: '숙소', enum: ['숙소', '부두'] },
+    { id: 'weather', label: '날씨', type: 'enum', init: '맑음', enum: ['맑음', '비'] },
+    { id: 'hp', label: '체력', type: 'int', init: 80, min: 0, max: 100 },
+  ],
+  updater: { mode: 'aux', allow: [{ id: 'loc' }, { id: 'weather' }, { id: 'hp', maxDelta: 10 }] },
+  map: { locVar: 'loc', places: [{ name: '숙소', x: 20, y: 20 }, { name: '부두', x: 70, y: 70 }] },
+  assets: { by: 'main', packs: [{ id: 'azki', sep: '.', format: '<img="{name}">', slots: [{ id: 'who', values: ['azki', 'mina'] }, { id: 'emo', values: ['smile', 'sad'] }] }] },
+  statusUI: { mode: 'template', template: '<div>체력 {hp}</div>' },
+  vn: { on: true, bg: { places: { 숙소: 'quarters', 부두: 'dock' }, times: [{ word: 'day', when: 'hour >= 7 and hour < 18' }, { word: 'night', when: '1' }], weatherVar: 'weather', weather: { 맑음: 'clear', 비: 'rain' } } },
+};
+const cloneJ = (o) => JSON.parse(JSON.stringify(o));
+{
+  const vnIssues = (s) => { const r = VAL.validateSchema(s); return [...r.errors.map((e) => 'E ' + e.path), ...r.warnings.map((w) => 'W ' + w.path)].filter((x) => x.includes('$.vn')); };
+  const all = VAL.validateSchema(VNBOT);
+  eq('④ VN 봇: 오류 0 · VN 경고 0', [all.errors, vnIssues(VNBOT)], [[], []]);
+  const mut = (fn) => { const s = cloneJ(VNBOT); fn(s); return vnIssues(s); };
+  eq('④ 오류 경로: 숫자 범위', mut((s) => { s.vn.stagePct = 5; }), ['E $.vn.stagePct']);
+  eq('④ 오류 경로: 시간대 식 · 없는 날씨 변수', mut((s) => { s.vn.bg.times[0].when = 'nope > 1'; s.vn.bg.weatherVar = 'x'; }), ['E $.vn.bg.times[0].when', 'E $.vn.bg.weatherVar']);
+  eq('④ 경고: 지도에 없는 장소', mut((s) => { s.vn.bg.places.달 = 'moon'; }), ['W $.vn.bg.places.달']);
+  eq('④ 지도의 구역 · 다른 장의 장소도 안다', mut((s) => { s.map.zones = [{ label: '항구 구역', x: 1, y: 1, w: 9, h: 9 }]; s.map.sheets = [{ id: 'b1', label: '지하', places: [{ name: '창고', x: 5, y: 5 }] }]; s.vn.bg.places['항구 구역'] = 'port'; s.vn.bg.places.창고 = 'cellar'; }), []);
+  eq('④ 경고: hour를 노출하지 않음', mut((s) => { s.time.expose = ['minute']; s.vn.bg.times = [{ word: 'day', when: '1' }]; }), ['W $.vn.bg.pattern']);
+  eq('④ 경고: 에셋 팩 없음', mut((s) => { delete s.assets; }), ['W $.vn']);
+  eq('④ activeSections: 켰을 때만', [VAL.activeSections({ vn: { on: true } }), VAL.activeSections({ vn: { on: false } }), VAL.activeSections({})], [['VN 무대'], [], []]);
+  eq('④ 변수 없이 VN만 있는 봇도 통과', VAL.validateSchema({ simcore: '0.1', meta: { name: 'x' }, vars: [], vn: { on: true, bg: { pattern: 'bg.room' } } }).errors, []);
+  const noisy = Object.entries(TPL).filter(([, t]) => vnIssues(t.schema).length).map(([k]) => k);
+  ck('④ 내장 템플릿 16종: VN 관련 오류 · 경고 없음', Object.keys(TPL).length === 16 && !noisy.length, noisy.join(', '));
+  for (const f of ['../베리디아/베리디아-번들.json', '../얼헌 개조용/배포용/simcore-bundle-얼터헌터.json']) {
+    const e = readJson(f).lorebook.map((l) => { try { const o = JSON.parse(l.content); return o && o.simcore ? o : null; } catch (x) { return null; } }).find(Boolean);
+    ck(`④ 리포 봇: VN 관련 오류 · 경고 없음 (${f.split('/').pop()})`, !!e && !vnIssues(e).length, e ? J(vnIssues(e)) : '스키마를 못 찾음');
+  }
+  eq('④ 패치 힌트', SC.require('patch').UNSUPPORTED_HINT.vn, '[에셋 관리자]');
+  ck('④ 번들 이름표', src.includes("['vn', 'VN 무대']"), '');
+  ck('④ 조각 내보내기: VN 배경 그림 안내', src.includes('🖼 VN 무대 배경 그림') && /built\.data\.schema\.vn/.test(src), '');
+  const blankSrc = src.slice(src.indexOf('function schemaIsBlank(s) {')); const body = blankSrc.slice(0, blankSrc.indexOf('\n}\n') + 2);
+  const blank = (0, eval)(`(${body})`);
+  eq('④ schemaIsBlank: VN만 있어도 빈 봇이 아니다', [blank({ vn: { on: true } }), blank({}), blank({ vn: { on: false } })], [false, true, true]);
+  const area = src.slice(src.indexOf('const areaLabel = (path)'));
+  ck("④ 편집기 areaLabel: $.vn → '에셋 팩' 탭", /startsWith\('\$\.vn'\)\) return '에셋 팩'/.test(area.slice(0, area.indexOf("return '작업본';"))), '');
+}
+
+// ── ⑤ 엔진 — move_at (작업 6) ──
+{
+  const E = SC.require('engine');
+  const LINE = 'also include "move_at"';
+  const pr = (s) => E.buildAuxPrompt(s, E.initState(s), '서사.', '유저 글', null);
+  const mut = (fn) => { const s = cloneJ(VNBOT); fn(s); return s; };
+  ck('⑤ 보조 지시: VN + 장소 변수 + {place}면 한 줄', pr(VNBOT).split(LINE).length === 2 && pr(VNBOT).includes('(you change "loc")') && pr(VNBOT).includes('copied EXACTLY from the paragraph where the new place begins'), pr(VNBOT).slice(-500));
+  ck('⑤ 보조 지시: 지도 없이 placeVar로도', pr(mut((s) => { delete s.map; s.vn.bg.placeVar = 'loc'; })).includes(LINE), '');
+  for (const [n, fn] of [['VN 끔', (s) => { s.vn.on = false; }], ['VN 없음', (s) => { delete s.vn; }], ['장소 변수 없음', (s) => { delete s.map; }], ['{place}가 없는 이름 꼴', (s) => { s.vn.bg.pattern = 'bg.{time}'; }]]) {
+    ck(`⑤ 보조 지시: ${n} → 없음`, !pr(mut(fn)).includes('move_at'), '');
+  }
+  ck('⑤ 보조 지시: 보조가 못 바꾸는 장소면 없음', !pr(mut((s) => { s.updater.allow = s.updater.allow.filter((a) => a.id !== 'loc'); })).includes('move_at'), '');
+  ck('⑤ 보조 지시: 루아 브리지 굽기에는 없다', !E.buildAuxPrompt(VNBOT, E.initState(VNBOT), '서사', '', null, { allowAll: true }).includes('move_at'), '');
+  eq('⑤ 끈 봇의 프롬프트 = 절이 없는 봇의 프롬프트', pr(mut((s) => { s.vn.on = false; })), pr(mut((s) => { delete s.vn; })));
+  ck('⑤ 내장 템플릿 16종: 보조 지시에 없다', Object.values(TPL).every((t) => !E.buildAuxPrompt(t.schema, E.initState(t.schema), '서사.', '', null).includes('move_at')), '');
+
+  const pa = (v) => E.parseAuxResponse(JSON.stringify({ changes: {}, move_at: v })).moveAt;
+  eq('⑤ 읽기: 앞뒤 공백을 뗀다', pa('  사무실 문을 열자  '), '사무실 문을 열자');
+  eq('⑤ 읽기: 숫자 · 빈 글 · null → null', [pa(3), pa('  '), pa(null)], [null, null, null]);
+  eq('⑤ 읽기: 80자에서 자른다', pa('가'.repeat(81)).length, 80);
+  eq('⑤ 읽기: move_at만 온 응답도 알아듣는다', E.parseAuxResponse('{"move_at":"부두에 닿았다"}')?.moveAt, '부두에 닿았다');
+  eq('⑤ 읽기: changes 안의 것은 건드리지 않는다 (그 이름의 변수가 있는 봇)', E.parseAuxResponse('{"changes":{"move_at":3,"hp":1}}').changes, { move_at: 3, hp: 1 });
+
+  const out = (s, changes, moveAt) => E.outputPhase(s, E.initState(s), changes, {}, { rng: () => 0.5, moveAt }).state;
+  eq('⑤ 정산: 장소가 바뀌고 인용이 있으면 적는다', out(VNBOT, { loc: '부두' }, '부두에 닿았다').meta.vnMove, { anchor: '부두에 닿았다' });
+  eq('⑤ 정산: changes 안에 넣어 온 인용도 받는다 (VN 봇만)', out(VNBOT, { loc: '부두', move_at: ' 부두에 닿았다 ' }, null).meta.vnMove, { anchor: '부두에 닿았다' });
+  eq('⑤ 정산: 장소가 그대로거나 인용이 없으면 null', [out(VNBOT, { hp: -1 }, '부두에 닿았다').meta.vnMove, out(VNBOT, { loc: '부두' }, null).meta.vnMove, out(VNBOT, { loc: '숙소' }, 'x').meta.vnMove], [null, null, null]);
+  ck('⑤ 정산: 끈 봇에는 자리도 안 생긴다', !('vnMove' in out(mut((s) => { s.vn.on = false; }), { loc: '부두' }, '부두에 닿았다').meta), '');
+  {
+    const next = E.outputPhase(VNBOT, out(VNBOT, { loc: '부두' }, '부두에 닿았다'), {}, {}, { rng: () => 0.5 }).state;
+    eq('⑤ 정산: 다음 턴에 지난 인용이 남지 않는다', next.meta.vnMove, null);
+  }
+  ck('⑤ session이 넘긴다', /moveAt: parsed\.moveAt \?\? null/.test(src), '');
+}
+
+// ── ⑤-2 지연 보조 응답의 move_at (작업 7) ──
+{
+  const E = SC.require('engine');
+  const st = E.outputPhase(VNBOT, E.initState(VNBOT), {}, {}, { rng: () => 0.5 }).state;
+  const late = (ch, moveAt) => E.applyChangesToState(VNBOT, st, ch, {}, null, null, null, null, { moveAt }).state.meta.vnMove;
+  eq('⑤ 지연 응답: 장소가 바뀌면 인용을 적고, 아니면 그대로', [late({ loc: '부두' }, '부두에 닿았다'), late({ hp: -1 }, '부두에 닿았다')], [{ anchor: '부두에 닿았다' }, null]);
+  ck('⑤ 어댑터 지연 경로가 넘긴다', /dayPassed: parsed\.dayPassed, moveAt: parsed\.moveAt \}/.test(src), '');
+}
+
+// ── ⑥ 어댑터 — VN 표시 (작업 7) · ⑦ 전체화면 (작업 8) ──
+const cutSrc = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b); return i >= 0 && j > i ? src.slice(i, j) : ''; };
+const SHOW_SRC = cutSrc('// ── VN 표시 ──', '// ── VN 표시 끝 ──');
+const FULL_SRC = cutSrc('// ── VN 전체화면 ──', '// ── VN 전체화면 끝 ──');
+const ASYNC = [];
+const later = (name, fn) => ASYNC.push(Promise.resolve().then(fn).catch((e) => ck(name + ' — 오류', false, e.stack || String(e))));
+ck('⑥ VN 표시 구간이 번들에 있다', !!SHOW_SRC, ''); ck('⑦ VN 전체화면 구간이 번들에 있다', !!FULL_SRC, '');
+
+/** 두 구간을 가짜 바깥과 함께 세운다 — 구간이 부르는 바깥 이름은 여기 적은 것뿐이어야 한다(금지 #8) */
+function rig(o = {}) {
+  const E = SC.require('engine');
+  const w = {
+    schema: cloneJ(VNBOT), histStates: new Map(), lastOutIndex: 5, hitState: 'on', hitDoc: null, currentChaId: 'c1', loads: [], opened: [], store: {}, kv: {}, assetReads: 0,
+    names: ['azki.smile', 'azki.sad', 'mina.sad', 'bg.quarters.day.clear', 'bg.dock.day.clear'], specs: [{ key: 'map', kind: 'map', tab: null, label: '지도', icon: '🗺️' }, { key: 'shop_a', kind: 'shop', tab: 'a', label: '상점', icon: '🛒' }], ...o,
+  };
+  w.state = (vars = {}, meta = {}) => { const s = E.initState(w.schema); Object.assign(s.vars, vars); Object.assign(s.meta, meta); return s; };
+  w.session = { current: w.state(), store: { load: async (ph, i) => { w.loads.push(ph + ':' + i); const v = w.store[ph + ':' + i]; return v ? cloneJ(v) : null; } } };
+  w.env = {
+    engine: E, mapMod: SC.require('map'), vnMod: vn, assetsMod: SC.require('assets'), modulePackState: { moduleAssetNames: [] },
+    schemaForState: () => w.oldSchema || w.schema, histFetch: async () => {}, utilButtonSpecs: () => w.specs,
+    getAssetSources: async () => { w.assetReads++; return { sources: w.names.length ? [{ label: '캐릭터', names: w.names }] : [] }; },
+    collectAssetNames: null, MARKER_RE: /⟦simcore:(\d+)⟧/g, stripMarkers: (t) => t.replace(/⟦simcore:\d+⟧/g, '').trimEnd(),
+    openGamePanel: async (k, t) => { w.opened.push([k, t]); }, console: { log: (...a) => { w.log = (w.log || '') + a.join(' ') + '\n'; } },
+    Risuai: { pluginStorage: { getItem: async (k) => w.kv[k] ?? null, setItem: async (k, v) => { w.kv[k] = v; } } },
+    safeCall: async (ob, m, p) => (typeof ob[m] === 'function' ? ob[m]() : ob[p]),
+  };
+  const live = ['schema', 'session', 'histStates', 'lastOutIndex', 'hitState', 'hitDoc', 'currentChaId'];   // 어댑터에서 let인 것 — 늘 지금 값을 읽는다
+  const scope = new Proxy({}, { has: (t, k) => k !== 'vnFs' && k !== 'vnCache' && (live.includes(k) || k in w.env), get: (t, k) => (live.includes(k) ? w[k] : w.env[k]) });
+  w.api = new Function('scope', `with (scope) { let vnFs = null; let vnCache = null; ${SHOW_SRC}\n${FULL_SRC}
+    return { vnRender, vnFsOn, vnFsOff, vnSync, vnOnHit, vnRevealFs, vnStateText, vnHitRoot, vnForgetStart, ageAssets: () => { vnMem().assetsAt = 0; }, fs: () => vnFs, setFs: (v) => { vnFs = v; } }; }`)(scope);
+  w.draw = (text, n) => w.api.vnRender(`${text}\n\n⟦simcore:${n}⟧`, (i) => `<div class="sim-status" id="simst-${i}">상태${i}</div>`);
+  return w;
+}
+const bgsOf = (html) => [...html.matchAll(/sim-vn-l-\d+" style="background-image:([^"]*)"/g)].map((m) => /raw::([^}]*)/.exec(m[1])?.[1] ?? '무늬');
+const T2 = (n) => `<img="azki.${n}">`;
+
+if (SHOW_SRC && FULL_SRC) {
+  later('⑥ 마지막 메시지', async () => {
+    const w = rig(); w.store['send:4'] = w.state();
+    const h = await w.draw(T2('smile') + '\n\n안녕.', 5);
+    ck('⑥ 마지막 메시지: 틀 · 상태창이 틀 안 · 마커는 없다', h && h.startsWith('<div class="sim-vn-frame sim-vn-n-5') && h.includes('상태5') && h.endsWith('</div></div>') && !h.includes('⟦'), String(h).slice(0, 200) + (w.log || ''));
+    eq('⑥ 배경: 지도 장소 · 시각 · 날씨로 지은 이름', bgsOf(h), ['bg.quarters.day.clear']);
+    ck('⑥ 이름표 = 지도의 지금 자리', h.includes('<span class="sim-vn-place">숙소</span>'), '');
+    ck('⑥ 단추 칸 = 게임 패널 단추 목록', h.includes('🗺️ 지도') && h.includes('🛒 상점'), '');
+    ck('⑥ 클릭 조작이 켜졌을 때만 [⛶]', h.includes('sim-vn-fsok"') || / sim-vn-fsok[ "]/.test(h.slice(0, 200)), h.slice(0, 120));
+    w.hitState = 'denied';
+    ck('⑥ 권한이 없으면 [⛶]가 안 보인다', !/ sim-vn-fsok[ "]/.test((await w.draw('글', 5)).slice(0, 200)), '');
+  });
+  later('⑥ 장소 이동', async () => {
+    const w = rig(); w.store['send:4'] = w.state(); w.session.current = w.state({ loc: '부두' }, { vnMove: { anchor: '부두에 닿았다' } });
+    const text = T2('smile') + '\n\n가자.\n\n부두에 닿았다.\n\n' + T2('sad') + '\n\n바람.';
+    eq('⑥ 장소가 바뀐 자리부터 새 배경', bgsOf(await w.draw(text, 5)), ['bg.quarters.day.clear', 'bg.dock.day.clear', 'bg.dock.day.clear']);
+    w.session.current.meta.vnMove = null;
+    eq('⑥ 인용이 없으면 그 메시지는 시작 장소 그대로', bgsOf(await w.draw(text, 5)), ['bg.quarters.day.clear', 'bg.quarters.day.clear']);
+    w.session.current.meta.vnMove = { anchor: '부두에 닿았다' }; w.store['send:6'] = w.state();
+    eq('⑥ 아직 정산 전인 새 번호엔 지난 턴의 인용을 안 쓴다', bgsOf(await w.draw(text, 7)), ['bg.quarters.day.clear', 'bg.quarters.day.clear']);
+  });
+  later('⑥ 시작 상태', async () => {
+    const w = rig(); w.store['pre:4'] = w.state(); w.session.current = w.state({ loc: '부두' });
+    eq('⑥ send가 없으면 pre로', bgsOf(await w.draw('글', 5)), ['bg.quarters.day.clear']);
+    const w1 = rig(); w1.store['out:3'] = w1.state(); w1.session.current = w1.state({ loc: '부두' });
+    eq('⑥ pre도 없으면 앞 메시지의 끝 상태로 (메시지를 지워 시간선이 다시 선 채팅)', bgsOf(await w1.draw('글', 5)), ['bg.quarters.day.clear']);
+    const w2 = rig(); w2.session.current = w2.state({ loc: '부두' });
+    eq('⑥ 둘 다 없으면 끝 배경 하나', bgsOf(await w2.draw('글', 5)), ['bg.dock.day.clear']);
+    await w2.draw('글', 5); await w2.draw('글자가 더 늘었다', 5);
+    eq('⑥ 다시 그려도 저장소 · 에셋 목록을 다시 안 읽는다', [w2.loads.length, w2.assetReads], [3, 1]);
+    w.store['send:4'] = w.state({ weather: '비' }); w.names.push('bg.quarters.day.rain'); w.api.vnForgetStart(4); w.api.ageAssets();
+    await w.draw('글', 5); await new Promise((r) => setTimeout(r, 0));
+    eq('⑥ 리롤로 시작 상태가 새로 저장되면 다시 읽고, 오래된 에셋 목록은 뒤에서 새로 읽는다', bgsOf(await w.draw('글', 5)), ['bg.quarters.day.rain']);
+    const w3 = rig(); w3.env.getAssetSources = async () => { w3.histStates = new Map(); return { sources: [] }; };
+    eq('⑥ 기다리는 사이 채팅이 바뀌면 안 그린다', await w3.draw('글', 5), null);
+  });
+  later('⑥ 지난 메시지', async () => {
+    const w = rig(); w.histStates.set(3, w.state({ loc: '부두', weather: '비' })); w.names.push('bg.dock.day.rain', 'bg.pier');
+    eq('⑥ 지난 메시지는 그때 상태로', bgsOf(await w.draw('글', 3)), ['bg.dock.day.rain']);
+    w.oldSchema = cloneJ(VNBOT); w.oldSchema.vn.bg.places.부두 = 'pier';
+    eq('⑥ 지난 메시지는 그때 판으로', bgsOf(await w.draw('글', 3)), ['bg.pier']);
+  });
+  later('⑥ 인물 잇기', async () => {
+    const w = rig(); w.histStates.set(3, w.state());
+    await w.draw(T2('sad') + '\n\n글', 3);
+    ck('⑥ 컷이 없는 글은 앞 메시지의 마지막 인물을 잇는다', (await w.draw('생성 중인 글', 5)).includes('raw::azki.sad'), '');
+    ck('⑥ 뒤 메시지의 인물은 안 끌어온다', !(await w.draw('글', 3)).includes('raw::azki'), '');
+    w.histStates = new Map();
+    ck('⑥ 채팅이 바뀌면(캐시가 새로 서면) 인물도 잊는다', !(await w.draw('글', 5)).includes('raw::azki'), '');
+  });
+  later('⑥ 번호 그림', async () => {
+    const w = rig({ names: ['azki.smile.1', 'azki.smile.2', 'azki.sad'] });
+    ck('⑥ 번호 무리는 번호 붙은 이름으로', /raw::azki\.smile\.[12]\}/.test(await w.draw(T2('smile') + '\n\n글', 5)), '');
+  });
+  later('⑥ VN이 아닌 것', async () => {
+    const w = rig(); const off = rig({ schema: { ...cloneJ(VNBOT), vn: undefined } });
+    eq('⑥ VN 없는 봇 · 마커 없는 글 → null', [await off.draw('글', 5), await w.api.vnRender('마커 없는 글', () => '')], [null, null]);
+    eq('⑥ VN 없는 봇은 저장소 · 에셋을 안 읽는다', [off.loads.length, off.assetReads], [0, 0]);
+    const boom = rig(); boom.env.getAssetSources = async () => { throw new Error('막힘'); };
+    ck('⑥ 에셋을 못 읽어도 그린다 (이름을 믿는다)', (await boom.draw(T2('smile') + '\n\n글', 5) || '').includes('raw::azki.smile'), boom.log || '');
+    const nomap = cloneJ(VNBOT); delete nomap.map; nomap.vn.bg.placeVar = 'loc';
+    eq('⑥ 지도 없는 봇: 장소 변수로', bgsOf(await rig({ schema: nomap }).draw('글', 5)), ['bg.quarters.day.clear']);
+  });
+  {
+    const hook = src.slice(src.indexOf("addRisuScriptHandler('display'"));
+    const at = (t) => hook.indexOf(t);
+    ck('⑥ 훅: renderFor 뒤 · position 분기 앞에서 부른다', at('const renderFor') > 0 && at('await vnRender(content, renderFor)') > at('const renderFor') && at("position === 'top'") > at('await vnRender(content, renderFor)'), '');
+    ck('⑥ syncUtilButtons가 utilButtonSpecs를 부른다', /const specs = utilButtonSpecs\(\);/.test(src), '');
+    ck('⑥ 새 전송이 저장되면 시작 상태 캐시를 버린다', /vnForgetStart\(index\)/.test(src), '');
+  }
+
+  // ── ⑦ ──
+  const D = SC.require('render').decodeHitClass;
+  eq('⑦ 적중 클래스', ['x-risu-sim-vn-pb x-risu-sim-hit x-risu-sim-hitvn-btn-3', 'sim-hitvn-fs', 'x-risu-sim-hitvn-hide', 'sim-hit sim-hitvn-swap'].map(D),
+    [{ kind: 'vn', op: 'btn', idx: 3 }, { kind: 'vn', op: 'fs' }, { kind: 'vn', op: 'hide' }, { kind: 'vn', op: 'swap' }]);
+
+  /** 가짜 채팅 화면: 채팅 상자 370~2470 × 0~1300, 입력창 칸 1220~, 틀은 고정되면 스타일대로(+갇힘) 놓인다 */
+  function screen(w, ns, opt = {}) {
+    const d = { frames: [], panels: opt.panels || [], trap: opt.trap || { x: 0, y: 0 }, writes: 0 };
+    const R4 = (l, t, wd, h) => ({ left: l, top: t, width: wd, height: h, right: l + wd, bottom: t + h });
+    const arr = (xs) => ({ length: async () => xs.length, at: async (i) => xs[i] });
+    const el = (cls, rect, kids = []) => ({ cls: new Set(cls.split(' ')), style: '', kids,
+      getClassName: async function () { return [...this.cls].join(' '); }, addClass: async function (c) { d.writes++; this.cls.add(c); }, removeClass: async function (c) { d.writes++; this.cls.delete(c); },
+      setStyleAttribute: async function (v) { d.writes++; this.style = v; }, getBoundingClientRect: async function () { return typeof rect === 'function' ? rect(this) : rect; },
+      querySelector: async function (q) { return this.find(q)[0] ?? null; }, querySelectorAll: async function (q) { return arr(this.find(q)); }, getParent: async function () { return this.parent ?? null; },
+      find(q) { const out = []; const hit = (e) => { const m = /class\*="([^"]+)"/.exec(q); return m ? [...e.cls].some((c) => c.includes(m[1])) : q === '[data-plugin-chat-panel]' ? !!e.panel : q.startsWith('.') ? e.cls.has(q.slice(1)) : false; };
+        const go = (e) => { for (const k of e.kids) { if (hit(k)) out.push(k); go(k); } }; go(this); return out; } });
+    d.add = (n) => { const f = el('x-risu-sim-vn-frame x-risu-sim-vn-n-' + n, (e) => {
+      if (/display:none/.test(e.style)) return R4(0, 0, 0, 0);
+      const m = /left:([-\d.]+)px;top:([-\d.]+)px;width:([\d.]+)px;height:([\d.]+)px/.exec(e.style);
+      return m ? R4(+m[1] + d.trap.x, +m[2] + d.trap.y, +m[3], +m[4]) : R4(400, 100, 1000, 700); },
+      [el('x-risu-sim-vn-stage', R4(370, 0, 2100, 1220)), el('x-risu-sim-status', R4(1900, 0, 570, 400)), el('x-risu-sim-vn-box', R4(1900, 400, 570, 600)), el('x-risu-sim-vn-btns', R4(1900, 1000, 570, 220))]); f.n = n; d.frames.push(f); chat.kids.push(f); return f; };
+    const ta = el('text-input-area', R4(400, 1240, 900, 40)); const inBox = el('sticky', R4(370, 1220, 2100, 80), [ta]); ta.parent = inBox;
+    const chat = el('default-chat-screen', R4(370, 0, 2100, 1300), [inBox]); inBox.parent = chat;
+    d.setPanels = (tops) => { chat.kids = chat.kids.filter((k) => !k.panel); for (const t of tops) { const p = el('panel', R4(370, t, 2100, 60)); p.panel = true; chat.kids.push(p); } };
+    d.setPanels(d.panels); d.chat = chat;
+    const root = el('root', R4(0, 0, 2560, 1300), [chat]); w.hitDoc = root; ns.forEach(d.add); return d;
+  }
+  const pinOf = (f) => { const m = /left:([-\d.]+)px;top:([-\d.]+)px;width:([\d.]+)px;height:([\d.]+)px;z-index:(\d+)/.exec(f.style); return m ? m.slice(1).map(Number) : f.style; };
+  const has = (f, c) => f.cls.has('x-risu-' + c) || f.cls.has(c);
+  const clean = (d) => d.frames.every((f) => f.style === '' && !['sim-vn-full', 'sim-vn-hidebox', 'sim-vn-center'].some((c) => has(f, c)));
+
+  later('⑦ 켜기', async () => {
+    const w = rig(); const d = screen(w, [3, 5]);
+    await w.api.vnSync();
+    ck('⑦ 누르기 전엔 메인 화면에 아무것도 안 쓴다', d.writes === 0, String(d.writes));
+    await w.api.vnOnHit({ kind: 'vn', op: 'fs' });
+    eq('⑦ [⛶] → 가장 큰 번호의 틀을 입력창 위까지 고정', [pinOf(d.frames[1]), has(d.frames[1], 'sim-vn-full')], [[370, 0, 2100, 1220, 40], true]);
+    ck('⑦ 지난 VN 메시지는 숨긴다', d.frames[0].style === 'display:none', d.frames[0].style);
+    d.setPanels([1150]); await w.api.vnSync(); eq('⑦ 조작줄이 생기면 그 위까지', pinOf(d.frames[1])[3], 1150);
+    d.setPanels([1150, 1080]); await w.api.vnSync(); eq('⑦ 패널이 둘이면 더 위', pinOf(d.frames[1])[3], 1080);
+    d.setPanels([1500, -300]); await w.api.vnSync(); eq('⑦ 화면 밖 패널은 무시', pinOf(d.frames[1])[3], 1220);
+    const f7 = d.add(7); await w.api.vnSync();
+    eq('⑦ 새 메시지가 오면 옮겨 간다', [pinOf(f7), d.frames[1].style, has(f7, 'sim-vn-full')], [[370, 0, 2100, 1220, 40], 'display:none', true]);
+    const html = await w.draw('글', 8);
+    ck('⑦ 다시 그려지는 틀은 고정된 채로 나온다', /sim-vn-full/.test(html.slice(0, 200)) && html.includes('position:fixed;left:370px;top:0px;width:2100px;height:1220px;z-index:40'), html.slice(0, 260));
+    ck('⑦ 지난 메시지는 고정 없이 나온다', !/sim-vn-full/.test((await w.draw('글', 3)).slice(0, 200)), '');
+    ck('⑦ 진단 줄', /전체화면 켜짐\(7번 메시지/.test(w.api.vnStateText()), w.api.vnStateText());
+    await w.api.vnOnHit({ kind: 'vn', op: 'fs' });
+    ck('⑦ [▭] → 스타일 · 숨김 · 클래스가 하나도 안 남는다', clean(d) && w.api.fs() === null, d.frames.map((f) => f.style + '|' + [...f.cls]).join(' / '));
+    const n = d.writes; await new Promise((r) => setTimeout(r, 450));
+    ck('⑦ 끈 뒤 순찰이 멈춘다', d.writes === n, '');
+  });
+  later('⑦ 갇힘 보정', async () => {
+    const w = rig(); const d = screen(w, [5], { trap: { x: 443, y: 0 } });
+    await w.api.vnOnHit({ kind: 'vn', op: 'fs' });
+    const r = await d.frames[0].getBoundingClientRect();
+    eq('⑦ 조상에 갇혀 443px 밀리면 그만큼 메운다', [r.left, r.top, r.width], [370, 0, 2100]);
+    ck('⑦ 다시 그려지는 틀에도 보정이 실린다', (await w.draw('글', 5)).includes('left:-73px'), '');
+    const n = d.writes; await w.api.vnSync(); ck('⑦ 제자리면 다시 안 쓴다', d.writes === n, String(d.writes - n));
+    await w.api.vnFsOff();
+  });
+  later('⑦ 손잡이 · 배치 · 단추', async () => {
+    const w = rig(); const d = screen(w, [5]); await w.draw('글', 5);
+    await w.api.vnOnHit({ kind: 'vn', op: 'hide' }); ck('⑦ 전체화면이 아니면 손잡이는 아무 일 없다', d.writes === 0, '');
+    await w.api.vnOnHit({ kind: 'vn', op: 'fs' });
+    await w.api.vnOnHit({ kind: 'vn', op: 'hide' }); ck('⑦ 손잡이 → 기둥 숨기기', has(d.frames[0], 'sim-vn-hidebox'), '');
+    await w.api.vnOnHit({ kind: 'vn', op: 'hide' }); ck('⑦ 다시 → 꺼내기', !has(d.frames[0], 'sim-vn-hidebox'), '');
+    await w.api.vnOnHit({ kind: 'vn', op: 'swap' }); eq('⑦ [⇄] → UI 2, 캐릭터별로 기억', [has(d.frames[0], 'sim-vn-center'), w.kv['sim:vn-layout:c1']], [true, 'center']);
+    w.specs = [{ key: 'x', kind: 'x', tab: null, label: 'x', icon: '' }];   // 그린 뒤 목록이 바뀌어도 그려진 단추가 여는 것은 그대로
+    await w.api.vnOnHit({ kind: 'vn', op: 'btn', idx: 1 }); eq('⑦ 단추 k → 그 게임 패널', w.opened, [['shop', 'a']]);
+    await w.api.vnOnHit({ kind: 'vn', op: 'btn', idx: 9 }); eq('⑦ 없는 단추는 무시', w.opened.length, 1);
+    await w.api.vnFsOff(); ck('⑦ 끄면 배치 클래스도 걷힌다', clean(d), '');
+    await w.api.vnOnHit({ kind: 'vn', op: 'fs' }); ck('⑦ 다시 켜면 고른 배치로', has(d.frames[0], 'sim-vn-center'), ''); await w.api.vnFsOff();
+  });
+  later('⑦ 클릭 자리', async () => {
+    const w = rig(); const d = screen(w, [3, 5]);
+    ck('⑦ 전체화면이 아니면 화면 전체에서 찾는다', await w.api.vnHitRoot(2000, 100) === w.hitDoc, '');
+    await w.api.vnOnHit({ kind: 'vn', op: 'fs' });
+    const k = d.frames[1].kids; const roots = [];
+    for (const [x, y] of [[2000, 100], [2000, 700], [2000, 1100], [800, 100], [800, 1280]]) roots.push(await w.api.vnHitRoot(x, y));
+    ck('⑦ 전체화면: 상태창 칸 · 대사창(없음) · 단추 칸 · 무대 · 칸 밖(전체)', roots[0] === k[1] && roots[1] === null && roots[2] === k[3] && roots[3] === k[0] && roots[4] === w.hitDoc, roots.map((r) => (r ? [...r.cls].join('.') : r)).join(' / '));
+    await w.api.vnFsOff();
+  });
+  later('⑦ 늦게 들어온 고정', async () => {
+    const w = rig(); const d = screen(w, [5]); await w.api.vnOnHit({ kind: 'vn', op: 'fs' }); await w.api.vnFsOff();
+    d.frames[0].style = 'position:fixed;left:370px;top:0px;width:2100px;height:1220px;z-index:40'; d.frames[0].cls.add('x-risu-sim-vn-full');   // 걷기 전에 만든 HTML이 이제야 화면에
+    await new Promise((r) => setTimeout(r, 900));
+    ck('⑦ 걷은 뒤 늦게 들어온 고정 틀도 한 번 더 걷는다', clean(d), d.frames[0].style);
+  });
+  later('⑦ 권한 · 걷기', async () => {
+    const w = rig(); const d = screen(w, [5]); const p = w.api.vnOnHit({ kind: 'vn', op: 'fs' }); const q = w.api.vnFsOff(); await Promise.all([p, q]); await w.api.vnFsOff();
+    ck('⑦ 켜는 도중에 걷어도 고정이 안 남는다', clean(d) && w.api.fs() === null, d.frames[0].style);
+    await w.api.vnRevealFs(); ck('⑦ 나중에 권한이 켜지면 [⛶]를 보인다', has(d.frames[0], 'sim-vn-fsok'), '');
+    const off = rig({ schema: { ...cloneJ(VNBOT), vn: undefined } }); const d2 = screen(off, [5]); await off.api.vnRevealFs(); ck('⑦ VN 없는 봇은 안 건드린다', d2.writes === 0, '');
+    const no = rig({ hitState: 'denied' }); ck('⑦ 진단: 권한 없음', /권한 없음/.test(no.api.vnStateText()), no.api.vnStateText());
+  });
+  ck('⑦ 이 구간은 확인창을 안 띄운다', !/Risuai\.alert|alertConfirm|confirm\(/.test(SHOW_SRC + FULL_SRC), '');
+  ck('⑦ 세션이 바뀌면 걷는다 (전송마다가 아니라)', /if \(session !== was\) await vnFsOff\(\)/.test(src), '');
+  ck('⑦ 언로드 · 제거에서 걷는다', /onUnload\(\(\) => \{\s*const vnOff = vnFsOff\(\);[\s\S]*?return vnOff;/.test(src) && src.slice(src.indexOf("getElementById('sc-uninstall').onclick"), src.indexOf("getElementById('sc-uninstall').onclick") + 2600).includes('vnFsOff()'), '');
+  ck('⑦ 클릭 조작이 켜진 직후 [⛶]를 보인다', /hitState = 'on';[\s\S]{0,300}vnRevealFs\(\)/.test(src), '');
+  ck("⑦ 클릭 처리에 'vn' 갈래 · 찾는 자리", /hit\.kind === 'vn'\) await vnOnHit\(hit\)/.test(src) && src.includes('await vnHitRoot(ev.clientX, ev.clientY)'), '');
+  ck('⑦ 진단 자리', src.includes('id="sc-vnstate"') && src.includes("getElementById('sc-vnstate')"), '');
+}
+
+// ── ⑧ 편집기 — 🎬 VN 무대 카드 (작업 9) ── 진짜 편집기를 가짜 DOM에 (DOM은 test-editortabs의 것)
+{
+  const et = fs.readFileSync(__P('test-editortabs.js'), 'utf8');
+  const { makeDom, findAll } = new Function(et.slice(et.indexOf('function makeDom()'), et.indexOf('// ── 실험대 스키마')) + '\nreturn { makeDom, findAll };')();
+  global.document = makeDom();
+  global.window = { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }), getComputedStyle: () => ({ getPropertyValue: () => '' }), requestAnimationFrame: (f) => f(), setTimeout, clearTimeout };
+  const { createSchemaEditor } = SC.require('editor');
+  const open = (schema) => {
+    const box = document.createElement('div');
+    const ed = createSchemaEditor(box, schema, { onChange: () => {}, ai: { getAssetNames: async () => ['azki.smile', 'bg.quarters.day'], getAssetSources: async () => ({ sources: [{ label: '캐릭터', names: ['azki.smile', 'bg.quarters.day'] }] }) } });
+    const card = () => findAll(box, (e) => (e.className || '').split(' ').includes('sce-vn-card'))[0];
+    const at = (id) => findAll(card(), (e) => e.attrs['data-vn'] === id);
+    const input = (id, i = 0) => { const e = at(id)[i]; return !e ? null : /INPUT|SELECT/.test(e.tagName) ? e : findAll(e, (x) => /INPUT|SELECT/.test(x.tagName))[0]; };
+    const set = (id, v, i = 0) => { const e = input(id, i); if (typeof v === 'boolean') e.checked = v; else e.value = v; e.onchange(); };
+    return { ed, box, card, at, input, set, vn: () => ed.getSchema().vn, press: (id, i = 0) => at(id)[i].onclick({ preventDefault() {} }) };
+  };
+  const bare = cloneJ(VNBOT); delete bare.vn;
+  const e = open(bare);
+  ck('⑧ 에셋 관리자에 카드가 있다', !!e.card(), '');
+  if (e.card()) {
+    ck('⑧ 꺼져 있으면 켜기 칸만', e.at('on').length === 1 && !e.at('layout').length, '');
+    e.set('on', true);
+    eq('⑧ 켜기 → {on:true}만 (기본값은 안 쓴다)', e.vn(), { on: true });
+    e.set('layout', 'center'); eq('⑧ 배치 UI 2', e.vn(), { on: true, layout: 'center' });
+    e.set('layout', 'right'); eq('⑧ 기본 배치로 돌리면 키를 뺀다', e.vn(), { on: true });
+    e.set('stagePct', '45'); e.set('sideW', '99'); eq('⑧ 숫자 칸: 범위 안으로', e.vn(), { on: true, stagePct: 45, sideW: 50 });
+    e.set('stagePct', ''); e.set('sideW', ''); eq('⑧ 비우면 기본값(키를 뺀다)', e.vn(), { on: true });
+    // 장소 표
+    ck('⑧ 지도가 있으면 장소 변수 칸이 없다', !e.at('placeVar').length, '');
+    eq('⑧ 장소 이름은 지도에서 고른다', findAll(e.at('place-new-key')[0], (x) => x.tagName === 'OPTION').map((o) => o.attrs.value), ['숙소', '부두']);
+    e.input('place-new-key').value = '숙소'; e.input('place-new-word').value = 'quarters'; e.press('place-add');
+    e.input('place-new-key').value = '부두'; e.input('place-new-word').value = 'dock'; e.press('place-add');
+    eq('⑧ 장소 줄 더하기', e.vn(), { on: true, bg: { places: { 숙소: 'quarters', 부두: 'dock' } } });
+    e.set('place-word', 'port', 1); eq('⑧ 낱말 고치기', e.vn().bg.places, { 숙소: 'quarters', 부두: 'port' });
+    e.press('place-del', 1); eq('⑧ 장소 줄 지우기', e.vn().bg.places, { 숙소: 'quarters' });
+    // 시간대
+    e.press('time-preset'); const T = e.vn().bg.times; const L = (h) => vn.bgWords(vn.vnConfig({ vn: e.vn() }), { placeName: '', lookup: () => h, weatherValue: null }).time;
+    eq('⑧ 시간대 기본 넷 — 하루를 빈틈없이 덮는다', [T.length, ...[4, 5, 7, 16, 17, 20, 23].map(L)], [4, 'night', 'dawn', 'day', 'day', 'evening', 'night', 'night']);
+    e.press('time-del', 0); e.set('time-word', 'noon', 0); eq('⑧ 시간대 지우기 · 고치기', e.vn().bg.times.map((t) => t.word), ['noon', 'evening', 'night']);
+    e.press('time-add'); eq('⑧ 시간대 더하기', e.vn().bg.times.length, 4); e.press('time-del', 3);
+    // 날씨
+    e.set('weatherVar', 'weather'); e.input('weather-new-key').value = '맑음'; e.input('weather-new-word').value = 'clear'; e.press('weather-add');
+    eq('⑧ 날씨 변수 · 낱말', [e.vn().bg.weatherVar, e.vn().bg.weather], ['weather', { 맑음: 'clear' }]);
+    eq('⑧ 고친 스키마가 검증을 통과한다', VAL.validateSchema(e.ed.getSchema()).errors, []);
+    ck('⑧ 지금 배경: 지은 이름을 보인다', e.at('now')[0].textContent.includes('bg.quarters.noon.clear'), e.at('now')[0].textContent);
+    e.set('pattern', 'bg.{place}.{season}'); ck('⑧ 검증 오류가 카드에 뜬다', /배경 이름 꼴/.test(e.at('issues')[0]?.textContent || ''), '');
+    e.set('pattern', ''); ck('⑧ 이름 꼴을 비우면 기본으로', !('pattern' in e.vn().bg) && !e.at('issues').length, J(e.vn()));
+    e.set('on', false); eq('⑧ 끄면 설정은 남긴다', [e.vn().on, e.vn().bg.places], [false, { 숙소: 'quarters' }]);
+    const e2 = open(bare); e2.set('on', true); e2.set('on', false); eq('⑧ 아무것도 안 고치고 끄면 절째 없앤다', e2.vn(), undefined);
+    const nomap = cloneJ(bare); delete nomap.map; const e3 = open(nomap); e3.set('on', true); e3.set('placeVar', 'loc');
+    eq('⑧ 지도 없는 봇: 장소 변수를 고른다', e3.vn(), { on: true, bg: { placeVar: 'loc' } });
+    e3.set('placeVar', ''); eq('⑧ 빈 bg는 남기지 않는다', e3.vn(), { on: true });
+  }
+}
+
+Promise.all(ASYNC).then(() => {
+  let p = 0, f = 0;
+  for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
+  console.log(`\n${p} passed, ${f} failed`);
+  process.exit(f ? 1 : 0);
+});

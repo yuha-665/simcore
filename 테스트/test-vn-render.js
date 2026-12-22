@@ -1,0 +1,254 @@
+const __P = (...p) => require('path').resolve(__dirname, ...p);
+// v1.29.0 🎬 VN 무대 — 진짜 크롬에서 그림이 바뀌는지 (플러그인 JS 없이 renderVnMessage 출력만)
+//
+// 단언이 못 보는 것: 스크롤 구동 애니메이션이 정말 층을 바꾸는가 · 맨 위 예외 · 두 메시지 독립 · 전체화면 기둥 · 강등.
+// 플레이라이트가 없으면 건너뛴다. 찾는 곳: SIMCORE_PLAYWRIGHT(폴더) → 이 리포 → 옆의 autoqa.
+const fs = require('fs');
+const path = require('path');
+const src = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8');
+(0, eval)(src.slice(src.indexOf('const SimCore = (() => {'), src.indexOf('(async () => {')) + '\n;globalThis.__SC = SimCore;');
+const vn = globalThis.__SC.require('vn');
+
+function findPlaywright() {
+  for (const p of [process.env.SIMCORE_PLAYWRIGHT, 'playwright', __P('../../autoqa/node_modules/playwright'), __P('../../autoqa/autoqa/node_modules/playwright')]) {
+    if (!p) continue;
+    try { return require(p); } catch (e) { /* 다음 자리 */ }
+  }
+  return null;
+}
+async function launch(pw) {
+  try { return await pw.chromium.launch(); } catch (e) { /* 받아 둔 다른 판을 찾는다 */ }
+  const root = path.join(process.env.LOCALAPPDATA || '', 'ms-playwright');
+  const dirs = fs.existsSync(root) ? fs.readdirSync(root).filter((d) => d.startsWith('chromium_headless_shell-')).sort().reverse() : [];
+  for (const d of dirs) {
+    const exe = path.join(root, d, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe');
+    if (fs.existsSync(exe)) return pw.chromium.launch({ executablePath: exe });
+  }
+  return null;
+}
+
+const R = []; const ck = (n, c, x = '') => R.push([c, n, x]);
+const NAMES = ['smile', 'sad', 'angry', 'shy', 'calm', 'cry', 'joy', 'cold', 'sleep'];
+const PACK = { id: 'p', sep: '.', format: '<img="{name}">', slots: [{ id: 'who', values: ['azki'] }, { id: 'emo', values: NAMES }] };
+const P = '그녀는 창밖을 오래 바라보았다. 탱크의 물이 낮게 울렸고 복도 끝에서 누군가 문을 닫는 소리가 났다. '.repeat(3).trim();
+const LONG = NAMES.map((n) => `<img="azki.${n}">\n\n"${n}."\n\n${P}\n\n${P}`).join('\n\n');
+const STATUS = `<div class="sim-status" id="simst-1">${'<div>항목 80</div>'.repeat(30)}</div><style>.sim-status{border:1px solid #888;padding:10px;margin-top:10px}</style>`;
+const cfg = vn.vnConfig({ vn: { on: true } });
+const make = (body, n, o = {}) => vn.renderVnMessage(body, {
+  cfg, packs: [PACK], n, assetSet: null, picks: new Map(), startWords: null, endWords: { place: '', time: '', weather: '' }, startPlace: null, endPlace: '숙소',
+  moveAnchor: null, prevChars: [], statusHtml: STATUS, statusTop: false, buttons: Array.from({ length: 7 }, (_, i) => ({ label: `단추${i}`, icon: '📅' })), fsOk: true, fs: null, ...o,
+}).html;
+
+// 리수 흉내 — 에셋 자리 · 봇 정규식(태그 → <div> 상자 속 그림) · 마크다운(빈 줄로 블록을 가르고 <div>로 시작하면 HTML)
+const svg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#c88"/></svg>')}`;
+const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+/** 마크다운 흉내 — 코드 울타리 · HTML 블록(블록 태그로 시작해 빈 줄까지) · 표 줄 · 문단 */
+function mdLike(text) {
+  const out = []; const L = text.split('\n'); let i = 0;
+  const html = /^\s{0,3}<\/?(div|style|table|section|details)\b/i, fence = /^ {0,3}(`{3,}|~{3,})/;
+  while (i < L.length) {
+    if (!L[i].trim()) { i++; continue; }
+    const f = fence.exec(L[i]);
+    if (f) { const b = []; i++; while (i < L.length && !(fence.test(L[i]) && L[i].trim() === f[1])) b.push(L[i++]); i++; out.push(`<pre><code>${esc(b.join('\n'))}</code></pre>`); continue; }
+    const b = [];
+    if (html.test(L[i])) { while (i < L.length && L[i].trim()) b.push(L[i++]); out.push(b.join('\n')); continue; }
+    while (i < L.length && L[i].trim() && !(b.length && (html.test(L[i]) || fence.test(L[i])))) b.push(L[i++]);
+    out.push(`<p>${b.join('<br>')}</p>`);
+  }
+  return out.join('\n');
+}
+const chat = (s) => mdLike(s.replace(/<img="([^"]+)">/g, `<div class="bot-img"><img alt="$1" src="${svg}" width="80"></div>`).replace(/\{\{raw::([^}]*)\}\}/g, svg));
+const page = (msgs) => `<!doctype html><html><head><style>body{margin:0;background:#222;color:#ddd;font:16px/1.6 sans-serif}</style></head><body>${msgs.map((m) => `<div class="chattext">${chat(m)}</div>`).join('')}</body></html>`;
+
+// 화면에 보이는 층 = 투명도(opacity × filter)가 반을 넘는 마지막 층. 판정선 = 대사창 위쪽 40%(판정 구간 30~45%의 안쪽)
+const PROBE = `window.__probe = async (k, y) => {
+  const f = document.querySelectorAll('.sim-vn-frame')[k], box = f.querySelector('.sim-vn-box');
+  if (y != null) { box.scrollTop = y; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }
+  const op = [...f.querySelectorAll('.sim-vn-layer')].map((l) => { const c = getComputedStyle(l); const m = /opacity\\(([^)]*)\\)/.exec(c.filter); return Number(c.opacity) * (m ? Number(m[1]) : 1); });
+  const b = box.getBoundingClientRect();
+  let line = 0;
+  f.querySelectorAll('.sim-vn-m').forEach((m) => { if (m.getBoundingClientRect().top <= b.top + b.height * 0.375) line = Number(/sim-vn-s-(\\d+)/.exec(m.className)[1]); });
+  if (box.scrollTop < 20) line = 0;
+  let shown = 0; op.forEach((v, i) => { if (v > 0.5) shown = i; });
+  return { op, shown, line, y: box.scrollTop, max: box.scrollHeight - box.clientHeight };
+};`;
+
+async function sweep(pg, k, tag) {
+  const { max } = await pg.evaluate((i) => window.__probe(i, 0), k);
+  const seen = new Set(); let same = 0; const STEPS = 40; let last = null;
+  for (let i = 0; i <= STEPS; i++) {
+    last = await pg.evaluate(([a, y]) => window.__probe(a, y), [k, Math.round((max * i) / STEPS)]);
+    seen.add(last.shown); if (last.shown === last.line) same++;
+  }
+  ck(`${tag}: 끝까지 내리는 동안 9컷이 다 보인다`, seen.size === 9, [...seen].join(','));
+  ck(`${tag}: 판정선과 90% 이상 같다`, same / (STEPS + 1) >= 0.9, `${same}/${STEPS + 1}`);
+  ck(`${tag}: 맨 끝 = 마지막 컷`, last.shown === 8, String(last.shown));
+  const back = await pg.evaluate((i) => window.__probe(i, 0), k);
+  ck(`${tag}: 맨 위로 되돌리면 첫 컷만`, back.op[0] === 1 && back.op.slice(1).every((v) => v === 0), JSON.stringify(back.op));
+}
+
+(async () => {
+  const pw = findPlaywright();
+  const br = pw && await launch(pw).catch(() => null);
+  if (!br) { console.log('[test-vn-render] 0/0 통과 (건너뜀 — 플레이라이트 없음)'); return; }
+  try {
+    const open = async (msgs, size = { width: 1280, height: 900 }) => {
+      const pg = await br.newPage({ viewport: size });
+      await pg.setContent(page(msgs)); await pg.addScriptTag({ content: PROBE });
+      return pg;
+    };
+    const jobs = [];
+    jobs.push((async () => {   // 메시지 안 · 두 메시지
+      const pg = await open([make(LONG, 1), make(LONG, 3)]);
+      await sweep(pg, 0, '메시지 안');
+      await pg.evaluate(() => window.__probe(0, 1e6));
+      const second = await pg.evaluate(() => window.__probe(1, null));
+      ck('둘째 메시지는 첫째를 끝까지 내려도 첫 컷 그대로', second.shown === 0 && second.op.slice(1).every((v) => v === 0), JSON.stringify(second.op));
+      const vis = await pg.evaluate(() => {
+        const f = document.querySelector('.sim-vn-frame'), r = (q) => f.querySelector(q).getBoundingClientRect();
+        return { inline: [...f.querySelectorAll('.bot-img')].some((x) => x.offsetHeight > 0), btns: f.querySelector('.sim-vn-btns').offsetHeight, below: r('.sim-status').top >= r('.sim-vn-screen').bottom, h: r('.sim-vn-screen').height };
+      });
+      ck('글 속 그림은 감춰지고(봇이 <div> 상자로 바꿔도) 단추 칸은 안 보인다', !vis.inline && vis.btns === 0, JSON.stringify(vis));
+      ck('화면 높이 min(76vh,860px), 상태창은 화면 밑', Math.round(vis.h) === 684 && vis.below, JSON.stringify(vis));
+      await pg.close();
+    })());
+    jobs.push((async () => {   // 맨 위 예외 — 둘째 컷이 처음부터 판정 구간에 있다
+      const pg = await open([make(`<img="azki.smile">\n\n짧은 글.\n\n<img="azki.sad">\n\n${P}\n\n${P}\n\n${P}`, 1)], { width: 1280, height: 1100 });
+      const v = [];
+      for (const y of [0, 10, 20, 40, 80]) v.push((await pg.evaluate((q) => window.__probe(0, q), y)).op[1]);
+      ck('맨 위: 둘째 컷이 0에서 시작해 내릴수록 나타난다', v[0] === 0 && v.every((x, i) => i === 0 || x >= v[i - 1]) && v[1] > 0 && v[1] < v[3] && v[4] > 0.9, JSON.stringify(v));
+      await pg.close();
+    })());
+    jobs.push((async () => {   // 짧은 글 — 스크롤할 거리가 없어도 둘째 컷까지 갈 수 있어야 한다
+      const pg = await open([make('<img="azki.smile">\n\n하나.\n\n<img="azki.sad">\n\n둘.', 1), make('<img="azki.smile">\n\n하나.', 3)]);
+      const a = await pg.evaluate(() => window.__probe(0, 0)), b = await pg.evaluate(() => window.__probe(0, 1e6)), c = await pg.evaluate(() => window.__probe(1, 0));
+      ck('짧은 글: 맨 위 첫 컷 → 끝까지 내리면 둘째 컷', a.shown === 0 && a.op[1] === 0 && b.shown === 1, JSON.stringify([a, b]));
+      ck('컷이 하나면 빈칸도 스크롤도 안 붙는다', c.max === 0 && c.shown === 0, JSON.stringify(c));
+      await pg.close();
+    })());
+    jobs.push((async () => {   // 실제 RP 글이 틀을 깨는 꼴들 (최종 검토에서 나온 것)
+      const fill = `\n\n${P}\n\n${P}\n\n${P}`;
+      const move = { startWords: { place: 'a', time: '', weather: '' }, startPlace: '숙소', endWords: { place: 'b', time: '', weather: '' }, endPlace: '부두', moveAnchor: '부두 창고 | 22:00' };
+      const bad = {
+        '대사와 같은 줄의 그림': [`<img="azki.smile"> "안녕."${fill}\n\n"잘 가." <img="azki.sad">${fill}`, {}],
+        '안 닫힌 상자': [`<img="azki.smile">\n\n글${fill}\n\n<img="azki.sad">\n\n<div class="phone">쓰다 만 상자${fill}`, {}],
+        '남는 닫기': [`<img="azki.smile">\n\n글</div>${fill}\n\n<img="azki.sad">${fill}`, {}],
+        '코드 울타리 머리말에서 이동': [`\`\`\`\n📍 부두 창고 | 22:00\n\`\`\`${fill}`, move],
+        '안 닫힌 울타리': [`<img="azki.smile">\n\n글${fill}\n\n<img="azki.sad">${fill}\n\n\`\`\`\n쓰다 만 코드`, {}],
+        '자르는 상자 안의 그림': [`<img="azki.smile">\n\n글${fill}\n\n<div style="overflow:hidden;border-radius:8px">\n<img="azki.sad">\n상자 글\n</div>${fill}`, {}],
+      };
+      const names = Object.keys(bad);
+      const pg = await open(names.map((k, i) => make(bad[k][0], i * 2 + 1, bad[k][1])), { width: 900, height: 900 });
+      for (let i = 0; i < names.length; i++) {
+        const top = await pg.evaluate((k) => window.__probe(k, 0), i), end = await pg.evaluate((k) => window.__probe(k, 1e6), i);
+        const g = await pg.evaluate((k) => {
+          const f = document.querySelectorAll('.sim-vn-frame')[k], scr = f.querySelector('.sim-vn-screen'), st = f.querySelector('.sim-status'), box = f.querySelector('.sim-vn-box');
+          return { status: !!st && st.parentElement === f, box: box.offsetHeight / scr.offsetHeight, inBox: [...scr.children].map((c) => c.className || c.tagName).join(), dup: [...f.querySelectorAll('.bot-img')].some((x) => x.offsetHeight > 0), btns: f.querySelector('.sim-vn-btns')?.parentElement === f };
+        }, i);
+        ck(`깨는 글 — ${names[i]}: 화면 · 상태창이 제자리`, g.status && g.btns && g.box > 0.35 && g.inBox === 'sim-vn-stage,STYLE,sim-vn-box', JSON.stringify(g));
+        ck(`깨는 글 — ${names[i]}: 그림이 한 번만, 끝에서 다음 컷으로`, !g.dup && top.shown === 0 && end.shown === 1 && end.op[1] > 0.9, JSON.stringify([g.dup, top.op, end.op]));
+      }
+      await pg.close();
+    })());
+    for (const center of [false, true]) jobs.push((async () => {   // 전체화면
+      const tag = center ? '전체화면 UI 2' : '전체화면 UI 1';
+      const pin = { left: 40, top: 0, width: 1200, height: 800 };
+      const pg = await open([make(LONG, 1, { fs: { pin, hidden: false, center } })]);
+      await sweep(pg, 0, tag);
+      const g = await pg.evaluate(() => {
+        const f = document.querySelector('.sim-vn-frame');
+        const r = (q) => { const b = f.querySelector(q).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+        const st = f.querySelector('.sim-status'), bt = f.querySelector('.sim-vn-btns');
+        const hit = (q) => { const e = f.querySelector(q), b = e.getBoundingClientRect(); const t = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2); return !!t && (e === t || e.contains(t)); };
+        return { frame: r('.sim-vn-screen'), st: r('.sim-status'), box: r('.sim-vn-box'), bt: r('.sim-vn-btns'), ch: r('.sim-vn-ch'), scroll: st.scrollHeight > st.clientHeight, side: st.scrollWidth <= st.clientWidth && bt.scrollWidth <= bt.clientWidth,
+          hits: ['.sim-vn-fs', '.sim-vn-hide', '.sim-vn-swap', '.sim-hitvn-btn-0'].map(hit) };
+      });
+      const L = center ? 472 : 904, T = center ? 28 : 0;   // 칸 40~1240: 기둥 폭 28% = 336
+      ck(`${tag}: 기둥 = 상태창 34% · 대사창 · 단추 15%`, JSON.stringify([g.frame, g.st, g.box, g.bt]) === JSON.stringify([[40, 0, 1240, 800], [L, T, L + 336, 272 + T], [L, 272 + T, L + 336, 680], [L, 680, L + 336, 800]]), JSON.stringify(g));
+      ck(`${tag}: 긴 상태창은 칸 안에서 세로로 스크롤, 가로로 안 넘친다`, g.scroll && g.side, JSON.stringify(g));
+      ck(`${tag}: 인물이 기둥 왼쪽 칸 가운데에 선다`, Math.abs((g.ch[0] + g.ch[2]) / 2 - (40 + L) / 2) <= 2, JSON.stringify(g.ch));
+      ck(`${tag}: [▭] · 손잡이 · [⇄] · 단추가 맨 위에서 눌린다`, g.hits.every(Boolean), JSON.stringify(g.hits));
+      await pg.evaluate(() => document.querySelector('.sim-vn-frame').classList.add('sim-vn-hidebox'));
+      await pg.waitForTimeout(500);
+      const h = await pg.evaluate(() => {
+        const f = document.querySelector('.sim-vn-frame'), scr = f.getBoundingClientRect(), H = f.querySelector('.sim-vn-hide').getBoundingClientRect();
+        const out = (q) => { const b = f.querySelector(q).getBoundingClientRect(); return b.left >= scr.right || b.top >= scr.bottom; };
+        return { gone: ['.sim-status', '.sim-vn-box', '.sim-vn-btns'].map(out), tab: H.right <= scr.right + 1 && H.bottom <= scr.bottom + 1 && H.width > 0 };
+      });
+      ck(`${tag}: 숨기면 기둥 셋이 같이 빠지고 손잡이는 칸 안에 남는다`, h.gone.every(Boolean) && h.tab, JSON.stringify(h));
+      await pg.close();
+    })());
+    jobs.push((async () => {   // 상태창 · 단추가 없으면 대사창이 기둥을 다 쓴다
+      const pg = await open([make(LONG, 1, { statusHtml: '', buttons: [], fs: { pin: { left: 0, top: 0, width: 1200, height: 800 }, hidden: false, center: false } })]);
+      const b = await pg.evaluate(() => { const x = document.querySelector('.sim-vn-box').getBoundingClientRect(); return [x.top, x.bottom].map(Math.round); });
+      ck('상태창 · 단추가 없으면 대사창이 위아래 꽉', b[0] === 0 && b[1] === 800, JSON.stringify(b));
+      await pg.close();
+    })());
+    jobs.push((async () => {   // 강등 — 스크롤 애니메이션이 없는 브라우저 흉내
+      const pg = await open([make(LONG, 1).replace(/animation-timeline: --x/g, 'no-such-prop: --x')]);
+      const v = await pg.evaluate(() => { const f = document.querySelector('.sim-vn-frame'), b = f.querySelector('.sim-vn-box'); return { stage: f.querySelector('.sim-vn-stage').offsetHeight, imgs: [...f.querySelectorAll('.bot-img')].filter((x) => x.offsetHeight > 0).length, full: b.scrollHeight <= b.clientHeight + 1 }; });
+      ck('강등: 무대는 감추고 글 속 그림 9장이 보이며 글이 다 펴진다', v.stage === 0 && v.imgs === 9 && v.full, JSON.stringify(v));
+      await pg.close();
+    })());
+    jobs.push((async () => {   // 어댑터 — 리수바드처럼 생긴 화면에서 진짜로 누른다 (fixed를 가두는 조상 · 거꾸로 쌓는 채팅 · 입력창 · 조작줄)
+      const cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
+      const code = cut('// ── VN 표시 ──', '// ── VN 표시 끝 ──') + cut('// ── VN 전체화면 ──', '// ── VN 전체화면 끝 ──') + cut('let hitScanBusy = false;', '// 제안 칩 클릭 (v0.43)');
+      const old = make(LONG, 1), last = make(LONG, 3).replace('<div>항목 80</div>', '<div class="sim-hit sim-hitact-sleep">잔다</div>');
+      const pg = await br.newPage({ viewport: { width: 1400, height: 900 } });
+      await pg.setContent(`<!doctype html><html><head><style>body{margin:0;background:#222;color:#ddd;font:16px/1.6 sans-serif}
+        .side{position:absolute;left:0;top:0;width:200px;height:900px}main{position:absolute;left:200px;top:0;width:1200px;height:900px;contain:layout}
+        .default-chat-screen{height:900px;overflow-y:auto;display:flex;flex-direction:column-reverse}.bar{position:sticky;bottom:0;height:70px;flex:none;background:#333;z-index:30}</style></head><body><div class="side">메뉴</div>
+        <main><div class="default-chat-screen"><div class="bar"><textarea class="text-input-area"></textarea></div><div data-plugin-chat-panel style="height:40px;flex:none">조작줄</div>
+        <div class="chattext">${chat(last)}</div><div class="chattext">${chat(old)}</div></div></main></body></html>`);
+      await pg.addScriptTag({ content: src.slice(src.indexOf('const SimCore = (() => {'), src.indexOf('(async () => {')) + ';window.SC = SimCore;' });
+      await pg.addScriptTag({ content: PROBE });
+      await pg.evaluate((body) => {
+        const wrap = (e) => e && { getClassName: async () => e.className, addClass: async (c) => e.classList.add(c), removeClass: async (c) => e.classList.remove(c), setStyleAttribute: async (v) => e.setAttribute('style', v),
+          getBoundingClientRect: async () => e.getBoundingClientRect(), getParent: async () => wrap(e.parentElement), querySelector: async (q) => wrap(e.querySelector(q)),
+          querySelectorAll: async (q) => { const xs = [...e.querySelectorAll(q)]; return { length: async () => xs.length, at: async (i) => wrap(xs[i]) }; } };
+        window.acts = []; const kv = {};
+        const env = { vnMod: SC.require('vn'), decodeHitClass: SC.require('render').decodeHitClass, schema: { vn: { on: true } }, session: {}, hitDoc: wrap(document.documentElement), hitState: 'on', panelVisible: false, hitLastClick: null, histStates: new Map(), currentChaId: 'c',
+          safeCall: async (o, m, p) => (typeof o[m] === 'function' ? o[m]() : o[p]), onActionButton: async (id) => { acts.push(id); }, openGamePanel: async (k) => { acts.push('panel:' + k); }, Risuai: { pluginStorage: { getItem: async (k) => kv[k] ?? null, setItem: async (k, v) => { kv[k] = v; } } } };
+        window.api = new Function('env', `with (env) { let vnFs = null, vnCache = null; ${body}\nvnMem().btns.set(3, [{ kind: 'map', tab: null }]); return { onDocClick, vnFsOff, vnStateText, fs: () => vnFs }; }`)(env);
+        document.addEventListener('click', (ev) => { window.busy = api.onDocClick(ev); }, true);
+      }, code);
+      const click = async (x, y) => { await pg.mouse.click(x, y); await pg.evaluate(() => window.busy); };
+      const mid = (q) => pg.evaluate((s) => { const b = document.querySelector('.sim-vn-n-3').querySelector(s).getBoundingClientRect(); return [(b.left + b.right) / 2, (b.top + b.bottom) / 2]; }, q);
+      const box = () => pg.evaluate(() => { const b = document.querySelector('.sim-vn-n-3').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); });
+      await pg.evaluate(() => document.querySelector('.sim-vn-n-3 .sim-vn-fs').scrollIntoView({ block: 'center' }));
+      await click(...await mid('.sim-vn-fs'));
+      await pg.waitForTimeout(350);   // 지난 메시지가 숨으며 조작줄이 도로 내려온다 — 순찰 한 바퀴
+      const strip = await pg.evaluate(() => Math.round(document.querySelector('[data-plugin-chat-panel]').getBoundingClientRect().top));
+      const on = await box();
+      ck('어댑터: [⛶]를 누르면 왼쪽 메뉴 · 입력창 · 조작줄을 안 덮고 채팅 칸에 꽉 찬다', on[0] === 200 && on[1] === 0 && on[2] === 1400 && on[3] === 790 && strip === 790, JSON.stringify([on, strip]));
+      ck('어댑터: 지난 VN 메시지는 숨는다', await pg.evaluate(() => document.querySelector('.sim-vn-n-1').offsetHeight === 0), '');
+      await sweep(pg, 0, '어댑터 전체화면');
+      await click(...await mid('.sim-hitact-sleep'));
+      ck('어댑터: 상태창 칸의 액션이 눌린다', (await pg.evaluate(() => acts.splice(0))).join() === 'sleep', '');
+      await pg.evaluate(() => { document.querySelector('.sim-vn-n-3 .sim-status').scrollTop = 0; });
+      // 상태창을 칸 밖으로 밀면 그 액션이 좌표로는 다른 칸에 있다 — 대사창을 눌러도 안 켜져야 한다
+      await pg.evaluate(() => { const s = document.querySelector('.sim-vn-n-3 .sim-status'); s.insertAdjacentHTML('afterbegin', '<div style="height:330px"></div>'); });
+      await click(...await mid('.sim-hitact-sleep'));
+      ck('어댑터: 칸에 가려진 액션은 안 눌린다', (await pg.evaluate(() => acts.splice(0))).length === 0, '');
+      await click(...await mid('.sim-hitvn-btn-0'));
+      ck('어댑터: 단추 칸 → 게임 패널', (await pg.evaluate(() => acts.splice(0))).join() === 'panel:map', '');
+      await click(...await mid('.sim-vn-swap')); await pg.waitForTimeout(450);
+      ck('어댑터: [⇄] → 기둥이 가운데로', await pg.evaluate(() => { const b = document.querySelector('.sim-vn-n-3 .sim-vn-box').getBoundingClientRect(); return Math.abs((b.left + b.right) / 2 - 800) < 2; }), '');
+      await pg.setViewportSize({ width: 1400, height: 900 }); await pg.evaluate(() => { document.querySelector('main').style.width = '1000px'; }); await pg.waitForTimeout(700);
+      ck('어댑터: 칸이 좁아지면 순찰이 따라간다', (await box())[2] === 1200, JSON.stringify(await box()));
+      await click(...await mid('.sim-vn-fs'));
+      ck('어댑터: [▭] → 전부 제자리', await pg.evaluate(() => [...document.querySelectorAll('.sim-vn-frame')].every((f) => !f.getAttribute('style') && !/sim-vn-(full|center|hidebox)/.test(f.className) && f.offsetHeight > 0) && !api.fs()), '');
+      await pg.close();
+    })());
+    await Promise.all(jobs);
+    if (process.env.SIMCORE_SHOT) {   // 눈으로 볼 때: SIMCORE_SHOT=폴더
+      for (const [n, o] of [['inline', {}], ['ui1', { fs: { pin: { left: 0, top: 0, width: 1280, height: 860 }, hidden: false, center: false } }], ['ui2', { fs: { pin: { left: 0, top: 0, width: 1280, height: 860 }, hidden: false, center: true } }]]) {
+        const pg = await open([make(LONG, 1, o)]);
+        await pg.evaluate(() => window.__probe(0, 700)); await pg.screenshot({ path: path.join(process.env.SIMCORE_SHOT, `vn-${n}.png`) }); await pg.close();
+      }
+    }
+  } finally { await br.close(); }
+  let ok = 0; for (const [c, n, x] of R) { if (c) ok++; console.log(c ? 'PASS' : 'FAIL', n, c ? '' : `→ ${x}`); }
+  console.log(`[test-vn-render] ${ok}/${R.length} 통과`);
+  if (ok < R.length) process.exitCode = 1;
+})();

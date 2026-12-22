@@ -1734,6 +1734,7 @@ const gaugeMod = require('./gauge'); // 사건 게이지 (v1.14.0) — 예약 �
 const sampleMod = require('./sample'); // 추첨 (v1.18.0) — 후보 풀(pools)·추첨 효과 검증
 const mapMod = require('./map'); // 지도 (v1.23.0) — map 절 검증(validateMap)
 const sheetMod = require('./sheet'); // 동적 시트 (v1.27.0) — sheets 절·sheet 효과 검증
+const vnMod = require('./vn'); // VN 무대 (v1.29.0) — vn 절 검증(validateVn)
 const scheduleMod = require('./schedule'); // 주간 일정 (v1.28.0) — schedule 절 검증(validateSchedule)
 const { parseStart, timeConfig, EXPOSABLE, SKIP_DAY, SKIP_MIN, EPOCH_KEY, TURN_EXPOSED,
   RANDOM_BOUNDS: TIME_RANDOM_BOUNDS } = require('./time');
@@ -1807,6 +1808,7 @@ function activeSections(schema) {
   const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const out = [];
   if (n(s.assets?.packs)) out.push('에셋 팩');
+  if (obj(s.vn) && s.vn.on === true) out.push('VN 무대');
   if (s.suggest) out.push('행동 제안');
   if (obj(s.board)) out.push('게시판');
   if (obj(s.messenger)) out.push('메신저');
@@ -3493,6 +3495,18 @@ function validateSchema(schema) {
     dayClosePins: tcfg ? tcfg.pins.filter((p) => p.action && (schema.actions || []).some((a) => a && a.dayClose === true && a.id === p.action)) : [],
     allowIds: new Set(((schema.updater && schema.updater.allow) || []).map((a) => (typeof a === 'string' ? a : a && a.id))),
     exprIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr,
+  });
+  // ── vn (VN 무대 v1.29.0 — 옵트인) — 검증은 vn.validateVn ──
+  vnMod.validateVn(schema, {
+    varsById: varById,
+    exprIds: new Set([...allIds, ...exposedNames]),
+    mapNames: mapMod.mapConfig(schema)
+      ? new Set(mapMod.sheetsOf(schema.map).flatMap((sh) => [...(Array.isArray(sh.places) ? sh.places.map((p) => p?.name) : []), ...(Array.isArray(sh.zones) ? sh.zones.map((z) => z?.label) : [])])
+        .filter((x) => typeof x === 'string').map((x) => x.trim()))
+      : null,
+    hasHour: exposedNames.has('hour'),
+    packCount: Array.isArray(schema.assets?.packs) ? schema.assets.packs.length : 0,
+    err, warn, checkExpr,
   });
   // 'today_job'은 오늘 칸 노출 이름 — 같은 id의 변수/파생이 있으면 그쪽이 가린다 (편성 deployed와 같은 종류의 사고)
   if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)
@@ -10421,7 +10435,7 @@ const UNSUPPORTED_HINT = {
   checkpoint: '[시나리오] 탭 되감기 카드 또는 JSON 관리자', fronts: '[무대 뒤] 탭', assets: '[에셋 관리자]', party: '[편성표] 탭',
   calendar: '[달력] 탭', board: '[보드] 탭', messenger: '[메신저] 탭', shop: '[상점] 탭', shops: '[상점] 탭', questBoard: '[의뢰판] 탭', map: '[지도] 탭',
   liveChoices: '[규칙·이벤트] 탭 보조 갈림길 절', scenario: '[시나리오] 탭', secrets: '[비밀] 탭', rerollStableRng: '[규칙·이벤트] 탭',
-  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭',
+  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭', vn: '[에셋 관리자]',
 };
 const UNSUPPORTED = new Set(Object.keys(UNSUPPORTED_HINT));
 
@@ -11451,7 +11465,7 @@ const PATH_LABELS = [
   ['vars', '변수'], ['derived', '파생'], ['checks', '판정'], ['actions', '액션'], ['directives', '지시문'], ['rules', '규칙'],
   ['statusUI', '상태창'], ['promptState', 'AI 상태 요약'], ['map', '지도'], ['shops', '상점'], ['shop', '상점'], ['board', '보드'], ['messenger', '메신저'],
   ['questBoard', '의뢰판'], ['party', '편성표'], ['calendar', '달력'], ['scenario', '시나리오'], ['secrets', '비밀'], ['fronts', '무대 뒤'],
-  ['time', '시간'], ['liveChoices', '보조 갈림길'], ['assets', '에셋'], ['checkpoint', '되감기'], ['pools', '후보 풀'], ['suggest', '행동 제안'], ['meta', '제목·지침'],
+  ['time', '시간'], ['liveChoices', '보조 갈림길'], ['assets', '에셋'], ['vn', 'VN 무대'], ['checkpoint', '되감기'], ['pools', '후보 풀'], ['suggest', '행동 제안'], ['meta', '제목·지침'],
 ];
 function schemaLabel(path, id) {
   const p = path.join('.');
@@ -12179,6 +12193,7 @@ const boardMod = require('./board'); // 커뮤니티 보드 (v0.95) — 옵트�
 const shopMod = require('./shop');   // 상점 (v0.96) — 옵트인
 const msgrMod = require('./messenger'); // 메신저 (v1.2.0) — 옵트인
 const questMod = require('./quest');    // 의뢰판 (v1.7.9) — 옵트인
+const vnMod = require('./vn');          // VN 무대 (v1.29.0) — 장소가 바뀐 자리(move_at)만 엔진 몫, 옵트인
 const mapMod = require('./map');        // 지도 (v1.23.0) — 들른 곳 기록, 옵트인
 const choiceMod = require('./choice');  // 보조가 쓰는 갈림길 (v1.8.0) — 옵트인
 const fightMod = require('./fight');    // 전투 안무 (v1.6.0) — checks[].fight, 옵트인
@@ -13877,7 +13892,7 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
 }
 
 // ── ② 응답 단계 (afterRequest/output) ────────────────────────
-function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false } = {}) {
+function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null } = {}) {
   const state = reconcileState(schema, clone(sendState));
   const changeLog = [];
   const firedEvents = [];
@@ -14251,6 +14266,13 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   // 8.97 동적 시트 (v1.27.0) — 갱신 시점인지 판정한다(되감은 턴은 건너뜀). 갱신 호출 자체는 어댑터가 응답이 뜬 뒤에 (설계 §10·§13).
   // 시트가 없는 봇은 지울 것만 지운다 (옵트인)
   sheetMod.resolveDue(schema, state, { moment: sheetMoment === true });
+
+  // 8.98 VN 무대 (v1.29.0) — 이번 응답에서 장소가 바뀐 자리. 켠 봇만 자리를 만들고, 매 턴 새로 쓴다(지난 인용이 남지 않게)
+  if (vnMod.vnConfig(schema)) {
+    const pv = vnMod.placeVarOf(schema);
+    const placeOf = (s) => (pv ? String(makeLookup(schema, s.vars)(pv) ?? '') : '');
+    state.meta.vnMove = moveAt && placeOf(state) !== placeOf(sendState) ? { anchor: moveAt } : null;
+  }
 
   // 9. 턴 카운터
   state.meta.turn += 1;
@@ -14819,6 +14841,10 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   const imgSpec = (!opts.allowAll && state)
     ? auxImageSpec(schema, makeLookup(schema, state.vars)).instruction : '';
 
+  // VN 무대 (v1.29.0, 옵트인) — 장소가 바뀐 문단의 인용을 같이 받는다. 배경이 장소를 쓰고, 장소를 읽을 변수가 있을 때만
+  const vnCfg = (!opts.allowAll && state) ? vnMod.vnConfig(schema) : null;
+  const movePlace = vnCfg && vnCfg.bg.pattern.includes('{place}') ? vnMod.placeVarOf(schema) : null;
+
   // 조정할 변수가 하나도 없는 호출 — 에셋 전용 봇(변수 0개)이거나 이번 턴에 mentions 게이트가
   // 전부 닫힌 경우다. 그때 "상태 변수의 변화만 출력하라 / [조정 가능 변수] (빈칸)"을 그대로 보내면
   // 시킨 일이 없는 지시서가 된다 — 모델이 image·suggest까지 같이 흘려버린다.
@@ -14957,6 +14983,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     sheetAsk ? `시트 메모${sheetAsk.moment ? '·일단락' : ''}은 최상위에 — 예: {"changes": {…}, "reasons": {…}, "sheet_notes": {"${sheetAsk.ids[0]}": "왼팔을 다쳤다"}${sheetAsk.moment ? ', "sheet_moment": true' : ''}}` : null,
     imgSpec ? '' : null,
     imgSpec || null,
+    movePlace ? '' : null,
+    movePlace ? `If the scene moves to another place in this reply (you change "${movePlace}"), also include "move_at": a short quote (10-25 chars) copied EXACTLY from the paragraph where the new place begins.` : null,
   ].filter((x) => x !== null).join('\n');
 }
 
@@ -15290,7 +15318,7 @@ function parseAuxResponse(text) {
   const obj = extractJsonObject(text, 'changes');
   if (!obj) return null;
   // (함수 안에 두는 이유: test-parse가 이 함수를 단독 추출해 평가한다)
-  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment'];
+  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at'];
   // (v1.14.5) 아는 최상위 키가 하나도 없는 객체({"delta":…})는 형식 위반 — "변화 없음"으로 삼키면 어댑터의 재시도 기회를 잃는다
   if (!KNOWN_AUX_KEYS.some((k) => k in obj)) return null;
   const changes = (obj.changes && typeof obj.changes === 'object' && !Array.isArray(obj.changes)) ? { ...obj.changes } : {};
@@ -15299,6 +15327,7 @@ function parseAuxResponse(text) {
   // 동적 시트 (v1.27.0) — changes 안에 넣어 온 모델도 받는다 (day_passed와 같은 관대함)
   const sheetNotesRaw = obj.sheet_notes ?? changes.sheet_notes; delete changes.sheet_notes;
   const sheetMomentRaw = obj.sheet_moment ?? changes.sheet_moment; delete changes.sheet_moment;
+  const moveRaw = obj.move_at ?? changes.move_at; delete changes.move_at;   // VN 무대 (v1.29.0)
   const confNested = Array.isArray(changes.conflicts) ? changes.conflicts : null; delete changes.conflicts;
   const dayRaw = obj.day_passed ?? dayNested;
   const conflicts = Array.isArray(obj.conflicts) ? obj.conflicts : confNested;
@@ -15325,6 +15354,8 @@ function parseAuxResponse(text) {
     // 동적 시트 메모·일단락 (v1.27.0) — 정제(허용 이름·60자)는 엔진 outputPhase가
     sheetNotes: (sheetNotesRaw && typeof sheetNotesRaw === 'object' && !Array.isArray(sheetNotesRaw)) ? sheetNotesRaw : null,
     sheetMoment: sheetMomentRaw === true || sheetMomentRaw === 'true' || sheetMomentRaw === 1,
+    // VN 무대 (v1.29.0) — 새 장소가 시작되는 문단의 인용. 장소가 정말 바뀌었는지는 엔진 outputPhase가 본다
+    moveAt: (typeof moveRaw === 'string' && moveRaw.trim()) ? moveRaw.trim().slice(0, 80) : null,
     truncated: obj.__truncated === true };  // 잘린 응답을 구제한 것 (v1.9.8) — 어댑터가 상태줄·콘솔에 알린다
 }
 
@@ -16473,6 +16504,7 @@ class SimSession {
       clock: parsed.clock ?? null,          // 시각 보고 (v1.19.0) — 장면이 끝난 시각. 빼기는 엔진이
       sheetNotes: parsed.sheetNotes ?? null, // 동적 시트 메모 (v1.27.0) — 같은 응답에 얹혀 온다
       sheetMoment: parsed.sheetMoment === true, // 동적 시트 일단락 신호 (v1.27.0)
+      moveAt: parsed.moveAt ?? null,         // VN 무대 (v1.29.0) — 장소가 바뀐 문단의 인용
     });
     // 동적 시트 (v1.27.0) — 되감기가 돈 턴이면 다음 갱신 대화를 그 뒤부터. 응답 단계 되감기는 이 응답까지 지워진 시간선(cut = outIndex),
     // 전송 단계('send')는 이 응답이 새 시간선의 첫 장면이라 그 앞(유저 글 자리)에서 자른다 (최종 검토)
@@ -22814,7 +22846,7 @@ const FEATURE_MAP = [
     need: '수락한 의뢰가 들어갈 목록(list 변수)', on: (s) => fmObj(s.questBoard),
     words: /의뢰|퀘스트|일감|\bquests?\b/i, rules: SCHEMA_QUEST_RULES },
   { id: 'map', name: '지도', keys: ['map'], where: '[지도] 탭',
-    what: '좌표 위 장소·구역·이정표 그림 지도 — 현재 위치 표시, 안개를 켜면 가 본 만큼 채워짐, 여러 장(도시·던전 층…)과 누르면 다음 지도가 펼쳐지는 문',
+    what: '좌표 위 장소·구역·이정표 그림 지도 — 현재 위치 표시, 안개를 켜면 가 본 만큼 채워짐, 여러 장(도시·던전 층…)과 문',
     need: '현재 위치 변수(enum 추천)', on: (s) => fmObj(s.map),
     words: /지도|약도|안개|\bmap\b/i, rules: SCHEMA_MAP_RULES },
   { id: 'party', name: '편성표', keys: ['party'], where: '[편성표] 탭',
@@ -22848,9 +22880,9 @@ const FEATURE_MAP = [
   { id: 'pools', name: '후보 풀·추첨', keys: ['pools'], where: '[변수] 탭 🎲 후보 풀',
     what: '후보에서 N개를 중복 없이 뽑아 목록에 (풀은 탭에서, 효과 `sample`은 패치로 됨)',
     on: (s) => fmN(s.pools) > 0 },
-  { id: 'assets', name: '에셋 팩', keys: ['assets'], where: '[에셋 관리자]',
-    what: '상황에 맞는 캐릭터 이미지를 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2)로 올리고, 번호 없이 부르면 리수가 그중 무작위',
-    on: (s) => fmN(s.assets?.packs) > 0 },
+  { id: 'assets', name: '에셋 팩·VN 무대', keys: ['assets', 'vn'], where: '[에셋 관리자]',
+    what: '상황에 맞는 캐릭터 이미지를 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2), 번호 없이 부르면 무작위. VN 무대를 켜면 응답이 그림 + 대사창',
+    on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
     what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
   { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
@@ -23203,6 +23235,7 @@ function featureDigestLines(s) {
   for (const lc of (Array.isArray(s.liveChoices) ? s.liveChoices.filter(fmObj) : fmObj(s.liveChoices) ? [s.liveChoices] : [])) lines.push(`- **보조 갈림길**: ${brief(lc)}`);
   if (fmObj(s.rules?.randomEvents?.gauge)) lines.push(`- **사건 게이지**: ${brief(s.rules.randomEvents.gauge)}`);
   if (fmN(s.pools)) lines.push(`- **후보 풀**: ${s.pools.filter(fmObj).map((p) => `\`${p.id}\`${p.label ? `(${p.label})` : ''} 후보 ${fmN(p.items)}개`).join(' · ')}`);
+  if (fmObj(s.vn) && s.vn.on === true) lines.push(`- **VN 무대**: 배치 ${s.vn.layout ?? 'right'} · 배경 \`${s.vn.bg?.pattern ?? 'bg.{place}.{time}.{weather}'}\``);
   if (fmN(s.assets?.packs)) lines.push(`- **에셋 팩**: ${s.assets.packs.filter(fmObj).map((p) => '`' + (p.id ?? p.label ?? '?') + '`').join(' ')}`);
   if (s.suggest) lines.push(`- **행동 제안**: ${brief(s.suggest)}`);
   return lines.length ? ['', '### 이 봇에 켜진 시스템 기능 — 패치로 못 다룹니다. 지금 설정을 참조만 하세요 (고칠 자리는 기능 지도)', ...lines] : [];
@@ -23318,6 +23351,7 @@ function schemaIsBlank(s) {
     // 에셋 팩 (v0.64) — 변수 0개여도 팩이 있으면 빈 봇이 아니다. 여기서 빠뜨리면
     // 에셋 전용 봇이 "아직 스키마가 없습니다" 취급을 받아 기능 카드도 패치 경로도 안 열린다.
     + n(s.assets && s.assets.packs)
+    + (s.vn && s.vn.on === true ? 1 : 0)   // VN 무대 (v1.29.0) — 배경만 쓰는 VN도 절 하나
     + n(s.setup && s.setup.presets)
     // 변수 없이 도는 절 (v1.15.1) — 시나리오·게시판·비밀만 있는 봇도 빈 봇이 아니다. validate.activeSections와 같은 목록을
     // 여기 다시 적는 건 테스트 하니스가 이 함수를 잘라 쓰기 때문(금지 #8) — 절이 늘면 둘 다 고친다.
@@ -36183,6 +36217,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (p.startsWith('$.board')) return '보드';
       if (p.startsWith('$.shop') || p.startsWith('$.shops')) return '상점';
       if (p.startsWith('$.assets')) return '에셋 팩';
+      if (p.startsWith('$.vn')) return '에셋 팩';   // 🎬 VN 무대 카드가 그 탭에 있다
       if (p.startsWith('$.actions')) return '액션';
       if (p.startsWith('$.checks')) return '판정';
       if (p.startsWith('$.scenario')) return '시나리오';
@@ -45771,6 +45806,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       + `<div style="margin-top:8px;opacity:.85;">같이 따라가는 것 (자동): ${autoBits.length ? autoBits.join(' / ') : '없음'}</div>`
       + (() => { const bgs = bundleMod.mapBgNames(built.data && built.data.schema);   // 🖼 배경 그림은 카드 에셋 — 파일에 안 실린다 (v1.26.0)
         return bgs.length ? `<div class="status-warn" style="margin-top:4px;">🖼 지도 배경 그림 ${bgs.length}장(${bgs.slice(0, 6).map(escapeText).join(', ')}${bgs.length > 6 ? ' …' : ''})은 파일에 안 들어가요 — 받는 분이 같은 이름으로 카드에 이미지 에셋을 넣어야 보여요. 그림 파일을 같이 나눠 주세요</div>` : ''; })()
+      + (built.data && built.data.schema && built.data.schema.vn
+        ? '<div class="status-warn" style="margin-top:4px;">🖼 VN 무대 배경 그림(bg.… 꼴)은 카드 에셋이라 파일에 안 실려요 — 그림 파일을 같이 나눠 주세요</div>' : '')
       + `<div style="margin-top:4px;">${built.errors.length
         ? `<span class="status-bad">⚠ 이대로는 내보낼 수 없어요:<br>${built.errors.slice(0, 6).map(escapeText).join('<br>')}${built.errors.length > 6 ? `<br>외 ${built.errors.length - 6}건` : ''}</span>`
         : '<span class="status-ok">✓ 이 조각만으로 설치돼요 (검증 통과) — 값(진행 상태)은 안 실리고, 받는 쪽에서 시작값으로 서요</span>'}</div>`

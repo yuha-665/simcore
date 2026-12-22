@@ -297,6 +297,87 @@ if (vn && vn.renderVnMessage) {
   ck('③ 컷이 60을 넘으면 층은 60까지 (안 바뀌는 층이 위를 덮지 않게)', (vn.renderVnMessage(Array.from({ length: 65 }, (_, i) => `글${i} <img="azki.${i % 2 ? 'sad' : 'smile'}"> 끝`).join('\n\n'), ctx()).html.match(/class="sim-vn-layer/g) || []).length === 60, '');
 } else ck('③ renderVnMessage가 있다', false, '작업 4 아직');
 
+// ── ④ 검증 배선 · 기능 지도 · 이름표 (작업 5) ──
+const VAL = SC.require('validate');
+const TPL = SC.require('templates').TEMPLATES;
+const readJson = (p) => JSON.parse(fs.readFileSync(__P(p), 'utf8'));
+/** 지도 + 시간 + 에셋 팩이 있는 VN 봇 (④~⑧이 같이 쓴다) */
+const VNBOT = {
+  simcore: '0.1', meta: { name: 'vn-test' },
+  time: { start: '2026-05-20 15:00', advance: 'explicit', expose: ['hour', 'minute'] },
+  vars: [
+    { id: 'loc', label: '위치', type: 'enum', init: '숙소', enum: ['숙소', '부두'] },
+    { id: 'weather', label: '날씨', type: 'enum', init: '맑음', enum: ['맑음', '비'] },
+    { id: 'hp', label: '체력', type: 'int', init: 80, min: 0, max: 100 },
+  ],
+  updater: { mode: 'aux', allow: [{ id: 'loc' }, { id: 'weather' }, { id: 'hp', maxDelta: 10 }] },
+  map: { locVar: 'loc', places: [{ name: '숙소', x: 20, y: 20 }, { name: '부두', x: 70, y: 70 }] },
+  assets: { by: 'main', packs: [{ id: 'azki', sep: '.', format: '<img="{name}">', slots: [{ id: 'who', values: ['azki', 'mina'] }, { id: 'emo', values: ['smile', 'sad'] }] }] },
+  statusUI: { mode: 'template', template: '<div>체력 {hp}</div>' },
+  vn: { on: true, bg: { places: { 숙소: 'quarters', 부두: 'dock' }, times: [{ word: 'day', when: 'hour >= 7 and hour < 18' }, { word: 'night', when: '1' }], weatherVar: 'weather', weather: { 맑음: 'clear', 비: 'rain' } } },
+};
+const cloneJ = (o) => JSON.parse(JSON.stringify(o));
+{
+  const vnIssues = (s) => { const r = VAL.validateSchema(s); return [...r.errors.map((e) => 'E ' + e.path), ...r.warnings.map((w) => 'W ' + w.path)].filter((x) => x.includes('$.vn')); };
+  const all = VAL.validateSchema(VNBOT);
+  eq('④ VN 봇: 오류 0 · VN 경고 0', [all.errors, vnIssues(VNBOT)], [[], []]);
+  const mut = (fn) => { const s = cloneJ(VNBOT); fn(s); return vnIssues(s); };
+  eq('④ 오류 경로: 숫자 범위', mut((s) => { s.vn.stagePct = 5; }), ['E $.vn.stagePct']);
+  eq('④ 오류 경로: 시간대 식 · 없는 날씨 변수', mut((s) => { s.vn.bg.times[0].when = 'nope > 1'; s.vn.bg.weatherVar = 'x'; }), ['E $.vn.bg.times[0].when', 'E $.vn.bg.weatherVar']);
+  eq('④ 경고: 지도에 없는 장소', mut((s) => { s.vn.bg.places.달 = 'moon'; }), ['W $.vn.bg.places.달']);
+  eq('④ 지도의 구역 · 다른 장의 장소도 안다', mut((s) => { s.map.zones = [{ label: '항구 구역', x: 1, y: 1, w: 9, h: 9 }]; s.map.sheets = [{ id: 'b1', label: '지하', places: [{ name: '창고', x: 5, y: 5 }] }]; s.vn.bg.places['항구 구역'] = 'port'; s.vn.bg.places.창고 = 'cellar'; }), []);
+  eq('④ 경고: hour를 노출하지 않음', mut((s) => { s.time.expose = ['minute']; s.vn.bg.times = [{ word: 'day', when: '1' }]; }), ['W $.vn.bg.pattern']);
+  eq('④ 경고: 에셋 팩 없음', mut((s) => { delete s.assets; }), ['W $.vn']);
+  eq('④ activeSections: 켰을 때만', [VAL.activeSections({ vn: { on: true } }), VAL.activeSections({ vn: { on: false } }), VAL.activeSections({})], [['VN 무대'], [], []]);
+  eq('④ 변수 없이 VN만 있는 봇도 통과', VAL.validateSchema({ simcore: '0.1', meta: { name: 'x' }, vars: [], vn: { on: true, bg: { pattern: 'bg.room' } } }).errors, []);
+  const noisy = Object.entries(TPL).filter(([, t]) => vnIssues(t.schema).length).map(([k]) => k);
+  ck('④ 내장 템플릿 16종: VN 관련 오류 · 경고 없음', Object.keys(TPL).length === 16 && !noisy.length, noisy.join(', '));
+  for (const f of ['../베리디아/베리디아-번들.json', '../얼헌 개조용/배포용/simcore-bundle-얼터헌터.json']) {
+    const e = readJson(f).lorebook.map((l) => { try { const o = JSON.parse(l.content); return o && o.simcore ? o : null; } catch (x) { return null; } }).find(Boolean);
+    ck(`④ 리포 봇: VN 관련 오류 · 경고 없음 (${f.split('/').pop()})`, !!e && !vnIssues(e).length, e ? J(vnIssues(e)) : '스키마를 못 찾음');
+  }
+  eq('④ 패치 힌트', SC.require('patch').UNSUPPORTED_HINT.vn, '[에셋 관리자]');
+  ck('④ 번들 이름표', src.includes("['vn', 'VN 무대']"), '');
+  ck('④ 조각 내보내기: VN 배경 그림 안내', src.includes('🖼 VN 무대 배경 그림') && /built\.data\.schema\.vn/.test(src), '');
+  const blankSrc = src.slice(src.indexOf('function schemaIsBlank(s) {')); const body = blankSrc.slice(0, blankSrc.indexOf('\n}\n') + 2);
+  const blank = (0, eval)(`(${body})`);
+  eq('④ schemaIsBlank: VN만 있어도 빈 봇이 아니다', [blank({ vn: { on: true } }), blank({}), blank({ vn: { on: false } })], [false, true, true]);
+  const area = src.slice(src.indexOf('const areaLabel = (path)'));
+  ck("④ 편집기 areaLabel: $.vn → '에셋 팩' 탭", /startsWith\('\$\.vn'\)\) return '에셋 팩'/.test(area.slice(0, area.indexOf("return '작업본';"))), '');
+}
+
+// ── ⑤ 엔진 — move_at (작업 6) ──
+{
+  const E = SC.require('engine');
+  const LINE = 'also include "move_at"';
+  const pr = (s) => E.buildAuxPrompt(s, E.initState(s), '서사.', '유저 글', null);
+  const mut = (fn) => { const s = cloneJ(VNBOT); fn(s); return s; };
+  ck('⑤ 보조 지시: VN + 장소 변수 + {place}면 한 줄', pr(VNBOT).split(LINE).length === 2 && pr(VNBOT).includes('(you change "loc")') && pr(VNBOT).includes('copied EXACTLY from the paragraph where the new place begins'), pr(VNBOT).slice(-500));
+  ck('⑤ 보조 지시: 지도 없이 placeVar로도', pr(mut((s) => { delete s.map; s.vn.bg.placeVar = 'loc'; })).includes(LINE), '');
+  for (const [n, fn] of [['VN 끔', (s) => { s.vn.on = false; }], ['VN 없음', (s) => { delete s.vn; }], ['장소 변수 없음', (s) => { delete s.map; }], ['{place}가 없는 이름 꼴', (s) => { s.vn.bg.pattern = 'bg.{time}'; }]]) {
+    ck(`⑤ 보조 지시: ${n} → 없음`, !pr(mut(fn)).includes('move_at'), '');
+  }
+  ck('⑤ 보조 지시: 루아 브리지 굽기에는 없다', !E.buildAuxPrompt(VNBOT, E.initState(VNBOT), '서사', '', null, { allowAll: true }).includes('move_at'), '');
+  eq('⑤ 끈 봇의 프롬프트 = 절이 없는 봇의 프롬프트', pr(mut((s) => { s.vn.on = false; })), pr(mut((s) => { delete s.vn; })));
+  ck('⑤ 내장 템플릿 16종: 보조 지시에 없다', Object.values(TPL).every((t) => !E.buildAuxPrompt(t.schema, E.initState(t.schema), '서사.', '', null).includes('move_at')), '');
+
+  const pa = (v) => E.parseAuxResponse(JSON.stringify({ changes: {}, move_at: v })).moveAt;
+  eq('⑤ 읽기: 앞뒤 공백을 뗀다', pa('  사무실 문을 열자  '), '사무실 문을 열자');
+  eq('⑤ 읽기: 숫자 · 빈 글 · null → null', [pa(3), pa('  '), pa(null)], [null, null, null]);
+  eq('⑤ 읽기: 80자에서 자른다', pa('가'.repeat(81)).length, 80);
+  eq('⑤ 읽기: move_at만 온 응답도 알아듣는다 · changes 안에 넣어 온 것도', [E.parseAuxResponse('{"move_at":"부두에 닿았다"}')?.moveAt, E.parseAuxResponse('{"changes":{"loc":"부두","move_at":"부두에 닿았다"}}')], ['부두에 닿았다', { ...E.parseAuxResponse('{"changes":{"loc":"부두"}}'), moveAt: '부두에 닿았다' }]);
+
+  const out = (s, changes, moveAt) => E.outputPhase(s, E.initState(s), changes, {}, { rng: () => 0.5, moveAt }).state;
+  eq('⑤ 정산: 장소가 바뀌고 인용이 있으면 적는다', out(VNBOT, { loc: '부두' }, '부두에 닿았다').meta.vnMove, { anchor: '부두에 닿았다' });
+  eq('⑤ 정산: 장소가 그대로거나 인용이 없으면 null', [out(VNBOT, { hp: -1 }, '부두에 닿았다').meta.vnMove, out(VNBOT, { loc: '부두' }, null).meta.vnMove, out(VNBOT, { loc: '숙소' }, 'x').meta.vnMove], [null, null, null]);
+  ck('⑤ 정산: 끈 봇에는 자리도 안 생긴다', !('vnMove' in out(mut((s) => { s.vn.on = false; }), { loc: '부두' }, '부두에 닿았다').meta), '');
+  {
+    const next = E.outputPhase(VNBOT, out(VNBOT, { loc: '부두' }, '부두에 닿았다'), {}, {}, { rng: () => 0.5 }).state;
+    eq('⑤ 정산: 다음 턴에 지난 인용이 남지 않는다', next.meta.vnMove, null);
+  }
+  ck('⑤ session이 넘긴다', /moveAt: parsed\.moveAt \?\? null/.test(src), '');
+}
+
 let p = 0, f = 0;
 for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
 console.log(`\n${p} passed, ${f} failed`);

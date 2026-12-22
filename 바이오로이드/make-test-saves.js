@@ -7,7 +7,7 @@ const __P = (...p) => path.resolve(__dirname, ...p);
 const src = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8');
 (0, eval)(src.slice(src.indexOf('const SimCore = (() => {'), src.indexOf('(async () => {')) + '\n;globalThis.__SC = SimCore;');
 const SC = globalThis.__SC, engine = SC.require('engine'), { SimSession } = SC.require('session'), { EPOCH_KEY } = SC.require('time');
-const { seededRng } = SC.require('rng'), { applyUpgrade } = SC.require('party');
+const { seededRng } = SC.require('rng'), { applyUpgrade } = SC.require('party'), assetsMod = SC.require('assets');
 const S = JSON.parse(fs.readFileSync(__P('바이오로이드-스키마.json'), 'utf8'));
 const OUT = __P('점검세이브');
 
@@ -34,6 +34,12 @@ const CASES = [
     want: (go) => ({ ok: go.look(go.state, 'hot_days') === 4 && go.look(go.state, 'weekday') === '일', say: String(go.look(go.state, 'sky_week')).trim() }) },
   { file: '5-구제-대출', day: 13, vars: { ...NEWS, credits: 20, milk: 2, milk_val: 16, honey: 0, honey_val: 0, liquor: 0, liquor_val: 0, feed: 1, water: 1, fuel: 2, power: 60, a_cond: 35, weather: '흐림', temp: 19, interest_paid: false },
     want: (go) => { const s = go.inst(go.state, 'relief'), up = applyUpgrade(S, { ...s, vars: { ...s.vars, credits: 9999 } }, 'upg_kitchen'); return { ok: s.vars.relief_owed > 0 && s.vars.feed > 1 && !up.ok, say: `대출 뒤 사료 ${s.vars.feed} · 식수 ${s.vars.water} · 연료 ${s.vars.fuel} · 갚을 돈 ${s.vars.relief_owed}cr · 시설 잠김` }; } },
+  // 두 사람 그림 — 카나타가 막 깨어난 셋째 주 월요일 아침(배양 두 주를 건너뜀). 첫 응답이 첫 만남 장면이고 두 사람 팩이 다 열려 있다
+  ...(S.vars.some((v) => v.id === 'b_in') ? [{ file: '6-두-사람', day: 14, vars: { ...LIVING, ...NEWS, credits: 900, b_in: true, weather: '맑음', temp: 20 },
+    want: (go) => {
+      const lk = engine.makeLookup(S, go.state.vars), open = S.assets.packs.filter((p) => (assetsMod.packOpen ? assetsMod.packOpen(p, lk) : !p.when)).map((p) => p.id);
+      return { ok: open.some((id) => id.startsWith('azki')) && open.some((id) => id.startsWith('kanata')) && go.look(go.state, 'heads') === 2, say: `사람 ${go.look(go.state, 'heads')} · 열린 팩 ${open.join(' ')}` };
+    } }] : []),
 ];
 
 const known = new Set(S.vars.map((v) => v.id));

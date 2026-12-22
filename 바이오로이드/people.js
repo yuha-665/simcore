@@ -15,9 +15,9 @@ module.exports = [
     good: '우유', likes: '콩 스튜', weak: '술',
   },
   {
-    // 임시 — 시트가 오면 고친다
+    // 특기 · 좋아하는 요리 · 약점은 임시 — 시트가 오면 고친다. 그림 폴더는 집 PC 정리본 이름 그대로(표정 153 · 장면 297, 2026-12-22)
     id: 'b', name: '카나타', key: 'kanata', outfit: 'nude', start: false, job: '꿀', rest: '2일',
-    dir: 'E:/0.Risu/nai/카나타', face: '카나타 감정 (심코어)', scene: '카나타 NSFW (심코어)',
+    dir: 'E:/0.Risu/nai/카나타', face: '축약 감정 프리셋 카나타', scene: '카나타 NSFW',
     good: '꿀', likes: '사탕무 조림', weak: '연료',
   },
 ];

@@ -445,8 +445,9 @@ console.log('━━ 사건 · 난이도 ━━');
       const ends = [st, ...(ev.choices || []).map((_, i) => { const r = pickN(bot, st, i + 1, { arm: ['sleep'] }); if (r.no) wrong.push(`${ev.id}#${i + 1}:${r.no}`); return r.state; })].filter(Boolean);
       for (const e of ends) for (const v of bot.vars) { const x = e.vars[v.id]; if (v.type === 'int' && (!Number.isFinite(x) || x < v.min || x > v.max)) wrong.push(`${ev.id}:${v.id}=${x}`); }
     }
+    // 배포 봇(S)의 사람 수는 그림이 있는 사람 수(READY)다 — 카나타 그림이 들어오면 S도 둘
     const n = S.rules.randomEvents.table.length, m = TWO.rules.randomEvents.table.length;
-    return [n === BASE_EVENTS + 2 && m === BASE_EVENTS + 4 && !wrong.length, wrong.slice(0, 6).join(' ') || `${n}종 · 둘이면 ${m}종`];
+    return [n === BASE_EVENTS + 2 * READY.length && m === BASE_EVENTS + 4 && !wrong.length, wrong.slice(0, 6).join(' ') || `${n}종(${READY.length}명) · 둘이면 ${m}종`];
   });
   check('마을 사건은 그 장소가 열린 뒤에만 · 합류 전인 사람의 사건은 안 나온다', () => {
     const { evaluate, truthy } = SC.require('expr'), open = (st, id) => { const e = TWO.rules.randomEvents.table.find((x) => x.id === id); return !!evaluate(e.when, engine.makeLookup(TWO, st.vars), null); };
@@ -459,7 +460,9 @@ console.log('━━ 사건 · 난이도 ━━');
     const { bot, st } = burst(S, 'festival', { a_cond: 50, a_mood: 50 }), F = T.events.festival;
     const go = pickN(bot, st, 1, { arm: ['sleep'] }), stay = pickN(bot, st, 2, { arm: ['sleep'] });
     const seen = pickN(bot, st, 1).state, next = turn(bot, go.state, { arm: ['sleep'] }).state;
-    const cond = go.state.vars.a_cond - st.vars.a_cond - look(bot, seen, 'sky_rest'), g = [look(bot, seen, 'a_now'), go.state.vars.a_did, go.state.vars.a_got, cond, go.state.vars.fest, stay.state.vars.a_did, stay.state.vars.a_got > 0, next.vars.a_did];
+    // 일한 날은 생산 판정이 돈다 — 불량(전부 버림)이면 0병이라 "0병보다 많다"는 주사위 운이었다(사람이 늘면 굴림 순서가 밀린다)
+    const worked = stay.state.vars.a_res !== '—' && (stay.state.vars.a_got > 0 || stay.state.vars.a_res === '불량');
+    const cond = go.state.vars.a_cond - st.vars.a_cond - look(bot, seen, 'sky_rest'), g = [look(bot, seen, 'a_now'), go.state.vars.a_did, go.state.vars.a_got, cond, go.state.vars.fest, stay.state.vars.a_did, worked, next.vars.a_did];
     return [J(g) === J(['광장 축제', '축제', 0, F.cond, false, '우유', true, '휴식']) && go.state.vars.a_mood > stay.state.vars.a_mood, J(g)];
   });
   check("고르지 않으면 — 이튿날 '오늘' 항목은 잠기고, 사흘째 입력에 끝 항목으로 흘러간다", () => {

@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.45.1
-//@display-name SimCore (시뮬 엔진) v1.45.1 📡 방송 자막
+//@version 1.46.0
+//@display-name SimCore (시뮬 엔진) v1.46.0 🎵 배경음악
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,13 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.46.0 ───────────────────────────────────────────────
+// 🎵 배경음악 (2026-12-24, 유저) — vn.bgm을 적은 봇만. 전체화면에서 장면에 맞는 곡이 흐른다.
+// - 장소 · 시각 · 날씨 같은 상태로 곡을 고르고, 정해 둔 그림이 나오면 그때부터 그 글이 끝날 때까지 다른 곡으로 바꿀 수 있다(packs · skip).
+// - 앞 곡이 서서히 작아지며 새 곡이 커진다. 떠났던 곡으로 돌아오면 듣던 데서 이어진다. 끝나면 되풀이한다.
+// - [🎵 음악] 단추로 보통 · 작게 · 꺼짐 · 크게. 브라우저 탭이 가려지거나 전체화면을 끄면 멈춘다.
+// - 카드 추가 에셋에 mp3로 넣는다. 만드는 법과 까닭은 core/bgm.js.
 //
 // ── v1.45.1 ───────────────────────────────────────────────
 // 방송을 눌러서 읽다 ◀로 돌아가면 채팅도 그 묶음까지 되돌아간다 (2026-12-23, 유저 실기 — 스크롤로 읽을 때와 같게). [채팅 갱신]으로 받은 줄은 시간으로 올라온 것이라 남는다.
@@ -3822,6 +3829,7 @@
   const questMod = SimCore.require('quest');       // 의뢰판 (v1.7.9)
   const mapMod = SimCore.require('map');           // 지도 (v1.23.0)
   const vnMod = SimCore.require('vn');             // 🎬 VN 무대 (v1.29.0)
+  const bgmMod = SimCore.require('bgm');           // 🎵 배경음악 (v1.46.0)
   const scheduleMod = SimCore.require('schedule'); // 📅 주간 일정 (v1.28.0) — 게임 패널 8호
   const profileMod = SimCore.require('profile');   // 🔀 프로필 (v1.24.0) — 한 봇에 판 여러 벌, 채팅마다 하나
   const bundleMod = SimCore.require('bundle');     // 🧩 번들 조각 · 업데이트 병합 (v1.25.0)
@@ -7141,7 +7149,7 @@
   const VN_ASSETS_TTL_MS = 10000;
   /** 채팅별 기억 — 상태 캐시(histStates)가 새로 서면 같이 새로 선다 (채팅 전환 · 초기화) */
   function vnMem() {
-    if (!vnCache || vnCache.key !== histStates) vnCache = { key: histStates, start: new Map(), chars: new Map(), btns: new Map(), pages: new Map(), at: new Map(), assets: null, assetsAt: 0 };
+    if (!vnCache || vnCache.key !== histStates) vnCache = { key: histStates, start: new Map(), chars: new Map(), btns: new Map(), pages: new Map(), at: new Map(), hot: new Map(), assets: null, assetsAt: 0 };
     return vnCache;
   }
   function vnKeep(map, k, v) {
@@ -7229,10 +7237,11 @@
         if (fresh && at.ring === undefined) at.ring = Date.now();
         mem.sounds = [base.fx.sound.filter((x) => vnMod.soundFile(x.name, assets.set)).length, base.fx.sound.length];
       }
+      if (base.bgm) { const l = [...new Set(base.bgm.map((x) => x.name))]; mem.tunes = [l.filter((x) => vnMod.soundFile(x, assets.set)).length, l.length]; }   // 배경음악 (v1.46.0)
       const r = vnMod.renderVnMessage(stripMarkers(content), {
         cfg, n, assetSet: assets.set, picks: assets.picks,
         packs: [...open, ...packs.filter((p) => !open.includes(p))],   // 닫힌 팩도 뒤에 — 이미 쓴 태그는 조건이 닫힌 뒤에도 그림이다
-        startWords: from && from.words, startPlace: from && from.place, endWords: end.words, endPlace: end.place, startSky: from && from.sky, endSky: end.sky,
+        startWords: from && from.words, startPlace: from && from.place, endWords: end.words, endPlace: end.place, startSky: from && from.sky, endSky: end.sky, startTune: from && from.tune, endTune: end.tune, wasHot: !!mem.hot.get(Math.max(-1, ...[...mem.hot.keys()].filter((k) => k < n))),
         cueScenes: (specs) => { let s = st; return specs.map((x) => vnScene(sch, cfg, s = vnMod.cueState(sch, cfg, s, x))); },   // 무대 지시 (v1.38.0) — 앞 지시에 이어 쌓는다
         moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
@@ -7240,9 +7249,10 @@
         cast: onAir ? { live: onAir.live, chat: onAir.chat, drip: n >= last && castDrip?.s === session ? castDrip : null, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok } : null,
         at: { i: at.i, age: at.done ? 1e9 : Date.now() - at.t },
         fresh,
-        fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged, mute: vnFs.mute } : null,
+        fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged, mute: vnFs.mute, level: vnFs.bgm?.level } : null,
       });
       vnKeep(mem.pages, n, r.pages);
+      vnKeep(mem.hot, n, r.hot);
       if (r.lastChars.length) vnKeep(mem.chars, n, r.lastChars); else mem.chars.delete(n);
       vnKeep(mem.btns, n, buttons);
       return r.html;
@@ -7253,7 +7263,7 @@
   // ── VN 전체화면 ── (v1.29.0, 확장층 — docs/design-권한-단계.md) 마지막 VN 메시지의 틀을 채팅 칸에 고정한다.
   // 플레이어가 [⛶]를 누르는 것이 곧 허가다: 누르기 전엔 메인 화면에 아무것도 안 쓰고, [▭] · 채팅 전환 · 언로드 · 제거에서 전부 걷는다.
   // 리수바드는 fixed를 화면이 아니라 어느 조상(main[data-chat-pane], contain:layout)에 가둔다 — 놓인 자리를 재서 어긋난 만큼 메운다.
-  const VN_FULL = ['sim-vn-full', 'sim-vn-hidebox', 'sim-vn-center', 'sim-vn-paged', 'sim-vn-mute'];
+  const VN_FULL = ['sim-vn-full', 'sim-vn-hidebox', 'sim-vn-center', 'sim-vn-paged', 'sim-vn-mute', 'sim-vn-mu-low', 'sim-vn-mu-off', 'sim-vn-mu-high'];
   let vnSyncing = null;
   /**
    * 리수에게 물은 것의 답을 ms까지만 기다린다 (v1.34.0). 답은 드물게 영영 안 온다 — 그때 기다리는 채로 두면 클릭 잠금 · 순찰이 안 풀려
@@ -7332,7 +7342,7 @@
         me.miss = t && frames.length ? 0 : (me.miss || 0) + 1;
         const up = !me.miss || (!!me.up && me.miss < 5);
         if (up !== !!me.up) { me.up = up; syncUtilButtons().catch(() => {}); }
-        if (me.miss) return;
+        if (me.miss) { if (me.miss >= 5) bgmWant(me, null); return; }   // 다른 화면으로 갔다 — 음악도 쉰다
         const top = frames.reduce((a, b) => (b.n > a.n ? b : a));
         me.live = /sim-vn-live/.test(top.cls);   // 라이브 방송은 제 배치가 있다 — 가운데 배치 · 대화창 숨기기를 안 건다 (v1.42.0)
         const rects = await Promise.all(frames.map((f) => f.el.getBoundingClientRect()));
@@ -7370,7 +7380,7 @@
           // 메시지 안에서 보던 글을 전체화면으로 — 서 있던 그림은 이미 움직였다. 소리를 기다리게 하면 자세가 풀리고 또 튄다 (v1.44.0)
           if (me.snd && !/sim-vn-full/.test(top.cls)) { const seen = await vnPart(top.el, `sim-vn-l-${me.paged ? vnMem().pages.get(top.n)?.[vnMem().at.get(top.n)?.i ?? 0]?.layer ?? 0 : 0}`, used); if (seen) await vnSetClass(seen, 'sim-vn-was', true); }
           await place();
-          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden && !me.live], ['sim-vn-center', me.center && !me.live], ['sim-vn-paged', me.paged], ...(me.snd ? [['sim-vn-mute', me.mute]] : [])]) await vnSetClass(top.el, c, on);
+          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden && !me.live], ['sim-vn-center', me.center && !me.live], ['sim-vn-paged', me.paged], ...(me.snd ? [['sim-vn-mute', me.mute]] : []), ...(me.bgm ? ['low', 'off', 'high'].map((x) => [`sim-vn-mu-${x}`, me.bgm.level === x]) : [])]) await vnSetClass(top.el, c, on);
           me.pins++;
           if (gone()) return;
           const r = await top.el.getBoundingClientRect();
@@ -7390,6 +7400,11 @@
           if (born) vnRing(me, me.paged ? vnMem().pages.get(top.n)?.[at.i]?.layer ?? 0 : 0, Date.now() - born > 2000);   // 늦었으면 소리 없이 자세만
           if (!me.paged) await vnStill(me, top, used);
           if (!me.rang) await vnHush(me, top.el, used);   // 전체화면을 켠 때
+        } else if (me.bgm && !me.paged && !gone()) await vnStill(me, top, used);
+        if (me.bgm && !gone()) {   // 배경음악 (v1.46.0) — 지금 보이는 층의 곡
+          const lay = await vnPart(top.el, me.paged ? 'sim-vn-lon' : `sim-vn-l-${me.still?.n === top.n ? me.still.k ?? 0 : 0}`, used);
+          const m = /sim-vn-tu-(\d+)/.exec(String((lay && await safeCall(lay, 'getClassName', 'className')) ?? ''));
+          if (lay) bgmWant(me, m ? me.bgm.names[Number(m[1])] ?? null : null);
         }
       } catch (e) { console.log('[simcore] VN 전체화면 맞추기 실패:', e.message); }
     };
@@ -7469,16 +7484,93 @@
     } catch { /* 순찰이 마저 본다 */ } finally { vnFree(used); }
   }
 
+  // ── 배경음악 (v1.46.0, vn.bgm) ──
+  // 소리 요소는 메시지 밖(문서 맨 끝의 안 보이는 칸)에 둔다 — 메시지는 다시 그려지거나 새 글에 밀리므로 거기 두면 그때마다 처음부터 난다.
+  // 칸이 둘이다: 하나에서 앞 곡의 꼬리가 작아지는 동안 다른 하나에서 새 곡이 커진다. 리수는 소리에 음량을 못 주게 하므로 조각마다 음량을 고친 mp3를 만들어 끼운다(core/bgm.js).
+  // 무엇을 틀지는 순찰(0.2초)이 정한다. 글을 빨리 넘길 때 곡이 따라 튀지 않게 0.5초 머문 장면의 곡만.
+  const BGM_DB = { mid: -6, low: -12, high: 0 }, BGM_NEXT = { mid: 'low', low: 'off', off: 'high', high: 'mid' }, BGM_STAY = 500, BGM_LAG = 0.1;   // 파일은 −20 LUFS, 표정 소리(−28dB쯤)가 묻히지 않게 보통이 −6dB. LAG = 끼운 뒤 소리가 나기까지(초), 크롬에서 잰 값
+  const bgmData = new Map();   // 카드에서 읽은 곡 — 캐릭터가 바뀌면 비운다
+  async function bgmLoad(name) {
+    if (bgmData.cha !== currentChaId) { bgmData.clear(); bgmData.cha = currentChaId; }
+    if (!bgmData.has(name)) bgmData.set(name, (async () => {
+      const list = (await Risuai.getCharacter())?.additionalAssets || [], file = vnMod.soundFile(name, new Set(list.map((a) => a?.[0]))), hit = file && list.find((a) => a?.[0] === file);
+      if (!hit || !Risuai.readImage) return null;
+      const got = await Risuai.readImage(hit[1]);
+      const bytes = typeof got === 'string' ? Uint8Array.from(atob(got.slice(got.indexOf(',') + 1)), (c) => c.charCodeAt(0)) : got && (got instanceof Uint8Array ? got : new Uint8Array(got));
+      const info = bytes && bgmMod.parse(bytes);
+      return info ? { bytes, info } : null;
+    })().catch((e) => { console.log('[simcore] 배경음악 읽기 실패:', name, e.message); return null; }));
+    return bgmData.get(name);
+  }
+  /** 이 곡이 흐르게 한다(null = 멈춤). 순찰이 부른다 — 기다리지 않는다 */
+  function bgmWant(me, name) {
+    const b = me.bgm, now = Date.now();
+    if (!b) return;
+    const want = b.level === 'off' || (typeof document !== 'undefined' && document.hidden) || b.bad.has(name) ? null : name;
+    if (want !== b.want) { b.want = want; b.wantAt = now; }
+    if (b.busy || (b.play?.name ?? null) === want || (want && b.play && now - b.wantAt < BGM_STAY)) return;
+    vnWithin(bgmPlay(me, want), 15000, '배경음악').catch((e) => { b.busy = false; console.log('[simcore] 배경음악:', e.message); });
+  }
+  const bgmHere = (b) => bgmMod.where(b.play, (Date.now() - b.play.t) / 1000 - BGM_LAG, b.play.sec);
+  /** 앞 곡을 재우고 새 곡을 튼다. again = 같은 곡을 듣던 데서 음량만 바꿔 */
+  async function bgmPlay(me, name, again = false) {
+    const b = me.bgm, db = BGM_DB[b.level] ?? 0;
+    b.busy = true;
+    try {
+      const data = name ? await bgmLoad(name) : null;
+      if (name && !data) { b.bad.add(name); console.log('[simcore] 배경음악을 못 틀었다 — 카드 추가 에셋에 mp3로 있는지:', name); return; }
+      if (vnFs !== me) return;
+      if (!b.root) {
+        for (const x of await vnList(hitDoc, '.sim-bgm')) await x.remove();   // 갑자기 꺼진 판이 남긴 것
+        const root = await hitDoc.createElement('div'), boxes = [await hitDoc.createElement('div'), await hitDoc.createElement('div')];
+        await root.setClassName('sim-bgm'); await root.setStyleAttribute('display:none');
+        for (const x of boxes) await root.appendChild(x);
+        await (await hitDoc.querySelector('body')).appendChild(root);
+        Object.assign(b, { root, boxes, cur: 0 });
+      }
+      const old = b.play, from = data ? (again && old ? bgmHere(b) : b.at.get(name) ?? 0) : 0;
+      const opt = { from, db, ...(again ? { fadeIn: 0.15 } : {}) }, url = data && bgmMod.dataUrl(bgmMod.song(data.bytes, data.info, opt));   // 오래 걸리는 계산을 먼저 — 그다음 앞 곡을 재운다
+      if (old && !again) {
+        const at = bgmHere(b), was = await bgmLoad(old.name);
+        b.at.set(old.name, at);
+        await b.boxes[b.cur].setInnerHTML(was ? `<audio autoplay src="${bgmMod.dataUrl(bgmMod.tail(was.bytes, was.info, { at, db: old.db }))}"></audio>` : '');
+        b.cur = 1 - b.cur;
+      }
+      b.play = null;
+      if (data && vnFs === me) {
+        await b.boxes[b.cur].setInnerHTML(`<audio autoplay loop src="${url}"></audio>`);
+        b.play = { name, from, db, count: bgmMod.span(data.info, from, 150), n: data.info.n, sec: data.info.sec, t: Date.now() };
+      }
+    } catch (e) { console.log('[simcore] 배경음악 실패:', e.message); if (name) b.bad.add(name); }
+    finally { b.busy = false; if (vnFs !== me) bgmEnd(me); }
+  }
+  /** 전부 걷는다 — 흐르던 곡은 꼬리를 남기고. now = 바로(언로드) */
+  async function bgmEnd(me, now = false) {
+    const b = me?.bgm, root = b?.root;
+    if (!root || b.busy) return;   // 트는 중이면 bgmPlay가 끝에서 부른다
+    b.root = null;
+    const drop = async () => { try { await root.remove(); vnFree([root, ...b.boxes]); } catch { /* 이미 없다 */ } };
+    try {
+      const was = !now && b.play && await bgmLoad(b.play.name);
+      if (was) { await b.boxes[b.cur].setInnerHTML(`<audio autoplay src="${bgmMod.dataUrl(bgmMod.tail(was.bytes, was.info, { at: bgmHere(b), db: b.play.db, sec: 1 }))}"></audio>`); setTimeout(drop, 1300); }
+      else await drop();
+    } catch { await drop(); }
+    b.play = null;
+  }
+
+  const vnBgmKey = () => `sim:vn-bgm:${currentChaId}`;
   const vnLayoutKey = () => `sim:vn-layout:${currentChaId}`, vnReadKey = () => `sim:vn-read:${currentChaId}`, vnSoundKey = () => `sim:vn-sound:${currentChaId}`;
   async function vnFsOn() {
     const cfg = vnMod.vnConfig(schema);
     if (vnFs || !hitDoc || !cfg) return;
-    const me = vnFs = { n: -1, pin: null, comp: { x: 0, y: 0 }, hidden: false, center: cfg.layout === 'center', paged: cfg.read === 'click', fit: 0, armed: vnArmed().join(), pins: 0, strip: false, timer: null, snd: !!cfg.fx?.sound, mute: false };
+    const me = vnFs = { n: -1, pin: null, comp: { x: 0, y: 0 }, hidden: false, center: cfg.layout === 'center', paged: cfg.read === 'click', fit: 0, armed: vnArmed().join(), pins: 0, strip: false, timer: null, snd: !!cfg.fx?.sound, mute: false,
+      bgm: cfg.bgm ? { names: cfg.bgm.map((r) => r.name), level: 'mid', want: undefined, wantAt: 0, play: null, busy: false, at: new Map(), bad: new Set(), root: null } : null };
     try {
       const [saved, read] = await Promise.all([vnLayoutKey(), vnReadKey()].map((k) => Risuai.pluginStorage.getItem(k)));
       if (saved === 'center' || saved === 'right') me.center = saved === 'center';
       if (read === 'click' || read === 'scroll') me.paged = read === 'click';
       if (me.snd) me.mute = await Risuai.pluginStorage.getItem(vnSoundKey()) === 'off';
+      if (me.bgm) { const lv = await Risuai.pluginStorage.getItem(vnBgmKey()); if (BGM_NEXT[lv]) me.bgm.level = lv; }
     } catch { /* 못 읽으면 봇 기본 배치 */ }
     if (vnFs !== me) return;
     if (me.snd) {   // 멈춘 순간을 바로 안다 — 못 거는 곳에서는 순찰(0.2초)이 본다
@@ -7503,11 +7595,13 @@
     }));
   }
   /** 전부 걷는다 — 고정 · 숨김 · 클래스 · 순찰. 켜져 있지 않으면 아무 일도 안 한다 */
-  async function vnFsOff() {
+  async function vnFsOff(now = false) {
     if (!vnFs) return;
     clearInterval(vnFs.timer);
     vnUnend(vnFs);
+    const was = vnFs;
     vnFs = null;
+    bgmEnd(was, now);
     try {
       if (vnSyncing) await vnSyncing;
       await vnClear(() => true);
@@ -7535,6 +7629,15 @@
       return;
     }
     if (hit.op === 'back') { await vnTurn(-1); return; }
+    if (hit.op === 'bgm') {   // 보통 → 작게 → 꺼짐 → 크게
+      const me = vnFs, b = me.bgm;
+      if (!b) return;
+      b.level = BGM_NEXT[b.level];
+      for (const f of await vnFrames()) if (f.n === me.n) for (const x of ['low', 'off', 'high']) await vnSetClass(f.el, `sim-vn-mu-${x}`, b.level === x);
+      if (b.play && !b.busy && b.level !== 'off') await bgmPlay(me, b.play.name, true);
+      try { await Risuai.pluginStorage.setItem(vnBgmKey(), b.level); } catch { /* 기억만 못 한다 */ }
+      return;
+    }
     const [k, c] = { swap: ['center', 'sim-vn-center'], read: ['paged', 'sim-vn-paged'], hide: ['hidden', 'sim-vn-hidebox'], snd: ['mute', 'sim-vn-mute'] }[hit.op];
     const on = vnFs[k] = !vnFs[k], n = vnFs.n;
     for (const f of await vnFrames()) if (f.n === n) await vnSetClass(f.el, c, on);
@@ -7627,8 +7730,8 @@
     const full = hitState !== 'on' ? '권한 없음 → [⛶] 숨김'
       : !vnFs ? '꺼짐'
         : `켜짐(${vnFs.n}번 메시지 · 다시 고정 ${vnFs.pins}${vnFs.lost ? ` · 끊긴 답 ${vnFs.lost}` : ''} · 갇힘 보정 ${Math.round(vnFs.comp.x)},${Math.round(vnFs.comp.y)}${vnFs.strip ? ' · 조작줄 비킴' : ''})`;
-    const se = vnMem().sounds;   // 표정 소리 (v1.43.0) — 카드에 있는 것 / 봇이 쓰는 것
-    return `VN 무대 · CSS 전환 ${css} · 전체화면 ${full}${se ? ` · 표정 소리 ${se[0]}/${se[1]}${vnFs?.mute ? '(끔)' : ''}` : ''}`;
+    const se = vnMem().sounds, mu = vnMem().tunes;   // 표정 소리 (v1.43.0) · 배경음악 (v1.46.0) — 카드에 있는 것 / 봇이 쓰는 것
+    return `VN 무대 · CSS 전환 ${css} · 전체화면 ${full}${se ? ` · 표정 소리 ${se[0]}/${se[1]}${vnFs?.mute ? '(끔)' : ''}` : ''}${mu ? ` · 배경음악 ${mu[0]}/${mu[1]}${vnFs?.bgm ? `(${vnFs.bgm.play?.name ?? '쉼'})` : ''}` : ''}`;
   }
   // ── VN 전체화면 끝 ──
 
@@ -13422,7 +13525,7 @@ count(목록)  has(목록, "항목")</pre>
   }
 
   await Risuai.onUnload(() => {
-    const vnOff = vnFsOff();   // 고정 · 숨김을 걷는다 (v1.29.0) — 여러 왕복이라 끝날 때까지 리수가 기다리게 약속을 돌려준다
+    const vnOff = vnFsOff(true);   // 배경음악은 꼬리 없이 바로. 고정 · 숨김을 걷는다 (v1.29.0) — 여러 왕복이라 끝날 때까지 리수가 기다리게 약속을 돌려준다
     clearInterval(switchTimer);
     if (luaPollTimer) clearInterval(luaPollTimer);
     if (outSettle) { clearTimeout(outSettle.timer); outSettle = null; }

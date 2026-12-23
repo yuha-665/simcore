@@ -7120,6 +7120,53 @@
           "crying_with_eyes_open"
         ]
       }
-    }
+    },
+    "bgm": [
+      {
+        "name": "bgm_close",
+        "when": "not cast_on",
+        "packs": [
+          "azki_scene",
+          "kanata_scene",
+          "aqua_scene"
+        ],
+        "skip": [
+          "hand_milking",
+          "nipples_tweaked.normal",
+          "female_ejaculation",
+          "masturbation.cum",
+          "pee",
+          "bowel_movements",
+          "alcohol"
+        ]
+      },
+      {
+        "name": "bgm_live",
+        "when": "cast_on"
+      },
+      {
+        "name": "bgm_rain",
+        "when": "weather == \"비\""
+      },
+      {
+        "name": "bgm_night",
+        "when": "not (hour >= 5 and hour < 17)"
+      },
+      {
+        "name": "bgm_winter",
+        "when": "weather == \"눈\""
+      },
+      {
+        "name": "bgm_town",
+        "when": "weekday == \"일\" or (location == \"언덕 전망대\" or location == \"호수 공원\" or location == \"숲속 산책로\" or location == \"강변\" or location == \"꽃밭\" or location == \"해변\" or location == \"캠핑장\" or location == \"온천\" or location == \"천문 관측소\" or location == \"놀이공원\" or location == \"마을 중심가\" or location == \"농산물 시장\" or location == \"광장\" or location == \"주택가\" or location == \"식당가\" or location == \"마을회관\" or location == \"의료센터\" or location == \"교육센터\" or location == \"복합상가\" or location == \"공동 농업단지\" or location == \"물류 터미널\" or location == \"발전 시설\" or location == \"건설단지\" or location == \"철도역\" or location == \"연구센터\" or location == \"소형 우주항\")"
+      },
+      {
+        "name": "bgm_winter",
+        "when": "month == 12 or month <= 2"
+      },
+      {
+        "name": "bgm_day"
+      }
+    ]
   }
 }

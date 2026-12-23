@@ -5685,6 +5685,7 @@ function varReferenceIndex(schema) {
   add(schema.calendar?.list, '달력', '일정 목록');
   ex(schema.board?.when, '보드', 'when');
   ex(schema.messenger?.when, '메신저', 'when');
+  for (const r of Array.isArray(schema.vn?.bgm) ? schema.vn.bgm : []) ex(r?.when, 'VN 무대', '배경음악');   // v1.46.0
   streamRefs(schema.stream, { ex: (e, what) => ex(e, '라이브 방송', what), tpl: (t, what) => tpl(t, '라이브 방송', what), set: (id, what) => add(id, '라이브 방송', what) });
   if (schema.messenger) {
     add(schema.messenger.contactsVar, '메신저', '연락처 목록');
@@ -18038,6 +18039,19 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         mark(bindInput((Array.isArray(l) ? l : []).join(', '), (x) => putSound(sounds.map((r, j) => (j === i ? [n, [...new Set(x.split(/[,，]/).map((v) => v.trim()).filter(Boolean))]] : r))), { cls: 'sce-w-l', ph: '예: surprised' }), 'fx-sound-of'),
         mini('지우기', 'fx-sound-del', () => putSound(sounds.filter((_, j) => j !== i))))),
       h('div', { class: 'sce-row' }, mini('소리 더하기', 'fx-sound-add', () => { let k = sounds.length + 1; while (`se_${k}` in sound) k++; putSound([...sounds, [`se_${k}`, []]]); }))));
+    // 배경음악 (v1.46.0) — 위에서부터 처음 맞는 곡. 팩을 적은 줄은 그 그림이 나온 때부터
+    const tunes = Array.isArray(V.bgm) ? V.bgm : [], setTunes = (l) => { if (l.length) V.bgm = l; else delete V.bgm; rerender(); };
+    const setTune = (i, x) => setTunes(tunes.map((r, j) => { if (j !== i) return r; const n = { ...r, ...x }; for (const k of Object.keys(n)) if (n[k] === '' || (Array.isArray(n[k]) && !n[k].length)) delete n[k]; return { name: '', ...n }; }));
+    const list = (x) => [...new Set(x.split(/[,，]/).map((w) => w.trim()).filter(Boolean))];
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '배경음악 — 카드의 추가 에셋에 넣은 mp3 이름을 적어요. 위에서부터 처음 맞는 곡이 전체화면에서 흘러요. 그림 팩을 적은 줄은 그 팩의 그림이 나온 때부터 그 글이 끝날 때까지예요. 조건 없는 곡은 맨 뒤에 두세요.'));
+    body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
+      ...tunes.map((r, i) => h('div', { class: 'sce-row' },
+        mark(bindInput(r?.name, (x) => setTune(i, { name: x.trim() }), { ph: '곡 이름' }), 'bgm-name'),
+        mark(bindInput(r?.when, (x) => setTune(i, { when: x.trim() }), { cls: 'sce-w-l', ph: '조건 — 예: weather == "비"' }), 'bgm-when'),
+        mark(bindInput((r?.packs || []).join(', '), (x) => setTune(i, { packs: list(x) }), { ph: '그림 팩 id' }), 'bgm-packs'),
+        mark(bindInput((r?.skip || []).join(', '), (x) => setTune(i, { skip: list(x) }), { ph: '뺄 그림' }), 'bgm-skip'),
+        mini('지우기', 'bgm-del', () => setTunes(tunes.filter((_, j) => j !== i))))),
+      h('div', { class: 'sce-row' }, mini('곡 더하기', 'bgm-add', () => setTunes([...tunes, { name: `bgm_${tunes.length + 1}` }])))));
     body.appendChild(h('div', { class: 'sce-board-section-copy' }, '날씨 효과 — 위에서부터 처음 맞는 줄이 무대에 내려요. 아래에 적은 실내 장소에서는 안 내려요.'));
     body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
       ...sky.map((r, i) => h('div', { class: 'sce-row' },

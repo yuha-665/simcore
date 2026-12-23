@@ -1,0 +1,45 @@
+// 바이오로이드 · 배경음악 변환 — 고른 곡(ogg)을 카드에 넣을 mp3로. 결과는 소리/배경음악/*.mp3, 출처 글은 소리/배경음악/출처.txt.
+//   FFMPEG=<ffmpeg.exe> node 바이오로이드/make-bgm.js [곡 모음 폴더]
+// 플러그인(core/bgm.js)이 mp3를 조각(프레임, 0.026초) 단위로 잘라 붙이고 조각마다 음량을 바꾼다. 그래서 보통 mp3와 다르게 만든다:
+//   · 앞 조각에 기대는 저장소(bit reservoir)를 끈다 — 어디서 잘라도 그 자리부터 제대로 난다.
+//   · 곡 길이를 조각의 배수로 맞춘다(많아야 0.02% 늘이거나 줄인다) — 끝 조각 뒤에 첫 조각을 붙이면 이음매가 없다.
+//   · 앞뒤에 곡의 끝과 처음을 덧대어 압축한 뒤 가운데만 남긴다 — 이음매의 소리가 진짜로 이어진 소리로 압축된다.
+const fs = require('fs'), path = require('path'), { execFileSync, spawnSync } = require('child_process');
+const FF = process.env.FFMPEG, SRC = process.argv[2] || 'E:/무려 bgm/저작권 무료 BGM 모음집 2024.11.09', OUT = path.join(__dirname, '소리', '배경음악');
+const HZ = 44100, FRAME = 1152, PAD = 20, DELAY = 1105, KBPS = 160, LUFS = -20;
+const TRACKS = [   // 유저가 고른 것 (2026-12-24)
+  ['bgm_day', 'Laid Back3', '낮의 일과', '1 서양 판타지/스토리 - 이벤트 BGM/감성적임 - 밝음, 일상적임/Laid_Back3_loop.ogg'],
+  ['bgm_rain', 'Piano Melancholy3', '비 오는 날', '2 현대/스토리 - 이벤트 BGM/감성적임 - 그리움, 서글픔/Piano_Melancholy3_loop.ogg'],
+  ['bgm_night', 'Memories6 (Piano)', '저녁과 밤', '2 현대/스토리 - 이벤트 BGM/차분함 - 감동적임, 따뜻함/Memories6_Piano_loop.ogg'],
+  ['bgm_town', 'Bustling Village', '마을과 장터', '1 서양 판타지/플레이 - 필드 BGM/마을/Bustling_Village_loop.ogg'],
+  ['bgm_live', 'Coffee Lounge', '저녁 방송', '1 서양 판타지/플레이 - 필드 BGM/시설 - 학교/Coffee_Lounge_loop.ogg'],
+  ['bgm_close', 'Memories6', '둘만의 시간', '2 현대/스토리 - 이벤트 BGM/차분함 - 감동적임, 따뜻함/Memories6_loop.ogg'],
+  ['bgm_winter', 'Powder Snow', '겨울', '1 서양 판타지/플레이 - 필드 BGM/마을 - 겨울/Powder_Snow_loop.ogg'],
+];
+if (!FF || !fs.existsSync(FF)) { console.log('FFMPEG에 ffmpeg.exe 경로를 적어 주세요'); process.exit(1); }
+const run = (args, input) => execFileSync(FF, ['-v', 'error', ...args], { input, maxBuffer: 1 << 30 });
+const tag = (id, text) => { const t = Buffer.from(`\0${text}`, 'latin1'), h = Buffer.alloc(10); h.write(id, 0, 'latin1'); h.writeUInt32BE(t.length, 4); return Buffer.concat([h, t]); };
+fs.mkdirSync(OUT, { recursive: true });
+for (const [name, title, , file] of TRACKS) {
+  const src = path.join(SRC, file);
+  const lufs = Number(/I:\s+(-?[\d.]+) LUFS/.exec(spawnSync(FF, ['-hide_banner', '-nostats', '-i', src, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stderr.split('Summary').pop())[1]);
+  const raw = run(['-i', src, '-ar', String(HZ), '-ac', '2', '-f', 'f32le', '-']), a = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), len = a.length / 2;
+  const n = Math.round(len / FRAME), size = n * FRAME, gain = 10 ** ((LUFS - lufs) / 20), fit = new Float32Array(size * 2);
+  for (let i = 0; i < size; i++) {   // 세 점이 아니라 네 점으로 잇는다(3차) — 끝에서는 처음으로 돌아간다
+    const x = i * len / size, k = Math.floor(x), t = x - k;
+    for (let c = 0; c < 2; c++) {
+      const [p0, p1, p2, p3] = [-1, 0, 1, 2].map((d) => a[((k + d + len) % len) * 2 + c]);
+      fit[i * 2 + c] = gain * (p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0))));
+    }
+  }
+  const pad = PAD * FRAME * 2, ext = new Float32Array(fit.length + pad * 2);
+  ext.set(fit.subarray(fit.length - pad)); ext.set(fit, pad); ext.set(fit.subarray(0, pad), pad + fit.length);
+  const mp3 = run(['-f', 'f32le', '-ar', String(HZ), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', `${KBPS}k`, '-reservoir', '0', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', '-'], Buffer.from(ext.buffer));
+  const at = [];
+  for (let p = 0; p + 4 <= mp3.length && mp3[p] === 0xff;) { at.push(p); if (((mp3[p + 4] << 1) | (mp3[p + 5] >> 7)) !== 0) throw new Error(`${name}: 앞 조각에 기대는 조각이 있다`); p += Math.floor(144000 * KBPS / HZ) + ((mp3[p + 2] >> 1) & 1); }
+  const first = PAD + Math.ceil(DELAY / FRAME), body = mp3.subarray(at[first], at[first + n]);
+  const tags = Buffer.concat([tag('TIT2', title), tag('TPE1', 'PeriTune'), tag('TCOP', 'PeriTune, CC BY 4.0, https://peritune.com/ (loudness and format changed)')]), head = Buffer.from([73, 68, 51, 3, 0, 0, tags.length >> 21 & 127, tags.length >> 14 & 127, tags.length >> 7 & 127, tags.length & 127]);
+  fs.writeFileSync(path.join(OUT, `${name}.mp3`), Buffer.concat([head, tags, body]));
+  console.log(`${name}.mp3 ← ${title} · ${(size / HZ).toFixed(1)}초 · ${n}조각 · ${lufs} → ${LUFS} LUFS · 길이 ${((size / len - 1) * 100).toFixed(4)}% · ${Math.round(body.length / 1024)}KB`);
+}
+fs.writeFileSync(path.join(OUT, '출처.txt'), ['배경음악: PeriTune (https://peritune.com/) — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)', '음량과 파일 형식을 바꾸었습니다.', '', ...TRACKS.map(([, title, where]) => `- ${title} (${where})`), ''].join('\r\n'));

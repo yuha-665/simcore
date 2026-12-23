@@ -54,6 +54,21 @@ const SOUND = {
 };
 
 const SUN = 'weekday == "일"';
+// 배경음악 (v1.46.0) — 소리/배경음악/의 mp3. 위에서부터 처음 맞는 곡. 곡은 유저가 골랐다(2026-12-24, 모두 PeriTune · 출처.txt)
+//   둘만의 시간 = 행위 그림이 나온 때부터 그 글이 끝날 때까지. 담당 일(채취)의 그림은 일과라 안 바꾼다(PRODUCE)
+const tunes = (people, pictures, work) => {
+  const packs = people.filter((p) => pictures[p.key]?.scene?.length).map((p) => `${p.key}_scene`), day = 'hour >= 5 and hour < 17', town = `(${TOWN.LIST.map((p) => `location == ${JSON.stringify(p.name)}`).join(' or ')})`;
+  return [
+    ...(packs.length ? [{ name: 'bgm_close', when: 'not cast_on', packs, skip: work }] : []),
+    { name: 'bgm_live', when: 'cast_on' },
+    { name: 'bgm_rain', when: 'weather == "비"' },
+    { name: 'bgm_night', when: `not (${day})` },
+    { name: 'bgm_winter', when: 'weather == "눈"' },
+    { name: 'bgm_town', when: `${SUN} or ${town}` },
+    { name: 'bgm_winter', when: 'month == 12 or month <= 2' },
+    { name: 'bgm_day' },
+  ];
+};
 // ── 날씨 ── 한 주 예보 · 기온이 몸에 닿는 만큼. 표는 numbers.js의 sky
 const SKY = T.sky, WEEK = ['월', '화', '수', '목', '금', '토', '일'], DAY7 = [1, 2, 3, 4, 5, 6, 7], BAND = Object.fromEntries(SKY.bands.map((b) => [b.name, b]));
 const SKY_ICON = { 맑음: '☀️', 흐림: '☁️', 비: '🌧️', 눈: '❄️' };
@@ -910,6 +925,7 @@ function buildSchema(people, pics) {
       sky: [{ fx: 'rain', when: 'weather == "비"' }, { fx: 'snow', when: 'weather == "눈"' }, { fx: 'heat', when: 'temp_band == "폭염" and weather == "맑음" and hour >= 9 and hour < 18' }],
       mood: MOOD, sound: SOUND,
     },
+    bgm: tunes(people, pics, PRODUCE.flatMap(([, vals]) => vals)),
   };
   return S;
 }

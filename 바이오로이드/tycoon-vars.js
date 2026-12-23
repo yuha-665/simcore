@@ -18,7 +18,7 @@ const { buildSchema, T, CROPS, LARDER, DISHES, PLAIN, EMPTY, MARKETS, GOODS, JOB
 const TOWN = require('./village');
 
 // 오래 걸리는 시험(이름 앞머리) — 하나씩 따로 띄워 나란히 돌린다. PART = 이 프로세스가 맡은 번호
-const SLOW = ['시세와 주문을 보고 품목을 바꾸는 12주', '자연 · 휴양을 다 연 10주', '굴림이 숫자표와 맞는다', '10주 판매 수입이 모의실험과', '한여름 여덟 주'];
+const SLOW = ['시세와 주문을 보고 품목을 바꾸는 12주', '자연 · 휴양을 다 연 10주', '굴림이 숫자표와 맞는다', '10주 판매 수입이 모의실험과', '한여름 여덟 주', '새 시설과 재조정까지 넣은 10주'];
 const PART = process.env.TYCOON_PART != null ? Number(process.env.TYCOON_PART) : null;
 const parts = PART != null ? [] : SLOW.map((_, i) => new Promise((done) => {
   require('child_process').execFile(process.execPath, [__filename], { env: { ...process.env, TYCOON_PART: String(i) } }, (e, out) => done(String(out).split(/\r?\n/).filter((l) => /^  [✓❗] /.test(l))));
@@ -47,6 +47,7 @@ const TWO = buildSchema(DUO, Object.fromEntries(DUO.map((p) => [p.key, PICS[p.ke
 // ── VN 배경 그림 이름 — 그림 폴더가 없는 PC에서도 시험하게 표로 짓는다(VN무대시험/README.md "배경 그림 넣기"의 표) ──
 const BG_FULL = ['dock', 'farm', 'millbrook', 'office', 'quarters', 'refinery', 'road', 'tanks'];   // 시간 셋 × 날씨 넷
 const BG_ONE = ['boiler', 'coop', 'garage', 'kitchen', 'production', 'warehouse'];                    // 실내 한 장짜리
+const BG_WAIT = { 욕실: 'bath', 휴게실: 'lounge' };   // 그림을 기다리는 실내 — 오면 BG_ONE으로 옮긴다. 그때까지 무늬 바탕이 맞다
 const BG_NAMES = [
   ...BG_FULL.flatMap((p) => ['day', 'evening', 'night'].flatMap((t) => Object.values(WEATHER_BG).map((w) => `bg.${p}.${t}.${w}`))),
   'bg.quarters.dawn',
@@ -226,6 +227,24 @@ console.log('━━ 하루 판정 ━━');
     let s = fresh(S); for (let i = 0; i < 4; i++) s = turn(quiet(), s, { changes: { a_care: 2, a_int: 1 } }).state;
     return [s.vars.a_care === 3 && s.vars.a_int === 14, J([s.vars.a_care, s.vars.a_int])];
   });
+  check('새 시설과 재조정까지 넣은 10주 — 모의실험과 6% 안 (우유 · 이틀 휴식 · 날마다 대화 · 욕실 · 휴게실 · 생산실 Lv3 · 첫 일요일에 단백 재조정)', () => {
+    const up = { upg_bath: 3, upg_lounge: 3, upg_made: 3 }; let sum = 0; const runs = 24;
+    for (let r = 0; r < runs; r++) {
+      let s = fresh(Q, { plot_3: '콩', ...up, tank_pick: '아즈키', mix_pick: '단백' });
+      for (let d = 0; d < 70; d++) {
+        const sun = look(Q, s, 'weekday') === '일';
+        if (sun) sum += s.vars.milk_val;
+        let st = withVars(s, { feed: 50, water: 50, fuel: 50, power: 100, a_care: 3, ...(sun ? { milk: 0, milk_val: 0 } : {}) });
+        if (d === 6) { const bean = st.vars.bean; st = withVars(engine.runInstant(Q, withVars(st, { bean: 6 }), 'tune_a').state, { bean: Math.max(0, bean - 6) }); }
+        s = engine.sendPhase(Q, engine.toggleAction(Q, st, 'sleep').state, { rng: seededRng('tycoon', r * 1000 + d, 'new') }).state;
+        delete s.meta.firedThisSend; s = engine.outputPhase(Q, s, {}, {}, { rng: seededRng('tycoon', d, 'o') }).state;
+      }
+      if (s.vars.a_apt !== '단백') return [false, '재조정이 안 됐다'];
+    }
+    let sim = 0; for (let i = 0; i < 400; i++) sim += play(i * 7919 + 13, { weeks: 10, rest: 2, care: true, buy: 'none', pick: '우유', plain: true, who: [WHO], plots: ['콩', '콩', '콩'], lv: { 욕실: 3, 휴게실: 3, 생산실: 3 }, tune: { at: 0, mix: '단백' } }).sold;
+    const a = sum / runs, b = sim / 400;
+    return [Math.abs(a / b - 1) < 0.06, `봇 ${Math.round(a)} · 모의실험 ${Math.round(b)}`];
+  });
   check('10주 판매 수입이 모의실험과 6% 안 (우유 · 이틀 휴식 · 대화 없음 · 콩 스튜 · 특기와 좋아하는 요리까지)', () => {
     let sum = 0; const runs = 24;
     for (let r = 0; r < runs; r++) {
@@ -304,26 +323,74 @@ console.log('━━ 두 사람 · 배양 ━━');
       J(engine.buildAuxPrompt(TWO, s, '카나타가 웃었다.', '안녕', '')).includes('b_care')];
     return [g.every(Boolean), J(g)];
   });
-  const start = sunday(TWO, { credits: 3000, feed: 40, water: 40, fuel: 60, a_cond: 100 });
+  // 🧬 배양조 — 사람 → 배합 → 투입 (docs/design-바이오로이드-배양조.md)
+  const LIVE = { feed: 60, water: 60, fuel: 80, a_cond: 100, power: 90 };
+  const start = sunday(TWO, { ...LIVE, credits: 3000, bean: 10, beet: 10, veg: 0, meat: 0, tank_pick: '카나타', mix_pick: '당분', ...menu() });
+  const put = (st, id) => engine.runInstant(TWO, st, id).state, tank = (s) => [s.vars.grow_who, s.vars.grow_mix, s.vars.grow_left];
   let grown = null;
-  check('배양 — 일요일 주문 1,800cr, 두 주를 꼬박 키우고 월요일 아침에 합류 (검토 초점 5)', () => {
-    let s = turn(TWO, start, { arm: ['grow_b', 'sleep'] }).state;
-    const log = [s.vars.credits, look(TWO, s, 'heads')]; let days = 0;
-    while (!s.vars.b_in && days < 30) { s = turn(Q, withVars(s, { feed: 40, water: 40, fuel: 60, a_cond: 100 }), { arm: ['sleep'] }).state; days++; }
+  check('배양 — 1,650cr와 사탕무 8개를 넣고 열네 밤, 2주 뒤 일요일 아침에 소질을 갖고 합류한다', () => {
+    let s = put(start, 'grow_b'); const log = [s.vars.credits, s.vars.beet, s.vars.bean, ...tank(s), look(TWO, s, 'heads')]; let n = 0;
+    while (!s.vars.b_in && n < 30) { s = turn(Q, withVars(s, LIVE), { arm: ['sleep'] }).state; n++; }
     grown = s;
-    return [J([...log, days, when(TWO, s), s.vars.grow_who, look(TWO, s, 'heads'), look(TWO, s, 'today_b')]) === J([1200, 2, 14, '월07:00', '없음', 2, '꿀']), J([...log, days, when(TWO, s), s.vars.grow_who])];
+    const got = [...log, n, when(TWO, s), ...tank(s), s.vars.b_apt, s.vars.a_apt, look(TWO, s, 'heads')];
+    return [J(got) === J([1350, 2, 10, '카나타', '당분', 14, 2, 14, '일07:00', '없음', '—', 0, '당분', '없음', 2]), J(got)];
   });
-  check('키우는 동안엔 또 못 걸고, 합류한 뒤에도 같은 사람은 못 건다', () => {
-    const again = (st) => canDo(TWO, st, 'grow_b');
-    const g = [again(start), again(withVars(start, { grow_left: 2, grow_who: '카나타' })), again(withVars(start, { b_in: true })), again(withVars(start, { credits: 1700 })), again(fresh(TWO, { credits: 9000 }))];
-    return [J(g) === J([true, false, false, false, false]), J(g)];
+  check('배양 — ⏩로 두 주를 보내도 같은 아침에 깨어난다', () => {
+    let s = turn(Q, put(start, 'grow_b'), { arm: ['sleep'] }).state;
+    for (let w = 0; w < 2; w++) { s = turn(Q, withVars(s, LIVE), { ff: true }).state; if (!w) s = turn(Q, withVars(s, LIVE), { arm: ['sleep'] }).state; }
+    return [s.vars.b_in === true && s.vars.b_apt === '당분' && when(TWO, s) === '일07:00' && look(TWO, s, 'week') === look(TWO, grown, 'week'), J([s.vars.b_in, s.vars.grow_left, when(TWO, s)])];
+  });
+  check('탱크 온도 — 전력 40% 아래인 밤은 안 센다. 배양조 Lv1이면 센다', () => {
+    const go = (vars) => { const s = turn(Q, withVars(put(start, 'grow_b'), vars), { arm: ['sleep'] }).state; return [s.vars.power, s.vars.grow_left]; };
+    const g = [go({ power: 90 }), go({ power: 70, fuel: 0 }), go({ power: 69, fuel: 0 }), go({ power: 20, fuel: 0, upg_tank: 1 })];
+    return [J(g) === J([[100, 13], [40, 13], [39, 14], [0, 13]]), J(g)];
+  });
+  check('투입 조건 — 일요일 · 돈 · 재료 · 빈 탱크 · 고른 사람 · 구제 대출', () => {
+    const can = (vars, id = 'grow_b', st = start) => canDo(TWO, withVars(st, vars), id);
+    const g = [can({}), can({ credits: 1649 }), can({ beet: 7 }), can({ grow_left: 2, grow_who: '아즈키', grow_mix: '단백' }), can({ tank_pick: '아즈키' }), can({ b_in: true }), can({ relief_owed: 10 }), can({}, 'grow_b', fresh(TWO, { credits: 3000, beet: 10, tank_pick: '카나타', mix_pick: '당분' })),
+      can({ tank_pick: '아즈키', relief_owed: 10, credits: 0 }, 'tune_a'), can({ tank_pick: '아즈키', beet: 5 }, 'tune_a'), can({}, 'tune_a')];
+    return [J(g) === J([true, false, false, false, false, false, false, false, true, false, false]), J(g)];
+  });
+  check('단백 배합 — 콩을 먼저 쓰고 모자라면 고기로 채운다', () => {
+    const go = (bean, meat) => { const st = withVars(start, { mix_pick: '단백', bean, meat }); if (!canDo(TWO, st, 'grow_b')) return null; const v = put(st, 'grow_b').vars; return [v.bean, v.meat, v.beet]; };
+    const g = [go(10, 5), go(5, 3), go(5, 2), go(0, 9)];
+    return [J(g) === J([[2, 5, 10], [0, 0, 10], null, [0, 1, 10]]), J(g)];
+  });
+  check('재조정 — 월·화·수를 탱크에서 쉬고 목요일 아침에 새 소질로 나온다. 사료는 한 몫 · 돈은 안 든다 · 나들이는 안 간다', () => {
+    let s = put(withVars(start, { tank_pick: '아즈키', mix_pick: '단백', a_job: '우유', a_rest: '2일', a_cond: 30, trip: '언덕 전망대', weather: '흐림' }), 'tune_a');
+    const log = [s.vars.credits, s.vars.bean, look(TWO, s, 'heads')], feed = s.vars.feed; const did = [];
+    for (let i = 0; i < 5; i++) { s = turn(Q, s, { arm: ['sleep'] }).state; did.push(s.vars.a_did + s.vars.a_got + (s.vars.went === '—' ? '' : '!')); if (i === 3) log.push(when(TWO, s), s.vars.a_apt, s.vars.grow_who, feed - s.vars.feed, s.vars.a_cond > 80); }
+    return [J(log) === J([3000, 4, 1, '목07:00', '단백', '없음', 4, true]) && J(did.slice(0, 4)) === J(['정산날0', '재조정0', '재조정0', '재조정0']) && did[4].startsWith('우유1'), J([log, did])];
+  });
+  check('넣은 뒤에 고르는 칸을 바꿔도 탱크 안은 그대로다', () => {
+    let s = withVars(put(start, 'grow_b'), { tank_pick: '아즈키', mix_pick: '수분', grow_left: 1 });
+    s = turn(Q, s, { arm: ['sleep'] }).state;
+    return [s.vars.b_in && s.vars.b_apt === '당분' && s.vars.a_apt === '없음', J([s.vars.b_in, s.vars.b_apt, s.vars.a_apt])];
+  });
+  check('배양조 단계 — Lv2 재조정이 하루 준다 · Lv3 재료가 덜 든다', () => {
+    const g = [0, 1, 2, 3].map((lv) => { const a = put(withVars(start, { upg_tank: lv, beet: 10 }), 'grow_b').vars, b = put(withVars(start, { upg_tank: lv, beet: 10, tank_pick: '아즈키' }), 'tune_a').vars; return [10 - a.beet, a.grow_left, 10 - b.beet, b.grow_left]; });
+    return [J(g) === J([[8, 14, 6, 4], [8, 14, 6, 4], [8, 14, 6, 3], [5, 14, 4, 3]]), J(g)];
+  });
+  check('소질 — 맞는 담당이면 상급 +10%p · 불량 −10%p, 약점을 지운다. 특기와 겹친다', () => {
+    const at = (vars) => { const s = fresh(TWO, { a_cond: 50, a_mood: 60, ...vars }); return [look(TWO, s, 'a_bad'), look(TWO, s, 'a_hi'), look(TWO, s, 'a_mid')]; };
+    const g = [at({ a_job: '우유' }), at({ a_job: '우유', a_apt: '단백' }), at({ a_job: '술' }), at({ a_job: '술', a_apt: '당분' }), at({ a_job: '꿀', a_apt: '단백' }), at({ a_job: '식수', a_apt: '수분' }), at({ a_job: '우유', a_apt: '단백', a_mood: 90, a_cond: 100 })];
+    return [J(g) === J([[10, 50, 50], [0, 60, 40], [20, 40, 50], [10, 50, 50], [10, 40, 50], [0, 50, 50], [0, 80, 20]]), J(g)];
   });
   check('합류하는 아침 — 새 식구 통지가 한 번 온다', () => {
-    const s = turn(TWO, withVars(sunday(TWO, { feed: 40, water: 40, fuel: 60 }), { grow_left: 1, grow_who: '카나타' }), { arm: ['sleep'] }).state;
+    const s = turn(TWO, withVars(sunday(TWO, { feed: 40, water: 40, fuel: 60, power: 90 }), { grow_left: 1, grow_who: '카나타', grow_mix: '당분' }), { arm: ['sleep'] }).state;
     const t = turn(TWO, s, {}).state, has = (x) => J(x.meta.pendingNotifies || []).includes('카나타가 눈을 떴다');
     return [s.vars.b_in === true && has(s) && !has(t), J([s.vars.b_in, has(s), has(t)])];
   });
-  check('배양값 — 몇 번째 사람인지로 오른다 (셋째는 2,800)', () => { const g = [look(TWO, fresh(TWO), 'grow_cost'), look(TWO, fresh(TWO, { b_in: true }), 'grow_cost')]; return [J(g) === J([1800, 2800]), J(g)]; });
+  check('배양값 — 몇 번째 사람인지로 오른다 (셋째는 2,650)', () => { const g = [look(TWO, fresh(TWO), 'grow_cost'), look(TWO, fresh(TWO, { b_in: true }), 'grow_cost')]; return [J(g) === J([1650, 2650]), J(g)]; });
+  check('합류 전 — 고르는 칸에 이름을 올려 둬도 보조 요청과 현황에 안 샌다', () => {
+    const s = fresh(TWO, { tank_pick: '카나타' }), p = String(engine.sendPhase(TWO, s, { rng: seededRng('t', 1, 's') }).promptBlock) + String(engine.buildAuxPrompt(TWO, s, '아즈키가 웃었다.', '안녕', ''));
+    return [!p.includes('카나타'), (p.match(/.{20}카나타.{20}/) || ['없음'])[0]];
+  });
+  check('배양조 앱 — 빌 때 · 도는 동안 · 식었을 때, 홈 할 일', () => {
+    const a = screen(TWO, start, 'tank', 'mix_pick'), b = screen(TWO, put(start, 'grow_b'), 'tank'), cold = withVars(put(start, 'grow_b'), { power: 20 }), c = screen(TWO, cold, 'tank'), d = screen(TWO, cold), e = screen(TWO, withVars(start, { tank_pick: '아즈키', mix_pick: '단백', b_in: true, b_apt: '당분' }), 'tank', 'tank_pick');
+    const miss = [[a, '비어 있음'], [a, '누구를 카나타 배양'], [a, '🔒 수분 채소가 8개 모자란다'], [a, '사탕무 8개'], [a, '1650cr 투입'], [b, '카나타 배양 중'], [b, '14밤 남음'], [b, '붙을 소질 꿀 · 술'], [c, '식음'], [d, '탱크가 식었다'], [e, '아즈키 재조정 · 단백 배합'], [e, '목요일 아침'], [e, '카나타 꿀 꿀 · 술 연료']].filter(([t, w]) => !t.includes(w)).map((x) => x[1]);
+    return [!miss.length && !b.includes('누구를') && !b.includes('비우기') && !a.includes('비우기') && !/undefined|NaN|[{}]/.test(a + b + c + d + e), miss.join(' / ') || a.slice(0, 200)];
+  });
   check('보조는 합류 · 배정 · 재고 · 돈을 못 바꾼다', () => {
     const open = TWO.updater.allow.map((a) => a.id), s = turn(quiet(TWO), fresh(TWO), { changes: { b_in: true, a_job: '술', milk: 99, credits: 9999, b_care: 3 } }).state.vars;
     return [J([...open].sort()) === J(['a_care', 'a_int', 'b_care', 'b_int', 'location', 'skip_min']) && s.b_in === false && s.a_job === '우유' && s.milk === 0 && s.credits === 600 && s.b_care === 0, J(open)];
@@ -356,7 +423,7 @@ console.log('━━ 🏪 통신판매 · 시설 · 주간 마감 ━━');
   check('구제 대출 — 창고를 다 팔아도 한 주 살림이 안 될 때만, 일요일만. 살림 한 주 치가 차고, 웃돈까지 갚을 때까지 투자를 못 한다. 현금은 그대로', () => {
     const poor = { milk: 0, milk_val: 0, credits: 2, feed: 0, water: 0, fuel: 0 }, s0 = sunday(S, poor), cost = look(Q, s0, 'supply_cost'), s = turn(Q, s0, { arm: ['relief'] }), v = s.state.vars;
     const can = (x) => canDo(Q, sunday(S, { ...poor, ...x }), 'relief'), g = [can({}), can({ credits: cost }), can({ milk: 40, milk_val: cost }), can({ credits: cost - 1 }), canDo(Q, fresh(Q, poor), 'relief'), canDo(Q, turn(Q, s0, { arm: ['relief'] }).state, 'relief')];
-    const P = SC.require('party'), rich = withVars(s.state, { credits: 9000 }), paid = turn(Q, rich, { arm: ['pay_relief'] }).state, buy = (st) => ZONES.map((z) => z.v).concat('upg_refine').map((k) => P.applyUpgrade(S, st, k).ok), grow = (st) => canDo(TWO, sunday(TWO, st), 'grow_b');
+    const P = SC.require('party'), rich = withVars(s.state, { credits: 9000 }), paid = turn(Q, rich, { arm: ['pay_relief'] }).state, buy = (st) => ZONES.map((z) => z.v).concat('upg_refine').map((k) => P.applyUpgrade(S, st, k).ok), grow = (st) => canDo(TWO, sunday(TWO, { tank_pick: '카나타', bean: 10, ...st }), 'grow_b');
     const lock = buy(rich).every((x) => !x) && buy(paid).every(Boolean) && paid.vars.relief_owed === 0 && paid.vars.credits === 9000 - Math.round(cost * T.relief.rates[0]) && !canDo(Q, s.state, 'pay_relief') && !grow({ credits: 9000, relief_owed: 1 }) && grow({ credits: 9000 });
     return [lock && v.relief_owed === Math.round(cost * T.relief.rates[0]) && v.debt === 30000 && v.credits === 2 && J([v.feed, v.water, v.fuel]) === J([KEEP_DAYS, KEEP_DAYS, 3 * KEEP_DAYS]) && J(g) === J([true, false, false, true, false, false]) && String(s.send.promptBlock).includes('[한 일]') && screen(S, s0).includes('구제 대출을 받을 수 있다') && screen(S, s0, 'shop').includes('외상으로 받기') && !screen(S, sunday(S, base), 'shop').includes('외상'), J([cost, v.relief_owed, lock, g])];
   });
@@ -557,14 +624,25 @@ console.log('━━ 🍳 요리 · 🌱 밭 · 🐔 목장 · 🔧 시설 ━━
     const bed = [0, 1, 2, 3].map((k) => night({ a_cond: 60, upg_quarters: k }).a_cond), cap = [0, 1, 2, 3].map((k) => night({ milk: 75, upg_store: k, a_mood: 50 }).milk), at = [0, 3].map((k) => look(Q, fresh(Q, { upg_store: k }), 'liquor_cap'));
     return [J([bed, cap, at]) === J([[50, 51, 52, 53], [80, 87, 87, 87], [26, 66]]), J([bed, cap, at])];
   });
-  check('시설 일곱 — 값이 숫자표와 같고 끝 단계에서 멈춘다 · 일요일에만', () => {
-    const ids = { 정제실: 'upg_refine', 숙소: 'upg_quarters', 부엌: 'upg_kitchen', 창고: 'upg_store', 밭: 'upg_field', 목장: 'upg_ranch', 보일러: 'upg_boiler' }, wrong = [];
+  check('새 시설의 효과 — 욕실 · 휴게실 · 생산실 · 사무실 · 차고 · 하역장, 단계마다 표대로', () => {
+    const LV = [0, 1, 2, 3], work = (x) => night({ a_job: '식수', a_mood: 50, ...menu(), ...x }).a_mood;
+    const bath = LV.map((k) => work({ upg_bath: k }) - work({})), rest = LV.map((k) => night({ a_job: '농장', a_mood: 50, ...menu(), upg_bath: k }).a_mood - night({ a_job: '농장', a_mood: 50, ...menu() }).a_mood);
+    const lounge = LV.map((k) => [2, 0, -2].map((c) => work({ a_care: c, upg_lounge: k }) - work({ a_care: c })));
+    const mid = LV.map((k) => [50, 30].map((m) => look(Q, fresh(Q, { a_job: '꿀', a_mood: m, upg_made: k }), 'a_mid')));
+    const office = LV.map((k) => look(Q, fresh(Q, { upg_office: k }), 'order_bonus')), garage = LV.map((k) => look(Q, fresh(Q, { trip: '언덕 전망대', been_overlook: true, weather: '흐림', upg_garage: k }), 'trip_mood')), home = look(Q, fresh(Q, { trip: EMPTY, upg_garage: 3 }), 'trip_mood');
+    const dock = LV.map((k) => look(Q, fresh(Q, { feed: 0, water: 999, fuel: 999, upg_dock: k }), 'supply_cost') / look(Q, fresh(Q, { feed: 0 }), 'lack_feed'));
+    const buy = turn(Q, sunday(S, { feed: 0, water: 99, fuel: 99, credits: 1000, upg_dock: 3 }), { arm: ['buy_supply'] }).state.vars;
+    const got = { bath, rest, lounge, mid, office, garage, home, dock, buy: [buy.feed, buy.credits] };
+    return [J(got) === J({ bath: T.bath, rest: T.bath, lounge: LV.map((k) => [T.lounge[k], 0, 0]), mid: LV.map((k) => [55, 45].map((m) => m + Math.round(T.made[k] * 100))), office: T.office.map((x) => 150 + x), garage: T.garage.map((x) => 1 + x), home: 0, dock: T.dock, buy: [8, 1000 - 8 * T.dock[3]] }), J(got)];
+  });
+  check('시설 열넷 — 값이 숫자표와 같고 끝 단계에서 멈춘다 · 일요일에만', () => {
+    const ids = { 정제실: 'upg_refine', 숙소: 'upg_quarters', 부엌: 'upg_kitchen', 창고: 'upg_store', 밭: 'upg_field', 목장: 'upg_ranch', 보일러: 'upg_boiler', 배양조: 'upg_tank', 욕실: 'upg_bath', 휴게실: 'upg_lounge', 생산실: 'upg_made', 사무실: 'upg_office', 차고: 'upg_garage', 하역장: 'upg_dock' }, wrong = [];
     for (const [k, id] of Object.entries(ids)) {
       const got = [...T.cost[k], 0].map((_, lv) => { const r = party.applyUpgrade(Q, sunday(S, { credits: 9000, [id]: lv }), id); return r.ok ? 9000 - r.changes.credits : '끝'; });
       if (J(got) !== J([...T.cost[k], '끝'])) wrong.push(k + J(got));
       if (party.applyUpgrade(Q, fresh(Q, { credits: 9000 }), id).ok) wrong.push(k + ' 평일');
     }
-    return [!wrong.length && S.party.tabs.find((t) => t.id === 'works').items.length === 7, wrong.join(' ') || '일곱 곳'];
+    return [!wrong.length && S.party.tabs.find((t) => t.id === 'works').items.length === 14, wrong.join(' ') || '열네 곳'];
   });
   check('패널에서 같은 요리를 여러 날, 같은 작물을 여러 구획에 놓을 수 있다', () => {
     let s = fresh(Q, { ...menu(), plot_1: '콩', plot_2: EMPTY });
@@ -793,7 +871,7 @@ console.log('━━ 🏘️ 밀브룩 ━━');
     const inNumbers = Object.values(T.places).flat(2), inMap = [...S.map.places, ...S.map.sheets[0].places].map((p) => p.name), en = S.vars.find((v) => v.id === 'location').enum;
     const diff = [...inNumbers.filter((n) => !TOWN.PLACES[n]), ...Object.keys(TOWN.PLACES).filter((n) => !inNumbers.includes(n)), ...en.filter((n) => !inMap.includes(n)), ...inMap.filter((n) => !en.includes(n))];
     const w = TOWN.LIST.map((p) => p.w), lore = require('./lore').map((l) => l.content).join('\n'), untold = inNumbers.filter((n) => !lore.includes(`- ${n}:`));
-    return [!diff.length && !untold.length && en.length === 40 && new Set(w).size === 26 && !w.some((x) => Object.values(LOCATION_BG).includes(x)), J([diff, untold, en.length])];
+    return [!diff.length && !untold.length && en.length === 42 && new Set(w).size === 26 && !w.some((x) => Object.values(LOCATION_BG).includes(x)), J([diff, untold, en.length])];
   });
   check('노선도 — 모든 장소가 노선에 있고, 밀브룩은 줄 끝으로만 넓어지고, 소개가 뜨는 오른쪽 위는 비어 있다', () => {
     const lvOf = Object.fromEntries(TOWN.LIST.map((p) => [p.name, p.lv])), bad = [], sheets = [S.map, S.map.sheets[0]];
@@ -915,7 +993,7 @@ console.log('━━ 상태창 · 현황 · 보조 ━━');
   });
   check('그림이 늦게 온 사람 — 하던 판에 새 봇을 덮어도 이어지고, 배양 후보로 뜬다', () => {
     const old = turn(quiet(), fresh(quiet(), { a_cond: 77, credits: 4321 }), { arm: ['sleep'] }).state, s = turn(quiet(TWO), old, {}).state;
-    const n = sunday(TWO, {}), g = [s.vars.a_cond, s.vars.credits, s.vars.b_in, look(TWO, s, 'heads'), s.vars.milk, canDo(TWO, withVars(n, { credits: 2000 }), 'grow_b')];
+    const n = sunday(TWO, {}), g = [s.vars.a_cond, s.vars.credits, s.vars.b_in, look(TWO, s, 'heads'), s.vars.milk, canDo(TWO, withVars(n, { credits: 2000, tank_pick: '카나타', bean: 8 }), 'grow_b')];
     return [J(g) === J([67, 4321, false, 1, old.vars.milk, true]), J(g)];
   });
   check('불량이 난 날 — "불량(전부 버림)"으로 전한다', () => { const t = look(S, fresh(S, { a_did: '꿀', a_res: '불량', a_got: 0 }), 'a_say'); return [t === '꿀 불량(전부 버림)', t]; });
@@ -939,24 +1017,24 @@ console.log('━━ 🎬 VN 무대 ━━');
   check('배경 이름 103개 — 폴더에서 뽑은 목록이 있으면 그것과 같다', () => {
     const real = NAMES.bg ? [...NAMES.bg].sort() : null;
     const bases = real && [...new Set(real.map(baseOf))].sort();
-    const diff = real ? [...BG_NAMES.filter((n) => !bases.includes(n)).map((n) => '폴더에 없음 ' + n), ...bases.filter((n) => !BG_NAMES.includes(n) && !TOWN_BG.includes(n)).map((n) => '표에 없음 ' + n)] : [];
+    const diff = real ? [...BG_NAMES.filter((n) => !bases.includes(n)).map((n) => '폴더에 없음 ' + n), ...bases.filter((n) => !BG_NAMES.includes(n) && !TOWN_BG.includes(n) && !Object.values(BG_WAIT).includes(n.slice(3))).map((n) => '표에 없음 ' + n)] : [];
     const town = bases ? TOWN_WORDS.filter((w) => bases.some((n) => n === `bg.${w}` || n.startsWith(`bg.${w}.`))).length : 0;
     return [BG_NAMES.length === 103 && diff.length === 0, diff.slice(0, 5).join(', ') || (real ? `폴더 ${real.length}장 · 마을 풍경 ${town}/${TOWN_WORDS.length}가지` : '표만 봄 — 폴더 목록은 집 PC에서 list-assets.js')];
   });
-  check('VN 켜짐 · 장소 14곳과 날씨 넷의 낱말이 다 있다', () => {
+  check('VN 켜짐 · 정제소 장소 16곳과 날씨 넷의 낱말이 다 있다', () => {
     const c = vn.vnConfig(S);
     const enumOf = (id) => S.vars.find((v) => v.id === id).enum;
     const miss = [...enumOf('location').filter((x) => !c?.bg.places[x]), ...enumOf('weather').filter((x) => !c?.bg.weather?.[x])];
     return [!!c && miss.length === 0, miss.join(', ') || '다 있음'];
   });
-  check('장소 14 × 24시간 × 날씨 넷 — 배경이 늘 있고, 103장이 다 한 번은 쓰인다', () => {
+  check('정제소 장소 × 24시간 × 날씨 넷 — 배경이 늘 있고, 103장이 다 한 번은 쓰인다 (욕실 · 휴게실은 그림을 기다린다)', () => {
     const used = new Set(), none = [];
     for (const location of Object.keys(LOCATION_BG)) for (let h = 0; h < 24; h++) for (const weather of Object.keys(WEATHER_BG)) {
       const n = at(location, `${String(h).padStart(2, '0')}:00`, weather);
-      if (n) used.add(n); else none.push(`${location} ${h}시 ${weather}`);
+      if (n) used.add(n); else if (!BG_WAIT[location]) none.push(`${location} ${h}시 ${weather}`);
     }
-    const idle = BG_NAMES.filter((n) => !used.has(n));
-    return [none.length === 0 && idle.length === 0, none[0] || idle.slice(0, 5).join(', ') || `${used.size}장`];
+    const idle = BG_NAMES.filter((n) => !used.has(n)), wait = Object.entries(BG_WAIT).every(([p, w]) => LOCATION_BG[p] === w && !at(p, '12:00', '맑음'));
+    return [none.length === 0 && idle.length === 0 && wait, none[0] || idle.slice(0, 5).join(', ') || `${used.size}장`];
   });
   check('자리마다 맞는 그림 — 새 판 숙소 07:00 · 비 오는 아침 · 저녁 · 밤 · 한 장짜리', () => {
     const want = [
@@ -984,7 +1062,7 @@ console.log('━━ 🎬 VN 무대 ━━');
     const all = S.vars.find((v) => v.id === 'location').enum;
     for (const location of all) { const out = !INDOOR.includes(location); if (sky({ location, weather: '비' }, T0) !== (out ? 'rain' : '') || sky({ location, weather: '눈' }, T0) !== (out ? 'snow' : '') || sky({ location }, T0) !== '') bad.push(location); }
     const hot = [['밭', 12, '맑음'], ['밭', 22, '맑음'], ['밭', 12, '흐림'], ['숙소', 12, '맑음']].map(([location, h, weather]) => sky({ location, weather, temp: 36 }, h));
-    return [!bad.length && all.length === 40 && INDOOR.length === 14 && INDOOR.every((x) => all.includes(x)) && J(hot) === J(['heat', '', '', '']), J([bad, all.length, INDOOR.length, hot])];
+    return [!bad.length && all.length === 42 && INDOOR.length === 16 && INDOOR.every((x) => all.includes(x)) && J(hot) === J(['heat', '', '', '']), J([bad, all.length, INDOOR.length, hot])];
   });
   check('표정 효과 — 적은 표정이 모두 모든 사람에게 있고, 두 효과에 겹치지 않는다', () => {
     const m = S.vn.fx.mood, all = Object.values(m).flat(), miss = READY.flatMap((p) => { const have = new Set(NAMES.people[p.key].face.map((n) => n.split('.')[2])); return all.filter((v) => !have.has(v)).map((v) => `${p.name} ${v}`); });

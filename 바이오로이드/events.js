@@ -18,7 +18,7 @@ function buildEvents({ people, lead, iga, openAt }) {
   const lose = (v, n) => ({ set: v, expr: `max(${v} - ${n}, 0)` });
   const cash = (n) => ({ set: 'credits', expr: `credits ${n < 0 ? '-' : '+'} ${Math.abs(n)}` });
   const TODAY = { set: 'ev_dow', expr: 'dow' }, sameDay = 'dow == ev_dow', TIMEOUT = 3;
-  const working = people.map((p) => `(${p.id}_in and ${p.id}_down == 0 and today_${p.id} != "" and today_${p.id} != "휴식")`).join(' or ');
+  const working = people.map((p) => `(${p.id}_in and ${p.id}_down == 0 and today_${p.id} != "" and today_${p.id} != "휴식" and not ${p.id}_tank)`).join(' or ');
   const idle = (j) => `not (order_good == "${j}" and order_left > 0)`;   // 주문 몫을 털어 가지 않게
   const ev = (id, body) => ({ id, weight: X[id].weight, ...(X[id].rest ? { cooldown: X[id].rest } : {}), ...body });
 

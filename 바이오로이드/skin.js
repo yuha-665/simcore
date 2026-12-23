@@ -19,6 +19,8 @@ const TABLET = [
   `.sct-right.sct-led{color:${C.warn}}`, `.sct-hd h2.sct-led{color:${C.ice}}`,
   // 판 · 표 · 눈금은 엔진의 전광판 조각(core/tablet.js sct-bd …)을 쓴다. 여기는 이 봇만의 것
   '@media (max-width:640px){.sct .bt-price{--c:minmax(0,1.5fr) repeat(4,minmax(0,1fr))!important}}',
+  // 🧬 배양조 — 점 하나가 하룻밤, 넘치는 점은 숨긴다
+  '.sct .bt-dots{flex-wrap:wrap;margin:12px 0 4px}', '.sct .bt-dots i.bt-none{display:none}', '.sct .bt-dots:not(:has(i:not(.bt-none))){display:none}', '.sct-bd .sct-dots~.sct-stats{margin-top:12px}', '.sct .sct-stat:has(small:empty){display:none}',
   // 🌤️ 일기예보 — 이레를 한 줄에, 더운 날은 붉게 추운 날은 푸르게
   '.sct .wx-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}',
   `.sct .wx-day{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 2px 9px;border:1px solid ${C.line};border-bottom:3px solid ${C.line};border-radius:10px;background:#060d20;box-shadow:inset 0 0 22px rgba(80,130,255,.13);text-align:center;color:${C.ice}}`,

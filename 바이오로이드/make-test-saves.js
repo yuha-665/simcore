@@ -40,6 +40,13 @@ const CASES = [
       const lk = engine.makeLookup(S, go.state.vars), open = S.assets.packs.filter((p) => (assetsMod.packOpen ? assetsMod.packOpen(p, lk) : !p.when)).map((p) => p.id);
       return { ok: open.some((id) => id.startsWith('azki')) && open.some((id) => id.startsWith('kanata')) && go.look(go.state, 'heads') === 2, say: `사람 ${go.look(go.state, 'heads')} · 열린 팩 ${open.join(' ')}` };
     } }] : []),
+  // 배양조 — 카나타를 바로 넣을 수 있는 일요일. 아즈키 재조정도 해 볼 수 있다
+  { file: '9-배양조', day: 13, vars: { ...LIVING, ...NEWS, order_weeks: 2, credits: 2600, interest_paid: true, bean: 12, beet: 10, veg: 3, meat: 2, a_cond: 60, weather: '맑음', temp: 20 },
+    want: (go) => {
+      const has = S.actions.some((a) => a.id === 'grow_b'), pickOf = (who, mix) => ({ ...go.state, vars: { ...go.state.vars, tank_pick: who, mix_pick: mix } });
+      const a = has ? go.inst(pickOf('카나타', '당분'), 'grow_b').vars : null, b = go.inst(pickOf('아즈키', '단백'), 'tune_a').vars;
+      return { ok: (!has || (a.grow_left === 14 && a.credits === 950 && a.beet === 2)) && b.grow_left === 4 && b.bean === 6, say: `${a ? `카나타 배양 → ${a.credits}cr · 사탕무 ${a.beet} · ${a.grow_left}밤 / ` : ''}아즈키 재조정 → 콩 ${b.bean} · ${b.grow_left}밤` };
+    } },
   // 무대의 날씨 — 밭(바깥)에서 시작한다. 숙소로 들어가면 그쳐야 한다
   ...[['7-비-오는-밭', '비', 17], ['8-눈-내리는-밭', '눈', -2]].map(([file, weather, temp]) => ({ file, day: 14, hour: 12, vars: { ...LIVING, ...NEWS, credits: 900, ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true } : {}), location: '밭', weather, temp },
     want: (go) => { const vn = SC.require('vn'), sky = vn.stateScene(S, vn.vnConfig(S), go.state, { makeLookup: engine.makeLookup, mapView: SC.require('map').mapView }).sky; return { ok: sky === (weather === '비' ? 'rain' : 'snow') && go.look(go.state, 'hour') === 12, say: `밭 · 12시 · 무대 날씨 ${sky}` }; } })),

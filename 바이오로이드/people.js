@@ -20,4 +20,10 @@ module.exports = [
     dir: 'E:/0.Risu/nai/카나타', face: '축약 감정 프리셋 카나타', scene: '카나타 NSFW',
     good: '꿀', likes: '사탕무 조림', weak: '연료',
   },
+  {
+    // 특기 · 요리 · 약점은 임시. 표정 102장(2026-12-23), 장면 그림은 아직 없다 — 오면 scene에 폴더를 적는다
+    id: 'c', name: '아쿠아', key: 'aqua', outfit: 'nude', start: false, job: '식수', rest: '2일',
+    dir: 'E:/0.Risu/nai', face: '축약 감정 프리셋 아쿠아_main_images_1798024996968',
+    good: '식수', likes: '채소 수프', weak: '연료',
+  },
 ];

@@ -38,7 +38,8 @@ const STATUS = [
   `.sim-status details>summary{color:${C.caseInk};opacity:1;font-size:.86em;padding:0 6px 6px}`,
   `.sim-tabs{border-radius:11px;overflow:hidden;background:${C.screen};box-shadow:inset 0 0 0 1px #3c63b5}`,
   `.sim-tabbar{flex-wrap:nowrap;overflow-x:auto;gap:0;margin:0;background:${C.bar};border-bottom:1px solid ${C.line};scrollbar-width:none;--sim-tab-on-bg:${C.card};--sim-tab-on-line:transparent}`,
-  `.sim-tab{flex:1 0 auto;text-align:center;margin:0;padding:8px 13px;border:0;border-radius:0;color:${C.dim};opacity:1;font-weight:600}`,
+  // 여백은 좁게 — 자리가 남으면 flex가 고르게 벌린다. 사람이 셋이면 탭이 여덟이라 넉넉히 잡으면 폭 1600px 아래에서 끝 탭이 잘린다
+  `.sim-tab{flex:1 0 auto;text-align:center;margin:0;padding:8px 5px;border:0;border-radius:0;color:${C.dim};opacity:1;font-weight:600}`,
   `.sim-panels{padding:10px 16px 14px;color:${C.ink}}`,
   `.sim-row{margin:0;padding:5px 0;border-bottom:1px solid #223b73}`,
   '.sim-row:last-child{border-bottom:0}',

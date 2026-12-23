@@ -17,7 +17,8 @@
       "type": "enum",
       "enum": [
         "아즈키",
-        "카나타"
+        "카나타",
+        "아쿠아"
       ],
       "init": "아즈키",
       "quiet": true
@@ -416,7 +417,8 @@
       "enum": [
         "없음",
         "아즈키",
-        "카나타"
+        "카나타",
+        "아쿠아"
       ],
       "init": "없음"
     },
@@ -448,7 +450,8 @@
       "type": "enum",
       "enum": [
         "아즈키",
-        "카나타"
+        "카나타",
+        "아쿠아"
       ],
       "init": "아즈키",
       "quiet": true
@@ -1434,6 +1437,172 @@
       "min": 0,
       "max": 100,
       "quiet": true
+    },
+    {
+      "id": "c_in",
+      "label": "아쿠아 합류",
+      "type": "bool",
+      "init": false,
+      "quiet": "not c_in"
+    },
+    {
+      "id": "c_job",
+      "label": "아쿠아 담당",
+      "type": "enum",
+      "enum": [
+        "우유",
+        "꿀",
+        "술",
+        "식수",
+        "연료",
+        "농장"
+      ],
+      "init": "식수",
+      "quiet": "not c_in"
+    },
+    {
+      "id": "c_rest",
+      "label": "아쿠아 쉬는 날",
+      "type": "enum",
+      "enum": [
+        "0일",
+        "1일",
+        "2일",
+        "3일"
+      ],
+      "init": "2일",
+      "quiet": "not c_in"
+    },
+    {
+      "id": "c_cond",
+      "label": "아쿠아 컨디션",
+      "type": "int",
+      "init": 70,
+      "min": 0,
+      "max": 100,
+      "quiet": "not c_in"
+    },
+    {
+      "id": "c_sat",
+      "label": "아쿠아 포만",
+      "type": "int",
+      "init": 70,
+      "min": 0,
+      "max": 100,
+      "quiet": "not c_in"
+    },
+    {
+      "id": "c_mood",
+      "label": "아쿠아 기분",
+      "type": "int",
+      "init": 60,
+      "min": 0,
+      "max": 100,
+      "quiet": "not c_in"
+    },
+    {
+      "id": "c_int",
+      "label": "아쿠아 친밀도",
+      "type": "int",
+      "init": 10,
+      "min": 0,
+      "max": 100,
+      "desc": "매니저와 아쿠아의 친밀도 — 다정한 대화·돌봄·관계 장면이면 +1~3, 무시·거친 대우면 −1~5. 변화가 없으면 적지 마라.",
+      "quiet": "not c_in"
+    },
+    {
+      "id": "c_care",
+      "label": "아쿠아 오늘 돌봄",
+      "type": "int",
+      "init": 0,
+      "min": -5,
+      "max": 3,
+      "quiet": true,
+      "desc": "오늘 하루 아쿠아의 기분에 닿은 일 — 다정한 대화·칭찬·함께 보낸 시간이면 +1~3, 다툼·무시면 −1~5. 먹은 음식은 세지 마라(시스템 몫). 없으면 적지 마라."
+    },
+    {
+      "id": "c_down",
+      "label": "아쿠아 쓰러진 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 3,
+      "quiet": true
+    },
+    {
+      "id": "c_did",
+      "label": "아쿠아 지난 하루",
+      "type": "enum",
+      "enum": [
+        "—",
+        "쓰러짐",
+        "정산날",
+        "휴식",
+        "축제",
+        "재조정",
+        "우유",
+        "꿀",
+        "술",
+        "식수",
+        "연료",
+        "농장"
+      ],
+      "init": "—",
+      "quiet": true
+    },
+    {
+      "id": "c_apt",
+      "label": "아쿠아 소질",
+      "type": "enum",
+      "enum": [
+        "없음",
+        "단백",
+        "당분",
+        "수분"
+      ],
+      "init": "없음",
+      "quiet": "not c_in"
+    },
+    {
+      "id": "c_res",
+      "label": "아쿠아 지난 품질",
+      "type": "enum",
+      "enum": [
+        "—",
+        "상급",
+        "보통",
+        "하급",
+        "불량"
+      ],
+      "init": "—",
+      "quiet": true
+    },
+    {
+      "id": "c_got",
+      "label": "아쿠아 지난 생산",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 999,
+      "quiet": true
+    },
+    {
+      "id": "c_r1",
+      "label": "아쿠아 불량 굴림",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 100,
+      "quiet": true
+    },
+    {
+      "id": "c_r2",
+      "label": "아쿠아 등급 굴림",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 100,
+      "quiet": true
     }
   ],
   "assets": {
@@ -1774,6 +1943,70 @@
             "fallback": "pillow_talking"
           }
         ]
+      },
+      {
+        "id": "aqua_face",
+        "source": "축약 감정 프리셋 아쿠아_main_images_1798024996968 — 바이오로이드/에셋-이름.json",
+        "sep": ".",
+        "format": "<img=\"{name}\">",
+        "when": "c_in",
+        "usage": "아쿠아 등장·대사마다 그 대화문 앞에 1장 — 지금 표정으로. 못 고르겠으면 default.",
+        "slots": [
+          {
+            "id": "who",
+            "label": "인물",
+            "values": [
+              "aqua"
+            ]
+          },
+          {
+            "id": "outfit",
+            "label": "의상",
+            "values": [
+              "nude"
+            ],
+            "fallback": "nude"
+          },
+          {
+            "id": "emotion",
+            "label": "표정",
+            "values": [
+              "acting_coy",
+              "angry",
+              "annoyed",
+              "aroused",
+              "bored",
+              "confused",
+              "contemptuous",
+              "crying_with_eyes_open",
+              "curious",
+              "default",
+              "depressed",
+              "determined",
+              "embarrassed",
+              "eureka",
+              "exhausted",
+              "flustered",
+              "guilty",
+              "jealous",
+              "joyful",
+              "lovestruck",
+              "lustful",
+              "nervous",
+              "proud",
+              "relieved",
+              "sad",
+              "scared",
+              "seductive_smile",
+              "sleepy",
+              "smile",
+              "surprised",
+              "suspicious",
+              "worried"
+            ],
+            "fallback": "default"
+          }
+        ]
       }
     ]
   },
@@ -1797,13 +2030,13 @@
     {
       "id": "joined",
       "label": "식구",
-      "expr": "(a_in ? 1 : 0) + (b_in ? 1 : 0)",
+      "expr": "(a_in ? 1 : 0) + (b_in ? 1 : 0) + (c_in ? 1 : 0)",
       "format": "{v}명"
     },
     {
       "id": "grow_new",
       "label": "배양 중(새 사람)",
-      "expr": "(grow_who == \"카나타\" and not b_in)"
+      "expr": "(grow_who == \"카나타\" and not b_in) or (grow_who == \"아쿠아\" and not c_in)"
     },
     {
       "id": "heads",
@@ -2407,7 +2640,7 @@
     {
       "id": "pick_new",
       "label": "고른 사람이 새 사람",
-      "expr": "(tank_pick == \"카나타\" and not b_in)"
+      "expr": "(tank_pick == \"카나타\" and not b_in) or (tank_pick == \"아쿠아\" and not c_in)"
     },
     {
       "id": "mix_need",
@@ -2511,6 +2744,44 @@
       "id": "b_say",
       "label": "카나타 지난 하루",
       "expr": "b_did + (b_did == \"휴식\" and went != \"—\" ? \" · \" + went + \" 나들이\" : \"\") + (b_res == \"불량\" ? \" 불량(전부 버림)\" : (b_got > 0 ? \" \" + b_got + (b_did == \"우유\" ? \"병\" : (b_did == \"꿀\" ? \"병\" : (b_did == \"술\" ? \"병\" : (b_did == \"식수\" ? \"L\" : (b_did == \"연료\" ? \"kg\" : \"\"))))) + (b_did == \"우유\" or b_did == \"꿀\" or b_did == \"술\" ? \" \" + b_res : \"\") : \"\"))"
+    },
+    {
+      "id": "c_fit",
+      "label": "아쿠아 소질 맞음",
+      "expr": "(c_apt == \"단백\" and (c_job == \"우유\")) or (c_apt == \"당분\" and (c_job == \"꿀\" or c_job == \"술\")) or (c_apt == \"수분\" and (c_job == \"식수\" or c_job == \"연료\"))"
+    },
+    {
+      "id": "c_tank",
+      "label": "아쿠아 재조정 중",
+      "expr": "c_in and grow_left > 0 and grow_who == \"아쿠아\""
+    },
+    {
+      "id": "c_bad",
+      "label": "아쿠아 불량 확률",
+      "expr": "clamp((c_cond >= 60 ? 0 : (c_cond >= 40 ? 10 : (c_cond >= 20 ? 35 : 70))) + (c_job == \"연료\" ? 10 : 0) - (c_fit ? 10 : 0), 0, 100)",
+      "format": "{v}%"
+    },
+    {
+      "id": "c_hi",
+      "label": "아쿠아 상급 확률",
+      "expr": "(c_mood >= 80 ? 60 : (c_mood >= 60 ? 40 : (c_mood >= 40 ? 20 : 5))) + (c_job == \"식수\" ? 10 : 0) + (c_fit ? 10 : 0)",
+      "format": "{v}%"
+    },
+    {
+      "id": "c_mid",
+      "label": "아쿠아 보통 확률",
+      "expr": "min((c_mood >= 80 ? 35 : (c_mood >= 60 ? 50 : (c_mood >= 40 ? 55 : 45))) + (upg_made == 1 ? 7 : (upg_made == 2 ? 14 : (upg_made == 3 ? 20 : 0))), 100 - c_hi)",
+      "format": "{v}%"
+    },
+    {
+      "id": "c_now",
+      "label": "아쿠아 오늘 일",
+      "expr": "c_down > 0 ? \"쓰러져 쉼\" : (c_tank ? \"탱크에서 재조정\" : fest ? \"광장 축제\" : today_c == \"\" ? \"정산날\" : (today_c == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_c))"
+    },
+    {
+      "id": "c_say",
+      "label": "아쿠아 지난 하루",
+      "expr": "c_did + (c_did == \"휴식\" and went != \"—\" ? \" · \" + went + \" 나들이\" : \"\") + (c_res == \"불량\" ? \" 불량(전부 버림)\" : (c_got > 0 ? \" \" + c_got + (c_did == \"우유\" ? \"병\" : (c_did == \"꿀\" ? \"병\" : (c_did == \"술\" ? \"병\" : (c_did == \"식수\" ? \"L\" : (c_did == \"연료\" ? \"kg\" : \"\"))))) + (c_did == \"우유\" or c_did == \"꿀\" or c_did == \"술\" ? \" \" + c_res : \"\") : \"\"))"
     }
   ],
   "schedule": {
@@ -2548,6 +2819,14 @@
         "rest": "b_rest",
         "when": "b_in",
         "info": "{b_tank ? \"탱크에서 재조정 중 · \" : \"\"}컨디션 {b_cond} · 기분 {b_mood} · 불량 {b_bad}% · 상급 {b_hi}%"
+      },
+      {
+        "id": "c",
+        "label": "아쿠아",
+        "job": "c_job",
+        "rest": "c_rest",
+        "when": "c_in",
+        "info": "{c_tank ? \"탱크에서 재조정 중 · \" : \"\"}컨디션 {c_cond} · 기분 {c_mood} · 불량 {c_bad}% · 상급 {c_hi}%"
       }
     ],
     "fastForward": {
@@ -2560,8 +2839,8 @@
         "금"
       ],
       "confirm": "이번 주 남은 날을 건너뜁니다 — 다음 입력에 일요일 아침까지 날마다 배정대로 정산해요. 대화가 없는 날은 기분이 안 올라요.",
-      "stopWhen": "fuel < fuel_need or feed < heads or water < water_need or (a_in and a_cond < 25) or (b_in and b_cond < 25) or (a_in and a_sat < 20) or (b_in and b_sat < 20)",
-      "stopLabel": "{(fuel < fuel_need ? \"연료가 모자란다\" : (feed < heads ? \"사료가 모자란다\" : (water < water_need ? \"식수가 모자란다\" : ((a_in and a_cond < 25) or (b_in and b_cond < 25) ? (a_in and a_cond < 25 ? \"아즈키가 지쳤다\" : (b_in and b_cond < 25 ? \"카나타가 지쳤다\" : \"\")) : (a_in and a_sat < 20 ? \"아즈키가 굶주렸다\" : (b_in and b_sat < 20 ? \"카나타가 굶주렸다\" : \"\"))))))}",
+      "stopWhen": "fuel < fuel_need or feed < heads or water < water_need or (a_in and a_cond < 25) or (b_in and b_cond < 25) or (c_in and c_cond < 25) or (a_in and a_sat < 20) or (b_in and b_sat < 20) or (c_in and c_sat < 20)",
+      "stopLabel": "{(fuel < fuel_need ? \"연료가 모자란다\" : (feed < heads ? \"사료가 모자란다\" : (water < water_need ? \"식수가 모자란다\" : ((a_in and a_cond < 25) or (b_in and b_cond < 25) or (c_in and c_cond < 25) ? (a_in and a_cond < 25 ? \"아즈키가 지쳤다\" : (b_in and b_cond < 25 ? \"카나타가 지쳤다\" : (c_in and c_cond < 25 ? \"아쿠아가 지쳤다\" : \"\"))) : (a_in and a_sat < 20 ? \"아즈키가 굶주렸다\" : (b_in and b_sat < 20 ? \"카나타가 굶주렸다\" : (c_in and c_sat < 20 ? \"아쿠아가 굶주렸다\" : \"\")))))))}",
       "report": [
         "credits",
         "milk",
@@ -2573,7 +2852,9 @@
         "a_cond",
         "a_mood",
         "b_cond",
-        "b_mood"
+        "b_mood",
+        "c_cond",
+        "c_mood"
       ]
     }
   },
@@ -2947,6 +3228,48 @@
       ]
     },
     {
+      "id": "grow_c",
+      "label": "🧬 아쿠아 배양",
+      "mode": "oneshot",
+      "instant": true,
+      "when": "weekday == \"일\" and grow_left == 0 and tank_pick == \"아쿠아\" and mix_ok and not c_in and relief_owed == 0 and credits >= grow_cost",
+      "inject": "[배양조] 아쿠아의 배양을 시작했다 — 두 주를 꼬박 키우면 깨어난다. 아직은 탱크 속에서 잠들어 있다.",
+      "effects": [
+        {
+          "set": "meat",
+          "expr": "meat - (mix_pick == \"단백\" ? max(0, mix_need - bean) : 0)"
+        },
+        {
+          "set": "bean",
+          "expr": "bean - (mix_pick == \"단백\" ? min(bean, mix_need) : 0)"
+        },
+        {
+          "set": "beet",
+          "expr": "beet - (mix_pick == \"당분\" ? min(beet, mix_need) : 0)"
+        },
+        {
+          "set": "veg",
+          "expr": "veg - (mix_pick == \"수분\" ? min(veg, mix_need) : 0)"
+        },
+        {
+          "set": "credits",
+          "expr": "credits - grow_cost"
+        },
+        {
+          "set": "grow_mix",
+          "expr": "mix_pick"
+        },
+        {
+          "set": "grow_left",
+          "expr": "14"
+        },
+        {
+          "set": "grow_who",
+          "expr": "tank_pick"
+        }
+      ]
+    },
+    {
       "id": "tune_a",
       "label": "🧬 아즈키 재조정",
       "mode": "oneshot",
@@ -3023,11 +3346,49 @@
       ]
     },
     {
+      "id": "tune_c",
+      "label": "🧬 아쿠아 재조정",
+      "mode": "oneshot",
+      "instant": true,
+      "when": "weekday == \"일\" and grow_left == 0 and tank_pick == \"아쿠아\" and mix_ok and c_in and c_down == 0",
+      "inject": "[배양조] 아쿠아가 재조정을 받으러 탱크에 들어갔다 — 며칠 동안 미지근한 배양액 속에서 쉬며 몸을 다시 맞춘다. 그동안 일은 하지 않는다.",
+      "effects": [
+        {
+          "set": "meat",
+          "expr": "meat - (mix_pick == \"단백\" ? max(0, mix_need - bean) : 0)"
+        },
+        {
+          "set": "bean",
+          "expr": "bean - (mix_pick == \"단백\" ? min(bean, mix_need) : 0)"
+        },
+        {
+          "set": "beet",
+          "expr": "beet - (mix_pick == \"당분\" ? min(beet, mix_need) : 0)"
+        },
+        {
+          "set": "veg",
+          "expr": "veg - (mix_pick == \"수분\" ? min(veg, mix_need) : 0)"
+        },
+        {
+          "set": "grow_mix",
+          "expr": "mix_pick"
+        },
+        {
+          "set": "grow_left",
+          "expr": "(upg_tank == 1 ? 4 : (upg_tank == 2 ? 3 : (upg_tank == 3 ? 3 : 4)))"
+        },
+        {
+          "set": "grow_who",
+          "expr": "tank_pick"
+        }
+      ]
+    },
+    {
       "id": "cast_go",
       "label": "📡 방송 보러 가기",
       "mode": "oneshot",
       "instant": true,
-      "when": "not cast_on and ((cast_who == \"아즈키\" and (a_in and a_down == 0 and not a_tank)) or (cast_who == \"카나타\" and (b_in and b_down == 0 and not b_tank)))",
+      "when": "not cast_on and ((cast_who == \"아즈키\" and (a_in and a_down == 0 and not a_tank)) or (cast_who == \"카나타\" and (b_in and b_down == 0 and not b_tank)) or (cast_who == \"아쿠아\" and (c_in and c_down == 0 and not c_tank)))",
       "inject": "[방송] 저녁, 휴게실의 벽 단말로 정제소 생방송을 켰다 — 진행자와 무슨 방송인지는 [생방송 중]에 적힌 대로다. 카메라를 켜고 인사하는 장면부터 쓴다.",
       "effects": [
         {
@@ -3238,6 +3599,82 @@
           "expr": "min(meat + (b_did == \"농장\" and upg_ranch > 0 ? 1 : 0), 30)"
         },
         {
+          "set": "c_did",
+          "expr": "not c_in ? \"—\" : (c_down > 0 ? \"쓰러짐\" : (c_tank and today_c != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_c == \"\" ? \"정산날\" : today_c))))"
+        },
+        {
+          "set": "c_r1",
+          "expr": "rand(1, 100)"
+        },
+        {
+          "set": "c_r2",
+          "expr": "rand(1, 100)"
+        },
+        {
+          "set": "c_res",
+          "expr": "(c_did == \"우유\" or c_did == \"꿀\" or c_did == \"술\") ? (c_r1 <= c_bad ? \"불량\" : (c_r2 <= c_hi ? \"상급\" : (c_r2 <= c_hi + c_mid ? \"보통\" : \"하급\"))) : ((c_did == \"식수\" or c_did == \"연료\") ? (c_r1 <= c_bad ? \"불량\" : \"보통\") : \"—\")"
+        },
+        {
+          "set": "fame",
+          "expr": "fame + (c_res == \"상급\" ? 1 : 0)"
+        },
+        {
+          "set": "c_got",
+          "expr": "(c_res == \"—\" or c_res == \"불량\") ? 0 : (c_did == \"우유\" ? max(0, min(12 + (ate == \"콩 스튜\" ? 2 : (ate == \"고기 구이\" ? 2 : (ate == \"콩 그라탱\" ? 2 : (ate == \"진한 콩 스튜\" ? 3 : (ate == \"농장 정식\" ? 4 : (ate == \"보양 전골\" ? 3 : 0)))))) + (upg_refine == 1 ? 1 : (upg_refine == 2 ? 2 : (upg_refine == 3 ? 3 : 0))), milk_cap - milk)) : (c_did == \"꿀\" ? max(0, min(6 + (ate == \"사탕무 조림\" ? 1 : (ate == \"사탕무 파이\" ? 1 : (ate == \"사탕무 절임\" ? 2 : (ate == \"농장 정식\" ? 2 : (ate == \"보양 전골\" ? 1 : 0))))) + (upg_refine == 1 ? 1 : (upg_refine == 2 ? 1 : (upg_refine == 3 ? 2 : 0))), honey_cap - honey)) : (c_did == \"술\" ? max(0, min(4 + (ate == \"사탕무 조림\" ? 1 : (ate == \"사탕무 파이\" ? 1 : (ate == \"사탕무 절임\" ? 1 : (ate == \"농장 정식\" ? 1 : (ate == \"보양 전골\" ? 1 : 0))))) + (upg_refine == 1 ? 0 : (upg_refine == 2 ? 1 : (upg_refine == 3 ? 1 : 0))), liquor_cap - liquor)) : (c_did == \"식수\" ? 32 + (ate == \"채소 수프\" ? 5 : (ate == \"보양 전골\" ? 5 : 0)) : (c_did == \"연료\" ? 19 + (ate == \"채소 수프\" ? 3 : (ate == \"보양 전골\" ? 3 : 0)) : 0)))))"
+        },
+        {
+          "set": "milk",
+          "expr": "milk + (c_did == \"우유\" ? c_got : 0)"
+        },
+        {
+          "set": "milk_val",
+          "expr": "milk_val + (c_did == \"우유\" ? c_got * (c_res == \"상급\" ? 11 : (c_res == \"보통\" ? 8 : 5)) : 0)"
+        },
+        {
+          "set": "honey",
+          "expr": "honey + (c_did == \"꿀\" ? c_got : 0)"
+        },
+        {
+          "set": "honey_val",
+          "expr": "honey_val + (c_did == \"꿀\" ? c_got * (c_res == \"상급\" ? 21 : (c_res == \"보통\" ? 16 : 11)) : 0)"
+        },
+        {
+          "set": "liquor",
+          "expr": "liquor + (c_did == \"술\" ? c_got : 0)"
+        },
+        {
+          "set": "liquor_val",
+          "expr": "liquor_val + (c_did == \"술\" ? c_got * (c_res == \"상급\" ? 32 : (c_res == \"보통\" ? 24 : 16)) : 0)"
+        },
+        {
+          "set": "water",
+          "expr": "water + (c_did == \"식수\" ? c_got : 0)"
+        },
+        {
+          "set": "fuel",
+          "expr": "fuel + (c_did == \"연료\" ? c_got : 0)"
+        },
+        {
+          "set": "feed",
+          "expr": "feed + (c_did == \"농장\" ? 4 + (weather == \"맑음\" ? 1 : 0) : 0)"
+        },
+        {
+          "set": "bean",
+          "expr": "min(bean + (c_did == \"농장\" ? bean_plots * 1 : 0), 30)"
+        },
+        {
+          "set": "beet",
+          "expr": "min(beet + (c_did == \"농장\" ? beet_plots * 1 : 0), 30)"
+        },
+        {
+          "set": "veg",
+          "expr": "min(veg + (c_did == \"농장\" ? veg_plots * 1 : 0), 30)"
+        },
+        {
+          "set": "meat",
+          "expr": "min(meat + (c_did == \"농장\" and upg_ranch > 0 ? 1 : 0), 30)"
+        },
+        {
           "set": "bean",
           "expr": "weekday == \"토\" ? min(bean + bean_plots * plot_grow, 30) : bean"
         },
@@ -3259,7 +3696,7 @@
         },
         {
           "set": "went",
-          "expr": "(a_did == \"휴식\" or b_did == \"휴식\") and trip != \"비움\" ? trip : \"—\""
+          "expr": "(a_did == \"휴식\" or b_did == \"휴식\" or c_did == \"휴식\") and trip != \"비움\" ? trip : \"—\""
         },
         {
           "set": "power",
@@ -3315,6 +3752,30 @@
         },
         {
           "set": "b_care",
+          "expr": "0"
+        },
+        {
+          "set": "c_sat",
+          "expr": "c_in ? clamp(c_sat + (feed >= heads ? 20 : -35) - (c_did == \"우유\" or c_did == \"꿀\" or c_did == \"술\" or c_did == \"식수\" or c_did == \"연료\" or c_did == \"농장\" ? 10 : 0), 0, 100) : c_sat"
+        },
+        {
+          "set": "c_cond",
+          "expr": "c_in ? clamp(c_cond + (c_did == \"우유\" ? -10 : (c_did == \"꿀\" ? -10 : (c_did == \"술\" ? -12 : (c_did == \"식수\" ? -6 : (c_did == \"연료\" ? -6 : (c_did == \"농장\" ? 5 : (c_did == \"휴식\" ? 20 : (c_did == \"재조정\" ? 20 : (c_did == \"쓰러짐\" ? 15 : (c_did == \"정산날\" ? 10 : (c_did == \"축제\" ? 18 : 0))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (c_did == \"농장\" ? sky_farm : ((c_did == \"우유\" or c_did == \"꿀\" or c_did == \"술\" or c_did == \"식수\" or c_did == \"연료\" or c_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (c_sat < 30 ? -10 : 0) + (water < water_need ? -10 : 0), 0, 100) : c_cond"
+        },
+        {
+          "set": "c_mood",
+          "expr": "c_in ? clamp(c_mood + c_care + (c_care > 0 ? (upg_lounge == 1 ? 1 : (upg_lounge == 2 ? 2 : (upg_lounge == 3 ? 3 : 0))) : 0) + (ate == \"채소 수프\" ? 2 : (ate == \"고기 구이\" ? (0 + ranch_mood) : (ate == \"콩 그라탱\" ? 3 : (ate == \"사탕무 파이\" ? 3 : (ate == \"보양 전골\" ? (2 + ranch_mood) : 0))))), 0, 100) : c_mood"
+        },
+        {
+          "set": "c_mood",
+          "expr": "c_in ? clamp(c_mood + (c_mood >= 80 ? -3 : (c_mood >= 65 ? -2 : (c_mood >= 40 ? 0 : 2))) + (c_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"재조정\" ? 6 : (c_did == \"휴식\" ? (6 + trip_mood) : (c_did == \"축제\" ? 12 : 0))))))))) + (c_res == \"불량\" ? -5 : 0) + (c_sat < 30 ? -5 : 0) + (c_down == 0 and c_cond <= 0 ? -15 : 0), 0, 100) : c_mood"
+        },
+        {
+          "set": "c_down",
+          "expr": "c_in ? (c_down > 0 ? c_down - 1 : (c_cond <= 0 ? 3 : 0)) : 0"
+        },
+        {
+          "set": "c_care",
           "expr": "0"
         },
         {
@@ -3386,8 +3847,16 @@
           "expr": "(grow_who == \"카나타\" and grow_left == 0 and grow_mix != \"—\") ? grow_mix : b_apt"
         },
         {
+          "set": "c_apt",
+          "expr": "(grow_who == \"아쿠아\" and grow_left == 0 and grow_mix != \"—\") ? grow_mix : c_apt"
+        },
+        {
           "set": "b_in",
           "expr": "b_in or (grow_who == \"카나타\" and grow_left == 0)"
+        },
+        {
+          "set": "c_in",
+          "expr": "c_in or (grow_who == \"아쿠아\" and grow_left == 0)"
         },
         {
           "set": "grow_mix",
@@ -3744,7 +4213,7 @@
           "tone": "ok"
         },
         {
-          "when": "weekday == \"일\" and grow_left == 0 and relief_owed == 0 and (not b_in) and spare_cash >= grow_cost",
+          "when": "weekday == \"일\" and grow_left == 0 and relief_owed == 0 and (not b_in or not c_in) and spare_cash >= grow_cost",
           "text": "새 식구를 키울 돈이 모였다 — 낼 것 빼고 {spare_cash}cr",
           "tab": "tank",
           "tone": "ok"
@@ -3806,6 +4275,10 @@
           "카나타": {
             "when": "(b_in and b_down == 0 and not b_tank)",
             "lock": "{b_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+          },
+          "아쿠아": {
+            "when": "(c_in and c_down == 0 and not c_tank)",
+            "lock": "{c_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
           }
         },
         "actions": [
@@ -4044,7 +4517,7 @@
         "label": "창고·장부",
         "icon": "📦",
         "sub": "우유 {milk} · 꿀 {honey} · 술 {liquor}",
-        "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><div class=\"sct-tr sct-th\" style=\"--c:minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,2fr) minmax(0,1.1fr)\"><span>📦 창고</span><span>재고</span><span>찬 만큼</span><span>팔면</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,2fr) minmax(0,1.1fr)\"><b class=\"sct-led\">🥛 우유</b><b class=\"sct-led sct-c-ice\">{milk}/{milk_cap}병</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (milk) / max(1, milk_cap)))}%\"></i></div><b class=\"sct-led sct-c-warn\">{milk_worth}cr</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,2fr) minmax(0,1.1fr)\"><b class=\"sct-led\">🍯 꿀</b><b class=\"sct-led sct-c-ice\">{honey}/{honey_cap}병</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (honey) / max(1, honey_cap)))}%\"></i></div><b class=\"sct-led sct-c-warn\">{honey_worth}cr</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,2fr) minmax(0,1.1fr)\"><b class=\"sct-led\">🍶 술</b><b class=\"sct-led sct-c-ice\">{liquor}/{liquor_cap}병</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (liquor) / max(1, liquor_cap)))}%\"></i></div><b class=\"sct-led sct-c-warn\">{liquor_worth}cr</b></div><p>용량을 넘긴 품목은 버려진다</p></div><div class=\"sct-cols\"><div class=\"sct-bd\"><h4>🥕 재료</h4><div class=\"sct-stats\"><div class=\"sct-stat\"><small>콩</small><b class=\"sct-led sct-c-ice\">{bean}</b></div><div class=\"sct-stat\"><small>사탕무</small><b class=\"sct-led sct-c-ice\">{beet}</b></div><div class=\"sct-stat\"><small>채소</small><b class=\"sct-led sct-c-ice\">{veg}</b></div><div class=\"sct-stat\"><small>고기</small><b class=\"sct-led sct-c-ice\">{meat}</b></div></div></div><div class=\"sct-bd\"><h4>🔋 살림</h4><div class=\"sct-stats\"><div class=\"sct-stat\"><small>사료 · 하루 {heads}</small><b class=\"sct-led {feed < heads ? \"sct-c-bad\" : \"sct-c-ok\"}\">{feed}포대</b></div><div class=\"sct-stat\"><small>식수 · 오늘 {water_need}</small><b class=\"sct-led {water < water_need ? \"sct-c-bad\" : \"sct-c-ok\"}\">{water}L</b></div><div class=\"sct-stat\"><small>연료 · 오늘 {fuel_need}</small><b class=\"sct-led {fuel < fuel_need ? \"sct-c-bad\" : \"sct-c-ok\"}\">{fuel}kg</b></div></div><p>탱크 {tank_temp}°C · 전력 {power}%{ranch_feed > 0 ? \" · 새가 일요일마다 사료 \" + ranch_feed + \"포대\" : \"\"}</p></div></div><div class=\"sct-bd\"><h4>📒 장부 — {week}주차</h4><div class=\"sct-stats\"><div class=\"sct-stat\"><small>소지금</small><b class=\"sct-led sct-c-warn\">{credits}cr</b></div><div class=\"sct-stat\"><small>빚</small><b class=\"sct-led {debt > 0 ? \"sct-c-bad\" : \"sct-c-ok\"}\">{debt}cr</b></div><div class=\"sct-stat\"><small>이번 주 이자</small><b class=\"sct-led {interest > 0 and not interest_paid ? \"sct-c-bad\" : \"sct-c-ok\"}\">{interest}cr</b></div></div><p>{paid_label} · 연체 {late}회{relief_owed > 0 ? \" · 구제 대출 \" + relief_owed + \"cr\" : \"\"}</p><p>{a_in and a_did != \"—\" ? \"아즈키 — 지난 하루 \" + a_say : \"\"}</p><p>{b_in and b_did != \"—\" ? \"카나타 — 지난 하루 \" + b_say : \"\"}</p></div></div>"
+        "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><div class=\"sct-tr sct-th\" style=\"--c:minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,2fr) minmax(0,1.1fr)\"><span>📦 창고</span><span>재고</span><span>찬 만큼</span><span>팔면</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,2fr) minmax(0,1.1fr)\"><b class=\"sct-led\">🥛 우유</b><b class=\"sct-led sct-c-ice\">{milk}/{milk_cap}병</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (milk) / max(1, milk_cap)))}%\"></i></div><b class=\"sct-led sct-c-warn\">{milk_worth}cr</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,2fr) minmax(0,1.1fr)\"><b class=\"sct-led\">🍯 꿀</b><b class=\"sct-led sct-c-ice\">{honey}/{honey_cap}병</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (honey) / max(1, honey_cap)))}%\"></i></div><b class=\"sct-led sct-c-warn\">{honey_worth}cr</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,2fr) minmax(0,1.1fr)\"><b class=\"sct-led\">🍶 술</b><b class=\"sct-led sct-c-ice\">{liquor}/{liquor_cap}병</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (liquor) / max(1, liquor_cap)))}%\"></i></div><b class=\"sct-led sct-c-warn\">{liquor_worth}cr</b></div><p>용량을 넘긴 품목은 버려진다</p></div><div class=\"sct-cols\"><div class=\"sct-bd\"><h4>🥕 재료</h4><div class=\"sct-stats\"><div class=\"sct-stat\"><small>콩</small><b class=\"sct-led sct-c-ice\">{bean}</b></div><div class=\"sct-stat\"><small>사탕무</small><b class=\"sct-led sct-c-ice\">{beet}</b></div><div class=\"sct-stat\"><small>채소</small><b class=\"sct-led sct-c-ice\">{veg}</b></div><div class=\"sct-stat\"><small>고기</small><b class=\"sct-led sct-c-ice\">{meat}</b></div></div></div><div class=\"sct-bd\"><h4>🔋 살림</h4><div class=\"sct-stats\"><div class=\"sct-stat\"><small>사료 · 하루 {heads}</small><b class=\"sct-led {feed < heads ? \"sct-c-bad\" : \"sct-c-ok\"}\">{feed}포대</b></div><div class=\"sct-stat\"><small>식수 · 오늘 {water_need}</small><b class=\"sct-led {water < water_need ? \"sct-c-bad\" : \"sct-c-ok\"}\">{water}L</b></div><div class=\"sct-stat\"><small>연료 · 오늘 {fuel_need}</small><b class=\"sct-led {fuel < fuel_need ? \"sct-c-bad\" : \"sct-c-ok\"}\">{fuel}kg</b></div></div><p>탱크 {tank_temp}°C · 전력 {power}%{ranch_feed > 0 ? \" · 새가 일요일마다 사료 \" + ranch_feed + \"포대\" : \"\"}</p></div></div><div class=\"sct-bd\"><h4>📒 장부 — {week}주차</h4><div class=\"sct-stats\"><div class=\"sct-stat\"><small>소지금</small><b class=\"sct-led sct-c-warn\">{credits}cr</b></div><div class=\"sct-stat\"><small>빚</small><b class=\"sct-led {debt > 0 ? \"sct-c-bad\" : \"sct-c-ok\"}\">{debt}cr</b></div><div class=\"sct-stat\"><small>이번 주 이자</small><b class=\"sct-led {interest > 0 and not interest_paid ? \"sct-c-bad\" : \"sct-c-ok\"}\">{interest}cr</b></div></div><p>{paid_label} · 연체 {late}회{relief_owed > 0 ? \" · 구제 대출 \" + relief_owed + \"cr\" : \"\"}</p><p>{a_in and a_did != \"—\" ? \"아즈키 — 지난 하루 \" + a_say : \"\"}</p><p>{b_in and b_did != \"—\" ? \"카나타 — 지난 하루 \" + b_say : \"\"}</p><p>{c_in and c_did != \"—\" ? \"아쿠아 — 지난 하루 \" + c_say : \"\"}</p></div></div>"
       },
       {
         "id": "works",
@@ -4356,7 +4829,7 @@
         "badge": "grow_left > 0 and tank_cold ? 1 : 0",
         "view": "board",
         "top": true,
-        "template": "<div class=\"sct-bds\"><div class=\"sct-cols\"><div class=\"sct-bd\"><h4>🧬 탱크</h4><b class=\"sct-led sct-led-l {grow_left == 0 ? \"sct-c-dim\" : \"sct-c-warn\"}\">{grow_left == 0 ? \"비어 있음\" : grow_who + (grow_new ? \" 배양 중\" : \" 재조정 중\")}</b><div class=\"sct-dots bt-dots\"><i class=\"{0 >= grow_all ? \"bt-none\" : (0 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{1 >= grow_all ? \"bt-none\" : (1 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{2 >= grow_all ? \"bt-none\" : (2 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{3 >= grow_all ? \"bt-none\" : (3 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{4 >= grow_all ? \"bt-none\" : (4 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{5 >= grow_all ? \"bt-none\" : (5 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{6 >= grow_all ? \"bt-none\" : (6 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{7 >= grow_all ? \"bt-none\" : (7 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{8 >= grow_all ? \"bt-none\" : (8 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{9 >= grow_all ? \"bt-none\" : (9 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{10 >= grow_all ? \"bt-none\" : (10 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{11 >= grow_all ? \"bt-none\" : (11 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{12 >= grow_all ? \"bt-none\" : (12 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{13 >= grow_all ? \"bt-none\" : (13 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i></div><p>{grow_left == 0 ? (weekday == \"일\" ? \"사람과 배합을 고르고 투입한다\" : \"투입은 일요일에만\") : grow_left + \"밤 남음 — \" + (tank_cold ? \"탱크가 식어 오늘 밤은 못 센다. 연료를 채우면 전력이 하루 15%씩 돌아온다\" : (grow_new ? \"깨어나면 새 식구가 된다\" : \"그동안 일은 쉬고 컨디션이 오른다\"))}</p><div class=\"sct-stats\"><div class=\"sct-stat\"><small>탱크 온도</small><b class=\"sct-led {tank_cold ? \"sct-c-bad\" : \"sct-c-ok\"}\">{tank_temp}°C {tank_cold ? \"식음\" : \"적정\"}</b></div><div class=\"sct-stat\"><small>전력</small><b class=\"sct-led {power < 40 ? \"sct-c-bad\" : \"sct-c-ice\"}\">{power}%</b></div><div class=\"sct-stat\"><small>{grow_left > 0 ? \"붙을 소질\" : \"\"}</small><b class=\"sct-led sct-c-ok\">{grow_left > 0 ? (grow_mix == \"단백\" ? \"우유\" : (grow_mix == \"당분\" ? \"꿀 · 술\" : (grow_mix == \"수분\" ? \"식수 · 연료\" : \"—\"))) : \"\"}</b></div></div></div><div class=\"sct-bd\"><h4>🌱 타고난 것</h4><div class=\"sct-tr sct-th\" style=\"--c:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.3fr) minmax(0,.8fr)\"><span>이름</span><span>특기</span><span>소질</span><span>약점</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.3fr) minmax(0,.8fr)\"><b class=\"sct-led {a_in ? \"sct-c-ice\" : \"sct-c-dim\"}\">아즈키</b><span>우유</span><b class=\"sct-led sct-led-s {a_apt == \"없음\" ? \"sct-c-dim\" : \"sct-c-ok\"}\">{(a_apt == \"단백\" ? \"우유\" : (a_apt == \"당분\" ? \"꿀 · 술\" : (a_apt == \"수분\" ? \"식수 · 연료\" : \"—\")))}</b><span>술</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.3fr) minmax(0,.8fr)\"><b class=\"sct-led {b_in ? \"sct-c-ice\" : \"sct-c-dim\"}\">카나타</b><span>꿀</span><b class=\"sct-led sct-led-s {b_apt == \"없음\" ? \"sct-c-dim\" : \"sct-c-ok\"}\">{(b_apt == \"단백\" ? \"우유\" : (b_apt == \"당분\" ? \"꿀 · 술\" : (b_apt == \"수분\" ? \"식수 · 연료\" : \"—\")))}</b><span>연료</span></div><p>소질이 맞는 일이면 상급 +10%p, 불량 −10%p</p></div></div></div>",
+        "template": "<div class=\"sct-bds\"><div class=\"sct-cols\"><div class=\"sct-bd\"><h4>🧬 탱크</h4><b class=\"sct-led sct-led-l {grow_left == 0 ? \"sct-c-dim\" : \"sct-c-warn\"}\">{grow_left == 0 ? \"비어 있음\" : grow_who + (grow_new ? \" 배양 중\" : \" 재조정 중\")}</b><div class=\"sct-dots bt-dots\"><i class=\"{0 >= grow_all ? \"bt-none\" : (0 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{1 >= grow_all ? \"bt-none\" : (1 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{2 >= grow_all ? \"bt-none\" : (2 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{3 >= grow_all ? \"bt-none\" : (3 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{4 >= grow_all ? \"bt-none\" : (4 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{5 >= grow_all ? \"bt-none\" : (5 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{6 >= grow_all ? \"bt-none\" : (6 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{7 >= grow_all ? \"bt-none\" : (7 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{8 >= grow_all ? \"bt-none\" : (8 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{9 >= grow_all ? \"bt-none\" : (9 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{10 >= grow_all ? \"bt-none\" : (10 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{11 >= grow_all ? \"bt-none\" : (11 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{12 >= grow_all ? \"bt-none\" : (12 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i><i class=\"{13 >= grow_all ? \"bt-none\" : (13 < grow_all - grow_left ? \"sct-lamp\" : \"\")}\"></i></div><p>{grow_left == 0 ? (weekday == \"일\" ? \"사람과 배합을 고르고 투입한다\" : \"투입은 일요일에만\") : grow_left + \"밤 남음 — \" + (tank_cold ? \"탱크가 식어 오늘 밤은 못 센다. 연료를 채우면 전력이 하루 15%씩 돌아온다\" : (grow_new ? \"깨어나면 새 식구가 된다\" : \"그동안 일은 쉬고 컨디션이 오른다\"))}</p><div class=\"sct-stats\"><div class=\"sct-stat\"><small>탱크 온도</small><b class=\"sct-led {tank_cold ? \"sct-c-bad\" : \"sct-c-ok\"}\">{tank_temp}°C {tank_cold ? \"식음\" : \"적정\"}</b></div><div class=\"sct-stat\"><small>전력</small><b class=\"sct-led {power < 40 ? \"sct-c-bad\" : \"sct-c-ice\"}\">{power}%</b></div><div class=\"sct-stat\"><small>{grow_left > 0 ? \"붙을 소질\" : \"\"}</small><b class=\"sct-led sct-c-ok\">{grow_left > 0 ? (grow_mix == \"단백\" ? \"우유\" : (grow_mix == \"당분\" ? \"꿀 · 술\" : (grow_mix == \"수분\" ? \"식수 · 연료\" : \"—\"))) : \"\"}</b></div></div></div><div class=\"sct-bd\"><h4>🌱 타고난 것</h4><div class=\"sct-tr sct-th\" style=\"--c:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.3fr) minmax(0,.8fr)\"><span>이름</span><span>특기</span><span>소질</span><span>약점</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.3fr) minmax(0,.8fr)\"><b class=\"sct-led {a_in ? \"sct-c-ice\" : \"sct-c-dim\"}\">아즈키</b><span>우유</span><b class=\"sct-led sct-led-s {a_apt == \"없음\" ? \"sct-c-dim\" : \"sct-c-ok\"}\">{(a_apt == \"단백\" ? \"우유\" : (a_apt == \"당분\" ? \"꿀 · 술\" : (a_apt == \"수분\" ? \"식수 · 연료\" : \"—\")))}</b><span>술</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.3fr) minmax(0,.8fr)\"><b class=\"sct-led {b_in ? \"sct-c-ice\" : \"sct-c-dim\"}\">카나타</b><span>꿀</span><b class=\"sct-led sct-led-s {b_apt == \"없음\" ? \"sct-c-dim\" : \"sct-c-ok\"}\">{(b_apt == \"단백\" ? \"우유\" : (b_apt == \"당분\" ? \"꿀 · 술\" : (b_apt == \"수분\" ? \"식수 · 연료\" : \"—\")))}</b><span>연료</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.3fr) minmax(0,.8fr)\"><b class=\"sct-led {c_in ? \"sct-c-ice\" : \"sct-c-dim\"}\">아쿠아</b><span>식수</span><b class=\"sct-led sct-led-s {c_apt == \"없음\" ? \"sct-c-dim\" : \"sct-c-ok\"}\">{(c_apt == \"단백\" ? \"우유\" : (c_apt == \"당분\" ? \"꿀 · 술\" : (c_apt == \"수분\" ? \"식수 · 연료\" : \"—\")))}</b><span>연료</span></div><p>소질이 맞는 일이면 상급 +10%p, 불량 −10%p</p></div></div></div>",
         "slots": [
           {
             "var": "tank_pick",
@@ -4381,6 +4854,9 @@
           "카나타": {
             "note": "{b_in ? \"재조정 — \" + tune_say + \". 돈은 안 든다\" : \"배양 — 열네 밤, 2주 뒤 일요일 아침에 깨어난다. \" + grow_cost + \"cr\"}"
           },
+          "아쿠아": {
+            "note": "{c_in ? \"재조정 — \" + tune_say + \". 돈은 안 든다\" : \"배양 — 열네 밤, 2주 뒤 일요일 아침에 깨어난다. \" + grow_cost + \"cr\"}"
+          },
           "단백": {
             "note": "콩 {mix_need}개 (지금 {bean} · 모자라면 고기 {meat}) → 소질 우유",
             "when": "(bean + meat) >= mix_need",
@@ -4399,8 +4875,10 @@
         },
         "actions": [
           "grow_b",
+          "grow_c",
           "tune_a",
-          "tune_b"
+          "tune_b",
+          "tune_c"
         ],
         "actionInfo": {
           "grow_b": {
@@ -4408,6 +4886,12 @@
             "note": "{mix_ok ? mix_pay : \"재료가 모자란다\"} · 넣고 나면 {credits - grow_cost}cr — 키우는 동안 한 주에 살림 {(heads + 1) * 7 * (feed_price + 3) + fuel_need * 35}cr, 이자 {interest}cr쯤 든다. 넣으면 끝날 때까지 못 뺀다{relief_owed > 0 ? \" · 🔒 구제 대출을 갚은 뒤에\" : \"\"}{weekday == \"일\" ? \"\" : \" · 🔒 일요일에만\"}",
             "button": "{grow_cost}cr 투입",
             "showWhen": "grow_left == 0 and tank_pick == \"카나타\" and not b_in"
+          },
+          "grow_c": {
+            "title": "아쿠아 배양 · {mix_pick} 배합",
+            "note": "{mix_ok ? mix_pay : \"재료가 모자란다\"} · 넣고 나면 {credits - grow_cost}cr — 키우는 동안 한 주에 살림 {(heads + 1) * 7 * (feed_price + 3) + fuel_need * 35}cr, 이자 {interest}cr쯤 든다. 넣으면 끝날 때까지 못 뺀다{relief_owed > 0 ? \" · 🔒 구제 대출을 갚은 뒤에\" : \"\"}{weekday == \"일\" ? \"\" : \" · 🔒 일요일에만\"}",
+            "button": "{grow_cost}cr 투입",
+            "showWhen": "grow_left == 0 and tank_pick == \"아쿠아\" and not c_in"
           },
           "tune_a": {
             "title": "아즈키 재조정 · {mix_pick} 배합",
@@ -4420,6 +4904,12 @@
             "note": "{mix_ok ? mix_pay : \"재료가 모자란다\"} · {tune_say}. 넣으면 끝날 때까지 못 뺀다{weekday == \"일\" ? \"\" : \" · 🔒 일요일에만\"}",
             "button": "투입하기",
             "showWhen": "grow_left == 0 and tank_pick == \"카나타\" and b_in"
+          },
+          "tune_c": {
+            "title": "아쿠아 재조정 · {mix_pick} 배합",
+            "note": "{mix_ok ? mix_pay : \"재료가 모자란다\"} · {tune_say}. 넣으면 끝날 때까지 못 뺀다{weekday == \"일\" ? \"\" : \" · 🔒 일요일에만\"}",
+            "button": "투입하기",
+            "showWhen": "grow_left == 0 and tank_pick == \"아쿠아\" and c_in"
           }
         }
       }
@@ -4876,6 +5366,21 @@
           }
         ]
       },
+      "아쿠아": {
+        "voice": "Loud, theatrical, self-important cadence swinging instantly into whiny pleading or teary apologies; openly demands praise, pampering, and booze over cash; blunt and incapable of lying; softens into disarmingly gentle, carefree comfort when someone is worn down by debt or work",
+        "now": "오늘 {c_now} · 컨디션 {c_cond} · 기분 {c_mood} · 포만 {c_sat} · 매니저와의 친밀도 {c_int} (모두 100 만점) · 오늘 식탁 {dish_today}",
+        "status": "{c_now} · 컨디션 {c_cond} · 기분 {c_mood}",
+        "away": {
+          "when": "c_tank",
+          "say": "탱크에서 재조정 중"
+        },
+        "onTalk": [
+          {
+            "set": "c_care",
+            "expr": "clamp(c_care + 1, -5, 3)"
+          }
+        ]
+      },
       "브램 머서": {
         "voice": "말이 짧고 무뚝뚝한 반말. 잡화점을 하며 픽업트럭을 모는 장사꾼이다. 술 이야기면 반색하고, 가끔 마을 소문을 한마디 흘린다.",
         "now": "정제소에 넣은 술 주문 — {(order_good == \"술\") and order_left > 0 ? order_left + \"병 남음, \" + order_due : \"지금은 없다\"} · 이달 술값은 {liquor_adj > 0 ? \"올랐다\" : (liquor_adj < 0 ? \"내렸다\" : \"평소와 같다\")}"
@@ -4891,6 +5396,10 @@
           {
             "name": "카나타",
             "when": "b_in"
+          },
+          {
+            "name": "아쿠아",
+            "when": "c_in"
           }
         ]
       },
@@ -4908,6 +5417,14 @@
           "카나타"
         ],
         "when": "b_in"
+      },
+      {
+        "id": "c",
+        "icon": "🧬",
+        "members": [
+          "아쿠아"
+        ],
+        "when": "c_in"
       },
       {
         "id": "bram",
@@ -4944,6 +5461,12 @@
         "room": "b",
         "when": "true",
         "text": "연결됐다! 이거 진짜 가는 거 맞죠?! 저 카나타예요!"
+      },
+      {
+        "id": "c_hello",
+        "room": "c",
+        "when": "true",
+        "text": "드디어 연결됐네! 매니저, 이 아쿠아한테 제일 먼저 톡해야 하는 거 알지? 자주 안 해 주면 삐질 거야. …그러니까 빨리 답장해 줘, 응?"
       },
       {
         "id": "bram_hello",
@@ -5173,6 +5696,10 @@
             {
               "set": "b_mood",
               "expr": "b_in ? clamp(b_mood + 6, 0, 100) : b_mood"
+            },
+            {
+              "set": "c_mood",
+              "expr": "c_in ? clamp(c_mood + 6, 0, 100) : c_mood"
             }
           ]
         },
@@ -5219,12 +5746,20 @@
               "expr": "b_in ? clamp(b_cond + 6, 0, 100) : b_cond"
             },
             {
+              "set": "c_cond",
+              "expr": "c_in ? clamp(c_cond + 6, 0, 100) : c_cond"
+            },
+            {
               "set": "a_mood",
               "expr": "a_in ? clamp(a_mood + 2, 0, 100) : a_mood"
             },
             {
               "set": "b_mood",
               "expr": "b_in ? clamp(b_mood + 2, 0, 100) : b_mood"
+            },
+            {
+              "set": "c_mood",
+              "expr": "c_in ? clamp(c_mood + 2, 0, 100) : c_mood"
             }
           ]
         },
@@ -5242,6 +5777,10 @@
             {
               "set": "b_mood",
               "expr": "b_in ? clamp(b_mood + 6, 0, 100) : b_mood"
+            },
+            {
+              "set": "c_mood",
+              "expr": "c_in ? clamp(c_mood + 6, 0, 100) : c_mood"
             }
           ]
         },
@@ -5298,7 +5837,7 @@
           "id": "festival",
           "weight": 8,
           "cooldown": 28,
-          "when": "(town_life >= 1) and weekday != \"일\" and weather != \"비\" and ((a_in and a_down == 0 and today_a != \"\" and today_a != \"휴식\" and not a_tank) or (b_in and b_down == 0 and today_b != \"\" and today_b != \"휴식\" and not b_tank))",
+          "when": "(town_life >= 1) and weekday != \"일\" and weather != \"비\" and ((a_in and a_down == 0 and today_a != \"\" and today_a != \"휴식\" and not a_tank) or (b_in and b_down == 0 and today_b != \"\" and today_b != \"휴식\" and not b_tank) or (c_in and c_down == 0 and today_c != \"\" and today_c != \"휴식\" and not c_tank))",
           "notify": "밀브룩 광장에 천막과 등불이 걸렸다 — 오늘 하루 마을 축제가 열린다며 정제소 식구들도 놀러 오라는 전갈이 왔다.",
           "effects": [
             {
@@ -5329,6 +5868,10 @@
                 {
                   "set": "b_mood",
                   "expr": "b_in ? clamp(b_mood + 2, 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "c_in ? clamp(c_mood + 2, 0, 100) : c_mood"
                 }
               ],
               "inject": "[축제] 축제에는 안 가고 평소대로 일했다 — 이웃이 축제 음식을 한 바구니 싸다 줬다."
@@ -5368,6 +5911,10 @@
                 {
                   "set": "b_cond",
                   "expr": "b_in ? clamp(b_cond + -6, 0, 100) : b_cond"
+                },
+                {
+                  "set": "c_cond",
+                  "expr": "c_in ? clamp(c_cond + -6, 0, 100) : c_cond"
                 }
               ],
               "inject": "[손님] 여행객을 하룻밤 재워 주기로 했다 — 방을 내주고 밥상을 하나 더 차린다."
@@ -5382,6 +5929,10 @@
                 {
                   "set": "b_cond",
                   "expr": "b_in ? clamp(b_cond + 3, 0, 100) : b_cond"
+                },
+                {
+                  "set": "c_cond",
+                  "expr": "c_in ? clamp(c_cond + 3, 0, 100) : c_cond"
                 }
               ],
               "inject": "[손님] 여행객에게 마을 여관 가는 길을 알려 주고 보냈다 — 정제소는 조용한 밤을 보낸다."
@@ -5419,12 +5970,20 @@
                   "expr": "b_in ? clamp(b_cond + -10, 0, 100) : b_cond"
                 },
                 {
+                  "set": "c_cond",
+                  "expr": "c_in ? clamp(c_cond + -10, 0, 100) : c_cond"
+                },
+                {
                   "set": "a_mood",
                   "expr": "a_in ? clamp(a_mood + -5, 0, 100) : a_mood"
                 },
                 {
                   "set": "b_mood",
                   "expr": "b_in ? clamp(b_mood + -5, 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "c_in ? clamp(c_mood + -5, 0, 100) : c_mood"
                 }
               ],
               "inject": "[연구원] 하루 동안의 측정에 협조하기로 했다 — 온종일 기계를 달고 지낸다."
@@ -5439,6 +5998,10 @@
                 {
                   "set": "b_mood",
                   "expr": "b_in ? clamp(b_mood + 4, 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "c_in ? clamp(c_mood + 4, 0, 100) : c_mood"
                 }
               ],
               "inject": "[연구원] 측정 제안을 거절했다 — 연구원은 명함만 남기고 돌아갔다. 식구들은 내심 마음을 놓은 눈치다."
@@ -5553,6 +6116,54 @@
               "inject": "[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — 카나타에게 따로 말하지는 않았다."
             }
           ]
+        },
+        {
+          "id": "c_nightmare",
+          "weight": 2,
+          "cooldown": 10,
+          "when": "c_in and c_mood < 40",
+          "notify": "아쿠아가 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
+          "effects": [
+            {
+              "set": "c_cond",
+              "expr": "clamp(c_cond + -5, 0, 100)"
+            },
+            {
+              "set": "c_int",
+              "expr": "clamp(c_int + 2, 0, 100)"
+            }
+          ]
+        },
+        {
+          "id": "c_catalog",
+          "weight": 2,
+          "cooldown": 21,
+          "when": "c_in and c_int >= 30 and credits >= 60",
+          "notify": "아쿠아가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
+          "effects": [],
+          "timeout": 3,
+          "choices": [
+            {
+              "label": "🎁 사 준다 (60cr · 아쿠아 기분 +8)",
+              "when": "credits >= 60",
+              "effects": [
+                {
+                  "set": "credits",
+                  "expr": "credits - 60"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "clamp(c_mood + 8, 0, 100)"
+                }
+              ],
+              "inject": "[카탈로그] 아쿠아가 접어 둔 물건을 주문해 선물했다. 무엇인지는 아쿠아에게 어울리는 소박한 것으로 정한다."
+            },
+            {
+              "label": "📖 모른 척 다음으로 미룬다",
+              "effects": [],
+              "inject": "[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — 아쿠아에게 따로 말하지는 않았다."
+            }
+          ]
         }
       ]
     },
@@ -5608,6 +6219,10 @@
           {
             "set": "b_mood",
             "expr": "b_in ? clamp(b_mood + 5, 0, 100) : b_mood"
+          },
+          {
+            "set": "c_mood",
+            "expr": "c_in ? clamp(c_mood + 5, 0, 100) : c_mood"
           }
         ]
       },
@@ -5675,6 +6290,13 @@
         "notify": "배양조의 물이 빠지고 카나타가 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
       },
       {
+        "id": "c_wake",
+        "when": "c_in",
+        "once": true,
+        "effects": [],
+        "notify": "배양조의 물이 빠지고 아쿠아가 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
+      },
+      {
         "id": "a_faint",
         "when": "a_down > 0",
         "effects": [],
@@ -5685,6 +6307,12 @@
         "when": "b_down > 0",
         "effects": [],
         "notify": "카나타가 지쳐 쓰러졌다 — 며칠은 일을 못 하고 누워 있어야 한다."
+      },
+      {
+        "id": "c_faint",
+        "when": "c_down > 0",
+        "effects": [],
+        "notify": "아쿠아가 지쳐 쓰러졌다 — 며칠은 일을 못 하고 누워 있어야 한다."
       }
     ]
   },
@@ -5716,7 +6344,7 @@
   "statusUI": {
     "mode": "auto",
     "layout": "tabs",
-    "customCSS": ".sim-status{color-scheme:only dark;position:relative;display:flex;flex-direction:column;padding:8px 12px 12px;border:0;border-radius:18px;background:linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb);box-shadow:inset 0 0 0 1px #121212,0 0 0 1px #7f97c4,0 10px 26px rgba(0,0,0,.45);color:#f3f6ff}\n.sim-status details>summary{color:#b6c9ff;opacity:1;font-size:.86em;padding:0 6px 6px}\n.sim-tabs{border-radius:11px;overflow:hidden;background:linear-gradient(180deg,#10234f,#0b1939);box-shadow:inset 0 0 0 1px #3c63b5}\n.sim-tabbar{flex-wrap:nowrap;overflow-x:auto;gap:0;margin:0;background:#0a1531;border-bottom:1px solid #2c4988;scrollbar-width:none;--sim-tab-on-bg:#152a5c;--sim-tab-on-line:transparent}\n.sim-tab{flex:1 0 auto;text-align:center;margin:0;padding:8px 13px;border:0;border-radius:0;color:#a3b6dd;opacity:1;font-weight:600}\n.sim-panels{padding:10px 16px 14px;color:#f3f6ff}\n.sim-row{margin:0;padding:5px 0;border-bottom:1px solid #223b73}\n.sim-row:last-child{border-bottom:0}\n.sim-label{opacity:1;color:#a3b6dd}\n.sim-value,.sim-badge{margin-left:auto;text-align:right}\n.sim-badge{background:none;padding:0;font-size:1em}\n.sim-bar{height:9px;border-radius:3px;background:#081229}\n.sim-bar-fill{border-radius:3px;background:#9cc2ff}\n.sim-choices{margin-top:8px;padding:10px 12px;border:1px solid #ffdf9e;border-radius:11px;background:#152a5c;color:#f3f6ff}\n.sim-choices-desc{opacity:1;font-size:.9em;margin-bottom:8px}\n.sim-choices-hint{opacity:1;color:#a3b6dd}\n.sim-choice{margin:5px 0;padding:7px 12px;border-radius:8px;border:1px solid #55637e;background:linear-gradient(#121212,#263244);color:#e9eeff;font-weight:600}\n.sim-choice.sim-locked{opacity:1;background:#0a1531;border-color:#2c4988;color:#a3b6dd;font-weight:400}\n.sim-cards{order:2;flex-direction:row;flex-wrap:wrap;gap:5px;margin:9px 2px 0}\n.sim-card{padding:2px 11px;border-width:1px;border-radius:12px;font-size:.82em}\n.sim-card-now{display:none}\n.sim-card{background:#152a5c;border-color:#2c4988;border-left-color:#9cc2ff;color:#f3f6ff}\n.sim-card.good{border-left-color:#8fdcd2}\n.sim-card.bad{border-left-color:#ff9aa8}\n.sim-card .d-up{color:#8fdcd2}\n.sim-card .d-down{color:#ff9aa8}\n.sim-log{opacity:1;margin-top:8px;padding:6px 12px;border-radius:9px;background:linear-gradient(180deg,#10234f,#0b1939);color:#a3b6dd}\n.sim-status details.sim-log>summary{color:#a3b6dd;padding:0}\n.sim-log-diff.plus{color:#8fdcd2}\n.sim-log-diff.minus{color:#ff9aa8}\n.sim-actions{justify-content:center;padding:2px 4px 0;color:#b6c9ff}\n.sim-action{background:linear-gradient(#5c93ff,#2458cc);border-color:#1d469f;color:#fff;padding:7px 22px;border-radius:10px;font-weight:600}\n.sim-action.sim-armed{background:linear-gradient(#121212,#263244);border-color:#55637e;color:#e9eeff}",
+    "customCSS": ".sim-status{color-scheme:only dark;position:relative;display:flex;flex-direction:column;padding:8px 12px 12px;border:0;border-radius:18px;background:linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb);box-shadow:inset 0 0 0 1px #121212,0 0 0 1px #7f97c4,0 10px 26px rgba(0,0,0,.45);color:#f3f6ff}\n.sim-status details>summary{color:#b6c9ff;opacity:1;font-size:.86em;padding:0 6px 6px}\n.sim-tabs{border-radius:11px;overflow:hidden;background:linear-gradient(180deg,#10234f,#0b1939);box-shadow:inset 0 0 0 1px #3c63b5}\n.sim-tabbar{flex-wrap:nowrap;overflow-x:auto;gap:0;margin:0;background:#0a1531;border-bottom:1px solid #2c4988;scrollbar-width:none;--sim-tab-on-bg:#152a5c;--sim-tab-on-line:transparent}\n.sim-tab{flex:1 0 auto;text-align:center;margin:0;padding:8px 5px;border:0;border-radius:0;color:#a3b6dd;opacity:1;font-weight:600}\n.sim-panels{padding:10px 16px 14px;color:#f3f6ff}\n.sim-row{margin:0;padding:5px 0;border-bottom:1px solid #223b73}\n.sim-row:last-child{border-bottom:0}\n.sim-label{opacity:1;color:#a3b6dd}\n.sim-value,.sim-badge{margin-left:auto;text-align:right}\n.sim-badge{background:none;padding:0;font-size:1em}\n.sim-bar{height:9px;border-radius:3px;background:#081229}\n.sim-bar-fill{border-radius:3px;background:#9cc2ff}\n.sim-choices{margin-top:8px;padding:10px 12px;border:1px solid #ffdf9e;border-radius:11px;background:#152a5c;color:#f3f6ff}\n.sim-choices-desc{opacity:1;font-size:.9em;margin-bottom:8px}\n.sim-choices-hint{opacity:1;color:#a3b6dd}\n.sim-choice{margin:5px 0;padding:7px 12px;border-radius:8px;border:1px solid #55637e;background:linear-gradient(#121212,#263244);color:#e9eeff;font-weight:600}\n.sim-choice.sim-locked{opacity:1;background:#0a1531;border-color:#2c4988;color:#a3b6dd;font-weight:400}\n.sim-cards{order:2;flex-direction:row;flex-wrap:wrap;gap:5px;margin:9px 2px 0}\n.sim-card{padding:2px 11px;border-width:1px;border-radius:12px;font-size:.82em}\n.sim-card-now{display:none}\n.sim-card{background:#152a5c;border-color:#2c4988;border-left-color:#9cc2ff;color:#f3f6ff}\n.sim-card.good{border-left-color:#8fdcd2}\n.sim-card.bad{border-left-color:#ff9aa8}\n.sim-card .d-up{color:#8fdcd2}\n.sim-card .d-down{color:#ff9aa8}\n.sim-log{opacity:1;margin-top:8px;padding:6px 12px;border-radius:9px;background:linear-gradient(180deg,#10234f,#0b1939);color:#a3b6dd}\n.sim-status details.sim-log>summary{color:#a3b6dd;padding:0}\n.sim-log-diff.plus{color:#8fdcd2}\n.sim-log-diff.minus{color:#ff9aa8}\n.sim-actions{justify-content:center;padding:2px 4px 0;color:#b6c9ff}\n.sim-action{background:linear-gradient(#5c93ff,#2458cc);border-color:#1d469f;color:#fff;padding:7px 22px;border-radius:10px;font-weight:600}\n.sim-action.sim-armed{background:linear-gradient(#121212,#263244);border-color:#55637e;color:#e9eeff}",
     "actionHint": "off",
     "groups": [
       {
@@ -5840,6 +6468,51 @@
           },
           {
             "var": "b_say",
+            "label": "지난 하루"
+          }
+        ]
+      },
+      {
+        "label": "아쿠아",
+        "showWhen": "c_in",
+        "items": [
+          {
+            "var": "c_now",
+            "label": "오늘"
+          },
+          {
+            "var": "c_cond",
+            "label": "컨디션",
+            "bar": {
+              "max": 100
+            },
+            "color": "c_cond < 40 ? \"#ff9aa8\" : (c_cond < 60 ? \"#ffdf9e\" : \"#8fdcd2\")"
+          },
+          {
+            "var": "c_mood",
+            "label": "기분",
+            "bar": {
+              "max": 100
+            },
+            "color": "c_mood < 40 ? \"#ff9aa8\" : (c_mood < 60 ? \"#ffdf9e\" : \"#8fdcd2\")"
+          },
+          {
+            "var": "c_sat",
+            "label": "포만",
+            "bar": {
+              "max": 100
+            },
+            "color": "c_sat < 40 ? \"#ff9aa8\" : (c_sat < 60 ? \"#ffdf9e\" : \"#8fdcd2\")"
+          },
+          {
+            "var": "c_int",
+            "label": "친밀도",
+            "bar": {
+              "max": 100
+            }
+          },
+          {
+            "var": "c_say",
             "label": "지난 하루"
           }
         ]
@@ -6002,7 +6675,7 @@
     ]
   },
   "promptState": {
-    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n몸과 날씨: {sky_note}\n아즈키: 오늘 {a_now} · 컨디션 {a_cond} · 기분 {a_mood} · 포만 {a_sat} · 친밀도 {a_int} · 지난 하루 {a_say}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 친밀도 \" + b_int + \" · 지난 하루 \" + b_say : \"\"}\n창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대 · 재료 콩 {bean} 사탕무 {beet} 채소 {veg} 고기 {meat}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name} · 배양조 {grow_label}\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: 이달 {market} (한 병 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{news != \"\" ? \"소식: \" + news : \"\"}",
+    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n몸과 날씨: {sky_note}\n아즈키: 오늘 {a_now} · 컨디션 {a_cond} · 기분 {a_mood} · 포만 {a_sat} · 친밀도 {a_int} · 지난 하루 {a_say}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 친밀도 \" + b_int + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 친밀도 \" + c_int + \" · 지난 하루 \" + c_say : \"\"}\n창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대 · 재료 콩 {bean} 사탕무 {beet} 채소 {veg} 고기 {meat}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name} · 배양조 {grow_label}\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: 이달 {market} (한 병 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{news != \"\" ? \"소식: \" + news : \"\"}",
     "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[메신저] 정제소 식구와 거래처는 낡은 벽 단말의 메신저로도 연락한다 — 오간 톡은 [메신저]에 적힌 것만 사실이다.\n[마을] 밀브룩에서 갈 수 있는 곳은 현황에 적힌 곳뿐이다 — 거기 없는 시설은 아직 생기지 않았다. 쉬는 날 나들이는 현황대로 다녀온 것으로 친다.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
   },
   "updater": {
@@ -6061,6 +6734,18 @@
         "maxGain": 3,
         "maxLoss": 5,
         "when": "b_in"
+      },
+      {
+        "id": "c_int",
+        "maxGain": 3,
+        "maxLoss": 5,
+        "when": "c_in"
+      },
+      {
+        "id": "c_care",
+        "maxGain": 3,
+        "maxLoss": 5,
+        "when": "c_in"
       }
     ]
   },
@@ -6077,7 +6762,8 @@
     "css": ".sim-vn-frame{color-scheme:only dark}\n.sim-vn-screen{border:8px solid #45484d;border-radius:14px;box-shadow:0 0 0 1px #7f97c4,0 12px 30px rgba(0,0,0,.5);background:#0a1734}\n.sim-vn-box{background:linear-gradient(180deg,#12275a,#0c1b3e);border-top:2px solid #6c9bff;color:#f3f6ff;padding:4px 20px 14px}\n.sim-vn-box p,.sim-vn-box li{color:#dfdfdf}\n.sim-vn-box em{color:#8ab4f8}\n.sim-vn-box strong{color:#f09862}\n.sim-vn-box h1,.sim-vn-box h2,.sim-vn-box h3{color:#e5b380;border-color:#2c4988}\n.sim-vn-box mark[risu-mark=\"quote2\"],.sim-vn-box mark[risu-mark=\"blockquote2\"]{color:#c993ff;border-left-color:#c993ff;--bg-quote2:rgba(201,147,255,.1)}\n.sim-vn-box mark[risu-mark=\"quote1\"],.sim-vn-box mark[risu-mark=\"blockquote1\"]{color:#87d88d;border-left-color:#87d88d;--bg-quote1:rgba(135,216,141,.15)}\n.sim-vn-who{background:linear-gradient(#121212,#27303e);color:#d1dcff;box-shadow:0 0 0 1px #6c9bff,0 2px 6px rgba(0,0,0,.4);padding:2px 18px;border-radius:15px}\n.sim-vn-place{background:rgba(10,23,52,.78);border:1px solid #6c9bff;border-radius:11px;padding:2px 12px}\n.sim-vn-frame::before{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #1e2126,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:-5px;top:min(38vh,430px)}\n.sim-vn-frame::after{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #1e2126,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;right:-5px;top:min(38vh,430px)}\n.sim-vn-frame.sim-vn-full::before,.sim-vn-frame.sim-vn-full::after{display:none}\n.sim-vn-frame.sim-vn-full .sim-vn-screen{border:0;border-radius:0;box-shadow:none}\n.sim-vn-frame.sim-vn-full .sim-vn-box{background:rgba(12,27,62,.86);border-top:2px solid #6c9bff}\n.sim-vn-frame.sim-vn-full.sim-vn-center .sim-vn-box{border-left:2px solid #45484d;border-right:2px solid #45484d}\n.sim-vn-frame.sim-vn-full .sim-status{border-radius:0;box-shadow:inset 0 0 0 1px #121212}\n.sim-vn-frame.sim-vn-full .sim-status>*{flex:none}\n.sim-vn-frame.sim-vn-full.sim-vn-paged .sim-vn-box{background:radial-gradient(circle,rgba(130,165,255,.1) 0 1px,transparent 1.4px) 0 0/5px 5px,rgba(8,18,46,.92);box-shadow:inset 0 0 26px rgba(80,130,255,.16)}\n.sim-vn-frame.sim-vn-full.sim-vn-paged .sim-vn-back{background:linear-gradient(#121212,#263244);color:#c9d4ff;font-weight:600}\n.sim-vn-frame.sim-vn-full.sim-vn-paged .sim-vn-more{color:#ffdf9e}\n.sim-vn-frame.sim-vn-full .sim-vn-pb.sim-vn-armed{background:linear-gradient(#5c93ff,#2458cc);border-color:#6c9bff;color:#fff}\n.sim-vn-frame.sim-vn-full .sim-vn-btns{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));background:linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb);border:0;border-top:1px solid #7f97c4}\n.sim-vn-frame.sim-vn-full .sim-vn-pb{background:linear-gradient(#121212,#263244);border:1px solid #55637e;color:#c9d4ff;font-weight:600}",
     "names": {
       "azki": "아즈키",
-      "kanata": "카나타"
+      "kanata": "카나타",
+      "aqua": "아쿠아"
     },
     "bg": {
       "pattern": "bg.{place}.{time}.{weather}",

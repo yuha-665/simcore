@@ -59,6 +59,13 @@ const CASES = [
       const s = engine.outputPhase(S, engine.sendPhase(S, go.inst(go.state, 'cast_go'), { rng: seededRng('save', 4) }).state, {}, {}, { rng: seededRng('save', 5), stream: [{ who: 'ㅇㅇ', text: '켰다' }] }).state, L = s.stream.live;
       return { ok: !!L && L.topic === '질문 받기' && L.viewers === 50 && L.host === '아즈키' && go.look(s, 'hour') === 19 && s.vars.location === '휴게실', say: `켜면 ${go.look(s, 'hour')}시 ${s.vars.location} · 진행 ${L?.host} · 시청자 ${L?.viewers}` };
     } },
+  // 세 사람 — 아쿠아가 막 깨어난 다섯째 주 월요일 아침. 첫 응답이 첫 만남 장면이다
+  ...(S.vars.some((v) => v.id === 'c_in') ? [{ file: '12-세-사람', day: 28, vars: { ...LIVING, ...STOCK, ...NEWS, credits: 900, b_in: true, c_in: true, weather: '맑음', temp: 20 },
+    want: (go) => {
+      const M = SC.require('messenger'), lk = engine.makeLookup(S, go.state.vars), open = S.assets.packs.filter((p) => (assetsMod.packOpen ? assetsMod.packOpen(p, lk) : !p.when)).map((p) => p.id);
+      const s = engine.outputPhase(S, engine.sendPhase(S, go.state, { rng: seededRng('save', 6) }).state, {}, {}, { rng: seededRng('save', 7) }).state, v = M.appView(S, s);
+      return { ok: open.some((id) => id.startsWith('aqua')) && go.look(go.state, 'heads') === 3 && v.rooms.length === 7 && v.rooms.find((r) => r.name === '아쿠아')?.unread === 1, say: `사람 ${go.look(go.state, 'heads')} · 톡방 ${v.rooms.length}개 · 열린 팩 ${open.join(' ')}` };
+    } }] : []),
   // 무대의 날씨 — 밭(바깥)에서 시작한다. 숙소로 들어가면 그쳐야 한다
   ...[['7-비-오는-밭', '비', 17], ['8-눈-내리는-밭', '눈', -2]].map(([file, weather, temp]) => ({ file, day: 14, hour: 12, vars: { ...LIVING, ...NEWS, credits: 900, ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true } : {}), location: '밭', weather, temp },
     want: (go) => { const vn = SC.require('vn'), sky = vn.stateScene(S, vn.vnConfig(S), go.state, { makeLookup: engine.makeLookup, mapView: SC.require('map').mapView }).sky; return { ok: sky === (weather === '비' ? 'rain' : 'snow') && go.look(go.state, 'hour') === 12, say: `밭 · 12시 · 무대 날씨 ${sky}` }; } })),

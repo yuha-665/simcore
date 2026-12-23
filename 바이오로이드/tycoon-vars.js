@@ -170,10 +170,10 @@ console.log('━━ 하루 판정 ━━');
     }
     return [!wrong.length, wrong[0] || '셋 다'];
   });
-  check('굴림이 숫자표와 맞는다 — 컨디션 넷 × 기분 넷, 칸마다 260번 (오차 7%p 안)', () => {
+  check('굴림이 숫자표와 맞는다 — 컨디션 넷 × 기분 넷, 칸마다 600번 (오차 7%p 안)', () => {
     const wrong = [];
     let base = fresh(Q, { ...menu(), a_job: '꿀' });   // 꿀 — 아즈키의 특기도 약점도 아닌 품목
-    const conds = [80, 50, 30, 10], moods = [90, 70, 50, 20], n = 260;
+    const conds = [80, 50, 30, 10], moods = [90, 70, 50, 20], n = 600;
     const E = SC.require('engine'), rng = seededRng('tycoon', 'odds', 1);
     const tally = (vars) => { const c = {}; for (let i = 0; i < n; i++) { const r = E.sendPhase(Q, E.toggleAction(Q, withVars(base, vars), 'sleep').state, { rng }).state.vars.a_res; c[r] = (c[r] || 0) + 1; } return c; };
     for (const [i, c] of conds.entries()) { const got = (tally({ a_cond: c }).불량 || 0) / n, want = T.defect[i][1]; if (Math.abs(got - want) > 0.07) wrong.push(`컨디션 ${c} 불량 ${got.toFixed(2)}≠${want}`); }
@@ -492,12 +492,12 @@ console.log('━━ 사건 · 난이도 ━━');
   // 사건마다 나올 수 있는 상태 하나 — 새 사건을 더하면 여기 한 줄. fw_2 = 월요일 밤이 지난 화요일의 날씨
   const PROBE = {
     mice: { bean: 20, beet: 20, veg: 20 }, ducklings: { upg_ranch: 2 }, storm: { fw_2: '비' }, snowed_in: { fw_2: '눈', ft_2: -3, snow_seen: 2, winter: true }, meteors: { town_leisure: 3 },
-    market_day: { town_life: 1, honey: 10, honey_val: 160 }, festival: { town_life: 1 }, train_guest: { town_industry: 3 }, researcher: { town_industry: 5 }, nightmare: { a_mood: 25, b_mood: 25 },
+    market_day: { town_life: 1, honey: 10, honey_val: 160 }, festival: { town_life: 1 }, train_guest: { town_industry: 3 }, researcher: { town_industry: 5 }, nightmare: Object.fromEntries(PEOPLE.map((p) => [`${p.id}_mood`, 25])),
   };
   /** 그 사건만 든 봇에서 월요일 밤을 넘겨 화요일 아침에 터뜨린다 */
   const only = (schema, id) => { const o = JSON.parse(J(schema)); o.rules.randomEvents.table = o.rules.randomEvents.table.filter((e) => e.id === id); return o; };
   const burst = (schema, id, more = {}) => {
-    const { winter, ...vars } = { liquor: 5, liquor_val: 120, a_int: 40, b_int: 40, b_in: true, re_gauge: 99, order_good: '우유', order_left: 45, order_weeks: 2, fw_2: '맑음', ft_2: 20, ...PROBE[id.replace(/^[a-z]_/, '')], ...more };
+    const { winter, ...vars } = { liquor: 5, liquor_val: 120, ...Object.fromEntries(PEOPLE.flatMap((p) => [[`${p.id}_int`, 40], [`${p.id}_in`, true]])), re_gauge: 99, order_good: '우유', order_left: 45, order_weeks: 2, fw_2: '맑음', ft_2: 20, ...PROBE[id.replace(/^[a-z]_/, '')], ...more };
     const bot = only(schema, id), v0 = Object.fromEntries(Object.entries(vars).filter(([k]) => k in fresh(bot).vars));
     const s0 = fresh(bot, v0); if (winter) s0.vars[SC.require('time').EPOCH_KEY] += 245 * 1440;   // 12월 3일 월요일
     return { bot, st: turn(bot, s0, { arm: ['sleep'] }).state };

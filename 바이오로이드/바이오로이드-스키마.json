@@ -6245,6 +6245,42 @@
           "crying_with_eyes_open",
           "exhausted"
         ]
+      },
+      "sound": {
+        "se_bounce": [
+          "surprised"
+        ],
+        "se_happy": [
+          "joyful"
+        ],
+        "se_idea": [
+          "eureka"
+        ],
+        "se_anger": [
+          "angry"
+        ],
+        "se_scare": [
+          "scared"
+        ],
+        "se_fluster": [
+          "flustered",
+          "embarrassed"
+        ],
+        "se_sparkle": [
+          "lovestruck",
+          "acting_coy"
+        ],
+        "se_droop": [
+          "depressed",
+          "guilty"
+        ],
+        "se_sigh": [
+          "exhausted"
+        ],
+        "se_tear": [
+          "sad",
+          "crying_with_eyes_open"
+        ]
       }
     }
   }

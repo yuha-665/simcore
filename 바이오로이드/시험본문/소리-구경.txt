@@ -1,0 +1,111 @@
+<img="azki.nude.default">
+
+"우유 탱크 온도는 적정이에요."
+
+<img="azki.nude.surprised">
+
+"앗, 방금 창고에서 무슨 소리 안 났어요?!"
+
+<img="azki.nude.default">
+
+"장부부터 정리할게요."
+
+<img="azki.nude.joyful">
+
+"이자를 벌써 다 내셨어요? 와, 정말요?!"
+
+<img="azki.nude.default">
+
+"사료가 닷새치 남았어요."
+
+<img="azki.nude.eureka">
+
+"아! 콩 껍질을 사료에 섞으면 되겠어요!"
+
+<img="azki.nude.default">
+
+"창고 문을 다시 닫아 뒀어요."
+
+<img="azki.nude.angry">
+
+"또 쥐예요! 콩 자루를 다 뜯어 놨잖아요!"
+
+<img="azki.nude.default">
+
+"보일러는 제가 보고 올게요."
+
+<img="azki.nude.scared">
+
+"보, 보일러실에 뭐가 있어요…!"
+
+<img="azki.nude.default">
+
+"오늘 저녁은 콩 스튜예요."
+
+<img="azki.nude.flustered">
+
+"아, 아니, 그게 그런 뜻이 아니라…!"
+
+<img="azki.nude.default">
+
+"식수 통을 채워 뒀어요."
+
+<img="azki.nude.embarrassed">
+
+"…그렇게 빤히 보시면 저 일을 못 해요."
+
+<img="azki.nude.default">
+
+"내일은 맑대요."
+
+<img="azki.nude.lovestruck">
+
+"이 리본, 저 주시는 거예요? 너무 예뻐요…"
+
+<img="azki.nude.default">
+
+"빨래를 걷어 올게요."
+
+<img="azki.nude.acting_coy">
+
+"흥, 별로 기다린 건 아니에요."
+
+<img="azki.nude.default">
+
+"시세표를 붙여 놨어요."
+
+<img="azki.nude.depressed">
+
+"…이번 주도 빠듯하네요."
+
+<img="azki.nude.default">
+
+"밸브를 하나씩 다시 볼게요."
+
+<img="azki.nude.guilty">
+
+"제가 밸브를 안 잠갔어요. 죄송해요."
+
+<img="azki.nude.default">
+
+"난로에 장작을 넣었어요."
+
+<img="azki.nude.exhausted">
+
+"하아… 오늘은 정말 다리가 안 움직여요."
+
+<img="azki.nude.default">
+
+"장터 날짜를 적어 뒀어요."
+
+<img="azki.nude.sad">
+
+"브램 아저씨가 당분간 못 오신대요."
+
+<img="azki.nude.default">
+
+"찬물 한 잔 가져왔어요."
+
+<img="azki.nude.crying_with_eyes_open">
+
+"괜찮아요… 그냥, 눈물이 나서요."

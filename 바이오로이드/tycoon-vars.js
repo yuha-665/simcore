@@ -1166,6 +1166,12 @@ console.log('━━ 🎬 VN 무대 ━━');
     const text = fs.readFileSync(__dirname + '/시험본문/표정-구경.txt', 'utf8'), seen = new Set(vn.extractCuts(text, S.assets.packs, {}).cuts.filter((c) => c.kind === 'img').map((c) => vn.moodOf(vn.vnConfig(S), S.assets.packs.find((p) => p.id === c.pack), c.name)));
     return [!miss.length && new Set(all).size === all.length && ['pop', 'shake', 'close', 'sink', null].every((k) => seen.has(k)), miss.join(', ') || `${all.length}가지 · 구경 본문에 ${[...seen].join(' ')}`];
   });
+  check('표정 소리 — 움직이는 표정마다 하나씩, mp3가 소리/에 다 있고 구경 본문에서 다 난다', () => {
+    const cfg = vn.vnConfig(S), list = cfg.fx.sound, of = list.flatMap((r) => r.of), files = fs.readdirSync(__dirname + '/소리').filter((f) => /\.mp3$/.test(f)).map((f) => f.slice(0, -4));
+    const text = fs.readFileSync(__dirname + '/시험본문/소리-구경.txt', 'utf8'), cuts = vn.extractCuts(text, S.assets.packs, {}).cuts.filter((c) => c.kind === 'img'), pack = (c) => S.assets.packs.find((p) => p.id === c.pack);
+    const seen = cuts.map((c) => vn.soundOf(cfg, pack(c), c.name, new Set(files))), calm = cuts.filter((c, i) => i % 2 === 0).every((c) => !vn.moodOf(cfg, pack(c), c.name)), real = new Set(READY.flatMap((p) => NAMES.people[p.key].face.map((n) => n.replace(/\.\d+$/, ''))));
+    return [J([...of].sort()) === J(Object.values(S.vn.fx.mood).flat().sort()) && J(files.sort()) === J(list.map((r) => r.name).sort()) && files.length === new Set(seen.filter(Boolean)).size && seen.filter(Boolean).length === of.length && calm && cuts.every((c) => real.has(c.name)), `표정 ${of.length} · 소리 ${files.length} · 본문 ${seen.filter(Boolean).length}번`];
+  });
   check('시험본문 · 날씨-구경 — 지시마다 그 장소 · 시간 · 날씨의 그림이 있고, 적힌 인물 그림도 다 있다', () => {
     const text = fs.readFileSync(__dirname + '/시험본문/날씨-구경.txt', 'utf8'), cfg = vn.vnConfig(S), cues = vn.extractCuts(text, S.assets.packs, {}).cuts.filter((c) => c.cue);
     let st = fresh(S); const real = NAMES.bg ? new Set(NAMES.bg) : null, places = S.vars.find((v) => v.id === 'location').enum;

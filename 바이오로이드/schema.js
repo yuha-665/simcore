@@ -47,6 +47,11 @@ const MOOD = {
   pop: ['surprised', 'joyful', 'eureka'], shake: ['angry', 'scared'],
   close: ['embarrassed', 'flustered', 'acting_coy', 'lovestruck'], sink: ['sad', 'depressed', 'guilty', 'crying_with_eyes_open', 'exhausted'],
 };
+// 표정 소리 (v1.43.0) — 소리/의 mp3 이름 ↔ 표정. 움직이는 표정 열넷에만. 소리는 유저가 고른 것(2026-12-23), 짝은 여기서 바꾼다
+const SOUND = {
+  se_bounce: ['surprised'], se_happy: ['joyful'], se_idea: ['eureka'], se_anger: ['angry'], se_scare: ['scared'], se_fluster: ['flustered', 'embarrassed'],
+  se_sparkle: ['lovestruck', 'acting_coy'], se_droop: ['depressed', 'guilty'], se_sigh: ['exhausted'], se_tear: ['sad', 'crying_with_eyes_open'],
+};
 
 const SUN = 'weekday == "일"';
 // ── 날씨 ── 한 주 예보 · 기온이 몸에 닿는 만큼. 표는 numbers.js의 sky
@@ -901,7 +906,7 @@ function buildSchema(people, pics) {
     fx: {
       breathe: true, enter: true, drift: true, power: 1, indoor: INDOOR,
       sky: [{ fx: 'rain', when: 'weather == "비"' }, { fx: 'snow', when: 'weather == "눈"' }, { fx: 'heat', when: 'temp_band == "폭염" and weather == "맑음" and hour >= 9 and hour < 18' }],
-      mood: MOOD,
+      mood: MOOD, sound: SOUND,
     },
   };
   return S;

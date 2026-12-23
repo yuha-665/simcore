@@ -14,6 +14,9 @@ const C = {
 const DARK = 'color-scheme:only dark';   // only가 있어야 듣는다
 const GEM = 'content:"";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #1e2126,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none';
 
+// 눌러서 켜 둔 단추 — 고른 칸의 램프와 같은 호박색 (유저 2026-12-24: 눌렀으면 색이 바뀌어 알려 줄 것)
+const ON = `background:#2b2413;border-color:${C.warn};color:${C.warn};box-shadow:0 0 12px rgba(255,217,138,.3)`;
+
 const TABLET = [
   `.sct{${DARK};--sct-case:${C.case};--sct-rim:${C.rim};--sct-case-ink:${C.caseInk};--sct-screen:${C.screen};--sct-bar:${C.bar};--sct-card:${C.card};--sct-line:${C.line};--sct-ink:${C.ink};--sct-dim:${C.dim};--sct-accent:${C.ice};--sct-btn:${C.blue};--sct-btn-ink:#fff;--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#121212,#283445);--sct-ok:${C.ok};--sct-warn:${C.warn};--sct-bad:${C.bad};--sct-bad-card:${C.badCard}}`,
   `.sct::before{${GEM};left:50%;top:-6px;margin-left:-6px}`,
@@ -66,7 +69,7 @@ const STATUS = [
   `.sim-log-diff.plus{color:${C.ok}}`, `.sim-log-diff.minus{color:${C.bad}}`,
   `.sim-actions{justify-content:center;padding:2px 4px 0;color:${C.caseInk}}`,
   `.sim-action{background:${C.blue};border-color:#1d469f;color:#fff;padding:7px 22px;border-radius:10px;font-weight:600}`,
-  `.sim-action.sim-armed{background:${C.btn};border-color:${C.btnLine};color:${C.btnInk}}`,
+  `.sim-action.sim-armed{${ON}}`,
 ].join('\n');
 
 // 지도 — 노선도(core/route.js). 줄 색은 village.js
@@ -102,7 +105,7 @@ const VN = [
   // 눌러서 읽기 — 전광판 바탕. 아래쪽에 낮게 깔리니 네 변을 다 두른다
   `.sim-vn-frame.sim-vn-full.sim-vn-paged .sim-vn-box{background:radial-gradient(circle,rgba(130,165,255,.1) 0 1px,transparent 1.4px) 0 0/5px 5px,rgba(8,18,46,.92);box-shadow:inset 0 0 26px rgba(80,130,255,.16)}`,
   `.sim-vn-frame.sim-vn-full.sim-vn-paged .sim-vn-back{background:${C.btn};color:#c9d4ff;font-weight:600}`, `.sim-vn-frame.sim-vn-full.sim-vn-paged .sim-vn-more{color:${C.warn}}`,
-  `.sim-vn-frame.sim-vn-full .sim-vn-pb.sim-vn-armed{background:${C.blue};border-color:#6c9bff;color:#fff}`,
+  `.sim-vn-frame.sim-vn-full .sim-vn-pb.sim-vn-armed{${ON}}`,
   `.sim-vn-frame.sim-vn-full .sim-vn-btns{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));background:${C.case};border:0;border-top:1px solid ${C.rim}}`,
   `.sim-vn-frame.sim-vn-full .sim-vn-pb{background:${C.btn};border:1px solid ${C.btnLine};color:#c9d4ff;font-weight:600}`,
 ].join('\n');

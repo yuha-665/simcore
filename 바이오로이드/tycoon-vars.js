@@ -402,6 +402,15 @@ console.log('━━ 두 사람 · 배양 ━━');
     const s = fresh(TWO, { tank_pick: '카나타' }), p = String(engine.sendPhase(TWO, s, { rng: seededRng('t', 1, 's') }).promptBlock) + String(engine.buildAuxPrompt(TWO, s, '아즈키가 웃었다.', '안녕', ''));
     return [!p.includes('카나타'), (p.match(/.{20}카나타.{20}/) || ['없음'])[0]];
   });
+  check('배양조 앱 — 무엇을 하는 곳인지, 넣으면 무엇이 좋아지는지 적혀 있다 · 평일이면 단추가 [일요일에 투입]', () => {
+    const base = { tank_pick: '아즈키', mix_pick: '단백', bean: 9, credits: 3000 }, sun = screen(TWO, sunday(TWO, base), 'tank'), mon = screen(TWO, fresh(TWO, base), 'tank'), same = screen(TWO, sunday(TWO, { ...base, a_apt: '단백' }), 'tank'), grow = screen(TWO, fresh(TWO, { ...base, tank_pick: '카나타' }), 'tank');
+    const miss = [[sun, '새 식구를 깨우거나(배양) 있는 식구의 소질을 바꾼다(재조정)'], [sun, '우유 숙련도가 1.5배 빨리 오르게 된다'], [sun, '재조정 — 소질 바꾸기'], [sun, '투입하기'], [mon, '일요일에 투입'], [same, '이미 우유 소질이다'], [grow, '배양 — 새 식구'], [grow, '일요일에 투입']].filter(([t, w]) => !t.includes(w)).map((x) => x[1]);
+    return [!miss.length && !sun.includes('이미 우유') && !/undefined|NaN|[{}]/.test(sun + mon + same + grow), miss.join(' / ') || sun.slice(-300)];
+  });
+  check('첫 화면 — 인사말 밑에 상태창이 뜨고 [태블릿]과 [하루 마감]이 같이 있다', () => {
+    const { renderStatusHtml } = SC.require('render'), st = fresh(S), h = renderStatusHtml(S, st, null, S.actions.map((a) => { const r = engine.actionAvailability(S, st, a); return { id: a.id, label: a.label, armed: false, disabled: !r.ok, reason: r.reason || '' }; }), { uid: 'start', opens: [{ key: 'party', label: S.party.label, icon: S.party.icon }] });
+    return [S.statusUI.start === true && S.statusUI.panels === true && h.includes('sim-hitopen-party') && h.includes('sim-hitact-sleep') && !/undefined|NaN/.test(h), h.slice(-300)];
+  });
   check('배양조 앱 — 빌 때 · 도는 동안 · 식었을 때, 홈 할 일', () => {
     const a = screen(TWO, start, 'tank', 'mix_pick'), b = screen(TWO, put(start, 'grow_b'), 'tank'), cold = withVars(put(start, 'grow_b'), { power: 20 }), c = screen(TWO, cold, 'tank'), d = screen(TWO, cold), e = screen(TWO, withVars(start, { tank_pick: '아즈키', mix_pick: '단백', b_in: true, b_apt: '당분' }), 'tank', 'tank_pick');
     const miss = [[a, '비어 있음'], [a, '누구를 카나타 배양'], [a, '🔒 수분 채소가 8개 모자란다'], [a, '사탕무 8개'], [a, '1650cr 투입'], [b, '카나타 배양 중'], [b, '14밤 남음'], [b, '붙을 소질 술'], [c, '식음'], [d, '탱크가 식었다'], [e, '아즈키 재조정 · 단백 배합'], [e, '목요일 아침'], [e, '카나타 술 FFFFF']].filter(([t, w]) => !t.includes(w)).map((x) => x[1]);

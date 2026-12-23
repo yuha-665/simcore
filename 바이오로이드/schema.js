@@ -700,7 +700,7 @@ function buildSchema(people, pics) {
       + `<div class="sct-stats">${stat('탱크 온도', '{tank_temp}°C {tank_cold ? "식음" : "적정"}', '{tank_cold ? "sct-c-bad" : "sct-c-ok"}')}${stat('전력', '{power}%', `{power < ${COLD} ? "sct-c-bad" : "sct-c-ice"}`)}${stat('{grow_left > 0 ? "붙을 소질" : ""}', `{grow_left > 0 ? ${jobsOf('grow_mix')} : ""}`, 'sct-c-ok')}</div>`),
     board('🌱 소질과 숙련도', row(APT_COLS, ['이름', '소질', `${Object.keys(GOODS).join('·')}`].map((x) => `<span>${x}</span>`), 'sct-th')
       + people.map((p) => row(APT_COLS, [led(p.name, `{${p.id}_in ? "sct-c-ice" : "sct-c-dim"}`), led(`{${jobsOf(`${p.id}_apt`)}}`, `sct-led-s {${p.id}_apt == ${Q(RAW)} ? "sct-c-dim" : "sct-c-ok"}`), led(`{${p.id}_in ? ${p.id}_ranks : "—"}`, 'sct-led-s sct-c-warn')])).join('')
-      + `<p>소질이 맞는 품목은 숙련도가 ${T.skill.fast}배 빨리 쌓인다. 한 사람에 하나 — 재조정하면 바뀐다</p>`)));
+      + '<p>한 사람에 하나 — 재조정하면 바뀐다</p>')));
   // 🎖️ 숙련도 앱 — 사람마다 다섯 품목. 다섯 다 S면 SSSSS
   const SK_COLS = 'minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)';
   const SKILL_TPL = boards(...people.map((p) => {
@@ -835,8 +835,9 @@ function buildSchema(people, pics) {
       { id: 'map', label: '지도', icon: '🗺️', panel: 'map', sub: '지금 {location}' },
       {
         id: 'tank', label: '배양조', icon: '🧬', sub: '{grow_label}', badge: 'grow_left > 0 and tank_cold ? 1 : 0', view: 'board', top: true, template: TANK_TPL,
+        note: `새 식구를 깨우거나(배양) 있는 식구의 소질을 바꾼다(재조정). 소질을 단 품목은 숙련도가 ${T.skill.fast}배 빨리 오르니, 오래 맡길 일에 맞춰 고른다.`,
         slots: [
-          { var: 'tank_pick', label: '누구를', say: '{pick_new ? "배양" : "재조정"}', keep: true, showWhen: 'grow_left == 0' },
+          { var: 'tank_pick', label: '누구를', say: '{pick_new ? "배양 — 새 식구" : "재조정 — 소질 바꾸기"}', keep: true, showWhen: 'grow_left == 0' },
           { var: 'mix_pick', label: '배합', say: `{${jobsOf('mix_pick')}}`, bad: 'not mix_ok', keep: true, showWhen: 'grow_left == 0' },
         ],
         choices: {
@@ -849,10 +850,10 @@ function buildSchema(people, pics) {
         actions: TANK_ACTIONS.map((a) => a.id),
         actionInfo: {
           ...Object.fromEntries(cands.map((p) => [`grow_${p.id}`, {
-            ...info(`${p.name} 배양 · {mix_pick} 배합`, `{mix_ok ? mix_pay : "재료가 모자란다"} · 넣고 나면 {credits - grow_cost}cr — 키우는 동안 한 주에 사료 7포대 {7 * feed_price}cr와 수도비 ${7 * T.bill.water}cr가 더 든다. 이자 {interest}cr와 공과금 {bill_acc > 0 ? bill_acc : due_water + due_power + due_heat}cr도 남겨 둘 것. 넣으면 끝날 때까지 못 뺀다{relief_owed > 0 ? " · 🔒 구제 대출을 갚은 뒤에" : ""}{${SUN} ? "" : " · 🔒 일요일에만"}`, '{grow_cost}cr 투입'),
+            ...info(`${p.name} 배양 · {mix_pick} 배합`, `{mix_ok ? mix_pay : "재료가 모자란다"} · 넣고 나면 {credits - grow_cost}cr — 키우는 동안 한 주에 사료 7포대 {7 * feed_price}cr와 수도비 ${7 * T.bill.water}cr가 더 든다. 이자 {interest}cr와 공과금 {bill_acc > 0 ? bill_acc : due_water + due_power + due_heat}cr도 남겨 둘 것. 넣으면 끝날 때까지 못 뺀다{relief_owed > 0 ? " · 🔒 구제 대출을 갚은 뒤에" : ""}`, `{${SUN} ? grow_cost + "cr 투입" : "일요일에 투입"}`),
             showWhen: `grow_left == 0 and tank_pick == ${Q(p.name)} and not ${p.id}_in` }])),
           ...Object.fromEntries(people.map((p) => [`tune_${p.id}`, {
-            ...info(`${p.name} 재조정 · {mix_pick} 배합`, `{mix_ok ? mix_pay : "재료가 모자란다"} · {tune_say}. 넣으면 끝날 때까지 못 뺀다{${SUN} ? "" : " · 🔒 일요일에만"}`, '투입하기'),
+            ...info(`${p.name} 재조정 · {mix_pick} 배합`, `{${p.id}_apt == mix_pick ? "⚠ 이미 " + ${jobsOf('mix_pick')} + " 소질이다" : ${jobsOf('mix_pick')} + " 숙련도가 ${T.skill.fast}배 빨리 오르게 된다"} · {mix_ok ? mix_pay : "재료가 모자란다"} · {tune_say}. 넣으면 끝날 때까지 못 뺀다`, `{${SUN} ? "투입하기" : "일요일에 투입"}`),
             showWhen: `grow_left == 0 and tank_pick == ${Q(p.name)} and ${p.id}_in` }])),
         },
       },
@@ -906,7 +907,7 @@ function buildSchema(people, pics) {
   // 상태창은 화면용, 메인이 값을 받는 통로는 promptState.template뿐(금지 #9). 자리표시자는 식 값 그대로라 단위를 직접 쓴다.
   const bar = { max: 100 }, tone = (id) => ({ bar, color: `${id} < 40 ? "#ff9aa8" : (${id} < 60 ? "#ffdf9e" : "#8fdcd2")` });
   S.statusUI = {
-    mode: 'auto', layout: 'tabs', customCSS: SKIN.STATUS, actionHint: 'off',
+    mode: 'auto', layout: 'tabs', customCSS: SKIN.STATUS, actionHint: 'off', start: true, panels: true,   // 새 채팅의 인사말 밑에도, [태블릿]과 같이 (v1.49.0 — 처음 하는 사람은 여는 곳을 몰랐다)
     groups: [
       { label: '오늘', items: [{ var: 'date' }, { var: 'weekday', label: '요일' }, { var: 'tod' }, { var: 'week' }, { var: 'dish_today' }, { var: 'location' }, { var: 'weather' }, { var: 'temp' }, { var: 'temp_band' }, { var: 'todo_line' }] },
       ...people.map((p) => ({

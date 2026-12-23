@@ -7,8 +7,10 @@
 const C = {
   case: 'linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb)', rim: '#7f97c4', caseInk: '#b6c9ff',
   screen: 'linear-gradient(180deg,#10234f,#0b1939)', bar: '#0a1531', card: '#152a5c', line: '#2c4988', ink: '#f3f6ff', dim: '#a3b6dd', ice: '#9cc2ff',
+  say: '#c993ff', tell: '#dfdfdf', think: '#8ab4f8', act: '#f09862', aside: '#87d88d', head: '#e5b380',   // 대사창의 글 — 대사 · 지문 · 생각(기울임) · 강조 · 작은따옴표 · 제목
   btn: 'linear-gradient(#121212,#263244)', btnInk: '#e9eeff', btnLine: '#55637e', edge: '#45484d', blue: 'linear-gradient(#5c93ff,#2458cc)', ok: '#8fdcd2', warn: '#ffdf9e', bad: '#ff9aa8', badCard: '#33204a',
 };
+//   ⚠ 이걸 단 상자 안의 글자색은 다 여기서 정한다. 테마가 라이트 모드용 어두운 색을 주면 전에는 브라우저가 밝게 뒤집어 줬지만, 이제는 어두운 바탕에 어두운 글이 된다 (유저 실기 2026-12-23).
 const DARK = 'color-scheme:only dark';   // only가 있어야 듣는다
 const GEM = 'content:"";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #1e2126,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none';
 
@@ -80,6 +82,10 @@ const VN = [
   `.sim-vn-frame{${DARK}}`,
   `.sim-vn-screen{border:8px solid ${C.edge};border-radius:14px;box-shadow:0 0 0 1px ${C.rim},0 12px 30px rgba(0,0,0,.5);background:#0a1734}`,
   `.sim-vn-box{background:linear-gradient(180deg,#12275a,#0c1b3e);border-top:2px solid #6c9bff;color:${C.ink};padding:4px 20px 14px}`,
+  // 글자색 — 테마(.box-wrapper p · mark[risu-mark] …)와 리수(.chattext p …)보다 세게. 색은 유저 화면에 보이던 그대로 쟀다
+  `.sim-vn-box p,.sim-vn-box li{color:${C.tell}}`, `.sim-vn-box em{color:${C.think}}`, `.sim-vn-box strong{color:${C.act}}`, `.sim-vn-box h1,.sim-vn-box h2,.sim-vn-box h3{color:${C.head};border-color:${C.line}}`,
+  `.sim-vn-box mark[risu-mark="quote2"],.sim-vn-box mark[risu-mark="blockquote2"]{color:${C.say};border-left-color:${C.say};--bg-quote2:rgba(201,147,255,.1)}`,
+  `.sim-vn-box mark[risu-mark="quote1"],.sim-vn-box mark[risu-mark="blockquote1"]{color:${C.aside};border-left-color:${C.aside};--bg-quote1:rgba(135,216,141,.15)}`,
   `.sim-vn-who{background:linear-gradient(#121212,#27303e);color:#d1dcff;box-shadow:0 0 0 1px #6c9bff,0 2px 6px rgba(0,0,0,.4);padding:2px 18px;border-radius:15px}`,
   `.sim-vn-place{background:rgba(10,23,52,.78);border:1px solid #6c9bff;border-radius:11px;padding:2px 12px}`,
   `.sim-vn-frame::before{${GEM};left:-5px;top:min(38vh,430px)}`,

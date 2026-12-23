@@ -1133,6 +1133,11 @@ console.log('━━ 🎬 VN 무대 ━━');
     const idle = BG_NAMES.filter((n) => !used.has(n)), wait = Object.entries(BG_WAIT).every(([p, w]) => LOCATION_BG[p] === w && !at(p, '12:00', '맑음'));
     return [none.length === 0 && idle.length === 0 && wait, none[0] || idle.slice(0, 5).join(', ') || `${used.size}장`];
   });
+  check('대사창 글자색 — 테마가 무슨 색을 주든 어두운 바탕에서 읽힌다 (대비 4.5 이상)', () => {
+    const { C, VN } = require('./skin'), rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)), lum = (h) => { const [r, g, b] = rgb(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const low = ['say', 'tell', 'think', 'act', 'aside', 'head'].map((k) => [k, (lum(C[k]) + 0.05) / (lum('#12275a') + 0.05)]).filter((x) => !(x[1] >= 4.5)), miss = ['p', 'li', 'em', 'strong', 'h1', 'mark[risu-mark="quote1"]', 'mark[risu-mark="quote2"]'].filter((q) => !new RegExp(`\\.sim-vn-box ${q.replace(/[[\]]/g, '\\$&')}[,{]`).test(VN));
+    return [!low.length && !miss.length, J([low, miss])];
+  });
   check('자리마다 맞는 그림 — 새 판 숙소 07:00 · 비 오는 아침 · 저녁 · 밤 · 한 장짜리', () => {
     const want = [
       ['숙소', '07:00', '맑음', 'bg.quarters.dawn'], ['숙소', '07:00', '비', 'bg.quarters.day.rain'], ['숙소', '08:00', '맑음', 'bg.quarters.day.clear'],

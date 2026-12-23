@@ -888,6 +888,7 @@ function buildSchema(people, pics) {
   S.vn = {
     on: true, layout: 'center',   // 전체화면 = 가운데 기둥(상태창 · 대화창 · 단추), 양옆 인물 (유저 2026-12-22)
     read: 'click',                   // 눌러서 한 묶음씩 (유저 2026-12-23)
+    figPct: 90,                      // 평소 90% — 다가오는 표정에서 100%까지 커진다. 꽉 채워 세우면 커질 때 잘린다 (유저 2026-12-23)
     statusPct: 52, buttonsPct: 10,   // 상태창은 내용만큼만 서고 여기까지 자란다 — 1920×950에서 탭 한 장이 스크롤 없이
     actions: ['sleep'], css: SKIN.VN, names: Object.fromEntries(people.map((p) => [p.key, p.name])),
     bg: {

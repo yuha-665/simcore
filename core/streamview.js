@@ -83,7 +83,7 @@ function castRules({ stagePct = 60, figPct = 100, buttonsPct = 0, fx = null } = 
     // 무엇이 켜나 — 스크롤 자리(그 자리 앞에서는 꺼 둔다. 글이 짧아 스크롤이 없으면 다 켜진다) · 묶음(어댑터) · 시간
     ...Array.from({ length: STEPS - 1 }, (_, i) => `.sim-cast-p-${i + 1}{animation:simcast-off linear backwards;animation-timeline:--simvng;animation-range:0% ${(i + 1) * 4}%}`),
     '@keyframes simcast-off{from,to{--simcast:0}}', `${P} .sim-cast-new{animation:none;--simcast:0}`, `${P} .sim-cast-new.sim-cast-on{--simcast:1}`,
-    ...Array.from({ length: STACK - 1 }, (_, i) => `${P} .sim-cast-d-${i + 1} .sim-cast-in{transition-delay:${Math.round((i + 1) * 7) / 10}s}`),
+    ...Array.from({ length: STACK - 1 }, (_, i) => `${P} .sim-cast-on.sim-cast-d-${i + 1} .sim-cast-in{transition-delay:${Math.round((i + 1) * 7) / 10}s}`),
     `.sim-cast-p-0.sim-cast-hi,${P} .sim-cast-r-0.sim-cast-hi{animation:simcast-off .4s linear}`,
     ...Array.from({ length: WAITS }, (_, i) => `.sim-cast-q-${i}{animation:simcast-off ${i}.15s linear}`),
     // 단추 — 전체화면은 아래 단추 칸에 섞이고(vn.js), 메시지 안과 단추 칸이 없는 봇은 방송 화면 오른쪽 아래에

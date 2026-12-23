@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.45.0
-//@display-name SimCore (시뮬 엔진) v1.45.0 📡 방송 자막
+//@version 1.45.1
+//@display-name SimCore (시뮬 엔진) v1.45.1 📡 방송 자막
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,9 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.45.1 ───────────────────────────────────────────────
+// 방송을 눌러서 읽다 ◀로 돌아가면 채팅도 그 묶음까지 되돌아간다 (2026-12-23, 유저 실기 — 스크롤로 읽을 때와 같게). [채팅 갱신]으로 받은 줄은 시간으로 올라온 것이라 남는다.
 //
 // ── v1.45.0 ───────────────────────────────────────────────
 // 📡 라이브 방송 화면을 두 칸으로 (2026-12-23, 유저 실기 — 방송 · 본문 · 채팅 세 칸은 눈이 여기저기 가고 방송이 작아진다). 방송을 안 쓰는 봇은 그대로다.
@@ -8766,7 +8769,7 @@ function castRules({ stagePct = 60, figPct = 100, buttonsPct = 0, fx = null } = 
     // 무엇이 켜나 — 스크롤 자리(그 자리 앞에서는 꺼 둔다. 글이 짧아 스크롤이 없으면 다 켜진다) · 묶음(어댑터) · 시간
     ...Array.from({ length: STEPS - 1 }, (_, i) => `.sim-cast-p-${i + 1}{animation:simcast-off linear backwards;animation-timeline:--simvng;animation-range:0% ${(i + 1) * 4}%}`),
     '@keyframes simcast-off{from,to{--simcast:0}}', `${P} .sim-cast-new{animation:none;--simcast:0}`, `${P} .sim-cast-new.sim-cast-on{--simcast:1}`,
-    ...Array.from({ length: STACK - 1 }, (_, i) => `${P} .sim-cast-d-${i + 1} .sim-cast-in{transition-delay:${Math.round((i + 1) * 7) / 10}s}`),
+    ...Array.from({ length: STACK - 1 }, (_, i) => `${P} .sim-cast-on.sim-cast-d-${i + 1} .sim-cast-in{transition-delay:${Math.round((i + 1) * 7) / 10}s}`),
     `.sim-cast-p-0.sim-cast-hi,${P} .sim-cast-r-0.sim-cast-hi{animation:simcast-off .4s linear}`,
     ...Array.from({ length: WAITS }, (_, i) => `.sim-cast-q-${i}{animation:simcast-off ${i}.15s linear}`),
     // 단추 — 전체화면은 아래 단추 칸에 섞이고(vn.js), 메시지 안과 단추 칸이 없는 봇은 방송 화면 오른쪽 아래에
@@ -51623,7 +51626,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       await Promise.all([
         vnSetClass(next, 'sim-vn-done', step < 0), vnSetClass(next, 'sim-vn-at', true), vnSetClass(now, 'sim-vn-at', false),
         on && vnSetClass(on, 'sim-vn-lon', true), off && vnSetClass(off, 'sim-vn-lon', false),
-        ...(me.live && step > 0 ? (await vnList(f.el, `.x-risu-sim-cast-r-${to},.sim-cast-r-${to}`, used)).map((el) => vnSetClass(el, 'sim-cast-on', true)) : []),   // 읽는 만큼 채팅도 올라온다
+        ...(me.live ? (await vnList(f.el, ((k) => `.x-risu-sim-cast-r-${k},.sim-cast-r-${k}`)(step > 0 ? to : i), used)).map((el) => vnSetClass(el, 'sim-cast-on', step > 0)) : []),   // 읽는 만큼 채팅도 올라오고, 되짚으면 떠난 묶음의 것이 내려간다 (v1.45.1)
         vnSetClass(f.el, 'sim-vn-last', to === pages.length - 1), no && no.setTextContent(`${to + 1} / ${pages.length}`),
       ]);
       if (me.snd) { if (moved) vnRing(me, pages[to].layer, step < 0); else { me.ringNo = (me.ringNo || 0) + 1; await vnHush(me, f.el, used); } }   // 넘기면 기다리던 앞 소리는 접는다 (v1.43.0)

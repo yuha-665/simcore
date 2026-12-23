@@ -99,6 +99,8 @@ const tag = (w, t) => `<img="${w}.smile">\n\n"${t}"`, chatOf = (n) => Array.from
     const back = await at(p, 'sim-vn-pgno'), read = await p.evaluate(() => [...document.querySelectorAll('.x-risu-sim-vn-live')].at(-1).querySelectorAll('.x-risu-sim-vn-pg').values().toArray().map((e) => [e.offsetHeight > 0, getComputedStyle(e).opacity]));
     ck('쪽 번호는 본문 기둥 안에, 읽은 글은 위에 흐리게 남는다', back.x > tx.x && back.r < tx.r + 1 && J(read) === J([[true, '0.45'], [true, '0.45'], [true, '0.45'], [true, '1']]), J([back, read]));
     ck('◀로 되짚는다', await hit(p, 'sim-vn-back') === 'back' && await p.evaluate(() => vnMem().at.get(3).i) === 2, '');
+    await p.waitForTimeout(800); const b1 = await lit(p);
+    ck('뒤로 가면 그 묶음의 채팅도 되돌아간다', b1 === 6, J(b1));
     await p.evaluate(() => T.paint()); await p.evaluate(() => T.sync()); await p.waitForTimeout(400);
     ck('다시 그려져도 읽던 자리와 채팅 수가 그대로다', await p.evaluate(() => vnMem().at.get(3).i) === 2 && await lit(p) === 6 && J(await p.evaluate(() => T.fs())) === J({ live: true, center: true }), J([await lit(p), await p.evaluate(() => T.fs())]));
 
@@ -115,6 +117,8 @@ const tag = (w, t) => `<img="${w}.smile">\n\n"${t}"`, chatOf = (n) => Array.from
     await p.evaluate(() => T.paint()); await p.evaluate(() => T.sync());   // 푸는 도중에 메시지가 다시 그려진다
     await p.waitForTimeout(Math.max(0, 3200 - (Date.now() - t0))); const d2 = await lit(p); await p.waitForTimeout(Math.max(0, 5400 - (Date.now() - t0))); const d3 = await lit(p);
     ck('나머지는 2초에 하나씩 — 도중에 다시 그려도 처음부터 되풀이하지 않는다', d2 === 8 && d3 === 9, J([d1, d2, d3]));
+    await hit(p, 'sim-vn-back'); await p.waitForTimeout(800); const r1 = [await lit(p), (await seen(p)).slice(-3)]; await step(); const r2 = await lit(p);
+    ck('갱신으로 받은 채팅은 뒤로 가도 남고, 다시 넘기면 되돌린 채팅이 도로 올라온다', r1[0] === 7 && J(r1[1].map((x) => x.split(' ')[0])) === J(['새손님', '둘째', '셋째']) && r2 === 9, J([r1, r2]));
     const no = hit(p, 'sim-hitvn-chat'); await p.waitForTimeout(250); await p.evaluate(() => T.reply({ blocked: true })); await no;
     ck('보조가 막힌 환경 — 까닭을 채팅 밑에 적는다', /막혀 있어/.test(await p.evaluate(() => [...document.querySelectorAll('.x-risu-sim-cast-note')].at(-1).textContent)), '');
 

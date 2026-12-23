@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.44.0
-//@display-name SimCore (시뮬 엔진) v1.44.0 🔊 소리 먼저
+//@version 1.44.1
+//@display-name SimCore (시뮬 엔진) v1.44.1 🔊 소리 먼저
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,9 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.44.1 ───────────────────────────────────────────────
+// 스크롤로 읽을 때 소리와 그림을 거의 같이 (2026-12-23, 유저 실기 — 0.2초 틈도 길다). 눌러서 읽기는 그대로다.
 //
 // ── v1.44.0 ───────────────────────────────────────────────
 // 🎬 표정 효과 손질 (2026-12-23, 유저 실기). vn.fx.mood · sound를 안 적은 봇은 그대로다.
@@ -51396,7 +51399,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (el) await el.setInnerHTML(`<audio autoplay src="${VN_HUSH}"></audio>`);
   }
   // 소리가 먼저, 그림이 나중 (v1.44.0): 소리가 딸린 그림은 sim-vn-go가 붙어야 움직인다(vn.js moodRules). 소리를 트는 데 걸리는 시간이 들쭉날쭉해도 순서가 안 뒤집힌다.
-  const VN_LEAD = 150;   // 소리를 튼 뒤 그림이 움직이기까지(ms) — 소리 장치가 여는 데 0.05~0.1초쯤 든다
+  const VN_LEAD = { click: 150, scroll: 30 };   // 소리를 튼 뒤 그림이 움직이기까지(ms), 유저가 둘 다 실기로 고름. 여기에 0.03초쯤 더 든다. 스크롤은 멈춘 것을 아는 데 이미 뜸이 들어 거의 같이 (v1.44.1)
   const VN_STAY = 120;   // 이만큼 머문 그림에서만(ms) — 휙 지나친 그림마다 소리가 나면 한꺼번에 터진다
   /** 그 층의 소리를 한 번 틀고 그림을 움직이게 한다. quiet = 소리 없이(되짚기 · 다시 보기). 그사이 또 넘기면(ringNo) 안 튼다. 소리를 못 틀어도 그림은 움직인다 */
   async function vnRing(me, k, quiet = false) {
@@ -51418,7 +51421,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (!url || !box || !can()) return;
       me.rang = Date.now();
       await box.setInnerHTML(`<audio autoplay src="${url}"></audio>`);
-      await new Promise((ok) => setTimeout(ok, VN_LEAD));
+      await new Promise((ok) => setTimeout(ok, me.paged ? VN_LEAD.click : VN_LEAD.scroll));
     } catch (e) { console.log('[simcore] 표정 소리 실패:', e.message); } finally {
       if (m && here()) { try { await vnSetClass(layer, 'sim-vn-go', true); } catch { /* 그사이 다시 그려졌다 */ } }
       vnFree(used);

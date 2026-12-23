@@ -9,6 +9,7 @@ const vn = __SC.require('vn'), { validateSchema } = __SC.require('validate'), { 
 const EMO = ['calm', 'wow', 'mad', 'shy', 'sad'], MOOD = { pop: ['wow'], shake: ['mad'], close: ['shy'], sink: ['sad'] }, SOUND = { se_pop: ['wow'], se_mad: ['mad'], se_shy: ['shy'], se_none: ['sad'] };
 const bot = (fx) => ({ ...BOT, assets: { by: 'main', packs: [{ id: 'p', sep: '.', format: '<img="{name}">', slots: [{ id: 'who', values: ['ann', 'bea', 'cat', 'dan'] }, { id: 'emo', values: EMO }] }] }, vn: { ...BOT.vn, fx } });
 const lead = (x) => x > 100 && x < 800;   // 소리를 튼 때 → 그림이 움직인 때(ms). 한가하면 0.15~0.25초, 시험을 한꺼번에 돌리는 바쁜 PC에서는 더 걸린다 — 지킬 것은 순서다
+const close = (x) => x > 20 && x < 800;   // 스크롤로 읽을 때 — 거의 같이, 그래도 소리가 먼저. 한가하면 0.06초쯤 (v1.44.1)
 const S = bot({ breathe: true, enter: true, mood: MOOD, sound: SOUND }), NAMES = [...['ann', 'bea'].flatMap((w) => EMO.map((e) => `${w}.${e}`)), 'se_pop', 'se_mad', 'se_shy'];
 const say = (...l) => l.map(([w, e, t]) => `<img="${w}.${e}">\n\n"${t || e}"`).join('\n\n');
 
@@ -114,11 +115,11 @@ const SND = { se_pop: wav(0.3), se_mad: wav(0.32), se_shy: wav(0.34).replace('au
     const p = await open(); await show(p, 1, STORY); await full(p); await hit(p, 'sim-vn-read'); await p.waitForTimeout(700); await heard(p);
     const to = (k, ms = 1100) => p.evaluate(([i, w]) => { const x = [...document.querySelectorAll('.x-risu-sim-vn-box')].at(-1), m = x.querySelector(`.x-risu-sim-vn-s-${i}`), a = x.getBoundingClientRect(); x.scrollTop += m.getBoundingClientRect().top - a.top - a.height * 0.3; return new Promise((ok) => setTimeout(ok, w)); }, [k, ms]);
     const t0 = await p.evaluate(() => performance.now()); await to(1); const one = await p.evaluate((t) => [PUT[0] - t, MOVED[0]?.[1] - PUT[0], MOVED.length], t0);
-    ck('스크롤 — 멈추면 곧(0.35초 안) 소리가 나고, 그 뒤에 그림이 한 번 움직인다', one[0] < 350 && lead(one[1]) && one[2] === 1, J(one)); eq('스크롤 — 멈춘 그림에서 난다', await rings(p), ['se_pop']);
+    ck('스크롤 — 멈추면 곧(0.35초 안) 소리가 나고, 그 뒤에 그림이 한 번 움직인다', one[0] < 350 && close(one[1]) && one[2] === 1, J(one)); eq('스크롤 — 멈춘 그림에서 난다', await rings(p), ['se_pop']);
     await p.waitForTimeout(600); eq('스크롤 — 가만히 있으면 한 번뿐', await heard(p), []);
     await to(2, 60); await to(3, 60); await to(4, 60); await to(6); eq('스크롤 — 휙 지나친 그림은 조용하다', await heard(p), []);
     await to(3); eq('스크롤 — 거슬러 올라가면 안 난다', await heard(p), []);
-    await to(4); const again = await p.evaluate(() => [MOVED[0]?.[1] - PUT[0], pose()]); ck('스크롤 — 다가오기도 소리가 먼저', lead(again[0]) && again[1] > 1.05, J(again)); eq('스크롤 — 다시 내려가면 난다', await rings(p), ['se_shy']);
+    await to(4); const again = await p.evaluate(() => [MOVED[0]?.[1] - PUT[0], pose()]); ck('스크롤 — 다가오기도 소리가 먼저', close(again[0]) && again[1] > 1.05, J(again)); eq('스크롤 — 다시 내려가면 난다', await rings(p), ['se_shy']);
     await p.evaluate(() => T.paint()); await p.waitForTimeout(500); await heard(p);
     ck('스크롤 — 오류 없음', !p.errs.length, p.errs.join(' / ')); await p.close();
   })());
@@ -126,7 +127,7 @@ const SND = { se_pop: wav(0.3), se_mad: wav(0.32), se_shy: wav(0.34).replace('au
   jobs.push((async () => {   // 멈춤 신호(scrollend)를 못 쓰는 곳 · 소리 자리를 못 읽는 때 — 그래도 그림은 움직인다
     const p = await open(); await p.evaluate(() => { window.NO_END = true; }); await show(p, 1, STORY); await full(p); await hit(p, 'sim-vn-read'); await p.waitForTimeout(700); await heard(p);
     const to = (k) => p.evaluate((i) => { const x = [...document.querySelectorAll('.x-risu-sim-vn-box')].at(-1), m = x.querySelector(`.x-risu-sim-vn-s-${i}`), a = x.getBoundingClientRect(); x.scrollTop += m.getBoundingClientRect().top - a.top - a.height * 0.3; return new Promise((ok) => setTimeout(ok, 1300)); }, k);
-    await to(1); const g = await p.evaluate(() => MOVED[0]?.[1] - PUT[0]); ck('멈춤 신호가 없으면 순찰이 대신한다 — 순서는 같다', lead(g), String(g)); await heard(p);
+    await to(1); const g = await p.evaluate(() => MOVED[0]?.[1] - PUT[0]); ck('멈춤 신호가 없으면 순찰이 대신한다 — 순서는 같다', close(g), String(g)); await heard(p);
     await p.evaluate(() => document.querySelectorAll('[class*="sim-vn-se-"]').forEach((e) => e.remove())); await to(3); eq('소리를 못 읽어도 그림은 움직인다', await p.evaluate(() => [PUT.length, MOVED.map((x) => x[0])]), [0, ['simvn-shake']]);
     await p.close();
   })());

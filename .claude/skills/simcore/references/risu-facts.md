@@ -321,6 +321,11 @@ SafeElement에 있는 것(전부 프록시 경유 await): appendChild/remove류,
 
 ## ★ 플러그인 권한 — 거부가 영구 저장된다 (mainDom·sendChat 등 6종)
 
+**리수바드 1.1.9 실측 (2026-12-23, `stores.svelte` + 저장된 기록)** — 아래의 '이름 기준 키'는 옛 판 이야기다:
+- 열쇠는 **플러그인 글 전체의 해시 + 권한**. 한 글자라도 다른 판을 넣으면 권한마다 다시 묻는다(심코어는 켤 때 `replacer` · `mainDom` 둘, `db`는 쓰는 때). 거부도 그 판에만 남으니 새 판을 넣으면 다시 물어본다.
+- `replacer` · `db` · `provider` · `inlay`는 허락한 지 **3일이 지나면 다시 묻는다**(`_lastGrantTime`). `mainDom` · `sendChat`은 그 판에서 한 번뿐.
+- 같은 판에서 새로고침만 했는데 또 물으면 정상이 아니다. 기록은 서버 저장소의 `cache/plugin-permissions/state.json`(save/kv/manifest.json에서 object를 찾아 읽는다).
+
 `fetchLogs / db / mainDom / replacer / provider / sendChat` 6종. 확인창은 **alertConfirm**이라
 아래 절의 함정이 그대로 적용된다 — **우리 전체화면 패널이 떠 있을 때 권한을 요청하면 창이 가려져
 자동 falsy = 거부로 저장된다** (v0.42 실기 무반응의 절반). 허용/거부 모두

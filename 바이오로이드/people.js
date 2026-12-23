@@ -7,23 +7,24 @@
 //   dir · face · scene   그림이 든 폴더(list-assets.js가 읽는다). 표정 그림만 있으면 scene은 안 적어도 된다
 //   start  처음부터 있는 사람. 없으면 배양 후보
 //   job · rest   처음 배정
-//   good · likes · weak  잘하는 일(상급 확률 +10%p) · 좋아하는 요리(먹은 날 기분 +2, 이름은 numbers.js의 dishes) · 약점(불량 확률 +10%p)
+//   likes · snack · goods  좋아하는 재료(든 요리를 먹은 날 기분 +2) · 간식(기분 +3 더) · 용품(컨디션 +5 더). 이름은 numbers.js의 pair · shop
+// 특기와 약점은 없다 — 모두 F에서 시작해 자주 만든 것이 강점이 된다(숙련도, 유저 2026-12-24)
 module.exports = [
   {
     id: 'a', name: '아즈키', key: 'azki', outfit: 'nude', start: true, job: '우유', rest: '2일',
     dir: 'E:/0.Risu/nai/아즈키', face: '아즈키 감정 (심코어)', scene: '아즈키 NSFW (심코어)',
-    good: '우유', likes: '콩 스튜', weak: '술',
+    likes: '콩', snack: '푸딩', goods: '마사지 젤',
   },
   {
-    // 특기 · 좋아하는 요리 · 약점은 임시 — 시트가 오면 고친다. 그림 폴더는 집 PC 정리본 이름 그대로(표정 153 · 장면 297, 2026-12-22)
+    // 그림 폴더는 집 PC 정리본 이름 그대로(표정 153 · 장면 297, 2026-12-22)
     id: 'b', name: '카나타', key: 'kanata', outfit: 'nude', start: false, job: '꿀', rest: '2일',
     dir: 'E:/0.Risu/nai/카나타', face: '축약 감정 프리셋 카나타', scene: '카나타 NSFW',
-    good: '꿀', likes: '사탕무 조림', weak: '연료',
+    likes: '사탕무', snack: '과자', goods: '성인잡지',
   },
   {
-    // 특기 · 요리 · 약점은 임시. 표정 102 · 장면 187 (2026-12-23, 유저가 검수. 이름 바꾼 기록은 폴더의 이름정리-대응표.tsv)
+    // 표정 102 · 장면 187 (2026-12-23, 유저가 검수. 이름 바꾼 기록은 폴더의 이름정리-대응표.tsv)
     id: 'c', name: '아쿠아', key: 'aqua', outfit: 'nude', start: false, job: '식수', rest: '2일',
     dir: 'E:/0.Risu/nai/아쿠아', face: '축약 감정 프리셋 아쿠아_main_images_1798024996968', scene: 'churnpark 아쿠아_main_images_1798031443345',
-    good: '식수', likes: '채소 수프', weak: '연료',
+    likes: '채소', snack: '초콜릿', goods: '1회용 용품',
   },
 ];

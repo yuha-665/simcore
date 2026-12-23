@@ -69,6 +69,31 @@ ck('v1.40 — 검증이 틀린 값을 잡는다', () => {
   const g = [e((s) => { s.party.tabs[0].top = 1; }), e((s) => { s.party.tabs[0].slots[1].showWhen = 'nope > 1'; }), e((s) => { s.party.tabs[0].slots[1].keep = 'y'; }), e((s) => { s.party.tabs[2].items[0].group = 3; })];
   return [g[0].includes('.top') && g[1].includes('.showWhen') && g[2].includes('.keep') && g[3].includes('.group'), J(g)];
 });
+// v1.47.0 — items[].button · items[].tally · choices[].group · tabs[].actFirst
+const V147 = (mut = () => {}) => { const s = V140(); s.vars.push(int('way', 0, 9), int('spent', 0, 9999)); s.party.tabs[2].items = [{ var: 'way', label: '푸딩', cost: 1, button: '사기', tally: 'spent', group: '간식' }, { var: 'lv2', label: '욕실', cost: '1' }]; mut(s); return s; };
+ck('v1.47 — 사는 물건: 단추 글이 바뀌고 단계 표시가 빠진다 · 옆의 시설은 그대로', () => {
+  const s = V147(), pt = s.party.tabs[2].points ?? s.party.points, h = html(fresh(s, { [pt]: 50 }), { tab: 'works' }, s), card = (w) => h.slice(h.indexOf(w)).split('</div>')[0], full = html(fresh(s, { [pt]: 50, way: 9 }), { tab: 'works' }, s);
+  const g = [!validateSchema(s).errors.length, card('푸딩').includes('사기') && !/pips|dots|Lv /.test(card('푸딩')), card('욕실').includes('올리기') && /pips|dots|Lv /.test(card('욕실')), full.includes('더 담을 수 없어요')];
+  return [g.every(Boolean), J([g, validateSchema(s).errors])];
+});
+ck('v1.47 — 산 값이 모으는 변수에 더해진다 · 안 적은 항목은 안 건드린다', () => {
+  const s = V147(), pt = s.party.tabs[2].points ?? s.party.points, P = SC.require('party'), a = P.applyUpgrade(s, fresh(s, { [pt]: 50, spent: 4 }), 'way'), b = P.applyUpgrade(s, fresh(s, { [pt]: 50 }), 'lv2');
+  return [a.ok && a.bought && a.changes.way === 1 && a.changes[pt] === 49 && a.changes.spent === 5 && b.ok && !b.bought && !('spent' in b.changes), J([a, b])];
+});
+ck('v1.47 — 후보 묶음 제목은 바뀔 때만 한 번 · 단추 줄을 항목 위로', () => {
+  const s = V147((x) => { x.party.tabs[0].choices = { 스튜: { note: '가', group: '한 가지' }, 정식: { note: '나', group: '두 가지' } }; }), h = html(fresh(s), { tab: 'cook', slot: 'm1' }, s), n = (w) => h.split(`>${w}</h3>`).length - 1;
+  const row = (on) => { const q = V147((x) => { const t = x.party.tabs[1]; t.items = [{ var: 'way', label: '푸딩', cost: 1, button: '사기' }]; x.party.tabs[2].items = x.party.tabs[2].items.slice(1); if (on) t.actFirst = true; }), z = html(fresh(q), { tab: q.party.tabs[1].id }, q); return z.indexOf('data-sct-act') < z.indexOf('data-sct-buy'); };
+  return [n('한 가지') === 1 && n('두 가지') === 1 && h.indexOf('한 가지') < h.indexOf('두 가지') && !html(fresh(), { tab: 'cook', slot: 'm1' }).includes('sct-group') && row(true) && !row(false), J([n('한 가지'), n('두 가지'), row(true), row(false)])];
+});
+ck('v1.47 — 즉시 처리의 글: 자리표시자는 처리한 뒤의 값 · 없으면 그대로', () => {
+  const s = V147((x) => { const a = x.actions.find((k) => k.instant); a.inject = '남은 것 {milk}'; }), id = s.actions.find((k) => k.instant).id, r = engine.runInstant(s, fresh(s), id), line = r.state.meta.pendingNotifies.join('|');
+  return [r.done && line.includes(`남은 것 ${r.state.vars.milk}`) && !line.includes('{'), line];
+});
+ck('v1.47 — 검증이 틀린 값을 잡는다', () => {
+  const e = (mut) => validateSchema(V147(mut)).errors.map((x) => x.path).join();
+  const g = [e((s) => { s.party.tabs[2].items[0].button = 3; }).includes('.button'), e((s) => { s.party.tabs[2].items[0].tally = 'nope'; }).includes('.tally'), e((s) => { s.party.tabs[2].items[0].tally = 'way'; }).includes('.tally'), e((s) => { s.party.tabs[0].actFirst = 1; }).includes('.actFirst'), e((s) => { s.party.tabs[0].choices.정식.group = 1; }).includes('.group')];
+  return [g.every(Boolean), J(g)];
+});
 ck('검증 — 즉시 처리와 같이 못 쓰는 것 · 없는 탭 · 모르는 변수를 잡는다', () => {
   const g = [errs((s) => { s.actions[0].dayClose = true; }), errs((s) => { s.actions[0].effects[0].expr = 'rand(1, 6)'; }), errs((s) => { s.actions[0].effects.push({ checkpoint: 'save' }); }), errs((s) => { s.party.home.todo[0].tab = 'nope'; }),
     errs((s) => { s.party.tabs[0].sub = '{nope}'; }), errs((s) => { s.party.tabs[0].choices.정식.when = 'nope > 1'; }), errs((s) => { s.party.tabs[1].actionInfo.zzz = {}; }), errs((s) => { s.party.tabs[0].panel = 'schedule'; }), errs((s) => { s.party.nav = 'phone'; })];
@@ -173,7 +198,7 @@ async function browserPart(out) {
       for (let i = 0; i < steps; i++) { t = engine.sendPhase(s, engine.toggleAction(s, t, 'sleep').state, { rng: () => 0.5 }).state; t = engine.outputPhase(s, t, {}, {}, { rng: () => 0.5 }).state; }
       Object.assign(t.vars, vars); session.current = t; gameOpenTab = null; gameOpenSlot = null; gameNotice = null; buildGameSkeleton(); applyGameCss(); document.getElementById('sc-game').style.display = 'flex'; renderGamePanel(); };
     window.peek = () => ({ vars: session.current.vars, tab: gameOpenTab, notice: gameNotice, closed, saved });`;
-  const rich = { credits: 1284, milk: 56, milk_val: 450, honey: 24, honey_val: 380, feed: 4, water: 5, fuel: 6, bean: 9, beet: 4, veg: 2, meat: 3, upg_kitchen: 1, upg_ranch: 1, upg_field: 1, fame: 47, order_good: '꿀', order_left: 22, order_weeks: 1, market: '꿀 +4 · 우유 −2',
+  const rich = { credits: 1284, milk: 56, milk_val: 450, honey: 24, honey_val: 380, feed: 1, water: 40, water_val: 120, fuel: 6, fuel_val: 30, owed: 161, bean: 9, beet: 4, veg: 2, meat: 3, upg_kitchen: 1, upg_ranch: 1, upg_field: 1, fame: 47, order_good: '꿀', order_left: 22, order_weeks: 1, market: '꿀 +4 · 술 +6 · 우유 −2 · 식수 −1',
     weather: '맑음', temp: 29, ft_1: 31, ft_2: 34, ft_3: 36, ft_4: 33, ft_5: 26, ft_6: 4, ft_7: -12, fw_5: '비', fw_6: '흐림', fw_7: '눈',
     a_cond: 58, a_mood: 74, menu_1: '콩 스튜', menu_2: '콩 스튜', menu_3: '고기 구이', menu_4: '콩 그라탱', menu_5: '사탕무 조림', menu_6: '콩 그라탱', veg: 1 };
   const errors = [];
@@ -204,10 +229,13 @@ async function browserPart(out) {
     await p.click('[data-sct-pick="menu_6|콩 스튜"]');
     const after = await peek(), badAfter = await p.$$eval('.sct-cell.sct-no', (l) => l.length), top1 = await p.$eval('.sct-view', (x) => x.scrollTop), open = await p.$$eval('.sct-pick', (l) => l.length);
     ck(`크롬 ${name} — 식단 고르기: 값이 바뀌고 ⚠가 사라지고, 칸과 스크롤이 그대로다`, () => [lockedOff && badBefore === 1 && badAfter === 0 && after.vars.menu_6 === '콩 스튜' && open > 3 && Math.abs(top1 - Math.min(top0, 9999)) <= 60, J([lockedOff, badBefore, badAfter, top0, top1])]);
-    // 장터: 납품 → 이자 → 살림 즉시
+    // 장터: 납품 → 이자와 공과금 즉시 · 상점: 사료와 간식 주문, 건네기
     await go('home'); await p.click('.sct-app[data-sct-go="shop"]');
-    const c0 = (await peek()).vars.credits; await p.click('[data-sct-act="deliver"]'); const c1 = (await peek()).vars; await p.click('[data-sct-act="pay_interest"]'); await p.click('[data-sct-act="buy_supply"]'); const c2 = await peek(); await look('shop-done');
-    ck(`크롬 ${name} — 장터: 누르는 즉시 처리되고 저장된다`, () => [c1.credits > c0 && c1.order_left === 0 && c2.vars.interest_paid === true && c2.vars.feed >= 8 && c2.saved >= 4 && String(c2.notice).startsWith('✓'), J([c0, c1.credits, c2.vars.credits, c2.notice])]);
+    const c0 = (await peek()).vars.credits; await p.click('[data-sct-act="deliver"]'); const c1 = (await peek()).vars; await p.click('[data-sct-act="pay_interest"]'); const c2 = await peek(); await look('shop-done');
+    ck(`크롬 ${name} — 장터: 누르는 즉시 처리되고 저장된다`, () => [c1.credits > c0 && c1.order_left === 0 && c2.vars.interest_paid === true && c2.vars.owed === 0 && c2.saved >= 3 && String(c2.notice).startsWith('✓'), J([c0, c1.credits, c2.vars.credits, c2.notice])]);
+    await go('home'); await p.evaluate(() => { window.peek().vars.it_pudding = 1; }); await p.click('.sct-app[data-sct-go="mail"]'); await p.click('[data-sct-act="buy_supply"]'); await p.click('[data-sct-buy="way_pudding"]'); const m1 = await peek(); await p.click('[data-sct-slot="gift_what"]'); await p.click('[data-sct-pick="gift_what|푸딩"]'); await look('mail-pick'); await p.click('[data-sct-act="give"]'); const m2 = await peek();
+    const shutAgain = await p.$eval('[data-sct-act="give"]', (x) => x.disabled);
+    ck(`크롬 ${name} — 상점: 사료 · 간식을 주문하고, 고른 것을 건네면 한 번에 바뀐다`, () => [m1.vars.way_feed === 3 && m1.vars.way_pudding === 1 && m1.vars.credits === c2.vars.credits - 24 - 15 && m1.vars.wk_gift === 15 && String(m1.notice).includes('샀어요') && m2.vars.it_pudding === 0 && m2.vars.a_mood === m1.vars.a_mood + 7 && shutAgain, J([m1.vars.way_feed, m1.vars.way_pudding, c2.vars.credits - m1.vars.credits, m1.notice, m2.vars.a_mood - m1.vars.a_mood, shutAgain])]);
     // 시설 · 배정 · 닫기
     await go('home'); await p.click('.sct-app[data-sct-go="works"]'); await p.click('[data-sct-buy="upg_store"]'); const u = (await peek()).vars.upg_store;
     await go('home'); await p.click('.sct-app[data-sct-go="crew"]'); await p.locator('.scs-chips .scg-chip', { hasText: /^꿀$/ }).first().click(); const job = await peek();

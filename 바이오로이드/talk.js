@@ -18,8 +18,8 @@ function voiceOf(person) {
   return m ? m[1].trim().slice(0, 480) : '';
 }
 
-/** @param h { people, SUN(일요일 식), NONE, orderQty(품목 식) → 식, buyers: { 품목: 주문처 } } */
-function buildTalk({ people, SUN, NONE, orderQty, buyers }) {
+/** @param h { people, SUN(일요일 식), NONE, orderQty(품목 식) → 식, unitOf(품목 식) → 식, buyers: { 품목: 주문처 } } */
+function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers }) {
   const Q = JSON.stringify, every = T.order.every;
   const coopGoods = Object.keys(buyers).filter((g) => !buyers[g].startsWith(BRAM)), bramGoods = Object.keys(buyers).filter((g) => buyers[g].startsWith(BRAM));
   const oneOf = (v, goods) => `(${goods.map((g) => `${v} == ${Q(g)}`).join(' or ')})`;
@@ -28,8 +28,8 @@ function buildTalk({ people, SUN, NONE, orderQty, buyers }) {
     const next = oneOf('order_next', goods), now = oneOf('order_good', goods);
     return [
       { id: `${id}_order`, room, when: `${next} or (order_next == ${Q(NONE)} and ${now} and order_left > 0)`, key: `${next} ? week + 1 : week - (${every} - order_weeks)`, go: 'market',
-        title: say.title, text: `{${next} ? order_next + " " + ${orderQty('order_next')} : order_good + " " + order_left}병\n{${next} ? "내일부터 ${every}주 안에" : order_due}\n${say.order}` },
-      { id: `${id}_due`, room, when: `${SUN} and ${now} and order_left > 0 and order_weeks <= 1`, key: 'week', go: 'shop', title: say.dueTitle, text: `{order_good} {order_left}병이 ${say.due}` },
+        title: say.title, text: `{${next} ? order_next + " " + ${orderQty('order_next')} + ${unitOf('order_next')} : order_good + " " + order_left + ${unitOf('order_good')}}\n{${next} ? "내일부터 ${every}주 안에" : order_due}\n${say.order}` },
+      { id: `${id}_due`, room, when: `${SUN} and ${now} and order_left > 0 and order_weeks <= 1`, key: 'week', go: 'shop', title: say.dueTitle, text: `{order_good} {order_left}{${unitOf('order_good')}}, ${say.due}` },
       { id: `${id}_done`, room, when: `${now} and order_left == 0`, quiet: true, title: say.doneTitle, text: say.done },
     ];
   };
@@ -56,18 +56,19 @@ function buildTalk({ people, SUN, NONE, orderQty, buyers }) {
       ...(people.length > 1 ? [{ id: 'home', label: '정제소 식구', icon: '🏭', members: people.map((p) => (p.start ? p.name : { name: p.name, when: `${p.id}_in` })) }] : []),
       ...people.map((p) => ({ id: p.id, icon: '🧬', members: [p.name], ...(p.start ? {} : { when: `${p.id}_in` }) })),
       { id: 'bram', icon: '🛻', sub: '마을 외곽 잡화점', members: [BRAM] },
-      { id: 'coop', label: '섹터 7 협동조합', icon: '🌾', sub: '주문 · 시세 · 날씨 알림', notice: true },
+      { id: 'coop', label: '섹터 7 협동조합', icon: '🌾', sub: '주문 · 시세 · 공과금 알림', notice: true },
       { id: 'bank', label: '중앙신용청', icon: '🏦', sub: '이자와 빚 알림', notice: true },
     ],
     notices: [
       ...people.filter((p) => HELLO[p.id]).map((p) => ({ id: `${p.id}_hello`, room: p.id, when: 'true', text: HELLO[p.id] })),
       { id: 'bram_hello', room: 'bram', when: 'true', text: '정제소 새 매니저지. 잡화점 브램이다. 술 남으면 딴 데 넘기지 말고 나한테 먼저 보여 줘.' },
-      ...orders('coop', 'coop', coopGoods, { title: '새 납품 주문', order: '다 채우시면 웃돈 {order_bonus}cr를 드립니다.', dueTitle: '납품 마지막 날', due: '남았습니다. 오늘 밤에 마감합니다.', doneTitle: '납품 확인', done: '{order_good} 주문을 모두 받았습니다. 웃돈까지 장부에 넣었습니다.' }),
+      ...orders('coop', 'coop', coopGoods, { title: '새 납품 주문', order: '다 채우시면 웃돈 {order_bonus}cr를 드립니다.', dueTitle: '납품 마지막 날', due: '아직 남았습니다. 오늘 밤에 마감합니다.', doneTitle: '납품 확인', done: '{order_good} 주문을 모두 받았습니다. 웃돈까지 장부에 넣었습니다.' }),
       ...orders('bram', 'bram', bramGoods, { title: '술 주문', order: '다 채우면 {order_bonus}cr 더 얹어 준다.', dueTitle: '오늘까지다', due: '아직 안 왔어. 문 닫기 전에 보내.', doneTitle: '잘 받았다', done: '약속한 웃돈도 넣었다. 다음에도 부탁해.' }),
       { id: 'market', room: 'coop', when: 'market_next != "—"', key: 'week', go: 'market', title: '다음 달 시세표', text: '{market_next}\n오늘 밤부터 바뀝니다. 오늘까지는 이달 값입니다.' },
-      { id: 'sky', room: 'coop', when: `${SUN} and (hot_days >= 2 or cold_days >= 2)`, key: 'week', go: 'sky', title: '날씨 주의', text: '다음 주 {hot_days >= 2 ? "폭염 " + hot_days + "일" : ""}{hot_days >= 2 and cold_days >= 2 ? " · " : ""}{cold_days >= 2 ? "한파 " + cold_days + "일" : ""}\n쉬는 날과 {cold_days >= 2 ? "연료" : "식수"}를 넉넉히 잡아 두세요.' },
+      { id: 'sky', room: 'coop', when: `${SUN} and (hot_days >= 2 or cold_days >= 2)`, key: 'week', go: 'sky', title: '날씨 주의', text: '다음 주 {hot_days >= 2 ? "폭염 " + hot_days + "일" : ""}{hot_days >= 2 and cold_days >= 2 ? " · " : ""}{cold_days >= 2 ? "한파 " + cold_days + "일" : ""}\n쉬는 날을 넉넉히 잡아 두세요.{cold_days >= 2 ? " 난방을 더 때니 공과금도 더 나옵니다." : ""}' },
       { id: 'rank', room: 'coop', when: 'rank >= 1', key: 'rank', title: '새 등급 · {rank_name}', text: '이번 소식지에 정제소 이야기를 실었습니다. 이제 주문 웃돈은 {order_bonus}cr입니다.' },
-      { id: 'relief', room: 'coop', when: 'relief_ok', key: 'week', go: 'shop', title: '살림이 어려우시면', text: '한 주 치 사료 · 식수 · 연료를 외상으로 실어 보내 드립니다. 갚으실 돈은 {relief_cost}cr입니다.' },
+      { id: 'relief', room: 'coop', when: 'relief_ok', key: 'week', go: 'shop', title: '살림이 어려우시면', text: '한 주 치 사료를 외상으로 실어 보내고 공과금도 대신 내 드립니다. 갚으실 돈은 {relief_cost}cr입니다.' },
+      { id: 'bill', room: 'coop', when: `${SUN} and owed > 0`, key: 'week', go: 'shop', title: '공과금 고지서 {owed}cr', text: '{owed_say}\n밀리면 전력이 밤마다 떨어집니다.' },
       { id: 'relief_sent', room: 'coop', when: 'relief_owed > 0', quiet: true, title: '외상으로 보냈습니다', text: '갚으실 돈 {relief_owed}cr' },
       { id: 'rent', room: 'bank', when: `${SUN} and interest > 0 and not interest_paid`, key: 'week', go: 'shop', title: '이번 주 이자 {interest}cr', text: '오늘 안에 내 주십시오. 넘기면 연체로 적고 이자를 빚에 얹습니다.\n남은 빚 {debt}cr' },
       { id: 'rent_paid', room: 'bank', when: `${SUN} and interest_paid and debt > 0`, key: 'week', quiet: true, title: '납부 확인', text: '이번 주 이자를 받았습니다.\n남은 빚 {debt}cr' },

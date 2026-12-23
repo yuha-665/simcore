@@ -13,27 +13,29 @@ const OUT = __P('점검세이브');
 
 const week = (days) => Object.fromEntries(days.flatMap(([w, t], i) => [[`fw_${i + 1}`, w], [`ft_${i + 1}`, t]]));
 const TOWN = (n) => ({ town_nature: n, town_leisure: n, town_life: n, town_industry: n });
-const NEWS = { market: '꿀 +4 · 술 −6', order_good: '우유', order_left: 45, order_weeks: 1 };
-const STOCK = { milk: 60, milk_val: 500, honey: 10, honey_val: 160, liquor: 4, liquor_val: 96 };
-const LIVING = { feed: 30, water: 30, fuel: 40, power: 100 };
+const NEWS = { market: '우유 +2 · 꿀 +4 · 술 −6 · 식수 −1', order_good: '우유', order_left: 45, order_weeks: 1 };
+const STOCK = { milk: 60, milk_val: 500, honey: 10, honey_val: 160, liquor: 4, liquor_val: 96, water: 32, water_val: 96, fuel: 21, fuel_val: 105 };
+const LIVING = { feed: 30, power: 100, bean: 8, beet: 6, veg: 4, egg: 6 };
+const BILL = { owed: 161, due_water: 28, due_power: 49, due_heat: 84 };   // 혼자 봄 한 주
+const sk = (id, o) => Object.fromEntries(Object.entries(o).map(([k, d]) => [`${id}_sk_${k}`, d * 2]));   // 숙련도 — 만든 날 수로
 
 /** day = 4월 2일 월요일부터 며칠 뒤 (6 = 첫 일요일) */
 const CASES = [
-  { file: '1-일요일-장터', day: 6, vars: { ...STOCK, ...NEWS, credits: 2600, feed: 4, water: 6, fuel: 9, power: 100, weather: '맑음', temp: 20, bean: 6, beet: 4 },
+  { file: '1-일요일-장터', day: 6, vars: { ...STOCK, ...NEWS, ...BILL, credits: 2600, wk_start: 2570, wk_etc: 30, feed: 4, power: 100, weather: '맑음', temp: 20, bean: 6, beet: 4, lw_sell: 410, lw_int: 195, lw_bill: 161, lw_feed: 24, ...sk('a', { milk: 10, water: 4 }) },
     want: (go) => {
-      let s = go.state; const c0 = s.vars.credits, worth = go.look(s, 'milk_worth'), cost = go.look(s, 'interest');
+      let s = go.state; const c0 = s.vars.credits, worth = go.look(s, 'milk_worth'), cost = go.look(s, 'dues');
       s = go.inst(s, 'sell_milk'); const c1 = s.vars.credits; s = go.inst(s, 'pay_interest'); const c2 = s.vars.credits;
       const up = applyUpgrade(S, s, 'upg_kitchen');
-      return { ok: c1 - c0 === worth + 150 && c2 - c1 === -cost && up.ok, say: `우유 출하 ${c0} → ${c1} · 이자 → ${c2} · 부엌 → ${up.changes?.credits}` };
+      return { ok: c1 - c0 === worth + 150 && c2 - c1 === -cost && up.ok, say: `우유 출하 ${c0} → ${c1} · 이자와 공과금 → ${c2} · 순수익 ${go.look(s, 'wk_net')} · 부엌 → ${up.changes?.credits}` };
     } },
   { file: '2-축제-고르기', day: 15, choice: 'festival', vars: { ...LIVING, ...NEWS, order_weeks: 2, credits: 900, town_life: 1, weather: '맑음', temp: 21, a_cond: 55, a_mood: 55 },
     want: (go) => { const a = go.pick(go.state, 0), b = go.pick(go.state, 1); return { ok: a.vars.a_did === '축제' && a.vars.a_got === 0 && b.vars.a_did === '우유', say: `축제 → 컨디션 ${a.vars.a_cond} · 기분 ${a.vars.a_mood} · 생산 0 / 일하면 컨디션 ${b.vars.a_cond} · 우유 ${b.vars.a_got}병` }; } },
-  { file: '3-다-지은-마을', day: 195, vars: { ...LIVING, ...STOCK, ...NEWS, ...TOWN(5), credits: 8000, weather: '맑음', temp: 17, trip: '놀이공원', a_int: 60, upg_kitchen: 3, upg_field: 3, upg_ranch: 2, upg_refine: 2, upg_quarters: 2, upg_store: 2, bean: 20, beet: 20, veg: 20, meat: 12, fame: 230, ...week([['맑음', 15], ['흐림', 14], ['맑음', 16], ['비', 11], ['맑음', 14], ['맑음', 15], ['흐림', 13]]) },
+  { file: '3-다-지은-마을', day: 195, vars: { ...LIVING, ...STOCK, ...NEWS, ...TOWN(5), credits: 8000, weather: '맑음', temp: 17, trip: '놀이공원', a_int: 60, upg_kitchen: 3, upg_field: 3, upg_ranch: 2, upg_refine: 2, upg_quarters: 2, upg_store: 2, bean: 20, beet: 20, veg: 20, egg: 16, meat: 12, fame: 230, ...sk('a', { milk: 70, honey: 52, liquor: 20, water: 9, fuel: 3 }), ...week([['맑음', 15], ['흐림', 14], ['맑음', 16], ['비', 11], ['맑음', 14], ['맑음', 15], ['흐림', 13]]) },
     want: (go) => ({ ok: go.look(go.state, 'town_stage') === 2 && go.look(go.state, 'town_income') === 565, say: `${go.look(go.state, 'town_name')} · 매주 ${go.look(go.state, 'town_income')}cr` }) },
   { file: '4-폭염-예보', day: 97, vars: { ...LIVING, ...STOCK, ...NEWS, credits: 900, weather: '맑음', temp: 34, town_nature: 1, ...week([['맑음', 34], ['맑음', 35], ['흐림', 33], ['비', 28], ['맑음', 33], ['맑음', 31], ['흐림', 29]]) },
     want: (go) => ({ ok: go.look(go.state, 'hot_days') === 4 && go.look(go.state, 'weekday') === '일', say: String(go.look(go.state, 'sky_week')).trim() }) },
-  { file: '5-구제-대출', day: 13, vars: { ...NEWS, credits: 20, milk: 2, milk_val: 16, honey: 0, honey_val: 0, liquor: 0, liquor_val: 0, feed: 1, water: 1, fuel: 2, power: 60, a_cond: 35, weather: '흐림', temp: 19, interest_paid: false },
-    want: (go) => { const s = go.inst(go.state, 'relief'), up = applyUpgrade(S, { ...s, vars: { ...s.vars, credits: 9999 } }, 'upg_kitchen'); return { ok: s.vars.relief_owed > 0 && s.vars.feed > 1 && !up.ok, say: `대출 뒤 사료 ${s.vars.feed} · 식수 ${s.vars.water} · 연료 ${s.vars.fuel} · 갚을 돈 ${s.vars.relief_owed}cr · 시설 잠김` }; } },
+  { file: '5-구제-대출', day: 13, vars: { ...NEWS, credits: 20, milk: 2, milk_val: 16, honey: 0, honey_val: 0, liquor: 0, liquor_val: 0, feed: 1, ...BILL, power: 45, a_cond: 35, weather: '흐림', temp: 19, interest_paid: false },
+    want: (go) => { const s = go.inst(go.state, 'relief'), up = applyUpgrade(S, { ...s, vars: { ...s.vars, credits: 9999 } }, 'upg_kitchen'); return { ok: s.vars.relief_owed > 0 && s.vars.owed === 0 && !up.ok, say: `대출 뒤 사료 ${s.vars.feed} · 공과금 ${s.vars.owed} · 갚을 돈 ${s.vars.relief_owed}cr · 시설 잠김` }; } },
   // 두 사람 그림 — 카나타가 막 깨어난 셋째 주 월요일 아침(배양 두 주를 건너뜀). 첫 응답이 첫 만남 장면이고 두 사람 팩이 다 열려 있다
   ...(S.vars.some((v) => v.id === 'b_in') ? [{ file: '6-두-사람', day: 14, vars: { ...LIVING, ...NEWS, credits: 900, b_in: true, weather: '맑음', temp: 20 },
     want: (go) => {
@@ -48,7 +50,7 @@ const CASES = [
       return { ok: (!has || (a.grow_left === 14 && a.credits === 950 && a.beet === 2)) && b.grow_left === 4 && b.bean === 6, say: `${a ? `카나타 배양 → ${a.credits}cr · 사탕무 ${a.beet} · ${a.grow_left}밤 / ` : ''}아즈키 재조정 → 콩 ${b.bean} · ${b.grow_left}밤` };
     } },
   // 메신저 — 두 사람이 있는 일요일. 첫 응답 뒤에 이자 · 꿀 주문 마지막 날 · 다음 달 시세 · 인사가 한꺼번에 온다
-  ...(S.vars.some((v) => v.id === 'b_in') ? [{ file: '10-메신저', day: 27, vars: { ...LIVING, ...STOCK, ...NEWS, order_good: '꿀', order_left: 8, credits: 900, b_in: true, interest_paid: false, market_next: '술 +6 · 우유 −2', weather: '맑음', temp: 20 },
+  ...(S.vars.some((v) => v.id === 'b_in') ? [{ file: '10-메신저', day: 27, vars: { ...LIVING, ...STOCK, ...NEWS, order_good: '꿀', order_left: 8, credits: 900, b_in: true, interest_paid: false, market_next: '술 +6 · 식수 +1 · 우유 −2 · 연료 −1', weather: '맑음', temp: 20 },
     want: (go) => {
       const M = SC.require('messenger'), s = engine.outputPhase(S, engine.sendPhase(S, go.state, { rng: seededRng('save', 2) }).state, {}, {}, { rng: seededRng('save', 3) }).state, v = M.appView(S, s), of = (n) => v.rooms.find((r) => r.name === n);
       return { ok: v.rooms.length === 6 && of('섹터 7 협동조합').msgs.some((m) => m.title === '납품 마지막 날') && of('섹터 7 협동조합').msgs.some((m) => m.title === '다음 달 시세표') && of('중앙신용청').msgs.some((m) => /^이번 주 이자/.test(m.title)) && of('카나타').unread === 1, say: `첫 응답 뒤 안 읽은 톡 ${v.unread}통 · 방 ${v.rooms.length}개` };
@@ -66,6 +68,12 @@ const CASES = [
       const s = engine.outputPhase(S, engine.sendPhase(S, go.state, { rng: seededRng('save', 6) }).state, {}, {}, { rng: seededRng('save', 7) }).state, v = M.appView(S, s);
       return { ok: open.some((id) => id.startsWith('aqua')) && go.look(go.state, 'heads') === 3 && v.rooms.length === 7 && v.rooms.find((r) => r.name === '아쿠아')?.unread === 1, say: `사람 ${go.look(go.state, 'heads')} · 톡방 ${v.rooms.length}개 · 열린 팩 ${open.join(' ')}` };
     } }] : []),
+  // 통신판매 — 택배가 온 화요일 아침. 물건이 갈래마다 있어 바로 건네 볼 수 있고, 돈이 있어 더 살 수 있다
+  { file: '13-통신판매', day: 15, vars: { ...LIVING, ...NEWS, credits: 900, feed: 2, a_mood: 48, a_cond: 45, it_pudding: 2, it_choco: 1, it_cake: 1, it_gel: 1, it_magazine: 1, parcel: '푸딩 2개 초콜릿 1개 케이크 1개 마사지 젤 1개 성인잡지 1개', gift_what: '푸딩', ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true, b_mood: 55, b_cond: 60 } : {}), weather: '맑음', temp: 20 },
+    want: (go) => { const s = go.inst(go.state, 'give'), up = applyUpgrade(S, s, 'way_cake'); return { ok: s.vars.a_mood === 55 && s.vars.it_pudding === 1 && up.ok && up.changes.credits === 860, say: `아즈키에게 푸딩 → 기분 ${s.vars.a_mood} · 케이크 주문 → ${up.changes?.credits}cr` }; } },
+  // 숙련도와 별미 — 아즈키의 우유가 내일이면 S. 부엌 3단계에 재료가 넉넉한 일요일이라 식단을 짜 볼 수 있다
+  ...(S.vars.some((v) => v.id === 'c_in') ? [{ file: '14-숙련도와-식단', day: 41, vars: { ...LIVING, ...STOCK, ...NEWS, ...BILL, credits: 3200, wk_start: 3200, b_in: true, c_in: true, b_job: '꿀', c_job: '식수', upg_kitchen: 3, upg_field: 2, upg_ranch: 2, upg_store: 1, bean: 18, beet: 14, veg: 18, egg: 16, meat: 10, menu_1: '별미 농장 비빔밥', menu_2: '콩 오믈렛', menu_3: '비움', menu_4: '농장 비빔밥', menu_5: '보양 전골', menu_6: '비움', a_apt: '단백', b_apt: '난황', c_apt: '수분', ...sk('a', { milk: 69, liquor: 9 }), ...sk('b', { honey: 36 }), ...sk('c', { water: 12, fuel: 3 }), weather: '맑음', temp: 20 },
+    want: (go) => { const n = go.night(go.night(go.state)); return { ok: n.vars.ate === '별미 농장 비빔밥' && n.vars.b_got === 6 + 2 && n.vars.c_got === 32 + 10 && go.look(n, 'a_ranks')[0] === 'S', say: `월요일 ${n.vars.ate} → 우유 ${n.vars.a_got} · 꿀 ${n.vars.b_got} · 식수 ${n.vars.c_got} · 아즈키 ${go.look(n, 'a_ranks')}` }; } }] : []),
   // 무대의 날씨 — 밭(바깥)에서 시작한다. 숙소로 들어가면 그쳐야 한다
   ...[['7-비-오는-밭', '비', 17], ['8-눈-내리는-밭', '눈', -2]].map(([file, weather, temp]) => ({ file, day: 14, hour: 12, vars: { ...LIVING, ...NEWS, credits: 900, ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true } : {}), location: '밭', weather, temp },
     want: (go) => { const vn = SC.require('vn'), sky = vn.stateScene(S, vn.vnConfig(S), go.state, { makeLookup: engine.makeLookup, mapView: SC.require('map').mapView }).sky; return { ok: sky === (weather === '비' ? 'rain' : 'snow') && go.look(go.state, 'hour') === 12, say: `밭 · 12시 · 무대 날씨 ${sky}` }; } })),
@@ -102,6 +110,7 @@ class Mem { constructor() { this.m = new Map(); } async get(k) { return this.m.g
     const go = {
       state, look: (s, k) => engine.makeLookup(S, s.vars)(k),
       inst: (s, id) => { const r = engine.runInstant(S, s, id); if (!r.done) throw new Error(`${id} 못 함: ${r.blocked}`); return r.state; },
+      night: (s) => { const o = engine.sendPhase(S, engine.toggleAction(S, s, 'sleep').state, { rng: seededRng('save', 9) }).state; delete o.meta.firedThisSend; return o; },
       pick: (s, i) => { const t = JSON.parse(JSON.stringify(s)); t.meta.pendingChoicePick = i; return engine.sendPhase(S, engine.toggleAction(S, t, 'sleep').state, { rng: seededRng('save', 1) }).state; },
     };
     let r; try { r = c.want(go); } catch (e) { r = { ok: false, say: e.message }; }

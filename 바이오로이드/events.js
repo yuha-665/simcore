@@ -16,7 +16,8 @@ function buildEvents({ people, lead, iga, openAt }) {
   const all = (what, n) => people.map((p) => ({ set: `${p.id}_${what}`, expr: `${p.id}_in ? ${add(`${p.id}_${what}`, n, 100)} : ${p.id}_${what}` }));
   const one = (p, what, n) => ({ set: `${p.id}_${what}`, expr: add(`${p.id}_${what}`, n, 100) });
   const lose = (v, n) => ({ set: v, expr: `max(${v} - ${n}, 0)` });
-  const cash = (n) => ({ set: 'credits', expr: `credits ${n < 0 ? '-' : '+'} ${Math.abs(n)}` });
+  /** 돈이 오가면 정산서에도 — 줄 이름은 schema.js의 BOOK */
+  const cash = (n, line = 'etc') => [{ set: 'credits', expr: `credits ${n < 0 ? '-' : '+'} ${Math.abs(n)}` }, { set: `wk_${line}`, expr: `wk_${line} + ${line === 'etc' ? `(${n})` : Math.abs(n)}` }];
   const TODAY = { set: 'ev_dow', expr: 'dow' }, sameDay = 'dow == ev_dow', TIMEOUT = 3;
   const working = people.map((p) => `(${p.id}_in and ${p.id}_down == 0 and today_${p.id} != "" and today_${p.id} != "휴식" and not ${p.id}_tank)`).join(' or ');
   const idle = (j) => `not (order_good == "${j}" and order_left > 0)`;   // 주문 몫을 털어 가지 않게
@@ -24,9 +25,9 @@ function buildEvents({ people, lead, iga, openAt }) {
 
   const table = [
     // ── 정제소 ──
-    ev('boiler_heat', { when: 'fuel >= 3', omen: '보일러실에서 가끔 쇳소리가 난다.',
-      notify: '보일러 압력계 바늘이 빨간 칸을 넘었다 — 밤새 연료를 평소보다 많이 먹었고, 배관이 한동안 덜 따뜻했다.',
-      effects: [lose('fuel', X.boiler_heat.fuel), lose('power', X.boiler_heat.power)] }),
+    ev('boiler_heat', { omen: '보일러실에서 가끔 쇳소리가 난다.',
+      notify: '보일러 압력계 바늘이 빨간 칸을 넘었다 — 밤새 연료를 평소보다 많이 먹었고(이번 공과금이 더 나온다), 배관이 한동안 덜 따뜻했다.',
+      effects: [{ set: 'acc_heat', expr: `acc_heat + ${X.boiler_heat.cost}` }, lose('power', X.boiler_heat.power)] }),
     ev('blackout', { omen: '형광등이 평소보다 자주 깜빡인다.',
       notify: '배전반 차단기가 내려가 있었다 — 탱크 순환 펌프가 한동안 멈춰 있었다.',
       effects: [lose('power', X.blackout.power)] }),
@@ -55,10 +56,10 @@ function buildEvents({ people, lead, iga, openAt }) {
     // ── 마을 ── 그 장소가 열린 뒤에만
     ev('merchant', { when: `liquor >= 2 and ${idle('술')}`,
       notify: '밀브룩 잡화점의 브램 머서가 들러, 술을 웃돈을 얹어 전부 사 갔다.',
-      effects: [{ set: 'credits', expr: `credits + liquor_worth + liquor * ${X.merchant.over}` }, { set: 'liquor', expr: '0' }, { set: 'liquor_val', expr: '0' }] }),
+      effects: [{ set: 'wk_sell', expr: `wk_sell + liquor_worth + liquor * ${X.merchant.over}` }, { set: 'credits', expr: `credits + liquor_worth + liquor * ${X.merchant.over}` }, { set: 'liquor', expr: '0' }, { set: 'liquor_val', expr: '0' }] }),
     ev('market_day', { when: `(${openAt('농산물 시장')}) and honey >= ${X.market_day.from} and ${idle('꿀')}`,
       notify: '농산물 시장에 큰 장이 섰다 — 정제소 꿀이 좌판에 오르자마자 웃돈까지 붙어 전부 팔렸다.',
-      effects: [{ set: 'credits', expr: `credits + honey_worth + honey * ${X.market_day.over}` }, { set: 'honey', expr: '0' }, { set: 'honey_val', expr: '0' }] }),
+      effects: [{ set: 'wk_sell', expr: `wk_sell + honey_worth + honey * ${X.market_day.over}` }, { set: 'credits', expr: `credits + honey_worth + honey * ${X.market_day.over}` }, { set: 'honey', expr: '0' }, { set: 'honey_val', expr: '0' }] }),
     ev('coop_news', { notify: '섹터 7 협동조합 소식지가 우편함에 꽂혀 있었다 — 밀브룩과 이웃 농가의 소식이 실렸다.', effects: [] }),
     ev('festival', { when: `(${openAt('광장')}) and weekday != "일" and weather != "비" and (${working})`,
       notify: '밀브룩 광장에 천막과 등불이 걸렸다 — 오늘 하루 마을 축제가 열린다며 정제소 식구들도 놀러 오라는 전갈이 왔다.',
@@ -71,7 +72,7 @@ function buildEvents({ people, lead, iga, openAt }) {
     ev('train_guest', { when: `(${openAt('철도역')}) and feed >= heads + 1`,
       notify: '막차를 놓친 여행객이 정제소 문을 두드렸다 — 하룻밤 재워 주면 숙박비를 치르겠다고 한다.',
       effects: [TODAY], timeout: TIMEOUT, choices: [
-        { label: `🛏️ 재워 준다 (숙박비 ${X.train_guest.pay}cr · 모두 컨디션 −${X.train_guest.cond})`, when: sameDay, effects: [cash(X.train_guest.pay), lose('feed', 1), ...all('cond', -X.train_guest.cond)],
+        { label: `🛏️ 재워 준다 (숙박비 ${X.train_guest.pay}cr · 모두 컨디션 −${X.train_guest.cond})`, when: sameDay, effects: [...cash(X.train_guest.pay), lose('feed', 1), ...all('cond', -X.train_guest.cond)],
           inject: '[손님] 여행객을 하룻밤 재워 주기로 했다 — 방을 내주고 밥상을 하나 더 차린다.' },
         { label: `🚪 마을 여관을 알려 준다 (모두 푹 쉬어 컨디션 +${X.train_guest.calm})`, effects: all('cond', X.train_guest.calm),
           inject: '[손님] 여행객에게 마을 여관 가는 길을 알려 주고 보냈다 — 정제소는 조용한 밤을 보낸다.' },
@@ -79,7 +80,7 @@ function buildEvents({ people, lead, iga, openAt }) {
     ev('researcher', { when: `(${openAt('연구센터')}) and weekday != "일"`,
       notify: '연구센터에서 연구원이 찾아왔다 — 체내 생산 설비를 하루 동안 재고 기록하게 해 주면 사례금을 내겠다고 한다.',
       effects: [TODAY], timeout: TIMEOUT, choices: [
-        { label: `🔬 협조한다 (사례금 ${X.researcher.pay}cr · 모두 컨디션 −${X.researcher.cond} · 기분 −${X.researcher.mood})`, when: sameDay, effects: [cash(X.researcher.pay), ...all('cond', -X.researcher.cond), ...all('mood', -X.researcher.mood)],
+        { label: `🔬 협조한다 (사례금 ${X.researcher.pay}cr · 모두 컨디션 −${X.researcher.cond} · 기분 −${X.researcher.mood})`, when: sameDay, effects: [...cash(X.researcher.pay), ...all('cond', -X.researcher.cond), ...all('mood', -X.researcher.mood)],
           inject: '[연구원] 하루 동안의 측정에 협조하기로 했다 — 온종일 기계를 달고 지낸다.' },
         { label: `✋ 정중히 거절한다 (모두 기분 +${X.researcher.trust})`, effects: all('mood', X.researcher.trust),
           inject: '[연구원] 측정 제안을 거절했다 — 연구원은 명함만 남기고 돌아갔다. 식구들은 내심 마음을 놓은 눈치다.' },
@@ -95,7 +96,7 @@ function buildEvents({ people, lead, iga, openAt }) {
       { ...ev('catalog', { when: `${p.id}_in and ${p.id}_int >= ${X.catalog.from} and credits >= ${X.catalog.cost}`,
         notify: `${iga(p.name)} 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.`,
         effects: [], timeout: TIMEOUT, choices: [
-          { label: `🎁 사 준다 (${X.catalog.cost}cr · ${p.name} 기분 +${X.catalog.mood})`, when: `credits >= ${X.catalog.cost}`, effects: [cash(-X.catalog.cost), one(p, 'mood', X.catalog.mood)],
+          { label: `🎁 사 준다 (${X.catalog.cost}cr · ${p.name} 기분 +${X.catalog.mood})`, when: `credits >= ${X.catalog.cost}`, effects: [...cash(-X.catalog.cost, 'gift'), one(p, 'mood', X.catalog.mood)],
             inject: `[카탈로그] ${iga(p.name)} 접어 둔 물건을 주문해 선물했다. 무엇인지는 ${p.name}에게 어울리는 소박한 것으로 정한다.` },
           { label: '📖 모른 척 다음으로 미룬다', effects: [],
             inject: `[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — ${p.name}에게 따로 말하지는 않았다.` },

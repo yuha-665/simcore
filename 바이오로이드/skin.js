@@ -22,6 +22,8 @@ const TABLET = [
   // 판 · 표 · 눈금은 엔진의 전광판 조각(core/tablet.js sct-bd …)을 쓴다. 여기는 이 봇만의 것
   '@media (max-width:640px){.sct .bt-price{--c:minmax(0,1.5fr) repeat(4,minmax(0,1fr))!important}}',
   // 🧬 배양조 — 점 하나가 하룻밤, 넘치는 점은 숨긴다
+  '.sct .sct-view[data-sct-view="mail"] .sct-grid{grid-template-columns:repeat(4,minmax(0,1fr))}', '@media (max-width:900px){.sct .sct-view[data-sct-view="mail"] .sct-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}',   // 상점 — 일곱 가지가 네 칸 · 세 칸으로
+  '.sct .sk-off{display:none}',   // 숙련도 앱 — 아직 없는 식구의 판
   '.sct .bt-dots{flex-wrap:wrap;margin:12px 0 4px}', '.sct .bt-dots i.bt-none{display:none}', '.sct .bt-dots:not(:has(i:not(.bt-none))){display:none}', '.sct-bd .sct-dots~.sct-stats{margin-top:12px}', '.sct .sct-stat:has(small:empty){display:none}',
   // 🌤️ 일기예보 — 이레를 한 줄에, 더운 날은 붉게 추운 날은 푸르게
   '.sct .wx-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}',

@@ -2007,6 +2007,111 @@
             "fallback": "default"
           }
         ]
+      },
+      {
+        "id": "aqua_scene",
+        "source": "churnpark 아쿠아_main_images_1798031443345 — 바이오로이드/에셋-이름.json",
+        "sep": ".",
+        "format": "<img=\"{name}\">",
+        "when": "c_in",
+        "usage": "생산·관계 장면이면 표정 대신 그 행위 1장, 이름은 목록 그대로. 우유 hand_milking·nipples_tweaked.normal, 꿀 female_ejaculation·masturbation.cum, 식수 pee, 연료 bowel_movements, 술 alcohol. 끝말 normal·hard·cum은 강도.",
+        "slots": [
+          {
+            "id": "who",
+            "label": "인물",
+            "values": [
+              "aqua"
+            ]
+          },
+          {
+            "id": "outfit",
+            "label": "의상",
+            "values": [
+              "nude"
+            ],
+            "fallback": "nude"
+          },
+          {
+            "id": "act",
+            "label": "행위",
+            "values": [
+              "alcohol",
+              "amazon_position.cum",
+              "amazon_position.hard",
+              "amazon_position.normal",
+              "anal_beads",
+              "anilingus.cum",
+              "anilingus.hard",
+              "anilingus.normal",
+              "blowjob.cum",
+              "blowjob.hard",
+              "blowjob.normal",
+              "bowel_movements",
+              "bukkake",
+              "cowgirl.cum",
+              "cowgirl.hard",
+              "cowgirl.normal",
+              "deep_kiss.hard",
+              "deep_kiss.normal",
+              "dogeza.cum",
+              "dogeza.hard",
+              "dogeza.normal",
+              "doggystyle.cum",
+              "doggystyle.hard",
+              "doggystyle.normal",
+              "female_ejaculation",
+              "footjob.cum",
+              "footjob.hard",
+              "footjob.normal",
+              "hand_milking",
+              "handjob.cum",
+              "handjob.hard",
+              "handjob.normal",
+              "lonely_masturbation",
+              "masturbation.cum",
+              "missionary.cum",
+              "missionary.hard",
+              "missionary.normal",
+              "nipples_sucked.hard",
+              "nipples_sucked.normal",
+              "nipples_tweaked.hard",
+              "nipples_tweaked.normal",
+              "paizuri.cum",
+              "paizuri.hard",
+              "paizuri.normal",
+              "pee",
+              "penis_awe",
+              "pillow_talking",
+              "seduction.cum",
+              "seduction.hard",
+              "seduction.normal",
+              "showing_anus",
+              "showing_armpit",
+              "showing_cum_in_mouth",
+              "showing_pussy",
+              "smelling_penis",
+              "smelling_penis_masturbation",
+              "smelling_underwear_masturbation",
+              "spanking.cum",
+              "spanking.hard",
+              "spanking.normal",
+              "standing_sex.cum",
+              "standing_sex.hard",
+              "standing_sex.normal",
+              "standing_split.cum",
+              "standing_split.hard",
+              "standing_split.normal",
+              "sucking_nipples.hard",
+              "sucking_nipples.normal",
+              "teabagging.cum",
+              "teabagging.hard",
+              "teabagging.normal",
+              "tweaking_nipples.hard",
+              "tweaking_nipples.normal"
+            ],
+            "fallback": "pillow_talking"
+          }
+        ]
       }
     ]
   },

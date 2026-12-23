@@ -21,9 +21,9 @@ module.exports = [
     good: '꿀', likes: '사탕무 조림', weak: '연료',
   },
   {
-    // 특기 · 요리 · 약점은 임시. 표정 102장(2026-12-23), 장면 그림은 아직 없다 — 오면 scene에 폴더를 적는다
+    // 특기 · 요리 · 약점은 임시. 표정 102 · 장면 187 (2026-12-23, 유저가 검수. 이름 바꾼 기록은 폴더의 이름정리-대응표.tsv)
     id: 'c', name: '아쿠아', key: 'aqua', outfit: 'nude', start: false, job: '식수', rest: '2일',
-    dir: 'E:/0.Risu/nai', face: '축약 감정 프리셋 아쿠아_main_images_1798024996968',
+    dir: 'E:/0.Risu/nai/아쿠아', face: '축약 감정 프리셋 아쿠아_main_images_1798024996968', scene: 'churnpark 아쿠아_main_images_1798031443345',
     good: '식수', likes: '채소 수프', weak: '연료',
   },
 ];

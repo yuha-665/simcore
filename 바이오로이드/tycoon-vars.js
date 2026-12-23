@@ -46,8 +46,8 @@ const TWO = buildSchema(DUO, Object.fromEntries(DUO.map((p) => [p.key, PICS[p.ke
 
 // ── VN 배경 그림 이름 — 그림 폴더가 없는 PC에서도 시험하게 표로 짓는다(VN무대시험/README.md "배경 그림 넣기"의 표) ──
 const BG_FULL = ['dock', 'farm', 'millbrook', 'office', 'quarters', 'refinery', 'road', 'tanks'];   // 시간 셋 × 날씨 넷
-const BG_ONE = ['boiler', 'coop', 'garage', 'kitchen', 'production', 'warehouse'];                    // 실내 한 장짜리
-const BG_WAIT = { 욕실: 'bath', 휴게실: 'lounge' };   // 그림을 기다리는 실내 — 오면 BG_ONE으로 옮긴다. 그때까지 무늬 바탕이 맞다
+const BG_ONE = ['bath', 'boiler', 'coop', 'garage', 'kitchen', 'lounge', 'production', 'warehouse'];   // 실내 한 장짜리
+const BG_WAIT = {};   // 그림을 기다리는 실내 { 장소: 낱말 } — 오면 BG_ONE으로 옮긴다. 그때까지 무늬 바탕이 맞다
 const BG_NAMES = [
   ...BG_FULL.flatMap((p) => ['day', 'evening', 'night'].flatMap((t) => Object.values(WEATHER_BG).map((w) => `bg.${p}.${t}.${w}`))),
   'bg.quarters.dawn',
@@ -1111,12 +1111,12 @@ console.log('━━ 🎬 VN 무대 ━━');
     if (look(S, st, 'clock') !== clock) throw new Error(`시각 ${look(S, st, 'clock')} ≠ ${clock}`);
     return bgOf(st);
   };
-  check('배경 이름 103개 — 폴더에서 뽑은 목록이 있으면 그것과 같다', () => {
+  check('배경 이름 105개 — 폴더에서 뽑은 목록이 있으면 그것과 같다', () => {
     const real = NAMES.bg ? [...NAMES.bg].sort() : null;
     const bases = real && [...new Set(real.map(baseOf))].sort();
     const diff = real ? [...BG_NAMES.filter((n) => !bases.includes(n)).map((n) => '폴더에 없음 ' + n), ...bases.filter((n) => !BG_NAMES.includes(n) && !TOWN_BG.includes(n) && !Object.values(BG_WAIT).includes(n.slice(3))).map((n) => '표에 없음 ' + n)] : [];
     const town = bases ? TOWN_WORDS.filter((w) => bases.some((n) => n === `bg.${w}` || n.startsWith(`bg.${w}.`))).length : 0;
-    return [BG_NAMES.length === 103 && diff.length === 0, diff.slice(0, 5).join(', ') || (real ? `폴더 ${real.length}장 · 마을 풍경 ${town}/${TOWN_WORDS.length}가지` : '표만 봄 — 폴더 목록은 집 PC에서 list-assets.js')];
+    return [BG_NAMES.length === 105 && diff.length === 0, diff.slice(0, 5).join(', ') || (real ? `폴더 ${real.length}장 · 마을 풍경 ${town}/${TOWN_WORDS.length}가지` : '표만 봄 — 폴더 목록은 집 PC에서 list-assets.js')];
   });
   check('VN 켜짐 · 정제소 장소 16곳과 날씨 넷의 낱말이 다 있다', () => {
     const c = vn.vnConfig(S);
@@ -1124,7 +1124,7 @@ console.log('━━ 🎬 VN 무대 ━━');
     const miss = [...enumOf('location').filter((x) => !c?.bg.places[x]), ...enumOf('weather').filter((x) => !c?.bg.weather?.[x])];
     return [!!c && miss.length === 0, miss.join(', ') || '다 있음'];
   });
-  check('정제소 장소 × 24시간 × 날씨 넷 — 배경이 늘 있고, 103장이 다 한 번은 쓰인다 (욕실 · 휴게실은 그림을 기다린다)', () => {
+  check('정제소 장소 × 24시간 × 날씨 넷 — 배경이 늘 있고, 105장이 다 한 번은 쓰인다', () => {
     const used = new Set(), none = [];
     for (const location of Object.keys(LOCATION_BG)) for (let h = 0; h < 24; h++) for (const weather of Object.keys(WEATHER_BG)) {
       const n = at(location, `${String(h).padStart(2, '0')}:00`, weather);
@@ -1137,7 +1137,7 @@ console.log('━━ 🎬 VN 무대 ━━');
     const want = [
       ['숙소', '07:00', '맑음', 'bg.quarters.dawn'], ['숙소', '07:00', '비', 'bg.quarters.day.rain'], ['숙소', '08:00', '맑음', 'bg.quarters.day.clear'],
       ['하역장', '07:00', '맑음', 'bg.dock.day.clear'], ['하역장', '05:00', '눈', 'bg.dock.night.snow'], ['배양조 구역', '16:59', '흐림', 'bg.tanks.day.cloudy'],
-      ['밭', '17:00', '맑음', 'bg.farm.evening.clear'], ['밀브룩', '20:00', '비', 'bg.millbrook.night.rain'], ['보일러실', '23:00', '눈', 'bg.boiler'],
+      ['밭', '17:00', '맑음', 'bg.farm.evening.clear'], ['밀브룩', '20:00', '비', 'bg.millbrook.night.rain'], ['보일러실', '23:00', '눈', 'bg.boiler'], ['욕실', '21:00', '비', 'bg.bath'], ['휴게실', '19:00', '맑음', 'bg.lounge'],
     ];
     const wrong = want.map(([p, c, w, n]) => [p, c, w, n, at(p, c, w)]).filter((r) => r[3] !== r[4]);
     return [bgOf(fresh(S)) === 'bg.quarters.dawn' && wrong.length === 0, wrong.map((r) => r.join(' ')).join(' / ') || `${want.length + 1}가지`];

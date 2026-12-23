@@ -2,12 +2,12 @@
 // 생성기(tycoon-vars.js)는 이 파일만 읽는다 — 그림 폴더가 없는 PC에서도 생성기가 돈다.
 // 읽을 폴더는 인물표(people.js)의 dir · face · scene. 폴더가 없는 인물은 건너뛴다 — 그 사람은 봇에 안 들어간다.
 //
-//   node 바이오로이드/list-assets.js [배경 폴더 …]   (안 적으면 정제소 · 밀브룩 두 폴더)
+//   node 바이오로이드/list-assets.js [배경 폴더 …]   (안 적으면 정제소 · 밀브룩 · 추가 세 폴더)
 const fs = require('fs');
 const path = require('path');
 const PEOPLE = require('./people');
 
-const BG = process.argv.length > 2 ? process.argv.slice(2) : ['E:/0.Risu/nai/배경 webp (심코어)', 'E:/0.Risu/nai/밀브룩 배경 webp (심코어)'];
+const BG = process.argv.length > 2 ? process.argv.slice(2) : ['E:/0.Risu/nai/배경 webp (심코어)', 'E:/0.Risu/nai/밀브룩 배경 webp (심코어)', 'E:/0.Risu/nai/추가 배경 webp (심코어)'];
 const OUT = path.join(__dirname, '에셋-이름.json');
 // 확장자는 알려진 그림 확장자만 뗀다 — 범용 `\.[a-z0-9]+$`는 끝 번호(.3)까지 먹는다 (금지 #11)
 const IMG = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
@@ -28,7 +28,7 @@ if (lost.length) { console.log(`❗ ${lost.map((p) => p.name).join(', ')}의 그
 const found = BG.map((d) => [d, names(d)]);
 for (const [d, n] of found) console.log(n ? `배경 ${n.length}장 (${d})` : `⚠ 배경 폴더가 없다 (${d})`);
 const bg = found.some(([, n]) => n) ? found.flatMap(([, n]) => n || []).sort() : null, twice = bg ? bg.filter((n, i) => n === bg[i - 1]) : [];
-if (twice.length) console.log(`⚠ 두 폴더에 같은 이름 ${twice.length}장 — ${twice.slice(0, 3).join(', ')}`);
-if (bg) out.bg = bg; else console.log('배경 폴더가 없어 배경 목록은 뺀다');
+if (twice.length) console.log(`⚠ 폴더끼리 같은 이름 ${twice.length}장 — ${twice.slice(0, 3).join(', ')}`);
+if (bg) out.bg = [...new Set(bg)]; else console.log('배경 폴더가 없어 배경 목록은 뺀다');
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
-console.log(`배경 ${bg ? bg.length : 0}장 → 에셋-이름.json`);
+console.log(`배경 ${bg ? out.bg.length : 0}장 → 에셋-이름.json`);

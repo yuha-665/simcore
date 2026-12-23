@@ -36,7 +36,7 @@ const LOCATION_BG = {
   '배양조 구역': 'tanks', '정제 설비': 'refinery', '생산실': 'production', '보일러실': 'boiler', '창고': 'warehouse',
   '관리 사무실': 'office', '숙소': 'quarters', '부엌': 'kitchen', '밭': 'farm', '닭장': 'coop', '차고': 'garage',
   '하역장': 'dock', '진입로': 'road', '밀브룩': 'millbrook',
-  '욕실': 'bath', '휴게실': 'lounge',   // 그림을 기다리는 곳 — 오기 전엔 무늬 바탕
+  '욕실': 'bath', '휴게실': 'lounge',
 };
 const WEATHER_BG = { 맑음: 'clear', 흐림: 'cloudy', 비: 'rain', 눈: 'snow' };
 // 그림이 실내인 곳 — 무대에 비와 눈이 안 내린다. 이름이 아니라 그림을 보고 정했다(닭장 · 차고는 실내, 정제 설비는 건물 밖). 밀브룩 쪽은 village.js의 in

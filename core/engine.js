@@ -143,7 +143,7 @@ function initState(schema, opts = {}) {
   if (boardMod.boardConfig(schema)) st.board = boardMod.initBoard();
   shopMod.ensureShops(schema, st); // 상점 (v0.96, v1.4.0 다중 — 단수 state.shop / 배열 state.shops[id])
   questMod.ensureQuestBoard(schema, st); // 의뢰판 (v1.7.9)
-  if (msgrMod.msgrConfig(schema)) st.msgr = msgrMod.initMsgr(); // 메신저 (v1.2.0)
+  if (msgrMod.msgrConfig(schema)) { st.msgr = msgrMod.initMsgr(); msgrMod.syncRooms(schema, st); } // 메신저 (v1.2.0) · 정해 둔 방 (v1.41.0)
   sheetMod.ensureSheets(schema, st); // 동적 시트 (v1.27.0) — 첫 상태부터 빈 칸
   return st;
 }
@@ -239,7 +239,7 @@ function reconcileState(schema, state) {
   if (boardMod.boardConfig(schema)) boardMod.ensureBoard(state);
   shopMod.ensureShops(schema, state); // 상점 (v0.96) — 같은 규약. v1.4.0: 단수→배열 전환 이관 포함
   questMod.ensureQuestBoard(schema, state); // 의뢰판 (v1.7.9) — 같은 규약
-  if (msgrMod.msgrConfig(schema)) msgrMod.ensureMsgr(state); // 메신저 (v1.2.0) — 같은 규약
+  if (msgrMod.msgrConfig(schema)) msgrMod.syncRooms(schema, state); // 메신저 (v1.2.0) — 같은 규약. 정해 둔 방은 여기서 표에 맞춘다 (v1.41.0)
   const m = (state.meta = state.meta || {});
   m.turn = m.turn ?? 0;
   m.setupDone = m.setupDone ?? false;
@@ -295,7 +295,7 @@ function changeMemoLines(schema, changeLog, ffDays = null, quiet = new Set()) {
     if (String(c.source || '').startsWith(frontMod.SOURCE_PREFIX)) continue;
     // 시간 우편함(skip_day/skip_min)은 건너뛴다 — 소비 결과가 아래 '시각' 줄이라 두 번 말하게 된다
     if (c.id === SKIP_DAY || c.id === SKIP_MIN) continue;
-    if (quiet.has(c.id)) continue;   // 장부용 변수 (v1.30.0)
+    if (quiet.has(c.id) || String(c.source || '').startsWith('msgr:')) continue;   // 장부용 변수 (v1.30.0) · 톡이 왔다는 표시 (v1.41.0)
     if (c.id === EPOCH_KEY) {
       if (!cfg) continue;
       const stamp = (e) => {
@@ -1921,7 +1921,11 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     if (sr?.rejected?.length) rejected.push({ id: '상점', why: `입고 ${sr.rejected.length}건 거부 — ${[].concat(sr.rejected).slice(0, 2).map(String).join('; ').slice(0, 80)}` });
   }
   // 5.9 메신저 선톡 (v1.2.0) — 선톡이 뜬 턴만 요청했으므로, 온 것만 붙인다
-  if (msgr != null && msgrMod.msgrConfig(schema)) msgrMod.applyDelta(schema, state, msgr);
+  if (msgr != null && msgrMod.msgrConfig(schema)) {
+    const got = msgrMod.applyDelta(schema, state, msgr);
+    changeLog.push(...got.changeLog);
+    noteTalk(schema, changeLog, got.rooms);
+  }
   // 5.95 의뢰판 (v1.7.9) — 게시 마감은 매 턴 시스템이 걷고(시간 소비 뒤라 새 날짜 기준), 온 게시만 얹는다
   if (questMod.questConfig(schema)) {
     const qnow = questMod.nowOf(schema, state, makeLookup);
@@ -2178,6 +2182,9 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   // 8.98 VN 무대 (v1.29.0) — 이번 응답에서 장소가 바뀐 자리. 켠 봇만 자리를 만들고, 매 턴 새로 쓴다(지난 인용이 남지 않게)
   if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, sendState, state, moveAt);
 
+  // 8.99 톡방 알림 (v1.41.0) — 이번 턴이 다 끝난 상태로 조건을 본다. 숫자는 이때 값으로 굳는다
+  if (msgrMod.msgrConfig(schema)) noteTalk(schema, changeLog, msgrMod.runNotices(schema, state));
+
   // 9. 턴 카운터
   state.meta.turn += 1;
 
@@ -2223,7 +2230,16 @@ function runInstant(schema, prevState, actionId) {
   applySets(schema, state, action.effects, null, changeLog, `action:${action.id}`);
   state.meta.actionLastUsed[action.id] = state.meta.turn;
   noteDeed(state, action.inject);
+  if (msgrMod.msgrConfig(schema)) msgrMod.runNotices(schema, state);   // 톡방 알림 (v1.41.0) — 영수증은 그 자리에서
   return { state, done: true, changeLog };
+}
+/** 새 톡이 온 방마다 변화 카드 한 장 (v1.41.0) — 정해 둔 방만. 보조 원장에는 안 싣는다 */
+function noteTalk(schema, changeLog, rooms) {
+  if (!msgrMod.msgrConfig(schema).rooms.length) return;
+  for (const r of rooms) {
+    const at = changeLog.find((c) => c.source === `msgr:${r.key}`);
+    if (at) { at.n += r.n; at.to = `톡 ${at.n}통`; } else changeLog.push({ id: r.name, from: null, to: `톡 ${r.n}통`, n: r.n, source: `msgr:${r.key}` });
+  }
 }
 /** 화면에서 한 일 하나를 다음 전송의 [한 일]에 얹는다 — 즉시 액션과 업그레이드(items[].inject)가 같이 쓴다. 상태를 바로 바꾼다 */
 function noteDeed(state, text) {
@@ -3322,7 +3338,7 @@ function parseAuxResponse(text) {
 }
 
 module.exports = {
-  initState, clone, reconcileState, makeLookup, coerce, applyListOps, applyChangesToState, resolveRelativeExpiry, sanitizeSuggestions, sanitizeConflicts, sanitizeDetected, consumeTimeSkips,
+  initState, clone, reconcileState, makeLookup, applySets, coerce, applyListOps, applyChangesToState, resolveRelativeExpiry, sanitizeSuggestions, sanitizeConflicts, sanitizeDetected, consumeTimeSkips,
   checkpointSlots: cpMod.slotsUsed, // 체크포인트 (v1.11.0) — 편집기 되감기 카드가 쓰는 칸 요약
   gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, // 사건 게이지 (v1.14.0) — 편집기 미리보기
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"

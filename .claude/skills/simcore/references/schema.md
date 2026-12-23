@@ -682,7 +682,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
   - `view: 'board'` — 칸을 격자로 놓고, 누른 칸의 후보를 아래에 카드로. `slots[].say`(칸 아래 한 줄) · `slots[].bad`(식 — 참이면 빨갛게)
   - `choices: { "후보": { note, when, lock } }` — 후보 설명과 잠금. `when`이 거짓이면 화면에서도 `applyPartyPick`에서도 막힌다 (nav와 상관없이 먹는다)
   - `actionInfo: { "액션 id": { title, note, button, showWhen } }` — 단추를 설명 있는 줄로
-  - `panel: 'schedule'` — 📅 주간 일정을 앱으로 넣는다. 따로 있던 📅 단추는 빠진다. **`panel: 'map'`** (v1.32.0) — 🗺️ 지도도 같은 식. `map.css`가 태블릿 안에서도 먹는다
+  - `panel: 'schedule'` — 📅 주간 일정을 앱으로 넣는다. 따로 있던 📅 단추는 빠진다. **`panel: 'map'`** (v1.32.0) — 🗺️ 지도도 같은 식. `map.css`가 태블릿 안에서도 먹는다. **`panel: 'messenger'`** (v1.41.0) — 💬 톡방. `messenger.rooms`가 있어야 하고, `badge` · `sub`를 안 적으면 안 읽은 수 · 마지막 톡
   - `items[].icon` · `items[].note`(v1.32.0부터 자리표시자 — 다음 단계의 값을 지금 값으로 적는다)
   - `items[].inject` (v1.32.0, nav와 상관없음) — 올린 것을 다음 전송의 `[한 일]`로 전하는 글. 자리표시자는 **올린 뒤의 값**
   - `view: 'board'`인데 칸이 하나뿐이면 누르지 않아도 후보가 펴져 있다 (v1.32.0)
@@ -795,6 +795,13 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
   제목 = 이름 → 키워드 칸 = 이름 → 이름의 한 낱말 → 마지막에만 부분 일치. 부분 일치만 보면 "리아나"가 "릴리아나"에 걸린다) + notesVar 델타 +
   최근 서사. 델타 형식: `{"msgr":[{"id":방번호,"msgs":[{"from":"이름","body"}]}]}` — from이
   멤버가 아니면(me 위조 포함) 버린다.
+- **정해 둔 방 (v1.41.0, 태블릿 봇 전용 — `docs/design-바이오로이드-톡방.md`)** — `rooms`를 적으면 유저가 방을 파는 대신 봇이 정한 방이 열린다. `contactsVar`는 필요 없고 `party.tabs`에 `panel: 'messenger'`인 탭이 꼭 있어야 한다(없으면 오류). 본보기 = `바이오로이드/talk.js`
+  - `rooms[] { id, label?, icon?, sub?, members, when?, notice? }` — `members`는 이름 또는 `{ name, when }`. 둘 이상 적으면 단체방이고 지금 있는 사람이 둘부터 열린다. `notice: true`는 알림 전용(글칸 없음). 닫힌 방은 숨되 대화는 남는다(`room.hidden`)
+  - `notices[] { id, room, from?, when, key?, title?, text, go?, quiet? }` — 시스템이 쓰는 톡, AI 호출 없음. `when`이 참이 되거나 참인 채로 `key` 값이 바뀌면 한 통(`state.msgr.seen`). **⏩로 여러 날을 건너뛰면 중간의 거짓을 못 본다 — 주마다 와야 하는 것은 `key: 'week'`.** 응답 단계 끝과 즉시 액션 뒤에 본다. `quiet: true`는 안 읽음과 변화 카드를 안 올린다(내가 누른 일의 영수증)
+  - `people{이름} { voice, now, status, away: { when, say }, onTalk }` — `away`면 AI를 안 부르고 보낸 톡만 남는다. `onTalk`는 내가 오늘 말을 건 방에서 그 사람의 **그날 첫 답장**에 한 번(`state.msgr.talked`)
+  - `context` — 선톡 · 답장 요청에 붙는 지금. `carry: 'day'` — 사람과 나눈 마지막 방 하나의 오늘 말이 본편에(활성 단추 없음). 알림만 온 방은 안 싣는다
+  - 화면 `core/msgrapp.js`(`data-sctk-*`), 끼우기 · 보내기는 어댑터 `talkBody` · `talkSend`. 시험 `테스트/test-talk.js`(규칙) · `test-talk-ui.js`(진짜 크롬)
+- 인물 발췌(`personaText`, v1.41.0) — 700자를 넘는 시트는 앞을 자르되 뒤에 있는 말투 줄(`Speech:` · `말투:`)을 살린다.
 - 편집기 [메신저] 탭 (TAB_SLICES.msgr — messenger 통째 교체).
 
 ## shop — 상점 (v0.96, 옵트인)

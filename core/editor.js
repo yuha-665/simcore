@@ -4389,6 +4389,10 @@ const SCHEMA_MSGR_RULES = [
   '- **활성 방 하나만** 다음 인풋에 대화가 실립니다 — 비활성 방은 순수 패널 전용 (서사가 모름). 토큰 설계의 핵심이니 바꾸지 마세요.',
   '- `notesVar`에 "이름 — 변화" 꼴 list 변수를 연결하면 답장 생성에 인물 최근 변화가 실립니다. 인물 말투·설정은 캐릭터 로어북(이름 키워드 문항)에서 자동 발췌됩니다.',
   '- `guide`에 문자 말투(길이·이모티콘·초성체 등)를 적으세요. `when` 조건이 거짓인 턴엔 선톡·발신이 멈춥니다 (통신 두절) — 열람은 항상 가능합니다.',
+  '- **정해 둔 방 (v1.41.0, 태블릿 봇 전용)** — `rooms`를 적으면 유저가 방을 파는 대신 봇이 정한 방이 조건에 따라 열립니다. `contactsVar`는 필요 없고, `party.tabs`에 `{ "id", "label", "icon", "panel": "messenger" }` 탭이 있어야 합니다. '
+  + '`rooms: [{ "id", "label"?, "icon"?, "sub"?, "members": ["이름" | { "name", "when" }], "when"?, "notice"? }]` — 둘 이상이면 단체방(label 필수), `notice: true`면 시스템 알림만 오는 방(사람 없음, label 필수).',
+  '- `notices: [{ "id", "room", "when", "key"?, "title"?, "text", "go"?, "from"?, "quiet"? }]` — 시스템이 쓰는 알림. `when`이 참이 되는 순간, 또는 참인 채로 `key`(식) 값이 바뀌면 한 통. 날마다·주마다 와야 하면 `key`에 날·주차를 넣으세요. `text`는 자리표시자(그때 값으로 굳음), `go`는 누르면 여는 탭 id, `quiet: true`는 안 읽음 숫자를 안 올립니다.',
+  '- `people: { "이름": { "voice", "now", "status", "away": { "when", "say" }, "onTalk": [{ "set", "expr" }] } }` — 말투 · 답장 요청에 줄 지금 상태 · 방 머리 글 · 답 못 하는 때 · **그날 첫 답장**에 한 번 내는 효과(set만, rand 금지). `context`는 모든 답장 요청에 붙는 지금(날짜·장소). `carry: "day"`면 오늘 나눈 마지막 방 하나가 켜고 끄기 없이 본편에 실립니다.',
 ];
 
 // 상점(shop, v0.96) — 시스템 상점.
@@ -5667,6 +5671,7 @@ function varReferenceIndex(schema) {
   if (schema.messenger) {
     add(schema.messenger.contactsVar, '메신저', '연락처 목록');
     add(schema.messenger.notesVar, '메신저', '인물 변화 목록');
+    msgrRefs(schema.messenger, { ex: (e, what) => ex(e, '메신저', what), tpl: (t, what) => tpl(t, '메신저', what), set: (id, what) => add(id, '메신저', what) });
   }
   if (schema.shop) {
     add(schema.shop.currency, '상점', '지갑'); add(schema.shop.buyTo, '상점', '구매 목록');
@@ -5738,6 +5743,15 @@ function idsUsedElsewhere(schema) {
 // 검증을 통과할 때만 적용한다.
 
 /** 식이 지울 id를 건드리나 (토큰 기반 — 문자열 리터럴 안의 같은 낱말에 안 속는다) */
+/** 정해 둔 방(messenger.rooms · notices · people)이 식 · 글 · 효과로 쓰는 자리를 차례로 부른다 (v1.41.0) */
+function msgrRefs(M, { ex, tpl, set }) {
+  const list = (x) => (Array.isArray(x) ? x : []).filter((o) => o && typeof o === 'object');
+  tpl(M.context, '답장 요청에 붙는 지금');
+  for (const r of list(M.rooms)) { const at = `방 '${r.label || r.id}'`; ex(r.when, at); tpl(r.sub, at); for (const m of list(r.members)) ex(m.when, at); }
+  for (const n of list(M.notices)) { const at = `알림 '${n.id}'`; ex(n.when, at); ex(n.key, at); tpl(n.title, at); tpl(n.text, at); }
+  for (const [name, p] of Object.entries(M.people && typeof M.people === 'object' ? M.people : {})) { const at = `'${name}'의 답장 설정`; tpl(p?.now, at); tpl(p?.status, at); ex(p?.away?.when, at); tpl(p?.away?.say, at); for (const f of list(p?.onTalk)) { set(f.set, at); ex(f.expr, at); } }
+}
+
 function exprHits(expr, doomed) {
   if (typeof expr !== 'string' || !expr.trim()) return false;
   try { return referencedVars(expr).some((id) => doomed.has(id)); } catch { return false; }
@@ -6027,6 +6041,10 @@ function planVarPurge(schema0, rootIds) {
   if (schema.messenger && typeof schema.messenger === 'object') {
     dropWhen(schema.messenger, 'when', '메신저', '여는 조건');
     for (const [k, nm] of [['contactsVar', '연락처 목록'], ['notesVar', '인물 변화 목록']]) if (doomed.has(schema.messenger[k])) block('메신저', `${nm} 변수 '${schema.messenger[k]}'`);
+    // 정해 둔 방 (v1.41.0) — 방 · 알림 · 사람이 쓰는 변수는 빼낼 자리가 없다. 먼저 고치게 막는다
+    const used = new Set();
+    msgrRefs(schema.messenger, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
+    for (const what of used) block('메신저', what);
   }
   if (schema.questBoard && typeof schema.questBoard === 'object') {
     const Q = schema.questBoard;
@@ -12831,13 +12849,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       wrap.appendChild(aiTools());
       return wrap;
     }
-    const M = schema.messenger;
+    const M = schema.messenger, fixed = Array.isArray(M.rooms) ? M.rooms.length : 0;   // 정해 둔 방 (v1.41.0) — 방과 알림은 🧾 JSON이나 AI로 고친다
     wrap.appendChild(h('header', { class: 'sce-board-head' },
       h('div', {}, h('h3', {}, '메신저'),
         h('p', {}, '연락처, 선톡 규칙, 문자 말투를 순서대로 설정해요. 방과 대화 기록은 현재 세이브에 보관됩니다.')),
       h('div', { class: 'sce-board-summary' },
         h('span', {}, `${M.icon || '📱'} ${M.label || '메신저'}`),
-        h('span', {}, `연락처 ${M.contactsVar || '미연결'}`),
+        h('span', {}, fixed ? `정해 둔 방 ${fixed}개 · 알림 ${(M.notices || []).length}개` : `연락처 ${M.contactsVar || '미연결'}`),
         h('span', {}, `선톡 ${M.firstChance ?? 0.25}`),
         h('span', {}, `쿨 ${M.cooldown ?? 3}턴`),
         M.medium === 'letter' ? h('span', {}, '✉ 편지') : null)));
@@ -12848,7 +12866,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           { cls: 'sce-w-m', ph: '메신저' }), '채팅 상단 버튼과 패널 제목에 보여요.'),
         field('아이콘', bindInput(M.icon, (x) => { M.icon = x || undefined; rerender(); },
           { cls: 'sce-w-s', ph: '📱' }), '메신저 버튼 앞에 표시할 아이콘이에요.'),
-        field('연락처 목록', bindSelect(M.contactsVar ?? '', lists.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
+        fixed ? field('대화 상대', h('span', {}, M.rooms.map((r) => r?.label || (r?.members || []).map((m) => m?.name ?? m).join('·')).join(' · ')), '방이 정해져 있는 톡방이에요. 방 · 알림 · 사람은 아래 AI 도구나 JSON 관리자에서 고쳐요.')
+          : field('연락처 목록', bindSelect(M.contactsVar ?? '', lists.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
           (x) => { M.contactsVar = x; rerender(); }), '이 목록에 있는 이름으로만 새 대화방을 만들 수 있어요.'),
         field('인물 변화 목록', bindSelect(M.notesVar ?? '',
           [['', '(사용 안 함)'], ...lists.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])],

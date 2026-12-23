@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.40.0
-//@display-name SimCore (시뮬 엔진) v1.40.0 🧬 태블릿 손질
+//@version 1.41.0
+//@display-name SimCore (시뮬 엔진) v1.41.0 💬 톡방
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,15 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.41.0 ───────────────────────────────────────────────
+// 💬 톡방 (2026-12-23, 바이오로이드 타이쿤 — 설계 docs/design-바이오로이드-톡방.md). 새 칸을 안 적은 메신저는 그대로다.
+// - party.tabs[].panel: 'messenger' — 메신저가 태블릿 앱으로 들어오고 따로 있던 단추는 빠진다. 안 읽은 수가 앱과 📟 단추에 뜬다(VN 전체화면 단추에는 점).
+// - messenger.rooms — 봇이 정해 둔 방(한 사람 · 단체 · 알림 전용). 조건이 되면 열리고 안 되면 숨는다. 이때는 연락처 변수가 필요 없다.
+// - messenger.notices — 시스템이 쓰는 알림. 조건이 참이 되거나 key가 바뀌는 순간 한 통, 숫자는 그때 값으로. 단추로 해당 앱을 연다. AI 호출이 없다.
+// - messenger.people — 말투 · 지금 상태 · 답 못 하는 때 · 그날 첫 답장의 효과(onTalk). messenger.context는 답장 요청에 붙는 지금.
+// - messenger.carry: 'day' — 오늘 나눈 마지막 방 하나가 켜고 끄기 없이 본편에 실린다.
+// - 고침(모든 메신저): 긴 시트에서 말투 줄이 답장 요청에 안 실리던 것 · 한글을 맺는 Enter에 톡이 나가던 것 · 응답을 기다리는 중에 보낸 톡이 사라지던 것 · 다른 방에 있을 때 온 답장이 읽은 것으로 되던 것.
 //
 // ── v1.40.0 ───────────────────────────────────────────────
 // 🧬 태블릿 손질 (2026-12-23, 바이오로이드 타이쿤 배양조 — 설계 docs/design-바이오로이드-배양조.md). 안 적은 봇은 그대로다.
@@ -3774,6 +3783,7 @@
   const boardMod = SimCore.require('board');       // 커뮤니티 보드 (v0.95)
   const shopMod = SimCore.require('shop');         // 상점 (v0.96)
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
+  const talkMod = SimCore.require('msgrapp');      // 💬 톡방 앱 (v1.41.0) — 태블릿 안의 메신저 화면
   const questMod = SimCore.require('quest');       // 의뢰판 (v1.7.9)
   const mapMod = SimCore.require('map');           // 지도 (v1.23.0)
   const vnMod = SimCore.require('vn');             // 🎬 VN 무대 (v1.29.0)
@@ -5321,13 +5331,14 @@
   let shopView = { shopId: null, cat: null, exchQty: '' };  // shopId: 다중 상점 대상(null=단수/첫) · cat: 카테고리 | '__sell' | '__exch'
   let shopBusy = false;
   // 메신저 패널 (v1.2.0) — 방 목록/방 안/방 만들기 3면 상태 머신
-  let msgrView = { mode: 'list', roomId: null, kind: 'dm', picked: [], gname: '' };
+  let msgrView = { mode: 'list', roomId: null, kind: 'dm', picked: [], gname: '', drafts: {} };   // drafts: 방마다 쓰다 만 톡 (v1.41.0 톡방 앱)
   let questView = { tab: 'offers' };                // 의뢰판 (v1.7.9): 'offers' 게시 | 'mine' 수주 중
   let mapBgShown = { sheet: null, url: null, ask: null };   // 지도 뒤에 지금 깔린 장소 배경 (v1.34.0)
   let mapUi = { cat: null, sel: null, sheet: null }; // 지도 (v1.23.0): 분류 거르기 · 고른 장소 열쇠 · 구경 중인 장(v1.26.0, null = 지금 여기를 따라간다)
   let scheduleView = { confirm: false };             // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나
   let questBusy = false;
   let msgrBusy = false;                             // 메신저 전용 보조 호출 진행 중
+  let msgrBusyRoom = null;                          // 그 답장을 기다리는 방 (v1.41.0)
   let startPresetId = null;  // 이 캐릭터에 저장된 새 시작 프리셋 (v0.85.2 — 새 채팅마다 자동 적용)
   let startPresetKey = null; // 그 저장 키 (sim:start-preset:<캐릭터>)
 
@@ -7293,14 +7304,14 @@
         };
         // 걸어 둔 액션의 ✓ — 다른 데(조작줄 · 상태창)서 걸거나 풀어도 따라간다
         const marks = async () => {
-          const on = vnArmed(), sig = on.join();
+          const on = vnArmed(), news = utilButtonSpecs().some((x) => x.news), sig = `${on.join()}${news ? '|새 톡' : ''}`;   // 안 읽은 톡 점도 같이 (v1.41.0)
           if (me.armed === sig || gone()) return;
           me.armed = sig;
           const btns = vnMem().btns.get(me.n) || [];
           for (let k = 0; k < btns.length; k++) {
-            if (btns[k].kind !== 'action') continue;
+            if (btns[k].kind !== 'action' && btns[k].key !== 'party') continue;
             const el = await vnPart(top.el, `sim-hitvn-btn-${k}`, used);
-            if (el) await vnSetClass(el, 'sim-vn-armed', on.includes(btns[k].tab));
+            if (el) await (btns[k].kind === 'action' ? vnSetClass(el, 'sim-vn-armed', on.includes(btns[k].tab)) : vnSetClass(el, 'sim-vn-new', news));
           }
         };
         me.strip = t.strip;
@@ -7636,7 +7647,9 @@
     const specs = [];
     if (session && schema) {
       const p = partyMod.partyButtonSpec(schema);
-      if (p) specs.push({ key: 'party', kind: 'party', tab: null, ...p });
+      const inTablet = (kind) => schema.party?.nav === 'apps' && partyMod.partyTabs(schema).some((t) => t.panel === kind);   // 태블릿 앱으로 들어간 것은 단추를 따로 안 둔다 (v1.31.0 일정 · v1.32.0 지도 · v1.41.0 톡방)
+      const news = inTablet('messenger') ? msgrMod.unread(session.current) : 0;   // 안 읽은 톡 — 우상단 단추는 숫자, VN 단추는 점
+      if (p) specs.push({ key: 'party', kind: 'party', tab: null, ...p, ...(news ? { news } : {}) });
       // 탭별 플로팅 버튼 (v0.89) — fab이 적힌 탭마다 전용 버튼. 누르면 그 탭으로 바로 열린다.
       for (const f of partyMod.partyFabSpecs(schema)) {
         specs.push({ key: `partytab_${f.id}`, kind: 'party', tab: f.id, label: f.label, icon: f.icon });
@@ -7660,13 +7673,12 @@
       }
       // 지도 (v1.23.0) — 게임 패널 7호. 보기 전용이라 게이트가 없다
       const mp = mapMod.mapButtonSpec(schema);
-      const inTablet = (kind) => schema.party?.nav === 'apps' && partyMod.partyTabs(schema).some((t) => t.panel === kind);   // 태블릿 앱으로 들어간 것은 단추를 따로 안 둔다 (v1.31.0 일정 · v1.32.0 지도)
       if (mp && !inTablet('map')) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
       const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0)
       if (sc && !inTablet('schedule')) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
       // 메신저 (v1.2.0) — 게임 패널 5호. 열람은 항상이므로 when이 닫혀도 버튼은 둔다 (보드 규약)
       const mg = msgrMod.msgrConfig(schema);
-      if (mg) specs.push({ key: 'msgr', kind: 'msgr', tab: null, label: mg.label, icon: mg.icon });
+      if (mg && !inTablet('messenger')) specs.push({ key: 'msgr', kind: 'msgr', tab: null, label: mg.label, icon: mg.icon });
     }
     return specs;
   }
@@ -7683,7 +7695,7 @@
     const old = utilBtnIds, wanted = utilBtnIds = new Set(specs.map((sp) => UTIL_BTN_PREFIX + sp.key));
     await Promise.all([
       ...specs.map((sp) => Risuai.registerButton(
-        { name: sp.label, icon: escapeText(sp.icon), iconType: 'html', location: 'action', id: UTIL_BTN_PREFIX + sp.key },
+        { name: sp.news ? `${sp.label} 💬${sp.news}` : sp.label, icon: escapeText(sp.icon), iconType: 'html', location: 'action', id: UTIL_BTN_PREFIX + sp.key },
         // 프로미스를 돌려줘야 클릭 처리가 클릭 단위로 직렬화된다 (v0.42 교훈)
         () => openGamePanel(sp.kind, sp.tab),
       )),
@@ -8001,7 +8013,7 @@
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -8015,7 +8027,7 @@
   function applyGameCss() {
     let el = document.getElementById('sc-game-custom');
     if (!el) { el = document.createElement('style'); el.id = 'sc-game-custom'; document.head.appendChild(el); }
-    const css = gameKind === 'party' ? [schema?.party?.css, schema?.party?.nav === 'apps' && schema.map?.css].filter(Boolean).join('\n')   // 태블릿 안의 지도도 제 모양으로
+    const css = gameKind === 'party' ? [schema?.party?.css, schema?.party?.nav === 'apps' && schema.map?.css, schema?.party?.nav === 'apps' && schema.messenger?.css].filter(Boolean).join('\n')   // 태블릿 안의 지도 · 톡방도 제 모양으로
       : gameKind === 'calendar' ? schema?.calendar?.css
         : gameKind === 'board' ? schema?.board?.css
           : gameKind === 'shop' ? shopMod.shopConfig(schema, shopView?.shopId ?? undefined)?.css
@@ -8044,7 +8056,7 @@
     boardView = { mode: 'list', postId: null, cat: null };  // 보드는 열 때마다 목록·전체 칸부터
     // 상점은 열 때마다 첫 카테고리부터. 다중 상점(v1.4.0)은 버튼이 목적지 상점 id를 tab으로 들고 온다
     shopView = { shopId: kind === 'shop' ? tabId : null, cat: null, exchQty: '' };
-    msgrView = { mode: 'list', roomId: null, kind: 'dm', picked: [], gname: '', draft: '' }; // 메신저는 방 목록부터
+    msgrView = { mode: 'list', roomId: null, kind: 'dm', picked: [], gname: '', draft: '', drafts: {} }; // 메신저는 방 목록부터
     questView = { tab: 'offers' };   // 의뢰판은 열 때마다 게시부터
     mapBgShown = { sheet: null, url: null, ask: null };
     mapUi = { cat: null, sel: null, sheet: null };   // 지도는 열 때마다 전체·고른 것 없이 · 지금 여기의 장부터
@@ -8425,13 +8437,14 @@
     }
     const mapAt = box.querySelector('[data-sct-mount="map"]'), mapNow = mapAt && mapViewNow();
     if (mapNow) mapBody(mapAt, mapNow, { led: view.led });
+    const talkAt = box.querySelector('[data-sct-mount="messenger"]'), settle = talkAt && talkBody(talkAt, root, view);   // 💬 톡방 (v1.41.0)
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
       if (!b) { if (ev.target === root) closeGamePanel(); return; }
       if (b.disabled) return;
       const d = (k) => b.getAttribute(`data-sct-${k}`);
       if (d('close') != null) return closeGamePanel();
-      if (d('go') != null) { gameOpenTab = d('go') === tabletMod.HOME ? null : d('go'); gameOpenSlot = null; gameNotice = null; scheduleView.confirm = false; renderGamePanel(); return; }
+      if (d('go') != null) { gameOpenTab = d('go') === tabletMod.HOME ? null : d('go'); if (!gameOpenTab) msgrView.roomId = null; gameOpenSlot = null; gameNotice = null; scheduleView.confirm = false; renderGamePanel(); return; }
       if (d('slot') != null) { gameOpenSlot = gameOpenSlot === d('slot') ? null : d('slot'); gameNotice = null; renderGamePanel(); return; }
       if (d('pick') != null) { const p = d('pick'), i = p.indexOf('|'), keep = gameOpenSlot; onPartyPick(p.slice(0, i), p.slice(i + 1), keep); return; }
       if (d('buy') != null) { onUpgradeClick(d('buy')); return; }
@@ -8440,7 +8453,59 @@
     root.replaceChildren(box);
     const now = root.querySelector('.sct-view');
     if (at && now && now.getAttribute('data-sct-view') === at.id) now.scrollTop = at.top;
+    if (settle) settle();
     ledMod.lightLeds(box, window).catch((e) => console.log('[simcore] 전광판 글자 실패:', e.message));   // 💡 (v1.34.0)
+  }
+
+  // ── 💬 톡방 앱 (v1.41.0) — 태블릿 안. 그림은 코어(msgrapp.js), 여기는 방 고르기 · 보내기 · 글칸과 스크롤 지키기 ──
+  /** 톡방을 끼우고, 화면에 붙은 뒤 할 일(글칸 · 스크롤 되돌리기)을 돌려준다. old = 다시 그리기 전 화면 */
+  function talkBody(mount, old, view) {
+    const cfg = msgrMod.msgrConfig(schema);
+    if (!cfg) return null;
+    let v = msgrMod.appView(schema, session.current);
+    const id = v.rooms.some((r) => r.id === msgrView.roomId) ? msgrView.roomId : null;
+    msgrView.roomId = id;
+    if (id != null && v.rooms.find((r) => r.id === id).unread) {   // 열면 읽은 것. 턴 중에는 저장하지 않는다 — 직전 스냅샷을 전송 단계 상태로 덮는다
+      msgrMod.markRead(session.current, id);
+      v = msgrMod.appView(schema, session.current);
+      if (!turnBusy) boardSaveNow('톡방 읽음');
+      syncUtilButtons();
+    }
+    const was = old.querySelector('.sctk textarea'), log0 = old.querySelector('.sctk-log'), same = log0 && log0.getAttribute('data-sctk-log') === String(id);
+    const caret = was && same && document.activeElement === was ? [was.selectionStart, was.selectionEnd] : null;
+    const top = same && log0.scrollHeight - log0.scrollTop - log0.clientHeight > 60 ? log0.scrollTop : null;   // 위로 올려 읽던 중이면 그 자리
+    mount.innerHTML = talkMod.renderTalkHtml(v, { room: id, draft: msgrView.drafts[id], busy: msgrBusy ? msgrBusyRoom : null, led: view.led, max: msgrMod.msgLen(cfg), apps: view.tabs });
+    mount.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null, d = (k) => b && b.getAttribute(`data-sctk-${k}`);
+      if (!b || b.disabled) return;
+      if (d('room') != null) { msgrView.roomId = Number(d('room')); gameNotice = null; renderGamePanel(); }
+      else if (d('back') != null) { msgrView.roomId = null; gameNotice = null; renderGamePanel(); }
+      else if (d('send') != null) talkSend(Number(d('send')));
+      else if (d('again') != null) callMsgrAux(Number(d('again')));
+    });
+    const ta = mount.querySelector('textarea');
+    if (ta) {
+      ta.oninput = () => { msgrView.drafts[id] = ta.value; };
+      ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); talkSend(id); } };   // isComposing — 한글을 맺는 Enter에는 안 보낸다
+    }
+    return () => {
+      const log = mount.querySelector('.sctk-log');
+      if (log) log.scrollTop = top != null ? top : log.scrollHeight;
+      if (ta && caret) { ta.focus({ preventScroll: true }); try { ta.setSelectionRange(caret[0], caret[1]); } catch { /* 글이 짧아졌다 */ } }
+    };
+  }
+
+  async function talkSend(roomId) {
+    if (msgrBusy || !session) return;
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }   // 쓰던 글은 그대로 남는다
+    const body = String(msgrView.drafts[roomId] || '').trim(), can = msgrMod.canSend(schema, session.current, roomId);
+    if (!body) return;
+    if (!can.ok) { gameNotice = `🔒 ${can.reason}`; renderGamePanel(); return; }
+    if (!msgrMod.userMsg(schema, session.current, roomId, body)) return;
+    msgrView.drafts[roomId] = '';
+    gameNotice = null;
+    await boardSaveNow('톡 보냄');
+    if (can.wait) renderGamePanel(); else await callMsgrAux(roomId);   // 답할 사람이 없으면 남겨만 둔다
   }
 
   function renderPartyPanel(root) {
@@ -9147,7 +9212,7 @@
       const pool = lore.filter((l) => l && !profileMod.isSchemaLore(l)); // 프로필(⚙simcore:이름)도 빼고 (v1.24.0 — 이름이 인물과 같으면 걸렸다)
       for (const name of members) {
         const hit = msgrMod.personaEntry(pool, name);
-        if (hit) parts.push(`◆ ${name}\n${String(hit.content || '').trim().slice(0, 700)}`);
+        if (hit) parts.push(`◆ ${name}\n${msgrMod.personaText(hit.content, 700)}`);
       }
       return parts.join('\n').slice(0, 2800);
     } catch { return ''; }
@@ -9159,8 +9224,9 @@
     const room = session.current.msgr?.rooms?.find((r) => r.id === roomId);
     if (!room) return;
     const cfg = msgrMod.msgrConfig(schema);
-    msgrBusy = true;
-    gameNotice = cfg?.medium === 'letter' ? '⏳ 답장이 오는 중…' : '⏳ 상대가 입력 중…';
+    const app = cfg.rooms.length > 0;   // 톡방 앱 (v1.41.0) — 기다리는 표시는 대화 안의 램프가 한다
+    msgrBusy = true; msgrBusyRoom = roomId;
+    gameNotice = app ? null : cfg?.medium === 'letter' ? '⏳ 답장이 오는 중…' : '⏳ 상대가 입력 중…';
     renderGamePanel();
     try {
       const prompt = msgrMod.interactionPrompt(schema, session.current, roomId, {
@@ -9177,8 +9243,10 @@
         const delta = msgrMod.parseInteraction(res, engine.extractJsonObject);
         if (delta) {
           const r = msgrMod.applyDelta(schema, session.current, delta);
-          msgrMod.markRead(session.current, roomId);   // 보고 있는 방 — 안읽음 즉시 소거
-          await boardSaveNow('메신저 답장');
+          // 보고 있는 방이면 바로 읽은 것 — 딴 방 · 홈으로 갔거나 닫았으면 안 읽음으로 남긴다 (v1.41.0)
+          const seen = gameVisible && msgrView.roomId === roomId && (gameKind === 'msgr' || (gameKind === 'party' && partyMod.partyTabs(schema).find((t) => t.id === gameOpenTab)?.panel === 'messenger'));
+          if (seen) msgrMod.markRead(session.current, roomId);
+          if (r.changeLog.length) await commitPanelChanges({}, '톡방 답장'); else await boardSaveNow('메신저 답장');   // 그날 대화 효과가 났으면 상태창까지
           gameNotice = r.received ? null : (cfg?.medium === 'letter' ? '답장이 오지 않았어요' : '읽씹이네요 — 답이 없어요');
         } else {
           gameNotice = '⚠ 응답을 알아듣지 못했어요 — 다시 시도해 보세요';
@@ -9190,8 +9258,9 @@
     } catch (e) {
       gameNotice = `⚠ 메신저 호출 실패: ${e.message}`;
     } finally {
-      msgrBusy = false;
+      msgrBusy = false; msgrBusyRoom = null;
       renderGamePanel();
+      syncUtilButtons();
     }
   }
 
@@ -9276,7 +9345,7 @@
       card.appendChild(bar);
     } else if (msgrView.mode === 'room' && room) {
       // ── 방 안 — 말풍선 + 입력. 열람 즉시 안읽음 소거 ──
-      if (room.unread) { msgrMod.markRead(session.current, room.id); boardSaveNow('메신저 읽음'); }
+      if (room.unread) { msgrMod.markRead(session.current, room.id); if (!turnBusy) boardSaveNow('메신저 읽음'); }
       const isActive = msgr.active === room.id;
       const head = el('div', 'scm-head',
         `${room.kind === 'group' ? '👥' : '💬'} ${room.name}${room.kind === 'group' ? ` (${room.members.join(', ')})` : ''}`);
@@ -9327,12 +9396,13 @@
       const doSend = async () => {
         const body = ta.value.trim();
         if (!body || msgrBusy) return;
+        if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }   // 턴 중에 적으면 응답이 덮어 사라진다 (v1.41.0)
         msgrMod.userMsg(schema, session.current, room.id, body);
         msgrView.draft = '';
         await boardSaveNow('메신저 발신');
         callMsgrAux(room.id);   // 렌더는 callMsgrAux가 한다 (⏳ → 답장)
       };
-      ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } };
+      ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doSend(); } };   // 한글을 맺는 Enter에는 안 보낸다 (v1.41.0)
       card.appendChild(ta);
       const sendBar = el('div', 'scb-toolbar');
       sendBar.appendChild(btn(letter ? '보내기' : '전송', doSend));

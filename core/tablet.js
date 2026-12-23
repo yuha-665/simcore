@@ -139,7 +139,7 @@ function renderTabletHtml(view, ui = {}) {
   const bar = `<div class="sct-bar">${home.bar.filter(Boolean).map((x, i) => (i ? `<span${i > 1 ? ' class="sct-min"' : ''}>${esc(x)}</span>` : `<b>${esc(x)}</b>`)).join('')}${home.right ? `<span class="sct-right${led}">${esc(home.right)}</span>` : ''}</div>`;
   let body;
   if (tab) {
-    body = `<div class="sct-hd"><button type="button" class="sct-back" data-sct-go="${HOME}">‹ 홈</button><h2${led ? ` class="${led.trim()}"` : ''}>${esc(tab.name)}</h2>${tab.sub ? `<span>${esc(tab.sub)}</span>` : ''}</div>`
+    body = `<div class="sct-hd"><button type="button" class="sct-back" data-sct-go="${HOME}">‹ 홈</button><h2${led ? ` class="${led.trim()}"` : ''}>${esc(tab.name)}</h2>${tab.sub && tab.panel !== 'messenger' ? `<span>${esc(tab.sub)}</span>` : ''}</div>`
       + (tab.note ? `<p class="sct-note">${esc(tab.note)}</p>` : '')
       + appBody(tab, { slot: ui.slot, empty: view.empty, led: !!led }, tab.template && ui.tpl ? ui.tpl(tab) : '');
   } else {
@@ -175,7 +175,8 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   if (t.top != null && typeof t.top !== 'boolean') err(`${p}.top`, 'top은 true/false — 판(template)을 칸 · 단추보다 위에');
   if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
   if (t.panel != null) {
-    if (t.panel !== 'schedule' && t.panel !== 'map') err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도)");
+    if (!['schedule', 'map', 'messenger'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방)");
+    else if (t.panel === 'messenger') { if (!Array.isArray(schema.messenger?.rooms) || !schema.messenger.rooms.length) err(`${p}.panel`, '톡방 앱에는 정해 둔 방(messenger.rooms)이 필요합니다'); }
     else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
     if (P.nav !== 'apps') warn(`${p}.panel`, "panel은 nav: 'apps'에서만 보입니다");
   }

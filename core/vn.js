@@ -690,6 +690,7 @@ function fullRules(cfg) {
     `${F} .sim-vn-btns{position:absolute;z-index:1;bottom:0;right:0;left:auto;width:${W}%;height:var(--simvn-bot);display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(34px,1fr);gap:8px;overflow-y:auto;box-sizing:border-box;margin:0;padding:10px 14px;border:${LINE};${GLASS};${MOVE}}`,
     `${F}.sim-vn-nobt .sim-vn-btns{display:none}`,
     '.sim-vn-pb.sim-vn-armed::before{content:"✓";margin-right:5px}',
+    '.sim-vn-pb.sim-vn-new::after{content:"";flex:none;width:9px;height:9px;margin-left:7px;border-radius:50%;background:#ff9aa8}',   // 안 읽은 톡 (v1.41.0)
     '.sim-vn-pb{display:flex;align-items:center;justify-content:center;min-width:0;text-align:center;overflow-wrap:anywhere;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e8e8f0;font-size:13px;line-height:1.25;cursor:pointer;user-select:none}',
     `${C} .sim-status,${C} .sim-vn-stage::after{top:${TAB_H}px;right:auto;left:${side}%}`,
     `${C} .sim-vn-box{top:calc(${TAB_H}px + var(--simvn-fit,var(--simvn-top)));right:auto;left:${side}%;border-right:${LINE}}`,
@@ -920,7 +921,7 @@ function renderVnMessage(content, ctx) {
     pageHtml,
     '</div></div>',
     ctx.statusHtml,
-    `<div class="sim-vn-btns">${buttons.map((b, k) => `<span class="sim-vn-pb${b.armed ? ' sim-vn-armed' : ''} sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
+    `<div class="sim-vn-btns">${buttons.map((b, k) => `<span class="sim-vn-pb${b.armed ? ' sim-vn-armed' : ''}${b.news ? ' sim-vn-new' : ''} sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
   ].filter(Boolean).join('\n\n');
   return { html, pages, lastChars: layers[layers.length - 1].chars.map((c) => c.name) };
 }

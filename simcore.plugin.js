@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.40.0
-//@display-name SimCore (시뮬 엔진) v1.40.0 🧬 태블릿 손질
+//@version 1.41.0
+//@display-name SimCore (시뮬 엔진) v1.41.0 💬 톡방
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,15 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.41.0 ───────────────────────────────────────────────
+// 💬 톡방 (2026-12-23, 바이오로이드 타이쿤 — 설계 docs/design-바이오로이드-톡방.md). 새 칸을 안 적은 메신저는 그대로다.
+// - party.tabs[].panel: 'messenger' — 메신저가 태블릿 앱으로 들어오고 따로 있던 단추는 빠진다. 안 읽은 수가 앱과 📟 단추에 뜬다(VN 전체화면 단추에는 점).
+// - messenger.rooms — 봇이 정해 둔 방(한 사람 · 단체 · 알림 전용). 조건이 되면 열리고 안 되면 숨는다. 이때는 연락처 변수가 필요 없다.
+// - messenger.notices — 시스템이 쓰는 알림. 조건이 참이 되거나 key가 바뀌는 순간 한 통, 숫자는 그때 값으로. 단추로 해당 앱을 연다. AI 호출이 없다.
+// - messenger.people — 말투 · 지금 상태 · 답 못 하는 때 · 그날 첫 답장의 효과(onTalk). messenger.context는 답장 요청에 붙는 지금.
+// - messenger.carry: 'day' — 오늘 나눈 마지막 방 하나가 켜고 끄기 없이 본편에 실린다.
+// - 고침(모든 메신저): 긴 시트에서 말투 줄이 답장 요청에 안 실리던 것 · 한글을 맺는 Enter에 톡이 나가던 것 · 응답을 기다리는 중에 보낸 톡이 사라지던 것 · 다른 방에 있을 때 온 답장이 읽은 것으로 되던 것.
 //
 // ── v1.40.0 ───────────────────────────────────────────────
 // 🧬 태블릿 손질 (2026-12-23, 바이오로이드 타이쿤 배양조 — 설계 docs/design-바이오로이드-배양조.md). 안 적은 봇은 그대로다.
@@ -1825,6 +1834,7 @@ SimCore.define("validate", function (require, module, exports) {
 const { compile, referencedVars, ExprError } = require('./expr');
 const fightMod = require('./fight'); // 전투 안무 (v1.6.0) — checks[].fight 검증·예약 이름
 const tabletMod = require('./tablet');
+const msgrMod = require('./messenger');
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 예약 이름 sec_<id>·종류·단계 검증
 const cpMod = require('./checkpoint'); // 체크포인트 (v1.11.0) — 되감기 효과·칸 짝 검증
 const frontMod = require('./front'); // 무대 뒤 (v1.12.0) — 예약 이름 fr_·frs_·문턱·개입 효과 검증
@@ -3340,8 +3350,10 @@ function validateSchema(schema) {
         if (M[k] != null && typeof M[k] !== 'string') err(`$.messenger.${k}`, `${name}(${k})은 문자열이어야 함`);
       }
       // 연락처 풀 — 방 파기의 유일한 근거 (유저 결정: 파티/동료 축과 같이 움직인다)
+      msgrMod.validateRooms(schema, { allIds, varById: Object.fromEntries((schema.vars || []).map((v) => [v.id, v])), err, warn, checkExpr, checkTemplateRefs });   // 정해 둔 방 (v1.41.0)
       const cv = (schema.vars || []).find((v) => v.id === M.contactsVar);
-      if (!M.contactsVar || typeof M.contactsVar !== 'string') err('$.messenger.contactsVar', '연락처 목록 변수(contactsVar)가 필요합니다 — 방은 이 목록의 인물과만 팔 수 있어요');
+      if (Array.isArray(M.rooms) && M.rooms.length) { /* 방이 정해져 있으면 연락처가 필요 없다 */ }
+      else if (!M.contactsVar || typeof M.contactsVar !== 'string') err('$.messenger.contactsVar', '연락처 목록 변수(contactsVar)가 필요합니다 — 방은 이 목록의 인물과만 팔 수 있어요');
       else if (!cv) err('$.messenger.contactsVar', `연락처 변수 '${M.contactsVar}'가 vars에 없음`);
       else if (cv.type !== 'list') err('$.messenger.contactsVar', `연락처 '${M.contactsVar}'는 list 타입이어야 함 (현재: ${cv.type})`);
       if (M.notesVar != null) {
@@ -5402,6 +5414,7 @@ function fullRules(cfg) {
     `${F} .sim-vn-btns{position:absolute;z-index:1;bottom:0;right:0;left:auto;width:${W}%;height:var(--simvn-bot);display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(34px,1fr);gap:8px;overflow-y:auto;box-sizing:border-box;margin:0;padding:10px 14px;border:${LINE};${GLASS};${MOVE}}`,
     `${F}.sim-vn-nobt .sim-vn-btns{display:none}`,
     '.sim-vn-pb.sim-vn-armed::before{content:"✓";margin-right:5px}',
+    '.sim-vn-pb.sim-vn-new::after{content:"";flex:none;width:9px;height:9px;margin-left:7px;border-radius:50%;background:#ff9aa8}',   // 안 읽은 톡 (v1.41.0)
     '.sim-vn-pb{display:flex;align-items:center;justify-content:center;min-width:0;text-align:center;overflow-wrap:anywhere;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e8e8f0;font-size:13px;line-height:1.25;cursor:pointer;user-select:none}',
     `${C} .sim-status,${C} .sim-vn-stage::after{top:${TAB_H}px;right:auto;left:${side}%}`,
     `${C} .sim-vn-box{top:calc(${TAB_H}px + var(--simvn-fit,var(--simvn-top)));right:auto;left:${side}%;border-right:${LINE}}`,
@@ -5632,7 +5645,7 @@ function renderVnMessage(content, ctx) {
     pageHtml,
     '</div></div>',
     ctx.statusHtml,
-    `<div class="sim-vn-btns">${buttons.map((b, k) => `<span class="sim-vn-pb${b.armed ? ' sim-vn-armed' : ''} sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
+    `<div class="sim-vn-btns">${buttons.map((b, k) => `<span class="sim-vn-pb${b.armed ? ' sim-vn-armed' : ''}${b.news ? ' sim-vn-new' : ''} sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
   ].filter(Boolean).join('\n\n');
   return { html, pages, lastChars: layers[layers.length - 1].chars.map((c) => c.name) };
 }
@@ -5833,7 +5846,9 @@ function partyView(schema, state, opts = {}) {
   const val = (src, bad) => { const { evaluate } = require('./expr'); try { return evaluate(String(src), lk(), null); } catch { return bad; } };
   const yes = (src, bad) => { const { truthy } = require('./expr'); const v = val(src, undefined); return v === undefined ? bad : truthy(v); };
 
+  const talk = apps && visible.some((t) => t.panel === 'messenger') ? require('./messenger') : null;   // 💬 톡방 앱 (v1.41.0) — 숫자와 밑글을 안 적으면 안 읽은 수와 마지막 말
   const viewTabs = visible.map((t) => {
+    const isTalk = talk && t.panel === 'messenger';
     const rosterDef = t.roster ? byId[t.roster] : null;
     const rosterItems = rosterDef ? (state.vars[t.roster] ?? rosterDef.init ?? []) : null;
     const slots = t.slots.filter((s) => s?.showWhen == null || yes(s.showWhen, true)).map((s) => {   // showWhen (v1.40.0) — 못 읽는 조건은 보이는 쪽으로
@@ -5888,7 +5903,7 @@ function partyView(schema, state, opts = {}) {
       slots, actions, items,
       template: t.template, fab: t.fab,   // v0.89 — 렌더(HTML 치환)는 어댑터가 render 모듈로
       ...(apps ? {
-        icon: t.icon, name: t.label, sub: say(t.sub), badge: t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}),
+        icon: t.icon, name: t.label, sub: isTalk && t.sub == null ? talk.lastLine(state) : say(t.sub), badge: isTalk && t.badge == null ? talk.unread(state) : t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}),
         points: pointsDef ? { var: t.points, label: pointsDef.label ?? t.points, value: Number(state.vars[t.points] ?? pointsDef.init ?? 0), unit: String(pointsDef.format ?? '').replace('{v}', '').trim() } : null,
       } : {}),
     };
@@ -6381,7 +6396,7 @@ function renderTabletHtml(view, ui = {}) {
   const bar = `<div class="sct-bar">${home.bar.filter(Boolean).map((x, i) => (i ? `<span${i > 1 ? ' class="sct-min"' : ''}>${esc(x)}</span>` : `<b>${esc(x)}</b>`)).join('')}${home.right ? `<span class="sct-right${led}">${esc(home.right)}</span>` : ''}</div>`;
   let body;
   if (tab) {
-    body = `<div class="sct-hd"><button type="button" class="sct-back" data-sct-go="${HOME}">‹ 홈</button><h2${led ? ` class="${led.trim()}"` : ''}>${esc(tab.name)}</h2>${tab.sub ? `<span>${esc(tab.sub)}</span>` : ''}</div>`
+    body = `<div class="sct-hd"><button type="button" class="sct-back" data-sct-go="${HOME}">‹ 홈</button><h2${led ? ` class="${led.trim()}"` : ''}>${esc(tab.name)}</h2>${tab.sub && tab.panel !== 'messenger' ? `<span>${esc(tab.sub)}</span>` : ''}</div>`
       + (tab.note ? `<p class="sct-note">${esc(tab.note)}</p>` : '')
       + appBody(tab, { slot: ui.slot, empty: view.empty, led: !!led }, tab.template && ui.tpl ? ui.tpl(tab) : '');
   } else {
@@ -6417,7 +6432,8 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   if (t.top != null && typeof t.top !== 'boolean') err(`${p}.top`, 'top은 true/false — 판(template)을 칸 · 단추보다 위에');
   if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
   if (t.panel != null) {
-    if (t.panel !== 'schedule' && t.panel !== 'map') err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도)");
+    if (!['schedule', 'map', 'messenger'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방)");
+    else if (t.panel === 'messenger') { if (!Array.isArray(schema.messenger?.rooms) || !schema.messenger.rooms.length) err(`${p}.panel`, '톡방 앱에는 정해 둔 방(messenger.rooms)이 필요합니다'); }
     else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
     if (P.nav !== 'apps') warn(`${p}.panel`, "panel은 nav: 'apps'에서만 보입니다");
   }
@@ -7577,28 +7593,52 @@ SimCore.define("messenger", function (require, module, exports) {
 //   msgs: [{from('me'=주인공), body, time}], unread, lastIn }] } — 스냅샷에 실려
 //   리롤과 함께 되감긴다 (⚠ 리롤하면 그 턴의 패널 대화도 되감김 — 보드와 같은 규약).
 
+//
+// 정해 둔 방 (v1.41.0, 옵트인 — 설계 docs/design-바이오로이드-톡방.md): rooms를 적으면 유저가 방을 파는 대신 봇이 정해 둔 방이
+//   조건에 따라 열린다. contactsVar는 필요 없고, 태블릿 앱(tabs[].panel: 'messenger')에서만 쓴다. 같이 쓰는 칸:
+//   rooms[{ id, label?, icon?, sub?, members:[이름 | { name, when }], notice?, when? }] · people{이름}{ voice, now, status, away{when,say}, onTalk[] }
+//   notices[{ id, room, from?, when, key?, title?, text, go?, quiet? }] · context(답장 요청에 붙는 지금) · carry:'day'(오늘 나눈 방 하나를 자동으로 본편에)
+//   상태에 더 붙는 것: room.key · room.hidden · room.at/ln(사람 말/아무 말의 차례) · msgr.n(차례표) · msgr.seen(알림마다 마지막 key) · msgr.talked(사람마다 마지막으로 대화한 날)
+//   메시지에 더 붙는 것: d(날) · t(턴) · hm(시각) · sys(시스템이 쓴 알림) · title · go
+
 const { stampNow } = require('./board');
 const { evaluate, truthy } = require('./expr');
+const { timeConfig, calendarOf, formatClock } = require('./time');
+const E = () => require('./engine');   // 늦게 부른다 — 엔진이 이 모듈을 먼저 싣는다
 
 const CAPS = {
   DM_MAX: 5, GROUP_MAX: 2, GROUP_MEMBERS: 4,     // 단체방 NPC 4 + 유저 = 파티 5인 캡
   MSGS_PER_ROOM: 60, MSG_LEN: 300, ROOM_NAME: 20,
   IN_PER_TURN: 3, INJECT_N: 10, INJECT_LEN: 120,
   LETTER_LEN: 600, LETTER_INJECT_N: 6, LETTER_INJECT_LEN: 240,   // medium 'letter' — 한 통이 길고 통수는 적다
+  ROOMS: 12, ROOM_PEOPLE: 8, NOTICES: 40, TITLE: 40, KEEP_ROOM: 40, KEEP_NOTICE: 20,   // 정해 둔 방 (v1.41.0)
 };
 const isLetter = (cfg) => cfg?.medium === 'letter';
 /** 한 통 길이 상한 — 문자 300 / 편지 600 */
 const msgLen = (cfg) => (isLetter(cfg) ? CAPS.LETTER_LEN : CAPS.MSG_LEN);
 const DEFAULTS = { firstChance: 0.25, cooldown: 3 };
 
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+
+/** 정해 둔 방 표 (v1.41.0) — 사람은 이름만 적거나 { name, when } */
+function roomDefs(m) {
+  return (Array.isArray(m?.rooms) ? m.rooms : []).filter((r) => isObj(r) && typeof r.id === 'string' && r.id).map((r) => ({
+    id: r.id, label: r.label ?? '', icon: r.icon ?? '', sub: r.sub ?? '', when: r.when ?? '', notice: r.notice === true,
+    members: (Array.isArray(r.members) ? r.members : []).map((x) => (typeof x === 'string' ? { name: x, when: '' } : { name: x?.name, when: x?.when ?? '' })).filter((x) => typeof x.name === 'string' && x.name),
+  }));
+}
+
 function msgrConfig(schema) {
   const m = schema?.messenger;
   if (!m || typeof m !== 'object') return null;
-  if (typeof m.contactsVar !== 'string' || !m.contactsVar) return null;
+  const rooms = roomDefs(m);
+  if (!rooms.length && (typeof m.contactsVar !== 'string' || !m.contactsVar)) return null;
   return {
+    rooms, people: isObj(m.people) ? m.people : {}, notices: rooms.length && Array.isArray(m.notices) ? m.notices.filter((n) => isObj(n) && n.id) : [],
+    context: typeof m.context === 'string' ? m.context : '', carry: m.carry === 'day',
     label: typeof m.label === 'string' && m.label.trim() ? m.label.trim() : '메신저',
     icon: typeof m.icon === 'string' && m.icon.trim() ? m.icon.trim() : '📱',
-    contactsVar: m.contactsVar,
+    contactsVar: rooms.length ? null : m.contactsVar,
     notesVar: typeof m.notesVar === 'string' && m.notesVar ? m.notesVar : null,
     firstChance: (typeof m.firstChance === 'number' && m.firstChance >= 0 && m.firstChance <= 1)
       ? m.firstChance : DEFAULTS.firstChance,
@@ -7632,6 +7672,129 @@ function msgrOpen(cfg, schema, vars, makeLookup) {
 }
 
 const cut = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+/** 줄바꿈은 살리고 자른다 — 시스템 알림 */
+const cutLines = (s, n) => String(s ?? '').split('\n').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n').slice(0, n);
+
+// ── 정해 둔 방 (v1.41.0) ─────────────────────────────────────
+/** 지금 상태로 식과 글을 읽는 도구. 못 읽는 조건은 거짓으로 */
+function reader(schema, state) {
+  let lk = null;
+  const look = () => (lk ??= E().makeLookup(schema, state.vars));
+  return {
+    yes: (when) => { if (!when) return true; try { return truthy(evaluate(when, look(), null)); } catch { return false; } },
+    val: (expr) => { try { return evaluate(String(expr), look(), null); } catch { return null; } },
+    say: (tpl) => (typeof tpl === 'string' && tpl ? String(E().renderTemplate(tpl, look())).trim() : ''),
+  };
+}
+const appMode = (cfg) => !!cfg && (cfg.rooms.length > 0 || cfg.carry);
+
+/** 지금이 며칠 · 몇 시인가. 시간 체계가 없으면 턴이 날을 대신한다 */
+function stamp(schema, state) {
+  const tc = timeConfig(schema), e = state?.vars?.time_epoch, t = state?.meta?.turn ?? 0;
+  return tc && typeof e === 'number' ? { d: Math.floor(e / 1440), t, hm: formatClock('HH:mm', calendarOf(e, tc.calendar)) } : { d: t, t };
+}
+/** 오늘 한 말이거나, 지난 응답 뒤에 한 말(밤에 톡하고 바로 하루를 넘기면 전송 때는 이미 다음 날이다) */
+const isFresh = (m, now) => m.d === now.d || m.t === now.t;
+
+/** 방을 표에 맞춘다 — 열릴 방은 만들고, 닫힌 방은 숨기고(대화는 남긴다), 단체방은 지금 있는 사람만. 같은 상태면 늘 같은 결과 */
+function syncRooms(schema, state) {
+  const cfg = msgrConfig(schema), msgr = ensureMsgr(state);
+  if (!cfg) return msgr;
+  for (const r of msgr.rooms) if (r.key && !cfg.rooms.some((d) => d.id === r.key)) r.hidden = true;
+  if (!cfg.rooms.length) return msgr;
+  const { yes } = reader(schema, state);
+  for (const def of cfg.rooms) {
+    const members = def.members.filter((m) => yes(m.when)).map((m) => cut(m.name, CAPS.ROOM_NAME));
+    const kind = def.notice ? 'notice' : def.members.length > 1 ? 'group' : 'dm';
+    const open = yes(def.when) && (def.notice || members.length >= (kind === 'group' ? 2 : 1));
+    let room = msgr.rooms.find((r) => r.key === def.id);
+    if (!room) {
+      if (!open) continue;
+      msgr.rooms.push(room = { id: msgr.seq++, key: def.id, kind, name: '', members, msgs: [], unread: 0, lastIn: null });
+    }
+    if (!open) { room.hidden = true; continue; }
+    delete room.hidden;
+    Object.assign(room, { kind, members, name: cut(def.label, CAPS.ROOM_NAME) || members.join('·').slice(0, CAPS.ROOM_NAME) });
+  }
+  return msgr;
+}
+
+/** 답을 못 하는 사람이면 그 까닭, 아니면 null */
+function awaySay(cfg, name, rd) {
+  const a = cfg.people[name]?.away;
+  return isObj(a) && a.when && rd.yes(a.when) ? rd.say(a.say) || '지금은 답할 수 없다' : null;
+}
+/** 방에서 지금 답할 수 있는 사람 · 없는 사람 */
+function whoIsIn(cfg, room, rd) {
+  const away = room.members.map((name) => ({ name, say: awaySay(cfg, name, rd) })).filter((x) => x.say);
+  return { here: room.members.filter((m) => !away.some((a) => a.name === m)), away };
+}
+
+/** 유저가 이 방에 쓸 수 있나 → { ok, reason? , wait? }. wait = 보내지지만 지금은 답이 안 온다 */
+function canSend(schema, state, roomId) {
+  const cfg = msgrConfig(schema), room = state?.msgr?.rooms?.find((r) => r.id === roomId);
+  if (!cfg || !room || room.hidden) return { ok: false, reason: '없는 방이에요' };
+  if (room.kind === 'notice') return { ok: false, reason: '알림만 오는 방이에요' };
+  if (!msgrOpen(cfg, schema, state.vars, E().makeLookup)) return { ok: false, reason: '지금은 연락이 닿지 않아요' };
+  const { here, away } = whoIsIn(cfg, room, reader(schema, state));
+  return here.length ? { ok: true } : { ok: true, wait: away[0].say };
+}
+
+/**
+ * 시스템 알림 — 조건이 거짓에서 참이 되거나, 참인 채로 key 값이 바뀌면 한 통. 숫자는 그때 값으로 굳는다.
+ * 방이 닫혀 있으면 열릴 때까지 기다린다. 반환: 방마다 몇 통 [{ key, name, n }]
+ */
+function runNotices(schema, state) {
+  const cfg = msgrConfig(schema);
+  if (!cfg?.rooms.length) return [];
+  const msgr = syncRooms(schema, state), rd = reader(schema, state), sent = new Map();
+  if (cfg.notices.length) msgr.seen = isObj(msgr.seen) ? msgr.seen : {};
+  for (const n of cfg.notices) {
+    if (!n.when || !rd.yes(n.when)) { delete msgr.seen[n.id]; continue; }
+    const key = n.key ? String(rd.val(n.key)) : '1', room = msgr.rooms.find((r) => r.key === n.room && !r.hidden);
+    if (!room || msgr.seen[n.id] === key) continue;
+    const body = cutLines(rd.say(n.text), msgLen(cfg)), title = cut(rd.say(n.title), CAPS.TITLE);
+    msgr.seen[n.id] = key;
+    if (!body) continue;
+    pushMsg(schema, state, room, cut(n.from, CAPS.ROOM_NAME) || (room.kind === 'dm' ? room.members[0] : room.name), body, { sys: true, ...(title ? { title } : {}), ...(n.go ? { go: n.go } : {}) });
+    if (n.quiet !== true) room.unread += 1;
+    if (n.quiet !== true) sent.set(room, (sent.get(room) || 0) + 1);
+  }
+  return [...sent].map(([r, n]) => ({ key: r.key, name: r.name, n }));
+}
+
+/** 안 읽은 톡 수 — 숨은 방은 안 센다 */
+const unread = (state) => (state?.msgr?.rooms || []).reduce((n, r) => n + (r.hidden ? 0 : r.unread || 0), 0);
+const lineOf = (m) => `${m.from === 'me' ? '나: ' : ''}${m.title || cut(m.body, 60)}`;
+/** 가장 최근 톡 한 줄 — 앱 아이콘 밑글 */
+function lastLine(state) {
+  const r = (state?.msgr?.rooms || []).filter((x) => !x.hidden && x.msgs.length).sort((a, b) => (b.ln || 0) - (a.ln || 0))[0];
+  if (!r) return '';
+  const m = r.msgs[r.msgs.length - 1], body = cut(m.body, 999), short = body.length > 22 ? `${body.slice(0, 21).trim()}…` : body;
+  return m.from === 'me' ? `나 → ${r.name}: ${short}` : `${m.from}: ${m.title || short}`;
+}
+
+/** 톡방 앱의 화면 자료 (core/msgrapp.js가 그린다) */
+function appView(schema, state) {
+  const cfg = msgrConfig(schema);
+  if (!cfg) return null;
+  const msgr = syncRooms(schema, state), rd = reader(schema, state), now = stamp(schema, state);
+  const dayName = (m) => (m.d === now.d ? '오늘' : m.d === now.d - 1 ? '어제' : m.time);
+  const rooms = msgr.rooms.filter((r) => !r.hidden).map((r) => {
+    const def = cfg.rooms.find((d) => d.id === r.key) || {}, last = r.msgs[r.msgs.length - 1], can = canSend(schema, state, r.id);
+    let day = null;
+    return {
+      id: r.id, kind: r.kind, name: r.name, icon: def.icon || (r.kind === 'group' ? '👥' : r.kind === 'notice' ? '📋' : '💬'), unread: r.unread || 0, ln: r.ln || 0,
+      status: r.kind === 'dm' ? rd.say(cfg.people[r.members[0]]?.status) || rd.say(def.sub) : rd.say(def.sub) || (r.kind === 'group' ? r.members.join(' · ') : ''),
+      last: last ? lineOf(last) : '', lastAt: last ? (last.d === now.d ? last.hm || '' : dayName(last)) : '',
+      msgs: r.msgs.map((m) => { const head = m.d !== day ? dayName(m) : ''; day = m.d; return { ...m, ...(head ? { day: head } : {}) }; }),
+      can: can.ok, why: can.reason || '', wait: can.wait || '',
+      away: r.kind === 'group' ? whoIsIn(cfg, r, rd).away : [],
+      again: !!last && last.from === 'me' && can.ok && !can.wait,   // 답장을 못 받은 채 남은 내 톡 — [답장 받기]
+    };
+  });
+  return { label: cfg.label, icon: cfg.icon, unread: unread(state), rooms: rooms.sort((a, b) => b.ln - a.ln) };
+}
 
 /** 연락처 풀 — contactsVar(list)의 이름들. 방 파기의 유일한 근거 */
 function contacts(cfg, state) {
@@ -7645,6 +7808,7 @@ function contacts(cfg, state) {
  */
 function createRoom(cfg, state, { kind, members, name }) {
   const msgr = ensureMsgr(state);
+  if (cfg.rooms?.length) return { ok: false, reason: '이 톡방은 방이 정해져 있어요' };
   const k = kind === 'group' ? 'group' : 'dm';
   const ms = [...new Set((Array.isArray(members) ? members : [])
     .map((x) => cut(x, CAPS.ROOM_NAME)).filter(Boolean))];
@@ -7680,7 +7844,7 @@ function createRoom(cfg, state, { kind, members, name }) {
 function leaveRoom(state, roomId) {
   const msgr = ensureMsgr(state);
   const i = msgr.rooms.findIndex((r) => r.id === roomId);
-  if (i < 0) return false;
+  if (i < 0 || msgr.rooms[i].key) return false;   // 정해 둔 방은 못 나간다 (v1.41.0)
   msgr.rooms.splice(i, 1);
   if (msgr.active === roomId) msgr.active = null;
   return true;
@@ -7699,16 +7863,24 @@ function markRead(state, roomId) {
   if (room) room.unread = 0;
 }
 
-function pushMsg(schema, state, room, from, body) {
-  room.msgs.push({ from, body, time: stampNow(schema, state) });
-  if (room.msgs.length > CAPS.MSGS_PER_ROOM) room.msgs.splice(0, room.msgs.length - CAPS.MSGS_PER_ROOM);
+function pushMsg(schema, state, room, from, body, extra = {}) {
+  const more = {};
+  if (appMode(msgrConfig(schema))) {   // 날 · 시각 · 차례 (v1.41.0)
+    const msgr = state.msgr;
+    msgr.n = room.ln = (msgr.n || 0) + 1;
+    if (!extra.sys) room.at = msgr.n;
+    Object.assign(more, stamp(schema, state), extra);
+  }
+  room.msgs.push({ from, body, time: stampNow(schema, state), ...more });
+  const keep = room.kind === 'notice' ? CAPS.KEEP_NOTICE : room.key ? CAPS.KEEP_ROOM : CAPS.MSGS_PER_ROOM;   // 상태는 턴마다 세 벌씩 저장된다 — 정해 둔 방은 수가 많아 조금만 남긴다
+  if (room.msgs.length > keep) room.msgs.splice(0, room.msgs.length - keep);
 }
 
 /** 주인공 발신 — 즉시 등록 (답장은 전용 보조 호출이 이어 받는다) */
 function userMsg(schema, state, roomId, body) {
   const room = ensureMsgr(state).rooms.find((r) => r.id === roomId);
   const b = cut(body, msgLen(msgrConfig(schema)));
-  if (!room || !b) return false;
+  if (!room || !b || room.hidden || room.kind === 'notice') return false;
   pushMsg(schema, state, room, 'me', b);
   return true;
 }
@@ -7716,32 +7888,49 @@ function userMsg(schema, state, roomId, body) {
 /**
  * 보조가 준 msgr 델타 적용 — [{id, msgs:[{from, body}]}]. 턴 피기백(선톡)과 패널 답장이
  * 같은 규격. from은 그 방 멤버만 (주인공 'me' 위조·비멤버는 버림). 상태 제자리 수정.
+ * people{}.onTalk (v1.41.0) — 오늘 내가 말을 건 방에서 그 사람의 첫 답장이면 효과를 낸다 (하루 한 번). changeLog에 남는다
  */
 function applyDelta(schema, state, rawDelta) {
   const cfg = msgrConfig(schema);
-  if (!cfg || !Array.isArray(rawDelta)) return { received: 0 };
-  const msgr = ensureMsgr(state);
+  if (!cfg || !Array.isArray(rawDelta)) return { received: 0, changeLog: [], rooms: [] };
+  const msgr = ensureMsgr(state), app = appMode(cfg), rd = reader(schema, state), changeLog = [], rooms = [];
   let received = 0;
   for (const d of rawDelta) {
     if (!d || typeof d !== 'object') continue;
     const room = msgr.rooms.find((r) => r.id === Number(d.id));
-    if (!room) continue;
+    if (!room || room.hidden) continue;
+    const here = app ? whoIsIn(cfg, room, rd).here : room.members, spoke = new Set();
     let n = 0;
     for (const m of Array.isArray(d.msgs) ? d.msgs : []) {
       if (n >= CAPS.IN_PER_TURN) break;
       const from = cut(m?.from, CAPS.ROOM_NAME);
       const body = cut(m?.body, msgLen(cfg));
-      if (!body || !room.members.includes(from)) continue;   // 'me'·비멤버 위조 차단
+      if (!body || !here.includes(from)) continue;   // 'me'·비멤버 위조 차단
       pushMsg(schema, state, room, from, body);
+      spoke.add(from);
       n++;
     }
     if (n) {
       received += n;
       room.lastIn = state?.meta?.turn ?? 0;
       if (msgr.active !== room.id) room.unread += n;
+      rooms.push({ key: room.key ?? room.id, name: room.name, n });
+      if (app) talkEffects(schema, state, cfg, room, spoke, changeLog);
     }
   }
-  return { received };
+  return { received, changeLog, rooms };
+}
+
+/** 그날 첫 답장의 효과 — 내가 오늘 이 방에서 먼저든 나중이든 말을 건 사람만. 먼저 온 톡을 읽기만 해서는 안 난다 */
+function talkEffects(schema, state, cfg, room, spoke, changeLog) {
+  const today = stamp(schema, state).d;
+  if (!room.msgs.some((m) => m.from === 'me' && m.d === today)) return;
+  for (const name of spoke) {
+    const fx = cfg.people[name]?.onTalk, talked = state.msgr.talked;
+    if (!Array.isArray(fx) || !fx.length || talked?.[name] === today) continue;
+    state.msgr.talked = { ...talked, [name]: today };
+    E().applySets(schema, state, fx, null, changeLog, 'talk');
+  }
 }
 
 /** 시드 해시 [0,1) — Math.random 금지 지대 (리롤 안정). 같은 턴 = 같은 결과 */
@@ -7753,11 +7942,11 @@ function hash01(...parts) {
 }
 
 /** 이번 턴 선톡이 뜰 방 — 쿨다운 지난 방 중 확률에 든 것 하나 (턴당 최대 1방). null 가능 */
-function firstContactRoom(cfg, state) {
+function firstContactRoom(cfg, state, ok = () => true) {
   const msgr = state?.msgr;
   if (!msgr?.rooms?.length || !cfg.firstChance) return null;
   const turn = state?.meta?.turn ?? 0;
-  const hits = msgr.rooms
+  const hits = msgr.rooms.filter(ok)
     .filter((r) => r.lastIn == null || (turn - r.lastIn) >= cfg.cooldown)
     .map((r) => ({ r, h: hash01('first', turn, r.id, r.name) }))
     .filter((x) => x.h < cfg.firstChance)
@@ -7766,20 +7955,35 @@ function firstContactRoom(cfg, state) {
 }
 
 const tail = (room, n, len = 80) => room.msgs.slice(-n)
-  .map((m) => `${m.from === 'me' ? '나' : m.from}: "${cut(m.body, len)}"`).join(' / ');
+  .map((m) => `${m.from === 'me' ? '나' : m.from}: "${m.title ? `[${m.title}] ` : ''}${cut(m.body, len)}"`).join(' / ');
+
+/** 답장 · 선톡 요청에 붙는 줄 (v1.41.0) — 지금 · 사람마다 말투와 상태 · 답할 수 없는 사람. 안 적은 봇이면 빈 목록 */
+function peopleLines(cfg, room, rd, persona = '') {
+  const { here, away } = whoIsIn(cfg, room, rd), out = [];
+  if (cfg.context) out.push(rd.say(cfg.context));
+  for (const name of here) {
+    const p = cfg.people[name] || {}, bits = [p.voice && !String(persona).includes(cut(p.voice, 40)) && `말투와 성격: ${cut(p.voice, 500)}`, p.now && `지금: ${rd.say(p.now)}`].filter(Boolean);
+    if (bits.length) out.push(`◆ ${name} — ${bits.join(' / ')}`);
+  }
+  if (away.length) out.push(`지금 답할 수 없는 사람(답장에 넣지 마라): ${away.map((a) => `${a.name} — ${a.say}`).join(', ')}`);
+  return out;
+}
 
 /** 턴 갱신 요청 — 선톡이 뜬 턴만 기존 보조 호출에 얹는다 (평턴 비용 0) */
 function auxSpec(schema, state, makeLookup) {
   const cfg = msgrConfig(schema);
   if (!cfg) return '';
   if (!msgrOpen(cfg, schema, state.vars, makeLookup)) return '';
-  const room = firstContactRoom(cfg, state);
+  const rd = reader(schema, state);
+  const room = firstContactRoom(cfg, state, (r) => !r.hidden && r.kind !== 'notice' && (!appMode(cfg) || whoIsIn(cfg, r, rd).here.length > 0));
   if (!room) return '';
+  const who = appMode(cfg) ? whoIsIn(cfg, room, rd).here : room.members, about = peopleLines(cfg, room, rd);
   if (isLetter(cfg)) {
     return [
       '',
       `[${cfg.label} — 주인공에게 오는 편지] (선택 항목)`,
-      `- 이번 턴, "${room.name}"(${room.members.join(', ')}) 쪽에서 주인공에게 먼저 편지를 보낼 만한 때다. 서사 흐름상 어색하면 안 보내도 된다.`,
+      `- 이번 턴, "${room.name}"(${who.join(', ')}) 쪽에서 주인공에게 먼저 편지를 보낼 만한 때다. 서사 흐름상 어색하면 안 보내도 된다.`,
+      ...about,
       room.msgs.length ? `- 지금까지 오간 편지: ${tail(room, 3, 120)}` : '- 아직 오간 편지가 없다 — 첫 편지다.',
       cfg.guide ? `- ${cfg.guide}` : null,
       `- msgr 형식: {"msgr":[{"id":${room.id},"msgs":[{"from":"이름","body":"내용"}]}]} — 편지 1통${room.kind === 'group' ? '(여럿에게 온 서신이면 쓸 사람만)' : ''}. 짧은 전갈에서 한 문단까지, 그 사람의 격식과 서명대로. from은 멤버 이름만.`,
@@ -7788,7 +7992,8 @@ function auxSpec(schema, state, makeLookup) {
   return [
     '',
     `[${cfg.label} — 주인공의 단말기] (선택 항목)`,
-    `- 이번 턴, "${room.name}" 방(멤버: ${room.members.join(', ')})의 상대가 주인공에게 먼저 메시지를 보낼 자연스러운 순간이다. 서사 흐름상 어색하면 안 보내도 된다.`,
+    `- 이번 턴, "${room.name}" 방(멤버: ${who.join(', ')})의 상대가 주인공에게 먼저 메시지를 보낼 자연스러운 순간이다. 서사 흐름상 어색하면 안 보내도 된다.`,
+    ...about,
     room.msgs.length ? `- 이 방의 최근 대화: ${tail(room, 5)}` : '- 이 방은 아직 대화가 없다 — 첫 연락이다.',
     cfg.guide ? `- ${cfg.guide}` : null,
     `- msgr 형식: {"msgr":[{"id":${room.id},"msgs":[{"from":"이름","body":"내용"}]}]} — 1~${CAPS.IN_PER_TURN}통, 문자 말투로 짧게. from은 멤버 이름만.`,
@@ -7803,20 +8008,24 @@ function mainLine(schema, state) {
   const cfg = msgrConfig(schema);
   if (!cfg) return null;
   const msgr = state?.msgr;
-  const room = msgr?.rooms?.find((r) => r.id === msgr.active);
+  // carry: 'day' (v1.41.0) — 오늘 사람과 나눈 방 가운데 마지막 방 하나, 오늘 말만. 알림만 온 방은 안 싣는다(그 숫자는 현황에 있다)
+  const now = cfg.carry ? stamp(schema, state) : null;
+  const room = cfg.carry
+    ? (msgr?.rooms || []).filter((r) => !r.hidden && r.msgs.some((m) => !m.sys && isFresh(m, now))).sort((a, b) => (b.at || 0) - (a.at || 0))[0]
+    : msgr?.rooms?.find((r) => r.id === msgr.active);
   if (!room || !room.msgs.length) return null;
   const letter = isLetter(cfg);
-  const lines = room.msgs.slice(-(letter ? CAPS.LETTER_INJECT_N : CAPS.INJECT_N))
-    .map((m) => `  ${m.from === 'me' ? '나' : m.from}: ${cut(m.body, letter ? CAPS.LETTER_INJECT_LEN : CAPS.INJECT_LEN)}`);
+  const lines = (now ? room.msgs.filter((m) => isFresh(m, now)) : room.msgs).slice(-(letter ? CAPS.LETTER_INJECT_N : CAPS.INJECT_N))
+    .map((m) => `  ${m.from === 'me' ? '나' : m.from}: ${m.title ? `[${m.title}] ` : ''}${cut(m.body, letter ? CAPS.LETTER_INJECT_LEN : CAPS.INJECT_LEN)}`);
   if (letter) {
     return [
-      `[${cfg.label}] 주인공이 주고받은 최근 서신 — "${room.name}"${room.kind === 'group' ? ` (${room.members.join(', ')})` : ''}:`,
+      `[${cfg.label}] 주인공이 ${now ? '오늘 주고받은' : '주고받은 최근'} 서신 — "${room.name}"${room.kind === 'group' ? ` (${room.members.join(', ')})` : ''}:`,
       ...lines,
       '— 이 편지들은 이미 오간 사실이다. 서사에 자연스럽게 반영하되, 원문을 본문에 옮겨 적지 마라.',
     ].join('\n');
   }
   return [
-    `[${cfg.label}] 주인공이 단말기로 나눈 최근 대화 — "${room.name}"${room.kind === 'group' ? ` (단체방: ${room.members.join(', ')})` : ''}:`,
+    `[${cfg.label}] 주인공이 단말기로 ${now ? '오늘 나눈' : '나눈 최근'} 대화 — "${room.name}"${room.kind === 'group' ? ` (단체방: ${room.members.join(', ')})` : ''}:`,
     ...lines,
     '— 이 대화는 이미 오간 사실이다. 서사에 자연스럽게 반영하되, 원문을 본문에 옮겨 적지 마라.',
   ].join('\n');
@@ -7831,6 +8040,7 @@ function interactionPrompt(schema, state, roomId, payload = {}) {
   const cfg = msgrConfig(schema);
   const room = state?.msgr?.rooms?.find((r) => r.id === roomId);
   if (!cfg || !room) return null;
+  const rd = reader(schema, state), who = appMode(cfg) ? whoIsIn(cfg, room, rd).here : room.members, about = peopleLines(cfg, room, rd, payload.persona);   // 말투가 발췌에 이미 있으면 두 번 안 싣는다
   // notesVar("이름 — 변화" 꼴 list) — 방 멤버 것만 발췌
   const notes = cfg.notesVar && Array.isArray(state.vars?.[cfg.notesVar])
     ? state.vars[cfg.notesVar].filter((x) => room.members.some((m) => String(x).includes(m)))
@@ -7838,7 +8048,8 @@ function interactionPrompt(schema, state, roomId, payload = {}) {
   if (isLetter(cfg)) {
     return [
       `너는 "${cfg.label}" 서신 시뮬레이터다. 주인공이 방금 "${room.name}"에게 편지를 보냈다. 상대의 답장만 JSON으로 출력하라.`,
-      `받는 사람 (주인공 제외): ${room.members.join(', ')}`,
+      `받는 사람 (주인공 제외): ${who.join(', ')}`,
+      ...about,
       payload.persona ? `[인물 정보 — 이 말투와 설정 그대로]\n${String(payload.persona).slice(0, 2800)}` : null,
       notes.length ? `[인물 최근 변화] ${notes.slice(0, 8).join(' · ')}` : null,
       cfg.guide ? cfg.guide : null,
@@ -7856,7 +8067,8 @@ function interactionPrompt(schema, state, roomId, payload = {}) {
   }
   return [
     `너는 "${cfg.label}" 메신저 시뮬레이터다. 주인공이 방금 "${room.name}" 방에 메시지를 보냈다. 상대의 답장만 JSON으로 출력하라.`,
-    `방 멤버 (주인공 제외): ${room.members.join(', ')}`,
+    `방 멤버 (주인공 제외): ${who.join(', ')}`,
+    ...about,
     payload.persona ? `[인물 정보 — 이 말투와 설정 그대로]\n${String(payload.persona).slice(0, 2800)}` : null,
     notes.length ? `[인물 최근 변화] ${notes.slice(0, 8).join(' · ')}` : null,
     cfg.guide ? cfg.guide : null,
@@ -7895,11 +8107,158 @@ function personaEntry(pool, name) {
   return hit || list.find((l) => String(l.key || '').includes(n0) || String(l.comment || '').includes(n0)) || null;
 }
 
+/**
+ * 답장 요청에 실을 인물 발췌 (v1.41.0) — 앞에서 자르되, 뒤에 있는 말투 줄(Speech: · 말투:)은 살린다.
+ * 긴 시트는 생김새가 앞이라 700자 안에 말투가 안 들어갔다 (바이오로이드 카나타 — 851자째에 Speech)
+ */
+function personaText(content, max = 700) {
+  const s = String(content ?? '').trim();
+  if (s.length <= max) return s;
+  const m = /^[^\S\n]*[-*•]?[^\S\n]*(?:speech|voice|말투|말씨|어투)[^:：\n]{0,24}[:：].*$/im.exec(s);
+  if (!m || m.index + m[0].length <= max) return s.slice(0, max);
+  const voice = m[0].trim().slice(0, Math.floor(max * 0.6));
+  return `${s.slice(0, max - voice.length - 3)}…\n${voice}`.slice(0, max);
+}
+
+/** 정해 둔 방의 검증 — validate.js가 부른다. 여기 두는 까닭은 tablet.js와 같다(AI 규격서가 validate.js 원문을 싣는다) */
+function validateRooms(schema, { allIds, varById, err, warn, checkExpr, checkTemplateRefs }) {
+  const Mx = schema.messenger, P = '$.messenger', tabs = Array.isArray(schema.party?.tabs) ? schema.party.tabs : [];
+  const expr = (x, at) => { if (typeof x !== 'string' || !x.trim()) err(at, '표현식 문자열이어야 함'); else checkExpr(x, at, allIds, err, { allowRand: false }); };
+  const text = (x, at) => { if (x == null) return; if (typeof x !== 'string') err(at, '문자열이어야 함'); else checkTemplateRefs(x, at, allIds, err); };
+  if (Mx.carry != null && Mx.carry !== 'day') err(`${P}.carry`, "carry는 'day' — 오늘 나눈 방 하나를 자동으로 본편에 싣는다");
+  text(Mx.context, `${P}.context`);
+  const defs = Array.isArray(Mx.rooms) ? Mx.rooms : [], names = new Set(), ids = new Set();
+  if (Mx.rooms != null && !Array.isArray(Mx.rooms)) err(`${P}.rooms`, 'rooms는 배열이어야 함');
+  if (defs.length > CAPS.ROOMS) err(`${P}.rooms`, `정해 둔 방은 ${CAPS.ROOMS}개까지`);
+  if (defs.length && !tabs.some((t) => t?.panel === 'messenger')) err(`${P}.rooms`, "정해 둔 방은 태블릿 앱에서만 열립니다 — party.tabs에 panel: 'messenger'인 탭을 두세요");
+  if (defs.length && Mx.contactsVar) warn(`${P}.contactsVar`, '정해 둔 방(rooms)이 있으면 연락처 목록은 안 씁니다');
+  defs.forEach((r, i) => {
+    const p = `${P}.rooms[${i}]`;
+    if (!isObj(r)) { err(p, '방은 객체여야 함'); return; }
+    if (typeof r.id !== 'string' || !/^\w{1,20}$/.test(r.id)) err(`${p}.id`, 'id는 영문 · 숫자 · _ 20자까지');
+    else if (ids.has(r.id)) err(`${p}.id`, `방 id '${r.id}'가 겹칩니다`);
+    ids.add(r.id);
+    for (const k of ['label', 'icon']) if (r[k] != null && typeof r[k] !== 'string') err(`${p}.${k}`, '문자열이어야 함');
+    text(r.sub, `${p}.sub`);
+    if (r.when != null) expr(r.when, `${p}.when`);
+    const ms = Array.isArray(r.members) ? r.members : [];
+    if (r.notice === true) { if (ms.length) err(`${p}.members`, '알림 방(notice)에는 사람을 안 둡니다'); } else if (!ms.length || ms.length > CAPS.ROOM_PEOPLE) err(`${p}.members`, `방에는 사람이 1~${CAPS.ROOM_PEOPLE}명 있어야 합니다 (알림만 오는 방이면 notice: true)`);
+    if ((r.notice === true || ms.length > 1) && !(typeof r.label === 'string' && r.label.trim())) err(`${p}.label`, '단체방과 알림 방에는 이름(label)이 필요합니다');
+    ms.forEach((m, j) => {
+      const name = typeof m === 'string' ? m : m?.name;
+      if (typeof name !== 'string' || !name.trim() || name.length > CAPS.ROOM_NAME) err(`${p}.members[${j}]`, `이름은 ${CAPS.ROOM_NAME}자까지의 글`); else names.add(name);
+      if (isObj(m) && m.when != null) expr(m.when, `${p}.members[${j}].when`);
+    });
+  });
+  if (Mx.people != null && !isObj(Mx.people)) err(`${P}.people`, 'people은 { "이름": { voice, now, status, away, onTalk } }');
+  else for (const [name, c] of Object.entries(Mx.people || {})) {
+    const p = `${P}.people.${name}`;
+    if (!isObj(c)) { err(p, '객체여야 함'); continue; }
+    if (!names.has(name)) warn(p, `'${name}'이(가) 있는 방이 없습니다`);
+    if (c.voice != null && typeof c.voice !== 'string') err(`${p}.voice`, '문자열이어야 함');
+    text(c.now, `${p}.now`); text(c.status, `${p}.status`);
+    if (c.away != null) { if (!isObj(c.away)) err(`${p}.away`, 'away는 { when, say }'); else { expr(c.away.when, `${p}.away.when`); text(c.away.say, `${p}.away.say`); } }
+    if (c.onTalk != null) {
+      if (!Array.isArray(c.onTalk)) err(`${p}.onTalk`, 'onTalk는 [{ set, expr }] 배열');
+      else c.onTalk.forEach((f, i) => {
+        const at = `${p}.onTalk[${i}]`;
+        if (!isObj(f) || typeof f.set !== 'string' || !varById[f.set]) err(at, `set은 있는 변수여야 합니다${f?.set ? ` ('${f.set}'이 없음)` : ''}`); else expr(f.expr, at);
+      });
+    }
+  }
+  const list = Array.isArray(Mx.notices) ? Mx.notices : [], seen = new Set();
+  if (Mx.notices != null && !Array.isArray(Mx.notices)) err(`${P}.notices`, 'notices는 배열이어야 함');
+  if (list.length > CAPS.NOTICES) err(`${P}.notices`, `알림은 ${CAPS.NOTICES}개까지`);
+  list.forEach((n, i) => {
+    const p = `${P}.notices[${i}]`;
+    if (!isObj(n)) { err(p, '알림은 객체여야 함'); return; }
+    if (typeof n.id !== 'string' || !n.id) err(`${p}.id`, 'id가 필요합니다'); else if (seen.has(n.id)) err(`${p}.id`, `알림 id '${n.id}'가 겹칩니다`);
+    seen.add(n.id);
+    if (!ids.has(n.room)) err(`${p}.room`, `'${n.room}' 방이 rooms에 없습니다`);
+    expr(n.when, `${p}.when`);
+    if (n.key != null) expr(n.key, `${p}.key`);
+    if (typeof n.text !== 'string' || !n.text.trim()) err(`${p}.text`, '보낼 글(text)이 필요합니다'); else text(n.text, `${p}.text`);
+    text(n.title, `${p}.title`);
+    if (n.from != null && typeof n.from !== 'string') err(`${p}.from`, '문자열이어야 함');
+    if (n.go != null && !tabs.some((t) => t?.id === n.go)) err(`${p}.go`, `'${n.go}' 앱(탭)이 없습니다`);
+    if (n.quiet != null && typeof n.quiet !== 'boolean') err(`${p}.quiet`, 'quiet는 true/false — 안 읽음을 안 올린다');
+  });
+}
+
 module.exports = {
+  syncRooms, runNotices, unread, lastLine, appView, canSend, personaText, validateRooms, appMode,   // 정해 둔 방 (v1.41.0)
   CAPS, msgLen, msgrConfig, initMsgr, ensureMsgr, msgrOpen, contacts,
   createRoom, leaveRoom, setActive, markRead, userMsg,
   applyDelta, firstContactRoom, auxSpec, mainLine, interactionPrompt, parseInteraction, personaEntry,
 };
+
+});
+
+SimCore.define("msgrapp", function (require, module, exports) {
+// 💬 톡방 앱 (v1.41.0) — 태블릿 안의 메신저 화면 (party.tabs[].panel: 'messenger'). 설계: docs/design-바이오로이드-톡방.md
+// 태블릿(tablet.js)과 같은 방식이다: 여기서 HTML 한 벌을 만들고, 어댑터는 끼우고 위임 클릭(data-sctk-*)만 받는다.
+// 넓은 화면은 방 목록과 대화를 나란히, 좁은 화면은 한 장씩(.sctk-open이면 대화). 값은 전부 esc를 거친다. 색은 태블릿의 --sct-* 그대로.
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const TALK_CSS = `
+#sc-game .sct-view:has(.sctk){display:flex;flex-direction:column;overflow:hidden}#sc-game .sct-view:has(.sctk)>.sct-hd{flex:none}#sc-game [data-sct-mount="messenger"]{flex:1;min-height:0;display:flex}
+#sc-game .sctk{flex:1;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(230px,320px) minmax(0,1fr);gap:14px}
+#sc-game .sctk-list{display:flex;flex-direction:column;gap:7px;overflow:auto;min-height:0}
+#sc-game .sct button.sctk-room{flex:none;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 11px;align-items:center;width:100%;padding:11px 13px;border:1px solid var(--sct-line);border-radius:10px;background:var(--sct-board);box-shadow:inset 0 0 22px rgba(80,130,255,.13)}
+#sc-game .sct button.sctk-room:hover,#sc-game .sct button.sctk-room.sctk-on{border-color:var(--sct-accent)}#sc-game .sct button.sctk-room.sctk-on{background:#0d1c42}
+#sc-game .sctk-room>i{grid-row:1/3;font-style:normal;font-size:23px;line-height:1;text-align:center}#sc-game .sctk-room>b{color:var(--sct-accent);min-width:0;overflow:hidden;white-space:nowrap}#sc-game .sctk-room.sctk-new>b{color:var(--sct-warn)}
+#sc-game .sctk-room>small{color:var(--sct-dim);font-size:13px;line-height:1.4;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#sc-game .sctk-room>small.sctk-at{font-size:12px;text-align:right}
+#sc-game .sctk-room>u{justify-self:end;min-width:21px;padding:0 6px;border-radius:11px;background:var(--sct-bad);color:#3d0a14;font-size:12px;font-weight:700;line-height:20px;text-align:center;text-decoration:none}
+#sc-game .sctk-chat{display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--sct-line);border-radius:10px;background:var(--sct-board);box-shadow:inset 0 0 22px rgba(80,130,255,.13);overflow:hidden}
+#sc-game .sctk-hd{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:11px 16px;border-bottom:1px solid var(--sct-line)}#sc-game .sctk-hd b{color:var(--sct-accent);font-size:16px}#sc-game .sctk-hd span:not(.sct-led){color:var(--sct-dim);font-size:13.5px}#sc-game .sct button.sctk-back{display:none;padding:5px 12px 5px 9px}
+#sc-game .sctk-log{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 16px;display:flex;flex-direction:column;gap:7px}#sc-game .sctk-log>:first-child{margin-top:auto}
+#sc-game .sctk-day{align-self:center;padding:3px 12px;border-radius:11px;background:var(--sct-chip);color:var(--sct-dim);font-size:12.5px}#sc-game .sctk-day:not(:first-child){margin-top:8px}
+#sc-game .sctk-row{display:flex;align-items:flex-end;gap:8px;max-width:100%}#sc-game .sctk-row.sctk-me{flex-direction:row-reverse}#sc-game .sctk-row small{flex:none;color:var(--sct-dim);font-size:11.5px;line-height:1.3}
+#sc-game .sctk-who{margin:5px 0 -3px 3px;color:var(--sct-accent);font-size:13px;font-weight:700}
+#sc-game .sctk-say{max-width:min(76%,560px);padding:8px 13px;border:1px solid var(--sct-line);border-radius:4px 13px 13px 13px;background:#12234c;font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+#sc-game .sctk-me .sctk-say{border-radius:13px 4px 13px 13px;border-color:var(--sct-warn);background:#2b2413;color:#fff3d6}
+#sc-game .sctk-note{width:min(430px,86%);padding:11px 15px 12px;border:1px solid var(--sct-line);border-left:3px solid var(--sct-warn);border-radius:8px;background:#0b1836}#sc-game .sctk-note h4{margin:0 0 6px;color:var(--sct-warn);font-size:15px}#sc-game .sctk-note p{margin:0;font-size:14.5px;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}#sc-game .sct .sctk-note button{margin-top:9px;padding:6px 14px;border:1px solid var(--sct-line);border-radius:8px;background:var(--sct-chip);font-size:13.5px}#sc-game .sct .sctk-note button:hover{border-color:var(--sct-accent)}
+#sc-game .sctk-typing{display:flex;align-items:center;gap:6px;padding:7px 4px;color:var(--sct-dim);font-size:13.5px}#sc-game .sctk-typing i{width:9px;height:9px;border-radius:50%;background:var(--sct-off);animation:sctk-lamp 1.2s infinite}#sc-game .sctk-typing i:nth-child(2){animation-delay:.2s}#sc-game .sctk-typing i:nth-child(3){animation-delay:.4s;margin-right:5px}
+@keyframes sctk-lamp{30%{background:var(--sct-warn);box-shadow:0 0 8px var(--sct-warn)}60%{background:var(--sct-off);box-shadow:none}}
+#sc-game .sctk-hint{margin:auto;padding:20px;color:var(--sct-dim);text-align:center}#sc-game .sctk-wait{flex:none;padding:7px 16px 8px;color:var(--sct-dim);font-size:13.5px}#sc-game .sct button.sctk-again{align-self:flex-end;padding:5px 12px;border:1px solid var(--sct-line);border-radius:8px;background:var(--sct-chip);font-size:13px}
+#sc-game .sctk-foot{flex:none;display:flex;gap:9px;align-items:stretch;padding:11px 13px;border-top:1px solid var(--sct-line)}#sc-game .sctk-foot textarea{flex:1;min-width:0;height:46px;box-sizing:border-box;resize:none;padding:10px 13px;border:1px solid var(--sct-line);border-radius:9px;background:#0a1531;color:var(--sct-ink);font:inherit;font-size:16px;line-height:1.5}#sc-game .sctk-foot textarea:focus{outline:2px solid var(--sct-accent);outline-offset:-1px}#sc-game .sctk-foot textarea::placeholder{color:var(--sct-dim)}
+@media (max-width:640px){#sc-game .sctk{grid-template-columns:minmax(0,1fr)}#sc-game .sctk .sctk-chat,#sc-game .sctk.sctk-open .sctk-list{display:none}#sc-game .sctk.sctk-open .sctk-chat{display:flex}#sc-game .sct button.sctk-back{display:block}#sc-game .sct-view:has(.sctk-open)>.sct-hd{display:none}#sc-game .sctk-log{padding:10px 11px}#sc-game .sctk-say{max-width:80%}#sc-game .sctk-hd{padding:8px 10px}#sc-game .sctk-foot{padding:9px}}
+@media (prefers-reduced-motion:reduce){#sc-game .sctk-typing i{animation:none;background:var(--sct-warn)}}
+`.trim();
+
+/** 대화 한 줄 — 제목이 있는 알림은 판으로, 나머지는 말풍선으로 */
+function bubble(m, prev, room, ui) {
+  const day = m.day ? `<div class="sctk-day">${esc(m.day)}</div>` : '', at = m.hm ? `<small>${esc(m.hm)}</small>` : '', me = m.from === 'me';
+  if (m.sys && (m.title || room.kind === 'notice')) {
+    const app = m.go && (ui.apps || []).find((a) => a.id === m.go);
+    return `${day}<div class="sctk-row"><div class="sctk-note">${m.title ? `<h4${ui.led ? ' class="sct-led sct-led-s"' : ''}>${esc(m.title)}</h4>` : ''}<p>${esc(m.body)}</p>${app ? `<button type="button" data-sct-go="${esc(app.id)}">${esc(`${app.icon || ''} ${app.name}`.trim())} 열기</button>` : ''}</div>${at}</div>`;
+  }
+  const who = room.kind === 'group' && !me && (!prev || prev.from !== m.from || m.day) ? `<div class="sctk-who">${esc(m.from)}</div>` : '';
+  return `${day}${who}<div class="sctk-row${me ? ' sctk-me' : ''}"><div class="sctk-say">${esc(m.body)}</div>${at}</div>`;
+}
+
+/**
+ * 톡방 본문. view = messenger.appView 결과, ui = { room(연 방 id), draft, busy(답장을 기다리는 방 id), led, apps([{ id, name, icon }]), max }
+ */
+function renderTalkHtml(view, ui = {}) {
+  const led = ui.led ? ' class="sct-led sct-led-s"' : '', room = view.rooms.find((r) => r.id === ui.room) || null;
+  const list = view.rooms.map((r) => `<button type="button" class="sctk-room${r === room ? ' sctk-on' : ''}${r.unread ? ' sctk-new' : ''}" data-sctk-room="${esc(r.id)}"><i>${esc(r.icon)}</i><b${led}>${esc(r.name)}</b><small class="sctk-at">${esc(r.lastAt)}</small>`
+    + `<small>${esc(r.last || r.status || '아직 나눈 톡이 없다')}</small>${r.unread ? `<u aria-label="안 읽은 톡 ${esc(r.unread)}">${esc(r.unread)}</u>` : ''}</button>`).join('');
+  let chat = '<p class="sctk-hint">방을 누르면 대화가 열린다</p>';
+  if (room) {
+    const waiting = ui.busy === room.id;
+    chat = `<div class="sctk-hd"><button type="button" class="sct-back sctk-back" data-sctk-back="1">‹ 목록</button><b${led}>${esc(room.name)}</b>${room.status ? `<span>${esc(room.status)}</span>` : ''}</div>`
+      + `<div class="sctk-log" role="log" data-sctk-log="${esc(room.id)}">${room.msgs.map((m, i) => bubble(m, room.msgs[i - 1], room, ui)).join('') || `<p class="sctk-hint">${room.can ? '먼저 말을 걸어 보자' : '아직 온 알림이 없다'}</p>`}`
+      + `${waiting ? '<div class="sctk-typing" role="status"><i></i><i></i><i></i>입력 중</div>' : room.again ? `<button type="button" class="sctk-again" data-sctk-again="${esc(room.id)}"${ui.busy != null ? ' disabled' : ''}>답장 받기</button>` : ''}</div>`
+      + (room.wait ? `<div class="sctk-wait">💤 ${esc(room.wait)} — 보내 두면 나중에 읽는다</div>` : room.away.length ? `<div class="sctk-wait">💤 ${room.away.map((a) => `${esc(a.name)} — ${esc(a.say)}`).join(' · ')}</div>` : '')
+      + (room.can ? `<div class="sctk-foot"><textarea rows="1" maxlength="${esc(ui.max || 300)}" aria-label="${esc(room.name)}에게 보낼 톡" placeholder="톡 보내기" enterkeyhint="send">${esc(ui.draft || '')}</textarea><button type="button" class="sct-go" data-sctk-send="${esc(room.id)}"${ui.busy != null ? ' disabled' : ''}>보내기</button></div>`
+        : `<div class="sctk-foot"><span class="sct-c-dim">${esc(room.why)}</span></div>`);
+  }
+  return `<div class="sctk${room ? ' sctk-open' : ''}"><div class="sctk-list">${list || '<p class="sctk-hint">아직 열린 방이 없다</p>'}</div><div class="sctk-chat">${chat}</div></div>`;
+}
+
+module.exports = { TALK_CSS, renderTalkHtml };
 
 });
 
@@ -13585,7 +13944,7 @@ function initState(schema, opts = {}) {
   if (boardMod.boardConfig(schema)) st.board = boardMod.initBoard();
   shopMod.ensureShops(schema, st); // 상점 (v0.96, v1.4.0 다중 — 단수 state.shop / 배열 state.shops[id])
   questMod.ensureQuestBoard(schema, st); // 의뢰판 (v1.7.9)
-  if (msgrMod.msgrConfig(schema)) st.msgr = msgrMod.initMsgr(); // 메신저 (v1.2.0)
+  if (msgrMod.msgrConfig(schema)) { st.msgr = msgrMod.initMsgr(); msgrMod.syncRooms(schema, st); } // 메신저 (v1.2.0) · 정해 둔 방 (v1.41.0)
   sheetMod.ensureSheets(schema, st); // 동적 시트 (v1.27.0) — 첫 상태부터 빈 칸
   return st;
 }
@@ -13681,7 +14040,7 @@ function reconcileState(schema, state) {
   if (boardMod.boardConfig(schema)) boardMod.ensureBoard(state);
   shopMod.ensureShops(schema, state); // 상점 (v0.96) — 같은 규약. v1.4.0: 단수→배열 전환 이관 포함
   questMod.ensureQuestBoard(schema, state); // 의뢰판 (v1.7.9) — 같은 규약
-  if (msgrMod.msgrConfig(schema)) msgrMod.ensureMsgr(state); // 메신저 (v1.2.0) — 같은 규약
+  if (msgrMod.msgrConfig(schema)) msgrMod.syncRooms(schema, state); // 메신저 (v1.2.0) — 같은 규약. 정해 둔 방은 여기서 표에 맞춘다 (v1.41.0)
   const m = (state.meta = state.meta || {});
   m.turn = m.turn ?? 0;
   m.setupDone = m.setupDone ?? false;
@@ -13737,7 +14096,7 @@ function changeMemoLines(schema, changeLog, ffDays = null, quiet = new Set()) {
     if (String(c.source || '').startsWith(frontMod.SOURCE_PREFIX)) continue;
     // 시간 우편함(skip_day/skip_min)은 건너뛴다 — 소비 결과가 아래 '시각' 줄이라 두 번 말하게 된다
     if (c.id === SKIP_DAY || c.id === SKIP_MIN) continue;
-    if (quiet.has(c.id)) continue;   // 장부용 변수 (v1.30.0)
+    if (quiet.has(c.id) || String(c.source || '').startsWith('msgr:')) continue;   // 장부용 변수 (v1.30.0) · 톡이 왔다는 표시 (v1.41.0)
     if (c.id === EPOCH_KEY) {
       if (!cfg) continue;
       const stamp = (e) => {
@@ -15363,7 +15722,11 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     if (sr?.rejected?.length) rejected.push({ id: '상점', why: `입고 ${sr.rejected.length}건 거부 — ${[].concat(sr.rejected).slice(0, 2).map(String).join('; ').slice(0, 80)}` });
   }
   // 5.9 메신저 선톡 (v1.2.0) — 선톡이 뜬 턴만 요청했으므로, 온 것만 붙인다
-  if (msgr != null && msgrMod.msgrConfig(schema)) msgrMod.applyDelta(schema, state, msgr);
+  if (msgr != null && msgrMod.msgrConfig(schema)) {
+    const got = msgrMod.applyDelta(schema, state, msgr);
+    changeLog.push(...got.changeLog);
+    noteTalk(schema, changeLog, got.rooms);
+  }
   // 5.95 의뢰판 (v1.7.9) — 게시 마감은 매 턴 시스템이 걷고(시간 소비 뒤라 새 날짜 기준), 온 게시만 얹는다
   if (questMod.questConfig(schema)) {
     const qnow = questMod.nowOf(schema, state, makeLookup);
@@ -15620,6 +15983,9 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   // 8.98 VN 무대 (v1.29.0) — 이번 응답에서 장소가 바뀐 자리. 켠 봇만 자리를 만들고, 매 턴 새로 쓴다(지난 인용이 남지 않게)
   if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, sendState, state, moveAt);
 
+  // 8.99 톡방 알림 (v1.41.0) — 이번 턴이 다 끝난 상태로 조건을 본다. 숫자는 이때 값으로 굳는다
+  if (msgrMod.msgrConfig(schema)) noteTalk(schema, changeLog, msgrMod.runNotices(schema, state));
+
   // 9. 턴 카운터
   state.meta.turn += 1;
 
@@ -15665,7 +16031,16 @@ function runInstant(schema, prevState, actionId) {
   applySets(schema, state, action.effects, null, changeLog, `action:${action.id}`);
   state.meta.actionLastUsed[action.id] = state.meta.turn;
   noteDeed(state, action.inject);
+  if (msgrMod.msgrConfig(schema)) msgrMod.runNotices(schema, state);   // 톡방 알림 (v1.41.0) — 영수증은 그 자리에서
   return { state, done: true, changeLog };
+}
+/** 새 톡이 온 방마다 변화 카드 한 장 (v1.41.0) — 정해 둔 방만. 보조 원장에는 안 싣는다 */
+function noteTalk(schema, changeLog, rooms) {
+  if (!msgrMod.msgrConfig(schema).rooms.length) return;
+  for (const r of rooms) {
+    const at = changeLog.find((c) => c.source === `msgr:${r.key}`);
+    if (at) { at.n += r.n; at.to = `톡 ${at.n}통`; } else changeLog.push({ id: r.name, from: null, to: `톡 ${r.n}통`, n: r.n, source: `msgr:${r.key}` });
+  }
 }
 /** 화면에서 한 일 하나를 다음 전송의 [한 일]에 얹는다 — 즉시 액션과 업그레이드(items[].inject)가 같이 쓴다. 상태를 바로 바꾼다 */
 function noteDeed(state, text) {
@@ -16764,7 +17139,7 @@ function parseAuxResponse(text) {
 }
 
 module.exports = {
-  initState, clone, reconcileState, makeLookup, coerce, applyListOps, applyChangesToState, resolveRelativeExpiry, sanitizeSuggestions, sanitizeConflicts, sanitizeDetected, consumeTimeSkips,
+  initState, clone, reconcileState, makeLookup, applySets, coerce, applyListOps, applyChangesToState, resolveRelativeExpiry, sanitizeSuggestions, sanitizeConflicts, sanitizeDetected, consumeTimeSkips,
   checkpointSlots: cpMod.slotsUsed, // 체크포인트 (v1.11.0) — 편집기 되감기 카드가 쓰는 칸 요약
   gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, // 사건 게이지 (v1.14.0) — 편집기 미리보기
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
@@ -17106,7 +17481,7 @@ function highlightCards(schema, changeLog, varById, dueNow = null, quiet = new S
   const keep = changeLog.filter((c) => (c.source === 'llm' || c.source?.startsWith('action:')
     || c.source?.startsWith('check:') || c.source?.startsWith('event:')
     || c.source?.startsWith('random:') || c.source?.startsWith('choice')
-    || c.source?.startsWith('scenario:') || c.source?.startsWith('secret:') || c.source?.startsWith('fight:') || c.source?.startsWith('checkpoint:'))
+    || c.source?.startsWith('scenario:') || c.source?.startsWith('secret:') || c.source?.startsWith('fight:') || c.source?.startsWith('checkpoint:') || c.source?.startsWith('msgr:'))
     // 시간 우편함(skip_day/skip_min)은 보조가 적어도 카드가 아니다 — 같은 턴에 시각으로 굳고 0이 된다 (v1.12.2,
     // 조퇴악녀 실기 "📊 분 진행 +5 (현재 5)": 현재는 이미 0인데 스탯 오른 것처럼 섰다. 보조 원장 changeMemoLines와 같은 규칙)
     && c.id !== SKIP_DAY && c.id !== SKIP_MIN && !quiet.has(c.id));
@@ -17125,6 +17500,8 @@ function highlightCards(schema, changeLog, varById, dueNow = null, quiet = new S
     if (!c.source?.startsWith('secret:') || varById[c.id]) continue;
     cards.push(`<div class="sim-card good">🔓 <b>${esc(String(c.id))}</b> ${esc(String(c.from ?? ''))} → <b>${esc(String(c.to ?? ''))}</b></div>`);
   }
+  // 새 톡 (v1.41.0) — 보낸 곳과 몇 통인지만. 내용은 톡방에서
+  for (const c of keep) if (c.source?.startsWith('msgr:') && !varById[c.id]) cards.push(`<div class="sim-card">💬 <b>${esc(String(c.id))}</b> ${esc(String(c.to ?? ''))}</div>`);
   // 판정 요약줄 — 성패가 색을 정한다 (성공 계열 초록 / 실패 계열 붉음).
   // ⚠ 등급 효과의 변수 변화도 source가 check:라서, "요약줄 = id가 변수가 아닌 것"으로 가른다
   const isCheckSummary = (c) => c.source?.startsWith('check:') && !varById[c.id];
@@ -24115,6 +24492,10 @@ const SCHEMA_MSGR_RULES = [
   '- **활성 방 하나만** 다음 인풋에 대화가 실립니다 — 비활성 방은 순수 패널 전용 (서사가 모름). 토큰 설계의 핵심이니 바꾸지 마세요.',
   '- `notesVar`에 "이름 — 변화" 꼴 list 변수를 연결하면 답장 생성에 인물 최근 변화가 실립니다. 인물 말투·설정은 캐릭터 로어북(이름 키워드 문항)에서 자동 발췌됩니다.',
   '- `guide`에 문자 말투(길이·이모티콘·초성체 등)를 적으세요. `when` 조건이 거짓인 턴엔 선톡·발신이 멈춥니다 (통신 두절) — 열람은 항상 가능합니다.',
+  '- **정해 둔 방 (v1.41.0, 태블릿 봇 전용)** — `rooms`를 적으면 유저가 방을 파는 대신 봇이 정한 방이 조건에 따라 열립니다. `contactsVar`는 필요 없고, `party.tabs`에 `{ "id", "label", "icon", "panel": "messenger" }` 탭이 있어야 합니다. '
+  + '`rooms: [{ "id", "label"?, "icon"?, "sub"?, "members": ["이름" | { "name", "when" }], "when"?, "notice"? }]` — 둘 이상이면 단체방(label 필수), `notice: true`면 시스템 알림만 오는 방(사람 없음, label 필수).',
+  '- `notices: [{ "id", "room", "when", "key"?, "title"?, "text", "go"?, "from"?, "quiet"? }]` — 시스템이 쓰는 알림. `when`이 참이 되는 순간, 또는 참인 채로 `key`(식) 값이 바뀌면 한 통. 날마다·주마다 와야 하면 `key`에 날·주차를 넣으세요. `text`는 자리표시자(그때 값으로 굳음), `go`는 누르면 여는 탭 id, `quiet: true`는 안 읽음 숫자를 안 올립니다.',
+  '- `people: { "이름": { "voice", "now", "status", "away": { "when", "say" }, "onTalk": [{ "set", "expr" }] } }` — 말투 · 답장 요청에 줄 지금 상태 · 방 머리 글 · 답 못 하는 때 · **그날 첫 답장**에 한 번 내는 효과(set만, rand 금지). `context`는 모든 답장 요청에 붙는 지금(날짜·장소). `carry: "day"`면 오늘 나눈 마지막 방 하나가 켜고 끄기 없이 본편에 실립니다.',
 ];
 
 // 상점(shop, v0.96) — 시스템 상점.
@@ -25393,6 +25774,7 @@ function varReferenceIndex(schema) {
   if (schema.messenger) {
     add(schema.messenger.contactsVar, '메신저', '연락처 목록');
     add(schema.messenger.notesVar, '메신저', '인물 변화 목록');
+    msgrRefs(schema.messenger, { ex: (e, what) => ex(e, '메신저', what), tpl: (t, what) => tpl(t, '메신저', what), set: (id, what) => add(id, '메신저', what) });
   }
   if (schema.shop) {
     add(schema.shop.currency, '상점', '지갑'); add(schema.shop.buyTo, '상점', '구매 목록');
@@ -25464,6 +25846,15 @@ function idsUsedElsewhere(schema) {
 // 검증을 통과할 때만 적용한다.
 
 /** 식이 지울 id를 건드리나 (토큰 기반 — 문자열 리터럴 안의 같은 낱말에 안 속는다) */
+/** 정해 둔 방(messenger.rooms · notices · people)이 식 · 글 · 효과로 쓰는 자리를 차례로 부른다 (v1.41.0) */
+function msgrRefs(M, { ex, tpl, set }) {
+  const list = (x) => (Array.isArray(x) ? x : []).filter((o) => o && typeof o === 'object');
+  tpl(M.context, '답장 요청에 붙는 지금');
+  for (const r of list(M.rooms)) { const at = `방 '${r.label || r.id}'`; ex(r.when, at); tpl(r.sub, at); for (const m of list(r.members)) ex(m.when, at); }
+  for (const n of list(M.notices)) { const at = `알림 '${n.id}'`; ex(n.when, at); ex(n.key, at); tpl(n.title, at); tpl(n.text, at); }
+  for (const [name, p] of Object.entries(M.people && typeof M.people === 'object' ? M.people : {})) { const at = `'${name}'의 답장 설정`; tpl(p?.now, at); tpl(p?.status, at); ex(p?.away?.when, at); tpl(p?.away?.say, at); for (const f of list(p?.onTalk)) { set(f.set, at); ex(f.expr, at); } }
+}
+
 function exprHits(expr, doomed) {
   if (typeof expr !== 'string' || !expr.trim()) return false;
   try { return referencedVars(expr).some((id) => doomed.has(id)); } catch { return false; }
@@ -25753,6 +26144,10 @@ function planVarPurge(schema0, rootIds) {
   if (schema.messenger && typeof schema.messenger === 'object') {
     dropWhen(schema.messenger, 'when', '메신저', '여는 조건');
     for (const [k, nm] of [['contactsVar', '연락처 목록'], ['notesVar', '인물 변화 목록']]) if (doomed.has(schema.messenger[k])) block('메신저', `${nm} 변수 '${schema.messenger[k]}'`);
+    // 정해 둔 방 (v1.41.0) — 방 · 알림 · 사람이 쓰는 변수는 빼낼 자리가 없다. 먼저 고치게 막는다
+    const used = new Set();
+    msgrRefs(schema.messenger, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
+    for (const what of used) block('메신저', what);
   }
   if (schema.questBoard && typeof schema.questBoard === 'object') {
     const Q = schema.questBoard;
@@ -32557,13 +32952,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       wrap.appendChild(aiTools());
       return wrap;
     }
-    const M = schema.messenger;
+    const M = schema.messenger, fixed = Array.isArray(M.rooms) ? M.rooms.length : 0;   // 정해 둔 방 (v1.41.0) — 방과 알림은 🧾 JSON이나 AI로 고친다
     wrap.appendChild(h('header', { class: 'sce-board-head' },
       h('div', {}, h('h3', {}, '메신저'),
         h('p', {}, '연락처, 선톡 규칙, 문자 말투를 순서대로 설정해요. 방과 대화 기록은 현재 세이브에 보관됩니다.')),
       h('div', { class: 'sce-board-summary' },
         h('span', {}, `${M.icon || '📱'} ${M.label || '메신저'}`),
-        h('span', {}, `연락처 ${M.contactsVar || '미연결'}`),
+        h('span', {}, fixed ? `정해 둔 방 ${fixed}개 · 알림 ${(M.notices || []).length}개` : `연락처 ${M.contactsVar || '미연결'}`),
         h('span', {}, `선톡 ${M.firstChance ?? 0.25}`),
         h('span', {}, `쿨 ${M.cooldown ?? 3}턴`),
         M.medium === 'letter' ? h('span', {}, '✉ 편지') : null)));
@@ -32574,7 +32969,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           { cls: 'sce-w-m', ph: '메신저' }), '채팅 상단 버튼과 패널 제목에 보여요.'),
         field('아이콘', bindInput(M.icon, (x) => { M.icon = x || undefined; rerender(); },
           { cls: 'sce-w-s', ph: '📱' }), '메신저 버튼 앞에 표시할 아이콘이에요.'),
-        field('연락처 목록', bindSelect(M.contactsVar ?? '', lists.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
+        fixed ? field('대화 상대', h('span', {}, M.rooms.map((r) => r?.label || (r?.members || []).map((m) => m?.name ?? m).join('·')).join(' · ')), '방이 정해져 있는 톡방이에요. 방 · 알림 · 사람은 아래 AI 도구나 JSON 관리자에서 고쳐요.')
+          : field('연락처 목록', bindSelect(M.contactsVar ?? '', lists.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
           (x) => { M.contactsVar = x; rerender(); }), '이 목록에 있는 이름으로만 새 대화방을 만들 수 있어요.'),
         field('인물 변화 목록', bindSelect(M.notesVar ?? '',
           [['', '(사용 안 함)'], ...lists.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])],
@@ -46818,6 +47214,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const boardMod = SimCore.require('board');       // 커뮤니티 보드 (v0.95)
   const shopMod = SimCore.require('shop');         // 상점 (v0.96)
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
+  const talkMod = SimCore.require('msgrapp');      // 💬 톡방 앱 (v1.41.0) — 태블릿 안의 메신저 화면
   const questMod = SimCore.require('quest');       // 의뢰판 (v1.7.9)
   const mapMod = SimCore.require('map');           // 지도 (v1.23.0)
   const vnMod = SimCore.require('vn');             // 🎬 VN 무대 (v1.29.0)
@@ -48365,13 +48762,14 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   let shopView = { shopId: null, cat: null, exchQty: '' };  // shopId: 다중 상점 대상(null=단수/첫) · cat: 카테고리 | '__sell' | '__exch'
   let shopBusy = false;
   // 메신저 패널 (v1.2.0) — 방 목록/방 안/방 만들기 3면 상태 머신
-  let msgrView = { mode: 'list', roomId: null, kind: 'dm', picked: [], gname: '' };
+  let msgrView = { mode: 'list', roomId: null, kind: 'dm', picked: [], gname: '', drafts: {} };   // drafts: 방마다 쓰다 만 톡 (v1.41.0 톡방 앱)
   let questView = { tab: 'offers' };                // 의뢰판 (v1.7.9): 'offers' 게시 | 'mine' 수주 중
   let mapBgShown = { sheet: null, url: null, ask: null };   // 지도 뒤에 지금 깔린 장소 배경 (v1.34.0)
   let mapUi = { cat: null, sel: null, sheet: null }; // 지도 (v1.23.0): 분류 거르기 · 고른 장소 열쇠 · 구경 중인 장(v1.26.0, null = 지금 여기를 따라간다)
   let scheduleView = { confirm: false };             // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나
   let questBusy = false;
   let msgrBusy = false;                             // 메신저 전용 보조 호출 진행 중
+  let msgrBusyRoom = null;                          // 그 답장을 기다리는 방 (v1.41.0)
   let startPresetId = null;  // 이 캐릭터에 저장된 새 시작 프리셋 (v0.85.2 — 새 채팅마다 자동 적용)
   let startPresetKey = null; // 그 저장 키 (sim:start-preset:<캐릭터>)
 
@@ -50337,14 +50735,14 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         };
         // 걸어 둔 액션의 ✓ — 다른 데(조작줄 · 상태창)서 걸거나 풀어도 따라간다
         const marks = async () => {
-          const on = vnArmed(), sig = on.join();
+          const on = vnArmed(), news = utilButtonSpecs().some((x) => x.news), sig = `${on.join()}${news ? '|새 톡' : ''}`;   // 안 읽은 톡 점도 같이 (v1.41.0)
           if (me.armed === sig || gone()) return;
           me.armed = sig;
           const btns = vnMem().btns.get(me.n) || [];
           for (let k = 0; k < btns.length; k++) {
-            if (btns[k].kind !== 'action') continue;
+            if (btns[k].kind !== 'action' && btns[k].key !== 'party') continue;
             const el = await vnPart(top.el, `sim-hitvn-btn-${k}`, used);
-            if (el) await vnSetClass(el, 'sim-vn-armed', on.includes(btns[k].tab));
+            if (el) await (btns[k].kind === 'action' ? vnSetClass(el, 'sim-vn-armed', on.includes(btns[k].tab)) : vnSetClass(el, 'sim-vn-new', news));
           }
         };
         me.strip = t.strip;
@@ -50680,7 +51078,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const specs = [];
     if (session && schema) {
       const p = partyMod.partyButtonSpec(schema);
-      if (p) specs.push({ key: 'party', kind: 'party', tab: null, ...p });
+      const inTablet = (kind) => schema.party?.nav === 'apps' && partyMod.partyTabs(schema).some((t) => t.panel === kind);   // 태블릿 앱으로 들어간 것은 단추를 따로 안 둔다 (v1.31.0 일정 · v1.32.0 지도 · v1.41.0 톡방)
+      const news = inTablet('messenger') ? msgrMod.unread(session.current) : 0;   // 안 읽은 톡 — 우상단 단추는 숫자, VN 단추는 점
+      if (p) specs.push({ key: 'party', kind: 'party', tab: null, ...p, ...(news ? { news } : {}) });
       // 탭별 플로팅 버튼 (v0.89) — fab이 적힌 탭마다 전용 버튼. 누르면 그 탭으로 바로 열린다.
       for (const f of partyMod.partyFabSpecs(schema)) {
         specs.push({ key: `partytab_${f.id}`, kind: 'party', tab: f.id, label: f.label, icon: f.icon });
@@ -50704,13 +51104,12 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       }
       // 지도 (v1.23.0) — 게임 패널 7호. 보기 전용이라 게이트가 없다
       const mp = mapMod.mapButtonSpec(schema);
-      const inTablet = (kind) => schema.party?.nav === 'apps' && partyMod.partyTabs(schema).some((t) => t.panel === kind);   // 태블릿 앱으로 들어간 것은 단추를 따로 안 둔다 (v1.31.0 일정 · v1.32.0 지도)
       if (mp && !inTablet('map')) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
       const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0)
       if (sc && !inTablet('schedule')) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
       // 메신저 (v1.2.0) — 게임 패널 5호. 열람은 항상이므로 when이 닫혀도 버튼은 둔다 (보드 규약)
       const mg = msgrMod.msgrConfig(schema);
-      if (mg) specs.push({ key: 'msgr', kind: 'msgr', tab: null, label: mg.label, icon: mg.icon });
+      if (mg && !inTablet('messenger')) specs.push({ key: 'msgr', kind: 'msgr', tab: null, label: mg.label, icon: mg.icon });
     }
     return specs;
   }
@@ -50727,7 +51126,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const old = utilBtnIds, wanted = utilBtnIds = new Set(specs.map((sp) => UTIL_BTN_PREFIX + sp.key));
     await Promise.all([
       ...specs.map((sp) => Risuai.registerButton(
-        { name: sp.label, icon: escapeText(sp.icon), iconType: 'html', location: 'action', id: UTIL_BTN_PREFIX + sp.key },
+        { name: sp.news ? `${sp.label} 💬${sp.news}` : sp.label, icon: escapeText(sp.icon), iconType: 'html', location: 'action', id: UTIL_BTN_PREFIX + sp.key },
         // 프로미스를 돌려줘야 클릭 처리가 클릭 단위로 직렬화된다 (v0.42 교훈)
         () => openGamePanel(sp.kind, sp.tab),
       )),
@@ -51045,7 +51444,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -51059,7 +51458,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   function applyGameCss() {
     let el = document.getElementById('sc-game-custom');
     if (!el) { el = document.createElement('style'); el.id = 'sc-game-custom'; document.head.appendChild(el); }
-    const css = gameKind === 'party' ? [schema?.party?.css, schema?.party?.nav === 'apps' && schema.map?.css].filter(Boolean).join('\n')   // 태블릿 안의 지도도 제 모양으로
+    const css = gameKind === 'party' ? [schema?.party?.css, schema?.party?.nav === 'apps' && schema.map?.css, schema?.party?.nav === 'apps' && schema.messenger?.css].filter(Boolean).join('\n')   // 태블릿 안의 지도 · 톡방도 제 모양으로
       : gameKind === 'calendar' ? schema?.calendar?.css
         : gameKind === 'board' ? schema?.board?.css
           : gameKind === 'shop' ? shopMod.shopConfig(schema, shopView?.shopId ?? undefined)?.css
@@ -51088,7 +51487,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     boardView = { mode: 'list', postId: null, cat: null };  // 보드는 열 때마다 목록·전체 칸부터
     // 상점은 열 때마다 첫 카테고리부터. 다중 상점(v1.4.0)은 버튼이 목적지 상점 id를 tab으로 들고 온다
     shopView = { shopId: kind === 'shop' ? tabId : null, cat: null, exchQty: '' };
-    msgrView = { mode: 'list', roomId: null, kind: 'dm', picked: [], gname: '', draft: '' }; // 메신저는 방 목록부터
+    msgrView = { mode: 'list', roomId: null, kind: 'dm', picked: [], gname: '', draft: '', drafts: {} }; // 메신저는 방 목록부터
     questView = { tab: 'offers' };   // 의뢰판은 열 때마다 게시부터
     mapBgShown = { sheet: null, url: null, ask: null };
     mapUi = { cat: null, sel: null, sheet: null };   // 지도는 열 때마다 전체·고른 것 없이 · 지금 여기의 장부터
@@ -51469,13 +51868,14 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     }
     const mapAt = box.querySelector('[data-sct-mount="map"]'), mapNow = mapAt && mapViewNow();
     if (mapNow) mapBody(mapAt, mapNow, { led: view.led });
+    const talkAt = box.querySelector('[data-sct-mount="messenger"]'), settle = talkAt && talkBody(talkAt, root, view);   // 💬 톡방 (v1.41.0)
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
       if (!b) { if (ev.target === root) closeGamePanel(); return; }
       if (b.disabled) return;
       const d = (k) => b.getAttribute(`data-sct-${k}`);
       if (d('close') != null) return closeGamePanel();
-      if (d('go') != null) { gameOpenTab = d('go') === tabletMod.HOME ? null : d('go'); gameOpenSlot = null; gameNotice = null; scheduleView.confirm = false; renderGamePanel(); return; }
+      if (d('go') != null) { gameOpenTab = d('go') === tabletMod.HOME ? null : d('go'); if (!gameOpenTab) msgrView.roomId = null; gameOpenSlot = null; gameNotice = null; scheduleView.confirm = false; renderGamePanel(); return; }
       if (d('slot') != null) { gameOpenSlot = gameOpenSlot === d('slot') ? null : d('slot'); gameNotice = null; renderGamePanel(); return; }
       if (d('pick') != null) { const p = d('pick'), i = p.indexOf('|'), keep = gameOpenSlot; onPartyPick(p.slice(0, i), p.slice(i + 1), keep); return; }
       if (d('buy') != null) { onUpgradeClick(d('buy')); return; }
@@ -51484,7 +51884,59 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     root.replaceChildren(box);
     const now = root.querySelector('.sct-view');
     if (at && now && now.getAttribute('data-sct-view') === at.id) now.scrollTop = at.top;
+    if (settle) settle();
     ledMod.lightLeds(box, window).catch((e) => console.log('[simcore] 전광판 글자 실패:', e.message));   // 💡 (v1.34.0)
+  }
+
+  // ── 💬 톡방 앱 (v1.41.0) — 태블릿 안. 그림은 코어(msgrapp.js), 여기는 방 고르기 · 보내기 · 글칸과 스크롤 지키기 ──
+  /** 톡방을 끼우고, 화면에 붙은 뒤 할 일(글칸 · 스크롤 되돌리기)을 돌려준다. old = 다시 그리기 전 화면 */
+  function talkBody(mount, old, view) {
+    const cfg = msgrMod.msgrConfig(schema);
+    if (!cfg) return null;
+    let v = msgrMod.appView(schema, session.current);
+    const id = v.rooms.some((r) => r.id === msgrView.roomId) ? msgrView.roomId : null;
+    msgrView.roomId = id;
+    if (id != null && v.rooms.find((r) => r.id === id).unread) {   // 열면 읽은 것. 턴 중에는 저장하지 않는다 — 직전 스냅샷을 전송 단계 상태로 덮는다
+      msgrMod.markRead(session.current, id);
+      v = msgrMod.appView(schema, session.current);
+      if (!turnBusy) boardSaveNow('톡방 읽음');
+      syncUtilButtons();
+    }
+    const was = old.querySelector('.sctk textarea'), log0 = old.querySelector('.sctk-log'), same = log0 && log0.getAttribute('data-sctk-log') === String(id);
+    const caret = was && same && document.activeElement === was ? [was.selectionStart, was.selectionEnd] : null;
+    const top = same && log0.scrollHeight - log0.scrollTop - log0.clientHeight > 60 ? log0.scrollTop : null;   // 위로 올려 읽던 중이면 그 자리
+    mount.innerHTML = talkMod.renderTalkHtml(v, { room: id, draft: msgrView.drafts[id], busy: msgrBusy ? msgrBusyRoom : null, led: view.led, max: msgrMod.msgLen(cfg), apps: view.tabs });
+    mount.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null, d = (k) => b && b.getAttribute(`data-sctk-${k}`);
+      if (!b || b.disabled) return;
+      if (d('room') != null) { msgrView.roomId = Number(d('room')); gameNotice = null; renderGamePanel(); }
+      else if (d('back') != null) { msgrView.roomId = null; gameNotice = null; renderGamePanel(); }
+      else if (d('send') != null) talkSend(Number(d('send')));
+      else if (d('again') != null) callMsgrAux(Number(d('again')));
+    });
+    const ta = mount.querySelector('textarea');
+    if (ta) {
+      ta.oninput = () => { msgrView.drafts[id] = ta.value; };
+      ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); talkSend(id); } };   // isComposing — 한글을 맺는 Enter에는 안 보낸다
+    }
+    return () => {
+      const log = mount.querySelector('.sctk-log');
+      if (log) log.scrollTop = top != null ? top : log.scrollHeight;
+      if (ta && caret) { ta.focus({ preventScroll: true }); try { ta.setSelectionRange(caret[0], caret[1]); } catch { /* 글이 짧아졌다 */ } }
+    };
+  }
+
+  async function talkSend(roomId) {
+    if (msgrBusy || !session) return;
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }   // 쓰던 글은 그대로 남는다
+    const body = String(msgrView.drafts[roomId] || '').trim(), can = msgrMod.canSend(schema, session.current, roomId);
+    if (!body) return;
+    if (!can.ok) { gameNotice = `🔒 ${can.reason}`; renderGamePanel(); return; }
+    if (!msgrMod.userMsg(schema, session.current, roomId, body)) return;
+    msgrView.drafts[roomId] = '';
+    gameNotice = null;
+    await boardSaveNow('톡 보냄');
+    if (can.wait) renderGamePanel(); else await callMsgrAux(roomId);   // 답할 사람이 없으면 남겨만 둔다
   }
 
   function renderPartyPanel(root) {
@@ -52191,7 +52643,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       const pool = lore.filter((l) => l && !profileMod.isSchemaLore(l)); // 프로필(⚙simcore:이름)도 빼고 (v1.24.0 — 이름이 인물과 같으면 걸렸다)
       for (const name of members) {
         const hit = msgrMod.personaEntry(pool, name);
-        if (hit) parts.push(`◆ ${name}\n${String(hit.content || '').trim().slice(0, 700)}`);
+        if (hit) parts.push(`◆ ${name}\n${msgrMod.personaText(hit.content, 700)}`);
       }
       return parts.join('\n').slice(0, 2800);
     } catch { return ''; }
@@ -52203,8 +52655,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const room = session.current.msgr?.rooms?.find((r) => r.id === roomId);
     if (!room) return;
     const cfg = msgrMod.msgrConfig(schema);
-    msgrBusy = true;
-    gameNotice = cfg?.medium === 'letter' ? '⏳ 답장이 오는 중…' : '⏳ 상대가 입력 중…';
+    const app = cfg.rooms.length > 0;   // 톡방 앱 (v1.41.0) — 기다리는 표시는 대화 안의 램프가 한다
+    msgrBusy = true; msgrBusyRoom = roomId;
+    gameNotice = app ? null : cfg?.medium === 'letter' ? '⏳ 답장이 오는 중…' : '⏳ 상대가 입력 중…';
     renderGamePanel();
     try {
       const prompt = msgrMod.interactionPrompt(schema, session.current, roomId, {
@@ -52221,8 +52674,10 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         const delta = msgrMod.parseInteraction(res, engine.extractJsonObject);
         if (delta) {
           const r = msgrMod.applyDelta(schema, session.current, delta);
-          msgrMod.markRead(session.current, roomId);   // 보고 있는 방 — 안읽음 즉시 소거
-          await boardSaveNow('메신저 답장');
+          // 보고 있는 방이면 바로 읽은 것 — 딴 방 · 홈으로 갔거나 닫았으면 안 읽음으로 남긴다 (v1.41.0)
+          const seen = gameVisible && msgrView.roomId === roomId && (gameKind === 'msgr' || (gameKind === 'party' && partyMod.partyTabs(schema).find((t) => t.id === gameOpenTab)?.panel === 'messenger'));
+          if (seen) msgrMod.markRead(session.current, roomId);
+          if (r.changeLog.length) await commitPanelChanges({}, '톡방 답장'); else await boardSaveNow('메신저 답장');   // 그날 대화 효과가 났으면 상태창까지
           gameNotice = r.received ? null : (cfg?.medium === 'letter' ? '답장이 오지 않았어요' : '읽씹이네요 — 답이 없어요');
         } else {
           gameNotice = '⚠ 응답을 알아듣지 못했어요 — 다시 시도해 보세요';
@@ -52234,8 +52689,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     } catch (e) {
       gameNotice = `⚠ 메신저 호출 실패: ${e.message}`;
     } finally {
-      msgrBusy = false;
+      msgrBusy = false; msgrBusyRoom = null;
       renderGamePanel();
+      syncUtilButtons();
     }
   }
 
@@ -52320,7 +52776,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       card.appendChild(bar);
     } else if (msgrView.mode === 'room' && room) {
       // ── 방 안 — 말풍선 + 입력. 열람 즉시 안읽음 소거 ──
-      if (room.unread) { msgrMod.markRead(session.current, room.id); boardSaveNow('메신저 읽음'); }
+      if (room.unread) { msgrMod.markRead(session.current, room.id); if (!turnBusy) boardSaveNow('메신저 읽음'); }
       const isActive = msgr.active === room.id;
       const head = el('div', 'scm-head',
         `${room.kind === 'group' ? '👥' : '💬'} ${room.name}${room.kind === 'group' ? ` (${room.members.join(', ')})` : ''}`);
@@ -52371,12 +52827,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       const doSend = async () => {
         const body = ta.value.trim();
         if (!body || msgrBusy) return;
+        if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }   // 턴 중에 적으면 응답이 덮어 사라진다 (v1.41.0)
         msgrMod.userMsg(schema, session.current, room.id, body);
         msgrView.draft = '';
         await boardSaveNow('메신저 발신');
         callMsgrAux(room.id);   // 렌더는 callMsgrAux가 한다 (⏳ → 답장)
       };
-      ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } };
+      ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doSend(); } };   // 한글을 맺는 Enter에는 안 보낸다 (v1.41.0)
       card.appendChild(ta);
       const sendBar = el('div', 'scb-toolbar');
       sendBar.appendChild(btn(letter ? '보내기' : '전송', doSend));

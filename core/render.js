@@ -326,7 +326,7 @@ function highlightCards(schema, changeLog, varById, dueNow = null, quiet = new S
   const keep = changeLog.filter((c) => (c.source === 'llm' || c.source?.startsWith('action:')
     || c.source?.startsWith('check:') || c.source?.startsWith('event:')
     || c.source?.startsWith('random:') || c.source?.startsWith('choice')
-    || c.source?.startsWith('scenario:') || c.source?.startsWith('secret:') || c.source?.startsWith('fight:') || c.source?.startsWith('checkpoint:'))
+    || c.source?.startsWith('scenario:') || c.source?.startsWith('secret:') || c.source?.startsWith('fight:') || c.source?.startsWith('checkpoint:') || c.source?.startsWith('msgr:'))
     // 시간 우편함(skip_day/skip_min)은 보조가 적어도 카드가 아니다 — 같은 턴에 시각으로 굳고 0이 된다 (v1.12.2,
     // 조퇴악녀 실기 "📊 분 진행 +5 (현재 5)": 현재는 이미 0인데 스탯 오른 것처럼 섰다. 보조 원장 changeMemoLines와 같은 규칙)
     && c.id !== SKIP_DAY && c.id !== SKIP_MIN && !quiet.has(c.id));
@@ -345,6 +345,8 @@ function highlightCards(schema, changeLog, varById, dueNow = null, quiet = new S
     if (!c.source?.startsWith('secret:') || varById[c.id]) continue;
     cards.push(`<div class="sim-card good">🔓 <b>${esc(String(c.id))}</b> ${esc(String(c.from ?? ''))} → <b>${esc(String(c.to ?? ''))}</b></div>`);
   }
+  // 새 톡 (v1.41.0) — 보낸 곳과 몇 통인지만. 내용은 톡방에서
+  for (const c of keep) if (c.source?.startsWith('msgr:') && !varById[c.id]) cards.push(`<div class="sim-card">💬 <b>${esc(String(c.id))}</b> ${esc(String(c.to ?? ''))}</div>`);
   // 판정 요약줄 — 성패가 색을 정한다 (성공 계열 초록 / 실패 계열 붉음).
   // ⚠ 등급 효과의 변수 변화도 source가 check:라서, "요약줄 = id가 변수가 아닌 것"으로 가른다
   const isCheckSummary = (c) => c.source?.startsWith('check:') && !varById[c.id];

@@ -3,6 +3,7 @@
 const { compile, referencedVars, ExprError } = require('./expr');
 const fightMod = require('./fight'); // 전투 안무 (v1.6.0) — checks[].fight 검증·예약 이름
 const tabletMod = require('./tablet');
+const msgrMod = require('./messenger');
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 예약 이름 sec_<id>·종류·단계 검증
 const cpMod = require('./checkpoint'); // 체크포인트 (v1.11.0) — 되감기 효과·칸 짝 검증
 const frontMod = require('./front'); // 무대 뒤 (v1.12.0) — 예약 이름 fr_·frs_·문턱·개입 효과 검증
@@ -1518,8 +1519,10 @@ function validateSchema(schema) {
         if (M[k] != null && typeof M[k] !== 'string') err(`$.messenger.${k}`, `${name}(${k})은 문자열이어야 함`);
       }
       // 연락처 풀 — 방 파기의 유일한 근거 (유저 결정: 파티/동료 축과 같이 움직인다)
+      msgrMod.validateRooms(schema, { allIds, varById: Object.fromEntries((schema.vars || []).map((v) => [v.id, v])), err, warn, checkExpr, checkTemplateRefs });   // 정해 둔 방 (v1.41.0)
       const cv = (schema.vars || []).find((v) => v.id === M.contactsVar);
-      if (!M.contactsVar || typeof M.contactsVar !== 'string') err('$.messenger.contactsVar', '연락처 목록 변수(contactsVar)가 필요합니다 — 방은 이 목록의 인물과만 팔 수 있어요');
+      if (Array.isArray(M.rooms) && M.rooms.length) { /* 방이 정해져 있으면 연락처가 필요 없다 */ }
+      else if (!M.contactsVar || typeof M.contactsVar !== 'string') err('$.messenger.contactsVar', '연락처 목록 변수(contactsVar)가 필요합니다 — 방은 이 목록의 인물과만 팔 수 있어요');
       else if (!cv) err('$.messenger.contactsVar', `연락처 변수 '${M.contactsVar}'가 vars에 없음`);
       else if (cv.type !== 'list') err('$.messenger.contactsVar', `연락처 '${M.contactsVar}'는 list 타입이어야 함 (현재: ${cv.type})`);
       if (M.notesVar != null) {

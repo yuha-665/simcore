@@ -344,6 +344,7 @@ function buildSchema(people, pics) {
           expr: `${v('did')} + (${v('did')} == "휴식" and went != "—" ? " · " + went + " 나들이" : "") + (${v('res')} == "불량" ? " 불량(전부 버림)" : (${v('got')} > 0 ? " " + ${v('got')} + ${unit}${` + (${Object.keys(GOODS).map((j) => `${v('did')} == ${Q(j)}`).join(' or ')} ? " " + ${v('res')} : "")`} : ""))` },
       ];
     }),
+    ...LIVE.derived,
   ];
 
   // ═══ 📅 배정 · ⏩ ═══

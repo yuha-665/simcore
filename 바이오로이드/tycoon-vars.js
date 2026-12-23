@@ -1044,6 +1044,11 @@ console.log('━━ 📡 라이브 방송 ━━');
     const g = [go(TWO, { cast_who: '카나타' }), go(TWO, { cast_who: '카나타', b_in: true }), go(TWO, { a_down: 2 }), go(TWO, { grow_who: '아즈키', grow_left: 3, grow_mix: '단백' })].map((r) => r.done);
     return [J(g) === J([false, true, false, false]), J(g)];
   });
+  check('방송 — 누구와: 고른 사람이 방송 내내 함께 있는 것으로 전해진다. 진행자와 쉬는 사람은 빠진다', () => {
+    const co = (v) => look(TWO, fresh(TWO, v), 'cast_co'), pick = (v, x) => SC.require('party').applyPartyPick(TWO, fresh(TWO, v), 'cast_with', x).ok, both = { b_in: true, cast_with: '다 같이' }, a = air(TWO, go(TWO, both).state);
+    const got = [co(both), co({ b_in: true, cast_with: '카나타' }), co({ ...both, cast_who: '카나타' }), co({ b_in: true }), co({ b_in: true, cast_with: '아즈키' }), co({ cast_with: '다 같이' }), co({ ...both, b_down: 1 })], can = [pick({ b_in: true }, '카나타'), pick({ b_in: true }, '다 같이'), pick({ b_in: true }, '아즈키'), pick({}, '카나타'), pick({}, '다 같이'), pick({ ...both }, '혼자')];
+    return [J(got) === J(['카나타', '카나타', '아즈키', '', '', '', '']) && J(can) === J([true, true, false, false, false, true]) && /함께 나오는 사람: 카나타/.test(String(a.s.promptBlock)) && a.st.stream.live.with === '카나타' && !a.st.stream.live.topic.includes('카나타'), J([got, can, a.st.stream.live])];
+  });
   check('방송 — 끝내기 · 하루 마감이면 다음 글은 보통 화면. 마감은 그대로 정산된다', () => {
     const st = air(TWO, go(TWO).state).st, end = air(TWO, engine.runInstant(TWO, st, 'cast_end').state).st, z = turn(TWO, st, { arm: ['sleep'] }).state;
     return [!end.stream.live && !z.vars.cast_on && !z.stream.live && look(TWO, z, 'hour') === 7 && z.vars.location === '숙소', J([end.stream.live, z.vars.cast_on, look(TWO, z, 'hour')])];

@@ -54,10 +54,10 @@ const CASES = [
       return { ok: v.rooms.length === 6 && of('섹터 7 협동조합').msgs.some((m) => m.title === '납품 마지막 날') && of('섹터 7 협동조합').msgs.some((m) => m.title === '다음 달 시세표') && of('중앙신용청').msgs.some((m) => /^이번 주 이자/.test(m.title)) && of('카나타').unread === 1, say: `첫 응답 뒤 안 읽은 톡 ${v.unread}통 · 방 ${v.rooms.length}개` };
     } }] : []),
   // 라이브 방송 — 평일 오후, 봇에 있는 사람 모두 깨어 있다(새 인물을 더하고 다시 만들면 그 사람도). 📡 방송 앱에서 켜면 저녁 휴게실에서 나온다
-  { file: '11-방송', day: 15, hour: 14, vars: { ...LIVING, ...STOCK, ...NEWS, credits: 900, fame: 120, ...Object.fromEntries(S.vars.filter((v) => /^[a-z]_in$/.test(v.id)).map((v) => [v.id, true])), cast_show: '질문 받기', location: '생산실', weather: '맑음', temp: 20 },
+  { file: '11-방송', day: 15, hour: 14, vars: { ...LIVING, ...STOCK, ...NEWS, credits: 900, fame: 120, ...Object.fromEntries(S.vars.filter((v) => /^[a-z]_in$/.test(v.id)).map((v) => [v.id, true])), cast_with: '다 같이', cast_show: '질문 받기', location: '생산실', weather: '맑음', temp: 20 },
     want: (go) => {
       const s = engine.outputPhase(S, engine.sendPhase(S, go.inst(go.state, 'cast_go'), { rng: seededRng('save', 4) }).state, {}, {}, { rng: seededRng('save', 5), stream: [{ who: 'ㅇㅇ', text: '켰다' }] }).state, L = s.stream.live;
-      return { ok: !!L && L.topic === '질문 받기' && L.viewers === 50 && L.host === '아즈키' && go.look(s, 'hour') === 19 && s.vars.location === '휴게실', say: `켜면 ${go.look(s, 'hour')}시 ${s.vars.location} · 진행 ${L?.host} · 시청자 ${L?.viewers}` };
+      return { ok: !!L && L.topic === '질문 받기' && L.viewers === 50 && L.host === '아즈키' && /카나타/.test(L.with) && go.look(s, 'hour') === 19 && s.vars.location === '휴게실', say: `켜면 ${go.look(s, 'hour')}시 ${s.vars.location} · 진행 ${L?.host} · 함께 ${L?.with} · 시청자 ${L?.viewers}` };
     } },
   // 세 사람 — 아쿠아가 막 깨어난 다섯째 주 월요일 아침. 첫 응답이 첫 만남 장면이다
   ...(S.vars.some((v) => v.id === 'c_in') ? [{ file: '12-세-사람', day: 28, vars: { ...LIVING, ...STOCK, ...NEWS, credits: 900, b_in: true, c_in: true, weather: '맑음', temp: 20 },

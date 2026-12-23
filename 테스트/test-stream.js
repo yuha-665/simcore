@@ -114,12 +114,18 @@ const one = turn(on, say('왔다', '왔다', '일찍 켰네', '', '화면 좋다
   ck('운영자 봇 — 후원을 안 열었으면 금액을 못 고르고, 이름은 정해진 이름', !st.ok && engine.castSend(staff, base, { name: '사칭', body: '질문은 하나씩' }).state.stream.chat.at(-1).w === '매니저', st.why);
 }
 
-// ── ⑥ 채팅 더 보기 ──
+// ── ⑥ 채팅 갱신 ──
 {
   const st = clone(one.out.state), p = S.refreshPrompt(BOT, st, { narrative: '앤이 웃었다.' });
   ck('요청에 방금 장면과 바로 앞 채팅이 들고, 후원은 안 만든다', /앤이 웃었다/.test(p) && /화면 좋다/.test(p) && /후원이 없다/.test(p), '');
   const n = S.applyMore(BOT, st, S.parseRefresh('```json\n{"stream":[{"who":"가","text":"더"}]}\n```', engine.extractJsonObject));
-  ck('받은 줄이 뒤에 붙고, 앞의 것은 지난 채팅이 된다', n === 1 && st.stream.live.from === 4 && st.stream.live.all === 1 && st.stream.chat.length === 4, J(st.stream.live));
+  ck('받은 줄이 뒤에 붙고, 이번 응답의 줄은 그대로 이번 줄이다', n === 1 && st.stream.live.from === 1 && st.stream.live.more === 4 && st.stream.chat.length === 4, J(st.stream.live));
+  S.applyMore(BOT, st, [{ who: '나', text: '또' }]);
+  ck('또 갱신해도 갱신한 첫 줄의 자리는 그대로, 다음 응답에서 지워진다', st.stream.live.more === 4 && st.stream.chat.length === 5 && turn(st, say('다음')).out.state.stream.live.more === undefined, J(st.stream.live));
+  // 2초에 하나씩 — 줄마다 '앞으로 몇 초'가 붙는다. 다시 그려도 남은 시간만 기다린다
+  const waits = (o) => [...V.castList(st.stream.chat, { from: 1, more: 4, ...o }).matchAll(/sim-cast-ln([^"]*)"/g)].slice(-2).map((m) => /sim-cast-q-(\d+)/.exec(m[1])?.[1] ?? null), drip = { from: 4, t: 1000 };
+  ck('갱신한 줄은 2초 간격으로 기다렸다 뜬다', J([waits({ drip, now: 1000 }), waits({ drip, now: 2500 }), waits({ drip, now: 9000 }), waits({})]) === J([['0', '2'], [null, '0'], [null, null], [null, null]]), J([waits({ drip, now: 1000 }), waits({ drip, now: 2500 })]));
+  ck('옛 판의 상태(all: 1)도 받은 줄을 다 켜 둔다', V.moreOf({ from: 4, all: 1 }) === 4 && V.moreOf({ from: 4 }) === null, '');
   ck('못 읽는 답은 null — 상태를 안 건드린다', S.parseRefresh('죄송합니다', engine.extractJsonObject) === null && S.applyMore(BOT, clone(st), null) === 0, '');
   ck('방송 중이 아니면 요청을 안 만든다', S.refreshPrompt(BOT, start()) === null, '');
 }
@@ -146,6 +152,11 @@ const seats = (html) => Object.fromEntries([...lastLayer(html).matchAll(/sim-vn-
   ck('채팅과 제목이 화면을 못 깬다 — 태그 · CBS · 마크다운 글자', !/<img|<script|\{\{|\*\*|`|\|/.test(chat) && !/<script>|\{\{user/.test(draw(tag('ann'), evil).split('<style>')[0]), chat.slice(0, 300));
   const pages = V.castList(Array.from({ length: 4 }, (_, i) => ({ i: i + 1, k: 'c', w: 'a', b: String(i) })), { from: 1, pages: 2, at: 0 });
   ck('눌러서 읽기 — 묶음마다 나눠 켠다', (pages.match(/sim-cast-on/g) || []).length === 2 && (pages.match(/sim-cast-r-1/g) || []).length === 2, '');
+  ck('스크롤로 읽기 — 첫 줄은 처음부터, 나머지는 스크롤 자리에 고르게', J([...pages.matchAll(/sim-cast-p-(\d+)/g)].map((m) => m[1])) === J(['0', '6', '12', '18']), J([...pages.matchAll(/sim-cast-p-(\d+)/g)].map((m) => m[1])));
+  const duo = clone(BOT); duo.stream.with = '비 · 캣';
+  const d = turn(engine.runInstant(duo, start(), 'go').state, say('둘 더'), duo), bad = clone(duo); bad.stream.with = '{없는것}';
+  ck('함께 나오는 사람 — 메인이 알고, 화면 이름 띠에 뜬다', /함께 나오는 사람: 비 · 캣/.test(J(d.send)) && d.out.state.stream.live.with === '비 · 캣' && /sim-cast-co">비 · 캣</.test(draw(tag('ann'), d.out.state.stream)) && !/함께 나오는 사람/.test(J(one.send)) && !('with' in one.out.state.stream.live), J(d.out.state.stream.live));
+  ck('함께 나오는 사람 — 없는 변수를 적으면 검증이 잡는다', SC.require('validate').validateSchema(bad).errors.some((e) => e.path === '$.stream.with'), '');
 }
 
 // ── ⑧ 세션 · 단추 · 변수 쓰임 ──

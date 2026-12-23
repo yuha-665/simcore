@@ -24,6 +24,20 @@
       "quiet": true
     },
     {
+      "id": "cast_with",
+      "label": "방송 함께",
+      "type": "enum",
+      "enum": [
+        "혼자",
+        "아즈키",
+        "카나타",
+        "아쿠아",
+        "다 같이"
+      ],
+      "init": "혼자",
+      "quiet": true
+    },
+    {
       "id": "cast_show",
       "label": "방송 종류",
       "type": "enum",
@@ -2887,6 +2901,11 @@
       "id": "c_say",
       "label": "아쿠아 지난 하루",
       "expr": "c_did + (c_did == \"휴식\" and went != \"—\" ? \" · \" + went + \" 나들이\" : \"\") + (c_res == \"불량\" ? \" 불량(전부 버림)\" : (c_got > 0 ? \" \" + c_got + (c_did == \"우유\" ? \"병\" : (c_did == \"꿀\" ? \"병\" : (c_did == \"술\" ? \"병\" : (c_did == \"식수\" ? \"L\" : (c_did == \"연료\" ? \"kg\" : \"\"))))) + (c_did == \"우유\" or c_did == \"꿀\" or c_did == \"술\" ? \" \" + c_res : \"\") : \"\"))"
+    },
+    {
+      "id": "cast_co",
+      "label": "방송에 함께 나오는 사람",
+      "expr": "((cast_who != \"아즈키\" and (cast_with == \"아즈키\" or cast_with == \"다 같이\") and (a_in and a_down == 0 and not a_tank)) ? \"아즈키\" : \"\") + ((cast_who != \"카나타\" and (cast_with == \"카나타\" or cast_with == \"다 같이\") and (b_in and b_down == 0 and not b_tank)) ? ((cast_who != \"아즈키\" and (cast_with == \"아즈키\" or cast_with == \"다 같이\") and (a_in and a_down == 0 and not a_tank)) ? \" · \" : \"\") + \"카나타\" : \"\") + ((cast_who != \"아쿠아\" and (cast_with == \"아쿠아\" or cast_with == \"다 같이\") and (c_in and c_down == 0 and not c_tank)) ? ((cast_who != \"아즈키\" and (cast_with == \"아즈키\" or cast_with == \"다 같이\") and (a_in and a_down == 0 and not a_tank)) or (cast_who != \"카나타\" and (cast_with == \"카나타\" or cast_with == \"다 같이\") and (b_in and b_down == 0 and not b_tank)) ? \" · \" : \"\") + \"아쿠아\" : \"\")"
     }
   ],
   "schedule": {
@@ -3494,7 +3513,7 @@
       "mode": "oneshot",
       "instant": true,
       "when": "not cast_on and ((cast_who == \"아즈키\" and (a_in and a_down == 0 and not a_tank)) or (cast_who == \"카나타\" and (b_in and b_down == 0 and not b_tank)) or (cast_who == \"아쿠아\" and (c_in and c_down == 0 and not c_tank)))",
-      "inject": "[방송] 저녁, 휴게실의 벽 단말로 정제소 생방송을 켰다 — 진행자와 무슨 방송인지는 [생방송 중]에 적힌 대로다. 카메라를 켜고 인사하는 장면부터 쓴다.",
+      "inject": "[방송] 저녁, 휴게실의 벽 단말로 정제소 생방송을 켰다 — 누가 나오고 무슨 방송인지는 [생방송 중]에 적힌 대로다. 카메라를 켜고 인사하는 장면부터 쓴다.",
       "effects": [
         {
           "set": "cast_on",
@@ -4203,6 +4222,7 @@
     "when": "cast_on",
     "title": "섹터 7 정제소 저녁 방송",
     "host": "{cast_who}",
+    "with": "{cast_co}",
     "topic": "{cast_show}",
     "viewers": "14 + round(fame * 0.3)",
     "lines": [
@@ -4356,13 +4376,39 @@
         "label": "방송",
         "icon": "📡",
         "panel": "stream",
-        "sub": "{cast_on ? \"방송 중 — \" + cast_who : \"저녁 19시 · \" + cast_who + \" · \" + cast_show}",
+        "sub": "{cast_on ? \"방송 중 — \" + cast_who : \"저녁 19시 · \" + cast_who}{cast_co == \"\" ? \"\" : \" · \" + cast_co}{cast_on ? \"\" : \" · \" + cast_show}",
         "slots": [
           {
             "var": "cast_who",
             "label": "누가",
+            "say": "방송을 이끈다",
             "keep": true,
             "showWhen": "not cast_on"
+          },
+          {
+            "var": "cast_with",
+            "label": "누구와",
+            "say": "{cast_co == \"\" ? \"혼자 한다\" : cast_co + \" 같이 나온다\"}",
+            "keep": true,
+            "showWhen": "not cast_on and joined > 1",
+            "choices": {
+              "아즈키": {
+                "when": "cast_who != \"아즈키\" and (a_in and a_down == 0 and not a_tank)",
+                "lock": "{cast_who == \"아즈키\" ? \"진행자다\" : (a_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\")}"
+              },
+              "카나타": {
+                "when": "cast_who != \"카나타\" and (b_in and b_down == 0 and not b_tank)",
+                "lock": "{cast_who == \"카나타\" ? \"진행자다\" : (b_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\")}"
+              },
+              "아쿠아": {
+                "when": "cast_who != \"아쿠아\" and (c_in and c_down == 0 and not c_tank)",
+                "lock": "{cast_who == \"아쿠아\" ? \"진행자다\" : (c_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\")}"
+              },
+              "다 같이": {
+                "when": "(cast_who != \"아즈키\" and (\"다 같이\" == \"아즈키\" or \"다 같이\" == \"다 같이\") and (a_in and a_down == 0 and not a_tank)) or (cast_who != \"카나타\" and (\"다 같이\" == \"카나타\" or \"다 같이\" == \"다 같이\") and (b_in and b_down == 0 and not b_tank)) or (cast_who != \"아쿠아\" and (\"다 같이\" == \"아쿠아\" or \"다 같이\" == \"다 같이\") and (c_in and c_down == 0 and not c_tank))",
+                "lock": "같이 나올 사람이 없다"
+              }
+            }
           },
           {
             "var": "cast_show",

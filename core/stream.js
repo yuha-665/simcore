@@ -3,14 +3,15 @@
 //   · **옵트인** — stream.on === true 일 때만. 안 적은 봇은 상태도 프롬프트도 한 글자도 안 바뀐다. VN을 켠 봇에서만 쓴다.
 //   · 시청자 수 · 후원이 있는지 · 얼마인지는 시스템이 정하고, AI는 채팅 글만 쓴다.
 //   · 그 응답이 라이브였는지는 응답 단계 첫머리에 찍는다(state.stream.live) — 켜고 꺼도 이미 나온 글의 모양은 안 바뀐다.
-//   · 채팅은 state.stream에 산다(스냅샷과 함께 되감긴다). 턴 갱신은 기존 보조 호출에 얹고, [채팅 더 보기]만 따로 부른다.
+//   · 채팅은 state.stream에 산다(스냅샷과 함께 되감긴다). 턴 갱신은 기존 보조 호출에 얹고, [채팅 갱신]만 따로 부른다.
 //
 // 스키마:
-//   stream: { on, when(라이브인가 — 식), title, host?, topic?, sub?(글), viewers?(식), lines?(8~12 → 수 또는 [적게, 많게]), guide?, css?,
+//   stream: { on, when(라이브인가 — 식), title, host?, with?(함께 나오는 사람 — 글, v1.45.0), topic?, sub?(글), viewers?(식), lines?(8~12 → 수 또는 [적게, 많게]), guide?, css?,
 //     gift?: { when, amount, unit?, effects? }                 이번 응답에 시청자 후원 한 건
 //     send?: { as: 'staff' | 'viewer', name?, chat?, give?: { var, amounts, unit?, into?, effects? } }   내가 보내기
 //     actions?: [액션 id] }                                     라이브 동안 단추 칸에 더 둘 액션(끝내기 등)
-//   state.stream = { seq, chat: [{ i, k: 'c' | 'g' | 'me', w, b, a?, u? }], live: { title, host, topic, sub, viewers, from } | null, out: [...], me? }
+//   state.stream = { seq, chat: [{ i, k: 'c' | 'g' | 'me', w, b, a?, u? }], live: { title, host, with?, topic, sub, viewers, from, more? } | null, out: [...], me? }
+//     from = 이번 응답의 첫 줄, more = 그 뒤 [채팅 갱신]으로 받은 첫 줄 (v1.45.0 — 앞 판은 from을 옮기고 all: 1을 달았다)
 
 const { evaluate, truthy } = require('./expr');
 
@@ -36,7 +37,7 @@ function streamConfig(schema) {
   const d = isObj(s.send) ? s.send : {}, give = isObj(d.give) && filled(d.give.var) ? d.give : null;
   const amounts = give && Array.isArray(give.amounts) ? give.amounts.filter((n) => typeof n === 'number' && n > 0).slice(0, CAPS.AMOUNTS) : [];
   return {
-    when: s.when, title: s.title || '', host: s.host || '', topic: s.topic || '', sub: s.sub || '', viewers: s.viewers ?? null,
+    when: s.when, title: s.title || '', host: s.host || '', with: s.with || '', topic: s.topic || '', sub: s.sub || '', viewers: s.viewers ?? null,
     lines: linesOf(s.lines), guide: filled(s.guide) ? s.guide.trim() : '',
     gift: g && { when: g.when, amount: g.amount, unit: g.unit || '', effects: Array.isArray(g.effects) ? g.effects : [] },
     send: {
@@ -76,8 +77,8 @@ function isLive(schema, state) {
 }
 /** 화면 머리에 걸 값들 — 지금 상태로 읽는다 */
 function sceneOf(cfg, rd) {
-  const title = rd.say(cfg.title) || '생방송', topic = rd.say(cfg.topic);
-  return { title, host: rd.say(cfg.host, 20), topic: topic === title ? '' : topic, sub: rd.say(cfg.sub, 24), viewers: cfg.viewers == null ? null : Math.max(0, Math.round(rd.num(cfg.viewers))) };
+  const title = rd.say(cfg.title) || '생방송', topic = rd.say(cfg.topic), co = rd.say(cfg.with, 40);
+  return { title, host: rd.say(cfg.host, 20), ...(co ? { with: co } : {}), topic: topic === title ? '' : topic, sub: rd.say(cfg.sub, 24), viewers: cfg.viewers == null ? null : Math.max(0, Math.round(rd.num(cfg.viewers))) };
 }
 /** 이번 응답에 시청자 후원이 있나 — 상태만 보고 정한다(보조 요청과 응답 단계가 같은 답을 얻는다) */
 function giftOf(cfg, rd) {
@@ -126,10 +127,10 @@ function applyLines(schema, state, raw, { gift = null } = {}) {
   return list.length;
 }
 
-/** [채팅 더 보기]로 받은 줄 — 앞의 것은 지난 채팅이 되고, 새 줄은 어느 묶음을 보고 있든 다 보인다. 반환: 붙은 줄 수 */
+/** [채팅 갱신]으로 받은 줄 — 이번 응답의 줄은 읽는 만큼 그대로 올라오고, 새 줄은 어디를 읽고 있든 시간으로 올라온다. 반환: 붙은 줄 수 */
 function applyMore(schema, state, raw) {
   const s = state.stream, first = s?.seq, n = s?.live ? applyLines(schema, state, raw) : 0;
-  if (n) Object.assign(s.live, { from: first, all: 1 });
+  if (n && s.live.more == null) s.live.more = first;
   return n;
 }
 
@@ -183,15 +184,16 @@ function mainLine(schema, state) {
   const gift = giftOf(cfg, rd), recent = s.live ? s.chat.filter((c) => !c.n).slice(-CAPS.INJECT).map(lineText) : [];
   return [
     `[생방송 중] "${v.title}"${v.topic ? ` — ${v.topic}` : ''} · 진행 ${host}${v.viewers != null ? ` · 시청자 ${v.viewers}명` : ''}. 지금 장면은 그대로 방송에 나가고 있다.`,
+    ...(v.with ? [`함께 나오는 사람: ${v.with} — 방송 내내 ${host} 옆에 같이 앉아 있다. 장면마다 저마다 말하거나 반응한다.`] : []),
     ...(recent.length ? ['최근 채팅:', ...recent] : ['방송을 막 켰다.']),
     ...(got.length ? [`방금 ${staff ? '운영자가 채팅에 쓴 말' : '들어온 채팅과 후원'} — 이번 장면에서 ${host}이(가) 읽고 반응한다:`, ...got] : []),
     ...(gift ? [`이번 장면 중에 시청자 한 명이 ${gift.amount}${gift.unit}을(를) 후원한다 — ${host}이(가) 알아채고 반응한다.`] : []),
-    `- 채팅창은 화면 옆에 따로 나온다. 본문에 채팅창을 그리거나 채팅 글을 줄줄이 옮겨 적지 마라 — ${host}이(가) 골라 읽고 답하는 것은 좋다. 시청자 수와 후원 금액은 지어내지 마라.`,
+    `- 채팅은 화면에 따로 나온다. 본문에 채팅창을 그리거나 채팅 글을 줄줄이 옮겨 적지 마라 — ${host}이(가) 골라 읽고 답하는 것은 좋다. 시청자 수와 후원 금액은 지어내지 마라.`,
     `- 화면에 나오는 사람은 한 번에 ${CAPS.MAX_ON}명까지.`,
   ].join('\n');
 }
 
-/** 채팅을 쓰는 규칙 — 턴 갱신과 [더 보기]가 같이 쓴다 */
+/** 채팅을 쓰는 규칙 — 턴 갱신과 [채팅 갱신]가 같이 쓴다 */
 function chatRules(cfg, rd, s, { gift, n }) {
   const me = meOf(cfg, s, rd);
   return [
@@ -203,7 +205,7 @@ function chatRules(cfg, rd, s, { gift, n }) {
       : '- 이번에는 후원이 없다 — 후원했다는 말을 지어내지 마라.',
   ].filter(Boolean);
 }
-const sceneLine = (v) => `- 방송: "${v.title}"${v.topic ? ` — ${v.topic}` : ''} · 진행 ${v.host || '진행자'}${v.viewers != null ? ` · 시청자 ${v.viewers}명` : ''}`;
+const sceneLine = (v) => `- 방송: "${v.title}"${v.topic ? ` — ${v.topic}` : ''} · 진행 ${v.host || '진행자'}${v.with ? ` · 함께 ${v.with}` : ''}${v.viewers != null ? ` · 시청자 ${v.viewers}명` : ''}`;
 const FORMAT = '"stream": [{"who":"닉네임","text":"채팅"}, …]';
 
 /** 턴 갱신 — 라이브인 턴만 기존 보조 호출에 얹는다 */
@@ -222,7 +224,7 @@ function auxSpec(schema, state) {
   ].join('\n');
 }
 
-/** [채팅 더 보기] — 채팅만 따로 부른다. 후원은 새로 안 만든다 */
+/** [채팅 갱신] — 채팅만 따로 부른다. 후원은 새로 안 만든다 */
 function refreshPrompt(schema, state, { narrative = '' } = {}) {
   const cfg = streamConfig(schema), s = state.stream;
   if (!cfg || !s?.live) return null;
@@ -274,7 +276,7 @@ function validateStream(schema, { allIds, varById, err, warn, checkExpr, checkTe
   const numVar = (id, at, name) => { if (!varById[id]) err(at, `${name} '${id}'가 vars에 없어요`); else if (!['int', 'float'].includes(varById[id].type)) err(at, `${name} '${id}'는 숫자 변수여야 해요 (현재: ${varById[id].type})`); };
   if (s.on === true && !(isObj(schema.vn) && schema.vn.on === true)) err(P, '라이브 방송은 VN 무대를 켠 봇에서만 돼요 — vn.on을 true로');
   if (!filled(s.when)) err(`${P}.when`, '언제 라이브인지(when) 식이 필요해요 — 보통 켜고 끄는 bool 변수'); else expr(s.when, `${P}.when`);
-  for (const k of ['title', 'host', 'topic', 'sub']) text(s[k], `${P}.${k}`);
+  for (const k of ['title', 'host', 'with', 'topic', 'sub']) text(s[k], `${P}.${k}`);
   for (const k of ['guide', 'css']) if (s[k] != null && typeof s[k] !== 'string') err(`${P}.${k}`, '문자열이어야 해요');
   if (s.viewers != null) expr(s.viewers, `${P}.viewers`);
   if (s.lines != null && linesOf(s.lines) === DEF_LINES) err(`${P}.lines`, `lines는 ${CAPS.LINES.join('~')} 정수 하나 또는 [적게, 많게]예요`);
@@ -312,7 +314,7 @@ function validateStream(schema, { allIds, varById, err, warn, checkExpr, checkTe
 function streamRefs(S, { ex, tpl, set }) {
   if (!isObj(S)) return;
   ex(S.when, '켜지는 조건'); ex(S.viewers, '시청자 수');
-  for (const [k, n] of [['title', '제목'], ['host', '진행자'], ['topic', '자막'], ['sub', '채팅 머리 글']]) tpl(S[k], n);
+  for (const [k, n] of [['title', '제목'], ['host', '진행자'], ['with', '함께 나오는 사람'], ['topic', '자막'], ['sub', '채팅 머리 글']]) tpl(S[k], n);
   const fx = (list, at) => { for (const f of Array.isArray(list) ? list : []) if (isObj(f)) { set(f.set, at); ex(f.expr, at); } };
   if (isObj(S.gift)) { ex(S.gift.when, '시청자 후원'); ex(S.gift.amount, '시청자 후원'); fx(S.gift.effects, '시청자 후원'); }
   if (isObj(S.send)) { tpl(S.send.name, '보내는 이름'); const g = S.send.give; if (isObj(g)) { set(g.var, '후원할 돈'); if (g.into) set(g.into, '후원 합계'); fx(g.effects, '후원 효과'); } }

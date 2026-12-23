@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.44.1
-//@display-name SimCore (시뮬 엔진) v1.44.1 🔊 소리 먼저
+//@version 1.45.0
+//@display-name SimCore (시뮬 엔진) v1.45.0 📡 방송 자막
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,13 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.45.0 ───────────────────────────────────────────────
+// 📡 라이브 방송 화면을 두 칸으로 (2026-12-23, 유저 실기 — 방송 · 본문 · 채팅 세 칸은 눈이 여기저기 가고 방송이 작아진다). 방송을 안 쓰는 봇은 그대로다.
+// - 전체화면이 방송 75 · 본문 25가 된다. 채팅 칸을 없애고, 채팅은 방송 왼쪽 위에 자막처럼 네 줄쯤 떠서 위로 올라간다.
+// - 채팅이 읽는 만큼 올라온다: 눌러서 읽으면 묶음마다, 스크롤로 읽으면 스크롤 자리에 맞춰. 메시지 안에서도 같다.
+// - [💬 보내기] [🔄 채팅 갱신]이 아래 단추 칸으로 갔다. 갱신한 채팅은 2초에 하나씩 뜬다. 지난 채팅 전체는 보내기 창에서 본다.
+// - stream.with — 함께 나오는 사람. 화면 아래 이름 띠에 뜨고, 메인 모델이 방송 내내 같이 있는 것으로 안다.
 //
 // ── v1.44.1 ───────────────────────────────────────────────
 // 스크롤로 읽을 때 소리와 그림을 거의 같이 (2026-12-23, 유저 실기 — 0.2초 틈도 길다). 눌러서 읽기는 그대로다.
@@ -5362,7 +5369,7 @@
   let mapUi = { cat: null, sel: null, sheet: null }; // 지도 (v1.23.0): 분류 거르기 · 고른 장소 열쇠 · 구경 중인 장(v1.26.0, null = 지금 여기를 따라간다)
   let scheduleView = { confirm: false };             // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나
   let questBusy = false;
-  let castUi = { body: '', name: null, amount: 0, note: null }, castBusy = false, castSending = false;   // 라이브 방송 (v1.42.0): 쓰다 만 말 · 채팅 받는 중 · 보내는 중
+  let castUi = { body: '', name: null, amount: 0, note: null }, castBusy = false, castSending = false, castDrip = null;   // 라이브 방송 (v1.42.0): 쓰다 만 말 · 채팅 받는 중 · 보내는 중 · 갱신한 채팅을 풀어 놓기 시작한 때 { s: 그 채팅, from, t }
   let msgrBusy = false;                             // 메신저 전용 보조 호출 진행 중
   let msgrBusyRoom = null;                          // 그 답장을 기다리는 방 (v1.41.0)
   let startPresetId = null;  // 이 캐릭터에 저장된 새 시작 프리셋 (v0.85.2 — 새 채팅마다 자동 적용)
@@ -7227,7 +7234,7 @@
         moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
-        cast: onAir ? { live: onAir.live, chat: onAir.chat, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok } : null,
+        cast: onAir ? { live: onAir.live, chat: onAir.chat, drip: n >= last && castDrip?.s === session ? castDrip : null, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok } : null,
         at: { i: at.i, age: at.done ? 1e9 : Date.now() - at.t },
         fresh,
         fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged, mute: vnFs.mute } : null,
@@ -7543,7 +7550,7 @@
     const part = async (q) => { const el = await f.el.querySelector(q); used.push(el); return el; };
     const f = (await vnFrames(used)).find((q) => q.n === vnFs?.n);
     if (!f || !(await inside(f.el))) return hitDoc;
-    for (const c of ['sim-cast-chat', 'sim-vn-pgbar', 'sim-status', 'sim-vn-btns']) {
+    for (const c of ['sim-cast-ft', 'sim-vn-pgbar', 'sim-status', 'sim-vn-btns']) {
       const el = await part(`[class*="${c}"]`);
       if (await inside(el)) return el;
     }
@@ -9046,28 +9053,28 @@
     if (panelBuilt) renderPanel();
   }
 
-  // ── 🔴 라이브 방송 (v1.42.0) — 채팅 더 보기 · 보내기. 규칙은 stream.js, 그림은 streamview.js ──
+  // ── 🔴 라이브 방송 (v1.42.0) — 채팅 갱신 · 보내기. 규칙은 stream.js, 그림은 streamview.js ──
   /** 우상단 단추 · 메시지 안 [보내기] — 태블릿에 방송 앱이 있으면 그 앱으로, 없으면 판 하나로 */
   async function castOpen() {
     const tab = schema?.party?.nav === 'apps' ? partyMod.partyTabs(schema).find((t) => t.panel === 'stream') : null;
     await openGamePanel(tab ? 'party' : 'stream', tab ? tab.id : null);
   }
 
-  /** 화면에 떠 있는 마지막 라이브 글의 채팅 칸만 갈아 끼운다 — 글을 다시 그리면 읽던 자리를 잃는다. note = 채팅 아래 한 줄 */
-  async function castPaint(note = '') {
+  /** 화면에 떠 있는 마지막 라이브 글의 채팅만 갈아 끼운다 — 글을 다시 그리면 읽던 자리를 잃는다. note = 채팅 아래 한 줄, just = 방금 보낸 줄 */
+  async function castPaint(note = '', just = null) {
     const s = session?.current?.stream;
     if (!s || !s.live || hitState !== 'on' || !hitDoc) return;
     const used = [];
     try {
       const top = (await vnFrames(used)).reduce((a, b) => (!a || b.n > a.n ? b : a), null);
       if (!top || !/sim-vn-live/.test(top.cls)) return;
-      const [list, line, box] = await Promise.all(['sim-cast-list', 'sim-cast-note', 'sim-cast-chat'].map((c) => vnPart(top.el, c, used)));
+      const [list, line] = await Promise.all(['sim-cast-list', 'sim-cast-note'].map((c) => vnPart(top.el, c, used)));
       const mem = vnMem(), at = mem.at.get(top.n)?.i ?? 0, pages = Math.max(1, mem.pages.get(top.n)?.length ?? 1);
-      const html = castView.castList(s.chat, { from: s.live.from, pages, at, all: s.live.all === 1 })
+      const html = castView.castList(s.chat, { from: s.live.from, more: castView.moreOf(s.live), pages, at, drip: castDrip?.s === session ? castDrip : null, just })
         .replace(/class="([^"]*)"/g, (_, cls) => `class="${cls.split(/\s+/).filter(Boolean).map((c) => (/^x-risu-/.test(c) ? c : `x-risu-${c}`)).join(' ')}"`);   // 메시지 CSS의 접두 규칙 그대로
       if (list) { if (typeof list.setInnerHTML === 'function') await list.setInnerHTML(html); else list.innerHTML = html; }
       if (line) await line.setTextContent(note);
-      if (box) await vnSetClass(box, 'sim-cast-busy', castBusy);
+      await vnSetClass(top.el, 'sim-cast-busy', castBusy);
     } catch (e) { console.log('[simcore] 방송 채팅 제자리 갱신 실패:', e.message); }
     finally { vnFree(used); }
   }
@@ -9089,7 +9096,12 @@
       else if (typeof res !== 'string') note = '채팅을 못 받았어요 — 보조 모델을 확인해 주세요';
       else {
         const list = streamMod.parseRefresh(res, engine.extractJsonObject);
-        if (list && streamMod.applyMore(schema, session.current, list)) await boardSaveNow('방송 채팅');
+        const s = session.current.stream, first = s?.seq;
+        if (list && streamMod.applyMore(schema, session.current, list)) {
+          // 2초에 하나씩 — 앞서 받은 것이 아직 다 안 나왔으면 그 뒤에 이어 붙는다
+          if (castDrip?.s !== session || castDrip.from + (Date.now() - castDrip.t) / castView.DRIP >= first) castDrip = { s: session, from: first, t: Date.now() };
+          await boardSaveNow('방송 채팅');
+        }
         else { note = '채팅을 못 알아들었어요 — 다시 눌러 주세요'; console.log('[simcore] 방송 채팅 파싱 실패:', res.slice(0, 200)); }
       }
     } catch (e) { note = `채팅을 못 받았어요 — ${e.message}`; }
@@ -9107,7 +9119,7 @@
       session.current = r.state;
       Object.assign(castUi, { body: '', amount: 0, note: null });
       await commitPanelChanges({}, '방송 채팅');
-      await castPaint();
+      await castPaint('', session.current.stream?.chat.at(-1)?.i ?? null);
     } finally { castSending = false; }
   }
 

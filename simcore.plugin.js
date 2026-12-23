@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.44.1
-//@display-name SimCore (시뮬 엔진) v1.44.1 🔊 소리 먼저
+//@version 1.45.0
+//@display-name SimCore (시뮬 엔진) v1.45.0 📡 방송 자막
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,13 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.45.0 ───────────────────────────────────────────────
+// 📡 라이브 방송 화면을 두 칸으로 (2026-12-23, 유저 실기 — 방송 · 본문 · 채팅 세 칸은 눈이 여기저기 가고 방송이 작아진다). 방송을 안 쓰는 봇은 그대로다.
+// - 전체화면이 방송 75 · 본문 25가 된다. 채팅 칸을 없애고, 채팅은 방송 왼쪽 위에 자막처럼 네 줄쯤 떠서 위로 올라간다.
+// - 채팅이 읽는 만큼 올라온다: 눌러서 읽으면 묶음마다, 스크롤로 읽으면 스크롤 자리에 맞춰. 메시지 안에서도 같다.
+// - [💬 보내기] [🔄 채팅 갱신]이 아래 단추 칸으로 갔다. 갱신한 채팅은 2초에 하나씩 뜬다. 지난 채팅 전체는 보내기 창에서 본다.
+// - stream.with — 함께 나오는 사람. 화면 아래 이름 띠에 뜨고, 메인 모델이 방송 내내 같이 있는 것으로 안다.
 //
 // ── v1.44.1 ───────────────────────────────────────────────
 // 스크롤로 읽을 때 소리와 그림을 거의 같이 (2026-12-23, 유저 실기 — 0.2초 틈도 길다). 눌러서 읽기는 그대로다.
@@ -5562,7 +5569,7 @@ function fxRules(fx, figPct) {
 
 /** 표정 소리 (v1.43.0) — 소리 자리는 안 보이고, 켜고 끄는 단추는 전체화면에만. 라이브 방송은 왼쪽 단추들이 안으로 들어와 있다 */
 const soundRules = () => ['.sim-vn-ses,.sim-vn-snd{display:none}', `.sim-vn-frame.sim-vn-full .sim-vn-snd{position:absolute;left:10px;top:126px;z-index:3;display:block;${PILL}}`,
-  '.sim-vn-frame.sim-vn-full.sim-vn-live .sim-vn-snd{left:18px;top:112px}', '.sim-vn-mute .sim-vn-snd .sim-vn-on{display:none}', '.sim-vn-mute .sim-vn-snd .sim-vn-off{display:inline}'];
+  '.sim-vn-mute .sim-vn-snd .sim-vn-on{display:none}', '.sim-vn-mute .sim-vn-snd .sim-vn-off{display:inline}'];
 
 /** 봇이 꾸민 VN 틀 (v1.31.0, vn.css) — .sim-vn-frame 안으로 가두고 한 줄로. 리수가 <style>을 버리지 않게 꺾쇠는 뺀다 */
 function skinCss(cfg) {
@@ -5680,7 +5687,7 @@ function layerHtml(layer, i, on, was, live, ses = []) {
  * (글자형 상태창의 줄바꿈이 마크다운 몫이라, 닫는 부분에 붙이면 한 줄로 뭉친다).
  */
 function renderVnMessage(content, ctx) {
-  const { cfg, n, assetSet, picks, fs } = ctx, cast = cfg.cast && ctx.cast ? ctx.cast : null;   // cast = 라이브 방송 { live, chat, tools, post } (v1.42.0)
+  const { cfg, n, assetSet, picks, fs } = ctx, cast = cfg.cast && ctx.cast ? ctx.cast : null;   // cast = 라이브 방송 { live, chat, drip, tools, post } (v1.42.0)
   const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names });
   body.text = dropCues(body.text);   // 컷이 못 된 지시(줄 가운데 · 상한 뒤)는 글에서 걷는다
   if (cfg.fx?.mood) for (const c of body.cuts) if (c.kind === 'img') c.act = moodOf(cfg, ctx.packs.find((p) => p.id === c.pack), c.name);
@@ -5706,10 +5713,10 @@ function renderVnMessage(content, ctx) {
   const gap = '<div class="sim-vn-gap"></div>';
   const pageHtml = groups.map((g, i) => `<div class="sim-vn-pg sim-vn-pg-${i} sim-vn-t-${pages[i].step} sim-vn-pl-${pages[i].layer}${i === at ? ` sim-vn-at${typed ? ' sim-vn-done' : ''}` : ''}">${gap}\n\n${g.join('\n\n')}\n\n${i < last ? gap : ''}</div>`).join('\n\n');
   const lit = Math.min(pages[at]?.layer ?? 0, VN_MAX_CUTS - 1);
-  const air = cast ? require('./streamview').castParts(cast, { tools: cast.tools, post: cast.post, pages: Math.max(1, pages.length), at, all: cast.live.all === 1 }) : null;
+  const air = cast ? require('./streamview').castParts(cast, { tools: cast.tools, post: cast.post, pages: Math.max(1, pages.length), at, fresh: !!ctx.fresh }) : null;
   const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
-    air && 'sim-vn-live', air && ctx.fresh && 'sim-cast-fresh', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', loud && fs?.mute && 'sim-vn-mute', at === last && 'sim-vn-last'].filter(Boolean).join(' ');
+    air && 'sim-vn-live', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', loud && fs?.mute && 'sim-vn-mute', at === last && 'sim-vn-last'].filter(Boolean).join(' ');
   const pin = fs?.pin ? ` style="${vnPinStyle(fs.pin)}"` : '';
   const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
   const html = [
@@ -5724,7 +5731,7 @@ function renderVnMessage(content, ctx) {
     pageHtml,
     '</div></div>',
     ctx.statusHtml,
-    `<div class="sim-vn-btns">${buttons.map((b, k) => `<span class="sim-vn-pb${b.armed ? ' sim-vn-armed' : ''}${b.news ? ' sim-vn-new' : ''} sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
+    `<div class="sim-vn-btns">${air && buttons.length ? air.buttons : ''}${buttons.map((b, k) => `<span class="sim-vn-pb${b.armed ? ' sim-vn-armed' : ''}${b.news ? ' sim-vn-new' : ''} sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
   ].filter(Boolean).join('\n\n');
   return { html, pages, lastChars: layers[layers.length - 1].chars.map((c) => c.name) };
 }
@@ -5937,7 +5944,7 @@ function partyView(schema, state, opts = {}) {
       const candidates = (def.enum || [])
         .filter((name) => name !== empty)
         .map((name) => {
-          const c = t.choices?.[name];
+          const c = s.choices?.[name] ?? t.choices?.[name];   // 칸마다 따로 적은 것이 먼저 (v1.45.0) — 같은 이름이 두 칸에 있을 때
           const shut = c?.when != null && !yes(c.when, false);   // 못 읽는 조건은 잠근다 — 검증이 먼저 잡는다
           return {
             name,
@@ -6520,16 +6527,19 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   slots.forEach((s, i) => { tplRef(s?.say, `${p}.slots[${i}].say`); if (s?.bad != null) checkExpr(s.bad, `${p}.slots[${i}].bad`, allIds, err, { allowRand: false });
     if (s?.showWhen != null) checkExpr(s.showWhen, `${p}.slots[${i}].showWhen`, allIds, err, { allowRand: false });
     if (s?.keep != null && typeof s.keep !== 'boolean') err(`${p}.slots[${i}].keep`, 'keep은 true/false — 비우기 없는 칸'); });
-  if (t.choices != null) {
-    if (typeof t.choices !== 'object' || Array.isArray(t.choices)) err(`${p}.choices`, 'choices는 { "후보": { note, when, lock } }');
-    else for (const [name, c] of Object.entries(t.choices)) {
-      const cp = `${p}.choices.${name}`;
-      if (!slots.some((s) => varById[s?.var]?.enum?.includes(name))) warn(cp, `'${name}'이(가) 이 탭의 후보에 없습니다`);
+  const choices = (map, at, among, whose) => {
+    if (map == null) return;
+    if (typeof map !== 'object' || Array.isArray(map)) { err(at, 'choices는 { "후보": { note, when, lock } }'); return; }
+    for (const [name, c] of Object.entries(map)) {
+      const cp = `${at}.${name}`;
+      if (!among.some((s) => varById[s?.var]?.enum?.includes(name))) warn(cp, `'${name}'이(가) 이 ${whose}의 후보에 없습니다`);
       if (!c || typeof c !== 'object') { err(cp, '객체여야 함'); continue; }
       tplRef(c.note, `${cp}.note`); tplRef(c.lock, `${cp}.lock`);
       if (c.when != null) checkExpr(c.when, `${cp}.when`, allIds, err, { allowRand: false });
     }
-  }
+  };
+  choices(t.choices, `${p}.choices`, slots, '탭');
+  slots.forEach((s, i) => choices(s?.choices, `${p}.slots[${i}].choices`, [s], '칸'));   // v1.45.0
   if (t.actionInfo != null) {
     if (typeof t.actionInfo !== 'object' || Array.isArray(t.actionInfo)) err(`${p}.actionInfo`, 'actionInfo는 { "액션 id": { title, note, button, showWhen } }');
     else for (const [id, c] of Object.entries(t.actionInfo)) {
@@ -8347,14 +8357,15 @@ SimCore.define("stream", function (require, module, exports) {
 //   · **옵트인** — stream.on === true 일 때만. 안 적은 봇은 상태도 프롬프트도 한 글자도 안 바뀐다. VN을 켠 봇에서만 쓴다.
 //   · 시청자 수 · 후원이 있는지 · 얼마인지는 시스템이 정하고, AI는 채팅 글만 쓴다.
 //   · 그 응답이 라이브였는지는 응답 단계 첫머리에 찍는다(state.stream.live) — 켜고 꺼도 이미 나온 글의 모양은 안 바뀐다.
-//   · 채팅은 state.stream에 산다(스냅샷과 함께 되감긴다). 턴 갱신은 기존 보조 호출에 얹고, [채팅 더 보기]만 따로 부른다.
+//   · 채팅은 state.stream에 산다(스냅샷과 함께 되감긴다). 턴 갱신은 기존 보조 호출에 얹고, [채팅 갱신]만 따로 부른다.
 //
 // 스키마:
-//   stream: { on, when(라이브인가 — 식), title, host?, topic?, sub?(글), viewers?(식), lines?(8~12 → 수 또는 [적게, 많게]), guide?, css?,
+//   stream: { on, when(라이브인가 — 식), title, host?, with?(함께 나오는 사람 — 글, v1.45.0), topic?, sub?(글), viewers?(식), lines?(8~12 → 수 또는 [적게, 많게]), guide?, css?,
 //     gift?: { when, amount, unit?, effects? }                 이번 응답에 시청자 후원 한 건
 //     send?: { as: 'staff' | 'viewer', name?, chat?, give?: { var, amounts, unit?, into?, effects? } }   내가 보내기
 //     actions?: [액션 id] }                                     라이브 동안 단추 칸에 더 둘 액션(끝내기 등)
-//   state.stream = { seq, chat: [{ i, k: 'c' | 'g' | 'me', w, b, a?, u? }], live: { title, host, topic, sub, viewers, from } | null, out: [...], me? }
+//   state.stream = { seq, chat: [{ i, k: 'c' | 'g' | 'me', w, b, a?, u? }], live: { title, host, with?, topic, sub, viewers, from, more? } | null, out: [...], me? }
+//     from = 이번 응답의 첫 줄, more = 그 뒤 [채팅 갱신]으로 받은 첫 줄 (v1.45.0 — 앞 판은 from을 옮기고 all: 1을 달았다)
 
 const { evaluate, truthy } = require('./expr');
 
@@ -8380,7 +8391,7 @@ function streamConfig(schema) {
   const d = isObj(s.send) ? s.send : {}, give = isObj(d.give) && filled(d.give.var) ? d.give : null;
   const amounts = give && Array.isArray(give.amounts) ? give.amounts.filter((n) => typeof n === 'number' && n > 0).slice(0, CAPS.AMOUNTS) : [];
   return {
-    when: s.when, title: s.title || '', host: s.host || '', topic: s.topic || '', sub: s.sub || '', viewers: s.viewers ?? null,
+    when: s.when, title: s.title || '', host: s.host || '', with: s.with || '', topic: s.topic || '', sub: s.sub || '', viewers: s.viewers ?? null,
     lines: linesOf(s.lines), guide: filled(s.guide) ? s.guide.trim() : '',
     gift: g && { when: g.when, amount: g.amount, unit: g.unit || '', effects: Array.isArray(g.effects) ? g.effects : [] },
     send: {
@@ -8420,8 +8431,8 @@ function isLive(schema, state) {
 }
 /** 화면 머리에 걸 값들 — 지금 상태로 읽는다 */
 function sceneOf(cfg, rd) {
-  const title = rd.say(cfg.title) || '생방송', topic = rd.say(cfg.topic);
-  return { title, host: rd.say(cfg.host, 20), topic: topic === title ? '' : topic, sub: rd.say(cfg.sub, 24), viewers: cfg.viewers == null ? null : Math.max(0, Math.round(rd.num(cfg.viewers))) };
+  const title = rd.say(cfg.title) || '생방송', topic = rd.say(cfg.topic), co = rd.say(cfg.with, 40);
+  return { title, host: rd.say(cfg.host, 20), ...(co ? { with: co } : {}), topic: topic === title ? '' : topic, sub: rd.say(cfg.sub, 24), viewers: cfg.viewers == null ? null : Math.max(0, Math.round(rd.num(cfg.viewers))) };
 }
 /** 이번 응답에 시청자 후원이 있나 — 상태만 보고 정한다(보조 요청과 응답 단계가 같은 답을 얻는다) */
 function giftOf(cfg, rd) {
@@ -8470,10 +8481,10 @@ function applyLines(schema, state, raw, { gift = null } = {}) {
   return list.length;
 }
 
-/** [채팅 더 보기]로 받은 줄 — 앞의 것은 지난 채팅이 되고, 새 줄은 어느 묶음을 보고 있든 다 보인다. 반환: 붙은 줄 수 */
+/** [채팅 갱신]으로 받은 줄 — 이번 응답의 줄은 읽는 만큼 그대로 올라오고, 새 줄은 어디를 읽고 있든 시간으로 올라온다. 반환: 붙은 줄 수 */
 function applyMore(schema, state, raw) {
   const s = state.stream, first = s?.seq, n = s?.live ? applyLines(schema, state, raw) : 0;
-  if (n) Object.assign(s.live, { from: first, all: 1 });
+  if (n && s.live.more == null) s.live.more = first;
   return n;
 }
 
@@ -8527,15 +8538,16 @@ function mainLine(schema, state) {
   const gift = giftOf(cfg, rd), recent = s.live ? s.chat.filter((c) => !c.n).slice(-CAPS.INJECT).map(lineText) : [];
   return [
     `[생방송 중] "${v.title}"${v.topic ? ` — ${v.topic}` : ''} · 진행 ${host}${v.viewers != null ? ` · 시청자 ${v.viewers}명` : ''}. 지금 장면은 그대로 방송에 나가고 있다.`,
+    ...(v.with ? [`함께 나오는 사람: ${v.with} — 방송 내내 ${host} 옆에 같이 앉아 있다. 장면마다 저마다 말하거나 반응한다.`] : []),
     ...(recent.length ? ['최근 채팅:', ...recent] : ['방송을 막 켰다.']),
     ...(got.length ? [`방금 ${staff ? '운영자가 채팅에 쓴 말' : '들어온 채팅과 후원'} — 이번 장면에서 ${host}이(가) 읽고 반응한다:`, ...got] : []),
     ...(gift ? [`이번 장면 중에 시청자 한 명이 ${gift.amount}${gift.unit}을(를) 후원한다 — ${host}이(가) 알아채고 반응한다.`] : []),
-    `- 채팅창은 화면 옆에 따로 나온다. 본문에 채팅창을 그리거나 채팅 글을 줄줄이 옮겨 적지 마라 — ${host}이(가) 골라 읽고 답하는 것은 좋다. 시청자 수와 후원 금액은 지어내지 마라.`,
+    `- 채팅은 화면에 따로 나온다. 본문에 채팅창을 그리거나 채팅 글을 줄줄이 옮겨 적지 마라 — ${host}이(가) 골라 읽고 답하는 것은 좋다. 시청자 수와 후원 금액은 지어내지 마라.`,
     `- 화면에 나오는 사람은 한 번에 ${CAPS.MAX_ON}명까지.`,
   ].join('\n');
 }
 
-/** 채팅을 쓰는 규칙 — 턴 갱신과 [더 보기]가 같이 쓴다 */
+/** 채팅을 쓰는 규칙 — 턴 갱신과 [채팅 갱신]가 같이 쓴다 */
 function chatRules(cfg, rd, s, { gift, n }) {
   const me = meOf(cfg, s, rd);
   return [
@@ -8547,7 +8559,7 @@ function chatRules(cfg, rd, s, { gift, n }) {
       : '- 이번에는 후원이 없다 — 후원했다는 말을 지어내지 마라.',
   ].filter(Boolean);
 }
-const sceneLine = (v) => `- 방송: "${v.title}"${v.topic ? ` — ${v.topic}` : ''} · 진행 ${v.host || '진행자'}${v.viewers != null ? ` · 시청자 ${v.viewers}명` : ''}`;
+const sceneLine = (v) => `- 방송: "${v.title}"${v.topic ? ` — ${v.topic}` : ''} · 진행 ${v.host || '진행자'}${v.with ? ` · 함께 ${v.with}` : ''}${v.viewers != null ? ` · 시청자 ${v.viewers}명` : ''}`;
 const FORMAT = '"stream": [{"who":"닉네임","text":"채팅"}, …]';
 
 /** 턴 갱신 — 라이브인 턴만 기존 보조 호출에 얹는다 */
@@ -8566,7 +8578,7 @@ function auxSpec(schema, state) {
   ].join('\n');
 }
 
-/** [채팅 더 보기] — 채팅만 따로 부른다. 후원은 새로 안 만든다 */
+/** [채팅 갱신] — 채팅만 따로 부른다. 후원은 새로 안 만든다 */
 function refreshPrompt(schema, state, { narrative = '' } = {}) {
   const cfg = streamConfig(schema), s = state.stream;
   if (!cfg || !s?.live) return null;
@@ -8618,7 +8630,7 @@ function validateStream(schema, { allIds, varById, err, warn, checkExpr, checkTe
   const numVar = (id, at, name) => { if (!varById[id]) err(at, `${name} '${id}'가 vars에 없어요`); else if (!['int', 'float'].includes(varById[id].type)) err(at, `${name} '${id}'는 숫자 변수여야 해요 (현재: ${varById[id].type})`); };
   if (s.on === true && !(isObj(schema.vn) && schema.vn.on === true)) err(P, '라이브 방송은 VN 무대를 켠 봇에서만 돼요 — vn.on을 true로');
   if (!filled(s.when)) err(`${P}.when`, '언제 라이브인지(when) 식이 필요해요 — 보통 켜고 끄는 bool 변수'); else expr(s.when, `${P}.when`);
-  for (const k of ['title', 'host', 'topic', 'sub']) text(s[k], `${P}.${k}`);
+  for (const k of ['title', 'host', 'with', 'topic', 'sub']) text(s[k], `${P}.${k}`);
   for (const k of ['guide', 'css']) if (s[k] != null && typeof s[k] !== 'string') err(`${P}.${k}`, '문자열이어야 해요');
   if (s.viewers != null) expr(s.viewers, `${P}.viewers`);
   if (s.lines != null && linesOf(s.lines) === DEF_LINES) err(`${P}.lines`, `lines는 ${CAPS.LINES.join('~')} 정수 하나 또는 [적게, 많게]예요`);
@@ -8656,7 +8668,7 @@ function validateStream(schema, { allIds, varById, err, warn, checkExpr, checkTe
 function streamRefs(S, { ex, tpl, set }) {
   if (!isObj(S)) return;
   ex(S.when, '켜지는 조건'); ex(S.viewers, '시청자 수');
-  for (const [k, n] of [['title', '제목'], ['host', '진행자'], ['topic', '자막'], ['sub', '채팅 머리 글']]) tpl(S[k], n);
+  for (const [k, n] of [['title', '제목'], ['host', '진행자'], ['with', '함께 나오는 사람'], ['topic', '자막'], ['sub', '채팅 머리 글']]) tpl(S[k], n);
   const fx = (list, at) => { for (const f of Array.isArray(list) ? list : []) if (isObj(f)) { set(f.set, at); ex(f.expr, at); } };
   if (isObj(S.gift)) { ex(S.gift.when, '시청자 후원'); ex(S.gift.amount, '시청자 후원'); fx(S.gift.effects, '시청자 후원'); }
   if (isObj(S.send)) { tpl(S.send.name, '보내는 이름'); const g = S.send.give; if (isObj(g)) { set(g.var, '후원할 돈'); if (g.into) set(g.into, '후원 합계'); fx(g.effects, '후원 효과'); } }
@@ -8673,88 +8685,105 @@ SimCore.define("streamview", function (require, module, exports) {
 // 메시지 CSS 규칙은 vn.js와 같다: 한 줄 · 중첩 없음 · 메시지마다 같은 글자. 라이브인 메시지는 틀의 sim-vn-live 클래스로만 가른다.
 
 const esc = (s) => String(s ?? '').replace(/[&<>"'{}`*_~\\[\]|$^]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] || `&#${c.charCodeAt(0)};`));   // 마크다운 · CBS 글자까지 — 채팅 글이 메시지의 문법을 안 탄다
-const COLORS = 6, REVEAL = 16;
+const COLORS = 6;
 const tone = (w) => { let h = 0; for (const c of String(w ?? '')) h = (h * 31 + c.codePointAt(0)) >>> 0; return h % COLORS; };
 const money = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-const SIDE = 19, TEXT = 25;   // 전체화면 — 채팅 · 본문 폭(%). 나머지가 방송 화면
-const SHOW = 26;
+const TEXT = 25;      // 전체화면 — 본문 폭(%). 나머지가 방송 화면이고, 채팅은 그 위에 자막으로 뜬다 (v1.45.0)
+const SHOW = 26, STEPS = 24, STACK = 6;   // 싣는 줄 · 스크롤 자리의 눈금 수 · 한 번에 올라오는 줄의 순번 상한
+const DRIP = 2000, WAITS = 32;            // [채팅 갱신]으로 받은 줄 사이(ms) · 기다림 눈금(초)
 
-/** 채팅 한 줄 */
-function lineHtml(c, cls = '') {
-  const paid = c.a > 0;
-  return `<div class="sim-cast-ln sim-cast-${paid ? 'g' : c.k === 'me' ? 'me' : `c${tone(c.w)}`}${paid && c.k === 'me' ? ' sim-cast-mine' : ''}${cls}">${paid ? `<em>${esc(money(c.a))}${esc(c.u || '')}</em>` : ''}<b>${esc(c.w)}</b> <span>${esc(c.b)}</span></div>`;
+/** 채팅 한 줄. cap = 화면에 뜨는 자막 꼴(접히는 껍데기 둘) */
+function lineHtml(c, cls = '', cap = false) {
+  const paid = c.a > 0, body = `${paid ? `<em>${esc(money(c.a))}${esc(c.u || '')}</em>` : ''}<b>${esc(c.w)}</b> <span>${esc(c.b)}</span>`;
+  return `<div class="sim-cast-ln sim-cast-${paid ? 'g' : c.k === 'me' ? 'me' : `c${tone(c.w)}`}${paid && c.k === 'me' ? ' sim-cast-mine' : ''}${cls}">${cap ? `<div class="sim-cast-in"><div class="sim-cast-tx">${body}</div></div>` : body}</div>`;
 }
 /**
- * 채팅 목록. from = 이번 응답에서 새로 온 첫 줄. pages · at(눌러서 읽기의 묶음 수와 지금 자리)이 있으면 새 줄을 묶음마다 나눠 켠다 —
- * 그 묶음 번호를 sim-cast-r-N으로 달아 두고, 어댑터가 글을 넘길 때 켠다. all이면 전부 켜 둔 채로.
+ * 화면에 뜨는 채팅 (v1.45.0 — 자막). 줄마다 켜는 스위치(--simcast)가 하나씩 있고, 켜지면 아래에서 밀고 올라온다. 무엇이 켜는지는 줄마다 다르다:
+ *   지난 줄(from 앞) · 방금 내가 보낸 말(n)  늘 켜져 있다
+ *   이번 응답의 줄   눌러서 읽기면 묶음(sim-cast-r-N, 어댑터가 넘길 때 켠다), 스크롤로 읽기면 스크롤 자리(sim-cast-p-N, CSS가 켠다)
+ *   갱신으로 받은 줄(more 뒤)  시간 — drip = { from, t } 이면 그때부터 2초에 하나씩(sim-cast-q-N = 앞으로 N초), 없으면 다 켜 둔 채로
+ * fresh = 막 온 글(첫 줄도 올라오며 뜬다). just = 방금 보낸 줄의 번호.
  */
-function castList(chat, { from = 0, pages = 1, at = 0, all = false } = {}) {
-  const list = (chat || []).slice(-SHOW), fresh = list.filter((c) => c.i >= from && !c.n).length;
-  let k = 0;
+function castList(chat, { from = 0, more = null, pages = 1, at = 0, fresh = false, drip = null, just = null, now = Date.now() } = {}) {
+  const list = (chat || []).slice(-SHOW), extra = (c) => more != null && c.i >= more;
+  const mine = list.filter((c) => c.i >= from && !c.n && !extra(c)).length, wait = (ms) => ` sim-cast-q-${Math.min(WAITS - 1, Math.floor(ms / 1000))}`;
+  let k = 0, page = -1, nth = 0;
   return list.map((c) => {
-    if (c.i < from) return lineHtml(c, ' sim-cast-old');
-    if (c.n) return lineHtml(c, ' sim-cast-new sim-cast-on');   // 방금 내가 보낸 말 — 어느 묶음을 보고 있든 바로
-    const r = Math.min(pages - 1, Math.floor(k * pages / Math.max(1, fresh))), d = Math.min(REVEAL, ++k);
-    return lineHtml(c, ` sim-cast-new sim-cast-r-${r} sim-cast-d-${d}${all || r <= at ? ' sim-cast-on sim-cast-was' : ''}`);
+    if (c.i < from) return lineHtml(c, ' sim-cast-old', true);
+    if (c.n) return lineHtml(c, c.i === just ? wait(0) : '', true);
+    if (extra(c)) { const due = drip && c.i >= drip.from ? (c.i - drip.from) * DRIP + 150 - (now - drip.t) : 0; return lineHtml(c, due > 0 ? wait(due) : '', true); }
+    const r = Math.min(pages - 1, Math.floor(k * pages / mine)), p = Math.round(k * STEPS / mine);
+    if (r !== page) { page = r; nth = 0; }
+    k++;
+    return lineHtml(c, ` sim-cast-new sim-cast-r-${r} sim-cast-p-${p} sim-cast-d-${Math.min(STACK - 1, nth++)}${r <= at ? ' sim-cast-on' : ''}${fresh ? ' sim-cast-hi' : ''}`, true);
   }).join('');
 }
 
-/** VN 틀에 끼울 조각들. view = { live(찍어 둔 머리), chat }, tools = 단추를 달까(마지막 글만), post = 보내기를 받나 */
-function castParts(view, { tools = false, post = true, pages = 1, at = 0, all = false } = {}) {
+/** VN 틀에 끼울 조각들. view = { live(찍어 둔 머리), chat, drip? }, tools = 단추를 달까(마지막 글만), post = 보내기를 받나 */
+function castParts(view, { tools = false, post = true, pages = 1, at = 0, fresh = false } = {}) {
   const v = view.live;
+  const say = post ? ['💬', '보내기'] : ['💬', '채팅 보기'];   // 지난 채팅 전체는 이 판에서 본다
+  const bt = (op, [icon, label], cls) => `<span class="${cls} sim-hit sim-hitvn-${op}">${icon}<span class="sim-cast-lb">&nbsp;${label}</span></span>`;
+  const both = (cls, go = '') => bt('say', say, cls + go) + bt('chat', ['🔄', '채팅 갱신'], cls);
   return {
-    stage: `<div class="sim-cast-top"><span class="sim-cast-badge">LIVE</span><b>${esc(v.title)}</b>${v.viewers != null ? `<span class="sim-cast-eye">👁 ${esc(money(v.viewers))}</span>` : ''}</div>`
-      + (v.host || v.topic ? `<div class="sim-cast-low">${v.host ? `<b>${esc(v.host)}</b>` : ''}${v.topic ? `<span>${esc(v.topic)}</span>` : ''}</div>` : ''),
-    chat: `<div class="sim-cast-chat"><div class="sim-cast-hd"><b>채팅</b>${v.sub ? `<span>${esc(v.sub)}</span>` : ''}</div><div class="sim-cast-list">${castList(view.chat, { from: v.from, pages, at, all })}</div>`
-      + (tools ? `<div class="sim-cast-note"></div><div class="sim-cast-ft"><span class="sim-cast-bt sim-hit sim-hitvn-chat">🔄 채팅 더 보기</span>${post ? '<span class="sim-cast-bt sim-cast-go sim-hit sim-hitvn-say">💬 보내기</span>' : ''}</div>` : '') + '</div>',
+    stage: `<div class="sim-cast-top"><span class="sim-cast-badge">LIVE</span><b>${esc(v.title)}</b>${v.sub ? `<span class="sim-cast-sub">${esc(v.sub)}</span>` : ''}${v.viewers != null ? `<span class="sim-cast-eye">👁 ${esc(money(v.viewers))}</span>` : ''}</div>`
+      + (v.host || v.topic ? `<div class="sim-cast-low">${v.host ? `<b>${esc(v.host)}</b>` : ''}${v.with ? `<b class="sim-cast-co">${esc(v.with)}</b>` : ''}${v.topic ? `<span>${esc(v.topic)}</span>` : ''}</div>` : ''),
+    chat: `<div class="sim-cast-chat"><div class="sim-cast-list">${castList(view.chat, { from: v.from, more: moreOf(v), pages, at, fresh, drip: view.drip })}</div>${tools ? '<div class="sim-cast-note"></div>' : ''}</div>`
+      + (tools ? `<div class="sim-cast-ft">${both('sim-cast-bt', ' sim-cast-go')}</div>` : ''),
+    buttons: tools ? both('sim-vn-pb') : '',   // 전체화면의 아래 단추 칸에 함께
   };
 }
+/** 갱신으로 받은 첫 줄 — v1.44까지의 상태(all: 1)는 from부터가 그 줄이다 */
+const moreOf = (live) => live.more ?? (live.all === 1 ? live.from : null);
 
-/** 메시지 CSS — vn.vnCss가 라이브를 쓰는 봇에만 붙인다. stagePct · figPct는 VN 설정값 */
-function castRules({ stagePct = 60, figPct = 100 } = {}) {
-  const A = '.sim-vn-frame.sim-vn-live', F = `${A}.sim-vn-full`, P = `${F}.sim-vn-paged`, big = Math.min(100, figPct) / 100, pct = (x) => `${Math.round(x * big * 10) / 10}%`;
-  const LINE = '1px solid rgba(140,170,235,.28)', DARK = 'color-scheme:only dark', BEZEL = 'linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb)';
-  const seat = (root) => [
-    `${root} .sim-vn-ch{height:${pct(98)};top:auto;bottom:0}`, `${root} .sim-vn-k2 .sim-vn-ch{height:${pct(90)}}`, `${root} .sim-vn-k3 .sim-vn-ch{height:${pct(78)}}`,
-    `${root} .sim-vn-ch-c{left:50%}`, `${root} .sim-vn-ch-l{left:29%}`, `${root} .sim-vn-ch-r{left:71%}`, `${root} .sim-vn-k3 .sim-vn-ch-l{left:20%}`, `${root} .sim-vn-k3 .sim-vn-ch-r{left:80%}`,
-  ];
+/** 메시지 CSS — vn.vnCss가 라이브를 쓰는 봇에만 붙인다. stagePct · figPct · buttonsPct · fx는 VN 설정값 */
+function castRules({ stagePct = 60, figPct = 100, buttonsPct = 0, fx = null } = {}) {
+  const A = '.sim-vn-frame.sim-vn-live', M = `${A}:not(.sim-vn-full)`, F = `${A}.sim-vn-full`, P = `${F}.sim-vn-paged`, big = Math.min(100, figPct) / 100, pct = (x) => `${Math.round(x * big * 10) / 10}%`;
+  const DARK = 'color-scheme:only dark', BEZEL = 'linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb)', ON = 'var(--simcast)';
+  const tall = (root, two, three) => [`${root} .sim-vn-k2 .sim-vn-ch{height:${pct(two)}}`, `${root} .sim-vn-k3 .sim-vn-ch{height:${pct(three)}}`];
+  // 자리(%) — 혼자 · 둘 · 셋. 왼쪽 위에 자막이 떠서 가운데보다 조금 오른쪽으로 선다
+  const seat = (root, one, [l2, r2], [l3, c3, r3]) => [`${root} .sim-vn-ch-c{left:${one}%}`, `${root} .sim-vn-ch-l{left:${l2}%}`, `${root} .sim-vn-ch-r{left:${r2}%}`, `${root} .sim-vn-k3 .sim-vn-ch-l{left:${l3}%}`, `${root} .sim-vn-k3 .sim-vn-ch-c{left:${c3}%}`, `${root} .sim-vn-k3 .sim-vn-ch-r{left:${r3}%}`];
+  const stand = (root) => [`${root} .sim-vn-ch{height:${pct(98)};top:auto;bottom:0}`, ...tall(root, 92, 82)];
+  const pill = (root, q, top) => `${root} ${q}{left:auto;right:18px;top:${top}px}`;   // 왼쪽 위는 채팅 자리 — 전체화면 · 읽기 · 소리 단추는 오른쪽으로
   const hues = ['#8fdcd2', '#ffb8d9', '#b9d08a', '#c8b3ff', '#ffcf8f', '#9cc2ff'];
-  // 좁은 화면 — 방송 위, 본문 아래. 채팅은 방송 화면 아래쪽에 겹친다
-  const narrow = (root) => [
-    `${root} .sim-cast-chat{border:0;background:linear-gradient(rgba(5,9,24,0),rgba(5,9,24,.72) 40%);padding-top:26px;text-shadow:0 1px 3px #000}`, `${root} .sim-cast-hd,${root} .sim-cast-low{display:none}`,
-    `${root} .sim-cast-list{padding:4px 12px;font-size:13px;max-height:104px;flex:none}`, `${root} .sim-cast-ft{background:none;border:0;padding:6px 10px 10px}`,
-  ];
   return [
-    `${A} .sim-vn-screen{${DARK};background:#0b1020;color:#f3f6ff}`, `${A} .sim-vn-stage{background:${BEZEL}}`,
+    `${A} .sim-vn-screen{${DARK};background:#0b1020;color:#f3f6ff}`, `${M} .sim-vn-screen{position:relative}`, `${A} .sim-vn-stage{background:${BEZEL}}`, `${M} .sim-vn-stage{margin:6px;border-radius:12px}`,
     `${A} .sim-vn-layers{top:7px;left:7px;right:7px;bottom:7px;border-radius:8px;overflow:hidden}`, `${A} .sim-vn-place,${A} .sim-vn-swap,${F} .sim-vn-swap,${F} .sim-vn-hide{display:none}`,
-    `${A} .sim-vn-fs{left:18px;top:52px}`, `${F} .sim-vn-read{left:18px;top:82px}`, ...seat(A), ...seat(F),
+    pill(A, '.sim-vn-fs', 52), pill(F, '.sim-vn-read', 82), ...(fx?.sound ? [pill(F, '.sim-vn-snd', 112)] : []), ...stand(A), ...stand(F), ...seat(M, 56, [43, 76], [40, 63, 86]), ...seat(F, 51, [33, 73], [25, 53, 81]),
     '.sim-cast-top{position:absolute;z-index:2;top:7px;left:7px;right:7px;display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px 8px 0 0;background:linear-gradient(rgba(5,10,24,.88),rgba(5,10,24,0));color:#fff;font-size:14px;line-height:1.4;white-space:nowrap}',
-    '.sim-cast-top b{overflow:hidden;text-overflow:ellipsis}', '.sim-cast-badge{flex:none;padding:1px 9px;border-radius:5px;background:#ff4d5e;color:#fff;font-weight:800;letter-spacing:.04em}', '.sim-cast-eye{margin-left:auto;font-variant-numeric:tabular-nums}',
-    '.sim-cast-low{position:absolute;z-index:2;left:7px;bottom:28px;display:flex;max-width:86%;color:#fff;font-size:15px;line-height:1.4;white-space:nowrap}', '.sim-cast-low b{flex:none;padding:6px 13px;background:#2458cc}', '.sim-cast-low span{padding:6px 15px;background:rgba(10,21,49,.92);overflow:hidden;text-overflow:ellipsis}',
-    `.sim-cast-chat{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;box-sizing:border-box;${DARK};background:linear-gradient(#10234f,#0b1939);border-left:${LINE};color:#f3f6ff}`,
-    `.sim-cast-hd{flex:none;display:flex;align-items:baseline;gap:10px;padding:9px 14px;background:#0a1531;border-bottom:${LINE};font-size:14px;line-height:1.5}`, '.sim-cast-hd span{margin-left:auto;color:#a3b6dd;font-size:12.5px;white-space:nowrap}',
-    '.sim-cast-list{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:10px 14px;font-size:14px;line-height:1.5;mask-image:linear-gradient(transparent,#000 26px)}', '.sim-cast-ln{flex:none;overflow-wrap:anywhere}', '.sim-cast-ln b{margin-right:3px}', '.sim-cast-old{opacity:.5}',
-    ...hues.map((c, i) => `.sim-cast-c${i} b{color:${c}}`), '.sim-cast-me{padding:3px 9px;border-radius:7px;background:rgba(36,88,204,.36)}', '.sim-cast-me b{color:#fff}',
-    '.sim-cast-g{padding:6px 11px;border:1px solid #d9ab4c;border-radius:9px;background:linear-gradient(100deg,#7a5310,#a8781f);color:#fff}', '.sim-cast-g b{color:#ffe9b8}', '.sim-cast-g em{float:right;margin-left:8px;font-style:normal;font-weight:800;color:#fff}', '.sim-cast-g span{display:block}',
-    '.sim-cast-note{flex:none;padding:0 14px 6px;color:#ffdf9e;font-size:12.5px;line-height:1.45}', '.sim-cast-note:empty{display:none}',
-    `.sim-cast-ft{flex:none;display:flex;gap:8px;padding:9px 11px;background:#0a1531;border-top:${LINE}}`, '.sim-cast-bt{flex:1;display:flex;align-items:center;justify-content:center;min-height:34px;padding:2px 6px;border:1px solid rgba(140,170,235,.35);border-radius:8px;background:rgba(255,255,255,.08);color:#f3f6ff;font-size:13px;line-height:1.3;text-align:center;cursor:pointer;user-select:none}', '.sim-cast-go{background:linear-gradient(#5c93ff,#2458cc);border-color:#7fa8ff;color:#fff}', '.sim-cast-busy .sim-hitvn-chat{opacity:.45}',
-    // 막 온 글 — 채팅이 차례로 올라온다. 눌러서 읽을 때는 묶음을 넘길 때마다 켜진다
-    `.sim-cast-fresh .sim-cast-new{animation:simcast-in .35s ease-out backwards}`, ...Array.from({ length: REVEAL }, (_, i) => `.sim-cast-fresh .sim-cast-d-${i + 1}{animation-delay:${Math.round((i + 1) * 45) / 100}s}`),
-    `${P} .sim-cast-new:not(.sim-cast-on){display:none}`, `${P} .sim-cast-new{animation:simcast-in .35s ease-out backwards}`, `${P} .sim-cast-new.sim-cast-was{animation:none}`, '@keyframes simcast-in{from{opacity:0;max-height:0;margin-top:-6px;padding-top:0;padding-bottom:0;border-width:0;overflow:hidden;transform:translateY(10px)}to{opacity:1;max-height:150px}}'   /* 올라오기 전에는 자리도 안 차지한다 */,
-    // 메시지 안 — 위에 방송 · 채팅, 아래에 본문
-    `@supports (animation-timeline: --x) {${A}:not(.sim-vn-full) .sim-vn-screen{display:grid;grid-template-columns:minmax(0,62fr) minmax(0,38fr);grid-template-rows:${stagePct}% minmax(0,1fr)}${A}:not(.sim-vn-full) .sim-vn-stage{grid-area:1/1;margin:6px;border-radius:12px}${A}:not(.sim-vn-full) .sim-cast-chat{grid-area:1/2}${A}:not(.sim-vn-full) .sim-vn-box{grid-area:2/1/3/3}}`,
-    // 전체화면 — 방송 · 본문 · 채팅 세 칸. 배치(오른쪽 · 가운데)와 무관하다: 어댑터가 라이브 틀에는 sim-vn-center를 안 단다
-    `${F} .sim-status,${F} .sim-vn-stage::after{display:none}`, `${F} .sim-vn-stage{top:12px;left:12px;bottom:12px;right:calc(${SIDE + TEXT}% + 12px);border-radius:14px}`, `${P} .sim-vn-stage{background:${BEZEL}}`,
-    `${F} .sim-cast-chat{position:absolute;z-index:1;top:0;right:0;bottom:0;width:${SIDE}%}`,
-    `${F} .sim-vn-box,${P} .sim-vn-box{top:0;right:${SIDE}%;width:${TEXT}%;background:#0a0e1a;backdrop-filter:none}`, `${F} .sim-vn-btns{right:${SIDE}%;width:${TEXT}%}`, `${F} .sim-vn-stage{overflow:visible}`, `${P} .sim-vn-pgbar{left:calc(100% + 12px);right:auto;width:calc((100% + 24px) * ${TEXT} / ${100 - SIDE - TEXT});box-sizing:border-box;justify-content:flex-end}`,   // 쪽 번호는 무대에 딸린 칸이라, 옆 본문 기둥 밑으로 내보낸다
+    '.sim-cast-top b{overflow:hidden;text-overflow:ellipsis}', '.sim-cast-badge{flex:none;padding:1px 9px;border-radius:5px;background:#ff4d5e;color:#fff;font-weight:800;letter-spacing:.04em}', '.sim-cast-sub{color:#c3d1f0;font-size:12.5px}', '.sim-cast-eye{margin-left:auto;font-variant-numeric:tabular-nums}',
+    '.sim-cast-low{position:absolute;z-index:2;left:7px;bottom:28px;display:flex;max-width:86%;color:#fff;font-size:15px;line-height:1.4;white-space:nowrap}', '.sim-cast-low b{flex:none;padding:6px 13px;background:#2458cc}', '.sim-cast-low .sim-cast-co{background:#1b3f92;font-weight:600}', '.sim-cast-low span{padding:6px 15px;background:rgba(10,21,49,.92);overflow:hidden;text-overflow:ellipsis}', `${M} .sim-cast-low{bottom:20px;max-width:calc(100% - 250px)}`,
+    // 채팅 자막 — 방송 왼쪽 위, 네 줄쯤. 새 줄이 아래에서 밀고 올라오고 위로 나간다
+    `.sim-cast-chat{position:absolute;z-index:2;top:55px;left:22px;width:min(40%,430px);${DARK};color:#fff;font-size:14px;line-height:1.45;pointer-events:none;text-align:left}`,
+    `${F} .sim-cast-chat{top:62px;left:28px;width:min(33%,560px);font-size:clamp(14px,.85vw,18px)}`,
+    '.sim-cast-list{height:8.6em;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;mask-image:linear-gradient(transparent,#000 1.1em)}',
+    '.sim-cast-ln{flex:none;--simcast:1}', `.sim-cast-in{max-height:calc(${ON} * 4.4em);margin-top:calc(${ON} * 5px);opacity:${ON};transform:translateY(calc((1 - ${ON}) * 12px));overflow:hidden;transition:max-height .5s ease,margin-top .5s ease,opacity .45s ease,transform .5s ease}`,
+    '.sim-cast-tx{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;width:fit-content;max-width:100%;box-sizing:border-box;padding:3px 12px;border-radius:9px;background:rgba(8,14,34,.66);overflow-wrap:anywhere;text-shadow:0 1px 2px rgba(0,0,0,.9)}', '.sim-cast-tx b{margin-right:3px}', '.sim-cast-old .sim-cast-tx{opacity:.62}',
+    ...hues.map((c, i) => `.sim-cast-c${i} b{color:${c}}`), '.sim-cast-me .sim-cast-tx{background:rgba(36,88,204,.82)}', '.sim-cast-me b{color:#fff}',
+    '.sim-cast-g .sim-cast-tx{padding:4px 13px;border:1px solid #ffd98a;background:linear-gradient(100deg,rgba(122,83,16,.95),rgba(190,137,38,.95));color:#fff;font-weight:600}', '.sim-cast-g b{color:#ffe9b8}', '.sim-cast-g em{margin-right:8px;font-style:normal;font-weight:800;color:#fff}',
+    '.sim-cast-note{width:fit-content;margin-top:6px;padding:2px 11px;border-radius:8px;background:rgba(8,14,34,.8);color:#ffdf9e;font-size:12.5px;line-height:1.5}', '.sim-cast-note:empty{display:none}',
+    // 무엇이 켜나 — 스크롤 자리(그 자리 앞에서는 꺼 둔다. 글이 짧아 스크롤이 없으면 다 켜진다) · 묶음(어댑터) · 시간
+    ...Array.from({ length: STEPS - 1 }, (_, i) => `.sim-cast-p-${i + 1}{animation:simcast-off linear backwards;animation-timeline:--simvng;animation-range:0% ${(i + 1) * 4}%}`),
+    '@keyframes simcast-off{from,to{--simcast:0}}', `${P} .sim-cast-new{animation:none;--simcast:0}`, `${P} .sim-cast-new.sim-cast-on{--simcast:1}`,
+    ...Array.from({ length: STACK - 1 }, (_, i) => `${P} .sim-cast-d-${i + 1} .sim-cast-in{transition-delay:${Math.round((i + 1) * 7) / 10}s}`),
+    `.sim-cast-p-0.sim-cast-hi,${P} .sim-cast-r-0.sim-cast-hi{animation:simcast-off .4s linear}`,
+    ...Array.from({ length: WAITS }, (_, i) => `.sim-cast-q-${i}{animation:simcast-off ${i}.15s linear}`),
+    // 단추 — 전체화면은 아래 단추 칸에 섞이고(vn.js), 메시지 안과 단추 칸이 없는 봇은 방송 화면 오른쪽 아래에
+    `.sim-cast-ft{position:absolute;z-index:3;right:20px;top:calc(${stagePct}% - 48px);display:flex;gap:7px;${DARK}}`, '.sim-cast-bt{display:flex;align-items:center;justify-content:center;min-height:32px;padding:1px 12px;border:1px solid rgba(140,170,235,.5);border-radius:9px;background:rgba(8,18,46,.82);color:#f3f6ff;font-size:13px;line-height:1.3;white-space:nowrap;cursor:pointer;user-select:none}', '.sim-cast-go{background:linear-gradient(#5c93ff,#2458cc);border-color:#7fa8ff;color:#fff}', '.sim-cast-busy .sim-hitvn-chat{opacity:.45}',
+    `${F}:not(.sim-vn-nobt) .sim-cast-ft{display:none}`, `${F} .sim-cast-ft{top:auto;bottom:30px;right:calc(${TEXT}% + 30px)}`, ...(buttonsPct ? [`${F}:not(.sim-vn-nobt){--simvn-bot:max(${buttonsPct}%,106px)}`] : []),
+    // 전체화면 — 방송 · 본문 두 칸. 배치(오른쪽 · 가운데)와 무관하다: 어댑터가 라이브 틀에는 sim-vn-center를 안 단다
+    `${F} .sim-status,${F} .sim-vn-stage::after{display:none}`, `${F} .sim-vn-stage{top:12px;left:12px;bottom:12px;right:calc(${TEXT}% + 12px);border-radius:14px}`, `${P} .sim-vn-stage{background:${BEZEL}}`,
+    `${F} .sim-vn-box,${P} .sim-vn-box{top:0;right:0;width:${TEXT}%;background:#0a0e1a;backdrop-filter:none}`, `${F} .sim-vn-btns{right:0;width:${TEXT}%;grid-template-columns:repeat(3,1fr)}`, `${F} .sim-vn-stage{overflow:visible}`, `${P} .sim-vn-pgbar{left:calc(100% + 12px);right:auto;width:calc((100% + 24px) * ${TEXT} / ${100 - TEXT});box-sizing:border-box;justify-content:flex-end}`,   // 쪽 번호는 무대에 딸린 칸이라, 옆 본문 기둥 밑으로 내보낸다
     // 눌러서 읽기 — 기둥이 기니 읽은 글을 흐리게 남기고, 지금 글은 맨 아래에
     `${P} .sim-vn-box{display:flex;flex-direction:column}`, `${P} .sim-vn-pg{flex:none}`, `${P} .sim-vn-pg:first-of-type,${P} .sim-vn-top+.sim-vn-pg{margin-top:auto}`, `${P} .sim-vn-pg:has(~.sim-vn-at){display:block;opacity:.45}`,
+    // 스크롤 애니메이션이 없는 브라우저 — 무대가 없으니 채팅을 글 위에 펼쳐 둔다
+    `@supports not (animation-timeline: --x) {${A} .sim-cast-chat{position:static;width:auto;padding:10px 14px}${A} .sim-cast-list{height:auto;mask-image:none}${A} .sim-cast-ft{position:static;padding:0 14px 10px}}`,
     '@media (max-width:760px){'
-      + `${A}:not(.sim-vn-full) .sim-vn-screen{grid-template-columns:minmax(0,1fr)}${A}:not(.sim-vn-full) .sim-cast-chat{grid-area:1/1;align-self:end;z-index:2;margin:0 13px 13px}${A}:not(.sim-vn-full) .sim-vn-box{grid-area:2/1/3/2}`
-      + `${F} .sim-vn-stage{right:12px;bottom:calc(45% + 6px)}${F} .sim-cast-chat{top:auto;right:19px;left:19px;bottom:calc(45% + 13px);width:auto}${F} .sim-vn-box,${P} .sim-vn-box{top:55%;right:0;width:100%}${F} .sim-vn-btns{right:0;width:100%}${P} .sim-vn-pgbar{top:calc(100% + 10px);bottom:auto;left:auto;right:-12px;width:auto}${P} .sim-vn-box{padding-top:46px;scroll-padding:46px 0 14px}`
-      + narrow(A).join('') + '}',
-    '@media (prefers-reduced-motion:reduce){.sim-cast-new{animation:none!important}}',
+      + `${F} .sim-vn-stage{right:12px;bottom:calc(45% + 6px)}${F} .sim-vn-box,${P} .sim-vn-box{top:55%;right:0;width:100%}${F} .sim-vn-btns{right:0;width:100%}${P} .sim-vn-pgbar{top:calc(100% + 10px);bottom:auto;left:auto;right:-12px;width:auto}${P} .sim-vn-box{padding-top:46px;scroll-padding:46px 0 14px}`
+      + `${M} .sim-cast-chat{width:64%;font-size:12.5px;left:18px}${F} .sim-cast-chat{width:calc(100% - 175px);font-size:12.5px;left:25px}${A} .sim-cast-list{height:7em}${M} .sim-cast-list{height:5em}.sim-cast-ft .sim-cast-lb,${M} .sim-cast-low span{display:none}${A} .sim-cast-low{font-size:13px}${M} .sim-cast-low{max-width:calc(100% - 130px)}${F} .sim-cast-ft{right:30px;bottom:calc(45% + 24px)}`
+      + tall(M, 84, 72).join('') + tall(F, 88, 76).join('') + [M, F].flatMap((x) => seat(x, 50, [29, 71], [20, 50, 80])).join('') + '}',
+    '@media (prefers-reduced-motion:reduce){.sim-cast-in{transition:none!important}}',
   ];
 }
 
@@ -8779,14 +8808,14 @@ function renderPanelHtml(view, ui = {}) {
   const v = view, on = v.can.ok, g = v.give, dis = on && !ui.busy ? '' : ' disabled';
   const log = v.chat.map((c) => lineHtml(c)).join('') || `<p class="scair-hint">${v.live ? '방송을 막 켰다. 먼저 보낸 말도 다음 응답에서 읽는다' : '지금은 방송이 꺼져 있다'}</p>`;
   const amt = on && g ? `<div class="scair-amt"><span>후원</span>${v.talk ? `<button type="button" data-scair-amt="0" aria-pressed="${!ui.amount}">안 함</button>` : ''}${g.amounts.map((a) => `<button type="button" data-scair-amt="${esc(a.n)}" aria-pressed="${ui.amount === a.n}"${a.ok ? '' : ' disabled'}>${esc(money(a.n))}${esc(g.unit)}</button>`).join('')}<span>가진 돈 ${esc(money(g.have))}${esc(g.unit)}</span></div>` : '';
-  return `<div class="scair${v.live || v.chat.length ? '' : ' scair-idle'}"><div class="scair-hd"><i${v.live ? '' : ' class="scair-off"'}>${v.live ? 'LIVE' : '꺼짐'}</i>${v.live ? `<b>${esc(v.title)}</b><span>${[v.host && `진행 ${esc(v.host)}`, v.viewers != null && `시청자 ${esc(money(v.viewers))}명`, v.sub && esc(v.sub)].filter(Boolean).join(' · ')}</span>` : ''}</div>`
+  return `<div class="scair${v.live || v.chat.length ? '' : ' scair-idle'}"><div class="scair-hd"><i${v.live ? '' : ' class="scair-off"'}>${v.live ? 'LIVE' : '꺼짐'}</i>${v.live ? `<b>${esc(v.title)}</b><span>${[v.host && `진행 ${esc(v.host)}`, v.with && `함께 ${esc(v.with)}`, v.viewers != null && `시청자 ${esc(money(v.viewers))}명`, v.sub && esc(v.sub)].filter(Boolean).join(' · ')}</span>` : ''}</div>`
     + `<div class="scair-log" role="log">${log}</div>${ui.note ? `<div class="scair-amt" role="status">${esc(ui.note)}</div>` : ''}${amt}`
     + (on ? `<div class="scair-ft">${v.as === 'viewer' ? `<input data-scair="name" type="text" maxlength="${v.whoMax}" aria-label="닉네임" placeholder="닉네임" value="${esc(ui.name ?? v.me)}">` : ''}<input data-scair="body" type="text" maxlength="${v.max}" aria-label="${v.as === 'viewer' ? '채팅' : `${esc(v.me)}의 채팅`}" placeholder="${v.as === 'viewer' ? '채팅 쓰기' : `${esc(v.me)} 이름으로 쓰기`}" enterkeyhint="send" value="${esc(ui.body || '')}">`
-      + `<button type="button" class="scair-go" data-scair-send="1"${dis}>${ui.amount ? `${esc(money(ui.amount))}${esc(g?.unit || '')} 후원` : '보내기'}</button></div><div class="scair-amt">보낸 말은 채팅에 바로 뜨고, 다음 응답에서 읽는다${v.waiting ? ` (기다리는 말 ${esc(v.waiting)})` : ''}<button type="button" data-scair-more="1"${ui.busy || !v.from ? ' disabled' : ''}>${ui.busy ? '채팅 받는 중…' : '🔄 채팅 더 보기'}</button></div>`
+      + `<button type="button" class="scair-go" data-scair-send="1"${dis}>${ui.amount ? `${esc(money(ui.amount))}${esc(g?.unit || '')} 후원` : '보내기'}</button></div><div class="scair-amt">보낸 말은 채팅에 바로 뜨고, 다음 응답에서 읽는다${v.waiting ? ` (기다리는 말 ${esc(v.waiting)})` : ''}<button type="button" data-scair-more="1"${ui.busy || !v.from ? ' disabled' : ''}>${ui.busy ? '채팅 받는 중…' : '🔄 채팅 갱신'}</button></div>`
       : `<div class="scair-amt">${esc(v.can.why)}</div>`) + '</div>';
 }
 
-module.exports = { castList, castParts, castRules, PANEL_CSS, renderPanelHtml };
+module.exports = { DRIP, moreOf, castList, castParts, castRules, PANEL_CSS, renderPanelHtml };
 
 });
 
@@ -25044,8 +25073,8 @@ const SCHEMA_BOARD_RULES = [
 
 // 라이브 방송(stream, v1.42.0) — VN 무대를 켠 봇의 생방송 화면.
 const SCHEMA_STREAM_RULES = [
-  '- **VN 무대(`vn.on: true`)를 켠 봇에서만** 됩니다. `when`(식 — 보통 켜고 끄는 bool 변수)이 참인 채로 온 응답은 무대가 방송 화면(한 번에 세 명까지) + 본문 기둥 + 시청자 채팅으로 바뀝니다. 켜고 끄는 것은 액션(`instant: true` 권장)의 효과로 만드세요.',
-  '- 모양: `{ "on": true, "when": "live_on", "title": "글", "host"?: "진행자 이름({변수} 가능)", "topic"?: "아래 자막", "sub"?: "채팅 머리 글(구독 {subs} 등)", "viewers"?: "시청자 수 식", "lines"?: [8, 12], "guide": "시청자들이 누구고 어떤 말투인지", "actions"?: ["끝내기 액션 id"], "gift"?, "send"? }`. `host`는 자리를 안 뺏깁니다 — 인물 이름(vn.names)과 같게.',
+  '- **VN 무대(`vn.on: true`)를 켠 봇에서만** 됩니다. `when`(식 — 보통 켜고 끄는 bool 변수)이 참인 채로 온 응답은 무대가 방송 화면(한 번에 세 명까지, 시청자 채팅이 그 위에 자막처럼 올라갑니다) + 본문 기둥으로 바뀝니다. 켜고 끄는 것은 액션(`instant: true` 권장)의 효과로 만드세요.',
+  '- 모양: `{ "on": true, "when": "live_on", "title": "글", "host"?: "진행자 이름({변수} 가능)", "with"?: "함께 나오는 사람들", "topic"?: "아래 자막", "sub"?: "제목 옆 글(구독 {subs} 등)", "viewers"?: "시청자 수 식", "lines"?: [8, 12], "guide": "시청자들이 누구고 어떤 말투인지", "actions"?: ["끝내기 액션 id"], "gift"?, "send"? }`. `host`는 자리를 안 뺏깁니다 — 인물 이름(vn.names)과 같게. `with`를 적으면 메인 모델이 방송 내내 같이 있는 사람으로 압니다.',
   '- 채팅 글은 보조 호출에 얹혀 옵니다(추가 호출 0). **시청자 수와 후원은 시스템 몫**이라 `guide`에 금액이나 인원을 적지 마세요.',
   '- `gift: { "when": "식", "amount": "식", "unit"?: "cr", "effects": [{ "set", "expr" }] }` — 이번 응답에 시청자 후원 한 건. 조건이 참인 동안 응답마다 나오니 `effects`로 조건을 꺼야 합니다(오늘 받았음 표시 등). 돈을 넣는 것도 `effects`에서.',
   '- `send: { "as": "staff" | "viewer", "name"?: "보내는 이름", "chat"?: true, "give"?: { "var": "돈 변수", "amounts": [100, 500, 1000], "unit"?: "코인", "into"?: "후원 합계 변수", "effects"?: [{ "set", "expr" }] } }` — 유저가 채팅 · 후원을 보내는 자리. `viewer`면 닉네임을 고를 수 있습니다. 보낸 순간 `var`에서 빠지고 다음 응답에서 진행자가 반응합니다. `effects`는 후원 한 번마다(예: 호감 +1).',
@@ -49361,7 +49390,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   let mapUi = { cat: null, sel: null, sheet: null }; // 지도 (v1.23.0): 분류 거르기 · 고른 장소 열쇠 · 구경 중인 장(v1.26.0, null = 지금 여기를 따라간다)
   let scheduleView = { confirm: false };             // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나
   let questBusy = false;
-  let castUi = { body: '', name: null, amount: 0, note: null }, castBusy = false, castSending = false;   // 라이브 방송 (v1.42.0): 쓰다 만 말 · 채팅 받는 중 · 보내는 중
+  let castUi = { body: '', name: null, amount: 0, note: null }, castBusy = false, castSending = false, castDrip = null;   // 라이브 방송 (v1.42.0): 쓰다 만 말 · 채팅 받는 중 · 보내는 중 · 갱신한 채팅을 풀어 놓기 시작한 때 { s: 그 채팅, from, t }
   let msgrBusy = false;                             // 메신저 전용 보조 호출 진행 중
   let msgrBusyRoom = null;                          // 그 답장을 기다리는 방 (v1.41.0)
   let startPresetId = null;  // 이 캐릭터에 저장된 새 시작 프리셋 (v0.85.2 — 새 채팅마다 자동 적용)
@@ -51226,7 +51255,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
-        cast: onAir ? { live: onAir.live, chat: onAir.chat, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok } : null,
+        cast: onAir ? { live: onAir.live, chat: onAir.chat, drip: n >= last && castDrip?.s === session ? castDrip : null, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok } : null,
         at: { i: at.i, age: at.done ? 1e9 : Date.now() - at.t },
         fresh,
         fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged, mute: vnFs.mute } : null,
@@ -51542,7 +51571,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const part = async (q) => { const el = await f.el.querySelector(q); used.push(el); return el; };
     const f = (await vnFrames(used)).find((q) => q.n === vnFs?.n);
     if (!f || !(await inside(f.el))) return hitDoc;
-    for (const c of ['sim-cast-chat', 'sim-vn-pgbar', 'sim-status', 'sim-vn-btns']) {
+    for (const c of ['sim-cast-ft', 'sim-vn-pgbar', 'sim-status', 'sim-vn-btns']) {
       const el = await part(`[class*="${c}"]`);
       if (await inside(el)) return el;
     }
@@ -53045,28 +53074,28 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (panelBuilt) renderPanel();
   }
 
-  // ── 🔴 라이브 방송 (v1.42.0) — 채팅 더 보기 · 보내기. 규칙은 stream.js, 그림은 streamview.js ──
+  // ── 🔴 라이브 방송 (v1.42.0) — 채팅 갱신 · 보내기. 규칙은 stream.js, 그림은 streamview.js ──
   /** 우상단 단추 · 메시지 안 [보내기] — 태블릿에 방송 앱이 있으면 그 앱으로, 없으면 판 하나로 */
   async function castOpen() {
     const tab = schema?.party?.nav === 'apps' ? partyMod.partyTabs(schema).find((t) => t.panel === 'stream') : null;
     await openGamePanel(tab ? 'party' : 'stream', tab ? tab.id : null);
   }
 
-  /** 화면에 떠 있는 마지막 라이브 글의 채팅 칸만 갈아 끼운다 — 글을 다시 그리면 읽던 자리를 잃는다. note = 채팅 아래 한 줄 */
-  async function castPaint(note = '') {
+  /** 화면에 떠 있는 마지막 라이브 글의 채팅만 갈아 끼운다 — 글을 다시 그리면 읽던 자리를 잃는다. note = 채팅 아래 한 줄, just = 방금 보낸 줄 */
+  async function castPaint(note = '', just = null) {
     const s = session?.current?.stream;
     if (!s || !s.live || hitState !== 'on' || !hitDoc) return;
     const used = [];
     try {
       const top = (await vnFrames(used)).reduce((a, b) => (!a || b.n > a.n ? b : a), null);
       if (!top || !/sim-vn-live/.test(top.cls)) return;
-      const [list, line, box] = await Promise.all(['sim-cast-list', 'sim-cast-note', 'sim-cast-chat'].map((c) => vnPart(top.el, c, used)));
+      const [list, line] = await Promise.all(['sim-cast-list', 'sim-cast-note'].map((c) => vnPart(top.el, c, used)));
       const mem = vnMem(), at = mem.at.get(top.n)?.i ?? 0, pages = Math.max(1, mem.pages.get(top.n)?.length ?? 1);
-      const html = castView.castList(s.chat, { from: s.live.from, pages, at, all: s.live.all === 1 })
+      const html = castView.castList(s.chat, { from: s.live.from, more: castView.moreOf(s.live), pages, at, drip: castDrip?.s === session ? castDrip : null, just })
         .replace(/class="([^"]*)"/g, (_, cls) => `class="${cls.split(/\s+/).filter(Boolean).map((c) => (/^x-risu-/.test(c) ? c : `x-risu-${c}`)).join(' ')}"`);   // 메시지 CSS의 접두 규칙 그대로
       if (list) { if (typeof list.setInnerHTML === 'function') await list.setInnerHTML(html); else list.innerHTML = html; }
       if (line) await line.setTextContent(note);
-      if (box) await vnSetClass(box, 'sim-cast-busy', castBusy);
+      await vnSetClass(top.el, 'sim-cast-busy', castBusy);
     } catch (e) { console.log('[simcore] 방송 채팅 제자리 갱신 실패:', e.message); }
     finally { vnFree(used); }
   }
@@ -53088,7 +53117,12 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       else if (typeof res !== 'string') note = '채팅을 못 받았어요 — 보조 모델을 확인해 주세요';
       else {
         const list = streamMod.parseRefresh(res, engine.extractJsonObject);
-        if (list && streamMod.applyMore(schema, session.current, list)) await boardSaveNow('방송 채팅');
+        const s = session.current.stream, first = s?.seq;
+        if (list && streamMod.applyMore(schema, session.current, list)) {
+          // 2초에 하나씩 — 앞서 받은 것이 아직 다 안 나왔으면 그 뒤에 이어 붙는다
+          if (castDrip?.s !== session || castDrip.from + (Date.now() - castDrip.t) / castView.DRIP >= first) castDrip = { s: session, from: first, t: Date.now() };
+          await boardSaveNow('방송 채팅');
+        }
         else { note = '채팅을 못 알아들었어요 — 다시 눌러 주세요'; console.log('[simcore] 방송 채팅 파싱 실패:', res.slice(0, 200)); }
       }
     } catch (e) { note = `채팅을 못 받았어요 — ${e.message}`; }
@@ -53106,7 +53140,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       session.current = r.state;
       Object.assign(castUi, { body: '', amount: 0, note: null });
       await commitPanelChanges({}, '방송 채팅');
-      await castPaint();
+      await castPaint('', session.current.stream?.chat.at(-1)?.i ?? null);
     } finally { castSending = false; }
   }
 

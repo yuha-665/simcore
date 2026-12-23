@@ -196,7 +196,7 @@ function partyView(schema, state, opts = {}) {
       const candidates = (def.enum || [])
         .filter((name) => name !== empty)
         .map((name) => {
-          const c = t.choices?.[name];
+          const c = s.choices?.[name] ?? t.choices?.[name];   // 칸마다 따로 적은 것이 먼저 (v1.45.0) — 같은 이름이 두 칸에 있을 때
           const shut = c?.when != null && !yes(c.when, false);   // 못 읽는 조건은 잠근다 — 검증이 먼저 잡는다
           return {
             name,

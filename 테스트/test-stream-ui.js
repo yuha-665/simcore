@@ -26,7 +26,7 @@ const BOT = {
 };
 const PAGE = `${CORE};
   const Q = SimCore.require, engine = Q('engine'), partyMod = Q('party'), tabletMod = Q('tablet'), talkMod = Q('msgrapp'), msgrMod = Q('messenger'), ledMod = Q('led'), scheduleMod = Q('schedule'), mapMod = Q('map'), vnMod = Q('vn'), assetsMod = Q('assets'), streamMod = Q('stream'), castView = Q('streamview'), boardMod = Q('board'), shopMod = Q('shop'), questMod = Q('quest'), calendarMod = Q('calendar'), { renderPanelTemplate, scopeCss, decodeHitClass } = Q('render'), { SimSession } = Q('session');
-  let schema, session, vnFs = null, vnCache = null, histStates = new Map(), lastOutIndex = -1, hitState = 'on', hitDoc = null, currentChaId = 'c', gameBuilt = false, gameKind = 'party', gameVisible = false, panelVisible = false, gameNotice = null, gameOpenSlot = null, gameOpenTab = null, scheduleView = { confirm: false }, turnBusy = false, panelBuilt = false, msgrView = { roomId: null, drafts: {} }, shopView = null, boardView = null, questView = null, mapUi = {}, mapBgShown = {}, gameTabSearch = '', gameCalYm = null, gameCalSel = null, castUi = { body: '', name: null, amount: 0, note: null }, castBusy = false, castSending = false;
+  let schema, session, vnFs = null, vnCache = null, histStates = new Map(), lastOutIndex = -1, hitState = 'on', hitDoc = null, currentChaId = 'c', gameBuilt = false, gameKind = 'party', gameVisible = false, panelVisible = false, gameNotice = null, gameOpenSlot = null, gameOpenTab = null, scheduleView = { confirm: false }, turnBusy = false, panelBuilt = false, msgrView = { roomId: null, drafts: {} }, shopView = null, boardView = null, questView = null, mapUi = {}, mapBgShown = {}, gameTabSearch = '', gameCalYm = null, gameCalSel = null, castUi = { body: '', name: null, amount: 0, note: null }, castBusy = false, castSending = false, castDrip = null;
   const log = { saved: 0, prompts: [], freed: 0, held: 0 }; let answer = null;
   const modulePackState = { moduleAssetNames: [] }, MARKER_RE = /⟦simcore:(\\d+)⟧/g, stripMarkers = (t) => String(t).replace(/⟦simcore:\\d+⟧/g, '').trimEnd(), schemaForState = () => schema, histFetch = async () => {}, getAssetSources = async () => ({ sources: [] });
   const Risuai = { pluginStorage: { getItem: async () => null, setItem: async () => {} }, showContainer: async () => {}, hideContainer: () => {}, getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getChatFromIndex: async () => ({ message: [{ data: '앤이 병을 들었다.' }] }) };
@@ -65,8 +65,8 @@ const tag = (w, t) => `<img="${w}.smile">\n\n"${t}"`, chatOf = (n) => Array.from
   const at = (p, c, n = -1) => p.evaluate(([q, k]) => { const l = [...document.querySelectorAll(`.x-risu-${q}`)].filter((e) => e.getBoundingClientRect().width > 0), e = l.at(k); if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), r: Math.round(r.right), b: Math.round(r.bottom) }; }, [c, n]);
   const hit = async (p, c) => { const r = await at(p, c); if (!r) throw new Error('안 보임: ' + c); return p.evaluate(([x, y]) => T.click(x, y), [r.x + r.w / 2, r.y + r.h / 2]); };
   const on = (p) => p.evaluate(() => { const f = [...document.querySelectorAll('.x-risu-sim-vn-frame')].filter((e) => e.offsetWidth).at(-1), l = [...f.querySelectorAll('.x-risu-sim-vn-scene')].filter((e) => Number(getComputedStyle(e).opacity) > 0.5).at(-1); return [...l.querySelectorAll('.x-risu-sim-vn-ch')].map((e) => { const r = e.getBoundingClientRect(); return { who: /fill%3D%22%23(\w+)/.exec(e.src)?.[1], x: r.left + r.width / 2, h: r.height, b: r.bottom }; }).sort((a, c) => a.x - c.x); });
-  const seen = (p) => p.evaluate(() => { const l = document.querySelector('.x-risu-sim-cast-list').getBoundingClientRect(); return [...document.querySelectorAll('.x-risu-sim-cast-ln')].filter((e) => { const r = e.getBoundingClientRect(); return r.height > 8 && Number(getComputedStyle(e).opacity) > 0.9 && r.top >= l.top - 2 && r.bottom <= l.bottom; }).map((e) => e.textContent.trim()); });
-  const lit = (p) => p.evaluate(() => [...document.querySelectorAll('.x-risu-sim-vn-frame')].filter((e) => e.offsetWidth).at(-1).querySelectorAll('.x-risu-sim-cast-ln').values().toArray().filter((e) => e.offsetHeight).length);
+  const seen = (p) => p.evaluate(() => { const f = [...document.querySelectorAll('.x-risu-sim-vn-live')].filter((e) => e.offsetWidth).at(-1), l = f.querySelector('.x-risu-sim-cast-list').getBoundingClientRect(); return [...f.querySelectorAll('.x-risu-sim-cast-in')].filter((e) => { const r = e.getBoundingClientRect(); return r.height > 8 && Number(getComputedStyle(e).opacity) > 0.9 && r.top >= l.top - 2 && r.bottom <= l.bottom + 1; }).map((e) => e.textContent.trim()); });
+  const lit = (p) => p.evaluate(() => [...document.querySelectorAll('.x-risu-sim-vn-frame')].filter((e) => e.offsetWidth).at(-1).querySelectorAll('.x-risu-sim-cast-in').values().toArray().filter((e) => e.offsetHeight > 8).length);
   const shot = async (p, n) => { if (out) { fs.mkdirSync(out, { recursive: true }); await p.waitForTimeout(500); await p.screenshot({ path: path.join(out, `${n}.png`) }); } };
   const near = (a, c, d = 3) => Math.abs(a - c) <= d;
   const jobs = [];
@@ -76,23 +76,24 @@ const tag = (w, t) => `<img="${w}.smile">\n\n"${t}"`, chatOf = (n) => Array.from
     await p.evaluate(([t]) => T.turn(1, t, null), [tag('ann', '안녕')]);
     await p.evaluate(() => vnFsOn()); await p.waitForTimeout(500);
     const c0 = await at(p, 'sim-vn-box');
-    ck('방송 전 — 가운데 배치 그대로, 채팅이 없다', near(c0.x + c0.w / 2, 750, 20) && !(await at(p, 'sim-cast-chat')), J(c0));
+    ck('방송 전 — 가운데 배치 그대로, 채팅이 없다', near(c0.x + c0.w / 2, 750, 20) && !(await at(p, 'sim-cast-chat')), J(c0));   // 자막도 없다
     await p.evaluate(() => { session.current.vars.live_on = true; });
     await p.evaluate(([t, l]) => T.turn(3, t, l), [[tag('ann', '하나'), tag('bea', '둘'), tag('cat', '셋'), tag('dan', '넷')].join('\n\n'), chatOf(8)]);
-    await p.evaluate(() => T.sync()); await p.waitForTimeout(600);
+    await p.evaluate(() => T.sync()); await p.waitForTimeout(1700);
     const [tv, tx, ch, bt] = [await at(p, 'sim-vn-stage'), await at(p, 'sim-vn-box'), await at(p, 'sim-cast-chat'), await at(p, 'sim-vn-btns')];
-    ck('라이브 — 왼쪽부터 방송 56 · 본문 25 · 채팅 19, 안 겹친다', near(tv.r, 1500 * 0.56 - 12, 4) && near(tx.x, 1500 * 0.56, 4) && near(tx.r, 1500 * 0.81, 4) && near(ch.x, tx.r, 2) && near(ch.r, 1500, 2), J([tv, tx, ch]));
+    ck('라이브 — 방송 75 · 본문 25, 채팅은 방송 왼쪽 위에 자막으로', near(tv.r, 1500 * 0.75 - 12, 4) && near(tx.x, 1500 * 0.75, 4) && near(tx.r, 1500, 2) && ch.x > tv.x && ch.r < tv.x + tv.w * 0.5 && ch.y > tv.y + 30 && ch.b < tv.y + tv.h * 0.25, J([tv, tx, ch]));
     ck('본문은 위에서 단추 칸까지, 단추는 본문 밑에', tx.y <= 1 && near(tx.b, bt.y, 3) && near(bt.x, tx.x, 2), J([tx, bt]));
     ck('상태창 · 배치 단추 · 손잡이는 감춘다', !(await p.evaluate(() => [...document.querySelectorAll('.x-risu-sim-vn-live')].at(-1).querySelectorAll('.x-risu-sim-status,.x-risu-sim-vn-swap,.x-risu-sim-vn-hide').values().toArray().some((e) => e.offsetHeight))), '');
     const h1 = await on(p), n1 = await lit(p);
-    ck('첫 묶음 — 한 명이 가운데 크게, 채팅은 두 줄만', h1.length === 1 && near(h1[0].x, tv.x + tv.w / 2, 4) && h1[0].h > tv.h * 0.93 && n1 === 2, J([h1, n1]));
+    ck('첫 묶음 — 한 명이 가운데 크게, 채팅은 두 줄만', h1.length === 1 && near(h1[0].x, tv.x + tv.w * 0.51, 8) && h1[0].h > tv.h * 0.93 && n1 === 2, J([h1, n1]));
     await p.waitForTimeout(500);
-    const step = async () => { for (let i = 0; i < 3; i++) { const was = await p.evaluate(() => vnMem().at.get(3).i); await p.waitForTimeout(170); await hit(p, 'sim-vn-box'); if (await p.evaluate(() => vnMem().at.get(3).i) !== was) break; } await p.waitForTimeout(700); };
+    const step = async () => { for (let i = 0; i < 3; i++) { const was = await p.evaluate(() => vnMem().at.get(3).i); await p.waitForTimeout(170); await hit(p, 'sim-vn-box'); if (await p.evaluate(() => vnMem().at.get(3).i) !== was) break; } await p.waitForTimeout(1700); };
     await step(); const h2 = await on(p), n2 = await lit(p);
     await step(); const h3 = await on(p), n3 = await lit(p); await shot(p, '1-전체화면-세명');
     ck('넘길 때마다 채팅이 더 올라온다', n2 === 4 && n3 === 6, J([n1, n2, n3]));
-    ck('둘 → 셋 — 셋째가 가운데, 저마다 떨어져 선다', h2.length === 2 && h3.length === 3 && J(h3.map((x) => x.who)) === J(['c88', '88c', '8c8']) && h3[1].x - h3[0].x > tv.w * 0.27 && h3[2].x - h3[1].x > tv.w * 0.27, J(h3));
+    ck('둘 → 셋 — 셋째가 가운데, 저마다 떨어져 선다', h2.length === 2 && h3.length === 3 && J(h3.map((x) => x.who)) === J(['c88', '88c', '8c8']) && h3[1].x - h3[0].x > tv.w * 0.26 && h3[2].x - h3[1].x > tv.w * 0.26, J(h3));
     ck('사람이 늘수록 작아진다 — 셋이면 지금 전체화면의 7할 넘게', h1[0].h > h2[0].h && h2[0].h > h3[0].h && h3[0].h > 844 * 0.7 && h3.every((x) => x.b <= tv.b + 1), J([h1[0].h, h2[0].h, h3[0].h]));
+    const cap = await at(p, 'sim-cast-list'); ck('자막이 세 사람의 얼굴을 안 가린다 — 그림 머리보다 위에서 끝난다', cap.b <= h3[0].b - h3[0].h + 30, J([cap, h3[0]]));
     await step(); const h4 = await on(p);
     ck('넷째 — 진행자는 남고 세 명 그대로', h4.length === 3 && J(h4.map((x) => x.who)) === J(['c88', '88c', 'cc8']), J(h4));
     const back = await at(p, 'sim-vn-pgno'), read = await p.evaluate(() => [...document.querySelectorAll('.x-risu-sim-vn-live')].at(-1).querySelectorAll('.x-risu-sim-vn-pg').values().toArray().map((e) => [e.offsetHeight > 0, getComputedStyle(e).opacity]));
@@ -101,13 +102,19 @@ const tag = (w, t) => `<img="${w}.smile">\n\n"${t}"`, chatOf = (n) => Array.from
     await p.evaluate(() => T.paint()); await p.evaluate(() => T.sync()); await p.waitForTimeout(400);
     ck('다시 그려져도 읽던 자리와 채팅 수가 그대로다', await p.evaluate(() => vnMem().at.get(3).i) === 2 && await lit(p) === 6 && J(await p.evaluate(() => T.fs())) === J({ live: true, center: true }), J([await lit(p), await p.evaluate(() => T.fs())]));
 
-    // 채팅 더 보기 — 전체화면에서
+    // 채팅 갱신 — 전체화면에서. 단추는 아래 단추 칸에, 방송 화면 위의 것은 숨는다
+    const low = await p.evaluate(() => { const f = [...document.querySelectorAll('.x-risu-sim-vn-live')].at(-1), b = f.querySelector('.x-risu-sim-vn-btns').getBoundingClientRect(); return { ft: f.querySelector('.x-risu-sim-cast-ft').offsetHeight, in: ['say', 'chat'].map((k) => [...f.querySelectorAll(`.x-risu-sim-hitvn-${k}`)].filter((e) => e.offsetHeight).map((e) => { const r = e.getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom + 1; })) }; });
+    ck('[보내기] [채팅 갱신]은 아래 단추 칸에 하나씩', low.ft === 0 && J(low.in) === J([[true], [true]]), J(low));
     const go = hit(p, 'sim-hitvn-chat'); await p.waitForTimeout(350);
-    ck('더 보기 — 보조를 한 번 부르고 받는 중이라고 알린다', (await p.evaluate(() => T.peek())).prompts.length === 1 && (await p.evaluate(() => [...document.querySelectorAll('.x-risu-sim-cast-note')].at(-1).textContent)) === '채팅을 받는 중…', '');
+    ck('갱신 — 보조를 한 번 부르고 받는 중이라고 알린다', (await p.evaluate(() => T.peek())).prompts.length === 1 && (await p.evaluate(() => [...document.querySelectorAll('.x-risu-sim-cast-note')].at(-1).textContent)) === '채팅을 받는 중…', '');
     ck('받는 중에 또 눌러도 한 번뿐', await p.evaluate(async () => { await T.more(); return T.peek().prompts.length; }) === 1, '');
-    await p.evaluate(() => T.reply('{"stream":[{"who":"새손님","text":"지금 왔는데 무슨 얘기?"}]}')); await go; await p.waitForTimeout(200);
-    const got = await p.evaluate(() => ({ last: [...document.querySelectorAll('.x-risu-sim-cast-list')].at(-1).lastElementChild.textContent, at: vnMem().at.get(3).i, note: [...document.querySelectorAll('.x-risu-sim-cast-note')].at(-1).textContent, saved: T.peek().saved }));
-    ck('받은 채팅이 그 자리에 뜨고 읽던 자리는 그대로, 저장도 된다', /지금 왔는데/.test(got.last) && got.at === 2 && !got.note && got.saved === 1 && await lit(p) === 9, J([got, await lit(p)]));
+    await p.evaluate(() => T.reply('{"stream":[{"who":"새손님","text":"지금 왔는데 무슨 얘기?"},{"who":"둘째","text":"안녕"},{"who":"셋째","text":"ㅋㅋ"}]}')); await go; const t0 = Date.now(); await p.waitForTimeout(1000);
+    const got = await p.evaluate(() => ({ last: [...document.querySelectorAll('.x-risu-sim-cast-list')].at(-1).children[8].textContent, at: vnMem().at.get(3).i, note: [...document.querySelectorAll('.x-risu-sim-cast-note')].at(-1).textContent, saved: T.peek().saved }));
+    const d1 = await lit(p);
+    ck('받은 채팅이 하나 먼저 뜨고 읽던 자리는 그대로, 저장도 된다', /지금 왔는데/.test(got.last) && got.at === 2 && !got.note && got.saved === 1 && d1 === 7, J([got, d1]));
+    await p.evaluate(() => T.paint()); await p.evaluate(() => T.sync());   // 푸는 도중에 메시지가 다시 그려진다
+    await p.waitForTimeout(Math.max(0, 3200 - (Date.now() - t0))); const d2 = await lit(p); await p.waitForTimeout(Math.max(0, 5400 - (Date.now() - t0))); const d3 = await lit(p);
+    ck('나머지는 2초에 하나씩 — 도중에 다시 그려도 처음부터 되풀이하지 않는다', d2 === 8 && d3 === 9, J([d1, d2, d3]));
     const no = hit(p, 'sim-hitvn-chat'); await p.waitForTimeout(250); await p.evaluate(() => T.reply({ blocked: true })); await no;
     ck('보조가 막힌 환경 — 까닭을 채팅 밑에 적는다', /막혀 있어/.test(await p.evaluate(() => [...document.querySelectorAll('.x-risu-sim-cast-note')].at(-1).textContent)), '');
 
@@ -127,14 +134,15 @@ const tag = (w, t) => `<img="${w}.smile">\n\n"${t}"`, chatOf = (n) => Array.from
     const early = await seen(p);
     const [tv, tx, ch, top] = [await at(p, 'sim-vn-stage'), await at(p, 'sim-vn-box'), await at(p, 'sim-cast-chat'), await at(p, 'sim-cast-top')];
     ck(`${name} — 방송 위 · 본문 아래, 옆으로 안 넘친다`, tv.b <= tx.y + 8 && tx.r <= w && ch.r <= w && await p.evaluate(() => document.documentElement.scrollWidth) <= w, J([tv, tx, ch]));
-    ck(`${name} — 채팅은 ${phone ? '방송 화면 아래쪽에 겹친다' : '방송 옆에'}`, phone ? ch.y > tv.y + tv.h * 0.35 && ch.b <= tv.b : ch.x >= tv.r - 1 && near(ch.y, tv.y, 8), J([tv, ch]));
+    ck(`${name} — 방송이 가로를 다 쓰고, 채팅은 왼쪽 위에 자막으로`, tv.w > w * 0.94 && ch.x > tv.x && ch.y > tv.y + 30 && ch.b < tv.y + tv.h * 0.45 && ch.r < tv.x + tv.w * 0.72, J([tv, ch]));
+    const ft = await at(p, 'sim-cast-ft'), pill = await at(p, 'sim-vn-fs'); ck(`${name} — 단추 둘은 방송 오른쪽 아래, [전체화면]은 오른쪽 위. 자막과 안 겹친다`, ft.r <= tv.r && ft.b <= tv.b && ft.y > tv.y + tv.h * 0.7 && pill.x >= ch.r && pill.r <= tv.r, J([ft, pill, ch]));
     await p.evaluate(() => { const x = document.querySelector('.x-risu-sim-vn-box'); x.scrollTop = x.scrollHeight; }); await p.waitForTimeout(700);
-    const f = await on(p); await shot(p, name.replace(/ /g, '-'));
-    ck(`${name} — 끝까지 내리면 세 명이 다 화면 안에`, f.length === 3 && f.every((x) => x.x > tv.x && x.x < tv.r) && (!phone || ch.y + 26 > f[0].b - f[0].h * 0.7), J([f, ch, tv]));
-    ck(`${name} — 막 온 글은 채팅이 차례로 올라온다. 기다리는 줄이 빈자리를 안 만든다`, early.length >= 2 && early.length <= 3 && /채팅 1$/.test(early[0]), J(early));
-    for (let i = 0; i < 40 && !/채팅 9$/.test((await seen(p)).at(-1) || ''); i++) await p.waitForTimeout(150);   // 마지막 줄은 4초쯤 — 바쁜 PC에서는 더 늦다
-    const late = await seen(p);
-    ck(`${name} — 조금 뒤엔 마지막 채팅까지`, /채팅 9$/.test(late.at(-1)) && late.length >= 3, J(late));
+    const f = await on(p), end = await seen(p); await shot(p, name.replace(/ /g, '-'));
+    ck(`${name} — 끝까지 내리면 세 명이 다 화면 안에`, f.length === 3 && f.every((x) => x.x > tv.x && x.x < tv.r) && f.every((x) => x.b - x.h + 20 > ch.b || x.x > ch.r - 40), J([f, ch, tv]));   // 자막은 얼굴 위에서 끝나거나 옆에 있다
+    ck(`${name} — 막 온 글은 첫 채팅 하나. 기다리는 줄이 빈자리를 안 만든다`, early.length === 1 && /채팅 1$/.test(early[0]), J(early));
+    ck(`${name} — 끝까지 내리면 마지막 채팅까지 올라와 있다`, /채팅 9$/.test(end.at(-1)) && end.length >= (phone ? 2 : 3), J(end));
+    await p.evaluate(() => { const x = document.querySelector('.x-risu-sim-vn-box'); x.scrollTop = (x.scrollHeight - x.clientHeight) * 0.45; }); await p.waitForTimeout(700);
+    const half = await seen(p); ck(`${name} — 되올리면 채팅도 그 자리로 되돌아간다`, /채팅 [45]$/.test(half.at(-1)), J(half));
     ck(`${name} — 오류 없음`, !p.errs.length, p.errs.join(' / ')); await p.close();
   })());
 

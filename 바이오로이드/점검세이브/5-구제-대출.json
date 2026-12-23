@@ -7,6 +7,7 @@
   "vars": {
    "cast_on": false,
    "cast_who": "아즈키",
+   "cast_with": "혼자",
    "cast_show": "수다",
    "milk": 2,
    "milk_val": 16,

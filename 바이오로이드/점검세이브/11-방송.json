@@ -7,6 +7,7 @@
   "vars": {
    "cast_on": false,
    "cast_who": "아즈키",
+   "cast_with": "다 같이",
    "cast_show": "질문 받기",
    "milk": 60,
    "milk_val": 500,

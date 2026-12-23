@@ -184,16 +184,19 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   slots.forEach((s, i) => { tplRef(s?.say, `${p}.slots[${i}].say`); if (s?.bad != null) checkExpr(s.bad, `${p}.slots[${i}].bad`, allIds, err, { allowRand: false });
     if (s?.showWhen != null) checkExpr(s.showWhen, `${p}.slots[${i}].showWhen`, allIds, err, { allowRand: false });
     if (s?.keep != null && typeof s.keep !== 'boolean') err(`${p}.slots[${i}].keep`, 'keep은 true/false — 비우기 없는 칸'); });
-  if (t.choices != null) {
-    if (typeof t.choices !== 'object' || Array.isArray(t.choices)) err(`${p}.choices`, 'choices는 { "후보": { note, when, lock } }');
-    else for (const [name, c] of Object.entries(t.choices)) {
-      const cp = `${p}.choices.${name}`;
-      if (!slots.some((s) => varById[s?.var]?.enum?.includes(name))) warn(cp, `'${name}'이(가) 이 탭의 후보에 없습니다`);
+  const choices = (map, at, among, whose) => {
+    if (map == null) return;
+    if (typeof map !== 'object' || Array.isArray(map)) { err(at, 'choices는 { "후보": { note, when, lock } }'); return; }
+    for (const [name, c] of Object.entries(map)) {
+      const cp = `${at}.${name}`;
+      if (!among.some((s) => varById[s?.var]?.enum?.includes(name))) warn(cp, `'${name}'이(가) 이 ${whose}의 후보에 없습니다`);
       if (!c || typeof c !== 'object') { err(cp, '객체여야 함'); continue; }
       tplRef(c.note, `${cp}.note`); tplRef(c.lock, `${cp}.lock`);
       if (c.when != null) checkExpr(c.when, `${cp}.when`, allIds, err, { allowRand: false });
     }
-  }
+  };
+  choices(t.choices, `${p}.choices`, slots, '탭');
+  slots.forEach((s, i) => choices(s?.choices, `${p}.slots[${i}].choices`, [s], '칸'));   // v1.45.0
   if (t.actionInfo != null) {
     if (typeof t.actionInfo !== 'object' || Array.isArray(t.actionInfo)) err(`${p}.actionInfo`, 'actionInfo는 { "액션 id": { title, note, button, showWhen } }');
     else for (const [id, c] of Object.entries(t.actionInfo)) {

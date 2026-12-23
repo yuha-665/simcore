@@ -44,7 +44,7 @@ function partyTabs(schema) {
       // 누르면 패널이 이 탭으로 바로 열린다 (📋 인물 대장, 🗺️ 탐사 지도 식).
       fab: typeof t.fab === 'string' && t.fab.trim() ? t.fab.trim() : null,
       // 태블릿 (v1.31.0, nav: 'apps') — 앱 아이콘 · 밑글 · 숫자 표시 · 칸 모양 · 끼울 패널 · 후보 설명/잠금 · 단추 줄 설명
-      icon: t.icon ?? null, sub: t.sub ?? null, badge: t.badge ?? null, view: t.view ?? null, panel: t.panel ?? null, ...(t.top === true ? { top: true } : {}), ...(t.actFirst === true ? { actFirst: true } : {}),   // top — 판(템플릿)을 칸 · 단추보다 위에 (v1.40.0). actFirst — 단추 줄을 항목보다 위에 (v1.47.0)
+      icon: t.icon ?? null, sub: t.sub ?? null, badge: t.badge ?? null, view: t.view ?? null, panel: t.panel ?? null, ...(t.top === true ? { top: true } : {}), ...(t.actFirst === true ? { actFirst: true } : {}), ...(t.under != null ? { under: t.under } : {}), ...(t.page ? { page: String(t.page) } : {}),   // under — 그 앱 안의 탭으로, page — 탭 줄에 적는 이름 (v1.48.0). top — 판(템플릿)을 칸 · 단추보다 위에 (v1.40.0). actFirst — 단추 줄을 항목보다 위에 (v1.47.0)
       choices: t.choices && typeof t.choices === 'object' ? t.choices : null,
       actionInfo: t.actionInfo && typeof t.actionInfo === 'object' ? t.actionInfo : null,
     }));
@@ -184,6 +184,9 @@ function partyView(schema, state, opts = {}) {
   const val = (src, bad) => { const { evaluate } = require('./expr'); try { return evaluate(String(src), lk(), null); } catch { return bad; } };
   const yes = (src, bad) => { const { truthy } = require('./expr'); const v = val(src, undefined); return v === undefined ? bad : truthy(v); };
 
+  // 앱 안의 탭 (v1.48.0) — 큰 앱이 숨으면 같이 숨는다
+  if (apps && visible.some((t) => t.under)) { const on = new Set(visible.map((t) => t.id)); visible = visible.filter((t) => !t.under || on.has(t.under)); }
+
   const talk = apps && visible.some((t) => t.panel === 'messenger') ? require('./messenger') : null;   // 💬 톡방 앱 (v1.41.0) — 숫자와 밑글을 안 적으면 안 읽은 수와 마지막 말
   const viewTabs = visible.map((t) => {
     const isTalk = talk && t.panel === 'messenger';
@@ -241,7 +244,7 @@ function partyView(schema, state, opts = {}) {
       slots, actions, items,
       template: t.template, fab: t.fab,   // v0.89 — 렌더(HTML 치환)는 어댑터가 render 모듈로
       ...(apps ? {
-        icon: t.icon, name: t.label, sub: isTalk && t.sub == null ? talk.lastLine(state) : say(t.sub), badge: isTalk && t.badge == null ? talk.unread(state) : t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}), ...(t.actFirst ? { actFirst: true } : {}),
+        icon: t.icon, name: t.label, sub: isTalk && t.sub == null ? talk.lastLine(state) : say(t.sub), badge: isTalk && t.badge == null ? talk.unread(state) : t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}), ...(t.actFirst ? { actFirst: true } : {}), ...(t.under ? { under: t.under } : {}), ...(t.page ? { page: t.page } : {}),
         points: pointsDef ? { var: t.points, label: pointsDef.label ?? t.points, value: Number(state.vars[t.points] ?? pointsDef.init ?? 0), unit: String(pointsDef.format ?? '').replace('{v}', '').trim() } : null,
       } : {}),
     };

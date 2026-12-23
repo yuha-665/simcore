@@ -94,6 +94,24 @@ ck('v1.47 — 검증이 틀린 값을 잡는다', () => {
   const g = [e((s) => { s.party.tabs[2].items[0].button = 3; }).includes('.button'), e((s) => { s.party.tabs[2].items[0].tally = 'nope'; }).includes('.tally'), e((s) => { s.party.tabs[2].items[0].tally = 'way'; }).includes('.tally'), e((s) => { s.party.tabs[0].actFirst = 1; }).includes('.actFirst'), e((s) => { s.party.tabs[0].choices.정식.group = 1; }).includes('.group')];
   return [g.every(Boolean), J(g)];
 });
+// v1.48.0 — tabs[].under · tabs[].page
+const V148 = (mut = () => {}) => { const s = clone(BOT); Object.assign(s.party.tabs[1], { page: '팔기', badge: 'due' }); Object.assign(s.party.tabs[3], { under: 'shop', page: '정산', badge: '2' }); mut(s); return s; };
+ck('v1.48 — 앱 안의 탭: 홈에는 없고 큰 앱을 열면 줄로 보인다 · 숫자는 큰 앱에 더해진다', () => {
+  const s = V148(), h = html(fresh(s), {}, s), a = html(fresh(s), { tab: 'shop' }, s), b = html(fresh(s), { tab: 'info' }, s), on = (x, id) => new RegExp('class="sct-chip sct-on" data-sct-go="' + id + '"').test(x);
+  const g = [!validateSchema(s).errors.length && !validateSchema(s).warnings.length, !h.includes('data-sct-go="info"') && /data-sct-go="shop"[^]*?<u>3<\/u>/.test(h), on(a, 'shop') && !on(a, 'info') && a.includes('팔기') && a.includes('정산') && !a.includes('메모'),
+    on(b, 'info') && !on(b, 'shop') && b.includes('<h2>장터</h2>') && b.includes('메모') && b.includes('data-sct-view="info"') && !b.includes('data-sct-act='), !html(fresh(s), { tab: 'cook' }, s).includes('sct-pages') && !html(fresh(), { tab: 'shop' }).includes('sct-pages')];
+  return [g.every(Boolean), J([g, validateSchema(s)])];
+});
+ck('v1.48 — 큰 앱이 숨으면 안의 탭도 숨는다 · 탭이 숨으면 줄도 없다 · 할 일에서 바로 열린다', () => {
+  const s = V148((x) => { x.party.tabs[1].when = 'milk > 3'; x.party.home.todo[0].tab = 'info'; }), off = html(fresh(s, { milk: 0 }), { tab: 'info' }, s), q = V148((x) => { x.party.tabs[3].when = 'milk > 3'; });
+  return [off.includes('sct-home') && !off.includes('data-sct-go="info"') && html(fresh(s), {}, s).includes('data-sct-go="info"') && !html(fresh(q, { milk: 0 }), { tab: 'shop' }, q).includes('sct-pages'), off.slice(0, 400)];
+});
+ck('v1.48 — 검증: 없는 앱 · 자기 자신 · 탭 속의 탭 · 글이 아닌 이름 · 태블릿이 아닌 봇', () => {
+  const v = (mut) => validateSchema(V148(mut)), e = (mut) => v(mut).errors.map((x) => x.path).join();
+  const g = [e((s) => { s.party.tabs[3].under = 'nope'; }).includes('tabs[3].under'), e((s) => { s.party.tabs[3].under = 'info'; }).includes('tabs[3].under'), e((s) => { s.party.tabs[2].under = 'info'; }).includes('tabs[2].under'), e((s) => { s.party.tabs[3].page = 3; }).includes('tabs[3].page'),
+    v((s) => { s.party.nav = 'tabs'; delete s.party.home; }).warnings.some((x) => x.path.includes('tabs[3].under'))];
+  return [g.every(Boolean), J(g)];
+});
 ck('검증 — 즉시 처리와 같이 못 쓰는 것 · 없는 탭 · 모르는 변수를 잡는다', () => {
   const g = [errs((s) => { s.actions[0].dayClose = true; }), errs((s) => { s.actions[0].effects[0].expr = 'rand(1, 6)'; }), errs((s) => { s.actions[0].effects.push({ checkpoint: 'save' }); }), errs((s) => { s.party.home.todo[0].tab = 'nope'; }),
     errs((s) => { s.party.tabs[0].sub = '{nope}'; }), errs((s) => { s.party.tabs[0].choices.정식.when = 'nope > 1'; }), errs((s) => { s.party.tabs[1].actionInfo.zzz = {}; }), errs((s) => { s.party.tabs[0].panel = 'schedule'; }), errs((s) => { s.party.nav = 'phone'; })];
@@ -232,6 +250,9 @@ async function browserPart(out) {
     // 장터: 납품 → 이자와 공과금 즉시 · 상점: 사료와 간식 주문, 건네기
     await go('home'); await p.click('.sct-app[data-sct-go="shop"]');
     const c0 = (await peek()).vars.credits; await p.click('[data-sct-act="deliver"]'); const c1 = (await peek()).vars; await p.click('[data-sct-act="pay_interest"]'); const c2 = await peek(); await look('shop-done');
+    const rows = await p.$$eval('[data-sct-act^="sell_"]', (l) => l.map((x) => x.textContent + (x.disabled ? '×' : ''))); await p.click('.sct-pages [data-sct-go="ledger"]'); await look('ledger'); await lit('ledger');
+    const led = await p.evaluate(() => ({ tab: window.peek().tab, text: document.querySelector('.sct-view').textContent, rows: document.querySelectorAll('.sct-view .sct-row').length })); await p.click('.sct-pages [data-sct-go="shop"]');
+    ck(`크롬 ${name} — 장터: 다섯 품목이 늘 보이고 없는 것은 재고 없음 · 정산서는 옆 탭`, () => [J(rows) === J(['출하하기', '출하하기', '재고 없음×', '출하하기', '출하하기']) && led.tab === 'ledger' && led.text.includes('순수익') && led.rows === 0, J([rows, led.tab, led.rows])]);
     ck(`크롬 ${name} — 장터: 누르는 즉시 처리되고 저장된다`, () => [c1.credits > c0 && c1.order_left === 0 && c2.vars.interest_paid === true && c2.vars.owed === 0 && c2.saved >= 3 && String(c2.notice).startsWith('✓'), J([c0, c1.credits, c2.vars.credits, c2.notice])]);
     await go('home'); await p.evaluate(() => { window.peek().vars.it_pudding = 1; }); await p.click('.sct-app[data-sct-go="mail"]'); await p.click('[data-sct-act="buy_supply"]'); await p.click('[data-sct-buy="way_pudding"]'); const m1 = await peek(); await p.click('[data-sct-slot="gift_what"]'); await p.click('[data-sct-pick="gift_what|푸딩"]'); await look('mail-pick'); await p.click('[data-sct-act="give"]'); const m2 = await peek();
     const shutAgain = await p.$eval('[data-sct-act="give"]', (x) => x.disabled);

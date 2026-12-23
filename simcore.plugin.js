@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.47.0
-//@display-name SimCore (시뮬 엔진) v1.47.0 🛒 태블릿 가게
+//@version 1.48.0
+//@display-name SimCore (시뮬 엔진) v1.48.0 📒 앱 안의 탭
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,11 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.48.0 ───────────────────────────────────────────────
+// 📒 앱 안의 탭 (2026-12-24, 유저 — 장터에 줄이 늘어 스크롤이 길어진다) — party.nav: 'apps'를 쓰는 봇만. 안 적은 봇의 화면은 그대로다.
+// - tabs[].under — 큰 앱의 탭 id. 홈에 앱으로 안 나오고, 그 앱을 열면 제목 옆의 줄에서 오간다. 한 겹만. 숫자 표시는 큰 앱에 더해진다.
+// - tabs[].page — 그 줄에 적는 이름(안 적으면 label). 큰 앱에도 적을 수 있다.
 //
 // ── v1.47.0 ───────────────────────────────────────────────
 // 🛒 태블릿에 가게를 (2026-12-24, 유저) — party.nav: 'apps'를 쓰는 봇만. 안 적은 봇의 화면은 그대로다.
@@ -5945,7 +5950,7 @@ function partyTabs(schema) {
       // 누르면 패널이 이 탭으로 바로 열린다 (📋 인물 대장, 🗺️ 탐사 지도 식).
       fab: typeof t.fab === 'string' && t.fab.trim() ? t.fab.trim() : null,
       // 태블릿 (v1.31.0, nav: 'apps') — 앱 아이콘 · 밑글 · 숫자 표시 · 칸 모양 · 끼울 패널 · 후보 설명/잠금 · 단추 줄 설명
-      icon: t.icon ?? null, sub: t.sub ?? null, badge: t.badge ?? null, view: t.view ?? null, panel: t.panel ?? null, ...(t.top === true ? { top: true } : {}), ...(t.actFirst === true ? { actFirst: true } : {}),   // top — 판(템플릿)을 칸 · 단추보다 위에 (v1.40.0). actFirst — 단추 줄을 항목보다 위에 (v1.47.0)
+      icon: t.icon ?? null, sub: t.sub ?? null, badge: t.badge ?? null, view: t.view ?? null, panel: t.panel ?? null, ...(t.top === true ? { top: true } : {}), ...(t.actFirst === true ? { actFirst: true } : {}), ...(t.under != null ? { under: t.under } : {}), ...(t.page ? { page: String(t.page) } : {}),   // under — 그 앱 안의 탭으로, page — 탭 줄에 적는 이름 (v1.48.0). top — 판(템플릿)을 칸 · 단추보다 위에 (v1.40.0). actFirst — 단추 줄을 항목보다 위에 (v1.47.0)
       choices: t.choices && typeof t.choices === 'object' ? t.choices : null,
       actionInfo: t.actionInfo && typeof t.actionInfo === 'object' ? t.actionInfo : null,
     }));
@@ -6085,6 +6090,9 @@ function partyView(schema, state, opts = {}) {
   const val = (src, bad) => { const { evaluate } = require('./expr'); try { return evaluate(String(src), lk(), null); } catch { return bad; } };
   const yes = (src, bad) => { const { truthy } = require('./expr'); const v = val(src, undefined); return v === undefined ? bad : truthy(v); };
 
+  // 앱 안의 탭 (v1.48.0) — 큰 앱이 숨으면 같이 숨는다
+  if (apps && visible.some((t) => t.under)) { const on = new Set(visible.map((t) => t.id)); visible = visible.filter((t) => !t.under || on.has(t.under)); }
+
   const talk = apps && visible.some((t) => t.panel === 'messenger') ? require('./messenger') : null;   // 💬 톡방 앱 (v1.41.0) — 숫자와 밑글을 안 적으면 안 읽은 수와 마지막 말
   const viewTabs = visible.map((t) => {
     const isTalk = talk && t.panel === 'messenger';
@@ -6142,7 +6150,7 @@ function partyView(schema, state, opts = {}) {
       slots, actions, items,
       template: t.template, fab: t.fab,   // v0.89 — 렌더(HTML 치환)는 어댑터가 render 모듈로
       ...(apps ? {
-        icon: t.icon, name: t.label, sub: isTalk && t.sub == null ? talk.lastLine(state) : say(t.sub), badge: isTalk && t.badge == null ? talk.unread(state) : t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}), ...(t.actFirst ? { actFirst: true } : {}),
+        icon: t.icon, name: t.label, sub: isTalk && t.sub == null ? talk.lastLine(state) : say(t.sub), badge: isTalk && t.badge == null ? talk.unread(state) : t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}), ...(t.actFirst ? { actFirst: true } : {}), ...(t.under ? { under: t.under } : {}), ...(t.page ? { page: t.page } : {}),
         points: pointsDef ? { var: t.points, label: pointsDef.label ?? t.points, value: Number(state.vars[t.points] ?? pointsDef.init ?? 0), unit: String(pointsDef.format ?? '').replace('{v}', '').trim() } : null,
       } : {}),
     };
@@ -6543,6 +6551,7 @@ const TABLET_CSS = `
 #sc-game .sct-pick b,#sc-game .sct-pick small{display:block}#sc-game .sct-pick small{color:var(--sct-dim)}#sc-game .sct button[disabled]{cursor:not-allowed}#sc-game .sct button.sct-pick[disabled]{opacity:.45}
 #sc-game .sct-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px;margin-bottom:10px}
 #sc-game .sct-card{display:flex;flex-direction:column;gap:5px;background:var(--sct-card);border-radius:10px;padding:12px 15px;min-width:0}#sc-game .sct-card h4,#sc-game .sct-row h4{margin:0;font-size:15.5px}#sc-game .sct-card small,#sc-game .sct-row small{color:var(--sct-dim);font-size:13px}
+#sc-game .sct-pages{display:flex;flex-wrap:wrap;gap:7px}
 #sc-game .sct-pips{letter-spacing:3px;color:var(--sct-accent)}
 #sc-game .sct-chips{display:flex;flex-wrap:wrap;gap:7px}#sc-game .sct button.sct-chip,#sc-game .sct button.scg-chip{padding:6px 13px;border-radius:8px;background:var(--sct-chip);border:1px solid var(--sct-line);color:var(--sct-ink);font-size:14px}
 #sc-game .sct button.sct-chip:not([disabled]):hover,#sc-game .sct button.scg-chip:hover{border-color:var(--sct-accent)}#sc-game .sct button.sct-chip.sct-on,#sc-game .sct button.scg-chip.scg-on{background:var(--sct-btn);color:var(--sct-btn-ink);border-color:var(--sct-accent);font-weight:700}#sc-game .sct button.sct-chip[disabled]{opacity:.45}
@@ -6637,10 +6646,14 @@ function renderTabletHtml(view, ui = {}) {
   const led = view.led ? ' sct-led sct-led-s' : '';   // 💡 party.led — 제목 · 이름 · 숫자는 도트로, 카드는 전광판 판으로 (v1.34.0 제목만 → v1.36.0 전체)
   const home = view.home || { bar: [], right: '', todo: [] };
   const tab = view.tabs.find((t) => t.id === ui.tab) || null;
+  // 앱 안의 탭 (v1.48.0) — under를 적은 탭은 홈에 없고, 큰 앱의 제목 옆 줄에서 오간다
+  const inside = (id) => view.tabs.filter((t) => t.under === id), app = (tab?.under && view.tabs.find((t) => t.id === tab.under)) || tab;
+  const total = (t) => inside(t.id).reduce((n, x) => n + (x.badge || 0), t.badge || 0);
+  const pages = app && inside(app.id).length ? `<div class="sct-pages">${[app, ...inside(app.id)].map((t) => `<button type="button" class="sct-chip${t === tab ? ' sct-on' : ''}" data-sct-go="${esc(t.id)}">${esc(t.page || t.name)}</button>`).join('')}</div>` : '';
   const bar = `<div class="sct-bar">${home.bar.filter(Boolean).map((x, i) => (i ? `<span${i > 1 ? ' class="sct-min"' : ''}>${esc(x)}</span>` : `<b>${esc(x)}</b>`)).join('')}${home.right ? `<span class="sct-right${led}">${esc(home.right)}</span>` : ''}</div>`;
   let body;
   if (tab) {
-    body = `<div class="sct-hd"><button type="button" class="sct-back" data-sct-go="${HOME}">‹ 홈</button><h2${led ? ` class="${led.trim()}"` : ''}>${esc(tab.name)}</h2>${tab.sub && tab.panel !== 'messenger' ? `<span>${esc(tab.sub)}</span>` : ''}</div>`
+    body = `<div class="sct-hd"><button type="button" class="sct-back" data-sct-go="${HOME}">‹ 홈</button><h2${led ? ` class="${led.trim()}"` : ''}>${esc(app.name)}</h2>${pages}${(tab.sub || app.sub) && tab.panel !== 'messenger' ? `<span>${esc(tab.sub || app.sub)}</span>` : ''}</div>`
       + (tab.note ? `<p class="sct-note">${esc(tab.note)}</p>` : '')
       + appBody(tab, { slot: ui.slot, empty: view.empty, led: !!led }, tab.template && ui.tpl ? ui.tpl(tab) : '');
   } else {
@@ -6648,7 +6661,7 @@ function renderTabletHtml(view, ui = {}) {
     const todo = !has ? '' : `<div class="sct-todo"><h3${litAs(led)}>${esc(home.todoLabel)}</h3>${home.todo.length
       ? home.todo.map((t) => `<button type="button" class="sct-do sct-t-${TONES.includes(t.tone) ? t.tone : 'none'}"${t.tab ? ` data-sct-go="${esc(t.tab)}"` : ' disabled'}><i></i><span>${esc(t.text)}</span></button>`).join('')
       : `<span class="sct-full">${esc(home.todoDone)}</span>`}</div>`;
-    body = `<div class="sct-home${has ? '' : ' sct-notodo'}">${todo}<div class="sct-apps">${view.tabs.map((t) => `<button type="button" class="sct-app" data-sct-go="${esc(t.id)}"><i${litAs(led, 'l')}>${esc(t.icon || '📄')}</i>${esc(t.name)}${t.sub ? `<small>${esc(t.sub)}</small>` : ''}${t.badge > 0 ? `<u>${esc(t.badge)}</u>` : ''}</button>`).join('')}</div></div>`;
+    body = `<div class="sct-home${has ? '' : ' sct-notodo'}">${todo}<div class="sct-apps">${view.tabs.filter((t) => !t.under).map((t) => `<button type="button" class="sct-app" data-sct-go="${esc(t.id)}"><i${litAs(led, 'l')}>${esc(t.icon || '📄')}</i>${esc(t.name)}${t.sub ? `<small>${esc(t.sub)}</small>` : ''}${total(t) > 0 ? `<u>${esc(total(t))}</u>` : ''}</button>`).join('')}</div></div>`;
   }
   return `<div class="sct${led ? ' sct-lit' : ''}" role="dialog" aria-label="${esc(view.label)}"><div class="sct-plate"><span>${esc(view.note || view.label)}</span><button type="button" class="sct-x" data-sct-close="1">✕ 닫기</button></div>`
     + `<div class="sct-scr">${bar}<div class="sct-view" data-sct-view="${esc(tab ? tab.id : HOME)}">${body}</div>${ui.notice ? `<div class="sct-notice" role="status">${esc(ui.notice)}</div>` : ''}</div></div>`;
@@ -6675,6 +6688,13 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   if (t.badge != null) checkExpr(t.badge, `${p}.badge`, allIds, err, { allowRand: false });
   if (t.top != null && typeof t.top !== 'boolean') err(`${p}.top`, 'top은 true/false — 판(template)을 칸 · 단추보다 위에');
   if (t.actFirst != null && typeof t.actFirst !== 'boolean') err(`${p}.actFirst`, 'actFirst는 true/false — 단추 줄을 항목(items)보다 위에');
+  str('page');
+  if (t.under != null) {
+    const all = Array.isArray(P.tabs) ? P.tabs : [], up = all.find((x) => x && x.id != null && x.id === t.under);
+    if (!up || up === t) err(`${p}.under`, `'${t.under}'은(는) 없는 탭 id — 어느 앱 안에 넣을지 그 앱의 id를 적으세요`);
+    else if (up.under != null) err(`${p}.under`, `'${t.under}'도 다른 앱 안의 탭입니다 — 탭 안의 탭은 한 겹만`);
+    if (P.nav !== 'apps') warn(`${p}.under`, "앱 안의 탭은 nav: 'apps'(태블릿)에서만 묶입니다");
+  }
   if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
   if (t.panel != null) {
     if (!['schedule', 'map', 'messenger', 'stream'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방) · 'stream'(📡 라이브 방송)");

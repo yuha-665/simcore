@@ -46,6 +46,7 @@ const TABLET_CSS = `
 #sc-game .sct-pick b,#sc-game .sct-pick small{display:block}#sc-game .sct-pick small{color:var(--sct-dim)}#sc-game .sct button[disabled]{cursor:not-allowed}#sc-game .sct button.sct-pick[disabled]{opacity:.45}
 #sc-game .sct-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px;margin-bottom:10px}
 #sc-game .sct-card{display:flex;flex-direction:column;gap:5px;background:var(--sct-card);border-radius:10px;padding:12px 15px;min-width:0}#sc-game .sct-card h4,#sc-game .sct-row h4{margin:0;font-size:15.5px}#sc-game .sct-card small,#sc-game .sct-row small{color:var(--sct-dim);font-size:13px}
+#sc-game .sct-pages{display:flex;flex-wrap:wrap;gap:7px}
 #sc-game .sct-pips{letter-spacing:3px;color:var(--sct-accent)}
 #sc-game .sct-chips{display:flex;flex-wrap:wrap;gap:7px}#sc-game .sct button.sct-chip,#sc-game .sct button.scg-chip{padding:6px 13px;border-radius:8px;background:var(--sct-chip);border:1px solid var(--sct-line);color:var(--sct-ink);font-size:14px}
 #sc-game .sct button.sct-chip:not([disabled]):hover,#sc-game .sct button.scg-chip:hover{border-color:var(--sct-accent)}#sc-game .sct button.sct-chip.sct-on,#sc-game .sct button.scg-chip.scg-on{background:var(--sct-btn);color:var(--sct-btn-ink);border-color:var(--sct-accent);font-weight:700}#sc-game .sct button.sct-chip[disabled]{opacity:.45}
@@ -140,10 +141,14 @@ function renderTabletHtml(view, ui = {}) {
   const led = view.led ? ' sct-led sct-led-s' : '';   // 💡 party.led — 제목 · 이름 · 숫자는 도트로, 카드는 전광판 판으로 (v1.34.0 제목만 → v1.36.0 전체)
   const home = view.home || { bar: [], right: '', todo: [] };
   const tab = view.tabs.find((t) => t.id === ui.tab) || null;
+  // 앱 안의 탭 (v1.48.0) — under를 적은 탭은 홈에 없고, 큰 앱의 제목 옆 줄에서 오간다
+  const inside = (id) => view.tabs.filter((t) => t.under === id), app = (tab?.under && view.tabs.find((t) => t.id === tab.under)) || tab;
+  const total = (t) => inside(t.id).reduce((n, x) => n + (x.badge || 0), t.badge || 0);
+  const pages = app && inside(app.id).length ? `<div class="sct-pages">${[app, ...inside(app.id)].map((t) => `<button type="button" class="sct-chip${t === tab ? ' sct-on' : ''}" data-sct-go="${esc(t.id)}">${esc(t.page || t.name)}</button>`).join('')}</div>` : '';
   const bar = `<div class="sct-bar">${home.bar.filter(Boolean).map((x, i) => (i ? `<span${i > 1 ? ' class="sct-min"' : ''}>${esc(x)}</span>` : `<b>${esc(x)}</b>`)).join('')}${home.right ? `<span class="sct-right${led}">${esc(home.right)}</span>` : ''}</div>`;
   let body;
   if (tab) {
-    body = `<div class="sct-hd"><button type="button" class="sct-back" data-sct-go="${HOME}">‹ 홈</button><h2${led ? ` class="${led.trim()}"` : ''}>${esc(tab.name)}</h2>${tab.sub && tab.panel !== 'messenger' ? `<span>${esc(tab.sub)}</span>` : ''}</div>`
+    body = `<div class="sct-hd"><button type="button" class="sct-back" data-sct-go="${HOME}">‹ 홈</button><h2${led ? ` class="${led.trim()}"` : ''}>${esc(app.name)}</h2>${pages}${(tab.sub || app.sub) && tab.panel !== 'messenger' ? `<span>${esc(tab.sub || app.sub)}</span>` : ''}</div>`
       + (tab.note ? `<p class="sct-note">${esc(tab.note)}</p>` : '')
       + appBody(tab, { slot: ui.slot, empty: view.empty, led: !!led }, tab.template && ui.tpl ? ui.tpl(tab) : '');
   } else {
@@ -151,7 +156,7 @@ function renderTabletHtml(view, ui = {}) {
     const todo = !has ? '' : `<div class="sct-todo"><h3${litAs(led)}>${esc(home.todoLabel)}</h3>${home.todo.length
       ? home.todo.map((t) => `<button type="button" class="sct-do sct-t-${TONES.includes(t.tone) ? t.tone : 'none'}"${t.tab ? ` data-sct-go="${esc(t.tab)}"` : ' disabled'}><i></i><span>${esc(t.text)}</span></button>`).join('')
       : `<span class="sct-full">${esc(home.todoDone)}</span>`}</div>`;
-    body = `<div class="sct-home${has ? '' : ' sct-notodo'}">${todo}<div class="sct-apps">${view.tabs.map((t) => `<button type="button" class="sct-app" data-sct-go="${esc(t.id)}"><i${litAs(led, 'l')}>${esc(t.icon || '📄')}</i>${esc(t.name)}${t.sub ? `<small>${esc(t.sub)}</small>` : ''}${t.badge > 0 ? `<u>${esc(t.badge)}</u>` : ''}</button>`).join('')}</div></div>`;
+    body = `<div class="sct-home${has ? '' : ' sct-notodo'}">${todo}<div class="sct-apps">${view.tabs.filter((t) => !t.under).map((t) => `<button type="button" class="sct-app" data-sct-go="${esc(t.id)}"><i${litAs(led, 'l')}>${esc(t.icon || '📄')}</i>${esc(t.name)}${t.sub ? `<small>${esc(t.sub)}</small>` : ''}${total(t) > 0 ? `<u>${esc(total(t))}</u>` : ''}</button>`).join('')}</div></div>`;
   }
   return `<div class="sct${led ? ' sct-lit' : ''}" role="dialog" aria-label="${esc(view.label)}"><div class="sct-plate"><span>${esc(view.note || view.label)}</span><button type="button" class="sct-x" data-sct-close="1">✕ 닫기</button></div>`
     + `<div class="sct-scr">${bar}<div class="sct-view" data-sct-view="${esc(tab ? tab.id : HOME)}">${body}</div>${ui.notice ? `<div class="sct-notice" role="status">${esc(ui.notice)}</div>` : ''}</div></div>`;
@@ -178,6 +183,13 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   if (t.badge != null) checkExpr(t.badge, `${p}.badge`, allIds, err, { allowRand: false });
   if (t.top != null && typeof t.top !== 'boolean') err(`${p}.top`, 'top은 true/false — 판(template)을 칸 · 단추보다 위에');
   if (t.actFirst != null && typeof t.actFirst !== 'boolean') err(`${p}.actFirst`, 'actFirst는 true/false — 단추 줄을 항목(items)보다 위에');
+  str('page');
+  if (t.under != null) {
+    const all = Array.isArray(P.tabs) ? P.tabs : [], up = all.find((x) => x && x.id != null && x.id === t.under);
+    if (!up || up === t) err(`${p}.under`, `'${t.under}'은(는) 없는 탭 id — 어느 앱 안에 넣을지 그 앱의 id를 적으세요`);
+    else if (up.under != null) err(`${p}.under`, `'${t.under}'도 다른 앱 안의 탭입니다 — 탭 안의 탭은 한 겹만`);
+    if (P.nav !== 'apps') warn(`${p}.under`, "앱 안의 탭은 nav: 'apps'(태블릿)에서만 묶입니다");
+  }
   if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
   if (t.panel != null) {
     if (!['schedule', 'map', 'messenger', 'stream'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방) · 'stream'(📡 라이브 방송)");

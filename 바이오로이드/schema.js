@@ -660,7 +660,7 @@ function buildSchema(people, pics) {
   const boards = (...parts) => `<div class="sct-bds">${parts.join('')}</div>`;
   const cols = (...parts) => `<div class="sct-cols">${parts.join('')}</div>`;
   const enough = (have, need) => `{${have} < ${need} ? "sct-c-bad" : "sct-c-ok"}`;
-  // 📒 정산서 — 수입 − 지불 = 순수익. 장터와 창고·장부가 같이 쓴다. 이번 주 줄은 팔고 낼 때마다 바뀐다
+  // 📒 정산서 — 수입 − 지불 = 순수익. 장터 안의 탭. 이번 주 줄은 팔고 낼 때마다 바뀐다
   const BOOK_COLS = 'minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr)', plus = (v) => `{${v} > 0 ? "+" + ${v} : (${v} < 0 ? "−" + abs(${v}) : "0")}`, minus = (v) => `{${v} > 0 ? "−" + ${v} : "0"}`;
   const bookRow = (label, id, show, tone, strong) => row(BOOK_COLS, [strong ? led(label, 'sct-led-s') : `<span>${label}</span>`, ...['wk', 'lw'].map((w) => led(show(`${w}_${id}`), `${strong ? '' : 'sct-led-s '}${tone(`${w}_${id}`)}`))]);
   const LEDGER = board('📒 정산서', row(BOOK_COLS, ['<span>수입 − 지불 = 순수익</span>', '<span>이번 주</span>', '<span>지난주</span>'], 'sct-th')
@@ -676,7 +676,6 @@ function buildSchema(people, pics) {
     cols(
       board('🥕 재료', `<div class="sct-stats">${Object.entries(LARDER).map(([n, v]) => stat(n, `{${v}}`)).join('')}</div>`),
       board('🔋 살림', `<div class="sct-stats">${stat('사료 · 오늘 {feed_need}', '{feed}포대', enough('feed', 'feed_need'))}${stat('이번 주 공과금', '{bill_acc}cr', 'sct-c-warn')}${stat('전력', '{power}%', `{power < ${T.tank.cold} ? "sct-c-bad" : "sct-c-ok"}`)}</div><p>수도 {acc_water} · 전기 {acc_power} · 연료비 {acc_heat}cr — 토요일 밤에 고지서가 나온다{ranch_feed > 0 ? " · 새가 일요일마다 사료 " + ranch_feed + "포대" : ""}</p>`)),
-    LEDGER,
     board('📒 장부 — {week}주차', `<div class="sct-stats">${stat('소지금', '{credits}cr', 'sct-c-warn')}${stat('빚', '{debt}cr', '{debt > 0 ? "sct-c-bad" : "sct-c-ok"}')}${stat('이번 주 이자', '{interest}cr', '{interest > 0 and not interest_paid ? "sct-c-bad" : "sct-c-ok"}')}${stat('낼 공과금', '{owed}cr', '{owed > 0 ? "sct-c-bad" : "sct-c-ok"}')}</div><p>{paid_label} · 연체 {late}회{relief_owed > 0 ? " · 구제 대출 " + relief_owed + "cr" : ""}</p>`
       + people.map((p) => `<p>{${p.id}_in and ${p.id}_did != "—" ? ${Q(`${p.name} — 지난 하루 `)} + ${p.id}_say : ""}</p>`).join('')));
   // 이달 값 — 병마다 오르내림을 얹은 등급별 값
@@ -799,17 +798,19 @@ function buildSchema(people, pics) {
       },
       {
         id: 'shop', label: '장터', icon: '🚚', badge: `${SUN} ? (order_left > 0 ? 1 : 0) + (dues > 0 ? 1 : 0) : (owed > 0 ? 1 : 0)`, sub: `{${SUN} ? "오늘 트럭이 와 있다" : "트럭은 일요일에 온다"}`,
-        actions: ['deliver', ...SHOP_ACTIONS.map((a) => a.id)], template: `<div class="sct-bds">${LEDGER}</div>`,
+        page: '출하 · 납부', actions: ['deliver', ...SHOP_ACTIONS.map((a) => a.id)],
         actionInfo: {
-          deliver: info('납품 주문', '{order_label}', '납품하기'),
-          ...Object.fromEntries(Object.entries(GOODS).map(([j, g]) => [`sell_${g.v}`, { ...info(`${j} 출하`, `{${g.v}}${g.unit} — 이달 시세로 {${g.v}_worth}cr{order_good == ${Q(j)} and order_left > 0 ? " (주문 몫부터 채운다)" : ""}`, '출하하기'), showWhen: `${g.v} > 0` }])),
-          pay_interest: info('이번 주 낼 돈', '이자 {interest_paid ? "냈다" : (interest > 0 ? interest + "cr" : "없음")} · 공과금 {owed > 0 ? owed + "cr (" + owed_say + ")" : (bill_acc > 0 ? "토요일 밤에 고지서" : "냈다")}. 이자를 안 내고 일요일을 넘기면 연체가 쌓이고, 공과금이 밀리면 전력이 떨어진다', '{dues}cr 내기'),
+          // 다섯 품목은 늘 보인다 — 숨기면 처음 하는 사람은 파는 곳이 없는 줄 안다(2026-12-24, 유저). 못 누르는 까닭은 단추에 적는다
+          deliver: info('납품 주문', '{order_label}', '{order_left <= 0 ? "남은 주문 없음" : (order_stock <= 0 ? "재고 없음" : "납품하기")}'),
+          ...Object.fromEntries(Object.entries(GOODS).map(([j, g]) => [`sell_${g.v}`, info(`${j} 출하`, `{${g.v} > 0 ? ${g.v} + ${Q(`${g.unit} — 이달 시세로 `)} + ${g.v}_worth + "cr" + (order_good == ${Q(j)} and order_left > 0 ? " (주문 몫부터 채운다)" : "") : ${Q(`주간 배정에서 ${j} 담당을 두면 쌓인다 · 이달 시세는 보통 등급 1${g.unit}에 `)} + (${T.goods[j].price[1]} + ${g.v}_adj) + "cr"}`, `{${g.v} <= 0 ? "재고 없음" : (${SUN} ? "출하하기" : "일요일에 출하")}`)])),
+          pay_interest: info('이번 주 낼 돈', '이자 {interest_paid ? "냈다" : (interest > 0 ? interest + "cr" : "없음")} · 공과금 {owed > 0 ? owed + "cr (" + owed_say + ")" : (bill_acc > 0 ? "토요일 밤에 고지서" : (wk_bill > 0 ? "냈다" : "아직 없다"))}. 이자를 안 내고 일요일을 넘기면 연체가 쌓이고, 공과금이 밀리면 전력이 떨어진다', `{dues <= 0 ? "낼 돈 없음" : (${SUN} ? dues + "cr 내기" : "일요일에 내기")}`),
           pay_bill: { ...info('공과금만 내기', '{owed_say}', '{owed}cr 내기'), showWhen: `owed > 0 and (not (${SUN}) or credits < dues)` },
           relief: { ...info('구제 대출', `살림을 살 돈이 없다. 협동조합이 모자란 한 주 치를 외상으로 실어다 준다 — {relief_n == 0 ? "" : (relief_n == 1 ? "두 번째라 " : "여러 번 빌려 ")}살림값의 {relief_rate}배, {relief_cost}cr를 나중에 갚는다. 갚을 때까지 시설 · 마을 · 배양에 돈을 못 쓴다. {relief_n < ${T.relief.rates.length - 1} ? "다음엔 더 비싸지고, " : ""}${T.relief.calm}주 동안 안 빌리면 ${T.relief.rates[0]}배로 돌아간다`, '외상으로 받기'), showWhen: 'relief_ok' },
           pay_relief: { ...info('구제 대출 갚기', '갚으면 다시 투자할 수 있다. 다음 주 살림부터 채우고 갚는다', '{relief_owed}cr 갚기'), showWhen: 'relief_owed > 0' },
-          pay_principal: info('원금 갚기', '빚 {debt}cr — 갚은 만큼 다음 주 이자가 준다', '{min(500, debt)}cr 갚기'),
+          pay_principal: info('원금 갚기', '빚 {debt}cr — 갚은 만큼 다음 주 이자가 준다', `{debt <= 0 ? "빚 없음" : (${SUN} ? min(500, debt) + "cr 갚기" : "일요일에 갚기")}`),
         },
       },
+      { id: 'ledger', under: 'shop', label: '정산서', icon: '📒', template: boards(LEDGER) },
       SHOP.tab,
       { id: 'market', label: '시세·주문', icon: '📈', sub: '이달 {market}', template: MARKET_TPL },
       { id: 'store', label: '창고·장부', icon: '📦', sub: `${Object.entries(GOODS).map(([j, g]) => `${j} {${g.v}}`).join(' · ')}`, template: STORE_TPL },

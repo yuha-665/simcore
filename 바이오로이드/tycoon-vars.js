@@ -561,9 +561,15 @@ console.log('━━ 🛒 통신판매 · 하던 판 ━━');
     const a = screen(TWO, fresh(TWO, { a_sk_milk: 20, a_apt: '당분' }), 'skill'), b = screen(TWO, fresh(TWO, top), 'skill');
     return [a.includes('아즈키 DFFFF') && a.includes('🥛 우유 D 다음까지 10일') && a.includes('🍶 술 F 다음까지 3일 · 소질') && b.includes('아즈키 SSSSS') && b.includes('상급 셋에 하나는 특급') && raw(fresh(TWO)).includes('sk-off') && !raw(fresh(TWO, { b_in: true })).includes('sk-off') && !/undefined|NaN|[{}]/.test(a + b), a.slice(a.indexOf('아즈키'), a.indexOf('아즈키') + 120)];
   });
-  check('장터 — 정산서 · 고지서 내역이 보인다', () => {
-    const a = screen(S, sunday(S, { credits: 900 }), 'shop'), miss = ['📒 정산서', '수입 − 지불 = 순수익', '이번 주', '지난주', '지불 · 공과금', '순수익 밖 · 투자', '공과금 134cr (수도 20 · 전기 42 · 연료비 72)', '329cr 내기'].filter((w) => !a.includes(w));
-    return [!miss.length && !/undefined|NaN|[{}]/.test(a), miss.join(' / ') || a.slice(-160)];
+  check('장터 — 고지서 내역이 보이고, 정산서는 옆 탭에 있다. 홈에는 앱으로 안 나온다', () => {
+    const st = sunday(S, { credits: 900 }), a = screen(S, st, 'shop'), b = screen(S, st, 'ledger'), h = screen(S, st), miss = [...['공과금 134cr (수도 20 · 전기 42 · 연료비 72)', '329cr 내기', '출하 · 납부', '정산서'].filter((w) => !a.includes(w)), ...['장터', '출하 · 납부', '수입 − 지불 = 순수익', '이번 주', '지난주', '지불 · 공과금', '순수익 밖 · 투자'].filter((w) => !b.includes(w))];
+    return [!miss.length && !a.includes('순수익') && !h.includes('정산서') && !screen(S, st, 'store').includes('순수익') && !/undefined|NaN|[{}]/.test(a + b), miss.join(' / ') || a.slice(-160)];
+  });
+  check('장터 — 다섯 품목이 늘 보인다. 없으면 [재고 없음], 평일이면 [일요일에 출하], 낼 것이 없으면 그렇게 적는다', () => {
+    const none = { milk: 0, milk_val: 0, honey: 0, liquor: 0, water: 0, fuel: 0 }, sun = sunday(S, { ...none, honey: 5, honey_val: 85, market: '평소 값', credits: 900, order_good: '우유', order_left: 45 }), a = screen(S, sun, 'shop'), m = screen(S, fresh(S, { ...none, milk: 12, milk_val: 96 }), 'shop'), z = screen(S, withVars(sun, { owed: 0, interest_paid: true, debt: 0 }), 'shop');
+    const n = (x, w) => x.split(w).length - 1;
+    const g = [n(a, ' 출하 ') >= 5, n(a, '재고 없음'), n(a, '출하하기'), a.includes('이달 시세는 보통 등급 1병에 8cr') && a.includes('이달 시세는 보통 등급 1kg에 5cr'), a.includes('5병 — 이달 시세로 85cr'), n(m, '일요일에 출하'), n(m, '재고 없음'), m.includes('공과금 아직 없다') && !m.includes('공과금 냈다'), m.includes('남은 주문 없음'), z.includes('낼 돈 없음') && z.includes('빚 없음')];
+    return [J(g) === J([true, 5, 1, true, true, 1, 4, true, true, true]) && !/undefined|NaN|[{}]/.test(a + m + z), J(g) + a.slice(0, 500)];
   });
   check('하던 판에 새 봇을 덮어도 이어진다 — 없어진 요리 · 옛 시세 · 옛 소질 · 값이 안 적힌 식수와 연료', () => {
     const st = fresh(TWO), gone = /^(way_|it_|wk_|lw_|acc_|due_|gift_)|_sk_|_treat$|_play$|_r3$|^(owed|egg|parcel|meal|water_val|fuel_val)$/;

@@ -18028,6 +18028,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
       ...[['pop', '톡 튀기', '예: surprised, joyful'], ['shake', '흔들기', '예: angry'], ['close', '얼굴로 다가오기', '예: embarrassed'], ['sink', '가라앉기 · 어두워지기', '예: sad']].map(([k, label, ph]) =>
         field(label, mark(bindInput((Array.isArray(mood[k]) ? mood[k] : []).join(', '), (x) => setMood(k, x), { cls: 'sce-w-full', ph }), `fx-mood-${k}`)))));
+    // 표정 소리 (v1.43.0) — 소리 하나에 표정 여럿
+    const sound = isObj(fx.sound) ? fx.sound : {}, sounds = Object.entries(sound);
+    const putSound = (rows) => setFx('sound', rows.length ? Object.fromEntries(rows) : null);
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '표정 소리 — 카드의 추가 에셋에 넣은 mp3 이름과, 그 소리를 낼 표정을 쉼표로 적어요. 전체화면에서 앞으로 읽을 때 한 번씩 나고, 플레이어가 끌 수 있어요.'));
+    body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
+      ...sounds.map(([n, l], i) => h('div', { class: 'sce-row' },
+        mark(bindInput(n, (x) => { const to = x.trim(); if (to && to !== n && !(to in sound)) putSound(sounds.map((r, j) => (j === i ? [to, r[1]] : r))); else rerender(); }, { ph: '소리 이름' }), 'fx-sound-name'),
+        mark(bindInput((Array.isArray(l) ? l : []).join(', '), (x) => putSound(sounds.map((r, j) => (j === i ? [n, [...new Set(x.split(/[,，]/).map((v) => v.trim()).filter(Boolean))]] : r))), { cls: 'sce-w-l', ph: '예: surprised' }), 'fx-sound-of'),
+        mini('지우기', 'fx-sound-del', () => putSound(sounds.filter((_, j) => j !== i))))),
+      h('div', { class: 'sce-row' }, mini('소리 더하기', 'fx-sound-add', () => { let k = sounds.length + 1; while (`se_${k}` in sound) k++; putSound([...sounds, [`se_${k}`, []]]); }))));
     body.appendChild(h('div', { class: 'sce-board-section-copy' }, '날씨 효과 — 위에서부터 처음 맞는 줄이 무대에 내려요. 아래에 적은 실내 장소에서는 안 내려요.'));
     body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
       ...sky.map((r, i) => h('div', { class: 'sce-row' },

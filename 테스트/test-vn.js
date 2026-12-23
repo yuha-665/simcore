@@ -776,6 +776,8 @@ if (SHOW_SRC && FULL_SRC) {
     e.input('fx-indoor-new').value = '숙소'; e.press('fx-indoor-add'); eq('⑧ 움직임: 실내 장소', e.vn().fx.indoor, ['숙소']);
     eq('⑧ 움직임: 검증을 통과한다', VAL.validateSchema(e.ed.getSchema()).errors, []);
     e.set('fx-mood-pop', 'smile, sad ,, smile'); e.set('fx-mood-sink', 'sad'); e.set('fx-mood-pop', 'smile'); eq('⑧ 표정 효과: 쉼표로 적는다', e.vn().fx.mood, { pop: ['smile'], sink: ['sad'] });
+    e.press('fx-sound-add'); e.set('fx-sound-name', 'se_joy'); e.set('fx-sound-of', 'smile, sad ,, smile'); eq('⑧ 표정 소리: 이름과 표정을 적는다', e.vn().fx.sound, { se_joy: ['smile', 'sad'] });
+    e.press('fx-sound-del'); ck('⑧ 표정 소리: 다 지우면 칸째 없앤다', !('sound' in e.vn().fx), J(e.vn().fx));
     e.set('fx-mood-pop', ''); e.set('fx-mood-sink', ''); ck('⑧ 표정 효과: 비우면 칸째 없앤다', !('mood' in e.vn().fx), J(e.vn().fx));
     e.press('fx-indoor-del'); e.press('fx-sky-del', 1); e.press('fx-sky-del', 0); e.set('fx-breathe', false); e.set('fx-enter', false); eq('⑧ 움직임: 다 지우면 칸째 없앤다', e.vn(), { on: true });
     // 장소 표

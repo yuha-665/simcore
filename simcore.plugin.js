@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.42.0
-//@display-name SimCore (시뮬 엔진) v1.42.0 🔴 라이브 방송
+//@version 1.43.0
+//@display-name SimCore (시뮬 엔진) v1.43.0 🔊 표정 소리
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,11 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.43.0 ───────────────────────────────────────────────
+// 🔊 표정 소리 (2026-12-23, 바이오로이드 타이쿤). vn.fx.sound를 안 적은 봇은 그대로다.
+// - vn.fx.sound: { "소리 에셋 이름": [표정 이름, …] } — 그 표정의 그림이 켜질 때 카드 추가 에셋의 mp3를 한 번 튼다. 표정 동작(fx.mood)이 움직이기 시작하는 순간에 맞춘다.
+// - 전체화면에서만, 앞으로 읽을 때만. 같은 표정이 이어지거나 되짚어 볼 때 · 다시 그릴 때 · 휙 지나칠 때는 안 난다. 무대 왼쪽 위 [🔊]로 끄고, 고른 것은 캐릭터마다 기억한다.
 //
 // ── v1.42.0 ───────────────────────────────────────────────
 // 🔴 라이브 방송 (2026-12-23, 바이오로이드 타이쿤 — 설계 docs/design-바이오로이드-라이브.md). stream을 안 적은 봇은 그대로다. VN 무대를 켠 봇에서만 된다.
@@ -4814,7 +4819,18 @@ function fxConfig(x) {
     sky: Array.isArray(x.sky) ? x.sky.filter((r) => isObj(r) && VN_SKIES.includes(r.fx) && filled(r.when)).map((r) => ({ fx: r.fx, when: r.when })) : [],
     indoor: Array.isArray(x.indoor) ? x.indoor.filter(filled).map((n) => n.trim()) : [],
     ...(isObj(x.mood) ? { mood: Object.fromEntries(VN_MOODS.map((k) => [k, Array.isArray(x.mood[k]) ? x.mood[k].filter(filled).map((n) => n.trim()) : []])) } : {}),
+    ...(soundList(x.sound).length ? { sound: soundList(x.sound) } : {}),
   };
+}
+/** 표정 소리 (v1.43.0, vn.fx.sound) — { 소리 에셋 이름: [표정 …] } → [{ name, of }]. 적은 순서가 먼저다 */
+const soundName = (n) => filled(n) && !/[{}()<>"'\\|:\r\n]/.test(n);
+function soundList(x) {
+  return isObj(x) ? Object.entries(x).filter(([n, l]) => soundName(n) && Array.isArray(l)).map(([n, l]) => ({ name: n.trim(), of: l.filter(filled).map((v) => v.trim()) })).filter((r) => r.of.length) : [];
+}
+/** 그림 이름 → 그 표정의 소리 이름. 카드에 그 소리가 있을 때만(have) */
+function soundOf(cfg, pack, name, have) {
+  const list = cfg.fx?.sound, vals = list && pack ? Object.values(routeTag(pack, name) || {}) : [];
+  return vals.length ? list.find((r) => r.of.some((v) => vals.includes(v)) && have?.has(r.name))?.name || null : null;
 }
 /** 그림 이름 → 표정 효과. 그 팩의 칸 값 가운데 하나라도 표(fx.mood)에 있으면 그 효과 — 모델에게 새로 시키는 것이 없다 */
 function moodOf(cfg, pack, name) {
@@ -4905,7 +4921,15 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
 }
 
 function validateFx(x, P, { exprIds, mapNames, slotVals, err, warn, checkExpr }) {
-  if (!isObj(x)) { err(P, '움직임(fx)은 { breathe, enter, drift, power, sky, indoor, mood } 객체예요'); return; }
+  if (!isObj(x)) { err(P, '움직임(fx)은 { breathe, enter, drift, power, sky, indoor, mood, sound } 객체예요'); return; }
+  if (x.sound != null) {
+    if (!isObj(x.sound)) err(`${P}.sound`, '표정 소리(sound)는 { "소리 에셋 이름": [표정 이름, …] } 객체예요');
+    else for (const [n, list] of Object.entries(x.sound)) {
+      if (!soundName(n)) err(`${P}.sound.${n}`, '소리 이름은 카드 추가 에셋에 넣은 이름 그대로예요 — 괄호 · 따옴표 · 콜론은 못 써요');
+      else if (!Array.isArray(list) || list.some((v) => !filled(v))) err(`${P}.sound.${n}`, `${n}은 이 소리를 낼 표정 이름(에셋 팩의 칸 값) 배열이에요`);
+      else if (slotVals?.size) list.forEach((v, i) => { if (!slotVals.has(v.trim())) warn(`${P}.sound.${n}[${i}]`, `'${v}'는 에셋 팩의 칸 값에 없어요`); });
+    }
+  }
   if (x.mood != null) {
     if (!isObj(x.mood)) err(`${P}.mood`, `표정 효과(mood)는 { ${VN_MOODS.join(', ')} } 객체예요 — 값은 표정 이름 배열`);
     else for (const [k, list] of Object.entries(x.mood)) {
@@ -5294,6 +5318,7 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
       scene = { bg: to.bg === bgBase ? scene.bg : pick(i, to.bg, null), place: to.place ?? null, ...under(to.sky) };
       bgBase = to.bg;
     }
+    let se = null;   // 이 층이 켜질 때 한 번 나는 표정 소리 (v1.43.0) — 같은 표정이 이어지면 없다
     if (c.kind === 'img' && c.name != null) {
       let seat = seats.find((s) => s.who === c.who);
       if (!seat) {
@@ -5309,6 +5334,7 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
       seat.last = i;
       Object.assign(seat, { base: c.name, act: same ? seat.act : c.act || null, at: same ? seat.at : i });
       dim = seat.act === 'sink';
+      if (!same && c.se) se = c.se;
     }
     const pos = seats.length > 1 ? ['l', 'r', 'c'] : ['c'];
     const now = new Map(seats.map((s) => [s.who ?? s.name, s.name]));
@@ -5316,7 +5342,7 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
     const actOf = (s) => (!s.act || (s.at !== i && !POSES.includes(s.act)) ? {} : { act: s.act, ...(s.at !== i ? { keep: true } : {}) });
     const chars = seats.map((s, k) => ({ name: s.name, pos: pos[k], ...mvOf(s), ...actOf(s) }));
     before = now;
-    return { ...scene, chars, ...(dim ? { dim } : {}) };
+    return { ...scene, chars, ...(dim ? { dim } : {}), ...(se ? { se } : {}) };
   });
 }
 
@@ -5510,6 +5536,10 @@ function fxRules(fx) {
   ];
 }
 
+/** 표정 소리 (v1.43.0) — 소리 자리는 안 보이고, 켜고 끄는 단추는 전체화면에만. 라이브 방송은 왼쪽 단추들이 안으로 들어와 있다 */
+const soundRules = () => ['.sim-vn-ses,.sim-vn-snd{display:none}', `.sim-vn-frame.sim-vn-full .sim-vn-snd{position:absolute;left:10px;top:126px;z-index:3;display:block;${PILL}}`,
+  '.sim-vn-frame.sim-vn-full.sim-vn-live .sim-vn-snd{left:18px;top:112px}', '.sim-vn-mute .sim-vn-snd .sim-vn-on{display:none}', '.sim-vn-mute .sim-vn-snd .sim-vn-off{display:inline}'];
+
 /** 봇이 꾸민 VN 틀 (v1.31.0, vn.css) — .sim-vn-frame 안으로 가두고 한 줄로. 리수가 <style>을 버리지 않게 꺾쇠는 뺀다 */
 function skinCss(cfg) {
   const own = (cfg.names ? '.sim-vn-who{display:inline-block;margin:8px 0 2px;padding:1px 12px;border-radius:12px;background:rgba(255,255,255,.14);font-weight:700;font-size:.92em}' : '');
@@ -5549,7 +5579,7 @@ function vnCss(cfg, nCuts) {
     '@keyframes simvn-more{from{transform:translateY(-2px)}to{transform:translateY(3px)}}',
     '@keyframes simvn-on{from,to{--simvn-on:1;--simvn-see:visible}}', '@keyframes simvn-gone{from,to{--simvn-see:hidden}}',
     '@keyframes simvn-head{from,to{--simvn-on:0;--simvn-see:hidden}}', '@keyframes simvn-top{from,to{--simvn-see:visible}}',
-    ...fxRules(cfg.fx),
+    ...fxRules(cfg.fx), ...(cfg.fx?.sound ? soundRules() : []),
     ...(cfg.cast ? require('./streamview').castRules(cfg) : []),   // 라이브 방송 (v1.42.0) — 쓰는 봇만
     skinCss(cfg),
   ].join('');
@@ -5610,12 +5640,14 @@ const hueOf = (s) => { let h = 0; for (const ch of String(s ?? '')) h = (h * 31 
 /** 전체화면 고정 — 훅 출력과 어댑터가 같은 글자를 쓴다. z-index는 리수 메뉴 · 권한창(50~)보다 아래 */
 const vnPinStyle = (p) => `position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0${p.fit > 0 ? `;--simvn-fit:${p.fit}px` : ''}`;
 
-function layerHtml(layer, i, on, was, live) {
+/** 소리 자리 (v1.43.0) — 층의 클래스 sim-vn-rg-k(바로) · sim-vn-rw-k(튀기 · 흔들기처럼 0.25초 뒤에 움직이는 것)가 k번 소리를 가리킨다. 트는 것은 어댑터 몫 */
+const ringCls = (layer, ses) => (layer.se ? ` sim-vn-r${layer.chars.some((c) => c.act && !c.keep && !POSES.includes(c.act)) ? 'w' : 'g'}-${ses.indexOf(layer.se)}` : '');
+function layerHtml(layer, i, on, was, live, ses = []) {
   const h = hueOf(layer.place);
   const bg = layer.bg ? `url(${assetUrl(layer.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;
   const chars = layer.chars.map((c) => `<img class="sim-vn-ch sim-vn-ch-${c.pos}${c.mv ? ` sim-vn-${c.mv}` : ''}${c.act ? ` sim-vn-do-${c.act}${c.keep ? ' sim-vn-keep' : ''}` : ''}" src="${assetUrl(c.name)}" alt="">`).join('');
   const sky = VN_SKIES.includes(layer.sky) ? `<div class="sim-vn-sky sim-vn-sky-${layer.sky}"></div>` : '';
-  return `<div class="${on ? 'sim-vn-lon ' : ''}sim-vn-layer sim-vn-l-${i}${was ? ' sim-vn-was' : ''}${live && layer.chars.length > 1 ? ` sim-vn-k${layer.chars.length}` : ''}"><div class="sim-vn-scene"><div class="sim-vn-bg" style="background-image:${bg}"></div>${chars}${layer.dim ? '<div class="sim-vn-dim"></div>' : ''}${sky}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div></div>`;
+  return `<div class="${on ? 'sim-vn-lon ' : ''}sim-vn-layer sim-vn-l-${i}${was ? ' sim-vn-was' : ''}${live && layer.chars.length > 1 ? ` sim-vn-k${layer.chars.length}` : ''}${ringCls(layer, ses)}"><div class="sim-vn-scene"><div class="sim-vn-bg" style="background-image:${bg}"></div>${chars}${layer.dim ? '<div class="sim-vn-dim"></div>' : ''}${sky}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div></div>`;
 }
 
 /**
@@ -5628,6 +5660,8 @@ function renderVnMessage(content, ctx) {
   const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names });
   body.text = dropCues(body.text);   // 컷이 못 된 지시(줄 가운데 · 상한 뒤)는 글에서 걷는다
   if (cfg.fx?.mood) for (const c of body.cuts) if (c.kind === 'img') c.act = moodOf(cfg, ctx.packs.find((p) => p.id === c.pack), c.name);
+  const loud = !!cfg.fx?.sound?.some((r) => assetSet?.has(r.name));   // 카드에 소리가 하나라도 있나 (v1.43.0)
+  if (loud) for (const c of body.cuts) if (c.kind === 'img') c.se = soundOf(cfg, ctx.packs.find((p) => p.id === c.pack), c.name, assetSet);
   const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words, cfg.bg.fallback), assetSet) : null);
   const cues = body.cuts.filter((c) => c.cue), scenes = cues.length && ctx.cueScenes ? ctx.cueScenes(cues.map((c) => c.cue)) : [];
   cues.forEach((c, i) => { if (scenes[i]) c.scene = { bg: bgOf(scenes[i].words), place: scenes[i].place, sky: scenes[i].sky }; });
@@ -5637,6 +5671,7 @@ function renderVnMessage(content, ctx) {
     ...(cast ? { max: 3, stays: (who) => !!cast.live.host && (who === cast.live.host || cfg.names?.[who] === cast.live.host) } : {}),
   });
   const acting = layers.some((l) => l.chars.some((c) => c.act));
+  const ses = [...new Set(layers.slice(0, VN_MAX_CUTS).map((l) => l.se).filter(Boolean))];
   const buttons = ctx.buttons || [];
   // 묶음 (v1.35.0) — at = 이 글에서 지금 보는 묶음 { i, age(ms) }. 다시 그려져도 읽던 자리, 켜지던 글도 켜지던 데서
   const { pages, groups } = wrapPages(body.text);
@@ -5650,11 +5685,12 @@ function renderVnMessage(content, ctx) {
   const air = cast ? require('./streamview').castParts(cast, { tools: cast.tools, post: cast.post, pages: Math.max(1, pages.length), at, all: cast.live.all === 1 }) : null;
   const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
-    air && 'sim-vn-live', air && ctx.fresh && 'sim-cast-fresh', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', at === last && 'sim-vn-last'].filter(Boolean).join(' ');
+    air && 'sim-vn-live', air && ctx.fresh && 'sim-cast-fresh', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', loud && fs?.mute && 'sim-vn-mute', at === last && 'sim-vn-last'].filter(Boolean).join(' ');
   const pin = fs?.pin ? ` style="${vnPinStyle(fs.pin)}"` : '';
   const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
   const html = [
-    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage"><div class="sim-vn-layers">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit, acting && i === lit && !ctx.fresh, !!air)).join('')}</div>${air ? air.stage : ''}`
+    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage"><div class="sim-vn-layers">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit, acting && i === lit && !ctx.fresh, !!air, ses)).join('')}</div>${air ? air.stage : ''}`
+      + (loud ? `<span class="sim-vn-ses">${ses.map((s, k) => `<audio class="sim-vn-se-${k}" preload="none" src="${assetUrl(s)}"></audio>`).join('')}<span class="sim-vn-ring"></span><span class="sim-vn-hush"></span></span><span class="sim-vn-snd sim-hit sim-hitvn-snd">${twin('🔊 소리 켜짐', '🔇 소리 꺼짐')}</span>` : '')
       + `<span class="sim-vn-fs sim-hit sim-hitvn-fs">${twin('⛶ 전체화면', '▭ 최소화')}</span>`
       + '<span class="sim-vn-swap sim-hit sim-hitvn-swap">⇄ 배치</span>'
       + `<span class="sim-vn-read sim-hit sim-hitvn-read">${twin('👆 눌러서 읽기', '☰ 스크롤로 읽기')}</span>`
@@ -5670,7 +5706,7 @@ function renderVnMessage(content, ctx) {
 }
 
 module.exports = {
-  dropCues, cueState, VN_DEFAULTS, VN_RANGES, VN_POWER, VN_SKIES, VN_MOODS, moodOf, skyFx, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
+  dropCues, cueState, VN_DEFAULTS, VN_RANGES, VN_POWER, VN_SKIES, VN_MOODS, moodOf, soundOf, skyFx, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   placeBgName, vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
   tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
   vnCss, vnPinStyle, renderVnMessage, wrapPages, VN_READS, VN_TYPE_STEP,
@@ -17926,7 +17962,7 @@ function decodeHitClass(className) {
   if (m) return { kind: 'choice', idx: Number(m[1]) };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitsug-(\d+)/); // 다음 행동 제안 칩 (v0.43, 조작줄 전용)
   if (m) return { kind: 'suggest', idx: Number(m[1]) };
-  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitvn-(fs|hide|swap|read|back|chat|say|btn)(?:-(\d+))?(?=\s|$)/); // VN 무대의 단추 (v1.29.0)
+  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitvn-(fs|hide|swap|read|snd|back|chat|say|btn)(?:-(\d+))?(?=\s|$)/); // VN 무대의 단추 (v1.29.0)
   if (m) return m[1] === 'btn' ? { kind: 'vn', op: 'btn', idx: Number(m[2]) } : { kind: 'vn', op: m[1] };
   return null;
 }
@@ -38629,6 +38665,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
       ...[['pop', '톡 튀기', '예: surprised, joyful'], ['shake', '흔들기', '예: angry'], ['close', '얼굴로 다가오기', '예: embarrassed'], ['sink', '가라앉기 · 어두워지기', '예: sad']].map(([k, label, ph]) =>
         field(label, mark(bindInput((Array.isArray(mood[k]) ? mood[k] : []).join(', '), (x) => setMood(k, x), { cls: 'sce-w-full', ph }), `fx-mood-${k}`)))));
+    // 표정 소리 (v1.43.0) — 소리 하나에 표정 여럿
+    const sound = isObj(fx.sound) ? fx.sound : {}, sounds = Object.entries(sound);
+    const putSound = (rows) => setFx('sound', rows.length ? Object.fromEntries(rows) : null);
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '표정 소리 — 카드의 추가 에셋에 넣은 mp3 이름과, 그 소리를 낼 표정을 쉼표로 적어요. 전체화면에서 앞으로 읽을 때 한 번씩 나고, 플레이어가 끌 수 있어요.'));
+    body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
+      ...sounds.map(([n, l], i) => h('div', { class: 'sce-row' },
+        mark(bindInput(n, (x) => { const to = x.trim(); if (to && to !== n && !(to in sound)) putSound(sounds.map((r, j) => (j === i ? [to, r[1]] : r))); else rerender(); }, { ph: '소리 이름' }), 'fx-sound-name'),
+        mark(bindInput((Array.isArray(l) ? l : []).join(', '), (x) => putSound(sounds.map((r, j) => (j === i ? [n, [...new Set(x.split(/[,，]/).map((v) => v.trim()).filter(Boolean))]] : r))), { cls: 'sce-w-l', ph: '예: surprised' }), 'fx-sound-of'),
+        mini('지우기', 'fx-sound-del', () => putSound(sounds.filter((_, j) => j !== i))))),
+      h('div', { class: 'sce-row' }, mini('소리 더하기', 'fx-sound-add', () => { let k = sounds.length + 1; while (`se_${k}` in sound) k++; putSound([...sounds, [`se_${k}`, []]]); }))));
     body.appendChild(h('div', { class: 'sce-board-section-copy' }, '날씨 효과 — 위에서부터 처음 맞는 줄이 무대에 내려요. 아래에 적은 실내 장소에서는 안 내려요.'));
     body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
       ...sky.map((r, i) => h('div', { class: 'sce-row' },
@@ -51143,6 +51189,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (!at || at.sig !== sig) vnKeep(mem.at, n, at = { i: 0, t: Date.now(), sig, done: false });
       let clickable = false;
       try { clickable = hitState === 'on'; } catch { /* 부팅 중 — 클릭 조작이 아직 안 섰다 */ }
+      const fresh = n >= last && !at.done && Date.now() - at.t < 300;   // 막 온 글 — 첫 그림의 표정 효과를 한 번 튼다. 뒤이어 다시 그릴 때는 안 튼다 (v1.39.0)
+      if (base.fx?.sound) {   // 표정 소리 (v1.43.0) — 막 온 글의 첫 그림 소리는 순찰이 한 번 튼다
+        if (fresh && at.ring === undefined) at.ring = Date.now();
+        mem.sounds = [base.fx.sound.filter((x) => assets.set?.has(x.name)).length, base.fx.sound.length];
+      }
       const r = vnMod.renderVnMessage(stripMarkers(content), {
         cfg, n, assetSet: assets.set, picks: assets.picks,
         packs: [...open, ...packs.filter((p) => !open.includes(p))],   // 닫힌 팩도 뒤에 — 이미 쓴 태그는 조건이 닫힌 뒤에도 그림이다
@@ -51153,8 +51204,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
         cast: onAir ? { live: onAir.live, chat: onAir.chat, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok } : null,
         at: { i: at.i, age: at.done ? 1e9 : Date.now() - at.t },
-        fresh: n >= last && !at.done && Date.now() - at.t < 300,   // 막 온 글 — 첫 그림의 표정 효과를 한 번 튼다. 뒤이어 다시 그릴 때는 안 튼다 (v1.39.0)
-        fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged } : null,
+        fresh,
+        fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged, mute: vnFs.mute } : null,
       });
       vnKeep(mem.pages, n, r.pages);
       if (r.lastChars.length) vnKeep(mem.chars, n, r.lastChars); else mem.chars.delete(n);
@@ -51167,7 +51218,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // ── VN 전체화면 ── (v1.29.0, 확장층 — docs/design-권한-단계.md) 마지막 VN 메시지의 틀을 채팅 칸에 고정한다.
   // 플레이어가 [⛶]를 누르는 것이 곧 허가다: 누르기 전엔 메인 화면에 아무것도 안 쓰고, [▭] · 채팅 전환 · 언로드 · 제거에서 전부 걷는다.
   // 리수바드는 fixed를 화면이 아니라 어느 조상(main[data-chat-pane], contain:layout)에 가둔다 — 놓인 자리를 재서 어긋난 만큼 메운다.
-  const VN_FULL = ['sim-vn-full', 'sim-vn-hidebox', 'sim-vn-center', 'sim-vn-paged'];
+  const VN_FULL = ['sim-vn-full', 'sim-vn-hidebox', 'sim-vn-center', 'sim-vn-paged', 'sim-vn-mute'];
   let vnSyncing = null;
   /**
    * 리수에게 물은 것의 답을 ms까지만 기다린다 (v1.34.0). 답은 드물게 영영 안 온다 — 그때 기다리는 채로 두면 클릭 잠금 · 순찰이 안 풀려
@@ -51282,7 +51333,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           me.n = top.n;
           if (!off(rects[i])) { await fit(); await marks(); continue; }
           await place();
-          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden && !me.live], ['sim-vn-center', me.center && !me.live], ['sim-vn-paged', me.paged]]) await vnSetClass(top.el, c, on);
+          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden && !me.live], ['sim-vn-center', me.center && !me.live], ['sim-vn-paged', me.paged], ...(me.snd ? [['sim-vn-mute', me.mute]] : [])]) await vnSetClass(top.el, c, on);
           me.pins++;
           if (gone()) return;
           const r = await top.el.getBoundingClientRect();
@@ -51296,6 +51347,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
             if (now) await now.scrollIntoView({ behavior: 'auto', block: 'start' });
           }
         }
+        if (me.snd && !gone()) {   // 표정 소리 (v1.43.0) — 막 온 글의 첫 그림, 그리고 스크롤로 읽다 멈춘 그림
+          const at = vnMem().at.get(top.n), born = at && at.ring;
+          if (born) at.ring = null;
+          if (born && Date.now() - born < 2000) vnRing(me, me.paged ? vnMem().pages.get(top.n)?.[at.i]?.layer ?? 0 : 0, born);
+          if (!me.paged && !me.mute) await vnStill(me, top, used);
+          if (!me.rang) await vnHush(me, top.el, used);   // 전체화면을 켠 때
+        }
       } catch (e) { console.log('[simcore] VN 전체화면 맞추기 실패:', e.message); }
     };
     const mine = vnSyncing = vnWithin(run(), 3000, '전체화면 맞추기').catch((e) => { me.lost = (me.lost || 0) + 1; console.log('[simcore] VN 전체화면:', e.message); })
@@ -51303,15 +51361,63 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     return vnSyncing;
   }
 
-  const vnLayoutKey = () => `sim:vn-layout:${currentChaId}`, vnReadKey = () => `sim:vn-read:${currentChaId}`;
+  // ── 표정 소리 (v1.43.0, vn.fx.sound) ──
+  // 플러그인 칸(격리된 iframe)에서 직접 틀면 그 칸을 한 번 누르기 전까지 브라우저가 막는다. 그래서 메시지 틀 안에 <audio autoplay>를 끼운다 — 본문은 늘 눌러 가며 읽으니 바로 난다.
+  // 오래 조용하면 브라우저가 소리 장치를 닫아 다음 소리가 0.1~0.6초 늦는다(크롬 159, 15초까지는 괜찮고 30초면 늦는 때가 있다) — 읽는 동안 안 들리는 무음을 가끔 틀어 열어 둔다(vnHush).
+  // 한 번에 하나: 새 소리가 앞 소리를 밀어낸다. 틀 안에만 쓰므로 메시지가 다시 그려지거나 전체화면을 걷으면 같이 사라진다.
+  const VN_HUSH = `data:audio/wav;base64,${btoa(`RIFF\xb4\x01\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x90\x01\0\0${'\x80'.repeat(400)}`)}`;   // 0.05초 무음
+  async function vnHush(me, root, used) {
+    if (!me.snd || me.mute || Date.now() - (me.rang || 0) < 5000) return;
+    me.rang = Date.now();
+    const el = await vnPart(root, 'sim-vn-hush', used);
+    if (el) await el.setInnerHTML(`<audio autoplay src="${VN_HUSH}"></audio>`);
+  }
+  /** 그 층의 소리를 한 번. since = 그림이 켜진 때 — 튀기 · 흔들기(rw)는 거기서 0.25초 뒤에 움직인다. 그사이 또 넘기면(ringNo) 안 튼다 */
+  async function vnRing(me, k, since = Date.now()) {
+    const no = me.ringNo = (me.ringNo || 0) + 1, used = [], old = () => vnFs !== me || me.mute || me.hidden && !me.live || me.ringNo !== no;
+    if (!me.snd || old()) return;
+    try {
+      const f = (await vnFrames(used)).find((q) => q.n === me.n), layer = f && await vnPart(f.el, `sim-vn-l-${k}`, used);
+      const m = /sim-vn-r([gw])-(\d+)/.exec(String((layer && await safeCall(layer, 'getClassName', 'className')) ?? ''));
+      if (!m) { if (f) await vnHush(me, f.el, used); return; }
+      const [src, box] = await Promise.all([vnPart(f.el, `sim-vn-se-${m[2]}`, used), vnPart(f.el, 'sim-vn-ring', used)]);
+      // 서비스워커가 없는 웹 리수는 모든 에셋을 data:image/png로 준다 — 그대로는 크롬이 소리로 안 튼다. 리수 추가 에셋이 받는 소리는 mp3뿐이다
+      const url = /\ssrc="([^"]+)"/.exec(String((src && await src.getOuterHTML()) ?? ''))?.[1]?.replace(/^data:image\/[\w.+-]+/, 'data:audio/mpeg');
+      if (!url || !box) return;
+      const wait = (m[1] === 'w' ? 250 : 0) - (Date.now() - since);
+      if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
+      if (old()) return;
+      me.rang = Date.now();
+      await box.setInnerHTML(`<audio autoplay src="${url}"></audio>`);
+    } catch (e) { console.log('[simcore] 표정 소리 실패:', e.message); } finally { vnFree(used); }
+  }
+  /** 스크롤로 읽을 때 — 순찰(0.2초) 한 바퀴 동안 가만히 멈춘 그림만, 앞으로 나아갔을 때만. 휙 지나친 그림과 되짚은 그림은 조용하다 */
+  async function vnStill(me, top, used) {
+    const first = await vnPart(top.el, 'sim-vn-s-0', used), y = first && (await first.getBoundingClientRect()).top;
+    if (y == null) return;
+    const s = me.still && me.still.n === top.n ? me.still : (me.still = { n: top.n, y: null, moved: false, k: null });
+    if (s.y == null || Math.abs(y - s.y) > 1) { s.y = y; s.moved = true; return; }
+    if (!s.moved) return;
+    s.moved = false;
+    const box = await vnPart(top.el, 'sim-vn-box', used), b = await box.getBoundingClientRect();
+    const tops = await Promise.all((await vnList(top.el, '[class*="sim-vn-s-"]', used)).map(async (el) => (await el.getBoundingClientRect()).top));
+    let k = 0;
+    tops.forEach((t, i) => { if (t <= b.top + b.height * 0.42) k = i; });   // 그림이 바뀌는 자리 — vn.js의 cover 58%와 같다
+    const from = s.k;
+    s.k = k;
+    if (from != null && k > from) vnRing(me, k);
+  }
+
+  const vnLayoutKey = () => `sim:vn-layout:${currentChaId}`, vnReadKey = () => `sim:vn-read:${currentChaId}`, vnSoundKey = () => `sim:vn-sound:${currentChaId}`;
   async function vnFsOn() {
     const cfg = vnMod.vnConfig(schema);
     if (vnFs || !hitDoc || !cfg) return;
-    const me = vnFs = { n: -1, pin: null, comp: { x: 0, y: 0 }, hidden: false, center: cfg.layout === 'center', paged: cfg.read === 'click', fit: 0, armed: vnArmed().join(), pins: 0, strip: false, timer: null };
+    const me = vnFs = { n: -1, pin: null, comp: { x: 0, y: 0 }, hidden: false, center: cfg.layout === 'center', paged: cfg.read === 'click', fit: 0, armed: vnArmed().join(), pins: 0, strip: false, timer: null, snd: !!cfg.fx?.sound, mute: false };
     try {
       const [saved, read] = await Promise.all([vnLayoutKey(), vnReadKey()].map((k) => Risuai.pluginStorage.getItem(k)));
       if (saved === 'center' || saved === 'right') me.center = saved === 'center';
       if (read === 'click' || read === 'scroll') me.paged = read === 'click';
+      if (me.snd) me.mute = await Risuai.pluginStorage.getItem(vnSoundKey()) === 'off';
     } catch { /* 못 읽으면 봇 기본 배치 */ }
     if (vnFs !== me) return;
     me.timer = setInterval(vnSync, 200);
@@ -51362,11 +51468,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       return;
     }
     if (hit.op === 'back') { await vnTurn(-1); return; }
-    const [k, c] = { swap: ['center', 'sim-vn-center'], read: ['paged', 'sim-vn-paged'], hide: ['hidden', 'sim-vn-hidebox'] }[hit.op];
+    const [k, c] = { swap: ['center', 'sim-vn-center'], read: ['paged', 'sim-vn-paged'], hide: ['hidden', 'sim-vn-hidebox'], snd: ['mute', 'sim-vn-mute'] }[hit.op];
     const on = vnFs[k] = !vnFs[k], n = vnFs.n;
     for (const f of await vnFrames()) if (f.n === n) await vnSetClass(f.el, c, on);
     if (hit.op === 'read') vnWake();
-    const keep = { swap: [vnLayoutKey(), on ? 'center' : 'right'], read: [vnReadKey(), on ? 'click' : 'scroll'] }[hit.op];
+    const keep = { swap: [vnLayoutKey(), on ? 'center' : 'right'], read: [vnReadKey(), on ? 'click' : 'scroll'], snd: [vnSoundKey(), on ? 'off' : 'on'] }[hit.op];
     if (keep) { try { await Risuai.pluginStorage.setItem(...keep); } catch { /* 기억만 못 한다 */ } }
   }
 
@@ -51434,6 +51540,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         ...(me.live && step > 0 ? (await vnList(f.el, `.x-risu-sim-cast-r-${to},.sim-cast-r-${to}`, used)).map((el) => vnSetClass(el, 'sim-cast-on', true)) : []),   // 읽는 만큼 채팅도 올라온다
         vnSetClass(f.el, 'sim-vn-last', to === pages.length - 1), no && no.setTextContent(`${to + 1} / ${pages.length}`),
       ]);
+      if (me.snd) { if (moved && step > 0) vnRing(me, pages[to].layer, at.t); else { me.ringNo = (me.ringNo || 0) + 1; await vnHush(me, f.el, used); } }   // 넘기면 기다리던 앞 소리는 접는다 (v1.43.0)
       await next.scrollIntoView({ behavior: 'auto', block: 'start' });
     } finally { vnFree(used); }
   }
@@ -51452,7 +51559,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const full = hitState !== 'on' ? '권한 없음 → [⛶] 숨김'
       : !vnFs ? '꺼짐'
         : `켜짐(${vnFs.n}번 메시지 · 다시 고정 ${vnFs.pins}${vnFs.lost ? ` · 끊긴 답 ${vnFs.lost}` : ''} · 갇힘 보정 ${Math.round(vnFs.comp.x)},${Math.round(vnFs.comp.y)}${vnFs.strip ? ' · 조작줄 비킴' : ''})`;
-    return `VN 무대 · CSS 전환 ${css} · 전체화면 ${full}`;
+    const se = vnMem().sounds;   // 표정 소리 (v1.43.0) — 카드에 있는 것 / 봇이 쓰는 것
+    return `VN 무대 · CSS 전환 ${css} · 전체화면 ${full}${se ? ` · 표정 소리 ${se[0]}/${se[1]}${vnFs?.mute ? '(끔)' : ''}` : ''}`;
   }
   // ── VN 전체화면 끝 ──
 

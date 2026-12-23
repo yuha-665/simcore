@@ -34,7 +34,7 @@ const PAGE = `${CORE};
   const humanCond = (x) => x, callAuxLLM = (prompt) => { log.prompts.push(prompt); return new Promise((ok) => { answer = ok; }); };
   // 리수의 SafeElement 흉내 — 요소를 직접 안 주고 메서드로만
   const wrap = (e) => e && ({ querySelector: async (q) => wrap(e.querySelector(q)), querySelectorAll: async (q) => { const l = [...e.querySelectorAll(q)].map(wrap); return { length: async () => l.length, at: async (i) => l[i] }; }, getBoundingClientRect: async () => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; },
-    getClassName: async () => e.className, addClass: async (c) => e.classList.add(c), removeClass: async (c) => e.classList.remove(c), setStyleAttribute: async (s) => e.setAttribute('style', s), setInnerHTML: async (h) => { e.innerHTML = h; }, setTextContent: async (t) => { e.textContent = t; }, scrollIntoView: async (o) => e.scrollIntoView(o), getParent: async () => wrap(e.parentElement) });
+    getClassName: async () => e.className, addClass: async (c) => e.classList.add(c), removeClass: async (c) => e.classList.remove(c), setStyleAttribute: async (s) => e.setAttribute('style', s), setInnerHTML: async (h) => { e.innerHTML = h; }, getOuterHTML: async () => e.outerHTML, setTextContent: async (t) => { e.textContent = t; }, scrollIntoView: async (o) => e.scrollIntoView(o), getParent: async () => wrap(e.parentElement) });
   ${cutSrc('// ── VN 표시 ──', '// ── VN 표시 끝 ──')}
   ${cutSrc('// ── VN 전체화면 ──', '// ── VN 전체화면 끝 ──')}
   ${cutSrc('// ── 🔴 라이브 방송 (v1.42.0)', '// ── 커뮤니티 보드 패널 (v0.95)')}

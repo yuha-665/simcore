@@ -22,6 +22,7 @@ const { timeConfig, exposedValues, parseStart, epochFrom, calendarOf, formatDate
 const boardMod = require('./board'); // 커뮤니티 보드 (v0.95) — 옵트인
 const shopMod = require('./shop');   // 상점 (v0.96) — 옵트인
 const msgrMod = require('./messenger'); // 메신저 (v1.2.0) — 옵트인
+const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — 옵트인
 const questMod = require('./quest');    // 의뢰판 (v1.7.9) — 옵트인
 const vnMod = require('./vn');          // VN 무대 (v1.29.0) — 장소가 바뀐 자리(move_at)만 엔진 몫, 옵트인
 const mapMod = require('./map');        // 지도 (v1.23.0) — 들른 곳 기록, 옵트인
@@ -144,6 +145,7 @@ function initState(schema, opts = {}) {
   shopMod.ensureShops(schema, st); // 상점 (v0.96, v1.4.0 다중 — 단수 state.shop / 배열 state.shops[id])
   questMod.ensureQuestBoard(schema, st); // 의뢰판 (v1.7.9)
   if (msgrMod.msgrConfig(schema)) { st.msgr = msgrMod.initMsgr(); msgrMod.syncRooms(schema, st); } // 메신저 (v1.2.0) · 정해 둔 방 (v1.41.0)
+  streamMod.ensureStream(schema, st); // 라이브 방송 (v1.42.0) — 켠 봇만
   sheetMod.ensureSheets(schema, st); // 동적 시트 (v1.27.0) — 첫 상태부터 빈 칸
   return st;
 }
@@ -240,6 +242,7 @@ function reconcileState(schema, state) {
   shopMod.ensureShops(schema, state); // 상점 (v0.96) — 같은 규약. v1.4.0: 단수→배열 전환 이관 포함
   questMod.ensureQuestBoard(schema, state); // 의뢰판 (v1.7.9) — 같은 규약
   if (msgrMod.msgrConfig(schema)) msgrMod.syncRooms(schema, state); // 메신저 (v1.2.0) — 같은 규약. 정해 둔 방은 여기서 표에 맞춘다 (v1.41.0)
+  streamMod.ensureStream(schema, state); // 라이브 방송 (v1.42.0) — 켠 봇만
   const m = (state.meta = state.meta || {});
   m.turn = m.turn ?? 0;
   m.setupDone = m.setupDone ?? false;
@@ -1449,6 +1452,13 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
     if (mLine) lines.push(mLine);
   }
 
+  // 3.92 라이브 방송 (v1.42.0) — 방송 중이라는 것 · 최근 채팅 · 내가 보낸 채팅과 후원. 보낸 것은 한 번만 싣는다
+  if (streamMod.streamConfig(schema) && !isSetupPending(schema, state)) {
+    const sLine = streamMod.mainLine(schema, state);
+    if (sLine) lines.push(sLine);
+    state.stream.out = [];
+  }
+
   // 3.93 교전 중 상시 줄 (v1.6.0) — 교전이 열려 있는데 이번 전송에 라운드가 안 굴려졌으면.
   // 유저가 자기 구도를 쓰는 턴이다: 게이지는 그대로, 모델이 혼자 결착을 내지 못하게 막는다.
   // ⚔ 없이 너무 오래 가면(idleTurns) 정리한다 — 상시 줄이 영영 남아 "교전 중"을 우기는 사고 방지.
@@ -1798,10 +1808,11 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
 }
 
 // ── ② 응답 단계 (afterRequest/output) ────────────────────────
-function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null } = {}) {
+function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, stream = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null } = {}) {
   const state = reconcileState(schema, clone(sendState));
   const changeLog = [];
   const firedEvents = [];
+  const cast = streamMod.begin(schema, state);   // 라이브 방송 (v1.42.0) — 요청을 보낸 그 상태로 이 응답이 라이브인지 찍는다. 델타보다 먼저
   ({ changes, moveAt } = liftMove(schema, changes, moveAt));
   ({ changes, clock } = liftClock(schema, changes, clock));   // 시각 보고 (v1.19.0) — changes 안에 넣어 온 것도
 
@@ -1925,6 +1936,11 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     const got = msgrMod.applyDelta(schema, state, msgr);
     changeLog.push(...got.changeLog);
     noteTalk(schema, changeLog, got.rooms);
+  }
+  // 5.92 라이브 방송 (v1.42.0) — 시청자 채팅을 붙이고, 이번 후원의 효과를 한 번 낸다
+  if (cast.live) {
+    streamMod.applyLines(schema, state, stream, { gift: cast.gift });
+    if (cast.gift) applySets(schema, state, streamMod.streamConfig(schema).gift.effects, null, changeLog, 'stream:gift');
   }
   // 5.95 의뢰판 (v1.7.9) — 게시 마감은 매 턴 시스템이 걷고(시간 소비 뒤라 새 날짜 기준), 온 게시만 얹는다
   if (questMod.questConfig(schema)) {
@@ -2232,6 +2248,14 @@ function runInstant(schema, prevState, actionId) {
   noteDeed(state, action.inject);
   if (msgrMod.msgrConfig(schema)) msgrMod.runNotices(schema, state);   // 톡방 알림 (v1.41.0) — 영수증은 그 자리에서
   return { state, done: true, changeLog };
+}
+/** 방송에 채팅 · 후원을 보낸다 (v1.42.0). 돈을 빼고 합계와 효과를 낸다 — 새 상태를 돌려주고 앞 상태는 안 건드린다 */
+function castSend(schema, prevState, payload) {
+  const state = reconcileState(schema, clone(prevState)), r = streamMod.post(schema, state, payload);
+  if (!r.ok) return { state: prevState, ok: false, why: r.why, changeLog: [] };
+  const changeLog = [], g = r.give;
+  if (g) applySets(schema, state, [{ set: g.var, expr: `${g.var} - ${r.amount}` }, ...(g.into ? [{ set: g.into, expr: `${g.into} + ${r.amount}` }] : []), ...g.effects], null, changeLog, 'stream:give');
+  return { state, ok: true, why: '', changeLog };
 }
 /** 새 톡이 온 방마다 변화 카드 한 장 (v1.41.0) — 정해 둔 방만. 보조 원장에는 안 싣는다 */
 function noteTalk(schema, changeLog, rooms) {
@@ -2936,6 +2960,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     (!opts.allowAll && state) ? (shopMod.auxSpec(schema, state, makeLookup) || null) : null,
     // 메신저 선톡 (v1.2.0, 옵트인) — 확률+쿨다운에 든 턴만 얹는다 (평턴 비용 0)
     (!opts.allowAll && state) ? (msgrMod.auxSpec(schema, state, makeLookup) || null) : null,
+    // 라이브 방송 (v1.42.0, 옵트인) — 방송 중인 턴만 채팅을 얹는다
+    (!opts.allowAll && state) ? (streamMod.auxSpec(schema, state) || null) : null,
     // 의뢰판 (v1.7.9, 옵트인) — 첫 게시·보충(minOffers 아래 + refillEvery)만 얹는다
     (!opts.allowAll && state) ? (questMod.auxSpec(schema, state, makeLookup) || null) : null,
     // 보조 갈림길 (v1.8.0, 옵트인) — 전송 단계 추첨·이벤트 트리거로 깃발이 선 턴만 얹는다 (평턴 비용 0)
@@ -3019,6 +3045,7 @@ function auxHasWork(schema, state = null) {
   if (boardMod.boardConfig(schema)) return true; // 보드 턴 갱신이 이 호출에 얹혀 간다 (v0.95)
   if (shopMod.shopConfig(schema)) return true;   // 상점 첫 입고가 얹혀 간다 (v0.96)
   if (msgrMod.msgrConfig(schema)) return true;   // 메신저 선톡이 얹혀 간다 (v1.2.0)
+  if (streamMod.streamConfig(schema) && (!state || streamMod.isLive(schema, state))) return true;   // 라이브 채팅이 얹혀 간다 (v1.42.0)
   if (questMod.questConfig(schema)) return true;  // 의뢰판 게시가 얹혀 간다 (v1.7.9)
   // 동적 시트 일단락 신호 (v1.27.0) — 메모만으론 안 부른다(얹힘 전용). 시트가 실린 턴에만(물을 시트가 없으면 헛호출), 상태를 모르면 있다고 본다
   if (sheetMod.sheetsConfig(schema)?.moment && (!state || sheetMod.auxAsk(schema, state))) return true;
@@ -3297,7 +3324,7 @@ function parseAuxResponse(text) {
   const obj = extractJsonObject(text, 'changes');
   if (!obj) return null;
   // (함수 안에 두는 이유: test-parse가 이 함수를 단독 추출해 평가한다)
-  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at'];
+  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at'];
   // (v1.14.5) 아는 최상위 키가 하나도 없는 객체({"delta":…})는 형식 위반 — "변화 없음"으로 삼키면 어댑터의 재시도 기회를 잃는다
   if (!KNOWN_AUX_KEYS.some((k) => k in obj)) return null;
   const changes = (obj.changes && typeof obj.changes === 'object' && !Array.isArray(obj.changes)) ? { ...obj.changes } : {};
@@ -3323,6 +3350,7 @@ function parseAuxResponse(text) {
     quests: (obj.quests && typeof obj.quests === 'object') ? obj.quests : null,  // 의뢰판 게시 (v1.7.9) — 정제는 quest 모듈이
     choices: (obj.choices && typeof obj.choices === 'object') ? obj.choices : null, // 보조 갈림길 (v1.8.0) — 정제는 choice 모듈이
     msgr,  // 메신저 선톡 (v1.2.0) — 정제는 messenger 모듈이
+    stream: (obj.stream && typeof obj.stream === 'object') ? obj.stream : null,  // 라이브 채팅 (v1.42.0) — 정제는 stream 모듈이
     // 하루 넘김 신고 (v1.7.0) — 참인 값만 받는다. 'true'·1처럼 헐겁게 쓰는 보조 모델이 잦아
     // 세 형태를 다 참으로 친다. 정산은 dayClose 액션의 effects가 (여기선 신고만).
     dayPassed: dayRaw === true || dayRaw === 'true' || dayRaw === 1,
@@ -3342,7 +3370,7 @@ module.exports = {
   checkpointSlots: cpMod.slotsUsed, // 체크포인트 (v1.11.0) — 편집기 되감기 카드가 쓰는 칸 요약
   gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, // 사건 게이지 (v1.14.0) — 편집기 미리보기
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
-  sendPhase, outputPhase, toggleAction, runInstant, noteDeed, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
+  sendPhase, outputPhase, toggleAction, runInstant, castSend, noteDeed, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)

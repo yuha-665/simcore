@@ -4,7 +4,7 @@
 
 최상위 키: `simcore`("0.1") · `meta` · `vars` · `derived` · `rules` · `directives` · `actions`
 · `checks` · `suggest` · `updater` · `promptState` · `statusUI` · `setup` · `time` · `calendar`
-· `party` · `assets` · `board`(v0.95) · `messenger`(v1.2) · `shop`·`shops`(v0.96·v1.4) · `questBoard`(v1.7.9) · **`map`**(v1.23.0) · `scenario` · `liveChoices`(v1.8.0) · **`secrets`**(v1.10.0) · `rerollStableRng` · **`pools`**(v1.18.0 추첨 후보 풀)
+· `party` · `assets` · `board`(v0.95) · `messenger`(v1.2) · `stream`(v1.42.0 라이브 방송) · `shop`·`shops`(v0.96·v1.4) · `questBoard`(v1.7.9) · **`map`**(v1.23.0) · `scenario` · `liveChoices`(v1.8.0) · **`secrets`**(v1.10.0) · `rerollStableRng` · **`pools`**(v1.18.0 추첨 후보 풀)
 
 - `rerollStableRng` — true/false (기본 true, 리롤해도 같은 눈). 다른 값은 검증 오류
 - **알 수 없는 키 경고 (v1.14.4)** — vars·derived·events·randomEvents·actions·checks·directives·allow(+ choices·grades) 항목에 `validate.js KNOWN_KEYS` 표에 없는 키가 있으면 경고(비차단). 밑줄로 시작하는 키(`_note`)는 메모로 통과. 같은 표가 AI 요청서·어시스턴트의 "필드 사전" 절이 된다 — **엔진에 필드를 추가하면 그 표에 한 줄 같이 적을 것**
@@ -642,7 +642,32 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
   바로 뒤의 그림 태그와 한 장면이 된다. **화면에만 듣는다** — 상태는 그대로고 모델에게 보낼 때 뺀다(`vn.dropCues`). 구경 · 점검 · 정해 둔 장면용이고 **모델에게 가르치지 않는다**(장소는 상태가 정한다). 본보기 `바이오로이드/시험본문/날씨-구경.txt`.
 - **그림 바꾸기는 CSS**(스크롤 구동 애니메이션)라 권한이 필요 없다. 스크롤은 스위치만 넣고(`--simvn-on`) 떠오르기 · 등장은 시간으로 돈다(v1.37.0) — 스크롤 자리에 묶으면 휠이 선 데서 반쯤 겹친 채 멈춘다. 못 쓰는 브라우저는 지금처럼 글 사이 그림. 메시지 하나에 60컷까지.
 - **[⛶ 전체화면]**은 클릭 조작 권한(mainDom)이 있을 때만 보인다. 입력창 · 조작줄은 안 덮고, 상태창 · 대사창 · 게임 패널 단추가 한 기둥에 모인다. [▭] · 채팅 전환 · 제거에서 전부 걷힌다.
-- 편집기 [에셋 관리자] 맨 아래 🎬 카드. 패치 병합 밖(`UNSUPPORTED_HINT` → [에셋 관리자]). 기능 지도는 에셋 줄('에셋 팩·VN 무대')에.
+- 편집기 [에셋 관리자] 맨 아래 🎬 카드. 패치 병합 밖(`UNSUPPORTED_HINT` → [에셋 관리자]). 기능 지도는 에셋 줄('에셋 팩·VN 무대·라이브 방송')에.
+
+---
+
+## stream — 🔴 라이브 방송 (v1.42.0, 옵트인)
+
+```jsonc
+"stream": {
+  "on": true, "when": "live_on",            // 라이브인가 — 식. 켜고 끄는 것은 액션(instant 권장)의 effects로
+  "title": "저녁 방송", "host": "{who}", "topic": "질문 받아요", "sub": "구독 {fans}",   // 글 — 자리표시자 가능. host는 vn.names의 이름과 같게
+  "viewers": "fans * 0.4", "lines": [8, 12], "guide": "시청자가 누구고 어떤 말투인지", "css": "",
+  "actions": ["live_end"],                   // 라이브 동안 전체화면 단추 칸에 더 둘 액션
+  "gift": { "when": "tip > 0", "amount": "tip", "unit": "cr", "effects": [{ "set": "tip", "expr": "0" }] },
+  "send": { "as": "viewer", "name": "새벽반", "chat": true,
+            "give": { "var": "coin", "amounts": [100, 500], "unit": "코인", "into": "given", "effects": [{ "set": "love", "expr": "love + 1" }] } }
+}
+```
+
+- 모듈 `core/stream.js`(규칙 · 상태 · 프롬프트) · `core/streamview.js`(그림). 설계 `docs/design-바이오로이드-라이브.md`. **`vn.on: true`인 봇에서만**(검증이 막는다).
+- `when`이 참인 채 온 응답은 무대가 **방송 화면 56 · 본문 25 · 채팅 19**(전체화면)로 바뀐다. 메시지 안은 위에 방송과 채팅, 아래에 본문. 폰은 채팅이 방송 화면에 겹친다. 배치(가운데 · 오른쪽)와 대화창 숨기기는 라이브 동안 쉰다.
+- **세 명까지** — 라이브에서만. 셋째는 가운데로 들어오고, 넷째가 나오면 `host`가 아닌 가장 오래 조용한 사람이 빠진다. 평소 무대는 두 명 그대로.
+- **그 응답이 라이브였는지는 응답 단계 첫머리에 찍는다**(`state.stream.live`). 켜고 꺼도 이미 나온 글의 모양은 안 바뀐다. 화면은 `session.current`가 아니라 그 메시지의 스냅샷을 본다.
+- 채팅은 턴 보조 호출에 얹힌다(추가 0, 출력 상한 +700). [🔄 채팅 더 보기]만 따로 한 번. `state.stream.chat`에 40줄. AI가 쓰는 것은 글뿐이고 **시청자 수와 후원은 시스템**이 정한다.
+- `gift` — 조건이 참인 응답마다 후원 한 건. `effects`로 조건을 꺼야 한 번으로 끝난다(없으면 경고).
+- `send` — 유저가 보내는 자리(메시지 안에는 글칸을 못 둔다 → 게임 패널 `stream`, 태블릿이면 `party.tabs[].panel: 'stream'`). `engine.castSend`가 돈을 빼고 효과를 낸다. 다음 전송에 최근 셋까지 실리고, 넘치면 후원 없는 말부터 빠진다.
+- 직접 보는 것이 의무가 되지 않게: 보상은 방송을 안 켜도 들어오게 만들고, 라이브는 덤만 준다(사용자 원칙, 설계 §2).
 
 ---
 
@@ -682,6 +707,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
   - `view: 'board'` — 칸을 격자로 놓고, 누른 칸의 후보를 아래에 카드로. `slots[].say`(칸 아래 한 줄) · `slots[].bad`(식 — 참이면 빨갛게)
   - `choices: { "후보": { note, when, lock } }` — 후보 설명과 잠금. `when`이 거짓이면 화면에서도 `applyPartyPick`에서도 막힌다 (nav와 상관없이 먹는다)
   - `actionInfo: { "액션 id": { title, note, button, showWhen } }` — 단추를 설명 있는 줄로
+  - `panel: 'stream'` (v1.42.0) — 📡 라이브 방송의 채팅과 보내기를 앱으로. 칸(`slots`) · 단추(`actions`)와 같이 쓴다(누가 진행할지 고르기, 켜고 끄기).
   - `panel: 'schedule'` — 📅 주간 일정을 앱으로 넣는다. 따로 있던 📅 단추는 빠진다. **`panel: 'map'`** (v1.32.0) — 🗺️ 지도도 같은 식. `map.css`가 태블릿 안에서도 먹는다. **`panel: 'messenger'`** (v1.41.0) — 💬 톡방. `messenger.rooms`가 있어야 하고, `badge` · `sub`를 안 적으면 안 읽은 수 · 마지막 톡
   - `items[].icon` · `items[].note`(v1.32.0부터 자리표시자 — 다음 단계의 값을 지금 값으로 적는다)
   - `items[].inject` (v1.32.0, nav와 상관없음) — 올린 것을 다음 전송의 `[한 일]`로 전하는 글. 자리표시자는 **올린 뒤의 값**

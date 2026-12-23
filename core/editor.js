@@ -30,6 +30,7 @@ const { timeConfig, exposedValues, EXPOSABLE, EXPOSED_LABELS, SKIP_DAY, SKIP_MIN
 const { INTENSITIES } = require('./scenario');
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 종류·존재 알림 상수
 const vnMod = require('./vn');         // VN 무대 (v1.29.0) — 기본값 · 배경 이름 (화면과 같은 한 벌)
+const { streamRefs } = require('./stream');   // 라이브 방송 (v1.42.0) — 변수 쓰임
 const mapMod = require('./map');       // 지도 (v1.23.0) — 미리보기 그림·기본 모양 (패널과 같은 한 벌)
 
 // 편집기 크롬 CSS — v1.7.13: 커뮤니티 UI 개조본(v1.0.7 기준, 그래파이트·얇은 선·파란 강조·반응형)의 CSS 층을 이식.
@@ -4380,6 +4381,16 @@ const SCHEMA_BOARD_RULES = [
   '- `categories`(1~6개)를 주면 패널이 탭으로 나뉘고 글마다 칸(cat)이 붙습니다 — 파티 모집판 같은 "게시판 안의 게시판". 어휘 밖 칸은 첫 칸으로 보정됩니다.',
 ];
 
+// 라이브 방송(stream, v1.42.0) — VN 무대를 켠 봇의 생방송 화면.
+const SCHEMA_STREAM_RULES = [
+  '- **VN 무대(`vn.on: true`)를 켠 봇에서만** 됩니다. `when`(식 — 보통 켜고 끄는 bool 변수)이 참인 채로 온 응답은 무대가 방송 화면(한 번에 세 명까지) + 본문 기둥 + 시청자 채팅으로 바뀝니다. 켜고 끄는 것은 액션(`instant: true` 권장)의 효과로 만드세요.',
+  '- 모양: `{ "on": true, "when": "live_on", "title": "글", "host"?: "진행자 이름({변수} 가능)", "topic"?: "아래 자막", "sub"?: "채팅 머리 글(구독 {subs} 등)", "viewers"?: "시청자 수 식", "lines"?: [8, 12], "guide": "시청자들이 누구고 어떤 말투인지", "actions"?: ["끝내기 액션 id"], "gift"?, "send"? }`. `host`는 자리를 안 뺏깁니다 — 인물 이름(vn.names)과 같게.',
+  '- 채팅 글은 보조 호출에 얹혀 옵니다(추가 호출 0). **시청자 수와 후원은 시스템 몫**이라 `guide`에 금액이나 인원을 적지 마세요.',
+  '- `gift: { "when": "식", "amount": "식", "unit"?: "cr", "effects": [{ "set", "expr" }] }` — 이번 응답에 시청자 후원 한 건. 조건이 참인 동안 응답마다 나오니 `effects`로 조건을 꺼야 합니다(오늘 받았음 표시 등). 돈을 넣는 것도 `effects`에서.',
+  '- `send: { "as": "staff" | "viewer", "name"?: "보내는 이름", "chat"?: true, "give"?: { "var": "돈 변수", "amounts": [100, 500, 1000], "unit"?: "코인", "into"?: "후원 합계 변수", "effects"?: [{ "set", "expr" }] } }` — 유저가 채팅 · 후원을 보내는 자리. `viewer`면 닉네임을 고를 수 있습니다. 보낸 순간 `var`에서 빠지고 다음 응답에서 진행자가 반응합니다. `effects`는 후원 한 번마다(예: 호감 +1).',
+  '- 태블릿 봇(`party.nav: "apps"`)이면 `{ "id", "label", "icon", "panel": "stream" }` 탭을 두면 방송 채팅이 앱으로 들어갑니다.',
+];
+
 // 메신저(messenger, v1.2.0) — 단말기 문자.
 const SCHEMA_MSGR_RULES = [
   '- 메신저는 **주인공의 단말기 문자 패널**입니다 (헌터 단말기·스마트폰이 있는 세계에만). 방·대화는 세이브에 살고, 방은 **유저만** 팝니다 — AI가 만들거나 없애지 않습니다.',
@@ -4582,9 +4593,11 @@ const FEATURE_MAP = [
   { id: 'pools', name: '후보 풀·추첨', keys: ['pools'], where: '[변수] 탭 🎲 후보 풀',
     what: '후보에서 N개를 중복 없이 뽑아 목록에 (풀은 탭에서, 효과 `sample`은 패치로 됨)',
     on: (s) => fmN(s.pools) > 0 },
-  { id: 'assets', name: '에셋 팩·VN 무대', keys: ['assets', 'vn'], where: '[에셋 관리자]',
-    what: '상황에 맞는 캐릭터 이미지를 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2), 번호 없이 부르면 무작위. VN 무대 = 응답을 그림 + 대사창(움직임)',
-    on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) },
+  // 라이브 방송(v1.42.0 stream)도 같은 자리라 이 줄에 얹는다 — 지도의 5KB 상한. 규격과 낱말은 방송 것이다
+  { id: 'assets', name: '에셋 팩·VN 무대·라이브 방송', keys: ['assets', 'vn', 'stream'], where: '[에셋 관리자]',
+    what: '상황에 맞는 그림을 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2), 번호 없이 부르면 무작위. VN 무대 = 그림 + 대사창',
+    on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) || (fmObj(s.stream) && s.stream.on === true),
+    words: /생방송|라이브\s?방송|방송\s?(?:화면|기능|채팅)|스트리밍|도네|슈퍼챗|\bstreams?\b/i, rules: SCHEMA_STREAM_RULES },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
     what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
   { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
@@ -4686,6 +4699,9 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '',
     '## 메신저(messenger) — 문자·편지가 오가는 봇이면 (선택)',
     ...SCHEMA_MSGR_RULES,
+    '',
+    '## 라이브 방송(stream) — VN 무대를 켠 봇에서 인물이 방송하는 이야기면 (선택)',
+    ...SCHEMA_STREAM_RULES,
     '',
     '## 의뢰판(questBoard) — 의뢰를 받아 수행하는 봇이면 (선택)',
     ...SCHEMA_QUEST_RULES,
@@ -4921,6 +4937,7 @@ function featureDigestLines(s) {
   }
   if (fmObj(s.board)) lines.push(`- **보드**: ${brief(s.board)}`);
   if (fmObj(s.messenger)) lines.push(`- **메신저**: ${brief(s.messenger)}${held(s.messenger.contactsVar, s.messenger.notesVar)}`);
+  if (fmObj(s.stream) && s.stream.on === true) lines.push(`- **라이브 방송**: ${brief(s.stream)}${held(s.stream.send?.give?.var, s.stream.send?.give?.into)}`);
   if (fmObj(s.questBoard)) lines.push(`- **의뢰판**: ${brief(s.questBoard)}${held(s.questBoard.listVar)}`);
   if (fmObj(s.map)) {
     const M = s.map;
@@ -5668,6 +5685,7 @@ function varReferenceIndex(schema) {
   add(schema.calendar?.list, '달력', '일정 목록');
   ex(schema.board?.when, '보드', 'when');
   ex(schema.messenger?.when, '메신저', 'when');
+  streamRefs(schema.stream, { ex: (e, what) => ex(e, '라이브 방송', what), tpl: (t, what) => tpl(t, '라이브 방송', what), set: (id, what) => add(id, '라이브 방송', what) });
   if (schema.messenger) {
     add(schema.messenger.contactsVar, '메신저', '연락처 목록');
     add(schema.messenger.notesVar, '메신저', '인물 변화 목록');
@@ -6045,6 +6063,11 @@ function planVarPurge(schema0, rootIds) {
     const used = new Set();
     msgrRefs(schema.messenger, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
     for (const what of used) block('메신저', what);
+  }
+  if (schema.stream && typeof schema.stream === 'object') {   // 라이브 방송 (v1.42.0) — 조건 · 돈이 빠지면 방송이 안 선다. 먼저 고치게 막는다
+    const used = new Set();
+    streamRefs(schema.stream, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
+    for (const what of used) block('라이브 방송', what);
   }
   if (schema.questBoard && typeof schema.questBoard === 'object') {
     const Q = schema.questBoard;
@@ -18145,6 +18168,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (p.startsWith('$.shop') || p.startsWith('$.shops')) return '상점';
       if (p.startsWith('$.assets')) return '에셋 팩';
       if (p.startsWith('$.vn')) return '에셋 팩';   // 🎬 VN 무대 카드가 그 탭에 있다
+      if (p.startsWith('$.stream')) return '에셋 팩';
       if (p.startsWith('$.actions')) return '액션';
       if (p.startsWith('$.checks')) return '판정';
       if (p.startsWith('$.scenario')) return '시나리오';

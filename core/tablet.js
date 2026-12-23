@@ -175,9 +175,9 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   if (t.top != null && typeof t.top !== 'boolean') err(`${p}.top`, 'top은 true/false — 판(template)을 칸 · 단추보다 위에');
   if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
   if (t.panel != null) {
-    if (!['schedule', 'map', 'messenger'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방)");
+    if (!['schedule', 'map', 'messenger', 'stream'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방) · 'stream'(📡 라이브 방송)");
     else if (t.panel === 'messenger') { if (!Array.isArray(schema.messenger?.rooms) || !schema.messenger.rooms.length) err(`${p}.panel`, '톡방 앱에는 정해 둔 방(messenger.rooms)이 필요합니다'); }
-    else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
+    else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'stream' ? 'stream이 없습니다 — 라이브 방송을 먼저 적으세요' : t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
     if (P.nav !== 'apps') warn(`${p}.panel`, "panel은 nav: 'apps'에서만 보입니다");
   }
   (Array.isArray(t.items) ? t.items : []).forEach((it, i) => { if (P.nav === 'apps') tplRef(it?.note, `${p}.items[${i}].note`); tplRef(it?.inject, `${p}.items[${i}].inject`); if (it?.group != null && typeof it.group !== 'string') err(`${p}.items[${i}].group`, 'group은 묶음 제목 글'); });

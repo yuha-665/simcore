@@ -4,6 +4,7 @@ const { compile, referencedVars, ExprError } = require('./expr');
 const fightMod = require('./fight'); // 전투 안무 (v1.6.0) — checks[].fight 검증·예약 이름
 const tabletMod = require('./tablet');
 const msgrMod = require('./messenger');
+const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — stream 절 검증
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 예약 이름 sec_<id>·종류·단계 검증
 const cpMod = require('./checkpoint'); // 체크포인트 (v1.11.0) — 되감기 효과·칸 짝 검증
 const frontMod = require('./front'); // 무대 뒤 (v1.12.0) — 예약 이름 fr_·frs_·문턱·개입 효과 검증
@@ -86,6 +87,7 @@ function activeSections(schema) {
   const out = [];
   if (n(s.assets?.packs)) out.push('에셋 팩');
   if (obj(s.vn) && s.vn.on === true) out.push('VN 무대');
+  if (obj(s.stream) && s.stream.on === true) out.push('라이브 방송');
   if (s.suggest) out.push('행동 제안');
   if (obj(s.board)) out.push('게시판');
   if (obj(s.messenger)) out.push('메신저');
@@ -1795,6 +1797,8 @@ function validateSchema(schema) {
     allowIds: new Set(((schema.updater && schema.updater.allow) || []).map((a) => (typeof a === 'string' ? a : a && a.id))),
     exprIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr,
   });
+  // ── stream (라이브 방송 v1.42.0 — 옵트인) — 검증은 stream.validateStream ──
+  streamMod.validateStream(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, err, warn, checkExpr, checkTemplateRefs });
   // ── vn (VN 무대 v1.29.0 — 옵트인) — 검증은 vn.validateVn ──
   vnMod.validateVn(schema, {
     varsById: varById,

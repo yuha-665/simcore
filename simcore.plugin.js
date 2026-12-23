@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.41.0
-//@display-name SimCore (시뮬 엔진) v1.41.0 💬 톡방
+//@version 1.42.0
+//@display-name SimCore (시뮬 엔진) v1.42.0 🔴 라이브 방송
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,13 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.42.0 ───────────────────────────────────────────────
+// 🔴 라이브 방송 (2026-12-23, 바이오로이드 타이쿤 — 설계 docs/design-바이오로이드-라이브.md). stream을 안 적은 봇은 그대로다. VN 무대를 켠 봇에서만 된다.
+// - stream: { on, when, title, … } — when이 참인 채 온 응답은 무대가 방송 화면으로 바뀐다: 방송 화면(한 번에 세 명까지) · 본문 기둥 · 시청자 채팅. 끄면 쓰던 배치로 돌아온다.
+//   그 응답이 라이브였는지는 응답 단계에서 찍는다 — 켜고 꺼도 이미 나온 글의 모양은 안 바뀐다. 평소 무대는 두 명 그대로다.
+// - 채팅은 기존 보조 호출에 얹힌다(추가 호출 0). [채팅 더 보기]만 따로 한 번 부른다. 시청자 수와 후원은 시스템이 정한다(stream.gift).
+// - stream.send — 채팅 · 후원 보내기. 돈은 보낸 순간 빠지고 다음 응답에서 진행자가 반응한다. party.tabs[].panel: 'stream'이면 태블릿 앱으로.
 //
 // ── v1.41.0 ───────────────────────────────────────────────
 // 💬 톡방 (2026-12-23, 바이오로이드 타이쿤 — 설계 docs/design-바이오로이드-톡방.md). 새 칸을 안 적은 메신저는 그대로다.
@@ -1835,6 +1842,7 @@ const { compile, referencedVars, ExprError } = require('./expr');
 const fightMod = require('./fight'); // 전투 안무 (v1.6.0) — checks[].fight 검증·예약 이름
 const tabletMod = require('./tablet');
 const msgrMod = require('./messenger');
+const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — stream 절 검증
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 예약 이름 sec_<id>·종류·단계 검증
 const cpMod = require('./checkpoint'); // 체크포인트 (v1.11.0) — 되감기 효과·칸 짝 검증
 const frontMod = require('./front'); // 무대 뒤 (v1.12.0) — 예약 이름 fr_·frs_·문턱·개입 효과 검증
@@ -1917,6 +1925,7 @@ function activeSections(schema) {
   const out = [];
   if (n(s.assets?.packs)) out.push('에셋 팩');
   if (obj(s.vn) && s.vn.on === true) out.push('VN 무대');
+  if (obj(s.stream) && s.stream.on === true) out.push('라이브 방송');
   if (s.suggest) out.push('행동 제안');
   if (obj(s.board)) out.push('게시판');
   if (obj(s.messenger)) out.push('메신저');
@@ -3626,6 +3635,8 @@ function validateSchema(schema) {
     allowIds: new Set(((schema.updater && schema.updater.allow) || []).map((a) => (typeof a === 'string' ? a : a && a.id))),
     exprIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr,
   });
+  // ── stream (라이브 방송 v1.42.0 — 옵트인) — 검증은 stream.validateStream ──
+  streamMod.validateStream(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, err, warn, checkExpr, checkTemplateRefs });
   // ── vn (VN 무대 v1.29.0 — 옵트인) — 검증은 vn.validateVn ──
   vnMod.validateVn(schema, {
     varsById: varById,
@@ -4791,6 +4802,7 @@ function vnConfig(schema) {
     ...(read !== 'scroll' ? { read } : {}), ...(isObj(v.fx) ? { fx: fxConfig(v.fx) } : {}),
     ...(filled(v.css) ? { css: v.css } : {}), ...(isObj(v.names) ? { names: { ...v.names } } : {}),
     ...(Array.isArray(v.actions) ? { actions: v.actions.filter(filled) } : {}),
+    ...(isObj(schema.stream) && schema.stream.on === true ? { cast: true, ...(filled(schema.stream.css) ? { castCss: schema.stream.css } : {}) } : {}),   // 라이브 방송 (v1.42.0)
   };
 }
 
@@ -5263,17 +5275,18 @@ function vnPick(base, picks, seed, prev) {
  * 번호 그림은 바뀔 때만 새로 고른다 — 인물은 그 사람의 컷에서만, 배경은 장소가 바뀔 때만(컷마다 고르면 같은 자리에서 배경이 흔들린다).
  * 인물의 mv = 이 층이 켜질 때의 움직임: 새로 선 사람은 'in'(등장), 있던 사람의 그림이 바뀌면 'nod'(까딱), 그대로면 없음 (v1.37.0).
  * act = 그 그림의 표정 효과(컷의 act, v1.39.0). 튀기 · 흔들기는 그 층에서만, 다가오기 · 가라앉기는 그림이 그대로인 뒤 층에도 자세가 남는다(keep). dim = 화면이 어두워지는 층(가라앉은 사람의 차례).
+ * max = 한 번에 서는 사람(라이브 방송이면 3, v1.42.0), stays(who) = 자리를 안 내주는 사람(방송 진행자).
  * prevChars = 앞 VN 메시지의 마지막 인물 이름들. 이 글에 그림 컷이 하나도 없을 때(생성 중 등) 이어 보인다.
  */
 const POSES = ['close', 'sink'];   // 그 표정이 떠 있는 동안 남는 자세
-function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, startSky, endSky, prevChars }) {
+function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, startSky, endSky, prevChars, max = 2, stays = null }) {
   const pick = (i, base, prev) => (base == null ? null : vnPick(base, picks?.get(base), seedOf(n, i, base), prev));
   const start = startBg == null && startPlace == null ? { bg: endBg, place: endPlace, sky: endSky } : { bg: startBg, place: startPlace, sky: startSky };
   const under = (sky) => (sky ? { sky } : {});
   let scene = { bg: pick(0, start.bg, null), place: start.place ?? null, ...under(start.sky) };
   let bgBase = start.bg;
-  const seats = [];   // 자리 0 = 왼쪽, 1 = 오른쪽 — { who, name, last }
-  if (!cuts.some((c) => c.kind === 'img')) for (const name of (prevChars || []).slice(0, 2)) seats.push({ who: null, name, last: -1 });
+  const seats = [];   // 자리 0 = 왼쪽, 1 = 오른쪽, 2 = 가운데(셋일 때) — { who, name, last }
+  if (!cuts.some((c) => c.kind === 'img')) for (const name of (prevChars || []).slice(0, max)) seats.push({ who: null, name, last: -1 });
   let before = null, dim = false;   // 앞 층의 { 사람: 그림 }
   return (cuts.length ? cuts : [{ kind: 'start' }]).map((c, i) => {
     if (c.kind === 'move' || c.scene) {
@@ -5285,8 +5298,11 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
       let seat = seats.find((s) => s.who === c.who);
       if (!seat) {
         seat = { who: c.who, name: null, last: i };
-        if (seats.length < 2) seats.push(seat);
-        else seats[seats[0].last <= seats[1].last ? 0 : 1] = seat;
+        if (seats.length < max) seats.push(seat);
+        else {   // 가장 오래 조용한 사람과 바뀐다
+          const go = seats.map((s, k) => k).filter((k) => !stays || !stays(seats[k].who));
+          seats[(go.length ? go : seats.map((s, k) => k)).reduce((a, k) => (seats[k].last < seats[a].last ? k : a))] = seat;
+        }
       }
       const same = seat.base === c.name && seat.act !== undefined;   // 같은 표정이 이어진다 — 다시 하지 않는다
       seat.name = pick(i, c.name, seat.name);
@@ -5294,7 +5310,7 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
       Object.assign(seat, { base: c.name, act: same ? seat.act : c.act || null, at: same ? seat.at : i });
       dim = seat.act === 'sink';
     }
-    const pos = seats.length > 1 ? ['l', 'r'] : ['c'];
+    const pos = seats.length > 1 ? ['l', 'r', 'c'] : ['c'];
     const now = new Map(seats.map((s) => [s.who ?? s.name, s.name]));
     const mvOf = (s) => { const had = before?.get(s.who ?? s.name); return !before || had === s.name ? {} : { mv: had === undefined ? 'in' : 'nod' }; };
     const actOf = (s) => (!s.act || (s.at !== i && !POSES.includes(s.act)) ? {} : { act: s.act, ...(s.at !== i ? { keep: true } : {}) });
@@ -5497,7 +5513,7 @@ function fxRules(fx) {
 /** 봇이 꾸민 VN 틀 (v1.31.0, vn.css) — .sim-vn-frame 안으로 가두고 한 줄로. 리수가 <style>을 버리지 않게 꺾쇠는 뺀다 */
 function skinCss(cfg) {
   const own = (cfg.names ? '.sim-vn-who{display:inline-block;margin:8px 0 2px;padding:1px 12px;border-radius:12px;background:rgba(255,255,255,.14);font-weight:700;font-size:.92em}' : '');
-  return own + (cfg.css ? require('./render').scopeCss(cfg.css, '.sim-vn-frame').replace(/</g, '').replace(/\s*\n\s*/g, ' ') : '');
+  return own + [cfg.css, cfg.castCss].filter(Boolean).map((css) => require('./render').scopeCss(css, '.sim-vn-frame').replace(/</g, '').replace(/\s*\n\s*/g, ' ')).join('');
 }
 
 function vnCss(cfg, nCuts) {
@@ -5534,6 +5550,7 @@ function vnCss(cfg, nCuts) {
     '@keyframes simvn-on{from,to{--simvn-on:1;--simvn-see:visible}}', '@keyframes simvn-gone{from,to{--simvn-see:hidden}}',
     '@keyframes simvn-head{from,to{--simvn-on:0;--simvn-see:hidden}}', '@keyframes simvn-top{from,to{--simvn-see:visible}}',
     ...fxRules(cfg.fx),
+    ...(cfg.cast ? require('./streamview').castRules(cfg) : []),   // 라이브 방송 (v1.42.0) — 쓰는 봇만
     skinCss(cfg),
   ].join('');
 }
@@ -5593,12 +5610,12 @@ const hueOf = (s) => { let h = 0; for (const ch of String(s ?? '')) h = (h * 31 
 /** 전체화면 고정 — 훅 출력과 어댑터가 같은 글자를 쓴다. z-index는 리수 메뉴 · 권한창(50~)보다 아래 */
 const vnPinStyle = (p) => `position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0${p.fit > 0 ? `;--simvn-fit:${p.fit}px` : ''}`;
 
-function layerHtml(layer, i, on, was) {
+function layerHtml(layer, i, on, was, live) {
   const h = hueOf(layer.place);
   const bg = layer.bg ? `url(${assetUrl(layer.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;
   const chars = layer.chars.map((c) => `<img class="sim-vn-ch sim-vn-ch-${c.pos}${c.mv ? ` sim-vn-${c.mv}` : ''}${c.act ? ` sim-vn-do-${c.act}${c.keep ? ' sim-vn-keep' : ''}` : ''}" src="${assetUrl(c.name)}" alt="">`).join('');
   const sky = VN_SKIES.includes(layer.sky) ? `<div class="sim-vn-sky sim-vn-sky-${layer.sky}"></div>` : '';
-  return `<div class="${on ? 'sim-vn-lon ' : ''}sim-vn-layer sim-vn-l-${i}${was ? ' sim-vn-was' : ''}"><div class="sim-vn-scene"><div class="sim-vn-bg" style="background-image:${bg}"></div>${chars}${layer.dim ? '<div class="sim-vn-dim"></div>' : ''}${sky}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div></div>`;
+  return `<div class="${on ? 'sim-vn-lon ' : ''}sim-vn-layer sim-vn-l-${i}${was ? ' sim-vn-was' : ''}${live && layer.chars.length > 1 ? ` sim-vn-k${layer.chars.length}` : ''}"><div class="sim-vn-scene"><div class="sim-vn-bg" style="background-image:${bg}"></div>${chars}${layer.dim ? '<div class="sim-vn-dim"></div>' : ''}${sky}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div></div>`;
 }
 
 /**
@@ -5607,7 +5624,7 @@ function layerHtml(layer, i, on, was) {
  * (글자형 상태창의 줄바꿈이 마크다운 몫이라, 닫는 부분에 붙이면 한 줄로 뭉친다).
  */
 function renderVnMessage(content, ctx) {
-  const { cfg, n, assetSet, picks, fs } = ctx;
+  const { cfg, n, assetSet, picks, fs } = ctx, cast = cfg.cast && ctx.cast ? ctx.cast : null;   // cast = 라이브 방송 { live, chat, tools, post } (v1.42.0)
   const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names });
   body.text = dropCues(body.text);   // 컷이 못 된 지시(줄 가운데 · 상한 뒤)는 글에서 걷는다
   if (cfg.fx?.mood) for (const c of body.cuts) if (c.kind === 'img') c.act = moodOf(cfg, ctx.packs.find((p) => p.id === c.pack), c.name);
@@ -5617,6 +5634,7 @@ function renderVnMessage(content, ctx) {
   const layers = stageLayers(body.cuts, {
     n, picks, startBg: bgOf(ctx.startWords), endBg: bgOf(ctx.endWords),
     startPlace: ctx.startWords ? ctx.startPlace ?? '' : null, endPlace: ctx.endPlace, startSky: ctx.startSky, endSky: ctx.endSky, prevChars: ctx.prevChars,
+    ...(cast ? { max: 3, stays: (who) => !!cast.live.host && (who === cast.live.host || cfg.names?.[who] === cast.live.host) } : {}),
   });
   const acting = layers.some((l) => l.chars.some((c) => c.act));
   const buttons = ctx.buttons || [];
@@ -5629,19 +5647,20 @@ function renderVnMessage(content, ctx) {
   const gap = '<div class="sim-vn-gap"></div>';
   const pageHtml = groups.map((g, i) => `<div class="sim-vn-pg sim-vn-pg-${i} sim-vn-t-${pages[i].step} sim-vn-pl-${pages[i].layer}${i === at ? ` sim-vn-at${typed ? ' sim-vn-done' : ''}` : ''}">${gap}\n\n${g.join('\n\n')}\n\n${i < last ? gap : ''}</div>`).join('\n\n');
   const lit = Math.min(pages[at]?.layer ?? 0, VN_MAX_CUTS - 1);
+  const air = cast ? require('./streamview').castParts(cast, { tools: cast.tools, post: cast.post, pages: Math.max(1, pages.length), at, all: cast.live.all === 1 }) : null;
   const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
-    fs && 'sim-vn-full', fs?.hidden && 'sim-vn-hidebox', fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', at === last && 'sim-vn-last'].filter(Boolean).join(' ');
+    air && 'sim-vn-live', air && ctx.fresh && 'sim-cast-fresh', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', at === last && 'sim-vn-last'].filter(Boolean).join(' ');
   const pin = fs?.pin ? ` style="${vnPinStyle(fs.pin)}"` : '';
   const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
   const html = [
-    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage"><div class="sim-vn-layers">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit, acting && i === lit && !ctx.fresh)).join('')}</div>`
+    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage"><div class="sim-vn-layers">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit, acting && i === lit && !ctx.fresh, !!air)).join('')}</div>${air ? air.stage : ''}`
       + `<span class="sim-vn-fs sim-hit sim-hitvn-fs">${twin('⛶ 전체화면', '▭ 최소화')}</span>`
       + '<span class="sim-vn-swap sim-hit sim-hitvn-swap">⇄ 배치</span>'
       + `<span class="sim-vn-read sim-hit sim-hitvn-read">${twin('👆 눌러서 읽기', '☰ 스크롤로 읽기')}</span>`
       + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
-      + `</div><style>${vnCss(cfg, layers.length)}</style><div class="sim-vn-box"><span class="sim-vn-top"></span>`,
+      + `</div>${air ? air.chat : ''}<style>${vnCss(cfg, layers.length)}</style><div class="sim-vn-box"><span class="sim-vn-top"></span>`,
     pageHtml,
     '</div></div>',
     ctx.statusHtml,
@@ -6432,9 +6451,9 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   if (t.top != null && typeof t.top !== 'boolean') err(`${p}.top`, 'top은 true/false — 판(template)을 칸 · 단추보다 위에');
   if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
   if (t.panel != null) {
-    if (!['schedule', 'map', 'messenger'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방)");
+    if (!['schedule', 'map', 'messenger', 'stream'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방) · 'stream'(📡 라이브 방송)");
     else if (t.panel === 'messenger') { if (!Array.isArray(schema.messenger?.rooms) || !schema.messenger.rooms.length) err(`${p}.panel`, '톡방 앱에는 정해 둔 방(messenger.rooms)이 필요합니다'); }
-    else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
+    else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'stream' ? 'stream이 없습니다 — 라이브 방송을 먼저 적으세요' : t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
     if (P.nav !== 'apps') warn(`${p}.panel`, "panel은 nav: 'apps'에서만 보입니다");
   }
   (Array.isArray(t.items) ? t.items : []).forEach((it, i) => { if (P.nav === 'apps') tplRef(it?.note, `${p}.items[${i}].note`); tplRef(it?.inject, `${p}.items[${i}].inject`); if (it?.group != null && typeof it.group !== 'string') err(`${p}.items[${i}].group`, 'group은 묶음 제목 글'); });
@@ -8259,6 +8278,455 @@ function renderTalkHtml(view, ui = {}) {
 }
 
 module.exports = { TALK_CSS, renderTalkHtml };
+
+});
+
+SimCore.define("stream", function (require, module, exports) {
+// 🔴 라이브 방송 (v1.42.0) — 규칙 · 상태 · 프롬프트. 그림은 streamview.js, 무대는 vn.js. 설계: docs/design-바이오로이드-라이브.md
+//
+//   · **옵트인** — stream.on === true 일 때만. 안 적은 봇은 상태도 프롬프트도 한 글자도 안 바뀐다. VN을 켠 봇에서만 쓴다.
+//   · 시청자 수 · 후원이 있는지 · 얼마인지는 시스템이 정하고, AI는 채팅 글만 쓴다.
+//   · 그 응답이 라이브였는지는 응답 단계 첫머리에 찍는다(state.stream.live) — 켜고 꺼도 이미 나온 글의 모양은 안 바뀐다.
+//   · 채팅은 state.stream에 산다(스냅샷과 함께 되감긴다). 턴 갱신은 기존 보조 호출에 얹고, [채팅 더 보기]만 따로 부른다.
+//
+// 스키마:
+//   stream: { on, when(라이브인가 — 식), title, host?, topic?, sub?(글), viewers?(식), lines?(8~12 → 수 또는 [적게, 많게]), guide?, css?,
+//     gift?: { when, amount, unit?, effects? }                 이번 응답에 시청자 후원 한 건
+//     send?: { as: 'staff' | 'viewer', name?, chat?, give?: { var, amounts, unit?, into?, effects? } }   내가 보내기
+//     actions?: [액션 id] }                                     라이브 동안 단추 칸에 더 둘 액션(끝내기 등)
+//   state.stream = { seq, chat: [{ i, k: 'c' | 'g' | 'me', w, b, a?, u? }], live: { title, host, topic, sub, viewers, from } | null, out: [...], me? }
+
+const { evaluate, truthy } = require('./expr');
+
+const CAPS = { KEEP: 40, WHO: 12, TEXT: 80, SAY: 120, OUT: 3, LINES: [1, 16], AMOUNTS: 6, MAX_ON: 3, SHOW: 14, INJECT: 5 };
+const DEF_LINES = [8, 12];
+
+const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
+const filled = (x) => typeof x === 'string' && x.trim() !== '';
+const cut = (s, n) => [...String(s ?? '').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
+const E = () => require('./engine');   // 서로 부르는 사이 — 쓸 때 부른다
+
+function linesOf(x) {
+  const [a, b] = Array.isArray(x) ? x : typeof x === 'number' ? [x, x] : DEF_LINES;
+  const ok = (n) => Number.isInteger(n) && n >= CAPS.LINES[0] && n <= CAPS.LINES[1];
+  return ok(a) && ok(b) && a <= b ? [a, b] : DEF_LINES;
+}
+
+/** 설정 — 꺼져 있거나 언제 켜지는지(when)가 없으면 null */
+function streamConfig(schema) {
+  const s = schema?.stream;
+  if (!isObj(s) || s.on !== true || !filled(s.when)) return null;
+  const g = isObj(s.gift) && filled(s.gift.when) && s.gift.amount != null ? s.gift : null;
+  const d = isObj(s.send) ? s.send : {}, give = isObj(d.give) && filled(d.give.var) ? d.give : null;
+  const amounts = give && Array.isArray(give.amounts) ? give.amounts.filter((n) => typeof n === 'number' && n > 0).slice(0, CAPS.AMOUNTS) : [];
+  return {
+    when: s.when, title: s.title || '', host: s.host || '', topic: s.topic || '', sub: s.sub || '', viewers: s.viewers ?? null,
+    lines: linesOf(s.lines), guide: filled(s.guide) ? s.guide.trim() : '',
+    gift: g && { when: g.when, amount: g.amount, unit: g.unit || '', effects: Array.isArray(g.effects) ? g.effects : [] },
+    send: {
+      as: d.as === 'viewer' ? 'viewer' : 'staff', name: d.name || (d.as === 'viewer' ? '시청자' : '운영자'), chat: d.chat !== false,
+      give: give && amounts.length ? { var: give.var, amounts, unit: give.unit || '', into: filled(give.into) ? give.into : null, effects: Array.isArray(give.effects) ? give.effects : [] } : null,
+    },
+    actions: Array.isArray(s.actions) ? s.actions.filter(filled) : [],
+  };
+}
+
+function reader(schema, state) {
+  let lk = null;
+  const look = () => (lk ??= E().makeLookup(schema, state.vars));
+  return {
+    yes: (x) => { try { return truthy(evaluate(String(x), look(), null)); } catch { return false; } },
+    num: (x) => { try { const n = Number(evaluate(String(x), look(), null)); return Number.isFinite(n) ? n : 0; } catch { return 0; } },
+    say: (t, n = 60) => (filled(t) ? cut(E().renderTemplate(t, look()), n) : ''),
+  };
+}
+
+function initStream() { return { seq: 1, chat: [], live: null, out: [] }; }
+/** 구세이브 · 중간에 켠 봇 — 빠진 칸만 채운다 */
+function ensureStream(schema, state) {
+  if (!streamConfig(schema)) return null;
+  const s = isObj(state.stream) ? state.stream : (state.stream = initStream());
+  if (!Array.isArray(s.chat)) s.chat = [];
+  if (!Array.isArray(s.out)) s.out = [];
+  if (!Number.isInteger(s.seq)) s.seq = s.chat.reduce((a, c) => Math.max(a, (c?.i || 0) + 1), 1);
+  if (!isObj(s.live)) s.live = null;
+  return s;
+}
+
+/** 지금 라이브를 켜 둔 상태인가 — 다음 응답이 라이브로 나온다 */
+function isLive(schema, state) {
+  const cfg = streamConfig(schema);
+  return !!cfg && !!state?.vars && reader(schema, state).yes(cfg.when);
+}
+/** 화면 머리에 걸 값들 — 지금 상태로 읽는다 */
+function sceneOf(cfg, rd) {
+  const title = rd.say(cfg.title) || '생방송', topic = rd.say(cfg.topic);
+  return { title, host: rd.say(cfg.host, 20), topic: topic === title ? '' : topic, sub: rd.say(cfg.sub, 24), viewers: cfg.viewers == null ? null : Math.max(0, Math.round(rd.num(cfg.viewers))) };
+}
+/** 이번 응답에 시청자 후원이 있나 — 상태만 보고 정한다(보조 요청과 응답 단계가 같은 답을 얻는다) */
+function giftOf(cfg, rd) {
+  if (!cfg.gift || !rd.yes(cfg.gift.when)) return null;
+  const amount = Math.round(rd.num(cfg.gift.amount));
+  return amount > 0 ? { amount, unit: cfg.gift.unit } : null;
+}
+
+const push = (s, line) => { s.chat.push({ i: s.seq++, ...line }); if (s.chat.length > CAPS.KEEP) s.chat.splice(0, s.chat.length - CAPS.KEEP); };
+
+/** 응답 단계 첫머리 — 이 응답이 라이브인지 찍고 이번 후원을 정한다. 반환 { live, gift } */
+function begin(schema, state) {
+  const cfg = streamConfig(schema);
+  if (!cfg) return { live: false, gift: null };
+  const s = ensureStream(schema, state), rd = reader(schema, state);
+  if (!rd.yes(cfg.when)) { s.live = null; for (const c of s.chat) delete c.n; return { live: false, gift: null }; }   // 보내고 바로 끈 말이 다음 방송에 '방금 한 말'로 끼지 않게
+  if (!s.live) s.chat = s.chat.filter((c) => c.k === 'me' && c.n);   // 새 방송이면 지난 방송의 채팅은 비운다. 켜고 나서 보낸 말은 남긴다
+  s.live = { ...sceneOf(cfg, rd), from: s.seq };
+  for (const c of s.chat) if (c.n) { s.live.from = Math.min(s.live.from, c.i); delete c.n; }   // 이 응답을 부른 내 말도 이번 것
+  return { live: true, gift: giftOf(cfg, rd) };
+}
+
+/** 보조가 쓴 것 → 깨끗한 줄. 플레이어 이름을 단 줄 · 빈 줄 · 같은 글은 버린다 */
+function sanitize(raw, { max, mine }) {
+  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.stream) ? raw.stream : Array.isArray(raw?.chat) ? raw.chat : [];
+  const out = [], seen = new Set();
+  for (const x of list) {
+    if (out.length >= max) break;
+    const who = cut(isObj(x) ? x.who ?? x.name ?? x.author : '', CAPS.WHO), text = cut(isObj(x) ? x.text ?? x.body ?? x.msg : typeof x === 'string' ? x : '', CAPS.TEXT);
+    if (!text || seen.has(text) || (who && mine.has(who))) continue;
+    seen.add(text);
+    out.push({ who: who || '익명', text, gift: isObj(x) && x.gift === true });
+  }
+  return out;
+}
+
+/** 채팅을 붙인다. gift = 이번에 정해진 후원 — 모델이 표를 안 달았으면 끝 줄에, 아예 안 왔으면 글 없는 줄로. 반환: 붙은 줄 수 */
+function applyLines(schema, state, raw, { gift = null } = {}) {
+  const cfg = streamConfig(schema), s = cfg && ensureStream(schema, state);
+  if (!s || !s.live) return 0;
+  const mine = new Set([reader(schema, state).say(cfg.send.name, CAPS.WHO), s.me].filter(Boolean));
+  const list = sanitize(raw, { max: cfg.lines[1], mine });
+  let at = gift ? list.findIndex((x) => x.gift) : -1;
+  if (gift && at < 0) { if (!list.length) list.push({ who: '익명', text: '' }); at = list.length - 1; }
+  list.forEach((x, k) => push(s, k === at ? { k: 'g', w: x.who, b: x.text, a: gift.amount, ...(gift.unit ? { u: gift.unit } : {}) } : { k: 'c', w: x.who, b: x.text }));
+  return list.length;
+}
+
+/** [채팅 더 보기]로 받은 줄 — 앞의 것은 지난 채팅이 되고, 새 줄은 어느 묶음을 보고 있든 다 보인다. 반환: 붙은 줄 수 */
+function applyMore(schema, state, raw) {
+  const s = state.stream, first = s?.seq, n = s?.live ? applyLines(schema, state, raw) : 0;
+  if (n) Object.assign(s.live, { from: first, all: 1 });
+  return n;
+}
+
+// ── 내가 보내기 ──────────────────────────────────────────────
+
+/** 지금 보낼 수 있나 — { ok, why } */
+function canPost(schema, state) {
+  const cfg = streamConfig(schema);
+  if (!cfg) return { ok: false, why: '방송 기능이 꺼져 있어요' };
+  if (!isLive(schema, state)) return { ok: false, why: '방송이 꺼져 있어요' };
+  if (!cfg.send.chat && !cfg.send.give) return { ok: false, why: '이 방송은 채팅을 받지 않아요' };
+  return { ok: true, why: '' };
+}
+
+/**
+ * 채팅 · 후원을 남긴다. 상태를 제자리에서 바꾼다. 돈과 효과는 부르는 쪽(engine.castSend)이 돌려받은 값으로 처리한다.
+ * 반환 { ok: false, why } 또는 { ok: true, amount, give }
+ */
+function post(schema, state, { name, body, amount = 0 } = {}) {
+  const can = canPost(schema, state);
+  if (!can.ok) return can;
+  const cfg = streamConfig(schema), s = ensureStream(schema, state), give = cfg.send.give, text = cut(body, CAPS.SAY);
+  const pay = Number(amount) || 0;
+  if (pay) {
+    if (!give || !give.amounts.includes(pay)) return { ok: false, why: '고를 수 없는 금액이에요' };
+    const have = Number(state.vars[give.var]) || 0;
+    if (have < pay) return { ok: false, why: `가진 돈이 모자라요 — 지금 ${have}${give.unit}` };
+  } else if (!text) return { ok: false, why: '보낼 말을 적어 주세요' };
+  else if (!cfg.send.chat) return { ok: false, why: '후원할 금액을 골라 주세요' };
+  if (cfg.send.as === 'viewer' && filled(name)) s.me = cut(name, CAPS.WHO);
+  const who = meOf(cfg, s, reader(schema, state)), money = pay ? { a: pay, ...(give.unit ? { u: give.unit } : {}) } : {};
+  push(s, { k: 'me', w: who, b: text, ...money, n: 1 });
+  s.out.push({ w: who, b: text, ...money });
+  while (s.out.length > CAPS.OUT) s.out.splice(Math.max(0, s.out.findIndex((x) => !x.a)), 1);   // 넘치면 후원 없는 말부터 뺀다 — 돈을 낸 말이 안 전해지는 일이 없게
+  return { ok: true, why: '', amount: pay, give: pay ? give : null };
+}
+const meOf = (cfg, s, rd) => (cfg.send.as === 'viewer' && s?.me) || rd.say(cfg.send.name, CAPS.WHO) || (cfg.send.as === 'viewer' ? '시청자' : '운영자');
+
+// ── 프롬프트 ─────────────────────────────────────────────────
+
+const lineText = (c) => `  ${c.w}: ${c.a ? `[후원 ${c.a}${c.u || ''}] ` : ''}${c.b || '(말 없이)'}`;
+
+/** 메인에 실을 글. 보낸 것(out)은 전송 단계가 이 뒤에 비운다 */
+function mainLine(schema, state) {
+  const cfg = streamConfig(schema);
+  if (!cfg) return null;
+  const s = state.stream || initStream(), rd = reader(schema, state), live = rd.yes(cfg.when);
+  const staff = cfg.send.as === 'staff', got = s.out.map(lineText);
+  if (!live) return got.length ? [`[방송] 방송이 끝나기 직전에 ${staff ? '운영자가 채팅에' : '시청자가'} 남긴 말:`, ...got].join('\n') : null;
+  const v = sceneOf(cfg, rd), host = v.host || '진행자';
+  const gift = giftOf(cfg, rd), recent = s.live ? s.chat.filter((c) => !c.n).slice(-CAPS.INJECT).map(lineText) : [];
+  return [
+    `[생방송 중] "${v.title}"${v.topic ? ` — ${v.topic}` : ''} · 진행 ${host}${v.viewers != null ? ` · 시청자 ${v.viewers}명` : ''}. 지금 장면은 그대로 방송에 나가고 있다.`,
+    ...(recent.length ? ['최근 채팅:', ...recent] : ['방송을 막 켰다.']),
+    ...(got.length ? [`방금 ${staff ? '운영자가 채팅에 쓴 말' : '들어온 채팅과 후원'} — 이번 장면에서 ${host}이(가) 읽고 반응한다:`, ...got] : []),
+    ...(gift ? [`이번 장면 중에 시청자 한 명이 ${gift.amount}${gift.unit}을(를) 후원한다 — ${host}이(가) 알아채고 반응한다.`] : []),
+    `- 채팅창은 화면 옆에 따로 나온다. 본문에 채팅창을 그리거나 채팅 글을 줄줄이 옮겨 적지 마라 — ${host}이(가) 골라 읽고 답하는 것은 좋다. 시청자 수와 후원 금액은 지어내지 마라.`,
+    `- 화면에 나오는 사람은 한 번에 ${CAPS.MAX_ON}명까지.`,
+  ].join('\n');
+}
+
+/** 채팅을 쓰는 규칙 — 턴 갱신과 [더 보기]가 같이 쓴다 */
+function chatRules(cfg, rd, s, { gift, n }) {
+  const me = meOf(cfg, s, rd);
+  return [
+    `- 여러 시청자가 저마다 한 줄씩, ${n[0] === n[1] ? n[0] : `${n[0]}~${n[1]}`}줄. 장면이 흘러가는 차례대로 쓴다. 한 줄은 ${CAPS.TEXT}자까지, 대부분 아주 짧게. 닉네임은 ${CAPS.WHO}자까지, 단골 몇은 다시 나온다.`,
+    cfg.guide ? `- ${cfg.guide}` : null,
+    '- 시청자는 화면에 나온 것과 들린 말만 안다. 속마음이나 방송 밖의 일을 알아채면 안 된다. 거래나 약속을 만들지 마라.',
+    `- "${me}"은(는) 유저다 — 그 이름으로 쓰지 마라. 유저가 방금 쓴 말이 있으면 몇 명은 거기에 반응한다.`,
+    gift ? `- 이번에 시청자 한 명이 ${gift.amount}${gift.unit}을(를) 후원했다. 그 한 줄에만 "gift": true를 달고 후원하며 남긴 말을 적는다. 금액은 글에 쓰지 마라.`
+      : '- 이번에는 후원이 없다 — 후원했다는 말을 지어내지 마라.',
+  ].filter(Boolean);
+}
+const sceneLine = (v) => `- 방송: "${v.title}"${v.topic ? ` — ${v.topic}` : ''} · 진행 ${v.host || '진행자'}${v.viewers != null ? ` · 시청자 ${v.viewers}명` : ''}`;
+const FORMAT = '"stream": [{"who":"닉네임","text":"채팅"}, …]';
+
+/** 턴 갱신 — 라이브인 턴만 기존 보조 호출에 얹는다 */
+function auxSpec(schema, state) {
+  const cfg = streamConfig(schema);
+  if (!cfg || !isLive(schema, state)) return '';
+  const rd = reader(schema, state), s = state.stream || initStream(), tail = s.live || s.chat.some((c) => c.n) ? s.chat.slice(-8) : [];
+  return [
+    '',
+    '[생방송 채팅] (필수 항목)',
+    '- 이번 장면은 생방송으로 나가는 중이다. "stream" 필드에 시청자 채팅을 담아라.',
+    sceneLine(sceneOf(cfg, rd)),
+    ...(tail.length ? ['- 바로 앞 채팅 (되풀이하지 마라):', ...tail.map(lineText)] : []),
+    ...chatRules(cfg, rd, s, { gift: giftOf(cfg, rd), n: cfg.lines }),
+    `- 형식: ${FORMAT}`,
+  ].join('\n');
+}
+
+/** [채팅 더 보기] — 채팅만 따로 부른다. 후원은 새로 안 만든다 */
+function refreshPrompt(schema, state, { narrative = '' } = {}) {
+  const cfg = streamConfig(schema), s = state.stream;
+  if (!cfg || !s?.live) return null;
+  const rd = reader(schema, state);
+  return [
+    '너는 생방송의 시청자 채팅창이다. 방송은 그대로 이어지고 잠깐 사이에 올라온 채팅만 쓴다. JSON만 출력하라.',
+    sceneLine(s.live),
+    ...(narrative ? ['', '[방금 방송에 나간 장면]', String(narrative).slice(-1800)] : []),
+    '', '[바로 앞 채팅 — 되풀이하지 말고 이어서]', ...(s.chat.slice(-12).map(lineText)), '',
+    ...chatRules(cfg, rd, s, { gift: null, n: cfg.lines }),
+    `출력 형식: {${FORMAT}}`,
+  ].join('\n');
+}
+function parseRefresh(text, extract) {
+  const obj = extract(text, 'stream');
+  const list = Array.isArray(obj) ? obj : obj?.stream;
+  return Array.isArray(list) ? list : null;
+}
+
+// ── 화면에 줄 값 ─────────────────────────────────────────────
+
+/** 보내는 판에 그릴 것 */
+function panelView(schema, state) {
+  const cfg = streamConfig(schema);
+  if (!cfg) return null;
+  const s = ensureStream(schema, state), rd = reader(schema, state), can = canPost(schema, state), give = cfg.send.give, have = give ? Number(state.vars[give.var]) || 0 : 0;
+  return {
+    live: rd.yes(cfg.when), ...sceneOf(cfg, rd), chat: s.live ? s.chat : s.chat.filter((c) => c.n),   // 막 켠 방송이면 지난 방송의 채팅은 안 보인다
+    from: s.live ? s.live.from : 0, can, max: CAPS.SAY, whoMax: CAPS.WHO,
+    as: cfg.send.as, me: meOf(cfg, s, rd), talk: cfg.send.chat,
+    give: give && { unit: give.unit, have, amounts: give.amounts.map((n) => ({ n, ok: have >= n })) }, waiting: s.out.length,
+  };
+}
+
+// ── 검증 · 변수 쓰임 ─────────────────────────────────────────
+
+function validateStream(schema, { allIds, varById, err, warn, checkExpr, checkTemplateRefs }) {
+  const s = schema.stream, P = '$.stream';
+  if (s == null) return;
+  if (!isObj(s)) { err(P, '라이브 방송(stream)은 객체여야 해요'); return; }
+  if (typeof s.on !== 'boolean') err(`${P}.on`, 'on은 true/false — true일 때만 켜져요');
+  const expr = (x, at) => { if (typeof x === 'number') return; if (!filled(x)) err(at, '표현식 문자열이어야 해요'); else checkExpr(x, at, allIds, err, { allowRand: false }); };
+  const text = (x, at) => { if (x == null) return; if (typeof x !== 'string') err(at, '문자열이어야 해요'); else checkTemplateRefs(x, at, allIds, err); };
+  const effects = (list, at) => {
+    if (list == null) return;
+    if (!Array.isArray(list)) { err(at, 'effects는 [{ set, expr }] 배열이에요'); return; }
+    list.forEach((f, i) => { if (!isObj(f) || !varById[f.set]) err(`${at}[${i}]`, `set은 있는 변수여야 해요${f?.set ? ` ('${f.set}'이 없음)` : ''}`); else expr(f.expr, `${at}[${i}].expr`); });
+  };
+  const numVar = (id, at, name) => { if (!varById[id]) err(at, `${name} '${id}'가 vars에 없어요`); else if (!['int', 'float'].includes(varById[id].type)) err(at, `${name} '${id}'는 숫자 변수여야 해요 (현재: ${varById[id].type})`); };
+  if (s.on === true && !(isObj(schema.vn) && schema.vn.on === true)) err(P, '라이브 방송은 VN 무대를 켠 봇에서만 돼요 — vn.on을 true로');
+  if (!filled(s.when)) err(`${P}.when`, '언제 라이브인지(when) 식이 필요해요 — 보통 켜고 끄는 bool 변수'); else expr(s.when, `${P}.when`);
+  for (const k of ['title', 'host', 'topic', 'sub']) text(s[k], `${P}.${k}`);
+  for (const k of ['guide', 'css']) if (s[k] != null && typeof s[k] !== 'string') err(`${P}.${k}`, '문자열이어야 해요');
+  if (s.viewers != null) expr(s.viewers, `${P}.viewers`);
+  if (s.lines != null && linesOf(s.lines) === DEF_LINES) err(`${P}.lines`, `lines는 ${CAPS.LINES.join('~')} 정수 하나 또는 [적게, 많게]예요`);
+  if (s.gift != null) {
+    if (!isObj(s.gift)) err(`${P}.gift`, 'gift는 { when, amount, unit, effects }예요');
+    else { expr(s.gift.when, `${P}.gift.when`); expr(s.gift.amount, `${P}.gift.amount`); effects(s.gift.effects, `${P}.gift.effects`);
+      if (!Array.isArray(s.gift.effects) || !s.gift.effects.length) warn(`${P}.gift`, '후원에 효과(effects)가 없어요 — 조건이 참인 동안 응답마다 같은 후원이 또 나와요'); }
+  }
+  if (s.send != null) {
+    if (!isObj(s.send)) err(`${P}.send`, 'send는 { as, name, chat, give }예요');
+    else {
+      if (s.send.as != null && !['staff', 'viewer'].includes(s.send.as)) err(`${P}.send.as`, "as는 'staff'(운영자) 또는 'viewer'(시청자)예요");
+      text(s.send.name, `${P}.send.name`);
+      if (s.send.chat != null && typeof s.send.chat !== 'boolean') err(`${P}.send.chat`, 'chat은 true/false예요');
+      const g = s.send.give;
+      if (g != null) {
+        if (!isObj(g)) err(`${P}.send.give`, 'give는 { var, amounts, unit, into, effects }예요');
+        else {
+          numVar(g.var, `${P}.send.give.var`, '돈 변수');
+          if (!Array.isArray(g.amounts) || !g.amounts.length || g.amounts.length > CAPS.AMOUNTS || g.amounts.some((n) => typeof n !== 'number' || !(n > 0))) err(`${P}.send.give.amounts`, `amounts는 0보다 큰 금액 1~${CAPS.AMOUNTS}개예요`);
+          if (g.into != null) numVar(g.into, `${P}.send.give.into`, '후원 합계 변수');
+          effects(g.effects, `${P}.send.give.effects`);
+        }
+      }
+    }
+  }
+  if (s.actions != null) {
+    const ids = new Set((schema.actions || []).map((a) => a?.id));
+    if (!Array.isArray(s.actions)) err(`${P}.actions`, 'actions는 액션 id 배열이에요'); else s.actions.forEach((id, i) => { if (!ids.has(id)) err(`${P}.actions[${i}]`, `'${id}'는 없는 액션 id예요`); });
+  }
+  if (!s.guide) warn(P, '시청자 말투 지침(guide)이 없어요 — 어떤 사람들이 어떤 말투로 채팅하는지 적어 주세요');
+}
+
+/** 식 · 글 · 변수를 쓰는 자리를 차례로 부른다 — 편집기의 변수 쓰임 · 삭제 막기 */
+function streamRefs(S, { ex, tpl, set }) {
+  if (!isObj(S)) return;
+  ex(S.when, '켜지는 조건'); ex(S.viewers, '시청자 수');
+  for (const [k, n] of [['title', '제목'], ['host', '진행자'], ['topic', '자막'], ['sub', '채팅 머리 글']]) tpl(S[k], n);
+  const fx = (list, at) => { for (const f of Array.isArray(list) ? list : []) if (isObj(f)) { set(f.set, at); ex(f.expr, at); } };
+  if (isObj(S.gift)) { ex(S.gift.when, '시청자 후원'); ex(S.gift.amount, '시청자 후원'); fx(S.gift.effects, '시청자 후원'); }
+  if (isObj(S.send)) { tpl(S.send.name, '보내는 이름'); const g = S.send.give; if (isObj(g)) { set(g.var, '후원할 돈'); if (g.into) set(g.into, '후원 합계'); fx(g.effects, '후원 효과'); } }
+}
+
+module.exports = {
+  CAPS, streamConfig, ensureStream, isLive, begin, applyLines, applyMore, canPost, post, mainLine, auxSpec, refreshPrompt, parseRefresh, panelView, validateStream, streamRefs,
+};
+
+});
+
+SimCore.define("streamview", function (require, module, exports) {
+// 🔴 라이브 방송 화면 (v1.42.0) — VN 틀에 끼울 조각과 CSS, 보내는 판의 HTML. 값은 stream.js가 준다. 설계: docs/design-바이오로이드-라이브.md
+// 메시지 CSS 규칙은 vn.js와 같다: 한 줄 · 중첩 없음 · 메시지마다 같은 글자. 라이브인 메시지는 틀의 sim-vn-live 클래스로만 가른다.
+
+const esc = (s) => String(s ?? '').replace(/[&<>"'{}`*_~\\[\]|$^]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] || `&#${c.charCodeAt(0)};`));   // 마크다운 · CBS 글자까지 — 채팅 글이 메시지의 문법을 안 탄다
+const COLORS = 6, REVEAL = 16;
+const tone = (w) => { let h = 0; for (const c of String(w ?? '')) h = (h * 31 + c.codePointAt(0)) >>> 0; return h % COLORS; };
+const money = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+const SIDE = 19, TEXT = 25;   // 전체화면 — 채팅 · 본문 폭(%). 나머지가 방송 화면
+const SHOW = 26;
+
+/** 채팅 한 줄 */
+function lineHtml(c, cls = '') {
+  const paid = c.a > 0;
+  return `<div class="sim-cast-ln sim-cast-${paid ? 'g' : c.k === 'me' ? 'me' : `c${tone(c.w)}`}${paid && c.k === 'me' ? ' sim-cast-mine' : ''}${cls}">${paid ? `<em>${esc(money(c.a))}${esc(c.u || '')}</em>` : ''}<b>${esc(c.w)}</b> <span>${esc(c.b)}</span></div>`;
+}
+/**
+ * 채팅 목록. from = 이번 응답에서 새로 온 첫 줄. pages · at(눌러서 읽기의 묶음 수와 지금 자리)이 있으면 새 줄을 묶음마다 나눠 켠다 —
+ * 그 묶음 번호를 sim-cast-r-N으로 달아 두고, 어댑터가 글을 넘길 때 켠다. all이면 전부 켜 둔 채로.
+ */
+function castList(chat, { from = 0, pages = 1, at = 0, all = false } = {}) {
+  const list = (chat || []).slice(-SHOW), fresh = list.filter((c) => c.i >= from && !c.n).length;
+  let k = 0;
+  return list.map((c) => {
+    if (c.i < from) return lineHtml(c, ' sim-cast-old');
+    if (c.n) return lineHtml(c, ' sim-cast-new sim-cast-on');   // 방금 내가 보낸 말 — 어느 묶음을 보고 있든 바로
+    const r = Math.min(pages - 1, Math.floor(k * pages / Math.max(1, fresh))), d = Math.min(REVEAL, ++k);
+    return lineHtml(c, ` sim-cast-new sim-cast-r-${r} sim-cast-d-${d}${all || r <= at ? ' sim-cast-on sim-cast-was' : ''}`);
+  }).join('');
+}
+
+/** VN 틀에 끼울 조각들. view = { live(찍어 둔 머리), chat }, tools = 단추를 달까(마지막 글만), post = 보내기를 받나 */
+function castParts(view, { tools = false, post = true, pages = 1, at = 0, all = false } = {}) {
+  const v = view.live;
+  return {
+    stage: `<div class="sim-cast-top"><span class="sim-cast-badge">LIVE</span><b>${esc(v.title)}</b>${v.viewers != null ? `<span class="sim-cast-eye">👁 ${esc(money(v.viewers))}</span>` : ''}</div>`
+      + (v.host || v.topic ? `<div class="sim-cast-low">${v.host ? `<b>${esc(v.host)}</b>` : ''}${v.topic ? `<span>${esc(v.topic)}</span>` : ''}</div>` : ''),
+    chat: `<div class="sim-cast-chat"><div class="sim-cast-hd"><b>채팅</b>${v.sub ? `<span>${esc(v.sub)}</span>` : ''}</div><div class="sim-cast-list">${castList(view.chat, { from: v.from, pages, at, all })}</div>`
+      + (tools ? `<div class="sim-cast-note"></div><div class="sim-cast-ft"><span class="sim-cast-bt sim-hit sim-hitvn-chat">🔄 채팅 더 보기</span>${post ? '<span class="sim-cast-bt sim-cast-go sim-hit sim-hitvn-say">💬 보내기</span>' : ''}</div>` : '') + '</div>',
+  };
+}
+
+/** 메시지 CSS — vn.vnCss가 라이브를 쓰는 봇에만 붙인다. stagePct · figPct는 VN 설정값 */
+function castRules({ stagePct = 60, figPct = 100 } = {}) {
+  const A = '.sim-vn-frame.sim-vn-live', F = `${A}.sim-vn-full`, P = `${F}.sim-vn-paged`, big = Math.min(100, figPct) / 100, pct = (x) => `${Math.round(x * big * 10) / 10}%`;
+  const LINE = '1px solid rgba(140,170,235,.28)', DARK = 'color-scheme:only dark', BEZEL = 'linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb)';
+  const seat = (root) => [
+    `${root} .sim-vn-ch{height:${pct(98)};top:auto;bottom:0}`, `${root} .sim-vn-k2 .sim-vn-ch{height:${pct(90)}}`, `${root} .sim-vn-k3 .sim-vn-ch{height:${pct(78)}}`,
+    `${root} .sim-vn-ch-c{left:50%}`, `${root} .sim-vn-ch-l{left:29%}`, `${root} .sim-vn-ch-r{left:71%}`, `${root} .sim-vn-k3 .sim-vn-ch-l{left:20%}`, `${root} .sim-vn-k3 .sim-vn-ch-r{left:80%}`,
+  ];
+  const hues = ['#8fdcd2', '#ffb8d9', '#b9d08a', '#c8b3ff', '#ffcf8f', '#9cc2ff'];
+  // 좁은 화면 — 방송 위, 본문 아래. 채팅은 방송 화면 아래쪽에 겹친다
+  const narrow = (root) => [
+    `${root} .sim-cast-chat{border:0;background:linear-gradient(rgba(5,9,24,0),rgba(5,9,24,.72) 40%);padding-top:26px;text-shadow:0 1px 3px #000}`, `${root} .sim-cast-hd,${root} .sim-cast-low{display:none}`,
+    `${root} .sim-cast-list{padding:4px 12px;font-size:13px;max-height:104px;flex:none}`, `${root} .sim-cast-ft{background:none;border:0;padding:6px 10px 10px}`,
+  ];
+  return [
+    `${A} .sim-vn-screen{${DARK};background:#0b1020;color:#f3f6ff}`, `${A} .sim-vn-stage{background:${BEZEL}}`,
+    `${A} .sim-vn-layers{top:7px;left:7px;right:7px;bottom:7px;border-radius:8px;overflow:hidden}`, `${A} .sim-vn-place,${A} .sim-vn-swap,${F} .sim-vn-swap,${F} .sim-vn-hide{display:none}`,
+    `${A} .sim-vn-fs{left:18px;top:52px}`, `${F} .sim-vn-read{left:18px;top:82px}`, ...seat(A), ...seat(F),
+    '.sim-cast-top{position:absolute;z-index:2;top:7px;left:7px;right:7px;display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px 8px 0 0;background:linear-gradient(rgba(5,10,24,.88),rgba(5,10,24,0));color:#fff;font-size:14px;line-height:1.4;white-space:nowrap}',
+    '.sim-cast-top b{overflow:hidden;text-overflow:ellipsis}', '.sim-cast-badge{flex:none;padding:1px 9px;border-radius:5px;background:#ff4d5e;color:#fff;font-weight:800;letter-spacing:.04em}', '.sim-cast-eye{margin-left:auto;font-variant-numeric:tabular-nums}',
+    '.sim-cast-low{position:absolute;z-index:2;left:7px;bottom:28px;display:flex;max-width:86%;color:#fff;font-size:15px;line-height:1.4;white-space:nowrap}', '.sim-cast-low b{flex:none;padding:6px 13px;background:#2458cc}', '.sim-cast-low span{padding:6px 15px;background:rgba(10,21,49,.92);overflow:hidden;text-overflow:ellipsis}',
+    `.sim-cast-chat{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;box-sizing:border-box;${DARK};background:linear-gradient(#10234f,#0b1939);border-left:${LINE};color:#f3f6ff}`,
+    `.sim-cast-hd{flex:none;display:flex;align-items:baseline;gap:10px;padding:9px 14px;background:#0a1531;border-bottom:${LINE};font-size:14px;line-height:1.5}`, '.sim-cast-hd span{margin-left:auto;color:#a3b6dd;font-size:12.5px;white-space:nowrap}',
+    '.sim-cast-list{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:10px 14px;font-size:14px;line-height:1.5;mask-image:linear-gradient(transparent,#000 26px)}', '.sim-cast-ln{flex:none;overflow-wrap:anywhere}', '.sim-cast-ln b{margin-right:3px}', '.sim-cast-old{opacity:.5}',
+    ...hues.map((c, i) => `.sim-cast-c${i} b{color:${c}}`), '.sim-cast-me{padding:3px 9px;border-radius:7px;background:rgba(36,88,204,.36)}', '.sim-cast-me b{color:#fff}',
+    '.sim-cast-g{padding:6px 11px;border:1px solid #d9ab4c;border-radius:9px;background:linear-gradient(100deg,#7a5310,#a8781f);color:#fff}', '.sim-cast-g b{color:#ffe9b8}', '.sim-cast-g em{float:right;margin-left:8px;font-style:normal;font-weight:800;color:#fff}', '.sim-cast-g span{display:block}',
+    '.sim-cast-note{flex:none;padding:0 14px 6px;color:#ffdf9e;font-size:12.5px;line-height:1.45}', '.sim-cast-note:empty{display:none}',
+    `.sim-cast-ft{flex:none;display:flex;gap:8px;padding:9px 11px;background:#0a1531;border-top:${LINE}}`, '.sim-cast-bt{flex:1;display:flex;align-items:center;justify-content:center;min-height:34px;padding:2px 6px;border:1px solid rgba(140,170,235,.35);border-radius:8px;background:rgba(255,255,255,.08);color:#f3f6ff;font-size:13px;line-height:1.3;text-align:center;cursor:pointer;user-select:none}', '.sim-cast-go{background:linear-gradient(#5c93ff,#2458cc);border-color:#7fa8ff;color:#fff}', '.sim-cast-busy .sim-hitvn-chat{opacity:.45}',
+    // 막 온 글 — 채팅이 차례로 올라온다. 눌러서 읽을 때는 묶음을 넘길 때마다 켜진다
+    `.sim-cast-fresh .sim-cast-new{animation:simcast-in .35s ease-out backwards}`, ...Array.from({ length: REVEAL }, (_, i) => `.sim-cast-fresh .sim-cast-d-${i + 1}{animation-delay:${Math.round((i + 1) * 45) / 100}s}`),
+    `${P} .sim-cast-new:not(.sim-cast-on){display:none}`, `${P} .sim-cast-new{animation:simcast-in .35s ease-out backwards}`, `${P} .sim-cast-new.sim-cast-was{animation:none}`, '@keyframes simcast-in{from{opacity:0;max-height:0;margin-top:-6px;padding-top:0;padding-bottom:0;border-width:0;overflow:hidden;transform:translateY(10px)}to{opacity:1;max-height:150px}}'   /* 올라오기 전에는 자리도 안 차지한다 */,
+    // 메시지 안 — 위에 방송 · 채팅, 아래에 본문
+    `@supports (animation-timeline: --x) {${A}:not(.sim-vn-full) .sim-vn-screen{display:grid;grid-template-columns:minmax(0,62fr) minmax(0,38fr);grid-template-rows:${stagePct}% minmax(0,1fr)}${A}:not(.sim-vn-full) .sim-vn-stage{grid-area:1/1;margin:6px;border-radius:12px}${A}:not(.sim-vn-full) .sim-cast-chat{grid-area:1/2}${A}:not(.sim-vn-full) .sim-vn-box{grid-area:2/1/3/3}}`,
+    // 전체화면 — 방송 · 본문 · 채팅 세 칸. 배치(오른쪽 · 가운데)와 무관하다: 어댑터가 라이브 틀에는 sim-vn-center를 안 단다
+    `${F} .sim-status,${F} .sim-vn-stage::after{display:none}`, `${F} .sim-vn-stage{top:12px;left:12px;bottom:12px;right:calc(${SIDE + TEXT}% + 12px);border-radius:14px}`, `${P} .sim-vn-stage{background:${BEZEL}}`,
+    `${F} .sim-cast-chat{position:absolute;z-index:1;top:0;right:0;bottom:0;width:${SIDE}%}`,
+    `${F} .sim-vn-box,${P} .sim-vn-box{top:0;right:${SIDE}%;width:${TEXT}%;background:#0a0e1a;backdrop-filter:none}`, `${F} .sim-vn-btns{right:${SIDE}%;width:${TEXT}%}`, `${F} .sim-vn-stage{overflow:visible}`, `${P} .sim-vn-pgbar{left:calc(100% + 12px);right:auto;width:calc((100% + 24px) * ${TEXT} / ${100 - SIDE - TEXT});box-sizing:border-box;justify-content:flex-end}`,   // 쪽 번호는 무대에 딸린 칸이라, 옆 본문 기둥 밑으로 내보낸다
+    // 눌러서 읽기 — 기둥이 기니 읽은 글을 흐리게 남기고, 지금 글은 맨 아래에
+    `${P} .sim-vn-box{display:flex;flex-direction:column}`, `${P} .sim-vn-pg{flex:none}`, `${P} .sim-vn-pg:first-of-type,${P} .sim-vn-top+.sim-vn-pg{margin-top:auto}`, `${P} .sim-vn-pg:has(~.sim-vn-at){display:block;opacity:.45}`,
+    '@media (max-width:760px){'
+      + `${A}:not(.sim-vn-full) .sim-vn-screen{grid-template-columns:minmax(0,1fr)}${A}:not(.sim-vn-full) .sim-cast-chat{grid-area:1/1;align-self:end;z-index:2;margin:0 13px 13px}${A}:not(.sim-vn-full) .sim-vn-box{grid-area:2/1/3/2}`
+      + `${F} .sim-vn-stage{right:12px;bottom:calc(45% + 6px)}${F} .sim-cast-chat{top:auto;right:19px;left:19px;bottom:calc(45% + 13px);width:auto}${F} .sim-vn-box,${P} .sim-vn-box{top:55%;right:0;width:100%}${F} .sim-vn-btns{right:0;width:100%}${P} .sim-vn-pgbar{top:calc(100% + 10px);bottom:auto;left:auto;right:-12px;width:auto}${P} .sim-vn-box{padding-top:46px;scroll-padding:46px 0 14px}`
+      + narrow(A).join('') + '}',
+    '@media (prefers-reduced-motion:reduce){.sim-cast-new{animation:none!important}}',
+  ];
+}
+
+// ── 보내는 판 ────────────────────────────────────────────────
+// 게임 패널 한 장(gameKind 'stream') 또는 태블릿 앱(panel: 'stream'). 색은 태블릿이면 --sct-*를, 아니면 제 값을 쓴다.
+
+const PANEL_CSS = `
+#sc-game .scair{--l:var(--sct-line,#2c4988);--ac:var(--sct-accent,#9cc2ff);--dm:var(--sct-dim,#a3b6dd);flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px;color:var(--sct-ink,#f3f6ff);font-size:15px;line-height:1.55}
+#sc-game .sct-view:has(.scair){display:flex;flex-direction:column;overflow:auto}#sc-game .sct-view:has(.scair)>*{flex:none}#sc-game .sct-view>[data-sct-mount="stream"]{flex:1 0 auto;min-height:min(300px,55vh);display:flex}#sc-game .sct-view:has(.scair-idle)>[data-sct-mount="stream"]{flex:none;min-height:0}#sc-game .scair-idle :is(.scair-log,.scair-hd){display:none}#sc-game .sct-view>[data-sct-mount="stream"]:not(:last-child){margin-bottom:12px}#sc-game .scg-card .scair{height:min(620px,72vh)}
+#sc-game .scair-hd{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}#sc-game .scair-hd i{flex:none;padding:0 9px;border-radius:5px;background:#ff4d5e;color:#fff;font-style:normal;font-weight:800;font-size:13px}#sc-game .scair-hd i.scair-off{background:#39455f;color:#c9d4ea}#sc-game .scair-hd b{color:var(--ac)}#sc-game .scair-hd span{color:var(--dm);font-size:13.5px}
+#sc-game .scair-log{flex:1;min-height:120px;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--l);border-radius:10px;background:var(--sct-board,#0a1531)}#sc-game .scair-log>:first-child{margin-top:auto}
+#sc-game .scair .sim-cast-ln{flex:none;overflow-wrap:anywhere}#sc-game .scair .sim-cast-ln b{margin-right:3px;color:var(--ac)}#sc-game .scair .sim-cast-me{padding:3px 9px;border-radius:7px;background:rgba(36,88,204,.36)}#sc-game .scair .sim-cast-me b{color:#fff}
+#sc-game .scair .sim-cast-g{padding:6px 11px;border:1px solid #d9ab4c;border-radius:9px;background:linear-gradient(100deg,#7a5310,#a8781f);color:#fff}#sc-game .scair .sim-cast-g b{color:#ffe9b8}#sc-game .scair .sim-cast-g em{float:right;margin-left:8px;font-style:normal;font-weight:800}#sc-game .scair .sim-cast-g span{display:block}
+#sc-game .scair-hint{margin:auto;color:var(--dm);text-align:center}#sc-game .scair-amt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--dm);font-size:13.5px}
+#sc-game .scair button{font:inherit;font-size:14px;color:inherit;cursor:pointer;padding:7px 14px;border:1px solid var(--l);border-radius:9px;background:rgba(255,255,255,.07)}#sc-game .scair button[aria-pressed=true]{border-color:#d9ab4c;background:#a8781f;color:#fff;font-weight:700}#sc-game .scair button:disabled{opacity:.42;cursor:default}#sc-game .scair button:focus-visible,#sc-game .scair input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+#sc-game .scair-ft{display:flex;gap:9px}#sc-game .scair input{min-width:0;box-sizing:border-box;padding:9px 13px;border:1px solid var(--l);border-radius:9px;background:#0a1531;color:inherit;font:inherit;font-size:16px}#sc-game .scair-ft input[data-scair=body]{flex:1}#sc-game .scair-ft input[data-scair=name]{width:132px;flex:none}#sc-game .scair button.scair-go{flex:none;border-color:#7fa8ff;background:linear-gradient(#5c93ff,#2458cc);color:#fff;font-weight:700}
+@media (max-width:640px){#sc-game .scair-ft{flex-wrap:wrap}#sc-game .scair-ft input[data-scair=name]{width:100%}}
+`.trim();
+
+/** view = stream.panelView 결과, ui = { body, name, amount, busy, note } */
+function renderPanelHtml(view, ui = {}) {
+  const v = view, on = v.can.ok, g = v.give, dis = on && !ui.busy ? '' : ' disabled';
+  const log = v.chat.map((c) => lineHtml(c)).join('') || `<p class="scair-hint">${v.live ? '방송을 막 켰다. 먼저 보낸 말도 다음 응답에서 읽는다' : '지금은 방송이 꺼져 있다'}</p>`;
+  const amt = on && g ? `<div class="scair-amt"><span>후원</span>${v.talk ? `<button type="button" data-scair-amt="0" aria-pressed="${!ui.amount}">안 함</button>` : ''}${g.amounts.map((a) => `<button type="button" data-scair-amt="${esc(a.n)}" aria-pressed="${ui.amount === a.n}"${a.ok ? '' : ' disabled'}>${esc(money(a.n))}${esc(g.unit)}</button>`).join('')}<span>가진 돈 ${esc(money(g.have))}${esc(g.unit)}</span></div>` : '';
+  return `<div class="scair${v.live || v.chat.length ? '' : ' scair-idle'}"><div class="scair-hd"><i${v.live ? '' : ' class="scair-off"'}>${v.live ? 'LIVE' : '꺼짐'}</i>${v.live ? `<b>${esc(v.title)}</b><span>${[v.host && `진행 ${esc(v.host)}`, v.viewers != null && `시청자 ${esc(money(v.viewers))}명`, v.sub && esc(v.sub)].filter(Boolean).join(' · ')}</span>` : ''}</div>`
+    + `<div class="scair-log" role="log">${log}</div>${ui.note ? `<div class="scair-amt" role="status">${esc(ui.note)}</div>` : ''}${amt}`
+    + (on ? `<div class="scair-ft">${v.as === 'viewer' ? `<input data-scair="name" type="text" maxlength="${v.whoMax}" aria-label="닉네임" placeholder="닉네임" value="${esc(ui.name ?? v.me)}">` : ''}<input data-scair="body" type="text" maxlength="${v.max}" aria-label="${v.as === 'viewer' ? '채팅' : `${esc(v.me)}의 채팅`}" placeholder="${v.as === 'viewer' ? '채팅 쓰기' : `${esc(v.me)} 이름으로 쓰기`}" enterkeyhint="send" value="${esc(ui.body || '')}">`
+      + `<button type="button" class="scair-go" data-scair-send="1"${dis}>${ui.amount ? `${esc(money(ui.amount))}${esc(g?.unit || '')} 후원` : '보내기'}</button></div><div class="scair-amt">보낸 말은 채팅에 바로 뜨고, 다음 응답에서 읽는다${v.waiting ? ` (기다리는 말 ${esc(v.waiting)})` : ''}<button type="button" data-scair-more="1"${ui.busy || !v.from ? ' disabled' : ''}>${ui.busy ? '채팅 받는 중…' : '🔄 채팅 더 보기'}</button></div>`
+      : `<div class="scair-amt">${esc(v.can.why)}</div>`) + '</div>';
+}
+
+module.exports = { castList, castParts, castRules, PANEL_CSS, renderPanelHtml };
 
 });
 
@@ -12066,7 +12534,7 @@ const UNSUPPORTED_HINT = {
   checkpoint: '[시나리오] 탭 되감기 카드 또는 JSON 관리자', fronts: '[무대 뒤] 탭', assets: '[에셋 관리자]', party: '[편성표] 탭',
   calendar: '[달력] 탭', board: '[보드] 탭', messenger: '[메신저] 탭', shop: '[상점] 탭', shops: '[상점] 탭', questBoard: '[의뢰판] 탭', map: '[지도] 탭',
   liveChoices: '[규칙·이벤트] 탭 보조 갈림길 절', scenario: '[시나리오] 탭', secrets: '[비밀] 탭', rerollStableRng: '[규칙·이벤트] 탭',
-  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭', vn: '[에셋 관리자]',
+  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭', vn: '[에셋 관리자]', stream: '[에셋 관리자]',
 };
 const UNSUPPORTED = new Set(Object.keys(UNSUPPORTED_HINT));
 
@@ -12625,6 +13093,7 @@ const DIFF_AREAS = [
   ['checkpoint', (s) => s?.checkpoint, '되감기(checkpoint)'],
   ['fronts', (s) => s?.fronts, '무대 뒤(fronts)'],
   ['pools', (s) => s?.pools, '후보 풀(pools)'],
+  ['stream', (s) => s?.stream, '라이브 방송(stream)'],
 ];
 const nameOfEntry = (e) => (e && (e.label ?? e.notify ?? e.text ?? e.title)) || '';
 function diffSchemas(a, b) {
@@ -13096,7 +13565,7 @@ const PATH_LABELS = [
   ['vars', '변수'], ['derived', '파생'], ['checks', '판정'], ['actions', '액션'], ['directives', '지시문'], ['rules', '규칙'],
   ['statusUI', '상태창'], ['promptState', 'AI 상태 요약'], ['map', '지도'], ['shops', '상점'], ['shop', '상점'], ['board', '보드'], ['messenger', '메신저'],
   ['questBoard', '의뢰판'], ['party', '편성표'], ['calendar', '달력'], ['scenario', '시나리오'], ['secrets', '비밀'], ['fronts', '무대 뒤'],
-  ['time', '시간'], ['liveChoices', '보조 갈림길'], ['assets', '에셋'], ['vn', 'VN 무대'], ['checkpoint', '되감기'], ['pools', '후보 풀'], ['suggest', '행동 제안'], ['meta', '제목·지침'],
+  ['time', '시간'], ['liveChoices', '보조 갈림길'], ['assets', '에셋'], ['vn', 'VN 무대'], ['stream', '라이브 방송'], ['checkpoint', '되감기'], ['pools', '후보 풀'], ['suggest', '행동 제안'], ['meta', '제목·지침'],
 ];
 function schemaLabel(path, id) {
   const p = path.join('.');
@@ -13823,6 +14292,7 @@ const { timeConfig, exposedValues, parseStart, epochFrom, calendarOf, formatDate
 const boardMod = require('./board'); // 커뮤니티 보드 (v0.95) — 옵트인
 const shopMod = require('./shop');   // 상점 (v0.96) — 옵트인
 const msgrMod = require('./messenger'); // 메신저 (v1.2.0) — 옵트인
+const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — 옵트인
 const questMod = require('./quest');    // 의뢰판 (v1.7.9) — 옵트인
 const vnMod = require('./vn');          // VN 무대 (v1.29.0) — 장소가 바뀐 자리(move_at)만 엔진 몫, 옵트인
 const mapMod = require('./map');        // 지도 (v1.23.0) — 들른 곳 기록, 옵트인
@@ -13945,6 +14415,7 @@ function initState(schema, opts = {}) {
   shopMod.ensureShops(schema, st); // 상점 (v0.96, v1.4.0 다중 — 단수 state.shop / 배열 state.shops[id])
   questMod.ensureQuestBoard(schema, st); // 의뢰판 (v1.7.9)
   if (msgrMod.msgrConfig(schema)) { st.msgr = msgrMod.initMsgr(); msgrMod.syncRooms(schema, st); } // 메신저 (v1.2.0) · 정해 둔 방 (v1.41.0)
+  streamMod.ensureStream(schema, st); // 라이브 방송 (v1.42.0) — 켠 봇만
   sheetMod.ensureSheets(schema, st); // 동적 시트 (v1.27.0) — 첫 상태부터 빈 칸
   return st;
 }
@@ -14041,6 +14512,7 @@ function reconcileState(schema, state) {
   shopMod.ensureShops(schema, state); // 상점 (v0.96) — 같은 규약. v1.4.0: 단수→배열 전환 이관 포함
   questMod.ensureQuestBoard(schema, state); // 의뢰판 (v1.7.9) — 같은 규약
   if (msgrMod.msgrConfig(schema)) msgrMod.syncRooms(schema, state); // 메신저 (v1.2.0) — 같은 규약. 정해 둔 방은 여기서 표에 맞춘다 (v1.41.0)
+  streamMod.ensureStream(schema, state); // 라이브 방송 (v1.42.0) — 켠 봇만
   const m = (state.meta = state.meta || {});
   m.turn = m.turn ?? 0;
   m.setupDone = m.setupDone ?? false;
@@ -15250,6 +15722,13 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
     if (mLine) lines.push(mLine);
   }
 
+  // 3.92 라이브 방송 (v1.42.0) — 방송 중이라는 것 · 최근 채팅 · 내가 보낸 채팅과 후원. 보낸 것은 한 번만 싣는다
+  if (streamMod.streamConfig(schema) && !isSetupPending(schema, state)) {
+    const sLine = streamMod.mainLine(schema, state);
+    if (sLine) lines.push(sLine);
+    state.stream.out = [];
+  }
+
   // 3.93 교전 중 상시 줄 (v1.6.0) — 교전이 열려 있는데 이번 전송에 라운드가 안 굴려졌으면.
   // 유저가 자기 구도를 쓰는 턴이다: 게이지는 그대로, 모델이 혼자 결착을 내지 못하게 막는다.
   // ⚔ 없이 너무 오래 가면(idleTurns) 정리한다 — 상시 줄이 영영 남아 "교전 중"을 우기는 사고 방지.
@@ -15599,10 +16078,11 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
 }
 
 // ── ② 응답 단계 (afterRequest/output) ────────────────────────
-function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null } = {}) {
+function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, stream = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null } = {}) {
   const state = reconcileState(schema, clone(sendState));
   const changeLog = [];
   const firedEvents = [];
+  const cast = streamMod.begin(schema, state);   // 라이브 방송 (v1.42.0) — 요청을 보낸 그 상태로 이 응답이 라이브인지 찍는다. 델타보다 먼저
   ({ changes, moveAt } = liftMove(schema, changes, moveAt));
   ({ changes, clock } = liftClock(schema, changes, clock));   // 시각 보고 (v1.19.0) — changes 안에 넣어 온 것도
 
@@ -15726,6 +16206,11 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     const got = msgrMod.applyDelta(schema, state, msgr);
     changeLog.push(...got.changeLog);
     noteTalk(schema, changeLog, got.rooms);
+  }
+  // 5.92 라이브 방송 (v1.42.0) — 시청자 채팅을 붙이고, 이번 후원의 효과를 한 번 낸다
+  if (cast.live) {
+    streamMod.applyLines(schema, state, stream, { gift: cast.gift });
+    if (cast.gift) applySets(schema, state, streamMod.streamConfig(schema).gift.effects, null, changeLog, 'stream:gift');
   }
   // 5.95 의뢰판 (v1.7.9) — 게시 마감은 매 턴 시스템이 걷고(시간 소비 뒤라 새 날짜 기준), 온 게시만 얹는다
   if (questMod.questConfig(schema)) {
@@ -16033,6 +16518,14 @@ function runInstant(schema, prevState, actionId) {
   noteDeed(state, action.inject);
   if (msgrMod.msgrConfig(schema)) msgrMod.runNotices(schema, state);   // 톡방 알림 (v1.41.0) — 영수증은 그 자리에서
   return { state, done: true, changeLog };
+}
+/** 방송에 채팅 · 후원을 보낸다 (v1.42.0). 돈을 빼고 합계와 효과를 낸다 — 새 상태를 돌려주고 앞 상태는 안 건드린다 */
+function castSend(schema, prevState, payload) {
+  const state = reconcileState(schema, clone(prevState)), r = streamMod.post(schema, state, payload);
+  if (!r.ok) return { state: prevState, ok: false, why: r.why, changeLog: [] };
+  const changeLog = [], g = r.give;
+  if (g) applySets(schema, state, [{ set: g.var, expr: `${g.var} - ${r.amount}` }, ...(g.into ? [{ set: g.into, expr: `${g.into} + ${r.amount}` }] : []), ...g.effects], null, changeLog, 'stream:give');
+  return { state, ok: true, why: '', changeLog };
 }
 /** 새 톡이 온 방마다 변화 카드 한 장 (v1.41.0) — 정해 둔 방만. 보조 원장에는 안 싣는다 */
 function noteTalk(schema, changeLog, rooms) {
@@ -16737,6 +17230,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     (!opts.allowAll && state) ? (shopMod.auxSpec(schema, state, makeLookup) || null) : null,
     // 메신저 선톡 (v1.2.0, 옵트인) — 확률+쿨다운에 든 턴만 얹는다 (평턴 비용 0)
     (!opts.allowAll && state) ? (msgrMod.auxSpec(schema, state, makeLookup) || null) : null,
+    // 라이브 방송 (v1.42.0, 옵트인) — 방송 중인 턴만 채팅을 얹는다
+    (!opts.allowAll && state) ? (streamMod.auxSpec(schema, state) || null) : null,
     // 의뢰판 (v1.7.9, 옵트인) — 첫 게시·보충(minOffers 아래 + refillEvery)만 얹는다
     (!opts.allowAll && state) ? (questMod.auxSpec(schema, state, makeLookup) || null) : null,
     // 보조 갈림길 (v1.8.0, 옵트인) — 전송 단계 추첨·이벤트 트리거로 깃발이 선 턴만 얹는다 (평턴 비용 0)
@@ -16820,6 +17315,7 @@ function auxHasWork(schema, state = null) {
   if (boardMod.boardConfig(schema)) return true; // 보드 턴 갱신이 이 호출에 얹혀 간다 (v0.95)
   if (shopMod.shopConfig(schema)) return true;   // 상점 첫 입고가 얹혀 간다 (v0.96)
   if (msgrMod.msgrConfig(schema)) return true;   // 메신저 선톡이 얹혀 간다 (v1.2.0)
+  if (streamMod.streamConfig(schema) && (!state || streamMod.isLive(schema, state))) return true;   // 라이브 채팅이 얹혀 간다 (v1.42.0)
   if (questMod.questConfig(schema)) return true;  // 의뢰판 게시가 얹혀 간다 (v1.7.9)
   // 동적 시트 일단락 신호 (v1.27.0) — 메모만으론 안 부른다(얹힘 전용). 시트가 실린 턴에만(물을 시트가 없으면 헛호출), 상태를 모르면 있다고 본다
   if (sheetMod.sheetsConfig(schema)?.moment && (!state || sheetMod.auxAsk(schema, state))) return true;
@@ -17098,7 +17594,7 @@ function parseAuxResponse(text) {
   const obj = extractJsonObject(text, 'changes');
   if (!obj) return null;
   // (함수 안에 두는 이유: test-parse가 이 함수를 단독 추출해 평가한다)
-  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at'];
+  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at'];
   // (v1.14.5) 아는 최상위 키가 하나도 없는 객체({"delta":…})는 형식 위반 — "변화 없음"으로 삼키면 어댑터의 재시도 기회를 잃는다
   if (!KNOWN_AUX_KEYS.some((k) => k in obj)) return null;
   const changes = (obj.changes && typeof obj.changes === 'object' && !Array.isArray(obj.changes)) ? { ...obj.changes } : {};
@@ -17124,6 +17620,7 @@ function parseAuxResponse(text) {
     quests: (obj.quests && typeof obj.quests === 'object') ? obj.quests : null,  // 의뢰판 게시 (v1.7.9) — 정제는 quest 모듈이
     choices: (obj.choices && typeof obj.choices === 'object') ? obj.choices : null, // 보조 갈림길 (v1.8.0) — 정제는 choice 모듈이
     msgr,  // 메신저 선톡 (v1.2.0) — 정제는 messenger 모듈이
+    stream: (obj.stream && typeof obj.stream === 'object') ? obj.stream : null,  // 라이브 채팅 (v1.42.0) — 정제는 stream 모듈이
     // 하루 넘김 신고 (v1.7.0) — 참인 값만 받는다. 'true'·1처럼 헐겁게 쓰는 보조 모델이 잦아
     // 세 형태를 다 참으로 친다. 정산은 dayClose 액션의 effects가 (여기선 신고만).
     dayPassed: dayRaw === true || dayRaw === 'true' || dayRaw === 1,
@@ -17143,7 +17640,7 @@ module.exports = {
   checkpointSlots: cpMod.slotsUsed, // 체크포인트 (v1.11.0) — 편집기 되감기 카드가 쓰는 칸 요약
   gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, // 사건 게이지 (v1.14.0) — 편집기 미리보기
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
-  sendPhase, outputPhase, toggleAction, runInstant, noteDeed, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
+  sendPhase, outputPhase, toggleAction, runInstant, castSend, noteDeed, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)
@@ -17429,7 +17926,7 @@ function decodeHitClass(className) {
   if (m) return { kind: 'choice', idx: Number(m[1]) };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitsug-(\d+)/); // 다음 행동 제안 칩 (v0.43, 조작줄 전용)
   if (m) return { kind: 'suggest', idx: Number(m[1]) };
-  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitvn-(fs|hide|swap|read|back|btn)(?:-(\d+))?(?=\s|$)/); // VN 무대의 단추 (v1.29.0)
+  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitvn-(fs|hide|swap|read|back|chat|say|btn)(?:-(\d+))?(?=\s|$)/); // VN 무대의 단추 (v1.29.0)
   if (m) return m[1] === 'btn' ? { kind: 'vn', op: 'btn', idx: Number(m[2]) } : { kind: 'vn', op: m[1] };
   return null;
 }
@@ -18296,6 +18793,7 @@ class SimSession {
       quests: parsed.quests ?? null, // 의뢰판 게시 (v1.7.9) — 같은 응답에 실려 온다
       choices: parsed.choices ?? null, // 보조 갈림길 (v1.8.0) — 부탁한 턴에만 실려 온다
       msgr: parsed.msgr ?? null,   // 메신저 선톡 (v1.2.0) — 같은 응답에 실려 온다
+      stream: parsed.stream ?? null, // 라이브 채팅 (v1.42.0) — 방송 중인 턴에만 실려 온다
       dayPassed: parsed.dayPassed === true, // 하루 넘김 신고 (v1.7.0) — dayClose 액션을 대신 돌린다
       clock: parsed.clock ?? null,          // 시각 보고 (v1.19.0) — 장면이 끝난 시각. 빼기는 엔진이
       sheetNotes: parsed.sheetNotes ?? null, // 동적 시트 메모 (v1.27.0) — 같은 응답에 얹혀 온다
@@ -20133,6 +20631,7 @@ const { timeConfig, exposedValues, EXPOSABLE, EXPOSED_LABELS, SKIP_DAY, SKIP_MIN
 const { INTENSITIES } = require('./scenario');
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 종류·존재 알림 상수
 const vnMod = require('./vn');         // VN 무대 (v1.29.0) — 기본값 · 배경 이름 (화면과 같은 한 벌)
+const { streamRefs } = require('./stream');   // 라이브 방송 (v1.42.0) — 변수 쓰임
 const mapMod = require('./map');       // 지도 (v1.23.0) — 미리보기 그림·기본 모양 (패널과 같은 한 벌)
 
 // 편집기 크롬 CSS — v1.7.13: 커뮤니티 UI 개조본(v1.0.7 기준, 그래파이트·얇은 선·파란 강조·반응형)의 CSS 층을 이식.
@@ -24483,6 +24982,16 @@ const SCHEMA_BOARD_RULES = [
   '- `categories`(1~6개)를 주면 패널이 탭으로 나뉘고 글마다 칸(cat)이 붙습니다 — 파티 모집판 같은 "게시판 안의 게시판". 어휘 밖 칸은 첫 칸으로 보정됩니다.',
 ];
 
+// 라이브 방송(stream, v1.42.0) — VN 무대를 켠 봇의 생방송 화면.
+const SCHEMA_STREAM_RULES = [
+  '- **VN 무대(`vn.on: true`)를 켠 봇에서만** 됩니다. `when`(식 — 보통 켜고 끄는 bool 변수)이 참인 채로 온 응답은 무대가 방송 화면(한 번에 세 명까지) + 본문 기둥 + 시청자 채팅으로 바뀝니다. 켜고 끄는 것은 액션(`instant: true` 권장)의 효과로 만드세요.',
+  '- 모양: `{ "on": true, "when": "live_on", "title": "글", "host"?: "진행자 이름({변수} 가능)", "topic"?: "아래 자막", "sub"?: "채팅 머리 글(구독 {subs} 등)", "viewers"?: "시청자 수 식", "lines"?: [8, 12], "guide": "시청자들이 누구고 어떤 말투인지", "actions"?: ["끝내기 액션 id"], "gift"?, "send"? }`. `host`는 자리를 안 뺏깁니다 — 인물 이름(vn.names)과 같게.',
+  '- 채팅 글은 보조 호출에 얹혀 옵니다(추가 호출 0). **시청자 수와 후원은 시스템 몫**이라 `guide`에 금액이나 인원을 적지 마세요.',
+  '- `gift: { "when": "식", "amount": "식", "unit"?: "cr", "effects": [{ "set", "expr" }] }` — 이번 응답에 시청자 후원 한 건. 조건이 참인 동안 응답마다 나오니 `effects`로 조건을 꺼야 합니다(오늘 받았음 표시 등). 돈을 넣는 것도 `effects`에서.',
+  '- `send: { "as": "staff" | "viewer", "name"?: "보내는 이름", "chat"?: true, "give"?: { "var": "돈 변수", "amounts": [100, 500, 1000], "unit"?: "코인", "into"?: "후원 합계 변수", "effects"?: [{ "set", "expr" }] } }` — 유저가 채팅 · 후원을 보내는 자리. `viewer`면 닉네임을 고를 수 있습니다. 보낸 순간 `var`에서 빠지고 다음 응답에서 진행자가 반응합니다. `effects`는 후원 한 번마다(예: 호감 +1).',
+  '- 태블릿 봇(`party.nav: "apps"`)이면 `{ "id", "label", "icon", "panel": "stream" }` 탭을 두면 방송 채팅이 앱으로 들어갑니다.',
+];
+
 // 메신저(messenger, v1.2.0) — 단말기 문자.
 const SCHEMA_MSGR_RULES = [
   '- 메신저는 **주인공의 단말기 문자 패널**입니다 (헌터 단말기·스마트폰이 있는 세계에만). 방·대화는 세이브에 살고, 방은 **유저만** 팝니다 — AI가 만들거나 없애지 않습니다.',
@@ -24685,9 +25194,11 @@ const FEATURE_MAP = [
   { id: 'pools', name: '후보 풀·추첨', keys: ['pools'], where: '[변수] 탭 🎲 후보 풀',
     what: '후보에서 N개를 중복 없이 뽑아 목록에 (풀은 탭에서, 효과 `sample`은 패치로 됨)',
     on: (s) => fmN(s.pools) > 0 },
-  { id: 'assets', name: '에셋 팩·VN 무대', keys: ['assets', 'vn'], where: '[에셋 관리자]',
-    what: '상황에 맞는 캐릭터 이미지를 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2), 번호 없이 부르면 무작위. VN 무대 = 응답을 그림 + 대사창(움직임)',
-    on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) },
+  // 라이브 방송(v1.42.0 stream)도 같은 자리라 이 줄에 얹는다 — 지도의 5KB 상한. 규격과 낱말은 방송 것이다
+  { id: 'assets', name: '에셋 팩·VN 무대·라이브 방송', keys: ['assets', 'vn', 'stream'], where: '[에셋 관리자]',
+    what: '상황에 맞는 그림을 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2), 번호 없이 부르면 무작위. VN 무대 = 그림 + 대사창',
+    on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) || (fmObj(s.stream) && s.stream.on === true),
+    words: /생방송|라이브\s?방송|방송\s?(?:화면|기능|채팅)|스트리밍|도네|슈퍼챗|\bstreams?\b/i, rules: SCHEMA_STREAM_RULES },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
     what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
   { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
@@ -24789,6 +25300,9 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '',
     '## 메신저(messenger) — 문자·편지가 오가는 봇이면 (선택)',
     ...SCHEMA_MSGR_RULES,
+    '',
+    '## 라이브 방송(stream) — VN 무대를 켠 봇에서 인물이 방송하는 이야기면 (선택)',
+    ...SCHEMA_STREAM_RULES,
     '',
     '## 의뢰판(questBoard) — 의뢰를 받아 수행하는 봇이면 (선택)',
     ...SCHEMA_QUEST_RULES,
@@ -25024,6 +25538,7 @@ function featureDigestLines(s) {
   }
   if (fmObj(s.board)) lines.push(`- **보드**: ${brief(s.board)}`);
   if (fmObj(s.messenger)) lines.push(`- **메신저**: ${brief(s.messenger)}${held(s.messenger.contactsVar, s.messenger.notesVar)}`);
+  if (fmObj(s.stream) && s.stream.on === true) lines.push(`- **라이브 방송**: ${brief(s.stream)}${held(s.stream.send?.give?.var, s.stream.send?.give?.into)}`);
   if (fmObj(s.questBoard)) lines.push(`- **의뢰판**: ${brief(s.questBoard)}${held(s.questBoard.listVar)}`);
   if (fmObj(s.map)) {
     const M = s.map;
@@ -25771,6 +26286,7 @@ function varReferenceIndex(schema) {
   add(schema.calendar?.list, '달력', '일정 목록');
   ex(schema.board?.when, '보드', 'when');
   ex(schema.messenger?.when, '메신저', 'when');
+  streamRefs(schema.stream, { ex: (e, what) => ex(e, '라이브 방송', what), tpl: (t, what) => tpl(t, '라이브 방송', what), set: (id, what) => add(id, '라이브 방송', what) });
   if (schema.messenger) {
     add(schema.messenger.contactsVar, '메신저', '연락처 목록');
     add(schema.messenger.notesVar, '메신저', '인물 변화 목록');
@@ -26148,6 +26664,11 @@ function planVarPurge(schema0, rootIds) {
     const used = new Set();
     msgrRefs(schema.messenger, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
     for (const what of used) block('메신저', what);
+  }
+  if (schema.stream && typeof schema.stream === 'object') {   // 라이브 방송 (v1.42.0) — 조건 · 돈이 빠지면 방송이 안 선다. 먼저 고치게 막는다
+    const used = new Set();
+    streamRefs(schema.stream, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
+    for (const what of used) block('라이브 방송', what);
   }
   if (schema.questBoard && typeof schema.questBoard === 'object') {
     const Q = schema.questBoard;
@@ -38248,6 +38769,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (p.startsWith('$.shop') || p.startsWith('$.shops')) return '상점';
       if (p.startsWith('$.assets')) return '에셋 팩';
       if (p.startsWith('$.vn')) return '에셋 팩';   // 🎬 VN 무대 카드가 그 탭에 있다
+      if (p.startsWith('$.stream')) return '에셋 팩';
       if (p.startsWith('$.actions')) return '액션';
       if (p.startsWith('$.checks')) return '판정';
       if (p.startsWith('$.scenario')) return '시나리오';
@@ -47214,6 +47736,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const boardMod = SimCore.require('board');       // 커뮤니티 보드 (v0.95)
   const shopMod = SimCore.require('shop');         // 상점 (v0.96)
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
+  const streamMod = SimCore.require('stream'), castView = SimCore.require('streamview');   // 🔴 라이브 방송 (v1.42.0) — 규칙 · 그림
   const talkMod = SimCore.require('msgrapp');      // 💬 톡방 앱 (v1.41.0) — 태블릿 안의 메신저 화면
   const questMod = SimCore.require('quest');       // 의뢰판 (v1.7.9)
   const mapMod = SimCore.require('map');           // 지도 (v1.23.0)
@@ -48768,6 +49291,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   let mapUi = { cat: null, sel: null, sheet: null }; // 지도 (v1.23.0): 분류 거르기 · 고른 장소 열쇠 · 구경 중인 장(v1.26.0, null = 지금 여기를 따라간다)
   let scheduleView = { confirm: false };             // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나
   let questBusy = false;
+  let castUi = { body: '', name: null, amount: 0, note: null }, castBusy = false, castSending = false;   // 라이브 방송 (v1.42.0): 쓰다 만 말 · 채팅 받는 중 · 보내는 중
   let msgrBusy = false;                             // 메신저 전용 보조 호출 진행 중
   let msgrBusyRoom = null;                          // 그 답장을 기다리는 방 (v1.41.0)
   let startPresetId = null;  // 이 캐릭터에 저장된 새 시작 프리셋 (v0.85.2 — 새 채팅마다 자동 적용)
@@ -50402,6 +50926,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         if (auxPrompt.includes('시스템 상점 첫 입고')) auxCap += 2400;
         if (auxPrompt.includes('게시판은 세계와 함께 굴러간다')) auxCap += 800;
         if (auxPrompt.includes('주기 기사]')) auxCap += 400;
+        if (auxPrompt.includes('[생방송 채팅]')) auxCap += 700;        // 라이브 채팅 8~12줄 (v1.42.0)
         if (auxPrompt.includes('먼저 메시지를 보낼')) auxCap += 300;   // 메신저 선톡 (v1.2.0)
         if (auxPrompt.includes('먼저 편지를 보낼')) auxCap += 700;     // 편지 선톡 (v1.13.2 medium 'letter' — 한 통 600자)
         if (auxPrompt.includes('의뢰판 첫 게시]') || auxPrompt.includes('의뢰판 보충 게시]')) auxCap += 900; // 의뢰판 (v1.7.9)
@@ -50430,6 +50955,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
             if (parsed.msgr && msgrMod.msgrConfig(schema)) {
               msgrMod.applyDelta(schema, session.current, parsed.msgr);
             }
+            // 라이브 채팅 (v1.42.0) — 후원은 응답 단계가 이미 붙였다
+            if (parsed.stream && streamMod.streamConfig(schema)) { streamMod.applyLines(schema, session.current, parsed.stream); castPaint().catch(() => {}); }
             // 의뢰판 게시 (v1.7.9) — 지연 경로에서도 적용
             if (parsed.quests && questMod.questConfig(schema)) {
               questMod.applyOffers(schema, session.current, parsed.quests, { now: questMod.nowOf(schema, session.current, engine.makeLookup) });
@@ -50607,7 +51134,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       let prev = -1;
       for (const k of mem.chars.keys()) if (k < n && k > prev) prev = k;
       // vn.actions (v1.31.0) — 전체화면 단추 칸에 함께 둘 액션(하루 마감처럼 늘 쓰는 것). 누르면 상태창 단추와 같은 길로 걸린다
-      const acts = (cfg.actions || []).map((id) => (schema.actions || []).find((a) => a.id === id)).filter(Boolean).map((a) => ({ key: `act_${a.id}`, kind: 'action', tab: a.id, label: a.label ?? a.id, icon: '', armed: vnArmed().includes(a.id) }));
+      const onAir = base.cast && st.stream && st.stream.live ? st.stream : null;   // 🔴 라이브 방송 (v1.42.0) — 이 글이 나올 때 라이브였나(스냅샷)
+      const acts = [...(cfg.actions || []), ...(onAir ? streamMod.streamConfig(sch)?.actions || [] : [])].map((id) => (schema.actions || []).find((a) => a.id === id)).filter(Boolean).map((a) => ({ key: `act_${a.id}`, kind: 'action', tab: a.id, label: a.label ?? a.id, icon: '', armed: vnArmed().includes(a.id) }));
       const buttons = cfg.buttonsPct ? [...utilButtonSpecs(), ...acts] : [];
       // 지금 보는 묶음 (v1.35.0) — 글머리가 바뀌면(리롤 · 새 글) 처음부터, 뒤가 자라는 중이면 읽던 자리 그대로
       const sig = content.replace(/^\s+/, '').slice(0, 24);
@@ -50623,6 +51151,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
+        cast: onAir ? { live: onAir.live, chat: onAir.chat, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok } : null,
         at: { i: at.i, age: at.done ? 1e9 : Date.now() - at.t },
         fresh: n >= last && !at.done && Date.now() - at.t < 300,   // 막 온 글 — 첫 그림의 표정 효과를 한 번 튼다. 뒤이어 다시 그릴 때는 안 튼다 (v1.39.0)
         fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged } : null,
@@ -50719,12 +51248,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         if (up !== !!me.up) { me.up = up; syncUtilButtons().catch(() => {}); }
         if (me.miss) return;
         const top = frames.reduce((a, b) => (b.n > a.n ? b : a));
+        me.live = /sim-vn-live/.test(top.cls);   // 라이브 방송은 제 배치가 있다 — 가운데 배치 · 대화창 숨기기를 안 건다 (v1.42.0)
         const rects = await Promise.all(frames.map((f) => f.el.getBoundingClientRect()));
         const place = () => { me.pin = { left: t.left - me.comp.x, top: t.top - me.comp.y, width: t.width, height: t.height, fit: me.fit }; return top.el.setStyleAttribute(vnMod.vnPinStyle(me.pin)); };
         const off = (r) => Math.max(Math.abs(r.left - t.left), Math.abs(r.top - t.top), Math.abs(r.width - t.width), Math.abs(r.height - t.height)) > 1;
         // 상태창 칸은 내용만큼만 — 대사창이 그 바로 밑에서 시작하게 높이를 재서 싣는다 (v1.35.0)
         const fit = async () => {
-          if (me.hidden || gone()) return;
+          if (me.hidden || me.live || gone()) return;
           const st = await top.el.querySelector('[class*="sim-status"]');
           used.push(st);
           const a = st && await st.getBoundingClientRect();
@@ -50752,7 +51282,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           me.n = top.n;
           if (!off(rects[i])) { await fit(); await marks(); continue; }
           await place();
-          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden], ['sim-vn-center', me.center], ['sim-vn-paged', me.paged]]) await vnSetClass(top.el, c, on);
+          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden && !me.live], ['sim-vn-center', me.center && !me.live], ['sim-vn-paged', me.paged]]) await vnSetClass(top.el, c, on);
           me.pins++;
           if (gone()) return;
           const r = await top.el.getBoundingClientRect();
@@ -50761,6 +51291,10 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
             if (!gone()) await place();
           }
           await fit();
+          if (me.live && me.paged && !gone()) {   // 라이브 — 읽은 글이 위에 남는다. 다시 그려진 틀은 맨 위로 돌아가 있으니 지금 글까지 내린다 (v1.42.0)
+            const now = await vnPart(top.el, `sim-vn-pg-${vnMem().at.get(top.n)?.i ?? 0}`, used);
+            if (now) await now.scrollIntoView({ behavior: 'auto', block: 'start' });
+          }
         }
       } catch (e) { console.log('[simcore] VN 전체화면 맞추기 실패:', e.message); }
     };
@@ -50818,6 +51352,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       await off;
       return;
     }
+    if (hit.op === 'chat') { await castMore(); return; }   // 라이브 방송 — 메시지 안에서도 눌린다 (v1.42.0)
+    if (hit.op === 'say') { await castOpen(); return; }
     if (!vnFs) return;   // 나머지 단추는 전체화면에만 있다
     if (hit.op === 'btn') {
       const sp = vnMem().btns.get(vnFs.n)?.[hit.idx];   // 그 틀을 그릴 때의 목록 — 그사이 상점 문이 닫혀도 번호가 안 밀린다
@@ -50844,7 +51380,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const part = async (q) => { const el = await f.el.querySelector(q); used.push(el); return el; };
     const f = (await vnFrames(used)).find((q) => q.n === vnFs?.n);
     if (!f || !(await inside(f.el))) return hitDoc;
-    for (const c of ['sim-vn-pgbar', 'sim-status', 'sim-vn-btns']) {
+    for (const c of ['sim-cast-chat', 'sim-vn-pgbar', 'sim-status', 'sim-vn-btns']) {
       const el = await part(`[class*="${c}"]`);
       if (await inside(el)) return el;
     }
@@ -50858,7 +51394,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
    */
   async function vnTurn(step) {
     const me = vnFs;
-    if (!me || me.hidden || !me.paged) return;   // 스크롤로 읽을 때는 눌러도 가만히
+    if (!me || (me.hidden && !me.live) || !me.paged) return;   // 스크롤로 읽을 때는 눌러도 가만히
     const mem = vnMem(), used = [];
     try {
       const f = (await vnFrames(used)).find((q) => q.n === me.n);
@@ -50895,6 +51431,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       await Promise.all([
         vnSetClass(next, 'sim-vn-done', step < 0), vnSetClass(next, 'sim-vn-at', true), vnSetClass(now, 'sim-vn-at', false),
         on && vnSetClass(on, 'sim-vn-lon', true), off && vnSetClass(off, 'sim-vn-lon', false),
+        ...(me.live && step > 0 ? (await vnList(f.el, `.x-risu-sim-cast-r-${to},.sim-cast-r-${to}`, used)).map((el) => vnSetClass(el, 'sim-cast-on', true)) : []),   // 읽는 만큼 채팅도 올라온다
         vnSetClass(f.el, 'sim-vn-last', to === pages.length - 1), no && no.setTextContent(`${to + 1} / ${pages.length}`),
       ]);
       await next.scrollIntoView({ behavior: 'auto', block: 'start' });
@@ -51104,6 +51641,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       }
       // 지도 (v1.23.0) — 게임 패널 7호. 보기 전용이라 게이트가 없다
       const mp = mapMod.mapButtonSpec(schema);
+      // 라이브 방송 (v1.42.0) — 방송 중이고 태블릿에 방송 앱이 없을 때만
+      if (streamMod.streamConfig(schema) && !inTablet('stream') && streamMod.isLive(schema, session.current)) specs.push({ key: 'stream', kind: 'stream', tab: null, label: '방송 채팅', icon: '📡' });
       if (mp && !inTablet('map')) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
       const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0)
       if (sc && !inTablet('schedule')) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
@@ -51444,7 +51983,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -51492,6 +52031,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     mapBgShown = { sheet: null, url: null, ask: null };
     mapUi = { cat: null, sel: null, sheet: null };   // 지도는 열 때마다 전체·고른 것 없이 · 지금 여기의 장부터
     scheduleView = { confirm: false };               // 주간 일정은 경고 상자 닫힌 채로
+    castUi = { body: '', name: null, amount: 0, note: null };
     applyGameCss();
     // 편집기 패널이 같은 컨테이너에 있다 — 겹치면 안 되므로 자리를 비켜 준다
     const editorRoot = document.getElementById('sc-root');
@@ -51524,6 +52064,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     else if (gameKind === 'quest') renderQuestPanel(root);
     else if (gameKind === 'map') renderMapPanel(root);
     else if (gameKind === 'schedule') renderSchedulePanel(root);
+    else if (gameKind === 'stream') renderStreamPanel(root);
   }
 
   // ── 주간 일정 (v1.28.0) — 게임 패널 8호 ────────────────────────────
@@ -51869,6 +52410,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const mapAt = box.querySelector('[data-sct-mount="map"]'), mapNow = mapAt && mapViewNow();
     if (mapNow) mapBody(mapAt, mapNow, { led: view.led });
     const talkAt = box.querySelector('[data-sct-mount="messenger"]'), settle = talkAt && talkBody(talkAt, root, view);   // 💬 톡방 (v1.41.0)
+    const castAt = box.querySelector('[data-sct-mount="stream"]'), settleCast = castAt && castBody(castAt, root);   // 🔴 라이브 방송 (v1.42.0)
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
       if (!b) { if (ev.target === root) closeGamePanel(); return; }
@@ -51885,6 +52427,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const now = root.querySelector('.sct-view');
     if (at && now && now.getAttribute('data-sct-view') === at.id) now.scrollTop = at.top;
     if (settle) settle();
+    if (settleCast) settleCast();
     ledMod.lightLeds(box, window).catch((e) => console.log('[simcore] 전광판 글자 실패:', e.message));   // 💡 (v1.34.0)
   }
 
@@ -52335,6 +52878,108 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     renderGamePanel();
     await updateControlStrip();
     if (panelBuilt) renderPanel();
+  }
+
+  // ── 🔴 라이브 방송 (v1.42.0) — 채팅 더 보기 · 보내기. 규칙은 stream.js, 그림은 streamview.js ──
+  /** 우상단 단추 · 메시지 안 [보내기] — 태블릿에 방송 앱이 있으면 그 앱으로, 없으면 판 하나로 */
+  async function castOpen() {
+    const tab = schema?.party?.nav === 'apps' ? partyMod.partyTabs(schema).find((t) => t.panel === 'stream') : null;
+    await openGamePanel(tab ? 'party' : 'stream', tab ? tab.id : null);
+  }
+
+  /** 화면에 떠 있는 마지막 라이브 글의 채팅 칸만 갈아 끼운다 — 글을 다시 그리면 읽던 자리를 잃는다. note = 채팅 아래 한 줄 */
+  async function castPaint(note = '') {
+    const s = session?.current?.stream;
+    if (!s || !s.live || hitState !== 'on' || !hitDoc) return;
+    const used = [];
+    try {
+      const top = (await vnFrames(used)).reduce((a, b) => (!a || b.n > a.n ? b : a), null);
+      if (!top || !/sim-vn-live/.test(top.cls)) return;
+      const [list, line, box] = await Promise.all(['sim-cast-list', 'sim-cast-note', 'sim-cast-chat'].map((c) => vnPart(top.el, c, used)));
+      const mem = vnMem(), at = mem.at.get(top.n)?.i ?? 0, pages = Math.max(1, mem.pages.get(top.n)?.length ?? 1);
+      const html = castView.castList(s.chat, { from: s.live.from, pages, at, all: s.live.all === 1 })
+        .replace(/class="([^"]*)"/g, (_, cls) => `class="${cls.split(/\s+/).filter(Boolean).map((c) => (/^x-risu-/.test(c) ? c : `x-risu-${c}`)).join(' ')}"`);   // 메시지 CSS의 접두 규칙 그대로
+      if (list) { if (typeof list.setInnerHTML === 'function') await list.setInnerHTML(html); else list.innerHTML = html; }
+      if (line) await line.setTextContent(note);
+      if (box) await vnSetClass(box, 'sim-cast-busy', castBusy);
+    } catch (e) { console.log('[simcore] 방송 채팅 제자리 갱신 실패:', e.message); }
+    finally { vnFree(used); }
+  }
+
+  /** 채팅만 더 받는다 — 본문은 안 바뀐다. 보조 호출 한 번 */
+  async function castMore() {
+    if (castBusy || !session || !schema) return;
+    const tell = async (note) => { castUi.note = note || null; if (gameVisible) renderGamePanel(); await castPaint(note || ''); };
+    if (turnBusy) { await tell(TURN_BUSY_MSG); return; }
+    const sess0 = session, prompt = streamMod.refreshPrompt(schema, session.current, { narrative: await boardNarrative() });
+    if (!prompt || castBusy) return;
+    castBusy = true;
+    let note = '';
+    try {
+      await tell('채팅을 받는 중…');
+      const res = await callAuxLLM(prompt, 900);
+      if (sess0 !== session || turnBusy) { note = '기다리는 사이 이야기가 넘어가서 받은 채팅을 버렸어요'; return; }
+      if (res && res.blocked) note = '이 환경은 플러그인의 직접 보조 호출이 막혀 있어 채팅을 더 받을 수 없어요';
+      else if (typeof res !== 'string') note = '채팅을 못 받았어요 — 보조 모델을 확인해 주세요';
+      else {
+        const list = streamMod.parseRefresh(res, engine.extractJsonObject);
+        if (list && streamMod.applyMore(schema, session.current, list)) await boardSaveNow('방송 채팅');
+        else { note = '채팅을 못 알아들었어요 — 다시 눌러 주세요'; console.log('[simcore] 방송 채팅 파싱 실패:', res.slice(0, 200)); }
+      }
+    } catch (e) { note = `채팅을 못 받았어요 — ${e.message}`; }
+    finally { castBusy = false; if (sess0 === session) await tell(note); }
+  }
+
+  /** 채팅 · 후원을 보낸다 — 돈은 이때 한 번 빠지고, 다음 전송에 실린다 */
+  async function castSend() {
+    if (!session || castSending) return;
+    if (turnBusy) { castUi.note = TURN_BUSY_MSG; renderGamePanel(); return; }   // 쓰던 글은 그대로 남는다
+    castSending = true;
+    try {
+      const r = engine.castSend(schema, session.current, { name: castUi.name, body: castUi.body, amount: castUi.amount });
+      if (!r.ok) { castUi.note = r.why; renderGamePanel(); return; }
+      session.current = r.state;
+      Object.assign(castUi, { body: '', amount: 0, note: null });
+      await commitPanelChanges({}, '방송 채팅');
+      await castPaint();
+    } finally { castSending = false; }
+  }
+
+  /** 보내는 판을 끼우고, 붙은 뒤 할 일(글칸 · 스크롤)을 돌려준다 */
+  function castBody(mount, old) {
+    const v = streamMod.panelView(schema, session.current);
+    if (!v) return null;
+    const was = document.activeElement, key = old.contains(was) ? was.getAttribute('data-scair') : null, caret = key ? [was.selectionStart, was.selectionEnd] : null;
+    if (castUi.amount && !v.give?.amounts.some((a) => a.n === castUi.amount && a.ok)) castUi.amount = 0;
+    mount.innerHTML = castView.renderPanelHtml(v, { ...castUi, busy: castBusy });
+    mount.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!b || b.disabled) return;
+      if (b.hasAttribute('data-scair-amt')) { castUi.amount = Number(b.getAttribute('data-scair-amt')) || 0; castUi.note = null; renderGamePanel(); }
+      else if (b.hasAttribute('data-scair-send')) castSend();
+      else if (b.hasAttribute('data-scair-more')) castMore();
+    });
+    for (const el of mount.querySelectorAll('input')) {
+      const k = el.getAttribute('data-scair');
+      el.oninput = () => { castUi[k] = el.value; };
+      el.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); castSend(); } };
+    }
+    return () => {
+      const log = mount.querySelector('.scair-log'), el = key && mount.querySelector(`[data-scair="${key}"]`);
+      if (log) log.scrollTop = log.scrollHeight;
+      if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(caret[0], caret[1]); } catch { /* 글이 짧아졌다 */ } }
+    };
+  }
+
+  function renderStreamPanel(root) {
+    const card = document.createElement('div'), title = document.createElement('div'), body = document.createElement('div');
+    card.className = 'scg-card scb-wide'; title.className = 'scg-title';
+    card.addEventListener('click', (ev) => ev.stopPropagation());
+    title.append(Object.assign(document.createElement('span'), { textContent: '📡 라이브 방송' }), Object.assign(document.createElement('button'), { className: 'scg-x', textContent: '✕', title: '닫기', onclick: () => closeGamePanel() }));
+    card.append(title, body);
+    const settle = castBody(body, root);
+    root.replaceChildren(card);
+    if (settle) settle();
   }
 
   // ── 커뮤니티 보드 패널 (v0.95) — 게임 패널 3호 ─────────────────

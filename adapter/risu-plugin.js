@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.41.0
-//@display-name SimCore (시뮬 엔진) v1.41.0 💬 톡방
+//@version 1.42.0
+//@display-name SimCore (시뮬 엔진) v1.42.0 🔴 라이브 방송
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,13 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.42.0 ───────────────────────────────────────────────
+// 🔴 라이브 방송 (2026-12-23, 바이오로이드 타이쿤 — 설계 docs/design-바이오로이드-라이브.md). stream을 안 적은 봇은 그대로다. VN 무대를 켠 봇에서만 된다.
+// - stream: { on, when, title, … } — when이 참인 채 온 응답은 무대가 방송 화면으로 바뀐다: 방송 화면(한 번에 세 명까지) · 본문 기둥 · 시청자 채팅. 끄면 쓰던 배치로 돌아온다.
+//   그 응답이 라이브였는지는 응답 단계에서 찍는다 — 켜고 꺼도 이미 나온 글의 모양은 안 바뀐다. 평소 무대는 두 명 그대로다.
+// - 채팅은 기존 보조 호출에 얹힌다(추가 호출 0). [채팅 더 보기]만 따로 한 번 부른다. 시청자 수와 후원은 시스템이 정한다(stream.gift).
+// - stream.send — 채팅 · 후원 보내기. 돈은 보낸 순간 빠지고 다음 응답에서 진행자가 반응한다. party.tabs[].panel: 'stream'이면 태블릿 앱으로.
 //
 // ── v1.41.0 ───────────────────────────────────────────────
 // 💬 톡방 (2026-12-23, 바이오로이드 타이쿤 — 설계 docs/design-바이오로이드-톡방.md). 새 칸을 안 적은 메신저는 그대로다.
@@ -3783,6 +3790,7 @@
   const boardMod = SimCore.require('board');       // 커뮤니티 보드 (v0.95)
   const shopMod = SimCore.require('shop');         // 상점 (v0.96)
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
+  const streamMod = SimCore.require('stream'), castView = SimCore.require('streamview');   // 🔴 라이브 방송 (v1.42.0) — 규칙 · 그림
   const talkMod = SimCore.require('msgrapp');      // 💬 톡방 앱 (v1.41.0) — 태블릿 안의 메신저 화면
   const questMod = SimCore.require('quest');       // 의뢰판 (v1.7.9)
   const mapMod = SimCore.require('map');           // 지도 (v1.23.0)
@@ -5337,6 +5345,7 @@
   let mapUi = { cat: null, sel: null, sheet: null }; // 지도 (v1.23.0): 분류 거르기 · 고른 장소 열쇠 · 구경 중인 장(v1.26.0, null = 지금 여기를 따라간다)
   let scheduleView = { confirm: false };             // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나
   let questBusy = false;
+  let castUi = { body: '', name: null, amount: 0, note: null }, castBusy = false, castSending = false;   // 라이브 방송 (v1.42.0): 쓰다 만 말 · 채팅 받는 중 · 보내는 중
   let msgrBusy = false;                             // 메신저 전용 보조 호출 진행 중
   let msgrBusyRoom = null;                          // 그 답장을 기다리는 방 (v1.41.0)
   let startPresetId = null;  // 이 캐릭터에 저장된 새 시작 프리셋 (v0.85.2 — 새 채팅마다 자동 적용)
@@ -6971,6 +6980,7 @@
         if (auxPrompt.includes('시스템 상점 첫 입고')) auxCap += 2400;
         if (auxPrompt.includes('게시판은 세계와 함께 굴러간다')) auxCap += 800;
         if (auxPrompt.includes('주기 기사]')) auxCap += 400;
+        if (auxPrompt.includes('[생방송 채팅]')) auxCap += 700;        // 라이브 채팅 8~12줄 (v1.42.0)
         if (auxPrompt.includes('먼저 메시지를 보낼')) auxCap += 300;   // 메신저 선톡 (v1.2.0)
         if (auxPrompt.includes('먼저 편지를 보낼')) auxCap += 700;     // 편지 선톡 (v1.13.2 medium 'letter' — 한 통 600자)
         if (auxPrompt.includes('의뢰판 첫 게시]') || auxPrompt.includes('의뢰판 보충 게시]')) auxCap += 900; // 의뢰판 (v1.7.9)
@@ -6999,6 +7009,8 @@
             if (parsed.msgr && msgrMod.msgrConfig(schema)) {
               msgrMod.applyDelta(schema, session.current, parsed.msgr);
             }
+            // 라이브 채팅 (v1.42.0) — 후원은 응답 단계가 이미 붙였다
+            if (parsed.stream && streamMod.streamConfig(schema)) { streamMod.applyLines(schema, session.current, parsed.stream); castPaint().catch(() => {}); }
             // 의뢰판 게시 (v1.7.9) — 지연 경로에서도 적용
             if (parsed.quests && questMod.questConfig(schema)) {
               questMod.applyOffers(schema, session.current, parsed.quests, { now: questMod.nowOf(schema, session.current, engine.makeLookup) });
@@ -7176,7 +7188,8 @@
       let prev = -1;
       for (const k of mem.chars.keys()) if (k < n && k > prev) prev = k;
       // vn.actions (v1.31.0) — 전체화면 단추 칸에 함께 둘 액션(하루 마감처럼 늘 쓰는 것). 누르면 상태창 단추와 같은 길로 걸린다
-      const acts = (cfg.actions || []).map((id) => (schema.actions || []).find((a) => a.id === id)).filter(Boolean).map((a) => ({ key: `act_${a.id}`, kind: 'action', tab: a.id, label: a.label ?? a.id, icon: '', armed: vnArmed().includes(a.id) }));
+      const onAir = base.cast && st.stream && st.stream.live ? st.stream : null;   // 🔴 라이브 방송 (v1.42.0) — 이 글이 나올 때 라이브였나(스냅샷)
+      const acts = [...(cfg.actions || []), ...(onAir ? streamMod.streamConfig(sch)?.actions || [] : [])].map((id) => (schema.actions || []).find((a) => a.id === id)).filter(Boolean).map((a) => ({ key: `act_${a.id}`, kind: 'action', tab: a.id, label: a.label ?? a.id, icon: '', armed: vnArmed().includes(a.id) }));
       const buttons = cfg.buttonsPct ? [...utilButtonSpecs(), ...acts] : [];
       // 지금 보는 묶음 (v1.35.0) — 글머리가 바뀌면(리롤 · 새 글) 처음부터, 뒤가 자라는 중이면 읽던 자리 그대로
       const sig = content.replace(/^\s+/, '').slice(0, 24);
@@ -7192,6 +7205,7 @@
         moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
+        cast: onAir ? { live: onAir.live, chat: onAir.chat, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok } : null,
         at: { i: at.i, age: at.done ? 1e9 : Date.now() - at.t },
         fresh: n >= last && !at.done && Date.now() - at.t < 300,   // 막 온 글 — 첫 그림의 표정 효과를 한 번 튼다. 뒤이어 다시 그릴 때는 안 튼다 (v1.39.0)
         fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged } : null,
@@ -7288,12 +7302,13 @@
         if (up !== !!me.up) { me.up = up; syncUtilButtons().catch(() => {}); }
         if (me.miss) return;
         const top = frames.reduce((a, b) => (b.n > a.n ? b : a));
+        me.live = /sim-vn-live/.test(top.cls);   // 라이브 방송은 제 배치가 있다 — 가운데 배치 · 대화창 숨기기를 안 건다 (v1.42.0)
         const rects = await Promise.all(frames.map((f) => f.el.getBoundingClientRect()));
         const place = () => { me.pin = { left: t.left - me.comp.x, top: t.top - me.comp.y, width: t.width, height: t.height, fit: me.fit }; return top.el.setStyleAttribute(vnMod.vnPinStyle(me.pin)); };
         const off = (r) => Math.max(Math.abs(r.left - t.left), Math.abs(r.top - t.top), Math.abs(r.width - t.width), Math.abs(r.height - t.height)) > 1;
         // 상태창 칸은 내용만큼만 — 대사창이 그 바로 밑에서 시작하게 높이를 재서 싣는다 (v1.35.0)
         const fit = async () => {
-          if (me.hidden || gone()) return;
+          if (me.hidden || me.live || gone()) return;
           const st = await top.el.querySelector('[class*="sim-status"]');
           used.push(st);
           const a = st && await st.getBoundingClientRect();
@@ -7321,7 +7336,7 @@
           me.n = top.n;
           if (!off(rects[i])) { await fit(); await marks(); continue; }
           await place();
-          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden], ['sim-vn-center', me.center], ['sim-vn-paged', me.paged]]) await vnSetClass(top.el, c, on);
+          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden && !me.live], ['sim-vn-center', me.center && !me.live], ['sim-vn-paged', me.paged]]) await vnSetClass(top.el, c, on);
           me.pins++;
           if (gone()) return;
           const r = await top.el.getBoundingClientRect();
@@ -7330,6 +7345,10 @@
             if (!gone()) await place();
           }
           await fit();
+          if (me.live && me.paged && !gone()) {   // 라이브 — 읽은 글이 위에 남는다. 다시 그려진 틀은 맨 위로 돌아가 있으니 지금 글까지 내린다 (v1.42.0)
+            const now = await vnPart(top.el, `sim-vn-pg-${vnMem().at.get(top.n)?.i ?? 0}`, used);
+            if (now) await now.scrollIntoView({ behavior: 'auto', block: 'start' });
+          }
         }
       } catch (e) { console.log('[simcore] VN 전체화면 맞추기 실패:', e.message); }
     };
@@ -7387,6 +7406,8 @@
       await off;
       return;
     }
+    if (hit.op === 'chat') { await castMore(); return; }   // 라이브 방송 — 메시지 안에서도 눌린다 (v1.42.0)
+    if (hit.op === 'say') { await castOpen(); return; }
     if (!vnFs) return;   // 나머지 단추는 전체화면에만 있다
     if (hit.op === 'btn') {
       const sp = vnMem().btns.get(vnFs.n)?.[hit.idx];   // 그 틀을 그릴 때의 목록 — 그사이 상점 문이 닫혀도 번호가 안 밀린다
@@ -7413,7 +7434,7 @@
     const part = async (q) => { const el = await f.el.querySelector(q); used.push(el); return el; };
     const f = (await vnFrames(used)).find((q) => q.n === vnFs?.n);
     if (!f || !(await inside(f.el))) return hitDoc;
-    for (const c of ['sim-vn-pgbar', 'sim-status', 'sim-vn-btns']) {
+    for (const c of ['sim-cast-chat', 'sim-vn-pgbar', 'sim-status', 'sim-vn-btns']) {
       const el = await part(`[class*="${c}"]`);
       if (await inside(el)) return el;
     }
@@ -7427,7 +7448,7 @@
    */
   async function vnTurn(step) {
     const me = vnFs;
-    if (!me || me.hidden || !me.paged) return;   // 스크롤로 읽을 때는 눌러도 가만히
+    if (!me || (me.hidden && !me.live) || !me.paged) return;   // 스크롤로 읽을 때는 눌러도 가만히
     const mem = vnMem(), used = [];
     try {
       const f = (await vnFrames(used)).find((q) => q.n === me.n);
@@ -7464,6 +7485,7 @@
       await Promise.all([
         vnSetClass(next, 'sim-vn-done', step < 0), vnSetClass(next, 'sim-vn-at', true), vnSetClass(now, 'sim-vn-at', false),
         on && vnSetClass(on, 'sim-vn-lon', true), off && vnSetClass(off, 'sim-vn-lon', false),
+        ...(me.live && step > 0 ? (await vnList(f.el, `.x-risu-sim-cast-r-${to},.sim-cast-r-${to}`, used)).map((el) => vnSetClass(el, 'sim-cast-on', true)) : []),   // 읽는 만큼 채팅도 올라온다
         vnSetClass(f.el, 'sim-vn-last', to === pages.length - 1), no && no.setTextContent(`${to + 1} / ${pages.length}`),
       ]);
       await next.scrollIntoView({ behavior: 'auto', block: 'start' });
@@ -7673,6 +7695,8 @@
       }
       // 지도 (v1.23.0) — 게임 패널 7호. 보기 전용이라 게이트가 없다
       const mp = mapMod.mapButtonSpec(schema);
+      // 라이브 방송 (v1.42.0) — 방송 중이고 태블릿에 방송 앱이 없을 때만
+      if (streamMod.streamConfig(schema) && !inTablet('stream') && streamMod.isLive(schema, session.current)) specs.push({ key: 'stream', kind: 'stream', tab: null, label: '방송 채팅', icon: '📡' });
       if (mp && !inTablet('map')) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
       const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0)
       if (sc && !inTablet('schedule')) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
@@ -8013,7 +8037,7 @@
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -8061,6 +8085,7 @@
     mapBgShown = { sheet: null, url: null, ask: null };
     mapUi = { cat: null, sel: null, sheet: null };   // 지도는 열 때마다 전체·고른 것 없이 · 지금 여기의 장부터
     scheduleView = { confirm: false };               // 주간 일정은 경고 상자 닫힌 채로
+    castUi = { body: '', name: null, amount: 0, note: null };
     applyGameCss();
     // 편집기 패널이 같은 컨테이너에 있다 — 겹치면 안 되므로 자리를 비켜 준다
     const editorRoot = document.getElementById('sc-root');
@@ -8093,6 +8118,7 @@
     else if (gameKind === 'quest') renderQuestPanel(root);
     else if (gameKind === 'map') renderMapPanel(root);
     else if (gameKind === 'schedule') renderSchedulePanel(root);
+    else if (gameKind === 'stream') renderStreamPanel(root);
   }
 
   // ── 주간 일정 (v1.28.0) — 게임 패널 8호 ────────────────────────────
@@ -8438,6 +8464,7 @@
     const mapAt = box.querySelector('[data-sct-mount="map"]'), mapNow = mapAt && mapViewNow();
     if (mapNow) mapBody(mapAt, mapNow, { led: view.led });
     const talkAt = box.querySelector('[data-sct-mount="messenger"]'), settle = talkAt && talkBody(talkAt, root, view);   // 💬 톡방 (v1.41.0)
+    const castAt = box.querySelector('[data-sct-mount="stream"]'), settleCast = castAt && castBody(castAt, root);   // 🔴 라이브 방송 (v1.42.0)
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
       if (!b) { if (ev.target === root) closeGamePanel(); return; }
@@ -8454,6 +8481,7 @@
     const now = root.querySelector('.sct-view');
     if (at && now && now.getAttribute('data-sct-view') === at.id) now.scrollTop = at.top;
     if (settle) settle();
+    if (settleCast) settleCast();
     ledMod.lightLeds(box, window).catch((e) => console.log('[simcore] 전광판 글자 실패:', e.message));   // 💡 (v1.34.0)
   }
 
@@ -8904,6 +8932,108 @@
     renderGamePanel();
     await updateControlStrip();
     if (panelBuilt) renderPanel();
+  }
+
+  // ── 🔴 라이브 방송 (v1.42.0) — 채팅 더 보기 · 보내기. 규칙은 stream.js, 그림은 streamview.js ──
+  /** 우상단 단추 · 메시지 안 [보내기] — 태블릿에 방송 앱이 있으면 그 앱으로, 없으면 판 하나로 */
+  async function castOpen() {
+    const tab = schema?.party?.nav === 'apps' ? partyMod.partyTabs(schema).find((t) => t.panel === 'stream') : null;
+    await openGamePanel(tab ? 'party' : 'stream', tab ? tab.id : null);
+  }
+
+  /** 화면에 떠 있는 마지막 라이브 글의 채팅 칸만 갈아 끼운다 — 글을 다시 그리면 읽던 자리를 잃는다. note = 채팅 아래 한 줄 */
+  async function castPaint(note = '') {
+    const s = session?.current?.stream;
+    if (!s || !s.live || hitState !== 'on' || !hitDoc) return;
+    const used = [];
+    try {
+      const top = (await vnFrames(used)).reduce((a, b) => (!a || b.n > a.n ? b : a), null);
+      if (!top || !/sim-vn-live/.test(top.cls)) return;
+      const [list, line, box] = await Promise.all(['sim-cast-list', 'sim-cast-note', 'sim-cast-chat'].map((c) => vnPart(top.el, c, used)));
+      const mem = vnMem(), at = mem.at.get(top.n)?.i ?? 0, pages = Math.max(1, mem.pages.get(top.n)?.length ?? 1);
+      const html = castView.castList(s.chat, { from: s.live.from, pages, at, all: s.live.all === 1 })
+        .replace(/class="([^"]*)"/g, (_, cls) => `class="${cls.split(/\s+/).filter(Boolean).map((c) => (/^x-risu-/.test(c) ? c : `x-risu-${c}`)).join(' ')}"`);   // 메시지 CSS의 접두 규칙 그대로
+      if (list) { if (typeof list.setInnerHTML === 'function') await list.setInnerHTML(html); else list.innerHTML = html; }
+      if (line) await line.setTextContent(note);
+      if (box) await vnSetClass(box, 'sim-cast-busy', castBusy);
+    } catch (e) { console.log('[simcore] 방송 채팅 제자리 갱신 실패:', e.message); }
+    finally { vnFree(used); }
+  }
+
+  /** 채팅만 더 받는다 — 본문은 안 바뀐다. 보조 호출 한 번 */
+  async function castMore() {
+    if (castBusy || !session || !schema) return;
+    const tell = async (note) => { castUi.note = note || null; if (gameVisible) renderGamePanel(); await castPaint(note || ''); };
+    if (turnBusy) { await tell(TURN_BUSY_MSG); return; }
+    const sess0 = session, prompt = streamMod.refreshPrompt(schema, session.current, { narrative: await boardNarrative() });
+    if (!prompt || castBusy) return;
+    castBusy = true;
+    let note = '';
+    try {
+      await tell('채팅을 받는 중…');
+      const res = await callAuxLLM(prompt, 900);
+      if (sess0 !== session || turnBusy) { note = '기다리는 사이 이야기가 넘어가서 받은 채팅을 버렸어요'; return; }
+      if (res && res.blocked) note = '이 환경은 플러그인의 직접 보조 호출이 막혀 있어 채팅을 더 받을 수 없어요';
+      else if (typeof res !== 'string') note = '채팅을 못 받았어요 — 보조 모델을 확인해 주세요';
+      else {
+        const list = streamMod.parseRefresh(res, engine.extractJsonObject);
+        if (list && streamMod.applyMore(schema, session.current, list)) await boardSaveNow('방송 채팅');
+        else { note = '채팅을 못 알아들었어요 — 다시 눌러 주세요'; console.log('[simcore] 방송 채팅 파싱 실패:', res.slice(0, 200)); }
+      }
+    } catch (e) { note = `채팅을 못 받았어요 — ${e.message}`; }
+    finally { castBusy = false; if (sess0 === session) await tell(note); }
+  }
+
+  /** 채팅 · 후원을 보낸다 — 돈은 이때 한 번 빠지고, 다음 전송에 실린다 */
+  async function castSend() {
+    if (!session || castSending) return;
+    if (turnBusy) { castUi.note = TURN_BUSY_MSG; renderGamePanel(); return; }   // 쓰던 글은 그대로 남는다
+    castSending = true;
+    try {
+      const r = engine.castSend(schema, session.current, { name: castUi.name, body: castUi.body, amount: castUi.amount });
+      if (!r.ok) { castUi.note = r.why; renderGamePanel(); return; }
+      session.current = r.state;
+      Object.assign(castUi, { body: '', amount: 0, note: null });
+      await commitPanelChanges({}, '방송 채팅');
+      await castPaint();
+    } finally { castSending = false; }
+  }
+
+  /** 보내는 판을 끼우고, 붙은 뒤 할 일(글칸 · 스크롤)을 돌려준다 */
+  function castBody(mount, old) {
+    const v = streamMod.panelView(schema, session.current);
+    if (!v) return null;
+    const was = document.activeElement, key = old.contains(was) ? was.getAttribute('data-scair') : null, caret = key ? [was.selectionStart, was.selectionEnd] : null;
+    if (castUi.amount && !v.give?.amounts.some((a) => a.n === castUi.amount && a.ok)) castUi.amount = 0;
+    mount.innerHTML = castView.renderPanelHtml(v, { ...castUi, busy: castBusy });
+    mount.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!b || b.disabled) return;
+      if (b.hasAttribute('data-scair-amt')) { castUi.amount = Number(b.getAttribute('data-scair-amt')) || 0; castUi.note = null; renderGamePanel(); }
+      else if (b.hasAttribute('data-scair-send')) castSend();
+      else if (b.hasAttribute('data-scair-more')) castMore();
+    });
+    for (const el of mount.querySelectorAll('input')) {
+      const k = el.getAttribute('data-scair');
+      el.oninput = () => { castUi[k] = el.value; };
+      el.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); castSend(); } };
+    }
+    return () => {
+      const log = mount.querySelector('.scair-log'), el = key && mount.querySelector(`[data-scair="${key}"]`);
+      if (log) log.scrollTop = log.scrollHeight;
+      if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(caret[0], caret[1]); } catch { /* 글이 짧아졌다 */ } }
+    };
+  }
+
+  function renderStreamPanel(root) {
+    const card = document.createElement('div'), title = document.createElement('div'), body = document.createElement('div');
+    card.className = 'scg-card scb-wide'; title.className = 'scg-title';
+    card.addEventListener('click', (ev) => ev.stopPropagation());
+    title.append(Object.assign(document.createElement('span'), { textContent: '📡 라이브 방송' }), Object.assign(document.createElement('button'), { className: 'scg-x', textContent: '✕', title: '닫기', onclick: () => closeGamePanel() }));
+    card.append(title, body);
+    const settle = castBody(body, root);
+    root.replaceChildren(card);
+    if (settle) settle();
   }
 
   // ── 커뮤니티 보드 패널 (v0.95) — 게임 패널 3호 ─────────────────

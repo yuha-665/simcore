@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.43.0
-//@display-name SimCore (시뮬 엔진) v1.43.0 🔊 표정 소리
+//@version 1.43.1
+//@display-name SimCore (시뮬 엔진) v1.43.1 🔊 표정 소리
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,9 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.43.1 ───────────────────────────────────────────────
+// 고침 (2026-12-23, 유저 실기 — 표정 동작은 되는데 소리만 없었다): 카드 추가 에셋 이름에 .mp3가 붙어 있으면(se_bounce.mp3) 소리가 없는 것으로 보고 [🔊] 단추까지 안 나오던 것.
 //
 // ── v1.43.0 ───────────────────────────────────────────────
 // 🔊 표정 소리 (2026-12-23, 바이오로이드 타이쿤). vn.fx.sound를 안 적은 봇은 그대로다.
@@ -7205,7 +7208,7 @@
       const fresh = n >= last && !at.done && Date.now() - at.t < 300;   // 막 온 글 — 첫 그림의 표정 효과를 한 번 튼다. 뒤이어 다시 그릴 때는 안 튼다 (v1.39.0)
       if (base.fx?.sound) {   // 표정 소리 (v1.43.0) — 막 온 글의 첫 그림 소리는 순찰이 한 번 튼다
         if (fresh && at.ring === undefined) at.ring = Date.now();
-        mem.sounds = [base.fx.sound.filter((x) => assets.set?.has(x.name)).length, base.fx.sound.length];
+        mem.sounds = [base.fx.sound.filter((x) => vnMod.soundFile(x.name, assets.set)).length, base.fx.sound.length];
       }
       const r = vnMod.renderVnMessage(stripMarkers(content), {
         cfg, n, assetSet: assets.set, picks: assets.picks,

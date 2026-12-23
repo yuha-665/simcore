@@ -24,6 +24,11 @@ const say = (...l) => l.map(([w, e, t]) => `<img="${w}.${e}">\n\n"${t || e}"`).j
   const html = draw(S.vn.fx), rings = [...html.matchAll(/sim-vn-layer sim-vn-l-(\d+)[^"]*?(?: sim-vn-(r[gw]-\d+))?"/g)].map((m) => m[2] || '-');
   eq('층마다: 튀기 · 흔들기는 기다렸다(rw), 다가오기는 바로(rg), 이어지는 표정과 카드에 없는 소리는 없음', rings, ['-', 'rw-0', '-', 'rw-1', 'rg-2', '-', 'rw-0']);
   eq('소리 자리: 이 글에 나오는 것만 한 번씩, 미리 받지 않는다', [...html.matchAll(/<audio class="sim-vn-se-(\d)" preload="none" src="\{\{raw::(\w+)\}\}">/g)].map((m) => m[2]), ['se_pop', 'se_mad', 'se_shy']);
+  // 리수는 추가 에셋 이름에 확장자를 붙여 두기도 한다(se_pop.mp3) — 유저 실기: 동작은 되는데 소리만 없었다 (v1.43.1)
+  const MP3 = NAMES.map((x) => (/^se_/.test(x) ? `${x}.mp3` : `${x}.webp`)).concat(NAMES.filter((x) => !/^se_/.test(x)));
+  const srcs = (h) => [...h.matchAll(/<audio class="sim-vn-se-\d" preload="none" src="\{\{raw::([^}]+)\}\}">/g)].map((m) => m[1]);
+  eq('카드 이름에 .mp3가 붙어 있어도 찾고, 부를 때는 카드에 있는 이름 그대로', srcs(draw(S.vn.fx, MP3)), ['se_pop.mp3', 'se_mad.mp3', 'se_shy.mp3']);
+  eq('봇이 .mp3까지 적었는데 카드에는 없어도 찾는다', srcs(draw({ ...S.vn.fx, sound: { 'se_pop.mp3': ['wow'] } })), ['se_pop']);
   ck('소리 자리에는 저절로 나는 것이 없다', !/autoplay/.test(html), '');
   const plain = draw({ ...S.vn.fx, sound: undefined });
   ck('안 적은 봇: 소리 흔적이 없다', !/sim-vn-(se|snd|ring|r[gw]-|mute)/.test(plain) && !/<audio/.test(plain), '');
@@ -52,7 +57,7 @@ const SND = { se_pop: wav(0.3), se_mad: wav(0.32), se_shy: wav(0.34).replace('au
       document.addEventListener('animationstart', (e) => { if (/simvn-(pop|shake)/.test(e.animationName)) MOVED.push([e.animationName, performance.now()]); }, true);
     }, SND);
     await p.addScriptTag({ content: page });
-    await p.evaluate(([s, v, n]) => { modulePackState.moduleAssetNames = n; window.KV = {}; Risuai.pluginStorage = { getItem: async (k) => KV[k] ?? null, setItem: async (k, x) => { KV[k] = x; } }; return T.boot(s, v); }, [S, { live_on: live }, NAMES]);
+    await p.evaluate(([s, v, n]) => { modulePackState.moduleAssetNames = n; window.KV = {}; Risuai.pluginStorage = { getItem: async (k) => KV[k] ?? null, setItem: async (k, x) => { KV[k] = x; } }; return T.boot(s, v); }, [S, { live_on: live }, NAMES.map((x) => (x === 'se_mad' ? 'se_mad.mp3' : x))]);   // 하나는 확장자가 붙은 이름으로 (v1.43.1)
     return p;
   };
   const heard = (p) => p.evaluate(() => { const l = HEARD.map((x) => x[0]); HEARD.length = MOVED.length = PUT.length = 0; return l; });

@@ -87,10 +87,13 @@ const soundName = (n) => filled(n) && !/[{}()<>"'\\|:\r\n]/.test(n);
 function soundList(x) {
   return isObj(x) ? Object.entries(x).filter(([n, l]) => soundName(n) && Array.isArray(l)).map(([n, l]) => ({ name: n.trim(), of: l.filter(filled).map((v) => v.trim()) })).filter((r) => r.of.length) : [];
 }
-/** 그림 이름 → 그 표정의 소리 이름. 카드에 그 소리가 있을 때만(have) */
+/** 봇에 적은 소리 이름 → 카드에 있는 이름 그대로, 없으면 null. 리수는 이름에 확장자를 붙여 두기도 한다(se_pop.mp3) — 실존 대조 Set은 그림 확장자만 떼므로 여기서 맞춘다 (v1.43.1) */
+const soundFile = (name, have) => { const b = String(name).replace(/\.mp3$/i, ''); return [name, b, `${b}.mp3`, `${b}.MP3`].find((n) => have?.has(n)) || null; };
+/** 그림 이름 → 그 표정의 소리(카드에 있는 이름). 카드에 그 소리가 있을 때만(have) */
 function soundOf(cfg, pack, name, have) {
   const list = cfg.fx?.sound, vals = list && pack ? Object.values(routeTag(pack, name) || {}) : [];
-  return vals.length ? list.find((r) => r.of.some((v) => vals.includes(v)) && have?.has(r.name))?.name || null : null;
+  for (const r of vals.length ? list : []) { const f = r.of.some((v) => vals.includes(v)) && soundFile(r.name, have); if (f) return f; }
+  return null;
 }
 /** 그림 이름 → 표정 효과. 그 팩의 칸 값 가운데 하나라도 표(fx.mood)에 있으면 그 효과 — 모델에게 새로 시키는 것이 없다 */
 function moodOf(cfg, pack, name) {
@@ -920,7 +923,7 @@ function renderVnMessage(content, ctx) {
   const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names });
   body.text = dropCues(body.text);   // 컷이 못 된 지시(줄 가운데 · 상한 뒤)는 글에서 걷는다
   if (cfg.fx?.mood) for (const c of body.cuts) if (c.kind === 'img') c.act = moodOf(cfg, ctx.packs.find((p) => p.id === c.pack), c.name);
-  const loud = !!cfg.fx?.sound?.some((r) => assetSet?.has(r.name));   // 카드에 소리가 하나라도 있나 (v1.43.0)
+  const loud = !!cfg.fx?.sound?.some((r) => soundFile(r.name, assetSet));   // 카드에 소리가 하나라도 있나 (v1.43.0)
   if (loud) for (const c of body.cuts) if (c.kind === 'img') c.se = soundOf(cfg, ctx.packs.find((p) => p.id === c.pack), c.name, assetSet);
   const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words, cfg.bg.fallback), assetSet) : null);
   const cues = body.cuts.filter((c) => c.cue), scenes = cues.length && ctx.cueScenes ? ctx.cueScenes(cues.map((c) => c.cue)) : [];
@@ -966,7 +969,7 @@ function renderVnMessage(content, ctx) {
 }
 
 module.exports = {
-  dropCues, cueState, VN_DEFAULTS, VN_RANGES, VN_POWER, VN_SKIES, VN_MOODS, moodOf, soundOf, skyFx, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
+  dropCues, cueState, VN_DEFAULTS, VN_RANGES, VN_POWER, VN_SKIES, VN_MOODS, moodOf, soundOf, soundFile, skyFx, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   placeBgName, vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
   tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
   vnCss, vnPinStyle, renderVnMessage, wrapPages, VN_READS, VN_TYPE_STEP,

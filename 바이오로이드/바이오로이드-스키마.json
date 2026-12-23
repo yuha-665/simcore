@@ -3681,6 +3681,12 @@
         "panel": "schedule"
       },
       {
+        "id": "talk",
+        "label": "메신저",
+        "icon": "💬",
+        "panel": "messenger"
+      },
+      {
         "id": "sky",
         "label": "일기예보",
         "icon": "🌤️",
@@ -4690,6 +4696,250 @@
       }
     ]
   },
+  "messenger": {
+    "label": "메신저",
+    "icon": "💬",
+    "carry": "day",
+    "firstChance": 0.06,
+    "cooldown": 10,
+    "guide": "정제소 벽마다 붙은 낡은 단말로 주고받는 톡이다. 한 통에 한두 문장, 그 사람 말투 그대로 — 이모티콘은 그 사람다울 때만. 매니저와 지금 같은 자리에 있는 사람은 먼저 톡을 보내지 않는다. 값 · 수량 · 날짜는 적힌 것만 쓰고, 거래나 약속을 새로 만들지 마라 — 사고파는 일은 톡이 아니라 장터에서 한다.",
+    "context": "[지금] {date}({weekday}) {tod} · 날씨 {weather} {temp}°C · 매니저는 {location}에 있다",
+    "people": {
+      "아즈키": {
+        "voice": "차분하고 성실하다. 공장 일과 장부를 꼼꼼히 챙기고 매니저에게 존댓말을 쓴다. 바깥세상(밀브룩, 통신판매 카탈로그)에 호기심이 많다.",
+        "now": "오늘 {a_now} · 컨디션 {a_cond} · 기분 {a_mood} · 포만 {a_sat} · 매니저와의 친밀도 {a_int} (모두 100 만점) · 오늘 식탁 {dish_today}",
+        "status": "{a_now} · 컨디션 {a_cond} · 기분 {a_mood}",
+        "away": {
+          "when": "a_tank",
+          "say": "탱크에서 재조정 중"
+        },
+        "onTalk": [
+          {
+            "set": "a_care",
+            "expr": "clamp(a_care + 1, -5, 3)"
+          }
+        ]
+      },
+      "카나타": {
+        "voice": "Bright, crisp boyish-angel tone (\"boku\"-like energy) that explodes into breathless machine-gun talk the second she gets worked up; sharp reflexive pushback (\"No way that makes sense!\", \"That's totally weird!\"); switches cleanly from loud comedic panic to quiet, steady, resonant composure when dead serious",
+        "now": "오늘 {b_now} · 컨디션 {b_cond} · 기분 {b_mood} · 포만 {b_sat} · 매니저와의 친밀도 {b_int} (모두 100 만점) · 오늘 식탁 {dish_today}",
+        "status": "{b_now} · 컨디션 {b_cond} · 기분 {b_mood}",
+        "away": {
+          "when": "b_tank",
+          "say": "탱크에서 재조정 중"
+        },
+        "onTalk": [
+          {
+            "set": "b_care",
+            "expr": "clamp(b_care + 1, -5, 3)"
+          }
+        ]
+      },
+      "브램 머서": {
+        "voice": "말이 짧고 무뚝뚝한 반말. 잡화점을 하며 픽업트럭을 모는 장사꾼이다. 술 이야기면 반색하고, 가끔 마을 소문을 한마디 흘린다.",
+        "now": "정제소에 넣은 술 주문 — {(order_good == \"술\") and order_left > 0 ? order_left + \"병 남음, \" + order_due : \"지금은 없다\"} · 이달 술값은 {liquor_adj > 0 ? \"올랐다\" : (liquor_adj < 0 ? \"내렸다\" : \"평소와 같다\")}"
+      }
+    },
+    "rooms": [
+      {
+        "id": "home",
+        "label": "정제소 식구",
+        "icon": "🏭",
+        "members": [
+          "아즈키",
+          {
+            "name": "카나타",
+            "when": "b_in"
+          }
+        ]
+      },
+      {
+        "id": "a",
+        "icon": "🧬",
+        "members": [
+          "아즈키"
+        ]
+      },
+      {
+        "id": "b",
+        "icon": "🧬",
+        "members": [
+          "카나타"
+        ],
+        "when": "b_in"
+      },
+      {
+        "id": "bram",
+        "icon": "🛻",
+        "sub": "마을 외곽 잡화점",
+        "members": [
+          "브램 머서"
+        ]
+      },
+      {
+        "id": "coop",
+        "label": "섹터 7 협동조합",
+        "icon": "🌾",
+        "sub": "주문 · 시세 · 날씨 알림",
+        "notice": true
+      },
+      {
+        "id": "bank",
+        "label": "중앙신용청",
+        "icon": "🏦",
+        "sub": "이자와 빚 알림",
+        "notice": true
+      }
+    ],
+    "notices": [
+      {
+        "id": "a_hello",
+        "room": "a",
+        "when": "true",
+        "text": "매니저님, 단말 연결됐습니다. 필요하신 일이 있으면 여기로도 말씀해 주세요."
+      },
+      {
+        "id": "b_hello",
+        "room": "b",
+        "when": "true",
+        "text": "연결됐다! 이거 진짜 가는 거 맞죠?! 저 카나타예요!"
+      },
+      {
+        "id": "bram_hello",
+        "room": "bram",
+        "when": "true",
+        "text": "정제소 새 매니저지. 잡화점 브램이다. 술 남으면 딴 데 넘기지 말고 나한테 먼저 보여 줘."
+      },
+      {
+        "id": "coop_order",
+        "room": "coop",
+        "when": "(order_next == \"우유\" or order_next == \"꿀\") or (order_next == \"없음\" and (order_good == \"우유\" or order_good == \"꿀\") and order_left > 0)",
+        "key": "(order_next == \"우유\" or order_next == \"꿀\") ? week + 1 : week - (2 - order_weeks)",
+        "go": "market",
+        "title": "새 납품 주문",
+        "text": "{(order_next == \"우유\" or order_next == \"꿀\") ? order_next + \" \" + (order_next == \"우유\" ? 45 : (order_next == \"꿀\" ? 22 : (order_next == \"술\" ? 15 : 0))) : order_good + \" \" + order_left}병\n{(order_next == \"우유\" or order_next == \"꿀\") ? \"내일부터 2주 안에\" : order_due}\n다 채우시면 웃돈 {order_bonus}cr를 드립니다."
+      },
+      {
+        "id": "coop_due",
+        "room": "coop",
+        "when": "weekday == \"일\" and (order_good == \"우유\" or order_good == \"꿀\") and order_left > 0 and order_weeks <= 1",
+        "key": "week",
+        "go": "shop",
+        "title": "납품 마지막 날",
+        "text": "{order_good} {order_left}병이 남았습니다. 오늘 밤에 마감합니다."
+      },
+      {
+        "id": "coop_done",
+        "room": "coop",
+        "when": "(order_good == \"우유\" or order_good == \"꿀\") and order_left == 0",
+        "quiet": true,
+        "title": "납품 확인",
+        "text": "{order_good} 주문을 모두 받았습니다. 웃돈까지 장부에 넣었습니다."
+      },
+      {
+        "id": "bram_order",
+        "room": "bram",
+        "when": "(order_next == \"술\") or (order_next == \"없음\" and (order_good == \"술\") and order_left > 0)",
+        "key": "(order_next == \"술\") ? week + 1 : week - (2 - order_weeks)",
+        "go": "market",
+        "title": "술 주문",
+        "text": "{(order_next == \"술\") ? order_next + \" \" + (order_next == \"우유\" ? 45 : (order_next == \"꿀\" ? 22 : (order_next == \"술\" ? 15 : 0))) : order_good + \" \" + order_left}병\n{(order_next == \"술\") ? \"내일부터 2주 안에\" : order_due}\n다 채우면 {order_bonus}cr 더 얹어 준다."
+      },
+      {
+        "id": "bram_due",
+        "room": "bram",
+        "when": "weekday == \"일\" and (order_good == \"술\") and order_left > 0 and order_weeks <= 1",
+        "key": "week",
+        "go": "shop",
+        "title": "오늘까지다",
+        "text": "{order_good} {order_left}병이 아직 안 왔어. 문 닫기 전에 보내."
+      },
+      {
+        "id": "bram_done",
+        "room": "bram",
+        "when": "(order_good == \"술\") and order_left == 0",
+        "quiet": true,
+        "title": "잘 받았다",
+        "text": "약속한 웃돈도 넣었다. 다음에도 부탁해."
+      },
+      {
+        "id": "market",
+        "room": "coop",
+        "when": "market_next != \"—\"",
+        "key": "week",
+        "go": "market",
+        "title": "다음 달 시세표",
+        "text": "{market_next}\n오늘 밤부터 바뀝니다. 오늘까지는 이달 값입니다."
+      },
+      {
+        "id": "sky",
+        "room": "coop",
+        "when": "weekday == \"일\" and (hot_days >= 2 or cold_days >= 2)",
+        "key": "week",
+        "go": "sky",
+        "title": "날씨 주의",
+        "text": "다음 주 {hot_days >= 2 ? \"폭염 \" + hot_days + \"일\" : \"\"}{hot_days >= 2 and cold_days >= 2 ? \" · \" : \"\"}{cold_days >= 2 ? \"한파 \" + cold_days + \"일\" : \"\"}\n쉬는 날과 {cold_days >= 2 ? \"연료\" : \"식수\"}를 넉넉히 잡아 두세요."
+      },
+      {
+        "id": "rank",
+        "room": "coop",
+        "when": "rank >= 1",
+        "key": "rank",
+        "title": "새 등급 · {rank_name}",
+        "text": "이번 소식지에 정제소 이야기를 실었습니다. 이제 주문 웃돈은 {order_bonus}cr입니다."
+      },
+      {
+        "id": "relief",
+        "room": "coop",
+        "when": "relief_ok",
+        "key": "week",
+        "go": "shop",
+        "title": "살림이 어려우시면",
+        "text": "한 주 치 사료 · 식수 · 연료를 외상으로 실어 보내 드립니다. 갚으실 돈은 {relief_cost}cr입니다."
+      },
+      {
+        "id": "relief_sent",
+        "room": "coop",
+        "when": "relief_owed > 0",
+        "quiet": true,
+        "title": "외상으로 보냈습니다",
+        "text": "갚으실 돈 {relief_owed}cr"
+      },
+      {
+        "id": "rent",
+        "room": "bank",
+        "when": "weekday == \"일\" and interest > 0 and not interest_paid",
+        "key": "week",
+        "go": "shop",
+        "title": "이번 주 이자 {interest}cr",
+        "text": "오늘 안에 내 주십시오. 넘기면 연체로 적고 이자를 빚에 얹습니다.\n남은 빚 {debt}cr"
+      },
+      {
+        "id": "rent_paid",
+        "room": "bank",
+        "when": "weekday == \"일\" and interest_paid and debt > 0",
+        "key": "week",
+        "quiet": true,
+        "title": "납부 확인",
+        "text": "이번 주 이자를 받았습니다.\n남은 빚 {debt}cr"
+      },
+      {
+        "id": "late",
+        "room": "bank",
+        "when": "late > 0",
+        "key": "late",
+        "title": "연체 {late}회",
+        "text": "밀린 이자를 빚에 얹었습니다. 남은 빚 {debt}cr\n{late >= 2 ? \"이어지면 설비를 차압할 수 있습니다.\" : \"\"}"
+      },
+      {
+        "id": "debt_clear",
+        "room": "bank",
+        "when": "debt <= 0",
+        "title": "완납 증명",
+        "text": "빚을 모두 갚으셨습니다. 정제소는 이제 온전히 매니저님의 것입니다."
+      }
+    ]
+  },
   "rules": {
     "randomEvents": {
       "gauge": {
@@ -5612,7 +5862,7 @@
   },
   "promptState": {
     "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n몸과 날씨: {sky_note}\n아즈키: 오늘 {a_now} · 컨디션 {a_cond} · 기분 {a_mood} · 포만 {a_sat} · 친밀도 {a_int} · 지난 하루 {a_say}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 친밀도 \" + b_int + \" · 지난 하루 \" + b_say : \"\"}\n창고: 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg · 사료 {feed}포대 · 재료 콩 {bean} 사탕무 {beet} 채소 {veg} 고기 {meat}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name} · 배양조 {grow_label}\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}) · 연체 {late}회{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: 이달 {market} (한 병 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{news != \"\" ? \"소식: \" + news : \"\"}",
-    "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[마을] 밀브룩에서 갈 수 있는 곳은 현황에 적힌 곳뿐이다 — 거기 없는 시설은 아직 생기지 않았다. 쉬는 날 나들이는 현황대로 다녀온 것으로 친다.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
+    "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[메신저] 정제소 식구와 거래처는 낡은 벽 단말의 메신저로도 연락한다 — 오간 톡은 [메신저]에 적힌 것만 사실이다.\n[마을] 밀브룩에서 갈 수 있는 곳은 현황에 적힌 곳뿐이다 — 거기 없는 시설은 아직 생기지 않았다. 쉬는 날 나들이는 현황대로 다녀온 것으로 친다.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
   },
   "updater": {
     "allow": [

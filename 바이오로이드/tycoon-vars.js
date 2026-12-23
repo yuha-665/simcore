@@ -967,6 +967,69 @@ console.log('━━ 🏘️ 밀브룩 ━━');
   });
 }
 
+console.log('━━ 💬 톡방 ━━');
+{
+  const M = SC.require('messenger'), room = (st, key) => st.msgr.rooms.find((r) => r.key === key), titles = (st, key) => room(st, key).msgs.map((m) => m.title || m.body);
+  const calm = (schema = S) => { const q = JSON.parse(J(schema)); delete q.rules.randomEvents; return q; };   // 첫 소식 · 등급 사건은 그대로
+  const LIVE = { feed: 99, water: 99, fuel: 99, power: 100, a_cond: 100, a_mood: 60, credits: 5000 };
+  const send = (schema, st, key, body) => M.userMsg(schema, st, room(st, key).id, body), answer = (schema, st, key, from) => M.applyDelta(schema, st, [{ id: room(st, key).id, msgs: [{ from, body: '네' }] }]);
+  check('톡방 — 합류 전에는 카나타가 방 · 답장 요청 · 본편 어디에도 없다. 깨어나면 제 방과 단체방이 생긴다', () => {
+    const Q2 = calm(TWO); let s = turn(Q2, fresh(Q2), {}).state; send(Q2, s, 'a', '다들 어디 있어?');
+    const before = [J(s.msgr), M.interactionPrompt(Q2, s, room(s, 'a').id, {}), String(engine.sendPhase(Q2, s, { rng: seededRng('t', 1, 's') }).promptBlock)].filter((x) => x.includes('카나타')).length, names = M.appView(Q2, s).rooms.map((r) => r.name).sort().join();
+    s = turn(Q2, withVars(s, { b_in: true }), {}).state;
+    return [!before && names === '브램 머서,섹터 7 협동조합,아즈키,중앙신용청' && M.appView(Q2, s).rooms.length === 6 && titles(s, 'b').length === 1 && room(s, 'home').members.join() === '아즈키,카나타', J([before, names, titles(s, 'b')])];
+  });
+  const weeks = (step) => {   // 여덟 주를 살며 일요일마다 이자를 내고, 주문은 짝수 번째만 채운다
+    const Q2 = calm(); let s = fresh(Q2, LIVE), bills = 0, starts = 0, last = null; const orders = [];
+    for (let i = 0; i < 80 && look(Q2, s, 'week') <= 8; i++) {
+      s = withVars(s, LIVE);
+      if (look(Q2, s, 'weekday') === '일' && !s.vars.interest_paid) { bills++; s = engine.runInstant(Q2, s, 'pay_interest').state; }
+      const id = `${s.vars.order_good}|${look(Q2, s, 'week') - (2 - s.vars.order_weeks)}`;
+      if (s.vars.order_good !== '없음' && id !== last) { last = id; starts++; orders.push(s.vars.order_good); }
+      if (starts % 2 === 0 && s.vars.order_left > 0) { const g = GOODS[s.vars.order_good]; s = withVars(s, { [g.v]: 60, [g.val]: 600 }); s = engine.runInstant(Q2, s, 'deliver').state; }
+      s = turn(Q2, s, step(Q2, s)).state;
+    }
+    const all = [...room(s, 'coop').msgs, ...room(s, 'bram').msgs, ...room(s, 'bank').msgs], n = (re) => all.filter((m) => re.test(m.title || '')).length;
+    return { bills, starts, rent: n(/^이번 주 이자/), paid: n(/^납부 확인/), order: n(/^(새 납품|술) 주문/), done: n(/^(납품 확인|잘 받았다)/), junk: all.filter((m) => /[{}]|undefined|NaN|null/.test(m.body + (m.title || ''))).length, orders: orders.join('') };
+  };
+  const fair = (r) => r.bills === 8 && r.rent === 8 && r.paid === 8 && r.starts >= 4 && r.order - r.starts >= 0 && r.order - r.starts <= 1 && !r.junk;   // 마지막 일요일의 예고 한 통은 아직 시작 전일 수 있다
+  check('톡방 — 여덟 주를 🌙로 살면 이자 · 영수증은 일요일마다 한 통, 주문은 주문마다 한 통', () => { const r = weeks(() => ({ arm: ['sleep'] })); return [fair(r) && r.done >= 2, J(r)]; });
+  check('톡방 — ⏩로 건너뛰어도 똑같이 온다', () => { const r = weeks((Q2, s) => (['월', '화', '수', '목', '금'].includes(look(Q2, s, 'weekday')) ? { ff: true } : { arm: ['sleep'] })); return [fair(r) && r.done >= 2, J(r)]; });
+  check('톡방 — 알림마다 나오는 때가 있고, 글에 빈자리나 깨진 이름이 없다', () => {
+    const Q2 = calm(TWO), sun = sunday(TWO), base = withVars(sun, { ...LIVE, order_good: '꿀', order_left: 0, order_weeks: 1, order_next: '없음', market_next: '—', interest_paid: true });
+    const PROBE = { a_hello: {}, b_hello: { b_in: true }, bram_hello: {}, coop_order: { order_next: '꿀' }, coop_due: { order_left: 9 }, coop_done: {}, bram_order: { order_good: '술', order_left: 15, order_weeks: 2 }, bram_due: { order_good: '술', order_left: 3 }, bram_done: { order_good: '술' },
+      market: { market_next: MARKETS[0].text }, sky: { ft_1: 35, ft_2: 35, ft_3: -20, ft_4: -20 }, rank: { fame: 120 }, relief: { credits: 0, milk: 0, milk_val: 0, honey: 0, honey_val: 0, liquor: 0, liquor_val: 0, feed: 0, water: 0, fuel: 0 }, relief_sent: { relief_owed: 120 }, rent: { interest_paid: false }, rent_paid: {}, late: { late: 2 }, debt_clear: { debt: 0 } };
+    const got = Object.fromEntries(TWO.messenger.notices.map((n) => {
+      const s = withVars(base, PROBE[n.id] || {}); s.msgr = { seq: 1, active: null, rooms: [] }; const one = { ...Q2, messenger: { ...Q2.messenger, notices: [n] } }; M.syncRooms(one, s); M.runNotices(one, s);
+      const m = s.msgr.rooms.flatMap((r) => r.msgs)[0]; return [n.id, m ? `${m.title ? `[${m.title}] ` : ''}${m.body.replace(/\n/g, ' / ')}` : null];
+    }));
+    const wrong = Object.entries(got).filter(([id, t]) => !PROBE[id] || !t || /[{}]|undefined|NaN|null|\s{2}/.test(t));
+    if (process.env.TALK_SHOW) console.log(Object.entries(got).map(([k, v]) => `      ${k}: ${v}`).join('\n'));
+    return [!wrong.length && Object.keys(got).length === Object.keys(PROBE).length, J(wrong) + ` ${Object.keys(got).length}가지`];
+  });
+  check('톡방 — 그날 첫 답장이면 밤에 기분이 1 더 오른다. 채팅으로 이미 가득 챙긴 날엔 안 넘친다', () => {
+    const Q2 = calm(), s0 = turn(Q2, fresh(Q2, { ...LIVE, a_mood: 50 }), {}).state, mood = (n, care = 0) => { const s = withVars(s0, { a_care: care }); for (let i = 0; i < n; i++) { send(Q2, s, 'a', '고생했어'); answer(Q2, s, 'a', '아즈키'); } return turn(Q2, { ...s }, { arm: ['sleep'] }).state.vars.a_mood; };
+    turnNo = 5000; const a = mood(0); turnNo = 5000; const b = mood(1); turnNo = 5000; const c = mood(3); turnNo = 5000; const full = mood(0, T.heart.care); turnNo = 5000; const over = mood(1, T.heart.care);
+    return [b === a + 1 && c === b && over === full, J([a, b, c, full, over])];
+  });
+  check('톡방 — 탱크에 든 사람은 답을 못 하고, 나오면 다시 된다', () => {
+    const Q2 = calm(TWO), s = withVars(turn(Q2, fresh(Q2, { ...LIVE, b_in: true }), {}).state, { grow_who: '아즈키', grow_left: 3 }), id = room(s, 'a').id, a = M.canSend(Q2, s, id), g = M.interactionPrompt(Q2, s, room(s, 'home').id, {}), b = M.canSend(Q2, withVars(s, { grow_left: 0 }), id);
+    return [a.ok && a.wait === '탱크에서 재조정 중' && g.includes('방 멤버 (주인공 제외): 카나타') && b.ok && !b.wait, J([a, b])];
+  });
+  check('톡방 — 모두 말투가 있고, 답장 요청에 지금 값이 찬다', () => {
+    const Q2 = calm(TWO), s = turn(Q2, fresh(Q2, { b_in: true }), {}).state, miss = Object.entries(TWO.messenger.people).filter(([, p]) => !p.voice).map(([n]) => n);
+    const p = ['a', 'b', 'bram', 'home'].map((k) => { send(Q2, s, k, '안녕'); return M.interactionPrompt(Q2, s, room(s, k).id, {}); });
+    return [!miss.length && p.every((x) => x.includes('[지금] 2187-04-02(월)') && !/undefined|\{\w+\}/.test(x.split('출력 형식')[0])) && p[1].includes('machine-gun') && p[2].includes('무뚝뚝'), miss.join() || p[2].split('\n').slice(1, 5).join(' / ')];
+  });
+  check('톡방 — 하던 판에 덮으면 지금 일이 한 번 오고, 다음 턴엔 조용하다', () => {
+    const got = fs.readdirSync(__P('점검세이브')).filter((f) => !f.startsWith('10-')).map((f) => {
+      const cur = JSON.parse(fs.readFileSync(__P('점검세이브', f), 'utf8')).current; delete cur.msgr; const Q2 = calm(), count = (s) => s.msgr.rooms.reduce((n, r) => n + r.msgs.length, 0);
+      const a = turn(Q2, engine.reconcileState(Q2, cur), {}).state, b = turn(Q2, a, {}).state; return [f.slice(0, 2), count(a), count(b)];
+    });
+    return [got.length === 9 && got.every(([, a, b]) => a >= 3 && a <= 9 && b === a), J(got)];
+  });
+}
+
 console.log('━━ 상태창 · 현황 · 보조 ━━');
 {
   const { renderStatusHtml } = SC.require('render');

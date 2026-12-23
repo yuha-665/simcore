@@ -155,6 +155,56 @@
     "id": "festival",
     "turn": 0
    }
+  },
+  "msgr": {
+   "seq": 5,
+   "active": null,
+   "rooms": [
+    {
+     "id": 1,
+     "key": "a",
+     "kind": "dm",
+     "name": "아즈키",
+     "members": [
+      "아즈키"
+     ],
+     "msgs": [],
+     "unread": 0,
+     "lastIn": null
+    },
+    {
+     "id": 2,
+     "key": "bram",
+     "kind": "dm",
+     "name": "브램 머서",
+     "members": [
+      "브램 머서"
+     ],
+     "msgs": [],
+     "unread": 0,
+     "lastIn": null
+    },
+    {
+     "id": 3,
+     "key": "coop",
+     "kind": "notice",
+     "name": "섹터 7 협동조합",
+     "members": [],
+     "msgs": [],
+     "unread": 0,
+     "lastIn": null
+    },
+    {
+     "id": 4,
+     "key": "bank",
+     "kind": "notice",
+     "name": "중앙신용청",
+     "members": [],
+     "msgs": [],
+     "unread": 0,
+     "lastIn": null
+    }
+   ]
   }
  },
  "snapshots": {}

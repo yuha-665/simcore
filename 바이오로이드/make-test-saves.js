@@ -47,6 +47,12 @@ const CASES = [
       const a = has ? go.inst(pickOf('카나타', '당분'), 'grow_b').vars : null, b = go.inst(pickOf('아즈키', '단백'), 'tune_a').vars;
       return { ok: (!has || (a.grow_left === 14 && a.credits === 950 && a.beet === 2)) && b.grow_left === 4 && b.bean === 6, say: `${a ? `카나타 배양 → ${a.credits}cr · 사탕무 ${a.beet} · ${a.grow_left}밤 / ` : ''}아즈키 재조정 → 콩 ${b.bean} · ${b.grow_left}밤` };
     } },
+  // 메신저 — 두 사람이 있는 일요일. 첫 응답 뒤에 이자 · 꿀 주문 마지막 날 · 다음 달 시세 · 인사가 한꺼번에 온다
+  ...(S.vars.some((v) => v.id === 'b_in') ? [{ file: '10-메신저', day: 27, vars: { ...LIVING, ...STOCK, ...NEWS, order_good: '꿀', order_left: 8, credits: 900, b_in: true, interest_paid: false, market_next: '술 +6 · 우유 −2', weather: '맑음', temp: 20 },
+    want: (go) => {
+      const M = SC.require('messenger'), s = engine.outputPhase(S, engine.sendPhase(S, go.state, { rng: seededRng('save', 2) }).state, {}, {}, { rng: seededRng('save', 3) }).state, v = M.appView(S, s), of = (n) => v.rooms.find((r) => r.name === n);
+      return { ok: v.rooms.length === 6 && of('섹터 7 협동조합').msgs.some((m) => m.title === '납품 마지막 날') && of('섹터 7 협동조합').msgs.some((m) => m.title === '다음 달 시세표') && of('중앙신용청').msgs.some((m) => /^이번 주 이자/.test(m.title)) && of('카나타').unread === 1, say: `첫 응답 뒤 안 읽은 톡 ${v.unread}통 · 방 ${v.rooms.length}개` };
+    } }] : []),
   // 무대의 날씨 — 밭(바깥)에서 시작한다. 숙소로 들어가면 그쳐야 한다
   ...[['7-비-오는-밭', '비', 17], ['8-눈-내리는-밭', '눈', -2]].map(([file, weather, temp]) => ({ file, day: 14, hour: 12, vars: { ...LIVING, ...NEWS, credits: 900, ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true } : {}), location: '밭', weather, temp },
     want: (go) => { const vn = SC.require('vn'), sky = vn.stateScene(S, vn.vnConfig(S), go.state, { makeLookup: engine.makeLookup, mapView: SC.require('map').mapView }).sky; return { ok: sky === (weather === '비' ? 'rain' : 'snow') && go.look(go.state, 'hour') === 12, say: `밭 · 12시 · 무대 날씨 ${sky}` }; } })),

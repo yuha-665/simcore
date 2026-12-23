@@ -747,21 +747,30 @@ const BREATH = 'simvn-breathe var(--simvn-bd,3.6s) ease-in-out var(--simvn-bl,0s
 /**
  * 표정 효과 (v1.39.0). 한 번짜리(튀기 · 흔들기)는 층이 켜지는 순간 @container style()이 애니메이션을 새로 건다 — 0.25초 기다렸다 하니, 스크롤로 지나친 그림은 그 전에 덮여 안 보인다.
  * 다시 그릴 때 이미 서 있던 층(sim-vn-was)은 되풀이하지 않는다. 숨쉬기는 같은 줄에 같이 적어 끊기지 않게 한다. 자세(다가오기 · 가라앉기)는 켜짐 값을 따라가고, 이어지는 층(sim-vn-keep)은 처음부터 그 자세다.
+ * 소리가 딸린 그림(sim-vn-rg-k)은 전체화면에서 기다린다 (v1.44.0, 유저 실기 — 그림이 먼저 움직이면 소리가 안 나는 줄 안다): 어댑터가 소리를 틀고 sim-vn-go를 붙이면 그때 움직인다.
+ * 다가오기는 인물이 화면보다 작게 서 있으면(figPct < 100) 발을 붙이고 화면에 꼭 찰 때까지만 커진다 — 잘리는 데가 없다. 꽉 차 있으면 예전처럼 얼굴 쪽으로 커지며 아래를 자른다.
  */
-function moodRules(fx, num) {
+function moodRules(fx, num, figPct) {
   const m = fx.mood, p = fx.power;
   if (!m || !VN_MOODS.some((k) => m[k].length)) return [];
-  const once = (k, sec, ease) => `@container style(--simvn-on:1){.sim-vn-layer:not(.sim-vn-was) .sim-vn-do-${k}{animation:${fx.breathe ? `${BREATH},` : ''}simvn-${k} ${sec}s ${ease} .25s}}`;
+  const once = (k, sec, ease) => `@container style(--simvn-on:1){.sim-vn-layer:not(.sim-vn-was) .sim-vn-do-${k}{animation:${fx.breathe ? `${BREATH},` : ''}simvn-${k} ${sec}s ${ease} var(--simvn-wait,.25s)}}`;
   const sq = (x, y) => `scale(${num(1 + (x - 1) * p)},${num(1 + (y - 1) * p)})`;
   const X = 'translateX(-50%)', on = 'var(--simvn-on)', P = 'var(--simvn-pose)';
+  const loud = '.sim-vn-frame.sim-vn-full .sim-vn-layer[class*="sim-vn-rg-"]', held = `${loud}:not(.sim-vn-go):not(.sim-vn-was)`;
+  // 가장자리만 번지게 — 가운데 글은 그대로 밝다 (v1.44.0, 유저: 화면 전체가 어두워지면 채팅을 읽기 나쁘다)
+  const ink = (x) => `rgba(8,14,40,${num(Math.min(0.85, x * p))})`, rim = (deg, a, b) => `linear-gradient(${deg}deg,${ink(0.62)},${ink(0.26)} ${a}%,transparent ${b}%,transparent ${100 - b}%,${ink(0.26)} ${100 - a}%,${ink(0.62)})`;
   return [
     ...(m.close.length || m.sink.length ? [`.sim-vn-do-close,.sim-vn-do-sink{--simvn-pose:${on}}`, '.sim-vn-do-close.sim-vn-keep,.sim-vn-do-sink.sim-vn-keep{--simvn-pose:1}'] : []),
     ...(m.pop.length ? [once('pop', 0.6, 'ease-in-out'), '.sim-vn-do-pop{transform-origin:50% 100%}',   // 발은 붙이고 몸만 늘인다 — 통째로 띄우면 그림의 잘린 아랫단이 드러난다
       `@keyframes simvn-pop{0%{transform:${X}}18%{transform:${X} ${sq(1.012, 0.98)}}48%{transform:${X} ${sq(0.985, 1.05)}}76%{transform:${X} ${sq(1.005, 0.99)}}100%{transform:${X}}}`] : []),
     ...(m.shake.length ? [once('shake', 0.5, 'linear'), `@keyframes simvn-shake{${[0, -1, 1, -0.8, 0.8, -0.4, 0.4, 0].map((x, k) => `${num(k / 7 * 100)}%{transform:translateX(${num(-50 + x * 1.5 * p)}%)}`).join('')}}`] : []),
-    ...(m.close.length ? [`.sim-vn-do-close{transform-origin:50% 18%;transform:${X} translateY(calc(${P} * ${num(4 * p)}%)) scale(calc(1 + ${P} * ${num(0.28 * p)}))}`] : []),
+    ...(m.close.length ? (figPct < 100
+      ? [`.sim-vn-ch{height:${Math.min(92, figPct)}%}`, `.sim-vn-do-close{transform-origin:50% 100%;transform:${X} scale(calc(1 + ${P} * ${num((100 / figPct - 1) * Math.min(1, p))}))}`]
+      : [`.sim-vn-do-close{transform-origin:50% 18%;transform:${X} translateY(calc(${P} * ${num(4 * p)}%)) scale(calc(1 + ${P} * ${num(0.28 * p)}))}`]) : []),
     ...(m.sink.length ? [`.sim-vn-do-sink{transform:${X} translateY(calc(${P} * ${num(3 * p)}%)) rotate(calc(${P} * ${num(-1.2 * p)}deg))}`,
-      `.sim-vn-dim{${FILL};pointer-events:none;background:linear-gradient(rgba(8,14,40,${num(Math.min(0.75, 0.46 * p))}),rgba(8,14,40,${num(Math.min(0.6, 0.26 * p))}));opacity:${on};transition:opacity .9s ease}`] : []),
+      `.sim-vn-dim{${FILL};pointer-events:none;background:${rim(90, 5, 16)},${rim(180, 7, 20)};opacity:${on};transition:opacity .9s ease}`] : []),
+    ...(fx.sound ? [`${loud}.sim-vn-go{--simvn-wait:0s}`, `${held} :is(.sim-vn-do-pop,.sim-vn-do-shake){animation:${fx.breathe ? BREATH : 'none'}}`,
+      `${held} :is(.sim-vn-do-close,.sim-vn-do-sink):not(.sim-vn-keep){--simvn-pose:0}`, `${held} .sim-vn-dim{opacity:0}`] : []),
   ];
 }
 
@@ -771,7 +780,7 @@ function moodRules(fx, num) {
  * 날씨 층은 color-scheme: only light — 브라우저의 자동 다크 모드(크롬 계열)가 그릴 때 밝은 무늬를 뒤집어 눈송이가 검게 나왔다(v1.38.1, 실기).
  *   색을 color로 주는 것으로는 못 막는다. 확장 프로그램(글자색은 밝게 둔다)에는 그쪽이 듣는다 — 둘 다 둔다.
  */
-function fxRules(fx) {
+function fxRules(fx, figPct) {
   if (!fx) return [];
   const p = fx.power, num = (x) => String(Math.round(x * 1000) / 1000), away = '(1 - var(--simvn-on))';
   const has = (k) => fx.sky.some((r) => r.fx === k), dots = (list) => list.join(',');
@@ -784,7 +793,7 @@ function fxRules(fx) {
       `@keyframes simvn-breathe{from{scale:1 1}to{scale:1 ${num(1 + 0.012 * p)}}}`] : []),
     ...(fx.drift ? ['.sim-vn-bg{transform-origin:50% 60%;animation:simvn-drift 24s ease-in-out infinite alternate}', `@keyframes simvn-drift{from{scale:1}to{scale:${num(1 + 0.06 * p)}}}`] : []),
     ...(fx.enter ? [`.sim-vn-in{translate:calc(${away} * ${num(-8 * p)}%) 0}`, `.sim-vn-ch-r.sim-vn-in{translate:calc(${away} * ${num(8 * p)}%) 0}`, `.sim-vn-nod{translate:0 calc(${away} * ${num(1.4 * p)}%)}`] : []),
-    ...moodRules(fx, num),
+    ...moodRules(fx, num, figPct),
     ...(fx.sky.length ? [`.sim-vn-sky{${FILL};overflow:hidden;pointer-events:none;color-scheme:only light}`] : []),
     ...(has('rain') ? [`${R}{background:rgba(20,34,70,.16);color:#d3e2ff}`, `${R}::before,${R}::after{content:"";position:absolute;top:-30%;left:-20%;right:-20%;bottom:-30%}`,
       ...tile(`${R}::before`, 150, 240, [drop(44, 14, 24), drop(34, 48, 70), drop(40, 82, 40)], 0.55, 'simvn-rain', 0.34),
@@ -842,7 +851,7 @@ function vnCss(cfg, nCuts) {
     '@keyframes simvn-more{from{transform:translateY(-2px)}to{transform:translateY(3px)}}',
     '@keyframes simvn-on{from,to{--simvn-on:1;--simvn-see:visible}}', '@keyframes simvn-gone{from,to{--simvn-see:hidden}}',
     '@keyframes simvn-head{from,to{--simvn-on:0;--simvn-see:hidden}}', '@keyframes simvn-top{from,to{--simvn-see:visible}}',
-    ...fxRules(cfg.fx), ...(cfg.fx?.sound ? soundRules() : []),
+    ...fxRules(cfg.fx, cfg.figPct), ...(cfg.fx?.sound ? soundRules() : []),
     ...(cfg.cast ? require('./streamview').castRules(cfg) : []),   // 라이브 방송 (v1.42.0) — 쓰는 봇만
     skinCss(cfg),
   ].join('');
@@ -903,8 +912,8 @@ const hueOf = (s) => { let h = 0; for (const ch of String(s ?? '')) h = (h * 31 
 /** 전체화면 고정 — 훅 출력과 어댑터가 같은 글자를 쓴다. z-index는 리수 메뉴 · 권한창(50~)보다 아래 */
 const vnPinStyle = (p) => `position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0${p.fit > 0 ? `;--simvn-fit:${p.fit}px` : ''}`;
 
-/** 소리 자리 (v1.43.0) — 층의 클래스 sim-vn-rg-k(바로) · sim-vn-rw-k(튀기 · 흔들기처럼 0.25초 뒤에 움직이는 것)가 k번 소리를 가리킨다. 트는 것은 어댑터 몫 */
-const ringCls = (layer, ses) => (layer.se ? ` sim-vn-r${layer.chars.some((c) => c.act && !c.keep && !POSES.includes(c.act)) ? 'w' : 'g'}-${ses.indexOf(layer.se)}` : '');
+/** 소리 자리 (v1.43.0) — 층의 클래스 sim-vn-rg-k가 k번 소리를 가리킨다. 트는 것도, 튼 뒤 그림을 움직이게 하는 것(sim-vn-go)도 어댑터 몫 */
+const ringCls = (layer, ses) => (layer.se ? ` sim-vn-rg-${ses.indexOf(layer.se)}` : '');
 function layerHtml(layer, i, on, was, live, ses = []) {
   const h = hueOf(layer.place);
   const bg = layer.bg ? `url(${assetUrl(layer.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;

@@ -18000,7 +18000,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       num('sideW', '기둥 폭', '전체화면에서 상태창 · 대사창 · 단추가 모인 기둥이에요'),
       num('statusPct', '상태창 칸 최대 높이', '내용만큼만 서고 여기까지 자라요. 0이면 없어요'),
       num('buttonsPct', '단추 칸 높이', '기둥 맨 아래 게임 패널 단추예요. 0이면 없어요'),
-      num('figPct', '전체화면 인물 크기', '100을 넘기면 다리 쪽이 잘리며 커져요')));
+      num('figPct', '전체화면 인물 크기', '90이면 다가오는 표정에서 화면에 꼭 차요. 100을 넘기면 다리 쪽이 잘리며 커져요')));
 
     // ── 움직임 (v1.37.0) ── 켠 것만 적고, 다 비면 절째 뺀다
     const fx = isObj(V.fx) ? V.fx : {};
@@ -18026,7 +18026,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     };
     body.appendChild(h('div', { class: 'sce-board-section-copy' }, '표정 효과 — 에셋 팩의 표정 이름을 쉼표로 적으면, 그 표정이 나올 때 움직여요. 가끔 나오는 표정만 넣는 것이 좋아요.'));
     body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
-      ...[['pop', '톡 튀기', '예: surprised, joyful'], ['shake', '흔들기', '예: angry'], ['close', '얼굴로 다가오기', '예: embarrassed'], ['sink', '가라앉기 · 어두워지기', '예: sad']].map(([k, label, ph]) =>
+      ...[['pop', '톡 튀기', '예: surprised, joyful'], ['shake', '흔들기', '예: angry'], ['close', '얼굴로 다가오기', '예: embarrassed'], ['sink', '가라앉기 · 가장자리 어둡게', '예: sad']].map(([k, label, ph]) =>
         field(label, mark(bindInput((Array.isArray(mood[k]) ? mood[k] : []).join(', '), (x) => setMood(k, x), { cls: 'sce-w-full', ph }), `fx-mood-${k}`)))));
     // 표정 소리 (v1.43.0) — 소리 하나에 표정 여럿
     const sound = isObj(fx.sound) ? fx.sound : {}, sounds = Object.entries(sound);

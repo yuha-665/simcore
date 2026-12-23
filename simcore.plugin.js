@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.43.1
-//@display-name SimCore (시뮬 엔진) v1.43.1 🔊 표정 소리
+//@version 1.44.0
+//@display-name SimCore (시뮬 엔진) v1.44.0 🔊 소리 먼저
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,12 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.44.0 ───────────────────────────────────────────────
+// 🎬 표정 효과 손질 (2026-12-23, 유저 실기). vn.fx.mood · sound를 안 적은 봇은 그대로다.
+// - 소리가 먼저, 그림이 나중: 소리가 딸린 그림은 전체화면에서 소리를 튼 뒤(0.15초)에 움직인다. 스크롤이 멈춘 신호(scrollend)를 받아 바로 튼다 — 전에는 순찰(0.2초)이 뒤늦게 틀어 그림만 먼저 움직였다.
+// - 가라앉는 표정은 화면 전체가 아니라 가장자리만 어두워진다.
+// - 다가오는 표정: figPct가 100보다 작으면 발을 붙이고 화면에 꼭 찰 때까지만 커진다(안 잘린다). 100 이상이면 전과 같다.
 //
 // ── v1.43.1 ───────────────────────────────────────────────
 // 고침 (2026-12-23, 유저 실기 — 표정 동작은 되는데 소리만 없었다): 카드 추가 에셋 이름에 .mp3가 붙어 있으면(se_bounce.mp3) 소리가 없는 것으로 보고 [🔊] 단추까지 안 나오던 것.
@@ -5490,21 +5496,30 @@ const BREATH = 'simvn-breathe var(--simvn-bd,3.6s) ease-in-out var(--simvn-bl,0s
 /**
  * 표정 효과 (v1.39.0). 한 번짜리(튀기 · 흔들기)는 층이 켜지는 순간 @container style()이 애니메이션을 새로 건다 — 0.25초 기다렸다 하니, 스크롤로 지나친 그림은 그 전에 덮여 안 보인다.
  * 다시 그릴 때 이미 서 있던 층(sim-vn-was)은 되풀이하지 않는다. 숨쉬기는 같은 줄에 같이 적어 끊기지 않게 한다. 자세(다가오기 · 가라앉기)는 켜짐 값을 따라가고, 이어지는 층(sim-vn-keep)은 처음부터 그 자세다.
+ * 소리가 딸린 그림(sim-vn-rg-k)은 전체화면에서 기다린다 (v1.44.0, 유저 실기 — 그림이 먼저 움직이면 소리가 안 나는 줄 안다): 어댑터가 소리를 틀고 sim-vn-go를 붙이면 그때 움직인다.
+ * 다가오기는 인물이 화면보다 작게 서 있으면(figPct < 100) 발을 붙이고 화면에 꼭 찰 때까지만 커진다 — 잘리는 데가 없다. 꽉 차 있으면 예전처럼 얼굴 쪽으로 커지며 아래를 자른다.
  */
-function moodRules(fx, num) {
+function moodRules(fx, num, figPct) {
   const m = fx.mood, p = fx.power;
   if (!m || !VN_MOODS.some((k) => m[k].length)) return [];
-  const once = (k, sec, ease) => `@container style(--simvn-on:1){.sim-vn-layer:not(.sim-vn-was) .sim-vn-do-${k}{animation:${fx.breathe ? `${BREATH},` : ''}simvn-${k} ${sec}s ${ease} .25s}}`;
+  const once = (k, sec, ease) => `@container style(--simvn-on:1){.sim-vn-layer:not(.sim-vn-was) .sim-vn-do-${k}{animation:${fx.breathe ? `${BREATH},` : ''}simvn-${k} ${sec}s ${ease} var(--simvn-wait,.25s)}}`;
   const sq = (x, y) => `scale(${num(1 + (x - 1) * p)},${num(1 + (y - 1) * p)})`;
   const X = 'translateX(-50%)', on = 'var(--simvn-on)', P = 'var(--simvn-pose)';
+  const loud = '.sim-vn-frame.sim-vn-full .sim-vn-layer[class*="sim-vn-rg-"]', held = `${loud}:not(.sim-vn-go):not(.sim-vn-was)`;
+  // 가장자리만 번지게 — 가운데 글은 그대로 밝다 (v1.44.0, 유저: 화면 전체가 어두워지면 채팅을 읽기 나쁘다)
+  const ink = (x) => `rgba(8,14,40,${num(Math.min(0.85, x * p))})`, rim = (deg, a, b) => `linear-gradient(${deg}deg,${ink(0.62)},${ink(0.26)} ${a}%,transparent ${b}%,transparent ${100 - b}%,${ink(0.26)} ${100 - a}%,${ink(0.62)})`;
   return [
     ...(m.close.length || m.sink.length ? [`.sim-vn-do-close,.sim-vn-do-sink{--simvn-pose:${on}}`, '.sim-vn-do-close.sim-vn-keep,.sim-vn-do-sink.sim-vn-keep{--simvn-pose:1}'] : []),
     ...(m.pop.length ? [once('pop', 0.6, 'ease-in-out'), '.sim-vn-do-pop{transform-origin:50% 100%}',   // 발은 붙이고 몸만 늘인다 — 통째로 띄우면 그림의 잘린 아랫단이 드러난다
       `@keyframes simvn-pop{0%{transform:${X}}18%{transform:${X} ${sq(1.012, 0.98)}}48%{transform:${X} ${sq(0.985, 1.05)}}76%{transform:${X} ${sq(1.005, 0.99)}}100%{transform:${X}}}`] : []),
     ...(m.shake.length ? [once('shake', 0.5, 'linear'), `@keyframes simvn-shake{${[0, -1, 1, -0.8, 0.8, -0.4, 0.4, 0].map((x, k) => `${num(k / 7 * 100)}%{transform:translateX(${num(-50 + x * 1.5 * p)}%)}`).join('')}}`] : []),
-    ...(m.close.length ? [`.sim-vn-do-close{transform-origin:50% 18%;transform:${X} translateY(calc(${P} * ${num(4 * p)}%)) scale(calc(1 + ${P} * ${num(0.28 * p)}))}`] : []),
+    ...(m.close.length ? (figPct < 100
+      ? [`.sim-vn-ch{height:${Math.min(92, figPct)}%}`, `.sim-vn-do-close{transform-origin:50% 100%;transform:${X} scale(calc(1 + ${P} * ${num((100 / figPct - 1) * Math.min(1, p))}))}`]
+      : [`.sim-vn-do-close{transform-origin:50% 18%;transform:${X} translateY(calc(${P} * ${num(4 * p)}%)) scale(calc(1 + ${P} * ${num(0.28 * p)}))}`]) : []),
     ...(m.sink.length ? [`.sim-vn-do-sink{transform:${X} translateY(calc(${P} * ${num(3 * p)}%)) rotate(calc(${P} * ${num(-1.2 * p)}deg))}`,
-      `.sim-vn-dim{${FILL};pointer-events:none;background:linear-gradient(rgba(8,14,40,${num(Math.min(0.75, 0.46 * p))}),rgba(8,14,40,${num(Math.min(0.6, 0.26 * p))}));opacity:${on};transition:opacity .9s ease}`] : []),
+      `.sim-vn-dim{${FILL};pointer-events:none;background:${rim(90, 5, 16)},${rim(180, 7, 20)};opacity:${on};transition:opacity .9s ease}`] : []),
+    ...(fx.sound ? [`${loud}.sim-vn-go{--simvn-wait:0s}`, `${held} :is(.sim-vn-do-pop,.sim-vn-do-shake){animation:${fx.breathe ? BREATH : 'none'}}`,
+      `${held} :is(.sim-vn-do-close,.sim-vn-do-sink):not(.sim-vn-keep){--simvn-pose:0}`, `${held} .sim-vn-dim{opacity:0}`] : []),
   ];
 }
 
@@ -5514,7 +5529,7 @@ function moodRules(fx, num) {
  * 날씨 층은 color-scheme: only light — 브라우저의 자동 다크 모드(크롬 계열)가 그릴 때 밝은 무늬를 뒤집어 눈송이가 검게 나왔다(v1.38.1, 실기).
  *   색을 color로 주는 것으로는 못 막는다. 확장 프로그램(글자색은 밝게 둔다)에는 그쪽이 듣는다 — 둘 다 둔다.
  */
-function fxRules(fx) {
+function fxRules(fx, figPct) {
   if (!fx) return [];
   const p = fx.power, num = (x) => String(Math.round(x * 1000) / 1000), away = '(1 - var(--simvn-on))';
   const has = (k) => fx.sky.some((r) => r.fx === k), dots = (list) => list.join(',');
@@ -5527,7 +5542,7 @@ function fxRules(fx) {
       `@keyframes simvn-breathe{from{scale:1 1}to{scale:1 ${num(1 + 0.012 * p)}}}`] : []),
     ...(fx.drift ? ['.sim-vn-bg{transform-origin:50% 60%;animation:simvn-drift 24s ease-in-out infinite alternate}', `@keyframes simvn-drift{from{scale:1}to{scale:${num(1 + 0.06 * p)}}}`] : []),
     ...(fx.enter ? [`.sim-vn-in{translate:calc(${away} * ${num(-8 * p)}%) 0}`, `.sim-vn-ch-r.sim-vn-in{translate:calc(${away} * ${num(8 * p)}%) 0}`, `.sim-vn-nod{translate:0 calc(${away} * ${num(1.4 * p)}%)}`] : []),
-    ...moodRules(fx, num),
+    ...moodRules(fx, num, figPct),
     ...(fx.sky.length ? [`.sim-vn-sky{${FILL};overflow:hidden;pointer-events:none;color-scheme:only light}`] : []),
     ...(has('rain') ? [`${R}{background:rgba(20,34,70,.16);color:#d3e2ff}`, `${R}::before,${R}::after{content:"";position:absolute;top:-30%;left:-20%;right:-20%;bottom:-30%}`,
       ...tile(`${R}::before`, 150, 240, [drop(44, 14, 24), drop(34, 48, 70), drop(40, 82, 40)], 0.55, 'simvn-rain', 0.34),
@@ -5585,7 +5600,7 @@ function vnCss(cfg, nCuts) {
     '@keyframes simvn-more{from{transform:translateY(-2px)}to{transform:translateY(3px)}}',
     '@keyframes simvn-on{from,to{--simvn-on:1;--simvn-see:visible}}', '@keyframes simvn-gone{from,to{--simvn-see:hidden}}',
     '@keyframes simvn-head{from,to{--simvn-on:0;--simvn-see:hidden}}', '@keyframes simvn-top{from,to{--simvn-see:visible}}',
-    ...fxRules(cfg.fx), ...(cfg.fx?.sound ? soundRules() : []),
+    ...fxRules(cfg.fx, cfg.figPct), ...(cfg.fx?.sound ? soundRules() : []),
     ...(cfg.cast ? require('./streamview').castRules(cfg) : []),   // 라이브 방송 (v1.42.0) — 쓰는 봇만
     skinCss(cfg),
   ].join('');
@@ -5646,8 +5661,8 @@ const hueOf = (s) => { let h = 0; for (const ch of String(s ?? '')) h = (h * 31 
 /** 전체화면 고정 — 훅 출력과 어댑터가 같은 글자를 쓴다. z-index는 리수 메뉴 · 권한창(50~)보다 아래 */
 const vnPinStyle = (p) => `position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0${p.fit > 0 ? `;--simvn-fit:${p.fit}px` : ''}`;
 
-/** 소리 자리 (v1.43.0) — 층의 클래스 sim-vn-rg-k(바로) · sim-vn-rw-k(튀기 · 흔들기처럼 0.25초 뒤에 움직이는 것)가 k번 소리를 가리킨다. 트는 것은 어댑터 몫 */
-const ringCls = (layer, ses) => (layer.se ? ` sim-vn-r${layer.chars.some((c) => c.act && !c.keep && !POSES.includes(c.act)) ? 'w' : 'g'}-${ses.indexOf(layer.se)}` : '');
+/** 소리 자리 (v1.43.0) — 층의 클래스 sim-vn-rg-k가 k번 소리를 가리킨다. 트는 것도, 튼 뒤 그림을 움직이게 하는 것(sim-vn-go)도 어댑터 몫 */
+const ringCls = (layer, ses) => (layer.se ? ` sim-vn-rg-${ses.indexOf(layer.se)}` : '');
 function layerHtml(layer, i, on, was, live, ses = []) {
   const h = hueOf(layer.place);
   const bg = layer.bg ? `url(${assetUrl(layer.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;
@@ -38643,7 +38658,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       num('sideW', '기둥 폭', '전체화면에서 상태창 · 대사창 · 단추가 모인 기둥이에요'),
       num('statusPct', '상태창 칸 최대 높이', '내용만큼만 서고 여기까지 자라요. 0이면 없어요'),
       num('buttonsPct', '단추 칸 높이', '기둥 맨 아래 게임 패널 단추예요. 0이면 없어요'),
-      num('figPct', '전체화면 인물 크기', '100을 넘기면 다리 쪽이 잘리며 커져요')));
+      num('figPct', '전체화면 인물 크기', '90이면 다가오는 표정에서 화면에 꼭 차요. 100을 넘기면 다리 쪽이 잘리며 커져요')));
 
     // ── 움직임 (v1.37.0) ── 켠 것만 적고, 다 비면 절째 뺀다
     const fx = isObj(V.fx) ? V.fx : {};
@@ -38669,7 +38684,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     };
     body.appendChild(h('div', { class: 'sce-board-section-copy' }, '표정 효과 — 에셋 팩의 표정 이름을 쉼표로 적으면, 그 표정이 나올 때 움직여요. 가끔 나오는 표정만 넣는 것이 좋아요.'));
     body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
-      ...[['pop', '톡 튀기', '예: surprised, joyful'], ['shake', '흔들기', '예: angry'], ['close', '얼굴로 다가오기', '예: embarrassed'], ['sink', '가라앉기 · 어두워지기', '예: sad']].map(([k, label, ph]) =>
+      ...[['pop', '톡 튀기', '예: surprised, joyful'], ['shake', '흔들기', '예: angry'], ['close', '얼굴로 다가오기', '예: embarrassed'], ['sink', '가라앉기 · 가장자리 어둡게', '예: sad']].map(([k, label, ph]) =>
         field(label, mark(bindInput((Array.isArray(mood[k]) ? mood[k] : []).join(', '), (x) => setMood(k, x), { cls: 'sce-w-full', ph }), `fx-mood-${k}`)))));
     // 표정 소리 (v1.43.0) — 소리 하나에 표정 여럿
     const sound = isObj(fx.sound) ? fx.sound : {}, sounds = Object.entries(sound);
@@ -51338,6 +51353,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           if (frames[i] !== top) { if (rects[i].height > 0) await frames[i].el.setStyleAttribute('display:none'); continue; }
           me.n = top.n;
           if (!off(rects[i])) { await fit(); await marks(); continue; }
+          // 메시지 안에서 보던 글을 전체화면으로 — 서 있던 그림은 이미 움직였다. 소리를 기다리게 하면 자세가 풀리고 또 튄다 (v1.44.0)
+          if (me.snd && !/sim-vn-full/.test(top.cls)) { const seen = await vnPart(top.el, `sim-vn-l-${me.paged ? vnMem().pages.get(top.n)?.[vnMem().at.get(top.n)?.i ?? 0]?.layer ?? 0 : 0}`, used); if (seen) await vnSetClass(seen, 'sim-vn-was', true); }
           await place();
           for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden && !me.live], ['sim-vn-center', me.center && !me.live], ['sim-vn-paged', me.paged], ...(me.snd ? [['sim-vn-mute', me.mute]] : [])]) await vnSetClass(top.el, c, on);
           me.pins++;
@@ -51356,8 +51373,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         if (me.snd && !gone()) {   // 표정 소리 (v1.43.0) — 막 온 글의 첫 그림, 그리고 스크롤로 읽다 멈춘 그림
           const at = vnMem().at.get(top.n), born = at && at.ring;
           if (born) at.ring = null;
-          if (born && Date.now() - born < 2000) vnRing(me, me.paged ? vnMem().pages.get(top.n)?.[at.i]?.layer ?? 0 : 0, born);
-          if (!me.paged && !me.mute) await vnStill(me, top, used);
+          if (born) vnRing(me, me.paged ? vnMem().pages.get(top.n)?.[at.i]?.layer ?? 0 : 0, Date.now() - born > 2000);   // 늦었으면 소리 없이 자세만
+          if (!me.paged) await vnStill(me, top, used);
           if (!me.rang) await vnHush(me, top.el, used);   // 전체화면을 켠 때
         }
       } catch (e) { console.log('[simcore] VN 전체화면 맞추기 실패:', e.message); }
@@ -51378,31 +51395,41 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const el = await vnPart(root, 'sim-vn-hush', used);
     if (el) await el.setInnerHTML(`<audio autoplay src="${VN_HUSH}"></audio>`);
   }
-  /** 그 층의 소리를 한 번. since = 그림이 켜진 때 — 튀기 · 흔들기(rw)는 거기서 0.25초 뒤에 움직인다. 그사이 또 넘기면(ringNo) 안 튼다 */
-  async function vnRing(me, k, since = Date.now()) {
-    const no = me.ringNo = (me.ringNo || 0) + 1, used = [], old = () => vnFs !== me || me.mute || me.hidden && !me.live || me.ringNo !== no;
-    if (!me.snd || old()) return;
+  // 소리가 먼저, 그림이 나중 (v1.44.0): 소리가 딸린 그림은 sim-vn-go가 붙어야 움직인다(vn.js moodRules). 소리를 트는 데 걸리는 시간이 들쭉날쭉해도 순서가 안 뒤집힌다.
+  const VN_LEAD = 150;   // 소리를 튼 뒤 그림이 움직이기까지(ms) — 소리 장치가 여는 데 0.05~0.1초쯤 든다
+  const VN_STAY = 120;   // 이만큼 머문 그림에서만(ms) — 휙 지나친 그림마다 소리가 나면 한꺼번에 터진다
+  /** 그 층의 소리를 한 번 틀고 그림을 움직이게 한다. quiet = 소리 없이(되짚기 · 다시 보기). 그사이 또 넘기면(ringNo) 안 튼다. 소리를 못 틀어도 그림은 움직인다 */
+  async function vnRing(me, k, quiet = false) {
+    if (!me.snd) return;
+    const no = me.ringNo = (me.ringNo || 0) + 1, used = [], here = () => vnFs === me && me.lay === k;
+    const can = () => !quiet && here() && me.ringNo === no && !me.mute && !(me.hidden && !me.live);
+    let layer = null, m = null;
+    me.lay = k;
     try {
-      const f = (await vnFrames(used)).find((q) => q.n === me.n), layer = f && await vnPart(f.el, `sim-vn-l-${k}`, used);
-      const m = /sim-vn-r([gw])-(\d+)/.exec(String((layer && await safeCall(layer, 'getClassName', 'className')) ?? ''));
-      if (!m) { if (f) await vnHush(me, f.el, used); return; }
-      const [src, box] = await Promise.all([vnPart(f.el, `sim-vn-se-${m[2]}`, used), vnPart(f.el, 'sim-vn-ring', used)]);
+      const f = (await vnFrames(used)).find((q) => q.n === me.n);
+      layer = f && await vnPart(f.el, `sim-vn-l-${k}`, used);
+      m = /sim-vn-rg-(\d+)/.exec(String((layer && await safeCall(layer, 'getClassName', 'className')) ?? ''));
+      if (!m || quiet) { if (f) await vnHush(me, f.el, used); return; }
+      if (me.paged) await new Promise((ok) => setTimeout(ok, VN_STAY));   // 스크롤로 읽을 때는 vnEnd가 이미 기다렸다
+      if (!can()) return;
+      const [src, box] = await Promise.all([vnPart(f.el, `sim-vn-se-${m[1]}`, used), vnPart(f.el, 'sim-vn-ring', used)]);
       // 서비스워커가 없는 웹 리수는 모든 에셋을 data:image/png로 준다 — 그대로는 크롬이 소리로 안 튼다. 리수 추가 에셋이 받는 소리는 mp3뿐이다
       const url = /\ssrc="([^"]+)"/.exec(String((src && await src.getOuterHTML()) ?? ''))?.[1]?.replace(/^data:image\/[\w.+-]+/, 'data:audio/mpeg');
-      if (!url || !box) return;
-      const wait = (m[1] === 'w' ? 250 : 0) - (Date.now() - since);
-      if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
-      if (old()) return;
+      if (!url || !box || !can()) return;
       me.rang = Date.now();
       await box.setInnerHTML(`<audio autoplay src="${url}"></audio>`);
-    } catch (e) { console.log('[simcore] 표정 소리 실패:', e.message); } finally { vnFree(used); }
+      await new Promise((ok) => setTimeout(ok, VN_LEAD));
+    } catch (e) { console.log('[simcore] 표정 소리 실패:', e.message); } finally {
+      if (m && here()) { try { await vnSetClass(layer, 'sim-vn-go', true); } catch { /* 그사이 다시 그려졌다 */ } }
+      vnFree(used);
+    }
   }
-  /** 스크롤로 읽을 때 — 순찰(0.2초) 한 바퀴 동안 가만히 멈춘 그림만, 앞으로 나아갔을 때만. 휙 지나친 그림과 되짚은 그림은 조용하다 */
-  async function vnStill(me, top, used) {
+  /** 스크롤로 읽을 때 — 가만히 멈춘 그림에서만. 앞으로 나아갔으면 소리도, 되짚었으면 조용히 자세만. ended = 스크롤이 멈췄다는 신호를 받고 왔다(순찰은 한 바퀴 0.2초를 가만히 있어야 멈춘 것으로 본다) */
+  async function vnStill(me, top, used, ended = false) {
     const first = await vnPart(top.el, 'sim-vn-s-0', used), y = first && (await first.getBoundingClientRect()).top;
     if (y == null) return;
     const s = me.still && me.still.n === top.n ? me.still : (me.still = { n: top.n, y: null, moved: false, k: null });
-    if (s.y == null || Math.abs(y - s.y) > 1) { s.y = y; s.moved = true; return; }
+    if (s.y == null || Math.abs(y - s.y) > 1) { s.y = y; s.moved = true; if (!ended) return; }
     if (!s.moved) return;
     s.moved = false;
     const box = await vnPart(top.el, 'sim-vn-box', used), b = await box.getBoundingClientRect();
@@ -51411,7 +51438,21 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     tops.forEach((t, i) => { if (t <= b.top + b.height * 0.42) k = i; });   // 그림이 바뀌는 자리 — vn.js의 cover 58%와 같다
     const from = s.k;
     s.k = k;
-    if (from != null && k > from) vnRing(me, k);
+    if (k === from) return;
+    vnRing(me, k, from == null || k < from);
+    const gone = from != null && await vnPart(top.el, `sim-vn-l-${from}`, used);   // 떠난 그림 — 다시 오면 또 소리를 기다린다
+    if (gone) await vnSetClass(gone, 'sim-vn-go', false);
+  }
+  /** 스크롤이 멈췄다 (v1.44.0) — 순찰을 안 기다리고 바로 본다. 휠 한 칸마다 신호가 오는 브라우저도 있어 잠깐 더 가만히 있는지 본다 */
+  async function vnEnd(me) {
+    if (vnFs !== me || me.paged) return;
+    const no = me.endNo = (me.endNo || 0) + 1, used = [];
+    await new Promise((ok) => setTimeout(ok, VN_STAY));
+    if (vnFs !== me || me.paged || me.endNo !== no) return;
+    try {
+      const top = (await vnFrames(used)).find((q) => q.n === me.n);
+      if (top && vnFs === me && me.endNo === no) await vnStill(me, top, used, true);
+    } catch { /* 순찰이 마저 본다 */ } finally { vnFree(used); }
   }
 
   const vnLayoutKey = () => `sim:vn-layout:${currentChaId}`, vnReadKey = () => `sim:vn-read:${currentChaId}`, vnSoundKey = () => `sim:vn-sound:${currentChaId}`;
@@ -51426,10 +51467,15 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (me.snd) me.mute = await Risuai.pluginStorage.getItem(vnSoundKey()) === 'off';
     } catch { /* 못 읽으면 봇 기본 배치 */ }
     if (vnFs !== me) return;
+    if (me.snd) {   // 멈춘 순간을 바로 안다 — 못 거는 곳에서는 순찰(0.2초)이 본다
+      try { me.end = await hitDoc.addEventListener('scrollend', () => { vnEnd(me); }, true); } catch { /* 순찰로 */ }
+      if (vnFs !== me) { vnUnend(me); return; }
+    }
     me.timer = setInterval(vnSync, 200);
     await vnSync();
     vnWake();
   }
+  const vnUnend = (me) => { if (me.end && hitDoc) { try { Promise.resolve(hitDoc.removeEventListener('scrollend', me.end, true)).catch(() => {}); } catch { /* 이미 없다 */ } me.end = null; } };
   /** 묶음 읽기가 화면에 막 켜졌다 — 지금 묶음의 글이 이제부터 켜진다 */
   function vnWake() {
     const at = vnFs?.paged && vnMem().at.get(vnFs.n);
@@ -51446,6 +51492,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   async function vnFsOff() {
     if (!vnFs) return;
     clearInterval(vnFs.timer);
+    vnUnend(vnFs);
     vnFs = null;
     try {
       if (vnSyncing) await vnSyncing;
@@ -51540,13 +51587,14 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       Object.assign(at, { i: to, t: Date.now(), done: step < 0 });   // 되짚어 볼 때는 다시 켜지 않는다
       const layer = (k) => vnPart(f.el, `sim-vn-l-${pages[k].layer}`, used), moved = pages[to].layer !== pages[i].layer;
       const [off, on, no] = await Promise.all([moved && layer(i), moved && layer(to), vnPart(f.el, 'sim-vn-pgno', used)]);
+      if (on && me.snd) await vnSetClass(on, 'sim-vn-go', false);   // 다시 온 그림도 소리를 기다린다 (v1.44.0)
       await Promise.all([
         vnSetClass(next, 'sim-vn-done', step < 0), vnSetClass(next, 'sim-vn-at', true), vnSetClass(now, 'sim-vn-at', false),
         on && vnSetClass(on, 'sim-vn-lon', true), off && vnSetClass(off, 'sim-vn-lon', false),
         ...(me.live && step > 0 ? (await vnList(f.el, `.x-risu-sim-cast-r-${to},.sim-cast-r-${to}`, used)).map((el) => vnSetClass(el, 'sim-cast-on', true)) : []),   // 읽는 만큼 채팅도 올라온다
         vnSetClass(f.el, 'sim-vn-last', to === pages.length - 1), no && no.setTextContent(`${to + 1} / ${pages.length}`),
       ]);
-      if (me.snd) { if (moved && step > 0) vnRing(me, pages[to].layer, at.t); else { me.ringNo = (me.ringNo || 0) + 1; await vnHush(me, f.el, used); } }   // 넘기면 기다리던 앞 소리는 접는다 (v1.43.0)
+      if (me.snd) { if (moved) vnRing(me, pages[to].layer, step < 0); else { me.ringNo = (me.ringNo || 0) + 1; await vnHush(me, f.el, used); } }   // 넘기면 기다리던 앞 소리는 접는다 (v1.43.0)
       await next.scrollIntoView({ behavior: 'auto', block: 'start' });
     } finally { vnFree(used); }
   }

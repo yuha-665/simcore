@@ -176,7 +176,7 @@ async function sweep(pg, k, tag) {
       await pg.close();
     })());
     // 표정 효과 (v1.39.0)
-    const MOOD = vn.vnConfig({ vn: { on: true, fx: { breathe: true, enter: true, mood: { pop: ['joy'], shake: ['angry'], close: ['shy'], sink: ['sad'] } } } });
+    const MOOD = vn.vnConfig({ vn: { on: true, figPct: 90, fx: { breathe: true, enter: true, mood: { pop: ['joy'], shake: ['angry'], close: ['shy'], sink: ['sad'] } } } });
     for (const paged of [false, true]) jobs.push((async () => {
       const tag = paged ? '표정(클릭)' : '표정(스크롤)';
       const body = [['azki.smile', '하나'], ['azki.joy', '둘'], ['azki.angry', '셋'], ['azki.shy', '넷'], ['mina.smile', '다섯'], ['azki.sad', '여섯']].map(([n, t]) => `<img="${n}">\n\n"${t}."\n\n${P}`).join('\n\n');
@@ -190,10 +190,14 @@ async function sweep(pg, k, tag) {
       ck(`${tag}: 기쁨 — 멈춘 뒤에 한 번 튀고 제자리, 아랫단은 바닥에 붙어 있다`, pop && pop.times === 1 && pop.wait === 250 && early.every((v) => v[1].h === 1) && high > 1.03 && lift <= 0.6 && end.h === 1 && end.s === 1, JSON.stringify([early.length, high, lift, end]));
       const shook = await to(2, 'simvn-shake'), sh = (shook?.v || []).map((v) => v[1].x);
       ck(`${tag}: 화남 — 좌우로 흔들리고 제자리`, shook && shook.times === 1 && Math.min(...sh) < -1 && Math.max(...sh) > 1 && Math.abs(shook.end.x) < 0.05, JSON.stringify([Math.min(...sh), Math.max(...sh), shook?.end]));
-      await to(3); await pg.waitForTimeout(1200); const near = await pg.evaluate(() => window.__m(3)); await to(4); await pg.waitForTimeout(60); const keep = await pg.evaluate(() => window.__m(4)); await pg.waitForTimeout(600);
-      ck(`${tag}: 부끄러움 — 다가오고, 남이 말하는 동안 그 자세로 있는다`, near.s > 1.15 && near.s < 1.4 && keep.s === near.s, JSON.stringify([near, keep]));
+      await to(3); await pg.waitForTimeout(1200); const near = await pg.evaluate(() => { const c = document.querySelectorAll('.sim-vn-scene')[3].querySelector('.sim-vn-ch').getBoundingClientRect(), t = document.querySelector('.sim-vn-stage').getBoundingClientRect(); return { ...window.__m(3), top: Math.round(c.top - t.top) }; }); await to(4); await pg.waitForTimeout(60); const keep = await pg.evaluate(() => window.__m(4)); await pg.waitForTimeout(600);
+      ck(`${tag}: 부끄러움 — 화면에 꼭 찰 만큼 다가오고(머리 · 발이 안 잘린다), 남이 말하는 동안 그 자세로 있는다`, near.s > 1.1 && near.s < 1.12 && near.gap <= 0.6 && near.top >= -16 && near.top <= 4 && keep.s === near.s, JSON.stringify([near, keep]));
       await to(5); await pg.waitForTimeout(1200); const low = await pg.evaluate(() => window.__m(5));
-      ck(`${tag}: 슬픔 — 가라앉고 화면이 어두워진다`, low.y > 1.5 && low.r < -0.5 && low.dim === 1 && low.gap <= 0, JSON.stringify(low));
+      // 흰 종이 위에 어두운 층만 — [가운데 60%에서 가장 많이 어두워진 정도, 모서리가 어두워진 정도]
+      const veil = await pg.context().browser().newPage(); await veil.setContent(`<style>body{margin:0;background:#fff}${vn.vnCss(MOOD, 1)}.sim-vn-dim{opacity:1!important}</style><div style="position:relative;width:600px;height:400px"><div class="sim-vn-dim"></div></div>`);
+      const vs = (await veil.screenshot({ clip: { x: 0, y: 0, width: 600, height: 400 } })).toString('base64');
+      const mid = await veil.evaluate(async (d) => { const i = new Image(); i.src = 'data:image/png;base64,' + d; await i.decode(); const c = new OffscreenCanvas(600, 400).getContext('2d'); c.drawImage(i, 0, 0); const a = c.getImageData(0, 0, 600, 400).data, at = (x, y) => 255 - (a[(y * 600 + x) * 4] + a[(y * 600 + x) * 4 + 1] + a[(y * 600 + x) * 4 + 2]) / 3; let m = 0; for (let y = 80; y < 320; y += 4) for (let x = 120; x < 480; x += 4) m = Math.max(m, at(x, y)); return [m, at(2, 2)]; }, vs); await veil.close();
+      ck(`${tag}: 슬픔 — 가라앉고 화면 가장자리만 어두워진다`, low.y > 1.5 && low.r < -0.5 && low.dim === 1 && low.gap <= 0 && mid[0] < 1 && mid[1] > 60, JSON.stringify([low, mid]));
       await pg.close();
     })());
     for (const sky of ['rain', 'snow', 'heat']) jobs.push((async () => {

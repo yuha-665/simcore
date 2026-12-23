@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.43.1
-//@display-name SimCore (시뮬 엔진) v1.43.1 🔊 표정 소리
+//@version 1.44.0
+//@display-name SimCore (시뮬 엔진) v1.44.0 🔊 소리 먼저
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,12 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.44.0 ───────────────────────────────────────────────
+// 🎬 표정 효과 손질 (2026-12-23, 유저 실기). vn.fx.mood · sound를 안 적은 봇은 그대로다.
+// - 소리가 먼저, 그림이 나중: 소리가 딸린 그림은 전체화면에서 소리를 튼 뒤(0.15초)에 움직인다. 스크롤이 멈춘 신호(scrollend)를 받아 바로 튼다 — 전에는 순찰(0.2초)이 뒤늦게 틀어 그림만 먼저 움직였다.
+// - 가라앉는 표정은 화면 전체가 아니라 가장자리만 어두워진다.
+// - 다가오는 표정: figPct가 100보다 작으면 발을 붙이고 화면에 꼭 찰 때까지만 커진다(안 잘린다). 100 이상이면 전과 같다.
 //
 // ── v1.43.1 ───────────────────────────────────────────────
 // 고침 (2026-12-23, 유저 실기 — 표정 동작은 되는데 소리만 없었다): 카드 추가 에셋 이름에 .mp3가 붙어 있으면(se_bounce.mp3) 소리가 없는 것으로 보고 [🔊] 단추까지 안 나오던 것.
@@ -7348,6 +7354,8 @@
           if (frames[i] !== top) { if (rects[i].height > 0) await frames[i].el.setStyleAttribute('display:none'); continue; }
           me.n = top.n;
           if (!off(rects[i])) { await fit(); await marks(); continue; }
+          // 메시지 안에서 보던 글을 전체화면으로 — 서 있던 그림은 이미 움직였다. 소리를 기다리게 하면 자세가 풀리고 또 튄다 (v1.44.0)
+          if (me.snd && !/sim-vn-full/.test(top.cls)) { const seen = await vnPart(top.el, `sim-vn-l-${me.paged ? vnMem().pages.get(top.n)?.[vnMem().at.get(top.n)?.i ?? 0]?.layer ?? 0 : 0}`, used); if (seen) await vnSetClass(seen, 'sim-vn-was', true); }
           await place();
           for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden && !me.live], ['sim-vn-center', me.center && !me.live], ['sim-vn-paged', me.paged], ...(me.snd ? [['sim-vn-mute', me.mute]] : [])]) await vnSetClass(top.el, c, on);
           me.pins++;
@@ -7366,8 +7374,8 @@
         if (me.snd && !gone()) {   // 표정 소리 (v1.43.0) — 막 온 글의 첫 그림, 그리고 스크롤로 읽다 멈춘 그림
           const at = vnMem().at.get(top.n), born = at && at.ring;
           if (born) at.ring = null;
-          if (born && Date.now() - born < 2000) vnRing(me, me.paged ? vnMem().pages.get(top.n)?.[at.i]?.layer ?? 0 : 0, born);
-          if (!me.paged && !me.mute) await vnStill(me, top, used);
+          if (born) vnRing(me, me.paged ? vnMem().pages.get(top.n)?.[at.i]?.layer ?? 0 : 0, Date.now() - born > 2000);   // 늦었으면 소리 없이 자세만
+          if (!me.paged) await vnStill(me, top, used);
           if (!me.rang) await vnHush(me, top.el, used);   // 전체화면을 켠 때
         }
       } catch (e) { console.log('[simcore] VN 전체화면 맞추기 실패:', e.message); }
@@ -7388,31 +7396,41 @@
     const el = await vnPart(root, 'sim-vn-hush', used);
     if (el) await el.setInnerHTML(`<audio autoplay src="${VN_HUSH}"></audio>`);
   }
-  /** 그 층의 소리를 한 번. since = 그림이 켜진 때 — 튀기 · 흔들기(rw)는 거기서 0.25초 뒤에 움직인다. 그사이 또 넘기면(ringNo) 안 튼다 */
-  async function vnRing(me, k, since = Date.now()) {
-    const no = me.ringNo = (me.ringNo || 0) + 1, used = [], old = () => vnFs !== me || me.mute || me.hidden && !me.live || me.ringNo !== no;
-    if (!me.snd || old()) return;
+  // 소리가 먼저, 그림이 나중 (v1.44.0): 소리가 딸린 그림은 sim-vn-go가 붙어야 움직인다(vn.js moodRules). 소리를 트는 데 걸리는 시간이 들쭉날쭉해도 순서가 안 뒤집힌다.
+  const VN_LEAD = 150;   // 소리를 튼 뒤 그림이 움직이기까지(ms) — 소리 장치가 여는 데 0.05~0.1초쯤 든다
+  const VN_STAY = 120;   // 이만큼 머문 그림에서만(ms) — 휙 지나친 그림마다 소리가 나면 한꺼번에 터진다
+  /** 그 층의 소리를 한 번 틀고 그림을 움직이게 한다. quiet = 소리 없이(되짚기 · 다시 보기). 그사이 또 넘기면(ringNo) 안 튼다. 소리를 못 틀어도 그림은 움직인다 */
+  async function vnRing(me, k, quiet = false) {
+    if (!me.snd) return;
+    const no = me.ringNo = (me.ringNo || 0) + 1, used = [], here = () => vnFs === me && me.lay === k;
+    const can = () => !quiet && here() && me.ringNo === no && !me.mute && !(me.hidden && !me.live);
+    let layer = null, m = null;
+    me.lay = k;
     try {
-      const f = (await vnFrames(used)).find((q) => q.n === me.n), layer = f && await vnPart(f.el, `sim-vn-l-${k}`, used);
-      const m = /sim-vn-r([gw])-(\d+)/.exec(String((layer && await safeCall(layer, 'getClassName', 'className')) ?? ''));
-      if (!m) { if (f) await vnHush(me, f.el, used); return; }
-      const [src, box] = await Promise.all([vnPart(f.el, `sim-vn-se-${m[2]}`, used), vnPart(f.el, 'sim-vn-ring', used)]);
+      const f = (await vnFrames(used)).find((q) => q.n === me.n);
+      layer = f && await vnPart(f.el, `sim-vn-l-${k}`, used);
+      m = /sim-vn-rg-(\d+)/.exec(String((layer && await safeCall(layer, 'getClassName', 'className')) ?? ''));
+      if (!m || quiet) { if (f) await vnHush(me, f.el, used); return; }
+      if (me.paged) await new Promise((ok) => setTimeout(ok, VN_STAY));   // 스크롤로 읽을 때는 vnEnd가 이미 기다렸다
+      if (!can()) return;
+      const [src, box] = await Promise.all([vnPart(f.el, `sim-vn-se-${m[1]}`, used), vnPart(f.el, 'sim-vn-ring', used)]);
       // 서비스워커가 없는 웹 리수는 모든 에셋을 data:image/png로 준다 — 그대로는 크롬이 소리로 안 튼다. 리수 추가 에셋이 받는 소리는 mp3뿐이다
       const url = /\ssrc="([^"]+)"/.exec(String((src && await src.getOuterHTML()) ?? ''))?.[1]?.replace(/^data:image\/[\w.+-]+/, 'data:audio/mpeg');
-      if (!url || !box) return;
-      const wait = (m[1] === 'w' ? 250 : 0) - (Date.now() - since);
-      if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
-      if (old()) return;
+      if (!url || !box || !can()) return;
       me.rang = Date.now();
       await box.setInnerHTML(`<audio autoplay src="${url}"></audio>`);
-    } catch (e) { console.log('[simcore] 표정 소리 실패:', e.message); } finally { vnFree(used); }
+      await new Promise((ok) => setTimeout(ok, VN_LEAD));
+    } catch (e) { console.log('[simcore] 표정 소리 실패:', e.message); } finally {
+      if (m && here()) { try { await vnSetClass(layer, 'sim-vn-go', true); } catch { /* 그사이 다시 그려졌다 */ } }
+      vnFree(used);
+    }
   }
-  /** 스크롤로 읽을 때 — 순찰(0.2초) 한 바퀴 동안 가만히 멈춘 그림만, 앞으로 나아갔을 때만. 휙 지나친 그림과 되짚은 그림은 조용하다 */
-  async function vnStill(me, top, used) {
+  /** 스크롤로 읽을 때 — 가만히 멈춘 그림에서만. 앞으로 나아갔으면 소리도, 되짚었으면 조용히 자세만. ended = 스크롤이 멈췄다는 신호를 받고 왔다(순찰은 한 바퀴 0.2초를 가만히 있어야 멈춘 것으로 본다) */
+  async function vnStill(me, top, used, ended = false) {
     const first = await vnPart(top.el, 'sim-vn-s-0', used), y = first && (await first.getBoundingClientRect()).top;
     if (y == null) return;
     const s = me.still && me.still.n === top.n ? me.still : (me.still = { n: top.n, y: null, moved: false, k: null });
-    if (s.y == null || Math.abs(y - s.y) > 1) { s.y = y; s.moved = true; return; }
+    if (s.y == null || Math.abs(y - s.y) > 1) { s.y = y; s.moved = true; if (!ended) return; }
     if (!s.moved) return;
     s.moved = false;
     const box = await vnPart(top.el, 'sim-vn-box', used), b = await box.getBoundingClientRect();
@@ -7421,7 +7439,21 @@
     tops.forEach((t, i) => { if (t <= b.top + b.height * 0.42) k = i; });   // 그림이 바뀌는 자리 — vn.js의 cover 58%와 같다
     const from = s.k;
     s.k = k;
-    if (from != null && k > from) vnRing(me, k);
+    if (k === from) return;
+    vnRing(me, k, from == null || k < from);
+    const gone = from != null && await vnPart(top.el, `sim-vn-l-${from}`, used);   // 떠난 그림 — 다시 오면 또 소리를 기다린다
+    if (gone) await vnSetClass(gone, 'sim-vn-go', false);
+  }
+  /** 스크롤이 멈췄다 (v1.44.0) — 순찰을 안 기다리고 바로 본다. 휠 한 칸마다 신호가 오는 브라우저도 있어 잠깐 더 가만히 있는지 본다 */
+  async function vnEnd(me) {
+    if (vnFs !== me || me.paged) return;
+    const no = me.endNo = (me.endNo || 0) + 1, used = [];
+    await new Promise((ok) => setTimeout(ok, VN_STAY));
+    if (vnFs !== me || me.paged || me.endNo !== no) return;
+    try {
+      const top = (await vnFrames(used)).find((q) => q.n === me.n);
+      if (top && vnFs === me && me.endNo === no) await vnStill(me, top, used, true);
+    } catch { /* 순찰이 마저 본다 */ } finally { vnFree(used); }
   }
 
   const vnLayoutKey = () => `sim:vn-layout:${currentChaId}`, vnReadKey = () => `sim:vn-read:${currentChaId}`, vnSoundKey = () => `sim:vn-sound:${currentChaId}`;
@@ -7436,10 +7468,15 @@
       if (me.snd) me.mute = await Risuai.pluginStorage.getItem(vnSoundKey()) === 'off';
     } catch { /* 못 읽으면 봇 기본 배치 */ }
     if (vnFs !== me) return;
+    if (me.snd) {   // 멈춘 순간을 바로 안다 — 못 거는 곳에서는 순찰(0.2초)이 본다
+      try { me.end = await hitDoc.addEventListener('scrollend', () => { vnEnd(me); }, true); } catch { /* 순찰로 */ }
+      if (vnFs !== me) { vnUnend(me); return; }
+    }
     me.timer = setInterval(vnSync, 200);
     await vnSync();
     vnWake();
   }
+  const vnUnend = (me) => { if (me.end && hitDoc) { try { Promise.resolve(hitDoc.removeEventListener('scrollend', me.end, true)).catch(() => {}); } catch { /* 이미 없다 */ } me.end = null; } };
   /** 묶음 읽기가 화면에 막 켜졌다 — 지금 묶음의 글이 이제부터 켜진다 */
   function vnWake() {
     const at = vnFs?.paged && vnMem().at.get(vnFs.n);
@@ -7456,6 +7493,7 @@
   async function vnFsOff() {
     if (!vnFs) return;
     clearInterval(vnFs.timer);
+    vnUnend(vnFs);
     vnFs = null;
     try {
       if (vnSyncing) await vnSyncing;
@@ -7550,13 +7588,14 @@
       Object.assign(at, { i: to, t: Date.now(), done: step < 0 });   // 되짚어 볼 때는 다시 켜지 않는다
       const layer = (k) => vnPart(f.el, `sim-vn-l-${pages[k].layer}`, used), moved = pages[to].layer !== pages[i].layer;
       const [off, on, no] = await Promise.all([moved && layer(i), moved && layer(to), vnPart(f.el, 'sim-vn-pgno', used)]);
+      if (on && me.snd) await vnSetClass(on, 'sim-vn-go', false);   // 다시 온 그림도 소리를 기다린다 (v1.44.0)
       await Promise.all([
         vnSetClass(next, 'sim-vn-done', step < 0), vnSetClass(next, 'sim-vn-at', true), vnSetClass(now, 'sim-vn-at', false),
         on && vnSetClass(on, 'sim-vn-lon', true), off && vnSetClass(off, 'sim-vn-lon', false),
         ...(me.live && step > 0 ? (await vnList(f.el, `.x-risu-sim-cast-r-${to},.sim-cast-r-${to}`, used)).map((el) => vnSetClass(el, 'sim-cast-on', true)) : []),   // 읽는 만큼 채팅도 올라온다
         vnSetClass(f.el, 'sim-vn-last', to === pages.length - 1), no && no.setTextContent(`${to + 1} / ${pages.length}`),
       ]);
-      if (me.snd) { if (moved && step > 0) vnRing(me, pages[to].layer, at.t); else { me.ringNo = (me.ringNo || 0) + 1; await vnHush(me, f.el, used); } }   // 넘기면 기다리던 앞 소리는 접는다 (v1.43.0)
+      if (me.snd) { if (moved) vnRing(me, pages[to].layer, step < 0); else { me.ringNo = (me.ringNo || 0) + 1; await vnHush(me, f.el, used); } }   // 넘기면 기다리던 앞 소리는 접는다 (v1.43.0)
       await next.scrollIntoView({ behavior: 'auto', block: 'start' });
     } finally { vnFree(used); }
   }

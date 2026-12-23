@@ -447,8 +447,26 @@ function pickChoice(schema, state, idx) {
 
 // ── 조회 (vars + derived, 순환 감지) ─────────────────────────
 
+/**
+ * 파생을 id로 찾기 (v1.47.0) — 조회기는 규칙 하나마다 새로 만들어진다. 그때마다 파생 전부를 표로 옮기느라 하룻밤 정산 시간의 절반이 넘게 들었다(파생 219개).
+ * 표는 배열마다 한 번만 만들고, 꺼낼 때마다 그 자리에 아직 그 id가 있는지 본다 — 편집기가 배열 안을 바로 고쳐도 옛것을 주지 않는다. 같은 id가 둘이면 뒤엣것(전과 같다).
+ */
+const derivedMaps = new WeakMap();
+function derivedFinder(schema) {
+  const list = Array.isArray(schema.derived) ? schema.derived : [];
+  const build = () => { const at = new Map(); list.forEach((d, i) => { if (d) at.set(d.id, i); }); const m = { n: list.length, at }; derivedMaps.set(list, m); return m; };
+  return (name) => {
+    let m = derivedMaps.get(list);
+    if (!m || m.n !== list.length) m = build();
+    const i = m.at.get(name);
+    if (i !== undefined && list[i]?.id === name) return list[i];
+    if (!list.some((d) => d?.id === name)) return undefined;
+    return list[build().at.get(name)];
+  };
+}
+
 function makeLookup(schema, vars) {
-  const derivedById = Object.fromEntries((schema.derived || []).map((d) => [d.id, d]));
+  const derivedOf = derivedFinder(schema);
   const memo = {};
   const computing = new Set();
   // 시간 노출 파생 (date/clock/weekday/…) — epoch 하나에서 전부 계산된다.
@@ -489,7 +507,7 @@ function makeLookup(schema, vars) {
     // 편성 가상 목록 (v0.59) — 편성 슬롯에 앉은 이름들을 읽기 전용 목록으로 노출.
     // has(deployed, '아린')이 상태창 showWhen·탭 when·지시문·이벤트·requires 어디서든 통한다.
     // 같은 id의 실제 변수/파생이 있으면 그쪽이 이긴다 (변수는 위에서 이미 잡혔고, 파생은 여기서 양보).
-    if (name === 'deployed' && schema.party && !derivedById.deployed) {
+    if (name === 'deployed' && schema.party && !derivedOf('deployed')) {
       const { allSlots } = require('./party');   // 지연 require — party ↔ engine 순환 회피
       const empty = schema.party.empty ?? null;
       const byId = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
@@ -501,16 +519,16 @@ function makeLookup(schema, vars) {
       return out;
     }
     // 주간 일정 오늘 칸 (v1.28.0) — 오늘 요일 칸 변수의 값(칸 없는 날·정산날은 ''). 같은 id의 파생이 있으면 양보 (deployed와 같은 결)
-    if (name === 'today_job' && schema.schedule && !derivedById.today_job) {
+    if (name === 'today_job' && schema.schedule && !derivedOf('today_job')) {
       if (crewCfg()) return scheduleMod.crewLine(crewCfg().crew.map((m) => ({ label: m.label, job: crewToday(m) })));
       return scheduleMod.todayJob(scheduleMod.scheduleConfig(schema), vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null);
     }
     // 사람별 배정 (v1.30.0) — today_<id> = 그 사람의 오늘 일
-    if (typeof name === 'string' && name.startsWith('today_') && schema.schedule && !derivedById[name]) {
+    if (typeof name === 'string' && name.startsWith('today_') && schema.schedule && !derivedOf(name)) {
       const m = crewCfg()?.crew.find((x) => `today_${x.id}` === name);
       if (m) return crewToday(m);
     }
-    const d = derivedById[name];
+    const d = derivedOf(name);
     if (!d) return undefined;
     if (name in memo) return memo[name];
     if (computing.has(name)) throw new Error(`derived 순환 참조: '${name}'`);
@@ -2245,7 +2263,8 @@ function runInstant(schema, prevState, actionId) {
   const changeLog = [];
   applySets(schema, state, action.effects, null, changeLog, `action:${action.id}`);
   state.meta.actionLastUsed[action.id] = state.meta.turn;
-  noteDeed(state, action.inject);
+  // 처리한 뒤의 값으로 채운 글 (v1.47.0) — 누구에게 무엇을 건넸는지처럼 화면에서 고른 것을 전한다. 자리표시자가 없으면 글 그대로다
+  noteDeed(state, typeof action.inject === 'string' && action.inject.includes('{') ? String(renderTemplate(action.inject, makeLookup(schema, state.vars))).trim() : action.inject);
   if (msgrMod.msgrConfig(schema)) msgrMod.runNotices(schema, state);   // 톡방 알림 (v1.41.0) — 영수증은 그 자리에서
   return { state, done: true, changeLog };
 }

@@ -98,7 +98,9 @@ function appBody(tab, ui, tplHtml) {
     h += `<div class="sct-board">${tab.slots.map((s) => `<button type="button" class="sct-cell${s.bad ? ' sct-no' : ''}${s === open ? ' sct-sel' : ''}" data-sct-slot="${esc(s.var)}"><b>${esc(s.label)}</b><span${litAs(ui.led && !s.isEmpty, 's', 'sct-led-w')}>${esc(s.isEmpty ? '비움' : s.value)}</span>${s.say ? `<small>${esc(s.say)}</small>` : ''}</button>`).join('')}</div>`;
     h += `<h4 class="sct-pickhd">${open ? `${esc(open.label)} — 무엇으로 할까요?` : '칸을 누르면 고를 수 있어요'}</h4>`;
     if (open) {
-      h += '<div class="sct-picks">' + open.candidates.map((c) => pick(open, c, 'sct-pick', `<b${litAs(ui.led && !c.locked, 's', 'sct-led-w')}>${c.locked ? '🔒 ' : ''}${esc(c.name)}</b>${c.locked && c.lockReason ? `<small>${esc(c.lockReason)}</small>` : c.note ? `<small>${esc(c.note)}</small>` : ''}`)).join('');
+      let shelf = null;   // 후보 묶음 제목 (v1.47.0) — 앞 후보와 다를 때만
+      const headOf = (g) => { const out = g && g !== shelf ? `<h3 class="sct-group">${esc(g)}</h3>` : ''; shelf = g || null; return out; };
+      h += '<div class="sct-picks">' + open.candidates.map((c) => headOf(c.group) + pick(open, c, 'sct-pick', `<b${litAs(ui.led && !c.locked, 's', 'sct-led-w')}>${c.locked ? '🔒 ' : ''}${esc(c.name)}</b>${c.locked && c.lockReason ? `<small>${esc(c.lockReason)}</small>` : c.note ? `<small>${esc(c.note)}</small>` : ''}`)).join('');
       if (ui.empty != null && !open.isEmpty && !open.keep) h += `<button type="button" class="sct-pick" data-sct-pick="${esc(open.var)}|${esc(ui.empty)}"><b>비우기</b></button>`;
       h += '</div>';
     }
@@ -106,24 +108,26 @@ function appBody(tab, ui, tplHtml) {
     h += `<div class="sct-grid">${tab.slots.map((s) => `<div class="sct-card"><h4${litAs(ui.led)}>${esc(s.label)}</h4><div class="sct-chips">${s.candidates.map((c) => pick(s, c, 'sct-chip', `${c.locked ? '🔒 ' : ''}${esc(c.name)}`)).join('')}`
       + `${ui.empty != null && !s.keep ? `<button type="button" class="sct-chip${s.isEmpty ? ' sct-on' : ''}" data-sct-pick="${esc(s.var)}|${esc(ui.empty)}">비움</button>` : ''}</div>${s.say ? `<small>${esc(s.say)}</small>` : ''}</div>`).join('')}</div>`;
   }
+  const rows = tab.actions.filter((x) => !x.hidden).map((a) => {
+    const why = a.disabled ? a.reason || '지금은 쓸 수 없어요' : '';
+    return `<div class="sct-row"><div><h4${litAs(ui.led)}>${esc(a.title || a.label)}</h4>${a.note ? `<small>${esc(a.note)}</small>` : ''}${why && !a.note ? `<small>${esc(why)}</small>` : ''}</div>`
+      + `<button type="button" class="sct-go" data-sct-act="${esc(a.id)}"${a.disabled ? ` disabled title="${esc(why)}"` : ''}>${esc(a.armed ? '예약됨 · 취소' : a.button || (a.instant ? '하기' : '예약하기'))}</button></div>`;
+  }).join('');
+  if (tab.actFirst) h += rows;
   if (tab.items.length) {
     const unit = tab.points?.unit ?? '';
     let grouped = null;   // 묶음 제목 (v1.40.0) — 앞 항목과 다를 때만. 격자 안에서 한 줄을 다 쓴다
     h += `<div class="sct-grid">${tab.items.map((it) => {
       const head = it.group && it.group !== grouped ? `<h3 class="sct-group">${esc(it.group)}</h3>` : '';
       grouped = it.group || null;
-      const pips = it.max != null && it.max <= 10 && ui.led ? `<span class="sct-dots" title="${it.level}단계">${Array.from({ length: it.max }, (_, i) => `<i${i < it.level ? ' class="sct-lamp"' : ''}></i>`).join('')}</span>`
+      const pips = it.button ? '' : it.max != null && it.max <= 10 && ui.led ? `<span class="sct-dots" title="${it.level}단계">${Array.from({ length: it.max }, (_, i) => `<i${i < it.level ? ' class="sct-lamp"' : ''}></i>`).join('')}</span>`
         : it.max != null && it.max <= 10 ? `<span class="sct-pips" title="${it.level}단계">${'■'.repeat(Math.max(0, Math.min(it.max, it.level)))}${'□'.repeat(Math.max(0, it.max - it.level))}</span>` : `<span>Lv ${esc(it.level)}</span>`;
-      const buy = it.maxed ? '<span class="sct-full">끝까지 올렸어요</span>'
-        : `<button type="button" class="sct-go" data-sct-buy="${esc(it.var)}"${it.canBuy ? '' : ' disabled'}>${it.cost > 0 ? `${Number(it.cost).toLocaleString('en-US')}${esc(unit)} ` : ''}올리기</button>`;
+      const buy = it.maxed ? `<span class="sct-full">${it.button ? '더 담을 수 없어요' : '끝까지 올렸어요'}</span>`
+        : `<button type="button" class="sct-go" data-sct-buy="${esc(it.var)}"${it.canBuy ? '' : ' disabled'}>${it.cost > 0 ? `${Number(it.cost).toLocaleString('en-US')}${esc(unit)} ` : ''}${esc(it.button || '올리기')}</button>`;
       return `${head}<div class="sct-card"><h4${litAs(ui.led)}>${it.icon ? esc(it.icon) + ' ' : ''}${esc(it.label)}</h4>${pips}${it.note ? `<small>${esc(it.note)}</small>` : ''}${!it.maxed && !it.canBuy && it.reason ? `<small>🔒 ${esc(it.reason)}</small>` : ''}${buy}</div>`;
     }).join('')}</div>`;
   }
-  for (const a of tab.actions.filter((x) => !x.hidden)) {
-    const why = a.disabled ? a.reason || '지금은 쓸 수 없어요' : '';
-    h += `<div class="sct-row"><div><h4${litAs(ui.led)}>${esc(a.title || a.label)}</h4>${a.note ? `<small>${esc(a.note)}</small>` : ''}${why && !a.note ? `<small>${esc(why)}</small>` : ''}</div>`
-      + `<button type="button" class="sct-go" data-sct-act="${esc(a.id)}"${a.disabled ? ` disabled title="${esc(why)}"` : ''}>${esc(a.armed ? '예약됨 · 취소' : a.button || (a.instant ? '하기' : '예약하기'))}</button></div>`;
-  }
+  if (!tab.actFirst) h += rows;
   const tpl = tplHtml ? `<div class="sct-tpl">${tplHtml}</div>` : '';
   return tab.top ? tpl + h : h + tpl;
 }
@@ -173,6 +177,7 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   str('icon', 8); tplRef(t.sub, `${p}.sub`);
   if (t.badge != null) checkExpr(t.badge, `${p}.badge`, allIds, err, { allowRand: false });
   if (t.top != null && typeof t.top !== 'boolean') err(`${p}.top`, 'top은 true/false — 판(template)을 칸 · 단추보다 위에');
+  if (t.actFirst != null && typeof t.actFirst !== 'boolean') err(`${p}.actFirst`, 'actFirst는 true/false — 단추 줄을 항목(items)보다 위에');
   if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
   if (t.panel != null) {
     if (!['schedule', 'map', 'messenger', 'stream'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방) · 'stream'(📡 라이브 방송)");
@@ -180,7 +185,9 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
     else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'stream' ? 'stream이 없습니다 — 라이브 방송을 먼저 적으세요' : t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
     if (P.nav !== 'apps') warn(`${p}.panel`, "panel은 nav: 'apps'에서만 보입니다");
   }
-  (Array.isArray(t.items) ? t.items : []).forEach((it, i) => { if (P.nav === 'apps') tplRef(it?.note, `${p}.items[${i}].note`); tplRef(it?.inject, `${p}.items[${i}].inject`); if (it?.group != null && typeof it.group !== 'string') err(`${p}.items[${i}].group`, 'group은 묶음 제목 글'); });
+  (Array.isArray(t.items) ? t.items : []).forEach((it, i) => { if (P.nav === 'apps') tplRef(it?.note, `${p}.items[${i}].note`); tplRef(it?.inject, `${p}.items[${i}].inject`); if (it?.group != null && typeof it.group !== 'string') err(`${p}.items[${i}].group`, 'group은 묶음 제목 글');
+    if (it?.button != null && (typeof it.button !== 'string' || !it.button.trim())) err(`${p}.items[${i}].button`, "button은 단추 글 — '사기'처럼. 적으면 단계 표시가 빠진다");
+    if (it?.tally != null) { const d = varById[it.tally]; if (!d || d.type !== 'int') err(`${p}.items[${i}].tally`, 'tally는 쓴 돈을 모을 int 변수'); else if (it.tally === it.var || it.tally === (t.points ?? P.points)) err(`${p}.items[${i}].tally`, 'tally는 항목 변수 · 포인트 변수와 달라야 함'); } });
   slots.forEach((s, i) => { tplRef(s?.say, `${p}.slots[${i}].say`); if (s?.bad != null) checkExpr(s.bad, `${p}.slots[${i}].bad`, allIds, err, { allowRand: false });
     if (s?.showWhen != null) checkExpr(s.showWhen, `${p}.slots[${i}].showWhen`, allIds, err, { allowRand: false });
     if (s?.keep != null && typeof s.keep !== 'boolean') err(`${p}.slots[${i}].keep`, 'keep은 true/false — 비우기 없는 칸'); });
@@ -192,6 +199,7 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
       if (!among.some((s) => varById[s?.var]?.enum?.includes(name))) warn(cp, `'${name}'이(가) 이 ${whose}의 후보에 없습니다`);
       if (!c || typeof c !== 'object') { err(cp, '객체여야 함'); continue; }
       tplRef(c.note, `${cp}.note`); tplRef(c.lock, `${cp}.lock`);
+      if (c.group != null && typeof c.group !== 'string') err(`${cp}.group`, 'group은 묶음 제목 글');
       if (c.when != null) checkExpr(c.when, `${cp}.when`, allIds, err, { allowRand: false });
     }
   };

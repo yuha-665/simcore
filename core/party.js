@@ -44,7 +44,7 @@ function partyTabs(schema) {
       // 누르면 패널이 이 탭으로 바로 열린다 (📋 인물 대장, 🗺️ 탐사 지도 식).
       fab: typeof t.fab === 'string' && t.fab.trim() ? t.fab.trim() : null,
       // 태블릿 (v1.31.0, nav: 'apps') — 앱 아이콘 · 밑글 · 숫자 표시 · 칸 모양 · 끼울 패널 · 후보 설명/잠금 · 단추 줄 설명
-      icon: t.icon ?? null, sub: t.sub ?? null, badge: t.badge ?? null, view: t.view ?? null, panel: t.panel ?? null, ...(t.top === true ? { top: true } : {}),   // top — 판(템플릿)을 칸 · 단추보다 위에 (v1.40.0)
+      icon: t.icon ?? null, sub: t.sub ?? null, badge: t.badge ?? null, view: t.view ?? null, panel: t.panel ?? null, ...(t.top === true ? { top: true } : {}), ...(t.actFirst === true ? { actFirst: true } : {}),   // top — 판(템플릿)을 칸 · 단추보다 위에 (v1.40.0). actFirst — 단추 줄을 항목보다 위에 (v1.47.0)
       choices: t.choices && typeof t.choices === 'object' ? t.choices : null,
       actionInfo: t.actionInfo && typeof t.actionInfo === 'object' ? t.actionInfo : null,
     }));
@@ -203,7 +203,7 @@ function partyView(schema, state, opts = {}) {
             usedBy: unique && seat[name] && seat[name] !== s.var ? seat[name] : null,
             locked: shut || (rosterItems != null && !rosterHas(rosterItems, name)),
             portrait: portraits[name] ?? null,
-            ...(c ? { note: say(c.note), lockReason: shut ? say(c.lock) || '아직 고를 수 없음' : '' } : {}),
+            ...(c ? { note: say(c.note), lockReason: shut ? say(c.lock) || '아직 고를 수 없음' : '' } : {}), ...(c?.group ? { group: String(c.group) } : {}),   // group — 후보 묶음 제목 (v1.47.0)
           };
         });
       return {
@@ -225,7 +225,7 @@ function partyView(schema, state, opts = {}) {
     const items = t.items.map((it) => {
       const def = byId[it.var] || {};
       return {
-        var: it.var, label: it.label ?? def.label ?? it.var, note: apps && it.note ? say(it.note) : it.note ?? null, ...(it.icon ? { icon: it.icon } : {}), ...(it.group ? { group: it.group } : {}),
+        var: it.var, label: it.label ?? def.label ?? it.var, note: apps && it.note ? say(it.note) : it.note ?? null, ...(it.icon ? { icon: it.icon } : {}), ...(it.group ? { group: it.group } : {}), ...(apps && it.button ? { button: String(it.button) } : {}),   // button — 사는 물건 (v1.47.0)
         ...itemState(schema, state, t, it),
       };
     });
@@ -241,7 +241,7 @@ function partyView(schema, state, opts = {}) {
       slots, actions, items,
       template: t.template, fab: t.fab,   // v0.89 — 렌더(HTML 치환)는 어댑터가 render 모듈로
       ...(apps ? {
-        icon: t.icon, name: t.label, sub: isTalk && t.sub == null ? talk.lastLine(state) : say(t.sub), badge: isTalk && t.badge == null ? talk.unread(state) : t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}),
+        icon: t.icon, name: t.label, sub: isTalk && t.sub == null ? talk.lastLine(state) : say(t.sub), badge: isTalk && t.badge == null ? talk.unread(state) : t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}), ...(t.actFirst ? { actFirst: true } : {}),
         points: pointsDef ? { var: t.points, label: pointsDef.label ?? t.points, value: Number(state.vars[t.points] ?? pointsDef.init ?? 0), unit: String(pointsDef.format ?? '').replace('{v}', '').trim() } : null,
       } : {}),
     };
@@ -324,10 +324,11 @@ function applyUpgrade(schema, state, itemVar) {
     if (!s.canBuy) return { ok: false, reason: s.reason || '지금은 찍을 수 없음' };
     const changes = { [item.var]: s.level + 1 };
     if (s.cost != null && s.cost > 0 && t.points) changes[t.points] = s.points - s.cost;
+    if (item.tally && s.cost > 0) changes[item.tally] = Number(state.vars[item.tally] ?? 0) + s.cost;   // 쓴 돈을 모으는 변수 (v1.47.0) — 정산서처럼 무엇에 얼마 썼는지 볼 때
     // 한 일 (v1.32.0, items[].inject) — 올린 뒤의 값으로 채운 글. 다음 전송의 [한 일]에 싣는 것은 어댑터(engine.noteDeed)
     const { renderTemplate, makeLookup } = require('./engine');
     const deed = typeof item.inject === 'string' && item.inject.trim() ? String(renderTemplate(item.inject, makeLookup(schema, { ...state.vars, ...changes }))).trim() : null;
-    return { ok: true, changes, level: s.level + 1, ...(deed ? { deed } : {}) };
+    return { ok: true, changes, level: s.level + 1, ...(deed ? { deed } : {}), ...(item.button ? { bought: true } : {}) };
   }
   return { ok: false, reason: `'${itemVar}'는 업그레이드 항목이 아님` };
 }

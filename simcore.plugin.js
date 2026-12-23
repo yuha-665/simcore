@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.46.0
-//@display-name SimCore (시뮬 엔진) v1.46.0 🎵 배경음악
+//@version 1.47.0
+//@display-name SimCore (시뮬 엔진) v1.47.0 🛒 태블릿 가게
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,13 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.47.0 ───────────────────────────────────────────────
+// 🛒 태블릿에 가게를 (2026-12-24, 유저) — party.nav: 'apps'를 쓰는 봇만. 안 적은 봇의 화면은 그대로다.
+// - items[].button — 단추 글. '사기'처럼 적으면 단계 표시가 빠져 사는 물건이 된다. items[].tally — 쓴 돈을 그 int 변수에 더한다(정산서용).
+// - choices[].group — 고르는 목록의 묶음 제목. 앞 후보와 달라질 때 한 번 나온다. tabs[].actFirst — 단추 줄을 항목보다 위에.
+// - 즉시 처리 액션의 inject에 자리표시자를 쓸 수 있다 — 처리한 뒤의 값으로 채운다. 화면에서 고른 것(누구에게 무엇을)을 모델에게 전할 때.
+// - 파생이 많은 봇의 정산이 빨라졌다 — 규칙마다 파생 전부를 표로 옮기던 것을 한 번만.
 //
 // ── v1.46.0 ───────────────────────────────────────────────
 // 🎵 배경음악 (2026-12-24, 유저) — vn.bgm을 적은 봇만. 전체화면에서 장면에 맞는 곡이 흐른다.
@@ -5938,7 +5945,7 @@ function partyTabs(schema) {
       // 누르면 패널이 이 탭으로 바로 열린다 (📋 인물 대장, 🗺️ 탐사 지도 식).
       fab: typeof t.fab === 'string' && t.fab.trim() ? t.fab.trim() : null,
       // 태블릿 (v1.31.0, nav: 'apps') — 앱 아이콘 · 밑글 · 숫자 표시 · 칸 모양 · 끼울 패널 · 후보 설명/잠금 · 단추 줄 설명
-      icon: t.icon ?? null, sub: t.sub ?? null, badge: t.badge ?? null, view: t.view ?? null, panel: t.panel ?? null, ...(t.top === true ? { top: true } : {}),   // top — 판(템플릿)을 칸 · 단추보다 위에 (v1.40.0)
+      icon: t.icon ?? null, sub: t.sub ?? null, badge: t.badge ?? null, view: t.view ?? null, panel: t.panel ?? null, ...(t.top === true ? { top: true } : {}), ...(t.actFirst === true ? { actFirst: true } : {}),   // top — 판(템플릿)을 칸 · 단추보다 위에 (v1.40.0). actFirst — 단추 줄을 항목보다 위에 (v1.47.0)
       choices: t.choices && typeof t.choices === 'object' ? t.choices : null,
       actionInfo: t.actionInfo && typeof t.actionInfo === 'object' ? t.actionInfo : null,
     }));
@@ -6097,7 +6104,7 @@ function partyView(schema, state, opts = {}) {
             usedBy: unique && seat[name] && seat[name] !== s.var ? seat[name] : null,
             locked: shut || (rosterItems != null && !rosterHas(rosterItems, name)),
             portrait: portraits[name] ?? null,
-            ...(c ? { note: say(c.note), lockReason: shut ? say(c.lock) || '아직 고를 수 없음' : '' } : {}),
+            ...(c ? { note: say(c.note), lockReason: shut ? say(c.lock) || '아직 고를 수 없음' : '' } : {}), ...(c?.group ? { group: String(c.group) } : {}),   // group — 후보 묶음 제목 (v1.47.0)
           };
         });
       return {
@@ -6119,7 +6126,7 @@ function partyView(schema, state, opts = {}) {
     const items = t.items.map((it) => {
       const def = byId[it.var] || {};
       return {
-        var: it.var, label: it.label ?? def.label ?? it.var, note: apps && it.note ? say(it.note) : it.note ?? null, ...(it.icon ? { icon: it.icon } : {}), ...(it.group ? { group: it.group } : {}),
+        var: it.var, label: it.label ?? def.label ?? it.var, note: apps && it.note ? say(it.note) : it.note ?? null, ...(it.icon ? { icon: it.icon } : {}), ...(it.group ? { group: it.group } : {}), ...(apps && it.button ? { button: String(it.button) } : {}),   // button — 사는 물건 (v1.47.0)
         ...itemState(schema, state, t, it),
       };
     });
@@ -6135,7 +6142,7 @@ function partyView(schema, state, opts = {}) {
       slots, actions, items,
       template: t.template, fab: t.fab,   // v0.89 — 렌더(HTML 치환)는 어댑터가 render 모듈로
       ...(apps ? {
-        icon: t.icon, name: t.label, sub: isTalk && t.sub == null ? talk.lastLine(state) : say(t.sub), badge: isTalk && t.badge == null ? talk.unread(state) : t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}),
+        icon: t.icon, name: t.label, sub: isTalk && t.sub == null ? talk.lastLine(state) : say(t.sub), badge: isTalk && t.badge == null ? talk.unread(state) : t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}), ...(t.actFirst ? { actFirst: true } : {}),
         points: pointsDef ? { var: t.points, label: pointsDef.label ?? t.points, value: Number(state.vars[t.points] ?? pointsDef.init ?? 0), unit: String(pointsDef.format ?? '').replace('{v}', '').trim() } : null,
       } : {}),
     };
@@ -6218,10 +6225,11 @@ function applyUpgrade(schema, state, itemVar) {
     if (!s.canBuy) return { ok: false, reason: s.reason || '지금은 찍을 수 없음' };
     const changes = { [item.var]: s.level + 1 };
     if (s.cost != null && s.cost > 0 && t.points) changes[t.points] = s.points - s.cost;
+    if (item.tally && s.cost > 0) changes[item.tally] = Number(state.vars[item.tally] ?? 0) + s.cost;   // 쓴 돈을 모으는 변수 (v1.47.0) — 정산서처럼 무엇에 얼마 썼는지 볼 때
     // 한 일 (v1.32.0, items[].inject) — 올린 뒤의 값으로 채운 글. 다음 전송의 [한 일]에 싣는 것은 어댑터(engine.noteDeed)
     const { renderTemplate, makeLookup } = require('./engine');
     const deed = typeof item.inject === 'string' && item.inject.trim() ? String(renderTemplate(item.inject, makeLookup(schema, { ...state.vars, ...changes }))).trim() : null;
-    return { ok: true, changes, level: s.level + 1, ...(deed ? { deed } : {}) };
+    return { ok: true, changes, level: s.level + 1, ...(deed ? { deed } : {}), ...(item.button ? { bought: true } : {}) };
   }
   return { ok: false, reason: `'${itemVar}'는 업그레이드 항목이 아님` };
 }
@@ -6587,7 +6595,9 @@ function appBody(tab, ui, tplHtml) {
     h += `<div class="sct-board">${tab.slots.map((s) => `<button type="button" class="sct-cell${s.bad ? ' sct-no' : ''}${s === open ? ' sct-sel' : ''}" data-sct-slot="${esc(s.var)}"><b>${esc(s.label)}</b><span${litAs(ui.led && !s.isEmpty, 's', 'sct-led-w')}>${esc(s.isEmpty ? '비움' : s.value)}</span>${s.say ? `<small>${esc(s.say)}</small>` : ''}</button>`).join('')}</div>`;
     h += `<h4 class="sct-pickhd">${open ? `${esc(open.label)} — 무엇으로 할까요?` : '칸을 누르면 고를 수 있어요'}</h4>`;
     if (open) {
-      h += '<div class="sct-picks">' + open.candidates.map((c) => pick(open, c, 'sct-pick', `<b${litAs(ui.led && !c.locked, 's', 'sct-led-w')}>${c.locked ? '🔒 ' : ''}${esc(c.name)}</b>${c.locked && c.lockReason ? `<small>${esc(c.lockReason)}</small>` : c.note ? `<small>${esc(c.note)}</small>` : ''}`)).join('');
+      let shelf = null;   // 후보 묶음 제목 (v1.47.0) — 앞 후보와 다를 때만
+      const headOf = (g) => { const out = g && g !== shelf ? `<h3 class="sct-group">${esc(g)}</h3>` : ''; shelf = g || null; return out; };
+      h += '<div class="sct-picks">' + open.candidates.map((c) => headOf(c.group) + pick(open, c, 'sct-pick', `<b${litAs(ui.led && !c.locked, 's', 'sct-led-w')}>${c.locked ? '🔒 ' : ''}${esc(c.name)}</b>${c.locked && c.lockReason ? `<small>${esc(c.lockReason)}</small>` : c.note ? `<small>${esc(c.note)}</small>` : ''}`)).join('');
       if (ui.empty != null && !open.isEmpty && !open.keep) h += `<button type="button" class="sct-pick" data-sct-pick="${esc(open.var)}|${esc(ui.empty)}"><b>비우기</b></button>`;
       h += '</div>';
     }
@@ -6595,24 +6605,26 @@ function appBody(tab, ui, tplHtml) {
     h += `<div class="sct-grid">${tab.slots.map((s) => `<div class="sct-card"><h4${litAs(ui.led)}>${esc(s.label)}</h4><div class="sct-chips">${s.candidates.map((c) => pick(s, c, 'sct-chip', `${c.locked ? '🔒 ' : ''}${esc(c.name)}`)).join('')}`
       + `${ui.empty != null && !s.keep ? `<button type="button" class="sct-chip${s.isEmpty ? ' sct-on' : ''}" data-sct-pick="${esc(s.var)}|${esc(ui.empty)}">비움</button>` : ''}</div>${s.say ? `<small>${esc(s.say)}</small>` : ''}</div>`).join('')}</div>`;
   }
+  const rows = tab.actions.filter((x) => !x.hidden).map((a) => {
+    const why = a.disabled ? a.reason || '지금은 쓸 수 없어요' : '';
+    return `<div class="sct-row"><div><h4${litAs(ui.led)}>${esc(a.title || a.label)}</h4>${a.note ? `<small>${esc(a.note)}</small>` : ''}${why && !a.note ? `<small>${esc(why)}</small>` : ''}</div>`
+      + `<button type="button" class="sct-go" data-sct-act="${esc(a.id)}"${a.disabled ? ` disabled title="${esc(why)}"` : ''}>${esc(a.armed ? '예약됨 · 취소' : a.button || (a.instant ? '하기' : '예약하기'))}</button></div>`;
+  }).join('');
+  if (tab.actFirst) h += rows;
   if (tab.items.length) {
     const unit = tab.points?.unit ?? '';
     let grouped = null;   // 묶음 제목 (v1.40.0) — 앞 항목과 다를 때만. 격자 안에서 한 줄을 다 쓴다
     h += `<div class="sct-grid">${tab.items.map((it) => {
       const head = it.group && it.group !== grouped ? `<h3 class="sct-group">${esc(it.group)}</h3>` : '';
       grouped = it.group || null;
-      const pips = it.max != null && it.max <= 10 && ui.led ? `<span class="sct-dots" title="${it.level}단계">${Array.from({ length: it.max }, (_, i) => `<i${i < it.level ? ' class="sct-lamp"' : ''}></i>`).join('')}</span>`
+      const pips = it.button ? '' : it.max != null && it.max <= 10 && ui.led ? `<span class="sct-dots" title="${it.level}단계">${Array.from({ length: it.max }, (_, i) => `<i${i < it.level ? ' class="sct-lamp"' : ''}></i>`).join('')}</span>`
         : it.max != null && it.max <= 10 ? `<span class="sct-pips" title="${it.level}단계">${'■'.repeat(Math.max(0, Math.min(it.max, it.level)))}${'□'.repeat(Math.max(0, it.max - it.level))}</span>` : `<span>Lv ${esc(it.level)}</span>`;
-      const buy = it.maxed ? '<span class="sct-full">끝까지 올렸어요</span>'
-        : `<button type="button" class="sct-go" data-sct-buy="${esc(it.var)}"${it.canBuy ? '' : ' disabled'}>${it.cost > 0 ? `${Number(it.cost).toLocaleString('en-US')}${esc(unit)} ` : ''}올리기</button>`;
+      const buy = it.maxed ? `<span class="sct-full">${it.button ? '더 담을 수 없어요' : '끝까지 올렸어요'}</span>`
+        : `<button type="button" class="sct-go" data-sct-buy="${esc(it.var)}"${it.canBuy ? '' : ' disabled'}>${it.cost > 0 ? `${Number(it.cost).toLocaleString('en-US')}${esc(unit)} ` : ''}${esc(it.button || '올리기')}</button>`;
       return `${head}<div class="sct-card"><h4${litAs(ui.led)}>${it.icon ? esc(it.icon) + ' ' : ''}${esc(it.label)}</h4>${pips}${it.note ? `<small>${esc(it.note)}</small>` : ''}${!it.maxed && !it.canBuy && it.reason ? `<small>🔒 ${esc(it.reason)}</small>` : ''}${buy}</div>`;
     }).join('')}</div>`;
   }
-  for (const a of tab.actions.filter((x) => !x.hidden)) {
-    const why = a.disabled ? a.reason || '지금은 쓸 수 없어요' : '';
-    h += `<div class="sct-row"><div><h4${litAs(ui.led)}>${esc(a.title || a.label)}</h4>${a.note ? `<small>${esc(a.note)}</small>` : ''}${why && !a.note ? `<small>${esc(why)}</small>` : ''}</div>`
-      + `<button type="button" class="sct-go" data-sct-act="${esc(a.id)}"${a.disabled ? ` disabled title="${esc(why)}"` : ''}>${esc(a.armed ? '예약됨 · 취소' : a.button || (a.instant ? '하기' : '예약하기'))}</button></div>`;
-  }
+  if (!tab.actFirst) h += rows;
   const tpl = tplHtml ? `<div class="sct-tpl">${tplHtml}</div>` : '';
   return tab.top ? tpl + h : h + tpl;
 }
@@ -6662,6 +6674,7 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   str('icon', 8); tplRef(t.sub, `${p}.sub`);
   if (t.badge != null) checkExpr(t.badge, `${p}.badge`, allIds, err, { allowRand: false });
   if (t.top != null && typeof t.top !== 'boolean') err(`${p}.top`, 'top은 true/false — 판(template)을 칸 · 단추보다 위에');
+  if (t.actFirst != null && typeof t.actFirst !== 'boolean') err(`${p}.actFirst`, 'actFirst는 true/false — 단추 줄을 항목(items)보다 위에');
   if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
   if (t.panel != null) {
     if (!['schedule', 'map', 'messenger', 'stream'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방) · 'stream'(📡 라이브 방송)");
@@ -6669,7 +6682,9 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
     else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'stream' ? 'stream이 없습니다 — 라이브 방송을 먼저 적으세요' : t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
     if (P.nav !== 'apps') warn(`${p}.panel`, "panel은 nav: 'apps'에서만 보입니다");
   }
-  (Array.isArray(t.items) ? t.items : []).forEach((it, i) => { if (P.nav === 'apps') tplRef(it?.note, `${p}.items[${i}].note`); tplRef(it?.inject, `${p}.items[${i}].inject`); if (it?.group != null && typeof it.group !== 'string') err(`${p}.items[${i}].group`, 'group은 묶음 제목 글'); });
+  (Array.isArray(t.items) ? t.items : []).forEach((it, i) => { if (P.nav === 'apps') tplRef(it?.note, `${p}.items[${i}].note`); tplRef(it?.inject, `${p}.items[${i}].inject`); if (it?.group != null && typeof it.group !== 'string') err(`${p}.items[${i}].group`, 'group은 묶음 제목 글');
+    if (it?.button != null && (typeof it.button !== 'string' || !it.button.trim())) err(`${p}.items[${i}].button`, "button은 단추 글 — '사기'처럼. 적으면 단계 표시가 빠진다");
+    if (it?.tally != null) { const d = varById[it.tally]; if (!d || d.type !== 'int') err(`${p}.items[${i}].tally`, 'tally는 쓴 돈을 모을 int 변수'); else if (it.tally === it.var || it.tally === (t.points ?? P.points)) err(`${p}.items[${i}].tally`, 'tally는 항목 변수 · 포인트 변수와 달라야 함'); } });
   slots.forEach((s, i) => { tplRef(s?.say, `${p}.slots[${i}].say`); if (s?.bad != null) checkExpr(s.bad, `${p}.slots[${i}].bad`, allIds, err, { allowRand: false });
     if (s?.showWhen != null) checkExpr(s.showWhen, `${p}.slots[${i}].showWhen`, allIds, err, { allowRand: false });
     if (s?.keep != null && typeof s.keep !== 'boolean') err(`${p}.slots[${i}].keep`, 'keep은 true/false — 비우기 없는 칸'); });
@@ -6681,6 +6696,7 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
       if (!among.some((s) => varById[s?.var]?.enum?.includes(name))) warn(cp, `'${name}'이(가) 이 ${whose}의 후보에 없습니다`);
       if (!c || typeof c !== 'object') { err(cp, '객체여야 함'); continue; }
       tplRef(c.note, `${cp}.note`); tplRef(c.lock, `${cp}.lock`);
+      if (c.group != null && typeof c.group !== 'string') err(`${cp}.group`, 'group은 묶음 제목 글');
       if (c.when != null) checkExpr(c.when, `${cp}.when`, allIds, err, { allowRand: false });
     }
   };
@@ -14952,8 +14968,26 @@ function pickChoice(schema, state, idx) {
 
 // ── 조회 (vars + derived, 순환 감지) ─────────────────────────
 
+/**
+ * 파생을 id로 찾기 (v1.47.0) — 조회기는 규칙 하나마다 새로 만들어진다. 그때마다 파생 전부를 표로 옮기느라 하룻밤 정산 시간의 절반이 넘게 들었다(파생 219개).
+ * 표는 배열마다 한 번만 만들고, 꺼낼 때마다 그 자리에 아직 그 id가 있는지 본다 — 편집기가 배열 안을 바로 고쳐도 옛것을 주지 않는다. 같은 id가 둘이면 뒤엣것(전과 같다).
+ */
+const derivedMaps = new WeakMap();
+function derivedFinder(schema) {
+  const list = Array.isArray(schema.derived) ? schema.derived : [];
+  const build = () => { const at = new Map(); list.forEach((d, i) => { if (d) at.set(d.id, i); }); const m = { n: list.length, at }; derivedMaps.set(list, m); return m; };
+  return (name) => {
+    let m = derivedMaps.get(list);
+    if (!m || m.n !== list.length) m = build();
+    const i = m.at.get(name);
+    if (i !== undefined && list[i]?.id === name) return list[i];
+    if (!list.some((d) => d?.id === name)) return undefined;
+    return list[build().at.get(name)];
+  };
+}
+
 function makeLookup(schema, vars) {
-  const derivedById = Object.fromEntries((schema.derived || []).map((d) => [d.id, d]));
+  const derivedOf = derivedFinder(schema);
   const memo = {};
   const computing = new Set();
   // 시간 노출 파생 (date/clock/weekday/…) — epoch 하나에서 전부 계산된다.
@@ -14994,7 +15028,7 @@ function makeLookup(schema, vars) {
     // 편성 가상 목록 (v0.59) — 편성 슬롯에 앉은 이름들을 읽기 전용 목록으로 노출.
     // has(deployed, '아린')이 상태창 showWhen·탭 when·지시문·이벤트·requires 어디서든 통한다.
     // 같은 id의 실제 변수/파생이 있으면 그쪽이 이긴다 (변수는 위에서 이미 잡혔고, 파생은 여기서 양보).
-    if (name === 'deployed' && schema.party && !derivedById.deployed) {
+    if (name === 'deployed' && schema.party && !derivedOf('deployed')) {
       const { allSlots } = require('./party');   // 지연 require — party ↔ engine 순환 회피
       const empty = schema.party.empty ?? null;
       const byId = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
@@ -15006,16 +15040,16 @@ function makeLookup(schema, vars) {
       return out;
     }
     // 주간 일정 오늘 칸 (v1.28.0) — 오늘 요일 칸 변수의 값(칸 없는 날·정산날은 ''). 같은 id의 파생이 있으면 양보 (deployed와 같은 결)
-    if (name === 'today_job' && schema.schedule && !derivedById.today_job) {
+    if (name === 'today_job' && schema.schedule && !derivedOf('today_job')) {
       if (crewCfg()) return scheduleMod.crewLine(crewCfg().crew.map((m) => ({ label: m.label, job: crewToday(m) })));
       return scheduleMod.todayJob(scheduleMod.scheduleConfig(schema), vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null);
     }
     // 사람별 배정 (v1.30.0) — today_<id> = 그 사람의 오늘 일
-    if (typeof name === 'string' && name.startsWith('today_') && schema.schedule && !derivedById[name]) {
+    if (typeof name === 'string' && name.startsWith('today_') && schema.schedule && !derivedOf(name)) {
       const m = crewCfg()?.crew.find((x) => `today_${x.id}` === name);
       if (m) return crewToday(m);
     }
-    const d = derivedById[name];
+    const d = derivedOf(name);
     if (!d) return undefined;
     if (name in memo) return memo[name];
     if (computing.has(name)) throw new Error(`derived 순환 참조: '${name}'`);
@@ -16750,7 +16784,8 @@ function runInstant(schema, prevState, actionId) {
   const changeLog = [];
   applySets(schema, state, action.effects, null, changeLog, `action:${action.id}`);
   state.meta.actionLastUsed[action.id] = state.meta.turn;
-  noteDeed(state, action.inject);
+  // 처리한 뒤의 값으로 채운 글 (v1.47.0) — 누구에게 무엇을 건넸는지처럼 화면에서 고른 것을 전한다. 자리표시자가 없으면 글 그대로다
+  noteDeed(state, typeof action.inject === 'string' && action.inject.includes('{') ? String(renderTemplate(action.inject, makeLookup(schema, state.vars))).trim() : action.inject);
   if (msgrMod.msgrConfig(schema)) msgrMod.runNotices(schema, state);   // 톡방 알림 (v1.41.0) — 영수증은 그 자리에서
   return { state, done: true, changeLog };
 }
@@ -31893,6 +31928,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             pair('조건 설명', bindInput(it.requiresLabel, (x) => { it.requiresLabel = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '검술 2 필요' }),
               '잠겼을 때 보여줄 한 줄 — 비우면 "선행 조건 미충족"'),
             pair('설명', bindInput(it.note, (x) => { it.note = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '(팝업에 보이는 한 줄)' })),
+            pair('단추 글', bindInput(it.button, (x) => { it.button = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '올리기' }), '태블릿에서만 — "사기"처럼 적으면 단계 표시가 빠져 물건처럼 보인다'),
+            pair('쓴 돈 모으기', bindSelect(it.tally ?? '', [['', '(안 함)'], ...ints.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])], (x) => { if (x) it.tally = x; else delete it.tally; rerender(); }), '살 때마다 비용이 이 변수에 더해진다 — 정산서용'),
           ),
         ));
       });
@@ -54347,7 +54384,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const r = partyMod.applyUpgrade(schema, session.current, itemVar);
     if (!r.ok) { gameNotice = `⚠ ${r.reason}`; renderGamePanel(); return; }
     const label = (schema.vars.find((v) => v.id === itemVar)?.label) ?? itemVar;
-    gameNotice = `✓ ${label} Lv ${r.level}`;
+    gameNotice = r.bought ? `✓ ${label} — 샀어요` : `✓ ${label} Lv ${r.level}`;
     if (r.deed) engine.noteDeed(session.current, r.deed);   // v1.32.0
     await commitPanelChanges(r.changes, '업그레이드');
   }

@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.46.0
-//@display-name SimCore (시뮬 엔진) v1.46.0 🎵 배경음악
+//@version 1.47.0
+//@display-name SimCore (시뮬 엔진) v1.47.0 🛒 태블릿 가게
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,13 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.47.0 ───────────────────────────────────────────────
+// 🛒 태블릿에 가게를 (2026-12-24, 유저) — party.nav: 'apps'를 쓰는 봇만. 안 적은 봇의 화면은 그대로다.
+// - items[].button — 단추 글. '사기'처럼 적으면 단계 표시가 빠져 사는 물건이 된다. items[].tally — 쓴 돈을 그 int 변수에 더한다(정산서용).
+// - choices[].group — 고르는 목록의 묶음 제목. 앞 후보와 달라질 때 한 번 나온다. tabs[].actFirst — 단추 줄을 항목보다 위에.
+// - 즉시 처리 액션의 inject에 자리표시자를 쓸 수 있다 — 처리한 뒤의 값으로 채운다. 화면에서 고른 것(누구에게 무엇을)을 모델에게 전할 때.
+// - 파생이 많은 봇의 정산이 빨라졌다 — 규칙마다 파생 전부를 표로 옮기던 것을 한 번만.
 //
 // ── v1.46.0 ───────────────────────────────────────────────
 // 🎵 배경음악 (2026-12-24, 유저) — vn.bgm을 적은 봇만. 전체화면에서 장면에 맞는 곡이 흐른다.
@@ -10176,7 +10183,7 @@
     const r = partyMod.applyUpgrade(schema, session.current, itemVar);
     if (!r.ok) { gameNotice = `⚠ ${r.reason}`; renderGamePanel(); return; }
     const label = (schema.vars.find((v) => v.id === itemVar)?.label) ?? itemVar;
-    gameNotice = `✓ ${label} Lv ${r.level}`;
+    gameNotice = r.bought ? `✓ ${label} — 샀어요` : `✓ ${label} Lv ${r.level}`;
     if (r.deed) engine.noteDeed(session.current, r.deed);   // v1.32.0
     await commitPanelChanges(r.changes, '업그레이드');
   }

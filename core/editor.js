@@ -11057,6 +11057,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             pair('조건 설명', bindInput(it.requiresLabel, (x) => { it.requiresLabel = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '검술 2 필요' }),
               '잠겼을 때 보여줄 한 줄 — 비우면 "선행 조건 미충족"'),
             pair('설명', bindInput(it.note, (x) => { it.note = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '(팝업에 보이는 한 줄)' })),
+            pair('단추 글', bindInput(it.button, (x) => { it.button = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '올리기' }), '태블릿에서만 — "사기"처럼 적으면 단계 표시가 빠져 물건처럼 보인다'),
+            pair('쓴 돈 모으기', bindSelect(it.tally ?? '', [['', '(안 함)'], ...ints.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])], (x) => { if (x) it.tally = x; else delete it.tally; rerender(); }), '살 때마다 비용이 이 변수에 더해진다 — 정산서용'),
           ),
         ));
       });

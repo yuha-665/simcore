@@ -686,6 +686,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
   - `items[].icon` · `items[].note`(v1.32.0부터 자리표시자 — 다음 단계의 값을 지금 값으로 적는다)
   - `items[].inject` (v1.32.0, nav와 상관없음) — 올린 것을 다음 전송의 `[한 일]`로 전하는 글. 자리표시자는 **올린 뒤의 값**
   - `view: 'board'`인데 칸이 하나뿐이면 누르지 않아도 후보가 펴져 있다 (v1.32.0)
+  - (v1.40.0) `top: true` — 판(`template`)을 칸 · 단추보다 위에 · `slots[].showWhen`(식 — 거짓이면 칸을 숨긴다) · `slots[].keep: true`(비우기 없는 칸 — enum에 `empty` 값이 없어도 된다) · `items[].group`(묶음 제목 — 앞 항목과 달라질 때 한 번)
 - **💡 전광판 글자 (v1.34.0)** — 태블릿 앱 템플릿의 글자에 `class="sct-led"`를 붙이면 도트로 켜진다. `sct-led-s` 작게 · `sct-led-l` 크게 · `sct-led-run` 옆으로 흐르기. 색은 CSS `color` 그대로, 이모지는 제 색으로.
   짧은 제목·숫자에만 쓴다(긴 글은 읽기 힘들다). `party.led: true`면 **태블릿 전체가 전광판**이 된다(v1.36.0): 앱 제목·아이콘·칸·시설·액션 이름·주간 일정의 숫자는 도트로, 카드는 검은 판(`--sct-board`)으로, 고른 것은 켜진 램프로. `sct-led-w`는 좁은 화면에서 보통 글자로 남긴다.
   탭 템플릿은 엔진 조각으로 짜면 같은 모양이 된다: `<div class="sct-bds">` 안에 `sct-bd`(판, `<h4>` 제목) · `sct-cols`(나란히) · `sct-tr`(표 줄, `style="--c:열 너비"`, 머리 줄은 `sct-th`) · `sct-stats > sct-stat`(`<small>`이름 + 숫자) · `sct-gauge > i`(`width:N%`) · 색 `sct-c-ice·ok·warn·bad·dim`. 본보기 = 바이오로이드 `schema.js`의 STORE_TPL.

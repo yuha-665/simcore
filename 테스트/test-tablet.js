@@ -41,6 +41,34 @@ const html = (st, ui = {}, s = BOT) => tablet.renderTabletHtml(view(s, st), { tp
 const errs = (mut) => { const s = clone(BOT); mut(s); const v = validateSchema(s); return v.errors.map((e) => e.path + ' ' + e.msg).join(' | '); };
 
 ck('검증 — 오류 0 · 경고 0', () => { const v = validateSchema(BOT); return [!v.errors.length && !v.warnings.length, J([v.errors, v.warnings])]; });
+// v1.40.0 — tabs[].top · slots[].showWhen · slots[].keep · items[].group
+const V140 = (mut = () => {}) => { const s = clone(BOT); s.vars.push(int('lv2', 0, 3)); s.party.tabs[0].top = true; s.party.tabs[0].template = '<p>판 {milk}</p>'; s.party.tabs[0].slots[1].showWhen = 'milk > 3';
+  s.party.tabs[2].items = [{ ...s.party.tabs[2].items[0], group: '생활' }, { var: 'lv2', label: '욕실', cost: '10', group: '생활' }, { ...s.party.tabs[2].items[0], var: 'due', label: '창고', group: '일터' }]; mut(s); return s; };
+ck('v1.40 — 판을 위로(top) · 칸 숨기기(showWhen) · 안 적으면 예전 그대로', () => {
+  const s = V140(), a = html(fresh(s), { tab: 'cook' }, s), b = html(fresh(s, { milk: 1 }), { tab: 'cook' }, s), old = V140((x) => { delete x.party.tabs[0].top; }), c = html(fresh(old), { tab: 'cook' }, old);
+  const g = [!validateSchema(s).errors.length, a.indexOf('판 5') < a.indexOf('sct-board'), c.indexOf('판 5') > c.indexOf('sct-board'), a.includes('data-sct-slot="m2"'), !b.includes('data-sct-slot="m2"') && b.includes('data-sct-slot="m1"')];
+  return [g.every(Boolean), J([g, validateSchema(s).errors])];
+});
+ck('v1.40 — 숨긴 칸이 전부면 후보 자리도 안 나온다', () => {
+  const s = V140((x) => { x.party.tabs[0].slots.forEach((k) => { k.showWhen = 'milk > 3'; }); }), h = html(fresh(s, { milk: 0 }), { tab: 'cook' }, s);
+  return [!h.includes('sct-board"') && !h.includes('sct-pickhd'), ''];
+});
+ck('v1.40 — 비우기 없는 칸(keep): 단추가 없고, 후보에 빈값이 없어도 검증을 지난다', () => {
+  const mk = (keep) => V140((x) => { x.vars.find((v) => v.id === 'm2').enum = ['스튜', '정식']; if (keep) x.party.tabs[0].slots[1].keep = true; });
+  const a = mk(true), b = mk(false), h = (slot) => html(fresh(a), { tab: 'cook', slot }, a), no = (x) => !x.includes('비우기');
+  const chips = V140((x) => { delete x.party.tabs[0].view; x.party.tabs[0].slots = [{ var: 'm2', keep: true }]; });
+  const g = [!validateSchema(a).errors.length, validateSchema(b).errors.length > 0, no(h('m2')), html(fresh(a, { m1: '스튜' }), { tab: 'cook', slot: 'm1' }, a).includes('비우기'), !html(fresh(chips), { tab: 'cook' }, chips).includes('>비움</button>')];
+  return [g.every(Boolean), J(g)];
+});
+ck('v1.40 — 업그레이드 묶음 제목은 바뀔 때만 한 번 · 안 적으면 없다', () => {
+  const s = V140(), h = html(fresh(s), { tab: 'works' }, s), n = (w) => h.split(`>${w}</h3>`).length - 1;
+  return [n('생활') === 1 && n('일터') === 1 && h.indexOf('욕실') < h.indexOf('>일터</h3>') && h.indexOf('창고') > h.indexOf('>일터</h3>') && !html(fresh(), { tab: 'works' }).includes('sct-group'), J([n('생활'), n('일터')])];
+});
+ck('v1.40 — 검증이 틀린 값을 잡는다', () => {
+  const e = (mut) => validateSchema(V140(mut)).errors.map((x) => x.path).join();
+  const g = [e((s) => { s.party.tabs[0].top = 1; }), e((s) => { s.party.tabs[0].slots[1].showWhen = 'nope > 1'; }), e((s) => { s.party.tabs[0].slots[1].keep = 'y'; }), e((s) => { s.party.tabs[2].items[0].group = 3; })];
+  return [g[0].includes('.top') && g[1].includes('.showWhen') && g[2].includes('.keep') && g[3].includes('.group'), J(g)];
+});
 ck('검증 — 즉시 처리와 같이 못 쓰는 것 · 없는 탭 · 모르는 변수를 잡는다', () => {
   const g = [errs((s) => { s.actions[0].dayClose = true; }), errs((s) => { s.actions[0].effects[0].expr = 'rand(1, 6)'; }), errs((s) => { s.actions[0].effects.push({ checkpoint: 'save' }); }), errs((s) => { s.party.home.todo[0].tab = 'nope'; }),
     errs((s) => { s.party.tabs[0].sub = '{nope}'; }), errs((s) => { s.party.tabs[0].choices.정식.when = 'nope > 1'; }), errs((s) => { s.party.tabs[1].actionInfo.zzz = {}; }), errs((s) => { s.party.tabs[0].panel = 'schedule'; }), errs((s) => { s.party.nav = 'phone'; })];

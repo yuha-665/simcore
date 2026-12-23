@@ -44,7 +44,7 @@ function partyTabs(schema) {
       // 누르면 패널이 이 탭으로 바로 열린다 (📋 인물 대장, 🗺️ 탐사 지도 식).
       fab: typeof t.fab === 'string' && t.fab.trim() ? t.fab.trim() : null,
       // 태블릿 (v1.31.0, nav: 'apps') — 앱 아이콘 · 밑글 · 숫자 표시 · 칸 모양 · 끼울 패널 · 후보 설명/잠금 · 단추 줄 설명
-      icon: t.icon ?? null, sub: t.sub ?? null, badge: t.badge ?? null, view: t.view ?? null, panel: t.panel ?? null,
+      icon: t.icon ?? null, sub: t.sub ?? null, badge: t.badge ?? null, view: t.view ?? null, panel: t.panel ?? null, ...(t.top === true ? { top: true } : {}),   // top — 판(템플릿)을 칸 · 단추보다 위에 (v1.40.0)
       choices: t.choices && typeof t.choices === 'object' ? t.choices : null,
       actionInfo: t.actionInfo && typeof t.actionInfo === 'object' ? t.actionInfo : null,
     }));
@@ -187,7 +187,7 @@ function partyView(schema, state, opts = {}) {
   const viewTabs = visible.map((t) => {
     const rosterDef = t.roster ? byId[t.roster] : null;
     const rosterItems = rosterDef ? (state.vars[t.roster] ?? rosterDef.init ?? []) : null;
-    const slots = t.slots.map((s) => {
+    const slots = t.slots.filter((s) => s?.showWhen == null || yes(s.showWhen, true)).map((s) => {   // showWhen (v1.40.0) — 못 읽는 조건은 보이는 쪽으로
       const def = byId[s.var] || {};
       const value = state.vars[s.var] ?? def.init ?? null;
       const isEmpty = empty != null && value === empty;
@@ -205,7 +205,7 @@ function partyView(schema, state, opts = {}) {
           };
         });
       return {
-        ...(s.say != null ? { say: say(s.say) } : {}), ...(s.bad != null ? { bad: yes(s.bad, false) } : {}),
+        ...(s.keep === true ? { keep: true } : {}), ...(s.say != null ? { say: say(s.say) } : {}), ...(s.bad != null ? { bad: yes(s.bad, false) } : {}),
         var: s.var, label: s.label ?? def.label ?? s.var, value, isEmpty, candidates,
         portrait: (!isEmpty && value != null) ? (portraits[value] ?? null) : null,
       };
@@ -223,7 +223,7 @@ function partyView(schema, state, opts = {}) {
     const items = t.items.map((it) => {
       const def = byId[it.var] || {};
       return {
-        var: it.var, label: it.label ?? def.label ?? it.var, note: apps && it.note ? say(it.note) : it.note ?? null, ...(it.icon ? { icon: it.icon } : {}),
+        var: it.var, label: it.label ?? def.label ?? it.var, note: apps && it.note ? say(it.note) : it.note ?? null, ...(it.icon ? { icon: it.icon } : {}), ...(it.group ? { group: it.group } : {}),
         ...itemState(schema, state, t, it),
       };
     });
@@ -239,7 +239,7 @@ function partyView(schema, state, opts = {}) {
       slots, actions, items,
       template: t.template, fab: t.fab,   // v0.89 — 렌더(HTML 치환)는 어댑터가 render 모듈로
       ...(apps ? {
-        icon: t.icon, name: t.label, sub: say(t.sub), badge: t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel,
+        icon: t.icon, name: t.label, sub: say(t.sub), badge: t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}),
         points: pointsDef ? { var: t.points, label: pointsDef.label ?? t.points, value: Number(state.vars[t.points] ?? pointsDef.init ?? 0), unit: String(pointsDef.format ?? '').replace('{v}', '').trim() } : null,
       } : {}),
     };

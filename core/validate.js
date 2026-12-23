@@ -1296,7 +1296,7 @@ function validateSchema(schema) {
           seen.add(s.var);
           anySlot = true;
           // 빈값(empty)이 그 슬롯 enum에 없으면 한 번 앉힌 뒤 비울 방법이 없다
-          if (P.empty != null && Array.isArray(def.enum) && !def.enum.includes(P.empty)) {
+          if (P.empty != null && s.keep !== true && Array.isArray(def.enum) && !def.enum.includes(P.empty)) {
             err(sp, `빈값 '${P.empty}'이 '${s.var}'의 enum 목록에 없음 — 슬롯을 비울 수 없게 됩니다`);
           }
         });

@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.39.0
-//@display-name SimCore (시뮬 엔진) v1.39.0 🎬 움직이는 무대
+//@version 1.40.0
+//@display-name SimCore (시뮬 엔진) v1.40.0 🧬 태블릿 손질
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,13 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.40.0 ───────────────────────────────────────────────
+// 🧬 태블릿 손질 (2026-12-23, 바이오로이드 타이쿤 배양조 — 설계 docs/design-바이오로이드-배양조.md). 안 적은 봇은 그대로다.
+// - tabs[].top: true — 탭의 판(template)을 칸 · 단추보다 위에 둔다. 지금 상태를 먼저 보고 고르는 앱에.
+// - slots[].showWhen — 식이 거짓이면 그 칸을 숨긴다. slots[].keep: true — 비우기 없는 칸(후보에 빈값이 없어도 된다).
+// - items[].group — 업그레이드 묶음 제목. 앞 항목과 달라질 때 한 번 나온다.
+// - 고침: 전광판 홈에 할 일이 없을 때 제목과 "다 했어요"가 한 줄에 붙던 것 · 후보 카드와 단추 줄이 붙던 것.
 //
 // ── v1.39.0 ───────────────────────────────────────────────
 // 😳 표정 효과 (2026-12-23, 바이오로이드 타이쿤). vn.fx.mood를 안 적은 봇은 그대로다.
@@ -8562,7 +8569,7 @@
           chip.onclick = () => onPartyPick(slot.var, c.name);
           cands.appendChild(chip);
         }
-        if (view.empty != null && !slot.isEmpty) {
+        if (view.empty != null && !slot.isEmpty && !slot.keep) {
           const clear = Object.assign(document.createElement('button'),
             { className: 'scg-chip scg-clear', textContent: '비우기' });
           clear.onclick = () => onPartyPick(slot.var, view.empty);

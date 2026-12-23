@@ -5,6 +5,37 @@
   },
   "vars": [
     {
+      "id": "cast_on",
+      "label": "방송 중",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "cast_who",
+      "label": "방송 진행",
+      "type": "enum",
+      "enum": [
+        "아즈키",
+        "카나타"
+      ],
+      "init": "아즈키",
+      "quiet": true
+    },
+    {
+      "id": "cast_show",
+      "label": "방송 종류",
+      "type": "enum",
+      "enum": [
+        "수다",
+        "질문 받기",
+        "요리",
+        "공장 구경"
+      ],
+      "init": "수다",
+      "quiet": true
+    },
+    {
       "id": "milk",
       "label": "우유",
       "type": "int",
@@ -2992,6 +3023,42 @@
       ]
     },
     {
+      "id": "cast_go",
+      "label": "📡 방송 보러 가기",
+      "mode": "oneshot",
+      "instant": true,
+      "when": "not cast_on and ((cast_who == \"아즈키\" and (a_in and a_down == 0 and not a_tank)) or (cast_who == \"카나타\" and (b_in and b_down == 0 and not b_tank)))",
+      "inject": "[방송] 저녁, 휴게실의 벽 단말로 정제소 생방송을 켰다 — 진행자와 무슨 방송인지는 [생방송 중]에 적힌 대로다. 카메라를 켜고 인사하는 장면부터 쓴다.",
+      "effects": [
+        {
+          "set": "cast_on",
+          "expr": "true"
+        },
+        {
+          "set": "location",
+          "expr": "\"휴게실\""
+        },
+        {
+          "set": "skip_min",
+          "expr": "hour < 19 ? 1140 - hour * 60 - minute : 0"
+        }
+      ]
+    },
+    {
+      "id": "cast_end",
+      "label": "⏹ 방송 끝내기",
+      "mode": "oneshot",
+      "instant": true,
+      "when": "cast_on",
+      "inject": "[방송] 방송을 마치고 카메라를 껐다 — 그 뒤의 장면으로 이어 쓴다.",
+      "effects": [
+        {
+          "set": "cast_on",
+          "expr": "false"
+        }
+      ]
+    },
+    {
       "id": "sleep",
       "label": "🌙 하루 마감",
       "mode": "oneshot",
@@ -3547,12 +3614,36 @@
           "expr": "(weekday == \"토\" and order_weeks <= 1) ? (news_roll == 1 ? \"우유\" : (news_roll == 2 ? \"꿀\" : \"술\")) : order_next"
         },
         {
+          "set": "cast_on",
+          "expr": "false"
+        },
+        {
           "set": "location",
           "expr": "\"숙소\""
         }
       ]
     }
   ],
+  "stream": {
+    "on": true,
+    "when": "cast_on",
+    "title": "섹터 7 정제소 저녁 방송",
+    "host": "{cast_who}",
+    "topic": "{cast_show}",
+    "viewers": "14 + round(fame * 0.3)",
+    "lines": [
+      8,
+      12
+    ],
+    "guide": "섹터 7과 밀브룩 사람들이다 — 농부, 배달부, 협동조합 사람, 야간 근무자, 심심한 익명. 익명 게시판 같은 짧은 반말에 초성(ㅋㅋ, ㄷㄷ)과 드립을 섞는다. 정제소 물건과 동네 소식에 관심이 많고, 서로 티격태격해도 진행자를 깎아내리지는 않는다.",
+    "actions": [
+      "cast_end"
+    ],
+    "send": {
+      "as": "staff",
+      "name": "매니저"
+    }
+  },
   "party": {
     "label": "태블릿",
     "icon": "📟",
@@ -3685,6 +3776,56 @@
         "label": "메신저",
         "icon": "💬",
         "panel": "messenger"
+      },
+      {
+        "id": "cast",
+        "label": "방송",
+        "icon": "📡",
+        "panel": "stream",
+        "sub": "{cast_on ? \"방송 중 — \" + cast_who : \"저녁 19시 · \" + cast_who + \" · \" + cast_show}",
+        "slots": [
+          {
+            "var": "cast_who",
+            "label": "누가",
+            "keep": true,
+            "showWhen": "not cast_on"
+          },
+          {
+            "var": "cast_show",
+            "label": "무슨 방송",
+            "say": "{(cast_show == \"수다\" ? \"하루 이야기를 편하게\" : (cast_show == \"질문 받기\" ? \"올라오는 질문을 골라 답한다\" : (cast_show == \"요리\" ? \"부엌에서 만든 것을 들고 와 맛본다\" : (cast_show == \"공장 구경\" ? \"설비와 창고를 돌며 보여 준다\" : \"\"))))}",
+            "keep": true,
+            "showWhen": "not cast_on"
+          }
+        ],
+        "choices": {
+          "아즈키": {
+            "when": "(a_in and a_down == 0 and not a_tank)",
+            "lock": "{a_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+          },
+          "카나타": {
+            "when": "(b_in and b_down == 0 and not b_tank)",
+            "lock": "{b_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+          }
+        },
+        "actions": [
+          "cast_go",
+          "cast_end"
+        ],
+        "actionInfo": {
+          "cast_go": {
+            "title": "오늘 방송",
+            "note": "{hour < 19 ? \"저녁 19시로 넘어가 \" : \"\"}휴게실에서 켠다. 안 봐도 손해는 없다",
+            "button": "방송 보러 가기",
+            "showWhen": "not cast_on"
+          },
+          "cast_end": {
+            "title": "방송 중",
+            "note": "끝내면 다음 장면부터 보통 화면으로 돌아온다",
+            "button": "방송 끝내기",
+            "showWhen": "cast_on"
+          }
+        }
       },
       {
         "id": "sky",

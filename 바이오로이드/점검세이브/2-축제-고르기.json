@@ -5,6 +5,9 @@
  "lastOutIndex": -1,
  "current": {
   "vars": {
+   "cast_on": false,
+   "cast_who": "아즈키",
+   "cast_show": "수다",
    "milk": 0,
    "milk_val": 0,
    "honey": 0,
@@ -205,6 +208,12 @@
      "lastIn": null
     }
    ]
+  },
+  "stream": {
+   "seq": 1,
+   "chat": [],
+   "live": null,
+   "out": []
   }
  },
  "snapshots": {}

@@ -1022,11 +1022,45 @@ console.log('━━ 💬 톡방 ━━');
     return [!miss.length && p.every((x) => x.includes('[지금] 2187-04-02(월)') && !/undefined|\{\w+\}/.test(x.split('출력 형식')[0])) && p[1].includes('machine-gun') && p[2].includes('무뚝뚝'), miss.join() || p[2].split('\n').slice(1, 5).join(' / ')];
   });
   check('톡방 — 하던 판에 덮으면 지금 일이 한 번 오고, 다음 턴엔 조용하다', () => {
-    const got = fs.readdirSync(__P('점검세이브')).filter((f) => !f.startsWith('10-')).map((f) => {
+    const got = fs.readdirSync(__P('점검세이브')).filter((f) => !/^1\d-/.test(f)).map((f) => {
       const cur = JSON.parse(fs.readFileSync(__P('점검세이브', f), 'utf8')).current; delete cur.msgr; const Q2 = calm(), count = (s) => s.msgr.rooms.reduce((n, r) => n + r.msgs.length, 0);
       const a = turn(Q2, engine.reconcileState(Q2, cur), {}).state, b = turn(Q2, a, {}).state; return [f.slice(0, 2), count(a), count(b)];
     });
     return [got.length === 9 && got.every(([, a, b]) => a >= 3 && a <= 9 && b === a), J(got)];
+  });
+}
+
+console.log('━━ 📡 라이브 방송 ━━');
+{
+  const C = SC.require('stream'), vn = SC.require('vn'), go = (Q2, vars = {}, id = 'cast_go') => engine.runInstant(Q2, fresh(Q2, vars), id);
+  const chat = (n) => Array.from({ length: n }, (_, i) => ({ who: `동네${i}`, text: `말 ${i}` }));
+  const air = (Q2, st, n = 9) => { const s = engine.sendPhase(Q2, st, { rng: seededRng('live', 1) }); return { s, st: engine.outputPhase(Q2, s.state, {}, {}, { rng: seededRng('live', 2), stream: chat(n) }).state }; };
+  check('방송 — 켜면 저녁 7시 휴게실에서 라이브로 나오고, 현황 · 채팅이 진행자를 안다', () => {
+    const r = go(TWO), a = air(TWO, r.state), lk = (k) => look(TWO, a.st, k), p = String(a.s.promptBlock);
+    return [r.done && lk('hour') === 19 && a.st.vars.location === '휴게실' && a.st.stream.live.host === '아즈키' && a.st.stream.chat.length === 9 && /진행 아즈키/.test(p) && /생방송을 켰다/.test(p) && !/[{}]/.test(Object.values(a.st.stream.live).join()), J([lk('hour'), a.st.vars.location, a.st.stream.live])];
+  });
+  check('방송 — 밤 9시에 켜면 시각을 되돌리지 않는다', () => { const st = fresh(TWO); st.vars[SC.require('time').EPOCH_KEY] += 14 * 60; const a = air(TWO, engine.runInstant(TWO, st, 'cast_go').state); return [look(TWO, a.st, 'hour') === 21, look(TWO, a.st, 'hour')]; });
+  check('방송 — 안 깨어난 사람 · 쓰러진 사람 · 탱크에 든 사람은 진행을 못 한다', () => {
+    const g = [go(TWO, { cast_who: '카나타' }), go(TWO, { cast_who: '카나타', b_in: true }), go(TWO, { a_down: 2 }), go(TWO, { grow_who: '아즈키', grow_left: 3, grow_mix: '단백' })].map((r) => r.done);
+    return [J(g) === J([false, true, false, false]), J(g)];
+  });
+  check('방송 — 끝내기 · 하루 마감이면 다음 글은 보통 화면. 마감은 그대로 정산된다', () => {
+    const st = air(TWO, go(TWO).state).st, end = air(TWO, engine.runInstant(TWO, st, 'cast_end').state).st, z = turn(TWO, st, { arm: ['sleep'] }).state;
+    return [!end.stream.live && !z.vars.cast_on && !z.stream.live && look(TWO, z, 'hour') === 7 && z.vars.location === '숙소', J([end.stream.live, z.vars.cast_on, look(TWO, z, 'hour')])];
+  });
+  check('방송 — ⏩를 켜도 꺼지고, 켰다 끈 날과 안 켠 날의 정산이 같다(안 봐도 손해가 없다)', () => {
+    const KEY = (v) => J(Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('cast_')))), day1 = (st) => turn(TWO, st, { arm: ['sleep'] }).state.vars;
+    const base = fresh(TWO), n0 = turnNo, a = day1(base); turnNo = n0; const b = day1(engine.runInstant(TWO, base, 'cast_go').state), f = turn(TWO, engine.runInstant(TWO, base, 'cast_go').state, { ff: true }).state;
+    return [KEY(a) === KEY(b) && !f.vars.cast_on && !f.stream.live, KEY(a) === KEY(b) ? J(f.vars.cast_on) : Object.keys(a).filter((k) => !k.startsWith('cast_') && J(a[k]) !== J(b[k])).map((k) => `${k} ${a[k]}→${b[k]}`).join(' · ')];
+  });
+  check('방송 — 매니저 채팅만 된다. 후원 칸은 없다', () => { const st = air(TWO, go(TWO).state).st, r = engine.castSend(TWO, st, { name: '사칭', body: '질문은 하나씩' }); return [r.ok && r.state.stream.chat.at(-1).w === '매니저' && !engine.castSend(TWO, st, { body: 'x', amount: 100 }).ok && C.panelView(TWO, st).give === null, J(r.state.stream.chat.at(-1))]; });
+  check('방송 — 표정 그림만 있는 셋째 사람도 봇에 들어가고, 라이브 무대에 셋이 선다', () => {
+    const third = { id: 'c', name: '셋째', key: 'third', outfit: 'casual', start: false, job: '식수', rest: '2일', good: '식수', likes: '채소 수프', weak: '꿀' }, people = [...DUO, third], face = PICS[DUO[0].key].face;
+    const Q3 = buildSchema(people, { ...Object.fromEntries(DUO.map((p) => [p.key, PICS[p.key] || PICS[DUO[0].key]])), third: { face, scene: [] } }), v = validateSchema(Q3);
+    const st = air(Q3, go(Q3, { b_in: true, c_in: true, cast_who: '셋째' }).state).st, tag = (p) => `<img="${p.key}.${p.outfit}.${face[0]}">\n\n"말."`;
+    const html = vn.renderVnMessage(people.map(tag).join('\n\n'), { cfg: vn.vnConfig(Q3), n: 1, assetSet: null, picks: new Map(), packs: Q3.assets.packs, startWords: null, endWords: { place: '', time: '', weather: '' }, startPlace: null, endPlace: null, moveAnchor: null, prevChars: [], statusHtml: '', statusTop: false, buttons: [], fsOk: true, fs: null, cast: { live: st.stream.live, chat: st.stream.chat } }).html;
+    const last = [...html.matchAll(/sim-vn-l-(\d+)[^"]*sim-vn-k3"/g)].length;
+    return [!v.errors.length && Q3.assets.packs.filter((p) => p.id.startsWith('third')).length === 1 && st.stream.live.host === '셋째' && last >= 1, `${v.errors.map((e) => e.path + ' ' + e.message).slice(0, 3)} 팩 ${Q3.assets.packs.map((p) => p.id)} · 셋이 선 층 ${last}`];
   });
 }
 

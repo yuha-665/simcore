@@ -8,6 +8,7 @@ const SKIN = require('./skin');
 const TOWN = require('./village');
 const { buildEvents } = require('./events');
 const { buildTalk } = require('./talk');
+const { buildLive } = require('./live');
 
 // ── 품목 ── v 재고 변수, val 창고에 든 값(등급대로 쌓은 판매가 합), unit 단위
 const GOODS = {
@@ -136,6 +137,7 @@ function buildSchema(people, pics) {
   const int = (id, label, init, min, max, extra = {}) => ({ id, label, type: 'int', init, min, max, ...extra });
   const enm = (id, label, values, init, extra = {}) => ({ id, label, type: 'enum', enum: values, init, ...extra });
   const Q1 = { quiet: true };   // 장부용 — 굴림·값 누계처럼 변화 카드에 뜨면 소음인 것
+  const LIVE = buildLive(people);   // 📡 라이브 방송 — live.js
   const personVars = (p) => {
     const L = (s) => `${p.name} ${s}`, v = (s) => `${p.id}_${s}`;
     // 합류 전인 사람의 변수는 통째로 숨긴다 — 보조 요청에 이름이 새지 않게
@@ -160,6 +162,7 @@ function buildSchema(people, pics) {
   };
   // 공용 먼저 — 보조 요청의 '시스템 관리 항목'은 앞에서부터 24개만 싣는다. 사람 변수가 앞서면 재고·돈이 밀려나고 합류 전 이름이 샌다
   S.vars = [
+    ...LIVE.vars,
     ...Object.entries(GOODS).flatMap(([job, g]) => [int(g.v, job, 0, 0, 9999, { format: `{v}${g.unit}` }), int(g.val, `${job} 값`, 0, 0, 999999, { format: '{v}cr', ...Q1 })]),
     int('water', '식수', 12, 0, 9999, { format: '{v}L' }),
     int('fuel', '연료', 24, 0, 9999, { format: '{v}kg' }),
@@ -485,6 +488,7 @@ function buildSchema(people, pics) {
       { set: 'interest_paid', expr: `${SUN} ? false : interest_paid` },
       { set: 'relief_calm', expr: `${SUN} ? max(relief_calm - 1, 0) : relief_calm` }, { set: 'relief_n', expr: 'relief_calm == 0 ? 0 : relief_n' },
       ...NEWS,
+      LIVE.off,
       // 잠은 숙소에서 — 안 옮기면 이튿날 아침 장면이 어제 있던 곳의 배경으로 시작한다
       { set: 'location', expr: '"숙소"' },
     ],
@@ -586,7 +590,8 @@ function buildSchema(people, pics) {
       effects: pour(byLevel(T.tank.tune, 'upg_tank')),
     })),
   ];
-  S.actions = [DELIVER, ...SHOP_ACTIONS, ...TANK_ACTIONS, SLEEP];
+  S.actions = [DELIVER, ...SHOP_ACTIONS, ...TANK_ACTIONS, ...LIVE.actions, SLEEP];
+  S.stream = LIVE.stream;
 
   // ═══ 🏭 공장 패널 ═══ 자리표시자는 식 값 그대로 들어간다(변수 format 안 탐) — 단위를 여기 쓴다
   // 💡 화면은 엔진의 전광판 조각으로 짠다 (v1.36.0, core/tablet.js): sct-bds > sct-bd(판) · sct-tr(표) · sct-stat(이름 + 숫자) · sct-gauge(눈금).
@@ -703,6 +708,7 @@ function buildSchema(people, pics) {
     tabs: [
       { id: 'crew', label: '주간 배정', icon: '📅', sub: '{sky_week}', panel: 'schedule' },
       { id: 'talk', label: '메신저', icon: '💬', panel: 'messenger' },   // 숫자는 안 읽은 톡, 밑글은 마지막 말 — 엔진이 채운다
+      LIVE.tab,
       { id: 'sky', label: '일기예보', icon: '🌤️', sub: `{${SUN} ? "다음 주 " : ""}{sky_week}`, note: '일요일 아침에 다음 한 주가 나온다. 예보는 늘 맞는다 — 쉬는 날과 나들이를 여기에 맞춘다.', template: SKY_TPL },
       {
         id: 'cook', label: '식단', icon: '🍳', view: 'board', badge: 'menu_bad', sub: '콩 {bean} · 사탕무 {beet} · 채소 {veg} · 고기 {meat}',

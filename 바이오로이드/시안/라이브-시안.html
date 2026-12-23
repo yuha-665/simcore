@@ -1,0 +1,57 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>라이브 화면 시안</title>
+<style>
+/* 시안 — 봇에는 아직 안 들어간다. 그림 파일 없이 CSS만. 색은 skin.js의 C와 같다. 설계 docs/design-바이오로이드-라이브.md */
+:root{color-scheme:only dark;--case:linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb);--rim:#7f97c4;--scr:linear-gradient(180deg,#10234f,#0b1939);--bar:#0a1531;--card:#152a5c;--line:#2c4988;--ink:#f3f6ff;--dim:#a3b6dd;--ice:#9cc2ff;--ok:#8fdcd2;--gold:#ffdf9e;--red:#ff4d5e}
+*{box-sizing:border-box}body{margin:0;background:#14161c;color:var(--ink);font:15px/1.65 "Malgun Gothic",system-ui,sans-serif;padding:24px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:34px 0 10px;color:var(--ice)}.why{color:var(--dim);margin:0 0 10px;max-width:760px}
+.full{display:grid;grid-template-columns:56fr 25fr 19fr;aspect-ratio:2117/1185;max-width:1500px;border-radius:14px;overflow:hidden;background:#0b1020;border:1px solid var(--line)}
+/* 방송 화면 */
+.tv{position:relative;margin:14px;border-radius:14px;padding:8px;background:var(--case);box-shadow:0 0 0 1px var(--rim)}
+.scr{position:relative;height:100%;border-radius:8px;overflow:hidden;background:linear-gradient(180deg,#3a4a63 0 58%,#5b4a3b 58% 60%,#3d3129 60%)}
+.win{position:absolute;left:9%;top:12%;width:30%;height:28%;border:6px solid #75624f;background:linear-gradient(#f0b27c,#8e6b8e)}
+.fig{position:absolute;bottom:0;aspect-ratio:832/1216;transform:translateX(-50%);transition:left .35s,height .35s}
+/* 자리 — 한 명 100%, 둘 90%, 셋 78%. 넷은 견주어 보기만(60%) */
+[data-n='1'] .f1{left:50%;height:98%}[data-n='2'] .fig{height:90%}[data-n='2'] .f1{left:29%}[data-n='2'] .f2{left:71%}
+[data-n='3'] .fig{height:78%}[data-n='3'] .f1{left:20%}[data-n='3'] .f3{left:50%}[data-n='3'] .f2{left:80%}
+[data-n='4'] .fig{height:60%}[data-n='4'] .f1{left:14%}[data-n='4'] .f3{left:38%}[data-n='4'] .f4{left:62%}[data-n='4'] .f2{left:86%}
+[data-n='1'] :is(.f2,.f3,.f4),[data-n='2'] :is(.f3,.f4),[data-n='3'] .f4{display:none}
+.sw{display:flex;gap:8px;margin:12px 0}.sw button{font:inherit;color:inherit;cursor:pointer;padding:6px 16px}.sw button[aria-pressed=true]{background:#2458cc;border-color:#7fa8ff;font-weight:700}
+.top{position:absolute;left:0;right:0;top:0;display:flex;gap:10px;align-items:center;padding:10px 12px;background:linear-gradient(#050a18e0,#050a1800);font-size:14px;white-space:nowrap}
+.live{background:var(--red);color:#fff;font-weight:800;border-radius:5px;padding:1px 9px;letter-spacing:.04em}.ttl{font-weight:700;overflow:hidden;text-overflow:ellipsis}.eye{margin-left:auto;font-variant-numeric:tabular-nums}
+.low{position:absolute;left:0;bottom:26px;display:flex;max-width:86%}.low b{background:#2458cc;padding:7px 14px;font-size:16px;white-space:nowrap}.low span{background:#0a1531eb;padding:7px 16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 본문 기둥 */
+.txt{display:flex;flex-direction:column;border-left:1px solid var(--line);background:#0a0e1a}.txt .body{flex:1;overflow:hidden;padding:18px 22px}.txt p{margin:.8em 0}.who{color:var(--gold)}
+.btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 14px;border-top:1px solid var(--line)}.b{border:1px solid var(--line);background:#ffffff12;border-radius:8px;padding:7px 6px;text-align:center;font-size:13px;white-space:nowrap}.b.end{border-color:#8a3b47;color:#ffc2c8}
+/* 채팅바 */
+.chat{display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--scr);min-width:0}.chat .hd{padding:10px 14px;background:var(--bar);border-bottom:1px solid var(--line);font-weight:700;display:flex}.chat .hd small{margin-left:auto;color:var(--dim);font-weight:400}
+.ls{flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:12px 14px;font-size:14px;line-height:1.5}.ls i{font-style:normal;font-weight:700;margin-right:6px}.old{opacity:.5}
+.c1 i{color:#8fdcd2}.c2 i{color:#ffb8d9}.c3 i{color:#b9d08a}.c4 i{color:#c8b3ff}.me{background:#2458cc55;border-radius:7px;padding:3px 9px}.me i{color:#fff}
+.gift{border-radius:9px;background:linear-gradient(100deg,#7a5310,#a8781f);padding:7px 11px;border:1px solid #d9ab4c}.gift i{color:#ffe9b8}.gift em{float:right;font-style:normal;font-weight:800}
+.ft{display:flex;gap:8px;padding:10px 12px;background:var(--bar);border-top:1px solid var(--line)}.ft .b{flex:1}.b.go{background:linear-gradient(#5c93ff,#2458cc);border-color:#7fa8ff}
+/* 메시지 안 · 폰 */
+.msg{max-width:780px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0b1020}.msg .up{display:grid;grid-template-columns:62fr 38fr;height:400px}.msg .tv{margin:8px}.msg .txt{border:0;border-top:1px solid var(--line);height:210px}
+.phone{width:390px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0b1020}.phone .tv{margin:6px;height:430px;padding:5px}.phone .txt{border:0;border-top:1px solid var(--line);height:220px}.phone .low{display:none}
+.over{position:absolute;left:0;right:0;bottom:0;padding:30px 12px 10px;background:linear-gradient(#05091800,#050918b8 40%);text-shadow:0 1px 3px #000;display:flex;flex-direction:column;gap:4px;font-size:13.5px;line-height:1.45}.over i{font-style:normal;font-weight:700;margin-right:6px}.over .ft{background:none;border:0;padding:6px 0 0}
+/* 보내는 창 */
+.duo{display:flex;flex-wrap:wrap;align-items:flex-start;gap:22px}.pop{width:400px;border-radius:16px;padding:8px 12px 12px;background:var(--case);box-shadow:0 0 0 1px var(--rim)}.pop .in{border-radius:10px;background:var(--scr);padding:14px 16px}.pop h3{margin:0 0 10px;font-size:15px;color:var(--ice)}
+.fld{border:1px solid var(--line);background:#060d20;border-radius:8px;padding:9px 12px;color:var(--dim);margin-bottom:10px}.fld.on{color:var(--ink)}.amt{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}.amt .b.on{background:#a8781f;border-color:#d9ab4c;font-weight:700}.note{color:var(--dim);font-size:13px;margin:8px 0 0}
+</style>
+<h1>라이브 화면 시안</h1><p class="why">배치와 느낌만 보는 그림이다. 인물 자리는 진짜 그림과 같은 832×1216 비율이고 몸 폭은 어림이다. 위 단추로 인원을 바꿔 본다. 그림 파일이 이 PC에 없어 자리만 잡아 뒀고, 글과 채팅은 예시다.</p>
+<div class="sw" role="group" aria-label="인원">방송에 나온 사람 <button class="b" data-k="1">1명</button><button class="b" data-k="2">2명</button><button class="b" data-k="3">3명</button><button class="b" data-k="4">4명 (비교용, 안 씀)</button></div><div id="v"></div>
+<script>
+const man=(k,name,c)=>`<svg class="fig f${k}" viewBox="0 0 832 1216"><path d="M296 1216V760c-34-70-50-190-36-300 10-70 70-104 156-104s146 34 156 104c14 110-2 230-36 300v456z" fill="${c}"/><circle cx="416" cy="210" r="126" fill="${c}"/><text x="416" y="620" fill="#dfe7f5" font-size="60" text-anchor="middle">${name}</text></svg>`;
+const fig=man(1,'진행자','#33456e')+man(2,'손님 1','#4b3f6b')+man(3,'손님 2','#2f5a5e')+man(4,'넷째','#6b4a3f');
+const tv=(over='')=>`<div class="tv"><div class="scr"><div class="win"></div>${fig}<div class="top"><span class="live">LIVE</span><span class="ttl">7구역 정제소 저녁 방송</span><span class="eye">👁 128</span></div><div class="low"><b>카나타</b><span>이번 주 꿀은 왜 색이 진할까?</span></div>${over}</div></div>`;
+const line=(c,n,t)=>`<div class="${c}"><i>${n}</i>${t}</div>`,gift=(n,a,t)=>`<div class="gift"><em>${a}cr</em><i>${n}</i><br>${t}</div>`;
+const L=[line('c1 old','ㅇㅇ','오늘은 일찍 켰네'),line('c3 old','조합원3','지난주에 산 거 맛있었음'),line('c2 old','새벽반','퇴근하고 바로 옴'),line('c4','언덕너머','저 창문 뒤에 보이는 게 보일러냐'),line('c1','ㅇㅇ','ㅋㅋㅋ 말 진짜 빠르다'),line('c3','조합원3','천천히 말해도 안 도망간다고'),gift('밀브룩배달부','10','트럭에서 듣는 중. 한 병 남겨 줘요'),line('c2','새벽반','오 후원'),line('me','매니저','질문은 하나씩 받겠습니다'),line('c4','언덕너머','운영자 등판 ㄷㄷ')];
+const body='<div class="body"><p>카나타가 병 하나를 카메라 앞에 바짝 들이댔다. 초점이 흔들렸다가 돌아왔다.</p><p class="who">“이거요, 이거! 색이 진하죠? 사탕무를 이틀 연속 먹어서 그래요!”</p><p>말이 끝나기도 전에 채팅이 올라왔다. 카나타의 눈이 화면을 따라 바쁘게 움직였다.</p><p class="who">“보일러 맞아요. 아, 배달부 아저씨! 한 병 빼 둘게요!”</p></div>';
+const btns='<div class="btns"><span class="b">📟 태블릿</span><span class="b">🌙 하루 마감</span><span class="b end">⏹ 방송 끝내기</span></div>',ft='<div class="ft"><span class="b">🔄 채팅 더 보기</span><span class="b go">💬 보내기</span></div>';
+const chat=(n)=>`<div class="chat"><div class="hd">채팅<small>구독 340</small></div><div class="ls">${L.slice(-n).join('')}</div>${ft}</div>`;
+document.getElementById('v').innerHTML=`<h2>1. 전체화면 (PC)</h2><div class="full" id="s1">${tv()}<div class="txt">${body}${btns}</div>${chat(10)}</div>
+<h2>2. 메시지 안에서 볼 때</h2><div class="msg" id="s2"><div class="up">${tv()}${chat(6)}</div><div class="txt">${body}</div></div>
+<h2>3. 폰</h2><div class="phone" id="s3">${tv(`<div class="over">${L.slice(-4).join('')}${ft}</div>`)}<div class="txt">${body}</div></div>
+<h2>4. [보내기]를 누르면 뜨는 창</h2><div class="duo" id="s4"><div class="pop"><div class="in"><h3>운영자로 말하기 — 바이오로이드 봇</h3><div class="fld on">질문은 하나씩 받겠습니다</div><span class="b go" style="display:block">보내기</span><p class="note">채팅에 바로 뜨고, 다음 응답에서 카나타가 읽는다.</p></div></div>
+<div class="pop"><div class="in"><h3>시청자로 말하기 — 다른 봇에서</h3><div class="fld on">닉네임 · 새벽반장</div><div class="fld on">신곡 불러 주세요!</div><div class="amt"><span class="b">채팅만</span><span class="b">100</span><span class="b on">500</span><span class="b">1,000</span></div><span class="b go" style="display:block">500코인 후원하고 보내기</span><p class="note">가진 돈 3,200코인. 모자란 금액은 눌리지 않는다.</p></div></div></div>`;
+const go=(n)=>{document.body.dataset.n=n;document.querySelectorAll('.sw button').forEach((b)=>b.setAttribute('aria-pressed',b.dataset.k===String(n)));};
+document.querySelectorAll('.sw button').forEach((b)=>b.onclick=()=>go(b.dataset.k));go(3);
+</script></html>

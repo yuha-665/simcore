@@ -4,7 +4,7 @@
 // 새 사람 더하기: ① 그림 폴더를 정리하고 ② 여기 한 줄 ③ lore.js에 시트 ④ node 바이오로이드/list-assets.js → tycoon-vars.js → make-bundle.js
 //   id     변수 앞 글자(a_cond …) — 한번 나간 뒤엔 바꾸지 않는다(세이브가 잃는다)
 //   key    그림 이름 첫 칸(azki.nude.smile의 azki) · outfit 둘째 칸
-//   dir · face · scene   그림이 든 폴더(list-assets.js가 읽는다)
+//   dir · face · scene   그림이 든 폴더(list-assets.js가 읽는다). 표정 그림만 있으면 scene은 안 적어도 된다
 //   start  처음부터 있는 사람. 없으면 배양 후보
 //   job · rest   처음 배정
 //   good · likes · weak  잘하는 일(상급 확률 +10%p) · 좋아하는 요리(먹은 날 기분 +2, 이름은 numbers.js의 dishes) · 약점(불량 확률 +10%p)

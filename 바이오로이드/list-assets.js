@@ -15,7 +15,7 @@ const names = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => I
 
 const out = { people: {} };
 for (const p of PEOPLE) {
-  const face = names(path.join(p.dir, p.face)), scene = names(path.join(p.dir, p.scene));
+  const face = names(path.join(p.dir, p.face)), scene = p.scene ? names(path.join(p.dir, p.scene)) : null;   // 장면 그림이 아직 없는 사람은 scene을 안 적는다 — 표정만으로 들어간다
   if (!face?.length) { console.log(`${p.name}: 표정 폴더가 없어 건너뜀 (${path.join(p.dir, p.face)})`); continue; }
   const stray = [...face, ...(scene || [])].filter((n) => !n.startsWith(`${p.key}.${p.outfit}.`));
   if (stray.length) console.log(`⚠ ${p.name}: 이름이 ${p.key}.${p.outfit}. 으로 시작하지 않는 그림 ${stray.length}장 — ${stray.slice(0, 3).join(', ')}`);

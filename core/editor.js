@@ -8671,6 +8671,14 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ['on', '표시 — 상태창에 사용법 안내 표시 (기본)'], ['off', '숨김 — 안내 문구만 숨김'],
     ], (x) => { ui.actionHint = x === 'on' ? undefined : x; rerender(); }),
     '안내 문구만 숨기며 액션과 잠긴 액션 목록은 그대로 표시해요.', 'sce-status-field-action-hint'));
+    settingsGrid.appendChild(statusField('새 채팅의 첫 화면', bindSelect(ui.start === true ? 'on' : 'off', [
+      ['off', '첫 응답부터 (기본)'], ['on', '인사말 밑에도 상태창'],
+    ], (x) => { ui.start = x === 'on' ? true : undefined; rerender(); }),
+    '첫 말을 보내기 전에도 지금 값과 단추가 보여요. 첫 말을 보내면 인사말 밑에서는 빠져요.', 'sce-status-field-start'));
+    settingsGrid.appendChild(statusField('게임 패널 단추', bindSelect(ui.panels === true ? 'on' : 'off', [
+      ['off', '화면 오른쪽 위에만 (기본)'], ['on', '상태창에도 이름과 함께'],
+    ], (x) => { ui.panels = x === 'on' ? true : undefined; rerender(); }),
+    '편성표 · 태블릿 · 게시판 같은 패널을 상태창에서 바로 열어요.', 'sce-status-field-panels'));
     settings.prepend(settingsGrid);
     const displayOptions = h('aside', { class: 'sce-status-options' },
       h('div', { class: 'sce-status-options-title' }, '표시 방식 미리보기'),

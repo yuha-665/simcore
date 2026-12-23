@@ -51,6 +51,7 @@ const TABLET_CSS = `
 #sc-game .sct-chips{display:flex;flex-wrap:wrap;gap:7px}#sc-game .sct button.sct-chip,#sc-game .sct button.scg-chip{padding:6px 13px;border-radius:8px;background:var(--sct-chip);border:1px solid var(--sct-line);color:var(--sct-ink);font-size:14px}
 #sc-game .sct button.sct-chip:not([disabled]):hover,#sc-game .sct button.scg-chip:hover{border-color:var(--sct-accent)}#sc-game .sct button.sct-chip.sct-on,#sc-game .sct button.scg-chip.scg-on{background:var(--sct-btn);color:var(--sct-btn-ink);border-color:var(--sct-accent);font-weight:700}#sc-game .sct button.sct-chip[disabled]{opacity:.45}
 #sc-game .sct button.sct-go,#sc-game .sct button.scg-act{padding:9px 18px;border-radius:9px;border:0;background:var(--sct-btn);color:var(--sct-btn-ink);font-weight:700;font-size:14.5px;text-align:center}#sc-game .sct button.sct-go[disabled],#sc-game .sct button.scg-act[disabled]{background:var(--sct-chip);color:var(--sct-dim)}
+#sc-game .sct button.sct-go.sct-armed,#sc-game .sct button.scg-act.scg-armed{background:var(--sct-chip);color:var(--sct-warn);box-shadow:inset 0 0 0 1px var(--sct-warn)}
 #sc-game .sct-card .sct-go{margin-top:auto}#sc-game .sct-full{color:var(--sct-ok);font-weight:600}
 #sc-game .sct-row{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;background:var(--sct-card);border-radius:10px;padding:12px 15px;margin-bottom:9px}#sc-game .sct-row>div{flex:1 1 210px;min-width:0}#sc-game .sct-row small{display:block}
 #sc-game .sct-tpl{overflow-wrap:anywhere}#sc-game .sct-tpl>div{padding:6px 2px;border-bottom:1px solid var(--sct-line)}#sc-game .sct-tpl>div:last-child{border-bottom:0}#sc-game .sct-tpl>div:empty{display:none}
@@ -112,7 +113,7 @@ function appBody(tab, ui, tplHtml) {
   const rows = tab.actions.filter((x) => !x.hidden).map((a) => {
     const why = a.disabled ? a.reason || '지금은 쓸 수 없어요' : '';
     return `<div class="sct-row"><div><h4${litAs(ui.led)}>${esc(a.title || a.label)}</h4>${a.note ? `<small>${esc(a.note)}</small>` : ''}${why && !a.note ? `<small>${esc(why)}</small>` : ''}</div>`
-      + `<button type="button" class="sct-go" data-sct-act="${esc(a.id)}"${a.disabled ? ` disabled title="${esc(why)}"` : ''}>${esc(a.armed ? '예약됨 · 취소' : a.button || (a.instant ? '하기' : '예약하기'))}</button></div>`;
+      + `<button type="button" class="sct-go${a.armed ? ' sct-armed' : ''}" data-sct-act="${esc(a.id)}"${a.disabled ? ` disabled title="${esc(why)}"` : ''}>${esc(a.armed ? '예약됨 · 취소' : a.button || (a.instant ? '하기' : '예약하기'))}</button></div>`;
   }).join('');
   if (tab.actFirst) h += rows;
   if (tab.items.length) {

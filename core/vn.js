@@ -120,6 +120,10 @@ function placeVarOf(schema) {
  * exprIds = 식에서 읽히는 이름 전부(변수 · 파생 · 노출). mapNames = 지도 장소 · 구역 이름 Set, 지도가 없으면 null.
  */
 function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, err, warn, checkExpr }) {
+  // 상태창 단추 칸들 (v1.49.0) — 늘 도는 자리를 빌린다. AI 규격서가 validate.js를 통째로 실어 128KB에 닿아 있다(test-aischema)
+  const ui = schema?.statusUI;
+  if (ui?.start != null && typeof ui.start !== 'boolean') err('$.statusUI.start', 'start는 true/false — 새 채팅의 인사말 밑에 상태창');
+  if (ui?.panels != null && typeof ui.panels !== 'boolean') err('$.statusUI.panels', 'panels는 true/false — 상태창에 게임 패널 단추');
   const v = schema?.vn;
   if (v == null) return;
   const P = '$.vn';
@@ -660,9 +664,9 @@ const BASE_RULES = [
 
 /** 전체화면 단추 칸에 있는 액션은 상태창에서 뺀다 — 같은 단추가 위아래로 둘이 되지 않게 (유저 2026-12-23) */
 function ownActions(F, ids) {
-  if (!ids?.length) return [];
-  const mine = ids.filter((x) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(x)).map((x) => `.sim-hitact-${x}`).join(',');
-  return mine ? [`${F}:not(.sim-vn-nobt) .sim-status :is(${mine}){display:none}`, `${F}:not(.sim-vn-nobt) .sim-status .sim-actions:not(:has(.sim-action:not(${mine}))){display:none}`] : [];
+  // 게임 패널 단추(sim-open, v1.49.0)도 단추 칸에 있으니 같이 뺀다
+  const mine = [...(ids || []).filter((x) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(x)).map((x) => `.sim-hitact-${x}`), '.sim-open'].join(',');
+  return [`${F}:not(.sim-vn-nobt) .sim-status :is(${mine}){display:none}`, `${F}:not(.sim-vn-nobt) .sim-status .sim-actions:not(:has(.sim-action:not(${mine}))){display:none}`];
 }
 
 /** 클릭으로 읽기 — 틀에 sim-vn-paged가 붙었을 때. 묶음 하나(sim-vn-at)와 층 하나(sim-vn-lon)만 보인다. 그림은 스크롤이 아니라 시간으로 바뀐다 */
@@ -721,6 +725,7 @@ function fullRules(cfg) {
     `${F} .sim-vn-btns{position:absolute;z-index:1;bottom:0;right:0;left:auto;width:${W}%;height:var(--simvn-bot);display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(34px,1fr);gap:8px;overflow-y:auto;box-sizing:border-box;margin:0;padding:10px 14px;border:${LINE};${GLASS};${MOVE}}`,
     `${F}.sim-vn-nobt .sim-vn-btns{display:none}`,
     '.sim-vn-pb.sim-vn-armed::before{content:"✓";margin-right:5px}',
+    '.sim-vn-pb.sim-vn-armed{background:rgba(255,206,107,.2);border-color:#ffce6b;color:#ffe2a8}',   // 눌렸다는 것이 색으로도 보이게 (v1.49.0)
     '.sim-vn-pb.sim-vn-new::after{content:"";flex:none;width:9px;height:9px;margin-left:7px;border-radius:50%;background:#ff9aa8}',   // 안 읽은 톡 (v1.41.0)
     '.sim-vn-pb{display:flex;align-items:center;justify-content:center;min-width:0;text-align:center;overflow-wrap:anywhere;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e8e8f0;font-size:13px;line-height:1.25;cursor:pointer;user-select:none}',
     `${C} .sim-status,${C} .sim-vn-stage::after{top:${TAB_H}px;right:auto;left:${side}%}`,

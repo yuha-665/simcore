@@ -23,10 +23,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // v1.27.1 — display 훅의 화면 따라잡기
   ck('★ 화면 따라잡기도 턴 중엔 세션을 안 갈아 끼운다 (출력 훅이 그 세션에 쓴다) — 로드를 기다린 뒤에도 다시 본다',
     src.includes('const turnLocked = () => turnBusy && Date.now() - turnBusyAt < 120000;')
-    && /async function syncToViewOnce\(\) \{\n\s*if \(turnLocked\(\)\) return;[\s\S]{0,400}?await loadingPromise;[^\n]*\n\s*if \(turnLocked\(\)\) return;/.test(src), '');
+    && /async function syncToViewOnce\(force = false\) \{\n\s*if \(turnLocked\(\)\) return;[\s\S]{0,400}?await loadingPromise;[^\n]*\n\s*if \(turnLocked\(\)\) return;/.test(src), '');
   ck('★ display 훅은 마커가 있을 때만, 상한을 두고 따라잡는다', src.includes("addRisuScriptHandler('display', async (content) => {")
     && /addRisuScriptHandler\('display', async \(content\) => \{\n[^\n]*\n\s*if \(hasMarker\(content\)\) await capWait\(syncToView\(\), VIEW_SYNC_CAP_MS\);/.test(src), '');
-  ck('★ 따라잡기는 폴링이 본 자리가 아니라 세운 자리와 댄다 (본문 적재 전 사본)', src.includes('if (sig === viewSig && !placeholderRetry) return;')
+  ck('★ 따라잡기는 폴링이 본 자리가 아니라 세운 자리와 댄다 (본문 적재 전 사본)', src.includes('if (sig === viewSig && !placeholderRetry && !force) return;')
     && src.includes('if (!placeholderRetry) viewSig = sig;'), '');
   ck('★ 지난 창 적재는 읽는 사이 채팅이 바뀌면 버린다', src.includes('if (st && cache === histStates) histPut(idx, st);'), '');
 }
@@ -162,12 +162,12 @@ const SCHEMA = {
     const body = (h) => String(h).replace(/<style>[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
     const a = String(await disp('지금 장면 ⟦simcore:2⟧'));
     ck('A 채팅의 최신 창 = A 값 (92)', /92</.test(a), body(a));
-    // 마커 없는 글은 위치를 묻지 않는다 (메시지마다 왕복을 붙이지 않게)
+    // 마커 없는 글 — 위치는 0.5초에 한 번까지만 (메시지마다 왕복을 붙이지 않게. v1.49.0부터 새 채팅의 인사말 때문에 한 번은 본다)
     let asks = 0;
     const origIdx = global.Risuai.getCurrentChatIndex;
     global.Risuai.getCurrentChatIndex = async () => { asks++; return origIdx(); };
-    const plain = String(await disp('그냥 지문'));
-    ck('마커 없는 글 — 그대로, 위치 확인 없음', plain === '그냥 지문' && asks === 0, `${plain} / ${asks}`);
+    const plain = (await Promise.all(Array.from({ length: 30 }, () => disp('그냥 지문')))).map(String);
+    ck('마커 없는 글 — 그대로, 위치 확인은 서른 개를 그려도 한 번뿐', plain.every((x) => x === '그냥 지문') && asks <= 1, `${plain[0]} / ${asks}`);
     global.Risuai.getCurrentChatIndex = origIdx;
     world.chatIdx = 5;                         // B로 옮기고 — 폴링을 기다리지 않고 바로 그린다 (같이 그려지는 두 창)
     const [bNow, bOld] = (await Promise.all([disp('지금 장면 ⟦simcore:2⟧'), disp('옛 장면 ⟦simcore:0⟧')])).map(String);

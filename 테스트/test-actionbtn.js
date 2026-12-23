@@ -156,6 +156,11 @@ const check = (name, cond, extra = '') => { results.push([cond, name, extra]); }
   gameVisible = true;
   await onActionButton('reclaim');
   check('★ 패널 위에서는 호스트 알림을 안 부른다', alerts.length === 1, JSON.stringify(alerts));
+  { // v1.49.0 — 방금 즉시 처리해서 조건이 닫힌 액션은 '못 쓴다'가 아니라 '이미 했다'고 알린다
+    const was = gameVisible; gameVisible = false; session.current.meta.did = ['reclaim']; await onActionButton('reclaim');
+    check('이미 처리한 액션을 또 누르면 이미 했다고 알린다', alerts.length === 2 && alerts[1].includes('이미 처리했어요') && !alerts[1].includes('조건 미충족'), JSON.stringify(alerts));
+    delete session.current.meta.did; alerts.pop(); gameVisible = was;
+  }
   check('★ 대신 패널 공지줄에 잠금 이유가 뜬다',
     String(gameNotice).includes('🔒') && String(gameNotice).includes('조건 미충족'), String(gameNotice));
   // v0.85.3 — 조건을 사람 말로: 변수 id가 라벨로 치환되어 보인다

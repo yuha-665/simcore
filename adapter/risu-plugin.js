@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.48.0
-//@display-name SimCore (시뮬 엔진) v1.48.0 📒 앱 안의 탭
+//@version 1.49.0
+//@display-name SimCore (시뮬 엔진) v1.49.0 👋 첫 화면
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,13 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.49.0 ───────────────────────────────────────────────
+// 👋 새 채팅의 첫 화면 (2026-12-24, 유저 — "새채팅가면 시작부터 심코어 패널이 안보이니") — 둘 다 적은 봇만. 안 적은 봇의 화면은 그대로다.
+// - statusUI.start — 인사말 밑에도 상태창. 첫 말을 보내면 빠진다(그때 리수가 인사말을 다시 그린다). 새 채팅이 앞 채팅과 같은 번호여도 제 시작값으로.
+// - statusUI.panels — 상태창 단추 줄에 [📟 태블릿]처럼 게임 패널 단추. 전체화면에서는 단추 칸에 있으니 뺀다.
+// - [세이브 가져오기] 화면에 떠 있는 상태창도 바로 가져온 값으로 바뀐다(클릭 조작 권한이 있을 때).
+// - [누른 단추] VN 단추 칸에서 걸어 둔 액션은 바탕색까지 바뀐다. 즉시 처리한 액션(방송 끝내기)도 다음 전송까지 켜진 채로 — 전엔 눌러도 아무 표시가 없었다.
 //
 // ── v1.48.0 ───────────────────────────────────────────────
 // 📒 앱 안의 탭 (2026-12-24, 유저 — 장터에 줄이 늘어 스크롤이 길어진다) — party.nav: 'apps'를 쓰는 봇만. 안 적은 봇의 화면은 그대로다.
@@ -5358,6 +5365,7 @@
   // 마지막 out 스냅샷 인덱스 = 패널 쓰기의 저장 앵커. ⚠ 최초 loadForCurrentChar()가
   // v1.0.4부터 이 값을 쓰므로 선언이 그보다 앞에 있어야 한다 (TDZ — utilBtn류와 같은 사연).
   let lastOutIndex = -1;
+  let viewLen = -1, greetings = [];   // 지금 채팅의 메시지 수 · 이 카드의 인사말 조각 (v1.49.0 첫 화면)
   let panelStatus = { state: 'init', charName: null, report: null }; // 패널 표시용
   let panelWarnOpen = false; // 상태칸 경고 접기 상태 — renderPanel이 매 턴 다시 그려도 유지 (v1.9.10)
   // 사이드바(우상단) 유틸 버튼 상태 (구현은 아래 '사이드바 = 게임 패널 launcher' 절).
@@ -5538,6 +5546,7 @@
     if (chat && chat._placeholder) { placeholderRetry = true; console.log('[simcore] 채팅 본문 적재 전(placeholder) — 다음 틱에 다시'); return; }
     const chatId = chat?.id ?? `${char.chaId}:${chatIdx}`;
     const key = `${char.chaId}:${chatId}`;
+    viewLen = (chat?.message ?? []).length; greetings = parsed.statusUI?.start === true ? greetPieces(char) : [];   // v1.49.0
     if (session && charKey === key) { if (activeWarnings) panelStatus.warnings = activeWarnings; return; } // 이미 로드됨 (경고는 지금 판의 것)
     charKey = key;
     session = null;          // 새 세션이 다 만들어지기 전엔 "로드 안 됨"으로 보인다 (v1.14.10 — 반쯤 만든 세션 노출 방지)
@@ -5764,13 +5773,13 @@
   let viewSync = null;
   const VIEW_SYNC_CAP_MS = 3000;
   const turnLocked = () => turnBusy && Date.now() - turnBusyAt < 120000;
-  async function syncToViewOnce() {
+  async function syncToViewOnce(force = false) {
     if (turnLocked()) return;
     const sig = await readSwitchSig();
     if (sig === null) return;
     if (loadingPromise) { try { await loadingPromise; } catch {} } // 읽는 중인 로드(폴링·전송·패널) — 이 자리를 읽고 있을 수 있다
     if (turnLocked()) return;                                     // 기다리는 사이 턴이 시작됐으면 손대지 않는다
-    if (sig === viewSig && !placeholderRetry) return;
+    if (sig === viewSig && !placeholderRetry && !force) return;
     lastSwitchSig = sig;          // 폴링이 같은 자리를 또 읽지 않게
     placeholderRetry = false;     // 이번 읽기가 또 본문 적재 전이면 다시 선다
     const all = loadForCurrentChar();   // 같은 채팅이 이미 서 있으면 키를 보고 바로 돌아온다 (charKey를 비우지 않는다)
@@ -5781,6 +5790,30 @@
   function syncToView() {
     if (!viewSync) viewSync = syncToViewOnce().catch((e) => { console.log('[simcore] 화면 채팅 따라잡기 실패:', e.message); }).finally(() => { viewSync = null; });
     return viewSync;
+  }
+  // ── 새 채팅의 첫 화면 (v1.49.0, statusUI.start) ── 인사말에는 마커가 없다. 글이 이 카드의 인사말이면 채팅이 비었는지 보고 상태창을 붙인다.
+  // 새 채팅은 맨 앞(0번)에 생겨 0번을 보고 있었으면 자리가 그대로다 — 폴링도 위치 대조도 못 본다. 그래서 인사말일 때만 채팅 id까지 다시 본다(force).
+  // 인사말이 아닌 글(유저의 글)은 위치만, 0.5초에 한 번 — 다른 봇에서 막 옮겨 온 화면이면 여기서 이 봇이 선다.
+  let greetPeek = 0;
+  function flat(t) { return String(t ?? '').replace(/\s+/g, ' ').trim(); }   // 부팅 로드가 이 줄보다 먼저 돈다 — 끌어올려지는 꼴로
+  /** 인사말을 알아볼 조각들 — 훅에는 CBS를 푼 글이 온다. 매크로 사이의 글만 뽑는다 */
+  function greetPieces(char) {
+    return [char?.firstMessage, ...(Array.isArray(char?.alternateGreetings) ? char.alternateGreetings : [])].filter((g) => typeof g === 'string' && g.trim())
+    .map((g) => { const l = g.split(/\{\{[^{}]*\}\}|<(?:user|char|bot)>/i).map(flat).filter((x) => x.length >= 6).sort((a, b) => b.length - a.length).slice(0, 3); return l.length ? l : [flat(g)]; });
+  }
+  const isGreeting = (content) => { const t = flat(content); return greetings.some((l) => l.some((x) => t.includes(x))); };
+  async function startStatus(content) {
+    try {
+      if (turnLocked()) return '';
+      if (schema?.statusUI?.start !== true || !isGreeting(content)) {
+        // 같이 그려지는 나머지 글은 기다리지 않는다 — 남의 봇의 글을 늦추지 않게
+        if (Date.now() - greetPeek >= 500) { greetPeek = Date.now(); await capWait(syncToView(), VIEW_SYNC_CAP_MS); }
+      }
+      if (schema?.statusUI?.start !== true || schema.statusUI.mode === 'off' || !isGreeting(content)) return '';
+      await capWait(syncToViewOnce(true), VIEW_SYNC_CAP_MS);
+      if (!session || schema?.statusUI?.start !== true || viewLen !== 0) return '';
+      return renderStatusHtml(schema, session.current, null, currentActionStates(), { includeStyle: true, uid: 'start', opens: statusOpens() });
+    } catch (e) { console.log('[simcore] 첫 화면 상태창 실패:', e.message); return ''; }
   }
   // 상한을 둔 기다림 — 넘기면 그냥 그린다 (예전처럼 지금 세션으로. 세션을 다시 세우는 중이면 마커만 숨는다)
   function capWait(p, ms) {
@@ -7208,7 +7241,7 @@
 
   /** 걸어 둔 액션 id들 — 전체화면 단추에 ✓를 단다 */
   function vnArmed() {
-    try { return currentActionStates().filter((s) => s.armed).map((s) => s.id); } catch { return []; }
+    try { return [...currentActionStates().filter((s) => s.armed).map((s) => s.id), ...(session.current.meta.did || [])]; } catch { return []; }   // did — 즉시 처리해 둔 것 (v1.49.0)
   }
 
   /** 마커가 붙은 글 하나 → VN 틀 HTML. VN 봇이 아니거나 못 그리면 null — 훅이 지금까지의 길로 그린다 */
@@ -7751,6 +7784,7 @@
   await Risuai.addRisuScriptHandler('display', async (content) => {
     // 채팅을 막 옮긴 화면이면 그 채팅부터 읽는다 (v1.27.1 — syncToView). 마커가 있는 글만 — 메시지마다 위치를 묻지 않게
     if (hasMarker(content)) await capWait(syncToView(), VIEW_SYNC_CAP_MS);
+    else { const first = await startStatus(content); if (first) return vnMod.dropCues(content) + '\n\n' + first; }   // 새 채팅의 인사말 (v1.49.0)
     // 에셋 태그 공백 정규화 (v1.5.4) — 모델이 <img="A   B">처럼 칸을 여러 개 쓰면
     // 이름 대조가 죽어 이미지가 안 나온다 (주입문 세 칸 본보기 사고의 과거분 구제 —
     // 이미 저장된 메시지와, 제 출력을 본보기 삼아 또 그러는 미래분까지 렌더에서 받는다).
@@ -7813,7 +7847,7 @@
           return renderStatusHtml(schema, session.current, null, null, { includeStyle: true, uid: idxStr });
         }
         return renderStatusHtml(schema, session.current, lastChangeLog, currentActionStates(),
-          { includeStyle: true, uid: idxStr });
+          { includeStyle: true, uid: idxStr, opens: statusOpens() });
       } catch (e) {
         console.log('[simcore] display 오류:', e.message);
         return '';
@@ -7944,6 +7978,10 @@
     return specs;
   }
 
+  /** 상태창 단추 줄에 낄 게임 패널 단추 (v1.49.0, statusUI.panels) — 우상단 단추와 같은 목록 · 같은 문 */
+  const statusOpens = () => (schema?.statusUI?.panels === true ? utilButtonSpecs().map((sp) => ({ key: sp.key, label: sp.label, icon: sp.icon, news: sp.news })) : null);
+  async function onOpenHit(key) { const sp = utilButtonSpecs().find((x) => x.key === key); if (sp) await openGamePanel(sp.kind, sp.tab); }
+
   /** 전체화면이 떠 있고, 그 단추 칸에 같은 단추가 다 있다 (v1.35.1) */
   function vnHasButtons() { return !!(vnFs?.up && vnMod.vnConfig(schema)?.buttonsPct); }
 
@@ -7992,7 +8030,8 @@
         // syncControls가 패널을 다시 그리지만, 실패해도 공지는 떠야 하므로 여기서도 그린다
         try { renderGamePanel(); } catch {}
       } else {
-        try { await Risuai.alert(`'${label}' 지금은 쓸 수 없어 — ${why}`); } catch {}
+        const did = (session.current.meta.did || []).includes(actionId);   // 방금 처리해서 조건이 닫혔다 (v1.49.0)
+        try { await Risuai.alert(did ? `'${label}' 이미 처리했어요 — 다음 글부터 반영돼요` : `'${label}' 지금은 쓸 수 없어 — ${why}`); } catch {}
       }
     } else if (gameVisible && gameNotice && gameNotice.startsWith('🔒')) {
       gameNotice = null; // 성공 토글이 이전 잠금 공지를 지운다 — 낡은 이유가 계속 떠 있지 않게
@@ -8459,7 +8498,7 @@
         box.append(go, no);
       } else {
         const b = Object.assign(document.createElement('button'), {
-          className: 'scg-act', textContent: m.ff.armed ? '⏩ 다음 입력에 정산날까지 · 누르면 취소' : `⏩ ${m.ff.label} → 정산날`,
+          className: m.ff.armed ? 'scg-act scg-armed' : 'scg-act', textContent: m.ff.armed ? '⏩ 다음 입력에 정산날까지 · 누르면 취소' : `⏩ ${m.ff.label} → 정산날`,
         });
         if (!m.ff.armed && !m.ff.can) { b.disabled = true; b.title = m.ff.reason; }
         b.onclick = () => onFastForwardClick(null);
@@ -10283,7 +10322,7 @@
         if (!isLast) continue;
         const html = renderStatusHtml(schema, session.current,
           isLast ? lastChangeLog : null, isLast ? currentActionStates() : null,
-          { includeStyle: false, uid: m[1] });
+          { includeStyle: false, uid: m[1], opens: statusOpens() });
         // 루트 껍데기는 이미 DOM에 있다 — 본체만 갈아 끼운다
         const raw = html.replace(/^<div class="sim-status"[^>]*>/, '').replace(/<\/div>$/, '');
         // ⚠ 클래스 접두 (v0.86.5) — 리수 메시지 파이프라인은 모든 class에 x-risu-를 붙이고
@@ -10367,6 +10406,7 @@
         if (!hit) continue;
         hitLastClick.hit = hit;
         if (hit.kind === 'action') await act(() => onActionButton(hit.id));
+        else if (hit.kind === 'open') await act(() => onOpenHit(hit.key));
         else if (hit.kind === 'choice') await act(() => onChoiceClick(hit.idx));
         else if (hit.kind === 'suggest') await act(() => onSuggestionClick(hit.idx));
         else if (hit.kind === 'vn') await act(() => vnOnHit(hit), hit.op === 'btn' ? HIT_ACT_MS : HIT_SCAN_MS);   // 전체화면 켜고 끄기에는 기다릴 알림창이 없다
@@ -11926,6 +11966,7 @@ count(목록)  has(목록, "항목")</pre>
         histStates = new Map(); histPending.clear();
         await mirrorVars(chaIdx, chatIdx);
         await syncControls();
+        try { await refreshStatusDom(); } catch {}   // 화면의 상태창도 가져온 값으로 (v1.49.0) — 전엔 채팅을 나갔다 들어와야 했다
         rep.innerHTML = `<span class="status-ok">✓ 가져오기 완료 — 엔진 턴 ${session.current?.meta?.turn ?? '?'}, 변수 ${Object.keys(session.current?.vars ?? {}).length}개`
           + `${res.sameChat ? ' (같은 채팅: 스냅샷 이력까지 복원)' : ` (다른 채팅: ${anchor < 0 ? '첫 메시지' : anchor + '번 메시지'}에 상태 앵커)`}`
           + `${escapeText(schemaNote)}</span>`;

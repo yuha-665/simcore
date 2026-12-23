@@ -270,6 +270,8 @@ function decodeHitClass(className) {
   const s = String(className ?? '');
   let m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitact-([A-Za-z_][A-Za-z0-9_]*)/);
   if (m) return { kind: 'action', id: m[1] };
+  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitopen-([A-Za-z0-9_-]+)/);   // 게임 패널 단추 (v1.49.0)
+  if (m) return { kind: 'open', key: m[1] };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitchoice-(\d+)/);
   if (m) return { kind: 'choice', idx: Number(m[1]) };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitsug-(\d+)/); // 다음 행동 제안 칩 (v0.43, 조작줄 전용)
@@ -511,6 +513,9 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
     const inPanel = new Set(require('./party').partyTabs(schema).flatMap((t) => t.actions));
     actionStates = actionStates.filter((a) => !(inPanel.has(a.id) && schema.actions.find((x) => x.id === a.id)?.instant === true));
   }
+  // 게임 패널 단추 (v1.49.0, statusUI.panels) — 태블릿 · 게시판처럼 우상단에 아이콘만 뜨던 문을 이름과 같이. 고르는 것은 어댑터
+  const opens = (opts.opens || []).map((o) => `<span class="sim-action sim-open sim-hit sim-hitopen-${esc(o.key)}">${o.icon ? esc(o.icon) + ' ' : ''}${esc(o.label)}${o.news ? ` 💬${esc(o.news)}` : ''}</span>`).join('');
+  if (opens && !actionStates?.length) inner += `<div class="sim-actions">${opens}</div>`;
   if (actionStates && actionStates.length) {
     const actionChip = (a) => {
       // 클릭 조작(v0.42): 잠긴 액션은 히트 없음 — 눌러도 잠김 안내만 나올 자리라 아예 비활성
@@ -538,6 +543,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
     const locked = actionStates.filter((a) => a.disabled);
     inner += `<div class="sim-actions">`;
     if (schema.statusUI?.actionHint !== 'off') inner += `<span class="sim-action-hint">눌러서 무장 (안 눌리면 /액션 이름 으로도 된다)</span>`; // 상태창 탭 '액션 사용 안내 — 숨김'이 아무 일도 안 하던 것 (v1.14.9)
+    inner += opens;
     for (const a of open) inner += actionChip(a);
     if (locked.length) {
       inner += `<details class="sim-actlocked"><summary>🔒 잠긴 액션 ${locked.length}개 — 해금 조건 보기</summary>`

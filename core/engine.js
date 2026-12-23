@@ -1356,6 +1356,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   // 2. 직전 턴 이벤트 통지 합류
   // 즉시 액션이 남긴 [한 일]은 이벤트가 아니다 — 한 줄로 모아 액션 글 자리에 싣는다 (v1.31.0)
   const waiting = state.meta.pendingNotifies.splice(0);
+  delete state.meta.did;
   const deeds = waiting.filter((n) => String(n).startsWith(DEED)), notifies = deeds.length ? waiting.filter((n) => !deeds.includes(n)) : waiting;
   if (deeds.length) injects.unshift(`[한 일] 유저가 이번 입력 전에 화면에서 처리했다 — ${deeds.map((n) => n.slice(DEED.length)).join(' / ')}`);
 
@@ -2263,6 +2264,7 @@ function runInstant(schema, prevState, actionId) {
   const changeLog = [];
   applySets(schema, state, action.effects, null, changeLog, `action:${action.id}`);
   state.meta.actionLastUsed[action.id] = state.meta.turn;
+  if (!(state.meta.did ??= []).includes(action.id)) state.meta.did.push(action.id);   // 다음 전송까지 — 누른 단추를 켜진 채로 보인다 (v1.49.0)
   // 처리한 뒤의 값으로 채운 글 (v1.47.0) — 누구에게 무엇을 건넸는지처럼 화면에서 고른 것을 전한다. 자리표시자가 없으면 글 그대로다
   noteDeed(state, typeof action.inject === 'string' && action.inject.includes('{') ? String(renderTemplate(action.inject, makeLookup(schema, state.vars))).trim() : action.inject);
   if (msgrMod.msgrConfig(schema)) msgrMod.runNotices(schema, state);   // 톡방 알림 (v1.41.0) — 영수증은 그 자리에서

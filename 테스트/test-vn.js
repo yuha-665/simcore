@@ -708,7 +708,7 @@ if (SHOW_SRC && FULL_SRC) {
     eq('⑦ 다시 그려도 읽던 묶음 · 그림 · 쪽수', [at(R()), at(R({ i: 2, age: 0 })), at(R({ i: 1, age: 9999 })), at(R({ i: 99, age: 0 }))], [['0', '0', '1 / 3', false], ['2', '1', '3 / 3', true], ['1 sim-vn-done', '0', '2 / 3', false], ['2', '1', '3 / 3', true]]);
     ck('⑦ 켜진 액션 단추의 ✓ · 상태창 높이 · 클릭으로 읽기 클래스', R().includes('sim-vn-pb sim-vn-armed ') && R().includes(';--simvn-fit:120.5px"') && R().slice(0, 200).includes('sim-vn-paged'), R().slice(0, 300));
     const css = vn.vnCss(vn.vnConfig({ vn: { on: true, actions: ['sleep', 'x"y'] } }), 2);
-    ck('⑦ 단추 칸에 있는 액션은 전체화면 상태창에서 뺀다 (이상한 id는 거른다)', css.includes('.sim-status :is(.sim-hitact-sleep){display:none}') && !css.includes('x"y') && !vn.vnCss(vn.vnConfig({ vn: { on: true } }), 2).includes('sim-hitact-'), '');
+    ck('⑦ 단추 칸에 있는 액션은 전체화면 상태창에서 뺀다 (이상한 id는 거른다)', css.includes('.sim-status :is(.sim-hitact-sleep,.sim-open){display:none}') && !css.includes('x"y') && !vn.vnCss(vn.vnConfig({ vn: { on: true } }), 2).includes('sim-hitact-'), '');
     eq('⑦ 읽는 법 — 기본은 스크롤, 모르는 값도', [vn.vnConfig({ vn: { on: true } }).read, vn.vnConfig({ vn: { on: true, read: 'click' } }).read, vn.vnConfig({ vn: { on: true, read: '?' } }).read], [undefined, 'click', undefined]);
   }
   later('⑦ 끊긴 답', async () => {   // 2026-12-22 실기 — 리수의 답이 한 번 안 오면 순찰 · [▭]까지 멈췄다

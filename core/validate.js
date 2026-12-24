@@ -14,6 +14,7 @@ const mapMod = require('./map'); // 지도 (v1.23.0) — map 절 검증(validate
 const sheetMod = require('./sheet'); // 동적 시트 (v1.27.0) — sheets 절·sheet 효과 검증
 const vnMod = require('./vn'); // VN 무대 (v1.29.0) — vn 절 검증(validateVn)
 const scheduleMod = require('./schedule'); // 주간 일정 (v1.28.0) — schedule 절 검증(validateSchedule)
+const fieldsMod = require('./fields'); // 칸 표 (v1.52.0) — 신기능 절의 모르는 칸
 const { parseStart, timeConfig, EXPOSABLE, SKIP_DAY, SKIP_MIN, EPOCH_KEY, TURN_EXPOSED,
   RANDOM_BOUNDS: TIME_RANDOM_BOUNDS } = require('./time');
 
@@ -2163,6 +2164,8 @@ function validateSchema(schema) {
 
   // ── pools (추첨 후보 풀 v1.18.0) — 풀 id·후보·그룹 보정. 효과 쪽 참조는 checkSet의 sample 분기
   sampleMod.validatePools(schema, { err, warn, ids: allIds });
+  // ── 신기능 절의 모르는 칸 (v1.52.0) — 표는 core/fields.js 하나 ──
+  fieldsMod.warnUnknown(schema, warn);
 
   return { ok: errors.length === 0, errors, warnings };
 }

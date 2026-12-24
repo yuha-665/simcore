@@ -38,7 +38,7 @@ const places = [...new Set(Object.values(bg.places).flatMap(words))], times = (b
 const wantBg = new Set(places.flatMap((p) => [`bg.${p}`, ...times.flatMap((t) => [`bg.${p}.${t}`, ...weathers.map((w) => `bg.${p}.${t}.${w}`)])]));
 const n0 = files.size;
 for (const d of ['배경 webp (심코어)', '밀브룩 배경 webp (심코어)', '추가 배경 webp (심코어)']) add(NAI + d, (n) => wantBg.has(n));
-const missBg = places.filter((p) => ![...files.keys()].some((k) => k.startsWith(`bg.${p}.`) || k === `bg.${p}`));
+const missBg = places.flatMap((p) => (files.has(`bg.${p}`) ? [] : times.flatMap((t) => weathers.map((w) => `bg.${p}.${t}.${w}`)).filter((n) => !files.has(n))));   // 부를 이름마다 — 하나라도 없으면 다른 그림으로 샌다
 ok('배경 낱말마다 그림이 있다', !missBg.length, missBg.join(', ') || `${places.length}곳 ${files.size - n0}장`);
 
 const sounds = [...Object.keys(S.vn.fx?.sound || {}), ...(S.vn.bgm || []).map((b) => b.name)];

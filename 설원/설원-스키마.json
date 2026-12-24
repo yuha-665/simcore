@@ -2283,8 +2283,8 @@
    ],
    "weatherVar": "weather",
    "weather": {
-    "맑음": "clear",
-    "흐림": "cloudy",
+    "맑음": "snow",
+    "흐림": "snow",
     "눈": "snow",
     "눈보라": "snow"
    },
@@ -2293,7 +2293,7 @@
      "day"
     ],
     "weather": [
-     "clear"
+     "snow"
     ]
    }
   },

@@ -251,7 +251,7 @@ const az = (f) => `azki.nude.${f}`;
 const vn = {
   on: true, layout: 'center', read: 'click', figPct: 90, statusPct: 40, buttonsPct: 10, names: { azki: '아즈키' }, actions: ['go_home', 'sleep'], css: SKIN.STAGE,
   bg: { pattern: 'bg.{place}.{time}.{weather}', placeVar: 'loc', places: { 대피소: 'lounge', 숲길: 'forest_trail', 주택가: 'residential', 호수: 'lake', 상가: 'shopping_arcade', 기차역: 'railway_station', 관측소: 'observatory' },
-    times: [{ word: 'night', when: 'hour >= 18 or hour < 7' }, { word: 'evening', when: 'hour >= 16' }, { word: 'day', when: 'true' }], weatherVar: 'weather', weather: { 맑음: 'clear', 흐림: 'cloudy', 눈: 'snow', 눈보라: 'snow' }, fallback: { time: ['day'], weather: ['clear'] } },
+    times: [{ word: 'night', when: 'hour >= 18 or hour < 7' }, { word: 'evening', when: 'hour >= 16' }, { word: 'day', when: 'true' }], weatherVar: 'weather', weather: { 맑음: 'snow', 흐림: 'snow', 눈: 'snow', 눈보라: 'snow' }, fallback: { time: ['day'], weather: ['snow'] } },   // 맑은 날에도 땅에는 눈 — clear · cloudy 그림은 한여름이다. 눈발은 아래 sky가 눈 오는 날에만
   fx: { breathe: true, enter: true, drift: true, power: 1, mood: { pop: ['surprised', 'eureka', 'joyful'], shake: ['scared', 'angry'], close: ['embarrassed', 'flustered'], sink: ['sad', 'depressed', 'crying_with_eyes_open', 'exhausted'] },
     sound: { se_bounce: ['surprised'], se_happy: ['joyful'], se_idea: ['eureka'], se_anger: ['angry'], se_scare: ['scared'], se_fluster: ['flustered', 'embarrassed'], se_droop: ['depressed', 'guilty'], se_sigh: ['exhausted'], se_tear: ['sad', 'crying_with_eyes_open'] },
     sky: [{ fx: 'snow', when: 'weather == "눈" or weather == "눈보라"' }], indoor: ['대피소', '상가'] },

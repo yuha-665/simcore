@@ -87,6 +87,13 @@ function run(S, { quiet = false } = {}) {
   { const g = game(S, 7); g.turn(null); Object.assign(g.st.vars, { loc: '관측소', parts: 10 }); g.turn('fix_radio'); g.turn('send_signal'); ok('무전기 — 고치고 신호를 보내도 이야기가 이어진다', g.v('radio') === '신호 보냄' && g.v('parts') === 0 && g.ok('go_home')); }
   { const g = game(S, 8); ok('난이도는 시작 전에만', g.ok('pick_danger')); g.turn(null); ok('시작하면 닫힌다', !g.ok('pick_danger')); }
   { const g = game(S, 9); const h = renderStatusHtml(S, g.st, null, null, { uid: 'x', includeStyle: true }); ok('상태창에 안 채워진 자리가 없다', !/\{[a-z_]+\}|undefined|NaN/.test(h.replace(/<style>[\s\S]*?<\/style>/g, ''))); }
+  { const V = SC.require('vn'), { mapView } = SC.require('map'), cfg = V.vnConfig(S), g = game(S, 10), green = [], flakes = [];   // 맑은 날 숲길에 한여름 그림이 걸리던 것 (유저 실기 12-24)
+    for (const loc of S.vars.find((x) => x.id === 'loc').enum) for (const weather of S.vars.find((x) => x.id === 'weather').enum) for (const h of [3, 8, 12, 17, 22]) {
+      const st = { ...g.st, vars: { ...g.st.vars, loc, weather, time_epoch: Math.floor(g.st.vars.time_epoch / 1440) * 1440 + h * 60 } }, sc = V.stateScene(S, cfg, st, { makeLookup: E.makeLookup, mapView });
+      const name = V.bgCandidates(cfg.bg.pattern, sc.words, cfg.bg.fallback)[0]; if (loc !== '대피소' && !/\.(day|evening|night)\.snow$/.test(name)) green.push(`${loc} ${weather} ${h}시 ${name}`);
+      if (!!sc.sky !== (/눈/.test(weather) && !cfg.fx.indoor.includes(loc))) flakes.push(`${loc} ${weather} ${sc.sky}`);
+    }
+    ok('바깥 배경은 날씨가 뭐든 눈 쌓인 그림', !green.length, green.slice(0, 4).join(' · ')); ok('눈발은 눈 오는 날 바깥에만', !flakes.length, flakes.slice(0, 4).join(' · ')); }
   { const ids = new Set(S.vars.map((x) => x.id)), miss = S.updater.allow.filter((a) => !ids.has(a.id)); ok('보조에게 연 칸이 다 있다', !miss.length); }
 
   console.log('━━ 60일 ━━');

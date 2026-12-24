@@ -459,9 +459,11 @@ function balanceHtml(text) {
  *   · 모델이 쓴 상자(<div>…) · 표 안에서는 줄을 쪼개지 않고 제자리에 넣는다. 코드 울타리 안은 글자라 안 건드린다.
  *   · 배경 컷 → 인용(anchor)이 든 문단 뒤. 이게 첫 컷이면 시작 층({kind:'start'}, 표식 없음)을 앞에 둔다 —
  *     층 0은 처음부터 보이므로 그냥 두면 새 장소가 미리 보인다.
+ *   · 첫 컷이 움직이거나 소리 나는 표정(wake)이고 앞에 서술이 있으면 여는 층({kind:'lead'}, 표식 없음)을 앞에 둔다 (v1.50.2) — 그림은 서술부터 서 있되,
+ *     동작과 소리는 그 대사에 닿았을 때. 층 하나로 두면 스크롤이 대사에 닿아도 '그림이 바뀐 순간'이 없어 조용히 지나간다.
  *   · 실물에 못 맞춘 그림과 상한을 넘은 그림은 컷이 아니다 — 글 속 그림으로 남는다(무대에도 글에도 없는 그림이 안 생기게).
  */
-function extractCuts(text, packs, { anchor, assetSet, names }) {
+function extractCuts(text, packs, { anchor, assetSet, names, wake }) {
   const byStart = new Map();
   for (const { re, keys, pack } of tagPatterns(packs)) {
     for (const m of text.matchAll(re)) {
@@ -518,6 +520,7 @@ function extractCuts(text, packs, { anchor, assetSet, names }) {
       for (const m of line.matchAll(BOX_RE)) depth = Math.max(0, depth + (m[1] ? -1 : 1));
       if (!mine.length) push(line);
       else {
+        if (!cuts.length && wake?.(mine[0].cut) && (out.some((l) => l.trim()) || text.slice(from, mine[0].start).trim())) cuts.push({ ...mine[0].cut, kind: 'lead' });
         // 문단 끝에 붙은 태그 (v1.50.1) — 바로 다음 글이 대사면 그 대사의 그림이다. 따로 적은 것처럼 문단 밑으로 내린다. 안 내리면 간격(sim-vn-cut)도 이름표도 안 붙는다
         let tail = mine.length;
         if (!boxed && /^\s*["“”「『]/.test(text.slice(mine[mine.length - 1].end)) && !text.slice(mine[mine.length - 1].end, to).trim()) {
@@ -598,6 +601,7 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
       scene = { bg: to.bg === bgBase ? scene.bg : pick(i, to.bg, null), place: to.place ?? null, ...under(to) };
       bgBase = to.bg;
     }
+    if (c.kind === 'lead') seats.push({ who: c.who, name: pick(i, c.name, null), last: i, lead: true });   // 여는 층 — 다음 층과 같은 그림, 아직 가만히 (v1.50.2)
     let se = null;   // 이 층이 켜질 때 한 번 나는 표정 소리 (v1.43.0) — 같은 표정이 이어지면 없다
     if (c.kind === 'img' && c.name != null) {
       let seat = seats.find((s) => s.who === c.who);
@@ -610,9 +614,9 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
         }
       }
       const same = seat.base === c.name && seat.act !== undefined;   // 같은 표정이 이어진다 — 다시 하지 않는다
-      seat.name = pick(i, c.name, seat.name);
+      if (!seat.lead) seat.name = pick(i, c.name, seat.name);
       seat.last = i;
-      Object.assign(seat, { base: c.name, act: same ? seat.act : c.act || null, at: same ? seat.at : i });
+      Object.assign(seat, { lead: false, base: c.name, act: same ? seat.act : c.act || null, at: same ? seat.at : i });
       dim = seat.act === 'sink';
       if (!same && c.se) se = c.se;
     }
@@ -965,11 +969,11 @@ function songs(cfg, cuts, layers, ctx) {
  */
 function renderVnMessage(content, ctx) {
   const { cfg, n, assetSet, picks, fs } = ctx, cast = cfg.cast && ctx.cast ? ctx.cast : null;   // cast = 라이브 방송 { live, chat, drip, tools, post } (v1.42.0)
-  const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names });
-  body.text = dropCues(body.text);   // 컷이 못 된 지시(줄 가운데 · 상한 뒤)는 글에서 걷는다
-  if (cfg.fx?.mood) for (const c of body.cuts) if (c.kind === 'img') c.act = moodOf(cfg, ctx.packs.find((p) => p.id === c.pack), c.name);
   const loud = !!cfg.fx?.sound?.some((r) => soundFile(r.name, assetSet));   // 카드에 소리가 하나라도 있나 (v1.43.0)
-  if (loud) for (const c of body.cuts) if (c.kind === 'img') c.se = soundOf(cfg, ctx.packs.find((p) => p.id === c.pack), c.name, assetSet);
+  const packOf = (c) => ctx.packs.find((p) => p.id === c.pack), act = (c) => (cfg.fx?.mood ? moodOf(cfg, packOf(c), c.name) : null), se = (c) => (loud ? soundOf(cfg, packOf(c), c.name, assetSet) : null);
+  const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names, wake: (c) => !!(act(c) || se(c)) });
+  body.text = dropCues(body.text);   // 컷이 못 된 지시(줄 가운데 · 상한 뒤)는 글에서 걷는다
+  for (const c of body.cuts) if (c.kind === 'img') { if (cfg.fx?.mood) c.act = act(c); if (loud) c.se = se(c); }
   const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words, cfg.bg.fallback), assetSet) : null);
   const cues = body.cuts.filter((c) => c.cue), scenes = cues.length && ctx.cueScenes ? ctx.cueScenes(cues.map((c) => c.cue)) : [];
   cues.forEach((c, i) => { if (scenes[i]) c.scene = { bg: bgOf(scenes[i].words), place: scenes[i].place, sky: scenes[i].sky, tune: scenes[i].tune }; });

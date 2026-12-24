@@ -249,6 +249,13 @@ if (vn && vn.extractCuts) {
   const base = { n: 5, picks: new Map(), startBg: 'S', endBg: 'E', startPlace: '숙소', endPlace: '부두', prevChars: ['old'] };
   const st = (cuts, o = {}) => vn.stageLayers(cuts, { ...base, ...o });
   const chars = (cuts, o) => st(cuts, o).map((l) => l.chars.map((c) => `${c.pos}:${c.name}`).join(' '));
+  {   // 여는 층 (v1.50.2) — 서술로 여는 글의 첫 그림이 움직이거나 소리 나는 표정이면, 그림은 처음부터 · 동작과 소리는 그 대사에서
+    const wake = (c) => /smile/.test(c.name), W = (t, o = {}) => cut(t, [AZ], { wake, ...o }), kinds = (r) => r.cuts.map((c) => c.kind), SM = T('azki.nude.smile'), SD = T('azki.nude.sad');
+    eq('② 여는 층: 앞에 서술이 있을 때만, 번호는 1부터', [W(`하나.\n\n${SM}\n\n둘.`), kinds(W(`${SM}\n\n둘.`)), kinds(W(`하나.\n\n${SD}\n\n둘.\n\n${SM}`))], [{ text: `하나.\n\n${C(1)}${DV(SM)}\n\n둘.`, cuts: [{ kind: 'lead', pack: 'azki', who: 'azki', name: 'azki.nude.smile' }, { kind: 'img', pack: 'azki', who: 'azki', name: 'azki.nude.smile' }] }, ['img'], ['img', 'img']]);
+    eq('② 여는 층: 문단 끝 · 줄 가운데 태그도, 시작 층이 있으면 겹치지 않는다', [kinds(W(`하나. ${SM}\n\n"둘."`)), kinds(W(`하나 ${SM} 둘`)), kinds(W(`부두에 닿았다.\n\n${SM}\n\n끝.`, { anchor: '부두에 닿았다' })), kinds(W(`⟦무대: 밭⟧\n${SM}\n\n글.`))], [['lead', 'img'], ['lead', 'img'], ['start', 'move', 'img'], ['img']]);
+    const on = { kind: 'img', pack: 'azki', who: 'a', name: 'a1', act: 'pop', se: 's' }, l = st([{ ...on, kind: 'lead' }, on, im('b', 'b1')], { picks: new Map([['a1', ['a1.1', 'a1.2', 'a1.3']]]) });
+    eq('② 여는 층: 같은 그림이 가만히 서 있다가 제 층에서 움직인다 — 번호 그림도 안 바뀐다', [l[0].chars.length, l[0].chars[0].act, l[0].se, l[1].chars[0].name === l[0].chars[0].name, l[1].chars[0].act, l[1].chars[0].mv, l[1].se, l[2].chars[0].act], [1, undefined, undefined, true, 'pop', undefined, 's', undefined]);
+  }
   eq('② 무대: 한 명 → 가운데, 둘 → 왼쪽 · 오른쪽 (먼저 나온 사람이 왼쪽)', chars([im('a', 'a1'), im('b', 'b1'), im('a', 'a2')]), ['c:a1', 'l:a1 r:b1', 'l:a2 r:b1']);
   eq('② 무대: 셋째는 가장 오래 안 나온 사람 자리', chars([im('a', 'a1'), im('b', 'b1'), im('a', 'a2'), im('c', 'c1')])[3], 'l:a2 r:c1');
   eq('② 무대: 이름이 null인 컷은 직전 인물 유지', chars([im('a', null), im('a', 'a1'), im('b', null)]), ['', 'c:a1', 'c:a1']);

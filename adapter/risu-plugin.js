@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.50.1
-//@display-name SimCore (시뮬 엔진) v1.50.1 🎮 시작 화면
+//@version 1.50.2
+//@display-name SimCore (시뮬 엔진) v1.50.2 🎮 시작 화면
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,12 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.50.2 ───────────────────────────────────────────────
+// 스크롤로 읽을 때 표정 소리가 빠지던 것 (2026-12-24 실기 — 카나타의 첫 응답. 버튼형은 났다)
+// - 글 중간에 장소가 바뀌는 응답은 스크롤로 읽으면 소리도, 소리를 기다리는 동작도 글 끝까지 없었다(없는 0번 표식을 찾다 그만뒀다). 이제 난다.
+// - 서술로 여는 글의 첫 그림: 인물은 전처럼 서술부터 서 있고, 소리와 동작은 그 그림이 붙은 대사에 닿았을 때 난다. 전엔 글이 오자마자 났고(버튼형), 스크롤형은 안 났다.
+// - 스크롤로 읽는 중에 온 새 글의 첫 소리가 가끔 끊기던 것.
 //
 // ── v1.50.1 ───────────────────────────────────────────────
 // 간격과 이름표가 빠지던 것 (2026-12-24 실기 — 첫 응답이 그림 태그를 대사 윗줄이 아니라 앞 문단 끝에 붙여 썼다)
@@ -7474,8 +7480,12 @@
         }
         if (me.snd && !gone()) {   // 표정 소리 (v1.43.0) — 막 온 글의 첫 그림, 그리고 스크롤로 읽다 멈춘 그림
           const at = vnMem().at.get(top.n), born = at && at.ring;
-          if (born) at.ring = null;
-          if (born) vnRing(me, me.paged ? vnMem().pages.get(top.n)?.[at.i]?.layer ?? 0 : 0, Date.now() - born > 2000);   // 늦었으면 소리 없이 자세만
+          if (born) {
+            const late = Date.now() - born > 2000;   // 늦었으면 소리 없이 자세만
+            at.ring = null;
+            if (!me.paged && !late) me.still = { n: top.n, y: null, moved: false, k: 0 };   // 첫 그림은 여기서 맡았다 — 아래 순찰이 처음 본 그림으로 알고 소리를 끊지 않게 (v1.50.2)
+            vnRing(me, me.paged ? vnMem().pages.get(top.n)?.[at.i]?.layer ?? 0 : 0, late);
+          }
           if (!me.paged) await vnStill(me, top, used);
           if (!me.rang) await vnHush(me, top.el, used);   // 전체화면을 켠 때
         } else if (me.bgm && !me.paged && !gone()) await vnStill(me, top, used);
@@ -7533,16 +7543,18 @@
   }
   /** 스크롤로 읽을 때 — 가만히 멈춘 그림에서만. 앞으로 나아갔으면 소리도, 되짚었으면 조용히 자세만. ended = 스크롤이 멈췄다는 신호를 받고 왔다(순찰은 한 바퀴 0.2초를 가만히 있어야 멈춘 것으로 본다) */
   async function vnStill(me, top, used, ended = false) {
-    const first = await vnPart(top.el, 'sim-vn-s-0', used), y = first && (await first.getBoundingClientRect()).top;
+    const head = await vnPart(top.el, 'sim-vn-top', used), y = head && (await head.getBoundingClientRect()).top;   // 글 맨 위 자 — 그림 표식은 0번이 없을 수 있다(시작 층, v1.50.2)
     if (y == null) return;
     const s = me.still && me.still.n === top.n ? me.still : (me.still = { n: top.n, y: null, moved: false, k: null });
     if (s.y == null || Math.abs(y - s.y) > 1) { s.y = y; s.moved = true; if (!ended) return; }
     if (!s.moved) return;
     s.moved = false;
     const box = await vnPart(top.el, 'sim-vn-box', used), b = await box.getBoundingClientRect();
-    const tops = await Promise.all((await vnList(top.el, '[class*="sim-vn-s-"]', used)).map(async (el) => (await el.getBoundingClientRect()).top));
+    const marks = await vnList(top.el, '[class*="sim-vn-s-"]', used), tops = await Promise.all(marks.map(async (el) => (await el.getBoundingClientRect()).top));
+    // 첫 표식의 번호 — 시작 층 · 여는 층이 앞에 있는 글은 1부터다. 0부터로 치면 층이 하나씩 밀리고, 0번을 찾으면 글 전체가 조용해진다 (v1.50.2, 유저 실기)
+    const no0 = marks.length ? Number(/sim-vn-s-(\d+)/.exec(String(await safeCall(marks[0], 'getClassName', 'className') ?? ''))?.[1] ?? 0) : 0;
     let k = 0;
-    tops.forEach((t, i) => { if (t <= b.top + b.height * 0.42) k = i; });   // 그림이 바뀌는 자리 — vn.js의 cover 58%와 같다
+    if (b.top - y >= vnMod.VN_HOLD_PX / 2 - 1) tops.forEach((t, i) => { if (t <= b.top + b.height * 0.42) k = i + no0; });   // 그림이 바뀌는 자리 — vn.js의 cover 58%와 같다. 맨 위에서는 첫 그림만(vn.js의 head)
     const from = s.k;
     s.k = k;
     if (k === from) return;

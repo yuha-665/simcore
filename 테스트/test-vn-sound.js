@@ -124,6 +124,30 @@ const SND = { se_pop: wav(0.3), se_mad: wav(0.32), se_shy: wav(0.34).replace('au
     ck('스크롤 — 오류 없음', !p.errs.length, p.errs.join(' / ')); await p.close();
   })());
 
+  // 서술로 여는 글 (v1.50.2) — 첫 그림 앞에 서술이 있거나, 그 서술에서 장소가 바뀌는 글. 유저 실기: 버튼형은 나는데 스크롤형은 조용했다
+  const PROSE = Array.from({ length: 5 }, (_, i) => `${i + 1}번째 서술이다. ${'비포장 진입로 끝에서 흙먼지가 가라앉자 녹슨 배관이 모습을 드러냈다. '.repeat(3)}`).join('\n\n'), LEAD = `${PROSE}\n\n무거운 문을 열자 김이 흩어졌다.\n\n${say(['ann', 'wow'], ['ann', 'calm'], ['ann', 'mad'])}`;
+  const down = (p, emo, ms = 1100) => p.evaluate(([k, w]) => { const f = [...document.querySelectorAll('.x-risu-sim-vn-frame')].at(-1), x = f.querySelector('.x-risu-sim-vn-box'), m = f.querySelectorAll('.x-risu-sim-vn-m:not(.x-risu-sim-vn-bgm)')[k], a = x.getBoundingClientRect(); x.scrollTop += m.getBoundingClientRect().top - a.top - a.height * 0.3; return new Promise((ok) => setTimeout(ok, w)); }, [emo, ms]);
+  const figs = (p) => p.evaluate(() => { const f = [...document.querySelectorAll('.x-risu-sim-vn-frame')].at(-1), s = [...f.querySelectorAll('.x-risu-sim-vn-scene')].filter((e) => getComputedStyle(e).visibility === 'visible' && getComputedStyle(e).opacity > 0.5).at(-1); return s.querySelectorAll('img').length; });
+  for (const moved of [true, false]) jobs.push((async () => {
+    const p = await open(), W = moved ? '장소가 바뀌는 글' : '서술로 여는 글', at = moved ? [1, 2, 3] : [0, 1, 2];
+    const bring = async (n) => { await p.evaluate(([k, t, mv]) => T.turn(k, t, null).then(() => { if (!mv) return null; session.current.meta.vnMove = { anchor: '무거운 문을 열자' }; return T.paint(); }), [n, LEAD, moved]); };
+    await show(p, 1, STORY); await full(p); await hit(p, 'sim-vn-read'); await p.waitForTimeout(700); await heard(p);
+    await bring(3); await p.waitForTimeout(1200); eq(`★ ${W} · 스크롤 — 막 왔을 때는 조용하다. 놀라는 대사는 아직 저 밑이다`, [await p.evaluate(() => [PUT.length, MOVED.length]), await figs(p)], [[0, 0], moved ? 0 : 1]); await heard(p);
+    await down(p, at[0]); const a = await p.evaluate(() => [PUT.length, MOVED.length, MOVED[0]?.[1] - PUT[0]]); ck(`★ ${W} · 스크롤 — 놀라는 대사에 닿으면 소리와 함께 튄다`, a[0] === 1 && a[1] === 1 && close(a[2]), J(a)); eq(`${W} · 스크롤 — 그 소리`, await rings(p), ['se_pop']);
+    await down(p, at[1]); eq(`${W} · 스크롤 — 소리 없는 표정은 조용하다`, await heard(p), []);
+    await down(p, at[2]); eq(`${W} · 스크롤 — 다음 표정도 제 소리`, await rings(p), ['se_mad']);
+    await hit(p, 'sim-vn-read'); await p.waitForTimeout(300); await heard(p); await bring(5); await p.waitForTimeout(900);
+    const top = await heard(p); for (let i = 0; i < 5; i++) await turn(p, 1, 250); const before = await heard(p); await turn(p); const b = await rings(p);   // 서술 여섯 묶음 뒤가 대사
+    eq(`${W} · 눌러서 읽기 — 서술에서는 조용하고 그 대사에서 난다`, [top, before, b], [[], [], ['se_pop']]);
+    ck(`${W} — 오류 없음`, !p.errs.length, p.errs.join(' / ')); await p.close();
+  })());
+
+  jobs.push((async () => {   // 스크롤로 읽는 중에 온 새 글 — 첫 줄이 바로 놀라는 대사. 리수를 부르는 데 시간이 걸려도 순찰이 소리를 끊지 않는다 (v1.50.2)
+    const p = await open(); await show(p, 1, STORY); await full(p); await hit(p, 'sim-vn-read'); await p.waitForTimeout(700); await heard(p);
+    await p.evaluate(() => { const o = vnPart; window.vnPart = async (...a) => { if (/sim-vn-se-/.test(a[1])) await new Promise((ok) => setTimeout(ok, 500)); return o(...a); }; });
+    await show(p, 3, say(['ann', 'wow'], ['ann', 'calm'])); await p.waitForTimeout(2200); eq('스크롤 — 막 온 글의 첫 그림, 리수가 느려도 한 번 난다', [await p.evaluate(() => [PUT.length, MOVED.length]), await rings(p)], [[1, 1], ['se_pop']]); await p.close();
+  })());
+
   jobs.push((async () => {   // 멈춤 신호(scrollend)를 못 쓰는 곳 · 소리 자리를 못 읽는 때 — 그래도 그림은 움직인다
     const p = await open(); await p.evaluate(() => { window.NO_END = true; }); await show(p, 1, STORY); await full(p); await hit(p, 'sim-vn-read'); await p.waitForTimeout(700); await heard(p);
     const to = (k) => p.evaluate((i) => { const x = [...document.querySelectorAll('.x-risu-sim-vn-box')].at(-1), m = x.querySelector(`.x-risu-sim-vn-s-${i}`), a = x.getBoundingClientRect(); x.scrollTop += m.getBoundingClientRect().top - a.top - a.height * 0.3; return new Promise((ok) => setTimeout(ok, 1300)); }, k);

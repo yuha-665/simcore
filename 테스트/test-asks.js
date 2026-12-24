@@ -8,11 +8,11 @@ let pass = 0, fail = 0; const ck = (n, ok, x = '') => { console.log(ok ? 'PASS' 
 const kit = fs.readFileSync(__P('test-featuremap.js'), 'utf8');
 const K = new Function('E', kit.slice(kit.indexOf('function makeDom()'), kit.indexOf('/** 진짜 편집기에서')) + '\nreturn { boot, findAll, settle };')(E);
 const NAMES = ['rose.default', 'rose.smile', 'viola.default', 'viola.smile', 'bg.home', 'bg.forest.day', 'bg.forest.night', 'bg.lake.day', 'bg.lake.night'];
-async function boot(schema, reply, chats = null) {
+async function boot(schema, reply, chats = null, desc = '산장 이야기') {
   K.boot(); const asked = [], saved = [], root = document.createElement('div');
   const ed = E.createSchemaEditor(root, JSON.parse(J(schema)), { onChange: () => {}, ai: {
     generate: async (p) => { asked.push(typeof p === 'string' ? p : `${p.system}\n${p.messages.map((m) => m.content).join('\n')}`); return reply(asked.length, asked.at(-1)); },
-    getBotContext: async () => ({ name: '눈 오는 산장', desc: '', lore: [], pics: A.assetDigest(NAMES) }),
+    getBotContext: async () => ({ name: '눈 오는 산장', desc, lore: [], pics: A.assetDigest(NAMES) }),
     getGenModel: async () => ({ choice: 'cli', staticId: '' }), setGenModel: async () => {}, getModelIds: async () => null, loadChats: async () => chats, saveChats: async (c) => { saved.push(JSON.parse(J(c))); },
     getAssetSources: async () => ({ sources: [{ label: '캐릭터', names: NAMES }], moduleOff: true }), getAssetNames: async () => NAMES,
   } });
@@ -52,6 +52,34 @@ const ASK = { asks: [{ tab: 'vn', want: LINE }] };
     ck('끝났다고 말하고 다음 할 일을 알려 준다', /✅ VN 무대/.test(t.text()) && /\[지금 적용\]/.test(t.text()) && !!t.btn('되돌리기'), t.text().slice(-500));
     ck('검증을 넘는다', validateSchema(s).ok, J(validateSchema(s).errors));
     await t.press('가져오기 되돌리기'); ck('되돌리면 다시 맡길 수 있다', t.ed.getSchema().vn.names.rose === '로즈' && !!t.btn('▶ VN 무대 맡기기'), t.text().slice(-400));
+  }
+  {   // v1.57.1 — 끝났는데도 AI에게 전한 "…바꿔 주세요"만 보여서, 유저에게 시키는 말로 읽혔다 (2026-12-25 실기)
+    const say = { asks: [{ tab: 'vn', want: "이름표 rose를 '로즈'에서 '로제'로 바꿔 주세요." }], note: 'bg.home은 한 장뿐이에요.' };
+    const t = await boot(STUCK, (n) => (n === 1 ? J(say) : GOOD), null, ''); await t.write('sce-ai-request', LINE); await t.press('수정안 생성');
+    const box = () => t.all((e) => String(e.className).includes('sce-ask-box'))[0], quote = () => t.all((e) => e.className === 'sce-ask-quote')[0];
+    ck('★ 누르기 전 — 직접 할 것은 없다고 말하고, 부탁 글은 AI에게 가는 말이라고 적는다', /직접 고치실 것은 없어요/.test(box().textContent) && /AI에게 전할 말/.test(box().textContent) && /바꿔 주세요/.test(quote().textContent), box().textContent);
+    ck('★ 덧붙인 말은 상자 안 맨 밑에 — 노란 경고로 먼저 뜨지 않는다', /AI가 덧붙인 말 — bg\.home은 한 장뿐/.test(box().textContent) && !t.all((e) => e.className === 'sce-warn' && /한 장뿐/.test(e.textContent)).length, t.text().slice(-400));
+    await t.press('VN 무대 맡기기'); const txt = box().textContent, at = (s) => txt.indexOf(s);
+    ck('★ 끝나면 무엇이 바뀌었는지가 먼저', at('✅ VN 무대 — 작업본에 넣었어요') >= 0 && at('바뀐 것: 로즈 → 로제 · 장소 산장 · 장소 숲길 · 장소 호수') > 0 && at('바뀐 것') < at('[지금 적용]') && at('[지금 적용]') < at('바꿔 주세요'), txt);
+    ck('부탁 글은 접어 둔다', t.all((e) => e.tagName === 'DETAILS' && /AI에게 전한 말/.test(e.textContent) && /바꿔 주세요/.test(e.textContent)).some((e) => !e.open), txt);
+    ck('★ 설명이 빈 캐릭터면 알려 준다', /설명이 비어 있어요/.test(txt), txt);
+    ck('되돌리면 바뀐 것도 사라진다', await t.press('가져오기 되돌리기').then(() => !/바뀐 것/.test(box().textContent) && /AI에게 전할 말/.test(box().textContent)), box().textContent);
+    ck('★ 쉬운 말로, 시키는 말투 없이 적으라고 한다', /사용자 화면에도 그대로 보이니/.test(t.asked[0]) && /심코어를 처음 쓰는 사용자가 읽습니다/.test(t.asked[0]), '');
+    ck('★ 시간이 안 붙은 배경은 그대로 된다고 알려 준다', /`bg\.home\.day`가 없으면 `bg\.home`/.test(t.asked[0]) && /확인을 부탁하지 마세요/.test(t.asked[0]), '');
+    const c = await boot(BLANK, () => GOOD, null, ''); await c.press('VN 무대'); ck('카드로 만들어도 설명이 비었으면 알려 준다', /설명이 비어 있어요/.test(c.text()), '');
+    const d = await boot(BLANK, () => GOOD); await d.press('VN 무대'); ck('설명이 있으면 안 뜬다', !/설명이 비어 있어요/.test(d.text()), '');
+  }
+  {   // 배경 표를 나중에 채운 봇 — 상태창에 시각만 있었다
+    const late = JSON.parse(J(STUCK)); late.time = { start: '2026-01-01 09:00', advance: 'explicit', expose: ['clock', 'hour'] }; late.statusUI = { mode: 'auto', groups: [{ label: '지금', items: [{ var: 'clock', label: '시각' }] }] };
+    const run = async (s) => { const t = await boot(s, (n) => (n === 1 ? J(ASK) : GOOD)); await t.write('sce-ai-request', 'x'); await t.press('수정안 생성'); await t.press('VN 무대 맡기기'); return t.ed.getSchema().statusUI.groups; };
+    ck('★ 장소가 생기면 상태창에도', J((await run(late))[0].items.map((x) => x.var)) === '["place","clock"]', J(await run(late)));
+    const named = JSON.parse(J(late)); named.meta = { name: '새 시뮬레이션' }; const nt = await boot(named, (n) => (n === 1 ? J(ASK) : GOOD)); await nt.write('sce-ai-request', 'x'); await nt.press('수정안 생성'); await nt.press('VN 무대 맡기기'); ck('봇 이름을 나중에 지었어도 상태창 제목이 따라간다', nt.ed.getSchema().meta.name === '눈 오는 산장', J(nt.ed.getSchema().meta));
+    const mine = JSON.parse(J(late)); mine.statusUI.groups[0].label = '내 칸'; ck('손댄 상태창은 그대로', J((await run(mine))[0].items.map((x) => x.var)) === '["clock"]', J(await run(mine)));
+  }
+  {   // 지도 — AI가 몇 곳만 돌려주면 먼저 묻는다
+    const M = JSON.parse(J(BIZ)); M.vars.push({ id: 'loc', label: '위치', type: 'enum', init: '광장', enum: ['광장', '시장', '항구'] }); M.map = { locVar: 'loc', places: ['광장', '시장', '항구'].map((name, i) => ({ name, x: 20 + i * 20, y: 50 })) };
+    const t = await boot(M, (n) => J(n === 1 ? { asks: [{ tab: 'map', want: '항구 옆에 등대' }] } : { map: { locVar: 'loc', places: [{ name: '등대', x: 80, y: 40 }] } })); await t.write('sce-ai-request', 'x'); await t.press('수정안 생성'); await t.press('지도 맡기기');
+    ck('★ 지도에서 사라질 장소가 있으면 넣기 전에 묻는다', /3개가 사라집니다/.test(t.text()) && /장소 시장/.test(t.text()) && t.ed.getSchema().map.places.length === 3 && !/작업본에 넣었어요/.test(t.text()), t.text().slice(-500));
   }
   {   // 준비물이 같이 오면 패치가 먼저
     const t = await boot(BIZ, (n) => (n === 1 ? J({ patchVersion: 1, add: { vars: [{ id: 'bag_x', label: '가방', type: 'list', init: [] }] }, asks: [{ tab: 'shop', want: '잡화점' }] }) : J({ shop: { currency: 'gold', buyTo: 'bag_x' } })));

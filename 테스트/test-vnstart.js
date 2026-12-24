@@ -98,7 +98,7 @@ const VN = J({ vn: { on: true, names: { rose: '로제', viola: '비올라' }, bg
     const t = await boot(s, { reply: () => '{"note":"[시간] 탭"}' }), a = t.area(); a.value = '밤 배경'; a.oninput?.({}); await t.press('수정안 생성');
     const p = t.asked[0], line = p.split('\n').find((l) => l.startsWith('- **VN 무대**: ')) || '';
     ck('★ 현황에 이름표 · 장소 · 시간 낱말과 장소 변수가 실린다', /"호수":"lake"/.test(line) && /hour >= 19/.test(line) && /"rose":"로제"/.test(line) && /`place` \*\*remove 금지/.test(line) && !line.includes('비밀'), line);
-    ck('★ 낮밤은 시간 체계가 정한다고 적는다', /시간 체계[^.]*꺼짐/.test(line) && /\[시간\] 탭/.test(line), line);
+    ck('★ 낮밤은 시간 체계가 정한다고 적는다 · VN을 맡기면 같이 켜진다 (v1.57.1)', /시간 체계[^.]*꺼짐/.test(line) && /시간 체계를 켜고/.test(line) && /맡길 때 같이 켜집니다/.test(line), line);
     ck('그림 팩에 누가 있는지도', /`p`\(rose · viola\)/.test(p), '');
   }
   {   // ① ④ 한 문장으로 전부

@@ -9338,6 +9338,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   let presetPreview = null; // v1.0 #3 — 미리보기가 열린 프리셋 id (하나만)
   let trial = { preset: '', action: '', seed: '1', result: null, turns: '1', everyMin: '', actionEvery: false, watch: '' }; // v1.0 #4 — 1턴 시험 · v1.9.20 N턴
   let featureWant = '';  // 🧩 카드에 덧붙이는 요구 (선택)
+  let featureLook = false;
   let featureRun = null; // { id, icon, label, step, total, tab } — 여러 단계짜리 기능의 진행 위치
 
   // 검증 오류 경로 → 그 오류가 속한 탭. 변수를 갈아끼웠을 때 어디를 고쳐야 하는지 알려준다.
@@ -9431,6 +9432,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const keptTouched = rk.restored.length + rk.reverted.length;
     if (keptTouched) schema = rk.schema;
     const madeMain = tabKey === 'vn' && vnByMain(), madePlace = tabKey === 'vn' && vnPlaceVar(), madeClock = tabKey === 'vn' && vnClock();
+    if (tabKey === 'vn') vnStatus();
     normalize();
     tabPending = null;
     const afterCounts = tabItemCounts(schema, tabKey);
@@ -9506,6 +9508,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
     const extra = featureWant.trim();
     tabWant[s.tab] = s.want + (extra ? ` 그리고 이렇게 해 주세요: ${extra}` : '');
+    featureLook = true;   // "만드는 중"은 카드 목록 밑이라 안 보였다 — 시작할 때 한 번 데려간다 (v1.56.0)
     await runTabGenerate(s.tab);
   }
 
@@ -9571,6 +9574,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const ps = (schema.promptState ||= {});
     if (!String(ps.template || '').includes('{clock}')) ps.template = [ps.template, 'Time: {clock}'].filter(Boolean).join('\n');
     return true;
+  }
+
+  /** 카드 하나로 만든 봇의 상태창 (v1.56.0) — 보여 줄 것이 없는 「새 시뮬레이션」 빈 칸이 대사창 위에 떴다. 장소와 시각을 보이고, 그것도 없으면 끈다 */
+  function vnStatus() {
+    const ui = (schema.statusUI ||= { mode: 'auto', groups: [] });
+    if (schema.vn?.on !== true || (ui.mode ?? 'auto') !== 'auto' || (ui.groups || []).length || ui.template) return;
+    const place = schema.vn.bg?.placeVar, items = [...(place && (schema.vars || []).some((v) => v.id === place) ? [{ var: place }] : []), ...(schema.time?.expose?.includes('clock') ? [{ var: 'clock', label: '시각' }] : [])];
+    if (items.length) ui.groups = [{ label: '지금', items }]; else if (!(schema.vars || []).length) ui.mode = 'off';
+    const name = String(aiBotCtx?.name || '').trim();
+    if (name && /^새 시뮬레이션$/.test(schema.meta?.name || '새 시뮬레이션')) schema.meta = { ...(schema.meta || {}), name };
   }
 
   function featureBox(only = null) {
@@ -9662,6 +9675,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         h('button', { class: 'sce-btn sce-mini',
           onclick: () => { featureRun = null; rerender(); } }, '닫기')));
       wrap.appendChild(box);
+      if (featureLook) { featureLook = false; setTimeout(() => { try { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch { /* 옛 웹뷰 */ } }, 30); }
     }
     return wrap;
   }

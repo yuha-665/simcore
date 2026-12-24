@@ -53,6 +53,7 @@ const VN = J({ vn: { on: true, names: { rose: '로제', viola: '비올라' }, bg
     const v = s.vars.find((x) => x.id === s.vn.bg.placeVar);
     ck('★ 배경이 있으면 장소를 기억할 변수도 — 없으면 배경이 영영 안 뜬다', v?.type === 'enum' && J(v.enum) === '["호수","산장"]' && v.init === '호수' && s.updater.allow.some((x) => x.id === v.id) && s.promptState.template.includes(`{${v.id}}`) && /장소/.test(t.text()), J([v, s.vn.bg, s.updater, s.promptState]));
     ck('★ 낮 그림과 밤 그림이 있으면 시계도 — 없으면 늘 한 장만 나온다', J(s.vn.bg.times) === '[{"word":"night","when":"hour >= 19 or hour < 5"},{"word":"day","when":"true"}]' && s.time?.expose.includes('hour') && ['skip_min', 'skip_day'].every((id) => s.vars.some((x) => x.id === id && x.quiet) && s.updater.allow.some((x) => x.id === id)) && s.promptState.template.includes('{clock}') && /시계/.test(t.text()), J([s.vn.bg, s.time, s.vars.map((x) => x.id)]));
+    ck('★ 상태창에 장소와 시각이 보이고, 이름은 캐릭터 이름을 따른다', J(s.statusUI.groups) === J([{ label: '지금', items: [{ var: 'place' }, { var: 'clock', label: '시각' }] }]) && s.meta.name === '눈 오는 산장', J([s.statusUI, s.meta]));
     ck('이야기와 어긋날 날짜는 AI에게 안 보낸다', !/\{date\}/.test(s.promptState.template) && !s.time.expose.includes('date'), J(s.time));
     ck('만든 봇은 검증을 경고 없이 넘는다', validateSchema(s).ok && !validateSchema(s).warnings.some((w) => /vn|assets|time/.test(w.path)), J([validateSchema(s).errors, validateSchema(s).warnings]));
     ck('만든 뒤엔 다른 카드도 뜬다', !!t.btn('스킬트리'), '');
@@ -76,13 +77,14 @@ const VN = J({ vn: { on: true, names: { rose: '로제', viola: '비올라' }, bg
     ck('여러 장 · 메인이면 말하지 않는다', !validateSchema(s).warnings.some((x) => /대사마다/.test(x.msg)), '');
   }
   {   // 장소 변수가 이미 있거나, 배경 표가 비었으면 안 만든다
-    const base = { ...BLANK(), vars: [{ id: 'loc', label: '있는 곳', type: 'enum', init: '호수', enum: ['호수', '산장'] }, { id: 'place', label: '등수', type: 'int', init: 1 }], updater: { allow: [{ id: 'loc' }] } };
+    const base = { ...BLANK(), meta: { name: '내 봇' }, statusUI: { mode: 'auto', groups: [{ label: '내 것', items: [{ var: 'loc' }] }] }, vars: [{ id: 'loc', label: '있는 곳', type: 'enum', init: '호수', enum: ['호수', '산장'] }, { id: 'place', label: '등수', type: 'int', init: 1 }], updater: { allow: [{ id: 'loc' }] } };
     const spots = ['rose.default', 'rose.smile', 'bg.home', 'bg.lake'], own = await boot(base, { names: spots, reply: () => J({ vn: { on: true, bg: { placeVar: 'loc', places: { 호수: 'lake' } } } }) }); await own.press('VN 무대');
     ck('장소 변수를 정한 봇은 그대로', own.ed.getSchema().vars.length === 2 && own.ed.getSchema().vn.bg.placeVar === 'loc', J(own.ed.getSchema().vars));
-    const clash = await boot({ ...base, vars: base.vars.slice(1), updater: { allow: [] } }, { names: spots, reply: () => VN }); await clash.press('VN 무대'); const c = clash.ed.getSchema();
+    const clash = await boot({ ...base, statusUI: { mode: 'auto', groups: [] }, vars: base.vars.slice(1), updater: { allow: [] } }, { names: spots, reply: () => VN }); await clash.press('VN 무대'); const c = clash.ed.getSchema();
     ck('이름이 겹치면 다른 이름으로', c.vars.length === 2 && c.vn.bg.placeVar === 'place2' && c.vars[1].id === 'place2' && validateSchema(c).ok, J([c.vars, validateSchema(c).errors]));
     const none = await boot(BLANK(), { names: ['rose.default', 'rose.smile'], reply: () => J({ vn: { on: true, names: { rose: '로제' } } }) }); await none.press('VN 무대');
-    ck('배경이 없으면 변수도 없다', !none.ed.getSchema().vars.length, J(none.ed.getSchema().vars));
+    ck('배경이 없으면 변수도 없고, 빈 상태창은 끈다', !none.ed.getSchema().vars.length && none.ed.getSchema().statusUI.mode === 'off' && validateSchema(none.ed.getSchema()).ok, J([none.ed.getSchema().vars, none.ed.getSchema().statusUI]));
+    ck('상태창이 이미 있는 봇은 안 건드린다', J(own.ed.getSchema().statusUI.groups) === '[{"label":"내 것","items":[{"var":"loc"}]}]' && own.ed.getSchema().meta.name === '내 봇', J([own.ed.getSchema().statusUI, own.ed.getSchema().meta]));
   }
   {   // 시계 — 필요할 때만
     const at = async (names, extra = {}, vn = { on: true, bg: { places: { 호수: 'lake' } } }) => { const t = await boot({ ...BLANK(), ...extra }, { names: ['rose.default', 'rose.smile', ...names], reply: () => J({ vn }) }); await t.press('VN 무대'); return t.ed.getSchema(); };

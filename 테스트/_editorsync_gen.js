@@ -218,12 +218,16 @@ function installedSchemaFor(name) { if (!name) return baseSchema; const e = prof
     // 그 key로 내보내면 같은 캐릭터로 가져올 때 그 폴더 안으로 들어간다. 폴더 항목은 로어북 목록에서 뺀다(본문이 없다).
     const folders = all.filter((l) => l.mode === 'folder').map((l) => ({ key: String(l.key || ''), name: l.comment || '' })).filter((f) => f.key);
     const nameOf = new Map(folders.map((f) => [f.key, f.name]));
+    // 🖼 카드의 그림 · 소리 이름 (v1.56.0) — 모르면 AI가 그림 팩과 VN을 못 만든다. 권한은 새로 묻지 않는다
+    let pics = null;
+    try { pics = assetsMod.assetDigest((await getAssetSources(false)).sources.flatMap((s) => s.names)); } catch { /* 이름 없이 보낸다 */ }
     return {
       name: char.name || '',
       desc: char.desc ?? char.description ?? '', // [live-test] 리수 캐릭터의 설명 필드명
       folders,
       lore: all.filter((l) => l.mode !== 'folder')
         .map((l) => ({ name: l.comment || '', content: l.content || '', ...(l.folder && nameOf.has(l.folder) ? { folder: nameOf.get(l.folder) } : {}) })),
+      pics,
     };
   }
 

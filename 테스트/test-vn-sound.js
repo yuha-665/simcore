@@ -117,7 +117,8 @@ const SND = { se_pop: wav(0.3), se_mad: wav(0.32), se_shy: wav(0.34).replace('au
     const t0 = await p.evaluate(() => performance.now()); await to(1); const one = await p.evaluate((t) => [PUT[0] - t, MOVED[0]?.[1] - PUT[0], MOVED.length], t0);
     ck('스크롤 — 멈추면 곧(0.35초 안) 소리가 나고, 그 뒤에 그림이 한 번 움직인다', one[0] < 350 && close(one[1]) && one[2] === 1, J(one)); eq('스크롤 — 멈춘 그림에서 난다', await rings(p), ['se_pop']);
     await p.waitForTimeout(600); eq('스크롤 — 가만히 있으면 한 번뿐', await heard(p), []);
-    await to(2, 60); await to(3, 60); await to(4, 60); await to(6); eq('스크롤 — 휙 지나친 그림은 조용하다', await heard(p), []);
+    await p.evaluate(async () => { const x = [...document.querySelectorAll('.x-risu-sim-vn-box')].at(-1); for (const i of [2, 3, 4, 6]) { const m = x.querySelector(`.x-risu-sim-vn-s-${i}`), a = x.getBoundingClientRect(); x.scrollTop += m.getBoundingClientRect().top - a.top - a.height * 0.3; await new Promise((ok) => setTimeout(ok, 50)); } }); await p.waitForTimeout(1100);   // 페이지 안에서 한 번에 — 오가는 시간이 끼면 바쁜 PC에서는 '머문' 것이 된다
+    eq('스크롤 — 휙 지나친 그림은 조용하다', await heard(p), []);
     await to(3); eq('스크롤 — 거슬러 올라가면 안 난다', await heard(p), []);
     await to(4); const again = await p.evaluate(() => [MOVED[0]?.[1] - PUT[0], pose()]); ck('스크롤 — 다가오기도 소리가 먼저', close(again[0]) && again[1] > 1.05, J(again)); eq('스크롤 — 다시 내려가면 난다', await rings(p), ['se_shy']);
     await p.evaluate(() => T.paint()); await p.waitForTimeout(500); await heard(p);

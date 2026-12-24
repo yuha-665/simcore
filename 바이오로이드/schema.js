@@ -165,7 +165,7 @@ function buildSchema(people, pics) {
   const enm = (id, label, values, init, extra = {}) => ({ id, label, type: 'enum', enum: values, init, ...extra });
   const Q1 = { quiet: true };   // 장부용 — 굴림·값 누계처럼 변화 카드에 뜨면 소음인 것
   const LIVE = buildLive(people);   // 📡 라이브 방송 — live.js
-  const START = buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon: GOOD_ICON, C: SKIN.C });   // 🎮 첫 화면 · 게임 방법 — start.js · guide.js
+  const START = buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon: GOOD_ICON, C: SKIN.C, need: (j) => `${T.goods[j].order}${GOODS[j].unit}` });   // 🎮 첫 화면 · 게임 방법 — start.js · guide.js
   const SHOP = buildShop({ people, lead, int, enm, Q1, SUN, hot: `temp >= ${BAND.더움.lo}`, cold: `temp < ${BAND.선선함.lo}` });   // 🛒 통신판매 — shop.js
   const personVars = (p) => {
     const L = (s) => `${p.name} ${s}`, v = (s) => `${p.id}_${s}`;
@@ -767,7 +767,7 @@ function buildSchema(people, pics) {
         ...START.todo,
         { when: 'relief_ok', text: '살림을 살 돈이 없다 — 구제 대출을 받을 수 있다', tab: 'shop', tone: 'bad' },
         { when: `${SUN} and relief_owed > 0 and credits >= relief_owed`, text: '구제 대출 {relief_owed}cr 갚기 — 갚아야 다시 투자할 수 있다', tab: 'shop', tone: 'warn' },
-        { when: `${SUN} and order_left > 0`, text: '납품 주문 {order_good} {order_left}{order_unit}, {order_due} — 창고에 {order_stock}{order_unit}', tab: 'shop', tone: 'bad' },
+        { when: `${SUN} and order_left > 0 and elapsed > 0`, text: '납품 주문 {order_good} {order_left}{order_unit}, {order_due} — 창고에 {order_stock}{order_unit}', tab: 'shop', tone: 'bad' },
         { when: `${SUN} and dues > 0`, text: '이번 주 낼 돈 {dues}cr{owed > 0 ? " — 이자 " + (interest_paid ? 0 : interest) + " · 공과금 " + owed : ""}', tab: 'shop', tone: 'bad' },
         { when: `not (${SUN}) and owed > 0`, text: '공과금 {owed}cr가 밀렸다 — 전력이 밤마다 떨어진다', tab: 'shop', tone: 'bad' },
         { when: 'feed < feed_need', text: '오늘 먹을 사료가 모자란다 — 시키면 내일 온다', tab: 'mail', tone: 'bad' },
@@ -776,7 +776,9 @@ function buildSchema(people, pics) {
         { when: 'grow_left > 0 and tank_cold', text: '탱크가 식었다 — 공과금을 내야 날수를 센다', tab: 'tank', tone: 'bad' },
         ...people.map((p) => ({ when: `${p.id}_in and ${p.id}_part < 100`, text: `${iga(p.name)} 배가 덜 찼다 — 오늘 양 {${p.id}_part}%`, tab: 'cook', tone: 'warn' })),
         { when: 'menu_bad > 0', text: '식단 — 재료가 모자란 날 {menu_bad}일', tab: 'cook', tone: 'warn' },
-        { when: `not (${SUN}) and order_left > 0 and order_stock >= order_left`, text: '납품할 {order_good}이 다 모였다', tab: 'shop', tone: 'ok' },
+        // 첫 납품 — 첫 두 주의 목표. 인수한 날(일요일)에는 재고가 있을 리 없으니 빨간 줄 대신 이것만
+        { when: `begun and elapsed < 14 and (elapsed == 0 or not (${SUN})) and order_left > 0 and order_good == start_job and order_stock < order_left`, text: '첫 납품 — {order_good} {order_stock}/{order_left}{order_unit}, {order_due}. 다 채우면 +{order_bonus}cr', tab: 'market', tone: 'ok' },
+        { when: `not (${SUN}) and order_left > 0 and order_stock >= order_left`, text: '납품할 몫이 다 모였다 — {order_good} {order_left}{order_unit}. 장터에서 납품하면 +{order_bonus}cr', tab: 'shop', tone: 'ok' },
         { when: 'news != ""', text: '📮 {news}', tab: 'market', tone: 'ok' },
         { when: `${SUN} and hot_days >= 2`, text: '다음 주 폭염 {hot_days}일 — 쉬는 날을 늘릴지 보기', tab: 'crew', tone: 'warn' },
         { when: `${SUN} and cold_days >= 2`, text: '다음 주 한파 {cold_days}일 — 쉬는 날 보기. 공과금도 더 나온다', tab: 'crew', tone: 'warn' },
@@ -884,7 +886,7 @@ function buildSchema(people, pics) {
       { id: 'first_news', when: `order_good == ${Q(NONE)}`, notify: '관리 사무실 책상에 이달 시세표와 납품 주문서가 놓여 있었다 — 내용은 현황의 시세와 납품 주문대로다.',
         effects: [
           { set: 'news_roll', expr: `rand(1, ${MARKETS.length})` }, { set: 'market', expr: byRoll(MARKET_TEXTS, 'news_roll') },
-          { set: 'news_roll', expr: `rand(1, ${GOOD_NAMES.length})` }, { set: 'order_good', expr: byRoll(GOOD_NAMES, 'news_roll') },
+          { set: 'news_roll', expr: `rand(1, ${GOOD_NAMES.length})` }, { set: 'order_good', expr: `elapsed < 7 ? start_job : ${byRoll(GOOD_NAMES, 'news_roll')}` },   // 첫 주문은 미리 맡긴 배합의 품목 — 시작 보너스이자 첫 목표 (유저 2026-12-24)
           { set: 'order_left', expr: orderQty('order_good') },
           { set: 'order_weeks', expr: `${SUN} ? ${T.order.every + 1} : ${T.order.every}` },   // 일요일에 들어오면 그날은 안 센다
           { set: 'order_next', expr: Q(NONE) },   // 첫 턴부터 ⏩로 와서 토요일에 굴린 예고가 있으면 비운다 — 방금 온 주문을 그날 밤에 덮지 않게

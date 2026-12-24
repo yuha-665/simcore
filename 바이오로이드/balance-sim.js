@@ -65,7 +65,7 @@ function play(seed, opt) {
       const mix = [...GOODS]; for (let k = mix.length - 1; k > 0; k--) { const x = Math.floor(R() * (k + 1)); [mix[k], mix[x]] = [mix[x], mix[k]]; }
       swing = Object.fromEntries(GOODS.map((g) => [g, mix.indexOf(g) < T.market.up ? T.goods[g].swing : mix.indexOf(g) < T.market.up + T.market.down ? -T.goods[g].swing : 0]));
     }
-    if (!o.plain && w % T.order.every === 0) { const g = GOODS[Math.floor(R() * GOODS.length)]; order = { g, left: T.goods[g].order }; orders++; }
+    if (!o.plain && w % T.order.every === 0) { const any = GOODS[Math.floor(R() * GOODS.length)], mine = w ? null : GOODS.includes(o.pick) ? o.pick : o.apt && T.pair[T.tank.mix[o.apt]], g = mine || any; order = { g, left: T.goods[g].order }; orders++; }
     // 일요일 배정 — 사람마다 숙련도와 시세로 하루 벌이를 어림해 비싼 것부터 나눠 맡고, 주문 품목은 한 명이 맡는다
     const priceNow = (p, g) => { const G = T.goods[g], [, h0, mid] = at(T.grade, p.m), k = skillOf(p.sk[g]), hi = Math.min(1, h0 + T.skill.hi[k] + T.made[lv.생산실]), m = Math.min(1 - hi, mid), sp = k === LAST ? T.skill.best / 100 : 0; return hi * (sp * G.best + (1 - sp) * G.price[0]) + m * G.price[1] + (1 - hi - m) * G.price[2] + swing[g]; };
     const value = (p, g) => T.goods[g].q * priceNow(p, g);

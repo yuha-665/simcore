@@ -13,8 +13,8 @@ const ORIGINS = [
 ];
 const HARD = [['평화', '🌱', '이자와 연료비가 덜 든다'], ['보통', '⚖️', '처음이면 여기부터'], ['위험', '🔥', '이자와 연료비가 더 든다']];
 
-/** @param h { people, lead, MIX, RAW, Q, enm, Q1, icon(품목 → 그림글자), C(색표) } */
-function buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon, C }) {
+/** @param h { people, lead, MIX, RAW, Q, enm, Q1, icon(품목 → 그림글자), C(색표), need(품목 → 첫 주문량 글) } */
+function buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon, C, need }) {
   const isWho = (p) => `start_who == ${Q(p.name)}`, jobNow = MIX.reduceRight((rest, m) => `(start_mix == ${Q(m.name)} ? ${Q(m.job)} : ${rest})`, Q(MIX[0].job));
   // 고른 사람과 배합에서 나오는 것 — 어느 단추를 어떤 차례로 눌러도 같은 결과가 되게 매번 통째로 다시 적는다
   const settle = [
@@ -57,7 +57,7 @@ function buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon, C }) {
   const template = `<style>${css}</style><div class="st"><div class="st-top"><b>🏭 섹터 7 바이오 정제소</b><small>2187년 4월 1일 일요일 — 인수하는 날</small></div>`
     + sec('①', '첫 바이오로이드', '미리 맡겨 둔 배양이 오늘 아침 끝난다', picks.who, 'st-three')
     + sec('②', '난이도', weekly, picks.hard, 'st-three')
-    + sec('③', '미리 맡긴 배합', '이 일을 맡고, 숙련도가 1.5배 빨리 오른다', picks.mix, 'st-five')
+    + sec('③', '미리 맡긴 배합', '이 일을 맡고 숙련도가 1.5배 빨리 는다 · 첫 납품도 이 품목', picks.mix, 'st-five')
     + sec('④', '인수한 사연', '첫 이야기가 달라진다. 빚은 같다', picks.from, 'st-three')
     + `<div class="st-foot"><small>${have}</small></div>`
     + '<div class="st-go"><span class="st-main sim-hit sim-hitstart-go">▶ 이대로 시작</span><span class="sim-hit sim-hitstart-guide">🎓 게임 방법</span>{opens}</div>'
@@ -70,7 +70,7 @@ function buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon, C }) {
       { id: 'begun', label: '시작함', type: 'bool', init: false, ...Q1 },
       enm('start_who', '첫 바이오로이드', people.map((p) => p.name), lead.name, Q1), enm('start_mix', '맡긴 배합', MIX.map((m) => m.name), MIX[0].name, Q1), enm('origin', '인수한 사연', ORIGINS.map((o) => o.name), ORIGINS[0].name, Q1),
     ],
-    derived: [{ id: 'prep', label: '시작 전', expr: 'elapsed == 0 and not begun' }, { id: 'start_job', label: '맡긴 일', expr: jobNow }],
+    derived: [{ id: 'prep', label: '시작 전', expr: 'elapsed == 0 and not begun' }, { id: 'start_job', label: '맡긴 일', expr: jobNow }, { id: 'start_need', label: '첫 주문량', expr: MIX.reduceRight((rest, m) => `(start_mix == ${Q(m.name)} ? ${Q(need(m.job))} : ${rest})`, Q(need(MIX[0].job))) }],
     actions: all.map((x) => act(x.id, x.name, x.set)),
     // 첫 응답 뒤에 한 번 — 이자 없는 일요일을 채우고 잠근다. 4월 1일 밤에도 하나 줄어서 하나를 더 넣는다. 첫 말이 하루 마감이어서 월요일에 켜져도 같은 날에 끝난다
     begin: { id: 'begin', when: 'not begun and elapsed >= 0 and elapsed < 7', effects: [{ set: 'free_weeks', expr: `max(0, ${T.start.free + 1} - floor((elapsed + 6) / 7))` }, { set: 'begun', expr: 'true' }] },

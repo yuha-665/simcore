@@ -863,6 +863,27 @@ console.log('━━ 📋 시세 · 납품 주문 ━━');
     const same = ['market', 'order_good', 'order_weeks'].every((k) => a.vars[k] === c.vars[k]);
     return [J(g) === J([true, true, 2, '일', 3, '없음']) && same && J(a.meta.pendingNotifies).includes('시세표'), J([a.vars.market, a.vars.order_good, ...g])];
   });
+  check('첫 주문은 고른 배합의 품목 — 다섯 다, 단추만 눌러도 기한(4월 15일) 전에 다 모인다. 첫 주가 지나 들어온 판은 굴린다', () => {
+    const log = [], rolled = new Set();
+    MIX.forEach((m, i) => {
+      const s0 = turn(N, ['pick_who_' + PEOPLE[i % PEOPLE.length].id, 'pick_mix_' + (i + 1)].reduce((x, id) => engine.runInstant(N, x, id).state, arrive(N))).state, g = GOODS[m.job].v;
+      let s = s0, at = 0; for (let k = 1; k <= 13 && !at; k++) { s = nights(N, s, 1); if (s.vars[g] >= T.goods[m.job].order) at = k + 1; }
+      const paid = engine.runInstant(N, s, 'deliver').state.vars, home = (x) => screen(N, x);
+      if (s0.vars.order_good !== m.job || s0.vars.order_left !== T.goods[m.job].order || look(N, s0, 'order_due') !== '다다음 주 일요일까지' || !at || at > 14 || paid.order_left !== 0 || paid.fame - s.vars.fame !== T.fame.order || paid.wk_order !== T.fame.bonus[0]
+        || !home(s0).includes(`첫 납품 — ${m.job} 0/${T.goods[m.job].order}`) || home(s0).includes('창고에 0') || !home(s).includes('납품할 몫이 다 모였다') || home(s).includes('첫 납품 —')) log.push([m.job, s0.vars.order_good, at, paid.order_left, paid.fame - s.vars.fame, paid.wk_order, home(s).slice(60, 260)]);
+    });
+    const late = fresh(N, { time_epoch: fresh(N).vars.time_epoch + 9 * 1440 }); for (let k = 0; k < 30; k++) rolled.add(turn(N, late).state.vars.order_good);
+    return [!log.length && rolled.size >= 4, J(log) + ' 늦게 들어온 판: ' + [...rolled].join('·')];
+  });
+  check('첫 주문의 톡 — 까닭을 한마디 적어 한 번만 온다(월요일에 또 안 온다). 다음 주문도 한 번씩, 까닭 없이', () => {
+    const M = SC.require('messenger'), log = [];
+    MIX.forEach((m, i) => {
+      const s0 = turn(N, engine.runInstant(N, arrive(N), 'pick_mix_' + (i + 1)).state).state, got = (s) => M.appView(N, s).rooms.flatMap((r) => r.msgs.filter((x) => ['새 납품 주문', '술 주문'].includes(x.title)).map((x) => [r.name, x.body]));
+      const a = got(s0), b = got(nights(N, s0, 3)), c = got(nights(N, s0, 30)), who = m.job === '술' ? '브램 머서' : '섹터 7 협동조합';
+      if (a.length !== 1 || a[0][0] !== who || !a[0][1].includes(`첫 주문은 ${m.job === '술' ? '술이다' : m.job + '로'}`) || !a[0][1].includes('150cr') || J(a) !== J(b) || c.length !== 3 || c.filter((x) => x[1].includes('첫 주문')).length !== 1) log.push([m.job, a, b.length, c.length]);
+    });
+    return [!log.length, J(log)];
+  });
   check('60주를 돌려 — 시세는 달마다 한 번, 주문은 2주마다, 늘 일요일 아침 예고 그대로 월요일부터', () => {
     let s = turn(N, fresh(N), {}).state; const wrong = [], months = [], orders = []; let ups = new Set();
     for (let d = 0; d < 420; d++) {

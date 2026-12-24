@@ -1,0 +1,153 @@
+<div style="max-width:860px;margin:0 auto;padding:25px 18px;background:#f6f4ee;color:#283b32;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Malgun Gothic',sans-serif;font-size:15px;line-height:1.85;word-break:keep-all;">
+
+	<p style="color:#637367;font-size:12px;margin:0 0 8px;letter-spacing:.1em;">SIMCORE &middot; 그림으로 보는 사용가이드</p>
+
+	<p style="margin:0 0 12px;font-size:28px;font-weight:700;line-height:1.4;">01. 처음 설치하고 내 봇 만들기</p>
+
+	<p style="margin:10px 0 15px;">처음부터 모든 기능을 켤 필요는 없음. 작은 작업본을 만들고 적용한 다음, 필요한 기능을 하나씩 붙이면 됨.</p>
+
+	<p style="margin:10px 0 15px;">각 항목의 제목을 누르면 설정과 결과가 펼쳐짐. 이미지는 누르면 원본 크기로 볼 수 있음.</p>
+	<div style="padding:13px 16px;background:#e8ede3;border-radius:5px;margin-bottom:24px;">
+
+		<p style="margin:0;font-size:13px;color:#526658;">v1.26.5 실제 소스에 예제 데이터를 넣어 만든 화면임. 리수 앱 자체의 촬영본은 아니며, 설명에 필요한 부분을 발췌했음. AI 글&middot;문자&middot;선택지는 고정 예시를 사용함.</p>
+	</div>
+	<details style="background:#fffefa;border:1px solid #ced9ca;border-radius:6px;margin-bottom:14px;">
+		<summary style="padding:17px 18px;color:#28553b;font-size:19px;line-height:1.6;"><strong>설치와 적용 &mdash; 편집한 내용을 채팅에 쓰기</strong><span style="display:block;margin-top:3px;font-size:13px;color:#637367;font-weight:400;">플러그인 준비 &rarr; 작업본 열기 &rarr; 캐릭터에 적용</span></summary>
+		<div style="padding:2px 18px 23px;">
+
+			<p style="margin:10px 0;color:#526658;font-size:13px;">찾아가는 곳 &middot; 리수 플러그인 설정 &rarr; SimCore &rarr; 편집 작업공간</p>
+			<div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;margin:15px 0;">
+
+				<p style="margin:0;font-size:14px;"><strong>먼저 준비할 것</strong>
+					<br><strong><a href="https://github.com/yuha-665/simcore-release" title="github.com/yuha-665/simcore-release (외부 사이트)" rel="external nofollow noopener noreferrer" target="_blank">github.com/yuha-665/simcore-release</a></strong>
+					<br>배포된 simcore.plugin.js와 시험할 캐릭터 하나.</p>
+			</div>
+
+			<p style="margin:22px 0 8px;font-size:19px;font-weight:700;">1. 플러그인을 설치하고 심코어 열기</p>
+
+			<p style="margin:10px 0 15px;">리수의 플러그인 설정에서 simcore.plugin.js를 임포트함. 심코어를 열고 시험할 캐릭터가 맞는지 확인함. 플러그인 파일은 기능을 제공하고, 각 봇의 설정은 별도로 적용하는 구조임.</p>
+
+			<p style="margin:22px 0 8px;font-size:19px;font-weight:700;">2. 작업본을 캐릭터에 적용하기</p>
+
+			<p style="margin:10px 0 15px;">템플릿이나 AI로 작업본을 만든 뒤 [편집 작업공간]의 [캐릭터에 적용]을 누름. 편집 중 변경 안내에 [지금 적용]이 보이면 그 버튼으로도 반영할 수 있음. 적용 전에는 편집기 안에서만 바뀐 상태임.</p>
+			<a href="https://ac.arca.live/20261124sac/c33aef7016dd57041457f707430d4cae99269c50cf9bccac5aefb7e7aa5b0255.png?expires=1795495542&key=JKF1mPTPPPkqUceGR8TD-g" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img style="width: 100%; height: auto; border-radius: 4px;" src="//ac.arca.live/20261124sac/c33aef7016dd57041457f707430d4cae99269c50cf9bccac5aefb7e7aa5b0255.png?expires=1798121863&key=qWDlWs50O5OxRDvfgQB6ig" data-originalurl="https://ac-o.arca.live/20261124sac/c33aef7016dd57041457f707430d4cae99269c50cf9bccac5aefb7e7aa5b0255.png?expires=1798121863&key=qWDlWs50O5OxRDvfgQB6ig&type=orig" class="fr-fic fr-dii"></a>
+
+			<p style="color:#637367;font-size:12px;margin:7px 0 23px;">실제 편집 작업공간의 설치 관리 카드. 리수 플러그인 설치 화면 자체를 촬영한 것은 아님.</p>
+
+			<p style="margin:22px 0 8px;font-size:19px;font-weight:700;">3. 새 채팅에서 확인하기</p>
+
+			<p style="margin:10px 0 15px;">시작값을 시험할 때는 새 채팅으로 확인함. 진행 중인 채팅은 이미 저장된 현재값이 있으므로, 변수의 시작값만 바꿔도 현재 체력이 저절로 새 값으로 초기화되지는 않음.</p>
+			<div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;margin:15px 0;">
+
+				<p style="margin:0;font-size:14px;"><strong>막히면 여기부터</strong>
+					<br>플러그인 업데이트와 봇 설정 적용은 별개임. 새 플러그인을 받았는데 봇 연결이 어긋나면 해당 캐릭터에서 [캐릭터에 적용]을 다시 실행하고 [현황]의 연결 상태를 확인함.</p>
+			</div></div>
+	</details>
+	<details style="background:#fffefa;border:1px solid #ced9ca;border-radius:6px;margin-bottom:14px;">
+		<summary style="padding:17px 18px;color:#28553b;font-size:19px;line-height:1.6;"><strong>템플릿 &mdash; 작동하는 작은 예제에서 시작하기</strong><span style="display:block;margin-top:3px;font-size:13px;color:#637367;font-weight:400;">16종 내장 예제를 골라 구조를 익히기</span></summary>
+		<div style="padding:2px 18px 23px;">
+
+			<p style="margin:10px 0;color:#526658;font-size:13px;">찾아가는 곳 &middot; 편집 작업공간 &rarr; 템플릿에서 시작</p>
+			<div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;margin:15px 0;">
+
+				<p style="margin:0;font-size:14px;"><strong>먼저 준비할 것</strong>
+					<br>새 시험용 캐릭터를 권장함.</p>
+			</div>
+
+			<p style="margin:22px 0 8px;font-size:19px;font-weight:700;">1. 가까운 예제 하나 고르기</p>
+
+			<p style="margin:10px 0 15px;">일상은 날짜&middot;소지품, RPG는 성장&middot;편성&middot;시나리오, TRPG는 판정, 경영은 수입&middot;정산을 살펴보기 좋음. [편집기에 열기]를 누르면 현재 작업본이 선택한 템플릿으로 바뀜.</p>
+			<a href="https://ac.arca.live/20261124sac/1b513fc0551e3458f4f99d81f33547b54d7436b498ba442070e94518d554a4c6.png?expires=1795495543&key=k-CLhKuO2xjS2E0m-5tk2w" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img style="width: 100%; height: auto; border-radius: 4px;" src="//ac.arca.live/20261124sac/1b513fc0551e3458f4f99d81f33547b54d7436b498ba442070e94518d554a4c6.png?expires=1798121863&key=z6j5_wSFAvnkrYPqf2Lnlw" data-originalurl="https://ac-o.arca.live/20261124sac/1b513fc0551e3458f4f99d81f33547b54d7436b498ba442070e94518d554a4c6.png?expires=1798121863&key=z6j5_wSFAvnkrYPqf2Lnlw&type=orig" class="fr-fic fr-dii"></a>
+
+			<p style="color:#637367;font-size:12px;margin:7px 0 23px;">현재 소스의 내장 템플릿 선택창.</p>
+
+			<p style="margin:22px 0 8px;font-size:19px;font-weight:700;">2. 변수 두세 개와 상태창부터 읽기</p>
+
+			<p style="margin:10px 0 15px;">[세부 편집기 &rarr; 변수]에서 이름&middot;시작값을 보고 [상태창]에서 무엇을 표시하는지 확인함. 처음에는 세계관과 이름만 바꾸고, 한 번 적용해서 기본 흐름을 본 뒤 규칙을 늘리는 편이 따라가기 쉬움.</p>
+			<div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;margin:15px 0;">
+
+				<p style="margin:0;font-size:14px;"><strong>막히면 여기부터</strong>
+					<br>템플릿은 새 출발용임. 이미 만든 봇에 기능 하나만 얹고 싶을 때는 [AI 어시스턴트]의 기능 카드나 해당 기능 탭을 사용함.</p>
+			</div></div>
+	</details>
+	<details style="background:#fffefa;border:1px solid #ced9ca;border-radius:6px;margin-bottom:14px;">
+		<summary style="padding:17px 18px;color:#28553b;font-size:19px;line-height:1.6;"><strong>AI 어시스턴트 &mdash; 원하는 기능을 말로 정리하기</strong><span style="display:block;margin-top:3px;font-size:13px;color:#637367;font-weight:400;">창작&middot;상담&middot;변경 계획 확인을 구분해서 쓰기</span></summary>
+		<div style="padding:2px 18px 23px;">
+
+			<p style="margin:10px 0;color:#526658;font-size:13px;">찾아가는 곳 &middot; AI 어시스턴트 &rarr; 창작 / 대화 / 결과</p>
+			<div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;margin:15px 0;">
+
+				<p style="margin:0;font-size:14px;"><strong>먼저 준비할 것</strong>
+					<br>생성 모델이 연결되어 있어야 실제 생성이 가능함.</p>
+			</div>
+			<div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;margin:15px 0;">
+
+				<p style="margin:0;font-size:14px;"><strong>AI에게 이렇게 요청해도 됨</strong>
+					<br>작은 모험 봇에 체력과 소지금, 가방을 넣고 싶어. 체력은 이야기에서 갱신하고, 물약 구매는 상점에서 계산하게 해 줘. 먼저 필요한 기능과 준비물을 정리해 줘.</p>
+			</div>
+
+			<p style="margin:22px 0 8px;font-size:19px;font-weight:700;">1. 기능 카드 또는 요청문으로 초안 만들기</p>
+
+			<p style="margin:10px 0 15px;">[창작]의 상태창&middot;상점&middot;스킬트리 같은 카드는 현재 작업본을 보고 필요한 준비물을 안내함. 비어 있는 봇과 기존 봇은 생성 방식이 다름. 기존 봇에서는 바꿀 부분을 구체적으로 적고 변경 계획을 확인함.</p>
+			<a href="https://ac.arca.live/20261124sac/34991651136ac3d57bc02096cd1af418cfe03c5dba70d8df050241319c66ba98.png?expires=1795495542&key=5jzcOJ9W2cIEU3y913FL3g" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img style="width: 100%; height: auto; border-radius: 4px;" src="//ac.arca.live/20261124sac/34991651136ac3d57bc02096cd1af418cfe03c5dba70d8df050241319c66ba98.png?expires=1798121863&key=_mEFfcXufEpFTsLFhFV02w" data-originalurl="https://ac-o.arca.live/20261124sac/34991651136ac3d57bc02096cd1af418cfe03c5dba70d8df050241319c66ba98.png?expires=1798121863&key=_mEFfcXufEpFTsLFhFV02w&type=orig" class="fr-fic fr-dii"></a>
+
+			<p style="color:#637367;font-size:12px;margin:7px 0 23px;">실제 빠른 기능 추가 카드. 준비물이 없는 기능은 이유가 표시됨.</p>
+
+			<p style="margin:22px 0 8px;font-size:19px;font-weight:700;">2. 대화한 뒤 반영할 내용을 정리하기</p>
+
+			<p style="margin:10px 0 15px;">[대화]에서는 먼저 요구사항을 좁힘. 상담 내용이 그대로 설정이 되는 것은 아님. [정리해서 반영]으로 제안을 만들고, 표시된 항목과 변경 내용을 확인해서 작업본에 넣음.</p>
+			<a href="https://ac.arca.live/20261124sac/27087642a52b45ab88da7264f6319addd90621e25b33fbc32f0e7d9db755ae26.png?expires=1795495543&key=PMffsZlDPZAYGOa2m6qHLQ" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img style="width: 100%; height: auto; border-radius: 4px;" src="//ac.arca.live/20261124sac/27087642a52b45ab88da7264f6319addd90621e25b33fbc32f0e7d9db755ae26.png?expires=1798121863&key=JHGlkEk3nQudqzqxN5j6Eg" data-originalurl="https://ac-o.arca.live/20261124sac/27087642a52b45ab88da7264f6319addd90621e25b33fbc32f0e7d9db755ae26.png?expires=1798121863&key=JHGlkEk3nQudqzqxN5j6Eg&type=orig" class="fr-fic fr-dii"></a>
+
+			<p style="color:#637367;font-size:12px;margin:7px 0 23px;">요청문만 입력한 실제 대화창. AI 답변을 생성한 캡처는 아님.</p>
+
+			<p style="margin:22px 0 8px;font-size:19px;font-weight:700;">3. 기능별 창구로 이어가기</p>
+
+			<p style="margin:10px 0 15px;">상점&middot;지도 같은 기능 전체를 일반 부분 패치가 전부 넣을 수 있는 것은 아님. 준비 변수는 어시스턴트로 만들고, 안내받은 탭의 [AI로 &hellip; 만들기]에서 그 기능을 채우면 됨. 결과를 확인한 뒤 캐릭터에 적용함.</p>
+			<div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;margin:15px 0;">
+
+				<p style="margin:0;font-size:14px;"><strong>막히면 여기부터</strong>
+					<br>AI가 만들어 준 JSON도 형식 검사와 실제 동작 확인이 필요함. 8편의 진단&middot;시험을 함께 사용하면 어느 값이 안 움직이는지 확인하기 쉬움.</p>
+			</div></div>
+	</details>
+	<details style="background:#fffefa;border:1px solid #ced9ca;border-radius:6px;margin-bottom:14px;">
+		<summary style="padding:17px 18px;color:#28553b;font-size:19px;line-height:1.6;"><strong>봇 제작 &mdash; 설정집&middot;로어북&middot;캐릭터 시트 만들기</strong><span style="display:block;margin-top:3px;font-size:13px;color:#637367;font-weight:400;">세계관을 정리하고 시뮬레이션 설정으로 넘기기</span></summary>
+		<div style="padding:2px 18px 23px;">
+
+			<p style="margin:10px 0;color:#526658;font-size:13px;">찾아가는 곳 &middot; 봇 제작</p>
+			<div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;margin:15px 0;">
+
+				<p style="margin:0;font-size:14px;"><strong>먼저 준비할 것</strong>
+					<br>세계관&middot;인물&middot;장소를 간단히 정해 두거나 원문을 적재함.</p>
+			</div>
+			<div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;margin:15px 0;">
+
+				<p style="margin:0;font-size:14px;"><strong>AI에게 이렇게 요청해도 됨</strong>
+					<br>숲 옆 마을을 배경으로 설정집을 정리해 줘. 장소는 시작 마을, 인물은 안내인 아린. 변하지 않는 세계관은 로어북으로, 체력&middot;소지금&middot;방문 기록은 심코어로 나눠 줘.</p>
+			</div>
+
+			<p style="margin:22px 0 8px;font-size:19px;font-weight:700;">1. 설정집 항목을 만들고 정리하기</p>
+
+			<p style="margin:10px 0 15px;">인물&middot;장소&middot;세계관 등 항목을 나누고 이름, 호출 낱말, 상시 여부, 본문을 확인함. 폴더를 만들면 로어북을 묶어서 내보낼 수 있음.</p>
+			<a href="https://ac.arca.live/20261124sac/5084c337ed8bad4bac3a33933016c39550004b8b0949a85592d8c59a3b39a82b.png?expires=1795495542&key=xizxAUKYv1jNY3b85mwTPA" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img style="width: 100%; height: auto; border-radius: 4px;" src="//ac.arca.live/20261124sac/5084c337ed8bad4bac3a33933016c39550004b8b0949a85592d8c59a3b39a82b.png?expires=1798121863&key=h2LsN9m3ccC_pQIRkt7NNw" data-originalurl="https://ac-o.arca.live/20261124sac/5084c337ed8bad4bac3a33933016c39550004b8b0949a85592d8c59a3b39a82b.png?expires=1798121863&key=h2LsN9m3ccC_pQIRkt7NNw&type=orig" class="fr-fic fr-dii"></a>
+
+			<p style="color:#637367;font-size:12px;margin:7px 0 23px;">예시 설정집을 넣은 실제 항목 편집 화면.</p>
+
+			<p style="margin:22px 0 8px;font-size:19px;font-weight:700;">2. 시트와 로어북을 가져가기</p>
+
+			<p style="margin:10px 0 15px;">[캐릭터 시트]에서 시트 형식과 원문을 넣고 설명&middot;첫 메시지 초안을 만들 수 있음. [로어북 JSON 복사]나 다운로드로 내보낸 뒤 리수 쪽에서 가져옴. 이 화면만 고쳤다고 캐릭터 원본에 자동으로 써지는 것은 아님.</p>
+			<a href="https://ac.arca.live/20261124sac/8d53032e96025616d4fd5cf08b51ae62be209647b62fe791364b8336da32fe67.png?expires=1795495542&key=UlSCOCwpd9GpBL7XmGxR1g" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img style="width: 100%; height: auto; border-radius: 4px;" src="//ac.arca.live/20261124sac/8d53032e96025616d4fd5cf08b51ae62be209647b62fe791364b8336da32fe67.png?expires=1798121863&key=jl1m3GQ-i3BW_hOkb2W3sQ" data-originalurl="https://ac-o.arca.live/20261124sac/8d53032e96025616d4fd5cf08b51ae62be209647b62fe791364b8336da32fe67.png?expires=1798121863&key=jl1m3GQ-i3BW_hOkb2W3sQ&type=orig" class="fr-fic fr-dii"></a>
+
+			<p style="color:#637367;font-size:12px;margin:7px 0 23px;">시트 형식&middot;원문 적재&middot;결과가 들어가는 실제 구역.</p>
+
+			<p style="margin:22px 0 8px;font-size:19px;font-weight:700;">3. 변하는 값은 심코어로 보내기</p>
+
+			<p style="margin:10px 0 15px;">[심코어로 갈 것]에 체력&middot;돈&middot;일정처럼 플레이가 바꾸는 것을 정리하고 [어시스턴트에게 보내기]로 요청을 이어감. 인물의 과거와 세계관 설명은 설정집에, 현재 소지금은 변수에 두는 식임.</p>
+			<div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;margin:15px 0;">
+
+				<p style="margin:0;font-size:14px;"><strong>막히면 여기부터</strong>
+					<br>설정집과 편집 작업본은 다른 자료임. 로어북 내보내기, 시트 반영, 심코어 캐릭터 적용을 각각 확인함.</p>
+			</div></div>
+	</details>
+
+	<p style="color:#637367;font-size:12px;border-top:1px solid #ced9ca;margin-top:24px;padding-top:12px;">SimCore v1.26.5 &middot; 2026-11-24 &middot; 전체 가이드북 중 01편</p>
+</div>

@@ -53,8 +53,8 @@ function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers }) {
       },
     },
     rooms: [
-      ...(people.length > 1 ? [{ id: 'home', label: '정제소 식구', icon: '🏭', members: people.map((p) => (p.start ? p.name : { name: p.name, when: `${p.id}_in` })) }] : []),
-      ...people.map((p) => ({ id: p.id, icon: '🧬', members: [p.name], ...(p.start ? {} : { when: `${p.id}_in` }) })),
+      ...(people.length > 1 ? [{ id: 'home', label: '정제소 식구', icon: '🏭', members: people.map((p) => ({ name: p.name, when: `${p.id}_in` })) }] : []),
+      ...people.map((p) => ({ id: p.id, icon: '🧬', members: [p.name], when: `${p.id}_in` })),
       { id: 'bram', icon: '🛻', sub: '마을 외곽 잡화점', members: [BRAM] },
       { id: 'coop', label: '섹터 7 협동조합', icon: '🌾', sub: '주문 · 시세 · 공과금 알림', notice: true },
       { id: 'bank', label: '중앙신용청', icon: '🏦', sub: '이자와 빚 알림', notice: true },

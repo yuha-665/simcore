@@ -164,7 +164,7 @@ function play(seed, opt) {
     if (order && order.left > 0) { order.left -= stock[order.g].n; if (order.left <= 0) { inc += bonus(); fame += T.fame.order; orderDone++; } }
     const town = ZONES.reduce((a, z) => a + T.town[z][o.town ? 5 : lv[z]], 0);
     const live = Math.max(0, bags + T.ranch.feed[lv.목장] - grown) * T.dock[lv.하역장] + bill;   // 농장에서 거둔 사료는 먹는 만큼만 값을 한다
-    const due = Math.round(debt * T.interest);
+    const due = w < T.start.free ? 0 : Math.round(debt * T.interest);   // 첫 달은 이자가 없다
     sold += inc; townSum += town; cash += inc + town;
     if (cash >= due) cash -= due; else { late++; debt += due; }
     cash = Math.max(0, cash - live - gifts);
@@ -224,9 +224,11 @@ function report() {
     }],
     ['2. 살림 (한 명 · 투자 없음 · 10주)', () => {
       const o = { weeks: 10, buy: 'none' }, c = med(o, (r) => r.cash), l = avg(o, (r) => r.late);
-      check('이자와 공과금을 내고도 돈이 는다', c.lo > T.start.credits, '600 → 중앙 ' + r0(c.mid) + ' (하위 10% ' + r0(c.lo) + ') · 연체 ' + l.toFixed(2));
+      check('이자와 공과금을 내고도 돈이 는다', c.lo > T.start.credits, T.start.credits + ' → 중앙 ' + r0(c.mid) + ' (하위 10% ' + r0(c.lo) + ') · 연체 ' + l.toFixed(2));
       const h = { ...o, rest: 0, care: false }, x = med(h, (r) => r.cash), xl = avg(h, (r) => r.late);
-      check('혹사하면 돌볼 때의 5분의 1도 못 모은다', x.mid - T.start.credits < (c.mid - T.start.credits) * 0.2 || xl >= 1, '중앙 ' + r0(x.mid) + ' · 연체 ' + xl.toFixed(1));
+      // 이자 없는 첫 달은 누구나 모은다 — 이자를 내기 시작한 뒤 여섯 주로 견준다
+      const later = (r) => r.cash - r.log[T.start.free - 1].cash, cc = med(o, later).mid, xx = med(h, later).mid;
+      check('첫 달이 지나면, 혹사하는 쪽은 돌보는 쪽의 5분의 1도 못 모은다', xx < cc * 0.2 || xl >= 1, '여섯 주에 ' + r0(xx) + ' 대 ' + r0(cc) + ' · 연체 ' + xl.toFixed(1));
     }],
     ['2-1. 포만도', () => {
       const one = { weeks: 10, buy: 'none', rest: 2 };

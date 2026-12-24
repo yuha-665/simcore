@@ -85,8 +85,9 @@ function build({ day, hour = 7, vars, choice }) {
   st.meta.setupDone = true;
   const lost = Object.keys(vars).filter((k) => !known.has(k));
   if (lost.length) throw new Error(`봇에 없는 변수: ${lost.join(', ')}`);
-  Object.assign(st.vars, vars);
-  st.vars[EPOCH_KEY] += day * 1440 + (hour - 7) * 60;
+  // 첫 화면은 지났고 이자 유예도 없는 판 — 점검은 규칙이 다 도는 자리에서
+  Object.assign(st.vars, { begun: true, a_apt: '없음', location: '숙소', feed: 10 }, vars);
+  st.vars[EPOCH_KEY] += (day + 1) * 1440 + (hour - 8) * 60;   // 시작은 4월 1일 08:00
   if (choice) {
     const ev = S.rules.randomEvents.table.find((e) => e.id === choice);
     st.vars.ev_dow = engine.makeLookup(S, st.vars)('dow');

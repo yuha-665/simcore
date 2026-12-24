@@ -31,9 +31,10 @@ function buildEvents({ people, lead, iga, openAt }) {
     ev('blackout', { omen: '형광등이 평소보다 자주 깜빡인다.',
       notify: '배전반 차단기가 내려가 있었다 — 탱크 순환 펌프가 한동안 멈춰 있었다.',
       effects: [lose('power', X.blackout.power)] }),
-    ev('tank_alert', { omen: '배양조 모니터의 그래프가 가끔 튄다.',
-      notify: `배양조 모니터에 이상 신호가 떴다 — ${iga(lead.name)} 하루 종일 기운이 없었다.`,
-      effects: [lose(`${lead.id}_cond`, X.tank_alert.cond)] }),
+    // 첫 사람(start_who)은 늘 식구다. 알림 글에는 자리표시자를 못 써서 사람마다 한 줄
+    ...people.map((p) => ({ ...ev('tank_alert', { when: `start_who == "${p.name}"`, omen: '배양조 모니터의 그래프가 가끔 튄다.',
+      notify: `배양조 모니터에 이상 신호가 떴다 — ${iga(p.name)} 하루 종일 기운이 없었다.`,
+      effects: [lose(`${p.id}_cond`, X.tank_alert.cond)] }), id: p === lead ? 'tank_alert' : `${p.id}_tank_alert` })),
     ev('mice', { when: `bean + beet + veg >= ${X.mice.from}`, omen: '밤이면 창고 벽 안쪽에서 사각거리는 소리가 난다.',
       notify: '창고에 쥐가 들었다 — 재료 자루마다 귀퉁이가 갉혀 있고, 사료 포대에도 구멍이 났다.',
       effects: [...['bean', 'beet', 'veg'].map((v) => lose(v, X.mice.food)), lose('feed', X.mice.feed)] }),
@@ -86,7 +87,7 @@ function buildEvents({ people, lead, iga, openAt }) {
           inject: '[연구원] 측정 제안을 거절했다 — 연구원은 명함만 남기고 돌아갔다. 식구들은 내심 마음을 놓은 눈치다.' },
       ] }),
     // ── 사람 ── 누구에게나. 그 사람만의 사건은 시트가 온 뒤 lead의 들꽃처럼 따로 더한다
-    ev('azki_gift', { when: `${lead.id}_int >= 30`,
+    ev('azki_gift', { when: `${lead.id}_in and ${lead.id}_int >= 30`,
       notify: `${iga(lead.name)} 밭 가장자리에서 꺾어 온 들꽃을 관리 사무실 책상에 놓아 두었다.`,
       effects: [one(lead, 'int', X.azki_gift.int)] }),
     ...people.flatMap((p) => [

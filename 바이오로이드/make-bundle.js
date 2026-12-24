@@ -47,7 +47,7 @@ function build() {
     key: ' __simcore_never__', comment: '⚙simcore', content: JSON.stringify(SCHEMA), mode: 'normal', insertorder: 0,
     alwaysActive: false, secondkey: '', selective: false, useRegex: false, bookVersion: 2, id: uuidOf('⚙simcore'),
   };
-  return { simcoreBundle: 1, id: 'bioroid-tycoon', rev: 21, name: '바이오로이드 타이쿤', lorebook: [schemaEntry, ...LORE.map(entry)] };
+  return { simcoreBundle: 1, id: 'bioroid-tycoon', rev: 22, name: '바이오로이드 타이쿤', lorebook: [schemaEntry, ...LORE.map(entry)] };
 }
 
 console.log('━━ 바이오로이드 번들 ━━');
@@ -69,7 +69,7 @@ const names = ['🌍 세계', ...crew, '🌡️ 바이오로이드의 몸', '�
 const missing = names.filter((n) => !lb.some((l) => l.comment === n));
 const keyed = lb.filter((l) => l.comment !== '⚙simcore' && !l.alwaysActive);
 ok('로어북 — 세계 · 정제소 · 밀브룩 · 채권 + 봇에 있는 사람의 시트, 낱말로 거는 것은 키가 있다',
-  missing.length === 0 && LORE.length === names.length && keyed.length === 1 + 4 + crew.length && keyed.every((l) => l.key.trim()),
+  missing.length === 0 && LORE.length === names.length && keyed.length === 2 + 4 + crew.length && keyed.every((l) => l.key.trim()),
   missing.length ? '없음: ' + missing.join(', ') : keyed.map((l) => `${l.comment}[${l.key}]`).join(' '));
 const blank = LORE.filter((e) => !String(e.content).trim()).map((e) => e.comment);
 ok('빈 시트가 없다 (lore.js에 채운다)', blank.length === 0, blank.join(', '));

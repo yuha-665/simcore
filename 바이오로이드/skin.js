@@ -92,6 +92,7 @@ const VN = [
   `.sim-vn-box p,.sim-vn-box li{color:${C.tell}}`, `.sim-vn-box em{color:${C.think}}`, `.sim-vn-box strong{color:${C.act}}`, `.sim-vn-box h1,.sim-vn-box h2,.sim-vn-box h3{color:${C.head};border-color:${C.line}}`,
   `.sim-vn-box mark[risu-mark="quote2"],.sim-vn-box mark[risu-mark="blockquote2"]{color:${C.say};border-left-color:${C.say};--bg-quote2:rgba(201,147,255,.1)}`,
   `.sim-vn-box mark[risu-mark="quote1"],.sim-vn-box mark[risu-mark="blockquote1"]{color:${C.aside};border-left-color:${C.aside};--bg-quote1:rgba(135,216,141,.15)}`,
+  `.sim-vn-box .vn-say{color:${C.say}}`,   // 게임 방법의 대사 — 마크다운을 안 타서 리수의 따옴표 색이 안 붙는다
   `.sim-vn-who{background:linear-gradient(#121212,#27303e);color:#d1dcff;box-shadow:0 0 0 1px #6c9bff,0 2px 6px rgba(0,0,0,.4);padding:2px 18px;border-radius:15px}`,
   `.sim-vn-place{background:rgba(10,23,52,.78);border:1px solid #6c9bff;border-radius:11px;padding:2px 12px}`,
   `.sim-vn-frame::before{${GEM};left:-5px;top:min(38vh,430px)}`,

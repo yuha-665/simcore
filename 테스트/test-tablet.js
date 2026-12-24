@@ -216,7 +216,7 @@ async function browserPart(out) {
       for (let i = 0; i < steps; i++) { t = engine.sendPhase(s, engine.toggleAction(s, t, 'sleep').state, { rng: () => 0.5 }).state; t = engine.outputPhase(s, t, {}, {}, { rng: () => 0.5 }).state; }
       Object.assign(t.vars, vars); session.current = t; gameOpenTab = null; gameOpenSlot = null; gameNotice = null; buildGameSkeleton(); applyGameCss(); document.getElementById('sc-game').style.display = 'flex'; renderGamePanel(); };
     window.peek = () => ({ vars: session.current.vars, tab: gameOpenTab, notice: gameNotice, closed, saved });`;
-  const rich = { credits: 1284, milk: 56, milk_val: 450, honey: 24, honey_val: 380, feed: 1, water: 40, water_val: 120, fuel: 6, fuel_val: 30, owed: 161, bean: 9, beet: 4, veg: 2, meat: 3, upg_kitchen: 1, upg_ranch: 1, upg_field: 1, fame: 47, order_good: '꿀', order_left: 22, order_weeks: 1, market: '꿀 +4 · 술 +6 · 우유 −2 · 식수 −1',
+  const rich = { free_weeks: 0, credits: 1284, milk: 56, milk_val: 450, honey: 24, honey_val: 380, feed: 1, water: 40, water_val: 120, fuel: 6, fuel_val: 30, owed: 161, bean: 9, beet: 4, veg: 2, meat: 3, upg_kitchen: 1, upg_ranch: 1, upg_field: 1, fame: 47, order_good: '꿀', order_left: 22, order_weeks: 1, market: '꿀 +4 · 술 +6 · 우유 −2 · 식수 −1',
     weather: '맑음', temp: 29, ft_1: 31, ft_2: 34, ft_3: 36, ft_4: 33, ft_5: 26, ft_6: 4, ft_7: -12, fw_5: '비', fw_6: '흐림', fw_7: '눈',
     a_cond: 58, a_mood: 74, menu_1: '콩 스튜', menu_2: '콩 스튜', menu_3: '고기 구이', menu_4: '콩 그라탱', menu_5: '사탕무 조림', menu_6: '콩 그라탱', veg: 1 };
   const errors = [];
@@ -227,7 +227,7 @@ async function browserPart(out) {
     p.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
     await p.setContent('<!doctype html><body style="margin:0;background:#222"></body>');
     await p.addScriptTag({ content: code });
-    await p.evaluate(([s, v]) => window.start(s, v, 6), [bio, rich]);
+    await p.evaluate(([s, v]) => window.start(s, v, 7), [bio, rich]);
     const shot = async (k) => { if (out) await p.screenshot({ path: path.join(out, `${name}-${k}.png`) }); };
     const wide = [];
     const look = async (k) => { await shot(k); if (await p.evaluate(() => { const v = document.querySelector('.sct-view'), t = document.querySelector('.sct').getBoundingClientRect(); return v.scrollWidth > v.clientWidth + 1 || t.right > innerWidth + 1 || t.bottom > innerHeight + 1; })) wide.push(k); };

@@ -954,6 +954,57 @@ function wrapPages(text) {
   return { pages, groups };
 }
 
+// ── 쪽지 (v1.57.2) ───────────────────────────────────────────
+// 글 앞뒤에 붙는, 읽으라고 쓴 것이 아닌 상자 — 추론 모델의 <Thoughts>(리수가 글 앞에 붙인다)와 프롬프트 · 모듈이 시키는 <dm-memo> 같은 것.
+// 리수와 정규식은 우리 **뒤에서** 그것을 접거나 지운다. 그 전에 한 쪽을 내주면 눌러 읽기에 빈 대사창이 뜨고(유저 채팅이 글 끝마다 그랬다, 2026-12-25),
+// 생각은 빈 줄마다 쪼개져 대사가 된다. 상자 이름은 쓰는 사람마다 달라서 "HTML에 없는 이름"으로 알아본다.
+const HTML_NAMES = new Set(('a abbr acronym address article aside audio b bdi bdo big blockquote br button canvas caption center cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed '
+  + 'fieldset figcaption figure font footer form h1 h2 h3 h4 h5 h6 header hr i iframe img input ins kbd label legend li link main map mark math menu meter nav nobr noscript object ol optgroup option output p param picture pre '
+  + 'progress q rp rt ruby s samp script section select small source span strike strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr track tt u ul var video wbr').split(' '));
+const lettersOf = (s) => (plainOf(s).match(/[\p{L}\p{N}]/gu) || []).length;
+const ownTag = (name) => !HTML_NAMES.has(name.toLowerCase());
+const atLineStart = (text, i) => !/\S/.test(text.slice(text.lastIndexOf('\n', i - 1) + 1, i));
+/** 그 이름의 여닫는 표식들 — [{ at, end, close }]. 이름은 [\w:-]뿐이라 그대로 식에 넣는다 */
+const tagsOf = (text, name) => [...text.matchAll(new RegExp(`<(/?)${name}(?=[\\s>])[^<>]*>`, 'gi'))].filter((m) => !m[0].endsWith('/>')).map((m) => ({ at: m.index, end: m.index + m[0].length, close: !!m[1] }));
+const boxEnd = (text, from, name) => { let d = 1; for (const t of tagsOf(text, name)) if (t.at >= from) { d += t.close ? -1 : 1; if (!d) return t.end; } return -1; };
+const boxStart = (text, closeAt, name) => { const open = []; for (const t of tagsOf(text, name)) { if (t.at >= closeAt) break; if (t.close) open.pop(); else open.push(t.at); } return open.length ? open[open.length - 1] : -1; };
+
+/**
+ * 글 → { think, head, text, tail }. think = 틀 위로 뺄 생각, head · tail = 첫 쪽과 끝 쪽에 얹을 쪽지.
+ * 글 가운데의 상자, 그림이 든 상자, 본문을 통째로 감싼 상자는 쪽지가 아니다 — 건드리지 않는다.
+ */
+function splitNotes(src, hasCut = () => false) {
+  let text = String(src);
+  const think = [], head = [], tail = [], T = /<(thoughts?|think(?:ing)?|reasoning)(?:\s[^<>]*)?>/gi;
+  for (let m; (m = T.exec(text));) {
+    if (!atLineStart(text, m.index)) continue;
+    const end = boxEnd(text, T.lastIndex, m[1]);
+    if (end < 0 && hasCut(text.slice(m.index))) break;   // 닫는 것을 잊은 채 본문이 이어진 글 — 생각으로 보면 본문이 사라진다
+    think.push(text.slice(m.index, end < 0 ? text.length : end).trimEnd());
+    text = text.slice(0, m.index) + (end < 0 ? '' : text.slice(end)); T.lastIndex = m.index;
+  }
+  // 그림이 나머지 글에 있으면 길어도 쪽지다(계획을 길게 적는 프롬프트). 그림이 어디에도 없으면 짧은 쪽이 쪽지다
+  const whole = text, all = lettersOf(text), isNote = (b, rest) => !hasCut(b) && (hasCut(rest) || lettersOf(b) * 2 < all);
+  for (let m; (m = /^\s*<([a-z][\w:-]*)(?:\s[^<>]*?)?(\/?)>/i.exec(text)) && ownTag(m[1]);) {
+    const end = m[2] ? m[0].length : boxEnd(text, m[0].length, m[1]);
+    if (end < 0 || !isNote(text.slice(0, end), text.slice(end))) break;
+    head.push(text.slice(0, end).trim()); text = text.slice(end);
+  }
+  if (!head.some(lettersOf)) { head.length = 0; text = whole; }   // 글자 없는 표식(번역 단추 자리)뿐이면 원래 자리에 둔다
+  const front = text;
+  for (let m; (m = /<(\/?)([a-z][\w:-]*)(?:\s[^<>]*?)?(\/?)>\s*$/i.exec(text)) && ownTag(m[2]) && (m[1] || m[3]);) {
+    const from = m[1] ? boxStart(text, m.index, m[2]) : m.index;
+    if (from < 0 || !atLineStart(text, from) || !isNote(text.slice(from), text.slice(0, from))) break;
+    tail.unshift(text.slice(from).trim()); text = text.slice(0, from);
+  }
+  if (!tail.some(lettersOf)) { tail.length = 0; text = front; }
+  // 쓰다 끊긴 쪽지는 닫아 준다 — 숨기는 정규식은 흔히 "닫는 표식이나 글 끝까지"라서, 안 닫으면 뒤에 붙는 상태창과 단추까지 지운다
+  const cut = [...text.matchAll(/(?:^|\n)[ \t]*<([a-z][\w:-]*)>[ \t]*(?=\n|$)/gi)].filter((m) => ownTag(m[1]) && boxEnd(text, m.index + m[0].length, m[1]) < 0).pop();
+  if (cut && isNote(text.slice(cut.index), text.slice(0, cut.index))) { tail.unshift(`${text.slice(cut.index).trim()}\n</${cut[1]}>`); text = text.slice(0, cut.index); }
+  if (!lettersOf(text) && (head.length || tail.length)) return { think: think.join('\n\n'), head: '', text: whole.trim(), tail: '' };   // 쪽지뿐인 글
+  return { think: think.join('\n\n'), head: head.join('\n\n'), text: text.trim(), tail: tail.join('\n\n') };
+}
+
 // ── 조립 ─────────────────────────────────────────────────────
 
 const esc = (s) => String(s ?? '').replace(/[&<>"'{}]/g, (c) => `&#${c.charCodeAt(0)};`).replace(/&#60;/g, '&lt;').replace(/&#62;/g, '&gt;').replace(/&#38;/g, '&amp;');
@@ -996,7 +1047,8 @@ function renderVnMessage(content, ctx) {
   const { cfg, n, assetSet, picks, fs } = ctx, cast = cfg.cast && ctx.cast ? ctx.cast : null;   // cast = 라이브 방송 { live, chat, drip, tools, post } (v1.42.0)
   const loud = !!cfg.fx?.sound?.some((r) => soundFile(r.name, assetSet));   // 카드에 소리가 하나라도 있나 (v1.43.0)
   const packOf = (c) => ctx.packs.find((p) => p.id === c.pack), act = (c) => (cfg.fx?.mood ? moodOf(cfg, packOf(c), c.name) : null), se = (c) => (loud ? soundOf(cfg, packOf(c), c.name, assetSet) : null);
-  const body = extractCuts(balanceHtml(String(content).replace(/\r\n/g, '\n').trim()), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names, wake: (c) => !!(act(c) || se(c)) });
+  const tagRes = tagPatterns(ctx.packs).map((p) => p.re), note = splitNotes(String(content).replace(/\r\n/g, '\n').trim(), (s) => tagRes.some((re) => s.search(re) >= 0));   // 쪽지 (v1.57.2)
+  const body = extractCuts(balanceHtml(note.text), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names, wake: (c) => !!(act(c) || se(c)) });
   body.text = dropCues(body.text);   // 컷이 못 된 지시(줄 가운데 · 상한 뒤)는 글에서 걷는다
   for (const c of body.cuts) if (c.kind === 'img') { if (cfg.fx?.mood) c.act = act(c); if (loud) c.se = se(c); }
   const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words, cfg.bg.fallback), assetSet) : null);
@@ -1013,6 +1065,8 @@ function renderVnMessage(content, ctx) {
   const buttons = ctx.buttons || [];
   // 묶음 (v1.35.0) — at = 이 글에서 지금 보는 묶음 { i, age(ms) }. 다시 그려져도 읽던 자리, 켜지던 글도 켜지던 데서
   const { pages, groups } = wrapPages(body.text);
+  if (note.head) groups[0].unshift(balanceHtml(note.head));   // 접히거나 지워져도 빈 쪽이 안 남는 자리
+  if (note.tail) groups[groups.length - 1].push(balanceHtml(note.tail));
   const last = Math.max(0, pages.length - 1), at = Math.max(0, Math.min(last, ctx.at?.i || 0)), age = Math.max(0, ctx.at?.age || 0);
   const typed = pages[at] && age >= pages[at].step * VN_TYPE_STEP;
   // 묶음마다 상자를 씌우면 문단이 모두 상자의 첫 · 마지막 자식이 된다 — 리수(p:first-child)와 테마(p:last-child)가 그 여백을 줄여 문단 사이가 붙는다(v1.35.0).
@@ -1027,6 +1081,7 @@ function renderVnMessage(content, ctx) {
   const pin = fs?.pin ? ` style="${vnPinStyle(fs.pin)}"` : '';
   const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
   const html = [
+    note.think,
     `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage"><div class="sim-vn-layers">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit, acting && i === lit && !ctx.fresh, !!air, ses)).join('')}</div>${air ? air.stage : ''}`
       + (loud ? `<span class="sim-vn-ses">${ses.map((s, k) => `<audio class="sim-vn-se-${k}" preload="none" src="${assetUrl(s)}"></audio>`).join('')}<span class="sim-vn-ring"></span><span class="sim-vn-hush"></span></span>` : '')
       + `<div class="sim-vn-menu"><div class="sim-vn-mbar"><span class="sim-vn-fs sim-hit sim-hitvn-fs">${twin('⛶ 전체화면', '▭ 최소화')}</span><span class="sim-vn-gear sim-hit sim-hitvn-menu">⚙ 설정 ${twin('▾', '▴')}</span></div>`
@@ -1048,5 +1103,5 @@ module.exports = {
   VN_LEVELS, dropCues, cueState, VN_DEFAULTS, VN_RANGES, VN_POWER, VN_SKIES, VN_MOODS, moodOf, soundOf, soundFile, skyFx, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   placeBgName, vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
   tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
-  vnCss, vnPinStyle, renderVnMessage, wrapPages, VN_READS, VN_TYPE_STEP,
+  vnCss, vnPinStyle, renderVnMessage, wrapPages, splitNotes, VN_READS, VN_TYPE_STEP,
 };

@@ -187,6 +187,7 @@ overflow:hidden 앱 컨테이너까지 스크롤되어 **화면 전체가 밀리
 커뮤니티 제보(2026-11-03): "상태창 2열 그리드가 편집기 결과창에선 깔끔한데 채팅에선 찌그러진다, 탭 체크박스가 가끔 안 먹는다." RisuAI main
 `src/ts/parser/parser.svelte.ts`(2026-11-03)를 옮긴 흉내 + 진짜 markdown-it 14·@adobe/css-tools 4.4.4(리수 고정 버전)·Edge 렌더로 재현했다.
 `ParseMarkdown` = editdisplay(플러그인 display 훅 포함) → `encodeStyle`(`<style>…</style>` → `<risu-style>16진</risu-style>`) → markdown-it → `trimMarkdown`(DOMPurify + risu-style 복원).
+- **`<Thoughts>`는 리수가 글 앞에 붙이고, display 훅 뒤에 접는다** (리수바드 번들 확인 2026-12-25): 추론 모델의 `reasoning_content` · `<think>`가 `<Thoughts>\n…\n</Thoughts>\n본문`으로 저장되고, 화면에서는 훅과 정규식이 끝난 뒤 글자 그대로 `<Thoughts>`를 찾아 `<details>`로 바꾼다(대소문자 구별 · 겹침 셈 · 안 닫히면 그대로). 그래서 본문을 상자로 감싸는 기능은 그것을 **먼저 빼야** 한다 — VN은 `vn.js splitNotes`(v1.57.2)가 생각은 틀 위로, 프롬프트 · 모듈의 숨은 쪽지(`<dm-memo>` 등)는 첫 쪽 · 끝 쪽에 붙인다. 숨기는 정규식은 흔히 `(?:</태그>|$)`라 **안 닫힌 쪽지 뒤에 우리가 붙인 것(상태창 · 단추)까지 지운다** — 그래서 닫아 준다.
 편집기 미리보기는 innerHTML 그대로라 **둘 다 안 거친다**.
 
 **① 마크다운** — `markdownit({ html:true, breaks:true, typographer:true })` + `md.disable(['code'])`(들여쓴 코드 블록 끔).

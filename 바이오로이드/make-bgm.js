@@ -15,15 +15,21 @@ const TRACKS = [   // 유저가 고른 것 (2026-12-24)
   ['bgm_live', 'Coffee Lounge', '저녁 방송', '1 서양 판타지/플레이 - 필드 BGM/시설 - 학교/Coffee_Lounge_loop.ogg'],
   ['bgm_close', 'Memories6', '둘만의 시간', '2 현대/스토리 - 이벤트 BGM/차분함 - 감동적임, 따뜻함/Memories6_loop.ogg'],
   ['bgm_winter', 'Powder Snow', '겨울', '1 서양 판타지/플레이 - 필드 BGM/마을 - 겨울/Powder_Snow_loop.ogg'],
+  ['bgm_start', 'Daybreak', '인수하는 날', '2 현대/스토리 - 이벤트 BGM/차분함 - 밝음, 일상적임/Daybreak.ogg', [0.45, 95.6]],   // 되풀이용이 아니다 — 앞뒤의 빈 소리만 잘라 끝난 뒤 반 초 만에 다시 시작한다
+  ['bgm_day2', 'Laid Back', '낮의 일과', '1 서양 판타지/스토리 - 이벤트 BGM/감성적임 - 밝음, 일상적임/Laid_Back_loop.ogg'],
+  ['bgm_day3', 'Tea party', '낮의 일과', '1 서양 판타지/플레이 - 필드 BGM/시설 - 성, 저택/Tea_party_loop.ogg'],
+  ['bgm_night2', 'Nocturnal Bloom', '저녁과 밤', '1 서양 판타지/플레이 - 필드 BGM/마을 - 시골/Nocturnal_Bloom_loop.ogg'],
+  ['bgm_trip', 'Breeze4', '나들이', '1 서양 판타지/플레이 - 필드 BGM/자연 - 평야/Breeze4_loop.ogg'],
+  ['bgm_hard', 'Entangle', '힘든 날', '1 서양 판타지/스토리 - 이벤트 BGM/감성적임 - 슬픔, 진지함/Entangle_loop.ogg'],
 ];
 if (!FF || !fs.existsSync(FF)) { console.log('FFMPEG에 ffmpeg.exe 경로를 적어 주세요'); process.exit(1); }
 const run = (args, input) => execFileSync(FF, ['-v', 'error', ...args], { input, maxBuffer: 1 << 30 });
 const tag = (id, text) => { const t = Buffer.from(`\0${text}`, 'latin1'), h = Buffer.alloc(10); h.write(id, 0, 'latin1'); h.writeUInt32BE(t.length, 4); return Buffer.concat([h, t]); };
 fs.mkdirSync(OUT, { recursive: true });
-for (const [name, title, , file] of TRACKS) {
+for (const [name, title, , file, cut] of TRACKS) {   // cut = [처음, 끝] 초
   const src = path.join(SRC, file);
   const lufs = Number(/I:\s+(-?[\d.]+) LUFS/.exec(spawnSync(FF, ['-hide_banner', '-nostats', '-i', src, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stderr.split('Summary').pop())[1]);
-  const raw = run(['-i', src, '-ar', String(HZ), '-ac', '2', '-f', 'f32le', '-']), a = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), len = a.length / 2;
+  const raw = run([...(cut ? ['-ss', String(cut[0]), '-to', String(cut[1])] : []), '-i', src, '-ar', String(HZ), '-ac', '2', '-f', 'f32le', '-']), a = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), len = a.length / 2;
   const n = Math.round(len / FRAME), size = n * FRAME, gain = 10 ** ((LUFS - lufs) / 20), fit = new Float32Array(size * 2);
   for (let i = 0; i < size; i++) {   // 세 점이 아니라 네 점으로 잇는다(3차) — 끝에서는 처음으로 돌아간다
     const x = i * len / size, k = Math.floor(x), t = x - k;

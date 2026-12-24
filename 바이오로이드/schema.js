@@ -59,17 +59,26 @@ const SOUND = {
 
 const SUN = 'weekday == "일"';
 // 배경음악 (v1.46.0) — 소리/배경음악/의 mp3. 위에서부터 처음 맞는 곡. 곡은 유저가 골랐다(2026-12-24, 모두 PeriTune · 출처.txt)
+//   낮은 사흘, 밤은 이틀에 한 번씩 돌아간다 — 낮 곡 하나가 응답의 절반을 넘게 차지했다. 날이 바뀔 때만 바뀌니 읽는 도중에는 그대로다(밤은 새벽 다섯 시까지 한 밤)
+//   힘든 날 = 평일에 공과금이 밀려 있거나(이자와 한 단추로 낸다) 누가 쓰러져 있는 낮. 갚거나 일어나면 돌아온다
 //   둘만의 시간 = 행위 그림이 나온 때부터 그 글이 끝날 때까지. 담당 일(채취)의 그림은 일과라 안 바꾼다(PRODUCE)
 const tunes = (people, pictures, work) => {
-  const packs = people.filter((p) => pictures[p.key]?.scene?.length).map((p) => `${p.key}_scene`), day = 'hour >= 5 and hour < 17', town = `(${TOWN.LIST.map((p) => `location == ${JSON.stringify(p.name)}`).join(' or ')})`;
+  const packs = people.filter((p) => pictures[p.key]?.scene?.length).map((p) => `${p.key}_scene`), day = 'hour >= 5 and hour < 17', at = (list) => `(${list.map((p) => `location == ${JSON.stringify(p.name)}`).join(' or ')})`;
+  const down = people.map((p) => `(${p.id}_in and ${p.id}_down > 0)`).join(' or ');
   return [
     ...(packs.length ? [{ name: 'bgm_close', when: 'not cast_on', packs, skip: work }] : []),
     { name: 'bgm_live', when: 'cast_on' },
+    { name: 'bgm_start', when: `elapsed == 0 and ${day}` },   // 인수하는 날 — 프롤로그와 게임 방법. 일요일이라 그냥 두면 장터 곡이 나온다
     { name: 'bgm_rain', when: 'weather == "비"' },
+    { name: 'bgm_night2', when: `not (${day}) and (hour < 5 ? elapsed + 1 : elapsed) % 2 == 1` },
     { name: 'bgm_night', when: `not (${day})` },
     { name: 'bgm_winter', when: 'weather == "눈"' },
-    { name: 'bgm_town', when: `${SUN} or ${town}` },
+    { name: 'bgm_trip', when: at(TRIPS) },
+    { name: 'bgm_town', when: `${SUN} or ${at(TOWN.LIST)}` },
+    { name: 'bgm_hard', when: `owed > 0 or ${down}` },
     { name: 'bgm_winter', when: 'month == 12 or month <= 2' },
+    { name: 'bgm_day2', when: 'elapsed % 3 == 2' },
+    { name: 'bgm_day3', when: 'elapsed % 3 == 0' },
     { name: 'bgm_day' },
   ];
 };

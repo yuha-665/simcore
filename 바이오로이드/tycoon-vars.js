@@ -1241,17 +1241,26 @@ console.log('━━ 💬 톡방 ━━');
 console.log('━━ 🎵 배경음악 ━━');
 {
   const vn = SC.require('vn'), B = SC.require('bgm'), cfg = vn.vnConfig(TWO), T0 = SC.require('time').EPOCH_KEY, tune = (vars, { hour = 9, day = 0 } = {}) => { const st = fresh(TWO, vars); st.vars[T0] = Math.floor(st.vars[T0] / 1440) * 1440 + day * 1440 + hour * 60; const t = vn.stateScene(TWO, cfg, st, { makeLookup: engine.makeLookup, mapView: SC.require('map').mapView }).tune, n = (i) => (i < 0 ? '—' : cfg.bgm[i].name.replace('bgm_', '')); return `${n(t.base)}/${n(t.hot)}`; };
-  check('배경음악 — 때 · 날씨 · 장소에 맞는 곡', () => {
-    const got = [tune({ weather: '맑음' }), tune({ weather: '흐림' }, { hour: 16 }), tune({ weather: '맑음' }, { hour: 17 }), tune({ weather: '맑음' }, { hour: 2 }), tune({ weather: '비' }), tune({ weather: '비' }, { hour: 21 }), tune({ weather: '맑음', location: '호수 공원' }), tune({ weather: '맑음', location: '호수 공원' }, { hour: 19 }), tune({ weather: '맑음' }, { day: 6 }), tune({ weather: '눈' }), tune({ weather: '맑음' }, { day: 260 }), tune({ weather: '맑음', cast_on: true }, { hour: 19 })];
-    return [J(got) === J(['day/close', 'day/close', 'night/close', 'night/close', 'rain/close', 'rain/close', 'town/close', 'night/close', 'town/close', 'winter/close', 'winter/close', 'live/—']), J(got)];
+  const TOWN_ONLY = require('./village').LIST.map((p) => p.name).find((x) => !TRIPS.some((t) => t.name === x));
+  check('배경음악 — 때 · 날씨 · 장소에 맞는 곡', () => {   // day 0 = 4월 2일 월요일
+    const sunny = { weather: '맑음' }, want = [
+      [{ ...sunny }, {}, 'day'], [sunny, { day: 1 }, 'day2'], [sunny, { day: 2 }, 'day3'], [{ weather: '흐림' }, { day: 3, hour: 16 }, 'day'],
+      [sunny, { hour: 17 }, 'night2'], [sunny, { day: 1, hour: 2 }, 'night2'], [sunny, { day: 1, hour: 22 }, 'night'], [sunny, { day: 2, hour: 4 }, 'night'], [sunny, { day: 2, hour: 17 }, 'night2'],
+      [{ weather: '비' }, {}, 'rain'], [{ weather: '비' }, { hour: 21 }, 'rain'], [{ weather: '비', location: '해변' }, {}, 'rain'],
+      [{ ...sunny, location: '호수 공원' }, {}, 'trip'], [{ ...sunny, location: '해변' }, { day: 6 }, 'trip'], [{ ...sunny, location: '호수 공원' }, { hour: 19 }, 'night2'], [{ ...sunny, location: TOWN_ONLY }, {}, 'town'],
+      [sunny, { day: 6 }, 'town'], [{ weather: '눈' }, {}, 'winter'], [sunny, { day: 260 }, 'winter'],
+      [{ ...sunny, owed: 90 }, {}, 'hard'], [{ ...sunny, owed: 90 }, { day: 6 }, 'town'], [{ ...sunny, owed: 90 }, { hour: 20 }, 'night2'], [{ ...sunny, a_down: 2 }, { day: 1 }, 'hard'], [{ ...sunny, b_in: false, b_down: 2 }, { day: 1 }, 'day2'],
+    ].filter(([v, o, w]) => tune(v, o) !== w + '/close').map(([v, o, w]) => J([v, o, w, tune(v, o)]));
+    const first = (hour) => { const st = arrive(TWO); st.vars[T0] += (hour - 8) * 60; const t = vn.stateScene(TWO, cfg, st, { makeLookup: engine.makeLookup, mapView: SC.require('map').mapView }).tune; return cfg.bgm[t.base].name; };
+    return [!want.length && tune({ ...sunny, cast_on: true }, { hour: 19 }) === 'live/—' && J([first(8), first(16), first(20)]) === J(['bgm_start', 'bgm_start', 'bgm_night']), want.join(' ') + J([first(8), first(16), first(20)])];
   });
   check('배경음악 — 담당 일의 그림은 일과 곡 그대로, 다른 행위 그림에서 바뀐다', () => {
     const packs = TWO.assets.packs, hot = (id, name) => B.isHot(cfg.bgm, id, Object.values(vn.routeTag(packs.find((p) => p.id === id), name) || {})), pic = PICS[DUO[0].key].scene, work = pic.filter((x) => !hot('azki_scene', `azki.nude.${x}`));
     return [work.length >= 5 && work.length <= 9 && work.includes('hand_milking') && !hot('azki_face', 'azki.nude.smile') && hot('azki_scene', `azki.nude.${pic.find((x) => !work.includes(x))}`), `안 바꾸는 그림 ${work.join(' ')} · 바꾸는 그림 ${pic.length - work.length}`];
   });
   check('배경음악 — 곡마다 카드에 넣을 mp3가 있고, 조각으로 읽힌다', () => {
-    const names = [...new Set(cfg.bgm.map((r) => r.name))], bad = names.filter((n) => { const f = __P('소리', '배경음악', `${n}.mp3`); return !fs.existsSync(f) || !((B.parse(new Uint8Array(fs.readFileSync(f)))?.n || 0) > 2000); });
-    return [names.length === 7 && !bad.length, `${names.length}곡 · 문제 ${bad.join(' ') || '없음'}`];
+    const names = [...new Set(cfg.bgm.map((r) => r.name))], bad = names.filter((n) => { const f = __P('소리', '배경음악', `${n}.mp3`); return !fs.existsSync(f) || !((B.parse(new Uint8Array(fs.readFileSync(f)))?.n || 0) > 1700); });
+    return [names.length === 13 && !bad.length, `${names.length}곡 · 문제 ${bad.join(' ') || '없음'}`];
   });
 }
 

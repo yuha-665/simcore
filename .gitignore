@@ -20,3 +20,5 @@ simcore-save-*.json
 # 출처·검증 기록은 docs/기여-UI개조판-v0.61.md 에 남아 있다.
 개조판_simcore.plugin.js
 테스트/_clibridge_gen.js
+# 시연 짤의 원본 영상 — make-clips.js로 다시 뽑는다
+배포/가이드북/짤/mp4/

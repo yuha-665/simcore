@@ -119,6 +119,10 @@ const SND = { se_pop: wav(0.3), se_mad: wav(0.32), se_shy: wav(0.34).replace('au
     await p.waitForTimeout(600); eq('스크롤 — 가만히 있으면 한 번뿐', await heard(p), []);
     await p.evaluate(async () => { const x = [...document.querySelectorAll('.x-risu-sim-vn-box')].at(-1); for (const i of [2, 3, 4, 6]) { const m = x.querySelector(`.x-risu-sim-vn-s-${i}`), a = x.getBoundingClientRect(); x.scrollTop += m.getBoundingClientRect().top - a.top - a.height * 0.3; await new Promise((ok) => setTimeout(ok, 50)); } }); await p.waitForTimeout(1100);   // 페이지 안에서 한 번에 — 오가는 시간이 끼면 바쁜 PC에서는 '머문' 것이 된다
     eq('스크롤 — 휙 지나친 그림은 조용하다', await heard(p), []);
+    for (let i = 0; i < 3; i++) await p.evaluate(async () => {   // 멈췄다가 곧(0.11초) 다시 굴린다 — 멈춘 줄 알고 지나가던 그림의 소리를 내지 않는다 (v1.50.3)
+      const x = [...document.querySelectorAll('.x-risu-sim-vn-box')].at(-1), go = (i) => { const m = x.querySelector(`.x-risu-sim-vn-s-${i}`), a = x.getBoundingClientRect(); x.scrollTop += m.getBoundingClientRect().top - a.top - a.height * 0.3; }, rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
+      x.scrollTop = 0; await rest(700); const end = new Promise((ok) => document.addEventListener('scrollend', ok, { once: true, capture: true })); go(2); await end; await rest(105); go(4); await rest(50); go(6); await rest(700);
+    }); eq('★ 스크롤 — 멈추는 듯하다 다시 굴리면 지나간 그림은 조용하다', await heard(p), []);
     await to(3); eq('스크롤 — 거슬러 올라가면 안 난다', await heard(p), []);
     await to(4); const again = await p.evaluate(() => [MOVED[0]?.[1] - PUT[0], pose()]); ck('스크롤 — 다가오기도 소리가 먼저', close(again[0]) && again[1] > 1.05, J(again)); eq('스크롤 — 다시 내려가면 난다', await rings(p), ['se_shy']);
     await p.evaluate(() => T.paint()); await p.waitForTimeout(500); await heard(p);

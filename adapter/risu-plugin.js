@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.50.2
-//@display-name SimCore (시뮬 엔진) v1.50.2 🎮 시작 화면
+//@version 1.50.3
+//@display-name SimCore (시뮬 엔진) v1.50.3 🎮 시작 화면
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,9 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.50.3 ───────────────────────────────────────────────
+// - 스크롤로 읽다가 멈추는 듯 다시 굴리면, 지나가던 그림의 소리가 가끔 나던 것. 멈춘 자리에 그대로 있을 때만 난다.
 //
 // ── v1.50.2 ───────────────────────────────────────────────
 // 스크롤로 읽을 때 표정 소리가 빠지던 것 (2026-12-24 실기 — 카나타의 첫 응답. 버튼형은 났다)
@@ -7541,13 +7544,16 @@
       vnFree(used);
     }
   }
-  /** 스크롤로 읽을 때 — 가만히 멈춘 그림에서만. 앞으로 나아갔으면 소리도, 되짚었으면 조용히 자세만. ended = 스크롤이 멈췄다는 신호를 받고 왔다(순찰은 한 바퀴 0.2초를 가만히 있어야 멈춘 것으로 본다) */
-  async function vnStill(me, top, used, ended = false) {
-    const head = await vnPart(top.el, 'sim-vn-top', used), y = head && (await head.getBoundingClientRect()).top;   // 글 맨 위 자 — 그림 표식은 0번이 없을 수 있다(시작 층, v1.50.2)
+  /** 글 맨 위 자의 높이 — 얼마나 내렸나 */
+  async function vnTopY(root, used) { const el = await vnPart(root, 'sim-vn-top', used); return el ? (await el.getBoundingClientRect()).top : null; }
+  /** 스크롤로 읽을 때 — 가만히 멈춘 그림에서만. 앞으로 나아갔으면 소리도, 되짚었으면 조용히 자세만. endY = 스크롤이 멈췄다는 신호를 받았을 때의 자리(순찰은 두 바퀴 같은 자리여야 멈춘 것으로 본다) */
+  async function vnStill(me, top, used, endY = null) {
+    const y = await vnTopY(top.el, used);   // 글 맨 위 자 — 그림 표식은 0번이 없을 수 있다(시작 층, v1.50.2)
     if (y == null) return;
     const s = me.still && me.still.n === top.n ? me.still : (me.still = { n: top.n, y: null, moved: false, k: null });
-    if (s.y == null || Math.abs(y - s.y) > 1) { s.y = y; s.moved = true; if (!ended) return; }
+    if (s.y == null || Math.abs(y - s.y) > 1) { s.y = y; s.t = Date.now(); s.moved = true; if (endY == null) return; }
     if (!s.moved) return;
+    if (endY == null ? Date.now() - s.t < VN_STAY : Math.abs(y - endY) > 1) return;   // 그사이 또 굴렸다(v1.50.3) — 지나가는 그림이다. 다음 멈춤 신호나 순찰이 본다
     s.moved = false;
     const box = await vnPart(top.el, 'sim-vn-box', used), b = await box.getBoundingClientRect();
     const marks = await vnList(top.el, '[class*="sim-vn-s-"]', used), tops = await Promise.all(marks.map(async (el) => (await el.getBoundingClientRect()).top));
@@ -7566,11 +7572,10 @@
   async function vnEnd(me) {
     if (vnFs !== me || me.paged) return;
     const no = me.endNo = (me.endNo || 0) + 1, used = [];
-    await new Promise((ok) => setTimeout(ok, VN_STAY));
-    if (vnFs !== me || me.paged || me.endNo !== no) return;
+    const look = async () => { const top = (await vnFrames(used)).find((q) => q.n === me.n); return top && { top, y: await vnTopY(top.el, used) }; };
     try {
-      const top = (await vnFrames(used)).find((q) => q.n === me.n);
-      if (top && vnFs === me && me.endNo === no) await vnStill(me, top, used, true);
+      const [was] = await Promise.all([look(), new Promise((ok) => setTimeout(ok, VN_STAY))]);
+      if (was && was.y != null && vnFs === me && !me.paged && me.endNo === no) await vnStill(me, was.top, used, was.y);
     } catch { /* 순찰이 마저 본다 */ } finally { vnFree(used); }
   }
 

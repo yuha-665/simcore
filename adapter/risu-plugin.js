@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.49.0
-//@display-name SimCore (시뮬 엔진) v1.49.0 👋 첫 화면
+//@version 1.49.1
+//@display-name SimCore (시뮬 엔진) v1.49.1 👋 첫 화면
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,12 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.49.1 ───────────────────────────────────────────────
+// 화면의 상태창이 제자리에서 안 바뀌던 것 (2026-12-24 실기 — 장터에서 팔았는데 "채팅 속 상태창은 다음 메시지에서 갱신돼요")
+// - 리수바드의 요소 껍데기에는 id를 읽는 메서드가 없는데 그걸 불러 매번 조용히 건너뛰고 있었다. 번호로 찾는다. 태블릿에서 처리한 것 · 누른 단추 · 가져온 세이브가
+//   메시지 안의 상태창에 바로 보인다. 보던 탭과 접어 둔 것은 그대로다. 그 껍데기를 흉내 낸 진짜 크롬 시험을 뒀다(test-status-dom).
+// - statusUI.start — 플러그인이나 스키마를 막 넣어 인사말이 벌써 그려져 있던 채팅에도 바로 뜬다(클릭 조작 권한이 있을 때).
 //
 // ── v1.49.0 ───────────────────────────────────────────────
 // 👋 새 채팅의 첫 화면 (2026-12-24, 유저 — "새채팅가면 시작부터 심코어 패널이 안보이니") — 둘 다 적은 봇만. 안 적은 봇의 화면은 그대로다.
@@ -5365,6 +5371,7 @@
   // 마지막 out 스냅샷 인덱스 = 패널 쓰기의 저장 앵커. ⚠ 최초 loadForCurrentChar()가
   // v1.0.4부터 이 값을 쓰므로 선언이 그보다 앞에 있어야 한다 (TDZ — utilBtn류와 같은 사연).
   let lastOutIndex = -1;
+  let startDrawn = 0;   // display 훅이 인사말 밑 상태창을 그려 준 때 (v1.49.1)
   let viewLen = -1, greetings = [];   // 지금 채팅의 메시지 수 · 이 카드의 인사말 조각 (v1.49.0 첫 화면)
   let panelStatus = { state: 'init', charName: null, report: null }; // 패널 표시용
   let panelWarnOpen = false; // 상태칸 경고 접기 상태 — renderPanel이 매 턴 다시 그려도 유지 (v1.9.10)
@@ -5421,6 +5428,7 @@
       // 클릭 조작은 심코어 봇이 실제로 로드됐을 때 한 번만 켠다 — 권한 확인창이
       // 심코어를 안 쓰는 유저에게까지 뜨면 안 된다
       if (session) { try { await initClickControls(); } catch (e) { console.log('[simcore] 클릭 조작 초기화 실패:', e.message); } }
+      try { startBoxSoon(); } catch { /* 부팅 중 */ }   // 이미 그려진 인사말 (v1.49.1)
     }
   }
 
@@ -5812,6 +5820,7 @@
       if (schema?.statusUI?.start !== true || schema.statusUI.mode === 'off' || !isGreeting(content)) return '';
       await capWait(syncToViewOnce(true), VIEW_SYNC_CAP_MS);
       if (!session || schema?.statusUI?.start !== true || viewLen !== 0) return '';
+      startDrawn = Date.now();
       return renderStatusHtml(schema, session.current, null, currentActionStates(), { includeStyle: true, uid: 'start', opens: statusOpens() });
     } catch (e) { console.log('[simcore] 첫 화면 상태창 실패:', e.message); return ''; }
   }
@@ -10287,52 +10296,45 @@
   // 실패면 false를 돌려 호출자가 "다음 메시지에서 갱신" 안내를 붙이게 한다.
   // [live-test] SafeElement innerHTML 대입이 실제 반영되는지 웹리스에서 확인 필요.
   let refreshNonce = 0; // 되읽기 검증용 일련번호 — 렌더마다 숨은 스팬에 박아 "내가 쓴 판"임을 확인
+  /**
+   * 메시지 파이프라인이 붙이는 x-risu- 접두를 우리가 붙인다 — 제자리 쓰기는 파이프라인을 안 탄다 (v0.86.5 실사고: 접두 없이 갈아 끼우면
+   * 이미 접두된 CSS와 안 맞아 상태창이 통짜 글로 깨진다). x-risu-·hljs로 시작하면 그대로라 거듭 태워도 같다. <style>의 선택자도 같이 (v1.49.1)
+   */
+  function chatPrefix(html) {
+    const add = (c) => (/^(x-risu-|hljs)/.test(c) ? c : 'x-risu-' + c);
+    return html.replace(/<style>([\s\S]*?)<\/style>/g, (_, css) => `<style>${css.replace(/[^{}]+(?=\{)/g, (sel) => (/^\s*@/.test(sel) ? sel : sel.replace(/\.(-?[A-Za-z_][\w-]*)/g, (m, c) => '.' + add(c))))}</style>`)
+      .replace(/class="([^"]*)"/g, (_, cls) => `class="${cls.split(/\s+/).filter(Boolean).map(add).join(' ')}"`);
+  }
+
   async function refreshStatusDom() {
     if (!session || !schema || hitState !== 'on' || !hitDoc) return false;
+    const used = [];
     try {
-      const els = await hitDoc.querySelectorAll('[class*="sim-status"]');
-      const n = typeof els.length === 'function' ? await els.length() : els.length;
+      // 지금 창만 찾는다 — 과거 창은 display 훅의 스냅샷 렌더가 진실이다(v1.14.8). 앵커보다 새 번호는 지금으로 본다(v1.5.1). 'start' = 새 채팅의 인사말 밑 (v1.49.0).
+      // ⚠ 리수의 요소에는 id를 읽는 길이 없다 (v1.49.1 — 리수바드 1.1.9 확인). 전엔 없는 getId를 불러 매번 조용히 건너뛰었고, 상태창이 한 번도 제자리에서 안 바뀌었다
+      const last = lastOutIndex >= 0 ? lastOutIndex : (histStates.size ? Math.max(...histStates.keys()) : -1);
+      const uids = last >= 0 ? [0, 1, 2, 3].map((k) => String(last + k)) : ['start', '0', '1', '2', '3'];
+      const found = (await Promise.all(uids.map(async (uid) => (await vnList(hitDoc, `#simst-${uid}`, used)).filter(Boolean).map((el) => [uid, el])))).flat();
       let verified = false;
-      for (let i = 0; i < n; i++) {
-        const el = typeof els.at === 'function' ? await els.at(i) : els[i];
-        if (!el) continue;
-        const eid = String(await safeCall(el, 'getId', 'id') ?? '');
-        const m = /^simst-([A-Za-z0-9_-]+)$/.exec(eid);
-        if (!m) continue;
+      for (const [uid, el] of found) {
+        used.push(el);
         // 갱신 전에 지금 보고 있는 탭을 붙잡아 둔다 — 라디오를 새로 쓰면 checked가 기본
         // (첫 탭)으로 돌아가, 칩을 누를 때마다 보던 탭이 첫 탭으로 튕긴다 (v0.87.1 —
         // 탭이 13장이 되면서 실기에서 "누르면 상태창이 널뛴다"로 체감된 문제).
-        let tabIdx = -1;
+        let tabIdx = -1, folded = false;
         try {
           const cur = await el.querySelector('input:checked');
           if (cur) {
             const tm = /(?:sim-tabin|mp-in)-(\d+)/.exec(String(await safeCall(cur, 'getClassName', 'className') ?? '')); // 템플릿 탭(mp-in)도 (v1.14.8 — 전엔 칩을 누를 때마다 첫 탭으로 튕겼다)
             if (tm) tabIdx = +tm[1];
           }
+          const box = await el.querySelector('details');   // 접어 둔 상태창은 접힌 채로 (v1.49.1)
+          folded = !!box && !(await box.matches('[open]'));
         } catch {}
-        // 과거 메시지에는 범례를 찍지 않는다 (v1.5.1) — display 렌더와 같은 기준.
-        // 여기서 전부에 찍으면 과거 메시지에도 ✅가 잠깐 들어갔다가, 리수가 다시 그리는
-        // 순간 display 규칙(범례 없음)으로 되돌아가 "눌렀는데 사라진다"가 된다.
-        const uidNum = Number(m[1]);
-        const lastIdxNow = lastOutIndex >= 0 ? lastOutIndex
-          : (histStates.size ? Math.max(...histStates.keys()) : -1);
-        const isLast = !(isFinite(uidNum) && lastIdxNow >= 0 && uidNum < lastIdxNow);
-        // 과거 창은 건드리지 않는다 (v1.14.8) — 전엔 과거 창에도 현재 값·현재 갈림길을 칠해 리수가 다시 그릴 때까지 값이 왔다 갔다 했고,
-        // 창마다 RPC 6왕복이라 클릭이 몇 초씩 걸렸다. display 훅의 스냅샷 렌더가 과거 창의 진실이다
-        if (!isLast) continue;
-        const html = renderStatusHtml(schema, session.current,
-          isLast ? lastChangeLog : null, isLast ? currentActionStates() : null,
-          { includeStyle: false, uid: m[1], opens: statusOpens() });
+        const html = renderStatusHtml(schema, session.current, lastChangeLog, currentActionStates(), { includeStyle: false, uid, opens: statusOpens() });
         // 루트 껍데기는 이미 DOM에 있다 — 본체만 갈아 끼운다
-        const raw = html.replace(/^<div class="sim-status"[^>]*>/, '').replace(/<\/div>$/, '');
-        // ⚠ 클래스 접두 (v0.86.5) — 리수 메시지 파이프라인은 모든 class에 x-risu-를 붙이고
-        // <style> 선택자도 같이 접두한다. 접두 없이 갈아 끼우면 이미 접두된 메시지 CSS와
-        // 안 맞아 상태창이 통짜 텍스트로 깨진다 (실사고: 범례 클릭마다 상태창이 무너짐 —
-        // v0.86.2가 클릭에 즉시 갱신을 물리면서 드러났다). 파이프라인 규칙 그대로:
-        // x-risu-·hljs로 시작하면 그대로, 아니면 접두. 재갱신에도 멱등이다.
-        let inner = raw.replace(/class="([^"]*)"/g, (mm, cls) =>
-          `class="${cls.split(/\s+/).filter(Boolean)
-            .map((c) => /^(x-risu-|hljs)/.test(c) ? c : 'x-risu-' + c).join(' ')}"`);
+        let inner = chatPrefix(html.replace(/^<div class="sim-status"[^>]*>/, '').replace(/<\/div>$/, ''));
+        if (folded) inner = inner.replace(/<details open/, '<details');
         // 붙잡아 둔 탭을 되살린다 — 새 렌더의 checked(첫 탭)를 지우고 그 자리 라디오에 단다.
         // 탭 수가 줄어 자리가 사라졌으면(게이트 변화) 그냥 기본 첫 탭으로 둔다.
         if (tabIdx > 0 && new RegExp(`(?:sim-tabin|mp-in)-${tabIdx}[" ]`).test(inner)) {
@@ -10342,6 +10344,7 @@
         // 되읽기 검증 표식 — setInnerHTML은 기본 DOMPurify를 타서 마크업이 정규화된다
         // (실측: <details open> → open="") — 원문 앞부분 비교는 항상 어긋난다 (v0.87.1에서
         // 발견). 렌더마다 숨은 스팬에 일련번호를 박고 그게 되읽히는지로만 확인한다.
+        // 이 스팬은 리수가 그 글을 다시 그릴 때도 쓸모가 있다 — 자식 수가 달라 리수가 조각을 견주지 않고 통째로 새로 그린다.
         const nonce = `x-risu-sim-refnonce-${++refreshNonce}`;
         inner += `<span class="${nonce}" style="display:none"></span>`;
         try {
@@ -10356,6 +10359,42 @@
       }
       return verified;
     } catch (e) { console.log('[simcore] 상태창 즉시 갱신 실패:', e.message); return false; }
+    finally { vnFree(used); }
+  }
+
+  // ── 이미 그려진 인사말 (v1.49.1) ── 플러그인이나 스키마를 막 넣은 채팅에서는 인사말이 벌써 그려져 있고, 리수는 훅이 새로 달려도 다시 안 그린다.
+  // 그래서 처음 받은 사람은 채팅을 나갔다 들어와야 상태창을 봤다. 클릭 조작 권한이 있으면 리수가 그리는 칸(painter) 바깥에 끼운다 —
+  // 안에 끼우면 리수가 다음에 견줘 그릴 때 헷갈린다. 리수가 제 손으로 그리거나 첫 말을 보내면 뺀다.
+  let startBoxed = false;
+  async function startBox() {
+    if (hitState !== 'on' || !hitDoc) return;
+    const want = !!session && schema?.statusUI?.start === true && schema.statusUI.mode !== 'off' && viewLen === 0 && !turnLocked();
+    if (!want && !startBoxed) return;
+    const used = [];
+    try {
+      const mine = (await vnList(hitDoc, '[class*="sim-startbox"]', used)).filter(Boolean);
+      used.push(...mine);
+      const own = want && await hitDoc.querySelector('[data-painter-body] #simst-start');
+      if (own) used.push(own);
+      if (!want || own) { await Promise.all(mine.map((el) => el.remove())); startBoxed = false; return; }
+      if (mine.length || Date.now() - startDrawn < 3000) return;   // 훅이 막 그려 준 것이 화면에 들어오는 중이다
+      const body = await hitDoc.querySelector('[data-chat-index="-1"] [data-painter-body]'), at = body && await body.getParent();
+      used.push(body, at);
+      if (!at) return;
+      const box = await hitDoc.createElement('div');
+      used.push(box);
+      await box.addClass('x-risu-sim-startbox');
+      // 상자로 한 겹 싼다 — 맨 앞의 <style>은 DOMPurify가 머리로 보내 버린다
+      await box.setInnerHTML(`<div>${chatPrefix(renderStatusHtml(schema, session.current, null, currentActionStates(), { includeStyle: true, uid: 'start', opens: statusOpens() }))}</div>`);
+      startBoxed = true;
+      await at.appendChild(box);
+    } catch (e) { console.log('[simcore] 인사말 밑 상태창 끼우기 실패:', e.message); }
+    finally { vnFree(used); }
+  }
+  /** 조금 뒤에 본다 — 리수가 같은 인사말을 그리는 중일 수 있다. 늦게 그려지는 화면을 위해 한 번 더 */
+  function startBoxSoon() {
+    if (schema?.statusUI?.start !== true && !startBoxed) return;
+    for (const ms of [700, 3500]) setTimeout(() => { startBox().catch(() => {}); }, ms);
   }
 
   // ⚠ 스캔은 병렬로 (v0.87.1). 예전엔 후보마다 at(i)·getBoundingClientRect를 **차례로**

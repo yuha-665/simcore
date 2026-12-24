@@ -245,7 +245,7 @@ v1.52.0부터 고를 수 있는 절을 전부 적는다(`time` · `checks` · `p
 통짜 재생성 없이 **바꿀 부분만** 패치 JSON으로 받는 경로. 1층 ✍ 창작의 내장 생성과
 2층 붙여넣기가 **같은 계획·충돌·적용 UI를 공유**한다.
 
-- 패치 형식: `{ patchVersion: 1, add, update, remove, randomEventsChance, note }` — `note`(v1.21.0, 800자)는 패치로 못 넣는 것의 안내로 변경 계획 상자에 💡, 병합엔 안 든다. 섹션 키는 평평
+- 패치 형식: `{ patchVersion: 1, add, update, remove, randomEventsChance, note, asks }` — `asks`(v1.57.0)는 아래 「🤝 맡길 일」, `note`(v1.21.0, 800자)는 패치로 못 넣는 것의 안내로 변경 계획 상자에 💡, 병합엔 안 든다. 섹션 키는 평평
   (`vars`/`derived`/`checks`/`events`/`randomEvents`/`directives`/`actions`/`allow`)
 - **add가 기존 id와 겹치면 정지** → 항목별 3지선다 (교체 / 새 id로 추가=패치 내 참조 일괄 개명 / 건너뛰기·기본)
 - **같은 id를 remove+add에 같이 넣으면 거부** — 갈아엎기도 update(전문 다시 쓰기)로
@@ -456,7 +456,9 @@ h4 `보조 AI가 조정할 수 있는 변수와 한도` — `증가 한도`·`�
 `FEATURE_MAP`(`core/editor.js`, 규칙 상수 뒤) 표 하나 — 기능 17종의 `keys`·`where`(탭)·`what`·`need`(준비물)·`on(schema)`·`words`·`rules`(SCHEMA_*_RULES). `PATCH_OFF_SPOTS` = 기능은 아니지만 패치로 못 고치는 자리 6곳. 합치면 patch.js `UNSUPPORTED_HINT` 전부(simcore 제외).
 
 - **지도**(`featureMapLines(schema)`): 패치·통짜 규격서에 실린다. schema를 주면 켜진 기능에 ✅. 머리 규칙 = 시스템 기능이 맞는 일은 그 기능을 먼저, 흉내 내지 말 것(사용자가 액션을 고르면 따른다).
-- **준비와 안내**(`PATCH_FEATURE_RULES`, 패치 규격서만): 패치 섹션은 8개뿐, 기능의 준비물(지갑·목록 변수)은 패치로, 나머지는 `note`에 어느 탭에서 무엇을. 할 일이 없으면 `{"note":"…"}` 하나.
+- **준비와 안내**(`PATCH_FEATURE_RULES(mode)`, 패치 규격서만): 패치 섹션은 8개뿐, 기능의 준비물(지갑·목록 변수)은 패치로. 기능 자체는 mode마다 다르다 — `'asks'`(✨ 창작 · 🗂 정리)는 최상위 `asks`로 맡기고, `'chat'`(💬 대화)은 "🗂를 누르면 맡기는 단추가 나온다"고 안내하고, 없음(복사해 가는 규격서)은 전처럼 `note`에 어느 탭에서 무엇을.
+- **🤝 맡길 일**(`asks`, v1.57.0): `[{ tab, want }]` — `ASK_TABS`(TAB_SLICES의 열쇠 17곳)만, `sanitizeAsks`가 거른다. `askBox`가 [▶ … 맡기기] 단추를 그리고 `runAsk`가 그 탭의 `runTabGenerate`를 부른다(검사 · 사라지는 것 확인 · 되돌리기는 탭 것 그대로). 준비물이 든 제안이 떠 있으면 잠긴다. **새 탭 AI 창구를 만들면 `ASK_TABS`에도** — `test-asks`가 표와 대조한다. 까닭: "[에셋 관리자]에서 손으로 고쳐 주세요"로 끝난 답 앞에서 유저가 멈췄다(2026-12-25).
+- **미리 넣어 보기**(`dryRun`, v1.57.0): 창작 · 정리의 패치는 보여 주기 전에 `applyPatch`까지 해 보고, 검증에 걸리면 까닭을 붙여 한 번 더 시킨다. 두 번째도 걸리면 오류를 단 채 보여 준다.
 - **현황**(`featureDigestLines`, 다이제스트 끝): 켜진 기능의 설정 요약(css 제외, 글 80자·줄 700자) + 쓰는 변수 remove 금지. 편성표·달력·비밀·무대 뒤·시간은 자기 절이 있고, 막은 이름·해금만.
 - **규격**(`featureRuleLines(talk)`, 규격서 끝): 대화에 나온 기능만 최근 순 셋까지. 켜져 있기만 하면 안 싣는다(현황이 값을 준다 — 얼헌이면 매 턴 9KB). talk = 대화는 실리는 이력(`chatTalkText`), 🗂는 대화록 + 추가 요청, ✨는 요청문.
 - **지도에 줄이 없는 규격** (`FEATURE_TALK`, v1.52.0): 태블릿 · 하루 닫기 · 주간 일정 · VN 무대 · 시작 화면 · 에셋 팩 · 톡방은 대화에 그 말이 나올 때만 규격이 실린다. 지도는 매 턴 나가 5KB 상한이 있어 줄을 더 못 둔다(지금 남은 자리 몇 바이트).

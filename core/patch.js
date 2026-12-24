@@ -92,7 +92,7 @@ function parsePatch(raw) {
     return { ok: false, errors: [`지원하지 않는 patchVersion: ${obj.patchVersion} (지원: 1)`] };
 
   for (const k of Object.keys(obj)) {
-    if (!['patchVersion', 'add', 'update', 'remove', 'randomEventsChance', 'note'].includes(k))
+    if (!['patchVersion', 'add', 'update', 'remove', 'randomEventsChance', 'note', 'asks'].includes(k))
       err(`패치 최상위에는 add/update/remove만 옵니다 — '${k}'는 알 수 없음`
         + (SECTION_KEYS.includes(k) ? ` (새 항목이면 add 안에, 기존 수정이면 update 안에 넣으세요)` : ''));
   }
@@ -100,6 +100,8 @@ function parsePatch(raw) {
   const patch = { add: {}, update: {}, remove: {} };
   // 패치로 못 넣는 일의 안내 (v1.21.0) — 변경 계획 상자에 그대로 보인다. 병합과는 무관한 말이라 계획·적용은 이 칸을 안 읽는다
   if (typeof obj.note === 'string' && obj.note.trim()) patch.note = obj.note.trim().slice(0, 800);
+  // 패치로 못 고치는 기능을 그 기능의 AI에게 맡길 일 (v1.57.0) — note처럼 계획·적용은 안 읽는다. 거르기는 편집기 sanitizeAsks
+  if (Array.isArray(obj.asks) && obj.asks.length) patch.asks = obj.asks.slice(0, 8);
   // 랜덤 이벤트 발동률 — 섹션이 아니라 randomEvents의 설정값이다. 첫 랜덤 이벤트를
   // 패치로 추가할 때 이게 없으면 병합 결과가 검증(0~1 필요)에서 무조건 죽으므로 받아준다.
   const takeChance = (v, where) => {

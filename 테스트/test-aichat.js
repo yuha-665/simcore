@@ -33,7 +33,7 @@ ck('실험대 스키마 유효', validateSchema(BASE).ok, validateSchema(BASE).e
   ck('★ 대화에선 JSON을 붙이지 않는다 — 반영은 [🗂 정리해서 반영] (v1.16.0)', full.includes('JSON을 붙이지 않습니다') && full.includes('🗂 정리해서 반영'), '');
   ck('확인이 필요하면 먼저 묻는다', full.includes('먼저 물으세요'), '');
   ck('적용됨/적용되지 않음 표식 설명', full.includes('[적용됨') && full.includes('[적용되지 않음]'), '');
-  ck('패치 못 다루는 절은 말로 안내', full.includes('statusUI') && full.includes('말로 안내'), '');
+  ck('패치 못 다루는 절 — 기능은 맡기는 단추로, 거기 없는 자리만 말로 (v1.57.0)', full.includes('statusUI') && full.includes('맡기는 단추') && full.includes('말로 알려 주세요'), '');
   ck('★ 빈 작업본 규약은 큰 그림 상담 (JSON 없음)', blank.includes('큰 그림') && blank.includes('JSON을 붙이지 않습니다') && !blank.includes('패치 JSON 코드펜스'), '');
   ck('빈 작업본엔 "이미 있는 항목" 언급 없음', !blank.includes('이미 있는 항목') && !blank.includes('statusUI'), '');
 }

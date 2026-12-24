@@ -104,6 +104,9 @@ RisuAI main 소스로 확인 (`ChatBody.svelte` · `translator.ts`, 2026-09-21. 
   메타에도 없으면 `getModelInfo` 폴백(OpenAICompatible, 화면에 `pluginmodel:::`가 붙어 보임)이라 다른 오류가 난다. 페이지를 새로 열면 두 목록이 다시 맞는다.
   리스바드 0.9.86은 `v3PluginInstances.map`이 순회 중 splice해서 플러그인을 하나 걸러 재시작을 건너뛴다 — 건너뛴 프로바이더는 새로고침 전까지 이 상태다 (공식 main은 복사본 순회로 수정됨).
   문구로 빌드를 가린다: 공식 main은 `Please`, 리스바드·포켓리스 1.8.1은 `please` (2026-11-01 실측)
+- **`runLLMModel`은 리수의 재시도(`requestRetrys`)도 폴백 목록도 안 탄다** — `requestChatDataMain`으로 바로 간다. 잠깐 끊긴 호출은 우리가 한 번 더 부른다(v1.58.0 `auxAsk`).
+  보조 모델은 **프롬프트 프리셋마다 따로**이고 채팅이 프리셋에 묶인다(`chat.bindedBotPreset`). 제공처가 모델을 없애면(`HTTP 400 model_deprecated`) 그 프리셋에 묶인 채팅만 매 턴 `{ type:'fail' }`인데 본문은 멀쩡히 온다 —
+  유저 실사고 2026-12-25. 호출 기록은 `save/request-logs/usage.jsonl`(source `sub` · success · model)에 남는다.
 - 클래식 경로에서 `otherAx`는 `db.seperateModelsForAxModels`가 켜져 있으면 `db.seperateModels.otherAx`를
   쓰고, 아니면 `db.subModel`. **`submodel`에는 그런 분리 키가 없다**
   그래서 **보조 모델 분리를 켜면 심코어의 두 경로가 다른 칸을 볼 수 있다** — 직접 호출(`runLLMModel` `submodel`)은 [보조 모델] 버튼만 보고, 루아 브리지(`axLLM`)는 OtherAx 칸이 차 있으면 그쪽을 본다. 루아는 `requestChatData`를 지나므로 폴백 목록(`db.fallbackModels.otherAx`)도 탄다.

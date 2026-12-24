@@ -18,7 +18,7 @@
 const engine = require('./engine');
 const { SnapshotStore, mapLimited } = require('./store');
 const IO_CONCURRENCY = 12; // 샌드박스 브리지 동시 요청 수 (너무 키우면 브리지가 밀린다)
-const { seededRng, makeUnstableRng } = require('./rng');
+const { seededRng, makeUnstableRng, hashStr } = require('./rng');
 const { PROFILE_KEY } = require('./profile'); // 🔀 프로필 (v1.24.0) — 상태 예약 키 sim_profile
 
 /** 키 순서에 안 흔들리는 직렬화 — 스냅샷을 두 경로로 만들면 키 순서가 달라질 수 있다 */
@@ -38,6 +38,15 @@ function lineageKey(schema, state) {
   const s = engine.reconcileState(schema, JSON.parse(JSON.stringify(state)));
   const { armed, ...meta } = s.meta || {};
   return stableJson({ ...s, meta });
+}
+
+/**
+ * 응답 뒤의 상태 지문 (v1.58.0) — 보조가 답하지 못한 응답을 나중에 다시 받을 때, 그사이 유저가 손댔는지(산 것 · 고친 값) 안다.
+ * 걸어 둔 액션과 고른 선택지는 뺀다 — 다시 계산해도 그대로 이어 줄 수 있다.
+ */
+function stateMark(state) {
+  const { armed, pendingChoicePick, auxMiss, ...meta } = state?.meta || {};
+  return hashStr(stableJson(JSON.parse(JSON.stringify({ ...state, meta })))).toString(36);   // 저장했다 읽은 것과 같게
 }
 
 class SimSession {
@@ -163,9 +172,10 @@ class SimSession {
   /**
    * 응답 시점 (afterRequest/output). outIndex = 이번 char 메시지 인덱스 (= sendIndex + 1)
    * auxText: 보조 모델의 원문 응답 (null이면 변화 없음으로 처리)
+   * miss: 보조가 답하지 못했으면 그 까닭(engine.auxFailure) — 스냅샷에 표식으로 남아 새로고침해도 알림이 이어진다 (v1.58.0)
    * 반환 { state, changeLog, firedEvents, auxParsed }
    */
-  async onOutput(outIndex, auxText, seenText = null, pinText = null) {
+  async onOutput(outIndex, auxText, seenText = null, pinText = null, miss = null) {
     const sendState = (await this.store.load('send', outIndex - 1)) ?? this.current;
     const parsed = engine.parseAuxResponse(auxText) ?? { changes: {}, reasons: {} };
     const r = engine.outputPhase(this.schema, sendState, parsed.changes, parsed.reasons, {
@@ -194,6 +204,7 @@ class SimSession {
       r.state.sheets.cut = r.state.sheets.cutPending === 'send' ? outIndex - 1 : outIndex;
       delete r.state.sheets.cutPending;
     }
+    if (miss) r.state.meta.auxMiss = { ...miss, mark: stateMark(r.state) };
     await this.store.save('out', outIndex, r.state);
     this.current = r.state;
     return { ...r, auxParsed: parsed };
@@ -217,10 +228,11 @@ class SimSession {
   }
 
   /** 최초설정 응답 처리 — 절대값 적용, 틱 없음. 리롤 규약은 onOutput과 동일 */
-  async onSetupOutput(outIndex, auxText) {
+  async onSetupOutput(outIndex, auxText, miss = null) {
     const sendState = (await this.store.load('send', outIndex - 1)) ?? this.current;
     const parsed = engine.parseSetupResponse(auxText) ?? { values: {}, reasons: {} };
     const r = engine.setupPhase(this.schema, sendState, parsed.values, parsed.reasons);
+    if (miss) r.state.meta.auxMiss = { ...miss, mark: stateMark(r.state) };
     await this.store.save('out', outIndex, r.state);
     this.current = r.state;
     return { ...r, auxParsed: parsed };
@@ -426,4 +438,4 @@ function detectInheritSource(chat, siblings = []) {
   return null;
 }
 
-module.exports = { SimSession, detectInheritSource };
+module.exports = { SimSession, detectInheritSource, stateMark };

@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.57.2
-//@display-name SimCore (시뮬 엔진) v1.57.2 🤝 말로 끝까지
+//@version 1.58.0
+//@display-name SimCore (시뮬 엔진) v1.58.0 🔄 다시 반영
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -13,6 +13,12 @@
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
 //
+// ── v1.58.0 ───────────────────────────────────────────────
+// ⚠ 보조 모델이 답하지 못한 응답을 알린다 — 없어진 모델이 묶인 채팅에서 본문은 멀쩡한데 상태창만 두 응답 동안 멈춰 있었다 (2026-12-25, 유저의 베리디아)
+//   · 입력창 위에 까닭(없는 모델 · 로그인 · 한도 · 거절 · 끊김)과 [🔄 다시 반영] — 본문은 그대로 두고 상태만 다시 받는다. 결과는 처음부터 답이 온 것과 같다
+//     그사이 산 것 · 고친 값이 있으면 그 위에 얹는다. 표식은 스냅샷(meta.auxMiss)에 남아 새로고침해도 이어진다. 최초설정도 같은 길
+//   · 패널 [현황] → 보조 모델 칸의 [🔄 마지막 응답 다시 반영] — 멀쩡한 응답도 다시 물을 수 있다(수치만 리롤)
+//   · 잠깐 끊긴 호출은 알아서 한 번 더 · 추론 모델의 <Thoughts>는 보조에게 안 보낸다(매 턴 갱신 · 시트 · 게시판 · 낱말 창)
 // ── v1.57.2 ───────────────────────────────────────────────
 //   · VN 눌러 읽기 — 글 앞뒤의 쪽지(<dm-memo> · <Thoughts>처럼 리수나 정규식이 숨기는 상자)가 쪽을 차지해 빈 대사창이 뜨던 것
 //     유저의 VN 채팅 45개에서 빈 쪽 20 → 0. 추론 모델의 생각은 틀 위로, 메모 가운데서 끊긴 응답은 닫아 줘서 상태창이 안 지워진다
@@ -3921,7 +3927,7 @@
 
 (async () => {
   const { validateSchema } = SimCore.require('validate');
-  const { SimSession, detectInheritSource } = SimCore.require('session');
+  const { SimSession, detectInheritSource, stateMark } = SimCore.require('session');
   const { renderStatusHtml, renderPanelTemplate, actionGlyph, decodeHitClass, scopeCss } = SimCore.require('render');
   const { createSchemaEditor } = SimCore.require('editor');
   const { TEMPLATES } = SimCore.require('templates');
@@ -4676,7 +4682,7 @@
           });
           return { blocked: true };
         }
-        say({ status: `보조모델 호출 실패: ${(text || '').slice(0, 120)}`, raw: (text || '').slice(0, 200), applied: 0 });
+        say({ status: `보조모델 호출 실패: ${(text || '').slice(0, 120)}`, raw: (text || '').slice(0, 200), applied: 0, fail: text || '까닭을 안 알려 줌' });
         return null;
       }
       if (text) {
@@ -4684,10 +4690,10 @@
         say({ status: '호출 성공 (submodel)', raw: text.slice(0, 200), applied: lastAux.applied });
         return text;
       }
-      say({ status: `호출됐지만 텍스트 추출 실패 (${typeof res})`, raw: JSON.stringify(res)?.slice(0, 200) ?? '', applied: 0 });
+      say({ status: `호출됐지만 텍스트 추출 실패 (${typeof res})`, raw: JSON.stringify(res)?.slice(0, 200) ?? '', applied: 0, fail: '' });
     } catch (e) {
       console.log('[simcore] runLLMModel 예외:', e.message);
-      say({ status: `호출 예외: ${e.message}`, raw: '', applied: 0 });
+      say({ status: `호출 예외: ${e.message}`, raw: '', applied: 0, fail: String(e.message || '까닭을 안 알려 줌') });
     } finally {
       auxCaps.delete(capId);
     }
@@ -5014,7 +5020,7 @@
    * 파이프라인 밖에서 보조 모델을 재시도 호출 (차단 우회).
    * 성공 시 onText 콜백으로 결과 전달. 최대 4회, 1초 후 시작 + 1.5초 간격.
    */
-  function scheduleDeferredAux(promptText, maxTokens, onText, label) {
+  function scheduleDeferredAux(promptText, maxTokens, onText, label, onFail = null) {
     setTimeout(async () => {
       for (let attempt = 1; attempt <= 4; attempt++) {
         const r = await callAuxLLM(promptText, maxTokens);
@@ -5029,6 +5035,7 @@
       console.log(`[simcore] 지연 호출 실패 (${label}) — 이번 턴 수치 변화 없음`);
       lastAux.status = `지연 호출도 차단/실패 (${label}) — 이 환경은 플러그인 LLM 호출이 전면 차단된 것으로 보임. `
         + `[편집 작업공간]에서 [루아 브리지 설치] 후 플러그인 설정 aux_model_mode를 lua로 바꾸면 우회된다`;
+      try { if (onFail) await onFail(); } catch (e) { console.log('[simcore] 실패 알림 오류:', e.message); }
     }, 1000);
   }
 
@@ -5291,6 +5298,7 @@
           const err = ss['$simcore_aux_err'] || '';
           if (!text) {
             lastAux = { status: `루아 브리지 호출 실패: ${err || '빈 응답'} — 캐릭터의 LLA 체크 확인`, raw: String(err).slice(0, 200), applied: 0 };
+            await markMiss(session, outIndex, { kind: 'bridge' });
             return;
           }
           if (isSetup) {
@@ -5301,6 +5309,7 @@
             const parsed = engine.parseAuxResponse(text);
             if (!parsed) {
               lastAux = { status: '루아 브리지 응답 JSON 파싱 실패', raw: text.slice(0, 200), applied: 0 };
+              await markMiss(session, outIndex, { kind: 'bridge' });
               return;
             }
             const amended = engine.applyChangesToState(schema, session.current, parsed.changes, parsed.reasons, null, parsed.suggest, parsed.conflicts, parsed.detected,
@@ -5317,6 +5326,7 @@
         } else if (tries >= 25) {
           clearInterval(luaPollTimer); luaPollTimer = null;
           lastAux.status = '루아 브리지 응답 없음 (30초) — 캐릭터에 브리지가 설치됐는지, LLA(low level access) 체크가 켜졌는지 확인';
+          if (!sess0 || sess0 === session) await markMiss(session, outIndex, { kind: 'bridge' });
         }
       } catch (e) {
         console.log('[simcore] 브리지 폴링 오류:', e.message);
@@ -5459,6 +5469,9 @@
   // 마지막 out 스냅샷 인덱스 = 패널 쓰기의 저장 앵커. ⚠ 최초 loadForCurrentChar()가
   // v1.0.4부터 이 값을 쓰므로 선언이 그보다 앞에 있어야 한다 (TDZ — utilBtn류와 같은 사연).
   let lastOutIndex = -1;
+  let auxRedo = null;           // [🔄 다시 반영]이 도는 중이면 { n } (v1.58.0)
+  let auxRedoNote = null;       // 끝난 뒤 입력창 위에 잠깐 적는 한 줄
+  let auxRedoTimer = null;
   let startDrawn = 0;   // display 훅이 인사말 밑 상태창을 그려 준 때 (v1.49.1)
   let viewLen = -1, greetings = [];   // 지금 채팅의 메시지 수 · 이 카드의 인사말 조각 (v1.49.0 첫 화면)
   let panelStatus = { state: 'init', charName: null, report: null }; // 패널 표시용
@@ -6218,6 +6231,7 @@
     // 이번 응답이 아직 채팅에 없으면(비스트리밍 — 리수는 output 훅 뒤에 넣는다) 들고 온 응답 글로 그 자리를 채운다
     const msgs = (chat?.message || []).slice(0, outIndex + 1);
     if (!manual && job.replyText && !(msgs[outIndex] && msgs[outIndex].role === 'char')) msgs[outIndex] = { role: 'char', data: job.replyText };
+    for (let i = 0; i < msgs.length; i++) if (msgs[i]?.role === 'char' && typeof msgs[i].data === 'string') msgs[i] = { ...msgs[i], data: engine.dropThoughts(msgs[i].data) };   // 추론 모델의 생각은 뺀다 (v1.58.0)
     const conversation = sheetMod.conversationText(msgs, { fromIndex: from, toIndex: outIndex, maxChars: sheetMod.LIMITS.convChars, charName: char?.name || '캐릭터' });
     const prompt = sheetMod.buildUpdatePrompt({ cfg, targets, conversation, names });
     // quiet — 패널 [보조 모델] 상태줄은 매 턴 보조 호출의 것이라 시트 호출은 안 건드린다(되살리기는 그사이 끝난 새 턴의 줄을 옛 것으로 되돌렸다, 사소 5).
@@ -6440,7 +6454,7 @@
       if ((schema.actions || []).some((a) => a && a.mode === 'hold' && Array.isArray(a.keywords) && a.keywords.length)) {
         try {
           const c0 = await Risuai.getChatFromIndex(await Risuai.getCurrentCharacterIndex(), await Risuai.getCurrentChatIndex());
-          if (c0 && !c0._placeholder && Array.isArray(c0.message)) recent = c0.message.slice(-4).map((m) => stripMarkers(String(m?.data ?? '')));
+          if (c0 && !c0._placeholder && Array.isArray(c0.message)) recent = c0.message.slice(-4).map((m) => engine.dropThoughts(stripMarkers(String(m?.data ?? ''))));
         } catch {}
       }
       const kw = engine.autoArmActions(schema, session.current, content.split('\n').filter((l) => !/^[ \t]*\//.test(l)).join('\n'), { recent });
@@ -6619,8 +6633,10 @@
       if (sheetRetry && lastSheetSeen && lastSheetSeen.key === seenKey) seenSheets = lastSheetSeen.ids.slice();
       lastSheetSeen = { key: seenKey, ids: seenSheets.slice() };
       if (sheetMod.sheetsConfig(schema)) await sheetMaybeReadPersona(seenSheets, chat);
+      const missed = !!session.current?.meta?.auxMiss || !!auxRedoNote;
       const r = await session.onSend(sendIndex, userText, { seenSheets });
       lastChangeLog = r.changeLog;
+      if (missed) { auxRedoNote = null; updateControlStrip().catch(() => {}); }   // 앞 응답의 알림을 걷는다 (v1.58.0)
       // 강제 갈림길 (v1.8.0 strict) — 유저가 선택지 밖의 글을 보냈으면 모델은 원문을 못 본다. 대체문으로 바꾼다
       // (채팅 로그의 원문은 그대로 — 리수 메시지는 안 고친다). 리롤도 같은 길을 타므로 같은 대체문이 나간다.
       if (r.typedChoice) console.log('[simcore] 갈림길 본문 선택:', r.typedChoice.idx + 1, r.typedChoice.label);
@@ -6866,9 +6882,10 @@
   async function fillFaces(content, faces) {
     try {
       if (!Array.isArray(faces) || !assetsMod.fillOn(schema)) return content;
-      const r = assetsMod.placeFaces(schema, engine.makeLookup(schema, session.current.vars), content, faces, await getAssetNameSet());
+      const body = engine.dropThoughts(content), head = content.slice(0, content.length - body.length);   // 물어볼 때와 같은 글에서 센다 (v1.58.0)
+      const r = assetsMod.placeFaces(schema, engine.makeLookup(schema, session.current.vars), body, faces, await getAssetNameSet());
       if (r.placed) { lastAux.status = `${lastAux.status || ''} · 🖼 빠진 그림 ${r.placed}장 채움`; console.log('[simcore] 빠진 그림 채움:', r.placed + '장'); }
-      return r.text;
+      return head + r.text;
     } catch (e) { console.log('[simcore] 빠진 그림 처리 오류:', e.message); return content; }
   }
   /** 늦게 온 보조 답(지연 경로)의 faces — 이미 저장된 메시지에 소급한다. 그 자리가 그 응답이 아니면 손대지 않는다 */
@@ -7079,6 +7096,227 @@
     }
   });
 
+  // ── 이번 응답을 보조에게 묻기 ── (v1.58.0에 processTurnOutput에서 떼었다 — [🔄 다시 반영]이 같은 길을 쓴다)
+  /** 물어볼 글과 출력 상한. msgs = 이 응답 앞까지의 메시지, narr = 생각을 뗀 응답, state = 전송 단계가 끝난 상태. 반환 { prompt, cap, seenText } */
+  function auxTurn(msgs, narr, state) {
+    let lastUserText = null, lastUserIdx = -1;
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i].role === 'user') { lastUserText = msgs[i].data; lastUserIdx = i; break; }
+    }
+    // 앞선 대화 맥락 — 스키마가 정한 턴 수만큼 (1 = 이번 턴만, 지금까지의 동작)
+    const ctxTurns = clampContextTurns(schema.updater?.contextTurns);
+    let historyText = '';
+    if (ctxTurns > 1 && lastUserIdx > 0) {
+      const back = (ctxTurns - 1) * 2;
+      historyText = engine.formatHistory(
+        msgs.slice(Math.max(0, lastUserIdx - back), lastUserIdx)
+          .map((m) => ({ role: m.role, text: engine.dropThoughts(stripMarkers(vnMod.dropCues(String(m.data ?? '')))).replace(/<m?img="[^"]*">/g, '') }))); // 마커·이미지 태그 · 생각은 보조에게 안 샌다 (v1.14.6 · v1.58.0, 브리지와 같은 규약)
+    }
+    // 프롬프트를 만들 때 본 글과 델타를 받을 때 보는 글이 같아야 한다 (mentions 필터 기준)
+    const seenText = [narr, lastUserText, historyText].filter(Boolean).join('\n');
+    const auxPrompt = engine.buildAuxPrompt(schema, state, narr, lastUserText, historyText);
+    // 출력 상한 — 이번 턴 요청에 실린 항목만큼 가산 (v1.1.0에서 가산식으로 재편).
+    // 바닥은 400(클램프 후 1000토큰)과 **열린 변수 예산**(v1.9.8 auxOutputBudget) 중 큰 쪽 — 변수 51개짜리
+    // 봇의 경기 턴이 400 고정에 잘려 통째로 버려진 실사고. 얹히는 항목:
+    // · 상점 첫 입고(재고 빈 동안만): +2400 — perCat 최대 36개 JSON (v1.0.8~9 실사고)
+    // · 자율형 게시판(매턴 min~max개, v1.1.0): +800 — 4~5글이 400엔 안 담긴다
+    // · 현재 화제 기사(N턴마다, v1.1.0): +400 — 기사 한 편
+    let auxCap = Math.max(400, engine.auxOutputBudget(schema, state, seenText));
+    if (auxPrompt.includes('시스템 상점 첫 입고')) auxCap += 2400;
+    if (auxPrompt.includes('게시판은 세계와 함께 굴러간다')) auxCap += 800;
+    if (auxPrompt.includes('주기 기사]')) auxCap += 400;
+    if (auxPrompt.includes('최상위(changes 바깥) "faces"')) auxCap += 600;   // 빠진 그림 — 대사 마흔 줄까지 (v1.55.0)
+    if (auxPrompt.includes('[생방송 채팅]')) auxCap += 700;        // 라이브 채팅 8~12줄 (v1.42.0)
+    if (auxPrompt.includes('먼저 메시지를 보낼')) auxCap += 300;   // 메신저 선톡 (v1.2.0)
+    if (auxPrompt.includes('먼저 편지를 보낼')) auxCap += 700;     // 편지 선톡 (v1.13.2 medium 'letter' — 한 통 600자)
+    if (auxPrompt.includes('의뢰판 첫 게시]') || auxPrompt.includes('의뢰판 보충 게시]')) auxCap += 900; // 의뢰판 (v1.7.9)
+    return { prompt: auxPrompt, cap: auxCap, seenText };
+  }
+
+  /**
+   * 보조를 부른다. 잠깐 끊긴 것이면 한 번 더(runLLMModel은 리수의 재시도를 안 탄다), 못 읽을 답이면 JSON만 다시 청하고, 잘렸으면 상한을 늘려 한 번 더.
+   * 반환: 읽을 수 있는 답(글) | { blocked } | { miss: 까닭 }
+   */
+  async function auxAsk(prompt, cap, setup = false) {
+    const read = setup ? engine.parseSetupResponse : engine.parseAuxResponse;
+    let text = await callAuxLLM(prompt, cap);
+    if (text === null && engine.auxFailure(lastAux.fail).kind === 'down') {
+      console.log('[simcore] 보조 호출이 끊겼다 — 한 번 더');
+      await sleep(1500);
+      text = await callAuxLLM(prompt, cap);
+    }
+    if (text && text.blocked) return text;
+    if (typeof text !== 'string') return { miss: engine.auxFailure(lastAux.fail) };
+    if (!read(text)) {
+      // 긴 응답인데 못 읽었다 = 완성된 항목 하나 없이 잘렸을 가능성 — 상한을 곱절로 다시 (v1.9.8)
+      const retryCap = text.length > 200 ? cap * 2 : cap;
+      console.log('[simcore] 보조 응답 JSON 파싱 실패 — 재시도(상한 ' + retryCap + '). 원문:', text.slice(0, 200));
+      text = await callAuxLLM(prompt + `\n\n주의: 반드시 ${setup ? '{"values":{...},"reasons":{...}}' : '{"changes":{...},"reasons":{...}}'} 형식의 JSON만 출력하라. 다른 텍스트 금지.`, retryCap);
+      if (typeof text !== 'string') return { miss: engine.auxFailure(lastAux.fail) };
+      if (!read(text)) { lastAux.status = '보조 모델의 답을 못 읽음 — 오류'; lastAux.applied = 0; return { miss: engine.auxFailure(text, true) }; }
+    }
+    if (read(text).truncated) {
+      // 잘린 응답 (v1.14.6) — 구제는 거래 반쪽(gold −300만 들어가고 검은 없음)을 낳을 수 있다. 상한을 곱절로 한 번 더 받아 보고
+      // 온전하면 그걸 쓴다. 그래도 잘리면 구제본 그대로 (경고는 부르는 쪽에서).
+      console.log('[simcore] 보조 응답 잘림 — 상한 곱절(' + (cap * 2) + ')로 재시도');
+      const again = await callAuxLLM(prompt + '\n\n주의: 직전 출력이 상한에 잘렸다. reasons를 더 짧게, JSON만 다시 출력하라.', cap * 2);
+      const p2 = typeof again === 'string' ? read(again) : null;
+      if (p2 && !p2.truncated) return again;
+    }
+    return text;
+  }
+
+  /** 응답 처리가 끝난 뒤에 온 델타를 지금 상태 위에 얹는다 (지연 호출 · 손댄 뒤의 다시 반영). 반환: 바뀐 것들 또는 null(못 읽음) */
+  async function applyLate(text, { outIndex, seenText, ca, ci }) {
+    const parsed = engine.parseAuxResponse(text);
+    if (!parsed) { console.log('[simcore] 지연 응답 JSON 파싱 실패:', text.slice(0, 150)); return null; }
+    if (parsed.truncated) console.log('[simcore] 지연 응답 잘림 — 완성된 항목만 반영');
+    const amended = engine.applyChangesToState(schema, session.current, parsed.changes, parsed.reasons, seenText, parsed.suggest, parsed.conflicts, parsed.detected,
+      { clock: parsed.clock, dayPassed: parsed.dayPassed, moveAt: parsed.moveAt }); // 지연 경로도 시각 보고 프롬프트로 물었다 — 안 넘기면 시간이 멈춘다 (v1.19.0)
+    session.current = amended.state;
+    // 보드 델타 (v0.95) — 지연 경로에서도 적용. 표류 rng는 비시드(소급이라 리롤 정합 무관)
+    if (parsed.board && boardMod.boardConfig(schema)) {
+      boardMod.applyDelta(schema, session.current, parsed.board, { rng: makeUnstableRng(Math.random) });
+    }
+    // 상점 첫 입고 (v0.96) — 지연 경로에서도 적용
+    if (parsed.shop && shopMod.shopConfig(schema)) {
+      shopMod.applyStock(schema, session.current, parsed.shop);
+    }
+    // 메신저 선톡 (v1.2.0) — 지연 경로에서도 적용
+    if (parsed.msgr && msgrMod.msgrConfig(schema)) {
+      msgrMod.applyDelta(schema, session.current, parsed.msgr);
+    }
+    // 라이브 채팅 (v1.42.0) — 후원은 응답 단계가 이미 붙였다
+    if (parsed.stream && streamMod.streamConfig(schema)) { streamMod.applyLines(schema, session.current, parsed.stream); castPaint().catch(() => {}); }
+    // 의뢰판 게시 (v1.7.9) — 지연 경로에서도 적용
+    if (parsed.quests && questMod.questConfig(schema)) {
+      questMod.applyOffers(schema, session.current, parsed.quests, { now: questMod.nowOf(schema, session.current, engine.makeLookup) });
+    }
+    // 보조 갈림길 (v1.8.0) — 지연 경로에서도 건다 (깃발은 즉시 경로의 빈 응답에서 살아남는다, v1.14.5)
+    if (parsed.choices && choiceMod.liveConfig(schema)) {
+      const lr = choiceMod.applyLive(schema, session.current, parsed.choices, makeUnstableRng(Math.random));
+      if (lr.posted) console.log('[simcore] 지연 경로 보조 갈림길 게시:', lr.posted + '개');
+    }
+    if (parsed.dayPassed) console.log('[simcore] 지연 응답의 하루 넘김 신고는 소급 정산하지 않는다 — 다음 턴 버튼으로');
+    if (parsed.truncated) lastAux.status = `${lastAux.status || ''} · ⚠ 지연 응답이 잘려 완성된 항목만 반영`;
+    if (amended.rejected?.length) lastAux.status = `${lastAux.status || ''} · ⛔ 거부 ${amended.rejected.length}건: ${amended.rejected.slice(0, 4).map((x) => `${x.id}(${x.why})`).join(', ')}`;
+    await session.store.save('out', outIndex, amended.state);
+    lastChangeLog = [...lastChangeLog, ...amended.changeLog];
+    lastAux.applied = amended.changeLog.length;
+    await mirrorVars(ca, ci);
+    try { await fillSaved(ca, ci, outIndex, parsed.faces); } catch (e) { console.log('[simcore] 빠진 그림 소급 실패:', e.message); }
+    try { await syncControls(); } catch {} // 소급 적용분(제안 포함)을 조작줄에 반영
+    console.log('[simcore] 델타 지연 적용:', amended.changeLog.length + '건',
+      amended.changeLog.map((c) => c.id).join(', ') || '(없음)');
+    return amended.changeLog;
+  }
+
+  /** 🔀 되감기(체크포인트)가 판까지 돌려놓았으면 이 자리에서 그 판으로 (v1.24.0) — 칸에 실린 sim_profile이 이긴다 */
+  async function followProfile(outIndex) {
+    if (!profileList.length || session.profile === null) return;
+    const pNow = session.current?.vars?.[PROFILE_KEY];
+    if (typeof pNow !== 'string' || pNow === session.profile) return;
+    try { await applyProfileInPlace(pNow); await session.store.save('out', outIndex, session.current); }
+    catch (e) { console.log('[simcore] 되감기 뒤 판 교체 실패:', e.message); }
+  }
+
+  // ── ⚠ 보조가 답하지 못한 응답 (v1.58.0) ── 입력창 위에 알리고, 본문은 둔 채 상태만 다시 받는다
+  /** 응답 처리가 끝난 뒤에 실패한 것(지연 호출 · 루아 브리지)을 스냅샷에 적고 알린다 */
+  async function markMiss(sess, outIndex, miss, mark = null) {
+    if (!sess || sess !== session || lastOutIndex !== outIndex || !session.current) return;
+    session.current.meta.auxMiss = { ...miss, mark: mark ?? stateMark(session.current) };
+    await session.store.save('out', outIndex, session.current);
+    await updateControlStrip();
+  }
+  async function blockedMiss(sess, outIndex) {
+    const char = await Promise.resolve(Risuai.getCharacter()).catch(() => null);
+    await markMiss(sess, outIndex, { kind: hasLuaBridge(char) ? 'switch' : 'blocked' });
+  }
+
+  /**
+   * 마지막 응답을 보조에게 다시 묻는다. 그 뒤로 손댄 것이 없으면 전송 때 상태에서 통째로 다시 계산한다 — 처음부터 답이 온 것과 같고, 정기 틱 · 이벤트가 두 번 돌지 않는다.
+   * 손댄 것(산 것 · 고친 값)이 있으면 지금 상태 위에 얹는다. 못 받은 표식이 없는 응답(패널에서 누른 것)은 늘 통째로 — 얹으면 두 번 센다.
+   * 반환 { ok: true, count } | { ok: false, why, told } — told: 까닭을 입력창 위 알림이 이미 말한다
+   */
+  async function redoAux() {
+    const no = (why, told = false) => ({ ok: false, why, told });
+    if (!session || !session.current) return no('이 채팅의 상태를 아직 못 읽었어요.');
+    if (auxRedo) return no('지금 반영하는 중이에요.', true);
+    if (turnBusy || outSettle || outSettleRunning) return no(TURN_BUSY_MSG);
+    const mode = await resolveAuxMode();
+    if (mode === 'off') return no('보조 모델을 꺼 둔 설정이에요 — 플러그인 설정의 aux_model_mode를 확인해 주세요.');
+    if (mode === 'lua') return no('이 리수에서는 루아 브리지로 받아서, 리롤로만 다시 받을 수 있어요.');
+    const sess = session, ca = await Risuai.getCurrentCharacterIndex(), ci = await Risuai.getCurrentChatIndex();
+    const msgs = (await Risuai.getChatFromIndex(ca, ci))?.message ?? [], n = msgs.length - 1;
+    if (n < 1 || msgs[n]?.role !== 'char' || n !== lastOutIndex) return no('다시 반영할 응답이 없어요.');
+    const miss = sess.current.meta.auxMiss || null, send = await sess.store.load('send', n - 1);
+    if (!miss && !send) return no('이 응답을 보낼 때의 기록이 남아 있지 않아요 — 리롤해 주세요.');
+    const clean = !!send && (!miss || miss.mark === stateMark(sess.current));
+    const base = clean ? engine.reconcileState(schema, send) : sess.current;
+    const narr = engine.dropThoughts(stripMarkers(String(msgs[n].data ?? ''))), setup = await sess.isSetupTurn(n);
+    if (!setup && !engine.auxHasWork(schema, base, narr)) return no('이 봇은 보조 모델에게 시킬 일이 없어요.');
+    const vnCfg = vnMod.vnConfig(schema), scene = () => (vnCfg ? JSON.stringify(vnScene(schema, vnCfg, sess.current)) : ''), was = scene();
+    auxRedo = { n }; auxRedoNote = null; clearTimeout(auxRedoTimer);
+    let res = null;
+    try {
+      await updateControlStrip();
+      if (panelBuilt) renderPanel();
+      const q = setup ? { prompt: engine.buildSetupPrompt(schema, base, narr), cap: 500, seenText: null } : auxTurn(msgs.slice(0, n), narr, base);
+      const a = await auxAsk(q.prompt, q.cap, setup);
+      if (sess !== session || lastOutIndex !== n || turnBusy) { console.log('[simcore] 다시 반영 — 그사이 채팅이 넘어가서 버린다'); return (res = no('그사이 다음 말을 보냈거나 채팅을 옮겨서 넣지 않았어요.')); }
+      if (typeof a !== 'string') {
+        const why = a.blocked ? { kind: 'blocked' } : a.miss;
+        if (miss) sess.current.meta.auxMiss = { ...why, mark: miss.mark };
+        if (miss) await sess.store.save('out', n, sess.current);
+        return (res = no(engine.auxMissText(why).why, !!miss));
+      }
+      let log;
+      if (clean) {
+        const keep = sess.current.meta, said = [...msgs.slice(0, n)].reverse().find((m) => m.role === 'user')?.data;
+        const r = setup ? await sess.onSetupOutput(n, a) : await sess.onOutput(n, a, q.seenText, [narr, said].filter(Boolean).join('\n'));
+        sess.current.meta.armed = keep.armed || {};   // 걸어 둔 액션 · 고른 선택지는 이어 준다
+        if (keep.pendingChoicePick != null && sess.current.meta.pendingChoice && sess.current.meta.pendingChoice.id === keep.pendingChoice?.id) sess.current.meta.pendingChoicePick = keep.pendingChoicePick;
+        await sess.store.save('out', n, sess.current);
+        lastChangeLog = log = r.changeLog;
+        if (!setup) {
+          await followProfile(n);
+          try { await fillSaved(ca, ci, n, r.auxParsed?.faces); } catch (e) { console.log('[simcore] 빠진 그림 소급 실패:', e.message); }
+          try { await sheetScheduleFromOutput(n, ca, ci, mode, narr); } catch (e) { console.log('[simcore] 시트 갱신 예약 실패:', e?.message ?? e); }
+        }
+      } else if (setup) {
+        const p = engine.parseSetupResponse(a), r = engine.setupPhase(schema, sess.current, p.values, p.reasons);
+        delete r.state.meta.auxMiss;
+        sess.current = r.state;
+        await sess.store.save('out', n, sess.current);
+        lastChangeLog = log = r.changeLog;
+      } else log = await applyLate(a, { outIndex: n, seenText: q.seenText, ca, ci }) || [];
+      const count = log.filter((c) => c.source === 'llm' || c.source === 'setup').length;
+      lastAux.applied = count;
+      auxRedoNote = count ? `✓ 상태창에 반영했어요 — 바뀐 것 ${count}가지` : '✓ 다시 봤어요 — 바뀐 것은 없어요';
+      auxRedoTimer = setTimeout(() => { auxRedoNote = null; updateControlStrip().catch(() => {}); }, 8000);
+      await mirrorVars(ca, ci);
+      if (vnCfg && scene() !== was) await redrawMessage(ca, ci, n);   // 장소가 바뀌었으면 배경도 다시 그린다
+      console.log('[simcore] 다시 반영:', count + '건', clean ? '(전송 때 상태에서)' : '(지금 상태 위에)');
+      return (res = { ok: true, count });
+    } catch (e) {
+      console.log('[simcore] 다시 반영 오류:', e.message);
+      return (res = no(`처리하다 오류가 났어요 — ${e.message}`));
+    } finally {
+      auxRedo = null;
+      try { await syncControls(); } catch (e) { console.log('[simcore] 조작 UI 갱신 실패:', e.message); }
+      if (res?.ok) { try { await refreshStatusDom(); } catch { /* 다음 렌더에서 */ } }
+      if (panelBuilt) renderPanel();
+    }
+  }
+
+  /** 리수가 그 메시지를 다시 그리게 한다 — 리수는 글이 바뀌어야 다시 그린다. 끝의 줄바꿈 하나만 넣거나 뺀다 */
+  async function redrawMessage(ca, ci, n) {
+    const chat = await Risuai.getChatFromIndex(ca, ci), msg = chat?.message?.[n];
+    if (!msg || msg.role !== 'char' || typeof msg.data !== 'string') return;
+    msg.data = msg.data.endsWith('\n') ? msg.data.slice(0, -1) : msg.data + '\n';
+    await Risuai.setChatToIndex(ca, ci, chat);
+  }
+
   // 한 턴의 실제 처리 — 최초설정/보조 델타/틱·이벤트/이미지. 마커는 붙이지 않는다 (호출자 몫).
   // 비스트리밍은 output 핸들러가 인라인으로, 스트리밍은 finalizeOutputSettle이 한 번만 부른다.
   async function processTurnOutput(chaIdx, chatIdx, outIndex, content, chat) {
@@ -7097,6 +7335,7 @@
       }
       turnProcessedKey = turnKey;
       const mode = await resolveAuxMode();
+      const narr = engine.dropThoughts(content), think = content.slice(0, content.length - narr.length);   // 추론 모델의 생각은 보조에게 안 보낸다 (v1.58.0) — 저장되는 글에는 그대로
       // 전송 시점의 seq가 기준 (v1.14.10) — 확정 시점(마지막 조각 1.6초 뒤)에 읽으면 빠른 보조가 이미 올려 둔 뒤라 30초 '응답 없음'으로 델타를 잃었다
       const baseSeq = bridgeSeqAtSend ?? (chat?.scriptstate?.['$simcore_aux_seq'] ?? null);
 
@@ -7108,13 +7347,14 @@
           pollLuaBridge(outIndex, true, baseSeq, chaIdx, chatIdx, session);
           return { content };
         }
-        let setupText = null;
+        let setupText = null, miss = null;
         if (mode !== 'off') {
-          setupText = await callAuxLLM(session.getSetupPrompt(content), 500);
+          setupText = await auxAsk(session.getSetupPrompt(narr), 500, true);
+          if (setupText.miss) { miss = setupText.miss; setupText = null; }
         }
         if (setupText && setupText.blocked) {
           // 차단됨: 설정을 소비하지 않고 파이프라인 밖에서 재시도
-          const setupPrompt = session.getSetupPrompt(content);
+          const setupPrompt = session.getSetupPrompt(narr);
           const sess0 = session, ca0 = chaIdx, ci0 = chatIdx; // 상관 표식 (v1.14.6) — 채팅이 바뀌었거나 다음 턴이 진행됐으면 버린다
           scheduleDeferredAux(setupPrompt, 500, async (text) => {
             if (sess0 !== session || lastOutIndex !== outIndex) { console.log('[simcore] 최초설정 지연 결과 폐기 — 채팅·턴이 바뀜'); return; }
@@ -7123,26 +7363,27 @@
             lastAux.applied = r.changeLog.length;
             await mirrorVars(ca0, ci0);
             console.log('[simcore] 최초설정 지연 적용:', r.changeLog.length, '개 변수');
-          }, '최초설정');
+          }, '최초설정', () => blockedMiss(sess0, outIndex));
           lastOutIndex = outIndex;
           return { content };
         }
-        const r = await session.onSetupOutput(outIndex, typeof setupText === 'string' ? setupText : null);
+        const r = await session.onSetupOutput(outIndex, typeof setupText === 'string' ? setupText : null, miss);
         lastChangeLog = r.changeLog;
         lastOutIndex = outIndex;
         await mirrorVars(chaIdx, chatIdx);
+        await updateControlStrip();   // 못 받았으면 알린다 (v1.58.0)
         console.log('[simcore] 최초설정 적용:', r.changeLog.length, '개 변수');
         return { content };
       }
 
-      let auxText = null;
+      let auxText = null, miss = null;   // miss — 보조가 답하지 못한 까닭 (v1.58.0)
       // 프롬프트를 만들 때 본 글. 델타를 받을 때 같은 글로 같은 필터를 돌려야 어긋나지 않는다.
       // (aux 경로에서만 채워진다 — 브리지 모드는 필터를 안 쓰므로 null 그대로 둔다)
       let seenText = null;
       const allowCount = schema.updater?.allow?.length ?? 0;
       // ⚠ 호출 여부는 허용 변수 개수로 정하지 않는다. 이미지와 행동 제안이 이 호출에
       // 얹혀 가기 때문이다 — 변수 0개(에셋 전용) 봇에서 개수로 끊으면 이미지가 영영 안 붙었다.
-      const hasWork = engine.auxHasWork(schema, session.current, content);
+      const hasWork = engine.auxHasWork(schema, session.current, narr);
       console.log('[simcore] output 처리 시작:', { outIndex, mode, allowCount, hasWork });
       if (mode === 'off') {
         lastAux = { status: '호출 건너뜀 — 설정값이 off', raw: '', applied: 0 };
@@ -7155,122 +7396,31 @@
       // "수업"→50분 같은 고정이 영영 안 걸렸다 (seenText가 v1.9.11부터 두 번째 쓰임새를 얻었는데 어댑터는 그대로였다)
       let pinUserText = null;
       { const ms = chat?.message ?? []; for (let i = ms.length - 1; i >= 0; i--) if (ms[i].role === 'user') { pinUserText = ms[i].data; break; } }
-      const pinText = [content, pinUserText].filter(Boolean).join('\n');
+      const pinText = [narr, pinUserText].filter(Boolean).join('\n');
       if (mode === 'aux' && hasWork) {
-        // 유저의 이번 입력도 델타 판정 근거에 포함 ("500골드를 기부한다" 같은 의지 반영)
-        const msgs = chat?.message ?? [];
-        let lastUserText = null, lastUserIdx = -1;
-        for (let i = msgs.length - 1; i >= 0; i--) {
-          if (msgs[i].role === 'user') { lastUserText = msgs[i].data; lastUserIdx = i; break; }
-        }
-        // 앞선 대화 맥락 — 스키마가 정한 턴 수만큼 (1 = 이번 턴만, 지금까지의 동작)
-        const ctxTurns = clampContextTurns(schema.updater?.contextTurns);
-        let historyText = '';
-        if (ctxTurns > 1 && lastUserIdx > 0) {
-          const back = (ctxTurns - 1) * 2;
-          historyText = engine.formatHistory(
-            msgs.slice(Math.max(0, lastUserIdx - back), lastUserIdx)
-              .map((m) => ({ role: m.role, text: stripMarkers(vnMod.dropCues(String(m.data ?? ''))).replace(/<m?img="[^"]*">/g, '') }))); // 마커·이미지 태그는 보조에게 안 샌다 (v1.14.6, 브리지와 같은 규약)
-        }
-        // 프롬프트를 만들 때 본 글과 델타를 받을 때 보는 글이 같아야 한다 (mentions 필터 기준)
-        seenText = [content, lastUserText, historyText].filter(Boolean).join('\n');
+        const q = auxTurn(chat?.message ?? [], narr, session.current);
+        seenText = q.seenText;
         trackMentionGates(seenText); // 침묵 실패 감지용 개방 통계
-        const auxPrompt = engine.buildAuxPrompt(schema, session.current, content, lastUserText, historyText);
-        // 출력 상한 — 이번 턴 요청에 실린 항목만큼 가산 (v1.1.0에서 가산식으로 재편).
-        // 바닥은 400(클램프 후 1000토큰)과 **열린 변수 예산**(v1.9.8 auxOutputBudget) 중 큰 쪽 — 변수 51개짜리
-        // 봇의 경기 턴이 400 고정에 잘려 통째로 버려진 실사고. 얹히는 항목:
-        // · 상점 첫 입고(재고 빈 동안만): +2400 — perCat 최대 36개 JSON (v1.0.8~9 실사고)
-        // · 자율형 게시판(매턴 min~max개, v1.1.0): +800 — 4~5글이 400엔 안 담긴다
-        // · 현재 화제 기사(N턴마다, v1.1.0): +400 — 기사 한 편
-        let auxCap = Math.max(400, engine.auxOutputBudget(schema, session.current, seenText));
-        if (auxPrompt.includes('시스템 상점 첫 입고')) auxCap += 2400;
-        if (auxPrompt.includes('게시판은 세계와 함께 굴러간다')) auxCap += 800;
-        if (auxPrompt.includes('주기 기사]')) auxCap += 400;
-        if (auxPrompt.includes('최상위(changes 바깥) "faces"')) auxCap += 600;   // 빠진 그림 — 대사 마흔 줄까지 (v1.55.0)
-        if (auxPrompt.includes('[생방송 채팅]')) auxCap += 700;        // 라이브 채팅 8~12줄 (v1.42.0)
-        if (auxPrompt.includes('먼저 메시지를 보낼')) auxCap += 300;   // 메신저 선톡 (v1.2.0)
-        if (auxPrompt.includes('먼저 편지를 보낼')) auxCap += 700;     // 편지 선톡 (v1.13.2 medium 'letter' — 한 통 600자)
-        if (auxPrompt.includes('의뢰판 첫 게시]') || auxPrompt.includes('의뢰판 보충 게시]')) auxCap += 900; // 의뢰판 (v1.7.9)
-        auxText = await callAuxLLM(auxPrompt, auxCap);
-        if (auxText && auxText.blocked) {
-          // 차단됨: 델타를 파이프라인 밖에서 받아 소급 적용.
+        const a = await auxAsk(q.prompt, q.cap);
+        if (typeof a === 'string') auxText = a;
+        else if (a.blocked) {
+          // 차단됨: 델타를 파이프라인 밖에서 받아 소급 적용 — 즉시 경로에서는 변화 없이 진행 (틱·이벤트는 아래에서 정상 처리).
           // 이미지는 소급 삽입 안 한다 — 본문은 이미 확정돼 나갔다 (다음 턴부터 정상)
           const sess0 = session, ca0 = chaIdx, ci0 = chatIdx; // 상관 표식 (v1.14.6)
-          scheduleDeferredAux(auxPrompt, auxCap, async (text) => {
+          scheduleDeferredAux(q.prompt, q.cap, async (text) => {
             if (sess0 !== session || lastOutIndex !== outIndex) { console.log('[simcore] 지연 결과 폐기 — 채팅이 바뀌었거나 다음 턴이 진행됨 (out', outIndex, '/ 지금', lastOutIndex + ')'); lastAux.status = `${lastAux.status || ''} · 지연 결과가 늦게 와서 버림`; return; }
-            const parsed = engine.parseAuxResponse(text);
-            if (!parsed) { console.log('[simcore] 지연 응답 JSON 파싱 실패:', text.slice(0, 150)); return; }
-            if (parsed.truncated) console.log('[simcore] 지연 응답 잘림 — 완성된 항목만 반영');
-            const amended = engine.applyChangesToState(schema, session.current, parsed.changes, parsed.reasons, seenText, parsed.suggest, parsed.conflicts, parsed.detected,
-              { clock: parsed.clock, dayPassed: parsed.dayPassed, moveAt: parsed.moveAt }); // 지연 경로도 시각 보고 프롬프트로 물었다 — 안 넘기면 시간이 멈춘다 (v1.19.0)
-            session.current = amended.state;
-            // 보드 델타 (v0.95) — 지연 경로에서도 적용. 표류 rng는 비시드(소급이라 리롤 정합 무관)
-            if (parsed.board && boardMod.boardConfig(schema)) {
-              boardMod.applyDelta(schema, session.current, parsed.board, { rng: makeUnstableRng(Math.random) });
-            }
-            // 상점 첫 입고 (v0.96) — 지연 경로에서도 적용
-            if (parsed.shop && shopMod.shopConfig(schema)) {
-              shopMod.applyStock(schema, session.current, parsed.shop);
-            }
-            // 메신저 선톡 (v1.2.0) — 지연 경로에서도 적용
-            if (parsed.msgr && msgrMod.msgrConfig(schema)) {
-              msgrMod.applyDelta(schema, session.current, parsed.msgr);
-            }
-            // 라이브 채팅 (v1.42.0) — 후원은 응답 단계가 이미 붙였다
-            if (parsed.stream && streamMod.streamConfig(schema)) { streamMod.applyLines(schema, session.current, parsed.stream); castPaint().catch(() => {}); }
-            // 의뢰판 게시 (v1.7.9) — 지연 경로에서도 적용
-            if (parsed.quests && questMod.questConfig(schema)) {
-              questMod.applyOffers(schema, session.current, parsed.quests, { now: questMod.nowOf(schema, session.current, engine.makeLookup) });
-            }
-            // 보조 갈림길 (v1.8.0) — 지연 경로에서도 건다 (깃발은 즉시 경로의 빈 응답에서 살아남는다, v1.14.5)
-            if (parsed.choices && choiceMod.liveConfig(schema)) {
-              const lr = choiceMod.applyLive(schema, session.current, parsed.choices, makeUnstableRng(Math.random));
-              if (lr.posted) console.log('[simcore] 지연 경로 보조 갈림길 게시:', lr.posted + '개');
-            }
-            if (parsed.dayPassed) console.log('[simcore] 지연 응답의 하루 넘김 신고는 소급 정산하지 않는다 — 다음 턴 버튼으로');
-            if (parsed.truncated) lastAux.status = `${lastAux.status || ''} · ⚠ 지연 응답이 잘려 완성된 항목만 반영`;
-            if (amended.rejected?.length) lastAux.status = `${lastAux.status || ''} · ⛔ 거부 ${amended.rejected.length}건: ${amended.rejected.slice(0, 4).map((x) => `${x.id}(${x.why})`).join(', ')}`;
-            await session.store.save('out', outIndex, amended.state);
-            lastChangeLog = [...lastChangeLog, ...amended.changeLog];
-            lastAux.applied = amended.changeLog.length;
-            await mirrorVars(ca0, ci0);
-            try { await fillSaved(ca0, ci0, outIndex, parsed.faces); } catch (e) { console.log('[simcore] 빠진 그림 소급 실패:', e.message); }
-            try { await syncControls(); } catch {} // 소급 적용분(제안 포함)을 조작줄에 반영
-            console.log('[simcore] 델타 지연 적용:', amended.changeLog.length + '건',
-              amended.changeLog.map((c) => c.id).join(', ') || '(없음)');
-          }, '델타');
-          auxText = null; // 즉시 경로에서는 변화 없이 진행 (틱·이벤트는 아래에서 정상 처리)
-        } else if (typeof auxText === 'string' && !engine.parseAuxResponse(auxText)) {
-          // 긴 응답인데 못 읽었다 = 완성된 항목 하나 없이 잘렸을 가능성 — 상한을 곱절로 다시 (v1.9.8)
-          const retryCap = auxText.length > 200 ? auxCap * 2 : auxCap;
-          console.log('[simcore] 보조 응답 JSON 파싱 실패 — 재시도(상한 ' + retryCap + '). 원문:', auxText.slice(0, 200));
-          const retry = await callAuxLLM(auxPrompt + '\n\n주의: 반드시 {"changes":{...},"reasons":{...}} 형식의 JSON만 출력하라. 다른 텍스트 금지.', retryCap);
-          auxText = typeof retry === 'string' ? retry : null;
-        }
-        if (typeof auxText === 'string' && engine.parseAuxResponse(auxText)?.truncated) {
-          // 잘린 응답 (v1.14.6) — 구제는 거래 반쪽(gold −300만 들어가고 검은 없음)을 낳을 수 있다. 상한을 곱절로 한 번 더 받아 보고
-          // 온전하면 그걸 쓴다. 그래도 잘리면 구제본 그대로 (경고는 아래에서).
-          console.log('[simcore] 보조 응답 잘림 — 상한 곱절(' + (auxCap * 2) + ')로 재시도');
-          const retry2 = await callAuxLLM(auxPrompt + '\n\n주의: 직전 출력이 상한에 잘렸다. reasons를 더 짧게, JSON만 다시 출력하라.', auxCap * 2);
-          const p2 = typeof retry2 === 'string' ? engine.parseAuxResponse(retry2) : null;
-          if (p2 && !p2.truncated) auxText = retry2;
-        }
+            await applyLate(text, { outIndex, seenText, ca: ca0, ci: ci0 });
+          }, '델타', () => blockedMiss(sess0, outIndex));
+        } else miss = a.miss;
         if (!auxText) console.log('[simcore] 즉시 경로 변화 없음 (지연 적용 대기 중이거나 응답 없음)');
       }
 
-      const r = await session.onOutput(outIndex, typeof auxText === 'string' ? auxText : null, seenText, pinText);
-      // 🔀 되감기(체크포인트)가 판까지 돌려놓았으면 이 자리에서 그 판으로 (v1.24.0) — 칸에 실린 sim_profile이 이긴다
-      if (profileList.length && session.profile !== null) {
-        const pNow = session.current?.vars?.[PROFILE_KEY];
-        if (typeof pNow === 'string' && pNow !== session.profile) {
-          try { await applyProfileInPlace(pNow); await session.store.save('out', outIndex, session.current); }
-          catch (e) { console.log('[simcore] 되감기 뒤 판 교체 실패:', e.message); }
-        }
-      }
+      const r = await session.onOutput(outIndex, typeof auxText === 'string' ? auxText : null, seenText, pinText, miss);
+      await followProfile(outIndex);
       // 이미지 게이트(when)는 갱신 후 상태로 판단 — 이번 턴 서사가 반영된 값이 기준이다
       let imgTag = null;
       if (mode === 'aux') {
-        if ((schema.assets?.by ?? 'aux') === 'aux_flow') content = await resolveImagesFlow(content, r.auxParsed?.images);
+        if ((schema.assets?.by ?? 'aux') === 'aux_flow') content = think + await resolveImagesFlow(narr, r.auxParsed?.images);
         else imgTag = await resolveImageTag(r.auxParsed?.image);
         content = await fillFaces(content, r.auxParsed?.faces);
       }
@@ -9473,7 +9623,7 @@
       const chaIdx = await Risuai.getCurrentCharacterIndex();
       const chatIdx = await Risuai.getCurrentChatIndex();
       const msgs = (await Risuai.getChatFromIndex(chaIdx, chatIdx))?.message ?? [];
-      return msgs.slice(-4).map((m) => stripMarkers(String(m.data || '')).trim())
+      return msgs.slice(-4).map((m) => engine.dropThoughts(stripMarkers(String(m.data || ''))).trim())
         .filter(Boolean).join('\n---\n').slice(-2400);
     } catch { return ''; }
   }
@@ -10407,6 +10557,7 @@
       await hitDoc.addEventListener('click', (ev) => { onDocClick(ev); }, true);
       hitState = 'on';
       console.log('[simcore] 클릭 조작 켜짐 — 상태창 범례·선택지·제안 칩을 직접 누를 수 있다');
+      if (session?.current?.meta?.auxMiss) updateControlStrip().catch(() => {});   // 알림의 단추 (v1.58.0)
       // 이 사이에 그려지던 메시지는 단추 없이 들어온다 — 조금 뒤에도 훑는다
       for (const ms of [0, 1000, 3000]) setTimeout(() => { vnRevealFs().catch(() => {}); }, ms);
     } catch (e) { hitDoc = null; hitState = 'error'; console.log('[simcore] 클릭 리스너 등록 실패:', e.message); }
@@ -10669,6 +10820,7 @@
         else if (hit.kind === 'choice') await act(() => onChoiceClick(hit.idx));
         else if (hit.kind === 'suggest') await act(() => onSuggestionClick(hit.idx));
         else if (hit.kind === 'start') await act(() => onStartHit(hit.op));   // 첫 화면 (v1.50.0)
+        else if (hit.kind === 'aux') redoAux().then(async (r) => { if (!r.ok && !r.told) { try { await Risuai.alert(r.why); } catch { /* 알림 없는 판 */ } } });   // [🔄 다시 반영] (v1.58.0) — 모델을 기다리는 동안 다른 단추를 안 막는다
         else if (hit.kind === 'vn') await act(() => vnOnHit(hit), hit.op === 'btn' ? HIT_ACT_MS : HIT_SCAN_MS);   // 전체화면 켜고 끄기에는 기다릴 알림창이 없다
         return; // 첫 명중 하나만
       }
@@ -10772,6 +10924,15 @@
       const pick = session.current.meta.pendingChoicePick;
       const chip = 'display:inline-block;margin:2px 4px 2px 0;padding:2px 9px;border:1px solid rgba(128,128,128,.45);border-radius:9px;font-size:.85em;cursor:pointer';
       let html = '';
+      // 보조가 답하지 못한 응답 (v1.58.0) — 본문은 멀쩡히 와서 말해 주지 않으면 모른다
+      const miss = session.current.meta.auxMiss, box = 'margin:2px 0 4px;padding:6px 10px;border:1px solid #d9a14a;border-radius:9px;font-size:.88em;line-height:1.55';
+      if (auxRedo) html += `<div style="${box}">⏳ 이 응답을 상태창에 반영하는 중이에요…</div>`;
+      else if (miss) {
+        const t = engine.auxMissText(miss, { vars: schema.vars.length > 0 }), byHand = ['bridge', 'blocked', 'switch'].includes(miss.kind);   // 단추로 못 받는 까닭들
+        html += `<div style="${box}">⚠ <b>${escapeText(t.title)}</b> ${escapeText(t.why)}`
+          + (byHand ? '' : hitState === 'on' ? ` <span class="sim-hit sim-hitaux-again" style="${chip};border-color:#d9a14a">🔄 다시 반영</span>`
+            : ' <span style="opacity:.8">(⚙ SimCore 패널 [현황]의 [마지막 응답 다시 반영])</span>') + '</div>';
+      } else if (auxRedoNote) html += `<div style="opacity:.8;font-size:.85em">${escapeText(auxRedoNote)}</div>`;
       if (ev) {
         html += `<div><span style="opacity:.65;font-size:.8em">${ev.live ? escapeText(`${ev.icon} ${ev.label}`) : '⌛ 선택'}</span> `;
         ev.choices.forEach((c, i) => {
@@ -10845,6 +11006,7 @@
   let panelBuilt = false;
   let panelVisible = false; // 전체화면 패널이 떠 있는 동안은 클릭 히트테스트를 쉰다
   let lastManualApply = { id: '', at: 0 };
+  let auxRedoSure = 0, auxRedoSay = '';     // 패널의 [마지막 응답 다시 반영] — 두 번 누르기 · 마지막 결과 (v1.58.0)
   const FIRST_INSTALL_GUIDE_KEY = 'sim:ui:first-install-guide-dismissed';
 
   async function getFirstInstallGuideDismissed() {
@@ -11601,6 +11763,9 @@
                 <span id="sc-aux-badge" class="sc-card-badge">확인 전</span>
               </div>
               <button id="sc-auxtest">연결 테스트 실행</button>
+              <div class="sc-divider"></div>
+              <p id="sc-auxredo-say" class="sc-card-desc" style="margin-bottom:8px"></p>
+              <button id="sc-auxredo">🔄 마지막 응답 다시 반영</button>
               <details class="sc-connection-details">
                 <summary>연결 상세</summary>
                 <div id="sc-aux-info" class="sc-connection-state">아직 확인하지 않았어요.</div>
@@ -12097,6 +12262,19 @@ count(목록)  has(목록, "항목")</pre>
       } else {
         lastAux.status = '테스트 결과: 실패 — ' + lastAux.status;
       }
+      renderPanel();
+    };
+
+    // ── 마지막 응답 다시 반영 (v1.58.0) ── 못 받은 응답이면 바로, 멀쩡한 응답이면 두 번 눌러야 — 그 뒤에 손댄 것이 응답 직후로 돌아간다
+    document.getElementById('sc-auxredo').onclick = async () => {
+      if (!session?.current?.meta?.auxMiss && Date.now() - auxRedoSure > 8000) {
+        auxRedoSure = Date.now(); auxRedoSay = ''; renderPanel();
+        setTimeout(() => { if (panelBuilt) renderPanel(); }, 8100);
+        return;
+      }
+      auxRedoSure = 0; auxRedoSay = '';
+      const r = await redoAux();
+      auxRedoSay = r.ok ? (r.count ? `✓ 상태창에 반영했어요 — 바뀐 것 ${r.count}가지` : '✓ 다시 봤어요 — 바뀐 것은 없어요') : r.told ? '' : `⚠ ${r.why}`;
       renderPanel();
     };
 
@@ -13468,6 +13646,16 @@ count(목록)  has(목록, "항목")</pre>
       auxBadgeEl.textContent = badge[0];
       auxBadgeEl.className = 'sc-card-badge' + (badge[1] ? ` ${badge[1]}` : '');
     }
+    const redoBtn = document.getElementById('sc-auxredo'), redoSay = document.getElementById('sc-auxredo-say');   // v1.58.0
+    if (redoBtn && redoSay) {
+      const miss = session?.current?.meta?.auxMiss, sure = !miss && Date.now() - auxRedoSure <= 8000;
+      const t = miss ? engine.auxMissText(miss, { vars: (schema?.vars?.length ?? 0) > 0 }) : null;
+      redoBtn.disabled = !session || !!auxRedo;
+      redoBtn.className = miss || sure ? 'primary' : '';
+      redoBtn.textContent = auxRedo ? '⏳ 반영하는 중…' : sure ? '한 번 더 누르면 시작해요' : '🔄 마지막 응답 다시 반영';
+      redoSay.textContent = sure ? '이 응답 뒤에 산 것이나 손으로 고친 값은 응답 직후로 돌아가요.'
+        : auxRedoSay || (t ? `⚠ ${t.title} ${t.why}` : '본문은 그대로 두고, 마지막 응답에서 무엇이 바뀌었는지만 보조 모델에게 다시 물어요.');
+    }
     const presetsDiv = document.getElementById('sc-presets');
     const clockCard = document.getElementById('sc-clock-card');
     // 🔀 이 채팅의 판 고르기 (v1.24.0) — 프로필이 있는 봇에서만 보인다
@@ -13867,6 +14055,7 @@ count(목록)  has(목록, "항목")</pre>
     clearInterval(switchTimer);
     if (luaPollTimer) clearInterval(luaPollTimer);
     if (outSettle) { clearTimeout(outSettle.timer); outSettle = null; }
+    clearTimeout(auxRedoTimer);
     try { delete globalThis.__simcoreDrainTurn; } catch { /* 전역이 막힌 환경 */ }
     try { delete globalThis.__simcoreBundle; } catch { /* 전역이 막힌 환경 */ }
     console.log('[simcore] 언로드');

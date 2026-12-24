@@ -167,7 +167,7 @@ MAGE.updater.allow.push({ id: 'mana', maxDelta: 20 });
     ck('되감기 전 — 지금 판은 마법사', s4.current.vars.sim_profile === '마법사', '');
     await s4.onOutput(3, '{"changes":{"dead":true},"reasons":{"dead":"x"}}');
     ck('되감기 — 칸의 판(검사)으로 돌아간다', s4.current.vars.sim_profile === '검사', JSON.stringify(s4.current.vars));
-    ck('어댑터 — 출력 뒤 판이 바뀌었으면 그 자리에서 갈아 끼운다', src.includes('if (typeof pNow === \'string\' && pNow !== session.profile) {')
+    ck('어댑터 — 출력 뒤 판이 바뀌었으면 그 자리에서 갈아 끼운다', src.includes('if (typeof pNow !== \'string\' || pNow === session.profile) return;') && src.includes('      await followProfile(outIndex);')
       && src.includes('try { await applyProfileInPlace(pNow); await session.store.save(\'out\', outIndex, session.current); }'), '');
   }
 

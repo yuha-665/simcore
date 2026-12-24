@@ -1173,6 +1173,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   // 프롬프트가 연 집합(meta.auxOpen)은 응답 단계가 새로 기록한다 (v1.14.6) — 전송 상태에는 없어야 소급 적용이
   // 지난 응답의 집합을 잘못 쓰지 않고, 집합이 없을 땐 적용 시점 판정(갈림길 동결 등)으로 돌아간다
   delete state.meta.auxOpen;
+  delete state.meta.auxMiss;   // 보조가 답하지 못한 응답의 표식 (v1.58.0) — 그 응답의 것이다
 
   // 1. 무장 액션 effects (결정적) + inject 수집
   // firedThisSend: whenArmed 게이트의 기준. oneshot은 여기서 무장이 풀리므로 armed만으로는
@@ -1718,6 +1719,7 @@ function vnMoveOf(schema, before, after, moveAt) {
 
 function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false, moveAt = null } = {}) {
   const state = reconcileState(schema, clone(prevState));
+  delete state.meta.auxMiss;   // 늦게라도 받았다 (v1.58.0)
   const changeLog = [];
   const openIds = Array.isArray(prevState?.meta?.auxOpen) ? new Set(prevState.meta.auxOpen) : null; // 프롬프트가 연 집합 (v1.14.6)
   ({ changes, moveAt } = liftMove(schema, changes, moveAt));
@@ -3357,6 +3359,61 @@ function applyChatCommands(schema, state, text, rng) {
   return { text: out, applied, vars, pick, meta, sheetAsk };
 }
 
+// ── 보조가 답하지 못한 응답 (v1.58.0) ────────────────────────
+// 실사고 2026-12-25: 채팅에 묶인 프리셋의 보조 모델이 제공처에서 없어져 매 턴 거절당했다. 본문은 멀쩡히 오니 유저는 모르고,
+// 이야기는 이튿날 점심인데 상태창은 전날 밤에 멈춰 있었다. 까닭을 갈라 사람 말로 알린다(어댑터 — 입력창 위 한 줄과 [🔄 다시 반영]).
+
+/** 추론 모델의 생각 — 리수가 응답 맨 앞에 <Thoughts>…</Thoughts>로 붙여 저장한다. 닫히지 않은 것은 본문을 먹을 수 있어 생각으로 안 본다 */
+const THINK_HEAD_RE = /^(?:\s*<(thoughts?|think(?:ing)?|reasoning)>[\s\S]*?<\/\1>\s*)+/i;
+/** 맨 앞의 생각을 떼고 벌어진 일만 — 생각까지 보내면 글이 두 배가 되고(유저의 베리디아 응답은 절반이 생각이었다), 거기 적힌 궁리를 일어난 일로 셀 수 있다 */
+function dropThoughts(text) {
+  const src = String(text ?? '');
+  return src.slice(THINK_HEAD_RE.exec(src)?.[0].length ?? 0);
+}
+
+const AUX_FAILS = [   // 위에서부터 처음 맞는 것. 글은 제공자마다 달라 낱말로만 본다
+  ['plugin', /unknown plugin/i],
+  ['gone', /deprecat|decommission|no longer (?:available|supported)|has been (?:retired|removed|shut ?down)|model[_ ]not[_ ]found|(?:unsupported|invalid|unknown) model|\bmodels?\b[^\n]{0,90}?\b(?:does not exist|not found|not supported)/i],
+  ['quota', /\b(?:429|402)\b|rate.?limit|quota|resource.?exhausted|insufficient|credits?\b|billing|too many requests/i],
+  ['key', /\b(?:401|403)\b|unauthori[sz]ed|forbidden|authenticat|permission.?denied|api.?key|token (?:is )?(?:expired|invalid)/i],
+  ['refuse', /prohibited|safety|content.?(?:filter|policy)|blocked|recitation|flagged|moderation/i],
+  ['down', /\b5\d\d\b|overload|unavailable|time[d]?.?out|network|fetch|econn|socket|abort|terminated|temporar|try again|internal (?:server )?error|bad gateway/i],
+];
+const REFUSED_RE = /\b(?:can(?:'|’)?t|cannot|can not|unable to|won(?:'|’)?t)\b[^.\n]{0,24}\b(?:help|assist|continue|comply|provide|process|engage|do)\b|죄송|거절|도와드릴 수 없|응할 수 없|처리할 수 없/i;
+
+/**
+ * 보조 호출이 왜 안 됐나. raw = 리수 · 제공자가 준 오류 글, answered = 답은 왔는데 JSON으로 못 읽은 글일 때.
+ * 반환 { kind, name?, raw? } — 스냅샷에 남으므로(세이브 파일에 실린다) 오류 원문은 모르는 까닭일 때만, 긴 글자(열쇠)를 가리고 앞머리만
+ */
+function auxFailure(raw, answered = false) {
+  const text = String(raw ?? '').trim();
+  if (!text) return { kind: 'empty' };
+  if (answered) return { kind: REFUSED_RE.test(text) ? 'refuse' : 'garbled' };
+  const kind = AUX_FAILS.find(([, re]) => re.test(text))?.[0];
+  if (!kind) return { kind: 'other', raw: text.replace(/\s+/g, ' ').replace(/[A-Za-z0-9_+/=.-]{20,}/g, '…').slice(0, 100) };
+  const name = kind === 'gone' ? (/\bmodel\s*\\*["'`“]([^"'`”\\\n]{2,60})\\*["'`”]/i.exec(text) || /\bmodels\/([\w.-]{3,60})/i.exec(text))?.[1] : null;
+  return name ? { kind, name } : { kind };
+}
+
+/** 알림에 쓸 글 → { title, why }. vars = 상태창에 보일 변수가 있는 봇인가 */
+function auxMissText(miss, { vars = true } = {}) {
+  const SET = '리수 설정에서 [보조 모델]을';
+  const why = {
+    gone: `보조 모델${miss?.name ? `(${miss.name})` : ''}이 이제 없는 모델이래요. ${SET} 다른 것으로 바꾼 뒤에 눌러 주세요.`,
+    key: '보조 모델에 로그인이 안 돼요. API 키나 로그인을 확인한 뒤에 눌러 주세요.',
+    quota: `보조 모델이 사용 한도에 걸렸어요. 조금 뒤에 누르거나 ${SET} 바꿔 주세요.`,
+    refuse: `보조 모델이 이 장면을 거절했어요. 다시 눌러도 그러면 ${SET} 바꿔 주세요.`,
+    plugin: `보조 모델을 주는 플러그인이 잠깐 빠졌어요. 리수를 새로고침한 뒤에 눌러 주세요. 그래도 그러면 ${SET} 다시 골라 주세요.`,   // 플러그인을 넣거나 켜고 끈 직후 — 새로 열면 돌아온다 (risu-facts)
+    down: '보조 모델과 연결이 끊겼어요. 조금 뒤에 눌러 주세요.',
+    garbled: `보조 모델의 답을 읽을 수 없었어요. 다시 눌러도 그러면 ${SET} 바꿔 주세요.`,
+    empty: '보조 모델이 빈 답을 보냈어요. 다시 눌러 주세요.',
+    bridge: '루아 브리지가 답하지 않았어요. 리롤하면 다시 받아요. 자꾸 그러면 ⚙ SimCore 패널의 [현황] → [연결 상세]를 봐 주세요.',
+    blocked: '이 리수에서는 플러그인이 모델을 바로 못 불러요. ⚙ SimCore 패널의 [편집 작업공간]에서 [루아 브리지 설치/갱신]을 눌러 주세요.',
+    switch: '이 리수에서는 루아 브리지로 받아야 해서 다음 응답부터 반영돼요. 이번 것은 리롤하면 받아요.',
+  }[miss?.kind] ?? `보조 모델을 부르지 못했어요${miss?.raw ? `(${miss.raw})` : ''}. 다시 눌러 주세요.`;
+  return { title: vars ? '이 응답은 아직 상태창에 반영되지 않았어요.' : '보조 모델이 답하지 못해 이 응답의 그림이나 제안이 빠졌을 수 있어요.', why };
+}
+
 /** 보조 모델 응답 파싱 (관대하게: <Thoughts> 서두/코드펜스/앞뒤 잡담 허용) */
 function parseAuxResponse(text) {
   const obj = extractJsonObject(text, 'changes');
@@ -3410,6 +3467,7 @@ module.exports = {
   gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, // 사건 게이지 (v1.14.0) — 편집기 미리보기
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
   sendPhase, outputPhase, toggleAction, runInstant, castSend, noteDeed, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
+  dropThoughts, auxFailure, auxMissText,   // 보조가 답하지 못한 응답 (v1.58.0)
   renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)

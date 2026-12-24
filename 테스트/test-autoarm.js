@@ -109,7 +109,7 @@ const fresh = () => { const t = engine.initState(S); t.meta.setupDone = true; re
 
 // ── 어댑터·편집기 배선 (소스 정적) ──
 {
-  ck('input 훅이 최근 메시지 창을 넘긴다 (v1.14.12)', src.includes("recent = c0.message.slice(-4).map((m) => stripMarkers(String(m?.data ?? '')));") && src.includes(", { recent });"), '');
+  ck('input 훅이 최근 메시지 창을 넘긴다 (v1.14.12)', src.includes("recent = c0.message.slice(-4).map((m) => engine.dropThoughts(stripMarkers(String(m?.data ?? ''))));") && src.includes(", { recent });"), '');
   ck('완전 초기화 뒤 첫 전송 전 슬롯 저장 (v1.14.12)', src.includes('await persistCurrent();   // 첫 전송 전 슬롯에 저장 (v1.14.12)'), '');
   // v1.14.10 — 명령 줄(/액션 X)은 낱말 판정에서 뺀 글을 넘긴다
   ck('input 훅이 낱말 무장을 부른다', src.includes('engine.autoArmActions(schema, session.current, content.split('), '');

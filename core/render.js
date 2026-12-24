@@ -523,9 +523,11 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   // (메시지 안의 <button>은 리스가 클릭 이벤트의 target을 잘라내 구조적으로 동작하지 않는다 —
   //  그래서 버튼 태그가 아니라 좌표 히트테스트다)
   // 태블릿 · 편성표에 자리가 있는 즉시 액션(v1.31.0)은 여기 또 늘어놓지 않는다 — 상태창에서 잘못 눌러 바로 처리되는 일도 막는다
-  if (actionStates?.length && (schema.actions || []).some((a) => a.instant === true)) {
+  // statusUI.hidePanelActions (v1.54.0)면 걸어 두는 액션도 — 할 일을 전부 태블릿으로 옮긴 봇. 이미 걸린 것은 남긴다: 무엇이 예약됐는지 보고 취소하는 자리다
+  const dropAll = schema.statusUI?.hidePanelActions === true;
+  if (actionStates?.length && (dropAll || (schema.actions || []).some((a) => a.instant === true))) {
     const inPanel = new Set(require('./party').partyTabs(schema).flatMap((t) => t.actions));
-    actionStates = actionStates.filter((a) => !(inPanel.has(a.id) && schema.actions.find((x) => x.id === a.id)?.instant === true));
+    actionStates = actionStates.filter((a) => !(inPanel.has(a.id) && ((dropAll && !a.armed) || schema.actions.find((x) => x.id === a.id)?.instant === true)));
   }
   // 게임 패널 단추 (v1.49.0, statusUI.panels) — 태블릿 · 게시판처럼 우상단에 아이콘만 뜨던 문을 이름과 같이. 고르는 것은 어댑터
   const opens = openChips();

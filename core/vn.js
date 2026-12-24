@@ -124,6 +124,7 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
   const ui = schema?.statusUI;
   if (ui?.start != null && typeof ui.start !== 'boolean') err('$.statusUI.start', 'start는 true/false — 새 채팅의 인사말 밑에 상태창');
   if (ui?.panels != null && typeof ui.panels !== 'boolean') err('$.statusUI.panels', 'panels는 true/false — 상태창에 게임 패널 단추');
+  if (ui?.hidePanelActions != null && typeof ui.hidePanelActions !== 'boolean') err('$.statusUI.hidePanelActions', 'hidePanelActions는 true/false — 태블릿 · 편성표에 있는 단추를 상태창에서 빼기');
   const v = schema?.vn;
   if (v == null) return;
   const P = '$.vn';
@@ -641,6 +642,7 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
 
 const PAGE_H = 28;  // 클릭으로 읽을 때 대사창 높이(%)
 const TAB_H = 28;   // UI 2에서 기둥 위에 붙는 손잡이 탭 높이(px)
+const NARROW_W = 640, NARROW_TOP = 76;   // 좁은 화면(폰)의 경계와, 맨 위 줄(장소 · 단추 묶음 · 손잡이)이 차지하는 높이(px)
 const SCOPE_RULE = `.sim-vn-frame{timeline-scope:--simvng,${Array.from({ length: VN_MAX_CUTS }, (_, i) => `--simvn${i}`).join(',')}}`;
 const PILL = 'padding:4px 12px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;line-height:1.5;cursor:pointer;user-select:none';
 const GLASS = 'background:rgba(14,16,24,.86);backdrop-filter:blur(3px)';
@@ -710,6 +712,25 @@ function pagedRules(F, C, W, side) {
   ];
 }
 
+/**
+ * 좁은 화면 (v1.54.0) — 폭의 28%짜리 기둥은 폰에서 118px라 한 줄에 네 글자였다. 640px 아래에서는 배치를 고른 것과 상관없이 한 벌:
+ * 맨 위 줄에 단추 묶음과 손잡이, 그 밑에 상태창 · 인물 · 대사창 · 단추가 화면 폭을 다 쓴다. 라이브 방송은 제 배치가 있다.
+ * 클래스를 겹쳐 적은 것은 가운데 배치 · 클릭으로 읽기의 규칙(클래스 넷)을 이기려는 것이다.
+ */
+function narrowRules(cfg) {
+  const N = '.sim-vn-frame.sim-vn-full.sim-vn-full.sim-vn-full' + (cfg.cast ? ':not(.sim-vn-live)' : ''), T = NARROW_TOP;
+  const under = `calc(${T}px + var(--simvn-fit,var(--simvn-top)))`, wide = 'left:0;right:0;width:100%';
+  const low = (min, pct) => `max(${under},calc(100% - var(--simvn-bot) - max(${min}px,${pct}%)))`;
+  return `@media (max-width:${NARROW_W}px){${[
+    `${N} .sim-status,${N} .sim-vn-stage::after{top:${T}px;${wide}}`,
+    `${N} .sim-vn-box{top:${low(230, 44)};${wide};padding-left:18px;padding-right:18px;border-left:0;border-right:0;border-top:${LINE}}`,
+    `${N}.sim-vn-paged .sim-vn-box{top:${low(230, PAGE_H)}}`,
+    `${N} .sim-vn-btns{${wide};padding:8px 10px}`, `${N}.sim-vn-paged .sim-vn-pgbar{right:0}`,
+    `${N} .sim-vn-ch-c{left:50%}`, `${N} .sim-vn-ch-l{left:28%}`, `${N} .sim-vn-ch-r{left:72%}`,
+    `${N} .sim-vn-hide,${N}.sim-vn-hidebox .sim-vn-hide{top:36px;right:10px;left:auto;height:32px;box-sizing:border-box;transform:none;writing-mode:horizontal-tb;padding:0 14px;border:${LINE};border-radius:9px}`,
+  ].join('')}}`;
+}
+
 /** 전체화면 — 틀에 sim-vn-full이 붙었을 때. 기본이 UI 1(기둥 오른쪽), sim-vn-center면 UI 2(기둥 가운데) */
 function fullRules(cfg) {
   const F = '.sim-vn-frame.sim-vn-full', C = `${F}.sim-vn-center`;
@@ -764,6 +785,7 @@ function fullRules(cfg) {
     `${F}:not(.sim-vn-paged) .sim-vn-pg~.sim-vn-pg .sim-vn-cut{margin-top:clamp(0px,calc(50cqh - 66px),260px)}`, `${F} .sim-vn-box .sim-vn-pg .sim-vn-cut+.sim-vn-cut{margin-top:0}`,
     ...pagedRules(F, C, W, side),
     `${F}.sim-vn-hidebox .sim-vn-hide .sim-vn-on{display:none}`, `${F}.sim-vn-hidebox .sim-vn-hide .sim-vn-off{display:inline}`,
+    narrowRules(cfg),
   ];
 }
 

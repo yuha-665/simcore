@@ -48,7 +48,7 @@ const STATUS = [
   `.sn-bag{display:flex;flex-wrap:wrap;gap:2px 16px;padding:8px 2px 0;color:${C.dim};font-variant-numeric:tabular-nums}`, `.sn-bag b{color:${C.ink}}`,
   '@media (max-width:460px){.sn-two{grid-template-columns:minmax(0,1fr)}}',
   // 단추 줄 — 할 일은 수첩에 다 있으니 수첩 단추와 걸어 둔 것만 남긴다
-  '.sim-actions{margin-top:9px}', '.sim-actions .sim-action:not(.sim-open):not(.sim-armed){display:none}', '.sim-actlocked{display:none}',
+  '.sim-actions{margin-top:9px}',
   `.sim-action{padding:6px 18px;border-radius:9px;border-color:#7d5a3c;background:#4a3322;color:#ffe2c2;font-weight:600}`, `.sim-action.sim-armed{background:#4a3018;border-color:${C.ember};color:${C.ember}}`,
   `.sim-log{opacity:1;color:${C.dim}}`,
 ].join('\n');

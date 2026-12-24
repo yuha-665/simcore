@@ -128,6 +128,13 @@ ck('한 일은 다음 전송에 한 줄 · 한 번만 · 이벤트 규칙은 안
   const a = engine.sendPhase(BOT, s, {}), b = engine.sendPhase(BOT, a.state, {}), p = String(a.promptBlock), l = p.split('\n').filter((x) => x.includes('[한 일]'));
   return [l.length === 1 && l[0].endsWith('우유를 다 팔았다. / 이자를 냈다.') && !p.includes('[이벤트]') && !p.includes('※') && !String(b.promptBlock).includes('[한 일]'), l.join('|')];
 });
+ck('상태창 단추 줄 (v1.54.0) — 켜면 태블릿에 자리가 있는 단추는 걸어 두는 것도 빠진다', () => {
+  const { renderStatusHtml } = SC.require('render'), s = V147((x) => { x.actions.push({ id: 'walk', label: '🌲 숲길로', mode: 'oneshot', effects: [] }, { id: 'free', label: '🎈 놀기', mode: 'oneshot', effects: [] }); const t = x.party.tabs.find((k) => k.actions?.length); t.actions.push('walk'); });
+  const acts = s.actions.map((a) => ({ id: a.id, label: a.label, armed: false, disabled: false })), row = (x) => [...renderStatusHtml(x, fresh(x), null, acts, { uid: '1' }).matchAll(/sim-hitact-(\w+)/g)].map((m) => m[1]);
+  const on = JSON.parse(JSON.stringify(s)); on.statusUI = { ...(on.statusUI || {}), hidePanelActions: true }; const bad = JSON.parse(JSON.stringify(on)); bad.statusUI.hidePanelActions = 'x';
+  const armed = [...renderStatusHtml(on, fresh(on), null, acts.map((x) => ({ ...x, armed: x.id === 'walk' })), { uid: '1' }).matchAll(/sim-hitact-(\w+)/g)].map((m) => m[1]);
+  const a = row(s), b = row(on); return [armed.includes('walk') && a.includes('walk') && a.includes('free') && !b.includes('walk') && b.includes('free') && !validateSchema(on).errors.length && validateSchema(bad).errors.some((e) => e.path === '$.statusUI.hidePanelActions'), JSON.stringify([a, b, armed, validateSchema(on).errors])];
+});
 ck('세션의 단추 길 — 즉시 액션은 걸리지 않고, 다른 액션은 예전처럼 걸린다', () => {
   const s = new SimSession(BOT, {}, { chatId: 'x' }); s.current = fresh();
   const a = s.toggle('sell'), b = s.toggle('sleep');

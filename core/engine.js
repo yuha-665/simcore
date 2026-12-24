@@ -1309,6 +1309,13 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
     const hit = tcfgP ? tcfgP.pins.filter((p) => p.action && consumedActions.includes(p.action)) : [];
     const setPin = applyTimePins(schema, state, hit, changeLog, 'timePin');
     state.meta.timePin = setPin ? { min: setPin.min, label: setPin.label || setPin.action } : null;
+    // time.byAction (v1.54.0) — 눌린 액션의 효과가 시간을 정했으면 그것도 고정이다. 가기(30분)를 누른 전송에서 보조가 길 위의 시간을 또 세어
+    // 시계가 두 번 가던 것 — 봇마다 allow에 when: "turn_min == 0"을 적어 막던 일을 구조로. 날짜는 액션이 정했을 때만 닫는다("사흘 뒤"는 유저 말)
+    if (!setPin && tcfgP?.byAction) {
+      const by = schema.actions.filter((a) => consumedActions.includes(a.id) && (a.effects || []).some((e) => e && (e.set === SKIP_MIN || e.set === SKIP_DAY)));
+      const day = Math.max(0, Number(state.vars[SKIP_DAY]) || 0), min = day * MIN_PER_DAY + Math.max(0, Number(state.vars[SKIP_MIN]) || 0);
+      if (by.length && min > 0) state.meta.timePin = { min, label: by.map((a) => a.label || a.id).join(' · '), ...(day > 0 ? { day: true } : {}) };
+    }
   }
 
   // 1.5 시간 진행 소비 — 액션(🌙 하루를 마친다 등)이 굳힌 진행량을 지금 반영해야
@@ -1912,7 +1919,9 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   // 아니면 낱말 항목을 그대로 적용한다 (set은 추정을 갈아끼움, add는 얹음).
   {
     const tcfgP = timeConfig(schema);
-    if (tcfgP && tcfgP.pins.length) {
+    // 하루 닫기 대리(5.4)가 돈 턴 — 그 정산이 정한 다음 아침이 이긴다. 전엔 0으로 버려 정산만 돌고 날짜가 안 갔다 (v1.54.0)
+    const closedOwn = dayClosed && !!state.meta.timePin && !state.meta.timePin.proxy;
+    if (tcfgP && tcfgP.pins.length && !closedOwn) {
       // 루아·off 모드도 서사+유저 글로 판정 (v1.14.6). ⏩ 빨리 가기 턴은 낱말을 안 본다 — 몰아 쓴 서사가 여러 날의 낱말을 담아
       // add가 정산날 너머로 시계를 밀었다(최종 검토). 날짜는 반복이 정했다
       const hit = state.meta.ffRan?.days > 0 ? [] : tcfgP.pins.filter((p) => !p.action && pinMatchesText(p, pinText ?? seenText));
@@ -2764,7 +2773,7 @@ function auxAllowList(schema, text, state = null) {
     });
   }
   // 시간 고정 턴 (v1.9.11) — 액션 set 항목이 굳힌 턴엔 보조 추정을 받아도 버리니 창구를 아예 닫는다
-  if (state?.meta?.timePin) allow = allow.filter((a) => a.id !== SKIP_MIN);
+  if (state?.meta?.timePin) allow = allow.filter((a) => a.id !== SKIP_MIN && !(state.meta.timePin.day && a.id === SKIP_DAY));
   // ⏩ 빨리 가기 턴 (v1.28.0) — 날짜·시각은 반복이 정했다. 보조의 날 창구도 닫는다(몰아 쓴 서사의 "며칠 뒤"를 또 세지 않게)
   if (state?.meta?.ffRan?.days > 0) allow = allow.filter((a) => a.id !== SKIP_DAY && a.id !== SKIP_MIN);
   // 갈림길 대기 중엔 그 선택지들이 만질 변수만 잠깐 뺀다 — 서사가 결과를 앞질러 굳히는 것을 막는다.
@@ -2948,7 +2957,7 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     // ⏩ 빨리 가기 턴 — 시간 고정 줄 대신(그 깃발은 반복의 마지막 닫기 몫이라 "N분"이 틀리다) 날짜를 누가 넘겼는지 말한다
     state?.meta?.ffRan?.days > 0
       ? `- 이번 턴의 날짜는 시스템이 빨리 가기로 넘겼다(${state.meta.ffRan.from} → ${state.meta.ffRan.to}, ${state.meta.ffRan.days}일) — 날짜·시간은 적지 마라. 그 날들의 정산은 위 "이미 반영된 변화"에 다 있다.`
-      : state?.meta?.timePin ? `- 이번 턴에 흐르는 시간은 시스템이 "${state.meta.timePin.label}" ${state.meta.timePin.min}분으로 굳혔다 — ${SKIP_MIN}은 적지 마라.` : null,
+      : state?.meta?.timePin ? `- 이번 턴에 흐르는 시간은 시스템이 "${state.meta.timePin.label}" ${state.meta.timePin.min}분으로 굳혔다 — ${SKIP_MIN}${state.meta.timePin.day ? '과 ' + SKIP_DAY : ''}은 적지 마라.` : null,
     // 시각 보고 (v1.19.0) — 빼기를 시키지 않는다. 시각은 두 번 적어도 같은 시각이라 "밤이 되었다"를 다시 읽어도 시계가 더 안 밀린다
     clockAsk
       ? `- 시간은 분으로 계산하지 말고 시각으로 보고하라: 이번 서사가 끝난 시점의 시각을 최상위(changes 바깥) "clock"에 "HH:mm"(24시간)으로 적어라 — 흐른 분은 시스템이 [지금]과 비교해 계산한다. 시간이 흐르지 않았으면 clock을 넣지 마라. 회상·약속·대사 속 시각이 아니라, 장면이 끝난 지금의 시각이다.`

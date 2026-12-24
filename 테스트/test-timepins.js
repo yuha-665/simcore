@@ -146,6 +146,41 @@ console.log('── 액션 항목');
   ck('skip_min 없는 봇: 고정표가 죽이지 않는다', epoch(s6) === epoch(ns), '');
 }
 
+console.log('── 단추가 정한 시간만 (v1.54.0, time.byAction)');
+{
+  const B = clone(S); B.time.byAction = true; B.time.pins = []; B.time.expose = ['date', 'clock', 'hour', 'minute'];
+  B.vars.push({ id: 'far', label: '먼 길', type: 'int', init: 0, min: 0, max: 9 });
+  B.updater.allow = [{ id: 'skip_min', maxGain: 600 }, { id: 'skip_day' }, { id: 'hunger' }];
+  B.actions = [
+    { id: 'go', label: '🌲 숲길로', effects: [{ set: 'skip_min', expr: '30 + far * 10' }] },
+    { id: 'look', label: '둘러보기', effects: [{ set: 'far', expr: 'far + 1' }] },
+    { id: 'trip', label: '여행', effects: [{ set: 'skip_day', expr: '3' }] },
+    { id: 'idle', label: '제자리', effects: [{ set: 'skip_min', expr: '0' }] },
+    { id: 'close', label: '하루 마감', dayClose: true, effects: [{ set: 'hunger', expr: '50' }, { set: 'skip_min', expr: '((7*60 - (hour*60 + minute)) + 1439) % 1440 + 1' }] },
+  ];
+  const O = clone(B); delete O.time.byAction;
+  ck('검증: byAction은 true/false', validateSchema(B).ok && !validateSchema(B).warnings.length && validateSchema({ ...clone(B), time: { ...B.time, byAction: 'yes' } }).errors.some((e) => e.path === '$.time.byAction'), J(validateSchema(B)));
+  const st = fresh(B), e0 = epoch(st), go = (sch, press, ch, o = {}) => {
+    const armed = press ? engine.toggleAction(sch, st, press).state : st, send = engine.sendPhase(sch, armed, { rng: rng(1, 's') });
+    const open = engine.auxAllowList(sch, '', send.state).map((a) => a.id), out = engine.outputPhase(sch, send.state, ch, {}, { rng: rng(1, 'o'), seenText: '', clock: o.clock ?? null, dayPassed: !!o.day });
+    return { min: epoch(out.state) - e0, open, aux: engine.auxPrompt ? '' : '', st: out.state, send };
+  };
+  ck('끄면 예전 그대로 — 보조가 또 보탠다', go(O, 'go', { skip_min: 20 }).min === 50, go(O, 'go', { skip_min: 20 }).min);
+  ck('켜면 단추가 정한 30분만', go(B, 'go', { skip_min: 20 }).min === 30, go(B, 'go', { skip_min: 20 }).min);
+  ck('시각으로 적어 와도 30분만', go(B, 'go', {}, { clock: '11:40' }).min === 30, go(B, 'go', {}, { clock: '11:40' }).min);
+  ck('보조에게 시간 칸이 안 열리고 다른 칸은 열린다', J(go(B, 'go', {}).open) === J(['skip_day', 'hunger']), J(go(B, 'go', {}).open));
+  ck('날짜는 유저 말이라 그대로 — 사흘 뒤', go(B, 'go', { skip_day: 3 }).min === 3 * 1440 + 30, go(B, 'go', { skip_day: 3 }).min);
+  ck('단추가 날짜를 정했으면 날짜도 닫는다', go(B, 'trip', { skip_day: 3, skip_min: 60 }).min === 3 * 1440 && J(go(B, 'trip', {}).open) === J(['hunger']), go(B, 'trip', { skip_day: 3, skip_min: 60 }).min);
+  ck('시간을 안 정한 단추 · 0분 단추 · 단추 없는 전송은 보조가 센다', go(B, 'look', { skip_min: 20 }).min === 20 && go(B, 'idle', { skip_min: 20 }).min === 20 && go(B, null, { skip_min: 20 }).min === 20, [go(B, 'look', { skip_min: 20 }).min, go(B, 'idle', { skip_min: 20 }).min].join());
+  const d = go(B, 'go', {}, { day: true });
+  ck('단추로 나간 뒤 이야기가 다음 날로 넘어가면 — 정산도 돌고 아침 일곱 시가 된다', d.st.vars.hunger < 60 && epoch(d.st) - e0 === 22 * 60, `${epoch(d.st) - e0}분 · 허기 ${d.st.vars.hunger}`);
+  const next = engine.sendPhase(B, go(B, 'go', {}).st, { rng: rng(2, 's') });
+  ck('다음 전송에는 안 남는다', !next.state.meta.timePin && engine.auxAllowList(B, '', next.state).some((a) => a.id === 'skip_min'), J(next.state.meta.timePin));
+  // 옛 고정표도 같은 병이었다 — set 고정 액션을 누른 전송에서 하루가 넘어가면 정산만 돌고 날짜가 안 갔다
+  const P = clone(O); P.time.pins = [{ action: 'look', min: 60 }];
+  ck('고정표 단추 뒤에 하루가 넘어가도 아침이 된다', go(P, 'look', {}, { day: true }).min === 22 * 60, go(P, 'look', {}, { day: true }).min);
+}
+
 console.log('── 편집기·규격서·번들');
 {
   ck('시간 탭에 고정표 카드', src.includes("timeSection('시간 고정표'") && src.includes('sce-time-pin-row'), '');

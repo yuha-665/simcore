@@ -307,6 +307,7 @@ const FIELDS = {
   statusUI: { title: '첫 화면', open: OPEN, f: [
     { k: 'start', kind: 'bool', label: '인사말 밑에도 상태창' },
     { k: 'panels', kind: 'bool', label: '상태창에 패널 단추' },
+    { k: 'hidePanelActions', kind: 'bool', label: '태블릿에 있는 단추는 상태창에서 빼기', help: '걸어 둔 것은 취소할 수 있게 남아요' },
     { k: 'startTemplate', kind: 'html', label: '시작 화면', help: '상태창 대신 보일 화면이에요. {opens} 자리에 패널 단추가 나와요' },
     { k: 'startText', kind: 'tpl', label: '[시작]이 보낼 말', ex: '시작' },
   ] },
@@ -322,6 +323,7 @@ const FIELDS = {
     { k: 'format', kind: 'obj', of: 'time.format', label: '표시 꼴' },
     { k: 'startRandom', kind: 'obj', of: 'time.startRandom', label: '시작 시점 무작위' },
     { k: 'pins', kind: 'rows', of: 'time.pin', label: '시간 고정표', help: '정해 둔 행동은 늘 이만큼 걸려요' },
+    { k: 'byAction', kind: 'bool', label: '단추가 정한 시간만 세기', help: '효과가 skip_min이나 skip_day를 정한 액션을 누른 전송에서는 보조 AI가 시간을 또 보태지 않아요' },
   ] },
   'time.format': { title: '표시 꼴', f: [
     { k: 'date', kind: 'text', def: 'YYYY-MM-DD', label: '날짜' },

@@ -411,6 +411,7 @@ function validateSchema(schema) {
         if (ids.has(rn)) err('$.vars', `'${rn}'은 시간 체계의 예약 이름입니다(이번 정산에서 흐른 시간) — 변수 id를 바꾸세요`);
       }
       // 시간 고정표 (v1.9.11) — 사람이 정한 행동·상황의 고정 시간
+      if (T.byAction != null && typeof T.byAction !== 'boolean') err('$.time.byAction', 'byAction은 true/false — 액션이 시간을 정한 전송에서 보조가 시간을 또 세지 않게');
       if (T.pins != null) {
         if (!Array.isArray(T.pins)) err('$.time.pins', 'pins는 배열 — [{ action 또는 mentions, min, mode }]');
         else {

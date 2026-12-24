@@ -15,7 +15,7 @@ const MAIN = {
   derived: [],
   time: { start: '2026-04-01 07:30', advance: 'explicit', calendar: 'gregorian', expose: ['date', 'clock', 'weekday', 'hour', 'elapsed'], weekdays: ['월', '화', '수', '목', '금', '토', '일'], seasons: ['봄', '여름', '가을', '겨울'],
     format: { date: 'YYYY-MM-DD', clock: 'HH:mm' }, startRandom: { year: [2026, 2026], month: [4, 5], dom: [1, 28], hour: [6, 9], minute: [0, 59] },
-    pins: [{ label: '장보기', action: 'shop_go', min: 60, mode: 'add' }, { label: '수업', mentions: ['수업을', '강의를'], min: 50, mode: 'set' }] },
+    byAction: true, pins: [{ label: '장보기', action: 'shop_go', min: 60, mode: 'add' }, { label: '수업', mentions: ['수업을', '강의를'], min: 50, mode: 'set' }] },
   rules: { onTurn: [], events: [] }, directives: [],
   actions: [
     { id: 'sell', label: '🥛 팔기', instant: true, when: 'milk > 0', inject: '우유를 팔았다.', effects: [{ set: 'gold', expr: 'gold + milk * price' }, { set: 'milk', expr: '0' }] },
@@ -25,7 +25,7 @@ const MAIN = {
     { id: 'easy', label: '🌱 쉬움', instant: true, when: 'not started and elapsed == 0', effects: [{ set: 'gold', expr: '500' }] },
   ],
   updater: { allow: [{ id: 'mood', maxDelta: 5 }] }, promptState: { template: '{date} {clock} · {gold}원' },
-  statusUI: { mode: 'auto', groups: [{ label: '지금', items: [{ var: 'gold' }] }], start: true, panels: true, startTemplate: '<div><button class="sim-hit sim-hitact-easy">쉬움</button><button class="sim-hit sim-hitstart-guide">게임 방법</button><button class="sim-hit sim-hitstart-go">시작</button>{opens}</div>', startText: '시작 — {gold}원' },
+  statusUI: { mode: 'auto', groups: [{ label: '지금', items: [{ var: 'gold' }] }], start: true, panels: true, hidePanelActions: true, startTemplate: '<div><button class="sim-hit sim-hitact-easy">쉬움</button><button class="sim-hit sim-hitstart-guide">게임 방법</button><button class="sim-hit sim-hitstart-go">시작</button>{opens}</div>', startText: '시작 — {gold}원' },
   assets: { by: 'main', moduleManifests: true, packs: [{ id: 'face', source: '시험', format: '<img="{name}">', sep: '.', when: 'here', usage: '말할 때마다 한 장', chars: ['ann', 'bell'], verify: false, enabled: true,
     slots: [{ id: 'who', label: '사람', values: ['ann', 'bell'] }, { id: 'face', label: '표정', values: ['smile', 'surprised', 'angry', 'sad'], optional: true, fallback: 'smile' }] }] },
   schedule: { label: '이번 주', icon: '🗓️', settleDay: '일', restWord: '쉼', restDays: { '1일': ['토'], '2일': ['수', '토'] },

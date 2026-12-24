@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.53.0
-//@display-name SimCore (시뮬 엔진) v1.53.0 🧱 신기능 편집기 칸
+//@version 1.54.0
+//@display-name SimCore (시뮬 엔진) v1.54.0 📱 좁은 화면 · 규격서 빈칸
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,15 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.54.0 ───────────────────────────────────────────────
+// 규격서의 빈칸을 채운다 (2026-12-24) — 심코어를 모르는 AI에게 규격서만 주고 설원 봇(`설원/`)을 쓰게 했더니 나온 것들. 목록과 답은 docs/규격서-빈칸.md
+// - time.byAction — 효과가 skip_min · skip_day를 정한 액션을 누른 전송에서는 보조 AI가 시간을 또 보태지 않는다. 가기(30분)를 누르면 시계가 두 번 가던 것을
+//   봇마다 조건으로 막던 일이다. 기본은 꺼짐 — 옛 봇은 그대로. "사흘 뒤" 같은 날짜는 액션이 날짜를 정했을 때만 닫는다. [시간] 탭 시간 고정표 카드.
+// - 시간이 고정된 액션(time.pins)을 누른 전송에서 이야기가 다음 날로 넘어가면, 하루 정산은 돌고 날짜는 안 가던 옛 버그.
+// - statusUI.hidePanelActions — 태블릿 · 편성표에 자리가 있는 단추를 상태창 단추 줄에서 뺀다. 걸어 둔 것은 취소할 수 있게 남는다. [상태창] 탭.
+// - VN 전체화면의 좁은 화면(640px 이하) — 대사창이 화면 폭의 28%라 폰에서 한 줄에 네 글자이던 것. 상태창 · 인물 · 대사창 · 단추가 위아래로 서고 폭을 다 쓴다. PC는 그대로.
+// - AI 규격 글: 한 번 보낼 때의 차례, 흐른 시간 읽는 법, 시각으로 보고하는 것, 하루 닫기가 도는 때, 굴린 결과를 그 장면에서 말하기, 배경 낱말은 그림에 맞추기.
 //
 // ── v1.53.0 ───────────────────────────────────────────────
 // 신기능을 편집기에서 고친다 (2026-12-24 유저 — "AI주는 규격서와 편집기 칸이 제일 중요") 설계 docs/design-기초공사.md §6
@@ -947,6 +956,7 @@ function timeConfig(schema) {
       : DEFAULT_EXPOSE,
     startRandom: normStartRandom(t.startRandom),   // 없으면 null = 늘 start에서 시작 (v0.80)
     pins: normPins(t.pins),                         // 시간 고정표 (v1.9.11) — 없으면 []
+    byAction: t.byAction === true,                  // 액션 효과가 시간을 정한 전송에서는 보조가 시간을 안 보탠다 (v1.54.0)
   };
 }
 
@@ -2250,6 +2260,7 @@ const FIELDS = {
   statusUI: { title: '첫 화면', open: OPEN, f: [
     { k: 'start', kind: 'bool', label: '인사말 밑에도 상태창' },
     { k: 'panels', kind: 'bool', label: '상태창에 패널 단추' },
+    { k: 'hidePanelActions', kind: 'bool', label: '태블릿에 있는 단추는 상태창에서 빼기', help: '걸어 둔 것은 취소할 수 있게 남아요' },
     { k: 'startTemplate', kind: 'html', label: '시작 화면', help: '상태창 대신 보일 화면이에요. {opens} 자리에 패널 단추가 나와요' },
     { k: 'startText', kind: 'tpl', label: '[시작]이 보낼 말', ex: '시작' },
   ] },
@@ -2265,6 +2276,7 @@ const FIELDS = {
     { k: 'format', kind: 'obj', of: 'time.format', label: '표시 꼴' },
     { k: 'startRandom', kind: 'obj', of: 'time.startRandom', label: '시작 시점 무작위' },
     { k: 'pins', kind: 'rows', of: 'time.pin', label: '시간 고정표', help: '정해 둔 행동은 늘 이만큼 걸려요' },
+    { k: 'byAction', kind: 'bool', label: '단추가 정한 시간만 세기', help: '효과가 skip_min이나 skip_day를 정한 액션을 누른 전송에서는 보조 AI가 시간을 또 보태지 않아요' },
   ] },
   'time.format': { title: '표시 꼴', f: [
     { k: 'date', kind: 'text', def: 'YYYY-MM-DD', label: '날짜' },
@@ -2400,6 +2412,9 @@ const SPEC = {
       '- `dayClose: true` — **하루를 닫는 액션. 봇에 하나만** 둡니다. 날마다 할 정산(생산 · 소모 · 이자 · 날씨)은 전부 이 액션의 effects에 모으세요. 유저가 채팅으로 하루를 넘겨도 이 액션이 대신 돌아서 정산이 두 벌로 안 갈라집니다.',
       '- 하루에 대화가 여러 번 오갑니다. **날마다의 정산을 `rules.onTurn`에 적으면 응답마다 돕니다** — 하루 닫기로 옮기세요.',
       '- 하루 닫기의 시간은 다음 아침까지 가는 식으로: `skip_min` = `((7*60 - (hour*60 + minute)) + 1439) % 1440 + 1` (아침 7시). `skip_day + 1`은 밤 11시에 자면 다음 날 밤 11시가 됩니다.',
+      '- **자정을 넘기는 것만으로는 하루 닫기가 돌지 않습니다.** 단추를 눌렀을 때와, 보조 AI가 "다음 날이 됐다"고 알릴 때 돕니다. 그때도 그 액션의 `when`을 보니, 저녁에만 열어 두면 낮에 "한숨 자고 다음 날"이라고 한 말이 정산되지 않습니다 — 조건은 꼭 필요한 것만.',
+      '- **굴린 결과를 그 장면에서 말하게 하려면** 걸어 두는 단추의 effects에서 `rand()`(정수)로 굴려 변수에 담고, 그 변수를 `promptState.template`에 보이세요. 본문 AI가 쓰기 전에 정해집니다. `rules.onTurn`과 사건에서 굴린 것은 다음 전송에야 보입니다.',
+      '- `inject`의 `{변수}`는 `instant` 액션에서만 채워집니다. 걸어 두는 액션의 `inject`에는 글만 적으세요. `mode: "hold"`는 다시 누를 때까지 켜져 있고 보낼 때마다 효과가 도는 단추입니다.',
       '- 숫자는 시스템이, 글은 AI가 맡습니다. 매출 · 이자 · 생산량을 보조 AI에게 열지 말고(`updater.allow`에 넣지 말고) 액션의 식으로 셈하세요.',
       '- 하루 닫기는 안 해도 손해가 없게 만드세요. 심코어는 이야기를 돕는 쪽이지 유저를 묶는 쪽이 아닙니다.',
     ],
@@ -2420,7 +2435,8 @@ const SPEC = {
       '- **앱마다 `note`에 무엇을 하는 화면인지 한 줄**, 물건과 후보의 `note`에는 고르면 무엇이 좋아지는지 적으세요. 처음 하는 사람은 그것만 읽습니다.',
       '- **못 하는 것은 숨기지 말고 잠그고 까닭을 적으세요.** 단추는 액션의 `when` + `actionInfo`의 `button`(`{milk > 0 ? "팔기" : "재고 없음"}`), 후보는 `choices`의 `when` + `lock`, 물건은 `requires` + `requiresLabel`. 숨기면 그런 기능이 없는 줄 압니다.',
       '- `home.todo`는 오늘 챙길 일입니다. 조건이 맞는 줄만 보이니 급한 것부터 다섯 줄 안팎으로, `tab`으로 그 앱을 가리키세요.',
-      '- 태블릿 안의 장부 단추(팔기 · 내기)는 `instant: true` 액션이어야 누르는 자리에서 바뀝니다.',
+      '- 태블릿 안의 장부 단추(팔기 · 내기)는 `instant: true` 액션이어야 누르는 자리에서 바뀝니다. 가기 · 자기처럼 이야기로 이어질 단추는 걸어 두는 액션으로 같은 앱에 두고, 상태창에 또 나오지 않게 `statusUI.hidePanelActions: true`를 켜세요.',
+      '- 소수로 줄어드는 값은 `{round(food)}`처럼 반올림해 보이세요.',
       '- `items`는 누를 때마다 변수가 1 오르고 비용이 `points`에서 빠집니다. `button: "사기"`를 적으면 사는 물건이 되고, 그 변수는 "오는 중"인 수입니다 — 하루 닫기에서 보관 변수로 옮기고 0으로 비우세요.',
       '- 자리에 인물을 앉히는 것이 아니면 `unique: false`. 늘 하나는 골라 두는 자리는 `keep: true`, 비울 수 있는 자리는 `empty` 값이 그 enum에 있어야 합니다.',
       '- `template` 판의 조각: `<div class="sct-bds">` 안에 `<div class="sct-bd">`(카드, `<h4>` 제목) · `sct-tr`(표 한 줄, `style="--c:1fr 80px"`가 칸 너비, 머리 줄은 `sct-th`를 더함) · `sct-stats` > `sct-stat`(`<small>`이름`</small>` + 숫자) · 색 `sct-c-ok` · `sct-c-warn` · `sct-c-bad`.',
@@ -2475,9 +2491,10 @@ const SPEC = {
       '- 응답을 **그림 화면 + 대사창**으로 보여 주는 화면 설정입니다. 인물 그림은 에셋 팩에서 오니 `assets`가 먼저 있어야 합니다. 상태와 글은 안 바뀝니다.',
       '- `names`에 그림 이름의 첫 낱말마다 화면에 보일 이름을 적으세요. 그래야 대사에 이름표가 붙습니다.',
       '- 배경 그림 이름은 `bg.pattern`의 `{place}` · `{time}` · `{weather}` 자리에 낱말을 채워 만듭니다. 낱말 표(`places` · `times` · `weather`)는 **제작자가 가진 배경 이름에 맞춰** 적고, 모르면 비워 두고 물어보세요. 없는 그림은 끝 단계부터 떼어 찾습니다.',
+      '- 낱말은 이름이 아니라 **그림에 그려진 것**에 맞추세요. 늘 눈밭인 봇이면 맑음도 눈 쌓인 그림으로 잇습니다 — 맑은 날 그림은 보통 초록 여름이라, 이름만 보고 이으면 한겨울에 푸른 숲이 뜹니다.',
       '- 시간대(`times`)를 쓰려면 `time.expose`에 `hour`가 있어야 합니다. 지도가 없는 봇은 `placeVar`에 장소 변수를 적으세요.',
       '- `fx.breathe` · `enter`는 켜 두는 것이 좋습니다. `fx.mood`(표정 효과)는 **가끔 나오는 표정에만** — 자주 나오는 웃음에 걸면 정신없습니다.',
-      '- `fx.sound`와 `bgm`은 제작자가 mp3 이름을 준 것만 적으세요. `bgm`은 위에서부터 처음 맞는 곡이 흐르니 **조건 없는 곡은 맨 뒤에 하나만**.',
+      '- `fx.sound`(`{ "소리 이름": ["표정"] }`)와 `bgm`은 제작자가 mp3 이름을 준 것만 적으세요. `bgm`은 위에서부터 처음 맞는 곡이 흐르니 **조건 없는 곡은 맨 뒤에 하나만**.',
       '- `actions`에는 전체화면에서도 누를 단추 한둘(하루 마감)만. `css`는 제작자 몫입니다.',
     ],
     example: { vn: { on: true, read: 'click', figPct: 90, names: { ann: '앤' }, actions: ['day_end'],
@@ -2510,9 +2527,13 @@ const SPEC = {
     rules: [
       '- 날짜가 있는 봇이면 켜세요. `start`는 실제로 있는 날짜로, `advance`는 `"explicit"`(이야기에서 흐른 만큼).',
       '- 시간을 흐르게 하는 입구는 int 변수 `skip_min`(분, max 1440)과 `skip_day`(일, max 3650)입니다. `vars`에 만들고 `updater.allow`에 넣으면 보조 AI가 장면에서 흐른 만큼 적습니다. 하루 닫기 액션이 있는 봇은 `skip_min`만 여세요.',
+      '- `expose`에 `clock`이 있으면 보조 AI는 분이 아니라 **장면이 끝난 시각**을 적고, 빼기는 시스템이 합니다. 여는 칸은 그대로 `skip_min`이고, `updater.guide`에 "흐른 분을 적어라"라고 쓰지 마세요 — 두 지시가 부딪칩니다.',
+      '- **효과가 `skip_min`을 정하는 단추(가기 30분 · 수색 2시간)가 있으면 `byAction: true`를 켜세요.** 그 단추를 누른 전송에서는 보조가 시간을 또 보태지 않습니다. 안 켜면 시계가 두 번 갑니다. `"when": "skip_min == 0"`으로는 못 막습니다 — 보내는 순간 시계로 넘어가고 0이 됩니다.',
+      '- 흐른 시간은 `turn_hour`(소수 — 10분이면 0.17) · `turn_day` · `turn_min`으로 읽습니다. `expose`에 안 적어도 되고, 단추와 보조가 보낸 시간을 합친 값입니다. 배고픔 · 연료처럼 시간에 따라 주는 것은 `rules.onTurn`에 `food - turn_hour * 4`로 적으세요. **잠자는 여덟 시간도 `turn_hour`에 들어옵니다** — 시간당 줄어드는 것을 하루 닫기의 effects에 또 적으면 두 번 깎입니다. 하루 닫기에는 날마다 한 번 할 일(생산 · 이자 · 날씨)만 적으세요.',
+      '- 한 번 보낼 때의 차례: 단추의 효과 → 시계 → 본문 AI → 보조 AI → 시계 → `rules.onTurn` → 사건. 효과 배열은 어디서나 위에서부터 차례로 셈하고, 아랫줄은 윗줄이 바꾼 값을 읽습니다.',
       '- `expose`에 적은 이름만 식에서 읽습니다. 하루 닫기와 밤낮 배경을 쓰려면 `hour` · `minute` · `weekday` · `elapsed`가 있어야 합니다.',
     ],
-    example: { time: { start: '2026-04-01 07:30', advance: 'explicit', expose: ['date', 'clock', 'weekday', 'month', 'dom', 'hour', 'minute', 'elapsed'], format: { date: 'M월 D일', clock: 'HH:mm' } } },
+    example: { time: { start: '2026-04-01 07:30', advance: 'explicit', byAction: true, expose: ['date', 'clock', 'weekday', 'month', 'dom', 'hour', 'minute', 'elapsed'], format: { date: 'M월 D일', clock: 'HH:mm' } } },
   },
   stream: { title: '라이브 방송 (stream)', roots: ['stream'], rules: [], example: null },
   rooms: {
@@ -2528,14 +2549,14 @@ const SPEC = {
 /** 규격 절이 따로 없는 나머지 — 검사기 원문을 안 실어도 모양을 알게 (v1.52.0) */
 const REST = [
   '- **판정** `checks`: `[{ "id", "label", "roll": "rand(1, 20)", "mod": 보정식, "vs": 목표치, "grades": [{ "when": "total >= vs", "label": "성공", "effects": […], "inject": "연출 지시" }, { "label": "실패" }] }]` — `rand()`는 `roll`에만, 등급은 위에서부터 처음 맞는 것, 맨 뒤는 `when` 없이. 액션이나 이벤트의 `check`에 판정 id를 적으면 굴립니다.',
-  '- **랜덤 사건** `rules.randomEvents`: `{ "chancePerTurn": 0.05, "table": [{ "id", "when"?, "weight", "cooldown", "effects", "notify", "choices"? }] }`. 대화가 길게 오가니 **한 번 보낼 때 5% 이하**로 — 잦으면 끝없이 사건만 봅니다. 시간 체계가 있으면 `chancePerTurn` 대신 `"gauge": { "perDay": 7, "jitter": 0.5, "cooldown": 3, "omenAt"?: 80 }`: 하루에 perDay씩 차서 100이면 하나 터집니다(그때 항목 `cooldown`은 날 단위, `omen`은 오기 전의 징조 글).',
+  '- **랜덤 사건** `rules.randomEvents`: `{ "chancePerTurn": 0.05, "table": [{ "id", "when"?, "weight", "cooldown", "effects", "notify", "choices"? }] }`. 대화가 길게 오가니 **한 번 보낼 때 5% 이하**로 — 잦으면 끝없이 사건만 봅니다. 시간 체계가 있으면 `chancePerTurn` 대신 `"gauge": { "perDay": 7, "jitter": 0.5, "cooldown": 3, "omenAt"?: 80 }`: 하루에 perDay씩 차서 100이면 하나 터지고, 터진 뒤 cooldown날 동안은 안 찹니다(그때 항목 `cooldown`은 날 단위, `omen`은 오기 전의 징조 글).',
   '- **갈림길** — 이벤트에 `"choices": [{ "label", "when"?, "effects", "inject"?, "check"? }]`와 `"timeout": 3`. 2~4개, 맨 뒤는 조건 없이(안 고르면 그것이 됩니다). `"strict": "last"`면 안 고르고 보낸 글은 무효.',
   '- **보조 갈림길** `liveChoices`: `{ "label", "icon", "chance": 0.1, "when"?, "count": [2, 3], "timeout": 2, "strict"?: "last", "shuffle"?, "worst"?: 태그 id, "tags": [{ "id", "desc", "effects", "check"?, "inject"? }], "guide" }` — 선택지 글은 보조가 쓰고 결과는 태그가 정합니다.',
   '- **전투** — 판정에 `fight: { "gauge": 상대 체력 식, "reply": 반격 판정 id, "foe": "상대 이름", "win": { "effects", "inject" }, "lose": { "when": "hp <= 0", "inject" } }`를 달면 여러 라운드로 굴립니다. 공격 등급에 `gain`(쌓이는 양)을 적으세요. 달아나는 액션은 `fightEnd: true`.',
   '- **되감기** `checkpoint`: `{ "keep": [되감아도 남길 변수], "notify" }` + 효과 `{ "checkpoint": "save" }` · `{ "checkpoint": "load" }` — 회귀물.',
   '- **후보 풀** `pools`: `[{ "id", "items": [{ "name", "weight"?, "group"? }], "groups"?: { "그룹": { "affinity"?, "max"? } } }]` + 효과 `{ "sample": 풀 id, "into": 목록 변수, "n": 3 }` — 중복 없이 뽑기.',
   '- **행동 제안** `suggest`: `{ "count": 3, "guide" }`. **시작 프리셋** `setup.presets`: `[{ "id", "label", "set": { 변수 id: 값 }, "startAt"? }]`(식은 못 씀). **첫 장면으로 정하기** `setup.ai`: `{ "enabled": true, "vars": [변수 id], "instruction" }`.',
-  '- **본문 AI에게** `promptState`: `{ "template": 매번 보낼 상태 한두 줄, "systemGuide": 늘 지킬 것, "position"? }` — 상태창은 유저만 봅니다. AI가 알아야 하는 값은 `template`에 적으세요. **보조 AI에게** `updater`: `{ "allow": […], "guide", "contextTurns"? }`.',
+  '- **본문 AI에게** `promptState`: `{ "template": 매번 보낼 상태 한두 줄, "systemGuide": 늘 지킬 것, "position"? }` — 상태창은 유저만 봅니다. AI가 알아야 하는 값은 `template`에 적으세요. **보조 AI에게** `updater`: `{ "allow": [{ "id", "maxDelta"?, "maxGain"?, "maxLoss"?, "when"? }], "guide", "contextTurns"? }` — `maxGain: 0`이면 올리지 못하고 `maxLoss: 0`이면 깎지 못합니다.',
   '- **상태창** `statusUI`: `{ "mode": "auto"|"template"|"off", "layout": "stack"|"tabs"|"accordion"|"popover", "theme": "clean"|"card"|"parchment"|"terminal", "groups": [{ "label", "visibility"?: "show"|"collapsed"|"hidden", "tab"?, "showWhen"?, "items": [{ "var", "label"?, "bar"?: { "max" }, "color"?, "showWhen"? }] }] }`.',
   '- **목록 효과** — `{ "list": 변수 id, "add": ["넣을 글"], "remove": ["뺄 글"] }`(둘 다 **배열**, 식이 아니라 글 그대로), 기한이 지난 항목 지우기는 onTurn에 `{ "list": 변수 id, "expire": "elapsed" }`. 상점의 `perCat`(카테고리마다 입고 `[4, 6]`) · `maxStock` · `staples`(늘 있는 물건 `[{ "name", "price" }]`) · `priceMul`(시세 식) · 의뢰판의 `maxOffers`도 쓸 수 있습니다.',
 ];
@@ -2986,6 +3007,7 @@ function validateSchema(schema) {
         if (ids.has(rn)) err('$.vars', `'${rn}'은 시간 체계의 예약 이름입니다(이번 정산에서 흐른 시간) — 변수 id를 바꾸세요`);
       }
       // 시간 고정표 (v1.9.11) — 사람이 정한 행동·상황의 고정 시간
+      if (T.byAction != null && typeof T.byAction !== 'boolean') err('$.time.byAction', 'byAction은 true/false — 액션이 시간을 정한 전송에서 보조가 시간을 또 세지 않게');
       if (T.pins != null) {
         if (!Array.isArray(T.pins)) err('$.time.pins', 'pins는 배열 — [{ action 또는 mentions, min, mode }]');
         else {
@@ -5710,6 +5732,7 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
   const ui = schema?.statusUI;
   if (ui?.start != null && typeof ui.start !== 'boolean') err('$.statusUI.start', 'start는 true/false — 새 채팅의 인사말 밑에 상태창');
   if (ui?.panels != null && typeof ui.panels !== 'boolean') err('$.statusUI.panels', 'panels는 true/false — 상태창에 게임 패널 단추');
+  if (ui?.hidePanelActions != null && typeof ui.hidePanelActions !== 'boolean') err('$.statusUI.hidePanelActions', 'hidePanelActions는 true/false — 태블릿 · 편성표에 있는 단추를 상태창에서 빼기');
   const v = schema?.vn;
   if (v == null) return;
   const P = '$.vn';
@@ -6227,6 +6250,7 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
 
 const PAGE_H = 28;  // 클릭으로 읽을 때 대사창 높이(%)
 const TAB_H = 28;   // UI 2에서 기둥 위에 붙는 손잡이 탭 높이(px)
+const NARROW_W = 640, NARROW_TOP = 76;   // 좁은 화면(폰)의 경계와, 맨 위 줄(장소 · 단추 묶음 · 손잡이)이 차지하는 높이(px)
 const SCOPE_RULE = `.sim-vn-frame{timeline-scope:--simvng,${Array.from({ length: VN_MAX_CUTS }, (_, i) => `--simvn${i}`).join(',')}}`;
 const PILL = 'padding:4px 12px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;line-height:1.5;cursor:pointer;user-select:none';
 const GLASS = 'background:rgba(14,16,24,.86);backdrop-filter:blur(3px)';
@@ -6296,6 +6320,25 @@ function pagedRules(F, C, W, side) {
   ];
 }
 
+/**
+ * 좁은 화면 (v1.54.0) — 폭의 28%짜리 기둥은 폰에서 118px라 한 줄에 네 글자였다. 640px 아래에서는 배치를 고른 것과 상관없이 한 벌:
+ * 맨 위 줄에 단추 묶음과 손잡이, 그 밑에 상태창 · 인물 · 대사창 · 단추가 화면 폭을 다 쓴다. 라이브 방송은 제 배치가 있다.
+ * 클래스를 겹쳐 적은 것은 가운데 배치 · 클릭으로 읽기의 규칙(클래스 넷)을 이기려는 것이다.
+ */
+function narrowRules(cfg) {
+  const N = '.sim-vn-frame.sim-vn-full.sim-vn-full.sim-vn-full' + (cfg.cast ? ':not(.sim-vn-live)' : ''), T = NARROW_TOP;
+  const under = `calc(${T}px + var(--simvn-fit,var(--simvn-top)))`, wide = 'left:0;right:0;width:100%';
+  const low = (min, pct) => `max(${under},calc(100% - var(--simvn-bot) - max(${min}px,${pct}%)))`;
+  return `@media (max-width:${NARROW_W}px){${[
+    `${N} .sim-status,${N} .sim-vn-stage::after{top:${T}px;${wide}}`,
+    `${N} .sim-vn-box{top:${low(230, 44)};${wide};padding-left:18px;padding-right:18px;border-left:0;border-right:0;border-top:${LINE}}`,
+    `${N}.sim-vn-paged .sim-vn-box{top:${low(230, PAGE_H)}}`,
+    `${N} .sim-vn-btns{${wide};padding:8px 10px}`, `${N}.sim-vn-paged .sim-vn-pgbar{right:0}`,
+    `${N} .sim-vn-ch-c{left:50%}`, `${N} .sim-vn-ch-l{left:28%}`, `${N} .sim-vn-ch-r{left:72%}`,
+    `${N} .sim-vn-hide,${N}.sim-vn-hidebox .sim-vn-hide{top:36px;right:10px;left:auto;height:32px;box-sizing:border-box;transform:none;writing-mode:horizontal-tb;padding:0 14px;border:${LINE};border-radius:9px}`,
+  ].join('')}}`;
+}
+
 /** 전체화면 — 틀에 sim-vn-full이 붙었을 때. 기본이 UI 1(기둥 오른쪽), sim-vn-center면 UI 2(기둥 가운데) */
 function fullRules(cfg) {
   const F = '.sim-vn-frame.sim-vn-full', C = `${F}.sim-vn-center`;
@@ -6350,6 +6393,7 @@ function fullRules(cfg) {
     `${F}:not(.sim-vn-paged) .sim-vn-pg~.sim-vn-pg .sim-vn-cut{margin-top:clamp(0px,calc(50cqh - 66px),260px)}`, `${F} .sim-vn-box .sim-vn-pg .sim-vn-cut+.sim-vn-cut{margin-top:0}`,
     ...pagedRules(F, C, W, side),
     `${F}.sim-vn-hidebox .sim-vn-hide .sim-vn-on{display:none}`, `${F}.sim-vn-hidebox .sim-vn-hide .sim-vn-off{display:inline}`,
+    narrowRules(cfg),
   ];
 }
 
@@ -16630,6 +16674,13 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
     const hit = tcfgP ? tcfgP.pins.filter((p) => p.action && consumedActions.includes(p.action)) : [];
     const setPin = applyTimePins(schema, state, hit, changeLog, 'timePin');
     state.meta.timePin = setPin ? { min: setPin.min, label: setPin.label || setPin.action } : null;
+    // time.byAction (v1.54.0) — 눌린 액션의 효과가 시간을 정했으면 그것도 고정이다. 가기(30분)를 누른 전송에서 보조가 길 위의 시간을 또 세어
+    // 시계가 두 번 가던 것 — 봇마다 allow에 when: "turn_min == 0"을 적어 막던 일을 구조로. 날짜는 액션이 정했을 때만 닫는다("사흘 뒤"는 유저 말)
+    if (!setPin && tcfgP?.byAction) {
+      const by = schema.actions.filter((a) => consumedActions.includes(a.id) && (a.effects || []).some((e) => e && (e.set === SKIP_MIN || e.set === SKIP_DAY)));
+      const day = Math.max(0, Number(state.vars[SKIP_DAY]) || 0), min = day * MIN_PER_DAY + Math.max(0, Number(state.vars[SKIP_MIN]) || 0);
+      if (by.length && min > 0) state.meta.timePin = { min, label: by.map((a) => a.label || a.id).join(' · '), ...(day > 0 ? { day: true } : {}) };
+    }
   }
 
   // 1.5 시간 진행 소비 — 액션(🌙 하루를 마친다 등)이 굳힌 진행량을 지금 반영해야
@@ -17233,7 +17284,9 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   // 아니면 낱말 항목을 그대로 적용한다 (set은 추정을 갈아끼움, add는 얹음).
   {
     const tcfgP = timeConfig(schema);
-    if (tcfgP && tcfgP.pins.length) {
+    // 하루 닫기 대리(5.4)가 돈 턴 — 그 정산이 정한 다음 아침이 이긴다. 전엔 0으로 버려 정산만 돌고 날짜가 안 갔다 (v1.54.0)
+    const closedOwn = dayClosed && !!state.meta.timePin && !state.meta.timePin.proxy;
+    if (tcfgP && tcfgP.pins.length && !closedOwn) {
       // 루아·off 모드도 서사+유저 글로 판정 (v1.14.6). ⏩ 빨리 가기 턴은 낱말을 안 본다 — 몰아 쓴 서사가 여러 날의 낱말을 담아
       // add가 정산날 너머로 시계를 밀었다(최종 검토). 날짜는 반복이 정했다
       const hit = state.meta.ffRan?.days > 0 ? [] : tcfgP.pins.filter((p) => !p.action && pinMatchesText(p, pinText ?? seenText));
@@ -18085,7 +18138,7 @@ function auxAllowList(schema, text, state = null) {
     });
   }
   // 시간 고정 턴 (v1.9.11) — 액션 set 항목이 굳힌 턴엔 보조 추정을 받아도 버리니 창구를 아예 닫는다
-  if (state?.meta?.timePin) allow = allow.filter((a) => a.id !== SKIP_MIN);
+  if (state?.meta?.timePin) allow = allow.filter((a) => a.id !== SKIP_MIN && !(state.meta.timePin.day && a.id === SKIP_DAY));
   // ⏩ 빨리 가기 턴 (v1.28.0) — 날짜·시각은 반복이 정했다. 보조의 날 창구도 닫는다(몰아 쓴 서사의 "며칠 뒤"를 또 세지 않게)
   if (state?.meta?.ffRan?.days > 0) allow = allow.filter((a) => a.id !== SKIP_DAY && a.id !== SKIP_MIN);
   // 갈림길 대기 중엔 그 선택지들이 만질 변수만 잠깐 뺀다 — 서사가 결과를 앞질러 굳히는 것을 막는다.
@@ -18269,7 +18322,7 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     // ⏩ 빨리 가기 턴 — 시간 고정 줄 대신(그 깃발은 반복의 마지막 닫기 몫이라 "N분"이 틀리다) 날짜를 누가 넘겼는지 말한다
     state?.meta?.ffRan?.days > 0
       ? `- 이번 턴의 날짜는 시스템이 빨리 가기로 넘겼다(${state.meta.ffRan.from} → ${state.meta.ffRan.to}, ${state.meta.ffRan.days}일) — 날짜·시간은 적지 마라. 그 날들의 정산은 위 "이미 반영된 변화"에 다 있다.`
-      : state?.meta?.timePin ? `- 이번 턴에 흐르는 시간은 시스템이 "${state.meta.timePin.label}" ${state.meta.timePin.min}분으로 굳혔다 — ${SKIP_MIN}은 적지 마라.` : null,
+      : state?.meta?.timePin ? `- 이번 턴에 흐르는 시간은 시스템이 "${state.meta.timePin.label}" ${state.meta.timePin.min}분으로 굳혔다 — ${SKIP_MIN}${state.meta.timePin.day ? '과 ' + SKIP_DAY : ''}은 적지 마라.` : null,
     // 시각 보고 (v1.19.0) — 빼기를 시키지 않는다. 시각은 두 번 적어도 같은 시각이라 "밤이 되었다"를 다시 읽어도 시계가 더 안 밀린다
     clockAsk
       ? `- 시간은 분으로 계산하지 말고 시각으로 보고하라: 이번 서사가 끝난 시점의 시각을 최상위(changes 바깥) "clock"에 "HH:mm"(24시간)으로 적어라 — 흐른 분은 시스템이 [지금]과 비교해 계산한다. 시간이 흐르지 않았으면 clock을 넣지 마라. 회상·약속·대사 속 시각이 아니라, 장면이 끝난 지금의 시각이다.`
@@ -19247,9 +19300,11 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   // (메시지 안의 <button>은 리스가 클릭 이벤트의 target을 잘라내 구조적으로 동작하지 않는다 —
   //  그래서 버튼 태그가 아니라 좌표 히트테스트다)
   // 태블릿 · 편성표에 자리가 있는 즉시 액션(v1.31.0)은 여기 또 늘어놓지 않는다 — 상태창에서 잘못 눌러 바로 처리되는 일도 막는다
-  if (actionStates?.length && (schema.actions || []).some((a) => a.instant === true)) {
+  // statusUI.hidePanelActions (v1.54.0)면 걸어 두는 액션도 — 할 일을 전부 태블릿으로 옮긴 봇. 이미 걸린 것은 남긴다: 무엇이 예약됐는지 보고 취소하는 자리다
+  const dropAll = schema.statusUI?.hidePanelActions === true;
+  if (actionStates?.length && (dropAll || (schema.actions || []).some((a) => a.instant === true))) {
     const inPanel = new Set(require('./party').partyTabs(schema).flatMap((t) => t.actions));
-    actionStates = actionStates.filter((a) => !(inPanel.has(a.id) && schema.actions.find((x) => x.id === a.id)?.instant === true));
+    actionStates = actionStates.filter((a) => !(inPanel.has(a.id) && ((dropAll && !a.armed) || schema.actions.find((x) => x.id === a.id)?.instant === true)));
   }
   // 게임 패널 단추 (v1.49.0, statusUI.panels) — 태블릿 · 게시판처럼 우상단에 아이콘만 뜨던 문을 이름과 같이. 고르는 것은 어댑터
   const opens = openChips();
@@ -26271,8 +26326,8 @@ const SCHEMA_TIME_RULES = [
   '  달력도 한 달 가야 합니다 — 캡은 달력을 서사에 뒤처지게 할 뿐. 오기입 백스톱 3650만 두세요.',
   '- **시간 등호 조건은 래치가 필요합니다.** `dom == 5`(급여일)는 그 날의 모든 턴에 참이라',
   '  래치 없이는 매 턴 지급됩니다. 위 래치 짝이나 "마지막 지급 월" 기록 변수로 막으세요.',
-  '- **🌙 하루 마무리 버튼에 "다음날 아침"을 박지 마세요** (야간·교대 서사에서 어긋납니다).',
-  '  하루 경계 넘김 패턴(v0.99): 버튼은 `day_break=true` 깃발만 세우고 inject는 "시각은 문맥이',
+  '- **늘 아침에 깨는 봇**이면 하루 닫기 액션(`dayClose`)의 식 하나로 충분합니다. 잠드는 때가 들쭉날쭉한 봇(야간·교대)이면',
+  '  버튼에 "다음날 아침"을 박지 말고 하루 경계 넘김 패턴(v0.99)을 쓰세요: 버튼은 `day_break=true` 깃발만 세우고 inject는 "시각은 문맥이',
   '  정한다", `when day_break` 지시문 유지, 보조는 장면이 잡은 시간대만 `wake_at`',
   '  (**enum** 미정/새벽/아침/정오/오후/저녁/밤/심야 — int로 받으면 changes가 델타 적용돼 어긋납니다)로 보고,',
   '  이벤트가 시간대→대표 시각 삼항 사슬(H)로 `skip_min = ((H*60-(hour*60+minute))+1439) % 1440 + 1`',
@@ -26394,7 +26449,7 @@ const SCHEMA_MAP_RULES = [
   '- `locVar` = 현재 위치 변수(enum 추천). 값이 장소 name·alias나 구역 label과 **똑같으면** 거기에 "현재 위치"가 찍힙니다 — **장소 이름을 위치 선택지와 맞추세요.** '
   + '위치가 자유 글(text)이면 **품은 이름**으로도 찾습니다("영주 저택 집무실" → 영주 저택, 긴 이름 우선) — 그 변수 desc에 "지도의 장소 이름으로 시작해 적어라"와 이름들을 일러 주세요.',
   '- **채워지는 지도**: `fog: true`면 못 가 본 구역은 안개로 가리고 모르는 장소는 안 그립니다. `seenVar`(list 변수)를 주면 **시스템이** 들른 장소·구역 이름을 적어 한 번 간 곳은 계속 보입니다 (allow에 안 넣어도 됨, maxItems ≥ 장소+구역 수).',
-  '- `known`: true = 처음부터 보임(집·출발지), 조건식 = 참이 되면 보임(소문·탐사 진척), 없음 = 가 봐야 보임. 보이지만 안 가 본 곳은 desc 대신 `rumor`가 나옵니다.',
+  '- `known`(안개가 없는 지도에는 안 적어도 다 보입니다): true = 처음부터 보임(집·출발지), 조건식 = 참이 되면 보임(소문·탐사 진척), 없음 = 가 봐야 보임. 보이지만 안 가 본 곳은 desc 대신 `rumor`가 나옵니다.',
   '- `listVar`(list 변수) 항목 "이름 (구역)"은 그 구역 빈자리에 핀으로 꽂힙니다 — 보조가 서사로 찾아낸 곳(채집지·던전·발견물)을 적는 목록에. 그 목록 desc에 "이름 (구역)" 꼴을 못박으세요.',
   '- `moreLists`: ["list 변수 id", …] — 찾아낸 곳으로 **함께 읽는** 목록들(최대 8). 발견이 종류별 목록에 나뉘어 쌓일 때(특산품·개척지…) 씁니다. 읽기만 합니다 — 플레이어가 적는 곳은 `listVar` 하나.',
   '- 조건식이 들른 곳을 읽습니다 — `has(visited, "기온")`, `count(visited) >= 10` (지도를 채운 만큼 열리는 이벤트·막).',
@@ -26631,7 +26686,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '- **JSON 하나만** 출력하세요. 코드펜스 바깥에 설명을 덧붙이지 마세요.',
     '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup` + 필요한 것만 골라서: `time`(날짜 · 시각), `checks`(주사위 판정), `shop`·`shops`(사고팔기), `board`(게시판), `messenger`(문자 · 편지 · 톡방), `questBoard`(의뢰), `map`(지도), `party`(편성표 · **태블릿**), `calendar`(달력), `schedule`(주간 일정 · 빨리 가기), `scenario`(막), `secrets`(비밀), `fronts`(무대 뒤 세력), `assets`(글 속 그림), `vn`(그림 무대), `stream`(라이브 방송), `liveChoices` · `pools` · `checkpoint` · `suggest`',
     '- **부탁받지 않은 기능은 넣지 마세요.** 있어야 할 것 같으면 만들기 전에 한 줄로 권하세요 — 기능이 많을수록 처음 하는 사람이 헤맵니다.',
-    '- 변수는 8~16개가 적당합니다. 너무 많으면 플레이어도 모델도 못 따라갑니다.',
+    '- 화면에 보이고 AI가 아는 변수는 8~16개가 적당합니다. 너무 많으면 플레이어도 모델도 못 따라갑니다. 장부용(`quiet: true`)과 `skip_min` 같은 입구는 세지 않아도 됩니다.',
     '',
     ...featureMapLines(),
     '',
@@ -28961,6 +29016,7 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '- `weekdays` / `seasons`: 요일·계절 이름 배열 (선택 — 세계관 고유 이름 가능).',
       '- `expose`: 조건식·상태창에서 쓸 노출 이름 선택 (date/clock/weekday/season/year/month/dom/hour/minute/elapsed).',
       '- `pins` (v1.9.11): 시간 고정표 — [{ "action": "액션id" 또는 "mentions": ["수업"], "min": 50, "mode": "set"|"add" }]. 기본은 보조가 장면을 읽고 시간을 추정하고, 여기 적은 행동·낱말이 걸린 턴만 사람이 정한 값이 이깁니다 (set은 추정을 버림, add는 얹음). skip_day는 안 건드립니다.',
+      '- `byAction` (v1.54.0): true면, 효과가 skip_min·skip_day를 정한 액션을 누른 전송에서 보조가 시간을 또 보태지 않습니다. 가기·수색처럼 시간이 정해진 버튼이 있는 봇이면 켜세요.',
       '- 시간이 켜져 있으면 조건식·onTurn에서 `turn_min`·`turn_hour`·`turn_day`(이번 정산에서 흐른 시간)를 읽을 수 있습니다 — 시간당 소모는 `hunger - turn_hour * 5`처럼. 응답 횟수가 아니라 흐른 시간에 비례하니 대화만 한 턴은 0입니다.',
       '',
       '## ⚠ 진행 중인 봇의 달력을 바꾸지 마세요',
@@ -30830,6 +30886,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ['off', '화면 오른쪽 위에만 (기본)'], ['on', '상태창에도 이름과 함께'],
     ], (x) => { ui.panels = x === 'on' ? true : undefined; rerender(); }),
     '편성표 · 태블릿 · 게시판 같은 패널을 상태창에서 바로 열어요.', 'sce-status-field-panels'));
+    settingsGrid.appendChild(statusField('태블릿에 있는 단추', bindSelect(ui.hidePanelActions === true ? 'hide' : 'show', [
+      ['show', '상태창에도 표시 — 바로 처리 액션만 빼요 (기본)'], ['hide', '상태창에서 빼기 — 걸어 둔 것만 보여요'],
+    ], (x) => { ui.hidePanelActions = x === 'hide' ? true : undefined; rerender(); }),
+    '할 일을 태블릿이나 편성표로 모두 옮긴 봇에서 켜면 같은 단추가 두 군데에 나오지 않아요.', 'sce-status-field-panel-actions'));
     settings.prepend(settingsGrid);
     const displayOptions = h('aside', { class: 'sce-status-options' },
       h('div', { class: 'sce-status-options-title' }, '표시 방식 미리보기'),
@@ -36071,7 +36131,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           pins.splice(i, 1); if (!pins.length) delete T.pins; rerender();
         } }, '삭제')));
     });
+    const byAction = bindCheck(T.byAction === true, (x) => { if (x) T.byAction = true; else delete T.byAction; rerender(); }, '단추가 정한 시간만 세기 — 효과가 시간을 정한 액션을 누른 전송에서는 AI가 시간을 또 보태지 않아요');
     const pinChildren = [
+      byAction,
       h('div', { class: 'sce-time-inline-note' },
         '기본은 AI가 장면을 읽고 흐른 시간을 보고합니다. 여기 적은 행동·상황만 사람이 정한 값으로 굳힙니다 — "고정"은 그 턴의 AI 추정을 버리고, "더하기"는 그 위에 얹습니다. 날짜 도약(' + SKIP_DAY + ', "사흘 뒤")은 건드리지 않습니다.'),
       pinRows,

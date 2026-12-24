@@ -268,7 +268,7 @@ const vn = {
   ],
 };
 
-const statusUI = { mode: 'template', collapsible: false, start: true, panels: true, actionHint: 'off', changeLog: 'collapsed', customCSS: SKIN.STATUS, template: SKIN.STATUS_HTML, startText: '난로 곁에서 눈을 뜬다. 창밖은 온통 눈이고, 옆에 아즈키가 앉아 있다.', startTemplate: SKIN.START };
+const statusUI = { mode: 'template', collapsible: false, start: true, panels: true, hidePanelActions: true, actionHint: 'off', changeLog: 'collapsed', customCSS: SKIN.STATUS, template: SKIN.STATUS_HTML, startText: '난로 곁에서 눈을 뜬다. 창밖은 온통 눈이고, 옆에 아즈키가 앉아 있다.', startTemplate: SKIN.START };
 
 // ── AI에게 ────────────────────────────────────────────────────────────
 const directives = [
@@ -281,11 +281,11 @@ const directives = [
   { id: 'signal_sent', when: 'radio == "신호 보냄"', text: '[State] The rescue signal was answered: people will come once the snow melts and the road opens. Nobody arrives unless the user steers there. Do not end the story.' },
   { id: 'thaw', when: 'elapsed >= 58', text: '[State] Spring is coming: dripping eaves, dark soil under the snow. Keep the days going with a lighter mood.' },
 ];
-// 시간을 정한 단추(가기 · 뒤지기 · 쉬기 · 잠자기)는 보내는 순간 시계를 옮긴다 → turn_min > 0인 턴엔 보조의 시간 창구를 닫아 두 번 안 세게 한다
+// 시간을 정한 단추(가기 · 뒤지기 · 쉬기 · 잠자기)는 보내는 순간 시계를 옮긴다 → 시계는 time.byAction이 막고, 바깥에 있은 시간 · 수색 칸은 여기서 turn_min으로 닫는다
 const FREE = 'turn_min == 0', CALM = 'not touched';
 const updater = {
   allow: [
-    { id: 'skip_min', maxDelta: 1440, when: FREE }, { id: 'out_min', maxDelta: 1440, when: FREE }, { id: 'loc' }, { id: 'search_at', when: FREE }, { id: 'search_h', maxDelta: 8, when: FREE },
+    { id: 'skip_min', maxDelta: 1440 }, { id: 'out_min', maxDelta: 1440, when: FREE }, { id: 'loc' }, { id: 'search_at', when: FREE }, { id: 'search_h', maxDelta: 8, when: FREE },
     { id: 'close' }, { id: 'bond', maxDelta: 2 },
     { id: 'hp', maxGain: 30, maxLoss: 15, when: CALM, mentions: ['다쳤', '다친', '상처', '넘어졌', '넘어진', '붕대', '약을', '화상'] },
     { id: 'wood', maxGain: 0, maxLoss: 4, when: CALM }, { id: 'cans', maxGain: 0, maxLoss: 4, when: CALM }, { id: 'fish', maxGain: 0, maxLoss: 4, when: CALM }, { id: 'bottles', maxGain: 6, maxLoss: 3, when: CALM }, { id: 'med', maxGain: 0, maxLoss: 2, when: CALM },
@@ -327,7 +327,7 @@ const promptState = {
 
 const schema = {
   simcore: '0.1', meta: { name: '눈 속의 난로', author: '제작자' },
-  time: { start: '2071-01-06 08:00', advance: 'explicit', calendar: 'gregorian', expose: ['date', 'clock', 'weekday', 'hour', 'minute', 'elapsed'], format: { date: 'M월 D일', clock: 'HH:mm' } },
+  time: { start: '2071-01-06 08:00', advance: 'explicit', byAction: true, calendar: 'gregorian', expose: ['date', 'clock', 'weekday', 'hour', 'minute', 'elapsed'], format: { date: 'M월 D일', clock: 'HH:mm' } },
   vars, derived, rules: { onTurn, events, randomEvents }, directives, actions, updater, promptState, statusUI, party, map, assets, vn, setup: {},
 };
 module.exports = { schema, N };

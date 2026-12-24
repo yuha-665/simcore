@@ -4326,8 +4326,8 @@ const SCHEMA_TIME_RULES = [
   '  달력도 한 달 가야 합니다 — 캡은 달력을 서사에 뒤처지게 할 뿐. 오기입 백스톱 3650만 두세요.',
   '- **시간 등호 조건은 래치가 필요합니다.** `dom == 5`(급여일)는 그 날의 모든 턴에 참이라',
   '  래치 없이는 매 턴 지급됩니다. 위 래치 짝이나 "마지막 지급 월" 기록 변수로 막으세요.',
-  '- **🌙 하루 마무리 버튼에 "다음날 아침"을 박지 마세요** (야간·교대 서사에서 어긋납니다).',
-  '  하루 경계 넘김 패턴(v0.99): 버튼은 `day_break=true` 깃발만 세우고 inject는 "시각은 문맥이',
+  '- **늘 아침에 깨는 봇**이면 하루 닫기 액션(`dayClose`)의 식 하나로 충분합니다. 잠드는 때가 들쭉날쭉한 봇(야간·교대)이면',
+  '  버튼에 "다음날 아침"을 박지 말고 하루 경계 넘김 패턴(v0.99)을 쓰세요: 버튼은 `day_break=true` 깃발만 세우고 inject는 "시각은 문맥이',
   '  정한다", `when day_break` 지시문 유지, 보조는 장면이 잡은 시간대만 `wake_at`',
   '  (**enum** 미정/새벽/아침/정오/오후/저녁/밤/심야 — int로 받으면 changes가 델타 적용돼 어긋납니다)로 보고,',
   '  이벤트가 시간대→대표 시각 삼항 사슬(H)로 `skip_min = ((H*60-(hour*60+minute))+1439) % 1440 + 1`',
@@ -4449,7 +4449,7 @@ const SCHEMA_MAP_RULES = [
   '- `locVar` = 현재 위치 변수(enum 추천). 값이 장소 name·alias나 구역 label과 **똑같으면** 거기에 "현재 위치"가 찍힙니다 — **장소 이름을 위치 선택지와 맞추세요.** '
   + '위치가 자유 글(text)이면 **품은 이름**으로도 찾습니다("영주 저택 집무실" → 영주 저택, 긴 이름 우선) — 그 변수 desc에 "지도의 장소 이름으로 시작해 적어라"와 이름들을 일러 주세요.',
   '- **채워지는 지도**: `fog: true`면 못 가 본 구역은 안개로 가리고 모르는 장소는 안 그립니다. `seenVar`(list 변수)를 주면 **시스템이** 들른 장소·구역 이름을 적어 한 번 간 곳은 계속 보입니다 (allow에 안 넣어도 됨, maxItems ≥ 장소+구역 수).',
-  '- `known`: true = 처음부터 보임(집·출발지), 조건식 = 참이 되면 보임(소문·탐사 진척), 없음 = 가 봐야 보임. 보이지만 안 가 본 곳은 desc 대신 `rumor`가 나옵니다.',
+  '- `known`(안개가 없는 지도에는 안 적어도 다 보입니다): true = 처음부터 보임(집·출발지), 조건식 = 참이 되면 보임(소문·탐사 진척), 없음 = 가 봐야 보임. 보이지만 안 가 본 곳은 desc 대신 `rumor`가 나옵니다.',
   '- `listVar`(list 변수) 항목 "이름 (구역)"은 그 구역 빈자리에 핀으로 꽂힙니다 — 보조가 서사로 찾아낸 곳(채집지·던전·발견물)을 적는 목록에. 그 목록 desc에 "이름 (구역)" 꼴을 못박으세요.',
   '- `moreLists`: ["list 변수 id", …] — 찾아낸 곳으로 **함께 읽는** 목록들(최대 8). 발견이 종류별 목록에 나뉘어 쌓일 때(특산품·개척지…) 씁니다. 읽기만 합니다 — 플레이어가 적는 곳은 `listVar` 하나.',
   '- 조건식이 들른 곳을 읽습니다 — `has(visited, "기온")`, `count(visited) >= 10` (지도를 채운 만큼 열리는 이벤트·막).',
@@ -4686,7 +4686,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '- **JSON 하나만** 출력하세요. 코드펜스 바깥에 설명을 덧붙이지 마세요.',
     '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup` + 필요한 것만 골라서: `time`(날짜 · 시각), `checks`(주사위 판정), `shop`·`shops`(사고팔기), `board`(게시판), `messenger`(문자 · 편지 · 톡방), `questBoard`(의뢰), `map`(지도), `party`(편성표 · **태블릿**), `calendar`(달력), `schedule`(주간 일정 · 빨리 가기), `scenario`(막), `secrets`(비밀), `fronts`(무대 뒤 세력), `assets`(글 속 그림), `vn`(그림 무대), `stream`(라이브 방송), `liveChoices` · `pools` · `checkpoint` · `suggest`',
     '- **부탁받지 않은 기능은 넣지 마세요.** 있어야 할 것 같으면 만들기 전에 한 줄로 권하세요 — 기능이 많을수록 처음 하는 사람이 헤맵니다.',
-    '- 변수는 8~16개가 적당합니다. 너무 많으면 플레이어도 모델도 못 따라갑니다.',
+    '- 화면에 보이고 AI가 아는 변수는 8~16개가 적당합니다. 너무 많으면 플레이어도 모델도 못 따라갑니다. 장부용(`quiet: true`)과 `skip_min` 같은 입구는 세지 않아도 됩니다.',
     '',
     ...featureMapLines(),
     '',
@@ -7016,6 +7016,7 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '- `weekdays` / `seasons`: 요일·계절 이름 배열 (선택 — 세계관 고유 이름 가능).',
       '- `expose`: 조건식·상태창에서 쓸 노출 이름 선택 (date/clock/weekday/season/year/month/dom/hour/minute/elapsed).',
       '- `pins` (v1.9.11): 시간 고정표 — [{ "action": "액션id" 또는 "mentions": ["수업"], "min": 50, "mode": "set"|"add" }]. 기본은 보조가 장면을 읽고 시간을 추정하고, 여기 적은 행동·낱말이 걸린 턴만 사람이 정한 값이 이깁니다 (set은 추정을 버림, add는 얹음). skip_day는 안 건드립니다.',
+      '- `byAction` (v1.54.0): true면, 효과가 skip_min·skip_day를 정한 액션을 누른 전송에서 보조가 시간을 또 보태지 않습니다. 가기·수색처럼 시간이 정해진 버튼이 있는 봇이면 켜세요.',
       '- 시간이 켜져 있으면 조건식·onTurn에서 `turn_min`·`turn_hour`·`turn_day`(이번 정산에서 흐른 시간)를 읽을 수 있습니다 — 시간당 소모는 `hunger - turn_hour * 5`처럼. 응답 횟수가 아니라 흐른 시간에 비례하니 대화만 한 턴은 0입니다.',
       '',
       '## ⚠ 진행 중인 봇의 달력을 바꾸지 마세요',
@@ -8885,6 +8886,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ['off', '화면 오른쪽 위에만 (기본)'], ['on', '상태창에도 이름과 함께'],
     ], (x) => { ui.panels = x === 'on' ? true : undefined; rerender(); }),
     '편성표 · 태블릿 · 게시판 같은 패널을 상태창에서 바로 열어요.', 'sce-status-field-panels'));
+    settingsGrid.appendChild(statusField('태블릿에 있는 단추', bindSelect(ui.hidePanelActions === true ? 'hide' : 'show', [
+      ['show', '상태창에도 표시 — 바로 처리 액션만 빼요 (기본)'], ['hide', '상태창에서 빼기 — 걸어 둔 것만 보여요'],
+    ], (x) => { ui.hidePanelActions = x === 'hide' ? true : undefined; rerender(); }),
+    '할 일을 태블릿이나 편성표로 모두 옮긴 봇에서 켜면 같은 단추가 두 군데에 나오지 않아요.', 'sce-status-field-panel-actions'));
     settings.prepend(settingsGrid);
     const displayOptions = h('aside', { class: 'sce-status-options' },
       h('div', { class: 'sce-status-options-title' }, '표시 방식 미리보기'),
@@ -14126,7 +14131,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           pins.splice(i, 1); if (!pins.length) delete T.pins; rerender();
         } }, '삭제')));
     });
+    const byAction = bindCheck(T.byAction === true, (x) => { if (x) T.byAction = true; else delete T.byAction; rerender(); }, '단추가 정한 시간만 세기 — 효과가 시간을 정한 액션을 누른 전송에서는 AI가 시간을 또 보태지 않아요');
     const pinChildren = [
+      byAction,
       h('div', { class: 'sce-time-inline-note' },
         '기본은 AI가 장면을 읽고 흐른 시간을 보고합니다. 여기 적은 행동·상황만 사람이 정한 값으로 굳힙니다 — "고정"은 그 턴의 AI 추정을 버리고, "더하기"는 그 위에 얹습니다. 날짜 도약(' + SKIP_DAY + ', "사흘 뒤")은 건드리지 않습니다.'),
       pinRows,

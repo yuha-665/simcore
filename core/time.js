@@ -204,6 +204,7 @@ function timeConfig(schema) {
       : DEFAULT_EXPOSE,
     startRandom: normStartRandom(t.startRandom),   // 없으면 null = 늘 start에서 시작 (v0.80)
     pins: normPins(t.pins),                         // 시간 고정표 (v1.9.11) — 없으면 []
+    byAction: t.byAction === true,                  // 액션 효과가 시간을 정한 전송에서는 보조가 시간을 안 보탠다 (v1.54.0)
   };
 }
 

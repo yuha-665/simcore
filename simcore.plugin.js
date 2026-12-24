@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.55.0
-//@display-name SimCore (시뮬 엔진) v1.55.0 🖼 빠진 그림 채우기
+//@version 1.55.1
+//@display-name SimCore (시뮬 엔진) v1.55.1 🖼 빠진 그림 채우기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,10 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.55.1 ───────────────────────────────────────────────
+// - [에셋에서 자동 감지] — 배경까지 올린 카드에서 누르면 `bg.lake.night`의 bg가 인물 칸에 들어가던 것 (2026-12-24, VN 가이드의 순서를 그대로 따라 하다 나왔다).
+//   bg · bgm · se로 시작하는 이름은 세지 않고, 몇 개를 뺐는지 알린다. 그것뿐인 카드는 전처럼 읽는다. 이미 만든 팩은 안 건드린다.
 //
 // ── v1.55.0 ───────────────────────────────────────────────
 // 대사 간격과 이름표가 또 빠지던 것 (2026-12-24 실기 — 여섯 명이 나온 응답). 화면 문제가 아니라 본문 AI가 그림 태그를 한 장도 안 쓴 응답이었다(대사 18줄에 0장).
@@ -29440,13 +29444,18 @@ function changeVarType(v, newType) {
 // 알려진 이미지 확장자만 뗀다 — 일반 꼬리 규칙(\.[a-z0-9]+$)은 'Nakano_Miku.default'의
 // .default까지 확장자로 착각해 진짜 이름을 깎는다 (v0.83.2 실사고. party matchAssetName과 같은 목록)
 
+// 배경 · 음악 · 효과음은 인물이 아니다 (v1.55.1) — 그림을 다 올린 뒤 누르면 'bg.lake.night'의 bg가 인물 칸에 들어갔다. 그것뿐인 카드면 전처럼 읽는다
+const ASIDE_RE = /^(?:bg|bgm|se)[._\- ]/i;
+
 function detectSlotsFromNames(names) {
   // 확장자는 떼고 본다 (v1.4.1) — 리수 버전따라 이름에 .webp가 붙어 와서 감지 어휘를
   // 오염시키고("Smile.webp") '.'가 구분자로 오인되던 실사고 (유저 제보: "이상하게 짤림")
   // 끝 번호도 뗀다 (v1.27.2) — 'azki.nude.determined.2'의 2는 칸이 아니라 같은 감정 그림의 몇 번째 장이다.
   // 칸으로 두면 AI가 번호까지 골라 없는 번호를 부른다. 번호 없는 이름으로 부르면 리수가 그 번호들 중에서 고른다.
   let numbered = 0;
-  const clean = [...new Set((names || []).map((n) => {
+  const all = names || [], cast = all.filter((n) => !ASIDE_RE.test(String(n).trim()));
+  const use = cast.length ? cast : all, aside = all.length - use.length;
+  const clean = [...new Set(use.map((n) => {
     const s = stripImgExt(String(n).trim());
     const v = s ? variantOf(s) : null;
     if (v) { numbered++; return v.base; }
@@ -29468,7 +29477,7 @@ function detectSlotsFromNames(names) {
     const values = [...new Set(rows.map((r) => r[c]).filter((v) => v != null))];
     cols.push({ values, optional: c >= minCols });
   }
-  return { sep, cols, covered: rows.length, total: clean.length, numbered };
+  return { sep, cols, covered: rows.length, total: clean.length, numbered, aside };
 }
 
 // 감지 결과 → 팩 초안. 칸 이름은 관례 추정(0=인물, 1=감정)이고 사람이 고친다.
@@ -39982,6 +39991,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       A.packs.push(packDraftFromDetect(det, 'pack' + (A.packs.length + 1)));
       assetNote = `구분자 '${det.sep}' 기준 ${det.covered}/${det.total}개 이름에서 칸 ${det.cols.length}개 감지 — ` +
         (det.numbered ? `번호 붙은 그림 ${det.numbered}장은 번호를 떼고 묶었어요(같은 이름끼리 리수가 메시지마다 하나를 골라요). ` : '') +
+        (det.aside ? `배경 · 음악 · 효과음 이름 ${det.aside}개는 뺐어요. ` : '') +
         '출력 태그(format)는 봇의 표시 규약에 맞게 꼭 손볼 것.';
       rerender();
     } }, '에셋에서 자동 감지'));

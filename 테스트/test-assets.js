@@ -566,6 +566,12 @@ const ED = SC.require('editor');
     && dv.cols[2].values.join(',') === 'determined,flustered', JSON.stringify(dv));
   ck('자동 감지: 번호 붙은 이름 수와 묶인 이름 수', dv?.numbered === 5 && dv.total === 2,
     JSON.stringify(dv && { numbered: dv.numbered, total: dv.total }));
+  // v1.55.1 — VN 가이드대로 배경까지 올리고 [자동 감지]를 누르면 'bg'가 인물이 됐다
+  const db = ED.detectSlotsFromNames(['rose.smile.1', 'rose.smile.2', 'rose.angry', 'viola.smile', 'bg.lake', 'bg.home.day', 'bg.forest.night.snow', 'bgm_day', 'se_bounce']);
+  ck('자동 감지 — 배경 · 음악 · 효과음 이름은 인물로 안 센다', JSON.stringify(db?.cols.map((c) => c.values)) === '[["rose","viola"],["smile","angry"]]' && db.aside === 5, JSON.stringify(db));
+  const du = ED.detectSlotsFromNames(['se_bounce', 'rose_smile', 'rose_sad', 'bgm_day']);
+  ck('밑줄로 나눈 봇도 같다', JSON.stringify(du?.cols.map((c) => c.values)) === '[["rose"],["smile","sad"]]', JSON.stringify(du));
+  ck('배경만 있는 카드는 전처럼 감지한다', JSON.stringify(ED.detectSlotsFromNames(['bg.lake.day', 'bg.home.night'])?.cols[0].values) === '["bg"]', '');
   const dn = ED.detectSlotsFromNames(['Hiromi_angry', 'Hiromi_smile', 'Seiko_neutral']);
   ck('자동 감지: 번호 없는 봇은 numbered 0', dn?.numbered === 0, JSON.stringify(dn));
 

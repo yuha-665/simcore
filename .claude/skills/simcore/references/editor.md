@@ -73,7 +73,9 @@ setCharacter·globalLore 없음을 핀). 코어는 `core/bible.js`(순수 함수
   (변수/이벤트/액션/판정/지시문 개수 + 세부 목록 접기).
 - **🔬 진단**: 아래 진단 절 참조.
 
-### 🧩 기능 추가 카드 (`FEATURE_RECIPES`, 11종)
+### 🧩 기능 추가 카드 (`FEATURE_RECIPES`, 16종)
+
+v1.52.0에 다섯을 더했다: `day_loop`(하루 마감 · 주간 일정) · `tablet` · `vn_stage` · `start_screen` · `talk_rooms`.
 
 카드 = 고정 패치가 아니라 **요청서** — `tabWant[슬라이스]`를 채우고 그 탭의 직결 생성을 부른다.
 검사·계획 확인·되돌리기 전부 탭별 도구의 것을 그대로 탄다. steps 여럿이면 **순차** (변수부터
@@ -139,6 +141,8 @@ setCharacter·globalLore 없음을 핀). 코어는 `core/bible.js`(순수 함수
 | `calendar` | 달력 | `calendar` · `schedule` | 통째 교체 — css 원문 보존을 요청서가 못박음. 📅 주간 일정(v1.28.0)도 이 탭의 카드라 같이 실린다 |
 | `scenario` | 시나리오 | `scenario` | 통째 교체 — 막이 선형 사슬이라 부분 교체가 오히려 어긋남 |
 | `secrets` | 비밀 | `secrets` | 통째 교체 (v1.10.0) — 단계가 누적 사슬이라 같은 이유. 일반 패치(SECTIONS) 미지원, 다이제스트엔 참조 절만(내용 안 실음) |
+| `vn` · `stream` | VN 무대 · 라이브 방송 | 같은 이름 | 통째 교체 (v1.52.0) — 창구는 [에셋 관리자] 🎬 카드 안의 접힌 칸(`aiFold`). VN 요청서엔 카드의 `bg` · `bgm` · `se` 이름만 추려 싣는다(`opts.assetNames`) |
+| `start` | 시작 화면 | `statusUI` | (v1.52.0) `sub: 'startTemplate'` + `subOpt`, `one`(배열이 아니라 글 하나) · `part`(`status`와 같은 절을 칸으로 나눠 쥔다 — 서로의 칸은 안 건드린다). 창구는 [상태창] 탭 |
 | `sheets` | 시트 | `sheets` | 통째 교체 (v1.27.0) — 일반 패치(SECTIONS) 미지원, 탭별 AI 요청서·기능 추가 카드 없음 |
 | `time` | 시간 | `time` | 통째 교체 (v1.0 #7) — 요청서가 달력 전환 위험 경고 동봉. **일반 패치의 time 금지는 유지** |
 
@@ -232,9 +236,9 @@ setCharacter·globalLore 없음을 핀). 코어는 `core/bible.js`(순수 함수
 
 ### 통짜 규격서 최상위 키 (`buildSchemaSpecPrompt`)
 
-`simcore`("0.1") · `meta` · `vars` · `derived` · `rules` · `directives` · `actions` · `updater` ·
-`promptState` · `statusUI` · `setup` + **선택**: `party`(편성표가 어울리는 봇만) ·
-`calendar`(시간 체계 켠 봇만) · `scenario`(중심 이야기를 막 단위로 끄는 봇만)
+v1.52.0부터 고를 수 있는 절을 전부 적는다(`time` · `checks` · `party`(태블릿) · `schedule` · `assets` · `vn` · `stream` …). 짜임:
+옛 절의 규칙(`SCHEMA_*_RULES`) → **신기능 규격 글**(`core/spec.js` `SPEC` — 규칙 + 표에서 나온 칸 목록 + 예제) → 시간 → **그 밖의 절**(`REST`, 모양만) → 필드 사전(`KNOWN_KEYS`) → 예제 템플릿.
+검증기 원문은 켤 때만 붙는다. 예제들은 같은 작은 우유 가게라 차례로 얹으면 돌아가는 봇이 된다(`test-spec.js`). 하니스가 `validateSchema`만 주입하므로 `validateSchema.spec`으로 읽는다(`KNOWN_KEYS`와 같은 길).
 
 ### AI 왕복 패치 (core/patch.js)
 
@@ -446,6 +450,7 @@ h4 `보조 AI가 조정할 수 있는 변수와 한도` — `증가 한도`·`�
 - **준비와 안내**(`PATCH_FEATURE_RULES`, 패치 규격서만): 패치 섹션은 8개뿐, 기능의 준비물(지갑·목록 변수)은 패치로, 나머지는 `note`에 어느 탭에서 무엇을. 할 일이 없으면 `{"note":"…"}` 하나.
 - **현황**(`featureDigestLines`, 다이제스트 끝): 켜진 기능의 설정 요약(css 제외, 글 80자·줄 700자) + 쓰는 변수 remove 금지. 편성표·달력·비밀·무대 뒤·시간은 자기 절이 있고, 막은 이름·해금만.
 - **규격**(`featureRuleLines(talk)`, 규격서 끝): 대화에 나온 기능만 최근 순 셋까지. 켜져 있기만 하면 안 싣는다(현황이 값을 준다 — 얼헌이면 매 턴 9KB). talk = 대화는 실리는 이력(`chatTalkText`), 🗂는 대화록 + 추가 요청, ✨는 요청문.
+- **지도에 줄이 없는 규격** (`FEATURE_TALK`, v1.52.0): 태블릿 · 하루 닫기 · 주간 일정 · VN 무대 · 시작 화면 · 에셋 팩 · 톡방은 대화에 그 말이 나올 때만 규격이 실린다. 지도는 매 턴 나가 5KB 상한이 있어 줄을 더 못 둔다(지금 남은 자리 몇 바이트).
 - **✨ 창작**: 중괄호 없이 탭을 가리키는 산문·`note`만 온 답은 형식 실패가 아니라 안내(`got.guide`, 재시도 없이 `💬 …의 답 —`). 그 밖의 산문은 종전대로 재시도.
 - **💬 대화·🗂** (`note` 세 길은 같이 움직인다): 🗂는 `splitProposal`이 떼어 `🗂 반영할 것이 없대요 — …`나 제안 상자 💡로. 💬는 규약상 JSON이 없지만 붙어 오면 `note`만 든 건 말풍선 글로(재시도 없음, v1.21.1), 패치 + `note`면 제안 상자가 `meta.note || patch.note`로 보여 준다.
 - 크기(대화 시스템, 말 안 한 턴): 경영 23.3 → 28.0KB · 얼헌 73.6 → 81.6KB · 빈 작업본 147.9KB 그대로(규격 네 절이 늘고 검증기 들여쓰기를 뺐다). 지도 + 준비·안내 4.3KB.

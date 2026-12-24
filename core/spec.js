@@ -1,0 +1,214 @@
+// 📐 신기능 규격 글 (v1.52.0) — AI에게 주는 글. 칸 이름은 fields.js의 표에서 나오고, 여기는 언제 쓰고 어떻게 짜는지와 예제를 맡는다.
+// 설계: docs/design-기초공사.md §5. 글은 AI가 읽는다 — 이 봇(바이오로이드)을 만들며 배운 것을 규칙으로 옮겼다(§7).
+//
+// 예제 조각은 전부 같은 작은 우유 가게다. BASE에 차례로 얹으면 돌아가는 봇이 되고, 테스트/test-spec.js가 진짜 검사기에 넣어 본다.
+// 예제가 규칙을 이긴다(ai-mistakes.md) — 예제에 나쁜 버릇을 넣지 말 것.
+
+const { FIELDS } = require('./fields');
+
+const KIND = {
+  text: '글', tpl: '{변수} 글', area: '긴 글', html: '{변수} HTML', css: 'CSS', icon: '이모지', num: '숫자', bool: 'true/false', expr: '조건식', calc: '식',
+  var: '변수 id', action: '액션 id', tab: '탭 id', room: '방 id', asset: '에셋 이름', weekday: '요일', names: '글 배열', tpls: '{변수} 글 배열', vars: '변수 id 배열',
+  actions: '액션 id 배열', weekdays: '요일 배열', range: '[최소, 최대]', nums: '숫자 배열', dict: '{ 이름: 글 }', dictNames: '{ 이름: [글] }', effects: '[{ set, expr }]',
+};
+const kindText = (c) => {
+  if (c.kind === 'pick') return c.of.map(([v]) => `"${v}"`).join('|');
+  if (c.kind === 'var') return `변수 id(${c.of.join('·')})`;
+  if (c.kind === 'num' && Array.isArray(c.of)) return `${c.of[0]}~${c.of[1]}`;
+  const at = `\`${c.of}\``;
+  return { obj: `{ ${at} }`, rows: `[ ${at} ]`, map: `{ 이름: ${at} }`, members: `["이름" 또는 ${at}]`, words: `{ 이름: "낱말" 또는 [ ${at} ] }` }[c.kind] || KIND[c.kind];
+};
+
+/** 표 → AI용 칸 목록. 절 하나가 한 줄이고, 딸린 절도 따라온다. skip = 이미 적은 절 */
+function fieldLines(roots, skip = new Set()) {
+  const out = [], go = (sec) => {
+    if (skip.has(sec) || !FIELDS[sec]) return;
+    skip.add(sec);
+    const f = FIELDS[sec].f.filter((c) => !c.inner && !c.edit && !c.short);
+    out.push(`- \`${sec}\` ${FIELDS[sec].title}: ${f.map((c) => `\`${c.k}\`${c.need ? '*' : ''} ${kindText(c)}(${c.label})`).join(' · ')}`);
+    for (const c of f) if (typeof c.of === 'string') go(c.of);
+  };
+  roots.forEach(go);
+  return out;
+}
+const FIELD_LEGEND = '`*` = 꼭 필요. `{변수} 글` = 자리표시자(`{gold}`, `{milk > 0 ? "있음" : "없음"}`)를 넣을 수 있는 글. 백틱 안의 이름은 아래에 적힌 딸린 묶음입니다.';
+
+const SPEC = {
+  close: {
+    title: '바로 처리와 하루 닫기 (actions[].instant · dayClose)', roots: [],
+    rules: [
+      '- `instant: true` — 걸어 두지 않고 **누르는 자리에서** 효과를 냅니다. 장부만 바뀌는 일(팔기 · 갚기 · 고르기 · 켜고 끄기)에 쓰세요. 한 일은 `inject` 글이 다음 전송에 한 줄로 모여 AI에게 갑니다.',
+      '- 이야기에 장면이 남을 일(외출 · 만나기 · 잠)은 `instant` 없이 두세요 — 걸어 두었다가 다음 말과 함께 나갑니다.',
+      '- `instant` 액션의 effects는 `set` · `list`만, `rand()` 금지. `check` · `dayClose` · `mode: "hold"` · `keywords` · `offstage`와 같이 못 씁니다.',
+      '- `dayClose: true` — **하루를 닫는 액션. 봇에 하나만** 둡니다. 날마다 할 정산(생산 · 소모 · 이자 · 날씨)은 전부 이 액션의 effects에 모으세요. 유저가 채팅으로 하루를 넘겨도 이 액션이 대신 돌아서 정산이 두 벌로 안 갈라집니다.',
+      '- 하루에 대화가 여러 번 오갑니다. **날마다의 정산을 `rules.onTurn`에 적으면 응답마다 돕니다** — 하루 닫기로 옮기세요.',
+      '- 하루 닫기의 시간은 다음 아침까지 가는 식으로: `skip_min` = `((7*60 - (hour*60 + minute)) + 1439) % 1440 + 1` (아침 7시). `skip_day + 1`은 밤 11시에 자면 다음 날 밤 11시가 됩니다.',
+      '- 숫자는 시스템이, 글은 AI가 맡습니다. 매출 · 이자 · 생산량을 보조 AI에게 열지 말고(`updater.allow`에 넣지 말고) 액션의 식으로 셈하세요.',
+      '- 하루 닫기는 안 해도 손해가 없게 만드세요. 심코어는 이야기를 돕는 쪽이지 유저를 묶는 쪽이 아닙니다.',
+    ],
+    example: { actions: [
+      { id: 'sell_milk', label: '🥛 우유 팔기', mode: 'oneshot', instant: true, when: 'milk > 0', inject: '우유를 모두 팔았다.', effects: [{ set: 'gold', expr: 'gold + milk * 10' }, { set: 'milk', expr: '0' }] },
+      { id: 'pay_rent', label: '🏦 임대료 내기', mode: 'oneshot', instant: true, when: 'rent_due == 1 and gold >= 200', inject: '이번 주 임대료를 냈다.', effects: [{ set: 'gold', expr: 'gold - 200' }, { set: 'rent_due', expr: '0' }] },
+      { id: 'day_end', label: '🌙 하루 마감', mode: 'oneshot', dayClose: true, inject: '하루 일을 마쳤다. 밤을 짧게 그리고 다음 날 아침에서 이어 간다.', effects: [
+        { set: 'milk', expr: 'milk + (today_ann == "우유" ? 6 + shelf * 2 : 0)' }, { set: 'rent_due', expr: 'weekday == "토" ? 1 : rent_due' }, { set: 'soap', expr: 'soap + soap_order' }, { set: 'soap_order', expr: '0' },
+        { set: 'skip_min', expr: '((7*60 - (hour*60 + minute)) + 1439) % 1440 + 1' }] },
+    ] },
+  },
+  tablet: {
+    title: '태블릿 (party.nav: "apps")', roots: ['party'],
+    rules: [
+      '- 화면에 표 · 단추 · 고를 것이 많은 봇(경영 · 육성 · 생존)에 쓰세요. `party.nav`를 `"apps"`로 하면 편성표 패널이 **팝업 태블릿**이 되고, `tabs[]` 하나가 앱 하나입니다. 상태창에는 늘 봐야 하는 것만 두고 나머지는 앱으로 옮기세요.',
+      '- 앱에 들어가는 것 다섯: `slots`(고르는 자리 — enum 변수) · `actions`(단추 — **이미 있는 액션 id**) · `items`(사거나 올리는 것 — int 변수) · `template`(보여 주기만 하는 판) · `panel`(주간 일정 · 지도 · 톡방 · 방송을 통째로). 한 앱에 섞어도 됩니다.',
+      '- 앱은 하는 일마다 하나, 4~8개. 한 화면이 길어지면 밑에 붙이지 말고 `under`로 **앱 안의 탭**을 만드세요(한 겹만).',
+      '- **앱마다 `note`에 무엇을 하는 화면인지 한 줄**, 물건과 후보의 `note`에는 고르면 무엇이 좋아지는지 적으세요. 처음 하는 사람은 그것만 읽습니다.',
+      '- **못 하는 것은 숨기지 말고 잠그고 까닭을 적으세요.** 단추는 액션의 `when` + `actionInfo`의 `button`(`{milk > 0 ? "팔기" : "재고 없음"}`), 후보는 `choices`의 `when` + `lock`, 물건은 `requires` + `requiresLabel`. 숨기면 그런 기능이 없는 줄 압니다.',
+      '- `home.todo`는 오늘 챙길 일입니다. 조건이 맞는 줄만 보이니 급한 것부터 다섯 줄 안팎으로, `tab`으로 그 앱을 가리키세요.',
+      '- 태블릿 안의 장부 단추(팔기 · 내기)는 `instant: true` 액션이어야 누르는 자리에서 바뀝니다.',
+      '- `items`는 누를 때마다 변수가 1 오르고 비용이 `points`에서 빠집니다. `button: "사기"`를 적으면 사는 물건이 되고, 그 변수는 "오는 중"인 수입니다 — 하루 닫기에서 보관 변수로 옮기고 0으로 비우세요.',
+      '- 자리에 인물을 앉히는 것이 아니면 `unique: false`. 늘 하나는 골라 두는 자리는 `keep: true`, 비울 수 있는 자리는 `empty` 값이 그 enum에 있어야 합니다.',
+      '- `template` 판의 조각: `<div class="sct-bds">` 안에 `<div class="sct-bd">`(카드, `<h4>` 제목) · `sct-tr`(표 한 줄, `style="--c:1fr 80px"`가 칸 너비, 머리 줄은 `sct-th`를 더함) · `sct-stats` > `sct-stat`(`<small>`이름`</small>` + 숫자) · 색 `sct-c-ok` · `sct-c-warn` · `sct-c-bad`.',
+      '- 처음 하는 사람이 태블릿을 찾을 수 있게 `statusUI.panels: true`도 켜세요. `portraits`와 `css`는 제작자 몫이라 만들지 마세요.',
+    ],
+    example: { party: {
+      label: '태블릿', icon: '📟', nav: 'apps', unique: false, points: 'gold',
+      home: { bar: ['{date} {weekday}', '{weather}'], right: '{gold}원', todo: [
+        { when: 'rent_due == 1', text: '임대료 200원 내기', tab: 'ledger', tone: 'bad' }, { when: 'milk >= 10', text: '우유가 쌓였어요 — {milk}병', tab: 'ledger', tone: 'warn' }] },
+      tabs: [
+        { id: 'ledger', label: '장부', icon: '📒', note: '우유를 팔고 임대료를 내는 곳이에요.', badge: 'rent_due', page: '사고팔기', actions: ['sell_milk', 'pay_rent'], actionInfo: {
+          sell_milk: { title: '우유 {milk}병', note: '모두 팔면 {milk * 10}원', button: '{milk > 0 ? "팔기" : "재고 없음"}' },
+          pay_rent: { title: '임대료 200원', note: '토요일마다 나와요', button: '{rent_due == 0 ? "낼 것 없음" : gold < 200 ? "돈이 모자라요" : "내기"}' } } },
+        { id: 'sheet', label: '현황판', under: 'ledger', template: '<div class="sct-bds"><div class="sct-bd"><h4>오늘</h4><div class="sct-tr" style="--c:1fr 90px"><span>가진 돈</span><b>{gold}원</b></div><div class="sct-tr" style="--c:1fr 90px"><span>우유</span><b>{milk}병</b></div></div></div>' },
+        { id: 'shop', label: '가게', icon: '🛒', note: '산 물건은 다음 날 아침에 와요.', items: [
+          { var: 'soap_order', label: '비누', icon: '🧼', group: '물건', note: '지금 {soap}개 있어요', cost: 15, max: 5, button: '사기' },
+          { var: 'shelf', label: '선반', icon: '🪵', group: '시설', note: '하루에 우유가 2병씩 더 나와요', cost: '100 + shelf * 100', max: 3, requires: 'elapsed >= 7', requiresLabel: '둘째 주부터', inject: '선반을 {shelf}단으로 늘렸다.' }] },
+        { id: 'plan', label: '일정', icon: '📅', panel: 'schedule' },
+      ] } },
+  },
+  schedule: {
+    title: '주간 일정과 빨리 가기 (schedule)', roots: ['schedule'],
+    rules: [
+      '- `time`이 켜진 봇만 됩니다. **사람별 배정 `crew`** 또는 **요일 칸 `days`** 가운데 하나만 쓰세요. 사람이 둘 이상이면 `crew`가 낫습니다.',
+      '- `crew[]`의 `job`(담당)과 `rest`(쉬는 날 수)는 각각 enum 변수입니다. 칸마다 다른 변수를 쓰고, `rest`의 값마다 `restDays`에 쉬는 요일을 빠짐없이 적으세요.',
+      '- 식에서 `today_<crew의 id>`(그 사람의 오늘 일, 쉬는 날이면 `restWord`)와 `today_job`을 읽습니다. 하루 닫기의 생산 식이 이것을 봅니다.',
+      '- 일정 변수를 `updater.allow`에 넣지 마세요 — 패널에서 고르는 값입니다.',
+      '- `settleDay`는 정산하는 요일입니다. `fastForward`(빨리 가기)는 하루 닫기 액션과 `settleDay`가 있어야 하고, 그날까지 하루씩 닫으며 갑니다. `days`에는 정산날과 그 전날을 빼고 적으세요.',
+      '- `stopWhen`에는 그냥 지나가면 안 되는 위기(먹을 것이 떨어짐)를, `stopLabel`에는 그 까닭을 사람 말로 적으세요. `report`는 날마다 보여 줄 변수 서너 개.',
+    ],
+    example: { schedule: { label: '이번 주', settleDay: '일', restDays: { '1일': ['토'], '2일': ['수', '토'] },
+      crew: [{ id: 'ann', label: '앤', job: 'job_ann', rest: 'rest_ann', info: '기분 {mood_ann}' }],
+      fastForward: { days: ['월', '화', '수', '목', '금'], confirm: '일요일까지 계획대로 흘러가요.', stopWhen: 'mood_ann <= 10', stopLabel: '앤이 너무 지쳤다', report: ['milk', 'gold'] } } },
+  },
+  assets: {
+    title: '에셋 팩 (assets) — 글 속 그림', roots: ['assets'],
+    rules: [
+      '- **그림 이름을 지어내지 마세요.** 제작자가 준 이름 목록에서만 만들고, 목록이 없으면 이 절을 빼고 무엇이 필요한지 알려 주세요.',
+      '- 그림 이름을 칸으로 자른 것이 `slots`입니다. `ann.smile`이면 `sep: "."`, 칸 둘(`who` · `face`). 인물 칸의 id는 꼭 `who`. 모든 이름에 들어가는 낱말도 칸 하나로 둡니다.',
+      '- `format`은 화면에 그림을 띄우는 태그입니다. 보통 `<img="{name}">`.',
+      '- 같은 그림 여러 장은 이름 끝 번호(`ann.smile.1` · `.2`)로 올리고, 팩에는 **번호 없는 이름**만 적습니다. 고르는 것은 시스템입니다.',
+      '- `by`: `"main"`(본문 AI가 글 속에 — VN 무대에 맞음) · `"aux"`(보조가 맨 앞에 한 장) · `"aux_flow"`(보조가 여러 장).',
+      '- `usage`는 매번 할 일로 적으세요: "말할 때마다 대사 앞에 한 장". "감정이 크게 바뀔 때만"이라고 적으면 한 장도 안 나옵니다.',
+      '- 어떤 장면에서만 쓰는 그림은 팩을 따로 두고 `when`으로 닫으세요.',
+    ],
+    example: { assets: { by: 'main', packs: [{ id: 'ann_face', source: '제작자', format: '<img="{name}">', sep: '.', usage: '인물이 말할 때마다 대사 앞에 한 장', slots: [
+      { id: 'who', values: ['ann'] }, { id: 'face', values: ['neutral', 'smile', 'surprised', 'angry', 'sad'], fallback: 'neutral' }] }] } },
+  },
+  vn: {
+    title: 'VN 무대 (vn)', roots: ['vn'],
+    rules: [
+      '- 응답을 **그림 화면 + 대사창**으로 보여 주는 화면 설정입니다. 인물 그림은 에셋 팩에서 오니 `assets`가 먼저 있어야 합니다. 상태와 글은 안 바뀝니다.',
+      '- `names`에 그림 이름의 첫 낱말마다 화면에 보일 이름을 적으세요. 그래야 대사에 이름표가 붙습니다.',
+      '- 배경 그림 이름은 `bg.pattern`의 `{place}` · `{time}` · `{weather}` 자리에 낱말을 채워 만듭니다. 낱말 표(`places` · `times` · `weather`)는 **제작자가 가진 배경 이름에 맞춰** 적고, 모르면 비워 두고 물어보세요. 없는 그림은 끝 단계부터 떼어 찾습니다.',
+      '- 시간대(`times`)를 쓰려면 `time.expose`에 `hour`가 있어야 합니다. 지도가 없는 봇은 `placeVar`에 장소 변수를 적으세요.',
+      '- `fx.breathe` · `enter`는 켜 두는 것이 좋습니다. `fx.mood`(표정 효과)는 **가끔 나오는 표정에만** — 자주 나오는 웃음에 걸면 정신없습니다.',
+      '- `fx.sound`와 `bgm`은 제작자가 mp3 이름을 준 것만 적으세요. `bgm`은 위에서부터 처음 맞는 곡이 흐르니 **조건 없는 곡은 맨 뒤에 하나만**.',
+      '- `actions`에는 전체화면에서도 누를 단추 한둘(하루 마감)만. `css`는 제작자 몫입니다.',
+    ],
+    example: { vn: { on: true, read: 'click', figPct: 90, names: { ann: '앤' }, actions: ['day_end'],
+      bg: { placeVar: 'place', places: { 가게: 'shop', 목장: 'farm' }, times: [{ word: 'night', when: 'hour >= 19 or hour < 6' }, { word: 'day', when: 'true' }], weatherVar: 'weather', weather: { 맑음: 'clear', 비: 'rain' }, fallback: { weather: ['clear'] } },
+      fx: { breathe: true, enter: true, mood: { pop: ['surprised'], sink: ['sad'] }, sky: [{ fx: 'rain', when: 'weather == "비"' }], indoor: ['가게'] } } },
+  },
+  start: {
+    title: '시작 화면과 게임 방법 (statusUI.startTemplate · vn.guide)', roots: ['statusUI'],
+    rules: [
+      '- **플레이 전에 정할 것**(난이도 · 첫 인물 · 배정)이 있는 봇에만 만드세요. 새 채팅의 인사말 밑에 상태창 대신 뜹니다. `start: true`와 `panels: true`를 같이 켜세요.',
+      '- 고르는 단추 = `instant: true` 액션 + HTML의 `class="sim-hit sim-hitact-<액션 id>"`. [시작] = `sim-hit sim-hitstart-go`(`startText`를 첫 말로 보냅니다), [게임 방법] = `sim-hit sim-hitstart-guide`(`vn.guide`가 있어야 합니다), `{opens}` = 패널 단추 자리.',
+      '- 고른 것이 보이게 하세요: `class="… {hard == "쉬움" ? "on" : ""}"`.',
+      '- **시작 전인지는 두 가지로** 확인합니다: 첫 응답 뒤에 켜지는 bool(`rules.onTurn`의 `{ "set": "started", "expr": "true" }`)과 첫날(`elapsed == 0`). bool만 보면, 하던 채팅에 새 변수가 꺼진 채 들어와 이미 한참 진행한 판에서 다시 고를 수 있게 됩니다. 이 조건을 파생 변수 하나(`prep`)로 만들어 고르는 액션의 `when`에 쓰세요.',
+      '- HTML은 `<style>`을 넣을 수 있고 고정 `id`는 쓰지 마세요. 단추 글에는 고르면 무엇이 달라지는지 한 줄을 같이 적으세요.',
+      '- 화면 조작을 허락하지 않은 사람도 있으니 같은 액션을 태블릿 앱에도 두면 좋습니다.',
+      '- `vn.guide`는 인물이 한 장면씩 말로 알려 주는 게임 방법입니다. 한 장면에 세 문장 안쪽, 순서는 오늘 할 일 → 돈 버는 법 → 하루 마감. `img`에는 있는 그림 이름만.',
+    ],
+    example: {
+      derived: [{ id: 'prep', label: '시작 전', expr: 'elapsed == 0 and not started' }],
+      rules: { onTurn: [{ set: 'started', expr: 'true' }] },
+      actions: [{ id: 'pick_easy', label: '🌱 쉬움으로', mode: 'oneshot', instant: true, when: 'prep', effects: [{ set: 'hard', expr: '"쉬움"' }, { set: 'gold', expr: '500' }] },
+        { id: 'pick_normal', label: '🌿 보통으로', mode: 'oneshot', instant: true, when: 'prep', effects: [{ set: 'hard', expr: '"보통"' }, { set: 'gold', expr: '300' }] }],
+      statusUI: { start: true, panels: true, startText: '가게 문을 연다.',
+        startTemplate: '<style>.st b{cursor:pointer;padding:8px 14px;border:1px solid #888;border-radius:8px;display:inline-block;margin:4px}.st b.on{background:#4a78dc;color:#fff}</style><div class="st"><p>난이도</p><b class="sim-hit sim-hitact-pick_easy {hard == "쉬움" ? "on" : ""}">쉬움 — 500원으로 시작</b><b class="sim-hit sim-hitact-pick_normal {hard == "보통" ? "on" : ""}">보통 — 300원으로 시작</b><p><b class="sim-hit sim-hitstart-guide">게임 방법</b><b class="sim-hit sim-hitstart-go">시작</b></p>{opens}</div>' },
+      vn: { guide: [{ img: 'ann.smile', cue: '가게', text: '“어서 와요! 우유는 태블릿의 장부에서 팔아요.”' }, { img: 'ann.neutral', text: '“일이 끝나면 하루 마감을 눌러요. 다음 날 아침이 돼요.”' }] },
+    },
+  },
+  time: {
+    title: '시간 체계의 모양 (time)', roots: ['time'],
+    rules: [
+      '- 날짜가 있는 봇이면 켜세요. `start`는 실제로 있는 날짜로, `advance`는 `"explicit"`(이야기에서 흐른 만큼).',
+      '- 시간을 흐르게 하는 입구는 int 변수 `skip_min`(분, max 1440)과 `skip_day`(일, max 3650)입니다. `vars`에 만들고 `updater.allow`에 넣으면 보조 AI가 장면에서 흐른 만큼 적습니다. 하루 닫기 액션이 있는 봇은 `skip_min`만 여세요.',
+      '- `expose`에 적은 이름만 식에서 읽습니다. 하루 닫기와 밤낮 배경을 쓰려면 `hour` · `minute` · `weekday` · `elapsed`가 있어야 합니다.',
+    ],
+    example: { time: { start: '2026-04-01 07:30', advance: 'explicit', expose: ['date', 'clock', 'weekday', 'month', 'dom', 'hour', 'minute', 'elapsed'], format: { date: 'M월 D일', clock: 'HH:mm' } } },
+  },
+  stream: { title: '라이브 방송 (stream)', roots: ['stream'], rules: [], example: null },
+  rooms: {
+    title: '정해 둔 톡방 (messenger.rooms)', roots: ['messenger'], rules: [],
+    example: { messenger: { firstChance: 0.04, cooldown: 20, guide: '짧은 말투로 한두 문장. 지금 하는 일이 묻어나게.', context: '지금 {date} {clock}, 날씨 {weather}', carry: 'day',
+      rooms: [{ id: 'ann', members: ['앤'] }, { id: 'news', label: '알림', icon: '📋', notice: true }],
+      notices: [{ id: 'rent', room: 'news', when: 'rent_due == 1', key: 'floor(elapsed / 7)', title: '임대료', text: '이번 주 임대료 200원을 내는 날이에요.', go: 'ledger' }],
+      people: { 앤: { voice: '밝은 존댓말, 웃음이 많다', now: '오늘 맡은 일: {today_ann}', away: { when: 'hour < 6', say: '자고 있어요' }, onTalk: [{ set: 'mood_ann', expr: 'min(100, mood_ann + 1)' }] } } },
+    party: { tabs: [{ id: 'talk', label: '톡', icon: '💬', panel: 'messenger' }] } },
+  },
+};
+
+/** 규격 절이 따로 없는 나머지 — 검사기 원문을 안 실어도 모양을 알게 (v1.52.0) */
+const REST = [
+  '- **판정** `checks`: `[{ "id", "label", "roll": "rand(1, 20)", "mod": 보정식, "vs": 목표치, "grades": [{ "when": "total >= vs", "label": "성공", "effects": […], "inject": "연출 지시" }, { "label": "실패" }] }]` — `rand()`는 `roll`에만, 등급은 위에서부터 처음 맞는 것, 맨 뒤는 `when` 없이. 액션이나 이벤트의 `check`에 판정 id를 적으면 굴립니다.',
+  '- **랜덤 사건** `rules.randomEvents`: `{ "chancePerTurn": 0.05, "table": [{ "id", "when"?, "weight", "cooldown", "effects", "notify", "choices"? }] }`. 대화가 길게 오가니 **한 번 보낼 때 5% 이하**로 — 잦으면 끝없이 사건만 봅니다. 시간 체계가 있으면 `chancePerTurn` 대신 `"gauge": { "perDay": 7, "jitter": 0.5, "cooldown": 3, "omenAt"?: 80 }`: 하루에 perDay씩 차서 100이면 하나 터집니다(그때 항목 `cooldown`은 날 단위, `omen`은 오기 전의 징조 글).',
+  '- **갈림길** — 이벤트에 `"choices": [{ "label", "when"?, "effects", "inject"?, "check"? }]`와 `"timeout": 3`. 2~4개, 맨 뒤는 조건 없이(안 고르면 그것이 됩니다). `"strict": "last"`면 안 고르고 보낸 글은 무효.',
+  '- **보조 갈림길** `liveChoices`: `{ "label", "icon", "chance": 0.1, "when"?, "count": [2, 3], "timeout": 2, "strict"?: "last", "shuffle"?, "worst"?: 태그 id, "tags": [{ "id", "desc", "effects", "check"?, "inject"? }], "guide" }` — 선택지 글은 보조가 쓰고 결과는 태그가 정합니다.',
+  '- **전투** — 판정에 `fight: { "gauge": 상대 체력 식, "reply": 반격 판정 id, "foe": "상대 이름", "win": { "effects", "inject" }, "lose": { "when": "hp <= 0", "inject" } }`를 달면 여러 라운드로 굴립니다. 공격 등급에 `gain`(쌓이는 양)을 적으세요. 달아나는 액션은 `fightEnd: true`.',
+  '- **되감기** `checkpoint`: `{ "keep": [되감아도 남길 변수], "notify" }` + 효과 `{ "checkpoint": "save" }` · `{ "checkpoint": "load" }` — 회귀물.',
+  '- **후보 풀** `pools`: `[{ "id", "items": [{ "name", "weight"?, "group"? }], "groups"?: { "그룹": { "affinity"?, "max"? } } }]` + 효과 `{ "sample": 풀 id, "into": 목록 변수, "n": 3 }` — 중복 없이 뽑기.',
+  '- **행동 제안** `suggest`: `{ "count": 3, "guide" }`. **시작 프리셋** `setup.presets`: `[{ "id", "label", "set": { 변수 id: 값 }, "startAt"? }]`(식은 못 씀). **첫 장면으로 정하기** `setup.ai`: `{ "enabled": true, "vars": [변수 id], "instruction" }`.',
+  '- **본문 AI에게** `promptState`: `{ "template": 매번 보낼 상태 한두 줄, "systemGuide": 늘 지킬 것, "position"? }` — 상태창은 유저만 봅니다. AI가 알아야 하는 값은 `template`에 적으세요. **보조 AI에게** `updater`: `{ "allow": […], "guide", "contextTurns"? }`.',
+  '- **상태창** `statusUI`: `{ "mode": "auto"|"template"|"off", "layout": "stack"|"tabs"|"accordion"|"popover", "theme": "clean"|"card"|"parchment"|"terminal", "groups": [{ "label", "visibility"?: "show"|"collapsed"|"hidden", "tab"?, "showWhen"?, "items": [{ "var", "label"?, "bar"?: { "max" }, "color"?, "showWhen"? }] }] }`.',
+  '- **목록 효과** — `{ "list": 변수 id, "add": ["넣을 글"], "remove": ["뺄 글"] }`(둘 다 **배열**, 식이 아니라 글 그대로), 기한이 지난 항목 지우기는 onTurn에 `{ "list": 변수 id, "expire": "elapsed" }`. 상점의 `perCat`(카테고리마다 입고 `[4, 6]`) · `maxStock` · `staples`(늘 있는 물건 `[{ "name", "price" }]`) · `priceMul`(시세 식) · 의뢰판의 `maxOffers`도 쓸 수 있습니다.',
+];
+
+/** 예제들이 함께 쓰는 바탕 — 시험이 여기에 조각을 차례로 얹는다. 규격서에는 변수 줄만 나간다 */
+const BASE = {
+  simcore: '0.1', meta: { name: '우유 가게' },
+  vars: [
+    { id: 'gold', label: '돈', type: 'int', init: 300, min: 0, max: 999999, format: '{v}원' }, { id: 'milk', label: '우유', type: 'int', init: 4, min: 0, max: 999 },
+    { id: 'rent_due', label: '밀린 임대료', type: 'int', init: 0, min: 0, max: 1 }, { id: 'shelf', label: '선반', type: 'int', init: 0, min: 0, max: 3 },
+    { id: 'soap', label: '비누', type: 'int', init: 0, min: 0, max: 99 }, { id: 'soap_order', label: '오는 비누', type: 'int', init: 0, min: 0, max: 5, quiet: true },
+    { id: 'mood_ann', label: '앤의 기분', type: 'int', init: 50, min: 0, max: 100, desc: '앤의 기분. 다정한 장면 +1~3, 무심하거나 힘든 장면 -1~3' },
+    { id: 'job_ann', label: '앤의 담당', type: 'enum', enum: ['우유', '가게'], init: '우유' }, { id: 'rest_ann', label: '앤의 쉬는 날', type: 'enum', enum: ['1일', '2일'], init: '1일' },
+    { id: 'place', label: '장소', type: 'enum', enum: ['가게', '목장'], init: '가게', desc: '지금 장면이 있는 곳' }, { id: 'weather', label: '날씨', type: 'enum', enum: ['맑음', '비'], init: '맑음' },
+    { id: 'hard', label: '난이도', type: 'enum', enum: ['쉬움', '보통'], init: '보통' }, { id: 'started', label: '시작했음', type: 'bool', init: false, quiet: true },
+    { id: 'skip_min', label: '흐른 분', type: 'int', init: 0, min: 0, max: 1440, desc: '이번 장면에서 흐른 분. 짧은 대화 5~15' },
+  ],
+  derived: [], rules: { onTurn: [], events: [] }, directives: [], actions: [],
+  updater: { allow: [{ id: 'mood_ann', maxDelta: 5 }, { id: 'place' }, { id: 'skip_min', maxDelta: 600 }] },
+  promptState: { template: '지금: {date} {clock} · {place} · {weather} · 돈 {gold} · 우유 {milk}병 · 앤의 기분 {mood_ann}' },
+  statusUI: { mode: 'auto', groups: [{ label: '가게', items: [{ var: 'date' }, { var: 'gold' }, { var: 'milk' }, { var: 'mood_ann', bar: { max: 100 } }] }] },
+};
+const EXAMPLE_NOTE = '예제들은 같은 작은 우유 가게입니다(변수: `gold` · `milk` · `rent_due` · `mood_ann` · `job_ann` · `place` · `weather` …). 형태만 보고 이름은 이 봇의 것으로 바꾸세요.';
+
+/** 한 기능의 규격 — 규칙 · 칸 목록 · 예제. rules를 주면 손글 규칙(옛 절)을 앞에 붙인다 */
+function specLines(id, { fields = true, example = true, skip } = {}) {
+  const S = SPEC[id], out = [...S.rules];
+  if (fields && S.roots.length) out.push(`- 칸 목록 — ${FIELD_LEGEND}`, ...fieldLines(S.roots, skip).map((l) => '  ' + l));
+  if (example && S.example) out.push('```json', JSON.stringify(S.example), '```');
+  return out;
+}
+
+module.exports = { SPEC, BASE, REST, EXAMPLE_NOTE, FIELD_LEGEND, fieldLines, specLines };

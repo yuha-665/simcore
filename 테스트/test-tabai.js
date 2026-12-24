@@ -281,7 +281,7 @@ const P = TEMPLATES.politics.schema;
 
   // ★ 여러 절이 걸린 기능은 변수부터 — 다음 절이 그 변수를 보고 만들어야 한다
   ck('★ 다단계 기능은 변수 탭부터 시작',
-    RC.filter((r) => r.steps.length > 1).every((r) => r.steps[0].tab === 'vars'),
+    RC.filter((r) => r.steps.some((s) => s.tab === 'vars')).every((r) => r.steps[0].tab === 'vars'),   // 변수를 안 건드리는 카드(태블릿 · 톡방)는 빼고 본다 (v1.52.0)
     RC.filter((r) => r.steps.length > 1).map((r) => `${r.id}:${r.steps[0].tab}`).join(' '));
   // 비용 있는 items만 만들고 수입을 안 만들면 진단이 '못 버는 포인트'로 잡는다 = 죽은 화면
   ck('★ 스킬트리에 포인트 수입 단계가 있음',
@@ -334,7 +334,10 @@ const P = TEMPLATES.politics.schema;
 {
   const RC = M.FEATURE_RECIPES;
   // 카드마다 전제가 통과하는 홈 템플릿 — needs가 여기서 막히면 전제 검사가 잘못된 것
+  // v1.52.0 신기능 카드 — 톡방은 태블릿이 켜진 봇이 전제다
+  const PREP = { talk_rooms: (sch) => { sch.party = { ...(sch.party || {}), nav: 'apps', tabs: [{ id: 'home', label: '집', template: '<div>x</div>' }] }; } };
   const HOME = {
+    day_loop: 'romance', tablet: 'survival', vn_stage: 'romance', start_screen: 'romance', talk_rooms: 'romance',
     status_set: 'romance', shop: 'survival', quest_board: 'romance', level: 'romance',
     affection: 'romance', skilltree: 'rpg', party: 'rpg', calendar: 'romance',
     scenario: 'mystery',
@@ -344,7 +347,7 @@ const P = TEMPLATES.politics.schema;
   ck('★ 모든 카드에 홈 템플릿 지정', RC.every((r) => HOME[r.id]),
     RC.filter((r) => !HOME[r.id]).map((r) => r.id).join(', '));
   for (const r of RC) {
-    const sch = JSON.parse(JSON.stringify(TEMPLATES[HOME[r.id] ?? 'romance'].schema));
+    const sch = JSON.parse(JSON.stringify(TEMPLATES[HOME[r.id] ?? 'romance'].schema)); PREP[r.id]?.(sch);
     ck(`★ 회귀 ${r.id}: 홈에서 전제 통과`, r.needs(sch) === null, String(r.needs(sch)));
     for (const s of r.steps) {
       const p = M.buildTabExportPrompt(sch, s.tab, { want: s.want });

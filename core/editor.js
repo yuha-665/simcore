@@ -4533,6 +4533,10 @@ const SCHEMA_STATUS_RULES = [
   '- 한 그룹에 항목을 열 개 넘게 몰지 마세요. 주제별로 나누고, 자주 안 보는 묶음은 `collapsed`로 접어 두세요.',
 ];
 
+// 신기능 규격 글 (v1.52.0) — 본문은 core/spec.js, 칸 이름은 core/fields.js의 표. 하니스가 validateSchema만 넣어 주므로 거기서 읽는다
+const specOf = (id, opts) => (validateSchema.spec ? validateSchema.spec.specLines(id, opts) : []);
+const specTitle = (id) => validateSchema.spec?.SPEC[id]?.title ?? id;
+
 // ── 심코어 기능 지도 (v1.21.0) ──────────────────────────────
 // 커뮤니티 제보(2026-10-31): "대화 단위에선 자기 기능을 잘 모르나요 — 자체 상점이나 보드가 있어도 어떻게든 액션 버튼에 상태창을 연동하려 하고,
 // 물어보면 모르는 것처럼 말한다." 모델 탓이 아니었다. 작업본이 있는 봇의 대화·🗂 정리·✨ 창작이 받는 패치 규격서엔 패치 8섹션의 세계만 있었고
@@ -4563,12 +4567,12 @@ const FEATURE_MAP = [
     need: '현재 위치 변수(enum 추천)', on: (s) => fmObj(s.map),
     words: /지도|약도|안개|노선|\bmap\b/i, rules: SCHEMA_MAP_RULES },
   { id: 'party', name: '편성표', keys: ['party'], where: '[편성표] 탭',
-    what: '인물을 자리에 앉히는 편성·포인트로 올리는 스킬 탭·대장 화면',
+    what: '인물 편성·스킬 탭·대장. 태블릿 보기면 장부·가게 앱이 든 팝업',
     on: (s) => fmObj(s.party), words: /편성|파티|스킬\s?트리|\bparty\b/i, rules: SCHEMA_PARTY_RULES },
   // 주간 일정(v1.28.0 schedule)은 같은 [달력] 탭이라 이 줄에 얹는다 — 지도가 매 턴 5KB 상한에 거의 닿아 따로 한 줄을 둘 자리가 없다
   { id: 'calendar', name: '달력·일정', keys: ['calendar', 'schedule'], where: '[달력] 탭',
-    what: '기념일 달력·날짜 클릭 일정·주간 일정 (시간 체계 필요)',
-    on: (s) => fmObj(s.calendar) || fmObj(s.schedule), words: /달력|기념일|일정|빨리\s?가기|today_job|\bcalendar\b|\bschedule\b/i, rules: SCHEMA_CALENDAR_RULES },
+    what: '기념일·날짜 클릭 일정·주간 일정·빨리 가기 (시간 필요)',
+    on: (s) => fmObj(s.calendar) || fmObj(s.schedule), words: /달력|기념일|일정|\bcalendar\b/i, rules: SCHEMA_CALENDAR_RULES },
   { id: 'scenario', name: '시나리오', keys: ['scenario'], where: '[시나리오] 탭',
     what: '중심 이야기를 막 단위로 — 조건 해금, 숨은 글은 그 막까지 프롬프트에 안 감',
     on: (s) => fmN(s.scenario?.acts) > 0, words: /시나리오|기승전결|\bscenario\b/i, rules: SCHEMA_SCENARIO_RULES },
@@ -4595,7 +4599,7 @@ const FEATURE_MAP = [
     on: (s) => fmN(s.pools) > 0 },
   // 라이브 방송(v1.42.0 stream)도 같은 자리라 이 줄에 얹는다 — 지도의 5KB 상한. 규격과 낱말은 방송 것이다
   { id: 'assets', name: '에셋 팩·VN 무대·라이브 방송', keys: ['assets', 'vn', 'stream'], where: '[에셋 관리자]',
-    what: '상황에 맞는 그림을 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·.2), 번호 없이 부르면 무작위. VN 무대 = 그림 + 대사창',
+    what: '장면에 맞는 그림 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·.2), 번호 없이 부르면 무작위. VN 무대 = 그림 + 대사창',
     on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) || (fmObj(s.stream) && s.stream.on === true),
     words: /생방송|라이브\s?방송|방송\s?(?:화면|기능|채팅)|스트리밍|도네|슈퍼챗|\bstreams?\b/i, rules: SCHEMA_STREAM_RULES },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
@@ -4606,6 +4610,16 @@ const FEATURE_MAP = [
     what: '교전을 라운드·게이지로 굴려 결착 (판정의 `fight` 필드라 패치로 됨)',
     on: (s) => Array.isArray(s.checks) && s.checks.some((c) => fmObj(c) && fmObj(c.fight)) },
 ];
+// 대화에 나오면 따라 싣는 규격 (v1.52.0) — 지도에 제 줄이 없는 것들(지도는 매 턴 나가 5KB 상한이 있다). 낱말이 안 겹치게 둔다
+const FEATURE_TALK = [
+  { id: 'tablet', name: '태블릿', words: /태블릿|할\s?일\s?(?:목록|칸)?|팝업\s?앱|\bapps\b/i },
+  { id: 'close', name: '바로 처리 · 하루 닫기', words: /하루\s?(?:마감|닫기|넘기기)|바로\s?처리|즉시\s?처리|\bdayClose\b|\binstant\b/i },
+  { id: 'schedule', name: '주간 일정 · 빨리 가기', words: /주간\s?일정|빨리\s?가기|배정|쉬는\s?날|today_job|\bschedule\b|\bcrew\b/i },
+  { id: 'vn', name: 'VN 무대', words: /\bvn\b|비주얼\s?노벨|무대(?!\s?뒤)|배경\s?(?:그림|음악)|효과음|표정\s?효과|\bbgm\b/i },
+  { id: 'start', name: '시작 화면 · 게임 방법', words: /시작\s?화면|첫\s?화면|게임\s?방법|[튜듀]토리얼/i },
+  { id: 'assets', name: '에셋 팩', words: /에셋|이미지\s?태그|그림\s?태그|\bassets?\b/i },
+  { id: 'rooms', name: '정해 둔 톡방', words: /톡방|단톡|정해\s?둔\s?방/i },
+].map((f) => ({ ...f, rules: specOf(f.id) }));
 // 기능은 아니지만 패치로 못 고치는 자리 — FEATURE_MAP과 합치면 UNSUPPORTED_HINT 전부다 (simcore 표식 제외)
 const PATCH_OFF_SPOTS = [
   ['statusUI', '상태창·첫 화면', '[상태창] 탭'], ['onTurn', '매 턴 정산', '[규칙·이벤트] 탭 첫 절'], ['setup', '시작 프리셋·첫 장면', '[새 시작] 탭'],
@@ -4638,7 +4652,7 @@ const PATCH_FEATURE_RULES = [
 function featureRuleLines(talk = '') {
   const t = String(talk || '');
   const lastAt = (re) => { let at = -1; for (const m of t.matchAll(new RegExp(re.source, 'gi'))) at = m.index; return at; };
-  const said = FEATURE_MAP.filter((f) => f.rules && f.words)
+  const said = [...FEATURE_TALK, ...FEATURE_MAP].filter((f) => f.rules && f.rules.length && f.words)
     .map((f) => [f, lastAt(f.words)]).filter(([, at]) => at >= 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([f]) => f);
   const seen = new Set(), body = [];
   for (const f of said) {
@@ -4667,7 +4681,8 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '',
     '## 출력 형식',
     '- **JSON 하나만** 출력하세요. 코드펜스 바깥에 설명을 덧붙이지 마세요.',
-    '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup`, `shop`·`shops`(선택 — 사고파는 일이 있는 봇만), `board`(선택 — 세계 안 게시판이 어울리는 봇만), `messenger`(선택 — 문자·편지가 오가는 봇만), `questBoard`(선택 — 의뢰를 받아 수행하는 봇만), `map`(선택 — 장소를 오가는 봇만), `party`(선택 — 편성표가 어울리는 봇만), `calendar`(선택 — 시간 체계 켠 봇만), `scenario`(선택 — 중심 이야기를 막 단위로 끌고 가는 봇만), `secrets`(선택 — 밝혀지기 전엔 모델이 몰라야 하는 것이 있는 봇만), `fronts`(선택 — 유저가 안 봐도 움직이는 세력이 있는 봇만)',
+    '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup` + 필요한 것만 골라서: `time`(날짜 · 시각), `checks`(주사위 판정), `shop`·`shops`(사고팔기), `board`(게시판), `messenger`(문자 · 편지 · 톡방), `questBoard`(의뢰), `map`(지도), `party`(편성표 · **태블릿**), `calendar`(달력), `schedule`(주간 일정 · 빨리 가기), `scenario`(막), `secrets`(비밀), `fronts`(무대 뒤 세력), `assets`(글 속 그림), `vn`(그림 무대), `stream`(라이브 방송), `liveChoices` · `pools` · `checkpoint` · `suggest`',
+    '- **부탁받지 않은 기능은 넣지 마세요.** 있어야 할 것 같으면 만들기 전에 한 줄로 권하세요 — 기능이 많을수록 처음 하는 사람이 헤맵니다.',
     '- 변수는 8~16개가 적당합니다. 너무 많으면 플레이어도 모델도 못 따라갑니다.',
     '',
     ...featureMapLines(),
@@ -4698,10 +4713,10 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     ...SCHEMA_BOARD_RULES,
     '',
     '## 메신저(messenger) — 문자·편지가 오가는 봇이면 (선택)',
-    ...SCHEMA_MSGR_RULES,
+    ...SCHEMA_MSGR_RULES, ...specOf('rooms'),
     '',
     '## 라이브 방송(stream) — VN 무대를 켠 봇에서 인물이 방송하는 이야기면 (선택)',
-    ...SCHEMA_STREAM_RULES,
+    ...SCHEMA_STREAM_RULES, ...specOf('stream'),
     '',
     '## 의뢰판(questBoard) — 의뢰를 받아 수행하는 봇이면 (선택)',
     ...SCHEMA_QUEST_RULES,
@@ -4715,6 +4730,8 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '## 달력(calendar) — 날짜가 중요한 봇이면 (선택)',
     ...SCHEMA_CALENDAR_RULES,
     '',
+    ...(validateSchema.spec ? [`> 아래 예제들에 대해: ${validateSchema.spec.EXAMPLE_NOTE}`, ''] : []),
+    ...['close', 'tablet', 'schedule', 'assets', 'vn', 'start'].flatMap((id) => [`## ${specTitle(id)} — 이런 화면이 필요한 봇이면 (선택)`, ...specOf(id), '']),
     '## 시나리오(scenario) — 중심 이야기를 막 단위로 끌고 가는 봇이면 (선택)',
     ...SCHEMA_SCENARIO_RULES,
     '',
@@ -4725,7 +4742,13 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     ...SCHEMA_FRONT_RULES,
     '',
     '## 시간 진행',
-    ...SCHEMA_TIME_RULES,
+    ...SCHEMA_TIME_RULES, ...specOf('time'),
+    '',
+    '## 그 밖의 절 — 모양만',
+    ...(validateSchema.spec ? validateSchema.spec.REST : []),
+    '',
+    '## 필드 사전 — 변수 · 규칙 · 액션마다 쓸 수 있는 칸 (여기 없는 이름은 엔진이 읽지 않습니다)',
+    ...fieldDictLines(),
     '',
     `## 예제 — "${ex.label}". 이 구조를 그대로 따라가세요`,
     '```json',
@@ -5137,7 +5160,7 @@ function filterBotCtx(ctx, pick) {
 /** 위층 생성 프롬프트 — 스키마가 비어 있으면 통짜 생성, 있으면 부분 패치. 유저는 구분을 몰라도 된다 */
 function buildAiRequestPrompt(schema, request, botCtxText) {
   return schemaIsBlank(schema)
-    ? buildSchemaSpecPrompt('business', true, { request, botCtx: botCtxText })
+    ? buildSchemaSpecPrompt('business', false, { request, botCtx: botCtxText })
     : buildPatchExportPrompt(schema, { request, botCtx: botCtxText });
 }
 
@@ -5219,7 +5242,7 @@ function notesLines(schema) {
 function buildChatSystemPrompt(schema, botCtxText, workLog = null, talk = '') {
   const blank = schemaIsBlank(schema);
   const spec = blank
-    ? buildSchemaSpecPrompt('business', true, { request: '(대화 이력과 마지막 메시지에 있습니다 — 위 대화 규약을 보세요)', botCtx: botCtxText, chat: true })
+    ? buildSchemaSpecPrompt('business', false, { request: '(대화 이력과 마지막 메시지에 있습니다 — 위 대화 규약을 보세요)', botCtx: botCtxText, chat: true })
     : buildPatchExportPrompt(schema, { request: '(대화 이력과 마지막 메시지에 있습니다 — 위 대화 규약을 보세요)', botCtx: botCtxText, chat: true, notes: false, talk });
   return notesLines(schema).join('\n') + (notesLines(schema).length ? '\n' : '') + chatRules(blank).join('\n') + '\n' + spec + workLogPromptText(workLog);
 }
@@ -5338,7 +5361,7 @@ function buildExtractRequest(schema, msgs, instruction, botCtxText, workLog = nu
   const extra = String(instruction || '').trim();
   const request = '아래 <대화>에서 작업본에 반영하기로 합의된 것 전부' + (extra ? ` — 특히: ${extra}` : '');
   const spec = blank
-    ? buildSchemaSpecPrompt('business', true, { request, botCtx: botCtxText })
+    ? buildSchemaSpecPrompt('business', false, { request, botCtx: botCtxText })
     : buildPatchExportPrompt(schema, { request, botCtx: botCtxText, notes: false, talk: `${chatTranscript(msgs)}\n${extra}` });
   const system = notesLines(schema).join('\n') + (notesLines(schema).length ? '\n' : '') + extractRules(blank).join('\n') + '\n' + spec + workLogPromptText(workLog);
   const user = ['<대화>', chatTranscript(msgs) || '(대화 없음)', '</대화>', '',
@@ -6212,6 +6235,11 @@ const TAB_SLICES = {
   // 시간(v1.0 #7) — time 객체 통째 교체. 일반 패치는 계속 금지 (예약 이름·달력 전환 위험)
   // 지만 탭 왕복은 [시간] 탭 손편집과 같은 위험 수준이라 연다 — 요청서가 달력 전환 경고 동봉.
   time: { keys: ['time'], label: '시간' },
+  // VN 무대 · 라이브 방송 (v1.52.0) — 자리는 [에셋 관리자]의 카드. 전엔 AI 창구가 없었다
+  vn: { keys: ['vn'], label: 'VN 무대' },
+  stream: { keys: ['stream'], label: '라이브 방송' },
+  // 시작 화면 (v1.52.0) — statusUI에서 이 네 칸만. one = 배열이 아니라 값 하나, part = [상태창]과 절을 나눠 쥔다(서로의 칸은 안 건드린다)
+  start: { keys: ['statusUI'], sub: 'startTemplate', subOpt: ['startText', 'start', 'panels'], one: true, part: true, label: '시작 화면' },
 };
 
 // 직결 생성 입력칸의 예시 문구 — 여기 쓴 내용이 요청서의 '내가 원하는 것'에 그대로 들어간다.
@@ -6235,6 +6263,9 @@ const TAB_WANT_PH = {
   secrets: '예: 동료 리나의 정체 — 호감 60에 사정을, 편지를 찾으면 전모를',
   fronts: '예: 신전의 암투 — 한 달 방치하면 성녀가 이단 심문에 회부, 그 전엔 구호소가 닫히는 징후만',
   time: '예: 현대 서울, 3월 개학 아침 시작 — 분 시계 + 요일·계절 노출',
+  vn: '예: 배경은 bg.home.day · bg.home.night, 인물은 ann · bell — 놀란 표정에 톡 튀기, 비 오면 비',
+  stream: '예: 앤이 저녁마다 방송 — 시청자는 단골 위주 반말, 나는 운영자로 채팅만',
+  start: '예: 난이도 셋과 첫 인물을 고르고 시작 — 따뜻한 나무 간판 느낌',
 };
 
 /**
@@ -6271,6 +6302,9 @@ function tabItemCounts(schema, tabKey) {
   else if (tabKey === 'quest') { if (schema.questBoard) out.push(['questBoard', 1]); }
   else if (tabKey === 'map') { push('map.places', schema.map?.places); push('map.zones', schema.map?.zones); push('map.exits', schema.map?.exits); push('map.sheets', schema.map?.sheets); }
   else if (tabKey === 'time') { if (schema.time) out.push(['time', 1]); }
+  else if (tabKey === 'vn') { push('vn.bgm', schema.vn?.bgm); push('vn.guide', schema.vn?.guide); out.push(['장소 낱말', Object.keys(schema.vn?.bg?.places || {}).length]); }
+  else if (tabKey === 'stream') { if (schema.stream) out.push(['stream', 1]); }
+  else if (tabKey === 'start') { if (schema.statusUI?.startTemplate) out.push(['startTemplate', 1]); }
   else if (tabKey === 'scenario') push('scenario.acts', schema.scenario?.acts);
   else if (tabKey === 'secrets') {
     push('secrets', schema.secrets);
@@ -6414,6 +6448,52 @@ const FEATURE_RECIPES = [
     steps: [{ tab: 'fronts', want: '이 봇의 세계에서 유저가 안 보는 사이에도 움직이는 세력을 1~3개 골라 무대 뒤 시계로 짜 주세요. '
       + '방치하면 언제 터지는지를 먼저 정하고, 징후(이유 없이) → 밑작업 → 표면화 순서로 문턱을 잡아 주세요.' }],
   },
+  // ── v1.52.0 — 신기능 카드 다섯. 전엔 달력도 방송도 태블릿도 카드가 없어 [JSON]으로만 시작할 수 있었다 ──
+  {
+    id: 'day_loop', icon: '🌙', label: '하루 마감 · 주간 일정',
+    desc: '하루를 닫는 단추 하나에 정산을 모으고, 사람마다 이번 주 할 일을 정하는 판을 더해요',
+    needs: (s) => (s.time ? null : '시간 체계가 필요해요 — [시간] 탭에서 먼저 켜 주세요'),
+    steps: [
+      { tab: 'vars', want: '하루 마감과 주간 일정에 쓸 변수를 더해 주세요: 흐른 분 skip_min(int, 0~1440), 일을 맡길 사람마다 담당(enum — 할 일 목록)과 쉬는 날 수(enum "1일" · "2일"), 그날 만든 것이 쌓일 재고 숫자. 알맞은 변수가 이미 있으면 그대로 두세요.' },
+      { tab: 'actions', want: '하루를 닫는 액션을 하나 만들어 주세요(dayClose: true). 다음 날 아침 7시로 가고, 날마다의 정산(생산 · 소모)을 전부 이 액션의 effects에 모아 주세요. 이미 하루를 닫는 액션이 있으면 거기에 dayClose를 켜고 다듬어 주세요. 담당에 따른 생산은 담당 변수의 값으로 셈하고, 아직 없는 today_ 이름은 쓰지 마세요.' },
+      { tab: 'calendar', want: '사람별 배정(schedule.crew)으로 주간 일정을 만들고, 정산날과 빨리 가기까지 넣어 주세요. 멈춤 조건에는 그냥 지나가면 안 되는 위기를 적어 주세요.' },
+    ],
+  },
+  {
+    id: 'tablet', icon: '📟', label: '태블릿',
+    desc: '할 일이 뜨는 홈 화면과 장부 · 가게 · 일정 앱이 담긴 팝업',
+    needs: (s) => ((s.vars || []).length >= 2 ? null : '보여 줄 변수가 2개 이상 있어야 해요 — [변수] 탭에서 먼저'),
+    steps: [
+      { tab: 'actions', want: '태블릿의 장부 앱에서 누를 단추를 만들어 주세요: 팔기 · 갚기 · 내기처럼 장부만 바뀌는 일을 즉시 처리(instant: true) 액션으로 두세 개. 지금 있는 변수로만 만들고, 이미 그런 액션이 있으면 instant만 켜 주세요. 다른 액션은 원문 그대로 두세요.' },
+      { tab: 'party', want: '보기 방식을 태블릿(nav: "apps")으로 해서 홈(윗줄 글 · 할 일)과 앱 네다섯 개를 만들어 주세요. 앱마다 무엇을 하는 곳인지 한 줄을 적고, 못 하는 단추에는 까닭이 보이게 해 주세요. 주간 일정이나 지도가 있으면 앱으로 넣어 주세요. 이미 있는 편성 탭은 앱으로 옮겨 그대로 살려 주세요.' },
+    ],
+  },
+  {
+    id: 'vn_stage', icon: '🎬', label: 'VN 무대',
+    desc: '응답을 그림 화면과 대사창으로 — 배경 · 이름표 · 움직임',
+    needs: (s) => ((s.assets?.packs || []).length ? null : '그림 팩이 먼저 있어야 해요 — [에셋 관리자]에서 만들어 주세요'),
+    steps: [{ tab: 'vn', want: 'VN 무대를 켜고 인물 이름표와 배경 낱말 표를 만들어 주세요. 배경 이름을 모르면 그 표는 비워 두세요. 숨쉬기와 등장을 켜고, 표정 효과는 가끔 나오는 표정에만 걸어 주세요.' }],
+  },
+  {
+    id: 'start_screen', icon: '🚪', label: '시작 화면',
+    desc: '새 채팅을 열면 난이도나 첫 설정을 고르고 시작해요',
+    needs: (s) => (s.time ? null : '시작하기 전인지 날짜로 확인해서, 시간 체계가 필요해요 — [시간] 탭에서 먼저 켜 주세요'),
+    steps: [
+      { tab: 'vars', want: '시작 화면에 쓸 변수를 더해 주세요: 시작했는지 started(bool, 처음엔 false, quiet: true), 고를 것(난이도 등)의 enum. 그리고 파생 변수 prep("시작 전") = elapsed == 0 and not started. 알맞은 것이 있으면 그대로 두세요.' },
+      { tab: 'rules', want: 'onTurn 맨 앞에 started를 true로 만드는 줄을 하나 더해 주세요(첫 응답이 끝나면 시작한 것). 나머지 규칙은 원문 그대로 두세요.' },
+      { tab: 'actions', want: '시작 화면에서 고르는 단추를 만들어 주세요: 고를 값마다 즉시 처리(instant: true) 액션 하나, when은 prep, 효과는 그 enum과 시작 자원을 정하는 것. 다른 액션은 원문 그대로 두세요.' },
+      { tab: 'start', want: '방금 만든 단추로 시작 화면을 만들어 주세요. 고른 것이 표시되고, 고르면 무엇이 달라지는지 한 줄씩 보이게 해 주세요.' },
+    ],
+  },
+  {
+    id: 'talk_rooms', icon: '💬', label: '톡방',
+    desc: '태블릿 안의 톡 앱 — 정해 둔 사람과의 방, 시스템이 보내는 알림',
+    needs: (s) => (s.party?.nav === 'apps' ? null : '태블릿이 먼저 있어야 해요 — 위의 태블릿 카드부터 만들어 주세요'),
+    steps: [
+      { tab: 'msgr', want: '정해 둔 방(messenger.rooms)으로 톡방을 만들어 주세요: 주요 인물마다 방 하나, 알림 전용 방 하나, 꼭 챙길 일의 알림 두세 개, 사람마다 톡 말투와 자리 비움. 먼저 오는 연락은 드물게(firstChance 0.04, cooldown 20).' },
+      { tab: 'party', want: '태블릿에 톡방 앱(panel: "messenger") 하나를 더해 주세요. 나머지 앱과 홈은 원문 그대로 두세요.' },
+    ],
+  },
 ];
 
 /**
@@ -6446,16 +6526,29 @@ function tabItemIds(schema, tabKey) {
     if (Array.isArray(P.tabs)) add('탭', P.tabs);
     add('슬롯', tabs.flatMap((t) => (Array.isArray(t?.slots) ? t.slots : [])), 'var');
     add('업그레이드', tabs.flatMap((t) => (Array.isArray(t?.items) ? t.items : [])), 'var');
+    if (P.home) out.push('태블릿 홈');
+  } else if (tabKey === 'msgr') {   // 정해 둔 톡방 (v1.52.0) — AI가 방이나 알림을 빠뜨리면 넣기 전에 알린다
+    add('방', schema.messenger?.rooms); add('알림', schema.messenger?.notices);
+    Object.keys(schema.messenger?.people || {}).forEach((k) => out.push(`톡 상대 ${k}`));
   } else if (tabKey === 'calendar') {
     add('기념일', schema.calendar?.marks, 'label');
     // 일정 목록 연결은 스칼라지만 잃어버리면 등록 기능이 통째로 죽는다 — 신원으로 취급해 지킨다
     if (schema.calendar?.list) out.push(`일정 목록 ${schema.calendar.list}`);
+    if (schema.schedule) { out.push('주간 일정'); add('배정', schema.schedule.crew); if (schema.schedule.fastForward) out.push('빨리 가기'); }   // v1.52.0
   } else if (tabKey === 'secrets') {
     (schema.secrets || []).forEach((s, i) => out.push(`비밀 ${s?.label || s?.about || s?.id || `#${i + 1}`}`));
   } else if (tabKey === 'sheets') {
     ((schema.sheets && schema.sheets.items) || []).forEach((it, i) => out.push(`시트 ${it?.id || `#${i + 1}`}`));
   } else if (tabKey === 'fronts') {
     (schema.fronts || []).forEach((f, i) => out.push(`진영 ${f?.label || f?.about || f?.id || `#${i + 1}`}`));
+  } else if (tabKey === 'vn') {
+    Object.keys(schema.vn?.bg?.places || {}).forEach((k) => out.push(`장소 ${k}`));
+    Object.keys(schema.vn?.names || {}).forEach((k) => out.push(`이름표 ${k}`));
+    add('곡', schema.vn?.bgm, 'name');
+    (schema.vn?.guide || []).forEach((_, i) => out.push(`게임 방법 ${i + 1}번째 장면`));
+    if (schema.vn?.css) out.push('무대 CSS');
+  } else if (tabKey === 'stream') {
+    for (const [k, n] of [['gift', '시청자 후원'], ['send', '내가 보내기'], ['css', '방송 CSS']]) if (schema.stream?.[k]) out.push(n);
   } else if (tabKey === 'scenario') {
     (schema.scenario?.acts || []).forEach((a, i) => out.push(`막 ${a?.label || a?.id || `#${i + 1}`}`));
   } else if (tabKey === 'rules') {
@@ -6495,7 +6588,7 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
     current.commands = (schema.vars || []).filter((v) => v[slice.merge])
       .map((v) => ({ var: v.id, cmd: v[slice.merge] }));
   } else if (slice.sub) {
-    current[slice.sub] = schema[slice.keys[0]]?.[slice.sub] ?? [];
+    current[slice.sub] = schema[slice.keys[0]]?.[slice.sub] ?? (slice.one ? '' : []);
     // 곁딸린 스칼라(상태창 layout 등) — 있으면 같이 보여줘야 AI가 현 상태를 알고 고른다
     for (const k of slice.subOpt ?? []) {
       const v = schema[slice.keys[0]]?.[k];
@@ -6747,9 +6840,10 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '');
   } else if (tabKey === 'party') {
     body.push('## 편성표 규격', ...SCHEMA_PARTY_RULES, '',
+      `## ${specTitle('tablet')} — 태블릿 · 앱 · 할 일을 부탁받았거나 지금 \`nav\`가 "apps"면 이쪽 규격으로`, ...specOf('tablet'), '',
       '## 이미 있는 액션 — 탭의 `actions`는 이 id만 참조할 수 있습니다',
       (schema.actions || []).length
-        ? (schema.actions).map((a) => `- \`${a.id}\` ${a.label ?? ''}`).join('\n')
+        ? (schema.actions).map((a) => `- \`${a.id}\` ${a.label ?? ''}${a.instant === true ? ' (즉시)' : ''}${a.dayClose === true ? ' (하루 닫기)' : ''}`).join('\n')
         : '(없음 — actions 참조를 넣지 마세요. 시설 버튼이 필요하면 JSON 대신 그 사실을 알려주세요)',
       '',
       '## ⚠ portraits(초상)·css가 이미 있으면 원문 그대로 옮겨 담으세요',
@@ -6790,6 +6884,10 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
     const tcal = timeConfig(schema);
     const listVars = (schema.vars || []).filter((v) => v.type === 'list');
     body.push('## 달력 규격', ...SCHEMA_CALENDAR_RULES, '',
+      `## ${specTitle('schedule')} — 사람마다 일을 맡기거나 빨리 가기를 부탁받았으면`,
+      '- 이 탭은 `calendar`(기념일 · 약속)와 `schedule`(주간 일정)을 함께 맡습니다. **부탁받은 쪽만** 만들고, 이미 있는 다른 쪽은 원문 그대로 옮겨 담으세요.', ...specOf('schedule'), '',
+      `- 하루 닫기 액션: ${(schema.actions || []).filter((a) => a && a.dayClose === true).map((a) => `\`${a.id}\``).join(' ') || '(없음 — 빨리 가기는 넣지 말고, [액션] 탭에서 하루 닫기를 먼저 만들라고 알려 주세요)'}`,
+      `- 고를 일로 쓸 enum 변수: ${(schema.vars || []).filter((v) => v && v.type === 'enum').map((v) => `\`${v.id}\`(${(v.enum || []).slice(0, 8).join('·')})`).join(' ') || '(없음 — [변수] 탭에서 먼저)'}`, '',
       '## 이미 있는 목록 변수 — `list`(일정 등록용)는 이 중에서만 고를 수 있습니다',
       listVars.length
         ? listVars.map((v) => `- \`${v.id}\` ${v.label ?? ''}`).join('\n')
@@ -6826,7 +6924,7 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '');
   } else if (tabKey === 'msgr') {
     const lists3 = (schema.vars || []).filter((v) => v.type === 'list');
-    body.push('## 메신저 규격', ...SCHEMA_MSGR_RULES, '',
+    body.push('## 메신저 규격', ...SCHEMA_MSGR_RULES, ...specOf('rooms'), '',
       '## 이미 있는 변수 — contactsVar/notesVar는 목록에서만 고를 수 있습니다',
       `- 목록: ${lists3.map((v) => `\`${v.id}\``).join(' ') || '(없음)'}`,
       '',
@@ -6930,6 +7028,27 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '```',
       '⚠ explicit 진행이면 skip_day/skip_min **변수**(vars 절)가 시간 입구입니다 — 이 창구는 time 섹션만 다루니, 그 변수가 없다면 [변수] 탭에서 따로 만들어야 합니다.',
       '');
+  } else if (tabKey === 'vn' || tabKey === 'stream' || tabKey === 'start') {   // v1.52.0 — 전엔 AI 창구가 없던 셋
+    const names = Array.isArray(opts.assetNames) ? opts.assetNames : [];
+    if (tabKey === 'stream') body.push('## 라이브 방송 규격', ...SCHEMA_STREAM_RULES, ...specOf('stream'), '');
+    else body.push(`## ${specTitle(tabKey)}`, ...specOf(tabKey), '');
+    if (tabKey === 'vn') {
+      const places = (schema.map?.places || []).map((x) => x && x.name).filter(Boolean);
+      body.push('## 이 봇의 재료',
+        `- 그림 팩: ${(schema.assets?.packs || []).map((x) => `\`${x.id}\`(첫 칸 ${(x.slots?.[0]?.values || []).slice(0, 12).join(' · ')})`).join(', ') || '(없음)'}`,
+        ...(places.length ? [`- 지도의 장소 이름 (\`places\`의 왼쪽은 이 이름 그대로): ${places.slice(0, 40).join(' · ')}`] : []),
+        `- 카드에 있는 배경 · 소리 이름: ${names.filter((n) => /^(bg|bgm|se)[._]/i.test(n)).slice(0, 160).join(' · ') || '(목록을 못 읽었습니다 — 유저가 적어 준 이름만 쓰고, 없으면 그 칸을 비우세요)'}`, '');
+    }
+    if (tabKey === 'vn' || tabKey === 'stream') body.push('## 이미 있는 액션 — `actions`는 이 id만', (schema.actions || []).map((a) => `- \`${a.id}\` ${a.label ?? ''}`).join('\n') || '(없음)', '',
+      '## ⚠ css가 이미 있으면 원문 그대로 옮겨 담으세요', '');
+    if (tabKey === 'start') {
+      const inst = (schema.actions || []).filter((a) => a && a.instant === true);
+      body.push('## 이 창구가 맡는 것',
+        '- 출력은 `startTemplate`(HTML 글 하나) · `startText` · `start: true` · `panels: true` 네 칸뿐입니다. 위 예제의 `derived` · `rules` · `actions` · `vn`은 **다른 탭의 일**이니 여기에 넣지 마세요.',
+        '## 고르는 단추로 쓸 수 있는 액션 — `sim-hitact-` 뒤에는 이 id만',
+        inst.length ? inst.map((a) => `- \`${a.id}\` ${a.label ?? ''}${a.when ? ` (쓸 수 있을 때: \`${a.when}\`)` : ''}`).join('\n') : '(즉시 처리 액션이 없습니다 — 고르는 단추 없이 소개 글과 [시작]만 만들고, 고르게 하려면 [액션] 탭에서 먼저 만들라고 알려 주세요)',
+        `- 게임 방법 장면(\`vn.guide\`): ${schema.vn?.on === true && schema.vn.guide?.length ? `${schema.vn.guide.length}장 있음 — [게임 방법] 단추를 넣으세요` : '없음 — [게임 방법] 단추를 넣지 마세요'}`, '');
+    }
   } else if (tabKey === 'scenario') {
     body.push('## 시나리오 규격', ...SCHEMA_SCENARIO_RULES, '',
       '## 쓰는 순서 — 이 순서로 생각하면 좋은 시나리오가 나옵니다',
@@ -7019,6 +7138,7 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '- `mode`: `"oneshot"`(누른 턴에 1회) 또는 `"hold"`(끌 때까지 매 턴)',
       '- `when`: 사용 조건. 거짓이면 버튼이 잠깁니다(생략하면 항상 가능)',
       '- `cooldown`: 재사용까지 기다릴 턴 수',
+      '', `## ${specTitle('close')}`, ...specOf('close'),
       '');
   }
 
@@ -7101,9 +7221,10 @@ function pickTabFragment(tabKey, frag, schema) {
   // { presets: [...] }와 { setup: { presets: [...] } } 둘 다 온다.
   if (slice.sub) {
     const host = slice.keys[0];
-    const arr = Array.isArray(frag[slice.sub]) ? frag[slice.sub]
-      : Array.isArray(frag[host]?.[slice.sub]) ? frag[host][slice.sub] : null;
-    if (!arr) throw new Error(`"${slice.sub}" 배열이 없습니다`);
+    const fits = slice.one ? (x) => typeof x === 'string' && !!x.trim() : Array.isArray;   // one — 글 하나 (시작 화면 v1.52.0)
+    const arr = fits(frag[slice.sub]) ? frag[slice.sub]
+      : fits(frag[host]?.[slice.sub]) ? frag[host][slice.sub] : null;
+    if (!arr) throw new Error(`"${slice.sub}" ${slice.one ? '글이' : '배열이'} 없습니다`);
     const next = { ...(schema?.[host] ?? {}), [slice.sub]: arr };
     // 곁딸린 스칼라는 준 것만 반영한다 — 빠뜨렸다고 기존 설정을 지우면 그게 손실이다
     for (const k of slice.subOpt ?? []) {
@@ -9068,6 +9189,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     // 🤖 구조 창구 — "무엇을 보여줄까". 아래 꾸미기 창구와 짝이다.
     // 템플릿 모드에서는 그룹이 그려지지 않으므로 자동 구성일 때만 띄운다 (만들어도 안 보이면 사고다).
     wrap.appendChild(tabAiTools('status'));
+    wrap.appendChild(aiFold('AI로 시작 화면 만들기', 'start'));   // v1.52.0
     } // end auto mode
 
     const design = h('details', { class: 'sce-status-design' },
@@ -9250,7 +9372,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     tabGen.busy = true; tabGen.key = tabKey; tabAiMsg = null; tabPending = null;
     rerender();
     let res = null;
-    try { res = await ai.generate(buildTabExportPrompt(schema, tabKey, { want: tabWant[tabKey] })); }
+    try { res = await ai.generate(buildTabExportPrompt(schema, tabKey, { want: tabWant[tabKey], assetNames })); }
     catch (e) { res = { error: '호출 예외: ' + e.message }; }
     if (tabGen.seq !== mySeq || destroyed) return;
     tabGen.busy = false;
@@ -9410,6 +9532,14 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return wrap;
   }
 
+  // 접어 둔 AI 창구 (v1.52.0) — 방금 만들었거나 확인을 기다리는 창구는 펴 둔다
+  function aiFold(label, key) {
+    const live = tabGen.key === key || tabPending?.tabKey === key || tabAiMsg?.tabKey === key || tabUndo?.tabKey === key;
+    return h('details', { class: 'sce-calendar-ai', 'data-ai-fold': key, ...(live ? { open: '' } : {}) },
+      h('summary', {}, h('span', {}, label), h('span', { class: 'sce-ai-fold-more' }, h('span', { class: 'sce-tag' }, '선택'), h('span', { class: 'sce-ai-fold-hint', 'aria-hidden': 'true' }))),
+      h('div', { class: 'sce-calendar-ai-body' }, tabAiTools(key)));
+  }
+
   function tabAiTools(tabKey) {
     const slice = TAB_SLICES[tabKey];
     const varsMode = tabKey === 'vars';
@@ -9485,7 +9615,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           ? '이 탭 몫의 규격서예요 — 지금 있는 변수 목록과 패턴 예시가 함께 들어갑니다.'
           : '이 탭 몫만 떼어내 AI에게 맡깁니다. 이미 정의된 변수 목록이 함께 나가서 없는 변수를 지어내지 못하고, '
             + '패턴 예시가 붙어 있어 형태도 흐트러지지 않습니다.',
-      () => buildTabExportPrompt(schema, tabKey),
+      () => buildTabExportPrompt(schema, tabKey, { assetNames }),
     ).mount(exportBox);
     // 💬로 가는 길은 접이식 안에서도 남긴다 — 통 교체 경고 바로 옆이 그 말이 필요한 자리다
     // (기여본은 guidedWorldMode에서 이 줄을 통째로 뺐었다)
@@ -9502,7 +9632,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     // 결과 문구(tabAiMsg)는 위 tabResultEl 한 곳에서만 띄운다 — 두 곳에 쓰면 같은 말이 겹친다
     const importKey = slice.merge ? 'commands' : (slice.sub ?? slice.keys[0]);
     const area = h('textarea', { class: compactMode ? 'sce-vars-ai-input' : '',
-      style: compactMode ? '' : 'height:130px', placeholder: `{ "${importKey}": [ ... ] }` });
+      style: compactMode ? '' : 'height:130px', placeholder: slice.one ? `{ "${importKey}": "..." }` : /^(vars|commands|actions|checks|presets|groups|secrets|fronts)$/.test(importKey) ? `{ "${importKey}": [ ... ] }` : `{ "${importKey}": { ... } }` });
     const row = h('div', { class: 'sce-row' },
       h('button', { class: 'sce-btn', onclick: () => {
         applyTabImport(tabKey, area.value, 'paste');
@@ -16507,11 +16637,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         '외부 AI에 전달할 전체 스키마 규격을 만들어요. 받은 JSON은 아래 원본 편집 영역에서 불러옵니다.'));
     paths.appendChild(fullPath);
     let exampleKey = 'business';
-    let withValidator = true;
+    let withValidator = false;   // 규격 글과 칸 목록이 그 몫을 한다 (v1.52.0) — 원문은 90KB인데 신기능의 검사는 들어 있지도 않다
     const exSelect = bindSelect(exampleKey,
       Object.entries(TEMPLATES).filter(([k]) => k !== 'blank').map(([k, t]) => [k, '예제: ' + t.label.split(' (')[0]]),
       (x) => { exampleKey = x; });
-    const valCheck = bindCheck(withValidator, (x) => { withValidator = x; }, '검증기 원문 첨부 (정확도↑, 길이↑)');
+    const valCheck = bindCheck(withValidator, (x) => { withValidator = x; }, '검증기 원문도 첨부 (길이가 네 배쯤 돼요 — 보통은 필요 없어요)');
     copyWidget('전체 스키마 규격 복사',
       '예제와 검증기 포함 여부를 고른 뒤 복사해 외부 AI에 전달하세요.',
       () => buildSchemaSpecPrompt(exampleKey, withValidator),
@@ -18000,7 +18130,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       else delete schema.vn;
       rerender();
     }, 'VN 무대 켜기'), 'on'));
-    if (!on) return wrap;
+    if (!on) { if ((schema.assets?.packs || []).length) body.appendChild(aiFold('AI로 VN 무대 만들기', 'vn')); return wrap; }
 
     const num = (k, label, help) => {
       const [lo, hi] = vnMod.VN_RANGES[k];
@@ -18149,6 +18279,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       body.appendChild(table('weather', 'weather', Array.isArray(wVar?.enum) ? wVar.enum.map(String) : null, '예: rain'));
     }
 
+    body.appendChild(aiFold('AI로 VN 무대 만들기', 'vn'));
+    body.appendChild(aiFold('AI로 라이브 방송 만들기', 'stream'));
     body.appendChild(h('div', { class: 'sce-hint' }, '배경과 날씨를 구경하려면: 마지막 응답을 편집해 ⟦무대: 장소 | 날씨 | 22시⟧ 한 줄을 적어 보세요. 그 자리부터 무대만 바뀌고, 상태는 그대로예요.'));
     // 지금 배경 — 새 채팅의 시작 상태로 지어 본다
     let now = '아직 지을 수 없어요 — 위 칸을 먼저 채워 주세요.';
@@ -18371,7 +18503,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 }
 
 module.exports = { createSchemaEditor, schemaIsBlank, detectSlotsFromNames, packDraftFromDetect, packCoverage, buildPackImportPrompt, estTokens, estAssetCost,
-  activeTemplateSlot, buildLayoutSpecPrompt, buildTabExportPrompt, runTrialTurns,
+  activeTemplateSlot, buildLayoutSpecPrompt, buildTabExportPrompt, buildSchemaSpecPrompt, pickTabFragment, planTabImport, runTrialTurns,   // 뒤의 셋은 v1.52.0 — test-spec이 본다
   // 🗂 정리해서 반영·채팅 저장 (v1.16.0) — 테스트가 순수 함수로 본다
   chatTranscript, extractRules, buildExtractRequest, splitProposal, pickPatch, entryDiffLines, sanitizeChats, sanitizeChatMsgs, chatName,
   // 기능 지도 (v1.21.0) — test-featuremap이 UNSUPPORTED_HINT·activeSections와 대조한다

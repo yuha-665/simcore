@@ -202,6 +202,10 @@ async function chatRun(schema, text, reply) {
     ck('★ 규격은 셋까지, 최근에 말한 순', heads === '### 달력·일정 규격 ### 의뢰판 규격 ### 메신저 규격', heads);
     const pd = await chatPrompt(BIZ, '시나리오에 회귀도 넣자');
     ck('같은 규격은 한 번만 (시나리오·되감기)', (pd.match(/^### .+ 규격$/gm) || []).length === 1, (pd.match(/^### .+ 규격$/gm) || []).join(' '));
+    const heads2 = async (t) => ((await chatPrompt(BIZ, t)).match(/^### .+ 규격$/gm) || []).map((x) => x.slice(4, -3)).join('|');
+    ck('★ 신기능도 말하면 규격이 따라온다 (v1.52.0)', (await heads2('태블릿으로 되나요?')) === '태블릿' && (await heads2('하루 마감 버튼 만들어 줘')) === '바로 처리 · 하루 닫기' && (await heads2('비주얼 노벨처럼 보이게')) === 'VN 무대'
+      && (await heads2('시작 화면에서 난이도를 고르게')) === '시작 화면 · 게임 방법' && (await heads2('주간 일정이랑 빨리 가기')).includes('주간 일정 · 빨리 가기'), await heads2('주간 일정이랑 빨리 가기'));
+    ck('"무대 뒤"는 VN 무대가 아니다', !(await heads2('무대 뒤에서 움직이는 세력')).includes('VN 무대'), await heads2('무대 뒤에서 움직이는 세력'));
     const pt = await chatPrompt(BIZ, '문자열 변수는 어떻게 만들어?');
     ck('"문자열"은 메신저가 아니다', !pt.includes('### 메신저 규격'), '');
 
@@ -245,12 +249,8 @@ async function chatRun(schema, text, reply) {
     ck('★ 설명 구간에 네 기능의 규격 (전엔 검증기 코드에만 있었다)', ['## 상점(shop·shops)', '## 보드(board)', '## 메신저(messenger)', '## 의뢰판(questBoard)'].every((t) => desc.includes(t)) && desc.includes('`currency`(지갑 숫자 변수)'), '');
     ck('★ 최상위 키에 네 기능', /최상위 키:[^\n]*`shop`[^\n]*`board`[^\n]*`messenger`[^\n]*`questBoard`/.test(desc), '');
     ck('지도가 있고 빈 봇에 ✅는 없다', desc.includes('## 심코어 기능 지도') && !/^- ✅/m.test(desc), '');
-    const code = (p.split('## 부록: 검증기 원문')[1] || '').split('```js')[1]?.split('```')[0] || '';
-    ck('검증기 부록을 읽었다', code.includes('function validateSchema'), '');
-    ck('들여쓰기를 뺐다', code.split('\n').every((l) => l === l.trimStart()), '');
-    let compiled = null;
-    try { new Function(`return (${code.trim()});`); compiled = true; } catch (e) { compiled = e.message; }
-    ck('★ 들여쓰기를 빼도 코드는 그대로 읽힌다', compiled === true, compiled);
+    ck('★ 검증기 원문은 안 싣는다 (v1.52.0 — 90KB가 빈 봇의 대화마다 나갔다)', !p.includes('function validateSchema') && Buffer.byteLength(p) < 110 * 1024, Buffer.byteLength(p) + 'B');
+    ck('★ 신기능의 규격과 칸 목록이 있다', ['## 태블릿', '## 바로 처리와 하루 닫기', '## 주간 일정과 빨리 가기', '## 에셋 팩', '## VN 무대', '## 시작 화면과 게임 방법'].every((t) => desc.includes(t)) && desc.includes('`party.home`') && desc.includes('`vn.fx`'), '');
   }
 
   console.log('── ⑤ note · ✨ 창작이 말로 온 안내를 받는다');

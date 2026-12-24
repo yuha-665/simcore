@@ -31,7 +31,7 @@ v1.6까지를, **아틀리에**(Atelier Resleriana 이식) 실기가 v1.7 줄기
 
 | | |
 |---|---|
-| **소스** | `E:\0.리수봇\simcore\core\*.js` (엔진 모듈 **37개** — build.js `CORE` 순서(`fight` 뒤에 **sheet**, `assets` 뒤에 **vn**, `calendar` 뒤에 **schedule**, `profile` 뒤에 **bundle**): expr·rng·store·time·**fight**·**sheet**·validate·assets·**vn**·party·calendar·**schedule**·scenario·board·messenger·shop·**quest**·**map**·**choice**·**secret**·**checkpoint**·**front**·**gauge**·**sample**·**bible**·patch·**profile**·engine·render·session·diagnose·editor·templates) + `adapter\risu-plugin.js` (헤더·버전·체인지로그) |
+| **소스** | `E:\0.리수봇\simcore\core\*.js` (엔진 모듈 **45개** — v1.52.0 `fields` 칸 표 · `spec` 신기능 규격 글과 예제 — build.js `CORE` 순서(`fight` 뒤에 **sheet**, `assets` 뒤에 **vn**, `calendar` 뒤에 **schedule**, `profile` 뒤에 **bundle**): expr·rng·store·time·**fight**·**sheet**·validate·assets·**vn**·party·calendar·**schedule**·scenario·board·messenger·shop·**quest**·**map**·**choice**·**secret**·**checkpoint**·**front**·**gauge**·**sample**·**bible**·patch·**profile**·engine·render·session·diagnose·editor·templates) + `adapter\risu-plugin.js` (헤더·버전·체인지로그) |
 | 번들 = 빌드 산출물 | `E:\0.리수봇\simcore\simcore.plugin.js` — 리수에 임포트하는 것. `node build.js` 산출물과 **바이트 일치** 유지 |
 | 테스트 | `simcore\테스트\test-*.js` (실측 **127종** — 2026-11-15) + `test\run-tests.js` (코어 단위 130, Node만 필요) |
 | 이 PC 다리 | `simcore\tools\cli-bridge\simcore-cli-bridge.js` (+ `cli-bridge.bat`·README) — 편집기 생성을 이 PC의 Claude Code·Codex 구독으로. 플러그인 쪽은 어댑터 `probeCli`·`callCliLLM`, 편집기 `buildGenModelRow`의 `cli` 가지 (v1.20.0 ①). 가짜 실행 파일로 도는 `테스트/test-clibridge.js`. 배포판 = `node tools/cli-bridge/pack.js` → `배포\SimCore-bridge.zip`(bat·js·사용법 README.txt, 고치면 다시 만들 것) |
@@ -68,8 +68,8 @@ node 얼헌/hunter-vars.js | grep -E "❗|검증:|저장:"                  # �
 
 - `//@version`과 `//@display-name`을 **같이** 올린다 — 배포받은 사람이 자기가 고친 빌드인지 확인할 자리는
   플러그인 목록의 display-name뿐. `테스트/test-bundle.js`가 두 줄 다 핀으로 잡고 있으니 같이 올린다.
-- `테스트/test-aischema.js`의 **규격서 크기 상한**은 검증기 소스를 그대로 싣는 구조라 **검증기가 자라면
-  같이 자란다** — 여덟 번 올린 끝에 "붙여넣기 상식선" **128KB** 하나로 못 박았다 (현재 96.5KB). 넘으면 상한을 올리지 말고 규격서에서 뺄 걸 찾는다.
+- **규격서 크기** — 기본 규격서는 **80KB(글자)** 안(`test-aischema.js`, 현재 56KB). v1.52.0에 검증기 원문(90KB)을 기본에서 뺐다: 신기능의 검사는 모듈에 있어 거기 한 줄도 없었다. 넘으면 상한을 올리지 말고 절을 골라 싣게 쪼갤 것.
+- **규격 글을 고치면 실제 모델로 비교한다** — 같은 요청을 고치기 전 · 뒤 규격서로 시켜 진짜 검증기에 넣는다(본보기: `docs/plans/2026-12-24-기초공사.md` 2-3). 2026-12-24엔 목록 효과를 글로 잘못 적은 한 줄을 AI가 그대로 베껴 오류 둘이 났고, 비교로만 드러났다. 예제는 `test-spec.js`가 검증기에 넣어 본다.
 - PowerShell에서 한글 파일에 `Set-Content`/`-replace` 금지(인코딩 깨짐) — Edit 도구나 `node -e`로. 커밋 메시지에 `"` 넣지 말 것.
 - **유저에게 "다시 임포트하세요"를 반드시 말할 것.** 파일만 고치면 리수에서 도는 건 옛 빌드다.
   얼헌은 한 단계 더 — 배포본은 번들이라 `hunter-vars.js` → `convert-import.js` → **`build-bundle.js`**까지 돌려야 바뀐다 (리수 내보내기 불필요, §P11).
@@ -104,6 +104,7 @@ node 얼헌/hunter-vars.js | grep -E "❗|검증:|저장:"                  # �
    막는다. "변수를 줄이니 다시 된다"는 제보가 오면 변수 탓이 아니라 **출력이 잘린 것**부터 의심 — 패널 [보조 모델] 상태줄의 ⚠.
 3. **엔진에만 기능을 넣고 편집기 칸을 안 만드는 것.** AI 설정 탭은 규격 내보내기도 없어서
    칸이 없으면 JSON 손편집 말고는 방법이 없다. v0.35 `cmd`, v0.37 `mentions` 두 번 반복한 사고다.
+   **v1.52.0부터 신기능의 칸은 `core/fields.js`(칸 표) 한 줄이 먼저다** — 경고 · AI 칸 목록이 거기서 나오고, 엔진이 읽는데 표에 없으면 `test-fields.js`가 실패한다(봇을 Proxy로 감싸 읽는 칸을 받아 적는다). `테스트/fixtures/fields-full.js`(전부 쓴 봇)에도 더할 것.
    (현재 알고 지나가는 예외: `checks[].fight`·`actions[].fightEnd`는 JSON 관리자로만 — 얼헌 실기 뒤 칸을 만든다)
 4. **상태창 HTML에 고정 `id`/`name`을 박는 것.** 상태창은 마커가 달린 **메시지마다** 그려진다.
    메시지 번호(`{uid}`)를 섞지 않으면 최신 글의 탭이 맨 위 글을 건드린다. 우리 베리디아도 v1.21.3까지 `id="sim_status_toggle"` 고정이었다

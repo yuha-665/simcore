@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.50.3
-//@display-name SimCore (시뮬 엔진) v1.50.3 🎮 시작 화면
+//@version 1.51.0
+//@display-name SimCore (시뮬 엔진) v1.51.0 🎮 시작 화면
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,11 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.51.0 ───────────────────────────────────────────────
+// VN 전체화면의 왼쪽 위 단추를 한 묶음으로 (2026-12-24 유저 — "버튼이 많아져서 한 UI로 묶여서 펼쳐지고 접어지게")
+// - 평소에는 [▭ 최소화 | ⚙ 설정 ▾] 한 줄. [설정]을 누르면 같은 상자가 아래로 펼쳐져 배치 · 읽는 법 · 소리 · 음악이 나온다. 다시 누를 때까지 펼쳐져 있다.
+// - 묶음의 빈 곳을 눌러도 글이 넘어가지 않는다. 라이브 방송에서는 전처럼 오른쪽 위에 선다. 메시지 안의 [⛶ 전체화면]은 그대로다.
 //
 // ── v1.50.3 ───────────────────────────────────────────────
 // - 스크롤로 읽다가 멈추는 듯 다시 굴리면, 지나가던 그림의 소리가 가끔 나던 것. 멈춘 자리에 그대로 있을 때만 난다.
@@ -5595,11 +5600,11 @@ const BASE_RULES = [
   // overflow를 자르는 상자 안의 표식은 그 상자를 스크롤 기준으로 잡아 그림이 안 바뀐다. clip은 똑같이 자르면서 스크롤 상자가 안 된다
   '.sim-vn-box :is(div,section,article,aside,details,td):has(.sim-vn-m):not([style*="auto"]):not([style*="scroll"]){overflow:clip !important}',
   '.sim-vn-top{position:absolute;top:0;left:0;width:0;height:0}',
-  `.sim-vn-fs{position:absolute;left:10px;top:36px;z-index:3;display:none;${PILL}}`,
-  '.sim-vn-fsok .sim-vn-fs{display:block}',
-  `.sim-vn-swap{position:absolute;left:10px;top:66px;z-index:3;display:none;${PILL}}`,
+  // 왼쪽 위 단추 묶음 (v1.51.0) — 메시지 안에서는 [⛶ 전체화면] 하나. 전체화면에서는 한 줄(최소화 | 설정)이고, [설정]을 누르면(sim-vn-menuon) 같은 상자가 아래로 펼쳐진다
+  '.sim-vn-menu{position:absolute;left:10px;top:36px;z-index:3}', `.sim-vn-fs{display:none;${PILL}}`,
+  '.sim-vn-fsok .sim-vn-fs{display:block}', '.sim-vn-gear,.sim-vn-mlist{display:none}',
   '.sim-vn-hide{display:none}',
-  '.sim-vn-read,.sim-vn-pgbar,.sim-vn-gap{display:none}',
+  '.sim-vn-pgbar,.sim-vn-gap{display:none}',
   '.sim-vn-btns{display:none}',
   '.sim-vn-off{display:none}',
 ];
@@ -5680,10 +5685,12 @@ function fullRules(cfg) {
     `${F}.sim-vn-hidebox .sim-vn-hide{right:0}`,
     `${C} .sim-vn-hide{top:0;right:auto;left:50%;height:${TAB_H}px;box-sizing:border-box;transform:translateX(-50%);writing-mode:horizontal-tb;padding:0 18px;border:${LINE};border-bottom:0;border-radius:10px 10px 0 0}`,
     `${C}.sim-vn-hidebox .sim-vn-hide{top:100%;right:auto;transform:translate(-50%,-100%)}`,
-    `${F} .sim-vn-swap{display:block}`,
+    `${F} .sim-vn-menu{overflow:hidden;border-radius:9px;border:${LINE};background:rgba(8,11,20,.74);color:#fff;font-size:12px;line-height:1.5;user-select:none}`,
+    `${F} .sim-vn-mbar{display:flex}`, `${F} .sim-vn-mbar>span{display:block;flex:1 0 auto;padding:6px 12px;border-radius:0;background:none;text-align:center;cursor:pointer}`, `${F} .sim-vn-mbar>.sim-vn-gear{border-left:${LINE}}`,
+    `${F}.sim-vn-menuon .sim-vn-mbar>.sim-vn-gear{background:rgba(255,255,255,.16)}`, `${F}.sim-vn-menuon .sim-vn-gear .sim-vn-on{display:none}`, `${F}.sim-vn-menuon .sim-vn-gear .sim-vn-off{display:inline}`,
+    `${F}.sim-vn-menuon .sim-vn-mlist{display:block}`, `${F} .sim-vn-mlist>span{display:block;padding:7px 12px;border-top:${LINE};cursor:pointer}`,
     // 켜고 끄는 이름표 — 글자를 고쳐 쓰지 않고 클래스로 가른다
     `${F} .sim-vn-fs .sim-vn-on{display:none}`, `${F} .sim-vn-fs .sim-vn-off{display:inline}`,
-    `${F} .sim-vn-read{position:absolute;left:10px;top:96px;z-index:3;display:block;${PILL}}`,
     // 스크롤로 읽을 때 그림이 바뀌는 자리 앞의 틈 (v1.36.1) — 대사가 연달아 나오면 휠 한 칸에 그림 둘이 지나갔다. 연출 · 효과음이 붙으면 한꺼번에 터진다.
     // 다음 그림은 표식이 위에서 42%에 닿을 때 켜진다(cover 58%) — 그때 앞 대사의 끝이 한 줄쯤만 남게 절반에서 두 줄을 뺀다. 첫 묶음과 눌러서 읽기에는 없다
     `${F}:not(.sim-vn-paged) .sim-vn-pg~.sim-vn-pg .sim-vn-cut{margin-top:clamp(0px,calc(50cqh - 66px),260px)}`, `${F} .sim-vn-box .sim-vn-pg .sim-vn-cut+.sim-vn-cut{margin-top:0}`,
@@ -5757,12 +5764,12 @@ function fxRules(fx, figPct) {
   ];
 }
 
-/** 표정 소리 (v1.43.0) — 소리 자리는 안 보이고, 켜고 끄는 단추는 전체화면에만. 라이브 방송은 왼쪽 단추들이 안으로 들어와 있다 */
-const soundRules = () => ['.sim-vn-ses,.sim-vn-snd{display:none}', `.sim-vn-frame.sim-vn-full .sim-vn-snd{position:absolute;left:10px;top:126px;z-index:3;display:block;${PILL}}`,
+/** 표정 소리 (v1.43.0) — 소리 자리는 안 보이고, 켜고 끄는 단추는 전체화면의 [설정] 안에 */
+const soundRules = () => ['.sim-vn-ses{display:none}',
   '.sim-vn-mute .sim-vn-snd .sim-vn-on{display:none}', '.sim-vn-mute .sim-vn-snd .sim-vn-off{display:inline}'];
 /** 배경음악 단추 (v1.46.0) — 누를 때마다 보통 → 작게 → 꺼짐 → 크게. 지금 단계는 틀의 클래스로 가른다(보통이면 없다) */
 const VN_LEVELS = { mid: '보통', low: '작게', off: '꺼짐', high: '크게' };
-const musicRules = (cfg) => ['.sim-vn-bgm,.sim-vn-mv{display:none}', `.sim-vn-frame.sim-vn-full .sim-vn-bgm{position:absolute;left:10px;top:${cfg.fx?.sound ? 156 : 126}px;z-index:3;display:block;${PILL}}`,
+const musicRules = () => ['.sim-vn-mv{display:none}',
   '.sim-vn-frame:not(.sim-vn-mu-low):not(.sim-vn-mu-off):not(.sim-vn-mu-high) .sim-vn-mv-mid,.sim-vn-mu-low .sim-vn-mv-low,.sim-vn-mu-off .sim-vn-mv-off,.sim-vn-mu-high .sim-vn-mv-high{display:inline}'];
 
 /** 봇이 꾸민 VN 틀 (v1.31.0, vn.css) — .sim-vn-frame 안으로 가두고 한 줄로. 리수가 <style>을 버리지 않게 꺾쇠는 뺀다 */
@@ -5804,7 +5811,7 @@ function vnCss(cfg, nCuts) {
     '@keyframes simvn-more{from{transform:translateY(-2px)}to{transform:translateY(3px)}}',
     '@keyframes simvn-on{from,to{--simvn-on:1;--simvn-see:visible}}', '@keyframes simvn-gone{from,to{--simvn-see:hidden}}',
     '@keyframes simvn-head{from,to{--simvn-on:0;--simvn-see:hidden}}', '@keyframes simvn-top{from,to{--simvn-see:visible}}',
-    ...fxRules(cfg.fx, cfg.figPct), ...(cfg.fx?.sound ? soundRules() : []), ...(cfg.bgm ? musicRules(cfg) : []),
+    ...fxRules(cfg.fx, cfg.figPct), ...(cfg.fx?.sound ? soundRules() : []), ...(cfg.bgm ? musicRules() : []),
     ...(cfg.cast ? require('./streamview').castRules(cfg) : []),   // 라이브 방송 (v1.42.0) — 쓰는 봇만
     skinCss(cfg),
   ].join('');
@@ -5925,16 +5932,16 @@ function renderVnMessage(content, ctx) {
   const air = cast ? require('./streamview').castParts(cast, { tools: cast.tools, post: cast.post, pages: Math.max(1, pages.length), at, fresh: !!ctx.fresh }) : null;
   const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
-    air && 'sim-vn-live', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', loud && fs?.mute && 'sim-vn-mute', music && fs?.level && fs.level !== 'mid' && `sim-vn-mu-${fs.level}`, at === last && 'sim-vn-last'].filter(Boolean).join(' ');
+    air && 'sim-vn-live', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', fs?.menu && 'sim-vn-menuon', loud && fs?.mute && 'sim-vn-mute', music && fs?.level && fs.level !== 'mid' && `sim-vn-mu-${fs.level}`, at === last && 'sim-vn-last'].filter(Boolean).join(' ');
   const pin = fs?.pin ? ` style="${vnPinStyle(fs.pin)}"` : '';
   const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
   const html = [
     `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage"><div class="sim-vn-layers">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit, acting && i === lit && !ctx.fresh, !!air, ses)).join('')}</div>${air ? air.stage : ''}`
-      + (loud ? `<span class="sim-vn-ses">${ses.map((s, k) => `<audio class="sim-vn-se-${k}" preload="none" src="${assetUrl(s)}"></audio>`).join('')}<span class="sim-vn-ring"></span><span class="sim-vn-hush"></span></span><span class="sim-vn-snd sim-hit sim-hitvn-snd">${twin('🔊 소리 켜짐', '🔇 소리 꺼짐')}</span>` : '')
-      + (music ? `<span class="sim-vn-bgm sim-hit sim-hitvn-bgm">🎵 음악 ${Object.entries(VN_LEVELS).map(([k, t]) => `<span class="sim-vn-mv sim-vn-mv-${k}">${t}</span>`).join('')}</span>` : '')
-      + `<span class="sim-vn-fs sim-hit sim-hitvn-fs">${twin('⛶ 전체화면', '▭ 최소화')}</span>`
-      + '<span class="sim-vn-swap sim-hit sim-hitvn-swap">⇄ 배치</span>'
-      + `<span class="sim-vn-read sim-hit sim-hitvn-read">${twin('👆 눌러서 읽기', '☰ 스크롤로 읽기')}</span>`
+      + (loud ? `<span class="sim-vn-ses">${ses.map((s, k) => `<audio class="sim-vn-se-${k}" preload="none" src="${assetUrl(s)}"></audio>`).join('')}<span class="sim-vn-ring"></span><span class="sim-vn-hush"></span></span>` : '')
+      + `<div class="sim-vn-menu"><div class="sim-vn-mbar"><span class="sim-vn-fs sim-hit sim-hitvn-fs">${twin('⛶ 전체화면', '▭ 최소화')}</span><span class="sim-vn-gear sim-hit sim-hitvn-menu">⚙ 설정 ${twin('▾', '▴')}</span></div>`
+      + `<div class="sim-vn-mlist"><span class="sim-vn-swap sim-hit sim-hitvn-swap">⇄ 배치</span><span class="sim-vn-read sim-hit sim-hitvn-read">${twin('👆 눌러서 읽기', '☰ 스크롤로 읽기')}</span>`
+      + (loud ? `<span class="sim-vn-snd sim-hit sim-hitvn-snd">${twin('🔊 소리 켜짐', '🔇 소리 꺼짐')}</span>` : '')
+      + (music ? `<span class="sim-vn-bgm sim-hit sim-hitvn-bgm">🎵 음악 ${Object.entries(VN_LEVELS).map(([k, t]) => `<span class="sim-vn-mv sim-vn-mv-${k}">${t}</span>`).join('')}</span>` : '') + '</div></div>'
       + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
       + `</div>${air ? air.chat : ''}<style>${vnCss(cfg, layers.length)}</style><div class="sim-vn-box"><span class="sim-vn-top"></span>`,
@@ -9039,20 +9046,19 @@ function castParts(view, { tools = false, post = true, pages = 1, at = 0, fresh 
 /** 갱신으로 받은 첫 줄 — v1.44까지의 상태(all: 1)는 from부터가 그 줄이다 */
 const moreOf = (live) => live.more ?? (live.all === 1 ? live.from : null);
 
-/** 메시지 CSS — vn.vnCss가 라이브를 쓰는 봇에만 붙인다. stagePct · figPct · buttonsPct · fx · bgm은 VN 설정값 */
-function castRules({ stagePct = 60, figPct = 100, buttonsPct = 0, fx = null, bgm = null } = {}) {
+/** 메시지 CSS — vn.vnCss가 라이브를 쓰는 봇에만 붙인다. stagePct · figPct · buttonsPct는 VN 설정값 */
+function castRules({ stagePct = 60, figPct = 100, buttonsPct = 0 } = {}) {
   const A = '.sim-vn-frame.sim-vn-live', M = `${A}:not(.sim-vn-full)`, F = `${A}.sim-vn-full`, P = `${F}.sim-vn-paged`, big = Math.min(100, figPct) / 100, pct = (x) => `${Math.round(x * big * 10) / 10}%`;
   const DARK = 'color-scheme:only dark', BEZEL = 'linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb)', ON = 'var(--simcast)';
   const tall = (root, two, three) => [`${root} .sim-vn-k2 .sim-vn-ch{height:${pct(two)}}`, `${root} .sim-vn-k3 .sim-vn-ch{height:${pct(three)}}`];
   // 자리(%) — 혼자 · 둘 · 셋. 왼쪽 위에 자막이 떠서 가운데보다 조금 오른쪽으로 선다
   const seat = (root, one, [l2, r2], [l3, c3, r3]) => [`${root} .sim-vn-ch-c{left:${one}%}`, `${root} .sim-vn-ch-l{left:${l2}%}`, `${root} .sim-vn-ch-r{left:${r2}%}`, `${root} .sim-vn-k3 .sim-vn-ch-l{left:${l3}%}`, `${root} .sim-vn-k3 .sim-vn-ch-c{left:${c3}%}`, `${root} .sim-vn-k3 .sim-vn-ch-r{left:${r3}%}`];
   const stand = (root) => [`${root} .sim-vn-ch{height:${pct(98)};top:auto;bottom:0}`, ...tall(root, 92, 82)];
-  const pill = (root, q, top) => `${root} ${q}{left:auto;right:18px;top:${top}px}`;   // 왼쪽 위는 채팅 자리 — 전체화면 · 읽기 · 소리 단추는 오른쪽으로
   const hues = ['#8fdcd2', '#ffb8d9', '#b9d08a', '#c8b3ff', '#ffcf8f', '#9cc2ff'];
   return [
     `${A} .sim-vn-screen{${DARK};background:#0b1020;color:#f3f6ff}`, `${M} .sim-vn-screen{position:relative}`, `${A} .sim-vn-stage{background:${BEZEL}}`, `${M} .sim-vn-stage{margin:6px;border-radius:12px}`,
     `${A} .sim-vn-layers{top:7px;left:7px;right:7px;bottom:7px;border-radius:8px;overflow:hidden}`, `${A} .sim-vn-place,${A} .sim-vn-swap,${F} .sim-vn-swap,${F} .sim-vn-hide{display:none}`,
-    pill(A, '.sim-vn-fs', 52), pill(F, '.sim-vn-read', 82), ...(fx?.sound ? [pill(F, '.sim-vn-snd', 112)] : []), ...(bgm ? [pill(F, '.sim-vn-bgm', fx?.sound ? 142 : 112)] : []), ...stand(A), ...stand(F), ...seat(M, 56, [43, 76], [40, 63, 86]), ...seat(F, 51, [33, 73], [25, 53, 81]),
+    `${A} .sim-vn-menu{left:auto;right:18px;top:52px}`, ...stand(A), ...stand(F), ...seat(M, 56, [43, 76], [40, 63, 86]), ...seat(F, 51, [33, 73], [25, 53, 81]),
     '.sim-cast-top{position:absolute;z-index:2;top:7px;left:7px;right:7px;display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px 8px 0 0;background:linear-gradient(rgba(5,10,24,.88),rgba(5,10,24,0));color:#fff;font-size:14px;line-height:1.4;white-space:nowrap}',
     '.sim-cast-top b{overflow:hidden;text-overflow:ellipsis}', '.sim-cast-badge{flex:none;padding:1px 9px;border-radius:5px;background:#ff4d5e;color:#fff;font-weight:800;letter-spacing:.04em}', '.sim-cast-sub{color:#c3d1f0;font-size:12.5px}', '.sim-cast-eye{margin-left:auto;font-variant-numeric:tabular-nums}',
     '.sim-cast-low{position:absolute;z-index:2;left:7px;bottom:28px;display:flex;max-width:86%;color:#fff;font-size:15px;line-height:1.4;white-space:nowrap}', '.sim-cast-low b{flex:none;padding:6px 13px;background:#2458cc}', '.sim-cast-low .sim-cast-co{background:#1b3f92;font-weight:600}', '.sim-cast-low span{padding:6px 15px;background:rgba(10,21,49,.92);overflow:hidden;text-overflow:ellipsis}', `${M} .sim-cast-low{bottom:20px;max-width:calc(100% - 250px)}`,
@@ -18343,7 +18349,7 @@ function decodeHitClass(className) {
   if (m) return { kind: 'choice', idx: Number(m[1]) };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitsug-(\d+)/); // 다음 행동 제안 칩 (v0.43, 조작줄 전용)
   if (m) return { kind: 'suggest', idx: Number(m[1]) };
-  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitvn-(fs|hide|swap|read|snd|bgm|back|chat|say|btn)(?:-(\d+))?(?=\s|$)/); // VN 무대의 단추 (v1.29.0)
+  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitvn-(fs|hide|menu|swap|read|snd|bgm|back|chat|say|btn)(?:-(\d+))?(?=\s|$)/); // VN 무대의 단추 (v1.29.0)
   if (m) return m[1] === 'btn' ? { kind: 'vn', op: 'btn', idx: Number(m[2]) } : { kind: 'vn', op: m[1] };
   return null;
 }
@@ -51688,7 +51694,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         cast: onAir ? { live: onAir.live, chat: onAir.chat, drip: n >= last && castDrip?.s === session ? castDrip : null, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok } : null,
         at: { i: at.i, age: at.done ? 1e9 : Date.now() - at.t },
         fresh,
-        fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged, mute: vnFs.mute, level: vnFs.bgm?.level } : null,
+        fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged, menu: vnFs.menu, mute: vnFs.mute, level: vnFs.bgm?.level } : null,
       });
       vnKeep(mem.pages, n, r.pages);
       vnKeep(mem.hot, n, r.hot);
@@ -51702,7 +51708,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // ── VN 전체화면 ── (v1.29.0, 확장층 — docs/design-권한-단계.md) 마지막 VN 메시지의 틀을 채팅 칸에 고정한다.
   // 플레이어가 [⛶]를 누르는 것이 곧 허가다: 누르기 전엔 메인 화면에 아무것도 안 쓰고, [▭] · 채팅 전환 · 언로드 · 제거에서 전부 걷는다.
   // 리수바드는 fixed를 화면이 아니라 어느 조상(main[data-chat-pane], contain:layout)에 가둔다 — 놓인 자리를 재서 어긋난 만큼 메운다.
-  const VN_FULL = ['sim-vn-full', 'sim-vn-hidebox', 'sim-vn-center', 'sim-vn-paged', 'sim-vn-mute', 'sim-vn-mu-low', 'sim-vn-mu-off', 'sim-vn-mu-high'];
+  const VN_FULL = ['sim-vn-full', 'sim-vn-hidebox', 'sim-vn-center', 'sim-vn-paged', 'sim-vn-menuon', 'sim-vn-mute', 'sim-vn-mu-low', 'sim-vn-mu-off', 'sim-vn-mu-high'];
   let vnSyncing = null;
   /**
    * 리수에게 물은 것의 답을 ms까지만 기다린다 (v1.34.0). 답은 드물게 영영 안 온다 — 그때 기다리는 채로 두면 클릭 잠금 · 순찰이 안 풀려
@@ -51819,7 +51825,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           // 메시지 안에서 보던 글을 전체화면으로 — 서 있던 그림은 이미 움직였다. 소리를 기다리게 하면 자세가 풀리고 또 튄다 (v1.44.0)
           if (me.snd && !/sim-vn-full/.test(top.cls)) { const seen = await vnPart(top.el, `sim-vn-l-${me.paged ? vnMem().pages.get(top.n)?.[vnMem().at.get(top.n)?.i ?? 0]?.layer ?? 0 : 0}`, used); if (seen) await vnSetClass(seen, 'sim-vn-was', true); }
           await place();
-          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden && !me.live], ['sim-vn-center', me.center && !me.live], ['sim-vn-paged', me.paged], ...(me.snd ? [['sim-vn-mute', me.mute]] : []), ...(me.bgm ? ['low', 'off', 'high'].map((x) => [`sim-vn-mu-${x}`, me.bgm.level === x]) : [])]) await vnSetClass(top.el, c, on);
+          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden && !me.live], ['sim-vn-center', me.center && !me.live], ['sim-vn-paged', me.paged], ['sim-vn-menuon', me.menu], ...(me.snd ? [['sim-vn-mute', me.mute]] : []), ...(me.bgm ? ['low', 'off', 'high'].map((x) => [`sim-vn-mu-${x}`, me.bgm.level === x]) : [])]) await vnSetClass(top.el, c, on);
           me.pins++;
           if (gone()) return;
           const r = await top.el.getBoundingClientRect();
@@ -52011,7 +52017,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   async function vnFsOn(extra = null) {
     const cfg = vnMod.vnConfig(schema);
     if (vnFs || !hitDoc || !cfg) return;
-    const me = vnFs = { n: -1, pin: null, comp: { x: 0, y: 0 }, hidden: false, center: cfg.layout === 'center', paged: cfg.read === 'click', fit: 0, armed: vnArmed().join(), pins: 0, strip: false, timer: null, snd: !!cfg.fx?.sound, mute: false,
+    const me = vnFs = { n: -1, pin: null, comp: { x: 0, y: 0 }, hidden: false, center: cfg.layout === 'center', paged: cfg.read === 'click', menu: false, fit: 0, armed: vnArmed().join(), pins: 0, strip: false, timer: null, snd: !!cfg.fx?.sound, mute: false,
       bgm: cfg.bgm ? { names: cfg.bgm.map((r) => r.name), level: 'mid', want: undefined, wantAt: 0, play: null, busy: false, at: new Map(), bad: new Set(), root: null } : null };
     try {
       const [saved, read] = await Promise.all([vnLayoutKey(), vnReadKey()].map((k) => Risuai.pluginStorage.getItem(k)));
@@ -52089,7 +52095,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       try { await Risuai.pluginStorage.setItem(vnBgmKey(), b.level); } catch { /* 기억만 못 한다 */ }
       return;
     }
-    const [k, c] = { swap: ['center', 'sim-vn-center'], read: ['paged', 'sim-vn-paged'], hide: ['hidden', 'sim-vn-hidebox'], snd: ['mute', 'sim-vn-mute'] }[hit.op];
+    const [k, c] = { menu: ['menu', 'sim-vn-menuon'], swap: ['center', 'sim-vn-center'], read: ['paged', 'sim-vn-paged'], hide: ['hidden', 'sim-vn-hidebox'], snd: ['mute', 'sim-vn-mute'] }[hit.op];
     const on = vnFs[k] = !vnFs[k], n = vnFs.n;
     for (const f of await vnFrames()) if (f.n === n) await vnSetClass(f.el, c, on);
     if (hit.op === 'read') vnWake();
@@ -52107,7 +52113,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const part = async (q) => { const el = await f.el.querySelector(q); used.push(el); return el; };
     const f = (await vnFrames(used)).find((q) => q.n === vnFs?.n);
     if (!f || !(await inside(f.el))) return hitDoc;
-    for (const c of ['sim-cast-ft', 'sim-vn-pgbar', 'sim-status', 'sim-vn-btns']) {
+    for (const c of ['sim-vn-menu', 'sim-cast-ft', 'sim-vn-pgbar', 'sim-status', 'sim-vn-btns']) {
       const el = await part(`[class*="${c}"]`);
       if (await inside(el)) return el;
     }

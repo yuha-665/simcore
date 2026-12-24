@@ -668,11 +668,11 @@ const BASE_RULES = [
   // overflow를 자르는 상자 안의 표식은 그 상자를 스크롤 기준으로 잡아 그림이 안 바뀐다. clip은 똑같이 자르면서 스크롤 상자가 안 된다
   '.sim-vn-box :is(div,section,article,aside,details,td):has(.sim-vn-m):not([style*="auto"]):not([style*="scroll"]){overflow:clip !important}',
   '.sim-vn-top{position:absolute;top:0;left:0;width:0;height:0}',
-  `.sim-vn-fs{position:absolute;left:10px;top:36px;z-index:3;display:none;${PILL}}`,
-  '.sim-vn-fsok .sim-vn-fs{display:block}',
-  `.sim-vn-swap{position:absolute;left:10px;top:66px;z-index:3;display:none;${PILL}}`,
+  // 왼쪽 위 단추 묶음 (v1.51.0) — 메시지 안에서는 [⛶ 전체화면] 하나. 전체화면에서는 한 줄(최소화 | 설정)이고, [설정]을 누르면(sim-vn-menuon) 같은 상자가 아래로 펼쳐진다
+  '.sim-vn-menu{position:absolute;left:10px;top:36px;z-index:3}', `.sim-vn-fs{display:none;${PILL}}`,
+  '.sim-vn-fsok .sim-vn-fs{display:block}', '.sim-vn-gear,.sim-vn-mlist{display:none}',
   '.sim-vn-hide{display:none}',
-  '.sim-vn-read,.sim-vn-pgbar,.sim-vn-gap{display:none}',
+  '.sim-vn-pgbar,.sim-vn-gap{display:none}',
   '.sim-vn-btns{display:none}',
   '.sim-vn-off{display:none}',
 ];
@@ -753,10 +753,12 @@ function fullRules(cfg) {
     `${F}.sim-vn-hidebox .sim-vn-hide{right:0}`,
     `${C} .sim-vn-hide{top:0;right:auto;left:50%;height:${TAB_H}px;box-sizing:border-box;transform:translateX(-50%);writing-mode:horizontal-tb;padding:0 18px;border:${LINE};border-bottom:0;border-radius:10px 10px 0 0}`,
     `${C}.sim-vn-hidebox .sim-vn-hide{top:100%;right:auto;transform:translate(-50%,-100%)}`,
-    `${F} .sim-vn-swap{display:block}`,
+    `${F} .sim-vn-menu{overflow:hidden;border-radius:9px;border:${LINE};background:rgba(8,11,20,.74);color:#fff;font-size:12px;line-height:1.5;user-select:none}`,
+    `${F} .sim-vn-mbar{display:flex}`, `${F} .sim-vn-mbar>span{display:block;flex:1 0 auto;padding:6px 12px;border-radius:0;background:none;text-align:center;cursor:pointer}`, `${F} .sim-vn-mbar>.sim-vn-gear{border-left:${LINE}}`,
+    `${F}.sim-vn-menuon .sim-vn-mbar>.sim-vn-gear{background:rgba(255,255,255,.16)}`, `${F}.sim-vn-menuon .sim-vn-gear .sim-vn-on{display:none}`, `${F}.sim-vn-menuon .sim-vn-gear .sim-vn-off{display:inline}`,
+    `${F}.sim-vn-menuon .sim-vn-mlist{display:block}`, `${F} .sim-vn-mlist>span{display:block;padding:7px 12px;border-top:${LINE};cursor:pointer}`,
     // 켜고 끄는 이름표 — 글자를 고쳐 쓰지 않고 클래스로 가른다
     `${F} .sim-vn-fs .sim-vn-on{display:none}`, `${F} .sim-vn-fs .sim-vn-off{display:inline}`,
-    `${F} .sim-vn-read{position:absolute;left:10px;top:96px;z-index:3;display:block;${PILL}}`,
     // 스크롤로 읽을 때 그림이 바뀌는 자리 앞의 틈 (v1.36.1) — 대사가 연달아 나오면 휠 한 칸에 그림 둘이 지나갔다. 연출 · 효과음이 붙으면 한꺼번에 터진다.
     // 다음 그림은 표식이 위에서 42%에 닿을 때 켜진다(cover 58%) — 그때 앞 대사의 끝이 한 줄쯤만 남게 절반에서 두 줄을 뺀다. 첫 묶음과 눌러서 읽기에는 없다
     `${F}:not(.sim-vn-paged) .sim-vn-pg~.sim-vn-pg .sim-vn-cut{margin-top:clamp(0px,calc(50cqh - 66px),260px)}`, `${F} .sim-vn-box .sim-vn-pg .sim-vn-cut+.sim-vn-cut{margin-top:0}`,
@@ -830,12 +832,12 @@ function fxRules(fx, figPct) {
   ];
 }
 
-/** 표정 소리 (v1.43.0) — 소리 자리는 안 보이고, 켜고 끄는 단추는 전체화면에만. 라이브 방송은 왼쪽 단추들이 안으로 들어와 있다 */
-const soundRules = () => ['.sim-vn-ses,.sim-vn-snd{display:none}', `.sim-vn-frame.sim-vn-full .sim-vn-snd{position:absolute;left:10px;top:126px;z-index:3;display:block;${PILL}}`,
+/** 표정 소리 (v1.43.0) — 소리 자리는 안 보이고, 켜고 끄는 단추는 전체화면의 [설정] 안에 */
+const soundRules = () => ['.sim-vn-ses{display:none}',
   '.sim-vn-mute .sim-vn-snd .sim-vn-on{display:none}', '.sim-vn-mute .sim-vn-snd .sim-vn-off{display:inline}'];
 /** 배경음악 단추 (v1.46.0) — 누를 때마다 보통 → 작게 → 꺼짐 → 크게. 지금 단계는 틀의 클래스로 가른다(보통이면 없다) */
 const VN_LEVELS = { mid: '보통', low: '작게', off: '꺼짐', high: '크게' };
-const musicRules = (cfg) => ['.sim-vn-bgm,.sim-vn-mv{display:none}', `.sim-vn-frame.sim-vn-full .sim-vn-bgm{position:absolute;left:10px;top:${cfg.fx?.sound ? 156 : 126}px;z-index:3;display:block;${PILL}}`,
+const musicRules = () => ['.sim-vn-mv{display:none}',
   '.sim-vn-frame:not(.sim-vn-mu-low):not(.sim-vn-mu-off):not(.sim-vn-mu-high) .sim-vn-mv-mid,.sim-vn-mu-low .sim-vn-mv-low,.sim-vn-mu-off .sim-vn-mv-off,.sim-vn-mu-high .sim-vn-mv-high{display:inline}'];
 
 /** 봇이 꾸민 VN 틀 (v1.31.0, vn.css) — .sim-vn-frame 안으로 가두고 한 줄로. 리수가 <style>을 버리지 않게 꺾쇠는 뺀다 */
@@ -877,7 +879,7 @@ function vnCss(cfg, nCuts) {
     '@keyframes simvn-more{from{transform:translateY(-2px)}to{transform:translateY(3px)}}',
     '@keyframes simvn-on{from,to{--simvn-on:1;--simvn-see:visible}}', '@keyframes simvn-gone{from,to{--simvn-see:hidden}}',
     '@keyframes simvn-head{from,to{--simvn-on:0;--simvn-see:hidden}}', '@keyframes simvn-top{from,to{--simvn-see:visible}}',
-    ...fxRules(cfg.fx, cfg.figPct), ...(cfg.fx?.sound ? soundRules() : []), ...(cfg.bgm ? musicRules(cfg) : []),
+    ...fxRules(cfg.fx, cfg.figPct), ...(cfg.fx?.sound ? soundRules() : []), ...(cfg.bgm ? musicRules() : []),
     ...(cfg.cast ? require('./streamview').castRules(cfg) : []),   // 라이브 방송 (v1.42.0) — 쓰는 봇만
     skinCss(cfg),
   ].join('');
@@ -998,16 +1000,16 @@ function renderVnMessage(content, ctx) {
   const air = cast ? require('./streamview').castParts(cast, { tools: cast.tools, post: cast.post, pages: Math.max(1, pages.length), at, fresh: !!ctx.fresh }) : null;
   const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
-    air && 'sim-vn-live', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', loud && fs?.mute && 'sim-vn-mute', music && fs?.level && fs.level !== 'mid' && `sim-vn-mu-${fs.level}`, at === last && 'sim-vn-last'].filter(Boolean).join(' ');
+    air && 'sim-vn-live', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', fs?.menu && 'sim-vn-menuon', loud && fs?.mute && 'sim-vn-mute', music && fs?.level && fs.level !== 'mid' && `sim-vn-mu-${fs.level}`, at === last && 'sim-vn-last'].filter(Boolean).join(' ');
   const pin = fs?.pin ? ` style="${vnPinStyle(fs.pin)}"` : '';
   const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
   const html = [
     `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage"><div class="sim-vn-layers">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit, acting && i === lit && !ctx.fresh, !!air, ses)).join('')}</div>${air ? air.stage : ''}`
-      + (loud ? `<span class="sim-vn-ses">${ses.map((s, k) => `<audio class="sim-vn-se-${k}" preload="none" src="${assetUrl(s)}"></audio>`).join('')}<span class="sim-vn-ring"></span><span class="sim-vn-hush"></span></span><span class="sim-vn-snd sim-hit sim-hitvn-snd">${twin('🔊 소리 켜짐', '🔇 소리 꺼짐')}</span>` : '')
-      + (music ? `<span class="sim-vn-bgm sim-hit sim-hitvn-bgm">🎵 음악 ${Object.entries(VN_LEVELS).map(([k, t]) => `<span class="sim-vn-mv sim-vn-mv-${k}">${t}</span>`).join('')}</span>` : '')
-      + `<span class="sim-vn-fs sim-hit sim-hitvn-fs">${twin('⛶ 전체화면', '▭ 최소화')}</span>`
-      + '<span class="sim-vn-swap sim-hit sim-hitvn-swap">⇄ 배치</span>'
-      + `<span class="sim-vn-read sim-hit sim-hitvn-read">${twin('👆 눌러서 읽기', '☰ 스크롤로 읽기')}</span>`
+      + (loud ? `<span class="sim-vn-ses">${ses.map((s, k) => `<audio class="sim-vn-se-${k}" preload="none" src="${assetUrl(s)}"></audio>`).join('')}<span class="sim-vn-ring"></span><span class="sim-vn-hush"></span></span>` : '')
+      + `<div class="sim-vn-menu"><div class="sim-vn-mbar"><span class="sim-vn-fs sim-hit sim-hitvn-fs">${twin('⛶ 전체화면', '▭ 최소화')}</span><span class="sim-vn-gear sim-hit sim-hitvn-menu">⚙ 설정 ${twin('▾', '▴')}</span></div>`
+      + `<div class="sim-vn-mlist"><span class="sim-vn-swap sim-hit sim-hitvn-swap">⇄ 배치</span><span class="sim-vn-read sim-hit sim-hitvn-read">${twin('👆 눌러서 읽기', '☰ 스크롤로 읽기')}</span>`
+      + (loud ? `<span class="sim-vn-snd sim-hit sim-hitvn-snd">${twin('🔊 소리 켜짐', '🔇 소리 꺼짐')}</span>` : '')
+      + (music ? `<span class="sim-vn-bgm sim-hit sim-hitvn-bgm">🎵 음악 ${Object.entries(VN_LEVELS).map(([k, t]) => `<span class="sim-vn-mv sim-vn-mv-${k}">${t}</span>`).join('')}</span>` : '') + '</div></div>'
       + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
       + `</div>${air ? air.chat : ''}<style>${vnCss(cfg, layers.length)}</style><div class="sim-vn-box"><span class="sim-vn-top"></span>`,

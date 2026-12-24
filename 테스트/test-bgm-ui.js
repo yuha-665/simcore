@@ -59,7 +59,7 @@ const tag = (n, t) => `<img="${n}">\n\n"${t}"`;
     ck('오류 없음', !p.errs.length, p.errs.join(' / ')); await p.close();
   })());
   jobs.push((async () => {   // 단추 · 가려진 탭 · 없는 곡
-    const p = await open(); await p.evaluate((t) => T.turn(1, t, null), tag('ann.smile', '하나')); await p.evaluate(() => vnFsOn()); await until(p, () => B.play());
+    const p = await open(); await p.evaluate((t) => T.turn(1, t, null), tag('ann.smile', '하나')); await p.evaluate(() => vnFsOn()); await until(p, () => B.play()); await p.evaluate(() => { const r = [...document.querySelectorAll('.x-risu-sim-vn-gear')].at(-1).getBoundingClientRect(); return T.click(r.left + r.width / 2, r.top + r.height / 2); });
     const press = () => p.evaluate(async () => { const r = [...document.querySelectorAll('.x-risu-sim-vn-bgm')].at(-1).getBoundingClientRect(); return T.click(r.left + r.width / 2, r.top + r.height / 2); }), label = () => p.evaluate(() => [...document.querySelectorAll('.x-risu-sim-vn-bgm')].at(-1).innerText.trim()), loud = () => p.evaluate(() => B.rms([[5, 5]])).then((x) => x[0]);
     const l0 = [await label(), await loud()], op = await press(); await p.waitForTimeout(400); const l1 = [await label(), await loud(), await p.evaluate(() => B.play().from > 0)];
     ck('[🎵 음악] — 보통에서 누르면 작게, 듣던 데서 6dB 아래로', op === 'bgm' && l0[0] === '🎵 음악 보통' && l1[0] === '🎵 음악 작게' && l1[1] < l0[1] - 3 && l1[2], J([l0, l1]));

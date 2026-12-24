@@ -54,20 +54,19 @@ function castParts(view, { tools = false, post = true, pages = 1, at = 0, fresh 
 /** 갱신으로 받은 첫 줄 — v1.44까지의 상태(all: 1)는 from부터가 그 줄이다 */
 const moreOf = (live) => live.more ?? (live.all === 1 ? live.from : null);
 
-/** 메시지 CSS — vn.vnCss가 라이브를 쓰는 봇에만 붙인다. stagePct · figPct · buttonsPct · fx · bgm은 VN 설정값 */
-function castRules({ stagePct = 60, figPct = 100, buttonsPct = 0, fx = null, bgm = null } = {}) {
+/** 메시지 CSS — vn.vnCss가 라이브를 쓰는 봇에만 붙인다. stagePct · figPct · buttonsPct는 VN 설정값 */
+function castRules({ stagePct = 60, figPct = 100, buttonsPct = 0 } = {}) {
   const A = '.sim-vn-frame.sim-vn-live', M = `${A}:not(.sim-vn-full)`, F = `${A}.sim-vn-full`, P = `${F}.sim-vn-paged`, big = Math.min(100, figPct) / 100, pct = (x) => `${Math.round(x * big * 10) / 10}%`;
   const DARK = 'color-scheme:only dark', BEZEL = 'linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb)', ON = 'var(--simcast)';
   const tall = (root, two, three) => [`${root} .sim-vn-k2 .sim-vn-ch{height:${pct(two)}}`, `${root} .sim-vn-k3 .sim-vn-ch{height:${pct(three)}}`];
   // 자리(%) — 혼자 · 둘 · 셋. 왼쪽 위에 자막이 떠서 가운데보다 조금 오른쪽으로 선다
   const seat = (root, one, [l2, r2], [l3, c3, r3]) => [`${root} .sim-vn-ch-c{left:${one}%}`, `${root} .sim-vn-ch-l{left:${l2}%}`, `${root} .sim-vn-ch-r{left:${r2}%}`, `${root} .sim-vn-k3 .sim-vn-ch-l{left:${l3}%}`, `${root} .sim-vn-k3 .sim-vn-ch-c{left:${c3}%}`, `${root} .sim-vn-k3 .sim-vn-ch-r{left:${r3}%}`];
   const stand = (root) => [`${root} .sim-vn-ch{height:${pct(98)};top:auto;bottom:0}`, ...tall(root, 92, 82)];
-  const pill = (root, q, top) => `${root} ${q}{left:auto;right:18px;top:${top}px}`;   // 왼쪽 위는 채팅 자리 — 전체화면 · 읽기 · 소리 단추는 오른쪽으로
   const hues = ['#8fdcd2', '#ffb8d9', '#b9d08a', '#c8b3ff', '#ffcf8f', '#9cc2ff'];
   return [
     `${A} .sim-vn-screen{${DARK};background:#0b1020;color:#f3f6ff}`, `${M} .sim-vn-screen{position:relative}`, `${A} .sim-vn-stage{background:${BEZEL}}`, `${M} .sim-vn-stage{margin:6px;border-radius:12px}`,
     `${A} .sim-vn-layers{top:7px;left:7px;right:7px;bottom:7px;border-radius:8px;overflow:hidden}`, `${A} .sim-vn-place,${A} .sim-vn-swap,${F} .sim-vn-swap,${F} .sim-vn-hide{display:none}`,
-    pill(A, '.sim-vn-fs', 52), pill(F, '.sim-vn-read', 82), ...(fx?.sound ? [pill(F, '.sim-vn-snd', 112)] : []), ...(bgm ? [pill(F, '.sim-vn-bgm', fx?.sound ? 142 : 112)] : []), ...stand(A), ...stand(F), ...seat(M, 56, [43, 76], [40, 63, 86]), ...seat(F, 51, [33, 73], [25, 53, 81]),
+    `${A} .sim-vn-menu{left:auto;right:18px;top:52px}`, ...stand(A), ...stand(F), ...seat(M, 56, [43, 76], [40, 63, 86]), ...seat(F, 51, [33, 73], [25, 53, 81]),
     '.sim-cast-top{position:absolute;z-index:2;top:7px;left:7px;right:7px;display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px 8px 0 0;background:linear-gradient(rgba(5,10,24,.88),rgba(5,10,24,0));color:#fff;font-size:14px;line-height:1.4;white-space:nowrap}',
     '.sim-cast-top b{overflow:hidden;text-overflow:ellipsis}', '.sim-cast-badge{flex:none;padding:1px 9px;border-radius:5px;background:#ff4d5e;color:#fff;font-weight:800;letter-spacing:.04em}', '.sim-cast-sub{color:#c3d1f0;font-size:12.5px}', '.sim-cast-eye{margin-left:auto;font-variant-numeric:tabular-nums}',
     '.sim-cast-low{position:absolute;z-index:2;left:7px;bottom:28px;display:flex;max-width:86%;color:#fff;font-size:15px;line-height:1.4;white-space:nowrap}', '.sim-cast-low b{flex:none;padding:6px 13px;background:#2458cc}', '.sim-cast-low .sim-cast-co{background:#1b3f92;font-weight:600}', '.sim-cast-low span{padding:6px 15px;background:rgba(10,21,49,.92);overflow:hidden;text-overflow:ellipsis}', `${M} .sim-cast-low{bottom:20px;max-width:calc(100% - 250px)}`,

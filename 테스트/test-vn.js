@@ -358,7 +358,7 @@ if (vn && vn.renderVnMessage) {
   eq('③ HTML: 본문 · 닫는 부분 · 상태창 · 단추 칸이 빈 줄로 떨어진 제 블록', [tail[1], tail.slice(-3)[0], tail.slice(-3)[1]], ['<div class="sim-vn-cut"><span class="sim-vn-m sim-vn-s-0"></span></div><div class="sim-vn-inline"><img="azki.smile"></div>', '</div></div>', STATUS]);
   ck('③ HTML: 단추 칸이 틀을 닫는다 (이름은 글자로)', /^<div class="sim-vn-btns">.*sim-hitvn-btn-0.*🗺️ 지도.*sim-hitvn-btn-1.*상점 &lt;b&gt;.*<\/div><\/div>$/.test(tail[tail.length - 1]), tail[tail.length - 1]);
   ck('③ HTML: <div>의 짝이 맞다', (r.html.match(/<div/g) || []).length === (r.html.match(/<\/div>/g) || []).length, '');
-  const layersOf = (h) => [...h.matchAll(/<div class="(?:sim-vn-lon )?sim-vn-layer sim-vn-l-(\d+)(?: sim-vn-was)?"><div class="sim-vn-scene"><div class="sim-vn-bg" style="([^"]*)"><\/div>(.*?)<\/div><\/div>(?=<div class="(?:sim-vn-lon )?sim-vn-layer|<\/div><span class="sim-vn-fs)/g)].map((m) => [m[1], m[2], m[3]]);
+  const layersOf = (h) => [...h.matchAll(/<div class="(?:sim-vn-lon )?sim-vn-layer sim-vn-l-(\d+)(?: sim-vn-was)?"><div class="sim-vn-scene"><div class="sim-vn-bg" style="([^"]*)"><\/div>(.*?)<\/div><\/div>(?=<div class="(?:sim-vn-lon )?sim-vn-layer|<\/div><div class="sim-vn-menu)/g)].map((m) => [m[1], m[2], m[3]]);
   eq('③ 층: 배경 · 인물 · 장소 이름', layersOf(open), [
     ['0', 'background-image:url({{raw::bg.quarters}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.smile}}" alt=""><span class="sim-vn-place">숙소</span>'],
     ['1', 'background-image:url({{raw::bg.dock.day}})', '<img class="sim-vn-ch sim-vn-ch-c" src="{{raw::azki.smile}}" alt=""><span class="sim-vn-place">부두</span>'],

@@ -37,7 +37,7 @@ const say = (...l) => l.map(([w, e, t]) => `<img="${w}.${e}">\n\n"${t || e}"`).j
   const bare = (h) => h.replace(/<style>[\s\S]*?<\/style>/, '');
   ck('카드에 소리가 없으면 단추도 자리도 없다 · 이름을 못 읽었을 때도', bare(draw(S.vn.fx, NAMES.filter((x) => !/^se_/.test(x)))) === bare(plain) && !/<audio/.test(draw(S.vn.fx, null)), '');
   ck('꺼 둔 채 다시 그려지면 꺼진 단추로', /sim-vn-mute/.test(draw(S.vn.fx, NAMES, { fs: { mute: true } }).slice(0, 200)) && !/sim-vn-mute/.test(draw({ mood: MOOD }, NAMES, { fs: { mute: true } }).slice(0, 200)), '');
-  eq('단추: 클릭 자리', [decodeHitClass('x-risu-sim-hit x-risu-sim-hitvn-snd'), decodeHitClass('sim-hitvn-swap')], [{ kind: 'vn', op: 'snd' }, { kind: 'vn', op: 'swap' }]);
+  eq('단추: 클릭 자리', [decodeHitClass('x-risu-sim-hit x-risu-sim-hitvn-snd'), decodeHitClass('sim-hitvn-swap'), decodeHitClass('sim-hitvn-menu')], [{ kind: 'vn', op: 'snd' }, { kind: 'vn', op: 'swap' }, { kind: 'vn', op: 'menu' }]);
 }
 
 // ── 크롬 ──
@@ -67,7 +67,8 @@ const SND = { se_pop: wav(0.3), se_mad: wav(0.32), se_shy: wav(0.34).replace('au
   const rings = async (p) => { await p.waitForFunction(() => HEARD.length, null, { timeout: 3000 }).catch(() => {}); return heard(p); };   // 나야 하는 소리 — 바쁜 PC에서는 장치가 늦게 열린다
   const full = async (p) => { await p.evaluate(() => vnFsOn()); await p.waitForFunction(() => HUSH, null, { timeout: 5000 }).catch(() => {}); };
   const turn = async (p, step = 1, wait = 700) => { await p.evaluate((s) => { vnMem().at.get(vnFs.n).done = true; return vnTurn(s); }, step); await p.waitForTimeout(wait); };
-  const hit = (p, c) => p.evaluate((q) => { const e = [...document.querySelectorAll(`.x-risu-${q}`)].filter((x) => x.getBoundingClientRect().width > 0).at(-1), r = e.getBoundingClientRect(); return T.click(r.x + r.width / 2, r.y + r.height / 2); }, c);
+  const press = (p, c) => p.evaluate((q) => { const e = [...document.querySelectorAll(`.x-risu-${q}`)].filter((x) => x.getBoundingClientRect().width > 0).at(-1), r = e.getBoundingClientRect(); return T.click(r.x + r.width / 2, r.y + r.height / 2); }, c);
+  const hit = async (p, c) => { if (!(await p.evaluate((q) => [...document.querySelectorAll(`.x-risu-${q}`)].some((x) => x.getBoundingClientRect().width > 0), c))) await press(p, 'sim-vn-gear'); return press(p, c); };   // 배치 · 읽기 · 소리 · 음악은 [설정]을 펼쳐야 나온다 (v1.51.0)
   const show = async (p, n, text) => { await p.evaluate(([k, t]) => T.turn(k, t, null), [n, text]); };
   const STORY = say(['ann', 'calm'], ['ann', 'wow'], ['ann', 'wow', '또'], ['ann', 'mad'], ['ann', 'shy'], ['ann', 'sad'], ['ann', 'calm']);
 
@@ -93,11 +94,11 @@ const SND = { se_pop: wav(0.3), se_mad: wav(0.32), se_shy: wav(0.34).replace('au
 
     // 끄고 켜기
     const lab = () => p.evaluate(() => [...document.querySelectorAll('.x-risu-sim-vn-snd')].at(-1).innerText.trim());
-    eq('단추 — 켜짐', await lab(), '🔊 소리 켜짐');
+    await press(p, 'sim-vn-gear'); eq('단추 — 켜짐', await lab(), '🔊 소리 켜짐');
     eq('눌러 끈다 — 기억한다', [await hit(p, 'sim-vn-snd'), await lab(), await p.evaluate(() => KV['sim:vn-sound:c'])], ['snd', '🔇 소리 꺼짐', 'off']);
     await heard(p); await turn(p); eq('끄면 소리만 없고 그림은 움직인다', await p.evaluate(() => [PUT.length, MOVED.length]), [0, 1]); await heard(p);
-    await p.evaluate(() => T.paint()); await p.evaluate(() => T.sync()); eq('다시 그려져도 꺼진 채', await lab(), '🔇 소리 꺼짐');
-    await p.evaluate(async () => { await vnFsOff(); await vnFsOn(); }); await p.waitForTimeout(300); eq('전체화면을 껐다 켜도 꺼진 채', await lab(), '🔇 소리 꺼짐');
+    await p.evaluate(() => T.paint()); await p.evaluate(() => T.sync()); eq('다시 그려져도 꺼진 채 · 펼친 채', [await lab(), await p.evaluate(() => [...document.querySelectorAll('.x-risu-sim-vn-snd')].at(-1).offsetHeight > 0)], ['🔇 소리 꺼짐', true]);
+    await p.evaluate(async () => { await vnFsOff(); await vnFsOn(); }); await p.waitForTimeout(300); eq('전체화면을 껐다 켜면 접힌다', await p.evaluate(() => [...document.querySelectorAll('.x-risu-sim-vn-snd')].at(-1).offsetHeight), 0); await press(p, 'sim-vn-gear'); eq('전체화면을 껐다 켜도 꺼진 채', await lab(), '🔇 소리 꺼짐');
     await hit(p, 'sim-vn-snd'); await turn(p); eq('다시 켜면 난다', [await lab(), await rings(p), await p.evaluate(() => KV['sim:vn-sound:c'])], ['🔊 소리 켜짐', ['se_shy'], 'on']);
     ck('진단 줄 — 카드에 있는 소리 수', /표정 소리 3\/4/.test(await p.evaluate(() => vnStateText())), await p.evaluate(() => vnStateText()));
     if (out) { fs.mkdirSync(out, { recursive: true }); await p.screenshot({ path: path.join(out, '소리-단추.png') }); }
@@ -107,7 +108,7 @@ const SND = { se_pop: wav(0.3), se_mad: wav(0.32), se_shy: wav(0.34).replace('au
     ck('막 온 글의 첫 그림 — 여기서도 소리가 먼저, 동작은 한 번', lead(born[0]) && born[1] === 1, J(born)); eq('막 온 글의 첫 그림 — 한 번', await rings(p), ['se_pop']);
     await p.evaluate(() => T.paint()); await p.evaluate(() => T.sync()); await p.waitForTimeout(500); eq('그 글이 다시 그려져도 또 안 난다', await heard(p), []);
     await p.evaluate(() => vnFsOff()); await p.waitForTimeout(700);
-    ck('걷으면 꺼짐 표시도 안 남는다', !(await p.evaluate(() => !!document.querySelector('[class*="sim-vn-mute"],[class*="sim-vn-full"]'))), '');
+    ck('걷으면 꺼짐 표시도 안 남는다', !(await p.evaluate(() => !!document.querySelector('[class*="sim-vn-mute"],[class*="sim-vn-full"],[class*="sim-vn-menuon"]'))), '');
     ck('눌러서 읽기 — 오류 없음', !p.errs.length, p.errs.join(' / ')); await p.close();
   })());
 
@@ -168,7 +169,7 @@ const SND = { se_pop: wav(0.3), se_mad: wav(0.32), se_shy: wav(0.34).replace('au
   })());
 
   for (const [w, h] of [[1400, 820], [390, 780]]) jobs.push((async () => {   // 라이브 방송에서도, 단추가 안 겹친다
-    const p = await open(w, h, true); await show(p, 1, STORY); await full(p); await heard(p);
+    const p = await open(w, h, true); await show(p, 1, STORY); await full(p); await press(p, 'sim-vn-gear'); await heard(p);
     const r = await p.evaluate(() => ['fs', 'read', 'snd'].map((c) => { const e = [...document.querySelectorAll(`.x-risu-sim-vn-${c}`)].at(-1).getBoundingClientRect(); return [Math.round(e.top), Math.round(e.bottom), Math.round(e.height)]; }));
     ck(`라이브 ${w} — 왼쪽 단추 셋이 안 겹친다`, r.every((x) => x[2] > 10) && r[0][1] <= r[1][0] && r[1][1] <= r[2][0], J(r));
     await turn(p); eq(`라이브 ${w} — 소리가 난다`, await rings(p), ['se_pop']);

@@ -271,7 +271,7 @@ async function sweep(pg, k, tag) {
         const st = f.querySelector('.sim-status'), bt = f.querySelector('.sim-vn-btns');
         const hit = (q) => { const e = f.querySelector(q), b = e.getBoundingClientRect(); const t = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2); return !!t && (e === t || e.contains(t)); };
         return { frame: r('.sim-vn-screen'), st: r('.sim-status'), box: r('.sim-vn-box'), bt: r('.sim-vn-btns'), ch: r('.sim-vn-ch'), scroll: st.scrollHeight > st.clientHeight, side: st.scrollWidth <= st.clientWidth && bt.scrollWidth <= bt.clientWidth,
-          hits: ['.sim-vn-fs', '.sim-vn-hide', '.sim-vn-swap', '.sim-hitvn-btn-0'].map(hit) };
+          hits: ['.sim-vn-fs', '.sim-vn-hide', '.sim-vn-gear', '.sim-hitvn-btn-0'].map(hit) };
       });
       const L = center ? 472 : 904, T = center ? 28 : 0;   // 칸 40~1240: 기둥 폭 28% = 336
       ck(`${tag}: 기둥 = 상태창 34% · 대사창 · 단추 15%`, JSON.stringify([g.frame, g.st, g.box, g.bt]) === JSON.stringify([[40, 0, 1240, 800], [L, T, L + 336, 272 + T], [L, 272 + T, L + 336, 680], [L, 680, L + 336, 800]]), JSON.stringify(g));
@@ -342,6 +342,10 @@ async function sweep(pg, k, tag) {
       ck('어댑터: 칸에 가려진 액션은 안 눌린다', (await pg.evaluate(() => acts.splice(0))).length === 0, '');
       await click(...await mid('.sim-hitvn-btn-0'));
       ck('어댑터: 단추 칸 → 게임 패널', (await pg.evaluate(() => acts.splice(0))).join() === 'panel:map', '');
+      // 왼쪽 위 단추 묶음 (v1.51.0) — 처음에는 접혀 있고, [⚙ 설정]을 누르면 같은 상자가 아래로 펼쳐진다
+      const menu = () => pg.evaluate(() => { const f = document.querySelector('.sim-vn-n-3'), m = f.querySelector('.sim-vn-menu').getBoundingClientRect(), r = [...f.querySelectorAll('.sim-vn-menu .sim-hit')].filter((e) => e.offsetHeight).map((e) => { const b = e.getBoundingClientRect(); return { t: e.innerText.trim(), in: b.left >= m.left - 1 && b.right <= m.right + 1 && b.bottom <= m.bottom + 1, y: Math.round(b.top), h: b.height }; }); return { t: r.map((x) => x.t), ok: r.every((x) => x.in && x.h >= 28), y: r.map((x) => x.y) }; });
+      const m0 = await menu(); await click(...await mid('.sim-vn-gear')); const m1 = await menu(); await click(...await mid('.sim-vn-gear')); const m2 = await menu(); await click(...await mid('.sim-vn-gear'));
+      ck('★ 어댑터: 왼쪽 위는 [최소화]와 [설정] 한 줄만 — 누르면 펼쳐지고 또 누르면 접힌다', JSON.stringify([m0.t, m1.t, m2.t]) === JSON.stringify([['▭ 최소화', '⚙ 설정 ▾'], ['▭ 최소화', '⚙ 설정 ▴', '⇄ 배치', '👆 눌러서 읽기'], ['▭ 최소화', '⚙ 설정 ▾']]) && m0.ok && m1.ok && m1.y[0] === m1.y[1] && m1.y[2] > m1.y[1] && m1.y[3] > m1.y[2], JSON.stringify([m0, m1, m2]));
       await click(...await mid('.sim-vn-swap')); await pg.waitForTimeout(450);
       ck('어댑터: [⇄] → 기둥이 가운데로', await pg.evaluate(() => { const b = document.querySelector('.sim-vn-n-3 .sim-vn-box').getBoundingClientRect(); return Math.abs((b.left + b.right) / 2 - 800) < 2; }), '');
       await pg.setViewportSize({ width: 1400, height: 900 }); await pg.evaluate(() => { document.querySelector('main').style.width = '1000px'; }); await pg.waitForTimeout(700);
@@ -352,6 +356,7 @@ async function sweep(pg, k, tag) {
       const s0 = await look(); await click(...await mid('.sim-vn-box')); await pg.waitForTimeout(200); const s1 = await look();
       ck('어댑터: 스크롤로 읽을 때는 눌러도 안 넘어간다', s1.vis > 1 && s1.top === s0.top, JSON.stringify([s0, s1]));
       await click(...await mid('.sim-vn-read')); const a0 = await look(); await pg.waitForTimeout(200); await click(...await mid('.sim-vn-box')); const a1 = await look(); await pg.waitForTimeout(170); await click(...await mid('.sim-vn-box')); const a2 = await look();
+      const g0 = await look(); await pg.evaluate(() => { const m = document.querySelector('.sim-vn-n-3 .sim-vn-menu'); m.style.paddingBottom = '40px'; }); const gap = await pg.evaluate(() => { const b = document.querySelector('.sim-vn-n-3 .sim-vn-menu').getBoundingClientRect(); return [b.left + 30, b.bottom - 15]; }); await click(...gap); ck('어댑터: 묶음의 빈 곳을 눌러도 글이 안 넘어간다 · 골라도 펼친 채로 있다', (await look()).at === g0.at && (await menu()).t.length === 4, JSON.stringify([g0, await menu()])); await pg.evaluate(() => { document.querySelector('.sim-vn-n-3 .sim-vn-menu').style.paddingBottom = ''; });
       ck('어댑터: [눌러서 읽기] → 한 묶음만. 채팅을 다시 읽어 기억이 비었어도 화면에서 되읽어 넘어간다', a0.vis === 1 && a1.at === a0.at + 1 && a1.vis === 1, JSON.stringify([a0, a1]));
       ck('어댑터: 켜지는 중에 누르면 넘기지 않고 마저 켠다', !a1.done && a2.at === a1.at && a2.done, JSON.stringify([a1, a2]));
       const walk = { n: 0, bad: [] }; let w = a2;
@@ -368,7 +373,7 @@ async function sweep(pg, k, tag) {
       const fitted = await pg.evaluate(() => { const f = document.querySelector('.sim-vn-n-3'), s = f.querySelector('.sim-status'), h0 = s.offsetHeight; [...s.children].forEach((x, i) => { if (i < 1 || i > 4) x.remove(); }); return new Promise((ok) => setTimeout(() => { const a = s.getBoundingClientRect(), b = f.querySelector('.sim-vn-box').getBoundingClientRect(); ok([Math.round(a.height), Math.round(b.top - a.bottom), h0]); }, 900)); });
       ck('어댑터: 상태창이 짧아지면 대사창이 바로 밑까지 올라온다', fitted[0] < fitted[2] && Math.abs(fitted[1]) <= 2, JSON.stringify(fitted));
       await click(...await mid('.sim-vn-fs'));
-      ck('어댑터: [▭] → 전부 제자리', await pg.evaluate(() => [...document.querySelectorAll('.sim-vn-frame')].every((f) => !f.getAttribute('style') && !/sim-vn-(full|center|hidebox)/.test(f.className) && f.offsetHeight > 0) && !api.fs()), '');
+      ck('어댑터: [▭] → 전부 제자리', await pg.evaluate(() => [...document.querySelectorAll('.sim-vn-frame')].every((f) => !f.getAttribute('style') && !/sim-vn-(full|center|hidebox|menuon)/.test(f.className) && f.offsetHeight > 0) && !api.fs()), '');
       await pg.close();
     })());
     await Promise.all(jobs);

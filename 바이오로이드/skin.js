@@ -42,8 +42,8 @@ const STATUS = [
   `.sim-status{${DARK};position:relative;display:flex;flex-direction:column;padding:8px 12px 12px;border:0;border-radius:18px;background:${C.case};box-shadow:inset 0 0 0 1px #121212,0 0 0 1px ${C.rim},0 10px 26px rgba(0,0,0,.45);color:${C.ink}}`,
   `.sim-status details>summary{color:${C.caseInk};opacity:1;font-size:.86em;padding:0 6px 6px}`,
   `.sim-tabs{border-radius:11px;overflow:hidden;background:${C.screen};box-shadow:inset 0 0 0 1px #3c63b5}`,
-  `.sim-tabbar{flex-wrap:nowrap;overflow-x:auto;gap:0;margin:0;background:${C.bar};border-bottom:1px solid ${C.line};scrollbar-width:none;--sim-tab-on-bg:${C.card};--sim-tab-on-line:transparent}`,
-  // 여백은 좁게 — 자리가 남으면 flex가 고르게 벌린다. 사람이 셋이면 탭이 여덟이라 넉넉히 잡으면 폭 1600px 아래에서 끝 탭이 잘린다
+  `.sim-tabbar{flex-wrap:wrap;gap:0;margin:0;background:${C.bar};border-bottom:1px solid ${C.line};scrollbar-width:none;--sim-tab-on-bg:${C.card};--sim-tab-on-line:transparent}`,
+  // 여백은 좁게 — 자리가 남으면 flex가 고르게 벌린다. 사람이 여섯이면 탭이 열하나라 모자라면 둘째 줄로 내린다(한 줄로 밀면 끝 탭이 가려 있는 줄도 모른다)
   `.sim-tab{flex:1 0 auto;text-align:center;margin:0;padding:8px 5px;border:0;border-radius:0;color:${C.dim};opacity:1;font-weight:600}`,
   `.sim-panels{padding:10px 16px 14px;color:${C.ink}}`,
   `.sim-row{margin:0;padding:5px 0;border-bottom:1px solid #223b73}`,

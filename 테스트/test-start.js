@@ -6,6 +6,7 @@ const kit = fs.readFileSync(__P('test-stream-ui.js'), 'utf8'), { MD, CORE, findP
 const dom = fs.readFileSync(__P('test-status-dom.js'), 'utf8'), HOST = new Function(`${dom.slice(dom.indexOf('const HOST = `'), dom.indexOf('\n(async () => {'))}\nreturn HOST;`)();
 const PURIFY = [__P('../../RisuBard-v0.9.34-win-x64/node_modules/dompurify/dist/purify.min.js')].find((p) => fs.existsSync(p));
 const SRC = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8'), bio = JSON.parse(fs.readFileSync(__P('../바이오로이드/바이오로이드-스키마.json'), 'utf8')), names = JSON.parse(fs.readFileSync(__P('../바이오로이드/에셋-이름.json'), 'utf8'));
+const FACES = bio.schedule.crew.length;   // 첫 화면에서 고를 수 있는 사람 — 봇에 사람을 더하면 같이 는다
 (0, eval)(`${CORE}\n;globalThis.__SC = SimCore;`);
 const { validateSchema } = __SC.require('validate'), { decodeHitClass, renderStatusHtml } = __SC.require('render'), engine = __SC.require('engine'), startMod = __SC.require('start');
 const clone = (o) => JSON.parse(J(o));
@@ -86,10 +87,10 @@ const FRAME = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><style
   jobs.push(async () => {   // 고르기 → 게임 방법 → 시작
     const p = await open();
     const look = await p.evaluate(() => { const s = document.querySelector('#simst-start'), f = [...s.querySelectorAll('.x-risu-st-face')].map((e) => [Math.round(e.getBoundingClientRect().width), e.style.backgroundImage.slice(0, 15)]); return { faces: f, tabs: s.querySelectorAll('input').length, wide: document.documentElement.scrollWidth <= innerWidth, bar: getComputedStyle(s.querySelector('.x-risu-st-pick')).borderTopWidth }; });
-    ck('★ 인사말 밑에 첫 화면이 뜬다 — 얼굴 셋, 상태창 탭은 없다', look.faces.length === 3 && look.faces.every((f) => f[0] > 60 && f[1].startsWith('url("data:')) && look.tabs === 0 && look.wide && look.bar === '2px' && J(await on(p)) === J(['pick_who_a', 'pick_hard_2', 'pick_mix_1', 'pick_from_1']), J([look, await on(p)])); await shot(p, '1-첫화면');
+    ck('★ 인사말 밑에 첫 화면이 뜬다 — 얼굴은 사람 수만큼, 상태창 탭은 없다', look.faces.length === FACES && look.faces.every((f) => f[0] > 60 && f[1].startsWith('url("data:')) && look.tabs === 0 && look.wide && look.bar === '2px' && J(await on(p)) === J(['pick_who_a', 'pick_hard_2', 'pick_mix_1', 'pick_from_1']), J([look, await on(p)])); await shot(p, '1-첫화면');
     await tap(p, 'sim-hitact-pick_who_b'); await tap(p, 'sim-hitact-pick_hard_3'); await tap(p, 'sim-hitact-pick_mix_3');
     const s1 = await p.evaluate(() => ({ text: document.querySelector('#simst-start').textContent, faces: [...document.querySelectorAll('#simst-start .x-risu-st-face')].filter((e) => /^url\("data:image\/png/.test(e.style.backgroundImage)).length, ss: W.chats[0].scriptstate, n: document.querySelectorAll('#simst-start').length }));
-    ck('★ 패널을 안 열고 눌러도 그 자리에서 바뀌고 저장된다', J(await on(p)) === J(['pick_who_b', 'pick_hard_3', 'pick_mix_3', 'pick_from_1']) && s1.text.includes('공과금 196cr') && s1.text.includes('이자 270cr') && s1.faces === 3 && s1.n === 1 && s1.ss?.$start_who === '카나타' && s1.ss?.$b_in === 'true' && s1.ss?.$difficulty === '위험', J([await on(p), s1.faces, s1.ss?.$start_who])); await shot(p, '2-고른-뒤');
+    ck('★ 패널을 안 열고 눌러도 그 자리에서 바뀌고 저장된다', J(await on(p)) === J(['pick_who_b', 'pick_hard_3', 'pick_mix_3', 'pick_from_1']) && s1.text.includes('공과금 196cr') && s1.text.includes('이자 270cr') && s1.faces === FACES && s1.n === 1 && s1.ss?.$start_who === '카나타' && s1.ss?.$b_in === 'true' && s1.ss?.$difficulty === '위험', J([await on(p), s1.faces, s1.ss?.$start_who])); await shot(p, '2-고른-뒤');
     await tap(p, 'sim-hitstart-guide', 1500); const g1 = await guide(p);
     ck('★ [게임 방법] — 전체화면으로 커지고 고른 카나타가 말한다', g1?.full && g1.w === 1280 && g1.h > 820 && g1.no === '1 / 16' && g1.who === '카나타' && g1.text.includes('카나타예요') && g1.figs.length === 1 && g1.figs[0] === 'data:image/png;true' && g1.bg.startsWith('url("data:image') && g1.place === '배양조 구역' && J(g1.btns.slice(0, 2)) === J(['▶ 이대로 시작', '✕ 그만 보기']) && g1.btns.some((x) => x.includes('태블릿')), J(g1)); await shot(p, '3-게임방법');
     const box = await p.evaluate(() => { const r = document.querySelector('.x-risu-sim-guidebox .x-risu-sim-vn-box').getBoundingClientRect(); return [r.x + 60, r.y + 40]; });
@@ -117,7 +118,7 @@ const FRAME = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><style
   jobs.push(async () => {   // 못 보내는 연결 · 이미 그려진 인사말
     const p = await open({ mode: 'blocked' }, { painted: true }); await p.waitForTimeout(4200);
     const c = await p.evaluate(() => [document.querySelectorAll('#simst-start').length, document.querySelectorAll('.x-risu-sim-startbox .x-risu-st-face').length, [...document.querySelectorAll('.x-risu-st-face')].every((e) => /^url\("data:image\/png/.test(e.style.backgroundImage))]);
-    ck('★ 막 넣은 채팅(이미 그려진 인사말)에도 첫 화면이 뜨고 얼굴이 보인다', J(c) === J([1, 3, true]), J(c));
+    ck('★ 막 넣은 채팅(이미 그려진 인사말)에도 첫 화면이 뜨고 얼굴이 보인다', J(c) === J([1, FACES, true]), J(c));
     await tap(p, 'sim-hitact-pick_who_c'); ck('거기서도 눌린다', (await on(p)).includes('pick_who_c'), J(await on(p)));
     await tap(p, 'sim-hitstart-go', 500); const a = await p.evaluate(() => [W.alerts, W.sent.length]);
     ck('★ 대신 못 보내는 연결이면 직접 보내라고 알려 준다', a[1] === 0 && a[0].length === 1 && a[0][0].includes('입력창에 아무 말이나') && a[0][0].includes('아쿠아'), J(a)); await p.close();
@@ -126,7 +127,7 @@ const FRAME = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><style
     const p = await open({ root: false }); const t = await p.evaluate(() => document.querySelector('#simst-start')?.textContent ?? ''); ck('★ 화면 조작을 허락하지 않았으면 허락하는 법을 적어 준다', t.includes('방패') && t.includes('첫 바이오로이드'), t.slice(0, 200)); await shot(p, '5-허락-전'); await p.close();
   });
   jobs.push(async () => {   // 좁은 화면 · 채팅을 옮긴다 · 첫 말을 직접 보낸다
-    const p = await open({}, { w: 420, h: 860 }); const m = await p.evaluate(() => { const s = document.querySelector('#simst-start'); return [document.documentElement.scrollWidth <= innerWidth, [...s.querySelectorAll('.x-risu-st-pick')].every((e) => e.scrollWidth <= e.clientWidth + 1), s.getBoundingClientRect().height]; }); ck('좁은 화면에서도 넘치지 않는다', m[0] && m[1] && m[2] < 1000, J(m)); await shot(p, '6-좁은-화면');
+    const p = await open({}, { w: 420, h: 860 }); const m = await p.evaluate(() => { const s = document.querySelector('#simst-start'); return [document.documentElement.scrollWidth <= innerWidth, [...s.querySelectorAll('.x-risu-st-pick')].every((e) => e.scrollWidth <= e.clientWidth + 1), s.getBoundingClientRect().height]; }); ck('좁은 화면에서도 넘치지 않는다', m[0] && m[1] && m[2] < 1000 + 140 * (Math.ceil(FACES / 3) - 1), J(m)); await shot(p, '6-좁은-화면');
     await tap(p, 'sim-hitstart-guide', 1500); const g = await guide(p); ck('좁은 화면에서도 게임 방법이 열린다', g?.full && g.who === '아즈키', J(g)); await shot(p, '7-좁은-게임방법');
     await p.evaluate(() => { W.chats.push({ id: 's1', message: [{ role: 'user', data: '안녕' }, { role: 'char', data: '응' }] }); W.at = 1; }); await p.waitForTimeout(2600); ck('다른 채팅으로 옮기면 걷힌다', await p.evaluate(() => document.querySelectorAll('.x-risu-sim-guidebox').length) === 0, '');
     ck('스크립트 오류 없음 (좁은 화면)', !p.errs.length, p.errs.join(' / ')); await p.close();

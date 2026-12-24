@@ -57,7 +57,7 @@ const SOUND = {
   se_sparkle: ['lovestruck', 'acting_coy'], se_droop: ['depressed', 'guilty'], se_sigh: ['exhausted'], se_tear: ['sad', 'crying_with_eyes_open'],
 };
 
-const SUN = 'weekday == "일"';
+const SUN = 'weekday == "일"', NO_RENT = '(prep or free_weeks > 0)';   // NO_RENT = 이자가 없는 때(인수하고 첫 4월)
 // 배경음악 (v1.46.0) — 소리/배경음악/의 mp3. 위에서부터 처음 맞는 곡. 곡은 유저가 골랐다(2026-12-24, 모두 PeriTune · 출처.txt)
 //   낮은 사흘, 밤은 이틀에 한 번씩 돌아간다 — 낮 곡 하나가 응답의 절반을 넘게 차지했다. 날이 바뀔 때만 바뀌니 읽는 도중에는 그대로다(밤은 새벽 다섯 시까지 한 밤)
 //   힘든 날 = 평일에 공과금이 밀려 있거나(이자와 한 단추로 낸다) 누가 쓰러져 있는 낮. 갚거나 일어나면 돌아온다
@@ -635,7 +635,7 @@ function buildSchema(people, pics) {
       effects: [{ set: 'credits', expr: 'credits - relief_owed' }, { set: 'wk_feed', expr: 'wk_feed + relief_owed' }, { set: 'relief_owed', expr: '0' }],
     },
     {
-      id: 'pay_principal', label: '💳 원금 500 상환', mode: 'oneshot', instant: true, when: `${SUN} and credits >= 500 and debt > 0`,
+      id: 'pay_principal', label: '💳 원금 500 상환', mode: 'oneshot', instant: true, when: `${SUN} and not ${NO_RENT} and credits >= 500 and debt > 0`,   // 이자가 없는 4월에는 갚아도 덜 나가는 돈이 없다 — 첫날에 눌러 시작 자금만 날리지 않게 (유저 2026-12-24)
       inject: '[장터] 원금 500cr을 갚았다 — 다음 주 이자가 조금 준다.',
       // 소지금을 먼저(남은 빚을 읽는다) — 빚이 500보다 적으면 남은 만큼만
       effects: [{ set: 'credits', expr: 'credits - min(500, debt)' }, { set: 'wk_prin', expr: 'wk_prin + min(500, debt)' }, { set: 'debt', expr: 'debt - min(500, debt)' }],
@@ -824,7 +824,7 @@ function buildSchema(people, pics) {
           pay_bill: { ...info('공과금만 내기', '{owed_say}', '{owed}cr 내기'), showWhen: `owed > 0 and (not (${SUN}) or credits < dues)` },
           relief: { ...info('구제 대출', `살림을 살 돈이 없다. 협동조합이 모자란 한 주 치를 외상으로 실어다 준다 — {relief_n == 0 ? "" : (relief_n == 1 ? "두 번째라 " : "여러 번 빌려 ")}살림값의 {relief_rate}배, {relief_cost}cr를 나중에 갚는다. 갚을 때까지 시설 · 마을 · 배양에 돈을 못 쓴다. {relief_n < ${T.relief.rates.length - 1} ? "다음엔 더 비싸지고, " : ""}${T.relief.calm}주 동안 안 빌리면 ${T.relief.rates[0]}배로 돌아간다`, '외상으로 받기'), showWhen: 'relief_ok' },
           pay_relief: { ...info('구제 대출 갚기', '갚으면 다시 투자할 수 있다. 다음 주 살림부터 채우고 갚는다', '{relief_owed}cr 갚기'), showWhen: 'relief_owed > 0' },
-          pay_principal: info('원금 갚기', '빚 {debt}cr — 갚은 만큼 다음 주 이자가 준다', `{debt <= 0 ? "빚 없음" : (${SUN} ? min(500, debt) + "cr 갚기" : "일요일에 갚기")}`),
+          pay_principal: info('원금 갚기', `{${NO_RENT} and debt > 0 ? "4월에는 이자가 없어 갚아도 덜 나가는 돈이 없다. 지금은 모아 두거나 시설 · 밀브룩에 쓰고, 첫 이자가 나오는 5월 6일부터 갚는다" : "빚 " + debt + "cr — 갚은 만큼 다음 주 이자가 준다"}`, `{debt <= 0 ? "빚 없음" : (${NO_RENT} ? "5월 6일부터" : ${SUN} ? min(500, debt) + "cr 갚기" : "일요일에 갚기")}`),
         },
       },
       { id: 'ledger', under: 'shop', label: '정산서', icon: '📒', template: boards(LEDGER) },

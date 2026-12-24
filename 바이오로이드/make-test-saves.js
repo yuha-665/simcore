@@ -68,6 +68,12 @@ const CASES = [
       const s = engine.outputPhase(S, engine.sendPhase(S, go.state, { rng: seededRng('save', 6) }).state, {}, {}, { rng: seededRng('save', 7) }).state, v = M.appView(S, s);
       return { ok: open.some((id) => id.startsWith('aqua')) && go.look(go.state, 'heads') === 3 && v.rooms.length === 7 && v.rooms.find((r) => r.name === '아쿠아')?.unread === 1, say: `사람 ${go.look(go.state, 'heads')} · 톡방 ${v.rooms.length}개 · 열린 팩 ${open.join(' ')}` };
     } }] : []),
+  // 여섯 사람 — 다 같이 지낸 지 좀 된 열셋째 주 월요일 아침. 첫 만남은 이미 지났다(woke). 새 사람 하나하나는 새 채팅의 첫 화면에서 골라 만난다
+  ...(S.vars.some((v) => v.id === 'f_in') ? [{ file: '15-여섯-사람', day: 84, woke: true, vars: { ...LIVING, ...STOCK, ...NEWS, feed: 60, credits: 3000, wk_start: 3000, fame: 60, b_in: true, c_in: true, d_in: true, e_in: true, f_in: true, upg_kitchen: 1, upg_field: 2, upg_ranch: 1, upg_store: 2, upg_quarters: 1, town_nature: 1, town_leisure: 1, bean: 20, beet: 18, veg: 18, egg: 14, meat: 8, menu_1: '콩 오믈렛', menu_2: '비움', menu_3: '사탕무 파이', menu_4: '비움', menu_5: '고기 구이', menu_6: '비움', a_int: 45, b_int: 35, c_int: 30, d_int: 20, e_int: 15, f_int: 15, weather: '맑음', temp: 26 },
+    want: (go) => {
+      const M = SC.require('messenger'), n = go.night(go.state), v = M.appView(S, engine.outputPhase(S, engine.sendPhase(S, go.state, { rng: seededRng('save', 6) }).state, {}, {}, { rng: seededRng('save', 7) }).state), crew = S.schedule.crew.map((c) => c.id);
+      return { ok: go.look(go.state, 'heads') === 6 && v.rooms.length === 10 && n.vars.ate === '콩 오믈렛' && crew.every((id) => n.vars[id + '_did'] !== '—') && !J2(n.meta.pendingNotifies).includes('눈을 떴다'), say: `사람 ${go.look(go.state, 'heads')} · 톡방 ${v.rooms.length}개 · 월요일 ${n.vars.ate}` };
+    } }] : []),
   // 통신판매 — 택배가 온 화요일 아침. 물건이 갈래마다 있어 바로 건네 볼 수 있고, 돈이 있어 더 살 수 있다
   { file: '13-통신판매', day: 15, vars: { ...LIVING, ...NEWS, credits: 900, feed: 2, a_mood: 48, a_cond: 45, it_pudding: 2, it_choco: 1, it_cake: 1, it_gel: 1, it_magazine: 1, parcel: '푸딩 2개 초콜릿 1개 케이크 1개 마사지 젤 1개 성인잡지 1개', gift_what: '푸딩', ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true, b_mood: 55, b_cond: 60 } : {}), weather: '맑음', temp: 20 },
     want: (go) => { const s = go.inst(go.state, 'give'), up = applyUpgrade(S, s, 'way_cake'); return { ok: s.vars.a_mood === 55 && s.vars.it_pudding === 1 && up.ok && up.changes.credits === 860, say: `아즈키에게 푸딩 → 기분 ${s.vars.a_mood} · 케이크 주문 → ${up.changes?.credits}cr` }; } },
@@ -79,8 +85,9 @@ const CASES = [
     want: (go) => { const vn = SC.require('vn'), sky = vn.stateScene(S, vn.vnConfig(S), go.state, { makeLookup: engine.makeLookup, mapView: SC.require('map').mapView }).sky; return { ok: sky === (weather === '비' ? 'rain' : 'snow') && go.look(go.state, 'hour') === 12, say: `밭 · 12시 · 무대 날씨 ${sky}` }; } })),
 ];
 
+const J2 = (x) => JSON.stringify(x || []);
 const known = new Set(S.vars.map((v) => v.id));
-function build({ day, hour = 7, vars, choice }) {
+function build({ day, hour = 7, vars, choice, woke }) {
   const st = engine.initState(S);
   st.meta.setupDone = true;
   const lost = Object.keys(vars).filter((k) => !known.has(k));
@@ -88,6 +95,7 @@ function build({ day, hour = 7, vars, choice }) {
   // 첫 화면은 지났고 이자 유예도 없는 판 — 점검은 규칙이 다 도는 자리에서
   Object.assign(st.vars, { begun: true, a_apt: '없음', location: '숙소', feed: 10 }, vars);
   st.vars[EPOCH_KEY] += (day + 1) * 1440 + (hour - 8) * 60;   // 시작은 4월 1일 08:00
+  if (woke) for (const e of S.rules.events) if (/_wake$/.test(e.id)) st.meta.firedOnce[e.id] = true;
   if (choice) {
     const ev = S.rules.randomEvents.table.find((e) => e.id === choice);
     st.vars.ev_dow = engine.makeLookup(S, st.vars)('dow');

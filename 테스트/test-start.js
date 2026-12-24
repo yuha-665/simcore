@@ -54,7 +54,7 @@ const PAGE = `
     window.Risuai = { getCharacter: async () => { await new Promise((r) => setTimeout(r, 40)); return W.char; }, setCharacter: async () => {}, getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => W.at, getChatFromIndex: async (_a, i) => W.chats[i], setChatToIndex: async (_a, i, c) => { W.chats[i] = c; },
       registerButton: async () => {}, unregisterUIPart: async () => {}, registerSetting: async () => {}, addRisuReplacer: async () => {}, addRisuScriptHandler: async (k, f) => { (W.hook ??= {})[k] = f; }, setChatPanel: async () => {}, getArgument: async () => 'off', onUnload: async (f) => { W.bye = f; },
       showContainer: async () => { W.panel = true; }, hideContainer: async () => { W.panel = false; }, alert: async (t) => { W.alerts.push(t); }, runLLMModel: async () => ({ success: false }), getRootDocument: async () => (W.root ? hostDoc() : null),
-      readImage: async (p) => { W.reads++; return bytes(png(p.slice(5))); },
+      readImage: async (p) => { W.reads++; const n = p.slice(5); return W.se?.[n] ? bytes('x,' + W.se[n]) : bytes(png(n)); },
       sendChat: async (t) => { if (W.mode === 'blocked') throw new Error('Sending chat with plugin-based model is currently blocked'); if (W.mode === 'no') return false; W.sent.push(t); W.chats[W.at].message.push({ role: 'user', data: t }); return true; },
       pluginStorage: { getItem: async (k) => W.store.get(k) ?? null, setItem: async (k, v) => { W.store.set(k, v); }, removeItem: async (k) => { W.store.delete(k); }, keys: async () => [...W.store.keys()] } };
     (0, eval)(code);
@@ -72,7 +72,7 @@ const FRAME = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><style
     await p.setContent(FRAME); if (PURIFY) await p.addScriptTag({ path: PURIFY });
     await p.addScriptTag({ content: PAGE.replace("document.body.appendChild(m)", "document.querySelector('.msgs').appendChild(m)") });
     if (painted) await p.evaluate((t) => paint(-1, t), HELLO);
-    await p.evaluate(([s, n, code, o]) => boot(s, n, code, o), [schema, list, SRC, opt]);
+    await p.evaluate(([s, n, code, o]) => boot(s, n, code, o), [schema, [...list, ...Object.keys(opt.se || {})], SRC, opt]);
     await p.waitForFunction(() => W.hook?.display, null, { timeout: 8000 }); await p.waitForTimeout(500);
     if (!painted) await p.evaluate(() => greet());
     return p;
@@ -81,7 +81,7 @@ const FRAME = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><style
   const tap = async (p, q, wait = 350) => { const r = await p.evaluate((c) => { const e = [...document.querySelectorAll('.x-risu-' + c)].filter((x) => x.getBoundingClientRect().width > 0).at(-1); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const k = e.getBoundingClientRect(); return [k.x + k.width / 2, k.y + k.height / 2]; }, q); if (!r) throw new Error('단추 없음: ' + q); await p.mouse.click(...r); await p.waitForTimeout(wait); };
   const on = (p) => p.evaluate(() => [...document.querySelectorAll('.x-risu-st-on')].map((e) => /sim-hitact-(\w+)/.exec(e.className)[1]));
   const guide = (p) => p.evaluate(() => { const f = document.querySelector('.x-risu-sim-guidebox .x-risu-sim-vn-frame'); if (!f) return null; const see = (q) => [...f.querySelectorAll(q)].find((e) => getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width > 0), r = f.getBoundingClientRect(), lon = f.querySelector('.x-risu-sim-vn-lon'), pg = see('.x-risu-sim-vn-pg'); return { full: f.classList.contains('x-risu-sim-vn-full'), w: Math.round(r.width), h: Math.round(r.height), no: f.querySelector('.x-risu-sim-vn-pgno').textContent, who: pg?.querySelector('.x-risu-sim-vn-who')?.textContent ?? '', text: pg?.textContent.replace(/\s+/g, ' ').trim() ?? '', figs: lon ? [...lon.querySelectorAll('img')].map((i) => i.src.slice(0, 15) + (i.naturalWidth > 0)) : [], bg: (lon?.querySelector('.x-risu-sim-vn-bg')?.style.backgroundImage || '').slice(0, 20), place: lon?.querySelector('.x-risu-sim-vn-place')?.textContent ?? '', btns: [...f.querySelectorAll('.x-risu-sim-vn-pb')].map((e) => e.textContent.trim()) }; });
-  const jobs = [];
+  const jobs = [], SE = Object.fromEntries(['se_bounce', 'se_happy', 'se_idea', 'se_sigh'].map((n) => [`${n}.mp3`, fs.readFileSync(__P(`../바이오로이드/소리/${n}.mp3`)).toString('base64')]));   // 진짜 표정 소리
 
   jobs.push(async () => {   // 고르기 → 게임 방법 → 시작
     const p = await open();
@@ -107,6 +107,12 @@ const FRAME = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><style
     await p.evaluate(() => { const m = document.createElement('div'); m.setAttribute('data-chat-index', '1'); m.innerHTML = '<div class="x-risu-sim-vn-frame x-risu-sim-vn-n-1" style="height:200px"><div class="x-risu-sim-vn-box">첫 글</div></div>'; document.querySelector('.msgs').appendChild(m); });
     await p.waitForTimeout(1500); const after = await p.evaluate(() => [document.querySelectorAll('.x-risu-sim-guidebox').length, document.querySelector('.x-risu-sim-vn-n-1').classList.contains('x-risu-sim-vn-full')]); ck('첫 글이 서면 무대가 자리를 넘긴다', J(after) === J([0, true]), J(after));
     ck('스크립트 오류 없음', !p.errs.length, p.errs.join(' / ')); await p.close();
+  });
+  jobs.push(async () => {   // 게임 방법의 표정 소리 (v1.50.1)
+    const p = await open({ se: SE }); await p.evaluate(() => { window.HEARD = []; document.addEventListener('playing', (e) => { const l = e.target.currentSrc.length; if (l > 3000) HEARD.push(e.target.currentSrc.slice(0, 15)); }, true); });
+    await tap(p, 'sim-hitact-pick_who_b'); await tap(p, 'sim-hitstart-guide', 0); await p.waitForFunction(() => HEARD.length, null, { timeout: 6000 }).catch(() => {}); await p.waitForTimeout(700);
+    const g = await p.evaluate(() => [HEARD, !!document.querySelector('.x-risu-sim-guidebox .x-risu-sim-vn-go .x-risu-sim-vn-do-pop'), getComputedStyle(document.querySelector('.x-risu-sim-guidebox .x-risu-sim-vn-snd')).display]);
+    ck('★ 게임 방법에서도 표정 소리가 나고 그림이 움직인다 (카나타 — 놀람)', J(g[0]) === '["data:audio/mpeg"]' && g[1] && g[2] === 'block', J(g)); await p.close();
   });
   jobs.push(async () => {   // 못 보내는 연결 · 이미 그려진 인사말
     const p = await open({ mode: 'blocked' }, { painted: true }); await p.waitForTimeout(4200);

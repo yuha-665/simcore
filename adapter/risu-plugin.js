@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.50.0
-//@display-name SimCore (시뮬 엔진) v1.50.0 🎮 시작 화면
+//@version 1.50.1
+//@display-name SimCore (시뮬 엔진) v1.50.1 🎮 시작 화면
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,11 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.50.1 ───────────────────────────────────────────────
+// 간격과 이름표가 빠지던 것 (2026-12-24 실기 — 첫 응답이 그림 태그를 대사 윗줄이 아니라 앞 문단 끝에 붙여 썼다)
+// - VN: 문단 끝에 붙은 태그도 바로 다음이 대사면 그 대사의 그림으로 본다 — 따로 적은 태그와 똑같이 간격 · 이름표가 붙고, 눌러 읽을 때 대사와 같이 나온다.
+// - 게임 방법에서도 표정 소리가 난다(카드에 소리가 있을 때).
 //
 // ── v1.50.0 ───────────────────────────────────────────────
 // 시작 화면과 게임 방법 (2026-12-24 유저 — "첫 퍼메는 시작 전 옵션 고르기 창으로, 패널에 안 들어가도 고른 것이 연동되게") 설계 docs/design-바이오로이드-첫화면.md
@@ -10396,10 +10401,10 @@
       if (!got) return null;
       if (typeof got === 'string') return got.startsWith('data:') ? got : `data:image/webp;base64,${got}`;
       const b = got instanceof Uint8Array ? got : new Uint8Array(got);
-      const kind = b[0] === 0x89 ? 'png' : b[0] === 0xff && b[1] === 0xd8 ? 'jpeg' : b[0] === 0x47 ? 'gif' : b[4] === 0x66 && b[5] === 0x74 ? 'avif' : 'webp';
+      const kind = (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) ? 'audio/mpeg' : b[0] === 0x89 ? 'png' : b[0] === 0xff && b[1] === 0xd8 ? 'jpeg' : b[0] === 0x47 ? 'gif' : b[4] === 0x66 && b[5] === 0x74 ? 'avif' : 'webp';
       let s = '';
       for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
-      return `data:image/${kind};base64,${btoa(s)}`;
+      return `data:${kind.includes('/') ? kind : `image/${kind}`};base64,${btoa(s)}`;   // 표정 소리(mp3)도 이 길로 (v1.50.1)
     })().catch((e) => { console.log('[simcore] 그림 읽기 실패:', name, e.message); rawData.delete(name); return null; }));
     return rawData.get(name);
   }
@@ -10483,7 +10488,7 @@
       const pin = await vnMeasure(chatEl, used), end = vnScene(schema, base, session.current), mem = vnMem();
       const buttons = [{ key: 'guide_go', kind: 'guide', tab: 'go', label: '이대로 시작', icon: '▶' }, { key: 'guide_off', kind: 'guide', tab: 'off', label: '그만 보기', icon: '✕' }, ...utilButtonSpecs()];
       const r = vnMod.renderVnMessage(text, {
-        cfg: { ...base, fx: base.fx ? { ...base.fx, sound: null } : base.fx }, n: 0, assetSet: assets.set, picks: assets.picks, packs: schema.assets?.packs || [],
+        cfg: base, n: 0, assetSet: assets.set, picks: assets.picks, packs: schema.assets?.packs || [],
         startWords: end.words, startPlace: end.place, endWords: end.words, endPlace: end.place, startSky: end.sky, endSky: end.sky, startTune: end.tune, endTune: end.tune,
         cueScenes: (specs) => { let s = session.current; return specs.map((x) => vnScene(schema, base, s = vnMod.cueState(schema, base, s, x))); },
         prevChars: [], statusHtml: renderStatusHtml(schema, session.current, null, null, { includeStyle: true, uid: 'guide', opens: statusOpens() }), buttons, fsOk: true,
@@ -10498,7 +10503,8 @@
       used.push(box);
       await box.addClass('x-risu-sim-guidebox');
       await box.setInnerHTML(`<div>${html}</div>`);
-      vnKeep(mem.pages, 0, r.pages); vnKeep(mem.at, 0, { i: 0, t: Date.now(), sig: null, done: false }); vnKeep(mem.btns, 0, buttons);
+      vnKeep(mem.pages, 0, r.pages); vnKeep(mem.at, 0, { i: 0, t: Date.now(), sig: null, done: false, ring: Date.now() });   // 첫 그림의 소리도 (v1.50.1)
+      vnKeep(mem.btns, 0, buttons);
       await at.appendChild(box);
       await vnFsOn({ paged: true, guide: guideHit, close: guideDrop });
       guideTimer = setInterval(async () => { const seen = []; try { if ((await vnFrames(seen)).some((f) => f.n > 0)) { if (vnFs) vnFs.close = null; await guideDrop(); } } catch { /* 다음에 다시 본다 */ } finally { vnFree(seen); } }, 1000);

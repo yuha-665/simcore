@@ -518,6 +518,13 @@ function extractCuts(text, packs, { anchor, assetSet, names }) {
       for (const m of line.matchAll(BOX_RE)) depth = Math.max(0, depth + (m[1] ? -1 : 1));
       if (!mine.length) push(line);
       else {
+        // 문단 끝에 붙은 태그 (v1.50.1) — 바로 다음 글이 대사면 그 대사의 그림이다. 따로 적은 것처럼 문단 밑으로 내린다. 안 내리면 간격(sim-vn-cut)도 이름표도 안 붙는다
+        let tail = mine.length;
+        if (!boxed && /^\s*["“”「『]/.test(text.slice(mine[mine.length - 1].end)) && !text.slice(mine[mine.length - 1].end, to).trim()) {
+          while (tail > 0 && !text.slice(mine[tail - 1].end, tail < mine.length ? mine[tail].start : to).trim()) tail--;
+          if (!text.slice(from, mine[tail]?.start ?? to).trim()) tail = mine.length;   // 태그뿐인 줄은 원래 길로
+        }
+        const under = mine.splice(tail);
         let head = '', body = '', done = from;
         for (const h of mine) {
           body += text.slice(done, h.start);
@@ -525,15 +532,19 @@ function extractCuts(text, packs, { anchor, assetSet, names }) {
           if (boxed) body += add(h.cut) + inline(h);
           else if (body.trim()) body += add(h.cut); else head += add(h.cut);
         }
-        body += text.slice(done, to);
-        if (!boxed) {
+        body += text.slice(done, under.length ? under[0].start : to);
+        if (!boxed && mine.length) {
           // 이름표 (v1.31.0, vn.names) — 그림 바로 뒤가 대사일 때만. 혼잣말 없는 장면 그림에 이름이 붙지 않게
           const last = mine[mine.length - 1], who = names?.[last.cut.who];
           const tag = head && who && /^\s*(?:<p>(?:<span[^<>]*>)?)?\s*["“”「『]/.test(text.slice(last.end)) ? `<div class="sim-vn-who">${esc(who)}</div>` : '';
           block(cutBlock(head) + tag + mine.map(inline).join(''));
           if (head) body = body.trimStart();
         }
-        if (body.trim()) push(body);
+        if (body.trim()) push(under.length ? body.trimEnd() : body);
+        if (under.length) {
+          const marks = under.map((h) => add(h.cut)).join(''), who = names?.[under[under.length - 1].cut.who];
+          block(cutBlock(marks) + (who ? `<div class="sim-vn-who">${esc(who)}</div>` : '') + under.map(inline).join(''));
+        }
       }
     }
     if (moveDue) {

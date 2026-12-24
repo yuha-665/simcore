@@ -146,7 +146,7 @@ function buildSchema(people, pics) {
       const src = (dir) => `${dir} — 바이오로이드/에셋-이름.json`;
       const packs = [{
         id: `${p.key}_face`, source: src(p.face), sep: '.', format: '<img="{name}">', ...gate(p),
-        usage: `${p.name} 등장·대사마다 그 대화문 앞에 1장 — 지금 표정으로. 못 고르겠으면 default.`,
+        usage: `${p.name} 등장·대사마다 그 대화문 바로 윗줄에 1장 — 지금 표정으로. 못 고르겠으면 default.`,
         slots: [...base, { id: 'emotion', label: '표정', values: pic.face, fallback: pic.face.includes('default') ? 'default' : pic.face[0] }],
       }];
       if (pic.scene.length) packs.push({

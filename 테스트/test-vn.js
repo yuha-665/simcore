@@ -695,6 +695,16 @@ if (SHOW_SRC && FULL_SRC) {
     ck('⑦ 전체화면: 상태창 칸 · 대사창(없음) · 단추 칸 · 무대 · 칸 밖(전체)', roots[0] === k[1] && roots[1] === null && roots[2] === k[3] && roots[3] === k[0] && roots[4] === w.hitDoc, roots.map((r) => (r ? [...r.cls].join('.') : r)).join(' / '));
     await w.api.vnFsOff();
   });
+  {   // 문단 끝에 붙은 태그 (v1.50.1, 유저 실기 2026-12-24) — 바로 다음이 대사면 그 대사의 그림이다. 전엔 간격도 이름표도 빠졌다
+    const PK = [{ id: 'p', sep: '.', format: '<img="{name}">', slots: [{ id: 'who', values: ['ann'] }, { id: 'emo', values: ['a', 'b', 'c'] }] }], X = (t) => vn.extractCuts(t, PK, { names: { ann: '앤' } }), T = (e) => `<img="ann.${e}">`, html = (t) => X(t).text;
+    const own = html(`문단 하나.\n\n${T('a')}\n\n"대사."\n\n문단 둘.`), tail = html(`문단 하나. ${T('a')}\n\n"대사."\n\n문단 둘.`);
+    eq('⑦ 문단 끝의 태그 + 다음 대사 = 따로 적은 태그와 똑같다', tail, own);
+    ck('⑦ 이름표와 표식 상자가 대사 앞에', /문단 하나\.\n\n<div class="sim-vn-cut">.*<div class="sim-vn-who">앤<\/div>.*\n\n"대사\."/.test(tail), tail);
+    const two = html(`앞 ${T('a')} 가운데 ${T('b')} ${T('c')}\n\n“대사.”`);
+    ck('⑦ 끝에 붙은 것만 옮긴다 · 차례는 그대로', X(`앞 ${T('a')} 가운데 ${T('b')} ${T('c')}\n\n“대사.”`).cuts.map((c) => c.name).join() === 'ann.a,ann.b,ann.c' && /앞 <span[^>]*sim-vn-s-0[^>]*><\/span> 가운데\n\n<div class="sim-vn-cut"><span[^>]*sim-vn-s-1[^>]*><\/span><span[^>]*sim-vn-s-2/.test(two), two);
+    const stay = [`문단 하나. ${T('a')}\n\n문단 둘.`, `문단 하나. ${T('a')}`, `- 목록 ${T('a')}\n\n"대사."`].map(html);
+    ck('⑦ 다음이 대사가 아니거나 글이 끝나면 예전 그대로', stay.slice(0, 2).every((h) => /^(?:<div class="sim-vn-inline">.*<\/div>\n\n)?문단 하나\. <span/.test(h) && !h.includes('sim-vn-cut') && !h.includes('sim-vn-who')), J(stay));
+  }
   {   // 묶음 (v1.35.0) — 유저가 고른 단위: 이름표 + 대사 하나, 서술 한 문단 하나
     const W = (s) => vn.wrapPages(s), first = (s) => W(s).groups.map((g) => g.join(' ⏎ ')), S = (i) => `<div class="sim-vn-cut"><span class="sim-vn-m sim-vn-s-${i}"></span></div>`, A = '<div class="sim-vn-who">아즈키</div>';
     eq('⑦ 묶음: 이름표와 대사가 하나, 서술은 문단마다', first(`${S(0)}${A}\n\n"대사."\n\n서술 하나.\n\n서술 둘.`), [`${S(0)}${A} ⏎ "대사."`, '서술 하나.', '서술 둘.']);

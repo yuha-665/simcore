@@ -474,6 +474,32 @@ function diagnose(schema, opts = {}) {
       }
     }
   }
+  // ── 신기능 정적 검사 (v1.53.0) — 바이오로이드를 만들며 배운 것 (docs/design-기초공사.md §7). 화면은 유저 클릭 뒤라 시뮬이 못 본다 ──
+  {
+    // 식이 읽는 이름 — 파생은 속까지
+    const deep = (src, seen = new Set()) => {
+      let refs = []; try { refs = referencedVars(String(src)); } catch { /* 깨진 식은 검증 몫 */ }
+      for (const r of refs) if (!seen.has(r)) { seen.add(r); const d = (schema.derived || []).find((x) => x && x.id === r); if (d?.expr) deep(d.expr, seen); }
+      return seen;
+    };
+    const ui = schema.statusUI || {}, P = schema.party;
+    if (ui.start === true && typeof ui.startTemplate === 'string' && schema.time) {
+      const DAY = ['elapsed', 'date', 'dom', 'month', 'year'];
+      const late = [...new Set([...ui.startTemplate.matchAll(/sim-hitact-([A-Za-z_]\w*)/g)].map((m) => m[1]))].map((id) => ACT.find((a) => a.id === id)).filter((a) => a && !DAY.some((d) => deep(a.when || '').has(d)));
+      if (late.length) add('mid', '시작 뒤에도 눌리는 시작 단추', `시작 화면의 ${late.slice(0, 4).map((a) => `'${a.label || a.id}'`).join(' · ')}${late.length > 4 ? ` 외 ${late.length - 4}개` : ''}의 조건에 첫날인지(elapsed == 0)가 없어요 — `
+        + '하던 채팅에는 새 변수가 꺼진 채 들어와서, 한참 진행한 판에서도 처음 설정을 다시 고를 수 있어요. 조건에 날짜를 같이 넣으세요 (예: elapsed == 0 and not started).', 'actions');
+      if (P?.nav === 'apps' && ui.panels !== true) add('low', '태블릿 여는 곳', '시작 화면이 있는데 상태창의 패널 단추(statusUI.panels)가 꺼져 있어요 — 처음 하는 사람은 화면 오른쪽 위의 아이콘을 못 찾는 일이 많아요.', 'start');
+    }
+    if (P?.nav === 'apps') {
+      const mute = [];
+      for (const t of Array.isArray(P.tabs) ? P.tabs : []) {
+        for (const m of [t?.choices, ...(t?.slots || []).map((x) => x?.choices)]) for (const [n, c] of Object.entries(m || {})) if (c?.when != null && !c.lock) mute.push(n);
+        for (const it of t?.items || []) if (it?.requires != null && !it.requiresLabel) mute.push(it.label || it.var);
+      }
+      if (mute.length) add('low', '까닭 없는 잠금', `태블릿에서 잠기는데 왜 잠겼는지 안 적힌 것이 ${mute.length}개 있어요 (${[...new Set(mute)].slice(0, 5).join(' · ')}) — 후보는 lock, 물건은 requiresLabel에 언제 열리는지 한 줄을 적어 주세요.`, 'party');
+    }
+  }
+
   const loseVar = pickLoseVar(schema);
   stats.loseVar = loseVar;
 

@@ -58,7 +58,7 @@ const MAIN = {
 
 const PLAIN = {
   simcore: '0.1', meta: { name: '줄임꼴' },
-  vars: [int('sp', 3), int('sword', 0, 5), int('skip_day', 0, 3650), en('front', ['없음', '아린', '바크']), en('mon', ['우유', '꿀']), { id: 'allies', label: '동료', type: 'list', init: ['아린'] }],
+  vars: [int('sp', 3), int('sword', 0, 5), int('skip_day', 0, 3650), en('front', ['없음', '아린', '바크']), en('mon', ['우유', '꿀']), { id: 'allies', label: '동료', type: 'list', init: ['아린'] }, { id: 'folks', label: '아는 사람', type: 'list', init: ['바크'] }],
   derived: [], time: { start: '2026-04-01' }, rules: { onTurn: [], events: [] }, directives: [], actions: [{ id: 'rest', label: '🛏️ 쉬기', effects: [{ set: 'sp', expr: 'sp + 1' }, { set: 'skip_day', expr: '1' }] }],
   updater: { allow: [] }, promptState: { template: '{sp}' },
   party: { label: '편성', empty: '없음', roster: 'allies', points: 'sp', slots: [{ var: 'front', label: '전위' }], actions: ['rest'], items: [{ var: 'sword', cost: 1 }], template: '<div>{sp}</div>' },

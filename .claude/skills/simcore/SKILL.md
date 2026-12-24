@@ -31,7 +31,7 @@ v1.6까지를, **아틀리에**(Atelier Resleriana 이식) 실기가 v1.7 줄기
 
 | | |
 |---|---|
-| **소스** | `E:\0.리수봇\simcore\core\*.js` (엔진 모듈 **45개** — v1.52.0 `fields` 칸 표 · `spec` 신기능 규격 글과 예제 — build.js `CORE` 순서(`fight` 뒤에 **sheet**, `assets` 뒤에 **vn**, `calendar` 뒤에 **schedule**, `profile` 뒤에 **bundle**): expr·rng·store·time·**fight**·**sheet**·validate·assets·**vn**·party·calendar·**schedule**·scenario·board·messenger·shop·**quest**·**map**·**choice**·**secret**·**checkpoint**·**front**·**gauge**·**sample**·**bible**·patch·**profile**·engine·render·session·diagnose·editor·templates) + `adapter\risu-plugin.js` (헤더·버전·체인지로그) |
+| **소스** | `E:\0.리수봇\simcore\core\*.js` (엔진 모듈 **46개** — v1.52.0 `fields` 칸 표 · `spec` 신기능 규격 글과 예제 · v1.53.0 `fieldform` 표에서 그리는 편집기 칸 — build.js `CORE` 순서(`fight` 뒤에 **sheet**, `assets` 뒤에 **vn**, `calendar` 뒤에 **schedule**, `profile` 뒤에 **bundle**): expr·rng·store·time·**fight**·**sheet**·validate·assets·**vn**·party·calendar·**schedule**·scenario·board·messenger·shop·**quest**·**map**·**choice**·**secret**·**checkpoint**·**front**·**gauge**·**sample**·**bible**·patch·**profile**·engine·render·session·diagnose·editor·templates) + `adapter\risu-plugin.js` (헤더·버전·체인지로그) |
 | 번들 = 빌드 산출물 | `E:\0.리수봇\simcore\simcore.plugin.js` — 리수에 임포트하는 것. `node build.js` 산출물과 **바이트 일치** 유지 |
 | 테스트 | `simcore\테스트\test-*.js` (실측 **127종** — 2026-11-15) + `test\run-tests.js` (코어 단위 130, Node만 필요) |
 | 이 PC 다리 | `simcore\tools\cli-bridge\simcore-cli-bridge.js` (+ `cli-bridge.bat`·README) — 편집기 생성을 이 PC의 Claude Code·Codex 구독으로. 플러그인 쪽은 어댑터 `probeCli`·`callCliLLM`, 편집기 `buildGenModelRow`의 `cli` 가지 (v1.20.0 ①). 가짜 실행 파일로 도는 `테스트/test-clibridge.js`. 배포판 = `node tools/cli-bridge/pack.js` → `배포\SimCore-bridge.zip`(bat·js·사용법 README.txt, 고치면 다시 만들 것) |
@@ -104,7 +104,7 @@ node 얼헌/hunter-vars.js | grep -E "❗|검증:|저장:"                  # �
    막는다. "변수를 줄이니 다시 된다"는 제보가 오면 변수 탓이 아니라 **출력이 잘린 것**부터 의심 — 패널 [보조 모델] 상태줄의 ⚠.
 3. **엔진에만 기능을 넣고 편집기 칸을 안 만드는 것.** AI 설정 탭은 규격 내보내기도 없어서
    칸이 없으면 JSON 손편집 말고는 방법이 없다. v0.35 `cmd`, v0.37 `mentions` 두 번 반복한 사고다.
-   **v1.52.0부터 신기능의 칸은 `core/fields.js`(칸 표) 한 줄이 먼저다** — 경고 · AI 칸 목록이 거기서 나오고, 엔진이 읽는데 표에 없으면 `test-fields.js`가 실패한다(봇을 Proxy로 감싸 읽는 칸을 받아 적는다). `테스트/fixtures/fields-full.js`(전부 쓴 봇)에도 더할 것.
+   **v1.52.0부터 신기능의 칸은 `core/fields.js`(칸 표) 한 줄이 먼저다** — 경고 · AI 칸 목록이 거기서 나오고, 엔진이 읽는데 표에 없으면 `test-fields.js`가, 표에 있는데 편집기에서 못 고치면 `test-fieldform.js`가 실패한다(앞은 봇을 Proxy로 감싸 읽는 칸을 받아 적고, 뒤는 편집기의 칸을 하나씩 건드려 어느 칸이 바뀌는지 본다). 편집기에는 `forms.form(절, 자리, 경로, { only })` 한 줄로 놓는다. `테스트/fixtures/fields-full.js`(전부 쓴 봇)에도 더할 것.
    (현재 알고 지나가는 예외: `checks[].fight`·`actions[].fightEnd`는 JSON 관리자로만 — 얼헌 실기 뒤 칸을 만든다)
 4. **상태창 HTML에 고정 `id`/`name`을 박는 것.** 상태창은 마커가 달린 **메시지마다** 그려진다.
    메시지 번호(`{uid}`)를 섞지 않으면 최신 글의 탭이 맨 위 글을 건드린다. 우리 베리디아도 v1.21.3까지 `id="sim_status_toggle"` 고정이었다

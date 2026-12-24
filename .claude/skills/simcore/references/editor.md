@@ -442,6 +442,15 @@ h4 `보조 AI가 조정할 수 있는 변수와 한도` — `증가 한도`·`�
 - **저장**(`chatPersist` 400ms 디바운스 → `ai.saveChats({ current:{id,title,msgs}, shelf })`, 시작 때 `ai.loadChats` → `sanitizeChats`): 지금 채팅 80개·지난 채팅 12개·400KB. 말풍선은 role·text·ts·applied·kind만(pending·json은 안 남는다). 어댑터 키 `sim:chats:<chaId>`. 저장 통로 없으면 안내 한 줄.
 - 테스트 `테스트/test-ooc.js`(순수 함수 + 가짜 DOM 왕복), `test-aichat.js`·`test-chatdel.js`는 새 모양 기준(적용 버튼 "선택한 N개 반영", 지우기는 🗑 두 번).
 
+## 🧱 표에서 그리는 칸 (v1.53.0, `core/fieldform.js`)
+
+신기능의 편집기 칸은 `core/fields.js`(칸 표)에서 나온다. `makeForms(부품)` → `forms.form(절, 자리, 경로, { only, skip })`. 배치만 탭이 정하고 칸의 이름 · 설명 · 고를 것은 표가 정한다.
+- **자리(cell)**: `forms.root(객체)` / `forms.sub(자리, 키)`. 없던 절은 값을 처음 적을 때 만들고, 다 비우면 절째 뺀다. **보기만 해서는 스키마가 한 글자도 안 바뀐다**(시험이 바이오로이드로 본다) — 탭 코드에서 `x.y = x.y || {}`를 쓰지 말 것.
+- **접힌 줄**(rows · map · obj)은 펼 때 그린다. 펴 둔 것은 경로로 기억해 다시 그려도 남는다. `data-sce-validation-path`가 있어 검증 보고의 [이동]이 찾아간다.
+- 새 줄의 첫 모양은 `SEEDS`(더하자마자 검사 오류가 안 나게), 이름을 고르는 자리의 후보는 `namesFor`.
+- 놓인 곳: [편성표](태블릿 홈 · 앱 · 자리 · 물건) · [메신저](정해 둔 톡방) · [달력](사람별 배정) · [에셋 관리자](라이브 방송 카드, VN 무대의 남은 칸). 손으로 짠 것: [액션] 바로 처리 · [변수] 장부용 · [AI 설정] 값마다 여는 조건 · [상태창] 시작 화면 짜기(`startBuilder`).
+- 태블릿 미리보기는 `core/tablet.js`의 그림 그대로다(CSS의 `#sc-game`만 `.sce-tabprev`로 바꾼다 — 편집기에 같은 id를 또 두면 게임 패널이 엉킨다).
+
 ## 🗺 기능 지도 — 어시스턴트가 아는 기능 (v1.21.0)
 
 `FEATURE_MAP`(`core/editor.js`, 규칙 상수 뒤) 표 하나 — 기능 17종의 `keys`·`where`(탭)·`what`·`need`(준비물)·`on(schema)`·`words`·`rules`(SCHEMA_*_RULES). `PATCH_OFF_SPOTS` = 기능은 아니지만 패치로 못 고치는 자리 6곳. 합치면 patch.js `UNSUPPORTED_HINT` 전부(simcore 제외).

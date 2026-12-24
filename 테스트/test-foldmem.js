@@ -36,7 +36,7 @@ console.log('── (2) 변수 카드 🤖 보조 AI 허용');
   ck('켜면 {id}(+text maxLength) 추가, 끄면 filter', src.includes("schema.updater.allow = schema.updater.allow.filter((a) => !(a && a.id === v.id));") && src.includes("if (v.type === 'text' && v.maxLength) entry.maxLength = v.maxLength; schema.updater.allow.push(entry);"), '');
   ck('꺼짐 설명 — 규칙·이벤트·액션만 바꾼다 / 이야기 따라 바뀌는 값이면 켜라', src.includes("'꺼짐 — 규칙·이벤트·액션(버튼)만 이 값을 바꿔요. 이야기 흐름에 따라 바뀌어야 하는 값(호감도·평판 같은 것)이면 켜세요.'"), '');
   ck('접힌 요약에 🤖 표시', src.includes("variableSummary(v) + (allowEntry ? ' · 🤖 보조 AI' : '')"), '');
-  ck('카드 몸통에 실린다 (설명 뒤)', src.includes("h('div', { class: 'sce-variable-description' }, description), aiAllowRow]"), '');
+  ck('카드 몸통에 실린다 (설명 뒤)', src.includes("h('div', { class: 'sce-variable-description' }, description), aiAllowRow, quietRow]"), '');
   ck('AI 설정 탭 설명문 — 허용은 필수가 아니다·카드 체크와 같은 목록', src.includes('허용 목록은 필수가 아니에요') && src.includes('변수 카드의 🤖 체크와 같은 목록'), '');
   ck('옛 설명문(AI 전달 규칙을 조정합니다)은 화면에서 사라졌다 (체인지로그 인용만 남는다)', !src.includes("h('p', {}, 'SimCore가 상태를 요약하고 갱신할 때 사용하는 AI 전달 규칙을 조정합니다."), '');
   ck('만드는 순서 띠 ②도 같은 말', src.includes("변수 카드의 🤖 체크로도 같은 일이 돼요"), '');

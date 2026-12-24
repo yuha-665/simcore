@@ -870,7 +870,7 @@ if (sch) {
     // 사람별 배정(crew v1.30.0) 봇 — 요일 칸을 그리지 않고 안내만, 스키마는 그대로
     const cr = clone(BOT); cr.schedule = { settleDay: '일', crew: [{ id: 'a', label: '아즈키', job: 'job_mon', rest: 'job_tue' }], restDays: { 휴식: [], 우유: ['목'], 꿀: ['수'] } };
     const cc = openCalendar(cr);
-    ck('⑦ 사람별 배정 봇 — 요일 칸 없이 사람 이름만 보이고 스키마는 그대로', !fieldOf(cc.c, '월 칸', 'SELECT') && cc.c.textContent.includes('사람별 배정 — 아즈키') && J(cc.ed.getSchema().schedule) === J(cr.schedule), J(cc.ed.getSchema().schedule));
+    ck('⑦ 사람별 배정 봇 — 요일 칸 없이 사람 줄이 보이고(v1.53.0부터 여기서 고친다) 스키마는 그대로', !fieldOf(cc.c, '월 칸', 'SELECT') && cc.c.textContent.includes('1. 아즈키') && J(cc.ed.getSchema().schedule) === J(cr.schedule), J(cc.ed.getSchema().schedule));
   } catch (e) {
     ck('⑦ 편집기 카드가 예외 없이 돈다', false, e.stack || String(e));
   }

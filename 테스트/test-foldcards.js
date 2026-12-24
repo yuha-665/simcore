@@ -25,7 +25,7 @@ console.log('── 카드별');
   ck('랜덤 이벤트: 머리에 접기 버튼', src.includes("foldBtn(ev, ev.id || `랜덤 이벤트 ${i + 1}`), ruleGrip(re.table, i)"), '');
   ck('랜덤 이벤트: 목록 위 모두 접기 줄', src.includes('appendFoldBar(randomList, re.table);'), '');
   ck('액션: 접힘 클래스 + 몸통 통(display:contents)', src.includes("class: 'sce-action-card' + (acFold ? ' is-collapsed' : '')") && src.includes('if (!acFold) card.appendChild(body);'), '');
-  ck('액션: 섹션 7개가 전부 통에 담긴다 (카드에 직접 붙는 섹션 0)', count("body.appendChild(h('section', { class: 'sce-action-card-section ") === 7 && count("card.appendChild(h('section', { class: 'sce-action-card-section ") === 0, '');
+  ck('액션: 섹션 8개가 전부 통에 담긴다 (카드에 직접 붙는 섹션 0)', count("body.appendChild(h('section', { class: 'sce-action-card-section ") === 8 && count("card.appendChild(h('section', { class: 'sce-action-card-section ") === 0, '');
   ck('액션: 머리에 접기 버튼 (손잡이 앞)', src.includes("foldBtn(a, a.label || `액션 ${i + 1}`),\n        grip(schema.actions, i, rerender)));"), '');
   ck('액션: 목록 위 모두 접기 줄', src.includes('appendFoldBar(wrap, schema.actions);'), '');
   ck('판정: 접힘 클래스 + 몸통 통', src.includes("class: 'sce-check-card' + (ckFold ? ' is-collapsed' : '')") && src.includes('if (!ckFold) block.appendChild(body);'), '');

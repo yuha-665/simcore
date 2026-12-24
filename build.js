@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const CORE = ['expr', 'rng', 'store', 'time', 'fight', 'sheet', 'fields', 'spec', 'validate', 'assets', 'bgm', 'vn', 'party', 'led-font', 'led', 'tablet', 'calendar', 'schedule', 'scenario', 'board', 'messenger', 'msgrapp', 'start', 'stream', 'streamview', 'shop', 'quest', 'route', 'map', 'choice', 'secret', 'checkpoint', 'front', 'gauge', 'sample', 'bible', 'patch', 'profile', 'bundle', 'engine', 'render', 'session', 'diagnose', 'editor', 'templates'];
+const CORE = ['expr', 'rng', 'store', 'time', 'fight', 'sheet', 'fields', 'spec', 'validate', 'assets', 'bgm', 'vn', 'party', 'led-font', 'led', 'tablet', 'calendar', 'schedule', 'scenario', 'board', 'messenger', 'msgrapp', 'start', 'stream', 'streamview', 'shop', 'quest', 'route', 'map', 'choice', 'secret', 'checkpoint', 'front', 'gauge', 'sample', 'bible', 'patch', 'profile', 'bundle', 'engine', 'render', 'session', 'diagnose', 'fieldform', 'editor', 'templates'];
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 
 // ── CJS → 브라우저 심 ──────────────────────────────────────

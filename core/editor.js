@@ -17824,7 +17824,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           ['aux_flow', '보조 모델 · 서사 위치에 여러 장'],
           ['main', '메인 모델 · 매 턴 지침 전송'],
         ], (x) => { if (x === 'aux') delete a.by; else a.by = x; rerender(); }),
-        '보조 모델 경로는 실존 대조와 폴백을 사용해요. 서사 위치 방식은 인용할 문장을 찾지 못하면 해당 이미지를 생략합니다.')));
+        '보조 모델 경로는 실존 대조와 폴백을 사용해요. 서사 위치 방식은 인용할 문장을 찾지 못하면 해당 이미지를 생략합니다.'),
+        a.by === 'main' ? pair('빠진 그림 채우기', bindSelect(a.fill === true ? 'on' : a.fill === false ? 'off' : '', [
+          ['', `기본 — VN 무대를 켠 봇에서만 (지금: ${schema.vn?.on === true ? '켬' : '끔'})`], ['on', '켬'], ['off', '끔'],
+        ], (x) => { if (x) a.fill = x === 'on'; else delete a.fill; rerender(); }),
+          '메인 모델이 그림 태그를 빠뜨린 응답이면 보조 모델이 대사마다 누구의 무슨 표정인지 골라 채워요. 멀쩡한 응답에는 아무 일도 안 해요.') : null));
     } else {
       controls.appendChild(h('div', { class: 'sce-assets-mode' },
         h('div', { class: 'sce-hint', style: 'margin:0' }, '아직 활성화된 팩이 없어요. 자동 감지하거나 빈 팩을 추가해 시작하세요.')));

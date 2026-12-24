@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.54.0
-//@display-name SimCore (시뮬 엔진) v1.54.0 📱 좁은 화면 · 규격서 빈칸
+//@version 1.55.0
+//@display-name SimCore (시뮬 엔진) v1.55.0 🖼 빠진 그림 채우기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,13 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.55.0 ───────────────────────────────────────────────
+// 대사 간격과 이름표가 또 빠지던 것 (2026-12-24 실기 — 여섯 명이 나온 응답). 화면 문제가 아니라 본문 AI가 그림 태그를 한 장도 안 쓴 응답이었다(대사 18줄에 0장).
+// - assets.fill — 태그가 빠진 응답이면, 어차피 매 턴 부르는 보조 AI에게 대사 번호마다 누구 · 무슨 표정인지만 묻고 태그는 플러그인이 끼운다. 저장된 글에도 들어가
+//   다음 응답이 빠진 것을 본받지 않는다. 멀쩡한 응답에는 한 글자도 안 보탠다. VN 무대를 켠 봇은 기본으로 켜져 있다([에셋 관리자] → 삽입 주체가 메인일 때).
+// - 본문 AI에게 가는 그림 안내 — "넣어도 된다"를 "매 응답 넣어라"로(쓰임새를 적은 팩), 여러 사람이 같은 표정 목록을 쓰면 한 번만 적는다. 여섯 명 봇이 14,000자 → 7,200자.
+//   VN 봇에는 맨 끝에서 한 줄로 다시 짚는다.
 //
 // ── v1.54.0 ───────────────────────────────────────────────
 // 규격서의 빈칸을 채운다 (2026-12-24) — 심코어를 모르는 AI에게 규격서만 주고 설원 봇(`설원/`)을 쓰게 했더니 나온 것들. 목록과 답은 docs/규격서-빈칸.md
@@ -2298,6 +2305,7 @@ const FIELDS = {
   assets: { title: '에셋 팩', f: [
     { k: 'by', kind: 'pick', label: '그림을 고르는 쪽', of: [['main', '본문 AI가 글 속에'], ['aux', '보조 AI가 맨 앞에 한 장'], ['aux_flow', '보조 AI가 글 사이에 여러 장']] },
     { k: 'moduleManifests', kind: 'bool', label: '모듈이 가져온 팩도 쓰기' },
+    { k: 'fill', kind: 'bool', label: '빠진 그림 채우기', help: '본문 AI가 그림 태그를 빠뜨린 응답이면 보조 AI가 대사마다 채워요. VN 무대를 켠 봇은 안 적어도 켜져 있어요' },
     { k: 'packs', kind: 'rows', of: 'assets.pack', label: '팩' },
   ] },
   'assets.pack': { title: '팩', f: [
@@ -2480,6 +2488,7 @@ const SPEC = {
       '- 같은 그림 여러 장은 이름 끝 번호(`ann.smile.1` · `.2`)로 올리고, 팩에는 **번호 없는 이름**만 적습니다. 고르는 것은 시스템입니다.',
       '- `by`: `"main"`(본문 AI가 글 속에 — VN 무대에 맞음) · `"aux"`(보조가 맨 앞에 한 장) · `"aux_flow"`(보조가 여러 장).',
       '- `usage`는 매번 할 일로 적으세요: "말할 때마다 대사 앞에 한 장". "감정이 크게 바뀔 때만"이라고 적으면 한 장도 안 나옵니다.',
+      '- 본문 AI가 그림을 통째로 빠뜨린 응답은 보조 AI가 채웁니다(`fill` — VN 무대를 켠 봇은 안 적어도 켜져 있음). 표정 칸에는 `fallback`을 적어 두세요.',
       '- 어떤 장면에서만 쓰는 그림은 팩을 따로 두고 `when`으로 닫으세요.',
     ],
     example: { assets: { by: 'main', packs: [{ id: 'ann_face', source: '제작자', format: '<img="{name}">', sep: '.', usage: '인물이 말할 때마다 대사 앞에 한 장', slots: [
@@ -3723,6 +3732,7 @@ function validateSchema(schema) {
       if (A.by != null && !['aux', 'aux_flow', 'main'].includes(A.by))
         err('$.assets.by', "by는 'aux'(맨 앞 1장), 'aux_flow'(서사 위치 여러 장) 또는 'main'");
       // v0.94 — 활성 모듈의 ⚙simcore-pack 매니페스트(팩 정의)를 런타임 병합할지 (옵트인)
+      if (A.fill != null && typeof A.fill !== 'boolean') err('$.assets.fill', 'fill은 true/false — 본문 AI가 그림 태그를 빠뜨린 응답을 보조가 채울지');
       if (A.moduleManifests != null && typeof A.moduleManifests !== 'boolean')
         err('$.assets.moduleManifests', 'moduleManifests는 true/false');
       if (!Array.isArray(A.packs)) err('$.assets.packs', 'packs 배열이 필요함');
@@ -5296,8 +5306,13 @@ function mainInjectionText(schema, lookup) {
   if ((schema?.assets?.by ?? 'aux') !== 'main') return '';
   const packs = openPacks(schema, lookup);
   if (!packs.length) return '';
-  const out = ['[Image tags] You may insert image tags in the narration.',
-    'Compose tag names ONLY from the values below. If unsure a combination exists, omit the tag entirely.'];
+  // "넣어도 된다"로 시작하면 모델이 통째로 건너뛰는 응답이 가끔 나온다 (유저 실기 2026-12-24 — 여섯 명 장면, 대사 18줄에 0장). 한 번 빠지면
+  // 다음 응답이 그걸 본받는다(콜드 스타트). 쓰임새(usage)를 적은 봇은 그 자리에 매번 넣으라고 한다 (v1.55.0)
+  const out = [packs.some((p) => p.usage)
+    ? '[Image tags] Insert image tags in the narration wherever a pack\'s "use for" note calls for one — in every reply, even if an earlier reply had none.'
+    : '[Image tags] You may insert image tags in the narration.',
+    'Compose tag names ONLY from the values below and never invent one. If no value fits, use the one marked (default); if none is marked, omit the tag.'];
+  const told = new Map();   // 긴 목록은 한 번만 — 여섯 명이 같은 표정 목록을 쓰면 여섯 벌이 실려 지시가 묻혔다 (14,000자 중 12,500자)
   for (const p of packs) {
     // ⚠ 구분자 좌우에 공백을 덧대는 건 sep이 눈에 보이는 문자일 때만 (v1.5.4).
     // sep=' '인 팩을 ` ${sep} `로 이으면 포맷 줄이 "who   outfit   [emo]" — 세 칸짜리
@@ -5309,7 +5324,9 @@ function mainInjectionText(schema, lookup) {
     out.push(`- pack "${p.id}": format ${p.format} · name = ${order}`);
     if (p.usage) out.push(`  use for: ${p.usage}`); // 쓰임새 — 팩이 여럿일 때 선택 기준 (v0.88)
     for (const s of p.slots || []) {
-      out.push(`  ${s.id}${s.optional ? ' (optional)' : ''}: ${(s.values || []).join(', ')}`);
+      const list = (s.values || []).join(', '), key = s.id + '\n' + list, seen = list.length > 60 ? told.get(key) : null;
+      if (!told.has(key)) told.set(key, p.id);
+      out.push(`  ${s.id}${s.optional ? ' (optional)' : ''}${s.fallback != null && (s.values || []).includes(s.fallback) ? ` (default: ${s.fallback})` : ''}: ${seen ? `same list as pack "${seen}"` : list}`);
     }
     if (p.chars && p.chars.length) out.push(`  for characters: ${p.chars.join(', ')}`);
   }
@@ -5420,6 +5437,92 @@ function auxImageSpec(schema, lookup) {
   return { instruction: lines.join('\n'), whoValues, slotIds: [...slotVals.keys()] };
 }
 
+// ── 빠진 그림 채우기 (v1.55.0, assets.fill) ─────────────────
+// 본문 AI가 그림을 고르는 봇(by: 'main')에서 태그가 통째로 빠진 응답이 가끔 온다. VN 무대는 인물 · 이름표 · 간격을 그 태그로 세우니 화면이 맨글이 되고,
+// 다음 응답이 그걸 본받아 계속 빠진다. 어차피 매 턴 부르는 보조에게 **대사 번호마다 누구 · 무슨 표정인지**만 묻고, 이름 조합과 자리는 여기서 정한다.
+// 번호는 서사에서 다시 세면 똑같이 나온다 — 인용(앵커)처럼 못 찾는 일이 없다.
+const SAID_RE = /^[ \t]*["“”「『]/;
+const FILL_MAX = 40;
+
+/** 켜져 있나 — VN 봇은 안 적어도 켜짐, 다른 봇은 fill: true일 때만 */
+function fillOn(schema) {
+  const A = schema?.assets;
+  return !!A && A.by === 'main' && (A.packs?.length ?? 0) > 0 && (typeof A.fill === 'boolean' ? A.fill : schema.vn?.on === true);
+}
+
+/** 대사로 시작하는 줄들 → [{ at, text, tagged }]. 울타리 코드와 <쪽지> 안은 뺀다 */
+function saidLines(text, ends) {
+  const out = [];
+  let at = 0, fence = false, memo = null;
+  for (const line of String(text ?? '').split('\n')) {
+    const t = line.trim();
+    if (/^(```|~~~)/.test(t)) fence = !fence;
+    else if (!fence) {
+      const open = /^<([a-zA-Z][\w-]*)>$/.exec(t);
+      if (memo) { if (t === `</${memo}>`) memo = null; } else if (open && text.includes(`</${open[1]}>`, at)) memo = open[1];
+      else if (SAID_RE.test(line)) out.push({ at, text: t, tagged: ends.has(text.slice(0, at).trimEnd().length) });
+    }
+    at += line.length + 1;
+  }
+  return out;
+}
+
+/** 이 응답에 물을 것 — { lines: [{ n, at, text }], people: Map(인물 → { pack, asks, fixed }), groups } 또는 null(멀쩡하거나 해당 없음) */
+function fillAsk(schema, lookup, narrative) {
+  if (!fillOn(schema) || !narrative) return null;
+  const text = String(narrative), ends = new Set();
+  let tags = 0;
+  for (const { re } of require('./vn').tagPatterns(schema.assets.packs)) for (const m of text.matchAll(re)) { const e = m.index + m[0].length; if (!ends.has(e)) { ends.add(e); tags++; } }
+  const said = saidLines(text, ends);
+  if (!said.length || tags >= Math.max(1, said.length * 0.25)) return null;   // 유저 대사가 섞여 있어 보통 절반쯤만 붙는다 — 넷에 하나도 안 되면 빠뜨린 것
+  const people = new Map(), groups = new Map();
+  for (const who of new Set(openPacks(schema, lookup).flatMap((p) => packChars(p)))) {
+    const cands = routePacks(schema, who, lookup), rest = (p) => (p.slots || []).filter((s) => s.id !== 'who');
+    const pack = cands.find((p) => rest(p).every((s) => s.optional || s.fallback != null || (s.values || []).length === 1)) || cands[0];
+    if (!pack) continue;
+    const asks = rest(pack).filter((s) => !s.optional && (s.values || []).length > 1), key = JSON.stringify(asks.map((s) => [s.id, s.values]));
+    people.set(who, { pack, asks, fixed: Object.fromEntries(rest(pack).filter((s) => (s.values || []).length === 1 && !s.optional).map((s) => [s.id, s.values[0]])) });
+    if (!groups.has(key)) groups.set(key, { who: [], asks });
+    groups.get(key).who.push(who);
+  }
+  const lines = said.filter((l) => !l.tagged).slice(0, FILL_MAX).map((l, i) => ({ n: i + 1, ...l }));
+  return people.size && lines.length ? { lines, people, groups: [...groups.values()] } : null;
+}
+
+/** 보조 프롬프트에 얹는 글 — 빠진 것이 없으면 '' */
+function fillInstruction(schema, lookup, narrative) {
+  const q = fillAsk(schema, lookup, narrative);
+  if (!q) return '';
+  const names = schema.vn?.names || {}, call = (w) => (typeof names[w] === 'string' && names[w] !== w ? `${w} = ${names[w]}` : w);
+  const cut = (t) => (t.length > 70 ? t.slice(0, 70) + '…' : t);
+  return [
+    `- 이번 서사는 대사 위에 붙을 그림이 빠졌다. 아래 번호의 대사마다 말한 사람과 그 표정을 최상위(changes 바깥) "faces" 배열에 적어라: [[번호, "인물", ${q.groups[0].asks.map((s) => `"${s.id}"`).join(', ') || '…'}], …]. 앞뒤 서술로 누가 말했는지 정한다. 아래 인물이 아닌 사람(유저 포함)의 대사와 누구 말인지 모르겠는 대사는 빼라.`,
+    ...q.groups.map((g) => `  인물 ${g.who.map(call).join(' · ')}${g.asks.map((s) => ` / ${s.id}: ${(s.values || []).join(', ')}`).join('')}`),
+    ...q.lines.map((l) => `  ${l.n}. ${cut(l.text)}`),
+  ].join('\n');
+}
+
+/** 보조가 적어 온 faces → 태그를 끼운 글. 대사 바로 윗줄 — 본문 AI가 제대로 썼을 때와 같은 모양이다. 반환 { text, placed } */
+function placeFaces(schema, lookup, content, faces, assetSet) {
+  const same = { text: content, placed: 0 }, q = Array.isArray(faces) ? fillAsk(schema, lookup, content) : null;
+  if (!q) return same;
+  const low = (x) => String(x ?? '').trim().toLowerCase(), names = Object.entries(schema.vn?.names || {});
+  const whoOf = (x) => [...q.people.keys()].find((w) => low(w) === low(x)) ?? names.find(([w, n]) => q.people.has(w) && low(n) === low(x))?.[0];
+  const at = new Map();
+  for (const f of faces) {
+    const row = Array.isArray(f) ? f : f && typeof f === 'object' ? [f.n, f.who] : null;
+    const line = row && q.lines.find((l) => l.n === Number(row[0])), who = row && whoOf(row[1]);
+    if (!line || !who || at.has(line.at)) continue;
+    const { pack, asks, fixed } = q.people.get(who), choice = { ...fixed, who };
+    asks.forEach((s, i) => { const v = Array.isArray(f) ? row[i + 2] : f[s.id]; choice[s.id] = (s.values || []).find((x) => low(x) === low(v)) ?? s.fallback ?? s.values[0]; });
+    const hit = resolveInPack(pack, choice, assetSet);
+    if (hit) at.set(line.at, renderTag(pack, hit.name, hit.used));
+  }
+  let text = content;
+  for (const [i, tag] of [...at].sort((a, b) => b[0] - a[0])) text = text.slice(0, i) + tag + '\n' + text.slice(i);
+  return { text, placed: at.size };
+}
+
 // ── 모듈 팩 매니페스트 (v0.94) ────────────────────────────────
 // 치명적 배포 구멍의 처방: 이미지는 모듈에 실어 보낼 수 있는데(module_assets) 팩 정의 —
 // 에셋 지침(format·슬롯·usage·when) — 는 스키마에만 살아서, 에셋 애드온을 모듈로 낼 방법이
@@ -5485,7 +5588,7 @@ module.exports = {
   packOpen, openPacks, packChars, whoSlot, routePack, routePacks,
   composeName, renderTag, resolveInPack, resolveImage, findAnchor, placeImages,
   IMG_EXT_RE, stripImgExt, variantOf, assetNameSet, variantGroups,
-  mainInjectionText, auxImageSpec,
+  mainInjectionText, auxImageSpec, fillOn, fillAsk, fillInstruction, placeFaces,
   MANIFEST_COMMENT, isManifestComment, parseManifest, mergeModulePacks,
 };
 
@@ -15379,7 +15482,7 @@ SimCore.define("engine", function (require, module, exports) {
 // }
 
 const { compile, evaluate, truthy, itemExpiry, itemValue } = require('./expr');
-const { mainInjectionText, auxImageSpec } = require('./assets');
+const { mainInjectionText, auxImageSpec, fillInstruction } = require('./assets');
 const { SCN_IDX, SCN_TURNS, scenarioConfig, currentActIndex, scenarioExposedVal, scenarioTransition,
   scenarioInjectionText } = require('./scenario');
 const { timeConfig, exposedValues, parseStart, epochFrom, calendarOf, formatDate, formatClock, clockExposed, parseClockText,
@@ -15463,6 +15566,7 @@ function dayCloseAction(schema) {
 
 // 갈림길이 걸려 있는 동안 매 전송 덧붙는다 — 지시문은 AI가 모르는 것만 말한다는 원칙대로,
 // 선택지 내용은 안 싣는다(그건 유저 상태창의 것이다). 모델이 대신 골라 버리는 것만 막는다.
+const VN_TAG_REMINDER = '[그림] 위 [Image tags]의 인물이 말할 때마다 그 대사 바로 윗줄에 그 인물의 그림 태그를 한 줄씩 넣어라. 여럿이 말하는 장면이어도, 앞 응답에 태그가 없었어도 빠뜨리지 마라.';
 const DEFAULT_CHOICE_WAIT =
   '[선택 대기] 유저에게 선택지가 제시되어 있고 아직 고르지 않았다. 대신 선택하거나 재촉하지 말고, '
   + '어느 쪽으로도 결과를 확정하지 않는 서술을 하라.';
@@ -16864,6 +16968,9 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   if (ps.systemGuide) lines.push(ps.systemGuide);
   else if (schema.vars.length) lines.push(DEFAULT_SYSTEM_GUIDE);
 
+  // 3.94 그림 한 줄 더 (v1.55.0) — VN 무대는 대사 위의 태그로 인물 · 이름표 · 간격을 세운다. 목록이 길어 지시가 묻히니 생성 가까이서 다시 짚는다
+  if (schema.vn?.on === true && mainInjectionText(schema, lookup)) lines.push(VN_TAG_REMINDER);
+
   // 3.95 막간 (v1.5.0) — 맨 끝자리다. 이번 턴의 가장 센 제약이라 생성에 제일 가까이 둔다.
   // (페르소나 칸 자체를 프롬프트에서 걷어내는 일은 어댑터 몫 — 엔진은 리수 DB를 모른다)
   if (offstageFired(schema, state) && ps.offstageGuide !== false) {
@@ -18236,6 +18343,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   // 브리지 템플릿 굽기(allowAll)에는 안 얹는다 — 브리지는 changes/reasons만 회수한다 (retro 제약).
   const imgSpec = (!opts.allowAll && state)
     ? auxImageSpec(schema, makeLookup(schema, state.vars)).instruction : '';
+  // 본문 AI가 그림 태그를 빠뜨린 응답 — 대사마다 누구 · 무슨 표정인지 묻는다 (v1.55.0). 멀쩡한 응답에는 한 글자도 안 는다
+  const faceAsk = (!opts.allowAll && state) ? fillInstruction(schema, makeLookup(schema, state.vars), narrative) : '';
 
   // VN 무대 (v1.29.0, 옵트인) — 장소가 바뀐 문단의 인용을 같이 받는다. 배경이 장소를 쓰고, 장소를 읽을 변수가 있을 때만
   const vnCfg = (!opts.allowAll && state) ? vnMod.vnConfig(schema) : null;
@@ -18381,6 +18490,7 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
       : (schema.suggest ? '변화가 없으면 changes와 reasons는 빈 객체로 두되 suggest는 항상 채워라' : '변화가 없으면 {"changes": {}, "reasons": {}}'),
     clockAsk ? '시간이 흘렀으면 최상위에 "clock"을 더하라 — 예: {"changes": {…}, "reasons": {…}, "clock": "18:30"}' : null,
     sheetAsk ? `시트 메모${sheetAsk.moment ? '·일단락' : ''}은 최상위에 — 예: {"changes": {…}, "reasons": {…}, "sheet_notes": {"${sheetAsk.ids[0]}": "왼팔을 다쳤다"}${sheetAsk.moment ? ', "sheet_moment": true' : ''}}` : null,
+    faceAsk || null,
     imgSpec ? '' : null,
     imgSpec || null,
     movePlace ? '' : null,
@@ -18434,7 +18544,8 @@ function auxOutputBudget(schema, state, text) {
  *
  * @param state 이미지 팩 게이트(when) 판정용. 없으면 팩 존재만으로 본다.
  */
-function auxHasWork(schema, state = null) {
+function auxHasWork(schema, state = null, narrative = null) {
+  if (state && narrative && fillInstruction(schema, makeLookup(schema, state.vars), narrative)) return true;   // 빠진 그림 (v1.55.0)
   if ((schema?.updater?.allow?.length ?? 0) > 0) return true;
   if (schema?.suggest) return true;
   if (boardMod.boardConfig(schema)) return true; // 보드 턴 갱신이 이 호출에 얹혀 간다 (v0.95)
@@ -18719,7 +18830,7 @@ function parseAuxResponse(text) {
   const obj = extractJsonObject(text, 'changes');
   if (!obj) return null;
   // (함수 안에 두는 이유: test-parse가 이 함수를 단독 추출해 평가한다)
-  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at'];
+  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at', 'faces'];
   // (v1.14.5) 아는 최상위 키가 하나도 없는 객체({"delta":…})는 형식 위반 — "변화 없음"으로 삼키면 어댑터의 재시도 기회를 잃는다
   if (!KNOWN_AUX_KEYS.some((k) => k in obj)) return null;
   const changes = (obj.changes && typeof obj.changes === 'object' && !Array.isArray(obj.changes)) ? { ...obj.changes } : {};
@@ -18736,6 +18847,7 @@ function parseAuxResponse(text) {
     conflicts,
     detected: Array.isArray(obj.detected) ? obj.detected : null, // 감지 신고 (v0.74) — 다음 턴 1회 해제
     image: obj.image ?? null, images: Array.isArray(obj.images) ? obj.images : null,
+    faces: Array.isArray(obj.faces) ? obj.faces : null,   // 빠진 그림 (v1.55.0) — 정제는 assets.placeFaces가
     // 커뮤니티 보드 델타 (v0.95) — 정제는 board 모듈이. 현재 화제 기사(v1.1.0)는 board 안의
     // "hot"이 규격이지만, 모델이 최상위에 내는 경우가 잦아 여기서 board로 접어 넣는다 (관대 수용)
     board: (obj.hot && typeof obj.hot === 'object')
@@ -39824,7 +39936,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           ['aux_flow', '보조 모델 · 서사 위치에 여러 장'],
           ['main', '메인 모델 · 매 턴 지침 전송'],
         ], (x) => { if (x === 'aux') delete a.by; else a.by = x; rerender(); }),
-        '보조 모델 경로는 실존 대조와 폴백을 사용해요. 서사 위치 방식은 인용할 문장을 찾지 못하면 해당 이미지를 생략합니다.')));
+        '보조 모델 경로는 실존 대조와 폴백을 사용해요. 서사 위치 방식은 인용할 문장을 찾지 못하면 해당 이미지를 생략합니다.'),
+        a.by === 'main' ? pair('빠진 그림 채우기', bindSelect(a.fill === true ? 'on' : a.fill === false ? 'off' : '', [
+          ['', `기본 — VN 무대를 켠 봇에서만 (지금: ${schema.vn?.on === true ? '켬' : '끔'})`], ['on', '켬'], ['off', '끔'],
+        ], (x) => { if (x) a.fill = x === 'on'; else delete a.fill; rerender(); }),
+          '메인 모델이 그림 태그를 빠뜨린 응답이면 보조 모델이 대사마다 누구의 무슨 표정인지 골라 채워요. 멀쩡한 응답에는 아무 일도 안 해요.') : null));
     } else {
       controls.appendChild(h('div', { class: 'sce-assets-mode' },
         h('div', { class: 'sce-hint', style: 'margin:0' }, '아직 활성화된 팩이 없어요. 자동 감지하거나 빈 팩을 추가해 시작하세요.')));
@@ -52445,6 +52561,26 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     } catch (e) { console.log('[simcore] 이미지 처리 오류:', e.message); return content; }
   }
 
+  /** 본문 AI가 그림 태그를 빠뜨린 응답 — 보조가 고른 faces를 대사 윗줄에 끼운다 (by: 'main', v1.55.0). 빠진 게 없으면 그대로 */
+  async function fillFaces(content, faces) {
+    try {
+      if (!Array.isArray(faces) || !assetsMod.fillOn(schema)) return content;
+      const r = assetsMod.placeFaces(schema, engine.makeLookup(schema, session.current.vars), content, faces, await getAssetNameSet());
+      if (r.placed) { lastAux.status = `${lastAux.status || ''} · 🖼 빠진 그림 ${r.placed}장 채움`; console.log('[simcore] 빠진 그림 채움:', r.placed + '장'); }
+      return r.text;
+    } catch (e) { console.log('[simcore] 빠진 그림 처리 오류:', e.message); return content; }
+  }
+  /** 늦게 온 보조 답(지연 경로)의 faces — 이미 저장된 메시지에 소급한다. 그 자리가 그 응답이 아니면 손대지 않는다 */
+  async function fillSaved(chaIdx, chatIdx, outIndex, faces) {
+    if (!Array.isArray(faces) || !faces.length) return;
+    const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx), msg = chat?.message?.[outIndex];
+    if (!msg || msg.role !== 'char' || typeof msg.data !== 'string' || !msg.data.includes(`⟦simcore:${outIndex}⟧`)) return;
+    const bare = stripMarkers(msg.data), full = await fillFaces(bare, faces);
+    if (full === bare) return;
+    msg.data = full + `\n\n⟦simcore:${outIndex}⟧`;
+    await Risuai.setChatToIndex(chaIdx, chatIdx, chat);
+  }
+
   // ── 마커 유실 자가 복구 (v0.89.2) ──
   // 마커는 output 반환값(파이프라인 13단계)으로 붙지만, 그 뒤에 도는 스크립트 —
   // 특히 Lua onOutput에서 setChat으로 메시지를 다시 쓰는 트리거(챕터요약 등) — 가
@@ -52705,7 +52841,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       const allowCount = schema.updater?.allow?.length ?? 0;
       // ⚠ 호출 여부는 허용 변수 개수로 정하지 않는다. 이미지와 행동 제안이 이 호출에
       // 얹혀 가기 때문이다 — 변수 0개(에셋 전용) 봇에서 개수로 끊으면 이미지가 영영 안 붙었다.
-      const hasWork = engine.auxHasWork(schema, session.current);
+      const hasWork = engine.auxHasWork(schema, session.current, content);
       console.log('[simcore] output 처리 시작:', { outIndex, mode, allowCount, hasWork });
       if (mode === 'off') {
         lastAux = { status: '호출 건너뜀 — 설정값이 off', raw: '', applied: 0 };
@@ -52749,6 +52885,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         if (auxPrompt.includes('시스템 상점 첫 입고')) auxCap += 2400;
         if (auxPrompt.includes('게시판은 세계와 함께 굴러간다')) auxCap += 800;
         if (auxPrompt.includes('주기 기사]')) auxCap += 400;
+        if (auxPrompt.includes('최상위(changes 바깥) "faces"')) auxCap += 600;   // 빠진 그림 — 대사 마흔 줄까지 (v1.55.0)
         if (auxPrompt.includes('[생방송 채팅]')) auxCap += 700;        // 라이브 채팅 8~12줄 (v1.42.0)
         if (auxPrompt.includes('먼저 메시지를 보낼')) auxCap += 300;   // 메신저 선톡 (v1.2.0)
         if (auxPrompt.includes('먼저 편지를 보낼')) auxCap += 700;     // 편지 선톡 (v1.13.2 medium 'letter' — 한 통 600자)
@@ -52796,6 +52933,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
             lastChangeLog = [...lastChangeLog, ...amended.changeLog];
             lastAux.applied = amended.changeLog.length;
             await mirrorVars(ca0, ci0);
+            try { await fillSaved(ca0, ci0, outIndex, parsed.faces); } catch (e) { console.log('[simcore] 빠진 그림 소급 실패:', e.message); }
             try { await syncControls(); } catch {} // 소급 적용분(제안 포함)을 조작줄에 반영
             console.log('[simcore] 델타 지연 적용:', amended.changeLog.length + '건',
               amended.changeLog.map((c) => c.id).join(', ') || '(없음)');
@@ -52833,6 +52971,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (mode === 'aux') {
         if ((schema.assets?.by ?? 'aux') === 'aux_flow') content = await resolveImagesFlow(content, r.auxParsed?.images);
         else imgTag = await resolveImageTag(r.auxParsed?.image);
+        content = await fillFaces(content, r.auxParsed?.faces);
       }
       lastChangeLog = r.changeLog;
       lastOutIndex = outIndex;

@@ -747,6 +747,27 @@ async function bootLive(mutate, worldPatch) {
     ck('실부팅 flow: 못 찾은 인용 장은 생략 (2장만)', (outF.match(/<img=/g) || []).length === 2, '');
     ck('실부팅 flow: 마커 유지', /⟦simcore:1⟧$/.test(outF), outF.slice(-30));
 
+    if (global.__unload) global.__unload();
+  }
+
+  // ── 배선: 본문 AI가 태그를 빠뜨린 응답 (v1.55.0, 유저 실기 2026-12-24) — 같은 보조 호출이 채운다 ──
+  {
+    const w3 = await bootLive((s) => { s.assets.by = 'main'; s.assets.fill = true; });
+    const hk = global.__hooks ?? {};
+    w3.chars[0].additionalAssets.push(['Hiromi_neutral', 'c.png', 'png']);
+    w3.auxResult = '{"changes":{},"reasons":{},"faces":[[1,"Hiromi","angry"],[2,"Seiko","neutral"]]}';
+    await hk.beforeRequest([{ role: 'user', content: '가자' }], 'model');
+    const outM = await hk.output('히로미가 문을 박찼다.\n\n"비켜!"\n\n세이코가 고개를 저었다.\n\n"안 돼."');
+    ck('★ 실부팅 main: 빠진 태그를 대사 윗줄에 채운다', outM.includes('<img="Hiromi_angry">\n"비켜!"') && outM.includes('<img="Seiko_neutral">\n"안 돼."') && /⟦simcore:1⟧$/.test(outM), outM);
+    w3.chats['c-sim:0'].message.push({ role: 'char', data: outM }, { role: 'user', data: '다음' });
+    await hk.beforeRequest([{ role: 'user', content: '다음' }], 'model');
+    const good = '<img="Hiromi_angry">\n"좋아."\n\n비가 온다.', outG = await hk.output(good);
+    ck('실부팅 main: 멀쩡한 응답은 한 글자도 안 바뀐다', outG.startsWith(good) && outG.replace(good, '').trim() === '⟦simcore:3⟧', outG);
+    if (global.__unload) global.__unload();
+  }
+  {
+    const w2 = await bootLive((s) => { s.assets.by = 'aux_flow'; });
+    const hk = global.__hooks ?? {};
     // 다음 턴: 전부 못 찾는 앵커 → 첫 장 맨 앞 강등
     w2.chats['c-sim:0'].message.push({ role: 'char', data: '첫 응답' }, { role: 'user', data: '다음' });
     w2.auxResult = '{"changes":{},"reasons":{},"images":[{"who":"Hiromi","emo":"angry","anchor":"어디에도 없는 문장"}]}';

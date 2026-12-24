@@ -14,7 +14,7 @@
 // }
 
 const { compile, evaluate, truthy, itemExpiry, itemValue } = require('./expr');
-const { mainInjectionText, auxImageSpec } = require('./assets');
+const { mainInjectionText, auxImageSpec, fillInstruction } = require('./assets');
 const { SCN_IDX, SCN_TURNS, scenarioConfig, currentActIndex, scenarioExposedVal, scenarioTransition,
   scenarioInjectionText } = require('./scenario');
 const { timeConfig, exposedValues, parseStart, epochFrom, calendarOf, formatDate, formatClock, clockExposed, parseClockText,
@@ -98,6 +98,7 @@ function dayCloseAction(schema) {
 
 // 갈림길이 걸려 있는 동안 매 전송 덧붙는다 — 지시문은 AI가 모르는 것만 말한다는 원칙대로,
 // 선택지 내용은 안 싣는다(그건 유저 상태창의 것이다). 모델이 대신 골라 버리는 것만 막는다.
+const VN_TAG_REMINDER = '[그림] 위 [Image tags]의 인물이 말할 때마다 그 대사 바로 윗줄에 그 인물의 그림 태그를 한 줄씩 넣어라. 여럿이 말하는 장면이어도, 앞 응답에 태그가 없었어도 빠뜨리지 마라.';
 const DEFAULT_CHOICE_WAIT =
   '[선택 대기] 유저에게 선택지가 제시되어 있고 아직 고르지 않았다. 대신 선택하거나 재촉하지 말고, '
   + '어느 쪽으로도 결과를 확정하지 않는 서술을 하라.';
@@ -1499,6 +1500,9 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   if (ps.systemGuide) lines.push(ps.systemGuide);
   else if (schema.vars.length) lines.push(DEFAULT_SYSTEM_GUIDE);
 
+  // 3.94 그림 한 줄 더 (v1.55.0) — VN 무대는 대사 위의 태그로 인물 · 이름표 · 간격을 세운다. 목록이 길어 지시가 묻히니 생성 가까이서 다시 짚는다
+  if (schema.vn?.on === true && mainInjectionText(schema, lookup)) lines.push(VN_TAG_REMINDER);
+
   // 3.95 막간 (v1.5.0) — 맨 끝자리다. 이번 턴의 가장 센 제약이라 생성에 제일 가까이 둔다.
   // (페르소나 칸 자체를 프롬프트에서 걷어내는 일은 어댑터 몫 — 엔진은 리수 DB를 모른다)
   if (offstageFired(schema, state) && ps.offstageGuide !== false) {
@@ -2871,6 +2875,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   // 브리지 템플릿 굽기(allowAll)에는 안 얹는다 — 브리지는 changes/reasons만 회수한다 (retro 제약).
   const imgSpec = (!opts.allowAll && state)
     ? auxImageSpec(schema, makeLookup(schema, state.vars)).instruction : '';
+  // 본문 AI가 그림 태그를 빠뜨린 응답 — 대사마다 누구 · 무슨 표정인지 묻는다 (v1.55.0). 멀쩡한 응답에는 한 글자도 안 는다
+  const faceAsk = (!opts.allowAll && state) ? fillInstruction(schema, makeLookup(schema, state.vars), narrative) : '';
 
   // VN 무대 (v1.29.0, 옵트인) — 장소가 바뀐 문단의 인용을 같이 받는다. 배경이 장소를 쓰고, 장소를 읽을 변수가 있을 때만
   const vnCfg = (!opts.allowAll && state) ? vnMod.vnConfig(schema) : null;
@@ -3016,6 +3022,7 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
       : (schema.suggest ? '변화가 없으면 changes와 reasons는 빈 객체로 두되 suggest는 항상 채워라' : '변화가 없으면 {"changes": {}, "reasons": {}}'),
     clockAsk ? '시간이 흘렀으면 최상위에 "clock"을 더하라 — 예: {"changes": {…}, "reasons": {…}, "clock": "18:30"}' : null,
     sheetAsk ? `시트 메모${sheetAsk.moment ? '·일단락' : ''}은 최상위에 — 예: {"changes": {…}, "reasons": {…}, "sheet_notes": {"${sheetAsk.ids[0]}": "왼팔을 다쳤다"}${sheetAsk.moment ? ', "sheet_moment": true' : ''}}` : null,
+    faceAsk || null,
     imgSpec ? '' : null,
     imgSpec || null,
     movePlace ? '' : null,
@@ -3069,7 +3076,8 @@ function auxOutputBudget(schema, state, text) {
  *
  * @param state 이미지 팩 게이트(when) 판정용. 없으면 팩 존재만으로 본다.
  */
-function auxHasWork(schema, state = null) {
+function auxHasWork(schema, state = null, narrative = null) {
+  if (state && narrative && fillInstruction(schema, makeLookup(schema, state.vars), narrative)) return true;   // 빠진 그림 (v1.55.0)
   if ((schema?.updater?.allow?.length ?? 0) > 0) return true;
   if (schema?.suggest) return true;
   if (boardMod.boardConfig(schema)) return true; // 보드 턴 갱신이 이 호출에 얹혀 간다 (v0.95)
@@ -3354,7 +3362,7 @@ function parseAuxResponse(text) {
   const obj = extractJsonObject(text, 'changes');
   if (!obj) return null;
   // (함수 안에 두는 이유: test-parse가 이 함수를 단독 추출해 평가한다)
-  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at'];
+  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at', 'faces'];
   // (v1.14.5) 아는 최상위 키가 하나도 없는 객체({"delta":…})는 형식 위반 — "변화 없음"으로 삼키면 어댑터의 재시도 기회를 잃는다
   if (!KNOWN_AUX_KEYS.some((k) => k in obj)) return null;
   const changes = (obj.changes && typeof obj.changes === 'object' && !Array.isArray(obj.changes)) ? { ...obj.changes } : {};
@@ -3371,6 +3379,7 @@ function parseAuxResponse(text) {
     conflicts,
     detected: Array.isArray(obj.detected) ? obj.detected : null, // 감지 신고 (v0.74) — 다음 턴 1회 해제
     image: obj.image ?? null, images: Array.isArray(obj.images) ? obj.images : null,
+    faces: Array.isArray(obj.faces) ? obj.faces : null,   // 빠진 그림 (v1.55.0) — 정제는 assets.placeFaces가
     // 커뮤니티 보드 델타 (v0.95) — 정제는 board 모듈이. 현재 화제 기사(v1.1.0)는 board 안의
     // "hot"이 규격이지만, 모델이 최상위에 내는 경우가 잦아 여기서 board로 접어 넣는다 (관대 수용)
     board: (obj.hot && typeof obj.hot === 'object')

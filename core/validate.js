@@ -1127,6 +1127,7 @@ function validateSchema(schema) {
       if (A.by != null && !['aux', 'aux_flow', 'main'].includes(A.by))
         err('$.assets.by', "by는 'aux'(맨 앞 1장), 'aux_flow'(서사 위치 여러 장) 또는 'main'");
       // v0.94 — 활성 모듈의 ⚙simcore-pack 매니페스트(팩 정의)를 런타임 병합할지 (옵트인)
+      if (A.fill != null && typeof A.fill !== 'boolean') err('$.assets.fill', 'fill은 true/false — 본문 AI가 그림 태그를 빠뜨린 응답을 보조가 채울지');
       if (A.moduleManifests != null && typeof A.moduleManifests !== 'boolean')
         err('$.assets.moduleManifests', 'moduleManifests는 true/false');
       if (!Array.isArray(A.packs)) err('$.assets.packs', 'packs 배열이 필요함');

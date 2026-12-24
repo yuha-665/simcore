@@ -26,7 +26,7 @@ const MAIN = {
   ],
   updater: { allow: [{ id: 'mood', maxDelta: 5 }] }, promptState: { template: '{date} {clock} · {gold}원' },
   statusUI: { mode: 'auto', groups: [{ label: '지금', items: [{ var: 'gold' }] }], start: true, panels: true, hidePanelActions: true, startTemplate: '<div><button class="sim-hit sim-hitact-easy">쉬움</button><button class="sim-hit sim-hitstart-guide">게임 방법</button><button class="sim-hit sim-hitstart-go">시작</button>{opens}</div>', startText: '시작 — {gold}원' },
-  assets: { by: 'main', moduleManifests: true, packs: [{ id: 'face', source: '시험', format: '<img="{name}">', sep: '.', when: 'here', usage: '말할 때마다 한 장', chars: ['ann', 'bell'], verify: false, enabled: true,
+  assets: { by: 'main', moduleManifests: true, fill: true, packs: [{ id: 'face', source: '시험', format: '<img="{name}">', sep: '.', when: 'here', usage: '말할 때마다 한 장', chars: ['ann', 'bell'], verify: false, enabled: true,
     slots: [{ id: 'who', label: '사람', values: ['ann', 'bell'] }, { id: 'face', label: '표정', values: ['smile', 'surprised', 'angry', 'sad'], optional: true, fallback: 'smile' }] }] },
   schedule: { label: '이번 주', icon: '🗓️', settleDay: '일', restWord: '쉼', restDays: { '1일': ['토'], '2일': ['수', '토'] },
     crew: [{ id: 'ann', label: '앤', job: 'job_ann', rest: 'rest_ann', when: 'here', info: '기분 {mood}' }],

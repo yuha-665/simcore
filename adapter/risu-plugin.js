@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.54.0
-//@display-name SimCore (시뮬 엔진) v1.54.0 📱 좁은 화면 · 규격서 빈칸
+//@version 1.55.0
+//@display-name SimCore (시뮬 엔진) v1.55.0 🖼 빠진 그림 채우기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,13 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.55.0 ───────────────────────────────────────────────
+// 대사 간격과 이름표가 또 빠지던 것 (2026-12-24 실기 — 여섯 명이 나온 응답). 화면 문제가 아니라 본문 AI가 그림 태그를 한 장도 안 쓴 응답이었다(대사 18줄에 0장).
+// - assets.fill — 태그가 빠진 응답이면, 어차피 매 턴 부르는 보조 AI에게 대사 번호마다 누구 · 무슨 표정인지만 묻고 태그는 플러그인이 끼운다. 저장된 글에도 들어가
+//   다음 응답이 빠진 것을 본받지 않는다. 멀쩡한 응답에는 한 글자도 안 보탠다. VN 무대를 켠 봇은 기본으로 켜져 있다([에셋 관리자] → 삽입 주체가 메인일 때).
+// - 본문 AI에게 가는 그림 안내 — "넣어도 된다"를 "매 응답 넣어라"로(쓰임새를 적은 팩), 여러 사람이 같은 표정 목록을 쓰면 한 번만 적는다. 여섯 명 봇이 14,000자 → 7,200자.
+//   VN 봇에는 맨 끝에서 한 줄로 다시 짚는다.
 //
 // ── v1.54.0 ───────────────────────────────────────────────
 // 규격서의 빈칸을 채운다 (2026-12-24) — 심코어를 모르는 AI에게 규격서만 주고 설원 봇(`설원/`)을 쓰게 했더니 나온 것들. 목록과 답은 docs/규격서-빈칸.md
@@ -6830,6 +6837,26 @@
     } catch (e) { console.log('[simcore] 이미지 처리 오류:', e.message); return content; }
   }
 
+  /** 본문 AI가 그림 태그를 빠뜨린 응답 — 보조가 고른 faces를 대사 윗줄에 끼운다 (by: 'main', v1.55.0). 빠진 게 없으면 그대로 */
+  async function fillFaces(content, faces) {
+    try {
+      if (!Array.isArray(faces) || !assetsMod.fillOn(schema)) return content;
+      const r = assetsMod.placeFaces(schema, engine.makeLookup(schema, session.current.vars), content, faces, await getAssetNameSet());
+      if (r.placed) { lastAux.status = `${lastAux.status || ''} · 🖼 빠진 그림 ${r.placed}장 채움`; console.log('[simcore] 빠진 그림 채움:', r.placed + '장'); }
+      return r.text;
+    } catch (e) { console.log('[simcore] 빠진 그림 처리 오류:', e.message); return content; }
+  }
+  /** 늦게 온 보조 답(지연 경로)의 faces — 이미 저장된 메시지에 소급한다. 그 자리가 그 응답이 아니면 손대지 않는다 */
+  async function fillSaved(chaIdx, chatIdx, outIndex, faces) {
+    if (!Array.isArray(faces) || !faces.length) return;
+    const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx), msg = chat?.message?.[outIndex];
+    if (!msg || msg.role !== 'char' || typeof msg.data !== 'string' || !msg.data.includes(`⟦simcore:${outIndex}⟧`)) return;
+    const bare = stripMarkers(msg.data), full = await fillFaces(bare, faces);
+    if (full === bare) return;
+    msg.data = full + `\n\n⟦simcore:${outIndex}⟧`;
+    await Risuai.setChatToIndex(chaIdx, chatIdx, chat);
+  }
+
   // ── 마커 유실 자가 복구 (v0.89.2) ──
   // 마커는 output 반환값(파이프라인 13단계)으로 붙지만, 그 뒤에 도는 스크립트 —
   // 특히 Lua onOutput에서 setChat으로 메시지를 다시 쓰는 트리거(챕터요약 등) — 가
@@ -7090,7 +7117,7 @@
       const allowCount = schema.updater?.allow?.length ?? 0;
       // ⚠ 호출 여부는 허용 변수 개수로 정하지 않는다. 이미지와 행동 제안이 이 호출에
       // 얹혀 가기 때문이다 — 변수 0개(에셋 전용) 봇에서 개수로 끊으면 이미지가 영영 안 붙었다.
-      const hasWork = engine.auxHasWork(schema, session.current);
+      const hasWork = engine.auxHasWork(schema, session.current, content);
       console.log('[simcore] output 처리 시작:', { outIndex, mode, allowCount, hasWork });
       if (mode === 'off') {
         lastAux = { status: '호출 건너뜀 — 설정값이 off', raw: '', applied: 0 };
@@ -7134,6 +7161,7 @@
         if (auxPrompt.includes('시스템 상점 첫 입고')) auxCap += 2400;
         if (auxPrompt.includes('게시판은 세계와 함께 굴러간다')) auxCap += 800;
         if (auxPrompt.includes('주기 기사]')) auxCap += 400;
+        if (auxPrompt.includes('최상위(changes 바깥) "faces"')) auxCap += 600;   // 빠진 그림 — 대사 마흔 줄까지 (v1.55.0)
         if (auxPrompt.includes('[생방송 채팅]')) auxCap += 700;        // 라이브 채팅 8~12줄 (v1.42.0)
         if (auxPrompt.includes('먼저 메시지를 보낼')) auxCap += 300;   // 메신저 선톡 (v1.2.0)
         if (auxPrompt.includes('먼저 편지를 보낼')) auxCap += 700;     // 편지 선톡 (v1.13.2 medium 'letter' — 한 통 600자)
@@ -7181,6 +7209,7 @@
             lastChangeLog = [...lastChangeLog, ...amended.changeLog];
             lastAux.applied = amended.changeLog.length;
             await mirrorVars(ca0, ci0);
+            try { await fillSaved(ca0, ci0, outIndex, parsed.faces); } catch (e) { console.log('[simcore] 빠진 그림 소급 실패:', e.message); }
             try { await syncControls(); } catch {} // 소급 적용분(제안 포함)을 조작줄에 반영
             console.log('[simcore] 델타 지연 적용:', amended.changeLog.length + '건',
               amended.changeLog.map((c) => c.id).join(', ') || '(없음)');
@@ -7218,6 +7247,7 @@
       if (mode === 'aux') {
         if ((schema.assets?.by ?? 'aux') === 'aux_flow') content = await resolveImagesFlow(content, r.auxParsed?.images);
         else imgTag = await resolveImageTag(r.auxParsed?.image);
+        content = await fillFaces(content, r.auxParsed?.faces);
       }
       lastChangeLog = r.changeLog;
       lastOutIndex = outIndex;

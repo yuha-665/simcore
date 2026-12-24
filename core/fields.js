@@ -345,6 +345,7 @@ const FIELDS = {
   assets: { title: '에셋 팩', f: [
     { k: 'by', kind: 'pick', label: '그림을 고르는 쪽', of: [['main', '본문 AI가 글 속에'], ['aux', '보조 AI가 맨 앞에 한 장'], ['aux_flow', '보조 AI가 글 사이에 여러 장']] },
     { k: 'moduleManifests', kind: 'bool', label: '모듈이 가져온 팩도 쓰기' },
+    { k: 'fill', kind: 'bool', label: '빠진 그림 채우기', help: '본문 AI가 그림 태그를 빠뜨린 응답이면 보조 AI가 대사마다 채워요. VN 무대를 켠 봇은 안 적어도 켜져 있어요' },
     { k: 'packs', kind: 'rows', of: 'assets.pack', label: '팩' },
   ] },
   'assets.pack': { title: '팩', f: [

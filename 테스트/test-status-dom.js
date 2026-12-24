@@ -33,7 +33,7 @@ const HOST = `
   const bio = JSON.parse(fs.readFileSync(__P('../바이오로이드/바이오로이드-스키마.json'), 'utf8'));
   const code = `${CORE};
     const R = SimCore.require, engine = R('engine'), { renderStatusHtml } = R('render');
-    let schema, session, hitState = 'on', hitDoc, lastOutIndex = -1, histStates = new Map(), lastChangeLog = [], viewLen = 0, turn = false, startBoxed = false, startDrawn = 0, refreshNonce = 0;
+    let schema, session, hitState = 'on', hitDoc, lastOutIndex = -1, histStates = new Map(), lastChangeLog = [], viewLen = 0, turn = false, startDrawn = 0, refreshNonce = 0, startBoxed = false, startBoxing = false; const startOpts = (more = {}) => ({ includeStyle: true, uid: 'start', opens: statusOpens(), ...more }), inlineRaw = async (h) => h;
     const turnLocked = () => turn, statusOpens = () => [{ key: 'party', label: '태블릿', icon: '📟' }], humanCond = (x) => x;
     ${['function safeAvailability(', 'function currentActionStates()', 'async function safeCall(', 'function vnFree(', 'async function vnList(', 'function chatPrefix(', 'async function refreshStatusDom()', 'async function startBox()'].map(fnOf).join('\n')}
     ${HOST}

@@ -111,6 +111,7 @@ const BASE_CSS = `
    mainDom 권한이 없으면 그냥 표시용 범례다 (기존 동작 그대로) */
 .sim-hit{cursor:pointer}
 .sim-hit:hover{filter:brightness(1.25)}
+.sim-noclick{margin-bottom:10px;padding:9px 12px;border:1px solid #ffce6b;border-radius:8px;color:#ffe2a8;background:rgba(255,206,107,.14);font-size:.92em}
 .sim-action-hint{flex-basis:100%;font-size:.78em;opacity:.55;margin-bottom:1px}
 .sim-action{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:8px;border:1px solid rgba(128,128,128,.4);font-size:.88em;background:transparent}
 .sim-action-glyph{font-size:1.15em;line-height:1}
@@ -272,6 +273,8 @@ function decodeHitClass(className) {
   if (m) return { kind: 'action', id: m[1] };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitopen-([A-Za-z0-9_-]+)/);   // 게임 패널 단추 (v1.49.0)
   if (m) return { kind: 'open', key: m[1] };
+  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitstart-(go|guide)(?=\s|$)/);   // 첫 화면의 [시작] · [게임 방법] (v1.50.0)
+  if (m) return { kind: 'start', op: m[1] };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitchoice-(\d+)/);
   if (m) return { kind: 'choice', idx: Number(m[1]) };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitsug-(\d+)/); // 다음 행동 제안 칩 (v0.43, 조작줄 전용)
@@ -434,7 +437,18 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   let inner = '';
   let blockFirst = false; // 템플릿 첫 줄이 블록 태그 — 상태창을 <div>로 시작해 머리 줄째 HTML 블록으로 낸다 (v1.21.3)
 
-  if (ui.mode === 'template' && (ui.template || (ui.templates || []).length)) {
+  // 새 채팅의 첫 화면 (v1.50.0, statusUI.startTemplate) — 상태창 대신 제작자의 시작 화면. 고르는 단추는 액션(sim-hitact-…)이고 시작 · 게임 방법은 sim-hitstart-go · guide.
+  // 플러그인 단추 줄은 {opens} 자리에. 클릭을 못 받는 환경이면 까닭과 다른 길을 맨 위에 적는다
+  const first = opts.start === true && typeof ui.startTemplate === 'string' && ui.startTemplate.trim() ? ui.startTemplate : null;
+  const openChips = () => (opts.opens || []).map((o) => `<span class="sim-action sim-open sim-hit sim-hitopen-${esc(o.key)}">${o.icon ? esc(o.icon) + ' ' : ''}${esc(o.label)}${o.news ? ` 💬${esc(o.news)}` : ''}</span>`).join('');
+  if (first) {
+    const tplHtml = extractTemplateParts(first).html;
+    blockFirst = chatSafeTemplate(tplHtml).blockFirst;
+    if (opts.clickable === false) inner += '<div class="sim-noclick">🔒 단추가 안 눌려요 — 화면 조작을 아직 허락하지 않았어요. 리수 설정 → 플러그인에서 SimCore 줄의 방패(🛡)를 누르고 이 채팅을 나갔다 들어오면 다시 물어봐요(안 물어보면 새로고침). 그 창에서 허락해 주세요.'
+      + ' 허락하지 않아도 화면 오른쪽 위의 아이콘으로 고르거나, 그대로 첫 말을 보내면 시작해요.</div>';
+    inner += chatSafeTemplate(renderTemplate(tplHtml, lookup, { ...extras, opens: openChips() }, quoteSafe, dueNow)).html;
+    actionStates = null; changeLog = null; opts = { ...opts, opens: null };
+  } else if (ui.mode === 'template' && (ui.template || (ui.templates || []).length)) {
     // 조건부 템플릿: 조건이 참인 첫 번째 것만 그린다 (한 봇에 두 가지 플레이가 있을 때).
     // 그린 것을 자기 id 클래스로 감싸는 게 핵심 — 두 템플릿이 똑같은 클래스명을 써도
     // CSS가 각자 자기 껍데기 안으로 갇혀서 서로를 덮어쓰지 않는다.
@@ -514,7 +528,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
     actionStates = actionStates.filter((a) => !(inPanel.has(a.id) && schema.actions.find((x) => x.id === a.id)?.instant === true));
   }
   // 게임 패널 단추 (v1.49.0, statusUI.panels) — 태블릿 · 게시판처럼 우상단에 아이콘만 뜨던 문을 이름과 같이. 고르는 것은 어댑터
-  const opens = (opts.opens || []).map((o) => `<span class="sim-action sim-open sim-hit sim-hitopen-${esc(o.key)}">${o.icon ? esc(o.icon) + ' ' : ''}${esc(o.label)}${o.news ? ` 💬${esc(o.news)}` : ''}</span>`).join('');
+  const opens = openChips();
   if (opens && !actionStates?.length) inner += `<div class="sim-actions">${opens}</div>`;
   if (actionStates && actionStates.length) {
     const actionChip = (a) => {
@@ -622,7 +636,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   if (!inner && !schema.vars.length) return '';
 
   const title = esc(schema.meta?.name ?? '상태');
-  const body = ui.collapsible !== false
+  const body = first ? inner : ui.collapsible !== false
     ? `<details open><summary>${title}</summary>${inner}</details>`
     : inner;
   // 하이라이트 카드 (v0.86.4) — 접힌 상자 **바깥**, 상태창 맨 위. 이번 턴의 체감 나는
@@ -633,6 +647,8 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   if (opts.includeStyle) {
     const css = statusCssParts(schema, uid);
     styleTag = `<style>${css.base}</style>` + (css.custom.trim() ? `<style>${css.custom}</style>` : '');
+    const own = first ? extractTemplateParts(first).css : '';   // 첫 화면의 CSS는 첫 화면에만 싣는다 (v1.50.0)
+    if (own.trim()) styleTag += `<style>${scopeCss(own.replace(/\{\s*uid\s*\}/g, uid))}</style>`;
   }
   // id에 uid를 섞는다 (규칙 #4) — 어댑터가 패널 조작 직후 이 손잡이로 상태창을 찾아
   // 제자리 갱신한다 (v0.85.4). 새니타이저 허용 속성이 id뿐이라 data-*는 못 쓴다.

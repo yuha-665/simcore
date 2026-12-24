@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.49.1
-//@display-name SimCore (시뮬 엔진) v1.49.1 👋 첫 화면
+//@version 1.50.0
+//@display-name SimCore (시뮬 엔진) v1.50.0 🎮 시작 화면
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,15 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.50.0 ───────────────────────────────────────────────
+// 시작 화면과 게임 방법 (2026-12-24 유저 — "첫 퍼메는 시작 전 옵션 고르기 창으로, 패널에 안 들어가도 고른 것이 연동되게") 설계 docs/design-바이오로이드-첫화면.md
+// - statusUI.startTemplate — 새 채팅의 인사말 밑에 상태창 대신 제작자의 화면. 고르는 단추는 즉시 액션(sim-hitact-…), {opens}는 패널 단추 자리. 안 적으면 예전처럼 상태창이다.
+// - [시작](sim-hitstart-go) — statusUI.startText를 유저의 첫 말로 보낸다. 메인 모델이 플러그인 연결이면 리수가 막으므로, 그때는 직접 보내라고 알려 준다.
+// - [게임 방법](sim-hitstart-guide) — vn.guide의 장면을 보통 메시지와 같은 VN 틀로 그려 전체화면으로 연다. 저장되는 글이 아니고 AI도 안 부른다. 눌러 읽기 · 배경 · 음악 · 태블릿이 그대로 된다.
+// - 화면 조작을 허락 안 한 사람에게는 시작 화면 맨 위에 허락하는 법을 적고, 권한을 되돌린 뒤 다시 들어오면 또 물어본다.
+// - 우리가 화면에 바로 쓰는 글의 {{raw::이름}}도 카드 그림으로 바뀐다(data 주소). 전엔 제자리 갱신 때 그림이 깨졌다.
+// - 플러그인을 막 켰을 때 클릭 조작 · 조작줄 · 모듈 팩 준비가 너무 일찍 돌아 조용히 실패하고, 채팅을 옮기거나 말을 보내야 켜지던 것을 고쳤다.
 //
 // ── v1.49.1 ───────────────────────────────────────────────
 // 화면의 상태창이 제자리에서 안 바뀌던 것 (2026-12-24 실기 — 장터에서 팔았는데 "채팅 속 상태창은 다음 메시지에서 갱신돼요")
@@ -5433,7 +5442,7 @@ function extractCuts(text, packs, { anchor, assetSet, names }) {
         if (!boxed) {
           // 이름표 (v1.31.0, vn.names) — 그림 바로 뒤가 대사일 때만. 혼잣말 없는 장면 그림에 이름이 붙지 않게
           const last = mine[mine.length - 1], who = names?.[last.cut.who];
-          const tag = head && who && /^\s*["“”「『]/.test(text.slice(last.end)) ? `<div class="sim-vn-who">${esc(who)}</div>` : '';
+          const tag = head && who && /^\s*(?:<p>(?:<span[^<>]*>)?)?\s*["“”「『]/.test(text.slice(last.end)) ? `<div class="sim-vn-who">${esc(who)}</div>` : '';
           block(cutBlock(head) + tag + mine.map(inline).join(''));
           if (head) body = body.trimStart();
         }
@@ -8548,6 +8557,72 @@ module.exports = { TALK_CSS, renderTalkHtml };
 
 });
 
+SimCore.define("start", function (require, module, exports) {
+// 첫 화면과 게임 방법 (v1.50.0) — 새 채팅의 인사말 밑에서 고르고 시작하는 화면(statusUI.startTemplate · startText)과, 인물이 VN 무대에서
+// 기능을 알려 주는 듀토리얼(vn.guide). 순수 모듈 — 상태를 바꾸지 않는다. 고르는 단추는 보통의 즉시 액션이고, 여기는 글과 검증만 맡는다.
+// 설계: docs/design-바이오로이드-첫화면.md
+
+const { evaluate, truthy } = require('./expr');
+
+const filled = (x) => typeof x === 'string' && x.trim() !== '';
+const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
+
+/** 지금 상태에서 보일 장면들 — 글이 있고 조건(when)이 참인 것만 */
+function guidePages(schema, lookup) {
+  if (schema?.vn?.on !== true || !Array.isArray(schema.vn.guide)) return [];
+  const yes = (w) => { if (!filled(w)) return true; try { return truthy(evaluate(w, lookup, null)); } catch { return false; } };
+  return schema.vn.guide.filter((p) => isObj(p) && filled(p.text) && yes(p.when));
+}
+
+/**
+ * 장면들 → 메시지 꼴의 글. 그 뒤는 보통 메시지와 똑같이 vn.renderVnMessage가 그린다. fill = 자리표시자를 채우는 함수.
+ * 마크다운을 안 타고 화면에 바로 들어가므로 문단은 여기서 <p>로 싼다. 한 장면 = 한 묶음이라 장면 안에는 빈 줄을 두지 않는다.
+ */
+function guideText(schema, lookup, fill) {
+  const packs = schema.assets?.packs || [];
+  const tag = (name) => {
+    const hit = packs.find((p) => typeof p?.format === 'string' && p.format.includes('{name}') && (p.slots?.[0]?.values || []).includes(name.split(p.sep || '.')[0]));
+    return (hit?.format || '<img="{name}">').replace('{name}', name);
+  };
+  return guidePages(schema, lookup).map((p) => [
+    filled(p.cue) ? `⟦무대: ${fill(p.cue).trim()}⟧` : '',
+    filled(p.img) ? tag(fill(p.img).trim()) : '',
+    fill(p.text).split(/\n+/).map((x) => x.trim()).filter(Boolean).map((x) => `<p>${x}</p>`).join('\n'),
+  ].filter(Boolean).join('\n\n')).join('\n\n');
+}
+
+/** 검증 — stream.validateStream이 부른다. validate.js에 안 두는 까닭: AI 규격서가 그 원문을 통째로 싣고, 128KB에 닿아 있다 (test-aischema) */
+function validateStart(schema, { allIds, err, warn, checkExpr, checkTemplateRefs }) {
+  const ui = schema?.statusUI, refs = (s, at) => checkTemplateRefs(s.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/\{opens\}/g, ''), at, allIds, err);
+  if (ui?.startTemplate != null) {
+    if (typeof ui.startTemplate !== 'string') err('$.statusUI.startTemplate', 'startTemplate은 HTML 글이에요 — 새 채팅의 첫 화면');
+    else {
+      refs(ui.startTemplate, '$.statusUI.startTemplate');
+      if (ui.startTemplate.trim() && ui.start !== true) warn('$.statusUI.startTemplate', '첫 화면을 적었는데 start가 꺼져 있어요 — statusUI.start를 true로 해야 보여요');
+      const acts = new Map((schema.actions || []).map((a) => [a?.id, a]));
+      for (const id of new Set([...ui.startTemplate.matchAll(/sim-hitact-([A-Za-z_]\w*)/g)].map((m) => m[1]))) {
+        if (!acts.has(id)) err('$.statusUI.startTemplate', `첫 화면의 단추 '${id}'는 없는 액션 id예요`);
+        else if (acts.get(id).instant !== true) warn('$.statusUI.startTemplate', `첫 화면의 단추 '${id}'는 즉시 처리(instant) 액션이어야 누르는 자리에서 바뀌어요`);
+      }
+      if (/sim-hitstart-guide/.test(ui.startTemplate) && !(schema.vn?.on === true && schema.vn.guide?.length)) warn('$.statusUI.startTemplate', '[게임 방법] 단추가 있는데 보여 줄 장면(vn.guide)이 없거나 VN 무대가 꺼져 있어요');
+    }
+  }
+  if (ui?.startText != null) { if (typeof ui.startText !== 'string') err('$.statusUI.startText', 'startText는 글이에요 — [시작] 단추가 대신 보낼 첫 말'); else refs(ui.startText, '$.statusUI.startText'); }
+  const g = schema?.vn?.guide;
+  if (g == null) return;
+  if (!Array.isArray(g)) { err('$.vn.guide', 'guide는 [{ when, img, cue, text }] 배열이에요 — 게임 방법 장면들'); return; }
+  g.forEach((p, i) => {
+    const at = `$.vn.guide[${i}]`;
+    if (!isObj(p) || !filled(p.text)) { err(at, '장면마다 글(text)이 있어야 해요'); return; }
+    for (const k of ['text', 'img', 'cue']) if (p[k] != null) { if (typeof p[k] !== 'string') err(`${at}.${k}`, `${k}는 글이에요`); else refs(p[k], `${at}.${k}`); }
+    if (p.when != null) checkExpr(p.when, `${at}.when`, allIds, err, { allowRand: false });
+  });
+}
+
+module.exports = { guidePages, guideText, validateStart };
+
+});
+
 SimCore.define("stream", function (require, module, exports) {
 // 🔴 라이브 방송 (v1.42.0) — 규칙 · 상태 · 프롬프트. 그림은 streamview.js, 무대는 vn.js. 설계: docs/design-바이오로이드-라이브.md
 //
@@ -8813,6 +8888,7 @@ function panelView(schema, state) {
 // ── 검증 · 변수 쓰임 ─────────────────────────────────────────
 
 function validateStream(schema, { allIds, varById, err, warn, checkExpr, checkTemplateRefs }) {
+  require('./start').validateStart(schema, { allIds, err, warn, checkExpr, checkTemplateRefs });   // 첫 화면 · 게임 방법 (v1.50.0) — 늘 도는 자리를 빌린다
   const s = schema.stream, P = '$.stream';
   if (s == null) return;
   if (!isObj(s)) { err(P, '라이브 방송(stream)은 객체여야 해요'); return; }
@@ -18070,6 +18146,7 @@ const BASE_CSS = `
    mainDom 권한이 없으면 그냥 표시용 범례다 (기존 동작 그대로) */
 .sim-hit{cursor:pointer}
 .sim-hit:hover{filter:brightness(1.25)}
+.sim-noclick{margin-bottom:10px;padding:9px 12px;border:1px solid #ffce6b;border-radius:8px;color:#ffe2a8;background:rgba(255,206,107,.14);font-size:.92em}
 .sim-action-hint{flex-basis:100%;font-size:.78em;opacity:.55;margin-bottom:1px}
 .sim-action{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:8px;border:1px solid rgba(128,128,128,.4);font-size:.88em;background:transparent}
 .sim-action-glyph{font-size:1.15em;line-height:1}
@@ -18231,6 +18308,8 @@ function decodeHitClass(className) {
   if (m) return { kind: 'action', id: m[1] };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitopen-([A-Za-z0-9_-]+)/);   // 게임 패널 단추 (v1.49.0)
   if (m) return { kind: 'open', key: m[1] };
+  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitstart-(go|guide)(?=\s|$)/);   // 첫 화면의 [시작] · [게임 방법] (v1.50.0)
+  if (m) return { kind: 'start', op: m[1] };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitchoice-(\d+)/);
   if (m) return { kind: 'choice', idx: Number(m[1]) };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitsug-(\d+)/); // 다음 행동 제안 칩 (v0.43, 조작줄 전용)
@@ -18393,7 +18472,18 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   let inner = '';
   let blockFirst = false; // 템플릿 첫 줄이 블록 태그 — 상태창을 <div>로 시작해 머리 줄째 HTML 블록으로 낸다 (v1.21.3)
 
-  if (ui.mode === 'template' && (ui.template || (ui.templates || []).length)) {
+  // 새 채팅의 첫 화면 (v1.50.0, statusUI.startTemplate) — 상태창 대신 제작자의 시작 화면. 고르는 단추는 액션(sim-hitact-…)이고 시작 · 게임 방법은 sim-hitstart-go · guide.
+  // 플러그인 단추 줄은 {opens} 자리에. 클릭을 못 받는 환경이면 까닭과 다른 길을 맨 위에 적는다
+  const first = opts.start === true && typeof ui.startTemplate === 'string' && ui.startTemplate.trim() ? ui.startTemplate : null;
+  const openChips = () => (opts.opens || []).map((o) => `<span class="sim-action sim-open sim-hit sim-hitopen-${esc(o.key)}">${o.icon ? esc(o.icon) + ' ' : ''}${esc(o.label)}${o.news ? ` 💬${esc(o.news)}` : ''}</span>`).join('');
+  if (first) {
+    const tplHtml = extractTemplateParts(first).html;
+    blockFirst = chatSafeTemplate(tplHtml).blockFirst;
+    if (opts.clickable === false) inner += '<div class="sim-noclick">🔒 단추가 안 눌려요 — 화면 조작을 아직 허락하지 않았어요. 리수 설정 → 플러그인에서 SimCore 줄의 방패(🛡)를 누르고 이 채팅을 나갔다 들어오면 다시 물어봐요(안 물어보면 새로고침). 그 창에서 허락해 주세요.'
+      + ' 허락하지 않아도 화면 오른쪽 위의 아이콘으로 고르거나, 그대로 첫 말을 보내면 시작해요.</div>';
+    inner += chatSafeTemplate(renderTemplate(tplHtml, lookup, { ...extras, opens: openChips() }, quoteSafe, dueNow)).html;
+    actionStates = null; changeLog = null; opts = { ...opts, opens: null };
+  } else if (ui.mode === 'template' && (ui.template || (ui.templates || []).length)) {
     // 조건부 템플릿: 조건이 참인 첫 번째 것만 그린다 (한 봇에 두 가지 플레이가 있을 때).
     // 그린 것을 자기 id 클래스로 감싸는 게 핵심 — 두 템플릿이 똑같은 클래스명을 써도
     // CSS가 각자 자기 껍데기 안으로 갇혀서 서로를 덮어쓰지 않는다.
@@ -18473,7 +18563,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
     actionStates = actionStates.filter((a) => !(inPanel.has(a.id) && schema.actions.find((x) => x.id === a.id)?.instant === true));
   }
   // 게임 패널 단추 (v1.49.0, statusUI.panels) — 태블릿 · 게시판처럼 우상단에 아이콘만 뜨던 문을 이름과 같이. 고르는 것은 어댑터
-  const opens = (opts.opens || []).map((o) => `<span class="sim-action sim-open sim-hit sim-hitopen-${esc(o.key)}">${o.icon ? esc(o.icon) + ' ' : ''}${esc(o.label)}${o.news ? ` 💬${esc(o.news)}` : ''}</span>`).join('');
+  const opens = openChips();
   if (opens && !actionStates?.length) inner += `<div class="sim-actions">${opens}</div>`;
   if (actionStates && actionStates.length) {
     const actionChip = (a) => {
@@ -18581,7 +18671,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   if (!inner && !schema.vars.length) return '';
 
   const title = esc(schema.meta?.name ?? '상태');
-  const body = ui.collapsible !== false
+  const body = first ? inner : ui.collapsible !== false
     ? `<details open><summary>${title}</summary>${inner}</details>`
     : inner;
   // 하이라이트 카드 (v0.86.4) — 접힌 상자 **바깥**, 상태창 맨 위. 이번 턴의 체감 나는
@@ -18592,6 +18682,8 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   if (opts.includeStyle) {
     const css = statusCssParts(schema, uid);
     styleTag = `<style>${css.base}</style>` + (css.custom.trim() ? `<style>${css.custom}</style>` : '');
+    const own = first ? extractTemplateParts(first).css : '';   // 첫 화면의 CSS는 첫 화면에만 싣는다 (v1.50.0)
+    if (own.trim()) styleTag += `<style>${scopeCss(own.replace(/\{\s*uid\s*\}/g, uid))}</style>`;
   }
   // id에 uid를 섞는다 (규칙 #4) — 어댑터가 패널 조작 직후 이 손잡이로 상태창을 찾아
   // 제자리 갱신한다 (v0.85.4). 새니타이저 허용 속성이 id뿐이라 data-*는 못 쓴다.
@@ -25509,7 +25601,7 @@ const FEATURE_MAP = [
     on: (s) => fmN(s.pools) > 0 },
   // 라이브 방송(v1.42.0 stream)도 같은 자리라 이 줄에 얹는다 — 지도의 5KB 상한. 규격과 낱말은 방송 것이다
   { id: 'assets', name: '에셋 팩·VN 무대·라이브 방송', keys: ['assets', 'vn', 'stream'], where: '[에셋 관리자]',
-    what: '상황에 맞는 그림을 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2), 번호 없이 부르면 무작위. VN 무대 = 그림 + 대사창',
+    what: '상황에 맞는 그림을 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·.2), 번호 없이 부르면 무작위. VN 무대 = 그림 + 대사창',
     on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) || (fmObj(s.stream) && s.stream.on === true),
     words: /생방송|라이브\s?방송|방송\s?(?:화면|기능|채팅)|스트리밍|도네|슈퍼챗|\bstreams?\b/i, rules: SCHEMA_STREAM_RULES },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
@@ -25522,7 +25614,7 @@ const FEATURE_MAP = [
 ];
 // 기능은 아니지만 패치로 못 고치는 자리 — FEATURE_MAP과 합치면 UNSUPPORTED_HINT 전부다 (simcore 표식 제외)
 const PATCH_OFF_SPOTS = [
-  ['statusUI', '상태창', '[상태창] 탭'], ['onTurn', '매 턴 정산', '[규칙·이벤트] 탭 첫 절'], ['setup', '시작 프리셋·첫 장면', '[새 시작] 탭'],
+  ['statusUI', '상태창·첫 화면', '[상태창] 탭'], ['onTurn', '매 턴 정산', '[규칙·이벤트] 탭 첫 절'], ['setup', '시작 프리셋·첫 장면', '[새 시작] 탭'],
   ['meta', '봇 이름·📌 작업 지침', '[상태창] 탭 제목 칸·📌 작업 지침'], ['promptState', '매 턴 보낼 상태 요약', '[AI 설정] 탭'], ['rerollStableRng', '리롤 안정', '[규칙·이벤트] 탭'],
 ];
 
@@ -26600,6 +26692,8 @@ function varReferenceIndex(schema) {
   ex(schema.board?.when, '보드', 'when');
   ex(schema.messenger?.when, '메신저', 'when');
   for (const r of Array.isArray(schema.vn?.bgm) ? schema.vn.bgm : []) ex(r?.when, 'VN 무대', '배경음악');   // v1.46.0
+  for (const g of Array.isArray(schema.vn?.guide) ? schema.vn.guide : []) { ex(g?.when, 'VN 무대', '게임 방법'); for (const k of ['text', 'img', 'cue']) tpl(g?.[k], 'VN 무대', '게임 방법'); }   // v1.50.0
+  tpl(schema.statusUI?.startTemplate, '상태창', '시작 화면'); tpl(schema.statusUI?.startText, '상태창', '시작 화면');
   streamRefs(schema.stream, { ex: (e, what) => ex(e, '라이브 방송', what), tpl: (t, what) => tpl(t, '라이브 방송', what), set: (id, what) => add(id, '라이브 방송', what) });
   if (schema.messenger) {
     add(schema.messenger.contactsVar, '메신저', '연락처 목록');
@@ -29589,6 +29683,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ['off', '첫 응답부터 (기본)'], ['on', '인사말 밑에도 상태창'],
     ], (x) => { ui.start = x === 'on' ? true : undefined; rerender(); }),
     '첫 말을 보내기 전에도 지금 값과 단추가 보여요. 첫 말을 보내면 인사말 밑에서는 빠져요.', 'sce-status-field-start'));
+    if (ui.start === true) {   // 시작 화면 (v1.50.0)
+      settingsGrid.appendChild(statusField('시작 화면 HTML', bindArea(ui.startTemplate, (x) => { ui.startTemplate = x.trim() ? x : undefined; rerender(); }, '비우면 상태창이 그대로 보여요'),
+        '인사말 밑에 상태창 대신 보일 화면이에요. 고르는 단추는 즉시 처리 액션으로 만들고 class에 sim-hit sim-hitact-액션id를 적어요. [시작]은 sim-hitstart-go, [게임 방법]은 sim-hitstart-guide, 패널 단추는 {opens} 자리에 나와요.', 'sce-status-field-start-tpl'));
+      settingsGrid.appendChild(statusField('[시작]이 보낼 말', bindInput(ui.startText, (x) => { ui.startText = x.trim() ? x : undefined; rerender(); }, { cls: 'sce-w-l', ph: '시작' }),
+        '유저 대신 보내는 첫 말이에요. {변수}를 넣을 수 있어요. 연결에 따라 대신 못 보내면 직접 보내라고 알려 줘요.', 'sce-status-field-start-text'));
+    }
     settingsGrid.appendChild(statusField('게임 패널 단추', bindSelect(ui.panels === true ? 'on' : 'off', [
       ['off', '화면 오른쪽 위에만 (기본)'], ['on', '상태창에도 이름과 함께'],
     ], (x) => { ui.panels = x === 'on' ? true : undefined; rerender(); }),
@@ -38976,6 +39076,18 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         mark(bindInput((r?.skip || []).join(', '), (x) => setTune(i, { skip: list(x) }), { ph: '뺄 그림' }), 'bgm-skip'),
         mini('지우기', 'bgm-del', () => setTunes(tunes.filter((_, j) => j !== i))))),
       h('div', { class: 'sce-row' }, mini('곡 더하기', 'bgm-add', () => setTunes([...tunes, { name: `bgm_${tunes.length + 1}` }])))));
+    // 게임 방법 (v1.50.0) — 시작 화면의 [게임 방법]이 여는 듀토리얼. 한 줄이 한 장면
+    const guide = Array.isArray(V.guide) ? V.guide : [], setGuide = (l) => { if (l.length) V.guide = l; else delete V.guide; rerender(); };
+    const setScene = (i, x) => setGuide(guide.map((r, j) => { if (j !== i) return r; const n = { ...r, ...x }; for (const k of ['when', 'img', 'cue']) if (!n[k]) delete n[k]; return n; }));
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '게임 방법 — 새 채팅의 시작 화면에서 [게임 방법]을 누르면 전체화면으로 열려, 인물이 한 장면씩 말로 알려 줘요. AI를 부르지 않고 적은 글을 그대로 보여요. 시작 화면은 [상태창] 탭에 있어요.'));
+    body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
+      ...guide.map((r, i) => h('div', { class: 'sce-row' },
+        mark(bindInput(r?.img, (x) => setScene(i, { img: x.trim() }), { ph: '그림 이름' }), 'guide-img'),
+        mark(bindInput(r?.cue, (x) => setScene(i, { cue: x.trim() }), { ph: '장소 — 예: 부엌 | 밤' }), 'guide-cue'),
+        mark(bindInput(r?.when, (x) => setScene(i, { when: x.trim() }), { ph: '조건' }), 'guide-when'),
+        mark(bindArea(r?.text, (x) => setScene(i, { text: x }), '“따옴표로 시작하면 이름표가 붙어요.”'), 'guide-text'),
+        mini('지우기', 'guide-del', () => setGuide(guide.filter((_, j) => j !== i))))),
+      h('div', { class: 'sce-row' }, mini('장면 더하기', 'guide-add', () => setGuide([...guide, { text: '“여기에 설명을 적어요.”' }])))));
     body.appendChild(h('div', { class: 'sce-board-section-copy' }, '날씨 효과 — 위에서부터 처음 맞는 줄이 무대에 내려요. 아래에 적은 실내 장소에서는 안 내려요.'));
     body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
       ...sky.map((r, i) => h('div', { class: 'sce-row' },
@@ -48088,6 +48200,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const questMod = SimCore.require('quest');       // 의뢰판 (v1.7.9)
   const mapMod = SimCore.require('map');           // 지도 (v1.23.0)
   const vnMod = SimCore.require('vn');             // 🎬 VN 무대 (v1.29.0)
+  const startMod = SimCore.require('start');       // 🎮 첫 화면 · 게임 방법 (v1.50.0)
   const bgmMod = SimCore.require('bgm');           // 🎵 배경음악 (v1.46.0)
   const scheduleMod = SimCore.require('schedule'); // 📅 주간 일정 (v1.28.0) — 게임 패널 8호
   const profileMod = SimCore.require('profile');   // 🔀 프로필 (v1.24.0) — 한 봇에 판 여러 벌, 채팅마다 하나
@@ -50055,8 +50168,17 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       await capWait(syncToViewOnce(true), VIEW_SYNC_CAP_MS);
       if (!session || schema?.statusUI?.start !== true || viewLen !== 0) return '';
       startDrawn = Date.now();
-      return renderStatusHtml(schema, session.current, null, currentActionStates(), { includeStyle: true, uid: 'start', opens: statusOpens() });
+      // 허락을 안 했던 사람 — 방패로 권한을 되돌리고 이 화면을 다시 열었으면 여기서 또 물어본다. 그대로 거부면 창 없이 끝난다 (v1.50.0)
+      const opts = startOpts();
+      if (opts.clickable === false) setTimeout(async () => { try { await initClickControls(); if (hitState === 'on') { await refreshStatusDom(); startBoxSoon(); } } catch { /* 안내는 화면에 있다 */ } }, 600);
+      return renderStatusHtml(schema, session.current, null, currentActionStates(), opts);
     } catch (e) { console.log('[simcore] 첫 화면 상태창 실패:', e.message); return ''; }
+  }
+  /** 첫 화면을 그릴 때의 옵션 — clickable은 허락을 안 한 것이 분명할 때만 false (부팅 중에는 아직 모른다) */
+  function startOpts(extra = {}) {
+    let clickable = null;
+    try { clickable = hitState === 'on' ? true : hitState === 'denied' || hitState === 'error' ? false : null; } catch { /* 부팅 중 — 클릭 조작이 아직 안 섰다 */ }
+    return { includeStyle: true, uid: 'start', start: true, clickable, opens: statusOpens(), ...extra };
   }
   // 상한을 둔 기다림 — 넘기면 그냥 그린다 (예전처럼 지금 세션으로. 세션을 다시 세우는 중이면 마커만 숨는다)
   function capWait(p, ms) {
@@ -51848,7 +51970,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
   const vnBgmKey = () => `sim:vn-bgm:${currentChaId}`;
   const vnLayoutKey = () => `sim:vn-layout:${currentChaId}`, vnReadKey = () => `sim:vn-read:${currentChaId}`, vnSoundKey = () => `sim:vn-sound:${currentChaId}`;
-  async function vnFsOn() {
+  /** extra = 이 판에만 얹을 것 — 게임 방법(v1.50.0)이 제 단추(guide)와 걷을 때 할 일(close)을 건다 */
+  async function vnFsOn(extra = null) {
     const cfg = vnMod.vnConfig(schema);
     if (vnFs || !hitDoc || !cfg) return;
     const me = vnFs = { n: -1, pin: null, comp: { x: 0, y: 0 }, hidden: false, center: cfg.layout === 'center', paged: cfg.read === 'click', fit: 0, armed: vnArmed().join(), pins: 0, strip: false, timer: null, snd: !!cfg.fx?.sound, mute: false,
@@ -51860,6 +51983,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (me.snd) me.mute = await Risuai.pluginStorage.getItem(vnSoundKey()) === 'off';
       if (me.bgm) { const lv = await Risuai.pluginStorage.getItem(vnBgmKey()); if (BGM_NEXT[lv]) me.bgm.level = lv; }
     } catch { /* 못 읽으면 봇 기본 배치 */ }
+    if (extra) Object.assign(me, extra);
     if (vnFs !== me) return;
     if (me.snd) {   // 멈춘 순간을 바로 안다 — 못 거는 곳에서는 순찰(0.2초)이 본다
       try { me.end = await hitDoc.addEventListener('scrollend', () => { vnEnd(me); }, true); } catch { /* 순찰로 */ }
@@ -51890,6 +52014,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const was = vnFs;
     vnFs = null;
     bgmEnd(was, now);
+    if (was.close) { try { await was.close(); } catch { /* 이미 없다 */ } }
     try {
       if (vnSyncing) await vnSyncing;
       await vnClear(() => true);
@@ -51912,7 +52037,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (!vnFs) return;   // 나머지 단추는 전체화면에만 있다
     if (hit.op === 'btn') {
       const sp = vnMem().btns.get(vnFs.n)?.[hit.idx];   // 그 틀을 그릴 때의 목록 — 그사이 상점 문이 닫혀도 번호가 안 밀린다
-      if (sp?.kind === 'action') await onActionButton(sp.tab);
+      if (sp?.kind === 'guide') await vnFs.guide?.(sp.tab);   // 게임 방법의 단추 (v1.50.0)
+      else if (sp?.kind === 'action') await onActionButton(sp.tab);
       else if (sp) await openGamePanel(sp.kind, sp.tab);
       return;
     }
@@ -54547,7 +54673,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       // 지금 창만 찾는다 — 과거 창은 display 훅의 스냅샷 렌더가 진실이다(v1.14.8). 앵커보다 새 번호는 지금으로 본다(v1.5.1). 'start' = 새 채팅의 인사말 밑 (v1.49.0).
       // ⚠ 리수의 요소에는 id를 읽는 길이 없다 (v1.49.1 — 리수바드 1.1.9 확인). 전엔 없는 getId를 불러 매번 조용히 건너뛰었고, 상태창이 한 번도 제자리에서 안 바뀌었다
       const last = lastOutIndex >= 0 ? lastOutIndex : (histStates.size ? Math.max(...histStates.keys()) : -1);
-      const uids = last >= 0 ? [0, 1, 2, 3].map((k) => String(last + k)) : ['start', '0', '1', '2', '3'];
+      const uids = last >= 0 ? [0, 1, 2, 3].map((k) => String(last + k)) : ['start', 'guide', '0', '1', '2', '3'];
       const found = (await Promise.all(uids.map(async (uid) => (await vnList(hitDoc, `#simst-${uid}`, used)).filter(Boolean).map((el) => [uid, el])))).flat();
       let verified = false;
       for (const [uid, el] of found) {
@@ -54565,9 +54691,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           const box = await el.querySelector('details');   // 접어 둔 상태창은 접힌 채로 (v1.49.1)
           folded = !!box && !(await box.matches('[open]'));
         } catch {}
-        const html = renderStatusHtml(schema, session.current, lastChangeLog, currentActionStates(), { includeStyle: false, uid, opens: statusOpens() });
+        const html = renderStatusHtml(schema, session.current, lastChangeLog, currentActionStates(), uid === 'start' ? startOpts({ includeStyle: false }) : { includeStyle: false, uid, opens: statusOpens() });
         // 루트 껍데기는 이미 DOM에 있다 — 본체만 갈아 끼운다
-        let inner = chatPrefix(html.replace(/^<div class="sim-status"[^>]*>/, '').replace(/<\/div>$/, ''));
+        let inner = await inlineRaw(chatPrefix(html.replace(/^<div class="sim-status"[^>]*>/, '').replace(/<\/div>$/, '')));
         if (folded) inner = inner.replace(/<details open/, '<details');
         // 붙잡아 둔 탭을 되살린다 — 새 렌더의 checked(첫 탭)를 지우고 그 자리 라디오에 단다.
         // 탭 수가 줄어 자리가 사라졌으면(게이트 변화) 그냥 기본 첫 탭으로 둔다.
@@ -54596,15 +54722,41 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     finally { vnFree(used); }
   }
 
+  // ── 그림 주소 (v1.50.0) ── {{raw::이름}}은 리수가 메시지를 그릴 때 주소로 바꾼다. 우리가 화면에 바로 쓰는 글은 그 길을 안 타서, 카드에서 읽어 data 주소로 넣는다.
+  const rawData = new Map(), RAW_NONE = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';   // 없는 그림 — 투명한 점
+  function rawUrl(name) {
+    if (rawData.cha !== currentChaId) { rawData.clear(); rawData.cha = currentChaId; }
+    if (!rawData.has(name)) rawData.set(name, (async () => {
+      const list = (await Risuai.getCharacter())?.additionalAssets || [], bare = (x) => assetsMod.stripImgExt(String(x ?? ''));
+      const hit = list.find((a) => a?.[0] === name) || list.find((a) => bare(a?.[0]) === bare(name));
+      const got = hit && Risuai.readImage ? await Risuai.readImage(hit[1]) : null;
+      if (!got) return null;
+      if (typeof got === 'string') return got.startsWith('data:') ? got : `data:image/webp;base64,${got}`;
+      const b = got instanceof Uint8Array ? got : new Uint8Array(got);
+      const kind = b[0] === 0x89 ? 'png' : b[0] === 0xff && b[1] === 0xd8 ? 'jpeg' : b[0] === 0x47 ? 'gif' : b[4] === 0x66 && b[5] === 0x74 ? 'avif' : 'webp';
+      let s = '';
+      for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+      return `data:image/${kind};base64,${btoa(s)}`;
+    })().catch((e) => { console.log('[simcore] 그림 읽기 실패:', name, e.message); rawData.delete(name); return null; }));
+    return rawData.get(name);
+  }
+  async function inlineRaw(html) {
+    const names = [...new Set([...html.matchAll(/\{\{raw::([^{}]+)\}\}/g)].map((m) => m[1]))];
+    if (!names.length) return html;
+    const urls = new Map(await Promise.all(names.map(async (n) => [n, await rawUrl(n)])));
+    return html.replace(/\{\{raw::([^{}]+)\}\}/g, (_, n) => urls.get(n) || RAW_NONE);
+  }
+
   // ── 이미 그려진 인사말 (v1.49.1) ── 플러그인이나 스키마를 막 넣은 채팅에서는 인사말이 벌써 그려져 있고, 리수는 훅이 새로 달려도 다시 안 그린다.
   // 그래서 처음 받은 사람은 채팅을 나갔다 들어와야 상태창을 봤다. 클릭 조작 권한이 있으면 리수가 그리는 칸(painter) 바깥에 끼운다 —
   // 안에 끼우면 리수가 다음에 견줘 그릴 때 헷갈린다. 리수가 제 손으로 그리거나 첫 말을 보내면 뺀다.
-  let startBoxed = false;
+  let startBoxed = false, startBoxing = false;   // startBoxing — 그림을 읽는 사이 한 번 더 불려도 둘이 끼우지 않게 (v1.50.0)
   async function startBox() {
-    if (hitState !== 'on' || !hitDoc) return;
+    if (startBoxing || hitState !== 'on' || !hitDoc) return;
     const want = !!session && schema?.statusUI?.start === true && schema.statusUI.mode !== 'off' && viewLen === 0 && !turnLocked();
     if (!want && !startBoxed) return;
     const used = [];
+    startBoxing = true;
     try {
       const mine = (await vnList(hitDoc, '[class*="sim-startbox"]', used)).filter(Boolean);
       used.push(...mine);
@@ -54619,17 +54771,78 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       used.push(box);
       await box.addClass('x-risu-sim-startbox');
       // 상자로 한 겹 싼다 — 맨 앞의 <style>은 DOMPurify가 머리로 보내 버린다
-      await box.setInnerHTML(`<div>${chatPrefix(renderStatusHtml(schema, session.current, null, currentActionStates(), { includeStyle: true, uid: 'start', opens: statusOpens() }))}</div>`);
+      await box.setInnerHTML(`<div>${await inlineRaw(chatPrefix(renderStatusHtml(schema, session.current, null, currentActionStates(), startOpts())))}</div>`);
       startBoxed = true;
       await at.appendChild(box);
     } catch (e) { console.log('[simcore] 인사말 밑 상태창 끼우기 실패:', e.message); }
-    finally { vnFree(used); }
+    finally { startBoxing = false; vnFree(used); }
   }
   /** 조금 뒤에 본다 — 리수가 같은 인사말을 그리는 중일 수 있다. 늦게 그려지는 화면을 위해 한 번 더 */
   function startBoxSoon() {
     if (schema?.statusUI?.start !== true && !startBoxed) return;
     for (const ms of [700, 3500]) setTimeout(() => { startBox().catch(() => {}); }, ms);
   }
+
+  // ── 첫 화면의 [시작] · [게임 방법] (v1.50.0) ── 설계 docs/design-바이오로이드-첫화면.md
+  /** [시작] — 첫 말을 대신 보낸다. 못 보내는 연결이면 직접 보내라고 알려 준다 */
+  async function startGo() {
+    if (!session || viewLen !== 0) return;
+    if (turnBusy) { try { await Risuai.alert(TURN_BUSY_MSG); } catch {} return; }
+    const text = String(engine.renderTemplate(schema.statusUI?.startText || '시작', engine.makeLookup(schema, session.current.vars))).trim();
+    if (!(await trySendChat(text))) return;
+    try { await Risuai.alert(`지금 연결에서는 대신 보낼 수 없어요. 고른 것은 그대로 적용돼 있으니, 입력창에 아무 말이나 적어 보내면 시작해요.\n\n예: ${text}`); } catch {}
+  }
+
+  // [게임 방법] — 인물이 VN 무대에서 기능을 알려 준다. 보통 메시지와 같은 틀(renderVnMessage)을 0번으로 그려 인사말 곁에 끼우고 전체화면으로 연다.
+  // 저장되는 글이 아니고 AI도 안 부른다. 닫거나 채팅을 옮기면 걷고, [시작]을 누르면 첫 글이 설 때까지 그 자리에 둔다.
+  let guideBusy = false, guideTimer = null;
+  async function guideDrop() {
+    clearInterval(guideTimer); guideTimer = null;
+    if (!hitDoc) return;
+    const used = [];
+    try { const mine = (await vnList(hitDoc, '[class*="sim-guidebox"]', used)).filter(Boolean); used.push(...mine); await Promise.all(mine.map((el) => el.remove())); }
+    catch (e) { console.log('[simcore] 게임 방법 걷기 실패:', e.message); } finally { vnFree(used); }
+  }
+  async function guideHit(op) { if (op === 'go') await startGo(); else await vnFsOff(); }   // 걷기는 vnFsOff가 close로 부른다
+  async function guideOn() {
+    const base = vnMod.vnConfig(schema);
+    if (guideBusy || !base || !session || !hitDoc || viewLen !== 0) return;
+    const lookup = engine.makeLookup(schema, session.current.vars), used = [];
+    const text = startMod.guideText(schema, lookup, (t) => String(engine.renderTemplate(t, lookup)));
+    if (!text) return;
+    guideBusy = true;
+    const wait = async (on) => { for (const el of (await vnList(hitDoc, '[class*="sim-hitstart-guide"]', used)).filter(Boolean)) { used.push(el); await vnSetClass(el, 'sim-wait', on); } };
+    try {
+      await wait(true).catch(() => {});   // 그림을 읽는 동안 — 눌린 것이 보이게
+      if (vnFs) await vnFsOff();
+      await guideDrop();
+      const [assets, chatEl] = await Promise.all([vnAssetIndex(), hitDoc.querySelector('.default-chat-screen')]);
+      const pin = await vnMeasure(chatEl, used), end = vnScene(schema, base, session.current), mem = vnMem();
+      const buttons = [{ key: 'guide_go', kind: 'guide', tab: 'go', label: '이대로 시작', icon: '▶' }, { key: 'guide_off', kind: 'guide', tab: 'off', label: '그만 보기', icon: '✕' }, ...utilButtonSpecs()];
+      const r = vnMod.renderVnMessage(text, {
+        cfg: { ...base, fx: base.fx ? { ...base.fx, sound: null } : base.fx }, n: 0, assetSet: assets.set, picks: assets.picks, packs: schema.assets?.packs || [],
+        startWords: end.words, startPlace: end.place, endWords: end.words, endPlace: end.place, startSky: end.sky, endSky: end.sky, startTune: end.tune, endTune: end.tune,
+        cueScenes: (specs) => { let s = session.current; return specs.map((x) => vnScene(schema, base, s = vnMod.cueState(schema, base, s, x))); },
+        prevChars: [], statusHtml: renderStatusHtml(schema, session.current, null, null, { includeStyle: true, uid: 'guide', opens: statusOpens() }), buttons, fsOk: true,
+        at: { i: 0, age: 0 }, fresh: true, fs: pin ? { pin: { left: pin.left, top: pin.top, width: pin.width, height: pin.height }, center: base.layout === 'center', paged: true } : null,
+      });
+      const html = await inlineRaw(chatPrefix(r.html.replace(/<div class="sim-vn-inline">[\s\S]*?<\/div>/g, '')));
+      if (!session || viewLen !== 0 || mem !== vnMem()) return;   // 그림을 읽는 사이 채팅이 바뀌었다
+      const body = await hitDoc.querySelector('[data-chat-index="-1"] [data-painter-body]'), at = (body && await body.getParent()) || chatEl;
+      used.push(body, at);
+      if (!at) return;
+      const box = await hitDoc.createElement('div');
+      used.push(box);
+      await box.addClass('x-risu-sim-guidebox');
+      await box.setInnerHTML(`<div>${html}</div>`);
+      vnKeep(mem.pages, 0, r.pages); vnKeep(mem.at, 0, { i: 0, t: Date.now(), sig: null, done: false }); vnKeep(mem.btns, 0, buttons);
+      await at.appendChild(box);
+      await vnFsOn({ paged: true, guide: guideHit, close: guideDrop });
+      guideTimer = setInterval(async () => { const seen = []; try { if ((await vnFrames(seen)).some((f) => f.n > 0)) { if (vnFs) vnFs.close = null; await guideDrop(); } } catch { /* 다음에 다시 본다 */ } finally { vnFree(seen); } }, 1000);
+    } catch (e) { console.log('[simcore] 게임 방법 열기 실패:', e.message); await guideDrop(); }
+    finally { await wait(false).catch(() => {}); vnFree(used); guideBusy = false; }
+  }
+  async function onStartHit(op) { if (op === 'go') await startGo(); else await guideOn(); }
 
   // ⚠ 스캔은 병렬로 (v0.87.1). 예전엔 후보마다 at(i)·getBoundingClientRect를 **차례로**
   // await했다 — RPC 한 왕복씩 n번. 액션이 80개를 넘고(아이돌 v0.87.0) 상태창이 메시지마다
@@ -54682,6 +54895,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         else if (hit.kind === 'open') await act(() => onOpenHit(hit.key));
         else if (hit.kind === 'choice') await act(() => onChoiceClick(hit.idx));
         else if (hit.kind === 'suggest') await act(() => onSuggestionClick(hit.idx));
+        else if (hit.kind === 'start') await act(() => onStartHit(hit.op));   // 첫 화면 (v1.50.0)
         else if (hit.kind === 'vn') await act(() => vnOnHit(hit), hit.op === 'btn' ? HIT_ACT_MS : HIT_SCAN_MS);   // 전체화면 켜고 끄기에는 기다릴 알림창이 없다
         return; // 첫 명중 하나만
       }
@@ -54721,38 +54935,41 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const sug = session?.current?.meta?.suggestions || [];
     const text = sug[idx];
     if (!text) return;
-    if (sendChatDenied) {
-      if (!sugClipboardBlocked) await copySuggestion(idx, text, false);
-      return;
-    }
+    const known = sendChatDenied;
+    if (await trySendChat(text) !== 'denied') return;
+    if (!known) await copySuggestion(idx, text, true);
+    else if (!sugClipboardBlocked) await copySuggestion(idx, text, false);
+  }
+  /** 유저의 말로 보낸다 → null = 보냈다 · 'denied' = 이 환경에선 못 보낸다 · 그 밖의 글 = 지금만 안 되는 까닭 */
+  async function trySendChat(text) {
+    if (sendChatDenied) return 'denied';
     if (typeof Risuai.sendChat !== 'function') {
       sendChatDenied = true;
       sugNotice = '전송 API 없음 (이 리수 버전)';
-      await copySuggestion(idx, text, true);
-      return;
+      return 'denied';
     }
     try {
-      console.log('[simcore] 제안 전송 시도:', text);
+      console.log('[simcore] 대신 전송 시도:', text);
       const ok = await Risuai.sendChat(text);
       if (ok === false) {
         sendChatDenied = true;
         sugNotice = '전송 권한 거부됨';
-        await copySuggestion(idx, text, true);
-        return;
+        return 'denied';
       }
       sugNotice = '전송됨';
-      console.log('[simcore] 제안 전송:', text);
+      console.log('[simcore] 대신 전송:', text);
+      return null;
     } catch (e) {
       // 메인 모델이 플러그인 프로바이더(게이트웨이류)면 리수가 플러그인 전송을 정책적으로 막는다.
       if (String(e.message).includes('plugin-based model')) {
         sendChatDenied = true;
         sugNotice = '전송 차단 (플러그인 프로바이더 모델)';
-        await copySuggestion(idx, text, true);
-        return;
+        return 'denied';
       }
       // 생성 중(doingChat) 등 일시적 실패 — 진단 줄에만 남긴다
       sugNotice = '실패: ' + e.message;
-      console.log('[simcore] 제안 전송 불가:', e.message);
+      console.log('[simcore] 대신 전송 불가:', e.message);
+      return e.message || '실패';
     }
   }
 
@@ -57860,5 +58077,13 @@ count(목록)  has(목록, "항목")</pre>
     console.log('[simcore] 언로드');
     return vnOff;
   });
+  // 부팅 로드는 이 파일 아래쪽의 이름들이 서기 전에 돈다 — 모듈 팩 · 조작줄 · 클릭 조작 · 첫 화면 끼우기가 그때마다 조용히 실패하고, 다음 로드(채팅을 옮기거나 말을 보낼 때)까지 안 켜졌다.
+  // 다 선 지금 그 넷만 다시 한다 (v1.50.0 — 플러그인을 통째로 크롬에 띄운 시험이 잡았다)
+  if (session) {
+    try { await scanModulePacks(false); } catch (e) { console.log('[simcore] 모듈 팩 스캔 오류:', e.message); }
+    try { await syncControls(); } catch (e) { console.log('[simcore] 조작 UI 갱신 실패:', e.message); }
+    try { await initClickControls(); } catch (e) { console.log('[simcore] 클릭 조작 초기화 실패:', e.message); }
+    startBoxSoon();
+  }
   console.log('[simcore] 플러그인 초기화 완료 — 채팅 화면의 ⚙️ 버튼 또는 설정 메뉴에서 패널 열기');
 })();

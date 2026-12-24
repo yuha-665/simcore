@@ -4595,7 +4595,7 @@ const FEATURE_MAP = [
     on: (s) => fmN(s.pools) > 0 },
   // 라이브 방송(v1.42.0 stream)도 같은 자리라 이 줄에 얹는다 — 지도의 5KB 상한. 규격과 낱말은 방송 것이다
   { id: 'assets', name: '에셋 팩·VN 무대·라이브 방송', keys: ['assets', 'vn', 'stream'], where: '[에셋 관리자]',
-    what: '상황에 맞는 그림을 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2), 번호 없이 부르면 무작위. VN 무대 = 그림 + 대사창',
+    what: '상황에 맞는 그림을 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·.2), 번호 없이 부르면 무작위. VN 무대 = 그림 + 대사창',
     on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) || (fmObj(s.stream) && s.stream.on === true),
     words: /생방송|라이브\s?방송|방송\s?(?:화면|기능|채팅)|스트리밍|도네|슈퍼챗|\bstreams?\b/i, rules: SCHEMA_STREAM_RULES },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
@@ -4608,7 +4608,7 @@ const FEATURE_MAP = [
 ];
 // 기능은 아니지만 패치로 못 고치는 자리 — FEATURE_MAP과 합치면 UNSUPPORTED_HINT 전부다 (simcore 표식 제외)
 const PATCH_OFF_SPOTS = [
-  ['statusUI', '상태창', '[상태창] 탭'], ['onTurn', '매 턴 정산', '[규칙·이벤트] 탭 첫 절'], ['setup', '시작 프리셋·첫 장면', '[새 시작] 탭'],
+  ['statusUI', '상태창·첫 화면', '[상태창] 탭'], ['onTurn', '매 턴 정산', '[규칙·이벤트] 탭 첫 절'], ['setup', '시작 프리셋·첫 장면', '[새 시작] 탭'],
   ['meta', '봇 이름·📌 작업 지침', '[상태창] 탭 제목 칸·📌 작업 지침'], ['promptState', '매 턴 보낼 상태 요약', '[AI 설정] 탭'], ['rerollStableRng', '리롤 안정', '[규칙·이벤트] 탭'],
 ];
 
@@ -5686,6 +5686,8 @@ function varReferenceIndex(schema) {
   ex(schema.board?.when, '보드', 'when');
   ex(schema.messenger?.when, '메신저', 'when');
   for (const r of Array.isArray(schema.vn?.bgm) ? schema.vn.bgm : []) ex(r?.when, 'VN 무대', '배경음악');   // v1.46.0
+  for (const g of Array.isArray(schema.vn?.guide) ? schema.vn.guide : []) { ex(g?.when, 'VN 무대', '게임 방법'); for (const k of ['text', 'img', 'cue']) tpl(g?.[k], 'VN 무대', '게임 방법'); }   // v1.50.0
+  tpl(schema.statusUI?.startTemplate, '상태창', '시작 화면'); tpl(schema.statusUI?.startText, '상태창', '시작 화면');
   streamRefs(schema.stream, { ex: (e, what) => ex(e, '라이브 방송', what), tpl: (t, what) => tpl(t, '라이브 방송', what), set: (id, what) => add(id, '라이브 방송', what) });
   if (schema.messenger) {
     add(schema.messenger.contactsVar, '메신저', '연락처 목록');
@@ -8675,6 +8677,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ['off', '첫 응답부터 (기본)'], ['on', '인사말 밑에도 상태창'],
     ], (x) => { ui.start = x === 'on' ? true : undefined; rerender(); }),
     '첫 말을 보내기 전에도 지금 값과 단추가 보여요. 첫 말을 보내면 인사말 밑에서는 빠져요.', 'sce-status-field-start'));
+    if (ui.start === true) {   // 시작 화면 (v1.50.0)
+      settingsGrid.appendChild(statusField('시작 화면 HTML', bindArea(ui.startTemplate, (x) => { ui.startTemplate = x.trim() ? x : undefined; rerender(); }, '비우면 상태창이 그대로 보여요'),
+        '인사말 밑에 상태창 대신 보일 화면이에요. 고르는 단추는 즉시 처리 액션으로 만들고 class에 sim-hit sim-hitact-액션id를 적어요. [시작]은 sim-hitstart-go, [게임 방법]은 sim-hitstart-guide, 패널 단추는 {opens} 자리에 나와요.', 'sce-status-field-start-tpl'));
+      settingsGrid.appendChild(statusField('[시작]이 보낼 말', bindInput(ui.startText, (x) => { ui.startText = x.trim() ? x : undefined; rerender(); }, { cls: 'sce-w-l', ph: '시작' }),
+        '유저 대신 보내는 첫 말이에요. {변수}를 넣을 수 있어요. 연결에 따라 대신 못 보내면 직접 보내라고 알려 줘요.', 'sce-status-field-start-text'));
+    }
     settingsGrid.appendChild(statusField('게임 패널 단추', bindSelect(ui.panels === true ? 'on' : 'off', [
       ['off', '화면 오른쪽 위에만 (기본)'], ['on', '상태창에도 이름과 함께'],
     ], (x) => { ui.panels = x === 'on' ? true : undefined; rerender(); }),
@@ -18062,6 +18070,18 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         mark(bindInput((r?.skip || []).join(', '), (x) => setTune(i, { skip: list(x) }), { ph: '뺄 그림' }), 'bgm-skip'),
         mini('지우기', 'bgm-del', () => setTunes(tunes.filter((_, j) => j !== i))))),
       h('div', { class: 'sce-row' }, mini('곡 더하기', 'bgm-add', () => setTunes([...tunes, { name: `bgm_${tunes.length + 1}` }])))));
+    // 게임 방법 (v1.50.0) — 시작 화면의 [게임 방법]이 여는 듀토리얼. 한 줄이 한 장면
+    const guide = Array.isArray(V.guide) ? V.guide : [], setGuide = (l) => { if (l.length) V.guide = l; else delete V.guide; rerender(); };
+    const setScene = (i, x) => setGuide(guide.map((r, j) => { if (j !== i) return r; const n = { ...r, ...x }; for (const k of ['when', 'img', 'cue']) if (!n[k]) delete n[k]; return n; }));
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '게임 방법 — 새 채팅의 시작 화면에서 [게임 방법]을 누르면 전체화면으로 열려, 인물이 한 장면씩 말로 알려 줘요. AI를 부르지 않고 적은 글을 그대로 보여요. 시작 화면은 [상태창] 탭에 있어요.'));
+    body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
+      ...guide.map((r, i) => h('div', { class: 'sce-row' },
+        mark(bindInput(r?.img, (x) => setScene(i, { img: x.trim() }), { ph: '그림 이름' }), 'guide-img'),
+        mark(bindInput(r?.cue, (x) => setScene(i, { cue: x.trim() }), { ph: '장소 — 예: 부엌 | 밤' }), 'guide-cue'),
+        mark(bindInput(r?.when, (x) => setScene(i, { when: x.trim() }), { ph: '조건' }), 'guide-when'),
+        mark(bindArea(r?.text, (x) => setScene(i, { text: x }), '“따옴표로 시작하면 이름표가 붙어요.”'), 'guide-text'),
+        mini('지우기', 'guide-del', () => setGuide(guide.filter((_, j) => j !== i))))),
+      h('div', { class: 'sce-row' }, mini('장면 더하기', 'guide-add', () => setGuide([...guide, { text: '“여기에 설명을 적어요.”' }])))));
     body.appendChild(h('div', { class: 'sce-board-section-copy' }, '날씨 효과 — 위에서부터 처음 맞는 줄이 무대에 내려요. 아래에 적은 실내 장소에서는 안 내려요.'));
     body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
       ...sky.map((r, i) => h('div', { class: 'sce-row' },

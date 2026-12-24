@@ -529,7 +529,7 @@ function extractCuts(text, packs, { anchor, assetSet, names }) {
         if (!boxed) {
           // 이름표 (v1.31.0, vn.names) — 그림 바로 뒤가 대사일 때만. 혼잣말 없는 장면 그림에 이름이 붙지 않게
           const last = mine[mine.length - 1], who = names?.[last.cut.who];
-          const tag = head && who && /^\s*["“”「『]/.test(text.slice(last.end)) ? `<div class="sim-vn-who">${esc(who)}</div>` : '';
+          const tag = head && who && /^\s*(?:<p>(?:<span[^<>]*>)?)?\s*["“”「『]/.test(text.slice(last.end)) ? `<div class="sim-vn-who">${esc(who)}</div>` : '';
           block(cutBlock(head) + tag + mine.map(inline).join(''));
           if (head) body = body.trimStart();
         }

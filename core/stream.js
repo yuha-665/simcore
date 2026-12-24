@@ -262,6 +262,7 @@ function panelView(schema, state) {
 // ── 검증 · 변수 쓰임 ─────────────────────────────────────────
 
 function validateStream(schema, { allIds, varById, err, warn, checkExpr, checkTemplateRefs }) {
+  require('./start').validateStart(schema, { allIds, err, warn, checkExpr, checkTemplateRefs });   // 첫 화면 · 게임 방법 (v1.50.0) — 늘 도는 자리를 빌린다
   const s = schema.stream, P = '$.stream';
   if (s == null) return;
   if (!isObj(s)) { err(P, '라이브 방송(stream)은 객체여야 해요'); return; }

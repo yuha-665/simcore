@@ -12,7 +12,7 @@ async function launch() { return pw.chromium.launch({ channel: 'chrome' }); }
 async function open(b, { w = 1280, h = 860, assets = Object.keys(FILES), llm, fetch: fx, store = {}, char = {}, src } = {}) {
   const p = await b.newPage({ viewport: { width: w, height: h } }); p.errs = []; p.logs = [];
   p.on('pageerror', (e) => p.errs.push(e.message)); p.on('console', (m) => p.logs.push(m.text()));
-  await p.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#17191f"></body></html>');
+  await p.setContent('<!doctype html><html lang="ko"><head><meta charset="utf-8"></head><body spellcheck="false" style="margin:0;background:#17191f"></body></html>');
   await p.exposeFunction('__llm', llm || (async () => { throw new Error('모델 없음'); }));
   await p.exposeFunction('__fetch', fx || (async () => ({ status: 0, text: '' })));
   const pics = Object.fromEntries(assets.map((n) => [n, (FILES[n] && fs.existsSync(FILES[n]) ? `data:image/webp;base64,${fs.readFileSync(FILES[n]).toString('base64')}` : 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=')]));

@@ -2,10 +2,11 @@
 <p style="color:#637367;font-size:12px;margin:0 0 8px;letter-spacing:.1em;">SIMCORE &middot; 그림으로 보는 사용가이드</p>
 <p style="margin:0 0 12px;font-size:28px;font-weight:700;line-height:1.4;">VN편. 봇을 비주얼 노벨처럼</p>
 	<p style="margin:10px 0 15px;">봇이 쓴 글은 그대로 두고 <strong>보여 주는 화면만</strong> 비주얼 노벨로 바꾸는 기능임. 대사에 맞춰 인물과 표정이 바뀌고, 이야기 속 장소와 시간에 맞춰 배경이 바뀜.</p>
+	<p style="margin:10px 0 15px;">바로 만들어 보고 싶으면 맨 아래 <strong>[처음 만들어 보기]</strong>부터 봐도 됨. 그림 몇 장과 AI 모델 하나면 시작할 수 있음.</p>
 	<img style="width:100%;height:auto;border-radius:4px;" src="짤/전후.webp">
 	<p style="color:#637367;font-size:12px;margin:7px 0 23px;">같은 글을 보통 채팅으로 볼 때와 VN 화면으로 볼 때.</p>
 <div style="padding:13px 16px;background:#e8ede3;border-radius:5px;margin-bottom:24px;">
-	<p style="margin:0;font-size:13px;color:#526658;">v1.55.1 실제 소스로 찍은 시연 화면임. 리수 앱 자체의 촬영본은 아니며, 대사는 고정 예시를 사용함. 시연에 나온 봇은 이 글을 위해 꾸민 예시라 배포하지 않음.</p>
+	<p style="margin:0;font-size:13px;color:#526658;">v1.56.0 실제 소스로 찍은 시연 화면임. 리수 앱 자체의 촬영본은 아니며, 대사는 고정 예시를 사용함. [처음 만들어 보기]의 답은 AI가 실제로 한 것임. 시연에 나온 봇은 이 글을 위해 꾸민 예시라 배포하지 않음.</p>
 </div>
 <details open style="background:#fffefa;border:1px solid #ced9ca;border-radius:6px;margin-bottom:14px;">
 	<summary style="padding:17px 18px;color:#28553b;font-size:19px;line-height:1.6;"><strong>읽기 &mdash; 눌러서 넘기거나, 스크롤하거나</strong><span style="display:block;margin-top:3px;font-size:13px;color:#637367;font-weight:400;">대사 하나에 그림 하나</span></summary>
@@ -92,7 +93,7 @@
 		<p style="margin:0;"><strong style="color:#28553b;">1. 그림을 올림</strong><br>카드의 추가 에셋에 <span style="background:#e8ede3;padding:1px 6px;border-radius:3px;">rose.smile</span> 같은 이름으로 올림.</p>
 	</div>
 	<div style="padding:12px 14px;background:#f8f7f1;border:1px solid #dfe5da;border-radius:5px;margin:8px 0;">
-		<p style="margin:0;"><strong style="color:#28553b;">2. 팩이 이름을 읽음</strong><br>[에셋에서 자동 감지]를 누르면 올린 이름을 보고 인물 칸과 표정 칸을 채워 줌. 표정 칸의 [없을 때 사용할 폴백]에는 기본 표정 하나를 적어 둠.</p>
+		<p style="margin:0;"><strong style="color:#28553b;">2. 팩이 이름을 읽음</strong><br>[VN 무대] 카드나 [에셋에서 자동 감지]를 누르면 올린 이름을 보고 인물 칸과 표정 칸을 채워 줌. default나 neutral 같은 평온한 표정이 있으면 폴백으로 잡아 줌.</p>
 	</div>
 	<div style="padding:12px 14px;background:#f8f7f1;border:1px solid #dfe5da;border-radius:5px;margin:8px 0;">
 		<p style="margin:0;"><strong style="color:#28553b;">3. AI가 표정을 고름</strong><br>AI는 이 목록을 보고 대사 바로 위에 <span style="background:#e8ede3;padding:1px 6px;border-radius:3px;">&lt;img="rose.smile"&gt;</span> 한 줄을 씀.</p>
@@ -122,26 +123,56 @@
 	<p style="margin:10px 0 0;font-size:13px;color:#526658;">VN 무대를 켜지 않은 봇에서도 팩은 쓸 수 있음. 이때는 팩의 [출력 태그]를 <span style="background:#e8ede3;padding:1px 6px;border-radius:3px;">{{img::{name}}}</span>로 바꿔 두면 리수가 정규식 없이 띄워 줌.</p>
 	</div>
 </details>
-<details style="background:#fffefa;border:1px solid #ced9ca;border-radius:6px;margin-bottom:14px;">
-	<summary style="padding:17px 18px;color:#28553b;font-size:19px;line-height:1.6;"><strong>내 봇에 붙이기</strong><span style="display:block;margin-top:3px;font-size:13px;color:#637367;font-weight:400;">올리고, 켜고, 새 채팅에서 확인</span></summary>
+<details open style="background:#fffefa;border:2px solid #4a7855;border-radius:6px;margin-bottom:14px;">
+	<summary style="padding:17px 18px;color:#28553b;font-size:19px;line-height:1.6;"><strong>처음 만들어 보기</strong><span style="display:block;margin-top:3px;font-size:13px;color:#637367;font-weight:400;">그림 몇 장이면 시작할 수 있음</span></summary>
 	<div style="padding:2px 18px 23px;">
-	<p style="margin:10px 0;color:#526658;font-size:13px;">찾아가는 곳 &middot; 편집 작업공간 &rarr; 에셋 관리자 &rarr; VN 무대</p>
+	<p style="margin:10px 0;color:#526658;font-size:13px;">찾아가는 곳 &middot; 만들 봇의 채팅 화면 &rarr; SimCore &rarr; AI 어시스턴트</p>
+	<p style="margin:10px 0 15px;">심코어에는 메뉴가 많지만 처음에는 <strong>AI 어시스턴트 하나만</strong> 알면 됨. 바라는 것을 말로 적으면 나머지는 AI가 채움. 여기서는 빈 봇에 VN 화면을 붙이는 데까지 해 봄.</p>
 	<div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;margin:15px 0;">
-		<p style="margin:0;font-size:14px;"><strong>먼저 준비할 것</strong><br>배경이 투명한 인물 그림 몇 장. 배경 그림은 없어도 시작할 수 있음.</p>
+		<p style="margin:0;font-size:14px;"><strong>먼저 준비할 것</strong><br>배경이 투명한 인물 그림 두세 장. 한 명에 표정 하나여도 됨. 배경 그림은 있으면 더 좋고, 없어도 됨.</p>
 	</div>
-	<p style="margin:22px 0 8px;font-size:19px;font-weight:700;">1. 그림 올리기</p>
-	<p style="margin:10px 0 15px;">카드의 추가 에셋에 인물은 <strong>인물.표정</strong>, 배경은 <strong>bg.장소.시간.날씨</strong> 꼴로 올림. 예를 들면 rose.smile, bg.lake.night.snow. 배경은 장소마다 한 장만 있어도 되고, 그때는 bg.lake까지만 적음.</p>
-	<p style="margin:22px 0 8px;font-size:19px;font-weight:700;">2. 에셋 팩 만들고 VN 무대 켜기</p>
-	<p style="margin:10px 0 15px;">[에셋 관리자]에서 [에셋에서 자동 감지]를 누르고, 삽입 주체를 [메인 모델]로 고른 뒤 [VN 무대 켜기]를 켬. 인물 이름을 적어 두면 대사 위에 이름표가 붙음.</p>
+	<p style="margin:26px 0 8px;font-size:19px;font-weight:700;">1. 봇에 그림 올리기</p>
+	<p style="margin:10px 0 15px;">리수에서 만들 봇의 추가 에셋에 그림을 올리고 이름을 아래처럼 맞춤. 인물은 <strong>인물.표정</strong>, 배경은 <strong>bg.장소</strong>나 <strong>bg.장소.시간</strong>.</p>
+	<p style="margin:10px 0 15px;padding:12px 14px;background:#f8f7f1;border:1px solid #dfe5da;border-radius:5px;font-size:14px;">rose.default &middot; rose.smile &middot; viola.default &middot; viola.smile<br>bg.home &middot; bg.forest.day &middot; bg.forest.night &middot; bg.lake.day &middot; bg.lake.night</p>
+	<p style="margin:26px 0 8px;font-size:19px;font-weight:700;">2. AI 연결하기</p>
+	<p style="margin:10px 0 15px;">그 봇의 채팅을 연 채로 SimCore를 열고 [AI 어시스턴트]로 들어감. 아래로 내리면 [모델 선택]이 있음.</p>
+	<img style="width:100%;height:auto;border-radius:4px;" src="짤/시작-연결.webp">
+	<p style="color:#637367;font-size:12px;margin:7px 0 23px;">AI 어시스턴트를 열고, 생성 모델을 고르고, 연결을 확인함.</p>
+	<table style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.7;margin:10px 0 15px;"><tbody>
+		<tr><td style="padding:9px 10px;border:1px solid #ced9ca;vertical-align:top;background:#e1e9dc;font-weight:700;">생성 모델</td><td style="padding:9px 10px;border:1px solid #ced9ca;vertical-align:top;background:#e1e9dc;font-weight:700;">이럴 때</td><td style="padding:9px 10px;border:1px solid #ced9ca;vertical-align:top;background:#e1e9dc;font-weight:700;">할 일</td></tr>
+		<tr><td style="padding:9px 10px;border:1px solid #ced9ca;vertical-align:top;background:#f1f4ec;font-weight:700;">메인 모델</td><td style="padding:9px 10px;border:1px solid #ced9ca;vertical-align:top;">지금 채팅하는 모델을 그대로 쓰고 싶을 때</td><td style="padding:9px 10px;border:1px solid #ced9ca;vertical-align:top;">고르기만 하면 됨. 인증 오류가 나는 환경이면 다른 것으로 바꿈</td></tr>
+		<tr><td style="padding:9px 10px;border:1px solid #ced9ca;vertical-align:top;background:#f1f4ec;font-weight:700;">보조 모델</td><td style="padding:9px 10px;border:1px solid #ced9ca;vertical-align:top;">리수에 보조 모델을 연결해 두었을 때</td><td style="padding:9px 10px;border:1px solid #ced9ca;vertical-align:top;">고를 것 없음. 결과가 부실하면 더 좋은 모델로 바꿈</td></tr>
+		<tr><td style="padding:9px 10px;border:1px solid #ced9ca;vertical-align:top;background:#f1f4ec;font-weight:700;">이 PC의 Claude Code &middot; Codex</td><td style="padding:9px 10px;border:1px solid #ced9ca;vertical-align:top;">구독 중이고, 리수 데스크톱이나 같은 PC의 서버로 쓸 때</td><td style="padding:9px 10px;border:1px solid #ced9ca;vertical-align:top;">배포처의 bridge 폴더에서 SimCore-bridge.zip을 받아 풀고, cli-bridge.bat을 켠 뒤 [연결 확인]. Node.js가 깔려 있어야 함</td></tr>
+	</tbody></table>
+	<p style="margin:10px 0 15px;">메인 모델과 보조 모델은 [대화] 탭에서 한마디 보내 보면 됨. 답이 오면 연결된 것임.</p>
+	<p style="margin:8px 0;padding:11px 15px;background:#e9eef7;border-radius:12px 12px 3px 12px;font-size:14px;color:#26324a;">안녕, 이 봇에 무슨 그림이 있는지 보여?</p>
+	<p style="margin:26px 0 8px;font-size:19px;font-weight:700;">3. VN 무대 누르기</p>
+	<p style="margin:10px 0 15px;">[창작] 탭 맨 위의 [VN 무대] 카드가 시작점임. 그림 이름이 영어면 누가 누구인지 한 줄 적어 주고 누름.</p>
+	<p style="margin:8px 0;padding:11px 15px;background:#e9eef7;border-radius:12px 12px 3px 12px;font-size:14px;color:#26324a;">rose는 로제, viola는 비올라야. 배경은 home이 산장, forest가 숲길, lake가 호수야.</p>
+	<img style="width:100%;height:auto;border-radius:4px;" src="짤/시작-카드.webp">
+	<p style="color:#637367;font-size:12px;margin:7px 0 23px;">한 줄 적고, 카드를 누르고, 맨 위의 [지금 적용]까지. 기다리는 시간은 줄였음.</p>
+	<p style="margin:10px 0 15px;">그림 팩, 이름표, 배경 연결이 한 번에 만들어짐. 배경을 올렸으면 지금 장소를 기억하는 변수가, 낮과 밤 그림이 다 있으면 시계도 같이 들어감. 다 되면 <strong>맨 위의 [지금 적용]</strong>을 꼭 누름. 누르기 전에는 채팅에 반영되지 않음.</p>
+	<p style="margin:26px 0 8px;font-size:19px;font-weight:700;">4. 새 채팅에서 한마디</p>
+	<p style="margin:10px 0 15px;">새 채팅을 열고 평소처럼 말을 걸어 봄. 그림과 이름표가 나오면 다 된 것임. [전체화면]을 누르면 비주얼 노벨처럼 읽을 수 있음.</p>
+	<img style="width:100%;height:auto;border-radius:4px;" src="짤/시작-첫채팅.webp">
+	<p style="color:#637367;font-size:12px;margin:7px 0 23px;">위에서 만든 봇이 실제로 처음 한 대답. 글은 AI가 쓴 그대로임.</p>
+	<p style="margin:26px 0 8px;font-size:19px;font-weight:700;">5. 더 붙이고 싶으면 말로 부탁하기</p>
+	<p style="margin:10px 0 15px;">다음부터는 [대화] 탭에서 이야기하면 됨. 먼저 의논하고, 마음에 들면 [정리해서 반영]을 누름. 넣을 것만 체크해서 반영하고, 끝나면 역시 [지금 적용].</p>
+	<img style="width:100%;height:auto;border-radius:4px;" src="짤/시작-대화.webp">
+	<p style="color:#637367;font-size:12px;margin:7px 0 23px;">호감도를 부탁하고, 답을 읽고, 정리된 항목을 반영함.</p>
+	<p style="margin:10px 0 15px;">이렇게 보내 보면 됨. 어디서 해야 할지 몰라도 그대로 물어보면 알려 줌.</p>
+	<p style="margin:8px 0;padding:11px 15px;background:#e9eef7;border-radius:12px 12px 3px 12px;font-size:14px;color:#26324a;">로제와 비올라의 호감도를 넣고 싶어. 처음엔 20이고, 높아질수록 말투가 다정해지게 해 줘.</p>
+	<p style="margin:8px 0;padding:11px 15px;background:#e9eef7;border-radius:12px 12px 3px 12px;font-size:14px;color:#26324a;">밤인데 산장 배경이 그대로야. 무슨 그림을 올리면 돼?</p>
+	<p style="margin:8px 0;padding:11px 15px;background:#e9eef7;border-radius:12px 12px 3px 12px;font-size:14px;color:#26324a;">산장, 숲길, 호수를 길로 이은 지도를 넣고 싶어. 어디서 하면 돼?</p>
+	<p style="margin:8px 0;padding:11px 15px;background:#e9eef7;border-radius:12px 12px 3px 12px;font-size:14px;color:#26324a;">로제가 저녁마다 방송하는 봇으로 만들고 싶어. 뭐부터 하면 돼?</p>
+	<p style="margin:10px 0 15px;">지도나 방송처럼 큰 기능은 대화에서 바로 들어가지 않음. AI가 어느 탭으로 갈지와 거기 적을 글을 알려 주므로, 그 탭의 AI 칸에 붙여 넣으면 됨.</p>
+	<p style="margin:26px 0 8px;font-size:19px;font-weight:700;">처음부터 한 번에 맡기고 싶으면</p>
+	<p style="margin:10px 0 15px;">빈 봇이라면 [창작]의 [만들고 싶은 내용]에 전부 적고 [작업본 생성]을 눌러도 됨. 결과가 오면 [편집기에 넣기], 그다음 [지금 적용].</p>
+	<p style="margin:8px 0;padding:11px 15px;background:#e9eef7;border-radius:12px 12px 3px 12px;font-size:14px;color:#26324a;">이 봇을 비주얼 노벨처럼 만들고 싶어. 로제와 비올라가 말할 때마다 표정 그림이 바뀌고, 장소에 맞춰 배경이 바뀌게 해 줘. 날짜와 시간도 흐르게 해 줘.</p>
 	<div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;margin:15px 0;">
-		<p style="margin:0;font-size:14px;"><strong>AI에게 이렇게 요청해도 됨</strong><br>이 봇에 VN 무대를 켜 줘. 인물 그림은 rose와 viola이고 표정은 default, smile, angry, sad야. 배경은 집, 숲길, 호수이고 낮과 밤이 있어. 놀란 표정에서는 톡 튀게 해 줘.</p>
-	</div>
-	<p style="margin:22px 0 8px;font-size:19px;font-weight:700;">3. 새 채팅에서 확인하기</p>
-	<p style="margin:10px 0 15px;">[캐릭터에 적용]을 누르고 새 채팅에서 한마디 보내 봄. 메시지 왼쪽 위에 [전체화면]이 보이면 켜진 것임.</p>
-	<div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;margin:15px 0;">
-		<p style="margin:0;font-size:14px;"><strong>막히면 여기부터</strong><br>인물이 안 나오면 그림 이름의 철자부터 확인함. AI가 그림을 빠뜨린 응답은 v1.55.0부터 보조 모델이 채워 주므로, 보조 모델이 연결되어 있는지도 확인함.</p>
+		<p style="margin:0;font-size:14px;"><strong>막히면 여기부터</strong><br><strong>카드에 인물 그림이 없다고 나옴</strong> &middot; 추가 에셋의 이름이 rose.smile처럼 점으로 나뉘어 있는지 확인함.<br><strong>만들었는데 채팅이 그대로임</strong> &middot; [지금 적용]을 눌렀는지, 새 채팅인지 확인함.<br><strong>답이 안 오거나 오류가 남</strong> &middot; [모델 선택]에서 다른 모델로 바꿔 봄.<br><strong>인물이 가끔 빠짐</strong> &middot; AI가 빠뜨린 그림은 보조 모델이 채워 줌. 리수에 보조 모델이 연결되어 있는지 확인함.</p>
 	</div>
 	</div>
 </details>
-<p style="color:#637367;font-size:12px;border-top:1px solid #ced9ca;margin-top:24px;padding-top:12px;">SimCore v1.55.1 &middot; 2026-12-24 &middot; 가이드북 VN편 (초안)</p>
+<p style="color:#637367;font-size:12px;border-top:1px solid #ced9ca;margin-top:24px;padding-top:12px;">SimCore v1.56.0 &middot; 2026-12-25 &middot; 가이드북 VN편 (초안)</p>
 </div>

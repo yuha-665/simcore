@@ -1,0 +1,194 @@
+{
+ "시작-연결": [
+  {
+   "status": 200,
+   "text": "{\"ok\":true,\"name\":\"simcore-cli-bridge\",\"version\":\"1.1.0\",\"node\":\"v24.21.0\",\"backends\":{\"claude-code\":{\"found\":true,\"from\":\"VS Code 확장\",\"version\":\"2.1.355\",\"error\":null},\"codex\":{\"found\":true,\"from\":\"VS Code 확장\",\"loggedIn\":true,\"error\":null}},\"models\":[{\"object\":\"model\",\"owned_by\":\"claude-code\",\"id\":\"claude-code\",\"label\":\"Claude Code (기본 모델)\",\"backend\":\"claude-code\"},{\"object\":\"model\",\"owned_by\":\"claude-code\",\"id\":\"claude-code:opus\",\"label\":\"Claude Code · opus\",\"backend\":\"claude-code\"},{\"object\":\"model\",\"owned_by\":\"claude-code\",\"id\":\"claude-code:sonnet\",\"label\":\"Claude Code · sonnet\",\"backend\":\"claude-code\"},{\"object\":\"model\",\"owned_by\":\"codex\",\"id\":\"codex\",\"label\":\"Codex (기본 모델)\",\"backend\":\"codex\"},{\"object\":\"model\",\"owned_by\":\"codex\",\"id\":\"codex:gpt-6.3-astra\",\"label\":\"Codex · gpt-6.3-astra\",\"backend\":\"codex\"},{\"object\":\"model\",\"owned_by\":\"codex\",\"id\":\"codex:gpt-6.2-astra\",\"label\":\"Codex · gpt-6.2-astra\",\"backend\":\"codex\"},{\"object\":\"model\",\"owned_by\":\"codex\",\"id\":\"codex:gpt-6.2-sol\",\"label\":\"Codex · gpt-6.2-sol\",\"backend\":\"codex\"},{\"object\":\"model\",\"owned_by\":\"codex\",\"id\":\"codex:gpt-6.1-terra\",\"label\":\"Codex · gpt-6.1-terra\",\"backend\":\"codex\"},{\"object\":\"model\",\"owned_by\":\"codex\",\"id\":\"codex:gpt-6.1-sol\",\"label\":\"Codex · gpt-6.1-sol\",\"backend\":\"codex\"},{\"object\":\"model\",\"owned_by\":\"codex\",\"id\":\"codex:gpt-6-astra\",\"label\":\"Codex · gpt-6-astra\",\"backend\":\"codex\"},{\"object\":\"model\",\"owned_by\":\"codex\",\"id\":\"codex:gpt-6-sol\",\"label\":\"Codex · gpt-6-sol\",\"backend\":\"codex\"},{\"object\":\"model\",\"owned_by\":\"codex\",\"id\":\"codex:gpt-6-luna\",\"label\":\"Codex · gpt-6-luna\",\"backend\":\"codex\"},{\"object\":\"model\",\"owned_by\":\"codex\",\"id\":\"codex:gpt-5.6-luna\",\"label\":\"Codex · gpt-5.6-luna\",\"backend\":\"codex\"}]}"
+  }
+ ],
+ "schema": {
+  "simcore": "0.1",
+  "meta": {
+   "name": "눈 오는 산장"
+  },
+  "vars": [
+   {
+    "id": "place",
+    "label": "장소",
+    "type": "enum",
+    "init": "산장",
+    "enum": [
+     "산장",
+     "숲길",
+     "호수"
+    ],
+    "desc": "Where the scene is at the end of the reply. Change it only when they actually move there. If the exact spot is not listed, pick the closest one."
+   },
+   {
+    "id": "skip_min",
+    "label": "흐른 시간(분)",
+    "type": "int",
+    "init": 0,
+    "min": 0,
+    "max": 1440,
+    "quiet": true,
+    "desc": "Entry point for time passing within the story. Fill it as the system time instruction says."
+   },
+   {
+    "id": "skip_day",
+    "label": "건너뛴 날",
+    "type": "int",
+    "init": 0,
+    "min": 0,
+    "max": 3650,
+    "quiet": true,
+    "desc": "Whole days skipped when the story explicitly jumps ahead (a week later = 7). Otherwise 0."
+   }
+  ],
+  "statusUI": {
+   "mode": "auto",
+   "groups": [
+    {
+     "label": "지금",
+     "items": [
+      {
+       "var": "place"
+      },
+      {
+       "var": "clock",
+       "label": "시각"
+      }
+     ]
+    }
+   ]
+  },
+  "derived": [],
+  "directives": [],
+  "rules": {
+   "onTurn": [],
+   "events": [],
+   "randomEvents": {
+    "chancePerTurn": 0,
+    "table": []
+   }
+  },
+  "updater": {
+   "model": "aux",
+   "allow": [
+    {
+     "id": "place"
+    },
+    {
+     "id": "skip_min"
+    },
+    {
+     "id": "skip_day"
+    }
+   ]
+  },
+  "promptState": {
+   "position": "history_end",
+   "template": "Location: {place}\nTime: {clock}",
+   "includeEvents": true
+  },
+  "actions": [],
+  "checks": [],
+  "setup": {
+   "presets": [],
+   "ai": {
+    "enabled": false,
+    "vars": []
+   }
+  },
+  "assets": {
+   "packs": [
+    {
+     "id": "pack1",
+     "source": "자동 감지",
+     "sep": ".",
+     "format": "<img=\"{name}\">",
+     "slots": [
+      {
+       "id": "who",
+       "label": "인물",
+       "values": [
+        "rose",
+        "viola"
+       ]
+      },
+      {
+       "id": "emo",
+       "label": "감정",
+       "values": [
+        "default",
+        "smile"
+       ],
+       "fallback": "default"
+      }
+     ],
+     "usage": "인물이 말할 때마다 대사 바로 윗줄에 한 장"
+    }
+   ],
+   "by": "main"
+  },
+  "vn": {
+   "on": true,
+   "names": {
+    "rose": "로제",
+    "viola": "비올라"
+   },
+   "bg": {
+    "pattern": "bg.{place}.{time}",
+    "places": {
+     "산장": "home",
+     "숲길": "forest",
+     "호수": "lake"
+    },
+    "times": [
+     {
+      "word": "night",
+      "when": "hour >= 19 or hour < 5"
+     },
+     {
+      "word": "day",
+      "when": "true"
+     }
+    ],
+    "placeVar": "place"
+   },
+   "fx": {
+    "breathe": true,
+    "enter": true
+   }
+  },
+  "time": {
+   "start": "2026-01-01 09:00",
+   "advance": "explicit",
+   "expose": [
+    "clock",
+    "hour",
+    "minute"
+   ],
+   "format": {
+    "clock": "HH:mm"
+   }
+  }
+ },
+ "시작-카드": [
+  {
+   "status": 200,
+   "text": "{\"id\":\"chatcmpl-bb134ba917b9f111\",\"object\":\"chat.completion\",\"created\":1798124323,\"model\":\"claude-sonnet-5-6\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"```json\\n{\\\"vn\\\":{\\\"on\\\":true,\\\"names\\\":{\\\"rose\\\":\\\"로제\\\",\\\"viola\\\":\\\"비올라\\\"},\\\"bg\\\":{\\\"pattern\\\":\\\"bg.{place}.{time}\\\",\\\"places\\\":{\\\"산장\\\":\\\"home\\\",\\\"숲길\\\":\\\"forest\\\",\\\"호수\\\":\\\"lake\\\"},\\\"times\\\":[{\\\"word\\\":\\\"day\\\",\\\"when\\\":\\\"true\\\"}]},\\\"fx\\\":{\\\"breathe\\\":true,\\\"enter\\\":true}}}\\n```\\n이름표 2개와 장소 낱말 3개를 추가했고, 장소 변수(또는 지도)가 없으면 배경이 바뀌지 않으며, 시간 정보가 없어 낮 그림으로 고정했고, 표정 이름을 몰라 표정 효과는 비웠으니 장소 변수와 `hour`를 만들고 표정 이름을 알려주시면 이어서 연결할 수 있습니다.\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":5400,\"completion_tokens\":1346,\"total_tokens\":6746},\"simcore_bridge\":{\"backend\":\"claude-code\",\"ms\":10807}}"
+  }
+ ],
+ "시작-대화": [
+  {
+   "status": 200,
+   "text": "{\"id\":\"chatcmpl-db22187e6c508465\",\"object\":\"chat.completion\",\"created\":1798124357,\"model\":\"claude-sonnet-5-6\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"좋아요. 로제는 존댓말, 비올라는 반말을 유지하고, **그 안에서 다정함만 달라지게** 하는 걸 제안해요.\\n\\n**1. 변수** (그룹 `호감도`)\\n- `rose_affinity` \\\"로제 호감도\\\": int, 0~100, 시작 20\\n- `viola_affinity` \\\"비올라 호감도\\\": int, 0~100, 시작 20\\n\\n**2. AI 허용 (`allow`)**\\n- `rose_affinity`: `maxDelta` 5, `mentions` [\\\"로제\\\"]\\n- `viola_affinity`: `maxDelta` 5, `mentions` [\\\"비올라\\\"]\\n\\n한 번에 최대 5까지만 움직이고, 그 인물 이름이 나온 턴에만 열려요.\\n\\n**3. 말투 지시문** (인물별 3단계, 총 6개)\\n\\n| 호감도 | 로제 (존댓말) | 비올라 (반말) |\\n|---|---|---|\\n| `< 40` | 정중하고 차분하지만 거리를 둠 | 가볍게 놀리되 속 얘기는 안 함 |\\n| `>= 40 and < 70` | 먼저 안부를 챙기고 부드럽게 말함 | 장난 속에 챙기는 말이 섞임 |\\n| `>= 70` | 애정 어린 말과 솔직한 마음을 존댓말로 표현 | 애교와 진심을 숨기지 않음 |\\n\\n시작값 20이면 둘 다 첫 단계예요.\\n\\n이대로 괜찮으면 **[🗂 정리해서 반영]**을 눌러 주세요. 단계 경계(40·70)나 오르는 속도(5)를 바꾸고 싶으면 먼저 말해 주세요.\\n\\n호감도를 화면에도 띄우고 싶은데 반영 후 안 보이면, **[상태창] 탭**의 그룹·항목 편집에서 두 변수를 추가하면 돼요.\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":15156,\"completion_tokens\":1054,\"total_tokens\":16210},\"simcore_bridge\":{\"backend\":\"claude-code\",\"ms\":8476}}"
+  },
+  {
+   "status": 200,
+   "text": "{\"id\":\"chatcmpl-2a33910f023da79f\",\"object\":\"chat.completion\",\"created\":1798124369,\"model\":\"claude-sonnet-5-6\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"```json\\n{\\n  \\\"patchVersion\\\": 1,\\n  \\\"add\\\": {\\n    \\\"vars\\\": [\\n      { \\\"id\\\": \\\"rose_affinity\\\", \\\"label\\\": \\\"로제 호감도\\\", \\\"type\\\": \\\"int\\\", \\\"init\\\": 20, \\\"min\\\": 0, \\\"max\\\": 100, \\\"group\\\": \\\"호감도\\\" },\\n      { \\\"id\\\": \\\"viola_affinity\\\", \\\"label\\\": \\\"비올라 호감도\\\", \\\"type\\\": \\\"int\\\", \\\"init\\\": 20, \\\"min\\\": 0, \\\"max\\\": 100, \\\"group\\\": \\\"호감도\\\" }\\n    ],\\n    \\\"allow\\\": [\\n      { \\\"id\\\": \\\"rose_affinity\\\", \\\"maxDelta\\\": 5, \\\"mentions\\\": [\\\"로제\\\"] },\\n      { \\\"id\\\": \\\"viola_affinity\\\", \\\"maxDelta\\\": 5, \\\"mentions\\\": [\\\"비올라\\\"] }\\n    ],\\n    \\\"directives\\\": [\\n      { \\\"id\\\": \\\"rose_tone_low\\\", \\\"when\\\": \\\"rose_affinity < 40\\\", \\\"text\\\": \\\"Rose speaks in Korean polite speech (존댓말). She is courteous and calm but keeps her distance.\\\" },\\n      { \\\"id\\\": \\\"rose_tone_mid\\\", \\\"when\\\": \\\"rose_affinity >= 40 and rose_affinity < 70\\\", \\\"text\\\": \\\"Rose speaks in Korean polite speech (존댓말). She checks on the user's well-being first and talks gently.\\\" },\\n      { \\\"id\\\": \\\"rose_tone_high\\\", \\\"when\\\": \\\"rose_affinity >= 70\\\", \\\"text\\\": \\\"Rose speaks in Korean polite speech (존댓말). She expresses affection and her honest feelings openly, still in polite speech.\\\" },\\n      { \\\"id\\\": \\\"viola_tone_low\\\", \\\"when\\\": \\\"viola_affinity < 40\\\", \\\"text\\\": \\\"Viola speaks in Korean casual speech (반말). She teases lightly but does not share her inner thoughts.\\\" },\\n      { \\\"id\\\": \\\"viola_tone_mid\\\", \\\"when\\\": \\\"viola_affinity >= 40 and viola_affinity < 70\\\", \\\"text\\\": \\\"Viola speaks in Korean casual speech (반말). Caring remarks slip in among her teasing.\\\" },\\n      { \\\"id\\\": \\\"viola_tone_high\\\", \\\"when\\\": \\\"viola_affinity >= 70\\\", \\\"text\\\": \\\"Viola speaks in Korean casual speech (반말). She does not hide her playful affection or her sincere feelings.\\\" }\\n    ]\\n  },\\n  \\\"reasons\\\": {\\n    \\\"vars:rose_affinity\\\": \\\"로제 호감도를 0~100, 시작값 20으로 추가\\\",\\n    \\\"vars:viola_affinity\\\": \\\"비올라 호감도를 0~100, 시작값 20으로 추가\\\",\\n    \\\"allow:rose_affinity\\\": \\\"로제가 언급된 턴에만 한 번에 최대 5까지 변동\\\",\\n    \\\"allow:viola_affinity\\\": \\\"비올라가 언급된 턴에만 한 번에 최대 5까지 변동\\\",\\n    \\\"directives:rose_tone_low\\\": \\\"호감도 40 미만: 존댓말, 거리감 있는 태도\\\",\\n    \\\"directives:rose_tone_mid\\\": \\\"호감도 40~69: 존댓말, 먼저 챙기는 부드러운 태도\\\",\\n    \\\"directives:rose_tone_high\\\": \\\"호감도 70 이상: 존댓말, 애정과 진심 표현\\\",\\n    \\\"directives:viola_tone_low\\\": \\\"호감도 40 미만: 반말, 가벼운 놀림\\\",\\n    \\\"directives:viola_tone_mid\\\": \\\"호감도 40~69: 반말, 장난 속에 챙김\\\",\\n    \\\"directives:viola_tone_high\\\": \\\"호감도 70 이상: 반말, 애교와 진심 표현\\\"\\n  },\\n  \\\"note\\\": \\\"상태창은 패치로 고칠 수 없습니다. 반영 후 호감도가 화면에 보이지 않으면 [상태창] 탭의 그룹·항목 편집에서 '로제 호감도'와 '비올라 호감도'를 추가해 주세요.\\\"\\n}\\n```\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":15044,\"completion_tokens\":1454,\"total_tokens\":16498},\"simcore_bridge\":{\"backend\":\"claude-code\",\"ms\":9372}}"
+  }
+ ],
+ "ask": "숲길을 걷다가 로제와 비올라에게 말을 건다. \"눈이 많이 왔네. 둘 다 안 추워?\"",
+ "first": "<img=\"rose.smile\">\n\"저는 괜찮아요. 걱정해 주시는 마음이 먼저 닿아서, 벌써 조금 따뜻해진걸요.\"\n\n로제가 목도리를 고쳐 매며 부드럽게 웃었다. 아침 아홉 시의 숲길은 밤새 내린 눈에 덮여 고요했고, 세 사람의 발자국만이 산장에서부터 길게 이어져 있었다. 그녀의 하얀 입김이 전나무 가지 사이로 천천히 흩어졌다.\n\n<img=\"viola.default\">\n\"난 추운데? 완전 추워. 손가락 떨어질 것 같아. 그러니까 네 주머니 좀 빌리자.\"\n\n대답을 듣기도 전에 비올라의 차가운 손이 당신의 코트 주머니 속으로 쑥 파고들었다.\n\n<img=\"rose.default\">\n\"비올라, 아까 장갑 챙기라고 말씀드렸잖아요.\"\n\n<img=\"viola.smile\">\n\"일부러 두고 왔지. 이럴 때 써먹으려고.\"\n\n비올라가 혀를 살짝 내밀더니, 반대쪽 손으로 눈을 한 움큼 집어 뒤에 감췄다. 로제는 눈치챈 듯했지만 모른 척 당신 곁으로 반걸음 다가섰다.\n\n<img=\"rose.smile\">\n\"당신이야말로 귀가 빨개요. 조금만 더 걷고 돌아가서 따뜻한 코코아를 끓일까요?\"\n\n<img=\"viola.smile\">\n\"좋아! 근데 그전에…… 너, 뒤 조심하는 게 좋을걸?\""
+}

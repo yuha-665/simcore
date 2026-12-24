@@ -593,7 +593,37 @@ function mergeModulePacks(schema, manifests, validateFn, cap = 8) {
   return { packs: accepted, warnings };
 }
 
+/**
+ * 그림 이름 목록을 AI에게 보낼 짧은 글로 (v1.56.0) — 한 칸만 다른 이름을 묶는다: `bg.[lake · forest].[day · night]`.
+ * 묶은 것을 풀면 원래 이름과 정확히 같다(없는 조합을 만들지 않는다). 확장자와 끝 번호는 뗀다. { text, count }
+ */
+const SOUND_EXT_RE = /\.(mp3|ogg|wav|m4a|aac|flac|opus|webm)$/i;
+function assetDigest(names, cap = 4096) {
+  const base = [...new Set((names || []).map((n) => { const s = stripImgExt(String(n ?? '').trim()).replace(SOUND_EXT_RE, ''); return variantOf(s)?.base ?? s; }).filter(Boolean))];
+  const kinds = new Map(), size = (s) => new TextEncoder().encode(s).length;
+  for (const n of base) {
+    const sep = ['.', '_', '-', ' '].find((x) => n.includes(x)) || '', cols = sep ? n.split(sep) : [n], key = `${sep}|${cols.length}`;
+    if (!kinds.has(key)) kinds.set(key, { sep, rows: [] });
+    kinds.get(key).rows.push(cols.map((c) => [c]));
+  }
+  const out = [];
+  for (const { sep, rows } of kinds.values()) {
+    let now = rows;
+    for (let c = rows[0].length - 1; c >= 0; c--) {
+      const by = new Map();
+      for (const r of now) { const k = JSON.stringify(r.map((v, i) => (i === c ? 0 : v))); if (by.has(k)) by.get(k)[c].push(...r[c]); else by.set(k, r.map((v) => [...v])); }
+      now = [...by.values()];
+    }
+    for (const r of now) out.push([r.map((v) => (v.length > 1 ? `[${v.join(' · ')}]` : v[0])).join(sep), r.reduce((n, v) => n * v.length, 1)]);
+  }
+  const lines = []; let used = 0, left = base.length;
+  for (const [line, n] of out) { if (used + size(line) + 1 > cap - 40) break; lines.push(line); used += size(line) + 1; left -= n; }
+  if (left > 0) lines.push(`… 이름 ${left}개 더`);
+  return { text: lines.join('\n'), count: base.length };
+}
+
 module.exports = {
+  assetDigest,
   packOpen, openPacks, packChars, whoSlot, routePack, routePacks,
   composeName, renderTag, resolveInPack, resolveImage, findAnchor, placeImages,
   IMG_EXT_RE, stripImgExt, variantOf, assetNameSet, variantGroups,

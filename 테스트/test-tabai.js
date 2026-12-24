@@ -382,7 +382,7 @@ const P = TEMPLATES.politics.schema;
   ck('★ 손실 있으면 스키마를 건드리기 전에 멈춤',
     /tabPending = \{ tabKey, picked, \.\.\.plan \};\s*return false;/.test(src), '');
   ck('★ 🧩 기능 카드가 창작 탭에 배선됨',
-    src.includes('featureBox()') && src.includes('FEATURE_RECIPES'), '');
+    src.includes('featureBox(blank ?') && src.includes('FEATURE_RECIPES'), '');
   ck('★ 카드는 새 병합 코드 없이 탭 경로를 그대로 탐',
     /tabWant\[s\.tab\] = s\.want/.test(src) && /await runTabGenerate\(s\.tab\)/.test(src), '');
   ck('★ 결과·되돌리기를 카드와 탭이 같이 씀 (tabResultEl)',

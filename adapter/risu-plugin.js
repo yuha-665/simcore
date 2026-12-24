@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.55.1
-//@display-name SimCore (시뮬 엔진) v1.55.1 🖼 빠진 그림 채우기
+//@version 1.56.0
+//@display-name SimCore (시뮬 엔진) v1.56.0 🎬 VN 바로 시작
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -12,6 +12,16 @@
 //
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
+//
+// ── v1.56.0 ───────────────────────────────────────────────
+// VN을 처음 붙이는 길 (2026-12-24, 유저: "VN기능 만들어보고 싶은데 어떻게 하지 하는 사람들도 있을 테니") — 빈 봇에서 진짜 모델로 걸어 보니,
+// "비주얼 노벨처럼 만들어 줘"에 그림도 VN도 없는 봇이 말없이 왔고, 대화는 카드에 있는 그림을 모른 채 파일 목록을 달라고 했다.
+// - 카드의 그림 · 소리 이름을 AI에게 보낸다(창작 · 대화 · 정리). 한 칸만 다른 이름은 묶어 짧게(assets.assetDigest) — 📚 보낼 것 고르기에서 끌 수 있다.
+// - [VN 무대] 카드가 빈 봇에도 뜬다. 그림 팩이 없으면 카드의 이름에서 만들고, 배경이 있으면 장소 변수를, 낮밤 그림이 있으면 시계를 같이 넣는다.
+// - VN을 켜면 삽입 주체를 본문 AI(대사마다 한 장)로 — 고른 적 없는 봇만. 맨 앞 1장으로 둔 VN 봇은 검증이 까닭을 말한다.
+// - 통짜 생성이 못 넣은 것을 note로 말한다. 부탁한 VN이 빠졌으면 도착 상자에 뜬다. 자동 감지는 평온한 표정을 폴백으로 적는다.
+// - 편집기에서 고치면 [지금 적용] 배너가 바로 뜬다 — 전엔 다른 까닭으로 패널이 다시 그려져야 떠서, 다 만들고도 적용할 자리를 못 찾았다.
+// - 대화가 지금 VN 설정(이름표 · 배경 표 · 시간 낱말)을 본다 — 못 볼 때는 이어지지 않는 시간대 변수를 권했다.
 //
 // ── v1.55.1 ───────────────────────────────────────────────
 // - [에셋에서 자동 감지] — 배경까지 올린 카드에서 누르면 `bg.lake.night`의 bg가 인물 칸에 들어가던 것 (2026-12-24, VN 가이드의 순서를 그대로 따라 하다 나왔다).
@@ -12711,12 +12721,16 @@ count(목록)  has(목록, "항목")</pre>
     // 그 key로 내보내면 같은 캐릭터로 가져올 때 그 폴더 안으로 들어간다. 폴더 항목은 로어북 목록에서 뺀다(본문이 없다).
     const folders = all.filter((l) => l.mode === 'folder').map((l) => ({ key: String(l.key || ''), name: l.comment || '' })).filter((f) => f.key);
     const nameOf = new Map(folders.map((f) => [f.key, f.name]));
+    // 🖼 카드의 그림 · 소리 이름 (v1.56.0) — 모르면 AI가 그림 팩과 VN을 못 만든다. 권한은 새로 묻지 않는다
+    let pics = null;
+    try { pics = assetsMod.assetDigest((await getAssetSources(false)).sources.flatMap((s) => s.names)); } catch { /* 이름 없이 보낸다 */ }
     return {
       name: char.name || '',
       desc: char.desc ?? char.description ?? '', // [live-test] 리수 캐릭터의 설명 필드명
       folders,
       lore: all.filter((l) => l.mode !== 'folder')
         .map((l) => ({ name: l.comment || '', content: l.content || '', ...(l.folder && nameOf.has(l.folder) ? { folder: nameOf.get(l.folder) } : {}) })),
+      pics,
     };
   }
 
@@ -12730,6 +12744,7 @@ count(목록)  has(목록, "항목")</pre>
     // 여기서 안 걸러내면 편집기 저장이 스키마에 눌러 붙여 모듈 제거 후에도 유령으로 남는다.
     if (base.assets?.packs) base.assets.packs = base.assets.packs.filter((p) => p.origin !== 'module');
     editor = createSchemaEditor(document.getElementById('sc-editor'), base, {
+      onChange: () => editorWarnSoon(),   // [지금 적용] 배너 (v1.56.0)
       // 지도 미리보기의 배경 그림 (v1.26.0) — 패널이 쓰는 그 길(카드 에셋 이름 → readImage). 편집기는 리수를 모르니 읽어 주기만 한다
       assetUrl: (name) => resolvePortraitUrl(name),
       // [시트] 탭의 찾은 시트 목록 (v1.27.0) — 카드·채팅을 읽고 페르소나는 사본만(db 안 부름). 조건 블록 수는 보조에게 보낼 때와 같은 trimCbs로 센다
@@ -13280,61 +13295,20 @@ count(목록)  has(목록, "항목")</pre>
     } finally { profUi.busy = false; renderPanel(); }
   }
 
-  function renderPanel() {
-    buildPanelSkeleton();
-    const st = document.getElementById('sc-status');
-    const charName = String(panelStatus.charName || '').trim();
-    // 캐릭터 이름·스키마 이름은 카드에서 온 글 — 플러그인 iframe엔 새니타이저가 없다 (v1.14.8)
-    const namedCharacter = charName ? `'${escapeText(charName)}' 캐릭터` : '현재 캐릭터';
-    const loadedPrefix = charName ? `'${escapeText(charName)}' — ` : '';
-    const stateMsg = {
-      'no-char': ['선택된 캐릭터 없음', 'status-warn'],
-      'no-schema': [`${namedCharacter}에 SimCore 스키마가 없어요.<br>AI 어시스턴트나 JSON 관리자에서 작업본을 연 뒤 [편집 작업공간]에서 설치하세요`, 'status-warn'],
-      'parse-error': [`${namedCharacter}의 스키마 JSON 파싱 실패`, 'status-bad'],
-      'invalid': [`${namedCharacter}의 스키마 검증 실패`, 'status-bad'],
-      'ok': [`${loadedPrefix}${escapeText(schema?.meta?.name ?? '스키마')} 로드됨${profileList.length && currentProfile !== null ? ` · 🔀 ${escapeText(currentProfile || '기본')}` : ''}`, 'status-ok'],
-      'init': ['초기화 중', 'muted'],
-    }[panelStatus.state] || ['?', 'muted'];
-    const panelTone = (panelStatus.report || []).length
-      ? 'bad'
-      : (panelStatus.warnings || []).length || stateMsg[1] === 'status-warn' || (panelStatus.state === 'ok' && profileNote)
-        ? 'warn'
-        : stateMsg[1] === 'status-bad'
-          ? 'bad'
-          : 'ok';
-    st.className = `sc-panel-status-${panelTone}`;
-    // 오류·경고 목록 — 앞 몇 줄만 펼쳐 두고 나머지는 접는다 (v0.79). 큰 봇에서는 한 종류의
-    // 지적이 수십~수백 줄로 쏟아져 정작 급한 오류를 덮는다 (실측: 에셋 팩 겹침 145줄).
-    // 검증기 쪽에서도 같은 지적을 묶고 있지만, 화면은 **어떤 검사가 터지든** 안 넘치게 막는다.
-    const SHOW = 6;
-    const list = (items, cls, mark) => {
-      if (!items || !items.length) return '';
-      const row = (e) => `<div class="report ${cls}">${mark} ${escapeText(e.path)} — ${escapeText(e.msg)}</div>`;
-      if (items.length <= SHOW + 2) return items.map(row).join('');
-      const rest = items.length - SHOW;
-      return items.slice(0, SHOW).map(row).join('')
-        + `<details class="sc-report-more"><summary>${rest}줄 더 보기</summary>`
-        + items.slice(SHOW).map(row).join('') + '</details>';
-    };
-    // 경고는 **항상 한 줄**로 접는다 (v1.9.10) — 커뮤니티 제보(변수 51개 봇): 낱말 경고 여섯 줄이 상단에 고정으로
-    // 붙어 "길어져서 사실상 의미가 없는 수준". 오류는 급하니 위 규칙(앞 6줄) 그대로, 경고는 건수만 보이고 눌러야 펼쳐진다.
-    // 딱 한 건이면 접을 이유가 없어 그대로 보인다.
-    const warnList = (items) => {
-      if (!items || !items.length) return '';
-      const row = (e) => `<div class="report status-warn">⚠ ${escapeText(e.path)} — ${escapeText(e.msg)}</div>`;
-      if (items.length === 1) return row(items[0]);
-      return `<details class="sc-report-more sc-report-warns"${panelWarnOpen ? ' open' : ''}><summary>⚠ 경고 ${items.length}건 — 눌러서 펼치기</summary>`
-        + items.map(row).join('') + '</details>';
-    };
-    st.innerHTML = `<div class="${stateMsg[1]}">${stateMsg[0]}</div>`
-      + (panelStatus.state === 'ok' && profileNote ? `<div class="report status-warn">🔀 ${escapeText(profileNote)}</div>` : '')
-      + list(panelStatus.report, 'status-bad', '✗')
-      + warnList(panelStatus.warnings);
-    // 🔀 프로필 관리 카드 (v1.24.0) — 세션이 없어도(기본 판 미설치) 안내는 그린다
-    try { renderProfileManage(); } catch (e) { console.log('[simcore] 프로필 카드 그리기 실패:', e.message); }
-    const warnFold = st.querySelector('details.sc-report-warns');
-    if (warnFold) warnFold.addEventListener('toggle', () => { panelWarnOpen = warnFold.open; });
-
+  /** 편집기에서 고칠 때마다 배너만 다시 본다 (v1.56.0) — 전엔 패널이 통째로 다시 그려질 때만 봐서, 고쳐도 [지금 적용]이 안 떴다. 뜬 것이 그대로면 안 건드린다 */
+  let editorWarnTimer = null, editorWarnKey = null;
+  function editorWarnSoon() {
+    clearTimeout(editorWarnTimer);
+    editorWarnTimer = setTimeout(() => {
+      let key = '';
+      try { if (editorDiffersFromInstalled()) { const s = editor.getSchema(); key = `${s.meta?.name}|${(s.vars || []).length}`; } } catch { /* 못 재면 다시 그린다 */ }
+      if (key === editorWarnKey) return;
+      try { renderEditorWarn(); } catch (e) { console.log('[simcore] 적용 배너 그리기 실패:', e.message); }
+      editorWarnKey = key;
+    }, 200);
+  }
+  function renderEditorWarn() {
+    editorWarnKey = null;
     // 편집기 내용 ≠ 설치본 경고 — [설치]가 설치본을 덮어쓰기 전에 눈으로 알 수 있게.
     // 편집 도구(작업 중)와 편집 작업공간([적용] 버튼이 있는 곳) 양쪽에 같은 배너를 띄운다
     const warnEls = [document.getElementById('sc-editor-warn'), document.getElementById('sc-work-warn')].filter(Boolean);
@@ -13390,6 +13364,64 @@ count(목록)  has(목록, "항목")</pre>
         warnEl.innerHTML = '';
       }
     }
+  }
+
+  function renderPanel() {
+    buildPanelSkeleton();
+    const st = document.getElementById('sc-status');
+    const charName = String(panelStatus.charName || '').trim();
+    // 캐릭터 이름·스키마 이름은 카드에서 온 글 — 플러그인 iframe엔 새니타이저가 없다 (v1.14.8)
+    const namedCharacter = charName ? `'${escapeText(charName)}' 캐릭터` : '현재 캐릭터';
+    const loadedPrefix = charName ? `'${escapeText(charName)}' — ` : '';
+    const stateMsg = {
+      'no-char': ['선택된 캐릭터 없음', 'status-warn'],
+      'no-schema': [`${namedCharacter}에 SimCore 스키마가 없어요.<br>AI 어시스턴트나 JSON 관리자에서 작업본을 연 뒤 [편집 작업공간]에서 설치하세요`, 'status-warn'],
+      'parse-error': [`${namedCharacter}의 스키마 JSON 파싱 실패`, 'status-bad'],
+      'invalid': [`${namedCharacter}의 스키마 검증 실패`, 'status-bad'],
+      'ok': [`${loadedPrefix}${escapeText(schema?.meta?.name ?? '스키마')} 로드됨${profileList.length && currentProfile !== null ? ` · 🔀 ${escapeText(currentProfile || '기본')}` : ''}`, 'status-ok'],
+      'init': ['초기화 중', 'muted'],
+    }[panelStatus.state] || ['?', 'muted'];
+    const panelTone = (panelStatus.report || []).length
+      ? 'bad'
+      : (panelStatus.warnings || []).length || stateMsg[1] === 'status-warn' || (panelStatus.state === 'ok' && profileNote)
+        ? 'warn'
+        : stateMsg[1] === 'status-bad'
+          ? 'bad'
+          : 'ok';
+    st.className = `sc-panel-status-${panelTone}`;
+    // 오류·경고 목록 — 앞 몇 줄만 펼쳐 두고 나머지는 접는다 (v0.79). 큰 봇에서는 한 종류의
+    // 지적이 수십~수백 줄로 쏟아져 정작 급한 오류를 덮는다 (실측: 에셋 팩 겹침 145줄).
+    // 검증기 쪽에서도 같은 지적을 묶고 있지만, 화면은 **어떤 검사가 터지든** 안 넘치게 막는다.
+    const SHOW = 6;
+    const list = (items, cls, mark) => {
+      if (!items || !items.length) return '';
+      const row = (e) => `<div class="report ${cls}">${mark} ${escapeText(e.path)} — ${escapeText(e.msg)}</div>`;
+      if (items.length <= SHOW + 2) return items.map(row).join('');
+      const rest = items.length - SHOW;
+      return items.slice(0, SHOW).map(row).join('')
+        + `<details class="sc-report-more"><summary>${rest}줄 더 보기</summary>`
+        + items.slice(SHOW).map(row).join('') + '</details>';
+    };
+    // 경고는 **항상 한 줄**로 접는다 (v1.9.10) — 커뮤니티 제보(변수 51개 봇): 낱말 경고 여섯 줄이 상단에 고정으로
+    // 붙어 "길어져서 사실상 의미가 없는 수준". 오류는 급하니 위 규칙(앞 6줄) 그대로, 경고는 건수만 보이고 눌러야 펼쳐진다.
+    // 딱 한 건이면 접을 이유가 없어 그대로 보인다.
+    const warnList = (items) => {
+      if (!items || !items.length) return '';
+      const row = (e) => `<div class="report status-warn">⚠ ${escapeText(e.path)} — ${escapeText(e.msg)}</div>`;
+      if (items.length === 1) return row(items[0]);
+      return `<details class="sc-report-more sc-report-warns"${panelWarnOpen ? ' open' : ''}><summary>⚠ 경고 ${items.length}건 — 눌러서 펼치기</summary>`
+        + items.map(row).join('') + '</details>';
+    };
+    st.innerHTML = `<div class="${stateMsg[1]}">${stateMsg[0]}</div>`
+      + (panelStatus.state === 'ok' && profileNote ? `<div class="report status-warn">🔀 ${escapeText(profileNote)}</div>` : '')
+      + list(panelStatus.report, 'status-bad', '✗')
+      + warnList(panelStatus.warnings);
+    // 🔀 프로필 관리 카드 (v1.24.0) — 세션이 없어도(기본 판 미설치) 안내는 그린다
+    try { renderProfileManage(); } catch (e) { console.log('[simcore] 프로필 카드 그리기 실패:', e.message); }
+    const warnFold = st.querySelector('details.sc-report-warns');
+    if (warnFold) warnFold.addEventListener('toggle', () => { panelWarnOpen = warnFold.open; });
+
+    renderEditorWarn();
 
     renderSheetsCard().catch(() => {}); // 동적 시트 카드 (v1.27.0) — 원본 목록을 읽느라 비동기
     const varsDiv = document.getElementById('sc-vars');

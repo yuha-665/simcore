@@ -154,7 +154,8 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
   if (!patternOk(pattern)) err(`${B}.pattern`, '배경 이름 꼴에는 {place} · {time} · {weather} 자리만 쓸 수 있어요');
   else if (on) {
     if (pattern.includes('{place}') && !mapNames && !filled(b.placeVar)) warn(`${B}.pattern`, '{place}를 읽을 곳이 없어요 — 지도나 장소 변수(placeVar)가 있어야 배경이 나와요');
-    if (pattern.includes('{time}') && !hasHour) warn(`${B}.pattern`, '{time}을 쓰려면 시간 체계의 노출 이름(time.expose)에 hour가 있어야 해요');
+    const rows = Array.isArray(b.times) ? b.times : [];   // 시각을 안 읽는 낱말뿐이면(낮 그림만 있는 봇) 시계가 없어도 된다 (v1.56.0)
+    if (pattern.includes('{time}') && !hasHour && !(rows.length && rows.every((r) => !/\bhour\b/.test(String(r?.when ?? 'hour'))))) warn(`${B}.pattern`, '{time}을 쓰려면 시간 체계의 노출 이름(time.expose)에 hour가 있어야 해요');
   }
   const table = (k, name) => {
     if (b[k] == null) return;

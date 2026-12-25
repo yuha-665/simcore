@@ -135,9 +135,15 @@ function allEffectLists(schema) {
     (e?.choices || []).forEach((c, j) => push(c?.effects, `$.rules.randomEvents.table[${i}].choices[${j}].effects`));
   });
   (schema?.actions || []).forEach((a, i) => push(a?.effects, `$.actions[${i}].effects`));
-  (schema?.checks || []).forEach((c, i) => (c?.grades || []).forEach((g, j) => push(g?.effects, `$.checks[${i}].grades[${j}].effects`)));
+  (schema?.checks || []).forEach((c, i) => {
+    (c?.grades || []).forEach((g, j) => push(g?.effects, `$.checks[${i}].grades[${j}].effects`));
+    push(c?.fight?.win?.effects, `$.checks[${i}].fight.win.effects`);
+  });
   (schema?.scenario?.acts || []).forEach((a, i) => push(a?.onEnter, `$.scenario.acts[${i}].onEnter`));
-  (schema?.liveChoices?.tags || []).forEach((t, i) => push(t?.effects, `$.liveChoices.tags[${i}].effects`));
+  // 전투 승리 · 여러 벌 갈림길(배열) · 무대 뒤 단계 (v1.58.1) — 엔진은 여기서도 저장하는데 빠져 있어 "저장하는 효과가 없습니다"가 떴다
+  const live = schema?.liveChoices, sets = Array.isArray(live) ? live : [live];
+  sets.forEach((L, k) => (L?.tags || []).forEach((t, i) => push(t?.effects, `$.liveChoices${Array.isArray(live) ? `[${k}]` : ''}.tags[${i}].effects`)));
+  (Array.isArray(schema?.fronts) ? schema.fronts : []).forEach((f, i) => (f?.stages || []).forEach((st, j) => push(st?.effects, `$.fronts[${i}].stages[${j}].effects`)));
   return out;
 }
 

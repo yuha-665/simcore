@@ -678,6 +678,20 @@ for (const key of ['survival', 'politics', 'business', 'rpg']) {
   ck('소스: 극성·게이트 판정은 궤적 표본(polStates)으로', !src.includes('finalStates') && src.includes('const polStates = [...idle, ...play].flatMap((r) => r.hist.filter((_, k) => k % 5 === 0));'), '');
 }
 
+// ── v1.58.1: 톡 답장 · 방송 후원 · 쓴 돈 모으기 — 유저가 눌러야 움직여 시뮬엔 안 보일 뿐인데 "바꾸는 곳이 하나도 없습니다"라고 했다 ──
+{
+  const M = cp(require('./fixtures/fields-full.js').MAIN), of = (s, tag) => diagnose(s, FAST).findings.filter((f) => f.tag === tag).map((f) => f.text), named = (l, id) => l.some((t) => t.includes(`'${id}'`));
+  const fixed = of(M, '고정 변수');
+  ck('★ 후원으로 나간 돈 · 모인 돈 · 쓴 돈은 고정 변수가 아니다', !['coin', 'given', 'spent'].some((id) => named(fixed, id)), fixed.join(' / ').slice(0, 300));
+  ck('정말 아무도 안 바꾸는 값은 여전히 짚는다', named(fixed, 'price'), '');
+  const talk = (fx, onTurn) => { const s = cp(M); s.messenger.people.앤.onTalk = fx; s.rules.onTurn = onTurn; return s; };
+  const fall = [{ set: 'subs', expr: 'max(0, subs - 1)' }], up = [{ set: 'subs', expr: 'subs + 1' }];
+  ck('★ 톡 답장만 바꾸는 값도 고정 변수가 아니다', !named(of(talk(up, []), '고정 변수'), 'subs'), '');
+  ck('★ 매 턴 줄고 톡으로 느는 값에 "늘리는 경로가 없다"고 하지 않는다', !named(of(talk(up, fall), '단조 자원'), 'subs') && named(of(talk([], fall), '단조 자원'), 'subs'), '');
+  const poor = cp(M); poor.party.points = 'coin'; for (const t of poor.party.tabs) delete t.points;
+  ck('후원은 쓰는 길 — 버는 곳이 없는 포인트는 여전히 짚는다', named(of(poor, '못 버는 포인트'), 'coin'), of(poor, '못 버는 포인트').join().slice(0, 200));
+}
+
 let p = 0, f = 0;
 for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
 console.log(`\n${p} passed, ${f} failed`);

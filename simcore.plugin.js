@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.58.0
-//@display-name SimCore (시뮬 엔진) v1.58.0 🔄 다시 반영
+//@version 1.58.1
+//@display-name SimCore (시뮬 엔진) v1.58.1 🔄 다시 반영
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -13,6 +13,14 @@
 // ⚠ [live-test] 표시 지점은 웹리스에서 실제 배선 확인이 필요한 부분.
 // ⚠ 리수는 파일의 **모든 줄**에서 `//@`로 시작하는 줄을 머리말로 읽는다 — 본문(코어 포함)에 줄머리 `//@`를 두지 말 것 (test-bundle이 잡는다).
 //
+// ── v1.58.1 ───────────────────────────────────────────────
+// 기능끼리 이어진 자리를 훑어서 나온 것 (2026-12-25)
+//   · 답을 기다리는 동안 편성표 · 가게 · 일정 · 달력 · 게시판 · 톡방에서 한 일이 "샀어요"라고 해 놓고 사라지던 것 — 이제 막고 까닭을 말한다.
+//     그 뒤 리롤하면 [이벤트] 소식까지 빠지던 것도 같은 까닭이다. 쓰던 글 · 댓글 · 약속은 답이 온 뒤에도 남고, 답이 2분을 넘겨도 끝날 때까지 막는다
+//   · 작업본 비교가 주간 일정 · VN 무대 · 시트를 몰라 바뀌어도 "같습니다"라고 하던 것
+//   · 늦게 온 상점 입고가 닫힌 상점에 들어가던 것(상점이 여럿인 봇)
+//   · 진단 — 톡 답장 · 방송 후원 · 쓴 돈 모으기로 바뀌는 값을 "바꾸는 곳이 하나도 없습니다"라고 하던 것. 전투 승리 · 여러 벌 갈림길 · 무대 뒤에 둔 되감기 저장도 안다
+//   · 상태창의 표시 조건을 showWhen이 아니라 when으로 적으면 알려 준다 — 읽지 않아서 늘 보였다(아틀리에의 '세금 체납 0')
 // ── v1.58.0 ───────────────────────────────────────────────
 // ⚠ 보조 모델이 답하지 못한 응답을 알린다 — 없어진 모델이 묶인 채팅에서 본문은 멀쩡한데 상태창만 두 응답 동안 멈춰 있었다 (2026-12-25, 유저의 베리디아)
 //   · 입력창 위에 까닭(없는 모델 · 로그인 · 한도 · 거절 · 끊김)과 [🔄 다시 반영] — 본문은 그대로 두고 상태만 다시 받는다. 결과는 처음부터 답이 온 것과 같다
@@ -3564,7 +3572,10 @@ function validateSchema(schema) {
   // 변화 로그 표시 (v0.72) — 값이 틀리면 조용히 기본값(collapsed)으로 그려지므로 알려 준다
   if (ui.changeLog != null && !['open', 'collapsed', 'off'].includes(ui.changeLog))
     err('$.statusUI.changeLog', `changeLog는 open|collapsed|off (현재: '${ui.changeLog}')`);
+  // 다른 곳의 조건은 다 when이라 여기도 그렇게 적기 쉽다 — 읽지 않으니 조용히 늘 보인다 (v1.58.1, 아틀리에의 '세금 체납 0')
+  const notWhen = (o, p) => { if (o.when != null && o.showWhen == null) warn(`${p}.when`, '상태창의 표시 조건은 showWhen에 적습니다 — when은 읽지 않아서 늘 보입니다'); };
   (ui.groups || []).forEach((g, i) => {
+    notWhen(g, `$.statusUI.groups[${i}]`);
     if (g.visibility != null && !['show', 'collapsed', 'hidden'].includes(g.visibility))
       err(`$.statusUI.groups[${i}]`, `visibility는 show|collapsed|hidden (현재: '${g.visibility}')`);
     if (g.showWhen != null) checkExpr(g.showWhen, `$.statusUI.groups[${i}].showWhen`, allIds, err, { allowRand: false });
@@ -3572,6 +3583,7 @@ function validateSchema(schema) {
     (g.items || []).forEach((it, j) => {
       const p = `$.statusUI.groups[${i}].items[${j}]`;
       if (!allIds.has(it.var)) err(p, `표시 대상 '${it.var}'이 정의되지 않음`);
+      notWhen(it, p);
       if (it.showWhen != null) checkExpr(it.showWhen, p + '.showWhen', allIds, err, { allowRand: false });
       if (it.bar?.max != null) checkExpr(String(it.bar.max), p + '.bar.max', allIds, err, { allowRand: false });
       if (it.color != null) checkExpr(it.color, p + '.color', allIds, err, { allowRand: false });
@@ -12742,9 +12754,15 @@ function allEffectLists(schema) {
     (e?.choices || []).forEach((c, j) => push(c?.effects, `$.rules.randomEvents.table[${i}].choices[${j}].effects`));
   });
   (schema?.actions || []).forEach((a, i) => push(a?.effects, `$.actions[${i}].effects`));
-  (schema?.checks || []).forEach((c, i) => (c?.grades || []).forEach((g, j) => push(g?.effects, `$.checks[${i}].grades[${j}].effects`)));
+  (schema?.checks || []).forEach((c, i) => {
+    (c?.grades || []).forEach((g, j) => push(g?.effects, `$.checks[${i}].grades[${j}].effects`));
+    push(c?.fight?.win?.effects, `$.checks[${i}].fight.win.effects`);
+  });
   (schema?.scenario?.acts || []).forEach((a, i) => push(a?.onEnter, `$.scenario.acts[${i}].onEnter`));
-  (schema?.liveChoices?.tags || []).forEach((t, i) => push(t?.effects, `$.liveChoices.tags[${i}].effects`));
+  // 전투 승리 · 여러 벌 갈림길(배열) · 무대 뒤 단계 (v1.58.1) — 엔진은 여기서도 저장하는데 빠져 있어 "저장하는 효과가 없습니다"가 떴다
+  const live = schema?.liveChoices, sets = Array.isArray(live) ? live : [live];
+  sets.forEach((L, k) => (L?.tags || []).forEach((t, i) => push(t?.effects, `$.liveChoices${Array.isArray(live) ? `[${k}]` : ''}.tags[${i}].effects`)));
+  (Array.isArray(schema?.fronts) ? schema.fronts : []).forEach((f, i) => (f?.stages || []).forEach((st, j) => push(st?.effects, `$.fronts[${i}].stages[${j}].effects`)));
   return out;
 }
 
@@ -14410,12 +14428,14 @@ const DIFF_AREAS = [
   ['messenger', (s) => s?.messenger, '메신저'], ['questBoard', (s) => s?.questBoard, '의뢰판'], ['map', (s) => s?.map, '지도'], ['assets', (s) => s?.assets, '에셋'],
   ['secrets', (s) => s?.secrets, '비밀'], ['shops', (s) => s?.shops, '상점(여러)'], ['liveChoices', (s) => s?.liveChoices, '보조 갈림길'],
   ['rerollStableRng', (s) => s?.rerollStableRng, '리롤 안정'], // (v1.14.9 — 전엔 비밀만 바뀐 판이 "같습니다"로 나왔다)
-  ['liveChoices', (s) => s?.liveChoices, '갈림길 설정'], ['suggest', (s) => s?.suggest, '행동 제안'],
+  ['suggest', (s) => s?.suggest, '행동 제안'],
   ['checkpoint', (s) => s?.checkpoint, '되감기(checkpoint)'],
   ['fronts', (s) => s?.fronts, '무대 뒤(fronts)'],
   ['pools', (s) => s?.pools, '후보 풀(pools)'],
   ['stream', (s) => s?.stream, '라이브 방송(stream)'],
+  ['schedule', (s) => s?.schedule, '주간 일정(schedule)'], ['vn', (s) => s?.vn, 'VN 무대(vn)'], ['sheets', (s) => s?.sheets, '시트(sheets)'],   // (v1.58.1 — 셋만 바뀐 판이 "같습니다"로 나왔다)
 ];
+const DIFF_TOLD = new Set([...DIFF_AREAS.map(([k]) => k), ...SECTION_KEYS, 'rules', 'simcore']);
 const nameOfEntry = (e) => (e && (e.label ?? e.notify ?? e.text ?? e.title)) || '';
 function diffSchemas(a, b) {
   const J = (x) => JSON.stringify(x ?? null);
@@ -14434,6 +14454,8 @@ function diffSchemas(a, b) {
     }
   }
   for (const [key, pick, label] of DIFF_AREAS) if (J(pick(a)) !== J(pick(b))) out.areas.push({ key, label });
+  // 위 목록에 아직 없는 절 — 이름표는 없어도 바뀐 것은 말한다 (v1.58.1)
+  for (const key of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) if (!DIFF_TOLD.has(key) && J(a?.[key]) !== J(b?.[key])) out.areas.push({ key, label: key });
   out.same = !out.added.length && !out.removed.length && !out.changed.length && !out.areas.length;
   return out;
 }
@@ -14730,6 +14752,7 @@ const AREA = {
   promptState: 'AI 설정', updater: '보조 AI', setup: '새 시작', meta: '제목·메모', time: '시간', calendar: '달력', scenario: '시나리오',
   secrets: '비밀', map: '지도', shop: '상점', shops: '상점', board: '보드', messenger: '메신저', questBoard: '의뢰판', party: '편성표',
   assets: '에셋', fronts: '무대 뒤', liveChoices: '보조 갈림길', checkpoint: '되감기', pools: '후보 풀', suggest: '행동 제안', onTurn: '매 턴 정산',
+  schedule: '주간 일정', vn: 'VN 무대', stream: '라이브 방송', sheets: '시트', rerollStableRng: '리롤 안정',
 };
 
 /** 덧칠이 무엇을 바꾸는지 짧은 줄들 — ['변수 +2 ~1', '상태창', …] */
@@ -14887,6 +14910,7 @@ const PATH_LABELS = [
   ['statusUI', '상태창'], ['promptState', 'AI 상태 요약'], ['map', '지도'], ['shops', '상점'], ['shop', '상점'], ['board', '보드'], ['messenger', '메신저'],
   ['questBoard', '의뢰판'], ['party', '편성표'], ['calendar', '달력'], ['scenario', '시나리오'], ['secrets', '비밀'], ['fronts', '무대 뒤'],
   ['time', '시간'], ['liveChoices', '보조 갈림길'], ['assets', '에셋'], ['vn', 'VN 무대'], ['stream', '라이브 방송'], ['checkpoint', '되감기'], ['pools', '후보 풀'], ['suggest', '행동 제안'], ['meta', '제목·지침'],
+  ['schedule', '주간 일정'], ['sheets', '시트'], ['rerollStableRng', '리롤 안정'],
 ];
 function schemaLabel(path, id) {
   const p = path.join('.');
@@ -20534,6 +20558,12 @@ function pickLoseVar(schema) {
   return b ? b.id : null;
 }
 
+/** 톡의 첫 답장(people{}.onTalk)이 바꾸는 값 */
+const talkVars = (schema) => Object.values(schema.messenger?.people || {}).flatMap((p) => (Array.isArray(p?.onTalk) ? p.onTalk : []).map((f) => f?.set)).filter(Boolean);
+/** 방송의 후원이 바꾸는 값 — 시청자 후원의 효과 · 내가 낸 후원이 쌓이는 곳과 그 효과 */
+const castVars = (schema) => { const S = require('./stream').streamConfig(schema), g = S?.send?.give; return [...(S?.gift?.effects || []), ...(g?.effects || [])].map((f) => f?.set).concat(g?.into).filter(Boolean); };
+const BY_HAND = ['톡', '방송', '방송에 낸 돈'];   // 유저가 눌러야 움직인다 — 시뮬은 못 누른다
+
 /** 그 변수를 바꾸는 주체들 (onTurn/이벤트/랜덤/액션/AI/최초설정) */
 function writerMap(schema) {
   const w = {};
@@ -20574,8 +20604,12 @@ function writerMap(schema) {
     for (const f of (a.onEnter || [])) for (const _w of effTargets(f)) add(_w, '시나리오');
   // 업그레이드(v0.58) — 항목 레벨과 포인트 소비도 팝업 몫이다
   for (const t of require('./party').partyTabs(schema)) {
-    for (const it of t.items) { add(it.var, '편성'); if (t.points) add(t.points, '편성'); }
+    for (const it of t.items) { add(it.var, '편성'); if (t.points) add(t.points, '편성'); add(it.tally, '편성'); }
   }
+  // 톡의 첫 답장 · 방송 후원 (v1.58.1) — 유저가 말을 걸고 후원해야 움직인다. 빠져 있어 '고정 변수'라고 했다
+  for (const id of talkVars(schema)) add(id, '톡');
+  for (const id of castVars(schema)) add(id, '방송');
+  add(require('./stream').streamConfig(schema)?.send?.give?.var, '방송에 낸 돈');
   // 의뢰판(v1.7.9) — [수락]이 목록에 줄을 넣고, 수락·취소 효과(accept/cancel)가 값을 움직인다. 패널 버튼이라 시뮬은 못 누른다
   // (v1.13.2 — 베리디아 청원함의 pet_n이 "바꾸는 곳: onTurn"만 보여 🟡 안 움직임으로)
   const qb = schema.questBoard;
@@ -20822,7 +20856,7 @@ function gatedBySetting(when, schema, writers, moved, selfSets = null, states = 
     // 쓴 채로 "바꿀 수단이 없다"고 신고됐다 — 진짜 원인은 순위 쪽 항이었다).
     if (states && !blockedBy(when, states, schema, v)) continue;
     const who = writers[v.id] || new Set();
-    const byPlayer = [...who].some((s) => s === '액션' || s === '새 시작' || s === '최초설정');
+    const byPlayer = [...who].some((s) => s === '액션' || s === '새 시작' || s === '최초설정' || BY_HAND.includes(s));
     // 보조 AI가 세우는 값이면 "바꿀 수단이 없다"는 말은 사실이 아니다 — 시뮬에 AI가 없을 뿐이다.
     return { id: v.id, label: v.label ?? v.id, init: v.init, byPlayer, byAI: who.has('AI') };
   }
@@ -20896,8 +20930,9 @@ function diagnose(schema, opts = {}) {
   for (const a of [...ACT, ...allEv]) if (partyGated(a)) for (const f of (a.effects || [])) partyGatedWriters.add(f.set ?? f.list);
   // 업그레이드(v0.58) — 포인트 소비·레벨 상승이 팝업 클릭 뒤에 있어 같은 이유로 잴 수 없다
   for (const t of require('./party').partyTabs(schema)) {
-    for (const it of t.items) { partyGatedWriters.add(it.var); if (t.points) partyGatedWriters.add(t.points); }
+    for (const it of t.items) { partyGatedWriters.add(it.var); if (t.points) partyGatedWriters.add(t.points); if (it.tally) partyGatedWriters.add(it.tally); }
   }
+  for (const [id, who] of Object.entries(writers)) if (BY_HAND.some((k) => who.has(k))) partyGatedWriters.add(id);   // 톡 · 후원도 같은 까닭 (v1.58.1)
   // 편성 전용 쓰기 (v0.84) — in-play 쓰기 자리가 **전부** 편성 게이트 뒤인 변수는 '안 움직임'도
   // 잴 수 없다 (시뮬은 편성을 못 한다). partyGatedWriters(어느 한 자리라도 편성 뒤)와 달리
   // 편성 밖 자리가 하나라도 있으면 빠진다 — 그 자리가 안 걸린 건 진짜 결함일 수 있어서다.
@@ -20933,8 +20968,8 @@ function diagnose(schema, opts = {}) {
     const partyMod = require('./party');
     const allowIds = new Set((schema.updater?.allow || []).map((a) => a.id));
     const varById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
-    // 이 변수를 움직일 수 있는 곳이 있나 — '편성'(팝업 소비·잠금)은 수입/영입 경로로 안 친다
-    const canMove = (id) => allowIds.has(id) || [...(writers[id] || [])].some((w) => w !== '편성');
+    // 이 변수를 움직일 수 있는 곳이 있나 — '편성'(팝업 소비·잠금)과 방송에 낸 돈은 수입/영입 경로로 안 친다
+    const canMove = (id) => allowIds.has(id) || [...(writers[id] || [])].some((w) => w !== '편성' && w !== '방송에 낸 돈');
     const initVars = Object.fromEntries((schema.vars || []).map((v) => [v.id, v.init]));
     for (const t of partyMod.partyTabs(schema)) {
       // ① 못 버는 포인트 — 비용 있는 업그레이드가 있는데 포인트 수입 경로가 전무
@@ -21416,7 +21451,7 @@ function diagnose(schema, opts = {}) {
   // 그중 하나라도 시뮬 밖(보조 AI·명령·의뢰판·편성·달력)이 움직이는 값이면 — 이 값의 정지는 입력의 정지를 옮겨 적은 것이다.
   // 베리디아 pet_n = count(petitions): 맡은 청원은 청원함 버튼과 보조만 넣고 뺀다. 결함이 아니라 잴 수 없는 것.
   // 목록 규칙(expire 등)이 섞이거나 파생·이벤트가 끼면 판단하지 않는다 (좁게 — 진짜 결함을 덮지 않게).
-  const OUTSIDE = new Set(['AI', '명령', '의뢰판', '편성', '달력', '일정']);
+  const OUTSIDE = new Set(['AI', '명령', '의뢰판', '편성', '달력', '일정', ...BY_HAND]);
   const isStill = (id) => new Set([...idle, ...play].flatMap((r) => r.hist.map((h) => JSON.stringify(h[id])))).size === 1;
   const followsOutside = (id) => {
     const w = [...(writers[id] || [])].filter((who) => IN_PLAY.has(who));
@@ -51667,8 +51702,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   let gameTabSearch = '';   // nav='select'의 탭 검색어 (v0.58.1 — 인물 많은 봇)
   let gameCalYm = null;     // 달력이 보고 있는 달 {year, month} (v0.61 — null이면 오늘이 든 달)
   let gameCalSel = null;    // 달력에서 선택한 날 dom (하단 상세·일정 등록 칸이 열리는 날)
+  let gameCalDraft = '';    // 그날 칸에 쓰던 일정 (v1.58.1) — 턴이 끝나며 판을 다시 그려도 남는다
   // 커뮤니티 보드 패널 (v0.95) — 목록/읽기/쓰기 3면 상태 머신
-  let boardView = { mode: 'list', postId: null, cat: null };  // mode: 'list' | 'read' | 'write', cat: 카테고리 필터(null=전체)
+  let boardView = { mode: 'list', postId: null, cat: null, draft: {} };  // mode: 'list' | 'read' | 'write', cat: 카테고리 필터(null=전체), draft: 쓰던 글 · 댓글 (v1.58.1)
   let boardDelArm = null;    // 두 번 누르기 확인 — 삭제 무장된 글 id (v1.7.2)
   let boardWipeArm = false;  // 두 번 누르기 확인 — 게시판 비우기
   let boardBusy = false;                            // 보드 전용 보조 호출 진행 중 (이중 클릭 방지)
@@ -53214,6 +53250,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   await Risuai.addRisuScriptHandler('output', async (content) => {
     if (!session) { turnBusy = false; return content; }
     if (nonTurnRequest) return content; // 이어쓰기·루아 LLM()·미리보기의 응답 — 정산하면 send 스냅샷 재계산으로 그 뒤 조작이 사라진다 (v1.14.10)
+    if (turnBusy) turnBusyAt = Date.now();   // 글이 오고 있다 — 2분 셈은 마지막 조각부터. 긴 답 + 보조가 2분을 넘기면 그사이 턴 중 가드가 풀렸다 (v1.58.1)
     let outIndexRef = null;   // catch·finally에서도 마커 자리를 알아야 한다
     let deferred = false;     // 스트리밍 — 확정은 settle이 한다
     try {
@@ -53354,7 +53391,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     }
     // 상점 첫 입고 (v0.96) — 지연 경로에서도 적용
     if (parsed.shop && shopMod.shopConfig(schema)) {
-      shopMod.applyStock(schema, session.current, parsed.shop);
+      shopMod.applyStock(schema, session.current, parsed.shop, undefined, engine.makeLookup);   // 조회기가 있어야 열린 상점을 고른다 (v1.58.1)
     }
     // 메신저 선톡 (v1.2.0) — 지연 경로에서도 적용
     if (parsed.msgr && msgrMod.msgrConfig(schema)) {
@@ -53635,6 +53672,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         r.changeLog.map((c) => c.id).join(', ') || '(없음)',
         '/ 보조 파싱:', r.auxParsed ? Object.keys(r.auxParsed.changes).length + '개 제안' : '실패');
       await mirrorVars(chaIdx, chatIdx);
+      if (gameNotice === TURN_BUSY_MSG) gameNotice = null;   // 턴이 끝났다 — 이제 눌러도 된다 (v1.58.1)
       await syncControls(); // 턴이 지나며 쿨다운·조건이 바뀌었으므로 조작 UI 갱신
       // 루아 브리지 모드: 틱·이벤트는 위에서 즉시 처리, 델타는 브리지 결과 폴링으로 소급
       if (mode === 'lua' && allowCount > 0) pollLuaBridge(outIndex, false, baseSeq, chaIdx, chatIdx, session);
@@ -54817,8 +54855,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     gameOpenTab = tabId;
     gameTabSearch = '';
     gameCalYm = null;   // 달력은 열 때마다 오늘이 든 달부터
-    gameCalSel = null;
-    boardView = { mode: 'list', postId: null, cat: null };  // 보드는 열 때마다 목록·전체 칸부터
+    gameCalSel = null; gameCalDraft = '';
+    boardView = { mode: 'list', postId: null, cat: null, draft: {} };  // 보드는 열 때마다 목록·전체 칸부터
     // 상점은 열 때마다 첫 카테고리부터. 다중 상점(v1.4.0)은 버튼이 목적지 상점 id를 tab으로 들고 온다
     shopView = { shopId: kind === 'shop' ? tabId : null, cat: null, exchQty: '' };
     msgrView = { mode: 'list', roomId: null, kind: 'dm', picked: [], gname: '', draft: '', drafts: {} }; // 메신저는 방 목록부터
@@ -54976,6 +55014,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
   async function onSchedulePick(day, value) {
     if (!session || !schema) return;
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }   // v1.58.1 — 턴 중에 고르면 응답이 덮어 사라진다
     const cfg = scheduleMod.scheduleConfig(schema);
     const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
     const today = engine.weekdayNow(schema, session.current.vars);
@@ -54987,6 +55026,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
   async function onCrewPick(c, kind, value) {
     if (!session || !schema) return;
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
     const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
     const r = scheduleMod.applyCrewPick(scheduleMod.scheduleConfig(schema), varsById, session.current.vars, c.id, kind, value);
     if (r.error) { gameNotice = `⚠ ${r.error}`; renderGamePanel(); return; }
@@ -55516,7 +55556,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     // 달 내비 — [오늘]은 오늘이 든 달로 복귀 (gameCalYm=null이 그 뜻)
     const nav = document.createElement('div');
     nav.className = 'scc-nav';
-    const goYm = (ym) => { gameCalYm = ym; gameCalSel = null; gameNotice = null; renderGamePanel(); };
+    const goYm = (ym) => { gameCalYm = ym; gameCalSel = null; gameCalDraft = ''; gameNotice = null; renderGamePanel(); };
     const prev = Object.assign(document.createElement('button'), { textContent: '◀' });
     prev.onclick = () => goYm(view.prev);
     const next = Object.assign(document.createElement('button'), { textContent: '▶' });
@@ -55559,7 +55599,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         }
         el.appendChild(dots);
       }
-      el.onclick = () => { gameCalSel = gameCalSel === cell.dom ? null : cell.dom; gameNotice = null; renderGamePanel(); };
+      el.onclick = () => { gameCalSel = gameCalSel === cell.dom ? null : cell.dom; gameCalDraft = ''; gameNotice = null; renderGamePanel(); };
       grid.appendChild(el);
     }
     const trailing = Math.max(0, 42 - (view.lead + view.cells.length));
@@ -55608,7 +55648,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         const add = document.createElement('div');
         add.className = 'scc-add';
         const inp = Object.assign(document.createElement('input'), {
-          placeholder: `${view.listLabel}에 등록 — 예: 영화 약속`, maxLength: 60 });
+          placeholder: `${view.listLabel}에 등록 — 예: 영화 약속`, maxLength: 60, value: gameCalDraft });
+        inp.oninput = () => { gameCalDraft = inp.value; };
         const btn = Object.assign(document.createElement('button'), { textContent: '등록' });
         const submit = () => onPlanAdd(view.year, view.month, sel.dom, inp.value);
         btn.onclick = submit;
@@ -55636,15 +55677,18 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
   async function onPlanAdd(year, month, dom, label) {
     if (!session || !schema) return;
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
     const r = calendarMod.addPlan(schema, session.current, { year, month, dom, label });
     if (!r.ok) { gameNotice = `⚠ ${r.reason}`; renderGamePanel(); return; }
     const next = [...currentListOf(r.listId), r.item];
+    gameCalDraft = '';
     gameNotice = `✓ ${calendarMod.planLabel(r.item)} — ${month}월 ${dom}일 등록`;
     await commitPanelChanges({ [r.listId]: next }, '일정 등록');
   }
 
   async function onPlanRemove(item) {
     if (!session || !schema) return;
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
     const r = calendarMod.removePlan(schema, session.current, item);
     if (!r.ok) { gameNotice = `⚠ ${r.reason}`; renderGamePanel(); return; }
     // filter가 아니라 한 개만 — 같은 이름 일정이 여럿이어도 누른 것 하나만 지운다
@@ -55804,7 +55848,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
   async function callBoardAux(kind, payload = {}) {
     if (!session || !schema || boardBusy) return;
-    if (turnBusy) { gameNotice = '⚠ 턴이 진행 중이에요 — 응답이 끝난 뒤 다시 시도'; renderGamePanel(); return; }
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
     boardBusy = true;
     gameNotice = '⏳ 게시판 사용자들이 반응하는 중…';
     renderGamePanel();
@@ -55875,6 +55919,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     x.onclick = closeGamePanel;
     title.appendChild(x);
     card.appendChild(title);
+    const draft = boardView.draft ||= {};   // 쓰던 것 — 턴이 끝나며 판을 다시 그려도 남는다 (v1.58.1)
 
     if (boardView.mode === 'write') {
       // ── 글쓰기 ──
@@ -55891,9 +55936,10 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         for (const c of cfg.categories) {
           const o = el('option', null, c); o.value = c;
           // 지금 보던 칸을 기본으로 (모집 탭에서 글쓰기 → 모집 글)
-          if (c === (boardView.cat ?? cfg.categories[0])) o.selected = true;
+          if (c === (draft.cat ?? boardView.cat ?? cfg.categories[0])) o.selected = true;
           ci.appendChild(o);
         }
+        ci.onchange = () => { draft.cat = ci.value; };
         card.appendChild(ci);
       }
       // 빈 칸 안내 (v1.7.13 개조본 이식) — 공지 한 줄 대신 칸 바로 아래에, 포커스도 옮긴다
@@ -55904,8 +55950,10 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       titleError.setAttribute('role', 'status'); bodyError.setAttribute('role', 'status');
       ti.setAttribute('aria-describedby', titleError.id);
       ta.setAttribute('aria-describedby', bodyError.id);
-      ti.oninput = () => { if (ti.value.trim()) { titleError.hidden = true; ti.removeAttribute('aria-invalid'); } };
-      ta.oninput = () => { if (ta.value.trim()) { bodyError.hidden = true; ta.removeAttribute('aria-invalid'); } };
+      ti.value = draft.title || ''; ai.value = draft.author || ''; ta.value = draft.body || '';
+      ti.oninput = () => { draft.title = ti.value; if (ti.value.trim()) { titleError.hidden = true; ti.removeAttribute('aria-invalid'); } };
+      ai.oninput = () => { draft.author = ai.value; };
+      ta.oninput = () => { draft.body = ta.value; if (ta.value.trim()) { bodyError.hidden = true; ta.removeAttribute('aria-invalid'); } };
       card.appendChild(ti); card.appendChild(titleError); card.appendChild(ai);
       card.appendChild(ta); card.appendChild(bodyError);
       const bar = el('div', 'scb-toolbar');
@@ -55919,11 +55967,12 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           (!ti.value.trim() ? ti : ta).focus();
           return;
         }
+        if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
         const cat = ci ? ci.value : undefined;
         const postId = boardMod.applyUserPost(schema, session.current,
           { title: ti.value, author: ai.value, body: ta.value, cat });
         await boardSaveNow('보드 글 등록');
-        boardView = { ...boardView, mode: 'read', postId };
+        boardView = { ...boardView, mode: 'read', postId, draft: {} };
         gameNotice = '✓ 등록됐어요';
         renderGamePanel();
         await callBoardAux('user_post', { postId, title: ti.value, author: ai.value, body: ta.value, cat });
@@ -55955,6 +56004,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           row.appendChild(document.createTextNode(r.body));
           const x = el('span', 'scb-re-x', ' 🗑');
           x.addEventListener('click', async () => {
+            if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
             if (!boardMod.deleteReply(session.current, post.id, ri)) return;
             await boardSaveNow('보드 댓글 삭제');
             gameNotice = '✓ 댓글을 지웠어요';
@@ -55966,11 +56016,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       });
       const ci = el('input', 'scb-input'); ci.placeholder = '댓글 (닉네임은 "닉: 내용"으로, 없으면 익명)';
       ci.maxLength = boardMod.CAPS.RE_BODY + boardMod.CAPS.AUTHOR + 2;
+      ci.value = draft.re || ''; ci.oninput = () => { draft.re = ci.value; };
       if (!post.del) card.appendChild(ci);
       const bar2 = el('div', 'scb-toolbar');
       if (!post.del) {
         // 글 삭제 — 두 번 누르기로 확인 (패널 중 host alert 금지 규칙)
         bar2.appendChild(btn(boardDelArm === post.id ? '🗑 한 번 더 누르면 삭제' : '🗑 글 삭제', async () => {
+          if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
           if (boardDelArm !== post.id) { boardDelArm = post.id; renderGamePanel(); return; }
           boardDelArm = null;
           boardMod.deletePost(session.current, post.id);
@@ -55982,6 +56034,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (!post.del) bar2.appendChild(btn('댓글 달기', async () => {
         const raw = ci.value.trim();
         if (!raw) return;
+        if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
         const m = raw.match(/^([^:]{1,20}):\s*(.+)$/s);
         const author = m ? m[1].trim() : '';
         const body = m ? m[2] : raw;
@@ -55989,6 +56042,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           gameNotice = '⚠ 댓글을 달 수 없어요 (글이 삭제됐거나 댓글 상한)';
           renderGamePanel(); return;
         }
+        draft.re = '';
         await boardSaveNow('보드 댓글');
         gameNotice = '✓ 댓글이 달렸어요';
         renderGamePanel();
@@ -55999,11 +56053,12 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       // ── 목록 ──
       boardDelArm = null;   // 목록으로 오면 삭제 무장 해제
       const bar = el('div', 'scb-toolbar');
-      bar.appendChild(btn('✍ 글쓰기', () => { boardView = { ...boardView, mode: 'write', postId: null }; renderGamePanel(); }));
+      bar.appendChild(btn('✍ 글쓰기', () => { boardView = { ...boardView, mode: 'write', postId: null, draft: {} }; renderGamePanel(); }));
       bar.appendChild(btn('🔄 새 소식', () => callBoardAux('refresh')));
       // 비우기 (v1.7.2) — 오염된 게시판을 통째로 리셋. 두 번 누르기로 확인
       if (board.posts.length) {
         bar.appendChild(btn(boardWipeArm ? '🧹 한 번 더 누르면 비웁니다' : '🧹 비우기', async () => {
+          if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
           if (!boardWipeArm) { boardWipeArm = true; renderGamePanel(); return; }
           boardWipeArm = false;
           const n = boardMod.resetBoard(session.current);
@@ -56063,7 +56118,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         row.appendChild(el('span', 'scb-title',
           `${p.cat && !boardView.cat ? `[${p.cat}] ` : ''}${p.title}${p.re.length ? ` [${p.re.length}]` : ''}`));
         row.appendChild(el('span', 'scb-meta', `${p.author} · ${p.time} · 👁${p.views} · 👍${p.up}`));
-        row.onclick = () => { boardView = { ...boardView, mode: 'read', postId: p.id }; renderGamePanel(); };
+        row.onclick = () => { boardView = { ...boardView, mode: 'read', postId: p.id, draft: {} }; renderGamePanel(); };
         card.appendChild(row);
       }
     }
@@ -56096,7 +56151,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
   async function callMsgrAux(roomId) {
     if (!session || !schema || msgrBusy) return;
-    if (turnBusy) { gameNotice = '⚠ 턴이 진행 중이에요 — 응답이 끝난 뒤 다시 시도'; renderGamePanel(); return; }
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
     const room = session.current.msgr?.rooms?.find((r) => r.id === roomId);
     if (!room) return;
     const cfg = msgrMod.msgrConfig(schema);
@@ -56208,6 +56263,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       }
       const bar = el('div', 'scb-toolbar');
       bar.appendChild(btn('만들기', async () => {
+        if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
         const r = msgrMod.createRoom(cfg, session.current, {
           kind: msgrView.kind, members: msgrView.picked, name: msgrView.gname,
         });
@@ -56229,11 +56285,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       const bar = el('div', 'scb-toolbar');
       bar.appendChild(btn('← 목록', () => { msgrView = { ...msgrView, mode: 'list', roomId: null }; renderGamePanel(); }));
       bar.appendChild(btn(isActive ? '🟢 활성 — 서사로 전달 중' : '⚪ 비활성 — 패널 전용', async () => {
+        if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
         msgrMod.setActive(session.current, isActive ? null : room.id);
         await boardSaveNow('메신저 활성 전환');
         renderGamePanel();
       }));
       bar.appendChild(btn('나가기', async () => {
+        if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
         if (msgrView.confirmLeave === room.id) {
           msgrMod.leaveRoom(session.current, room.id);
           await boardSaveNow('메신저 방 나가기');
@@ -56315,7 +56373,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 거래 통지는 meta.pendingNotifies로 다음 전송에 실리고 자동 소거 — "쌓지 않는 내역".
   async function callShopAux(kind, payload = {}) {
     if (!session || !schema || shopBusy) return null;
-    if (turnBusy) { gameNotice = '⚠ 턴이 진행 중이에요 — 응답이 끝난 뒤 다시 시도'; renderGamePanel(); return null; }
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return null; }
     shopBusy = true;
     gameNotice = kind === 'appraise' ? '⏳ 감정 중…' : '⏳ 상점이 진열을 새로 짜는 중…';
     renderGamePanel();
@@ -56552,7 +56610,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 통지는 meta.pendingNotifies로 다음 전송에 실리고 자동 소거 — 상점과 같은 규약.
   async function onQuestRefresh() {
     if (!session || !schema || questBusy) return;
-    if (turnBusy) { gameNotice = '⚠ 턴이 진행 중이에요 — 응답이 끝난 뒤 다시 시도'; renderGamePanel(); return; }
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
     questBusy = true;
     gameNotice = '⏳ 의뢰판을 새로 붙이는 중…';
     renderGamePanel();
@@ -56676,6 +56734,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // keepSlot — 태블릿(v1.31.0)은 고른 뒤에도 칸을 열어 둔다 (바꾼 결과를 보며 다시 고르게)
   async function onPartyPick(slotVar, value, keepSlot = null) {
     if (!session || !schema) return;
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
     const r = partyMod.applyPartyPick(schema, session.current, slotVar, value);
     if (!r.ok) { gameNotice = `⚠ ${r.reason}`; renderGamePanel(); return; }
     gameOpenSlot = keepSlot;
@@ -56689,6 +56748,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 업그레이드 찍기 (v0.58) — 내리기 없음 (게임 표준·포인트 세탁 방지)
   async function onUpgradeClick(itemVar) {
     if (!session || !schema) return;
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
     const r = partyMod.applyUpgrade(schema, session.current, itemVar);
     if (!r.ok) { gameNotice = `⚠ ${r.reason}`; renderGamePanel(); return; }
     const label = (schema.vars.find((v) => v.id === itemVar)?.label) ?? itemVar;

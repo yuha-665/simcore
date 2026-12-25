@@ -3906,7 +3906,7 @@
           },
           {
             "var": "tax_arrears",
-            "when": "tax_arrears > 0"
+            "showWhen": "tax_arrears > 0"
           },
           {
             "var": "shelf_n",
@@ -3959,7 +3959,7 @@
           },
           {
             "var": "meal_buff",
-            "when": "meal_until > elapsed and meal_buff > 0"
+            "showWhen": "meal_until > elapsed and meal_buff > 0"
           },
           {
             "var": "sk_bomb",

@@ -926,7 +926,10 @@ function validateSchema(schema) {
   // 변화 로그 표시 (v0.72) — 값이 틀리면 조용히 기본값(collapsed)으로 그려지므로 알려 준다
   if (ui.changeLog != null && !['open', 'collapsed', 'off'].includes(ui.changeLog))
     err('$.statusUI.changeLog', `changeLog는 open|collapsed|off (현재: '${ui.changeLog}')`);
+  // 다른 곳의 조건은 다 when이라 여기도 그렇게 적기 쉽다 — 읽지 않으니 조용히 늘 보인다 (v1.58.1, 아틀리에의 '세금 체납 0')
+  const notWhen = (o, p) => { if (o.when != null && o.showWhen == null) warn(`${p}.when`, '상태창의 표시 조건은 showWhen에 적습니다 — when은 읽지 않아서 늘 보입니다'); };
   (ui.groups || []).forEach((g, i) => {
+    notWhen(g, `$.statusUI.groups[${i}]`);
     if (g.visibility != null && !['show', 'collapsed', 'hidden'].includes(g.visibility))
       err(`$.statusUI.groups[${i}]`, `visibility는 show|collapsed|hidden (현재: '${g.visibility}')`);
     if (g.showWhen != null) checkExpr(g.showWhen, `$.statusUI.groups[${i}].showWhen`, allIds, err, { allowRand: false });
@@ -934,6 +937,7 @@ function validateSchema(schema) {
     (g.items || []).forEach((it, j) => {
       const p = `$.statusUI.groups[${i}].items[${j}]`;
       if (!allIds.has(it.var)) err(p, `표시 대상 '${it.var}'이 정의되지 않음`);
+      notWhen(it, p);
       if (it.showWhen != null) checkExpr(it.showWhen, p + '.showWhen', allIds, err, { allowRand: false });
       if (it.bar?.max != null) checkExpr(String(it.bar.max), p + '.bar.max', allIds, err, { allowRand: false });
       if (it.color != null) checkExpr(it.color, p + '.color', allIds, err, { allowRand: false });

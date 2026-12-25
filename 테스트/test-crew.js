@@ -154,7 +154,7 @@ const mount = (schema, st) => {
   const session = { current: st }, commits = [];
   const seg = src.slice(src.indexOf('  function scheduleWeekdays()'), src.indexOf('  async function onFastForwardClick('));
   const api = new Function('document', 'schema', 'session', 'engine', 'scheduleMod', 'timeMod', 'commits', `
-    let gameNotice = null, scheduleView = { confirm: false }; const root = document.createElement('div');
+    let gameNotice = null, scheduleView = { confirm: false }, turnBusy = false; const root = document.createElement('div'), TURN_BUSY_MSG = '바쁨';
     const renderGamePanel = () => renderSchedulePanel(root), closeGamePanel = () => {}, onFastForwardClick = () => {};
     const commitPanelChanges = async (c) => { Object.assign(session.current.vars, c); commits.push(c); renderGamePanel(); };
     ${seg}

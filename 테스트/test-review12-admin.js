@@ -49,6 +49,14 @@ const char = (id, name, x = {}) => ({ chaId: id, name, type: 'character', desc: 
   ck('★ 합치다 멈춰도 던지지 않고 거절한다 — 그냥 · 개명 · 참조 정리', [a, c, d].every((r) => r.ok === false && r.errors.length > 0), J([a, c, d]));
 }
 
+// ── 설정집의 긴 글 ── 상한에서 잘리는데 "반영했어요"라고만 해서, 뒷부분이 사라진 것을 몰랐다
+{
+  const B = require(R('core/bible.js')), up = (body, desc) => B.applyBibleUpdate({ sections: [{ id: 'w', name: '세계', body: '짧은 글' }] }, { bible: { sections: [{ id: 'w', body: '가'.repeat(body) }], sheet: { desc: '나'.repeat(desc) } } });
+  const r = up(7000, 9500), k = up(6000, 8000);
+  ck('★ AI가 쓴 긴 글 — 담을 만큼 담고, 어느 글에서 몇 자가 빠졌는지 말한다', r.ok && r.bible.sections[0].body.length === 6000 && r.bible.sheet.desc.length === 8000 && /'세계' 본문[^·]*1,000자/.test(r.summary) && /캐릭터 설명[^·]*1,500자/.test(r.summary), r.summary);
+  ck('안 잘렸으면 말이 없다', k.ok && !/빠졌/.test(k.summary), k.summary);
+}
+
 // ── 세이브 가져오기의 순서 ── 다른 채팅의 세이브는 옛 기록을 다 지운 뒤에 썼다 — 못 읽는 파일이거나 저장이 실패하면 이 채팅이 빈 채로 남았다
 const sessionPart = async () => {
   const { SimSession } = require(R('core/session.js')), s = S('봇', [V('gold', 100)]), m = new Map(), b = { failAt: null, get: async (k) => m.get(k) ?? null, set: async (k, v) => { if (b.failAt && b.failAt(k)) throw new Error('저장 실패'); m.set(k, v); }, remove: async (k) => { m.delete(k); }, keys: async () => [...m.keys()] };
@@ -226,6 +234,15 @@ async function browserPart() {
       const f = path.join(require('os').tmpdir(), `simcore-세이브-${process.pid}.json`); fs.writeFileSync(f, J(save(own, { schema: undefined }))); const cdp = await p.context().newCDPSession(p), real = async () => { const { root } = await cdp.send('DOM.getDocument'), { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#sc-import-file' }); await cdp.send('DOM.setFileInputFiles', { files: [f], nodeId }); await p.nap(150); };
       await real(); await put(p, own); await p.evaluate(() => { document.getElementById('sc-save-report').textContent = ''; }); await real(); ck('★ 안내대로 고친 뒤 같은 파일을 다시 고르면 읽는다', /12턴/.test(await say(p)), await say(p)); fs.unlinkSync(f); await p.close(); }
     { const p = await mk(); await p.floor('deep'); await p.ed('+ 변수 추가').first().click(); await p.nap(260); await p.go('save'); await pick(p, save(idol)); ck('★ 적용 안 한 작업본도 바뀐다고 알린다', /작업본/.test(await say(p)), await say(p)); await p.close(); }
+  });
+
+  part('설정집에 붙여 넣은 긴 글', async () => {
+    const p = await open([char('A', '가', { globalLore: [sim(S('봇', [V('hp', 1)]))] })], { store: { 'sim:bible:A': J({ v: 1, title: '설정', sections: [{ id: 'w', kind: 'world', name: '세계', keys: [], body: '짧은 글' }], sheet: { name: '아린', desc: '경비대장', first: '' } }) } }); await p.floor('bible'); await p.nap(120);
+    const area = (n) => p.locator(`#sc-editor textarea[aria-label="${n}"]`), told = (t) => p.locator('#sc-editor .sce-warn:visible', { hasText: t }).count(), paste = async (n, len) => { await area(n).fill('가'.repeat(len)); await area(n).blur(); await p.nap(80); };
+    await p.locator('#sc-editor .sce-bible-card summary').click(); await paste('본문', 8000); const a = await told(/'세계' 본문.*2,000자/); await p.nap(280);
+    ck('★ 항목 본문 — 접힌 카드 밖에 몇 자가 빠졌는지 보인다', a === 1 && await p.evaluate(() => JSON.parse(W.store.get('sim:bible:A')).sections[0].body.length) === 6000, String(a));
+    const got = []; for (const [n, len, t] of [['캐릭 설정집 원문', 41000, /원문.*1,000자/], ['캐릭터 시트 형식', 6500, /형식.*500자/], ['캐릭터 설명', 8300, /설명.*300자/], ['첫 메시지', 8001, /첫 메시지.* 1자/], ['전제', 610, /전제.*10자/]]) { await paste(n, len); got.push([n, await told(t), await told('빠졌어요')]); }
+    ck('★ 원문 · 형식 · 설명 · 첫 메시지 · 전제도, 방금 고친 칸 하나에만', got.every((x) => x[1] === 1 && x[2] === 1), J(got)); await paste('전제', 20); ck('줄여 쓰면 사라진다', await told('빠졌어요') === 0, ''); await p.close();
   });
 
   // [미러에서 복원] — 변수 말고 게시글 · 톡방 · 시트 칸까지 비웠고, 복원한 값은 나갔다 오면 시작 프리셋으로 되돌아갔다

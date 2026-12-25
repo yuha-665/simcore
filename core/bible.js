@@ -34,6 +34,9 @@ const FOLDER_KEYS = ['id', 'name', 'key'];
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const clip = (s, n) => (s.length > n ? s.slice(0, n) : s);
 const str = (v, n) => clip(typeof v === 'string' ? v : (v == null ? '' : String(v)), n);
+/** 상한을 넘어 빠진 글자 수를 사람 말로 (v1.59.0) — 자르기만 하면 뒷부분이 사라진 것을 아무도 모른다. list = [[무엇, 받은 글, 상한], …] */
+const cutNotes = (list) => list.filter(([, t, max]) => typeof t === 'string' && t.length > max)
+  .map(([what, t, max]) => `${what}에서 뒤 ${(t.length - max).toLocaleString('en-US')}자가 빠졌어요 (${max.toLocaleString('en-US')}자까지 담겨요)`);
 // ⚠ 브라우저에는 Buffer가 없다 (v1.16.1 실사고 — 봇 제작 층이 ReferenceError로 비었다). TextEncoder는 노드·브라우저 둘 다 있다.
 const byteLen = (s) => new TextEncoder().encode(String(s)).length;
 
@@ -236,6 +239,9 @@ function applyBibleUpdate(bible, upd) {
   if (stats.head) parts.push('제목·전제');
   if (stats.sheet) parts.push('캐릭터 시트');
   if (stats.sim != null) parts.push(`심코어 분담 ${stats.sim}`);
+  parts.push(...cutNotes([['전제', u.premise, LIMITS.premiseChars],
+    ...(u.sections || []).map((s) => [`'${(next.sections.find((x) => x.id === slugify(s.id || s.name, '')) || s).name || s.id}' 본문`, s.body, LIMITS.bodyChars]),
+    ['캐릭터 설명', u.sheet && u.sheet.desc, LIMITS.sheetChars], ['첫 메시지', u.sheet && u.sheet.first, LIMITS.sheetChars]]).map((x) => `⚠ ${x}`));
   return { ok: true, errors: [], bible: next, summary: parts.join(' · ') || '변화 없음' };
 }
 
@@ -423,6 +429,6 @@ function bibleUserBlocks(bible, sheetFormat = '', cap = SOURCE_CAP) {
 
 module.exports = {
   BIBLE_V, KINDS, KIND_LABEL, SIM_HOW, LIMITS, DIGEST_CAP, SOURCE_CAP, UPDATE_KEYS, SECTION_KEYS, FOLDER_KEYS, FOLDER_KEY_PREFIX,
-  emptyBible, normalizeBible, bibleIsBlank, applyBibleUpdate, bibleDigest, bibleRules, bibleUserBlocks, newFolderKey,
+  emptyBible, normalizeBible, bibleIsBlank, cutNotes, applyBibleUpdate, bibleDigest, bibleRules, bibleUserBlocks, newFolderKey,
   compileLorebook, compileSheet, sectionText, simRequestText, splitBibleResponse, bibleStats, slugify,
 };

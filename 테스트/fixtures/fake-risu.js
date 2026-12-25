@@ -58,7 +58,7 @@ async function boot({ schema, chars = [{}], store = new Map(), llm = () => ok({}
   };
   w.painted = async () => { while (painting.size) await Promise.all([...painting]); };
   let due = false; const repaint = () => { if (due) return; due = true; Promise.resolve().then(() => { due = false; w.paint(); }); };
-  const windowOf = (cell, uid) => { const head = `<div class="sim-status" id="simst-${uid}">`, a = cell.html.indexOf(head), b = cell.html.lastIndexOf('</div>'); return a < 0 ? null : { getClassName: async () => 'sim-status', querySelector: async () => null, getInnerHTML: async () => cell.html.slice(a + head.length, b), setInnerHTML: async (h) => { cell.html = cell.html.slice(0, a + head.length) + h + '</div>'; } }; };
+  const windowOf = (cell, uid) => { const head = `<div class="sim-status" id="simst-${uid}">`, a = cell.html.indexOf(head), b = cell.html.lastIndexOf('</div>'); return a < 0 ? null : { matches: async (q) => q === `#simst-${uid}` && cell.html.includes(head), getClassName: async () => 'sim-status', querySelector: async () => null, getInnerHTML: async () => cell.html.slice(a + head.length, b), setInnerHTML: async (h) => { cell.html = cell.html.slice(0, a + head.length) + h + '</div>'; } }; };
   /** 화면에 보이는 글들 — [{ i, text, html }] (i = 글 번호, 인사말은 -1) */
   w.screen = () => [...dom].map(([k, c]) => ({ i: k.startsWith('greet|') ? -1 : Number(k.split('|')[3]), text: text(c.html), html: c.html }));
   // 누를 수 있는 것 — 조작줄과 화면의 상태창에 있는 sim-hit. 좌표로 찾는다

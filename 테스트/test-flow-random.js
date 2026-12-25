@@ -179,10 +179,19 @@ async function shrink(ops, first) {
 }
 const brief = (o) => { const x = {}; for (const [k, v] of Object.entries(o)) if (v !== '' && v !== 0 && !(k === 'aux' && v === 'ok')) x[k] = v; return x; };
 
+// 드물게 걸리던 순서 — 기본 300판에는 안 나와서 따로 박아 둔다. 새로 찾으면 줄인 REPLAY를 여기 한 줄
+const KEPT = [
+  // 가운데를 지우고 분기하자마자 단추 — 번호를 고쳐 쓰는 참에 지난 창이 지금 값으로 덮였다 (씨앗 3200484, 4,000판에 한 판)
+  [{ op: 'sendFail', n: 6, x: 0.4, to: 'plain', act: 1 }, { op: 'send', n: 43, s: 1, x: 0.79, to: 'plain', act: 1 }, { op: 'send', n: 49, x: 0.66, to: 'branch', act: 1, back: 1 }, { op: 'delMid', n: 5, s: 1, x: 0.12, to: 'bot', act: 1 },
+    { op: 'branch', n: 10, x: 0.96, to: 'plain', back: 1 }, { op: 'rest', n: 30, s: 1, x: 0.31, at: 'build', act: 1, back: 1 }],
+];
+const full = (ops) => ops.map((o) => ({ n: 7, s: 0, x: 0, at: '', to: 'chat', act: 0, back: 0, cmd: 0, aux: 'ok', ...o }));
+
 (async () => {
   const t0 = performance.now(), only = process.env.SEED ? Number(process.env.SEED) : null, rounds = Number(process.env.ROUNDS || 300), steps = Number(process.env.STEPS || 30), from = Number(process.env.FROM || 1), out = [];
-  if (process.env.REPLAY) { const ops = JSON.parse(process.env.REPLAY).map((o) => ({ n: 7, s: 0, x: 0, at: '', to: 'chat', act: 0, back: 0, cmd: 0, aux: 'ok', ...o })), r = await play(ops); console.log(r ? `어긋남: ${r.k}번째 ${r.op} — ${r.why}` : '맞다'); process.exit(r ? 1 : 0); }
+  if (process.env.REPLAY) { const r = await play(full(JSON.parse(process.env.REPLAY))); console.log(r ? `어긋남: ${r.k}번째 ${r.op} — ${r.why}` : '맞다'); process.exit(r ? 1 : 0); }
   let bad = 0, done = 0;
+  if (only === null) for (const [k, ops] of KEPT.entries()) { const r = await play(full(ops)); done++; if (r) { bad++; out.push(`박아 둔 순서 ${k + 1} — ${r.k + 1}번째 걸음(${r.op})에서 ${r.why}`); } }
   for (let seed = only ?? from; seed <= (only ?? from + rounds - 1); seed++) {
     const ops = make(seed, steps), r = await play(ops); done++;
     if (!r) continue;

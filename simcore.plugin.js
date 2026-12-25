@@ -54037,6 +54037,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         // 이 스팬은 리수가 그 글을 다시 그릴 때도 쓸모가 있다 — 자식 수가 달라 리수가 조각을 견주지 않고 통째로 새로 그린다.
         const nonce = `x-risu-sim-refnonce-${++refreshNonce}`;
         inner += `<span class="${nonce}" style="display:none"></span>`;
+        // 쓰기 직전에 한 번 더 — 번호를 고쳐 쓰는 중이면 그사이 리수가 이 자리를 다른 번호의 창으로 바꿔 그렸을 수 있다 (v1.59.0). 지난 창에 지금 값이 남았다
+        try { if (await el.matches(`#simst-${uid}`) === false) continue; } catch { /* 물을 길이 없으면 그대로 */ }
         try {
           if (typeof el.setInnerHTML === 'function') await el.setInnerHTML(inner);
           else el.innerHTML = inner;

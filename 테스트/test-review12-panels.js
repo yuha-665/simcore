@@ -148,6 +148,22 @@ async function browserPart() {
       await p.close();
     }),
 
+    // ── 의뢰판 · 달력 (폰) ── 의뢰 글이 한 글자씩 세로로 섰다
+    step('의뢰판', async () => {
+      const S = base({ vars: [int('gold', '골드', 1000, 99999), int('fame', '평판', 50, 100), list('quests', '의뢰', [], { maxItems: 5, itemMaxLength: 90 })], time: TIME, rules: { onTurn: [{ list: 'quests', expire: 'elapsed' }], events: [] }, updater: { allow: [{ id: 'gold' }, { id: 'quests' }] },
+        calendar: { list: 'quests' }, questBoard: { label: '협회 벽보', listVar: 'quests', unit: '원', grades: ['D급', 'C급'], cancel: [{ set: 'fame', expr: 'fame - 3' }] } });
+      const offers = Array.from({ length: 6 }, (_, i) => ({ id: 100 + i, client: '백야 길드', title: `원정대 짐꾼 겸 후위 지원 ${'가나다라마바'[i]}`, grade: 'C급', pay: 4200000, days: 5, note: '왕복 이틀이 걸린다', until: 9 }));
+      for (const [w, h] of [[390, 640], [1280, 420]]) {
+        const T = await boot(S, { w, h }), { p } = T; await p.evaluate((o) => { const s = M.now(); s.questBoard.offers = o; s.questBoard.stocked = true; }, offers); await T.open('quest');
+        const row = await p.$$eval('#sc-game .sch-item', (l) => l.map((e) => [Math.round(e.querySelector('.sch-name').getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)]));
+        if (w === 390) ck('★ 폰 — 의뢰 제목이 한 줄 폭을 다 쓴다', row.every(([x, y]) => x > 240 && y < 130), J(row)); else ck('PC — 의뢰 한 건이 한 줄', row.every(([x, y]) => x > 200 && y < 70), J(row));
+        const last = await p.$('#sc-game .sch-item:has-text("지원 바") .scb-btn'); await last.scrollIntoViewIfNeeded(); await last.click(); await T.wait(80); const st = await T.now(), entry = st.vars.quests[0] || '';
+        const under = await p.$eval('#sc-game .scg-card', (c) => c.getBoundingClientRect().bottom - c.querySelector(':scope > .scg-notice').getBoundingClientRect().bottom); ck(`짧은 판의 알림은 전과 같은 자리 (${w})`, under > 12 && under < 18, under);
+        ck(`수락하면 수첩으로 (${w})`, /지원 바/.test(entry) && /수주 중 \(1\)/.test(await T.see()), J(st.vars.quests));
+        await p.close();
+      }
+    }),
+
     // ── 게시판 읽던 자리 · 태블릿 ──
     step('태블릿', async () => {
       const T = await boot(base({ vars: [int('gold', '골드', 1000, 99999), int('bed', '침대', 0, 5), int('oven', '오븐', 0, 5)], board: { label: '게시판', guide: 'x' }, party: { label: '태블릿', icon: '📟', nav: 'apps', points: 'gold', home: { todoLabel: '할 일', todo: [{ text: '집을 손보자', tab: 'home' }] },

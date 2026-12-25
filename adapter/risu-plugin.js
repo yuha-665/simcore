@@ -6613,7 +6613,7 @@
           : '첫 게시 대기 중 — 다음 응답이 오면 의뢰가 붙어요. 급하면 [🔄 새로고침].'));
       }
       for (const o of qb.offers) {
-        const row = el('div', 'sch-item');
+        const row = el('div', 'sch-item sch-stock-item');   // 폰에서는 상점 줄처럼 제목이 한 줄을 다 쓴다 (v1.59.0) — 제목이 한 글자씩 세로로 섰다
         const nm = el('span', 'sch-name', `${o.client} · ${o.title}`);
         if (o.note) nm.appendChild(el('small', null, o.note));
         row.appendChild(nm);

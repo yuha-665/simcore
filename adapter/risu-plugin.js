@@ -3582,8 +3582,15 @@
     if (at) at.over = true;
   }
 
-  // 한 그림의 동작이 끝나기까지(ms) — 0.25초 기다렸다 0.6초. 소리가 딸리면 순찰이 소리를 트는 데까지 더 걸린다 (v1.59.0)
-  const VN_MOVE_MS = 900, VN_LOUD_MS = 1600;
+  let vnPaints = false, vnSpied = 0;
+  /** 달라진 것만 옮겨 그리는 리수인가 (리수바드, v1.59.0). 원래 리수는 글이 바뀔 때마다 메시지를 통째로 새로 그린다 — 도는 동작을 이어 두면 그때마다 처음부터 다시 돈다 */
+  function vnSpy() {
+    if (vnPaints || !hitDoc || Date.now() - vnSpied < 1000) return;
+    vnSpied = Date.now();
+    Promise.resolve(hitDoc.querySelector('[data-painter-body]')).then((el) => { vnPaints = !!el; vnFree([el]); }).catch(() => {});
+  }
+  // 한 그림의 동작이 끝나기까지(ms) — 0.25초 기다렸다 0.6초. 소리가 딸리면 순찰이 소리를 트는 데까지 더 걸린다. 통째로 새로 그리는 리수에서는 시작하기 전까지만
+  const VN_MOVE_MS = 900, VN_LOUD_MS = 1600, VN_STILL_MS = 300;
   /**
    * 글 하나를 읽던 자리 (v1.59.0) — { i 묶음, t 켜진 때, done 다 켜짐, head · keys 글의 지문, textAt 글이 바뀐 때, gen 처음으로 돌린 횟수, fx 지금 그림의 동작 · 소리, born 그것이 생긴 때, ring 아직 안 낸 소리, go · goAt 소리를 튼 층과 때 }.
    * 읽던 쪽까지의 글이 그대로면 자리를 지키고 다른 답이면 첫 쪽부터. 글이 나오고 있던 참이면(1초) 늘 지킨다 — 다 온 순간 출력 정규식이 앞쪽 글을 다듬는다.
@@ -3594,12 +3601,15 @@
     const same = was && !was.over && (!was.keys || now - was.textAt < 1000 || (m ? was.keys[m] === keys[m] : head.startsWith(was.head) || was.head.startsWith(head)));
     const at = same ? was : { i: 0, t: now, done: false, gen: was ? was.gen + 1 : mem.gen, ...(was && !was.over ? { fx: was.fx, born: was.born, ring: was.ring } : {}) };
     if (!same) vnKeep(mem.at, n, at);
+    const end = pages[pages.length - 1];
+    if (end?.late && at.whole === keys[keys.length - 1]) { Object.assign(end, end.late); end.late = null; }   // 그림으로 끝난 글 — 순찰이 벌써 켰다
     const pg = pages[Math.min(at.i, pages.length - 1)], reread = same && !was.keys;   // reread — 화면에서 되읽은 자리: 그림은 벌써 서 있었다
     if (idle) at.t = now;
     if (pg?.fx && pg.fx !== at.fx) Object.assign(at, { fx: pg.fx }, n >= last && !reread ? { born: now, ring: pg.se ? now : null, go: null } : {});
     if (at.keys?.[at.keys.length - 1] !== keys[keys.length - 1]) at.textAt = now;
     Object.assign(at, { head, keys });
-    return { i: at.i, age: at.done ? 1e9 : now - at.t, fresh: n >= last && !at.done && now - at.t < 300, gen: at.gen, go: at.go, moving: now < Math.max((at.born || 0) + (pg?.se ? VN_LOUD_MS : VN_MOVE_MS), (at.goAt || 0) + VN_MOVE_MS) };
+    return { i: at.i, age: at.done ? 1e9 : now - at.t, fresh: n >= last && !at.done && now - at.t < 300, gen: at.gen, go: at.go,
+      moving: now < (vnPaints ? Math.max((at.born || 0) + (pg?.se ? VN_LOUD_MS : VN_MOVE_MS), (at.goAt || 0) + VN_MOVE_MS) : (at.born || 0) + VN_STILL_MS) };
   }
 
   /** 메시지 N의 시작 상태 = 전송 스냅샷 send:N-1 → pre:N-1 → 앞 메시지의 끝 out:N-2(메시지를 지워 시간선이 다시 선 채팅) → 없음(null). 저장소는 번호마다 한 번만 읽는다 */
@@ -3648,6 +3658,7 @@
     if (!base || !session) return null;
     const marks = [...content.matchAll(MARKER_RE)];
     if (!marks.length) return null;
+    vnSpy();
     try {
       const idxStr = marks[marks.length - 1][1], n = Number(idxStr);
       const mem = vnMem();
@@ -3857,6 +3868,7 @@
           const [from, to] = await Promise.all([end.layer, end.late.layer].map((k) => vnPart(top.el, `sim-vn-l-${k}`, used)));
           const { layer, se, fx } = end.late;
           Object.assign(end, { layer, se, fx, late: null });
+          if (at) at.whole = at.keys?.[at.keys.length - 1];
           if (to && me.paged && at && at.i >= pages.length - 1) {
             Object.assign(at, { fx, born: Date.now(), ring: se ? Date.now() : null, go: null });
             await Promise.all([vnSetClass(to, 'sim-vn-lon', true), from && vnSetClass(from, 'sim-vn-lon', false)]);

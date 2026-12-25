@@ -240,7 +240,7 @@ async function browserPart(out) {
     const look = async (k) => { await shot(k); if (await p.evaluate(() => { const v = document.querySelector('.sct-view'), t = document.querySelector('.sct').getBoundingClientRect(); return v.scrollWidth > v.clientWidth + 1 || t.right > innerWidth + 1 || t.bottom > innerHeight + 1; })) wide.push(k); };
     const dull = [];   // 안 켜진 도트 글자 · 판이 아닌 카드
     const lit = async (k) => { const bad = await p.evaluate(() => { const bg = (e) => getComputedStyle(e).backgroundColor, low = innerWidth <= 640; return [...document.querySelectorAll('.sct-led')].filter((e) => e.textContent.trim() && !(low && e.classList.contains('sct-led-w'))).map((e) => '글자 ' + e.textContent).concat([...document.querySelectorAll('.sct-card,.sct-row,.sct-cell:not(.sct-no),.scs-crew,.sct-bd,.sct-todo')].filter((e) => bg(e) !== 'rgb(6, 13, 32)').map((e) => e.className + ' ' + bg(e))); }); if (bad.length) dull.push(`${k}: ${bad.slice(0, 3)}`); };
-    const go = (id) => p.click(`[data-sct-go="${id}"]`), peek = () => p.evaluate(() => window.peek());
+    const go = (id) => p.click(id === 'home' ? '.sct-back' : `[data-sct-go="${id}"]`), peek = () => p.evaluate(() => window.peek());
     await look('home');
     const apps = await p.$$eval('.sct-app', (l) => l.map((x) => x.getAttribute('data-sct-go')));
     for (const id of apps) { await p.click(`.sct-app[data-sct-go="${id}"]`); await p.waitForTimeout(60); await look(id); await lit(id); await go('home'); }

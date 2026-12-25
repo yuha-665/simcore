@@ -50,7 +50,7 @@ const PAGE = `${CORE};
     await open('coop'); await look('협동조합'); const coop = await rm('coop'), foot = await p.$eval('.sctk-foot', (x) => x.textContent);
     ck(`${name} — 알림방: 열면 읽은 것이 되고 저장된다. 글칸이 없다`, coop.unread === 0 && !(await p.$('.sctk textarea')) && foot.includes('알림만') && (await peek()).saved > 0, foot);
     ck(`${name} — 알림방: 주문이 숫자째 판으로 보인다`, await p.$$eval('.sctk-note', (l) => l.some((x) => x.textContent.includes('12병'))));
-    await p.click('.sctk-note [data-sct-go="market"]'); ck(`${name} — 알림의 단추가 그 앱을 연다`, (await peek()).tab === 'market'); await p.click('[data-sct-go="home"]'); await p.click('.sct-app[data-sct-go="talk"]');
+    await p.click('.sctk-note [data-sct-go="market"]'); ck(`${name} — 알림의 단추가 그 앱을 연다`, (await peek()).tab === 'market'); await p.click('.sct-back'); await p.click('.sct-app[data-sct-go="talk"]');
     // 말 걸기 — 한글 조합 중 Enter는 안 보낸다
     await open('b'); await p.fill('.sctk textarea', '점심 뭐 먹을래?');
     await p.evaluate(() => { const t = document.querySelector('.sctk textarea'); t.focus(); t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })); });

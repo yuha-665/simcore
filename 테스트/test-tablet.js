@@ -214,6 +214,7 @@ async function browserPart(out) {
     let schema, session, msgrView = { roomId: null, drafts: {} }, msgrBusy = false, msgrBusyRoom = null, gameBuilt = false, gameKind = 'party', gameVisible = true, gameNotice = null, gameOpenSlot = null, gameOpenTab = null, scheduleView = { confirm: false }, turnBusy = false, panelBuilt = false, shopView = null, mapUi = { cat: null, sel: null, sheet: null }, mapBgShown = { sheet: null, url: null, ask: null }, currentChaId = 'c', portraitCache = new Map(), closed = 0, saved = 0;
     const boardSaveNow = async () => { saved++; }, talkSend = async () => {}, callMsgrAux = async () => {}, castSend = async () => {}, castMore = async () => {}, castUi = { body: '', name: null, amount: 0, note: null }, castBusy = false;   // 보내기 · 답장은 test-talk-ui.js가 본다
     const vnAssetIndex = async () => ({ set: new Set(['bg.lake.day.clear', 'bg.quarters.day.clear']), picks: new Map() });
+    const aimView = async () => {}, inView = () => !!session, sameChat = (a, b) => a === b;   // 보이는 채팅으로 맞추기 (v1.59.0)
     const TURN_BUSY_MSG = '바쁨', humanCond = (x) => x, escapeText = (x) => String(x).replace(/</g, '&lt;');
     const closeGamePanel = () => { closed++; }, persistCurrent = async () => { saved++; }, syncControls = async () => { renderGamePanel(); }, syncUtilButtons = async () => {}, refreshStatusDom = async () => true, renderPanel = () => {}, updateControlStrip = async () => {};
     const commitPanelChanges = async (c) => { Object.assign(session.current.vars, c); saved++; renderGamePanel(); };

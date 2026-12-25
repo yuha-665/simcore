@@ -19117,6 +19117,8 @@ function auxMissText(miss, { vars = true } = {}) {
     bridge: '루아 브리지가 답하지 않았어요. 리롤하면 다시 받아요. 자꾸 그러면 ⚙ SimCore 패널의 [현황] → [연결 상세]를 봐 주세요.',
     blocked: '이 리수에서는 플러그인이 모델을 바로 못 불러요. ⚙ SimCore 패널의 [편집 작업공간]에서 [루아 브리지 설치/갱신]을 눌러 주세요.',
     switch: '이 리수에서는 루아 브리지로 받아야 해서 다음 응답부터 반영돼요. 이번 것은 리롤하면 받아요.',
+    cut: '반영하는 중에 창이 닫히거나 새로고침됐어요. 다시 눌러 주세요.',   // v1.59.0 — 못 받은 까닭이 아니라 처리하다 끊긴 것 · 다른 글로 넘긴 것
+    swipe: '다른 글로 넘겼어요. 누르면 지금 보이는 글로 다시 맞춰요 — 그 뒤에 산 것이나 고친 값은 되돌아가요.',
   }[miss?.kind] ?? `보조 모델을 부르지 못했어요${miss?.raw ? `(${miss.raw})` : ''}. 다시 눌러 주세요.`;
   return { title: vars ? '이 응답은 아직 상태창에 반영되지 않았어요.' : '보조 모델이 답하지 못해 이 응답의 그림이나 제안이 빠졌을 수 있어요.', why };
 }
@@ -20219,17 +20221,24 @@ function stableJson(x) {
  */
 function lineageKey(schema, state) {
   const s = engine.reconcileState(schema, JSON.parse(JSON.stringify(state)));
-  const { armed, ...meta } = s.meta || {};
+  const { armed, auxMiss, ...meta } = s.meta || {};   // 못 받은 응답의 표식은 나중에 얹힌다 — 갈래가 아니다 (v1.59.0)
   return stableJson({ ...s, meta });
 }
+/** 걸어 둔 액션까지 같은가 */
+function sameState(schema, a, b) {
+  const key = (st) => { const s = engine.reconcileState(schema, JSON.parse(JSON.stringify(st))), { auxMiss, ...meta } = s.meta || {}; return stableJson({ ...s, meta }); };
+  return key(a) === key(b);
+}
+/** 아직 첫 응답 전 — 시작 화면에서 고르는 중 */
+const unstarted = (s) => !!s?.meta && !(s.meta.turn > 0) && !s.meta.setupDone;
 
 /**
  * 응답 뒤의 상태 지문 (v1.58.0) — 보조가 답하지 못한 응답을 나중에 다시 받을 때, 그사이 유저가 손댔는지(산 것 · 고친 값) 안다.
  * 걸어 둔 액션과 고른 선택지는 뺀다 — 다시 계산해도 그대로 이어 줄 수 있다.
  */
 function stateMark(state) {
-  const { armed, pendingChoicePick, auxMiss, ...meta } = state?.meta || {};
-  return hashStr(stableJson(JSON.parse(JSON.stringify({ ...state, meta })))).toString(36);   // 저장했다 읽은 것과 같게
+  const { armed, pendingChoicePick, auxMiss, sheetDue, swipe, ...meta } = state?.meta || {}, { sheets, ...rest } = state || {};   // 시트 갱신은 응답 뒤에 혼자 돈다 — 유저가 손댄 것이 아니다 (v1.59.0)
+  return hashStr(stableJson(JSON.parse(JSON.stringify({ ...rest, meta })))).toString(36);   // 저장했다 읽은 것과 같게
 }
 
 class SimSession {
@@ -20246,6 +20255,8 @@ class SimSession {
     this.random = opts.random ?? Math.random;
     this.store = new SnapshotStore(backend, opts.prefix ?? `sim:${this.chatId}`, opts.keepN ?? 60);
     this.current = null; // 마지막으로 확정된 라이브 상태
+    // 보냈는데 아직 응답을 처리하지 않은 전송 자리 (v1.59.0). 답 없이 끝나면(오류 · 정지) current는 전송 단계까지만 돈 유령이다 → restand
+    this.sent = null;
     // 🔀 프로필 (v1.24.0) — 이 세션이 도는 판의 이름 ('' = 기본 판). null = 프로필 없는 봇 → 상태에 손대지 않는다
     this.profile = typeof opts.profile === 'string' ? opts.profile : null;
   }
@@ -20286,6 +20297,7 @@ class SimSession {
 
   /** 채팅 로드/최초 시작. latestOutIndex = 현재 채팅의 마지막 char 메시지 인덱스 (없으면 -1) */
   async init(latestOutIndex = -1) {
+    this.sent = null;
     if (latestOutIndex >= 0) {
       const found = await this.store.latestAtOrBelow('out', latestOutIndex);
       if (found) { this.current = this.stampProfile(engine.reconcileState(this.schema, found.state)); return this.current; }
@@ -20298,6 +20310,22 @@ class SimSession {
     // 리롤 안정이 켜져 있으면 chatId로만 갈리므로 **이 채팅은 늘 같은 시각**, 새 채팅은 새 시각.
     this.current = this.stampProfile(engine.initState(this.schema, { rng: this._rng(-1, 'start') }));
     return this.current;
+  }
+
+  /**
+   * 마지막 응답이 n번인 지금 채팅에 다시 선다 (v1.59.0) — 마지막 주고받기를 지웠거나, 보낸 것이 답 없이 끝난 뒤. n < 0 = 응답이 하나도 없다.
+   * 첫 응답 전이면 시작 전 슬롯(boot — 거기서 고르고 친 것이 다 있다), 없으면 처음 보낼 때(pre:0 — 얹은 프리셋까지). 못 찾으면 손대지 않고 false
+   */
+  async restand(n) {
+    const sent = this.sent, pre = () => this.store.load('pre', n + 1);
+    this.sent = null;
+    let st = null;
+    if (n < 0) { const boot = await this.store.load('boot', 0), first = await pre(); st = !boot || (first?.meta?.startPreset && !boot.meta?.startPreset) ? first : boot; }   // 시작 프리셋은 얹기만 하고 저장하지 않는다 — 얹기 전에 적어 둔 boot보다 처음 보낸 것이 맞다
+    else st = (sent === n + 1 ? await pre() : null) ?? (await this.store.latestAtOrBelow('out', n))?.state ?? await pre();
+    if (!st && n < 0) { await this.init(-1); return true; }
+    if (!st) return false;
+    this.current = this.stampProfile(engine.reconcileState(this.schema, st));
+    return true;
   }
 
   /** 액션 토글 (턴 사이). 반환 { armed, blocked? } */
@@ -20319,25 +20347,35 @@ class SimSession {
    * 반환 { promptBlock, state, changeLog, consumedActions }
    */
   // opts.seenSheets (v1.27.0): 이번 프롬프트에 실린 시트 이름들 — 어댑터가 마커에서 모아 넘긴다
+  // opts.prev (v1.59.0): 직전 응답의 자리 — 보통 sendIndex - 1. 분기 채팅의 숨김 주석이나 답을 못 받은 유저 글이 사이에 있으면 더 앞이다
+  // opts.keep (v1.59.0): 리롤이면 떼어 낸 응답의 스냅샷 자리 — 갈래를 정리해도 이것은 남긴다. 실패하면 리수가 그 글을 되돌린다
   async onSend(sendIndex, userText = '', opts = {}) {
+    const prev = Number.isInteger(opts.prev) ? opts.prev : sendIndex - 1;
+    if (this.sent !== null) await this.restand(prev);   // 앞 전송이 답 없이 끝났다 — 그 위에 또 돌리면 되돌아온 응답의 변화가 통째로 빠진다
     const existingPre = await this.store.load('pre', sendIndex);
     let base = existingPre ?? this.current ?? this.stampProfile(engine.initState(this.schema));
     let branched = false;
-    if (existingPre) {
-      // 유령 시간선 대조 (v1.7.3) — pre:U는 out:U-1(+턴 사이 무장)에서 파생된 캐시다. 직전 응답이
-      // 그 뒤로 바뀌었다면(메시지 삭제 후 새 진행·패널 보정) 이 pre:U는 지워진 시간선의 유물이다.
-      // 리롤은 out:U-1이 그대로라 혈통이 같고, 그때는 종전대로 pre:U로 멱등하게 돈다.
-      const prevOut = await this.store.load('out', sendIndex - 1);
-      if (prevOut) {
-        const keyPrev = lineageKey(this.schema, prevOut);
-        if (keyPrev !== lineageKey(this.schema, existingPre)) {
-          branched = true;
-          // current가 out:U-1과 같은 혈통이면(= 거기에 무장만 얹은 상태) 무장을 살려 current로,
-          // 아니면 out:U-1로. current를 무조건 쓰면 안 된다 — 리롤 중 패널 보정이면 current는 응답 뒤 상태다.
-          base = this.current && lineageKey(this.schema, this.current) === keyPrev ? this.current : prevOut;
-          await this.store.pruneFrom(sendIndex);   // 옛 미래(pre/send/out ≥ U)는 여기서 끝난다
-        }
-      }
+    // 유령 시간선 대조 (v1.7.3) — pre:U는 out:U-1(+턴 사이 무장)에서 파생된 캐시다. 직전 응답이
+    // 그 뒤로 바뀌었다면(메시지 삭제 후 새 진행·패널 보정) 이 pre:U는 지워진 시간선의 유물이다.
+    // 리롤은 out:U-1이 그대로라 혈통이 같고, 그때는 종전대로 pre:U로 멱등하게 돈다.
+    const prevOut = prev >= 0 ? await this.store.load('out', prev) : null;
+    if (prevOut) {
+      const keyPrev = lineageKey(this.schema, prevOut);
+      if (this.current && lineageKey(this.schema, this.current) === keyPrev) {
+        // 지금 상태가 직전 응답에서 이어진 것이면 지금 상태로 (v1.59.0) — 지우고 다시 쓰는 중이다. 걸어 둔 액션은 혈통에 안 잡혀, 옛 pre:U를 쓰면
+        // "전송하면 반영"이라던 것이 말없이 빠졌다. 리롤이면 current는 응답 뒤 상태라(턴 번호가 다르다) 여기 안 걸린다
+        base = this.current;
+        branched = !!existingPre && !sameState(this.schema, existingPre, base);
+      } else if (existingPre) {
+        if (keyPrev !== lineageKey(this.schema, existingPre)) { branched = true; base = prevOut; }
+      } else if (!this.current || this.current.meta?.turn !== prevOut.meta?.turn) base = prevOut;   // pre가 없는 리롤(재정렬 뒤) — current는 그 응답의 뒤라 얹으면 두 번 센다 (v1.59.0)
+    } else if (existingPre && unstarted(this.current) && !sameState(this.schema, existingPre, this.current)) {
+      base = this.current; branched = true;   // 첫 전송을 되돌리고 다시 고른 것이 이긴다 (v1.59.0) — 첫 글에는 대조할 out이 없어 옛 선택으로 시작했다
+    }
+    if (branched) {   // 옛 미래(pre/send/out ≥ U)는 여기서 끝난다
+      const kept = opts.keep != null ? await this.store.load('out', opts.keep) : null;
+      await this.store.pruneFrom(sendIndex);
+      if (kept) await this.store.save('out', opts.keep, kept);
     }
     // 🔀 판은 유저의 마지막 선택을 따른다 (v1.24.0) — 판을 바꾼 직후 리롤하면 pre:U는 옛 판 이름을 들고 있다.
     // 세션이 도는 판으로 적어야 상태(옛 판)와 스키마(새 판)가 어긋나지 않는다. 메시지를 지우고 이어 가도 같다
@@ -20347,8 +20385,10 @@ class SimSession {
     if (!existingPre || branched) await this.store.save('pre', sendIndex, base);
     // userText (v1.6.0): 전투 안무의 맡김/내 수 판단용 — 굴림과 무관하니 리롤 안정성은 그대로
     const r = engine.sendPhase(this.schema, base, { rng: this._rng(sendIndex, 'send'), userText, seenSheets: opts.seenSheets ?? null });
+    delete r.state.meta.swipe;   // 앞 응답에서 고른 글의 번호 (v1.59.0) — 그 응답의 것이다
     await this.store.save('send', sendIndex, r.state);
     this.current = r.state;
+    this.sent = sendIndex;
     return r;
   }
 
@@ -20390,6 +20430,7 @@ class SimSession {
     if (miss) r.state.meta.auxMiss = { ...miss, mark: stateMark(r.state) };
     await this.store.save('out', outIndex, r.state);
     this.current = r.state;
+    this.sent = null;
     return { ...r, auxParsed: parsed };
   }
 
@@ -20418,6 +20459,7 @@ class SimSession {
     if (miss) r.state.meta.auxMiss = { ...miss, mark: stateMark(r.state) };
     await this.store.save('out', outIndex, r.state);
     this.current = r.state;
+    this.sent = null;
     return { ...r, auxParsed: parsed };
   }
 
@@ -20443,10 +20485,13 @@ class SimSession {
   async inheritFrom(srcPrefix, cut) {
     if (!srcPrefix || srcPrefix === this.store.p || !Number.isInteger(cut) || cut < 0) return 0;
     const re = new RegExp('^' + escapeRe(srcPrefix) + ':(pre|send|out):(\\d+)$');
+    // 원본이 아직 확정 중인 응답의 자리 (v1.59.0) — 거기 있는 out은 리롤 · 삭제로 갈린 옛 응답의 것이라 안 베낀다 (끊긴 응답으로 알린다)
+    let open = null;
+    try { open = JSON.parse((await this.store.b.get(srcPrefix + ':open')) || 'null')?.out ?? null; } catch { open = null; }
     const picks = [];
     for (const k of await this.store.b.keys()) {
       const m = k.match(re);
-      if (m && parseInt(m[2], 10) <= cut) picks.push({ k, phase: m[1], index: parseInt(m[2], 10) });
+      if (m && parseInt(m[2], 10) <= cut && !(m[1] === 'out' && parseInt(m[2], 10) === open)) picks.push({ k, phase: m[1], index: parseInt(m[2], 10) });
     }
     picks.sort((a, b) => b.index - a.index);
     const take = picks.slice(0, this.store.keepN * 3);
@@ -20457,6 +20502,8 @@ class SimSession {
     try {
       const rm = await this.store.b.get(srcPrefix + ':realign');
       if (rm && rm !== '{}') await this.store.b.set(this.store.p + ':realign', rm);
+      const boot = await this.store.b.get(srcPrefix + ':boot:0');   // 첫 전송 전에 고른 것 (v1.59.0) — 첫 응답을 리롤하거나 지우면 거기서 다시 선다
+      if (boot) await this.store.b.set(this.store.p + ':boot:0', boot);
     } catch {}
     return take.length;
   }
@@ -20468,6 +20515,7 @@ class SimSession {
     onProgress?.(0, mine.length, '스냅샷 삭제 중');
     await mapLimited(mine, IO_CONCURRENCY, (k) => this.store.b.remove(k),
       (d, t) => onProgress?.(d, t, '스냅샷 삭제 중'));
+    this.sent = null;
     // 초기화는 리롤이 아니라 "판을 지우고 새로 시작"이다 — 시작 시각 무작위를 켰다면
     // **여기서는 새로 굴린다** (chatId 시드를 쓰면 초기화해도 늘 같은 시각이 나온다).
     this.current = this.stampProfile(engine.initState(this.schema, { rng: makeUnstableRng(this.random) })); // 초기화해도 판은 그대로 (v1.24.0)
@@ -20544,6 +20592,7 @@ class SimSession {
         (d, t) => onProgress?.(d, t, '기존 스냅샷 정리 중'));
     }
     this.current = next;
+    this.sent = null;   // 가져온 상태는 유령이 아니다 (v1.59.0)
     return { ok: true, sameChat };
   }
 
@@ -20585,6 +20634,7 @@ class SimSession {
     if (!state.meta.turn && typeof state.vars.turn === 'number') state.meta.turn = Math.max(0, state.vars.turn - 1);
     // 미러가 있다 = 첫 응답은 이미 지났다. 안 세우면 다음 전송의 최초설정이나(v1.14.7) 다음 로드의 새 시작 프리셋이(v1.59.0) 복원한 값을 덮는다
     if (restored) state.meta.setupDone = true;
+    this.sent = null;
     this.current = this.stampProfile(eng.reconcileState(this.schema, state));
     return restored;
   }
@@ -47355,12 +47405,20 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     // 진행 중인 호출마다 상한을 따로 든다 — 겹친 호출 중 먼저 끝난 쪽이 남은 호출의 상한을 지우지 않게 (클램프는 큰 쪽)
     const capId = ++auxCapSeq;
     auxCaps.set(capId, Math.max(1000, (Number(maxTokens) || 0) * 2) + AUX_THINK_CAP);
+    const LATE = {};   // opts.waitMs (v1.59.0) — 이만큼 기다려도 답이 없으면 못 받은 것으로 친다. 늦게 온 답은 아무도 안 본다
+    let timer = null;
     try {
-      const res = await Risuai.runLLMModel({
+      const asked = Risuai.runLLMModel({
         mode: 'submodel',
         messages: messages || [{ role: 'system', content: promptText }, { role: 'user', content: AUX_NUDGE }],
         allowPlugins: true,
       });
+      const res = await (opts?.waitMs ? Promise.race([asked, new Promise((r) => { timer = setTimeout(() => r(LATE), opts.waitMs); })]) : asked);
+      if (res === LATE) {
+        console.log('[simcore] 보조 모델이 제때 답하지 않음 — 기다리지 않는다');
+        say({ status: `보조모델이 ${Math.round(opts.waitMs / 1000)}초 안에 답하지 않음`, raw: '', applied: 0, fail: 'timeout', slow: true });
+        return null;
+      }
       const text = await extractLLMText(res);
       console.log('[simcore] runLLMModel(submodel) →', res?.type,
         text ? text.slice(0, 150) : JSON.stringify(res)?.slice(0, 150));
@@ -47390,6 +47448,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       console.log('[simcore] runLLMModel 예외:', e.message);
       say({ status: `호출 예외: ${e.message}`, raw: '', applied: 0, fail: String(e.message || '까닭을 안 알려 줌') });
     } finally {
+      clearTimeout(timer);
       auxCaps.delete(capId);
     }
     return null;
@@ -47718,7 +47777,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   function scheduleDeferredAux(promptText, maxTokens, onText, label, onFail = null) {
     setTimeout(async () => {
       for (let attempt = 1; attempt <= 4; attempt++) {
-        const r = await callAuxLLM(promptText, maxTokens);
+        const r = await callAuxLLM(promptText, maxTokens, null, { waitMs: AUX_WAIT_MS });
         if (typeof r === 'string' && r) {
           console.log(`[simcore] 지연 호출 성공 (${label}, ${attempt}차 시도)`);
           lastAux.status = `지연 호출 성공 (${label}, ${attempt}차 시도)`;
@@ -47954,17 +48013,18 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   }
 
   // 전송 직전에 브리지 제어 변수 기록 — 루아 onOutput은 이 값을 보고 동작 여부/모드를 정한다
-  async function writeBridgeControl(chaIdx, chatIdx) {
+  async function writeBridgeControl(t) {
     try {
-      const mode = await resolveAuxMode();
+      const mode = await resolveAuxMode(), { sess, chaIdx, chatIdx } = t;
       const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
-      if (!chat) return;
+      if (!chat || !isChatOf(sess, chat)) return;
+      t.seq = chat.scriptstate?.['$simcore_aux_seq'] ?? null;   // 루아 결과의 번호 — 확정 시점에 읽으면 빠른 보조가 이미 올려 둔 뒤다 (v1.14.10)
       chat.scriptstate = chat.scriptstate || {};
       chat.scriptstate['$simcore_bridge'] = mode === 'lua' ? 'on' : 'off';
       chat.scriptstate['$simcore_expect'] =
-        (session && engine.isSetupPending(schema, session.current)) ? 'setup' : 'delta';
+        engine.isSetupPending(sess.schema, sess.current) ? 'setup' : 'delta';
       // 🔀 프로필 (v1.24.0) — 루아가 판을 고르는 열쇠. 미러보다 먼저 확실히 (기본 판 = 빈 글자)
-      if (profileList.length && currentProfile !== null) chat.scriptstate['$' + PROFILE_KEY] = currentProfile;
+      if (sess.profile !== null) chat.scriptstate['$' + PROFILE_KEY] = sess.profile;
       await Risuai.setChatToIndex(chaIdx, chatIdx, chat);
     } catch (e) {
       console.log('[simcore] 브리지 제어 기록 실패:', e.message);
@@ -47973,55 +48033,57 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
   // 루아 브리지 결과 폴링 → 상태 소급 적용 (지연 호출과 같은 멱등 규약: out 스냅샷 덮어쓰기)
   let luaPollTimer = null;
-  function pollLuaBridge(outIndex, isSetup, baseSeq, ca0 = null, ci0 = null, sess0 = null) {
+  let luaPoll = null;   // 지금 기다리는 것 { t, outIndex }
+  function pollLuaBridge(t, outIndex, isSetup, baseSeq) {
     if (luaPollTimer) clearInterval(luaPollTimer);
+    // 다른 채팅에서 새 턴이 끝나 앞 채팅의 결과를 더는 안 기다린다 (v1.59.0) — 말없이 사라지지 않게 표식을 남긴다
+    if (luaPollTimer && luaPoll && !sameChat(luaPoll.t.sess, t.sess)) markMiss(luaPoll.t, luaPoll.outIndex, { kind: 'bridge' }).catch(() => {});
+    luaPoll = { t, outIndex };
     let tries = 0;
     lastAux = { status: '루아 브리지 응답 대기 중...', raw: '', applied: 0 };
     luaPollTimer = setInterval(async () => {
       tries++;
       try {
         // 부른 채팅을 본다 (v1.14.6) — 전엔 매 틱 "현재 채팅"을 읽어 전환하면 다른 채팅의 묵은 결과를 적용했다
-        const ca = ca0 ?? await Risuai.getCurrentCharacterIndex();
-        const ci = ci0 ?? await Risuai.getCurrentChatIndex();
-        const chat = await Risuai.getChatFromIndex(ca, ci);
+        const chat = await turnSpot(t);
         const ss = chat?.scriptstate || {};
         const seq = ss['$simcore_aux_seq'] ?? null;
-        if (seq !== baseSeq) {
+        if (chat && seq !== baseSeq) {
           clearInterval(luaPollTimer); luaPollTimer = null;
-          if ((sess0 && sess0 !== session) || lastOutIndex !== outIndex) { console.log('[simcore] 브리지 결과 폐기 — 채팅이 바뀌었거나 다음 턴이 진행됨'); return; }
           const text = ss['$simcore_aux_result'] || '';
           const err = ss['$simcore_aux_err'] || '';
           if (!text) {
             lastAux = { status: `루아 브리지 호출 실패: ${err || '빈 응답'} — 캐릭터의 LLA 체크 확인`, raw: String(err).slice(0, 200), applied: 0 };
-            await markMiss(session, outIndex, { kind: 'bridge' });
+            await markMiss(t, outIndex, { kind: 'bridge' });
             return;
           }
+          const sess = await landOn(t, outIndex);   // 다른 채팅을 보고 있어도 부른 채팅의 저장본에 (v1.59.0)
+          if (!sess) { console.log('[simcore] 브리지 결과 폐기 — 다음 턴이 진행됨'); return; }
           if (isSetup) {
-            const r = await session.onSetupOutput(outIndex, text);
-            lastChangeLog = r.changeLog;
+            const r = await sess.onSetupOutput(outIndex, text);
+            if (sess === session) lastChangeLog = r.changeLog;
             lastAux = { status: '루아 브리지 최초설정 적용', raw: text.slice(0, 200), applied: r.changeLog.length };
           } else {
             const parsed = engine.parseAuxResponse(text);
             if (!parsed) {
               lastAux = { status: '루아 브리지 응답 JSON 파싱 실패', raw: text.slice(0, 200), applied: 0 };
-              await markMiss(session, outIndex, { kind: 'bridge' });
+              await markMiss(t, outIndex, { kind: 'bridge' });
               return;
             }
-            const amended = engine.applyChangesToState(schema, session.current, parsed.changes, parsed.reasons, null, parsed.suggest, parsed.conflicts, parsed.detected,
+            const amended = engine.applyChangesToState(sess.schema, sess.current, parsed.changes, parsed.reasons, null, parsed.suggest, parsed.conflicts, parsed.detected,
               { clock: parsed.clock, dayPassed: parsed.dayPassed }); // 브리지 프롬프트는 시각을 안 묻지만, 와 있으면 정규 경로와 같게 (v1.19.0)
-            session.current = amended.state;
-            await session.store.save('out', outIndex, amended.state);
-            lastChangeLog = [...lastChangeLog, ...amended.changeLog];
+            sess.current = amended.state;
+            await sess.store.save('out', outIndex, amended.state);
+            if (sess === session) lastChangeLog = [...lastChangeLog, ...amended.changeLog];
             lastAux = { status: '루아 브리지 델타 적용' + (parsed.truncated ? ' · ⚠ 응답이 잘려 완성된 항목만' : '') + (amended.rejected?.length ? ` · ⛔ 거부 ${amended.rejected.length}건: ${amended.rejected.slice(0, 4).map((x) => `${x.id}(${x.why})`).join(', ')}` : ''), raw: text.slice(0, 200), applied: amended.changeLog.length };
             console.log('[simcore] 루아 브리지 적용:', amended.changeLog.length + '건',
               amended.changeLog.map((c) => c.id).join(', ') || '(없음)');
           }
-          await mirrorVars(ca, ci);
-          try { await syncControls(); } catch {} // 소급 적용분(제안 포함)을 조작줄에 반영
+          await landed(t, sess, outIndex);
         } else if (tries >= 25) {
           clearInterval(luaPollTimer); luaPollTimer = null;
           lastAux.status = '루아 브리지 응답 없음 (30초) — 캐릭터에 브리지가 설치됐는지, LLA(low level access) 체크가 켜졌는지 확인';
-          if (!sess0 || sess0 === session) await markMiss(session, outIndex, { kind: 'bridge' });
+          await markMiss(t, outIndex, { kind: 'bridge' });
         }
       } catch (e) {
         console.log('[simcore] 브리지 폴링 오류:', e.message);
@@ -48039,6 +48101,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 기다려 준다. 전엔 "훅이 동기"라 믿고 지금 값으로 임시로 그렸는데, 리수가 다시 그릴 때까지 그 값이 남았다).
   // 스냅샷이 아예 없으면(keepN 밖 옛 메시지) 현재 상태 폴백.
   let histStates = new Map();       // outIndex(Number) → 그 시점 상태 (조작 유령 제거본)
+  let cacheOf = null;               // 그 캐시가 어느 채팅의 것인가 — 저장 접두 (v1.59.0). 다른 채팅을 보는 동안에도 앞 채팅의 응답 처리가 저장한다
   // VN 무대 (v1.29.0) — 구현은 'VN 표시' · 'VN 전체화면' 절. 최초 로드가 vnFsOff를 부르므로 선언은 여기 (TDZ)
   let vnFs = null;                  // 전체화면이 켜져 있으면 { n, pin, comp, hidden, center, … }
   let vnCache = null;               // 채팅별 기억 — vnMem()
@@ -48142,12 +48205,30 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   //   쓰는 자리 옆에 let으로 두면 TDZ ReferenceError가 난다 (v1.0.7 스코프 사고와 같은 유형).
   let personaCache = null;   // { text } | null(미조회)
   let currentChaId = null; // 현재 선택된 캐릭터 식별자 (편집기 오염 방지용 — 스키마 유무와 무관하게 항상 갱신)
-  // 턴이 도는 중(beforeRequest ~ output)에는 전환 감지가 세션을 갈아끼우면 안 된다.
+  // **보고 있는 채팅의** 턴이 도는 중(beforeRequest ~ output) — 그동안의 조작은 응답 처리가 덮으므로 막는다.
   // 생성이 취소되면 output이 안 오므로, 시각을 같이 남겨 오래되면 스스로 풀리게 한다.
   let turnBusy = false;
+  // 전송 하나의 묶음 (v1.59.0) — 보낼 때 세션(스키마 포함) · 채팅 · 응답이 앉을 자리를 한 번 잡아, 그 응답이 끝날 때까지 이것만 쓴다. 전엔 응답이 올 때
+  // "지금 채팅"을 다시 물어서, 답을 기다리며 다른 채팅을 보면 그 채팅에 적히거나 통째로 버려졌다. 이게 있어 턴 중에도 보이는 채팅의 세션으로 갈아 끼울 수 있다.
+  // { sess, chaId, chaIdx, chatIdx, no(전송 번호), out(응답 자리), askId(보낸 글의 id), top(그때 남아 있던 마커의 가장 큰 번호), seq, packNames, seen(출력 훅이 왔다), stream, msgId, head, loose, done }
+  let turn = null;
+  let turnNo = 0;                  // 유저 글 · 전송마다 +1 — 뒤에서 돌던 [다시 반영]이 그사이 다음 말이 나갔는지 안다
+  let working = 0;                 // 응답 처리 · 다시 반영이 도는 수 — 보조가 오래 걸려도 그동안은 2분 셈을 멈춘다
+  const newest = new Map();        // 채팅(저장 접두) → 그 채팅의 마지막 전송 번호(turn.no) — 늦게 온 결과가 그 위에 다음 턴이 시작됐는지 안다
+  let typed = null, left = null;   // 방금 글을 쓴 채팅 · 막 떠나온 채팅 — 프롬프트를 짜는 사이 옮겨 갔을 때 요청의 주인을 찾는다
+  // 세션을 세운 자리 '캐릭터:채팅' · 마지막으로 본 자리 (v1.27.1). 로드마다 여기 적는다 (v1.59.0 — 전엔 전환 감지만 적어서, 전송 · 패널이 읽은 자리를 몰랐다)
+  let viewSig = null, lastSwitchSig = null, loadSig = null;
+  // 화면이 알려 주는 낌새 (v1.59.0) — 마커 번호 → 마지막으로 그린 글 · 마지막 응답을 그린 때 · 조금 뒤에 볼 타이머 (oddDraw)
+  let drawn = new Map(), drawnAt = 0, hunch = null;
+  const beyond = new Set();        // 마지막 응답보다 뒤인데 채팅을 확인해 보니 우리 것이 아니던 번호 — 그려질 때마다 또 읽지 않는다
+  let away = false;                // 같은 자리에 다른 채팅이 왔는데 아직 못 섰다
+  let unsure = true, calmUntil = 0;   // 채팅을 확인한 뒤에 뜻밖에 다시 그려졌다(다른 채팅이 왔을 수 있다) · 이때까지 그려지는 것은 막 읽었거나 턴이 끝나서다
+  const onScreen = new Set();      // 이 채팅에서 그린 창의 번호 — 되서면 끝의 것들을 고쳐 쓴다
+  let popped = null;               // 리롤이 떼어 낸 응답 { p: 채팅(저장 접두), spot: 그 스냅샷 자리 } — 실패하면 리수가 되돌리므로 새 답이 설 때까지 스냅샷을 남긴다 (v1.59.0)
+  let swiped = false;              // 마지막 응답이 상태를 읽은 글과 다른 글로 넘어가 있다 (‹ ›, v1.59.0)
+  let modulePackState = { merged: [], warnings: [], moduleAssetNames: [], scanned: false };   // 모듈 팩 스캔 결과 (v0.90). 첫 로드가 쓰므로 여기 있어야 한다 (v1.59.0) — 스캔 함수 옆에 있을 때는 새로고침 직후의 스캔이 늘 던져, 다음 전송까지 모듈의 그림이 없었다
   let nonTurnRequest = false;   // (v1.14.10) 마지막 메시지가 user가 아닌 'model' 요청(루아 LLM()·이어쓰기·미리보기) — 턴이 아니다. output도 건드리지 않는다
   let placeholderRetry = false; // (v1.14.10) 포켓리스가 채팅 본문을 아직 안 채운 자리(_placeholder)를 잡았다 — 다음 전환 틱에 다시 읽는다
-  let bridgeSeqAtSend = null;   // (v1.14.10) 루아 브리지 seq를 전송 시점에 잡아 둔다 — 확정 시점에 읽으면 빠른 보조가 이미 올려 둔 뒤라 놓쳤다
   let lastPromptBlock = null;   // (v1.14.10) 리수가 같은 요청을 재시도하면 replacer가 또 돌아 상태 블록이 두세 벌 붙던 것 — 지난 블록은 걷어낸다
   let loadingPromise = null;    // (v1.14.10) 로드가 겹치면 반쯤 만든 세션이 노출되던 것 — 하나로 묶는다
   // 현재 상태 저장 (v1.14.7) — 턴 사이 조작(토글·패널·상점·의뢰·프리셋·명령)은 out:lastOutIndex에, char 메시지가 아직 없으면
@@ -48164,7 +48245,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 마지막 out 스냅샷 인덱스 = 패널 쓰기의 저장 앵커. ⚠ 최초 loadForCurrentChar()가
   // v1.0.4부터 이 값을 쓰므로 선언이 그보다 앞에 있어야 한다 (TDZ — utilBtn류와 같은 사연).
   let lastOutIndex = -1;
-  let auxRedo = null;           // [🔄 다시 반영]이 도는 중이면 { n } (v1.58.0)
+  let auxRedo = null;           // [🔄 다시 반영]이 도는 중이면 { n, sess, landing(결과를 적는 중이면 그 약속) } (v1.58.0)
   let auxRedoNote = null;       // 끝난 뒤 입력창 위에 잠깐 적는 한 줄
   let auxRedoTimer = null;
   let startDrawn = 0;   // display 훅이 인사말 밑 상태창을 그려 준 때 (v1.49.1)
@@ -48210,13 +48291,72 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   let startPresetId = null;  // 이 캐릭터에 저장된 새 시작 프리셋 (v0.85.2 — 새 채팅마다 자동 적용)
   let startPresetKey = null; // 그 저장 키 (sim:start-preset:<캐릭터>)
 
+  // ── 보낸 채팅과 보는 채팅 (v1.59.0) ─────────────────────────
+  // session · schema · lastOutIndex는 **보고 있는 채팅의 것**이고 turn은 **보낸 채팅의 것**이다. 응답을 처리하는 길(output 훅 ~ processTurnOutput)은 turn만 쓴다
+  const sameChat = (a, b) => !!a && !!b && a.store.p === b.store.p;
+  /** 이 채팅이 그 세션의 채팅인가 — id가 없는 옛 채팅은 자리로밖에 모르니 그렇다고 본다 */
+  const isChatOf = (sess, chat) => !!sess && !!chat && (chat.id == null || String(chat.id) === String(sess.chatId));
+  /** 이 세션의 채팅에서 턴이 아직 도는 중인가 — 2분 동안 아무 소식이 없으면 죽은 것으로 본다 */
+  const turnOf = (sess) => !!turn && !turn.done && sameChat(turn.sess, sess) && Date.now() - turnBusyAt < 120000;
+  const viewing = (t) => sameChat(t.sess, session);
+  /**
+   * 이 번호부터는 지금 상태로 그린다 (v1.59.0) — 보통은 마지막 응답. 답을 기다리는 중이면 그 답의 자리부터: 그동안의 지금 상태는 전송 단계까지만 돈 것이라,
+   * 앞 응답의 창을 그것으로 그리면 걸어 둔 액션이 벌써 먹은 값이 나온다. 옛 채팅을 막 읽어 앵커가 없으면 캐시의 마지막
+   */
+  const liveFrom = () => (session?.sent != null ? session.sent + 1 : lastOutIndex >= 0 ? lastOutIndex : (histStates.size ? Math.max(...histStates.keys()) : -1));
+  const isView = (sess) => sess === session;
+  /** 답을 기다리는 중의 앞 응답 창 (v1.59.0) — 값은 그 응답의 것으로, 단추는 그대로 단다. 상태에서 단추를 셈하는 함수들이 지금 상태를 보므로 잠깐 바꿔 넣고 부른다(그사이 기다리는 일은 없다) */
+  const asState = (state, draw) => { const keep = session.current; session.current = state; try { return draw(); } finally { session.current = keep; } };
+  /** 스트리밍하던 그 글이 아니다 — 리롤을 멈추면 리수가 원본(다른 id)을 그 자리에 되돌린다 */
+  const replaced = (t, msg) => t.msgId != null && msg?.chatId != null && msg.chatId !== t.msgId;
+  /** 마지막 응답의 자리 — 분기 채팅 끝의 숨김 주석(role char · isComment)은 응답이 아니다. 없으면 -1 */
+  function lastReplyAt(msgs) {
+    for (let i = (msgs?.length ?? 0) - 1; i >= 0; i--) if (msgs[i]?.role === 'char' && !msgs[i].isComment) return i;
+    return -1;
+  }
+  /** 지금 세션이 서 있는 채팅의 자리 */
+  function spotOfView() {
+    if (!session || !viewSig) return null;
+    const [chaIdx, chatIdx] = viewSig.split(':').map(Number);
+    return { sess: session, chaId: currentChaId, chaIdx, chatIdx, last: lastOutIndex, popped: popped?.p === session.store.p ? popped.spot : null };
+  }
+  /** 보낸 채팅을 지금 자리에서 읽는다 — 새 채팅 · 분기는 맨 앞에 끼어들어 번호가 밀린다. 지워졌으면 null */
+  async function turnSpot(t) {
+    const near = [t.chatIdx, t.chatIdx + 1, t.chatIdx - 1];
+    for (let k = 0; k < 30 && !t.lost; k++) {
+      const i = k < 3 ? near[k] : k - 3;
+      if (i < 0 || (k >= 3 && near.includes(i))) continue;
+      const chat = await Risuai.getChatFromIndex(t.chaIdx, i);
+      if (isChatOf(t.sess, chat)) { t.chatIdx = i; return chat; }
+      if (!chat && k >= 3) break;
+    }
+    t.lost = true;   // 채팅을 지웠다 — 부를 때마다 다 뒤지지 않는다
+    return null;
+  }
+  /** 보낸 채팅의 카드 — 다른 캐릭터를 보고 있어도 그 카드를. 못 읽으면 null */
+  async function turnChar(t) {
+    const cur = await Risuai.getCharacter();
+    if (cur && (cur.chaId ?? cur.name) === t.chaId) return cur;
+    const c = typeof Risuai.getCharacterFromIndex === 'function' ? await Risuai.getCharacterFromIndex(t.chaIdx) : null;
+    return c && (c.chaId ?? c.name) === t.chaId ? c : null;
+  }
+
   // 어느 경로로 빠져나가든(캐릭터 없음/스키마 없음/검증 실패 포함) 조작줄·유틸 버튼을 현재 상태에 맞춘다
   async function loadForCurrentChar() {
-    if (loadingPromise) { await loadingPromise; return; } // 겹친 호출은 진행 중인 로드를 기다린다 (v1.14.10)
-    const was = session;
+    while (loadingPromise) { // 겹친 호출은 진행 중인 로드를 기다린다 (v1.14.10). 그 로드가 앞 자리를 읽은 것이었으면 한 번 더 읽는다 (v1.59.0)
+      try { await loadingPromise; } catch { /* 실패는 부른 쪽이 로그한다 */ }
+      const sig = await readSwitchSig();
+      if (!loadingPromise && sig === viewSig) return;
+    }
+    const was = session, from = spotOfView();
     loadingPromise = (async () => {
-      try { await loadForCurrentCharInner(); }
-      finally { loadingPromise = null; if (session !== was) await vnFsOff(); }   // 채팅 · 캐릭터가 바뀌었다 — 전송마다 부르는 로드에선 안 걷는다
+      try { await loadForCurrentCharInner(from); viewSig = placeholderRetry ? null : loadSig; away = false; if (!session) turnBusy = false; }
+      finally {
+        loadingPromise = null;
+        if (from && !sameChat(was, session)) left = { ...from, at: Date.now() };
+        if (from && (session !== was || loadSig !== `${from.chaIdx}:${from.chatIdx}`)) adopting = adoptUnseen(from).catch((e) => { console.log('[simcore] 못 본 분기 챙기기 실패:', e.message); }).finally(() => { adopting = null; });
+        if (session !== was) await vnFsOff();   // 채팅 · 캐릭터가 바뀌었다 — 전송마다 부르는 로드에선 안 걷는다
+      }
     })();
     try { await loadingPromise; }
     finally {
@@ -48229,66 +48369,180 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     }
   }
 
+  /**
+   * 떠나온 자리에 못 본 분기가 있으면 지금 베껴 둔다 (v1.59.0). 맨 위 채팅의 마지막 응답에서 분기하면 자리도 글도 그대로라 우리는 모르는데, 그대로 원본에 돌아가
+   * 리롤하거나 물건을 사면(저장해 두듯 분기만 떠 둔 것) 나중에 연 분기가 원본의 바뀐 값을 물려받았다
+   */
+  let adopting = null;
+  async function adoptUnseen(from) {
+    for (let i = from.chatIdx; i < from.chatIdx + 4; i++) {   // 새 채팅 · 분기는 맨 앞에 끼어든다 — 원본이 나올 때까지만 (보통은 제자리에 있어 한 번 읽고 끝난다)
+      const chat = await Risuai.getChatFromIndex(from.chaIdx, i);
+      if (!chat || isChatOf(from.sess, chat)) return;
+      if (!chat.message?.at(-1)?.isComment || chat._placeholder) continue;
+      await inheritFromSibling(new SimSession(from.sess.schema, from.sess.store.b, { chatId: chat.id, prefix: `sim:${from.chaId}:${chat.id}` }), chat, from.chaIdx, from.chaId, from);
+    }
+  }
+
   // 시간선 재정렬 (v1.14.7) — 마커 번호와 메시지 번호가 어긋나면(중간 메시지 삭제·삽입) 번호로 찾는 스냅샷이 낡은 시간선이다.
   // 전엔 짝수 개를 지우면 옛 pre:U가 혈통 검사를 통과해 k/2턴 전으로 되감겼고, 홀수 개면 재로드에서 옛 out으로 되감겼다
   // (점검 영역 3 #1). 마지막 char 메시지의 ⟦simcore:N⟧이 가리키는 out:N이 진짜 현재 상태 — 지금 번호 자리로 옮기고 그 뒤를 지운다.
   // 그 메시지보다 뒤였던 과거 메시지들의 상태창은 현재값 폴백으로 그려진다(스냅샷을 잃는다) — 되감김보다 낫다.
+  // 반환: 번호가 자리와 어긋난 마커들 [{ i: 자리, n: 번호, id: 글의 id }] — 전송 경로는 채팅 변수를 적을 때 같이 고쳐 쓴다 (v1.59.0)
   async function realignTimeline(chat, lastCharIdx, where, opts = {}) {
     const sess = opts.sess || session;
+    let off = [];
     try {
-      if (!sess || lastCharIdx < 0) return false;
-      const msgs = chat?.message || [];
-      const pairs = [];
-      for (let i = 0; i < msgs.length; i++) {
-        const m = msgs[i]; if (!m || m.role !== 'char' || typeof m.data !== 'string') continue;
-        const mk = m.data.match(/⟦simcore:(\d+)⟧/); if (!mk) continue;
-        const n = parseInt(mk[1], 10); if (!Number.isFinite(n)) continue;
-        pairs.push({ i, n });
-      }
-      if (!pairs.some((p) => p.n !== p.i)) return false;
-      // 이동 기록 (v1.14.10) — 마커를 못 고친 채(전송 경로·리수가 되돌림) 다시 불리면 전엔 옛 번호로 다시 읽어 남의 자리 스냅샷을
-      // 집거나 못 찾아 과거 스냅샷이 매 전송마다 밀렸다. 어느 마커의 스냅샷이 지금 어디 있는지를 저장해 두고 그 자리에서 읽는다
-      const mapKey = sess.store.p + ':realign';
-      let rmap = {};
-      try { rmap = JSON.parse((await sess.store.b.get(mapKey)) || '{}') || {}; } catch { rmap = {}; }
-      const srcOf = (n) => (Number.isInteger(rmap[String(n)]) ? rmap[String(n)] : n);
-      const moves = pairs.filter((p) => srcOf(p.n) !== p.i);
-      if (moves.length) {
-        const loaded = new Map();
-        for (const p of pairs) { const st = await sess.store.load('out', srcOf(p.n)); if (st) loaded.set(p.i, st); }
-        await sess.store.pruneFrom(0);
-        for (const [i, st] of loaded) await sess.store.save('out', i, st);
-        const next = {};
-        for (const p of pairs) if (p.n !== p.i) next[String(p.n)] = p.i;
+      if (!sess || (lastCharIdx < 0 && opts.popped == null)) return off;
+      const msgs = chat?.message || [], pairs = markerPairs(msgs), mapKey = sess.store.p + ':realign';
+      off = pairs.filter((p) => p.n !== p.i);
+      const lift = opts.popped != null && opts.popped !== opts.next ? await sess.store.load('out', opts.popped) : null;   // 리롤이 떼어 낸 응답도 자리가 당겨졌다 (v1.59.0)
+      if (!off.length && !lift) { const kept = await sess.store.b.get(mapKey); if (kept && kept !== '{}') await sess.store.b.set(mapKey, '{}'); return off; }   // 다 맞다 — 이동 기록은 끝
+      const { map: rmap, srcOf } = await movedSpots(sess);
+      const moves = pairs.filter((p) => srcOf(p) !== p.i);
+      if (moves.length || lift) {
+        const loaded = new Map(), next = { ids: {} };
+        for (const p of pairs) { const st = await sess.store.load('out', srcOf(p)); if (st) loaded.set(p.i, st); }
+        for (const p of off) { next[String(p.n)] = p.i; next.ids[String(p.n)] = p.id; }
+        // 떼어 낸 응답의 것도 챙긴다 — 리롤이 실패하거나 멈추면 리수가 옛 마커째로 되돌리는데, 치워 버려서 그 응답의 변화가 통째로 사라졌다
+        const gone = lift ?? (opts.popped != null ? await sess.store.load('out', opts.popped) : null);
+        if (gone) { loaded.set(opts.next, gone); next[Object.keys(rmap).find((n) => rmap[n] === opts.popped) ?? String(opts.popped)] = opts.next; }
+        if (moves.length) { await sess.store.pruneFrom(0); for (const [i, st] of loaded) await sess.store.save('out', i, st); }
+        else { await sess.store.save('out', opts.next, gone); await sess.store.b.remove(sess.store._k('out', opts.popped)); if (cacheOf === sess.store.p) histStates.delete(opts.popped); }   // 떼어 낸 것만 옮기면 된다 — 앞 응답들의 전송 때 상태는 그대로 둔다. 옛 자리에 남기면 ‹ ›로 그 글에 넘길 때 그것을 집는다
         await sess.store.b.set(mapKey, JSON.stringify(next));
         const cur = loaded.get(lastCharIdx);
-        if (cur) sess.current = engine.reconcileState(schema, JSON.parse(JSON.stringify(cur)));
-        histStates = new Map(); histPending.clear();
-        console.log('[simcore] 시간선 재정렬:', moves.map((p) => `${srcOf(p.n)}→${p.i}`).join(' '), '(' + where + ')');
+        if (cur) sess.current = engine.reconcileState(sess.schema, JSON.parse(JSON.stringify(cur)));
+        if (cacheOf === sess.store.p) { histStates = new Map(); histPending.clear(); }
+        if (sess === session) lastOutIndex = lastCharIdx;
+        if (gone && popped?.p === sess.store.p) popped.spot = opts.next;
+        console.log('[simcore] 시간선 재정렬:', moves.map((p) => `${srcOf(p)}→${p.i}`).join(' '), '(' + where + ')');
       }
       // 마커 번호도 자리 번호로 — 로드 경로만, 그리고 쓰기 직전에 채팅을 다시 읽어 그새 바뀌었으면 건드리지 않는다 (v1.14.10)
       if (opts.rewrite !== false && opts.chaIdx != null && opts.chatIdx != null) {
         const fresh = await Risuai.getChatFromIndex(opts.chaIdx, opts.chatIdx);
         const fm = fresh?.message || [];
-        const same = fm.length === msgs.length && pairs.every((p) => typeof fm[p.i]?.data === 'string' && fm[p.i].data.includes(`⟦simcore:${p.n}⟧`));
-        if (same) {
-          for (const p of pairs) if (p.n !== p.i) fm[p.i].data = fm[p.i].data.replace(/⟦simcore:\d+⟧/g, `⟦simcore:${p.i}⟧`);
+        if (fm.length === msgs.length && isChatOf(sess, fresh) && fixMarkers(fm, off)) {
           await Risuai.setChatToIndex(opts.chaIdx, opts.chatIdx, fresh);
-          await sess.store.b.set(mapKey, '{}'); // 마커가 자리와 같아졌으니 이동 기록은 끝
-          console.log('[simcore] 마커 번호 재작성:', pairs.filter((p) => p.n !== p.i).map((p) => `${p.n}→${p.i}`).join(' '));
+          console.log('[simcore] 마커 번호 재작성:', off.map((p) => `${p.n}→${p.i}`).join(' '));
         } else console.log('[simcore] 마커 재작성 보류 — 읽는 사이 채팅이 바뀜 (다음 로드에서)');
       }
-      return moves.length > 0;
-    } catch (e) { console.log('[simcore] 시간선 재정렬 실패:', e.message); return false; }
+      return off;
+    } catch (e) { console.log('[simcore] 시간선 재정렬 실패:', e.message); return off; }
+  }
+  /** 글에 박힌 마커와 그 글의 자리 [{ i, n, id, own }]. own = 이 글의 다른 판(swipes)에 제자리 번호가 있다 — 상태는 제자리에 있고, ‹ ›로 옛 번호가 박힌 앞 판에 넘겼을 뿐이다 (v1.59.0) */
+  function markerPairs(msgs) {
+    const out = [];
+    for (let i = 0; i < (msgs?.length ?? 0); i++) {
+      const m = msgs[i]; if (!m || m.role !== 'char' || typeof m.data !== 'string') continue;
+      const mk = m.data.match(/⟦simcore:(\d+)⟧/), n = Number(mk?.[1]);
+      if (mk) out.push({ i, n, id: m.chatId ?? null, own: n !== i && Array.isArray(m.swipes) && m.swipes.some((s) => typeof s === 'string' && s.includes(`⟦simcore:${i}⟧`)) });
+    }
+    return out;
+  }
+  /**
+   * 이동 기록 (v1.14.10) — 마커를 못 고친 글의 스냅샷이 지금 어디 있나 { 마커 번호: 자리, ids: { 마커 번호: 글의 id } }. 리수는 고친 마커를 옛 글로 되돌리기도 한다
+   * (전송 직전 · 실패한 리롤). 그때 옛 번호로 다시 읽으면 남의 자리 스냅샷을 집는다.
+   * srcOf(글) = 그 글의 스냅샷 자리. 거기 아무것도 없는데 제자리에는 있으면 제자리다 — ‹ ›로 앞 글로 넘기면 그 글에 박힌 옛 번호가 나온다. 번호가 자리와 같은 마커와 id가 다른 글은 기록을 안 거친다 (v1.59.0) — 지운 뒤에 새로 온 응답의 번호가 옛 기록과 겹쳐, 이어 쓸 때마다 턴이 되돌아갔다
+   */
+  async function movedSpots(sess) {
+    let map = {};
+    try { map = JSON.parse((await sess.store.b.get(sess.store.p + ':realign')) || '{}') || {}; } catch { map = {}; }
+    const head = sess.store.p + ':out:', have = new Set((await sess.store.b.keys()).filter((k) => k.startsWith(head)).map((k) => Number(k.slice(head.length))));
+    const srcOf = (p) => { if (p.own && have.has(p.i)) return p.i; const k = String(p.n), id = map.ids?.[k], at = p.n !== p.i && Number.isInteger(map[k]) && (id == null || p.id == null || id === p.id) ? map[k] : p.n; return !have.has(at) && have.has(p.i) ? p.i : at; };
+    return { map, srcOf };
+  }
+  /** 스냅샷은 벌써 제자리로 옮겼는데 번호가 옛것으로 남은 마커들 — 고쳐 써도 되는 것. 하나라도 아직 안 옮겼으면 빈 목록 */
+  async function staleMarkers(sess, msgs) {
+    const off = markerPairs(msgs).filter((p) => p.n !== p.i);
+    if (!off.length) return off;
+    const { srcOf } = await movedSpots(sess);
+    return off.every((p) => srcOf(p) === p.i) ? off : [];
+  }
+  /** 어긋난 마커 번호를 자리 번호로 고친다 — 넘겨 볼 수 있는 앞 글(swipes)의 것도. 하나라도 그사이 달라졌으면 손대지 않고 false */
+  function fixMarkers(msgs, off) {
+    if (!off?.length || !off.every((p) => typeof msgs?.[p.i]?.data === 'string' && msgs[p.i].data.includes(`⟦simcore:${p.n}⟧`))) return false;
+    for (const p of off) {
+      const m = msgs[p.i], fix = (s) => (typeof s === 'string' ? s.replace(/⟦simcore:\d+⟧/g, `⟦simcore:${p.i}⟧`) : s);
+      m.data = fix(m.data);
+      if (Array.isArray(m.swipes)) m.swipes = m.swipes.map(fix);
+    }
+    return true;
+  }
+
+  // ── 되서기 (v1.59.0) ── 유저가 마지막 주고받기를 지웠거나 보낸 것이 답 없이 끝났으면, 세션이 들고 있는 상태는 이제 없는 글의 것이다. 그대로 두면 지운 턴의 값
+  // 위에서 사고 걸고, 다음 전송은 그 조작을 말없이 버린다. 남은 글의 마지막 응답 상태로 다시 세운다
+  let standing = null;     // 한 번에 하나
+  let mirrorDue = false;   // 되섰는데 채팅 변수를 아직 안 맞췄다
+  /** spot { chaIdx, chatIdx } — 주면 채팅 변수도 맞춘다. 화면을 그리는 중에는 안 준다: 리수가 그 채팅을 막 고치는 참일 수 있다 */
+  function standAt(chat, spot = null) {
+    const job = (standing || Promise.resolve()).then(() => standTo(chat, spot)).catch((e) => { console.log('[simcore] 되서기 실패:', e.message); });
+    standing = job;
+    job.then(() => { if (standing === job) standing = null; });
+    return job;
+  }
+  async function standTo(chat, spot) {
+    const sess = session, msgs = chat?.message ?? [];
+    if (!sess?.current || !isChatOf(sess, chat) || chat._placeholder) return false;
+    if (turnOf(sess)) {
+      if (!turnGone(turn, chat)) return false;
+      turn.done = true; turnBusy = false;
+      console.log('[simcore] 답 없이 끝난 턴 — 앞 응답의 상태로');
+    }
+    const at = await replySpot(sess, msgs);
+    if (session !== sess) return false;
+    let moved = at !== lastOutIndex || sess.sent !== null;
+    if (moved && at > lastOutIndex && sess.sent === null && !(await sess.store.load('out', at))) moved = false;   // 우리가 처리하지 않은 글이 늘었을 뿐이다
+    const was = sess.sent === null ? sess.current : null;
+    if (moved && await sess.restand(at)) {
+      // 마지막 주고받기를 지웠으면 그 뒤에 걸어 둔 액션은 이어 준다 — 조작줄이 "전송하면 반영"이라고 말해 둔 것이다. 유저 글로 끝나면 그 응답을 다시 받는 것(리롤)이라 보낼 때 그대로
+      const on = msgs.at(-1)?.role === 'user' ? [] : Object.keys(was?.meta?.armed ?? {}).filter((id) => was.meta.armed[id] && !was.meta.autoArmed?.[id] && !sess.current.meta.armed[id]);
+      for (const id of on) if ((schema.actions || []).some((a) => a.id === id && a.instant !== true)) sess.toggle(id);
+      popped = at < lastOutIndex && msgs.at(-1)?.role === 'user' ? { p: sess.store.p, spot: lastOutIndex } : null;
+      lastOutIndex = at; lastChangeLog = []; beyond.clear(); mirrorDue = true;
+      if (on.length) await persistCurrent();
+      await noteCut(chat, at);
+      console.log('[simcore] 마지막 응답', at, '의 상태로 되섰다');
+      await syncControls();
+    }
+    if (mirrorDue && spot) { mirrorDue = false; await mirrorVars(spot.chaIdx, spot.chatIdx); }
+    await lookSwipe(chat);
+    if (!spot && (await staleMarkers(sess, msgs)).length) setTimeout(() => { fixStale(sess).catch(() => {}); }, 1000);   // 실패한 리롤이 옛 번호째로 되돌아왔다. 리수가 막 고친 참이라 조금 뒤에
+    return moved;
+  }
+  async function fixStale(sess) {
+    const at = spotOfView();
+    if (at?.sess !== sess || turnOf(sess)) return;
+    const chat = await Risuai.getChatFromIndex(at.chaIdx, at.chatIdx), off = isChatOf(sess, chat) ? await staleMarkers(sess, chat.message) : [];
+    if (!fixMarkers(chat?.message, off)) return;
+    drawn.clear();
+    await Risuai.setChatToIndex(at.chaIdx, at.chatIdx, chat);
+  }
+  /** 기다리던 답이 올 일이 없어졌나 — 유저가 보낸 말을 지웠거나, 리수가 실패한 리롤의 원본을 그 자리에 되돌렸다 */
+  function turnGone(t, chat) {
+    const msgs = (chat.message ?? []).filter((m) => m && !m.isComment), tail = msgs.at(-1);
+    if (t.seen) return replaced(t, chat.message?.[t.out]);
+    if (t.askId != null && !msgs.some((m) => m.chatId === t.askId)) return true;
+    return tail?.role !== 'user' && (!tail || hasMarker(tail.data) || msgs.length <= t.out);   // 리수가 스트리밍을 시작하며 넣어 둔 빈 글은 아니다
+  }
+  /** 마지막 응답의 스냅샷 자리 — 가운데 글을 지우면 자리가 당겨지므로 그 글의 마커(와 이동 기록)를 따른다. 응답이 없으면 -1 */
+  async function replySpot(sess, msgs) {
+    const n = lastReplyAt(msgs), pairs = markerPairs(msgs), mine = pairs.find((p) => p.i === n);
+    if (!mine || mine.n === n) return n;
+    return (await movedSpots(sess)).srcOf(mine);
   }
 
   // 복사·분기 채팅 상속 (v1.14.13) — 리수가 채팅을 복사·분기하면 새 chat.id를 받아 스냅샷 접두가 달라져 상태가 초기값으로 시작했다
   // (점검 영역 7 보류). 스냅샷이 하나도 없는데 메시지가 있는 채팅이면 원본을 찾아(분기 주석 / 글자 그대로 같은 형제 채팅) 그 스냅샷을
   // 잘라 베낀다. 형제는 스냅샷이 있는 chatId만, 그리고 이 채팅에 마커가 있을 때만 읽는다(심코어 전부터 있던 채팅은 형제를 안 뒤진다).
-  async function inheritFromSibling(sess, chat, chaIdx, chaId) {
+  // before (v1.59.0) = 바로 앞까지 서 있던 채팅. 맨 위 채팅에서 분기하자마자 리롤하면 리수가 분기 주석까지 떼어 낸 뒤에야 우리가 이 채팅을 본다 — 주석이 없어 처음 상태로 시작했다.
+  // 그 채팅의 앞부분과 글 · 적힌 때(또는 id)까지 같으면 거기서 갈라진 것이다
+  async function inheritFromSibling(sess, chat, chaIdx, chaId, before = null) {
     const msgs = chat?.message || [];
     if (!msgs.length || !chaId || await sess.hasSnapshots()) return false;
     let found = detectInheritSource(chat, []);   // 분기 주석 — 형제를 안 읽어도 된다
+    if (!found && before && before.chaId === chaId && !sameChat(before.sess, sess)) {
+      const src = await turnSpot(before), from = src?.message ?? [], twin = (k) => msgs.some((m, i) => m?.[k] != null && m[k] === from[i]?.[k]);
+      if (from.length >= msgs.length && msgs.every((m, i) => m?.role === from[i]?.role && String(m?.data ?? '') === String(from[i]?.data ?? '')) && (twin('time') || twin('chatId'))) found = { srcId: String(src.id), cut: msgs.length, how: '분기' };   // 떼어 낸 응답의 것까지 — 실패하면 되돌아온다
+    }
     if (!found && msgs.some((m) => hasMarker(m?.data))) {   // 완성형 마커만 (test-marker 규약 — 잘린 꼬리는 마커가 아니다)
       const head = `sim:${chaId}:`;
       const ids = new Set();
@@ -48306,13 +48560,17 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       found = detectInheritSource(chat, sibs);
     }
     if (!found) return false;
-    const n = await sess.inheritFrom(`sim:${chaId}:${found.srcId}`, found.cut);
+    const n = await sess.inheritFrom(`sim:${chaId}:${found.srcId}`, Math.max(found.cut, ...markerPairs(msgs).map((p) => p.n)));   // 원본이 가운데 글을 지운 채면 스냅샷은 마커 번호 자리에 있다 (v1.59.0)
     console.log(`[simcore] ${found.how} 채팅 상속: ${String(found.srcId).slice(0, 8)}… → ${found.cut}번까지 스냅샷 ${n}개`);
     return n > 0;
   }
 
-  async function loadForCurrentCharInner() {
-    const char = await Risuai.getCharacter();
+  /** before = 지금까지 서 있던 채팅의 자리 */
+  async function loadForCurrentCharInner(before = null) {
+    placeholderRetry = false;   // 이번 읽기가 또 본문 적재 전이면 다시 선다
+    let sig = await readSwitchSig(), char = await Risuai.getCharacter();
+    for (let k = 0, now; k < 3 && (now = await readSwitchSig()) !== sig; k++) { sig = now; char = await Risuai.getCharacter(); }   // 읽는 사이 옮겼으면 다시 — 앞 카드와 뒤 채팅이 한 세션에 섞인다 (v1.59.0)
+    lastSwitchSig = loadSig = sig;   // 이 로드가 보는 자리 (v1.59.0)
     // 🔀 기본 판이 없거나 깨지면 프로필도 없다 (덧칠할 바탕이 없다)
     const dropProfiles = () => { baseSchema = null; baseWarnings = []; profileList = []; currentProfile = null; profileNote = null; activeWarnings = null; };
     if (!char) { session = null; schema = null; currentChaId = null; dropProfiles(); panelStatus = { state: 'no-char' }; return; }
@@ -48343,16 +48601,15 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     for (const w of v.warnings) console.log(`[simcore] 경고 ${w.path}: ${w.msg}`);
     panelStatus = { state: 'ok', charName: char.name, warnings: v.warnings };
 
-    const chatIdx = await Risuai.getCurrentChatIndex();
-    const chaIdx = await Risuai.getCurrentCharacterIndex();
+    const [chaIdx, chatIdx] = sig.split(':').map(Number);
     const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
     // 포켓리스 지연 로딩 (v1.14.10) — 전환 직후 채팅 본문이 비어 있는 자리표시 사본을 빈 채팅으로 믿으면 initState로 고정되고
     // 다음 전송이 그 초기 상태 위에 저장된다. 다음 틱에 다시 읽는다
     if (chat && chat._placeholder) { placeholderRetry = true; console.log('[simcore] 채팅 본문 적재 전(placeholder) — 다음 틱에 다시'); return; }
     const chatId = chat?.id ?? `${char.chaId}:${chatIdx}`;
     const key = `${char.chaId}:${chatId}`;
-    viewLen = (chat?.message ?? []).length; greetings = parsed.statusUI?.start === true ? greetPieces(char) : [];   // v1.49.0
-    if (session && charKey === key) { if (activeWarnings) panelStatus.warnings = activeWarnings; return; } // 이미 로드됨 (경고는 지금 판의 것)
+    viewLen = (chat?.message ?? []).length; greetings = greetPieces(char);   // v1.49.0
+    if (session && charKey === key) { if (activeWarnings) panelStatus.warnings = activeWarnings; await standAt(chat, { chaIdx, chatIdx }); return; } // 이미 로드됨 (경고는 지금 판의 것)
     charKey = key;
     session = null;          // 새 세션이 다 만들어지기 전엔 "로드 안 됨"으로 보인다 (v1.14.10 — 반쯤 만든 세션 노출 방지)
     lastChangeLog = [];      // 다른 채팅의 변화 로그·카드가 새 채팅 최신 상태창에 뜨던 것 (v1.14.10)
@@ -48374,10 +48631,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const sess = new SimSession(schema, backend, { chatId, prefix: `sim:${key}` });
     // 과거 상태창 캐시 (v1.0 #1) — out 저장을 한 군데서 가로채 램 캐시를 같이 갱신한다.
     // 저장 지점이 여럿(턴·패널 커밋·보드·수동 설정)이라 개별 배선 대신 저장 자체를 감싼다.
-    histStates = new Map(); histPending.clear();
+    histStates = new Map(); histPending.clear(); cacheOf = sess.store.p; drawn.clear(); beyond.clear(); onScreen.clear();
     const origStoreSave = sess.store.save.bind(sess.store);
     sess.store.save = async (phase, index, state) => {
       await origStoreSave(phase, index, state);
+      if (cacheOf !== sess.store.p) return;   // 다른 채팅을 보는 사이 뒤에서 온 저장 — 보는 채팅의 창에 섞지 않는다 (v1.59.0)
       if (phase === 'out') histPut(index, state);
       else vnForgetStart(index);
     };
@@ -48386,20 +48644,20 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const origPruneFrom = sess.store.pruneFrom.bind(sess.store);
     sess.store.pruneFrom = async (index) => {
       const n = await origPruneFrom(index);
-      for (const k of [...histStates.keys()]) if (k >= index) { histStates.delete(k); vnForgetStart(k); }
+      if (cacheOf === sess.store.p) for (const k of [...histStates.keys()]) if (k >= index) { histStates.delete(k); vnForgetStart(k); }
       return n;
     };
 
     // 마지막 char 메시지 인덱스에서 상태 복원
     const msgs = chat?.message ?? [];
-    let lastCharIdx = -1;
-    for (let i = msgs.length - 1; i >= 0; i--) {
-      if (msgs[i].role === 'char') { lastCharIdx = i; break; }
-    }
+    let lastCharIdx = lastReplyAt(msgs);
+    // 이 채팅의 턴이 아직 도는 중이면(답을 기다리다 나갔다 돌아왔다) 시간선은 그 턴이 맡는다 — 전송 때 스냅샷을 치우면 응답이 설 자리가 없다 (v1.59.0)
+    if (turnOf(sess) && turnGone(turn, chat)) turn.done = true;
     // 복사·분기 채팅 상속 (v1.14.13) — 재정렬·복원보다 먼저 (베낀 스냅샷을 그 둘이 읽는다)
     let inherited = false;
-    try { inherited = await inheritFromSibling(sess, chat, chaIdx, char.chaId); } catch (e) { console.log('[simcore] 채팅 상속 실패:', e.message); }
-    await realignTimeline(chat, lastCharIdx, '로드', { chaIdx, chatIdx, sess });
+    try { inherited = await inheritFromSibling(sess, chat, chaIdx, char.chaId, before); } catch (e) { console.log('[simcore] 채팅 상속 실패:', e.message); }
+    if (!turnOf(sess)) await realignTimeline(chat, lastCharIdx, '로드', { chaIdx, chatIdx, sess });
+    else lastCharIdx = await replySpot(sess, msgs);   // 기다리는 사이 가운데 글을 지웠으면 스냅샷은 아직 옛 번호 자리다
     // 🔀 판 고르기 (v1.24.0) — 이 채팅의 상태(sim_profile)를 정합 없이 엿보고, 제 판을 적어 둔 적 없는 시작 전(턴 0) 채팅이면 캐릭터에 저장된
     // "새 채팅의 판"을 따른다 (v1.27.1 — 전엔 시작 전이면 늘 새 채팅의 판이 이겼다). 스냅샷이 없는 채팅(다른 기기에서 가져온 것)은 채팅 변수 미러의 $sim_profile을 믿는다.
     startProfileKey = `sim:start-profile:${currentChaId}`;
@@ -48459,7 +48717,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     catch { startPresetId = null; }
     // 🔀 시작 전 채팅이 다른 판으로 서 있었으면 새 판의 시작값으로 (v1.24.0) — 정합만 하면 이름이 같은 변수가 옛 판의 시작값을 들고 간다
     if (freshSwitch) sess.current = sess.stampProfile(engine.initState(schema, { rng: sess._rng(-1, 'start') }));
+    // 유저 글로 끝나는데 그 답의 저장본이 있다 — 리롤이 떼어 낸 것이다 (v1.59.0). 답이 실패하면 리수가 되돌린다
+    const torn = msgs.at(-1)?.role === 'user' && !turnOf(sess) && await sess.store.load('out', msgs.length) ? { p: sess.store.p, spot: msgs.length } : null;
     session = sess; // 여기서부터 바깥에 보인다 (v1.14.10)
+    unsure = false; calmUntil = Date.now() + 1500;
+    turnBusy = turnOf(sess); swiped = false; popped = torn; mirrorDue = false; drawnAt = Date.now(); clearTimeout(hunch); hunch = null;   // v1.59.0 — 잠금도 보는 채팅의 것
     // 🔀 판 이름 없는 시작 전 슬롯에 고른 판을 적어 둔다 (v1.27.1 검토) — 프리셋을 얹기 전 상태로 (얹은 표식이 없으니 다음 로드가 다시 얹는다)
     if (freezePick) { try { await persistCurrent(); } catch (e) { console.log('[simcore] 🔀 시작 전 슬롯 판 이름 저장 실패:', e.message); } }
     if (startPresetId && session.current.meta.turn === 0 && !session.current.meta.setupDone && !session.current.meta.startPreset) { // 최초설정이 끝난 턴 0엔 다시 안 덮는다 (v1.14.7, 영역 3 #3)
@@ -48474,6 +48736,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     //   첫 턴의 로어가 빈 미러를 읽어 판 안내가 한 턴 늦었다 (v1.24.0 시험 번들 실측). 판 이름이 미러와 다를 때만 여기서 맞춘다.
     //   미러가 아예 없으면 기본 판('')이어도 적는다 (v1.27.1) — 그 이름이 이 채팅의 판으로 굳어, 나중에 "새 채팅의 판"을 바꿔도 이 채팅이 따라가지 않는다
     else if (currentProfile !== null && chat?.scriptstate?.['$' + PROFILE_KEY] !== currentProfile) { try { await mirrorVars(chaIdx, chatIdx); } catch {} }
+    try { if (await noteCut(chat, lastCharIdx)) await mirrorVars(chaIdx, chatIdx); await lookSwipe(chat); } catch (e) { console.log('[simcore] 마지막 응답 확인 실패:', e.message); }
     console.log('[simcore] 로드 완료:', schema.meta?.name, currentProfile ? `/ 🔀 ${currentProfile}` : '', '/ 상태:', session.current.vars);
     histPrefetch(); // 과거 상태창 (v1.0 #1) — 배경 적재, 실패해도 무해 (현재 상태 폴백)
   }
@@ -48540,27 +48803,27 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 인덱스 두 개만 얕게 폴링하고, 실제로 바뀐 순간에만 무거운 로드를 돌린다.
   // (loadForCurrentChar 자체도 같은 키면 조기 반환하지만, 그 전에 getCharacter +
   //  getChatFromIndex를 이미 부르므로 여기서 먼저 걸러야 의미가 있다.)
-  const readSwitchSig = async () => {
+  async function readSwitchSig() {
     try { return `${await Risuai.getCurrentCharacterIndex()}:${await Risuai.getCurrentChatIndex()}`; }
     catch (e) { return null; }           // 아직 준비 전이거나 캐릭터가 없음
-  };
-  let lastSwitchSig = await readSwitchSig();   // 방금 로드한 위치가 기준선 (여기서 또 로드하지 않는다)
-  // 세션을 세운 자리 (v1.27.1 검토) — lastSwitchSig는 폴링이 '본' 자리라, 본문 적재 전(placeholder)이면 자리만 적고 앞 세션이 남는다.
-  // 화면 따라잡기(syncToView)는 이것과 댄다. 로드가 끝나고 placeholder가 아니었을 때만 적는다
-  let viewSig = placeholderRetry ? null : lastSwitchSig;
+  }
+  // 기준선(lastSwitchSig = 마지막으로 본 자리 · viewSig = 세션을 세운 자리)은 로드가 적는다 (v1.59.0). viewSig가 따로 있는 까닭(v1.27.1): 본문 적재 전(placeholder)이면
+  // 자리만 보고 앞 세션이 남는다. 화면 따라잡기(syncToView)는 viewSig와 댄다
   const switchTick = async () => {
+    // 턴 중에도 돈다 (v1.59.0) — 응답은 보낼 때 잡은 묶음(turn)이 처리하니, 보이는 채팅의 세션으로 바로 갈아 끼운다
+    if (working) turnBusyAt = Date.now();   // 응답을 처리하는 중이면 살아 있는 턴이다
     // 생성이 취소되면 output이 안 와서 플래그가 영영 안 풀린다 — 2분이면 그 턴은 죽은 것으로 본다
-    if (turnBusy && Date.now() - turnBusyAt < 120000) return;
-    turnBusy = false;
+    const dead = turnBusy && Date.now() - turnBusyAt >= 120000;
+    if (dead) turnBusy = false;
     const sig = await readSwitchSig();
     if (sig === null) return;
     // 부팅이 리스보다 빨라 캐릭터를 못 읽은 경우엔 위치가 그대로여도 다시 시도한다.
     // ('스키마 없음'은 정착된 상태라 재시도하지 않는다 — 안 그러면 대부분의 캐릭터에서
     //  1.5초마다 무거운 로드가 계속 돈다.)
     if (placeholderRetry) { placeholderRetry = false; lastSwitchSig = null; } // 본문 적재 전이었다 — 같은 자리라도 다시 읽는다 (v1.14.10)
-    if (sig === lastSwitchSig && panelStatus.state !== 'no-char') return;
+    if (sig === lastSwitchSig && panelStatus.state !== 'no-char') { if (dead) await toView(); return; }   // 죽은 턴이면 앞 응답의 상태로 되선다
     lastSwitchSig = sig;
-    try { charKey = null; await loadForCurrentChar(); if (!placeholderRetry) viewSig = sig; }  // 채팅이 바뀌면 세션도 새로 잡아야 한다
+    try { charKey = null; await loadForCurrentChar(); }  // 채팅이 바뀌면 세션도 새로 잡아야 한다
     catch (e) { console.log('[simcore] 전환 감지 로드 실패:', e.message); }
   };
   const switchTimer = setInterval(switchTick, 1500);
@@ -48569,32 +48832,84 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 그사이 display 훅이 앞 채팅의 세션으로 상태창을 그렸다(최신 창 = 앞 채팅의 지금 값, 지난 창 = 앞 채팅의 같은 번호 스냅샷).
   // 리수는 메시지를 다시 그릴 때까지 그 화면을 둔다 (2026-11-29: 2번 채팅 본문 아래 1번 채팅 상태창). 리수는 display 훅을
   // 기다려 주므로, 마커를 그리기 전에 위치를 한 번 보고 바뀌었으면 그 채팅부터 읽는다. 같이 그려지는 메시지들은 확인 한 번을 같이 기다린다.
-  // 턴 중엔 switchTick처럼 세션을 안 갈아 끼운다(출력 훅이 그 세션에 쓴다). 남은 틈: 같은 번호 자리로 옮기는 전환(지금 채팅을 지워
-  // 다른 채팅이 그 번호로 오는 것)은 위치로는 안 보인다 — 폴링도 같다. 새 채팅은 맨 앞에 생기지만 마커가 없어 그릴 상태창이 없다.
+  // 같은 번호 자리로 옮기는 전환(맨 위 채팅에서 분기 · 새 채팅 · 지금 채팅을 지움)은 위치로는 안 보인다 — 그건 아래 oddDraw · toView가 본다 (v1.59.0).
   // 새 눈 검토로 고친 셋: ① '폴링이 본 자리'(lastSwitchSig)가 아니라 '세운 자리'(viewSig)와 댄다 — 폴링이 본문 적재 전 사본을 읽었으면
   // 자리만 적히고 앞 세션이 남는다(포켓리스) ② 읽는 중인 로드는 위치를 받은 **뒤에** 기다린다 — 폴링이 막 자리를 적고 읽기 시작했으면
   // 그 결과로 그린다 ③ 세션이 설 때까지만 기다린다 — 로드 꼬리(버튼 재등록·클릭 조작 권한 확인창)까지 기다리면 확인창이 떠 있는 동안
   // 메시지 그리기가 통째로 멈췄다(리수는 훅을 시간 제한 없이 기다린다). 읽기 자체가 멈추는 것은 display 쪽 상한(VIEW_SYNC_CAP_MS)이 받는다.
-  let viewSync = null;
   const VIEW_SYNC_CAP_MS = 3000;
   const turnLocked = () => turnBusy && Date.now() - turnBusyAt < 120000;
   async function syncToViewOnce(force = false) {
-    if (turnLocked()) return;
     const sig = await readSwitchSig();
     if (sig === null) return;
     if (loadingPromise) { try { await loadingPromise; } catch {} } // 읽는 중인 로드(폴링·전송·패널) — 이 자리를 읽고 있을 수 있다
-    if (turnLocked()) return;                                     // 기다리는 사이 턴이 시작됐으면 손대지 않는다
-    if (sig === viewSig && !placeholderRetry && !force) return;
+    if (sig === viewSig && !placeholderRetry && !force) return;   // 자리는 그대로인데 채팅이 바뀐 것은 oddDraw가 본다
+    await standView(sig);
+  }
+  /** 이 자리의 채팅으로 세션을 세운다 */
+  async function standView(sig) {
     lastSwitchSig = sig;          // 폴링이 같은 자리를 또 읽지 않게
     placeholderRetry = false;     // 이번 읽기가 또 본문 적재 전이면 다시 선다
     const all = loadForCurrentChar();   // 같은 채팅이 이미 서 있으면 키를 보고 바로 돌아온다 (charKey를 비우지 않는다)
     all.catch(() => {});                // 꼬리는 뒤에서 — 실패는 그쪽에서 로그한다
     await (loadingPromise || all);      // 세션까지만
-    if (!placeholderRetry) viewSig = sig;
   }
-  function syncToView() {
-    if (!viewSync) viewSync = syncToViewOnce().catch((e) => { console.log('[simcore] 화면 채팅 따라잡기 실패:', e.message); }).finally(() => { viewSync = null; });
-    return viewSync;
+  // 도는 사이에 부른 것은 그 다음 한 번을 같이 기다린다 (v1.59.0) — 도는 확인은 채팅을 옮기기 전의 자리를 봤을 수 있어, 옮긴 화면이 그것만 믿고 앞 채팅의 값을 그렸다
+  const oneByOne = (job) => { let now = null, next = null; const run = () => { now = job().finally(() => { now = null; }); return now; }; return () => { if (!now) return run(); if (!next) next = now.then(() => { next = null; return run(); }); return next; }; };
+  const syncOne = oneByOne(() => syncToViewOnce().catch((e) => { console.log('[simcore] 화면 채팅 따라잡기 실패:', e.message); }));
+  function syncToView() { return syncOne(); }
+  // ── 같은 자리에서 바뀐 것 (v1.59.0) ── 맨 위 채팅에서 분기하거나 새 채팅을 만들면 자리 번호가 그대로고, 글을 지우거나 ‹ ›로 넘긴 것도 자리로는 안 보인다.
+  // 채팅을 읽으면 알지만 비싸다(통째로 베끼고, 리스바드는 최근 글이 달라졌으면 서버까지 다녀온다). 그래서 그려지는 글만 보고 있다가 의심될 때 한 번만 읽는다.
+  const lookOne = oneByOne(() => lookOnce().catch((e) => { console.log('[simcore] 보이는 채팅 확인 실패:', e.message); }));
+  /** 세션이 지금 보이는 채팅에 서 있나 — 아니면(읽는 중 · 못 읽음) 앞 채팅의 값을 그리거나 앞 채팅을 조작하지 않는다 */
+  const inView = () => !!session && viewSig !== null && viewSig === lastSwitchSig && !away;
+  /** 지금 보이는 채팅을 읽어 세션을 맞춘다 — 다른 채팅이면 그 채팅으로, 같은 채팅이면 그 마지막 응답에 */
+  function toView() { return lookOne(); }
+  /** 단추 처리기의 첫 줄 — 누른 것이 보이는 채팅에 들어가게. 확인한 뒤로 다시 그려진 적이 없으면(채팅을 옮기면 꼭 다시 그려진다) 자리만 보고 바로 간다: 채팅을 읽느라 단추가 늦게 듣지 않게 */
+  async function aimView() {
+    if (!unsure && greetings.length && !turnBusy && session?.sent === null && inView() && await readSwitchSig() === viewSig) return;
+    await toView();
+  }
+  async function lookOnce() {
+    const sig = await readSwitchSig();
+    if (sig === null) return;
+    if (loadingPromise) { try { await loadingPromise; } catch {} }
+    const sess = session, shown = lastWindows();
+    if (sess && sig === viewSig && !placeholderRetry) {
+      const [chaIdx, chatIdx] = sig.split(':').map(Number), chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
+      if (!chat || chat._placeholder || session !== sess) return;
+      if (isChatOf(sess, chat)) { unsure = false; if (await standAt(chat)) repaint(lastWindows()); return; }
+      away = true;   // 같은 자리에 다른 채팅이 왔다 — 다시 설 때까지 앞 채팅의 값을 그리지 않는다
+    }
+    await standView(sig);
+    if (sess && session && !sameChat(sess, session)) repaint(shown, true);
+  }
+  /** 마지막 응답의 창과 요즘 그린 창들 — 리수는 글 수가 바뀌면 끝의 다섯을 다시 그린다. 번호 순으로 고르면 지운 글 · 앞 채팅의 큰 번호가 자리를 다 차지한다 */
+  const lastWindows = () => [...new Set([lastOutIndex, ...[...onScreen].slice(-8)])].filter((k) => k >= 0);
+  /** 이미 그려진 창을 제자리에서 고쳐 쓴다 (uids가 없으면 지금 창만). 클릭 조작 권한이 없으면 리수가 다시 그릴 때 맞는다. css = 비워 두었거나 다른 봇으로 그린 창 — 이 봇의 모양까지 싣는다 */
+  function repaint(uids = null, css = false) { setTimeout(() => { refreshStatusDom(uids, css).catch(() => {}); }, 300); }
+  /**
+   * 그려지는 글에서 낌새를 챈다 → true = 채팅을 확인하고 그려야 한다. 답을 기다리는 자리에 벌써 마커가 붙은 글이 왔거나(실패한 리롤의 원본),
+   * 같은 번호의 글이 달라졌거나(‹ › · 고침 · 다른 채팅), 모르는 새 번호가 왔다. 마지막 응답은 안 그려지는데 앞의 것만 그려지면(지움 · 분기 · 위로 넘겨 봄) 조금 뒤에 한 번 본다
+   */
+  function oddDraw(content) {
+    if (!session) return false;
+    const k = Number([...content.matchAll(MARKER_RE)].at(-1)?.[1]), was = drawn.get(k);
+    drawn.set(k, content); onScreen.delete(k); onScreen.add(k);   // 늦게 그린 것이 뒤로
+    if (drawn.size > 200) drawn.delete(drawn.keys().next().value);
+    const waiting = turnOf(session), quiet = () => !(turnOf(session) && turn.seen);   // 아직 글이 안 온다
+    if (waiting && turn.seen) return false;   // 글이 오는 중 — 조각마다 그려진다
+    if (waiting && k > turn.top) return true;   // 실패한 리롤의 원본 — 가운데를 지운 채면 옛 번호로 돌아온다
+    if (k === lastOutIndex) { drawnAt = Date.now(); clearTimeout(hunch); hunch = null; if (waiting) seeSoon(quiet, 1000); }   // 기다리는 중에 앞 응답이 다시 그려진다 — 답이 오기 시작했거나, 실패한 말을 지웠다
+    if (!waiting && k > lastOutIndex && !beyond.has(k)) { beyond.add(k); return true; }
+    if (!waiting && was !== undefined && was !== content) return true;
+    if (k < lastOutIndex) seeSoon(waiting ? quiet : undefined);
+    return false;
+  }
+  /** 조금 뒤에 한 번 본다 — 그사이 마지막 응답이 그려지면 그만둔다. still = 그때도 볼 까닭이 있나 (보통은 턴 중이 아니면) */
+  function seeSoon(still = () => !turnLocked(), ms = 300, since = 300) {
+    if (hunch || (ms === 300 && Date.now() - drawnAt <= since)) return;
+    hunch = setTimeout(() => { hunch = null; if (still()) toView(); }, ms);
   }
   // ── 새 채팅의 첫 화면 (v1.49.0, statusUI.start) ── 인사말에는 마커가 없다. 글이 이 카드의 인사말이면 채팅이 비었는지 보고 상태창을 붙인다.
   // 새 채팅은 맨 앞(0번)에 생겨 0번을 보고 있었으면 자리가 그대로다 — 폴링도 위치 대조도 못 본다. 그래서 인사말일 때만 채팅 id까지 다시 본다(force).
@@ -48609,14 +48924,16 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const isGreeting = (content) => { const t = flat(content); return greetings.some((l) => l.some((x) => t.includes(x))); };
   async function startStatus(content) {
     try {
-      if (turnLocked()) return '';
       if (schema?.statusUI?.start !== true || !isGreeting(content)) {
         // 같이 그려지는 나머지 글은 기다리지 않는다 — 남의 봇의 글을 늦추지 않게
         if (Date.now() - greetPeek >= 500) { greetPeek = Date.now(); await capWait(syncToView(), VIEW_SYNC_CAP_MS); }
+        if (session && (viewLen > 0 || lastOutIndex >= 0 || session.sent !== null || typed?.sess) && isGreeting(content)) seeSoon(() => true, 300, 100);   // 인사말만 그려진다 — 새 채팅일 수 있다. 답을 기다리는 중에도 만든다 (v1.59.0)
+        else if (session && lastOutIndex >= 0 && !turnOf(session)) seeSoon();   // 유저 글만 그려진다 — 응답을 다 지웠을 수 있다. 마지막 응답도 같이 그려지면 그만둔다
+        else if (session && lastOutIndex >= 0 && !turn.seen) seeSoon(() => !(turnOf(session) && turn.seen), 1000);   // 기다리는 중에도 — 답이 실패한 뒤 지웠을 수 있다
       }
       if (schema?.statusUI?.start !== true || schema.statusUI.mode === 'off' || !isGreeting(content)) return '';
       await capWait(syncToViewOnce(true), VIEW_SYNC_CAP_MS);
-      if (!session || schema?.statusUI?.start !== true || viewLen !== 0) return '';
+      if (!session || schema?.statusUI?.start !== true || viewLen !== 0 || turnLocked()) return '';   // 잠금은 맞춘 뒤에 본다 (v1.59.0) — 앞 채팅의 턴에 막혀 새 채팅의 첫 화면이 안 떴다
       startDrawn = Date.now();
       // 허락을 안 했던 사람 — 방패로 권한을 되돌리고 이 화면을 다시 열었으면 여기서 또 물어본다. 그대로 거부면 창 없이 끝난다 (v1.50.0)
       const opts = startOpts();
@@ -48744,9 +49061,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const sheetDropEmpty = (messages, emptied) => (emptied.size ? messages.filter((m) => !emptied.has(m)) : messages);
 
   /** 마커 → 이 채팅의 칸 (시트 기능이 꺼진 봇은 마커만 뗀다) */
-  function sheetInsert(messages, state) {
+  function sheetInsert(messages, state, sch = schema) {
     if (!Array.isArray(messages)) return messages;
-    const cfg = sheetMod.sheetsConfig(schema);
+    const cfg = sheetMod.sheetsConfig(sch);
     const emptied = new Set();
     for (const m of messages) {
       if (!m || typeof m.content !== 'string' || !m.content.includes('⟦시트:')) continue;
@@ -48802,8 +49119,16 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
   /** 응답 단계가 세운 meta.sheetDue → 토큰을 심고 뒤에서 갱신 시작. aux 모드 off면 자동 시점은 건너뛴다(명령·효과는 돈다) */
   // replyText — 비스트리밍은 output 훅이 끝난 뒤에야 리수가 응답을 채팅에 넣는다. 갱신은 그 전에 시작되므로 응답 글을 들고 간다
-  async function sheetScheduleFromOutput(outIndex, chaIdx, chatIdx, mode, replyText = '') {
-    const due = session?.current?.meta?.sheetDue;
+  async function sheetScheduleFromOutput(t, outIndex, mode, replyText = '') {
+    if (!viewing(t)) {   // 다른 채팅을 보고 있다 (v1.59.0) — 갱신은 보고 있는 채팅의 것만 돈다
+      const { sess } = t, ids = sess.current?.meta?.sheetDue?.ids;
+      if (!ids?.length) return;
+      delete sess.current.meta.sheetDue;
+      await sess.store.save('out', outIndex, sess.current);
+      sheetStatus({ state: 'skip', ids, msg: '다른 채팅을 보고 있어서 이번 갱신은 건너뛰었어요 — [지금 갱신]으로 다시' }, sess);
+      return;
+    }
+    const due = session?.current?.meta?.sheetDue, { chaIdx, chatIdx } = t;
     if (!due || !Array.isArray(due.ids) || !due.ids.length) return;
     if (mode === 'off' && !due.explicit) {
       delete session.current.meta.sheetDue;
@@ -49117,22 +49442,21 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // ── 동적 시트 끝 ──
 
   await Risuai.addRisuScriptHandler('input', async (content) => {
+    turnNo++;   // 새 유저 글 (v1.59.0) — 뒤에서 돌던 [다시 반영]은 여기서부터 낡은 것이다
+    // 리수는 답을 만드는 동안 새 글을 안 받는다 — 확정을 기다리는 응답이 아니면 앞 턴은 답 없이 끝난 것이다(오류 · 정지). 아래 로드가 앞 응답의 상태로 되세운다
+    if (!outSettle && !outSettleRunning) { if (turn) turn.done = true; turnBusy = false; }
     try {
+      if (auxRedo?.landing) await auxRedo.landing;   // 막 적고 있는 [다시 반영]의 결과 위에 명령을 얹는다
       if (!content || !content.trim()) return content;
       const hasCmd = content.includes('/');
       // 낱말 자동 무장(v1.7.7)은 '/' 없는 글도 봐야 한다 — 스키마에 keywords가 없으면 전처럼 바로 돌려준다
       if (!hasCmd) { await loadForCurrentChar(); if (!(schema?.actions || []).some((a) => Array.isArray(a.keywords) && a.keywords.length)) return content; }
       else await loadForCurrentChar();
-      if (!session || !schema) return content;
+      if (!inView() || !schema) return content;
+      const settling = !!(outSettle || outSettleRunning);
       await flushOutputSettle();   // 미확정 스트리밍 턴이 있으면 그 결과 위에 명령을 얹는다
       await waitSheetForRequest({ pendingUser: true }); // 동적 시트 (v1.27.0) — 진행 중인 갱신이 out에 얹힌 뒤에 명령을 얹는다 (상한 뒤엔 옛 칸, 그 응답을 지운 뒤면 안 기다림)
-      // 생성이 실패해 응답이 안 온 턴 (v1.14.10) — current는 전송 단계 상태(유령)다. 직전 응답 상태로 되돌린 뒤 새 입력을 받는다.
-      // 전엔 그 위에 명령·무장을 얹고 직전 out을 그 상태로 덮어 쓴 뒤 다음 전송이 전송 단계를 두 번 돌았다
-      if (turnBusy && lastOutIndex >= 0) {
-        try { const back = await session.store.load('out', lastOutIndex); if (back) session.current = engine.reconcileState(schema, back); } catch {}
-        turnBusy = false;
-        console.log('[simcore] 응답 없이 끝난 턴 폐기 — 직전 응답 상태에서 다시');
-      }
+      if (settling) await loadForCurrentChar();   // 기다리는 사이 그 응답을 지웠으면 남은 글에 다시 선다 (v1.59.0)
       turnProcessedKey = null;     // 새 유저 글 = 새 턴 (v1.14.10 — replacer 권한이 거부된 환경에선 beforeRequest가 안 돌아 영영 안 풀렸다)
       const persist = async () => {
         await persistCurrent();
@@ -49182,7 +49506,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     } catch (e) {
       console.log('[simcore] 채팅 명령 오류:', e.message);
       return content;
-    }
+    } finally { typed = spotOfView() ?? { sess: null, sig: lastSwitchSig }; }
   });
 
   // ⚠ 이 훅은 메인 생성에만 걸리는 게 아니다. 리수는 앱에서 나가는 **모든** 요청에
@@ -49224,6 +49548,41 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     } catch (e) { console.log('[simcore] 페르소나 읽기 실패:', e.message); }
     personaCache = { text };
     return text;
+  }
+
+  /**
+   * 이 요청을 보낸 채팅 { sess, chaId, chaIdx, chatIdx, chat } — 심코어 봇의 것이 아니면 null (v1.59.0). 프롬프트를 짜는 동안(장기기억 요약이면 몇십 초) 유저가 다른 채팅으로
+   * 갔을 수 있다. 방금 글을 쓴 채팅이 따로 있고 그 글이 실렸으면 그 채팅, 보이는 채팅의 유저 글이 틀림없이 실린 것이 아니고 막 떠나온 채팅의 끝(유저 글)이 더 뒤에 실렸으면 그 채팅(리롤을 누르고 옮겼다)이 주인이다.
+   * 짧은 글만 맞고 견줄 앞 글이 없으면, 그 글의 답을 받은 적이 있을 때만(떼어 냈으니 리롤이다) 떠나온 채팅으로 본다
+   */
+  async function requestSpot(messages) {
+    const all = (messages ?? []).map((m) => (typeof m?.content === 'string' ? m.content : '')).join('\n'), plain = (m) => engine.dropThoughts(stripMarkers(String(m?.data ?? ''))).trim();
+    // 2 = 틀림없다(긴 글이거나 앞 응답까지 실렸다) · 1 = 짧은 글("응")만 맞고 견줄 앞 응답이 없다 · 0 = 안 실렸다
+    const carried = (chat) => { const ms = (chat?.message ?? []).filter((m) => m && !m.isComment && !m.disabled), a = plain(ms.at(-1)).slice(0, 60), b = plain(ms.slice(0, -1).reverse().find((m) => m.role === 'char')).slice(0, 40); return !a || !all.includes(a) ? 0 : a.length >= 12 || (b.length >= 12 && all.includes(b)) ? 2 : b ? 0 : 1; };
+    let here = null;
+    for (let k = 0; k < 2 && session && !here; k++) {
+      const at = spotOfView(), chat = at && await Risuai.getChatFromIndex(at.chaIdx, at.chatIdx);
+      if (at && isChatOf(at.sess, chat)) here = { ...at, chat }; else { charKey = null; await loadForCurrentChar(); }   // 읽는 사이 같은 자리에 다른 채팅이 왔다
+    }
+    if (here && typed?.sess && sameChat(typed.sess, here.sess)) return here;
+    const sure = here ? carried(here.chat) : 0;
+    if (typed && !typed.sess && (!here || typed.sig !== viewSig) && sure < 2) return null;   // 심코어를 안 쓰는 채팅에서 쓴 글이다
+    const owns = async (at, need) => { if (!at?.sess || sameChat(at.sess, here?.sess)) return null; const chat = await turnSpot(at); return chat?.message?.at(-1)?.role === 'user' && carried(chat) >= need ? { ...at, chat } : null; };
+    const mine = await owns(typed, sure === 2 ? 2 : 1);
+    const asks = sure === 2 && here.chat.message.at(-1)?.role === 'user', at = (f) => messages.map((m) => typeof m?.content === 'string' && f(m.content, m.role)).lastIndexOf(true);
+    // 그 유저 글이 앞 응답 뒤에 한 칸으로 통째로 실렸나 — "간다"는 "간다 가자"에도, 맨 앞의 "간다"에도 들어 있다
+    const whole = (chat) => { const s = plain(chat.message.at(-1)), b = plain(chat.message[lastReplyAt(chat.message)]).slice(0, 40); const j = b ? at((x) => x.includes(b)) : -1; return !!s && (!b || j >= 0) && at((x, role) => role === 'user' && x.trim() === s) > j; };
+    if (mine || (asks && whole(here.chat))) return mine ?? here;
+    const gone = left && Date.now() - left.at < 600000 ? await owns(left, 1) : null;
+    if (!gone) return here;
+    if (!here) {   // 심코어를 안 쓰는 채팅을 보고 있다 — 거기서 리롤한 것인가
+      const [chaIdx, chatIdx] = String(await readSwitchSig()).split(':').map(Number), chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
+      if (chat?.message?.at(-1)?.role === 'user' && whole(chat)) return null;
+    }
+    if (asks) return whole(gone.chat) ? gone : here;
+    const end = (chat) => { const s = plain((chat.message ?? []).filter((m) => m && !m.isComment && !m.disabled).at(-1)).slice(0, 60); return all.lastIndexOf(s) + s.length; };   // 둘 다 실렸으면(분기 · 복사한 채팅) 더 뒤에 실린 쪽
+    if (carried(gone.chat) === 2) return sure === 2 && end(gone.chat) <= end(here.chat) ? here : gone;
+    return (sure === 0 || end(gone.chat) > end(here.chat)) && (gone.popped ?? gone.last) > await replySpot(gone.sess, gone.chat.message) ? gone : here;
   }
 
   /** 프롬프트에서 페르소나 원문을 지운다. 반환: 손질된 배열 (빈 껍데기 메시지는 빠진다) */
@@ -49288,29 +49647,33 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     // 직전 턴의 스트리밍 확정이 남아 있으면 먼저 정산한다 — onSend가 그 위에 서야 한다.
     // turnBusy를 세우기 **전에** (v1.14.10 — 확정의 finally가 turnBusy를 내려 새 턴 내내 가드가 꺼졌다)
     try { await waitSheetForRequest(); } catch { /* 동적 시트 (v1.27.0) — 이미 돌던 갱신(버튼 등)을 기다린다 (상한 뒤엔 옛 칸으로 · 리롤·다른 채팅·턴 아닌 요청은 안 기다림) */ }
+    if (adopting) await adopting;   // 못 본 분기가 원본의 지금 값을 베끼는 중이다 — 전송이 그것을 바꾸기 전에
     try { await flushOutputSettle(); } catch (e) { console.log('[simcore] 확정 정산 실패:', e.message); }
+    const held = [turnBusy, turnBusyAt], prior = turn;
+    turn = null;   // 여기서 오류가 나도 이 응답을 앞 턴의 자리에 적지 않게 (v1.59.0)
     turnBusy = true; turnBusyAt = Date.now();
     try {
       // 호출부(리수 request.ts)에 try/catch가 없다 — 여기서 던지면 요청 자체가 죽는다
       await waitSheetForRequest(); // 동적 시트 (v1.27.0) — 방금 확정(스트리밍)이 건 갱신까지 기다린다 (상한 · 가리는 것은 위와 같다)
+      if (auxRedo?.landing) await auxRedo.landing;
       lastSettledKey = null;   // 새 턴 — 리롤이 같은 자리(outIndex)를 다시 쓸 수 있게 걸쇠 해제
       turnProcessedKey = null; // 턴당 1회 정산 가드도 새 턴에 푼다 (v1.7.5) — 리롤이 같은 자리를 다시 굴릴 수 있게
       await loadForCurrentChar();
-      if (!session) { turnBusy = false; return messages; }
+      // 심코어를 안 쓰는 캐릭터의 요청 — 그 응답도 안 건드린다 (v1.59.0: 전엔 답이 올 때 보고 있던 심코어 채팅의 턴으로 처리했다)
+      const spot = await requestSpot(messages);
+      if (!spot) { typed = null; turn = prior; nonTurnRequest = true; [turnBusy, turnBusyAt] = held; if (!session) turnBusy = false; return messages; }
 
-      // sendIndex = 현재 채팅의 메시지 수 - 1 (방금 추가된 유저 메시지)
+      // sendIndex = 보낸 채팅의 메시지 수 - 1 (방금 추가된 유저 메시지)
       // [live-test] 리롤 시 이 값이 원래 전송과 같게 나오는지 확인 (마지막 char 제거 후 재전송이므로 같아야 함)
-      const chaIdx = await Risuai.getCurrentCharacterIndex();
-      const chatIdx = await Risuai.getCurrentChatIndex();
-      const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
+      const { sess, chaIdx, chatIdx, chat } = spot, schema = sess.schema;   // 이 아래의 스키마는 보낸 채팅의 것 (v1.59.0)
       const sendIndex = Math.max(0, (chat?.message?.length ?? 1) - 1);
       // 진짜 턴은 "채팅 마지막 메시지가 user"일 때뿐 (v1.14.10) — 루아 LLM()·이어쓰기·요청 미리보기도 type 'model'로 여기를 지난다.
       // 전엔 그것들에 전송 단계를 돌려 유령 턴(무장 소비·이벤트 발동·턴 +1)이 생기고 다음 진짜 턴이 그 위에 또 돌았다
       const userMsg = chat?.message?.[sendIndex];
       if (!userMsg || userMsg.role !== 'user') {
-        nonTurnRequest = true; turnBusy = false;
+        turn = prior; nonTurnRequest = true; [turnBusy, turnBusyAt] = held;   // 돌던 [다시 반영]의 잠금은 그대로 (v1.59.0)
         console.log('[simcore] 턴이 아닌 model 요청(마지막 메시지가 ' + (userMsg?.role ?? '없음') + ') — 정산·상태 블록 없이 통과');
-        return sheetInsert(messages, session.current); // 시트 칸은 읽기 전용이라 그대로 끼운다 (v1.27.0)
+        return sheetInsert(messages, sess.current, schema); // 시트 칸은 읽기 전용이라 그대로 끼운다 (v1.27.0)
       }
       nonTurnRequest = false;
 
@@ -49319,19 +49682,23 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       const userText = typeof userMsg.data === 'string' ? stripMarkers(userMsg.data) : '';
       const lastUser = [...messages].reverse().find((m) => m && m.role === 'user' && typeof m.content === 'string' && m.content.trim() === userText.trim())
         || [...messages].reverse().find((m) => m && m.role === 'user');
-      // 마지막 char 메시지의 마커가 번호와 어긋나면(중간 삭제) 전송 전에 시간선을 맞춘다 (v1.14.7, v1.14.10 멱등)
-      if (chat?.message?.[sendIndex - 1]?.role === 'char') await realignTimeline(chat, sendIndex - 1, '전송', { rewrite: false });
+      // 마지막 char 메시지의 마커가 번호와 어긋나면(중간 삭제) 전송 전에 시간선을 맞춘다 (v1.14.7, v1.14.10 멱등). 답을 못 받은 유저 글 · 분기 주석이 사이에 있어도 (v1.59.0)
+      const prev = lastReplyAt(chat.message.slice(0, sendIndex));
+      const lifted = spot.popped ?? (spot.last > (await replySpot(sess, chat.message)) ? spot.last : null);   // 리롤이 떼어 낸 응답
+      const off = await realignTimeline(chat, prev, '전송', { rewrite: false, sess, next: sendIndex + 1, popped: lifted });
       // 동적 시트 (v1.27.0) — 이번 프롬프트에 실린 시트를 send 상태에 적고, 카드·채팅에 원본이 없는 마커가 있으면 페르소나를 읽는다(db — 전송 때만)
       // 리수 재시도(requestRetrys·금지어)는 이미 바꾼 그 배열로 다시 온다 — 마커가 칸으로 바뀌어 있어 다시 모으면 빈다. 지난 블록이 남아 있으면 재시도다 (사소 1)
       const sheetRetry = !!lastPromptBlock && (messages ?? []).some((m) => m && m.role === 'system' && m.content === lastPromptBlock);
-      const seenKey = `${charKey}|${sendIndex}`;
+      const seenKey = `${sess.store.p}|${sendIndex}`;
       let seenSheets = sheetSeenIn(messages);
       if (sheetRetry && lastSheetSeen && lastSheetSeen.key === seenKey) seenSheets = lastSheetSeen.ids.slice();
       lastSheetSeen = { key: seenKey, ids: seenSheets.slice() };
-      if (sheetMod.sheetsConfig(schema)) await sheetMaybeReadPersona(seenSheets, chat);
-      const missed = !!session.current?.meta?.auxMiss || !!auxRedoNote;
-      const r = await session.onSend(sendIndex, userText, { seenSheets });
-      lastChangeLog = r.changeLog;
+      if (sheetMod.sheetsConfig(schema) && sess === session) await sheetMaybeReadPersona(seenSheets, chat);
+      const missed = !!sess.current?.meta?.auxMiss || !!auxRedoNote || swiped;
+      turn = { sess, chaId: spot.chaId, chaIdx, chatIdx, out: sendIndex + 1, askId: userMsg.chatId ?? null, top: Math.max(-1, ...markerPairs(chat.message).map((p) => p.n)), seq: null, packNames: sess === session ? modulePackState.moduleAssetNames : [] };
+      turn.no = ++turnNo; newest.set(sess.store.p, turn.no); typed = null; turnBusy = viewing(turn); turnBusyAt = Date.now();
+      const r = await sess.onSend(sendIndex, userText, { seenSheets, prev, keep: lifted == null ? null : sendIndex + 1 });
+      if (sess === session) { lastChangeLog = r.changeLog; swiped = false; }
       if (missed) { auxRedoNote = null; updateControlStrip().catch(() => {}); }   // 앞 응답의 알림을 걷는다 (v1.58.0)
       // 강제 갈림길 (v1.8.0 strict) — 유저가 선택지 밖의 글을 보냈으면 모델은 원문을 못 본다. 대체문으로 바꾼다
       // (채팅 로그의 원문은 그대로 — 리수 메시지는 안 고친다). 리롤도 같은 길을 타므로 같은 대체문이 나간다.
@@ -49346,10 +49713,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       messages.push({ role: 'system', content: r.promptBlock });
       // 막간 (v1.5.0) — 이 턴만 페르소나 칸을 걷어낸다 (지시문은 promptBlock 끝에 이미 실렸다)
       if (r.offstage) messages = await stripPersona(messages, chat);
-      messages = sheetInsert(messages, r.state); // 동적 시트 (v1.27.0) — 막간 뒤에 (막간은 마커가 든 페르소나 원문과 글자로 대조한다)
-      await mirrorVars(chaIdx, chatIdx);
-      await writeBridgeControl(chaIdx, chatIdx);
-      try { const c3 = await Risuai.getChatFromIndex(chaIdx, chatIdx); bridgeSeqAtSend = c3?.scriptstate?.['$simcore_aux_seq'] ?? null; } catch { bridgeSeqAtSend = null; } // (v1.14.10)
+      messages = sheetInsert(messages, r.state, schema); // 동적 시트 (v1.27.0) — 막간 뒤에 (막간은 마커가 든 페르소나 원문과 글자로 대조한다)
+      await mirrorVars(chaIdx, chatIdx, sess, off?.length ? (c) => { if (fixMarkers(c.message, off) && sess === session) drawn.clear(); } : null);   // 가운데 글을 지운 뒤면 어긋난 마커 번호도 (v1.59.0)
+      await writeBridgeControl(turn);
     } catch (e) {
       console.log('[simcore] beforeRequest 오류:', e.message);
     }
@@ -49429,11 +49795,12 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     return moduleAssetsMode === 'on';
   }
 
-  async function getAssetSources(ask) {
+  // t (v1.59.0) = 보낸 채팅 — 답을 기다리는 동안 다른 캐릭터를 보고 있어도 제 카드의 에셋을 읽는다
+  async function getAssetSources(ask, t = null) {
     const sources = []; // { label, names }
     let dbErr = null;
     try {
-      const char = await Risuai.getCharacter();
+      const char = t ? await turnChar(t) : await Risuai.getCharacter();
       const n = collectAssetNames(char?.additionalAssets);
       if (n.length) sources.push({ label: '캐릭터', names: n });
     } catch { /* 캐릭터 접근 실패 — 모듈만으로도 진행 */ }
@@ -49449,9 +49816,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       } else {
         const active = new Set(Array.isArray(db.enabledModules) ? db.enabledModules : []);
         try {
-          const chaIdx = await Risuai.getCurrentCharacterIndex();
-          const chatIdx = await Risuai.getCurrentChatIndex();
-          const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
+          const chat = t ? await turnSpot(t) : await Risuai.getChatFromIndex(await Risuai.getCurrentCharacterIndex(), await Risuai.getCurrentChatIndex());
           for (const id of chat?.modules || []) active.add(id);
         } catch { /* 채팅 접근 실패 — 전역 활성만으로 진행 */ }
         for (const m of db.modules || []) {
@@ -49465,8 +49830,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   }
 
   /** 대조용 Set — 출처 무관 합집합. 하나도 없으면 null(대조 생략, 정조합 신뢰). 권한 요청 없음. */
-  async function getAssetNameSet() {
-    const { sources } = await getAssetSources(false);
+  async function getAssetNameSet(t = null) {
+    if (t && !(await turnChar(t))) throw new Error('보낸 채팅의 카드를 못 읽었다');   // 대조할 것이 없으면 그림을 안 넣는다 — 깨진 태그가 나가는 것이 최악이다
+    const { sources } = await getAssetSources(false, t);
     // 규약은 코어 assets.assetNameSet 하나 — 편집기 커버리지와 같은 함수다 (v1.27.2, 전엔 둘이 따로 들고 있었다):
     // 확장자 관대화 (v1.4.1) — 리수 버전마다 에셋 이름에 확장자가 붙기도 한다. 팩 조합명엔 확장자가 없으니 뗀 꼴도 넣는다 —
     //   안 넣으면 .webp 붙은 카드에서 실존 대조가 전부 실패해 이미지가 조용히 생략된다 (알려진 이미지 확장자만 — .default 보호).
@@ -49474,7 +49840,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     //   그중 하나를 고르므로 그 이름도 "있다"로 친다 — 안 치면 번호 붙은 그림만 있는 카드에서 이미지가 통째로 빠진다.
     // 매니페스트 모듈의 이미지 이름 — module_assets가 꺼져 있어도 실존 대조에 넣는다
     // (매니페스트 팩의 이미지는 그 모듈에 산다. 팩만 받고 대조를 못 하면 전부 강등된다)
-    const names = [...sources.flatMap((s) => s.names), ...modulePackState.moduleAssetNames];
+    const names = [...sources.flatMap((s) => s.names), ...(t ? t.packNames || [] : modulePackState.moduleAssetNames)];
     return assetsMod.assetNameSet(names);
   }
 
@@ -49484,8 +49850,6 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 로드가 1ms도 느려지지 않는다 (v0.83 "안 읽는다 = 안 멈춘다" 원칙 유지).
   // 스캔 시점: 스키마 로드 1회 + 편집기 [다시 읽기](ask=true, 권한 팝업 허용).
   // 채팅 개별 활성 모듈이 판 중간에 바뀌면 편집기에서 다시 읽어야 한다 (문서화).
-  let modulePackState = { merged: [], warnings: [], moduleAssetNames: [], scanned: false };
-
   async function scanModulePacks(ask) {
     const reset = () => {
       if (schema?.assets?.packs) schema.assets.packs = schema.assets.packs.filter((p) => p.origin !== 'module');
@@ -49538,12 +49902,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   }
 
   /** 보조 응답의 image 필드 → 출력 태그 (실패 시 null — 삽입 생략) */
-  async function resolveImageTag(imageChoice) {
+  async function resolveImageTag(imageChoice, t) {
     try {
+      const { schema, current } = t.sess;
       if (!imageChoice || typeof imageChoice !== 'object' || !imageChoice.who) return null;
       if ((schema.assets?.by ?? 'aux') !== 'aux' || !schema.assets?.packs?.length) return null;
-      const lookup = engine.makeLookup(schema, session.current.vars);
-      const res = assetsMod.resolveImage(schema, imageChoice, await getAssetNameSet(), lookup);
+      const lookup = engine.makeLookup(schema, current.vars);
+      const res = assetsMod.resolveImage(schema, imageChoice, await getAssetNameSet(t), lookup);
       if (!res.ok) { console.log('[simcore] 이미지 생략:', res.reason, res.who ?? ''); return null; }
       console.log('[simcore] 이미지 삽입:', res.name + (res.demoted ? ' (폴백 강등)' : ''));
       return res.tag;
@@ -49553,12 +49918,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   /** 보조 응답의 images 배열 → 본문 서사 위치 삽입 (by: 'aux_flow', v0.54).
    *  위치는 보조가 인용한 본문 구절(앵커)로 받는다 — 못 찾으면 그 장은 생략, 어긋난 위치가
    *  나갈 통로가 없다. 한 장도 못 놓으면 첫 장을 맨 앞에 (aux 단일 모드로 강등). */
-  async function resolveImagesFlow(content, imageList) {
+  async function resolveImagesFlow(content, imageList, t) {
     try {
+      const { schema, current } = t.sess;
       if (!Array.isArray(imageList) || !imageList.length) return content;
       if ((schema.assets?.by ?? 'aux') !== 'aux_flow' || !schema.assets?.packs?.length) return content;
-      const lookup = engine.makeLookup(schema, session.current.vars);
-      const assetSet = await getAssetNameSet();
+      const lookup = engine.makeLookup(schema, current.vars);
+      const assetSet = await getAssetNameSet(t);
       const items = [];
       for (const c of imageList.slice(0, 4)) {
         const res = assetsMod.resolveImage(schema, c, assetSet, lookup);
@@ -49575,24 +49941,32 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   }
 
   /** 본문 AI가 그림 태그를 빠뜨린 응답 — 보조가 고른 faces를 대사 윗줄에 끼운다 (by: 'main', v1.55.0). 빠진 게 없으면 그대로 */
-  async function fillFaces(content, faces) {
+  async function fillFaces(content, faces, t) {
     try {
+      const { schema, current } = t.sess;
       if (!Array.isArray(faces) || !assetsMod.fillOn(schema)) return content;
       const body = engine.dropThoughts(content), head = content.slice(0, content.length - body.length);   // 물어볼 때와 같은 글에서 센다 (v1.58.0)
-      const r = assetsMod.placeFaces(schema, engine.makeLookup(schema, session.current.vars), body, faces, await getAssetNameSet());
+      const r = assetsMod.placeFaces(schema, engine.makeLookup(schema, current.vars), body, faces, await getAssetNameSet(t));
       if (r.placed) { lastAux.status = `${lastAux.status || ''} · 🖼 빠진 그림 ${r.placed}장 채움`; console.log('[simcore] 빠진 그림 채움:', r.placed + '장'); }
       return head + r.text;
     } catch (e) { console.log('[simcore] 빠진 그림 처리 오류:', e.message); return content; }
   }
   /** 늦게 온 보조 답(지연 경로)의 faces — 이미 저장된 메시지에 소급한다. 그 자리가 그 응답이 아니면 손대지 않는다 */
-  async function fillSaved(chaIdx, chatIdx, outIndex, faces) {
+  async function fillSaved(t, outIndex, faces) {
     if (!Array.isArray(faces) || !faces.length) return;
-    const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx), msg = chat?.message?.[outIndex];
+    const chat = await turnSpot(t), msg = chat?.message?.[outIndex];
     if (!msg || msg.role !== 'char' || typeof msg.data !== 'string' || !msg.data.includes(`⟦simcore:${outIndex}⟧`)) return;
-    const bare = stripMarkers(msg.data), full = await fillFaces(bare, faces);
-    if (full === bare) return;
-    msg.data = full + `\n\n⟦simcore:${outIndex}⟧`;
-    await Risuai.setChatToIndex(chaIdx, chatIdx, chat);
+    const bare = stripMarkers(msg.data), full = await fillFaces(bare, faces, t);
+    if (full !== bare) await putText(t, outIndex, full);
+  }
+  /** 저장된 그 응답의 글을 갈아 쓴다 — ‹ ›로 넘겼다 돌아와도 남게 그 글의 자리(swipes)에도 (v1.59.0). 그사이 다른 글이 됐으면 손대지 않는다 */
+  async function putText(t, outIndex, text) {
+    const chat = await turnSpot(t), msg = chat?.message?.[outIndex];
+    if (!msg || msg.role !== 'char' || typeof msg.data !== 'string' || replaced(t, msg)) return;
+    msg.data = text + `\n\n⟦simcore:${outIndex}⟧`;
+    if (Array.isArray(msg.swipes) && typeof msg.swipes[msg.swipeId] === 'string') msg.swipes[msg.swipeId] = msg.data;
+    if (viewing(t)) drawn.delete(outIndex);   // 우리가 고친 것 — 글이 달라졌다고 채팅을 다시 읽지 않는다
+    await Risuai.setChatToIndex(t.chaIdx, t.chatIdx, chat);
   }
 
   // ── 마커 유실 자가 복구 (v0.89.2) ──
@@ -49603,20 +49977,17 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   //   · 어떤 마커든 있으면 손대지 않는다 (리롤로 새 마커가 붙은 메시지)
   //   · turnBusy 중엔 손대지 않는다 (다음 턴 파이프라인이 도는 중 — 다음 기회에 본다)
   //   · 그 자리에 char 메시지가 없으면 손대지 않는다 (리롤로 지워진 중)
-  function scheduleMarkerHeal(outIndex) {
-    const sess0 = session; // 다른 채팅으로 옮긴 뒤 그 채팅의 메시지에 마커를 붙이지 않는다 (v1.14.7, 영역 3 #16)
+  function scheduleMarkerHeal(t, outIndex) {
     const attempt = async (label) => {
       try {
-        if (turnBusy || !session || session !== sess0) return;
-        const ca = await Risuai.getCurrentCharacterIndex();
-        const ci = await Risuai.getCurrentChatIndex();
-        const chat = await Risuai.getChatFromIndex(ca, ci);
+        if (working || (turn && turn !== t && !turn.done)) return;
+        const chat = await turnSpot(t);   // 다른 채팅으로 옮긴 뒤 그 채팅의 메시지에 마커를 붙이지 않는다 (v1.14.7, 영역 3 #16)
         const msg = chat?.message?.[outIndex];
         if (!msg || msg.role !== 'char') return;
         if (typeof msg.data !== 'string' || hasMarker(msg.data)) return;
         // 잘린 꼬리(`⟦simcore:`)가 남아 있으면 지우고 성한 것으로 갈아 붙인다 (v1.9.27 포켓리스)
         msg.data = stripMarkers(msg.data) + `\n\n⟦simcore:${outIndex}⟧`;
-        await Risuai.setChatToIndex(ca, ci, chat);
+        await Risuai.setChatToIndex(t.chaIdx, t.chatIdx, chat);
         console.log(`[simcore] 마커 유실 복구 (${label}):`, outIndex);
       } catch (e) { console.log('[simcore] 마커 복구 실패:', e.message); }
     };
@@ -49630,34 +50001,30 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // → 부분 호출은 마커만 붙이고, 호출이 잠잠해진 뒤(SETTLE_MS + 안정성 이중 확인) 저장된
   //   실물 메시지를 최종본으로 삼아 **한 번만** 확정 처리한다. 이미지는 소급 삽입.
   const SETTLE_MS = 1200;
-  let outSettle = null;          // { key, chaIdx, chatIdx, outIndex, content, sess, timer }
+  let outSettle = null;          // { key, t(보낸 채팅의 묶음), outIndex, content, timer }
   let outSettleRunning = null;   // 확정 처리 진행 중 promise (flush 대기용)
   let lastSettledKey = null;     // 같은 턴의 늦은 조각으로 두 번 확정하지 않는 걸쇠 (새 턴에 해제)
   let turnProcessedKey = null;   // 이 턴에서 processTurnOutput을 이미 굴린 채팅(cha:chat) — 재진입 차단 (v1.7.5, 새 턴에 해제)
 
-  function scheduleOutputSettle(chaIdx, chatIdx, outIndex, content) {
-    const key = `${chaIdx}:${chatIdx}:${outIndex}`;
+  function scheduleOutputSettle(t, outIndex, content) {
+    const key = `${t.sess.store.p}:${outIndex}`;
     if (key === lastSettledKey) return;   // 이미 확정한 턴의 늦은 조각 (defer 후처리 설정 등)
     if (outSettle && outSettle.key !== key) { clearTimeout(outSettle.timer); outSettle = null; }
     if (outSettle) {
       outSettle.content = content;
       clearTimeout(outSettle.timer);
     } else {
-      outSettle = { key, chaIdx, chatIdx, outIndex, content, sess: session, timer: null };
+      outSettle = { key, t, outIndex, content, timer: null };
     }
     outSettle.timer = setTimeout(() => { finalizeOutputSettle(false); }, SETTLE_MS);
   }
 
-  async function readSavedOutText(s) {
+  /** 저장된 그 응답 → { chat, msg, text }. 저장 전이거나 못 읽으면 text가 null */
+  async function readSavedOut(s) {
     try {
-      const chat = await Risuai.getChatFromIndex(s.chaIdx, s.chatIdx);
-      const msg = chat?.message?.[s.outIndex];
-      if (msg && msg.role === 'char' && typeof msg.data === 'string') {
-        const bare = stripMarkers(msg.data);
-        if (bare) return bare;
-      }
-    } catch { /* 저장 전이거나 읽기 실패 — null로 */ }
-    return null;
+      const chat = await turnSpot(s.t), msg = chat?.message?.[s.outIndex];
+      return { chat, msg, text: (msg?.role === 'char' && typeof msg.data === 'string' && stripMarkers(msg.data)) || null };
+    } catch { return { chat: null, msg: null, text: null }; }
   }
 
   async function finalizeOutputSettle(immediate) {
@@ -49666,53 +50033,54 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     outSettle = null;                      // 선점 — 같은 턴이 두 번 돌지 않는다
     clearTimeout(s.timer);
     let rearmed = false;                   // 재무장으로 끝난 확정은 turnBusy를 내리지 않는다 (v1.14.10)
+    const { t } = s;                       // 보고 있는 채팅이 바뀌었어도 보낸 채팅의 것으로 확정한다 (v1.59.0)
     const run = (async () => {
+      let gone = false;
+      working++;
       try {
-        if (!session || s.sess !== session) return;   // 확정 전에 캐릭터가 바뀜 — 이 턴은 버린다
-        let text = await readSavedOutText(s);
+        let now = await readSavedOut(s);
         if (!immediate) {
           // 리수 깃발이 으뜸 (v1.14.10) — 숨은 탭에선 rAF가 멈춰 저장 글도 editoutput도 멎지만 우리 타이머는 돌아, 생성 중인데
           // 앞부분만으로 확정하고 꼬리를 영영 잃었다(이미지 봇은 부분 글로 덮어 소실). 아직 스트리밍이면 재무장만
-          try {
-            const c0 = await Risuai.getChatFromIndex(s.chaIdx, s.chatIdx);
-            if (c0?.isStreaming === true) {
-              if (!outSettle) outSettle = { ...s, timer: setTimeout(() => finalizeOutputSettle(false), SETTLE_MS) };
-              rearmed = true;
-              return;
-            }
-          } catch { /* 깃발을 못 읽으면 종전 방식 */ }
+          if (now.chat?.isStreaming === true) {
+            if (!outSettle) outSettle = { ...s, timer: setTimeout(() => finalizeOutputSettle(false), SETTLE_MS) };
+            turnBusyAt = Date.now();       // 글이 잠깐 쉬는 것이지 죽은 턴이 아니다
+            rearmed = true;
+            return;
+          }
           // 안정성 이중 확인: 생성이 잠깐 쉰 것일 수 있다 — 더 기다려 같은 값일 때만 확정
           await sleep(400);
-          const again = await readSavedOutText(s);
-          if (again !== text) {
+          const again = await readSavedOut(s);
+          if (again.text !== now.text) {
             if (!outSettle) {   // 아직 자라는 중 — 재무장 (핸들러 호출이 더 안 와도 다시 본다)
-              outSettle = { ...s, content: again ?? s.content, timer: setTimeout(() => finalizeOutputSettle(false), SETTLE_MS) };
+              outSettle = { ...s, content: again.text ?? s.content, timer: setTimeout(() => finalizeOutputSettle(false), SETTLE_MS) };
             }
             rearmed = true;
             return;
           }
+          now = again;
         }
+        // 리롤을 멈춰 원본이 돌아왔거나 유저가 그 글을 지웠다 (v1.59.0) — 없는 글이다. 돌아온 원본을 이 턴의 답으로 알고 보조를 또 부르고, 그 뒤에 산 것까지 지웠다
+        gone = t.msgId != null && !!now.chat && (!now.msg || replaced(t, now.msg));
+        if (gone) return;
         // 저장 실물이 없으면(비정상·테스트 하네스) 마지막 부분 텍스트로라도 굴린다
-        if (text == null) text = stripMarkers(s.content);
+        const text = now.text ?? stripMarkers(s.content);
         lastSettledKey = s.key;
-        const chat = await Risuai.getChatFromIndex(s.chaIdx, s.chatIdx);
-        const r = await processTurnOutput(s.chaIdx, s.chatIdx, s.outIndex, text, chat);
+        const r = await processTurnOutput(t, s.outIndex, text, now.chat);
         // 이미지 삽입 등으로 본문이 달라졌으면 저장된 메시지에 소급 반영 (마커 보존)
-        if (r && typeof r.content === 'string' && r.content !== text) {
-          const c2 = await Risuai.getChatFromIndex(s.chaIdx, s.chatIdx);
-          const msg = c2?.message?.[s.outIndex];
-          if (msg && msg.role === 'char' && typeof msg.data === 'string') {
-            msg.data = r.content + `\n\n⟦simcore:${s.outIndex}⟧`;
-            await Risuai.setChatToIndex(s.chaIdx, s.chatIdx, c2);
-          }
-        }
+        if (r && typeof r.content === 'string' && r.content !== text) await putText(t, s.outIndex, r.content);
+        if (viewing(t)) repaint();   // 글이 안 바뀌면 리수는 다시 안 그린다 (v1.59.0) — 확정된 값이 다음 글이 올 때까지 상태창에 안 나타났다
         console.log('[simcore] 스트리밍 턴 확정 처리 완료:', s.key);
       } catch (e) {
         console.log('[simcore] 스트리밍 턴 확정 오류:', e.message);
       } finally {
+        working--;
         if (!rearmed) {
           turnBusy = false;                // 이 턴의 busy는 여기서 푼다 (핸들러가 아니라)
-          scheduleMarkerHeal(s.outIndex);
+          turnOver(t);
+          try { await t.sess.store.b.remove(t.sess.store.p + ':open'); } catch { /* 다음 로드가 글의 id를 보고 지운다 */ }
+          if (!gone) scheduleMarkerHeal(t, s.outIndex);
+          else if (viewing(t)) { try { await standAt(await turnSpot(t)); repaint(lastWindows()); } catch { /* 다음 말에서 맞춘다 */ } }
         }
       }
     })();
@@ -49733,16 +50101,29 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   try { globalThis.__simcoreDrainTurn = flushOutputSettle; } catch { /* 전역이 막힌 환경 */ }
 
   // ── ②③ 응답: 보조 모델 → 상태 갱신 → 마커 부착 ────────────
+  /** 전송 훅이 안 도는 환경(replacer 권한 거부) — 보고 있는 채팅을 이 응답의 채팅으로 본다. 끝나면 다음 응답은 새로 잡는다 */
+  function turnFromView() {
+    const at = spotOfView();
+    turn = at && { ...at, out: -1, seq: null, packNames: modulePackState.moduleAssetNames, loose: true };
+    if (turn) { turn.no = ++turnNo; newest.set(turn.sess.store.p, turn.no); turnBusy = true; turnBusyAt = Date.now(); }
+    return turn;
+  }
   await Risuai.addRisuScriptHandler('output', async (content) => {
-    if (!session) { turnBusy = false; return content; }
     if (nonTurnRequest) return content; // 이어쓰기·루아 LLM()·미리보기의 응답 — 정산하면 send 스냅샷 재계산으로 그 뒤 조작이 사라진다 (v1.14.10)
-    if (turnBusy) turnBusyAt = Date.now();   // 글이 오고 있다 — 2분 셈은 마지막 조각부터. 긴 답 + 보조가 2분을 넘기면 그사이 턴 중 가드가 풀렸다 (v1.58.1)
+    const t = turn && !(turn.loose && turn.done) ? turn : turnFromView();   // 보낼 때 잡은 채팅 — 지금 보고 있는 채팅이 아니다 (v1.59.0)
+    if (!t) { turnBusy = false; return content; }
+    turnBusyAt = Date.now();   // 글이 오고 있다 — 2분 셈은 마지막 조각부터. 긴 답 + 보조가 2분을 넘기면 그사이 턴 중 가드가 풀렸다 (v1.58.1)
+    // 이 턴의 글이라고 한 번 판정했으면 다음 조각부터는 채팅을 안 읽는다 (v1.59.0) — 조각마다 통째로 베꼈고, 리스바드는 글이 달라질 때마다 서버까지 다녀온다.
+    // 자리는 안 움직인다(리수도 처음 잡은 번호에 쓴다). 앞머리가 이어지지 않는 글(남이 돌린 훅)과 확정이 끝난 뒤의 조각만 아래에서 다시 판정한다
+    if (t.stream && !t.done) {
+      const body = stripMarkers(content);
+      if (body.startsWith(t.head)) { t.head = body.slice(0, 40); scheduleOutputSettle(t, t.out, body); return body + `\n\n⟦simcore:${t.out}⟧`; }
+    }
     let outIndexRef = null;   // catch·finally에서도 마커 자리를 알아야 한다
     let deferred = false;     // 스트리밍 — 확정은 settle이 한다
+    working++;
     try {
-      const chaIdx = await Risuai.getCurrentCharacterIndex();
-      const chatIdx = await Risuai.getCurrentChatIndex();
-      const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
+      const chat = await turnSpot(t);
       const msgs = chat?.message ?? [];
       // outIndex/스트리밍 판정 (리수 index.svelte.ts 실측 — v1.0.1):
       //  · 비스트리밍: editoutput은 push **전**에 한 번 → outIndex = length, 여기서 전부 처리
@@ -49751,7 +50132,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       const last = msgs.length ? msgs[msgs.length - 1] : null;
       let streaming = false;
       let outIndex = msgs.length;
-      if (last && last.role === 'char' && typeof last.data === 'string') {
+      if (!chat) outIndex = t.out;   // 보낸 채팅을 지웠으면 보낼 때 잡은 자리 (v1.59.0)
+      if (last && last.role === 'char' && !last.isComment && typeof last.data === 'string') {
         const bare = stripMarkers(last.data);
         // ① 리수의 깃발이 으뜸 — chat.isStreaming은 스트림 시작에 true, finally에 false
         //    (index.svelte.ts 실측: 1.8.1·1.11.2 동일). 글자 비교와 달리 카드 정규식에 안 흔들린다.
@@ -49764,20 +50146,25 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           streaming = true; outIndex = msgs.length - 1;
         }
       }
+      if (t.stream && !streaming) { deferred = true; return content; }   // 이 턴의 글은 따로 있고 그것과도 다르다 — 남의 글이다. 확정은 그대로 기다린다
       outIndexRef = outIndex;
+      t.seen = true;
       // 들어온 글에 마커 자국이 있으면(우리 반환값을 도로 먹이는 프론트·잘려 저장된 꼬리) 전부 걷고
       // 우리가 끝에 하나만 새로 붙인다 — "마커는 완성형 하나, 항상 끝" (v1.9.27)
       const body = stripMarkers(content);
       if (streaming) {
         deferred = true;
-        scheduleOutputSettle(chaIdx, chatIdx, outIndex, body);
-        lastOutIndex = outIndex;
+        if (!t.stream) { try { await t.sess.store.b.set(t.sess.store.p + ':open', JSON.stringify({ out: outIndex, id: last.chatId ?? null })); } catch { /* 못 적으면 끊겼을 때 out이 없는 것으로만 안다 */ } }
+        Object.assign(t, { stream: true, msgId: last.chatId ?? null, head: body.slice(0, 40) });
+        await placeTurn(t, outIndex, chat);
+        scheduleOutputSettle(t, outIndex, body);
+        if (viewing(t)) lastOutIndex = outIndex;
         return body + `\n\n⟦simcore:${outIndex}⟧`;
       }
       // 판정이 빗나가 청크마다 여기로 떨어져도 processTurnOutput의 턴당 1회 가드가 두 번째부터
       // 막는다 (v1.7.5) — 마커만 붙어 나간다.
-      const r = await processTurnOutput(chaIdx, chatIdx, outIndex, body, chat);
-      lastOutIndex = outIndex;
+      const r = await processTurnOutput(t, outIndex, body, chat);
+      if (viewing(t)) { lastOutIndex = outIndex; drawn.delete(outIndex); }
       return r.content + `\n\n⟦simcore:${outIndex}⟧`;
     } catch (e) {
       console.log('[simcore] output 오류:', e.message);
@@ -49785,17 +50172,41 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       // (표시 핸들러는 마커가 있으면 현재 상태를 그린다. 마커가 없으면 그 메시지의 상태창이 영영 실종)
       return outIndexRef != null ? stripMarkers(content) + `\n\n⟦simcore:${outIndexRef}⟧` : content;
     } finally {
+      working--;
       // 스트리밍 확정이 걸려 있으면 busy를 유지한다 — finalize의 finally가 푼다
       if (!deferred) {
         turnBusy = false;                // 실패해도 반드시 풀어야 전환 감지가 영영 멈추지 않는다
-        if (outIndexRef != null) scheduleMarkerHeal(outIndexRef);
+        turnOver(t);
+        if (outIndexRef != null) scheduleMarkerHeal(t, outIndexRef);
       }
     }
   });
+  /** 턴이 끝났다 — 이 뒤에 잠깐 그려지는 것은 이 응답 때문이다. 기다리는 사이 앞에 새 채팅이 끼어들었으면 보이는 것은 다른 채팅이다 */
+  function turnOver(t) {
+    t.done = true;
+    if (viewing(t)) { calmUntil = Date.now() + 1500; unsure = `${t.chaIdx}:${t.chatIdx}` !== viewSig; }
+  }
+  /**
+   * 보낼 때의 상태를 이 응답의 자리에 놓는다 (v1.59.0) — 기다리는 사이 2분이 지나 앞 응답의 상태로 되섰거나(늦게라도 온 답은 보낼 때의 상태에서 이어진다),
+   * 유저가 앞 글을 지워 자리가 당겨졌을 수 있다
+   */
+  async function placeTurn(t, outIndex, chat) {
+    const { sess } = t, from = t.out;
+    t.out = outIndex;
+    if (t.loose || (sess.sent !== null && from === outIndex)) return;
+    const st = await sess.store.load('send', from - 1);
+    if (!st) return;
+    if (from !== outIndex) {
+      t.off = await realignTimeline(chat, lastReplyAt((chat?.message ?? []).slice(0, outIndex)), '응답', { rewrite: false, sess });
+      await sess.store.save('send', outIndex - 1, st);
+    }
+    sess.current = engine.reconcileState(sess.schema, st);
+    sess.sent = outIndex - 1;
+  }
 
   // ── 이번 응답을 보조에게 묻기 ── (v1.58.0에 processTurnOutput에서 떼었다 — [🔄 다시 반영]이 같은 길을 쓴다)
   /** 물어볼 글과 출력 상한. msgs = 이 응답 앞까지의 메시지, narr = 생각을 뗀 응답, state = 전송 단계가 끝난 상태. 반환 { prompt, cap, seenText } */
-  function auxTurn(msgs, narr, state) {
+  function auxTurn(msgs, narr, state, schema) {
     let lastUserText = null, lastUserIdx = -1;
     for (let i = msgs.length - 1; i >= 0; i--) {
       if (msgs[i].role === 'user') { lastUserText = msgs[i].data; lastUserIdx = i; break; }
@@ -49834,13 +50245,16 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
    * 보조를 부른다. 잠깐 끊긴 것이면 한 번 더(runLLMModel은 리수의 재시도를 안 탄다), 못 읽을 답이면 JSON만 다시 청하고, 잘렸으면 상한을 늘려 한 번 더.
    * 반환: 읽을 수 있는 답(글) | { blocked } | { miss: 까닭 }
    */
+  // 다 합쳐 180초까지만 기다린다 (v1.59.0) — 보조가 끝내 답하지 않으면 비스트리밍은 본문조차 안 나타났고, 스트리밍은 다음 말이 영영 안 나갔다. 넘으면 못 받은 것으로 알린다
+  const AUX_WAIT_MS = 180000;
   async function auxAsk(prompt, cap, setup = false) {
     const read = setup ? engine.parseSetupResponse : engine.parseAuxResponse;
-    let text = await callAuxLLM(prompt, cap);
-    if (text === null && engine.auxFailure(lastAux.fail).kind === 'down') {
+    const until = Date.now() + AUX_WAIT_MS, ask = (p, c) => callAuxLLM(p, c, null, { waitMs: Math.max(1000, until - Date.now()) });
+    let text = await ask(prompt, cap);
+    if (text === null && !lastAux.slow && engine.auxFailure(lastAux.fail).kind === 'down') {
       console.log('[simcore] 보조 호출이 끊겼다 — 한 번 더');
       await sleep(1500);
-      text = await callAuxLLM(prompt, cap);
+      text = await ask(prompt, cap);
     }
     if (text && text.blocked) return text;
     if (typeof text !== 'string') return { miss: engine.auxFailure(lastAux.fail) };
@@ -49848,7 +50262,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       // 긴 응답인데 못 읽었다 = 완성된 항목 하나 없이 잘렸을 가능성 — 상한을 곱절로 다시 (v1.9.8)
       const retryCap = text.length > 200 ? cap * 2 : cap;
       console.log('[simcore] 보조 응답 JSON 파싱 실패 — 재시도(상한 ' + retryCap + '). 원문:', text.slice(0, 200));
-      text = await callAuxLLM(prompt + `\n\n주의: 반드시 ${setup ? '{"values":{...},"reasons":{...}}' : '{"changes":{...},"reasons":{...}}'} 형식의 JSON만 출력하라. 다른 텍스트 금지.`, retryCap);
+      text = await ask(prompt + `\n\n주의: 반드시 ${setup ? '{"values":{...},"reasons":{...}}' : '{"changes":{...},"reasons":{...}}'} 형식의 JSON만 출력하라. 다른 텍스트 금지.`, retryCap);
       if (typeof text !== 'string') return { miss: engine.auxFailure(lastAux.fail) };
       if (!read(text)) { lastAux.status = '보조 모델의 답을 못 읽음 — 오류'; lastAux.applied = 0; return { miss: engine.auxFailure(text, true) }; }
     }
@@ -49856,15 +50270,47 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       // 잘린 응답 (v1.14.6) — 구제는 거래 반쪽(gold −300만 들어가고 검은 없음)을 낳을 수 있다. 상한을 곱절로 한 번 더 받아 보고
       // 온전하면 그걸 쓴다. 그래도 잘리면 구제본 그대로 (경고는 부르는 쪽에서).
       console.log('[simcore] 보조 응답 잘림 — 상한 곱절(' + (cap * 2) + ')로 재시도');
-      const again = await callAuxLLM(prompt + '\n\n주의: 직전 출력이 상한에 잘렸다. reasons를 더 짧게, JSON만 다시 출력하라.', cap * 2);
+      const again = await ask(prompt + '\n\n주의: 직전 출력이 상한에 잘렸다. reasons를 더 짧게, JSON만 다시 출력하라.', cap * 2);
       const p2 = typeof again === 'string' ? read(again) : null;
       if (p2 && !p2.truncated) return again;
     }
     return text;
   }
 
+  /**
+   * 응답 처리가 끝난 뒤에 온 결과(루아 브리지 · 지연 호출)를 얹을 세션 (v1.59.0) — 보고 있는 채팅이 아직 그 응답에 서 있으면 그 세션, 다른 채팅을 보고 있으면 보낸 채팅의
+   * 저장본에서 다시 세운 것. 그 위에 다음 턴이 시작됐으면 null — 얹으면 그 턴과 어긋난다. 전엔 채팅을 옮긴 것만으로 말없이 버렸다
+   */
+  async function landOn(t, outIndex) {
+    while (loadingPromise) { try { await loadingPromise; } catch { /* 못 읽었으면 아래에서 저장본으로 */ } }
+    const { sess } = t;
+    if (newest.get(sess.store.p) !== t.no) return null;
+    if (viewing(t)) return lastOutIndex === outIndex && !turnBusy ? session : null;
+    const st = await sess.store.load('out', outIndex);
+    if (st) sess.current = engine.reconcileState(sess.schema, st);
+    return sess;
+  }
+  /** landOn으로 얹은 결과를 채팅 변수와, 그사이 돌아온 화면에 */
+  async function landed(t, sess, outIndex) {
+    if (sess !== session) await handOver(t, outIndex);
+    await mirrorTurn(t);
+    try { await syncControls(); } catch {} // 소급 적용분(제안 포함)을 조작줄에 반영
+    if (viewing(t)) repaint();
+  }
+  /**
+   * 처리한 결과를 보고 있는 채팅에 넘긴다 — 그 채팅을 보고 있을 때만 true (v1.59.0). 나갔다 돌아왔거나 답을 기다리며 스키마를 적용해 세션을 다시 세웠으면 새 세션이 이어받는다
+   */
+  async function handOver(t, outIndex) {
+    while (loadingPromise) { try { await loadingPromise; } catch { /* 다음 로드가 저장본을 읽는다 */ } }   // 막 읽는 중인 로드는 이 결과보다 앞의 것을 읽었을 수 있다
+    if (!viewing(t)) return false;
+    if (session !== t.sess) { session.current = engine.reconcileState(session.schema, JSON.parse(JSON.stringify(t.sess.current))); session.sent = null; repaint(null, true); }
+    lastOutIndex = outIndex; swiped = false; popped = null;
+    return true;
+  }
+
   /** 응답 처리가 끝난 뒤에 온 델타를 지금 상태 위에 얹는다 (지연 호출 · 손댄 뒤의 다시 반영). 반환: 바뀐 것들 또는 null(못 읽음) */
-  async function applyLate(text, { outIndex, seenText, ca, ci }) {
+  async function applyLate(text, { t, sess, outIndex, seenText }) {
+    const here = isView(sess), session = sess, { schema } = sess;   // 이 안의 session · schema는 얹을 채팅의 것 (processTurnOutput과 같다)
     const parsed = engine.parseAuxResponse(text);
     if (!parsed) { console.log('[simcore] 지연 응답 JSON 파싱 실패:', text.slice(0, 150)); return null; }
     if (parsed.truncated) console.log('[simcore] 지연 응답 잘림 — 완성된 항목만 반영');
@@ -49884,7 +50330,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       msgrMod.applyDelta(schema, session.current, parsed.msgr);
     }
     // 라이브 채팅 (v1.42.0) — 후원은 응답 단계가 이미 붙였다
-    if (parsed.stream && streamMod.streamConfig(schema)) { streamMod.applyLines(schema, session.current, parsed.stream); castPaint().catch(() => {}); }
+    if (parsed.stream && streamMod.streamConfig(schema)) { streamMod.applyLines(schema, session.current, parsed.stream); if (here) castPaint().catch(() => {}); }
     // 의뢰판 게시 (v1.7.9) — 지연 경로에서도 적용
     if (parsed.quests && questMod.questConfig(schema)) {
       questMod.applyOffers(schema, session.current, parsed.quests, { now: questMod.nowOf(schema, session.current, engine.makeLookup) });
@@ -49898,11 +50344,10 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (parsed.truncated) lastAux.status = `${lastAux.status || ''} · ⚠ 지연 응답이 잘려 완성된 항목만 반영`;
     if (amended.rejected?.length) lastAux.status = `${lastAux.status || ''} · ⛔ 거부 ${amended.rejected.length}건: ${amended.rejected.slice(0, 4).map((x) => `${x.id}(${x.why})`).join(', ')}`;
     await session.store.save('out', outIndex, amended.state);
-    lastChangeLog = [...lastChangeLog, ...amended.changeLog];
+    if (here) lastChangeLog = [...lastChangeLog, ...amended.changeLog];
     lastAux.applied = amended.changeLog.length;
-    await mirrorVars(ca, ci);
-    try { await fillSaved(ca, ci, outIndex, parsed.faces); } catch (e) { console.log('[simcore] 빠진 그림 소급 실패:', e.message); }
-    try { await syncControls(); } catch {} // 소급 적용분(제안 포함)을 조작줄에 반영
+    await landed(t, sess, outIndex);
+    try { await fillSaved(t, outIndex, parsed.faces); } catch (e) { console.log('[simcore] 빠진 그림 소급 실패:', e.message); }
     console.log('[simcore] 델타 지연 적용:', amended.changeLog.length + '건',
       amended.changeLog.map((c) => c.id).join(', ') || '(없음)');
     return amended.changeLog;
@@ -49919,66 +50364,127 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
   // ── ⚠ 보조가 답하지 못한 응답 (v1.58.0) ── 입력창 위에 알리고, 본문은 둔 채 상태만 다시 받는다
   /** 응답 처리가 끝난 뒤에 실패한 것(지연 호출 · 루아 브리지)을 스냅샷에 적고 알린다 */
-  async function markMiss(sess, outIndex, miss, mark = null) {
-    if (!sess || sess !== session || lastOutIndex !== outIndex || !session.current) return;
-    session.current.meta.auxMiss = { ...miss, mark: mark ?? stateMark(session.current) };
-    await session.store.save('out', outIndex, session.current);
+  // 저장본을 불러와 표식만 얹는다 (v1.59.0) — 전엔 지금 상태를 통째로 적어서, 다음 말의 답을 기다리는 사이 표식이 오면 전송 단계까지 돈 상태가 앞 응답의 저장본이 됐다(소식이 사라지고 리롤이 갈라진다)
+  async function markMiss(t, outIndex, miss) {
+    const { sess } = t, st = await sess.store.load('out', outIndex);
+    if (!st?.meta) return;
+    st.meta.auxMiss = { ...miss, mark: stateMark(st) };
+    await sess.store.save('out', outIndex, st);
+    if (!viewing(t) || lastOutIndex !== outIndex || turnBusy || session.sent !== null) return;
+    session.current.meta.auxMiss = st.meta.auxMiss;
     await updateControlStrip();
   }
-  async function blockedMiss(sess, outIndex) {
-    const char = await Promise.resolve(Risuai.getCharacter()).catch(() => null);
-    await markMiss(sess, outIndex, { kind: hasLuaBridge(char) ? 'switch' : 'blocked' });
+  async function blockedMiss(t, outIndex) {
+    const char = await turnChar(t).catch(() => null);
+    await markMiss(t, outIndex, { kind: hasLuaBridge(char) ? 'switch' : 'blocked' });
+  }
+  /**
+   * 처리하다 끊긴 응답 (v1.59.0) — 보조를 기다리는 사이 새로고침하거나 창을 닫으면 글은 남고 상태만 빠졌는데 아무 말이 없었다. 다시 열 때 표식을 세워 알림과
+   * [🔄 다시 반영]으로 잇는다. 정기 계산은 보조가 답하지 못한 응답과 똑같이 여기서 돈다. 반환: 세웠나.
+   * 그 자리에 저장본(out)이 있어도 리롤로 갈린 옛 응답의 것일 수 있다 — 스트리밍을 시작할 때 적어 둔 표시(:open)의 글 id가 지금 글과 같으면 끊긴 것이다
+   */
+  async function noteCut(chat, n) {
+    const sess = session, msgs = chat?.message ?? [], msg = msgs[n];
+    if (!sess || turnOf(sess)) return false;
+    let open = null;
+    try { open = JSON.parse((await sess.store.b.get(sess.store.p + ':open')) || 'null'); if (open) await sess.store.b.remove(sess.store.p + ':open'); } catch { open = null; }
+    if (n < 1 || msg?.role !== 'char' || !String(msg.data ?? '').includes(`⟦simcore:${n}⟧`)) return false;
+    const cut = !!open && open.out === n && open.id != null && open.id === msg.chatId;
+    const send = !cut && (await sess.store.load('out', n)) ? null : await sess.store.load('send', n - 1);
+    if (!send) return false;
+    const mode = await resolveAuxMode(), narr = engine.dropThoughts(stripMarkers(msg.data)), setup = await sess.isSetupTurn(n);
+    const work = mode !== 'off' && (setup || engine.auxHasWork(sess.schema, send, narr)), miss = work ? { kind: mode === 'lua' ? 'bridge' : 'cut' } : null;
+    if (setup) await sess.onSetupOutput(n, null, miss);
+    else await sess.onOutput(n, null, null, [narr, [...msgs.slice(0, n)].reverse().find((m) => m.role === 'user')?.data].filter(Boolean).join('\n'), miss);
+    if (session !== sess) return false;
+    lastOutIndex = n;
+    await followProfile(n);
+    console.log('[simcore] 처리하다 끊긴 응답', n, miss ? '— 다시 반영할 수 있다' : '');
+    return true;
+  }
+  /**
+   * 마지막 응답을 다른 글로 넘겼나 (‹ ›, v1.59.0) — 그래도 상태는 넘기기 전 글의 것이다. 상태를 읽은 글은 늘 마지막에 받은 것이고(리롤은 끝에 쌓인다),
+   * [다시 반영]으로 다른 글을 읽었으면 그 번호를 적어 둔다. 글이 아니라 번호만 본다 — 오타를 고친 것에는 안 뜬다
+   */
+  async function lookSwipe(chat) {
+    if (turnBusy) return;   // 보내거나 다시 반영하면 거기서 걷는다. 다른 채팅의 전송을 준비하는 틈에 이 채팅의 알림을 걷지 않게
+    const sess = session, msgs = chat?.message ?? [], n = lastReplyAt(msgs), msg = msgs[n], len = msg?.swipes?.length ?? 0, kept = sess?.current?.meta?.swipe;
+    let off = len > 1 && Number.isInteger(msg.swipeId) && msg.swipeId !== (Number.isInteger(kept) && kept < len ? kept : len - 1)
+      && n === lastOutIndex && !msgs.slice(n + 1).some((m) => !m.isComment);
+    if (off) off = await resolveAuxMode() === 'aux' && !!(await sendOf(sess, n));
+    if (session !== sess || off === swiped) return;
+    swiped = off;
+    await updateControlStrip();
   }
 
+  /** 마지막 응답(n번)을 보낼 때의 상태 — 그 응답의 것이 아니면 null. 가운데 글을 지우고 누른 리롤이 멈추거나 실패하면, 되돌아온 글의 앞자리에 그 전송의 것이 있다 (v1.59.0) */
+  async function sendOf(sess, n) {
+    const st = await sess.store.load('send', n - 1), gap = (sess.current?.meta?.turn ?? 0) - (st?.meta?.turn ?? 0);
+    return st && (gap === 1 || gap === 0) ? st : null;   // 0 = AI 최초설정은 턴을 안 센다
+  }
   /**
    * 마지막 응답을 보조에게 다시 묻는다. 그 뒤로 손댄 것이 없으면 전송 때 상태에서 통째로 다시 계산한다 — 처음부터 답이 온 것과 같고, 정기 틱 · 이벤트가 두 번 돌지 않는다.
    * 손댄 것(산 것 · 고친 값)이 있으면 지금 상태 위에 얹는다. 못 받은 표식이 없는 응답(패널에서 누른 것)은 늘 통째로 — 얹으면 두 번 센다.
+   * 도는 동안은 턴 중과 같이 잠근다 (v1.59.0) — 답이 오면 전송 때 상태에서 다시 계산하므로, 그사이 산 것 · 고친 값은 "샀어요"라고 해 놓고 되돌아갔다.
+   * 그사이 유저가 말을 보내면 막지 않고 늦은 답을 버린다 — 보낸 말이 먼저다.
    * 반환 { ok: true, count } | { ok: false, why, told } — told: 까닭을 입력창 위 알림이 이미 말한다
    */
   async function redoAux() {
-    const no = (why, told = false) => ({ ok: false, why, told });
-    if (!session || !session.current) return no('이 채팅의 상태를 아직 못 읽었어요.');
-    if (auxRedo) return no('지금 반영하는 중이에요.', true);
-    if (turnBusy || outSettle || outSettleRunning) return no(TURN_BUSY_MSG);
+    const no = (why, told = false) => ({ ok: false, why, told }), at = turnNo;
+    await toView();
+    if (!inView() || !session.current) return no('이 채팅의 상태를 아직 못 읽었어요.');
+    if (auxRedo) return sameChat(auxRedo.sess, session) ? no('지금 반영하는 중이에요.', true) : no('다른 채팅의 응답을 반영하는 중이에요. 조금 뒤에 눌러 주세요.');
+    const taken = () => turnBusy || working || outSettle || outSettleRunning || (turn && turnOf(turn.sess)) || turnNo !== at;   // 다른 채팅의 답을 기다리는 중에도 — 늦게 끝난 쪽이 앞의 것을 덮지 않게
+    if (taken()) return no(TURN_BUSY_MSG);
     const mode = await resolveAuxMode();
     if (mode === 'off') return no('보조 모델을 꺼 둔 설정이에요 — 플러그인 설정의 aux_model_mode를 확인해 주세요.');
     if (mode === 'lua') return no('이 리수에서는 루아 브리지로 받아서, 리롤로만 다시 받을 수 있어요.');
-    const sess = session, ca = await Risuai.getCurrentCharacterIndex(), ci = await Risuai.getCurrentChatIndex();
-    const msgs = (await Risuai.getChatFromIndex(ca, ci))?.message ?? [], n = msgs.length - 1;
-    if (n < 1 || msgs[n]?.role !== 'char' || n !== lastOutIndex) return no('다시 반영할 응답이 없어요.');
-    const miss = sess.current.meta.auxMiss || null, send = await sess.store.load('send', n - 1);
+    const sess = session, t = { ...spotOfView(), packNames: modulePackState.moduleAssetNames };
+    const msgs = (await turnSpot(t))?.message ?? [], n = lastReplyAt(msgs), sw = msgs[n]?.swipes?.length > 1 && Number.isInteger(msgs[n].swipeId) ? msgs[n].swipeId : null;
+    if (n < 1 || n !== lastOutIndex || msgs.slice(n + 1).some((m) => !m.isComment)) return no('다시 반영할 응답이 없어요.');
+    const miss = sess.current.meta.auxMiss || null, send = await sendOf(sess, n);
     if (!miss && !send) return no('이 응답을 보낼 때의 기록이 남아 있지 않아요 — 리롤해 주세요.');
     const clean = !!send && (!miss || miss.mark === stateMark(sess.current));
     const base = clean ? engine.reconcileState(schema, send) : sess.current;
     const narr = engine.dropThoughts(stripMarkers(String(msgs[n].data ?? ''))), setup = await sess.isSetupTurn(n);
     if (!setup && !engine.auxHasWork(schema, base, narr)) return no('이 봇은 보조 모델에게 시킬 일이 없어요.');
     const vnCfg = vnMod.vnConfig(schema), scene = () => (vnCfg ? JSON.stringify(vnScene(schema, vnCfg, sess.current)) : ''), was = scene();
-    auxRedo = { n }; auxRedoNote = null; clearTimeout(auxRedoTimer);
+    if (sess !== session || taken()) return no(TURN_BUSY_MSG);   // 읽는 사이 말을 보냈다
+    let release = null;
+    auxRedo = { n, sess }; auxRedoNote = null; clearTimeout(auxRedoTimer);
+    turnBusy = true; turnBusyAt = Date.now(); working++;
     let res = null;
     try {
       await updateControlStrip();
       if (panelBuilt) renderPanel();
-      const q = setup ? { prompt: engine.buildSetupPrompt(schema, base, narr), cap: 500, seenText: null } : auxTurn(msgs.slice(0, n), narr, base);
+      const q = setup ? { prompt: engine.buildSetupPrompt(schema, base, narr), cap: 500, seenText: null } : auxTurn(msgs.slice(0, n), narr, base, schema);
       const a = await auxAsk(q.prompt, q.cap, setup);
-      if (sess !== session || lastOutIndex !== n || turnBusy) { console.log('[simcore] 다시 반영 — 그사이 채팅이 넘어가서 버린다'); return (res = no('그사이 다음 말을 보냈거나 채팅을 옮겨서 넣지 않았어요.')); }
+      if (sess !== session || lastOutIndex !== n || turnNo !== at) { console.log('[simcore] 다시 반영 — 그사이 채팅이 넘어가서 버린다'); return (res = no('그사이 다음 말을 보냈거나 채팅을 옮겨서 넣지 않았어요.')); }
       if (typeof a !== 'string') {
         const why = a.blocked ? { kind: 'blocked' } : a.miss;
         if (miss) sess.current.meta.auxMiss = { ...why, mark: miss.mark };
         if (miss) await sess.store.save('out', n, sess.current);
         return (res = no(engine.auxMissText(why).why, !!miss));
       }
+      auxRedo.landing = new Promise((r) => { release = r; });
       let log;
       if (clean) {
-        const keep = sess.current.meta, said = [...msgs.slice(0, n)].reverse().find((m) => m.role === 'user')?.data;
+        const { meta: keep, sheets } = sess.current, said = [...msgs.slice(0, n)].reverse().find((m) => m.role === 'user')?.data;
         const r = setup ? await sess.onSetupOutput(n, a) : await sess.onOutput(n, a, q.seenText, [narr, said].filter(Boolean).join('\n'));
         sess.current.meta.armed = keep.armed || {};   // 걸어 둔 액션 · 고른 선택지는 이어 준다
         if (keep.pendingChoicePick != null && sess.current.meta.pendingChoice && sess.current.meta.pendingChoice.id === keep.pendingChoice?.id) sess.current.meta.pendingChoicePick = keep.pendingChoicePick;
+        // 시트는 보조가 답하지 못한 뒤에도 혼자 갱신됐거나 유저가 고쳤을 수 있다 — 전송 때 상태에는 없으니 이어 주고, 벌써 갱신한 시트는 또 안 부른다 (v1.59.0)
+        if (miss && sheets && sess.current.sheets) {
+          for (const k of ['slots', 'prev', 'last']) if (sheets[k]) sess.current.sheets[k] = sheets[k];
+          const due = sess.current.meta.sheetDue;
+          if (due?.ids) { due.ids = due.ids.filter((id) => sheetMod.own(sheets.last, id)?.outIndex !== n); if (!due.ids.length) delete sess.current.meta.sheetDue; }
+        }
         await sess.store.save('out', n, sess.current);
         lastChangeLog = log = r.changeLog;
         if (!setup) {
           await followProfile(n);
-          try { await fillSaved(ca, ci, n, r.auxParsed?.faces); } catch (e) { console.log('[simcore] 빠진 그림 소급 실패:', e.message); }
-          try { await sheetScheduleFromOutput(n, ca, ci, mode, narr); } catch (e) { console.log('[simcore] 시트 갱신 예약 실패:', e?.message ?? e); }
+          try { await fillSaved(t, n, r.auxParsed?.faces); } catch (e) { console.log('[simcore] 빠진 그림 소급 실패:', e.message); }
+          try { await sheetScheduleFromOutput(t, n, mode, narr); } catch (e) { console.log('[simcore] 시트 갱신 예약 실패:', e?.message ?? e); }
         }
       } else if (setup) {
         const p = engine.parseSetupResponse(a), r = engine.setupPhase(schema, sess.current, p.values, p.reasons);
@@ -49986,20 +50492,24 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         sess.current = r.state;
         await sess.store.save('out', n, sess.current);
         lastChangeLog = log = r.changeLog;
-      } else log = await applyLate(a, { outIndex: n, seenText: q.seenText, ca, ci }) || [];
+      } else log = await applyLate(a, { t, sess, outIndex: n, seenText: q.seenText }) || [];
+      swiped = false;
+      if (sw !== null && sess.current.meta.swipe !== sw) { sess.current.meta.swipe = sw; await sess.store.save('out', n, sess.current); }   // 이 상태는 지금 보이는 글의 것이다 (v1.59.0)
       const count = log.filter((c) => c.source === 'llm' || c.source === 'setup').length;
       lastAux.applied = count;
       auxRedoNote = count ? `✓ 상태창에 반영했어요 — 바뀐 것 ${count}가지` : '✓ 다시 봤어요 — 바뀐 것은 없어요';
       auxRedoTimer = setTimeout(() => { auxRedoNote = null; updateControlStrip().catch(() => {}); }, 8000);
-      await mirrorVars(ca, ci);
-      if (vnCfg && scene() !== was) await redrawMessage(ca, ci, n);   // 장소가 바뀌었으면 배경도 다시 그린다
+      await mirrorTurn(t);
+      if (vnCfg && scene() !== was) await redrawMessage(t.chaIdx, t.chatIdx, n);   // 장소가 바뀌었으면 배경도 다시 그린다
       console.log('[simcore] 다시 반영:', count + '건', clean ? '(전송 때 상태에서)' : '(지금 상태 위에)');
       return (res = { ok: true, count });
     } catch (e) {
       console.log('[simcore] 다시 반영 오류:', e.message);
       return (res = no(`처리하다 오류가 났어요 — ${e.message}`));
     } finally {
-      auxRedo = null;
+      auxRedo = null; working--;
+      if (release) release();
+      if (turnNo === at && sess === session) turnBusy = false;   // 그사이 보낸 말이 있으면 잠금은 그 턴의 것이다
       try { await syncControls(); } catch (e) { console.log('[simcore] 조작 UI 갱신 실패:', e.message); }
       if (res?.ok) { try { await refreshStatusDom(); } catch { /* 다음 렌더에서 */ } }
       if (panelBuilt) renderPanel();
@@ -50016,32 +50526,35 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
   // 한 턴의 실제 처리 — 최초설정/보조 델타/틱·이벤트/이미지. 마커는 붙이지 않는다 (호출자 몫).
   // 비스트리밍은 output 핸들러가 인라인으로, 스트리밍은 finalizeOutputSettle이 한 번만 부른다.
-  async function processTurnOutput(chaIdx, chatIdx, outIndex, content, chat) {
+  // t = 보낼 때 잡은 묶음. 이 안의 session · schema는 **보낸 채팅의 것**이다 (v1.59.0) — 보고 있는 채팅의 것(바깥의 같은 이름)을 가린다
+  async function processTurnOutput(t, outIndex, content, chat) {
+      const session = t.sess; let schema = session.schema;
       // ── 턴당 1회 가드 (v1.7.5) — 어느 경로(인라인·스트리밍 확정·후처리 재호출)로 오든 한 전송에 한 정산 ──
       // 실사고: editoutput 정규식이 저장 글의 머리를 바꾸는 카드에서 output 핸들러의 글자 접두 판정이
       // 매 청크 빗나가 청크마다 여기까지 왔다 → 보조 호출·틱·이벤트가 한 턴에 수십 번 (상태 중복 갱신),
       // 메인 스트림은 보조 응답을 기다리느라 정지 (v1.0.1 증상 재발). lastSettledKey는 확정 경로만
       // 지켰고 인라인 재진입 방어가 없었다 (협업자 진단 그대로).
-      // 키는 outIndex를 안 넣고 채팅(cha:chat)까지만 — 판정이 빗나간 인라인은 length로, 뒤늦게 판정이
+      // 키는 outIndex를 안 넣고 채팅까지만 — 판정이 빗나간 인라인은 length로, 뒤늦게 판정이
       // 맞은 확정 경로는 length-1로 **같은 글을 다른 번호**로 부르므로 outIndex를 넣으면 둘 다 굴러간다.
       // 가드는 beforeRequest(새 턴·리롤)에서 풀린다. multiline 다중 응답은 첫 글만 굴린다.
-      const turnKey = `${chaIdx}:${chatIdx}`;
+      const turnKey = session.store.p;
       if (turnKey === turnProcessedKey) {
         console.log('[simcore] 같은 턴 재진입 차단 — 마커만 (outIndex', outIndex + ')');
         return { content };
       }
       turnProcessedKey = turnKey;
+      await placeTurn(t, outIndex, chat);
       const mode = await resolveAuxMode();
       const narr = engine.dropThoughts(content), think = content.slice(0, content.length - narr.length);   // 추론 모델의 생각은 보조에게 안 보낸다 (v1.58.0) — 저장되는 글에는 그대로
       // 전송 시점의 seq가 기준 (v1.14.10) — 확정 시점(마지막 조각 1.6초 뒤)에 읽으면 빠른 보조가 이미 올려 둔 뒤라 30초 '응답 없음'으로 델타를 잃었다
-      const baseSeq = bridgeSeqAtSend ?? (chat?.scriptstate?.['$simcore_aux_seq'] ?? null);
+      const baseSeq = t.seq ?? (chat?.scriptstate?.['$simcore_aux_seq'] ?? null);
 
       // 최초설정 턴: 절대값 세팅 경로 (정기 틱·이벤트 없음)
       if (await session.isSetupTurn(outIndex)) {
         if (mode === 'lua') {
           // 루아 브리지가 setup 프롬프트로 호출 중 — 결과를 폴링해 적용 (설정 소비는 그때)
-          lastOutIndex = outIndex;
-          pollLuaBridge(outIndex, true, baseSeq, chaIdx, chatIdx, session);
+          if (viewing(t)) lastOutIndex = outIndex;
+          pollLuaBridge(t, outIndex, true, baseSeq);
           return { content };
         }
         let setupText = null, miss = null;
@@ -50052,22 +50565,21 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         if (setupText && setupText.blocked) {
           // 차단됨: 설정을 소비하지 않고 파이프라인 밖에서 재시도
           const setupPrompt = session.getSetupPrompt(narr);
-          const sess0 = session, ca0 = chaIdx, ci0 = chatIdx; // 상관 표식 (v1.14.6) — 채팅이 바뀌었거나 다음 턴이 진행됐으면 버린다
           scheduleDeferredAux(setupPrompt, 500, async (text) => {
-            if (sess0 !== session || lastOutIndex !== outIndex) { console.log('[simcore] 최초설정 지연 결과 폐기 — 채팅·턴이 바뀜'); return; }
-            const r = await session.onSetupOutput(outIndex, text);
-            lastChangeLog = r.changeLog;
+            const sess = await landOn(t, outIndex);   // 다음 턴이 진행됐으면 버린다 (v1.14.6)
+            if (!sess) { console.log('[simcore] 최초설정 지연 결과 폐기 — 턴이 바뀜'); return; }
+            const r = await sess.onSetupOutput(outIndex, text);
+            if (viewing(t)) lastChangeLog = r.changeLog;
             lastAux.applied = r.changeLog.length;
-            await mirrorVars(ca0, ci0);
+            await landed(t, sess, outIndex);
             console.log('[simcore] 최초설정 지연 적용:', r.changeLog.length, '개 변수');
-          }, '최초설정', () => blockedMiss(sess0, outIndex));
-          lastOutIndex = outIndex;
+          }, '최초설정', () => blockedMiss(t, outIndex));
+          if (viewing(t)) lastOutIndex = outIndex;
           return { content };
         }
         const r = await session.onSetupOutput(outIndex, typeof setupText === 'string' ? setupText : null, miss);
-        lastChangeLog = r.changeLog;
-        lastOutIndex = outIndex;
-        await mirrorVars(chaIdx, chatIdx);
+        if (await handOver(t, outIndex)) lastChangeLog = r.changeLog;
+        await mirrorTurn(t);
         await updateControlStrip();   // 못 받았으면 알린다 (v1.58.0)
         console.log('[simcore] 최초설정 적용:', r.changeLog.length, '개 변수');
         return { content };
@@ -50095,37 +50607,40 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       { const ms = chat?.message ?? []; for (let i = ms.length - 1; i >= 0; i--) if (ms[i].role === 'user') { pinUserText = ms[i].data; break; } }
       const pinText = [narr, pinUserText].filter(Boolean).join('\n');
       if (mode === 'aux' && hasWork) {
-        const q = auxTurn(chat?.message ?? [], narr, session.current);
+        const q = auxTurn((chat?.message ?? []).slice(0, outIndex), narr, session.current, schema);
         seenText = q.seenText;
-        trackMentionGates(seenText); // 침묵 실패 감지용 개방 통계
+        if (viewing(t)) trackMentionGates(seenText); // 침묵 실패 감지용 개방 통계
         const a = await auxAsk(q.prompt, q.cap);
         if (typeof a === 'string') auxText = a;
         else if (a.blocked) {
           // 차단됨: 델타를 파이프라인 밖에서 받아 소급 적용 — 즉시 경로에서는 변화 없이 진행 (틱·이벤트는 아래에서 정상 처리).
           // 이미지는 소급 삽입 안 한다 — 본문은 이미 확정돼 나갔다 (다음 턴부터 정상)
-          const sess0 = session, ca0 = chaIdx, ci0 = chatIdx; // 상관 표식 (v1.14.6)
           scheduleDeferredAux(q.prompt, q.cap, async (text) => {
-            if (sess0 !== session || lastOutIndex !== outIndex) { console.log('[simcore] 지연 결과 폐기 — 채팅이 바뀌었거나 다음 턴이 진행됨 (out', outIndex, '/ 지금', lastOutIndex + ')'); lastAux.status = `${lastAux.status || ''} · 지연 결과가 늦게 와서 버림`; return; }
-            await applyLate(text, { outIndex, seenText, ca: ca0, ci: ci0 });
-          }, '델타', () => blockedMiss(sess0, outIndex));
+            const sess = await landOn(t, outIndex);
+            if (!sess) { console.log('[simcore] 지연 결과 폐기 — 다음 턴이 진행됨 (out', outIndex, '/ 지금', lastOutIndex + ')'); lastAux.status = `${lastAux.status || ''} · 지연 결과가 늦게 와서 버림`; return; }
+            await applyLate(text, { t, sess, outIndex, seenText });
+          }, '델타', () => blockedMiss(t, outIndex));
         } else miss = a.miss;
         if (!auxText) console.log('[simcore] 즉시 경로 변화 없음 (지연 적용 대기 중이거나 응답 없음)');
       }
 
       const r = await session.onOutput(outIndex, typeof auxText === 'string' ? auxText : null, seenText, pinText, miss);
-      await followProfile(outIndex);
+      const here = await handOver(t, outIndex);   // 보고 있는 채팅이면 화면도 이 결과로 (v1.59.0)
+      if (here) {
+        await followProfile(outIndex);
+        schema = session.schema;
+      }
       // 이미지 게이트(when)는 갱신 후 상태로 판단 — 이번 턴 서사가 반영된 값이 기준이다
       let imgTag = null;
       if (mode === 'aux') {
-        if ((schema.assets?.by ?? 'aux') === 'aux_flow') content = think + await resolveImagesFlow(narr, r.auxParsed?.images);
-        else imgTag = await resolveImageTag(r.auxParsed?.image);
-        content = await fillFaces(content, r.auxParsed?.faces);
+        if ((schema.assets?.by ?? 'aux') === 'aux_flow') content = think + await resolveImagesFlow(narr, r.auxParsed?.images, t);
+        else imgTag = await resolveImageTag(r.auxParsed?.image, t);
+        content = await fillFaces(content, r.auxParsed?.faces, t);
       }
-      lastChangeLog = r.changeLog;
-      lastOutIndex = outIndex;
+      if (viewing(t)) lastChangeLog = r.changeLog;
       lastAux.applied = r.changeLog.filter((c) => c.source === 'llm').length;
       // 동적 시트 (v1.27.0) — 갱신 시점이면 토큰만 심고 뒤에서 돈다 (응답을 붙잡지 않는다, 설계 §13)
-      try { await sheetScheduleFromOutput(outIndex, chaIdx, chatIdx, mode, content); } catch (e) { console.log('[simcore] 시트 갱신 예약 실패:', e?.message ?? e); }
+      try { await sheetScheduleFromOutput(t, outIndex, mode, content); } catch (e) { console.log('[simcore] 시트 갱신 예약 실패:', e?.message ?? e); }
       // 잘린 응답 구제 (v1.9.8) — 완성된 항목만 들어갔다. 패널 [보조 모델]과 콘솔에서 보이게
       if (r.auxParsed?.truncated) {
         lastAux.status = (lastAux.status || '') + ' · ⚠ 보조 응답이 출력 상한에 잘려 완성된 항목만 반영 (' + lastAux.applied + '건) — 보조 모델의 최대 응답 길이를 올려라';
@@ -50157,11 +50672,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       console.log('[simcore] 이번 턴 적용된 변화:', r.changeLog.length + '건',
         r.changeLog.map((c) => c.id).join(', ') || '(없음)',
         '/ 보조 파싱:', r.auxParsed ? Object.keys(r.auxParsed.changes).length + '개 제안' : '실패');
-      await mirrorVars(chaIdx, chatIdx);
+      await mirrorTurn(t);
       if (gameNotice === TURN_BUSY_MSG) gameNotice = null;   // 턴이 끝났다 — 이제 눌러도 된다 (v1.58.1)
       await syncControls(); // 턴이 지나며 쿨다운·조건이 바뀌었으므로 조작 UI 갱신
       // 루아 브리지 모드: 틱·이벤트는 위에서 즉시 처리, 델타는 브리지 결과 폴링으로 소급
-      if (mode === 'lua' && allowCount > 0) pollLuaBridge(outIndex, false, baseSeq, chaIdx, chatIdx, session);
+      if (mode === 'lua' && allowCount > 0) pollLuaBridge(t, outIndex, false, baseSeq);
       return { content: (imgTag ? imgTag + '\n\n' : '') + content };
   }
 
@@ -50270,7 +50785,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       const [start, assets] = await Promise.all([vnStartState(n), vnAssetIndex()]);
       if (!session || mem.key !== histStates) return null;   // 기다리는 사이 채팅이 바뀌었다
       // '지난 메시지' 판정은 renderFor와 같다 — 앵커보다 작은 번호만
-      const last = lastOutIndex >= 0 ? lastOutIndex : (histStates.size ? Math.max(...histStates.keys()) : -1);
+      const last = session.sent != null ? session.sent + 1 : lastOutIndex >= 0 ? lastOutIndex : (histStates.size ? Math.max(...histStates.keys()) : -1);   // liveFrom과 같다 — 이 구간은 시험이 떼어 돌린다
       const snap = last >= 0 && n < last ? histStates.get(n) ?? null : session.current;
       const st = snap || session.current;
       const sch = snap && snap !== session.current ? schemaForState(snap) : schema;
@@ -50895,9 +51410,16 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
 
   // ── ④ 표시: 마커 → 상태창 HTML ────────────────────────────
   await Risuai.addRisuScriptHandler('display', async (content) => {
-    // 채팅을 막 옮긴 화면이면 그 채팅부터 읽는다 (v1.27.1 — syncToView). 마커가 있는 글만 — 메시지마다 위치를 묻지 않게
+    if (Date.now() > calmUntil && !turnOf(session)) unsure = true;   // 채팅을 막 옮긴 화면이면 그 채팅부터 읽는다 (v1.27.1 — syncToView). 마커가 있는 글만 — 메시지마다 위치를 묻지 않게
     if (hasMarker(content)) await capWait(syncToView(), VIEW_SYNC_CAP_MS);
     else { const first = await startStatus(content); if (first) return vnMod.dropCues(content) + '\n\n' + first; }   // 새 채팅의 인사말 (v1.49.0)
+    if (hasMarker(content) && session && viewSig === lastSwitchSig && oddDraw(content)) await capWait(toView(), VIEW_SYNC_CAP_MS);   // 자리는 그대로인데 채팅이 달라진 낌새 (v1.59.0)
+    // 상한을 넘겨 아직 이 채팅에 못 섰다 (v1.59.0) — 앞 채팅의 값 대신 빈 창을 두고, 서면 제자리에서 채운다
+    if (hasMarker(content) && (viewSig !== lastSwitchSig || away)) {
+      const uids = [...content.matchAll(MARKER_RE)].map((m) => m[1]);
+      syncToView().then(() => { if (inView()) repaint(uids, true); });
+      return vnMod.dropCues(content.replace(MARKER_TAIL_RE, '')).replace(MARKER_RE, (_, uid) => `<div class="sim-status" id="simst-${uid}"></div>`);
+    }
     // 에셋 태그 공백 정규화 (v1.5.4) — 모델이 <img="A   B">처럼 칸을 여러 개 쓰면
     // 이름 대조가 죽어 이미지가 안 나온다 (주입문 세 칸 본보기 사고의 과거분 구제 —
     // 이미 저장된 메시지와, 제 출력을 본보기 삼아 또 그러는 미래분까지 렌더에서 받는다).
@@ -50916,7 +51438,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (!hasMarker(content)) return vnMod.dropCues(content);
     // 지난 창은 그 시점 스냅샷을 기다려 그린다 (v1.27.1) — 캐시에 없으면 저장소에서 읽는다. 전엔 지금 값으로 임시로 그렸고 리수가 다시 그릴 때까지 남았다
     {
-      const anchor = lastOutIndex >= 0 ? lastOutIndex : (histStates.size ? Math.max(...histStates.keys()) : -1);
+      const anchor = liveFrom();
       const waits = [];
       for (const m of content.matchAll(MARKER_RE)) {
         const i = Number(m[1]);
@@ -50939,13 +51461,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         const idx = Number(idxStr);
         // 기준 = 마지막 out 인덱스. 옛 채팅을 막 로드해 아직 턴이 안 돈 동안(lastOutIndex -1)은
         // 캐시의 최대 인덱스가 그 역할을 한다 (session.init이 복원한 바로 그 스냅샷).
-        const lastIdx = lastOutIndex >= 0 ? lastOutIndex
-          : (histStates.size ? Math.max(...histStates.keys()) : -1);
+        const lastIdx = liveFrom();
         // ⚠ '과거'는 앵커보다 **작은** 번호만이다 (v1.5.1). idx !== lastIdx로 재면, 메시지
         // 삭제·편집으로 앵커가 뒤처진 채팅에서 마지막 메시지까지 과거로 몰려 범례가
         // 아예 사라진다 — 그러면 액션을 켤 자리가 없어진다. 앵커보다 새 번호는 현재로 본다.
         if (isFinite(idx) && lastIdx >= 0 && idx < lastIdx) {
           const cached = histStates.get(idx);
+          if (cached && idx === lastOutIndex) return asState(cached, () => renderStatusHtml(schema, cached, null, currentActionStates(), { includeStyle: true, uid: idxStr, opens: statusOpens() }));
           if (cached) {
             // 🔀 그 시점의 판으로 (v1.24.0) — 판을 바꾼 채팅의 옛 메시지가 새 판 모양에 옛 값으로 그려지던 것
             return renderStatusHtml(schemaForState(cached), cached, null, null, { includeStyle: true, uid: idxStr });
@@ -51116,7 +51638,10 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   }
 
   async function onActionButton(actionId) {
-    if (!session) return;
+    const was = session;
+    await aimView();   // 지금 보이는 채팅으로 (v1.59.0) — 맨 위 채팅에서 분기하면 자리 번호가 같아, 누른 것이 원본 채팅에 들어갔다
+    if (!inView()) return;
+    if (was && !sameChat(was, session) && was.current?.meta?.armed?.[actionId] && !session.current.meta.armed?.[actionId]) return;   // 앞 채팅의 조작줄에 남아 있던 ✕ — 이 채팅에 걸면 거꾸로다
     if (turnBusy) {
       if (gameVisible) { gameNotice = TURN_BUSY_MSG; try { renderGamePanel(); } catch {} } else { try { await Risuai.alert(TURN_BUSY_MSG); } catch {} }
       return;
@@ -53459,7 +53984,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       .replace(/class="([^"]*)"/g, (_, cls) => `class="${cls.split(/\s+/).filter(Boolean).map(add).join(' ')}"`);
   }
 
-  async function refreshStatusDom() {
+  // only (v1.59.0) = 고쳐 쓸 창의 번호들 — 저마다 제 스냅샷으로. css = 그 창에 이 봇의 CSS가 없을 수 있어 같이 싣는다
+  async function refreshStatusDom(only = null, css = false) {
     if (!session || !schema || hitState !== 'on' || !hitDoc) return false;
     const used = [];
     try {
@@ -53467,6 +53993,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       // ⚠ 리수의 요소에는 id를 읽는 길이 없다 (v1.49.1 — 리수바드 1.1.9 확인). 전엔 없는 getId를 불러 매번 조용히 건너뛰었고, 상태창이 한 번도 제자리에서 안 바뀌었다
       const last = lastOutIndex >= 0 ? lastOutIndex : (histStates.size ? Math.max(...histStates.keys()) : -1);
       const uids = last >= 0 ? [0, 1, 2, 3].map((k) => String(last + k)) : ['start', 'guide', '0', '1', '2', '3'];
+      if (only) uids.splice(0, uids.length, ...new Set(only.map(String)));
+      const past = (uid) => liveFrom() >= 0 && Number(uid) < liveFrom();
+      if (only) await Promise.all(uids.filter(past).map((uid) => histFetch(Number(uid))));
       const found = (await Promise.all(uids.map(async (uid) => (await vnList(hitDoc, `#simst-${uid}`, used)).filter(Boolean).map((el) => [uid, el])))).flat();
       let verified = false;
       for (const [uid, el] of found) {
@@ -53477,14 +54006,19 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         let tabIdx = -1, folded = false;
         try {
           const cur = await el.querySelector('input:checked');
+          used.push(cur);
           if (cur) {
             const tm = /(?:sim-tabin|mp-in)-(\d+)/.exec(String(await safeCall(cur, 'getClassName', 'className') ?? '')); // 템플릿 탭(mp-in)도 (v1.14.8 — 전엔 칩을 누를 때마다 첫 탭으로 튕겼다)
             if (tm) tabIdx = +tm[1];
           }
           const box = await el.querySelector('details');   // 접어 둔 상태창은 접힌 채로 (v1.49.1)
+          used.push(box);
           folded = !!box && !(await box.matches('[open]'));
         } catch {}
-        const html = renderStatusHtml(schema, session.current, lastChangeLog, currentActionStates(), uid === 'start' ? startOpts({ includeStyle: false }) : { includeStyle: false, uid, opens: statusOpens() });
+        const old = past(uid) ? histStates.get(Number(uid)) || session.current : null;   // 지난 창 — 단추 없이 그 시점 값으로 (표시 훅과 같다)
+        const html = old && Number(uid) === lastOutIndex ? asState(old, () => renderStatusHtml(schema, old, null, currentActionStates(), { includeStyle: css, uid, opens: statusOpens() }))
+          : old ? renderStatusHtml(old === session.current ? schema : schemaForState(old), old, null, null, { includeStyle: css, uid })
+          : renderStatusHtml(schema, session.current, lastChangeLog, currentActionStates(), uid === 'start' ? startOpts({ includeStyle: false }) : { includeStyle: css, uid, opens: statusOpens() });
         // 루트 껍데기는 이미 DOM에 있다 — 본체만 갈아 끼운다
         let inner = await inlineRaw(chatPrefix(html.replace(/^<div class="sim-status"[^>]*>/, '').replace(/<\/div>$/, '')));
         if (folded) inner = inner.replace(/<details open/, '<details');
@@ -53580,7 +54114,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // ── 첫 화면의 [시작] · [게임 방법] (v1.50.0) ── 설계 docs/design-바이오로이드-첫화면.md
   /** [시작] — 첫 말을 대신 보낸다. 못 보내는 연결이면 직접 보내라고 알려 준다 */
   async function startGo() {
-    if (!session) return;
+    await aimView();
+    if (!inView()) return;
     const tell = async (t) => { try { await Risuai.alert(t); } catch {} };
     if (chatSending()) { if (Date.now() - chatSent > 1500) await tell(TURN_BUSY_MSG); return; }   // 두 번 눌린 것은 조용히
     if (viewLen !== 0) {   // [이대로 시작]을 눌렀는데 답이 못 온 채 게임 방법이 남아 있다 — 전엔 아무 말이 없었다 (v1.59.0)
@@ -53757,6 +54292,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     }
   }
   async function onSuggestionClick(idx) {
+    const was = session;
+    await aimView();
+    if (!inView() || !sameChat(was, session)) return;   // 앞 채팅의 제안이다 (v1.59.0)
     const sug = session?.current?.meta?.suggestions || [];
     const text = sug[idx];
     if (!text) return;
@@ -53808,6 +54346,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 클릭으로 갈림길 고르기 — /선택 명령과 같은 검증(pickChoice)·같은 기록 경로.
   // 기록만 하고 집행은 다음 전송이 한다 (효과식 rand·변화 로그·리롤 안정이 거기 있다).
   async function onChoiceClick(idx) {
+    const was = session;
+    await aimView();
+    if (!inView() || !sameChat(was, session)) return;   // 앞 채팅의 갈림길이다 (v1.59.0)
     if (turnBusy) { try { await Risuai.alert(TURN_BUSY_MSG); } catch {} return; }
     const v = engine.pickChoice(schema, session.current, idx);
     if (!v.ok) { try { await Risuai.alert(`선택 — ${v.reason}`); } catch {} return; }
@@ -53832,8 +54373,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       const chip = 'display:inline-block;margin:2px 4px 2px 0;padding:2px 9px;border:1px solid rgba(128,128,128,.45);border-radius:9px;font-size:.85em;cursor:pointer';
       let html = '';
       // 보조가 답하지 못한 응답 (v1.58.0) — 본문은 멀쩡히 와서 말해 주지 않으면 모른다
-      const miss = session.current.meta.auxMiss, box = 'margin:2px 0 4px;padding:6px 10px;border:1px solid #d9a14a;border-radius:9px;font-size:.88em;line-height:1.55';
-      if (auxRedo) html += `<div style="${box}">⏳ 이 응답을 상태창에 반영하는 중이에요…</div>`;
+      const miss = session.current.meta.auxMiss ?? (swiped ? { kind: 'swipe' } : null), box = 'margin:2px 0 4px;padding:6px 10px;border:1px solid #d9a14a;border-radius:9px;font-size:.88em;line-height:1.55';
+      if (auxRedo && sameChat(auxRedo.sess, session)) html += `<div style="${box}">⏳ 이 응답을 상태창에 반영하는 중이에요…</div>`;
       else if (miss) {
         const t = engine.auxMissText(miss, { vars: schema.vars.length > 0 }), byHand = ['bridge', 'blocked', 'switch'].includes(miss.kind);   // 단추로 못 받는 까닭들
         html += `<div style="${box}">⚠ <b>${escapeText(t.title)}</b> ${escapeText(t.why)}`
@@ -53887,25 +54428,37 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   async function lastCharIndex(chaIdx, chatIdx) {
     try {
       const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
-      const msgs = chat?.message ?? [];
-      for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].role === 'char') return i;
+      return lastReplyAt(chat?.message);
     } catch {}
     return -1;
   }
 
   // ── CBS 호환 미러링: chat.scriptstate['$'+id] ─────────────
-  async function mirrorVars(chaIdx, chatIdx) {
+  // 그 자리에 다른 채팅이 와 있으면 적지 않는다 (v1.59.0). edit = 같은 쓰기에 얹어 고칠 것. 반환: 적었나
+  async function mirrorVars(chaIdx, chatIdx, sess = session, edit = null) {
     try {
       const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
-      if (!chat) return;
+      if (!chat || !sess?.current || !isChatOf(sess, chat)) return false;
       chat.scriptstate = chat.scriptstate || {};
-      for (const [id, val] of Object.entries(session.current.vars)) {
+      for (const [id, val] of Object.entries(sess.current.vars)) {
         chat.scriptstate['$' + id] = String(val); // 채팅 변수는 문자열 규약
       }
+      if (edit) edit(chat);
       await Risuai.setChatToIndex(chaIdx, chatIdx, chat);
+      return true;
     } catch (e) {
       console.log('[simcore] 미러링 실패:', e.message);
+      return false;
     }
+  }
+  /** 채팅 변수를 **보낸 채팅에** 적는다 (v1.59.0). 기다리는 사이 앞 글을 지워 자리가 당겨졌으면(t.off) 마커 번호도 */
+  async function mirrorTurn(t) {
+    let clean = false;
+    const sess = viewing(t) ? session : t.sess, edit = (chat) => { if (fixMarkers(chat.message, t.off) && viewing(t)) drawn.clear(); clean = markerPairs(chat.message).every((p) => p.n === p.i); };
+    if (!(await mirrorVars(t.chaIdx, t.chatIdx, sess, edit)) && await turnSpot(t)) await mirrorVars(t.chaIdx, t.chatIdx, sess, edit);   // 새 채팅 · 분기가 앞에 끼어들어 자리가 밀렸다
+    t.off = null;
+    const key = t.sess.store.p + ':realign';   // 새 응답이 섰고 번호도 다 맞다 — 되돌릴 원본이 없으니 이동 기록은 끝. 남겨 두면 다음에 지웠을 때 남의 번호로 읽는다
+    if (clean && !['{}', null, undefined].includes(await t.sess.store.b.get(key))) await t.sess.store.b.set(key, '{}');
   }
 
   // ── 관리 패널 (플러그인 자체 iframe UI — 제약 없는 DOM) ────

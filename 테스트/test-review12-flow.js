@@ -67,6 +67,10 @@ T['① 가운데 글을 지운다'] = async () => {
     const w = await boot({ schema: BOT, llm: (_, m) => ok({ gold: /둘째/.test(m[0].content) ? 42 : 30 }) }); await w.send('간다', 'x', { fail: true }); await w.send('하나', '첫째 글.'); w.chat().message.splice(0, 1); await w.show(1); await w.reroll('둘째 글.');
     w.swipe(0); await w.show(1); await sleep(400); ck('넘겨 보기만 했는데 상태가 옛 응답의 것으로 바뀌지 않는다', g3(w.vars()) === '50/142/1' && outs(w) === '1=50/142/1', J([g3(w.vars()), outs(w)]));
   }
+  { // 그 뒤로 더 가다가 지우고 넘긴다 — 옛 번호 자리에는 그사이 지운 응답의 것이 있다
+    const w = await boot({ schema: BOT, llm: (_, m) => ok({ gold: Number(/(\d+)냥/.exec(m[0].content)?.[1] ?? 0) }) }); await w.send('하나', '1냥을 주웠다.'); await w.send('둘', '2냥을 주웠다.'); w.chat().message.splice(0, 2); await w.show(1); await w.reroll('30냥을 주웠다.'); await w.send('셋', '400냥을 주웠다.');
+    w.chat().message.splice(2, 2); w.wait(1000); await w.show(1); await sleep(300); const a = g3(w.vars()); w.swipe(0); await w.show(1); await sleep(400); ck('더 가다가 지우고 앞 글로 넘겨도 지운 응답의 값이 안 나온다', a === '50/130/1' && g3(w.vars()) === a, J([a, g3(w.vars()), outs(w)]));
+  }
   { // 앞 주고받기를 지우고 누른 리롤이 실패 → 되돌아온 글을 [다시 반영]. 그 앞자리의 전송 기록은 실패한 리롤의 것이다
     const w = await boot({ schema: BOT, llm: (_, m) => (/둘째/.test(m[0].content) ? fail('fetch failed') : ok({ gold: 40 })) }); await w.send('하나', '첫째 글.'); await w.send('둘', '둘째 글.'); w.chat().message.splice(0, 2); await w.show(1); await w.reroll('x', { fail: true }); await w.show(1); await sleep(300);
     w.llm = () => ok({ gold: 40 }); await w.press('sim-hitaux-again'); await until(() => w.vars().gold !== 140, 1500); ck('★ 지운 뒤 리롤이 실패한 글을 다시 반영해도 앞의 것이 안 빠진다', g3(w.vars()) === '50/180/2', g3(w.vars()));
@@ -116,6 +120,10 @@ T['③ 지우고 다시 쓴다'] = async () => {
     await w.painted(); const at0 = win(w, 1); await until(() => /쉬기/.test(win(w, 1)), 1500); ck('★ 지우면 남은 응답의 상태창에 단추가 제자리에서 돌아온다 — 값은 처음부터 그 글의 것', /체력 45 금화 140/.test(at0) && /체력 45 금화 140/.test(win(w, 1)) && /쉬기/.test(win(w, 1)), J([at0, win(w, 1)]));
     await w.act('rest'); ck('★ 지운 뒤 단추를 누르면 남은 응답의 상태에서 — 지운 턴의 값이 아니라', g3(w.vars()) === '45/140/1' && w.session().current.meta.armed.rest, J([g3(w.vars()), w.session().current.meta.armed]));
     await w.send('둘 다시', '다른 둘째 장면.'); ck('★ 지운 뒤 걸어 둔 액션이 다시 쓴 글에 반영된다', g3(w.snap('send', 2).vars) === '65/140/1' && /푹 쉬었다/.test(block(w)), g3(w.snap('send', 2).vars));
+  }
+  { // 한참 가다가 거의 다 지운다 — 고쳐 쓸 창은 요즘 그린 것 가운데서 고른다
+    const w = await boot({ schema: BOT, screen: true, clock: true, llm: () => ok({}) }); for (let i = 0; i < 11; i++) { await w.run(w.send('말' + i, i + '째 장면.')); await w.pass(2000); }
+    w.edit((m) => m.splice(2)); await w.pass(3000); ck('한참 가다가 첫 응답만 남기고 지워도 그 창에 단추가 돌아온다', /사기/.test(win(w, 1)), win(w, 1));
   }
   {
     const w = await boot({ schema: BOT, llm: () => ok({ gold: 40 }) }); await w.send('하나', '첫 장면.'); await w.send('둘', '둘째 장면.'); await w.act('rest'); w.chat().message.splice(2, 2);
@@ -351,6 +359,14 @@ T['⑭ 보낸 채팅을 놓치지 않는다'] = async () => {
     const w = await boot({ schema: BOT, llm: () => ok({ hp: -5, gold: 40 }) }); await w.send('간다', '아주 길게 이어지는 첫 장면.'); await w.send('간다', 'x', { fail: true }); const a = w.key(), b = 'sim:c0:' + w.branch(1).id; await w.show(1); await w.send('간다 가자', '둘째 장면.');
     const g = gate(), p = w.reroll('둘째 장면 다시.', { build: g }); await sleep(20); w.go(0, 1); await w.show(1); await sleep(50); g.open(); await p; await w.settle();
     ck('분기한 채팅을 리롤하고 원본으로 옮겨도 그 리롤은 분기의 것이다', outs(w, a) === '1=45/140/1' && w.snap('out', 4, b)?.vars.ticks === 2 && w.snap('out', 4, b).vars.gold === 180, J([outs(w, a), outs(w, b)]));
+  }
+  for (const more of [false, true]) { // 저장해 두듯 분기만 떠 놓고 원본으로 돌아가 산다 — 분기는 자리도 글도 그대로라 그려진 것으로는 모른다
+    const w = await boot({ schema: BOT, llm: () => ok({ gold: 40 }) }); await w.send('하나', '첫 장면.'); await w.show(1); w.branch(1); await w.show(1); if (more) w.newChat('N'); w.go(0, more ? 2 : 1); await w.show(1); await sleep(300); await w.act('buy'); const a = w.vars().gold;
+    w.go(0, more ? 1 : 0); await w.show(1); await sleep(300); ck(`떠 놓은 분기는 원본에서 그 뒤에 산 것을 안 물려받는다${more ? ' (새 채팅까지 만들었어도)' : ''}`, a === 130 && w.session().chatId === w.chat().id && g3(w.vars()) === '50/140/1', J([a, w.session().chatId, w.chat().id, g3(w.vars())]));
+  }
+  { // 심코어를 안 쓰는 봇에서 쓴 말이 떠나온 채팅의 답 없는 말과 같다
+    const w = await boot({ schema: BOT, chars: [{}, { schema: null, chats: [{ id: 'P', message: [] }] }], llm: () => ok({ gold: 40 }) }); await w.send('간다', '첫 장면.'); w.chat().message.splice(1, 1); await w.show(0); await sleep(100); w.go(1); await sleep(100); await until(() => !w.session(), 1000);
+    await w.send('간다', '남의 봇의 답.'); const one = w.calls.length; await w.reroll('남의 봇의 다른 답.'); await sleep(50); ck('심코어를 안 쓰는 봇의 글을 떠나온 채팅의 턴으로 치지 않는다', one === 1 && w.calls.length === 1 && !/simcore/.test(w.chat().message.at(-1).data), J([one, w.calls.length, w.chat().message.at(-1).data]));
   }
   { // 루아 브리지의 답이 다른 채팅을 보는 사이에 온다
     const w = await two({ arg: 'lua', speed: 100 }); await w.send('하나', '화살이 스쳤다.'); w.go(0, 1); await until(() => w.session()?.chatId === 'B'); Object.assign(w.chars[0].chats[0].scriptstate, { $simcore_aux_seq: '1', $simcore_aux_result: J({ changes: { hp: -5, gold: 40 } }) });

@@ -31,7 +31,6 @@ async function play(ops) {
   // ── 정답 ── after: 응답 → 그 응답 뒤의 상태, before: 응답 → 보낼 때의 상태 (걸어 둔 액션 포함)
   const zero = () => ({ gold: 100, ticks: 0, rest: false }), root = { A: zero(), B: zero(), Z: zero() }, after = new Map(), before = new Map();
   const late = new Set();   // 마지막 응답에서 분기한 채팅 · 빈 채팅에서 만든 새 채팅 — 그려지는 글이 똑같아 심코어는 단추를 누르거나 말을 보낼 때 안다. 그때까지 보이는 것은 같다
-  const vague = new Set();  // 그 채팅에서 아무것도 안 하고 떠났다 — 심코어는 분기를 알아챈 때의 원본을 베끼므로, 그사이 원본에서 한 조작까지 물려받을 수 있다. 다음에 볼 때의 상태를 정답으로 삼는다
   const ghost = new Set(), mirror = new Set(), mid = new Set();   // 답을 못 받고 끝난 전송이 남은 채팅 · 채팅 변수가 맞아야 하는 채팅 · 가운데를 지운 뒤 아직 안 보낸 채팅
   const isReply = (m) => m.role === 'char' && !m.isComment, replies = (c) => c.message.map((m, i) => [m, i]).filter(([m]) => isReply(m));
   const truth = (c, skip = 0) => { const l = replies(c).at(-1 - skip); return l ? after.get(l[0].rid) : root[c.id]; };
@@ -56,7 +55,7 @@ async function play(ops) {
     if (!o.back) return;
     const at = w.chars[ca].chats.findIndex((c) => c.id === cid); if (at >= 0) go(ca, at); await w.pass(700);
   }
-  const leave = () => { const id = w.chat().id; if (late.delete(id)) vague.add(id); };
+  const leave = () => late.delete(w.chat().id);
   const fresh = () => { const id = 'N' + (++news); leave(); if (!simp()) root[id] = zero(); if (!w.chat().message.length) late.add(id); w.newChat(id); };
   /** 분기 — 베낀 응답은 저마다 제 상태를 갖고 간다 */
   const copy = (i, b0 = null) => {   // b0 = 보조를 기다리는 사이 분기했다 — 베껴진 마지막 응답은 처리하다 끊긴 것이 된다
@@ -82,12 +81,11 @@ async function play(ops) {
   function look(glance = false) {
     const c = w.chat(), s = w.session();
     if (simp()) return s && !glance ? '심코어를 안 쓰는 캐릭터인데 세션이 남아 있다' : null;
-    const t = truth(c); if (!t) return '정답이 없다 (시험의 잘못)'; if (t.fog && !glance && s?.chatId === c.id) vague.add(c.id);
+    const t = truth(c); if (!t) return '정답이 없다 (시험의 잘못)';
     if (glance && process.env.LOOK === 'state') return null;
-    if (glance) return vague.has(c.id) ? null : windows(c, t, true);
+    if (glance) return windows(c, t, true);
     if (s?.chatId !== c.id && late.has(c.id)) return windows(c, t, false);
     late.delete(c.id);
-    if (s?.chatId === c.id && vague.delete(c.id)) { for (const [m] of replies(c).slice(0, -1)) after.get(m.rid).fog = true; const v = s.current.vars, m = s.current.meta; Object.assign(t, { gold: v.gold, ticks: v.ticks, rest: !!m.armed.rest, miss: !!m.auxMiss, touched: true, fog: false }); }
     if (process.env.LOOK === 'state') { const v = s?.current.vars; return s?.chatId === c.id && (ghost.has(c.id) || (v.gold === t.gold && v.ticks === t.ticks)) ? null : '상태 — 값만 견줌'; }
     if (s?.chatId !== c.id) return `세션이 다른 채팅에 서 있다 (${s?.chatId} · 보는 것은 ${c.id})`;
     const v = s.current.vars, last = replies(c).at(-1);
@@ -104,7 +102,7 @@ async function play(ops) {
   function windows(c, t, glance) {
     const seen = new Map(w.screen().map((x) => [x.i, x])), rs = replies(c), last = rs.at(-1)?.[0];
     for (const [m, i] of rs) {
-      const x = seen.get(i), a = m === last ? t : after.get(m.rid); if (!x || !a || a.fog || (a.touched && i < c.message.length - 6)) continue;   // 실패한 말이 다섯 넘게 쌓인 뒤 명령으로 고친 앞 응답은 리수가 다시 안 그린다
+      const x = seen.get(i), a = m === last ? t : after.get(m.rid); if (!x || !a || (a.touched && i < c.message.length - 6)) continue;   // 실패한 말이 다섯 넘게 쌓인 뒤 명령으로 고친 앞 응답은 리수가 다시 안 그린다
       const got = /상태 금화 (-?\d+) 지난 턴 (\d+)/.exec(x.text); if (!got && glance) continue;
       if (!got || Number(got[1]) !== a.gold || Number(got[2]) !== a.ticks) return `상태창 ${i}번${m === last ? '(마지막)' : ''} — 정답 ${a.gold}/${a.ticks} 보이는 것 ${got ? `${got[1]}/${got[2]}` : '없음'}`;
       if (m === last && !glance && !ghost.has(c.id) && !/sim-hitact-buy/.test(x.html)) return `마지막 상태창(${i}번)에 단추가 없다`;
@@ -116,7 +114,7 @@ async function play(ops) {
   const last = (c) => { const l = replies(c).at(-1); return l && !c.message.slice(l[1] + 1).some((m) => !m.isComment) && c.message[l[1] - 1]?.role === 'user' ? l : null; };   // 리롤할 수 있는 끝 응답
   const steps = {
     send: (o) => { const c = w.chat(), t = simp() ? null : truth(c); if (t && o.cmd) { t.gold += 7; t.touched = true; } return turn(o, (r, h) => w.send((o.cmd ? '/금화 +7\n' : '') + '간다 ' + o.n, r, h), t && C(t)); },
-    reroll: (o) => { const c = w.chat(); if (!last(c) || (!simp() && truth(c, 1).fog)) return 'skip'; return turn(o.at === 'build' && (simp() || (o.to === 'chat' && replies(c).length === 1)) ? { ...o, at: 'wait' } : o, (r, h) => w.reroll(r, h), simp() ? null : C(truth(c, 1))); },   // 심코어를 안 쓰는 봇의 리롤 · 두 채팅이 다 "간다" 하나로 끝나 있을 때도 같다
+    reroll: (o) => { const c = w.chat(); if (!last(c)) return 'skip'; return turn(o.at === 'build' && (simp() || (o.to === 'chat' && replies(c).length === 1)) ? { ...o, at: 'wait' } : o, (r, h) => w.reroll(r, h), simp() ? null : C(truth(c, 1))); },   // 심코어를 안 쓰는 봇의 리롤 · 두 채팅이 다 "간다" 하나로 끝나 있을 때도 같다
     // 응답이 하나도 없는 채팅의 짧은 말("간다")을 다시 보내고 프롬프트를 짜는 사이에 옮기는 것만은 주인을 알 길이 없다 — 그 나들이는 답을 기다릴 때로 미룬다
     resend: (o) => (w.chat().message.at(-1)?.role === 'user' ? turn(o.at === 'build' && !replies(w.chat()).length ? { ...o, at: 'wait' } : o, (r, h) => w.generate(r, h), simp() ? null : C(truth(w.chat()))) : 'skip'),
     // 가운데 글을 지우고 → 마지막 응답에서 분기하고 → 거기서 바로 리롤했다가 멈추거나 실패하는 셋이 겹치면 되돌아온 응답의 저장본을 못 찾는다(분기인 줄 알 때는 벌써 떼어 낸 뒤다) — 알려진 틈
@@ -136,7 +134,7 @@ async function play(ops) {
     reload: async () => { await again(); },
     crash: async (o) => {   // 보내는 중에 새로고침 — 그때까지 채팅에 들어온 것만 남는다
       if (simp()) return 'skip'; const c = w.chat(), cid = c.id, re = o.back && !!last(c), b = C(truth(c, re ? 1 : 0)), at = ['build', 'wait', o.s ? 'chunk' : 'wait', 'aux'][Math.floor(o.x * 4) % 4], g = gate(), text = `금화 ${o.n}개를 얻었다. 이야기가 이어진다. #${++no}`;
-      if (b.fog) return 'skip'; const how = { stream: !!o.s, chunks: 3, gap: 140, ...(at === 'build' ? { build: g } : at === 'wait' ? { hold: g } : at === 'chunk' ? { at: (k) => (k === 2 ? g : null) } : {}) }; if (at === 'aux') hold = g;
+      const how = { stream: !!o.s, chunks: 3, gap: 140, ...(at === 'build' ? { build: g } : at === 'wait' ? { hold: g } : at === 'chunk' ? { at: (k) => (k === 2 ? g : null) } : {}) }; if (at === 'aux') hold = g;
       (re ? w.reroll(text, how) : w.send('간다', text, how)).catch(() => {}); await w.pass(4000); hold = null; await again();
       const m = chatOf(cid).message.filter((x) => !x.isComment).at(-1); mirror.delete(cid); ghost.delete(cid);
       if (isReply(m) && !m.rid) { land(m, b, 0, { miss: true }); mid.delete(cid); }
@@ -150,7 +148,7 @@ async function play(ops) {
     },
     wait2m: async () => { await w.pass(125000); ghost.delete(w.chat().id); },
     cross: async (o) => {   // 보조가 도는 사이 다른 채팅에서 말을 보낸다
-      const c = w.chat(), n = w.cur().chats.length, ca = w.sel; if (simp() || n < 2 || vague.has(w.cur().chats[other(o)].id)) return 'skip'; const b = C(truth(c)), g = hold = gate(), at = other(o), one = `금화 ${o.n}개를 얻었다. 이야기가 이어진다. #${++no}`, two = `금화 ${o.n + 1}개를 얻었다. 이야기가 이어진다. #${++no}`;
+      const c = w.chat(), n = w.cur().chats.length, ca = w.sel; if (simp() || n < 2) return 'skip'; const b = C(truth(c)), g = hold = gate(), at = other(o), one = `금화 ${o.n}개를 얻었다. 이야기가 이어진다. #${++no}`, two = `금화 ${o.n + 1}개를 얻었다. 이야기가 이어진다. #${++no}`;
       await w.run(w.send('간다', one, { stream: true, chunks: 3, gap: 140 })); await w.pass(3000); go(ca, at); ghost.delete(c.id); await w.pass(500);
       const d = w.chat(), e = C(truth(d)), q = w.send('거기도', two, { stream: !!o.s, chunks: 3, gap: 140 }); q.what = '다른 채팅에서 보내기'; q.catch(() => {}); await w.pass(1000); g.open(); hold = null; await w.run(q); await w.run(globalThis.__simcoreDrainTurn()); await w.pass(600);
       for (const [x, s, k] of [[c.id, b, o.n], [d.id, e, o.n + 1]]) { land(chatOf(x).message.at(-1), s, k); ghost.delete(x); mid.delete(x); mirror.add(x); } blockOk(e);
@@ -162,6 +160,7 @@ async function play(ops) {
   for (let k = 0; k < ops.length; k++) {
     const o = ops[k]; let why = null; promptBad = null;
     try { const r = await steps[o.op](o); if (r === 'skip') continue; why = (typeof r === 'string' ? r : null) || promptBad; if (!why) { await w.pass(1600); why = look(); } } catch (e) { why = e.message.startsWith('나들이') || /끝나지|안 들어왔다/.test(e.message) ? e.message : e.stack; }
+    if (process.env.V) { const c = w.chat(); console.log(`── ${k} ${o.op} → ${c.id} [${c.message.map((m) => (m.isComment ? '#' : m.role[0]) + (m.role === 'char' ? /⟦simcore:(\d+)⟧/.exec(m.data)?.[1] ?? '' : '') + (m.swipes ? `(${m.swipes.map((x) => /⟦simcore:(\d+)⟧/.exec(x)?.[1])}@${m.swipeId})` : '')).join(' ')}] ${[...w.store.keys()].filter((x) => x.includes(`:${c.id}:`)).map((x) => x.split(':').slice(3).join(':') + (/:(out|pre|send):/.test(x) ? `=${JSON.parse(w.store.get(x)).vars.gold}/${JSON.parse(w.store.get(x)).vars.ticks}` : /realign|open/.test(x) ? w.store.get(x) : '')).join(' ')}`); }
     if (why) return { k, op: o.op, why };
   }
   // 마지막에 채팅을 다 돌아본다 — 안 보던 사이에 끝난 응답도

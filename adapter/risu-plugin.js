@@ -1778,6 +1778,7 @@
       finally {
         loadingPromise = null;
         if (from && !sameChat(was, session)) left = { ...from, at: Date.now() };
+        if (from && (session !== was || loadSig !== `${from.chaIdx}:${from.chatIdx}`)) adopting = adoptUnseen(from).catch((e) => { console.log('[simcore] 못 본 분기 챙기기 실패:', e.message); }).finally(() => { adopting = null; });
         if (session !== was) await vnFsOff();   // 채팅 · 캐릭터가 바뀌었다 — 전송마다 부르는 로드에선 안 걷는다
       }
     })();
@@ -1789,6 +1790,20 @@
       // 심코어를 안 쓰는 유저에게까지 뜨면 안 된다
       if (session) { try { await initClickControls(); } catch (e) { console.log('[simcore] 클릭 조작 초기화 실패:', e.message); } }
       try { startBoxSoon(); } catch { /* 부팅 중 */ }   // 이미 그려진 인사말 (v1.49.1)
+    }
+  }
+
+  /**
+   * 떠나온 자리에 못 본 분기가 있으면 지금 베껴 둔다 (v1.59.0). 맨 위 채팅의 마지막 응답에서 분기하면 자리도 글도 그대로라 우리는 모르는데, 그대로 원본에 돌아가
+   * 리롤하거나 물건을 사면(저장해 두듯 분기만 떠 둔 것) 나중에 연 분기가 원본의 바뀐 값을 물려받았다
+   */
+  let adopting = null;
+  async function adoptUnseen(from) {
+    for (let i = from.chatIdx; i < from.chatIdx + 4; i++) {   // 새 채팅 · 분기는 맨 앞에 끼어든다 — 원본이 나올 때까지만 (보통은 제자리에 있어 한 번 읽고 끝난다)
+      const chat = await Risuai.getChatFromIndex(from.chaIdx, i);
+      if (!chat || isChatOf(from.sess, chat)) return;
+      if (!chat.message?.at(-1)?.isComment || chat._placeholder) continue;
+      await inheritFromSibling(new SimSession(from.sess.schema, from.sess.store.b, { chatId: chat.id, prefix: `sim:${from.chaId}:${chat.id}` }), chat, from.chaIdx, from.chaId, from);
     }
   }
 
@@ -1837,12 +1852,13 @@
       return off;
     } catch (e) { console.log('[simcore] 시간선 재정렬 실패:', e.message); return off; }
   }
-  /** 글에 박힌 마커와 그 글의 자리 [{ i, n }] */
+  /** 글에 박힌 마커와 그 글의 자리 [{ i, n, id, own }]. own = 이 글의 다른 판(swipes)에 제자리 번호가 있다 — 상태는 제자리에 있고, ‹ ›로 옛 번호가 박힌 앞 판에 넘겼을 뿐이다 (v1.59.0) */
   function markerPairs(msgs) {
     const out = [];
     for (let i = 0; i < (msgs?.length ?? 0); i++) {
       const m = msgs[i]; if (!m || m.role !== 'char' || typeof m.data !== 'string') continue;
-      const mk = m.data.match(/⟦simcore:(\d+)⟧/); if (mk) out.push({ i, n: Number(mk[1]), id: m.chatId ?? null });
+      const mk = m.data.match(/⟦simcore:(\d+)⟧/), n = Number(mk?.[1]);
+      if (mk) out.push({ i, n, id: m.chatId ?? null, own: n !== i && Array.isArray(m.swipes) && m.swipes.some((s) => typeof s === 'string' && s.includes(`⟦simcore:${i}⟧`)) });
     }
     return out;
   }
@@ -1855,7 +1871,7 @@
     let map = {};
     try { map = JSON.parse((await sess.store.b.get(sess.store.p + ':realign')) || '{}') || {}; } catch { map = {}; }
     const head = sess.store.p + ':out:', have = new Set((await sess.store.b.keys()).filter((k) => k.startsWith(head)).map((k) => Number(k.slice(head.length))));
-    const srcOf = (p) => { const k = String(p.n), id = map.ids?.[k], at = p.n !== p.i && Number.isInteger(map[k]) && (id == null || p.id == null || id === p.id) ? map[k] : p.n; return !have.has(at) && have.has(p.i) ? p.i : at; };
+    const srcOf = (p) => { if (p.own && have.has(p.i)) return p.i; const k = String(p.n), id = map.ids?.[k], at = p.n !== p.i && Number.isInteger(map[k]) && (id == null || p.id == null || id === p.id) ? map[k] : p.n; return !have.has(at) && have.has(p.i) ? p.i : at; };
     return { map, srcOf };
   }
   /** 스냅샷은 벌써 제자리로 옮겼는데 번호가 옛것으로 남은 마커들 — 고쳐 써도 되는 것. 하나라도 아직 안 옮겼으면 빈 목록 */
@@ -2292,8 +2308,8 @@
     await standView(sig);
     if (sess && session && !sameChat(sess, session)) repaint(shown, true);
   }
-  /** 끝에 보이는 창들 — 리수는 글 수가 바뀌면 끝의 다섯을 다시 그린다 */
-  const lastWindows = () => [...onScreen].sort((a, b) => b - a).slice(0, 8);
+  /** 마지막 응답의 창과 요즘 그린 창들 — 리수는 글 수가 바뀌면 끝의 다섯을 다시 그린다. 번호 순으로 고르면 지운 글 · 앞 채팅의 큰 번호가 자리를 다 차지한다 */
+  const lastWindows = () => [...new Set([lastOutIndex, ...[...onScreen].slice(-8)])].filter((k) => k >= 0);
   /** 이미 그려진 창을 제자리에서 고쳐 쓴다 (uids가 없으면 지금 창만). 클릭 조작 권한이 없으면 리수가 다시 그릴 때 맞는다. css = 비워 두었거나 다른 봇으로 그린 창 — 이 봇의 모양까지 싣는다 */
   function repaint(uids = null, css = false) { setTimeout(() => { refreshStatusDom(uids, css).catch(() => {}); }, 300); }
   /**
@@ -2303,7 +2319,7 @@
   function oddDraw(content) {
     if (!session) return false;
     const k = Number([...content.matchAll(MARKER_RE)].at(-1)?.[1]), was = drawn.get(k);
-    drawn.set(k, content); onScreen.add(k);
+    drawn.set(k, content); onScreen.delete(k); onScreen.add(k);   // 늦게 그린 것이 뒤로
     if (drawn.size > 200) drawn.delete(drawn.keys().next().value);
     const waiting = turnOf(session), quiet = () => !(turnOf(session) && turn.seen);   // 아직 글이 안 온다
     if (waiting && turn.seen) return false;   // 글이 오는 중 — 조각마다 그려진다
@@ -2973,7 +2989,7 @@
     }
     if (here && typed?.sess && sameChat(typed.sess, here.sess)) return here;
     const sure = here ? carried(here.chat) : 0;
-    if (typed && !typed.sess && typed.sig !== viewSig && sure < 2) return null;   // 심코어를 안 쓰는 채팅에서 쓴 글이다
+    if (typed && !typed.sess && (!here || typed.sig !== viewSig) && sure < 2) return null;   // 심코어를 안 쓰는 채팅에서 쓴 글이다
     const owns = async (at, need) => { if (!at?.sess || sameChat(at.sess, here?.sess)) return null; const chat = await turnSpot(at); return chat?.message?.at(-1)?.role === 'user' && carried(chat) >= need ? { ...at, chat } : null; };
     const mine = await owns(typed, sure === 2 ? 2 : 1);
     const asks = sure === 2 && here.chat.message.at(-1)?.role === 'user', at = (f) => messages.map((m) => typeof m?.content === 'string' && f(m.content, m.role)).lastIndexOf(true);
@@ -2982,6 +2998,10 @@
     if (mine || (asks && whole(here.chat))) return mine ?? here;
     const gone = left && Date.now() - left.at < 600000 ? await owns(left, 1) : null;
     if (!gone) return here;
+    if (!here) {   // 심코어를 안 쓰는 채팅을 보고 있다 — 거기서 리롤한 것인가
+      const [chaIdx, chatIdx] = String(await readSwitchSig()).split(':').map(Number), chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
+      if (chat?.message?.at(-1)?.role === 'user' && whole(chat)) return null;
+    }
     if (asks) return whole(gone.chat) ? gone : here;
     const end = (chat) => { const s = plain((chat.message ?? []).filter((m) => m && !m.isComment && !m.disabled).at(-1)).slice(0, 60); return all.lastIndexOf(s) + s.length; };   // 둘 다 실렸으면(분기 · 복사한 채팅) 더 뒤에 실린 쪽
     if (carried(gone.chat) === 2) return sure === 2 && end(gone.chat) <= end(here.chat) ? here : gone;
@@ -3051,6 +3071,7 @@
     // turnBusy를 세우기 **전에** (v1.14.10 — 확정의 finally가 turnBusy를 내려 새 턴 내내 가드가 꺼졌다)
     try { await waitSheetForRequest(); } catch { /* 동적 시트 (v1.27.0) — 이미 돌던 갱신(버튼 등)을 기다린다 (상한 뒤엔 옛 칸으로 · 리롤·다른 채팅·턴 아닌 요청은 안 기다림) */ }
     try { await flushOutputSettle(); } catch (e) { console.log('[simcore] 확정 정산 실패:', e.message); }
+    if (adopting) await adopting;   // 못 본 분기가 원본의 지금 값을 베끼는 중이다 — 전송이 그것을 바꾸기 전에
     const held = [turnBusy, turnBusyAt], prior = turn;
     turn = null;   // 여기서 오류가 나도 이 응답을 앞 턴의 자리에 적지 않게 (v1.59.0)
     turnBusy = true; turnBusyAt = Date.now();
@@ -3809,9 +3830,10 @@
    * [다시 반영]으로 다른 글을 읽었으면 그 번호를 적어 둔다. 글이 아니라 번호만 본다 — 오타를 고친 것에는 안 뜬다
    */
   async function lookSwipe(chat) {
+    if (turnBusy) return;   // 보내거나 다시 반영하면 거기서 걷는다. 다른 채팅의 전송을 준비하는 틈에 이 채팅의 알림을 걷지 않게
     const sess = session, msgs = chat?.message ?? [], n = lastReplyAt(msgs), msg = msgs[n], len = msg?.swipes?.length ?? 0, kept = sess?.current?.meta?.swipe;
     let off = len > 1 && Number.isInteger(msg.swipeId) && msg.swipeId !== (Number.isInteger(kept) && kept < len ? kept : len - 1)
-      && n === lastOutIndex && !turnBusy && !msgs.slice(n + 1).some((m) => !m.isComment);
+      && n === lastOutIndex && !msgs.slice(n + 1).some((m) => !m.isComment);
     if (off) off = await resolveAuxMode() === 'aux' && !!(await sendOf(sess, n));
     if (session !== sess || off === swiped) return;
     swiped = off;

@@ -162,6 +162,9 @@ async function browserPart() {
       await p.evaluate(() => { document.querySelector('#sc-game .scg-card').scrollTop = 0; }); await p.click('#sc-game .sch-stock-item:has-text("물건B") .scb-btn'); await T.wait(80); ck('★ 긴 진열의 위쪽에서 사도 샀다는 말이 보인다', /물건B/.test(await told()) && await top() === 0, J([await told(), await top()]));
       await p.click('#sc-game .sch-tab:has-text("방어구")'); ck('다른 칸으로 가면 맨 위부터', await top() === 0, ''); await p.click('#sc-game .sch-tab:has-text("무기")');
       await p.evaluate(() => { document.querySelector('#sc-game .scg-card').scrollTop = 300; }); await p.mouse.click(5, 5); const shut = !(await T.shown()); await T.open('shop_smith'); ck('닫았다 다시 열면 맨 위부터', shut && await top() === 0, J([shut, await top()]));
+      await p.evaluate(() => { const s = M.now(); s.shops.black.stock = [{ id: 1, cat: '약', name: '연막탄', grade: null, price: 5, qty: null, note: null }]; s.shops.black.stocked = true; M.slow = true; });
+      await T.press('새로고침'); await T.hold(); await p.click('#sc-game .scg-x'); await T.open('shop_black'); await T.answer('{"shop":{"stock":[{"cat":"무기","name":"롱소드","price":300}],"buying":[]}}');
+      const s = (await T.now()).shops; ck('★ 새로고침한 물건은 누른 상점에 들어간다', J([s.smith.stock.map((x) => x.name), s.black.stock.map((x) => x.name)]) === J([['롱소드'], ['연막탄']]), J([s.smith.stock.map((x) => x.name), s.black.stock.map((x) => x.name)])); ck('★ 다른 상점을 보고 있으면 어느 상점 소식인지 말한다', /대장간/.test(await p.textContent('#sc-game .scg-notice')), await p.textContent('#sc-game .scg-notice'));
       await p.close();
     }),
 

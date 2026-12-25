@@ -6308,12 +6308,14 @@
   }
 
   async function onShopRestock() {
+    const sid = shopView.shopId;   // 누른 상점 (v1.59.0) — 기다리는 사이 다른 상점을 열면 물건이 거기로 들어갔다
     const parsed = await callShopAux('restock');
     if (parsed) {
-      const r = shopMod.applyStock(schema, session.current, parsed, shopView.shopId ?? undefined);
+      const r = shopMod.applyStock(schema, session.current, parsed, sid ?? undefined);
       await boardSaveNow('상점 물갈이');
+      const where = sid === shopView.shopId ? '' : `${shopMod.shopConfig(schema, sid ?? undefined)?.label ?? '상점'} — `;
       gameNotice = r.stocked
-        ? `✓ 새 진열 ${r.stocked}종 · 매입 시세 ${r.buying ?? 0}종` + (r.rejected?.length ? ` (규격 밖 ${r.rejected.length}종 거부)` : '')
+        ? `✓ ${where}새 진열 ${r.stocked}종 · 매입 시세 ${r.buying ?? 0}종` + (r.rejected?.length ? ` (규격 밖 ${r.rejected.length}종 거부)` : '')
         : '⚠ 쓸 만한 진열이 안 왔어요 — 다시 시도해 보세요';
     }
     renderGamePanel();

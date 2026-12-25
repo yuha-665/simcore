@@ -32,7 +32,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     /if \(m && typeof m\.content === 'string' && m\.content\.includes\('⟦'\)\) m\.content = stripMarkers\(m\.content\);/.test(src), '');
   ck('번역 요청에서만 번호를 기억한다', src.includes("if (type === 'translate') { try { trFound = trFindMarker(messages); }"), '');
   ck('버전이 v1.10.2 이상', /\/\/@version 1\.([2-9]\d\.\d+|1[1-9]\.\d+|10\.([2-9]|\d\d))/.test(adapter), '');
-  ck('체인지로그에 v1.10.2 항목', adapter.includes('── v1.10.2 ─'), '');
 }
 
 const SCHEMA = {

@@ -1,4 +1,4 @@
-# 내장 템플릿 16종 실측표 (v1.10.1 기준 — 종수는 v0.69 이후 그대로)
+# 내장 템플릿 16종 실측표 (v1.10.1에 잰 값 — 종수는 v0.69 이후 그대로)
 
 `SimCore.require('templates').TEMPLATES` 에서 뽑은 값. **가이드나 배포글에 예시를 쓸 때 여기서
 고를 것** — 지어내면 유저 화면과 안 맞는다.
@@ -6,7 +6,7 @@
 다시 뽑으려면 (리포 루트에서):
 
 ```bash
-cd /c/claude/simcore && node -e "
+node -e "
 const fs=require('fs');const src=fs.readFileSync('simcore.plugin.js','utf8');
 (0,eval)(src.slice(src.indexOf('const SimCore = (() => {'), src.indexOf('(async () => {'))+'\n;globalThis.__SC=SimCore;');
 const {TEMPLATES}=globalThis.__SC.require('templates');

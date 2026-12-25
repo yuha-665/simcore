@@ -10,8 +10,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ── 소스 정적 확인 ──
 {
-  ck('버전 1.58.1', src.includes('//@version 1.58.1'), '');
-  ck('display-name 동반 범프', /\/\/@display-name .*v1[.]58[.]1/.test(src), '');
+  // 판 번호는 여기 적지 않는다 — 머리말에서 읽어 이름과 대 본다. 기록(docs/업데이트-기록.md)과 맞는지는 test-guide가 본다
+  const ver = (/^\/\/@version (\d+\.\d+\.\d+)$/m.exec(src) || [])[1];
+  ck('판 번호가 있고, 플러그인 이름에도 같은 번호가 있다', !!ver && new RegExp(`^//@display-name .*v${ver.replace(/\./g, '[.]')}(?!\\d)`, 'm').test(src), ver);
   // v1.21.5 — 업데이트 버튼. 리수(리스바드·포켓리스 plugins.svelte.ts importPlugin)가 거부하는 머리말을 그대로 옮겨 잰다:
   // 모든 줄의 `//@`를 머리말로 읽는다 · update-url은 https · 그때 버전 필수 · `//@version` 줄 끝이 앞 500바이트 안 · link는 https
   {

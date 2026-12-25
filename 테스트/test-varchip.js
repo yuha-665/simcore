@@ -99,7 +99,6 @@ ck('번들에 .sc-var-add 가 실렸다', bundle.includes("addRow.className = 's
 
 // ── 버전 ─────────────────────────────────────────────────────────
 ck('버전이 v1.10.1 이상', /\/\/@version 1\.([2-9]\d\.\d+|1[1-9]\.\d+|10\.([1-9]|\d\d))/.test(src), '');
-ck('체인지로그에 v1.10.1 항목', src.includes('── v1.10.1 ─'), '');
 
 let p = 0, f = 0;
 for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }

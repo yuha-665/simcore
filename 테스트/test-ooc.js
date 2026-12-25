@@ -298,7 +298,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const i = src.indexOf('  function chatPane() {'), j = src.indexOf('  function bibleChatPane() {');
     ck('옛 [🧹 대화 초기화]는 💬 대화 탭에서 사라졌다', i > 0 && j > i && !src.slice(i, j).includes('🧹 대화 초기화'), '');
   }
-  ck('버전 1.20.0 이상 + 체인지로그', /\/\/@version (1\.([2-9]\d)\.\d+|[2-9]\.\d+\.\d+)/.test(src) && src.includes('(cli-bridge의 v1.16.0)'), '');
 
   console.log(`\n[test-ooc] ${pass}/${pass + fail} 통과`);
   process.exit(fail ? 1 : 0);

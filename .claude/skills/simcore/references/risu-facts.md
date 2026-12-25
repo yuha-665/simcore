@@ -6,11 +6,12 @@
 
 ## 소스 확인 방법 (다시 캘 때)
 
-`E:\0.리수봇\PocketRisu-v1.8.1-win-x64\dist\assets\*.js.map` 에 원본 TS가 통째로 들어 있다.
+포켓리스 1.8.1 폴더(집 PC `E:\0.Risu\PocketRisu-v1.8.1-win-x64`, 다른 PC는 `E:\0.리수봇\…`)의 `dist\assets\*.js.map`에 원본 TS가 통째로 들어 있다.
+리스바드(`E:\0.Risu\RisuBard-…`)에는 소스맵이 없다 — 유저가 쓰는 판의 동작은 `dist/assets`의 줄인 코드에서 글자로 찾는다. 그 폴더의 `save/`는 열지 않는다.
 
 ```bash
 # 어느 번들에 있는지부터 찾는다
-cd "E:/0.리수봇/PocketRisu-v1.8.1-win-x64/dist/assets" && grep -l "찾을문자열" *.js
+cd "E:/0.Risu/PocketRisu-v1.8.1-win-x64/dist/assets" && grep -l "찾을문자열" *.js
 # 그 맵에서 sourcesContent를 풀어 낸다 (index-*.js.map = 앱 본체, database.svelte-*.js.map = 엔진/스크립팅)
 ```
 

@@ -219,6 +219,23 @@ function entryRoom(schema) {
   return { cap, room: cap - formatEntry(cfg, { client: '', title: '', note: '', grade, pay, days: 100 }).length };
 }
 
+/**
+ * 목록을 같이 쓰는 화면(달력)이 묻는다 (v1.59.0) — 의뢰판이 적은 항목이면 의뢰판의 이름, 아니면 null.
+ * 형식의 붙박이 글자(· @ +)가 차례로 다 있으면 의뢰로 본다 — 같은 목록에 손으로 적은 약속은 아니다
+ */
+function ownerOf(schema, listId, item) {
+  const cfg = questConfig(schema), flat = (s) => String(s).replace(/[\s()]/g, '').replace(/@\+/g, '@');
+  if (!cfg || cfg.listVar !== listId) return null;
+  const text = flat(item), marks = cfg.format.split(/\{\w+\}/).map(flat).filter(Boolean);
+  let at = 0;
+  for (const mark of marks) {
+    const i = text.indexOf(mark, at);
+    if (i < 0) return null;
+    at = i + mark.length;
+  }
+  return marks.length ? cfg.label : null;
+}
+
 /** 거래 공통 마무리 — 통지(다음 턴 서사) + 원장 + 패널 로그 */
 function logTx(cfg, state, line, tail) {
   const m = state.meta;
@@ -402,6 +419,6 @@ function parseInteraction(text, extractJsonObject) {
 
 module.exports = {
   CAPS, DEFAULT_FORMAT, questConfig, initQuestBoard, ensureQuestBoard, questOpen, nowOf, clampPay,
-  sanitizeOffers, applyOffers, pruneExpired, offerLeft, formatEntry, accept, cancel, entryRoom,
+  sanitizeOffers, applyOffers, pruneExpired, offerLeft, formatEntry, accept, cancel, entryRoom, ownerOf,
   auxSpec, mainLine, interactionPrompt, parseInteraction,
 };

@@ -5540,13 +5540,14 @@
         row.appendChild(Object.assign(document.createElement('span'), { className: 'scc-kind', textContent: KIND[mk.kind] ?? '' }));
         row.appendChild(Object.assign(document.createElement('span'), {
           textContent: mk.label + (mk.from ? ` (${mk.from})` : '') }));
-        if (mk.kind === 'plan') {
+        if (mk.kind === 'plan' && !mk.held) {
           const del = Object.assign(document.createElement('button'), { className: 'scc-del', textContent: '✕', title: '일정 삭제' });
           del.onclick = () => onPlanRemove(mk.item);
           row.appendChild(del);
         }
         box.appendChild(row);
-        if (mk.note) box.appendChild(Object.assign(document.createElement('div'), { className: 'scc-entry-note', textContent: mk.note }));
+        const note = mk.held ? `취소는 ${mk.held}에서 해요` : mk.note;   // 맡은 의뢰 — 벌점과 알림은 의뢰판의 취소가 한다 (v1.59.0)
+        if (note) box.appendChild(Object.assign(document.createElement('div'), { className: 'scc-entry-note', textContent: note }));
       }
       if (view.canRegister) {
         const add = document.createElement('div');

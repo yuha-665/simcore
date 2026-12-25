@@ -44,6 +44,23 @@ const warns = (s) => validateSchema(JSON.parse(J(s))).warnings.map((w) => `${w.p
   for (const [name, f] of [['아틀리에', '아틀리에/공방-아틀리에.json'], ['베리디아', '베리디아/영지-변수상태창-신안.json']]) ck(`넉넉한 봇에는 말이 없다 — ${name}`, !warns(read(f)).some((w) => /questBoard/.test(w)), J(warns(read(f)).filter((w) => /questBoard/.test(w))));
 }
 
+// ── 달력 × 의뢰판 ── 같은 목록을 쓰는 봇(아틀리에)에서 달력의 ✕ 한 번이 의뢰를 벌점도 알림도 없이 지웠다
+{
+  const S = base({ vars: [int('gold', '골드', 1000, 99999), int('fame', '평판', 50, 100), list('quests', '의뢰', [], { maxItems: 5, itemMaxLength: 80 })], time: TIME, rules: { onTurn: [{ list: 'quests', expire: 'elapsed' }], events: [] }, updater: { allow: [{ id: 'gold' }, { id: 'quests' }] },
+    calendar: { list: 'quests' }, questBoard: { label: '벽보', listVar: 'quests', cancel: [{ set: 'fame', expr: 'fame - 3' }] } });
+  const st = fresh(S); quest.applyOffers(S, st, { new: [{ client: '카페 주인', title: '감기약 3병', grade: '기초', pay: 400, days: 5 }] }, { replace: true, now: quest.nowOf(S, st, E.makeLookup), rng: () => 0.5 });
+  const entry = quest.accept(S, st, st.questBoard.offers[0].id, E.makeLookup).entry, plan = cal.addPlan(S, st, { year: 2026, month: 4, dom: 6, label: '영화 약속' }); st.vars.quests = [...st.vars.quests, plan.item];
+  const marks = cal.monthView(S, st, { year: 2026, month: 4 }).cells[5].marks.filter((m) => m.kind === 'plan'), q = marks.find((m) => m.item === entry), p = marks.find((m) => m.item === plan.item);
+  ck('★ 의뢰판에서 받은 것은 달력이 안 지운다', !cal.removePlan(S, st, entry).ok && /벽보/.test(cal.removePlan(S, st, entry).reason), J(cal.removePlan(S, st, entry)));
+  ck('★ 달력이 그 자리에 어디서 취소하는지 말한다', !!q && /벽보/.test(q.held || ''), J(marks)); ck('같은 목록에 손으로 적은 약속은 지울 수 있다', cal.removePlan(S, st, plan.item).ok && !!p && !p.held, J(p));
+  const bare = JSON.parse(J(S)); bare.questBoard.format = '{title}'; ck('형식에 기한이 없는 의뢰판은 달력의 약속을 제 것으로 안 본다', cal.removePlan(bare, st, plan.item).ok, J(cal.removePlan(bare, st, plan.item)));
+  const solo = JSON.parse(J(S)); delete solo.questBoard; ck('의뢰판이 없는 봇은 전과 같다', cal.removePlan(solo, st, entry).ok && !cal.monthView(solo, st, { year: 2026, month: 4 }).cells[5].marks.some((m) => 'held' in m), '');
+  // maxItems를 안 적은 목록은 20칸이다 — 21번째는 "✓ 등록" 뒤에 사라졌다
+  const N = base({ vars: [int('gold', '골드', 1, 9), list('plans', '약속')], time: TIME, rules: { onTurn: [{ list: 'plans', expire: 'elapsed' }], events: [] }, calendar: { list: 'plans' } }), t = fresh(N);
+  let ok = 0, why = ''; for (let i = 0; i < 22; i++) { const r = cal.addPlan(N, t, { year: 2026, month: 4, dom: 5 + i, label: `약속${i}` }); if (r.ok) { ok++; t.vars.plans = [...t.vars.plans, r.item]; } else why = r.reason; }
+  ck('★ 칸 수를 안 적은 약속 목록도 스물이면 가득 찼다고 말한다', ok === 20 && /가득/.test(why), J([ok, why]));
+}
+
 // ── 게시판 흔적 ── 반응이 달리면 먼저 적어 둔 줄을 그 자리에서 고친다. 벌써 전송에 실렸으면 다시 적지 않는다
 {
   const S = base({ board: { label: '게시판', guide: 'x' } }), st = fresh(S), pid = board.applyUserPost(S, st, { title: '모집', author: '나', body: '탱커 구함' }); st.meta.pendingNotifies = ['앞 소식'];
@@ -160,6 +177,11 @@ async function browserPart() {
         const last = await p.$('#sc-game .sch-item:has-text("지원 바") .scb-btn'); await last.scrollIntoViewIfNeeded(); await last.click(); await T.wait(80); const st = await T.now(), entry = st.vars.quests[0] || '';
         const under = await p.$eval('#sc-game .scg-card', (c) => c.getBoundingClientRect().bottom - c.querySelector(':scope > .scg-notice').getBoundingClientRect().bottom); ck(`짧은 판의 알림은 전과 같은 자리 (${w})`, under > 12 && under < 18, under);
         ck(`수락하면 수첩으로 (${w})`, /지원 바/.test(entry) && /수주 중 \(1\)/.test(await T.see()), J(st.vars.quests));
+        if (w !== 390) { await p.close(); continue; }
+        // 달력 — 맡은 의뢰에는 ✕ 대신 어디서 취소하는지, 손으로 적은 약속에는 ✕
+        await T.open('calendar'); await p.click('.scc-day:has(.scc-num:text-is("6"))'); await p.fill('.scc-add input', '영화 약속'); await p.click('.scc-add button'); await T.wait(80); const rows = await p.$$eval('.scc-detail .scc-entry', (l) => l.map((e) => [e.textContent, !!e.querySelector('.scc-del')]));
+        ck('★ 달력 — 맡은 의뢰에는 ✕가 없고 약속에만 있다', rows.length === 2 && rows.every(([t, x]) => x === /영화/.test(t)), J(rows)); ck('★ 의뢰는 어디서 취소하는지 말한다', /협회 벽보에서/.test(await p.textContent('.scc-detail')), await p.textContent('.scc-detail'));
+        await p.click('.scc-del'); await T.wait(80); ck('약속은 지워지고 의뢰는 남는다', J((await T.now()).vars.quests) === J([entry]), J((await T.now()).vars.quests));
         await p.close();
       }
     }),

@@ -4489,7 +4489,9 @@
       #sc-game .scg-chip.scg-locked { opacity:.38; cursor:not-allowed; }
       #sc-game .scg-chip.scg-clear { border-color:#8f3a4c; color:#f2aab6; background:#241019; }
       #sc-game .scg-roster { margin-top:10px; color:#7d8aa5; font-size:12px; }
-      #sc-game .scg-notice { margin-top:10px; font-size:12.5px; color:#ffd166; min-height:1.2em; }
+      #sc-game .scg-notice { margin-top:10px; font-size:12.5px; color:#ffd166; min-height:1.2em; background:inherit; }
+      /* 화면보다 긴 판(scg-long)의 알림은 아래쪽에 붙잡아 둔다 (v1.59.0) — 보던 자리를 지키니, 안 붙잡으면 샀다는 말이 화면 아래에 숨는다 */
+      #sc-game .scg-long > .scg-notice:last-child:not(:empty) { position:sticky; bottom:-14px; z-index:5; margin-bottom:-14px; padding-block:6px 14px; }
       #sc-game .scs-day { display:flex; align-items:center; gap:10px; padding:7px 10px; border-bottom:1px solid #1f2b47; }
       #sc-game .scs-crew { padding:8px 0 4px; border-bottom:1px solid #2b3d63; }
       #sc-game .scs-crew-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; padding:0 10px 2px; }
@@ -4702,8 +4704,11 @@
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
-    // 배경막 클릭 = 닫기 (카드 안 클릭은 stopPropagation)
-    root.addEventListener('click', (ev) => { if (ev.target === root) closeGamePanel(); });
+    // 배경막 클릭 = 닫기 (카드 안 클릭은 stopPropagation). 누르기 시작한 곳도 배경일 때만 (v1.59.0) —
+    // 쓰던 글을 긁다가 카드 밖에서 손을 떼면 브라우저는 그것도 배경 클릭으로 알려, 판이 닫히고 글이 날아갔다
+    let fromBackdrop = false;
+    root.addEventListener('pointerdown', (ev) => { fromBackdrop = ev.target === root; });
+    root.addEventListener('click', (ev) => { if (ev.target === root && fromBackdrop) closeGamePanel(); });
     document.body.appendChild(root);
   }
 
@@ -4768,9 +4773,26 @@
     if (hitState === 'pending') setTimeout(() => { initClickControls().catch(() => {}); }, 400);
   }
 
+  /**
+   * 같은 화면을 다시 그리면 보던 자리를 지킨다 (v1.59.0, 태블릿은 제 안에서) — 살 때마다 맨 위로 튀어, 같은 자리를 한 번 더 누르면 다른 물건이 사졌다.
+   * 그리기 전에 부르고, 돌려준 것을 그린 뒤에 부른다
+   */
+  function holdPanelScroll(root) {
+    const view = () => JSON.stringify([gameKind, gameOpenTab, shopView.shopId, shopView.cat, boardView.mode, boardView.postId, boardView.cat, msgrView.mode, msgrView.roomId, msgrView.kind, questView.tab]);
+    const now = view(), was = root.querySelector('.scg-card'), top = was && root.dataset.view === now ? was.scrollTop : 0;
+    return () => {
+      root.dataset.view = view();   // 그리는 쪽이 탭 · 칸을 고쳐 잡기도 한다
+      const card = root.querySelector('.scg-card');
+      if (!card) return;
+      card.classList.toggle('scg-long', card.scrollHeight > card.clientHeight);
+      if (top && root.dataset.view === now) card.scrollTop = top;
+    };
+  }
+
   function renderGamePanel() {
     const root = document.getElementById('sc-game');
     if (!root || !session || !schema) return;
+    const backToPlace = holdPanelScroll(root);
     if (gameKind === 'party') renderPartyPanel(root);
     else if (gameKind === 'calendar') renderCalendarPanel(root);
     else if (gameKind === 'board') renderBoardPanel(root);
@@ -4780,6 +4802,7 @@
     else if (gameKind === 'map') renderMapPanel(root);
     else if (gameKind === 'schedule') renderSchedulePanel(root);
     else if (gameKind === 'stream') renderStreamPanel(root);
+    backToPlace();
   }
 
   // ── 주간 일정 (v1.28.0) — 게임 패널 8호 ────────────────────────────
@@ -5518,13 +5541,14 @@
         row.appendChild(Object.assign(document.createElement('span'), { className: 'scc-kind', textContent: KIND[mk.kind] ?? '' }));
         row.appendChild(Object.assign(document.createElement('span'), {
           textContent: mk.label + (mk.from ? ` (${mk.from})` : '') }));
-        if (mk.kind === 'plan') {
+        if (mk.kind === 'plan' && !mk.held) {
           const del = Object.assign(document.createElement('button'), { className: 'scc-del', textContent: '✕', title: '일정 삭제' });
           del.onclick = () => onPlanRemove(mk.item);
           row.appendChild(del);
         }
         box.appendChild(row);
-        if (mk.note) box.appendChild(Object.assign(document.createElement('div'), { className: 'scc-entry-note', textContent: mk.note }));
+        const note = mk.held ? `취소는 ${mk.held}에서 해요` : mk.note;   // 맡은 의뢰 — 벌점과 알림은 의뢰판의 취소가 한다 (v1.59.0)
+        if (note) box.appendChild(Object.assign(document.createElement('div'), { className: 'scc-entry-note', textContent: note }));
       }
       if (view.canRegister) {
         const add = document.createElement('div');
@@ -5735,10 +5759,10 @@
     gameNotice = '⏳ 게시판 사용자들이 반응하는 중…';
     renderGamePanel();
     try {
+      const sess0 = session;
       const prompt = boardMod.interactionPrompt(schema, session.current, kind,
         { ...payload, narrative: await boardNarrative() });
       // [새 소식]은 자율형이면 새 글 4~5개를 통째로 받는다 — 800으론 잘린다 (v1.1.0)
-      const sess0 = session;
       const res = await callAuxLLM(prompt, kind === 'refresh' ? 1600 : 800);
       if (sess0 !== session || turnBusy) { gameNotice = '⚠ 기다리는 사이 턴이 시작됐거나 채팅이 바뀌어 결과를 버렸어요'; return; } // (v1.14.10)
       if (res && res.blocked) {
@@ -5746,7 +5770,8 @@
       } else if (typeof res === 'string') {
         const delta = boardMod.parseInteraction(res, engine.extractJsonObject);
         if (delta) {
-          const r = boardMod.applyDelta(schema, session.current, delta, { rng: makeUnstableRng(Math.random) });
+          const r = boardMod.applyDelta(schema, session.current, delta, { rng: makeUnstableRng(Math.random), asked: true });
+          if (payload.echo) boardMod.userEcho(schema, session.current, kind, payload, payload.echo);   // 달린 반응까지 흔적에 얹는다
           await boardSaveNow('보드 갱신');
           gameNotice = kind === 'refresh'
             ? `✓ 새 소식 — 새 글 ${r.added}건, 댓글 ${r.replied}건`
@@ -5761,13 +5786,6 @@
     } catch (e) {
       gameNotice = `⚠ 보드 갱신 실패: ${e.message}`;
     } finally {
-      // 주인공 글·댓글 1회 되울림 (v1.0.3) — 반응 성패와 무관하게 다음 턴 서사 소스로.
-      // 반응 적용 뒤에 읽어야 스레드(내 글 + 달린 반응)째로 실린다.
-      if (kind === 'user_post' || kind === 'user_comment') {
-        try {
-          if (boardMod.userEcho(schema, session.current, kind, payload)) await boardSaveNow('보드 되울림');
-        } catch (e) { console.log('[simcore] 보드 되울림 실패:', e.message); }
-      }
       boardBusy = false;
       renderGamePanel();
     }
@@ -5850,14 +5868,15 @@
           return;
         }
         if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
-        const cat = ci ? ci.value : undefined;
-        const postId = boardMod.applyUserPost(schema, session.current,
-          { title: ti.value, author: ai.value, body: ta.value, cat });
+        const cat = ci ? ci.value : undefined, mine = { title: ti.value, author: ai.value, body: ta.value, cat };
+        mine.postId = boardMod.applyUserPost(schema, session.current, mine);
+        // 다음 전송에 실릴 흔적은 글과 같이 적는다 (v1.59.0) — 반응을 받고 적으면, 그사이 채팅을 옮기거나 다음 말을 보냈을 때 남의 채팅 · 턴 중인 상태에 적힌다
+        mine.echo = boardMod.userEcho(schema, session.current, 'user_post', mine);
         await boardSaveNow('보드 글 등록');
-        boardView = { ...boardView, mode: 'read', postId, draft: {} };
+        boardView = { ...boardView, mode: 'read', postId: mine.postId, draft: {} };
         gameNotice = '✓ 등록됐어요';
         renderGamePanel();
-        await callBoardAux('user_post', { postId, title: ti.value, author: ai.value, body: ta.value, cat });
+        await callBoardAux('user_post', mine);
       }));
       bar.appendChild(btn('← 목록', () => { boardView = { ...boardView, mode: 'list', postId: null }; renderGamePanel(); }));
       card.appendChild(bar);
@@ -5917,7 +5936,7 @@
         const raw = ci.value.trim();
         if (!raw) return;
         if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
-        const m = raw.match(/^([^:]{1,20}):\s*(.+)$/s);
+        const m = raw.match(/^([^:]{1,20}):\s+(.+)$/s);   // 쌍점 뒤에 빈칸이 있을 때만 닉네임 (v1.59.0) — "오늘 12:30에 봐요"가 닉네임 "오늘 12"가 됐다
         const author = m ? m[1].trim() : '';
         const body = m ? m[2] : raw;
         if (!boardMod.applyUserComment(session.current, post.id, { author, body })) {
@@ -5925,10 +5944,12 @@
           renderGamePanel(); return;
         }
         draft.re = '';
+        const mine = { postId: post.id, author, body };
+        mine.echo = boardMod.userEcho(schema, session.current, 'user_comment', mine);
         await boardSaveNow('보드 댓글');
         gameNotice = '✓ 댓글이 달렸어요';
         renderGamePanel();
-        await callBoardAux('user_comment', { postId: post.id, author, body });
+        await callBoardAux('user_comment', mine);
       }));
       card.appendChild(bar2);
     } else {
@@ -6213,6 +6234,8 @@
         const body = ta.value.trim();
         if (!body || msgrBusy) return;
         if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }   // 턴 중에 적으면 응답이 덮어 사라진다 (v1.41.0)
+        const can = msgrMod.canSend(schema, session.current, room.id);   // when이 닫힌 곳(게이트 안)에서는 안 닿는다 (v1.59.0, 톡방 앱과 같은 자) — 쓰던 글은 남는다
+        if (!can.ok) { gameNotice = `🔒 ${can.reason}`; renderGamePanel(); return; }
         msgrMod.userMsg(schema, session.current, room.id, body);
         msgrView.draft = '';
         await boardSaveNow('메신저 발신');
@@ -6288,12 +6311,14 @@
   }
 
   async function onShopRestock() {
+    const sid = shopView.shopId;   // 누른 상점 (v1.59.0) — 기다리는 사이 다른 상점을 열면 물건이 거기로 들어갔다
     const parsed = await callShopAux('restock');
     if (parsed) {
-      const r = shopMod.applyStock(schema, session.current, parsed, shopView.shopId ?? undefined);
+      const r = shopMod.applyStock(schema, session.current, parsed, sid ?? undefined);
       await boardSaveNow('상점 물갈이');
+      const where = sid === shopView.shopId ? '' : `${shopMod.shopConfig(schema, sid ?? undefined)?.label ?? '상점'} — `;
       gameNotice = r.stocked
-        ? `✓ 새 진열 ${r.stocked}종 · 매입 시세 ${r.buying ?? 0}종` + (r.rejected?.length ? ` (규격 밖 ${r.rejected.length}종 거부)` : '')
+        ? `✓ ${where}새 진열 ${r.stocked}종 · 매입 시세 ${r.buying ?? 0}종` + (r.rejected?.length ? ` (규격 밖 ${r.rejected.length}종 거부)` : '')
         : '⚠ 쓸 만한 진열이 안 왔어요 — 다시 시도해 보세요';
     }
     renderGamePanel();
@@ -6594,7 +6619,7 @@
           : '첫 게시 대기 중 — 다음 응답이 오면 의뢰가 붙어요. 급하면 [🔄 새로고침].'));
       }
       for (const o of qb.offers) {
-        const row = el('div', 'sch-item');
+        const row = el('div', 'sch-item sch-stock-item');   // 폰에서는 상점 줄처럼 제목이 한 줄을 다 쓴다 (v1.59.0) — 제목이 한 글자씩 세로로 섰다
         const nm = el('span', 'sch-name', `${o.client} · ${o.title}`);
         if (o.note) nm.appendChild(el('small', null, o.note));
         row.appendChild(nm);

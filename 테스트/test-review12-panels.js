@@ -15,6 +15,35 @@ const warns = (s) => validateSchema(JSON.parse(J(s))).warnings.map((w) => `${w.p
 
 // ═══════════════════ ① node ═══════════════════
 
+// ── 의뢰 수락 ── 수첩 한 줄의 상한을 넘으면 뒤에서 잘라 기한이 사라지거나("@17" → "@1") 다음 턴에 의뢰가 통째로 없어졌다 (얼헌)
+{
+  const H = read('얼헌/헌터-신안.json'), L = E.makeLookup, cap = H.vars.find((v) => v.id === 'quests').itemMaxLength;
+  const OFFERS = [{ client: '협회', title: '마포 D급 게이트 토벌 지원', grade: 'D급', pay: 1800000, days: 3 }, { client: '협회', title: '강남역 지하상가 C급 게이트 브레이크 후속 정리', grade: 'C급', pay: 6500000, days: 2 },
+    { client: '백야 길드', title: 'C급 게이트 원정대 짐꾼 겸 후위 지원', grade: 'C급', pay: 4200000, days: 5 }, { client: '한성제약 연구소', title: 'D급 마정석 30개 정기 납품 계약', grade: 'D급', pay: 2400000, days: 7 },
+    { client: '이정숙(실종자 어머니)', title: '게이트에서 사라진 아들 수색', grade: 'C급', pay: 5000000, days: 4 }];
+  const take = (s, o, day = 0) => {
+    let st = fresh(s); if (day) st.vars.time_epoch += day * 1440;
+    quest.applyOffers(s, st, { new: [o] }, { replace: true, now: quest.nowOf(s, st, L), rng: () => 0.5 });
+    const now = L(s, st.vars)('elapsed'), r = quest.accept(s, st, st.questBoard.offers[0].id, L), id = s.questBoard.listVar;
+    return { r, now, due: itemExpiry(r.entry), after: turn(s, st).vars[id], def: s.vars.find((v) => v.id === id) };
+  };
+  for (const day of [12, 140]) for (const o of OFFERS) {
+    const t = take(H, o, day);
+    ck(`★ 얼헌 ${day}일째 「${o.title.slice(0, 12)}…」 — 기한 ${o.days}일이 그대로 적힌다`, t.due === t.now + o.days && t.r.entry.length <= cap && t.r.entry.includes(`${o.grade} · ${o.pay}원`), J([t.r.entry, t.due, t.now + o.days]));
+    ck('그 의뢰가 다음 턴에도 수첩에 있다', t.after.length === 1, J(t.after));
+  }
+  const short = take(H, OFFERS[0], 12); ck('짧은 의뢰는 한 글자도 안 달라진다', short.r.entry === '[협회] 마포 D급 게이트 토벌 지원 (D급 · 1800000원) @15', short.r.entry);
+  ck('줄인 제목에는 줄였다는 표시가 있다', take(H, OFFERS[1], 12).r.entry.includes('…'), take(H, OFFERS[1], 12).r.entry);
+  const mk = (max) => base({ vars: [int('gold', '골드', 1000, 99999), list('book', '수첩', [], max ? { itemMaxLength: max } : {})], time: TIME, rules: { onTurn: [{ list: 'book', expire: 'elapsed' }], events: [] }, updater: { allow: [{ id: 'gold' }, { id: 'book' }] }, questBoard: { listVar: 'book' } });
+  const long = { client: '란타르나 상인 조합 접수원', title: '북쪽 숲에서 사라진 짐마차와 마부를 찾아 달라', grade: '필드', pay: 800, days: 3 };
+  for (const max of [40, 60, null]) { const t = take(mk(max), long); ck(`★ 끝의 보수도 그대로 (한 줄 ${max || '안 적음'})`, / @3 \+800$/.test(t.r.entry) && t.r.entry.length <= (max || 40) && / @3 \+800$/.test(t.after[0]), J([t.r.entry, t.after])); }
+  const tiny = take(mk(16), long); ck('자리가 아주 좁아도 기한과 보수는 남는다', tiny.due === 3 && /\+800$/.test(tiny.r.entry) && tiny.r.entry.length <= 16, tiny.r.entry);
+  // 검사 — 형식의 붙박이 글자만으로 거의 차는 봇
+  ck('★ 얼헌처럼 한 줄이 좁으면 검사가 알려 준다', warns(H).some((w) => /questBoard/.test(w) && w.includes('48')), J(warns(H).slice(0, 3)));
+  ck('쓰다 만 봇에서도 검사가 멈추지 않는다', [{ vars: {} }, { vars: null }, { questBoard: { listVar: 'book', grades: [null] } }, { questBoard: { listVar: 'book', format: 3, bands: 'x' } }].every((o) => { try { validateSchema({ ...mk(40), ...o }); return true; } catch { return false; } }));
+  for (const [name, f] of [['아틀리에', '아틀리에/공방-아틀리에.json'], ['베리디아', '베리디아/영지-변수상태창-신안.json']]) ck(`넉넉한 봇에는 말이 없다 — ${name}`, !warns(read(f)).some((w) => /questBoard/.test(w)), J(warns(read(f)).filter((w) => /questBoard/.test(w))));
+}
+
 // ── 게시판 흔적 ── 반응이 달리면 먼저 적어 둔 줄을 그 자리에서 고친다. 벌써 전송에 실렸으면 다시 적지 않는다
 {
   const S = base({ board: { label: '게시판', guide: 'x' } }), st = fresh(S), pid = board.applyUserPost(S, st, { title: '모집', author: '나', body: '탱커 구함' }); st.meta.pendingNotifies = ['앞 소식'];

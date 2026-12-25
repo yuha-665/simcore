@@ -14,6 +14,7 @@ const mapMod = require('./map'); // 지도 (v1.23.0) — map 절 검증(validate
 const sheetMod = require('./sheet'); // 동적 시트 (v1.27.0) — sheets 절·sheet 효과 검증
 const vnMod = require('./vn'); // VN 무대 (v1.29.0) — vn 절 검증(validateVn)
 const scheduleMod = require('./schedule'); // 주간 일정 (v1.28.0) — schedule 절 검증(validateSchedule)
+const questMod = require('./quest'); // 의뢰판 — 수첩 한 줄에 남는 자리 (v1.59.0)
 const fieldsMod = require('./fields'); // 칸 표 (v1.52.0) — 신기능 절의 모르는 칸
 const { parseStart, timeConfig, EXPOSABLE, SKIP_DAY, SKIP_MIN, EPOCH_KEY, TURN_EXPOSED,
   RANDOM_BOUNDS: TIME_RANDOM_BOUNDS } = require('./time');
@@ -1744,6 +1745,8 @@ function validateSchema(schema) {
       }
       const fmt = typeof Q.format === 'string' ? Q.format : '{client} · {title} ({grade}) @+{days} +{pay}';
       if (!fmt.includes('{title}')) warn(`${P}.format`, '항목 형식에 {title}이 없습니다 — 무엇을 하는 의뢰인지 목록에 안 남습니다');
+      const fit = questMod.entryRoom(schema);
+      if (fit && fit.room < 30) warn(`${P}.format`, `수락한 의뢰 한 줄(${fit.cap}자)에서 의뢰인과 제목에 남는 자리가 ${Math.max(0, fit.room)}자쯤이라 제목이 줄어 적힙니다 — '${Q.listVar}'의 itemMaxLength를 ${Math.ceil((fit.cap - fit.room + 40) / 10) * 10}쯤으로 늘리세요`);
       if (fmt.includes('@+{days}') && !timeConfig(schema)) warn(`${P}.format`, '시간 체계(time)가 없어 "@+{days}" 기한이 돌지 않습니다 — 기한을 쓰려면 [시간] 탭에서 먼저 켜세요');
       if (Q.grades != null && (!Array.isArray(Q.grades) || !Q.grades.length || Q.grades.some((g) => typeof g !== 'string'))) {
         err(`${P}.grades`, '등급 어휘는 문자열 배열');

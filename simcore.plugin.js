@@ -4816,7 +4816,37 @@ validateSchema.SHEET = { ID_RE: sheetMod.SHEET_ID_RE, SLOT_ID_RE: sheetMod.SLOT_
 // 같은 이유로 편집기 🎨 적용 경로가 쓰는 것도 매단다 (v1.21.3)
 validateSchema.dropBlankLines = dropBlankLines;
 validateSchema.cssChatProblems = cssChatProblems;
-module.exports = { validateSchema, varFreeWork, KNOWN_KEYS, activeSections, chatSafeTemplate, chatMarkdownLines, cssChatProblems, fixedIdRefs, dropBlankLines, maskCbs };
+// ── 모양부터 어긋난 스키마 (v1.59.0) ──
+// 목록 자리에 객체 하나가 오면(AI가 effects를 [ ] 없이 보내는 일이 흔하다) 위 검사가 도중에 던졌다. 부르는 쪽은 오류 목록만 보므로 대화가 끝없이 기다리고,
+// [반영]이 안 눌리고, 그런 스키마가 깔린 봇은 패널조차 안 열렸다 → 던졌을 때만 목록 자리를 훑어 어디인지 짚어 준다 (멀쩡한 스키마의 결과는 그대로)
+const EFFECT_OWNERS = ['actions[]', 'rules.events[]', 'rules.events[].choices[]', 'rules.randomEvents.table[]', 'rules.randomEvents.table[].choices[]', 'checks[].grades[]', 'checks[].fight.win'];
+const LIST_SPOTS = ['vars', 'vars[].enum', 'derived', 'directives', 'actions', 'checks', 'checks[].grades', 'rules.onTurn', 'rules.events', 'rules.events[].choices', 'rules.randomEvents.table', 'rules.randomEvents.table[].choices',
+  'updater.allow', 'statusUI.groups', 'statusUI.groups[].items', 'statusUI.templates', 'setup.presets', 'setup.ai.vars', 'scenario.acts', 'scenario.acts[].onEnter', 'assets.packs', 'assets.packs[].slots', 'assets.packs[].slots[].values',
+  'shop.grades', 'shops', 'shops[].grades', ...EFFECT_OWNERS.map((o) => o + '.effects')];
+function shapeErrors(schema) {
+  const out = [];
+  const step = (o, path, [head, ...rest]) => {
+    if (!o || typeof o !== 'object') return;
+    const many = head.endsWith('[]'), k = many ? head.slice(0, -2) : head, v = o[k], p = `${path}.${k}`;
+    if (v == null) return;
+    if (rest.length) { if (!many) step(v, p, rest); else if (Array.isArray(v)) v.forEach((x, i) => step(x, `${p}[${i}]`, rest)); return; }
+    if (!Array.isArray(v)) out.push({ path: p, msg: `목록 자리에 ${typeof v === 'object' ? '객체' : '값'} 하나가 왔습니다 — 하나뿐이어도 [ ]로 감싸세요` });
+    else v.forEach((x, i) => { if (x === null) out.push({ path: `${p}[${i}]`, msg: '빈 항목(null)이 끼어 있습니다 — 지우거나 채우세요' }); });
+  };
+  for (const spot of LIST_SPOTS) step(schema, '$', spot.split('.'));
+  return out;
+}
+/** 밖에서 부르는 검증 — 던지지 않는다 */
+function safeValidate(schema) {
+  try { return validateSchema(schema); } catch (e) {
+    let at = []; try { at = shapeErrors(schema); } catch { /* 훑는 것도 안 되는 모양 — 아래 한 줄로 */ }
+    return { ok: false, errors: at.length ? at : [{ path: '$', msg: `스키마의 모양이 어긋나 검사를 끝내지 못했습니다 — ${e.message}` }], warnings: [] };
+  }
+}
+// 위에서 매단 것(KNOWN_KEYS · spec · SHEET …)도 그대로. source = 규격서 부록의 '검증기 원문'이 싣는 검사 본문 (editor buildSchemaSpecPrompt)
+Object.assign(safeValidate, validateSchema, { source: validateSchema });
+
+module.exports = { validateSchema: safeValidate, varFreeWork, KNOWN_KEYS, activeSections, chatSafeTemplate, chatMarkdownLines, cssChatProblems, fixedIdRefs, dropBlankLines, maskCbs };
 
 });
 
@@ -13302,6 +13332,9 @@ const FOLDER_KEYS = ['id', 'name', 'key'];
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const clip = (s, n) => (s.length > n ? s.slice(0, n) : s);
 const str = (v, n) => clip(typeof v === 'string' ? v : (v == null ? '' : String(v)), n);
+/** 상한을 넘어 빠진 글자 수를 사람 말로 (v1.59.0) — 자르기만 하면 뒷부분이 사라진 것을 아무도 모른다. list = [[무엇, 받은 글, 상한], …] */
+const cutNotes = (list) => list.filter(([, t, max]) => typeof t === 'string' && t.length > max)
+  .map(([what, t, max]) => `${what}에서 뒤 ${(t.length - max).toLocaleString('en-US')}자가 빠졌어요 (${max.toLocaleString('en-US')}자까지 담겨요)`);
 // ⚠ 브라우저에는 Buffer가 없다 (v1.16.1 실사고 — 봇 제작 층이 ReferenceError로 비었다). TextEncoder는 노드·브라우저 둘 다 있다.
 const byteLen = (s) => new TextEncoder().encode(String(s)).length;
 
@@ -13504,6 +13537,9 @@ function applyBibleUpdate(bible, upd) {
   if (stats.head) parts.push('제목·전제');
   if (stats.sheet) parts.push('캐릭터 시트');
   if (stats.sim != null) parts.push(`심코어 분담 ${stats.sim}`);
+  parts.push(...cutNotes([['전제', u.premise, LIMITS.premiseChars],
+    ...(u.sections || []).map((s) => [`'${(next.sections.find((x) => x.id === slugify(s.id || s.name, '')) || s).name || s.id}' 본문`, s.body, LIMITS.bodyChars]),
+    ['캐릭터 설명', u.sheet && u.sheet.desc, LIMITS.sheetChars], ['첫 메시지', u.sheet && u.sheet.first, LIMITS.sheetChars]]).map((x) => `⚠ ${x}`));
   return { ok: true, errors: [], bible: next, summary: parts.join(' · ') || '변화 없음' };
 }
 
@@ -13691,7 +13727,7 @@ function bibleUserBlocks(bible, sheetFormat = '', cap = SOURCE_CAP) {
 
 module.exports = {
   BIBLE_V, KINDS, KIND_LABEL, SIM_HOW, LIMITS, DIGEST_CAP, SOURCE_CAP, UPDATE_KEYS, SECTION_KEYS, FOLDER_KEYS, FOLDER_KEY_PREFIX,
-  emptyBible, normalizeBible, bibleIsBlank, applyBibleUpdate, bibleDigest, bibleRules, bibleUserBlocks, newFolderKey,
+  emptyBible, normalizeBible, bibleIsBlank, cutNotes, applyBibleUpdate, bibleDigest, bibleRules, bibleUserBlocks, newFolderKey,
   compileLorebook, compileSheet, sectionText, simRequestText, splitBibleResponse, bibleStats, slugify,
 };
 
@@ -13822,6 +13858,10 @@ function parsePatch(raw) {
         if (!e || typeof e !== 'object' || Array.isArray(e)) { err(`${op}.${key}[${i}]: 항목은 객체여야 함`); return; }
         if (typeof e.id !== 'string' || !e.id) { err(`${op}.${key}[${i}]: id 필요`); return; }
         if (seen.has(e.id)) { err(`${op}.${key}: '${e.id}'가 패치 안에서 중복`); return; }
+        // 목록 자리에 하나만 온 것 (v1.59.0, AI가 자주 낸다) — 그대로 두면 개명·참조 정리가 도중에 던진다
+        for (const o of [e, ...['choices', 'grades'].flatMap((k) => (Array.isArray(e[k]) ? e[k] : []))]) for (const k of ['effects', 'choices', 'grades']) {
+          if (o && o[k] != null && !Array.isArray(o[k])) { err(`${op}.${key} '${e.id}': ${k}는 목록이어야 함 — 하나뿐이어도 [ ]로 감싸세요`); return; }
+        }
         seen.add(e.id);
         list.push(e);
       });
@@ -14175,6 +14215,11 @@ function suggestFreeId(schema, patch, section, base) {
  * @returns { ok, schema?, errors[], warnings[], applied?, purgeBlocked? }
  */
 function applyPatch(schema, patch0, resolutions = {}, opts = {}) {
+  // 던지지 않는다 (v1.59.0) — [반영] 단추가 결과의 errors만 보므로, 던지면 눌러도 아무 일이 없는 단추가 된다
+  try { return mergePatch(schema, patch0, resolutions, opts); }
+  catch (e) { return { ok: false, errors: [`패치를 합치다 멈춤 — 아무것도 적용되지 않음 (${e.message})`], warnings: [] }; }
+}
+function mergePatch(schema, patch0, resolutions, opts) {
   // 개명이 패치를 바꾸므로 사본으로 작업 — 호출자의 패치도 원본 유지
   const patch = JSON.parse(JSON.stringify(patch0));
   let plan = planPatch(schema, patch);
@@ -20346,6 +20391,7 @@ class SimSession {
   /** 프리셋 적용 (새 시작 시점에) */
   applyPreset(presetId) {
     const r = engine.applyPreset(this.schema, this.current, presetId);
+    if (r.applied) r.state.meta.startPreset = presetId;   // 한 번만 얹는다 (v1.59.0) — 표식이 없으면 로드마다 다시 얹혀, 첫 말 전에 산 것 · 고친 값이 되돌아갔다
     this.current = r.state;
     return r.applied;
   }
@@ -20434,6 +20480,7 @@ class SimSession {
     if (!data || data.simcoreSave !== 1 || !data.current?.vars) return false;
     const sameChat = !!data.chatId && data.chatId === this.chatId;
     const prefix = this.store.p + ':';
+    const next = engine.reconcileState(this.schema, JSON.parse(JSON.stringify(data.current)));   // 못 읽는 세이브면 여기서 던진다 — 아직 아무것도 안 바꿨다 (v1.59.0)
     if (sameChat) {
       // 파일이 진실이다 (v1.7.3) — 파일에 없는 스냅샷은 지운다. 병합이면 유저가 파일에서 지운 턴이
       // 저장소에 그대로 남아 채팅이 그 번호에 닿는 순간 되살아난다 (실기 제보: "세이브 내보내서
@@ -20451,28 +20498,29 @@ class SimSession {
       onProgress?.(0, stale.length, '기존 스냅샷 정리 중');
       await mapLimited(stale, IO_CONCURRENCY, (k) => this.store.b.remove(k),
         (d, t) => onProgress?.(d, t, '기존 스냅샷 정리 중'));
-      this.current = engine.reconcileState(this.schema, JSON.parse(JSON.stringify(data.current)));
     } else {
-      onProgress?.(0, 1, '기존 스냅샷 정리 중');
-      const mine = (await this.store.b.keys()).filter((k) => k.startsWith(prefix));
+      // 여기도 먼저 쓰고 나서 지운다 (v1.59.0) — 전엔 다 지운 뒤 썼다. 저장이 실패하면 이 채팅의 기록이 빈 채로 남았다
+      const at = anchorIndex >= 0 ? ['out', anchorIndex] : ['boot', 0]; // char 메시지가 없는 채팅 — 첫 전송 전 슬롯 (v1.14.7)
+      onProgress?.(0, 1, '상태 앵커 저장 중');
+      await this.store.save(...at, next);
+      onProgress?.(1, 1, '상태 앵커 저장 중');
+      const keep = this.store._k(...at);
+      const mine = (await this.store.b.keys()).filter((k) => k.startsWith(prefix) && k !== keep);
+      onProgress?.(0, mine.length, '기존 스냅샷 정리 중');
       await mapLimited(mine, IO_CONCURRENCY, (k) => this.store.b.remove(k),
         (d, t) => onProgress?.(d, t, '기존 스냅샷 정리 중'));
-      this.current = engine.reconcileState(this.schema, JSON.parse(JSON.stringify(data.current)));
-      onProgress?.(0, 1, '상태 앵커 저장 중');
-      if (anchorIndex >= 0) await this.store.save('out', anchorIndex, this.current);
-      else await this.store.save('boot', 0, this.current); // char 메시지가 없는 채팅 — 첫 전송 전 슬롯 (v1.14.7)
-      onProgress?.(1, 1, '상태 앵커 저장 중');
     }
+    this.current = next;
     return { ok: true, sameChat };
   }
 
   /**
    * CBS 미러(chat.scriptstate)에서 상태 복구 — 스냅샷이 없는 채팅(다른 기기에서
-   * 가져온 채팅 등)용 최후 수단. 변수 값만 복원되고 쿨다운·대기 이벤트는 초기화된다.
+   * 가져온 채팅 등)용 최후 수단. 지금 상태 위에 변수 값만 덮는다 (v1.59.0) — 전엔 초기 상태에서 시작해 게시글·톡방·시트 칸까지 말없이 비웠다.
    */
   restoreFromMirror(scriptstate) {
     const eng = require('./engine');
-    const state = eng.initState(this.schema);
+    const state = this.current ? eng.reconcileState(this.schema, JSON.parse(JSON.stringify(this.current))) : eng.initState(this.schema);
     let restored = 0;
     const byId = Object.fromEntries(this.schema.vars.map((v) => [v.id, v]));
     // 스키마 변수 + 예약 키(time_epoch·scn_*·sec_*·fr_*·re_*·fight_*) 전부 (v1.14.7) — 전엔 스키마 변수만 돌려 날짜·막·비밀·
@@ -20480,6 +20528,7 @@ class SimSession {
     for (const id of Object.keys(state.vars)) {
       const raw = scriptstate?.['$' + id];
       if (raw == null || raw === 'null') continue;
+      if (String(state.vars[id]) === raw) { restored++; continue; }   // 지금 값 그대로 — 쉼표가 든 목록 항목을 다시 쪼개지 않는다
       const v = byId[id];
       if (v) {
         let val = raw;
@@ -20490,6 +20539,7 @@ class SimSession {
         state.vars[id] = to;
       } else {
         const cur = state.vars[id];
+        if (Array.isArray(cur)) continue;   // 스키마에서 빠진 옛 목록 — 글자로 바꾸지 않는다
         if (typeof cur === 'number') { const n = Number(raw); if (!isFinite(n)) continue; state.vars[id] = n; }
         else if (typeof cur === 'boolean') state.vars[id] = raw === 'true' || raw === '1';
         else state.vars[id] = String(raw);
@@ -20497,9 +20547,9 @@ class SimSession {
       restored++;
     }
     // 엔진 턴 근사: turn 계열 변수가 있으면 그걸 따라감 (없으면 0에서 재시작)
-    if (typeof state.vars.turn === 'number') state.meta.turn = Math.max(0, state.vars.turn - 1);
-    // 미러가 있다 = 첫 응답은 이미 지났다. AI 최초설정 봇에서 이걸 안 세우면 다음 전송이 최초설정으로 돌아 복원한 값을 덮는다 (v1.14.7)
-    if (restored && this.schema.setup?.ai?.enabled) state.meta.setupDone = true;
+    if (!state.meta.turn && typeof state.vars.turn === 'number') state.meta.turn = Math.max(0, state.vars.turn - 1);
+    // 미러가 있다 = 첫 응답은 이미 지났다. 안 세우면 다음 전송의 최초설정이나(v1.14.7) 다음 로드의 새 시작 프리셋이(v1.59.0) 복원한 값을 덮는다
+    if (restored) state.meta.setupDone = true;
     this.current = this.stampProfile(eng.reconcileState(this.schema, state));
     return restored;
   }
@@ -27173,7 +27223,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
       '```js',
       // 주석만 있는 줄과 들여쓰기는 뺀다 (v1.13.0 · v1.21.0) — 코드는 한 글자도 안 바뀐다. 개발 경위 주석이 검증기의 1할이 넘어
       // 128KB 붙여넣기 상한에 닿았다 (test-aischema: 닿으면 상한을 올리지 말고 검증기 원문 동봉을 재고할 것)
-      String(validateSchema).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trimStart()).join('\n'),
+      String(validateSchema.source || validateSchema).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trimStart()).join('\n'),
       '```');
   }
   // 대화형(v1.9.0) 꼬리 — "JSON 하나만"은 코드펜스 안의 규칙이지 답 전체의 규칙이 아니다
@@ -31938,7 +31988,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   /** 제안을 보여 주기 전에 미리 넣어 본다 (v1.57.0) — 전엔 [반영]을 눌러야 검증 오류가 나와서, 그다음에 맡길 일까지 막혔다. 고를 것(충돌)이 있거나 작업본이 원래 깨져 있으면 안 본다 */
   function dryRun(patch, plan) {
     if (plan.conflicts.length || !validateSchema(schema).ok) return [];
-    try { const r = patchMod.applyPatch(schema, patch, {}, patchPurgeOpts); return r.ok ? [] : r.errors; } catch { return []; }
+    try { const r = patchMod.applyPatch(schema, patch, {}, patchPurgeOpts); return r.ok ? [] : r.errors; } catch (e) { return [`넣어 보다가 멈췄습니다 — ${e.message}`]; }   // 삼키면 '오류 없음'이 되어 안 눌리는 [반영]이 떴다 (v1.59.0)
   }
 
   // ── 맡길 일 상자 (v1.57.0) — 창작·대화의 답이 패치로 못 고치는 기능을 가리키면, 그 기능의 AI 창구를 그 자리에서 부른다 ──
@@ -37476,6 +37526,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       try { Promise.resolve(ai.saveChats({ current: { id: chat.id, title: chat.title, msgs: sanitizeChatMsgs(chat.msgs) }, shelf: chatShelf })).catch(() => {}); } catch { /* 방어 */ }
     }, 400);
   };
+  // 답이 오기 전에 다른 봇의 패널을 열면 이 편집기는 치워진다 (v1.59.0) — 답을 버리지 않고 이 봇의 저장 칸에 이어 붙인다. 그사이 그 대화가 더 나아갔으면 손대지 않는다
+  async function keepLateChat(r) {
+    if (typeof r !== 'string' || !r.trim() || !ai.loadChats || !ai.saveChats) return;
+    try {
+      const kept = sanitizeChats(await ai.loadChats()), msgs = kept.current.msgs, got = splitChatResponse(r);
+      if (kept.current.id !== chat.id || !msgs.length || msgs[msgs.length - 1].role !== 'user') return;
+      msgs.push({ role: 'ai', ts: Date.now(), text: [got.prose || (got.json ? '' : r.trim()), got.json ? '(다른 봇을 보는 동안 온 답이라 수정안은 못 담았어요 — [정리해서 반영]을 다시 눌러 주세요)' : ''].filter(Boolean).join('\n\n') });
+      await ai.saveChats(kept);
+    } catch { /* 저장소 오류 — 대화는 그대로 있다 */ }
+  }
   const dropChatProposal = () => { if (patchSource === 'chat') { patchPlan = null; patchChoices = {}; aiFull = null; chatProposal = null; } };
   /** 지금 채팅을 지난 채팅 맨 앞에 (비었으면 안 넣는다) */
   const shelveChat = () => {
@@ -38224,7 +38284,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (attempt) chat.sent += chatTurnEstimate(system, msgs);
       let r = null;
       try { r = await ai.generate({ system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
-      if (chat.seq !== mySeq || destroyed) return; // 취소 — 결과를 버린다
+      if (chat.seq !== mySeq) return; // 취소 — 결과를 버린다
+      if (destroyed) { keepLateChat(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
         chat.busy = false;
         chat.note = r && r.blocked
@@ -38317,7 +38378,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (attempt) chat.sent += chatTurnEstimate(req.system, msgs);
       let r = null;
       try { r = await ai.generate({ system: req.system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
-      if (chat.seq !== mySeq || destroyed) return;
+      if (chat.seq !== mySeq) return;
+      if (destroyed) { keepLateChat(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
         chat.busy = false;
         chat.note = r && r.blocked
@@ -38789,6 +38851,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       return true;
     } catch { return false; }
   }
+  /** 답이 오기 전에 이 편집기가 치워졌으면 이 봇의 설정집 칸에 바로 넣는다 (v1.59.0, keepLateChat과 같은 까닭) */
+  async function keepLateBible(r) {
+    try {
+      const json = typeof r === 'string' && ai.loadBible && ai.saveBible ? bibleMod.splitBibleResponse(r).json : null; if (!json) return;
+      const got = bibleMod.applyBibleUpdate(bibleMod.normalizeBible(await ai.loadBible()), JSON.parse(json)); if (got.ok) await ai.saveBible(got.bible);
+    } catch { /* 못 읽는 답 — 설정집은 그대로 있다 */ }
+  }
   function bibleSnapshot() { bibleUndo.push(JSON.parse(JSON.stringify(bible))); if (bibleUndo.length > 10) bibleUndo.shift(); }
 
   async function runBibleSend() {
@@ -38816,7 +38885,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (attempt) bibleChat.sent += chatTurnEstimate(system, msgs);
       let r = null;
       try { r = await ai.generate({ system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
-      if (bibleChat.seq !== mySeq || destroyed) return; // 취소 — 결과를 버린다
+      if (bibleChat.seq !== mySeq) return; // 취소 — 결과를 버린다
+      if (destroyed) { keepLateBible(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
         bibleChat.busy = false;
         bibleChat.note = r && r.blocked
@@ -38847,6 +38917,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     rerender();
   }
 
+  // 붙여 넣은 글이 상한에서 잘리면 그 칸 밑에 몇 자가 빠졌는지 적는다 (v1.59.0) — 고쳐 쓰거나 되돌리면 그 줄도 사라진다
+  let bibleCut = null;
+  const bibleFit = (what, text, max) => { const kept = text.slice(0, max), note = bibleMod.cutNotes([[what, text, max]])[0]; bibleCut = note ? { what, kept, note } : null; return kept; };
+  const bibleCutLine = (what, now) => (bibleCut && bibleCut.what === what && bibleCut.kept === now ? h('div', { class: 'sce-warn' }, `⚠ ${bibleCut.note}`) : null);
+
   function bibleCard(s) {
     const det = h('details', { class: 'sce-bible-card' },
       h('summary', {}, h('b', {}, s.name), h('span', { class: 'sce-bible-card-keys' },
@@ -38864,7 +38939,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const always = h('input', { type: 'checkbox' }); always.checked = s.always;
     always.onchange = () => { s.always = always.checked; biblePersist(); rerender(); };
     const body = h('textarea', { placeholder: '본문 — 모델이 읽는 정보. 현재형 사실·관계·말투·금기', 'aria-label': '본문' }); body.value = s.body;
-    body.onchange = () => { s.body = body.value.slice(0, bibleMod.LIMITS.bodyChars); biblePersist(); rerender(); };
+    body.onchange = () => { s.body = bibleFit(`'${s.name}' 본문`, body.value, bibleMod.LIMITS.bodyChars); biblePersist(); rerender(); };
     const note = h('span', { class: 'sce-hint', style: 'margin:0' });
     const copyBtn = h('button', { class: 'sce-btn sce-mini', onclick: async () => {
       note.textContent = (await bibleCopy(bibleMod.sectionText(s))) ? '✓ 복사됨 — 리수 로어북 항목에 붙이세요' : '복사 실패 — 본문을 직접 선택하세요';
@@ -38943,7 +39018,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const titleIn = h('input', { class: 'sce-bible-title', placeholder: '제목 (봇 이름·작업명)', 'aria-label': '설정집 제목' }); titleIn.value = bible.title;
     titleIn.onchange = () => { bible.title = titleIn.value.trim().slice(0, bibleMod.LIMITS.nameChars); biblePersist(); };
     const premIn = h('textarea', { class: 'sce-bible-premise', placeholder: '한 줄 전제 — 어떤 봇인지', 'aria-label': '전제' }); premIn.value = bible.premise;
-    premIn.onchange = () => { bible.premise = premIn.value.trim().slice(0, bibleMod.LIMITS.premiseChars); biblePersist(); };
+    premIn.onchange = () => { const had = bibleCut; bible.premise = bibleFit('전제', premIn.value.trim(), bibleMod.LIMITS.premiseChars); biblePersist(); if (had || bibleCut) rerender(); };
     const undoBtn = h('button', { class: 'sce-btn', disabled: bibleUndo.length ? null : 'disabled', title: '수정안 적용·지우기 전으로 (최근 10단계)', onclick: () => {
       const prev = bibleUndo.pop(); if (!prev) return; bible = bibleMod.normalizeBible(prev); biblePersist(); rerender();
     } }, `↩ 되돌리기${bibleUndo.length ? ` (${bibleUndo.length})` : ''}`);
@@ -38951,13 +39026,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (!bibleClearArm) { bibleClearArm = true; rerender(); return; }
       bibleSnapshot(); bible = bibleMod.emptyBible(); bibleClearArm = false; biblePersist(); rerender();
     } }, bibleClearArm ? '한 번 더 누르면 설정집을 비워요' : '🧹 설정집 비우기');
-    side.appendChild(h('div', { class: 'sce-bible-meta' }, h('div', { class: 'sce-bible-meta-row' }, titleIn, undoBtn, clearBtn), premIn)); // v1.18.2: 설정집 전체에 작용하는 둘은 제목 줄 오른쪽 — 입력칸과 같은 높이
+    side.appendChild(h('div', { class: 'sce-bible-meta' }, h('div', { class: 'sce-bible-meta-row' }, titleIn, undoBtn, clearBtn), premIn, bibleCutLine('전제', bible.premise))); // v1.18.2: 설정집 전체에 작용하는 둘은 제목 줄 오른쪽 — 입력칸과 같은 높이
 
     { // 📚 항목 — 폴더가 있으면 폴더별, 없으면 종류별 묶음
       const body = h('div', { class: 'sce-bible-sec-body' });
       const group = (title, list) => {
         const grp = h('div', { class: 'sce-bible-group' }, h('div', { class: 'sce-bible-group-title' }, `${title} · ${list.length}`));
-        for (const s of list) grp.appendChild(bibleCard(s));
+        for (const s of list) { grp.appendChild(bibleCard(s)); const cut = bibleCutLine(`'${s.name}' 본문`, s.body); if (cut) grp.appendChild(cut); }   // 고치면 카드가 접히니 카드 밖에
         body.appendChild(grp);
       };
       if (!bible.sections.length) body.appendChild(h('div', { class: 'sce-hint', style: 'margin:0' }, '아직 없어요 — 오른쪽에서 봇 이야기를 하고 "정리해줘"라고 하면 여기에 쌓여요. 손으로 고쳐도 되고, 고친 것은 다음 턴부터 어시스턴트가 봐요.'));
@@ -38975,12 +39050,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       // v1.17.0 유저 제안: "원하는 캐릭터 시트 OOC 명령어를 붙여 넣는 곳을 만들고, 그 아래 캐릭 설정집 적재를 만들고".
       const fmt = h('textarea', { class: 'sce-bible-sheet-format', placeholder: '시트 형식 — 원하는 캐릭터 시트 양식·OOC 명령어를 붙여 넣으세요. 어시스턴트가 이 형식 그대로 시트를 써요', 'aria-label': '캐릭터 시트 형식' });
       fmt.value = bibleSheetFormat;
-      fmt.onchange = () => { bibleSheetFormat = fmt.value.slice(0, bibleMod.LIMITS.sheetFormatChars); biblePrefsPersist(); rerender(); };
+      fmt.onchange = () => { bibleSheetFormat = bibleFit('시트 형식', fmt.value, bibleMod.LIMITS.sheetFormatChars); biblePrefsPersist(); rerender(); };
       const srcOn = h('input', { type: 'checkbox', 'aria-label': '원문 동봉' }); srcOn.checked = bible.sourceOn !== false;
       srcOn.onchange = () => { bible.sourceOn = srcOn.checked; biblePersist(); rerender(); };
       const srcArea = h('textarea', { class: 'sce-bible-source', placeholder: '캐릭 설정집 적재 — 이미 있는 설정집·메모 원문을 붙여 넣으세요. 어시스턴트가 이걸 재료로 항목을 정리하고 시트를 써요', 'aria-label': '캐릭 설정집 원문' });
       srcArea.value = bible.source;
-      srcArea.onchange = () => { bible.source = srcArea.value.slice(0, bibleMod.LIMITS.sourceChars); biblePersist(); rerender(); };
+      srcArea.onchange = () => { bible.source = bibleFit('원문', srcArea.value, bibleMod.LIMITS.sourceChars); biblePersist(); rerender(); };
       const ub = bibleMod.bibleUserBlocks(bible, bibleSheetFormat);
       const srcKb = (ub.source.bytes / 1024).toFixed(1);
       const askBtn = h('button', { class: 'sce-btn sce-mini', disabled: ai && ai.generate ? null : 'disabled', title: '오른쪽 대화 입력칸에 요청문을 넣어요', onclick: () => {
@@ -38992,16 +39067,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const nm = h('input', { placeholder: '이름', 'aria-label': '캐릭터 이름' }); nm.value = bible.sheet.name;
       nm.onchange = () => { bible.sheet.name = nm.value.trim().slice(0, bibleMod.LIMITS.nameChars); biblePersist(); };
       const desc = h('textarea', { placeholder: '캐릭터 설명란(description)에 넣을 글 — 인물 핵심·외양·말투·관계·금기. 상태 숫자는 적지 않아요', 'aria-label': '캐릭터 설명' }); desc.value = bible.sheet.desc;
-      desc.onchange = () => { bible.sheet.desc = desc.value.slice(0, bibleMod.LIMITS.sheetChars); biblePersist(); rerender(); };
+      desc.onchange = () => { bible.sheet.desc = bibleFit('캐릭터 설명', desc.value, bibleMod.LIMITS.sheetChars); biblePersist(); rerender(); };
       const first = h('textarea', { placeholder: '첫 메시지 초안', 'aria-label': '첫 메시지' }); first.value = bible.sheet.first;
-      first.onchange = () => { bible.sheet.first = first.value.slice(0, bibleMod.LIMITS.sheetChars); biblePersist(); rerender(); };
+      first.onchange = () => { bible.sheet.first = bibleFit('첫 메시지', first.value, bibleMod.LIMITS.sheetChars); biblePersist(); rerender(); };
       const body = h('div', { class: 'sce-bible-card-body' },
-        h('div', { class: 'sce-bible-sub', title: '유저 취향이라 모든 봇에서 같이 써요 (기기 로컬)' }, '시트 형식 (OOC 명령어)'), fmt,
+        h('div', { class: 'sce-bible-sub', title: '유저 취향이라 모든 봇에서 같이 써요 (기기 로컬)' }, '시트 형식 (OOC 명령어)'), fmt, bibleCutLine('시트 형식', bibleSheetFormat),
         h('div', { class: 'sce-bible-sub', title: '이 봇에만 — 이미 있는 설정집·메모 원문을 붙여 넣으면 정리와 시트의 재료가 돼요' }, '📥 캐릭 설정집 적재'),
         h('div', { class: 'sce-bible-row' }, h('label', { class: 'sce-bible-row' }, srcOn,
           h('span', {}, `원문 동봉 ${srcKb}KB${ub.source.truncated ? ' ⚠ 48KB에서 잘려요 — 줄이거나 나눠 넣으세요' : ub.source.bytes > BOT_CTX_WARN ? ' ⚠ 20KB 넘음' : ''}`)), askBtn),
-        srcArea,
-        h('div', { class: 'sce-bible-sub', title: '"🪪 시트 써 달라기" 또는 대화에서 "캐릭터 시트 정리해줘"' }, '결과 — 설명란(desc) · 첫 메시지'), nm, desc, first);
+        srcArea, bibleCutLine('원문', bible.source),
+        h('div', { class: 'sce-bible-sub', title: '"🪪 시트 써 달라기" 또는 대화에서 "캐릭터 시트 정리해줘"' }, '결과 — 설명란(desc) · 첫 메시지'), nm, desc, bibleCutLine('캐릭터 설명', bible.sheet.desc), first, bibleCutLine('첫 메시지', bible.sheet.first));
       const cnt = `${st.sheet ? '✓' : '비어 있음'}${bibleSheetFormat.trim() ? ' · 형식 ✓' : ''}${ub.source.bytes ? ` · 원문 ${srcKb}KB${ub.source.on ? '' : ' (동봉 안 함)'}` : ''}`;
       side.appendChild(section('sheet', '🪪 캐릭터 시트', cnt, body, !!(st.sheet || ub.source.bytes || bibleSheetFormat.trim())));
     }
@@ -46757,6 +46832,60 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     return ok.length ? [{ name: '', schema: base }, ...ok.map((p) => ({ name: p.name, schema: p.merged }))] : base;
   }
 
+  // ── 백업 보관 (v1.59.0) ── 스키마 · 번들 · 프로필 백업이 같이 쓴다. 열쇠 = 머리(종류:캐릭터:) + 때(ms)
+  // 봇을 통째로 담아 크다(실측: 설정 파일 27MB 가운데 11MB). 리수는 저장할 때마다 그 파일을 통째로 다시 쓰니 넣을 때 gzip으로 줄인다.
+  // 표식이 없는 것은 옛 판이 적은 날것 — 읽는 쪽은 둘 다 받고, 줄일 수 없는 환경이면 날것으로 적는다
+  const PACK_MARK = 'gz1:';
+  /** 줄인 글. 못 줄이거나, 펴 보아 원문과 한 글자라도 다르면 받은 글 그대로 */
+  async function packText(text) {
+    try {
+      const buf = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      const out = PACK_MARK + btoa(bin);
+      return out.length < text.length && await unpackText(out) === text ? out : text;
+    } catch { return text; }
+  }
+  async function unpackText(raw) {
+    if (typeof raw !== 'string' || !raw.startsWith(PACK_MARK)) return raw;
+    const buf = Uint8Array.from(atob(raw.slice(PACK_MARK.length)), (c) => c.charCodeAt(0));
+    return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  }
+  const schemaBkKeyBase = (char) => `sim:schema-backup:${char.chaId ?? char.name}:`;
+  const profileBkKeyBase = (char) => `sim:profile-backup:${char.chaId ?? char.name}:`;
+  /** 옛것부터 */
+  const backupKeys = async (pre) => (await Risuai.pluginStorage.keys()).filter((k) => k.startsWith(pre)).sort();
+  const backupRead = async (key) => unpackText(await Risuai.pluginStorage.getItem(key));
+  const backupWhen = (key) => new Date(Number(key.slice(key.lastIndexOf(':') + 1))).toLocaleString();
+  let backupLast = 0;
+  /** 하나 쌓고 keep개만 남긴다. 바로 앞 것과 같으면 안 쌓는다 — 같은 것이 옛 백업을 밀어내지 않게 (same = 때 · 까닭을 빼고 대는 법).
+   *  남는 것 가운데 옛 판의 날것은 그 자리에서 줄인다 — 안 그러면 다 밀려날 때까지 설정 파일이 안 가벼워진다. 하나가 안 되면 그것만 날것으로 둔다 */
+  async function backupPush(pre, text, keep, same = (a) => a === text) {
+    let key = (await backupKeys(pre)).pop();
+    if (!key || !same(await backupRead(key).catch(() => null))) {
+      key = pre + (backupLast = Math.max(Date.now(), backupLast + 1));   // 같은 밀리초에 두 번 떠도 앞 것을 안 덮는다
+      await Risuai.pluginStorage.setItem(key, await packText(text));
+      for (const k of (await backupKeys(pre)).slice(0, -keep)) await Risuai.pluginStorage.removeItem(k);
+    }
+    for (const k of await backupKeys(pre).catch(() => [])) {
+      try {
+        const raw = await Risuai.pluginStorage.getItem(k), less = typeof raw === 'string' && !raw.startsWith(PACK_MARK) ? await packText(raw) : raw;
+        if (less !== raw) await Risuai.pluginStorage.setItem(k, less);
+      } catch (e) { console.log('[simcore] 옛 백업 줄이기 실패 (날것 그대로 둠):', e.message); }
+    }
+    return key;
+  }
+  /** 백업 목록을 그 자리에 편다 — 날짜 · 무엇 · 단추. rows = [{ key, what, bad }] */
+  function backupListInto(el, head, rows, label, onPick) {
+    el.innerHTML = '';
+    const top = document.createElement('div'); top.textContent = head; el.appendChild(top);
+    for (const r of rows) {
+      const line = document.createElement('div'); line.style.margin = '4px 0'; line.textContent = `${backupWhen(r.key)} — ${r.what} `;
+      if (!r.bad) line.appendChild(mkBtn(label, '', (ev) => onPick(r.key, ev.currentTarget)));
+      el.appendChild(line);
+    }
+  }
+
   // ── 개조 번들 (v1.0.5) — 로어북+정규식을 한 파일로 배포하고 한 번에 교체 적용 ──
   // 계기: 개조 배포에서 원본 카드 재배포가 비허가 → "원본 카드 + 개조 파일"로 갈랐는데,
   // 리수에 로어북·정규식 일괄삭제가 없어 받는 쪽이 원본 항목을 하나씩 지워야 했다.
@@ -46780,11 +46909,12 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     } catch { return { ...l }; }
   }
   function bundleFromChar(char, name) {
+    const regex = (char?.customscript || []).map((r) => ({ ...r }));
     return {
       simcoreBundle: 1,
       name: String(name || char?.name || '개조 번들'),
       lorebook: (char?.globalLore || []).map(stripNotesFromLore),
-      regex: (char?.customscript || []).map((r) => ({ ...r })),
+      ...(regex.length ? { regex } : {}),   // 없으면 열쇠째 뺀다 (v1.59.0) — 빈 목록도 "통째 교체"라 받는 카드의 정규식을 전부 지웠다
     };
   }
   /** 번들 형식 검사 — 아니면 이유 문자열, 맞으면 null */
@@ -46793,6 +46923,10 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (!Array.isArray(data.lorebook) || !data.lorebook.length) return '번들에 로어북이 비어 있음';
     if (data.regex != null && !Array.isArray(data.regex)) return 'regex는 배열이어야 함';
     if (data.regexAdd != null && !Array.isArray(data.regexAdd)) return 'regexAdd는 배열이어야 함';
+    for (const [what, list] of [['로어북', data.lorebook], ['정규식', data.regex || []], ['덧붙일 정규식', data.regexAdd || []]]) {
+      const i = list.findIndex((x) => !x || typeof x !== 'object' || Array.isArray(x));
+      if (i >= 0) return `${what}의 ${i + 1}번째 항목이 비었거나 깨졌어요 — 파일을 다시 받아 주세요`;
+    }
     return null;
   }
   /**
@@ -46851,18 +46985,22 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const pre = bundleBaseKeyBase(char);
     for (const k of (await Risuai.pluginStorage.keys()).filter((x) => x.startsWith(pre))) await Risuai.pluginStorage.removeItem(k);
   }
-  /** 교체·병합 전 백업 (캐릭터당 최근 3개) — 스키마 백업과 같은 결의 안전망. 지문 사본도 같이 넣어 [교체 되돌리기]가 함께 돌린다 */
-  let bundleBkLast = 0;
-  async function bundleBackup(char, bases) {
+  /** 교체·병합 전 백업 (캐릭터당 최근 3개) — 스키마 백업과 같은 결의 안전망. 지문 사본도 같이 넣어 [교체 되돌리기]가 함께 돌린다.
+   *  why = 무엇을 하기 전인지(목록에 보인다), undo = 되돌리기 전 상태. 보관했으면 true */
+  async function bundleBackup(char, bases, why = '', undo = false) {
     try {
-      bundleBkLast = Math.max(Date.now(), bundleBkLast + 1); // 같은 밀리초에 두 번 떠도 앞 백업을 안 덮는다
-      await Risuai.pluginStorage.setItem(bundleBkKeyBase(char) + bundleBkLast, JSON.stringify({
-        lorebook: char.globalLore || [], regex: char.customscript || [], bases: bases || {},
-      }));
-      const keys = (await Risuai.pluginStorage.keys())
-        .filter((k) => k.startsWith(bundleBkKeyBase(char))).sort();
-      for (const k of keys.slice(0, -3)) await Risuai.pluginStorage.removeItem(k);
-    } catch (e) { console.log('[simcore] 번들 백업 실패:', e.message); }
+      const head = JSON.stringify({ lorebook: char.globalLore || [], regex: char.customscript || [], bases: bases || {} }).slice(0, -1);
+      await backupPush(bundleBkKeyBase(char), `${head},"why":${JSON.stringify(String(why))}${undo ? ',"undo":true' : ''}}`, undo ? 4 : 3, (a) => typeof a === 'string' && (a === head + '}' || a.startsWith(head + ',"why":')));
+      return true;
+    } catch (e) { console.log('[simcore] 번들 백업 실패:', e.message); return false; }
+  }
+  /** 브리지 재굽기 (v1.14.6) — 스키마를 바꿨는데 브리지가 옛 템플릿이면 옛 선택지·옛 변수로 보조를 부른다. 번들 넣기와 되돌리기가 같이 쓴다 (v1.59.0) */
+  async function rebakeBridge(why) {
+    try {
+      const c2 = await Risuai.getCharacter();
+      const set = c2 ? bridgeSetForChar(c2) : null; // 🔀 프로필이 있으면 판마다 (v1.24.0)
+      if (c2 && set && hasLuaBridge(c2) && bridgeIsStale(c2, set)) { installLuaBridgeOn(c2, set); await Risuai.setCharacter(c2); console.log(`[simcore] ${why} 뒤 루아 브리지 다시 구움`); }
+    } catch (e) { console.log(`[simcore] ${why} 뒤 브리지 재굽기 실패:`, e.message); }
   }
   /** 캐릭터에 쓴 뒤의 뒷정리 — 되읽기 대조 · 편집기 작업본 · 루아 브리지. 통째 교체와 조각 병합이 같이 쓴다. 반환: 시스템이 그 스키마로 도는가 */
   async function bundleAfterWrite(bundled) {
@@ -46884,14 +47022,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       // 작업본이 더티 배너로 남아 [지금 적용]이 방금 넣은 스키마를 도로 지우려 든다.
       if (editor) loadIntoEditor(bundled, '');
     }
-    // 브리지 재굽기 (v1.14.6) — 번들이 스키마를 바꿨는데 브리지는 옛 템플릿이면 옛 선택지·옛 변수로 보조를 부른다
-    if (bundled) {
-      try {
-        const c2 = await Risuai.getCharacter();
-        const set = c2 ? bridgeSetForChar(c2) : null; // 🔀 프로필이 있으면 판마다 (v1.24.0)
-        if (c2 && set && hasLuaBridge(c2) && bridgeIsStale(c2, set)) { installLuaBridgeOn(c2, set); await Risuai.setCharacter(c2); console.log('[simcore] 번들 교체 뒤 루아 브리지 다시 구움'); }
-      } catch (e) { console.log('[simcore] 번들 교체 뒤 브리지 재굽기 실패:', e.message); }
-    }
+    if (bundled) await rebakeBridge('번들 교체');
     return !!bundled && sig((profileList.length ? baseSchema : schema) ?? {}) === sig(bundled);
   }
   /** 번들 칸에 온 파일이 무엇인가 — { kind: 'piece'|'whole' } 또는 { error } */
@@ -46909,7 +47040,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (!char) return { ok: false, html: '<span class="status-bad">캐릭터가 선택되지 않음</span>' };
       let bases = {};
       try { bases = await bundleBases(char); } catch { bases = {}; }
-      await bundleBackup(char, bases);
+      await bundleBackup(char, bases, `'${data.name || '이름 없는'}' 번들을 넣기 전`);
       // 번들 속 스키마를 미리 읽어 둔다 — 적용 검증(되읽기 대조)과 편집기 갱신에 쓴다
       let bundled = null;
       try {
@@ -46979,7 +47110,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         try { await saveBundleBase(char, data, plan.fingerprint); } catch (e) { saved = false; console.log('[simcore] 번들 지문 저장 실패:', e.message); }
         return { ok: true, plan, html: `<span class="status-ok">✓ ${escapeText(bundleMod.summaryText(plan))}${saved ? ` · 설치 기록만 r${plan.rev}로 맞췄어요` : ''}</span>` };
       }
-      await bundleBackup(char, bases);
+      await bundleBackup(char, bases, `'${plan.name}' 조각(r${plan.rev})을 넣기 전`);
       bundleMod.applyPlanToChar(char, plan);
       await Risuai.setCharacter(char);
       // 지문은 캐릭터에 쓴 바로 뒤에 — 아래 뒷정리가 던져도 넣은 것과 지문이 어긋나지 않게
@@ -47003,16 +47134,20 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       return { ok: false, html: `<span class="status-bad">넣기 실패: ${escapeText(e.message)}</span>` };
     }
   }
-  /** 교체·넣기 되돌리기 — 로어북·정규식과 함께 지문도 그때 것으로 */
-  async function bundleRevert() {
+  /** 교체·넣기 되돌리기 — 로어북·정규식과 함께 지문도 그때 것으로. key = 목록에서 고른 백업, 없으면 가장 새것.
+   *  지금 것과 맞바꾼다 (v1.59.0): 되돌리기 전 상태도 백업에 남아 다시 돌아올 수 있다 — 전엔 번들 뒤에 쓴 글과 프로필이 사본도 없이 사라졌다 */
+  async function bundleRevert(key = null) {
     try {
       const char = await Risuai.getCharacter();
       if (!char) return { ok: false, html: '<span class="status-bad">캐릭터가 선택되지 않음</span>' };
-      const keys = (await Risuai.pluginStorage.keys())
-        .filter((k) => k.startsWith(bundleBkKeyBase(char))).sort();
-      if (!keys.length) return { ok: false, html: '<span class="status-warn">이 캐릭터의 번들 교체 백업이 없음</span>' };
-      const raw = await Risuai.pluginStorage.getItem(keys[keys.length - 1]);
-      const bk = JSON.parse(raw);
+      const keys = await backupKeys(bundleBkKeyBase(char));
+      let used = null, bk = null;
+      for (const k of key ? keys.filter((x) => x === key) : keys.reverse()) {
+        const b = JSON.parse(await backupRead(k));
+        if (key || !b.undo) { used = k; bk = b; break; }   // 안 골랐으면 되돌리며 남긴 것은 건너뛴다 — 되풀이하면 한 단계씩 옛날로
+      }
+      if (!bk) return { ok: false, html: '<span class="status-warn">이 캐릭터의 번들 교체 백업이 없음</span>' };
+      if (!(await bundleBackup(char, await bundleBases(char), '', true))) return { ok: false, html: '<span class="status-bad">지금 상태를 보관하지 못해 멈췄어요 — 아무것도 바꾸지 않았어요.</span>' };
       char.globalLore = bk.lorebook || [];
       char.customscript = bk.regex || [];
       await Risuai.setCharacter(char);
@@ -47023,7 +47158,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           for (const [id, b] of Object.entries(bk.bases)) await Risuai.pluginStorage.setItem(bundleBaseKeyBase(char) + id, JSON.stringify(b));
         } catch (e) { console.log('[simcore] 번들 지문 되돌리기 실패:', e.message); }
       }
-      await Risuai.pluginStorage.removeItem(keys[keys.length - 1]); // 쓴 백업은 소모 (되돌리기 반복 = 한 단계씩)
+      await Risuai.pluginStorage.removeItem(used); // 쓴 백업은 이제 지금 상태다 — 그 자리는 되돌리기 전 상태가 채운다
       charKey = null;
       await loadForCurrentChar();
       // 되읽기 레이스 방어 (v1.25.1, v0.85.1과 같은 사연) — setCharacter 직후의 getCharacter가 옛 캐릭터를 돌려주면 방금 되돌린 스키마가 도로 로드된다.
@@ -47042,15 +47177,34 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         }
       }
       const late = want !== null && got() !== want;
+      await rebakeBridge('되돌리기');
       // 복구본에 ⚙simcore가 있으면 편집기 작업본도 맞춘다 (적용 경로와 같은 규약)
       try { if (restored && validateSchema(restored).ok && editor) loadIntoEditor(restored, ''); }
       catch { /* 복구본 스키마 손상 — 편집기는 그대로 */ }
       return { ok: true, html: `<span class="status-ok">✓ 교체 전 상태로 복구 — 로어북 ${(bk.lorebook || []).length}개 · 정규식 ${(bk.regex || []).length}개`
         + `${entry ? '' : ' · 넣기 전엔 시스템(⚙simcore)이 없던 봇이라 시스템도 내려갔어요'}`
+        + ' · 되돌리기 전 상태도 보관했어요 — [교체 되돌리기]를 다시 누르면 목록에 있어요'
         + `${late ? ' · ⚠ 리수 반영이 늦어요 — 패널을 닫았다 다시 열어 확인해 주세요' : ''}</span>` };
     } catch (e) {
       return { ok: false, html: `<span class="status-bad">되돌리기 실패: ${escapeText(e.message)}</span>` };
     }
+  }
+  /** [교체 되돌리기]가 펴는 목록 (v1.59.0) — 언제 무엇을 넣기 전인지 보고 고른다. 전엔 누르는 순간 되돌아갔다 */
+  async function bundleBackupsHtml() {
+    const char = await Risuai.getCharacter();
+    if (!char) return '<span class="status-bad">캐릭터가 선택되지 않음</span>';
+    const rows = [];
+    for (const k of (await backupKeys(bundleBkKeyBase(char))).reverse()) {
+      let what = '읽을 수 없는 백업', btn = '';
+      try {
+        const b = JSON.parse(await backupRead(k));
+        what = `${b.undo ? '되돌리기 전' : b.why || '번들을 넣기 전'} · 로어북 ${(b.lorebook || []).length}개 · 정규식 ${(b.regex || []).length}개`;
+        btn = ` <button data-brevert="${escapeText(k)}" style="padding:1px 8px;font-size:12px;">이때로 되돌리기</button>`;
+      } catch { /* 깨진 백업 — 단추 없이 보이기만 */ }
+      rows.push(`<div style="margin:4px 0;">${escapeText(backupWhen(k))} — ${escapeText(what)}${btn}</div>`);
+    }
+    if (!rows.length) return '<span class="status-warn">이 캐릭터의 번들 교체 백업이 없음</span>';
+    return '<div>어느 때로 되돌릴까요? 그 뒤에 고친 로어북 · 정규식 · 스키마 · 프로필도 그때 것으로 바뀌어요. 지금 상태도 함께 보관해서 다시 돌아올 수 있어요.</div>' + rows.join('');
   }
   /** 조각 계획의 요약 화면 — 요약 한 줄 + 제작자 설명 + 줄마다 [번들 것]/[내 것]. 충돌·검증에 걸린 줄은 펼친 채, 나머지는 접어 둔다 */
   function bundlePlanHtml(plan, opts = {}) {
@@ -47105,7 +47259,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const prev = (await bundleRecipes(char)).find((r) => r.kind === 'whole');
     const id = prev ? prev.id : bundleMod.newBundleId();
     const rev = (prev && Number.isFinite(Number(prev.rev)) ? Number(prev.rev) : 0) + 1;
-    const data = { simcoreBundle: 1, id, rev, name: base.name, lorebook: base.lorebook.map(stripKeepFromLore), regex: base.regex };
+    const data = { simcoreBundle: 1, id, rev, name: base.name, lorebook: base.lorebook.map(stripKeepFromLore), ...(base.regex ? { regex: base.regex } : {}) };
     try { await saveBundleRecipe(char, { id, kind: 'whole', name: data.name, rev }); }
     catch (e) { console.log('[simcore] 번들 구성 저장 실패:', e.message); }
     return { data };
@@ -47208,7 +47362,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // 테스트 배수구 (__simcoreDrainTurn과 같은 결) — 순수 로직과 흐름만 노출, 화면은 실기 확인
   try {
     globalThis.__simcoreBundle = { bundleFromChar, bundleShapeError, applyBundleToChar,
-      planFor: bundlePlanFor, pieceApply: bundlePieceApply, wholeApply: bundleWholeApply, revert: bundleRevert,
+      planFor: bundlePlanFor, pieceApply: bundlePieceApply, wholeApply: bundleWholeApply, revert: bundleRevert, backupsHtml: bundleBackupsHtml, unpack: unpackText,
       bases: async () => bundleBases(await Risuai.getCharacter()), kindOf: bundleKindOf, planHtml: bundlePlanHtml,
       exportWhole: async () => bundleExportWhole(await Risuai.getCharacter()),
       exportPiece: async (picks, info) => bundleExportPiece(await Risuai.getCharacter(), picks, info),
@@ -48245,7 +48399,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     try { parsed = JSON.parse(lore.content); }
     catch (e) {
       console.log('[simcore] 스키마 JSON 파싱 실패:', e.message);
-      session = null; dropProfiles();
+      session = null; schema = null; dropProfiles();   // schema도 비운다 (v1.59.0) — 안 비우면 앞에서 보던 봇의 스키마가 이 봇의 편집기에 열려, [적용] 한 번에 남의 봇이 깔렸다
       panelStatus = { state: 'parse-error', charName: char.name, report: [{ path: '$', msg: 'JSON 파싱 실패: ' + e.message }] };
       return;
     }
@@ -48254,7 +48408,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (!v.ok) {
       console.log('[simcore] 스키마 검증 실패:');
       for (const err of v.errors) console.log(`  - ${err.path}: ${err.msg}`);
-      session = null; dropProfiles();
+      session = null; schema = null; dropProfiles();
       panelStatus = { state: 'invalid', charName: char.name, report: v.errors, warnings: v.warnings };
       return;
     }
@@ -48371,16 +48525,16 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     // 새 시작 프리셋은 채팅이 아니라 **캐릭터에** 붙는다 (v0.85.2). 패널에서 고른 순간의
     // 채팅에만 적용하던 예전 방식은 새 채팅을 만드는 순간 초기값으로 증발했다 — 실사고:
     // 리얼리티를 골랐는데 새 채팅이 10레벨·팬 200명(초기값)으로 시작. 선택을 저장해 두고
-    // 턴 0인 세션이 잡힐 때마다 다시 적용한다. 첫 턴이 지나면 스냅샷이 이기므로 안 건드린다.
+    // 턴 0인 세션이 잡히면 적용한다. 첫 턴이 지나면 스냅샷이 이기므로 안 건드린다. 이미 얹은 채팅(meta.startPreset)도 — 첫 말 전에 산 것 · 고친 값이 남아야 한다 (v1.59.0)
     startPresetKey = `sim:start-preset:${currentChaId}`;
     try { startPresetId = (await Risuai.pluginStorage.getItem(startPresetKey)) || null; }
     catch { startPresetId = null; }
     // 🔀 시작 전 채팅이 다른 판으로 서 있었으면 새 판의 시작값으로 (v1.24.0) — 정합만 하면 이름이 같은 변수가 옛 판의 시작값을 들고 간다
     if (freshSwitch) sess.current = sess.stampProfile(engine.initState(schema, { rng: sess._rng(-1, 'start') }));
     session = sess; // 여기서부터 바깥에 보인다 (v1.14.10)
-    // 🔀 판 이름 없는 시작 전 슬롯에 고른 판을 적어 둔다 (v1.27.1 검토) — 프리셋을 얹기 전 상태로 (프리셋은 턴 0이면 로드마다 다시 얹는다)
+    // 🔀 판 이름 없는 시작 전 슬롯에 고른 판을 적어 둔다 (v1.27.1 검토) — 프리셋을 얹기 전 상태로 (얹은 표식이 없으니 다음 로드가 다시 얹는다)
     if (freezePick) { try { await persistCurrent(); } catch (e) { console.log('[simcore] 🔀 시작 전 슬롯 판 이름 저장 실패:', e.message); } }
-    if (startPresetId && session.current.meta.turn === 0 && !session.current.meta.setupDone) { // 최초설정이 끝난 턴 0엔 다시 안 덮는다 (v1.14.7, 영역 3 #3)
+    if (startPresetId && session.current.meta.turn === 0 && !session.current.meta.setupDone && !session.current.meta.startPreset) { // 최초설정이 끝난 턴 0엔 다시 안 덮는다 (v1.14.7, 영역 3 #3)
       if ((schema.setup?.presets || []).some((p) => p.id === startPresetId)) {
         session.applyPreset(startPresetId);
         console.log('[simcore] 새 시작 프리셋 자동 적용:', startPresetId);
@@ -53672,7 +53826,47 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   let panelVisible = false; // 전체화면 패널이 떠 있는 동안은 클릭 히트테스트를 쉰다
   let lastManualApply = { id: '', at: 0 };
   let auxRedoSure = 0, auxRedoSay = '';     // 패널의 [마지막 응답 다시 반영] — 두 번 누르기 · 마지막 결과 (v1.58.0)
+  let presetAsk = null;                     // 진행 중인 채팅에서 누른 새 시작 프리셋 — 어디에 쓸지 묻는 중 { key: 채팅, id, sure } (v1.59.0)
   const FIRST_INSTALL_GUIDE_KEY = 'sim:ui:first-install-guide-dismissed';
+
+  let panelDrawn = null, panelDrawnBusy = false;   // renderPanel이 마지막으로 그린 상태 · 그때 턴 중이었나 (v1.59.0)
+  const busyNoted = new Set();
+
+  /** 턴 중이면 그 자리에 알리고 true (금지 #24). 패널이 떠 있는 동안 리수 알림은 뒤에 가려진다(#6) — 글은 턴이 끝나면 redrawPanel이 지운다 */
+  function turnBusyNote(el) {
+    if (!turnBusy) return false;
+    if (el) { el.hidden = false; el.textContent = TURN_BUSY_MSG; busyNoted.add(el); }
+    return true;
+  }
+  /** 열려 있는 패널을 새 상태로 다시 그린다 — 쓰던 글과 커서는 그대로 */
+  function redrawPanel() {
+    const drafts = () => [...document.querySelectorAll('#sc-page-play [data-draft]')];
+    const kept = drafts().filter((el) => el.value !== el.dataset.from || el === document.activeElement).map((el) => ({ k: el.dataset.draft, v: el.value === el.dataset.from ? null : el.value, on: el === document.activeElement, at: el.selectionStart }));
+    for (const el of busyNoted) if (el.textContent === TURN_BUSY_MSG) el.textContent = '';
+    busyNoted.clear();
+    renderPanel();
+    for (const d of kept) {
+      const el = drafts().find((x) => x.dataset.draft === d.k); if (!el) continue;
+      if (d.v !== null) { el.value = d.v; el.dispatchEvent(new Event('input')); }
+      if (d.on) { el.focus(); try { el.setSelectionRange(d.at, d.at); } catch { /* 고르기 칸 */ } }
+    }
+  }
+  // 전엔 답이 와도 열린 패널에 옛 표가 남아, 거기서 ✕를 누르면 방금 얻은 물건까지 지워지고 [+1시간]이 시계를 뒤로 돌렸다 (v1.59.0).
+  // 상태는 단계마다 새 객체로 갈리므로 객체만 대 본다 — 도는 값이 싸다
+  const panelWatch = setInterval(() => {
+    if (!panelVisible || !session || turnBusy || (panelDrawn === session.current && !panelDrawnBusy)) return;
+    // 현황 표의 칸은 redrawPanel이 지킨다. 그 밖의 칸(시트 칸 · 프로필 이름)에 쓰는 중이면 벗어날 때까지 기다린다 — 다시 그리면 커서를 잃는다
+    if (document.activeElement?.matches?.('textarea:not([data-draft]), input:not([data-draft], [type=checkbox], [type=file])')) return;
+    try { redrawPanel(); } catch (e) { console.log('[simcore] 열린 패널 다시 그리기 실패:', e.message); }
+  }, 1000);
+  /** 되돌릴 수 없는 단추는 8초 안에 두 번 (v1.59.0) — 두 번째면 true, 첫 번째면 단추 글만 바꾼다 */
+  function pressTwice(btn, text) {
+    const off = () => { btn.textContent = btn.dataset.was; delete btn.dataset.sure; };
+    if (btn.dataset.sure) { off(); return true; }
+    const at = btn.dataset.sure = String(Date.now()); btn.dataset.was = btn.textContent; btn.textContent = text;
+    setTimeout(() => { if (btn.dataset.sure === at) off(); }, 8000);
+    return false;
+  }
 
   async function getFirstInstallGuideDismissed() {
     try { return (await Risuai.pluginStorage.getItem(FIRST_INSTALL_GUIDE_KEY)) === '1'; }
@@ -54340,15 +54534,16 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
               <div class="sc-card-head">
                 <div>
                   <h3 class="sc-card-title">새 시작</h3>
-                  <p class="sc-card-desc">고른 프리셋(✓)은 캐릭터에 저장되어 <b>새 채팅을 시작할 때마다 자동 적용</b>돼요.<br>AI 최초설정이 켜진 스키마는 첫 대화에서 시작 상황을 정해요.<br>프로필이 있는 봇은 여기서 이 채팅의 판(🔀)도 골라요.</p>
+                  <p class="sc-card-desc">고른 프리셋(✓)으로 <b>새 채팅을 시작</b>해요. 시작 전인 채팅에는 바로 들어가고, 진행 중인 채팅이면 어디에 쓸지 먼저 물어봐요.<br>AI 최초설정이 켜진 스키마는 첫 대화에서 시작 상황을 정해요.<br>프로필이 있는 봇은 여기서 이 채팅의 판(🔀)도 골라요.</p>
                 </div>
                 <span class="sc-card-badge">시작 설정</span>
               </div>
               <div id="sc-profiles" class="sc-card-body sc-profile-box" style="display:none"></div>
               <div id="sc-presets" class="sc-card-body row">-</div>
+              <div id="sc-start-say" class="status-warn" role="status" hidden></div>
               <div class="sc-divider"></div>
               <div class="sc-card-actions">
-                <span class="muted">현재 채팅의 상태와 SimCore 스냅샷을 삭제해요.</span>
+                <span class="muted">이 채팅의 상태와 기록을 전부 지우고 처음부터 시작해요. 되돌릴 수 없어요.</span>
                 <button id="sc-resetall" class="danger">상태 완전 초기화</button>
               </div>
             </section>
@@ -54540,7 +54735,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
             <section class="sc-card sc-save-action">
               <div class="sc-card-body">
                 <h3 class="sc-card-title">파일에서 가져오기</h3>
-                <p class="sc-card-desc">SimCore 세이브 JSON을 읽어 현재 채팅에 상태와 스냅샷을 복원해요.</p>
+                <p class="sc-card-desc">SimCore 세이브 JSON을 읽어 현재 채팅에 상태와 스냅샷을 복원해요. 무엇이 바뀌는지 먼저 보여 주고, 한 번 더 누르면 넣어요.</p>
                 <button id="sc-import">세이브 가져오기</button>
                 <input type="file" id="sc-import-file" accept=".json" style="display:none">
               </div>
@@ -54548,7 +54743,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
             <section class="sc-card sc-save-action">
               <div class="sc-card-body">
                 <h3 class="sc-card-title">채팅 미러에서 복원</h3>
-                <p class="sc-card-desc">스냅샷이 없는 채팅에서는 채팅 미러에 남은 변수값만 복원해요. 쿨다운과 대기 이벤트는 초기화돼요.</p>
+                <p class="sc-card-desc">다른 기기에서 옮겨 온 채팅처럼 기록이 없을 때, 채팅 미러에 남은 변수값을 되살려요. 게시판 · 메신저 · 시트 칸은 지금 것 그대로예요.</p>
                 <button id="sc-mirror">미러에서 복원</button>
               </div>
             </section>
@@ -54825,13 +55020,15 @@ count(목록)  has(목록, "항목")</pre>
     };
     document.getElementById('sc-reload').onclick = async () => { charKey = null; await loadForCurrentChar(); renderPanel(); };
     document.getElementById('sc-resetall').onclick = async () => {
-      if (!session) return;
+      if (!session || turnBusyNote(document.getElementById('sc-start-say'))) return;
+      if (!pressTwice(document.getElementById('sc-resetall'), '한 번 더 누르면 전부 지워요')) return;
       const rep = document.getElementById('sc-status');
       await withProgress(rep, ['sc-resetall', 'sc-reload'], '상태 초기화 중',
         (progress) => session.resetAll(progress));
       histStates = new Map(); histPending.clear();   // 램 캐시도 비운다 (v1.7.3) — 옛 out:N이 상태창으로 되살아나지 않게
       lastOutIndex = -1;
       lastChangeLog = [];
+      if (startPresetId) session.applyPreset(startPresetId);   // 새 채팅과 같은 자리에서 시작한다 (v1.59.0) — 전엔 나갔다 와야 얹혀, 그사이 고친 값을 덮었다
       await persistCurrent();   // 첫 전송 전 슬롯에 저장 (v1.14.12) — 전엔 초기화 직후 전송 없이 재로드하면 채팅 시드의 시작 시각으로 돌아갔다
       const chaIdx = await Risuai.getCurrentCharacterIndex();
       const chatIdx = await Risuai.getCurrentChatIndex();
@@ -54849,18 +55046,22 @@ count(목록)  has(목록, "항목")</pre>
       const rep = document.getElementById('sc-schema-report');
       const char = await Risuai.getCharacter();
       if (!char) return;
-      const prefix = `sim:schema-backup:${char.chaId ?? char.name}:`;
-      const keys = (await Risuai.pluginStorage.keys()).filter((k) => k.startsWith(prefix)).sort();
+      // 전엔 다섯 개를 쌓아 두고 맨 위 하나만 열어 주었다 — 두 번 적용한 뒤에는 그 앞 판으로 갈 길이 없었다 (v1.59.0)
+      const keys = (await backupKeys(schemaBkKeyBase(char))).reverse(), rows = [];
       if (!keys.length) { rep.innerHTML = '<span class="status-warn">이 캐릭터의 스키마 자동 백업이 없음</span>'; return; }
-      const latest = keys[keys.length - 1];
-      try {
-        const parsed = JSON.parse(await Risuai.pluginStorage.getItem(latest));
-        loadIntoEditor(parsed, ''); // 이 백업은 기본 판(⚙simcore)의 것 — 프로필 백업은 [🔀 프로필 → ↶ 되돌리기] (v1.24.0)
-        const when = new Date(parseInt(latest.slice(prefix.length), 10)).toLocaleString();
-        rep.innerHTML = `<span class="status-ok">✓ ${escapeText(when)} 백업을 편집기에 불러옴 — 내용 확인 후 [캐릭터에 적용]을 눌러야 적용됨 (백업 ${keys.length}개 보유)${profileList.length ? ' · 기본 판으로 들어가요' : ''}</span>`;
-      } catch (e) {
-        rep.innerHTML = `<span class="status-bad">백업 해석 실패: ${escapeText(e.message)}</span>`;
+      for (const key of keys) {
+        try { const s = JSON.parse(await backupRead(key)); rows.push({ key, what: `'${s.meta?.name ?? '이름 없음'}' · 변수 ${[].concat(s.vars ?? []).length}개` }); }
+        catch { rows.push({ key, what: '읽을 수 없는 백업', bad: true }); }
       }
+      backupListInto(rep, '어느 때의 스키마를 편집기에 열까요? 열기만 해서는 캐릭터가 안 바뀌어요.', rows, '편집기에 열기', async (key, btn) => {
+        if (!draftGate(btn)) return;
+        try {
+          loadIntoEditor(JSON.parse(await backupRead(key)), ''); // 이 백업은 기본 판(⚙simcore)의 것 — 프로필 백업은 [🔀 프로필 → ↶ 되돌리기] (v1.24.0)
+          rep.innerHTML = `<span class="status-ok">✓ ${escapeText(backupWhen(key))} 백업을 편집기에 불러옴 — 내용 확인 후 [캐릭터에 적용]을 눌러야 적용됨${profileList.length ? ' · 기본 판으로 들어가요' : ''}</span>`;
+        } catch (e) {
+          rep.innerHTML = `<span class="status-bad">백업 해석 실패: ${escapeText(e.message)}</span>`;
+        }
+      });
     };
     document.getElementById('sc-uninstall').onclick = async () => {
       const char = await Risuai.getCharacter();
@@ -54868,7 +55069,7 @@ count(목록)  has(목록, "항목")</pre>
       // 제거 전에도 자동 백업 (제거 → 새 설치 흐름에서 이전 스키마가 영영 사라지는 사고 방지)
       const removing = char.globalLore.find((l) => l.comment === SCHEMA_LORE_COMMENT);
       if (removing) {
-        try { await Risuai.pluginStorage.setItem(`sim:schema-backup:${char.chaId ?? char.name}:${Date.now()}`, removing.content); }
+        try { await backupPush(schemaBkKeyBase(char), removing.content, 5); }
         catch (e) { console.log('[simcore] 스키마 백업 실패:', e.message); }
       }
       char.globalLore = char.globalLore.filter((l) => l.comment !== SCHEMA_LORE_COMMENT);
@@ -54908,7 +55109,7 @@ count(목록)  has(목록, "항목")</pre>
     }
     document.getElementById('sc-new').onclick = () => {
       const t = TEMPLATES[tplSelect.value];
-      if (!t) return;
+      if (!t || !draftGate(document.getElementById('sc-new'))) return;
       ensureEditor();
       editor.setSchema(JSON.parse(JSON.stringify(t.schema))); // 기준선은 갱신하지 않음 → '설치본과 다름' 경고가 뜬다
       renderPanel();
@@ -55001,28 +55202,75 @@ count(목록)  has(목록, "항목")</pre>
         rep.innerHTML = `<span class="status-bad">내보내기 실패: ${escapeText(e.message)}</span>`;
       }
     };
-    document.getElementById('sc-import').onclick = () => document.getElementById('sc-import-file').click();
+    // 세이브 가져오기는 이 채팅의 기록을 통째로 간다 — 번들처럼 요약을 보이고 한 번 더 눌러야 넣는다 (v1.59.0).
+    // 전엔 파일을 고르는 순간 바뀌어, 남의 봇 세이브를 잘못 집으면 봇 설정과 이 채팅의 게시판 · 톡방이 말없이 사라졌다
+    let importPending = null;   // { data, until, at } — at = 요약을 본 캐릭터 · 채팅
+    const importSpot = async () => { const c = await Risuai.getCharacter(); return `${c?.chaId ?? c?.name}:${await Risuai.getCurrentChatIndex()}`; };
+    document.getElementById('sc-import').onclick = () => {
+      if (importPending && Date.now() < importPending.until) return runSaveImport();
+      if (importPending) document.getElementById('sc-save-report').innerHTML = '<span class="status-warn">확인 시간이 지나 처음부터 다시 — 파일을 다시 골라 주세요.</span>';
+      importPending = null;
+      document.getElementById('sc-import-file').click();
+    };
+    document.getElementById('sc-import-schema').onchange = () => { if (importPending) showImportPlan(); };
     document.getElementById('sc-import-file').onchange = async (ev) => {
       const rep = document.getElementById('sc-save-report');
       const file = ev.target.files?.[0];
-      if (!file) return;
+      ev.target.value = '';   // 늘 비운다 — 남아 있으면 같은 파일을 다시 골라도 브라우저가 알려 주지 않는다
+      importPending = null;
+      if (!file || turnBusyNote(rep)) return;
       try {
         const data = JSON.parse(await file.text());
         if (!data || data.simcoreSave !== 1 || !data.current?.vars) {
           rep.innerHTML = '<span class="status-bad">세이브 파일 형식이 아님</span>'; return;
         }
+        const { saved, why } = importSchemaOf(data);
+        if (!session && !saved) { rep.innerHTML = `<span class="status-bad">이 캐릭터에 스키마가 없어서 가져올 수 없어요 — ${escapeText(why)}. 먼저 [편집 작업공간]에서 스키마를 설치해 주세요.</span>`; return; }
+        importPending = { data, until: Date.now() + 60000, at: await importSpot() };
+        showImportPlan();
+      } catch (e) {
+        importPending = null;   // 요약이 안 뜬 것은 넣지 않는다
+        rep.innerHTML = `<span class="status-bad">가져오기 실패: ${escapeText(e.message)}</span>`;
+      }
+    };
+    /** 동봉 스키마 — 넣을 수 있으면 { saved }, 아니면 { why: 까닭 } */
+    function importSchemaOf(data) {
+      if (!data.schema) return { why: '이 세이브에는 스키마가 들어 있지 않아요 (옛 형식)' };
+      const v = validateSchema(data.schema);
+      return v.ok ? { saved: data.schema } : { why: `이 세이브에 든 스키마가 지금 판의 검증을 못 넘어요 (오류 ${v.errors.length}건 — ${v.errors[0].path}: ${v.errors[0].msg})` };
+    }
+    /** 넣기 전 요약 — 어느 봇의 몇 턴 것인지, 무엇이 바뀌는지 */
+    function showImportPlan() {
+      const { data } = importPending, { saved, why } = importSchemaOf(data), ids = Object.keys(data.current.vars), prof = data.current.vars[PROFILE_KEY];
+      const mine = session ? [...new Set([baseSchema, schema, ...profileList.map((p) => p.merged)].map((s) => s?.meta?.name).filter(Boolean))] : [], bot = data.schemaName ?? data.schema?.meta?.name;
+      const lines = [`<b>'${escapeText(bot ?? '이름 없는 봇')}'</b>의 세이브 — ${Number(data.current.meta?.turn) || 0}턴 · 변수 ${ids.length}개${typeof prof === 'string' && prof ? ` · 🔀 ${escapeText(prof)} 판` : ''}`];
+      if (bot && mine.length && !mine.includes(bot)) lines.push(`<span class="status-bad">⚠ 지금 봇은 '${escapeText(mine[0])}'이에요 — 다른 봇의 세이브가 아닌지 봐 주세요.</span>`);
+      if (session) lines.push(data.chatId && data.chatId === session.chatId ? '이 채팅에서 내보낸 것이에요. 그때로 되돌리고, 그 뒤의 기록은 지워요.'
+        : `<b>다른 채팅</b>에서 내보낸 것이에요. 이 채팅의 지금 상태(${session.current?.meta?.turn ?? 0}턴)와 기록이 이것으로 바뀌고, 되돌릴 수 없어요.`);
+      if (!session) lines.push('이 캐릭터에는 스키마가 없어서, 동봉된 것을 같이 설치해요.');
+      else if (why) lines.push(`${escapeText(why)}. 값만 가져오고, 봇 설정은 지금 것을 그대로 써요.`);
+      else if (sig(saved) !== sig((savedProfOf(data) !== null ? installedSchemaFor(savedProfOf(data)) : schema) ?? {})) {
+        const orphan = ids.filter((id) => id !== PROFILE_KEY && !(schema.vars || []).some((v) => v.id === id));
+        if (document.getElementById('sc-import-schema')?.checked) lines.push(`봇 설정도 동봉된 것으로 바꿔요 (변수 ${(schema.vars || []).length}개 → ${(saved.vars || []).length}개, 이 봇의 다른 채팅에도 적용). 지금 설정은 자동 백업돼요 — 안 바꾸려면 아래 칸을 꺼 주세요.${editorDiffersFromInstalled() ? ' <b>편집기의 적용 안 한 작업본도 동봉된 것으로 바뀌어요.</b>' : ''}`);
+        else lines.push(`봇 설정은 지금 것을 그대로 써요${orphan.length ? ` — 세이브의 변수 ${orphan.length}개(${escapeText(orphan.slice(0, 3).join(', '))}${orphan.length > 3 ? ' …' : ''})는 지금 설정에 없어서 안 보여요` : ''}.`);
+      }
+      document.getElementById('sc-save-report').innerHTML = `<div class="status-warn">${lines.join('<br>')}<br>[세이브 가져오기]를 한 번 더 누르면 넣어요 (60초 안에).</div>`;
+    }
+    async function runSaveImport() {
+      const rep = document.getElementById('sc-save-report');
+      const { data, at } = importPending;
+      importPending = null;
+      if (turnBusyNote(rep)) return;
+      try {
+        if (await importSpot() !== at) { rep.innerHTML = '<span class="status-warn">요약을 본 뒤 캐릭터나 채팅이 바뀌었어요 — 아무것도 바꾸지 않았어요. 파일을 다시 골라 주세요.</span>'; return; }
         // ① 스키마: 세이브에 동봉돼 있고 설치본과 다르면 함께 복원한다.
         //    (상태만 되돌리고 스키마는 그대로 두면 "가져왔는데 아무것도 안 변한다"가 된다)
-        const saved = data.schema && validateSchema(data.schema).ok ? data.schema : null;
-        let schemaNote = '';
+        const { saved, why } = importSchemaOf(data);
+        let schemaNote = why ? ` · ⚠ ${why} — 봇 설정은 지금 것 그대로` : '';
         // 🔀 세이브가 다른 판의 것이면 그 판으로 먼저 (v1.24.0) — 아래 대조·남는 변수 알림이 그 판 기준이 된다
         { const sp = savedProfOf(data); if (session && sp !== null && sp !== (currentProfile ?? '')) await applyProfileInPlace(sp); }
         if (!session) {
-          if (!saved) {
-            rep.innerHTML = '<span class="status-bad">이 캐릭터에 스키마가 없어서 가져올 수 없음 — 먼저 [편집 작업공간]에서 스키마를 설치해줘'
-              + ' (이 세이브에는 스키마가 동봉되지 않은 구버전 형식)</span>';
-            return;
-          }
+          if (!saved) { rep.innerHTML = `<span class="status-bad">이 캐릭터에 스키마가 없어서 가져올 수 없어요 — ${escapeText(why)}</span>`; return; }
           const r = await installSchemaToCurrentChar(saved);
           if (!r.ok || !session) {
             rep.innerHTML = `<span class="status-bad">세이브의 스키마 설치 실패: ${escapeText(r.msg || '세션 생성 안 됨')}</span>`; return;
@@ -55080,18 +55328,17 @@ count(목록)  has(목록, "항목")</pre>
       } catch (e) {
         rep.innerHTML = `<span class="status-bad">가져오기 실패: ${escapeText(e.message)}</span>`;
       }
-      ev.target.value = '';
-    };
+    }
     document.getElementById('sc-mirror').onclick = async () => {
       const rep = document.getElementById('sc-save-report');
-      if (!session) return;
+      if (!session || turnBusyNote(rep)) return;
       const chaIdx = await Risuai.getCurrentCharacterIndex();
       const chatIdx = await Risuai.getCurrentChatIndex();
       const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
       const n = session.restoreFromMirror(chat?.scriptstate || {});
       if (n > 0) { try { await persistCurrent(); } catch (e) { console.log('[simcore] 미러 복원 저장 실패:', e.message); } } // 복원분을 스냅샷에 (v1.14.7)
       rep.innerHTML = n > 0
-        ? `<span class="status-ok">✓ 값 ${n}개 복원 — 날짜·막·비밀·진영·게이지·교전 키 포함, 쿨다운·대기 이벤트는 초기화됨</span>`
+        ? `<span class="status-ok">✓ 값 ${n}개 복원 — 날짜·막·비밀·진영·게이지·교전 키 포함. 게시판 · 메신저 · 시트 칸은 그대로예요</span>`
         : '<span class="status-warn">미러에 복원할 값이 없음</span>';
       renderPanel();
     };
@@ -55132,7 +55379,7 @@ count(목록)  has(목록, "항목")</pre>
         const hasSchema = data.lorebook.some((l) => l.comment === SCHEMA_LORE_COMMENT);
         downloadJson(data, `simcore-bundle-${fileSafe(data.name)}.json`);
         const profN = data.lorebook.filter((l) => profileMod.profileNameOf(l) != null).length; // 🔀 (v1.24.0)
-        rep.innerHTML = `<span class="status-ok">✓ 내보내기 완료 (r${data.rev}) — 로어북 ${data.lorebook.length}개 · 정규식 ${data.regex.length}개`
+        rep.innerHTML = `<span class="status-ok">✓ 내보내기 완료 (r${data.rev}) — 로어북 ${data.lorebook.length}개 · 정규식 ${data.regex ? `${data.regex.length}개` : '0개 (받는 카드의 정규식은 안 건드려요)'}`
           + `${hasSchema ? ' · ⚙simcore 동봉' : ' · <b>⚠ ⚙simcore 없음 — 스키마를 먼저 [설치/업데이트] 하고 다시 내보내세요</b>'}`
           + `${profN ? ` · 🔀 프로필 ${profN}개 동봉` : ''}</span>`;
       } catch (e) {
@@ -55242,6 +55489,7 @@ count(목록)  has(목록, "항목")</pre>
       const file = ev.target.files?.[0];
       ev.target.value = '';
       if (!file) return;
+      bundlePending = null;
       try {
         const data = JSON.parse(await file.text());
         const k = bundleKindOf(data);
@@ -55275,7 +55523,7 @@ count(목록)  has(목록, "항목")</pre>
         await renderPiecePlan();
         return;
       }
-      bundlePending = { data, kind, until: Date.now() + 60000 };
+      bundlePending = null;   // 요약을 다 그린 뒤에 세운다 (v1.59.0) — 먼저 세우면 요약이 안 뜬 채로도 한 번 더 누른 것이 들어갔다
       const hasSchema = data.lorebook.some((l) => l.comment === SCHEMA_LORE_COMMENT);
       // 적용 전에 알린다 (v1.14.9) — 전엔 ⚙simcore 없는 번들이 현재 시스템까지 지우고 "시스템은 그대로"라고 했고, 검증 실패 스키마도 그대로 설치됐다
       let schemaWarn = '';
@@ -55287,20 +55535,23 @@ count(목록)  has(목록, "항목")</pre>
         } catch { schemaWarn = ' · <b>⚠ 동봉 ⚙simcore JSON 손상</b> — 적용하면 시스템이 꺼집니다'; }
       } else if (schema) schemaWarn = ' · <b>⚠ 번들에 ⚙simcore가 없어 현재 시스템 로어북이 제거</b>됩니다';
       // 🔀 유저가 만든 프로필 중 번들에 없는 것은 남는다 (v1.24.0)
-      let keepN = 0, pieceN = 0;
+      let keepN = 0, pieceN = 0, chaId = null, own = 0;
       try {
         const c0 = await Risuai.getCharacter();
-        if (c0) bundlePending.chaId = String(c0.chaId ?? c0.name);
+        if (c0) { chaId = String(c0.chaId ?? c0.name); own = (c0.customscript || []).length; }
         const inc = new Set(data.lorebook.map((l) => l && l.comment));
         keepN = (c0?.globalLore || []).filter((l) => profileMod.profileNameOf(l) != null && !inc.has(l.comment)).length;
         pieceN = c0 ? Object.keys(await bundleBases(c0)).filter((id) => id !== data.id).length : 0;
       } catch { keepN = 0; }
       rep.innerHTML = `<span class="status-warn">'${escapeText(data.name)}' — 로어북 ${data.lorebook.length}개`
         + `${Array.isArray(data.regex) ? ` · 정규식 ${data.regex.length}개` : ''}${hasSchema ? ' · ⚙simcore 동봉' : ''}${schemaWarn}.<br>`
-        + '이 캐릭터의 <b>로어북 전체와 정규식이 교체</b>됩니다 (이전 상태는 자동 백업). '
+        + `이 캐릭터의 <b>로어북 전체${data.regex ? '와 정규식이' : '가'} 교체</b>됩니다 (이전 상태는 자동 백업). `
+        + (data.regex && !data.regex.length && own ? `<b>⚠ 파일의 정규식 목록이 비어 있어 이 카드의 정규식 ${own}개가 지워져요.</b> ` : '')
+        + (data.regexAdd?.length ? `정규식 ${data.regexAdd.length}개를 덧붙여요. ` : data.regex ? '' : '정규식은 그대로예요. ')
         + (keepN ? `🔀 이 캐릭터에서 만든 프로필 ${keepN}개는 남겨요. ` : '')
         + (pieceN ? `🧩 따로 넣은 조각 ${pieceN}개의 내용도 같이 갈려요 — 교체 뒤 그 조각을 다시 넣어 주세요. ` : '')
         + '[번들 넣기]를 한 번 더 누르면 적용해요 (60초 안에).</span>';
+      bundlePending = { data, kind, until: Date.now() + 60000, chaId };
     }
     // 요약 화면 안의 단추 — 줄 바꾸기 · 처음부터 다시 넣기 · 작업본 버리고 계속 (보고 칸은 통째로 다시 그려지므로 위임으로 받는다)
     bundleRep().addEventListener('click', async (ev) => {
@@ -55310,6 +55561,13 @@ count(목록)  has(목록, "항목")</pre>
         if (t.dataset.bdiscard) {
           const held = bundleHeld; bundleHeld = null;
           if (held) await showBundlePlan(held.data, held.kind);
+          return;
+        }
+        if (t.dataset.brevert) {
+          if (!draftGate(t)) return;
+          const top = document.getElementById('sc-bundle-revert');
+          top.disabled = true; bundleRep().innerHTML = '<span class="status-warn">되돌리는 중이에요…</span>';
+          try { const r = await bundleRevert(t.dataset.brevert); bundleRep().innerHTML = r.html; if (r.ok) renderPanel(); } finally { top.disabled = false; }
           return;
         }
         if (t.dataset.bexp === 'whole') { await runWholeExport(); return; }
@@ -55364,9 +55622,8 @@ count(목록)  has(목록, "항목")</pre>
       if (r.ok) renderPanel();
     }
     document.getElementById('sc-bundle-revert').onclick = async () => {
-      const r = await bundleRevert();
-      bundleRep().innerHTML = r.html;
-      if (r.ok) renderPanel();
+      bundlePending = null;   // 목록이 뜨면 앞의 요약은 지나간 것 — 안 보이는 요약을 [번들 넣기]가 넣지 않게
+      try { bundleRep().innerHTML = await bundleBackupsHtml(); } catch (e) { bundleRep().innerHTML = `<span class="status-bad">백업을 읽지 못했어요: ${escapeText(e.message)}</span>`; }
     };
   }
 
@@ -55421,11 +55678,18 @@ count(목록)  has(목록, "항목")</pre>
     if (editorSig() === installed) return false;
     return editorIsDirty() || editorBaseSig !== installed;
   }
+  /** 적용 안 한 작업본을 갈아 끼우는 단추 — 있을 때만 한 번 더 묻는다 (v1.59.0, 번들·프로필은 전부터). 눌러도 되면 true */
+  function draftGate(btn) { return !editorDiffersFromInstalled() || pressTwice(btn, '한 번 더 누르면 적용 안 한 작업본을 버려요'); }
+  /** 편집기에 열린 것이 지금 고른 캐릭터의 것인가 (v1.59.0) — 패널이 뜬 채 캐릭터가 바뀌면 앞 봇의 작업본이 이 봇을 덮는다. 아니면 까닭 */
+  async function editorElsewhere() {
+    const c = await Risuai.getCharacter();
+    return c && editorChaId !== null && String(c.chaId ?? c.name) !== String(editorChaId) ? '편집기에 열린 것은 다른 캐릭터의 작업본이에요 — 패널을 닫았다 다시 열어 주세요. 아무것도 바꾸지 않았어요.' : null;
+  }
   /** 편집기에 스키마를 싣고 기준선을 갱신. prof를 주면 편집기가 고치는 판도 그것으로 (🔀 v1.24.0) */
   function loadIntoEditor(next, prof) {
     // 캐릭터가 바뀌었으면 편집기를 새로 만든다 (v1.16.3) — 인스턴스가 전역이라 캐릭터별 상태(캐릭터 정보 캐시·보낼 것 선택·설정집·
     // 대화·작업 내역·접힘)가 이전 봇 것으로 남던 것. 사이드바가 가리키는 층은 그대로 복원한다.
-    if (editor && editorChaId !== null && editorChaId !== currentChaId) {
+    if (editor && editorChaId !== currentChaId) {   // 캐릭터를 안 고른 채 세운 것(null)도 새로 세운다 (v1.59.0) — 저장 칸이 세운 캐릭터에 묶인다
       const floorBtn = typeof document !== 'undefined' ? document.querySelector('#sc-root .sc-maintab.on[data-page="edit"]') : null;
       try { editor.destroy(); } catch (e) { console.log('[simcore] 편집기 정리 실패:', e.message); }
       editor = null;
@@ -55467,19 +55731,16 @@ count(목록)  has(목록, "항목")</pre>
       const content = profileMod.entryContent(profileMod.diffSchema(base, parsed), keep);
       if (existing && existing.content !== content) backedUp = await backupProfileEntry(char, existing, '수정');
       if (existing) existing.content = content;
-      else char.globalLore.push(schemaLoreEntry(comment, content));
+      else {
+        await backupProfileEntry(char, { comment, content: null }, '만들기');   // 만들기도 적어야 되돌리기가 이것을 물린다 (v1.59.0)
+        char.globalLore.push(schemaLoreEntry(comment, content));
+      }
     } else {
       const existing = char.globalLore.find((l) => l.comment === SCHEMA_LORE_COMMENT);
       const content = JSON.stringify(parsed);
       if (existing && existing.content !== content) {
-        try {
-          const bk = `sim:schema-backup:${char.chaId ?? char.name}:${Date.now()}`;
-          await Risuai.pluginStorage.setItem(bk, existing.content);
-          const keys = (await Risuai.pluginStorage.keys())
-            .filter((k) => k.startsWith(`sim:schema-backup:${char.chaId ?? char.name}:`)).sort();
-          for (const k of keys.slice(0, -5)) await Risuai.pluginStorage.removeItem(k);
-          backedUp = true;
-        } catch (e) { console.log('[simcore] 스키마 백업 실패:', e.message); }
+        try { await backupPush(schemaBkKeyBase(char), existing.content, 5); backedUp = true; }
+        catch (e) { console.log('[simcore] 스키마 백업 실패:', e.message); }
       }
       if (existing) existing.content = content;
       else char.globalLore.push(schemaLoreEntry(SCHEMA_LORE_COMMENT, content));
@@ -55513,13 +55774,10 @@ count(목록)  has(목록, "항목")</pre>
     if (got() !== want) console.log('[simcore] ⚠ 설치 되읽기가 계속 옛 스키마 — 리수 반영 지연');
     return { ok: true, backedUp, brokenProfiles: profileList.filter((p) => !p.ok).map((p) => p.name) };
   }
-  /** 🔀 프로필 항목을 바꾸기 전에 남긴다 (v1.24.0) — 캐릭터당 최근 8개, [↶ 되돌리기]가 한 단계씩 쓴다 */
+  /** 🔀 프로필 항목을 바꾸기 전에 남긴다 (v1.24.0) — 캐릭터당 최근 8개, [↶ 프로필 되돌리기]의 목록이 된다. content null = 그때는 없던 프로필 */
   async function backupProfileEntry(char, entry, why, extra = {}) {
     try {
-      const pre = `sim:profile-backup:${char.chaId ?? char.name}:`;
-      await Risuai.pluginStorage.setItem(pre + Date.now(), JSON.stringify({ comment: entry.comment, content: entry.content, why, ...extra }));
-      const keys = (await Risuai.pluginStorage.keys()).filter((k) => k.startsWith(pre)).sort();
-      for (const k of keys.slice(0, -8)) await Risuai.pluginStorage.removeItem(k);
+      await backupPush(profileBkKeyBase(char), JSON.stringify({ comment: entry.comment, content: entry.content ?? null, why, ...extra }), 8);
       return true;
     } catch (e) { console.log('[simcore] 프로필 백업 실패:', e.message); return false; }
   }
@@ -55551,6 +55809,8 @@ count(목록)  has(목록, "항목")</pre>
         + '</div>';
       return;
     }
+    const wrong = await editorElsewhere();
+    if (wrong) { rep.innerHTML = `<span class="status-bad">${escapeText(wrong)}</span>`; return; }
     const prof = editorProfile; // 🔀 편집기가 고치는 판에만 (v1.24.0)
     const r = await installSchemaToCurrentChar(parsed, prof);
     if (!r.ok) { rep.innerHTML = `<span class="status-bad">${escapeText(r.msg)}</span>`; return; }
@@ -55590,6 +55850,9 @@ count(목록)  has(목록, "항목")</pre>
 
   function ensureEditor() {
     if (editor) return;
+    // 읽고 쓰는 저장 칸은 편집기를 세운 이 캐릭터로 묶는다 (v1.59.0) — 저장하는 순간의 currentChaId를 쓰면, AI 답을 기다리다 다른 봇으로 옮겼을 때
+    // 이 봇의 대화 · 설정집이 그 봇 것을 덮었다. 다른 봇의 패널을 열면 편집기를 새로 세운다(loadIntoEditor)
+    const cha = currentChaId;
     // 🔀 이 채팅이 도는 판의 설치본으로 시작 (v1.24.0 — 못 얹는 프로필도 얹은 모양 그대로: 고치러 연다). 프로필 없는 봇은 예전 그대로 schema
     const target = editorTargetNow();
     editorProfile = target.profile; editorChatProfile = currentProfile ?? '';
@@ -55614,11 +55877,11 @@ count(목록)  has(목록, "항목")</pre>
       // 편집 화면 취향 (v1.9.29) — 변수 카드 접힘·기본 모드. 캐릭터별 pluginStorage(기기 로컬). 스키마엔 안 남는다.
       uiPrefs: {
         load: async () => {
-          try { const raw = await Risuai.pluginStorage.getItem(`sim:ui:editor:${currentChaId}`); return raw ? JSON.parse(raw) : null; }
+          try { const raw = await Risuai.pluginStorage.getItem(`sim:ui:editor:${cha}`); return raw ? JSON.parse(raw) : null; }
           catch { return null; }
         },
         save: async (prefs) => {
-          try { await Risuai.pluginStorage.setItem(`sim:ui:editor:${currentChaId}`, JSON.stringify(prefs || {})); }
+          try { await Risuai.pluginStorage.setItem(`sim:ui:editor:${cha}`, JSON.stringify(prefs || {})); }
           catch (e) { console.log('[simcore] 편집 화면 취향 저장 실패:', e.message); }
         },
       },
@@ -55635,20 +55898,20 @@ count(목록)  has(목록, "항목")</pre>
         // 작업 내역 (v1.9.7) — 캐릭터별 pluginStorage(기기 로컬). 편집기는 리수를 모르니 읽기·쓰기만 준다.
         // 대화는 안 남긴다 — 적용된 변경의 요약만 (유저 결정 2026-09-10).
         loadWorkLog: async () => {
-          try { const raw = await Risuai.pluginStorage.getItem(`sim:worklog:${currentChaId}`); const l = raw ? JSON.parse(raw) : []; return Array.isArray(l) ? l : []; }
+          try { const raw = await Risuai.pluginStorage.getItem(`sim:worklog:${cha}`); const l = raw ? JSON.parse(raw) : []; return Array.isArray(l) ? l : []; }
           catch { return []; }
         },
         saveWorkLog: async (list) => {
-          try { await Risuai.pluginStorage.setItem(`sim:worklog:${currentChaId}`, JSON.stringify(list || [])); }
+          try { await Risuai.pluginStorage.setItem(`sim:worklog:${cha}`, JSON.stringify(list || [])); }
           catch (e) { console.log('[simcore] 작업 내역 저장 실패:', e.message); }
         },
         // 🧑‍🎨 봇 제작 설정집 (v1.16.0) — 캐릭터별 pluginStorage(기기 로컬). 카드·번들에 안 실린다. 편집기는 리수를 모르니 읽기·쓰기만 준다.
         loadBible: async () => {
-          try { const raw = await Risuai.pluginStorage.getItem(`sim:bible:${currentChaId}`); return raw ? JSON.parse(raw) : null; }
+          try { const raw = await Risuai.pluginStorage.getItem(`sim:bible:${cha}`); return raw ? JSON.parse(raw) : null; }
           catch { return null; }
         },
         saveBible: async (bible) => {
-          try { await Risuai.pluginStorage.setItem(`sim:bible:${currentChaId}`, JSON.stringify(bible || {})); }
+          try { await Risuai.pluginStorage.setItem(`sim:bible:${cha}`, JSON.stringify(bible || {})); }
           catch (e) { console.log('[simcore] 설정집 저장 실패:', e.message); }
         },
         // 🪪 시트 형식(OOC 명령어) 같은 기기 공통 취향 (v1.17.0) — 캐릭터 무관 pluginStorage. 카드·번들에 안 실린다.
@@ -55663,11 +55926,11 @@ count(목록)  has(목록, "항목")</pre>
         // 💬 대화 저장 (v1.16.0) — 지금 채팅 + 📂 지난 채팅을 캐릭터별 pluginStorage에. 편집기가 모양·상한을 맞춰 준다.
         // ("대화는 안 남긴다" 2026-09-10 결정을 뒤집음 — 노벨 스튜디오의 새 채팅·지난 채팅을 유저가 원했다)
         loadChats: async () => {
-          try { const raw = await Risuai.pluginStorage.getItem(`sim:chats:${currentChaId}`); return raw ? JSON.parse(raw) : null; }
+          try { const raw = await Risuai.pluginStorage.getItem(`sim:chats:${cha}`); return raw ? JSON.parse(raw) : null; }
           catch { return null; }
         },
         saveChats: async (obj) => {
-          try { await Risuai.pluginStorage.setItem(`sim:chats:${currentChaId}`, JSON.stringify(obj || {})); }
+          try { await Risuai.pluginStorage.setItem(`sim:chats:${cha}`, JSON.stringify(obj || {})); }
           catch (e) { console.log('[simcore] 대화 저장 실패:', e.message); }
         },
         // 🎨 에셋 층의 자동 감지·실존 대조용 — output 삽입과 같은 읽기 경로를 쓴다
@@ -55952,15 +56215,13 @@ count(목록)  has(목록, "항목")</pre>
     div.appendChild(hint);
     const ur = document.createElement('div');
     ur.className = 'row';
-    const ub = mkBtn('↶ 마지막 프로필 변경 되돌리기', '', () => undoProfileChange());
+    const ub = mkBtn('↶ 프로필 되돌리기', '', () => showProfileBackups());
     ub.disabled = true;
     ur.appendChild(ub);
     div.appendChild(ur);
-    const pre = `sim:profile-backup:${currentChaId}:`;
-    Risuai.pluginStorage.keys().then((keys) => {
-      const n = keys.filter((k) => k.startsWith(pre)).length;
+    backupKeys(`sim:profile-backup:${currentChaId}:`).then(({ length: n }) => {
       ub.disabled = !n;
-      ub.textContent = `↶ 마지막 프로필 변경 되돌리기${n ? ` (보관 ${n}개)` : ' (보관 없음)'}`;
+      ub.textContent = `↶ 프로필 되돌리기${n ? ` (보관 ${n}개)` : ' (보관 없음)'}`;
     }).catch(() => {});
   }
 
@@ -55987,6 +56248,8 @@ count(목록)  has(목록, "항목")</pre>
     if (bad) { profSay('status-bad', escapeText(bad)); return; }
     if (profileList.length >= profileMod.PROFILE_MAX) { profSay('status-bad', `프로필은 ${profileMod.PROFILE_MAX}개까지예요`); return; }
     ensureEditor();
+    const wrong = await editorElsewhere();
+    if (wrong) { profSay('status-bad', escapeText(wrong)); return; }
     const parsed = editor.getSchema();
     const v = validateSchema(parsed);
     if (!v.ok) { profSay('status-bad', `작업본에 오류가 ${v.errors.length}건 있어요 — 고친 뒤 다시 (첫 오류: ${escapeText(v.errors[0].msg)})`); return; }
@@ -56120,30 +56383,52 @@ count(목록)  has(목록, "항목")</pre>
     } finally { profUi.busy = false; renderPanel(); }
   }
 
-  async function undoProfileChange() {
+  /** [↶ 프로필 되돌리기] — 언제 무엇을 하기 전인지 목록에서 고른다 (v1.59.0). 전엔 누르는 순간 맨 위 하나를 되돌렸는데, 만들기는 안 적혀 있어
+   *  방금 만든 것을 물리려다 다른 프로필의 앞 수정이 사라졌고 돌아올 길도 없었다 */
+  async function showProfileBackups() {
+    const char = await Risuai.getCharacter(), rep = document.getElementById('sc-profile-report');
+    if (!char || !rep) return;
+    const rows = [], name = (c) => `'${profileMod.profileNameOf({ comment: c }) ?? c}'`;
+    for (const key of (await backupKeys(profileBkKeyBase(char))).reverse()) {
+      try {
+        const b = JSON.parse(await backupRead(key)), none = b.content === null ? ' (없던 때)' : '';
+        const what = { 수정: '고치기 전', 삭제: '지우기 전', 만들기: '만들기 전', 되돌리기: '되돌리기 전' }[b.why] || '바꾸기 전';
+        rows.push({ key, what: b.renamedTo && b.why !== '되돌리기' ? `${name(b.comment)} → ${name(b.renamedTo)} 이름 바꾸기 전` : `${name(b.comment)} ${what}${none}` });
+      } catch { rows.push({ key, what: '읽을 수 없는 백업', bad: true }); }
+    }
+    if (!rows.length) { profSay('status-warn', '되돌릴 프로필 변경이 없어요'); return; }
+    backupListInto(rep, '어느 때로 되돌릴까요? 그 프로필만 바뀌고, 지금 것도 함께 보관해요.', rows, '이때로', (key) => undoProfileChange(key));
+  }
+  async function undoProfileChange(key) {
     if (profUi.busy) return;
     profUi.busy = true;
     try {
       const char = await Risuai.getCharacter();
       if (!char) { profSay('status-bad', '캐릭터가 선택되지 않음'); return; }
-      const pre = `sim:profile-backup:${char.chaId ?? char.name}:`;
-      const keys = (await Risuai.pluginStorage.keys()).filter((k) => k.startsWith(pre)).sort();
-      if (!keys.length) { profSay('status-warn', '되돌릴 프로필 변경이 없어요'); return; }
-      const last = keys[keys.length - 1];
-      const bk = JSON.parse(await Risuai.pluginStorage.getItem(last));
+      const last = (await backupKeys(profileBkKeyBase(char))).find((k) => k === key);
+      if (!last) { profSay('status-warn', '되돌릴 프로필 변경이 없어요'); return; }
+      const bk = JSON.parse(await backupRead(last));
+      profSay('status-warn', '되돌리는 중이에요…');
       char.globalLore = char.globalLore || [];
+      // 지금 것을 먼저 보관한다 — 이름을 바꾼 것이면 새 이름의 것과(되돌리면 다시 그 이름으로), 옛 이름을 새로 쓰고 있던 것까지
+      const now = (c) => ({ comment: c, content: char.globalLore.find((l) => l.comment === c)?.content ?? null }), held = now(bk.comment);
+      const kept = bk.renamedTo ? (held.content === null || await backupProfileEntry(char, held, '되돌리기')) && await backupProfileEntry(char, now(bk.renamedTo), '되돌리기', { renamedTo: bk.comment })
+        : await backupProfileEntry(char, held, '되돌리기');
+      if (!kept) { profSay('status-bad', '지금 것을 보관하지 못해 멈췄어요 — 아무것도 바꾸지 않았어요'); return; }
       if (bk.renamedTo) char.globalLore = char.globalLore.filter((l) => l.comment !== bk.renamedTo);
       const ex = char.globalLore.find((l) => l.comment === bk.comment);
-      if (ex) ex.content = bk.content; else char.globalLore.push(schemaLoreEntry(bk.comment, bk.content));
+      if (bk.content === null) char.globalLore = char.globalLore.filter((l) => l !== ex);
+      else if (ex) ex.content = bk.content; else char.globalLore.push(schemaLoreEntry(bk.comment, bk.content));
       if (hasLuaBridge(char)) { const set = bridgeSetForChar(char); if (set) installLuaBridgeOn(char, set); }
       await Risuai.setCharacter(char);
-      await Risuai.pluginStorage.removeItem(last); // 쓴 백업은 소모 — 한 번에 한 단계 (번들 되돌리기와 같은 규약)
+      await Risuai.pluginStorage.removeItem(last); // 쓴 백업은 이제 지금 상태다 (번들 되돌리기와 같은 규약)
       const oldN = profileMod.profileNameOf({ comment: bk.comment });
       if (bk.renamedTo) await followRename(profileMod.profileNameOf({ comment: bk.renamedTo }), oldN);
+      if (bk.content === null && startProfile === oldN) { startProfile = ''; await saveStartProfile(); }
       charKey = null;
       await loadForCurrentChar();
       syncEditorToChar();
-      profSay('status-ok', `✓ 되돌렸어요 — '${escapeText(oldN)}' (${escapeText(bk.why || '변경')} 전으로)`);
+      profSay('status-ok', bk.content === null ? `✓ 되돌렸어요 — '${escapeText(oldN)}' 프로필을 뺐어요. 다시 살리려면 [↶ 프로필 되돌리기]의 맨 위예요` : `✓ 되돌렸어요 — '${escapeText(oldN)}' (${escapeText(bk.why || '변경')} 전으로)`);
     } catch (e) {
       profSay('status-bad', `되돌리기 실패: ${escapeText(e.message)}`);
     } finally { profUi.busy = false; renderPanel(); }
@@ -56222,6 +56507,7 @@ count(목록)  has(목록, "항목")</pre>
 
   function renderPanel() {
     buildPanelSkeleton();
+    panelDrawn = session?.current ?? null; panelDrawnBusy = turnBusy;
     const st = document.getElementById('sc-status');
     const charName = String(panelStatus.charName || '').trim();
     // 캐릭터 이름·스키마 이름은 카드에서 온 글 — 플러그인 iframe엔 새니타이저가 없다 (v1.14.8)
@@ -56339,17 +56625,29 @@ count(목록)  has(목록, "항목")</pre>
     // 프리셋 버튼
     presetsDiv.innerHTML = '';
     const presets = schema.setup?.presets || [];
+    const going = () => session.current.meta.turn > 0 || session.current.meta.setupDone === true;   // 시작한 채팅 — 누른 순간에 본다
+    const startSay = document.getElementById('sc-start-say'); if (startSay && !turnBusy) startSay.hidden = true;
     if (!presets.length) presetsDiv.innerHTML = '<span class="muted">정의된 프리셋 없음</span>';
     for (const p of presets) {
       const btn = document.createElement('button');
       // 저장된 선택엔 ✓ — 새 채팅마다 자동 적용되는 것이 무엇인지 보여야 한다 (v0.85.2)
       btn.textContent = (p.id === startPresetId ? '✓ ' : '') + (p.label ?? p.id);
       btn.onclick = async () => {
-        if (turnBusy) { try { await Risuai.alert(TURN_BUSY_MSG); } catch {} return; }
+        if (turnBusyNote(startSay)) return;
+        // 진행 중인 채팅 (v1.59.0) — 다음 채팅에 쓰려고 누른 한 번에 지금 값과 시계가 시작값으로 돌아갔다(베리디아에서 24개). 어디에 쓸지 먼저 묻는다
+        if (going()) { presetAsk = { key: charKey, id: p.id, sure: false }; renderPanel(); return; }
+        await usePreset(p, true);
+      };
+      presetsDiv.appendChild(btn);
+    }
+    /** 고른 것을 캐릭터에 저장한다 — 이후 새 채팅은 이 프리셋으로 시작한다 (v0.85.2). now면 이 채팅에도 얹는다 */
+    async function usePreset(p, now) {
+      if (turnBusyNote(startSay)) return;
+      presetAsk = null;
+      startPresetId = p.id;
+      try { if (startPresetKey) await Risuai.pluginStorage.setItem(startPresetKey, p.id); } catch {}
+      if (now) {
         session.applyPreset(p.id);
-        // 선택을 캐릭터에 저장 — 이후 새 채팅은 턴 0 로드 때 이 프리셋으로 시작한다 (v0.85.2)
-        startPresetId = p.id;
-        try { if (startPresetKey) await Risuai.pluginStorage.setItem(startPresetKey, p.id); } catch {}
         // ⚠ 스냅샷 저장을 빼먹으면 프리셋이 메모리에만 남는다 — 채팅을 옮겼다 돌아오면
         // 마지막 저장본으로 되돌아가 조용히 사라진다 (v0.85.1, 변수 수동 보정과 같은 규약)
         await persistCurrent();
@@ -56357,9 +56655,19 @@ count(목록)  has(목록, "항목")</pre>
         const chatIdx = await Risuai.getCurrentChatIndex();
         await mirrorVars(chaIdx, chatIdx);
         try { await refreshStatusDom(); } catch {} // 채팅 속 상태창도 제자리 갱신 (v0.85.4)
-        renderPanel();
-      };
-      presetsDiv.appendChild(btn);
+      }
+      renderPanel();
+    }
+    const askP = presetAsk && presetAsk.key === charKey && going() ? presets.find((p) => p.id === presetAsk.id) : null;
+    if (askP) {
+      const box = document.createElement('div'), n = Object.keys(askP.set || {}).length, row = document.createElement('div');
+      box.style.flexBasis = '100%'; row.className = 'row';
+      const say = document.createElement('div'); say.className = 'status-warn';
+      say.textContent = `'${askP.label ?? askP.id}' — 어디에 쓸까요? 지금 채팅에도 쓰면 여기 든 값 ${n}개${askP.startAt ? '와 시계' : ''}가 시작값으로 바뀌고, 되돌릴 수 없어요.`;
+      row.appendChild(mkBtn('새 채팅부터 쓰기', 'primary', () => usePreset(askP, false)));
+      row.appendChild(mkBtn(presetAsk.sure ? '한 번 더 누르면 지금 값을 지워요' : '지금 채팅도 처음 값으로 (지금 값이 지워져요)', 'danger', () => { if (presetAsk.sure) return usePreset(askP, true); presetAsk.sure = true; renderPanel(); }));
+      row.appendChild(mkBtn('그만두기', '', () => { presetAsk = null; renderPanel(); }));
+      box.appendChild(say); box.appendChild(row); presetsDiv.appendChild(box);
     }
     if (engine.isSetupPending(schema, session.current)) {
       const note = document.createElement('div');
@@ -56380,7 +56688,7 @@ count(목록)  has(목록, "항목")</pre>
       const chatIdx = await Risuai.getCurrentChatIndex();
       await mirrorVars(chaIdx, chatIdx);
       try { await refreshStatusDom(); } catch {} // 채팅 속 상태창도 제자리 갱신 (v0.85.4)
-      renderPanel();
+      redrawPanel();   // 다른 칸에 쓰던 글은 그대로
     };
 
     for (const v of schema.vars) {
@@ -56418,9 +56726,9 @@ count(목록)  has(목록, "항목")</pre>
           x.textContent = '✕';
           x.title = '이 항목 제거';
           x.onclick = async () => {
-            const next = items.slice();
-            next.splice(i, 1);
-            session.current.vars[v.id] = next;
+            if (turnBusyNote(addError)) return;
+            const now = [].concat(session.current.vars[v.id] ?? []), at = now[i] === it ? i : now.indexOf(it);   // 그린 뒤에 바뀌었을 수 있다 — 지금 목록에서 이 항목만 뺀다
+            if (at >= 0) session.current.vars[v.id] = now.filter((_, k) => k !== at);
             await commitVars();
           };
           chip.appendChild(x);
@@ -56439,6 +56747,7 @@ count(목록)  has(목록, "항목")</pre>
         const addRow = document.createElement('div');
         addRow.className = 'sc-var-add';
         const addIn = document.createElement('input');
+        addIn.dataset.draft = 'add:' + v.id; addIn.dataset.from = '';
         addIn.placeholder = '항목 추가 (끝에 숫자)';
         addRow.appendChild(addIn);
         const addError = document.createElement('div');
@@ -56450,14 +56759,15 @@ count(목록)  has(목록, "항목")</pre>
         addIn.oninput = () => { addBtn.disabled = !addIn.value.trim(); };
         addBtn.onclick = async () => {
           const text = addIn.value.trim();
-          if (!text) return;
-          const to = engine.applyListOps(v, items, { add: [text] });
-          if (to === undefined || JSON.stringify(to) === JSON.stringify(items)) {
+          if (!text || turnBusyNote(addError)) return;
+          const now = [].concat(session.current.vars[v.id] ?? []), to = engine.applyListOps(v, now, { add: [text] });
+          if (to === undefined || JSON.stringify(to) === JSON.stringify(now)) {
             addError.hidden = false;
             addError.textContent = '항목이 추가되지 않았어요. 목록 개수·항목 길이 제한을 확인해 주세요. 예: 회복약 1';
             return;
           }
           session.current.vars[v.id] = to;
+          addIn.value = '';
           await commitVars();
         };
         addRow.appendChild(addBtn);
@@ -56481,6 +56791,7 @@ count(목록)  has(목록, "항목")</pre>
         }
       }
       input.value = String(cur);
+      input.dataset.draft = 'var:' + v.id; input.dataset.from = input.value;
       tdIn.appendChild(input);
       const editError = document.createElement('div');
       editError.className = 'status-bad'; editError.setAttribute('role', 'status');
@@ -56514,6 +56825,7 @@ count(목록)  has(목록, "항목")</pre>
       input.addEventListener('change', syncApplyState);
       syncApplyState();
       btn.onclick = async () => {
+        if (turnBusyNote(editError)) return;
         const to = readEditedValue();
         if (to === undefined) { showEditError(true); return; }
         session.current.vars[v.id] = to;
@@ -56522,7 +56834,7 @@ count(목록)  has(목록, "항목")</pre>
         setTimeout(() => {
           if (lastManualApply.id !== v.id) return;
           lastManualApply = { id: '', at: 0 };
-          if (panelVisible) renderPanel();
+          if (panelVisible) redrawPanel();
         }, 1400);
       };
       tdBtn.appendChild(btn);
@@ -56548,7 +56860,10 @@ count(목록)  has(목록, "항목")</pre>
         const startCal = timeMod.calendarOf(tcfg.startEpoch, tcfg.calendar);
         clockDiv.classList.remove('muted');
         clockDiv.innerHTML = '';
-        const setEpoch = async (next) => {
+        // by — 누른 순간의 시각에서 셈한다 (그린 뒤에 시간이 흘렀을 수 있다)
+        const setEpoch = async (by) => {
+          if (turnBusyNote(clockError)) return;
+          const at = session.current.vars[timeMod.EPOCH_KEY], next = by(typeof at === 'number' && isFinite(at) ? at : tcfg.startEpoch);
           session.current.vars[timeMod.EPOCH_KEY] = next;
           await commitVars();
         };
@@ -56565,7 +56880,7 @@ count(목록)  has(목록, "항목")</pre>
         for (const [label, delta] of [['−1일', -1440], ['−1시간', -60], ['+1시간', 60], ['+1일', 1440]]) {
           const b = document.createElement('button');
           b.textContent = label;
-          b.onclick = () => setEpoch(epoch + delta);
+          b.onclick = () => setEpoch((at) => at + delta);
           quick.appendChild(b);
         }
         clockDiv.appendChild(quick);
@@ -56581,6 +56896,7 @@ count(목록)  has(목록, "항목")</pre>
         clockIn.value = `${String(cal.h).padStart(2, '0')}:${String(cal.mi).padStart(2, '0')}`;
         clockIn.placeholder = 'HH:mm';
         clockIn.setAttribute('aria-label', '시각 (HH:mm)');
+        for (const [el, k] of [[dateIn, 'clock:date'], [clockIn, 'clock:time']]) { el.dataset.draft = k; el.dataset.from = el.value; }
         const clockError = document.createElement('div');
         clockError.className = 'status-bad'; clockError.setAttribute('role', 'status');
         clockError.hidden = true;
@@ -56593,7 +56909,7 @@ count(목록)  has(목록, "항목")</pre>
             clockError.textContent = '날짜·시각 형식이 맞지 않거나 현재 달력에 없는 날짜예요. 예: 2026-01-15 / 09:30 (시 00~23, 분 00~59)';
             return;
           }
-          await setEpoch(timeMod.epochFrom(parts, tcfg.calendar));
+          await setEpoch(() => timeMod.epochFrom(parts, tcfg.calendar));
         };
         setRow.appendChild(dateIn);
         setRow.appendChild(clockIn);
@@ -56605,6 +56921,7 @@ count(목록)  has(목록, "항목")</pre>
 
     // 액션 토글
     actionsDiv.innerHTML = '';
+    const actSay = document.createElement('div'); actSay.className = 'status-warn'; actSay.setAttribute('role', 'status'); actSay.hidden = true;
     if (!(schema.actions || []).length) actionsDiv.textContent = '정의된 액션 없음';
     for (const a of schema.actions || []) {
       const avail = safeAvailability(a);
@@ -56629,7 +56946,7 @@ count(목록)  has(목록, "항목")</pre>
         item.appendChild(btn);
       }
       btn.onclick = async () => { // 가드·저장 (v1.14.10 — 전엔 turnBusy 무시, 저장 없음, blocked 무시)
-        if (turnBusy) { renderPanel(); return; }
+        if (turnBusyNote(actSay)) return;
         const r = session.toggle(a.id);
         if (r.blocked) console.log('[simcore] 액션 차단:', a.id, r.blocked);
         else if (r.done) await commitPanelChanges({}, `즉시 처리 ${a.id}`);   // v1.31.0
@@ -56638,6 +56955,7 @@ count(목록)  has(목록, "항목")</pre>
       };
       actionsDiv.appendChild(item);
     }
+    if ((schema.actions || []).length) actionsDiv.appendChild(actSay);
 
     const armedIds = Object.keys(session.current.meta.armed);
     const armedSummary = armedIds.join(', ') || '없음';
@@ -56718,6 +57036,7 @@ count(목록)  has(목록, "항목")</pre>
   await Risuai.onUnload(() => {
     const vnOff = vnFsOff(true);   // 배경음악은 꼬리 없이 바로. 고정 · 숨김을 걷는다 (v1.29.0) — 여러 왕복이라 끝날 때까지 리수가 기다리게 약속을 돌려준다
     clearInterval(switchTimer);
+    clearInterval(panelWatch);
     if (luaPollTimer) clearInterval(luaPollTimer);
     if (outSettle) { clearTimeout(outSettle.timer); outSettle = null; }
     clearTimeout(auxRedoTimer);

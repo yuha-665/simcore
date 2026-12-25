@@ -12,7 +12,7 @@ const R = []; const ck = (n, ok, x = '') => R.push([!!ok, n, x]);
 const READ = new Set(`interactionPrompt refreshPrompt ensureBoard ensureMsgr ensureQuestBoard monthView mapView appView partyView panelView slotView panelModel canSend canPost isLive contacts unread nowOf listClockNow
   questOpen shopOpen shopStateOf placeBgName weekdayNow crewPanel pendingChoiceEvent pickChoice actionAvailability isSetupPending reconcileState auxHasWork makeLookup
   markRead`.split(/\s+/));   // markRead — 읽음 표시. 저장은 턴이 쉴 때만 한다
-const TURN = ['applyLate', 'pollLuaBridge', 'input'];   // 입력 · 응답을 처리하는 쪽 — 패널이 아니다
+const TURN = ['applyLate', 'pollLuaBridge', 'input', 'loadForCurrentCharInner', 'applyProfileInPlace'];   // 입력 · 응답을 처리하는 쪽 — 패널이 아니다
 {
   /** 그 자리를 감싼 처리기 — { name, own: 머리부터 그 자리까지 } */
   const inside = (i) => {
@@ -20,8 +20,8 @@ const TURN = ['applyLate', 'pollLuaBridge', 'input'];   // 입력 · 응답을 �
     return { name: (/function (\w+)|addRisu\w+\('(\w+)'/.exec(before.slice(top)) || []).slice(1).find(Boolean), own: before.slice(Math.max(top, at('async () => {', 'async (name) => {'))) };
   };
   const bad = [], seen = [];
-  for (const m of ADAPTER.matchAll(/\b(?:(\w+Mod|\w+View|engine)\.(\w+)\((?:[^()\n]*?, )?session\.current\b|(?<!function )(commitPanelChanges|boardSaveNow)\()/g)) {
-    const fn = m[2] || m[3], { name, own } = inside(m.index); if (READ.has(fn) || TURN.includes(name)) continue;
+  for (const m of ADAPTER.matchAll(/\b(?:(\w+Mod|\w+View|engine)\.(\w+)\((?:[^()\n]*?, )?session\.current\b|(?<!function )(commitPanelChanges|boardSaveNow)\(|(session\.current\.vars)\[[^\]]+\] = |\b(session\.(?:applyPreset|resetAll|importData|restoreFromMirror))\()/g)) {   // 뒤의 둘은 현황 · 세이브의 직접 쓰기 (v1.59.0)
+    const fn = m[2] || m[3] || m[4] || m[5], { name, own } = inside(m.index); if (READ.has(fn) || TURN.includes(name)) continue;
     seen.push(fn); if (!/turnBusy|await callShopAux\(/.test(own)) bad.push(`${name} → ${fn}`);   // callShopAux는 제 안에서 부르기 전과 받은 뒤에 본다
   }
   ck('★ 패널이 상태를 바꾸거나 저장하는 자리마다 턴 중인지 먼저 본다', !bad.length && seen.length > 60, `${bad.join(' · ')} (본 자리 ${seen.length})`);

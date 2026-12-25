@@ -33,7 +33,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const PORT = Number(process.env.SIMCORE_CLI_PORT ?? 5181);
 const HOST = process.env.SIMCORE_CLI_HOST || '127.0.0.1';
 const WORK = path.join(os.tmpdir(), 'simcore-cli-bridge');
@@ -433,7 +433,8 @@ async function handleChat(req, res) {
   const id = `chatcmpl-${randomBytes(8).toString('hex')}`;
   const started = Date.now();
   const ac = new AbortController();
-  req.on('close', () => { if (!res.writableEnded) ac.abort(); });
+  // req의 close는 본문을 다 읽은 때라 이미 지나갔다 — 답하기 전에 끊긴 것은 res로 안다 (안 멈추면 아무도 안 받을 답에 구독 사용량이 나간다)
+  res.on('close', () => { if (!res.writableEnded) ac.abort(); });
 
   if (stream) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', Connection: 'keep-alive', ...CORS });

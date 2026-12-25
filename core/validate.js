@@ -2439,4 +2439,34 @@ validateSchema.SHEET = { ID_RE: sheetMod.SHEET_ID_RE, SLOT_ID_RE: sheetMod.SLOT_
 // 같은 이유로 편집기 🎨 적용 경로가 쓰는 것도 매단다 (v1.21.3)
 validateSchema.dropBlankLines = dropBlankLines;
 validateSchema.cssChatProblems = cssChatProblems;
-module.exports = { validateSchema, varFreeWork, KNOWN_KEYS, activeSections, chatSafeTemplate, chatMarkdownLines, cssChatProblems, fixedIdRefs, dropBlankLines, maskCbs };
+// ── 모양부터 어긋난 스키마 (v1.59.0) ──
+// 목록 자리에 객체 하나가 오면(AI가 effects를 [ ] 없이 보내는 일이 흔하다) 위 검사가 도중에 던졌다. 부르는 쪽은 오류 목록만 보므로 대화가 끝없이 기다리고,
+// [반영]이 안 눌리고, 그런 스키마가 깔린 봇은 패널조차 안 열렸다 → 던졌을 때만 목록 자리를 훑어 어디인지 짚어 준다 (멀쩡한 스키마의 결과는 그대로)
+const EFFECT_OWNERS = ['actions[]', 'rules.events[]', 'rules.events[].choices[]', 'rules.randomEvents.table[]', 'rules.randomEvents.table[].choices[]', 'checks[].grades[]', 'checks[].fight.win'];
+const LIST_SPOTS = ['vars', 'vars[].enum', 'derived', 'directives', 'actions', 'checks', 'checks[].grades', 'rules.onTurn', 'rules.events', 'rules.events[].choices', 'rules.randomEvents.table', 'rules.randomEvents.table[].choices',
+  'updater.allow', 'statusUI.groups', 'statusUI.groups[].items', 'statusUI.templates', 'setup.presets', 'setup.ai.vars', 'scenario.acts', 'scenario.acts[].onEnter', 'assets.packs', 'assets.packs[].slots', 'assets.packs[].slots[].values',
+  'shop.grades', 'shops', 'shops[].grades', ...EFFECT_OWNERS.map((o) => o + '.effects')];
+function shapeErrors(schema) {
+  const out = [];
+  const step = (o, path, [head, ...rest]) => {
+    if (!o || typeof o !== 'object') return;
+    const many = head.endsWith('[]'), k = many ? head.slice(0, -2) : head, v = o[k], p = `${path}.${k}`;
+    if (v == null) return;
+    if (rest.length) { if (!many) step(v, p, rest); else if (Array.isArray(v)) v.forEach((x, i) => step(x, `${p}[${i}]`, rest)); return; }
+    if (!Array.isArray(v)) out.push({ path: p, msg: `목록 자리에 ${typeof v === 'object' ? '객체' : '값'} 하나가 왔습니다 — 하나뿐이어도 [ ]로 감싸세요` });
+    else v.forEach((x, i) => { if (x === null) out.push({ path: `${p}[${i}]`, msg: '빈 항목(null)이 끼어 있습니다 — 지우거나 채우세요' }); });
+  };
+  for (const spot of LIST_SPOTS) step(schema, '$', spot.split('.'));
+  return out;
+}
+/** 밖에서 부르는 검증 — 던지지 않는다 */
+function safeValidate(schema) {
+  try { return validateSchema(schema); } catch (e) {
+    let at = []; try { at = shapeErrors(schema); } catch { /* 훑는 것도 안 되는 모양 — 아래 한 줄로 */ }
+    return { ok: false, errors: at.length ? at : [{ path: '$', msg: `스키마의 모양이 어긋나 검사를 끝내지 못했습니다 — ${e.message}` }], warnings: [] };
+  }
+}
+// 위에서 매단 것(KNOWN_KEYS · spec · SHEET …)도 그대로. source = 규격서 부록의 '검증기 원문'이 싣는 검사 본문 (editor buildSchemaSpecPrompt)
+Object.assign(safeValidate, validateSchema, { source: validateSchema });
+
+module.exports = { validateSchema: safeValidate, varFreeWork, KNOWN_KEYS, activeSections, chatSafeTemplate, chatMarkdownLines, cssChatProblems, fixedIdRefs, dropBlankLines, maskCbs };

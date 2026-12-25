@@ -4792,7 +4792,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
       '```js',
       // 주석만 있는 줄과 들여쓰기는 뺀다 (v1.13.0 · v1.21.0) — 코드는 한 글자도 안 바뀐다. 개발 경위 주석이 검증기의 1할이 넘어
       // 128KB 붙여넣기 상한에 닿았다 (test-aischema: 닿으면 상한을 올리지 말고 검증기 원문 동봉을 재고할 것)
-      String(validateSchema).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trimStart()).join('\n'),
+      String(validateSchema.source || validateSchema).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trimStart()).join('\n'),
       '```');
   }
   // 대화형(v1.9.0) 꼬리 — "JSON 하나만"은 코드펜스 안의 규칙이지 답 전체의 규칙이 아니다
@@ -9557,7 +9557,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   /** 제안을 보여 주기 전에 미리 넣어 본다 (v1.57.0) — 전엔 [반영]을 눌러야 검증 오류가 나와서, 그다음에 맡길 일까지 막혔다. 고를 것(충돌)이 있거나 작업본이 원래 깨져 있으면 안 본다 */
   function dryRun(patch, plan) {
     if (plan.conflicts.length || !validateSchema(schema).ok) return [];
-    try { const r = patchMod.applyPatch(schema, patch, {}, patchPurgeOpts); return r.ok ? [] : r.errors; } catch { return []; }
+    try { const r = patchMod.applyPatch(schema, patch, {}, patchPurgeOpts); return r.ok ? [] : r.errors; } catch (e) { return [`넣어 보다가 멈췄습니다 — ${e.message}`]; }   // 삼키면 '오류 없음'이 되어 안 눌리는 [반영]이 떴다 (v1.59.0)
   }
 
   // ── 맡길 일 상자 (v1.57.0) — 창작·대화의 답이 패치로 못 고치는 기능을 가리키면, 그 기능의 AI 창구를 그 자리에서 부른다 ──
@@ -15095,6 +15095,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       try { Promise.resolve(ai.saveChats({ current: { id: chat.id, title: chat.title, msgs: sanitizeChatMsgs(chat.msgs) }, shelf: chatShelf })).catch(() => {}); } catch { /* 방어 */ }
     }, 400);
   };
+  // 답이 오기 전에 다른 봇의 패널을 열면 이 편집기는 치워진다 (v1.59.0) — 답을 버리지 않고 이 봇의 저장 칸에 이어 붙인다. 그사이 그 대화가 더 나아갔으면 손대지 않는다
+  async function keepLateChat(r) {
+    if (typeof r !== 'string' || !r.trim() || !ai.loadChats || !ai.saveChats) return;
+    try {
+      const kept = sanitizeChats(await ai.loadChats()), msgs = kept.current.msgs, got = splitChatResponse(r);
+      if (kept.current.id !== chat.id || !msgs.length || msgs[msgs.length - 1].role !== 'user') return;
+      msgs.push({ role: 'ai', ts: Date.now(), text: [got.prose || (got.json ? '' : r.trim()), got.json ? '(다른 봇을 보는 동안 온 답이라 수정안은 못 담았어요 — [정리해서 반영]을 다시 눌러 주세요)' : ''].filter(Boolean).join('\n\n') });
+      await ai.saveChats(kept);
+    } catch { /* 저장소 오류 — 대화는 그대로 있다 */ }
+  }
   const dropChatProposal = () => { if (patchSource === 'chat') { patchPlan = null; patchChoices = {}; aiFull = null; chatProposal = null; } };
   /** 지금 채팅을 지난 채팅 맨 앞에 (비었으면 안 넣는다) */
   const shelveChat = () => {
@@ -15843,7 +15853,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (attempt) chat.sent += chatTurnEstimate(system, msgs);
       let r = null;
       try { r = await ai.generate({ system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
-      if (chat.seq !== mySeq || destroyed) return; // 취소 — 결과를 버린다
+      if (chat.seq !== mySeq) return; // 취소 — 결과를 버린다
+      if (destroyed) { keepLateChat(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
         chat.busy = false;
         chat.note = r && r.blocked
@@ -15936,7 +15947,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (attempt) chat.sent += chatTurnEstimate(req.system, msgs);
       let r = null;
       try { r = await ai.generate({ system: req.system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
-      if (chat.seq !== mySeq || destroyed) return;
+      if (chat.seq !== mySeq) return;
+      if (destroyed) { keepLateChat(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
         chat.busy = false;
         chat.note = r && r.blocked
@@ -16408,6 +16420,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       return true;
     } catch { return false; }
   }
+  /** 답이 오기 전에 이 편집기가 치워졌으면 이 봇의 설정집 칸에 바로 넣는다 (v1.59.0, keepLateChat과 같은 까닭) */
+  async function keepLateBible(r) {
+    try {
+      const json = typeof r === 'string' && ai.loadBible && ai.saveBible ? bibleMod.splitBibleResponse(r).json : null; if (!json) return;
+      const got = bibleMod.applyBibleUpdate(bibleMod.normalizeBible(await ai.loadBible()), JSON.parse(json)); if (got.ok) await ai.saveBible(got.bible);
+    } catch { /* 못 읽는 답 — 설정집은 그대로 있다 */ }
+  }
   function bibleSnapshot() { bibleUndo.push(JSON.parse(JSON.stringify(bible))); if (bibleUndo.length > 10) bibleUndo.shift(); }
 
   async function runBibleSend() {
@@ -16435,7 +16454,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (attempt) bibleChat.sent += chatTurnEstimate(system, msgs);
       let r = null;
       try { r = await ai.generate({ system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
-      if (bibleChat.seq !== mySeq || destroyed) return; // 취소 — 결과를 버린다
+      if (bibleChat.seq !== mySeq) return; // 취소 — 결과를 버린다
+      if (destroyed) { keepLateBible(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
         bibleChat.busy = false;
         bibleChat.note = r && r.blocked
@@ -16466,6 +16486,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     rerender();
   }
 
+  // 붙여 넣은 글이 상한에서 잘리면 그 칸 밑에 몇 자가 빠졌는지 적는다 (v1.59.0) — 고쳐 쓰거나 되돌리면 그 줄도 사라진다
+  let bibleCut = null;
+  const bibleFit = (what, text, max) => { const kept = text.slice(0, max), note = bibleMod.cutNotes([[what, text, max]])[0]; bibleCut = note ? { what, kept, note } : null; return kept; };
+  const bibleCutLine = (what, now) => (bibleCut && bibleCut.what === what && bibleCut.kept === now ? h('div', { class: 'sce-warn' }, `⚠ ${bibleCut.note}`) : null);
+
   function bibleCard(s) {
     const det = h('details', { class: 'sce-bible-card' },
       h('summary', {}, h('b', {}, s.name), h('span', { class: 'sce-bible-card-keys' },
@@ -16483,7 +16508,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const always = h('input', { type: 'checkbox' }); always.checked = s.always;
     always.onchange = () => { s.always = always.checked; biblePersist(); rerender(); };
     const body = h('textarea', { placeholder: '본문 — 모델이 읽는 정보. 현재형 사실·관계·말투·금기', 'aria-label': '본문' }); body.value = s.body;
-    body.onchange = () => { s.body = body.value.slice(0, bibleMod.LIMITS.bodyChars); biblePersist(); rerender(); };
+    body.onchange = () => { s.body = bibleFit(`'${s.name}' 본문`, body.value, bibleMod.LIMITS.bodyChars); biblePersist(); rerender(); };
     const note = h('span', { class: 'sce-hint', style: 'margin:0' });
     const copyBtn = h('button', { class: 'sce-btn sce-mini', onclick: async () => {
       note.textContent = (await bibleCopy(bibleMod.sectionText(s))) ? '✓ 복사됨 — 리수 로어북 항목에 붙이세요' : '복사 실패 — 본문을 직접 선택하세요';
@@ -16562,7 +16587,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const titleIn = h('input', { class: 'sce-bible-title', placeholder: '제목 (봇 이름·작업명)', 'aria-label': '설정집 제목' }); titleIn.value = bible.title;
     titleIn.onchange = () => { bible.title = titleIn.value.trim().slice(0, bibleMod.LIMITS.nameChars); biblePersist(); };
     const premIn = h('textarea', { class: 'sce-bible-premise', placeholder: '한 줄 전제 — 어떤 봇인지', 'aria-label': '전제' }); premIn.value = bible.premise;
-    premIn.onchange = () => { bible.premise = premIn.value.trim().slice(0, bibleMod.LIMITS.premiseChars); biblePersist(); };
+    premIn.onchange = () => { const had = bibleCut; bible.premise = bibleFit('전제', premIn.value.trim(), bibleMod.LIMITS.premiseChars); biblePersist(); if (had || bibleCut) rerender(); };
     const undoBtn = h('button', { class: 'sce-btn', disabled: bibleUndo.length ? null : 'disabled', title: '수정안 적용·지우기 전으로 (최근 10단계)', onclick: () => {
       const prev = bibleUndo.pop(); if (!prev) return; bible = bibleMod.normalizeBible(prev); biblePersist(); rerender();
     } }, `↩ 되돌리기${bibleUndo.length ? ` (${bibleUndo.length})` : ''}`);
@@ -16570,13 +16595,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (!bibleClearArm) { bibleClearArm = true; rerender(); return; }
       bibleSnapshot(); bible = bibleMod.emptyBible(); bibleClearArm = false; biblePersist(); rerender();
     } }, bibleClearArm ? '한 번 더 누르면 설정집을 비워요' : '🧹 설정집 비우기');
-    side.appendChild(h('div', { class: 'sce-bible-meta' }, h('div', { class: 'sce-bible-meta-row' }, titleIn, undoBtn, clearBtn), premIn)); // v1.18.2: 설정집 전체에 작용하는 둘은 제목 줄 오른쪽 — 입력칸과 같은 높이
+    side.appendChild(h('div', { class: 'sce-bible-meta' }, h('div', { class: 'sce-bible-meta-row' }, titleIn, undoBtn, clearBtn), premIn, bibleCutLine('전제', bible.premise))); // v1.18.2: 설정집 전체에 작용하는 둘은 제목 줄 오른쪽 — 입력칸과 같은 높이
 
     { // 📚 항목 — 폴더가 있으면 폴더별, 없으면 종류별 묶음
       const body = h('div', { class: 'sce-bible-sec-body' });
       const group = (title, list) => {
         const grp = h('div', { class: 'sce-bible-group' }, h('div', { class: 'sce-bible-group-title' }, `${title} · ${list.length}`));
-        for (const s of list) grp.appendChild(bibleCard(s));
+        for (const s of list) { grp.appendChild(bibleCard(s)); const cut = bibleCutLine(`'${s.name}' 본문`, s.body); if (cut) grp.appendChild(cut); }   // 고치면 카드가 접히니 카드 밖에
         body.appendChild(grp);
       };
       if (!bible.sections.length) body.appendChild(h('div', { class: 'sce-hint', style: 'margin:0' }, '아직 없어요 — 오른쪽에서 봇 이야기를 하고 "정리해줘"라고 하면 여기에 쌓여요. 손으로 고쳐도 되고, 고친 것은 다음 턴부터 어시스턴트가 봐요.'));
@@ -16594,12 +16619,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       // v1.17.0 유저 제안: "원하는 캐릭터 시트 OOC 명령어를 붙여 넣는 곳을 만들고, 그 아래 캐릭 설정집 적재를 만들고".
       const fmt = h('textarea', { class: 'sce-bible-sheet-format', placeholder: '시트 형식 — 원하는 캐릭터 시트 양식·OOC 명령어를 붙여 넣으세요. 어시스턴트가 이 형식 그대로 시트를 써요', 'aria-label': '캐릭터 시트 형식' });
       fmt.value = bibleSheetFormat;
-      fmt.onchange = () => { bibleSheetFormat = fmt.value.slice(0, bibleMod.LIMITS.sheetFormatChars); biblePrefsPersist(); rerender(); };
+      fmt.onchange = () => { bibleSheetFormat = bibleFit('시트 형식', fmt.value, bibleMod.LIMITS.sheetFormatChars); biblePrefsPersist(); rerender(); };
       const srcOn = h('input', { type: 'checkbox', 'aria-label': '원문 동봉' }); srcOn.checked = bible.sourceOn !== false;
       srcOn.onchange = () => { bible.sourceOn = srcOn.checked; biblePersist(); rerender(); };
       const srcArea = h('textarea', { class: 'sce-bible-source', placeholder: '캐릭 설정집 적재 — 이미 있는 설정집·메모 원문을 붙여 넣으세요. 어시스턴트가 이걸 재료로 항목을 정리하고 시트를 써요', 'aria-label': '캐릭 설정집 원문' });
       srcArea.value = bible.source;
-      srcArea.onchange = () => { bible.source = srcArea.value.slice(0, bibleMod.LIMITS.sourceChars); biblePersist(); rerender(); };
+      srcArea.onchange = () => { bible.source = bibleFit('원문', srcArea.value, bibleMod.LIMITS.sourceChars); biblePersist(); rerender(); };
       const ub = bibleMod.bibleUserBlocks(bible, bibleSheetFormat);
       const srcKb = (ub.source.bytes / 1024).toFixed(1);
       const askBtn = h('button', { class: 'sce-btn sce-mini', disabled: ai && ai.generate ? null : 'disabled', title: '오른쪽 대화 입력칸에 요청문을 넣어요', onclick: () => {
@@ -16611,16 +16636,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const nm = h('input', { placeholder: '이름', 'aria-label': '캐릭터 이름' }); nm.value = bible.sheet.name;
       nm.onchange = () => { bible.sheet.name = nm.value.trim().slice(0, bibleMod.LIMITS.nameChars); biblePersist(); };
       const desc = h('textarea', { placeholder: '캐릭터 설명란(description)에 넣을 글 — 인물 핵심·외양·말투·관계·금기. 상태 숫자는 적지 않아요', 'aria-label': '캐릭터 설명' }); desc.value = bible.sheet.desc;
-      desc.onchange = () => { bible.sheet.desc = desc.value.slice(0, bibleMod.LIMITS.sheetChars); biblePersist(); rerender(); };
+      desc.onchange = () => { bible.sheet.desc = bibleFit('캐릭터 설명', desc.value, bibleMod.LIMITS.sheetChars); biblePersist(); rerender(); };
       const first = h('textarea', { placeholder: '첫 메시지 초안', 'aria-label': '첫 메시지' }); first.value = bible.sheet.first;
-      first.onchange = () => { bible.sheet.first = first.value.slice(0, bibleMod.LIMITS.sheetChars); biblePersist(); rerender(); };
+      first.onchange = () => { bible.sheet.first = bibleFit('첫 메시지', first.value, bibleMod.LIMITS.sheetChars); biblePersist(); rerender(); };
       const body = h('div', { class: 'sce-bible-card-body' },
-        h('div', { class: 'sce-bible-sub', title: '유저 취향이라 모든 봇에서 같이 써요 (기기 로컬)' }, '시트 형식 (OOC 명령어)'), fmt,
+        h('div', { class: 'sce-bible-sub', title: '유저 취향이라 모든 봇에서 같이 써요 (기기 로컬)' }, '시트 형식 (OOC 명령어)'), fmt, bibleCutLine('시트 형식', bibleSheetFormat),
         h('div', { class: 'sce-bible-sub', title: '이 봇에만 — 이미 있는 설정집·메모 원문을 붙여 넣으면 정리와 시트의 재료가 돼요' }, '📥 캐릭 설정집 적재'),
         h('div', { class: 'sce-bible-row' }, h('label', { class: 'sce-bible-row' }, srcOn,
           h('span', {}, `원문 동봉 ${srcKb}KB${ub.source.truncated ? ' ⚠ 48KB에서 잘려요 — 줄이거나 나눠 넣으세요' : ub.source.bytes > BOT_CTX_WARN ? ' ⚠ 20KB 넘음' : ''}`)), askBtn),
-        srcArea,
-        h('div', { class: 'sce-bible-sub', title: '"🪪 시트 써 달라기" 또는 대화에서 "캐릭터 시트 정리해줘"' }, '결과 — 설명란(desc) · 첫 메시지'), nm, desc, first);
+        srcArea, bibleCutLine('원문', bible.source),
+        h('div', { class: 'sce-bible-sub', title: '"🪪 시트 써 달라기" 또는 대화에서 "캐릭터 시트 정리해줘"' }, '결과 — 설명란(desc) · 첫 메시지'), nm, desc, bibleCutLine('캐릭터 설명', bible.sheet.desc), first, bibleCutLine('첫 메시지', bible.sheet.first));
       const cnt = `${st.sheet ? '✓' : '비어 있음'}${bibleSheetFormat.trim() ? ' · 형식 ✓' : ''}${ub.source.bytes ? ` · 원문 ${srcKb}KB${ub.source.on ? '' : ' (동봉 안 함)'}` : ''}`;
       side.appendChild(section('sheet', '🪪 캐릭터 시트', cnt, body, !!(st.sheet || ub.source.bytes || bibleSheetFormat.trim())));
     }

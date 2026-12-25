@@ -4628,7 +4628,8 @@
       #sc-game .scg-act:hover { background:#24345c; border-color:#5b8def; }
       #sc-game .scg-act.scg-armed { border-color:#c8a050; background:rgba(200,160,80,.18); color:#ffe2a8; font-weight:600; }
       #sc-game .scg-act.scg-locked { opacity:.4; cursor:not-allowed; }
-      #sc-game .scg-card.scc-card { border-color:var(--scc-line-strong); border-radius:12px;
+      /* .scg-card를 겹쳐 적지 않는다 (v1.59.0) — 봇이 준 카드 색(.scg-card)보다 세져서, 밝은 종이를 쓰는 봇의 달력이 남색 바탕에 어두운 글자로 나왔다 */
+      #sc-game .scc-card { border-color:var(--scc-line-strong); border-radius:12px;
         background:var(--scc-surface); box-shadow:0 16px 42px rgba(0,0,0,.42); }
       #sc-game .scc-card > .scg-title { margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--scc-line); }
       #sc-game .scc-nav { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto;

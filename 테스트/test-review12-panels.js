@@ -17,7 +17,9 @@ const warns = (s) => validateSchema(JSON.parse(J(s))).warnings.map((w) => `${w.p
 
 // ── 의뢰 수락 ── 수첩 한 줄의 상한을 넘으면 뒤에서 잘라 기한이 사라지거나("@17" → "@1") 다음 턴에 의뢰가 통째로 없어졌다 (얼헌)
 {
-  const H = read('얼헌/헌터-신안.json'), L = E.makeLookup, cap = H.vars.find((v) => v.id === 'quests').itemMaxLength;
+  const H = read('얼헌/헌터-신안.json'), L = E.makeLookup, cap = 48;
+  ck('얼헌의 수첩 한 줄은 이제 넉넉하다 — 검사가 조용하다', !warns(H).some((w) => /questBoard/.test(w)), J(warns(H).slice(0, 3)));
+  H.vars.find((v) => v.id === 'quests').itemMaxLength = cap;   // 고치기 전 얼헌의 자리로 — 이미 설치한 사람은 이 상한 그대로다
   const OFFERS = [{ client: '협회', title: '마포 D급 게이트 토벌 지원', grade: 'D급', pay: 1800000, days: 3 }, { client: '협회', title: '강남역 지하상가 C급 게이트 브레이크 후속 정리', grade: 'C급', pay: 6500000, days: 2 },
     { client: '백야 길드', title: 'C급 게이트 원정대 짐꾼 겸 후위 지원', grade: 'C급', pay: 4200000, days: 5 }, { client: '한성제약 연구소', title: 'D급 마정석 30개 정기 납품 계약', grade: 'D급', pay: 2400000, days: 7 },
     { client: '이정숙(실종자 어머니)', title: '게이트에서 사라진 아들 수색', grade: 'C급', pay: 5000000, days: 4 }];
@@ -244,6 +246,16 @@ async function browserPart() {
         await p.click('.scc-del'); await T.wait(80); ck('약속은 지워지고 의뢰는 남는다', J((await T.now()).vars.quests) === J([entry]), J((await T.now()).vars.quests));
         await p.close();
       }
+    }),
+
+    // ── 달력 색 ── 봇이 준 카드 색을 달력만 안 받아, 밝은 종이를 쓰는 봇(베리디아 · 아틀리에)의 달력이 남색 바탕에 어두운 글자로 나왔다
+    step('달력 색', async () => {
+      const look = (p) => p.$eval('#sc-game .scg-card', (e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.borderTopColor, c.borderTopLeftRadius, c.color].join(' | '); });
+      const S = (css) => base({ vars: [int('gold', '골드', 1, 9), list('plans', '약속')], time: TIME, calendar: { list: 'plans', ...(css ? { css } : {}) } });
+      const skin = '.scg-card { background:rgb(255,253,247); color:rgb(61,53,42); border:2px solid rgb(240,220,190); border-radius:20px; }';
+      const A = await boot(S(skin)), B = await boot(S('')); await A.open('calendar'); await B.open('calendar');
+      ck('★ 봇이 준 카드 색을 달력도 받는다', await look(A.p) === 'rgb(255, 253, 247) | rgb(240, 220, 190) | 20px | rgb(61, 53, 42)', await look(A.p));
+      const plain = await look(B.p); ck('색을 안 준 봇의 달력은 전과 같다', plain.startsWith('rgb(19, 27, 46) | rgb(61, 83, 132) | 12px'), plain); await A.p.close(); await B.p.close();
     }),
 
     // ── 게시판 읽던 자리 · 태블릿 ──

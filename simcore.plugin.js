@@ -2391,6 +2391,7 @@ const mapMod = require('./map'); // 지도 (v1.23.0) — map 절 검증(validate
 const sheetMod = require('./sheet'); // 동적 시트 (v1.27.0) — sheets 절·sheet 효과 검증
 const vnMod = require('./vn'); // VN 무대 (v1.29.0) — vn 절 검증(validateVn)
 const scheduleMod = require('./schedule'); // 주간 일정 (v1.28.0) — schedule 절 검증(validateSchedule)
+const questMod = require('./quest'); // 의뢰판 — 수첩 한 줄에 남는 자리 (v1.59.0)
 const fieldsMod = require('./fields'); // 칸 표 (v1.52.0) — 신기능 절의 모르는 칸
 const { parseStart, timeConfig, EXPOSABLE, SKIP_DAY, SKIP_MIN, EPOCH_KEY, START_KEY, TURN_EXPOSED,
   RANDOM_BOUNDS: TIME_RANDOM_BOUNDS } = require('./time');
@@ -3722,6 +3723,7 @@ function validateSchema(schema) {
           if (seen.has(it.var)) err(ip, `'${it.var}'가 다른 슬롯/항목과 겹침 — 변수 하나는 한 자리에만`);
           seen.add(it.var);
           if (it.max != null && (typeof it.max !== 'number' || it.max < 1)) err(ip, 'max는 1 이상 숫자');
+          if (it.max != null && def.max != null && it.max > def.max) warn(ip, `항목 max(${it.max})가 변수 '${it.var}'의 max(${def.max})보다 큽니다 — ${def.max}까지만 올라갑니다`);   // v1.59.0
           if (it.max == null && def.max == null) {
             warn(ip, `'${it.var}'에 max가 없습니다 (변수에도 상한 없음) — 무한히 찍을 수 있게 됩니다. 의도가 아니면 max를 정하세요`);
           }
@@ -4129,6 +4131,8 @@ function validateSchema(schema) {
       }
       const fmt = typeof Q.format === 'string' ? Q.format : '{client} · {title} ({grade}) @+{days} +{pay}';
       if (!fmt.includes('{title}')) warn(`${P}.format`, '항목 형식에 {title}이 없습니다 — 무엇을 하는 의뢰인지 목록에 안 남습니다');
+      const fit = questMod.entryRoom(schema);
+      if (fit && fit.room < 30) warn(`${P}.format`, `수락한 의뢰 한 줄(${fit.cap}자)에서 의뢰인과 제목에 남는 자리가 ${Math.max(0, fit.room)}자쯤이라 제목이 줄어 적힙니다 — '${Q.listVar}'의 itemMaxLength를 ${Math.ceil((fit.cap - fit.room + 40) / 10) * 10}쯤으로 늘리세요`);
       if (fmt.includes('@+{days}') && !timeConfig(schema)) warn(`${P}.format`, '시간 체계(time)가 없어 "@+{days}" 기한이 돌지 않습니다 — 기한을 쓰려면 [시간] 탭에서 먼저 켜세요');
       if (Q.grades != null && (!Array.isArray(Q.grades) || !Q.grades.length || Q.grades.some((g) => typeof g !== 'string'))) {
         err(`${P}.grades`, '등급 어휘는 문자열 배열');
@@ -6805,7 +6809,7 @@ function itemState(schema, state, tab, item) {
   const { makeLookup } = require('./engine');
   const def = (schema.vars || []).find((v) => v.id === item.var);
   const level = Number(state.vars[item.var] ?? def?.init ?? 0);
-  const max = item.max ?? def?.max ?? null;
+  const caps = [item.max, def?.max].filter((x) => x != null), max = caps.length ? Math.min(...caps) : null;   // 변수 상한을 넘겨 올리면 돈만 빠지고 단계는 다음 턴에 되돌아온다 (v1.59.0)
   const maxed = max != null && level >= max;
   const lookup = makeLookup(schema, state.vars);
   let cost = null, locked = false, reason = '';
@@ -7380,7 +7384,7 @@ const TABLET_CSS = `
 @media (max-width:640px){#sc-game .sct-bd{padding:10px 12px}#sc-game .sct-tpl>.sct-bds,#sc-game .sct-cols{gap:9px}#sc-game .sct-stats{gap:7px 18px}#sc-game .sct.sct-lit .scs-crew-head{gap:6px 16px}}
 `.trim();
 
-const HOME = 'home';
+const HOME = '~';   // 탭 id로 못 쓰는 글자 (v1.59.0) — 'home'이던 때는 id가 home인 앱(집)이 눌러도 안 열렸다
 /** 전광판이면 도트 글자의 클래스를, 아니면 빈 글을 — ' class="…"'째로 */
 const litAs = (led, size = 's', more = '') => { const c = [led && 'sct-led', led && size !== 'm' && `sct-led-${size}`, led && more].filter(Boolean).join(' '); return c ? ` class="${c}"` : ''; };
 /** '컨디션 60 · 기분 59' → [{ name: '컨디션', value: '60' }, …]. 숫자로 안 끝나는 조각은 value가 null */
@@ -7432,7 +7436,7 @@ function appBody(tab, ui, tplHtml) {
 
 /**
  * 태블릿 한 벌. view = party.partyView 결과, ui = { tab, slot, notice, tpl(탭 → HTML) }.
- * tab이 null · 'home' · 지금 숨은 탭이면 홈.
+ * tab이 null이거나 지금 숨은 탭이면 홈.
  */
 function renderTabletHtml(view, ui = {}) {
   const led = view.led ? ' sct-led sct-led-s' : '';   // 💡 party.led — 제목 · 이름 · 숫자는 도트로, 카드는 전광판 판으로 (v1.34.0 제목만 → v1.36.0 전체)
@@ -7607,12 +7611,15 @@ function expireNow(schema, state, listId) {
   try { return require('./engine').listClockNow(schema, state, listId); } catch { return null; }
 }
 
+// 의뢰판과 목록을 같이 쓰는 봇(아틀리에)에서 이 항목이 맡은 의뢰인가 (v1.59.0) — 맞으면 그 의뢰판의 이름. 달력의 ✕ 한 번이 의뢰를 벌점도 알림도 없이 지웠다
+const questOwner = (schema, listId, item) => require('./quest').ownerOf(schema, listId, item);
+
 /**
  * 한 달치 그리기 재료. 상태를 바꾸지 않는다.
  * opts { year, month } — 생략하면 오늘이 든 달.
  * 반환: { year, month, label, weekdays, lead, today: {y,m,d}, canRegister, listLabel,
  *         prev: {year,month}, next: {year,month},
- *         cells: [{ dom, weekday, today, marks: [{kind:'mark'|'plan'|'due', label, note?, from?, item?}] }] }
+ *         cells: [{ dom, weekday, today, marks: [{kind:'mark'|'plan'|'due', label, note?, from?, item?, held?}] }] }   held = 여기서 못 지우는 의뢰 — 그 의뢰판의 이름
  */
 function monthView(schema, state, opts = {}) {
   const c = calendarConfig(schema);
@@ -7643,7 +7650,8 @@ function monthView(schema, state, opts = {}) {
       const D = itemExpiry(it);
       if (D == null) continue;   // 기한 없는 항목은 달력에 못 앉는다 (목록에는 그대로 있다)
       const absDay = now != null ? todayDay + Math.round(D - now) : startDay + Math.round(D);
-      put(absDay, { kind: 'plan', label: planLabel(it), item: String(it) });
+      const held = questOwner(schema, c.list, it);
+      put(absDay, { kind: 'plan', label: planLabel(it), item: String(it), ...(held ? { held } : {}) });
     }
   }
   // ② 기한 (다른 목록의 @기한 — 계약 만료·버프 종료가 달력에 저절로 보인다)
@@ -7721,9 +7729,8 @@ function addPlan(schema, state, { year, month, dom, label }) {
     : targetDay - dayIdx(startOf(cfg, state.vars));
   const item = `${name} @${D}`;
   const cur = state.vars?.[c.list] ?? def?.init ?? [];
-  if (def?.maxItems && cur.length >= def.maxItems) {
-    return { ok: false, reason: `일정이 가득 찼어요 (최대 ${def.maxItems}개)` };
-  }
+  const maxItems = def?.maxItems ?? 20;   // 안 적은 목록도 스무 칸이다 (engine DEFAULT_LIST_MAX_ITEMS, v1.59.0) — 넘게 적으면 뒤의 것이 말없이 사라진다
+  if (cur.length >= maxItems) return { ok: false, reason: `일정이 가득 찼어요 (최대 ${maxItems}개)` };
   // coerce의 길이 자르기에 맡기면 `@D`가 잘려 무기한 일정이 된다 — 여기서 막는다
   if (def?.itemMaxLength && item.length > def.itemMaxLength) {
     return { ok: false, reason: `내용이 너무 길어요 (기한 표기 포함 ${def.itemMaxLength}자까지)` };
@@ -7740,6 +7747,8 @@ function removePlan(schema, state, item) {
   if (!Array.isArray(cur) || !cur.includes(String(item))) {
     return { ok: false, reason: '이미 없는 일정이에요' };
   }
+  const held = questOwner(schema, c.list, item);
+  if (held) return { ok: false, reason: `맡은 의뢰예요 — 취소는 ${held}에서 해요` };
   return { ok: true, listId: c.list, item: String(item) };
 }
 
@@ -8321,6 +8330,7 @@ function stampNow(schema, state) {
 }
 
 const cut = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const cutBody = (s, n) => require('./messenger').cutBody(s, n);   // 글 본문은 줄바꿈을 남긴다 (v1.59.0). 프롬프트에 싣는 자리(digest · 흔적)는 cut이 한 줄로 편다
 
 function sanitizeReply(r) {
   if (!r || typeof r !== 'object') return null;
@@ -8338,7 +8348,7 @@ function sanitizeDelta(raw, cfg) {
     if (out.posts.length >= maxNew) break;
     if (!p || typeof p !== 'object') continue;
     const title = cut(p.title, CAPS.TITLE);
-    const body = cut(p.body ?? p.content ?? '', CAPS.BODY);
+    const body = cutBody(p.body ?? p.content ?? '', CAPS.BODY);
     if (!title || !body) continue;
     out.posts.push({
       title, body,
@@ -8373,13 +8383,14 @@ function hotDue(cfg, state) {
 
 /**
  * 델타 적용 + 지표 표류. 상태를 제자리 수정한다 (outputPhase의 clone 뒤에서 불린다).
+ * asked = 유저가 단추로 부른 것 (v1.59.0) — postsPerTurn이 0인 봇도 글 하나는 받는다. 부탁은 "새 글 1개"로 해 놓고 받은 글을 버렸다
  * @returns { added, replied } 적용 통계
  */
-function applyDelta(schema, state, rawDelta, { rng } = {}) {
+function applyDelta(schema, state, rawDelta, { rng, asked = false } = {}) {
   const cfg = boardConfig(schema);
   if (!cfg) return { added: 0, replied: 0 };
   const board = ensureBoard(state);
-  const delta = sanitizeDelta(rawDelta, cfg);
+  const delta = sanitizeDelta(rawDelta, asked ? { ...cfg, postsPerTurn: Math.max(1, cfg.postsPerTurn) } : cfg);
   const now = stampNow(schema, state);
   const r = rng || (() => 0.5);
   const ri = (a, b) => a + Math.floor(r() * (b - a + 1));
@@ -8430,7 +8441,7 @@ function applyUserPost(schema, state, { title, author, body, cat }) {
     author: cut(author, CAPS.AUTHOR) || 'ㅇㅇ',
     time: stampNow(schema, state),
     views: 1, up: 0,
-    body: cut(body, CAPS.BODY),
+    body: cutBody(body, CAPS.BODY),
     re: [],
     ...(nc ? { cat: nc } : {}),
   };
@@ -8539,8 +8550,9 @@ function auxSpec(schema, state, makeLookup) {
  * 유저가 모집글을 올리든 키배를 뜨든, 그 스레드(내 글 + 최신 반응)가 다음 턴 메인에
  * "쓸 수 있으면 쓰고 아니면 무시하라"로 넘어간다. pendingNotifies를 타므로 자동 소거.
  * mainLine의 "원문 금지" 원칙과 안 부딪힌다 — 주인공이 직접 한 일은 서사의 사실이다.
+ * 글을 올리는 자리에서 바로 적고(v1.59.0), 반응이 달리면 prev(그때 적은 줄)를 그 자리에서 고친다. prev가 벌써 전송에 실렸으면 다시 적지 않는다.
  */
-function userEcho(schema, state, kind, payload) {
+function userEcho(schema, state, kind, payload, prev = null) {
   const cfg = boardConfig(schema);
   if (!cfg || !cfg.echo || !state?.meta) return null;
   const post = (state.board?.posts || []).find((p) => p.id === payload?.postId);
@@ -8553,8 +8565,9 @@ function userEcho(schema, state, kind, payload) {
     : `${post.cat ? `[${post.cat}] ` : ''}"${cut(post.title, 30)}" — ${post.author}: "${cut(post.body, 80)}"`;
   const line = `[${cfg.label}] 주인공이 방금 게시판에 남긴 흔적 (다음 서사에 쓸 수 있으면 쓰고, 아니면 무시하라): `
     + head + (rs ? ` / 최신 반응: ${rs}` : '');
-  state.meta.pendingNotifies = state.meta.pendingNotifies || [];
-  state.meta.pendingNotifies.push(line);
+  const box = (state.meta.pendingNotifies = state.meta.pendingNotifies || []);
+  if (prev != null && !box.includes(prev)) return null;
+  if (prev != null) box[box.indexOf(prev)] = line; else box.push(line);
   return line;
 }
 
@@ -8735,6 +8748,8 @@ function msgrOpen(cfg, schema, vars, makeLookup) {
 }
 
 const cut = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+/** 오간 글 — 줄바꿈은 쓴 대로 남긴다, 빈 줄은 하나까지 (v1.59.0). 입력칸은 "Shift+Enter 줄바꿈"이라면서 편지가 한 줄로 붙었다. 프롬프트에 싣는 자리(tail · mainLine)는 cut이 한 줄로 편다 */
+const cutBody = (s, n) => String(s ?? '').split(/\r\n?|\n/).map((x) => x.replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, n).trimEnd();
 /** 줄바꿈은 살리고 자른다 — 시스템 알림 */
 const cutLines = (s, n) => String(s ?? '').split('\n').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n').slice(0, n);
 
@@ -8942,7 +8957,7 @@ function pushMsg(schema, state, room, from, body, extra = {}) {
 /** 주인공 발신 — 즉시 등록 (답장은 전용 보조 호출이 이어 받는다) */
 function userMsg(schema, state, roomId, body) {
   const room = ensureMsgr(state).rooms.find((r) => r.id === roomId);
-  const b = cut(body, msgLen(msgrConfig(schema)));
+  const b = cutBody(body, msgLen(msgrConfig(schema)));
   if (!room || !b || room.hidden || room.kind === 'notice') return false;
   pushMsg(schema, state, room, 'me', b);
   return true;
@@ -8967,7 +8982,7 @@ function applyDelta(schema, state, rawDelta) {
     for (const m of Array.isArray(d.msgs) ? d.msgs : []) {
       if (n >= CAPS.IN_PER_TURN) break;
       const from = cut(m?.from, CAPS.ROOM_NAME);
-      const body = cut(m?.body, msgLen(cfg));
+      const body = cutBody(m?.body, msgLen(cfg));
       if (!body || !here.includes(from)) continue;   // 'me'·비멤버 위조 차단
       pushMsg(schema, state, room, from, body);
       spoke.add(from);
@@ -9251,7 +9266,7 @@ function validateRooms(schema, { allIds, varById, err, warn, checkExpr, checkTem
 module.exports = {
   syncRooms, runNotices, unread, lastLine, appView, canSend, personaText, validateRooms, appMode,   // 정해 둔 방 (v1.41.0)
   CAPS, msgLen, msgrConfig, initMsgr, ensureMsgr, msgrOpen, contacts,
-  createRoom, leaveRoom, setActive, markRead, userMsg,
+  createRoom, leaveRoom, setActive, markRead, userMsg, cutBody,
   applyDelta, firstContactRoom, auxSpec, mainLine, interactionPrompt, parseInteraction, personaEntry,
 };
 
@@ -9558,7 +9573,9 @@ function post(schema, state, { name, body, amount = 0 } = {}) {
   const who = meOf(cfg, s, reader(schema, state)), money = pay ? { a: pay, ...(give.unit ? { u: give.unit } : {}) } : {};
   push(s, { k: 'me', w: who, b: text, ...money, n: 1 });
   s.out.push({ w: who, b: text, ...money });
-  while (s.out.length > CAPS.OUT) s.out.splice(Math.max(0, s.out.findIndex((x) => !x.a)), 1);   // 넘치면 후원 없는 말부터 뺀다 — 돈을 낸 말이 안 전해지는 일이 없게
+  // 넘치면 후원 없는 말만 오래된 것부터 뺀다 — 돈을 낸 말은 몇 번이든 다 전한다 (v1.59.0, 네 번째부터 첫 후원이 돈만 빠지고 안 실렸다). 방금 한 말은 안 뺀다
+  const extra = () => (s.out.length > CAPS.OUT ? s.out.findIndex((x, k) => !x.a && k < s.out.length - 1) : -1);
+  for (let i = extra(); i >= 0; i = extra()) s.out.splice(i, 1);
   return { ok: true, why: '', amount: pay, give: pay ? give : null };
 }
 const meOf = (cfg, s, rd) => (cfg.send.as === 'viewer' && s?.me) || rd.say(cfg.send.name, CAPS.WHO) || (cfg.send.as === 'viewer' ? '시청자' : '운영자');
@@ -10179,17 +10196,18 @@ function logTx(cfg, state, line, shopSt) {
   shop.log = [`${line}`, ...shop.log].slice(0, CAPS.LOG_MAX);
 }
 
+// 수량은 "이름 N" — 빈칸 하나와 끝 숫자. 이름이 그 꼴로 끝나는 물건("콜트 45")은 하나일 때도 "콜트 45 1"로 적는다 (v1.59.0) — 안 적으면 45자루로 읽혀 45번 팔렸다
+const COUNTED = /^(.*)\s(\d+)$/;
+const shownName = (it) => (it.grade ? `${it.name} (${it.grade})` : it.name);
+
 /** 소지 목록에 구매품 합류 — "이름 (등급)" 또는 기존 "… N" 끝수 증가 */
 function mergeIntoList(list, display, maxItems) {
-  const mBase = display.replace(/\s*\d+$/, '');
   for (let i = 0; i < list.length; i++) {
-    const item = list[i];
-    if (item === display || item === mBase) { list[i] = `${mBase} 2`; return true; }
-    const m = item.match(/^(.*)\s(\d+)$/);
-    if (m && m[1] === mBase) { list[i] = `${mBase} ${Number(m[2]) + 1}`; return true; }
+    const item = list[i], m = item === display ? null : item.match(COUNTED);
+    if (item === display || (m && m[1] === display)) { list[i] = `${display} ${(m ? Number(m[2]) : 1) + 1}`; return true; }
   }
   if (list.length >= maxItems) return false;
-  list.push(display);
+  list.push(COUNTED.test(display) ? `${display} 1` : display);
   return true;
 }
 
@@ -10236,7 +10254,7 @@ function buy(schema, state, itemId, shopId, makeLookup) {
   if (wallet < price) return { ok: false, reason: `잔액 부족 (${fmtMoney(cfg, wallet)} < ${fmtMoney(cfg, price)})` };
   const listDef = (schema.vars || []).find((v) => v.id === cfg.buyTo);
   const list = Array.isArray(state.vars[cfg.buyTo]) ? [...state.vars[cfg.buyTo]] : [];
-  const display = it.grade ? `${it.name} (${it.grade})` : it.name;
+  const display = shownName(it);
   if (!mergeIntoList(list, display, listDef?.maxItems ?? 20)) {
     return { ok: false, reason: '소지품이 가득 찼어요' };
   }
@@ -10272,8 +10290,9 @@ function sell(schema, state, itemText, appraised = null, shopId, makeLookup) {
   // 시세판 가격은 이미 매입가, 감정가는 sellRate를 물린다. 시세 배율('*')은 둘 다에 (v1.7.8)
   const mul = typeof makeLookup === 'function' ? priceMulFor(cfg, '*', makeLookup(schema, state.vars)) : 1;
   const payout = Math.max(1, Math.round((quoted != null ? quoted : gross * cfg.sellRate) * mul));
-  // 끝수 수량("… N")이면 하나만 깎고, 아니면 항목 제거
-  const m = itemText.match(/^(.*)\s(\d+)$/);
+  // 끝수 수량("… N")이면 하나만 깎고, 아니면 항목 제거. 지금 파는 물건의 이름 그대로면 끝 숫자도 이름이다 (옛 세이브의 "콜트 45")
+  const named = shopConfigs(schema).some((c) => [...c.staples, ...shopStateOf(state, c).stock].some((it) => shownName(it) === itemText));
+  const m = named ? null : itemText.match(COUNTED);
   if (m && Number(m[2]) > 1) list[idx] = `${m[1]} ${Number(m[2]) - 1}`;
   else list.splice(idx, 1);
   state.vars[cfg.sellFrom] = list;
@@ -10447,6 +10466,8 @@ SimCore.define("quest", function (require, module, exports) {
 
 const { evaluate, truthy } = require('./expr');
 const { timeConfig } = require('./time');
+const E = () => require('./engine');   // 늦게 부른다 — 엔진이 이 모듈을 먼저 싣는다
+const LINE = 40;   // 목록 한 줄의 기본 상한 (engine DEFAULT_LIST_ITEM_MAXLEN)
 
 const CAPS = {
   CLIENT: 24, TITLE: 40, NOTE: 80, GRADE: 12, OFFERS_MAX: 12, LOG_MAX: 6, PAY_MAX: 100000000, DAYS_MAX: 365,
@@ -10615,6 +10636,47 @@ function formatEntry(cfg, o) {
   return s.replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * 수첩 한 줄에 맞추기 (v1.59.0) — 뒤에서 자르면 끝의 기한(@17)과 보수(+800)가 날아가, 기한 없는 의뢰가 되거나 "@1"만 남아 다음 턴에 사라졌다.
+ * 덧말 → 제목 → 의뢰인 차례로 줄이고 나머지는 글자 그대로 둔다. 그래도 넘치면 엔진이 꼬리표를 살려 자른다. make = 의뢰 → 항목 글
+ */
+function fitEntry(offer, cap, make) {
+  let o = offer, s = make(o);
+  for (const [k, least] of [['note', 0], ['title', 4], ['client', 2]]) {
+    const v = String(o[k] ?? ''), keep = Math.max(least, v.length - (s.length - cap) - 1);   // 한 글자는 줄였다는 표시(…) 몫
+    if (s.length <= cap || keep >= v.length - 1) continue;
+    o = { ...o, [k]: keep ? v.slice(0, keep).trimEnd() + '…' : '' };
+    s = make(o);
+  }
+  return s.length <= cap ? s : E().coerce({ type: 'list', itemMaxLength: cap }, [s])[0];
+}
+
+/** 수첩 한 줄에서 의뢰인 + 제목에 남는 글자 수 (v1.59.0) — 검사가 좁다고 알릴 때 본다. 등급은 가장 긴 것, 보수는 밴드의 가장 큰 수로 잰다 */
+function entryRoom(schema) {
+  const cfg = questConfig(schema), def = Array.isArray(schema?.vars) ? schema.vars.find((v) => v && v.id === cfg?.listVar) : null;   // 검사는 쓰다 만 봇도 본다
+  if (!cfg || def?.type !== 'list') return null;
+  const cap = def.itemMaxLength ?? LINE, grade = (cfg.grades?.length ? cfg.grades : ['등급']).reduce((a, b) => (b.length > a.length ? b : a));
+  const pay = Math.max(1000, ...Object.values(cfg.bands || {}).flat().filter((x) => typeof x === 'number'));
+  return { cap, room: cap - formatEntry(cfg, { client: '', title: '', note: '', grade, pay, days: 100 }).length };
+}
+
+/**
+ * 목록을 같이 쓰는 화면(달력)이 묻는다 (v1.59.0) — 의뢰판이 적은 항목이면 의뢰판의 이름, 아니면 null.
+ * 형식의 붙박이 글자(· @ +)가 차례로 다 있으면 의뢰로 본다 — 같은 목록에 손으로 적은 약속은 아니다
+ */
+function ownerOf(schema, listId, item) {
+  const cfg = questConfig(schema), flat = (s) => String(s).replace(/[\s()]/g, '').replace(/@\+/g, '@');
+  if (!cfg || cfg.listVar !== listId) return null;
+  const text = flat(item), marks = cfg.format.split(/\{\w+\}/).map(flat).filter(Boolean);
+  let at = 0;
+  for (const mark of marks) {
+    const i = text.indexOf(mark, at);
+    if (i < 0) return null;
+    at = i + mark.length;
+  }
+  return marks.length ? cfg.label : null;
+}
+
 /** 거래 공통 마무리 — 통지(다음 턴 서사) + 원장 + 패널 로그 */
 function logTx(cfg, state, line, tail) {
   const m = state.meta;
@@ -10676,11 +10738,9 @@ function accept(schema, state, offerId, makeLookup) {
   const list = Array.isArray(state.vars[cfg.listVar]) ? [...state.vars[cfg.listVar]] : [];
   const maxItems = def?.maxItems ?? 20;
   if (list.length >= maxItems) return { ok: false, reason: `수첩이 가득 찼어요 (${maxItems}건)` };
-  let entry = formatEntry(cfg, o);
   // "@+N"은 저장 전에 절대 경과값으로 굳힌다 — 보조 델타는 엔진(resolveRelativeExpiry)이 굳히지만 패널 삽입은
   // 그 길을 안 지난다. 안 굳히면 (N일)이 영영 안 줄고 expire도 안 걸린다 (엔진과 같은 규약: 목록의 expire 식이 "지금")
-  entry = freezeRelative(schema, state, cfg.listVar, entry, makeLookup);
-  if (def?.itemMaxLength) entry = entry.slice(0, def.itemMaxLength);
+  const entry = fitEntry(o, def?.itemMaxLength ?? LINE, (x) => freezeRelative(schema, state, cfg.listVar, formatEntry(cfg, x), makeLookup));
   if (!entry) return { ok: false, reason: '항목 형식이 비었어요' };
   if (list.includes(entry)) return { ok: false, reason: '이미 받은 의뢰예요' };
   list.push(entry);
@@ -10800,7 +10860,7 @@ function parseInteraction(text, extractJsonObject) {
 
 module.exports = {
   CAPS, DEFAULT_FORMAT, questConfig, initQuestBoard, ensureQuestBoard, questOpen, nowOf, clampPay,
-  sanitizeOffers, applyOffers, pruneExpired, offerLeft, formatEntry, accept, cancel,
+  sanitizeOffers, applyOffers, pruneExpired, offerLeft, formatEntry, accept, cancel, entryRoom, ownerOf,
   auxSpec, mainLine, interactionPrompt, parseInteraction,
 };
 
@@ -50952,7 +51012,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       #sc-game .scg-chip.scg-locked { opacity:.38; cursor:not-allowed; }
       #sc-game .scg-chip.scg-clear { border-color:#8f3a4c; color:#f2aab6; background:#241019; }
       #sc-game .scg-roster { margin-top:10px; color:#7d8aa5; font-size:12px; }
-      #sc-game .scg-notice { margin-top:10px; font-size:12.5px; color:#ffd166; min-height:1.2em; }
+      #sc-game .scg-notice { margin-top:10px; font-size:12.5px; color:#ffd166; min-height:1.2em; background:inherit; }
+      /* 화면보다 긴 판(scg-long)의 알림은 아래쪽에 붙잡아 둔다 (v1.59.0) — 보던 자리를 지키니, 안 붙잡으면 샀다는 말이 화면 아래에 숨는다 */
+      #sc-game .scg-long > .scg-notice:last-child:not(:empty) { position:sticky; bottom:-14px; z-index:5; margin-bottom:-14px; padding-block:6px 14px; }
       #sc-game .scs-day { display:flex; align-items:center; gap:10px; padding:7px 10px; border-bottom:1px solid #1f2b47; }
       #sc-game .scs-crew { padding:8px 0 4px; border-bottom:1px solid #2b3d63; }
       #sc-game .scs-crew-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; padding:0 10px 2px; }
@@ -51089,7 +51151,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       #sc-game .scg-act:hover { background:#24345c; border-color:#5b8def; }
       #sc-game .scg-act.scg-armed { border-color:#c8a050; background:rgba(200,160,80,.18); color:#ffe2a8; font-weight:600; }
       #sc-game .scg-act.scg-locked { opacity:.4; cursor:not-allowed; }
-      #sc-game .scg-card.scc-card { border-color:var(--scc-line-strong); border-radius:12px;
+      /* .scg-card를 겹쳐 적지 않는다 (v1.59.0) — 봇이 준 카드 색(.scg-card)보다 세져서, 밝은 종이를 쓰는 봇의 달력이 남색 바탕에 어두운 글자로 나왔다 */
+      #sc-game .scc-card { border-color:var(--scc-line-strong); border-radius:12px;
         background:var(--scc-surface); box-shadow:0 16px 42px rgba(0,0,0,.42); }
       #sc-game .scc-card > .scg-title { margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--scc-line); }
       #sc-game .scc-nav { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto;
@@ -51165,8 +51228,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
-    // 배경막 클릭 = 닫기 (카드 안 클릭은 stopPropagation)
-    root.addEventListener('click', (ev) => { if (ev.target === root) closeGamePanel(); });
+    // 배경막 클릭 = 닫기 (카드 안 클릭은 stopPropagation). 누르기 시작한 곳도 배경일 때만 (v1.59.0) —
+    // 쓰던 글을 긁다가 카드 밖에서 손을 떼면 브라우저는 그것도 배경 클릭으로 알려, 판이 닫히고 글이 날아갔다
+    let fromBackdrop = false;
+    root.addEventListener('pointerdown', (ev) => { fromBackdrop = ev.target === root; });
+    root.addEventListener('click', (ev) => { if (ev.target === root && fromBackdrop) closeGamePanel(); });
     document.body.appendChild(root);
   }
 
@@ -51231,9 +51297,26 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (hitState === 'pending') setTimeout(() => { initClickControls().catch(() => {}); }, 400);
   }
 
+  /**
+   * 같은 화면을 다시 그리면 보던 자리를 지킨다 (v1.59.0, 태블릿은 제 안에서) — 살 때마다 맨 위로 튀어, 같은 자리를 한 번 더 누르면 다른 물건이 사졌다.
+   * 그리기 전에 부르고, 돌려준 것을 그린 뒤에 부른다
+   */
+  function holdPanelScroll(root) {
+    const view = () => JSON.stringify([gameKind, gameOpenTab, shopView.shopId, shopView.cat, boardView.mode, boardView.postId, boardView.cat, msgrView.mode, msgrView.roomId, msgrView.kind, questView.tab]);
+    const now = view(), was = root.querySelector('.scg-card'), top = was && root.dataset.view === now ? was.scrollTop : 0;
+    return () => {
+      root.dataset.view = view();   // 그리는 쪽이 탭 · 칸을 고쳐 잡기도 한다
+      const card = root.querySelector('.scg-card');
+      if (!card) return;
+      card.classList.toggle('scg-long', card.scrollHeight > card.clientHeight);
+      if (top && root.dataset.view === now) card.scrollTop = top;
+    };
+  }
+
   function renderGamePanel() {
     const root = document.getElementById('sc-game');
     if (!root || !session || !schema) return;
+    const backToPlace = holdPanelScroll(root);
     if (gameKind === 'party') renderPartyPanel(root);
     else if (gameKind === 'calendar') renderCalendarPanel(root);
     else if (gameKind === 'board') renderBoardPanel(root);
@@ -51243,6 +51326,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     else if (gameKind === 'map') renderMapPanel(root);
     else if (gameKind === 'schedule') renderSchedulePanel(root);
     else if (gameKind === 'stream') renderStreamPanel(root);
+    backToPlace();
   }
 
   // ── 주간 일정 (v1.28.0) — 게임 패널 8호 ────────────────────────────
@@ -51981,13 +52065,14 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         row.appendChild(Object.assign(document.createElement('span'), { className: 'scc-kind', textContent: KIND[mk.kind] ?? '' }));
         row.appendChild(Object.assign(document.createElement('span'), {
           textContent: mk.label + (mk.from ? ` (${mk.from})` : '') }));
-        if (mk.kind === 'plan') {
+        if (mk.kind === 'plan' && !mk.held) {
           const del = Object.assign(document.createElement('button'), { className: 'scc-del', textContent: '✕', title: '일정 삭제' });
           del.onclick = () => onPlanRemove(mk.item);
           row.appendChild(del);
         }
         box.appendChild(row);
-        if (mk.note) box.appendChild(Object.assign(document.createElement('div'), { className: 'scc-entry-note', textContent: mk.note }));
+        const note = mk.held ? `취소는 ${mk.held}에서 해요` : mk.note;   // 맡은 의뢰 — 벌점과 알림은 의뢰판의 취소가 한다 (v1.59.0)
+        if (note) box.appendChild(Object.assign(document.createElement('div'), { className: 'scc-entry-note', textContent: note }));
       }
       if (view.canRegister) {
         const add = document.createElement('div');
@@ -52198,10 +52283,10 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     gameNotice = '⏳ 게시판 사용자들이 반응하는 중…';
     renderGamePanel();
     try {
+      const sess0 = session;
       const prompt = boardMod.interactionPrompt(schema, session.current, kind,
         { ...payload, narrative: await boardNarrative() });
       // [새 소식]은 자율형이면 새 글 4~5개를 통째로 받는다 — 800으론 잘린다 (v1.1.0)
-      const sess0 = session;
       const res = await callAuxLLM(prompt, kind === 'refresh' ? 1600 : 800);
       if (sess0 !== session || turnBusy) { gameNotice = '⚠ 기다리는 사이 턴이 시작됐거나 채팅이 바뀌어 결과를 버렸어요'; return; } // (v1.14.10)
       if (res && res.blocked) {
@@ -52209,7 +52294,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       } else if (typeof res === 'string') {
         const delta = boardMod.parseInteraction(res, engine.extractJsonObject);
         if (delta) {
-          const r = boardMod.applyDelta(schema, session.current, delta, { rng: makeUnstableRng(Math.random) });
+          const r = boardMod.applyDelta(schema, session.current, delta, { rng: makeUnstableRng(Math.random), asked: true });
+          if (payload.echo) boardMod.userEcho(schema, session.current, kind, payload, payload.echo);   // 달린 반응까지 흔적에 얹는다
           await boardSaveNow('보드 갱신');
           gameNotice = kind === 'refresh'
             ? `✓ 새 소식 — 새 글 ${r.added}건, 댓글 ${r.replied}건`
@@ -52224,13 +52310,6 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     } catch (e) {
       gameNotice = `⚠ 보드 갱신 실패: ${e.message}`;
     } finally {
-      // 주인공 글·댓글 1회 되울림 (v1.0.3) — 반응 성패와 무관하게 다음 턴 서사 소스로.
-      // 반응 적용 뒤에 읽어야 스레드(내 글 + 달린 반응)째로 실린다.
-      if (kind === 'user_post' || kind === 'user_comment') {
-        try {
-          if (boardMod.userEcho(schema, session.current, kind, payload)) await boardSaveNow('보드 되울림');
-        } catch (e) { console.log('[simcore] 보드 되울림 실패:', e.message); }
-      }
       boardBusy = false;
       renderGamePanel();
     }
@@ -52313,14 +52392,15 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           return;
         }
         if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
-        const cat = ci ? ci.value : undefined;
-        const postId = boardMod.applyUserPost(schema, session.current,
-          { title: ti.value, author: ai.value, body: ta.value, cat });
+        const cat = ci ? ci.value : undefined, mine = { title: ti.value, author: ai.value, body: ta.value, cat };
+        mine.postId = boardMod.applyUserPost(schema, session.current, mine);
+        // 다음 전송에 실릴 흔적은 글과 같이 적는다 (v1.59.0) — 반응을 받고 적으면, 그사이 채팅을 옮기거나 다음 말을 보냈을 때 남의 채팅 · 턴 중인 상태에 적힌다
+        mine.echo = boardMod.userEcho(schema, session.current, 'user_post', mine);
         await boardSaveNow('보드 글 등록');
-        boardView = { ...boardView, mode: 'read', postId, draft: {} };
+        boardView = { ...boardView, mode: 'read', postId: mine.postId, draft: {} };
         gameNotice = '✓ 등록됐어요';
         renderGamePanel();
-        await callBoardAux('user_post', { postId, title: ti.value, author: ai.value, body: ta.value, cat });
+        await callBoardAux('user_post', mine);
       }));
       bar.appendChild(btn('← 목록', () => { boardView = { ...boardView, mode: 'list', postId: null }; renderGamePanel(); }));
       card.appendChild(bar);
@@ -52380,7 +52460,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         const raw = ci.value.trim();
         if (!raw) return;
         if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
-        const m = raw.match(/^([^:]{1,20}):\s*(.+)$/s);
+        const m = raw.match(/^([^:]{1,20}):\s+(.+)$/s);   // 쌍점 뒤에 빈칸이 있을 때만 닉네임 (v1.59.0) — "오늘 12:30에 봐요"가 닉네임 "오늘 12"가 됐다
         const author = m ? m[1].trim() : '';
         const body = m ? m[2] : raw;
         if (!boardMod.applyUserComment(session.current, post.id, { author, body })) {
@@ -52388,10 +52468,12 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           renderGamePanel(); return;
         }
         draft.re = '';
+        const mine = { postId: post.id, author, body };
+        mine.echo = boardMod.userEcho(schema, session.current, 'user_comment', mine);
         await boardSaveNow('보드 댓글');
         gameNotice = '✓ 댓글이 달렸어요';
         renderGamePanel();
-        await callBoardAux('user_comment', { postId: post.id, author, body });
+        await callBoardAux('user_comment', mine);
       }));
       card.appendChild(bar2);
     } else {
@@ -52676,6 +52758,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         const body = ta.value.trim();
         if (!body || msgrBusy) return;
         if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }   // 턴 중에 적으면 응답이 덮어 사라진다 (v1.41.0)
+        const can = msgrMod.canSend(schema, session.current, room.id);   // when이 닫힌 곳(게이트 안)에서는 안 닿는다 (v1.59.0, 톡방 앱과 같은 자) — 쓰던 글은 남는다
+        if (!can.ok) { gameNotice = `🔒 ${can.reason}`; renderGamePanel(); return; }
         msgrMod.userMsg(schema, session.current, room.id, body);
         msgrView.draft = '';
         await boardSaveNow('메신저 발신');
@@ -52751,12 +52835,14 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   }
 
   async function onShopRestock() {
+    const sid = shopView.shopId;   // 누른 상점 (v1.59.0) — 기다리는 사이 다른 상점을 열면 물건이 거기로 들어갔다
     const parsed = await callShopAux('restock');
     if (parsed) {
-      const r = shopMod.applyStock(schema, session.current, parsed, shopView.shopId ?? undefined);
+      const r = shopMod.applyStock(schema, session.current, parsed, sid ?? undefined);
       await boardSaveNow('상점 물갈이');
+      const where = sid === shopView.shopId ? '' : `${shopMod.shopConfig(schema, sid ?? undefined)?.label ?? '상점'} — `;
       gameNotice = r.stocked
-        ? `✓ 새 진열 ${r.stocked}종 · 매입 시세 ${r.buying ?? 0}종` + (r.rejected?.length ? ` (규격 밖 ${r.rejected.length}종 거부)` : '')
+        ? `✓ ${where}새 진열 ${r.stocked}종 · 매입 시세 ${r.buying ?? 0}종` + (r.rejected?.length ? ` (규격 밖 ${r.rejected.length}종 거부)` : '')
         : '⚠ 쓸 만한 진열이 안 왔어요 — 다시 시도해 보세요';
     }
     renderGamePanel();
@@ -53057,7 +53143,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           : '첫 게시 대기 중 — 다음 응답이 오면 의뢰가 붙어요. 급하면 [🔄 새로고침].'));
       }
       for (const o of qb.offers) {
-        const row = el('div', 'sch-item');
+        const row = el('div', 'sch-item sch-stock-item');   // 폰에서는 상점 줄처럼 제목이 한 줄을 다 쓴다 (v1.59.0) — 제목이 한 글자씩 세로로 섰다
         const nm = el('span', 'sch-name', `${o.client} · ${o.title}`);
         if (o.note) nm.appendChild(el('small', null, o.note));
         row.appendChild(nm);

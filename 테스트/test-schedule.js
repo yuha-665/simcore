@@ -901,9 +901,7 @@ if (sch) {
   }).map(([k]) => k);
   ck('⑤ 내장 템플릿 16종: 일정 관련 오류·경고 없음', Object.keys(T).length === 16 && !noisy.length, noisy.join(', '));
   ck("⑤ patch 힌트: schedule → '[달력] 탭'", SC.require('patch').UNSUPPORTED_HINT.schedule === '[달력] 탭', String(SC.require('patch').UNSUPPORTED_HINT.schedule));
-  const seg = src.slice(src.indexOf('const areaLabel = (path)'));
-  const areaBody = seg.slice(0, seg.indexOf("return '작업본';"));
-  ck("⑤ 편집기 areaLabel: $.schedule → '달력'", /startsWith\('\$\.schedule'\)\) return '달력'/.test(areaBody), '');
+  ck("⑤ 편집기 이름표: $.schedule → '달력'", src.includes("['schedule', 'calendar']") && src.includes("['calendar', '달력']"), '');
 }
 
 Promise.all(ASYNC).then(() => {

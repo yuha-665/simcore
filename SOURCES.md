@@ -75,6 +75,8 @@
 | **만들기 도구** | | |
 | `editor` | 블록 편집기 · AI 어시스턴트 | `docs/design-내장-AI-생성.md` |
 | `fieldform` | 칸 표에서 그리는 편집기 칸 | `docs/design-기초공사.md` |
+| `typed` | 칸에 적은 글 읽기 — 수 · 범위 · 표 |  |
+| `redraw` | 편집기를 다시 그릴 때 — 미루기 · 눌렀던 것 · 초점 |  |
 | `bible` | 🧑‍🎨 봇 제작 설정집 | `docs/design-봇제작-대화.md` |
 
 서로 부를 때: 상수 · 검증 · 표시 조각은 제 모듈에, 엔진 함수를 쓰는 로직은 `engine.js`에 둔다(순환 require를 피한다 — `fight.js`가 본보기).

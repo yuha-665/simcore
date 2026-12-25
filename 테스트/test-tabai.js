@@ -375,8 +375,8 @@ const P = TEMPLATES.politics.schema;
   ck('직결 생성·공통 가져오기 경로 존재',
     src.includes('runTabGenerate') && src.includes('applyTabImport'), '');
   ck('요구 입력칸 예시가 status에도 있음', src.includes('체력·허기·기온은 게이지로'), '');
-  ck('★ 상태창이 [내보내기]로 되살릴 수 있는 탭으로 승격', src.includes("'상태창', true"), '');
-  ck('promptState는 상태창과 분리됨', src.includes("'AI 설정', false"), '');
+  ck('★ 상태창이 [내보내기]로 되살릴 수 있는 탭으로 승격', src.includes("['statusUI', 'status', true]"), '');
+  ck('promptState는 상태창과 분리됨', src.includes("['promptState', 'ai']"), '');
   ck('★ 적용 전 확인이 배선됨 (붙들기 → 그래도 적용 / 취소)',
     src.includes('tabPending') && src.includes('그래도 적용') && src.includes('commitTabImport'), '');
   ck('★ 손실 있으면 스키마를 건드리기 전에 멈춤',

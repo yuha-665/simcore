@@ -149,7 +149,9 @@ async function parts(b) {
     // 맨 아래까지 내려간 채로 — 편 접이의 높이만큼 위로 튀지 않는다
     const memo = T.at('.sce-variable-card').last().locator('input[placeholder^="round("]'); await T.f.evaluate(() => scrollTo(0, 1e6)); const z = await top(); await T.type(memo, 'v20 + v21 + 1'); await page.keyboard.press('Enter'); await T.nap(); ck('맨 아래에서 고쳐도 화면이 안 튄다', Math.abs(await top() - z) < 40 && z > 1000, J([z, await top()]));
     // 접는 단추는 누르면 글이 [펼치기]로 바뀐다 — 자판으로 다시 누를 수 있게 초점이 남는다
-    await T.btn('접기', T.card(3)).focus(); const shut = () => T.card(3).evaluate((c) => c.classList.contains('is-collapsed')); await page.keyboard.press('Enter'); await T.nap(); const s1 = await shut(); await page.keyboard.press('Enter'); await T.nap(); ck('[접기]를 자판으로 두 번 — 접혔다 펴진다', s1 && !(await shut())); await T.close();
+    await T.btn('접기', T.card(3)).focus(); const shut = () => T.card(3).evaluate((c) => c.classList.contains('is-collapsed')); await page.keyboard.press('Enter'); await T.nap(); const s1 = await shut(); await page.keyboard.press('Enter'); await T.nap(); ck('[접기]를 자판으로 두 번 — 접혔다 펴진다', s1 && !(await shut()));
+    await T.f.evaluate((s) => E.setSchema(s), S([V('gold')], { map: { zones: [{ label: '구역', x: 10, y: 10, w: 20, h: 20 }] } })); await T.tab('지도'); await T.at('.sce-map-row input[type=number]').first().click(); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await T.nap(30); const up = (await T.S()).map.zones[0].x; ck('★ 숫자 칸에서 ↑ 두 번 — 둘 다 먹는다 (첫 번에 칸이 초점을 잃었다)', up === 12, up);
+    await page.keyboard.type('e'); await page.keyboard.press('Tab'); await T.nap(30); ck('숫자 칸에 수가 안 되는 글 — 지우지 않고 말한다', (await T.S()).map.zones[0].x === 12 && /숫자로 적어 주세요/.test(await T.at('.sce-unread').textContent()), (await T.S()).map.zones[0].x); await T.close();
   });
 
   // ── 끌기 손잡이 ── 손잡이는 초점을 안 옮겨서, 쓰던 이름이 굳지 않은 채 다시 그려져 사라졌다
@@ -295,7 +297,7 @@ async function parts(b) {
       const out = await T.f.evaluate(async (bot) => {
         const nap = (ms) => new Promise((r) => setTimeout(r, ms)), unfold = async () => { for (let i = 0; i < 3; i++) { const l = document.querySelectorAll('.sce details:not([open])'); if (!l.length) return; for (const d of l) d.open = true; await nap(0); } }, out = [];
         const where = (a, b, p = '$') => { if (JSON.stringify(a) === JSON.stringify(b)) return null; if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return p; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const w = where(a[k], b[k], `${p}.${k}`); if (w) return w; } return p; };
-        E.setFloor('deep'); E.setSchema(bot); let was = E.getSchema(); const look = async (n) => { await unfold(); const now = E.getSchema(), w = where(was, now); if (w) { out.push(`${n} ${w}`); was = now; } };
+        E.setFloor('deep'); E.setSchema(bot); let was = E.getSchema(); const look = async (n) => { await unfold(); const now = E.getSchema(), w = where(was, now); if (w) { out.push(`${n} ${w}`); was = now; } if (/그리지 못했어요/.test(document.querySelector('.sce').textContent)) out.push(`${n} 못 그림`); };
         for (const t of [...document.querySelectorAll('.sce-tab')].map((x) => x.textContent)) { [...document.querySelectorAll('.sce-tab')].find((x) => x.textContent === t).click(); await look(t); }
         for (const f of ['top', 'json', 'assets', 'bible']) { E.setFloor(f); await look(f); } return out;
       }, bot); seen++; bad.push(...out.map((x) => `${name}: ${x}`));

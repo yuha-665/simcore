@@ -3,7 +3,8 @@
 // 그 밑에 무엇을 못 읽었는지 말한다(editor bindInput). 전엔 1,000이 0이 되고, 조각 하나 때문에 표가 말없이 지워졌다.
 
 class Unread extends Error {}
-const unread = (piece, how) => { throw new Unread(`‘${String(piece).trim().slice(0, 40)}’ — 이 부분을 못 읽었어요. 전 값을 그대로 두었어요. ${how}`); };
+/** piece = 못 읽은 조각 (null이면 읽기는 했는데 넣을 수 없는 값), how = 어떻게 적으면 되는지 */
+const unread = (piece, how) => { throw new Unread(`${piece === null ? '' : `‘${String(piece).trim().slice(0, 40)}’ — 이 부분을 못 읽었어요. `}전 값을 그대로 두었어요. ${how}`); };
 
 const NUM = '(\\d+(?:\\.\\d+)?)', UNIT = '\\s*([\\p{L}%₩$€¥°]{0,6})', TO = '[~～〜∼\\-–—]';
 const SCALE = /[천만억조]|^[kKmM]$/;   // 만 · 억을 단위로 알고 떼면 1만이 1이 된다 — 풀어 적어 달라고 한다

@@ -3733,7 +3733,7 @@ function sayUnread(el, msg) {
 }
 function commit(el, apply) {
   if (el.sceNote) { el.sceNote.remove(); el.sceNote = null; el.removeAttribute('data-unread'); el.removeAttribute('aria-invalid'); }
-  try { if (el.validity?.badInput) unread('적은 것', '숫자로 적어 주세요. 예: 1000'); apply(el.value); }
+  try { if (el.validity?.badInput) unread(null, '숫자로 적어 주세요. 예: 1000'); apply(el.value); }
   catch (e) { if (!(e instanceof Unread)) throw e; sayUnread(el, e.message); }
 }
 /** 딴 칸을 고쳐 다시 그려도 안내와 적은 글이 남는다 — 그사이 값이 바뀌었으면 버린다 (redraw.js) */
@@ -8181,7 +8181,6 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     };
     const itemLines = (items) => (Array.isArray(items) ? items : []).join('\n');
     const parseItemLines = (text) => String(text).split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-
     const trimSummary = (value, limit = 32) => {
       const text = String(value ?? '').trim();
       return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
@@ -9506,7 +9505,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ['setup.presets', 'setup', true], ['setup', 'setup'],
     ['assets', 'assets'], ['vn', 'assets'], ['stream', 'assets'],   // 🎬 VN 무대와 라이브 방송 카드가 에셋 층에 있다
   ];
-  const spotOf = (path) => SPOTS.find(([k]) => new RegExp(`^\\$\\.${k.replace('.', '\\.')}(?:[.\\[]|$)`).test(String(path || '')));
+  const spotOf = (path) => { const p = String(path || ''); return SPOTS.find(([k]) => p.startsWith(`$.${k}`) && !/\w/.test(p[k.length + 2] || '')); };
   // ⚠ 이름은 **3층 탭 이름 그대로** — 유저가 그 탭을 찾아가야 쓸모가 있다 (v1.9.28)
   const spotLabel = (tab) => (tab === 'assets' ? '에셋 팩' : TABS.find(([k]) => k === tab)[1]);
 
@@ -12226,7 +12225,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         box.appendChild(h('div', { class: 'sce-sheet-slot-row' },
           bindInput(s.id, (x) => { own(); s.id = x.trim(); rerender(); }, { cls: 'sce-sheet-slot-id', ph: '관계', title: '칸 이름' }),
           bindInput(s.desc, (x) => { own(); s.desc = x; rerender(); }, { cls: 'sce-sheet-slot-desc', ph: '주인공·주요 인물과의 사이', title: '무엇 — 보조 AI가 이 칸에 적을 것' }),
-          bindInput(s.max, (x) => { const n = readNum(x); if (n === null) unread('빈 칸', '글자 상한은 비울 수 없어요.'); own(); s.max = n; rerender(); }, { cls: 'sce-sheet-slot-max', type: 'number', title: `글자 상한 ${LIM.slotMaxMin}~${LIM.slotMaxMax}` }),
+          bindInput(s.max, (x) => { const n = readNum(x); if (n === null) unread(null, '글자 상한은 비울 수 없어요.'); own(); s.max = n; rerender(); }, { cls: 'sce-sheet-slot-max', type: 'number', title: `글자 상한 ${LIM.slotMaxMin}~${LIM.slotMaxMax}` }),
           del));
       });
       const add = addBtn('칸 더하기', () => { own(); arr.push({ id: `칸${arr.length + 1}`, desc: '', max: 150 }); rerender(); });
@@ -12459,7 +12458,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         const when = sched && sched[j] != null ? ` — 방치하면 ${sched[j]}${unit}째` : '';
         const row = h('div', { class: 'sce-board-field-grid', 'data-sce-validation-path': `$.fronts[${i}].stages[${j}]` });
         row.appendChild(h('div', { class: 'sce-board-toggle-copy is-wide' }, h('strong', {}, `${j + 1}단계${when}`)));
-        row.appendChild(field('문턱', bindInput(st.at ?? '', (x) => { const n = readNum(x); if (n === null) unread('빈 칸', '문턱은 비울 수 없어요. 예: 30'); st.at = n; rerender(); },
+        row.appendChild(field('문턱', bindInput(st.at ?? '', (x) => { const n = readNum(x); if (n === null) unread(null, '문턱은 비울 수 없어요. 예: 30'); st.at = n; rerender(); },
           { cls: 'sce-w-s', ph: '30' }), '시계가 이 값에 닿으면 열려요.'));
         row.appendChild(field('징후', bindArea(st.hint, (x) => { st.hint = x || undefined; rerender(); },
           '신전 앞 구호소가 요즘 자주 문을 닫는다.'), '모델에게 매 턴 깔리는 겉모습 — 이유는 쓰지 마세요.', true));
@@ -12501,7 +12500,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         nums.filter((v) => v.id !== SH.currency && !taken(EX).includes(v.id)).map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
         (x) => { EX.var = x; setEx(exArr); }), '상점 통화와 맞바꿀 다른 숫자 지갑 (예: 코인 ↔ 현금)'),
       shopField('환율', bindInput(EX.rate ?? '', (x) => {
-        const n = readNum(x); if (!(n > 0)) unread(x || '빈 칸', '환율은 0보다 큰 숫자예요. 예: 1000'); EX.rate = n; setEx(exArr);
+        const n = readNum(x); if (!(n > 0)) unread(null, '환율은 0보다 큰 숫자예요. 예: 1000'); EX.rate = n; setEx(exArr);
       }, { cls: 'sce-w-s', ph: '1000' }), '통화 1 = 상대 지갑 얼마'),
       shopField('수수료', bindInput(EX.spread ?? '', (x) => {
         setOr(EX, 'spread', clip(readRate(x), 0, 0.9)); setEx(exArr);
@@ -12649,7 +12648,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (note) st.note = note;
       out.push(st);
     }
-    if (out.length > 20) unread(out[20].name, '상시 재고는 20줄까지예요.');
+    if (out.length > 20) unread(null, `상시 재고는 20줄까지예요 — ‘${out[20].name}’부터 넘쳐요.`);   // 전엔 말없이 잘랐다
     return out;
   }
   function shopFieldBlock(SH, nums, lists) {
@@ -12697,7 +12696,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           }, { cls: 'sce-w-full', ph: "market == '품귀' ? 1.5 : 1" }),
             '진열가·매입가에 곱한다 (0.2~5로 묶임). 상태가 바뀌면 같은 재고의 값이 바로 달라진다. 카테고리별은 JSON 관리자에서 { "소재": "식", "*": "식" }', true),
           shopField('표기 단위', bindInput((Array.isArray(SH.units) ? SH.units : []).map((u) => `${u.label}=${u.ratio}`).join(', '), (x) => {
-            const arr = readUnits(x); if (arr && arr.length > 4) unread(arr[4].label, '단위는 4개까지예요.');
+            const arr = readUnits(x); if (arr && arr.length > 4) unread(null, `단위는 4개까지예요 — ‘${arr[4].label}’부터 넘쳐요.`);
             setOr(SH, 'units', arr); rerender();
           }, { cls: 'sce-w-full', ph: '골드=10000, 실버=100, 코퍼=1 (비우면 숫자 그대로)' }),
             '지갑·가격 표기를 단위 사다리로 쪼갭니다 (123456 → 12골드 34실버 56코퍼). 지갑·계산은 여전히 최소 단위(ratio 1) 정수 하나 — 단위마다 지갑 변수를 쪼개지 마세요', true),
@@ -17763,7 +17762,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (target.tab === 'vars') collapsedVarGroups.delete(typeof target.item.group === 'string' ? target.item.group.trim() : '');
     }
     // 접어 둔 줄과, 하나씩만 보이는 것(편성표의 앱 · 지도의 장)도 그 자리로 (v1.59.0)
-    for (let at = target.path; at.length > 2; at = at.replace(/(?:\.[^.[\]]+|\[\d+\])$/, '')) { forms.open(at); if (!/[.\]][^.[\]]*$|\]$/.test(at)) break; }
+    target.path.replace(/\.[^.[\]]+|\[\d+\]/g, (part, i) => { forms.open(target.path.slice(0, i + part.length)); return part; });
     const nth = (re) => { const m = re.exec(target.path); return m ? Number(m[1]) : null; }, formation = nth(/^\$\.party\.tabs\[(\d+)\]/), sheet = nth(/^\$\.map\.sheets\[(\d+)\]/);
     if (formation !== null) partyEditorIndex = formation;
     if (target.tab === 'map') mapSheet = (sheet !== null && schema.map?.sheets?.[sheet]?.id) || 'main';

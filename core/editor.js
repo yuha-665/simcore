@@ -4792,7 +4792,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
       '```js',
       // 주석만 있는 줄과 들여쓰기는 뺀다 (v1.13.0 · v1.21.0) — 코드는 한 글자도 안 바뀐다. 개발 경위 주석이 검증기의 1할이 넘어
       // 128KB 붙여넣기 상한에 닿았다 (test-aischema: 닿으면 상한을 올리지 말고 검증기 원문 동봉을 재고할 것)
-      String(validateSchema).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trimStart()).join('\n'),
+      String(validateSchema.source || validateSchema).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trimStart()).join('\n'),
       '```');
   }
   // 대화형(v1.9.0) 꼬리 — "JSON 하나만"은 코드펜스 안의 규칙이지 답 전체의 규칙이 아니다
@@ -9557,7 +9557,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   /** 제안을 보여 주기 전에 미리 넣어 본다 (v1.57.0) — 전엔 [반영]을 눌러야 검증 오류가 나와서, 그다음에 맡길 일까지 막혔다. 고를 것(충돌)이 있거나 작업본이 원래 깨져 있으면 안 본다 */
   function dryRun(patch, plan) {
     if (plan.conflicts.length || !validateSchema(schema).ok) return [];
-    try { const r = patchMod.applyPatch(schema, patch, {}, patchPurgeOpts); return r.ok ? [] : r.errors; } catch { return []; }
+    try { const r = patchMod.applyPatch(schema, patch, {}, patchPurgeOpts); return r.ok ? [] : r.errors; } catch (e) { return [`넣어 보다가 멈췄습니다 — ${e.message}`]; }   // 삼키면 '오류 없음'이 되어 안 눌리는 [반영]이 떴다 (v1.59.0)
   }
 
   // ── 맡길 일 상자 (v1.57.0) — 창작·대화의 답이 패치로 못 고치는 기능을 가리키면, 그 기능의 AI 창구를 그 자리에서 부른다 ──
@@ -15095,6 +15095,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       try { Promise.resolve(ai.saveChats({ current: { id: chat.id, title: chat.title, msgs: sanitizeChatMsgs(chat.msgs) }, shelf: chatShelf })).catch(() => {}); } catch { /* 방어 */ }
     }, 400);
   };
+  // 답이 오기 전에 다른 봇의 패널을 열면 이 편집기는 치워진다 (v1.59.0) — 답을 버리지 않고 이 봇의 저장 칸에 이어 붙인다. 그사이 그 대화가 더 나아갔으면 손대지 않는다
+  async function keepLateChat(r) {
+    if (typeof r !== 'string' || !r.trim() || !ai.loadChats || !ai.saveChats) return;
+    try {
+      const kept = sanitizeChats(await ai.loadChats()), msgs = kept.current.msgs, got = splitChatResponse(r);
+      if (kept.current.id !== chat.id || !msgs.length || msgs[msgs.length - 1].role !== 'user') return;
+      msgs.push({ role: 'ai', ts: Date.now(), text: [got.prose || (got.json ? '' : r.trim()), got.json ? '(다른 봇을 보는 동안 온 답이라 수정안은 못 담았어요 — [정리해서 반영]을 다시 눌러 주세요)' : ''].filter(Boolean).join('\n\n') });
+      await ai.saveChats(kept);
+    } catch { /* 저장소 오류 — 대화는 그대로 있다 */ }
+  }
   const dropChatProposal = () => { if (patchSource === 'chat') { patchPlan = null; patchChoices = {}; aiFull = null; chatProposal = null; } };
   /** 지금 채팅을 지난 채팅 맨 앞에 (비었으면 안 넣는다) */
   const shelveChat = () => {
@@ -15843,7 +15853,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (attempt) chat.sent += chatTurnEstimate(system, msgs);
       let r = null;
       try { r = await ai.generate({ system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
-      if (chat.seq !== mySeq || destroyed) return; // 취소 — 결과를 버린다
+      if (chat.seq !== mySeq) return; // 취소 — 결과를 버린다
+      if (destroyed) { keepLateChat(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
         chat.busy = false;
         chat.note = r && r.blocked
@@ -15936,7 +15947,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (attempt) chat.sent += chatTurnEstimate(req.system, msgs);
       let r = null;
       try { r = await ai.generate({ system: req.system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
-      if (chat.seq !== mySeq || destroyed) return;
+      if (chat.seq !== mySeq) return;
+      if (destroyed) { keepLateChat(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
         chat.busy = false;
         chat.note = r && r.blocked
@@ -16408,6 +16420,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       return true;
     } catch { return false; }
   }
+  /** 답이 오기 전에 이 편집기가 치워졌으면 이 봇의 설정집 칸에 바로 넣는다 (v1.59.0, keepLateChat과 같은 까닭) */
+  async function keepLateBible(r) {
+    try {
+      const json = typeof r === 'string' && ai.loadBible && ai.saveBible ? bibleMod.splitBibleResponse(r).json : null; if (!json) return;
+      const got = bibleMod.applyBibleUpdate(bibleMod.normalizeBible(await ai.loadBible()), JSON.parse(json)); if (got.ok) await ai.saveBible(got.bible);
+    } catch { /* 못 읽는 답 — 설정집은 그대로 있다 */ }
+  }
   function bibleSnapshot() { bibleUndo.push(JSON.parse(JSON.stringify(bible))); if (bibleUndo.length > 10) bibleUndo.shift(); }
 
   async function runBibleSend() {
@@ -16435,7 +16454,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (attempt) bibleChat.sent += chatTurnEstimate(system, msgs);
       let r = null;
       try { r = await ai.generate({ system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
-      if (bibleChat.seq !== mySeq || destroyed) return; // 취소 — 결과를 버린다
+      if (bibleChat.seq !== mySeq) return; // 취소 — 결과를 버린다
+      if (destroyed) { keepLateBible(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
         bibleChat.busy = false;
         bibleChat.note = r && r.blocked

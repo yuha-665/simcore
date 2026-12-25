@@ -1571,6 +1571,7 @@
   const onScreen = new Set();      // 이 채팅에서 그린 창의 번호 — 되서면 끝의 것들을 고쳐 쓴다
   let popped = null;               // 리롤이 떼어 낸 응답 { p: 채팅(저장 접두), spot: 그 스냅샷 자리 } — 실패하면 리수가 되돌리므로 새 답이 설 때까지 스냅샷을 남긴다 (v1.59.0)
   let swiped = false;              // 마지막 응답이 상태를 읽은 글과 다른 글로 넘어가 있다 (‹ ›, v1.59.0)
+  let modulePackState = { merged: [], warnings: [], moduleAssetNames: [], scanned: false };   // 모듈 팩 스캔 결과 (v0.90). 첫 로드가 쓰므로 여기 있어야 한다 (v1.59.0) — 스캔 함수 옆에 있을 때는 새로고침 직후의 스캔이 늘 던져, 다음 전송까지 모듈의 그림이 없었다
   let nonTurnRequest = false;   // (v1.14.10) 마지막 메시지가 user가 아닌 'model' 요청(루아 LLM()·이어쓰기·미리보기) — 턴이 아니다. output도 건드리지 않는다
   let placeholderRetry = false; // (v1.14.10) 포켓리스가 채팅 본문을 아직 안 채운 자리(_placeholder)를 잡았다 — 다음 전환 틱에 다시 읽는다
   let lastPromptBlock = null;   // (v1.14.10) 리수가 같은 요청을 재시도하면 replacer가 또 돌아 상태 블록이 두세 벌 붙던 것 — 지난 블록은 걷어낸다
@@ -3168,8 +3169,6 @@
   // 로드가 1ms도 느려지지 않는다 (v0.83 "안 읽는다 = 안 멈춘다" 원칙 유지).
   // 스캔 시점: 스키마 로드 1회 + 편집기 [다시 읽기](ask=true, 권한 팝업 허용).
   // 채팅 개별 활성 모듈이 판 중간에 바뀌면 편집기에서 다시 읽어야 한다 (문서화).
-  let modulePackState = { merged: [], warnings: [], moduleAssetNames: [], scanned: false };
-
   async function scanModulePacks(ask) {
     const reset = () => {
       if (schema?.assets?.packs) schema.assets.packs = schema.assets.packs.filter((p) => p.origin !== 'module');

@@ -230,6 +230,13 @@ async function browserPart() {
     await row('hp').locator('button').click(); await p.nap(); ck('턴이 끝나면 고친 값이 들어가고 저장된다', JSON.parse(await now())[0] === 77 && await p.evaluate(() => JSON.parse(W.store.get('sim:A:A-1:out:3')).vars.hp) === 77, await now()); await p.close();
   });
 
+  part('쓰는 중인 칸', async () => {   // 답이 온 뒤에도 뒤에서 상태가 갈린다(게시판 · 시트 갱신) — 그때마다 다시 그리면 쓰다가 커서를 잃는다
+    const p = await open([char('A', '가', { globalLore: [sim(S('봇', [V('hp', 10)], { sheets: {} }))] })]); await p.evaluate(async () => { await W.turn('안녕', {}); W.st().sheets.slots['아린'] = { 관계: '' }; await W.open(); }); await p.nap(120);
+    const swap = () => p.evaluate(() => { const s = __simcoreProfile.state().session; s.current = JSON.parse(JSON.stringify(s.current)); s.current.vars.hp++; }), typed = async (el) => { await el.click(); await p.keyboard.type('쓰던 글'); await swap(); await p.nap(280); await p.keyboard.type(' 이어서'); return el.inputValue(); };
+    const a = await typed(p.locator('#sc-sheets textarea').first()), hp0 = await p.locator('#sc-vars').innerText(); await p.locator('#sc-sheets textarea').first().blur(); await p.nap(280); const hp1 = await p.locator('#sc-vars').innerText(), kept = await p.evaluate(() => W.st().sheets.slots['아린'].관계); await p.go('work'); const b = await typed(p.locator('#sc-profile-manage input').first());
+    ck('★ 시트 칸 · 프로필 이름을 쓰는 중에는 다시 그리지 않는다', a === '쓰던 글 이어서' && b === '쓰던 글 이어서', J([a, b])); ck('칸을 벗어나면 저장되고 새 값으로 그린다', kept === '쓰던 글 이어서' && hp0 !== hp1 && /11/.test(hp1), J([kept, hp0, hp1])); await p.close();
+  });
+
   // 세이브 가져오기 — 파일을 고르는 순간 봇 설정과 이 채팅의 기록이 바뀌었다. 남의 봇 것이어도, 못 넣은 것이 있어도 "완료"였다
   part('세이브 가져오기', async () => {
     const own = S('영지 봇', [V('gold', 100), V('pop', 20)]), idol = S('아이돌 봇', [V('fans', 5)]), save = (s, x = {}) => ({ simcoreSave: 1, schemaName: s.meta.name, schema: s, chatId: '남의 채팅', lastOutIndex: 5, current: { vars: Object.fromEntries(s.vars.map((v) => [v.id, 42])), meta: { turn: 12 } }, snapshots: {}, ...x });
@@ -241,6 +248,7 @@ async function browserPart() {
       await p.evaluate(() => { W.sel = 1; }); await again(p); ck('★ 요약을 본 뒤 캐릭터가 바뀌면 넣지 않는다', /바뀌었어요/.test(await say(p)) && await p.evaluate(() => W.lore(1).length) === 0, await say(p)); await p.evaluate(() => { W.sel = 0; return W.open(); });
       await pick(p, save(own, { current: { vars: { gold: 777, pop: 9 }, meta: { turn: 30 } } })); const t2 = await say(p); await again(p); ck('한 번 더 누르면 넣는다', !/지금 봇은/.test(t2) && J(JSON.parse(await now(p)).slice(0, 3)) === '["영지 봇",777,30]' && /가져오기 완료/.test(await say(p)), J([t2, await now(p), await say(p)]));
       await p.evaluate(async () => { await W.send('기다리는 중'); }); const v2 = await now(p); await pick(p, save(own)); ck('턴 중에는 막고 알린다', /턴이 진행 중/.test(await say(p)) && await now(p) === v2, await say(p)); await p.close(); }
+    { const p = await mk(), v0 = await now(p); await pick(p, save(own, { schemaName: { toString: 1 } })); const t = await say(p); await again(p); ck('요약을 못 그린 파일은 한 번 더 눌러도 안 들어간다', /가져오기 실패/.test(t) && await now(p) === v0, J([t, await now(p)])); await p.close(); }
     { const p = await mk(), broken = { ...own, vars: [...own.vars, V('ore', 3)], derived: [{ id: 'rich', label: '부', expr: 'gold > ' }] }; await pick(p, save(broken)); const t = await say(p); await again(p);
       ck('★ 동봉 스키마를 못 넣으면 그렇다고, 까닭과 함께', /검증을 못 넘/.test(t) && /derived/.test(t) && /검증을 못 넘/.test(await say(p)) && JSON.parse(await now(p))[1] === 42, J([t, await say(p)]));
       await p.evaluate(() => { W.sel = 1; return W.open(); }); await pick(p, save(broken)); const t2 = await say(p); await pick(p, save(own, { schema: undefined })); const t3 = await say(p); ck('★ 스키마가 없는 카드 — 못 넘은 것과 안 든 것을 가려 말한다', /검증을 못 넘/.test(t2) && !/들어 있지 않/.test(t2) && /들어 있지 않/.test(t3), J([t2, t3]));

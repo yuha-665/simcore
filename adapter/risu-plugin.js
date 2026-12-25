@@ -7230,6 +7230,8 @@
   // 상태는 단계마다 새 객체로 갈리므로 객체만 대 본다 — 도는 값이 싸다
   const panelWatch = setInterval(() => {
     if (!panelVisible || !session || turnBusy || (panelDrawn === session.current && !panelDrawnBusy)) return;
+    // 현황 표의 칸은 redrawPanel이 지킨다. 그 밖의 칸(시트 칸 · 프로필 이름)에 쓰는 중이면 벗어날 때까지 기다린다 — 다시 그리면 커서를 잃는다
+    if (document.activeElement?.matches?.('textarea:not([data-draft]), input:not([data-draft], [type=checkbox], [type=file])')) return;
     try { redrawPanel(); } catch (e) { console.log('[simcore] 열린 패널 다시 그리기 실패:', e.message); }
   }, 1000);
   /** 되돌릴 수 없는 단추는 8초 안에 두 번 (v1.59.0) — 두 번째면 true, 첫 번째면 단추 글만 바꾼다 */
@@ -8602,6 +8604,7 @@ count(목록)  has(목록, "항목")</pre>
         importPending = { data, until: Date.now() + 60000, at: await importSpot() };
         showImportPlan();
       } catch (e) {
+        importPending = null;   // 요약이 안 뜬 것은 넣지 않는다
         rep.innerHTML = `<span class="status-bad">가져오기 실패: ${escapeText(e.message)}</span>`;
       }
     };

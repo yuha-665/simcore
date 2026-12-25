@@ -8094,7 +8094,7 @@
             <section class="sc-card sc-save-action">
               <div class="sc-card-body">
                 <h3 class="sc-card-title">파일에서 가져오기</h3>
-                <p class="sc-card-desc">SimCore 세이브 JSON을 읽어 현재 채팅에 상태와 스냅샷을 복원해요.</p>
+                <p class="sc-card-desc">SimCore 세이브 JSON을 읽어 현재 채팅에 상태와 스냅샷을 복원해요. 무엇이 바뀌는지 먼저 보여 주고, 한 번 더 누르면 넣어요.</p>
                 <button id="sc-import">세이브 가져오기</button>
                 <input type="file" id="sc-import-file" accept=".json" style="display:none">
               </div>
@@ -8561,28 +8561,74 @@ count(목록)  has(목록, "항목")</pre>
         rep.innerHTML = `<span class="status-bad">내보내기 실패: ${escapeText(e.message)}</span>`;
       }
     };
-    document.getElementById('sc-import').onclick = () => document.getElementById('sc-import-file').click();
+    // 세이브 가져오기는 이 채팅의 기록을 통째로 간다 — 번들처럼 요약을 보이고 한 번 더 눌러야 넣는다 (v1.59.0).
+    // 전엔 파일을 고르는 순간 바뀌어, 남의 봇 세이브를 잘못 집으면 봇 설정과 이 채팅의 게시판 · 톡방이 말없이 사라졌다
+    let importPending = null;   // { data, until, at } — at = 요약을 본 캐릭터 · 채팅
+    const importSpot = async () => { const c = await Risuai.getCharacter(); return `${c?.chaId ?? c?.name}:${await Risuai.getCurrentChatIndex()}`; };
+    document.getElementById('sc-import').onclick = () => {
+      if (importPending && Date.now() < importPending.until) return runSaveImport();
+      if (importPending) document.getElementById('sc-save-report').innerHTML = '<span class="status-warn">확인 시간이 지나 처음부터 다시 — 파일을 다시 골라 주세요.</span>';
+      importPending = null;
+      document.getElementById('sc-import-file').click();
+    };
+    document.getElementById('sc-import-schema').onchange = () => { if (importPending) showImportPlan(); };
     document.getElementById('sc-import-file').onchange = async (ev) => {
       const rep = document.getElementById('sc-save-report');
       const file = ev.target.files?.[0];
+      ev.target.value = '';   // 늘 비운다 — 남아 있으면 같은 파일을 다시 골라도 브라우저가 알려 주지 않는다
+      importPending = null;
       if (!file || turnBusyNote(rep)) return;
       try {
         const data = JSON.parse(await file.text());
         if (!data || data.simcoreSave !== 1 || !data.current?.vars) {
           rep.innerHTML = '<span class="status-bad">세이브 파일 형식이 아님</span>'; return;
         }
+        const { saved, why } = importSchemaOf(data);
+        if (!session && !saved) { rep.innerHTML = `<span class="status-bad">이 캐릭터에 스키마가 없어서 가져올 수 없어요 — ${escapeText(why)}. 먼저 [편집 작업공간]에서 스키마를 설치해 주세요.</span>`; return; }
+        importPending = { data, until: Date.now() + 60000, at: await importSpot() };
+        showImportPlan();
+      } catch (e) {
+        rep.innerHTML = `<span class="status-bad">가져오기 실패: ${escapeText(e.message)}</span>`;
+      }
+    };
+    /** 동봉 스키마 — 넣을 수 있으면 { saved }, 아니면 { why: 까닭 } */
+    function importSchemaOf(data) {
+      if (!data.schema) return { why: '이 세이브에는 스키마가 들어 있지 않아요 (옛 형식)' };
+      const v = validateSchema(data.schema);
+      return v.ok ? { saved: data.schema } : { why: `이 세이브에 든 스키마가 지금 판의 검증을 못 넘어요 (오류 ${v.errors.length}건 — ${v.errors[0].path}: ${v.errors[0].msg})` };
+    }
+    /** 넣기 전 요약 — 어느 봇의 몇 턴 것인지, 무엇이 바뀌는지 */
+    function showImportPlan() {
+      const { data } = importPending, { saved, why } = importSchemaOf(data), ids = Object.keys(data.current.vars), prof = data.current.vars[PROFILE_KEY];
+      const mine = session ? [...new Set([baseSchema, schema, ...profileList.map((p) => p.merged)].map((s) => s?.meta?.name).filter(Boolean))] : [], bot = data.schemaName ?? data.schema?.meta?.name;
+      const lines = [`<b>'${escapeText(bot ?? '이름 없는 봇')}'</b>의 세이브 — ${Number(data.current.meta?.turn) || 0}턴 · 변수 ${ids.length}개${typeof prof === 'string' && prof ? ` · 🔀 ${escapeText(prof)} 판` : ''}`];
+      if (bot && mine.length && !mine.includes(bot)) lines.push(`<span class="status-bad">⚠ 지금 봇은 '${escapeText(mine[0])}'이에요 — 다른 봇의 세이브가 아닌지 봐 주세요.</span>`);
+      if (session) lines.push(data.chatId && data.chatId === session.chatId ? '이 채팅에서 내보낸 것이에요. 그때로 되돌리고, 그 뒤의 기록은 지워요.'
+        : `<b>다른 채팅</b>에서 내보낸 것이에요. 이 채팅의 지금 상태(${session.current?.meta?.turn ?? 0}턴)와 기록이 이것으로 바뀌고, 되돌릴 수 없어요.`);
+      if (!session) lines.push('이 캐릭터에는 스키마가 없어서, 동봉된 것을 같이 설치해요.');
+      else if (why) lines.push(`${escapeText(why)}. 값만 가져오고, 봇 설정은 지금 것을 그대로 써요.`);
+      else if (sig(saved) !== sig((savedProfOf(data) !== null ? installedSchemaFor(savedProfOf(data)) : schema) ?? {})) {
+        const orphan = ids.filter((id) => id !== PROFILE_KEY && !(schema.vars || []).some((v) => v.id === id));
+        if (document.getElementById('sc-import-schema')?.checked) lines.push(`봇 설정도 동봉된 것으로 바꿔요 (변수 ${(schema.vars || []).length}개 → ${(saved.vars || []).length}개, 이 봇의 다른 채팅에도 적용). 지금 설정은 자동 백업돼요 — 안 바꾸려면 아래 칸을 꺼 주세요.${editorDiffersFromInstalled() ? ' <b>편집기의 적용 안 한 작업본도 동봉된 것으로 바뀌어요.</b>' : ''}`);
+        else lines.push(`봇 설정은 지금 것을 그대로 써요${orphan.length ? ` — 세이브의 변수 ${orphan.length}개(${escapeText(orphan.slice(0, 3).join(', '))}${orphan.length > 3 ? ' …' : ''})는 지금 설정에 없어서 안 보여요` : ''}.`);
+      }
+      document.getElementById('sc-save-report').innerHTML = `<div class="status-warn">${lines.join('<br>')}<br>[세이브 가져오기]를 한 번 더 누르면 넣어요 (60초 안에).</div>`;
+    }
+    async function runSaveImport() {
+      const rep = document.getElementById('sc-save-report');
+      const { data, at } = importPending;
+      importPending = null;
+      if (turnBusyNote(rep)) return;
+      try {
+        if (await importSpot() !== at) { rep.innerHTML = '<span class="status-warn">요약을 본 뒤 캐릭터나 채팅이 바뀌었어요 — 아무것도 바꾸지 않았어요. 파일을 다시 골라 주세요.</span>'; return; }
         // ① 스키마: 세이브에 동봉돼 있고 설치본과 다르면 함께 복원한다.
         //    (상태만 되돌리고 스키마는 그대로 두면 "가져왔는데 아무것도 안 변한다"가 된다)
-        const saved = data.schema && validateSchema(data.schema).ok ? data.schema : null;
-        let schemaNote = '';
+        const { saved, why } = importSchemaOf(data);
+        let schemaNote = why ? ` · ⚠ ${why} — 봇 설정은 지금 것 그대로` : '';
         // 🔀 세이브가 다른 판의 것이면 그 판으로 먼저 (v1.24.0) — 아래 대조·남는 변수 알림이 그 판 기준이 된다
         { const sp = savedProfOf(data); if (session && sp !== null && sp !== (currentProfile ?? '')) await applyProfileInPlace(sp); }
         if (!session) {
-          if (!saved) {
-            rep.innerHTML = '<span class="status-bad">이 캐릭터에 스키마가 없어서 가져올 수 없음 — 먼저 [편집 작업공간]에서 스키마를 설치해줘'
-              + ' (이 세이브에는 스키마가 동봉되지 않은 구버전 형식)</span>';
-            return;
-          }
+          if (!saved) { rep.innerHTML = `<span class="status-bad">이 캐릭터에 스키마가 없어서 가져올 수 없어요 — ${escapeText(why)}</span>`; return; }
           const r = await installSchemaToCurrentChar(saved);
           if (!r.ok || !session) {
             rep.innerHTML = `<span class="status-bad">세이브의 스키마 설치 실패: ${escapeText(r.msg || '세션 생성 안 됨')}</span>`; return;
@@ -8640,8 +8686,7 @@ count(목록)  has(목록, "항목")</pre>
       } catch (e) {
         rep.innerHTML = `<span class="status-bad">가져오기 실패: ${escapeText(e.message)}</span>`;
       }
-      ev.target.value = '';
-    };
+    }
     document.getElementById('sc-mirror').onclick = async () => {
       const rep = document.getElementById('sc-save-report');
       if (!session || turnBusyNote(rep)) return;

@@ -330,6 +330,7 @@ class SimSession {
     if (!data || data.simcoreSave !== 1 || !data.current?.vars) return false;
     const sameChat = !!data.chatId && data.chatId === this.chatId;
     const prefix = this.store.p + ':';
+    const next = engine.reconcileState(this.schema, JSON.parse(JSON.stringify(data.current)));   // 못 읽는 세이브면 여기서 던진다 — 아직 아무것도 안 바꿨다 (v1.59.0)
     if (sameChat) {
       // 파일이 진실이다 (v1.7.3) — 파일에 없는 스냅샷은 지운다. 병합이면 유저가 파일에서 지운 턴이
       // 저장소에 그대로 남아 채팅이 그 번호에 닿는 순간 되살아난다 (실기 제보: "세이브 내보내서
@@ -347,18 +348,19 @@ class SimSession {
       onProgress?.(0, stale.length, '기존 스냅샷 정리 중');
       await mapLimited(stale, IO_CONCURRENCY, (k) => this.store.b.remove(k),
         (d, t) => onProgress?.(d, t, '기존 스냅샷 정리 중'));
-      this.current = engine.reconcileState(this.schema, JSON.parse(JSON.stringify(data.current)));
     } else {
-      onProgress?.(0, 1, '기존 스냅샷 정리 중');
-      const mine = (await this.store.b.keys()).filter((k) => k.startsWith(prefix));
+      // 여기도 먼저 쓰고 나서 지운다 (v1.59.0) — 전엔 다 지운 뒤 썼다. 저장이 실패하면 이 채팅의 기록이 빈 채로 남았다
+      const at = anchorIndex >= 0 ? ['out', anchorIndex] : ['boot', 0]; // char 메시지가 없는 채팅 — 첫 전송 전 슬롯 (v1.14.7)
+      onProgress?.(0, 1, '상태 앵커 저장 중');
+      await this.store.save(...at, next);
+      onProgress?.(1, 1, '상태 앵커 저장 중');
+      const keep = this.store._k(...at);
+      const mine = (await this.store.b.keys()).filter((k) => k.startsWith(prefix) && k !== keep);
+      onProgress?.(0, mine.length, '기존 스냅샷 정리 중');
       await mapLimited(mine, IO_CONCURRENCY, (k) => this.store.b.remove(k),
         (d, t) => onProgress?.(d, t, '기존 스냅샷 정리 중'));
-      this.current = engine.reconcileState(this.schema, JSON.parse(JSON.stringify(data.current)));
-      onProgress?.(0, 1, '상태 앵커 저장 중');
-      if (anchorIndex >= 0) await this.store.save('out', anchorIndex, this.current);
-      else await this.store.save('boot', 0, this.current); // char 메시지가 없는 채팅 — 첫 전송 전 슬롯 (v1.14.7)
-      onProgress?.(1, 1, '상태 앵커 저장 중');
     }
+    this.current = next;
     return { ok: true, sameChat };
   }
 

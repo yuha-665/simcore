@@ -49,6 +49,16 @@ const char = (id, name, x = {}) => ({ chaId: id, name, type: 'character', desc: 
   ck('★ 합치다 멈춰도 던지지 않고 거절한다 — 그냥 · 개명 · 참조 정리', [a, c, d].every((r) => r.ok === false && r.errors.length > 0), J([a, c, d]));
 }
 
+// ── 세이브 가져오기의 순서 ── 다른 채팅의 세이브는 옛 기록을 다 지운 뒤에 썼다 — 못 읽는 파일이거나 저장이 실패하면 이 채팅이 빈 채로 남았다
+const sessionPart = async () => {
+  const { SimSession } = require(R('core/session.js')), s = S('봇', [V('gold', 100)]), m = new Map(), b = { failAt: null, get: async (k) => m.get(k) ?? null, set: async (k, v) => { if (b.failAt && b.failAt(k)) throw new Error('저장 실패'); m.set(k, v); }, remove: async (k) => { m.delete(k); }, keys: async () => [...m.keys()] };
+  const ses = new SimSession(s, b, { chatId: 'c1' }); await ses.init(-1); for (const i of [0, 2]) { await ses.onSend(i, ''); await ses.onOutput(i + 1, null); } const before = J([...m].sort()), data = { ...cp(await ses.exportData(3)), chatId: '다른 채팅' };
+  const tryIt = async (d) => { try { return (await ses.importData(d, 3)).ok; } catch { return '던짐'; } };
+  b.failAt = (k) => /:out:/.test(k); const r1 = await tryIt(data); b.failAt = null; ck('★ 저장이 실패하면 이 채팅의 기록이 그대로 남는다', r1 === '던짐' && J([...m].sort()) === before, J([r1, m.size]));
+  const r2 = await tryIt({ ...data, current: { ...data.current, vars: '글자' } }); ck('★ 못 읽는 세이브면 이 채팅의 기록이 그대로 남는다', r2 === '던짐' && J([...m].sort()) === before, J([r2, m.size]));
+  data.current.vars.gold = 777; const r3 = await tryIt(data); ck('넣으면 이 채팅의 앞 기록은 지워지고 그 상태에서 이어진다', r3 === true && [...m.keys()].join() === 'sim:c1:out:3' && ses.current.vars.gold === 777, J([r3, [...m.keys()]]));
+};
+
 // ══ ② 크롬 ══
 function findPlaywright() { for (const p of [process.env.SIMCORE_PLAYWRIGHT, 'playwright', R('../autoqa/node_modules/playwright')]) { if (!p) continue; try { return require(p); } catch { /* 다음 */ } } return null; }
 async function launch(pw) {
@@ -198,6 +208,26 @@ async function browserPart() {
     await row('hp').locator('button').click(); await p.nap(); ck('턴이 끝나면 고친 값이 들어가고 저장된다', JSON.parse(await now())[0] === 77 && await p.evaluate(() => JSON.parse(W.store.get('sim:A:A-1:out:3')).vars.hp) === 77, await now()); await p.close();
   });
 
+  // 세이브 가져오기 — 파일을 고르는 순간 봇 설정과 이 채팅의 기록이 바뀌었다. 남의 봇 것이어도, 못 넣은 것이 있어도 "완료"였다
+  part('세이브 가져오기', async () => {
+    const own = S('영지 봇', [V('gold', 100), V('pop', 20)]), idol = S('아이돌 봇', [V('fans', 5)]), save = (s, x = {}) => ({ simcoreSave: 1, schemaName: s.meta.name, schema: s, chatId: '남의 채팅', lastOutIndex: 5, current: { vars: Object.fromEntries(s.vars.map((v) => [v.id, 42])), meta: { turn: 12 } }, snapshots: {}, ...x });
+    const mk = async (x) => { const p = await open([char('A', '영지', { globalLore: [sim(own)] }), char('B', '빈 카드')], x); await p.evaluate(async () => { await W.turn('하나', { gold: 50 }); await W.open(); }); await p.go('save'); return p; };
+    const now = (p) => p.evaluate(() => JSON.stringify([W.schema()?.meta.name, W.st()?.vars.gold ?? null, W.st()?.meta.turn ?? null, W.keys('sim:A:A-1:').length])), say = (p) => p.see('#sc-save-report'), pick = async (p, d) => { await p.file('#sc-import-file', d); await p.nap(150); }, again = async (p) => { await p.click('#sc-import'); await p.nap(350); };
+    { const p = await mk(), v0 = await now(p); await pick(p, save(idol)); const t = await say(p);
+      ck('★ 파일을 골라도 바로 안 바뀐다 — 어느 봇의 몇 턴 것인지, 다른 봇 · 다른 채팅의 것인지 보인다', await now(p) === v0 && /'아이돌 봇'/.test(t) && /12턴/.test(t) && /지금 봇은 '영지 봇'/.test(t) && /다른 채팅/.test(t) && /한 번 더/.test(t), J([await now(p), t]));
+      await p.uncheck('#sc-import-schema'); await p.nap(80); ck('봇 설정을 바꿀지는 칸을 따라 다시 적는다', /지금 것을 그대로/.test(await say(p)) && /fans/.test(await say(p)), await say(p)); await p.check('#sc-import-schema'); await p.nap(80);
+      await p.evaluate(() => { W.sel = 1; }); await again(p); ck('★ 요약을 본 뒤 캐릭터가 바뀌면 넣지 않는다', /바뀌었어요/.test(await say(p)) && await p.evaluate(() => W.lore(1).length) === 0, await say(p)); await p.evaluate(() => { W.sel = 0; return W.open(); });
+      await pick(p, save(own, { current: { vars: { gold: 777, pop: 9 }, meta: { turn: 30 } } })); const t2 = await say(p); await again(p); ck('한 번 더 누르면 넣는다', !/지금 봇은/.test(t2) && J(JSON.parse(await now(p)).slice(0, 3)) === '["영지 봇",777,30]' && /가져오기 완료/.test(await say(p)), J([t2, await now(p), await say(p)]));
+      await p.evaluate(async () => { await W.send('기다리는 중'); }); const v2 = await now(p); await pick(p, save(own)); ck('턴 중에는 막고 알린다', /턴이 진행 중/.test(await say(p)) && await now(p) === v2, await say(p)); await p.close(); }
+    { const p = await mk(), broken = { ...own, vars: [...own.vars, V('ore', 3)], derived: [{ id: 'rich', label: '부', expr: 'gold > ' }] }; await pick(p, save(broken)); const t = await say(p); await again(p);
+      ck('★ 동봉 스키마를 못 넣으면 그렇다고, 까닭과 함께', /검증을 못 넘/.test(t) && /derived/.test(t) && /검증을 못 넘/.test(await say(p)) && JSON.parse(await now(p))[1] === 42, J([t, await say(p)]));
+      await p.evaluate(() => { W.sel = 1; return W.open(); }); await pick(p, save(broken)); const t2 = await say(p); await pick(p, save(own, { schema: undefined })); const t3 = await say(p); ck('★ 스키마가 없는 카드 — 못 넘은 것과 안 든 것을 가려 말한다', /검증을 못 넘/.test(t2) && !/들어 있지 않/.test(t2) && /들어 있지 않/.test(t3), J([t2, t3]));
+      // 안내대로 스키마를 넣고 같은 파일을 다시 — 브라우저는 칸이 안 비어 있으면 아무 일도 안 한다
+      const f = path.join(require('os').tmpdir(), `simcore-세이브-${process.pid}.json`); fs.writeFileSync(f, J(save(own, { schema: undefined }))); const cdp = await p.context().newCDPSession(p), real = async () => { const { root } = await cdp.send('DOM.getDocument'), { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#sc-import-file' }); await cdp.send('DOM.setFileInputFiles', { files: [f], nodeId }); await p.nap(150); };
+      await real(); await put(p, own); await p.evaluate(() => { document.getElementById('sc-save-report').textContent = ''; }); await real(); ck('★ 안내대로 고친 뒤 같은 파일을 다시 고르면 읽는다', /12턴/.test(await say(p)), await say(p)); fs.unlinkSync(f); await p.close(); }
+    { const p = await mk(); await p.floor('deep'); await p.ed('+ 변수 추가').first().click(); await p.nap(260); await p.go('save'); await pick(p, save(idol)); ck('★ 적용 안 한 작업본도 바뀐다고 알린다', /작업본/.test(await say(p)), await say(p)); await p.close(); }
+  });
+
   // [미러에서 복원] — 변수 말고 게시글 · 톡방 · 시트 칸까지 비웠고, 복원한 값은 나갔다 오면 시작 프리셋으로 되돌아갔다
   part('미러에서 복원', async () => {
     const s = S('봇', [V('hp', 10), V('gold', 100), { id: 'ppl', label: '동료', type: 'list', init: ['아린'], maxItems: 9 }], { board: { label: '게시판', guide: '짧게' }, messenger: { label: '메신저', contactsVar: 'ppl', guide: '짧게' }, sheets: {}, setup: { presets: [{ id: 'easy', label: '쉬움', set: { gold: 500 } }], ai: { enabled: false, vars: [] } } });
@@ -272,4 +302,4 @@ async function browserPart() {
   ck('크롬 — 스크립트 오류 없음', !errors.length, errors.slice(0, 4).join(' | '));
   await b.close();
 }
-browserPart().catch((e) => ck('크롬 시험이 끝까지 돈다', false, e.stack)).finally(() => { console.log(`[test-review12-admin] ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); });
+sessionPart().catch((e) => ck('세이브 순서 시험이 끝까지 돈다', false, e.stack)).then(browserPart).catch((e) => ck('크롬 시험이 끝까지 돈다', false, e.stack)).finally(() => { console.log(`[test-review12-admin] ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); });

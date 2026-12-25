@@ -4,11 +4,11 @@ const __P = (...p) => require('path').resolve(__dirname, ...p);
 const fs = require('fs');
 const src = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8');
 
-// 핸들러 본문만 추출 (onchange 콜백 내부)
-const start = src.indexOf("document.getElementById('sc-import-file').onchange");
+// 가져오기 구간만 추출 — 파일 고르기(요약) + 한 번 더 누르기(넣기, v1.59.0)
+const start = src.indexOf('let importPending = null;');
 const end = src.indexOf("document.getElementById('sc-mirror').onclick");
 if (start < 0 || end < 0) { console.log('FAIL: 핸들러를 못 찾음'); process.exit(1); }
-let handler = src.slice(start, end);
+const section = src.slice(start, end);
 
 const R = []; const ck = (n, c, x = '') => R.push([c, n, x]);
 
@@ -30,7 +30,7 @@ const SAVE = {
 };
 
 async function runImport({ checkboxChecked, installedSchema }) {
-  const log = { installed: null, editorLoaded: null, reportHtml: '', imported: null };
+  const log = { installed: null, editorLoaded: null, reportHtml: '', imported: null, planHtml: '', touchedEarly: false };
 
   // ── 목 환경 ──
   const els = {
@@ -38,7 +38,7 @@ async function runImport({ checkboxChecked, installedSchema }) {
     'sc-import-schema': { checked: checkboxChecked },
   };
   const document = {
-    getElementById: (id) => els[id] || { innerHTML: '', checked: false },
+    getElementById: (id) => (els[id] = els[id] || { innerHTML: '', checked: false, click() {} }),
   };
   let schema = installedSchema;
   let session = installedSchema ? {
@@ -58,6 +58,7 @@ async function runImport({ checkboxChecked, installedSchema }) {
     return { ok: true, backedUp: true };
   };
   const Risuai = {
+    getCharacter: async () => ({ chaId: 'cha', name: '봇' }),
     getCurrentCharacterIndex: async () => 0,
     getCurrentChatIndex: async () => 0,
     alertConfirm: async () => { throw new Error('fullscreen 패널에 가려 못 뜸'); }, // 실제 환경 재현
@@ -80,10 +81,15 @@ async function runImport({ checkboxChecked, installedSchema }) {
      const savedProfOf = () => null; let currentProfile = null; const applyProfileInPlace = async () => false;
      const installedSchemaFor = () => null; const sig = (o) => JSON.stringify(o);
      const turnBusyNote = () => false;   // 턴 중 가드 (v1.59.0) — 여기서는 늘 쉬는 중
+     const PROFILE_KEY = 'sim_profile', baseSchema = null, profileList = [], editorDiffersFromInstalled = () => false;
      const _install = installSchemaToCurrentChar;
      installSchemaToCurrentChar = async (p) => { const r = await _install(p); schema = schemaRef.get(); session = sessionRef.get(); return r; };
-     ${handler.replace("document.getElementById('sc-import-file').onchange = async (ev) => {", 'const __h = async (ev) => {').replace(/\};\s*$/, '};')}
-     return __h(ev);`
+     ${section}
+     return (async () => {
+       await document.getElementById('sc-import-file').onchange(ev);
+       log.planHtml = document.getElementById('sc-save-report').innerHTML; log.touchedEarly = !!(log.installed || log.imported); log.fileCleared = ev.target.value === '';
+       await document.getElementById('sc-import').onclick();
+     })();`
   );
 
   await fn(document, { get: () => schema }, { get: () => session }, editor, validateSchema, escapeText,
@@ -97,6 +103,7 @@ async function runImport({ checkboxChecked, installedSchema }) {
 (async () => {
   // ① 체크됨 + 다른 스키마 설치됨 → 스키마 복원되어야 함 (유저가 겪은 실패 케이스)
   const a = await runImport({ checkboxChecked: true, installedSchema: RPG_SCHEMA });
+  ck('★ 파일을 고르면 요약만 — 아직 아무것도 안 바뀐다 (v1.59.0)', !a.touchedEarly && /'영지'/.test(a.planHtml) && /한 번 더/.test(a.planHtml) && a.fileCleared, a.planHtml.slice(0, 200));
   ck('체크 시 동봉 스키마 설치됨', a.installed === '영지', `installed=${a.installed}`);
   ck('체크 시 편집기도 복원본', a.editorLoaded === '영지', `editor=${a.editorLoaded}`);
   ck('체크 시 상태도 가져옴', a.imported && a.imported.turn === 5, JSON.stringify(a.imported));

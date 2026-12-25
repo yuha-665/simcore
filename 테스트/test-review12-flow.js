@@ -1,7 +1,7 @@
 const __P = (...p) => require('path').resolve(__dirname, ...p);
 // v1.59.0 전체 점검 — 턴 흐름과 저장. 플러그인을 가짜 리수(fixtures/fake-risu.js)에 통째로 띄우고 리수가 하는 순서대로 훅을 부른다.
 // ① 가운데 글 삭제 ② 실패한 리롤 · 전송 ③ 지우고 다시 쓰기 ④ 답을 기다리며 다른 채팅 ⑤ 단추는 보이는 채팅의 것 ⑥ 다른 채팅의 상태창
-// ⑦ 처리하다 끊긴 응답 ⑧ 답하지 않는 보조 ⑨ 늦은 실패 표식 ⑩ 스와이프 ⑪ 시트 봇의 다시 반영 ⑫ 다시 반영이 도는 동안 ⑬ 채팅을 통째로 읽는 횟수 ⑭ 보낸 채팅을 놓치지 않는다
+// ⑦ 처리하다 끊긴 응답 ⑧ 답하지 않는 보조 ⑨ 늦은 실패 표식 ⑩ 스와이프 ⑪ 시트 봇의 다시 반영 ⑫ 다시 반영이 도는 동안 ⑬ 채팅을 통째로 읽는 횟수 ⑭ 보낸 채팅을 놓치지 않는다 ⑮ 명령으로 한 즉시 처리
 // 하나만: node 테스트/test-review12-flow.js ④   ·   V=1 = 자세히   ·   무작위로 섞은 것은 test-flow-random.js
 const fs = require('fs');
 const { boot, ok, fail, text, sleep, until, J, C } = require('./fixtures/fake-risu');
@@ -392,6 +392,14 @@ T['⑭ 보낸 채팅을 놓치지 않는다'] = async () => {
     const w = await two(), g = gate(), p = w.send('하나', '화살이 스쳤다.', { hold: g }); await until(() => !!w.snap('send', 0, A)); w.chars[0].chats.splice(0, 1); w.go(0, 0); await w.show(3); await until(() => w.session()?.chatId === 'B', 2000); g.open(); await p; await sleep(30);
     ck('답을 기다리던 채팅을 지워도 남은 채팅은 멀쩡하다', outs(w, B) === '1=90/900/1 3=80/800/2' && w.vars().gold === 800 && !(await w.act('buy')).length && w.vars().gold === 790, J([outs(w, B), g3(w.vars())]));
   }
+};
+
+T['⑮ 명령으로 한 즉시 처리'] = async () => {
+  const S = bot((s) => { s.messenger = { label: '톡', guide: 'x', rooms: [{ id: 'shop', label: '가게', notice: true }], notices: [{ id: 'receipt', room: 'shop', from: '가게', when: 'gold < 100', text: '영수증 — 남은 돈 {gold}' }] }; s.party = { label: '태블릿', nav: 'apps', tabs: [{ id: 'talk', label: '톡', panel: 'messenger' }] }; });
+  const w = await boot({ schema: S }); const said0 = await w.hooks.input('/액션 사기\n가게를 나섰다.'), said = J(w.session().current.msgr?.rooms ?? null);
+  ck('★ 그 자리에서 난 톡방 알림이 안 사라진다', w.vars().gold === 90 && said.includes('영수증 — 남은 돈 90'), J([w.vars().gold, said]));
+  w.chat().message.push({ role: 'user', data: said0, chatId: 'u1' }); await w.generate('문이 닫혔다.'); await w.settle(); ck('알림은 한 통뿐', J(w.snap('out', 1).msgr.rooms).split('영수증').length === 2, J(w.snap('out', 1).msgr.rooms));
+  ck('보조에게 이미 센 변화라고 알려 준다', w.calls.at(-1).includes('금화 100 → 90 (-10)'), '');
 };
 
 (async () => {

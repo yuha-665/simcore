@@ -18,7 +18,7 @@
 (async () => {
   const { validateSchema } = SimCore.require('validate');
   const { SimSession, detectInheritSource, stateMark } = SimCore.require('session');
-  const { renderStatusHtml, renderPanelTemplate, actionGlyph, decodeHitClass, openToken, scopeCss } = SimCore.require('render');
+  const { renderStatusHtml, renderPanelTemplate, decodeHitClass, openToken, scopeCss } = SimCore.require('render');
   const { createSchemaEditor } = SimCore.require('editor');
   const { TEMPLATES } = SimCore.require('templates');
   const engine = SimCore.require('engine');
@@ -2915,6 +2915,7 @@
       // 손대지 않으므로 text가 달라졌다 = 우리 명령이었다는 뜻이다.
       if (!r.applied.length) { if (touched) await persist(); return r.text !== content ? r.text : content; }
       session.current.vars = r.vars;
+      if (r.msgr) session.current.msgr = r.msgr;   // /액션으로 즉시 처리한 것이 톡방 알림을 냈다 (v1.59.0)
       // /선택은 기록만 — 집행은 다음 전송 단계(sendPhase)가 한다. pre 스냅샷에 실려 리롤에도 산다.
       if (r.pick != null) session.current.meta = { ...session.current.meta, pendingChoicePick: r.pick };
       // /액션이 무장을 바꿨으면 meta 통째로 반영 (toggleAction이 만든 새 meta)
@@ -6284,6 +6285,7 @@
   }
 
   async function commitPanelChanges(changes, what) {
+    engine.noteHands(schema, session.current, Object.fromEntries(Object.keys(changes).map((id) => [id, session.current.vars[id]])));   // 올리기 · 일정 · 의뢰 — 보조에게 이미 센 변화라고 알려 준다 (v1.59.0). 그 장면을 읽고 돈을 또 뺄 수 있었다
     Object.assign(session.current.vars, changes);
     try {
       await persistCurrent();
@@ -6758,6 +6760,7 @@
           // 보고 있는 방이면 바로 읽은 것 — 딴 방 · 홈으로 갔거나 닫았으면 안 읽음으로 남긴다 (v1.41.0)
           const seen = gameVisible && msgrView.roomId === roomId && (gameKind === 'msgr' || (gameKind === 'party' && partyMod.partyTabs(schema).find((t) => t.id === gameOpenTab)?.panel === 'messenger'));
           if (seen) msgrMod.markRead(session.current, roomId);
+          engine.noteHands(schema, session.current, Object.fromEntries([...r.changeLog].reverse().filter((c) => c.from !== undefined).map((c) => [c.id, c.from])));   // 답장이 낸 효과도 (v1.59.0)
           if (r.changeLog.length) await commitPanelChanges({}, '톡방 답장'); else await boardSaveNow('메신저 답장');   // 그날 대화 효과가 났으면 상태창까지
           gameNotice = r.received ? null : (cfg?.medium === 'letter' ? '답장이 오지 않았어요' : '읽씹이네요 — 답이 없어요');
         } else {

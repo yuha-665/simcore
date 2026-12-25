@@ -141,7 +141,7 @@ function mockRisu([schema, ids]) {
   window.Risuai = { getCharacter: async () => W.char, setCharacter: async (c) => { W.char = c; }, getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => W.at, getChatFromIndex: async (_a, i) => copy(W.chats[i]), setChatToIndex: async (_a, i, c) => { W.chats[i] = copy(c); },
     pluginStorage: { getItem: async (k) => st.get(k) ?? null, setItem: async (k, v) => { st.set(k, v); }, removeItem: async (k) => { st.delete(k); }, keys: async () => [...st.keys()] },
     addRisuReplacer: async (n, f) => { W.rep[n] = f; }, addRisuScriptHandler: async (n, f) => { W.han[n] = f; }, getArgument: async () => 'aux',
-    runLLMModel: (r) => { W.calls++; if (W.slow) return new Promise((ok) => W.hold.push((a) => ok(a == null ? { type: 'fail', result: '끊김' } : { type: 'success', result: a }))); return Promise.resolve({ type: 'success', result: W.auto || '{"changes":{},"reasons":{}}' }); },
+    runLLMModel: (r) => { W.calls++; W.asked = r.messages.map((m) => m.content).join('\n'); if (W.slow) return new Promise((ok) => W.hold.push((a) => ok(a == null ? { type: 'fail', result: '끊김' } : { type: 'success', result: a }))); return Promise.resolve({ type: 'success', result: W.auto || '{"changes":{},"reasons":{}}' }); },
     registerButton: async (m, cb) => { W.btn.set(m.id, cb); }, unregisterUIPart: async (id) => { W.btn.delete(id); }, getRootDocument: nil, requestPluginPermission: nil, getDatabase: nil, registerSetting: nil, showContainer: nil, hideContainer: nil, alert: nil, onUnload: nil,
     setChatPanel: nil, registerBodyIntercepter: nil, readImage: nil, sendChat: nil, nativeFetch: async () => { throw new Error('없음'); } };
   W.send = async (text) => { const c = W.chats[W.at]; if (c.message.at(-1)?.role !== 'user') c.message.push({ role: 'user', data: text }); return (await W.rep.beforeRequest([{ role: 'user', content: c.message.at(-1).data }], 'model')).at(-1).content; };
@@ -256,6 +256,16 @@ async function browserPart() {
       const A = await boot(S(skin)), B = await boot(S('')); await A.open('calendar'); await B.open('calendar');
       ck('★ 봇이 준 카드 색을 달력도 받는다', await look(A.p) === 'rgb(255, 253, 247) | rgb(240, 220, 190) | 20px | rgb(61, 53, 42)', await look(A.p));
       const plain = await look(B.p); ck('색을 안 준 봇의 달력은 전과 같다', plain.startsWith('rgb(19, 27, 46) | rgb(61, 83, 132) | 12px'), plain); await A.p.close(); await B.p.close();
+    }),
+
+    // ── 판에서 바꾼 값 ── 올리기 · 일정 · 의뢰로 바뀐 돈이 보조의 "이미 반영된 변화"에 없어, 그 장면을 읽고 돈을 또 뺄 수 있었다
+    step('판에서 바꾼 값', async () => {
+      const T = await boot(base({ vars: [int('gold', '골드', 1000, 99999), int('bed', '침대', 0, 5), list('ppl', '동료', ['아린'])], updater: { allow: [{ id: 'gold' }] }, party: { label: '집', points: 'gold', slots: [], items: [{ var: 'bed', label: '침대', cost: 100 }] },
+        messenger: { label: '톡', contactsVar: 'ppl', guide: 'x' } })), { p } = T;
+      await T.open('party'); await p.click('#sc-game .scg-buy'); await T.wait(80); const now = (await T.now()).vars; ck('올렸다', now.bed === 1 && now.gold === 900, J([now.bed, now.gold]));
+      await T.send('침대를 들여놓았다.'); await T.reply('새 침대가 방에 놓였다.'); const asked = await p.evaluate(() => M.asked);
+      ck('★ 보조에게 이미 센 변화라고 알려 준다', asked.includes('골드 1000 → 900 (-100)') && asked.includes('침대 0 → 1'), J(asked.split('\n').filter((l) => /골드|침대/.test(l)).slice(0, 6)));
+      await T.send('다음'); await T.reply('…'); ck('한 번만 말한다', !(await p.evaluate(() => M.asked)).includes('골드 1000 → 900'), ''); await p.close();
     }),
 
     // ── 게시판 읽던 자리 · 태블릿 ──

@@ -12,7 +12,8 @@ const R = []; const ck = (n, ok, x = '') => R.push([!!ok, n, x]);
 const READ = new Set(`interactionPrompt refreshPrompt ensureBoard ensureMsgr ensureQuestBoard monthView mapView appView partyView panelView slotView panelModel canSend canPost isLive contacts unread nowOf listClockNow
   questOpen shopOpen shopStateOf placeBgName weekdayNow crewPanel pendingChoiceEvent pickChoice actionAvailability isSetupPending reconcileState auxHasWork makeLookup
   markRead`.split(/\s+/));   // markRead — 읽음 표시. 저장은 턴이 쉴 때만 한다
-const TURN = ['applyLate', 'pollLuaBridge', 'input', 'loadForCurrentCharInner', 'applyProfileInPlace'];   // 입력 · 응답을 처리하는 쪽 — 패널이 아니다
+const TURN = ['applyLate', 'pollLuaBridge', 'input', 'loadForCurrentCharInner', 'applyProfileInPlace',   // 입력 · 응답을 처리하는 쪽 — 패널이 아니다
+  'commitPanelChanges'];   // 바꾼 것을 적는 한 곳 — 부르는 자리마다 아래에서 본다
 {
   /** 그 자리를 감싼 처리기 — { name, own: 머리부터 그 자리까지 } */
   const inside = (i) => {

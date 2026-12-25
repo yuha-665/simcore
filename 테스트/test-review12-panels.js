@@ -1,0 +1,98 @@
+// 2026-12 점검 — 게임 패널 · 태블릿 · 보드 · 메신저 · 상점 · 의뢰판 · 달력에서 나온 것들
+//   ① node — 셈과 저장되는 글을 모듈로 바로 본다   ② 크롬 — 플러그인 전체를 모의 리수에 띄워 유저가 겪는 순서대로 누른다
+const fs = require('fs'), path = require('path'), R = (...p) => path.resolve(__dirname, '..', ...p), J = JSON.stringify;
+const M = (n) => require(R('core', n + '.js')), read = (p) => JSON.parse(fs.readFileSync(R(p), 'utf8'));
+const E = M('engine'), board = M('board'), quest = M('quest'), shop = M('shop'), cal = M('calendar'), party = M('party'), msgr = M('messenger'), stream = M('stream'), { itemExpiry } = M('expr'), { validateSchema } = M('validate'), { seededRng } = M('rng');
+let pass = 0, fail = 0, n = 0;
+const ck = (name, ok, x = '') => { if (ok) pass++; else { fail++; console.log(`FAIL ${name}${x === '' ? '' : ` → ${x}`}`); } };
+const int = (id, label, init, max, more = {}) => ({ id, label, type: 'int', init, min: 0, ...(max ? { max } : {}), ...more }), list = (id, label, init = [], more = {}) => ({ id, label, type: 'list', init, ...more });
+const base = (o = {}) => ({ simcore: '0.1', meta: { name: '점검' }, vars: [int('gold', '골드', 1000, 99999)], derived: [], rules: { onTurn: [], events: [] }, directives: [], actions: [], updater: { allow: [{ id: 'gold' }] }, promptState: { template: '{gold}골드' },
+  statusUI: { mode: 'auto', groups: [{ label: '지금', items: [{ var: 'gold' }] }] }, ...o });
+const TIME = { start: '2026-04-01 07:30', advance: 'explicit', expose: ['date', 'clock', 'weekday', 'elapsed'] };
+const fresh = (s) => { const st = E.initState(s); st.meta.setupDone = true; return st; };
+const turn = (s, st) => E.outputPhase(s, E.sendPhase(s, st, { rng: seededRng('점검', ++n, 's') }).state, {}, {}, { rng: seededRng('점검', ++n, 'o') }).state;
+const warns = (s) => validateSchema(JSON.parse(J(s))).warnings.map((w) => `${w.path} ${w.msg}`);
+
+// ═══════════════════ ① node ═══════════════════
+
+// ── 게시판 흔적 ── 반응이 달리면 먼저 적어 둔 줄을 그 자리에서 고친다. 벌써 전송에 실렸으면 다시 적지 않는다
+{
+  const S = base({ board: { label: '게시판', guide: 'x' } }), st = fresh(S), pid = board.applyUserPost(S, st, { title: '모집', author: '나', body: '탱커 구함' }); st.meta.pendingNotifies = ['앞 소식'];
+  const one = board.userEcho(S, st, 'user_post', { postId: pid, body: '탱커 구함' }); st.meta.pendingNotifies.push('뒤 소식'); board.applyDelta(S, st, { re: [{ id: pid, re: [{ author: '행인', body: '저요' }] }] }, { rng: () => 0.5 });
+  const two = board.userEcho(S, st, 'user_post', { postId: pid, body: '탱커 구함' }, one);
+  ck('★ 흔적은 한 줄뿐이고 반응까지 담는다', st.meta.pendingNotifies.length === 3 && st.meta.pendingNotifies[1] === two && two.includes('저요') && !one.includes('저요'), J(st.meta.pendingNotifies));
+  st.meta.pendingNotifies = []; ck('★ 이미 본문에 실린 흔적은 다시 안 적는다', board.userEcho(S, st, 'user_post', { postId: pid, body: '탱커 구함' }, two) === null && !st.meta.pendingNotifies.length, J(st.meta.pendingNotifies));
+}
+
+// ═══════════════════ ② 크롬 ═══════════════════
+const SRC = fs.readFileSync(R('simcore.plugin.js'), 'utf8');
+function findPlaywright() { for (const p of [process.env.SIMCORE_PLAYWRIGHT, 'playwright', R('..', 'autoqa', 'node_modules', 'playwright')]) { if (!p) continue; try { return require(p); } catch { /* 다음 */ } } return null; }
+async function launch(pw) {
+  try { return await pw.chromium.launch(); } catch { /* 받아 둔 다른 판 */ }
+  const root = path.join(process.env.LOCALAPPDATA || '', 'ms-playwright');
+  for (const d of (fs.existsSync(root) ? fs.readdirSync(root) : []).filter((x) => x.startsWith('chromium_headless_shell-')).sort().reverse()) {
+    const exe = path.join(root, d, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe');
+    if (fs.existsSync(exe)) return pw.chromium.launch({ executablePath: exe });
+  }
+  return null;
+}
+
+/** 리수 흉내 — 채팅 여럿. 보조의 답은 붙잡아 둘 수 있다(slow → hold) */
+function mockRisu([schema, ids]) {
+  const st = new Map(), copy = (x) => JSON.parse(JSON.stringify(x)), nil = async () => null;
+  const W = window.M = { st, chats: ids.map((id) => ({ id, message: [], scriptstate: {}, localLore: [] })), at: 0, rep: {}, han: {}, btn: new Map(), hold: [], calls: 0, slow: false, auto: null,
+    char: { chaId: 'x', name: '시험', firstMessage: '안녕', globalLore: [{ comment: '⚙simcore', content: JSON.stringify(schema) }], chats: [], chatPage: 0, additionalAssets: [] } };
+  window.Risuai = { getCharacter: async () => W.char, setCharacter: async (c) => { W.char = c; }, getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => W.at, getChatFromIndex: async (_a, i) => copy(W.chats[i]), setChatToIndex: async (_a, i, c) => { W.chats[i] = copy(c); },
+    pluginStorage: { getItem: async (k) => st.get(k) ?? null, setItem: async (k, v) => { st.set(k, v); }, removeItem: async (k) => { st.delete(k); }, keys: async () => [...st.keys()] },
+    addRisuReplacer: async (n, f) => { W.rep[n] = f; }, addRisuScriptHandler: async (n, f) => { W.han[n] = f; }, getArgument: async () => 'aux',
+    runLLMModel: (r) => { W.calls++; if (W.slow) return new Promise((ok) => W.hold.push((a) => ok(a == null ? { type: 'fail', result: '끊김' } : { type: 'success', result: a }))); return Promise.resolve({ type: 'success', result: W.auto || '{"changes":{},"reasons":{}}' }); },
+    registerButton: async (m, cb) => { W.btn.set(m.id, cb); }, unregisterUIPart: async (id) => { W.btn.delete(id); }, getRootDocument: nil, requestPluginPermission: nil, getDatabase: nil, registerSetting: nil, showContainer: nil, hideContainer: nil, alert: nil, onUnload: nil,
+    setChatPanel: nil, registerBodyIntercepter: nil, readImage: nil, sendChat: nil, nativeFetch: async () => { throw new Error('없음'); } };
+  W.send = async (text) => { const c = W.chats[W.at]; if (c.message.at(-1)?.role !== 'user') c.message.push({ role: 'user', data: text }); return (await W.rep.beforeRequest([{ role: 'user', content: c.message.at(-1).data }], 'model')).at(-1).content; };
+  W.reply = async (text) => { const i = W.at, data = await W.han.output(text); W.chats[i].message.push({ role: 'char', data }); };
+  W.sess = () => window.__simcoreProfile.state().session; W.now = () => W.sess()?.current;
+  W.go = async (i) => { W.at = i; await W.han.display('글\n\n⟦simcore:1⟧'); };   // 리수는 옮겨 간 채팅을 그리며 display 훅을 부른다
+  W.saved = (id) => JSON.stringify([...st].filter(([k]) => k.startsWith(`sim:x:${id}:out:`)).sort());
+}
+
+async function browserPart() {
+  const pw = findPlaywright(), b = pw && await launch(pw);
+  if (!b) { console.log('(플레이라이트가 없어 크롬 시험은 건너뜀)'); return; }
+  const errors = [], step = async (name, fn) => { try { await fn(); } catch (e) { ck(`${name} — 끝까지 돈다`, false, e.message.split('\n')[0]); } };
+  async function boot(schema, { ids = ['A'], w = 1280, h = 760 } = {}) {
+    const p = await b.newPage({ viewport: { width: w, height: h } }); p.setDefaultTimeout(4000); p.on('pageerror', (e) => errors.push(e.message));
+    await p.setContent('<!DOCTYPE html><html><body></body></html>'); await p.evaluate(mockRisu, [schema, ids]); await p.addScriptTag({ content: SRC }); await p.waitForFunction(() => !!M.han.output && !!M.han.display && !!window.__simcoreProfile, null, { timeout: 20000 });
+    const T = { p, wait: (ms) => p.waitForTimeout(ms), open: (id) => p.evaluate((x) => M.btn.get('simcore:util:' + x)(), id), press: (t) => p.click(`#sc-game button:has-text("${t}")`), see: async () => (await p.textContent('#sc-game')) || '', shown: () => p.evaluate(() => document.getElementById('sc-game').style.display !== 'none'),
+      now: () => p.evaluate(() => JSON.parse(JSON.stringify(M.now()))), send: (t) => p.evaluate((x) => M.send(x), t), reply: (t) => p.evaluate((x) => M.reply(x), t), hold: async () => { await p.waitForFunction(() => M.hold.length > 0); }, answer: async (a) => { await p.evaluate((x) => { M.slow = false; M.hold.pop()(x); }, a); await p.waitForTimeout(60); },
+      go: async (i) => { await p.evaluate((x) => M.go(x), i); await p.waitForFunction((x) => M.sess()?.chatId === M.chats[x].id, i); } };
+    await p.evaluate(async () => { await M.send('안녕'); await M.reply('그가 웃었다.'); });
+    return T;
+  }
+  const traces = (block) => block.split('\n').filter((l) => /남긴 흔적/.test(l));
+
+  await Promise.all([
+    // ── 게시판 글의 흔적 ── 반응을 기다리다 채팅을 옮기면 남의 글이 "주인공이 쓴 글"로 그 채팅에 실렸고, 다음 말을 보내면 흔적이 사라지고 직전 저장본까지 덮였다
+    step('게시판 흔적', async () => {
+      const T = await boot(base({ board: { label: '헌터넷', guide: 'x' }, rules: { onTurn: [], events: [{ id: 'letter', when: 'gold >= 900', once: true, effects: [], notify: '편지가 도착했다' }] } }), { ids: ['A', 'B', 'C', 'D'] }), { p } = T;
+      const write = async (title, body) => { await T.open('board'); await T.press('글쓰기'); await p.fill('#sc-game [placeholder="제목"]', title); await p.fill('#sc-game [placeholder="내용"]', body); await p.evaluate(() => { M.slow = true; }); await T.press('등록'); await T.hold(); };
+      // B에는 남이 쓴 1번 글이 있다
+      await T.go(1); await p.evaluate(async () => { M.auto = '{"changes":{},"reasons":{},"board":{"new":[{"title":"고양이 찾습니다","author":"이웃","body":"노란 고양이"}]}}'; await M.send('안녕'); await M.reply('B의 장면'); M.auto = null; }); await T.go(0);
+      await write('비밀 모임', '창고에서 봅시다'); await p.click('#sc-game .scg-x'); await T.go(1); const b0 = await p.evaluate(() => M.saved('B')); await T.answer('{"board":{"re":[{"id":1,"re":[{"author":"행인","body":"저요"}]}]}}');
+      const inB = await T.send('밖으로 나간다'); ck('★ 옮겨 간 채팅에 다른 채팅의 글이 안 실린다', !traces(inB).length && await p.evaluate(() => M.saved('B')) === b0, J(traces(inB))); await T.reply('…');
+      await T.go(0); const inA = await T.send('창고로 간다'); ck('★ 글을 쓴 채팅에는 흔적이 남아 있다', traces(inA).length === 1 && inA.includes('비밀 모임'), J(traces(inA))); await T.reply('…'); ck('흔적은 한 번만 실린다', !traces(await T.send('다음')).length, ''); await T.reply('…');
+      // 기다리는 사이 다음 말을 보낸다 — 새 채팅에서
+      await T.go(2); await p.evaluate(async () => { await M.send('안녕'); await M.reply('첫 장면.'); }); await write('짐꾼 구함', '내일 아침'); await p.click('#sc-game .scg-x');
+      const first = await T.send('다음'), mid = await p.evaluate(() => M.saved('C')); await T.answer('{"board":{}}');
+      ck('★ 답을 기다리는 사이 보낸 말에도 흔적이 실린다', traces(first).length === 1 && /편지가 도착했다/.test(first), J(traces(first))); ck('★ 늦게 온 반응이 저장본을 안 건드린다', await p.evaluate(() => M.saved('C')) === mid, '');
+      await T.reply('아침이 왔다.'); const again = await p.evaluate(async () => { M.chats[M.at].message.pop(); return M.send('다음'); }); ck('★ 리롤해도 사건 소식과 흔적이 그대로다', /편지가 도착했다/.test(again) && traces(again).length === 1, J(again.split('\n').filter((l) => /이벤트/.test(l)).map((l) => l.slice(0, 60)))); await T.reply('아침이 왔다.');
+      // 제자리에서 받은 반응은 흔적에 얹힌다 · 보조가 실패해도 흔적은 남는다
+      await T.go(3); await p.evaluate(async () => { await M.send('안녕'); await M.reply('첫 장면.'); }); await write('탱커 구함', '토요일'); const id = (await T.now()).board.posts[0].id; await T.answer(J({ board: { re: [{ id, re: [{ author: '행인', body: '저요' }] }] } })); const ok = traces(await T.send('다음')); ck('제때 온 반응은 흔적에 함께 실린다', ok.length === 1 && ok[0].includes('저요'), J(ok)); await T.reply('…');
+      await write('힐러 구함', '일요일'); await T.answer(null); const miss = traces(await T.send('다음')); ck('★ 보조가 답하지 못해도 쓴 글의 흔적은 남는다', miss.length === 1 && miss[0].includes('힐러 구함'), J(miss)); await T.reply('…'); await p.close();
+    }),
+
+  ]);
+  ck('크롬 — 스크립트 오류 없음', !errors.length, errors.slice(0, 3).join(' | '));
+  await b.close();
+}
+
+browserPart().catch((e) => ck('크롬 시험이 끝까지 돈다', false, e.stack)).finally(() => { console.log(`test-review12-panels: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); });

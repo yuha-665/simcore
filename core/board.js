@@ -325,8 +325,9 @@ function auxSpec(schema, state, makeLookup) {
  * 유저가 모집글을 올리든 키배를 뜨든, 그 스레드(내 글 + 최신 반응)가 다음 턴 메인에
  * "쓸 수 있으면 쓰고 아니면 무시하라"로 넘어간다. pendingNotifies를 타므로 자동 소거.
  * mainLine의 "원문 금지" 원칙과 안 부딪힌다 — 주인공이 직접 한 일은 서사의 사실이다.
+ * 글을 올리는 자리에서 바로 적고(v1.59.0), 반응이 달리면 prev(그때 적은 줄)를 그 자리에서 고친다. prev가 벌써 전송에 실렸으면 다시 적지 않는다.
  */
-function userEcho(schema, state, kind, payload) {
+function userEcho(schema, state, kind, payload, prev = null) {
   const cfg = boardConfig(schema);
   if (!cfg || !cfg.echo || !state?.meta) return null;
   const post = (state.board?.posts || []).find((p) => p.id === payload?.postId);
@@ -339,8 +340,9 @@ function userEcho(schema, state, kind, payload) {
     : `${post.cat ? `[${post.cat}] ` : ''}"${cut(post.title, 30)}" — ${post.author}: "${cut(post.body, 80)}"`;
   const line = `[${cfg.label}] 주인공이 방금 게시판에 남긴 흔적 (다음 서사에 쓸 수 있으면 쓰고, 아니면 무시하라): `
     + head + (rs ? ` / 최신 반응: ${rs}` : '');
-  state.meta.pendingNotifies = state.meta.pendingNotifies || [];
-  state.meta.pendingNotifies.push(line);
+  const box = (state.meta.pendingNotifies = state.meta.pendingNotifies || []);
+  if (prev != null && !box.includes(prev)) return null;
+  if (prev != null) box[box.indexOf(prev)] = line; else box.push(line);
   return line;
 }
 

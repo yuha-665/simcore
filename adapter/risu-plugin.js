@@ -5734,10 +5734,10 @@
     gameNotice = '⏳ 게시판 사용자들이 반응하는 중…';
     renderGamePanel();
     try {
+      const sess0 = session;
       const prompt = boardMod.interactionPrompt(schema, session.current, kind,
         { ...payload, narrative: await boardNarrative() });
       // [새 소식]은 자율형이면 새 글 4~5개를 통째로 받는다 — 800으론 잘린다 (v1.1.0)
-      const sess0 = session;
       const res = await callAuxLLM(prompt, kind === 'refresh' ? 1600 : 800);
       if (sess0 !== session || turnBusy) { gameNotice = '⚠ 기다리는 사이 턴이 시작됐거나 채팅이 바뀌어 결과를 버렸어요'; return; } // (v1.14.10)
       if (res && res.blocked) {
@@ -5746,6 +5746,7 @@
         const delta = boardMod.parseInteraction(res, engine.extractJsonObject);
         if (delta) {
           const r = boardMod.applyDelta(schema, session.current, delta, { rng: makeUnstableRng(Math.random) });
+          if (payload.echo) boardMod.userEcho(schema, session.current, kind, payload, payload.echo);   // 달린 반응까지 흔적에 얹는다
           await boardSaveNow('보드 갱신');
           gameNotice = kind === 'refresh'
             ? `✓ 새 소식 — 새 글 ${r.added}건, 댓글 ${r.replied}건`
@@ -5760,13 +5761,6 @@
     } catch (e) {
       gameNotice = `⚠ 보드 갱신 실패: ${e.message}`;
     } finally {
-      // 주인공 글·댓글 1회 되울림 (v1.0.3) — 반응 성패와 무관하게 다음 턴 서사 소스로.
-      // 반응 적용 뒤에 읽어야 스레드(내 글 + 달린 반응)째로 실린다.
-      if (kind === 'user_post' || kind === 'user_comment') {
-        try {
-          if (boardMod.userEcho(schema, session.current, kind, payload)) await boardSaveNow('보드 되울림');
-        } catch (e) { console.log('[simcore] 보드 되울림 실패:', e.message); }
-      }
       boardBusy = false;
       renderGamePanel();
     }
@@ -5849,14 +5843,15 @@
           return;
         }
         if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
-        const cat = ci ? ci.value : undefined;
-        const postId = boardMod.applyUserPost(schema, session.current,
-          { title: ti.value, author: ai.value, body: ta.value, cat });
+        const cat = ci ? ci.value : undefined, mine = { title: ti.value, author: ai.value, body: ta.value, cat };
+        mine.postId = boardMod.applyUserPost(schema, session.current, mine);
+        // 다음 전송에 실릴 흔적은 글과 같이 적는다 (v1.59.0) — 반응을 받고 적으면, 그사이 채팅을 옮기거나 다음 말을 보냈을 때 남의 채팅 · 턴 중인 상태에 적힌다
+        mine.echo = boardMod.userEcho(schema, session.current, 'user_post', mine);
         await boardSaveNow('보드 글 등록');
-        boardView = { ...boardView, mode: 'read', postId, draft: {} };
+        boardView = { ...boardView, mode: 'read', postId: mine.postId, draft: {} };
         gameNotice = '✓ 등록됐어요';
         renderGamePanel();
-        await callBoardAux('user_post', { postId, title: ti.value, author: ai.value, body: ta.value, cat });
+        await callBoardAux('user_post', mine);
       }));
       bar.appendChild(btn('← 목록', () => { boardView = { ...boardView, mode: 'list', postId: null }; renderGamePanel(); }));
       card.appendChild(bar);
@@ -5924,10 +5919,12 @@
           renderGamePanel(); return;
         }
         draft.re = '';
+        const mine = { postId: post.id, author, body };
+        mine.echo = boardMod.userEcho(schema, session.current, 'user_comment', mine);
         await boardSaveNow('보드 댓글');
         gameNotice = '✓ 댓글이 달렸어요';
         renderGamePanel();
-        await callBoardAux('user_comment', { postId: post.id, author, body });
+        await callBoardAux('user_comment', mine);
       }));
       card.appendChild(bar2);
     } else {

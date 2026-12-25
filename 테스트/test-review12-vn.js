@@ -163,6 +163,14 @@ const FIVE = say(['ann', 'smile', '첫 대사'], ['bea', 'calm', '둘째 대사'
       eq('★ 제안 칩을 누른 뒤 생성이 끝나기 전에도 쪽이 넘어간다', [await p.evaluate(() => W.sent), await p.evaluate(() => W.busy), (await see(p))?.no], [['문을 연다'], true, '2 / 5']); await p.evaluate(() => W.end()); await p.close();
     });
 
+    // ── ▼ ── 깜빡이며 "다음"이라고 하는데 눌러도 가만히 있었다
+    it('다음 표시', async () => {
+      const p = await open({ chats: [{ id: 'a', message: [{ role: 'user', data: 'ㄱ' }, { role: 'char', data: `${FIVE}\n\n⟦simcore:1⟧` }] }] }); await full(p); const o = [];
+      for (const q of ['sim-vn-more', 'sim-vn-pgno', 'sim-vn-back']) { await p.waitForTimeout(480); await tap(p, `${DOT}${q}`, 250); o.push((await see(p)).no); }
+      eq('★ ▼와 쪽 번호를 누르면 다음 쪽, ◀는 앞 쪽', o, ['2 / 5', '3 / 5', '2 / 5']); const c = await at(p, `${DOT}sim-vn-back`), w = await p.evaluate((d) => document.querySelector(`${d}sim-vn-full ${d}sim-vn-back`).getBoundingClientRect().width, DOT);
+      await p.waitForTimeout(480); await p.mouse.click(c[0] - w / 2 - 8, c[1]); await p.waitForTimeout(250); eq('◀ 바로 왼쪽을 스쳐 눌러도 안 넘어간다', (await see(p)).no, '2 / 5'); await p.close();
+    });
+
     // ── 덮인 단추 ── 입력창이나 리수 창을 눌렀는데 그 밑에 깔린 [낮잠]이 실행됐다
     const hp = (p) => p.evaluate((d) => +/체력\s*(\d+)/.exec([...document.querySelectorAll(`${d}sim-status`)].at(-1).textContent)[1], DOT);
     /** 단추를 입력창 밑으로 밀어 넣고 그 자리를 돌려준다 */
@@ -193,6 +201,68 @@ const FIVE = say(['ann', 'smile', '첫 대사'], ['bea', 'calm', '둘째 대사'
       ck(`조작줄(${name}) — 오류 없음`, !p.errs.length, p.errs.join(' / ')); await p.close();
     });
 
+    // ── 읽던 자리 ── 리롤한 글이 앞 글을 읽던 쪽(끝일 때가 많다)에서 열렸다 — 글머리 24자만 견줬는데 그림 태그가 그보다 길다
+    const LONG = BOT({ top: { assets: { by: 'main', packs: [{ id: 'p', sep: '.', format: '<img="{name}">', slots: [{ id: 'who', values: WHO }, { id: 'wear', values: ['winter_coat'] }, { id: 'emo', values: EMO }] }] } } }), wear = (t) => t.replace(/<img="(\w+)\./g, '<img="$1.winter_coat.'), LNAMES = NAMES.map((n) => n.replace(/^(ann|bea)\./, '$1.winter_coat.'));
+    it('리롤', async () => {
+      const p = await open({ bot: LONG, names: LNAMES, chats: [{ id: 'a', message: past(1, () => wear(say(['ann', 'calm', '앞 글']))) }] }); await send(p, { text: wear(FIVE) }); await full(p); for (let i = 0; i < 3; i++) await next(p); const was = (await see(p)).no;
+      await put(p, { text: wear(FIVE).replace('다섯째', '마지막') }); await p.evaluate(() => W.reroll()); await p.waitForTimeout(700); const now = await see(p);
+      eq('★ 리롤한 글은 첫 쪽부터 — 읽던 데까지 앞 답과 똑같아도', [was, now.no, now.text], ['4 / 5', '1 / 5', ['앤 "첫 대사"']]);
+      await next(p); await put(p, { gap: 60, parts: parts(wear(FIVE).replace(/대사/g, '다시 만든 대사'), 90) }); await p.evaluate(() => W.reroll()); await p.waitForTimeout(400); const same = await see(p); eq('★ 흘러나오는 리롤도 첫 쪽부터', [same.no, same.open], ['1 / 5', [0]]);
+      // 앞 답으로 넘기기(스와이프) — 생성이 없으니 글로 가린다
+      for (let i = 0; i < 2; i++) await next(p); await p.evaluate((t) => { W.chat().message.at(-1).data = t; W.draw(); }, `${wear(FIVE)}\n\n⟦simcore:3⟧`); await p.waitForTimeout(500); const sw = await see(p); eq('★ 다른 답으로 바꿔도 첫 쪽부터 (쪽 번호와 글이 같이)', [sw.no, sw.open], ['1 / 5', [0]]);
+      for (let i = 0; i < 2; i++) await next(p); const edit = async (f) => { await p.evaluate((x) => { const m = W.chat().message.at(-1); m.data = new Function('t', `return ${x}`)(m.data); W.draw(); }, f); await p.waitForTimeout(400); return (await see(p)).no; };
+      eq('읽던 자리 뒤의 오타를 고치거나 꼬리가 바뀌면 자리를 지킨다', [await edit("t.replace('다섯째 대사', '마지막 대사')"), await edit("t.replace(/\\n\\n⟦/, '   \\n\\n\\n⟦')"), await edit("t.replace(/<img[^\\n]*\\n\\n\"마지막 대사\"/, '')")], ['3 / 5', '3 / 5', '3 / 4']); await p.close();
+    });
+    it('자라는 글', async () => {
+      const p = await open({ bot: LONG, names: LNAMES, chats: [{ id: 'a', message: past(1, () => wear(say(['ann', 'calm', '앞 글']))) }] }); await full(p); const T = wear(FIVE);
+      await p.evaluate((t) => { W.step = 1; const cut = [...t.matchAll(/"\n\n|"$/g)].map((m) => m.index + 1); W.replies.push({ gap: 60, parts: (function* () { for (;;) { if (W.step > cut.length + 1) return; yield W.step > cut.length ? t + '\n\n끝 문장.' : t.slice(0, cut[W.step - 1]); } })(), end: ['첫 대사', '첫 번째 대사'] }); W.job = W.send('다음'); }, T); const grow = async (n) => { await p.evaluate((x) => { W.step = x; }, n); await p.waitForTimeout(350); };
+      await p.waitForFunction(() => see()?.n === 3, null, { timeout: 4000 }); await grow(2); await next(p); const a = await see(p); await grow(4); const c = await see(p); await next(p); await grow(5); await grow(6); const d = await see(p); await p.evaluate(() => { W.step = 99; }); await p.waitForTimeout(500); const e = await see(p);
+      eq('★ 뒤가 자라는 동안 읽던 자리 그대로 — 끝에 출력 정규식이 앞쪽을 다듬어도', [a.no, c.no, d.no, e.no, await p.evaluate(() => W.chat().message.at(-1).data.includes('첫 번째 대사'))], ['2 / 2', '2 / 4', '3 / 6', '3 / 6', true]); eq('★ 끝까지 읽은 뒤에 뒤가 더 오면 ▼가 돌아온다', [a.more, c.more, e.more], [false, true, true]); await p.close();
+    });
+
+    // ── 긴 덩이 ── 한 번에 끝으로 뛰어 가운데를 한 번도 못 봤다
+    it('긴 덩이', async () => {
+      const list = Array.from({ length: 40 }, (_, i) => `물건 ${i + 1}번`).join('\n'), p = await open({ chats: [{ id: 'a', message: [{ role: 'user', data: 'ㄱ' }, { role: 'char', data: `앞 글이에요.\n\n${list}\n\n"다음 대사"\n\n⟦simcore:1⟧` }] }] }); await full(p); await next(p); await p.waitForTimeout(300);
+      const lines = () => p.evaluate((d) => { const f = top_(), b = f.querySelector(`${d}sim-vn-box`).getBoundingClientRect(), e = f.querySelector(`${d}sim-vn-pg-1`); if (!e.getBoundingClientRect().height) return null; const r = document.createRange(), o = []; [...e.querySelector('p').childNodes].filter((n) => n.nodeType === 3 && n.nodeValue.trim()).forEach((n) => { r.selectNode(n); const k = r.getBoundingClientRect(); if (k.top >= b.top - 1 && k.bottom <= b.bottom - 36) o.push(+/\d+/.exec(n.nodeValue)[0]); }); return o; }, DOT);
+      const seen = new Set(); let l = await lines(), k = 0; await p.waitForTimeout(2300); while (l && k < 16) { l.forEach((x) => seen.add(x)); await tap(p, `${DOT}sim-vn-full ${DOT}sim-vn-box`, 750); k++; l = await lines(); }
+      ck('★ 누르기만 해도 긴 목록의 모든 줄이 한 번은 보인다', seen.size === 40, `${seen.size}/40 · ${k}번 누름`); eq('다 본 뒤에 다음 쪽', (await see(p)).no, '3 / 3');
+      await tap(p, `${DOT}sim-vn-back`, 500); const back = await lines(); eq('◀로 돌아오면 그 덩이의 처음부터', [(await see(p)).no, back?.[0]], ['2 / 3', 1]); await p.close();
+    });
+
+    // ── 읽는 법 ── 바꾸면 읽던 자리를 잃었다
+    it('읽는 법', async () => {
+      const many = Array.from({ length: 9 }, (_, i) => say([i % 2 ? 'bea' : 'ann', 'calm', `${i + 1}번째 대사. ${'창밖을 보며 천천히 말을 이어 갔다. '.repeat(3)}`])).join('\n\n'), p = await open({ chats: [{ id: 'a', message: [{ role: 'user', data: 'ㄱ' }, { role: 'char', data: `${many}\n\n⟦simcore:1⟧` }] }] }); await full(p);
+      for (let i = 0; i < 5; i++) { await p.waitForTimeout(1250); await tap(p, `${DOT}sim-vn-full ${DOT}sim-vn-box`, 200); } const a = await see(p); await tap(p, `${DOT}sim-vn-gear`, 200); await tap(p, `${DOT}sim-vn-read`, 500); const s = await see(p);
+      ck('★ 눌러 읽기 → 스크롤: 읽던 대사가 맨 위에', a.no === '6 / 9' && /^비 "6번째/.test(s.text[0]), J([a.no, s.text.map((x) => x.slice(0, 9))]));
+      await p.evaluate((d) => { const x = top_().querySelector(`${d}sim-vn-box`), e = x.querySelector(`${d}sim-vn-pg-7`); x.scrollTop += e.getBoundingClientRect().top - x.getBoundingClientRect().top - 10; }, DOT); await p.waitForTimeout(400); await tap(p, `${DOT}sim-vn-read`, 500); const c = await see(p);
+      eq('★ 스크롤 → 눌러 읽기: 보이던 쪽에서', [c.no, c.open, c.pics.includes('bea.calm')], ['8 / 9', [7], true]); await p.waitForTimeout(1300); await next(p); eq('거기서 이어 넘어간다', (await see(p)).no, '9 / 9'); await p.close();
+    });
+    it('빈 쪽', async () => {   // 추론 모델이 생각을 흘리는 동안 빈 대사창이 앞 글을 밀어냈다
+      const p = await open({ chats: [{ id: 'a', message: past(1) }] }); await full(p); await p.evaluate((t) => { W.step = 1; W.replies.push({ gap: 60, parts: (function* () { for (;;) { if (W.step > 2) { yield `<Thoughts>\n생각 중이다\n</Thoughts>\n${t}`; return; } yield '<Thoughts>\n생각 중이다' + '.'.repeat(W.step); W.step = W.step === 1 ? 2 : W.step; } })() }); W.job = W.send('다음'); }, say(['ann', 'calm', '답이에요'])); await p.waitForTimeout(900); const a = await see(p); await next(p); const c = await see(p); await p.evaluate(() => { W.step = 3; }); await p.waitForTimeout(700); const d = await see(p);
+      eq('★ 새 글이 생각뿐인 동안에는 앞 글이 그대로 · 넘겨 읽을 수도 있다 · 본문이 오면 새 글', [a.n, a.no, c.no, d.n, d.text], [1, '1 / 2', '2 / 2', 3, ['앤 "답이에요"']]); await p.close();
+    });
+
+    // ── 첫 그림 ── 흘러나오는 글에서는 표정의 동작이 첫 조각에 끊기고 소리가 빠졌다
+    const LOUD = BOT({ vn: { fx: { mood: { pop: ['wow'] }, sound: { se_pop: ['wow'] } } } }), TAIL = '\n\n' + '창밖에서는 눈이 계속 내리고 있었다. '.repeat(5) + '\n\n' + say(['ann', 'calm', '앉으세요.']);
+    const watch = (p) => p.evaluate(() => { window.C = [0, 0, 0]; new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeName === 'AUDIO' && n.autoplay && n.src === W.wav) C[0]++; }))).observe(document.body, { childList: true, subtree: true }); ['animationstart', 'animationend'].forEach((k, i) => document.addEventListener(k, (e) => { if (/simvn-pop/.test(e.animationName)) C[i + 1]++; }, true)); });
+    const got = (p) => p.evaluate(() => C.splice(0, 3, 0, 0, 0)), redraw = (p) => p.evaluate(() => { W.again++; W.draw(); });
+    for (const [name, size, how] of [['한 번에', 0, 'full'], ['흘러나오는 글', 16, 'full'], ['잘게 흘러나오는 글', 7, 'full'], ['화면에 늦게 들어오는 글', 7, 'full'], ['스크롤로 읽기', 16, 'scroll'], ['메시지 안', 16, '']]) it(`첫 그림 ${name}`, async () => {
+      const p = await open({ bot: LOUD, paintMs: /늦게/.test(name) ? 180 : 0 }), o = []; await watch(p); if (how) await full(p); if (how === 'scroll') { await tap(p, `${DOT}sim-vn-gear`, 200); await tap(p, `${DOT}sim-vn-read`, 500); }
+      await p.evaluate(() => { W.lit = new Set(); const f = () => { const s = window.see(); if (s?.n > 1 && s.open[0] === 0) W.lit.add(s.pics.join()); requestAnimationFrame(f); }; f(); });
+      for (let i = 0; i < 2; i++) { await got(p); const t = say(['ann', 'wow', `깜짝이야 ${i}`], ['bea', 'calm', '미안, 노크를 했는데.']) + TAIL; await send(p, size ? { gap: 125, parts: parts(t, size) } : { text: t }, 0); await p.evaluate(() => W.job); await p.waitForTimeout(size ? 700 : 1700); await redraw(p); await p.waitForTimeout(1200); o.push(await got(p)); }
+      const want = [how ? 1 : 0, 1, 1]; eq(`★ 첫 그림(${name}): 소리 한 번 · 동작 한 번 · 끝까지 · 다시 그려도 되풀이 없음`, o, [want, want]); if (how === 'full') eq(`★ 첫 그림(${name}): 다음 사람의 그림이 미리 번쩍이지 않는다`, await p.evaluate(() => [...W.lit]), ['ann.wow']); ck(`첫 그림(${name}) — 오류 없음`, !p.errs.length, p.errs.join(' / ')); await p.close();
+    });
+    for (const [gap, size] of [[125, 16], [450, 40]]) it(`넘긴 그림 (${gap}ms마다)`, async () => {
+      const p = await open({ bot: LOUD }); await watch(p); await full(p); const t = say(['ann', 'calm', '하나'], ['bea', 'wow', '둘']) + TAIL + TAIL; await got(p); await send(p, { gap, parts: parts(t, size) }, 0); await p.waitForFunction(() => { const s = see(); return s?.n === 3 && s.more; }, null, { timeout: 6000 }); await next(p, 0); const busy = await p.evaluate(() => W.busy); await p.waitForTimeout(1700); const a = await got(p);
+      eq(`★ 글이 흘러나오는 동안(${gap}ms마다) 넘긴 쪽의 그림도 소리 한 번 · 동작이 끝까지`, [busy, a], [true, [1, 1, 1]]); await p.evaluate(() => W.job); await redraw(p); await p.waitForTimeout(1300); eq('다 온 뒤 다시 그려도 되풀이하지 않는다', await got(p), [0, 0, 0]);
+      await tap(p, `${DOT}sim-vn-back`, 700); await p.waitForTimeout(400); await got(p); await next(p, 1700); eq('되짚었다 다시 넘기면 또 한 번', await got(p), [1, 1, 1]); await p.close();
+    });
+
+    it('그림으로 끝난 글', async () => {
+      const p = await open({ bot: LOUD }); await watch(p); await full(p); await got(p); await send(p, { gap: 125, parts: parts(`${say(['ann', 'calm', '이만 갈게요.'])}\n\n<img="bea.wow">`, 9) }, 0); await p.evaluate(() => W.job); const a = (await see(p)).pics; await p.waitForTimeout(2700); const c = (await see(p)).pics;
+      eq('★ 글이 그림으로 끝나면 조금 뒤 그 그림이 켜진다 (소리 · 동작도 한 번)', [a, c, await got(p)], [['ann.calm'], ['ann.calm', 'bea.wow'], [1, 1, 1]]); await redraw(p); await p.waitForTimeout(1300); eq('다시 그려도 그 그림 그대로', [(await see(p)).pics, await got(p)], [['ann.calm', 'bea.wow'], [0, 0, 0]]); await p.close();
+    });
+
     // ── 패널 단추 ──
     const SHOPS = ['대장간', 'black market', 'store'], MARKET = BOT({ top: { vars: [...BOT().vars, { id: 'gold', label: '돈', type: 'int', init: 100, min: 0, max: 9999 }, { id: 'bag', label: '가방', type: 'list', init: [], maxItems: 20 }], shops: SHOPS.map((id) => ({ id, label: id, icon: '🛒', currency: 'gold', buyTo: 'bag', categories: ['물건'] })), statusUI: { mode: 'auto', panels: true, groups: [{ label: '상태', items: [{ var: 'hp' }] }] } } });
     it('한글 상점', async () => {
@@ -200,6 +270,28 @@ const FIVE = say(['ann', 'smile', '첫 대사'], ['bea', 'calm', '둘째 대사'
       eq('★ 상태창의 상점 단추가 id와 상관없이 열린다', o, [true, true, true]);
     });
 
+    // ── 놓기 ── 리수는 건네준 화면 조각을 놓아 달라고 할 때까지 붙든다. 누를 때마다 몇 개씩 남아, 지워진 글까지 쌓였다
+    for (const [name, f] of Object.entries({
+      '메시지 안': async (p, more, hit) => {
+        const text = await p.evaluate((d) => { const e = [...document.querySelectorAll(`${d}sim-vn-box`)].at(-1); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.x + r.width - 60, r.y + r.height - 20]; }, DOT), bar = await at(p, '.text-input-area');
+        return { 글: await more(() => hit(text)), 입력창: await more(() => hit(bar)), 전체화면: await more(async () => { await tap(p, `${DOT}sim-vn-fs`, 600); }) };
+      },
+      전체화면: async (p, more) => { await full(p); const o = { 설정: await more(() => tap(p, `${DOT}sim-vn-gear`, 250)) }; await tap(p, `${DOT}sim-vn-gear`, 250); for (const [k, q] of [['배치', 'swap'], ['소리', 'snd'], ['숨기기', 'hide']]) o[k] = await more(() => tap(p, `${DOT}sim-vn-${q}`, 250)); o.쪽 = await more(() => next(p)); return o; },
+    })) it(`놓기 ${name}`, async () => {
+      const p = await open({ bot: LOUD, chats: [{ id: 'a', message: past(6) }] }), held = async () => { const l = []; for (let i = 0; i < 9; i++) { l.push(await p.evaluate(() => N.held)); await p.waitForTimeout(37); } return Math.min(...l); };
+      const more = async (go) => { const h = await held(); for (let i = 0; i < 4; i++) await go(); await p.waitForTimeout(700); return await held() - h; }, o = await f(p, more, async (c) => { await p.mouse.move(...c); await p.mouse.click(...c); await p.waitForTimeout(220); });
+      ck(`★ 아무리 눌러도 붙들린 화면 조각이 늘지 않는다 (${name})`, Object.values(o).every((v) => v <= 0), J(o)); eq(`놓은 것을 다시 부르지 않는다 (${name})`, [await p.evaluate(() => W.dead || 0), p.errs], [0, []]); await p.close();
+    });
+
+    // ── 순찰 ── 전체화면에서 0.2초마다 화면의 답을 전부 쟀다
+    it('순찰', async () => {
+      const p = await open({ chats: [{ id: 'a', message: past(15) }, { id: 'b', message: past(2) }] }); await full(p); await p.waitForTimeout(700); await p.evaluate(() => N.zero()); await p.waitForTimeout(3000); const sec = Math.round(await p.evaluate(() => N.calls) / 3);
+      ck('★ 가만히 볼 때 리수에 묻는 횟수 — 답이 열다섯 개여도 초당 90번 아래', sec < 90, `초당 ${sec}번`);
+      /** 시키고 나서 화면이 n번 글 하나만 고정한 모습이 될 때까지(ms) */
+      const until = (f, n) => p.evaluate(async ([g, k]) => { new Function('return ' + g)()(); const t = performance.now(), one = () => [...document.querySelectorAll('.x-risu-sim-vn-frame')].filter((e) => e.getBoundingClientRect().height > 0).length; while (performance.now() - t < 5000) { const s = see(); if (k ? s?.n === k && one() === 1 : !s && !document.querySelector('.x-risu-sim-vn-full')) return Math.round(performance.now() - t); await new Promise((ok) => setTimeout(ok, 15)); } return 9999; }, [String(f), n]);
+      await put(p, { text: FIVE }); const o = { 새글: await until(() => { W.job = W.send('다음'); }, 31), 다시그림: await until(() => { W.again++; W.draw(); }, 31), 지움: await until(() => { W.chat().message.splice(-2); W.draw(); }, 29), 또지움: await until(() => { W.chat().message.splice(-2); W.draw(); }, 27) }; await next(p); o.쪽 = (await see(p)).no; o.옮김 = await until(() => { W.at = 1; W.draw(); }, 0);
+      ck('새 글 · 다시 그리기 · 지우기를 0.7초 안에 따라간다', [o.새글, o.다시그림, o.지움, o.또지움].every((v) => v < 700) && o.쪽 === '2 / 2', J(o)); ck('채팅을 옮기면 걷힌다', o.옮김 < 3000, J(o)); ck('순찰 — 오류 없음', !p.errs.length, p.errs.join(' / ')); await p.close();
+    });
     await Promise.all(Array.from({ length: 8 }, async () => { for (let f; (f = jobs.pop());) await f(); }));   // 한꺼번에 여덟 장 — 뒤에 적은 오래 걸리는 것부터
   } finally { await b.close(); }
 })().catch((e) => ck('크롬 시험이 멈췄다', false, e.stack)).finally(() => {

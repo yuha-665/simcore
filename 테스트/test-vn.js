@@ -495,7 +495,7 @@ ck('⑥ VN 표시 구간이 번들에 있다', !!SHOW_SRC, ''); ck('⑦ VN 전�
 function rig(o = {}) {
   const E = SC.require('engine');
   const w = {
-    schema: cloneJ(VNBOT), histStates: new Map(), lastOutIndex: 5, hitState: 'on', hitDoc: null, currentChaId: 'c1', loads: [], opened: [], store: {}, kv: {}, assetReads: 0, utils: [],
+    schema: cloneJ(VNBOT), histStates: new Map(), lastOutIndex: 5, hitState: 'on', hitDoc: null, currentChaId: 'c1', turnBusy: false, loads: [], opened: [], store: {}, kv: {}, assetReads: 0, utils: [],
     names: ['azki.smile', 'azki.sad', 'mina.sad', 'bg.quarters.day.clear', 'bg.dock.day.clear'], specs: [{ key: 'map', kind: 'map', tab: null, label: '지도', icon: '🗺️' }, { key: 'shop_a', kind: 'shop', tab: 'a', label: '상점', icon: '🛒' }], ...o,
   };
   w.state = (vars = {}, meta = {}) => { const s = E.initState(w.schema); Object.assign(s.vars, vars); Object.assign(s.meta, meta); return s; };
@@ -510,7 +510,7 @@ function rig(o = {}) {
     Risuai: { pluginStorage: { getItem: async (k) => w.kv[k] ?? null, setItem: async (k, v) => { w.kv[k] = v; } } },
     safeCall: async (ob, m, p) => (typeof ob[m] === 'function' ? ob[m]() : ob[p]),
   };
-  const live = ['schema', 'session', 'histStates', 'lastOutIndex', 'hitState', 'hitDoc', 'currentChaId'];   // 어댑터에서 let인 것 — 늘 지금 값을 읽는다
+  const live = ['schema', 'session', 'histStates', 'lastOutIndex', 'hitState', 'hitDoc', 'currentChaId', 'turnBusy'];   // 어댑터에서 let인 것 — 늘 지금 값을 읽는다
   const scope = new Proxy({}, { has: (t, k) => k !== 'vnFs' && k !== 'vnCache' && (live.includes(k) || k in w.env), get: (t, k) => (live.includes(k) ? w[k] : w.env[k]) });
   w.api = new Function('scope', `with (scope) { let vnFs = null; let vnCache = null; ${SHOW_SRC}\n${FULL_SRC}
     return { vnFree, vnRender, vnFsOn, vnFsOff, vnSync, vnOnHit, vnRevealFs, vnStateText, vnHitRoot, vnForgetStart, ageAssets: () => { vnMem().assetsAt = 0; }, fs: () => vnFs, setFs: (v) => { vnFs = v; } }; }`)(scope);

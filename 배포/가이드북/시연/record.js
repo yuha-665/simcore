@@ -20,7 +20,7 @@ async function record(p, name, O, fn, { errs = [], webp = 760, q = 50, start = [
     async tap(sel, how, k) { const c = Array.isArray(sel) ? sel : await u.at(sel, k); if (!c) throw new Error(`${name}: 안 보임 ${sel}`);
       await p.evaluate(([x, y]) => { document.querySelector('.dm-cur').style.transform = `translate(${x - 4}px,${y - 3}px)`; }, c); await p.waitForTimeout(500);
       await p.evaluate(() => { const e = document.querySelector('.dm-cur'); e.classList.remove('dm-tap'); void e.offsetWidth; e.classList.add('dm-tap'); }); await p.waitForTimeout(120);
-      if (how === 'vn') await p.evaluate(async ([x, y]) => { if ((await T.click(x, y)) == null) await vnTurn(1); }, c);   // 단추가 아닌 곳을 누르면 다음 글
+      if (how === 'vn') await p.evaluate(([x, y]) => T.click(x, y), c);   // 진짜로 누른 것과 같은 길 — 대사창과 ▼는 다음 글
       else if (how) await how(c); else await p.mouse.click(c[0], c[1]); },
   };
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 93, everyNthFrame: 1 });

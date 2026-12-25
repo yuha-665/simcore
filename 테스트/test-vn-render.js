@@ -317,7 +317,7 @@ async function sweep(pg, k, tag) {
           getBoundingClientRect: async () => e.getBoundingClientRect(), getParent: async () => wrap(e.parentElement), querySelector: async (q) => wrap(e.querySelector(q)), scrollIntoView: async (o) => e.scrollIntoView(o), setTextContent: async (x) => { e.textContent = x; },
           querySelectorAll: async (q) => { const xs = [...e.querySelectorAll(q)]; return { length: async () => xs.length, at: async (i) => wrap(xs[i]) }; } };
         window.acts = []; const kv = {};
-        const env = { vnMod: SC.require('vn'), decodeHitClass: SC.require('render').decodeHitClass, schema: { vn: { on: true } }, session: {}, hitDoc: wrap(document.documentElement), hitState: 'on', panelVisible: false, hitLastClick: null, histStates: new Map(), currentChaId: 'c',
+        const env = { vnMod: SC.require('vn'), decodeHitClass: SC.require('render').decodeHitClass, schema: { vn: { on: true } }, session: {}, hitDoc: wrap(document.documentElement), hitState: 'on', panelVisible: false, hitLastClick: null, histStates: new Map(), currentChaId: 'c', turnBusy: false,
           safeCall: async (o, m, p) => (typeof o[m] === 'function' ? o[m]() : o[p]), onActionButton: async (id) => { acts.push(id); }, openGamePanel: async (k) => { acts.push('panel:' + k); }, syncUtilButtons: async () => {}, Risuai: { pluginStorage: { getItem: async (k) => kv[k] ?? null, setItem: async (k, v) => { kv[k] = v; } } } };
         window.api = new Function('env', `with (env) { let vnFs = null, vnCache = null; ${body}\nvnMem().btns.set(3, [{ kind: 'map', tab: null }]); return { onDocClick, vnFsOff, vnStateText, fs: () => vnFs }; }`)(env);
         document.addEventListener('click', (ev) => { window.busy = api.onDocClick(ev); }, true);

@@ -10,6 +10,21 @@ const V = (id, x = {}) => ({ id, label: id, type: 'int', init: 1, min: 0, max: 9
 const S = (vars, x = {}) => ({ simcore: '0.1', meta: { name: '봇' }, vars, derived: [], directives: [], rules: { onTurn: [], events: [] }, actions: [], updater: { allow: [] },
   promptState: { template: vars.map((v) => `${v.id} {${v.id}}`).join(' ') }, statusUI: { mode: 'auto', groups: [{ label: '상태', items: vars.map((v) => ({ var: v.id })) }] }, ...x });
 
+// ══ ① 코어 ══
+// ── 칸에 적은 글 읽기 ── 1,000이 0이 되고, 조각 하나를 못 읽으면 표가 말없이 지워졌다
+{
+  const T = require(R('core/typed.js')), f = (n, ...a) => { try { return J(T[n](...a)); } catch (e) { if (!(e instanceof T.Unread)) return '던짐 ' + e.message; return /‘(.*?)’/.exec(e.message)[1] + '?'; } };
+  const see = (n, list) => { const bad = list.filter(([x, want]) => f(n, x) !== want).map(([x]) => `${J(x)} → ${f(n, x)}`); ck(`★ 읽기 — ${n}`, !bad.length, bad.join(' · ')); };
+  see('readNum', [['', 'null'], [undefined, 'null'], ['1,000', '1000'], ['1,234,567원', '1234567'], ['100G', '100'], [' 7일 ', '7'], ['−5', '-5'], ['0.5', '0.5'], ['1e3', '1000'], ['abc', 'abc?'], ['1만', '1만?'], ['3억', '3억?'], ['2k', '2k?'], ['12,34', '12,34?'], ['1~5', '1~5?']]);
+  see('readRate', [['30%', '0.3'], ['0.3', '0.3'], ['2.5 %', '0.025'], ['', 'null'], ['반반', '반반?']]);
+  see('readCalc', [['1,000', '1000'], ['4명', '4'], ['gold + 100', '"gold + 100"'], ['(skill+1)*10', '"(skill+1)*10"'], ['30%', '"30%"'], ['2k', '"2k"'], ['', 'null']]);
+  see('readRange', [['2~14일', '[2,14]'], ['5', '[5,5]'], ['7-3', '[3,7]'], ['1,000~2,000', '[1000,2000]'], ['', 'null'], ['이틀', '이틀?']]);
+  see('readBands', [['일반 1~60, 레어 60~3,000', '{"일반":[1,60],"레어":[60,3000]}'], ['일반 0.5~3G,레어 3-9G', '{"일반":[0.5,3],"레어":[3,9]}'], ['', 'null'], ['일반 1~60, 레어 비쌈', '레어 비쌈?']]);
+  see('readUnits', [['골드=10,000, 코퍼=1', '[{"label":"골드","ratio":10000},{"label":"코퍼","ratio":1}]'], ['골드 100', '골드 100?'], ['', 'null']]);
+  see('readNums', [['100, 500, 1,000', '[100,500,1000]'], ['60,400', '[60,400]'], ['1,000', '[1000]'], ['', 'null'], ['100, 많이', '많이?']]);
+  see('readSets', [['a = a + 1; b=2', '[{"set":"a","expr":"a + 1"},{"set":"b","expr":"2"}]'], ['a == 1', 'a == 1?'], ['', 'null']]);
+}
+
 // ══ ② 크롬 ══
 function findPlaywright() { for (const p of [process.env.SIMCORE_PLAYWRIGHT, 'playwright', R('../autoqa/node_modules/playwright')]) { if (!p) continue; try { return require(p); } catch { /* 다음 */ } } return null; }
 async function launch(pw) {
@@ -159,6 +174,32 @@ async function parts(b) {
     await U.type(cards().nth(0).locator('input'), ' '); await U.tap(U.btn('삭제', cards().nth(0))); await U.nap(); s = await U.S();
     ck('★ 명령 이름을 비우고 그 카드의 [삭제] — 다음 카드가 대신 지워지지 않는다', J(s.vars.map((v) => v.cmd ?? null)) === '[null,"체력","마나"]', J(s.vars.map((v) => v.cmd ?? null)));
     await U.type(cards().nth(0).locator('input'), '피'); await U.tap(U.btn('삭제', cards().nth(1))); await U.nap(); s = await U.S(); ck('명령 이름을 고치고 다음 카드의 [삭제]', J(s.vars.map((v) => v.cmd ?? null)) === '[null,"피",null]', J(s.vars.map((v) => v.cmd ?? null))); await U.close();
+  });
+
+  // ── 수 · 범위 · 표 칸 ── 못 읽은 조각이 있으면 옛값을 그대로 두고, 적은 글을 칸에 둔 채 그 밑에 무엇을 못 읽었는지 말한다
+  part('수 칸', async () => {
+    const shop = { label: '상점', currency: 'gold', buyTo: 'bag', bands: { 일반: [1, 60] }, units: [{ label: '골드', ratio: 1 }], staples: [{ name: '물', price: 3 }] }, quest = { listVar: 'quests', days: [1, 30], accept: [{ set: 'gold', expr: 'gold - 1' }] };
+    const L = (id) => ({ id, label: id, type: 'list', init: [] }), T = await open(S([V('gold'), V('hp'), L('bag'), L('quests')], { shop, questBoard: quest, pools: [{ id: 'p', items: ['아린', { name: '바크', weight: 2 }] }] })), vals = (i) => T.card(i).locator('.sce-variable-grid.values input');
+    const put = async (l, text) => { await T.type(l, text); await l.evaluate((x) => x.blur()); await T.nap(30); }, note = () => T.f.evaluate(() => [...document.querySelectorAll('.sce-unread')].map((x) => x.textContent)), at = (ph) => T.at(`.sce-deep-body :is(input, textarea)[placeholder^="${ph}"]`).first();
+    await put(vals(0).nth(0), '1,000'); await put(vals(0).nth(2), '10,000G'); let v = (await T.S()).vars[0]; ck('★ 시작값 1,000 · 최대 10,000G — 자릿수 쉼표와 단위를 받아 준다', v.init === 1000 && v.max === 10000 && !(await note()).length, J(v));
+    await put(vals(0).nth(2), '많이'); v = (await T.S()).vars[0]; ck('★ 못 읽는 글 — 옛값이 그대로이고, 무엇을 못 읽었는지 말하고, 적은 글이 칸에 남는다', v.max === 10000 && /^‘많이’/.test((await note())[0]) && await vals(0).nth(2).inputValue() === '많이', J([v, await note()]));
+    await put(vals(1).nth(0), '7'); ck('★ 딴 칸을 고쳐 다시 그려도 안내와 적은 글이 남는다', (await T.S()).vars[1].init === 7 && (await note()).length === 1 && await vals(0).nth(2).inputValue() === '많이', J(await note()));
+    await put(vals(0).nth(2), '900'); ck('고쳐 적으면 들어가고 안내가 사라진다', (await T.S()).vars[0].max === 900 && !(await note()).length, J((await T.S()).vars[0]));
+    await T.at('.sce-pools > summary').click(); await put(T.at('.sce-pool-items'), '아린\n바크 | 두배'); ck('★ 후보 풀 — 가중치를 못 읽으면 풀이 그대로다', J((await T.S()).pools[0].items) === '["아린",{"name":"바크","weight":2}]' && /두배/.test(await note()), J([(await T.S()).pools, await note()]));
+    await T.tab('상점'); await put(at('일반 1~60'), '일반 1~60, 레어 60~3,000'); let s = (await T.S()).shop; ck('★ 가격 밴드 — 60~3,000도 읽는다', J(s.bands) === '{"일반":[1,60],"레어":[60,3000]}', J(s.bands));
+    await put(at('일반 1~60'), '일반 1~60, 레어 비쌈'); await put(at('골드=10000'), '골드 100'); await put(at('한 줄에 하나'), '물 | | | 공짜'); await put(at('0.5'), '절반'); s = (await T.S()).shop; const told = (await note()).join(' ');
+    ck('★ 밴드 · 단위 · 상시 재고 · 매입률 — 조각 하나를 못 읽었다고 표가 지워지지 않는다', J([s.bands.레어, s.units, s.staples, s.sellRate ?? null]) === '[[60,3000],[{"label":"골드","ratio":1}],[{"name":"물","price":3}],null]' && ['레어 비쌈', '골드 100', '공짜', '절반'].every((x) => told.includes(x)), J([s, told]));
+    await T.tab('의뢰판'); await put(at('1~30'), '사흘'); await put(at('stamina = '), 'gold 5 빼기'); s = (await T.S()).questBoard; ck('★ 의뢰판 — 기한과 효과도', J([s.days, s.accept]) === '[[1,30],[{"set":"gold","expr":"gold - 1"}]]' && (await note()).length === 2, J([s, await note()])); await T.close();
+  });
+
+  // ── 여러 줄 글 ── 줄을 바꿔 적은 톡방 알림이 한 줄 칸에 담겨, 글자 하나만 고쳐도 줄이 다 붙었다
+  part('여러 줄 칸', async () => {
+    const T = await open(S([V('gold')], { party: { label: '태블릿', nav: 'apps', tabs: [{ id: 'talk', label: '톡', panel: 'messenger' }] }, messenger: { rooms: [{ id: 'r', label: '방', members: ['앤'], notice: true }], notices: [{ id: 'n', room: 'r', when: 'false', title: '알림', text: '첫 줄\n둘째 줄\n셋째 줄' }] }, actions: [{ id: 'a', label: '일', effects: [], inject: '한 줄\n두 줄' }] }), { tab: '메신저' });
+    await T.unfold(); const cell = (k) => T.at(`[data-field="messenger.notice.${k}"] textarea`), N = async () => (await T.S()).messenger.notices[0]; await cell('text').scrollIntoViewIfNeeded();
+    const tall = await Promise.all(['title', 'text'].map((k) => cell(k).evaluate((x) => x.offsetHeight))); ck('★ 여러 줄이면 여러 줄 칸, 한 줄이면 한 줄 높이', tall[0] <= 42 && tall[1] > 60, J(tall));
+    await cell('text').click(); await T.page.keyboard.press('Control+End'); await T.page.keyboard.type('!'); await cell('text').evaluate((x) => x.blur()); await T.nap(30); ck('★ 톡방 알림 — 글자 하나를 더해도 줄이 그대로', (await N()).text === '첫 줄\n둘째 줄\n셋째 줄!', J((await N()).text));
+    await T.type(cell('title'), '새 알림'); await T.page.keyboard.press('Enter'); await cell('title').evaluate((x) => x.blur()); await T.nap(30); ck('한 줄 칸에서 엔터를 쳐도 끝에 빈 줄이 안 붙는다', (await N()).title === '새 알림', J((await N()).title));
+    await T.tab('액션'); const inj = T.at('.sce-action-inject textarea'); await inj.click(); await T.page.keyboard.press('Control+End'); await T.page.keyboard.type('.'); await inj.evaluate((x) => x.blur()); await T.nap(30); ck('★ 한 줄 칸이던 자리(액션 전달문)도 줄이 든 글이면 줄을 지킨다', (await T.S()).actions[0].inject === '한 줄\n두 줄.', J((await T.S()).actions[0].inject)); await T.close();
   });
 
   const at = Date.now(); await Promise.all(Array.from({ length: 3 }, async () => { while (jobs.length) await jobs.shift()(); }));

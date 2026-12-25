@@ -6,6 +6,7 @@
 //   칸마다 data-field="절.칸"과 data-sce-validation-path를 단다 — 앞은 시험이, 뒤는 검증 보고의 [이동]이 쓴다.
 
 const { FIELDS } = require('./fields');
+const { readNum, readNums, readCalc } = require('./typed');
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 const empty = (v) => v == null || v === '' || (Array.isArray(v) && !v.length) || (isObj(v) && !Object.keys(v).length);
@@ -35,7 +36,7 @@ const SEEDS = {
 };
 const TITLE = ['label', 'title', 'text', 'name', 'word', 'action', 'fx', 'id'];
 
-function makeForms({ h, bindInput, bindArea, bindSelect, bindCheck, schema, rerender }) {
+function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, schema, rerender }) {
   const opened = new Set();   // 펴 둔 줄 — 다시 그려도 남는다
   const S = () => schema();
   const varName = (v) => `${v.label ?? v.id} (${v.id})`;
@@ -121,10 +122,11 @@ function makeForms({ h, bindInput, bindArea, bindSelect, bindCheck, schema, rere
     const listOf = () => (Array.isArray(v) ? v : []);
     const own = (list) => ({ attach: () => { cell.make()[c.k] = list; }, detach: () => { const p = cell.get(); if (p) { delete p[c.k]; cell.prune(); } } });
     switch (c.kind) {
-      case 'text': case 'tpl': case 'icon': case 'asset': case 'expr':
+      case 'tpl': return bindLines(typeof v === 'string' || typeof v === 'number' ? String(v) : '', (x) => set(x.trim() ? x.replace(/[\r\n]+$/, '') : null), { cls: 'sce-w-l', ph });   // 화면에 나가는 글은 줄을 바꿀 수 있다 — 한 줄 칸에 담으면 줄이 사라졌다 (v1.59.0). 끝의 빈 줄은 엔터로 굳히던 버릇이라 뗀다
+      case 'text': case 'icon': case 'asset': case 'expr':
         return bindInput(typeof v === 'string' || typeof v === 'number' ? String(v) : '', (x) => set(x.trim() ? (c.kind === 'expr' ? x.trim() : x) : null), { cls: c.kind === 'icon' ? 'sce-w-s' : 'sce-w-l', ph });
-      case 'calc': return bindInput(v ?? '', (x) => { const t = x.trim(); set(t === '' ? null : isFinite(Number(t)) ? Number(t) : t); }, { cls: 'sce-w-l', ph });
-      case 'num': return bindInput(v ?? '', (x) => { const n = Number(x); if (String(x).trim() === '' || !isFinite(n)) return set(null); const [lo, hi] = Array.isArray(c.of) ? c.of : [-Infinity, Infinity]; set(Math.max(lo, Math.min(hi, n))); }, { type: 'number', cls: 'sce-w-s', ph });
+      case 'calc': return bindInput(v ?? '', (x) => set(readCalc(x)), { cls: 'sce-w-l', ph });
+      case 'num': return bindInput(v ?? '', (x) => { const n = readNum(x); if (n === null) return set(null); const [lo, hi] = Array.isArray(c.of) ? c.of : [-Infinity, Infinity]; set(Math.max(lo, Math.min(hi, n))); }, { type: 'number', cls: 'sce-w-s', ph });
       case 'bool': return bindCheck(c.def === true ? v !== false : v === true, (x) => set(c.def === true ? (x ? null : false) : x ? true : null), c.label);
       case 'pick': return bindSelect(v ?? (c.def ?? ''), [...(c.def == null ? [['', '(안 씀)']] : []), ...c.of, ...(v != null && !c.of.some(([x]) => x === v) ? [[v, `${v} (모르는 값)`]] : [])], (x) => set(x === '' || x === c.def ? null : x));
       case 'var': case 'action': case 'tab': case 'room': case 'weekday': {
@@ -132,7 +134,7 @@ function makeForms({ h, bindInput, bindArea, bindSelect, bindCheck, schema, rere
         return bindSelect(v ?? '', [['', c.need ? '(고르세요)' : '(안 씀)'], ...list, ...(v != null && v !== '' && !list.some(([x]) => x === v) ? [[v, `${v} (없는 것)`]] : [])], (x) => set(x || null));
       }
       case 'names': return bindInput(listOf().join(', '), (x) => set(split(x)), { cls: 'sce-w-l', ph: Array.isArray(c.ex) ? `예: ${c.ex.join(', ')}` : '쉼표로 나눠 적어요' });
-      case 'nums': return bindInput(listOf().join(', '), (x) => set(split(x).map(Number).filter((n) => isFinite(n))), { cls: 'sce-w-l', ph: Array.isArray(c.ex) ? `예: ${c.ex.join(', ')}` : '' });
+      case 'nums': return bindInput(listOf().join(', '), (x) => set(readNums(x)), { cls: 'sce-w-l', ph: Array.isArray(c.ex) ? `예: ${c.ex.join(', ')}` : '' });
       case 'range': { const two = Array.isArray(v) ? v : typeof v === 'number' ? [v, v] : ['', '']; const d = Array.isArray(c.def) ? c.def : Array.isArray(c.ex) ? c.ex : ['', ''];
         const ends = [0, 1].map((i) => bindInput(two[i] ?? '', () => { const a = ends.map((e, j) => (String(e.value).trim() === '' ? NaN : Number(e.value))); if (a.every((n) => !isFinite(n))) return set(null); const [x, y] = [isFinite(a[0]) ? a[0] : a[1], isFinite(a[1]) ? a[1] : a[0]]; set([Math.min(x, y), Math.max(x, y)]); }, { type: 'number', cls: 'sce-w-s', ph: String(d[i]) }));
         return h('div', { class: 'sce-row' }, ends[0], h('span', {}, '~'), ends[1]); }

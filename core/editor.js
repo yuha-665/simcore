@@ -32,6 +32,7 @@ const secretMod = require('./secret'); // 비밀 (v1.10.0) — 종류·존재 �
 const vnMod = require('./vn');         // VN 무대 (v1.29.0) — 기본값 · 배경 이름 (화면과 같은 한 벌)
 const { makeForms, FORM_CSS } = require('./fieldform');   // 칸 표에서 그리는 칸 (v1.53.0)
 const { makeRedraw } = require('./redraw');   // 누르는 중 · 조합 중에는 다시 그리기를 미룬다 (v1.59.0)
+const { Unread, unread, readNum, readRate, readCalc, readRange, readBands, readUnits, readSets } = require('./typed');   // 칸에 적은 수 · 범위 · 표 읽기 (v1.59.0)
 const tabletMod = require('./tablet');   // 태블릿 미리보기 — 화면과 같은 그림
 const { partyView } = require('./party');
 const { streamRefs } = require('./stream');   // 라이브 방송 (v1.42.0) — 변수 쓰임
@@ -501,6 +502,10 @@ const CSS = `
 .sce .sce-variable-bool { display:flex; gap:6px; }
 .sce .sce-variable-bool .sce-mode-btn { min-width:76px; }
 .sce .sce-field-error { color:var(--sce-danger); font-size:11.5px; font-weight:600; line-height:1.45; }
+/* 못 읽은 글 (v1.59.0) — 줄 밑이나 칸 밑에. 여러 줄이 들어가는 칸은 한 줄이면 한 줄 높이 */
+.sce small.sce-unread { flex:1 0 100%; grid-column:1 / -1; min-height:0 !important; margin-top:2px; white-space:normal; color:var(--sce-danger) !important; font-size:11.5px !important; font-weight:600 !important; line-height:1.45; }
+.sce [data-unread] { outline:2px solid var(--sce-danger) !important; outline-offset:-1px; }
+.sce textarea.sce-lines, .sce .sce-board-field > textarea.sce-lines { min-height:38px !important; max-height:260px; padding-top:8px !important; padding-bottom:8px !important; field-sizing:content; font-family:inherit !important; line-height:1.5; }
 .sce .sce-card-issue-count { flex:none; padding-bottom:8px; color:var(--sce-danger); font-size:11.5px;
   font-weight:700; white-space:nowrap; }
 .sce .sce-card-issue-summary { min-width:0; color:var(--sce-danger); font-size:11.5px;
@@ -2904,7 +2909,7 @@ const CSS = `
   min-width:0 !important;
 }
 /* V8 Rules */
-.sce .sce-rules-field-grid > .sce-rules-field { grid-template-rows:auto 40px minmax(30px,auto) !important; align-content:start !important; }
+.sce .sce-rules-field-grid > .sce-rules-field { grid-template-rows:auto minmax(40px,auto) minmax(30px,auto) !important; align-content:start !important; }
 .sce .sce-rules-field-grid > .sce-rules-field > input, .sce .sce-rules-field-grid > .sce-rules-field > select { height:40px !important; min-height:40px !important; }
 .sce .sce-rules-field-grid > .sce-rules-field > small { min-height:30px !important; display:block !important; padding-top:2px !important; }
 /* V8 Board */
@@ -3212,7 +3217,7 @@ const CSS = `
 }
 .sce .sce-shop-workgroup.is-secondary { background:transparent; }
 .sce .sce-shop-field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-.sce .sce-shop-field { display:grid; grid-template-rows:auto 40px auto; gap:4px; min-width:0; }
+.sce .sce-shop-field { display:grid; grid-template-rows:auto minmax(40px,auto) auto; gap:4px; min-width:0; }
 .sce .sce-shop-field.is-wide, .sce .sce-shop-inline-hint.is-wide { grid-column:1 / -1; }
 .sce .sce-shop-field > span { color:var(--sce-text-strong); font-size:11.5px; font-weight:720; }
 .sce .sce-shop-field > small { min-height:1.4em; color:var(--sce-muted); font-size:10.5px; line-height:1.4; }
@@ -3717,18 +3722,36 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+// ── 칸에 적은 것 넣기 (v1.59.0) ── 못 읽은 조각이 있으면(typed.js) 아무것도 안 바꾼다. 적은 글은 칸에 둔 채 그 밑에 무엇을 못 읽었는지 말한다
+const UNREAD_BOX = '.sce-row, .sce-variable-grid, .sce-board-field, .sce-shop-field';
+function sayUnread(el, msg) {
+  el.setAttribute('aria-invalid', 'true'); el.setAttribute('data-unread', '1');
+  el.sceNote = h('small', { class: 'sce-unread', role: 'alert' }, msg);
+  const up = el.parentElement, box = el.closest(UNREAD_BOX);
+  if (!box && up.classList.contains('sce-pair')) up.after(el.sceNote); else (box || up).appendChild(el.sceNote);   // 옆으로 늘어선 줄이면 그 줄 밑에
+}
+function commit(el, apply) {
+  if (el.sceNote) { el.sceNote.remove(); el.sceNote = null; el.removeAttribute('data-unread'); el.removeAttribute('aria-invalid'); }
+  try { if (el.validity?.badInput) unread('적은 것', '숫자로 적어 주세요. 예: 1000'); apply(el.value); }
+  catch (e) { if (!(e instanceof Unread)) throw e; sayUnread(el, e.message); }
+}
+/** 딴 칸을 고쳐 다시 그려도 안내와 적은 글이 남는다 — 그사이 값이 바뀌었으면 버린다 (redraw.js) */
+const carryUnread = { take: (el) => ({ was: el.sceWas, text: el.value, msg: el.sceNote?.textContent }), put: (el, x) => { if (x.msg && x.text && el.sceWas === x.was) { el.value = x.text; sayUnread(el, x.msg); } } };
+function bound(el, value, apply) { el.value = value ?? ''; el.sceWas = el.value; el.onchange = () => commit(el, apply); return el; }
+/** 읽은 값 넣기 — 비었으면(null) 칸을 지운다. 수는 상하한 안으로 */
+const setOr = (o, k, v) => { if (v == null) delete o[k]; else o[k] = v; };
+const clip = (n, lo, hi) => (typeof n === 'number' ? Math.max(lo, Math.min(hi, n)) : n), whole = (x) => { const n = readNum(x); return n === null ? null : Math.trunc(n); };
+
 // 값 바인딩 입력 (blur/변경 시 콜백 — 타이핑 중 리렌더로 포커스 잃지 않게)
 function bindInput(value, apply, { cls = 'sce-w-m', ph = '', type = 'text', title = '' } = {}) {
-  const el = h('input', { class: cls, placeholder: ph, type, title });
-  el.value = value ?? '';
-  el.onchange = () => apply(el.value);
-  return el;
+  // 줄바꿈이 든 글을 한 줄 칸에 넣으면 줄이 사라진 채 저장된다 — 그런 글은 여러 줄 칸으로 (v1.59.0)
+  if (type === 'text' && typeof value === 'string' && /[\r\n]/.test(value)) return bindLines(value, apply, { cls, ph, title });
+  return bound(h('input', { class: cls, placeholder: ph, type, title }), value, apply);
 }
-function bindArea(value, apply, ph = '') {
-  const el = h('textarea', { placeholder: ph });
-  el.value = value ?? '';
-  el.onchange = () => apply(el.value);
-  return el;
+function bindArea(value, apply, ph = '') { return bound(h('textarea', { placeholder: ph }), value, apply); }
+/** 여러 줄이 들어가는 칸 — 한 줄이면 한 줄 높이 (v1.59.0) */
+function bindLines(value, apply, { cls = 'sce-w-l', ph = '', title = '' } = {}) {
+  return bound(h('textarea', { class: `${cls} sce-lines`, placeholder: ph, title, rows: String(Math.min(8, String(value ?? '').split('\n').length)) }), value, apply);
 }
 function bindCheck(value, apply, label) {
   const cb = h('input', { type: 'checkbox' });
@@ -7590,7 +7613,7 @@ function colorBuilder(it, varId, rerender) {
       swatchPicker(spec.solid, (c) => write({ ...spec, solid: c }))));
   } else if (spec.mode === 'threshold') {
     box.appendChild(h('div', { class: 'sce-row' },
-      pair('기준', bindInput(spec.value, (x) => write({ ...spec, value: Number(x) || 0 }), { cls: 'sce-w-s' })),
+      pair('기준', bindInput(spec.value, (x) => write({ ...spec, value: readNum(x) ?? 0 }), { cls: 'sce-w-s' })),
       bindSelect(spec.kind, [['pct', '% (최대 대비)'], ['abs', '값 이하']], (k) => write({ ...spec, kind: k })),
     ));
     box.appendChild(h('div', { class: 'sce-row' },
@@ -7649,7 +7672,7 @@ function sampleEffectRow(schema, ef, gripEl, rerender, cls = 'sce-row') {
   const wrap = h('div', { class: `${cls} sce-effect-sample`, title: '후보 풀에서 N개를 중복 없이 뽑아 목록 변수에 넣는다 — 이름은 풀에 있는 것만, 난수는 엔진' });
   wrap.appendChild(h('span', {}, '🎲'));
   wrap.appendChild(pair('어디서', bindSelect(ef.sample, srcOpts.length ? srcOpts : [['', '(풀·목록 없음)']], (v) => { ef.sample = v; rerender(); }), '후보 풀([변수] 탭 🎲 후보 풀) 또는 목록 변수'));
-  wrap.appendChild(pair('몇 개', bindInput(ef.n ?? '', (x) => { const t = x.trim(); ef.n = /^\d+$/.test(t) ? Number(t) : t; rerender(); }, { cls: 'sce-w-s', ph: '4' }), '숫자 또는 식 (예: 4, count(residents) - 1)'));
+  wrap.appendChild(pair('몇 개', bindInput(ef.n ?? '', (x) => { ef.n = readCalc(x) ?? ''; rerender(); }, { cls: 'sce-w-s', ph: '4' }), '숫자 또는 식 (예: 4, count(residents) - 1)'));
   wrap.appendChild(pair('어디로', bindSelect(ef.into, listOpts.length ? listOpts : [['', '(목록 변수 없음)']], (v) => { ef.into = v; rerender(); }), '뽑힌 이름이 들어갈 목록 변수 — 덧붙임이 아니면 통째로 새 명단'));
   wrap.appendChild(pair('대표', bindSelect(ef.leader ?? '', leadOpts, (v) => { if (v) ef.leader = v; else delete ef.leader; rerender(); }), '첫 당첨 이름을 넣을 text/enum 변수 — 리더·첫 대상'));
   wrap.appendChild(pair('빼고', bindSelect(ef.exclude ?? '', [['', '(없음)'], ...listOpts], (v) => { if (v) ef.exclude = v; else delete ef.exclude; rerender(); }), '이 목록에 있는 이름은 안 뽑는다'));
@@ -7669,8 +7692,7 @@ const poolItemLine = (it) => {
 };
 const parsePoolItems = (text) => String(text).split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
   const [name, w, g] = l.split('|').map((x) => x.trim());
-  const it = { name };
-  if (w !== undefined && w !== '' && Number.isFinite(Number(w))) it.weight = Number(w);
+  const it = { name }, n = readNum(w); if (n !== null) it.weight = n;
   if (g) it.group = g;
   return it;
 });
@@ -7680,9 +7702,9 @@ const parsePoolGroups = (text) => {
   for (const l of String(text).split('\n').map((x) => x.trim()).filter(Boolean)) {
     const [g, a, m] = l.split('|').map((x) => x.trim());
     if (!g) continue;
-    const cfg = {};
-    if (a !== undefined && a !== '' && Number.isFinite(Number(a))) cfg.affinity = Number(a);
-    if (m !== undefined && m !== '' && Number.isFinite(Number(m))) cfg.max = Math.floor(Number(m));
+    const cfg = {}, aff = readNum(a), max = whole(m);
+    if (aff !== null) cfg.affinity = aff;
+    if (max !== null) cfg.max = max;
     out[g] = cfg;
   }
   return Object.keys(out).length ? out : undefined;
@@ -7698,12 +7720,10 @@ function poolsSection(schema, rerender) {
     + '같은 그룹이 같이 뽑히기 쉽게, 작은 배수는 어렵게, 최대 인원은 상한이에요. 강제 묶음이 아니라 확률 보정이에요.'));
   pools.forEach((p, i) => {
     const card = h('div', { class: 'sce-pool-card' });
-    const itemsArea = h('textarea', { class: 'sce-pool-items', 'aria-label': `풀 ${p.id} 후보`, placeholder: '아린 | 2 | 경비대\n브란\n세실 | 1 | 상인' });
-    itemsArea.value = (Array.isArray(p.items) ? p.items : []).map(poolItemLine).join('\n');
-    itemsArea.onchange = () => { p.items = parsePoolItems(itemsArea.value); rerender(); };
-    const groupsArea = h('textarea', { class: 'sce-pool-groups', 'aria-label': `풀 ${p.id} 그룹`, placeholder: '경비대 | 1.5 | 2\n상인 | 0.5 |' });
-    groupsArea.value = poolGroupLines(p.groups);
-    groupsArea.onchange = () => { const g = parsePoolGroups(groupsArea.value); if (g) p.groups = g; else delete p.groups; rerender(); };
+    const itemsArea = bound(h('textarea', { class: 'sce-pool-items', 'aria-label': `풀 ${p.id} 후보`, placeholder: '아린 | 2 | 경비대\n브란\n세실 | 1 | 상인' }),
+      (Array.isArray(p.items) ? p.items : []).map(poolItemLine).join('\n'), (x) => { p.items = parsePoolItems(x); rerender(); });
+    const groupsArea = bound(h('textarea', { class: 'sce-pool-groups', 'aria-label': `풀 ${p.id} 그룹`, placeholder: '경비대 | 1.5 | 2\n상인 | 0.5 |' }),
+      poolGroupLines(p.groups), (x) => { setOr(p, 'groups', parsePoolGroups(x)); rerender(); });
     card.appendChild(h('div', { class: 'sce-row' },
       pair('풀 ID', bindInput(p.id, (x) => { p.id = x.trim(); rerender(); }, { cls: 'sce-w-m', ph: 'residents_pool' }), '영문 식별자 — 효과의 "어디서"에 뜬다'),
       pair('이름', bindInput(p.label ?? '', (x) => { if (x.trim()) p.label = x.trim(); else delete p.label; rerender(); }, { cls: 'sce-w-m', ph: '마을 주민 후보' })),
@@ -7993,7 +8013,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   /** 효과 칸 (v1.53.0) — 효과가 없던 항목은 첫 효과를 더할 때 effects를 만든다. 보기만 해서는 안 바뀐다 */
   const fxRows = (o) => { const l = Array.isArray(o.effects) ? o.effects : []; return effectRows(schema, l, () => { if (l.length && o.effects !== l) o.effects = l; rerender(); }); };
-  const forms = makeForms({ h, bindInput, bindArea, bindSelect, bindCheck, schema: () => schema, rerender: () => rerender() });
+  const forms = makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, schema: () => schema, rerender: () => rerender() });
 
   // 3층(심층 편집)의 탭들 — 진단은 1층(AI에게 맡기기 곁)으로, JSON은 2층(독립 작업대)으로 올라갔다
   const TABS = [
@@ -10053,8 +10073,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ));
     // N턴 (v1.9.20)
     wrap.appendChild(h('div', { class: 'sce-row sce-trial-multi' },
-      pair('턴 수', bindInput(trial.turns, (x) => { trial.turns = x; }, { cls: 'sce-w-s', ph: '1' }), '1~500. 2 이상이면 턴별 표가 나와요.'),
-      pair('매 턴 시간(분)', bindInput(trial.everyMin, (x) => { trial.everyMin = x; }, { cls: 'sce-w-s', ph: '0' }),
+      pair('턴 수', bindInput(trial.turns, (x) => { trial.turns = String(readNum(x) ?? 1); }, { cls: 'sce-w-s', ph: '1' }), '1~500. 2 이상이면 턴별 표가 나와요.'),
+      pair('매 턴 시간(분)', bindInput(trial.everyMin, (x) => { trial.everyMin = String(readNum(x) ?? ''); }, { cls: 'sce-w-s', ph: '0' }),
         timeConfig(schema) ? '매 턴 이만큼 흐른 걸로 쳐요 (skip_min에 실림). 비우면 액션 고정값·정기 틱만.' : '시간 체계가 꺼져 있어요 — [시간] 탭에서 켜면 써요.'),
       pair('행동 반복', bindSelect(trial.actionEvery ? 'every' : 'once', [['once', '첫 턴만'], ['every', '매 턴']], (x) => { trial.actionEvery = x === 'every'; }),
         '위에서 고른 행동을 첫 턴에만 준비할지, 매 턴 준비할지.'),
@@ -10541,9 +10561,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const gOn = !!(re.gauge && typeof re.gauge === 'object' && !Array.isArray(re.gauge));
     const cdUnit = gOn && timeConfig(schema) ? '일' : '턴';
     const gRate = (k, ph) => bindInput(gOn ? (re.gauge[k] ?? '') : '', (x) => {
-      const t = String(x).trim(), n = Number(t);
-      if (!t) delete re.gauge[k]; else re.gauge[k] = isFinite(n) ? Math.max(0, n) : t;
-      rerender();
+      setOr(re.gauge, k, clip(readCalc(x), 0, Infinity)); rerender();
     }, { cls: 'sce-w-l', ph });
     randomList.appendChild(h('div', { class: 'sce-rules-random-config' },
       field('발동 방식',
@@ -10560,9 +10578,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         '날이 안 가는 대화 턴에도 조금씩 — 보통 0 (날이 안 가면 사건도 안 오는 게 자연스러워요)') : null,
       gOn ? field('흔들림 (%)',
         bindInput(Math.round((re.gauge.jitter ?? 0.5) * 100), (x) => {
-          const n = Number(String(x).trim());
-          if (String(x).trim() === '' || !isFinite(n)) delete re.gauge.jitter; else re.gauge.jitter = Math.max(0, Math.min(100, n)) / 100;
-          rerender();
+          const n = clip(readNum(x), 0, 100); setOr(re.gauge, 'jitter', n === null ? null : n / 100); rerender();
         }, { cls: 'sce-w-s', ph: '50' }),
         '50이면 차는 양이 ×0.5~×1.5 — 박자는 있되 달력처럼 딱 맞지 않게') : null,
       gOn ? field(`터진 뒤 쉬는 ${cdUnit === '일' ? '날' : '턴'}`,
@@ -10572,21 +10588,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       // 징조 선 (v1.14.1) — 비우면 표에 징조 글이 있을 때 80, 0이면 끔
       gOn ? field('징조가 비치는 선',
         bindInput(re.gauge.omenAt ?? '', (x) => {
-          const t = String(x).trim(), n = Number(t);
-          if (!t) delete re.gauge.omenAt; else if (isFinite(n)) re.gauge.omenAt = Math.max(0, Math.min(99, n));
-          rerender();
+          setOr(re.gauge, 'omenAt', clip(readNum(x), 0, 99)); rerender();
         }, { cls: 'sce-w-s', ph: '80' }),
         '게이지가 이 선을 넘으면 다음에 올 사건을 미리 하나 정하고, 그 사건의 "징조" 글을 메인에 이유 없는 징후로 깔아요. 비우면 80, 0이면 꺼요') : null,
       gOn ? null : field('턴당 발동 확률',
         bindInput(
           typeof re.chancePerTurn === 'string' ? re.chancePerTurn : Math.round((re.chancePerTurn ?? 0) * 100),
           (x) => {
-            const t = String(x).trim();
-            const n = Number(t);
-            if (!t) re.chancePerTurn = 0;
-            else if (isFinite(n)) re.chancePerTurn = Math.max(0, Math.min(100, n)) / 100;
-            else re.chancePerTurn = t;
-            rerender();
+            const v = /%$/.test(x.trim()) ? readNum(x) : readCalc(x);
+            re.chancePerTurn = typeof v === 'string' ? v : clip(v ?? 0, 0, 100) / 100; rerender();
           },
           { cls: 'sce-w-l', ph: '15 (%) 또는 식: 0.04 + hardship * 0.001' },
         ),
@@ -10805,20 +10815,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         pair('이름', bindInput(L.label, (x) => { L.label = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '선택지' }), '상태창 제목이 돼요 (예: 절대선택)'),
         pair('아이콘', bindInput(L.icon, (x) => { L.icon = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '⌛' })),
         pair('발동 확률', bindInput(L.chance ?? '', (x) => {
-          const t = String(x).trim(); if (!t) { delete L.chance; rerender(); return; }
-          const n = Number(t); L.chance = isFinite(n) ? Math.max(0, Math.min(1, n)) : t; rerender();
+          setOr(L, 'chance', clip(/%$/.test(x.trim()) ? readRate(x) : readCalc(x), 0, 1)); rerender();
         }, { cls: 'sce-w-m', ph: '0.3 또는 curse / 100' }), '매 전송 이 확률로 "이번 응답 뒤 선택지를 써라"를 걸어요. 식이면 변수를 읽어요 (0~1)'),
         pair('개수', bindInput(Array.isArray(L.count) ? L.count.join('~') : '', (x) => {
-          const m = String(x).match(/^\s*(\d)\s*[~\-]\s*(\d)\s*$/);
-          if (m) { const a = Math.max(2, Math.min(4, +m[1])); const b = Math.max(2, Math.min(4, +m[2])); L.count = [Math.min(a, b), Math.max(a, b)]; }
-          else delete L.count; rerender();
+          setOr(L, 'count', readRange(x, '2~3')?.map((n) => clip(Math.trunc(n), 2, 4))); rerender();
         }, { cls: 'sce-w-s', ph: '2~3' })),
       ),
       h('div', { class: 'sce-row' },
         pair('강제', bindSelect(L.strict === true ? 'last' : (L.strict || ''), [['', '안 함 — 고를 때까지 기다림'], ['last', '마지막 항목으로 (최악 규약)'], ['random', '열린 항목 중 무작위']],
           (x) => { if (x) L.strict = x; else delete L.strict; rerender(); }),
           '켜면 선택지 밖의 글을 보내도 그 턴에 시스템이 정해요 — 플레이어 글은 AI에게 안 가요'),
-        pair('타임아웃', bindInput(L.timeout ?? '', (x) => { const n = parseInt(x, 10); if (isFinite(n) && n >= 1) L.timeout = n; else delete L.timeout; rerender(); }, { cls: 'sce-w-s', ph: '턴' }),
+        pair('타임아웃', bindInput(L.timeout ?? '', (x) => { const n = whole(x); setOr(L, 'timeout', n >= 1 ? n : null); rerender(); }, { cls: 'sce-w-s', ph: '턴' }),
           '강제가 아닐 때 — 이 턴 수 안 고르면 마지막 항목 (최악 태그가 있으면 그 항목)'),
         pair('최악 태그', bindSelect(L.worst ?? '', tagOpts, (x) => { if (x) L.worst = x; else delete L.worst; rerender(); }),
           '보조가 이 태그를 하나 꼭 쓰고, 안 고르면 그 항목으로 흘러가요 (섞지 않으면 맨 끝에 둬요)'),
@@ -11539,10 +11546,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             pair('최대', bindInput(it.max, (x) => { it.max = numOrNull(x) ?? undefined; rerender(); }, { cls: 'sce-w-s', ph: def?.max != null ? String(def.max) : '5' }),
               'max 1이면 특성(해금)이 된다'),
             pair('비용', bindInput(it.cost, (x) => {
-              const t = String(x).trim();
-              if (!t) { delete it.cost; }
-              else { const n = Number(t); it.cost = isFinite(n) ? n : t; }
-              rerender();
+              setOr(it, 'cost', readCalc(x)); rerender();
             }, { cls: 'sce-w-m', ph: '1 또는 식: (skill+1)*10' }),
               '숫자 또는 표현식 — 식은 현재 레벨을 참조해 점증 비용을 만든다'),
             grip(owner.items, i, rerender),
@@ -11957,9 +11961,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               { cls: 'sce-w-l', ph: 'finds >= 2 or day >= 30' }),
               '상태 조건이 참이 되면 이전 막에서 넘어와요. 플레이가 움직이는 변수를 사용하며 rand()는 쓸 수 없습니다.'),
             field('최소 체류', bindInput(a.minTurns, (x) => {
-              const n = parseInt(x, 10);
-              if (isFinite(n) && n > 0) a.minTurns = n; else delete a.minTurns;
-              rerender();
+              const n = whole(x); setOr(a, 'minTurns', n > 0 ? n : null); rerender();
             }, { cls: 'sce-w-s', ph: '0' }), '조건이 먼저 충족돼도 이전 막에서 최소한 머무를 턴 수예요.'))));
       } else {
         p.appendChild(h('section', { class: 'sce-scenario-act-section sce-scenario-progress is-first' },
@@ -12116,7 +12118,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         box.appendChild(h('div', { class: 'sce-sheet-slot-row' },
           bindInput(s.id, (x) => { own(); s.id = x.trim(); rerender(); }, { cls: 'sce-sheet-slot-id', ph: '관계', title: '칸 이름' }),
           bindInput(s.desc, (x) => { own(); s.desc = x; rerender(); }, { cls: 'sce-sheet-slot-desc', ph: '주인공·주요 인물과의 사이', title: '무엇 — 보조 AI가 이 칸에 적을 것' }),
-          bindInput(s.max, (x) => { own(); s.max = Number(x); rerender(); }, { cls: 'sce-sheet-slot-max', type: 'number', title: `글자 상한 ${LIM.slotMaxMin}~${LIM.slotMaxMax}` }),
+          bindInput(s.max, (x) => { const n = readNum(x); if (n === null) unread('빈 칸', '글자 상한은 비울 수 없어요.'); own(); s.max = n; rerender(); }, { cls: 'sce-sheet-slot-max', type: 'number', title: `글자 상한 ${LIM.slotMaxMin}~${LIM.slotMaxMax}` }),
           del));
       });
       const add = addBtn('칸 더하기', () => { own(); arr.push({ id: `칸${arr.length + 1}`, desc: '', max: 150 }); rerender(); });
@@ -12154,10 +12156,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const num = (v, def) => (Number.isInteger(v) ? v : def);
     wrap.appendChild(section('⑤ 갱신 시점',
       bindCheck(sh.command !== false, (x) => { if (x) delete sh.command; else sh.command = false; rerender(); }, '/시트 명령 — 할 말 뒤에 /시트 · /시트 이름 (이번 응답 뒤에 갱신, 턴 없이는 현황 패널 [지금 갱신])'),
-      field('N턴마다', bindInput(num(sh.every, 0), (x) => { const n = Number(x); if (!n) delete sh.every; else sh.every = n; rerender(); }, { cls: 'sce-w-s sce-sheet-every', type: 'number' }),
+      field('N턴마다', bindInput(num(sh.every, 0), (x) => { setOr(sh, 'every', readNum(x) || null); rerender(); }, { cls: 'sce-w-s sce-sheet-every', type: 'number' }),
         `0 = 끔(기본). 마지막 갱신 시도(버튼·명령 포함, 실패해도)부터 다시 세요. 0~${LIM.everyMax}`),
       // 빈 칸·숫자 아닌 값은 기본(5)으로 — Number('')는 0이라 "간격 없음"으로 읽혔다
-      field('자동 갱신 최소 간격(턴)', bindInput(num(sh.minGap, 5), (x) => { const n = Number(x); if (String(x).trim() === '' || !Number.isFinite(n) || n === 5) delete sh.minGap; else sh.minGap = n; rerender(); }, { cls: 'sce-w-s sce-sheet-mingap', type: 'number' }),
+      field('자동 갱신 최소 간격(턴)', bindInput(num(sh.minGap, 5), (x) => { const n = readNum(x); setOr(sh, 'minGap', n === 5 ? null : n); rerender(); }, { cls: 'sce-w-s sce-sheet-mingap', type: 'number' }),
         `N턴마다·일단락 신호에만 걸려요 (기본 5 — 비우면 기본, 0~${LIM.minGapMax})`),
       bindCheck(sh.moment === true, (x) => { if (x) sh.moment = true; else delete sh.moment; rerender(); }, '일단락 신호 — 큰 사건이 끝났다고 보조 AI가 알리면 갱신 (켜면 시트가 실린 턴마다 보조 호출이 돌아요)'),
       bindCheck(sh.notes !== false, (x) => { if (x) delete sh.notes; else sh.notes = false; rerender(); }, '매 턴 메모 — 보조 AI가 어차피 도는 턴에 "시트에 남길 일"을 한 줄씩 (호출은 안 늘어요)'),
@@ -12290,7 +12292,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const list = Array.isArray(schema.fronts) ? schema.fronts : [];
     const unit = timeConfig(schema) ? '일' : '턴';
     const newFront = (n) => ({ id: `front${n}`, about: '', rate: 3, stages: [{ at: 30, hint: '' }, { at: 60, backstage: '' }, { at: 90, surface: '' }] });
-    const numOrExpr = (x) => { const t = String(x ?? '').trim(); if (!t) return undefined; const n = Number(t); return Number.isFinite(n) ? n : t; };
+    const numOrExpr = (x) => readCalc(x) ?? undefined;
 
     wrap.appendChild(h('header', { class: 'sce-board-head' }, h('div', {},
       h('h3', {}, '무대 뒤'),
@@ -12336,9 +12338,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           { cls: 'sce-w-s', ph: '3' }), `작중 ${unit}마다 오르는 양. 숫자 또는 식(난이도 변수).`),
         field('흐르는 조건', bindInput(f.when, (x) => { f.when = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '(비우면 처음부터) power_known and met_dianne' }), '거짓인 동안은 멈춰요. rand()는 안 돼요.', true),
-        field('최대', bindInput(f.max ?? '', (x) => { const n = Number(x); if (x !== '' && Number.isFinite(n) && n > 0) f.max = n; else delete f.max; rerender(); },
+        field('최대', bindInput(f.max ?? '', (x) => { const n = readNum(x); setOr(f, 'max', n > 0 ? n : null); rerender(); },
           { cls: 'sce-w-s', ph: '100' }), '시계 상한.'),
-        field('시작값', bindInput(f.init ?? '', (x) => { const n = Number(x); if (x !== '' && Number.isFinite(n) && n >= 0) f.init = n; else delete f.init; rerender(); },
+        field('시작값', bindInput(f.init ?? '', (x) => { const n = readNum(x); setOr(f, 'init', n >= 0 ? n : null); rerender(); },
           { cls: 'sce-w-s', ph: '0' }), '이미 진행 중인 음모면 올려 두세요.')));
 
       const stagesBox = h('div', { class: 'sce-board-stack sce-board-workgroup' });
@@ -12349,7 +12351,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         const when = sched && sched[j] != null ? ` — 방치하면 ${sched[j]}${unit}째` : '';
         const row = h('div', { class: 'sce-board-field-grid', 'data-sce-validation-path': `$.fronts[${i}].stages[${j}]` });
         row.appendChild(h('div', { class: 'sce-board-toggle-copy is-wide' }, h('strong', {}, `${j + 1}단계${when}`)));
-        row.appendChild(field('문턱', bindInput(st.at ?? '', (x) => { const n = Number(x); if (Number.isFinite(n)) st.at = n; rerender(); },
+        row.appendChild(field('문턱', bindInput(st.at ?? '', (x) => { const n = readNum(x); if (n === null) unread('빈 칸', '문턱은 비울 수 없어요. 예: 30'); st.at = n; rerender(); },
           { cls: 'sce-w-s', ph: '30' }), '시계가 이 값에 닿으면 열려요.'));
         row.appendChild(field('징후', bindArea(st.hint, (x) => { st.hint = x || undefined; rerender(); },
           '신전 앞 구호소가 요즘 자주 문을 닫는다.'), '모델에게 매 턴 깔리는 겉모습 — 이유는 쓰지 마세요.', true));
@@ -12392,10 +12394,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         nums.filter((v) => v.id !== SH.currency && !taken(EX).includes(v.id)).map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
         (x) => { EX.var = x; setEx(exArr); }), '상점 통화와 맞바꿀 다른 숫자 지갑 (예: 코인 ↔ 현금)'),
       shopField('환율', bindInput(EX.rate ?? '', (x) => {
-        const n = parseFloat(x); if (isFinite(n) && n > 0) { EX.rate = n; setEx(exArr); }
+        const n = readNum(x); if (!(n > 0)) unread(x || '빈 칸', '환율은 0보다 큰 숫자예요. 예: 1000'); EX.rate = n; setEx(exArr);
       }, { cls: 'sce-w-s', ph: '1000' }), '통화 1 = 상대 지갑 얼마'),
       shopField('수수료', bindInput(EX.spread ?? '', (x) => {
-        const n = parseFloat(x); if (isFinite(n)) EX.spread = Math.max(0, Math.min(0.9, n)); else delete EX.spread; setEx(exArr);
+        setOr(EX, 'spread', clip(readRate(x), 0, 0.9)); setEx(exArr);
       }, { cls: 'sce-w-s', ph: '0.2' }), '살 때 ×(1+s), 팔 때 ×(1-s) — 계산은 전부 시스템'),
       shopField('창구 이름', bindInput(EX.label ?? '', (x) => {
         if (x) EX.label = x; else delete EX.label; setEx(exArr);
@@ -12536,11 +12538,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const st = { name };
       if (cat) st.cat = cat;
       if (grade) st.grade = grade;
-      if (price !== undefined && price !== '' && isFinite(Number(price))) st.price = Number(price);
+      setOr(st, 'price', readNum(price));
       if (note) st.note = note;
       out.push(st);
     }
-    return out.slice(0, 20);
+    if (out.length > 20) unread(out[20].name, '상시 재고는 20줄까지예요.');
+    return out;
   }
   function shopFieldBlock(SH, nums, lists) {
     // 상점 하나의 설정 섹션 묶음 — 개조본 6단 뼈대(v1.7.13) 위에 우리 칸을 되살렸다:
@@ -12554,15 +12557,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           shopField('지갑', bindSelect(SH.currency ?? '', nums.map(varOpt),
             (x) => { SH.currency = x; rerender(); }), '결제에 쓰는 숫자 변수'),
           shopField('진열 상한', bindInput(SH.maxStock ?? '', (x) => {
-            const n = parseInt(x, 10); if (isFinite(n)) SH.maxStock = Math.max(4, Math.min(48, n)); else delete SH.maxStock; rerender();
+            setOr(SH, 'maxStock', clip(whole(x), 4, 48)); rerender();
           }, { cls: 'sce-w-s', ph: '18' }), '한 번에 유지할 진열 상품 수예요. 4~48 사이로 설정해요.'),
           shopField('카테고리당 개수', bindInput(Array.isArray(SH.perCat) ? SH.perCat.join('~') : '', (x) => {
-            const m = x.match(/^\s*(\d+)\s*[~\-]\s*(\d+)\s*$/);
-            if (m) {
-              const lo = Math.max(1, Math.min(9, parseInt(m[1], 10)));
-              SH.perCat = [lo, Math.max(lo, Math.min(9, parseInt(m[2], 10)))];
-            } else delete SH.perCat;
-            rerender();
+            setOr(SH, 'perCat', readRange(x, '4~6')?.map((n) => clip(Math.trunc(n), 1, 9))); rerender();
           }, { cls: 'sce-w-s', ph: '4~6' }), '입고 지시가 "카테고리마다 N~M개씩"이 됩니다 (비우면 총량 지시)'),
           shopField('구매품 목록', bindSelect(SH.buyTo ?? '', lists.map(varOpt),
             (x) => { SH.buyTo = x; rerender(); }), '산 물건이 들어갈 list 변수'),
@@ -12582,12 +12580,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             '상품에 사용할 수 있는 등급 이름을 쉼표로 구분해요.', true),
           shopField('가격 밴드', bindInput(SH.bands ? Object.entries(SH.bands).map(([g, [a, b]]) => `${g} ${a}~${b}`).join(', ') : '',
             (x) => {
-              const bands = {};
-              for (const seg of x.split(',')) {
-                const m = seg.trim().match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*~\s*(\d+(?:\.\d+)?)$/); // 소수 밴드도 (v1.14.9 — 전엔 0.5~3이 안 걸려 조용히 삭제됐다)
-                if (m) bands[m[1]] = [Number(m[2]), Number(m[3])];
-              }
-              if (Object.keys(bands).length) SH.bands = bands; else delete SH.bands; rerender();
+              setOr(SH, 'bands', readBands(x)); rerender();
             }, { cls: 'sce-w-full', ph: '일반 1~60, 레어 60~400, 유니크 400~3000' }),
             '등급별 최소~최대 가격이에요. 진열가는 시스템이 이 범위 안으로 제한해요 (뇌절 방지의 본체).', true),
           // 시세 (v1.7.8) — 식 하나. 카테고리별 { 칸: 식, '*': 기본 }은 JSON 관리자에서
@@ -12597,12 +12590,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           }, { cls: 'sce-w-full', ph: "market == '품귀' ? 1.5 : 1" }),
             '진열가·매입가에 곱한다 (0.2~5로 묶임). 상태가 바뀌면 같은 재고의 값이 바로 달라진다. 카테고리별은 JSON 관리자에서 { "소재": "식", "*": "식" }', true),
           shopField('표기 단위', bindInput((Array.isArray(SH.units) ? SH.units : []).map((u) => `${u.label}=${u.ratio}`).join(', '), (x) => {
-            const arr = [];
-            for (const seg of x.split(',')) {
-              const m = seg.trim().match(/^(.+?)\s*=\s*(\d+)$/);
-              if (m) arr.push({ label: m[1], ratio: Number(m[2]) });
-            }
-            if (arr.length) SH.units = arr.slice(0, 4); else delete SH.units; rerender();
+            const arr = readUnits(x); if (arr && arr.length > 4) unread(arr[4].label, '단위는 4개까지예요.');
+            setOr(SH, 'units', arr); rerender();
           }, { cls: 'sce-w-full', ph: '골드=10000, 실버=100, 코퍼=1 (비우면 숫자 그대로)' }),
             '지갑·가격 표기를 단위 사다리로 쪼갭니다 (123456 → 12골드 34실버 56코퍼). 지갑·계산은 여전히 최소 단위(ratio 1) 정수 하나 — 단위마다 지갑 변수를 쪼개지 마세요', true),
           // 상시 재고 (v1.7.14) — 보조가 못 빼는 고정 진열. 패널은 "늘 있는 것 / 오늘의 물건" 두 묶음
@@ -12617,7 +12606,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             [['', '(없음 — 판매 창구 닫힘)'], ...lists.map(varOpt)],
             (x) => { if (x) SH.sellFrom = x; else delete SH.sellFrom; rerender(); }), '팔 물건을 꺼낼 list 변수'),
           shopField('매입률', bindInput(SH.sellRate ?? '', (x) => {
-            const n = parseFloat(x); if (isFinite(n)) SH.sellRate = Math.max(0.1, Math.min(1, n)); else delete SH.sellRate; rerender();
+            setOr(SH, 'sellRate', clip(readRate(x), 0.1, 1)); rerender();
           }, { cls: 'sce-w-s', ph: '0.5' }), '감정가 대비 지급 비율이에요. 시세판에 있는 물건은 표시된 시세를 그대로 사용해요.'))),
 
       shopSection('04', '환전 설정', '상점 통화와 다른 숫자 지갑을 맞바꾸는 보조 창구예요. 지갑이 여럿이면(원·달러·엔) 창구를 지갑마다 하나씩 (최대 4).',
@@ -12685,21 +12674,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
     const Q = schema.questBoard;
     const pairStr = (v) => (Array.isArray(v) ? v.join('~') : '');
-    const parsePair = (x, lo, hi) => {
-      const m = String(x).match(/^\s*(\d+)\s*[~\-]\s*(\d+)\s*$/);
-      if (!m) return null;
-      const a = Math.max(lo, Math.min(hi, parseInt(m[1], 10))); const b = Math.max(lo, Math.min(hi, parseInt(m[2], 10)));
-      return [Math.min(a, b), Math.max(a, b)];
-    };
+    const parsePair = (x, lo, hi) => readRange(x)?.map((n) => clip(Math.trunc(n), lo, hi));
     const fxStr = (arr) => (Array.isArray(arr) ? arr : []).map((e) => `${e?.set ?? ''} = ${e?.expr ?? ''}`).join('; ');
-    const parseFx = (x) => {
-      const out = [];
-      for (const seg of String(x).split(';')) {
-        const m = seg.trim().match(/^([A-Za-z_][\w]*)\s*=\s*(.+)$/);
-        if (m) out.push({ set: m[1], expr: m[2].trim() });
-      }
-      return out;
-    };
     wrap.appendChild(h('header', { class: 'sce-board-head' },
       h('div', {}, h('h3', {}, '의뢰판'),
         h('p', {}, '표시 정보, 게시 규격, 보충 주기, 수락·취소 효과를 순서대로 설정해요.')),
@@ -12731,26 +12707,21 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         }, { cls: 'sce-w-full', ph: '심부름, 기초, 필드, 위험, 중대' }),
           '쉼표로 구분해 허용할 등급 이름을 적어요. 목록 밖 등급은 시스템이 거부해요.', true),
         field('보수 밴드', bindInput(Q.bands ? Object.entries(Q.bands).map(([g, [a, b]]) => `${g} ${a}~${b}`).join(', ') : '', (x) => {
-          const bands = {};
-          for (const seg of x.split(',')) {
-            const m = seg.trim().match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*~\s*(\d+(?:\.\d+)?)$/); // 소수 밴드도 (v1.14.9 — 전엔 0.5~3이 안 걸려 조용히 삭제됐다)
-            if (m) bands[m[1]] = [Number(m[2]), Number(m[3])];
-          }
-          if (Object.keys(bands).length) Q.bands = bands; else delete Q.bands; rerender();
+          setOr(Q, 'bands', readBands(x)); rerender();
         }, { cls: 'sce-w-full', ph: '심부름 50~200, 기초 150~500, 필드 500~1500' }),
           '각 등급의 최소~최대 보수를 시스템이 강제해 과도한 보상을 막아요.', true))));
 
     wrap.appendChild(section('03', '게시 흐름', '의뢰가 붙어 있는 기간과 새 의뢰를 보충하는 시점을 조절해요.',
       h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
-        field('기한 범위', bindInput(pairStr(Q.days), (x) => { const p = parsePair(x, 1, 365); if (p) Q.days = p; else delete Q.days; rerender(); },
+        field('기한 범위', bindInput(pairStr(Q.days), (x) => { setOr(Q, 'days', parsePair(x, 1, 365)); rerender(); },
           { cls: 'sce-w-s', ph: '1~30' }), '수락 후 완료까지 허용할 일수예요.'),
-        field('게시 유지', bindInput(pairStr(Q.postDays), (x) => { const p = parsePair(x, 1, 365); if (p) Q.postDays = p; else delete Q.postDays; rerender(); },
+        field('게시 유지', bindInput(pairStr(Q.postDays), (x) => { setOr(Q, 'postDays', parsePair(x, 1, 365)); rerender(); },
           { cls: 'sce-w-s', ph: '3~10' }), '이 기간이 지나면 게시물만 내려가요. 시간 체계가 없으면 턴 수로 계산해요.'),
-        field('게시 상한', bindInput(Q.maxOffers ?? '', (x) => { const n = parseInt(x, 10); if (isFinite(n)) Q.maxOffers = Math.max(3, Math.min(12, n)); else delete Q.maxOffers; rerender(); },
+        field('게시 상한', bindInput(Q.maxOffers ?? '', (x) => { setOr(Q, 'maxOffers', clip(whole(x), 3, 12)); rerender(); },
           { cls: 'sce-w-s', ph: '6' }), '동시에 붙어 있을 수 있는 의뢰 수예요. 3~12.'),
-        field('보충 기준', bindInput(Q.minOffers ?? '', (x) => { const n = parseInt(x, 10); if (isFinite(n)) Q.minOffers = Math.max(0, Math.min(12, n)); else delete Q.minOffers; rerender(); },
+        field('보충 기준', bindInput(Q.minOffers ?? '', (x) => { setOr(Q, 'minOffers', clip(whole(x), 0, 12)); rerender(); },
           { cls: 'sce-w-s', ph: '2' }), '게시 수가 이 값 아래로 내려가면 다음 보충 시점에 채워요.'),
-        field('보충 간격', bindInput(Q.refillEvery ?? '', (x) => { const n = parseInt(x, 10); if (isFinite(n)) Q.refillEvery = Math.max(1, Math.min(20, n)); else delete Q.refillEvery; rerender(); },
+        field('보충 간격', bindInput(Q.refillEvery ?? '', (x) => { setOr(Q, 'refillEvery', clip(whole(x), 1, 20)); rerender(); },
           { cls: 'sce-w-s', ph: '3' }), '새 의뢰를 확인하는 턴 간격이에요. 1~20.'),
         h('div', { class: 'sce-board-toggle' },
           h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '메인 서사에 게시 목록 전달'),
@@ -12759,9 +12730,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     wrap.appendChild(section('04', '수락과 취소', '버튼을 눌렀을 때 함께 바뀔 변수를 식으로 지정해요.',
       h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
-        field('수락 효과', bindInput(fxStr(Q.accept), (x) => { const a = parseFx(x); if (a.length) Q.accept = a; else delete Q.accept; rerender(); },
+        field('수락 효과', bindInput(fxStr(Q.accept), (x) => { setOr(Q, 'accept', readSets(x)); rerender(); },
           { cls: 'sce-w-l', ph: 'stamina = stamina - 5; renown = renown + 1' }), '세미콜론으로 나눠 여러 효과를 쓸 수 있고 pay·days·grade를 읽을 수 있어요.'),
-        field('취소 효과', bindInput(fxStr(Q.cancel), (x) => { const a = parseFx(x); if (a.length) Q.cancel = a; else delete Q.cancel; rerender(); },
+        field('취소 효과', bindInput(fxStr(Q.cancel), (x) => { setOr(Q, 'cancel', readSets(x)); rerender(); },
           { cls: 'sce-w-l', ph: 'renown = max(renown - 3, 0)' }), scalars.length ? `사용 가능한 변수: ${scalars.slice(0, 8).map((v) => v.id).join(', ')}${scalars.length > 8 ? ' …' : ''}` : '효과에 사용할 일반 변수가 없어요.'))));
 
     wrap.appendChild(section('05', '게시 지침과 노출', '어떤 의뢰가 만들어지고 어느 장소에서 버튼이 보일지 정해요.',
@@ -12869,7 +12840,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const cats = (Array.isArray(M.categories) ? M.categories : []).map((c) => (typeof c === 'string' ? c : c?.label)).filter(Boolean);
     const mapFog = M.fog === true;
     const fogOn = (isMain ? M.fog : (S.fog ?? M.fog)) === true;   // 고친 장의 안개 (장마다 켜고 끌 수 있다)
-    const n2 = (x) => { const v = Number(x); return isFinite(v) ? Math.max(0, Math.min(100, Math.round(v * 10) / 10)) : null; };
+    const n2 = (x) => { const v = readNum(x); return v === null ? null : clip(Math.round(v * 10) / 10, 0, 100); };
     const numInput = (val, apply, ph = '') => bindInput(val ?? '', (x) => { const v = n2(x); apply(v); rerender(); }, { type: 'number', ph, cls: '' });
     const catSelect = (val, apply) => bindSelect(val ?? '', [['', '(분류 없음)'], ...cats.map((c) => [c, c])], (x) => { apply(x || undefined); rerender(); });
     // 공개 조건 — true(처음부터) / 없음(가 봐야) / 식
@@ -12914,7 +12885,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
         field('지도 이름', bindInput(M.label, (x) => { M.label = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '지도' }), '버튼과 패널 제목에 보여요.'),
         field('아이콘', bindInput(M.icon, (x) => { M.icon = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '🗺️' }), '버튼 아이콘이에요.'),
-        field('세로 비율', bindInput(M.ratio ?? '', (x) => { const r = Number(x); if (x !== '' && isFinite(r)) M.ratio = Math.max(0.4, Math.min(2.5, r)); else delete M.ratio; rerender(); },
+        field('세로 비율', bindInput(M.ratio ?? '', (x) => { setOr(M, 'ratio', clip(readNum(x), 0.4, 2.5)); rerender(); },
           { type: 'number', cls: 'sce-w-s', ph: '1' }), '세로 ÷ 가로. 1은 정사각, 1.3은 세로로 긴 지도예요.'),
         field('배경 그림', bindInput(M.bg, (x) => { M.bg = x.trim() || undefined; rerender(); }, { cls: 'sce-w-m', ph: '카드 에셋 이름 (선택)' }),
           '카드에 넣은 이미지 에셋 이름이에요. 비우면 종이 지도 바탕을 써요. 아래 미리보기에도 깔려서 그림을 보며 찍을 수 있어요.'),
@@ -13000,7 +12971,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             rerender();
           }, { cls: 'sce-w-s', ph: 'upper' }), 'sheet-id'), '영문·숫자·_·- . 문과 번들 조각이 이 이름으로 장을 찾아요 (main은 첫 장).'),
           field('배경 그림', bindInput(S.bg, (x) => { S.bg = x.trim() || undefined; rerender(); }, { cls: 'sce-w-m', ph: '카드 에셋 이름 (선택)' }), '이 장의 그림이에요. 아래 미리보기에도 깔려요.'),
-          field('세로 비율', bindInput(S.ratio ?? '', (x) => { const v = Number(x); if (x !== '' && isFinite(v)) S.ratio = Math.max(0.4, Math.min(2.5, v)); else delete S.ratio; rerender(); },
+          field('세로 비율', bindInput(S.ratio ?? '', (x) => { setOr(S, 'ratio', clip(readNum(x), 0.4, 2.5)); rerender(); },
             { type: 'number', cls: 'sce-w-s', ph: '1' }), '세로 ÷ 가로. 그림의 비율과 맞춰야 핀이 안 밀려요.'),
           field('안개', tag(bindSelect(S.fog === true ? 'on' : S.fog === false ? 'off' : '', [['', `지도 설정 따름 (지금: ${mapFog ? '켬' : '끔'})`], ['on', '켬'], ['off', '끔']],
             (x) => { if (x === 'on') S.fog = true; else if (x === 'off') S.fog = false; else delete S.fog; rerender(); }), 'sheet-fog'), '이 장만 따로 정할 수 있어요 (도시는 다 보이고 던전만 안개).'),
@@ -13274,20 +13245,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         // 범위 표기 = 자율형 (우리 쪽 v1.7.x — 개조본 이식 뒤 되살림)
         field('턴당 새 글', bindInput(
           Array.isArray(B.postsPerTurn) ? B.postsPerTurn.join('~') : (B.postsPerTurn ?? ''), (x) => {
-            const m = x.match(/^\s*(\d+)\s*[~\-]\s*(\d+)\s*$/);
-            if (m) {
-              const lo = Math.max(1, Math.min(6, parseInt(m[1], 10)));
-              B.postsPerTurn = [lo, Math.max(lo, Math.min(6, parseInt(m[2], 10)))];
-            } else {
-              const n = parseInt(x, 10);
-              if (isFinite(n)) B.postsPerTurn = Math.max(0, Math.min(6, n)); else delete B.postsPerTurn;
-            }
-            rerender();
+            const two = /[~\-–]/.test(x.trim().slice(1)) ? readRange(x, '4~5') : null;
+            setOr(B, 'postsPerTurn', two ? two.map((n) => clip(Math.trunc(n), 1, 6)) : clip(whole(x), 0, 6)); rerender();
           }, { cls: 'sce-w-s', ph: '2' }),
         '숫자(0~6) = 서사에 반응할 때만. "4~5"처럼 범위 = 매턴 그만큼, 대부분 주인공과 무관한 세계의 글 (자율형)'),
         field('보존 글 수', bindInput(B.maxPosts ?? '', (x) => {
-          const n = parseInt(x, 10); if (isFinite(n)) B.maxPosts = Math.max(4, Math.min(40, n));
-          else delete B.maxPosts; rerender();
+          setOr(B, 'maxPosts', clip(whole(x), 4, 40)); rerender();
         }, { cls: 'sce-w-s', ph: '20' }), '이 수를 넘으면 오래된 글부터 정리해요. 4~40 사이로 설정해요.'))));
 
     wrap.appendChild(section('02', '게시판 주제',
@@ -13332,9 +13295,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           rerender();
         }, { cls: 'sce-w-m', ph: '(비우면 끔) 예: 현재 화제' }), '기사 슬롯의 제목이에요. 비우면 기능이 꺼져요.'),
         B.hot ? field('갱신 주기(턴)', bindInput(B.hot.every ?? '', (x) => {
-          const n = parseInt(x, 10);
-          if (isFinite(n)) B.hot.every = Math.max(2, Math.min(20, n)); else delete B.hot.every;
-          rerender();
+          setOr(B.hot, 'every', clip(whole(x), 2, 20)); rerender();
         }, { cls: 'sce-w-s', ph: '5' }), '2~20턴. 비우면 5턴마다.') : null,
         B.hot ? field('기사 지침', bindArea(B.hot.guide, (x) => { B.hot.guide = x || undefined; rerender(); },
           '예: S랭크 헌터 동향, 게이트 브레이크 활약담, 협회 발표, 길드 스캔들 — 주인공과 무관한 세계급 화제'),
@@ -13445,10 +13406,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     wrap.appendChild(section('02', '선톡과 통신', '상대가 먼저 연락하는 빈도와 통신이 가능한 상황을 정해요.',
       h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
         field('선톡 확률', bindInput(M.firstChance ?? '', (x) => {
-          const n = parseFloat(x); if (isFinite(n)) M.firstChance = Math.max(0, Math.min(1, n)); else delete M.firstChance; rerender();
+          setOr(M, 'firstChance', clip(readRate(x), 0, 1)); rerender();
         }, { cls: 'sce-w-s', ph: '0.25' }), '턴마다 상대가 먼저 문자를 보낼 확률이에요. 0이면 선톡을 꺼요.'),
         field('선톡 쿨다운', bindInput(M.cooldown ?? '', (x) => {
-          const n = parseInt(x, 10); if (isFinite(n)) M.cooldown = Math.max(0, Math.min(20, n)); else delete M.cooldown; rerender();
+          setOr(M, 'cooldown', clip(whole(x), 0, 20)); rerender();
         }, { cls: 'sce-w-s', ph: '3' }), '같은 방이 다시 선톡하기까지 기다릴 턴 수예요.'),
         field('통신 조건', bindInput(M.when, (x) => { M.when = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '예: not in_gate (비우면 항상)' }),
@@ -14063,11 +14024,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const others = schema.checks.filter((o) => o && o.id && o !== c && !fightOn(o));
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-roll' },
         checkField('상대 게이지 크기', bindInput(f.gauge ?? '', (x) => {
-          const t = String(x).trim(); if (!t) delete f.gauge; else { const n = Number(t); f.gauge = Number.isFinite(n) && String(n) === t ? n : t; } rerender();
+          setOr(f, 'gauge', readCalc(x)); rerender();
         }, { cls: 'sce-w-m', ph: '30 + opp_n * 25' }), '숫자 또는 식. 등급 gain이 여기까지 쌓이면 결착 — 클수록 라운드가 길어져요.'),
         checkField('반격 판정', bindSelect(f.reply ?? '', [['', '(없음 — 주인공만 때림)'], ...others.map((o) => [o.id, `${o.label || o.id} (${o.id})`])],
           (v) => { if (v) f.reply = v; else delete f.reply; rerender(); }), '상대가 되받아치는 비트를 굴릴 평판정(회피·방어). 전투 안무가 달린 판정은 못 써요.'),
-        checkField('방치 턴', bindInput(f.idleTurns ?? '', (x) => { const n = parseInt(String(x).trim(), 10); if (Number.isInteger(n) && n >= 1) f.idleTurns = n; else delete f.idleTurns; rerender(); },
+        checkField('방치 턴', bindInput(f.idleTurns ?? '', (x) => { const n = whole(x); setOr(f, 'idleTurns', n >= 1 ? n : null); rerender(); },
           { cls: 'sce-w-s', ph: '8' }), '⚔ 없이 이만큼 지나면 교전을 정리해요 (기본 8).')));
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-grade' },
         checkField('상대 이름', bindInput(f.foe ?? '', (x) => { if (x && x.trim()) f.foe = x; else delete f.foe; rerender(); }, { cls: 'sce-w-l', ph: '(선택) {변수} 가능 — 예: {target} 또는 산적 두목' }),
@@ -14106,8 +14067,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         '쉼표로 구분, 활용형으로("막는, 막아"). 글에서 가장 뒤에 나온 낱말의 유형이 그 턴의 수예요.', 'is-wide'))));
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-roll' }, ...fightMod.FOE_MOVES.map((k) => checkField(`상대 수 가중치 — ${fightMod.FOE_LABEL[k]}`,
         bindInput(f.foeMoves?.[k] ?? '', (x) => {
-          const t = String(x).trim(); const n = Number(t);
-          if (t && Number.isFinite(n) && n >= 0) { f.foeMoves = f.foeMoves || {}; f.foeMoves[k] = n; } else if (f.foeMoves) { delete f.foeMoves[k]; if (!Object.keys(f.foeMoves).length) delete f.foeMoves; }
+          const n = readNum(x);
+          if (n !== null && n >= 0) { f.foeMoves = f.foeMoves || {}; f.foeMoves[k] = n; } else if (f.foeMoves) { delete f.foeMoves[k]; if (!Object.keys(f.foeMoves).length) delete f.foeMoves; }
           rerender();
         }, { cls: 'sce-w-s', ph: String(fightMod.DEFAULT_FOE_MOVES[k]) }), k === 'attack' ? '기본 비율 위에 판세가 얹혀요 — 전부 탐색이면 공방 없는 전투가 돼요.' : ''))));
       const hasLeave = (schema.actions || []).some((a) => a && (a.fightEnd === true || (typeof a.fightEnd === 'string' && a.fightEnd.trim())));
@@ -14151,9 +14112,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           checkField('보정식', bindInput(c.mod, (x) => { c.mod = String(x).trim() || undefined; rerender(); }, { cls: 'sce-w-m', ph: '(비우면 0) str_mod' }),
             '변수·파생값을 읽는 보너스 식입니다. rand는 사용할 수 없습니다.'),
           checkField('목표치', bindInput(c.vs, (x) => {
-            const t = String(x).trim();
-            if (!t) { c.vs = undefined; } else { const n = Number(t); c.vs = isFinite(n) && String(n) === t ? n : t; }
-            rerender();
+            c.vs = readCalc(x) ?? undefined; rerender();
           }, { cls: 'sce-w-s', ph: 'dc 또는 13' }),
             '숫자나 수식입니다. 비우면 목표치 없이 판정합니다.'))));
       c.grades = c.grades || [];
@@ -14174,7 +14133,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               '판정 결과에 표시할 이름입니다.'),
             // 유효량 (v1.14.15) — 전투 안무가 켜진 판정만. 이 등급이 상대 게이지에 쌓는 양. 0이면 빗나감
             c.fight && typeof c.fight === 'object' ? checkField('유효량 (gain)', bindInput(g.gain ?? '', (x) => {
-              const n = Number(String(x).trim()); if (String(x).trim() && Number.isFinite(n) && n >= 0) g.gain = n; else delete g.gain; rerender();
+              const n = readNum(x); setOr(g, 'gain', n >= 0 ? n : null); rerender();
             }, { cls: 'sce-w-s', ph: '0' }), '이 등급이 상대 게이지에 쌓는 양. 0·빈칸이면 빗나감. 하나는 0보다 커야 결착이 나요.') : null),
           h('div', { class: 'sce-check-effect-group' },
             h('div', { class: 'sce-check-subtitle' }, '상태 효과'),
@@ -14356,10 +14315,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       for (const [key, label, lo, hi, ph, meaning] of RF) {
         const cur = Array.isArray(SR[key]) ? SR[key].join(', ') : '';
         rangeGrid.appendChild(timeField(`${label} 범위`, bindInput(cur, (x) => {
-          const nums = String(x).split(/[,~\-\s]+/).map((n) => n.trim()).filter(Boolean).map(Number);
-          if (nums.length === 2 && nums.every((n) => isFinite(n))) SR[key] = [Math.floor(nums[0]), Math.floor(nums[1])];
-          else delete SR[key];
-          rerender();
+          setOr(SR, key, readRange(x.split(/[,，~\-\s]+/).filter(Boolean).join('~'), ph)?.map(Math.floor)); rerender();
         }, { cls: 'sce-w-s', ph }), `예: ${ph} = ${meaning} · 허용 ${lo}~${hi} · 비우면 고정`));
       }
       randomBody.push(rangeGrid);
@@ -14386,7 +14342,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           rerender();
         }, { cls: 'sce-w-m', ph: '수업, 강의' }), '서사·유저 글에 나온 턴 (쉼표로 여러 개)'),
         timeField('분', bindInput(String(p.min ?? ''), (x) => {
-          const n = Number(x); p.min = isFinite(n) && n >= 0 ? Math.floor(n) : 0; rerender();
+          p.min = Math.max(0, whole(x) ?? 0); rerender();
         }, { cls: 'sce-w-s', ph: '60' }), '한 시간 60 · 반나절 360 · 하루 1440'),
         timeField('방식', bindSelect(p.mode === 'add' ? 'add' : 'set', [
           ['set', '고정 — AI 추정을 버리고 이 값'], ['add', '더하기 — AI 추정 위에 얹기'],
@@ -18641,9 +18597,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const num = (k, label, help) => {
       const [lo, hi] = vnMod.VN_RANGES[k];
       return field(label, mark(bindInput(V[k] ?? '', (x) => {
-        const n = Number(x);
-        if (String(x).trim() === '' || !isFinite(n)) delete V[k]; else V[k] = Math.max(lo, Math.min(hi, n));
-        rerender();
+        setOr(V, k, clip(readNum(x), lo, hi)); rerender();
       }, { type: 'number', cls: 'sce-w-s', ph: String(D[k]) }), k), `${help} (${lo}~${hi}%)`);
     };
     body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
@@ -18925,7 +18879,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const kept = captureScroll();
     try { renderBody(); } finally { restoreScroll(kept); }
   }
-  const paint = makeRedraw({ root, draw, keepScroll: () => { const kept = captureScroll(); return () => restoreScroll(kept); } });
+  const paint = makeRedraw({ root, draw, keepScroll: () => { const kept = captureScroll(); return () => restoreScroll(kept); }, carry: carryUnread });
   function render() { paint.render(); }
   function renderBody() {
     root.innerHTML = '';
@@ -18988,8 +18942,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   }
 
   function escText(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
-  function num(x) { const n = Number(x); return isFinite(n) ? n : 0; }
-  function numOrNull(x) { if (x === '' || x == null) return null; const n = Number(x); return isFinite(n) ? n : null; }
+  function num(x) { return readNum(x) ?? 0; }   // 못 읽는 글이면 던진다 — 칸(commit)이 받아 옛값을 두고 말한다 (v1.59.0). 전엔 1,000이 0이 됐다
+  function numOrNull(x) { return readNum(x); }
   function smartVal(sch, id, raw) {
     const def = sch.vars.find((v) => v.id === id);
     if (!def) return raw;

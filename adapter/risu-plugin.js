@@ -6233,6 +6233,8 @@
         const body = ta.value.trim();
         if (!body || msgrBusy) return;
         if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }   // 턴 중에 적으면 응답이 덮어 사라진다 (v1.41.0)
+        const can = msgrMod.canSend(schema, session.current, room.id);   // when이 닫힌 곳(게이트 안)에서는 안 닿는다 (v1.59.0, 톡방 앱과 같은 자) — 쓰던 글은 남는다
+        if (!can.ok) { gameNotice = `🔒 ${can.reason}`; renderGamePanel(); return; }
         msgrMod.userMsg(schema, session.current, room.id, body);
         msgrView.draft = '';
         await boardSaveNow('메신저 발신');

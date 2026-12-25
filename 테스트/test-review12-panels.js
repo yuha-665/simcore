@@ -177,6 +177,9 @@ async function browserPart() {
       await p.click('.scm-pick:has-text("아린")'); await T.press('만들기'); await T.wait(60); await p.evaluate(() => { M.auto = '{"msgr":[{"id":1,"msgs":[{"from":"아린","body":"잘 받았어요.\\n아린 드림"}]}]}'; });
       await p.click('#sc-game textarea'); await p.keyboard.type('아린에게'); await p.keyboard.press('Shift+Enter'); await p.keyboard.type('잘 지내지?'); await p.keyboard.press('Enter'); await T.wait(120);
       ck('★ 편지가 쓴 대로 줄을 바꿔 보인다', J(await p.$$eval('#sc-game .scm-body', (l) => l.map((x) => x.innerText))) === J(['아린에게\n잘 지내지?', '잘 받았어요.\n아린 드림']), J(await p.$$eval('#sc-game .scm-body', (l) => l.map((x) => x.innerText))));
+      await p.evaluate(() => { M.now().vars.gate = true; }); const c0 = await p.evaluate(() => M.calls); await p.fill('#sc-game textarea', '게이트 안이야'); await T.press('보내기'); await T.wait(80);
+      const cut = { n: (await T.now()).msgr.rooms[0].msgs.length, calls: await p.evaluate(() => M.calls) - c0, kept: await p.inputValue('#sc-game textarea'), told: /닿지 않아요/.test(await T.see()) }; ck('★ 연락이 안 닿는 곳에서는 안 보내지고, 까닭을 알리고, 쓰던 글은 남는다', cut.n === 2 && !cut.calls && cut.kept === '게이트 안이야' && cut.told, J(cut));
+      await p.evaluate(() => { M.now().vars.gate = false; }); await T.press('보내기'); await T.wait(120); ck('다시 닿으면 보내진다', (await T.now()).msgr.rooms[0].msgs.length === 4, '');
       await p.close();
     }),
 

@@ -114,9 +114,9 @@ async function play(ops) {
   const last = (c) => { const l = replies(c).at(-1); return l && !c.message.slice(l[1] + 1).some((m) => !m.isComment) && c.message[l[1] - 1]?.role === 'user' ? l : null; };   // 리롤할 수 있는 끝 응답
   const steps = {
     send: (o) => { const c = w.chat(), t = simp() ? null : truth(c); if (t && o.cmd) { t.gold += 7; t.touched = true; } return turn(o, (r, h) => w.send((o.cmd ? '/금화 +7\n' : '') + '간다 ' + o.n, r, h), t && C(t)); },
-    reroll: (o) => { const c = w.chat(); if (!last(c)) return 'skip'; return turn(o.at === 'build' && (simp() || (o.to === 'chat' && replies(c).length === 1)) ? { ...o, at: 'wait' } : o, (r, h) => w.reroll(r, h), simp() ? null : C(truth(c, 1))); },   // 심코어를 안 쓰는 봇의 리롤 · 두 채팅이 다 "간다" 하나로 끝나 있을 때도 같다
-    // 응답이 하나도 없는 채팅의 짧은 말("간다")을 다시 보내고 프롬프트를 짜는 사이에 옮기는 것만은 주인을 알 길이 없다 — 그 나들이는 답을 기다릴 때로 미룬다
-    resend: (o) => (w.chat().message.at(-1)?.role === 'user' ? turn(o.at === 'build' && !replies(w.chat()).length ? { ...o, at: 'wait' } : o, (r, h) => w.generate(r, h), simp() ? null : C(truth(w.chat()))) : 'skip'),
+    reroll: (o) => { const c = w.chat(); if (!last(c)) return 'skip'; return turn(o.at === 'build' && (simp() || (o.to === 'chat' && replies(c).length === 1) || (late.has(c.id) && mid.has(c.id))) ? { ...o, at: 'wait' } : o, (r, h) => w.reroll(r, h), simp() ? null : C(truth(c, 1))); },   // 심코어를 안 쓰는 봇의 리롤 · 두 채팅이 다 "간다" 하나로 끝나 있을 때도 같다
+    // 짧은 말("간다")을 다시 보내고 프롬프트를 짜는 사이에 똑같은 말로 끝난 채팅(분기의 원본)으로 옮기거나, 견줄 앞 응답이 없으면 주인을 알 길이 없다 — 그 나들이는 답을 기다릴 때로 미룬다
+    resend: (o) => (w.chat().message.at(-1)?.role === 'user' ? turn(o.at === 'build' && (o.to === 'chat' || !replies(w.chat()).length) ? { ...o, at: 'wait' } : o, (r, h) => w.generate(r, h), simp() ? null : C(truth(w.chat()))) : 'skip'),
     // 가운데 글을 지우고 → 마지막 응답에서 분기하고 → 거기서 바로 리롤했다가 멈추거나 실패하는 셋이 겹치면 되돌아온 응답의 저장본을 못 찾는다(분기인 줄 알 때는 벌써 떼어 낸 뒤다) — 알려진 틈
     stop: async (o) => { const c = w.chat(); if (!last(c) || (late.has(c.id) && mid.has(c.id))) return 'skip'; const n = w.calls.length; await w.run(w.reroll(`금화 ${o.n}개를 얻었다. 멈춘다.`, { stream: true, chunks: 4, gap: 140, stopAt: 2 + (o.n % 3) })); await w.pass(2500); mirror.delete(c.id); if (!simp() && w.calls.length !== n) return '멈춘 리롤에 보조를 불렀다'; },
     rerollFail: async (o) => { const c = w.chat(); if (!last(c) || (late.has(c.id) && mid.has(c.id))) return 'skip'; await w.run(w.reroll('x', { stream: !!o.s, fail: true })); await w.pass(900); mirror.delete(c.id); },

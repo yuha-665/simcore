@@ -2353,6 +2353,7 @@
         if (Date.now() - greetPeek >= 500) { greetPeek = Date.now(); await capWait(syncToView(), VIEW_SYNC_CAP_MS); }
         if (session && (viewLen > 0 || lastOutIndex >= 0 || session.sent !== null || typed?.sess) && isGreeting(content)) seeSoon(() => true, 300, 100);   // 인사말만 그려진다 — 새 채팅일 수 있다. 답을 기다리는 중에도 만든다 (v1.59.0)
         else if (session && lastOutIndex >= 0 && !turnOf(session)) seeSoon();   // 유저 글만 그려진다 — 응답을 다 지웠을 수 있다. 마지막 응답도 같이 그려지면 그만둔다
+        else if (session && lastOutIndex >= 0 && !turn.seen) seeSoon(() => !(turnOf(session) && turn.seen), 1000);   // 기다리는 중에도 — 답이 실패한 뒤 지웠을 수 있다
       }
       if (schema?.statusUI?.start !== true || schema.statusUI.mode === 'off' || !isGreeting(content)) return '';
       await capWait(syncToViewOnce(true), VIEW_SYNC_CAP_MS);
@@ -2994,7 +2995,7 @@
     const mine = await owns(typed, sure === 2 ? 2 : 1);
     const asks = sure === 2 && here.chat.message.at(-1)?.role === 'user', at = (f) => messages.map((m) => typeof m?.content === 'string' && f(m.content, m.role)).lastIndexOf(true);
     // 그 유저 글이 앞 응답 뒤에 한 칸으로 통째로 실렸나 — "간다"는 "간다 가자"에도, 맨 앞의 "간다"에도 들어 있다
-    const whole = (chat) => { const s = plain(chat.message.at(-1)), b = plain(chat.message[lastReplyAt(chat.message)]).slice(0, 40); return !!s && at((x, role) => role === 'user' && x.trim() === s) > at((x) => !!b && x.includes(b)); };
+    const whole = (chat) => { const s = plain(chat.message.at(-1)), b = plain(chat.message[lastReplyAt(chat.message)]).slice(0, 40); const j = b ? at((x) => x.includes(b)) : -1; return !!s && (!b || j >= 0) && at((x, role) => role === 'user' && x.trim() === s) > j; };
     if (mine || (asks && whole(here.chat))) return mine ?? here;
     const gone = left && Date.now() - left.at < 600000 ? await owns(left, 1) : null;
     if (!gone) return here;
@@ -3070,8 +3071,8 @@
     // 직전 턴의 스트리밍 확정이 남아 있으면 먼저 정산한다 — onSend가 그 위에 서야 한다.
     // turnBusy를 세우기 **전에** (v1.14.10 — 확정의 finally가 turnBusy를 내려 새 턴 내내 가드가 꺼졌다)
     try { await waitSheetForRequest(); } catch { /* 동적 시트 (v1.27.0) — 이미 돌던 갱신(버튼 등)을 기다린다 (상한 뒤엔 옛 칸으로 · 리롤·다른 채팅·턴 아닌 요청은 안 기다림) */ }
-    try { await flushOutputSettle(); } catch (e) { console.log('[simcore] 확정 정산 실패:', e.message); }
     if (adopting) await adopting;   // 못 본 분기가 원본의 지금 값을 베끼는 중이다 — 전송이 그것을 바꾸기 전에
+    try { await flushOutputSettle(); } catch (e) { console.log('[simcore] 확정 정산 실패:', e.message); }
     const held = [turnBusy, turnBusyAt], prior = turn;
     turn = null;   // 여기서 오류가 나도 이 응답을 앞 턴의 자리에 적지 않게 (v1.59.0)
     turnBusy = true; turnBusyAt = Date.now();

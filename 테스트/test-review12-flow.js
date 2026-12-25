@@ -121,6 +121,10 @@ T['③ 지우고 다시 쓴다'] = async () => {
     await w.act('rest'); ck('★ 지운 뒤 단추를 누르면 남은 응답의 상태에서 — 지운 턴의 값이 아니라', g3(w.vars()) === '45/140/1' && w.session().current.meta.armed.rest, J([g3(w.vars()), w.session().current.meta.armed]));
     await w.send('둘 다시', '다른 둘째 장면.'); ck('★ 지운 뒤 걸어 둔 액션이 다시 쓴 글에 반영된다', g3(w.snap('send', 2).vars) === '65/140/1' && /푹 쉬었다/.test(block(w)), g3(w.snap('send', 2).vars));
   }
+  { // 답이 실패한 뒤 하나뿐인 응답까지 지운다 — 유저 글만 남아 번호 달린 글이 안 그려진다
+    const w = await boot({ schema: BOT, screen: true, clock: true, llm: () => ok({ gold: 40 }) }); for (let i = 0; i < 5; i++) await w.run(w.send('말' + i, 'x', { fail: true })); await w.run(w.send('하나', '첫 장면.')); await w.pass(2000); await w.run(w.send('둘', 'x', { fail: true })); await w.pass(2000);
+    w.edit((m) => m.splice(-3)); await w.pass(4000); ck('실패한 말과 하나뿐인 응답을 같이 지우면 처음 상태로', g3(w.vars()) === '50/100/0', g3(w.vars()));
+  }
   { // 한참 가다가 거의 다 지운다 — 고쳐 쓸 창은 요즘 그린 것 가운데서 고른다
     const w = await boot({ schema: BOT, screen: true, clock: true, llm: () => ok({}) }); for (let i = 0; i < 11; i++) { await w.run(w.send('말' + i, i + '째 장면.')); await w.pass(2000); }
     w.edit((m) => m.splice(2)); await w.pass(3000); ck('한참 가다가 첫 응답만 남기고 지워도 그 창에 단추가 돌아온다', /사기/.test(win(w, 1)), win(w, 1));
@@ -363,6 +367,10 @@ T['⑭ 보낸 채팅을 놓치지 않는다'] = async () => {
   for (const more of [false, true]) { // 저장해 두듯 분기만 떠 놓고 원본으로 돌아가 산다 — 분기는 자리도 글도 그대로라 그려진 것으로는 모른다
     const w = await boot({ schema: BOT, llm: () => ok({ gold: 40 }) }); await w.send('하나', '첫 장면.'); await w.show(1); w.branch(1); await w.show(1); if (more) w.newChat('N'); w.go(0, more ? 2 : 1); await w.show(1); await sleep(300); await w.act('buy'); const a = w.vars().gold;
     w.go(0, more ? 1 : 0); await w.show(1); await sleep(300); ck(`떠 놓은 분기는 원본에서 그 뒤에 산 것을 안 물려받는다${more ? ' (새 채팅까지 만들었어도)' : ''}`, a === 130 && w.session().chatId === w.chat().id && g3(w.vars()) === '50/140/1', J([a, w.session().chatId, w.chat().id, g3(w.vars())]));
+  }
+  { // 다시 보내고 프롬프트를 짜는 사이, 같은 말로 끝난 심코어를 안 쓰는 채팅으로
+    const w = await boot({ schema: BOT, chars: [{}, { schema: null, chats: [{ id: 'P', message: [{ role: 'user', data: 'ㄱ' }, { role: 'char', data: '남의 봇의 긴 첫 답이다.' }, { role: 'user', data: '간다' }] }] }], llm: () => ok({ gold: 40 }) }); await w.send('하나', '첫 장면이 길게 이어진다.'); await w.send('간다', 'x', { fail: true });
+    const g = gate(), p = w.generate('둘째 장면.', { build: g }); await sleep(20); w.go(1); await sleep(100); await until(() => !w.session(), 1000); g.open(); await p; await w.settle(); ck('같은 말로 끝난 남의 채팅으로 옮겨도 다시 보낸 말은 보낸 채팅의 턴이다', g3(w.snap('out', 3, A)?.vars) === '50/180/2', outs(w, A));
   }
   { // 심코어를 안 쓰는 봇에서 쓴 말이 떠나온 채팅의 답 없는 말과 같다
     const w = await boot({ schema: BOT, chars: [{}, { schema: null, chats: [{ id: 'P', message: [] }] }], llm: () => ok({ gold: 40 }) }); await w.send('간다', '첫 장면.'); w.chat().message.splice(1, 1); await w.show(0); await sleep(100); w.go(1); await sleep(100); await until(() => !w.session(), 1000);

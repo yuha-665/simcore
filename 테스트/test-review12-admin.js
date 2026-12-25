@@ -64,6 +64,7 @@ async function launch(pw) {
 function mockRisu([chars, kv, args]) {
   const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x))), store = new Map(Object.entries(kv)), nil = async () => null;
   const W = window.W = { store, chars, sel: 0, alerts: [], rep: {}, han: {}, btn: [], shown: false, calls: 0, llm: null, failSet: null }, cur = () => W.chars[W.sel];
+  const every = window.setInterval; window.setInterval = (f, ms, ...a) => every(f, ms >= 1000 ? ms / 10 : ms, ...a);   // 채팅 전환 감지(1.5초마다)를 기다리느라 시험이 길어지지 않게
   window.addEventListener('unhandledrejection', (e) => { (W.rejected ||= []).push(String(e.reason && e.reason.message)); });
   window.Risuai = { getCharacter: async () => clone(cur()), setCharacter: async (c) => { W.chars[W.sel] = clone(c); }, getCurrentCharacterIndex: async () => W.sel, getCurrentChatIndex: async () => cur()?.chatPage || 0,
     getChatFromIndex: async (a, b) => clone(W.chars[a]?.chats?.[b]) ?? null, setChatToIndex: async (a, b, c) => { if (W.chars[a]?.chats[b]) W.chars[a].chats[b] = clone(c); },
@@ -86,9 +87,9 @@ const SRC = fs.readFileSync(R('simcore.plugin.js'), 'utf8');
 async function browserPart() {
   const pw = findPlaywright(), b = pw && await launch(pw);
   if (!b) { console.log('(플레이라이트가 없어 크롬 시험은 건너뜀)'); return; }
-  const errors = [];
+  const errors = [], jobs = [];
   async function open(chars, { store = {}, args = {}, show = true } = {}) {
-    const p = await b.newPage({ viewport: { width: 1280, height: 900 } }); p.setDefaultTimeout(4000); p.on('pageerror', (e) => errors.push(e.message));
+    const p = await b.newPage({ viewport: { width: 1280, height: 900 } }); p.setDefaultTimeout(8000); p.errs = []; p.on('pageerror', (e) => { p.errs.push(e.message); errors.push(e.message); });
     await p.setContent('<!DOCTYPE html><html><body></body></html>'); await p.evaluate(mockRisu, [chars, store, args]);
     await p.addScriptTag({ content: SRC }); await p.waitForFunction(() => window.W && !!W.open && !!W.han.output);
     if (show) await p.evaluate(() => W.open());
@@ -96,11 +97,11 @@ async function browserPart() {
       see: async (sel) => ((await p.textContent(sel)) || '').replace(/\s+/g, ' ').trim(), file: (sel, o) => p.setInputFiles(sel, { name: 'f.json', mimeType: 'application/json', buffer: Buffer.from(typeof o === 'string' ? o : J(o)) }),
       ed: (t) => p.locator('#sc-editor button:visible', { hasText: t }), until: (f, a) => p.waitForFunction(f, a) });
   }
-  const part = async (name, fn) => { try { await fn(); } catch (e) { ck(`${name} — 끝까지 돈다`, false, e.message.split('\n')[0]); } };
+  const part = (name, fn) => jobs.push(async () => { try { await fn(); } catch (e) { ck(`${name} — 끝까지 돈다`, false, e.message.split('\n')[0]); } });   // 묶음끼리는 남남이라 아래에서 넷씩 같이 돌린다
   const openChat = async (p) => { await p.floor('top'); const x = p.locator('.sce-first-install-close:visible'); if (await x.count()) await x.click(); await p.ed('대화').first().click(); await p.nap(); };
   const say = async (p, text, btn = /^보내기$/) => { await p.locator('#sc-editor textarea.sce-chat-input:visible').first().fill(text); await p.ed(btn).last().click(); };
 
-  await part('모양이 틀린 스키마', async () => {
+  part('모양이 틀린 스키마', async () => {
     const EFF = { set: 'hp', expr: 'hp + 1' }, base = S('봇', [V('hp', 10)]), bad = { ...S('남의 봇', [V('gold', 1)]), actions: [{ id: 'w', label: '일', effects: { set: 'gold', expr: '1' } }] };
     { // 빈 봇의 대화 — 스키마를 통째로 보내면서 효과를 배열 없이
       const p = await open([char('A', '가')]); await openChat(p);
@@ -114,7 +115,7 @@ async function browserPart() {
       await p.evaluate(([x, y]) => { W.llm = () => (W.calls === 1 ? x : y); }, [{ add: { actions: [{ id: 'go', label: '가기', effects: EFF }] } }, { add: { actions: [{ id: 'go', label: '가기', effects: [EFF] }] } }].map(J));
       await say(p, '쉬는 단추', /정리해서 반영/); await p.until(() => W.calls >= 2).catch(() => {}); await p.nap(200);
       const put = p.ed('선택한'); if (await put.count()) await put.first().click(); await p.nap(150); await p.go('work');
-      ck('★ 정리해서 반영 — 틀린 모양은 다시 시키고, 고친 것은 [반영]이 눌린다', await p.evaluate(() => W.calls) === 2 && /아직 반영하지 않은 변경/.test(await p.see('#sc-work-warn')) && !errors.length, J([await p.evaluate(() => W.calls), errors.splice(0)])); await p.close();
+      ck('★ 정리해서 반영 — 틀린 모양은 다시 시키고, 고친 것은 [반영]이 눌린다', await p.evaluate(() => W.calls) === 2 && /아직 반영하지 않은 변경/.test(await p.see('#sc-work-warn')) && !p.errs.length, J([await p.evaluate(() => W.calls), p.errs])); await p.close();
     }
     { // 그런 스키마가 깔린 봇 — 패널이 열리고 되돌릴 수 있다
       const p = await open([char('A', '가', { globalLore: [sim(base), lore('마을', '내 글')] }), char('B', '나', { globalLore: [sim(bad)] })]);
@@ -128,6 +129,28 @@ async function browserPart() {
     }
   });
 
+  // AI가 답하는 몇십 초 동안 다른 봇을 보러 가는 것 — 답이 그 봇의 저장 칸을 덮어 대화와 설정집이 영영 사라졌다
+  part('답을 기다리다 다른 봇으로', async () => {
+    const chatsB = { current: { id: 'cB', title: '나 상담', msgs: [{ role: 'user', text: '나 봇의 대화', ts: 1 }] }, shelf: [{ id: 'old', title: '지난 것', msgs: [{ role: 'user', text: '지난 대화', ts: 1 }], at: 1 }] };
+    const bibleB = { v: 1, title: '나 설정집', premise: '석 달 동안 정리한 것', sections: [{ id: 'hero', kind: 'character', name: '주인공', keys: [], always: true, body: '전문' }] };
+    const two = () => [char('A', '가', { globalLore: [sim(S('가 봇', [V('hp', 1)]))] }), char('B', '나', { globalLore: [sim(S('나 봇', [V('mp', 1)]))] })], store = { 'sim:chats:B': J(chatsB), 'sim:bible:B': J(bibleB) };
+    const got = (p, k) => p.evaluate((x) => JSON.parse(W.store.get(x) || 'null'), k), hold = (p) => p.evaluate(() => { W.llm = () => new Promise((r) => { W.answer = r; }); });
+    for (const back of [false, true]) {   // 닫고 옮기기만 / 옮긴 봇에서 패널까지 열기 (편집기가 새로 선다)
+      const how = back ? '옮긴 봇에서 패널을 열어도' : '옮기기만 해도';
+      const p = await open(two(), { store }); await openChat(p); await hold(p); await say(p, '가 봇에 마을을 넣자'); await p.until(() => !!W.answer); await p.nap(450);
+      await p.click('#sc-close'); await p.evaluate(() => { W.sel = 1; }); await p.nap(260); if (back) { await p.evaluate(() => W.open()); await p.nap(); }
+      await p.evaluate(() => W.answer('좋아요. 마을은 이렇게 나눠 볼게요.')); await p.nap(550); const a = await got(p, 'sim:chats:A'), b0 = await got(p, 'sim:chats:B');
+      ck(`★ 대화 — ${how} 그 봇의 대화는 그대로다`, b0.current.msgs[0].text === '나 봇의 대화' && b0.shelf.length === 1, J(b0)); ck(`★ 대화 — ${how} 답은 원래 봇에 남는다`, a?.current.msgs.length === 2 && /마을은 이렇게/.test(a.current.msgs[1].text), J(a));
+      if (back) { await openChat(p); const t = await p.see('#sc-editor'); ck('옮긴 봇의 화면에 남의 대화가 안 뜬다', /나 봇의 대화/.test(t) && !/마을을 넣자/.test(t), ''); } await p.close();
+      const q = await open(two(), { store }); await q.floor('bible'); await hold(q); await say(q, '정리해 줘'); await q.until(() => !!W.answer); await q.click('#sc-close'); await q.evaluate(() => { W.sel = 1; }); await q.nap(260); if (back) { await q.evaluate(() => W.open()); await q.nap(); }
+      await q.evaluate((x) => W.answer(x), '정리했어요.\n```json\n' + J({ bible: { title: '가 설정집', sections: [{ id: 'town', kind: 'place', name: '마을', body: '작은 마을' }] } }) + '\n```'); await q.nap(450);
+      ck(`★ 설정집 — ${how} 그 봇 것은 그대로, 답은 원래 봇에`, (await got(q, 'sim:bible:B')).title === '나 설정집' && (await got(q, 'sim:bible:A'))?.title === '가 설정집', J([await got(q, 'sim:bible:B'), await got(q, 'sim:bible:A')])); await q.close();
+    }
+    const p = await open([null, ...two()], { store: {} }); await p.floor('bible'); await p.click('#sc-close'); await p.evaluate(() => { W.sel = 1; return W.open(); }); await p.floor('bible'); await p.locator('.sce-bible-title').fill('가 제목'); await p.locator('.sce-bible-title').blur(); await p.nap(350);
+    ck('캐릭터를 안 고른 채 연 편집기도, 고른 뒤에는 그 봇의 칸에 적는다', (await got(p, 'sim:bible:A'))?.title === '가 제목' && !(await p.evaluate(() => W.store.has('sim:bible:null'))), J(await p.evaluate(() => W.keys('sim:bible')))); await p.close();
+  });
+
+  await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()(); }));
   ck('크롬 — 스크립트 오류 없음', !errors.length, errors.slice(0, 4).join(' | '));
   await b.close();
 }

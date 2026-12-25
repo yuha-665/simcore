@@ -8875,7 +8875,7 @@ count(목록)  has(목록, "항목")</pre>
   function loadIntoEditor(next, prof) {
     // 캐릭터가 바뀌었으면 편집기를 새로 만든다 (v1.16.3) — 인스턴스가 전역이라 캐릭터별 상태(캐릭터 정보 캐시·보낼 것 선택·설정집·
     // 대화·작업 내역·접힘)가 이전 봇 것으로 남던 것. 사이드바가 가리키는 층은 그대로 복원한다.
-    if (editor && editorChaId !== null && editorChaId !== currentChaId) {
+    if (editor && editorChaId !== currentChaId) {   // 캐릭터를 안 고른 채 세운 것(null)도 새로 세운다 (v1.59.0) — 저장 칸이 세운 캐릭터에 묶인다
       const floorBtn = typeof document !== 'undefined' ? document.querySelector('#sc-root .sc-maintab.on[data-page="edit"]') : null;
       try { editor.destroy(); } catch (e) { console.log('[simcore] 편집기 정리 실패:', e.message); }
       editor = null;
@@ -9040,6 +9040,9 @@ count(목록)  has(목록, "항목")</pre>
 
   function ensureEditor() {
     if (editor) return;
+    // 읽고 쓰는 저장 칸은 편집기를 세운 이 캐릭터로 묶는다 (v1.59.0) — 저장하는 순간의 currentChaId를 쓰면, AI 답을 기다리다 다른 봇으로 옮겼을 때
+    // 이 봇의 대화 · 설정집이 그 봇 것을 덮었다. 다른 봇의 패널을 열면 편집기를 새로 세운다(loadIntoEditor)
+    const cha = currentChaId;
     // 🔀 이 채팅이 도는 판의 설치본으로 시작 (v1.24.0 — 못 얹는 프로필도 얹은 모양 그대로: 고치러 연다). 프로필 없는 봇은 예전 그대로 schema
     const target = editorTargetNow();
     editorProfile = target.profile; editorChatProfile = currentProfile ?? '';
@@ -9064,11 +9067,11 @@ count(목록)  has(목록, "항목")</pre>
       // 편집 화면 취향 (v1.9.29) — 변수 카드 접힘·기본 모드. 캐릭터별 pluginStorage(기기 로컬). 스키마엔 안 남는다.
       uiPrefs: {
         load: async () => {
-          try { const raw = await Risuai.pluginStorage.getItem(`sim:ui:editor:${currentChaId}`); return raw ? JSON.parse(raw) : null; }
+          try { const raw = await Risuai.pluginStorage.getItem(`sim:ui:editor:${cha}`); return raw ? JSON.parse(raw) : null; }
           catch { return null; }
         },
         save: async (prefs) => {
-          try { await Risuai.pluginStorage.setItem(`sim:ui:editor:${currentChaId}`, JSON.stringify(prefs || {})); }
+          try { await Risuai.pluginStorage.setItem(`sim:ui:editor:${cha}`, JSON.stringify(prefs || {})); }
           catch (e) { console.log('[simcore] 편집 화면 취향 저장 실패:', e.message); }
         },
       },
@@ -9085,20 +9088,20 @@ count(목록)  has(목록, "항목")</pre>
         // 작업 내역 (v1.9.7) — 캐릭터별 pluginStorage(기기 로컬). 편집기는 리수를 모르니 읽기·쓰기만 준다.
         // 대화는 안 남긴다 — 적용된 변경의 요약만 (유저 결정 2026-09-10).
         loadWorkLog: async () => {
-          try { const raw = await Risuai.pluginStorage.getItem(`sim:worklog:${currentChaId}`); const l = raw ? JSON.parse(raw) : []; return Array.isArray(l) ? l : []; }
+          try { const raw = await Risuai.pluginStorage.getItem(`sim:worklog:${cha}`); const l = raw ? JSON.parse(raw) : []; return Array.isArray(l) ? l : []; }
           catch { return []; }
         },
         saveWorkLog: async (list) => {
-          try { await Risuai.pluginStorage.setItem(`sim:worklog:${currentChaId}`, JSON.stringify(list || [])); }
+          try { await Risuai.pluginStorage.setItem(`sim:worklog:${cha}`, JSON.stringify(list || [])); }
           catch (e) { console.log('[simcore] 작업 내역 저장 실패:', e.message); }
         },
         // 🧑‍🎨 봇 제작 설정집 (v1.16.0) — 캐릭터별 pluginStorage(기기 로컬). 카드·번들에 안 실린다. 편집기는 리수를 모르니 읽기·쓰기만 준다.
         loadBible: async () => {
-          try { const raw = await Risuai.pluginStorage.getItem(`sim:bible:${currentChaId}`); return raw ? JSON.parse(raw) : null; }
+          try { const raw = await Risuai.pluginStorage.getItem(`sim:bible:${cha}`); return raw ? JSON.parse(raw) : null; }
           catch { return null; }
         },
         saveBible: async (bible) => {
-          try { await Risuai.pluginStorage.setItem(`sim:bible:${currentChaId}`, JSON.stringify(bible || {})); }
+          try { await Risuai.pluginStorage.setItem(`sim:bible:${cha}`, JSON.stringify(bible || {})); }
           catch (e) { console.log('[simcore] 설정집 저장 실패:', e.message); }
         },
         // 🪪 시트 형식(OOC 명령어) 같은 기기 공통 취향 (v1.17.0) — 캐릭터 무관 pluginStorage. 카드·번들에 안 실린다.
@@ -9113,11 +9116,11 @@ count(목록)  has(목록, "항목")</pre>
         // 💬 대화 저장 (v1.16.0) — 지금 채팅 + 📂 지난 채팅을 캐릭터별 pluginStorage에. 편집기가 모양·상한을 맞춰 준다.
         // ("대화는 안 남긴다" 2026-09-10 결정을 뒤집음 — 노벨 스튜디오의 새 채팅·지난 채팅을 유저가 원했다)
         loadChats: async () => {
-          try { const raw = await Risuai.pluginStorage.getItem(`sim:chats:${currentChaId}`); return raw ? JSON.parse(raw) : null; }
+          try { const raw = await Risuai.pluginStorage.getItem(`sim:chats:${cha}`); return raw ? JSON.parse(raw) : null; }
           catch { return null; }
         },
         saveChats: async (obj) => {
-          try { await Risuai.pluginStorage.setItem(`sim:chats:${currentChaId}`, JSON.stringify(obj || {})); }
+          try { await Risuai.pluginStorage.setItem(`sim:chats:${cha}`, JSON.stringify(obj || {})); }
           catch (e) { console.log('[simcore] 대화 저장 실패:', e.message); }
         },
         // 🎨 에셋 층의 자동 감지·실존 대조용 — output 삽입과 같은 읽기 경로를 쓴다

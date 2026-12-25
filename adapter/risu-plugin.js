@@ -6762,10 +6762,10 @@
 
   // ── 그림 주소 (v1.50.0) ── {{raw::이름}}은 리수가 메시지를 그릴 때 주소로 바꾼다. 우리가 화면에 바로 쓰는 글은 그 길을 안 타서, 카드에서 읽어 data 주소로 넣는다.
   const rawData = new Map(), RAW_NONE = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';   // 없는 그림 — 투명한 점
-  function rawUrl(name) {
+  function rawUrl(name, card) {
     if (rawData.cha !== currentChaId) { rawData.clear(); rawData.cha = currentChaId; }
     if (!rawData.has(name)) rawData.set(name, (async () => {
-      const list = (await Risuai.getCharacter())?.additionalAssets || [], bare = (x) => assetsMod.stripImgExt(String(x ?? ''));
+      const list = (await card())?.additionalAssets || [], bare = (x) => assetsMod.stripImgExt(String(x ?? ''));
       const hit = list.find((a) => a?.[0] === name) || list.find((a) => bare(a?.[0]) === bare(name));
       const got = hit && Risuai.readImage ? await Risuai.readImage(hit[1]) : null;
       if (!got) return null;
@@ -6781,7 +6781,8 @@
   async function inlineRaw(html) {
     const names = [...new Set([...html.matchAll(/\{\{raw::([^{}]+)\}\}/g)].map((m) => m[1]))];
     if (!names.length) return html;
-    const urls = new Map(await Promise.all(names.map(async (n) => [n, await rawUrl(n)])));
+    let read = null;   // 카드는 통째로 온다 — 그림이 스무 장이어도 한 번만 읽는다 (v1.59.0)
+    const urls = new Map(await Promise.all(names.map(async (n) => [n, await rawUrl(n, () => (read ??= Risuai.getCharacter()))])));
     return html.replace(/\{\{raw::([^{}]+)\}\}/g, (_, n) => urls.get(n) || RAW_NONE);
   }
 
@@ -6824,11 +6825,16 @@
   // ── 첫 화면의 [시작] · [게임 방법] (v1.50.0) ── 설계 docs/design-바이오로이드-첫화면.md
   /** [시작] — 첫 말을 대신 보낸다. 못 보내는 연결이면 직접 보내라고 알려 준다 */
   async function startGo() {
-    if (!session || viewLen !== 0) return;
-    if (turnBusy) { try { await Risuai.alert(TURN_BUSY_MSG); } catch {} return; }
+    if (!session) return;
+    const tell = async (t) => { try { await Risuai.alert(t); } catch {} };
+    if (chatSending()) { if (Date.now() - chatSent > 1500) await tell(TURN_BUSY_MSG); return; }   // 두 번 눌린 것은 조용히
+    if (viewLen !== 0) {   // [이대로 시작]을 눌렀는데 답이 못 온 채 게임 방법이 남아 있다 — 전엔 아무 말이 없었다 (v1.59.0)
+      if (vnFs?.guide) await tell('첫 말은 벌써 보냈어요. 답이 안 왔으면 [그만 보기]로 닫고, 입력창을 비운 채 보내기를 눌러 답을 다시 받아 주세요.');
+      return;
+    }
+    if (turnBusy) { await tell(TURN_BUSY_MSG); return; }
     const text = String(engine.renderTemplate(schema.statusUI?.startText || '시작', engine.makeLookup(schema, session.current.vars))).trim();
-    if (!(await trySendChat(text))) return;
-    try { await Risuai.alert(`지금 연결에서는 대신 보낼 수 없어요. 고른 것은 그대로 적용돼 있으니, 입력창에 아무 말이나 적어 보내면 시작해요.\n\n예: ${text}`); } catch {}
+    trySendChat(text).then((why) => (why ? tell(`지금 연결에서는 대신 보낼 수 없어요. 고른 것은 그대로 적용돼 있으니, 입력창에 아무 말이나 적어 보내면 시작해요.\n\n예: ${text}`) : null));   // 기다리지 않는다 — trySendChat
   }
 
   // [게임 방법] — 인물이 VN 무대에서 기능을 알려 준다. 보통 메시지와 같은 틀(renderVnMessage)을 0번으로 그려 인사말 곁에 끼우고 전체화면으로 연다.
@@ -6893,6 +6899,28 @@
   // 자리를 찾는 동안은 2.5초(전체화면 1.2초), 단추가 일하는 동안(알림창을 닫을 때까지 기다리기도 한다)은 30초. 기한이 지난 옛 클릭은 뒤늦게 답이 와도 아무 일도 안 한다.
   const HIT_SCAN_MS = 2500, HIT_ACT_MS = 30000;
   let hitScan = null;   // 지금 처리 중인 클릭 { until }
+  const HIT_HOME = ':is([data-chat-index],.chattext,[data-plugin-chat-panel])', HIT_ANY = '[class*="sim-hit"]';
+  /**
+   * 단추를 찾을 상자 (v1.59.0) — 눌린 글 하나, 또는 조작줄. null = 우리 것이 아닌 것을 눌렀다.
+   * 좌표만으로는 입력창이나 리수가 띄운 창에 **덮인** 단추도 그 자리에 있다 — 입력창을 눌렀는데 밑에 깔린 액션이 켜졌다. 마우스가 무엇 위에 있는지(:hover) 물어 가린다.
+   * 누르자마자 마우스를 옮긴 사람의 클릭은 안 버린다: 마우스가 벌써 딴 데 있으면(손가락이면 아예 없으면) 예전처럼 화면 전체에서 찾는다. 물을 길이 없는 리수도 그렇게.
+   */
+  async function hitBox(x, y, used) {
+    const one = async (root, q) => { const el = await root.querySelector(q); used.push(el); return el; };
+    const at = async (el) => { const r = el && await el.getBoundingClientRect(); return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+    try {
+      for (let again = false; ; again = true) {
+        const home = await one(hitDoc, `${HIT_HOME}:hover`);
+        if (await at(home)) return home;
+        const over = await hitDoc.querySelectorAll(':hover'), n = await over.length(), leaf = n ? await over.at(n - 1) : null;   // 바깥부터 안쪽 차례 — 끝이 마우스 바로 밑의 것
+        used.push(over, leaf);
+        if (!(await at(leaf)) || await one(hitDoc, `${HIT_ANY}:hover`)) return hitDoc;
+        if (await one(leaf, HIT_ANY)) return leaf;   // 상자의 빈 데 — 그 안의 단추만 본다
+        if (again) return null;
+        await new Promise((ok) => setTimeout(ok, 24));   // 마우스를 옮기자마자 누르면 한 프레임 늦게 안다
+      }
+    } catch { return hitDoc; }
+  }
   async function onDocClick(ev) {
     if (hitScan && Date.now() < hitScan.until) return;
     if (hitScan) { console.log('[simcore] 앞 클릭의 답이 끊겨 잠금을 풀었다'); if (vnFs) vnFs.lost = (vnFs.lost || 0) + 1; }
@@ -6901,20 +6929,22 @@
     try {
       if (!session || !schema || !hitDoc || panelVisible) return; // 우리 전체화면 패널이 덮는 동안은 무시
       if ((ev.button ?? 0) !== 0) return;
-      const root = await vnHitRoot(ev.clientX, ev.clientY, used);   // VN 전체화면이면 눌린 칸 하나만 (v1.29.0)
-      if (!root) { await vnTurn(1); return; }   // 대사창 — 다음 자리로 (v1.33.0)
-      const els = await root.querySelectorAll('[class*="sim-hit"]');
+      const root = vnFs ? await vnHitRoot(ev.clientX, ev.clientY, used) : await hitBox(ev.clientX, ev.clientY, used);   // VN 전체화면이면 눌린 칸 하나만 (v1.29.0)
+      if (!root && vnFs) { await vnTurn(1); return; }   // 대사창 — 다음 자리로 (v1.33.0)
+      const els = root ? await root.querySelectorAll(HIT_ANY) : [];
+      used.push(els);
       const n = typeof els.length === 'function' ? await els.length() : els.length;
       // 진단 보강: 후보가 0일 때 "상태창/조작줄이 화면에 있기나 한가"까지 같이 남긴다 —
       // 빈 채팅에서 눌러 보고 "안 된다"로 읽는 사고를 진단 줄이 스스로 걸러 준다
-      let stCnt = -1, stripCnt = -1;
-      try {
-        const st = await hitDoc.querySelectorAll('[class*="sim-status"]');
+      let stCnt = null, stripCnt = null;
+      if (!n) try {
+        const st = await hitDoc.querySelectorAll('[class*="sim-status"]'), sp = await hitDoc.querySelectorAll('[data-plugin-chat-panel]');
+        used.push(st, sp);
         stCnt = typeof st.length === 'function' ? await st.length() : st.length;
-        const sp = await hitDoc.querySelectorAll('[data-plugin-chat-panel]');
         stripCnt = typeof sp.length === 'function' ? await sp.length() : sp.length;
       } catch {}
       hitLastClick = { x: ev.clientX, y: ev.clientY, cand: n, st: stCnt, strip: stripCnt, hit: null };
+      if (!root) return;   // 입력창 · 리수가 띄운 창 · 옆 메뉴
       const inside = (await Promise.all(Array.from({ length: n }, async (_, i) => {
         try {
           const el = typeof els.at === 'function' ? await els.at(i) : els[i];
@@ -6933,7 +6963,7 @@
         if (hit.kind === 'action') await act(() => onActionButton(hit.id));
         else if (hit.kind === 'open') await act(() => onOpenHit(hit.key));
         else if (hit.kind === 'choice') await act(() => onChoiceClick(hit.idx));
-        else if (hit.kind === 'suggest') await act(() => onSuggestionClick(hit.idx));
+        else if (hit.kind === 'suggest') await act(async () => { onSuggestionClick(hit.idx).catch((e) => console.log('[simcore] 제안 칩 오류:', e.message)); });   // 답이 다 올 때까지 기다리지 않는다 (v1.59.0)
         else if (hit.kind === 'start') await act(() => onStartHit(hit.op));   // 첫 화면 (v1.50.0)
         else if (hit.kind === 'aux') redoAux().then(async (r) => { if (!r.ok && !r.told) { try { await Risuai.alert(r.why); } catch { /* 알림 없는 판 */ } } });   // [🔄 다시 반영] (v1.58.0) — 모델을 기다리는 동안 다른 단추를 안 막는다
         else if (hit.kind === 'vn') await act(() => vnOnHit(hit), hit.op === 'btn' ? HIT_ACT_MS : HIT_SCAN_MS);   // 전체화면 켜고 끄기에는 기다릴 알림창이 없다
@@ -6980,14 +7010,21 @@
     if (!known) await copySuggestion(idx, text, true);
     else if (!sugClipboardBlocked) await copySuggestion(idx, text, false);
   }
-  /** 유저의 말로 보낸다 → null = 보냈다 · 'denied' = 이 환경에선 못 보낸다 · 그 밖의 글 = 지금만 안 되는 까닭 */
+  let chatSent = 0;   // 대신 보내고 답을 기다리기 시작한 때 (v1.59.0)
+  const chatSending = () => Date.now() - chatSent < 120000;   // 리수의 답이 끊겨도 2분이면 다시 보낼 수 있게
+  /**
+   * 유저의 말로 보낸다 → null = 보냈다 · 'denied' = 이 환경에선 못 보낸다 · 'busy' = 앞에 보낸 것이 아직 안 끝났다 · 그 밖의 글 = 지금만 안 되는 까닭.
+   * ⚠ 리수의 sendChat은 **생성이 끝나야** 돌아온다 — 클릭 처리에서 기다리면 그동안 모든 단추가 먹통이다(최대 30초, v1.59.0). 띄워 두고 돌아갈 것
+   */
   async function trySendChat(text) {
     if (sendChatDenied) return 'denied';
+    if (chatSending()) return 'busy';
     if (typeof Risuai.sendChat !== 'function') {
       sendChatDenied = true;
       sugNotice = '전송 API 없음 (이 리수 버전)';
       return 'denied';
     }
+    chatSent = Date.now();
     try {
       console.log('[simcore] 대신 전송 시도:', text);
       const ok = await Risuai.sendChat(text);
@@ -7010,7 +7047,7 @@
       sugNotice = '실패: ' + e.message;
       console.log('[simcore] 대신 전송 불가:', e.message);
       return e.message || '실패';
-    }
+    } finally { chatSent = 0; }
   }
 
   // 클릭으로 갈림길 고르기 — /선택 명령과 같은 검증(pickChoice)·같은 기록 경로.

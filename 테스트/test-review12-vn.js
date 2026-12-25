@@ -138,6 +138,61 @@ const FIVE = say(['ann', 'smile', '첫 대사'], ['bea', 'calm', '둘째 대사'
       eq('★ 한 줄 ```글```이 있어도 상태창과 단추 칸이 제자리', await p.evaluate((d) => { const m = document.querySelector('[data-chat-index="1"]'); return [m.querySelectorAll(`${d}sim-status`).length, m.querySelectorAll(`${d}sim-vn-btns`).length, m.querySelectorAll('pre').length]; }, DOT), [1, 1, 0]); await p.close();
     });
 
+    // ── 생성을 부르는 단추 ── 리수의 sendChat은 생성이 끝나야 돌아온다. 그동안 모든 클릭이 최대 30초 먹통이었다
+    const START = BOT({ top: { statusUI: { mode: 'auto', start: true, groups: [{ label: '상태', items: [{ var: 'hp' }] }], startText: '시작하자', startTemplate: '<div class="x"><span class="sim-hit sim-hitstart-go">시작</span> <span class="sim-hit sim-hitstart-guide">방법</span></div>' } }, vn: { guide: [{ img: 'ann.smile', text: '“처음이구나.”' }, { img: 'ann.calm', text: '“둘째 장이야.”' }, { img: 'bea.smile', text: '“셋째 장이야.”' }] } });
+    it('시작 단추', async () => {
+      const p = await open({ bot: START, chats: [{ id: 'a', message: [] }] });
+      await p.evaluate((t) => { W.replies.push({ wait: 700, parts: [t], gap: 50, hold: new Promise((ok) => { W.end = ok; }) }); }, FIVE);
+      const c = await at(p, `${DOT}sim-hitstart-go`); await p.mouse.move(...c); for (let i = 0; i < 3; i++) { await p.mouse.click(...c); await p.waitForTimeout(150); } await p.waitForFunction((d) => document.querySelector(`${d}sim-vn-frame`), DOT, { timeout: 5000 }); await p.waitForTimeout(400);
+      await tap(p, `${DOT}sim-vn-fs`, 700); const on = await see(p); if (on) await next(p);
+      eq('★ [시작]을 누른 뒤 생성이 끝나기 전에도 전체화면이 켜지고 쪽이 넘어간다', [await p.evaluate(() => W.busy), !!on, (await see(p))?.no], [true, true, '2 / 5']);
+      eq('잇달아 눌러도 한 번만 보낸다 · 알림도 없다', await p.evaluate(() => [W.sent, W.alerts]), [['시작하자'], []]); await p.evaluate(() => W.end()); ck('시작 단추 — 오류 없음', !p.errs.length, p.errs.join(' / ')); await p.close();
+    });
+    it('이대로 시작', async () => {
+      const p = await open({ bot: START, chats: [{ id: 'a', message: [] }] }); const cards = () => p.evaluate(() => N.by['R.getCharacter'] || 0); await p.evaluate(() => N.zero()); await tap(p, `${DOT}sim-hitstart-guide`, 0); await p.waitForFunction(() => see(), null, { timeout: 6000 }); await p.waitForTimeout(300);
+      const read = await cards(); ck('[게임 방법] — 그림마다 카드를 통째로 다시 읽지 않는다', read <= 3, `${read}번`);
+      await p.evaluate(() => { W.replies.push({ wait: 1500, fail: true }); }); await tap(p, `${DOT}sim-hitvn-btn-0`, 150); await tap(p, `${DOT}sim-hitvn-btn-0`, 100); const a = (await see(p)).no; await next(p); const b1 = (await see(p)).no;
+      ck('★ [이대로 시작]을 누르고 첫 글을 기다리는 동안에도 마저 읽을 수 있다', a === '1 / 3' && b1 === '2 / 3', J([a, b1]));
+      await p.waitForFunction(() => !W.busy, null, { timeout: 4000 }); await p.waitForTimeout(1500); await tap(p, `${DOT}sim-hitvn-btn-0`, 400); const t = await p.evaluate(() => [W.sent.length, W.alerts]);
+      ck('★ 첫 말이 답을 못 받고 끝난 뒤 다시 누르면 까닭과 할 일을 알려 준다', t[0] === 1 && t[1].length === 1 && /벌써 보냈어요/.test(t[1][0]), J(t));
+      await tap(p, `${DOT}sim-hitvn-btn-1`, 700); eq('[그만 보기]로 닫힌다', await p.evaluate((d) => document.querySelectorAll(`${d}sim-guidebox`).length, DOT), 0); ck('이대로 시작 — 오류 없음', !p.errs.length, p.errs.join(' / ')); await p.close();
+    });
+    it('제안 칩', async () => {
+      const bot = BOT({ top: { suggest: { count: 2 } } }); const p = await open({ bot, chats: [{ id: 'a', message: past(1) }], aux: true }); await send(p, { text: say(['ann', 'calm', '답이에요']) }, 900);
+      await p.evaluate((t) => { W.replies.push({ parts: [t], gap: 50, hold: new Promise((ok) => { W.end = ok; }) }); }, FIVE); await full(p); await tap(p, '.sim-hitsug-0', 700); await p.waitForFunction(() => see()?.n === 5, null, { timeout: 4000 }).catch(() => {}); await next(p);
+      eq('★ 제안 칩을 누른 뒤 생성이 끝나기 전에도 쪽이 넘어간다', [await p.evaluate(() => W.sent), await p.evaluate(() => W.busy), (await see(p))?.no], [['문을 연다'], true, '2 / 5']); await p.evaluate(() => W.end()); await p.close();
+    });
+
+    // ── 덮인 단추 ── 입력창이나 리수 창을 눌렀는데 그 밑에 깔린 [낮잠]이 실행됐다
+    const hp = (p) => p.evaluate((d) => +/체력\s*(\d+)/.exec([...document.querySelectorAll(`${d}sim-status`)].at(-1).textContent)[1], DOT);
+    /** 단추를 입력창 밑으로 밀어 넣고 그 자리를 돌려준다 */
+    const under = (p, q) => p.evaluate((s) => { const sc = document.querySelector('.default-chat-screen'), e = [...document.querySelectorAll(s)].at(-1), t = document.querySelector('.text-input-area').getBoundingClientRect(), r = e.getBoundingClientRect(); sc.scrollTop += r.top + r.height / 2 - t.top - t.height / 2; const k = e.getBoundingClientRect(); return [k.x + k.width / 2, k.y + k.height / 2, document.elementFromPoint(k.x + k.width / 2, k.y + k.height / 2).className]; }, q);
+    const NAP = `${DOT}sim-hitact-nap`;
+    it('덮인 단추', async () => {
+      const p = await open({ chats: [{ id: 'a', message: past(8) }] }); await p.waitForFunction(() => performance.now() - W.t0 > 3300);   // 켜진 직후의 훑기(0 · 1 · 3초)가 세는 데 섞이지 않게
+      const h0 = await hp(p), c = await under(p, NAP); await p.waitForTimeout(100); await p.mouse.move(c[0], c[1]); await p.evaluate(() => N.zero()); await p.mouse.click(c[0], c[1]); await p.waitForTimeout(600);
+      const bar = await p.evaluate(() => N.calls); eq('★ 입력창을 눌렀을 때 그 밑에 깔린 즉시 액션이 실행되지 않는다', [c[2], await hp(p)], ['text-input-area', h0]);
+      await p.evaluate(() => { const d = document.createElement('div'); d.id = 'dlg'; d.style.cssText = 'position:fixed;inset:0;z-index:50;background:#000a'; document.body.append(d); document.querySelector('.default-chat-screen').scrollTop = 0; }); const m = await p.evaluate((q) => { const e = [...document.querySelectorAll(q)].at(-1).getBoundingClientRect(); return [e.x + e.width / 2, e.y + e.height / 2]; }, NAP); await p.mouse.move(...m); await p.mouse.click(...m); await p.waitForTimeout(500);
+      eq('★ 리수가 띄운 창을 눌렀을 때도', await hp(p), h0); await p.evaluate(() => document.querySelector('#dlg').remove());
+      await tap(p, NAP, 700); eq('드러난 단추는 눌린다', await hp(p), h0 + 1);
+      const s = await at(p, NAP), t = await at(p, '.text-input-area'); await p.evaluate(() => { W.hopMs = 12; });   // 답이 오는 사이 마우스가 벌써 딴 데 있다
+      await p.mouse.move(...s); await p.mouse.click(...s); await p.mouse.move(...t); await p.waitForTimeout(700); eq('★ 누르고 바로 입력창으로 마우스를 옮겨도 눌린다', await hp(p), h0 + 2);
+      await p.mouse.move(5, 5); await p.waitForTimeout(60); await p.mouse.click(...(await at(p, NAP))); await p.waitForTimeout(700); eq('마우스를 옮기자마자 눌러도 눌린다', await hp(p), h0 + 3);
+      await p.evaluate(() => { const d = document.createElement('div'); d.id = 'lag'; d.style.cssText = 'position:fixed;inset:0;pointer-events:none'; document.body.append(d); W.lag = 3; }); await tap(p, NAP, 700); eq('마우스 자리를 한 박자 늦게 아는 때에도 눌린다', [await hp(p), await p.evaluate(() => W.lag)], [h0 + 4, 0]);
+      const s2 = await at(p, NAP); await p.mouse.move(...s2); await p.mouse.click(...s2); await p.mouse.move(3, s2[1]); await p.waitForTimeout(700); eq('★ 누르고 바로 글 밖의 빈 데로 옮겨도 눌린다', await hp(p), h0 + 5); await p.evaluate(() => { W.hopMs = 0; });
+      await p.evaluate(() => { W.noMatches = true; }); await tap(p, NAP, 700); eq('물을 길이 없는 리수에서도 눌린다', await hp(p), h0 + 6); await p.evaluate(() => { W.noMatches = false; });
+      const blank = await p.evaluate((d) => { const e = [...document.querySelectorAll(`${d}sim-vn-box`)].at(-1); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.x + r.width - 60, r.y + r.height - 20]; }, DOT); await p.mouse.move(...blank); await p.evaluate(() => N.zero()); await p.mouse.click(...blank); await p.waitForTimeout(400); const mine = await p.evaluate(() => N.calls);
+      ck('아무 데나 누를 때마다 화면의 단추를 전부 재지 않는다 (답 여덟 개)', mine <= 45 && bar <= 45, `글 ${mine} · 입력창 ${bar}`); ck('덮인 단추 — 오류 없음', !p.errs.length && !(await p.evaluate(() => W.dead)), p.errs.join(' / ')); await p.close();
+    });
+    for (const [name, o] of [['글과 입력창 사이', {}], ['입력창 칸 안', { bar: '<div class="panels"></div>' }], ['표식 없는 칸', { plainStrip: true }]]) it(`조작줄 ${name}`, async () => {
+      const p = await open({ ...o, chats: [{ id: 'a', message: past(4) }] }), chip = '.pp .sim-hitact-rest', armed = () => p.evaluate((q) => !!document.querySelector(q), chip), arm = async () => { await tap(p, `${DOT}sim-hitact-rest`, 600); return armed(); };
+      if (!(await p.evaluate((d) => [...document.querySelectorAll(`${d}sim-hitact-rest`)].length, DOT))) throw new Error('쉬기 단추가 없다');
+      const a = await arm(); await tap(p, chip, 600); const b1 = await armed(); await arm(); const s = await at(p, chip), t = await at(p, '.text-input-area'); await p.evaluate(() => { W.hopMs = 12; }); await p.mouse.move(...s); await p.mouse.click(...s); await p.mouse.move(...t); await p.waitForTimeout(700); await p.evaluate(() => { W.hopMs = 0; });
+      eq(`★ 조작줄(${name})의 단추가 눌린다 · 누르고 바로 입력창으로 옮겨도`, [a, b1, await armed()], [true, false, false]);
+      if (!o.bar) { await arm(); const c = await under(p, chip); await p.waitForTimeout(100); await p.mouse.move(c[0], c[1]); await p.mouse.click(c[0], c[1]); await p.waitForTimeout(600); if (!o.plainStrip) eq(`★ 입력창 밑에 깔린 조작줄(${name})은 안 눌린다`, [c[2], await armed()], ['text-input-area', true]); }
+      ck(`조작줄(${name}) — 오류 없음`, !p.errs.length, p.errs.join(' / ')); await p.close();
+    });
+
     // ── 패널 단추 ──
     const SHOPS = ['대장간', 'black market', 'store'], MARKET = BOT({ top: { vars: [...BOT().vars, { id: 'gold', label: '돈', type: 'int', init: 100, min: 0, max: 9999 }, { id: 'bag', label: '가방', type: 'list', init: [], maxItems: 20 }], shops: SHOPS.map((id) => ({ id, label: id, icon: '🛒', currency: 'gold', buyTo: 'bag', categories: ['물건'] })), statusUI: { mode: 'auto', panels: true, groups: [{ label: '상태', items: [{ var: 'hp' }] }] } } });
     it('한글 상점', async () => {

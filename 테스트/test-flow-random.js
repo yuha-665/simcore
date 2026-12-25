@@ -56,10 +56,11 @@ async function play(ops) {
     if (!o.back) return;
     const at = w.chars[ca].chats.findIndex((c) => c.id === cid); if (at >= 0) go(ca, at); await w.pass(700);
   }
-  const fresh = () => { const id = 'N' + (++news); if (!simp()) root[id] = zero(); if (!w.chat().message.length) late.add(id); w.newChat(id); };
+  const leave = () => { const id = w.chat().id; if (late.delete(id)) vague.add(id); };
+  const fresh = () => { const id = 'N' + (++news); leave(); if (!simp()) root[id] = zero(); if (!w.chat().message.length) late.add(id); w.newChat(id); };
   /** 분기 — 베낀 응답은 저마다 제 상태를 갖고 간다 */
   const copy = (i, b0 = null) => {   // b0 = 보조를 기다리는 사이 분기했다 — 베껴진 마지막 응답은 처리하다 끊긴 것이 된다
-    const from = w.chat().id, end = replies(w.chat()).at(-1)[1] === i, c = w.branch(i); if (end) late.add(c.id); root[c.id] = C(root[from]) ?? zero(); if (mid.has(from)) mid.add(c.id);
+    const from = w.chat().id, end = replies(w.chat()).at(-1)[1] === i; leave(); const c = w.branch(i); if (end) late.add(c.id); root[c.id] = C(root[from]) ?? zero(); if (mid.has(from)) mid.add(c.id);
     for (const [m] of replies(c)) { const old = m.rid; if (!old) { land(m, b0, 0, { miss: true }); after.get(m.rid).or = coins(m.data); continue; } /* or: 심코어가 이 채팅을 읽은 때가 확정 뒤면 그 응답의 N까지 물려받는다 */ m.rid = 'r' + (++no); before.set(m.rid, C(before.get(old))); after.set(m.rid, C(after.get(old))); }
     return c;
   };
@@ -111,11 +112,11 @@ async function play(ops) {
     return null;
   }
 
-  const go = (ca, i) => { const id = w.chat().id; if (id !== w.chars[ca].chats[i].id && late.delete(id)) vague.add(id); w.go(ca, i); };
+  const go = (ca, i) => { if (w.chat().id !== w.chars[ca].chats[i].id) leave(); w.go(ca, i); };
   const last = (c) => { const l = replies(c).at(-1); return l && !c.message.slice(l[1] + 1).some((m) => !m.isComment) && c.message[l[1] - 1]?.role === 'user' ? l : null; };   // 리롤할 수 있는 끝 응답
   const steps = {
     send: (o) => { const c = w.chat(), t = simp() ? null : truth(c); if (t && o.cmd) { t.gold += 7; t.touched = true; } return turn(o, (r, h) => w.send((o.cmd ? '/금화 +7\n' : '') + '간다 ' + o.n, r, h), t && C(t)); },
-    reroll: (o) => { const c = w.chat(); if (!last(c) || (!simp() && truth(c, 1).fog)) return 'skip'; return turn(o, (r, h) => w.reroll(r, h), simp() ? null : C(truth(c, 1))); },
+    reroll: (o) => { const c = w.chat(); if (!last(c) || (!simp() && truth(c, 1).fog)) return 'skip'; return turn(o.at === 'build' && (simp() || (o.to === 'chat' && replies(c).length === 1)) ? { ...o, at: 'wait' } : o, (r, h) => w.reroll(r, h), simp() ? null : C(truth(c, 1))); },   // 심코어를 안 쓰는 봇의 리롤 · 두 채팅이 다 "간다" 하나로 끝나 있을 때도 같다
     // 응답이 하나도 없는 채팅의 짧은 말("간다")을 다시 보내고 프롬프트를 짜는 사이에 옮기는 것만은 주인을 알 길이 없다 — 그 나들이는 답을 기다릴 때로 미룬다
     resend: (o) => (w.chat().message.at(-1)?.role === 'user' ? turn(o.at === 'build' && !replies(w.chat()).length ? { ...o, at: 'wait' } : o, (r, h) => w.generate(r, h), simp() ? null : C(truth(w.chat()))) : 'skip'),
     // 가운데 글을 지우고 → 마지막 응답에서 분기하고 → 거기서 바로 리롤했다가 멈추거나 실패하는 셋이 겹치면 되돌아온 응답의 저장본을 못 찾는다(분기인 줄 알 때는 벌써 떼어 낸 뒤다) — 알려진 틈

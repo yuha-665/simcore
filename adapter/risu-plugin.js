@@ -1816,7 +1816,7 @@
         const gone = lift ?? (opts.popped != null ? await sess.store.load('out', opts.popped) : null);
         if (gone) { loaded.set(opts.next, gone); next[Object.keys(rmap).find((n) => rmap[n] === opts.popped) ?? String(opts.popped)] = opts.next; }
         if (moves.length) { await sess.store.pruneFrom(0); for (const [i, st] of loaded) await sess.store.save('out', i, st); }
-        else { await sess.store.save('out', opts.next, gone); await sess.store.b.remove(sess.store._k('out', opts.popped)); }   // 떼어 낸 것만 옮기면 된다 — 앞 응답들의 전송 때 상태는 그대로 둔다. 옛 자리에 남기면 ‹ ›로 그 글에 넘길 때 그것을 집는다
+        else { await sess.store.save('out', opts.next, gone); await sess.store.b.remove(sess.store._k('out', opts.popped)); if (cacheOf === sess.store.p) histStates.delete(opts.popped); }   // 떼어 낸 것만 옮기면 된다 — 앞 응답들의 전송 때 상태는 그대로 둔다. 옛 자리에 남기면 ‹ ›로 그 글에 넘길 때 그것을 집는다
         await sess.store.b.set(mapKey, JSON.stringify(next));
         const cur = loaded.get(lastCharIdx);
         if (cur) sess.current = engine.reconcileState(sess.schema, JSON.parse(JSON.stringify(cur)));
@@ -2976,9 +2976,13 @@
     if (typed && !typed.sess && typed.sig !== viewSig && sure < 2) return null;   // 심코어를 안 쓰는 채팅에서 쓴 글이다
     const owns = async (at, need) => { if (!at?.sess || sameChat(at.sess, here?.sess)) return null; const chat = await turnSpot(at); return chat?.message?.at(-1)?.role === 'user' && carried(chat) >= need ? { ...at, chat } : null; };
     const mine = await owns(typed, sure === 2 ? 2 : 1);
-    if (mine || (sure === 2 && here.chat.message.at(-1)?.role === 'user')) return mine ?? here;
+    const asks = sure === 2 && here.chat.message.at(-1)?.role === 'user', at = (f) => messages.map((m) => typeof m?.content === 'string' && f(m.content, m.role)).lastIndexOf(true);
+    // 그 유저 글이 앞 응답 뒤에 한 칸으로 통째로 실렸나 — "간다"는 "간다 가자"에도, 맨 앞의 "간다"에도 들어 있다
+    const whole = (chat) => { const s = plain(chat.message.at(-1)), b = plain(chat.message[lastReplyAt(chat.message)]).slice(0, 40); return !!s && at((x, role) => role === 'user' && x.trim() === s) > at((x) => !!b && x.includes(b)); };
+    if (mine || (asks && whole(here.chat))) return mine ?? here;
     const gone = left && Date.now() - left.at < 600000 ? await owns(left, 1) : null;
     if (!gone) return here;
+    if (asks) return whole(gone.chat) ? gone : here;
     const end = (chat) => { const s = plain((chat.message ?? []).filter((m) => m && !m.isComment && !m.disabled).at(-1)).slice(0, 60); return all.lastIndexOf(s) + s.length; };   // 둘 다 실렸으면(분기 · 복사한 채팅) 더 뒤에 실린 쪽
     if (carried(gone.chat) === 2) return sure === 2 && end(gone.chat) <= end(here.chat) ? here : gone;
     return (sure === 0 || end(gone.chat) > end(here.chat)) && (gone.popped ?? gone.last) > await replySpot(gone.sess, gone.chat.message) ? gone : here;
@@ -3808,12 +3812,17 @@
     const sess = session, msgs = chat?.message ?? [], n = lastReplyAt(msgs), msg = msgs[n], len = msg?.swipes?.length ?? 0, kept = sess?.current?.meta?.swipe;
     let off = len > 1 && Number.isInteger(msg.swipeId) && msg.swipeId !== (Number.isInteger(kept) && kept < len ? kept : len - 1)
       && n === lastOutIndex && !turnBusy && !msgs.slice(n + 1).some((m) => !m.isComment);
-    if (off) off = await resolveAuxMode() === 'aux' && !!(await sess.store.load('send', n - 1));
+    if (off) off = await resolveAuxMode() === 'aux' && !!(await sendOf(sess, n));
     if (session !== sess || off === swiped) return;
     swiped = off;
     await updateControlStrip();
   }
 
+  /** 마지막 응답(n번)을 보낼 때의 상태 — 그 응답의 것이 아니면 null. 가운데 글을 지우고 누른 리롤이 멈추거나 실패하면, 되돌아온 글의 앞자리에 그 전송의 것이 있다 (v1.59.0) */
+  async function sendOf(sess, n) {
+    const st = await sess.store.load('send', n - 1), gap = (sess.current?.meta?.turn ?? 0) - (st?.meta?.turn ?? 0);
+    return st && (gap === 1 || gap === 0) ? st : null;   // 0 = AI 최초설정은 턴을 안 센다
+  }
   /**
    * 마지막 응답을 보조에게 다시 묻는다. 그 뒤로 손댄 것이 없으면 전송 때 상태에서 통째로 다시 계산한다 — 처음부터 답이 온 것과 같고, 정기 틱 · 이벤트가 두 번 돌지 않는다.
    * 손댄 것(산 것 · 고친 값)이 있으면 지금 상태 위에 얹는다. 못 받은 표식이 없는 응답(패널에서 누른 것)은 늘 통째로 — 얹으면 두 번 센다.
@@ -3834,7 +3843,7 @@
     const sess = session, t = { ...spotOfView(), packNames: modulePackState.moduleAssetNames };
     const msgs = (await turnSpot(t))?.message ?? [], n = lastReplyAt(msgs), sw = msgs[n]?.swipes?.length > 1 && Number.isInteger(msgs[n].swipeId) ? msgs[n].swipeId : null;
     if (n < 1 || n !== lastOutIndex || msgs.slice(n + 1).some((m) => !m.isComment)) return no('다시 반영할 응답이 없어요.');
-    const miss = sess.current.meta.auxMiss || null, send = await sess.store.load('send', n - 1);
+    const miss = sess.current.meta.auxMiss || null, send = await sendOf(sess, n);
     if (!miss && !send) return no('이 응답을 보낼 때의 기록이 남아 있지 않아요 — 리롤해 주세요.');
     const clean = !!send && (!miss || miss.mark === stateMark(sess.current));
     const base = clean ? engine.reconcileState(schema, send) : sess.current;

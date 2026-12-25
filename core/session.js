@@ -136,7 +136,7 @@ class SimSession {
     const sent = this.sent, pre = () => this.store.load('pre', n + 1);
     this.sent = null;
     let st = null;
-    if (n < 0) st = (await this.store.load('boot', 0)) ?? await pre();
+    if (n < 0) { const boot = await this.store.load('boot', 0), first = await pre(); st = !boot || (first?.meta?.startPreset && !boot.meta?.startPreset) ? first : boot; }   // 시작 프리셋은 얹기만 하고 저장하지 않는다 — 얹기 전에 적어 둔 boot보다 처음 보낸 것이 맞다
     else st = (sent === n + 1 ? await pre() : null) ?? (await this.store.latestAtOrBelow('out', n))?.state ?? await pre();
     if (!st && n < 0) { await this.init(-1); return true; }
     if (!st) return false;

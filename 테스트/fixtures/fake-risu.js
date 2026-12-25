@@ -81,7 +81,7 @@ async function boot({ schema, chars = [{}], store = new Map(), llm = () => ok({}
   for (const k of without) delete global.Risuai[k];
   global.document = { createElement: el, getElementById: () => null, body: el(), head: el(), querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
   global.window = { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
-  (script ??= new vm.Script('(() => {' + SRC + '\n})()')).runInThisContext();   // 한 번만 해석해 두고 다시 띄운다
+  (script ??= new vm.Script('((Risuai) => {' + SRC + '\n})')).runInThisContext()(global.Risuai);   // 한 번만 해석해 두고 다시 띄운다. 리수는 판마다 제 것 — 앞 판의 남은 타이머가 새 판을 읽지 않게
   const up = () => w.log.some((l) => l.includes('플러그인 초기화 완료'));
   if (clock) { for (let k = 0; k < 50 && !up(); k++) await breathe(); } else await until(up);
   if (!up()) throw new Error('플러그인이 안 떴다: ' + w.log.slice(-3).join(' | '));

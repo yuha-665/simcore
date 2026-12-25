@@ -9,7 +9,7 @@
 
 const { evaluate, truthy } = require('./expr');
 const bgmMod = require('./bgm');   // 배경음악 (v1.46.0)
-const { findAnchor, packChars, resolveInPack } = require('./assets');
+const { findAnchor, packChars, resolveInPack, stripImgExt } = require('./assets');
 const { timeConfig, EPOCH_KEY, MIN_PER_DAY } = require('./time');
 
 const VN_READS = ['scroll', 'click'];     // 전체화면에서 읽는 법 — 스크롤 · 눌러서 한 묶음씩 (v1.35.0)
@@ -429,7 +429,8 @@ const SOLID_RE = /^\s{0,3}(?:\||<!--|<\/?(?!(?:m?img|span|b|i|em|strong|q|font|u
  * 생성 중인 글은 상자를 다 쓸 때까지 늘 그렇다. 안 닫힌 것(<div> · <table> · 코드 울타리 · 주석 · <style>)은 닫고, 남는 닫기는 뺀다.
  */
 function balanceHtml(text) {
-  const RE = /(^|\n)( {0,3})(`{3,}|~{3,})[^\n]*|`[^`\n]+`|<!--[\s\S]*?(-->|$)|<(style|script|textarea)\b[^>]*>[\s\S]*?(<\/\5\s*>|$)|<(\/?)(div|table)\b[^<>]*>/gi;
+  // 여는 줄에 `가 또 있으면 울타리가 아니다(v1.59.0) — 한 줄 ```글```을 울타리로 보면 글 끝에 닫는 줄을 붙여, 그 뒤의 상태창과 단추가 코드가 됐다
+  const RE = /(^|\n)( {0,3})(`{3,}(?=[^`\n]*(?:\n|$))|~{3,})[^\n]*|`[^`\n]+`|<!--[\s\S]*?(-->|$)|<(style|script|textarea)\b[^>]*>[\s\S]*?(<\/\5\s*>|$)|<(\/?)(div|table)\b[^<>]*>/gi;
   let out = '', last = 0, m, fence = '';
   const open = [];
   while ((m = RE.exec(text))) {
@@ -933,15 +934,19 @@ const VN_TYPE_STEP = 200, VN_TYPE_MAX = 12;   // 글이 켜지는 시간 = 단�
 /** 글자 수 → 켜지는 단계 (2~12) */
 const typeStep = (chars) => Math.max(2, Math.min(VN_TYPE_MAX, Math.ceil(chars * 18 / VN_TYPE_STEP)));
 const OWN_BLOCK_RE = /^<div class="sim-vn-(?:cut|who|inline)">/;
+/** 구분선 — 장식 부호(와 안 보이는 글자)만인 줄. 말줄임표 · 물음표 · 느낌표 · 따옴표 · 물결 · 하트가 들면 누가 한 말이다 (v1.59.0) */
+const RULE_RE = /^[\s\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufe0e\ufe0f\-‐-―−⸺⸻－*＊_＿=+#|/\\<>^·•‧∙⋅・※⁂⁎⁑★☆♠♢-♤♦♧❖\u2190-\u21ff\u2500-\u25ff\u2722-\u274b]*$/;
+const MEDIA_RE = /<(?:m?img|video|table|iframe|audio)\b/i;
 const plainOf = (s) => s.replace(/<(style|script)\b[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->|<[^<>]*>/gi, ' ').replace(/\s+/g, ' ').trim();
 const unclosed = (s) => ['style', 'script', 'textarea'].some((k) => (s.match(new RegExp(`<${k}\\b`, 'gi')) || []).length > (s.match(new RegExp(`</${k}\\s*>`, 'gi')) || []).length)
   || (s.match(/<!--/g) || []).length > (s.match(/-->/g) || []).length;
 
 /**
- * extractCuts가 낸 글 → { text, pages: [{ layer, step }] }. 덩이 = 빈 줄로 갈린 것. 우리가 넣은 표식 · 이름표와 글자 없는 줄(구분선)은 다음 글에 붙는다.
- * 코드 울타리 · 모델이 쓴 상자 · 표 안에서는 가르지 않는다. layer = 그 묶음에서 보일 무대 층.
+ * extractCuts가 낸 글 → { text, pages: [{ layer, step }] }. 덩이 = 빈 줄로 갈린 것. 우리가 넣은 표식 · 이름표와 구분선, 카드에 없는 그림뿐인 덩이는 다음 글에 붙는다.
+ * 코드 울타리 · 모델이 쓴 상자 · 표 안에서는 가르지 않는다. layer = 그 묶음에서 보일 무대 층. hasAsset = 그 이름의 그림이 카드에 있나.
+ * more = 아직 나오는 중인 글 (v1.59.0) — 끝에 그림만 먼저 왔으면 그 그림의 말도 곧 온다. 앞 사람의 말에 다음 사람의 그림이 떴다 돌아가지 않게 층에 안 세고 late로 따로 준다(정말 그림으로 끝난 글이면 어댑터가 조금 뒤 켠다).
  */
-function wrapPages(text) {
+function wrapPages(text, hasAsset = () => true, more = false) {
   const blocks = [];
   let cur = [], fence = null, depth = 0;
   const cut = () => { if (cur.length) blocks.push(cur.join('\n')); cur = []; };
@@ -956,19 +961,31 @@ function wrapPages(text) {
   cut();
   const groups = [];
   let lead = [];
+  const quiet = (b) => OWN_BLOCK_RE.test(b) || (RULE_RE.test(plainOf(b).replace(/&(?:nbsp|ensp|emsp|thinsp|zwnj|zwj|shy);/gi, '')) && !MEDIA_RE.test(b.replace(/<m?img\s*=\s*"([^"]*)"[^<>]*>/gi, (tag, name) => (hasAsset(name.trim()) ? tag : ''))));
   for (const b of blocks) {
     lead.push(b);
-    if (OWN_BLOCK_RE.test(b) || !/[\p{L}\p{N}]/u.test(plainOf(b))) { if (!/<(?:m?img|video|table|iframe|audio)\b/i.test(b) || OWN_BLOCK_RE.test(b)) continue; }
+    if (quiet(b)) continue;
     groups.push(lead); lead = [];
   }
+  const tail = groups.length ? lead : [];
   if (lead.length) { if (groups.length) groups[groups.length - 1].push(...lead); else groups.push(lead); }
   let layer = 0;
+  const markIn = (list) => Number([...list.join('\n').matchAll(/sim-vn-s-(\d+)/g)].pop()?.[1] ?? layer);
   const pages = groups.map((g) => {
-    const all = g.join('\n');
-    for (const m of all.matchAll(/sim-vn-s-(\d+)/g)) layer = Number(m[1]);
+    layer = markIn(more ? g.filter((b) => !tail.includes(b)) : g);
     return { layer, step: typeStep(plainOf(g.filter((b) => !OWN_BLOCK_RE.test(b)).join(' ')).length) };
   });
-  return { pages, groups };
+  return { pages, groups, late: more && tail.length ? markIn(tail) : layer };
+}
+
+/**
+ * 읽던 자리를 알아보는 지문 (v1.59.0) → { head, keys }. keys[k] = 0 … k-1번 묶음의 글자(FNV-1a), head = 글 첫머리 24자. 표식 · 그림 태그 · 빈칸은 뺀다 — 뒤가 자라거나 꼬리가 바뀌어도 앞의 지문은 그대로다.
+ * 글을 통째로 들고 있지 않아도 "읽던 쪽까지 그대로인가"를 견줄 수 있다.
+ */
+function pageKeys(groups) {
+  const said = groups.map((g) => plainOf(g.filter((b) => !OWN_BLOCK_RE.test(b)).join('\n')).replace(/\s+/g, ''));
+  let h = 0x811c9dc5;
+  return { head: said.join('').slice(0, 24), keys: [h, ...said.map((t) => { for (const ch of t) h = Math.imul(h ^ ch.codePointAt(0), 0x01000193) >>> 0; return h; })] };
 }
 
 // ── 쪽지 (v1.57.2) ───────────────────────────────────────────
@@ -1033,12 +1050,12 @@ const vnPinStyle = (p) => `position:fixed;left:${p.left}px;top:${p.top}px;width:
 
 /** 소리 자리 (v1.43.0) — 층의 클래스 sim-vn-rg-k가 k번 소리를 가리킨다. 트는 것도, 튼 뒤 그림을 움직이게 하는 것(sim-vn-go)도 어댑터 몫 */
 const ringCls = (layer, ses) => (layer.se ? ` sim-vn-rg-${ses.indexOf(layer.se)}` : '');
-function layerHtml(layer, i, on, was, live, ses = []) {
+function layerHtml(layer, i, on, was, live, ses = [], go = false, gen = '') {
   const h = hueOf(layer.place);
   const bg = layer.bg ? `url(${assetUrl(layer.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;
   const chars = layer.chars.map((c) => `<img class="sim-vn-ch sim-vn-ch-${c.pos}${c.mv ? ` sim-vn-${c.mv}` : ''}${c.act ? ` sim-vn-do-${c.act}${c.keep ? ' sim-vn-keep' : ''}` : ''}" src="${assetUrl(c.name)}" alt="">`).join('');
   const sky = VN_SKIES.includes(layer.sky) ? `<div class="sim-vn-sky sim-vn-sky-${layer.sky}"></div>` : '';
-  return `<div class="${on ? 'sim-vn-lon ' : ''}sim-vn-layer sim-vn-l-${i}${was ? ' sim-vn-was' : ''}${live && layer.chars.length > 1 ? ` sim-vn-k${layer.chars.length}` : ''}${ringCls(layer, ses)}${layer.song >= 0 ? ` sim-vn-tu-${layer.song}` : ''}"><div class="sim-vn-scene"><div class="sim-vn-bg" style="background-image:${bg}"></div>${chars}${layer.dim ? '<div class="sim-vn-dim"></div>' : ''}${sky}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div></div>`;
+  return `<div class="${on ? 'sim-vn-lon ' : ''}sim-vn-layer sim-vn-l-${i}${was ? ' sim-vn-was' : ''}${go ? ' sim-vn-go' : ''}${gen}${live && layer.chars.length > 1 ? ` sim-vn-k${layer.chars.length}` : ''}${ringCls(layer, ses)}${layer.song >= 0 ? ` sim-vn-tu-${layer.song}` : ''}"><div class="sim-vn-scene"><div class="sim-vn-bg" style="background-image:${bg}"></div>${chars}${layer.dim ? '<div class="sim-vn-dim"></div>' : ''}${sky}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div></div>`;
 }
 
 /**
@@ -1061,7 +1078,7 @@ function songs(cfg, cuts, layers, ctx) {
  * (글자형 상태창의 줄바꿈이 마크다운 몫이라, 닫는 부분에 붙이면 한 줄로 뭉친다).
  */
 function renderVnMessage(content, ctx) {
-  const { cfg, n, assetSet, picks, fs } = ctx, cast = cfg.cast && ctx.cast ? ctx.cast : null;   // cast = 라이브 방송 { live, chat, drip, tools, post } (v1.42.0)
+  const { cfg, n, assetSet, picks } = ctx, cast = cfg.cast && ctx.cast ? ctx.cast : null;   // cast = 라이브 방송 { live, chat, drip, tools, post } (v1.42.0)
   const loud = !!cfg.fx?.sound?.some((r) => soundFile(r.name, assetSet));   // 카드에 소리가 하나라도 있나 (v1.43.0)
   const packOf = (c) => ctx.packs.find((p) => p.id === c.pack), act = (c) => (cfg.fx?.mood ? moodOf(cfg, packOf(c), c.name) : null), se = (c) => (loud ? soundOf(cfg, packOf(c), c.name, assetSet) : null);
   const tagRes = tagPatterns(ctx.packs).map((p) => p.re), note = splitNotes(String(content).replace(/\r\n/g, '\n').trim(), (s) => tagRes.some((re) => s.search(re) >= 0));   // 쪽지 (v1.57.2)
@@ -1081,31 +1098,39 @@ function renderVnMessage(content, ctx) {
   const ses = [...new Set(layers.slice(0, VN_MAX_CUTS).map((l) => l.se).filter(Boolean))];
   const buttons = ctx.buttons || [];
   // 묶음 (v1.35.0) — at = 이 글에서 지금 보는 묶음 { i, age(ms) }. 다시 그려져도 읽던 자리, 켜지던 글도 켜지던 데서
-  const { pages, groups } = wrapPages(body.text);
+  const { pages, groups, late } = wrapPages(body.text, (name) => !assetSet || assetSet.has(name) || assetSet.has(stripImgExt(name)), !!ctx.more);
+  // 그 묶음의 그림이 켜질 때 하는 것 (v1.59.0) — fx = 동작 · 소리의 이름(없으면 빈 글), se = 소리가 딸렸나
+  const fxOf = (k) => { const l = layers[k], act = l ? l.chars.filter((c) => c.act && !c.keep).map((c) => c.name) : []; return { layer: k, se: !!l?.se, fx: l?.se || act.length ? `${k}:${act}:${l.se || ''}` : '' }; };
+  pages.forEach((p, i) => Object.assign(p, fxOf(p.layer), i === pages.length - 1 && late !== p.layer ? { late: fxOf(late) } : {}));
+  const idle = !!note.think && !pages.length, fs = idle ? null : ctx.fs;   // 아직 생각뿐인 글 — 읽을 것이 올 때까지 전체화면의 앞 글을 밀어내지 않는다 (v1.59.0)
+  // 자리를 함수로 주면 묶음이 갈린 뒤에 묻는다 (v1.59.0) — { i, age, fresh, moving(동작이 아직 도는 중), go(소리를 튼 층), gen(자리를 처음으로 돌린 횟수) }
+  const seat = (typeof ctx.at === 'function' ? ctx.at({ pages, idle, ...pageKeys(groups) }) : ctx.at) || {}, fresh = seat.fresh ?? !!ctx.fresh, moving = seat.moving ?? fresh;
   if (note.head) groups[0].unshift(balanceHtml(note.head));   // 접히거나 지워져도 빈 쪽이 안 남는 자리
   if (note.tail) groups[groups.length - 1].push(balanceHtml(note.tail));
-  const last = Math.max(0, pages.length - 1), at = Math.max(0, Math.min(last, ctx.at?.i || 0)), age = Math.max(0, ctx.at?.age || 0);
+  const last = Math.max(0, pages.length - 1), at = Math.max(0, Math.min(last, seat.i || 0)), age = Math.max(0, seat.age || 0);
   const typed = pages[at] && age >= pages[at].step * VN_TYPE_STEP;
   // 묶음마다 상자를 씌우면 문단이 모두 상자의 첫 · 마지막 자식이 된다 — 리수(p:first-child)와 테마(p:last-child)가 그 여백을 줄여 문단 사이가 붙는다(v1.35.0).
   // 안 보이는 칸을 앞뒤에 끼워 상자가 없을 때와 같은 자리로 둔다. 글 전체의 마지막 문단은 원래 마지막 자식이다
   const gap = '<div class="sim-vn-gap"></div>';
-  const pageHtml = groups.map((g, i) => `<div class="sim-vn-pg sim-vn-pg-${i} sim-vn-t-${pages[i].step} sim-vn-pl-${pages[i].layer}${i === at ? ` sim-vn-at${typed ? ' sim-vn-done' : ''}` : ''}">${gap}\n\n${g.join('\n\n')}\n\n${i < last ? gap : ''}</div>`).join('\n\n');
+  // 자리를 처음으로 돌린 글은 묶음 · 층의 클래스와 쪽수를 전부 새 글자로 (v1.59.0) — 리수는 앞에 그린 HTML과 달라진 것만 옮겨서, 넘기며 화면에서 고친 것이 옛 쪽인 채로 남는다
+  const gen = seat.gen ? ` sim-vn-g${seat.gen % 10}` : '';
+  const pageHtml = groups.map((g, i) => `<div class="sim-vn-pg sim-vn-pg-${i} sim-vn-t-${pages[i].step} sim-vn-pl-${pages[i].layer}${gen}${i === at ? ` sim-vn-at${typed ? ' sim-vn-done' : ''}` : ''}">${gap}\n\n${g.join('\n\n')}\n\n${i < last ? gap : ''}</div>`).join('\n\n');
   const lit = Math.min(pages[at]?.layer ?? 0, VN_MAX_CUTS - 1);
-  const air = cast ? require('./streamview').castParts(cast, { tools: cast.tools, post: cast.post, pages: Math.max(1, pages.length), at, fresh: !!ctx.fresh }) : null;
+  const air = cast ? require('./streamview').castParts(cast, { tools: cast.tools, post: cast.post, pages: Math.max(1, pages.length), at, fresh }) : null;
   const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
-    air && 'sim-vn-live', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', fs?.menu && 'sim-vn-menuon', loud && fs?.mute && 'sim-vn-mute', music && fs?.level && fs.level !== 'mid' && `sim-vn-mu-${fs.level}`, at === last && 'sim-vn-last'].filter(Boolean).join(' ');
+    idle && 'sim-vn-wait', air && 'sim-vn-live', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', fs?.menu && 'sim-vn-menuon', loud && fs?.mute && 'sim-vn-mute', music && fs?.level && fs.level !== 'mid' && `sim-vn-mu-${fs.level}`, at === last && 'sim-vn-last'].filter(Boolean).join(' ');
   const pin = fs?.pin ? ` style="${vnPinStyle(fs.pin)}"` : '';
   const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
   const html = [
     note.think,
-    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage"><div class="sim-vn-layers">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit, acting && i === lit && !ctx.fresh, !!air, ses)).join('')}</div>${air ? air.stage : ''}`
+    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage"><div class="sim-vn-layers">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit, acting && i === lit && !moving, !!air, ses, i === lit && seat.go === i, gen)).join('')}</div>${air ? air.stage : ''}`
       + (loud ? `<span class="sim-vn-ses">${ses.map((s, k) => `<audio class="sim-vn-se-${k}" preload="none" src="${assetUrl(s)}"></audio>`).join('')}<span class="sim-vn-ring"></span><span class="sim-vn-hush"></span></span>` : '')
       + `<div class="sim-vn-menu"><div class="sim-vn-mbar"><span class="sim-vn-fs sim-hit sim-hitvn-fs">${twin('⛶ 전체화면', '▭ 최소화')}</span><span class="sim-vn-gear sim-hit sim-hitvn-menu">⚙ 설정 ${twin('▾', '▴')}</span></div>`
       + `<div class="sim-vn-mlist"><span class="sim-vn-swap sim-hit sim-hitvn-swap">⇄ 배치</span><span class="sim-vn-read sim-hit sim-hitvn-read">${twin('👆 눌러서 읽기', '☰ 스크롤로 읽기')}</span>`
       + (loud ? `<span class="sim-vn-snd sim-hit sim-hitvn-snd">${twin('🔊 소리 켜짐', '🔇 소리 꺼짐')}</span>` : '')
       + (music ? `<span class="sim-vn-bgm sim-hit sim-hitvn-bgm">🎵 음악 ${Object.entries(VN_LEVELS).map(([k, t]) => `<span class="sim-vn-mv sim-vn-mv-${k}">${t}</span>`).join('')}</span>` : '') + '</div></div>'
-      + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}</span><span class="sim-vn-more">▼</span></div>`
+      + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}${' '.repeat((seat.gen || 0) % 10)}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
       + `</div>${air ? air.chat : ''}${vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
     pageHtml,

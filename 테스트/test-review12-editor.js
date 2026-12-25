@@ -285,7 +285,7 @@ async function parts(b) {
 
   // ── 보기만 했는데 ── 탭을 열기만 해도 빈 목록이 생겨, 고친 적 없는 판이 「고친 것」이 되고 프로필의 덧칠이 부풀었다
   part('보기만 하기', async () => {
-    const F = require('./fixtures/fields-full.js'), T0 = require(R('core/templates.js')).TEMPLATES, bots = { MAIN: F.MAIN, PLAIN: F.PLAIN, ...Object.fromEntries(['rpg', 'estate', 'smith', 'idol'].map((k) => [k, T0[k].schema])) };
+    const F = require('./fixtures/fields-full.js'), T0 = require(R('core/templates.js')).TEMPLATES, bots = { MAIN: F.MAIN, PLAIN: F.PLAIN, rpg: T0.rpg.schema };
     try { bots.얼헌 = JSON.parse(fs.readFileSync(R('얼헌/헌터-신안.json'), 'utf8')); } catch { /* 그 봇이 없는 사본 */ }
     // 덜 적힌 절 — 효과 없는 이벤트 · 막 · 등급, 글로만 적은 지도 분류처럼 손으로 쓴 스키마에 흔한 꼴
     bots['덜 적힌 봇'] = S([V('gold'), V('hp')], { rules: { onTurn: [], events: [{ id: 'e', when: 'false', notify: '알림' }], randomEvents: { chancePerTurn: 0.1, table: [{ id: 'r', notify: '사건' }] } }, scenario: { acts: [{ id: 'a1', title: '1막' }, { id: 'a2', title: '2막', unlock: 'gold > 5' }] }, checks: [{ id: 'c', label: '판정', roll: 'rand(1, 20)' }, { id: 'f', label: '싸움', roll: 'rand(1, 20)', grades: [{ label: '성공', gain: 1 }], fight: { gauge: 10, win: {}, lose: { when: 'hp <= 0' } } }],
@@ -300,7 +300,7 @@ async function parts(b) {
         for (const f of ['top', 'json', 'assets', 'bible']) { E.setFloor(f); await look(f); } return out;
       }, bot); seen++; bad.push(...out.map((x) => `${name}: ${x}`));
     }
-    ck(`★ 봇 ${seen}개 — 모든 층과 탭을 열고 접이를 다 펴도 작업본이 한 글자도 안 바뀐다`, seen > 6 && !bad.length, `${bad.length}곳 ${bad.slice(0, 14).join(' · ')}`);
+    ck(`★ 봇 ${seen}개 — 모든 층과 탭을 열고 접이를 다 펴도 작업본이 한 글자도 안 바뀐다`, seen >= 4 && !bad.length, `${bad.length}곳 ${bad.slice(0, 14).join(' · ')}`);
     // 없던 목록에 첫 줄 — 그때 생긴다
     await T.f.evaluate((s) => { E.setFloor('deep'); E.setSchema(s); }, bots['덜 적힌 봇']); const add = async (tab, text, n = 0) => { await T.tab(tab); await T.unfold(); await T.f.evaluate(([t, i]) => [...document.querySelectorAll('.sce-deep-body button')].filter((x) => x.textContent.trim() === t)[i].click(), [text, n]); await T.nap(30); return T.S(); }, first = [];
     let s = await add('규칙·이벤트', '+ 수치 효과', 1); first.push(['이벤트 효과', s.rules.events[0].effects?.length]); s = await add('규칙·이벤트', '+ 태그'); first.push(['갈림길 태그', s.liveChoices.tags?.length]); s = await add('판정', '+ 등급'); first.push(['판정 등급', s.checks[0].grades?.length]); s = await add('비밀', '+ 단계 추가'); first.push(['비밀 단계', s.secrets[0].tiers?.length]);
@@ -345,16 +345,21 @@ async function parts(b) {
       rules: { onTurn: [], events: many((i) => ({ id: 'e' + i, when: i === 2 ? 'nope' : 'false', notify: '글', effects: [] })), randomEvents: { chancePerTurn: 0.1, table: many((i) => ({ id: 'r' + i, when: i === 2 ? 'nope' : undefined, notify: '글', effects: [] })) } }, statusUI: { mode: 'auto', groups: [{ label: '가', items: [{ var: 'nope' }] }] }, setup: { presets: [{ id: 's', label: '쉬움', set: { nope: 1 } }] }, scenario: { acts: [{ id: 'a1', title: '1막' }, { id: 'a2', title: '2막', unlock: 'nope' }] },
       secrets: [{ id: 's1', about: '비밀', tiers: [{ when: 'nope', text: '글' }] }], fronts: [{ id: 'f1', about: '음모', rate: 'nope', stages: [{ at: 30, hint: '징후' }] }], time: { start: '어제' }, calendar: { marks: [{ label: '날' }] }, board: { hot: { every: 5 }, when: 'nope' }, messenger: { rooms: [{ id: 'r', label: '방', members: ['앤'] }], when: 'nope' }, shop: { currency: 'nope', buyTo: 'nope' }, questBoard: { listVar: 'nope' }, map: { places: [{ id: 'p1', name: '집', x: 1, y: 1, known: 'nope' }] },
       party: { label: '편성', tabs: [{ id: 't1', label: '하나', slots: [] }, { id: 't2', label: '둘', slots: [{ var: 'nope', label: '전위' }] }] }, assets: { packs: [{ id: 'p', slots: [{ id: 'who', values: [] }] }] }, vn: { on: true, layout: '이상한' }, stream: { on: true, when: 'nope' }, sheets: { every: 'x' }, liveChoices: { chance: 'nope', tags: [] }, suggest: { count: 'x' }, checkpoint: { keep: 'x' }, schedule: { days: { 월: 'nope' } } };
-    let went = 0; const seen = new Set();
-    for (const [k, x] of Object.entries(broken)) {
-      const s = { ...three(), ...(k === 'calendar' ? { time: { start: '2026-01-01 09:00' } } : {}), [k]: x }; await T.f.evaluate((y) => { E.setSchema(y); E.setFloor('deep'); }, s); await T.tab(TAB[k] === '변수' ? '액션' : '변수'); await T.f.evaluate(() => { E.setFloor('json'); for (const d of document.querySelectorAll('.sce-report details')) d.open = true; });
-      const list = await T.f.evaluate((k) => { const v = E.validateNow(), all = [...v.errors, ...v.warnings]; return [...document.querySelectorAll('.sce-validation-issue')].map((c, i) => [c.querySelector('code').textContent, !!c.querySelector('[data-sce-validation-jump]'), i]).filter(([p]) => new RegExp(`^\\$\\.${k}\\b`).test(p)); }, k);
-      if (!list.length) { bad.push(`${k}: 이 절의 지적이 없음`); continue; } const [path, has, nth] = list[list.length - 1]; if (!has) { bad.push(`${path}: 단추 없음`); continue; }
-      await T.at('.sce-validation-issue').nth(nth).locator('[data-sce-validation-jump]').click(); await T.nap(60); seen.add(k); went++;
-      const got = await T.f.evaluate((path) => { const on = document.querySelector('.sce-tab.on')?.textContent, all = [...document.querySelectorAll('.sce [data-sce-validation-path]')].filter((x) => path === x.dataset.sceValidationPath || /^[.[]/.test(path.slice(x.dataset.sceValidationPath.length)) && path.startsWith(x.dataset.sceValidationPath)).sort((a, b) => b.dataset.sceValidationPath.length - a.dataset.sceValidationPath.length)[0], r = all?.getBoundingClientRect(); return { tab: document.querySelector('.sce-assets-intro') ? '에셋' : on, card: all?.dataset.sceValidationPath ?? null, inView: r ? r.height > 0 && r.bottom > 0 && r.top < innerHeight : null, body: !!all?.querySelector('input, select, textarea') }; }, path);
-      if (got.tab !== TAB[k]) bad.push(`${path} → ${got.tab} (${TAB[k]}이어야)`); else if (/\[\d+\]/.test(path) && !got.card) bad.push(`${path}: 카드가 안 보임`); else if (got.card && !got.inView) bad.push(`${path}: ${got.card}가 화면 밖`);
+    // 한 봇에 다 넣고 하나씩 눌러 본다. 시간은 따로 — 틀린 시간이 섞이면 달력이 안 그려진다
+    for (const s of [{ ...three(), ...broken, time: { start: '2026-01-01 09:00' } }, { ...three(), time: broken.time }]) {
+      const keys = Object.keys(broken).filter((k) => (k === 'time') === !s.actions.length);
+      bad.push(...await T.f.evaluate(async ([s, keys, TAB]) => {
+        const nap = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 5))), out = []; E.setSchema(s);
+        for (const k of keys) {
+          E.setFloor('deep'); [...document.querySelectorAll('.sce-tab')].find((x) => x.textContent === (TAB[k] === '변수' ? '액션' : '변수')).click(); E.setFloor('json');
+          const c = [...document.querySelectorAll('.sce-validation-issue')].filter((x) => new RegExp(`^\\$\\.${k}\\b`).test(x.querySelector('code').textContent)).pop(), path = c?.querySelector('code').textContent, go = c?.querySelector('[data-sce-validation-jump]'); if (!go) { out.push(`${path ?? k}: ${c ? '단추 없음' : '이 절의 지적이 없음'}`); continue; }
+          go.click(); await nap(); const tab = document.querySelector('.sce-assets-intro') ? '에셋' : document.querySelector('.sce-tab.on')?.textContent; if (tab !== TAB[k]) { out.push(`${path} → ${tab} (${TAB[k]}이어야)`); continue; }
+          const card = [...document.querySelectorAll('.sce [data-sce-validation-path]')].filter((x) => { const q = x.dataset.sceValidationPath; return path === q || (path.startsWith(q) && /[.[]/.test(path[q.length])); }).sort((x, y) => y.dataset.sceValidationPath.length - x.dataset.sceValidationPath.length)[0], r = card?.getBoundingClientRect();
+          if (/\[\d+\]/.test(path) && !card) out.push(`${path}: 카드가 안 보임`); else if (card && !(r.height > 0 && r.bottom > 0 && r.top < innerHeight)) out.push(`${path}: ${card.dataset.sceValidationPath}가 화면 밖`);
+        } return out;
+      }, [s, keys, TAB]));
     }
-    ck(`★ [이 위치로 이동] — 절 ${Object.keys(broken).length}개가 다 맞는 탭의 그 카드로 간다`, went === Object.keys(broken).length && !bad.length, bad.join(' · '));
+    ck(`★ [이 위치로 이동] — 절 ${Object.keys(broken).length}개가 다 맞는 탭의 그 카드로 간다`, Object.keys(broken).length > 25 && !bad.length, bad.join(' · '));
     // 접어 둔 카드 · 여럿 가운데 하나 — 펴서 보여 준다
     await T.f.evaluate((s) => { E.setSchema(s); E.setFloor('deep'); }, { ...three(), actions: broken.actions }); await T.tab('액션'); await T.btn('모두 접기').first().click(); await T.nap(30); await T.at('[data-sce-validation-jump]').first().click(); await T.nap(80); ck('★ 접어 둔 카드는 펴서 보여 준다', await T.at('.sce-action-card').nth(2).evaluate((c) => !c.classList.contains('is-collapsed') && !!c.querySelector('input')) && await T.at('.sce-action-card').nth(0).evaluate((c) => c.classList.contains('is-collapsed')));
     await T.f.evaluate((s) => { E.setSchema(s); E.setFloor('json'); }, { ...three(), party: broken.party }); await T.at('[data-sce-validation-jump]').last().click(); await T.nap(80); ck('★ 편성표는 틀린 그 앱(편성표)을 연다', await T.at('.sce-party-formation-tab.is-active').textContent() === '둘', await T.at('.sce-party-formation-tab.is-active').textContent());

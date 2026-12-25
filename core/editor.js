@@ -18970,8 +18970,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return kept;
   }
   function restoreScroll(kept) { for (const [n, top] of kept) { try { n.scrollTop = top; } catch { /* 방어 */ } } }
-  function draw() {
-    const kept = captureScroll();
+  function draw(bare) {
+    const kept = bare ? [] : captureScroll();
     try { renderBody(); } finally { restoreScroll(kept); }
   }
   const paint = makeRedraw({ root, draw, keepScroll: () => { const kept = captureScroll(); return () => restoreScroll(kept); }, carry: carryUnread });

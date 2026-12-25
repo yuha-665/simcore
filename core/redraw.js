@@ -26,7 +26,7 @@ const valueOf = (el) => (el.type === 'checkbox' || el.type === 'radio' ? String(
 const kindOf = (el) => `${el.tagName}|${el.type || ''}|${el.placeholder || ''}|${[...el.classList].filter((c) => !/^(?:on|is-.*|sce-danger)$/.test(c)).join('.')}`;
 
 /**
- * root = 편집기의 뿌리, draw() = 비우고 다시 그리는 일, keepScroll() = 지금 스크롤을 적어 두고 되돌리는 함수를 준다, carry = { take(el), put(el, x) } 칸 밑의 안내를 떼고 붙이는 법.
+ * root = 편집기의 뿌리, draw(bare) = 비우고 다시 그리는 일(bare면 스크롤은 여기서 본다), keepScroll() = 지금 스크롤을 적어 두고 되돌리는 함수를 준다, carry = { take(el), put(el, x) } 칸 밑의 안내를 떼고 붙이는 법.
  * 돌려주는 것: render(그려 달라 — 미룰 수 있다) · now(당장 그린다) · stop(듣기를 그만둔다)
  */
 function makeRedraw({ root, draw, keepScroll, carry }) {
@@ -39,7 +39,7 @@ function makeRedraw({ root, draw, keepScroll, carry }) {
 
   const inside = (el) => !!el && el !== root && root.contains(el);
   const listOpen = () => { const el = doc.activeElement; if (!inside(el) || el.tagName !== 'SELECT') return false; try { return el.matches(':open'); } catch { return el === touched; } };   // :open을 모르는 옛 브라우저는 손으로 누른 칸을 펼친 것으로 본다
-  const waiting = () => pressed || composing || (!!typed && inside(typed)) || listOpen();
+  const waiting = () => root.isConnected && (pressed || composing || (!!typed && inside(typed)) || listOpen());
 
   // ── 새 화면에서 같은 것 찾기 ──
   const pathOf = (el, top) => { const p = []; for (let n = el; n && n !== top; n = n.parentElement) p.unshift([...n.parentElement.children].indexOf(n)); return p; };
@@ -73,14 +73,25 @@ function makeRedraw({ root, draw, keepScroll, carry }) {
       || pick((x) => near(me, x) && !was((o) => sameV(o, x))) || (!was((o) => o.t === me.t) && pick((x) => x.t === me.t)); if (hit) return hit;   // 고친 값이 다듬어졌으면 딴 줄들을 빼고 남은 것
     // 고친 것 때문에 그 줄의 다른 값이나 글까지 달라졌다(선택지를 고치면 시작값도 바뀐다) — 자리와 수가 그대로이고, 딴 줄이 그 자리에 온 게 아니면 같은 것
     const now = here && kindOf(here) === m.kind ? rowAt(here, n) : null;
-    return now && kin(m).length === m.kin && !was((o) => o.t === now.t && sameV(o, now)) ? here : null;
+    return now && kin(m).length === m.kin && !was((o) => (now.v.length ? sameV(o, now) : o.t === now.t)) ? here : null;
   }
 
   // ── 옮기기 ──
   const folds = () => [...root.querySelectorAll('details')];
+  /** 초점과 커서 */
+  function keepFocus() {
+    const el = doc.activeElement; if (!inside(el)) return () => {};
+    const at = mark(el), fold = el.hasAttribute('aria-expanded'); let caret = null;
+    if (el.matches(WRITE)) { try { caret = [el.selectionStart, el.selectionEnd, el.selectionDirection, el.scrollTop]; } catch { /* 숫자 칸에는 커서 자리가 없다 */ } }
+    return () => {
+      if (inside(doc.activeElement)) return;
+      const here = fold ? walk(at.path, root) : null, to = find(at) || (here && here.tagName === at.tag && here.hasAttribute('aria-expanded') ? here : null); if (!to) return;   // 접는 단추는 누르면 글이 바뀐다
+      to.focus({ preventScroll: true });
+      if (caret && caret[0] != null) { try { to.setSelectionRange(caret[0], caret[1], caret[2] || 'none'); to.scrollTop = caret[3]; } catch { /* 숫자 칸 */ } }
+    };
+  }
+  /** 손으로 펴고 접은 것과 칸 밑의 안내 */
   function remember() {
-    const el = doc.activeElement, at = inside(el) ? mark(el) : null, fold = !!at && el.hasAttribute('aria-expanded'); let caret = null;
-    if (at && el.matches(WRITE)) { try { caret = [el.selectionStart, el.selectionEnd, el.selectionDirection, el.scrollTop]; } catch { /* 숫자 칸에는 커서 자리가 없다 */ } }
     const list = folds(), titleOf = (d) => words(d.querySelector('summary') || d);
     const moved = list.filter((d) => d.open !== !!d.sceDrawn).map((d) => ({ path: pathOf(d, root), kind: kindOf(d), sum: titleOf(d), was: !!d.sceDrawn, open: d.open }));
     const notes = carry ? [...root.querySelectorAll('[data-unread]')].map((x) => [mark(x), carry.take(x)]) : [];
@@ -92,29 +103,29 @@ function makeRedraw({ root, draw, keepScroll, carry }) {
         if (d && d.sceDrawn === f.was) d.open = f.open;   // 그리는 쪽이 마음을 바꾼 접이(처음 모양이 달라짐)는 그대로 둔다
       }
       for (const [m, x] of notes) { const to = find(m); if (to) carry.put(to, x); }
-      if (!at || inside(doc.activeElement)) return;
-      const here = fold ? walk(at.path, root) : null, to = find(at) || (here && here.tagName === at.tag && here.hasAttribute('aria-expanded') ? here : null); if (!to) return;   // 접는 단추는 누르면 글이 바뀐다
-      to.focus({ preventScroll: true });
-      if (caret && caret[0] != null) { try { to.setSelectionRange(caret[0], caret[1], caret[2] || 'none'); to.scrollTop = caret[3]; } catch { /* 숫자 칸 */ } }
     };
+  }
+  /** 한 손짓에 두 번 그려도(고친 것 · 누른 것) 초점과 스크롤은 맨 끝에 한 번만 되돌린다 — 되돌릴 때마다 온 화면의 자리를 다시 재서, 큰 탭에서는 한 번에 0.3초다 */
+  let holding = false;
+  function steady(fn) {
+    if (holding || !real || !root.isConnected) return fn();
+    const scroll = keepScroll ? keepScroll() : null, focus = keepFocus(); holding = true;
+    try { fn(); } finally { holding = false; focus(); if (scroll) scroll(); }   // 스크롤은 접이를 다시 편 뒤라야 끝까지 내려가 있던 자리로 돌아간다
   }
   function now() {
     late = false; queued = []; pressed = composing = false; typed = touched = null; if (timer) { clearInterval(timer); timer = null; }
-    const on = real && root.isConnected, still = on && keepScroll ? keepScroll() : null, back = on ? remember() : null;
-    draw();
-    if (back) back();
-    if (still) still();   // 접이를 다시 편 뒤라야 끝까지 내려가 있던 자리로 돌아간다
+    steady(() => { const back = holding ? remember() : null; draw(holding && !!keepScroll); if (back) back(); });
     edited = null;
   }
   /** 밀린 것을 차례대로 — 새로 그리고, 그사이 굳은 칸의 값을 새 칸에 넣는다 */
-  function settle() {
+  const settle = () => steady(() => {
     const list = queued; now();
     for (const { m, v } of list) {
       const to = find(m); if (!to) continue; to.sceFill?.();
       if (to.type === 'checkbox' || to.type === 'radio') to.checked = v === 'true'; else to.value = v;
       to.dispatchEvent(new Event('change', { bubbles: true }));
     }
-  }
+  });
   /** 미룬 그리기는 꼭 한 번 돈다 — 뗐다는 소식이 안 와도(칸 밖에서 뗌 · 목록을 Esc로 닫음) 여기서 알아챈다 */
   function watch() {
     if (timer) return;
@@ -149,9 +160,12 @@ function makeRedraw({ root, draw, keepScroll, carry }) {
   on(root, 'click', (e) => {
     pressed = false; if (!late || waiting()) return;
     const hot = e.target.closest(HOT), m = hot && mark(hot), inner = hot ? pathOf(e.target, hot) : null;
-    e.preventDefault(); e.stopImmediatePropagation(); settle();
-    const to = m && find(m); if (!to || to.matches(WRITE) || to.tagName === 'SELECT') return;   // 글 칸은 초점만 옮기면 된다
-    (walk(inner, to) || to).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: win, detail: 1, clientX: e.clientX, clientY: e.clientY }));
+    e.preventDefault(); e.stopImmediatePropagation();
+    steady(() => {
+      settle();
+      const to = m && find(m); if (!to || to.matches(WRITE) || to.tagName === 'SELECT') return;   // 글 칸은 초점만 옮기면 된다
+      (walk(inner, to) || to).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: win, detail: 1, clientX: e.clientX, clientY: e.clientY }));
+    });
   });
   return { render, now, stop() { gone.abort(); if (timer) clearInterval(timer); timer = null; late = false; queued = []; } };
 }

@@ -18,7 +18,7 @@
 (async () => {
   const { validateSchema } = SimCore.require('validate');
   const { SimSession, detectInheritSource, stateMark } = SimCore.require('session');
-  const { renderStatusHtml, renderPanelTemplate, actionGlyph, decodeHitClass, scopeCss } = SimCore.require('render');
+  const { renderStatusHtml, renderPanelTemplate, actionGlyph, decodeHitClass, openToken, scopeCss } = SimCore.require('render');
   const { createSchemaEditor } = SimCore.require('editor');
   const { TEMPLATES } = SimCore.require('templates');
   const engine = SimCore.require('engine');
@@ -4364,7 +4364,7 @@
 
   /** 상태창 단추 줄에 낄 게임 패널 단추 (v1.49.0, statusUI.panels) — 우상단 단추와 같은 목록 · 같은 문 */
   const statusOpens = () => (schema?.statusUI?.panels === true ? utilButtonSpecs().map((sp) => ({ key: sp.key, label: sp.label, icon: sp.icon, news: sp.news })) : null);
-  async function onOpenHit(key) { const sp = utilButtonSpecs().find((x) => x.key === key); if (sp) await openGamePanel(sp.kind, sp.tab); }
+  async function onOpenHit(key) { const sp = utilButtonSpecs().find((x) => openToken(x.key) === key); if (sp) await openGamePanel(sp.kind, sp.tab); }
 
   /** 전체화면이 떠 있고, 그 단추 칸에 같은 단추가 다 있다 (v1.35.1) */
   function vnHasButtons() { return !!(vnFs?.up && vnMod.vnConfig(schema)?.buttonsPct); }

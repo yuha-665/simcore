@@ -264,7 +264,7 @@ async function browserPart() {
     const p = await open([char('A', '가', { globalLore: [sim(N(1))] })], { store: { 'sim:schema-backup:A:1600000000000': J(N(9)) } });   // 앞의 것은 옛 판이 적은 날것
     for (const n of [2, 3, 4]) await put(p, N(n)); await p.evaluate(() => W.open()); await p.go('work'); await p.click('#sc-schema-restore'); await p.nap(150); const t = await p.see('#sc-schema-report');
     ck('★ [백업 복원] — 날짜가 붙은 목록이 새것부터 뜨고, 옛 날것도 섞여 읽힌다', /봇 v3.*봇 v2.*봇 v1.*봇 v9/.test(t) && await rows(p, '#sc-schema-report').count() === 4 && /2020/.test(t), t);
-    const raw = await p.evaluate(() => W.keys('sim:schema-backup:A:').map((k) => W.store.get(k))); ck('★ 새로 적는 백업은 줄어 있다 — 옛것은 그대로 둔다', raw[0].startsWith('{') && raw.slice(1).every((x) => x.startsWith('gz1:')) && raw[3].length < J(N(3)).length / 2, J(raw.map((x) => [x.slice(0, 6), x.length])));
+    const raw = await p.evaluate(() => W.keys('sim:schema-backup:A:').map((k) => W.store.get(k))); ck('★ 새로 적는 백업은 줄어 있다', raw.slice(1).every((x) => x.startsWith('gz1:')) && raw[3].length < J(N(3)).length / 2, J(raw.map((x) => [x.slice(0, 6), x.length])));
     await rows(p, '#sc-schema-report').nth(2).click(); await p.nap(280); const w = await p.see('#sc-work-warn'); ck('★ 맨 위가 아닌 것도 꺼낸다', /작업본 '봇 v1'/.test(w), w);
     await p.click('#sc-install'); await p.nap(150); ck('꺼낸 것을 적용할 수 있다', (await p.evaluate(() => W.schema().meta.name)) === '봇 v1', ''); await p.close();
     // 같은 것을 또 쌓지 않는다 — 제거 → 다시 설치 → 제거
@@ -272,6 +272,20 @@ async function browserPart() {
     ck('★ 바로 앞 백업과 똑같으면 새로 쌓지 않는다', await q.evaluate(() => W.keys('sim:schema-backup:A:').length) === 1, String(await q.evaluate(() => W.keys('sim:schema-backup:A:').length))); await q.close();
     const o = await open([char('A', '가', { globalLore: [sim(N(1))] })]); await o.evaluate(() => { delete window.CompressionStream; }); await put(o, N(2)); await o.evaluate(() => W.open()); await o.go('work'); await o.click('#sc-schema-restore'); await o.nap(120);
     ck('줄이지 못하는 환경이면 날것으로 적고, 똑같이 꺼낸다', await o.evaluate(() => W.store.get(W.keys('sim:schema-backup:A:')[0]).startsWith('{')) && /봇 v1/.test(await o.see('#sc-schema-report')), await o.see('#sc-schema-report')); await o.close();
+  });
+
+  // 새로 적는 것만 줄이면 옛 판이 쌓아 둔 날것이 다 밀려날 때까지 설정 파일이 그대로다 — 다음 백업이 뜰 때 남아 있는 것도 같이 줄인다
+  part('쌓여 있던 날것 백업', async () => {
+    const T0 = 1600000000000, raw = {}; for (const i of [0, 1, 2]) { raw[`sim:schema-backup:A:${T0 + i}`] = J(N(6 + i)); raw[`sim:bundle-backup:A:${T0 + i}`] = J({ lorebook: [sim(N(6 + i))], regex: [], bases: {} }); raw[`sim:profile-backup:A:${T0 + i}`] = J({ comment: '⚙simcore:마법사', content: J(N(6 + i)), why: '수정' }); }
+    const p = await open([char('A', '가', { globalLore: [sim(N(1)), sim(N(5), '⚙simcore:마법사')] })], { store: raw }), all = () => p.evaluate(async () => Object.fromEntries(await Promise.all(W.keys('sim:').filter((k) => /-backup:A:/.test(k)).map(async (k) => [k, [W.store.get(k).startsWith('gz1:'), await __simcoreBundle.unpack(W.store.get(k))]]))));
+    await p.evaluate((t) => { W.failSet = (k) => k.endsWith(':' + (t + 1)); const k = `sim:profile-backup:A:${t + 2}`; W.store.set(k, W.store.get(k).slice(0, -1) + `,"x":"${String.fromCharCode(0xd83d)}"}`); W.odd = W.store.get(k); }, T0);   // 하나는 다시 적기가 실패하고, 하나는 줄였다 펴면 원문과 달라진다(짝 잃은 글자)
+    await put(p, N(2)); await put(p, N(3), '마법사'); await p.evaluate(() => W.open()); await p.go('save'); await p.file('#sc-bundle-file', { simcoreBundle: 1, name: '배포 봇', lorebook: [sim(N(4))] }); await p.until(() => /한 번 더/.test(document.getElementById('sc-bundle-report').textContent)); await p.click('#sc-bundle-apply'); await p.until(() => /교체 완료/.test(document.getElementById('sc-bundle-report').textContent));
+    const got = await all(), of = (kind) => Object.keys(got).filter((k) => k.startsWith(`sim:${kind}-backup:`)), old = (kind) => of(kind).filter((k) => raw[k]), odd = await p.evaluate((k) => W.store.get(k) === W.odd, `sim:profile-backup:A:${T0 + 2}`);
+    ck('★ 번들 · 스키마 · 프로필 — 남아 있던 날것도 줄고, 풀면 글자까지 같다', got[`sim:schema-backup:A:${T0}`][0] && got[`sim:schema-backup:A:${T0 + 2}`][0] && got[`sim:bundle-backup:A:${T0 + 2}`][0] && got[`sim:profile-backup:A:${T0}`][0] && Object.keys(raw).every((k) => !got[k] || k.endsWith(`profile-backup:A:${T0 + 2}`) || got[k][1] === raw[k]), J(Object.entries(got).map(([k, v]) => [k, v[0]])));
+    ck('★ 하나를 못 줄여도 그것은 날것 그대로, 새 백업과 나머지는 멀쩡하다', ['schema', 'bundle', 'profile'].every((x) => got[`sim:${x}-backup:A:${T0 + 1}`][0] === false && got[of(x).at(-1)][0] && !raw[of(x).at(-1)]), J(Object.entries(got).map(([k, v]) => [k, v[0]])));
+    ck('★ 줄였다 편 것이 원문과 다르면 손대지 않는다', odd && !got[`sim:profile-backup:A:${T0 + 2}`][0], ''); ck('때와 순서는 그대로다', J([old('schema'), old('bundle'), old('profile')].map((x) => x.map((k) => Number(k.split(':').pop()) - T0))) === '[[0,1,2],[1,2],[0,1,2]]', J(Object.keys(got)));
+    await p.go('work'); await p.click('#sc-uninstall'); await p.nap(100); await put(p, N(4)); const n = Object.keys(await all()).length; await p.evaluate(() => { W.failSet = null; }); await p.click('#sc-uninstall'); await p.nap(150); const end = await all(), k1 = `sim:schema-backup:A:${T0 + 1}`;
+    ck('바로 앞과 같아서 새로 안 쌓을 때도 남은 날것은 줄인다', Object.keys(end).length === n && end[k1][0] && end[k1][1] === raw[k1], J(Object.entries(end).map(([k, v]) => [k, v[0]]))); await p.close();
   });
 
   // [교체 되돌리기] — 번들 뒤에 만든 것까지 묻지 않고 지우고, 두 번 눌리면 두 단계를 갔다

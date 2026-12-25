@@ -238,13 +238,14 @@
   // 봇을 통째로 담아 크다(실측: 설정 파일 27MB 가운데 11MB). 리수는 저장할 때마다 그 파일을 통째로 다시 쓰니 넣을 때 gzip으로 줄인다.
   // 표식이 없는 것은 옛 판이 적은 날것 — 읽는 쪽은 둘 다 받고, 줄일 수 없는 환경이면 날것으로 적는다
   const PACK_MARK = 'gz1:';
+  /** 줄인 글. 못 줄이거나, 펴 보아 원문과 한 글자라도 다르면 받은 글 그대로 */
   async function packText(text) {
     try {
       const buf = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
       let bin = '';
       for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
       const out = PACK_MARK + btoa(bin);
-      return out.length < text.length ? out : text;
+      return out.length < text.length && await unpackText(out) === text ? out : text;
     } catch { return text; }
   }
   async function unpackText(raw) {
@@ -259,13 +260,21 @@
   const backupRead = async (key) => unpackText(await Risuai.pluginStorage.getItem(key));
   const backupWhen = (key) => new Date(Number(key.slice(key.lastIndexOf(':') + 1))).toLocaleString();
   let backupLast = 0;
-  /** 하나 쌓고 keep개만 남긴다. 바로 앞 것과 같으면 안 쌓는다 — 같은 것이 옛 백업을 밀어내지 않게 (same = 때 · 까닭을 빼고 대는 법) */
+  /** 하나 쌓고 keep개만 남긴다. 바로 앞 것과 같으면 안 쌓는다 — 같은 것이 옛 백업을 밀어내지 않게 (same = 때 · 까닭을 빼고 대는 법).
+   *  남는 것 가운데 옛 판의 날것은 그 자리에서 줄인다 — 안 그러면 다 밀려날 때까지 설정 파일이 안 가벼워진다. 하나가 안 되면 그것만 날것으로 둔다 */
   async function backupPush(pre, text, keep, same = (a) => a === text) {
-    const last = (await backupKeys(pre)).pop();
-    if (last && same(await backupRead(last).catch(() => null))) return last;
-    const key = pre + (backupLast = Math.max(Date.now(), backupLast + 1));   // 같은 밀리초에 두 번 떠도 앞 것을 안 덮는다
-    await Risuai.pluginStorage.setItem(key, await packText(text));
-    for (const k of (await backupKeys(pre)).slice(0, -keep)) await Risuai.pluginStorage.removeItem(k);
+    let key = (await backupKeys(pre)).pop();
+    if (!key || !same(await backupRead(key).catch(() => null))) {
+      key = pre + (backupLast = Math.max(Date.now(), backupLast + 1));   // 같은 밀리초에 두 번 떠도 앞 것을 안 덮는다
+      await Risuai.pluginStorage.setItem(key, await packText(text));
+      for (const k of (await backupKeys(pre)).slice(0, -keep)) await Risuai.pluginStorage.removeItem(k);
+    }
+    for (const k of await backupKeys(pre).catch(() => [])) {
+      try {
+        const raw = await Risuai.pluginStorage.getItem(k), less = typeof raw === 'string' && !raw.startsWith(PACK_MARK) ? await packText(raw) : raw;
+        if (less !== raw) await Risuai.pluginStorage.setItem(k, less);
+      } catch (e) { console.log('[simcore] 옛 백업 줄이기 실패 (날것 그대로 둠):', e.message); }
+    }
     return key;
   }
   /** 백업 목록을 그 자리에 편다 — 날짜 · 무엇 · 단추. rows = [{ key, what, bad }] */

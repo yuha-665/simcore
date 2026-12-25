@@ -1,7 +1,7 @@
 const __P = (...p) => require('path').resolve(__dirname, ...p);
 // v1.9.28 — 검증 리포트의 "어느 탭 문제인가" 이름표 회귀.
 // 계기: 커뮤니티 UI 기여본이 오류 경로(`$.questBoard[0].when`)를 접기 뒤로 숨기고 대신
-// "○○에서 확인이 필요해요"를 앞세웠는데, areaLabel이 $.setup·$.liveChoices·$.suggest·$.promptState를
+// "○○에서 확인이 필요해요"를 앞세웠는데, 이름표가 $.setup·$.liveChoices·$.suggest·$.promptState를
 // 놓쳐 그 넷은 "작업본에서 확인이 필요해요"로 뭉개졌다 — 경로까지 숨긴 마당이라 갈 곳을 알 수가 없다.
 // 여기서 못 박는 것:
 //   · validate가 내는 경로 접두는 **전부** 이름이 있어야 한다 (새 기능이 생기면 여기서 걸린다)
@@ -15,19 +15,20 @@ const bundle = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8');
 
 const R = []; const ck = (n, c, x = '') => R.push([c, n, x]);
 
-// ── areaLabel 본문만 떠낸다 ──
-const seg = editorSrc.slice(editorSrc.indexOf('const areaLabel = (path)'));
-const body = seg.slice(0, seg.indexOf("return '작업본';"));
-ck('areaLabel 본문 추출', body.length > 200 && body.includes("startsWith('$.vars"), `${body.length}자`);
+// ── 절 → 탭 표(SPOTS)만 떠낸다 ── 이름표와 [이 위치로 이동]이 같이 본다 (v1.59.0 — 전엔 세 곳이 따로 적었다)
+const seg = editorSrc.slice(editorSrc.indexOf('const SPOTS = ['));
+const body = seg.slice(0, seg.indexOf('\n  ];'));
+const spots = [...body.matchAll(/\['([\w.]+)', '(\w+)'/g)].map((m) => [m[1], m[2]]);
+ck('SPOTS 표 추출', spots.length >= 25 && spots[0][0] === 'vars', `${spots.length}줄`);
 
 // 이름표가 붙은 경로 접두
-const labeled = new Set();
-for (const m of body.matchAll(/startsWith\('\$\.(\w+)'\)/g)) labeled.add(m[1]);
+const labeled = new Set(spots.map(([k]) => k));
 ck('이름표가 붙은 경로 10종 이상', labeled.size >= 10, `${labeled.size}종`);
 
-// validate가 실제로 내는 경로 접두
+// validate가 실제로 내는 경로 접두 — 절마다 제 모듈이 검사하기도 한다(sheet.js · sample.js …)
 const emitted = new Set();
-for (const m of validateSrc.matchAll(/'\$\.(\w+)/g)) emitted.add(m[1]);
+const emitSrc = validateSrc + fs.readdirSync(__P('../core')).filter((f) => !['editor.js', 'templates.js', 'validate.js'].includes(f)).map((f) => fs.readFileSync(__P('../core', f), 'utf8')).join('\n');
+for (const m of emitSrc.matchAll(/['"`]\$\.(\w+)/g)) emitted.add(m[1]);
 ck('검증이 내는 경로 접두 추출', emitted.size >= 15, `${emitted.size}종`);
 
 // 이름표가 필요 없는 것 — 탭이 없거나(스키마 머리·내부 토글) 유저가 고칠 칸이 아닌 것
@@ -41,18 +42,19 @@ const NO_TAB = new Set(['simcore', 'meta', 'rerollStableRng']);
 
 // ── 이름표가 실제 탭 이름인가 ──
 {
-  const tabs = new Set();
+  const tabs = new Set(), nameOf = { assets: '에셋 팩' };
   const tabSeg = editorSrc.slice(editorSrc.indexOf('const TABS = ['));
-  for (const m of tabSeg.slice(0, tabSeg.indexOf('];')).matchAll(/'[a-zA-Z]+', '([^']+)'/g)) tabs.add(m[1]);
+  for (const m of tabSeg.slice(0, tabSeg.indexOf('];')).matchAll(/'([a-zA-Z]+)', '([^']+)'/g)) { tabs.add(m[2]); nameOf[m[1]] = m[2]; }
   ck('3층 탭 이름 목록 추출 (20개 — v1.10.0 [비밀]·v1.12.0 [무대 뒤]·v1.23.0 [지도]·v1.27.0 [시트] 포함)', tabs.size === 20, `${tabs.size}개: ${[...tabs].join(',')}`);
   // 탭이 아닌 층(에셋 팩)은 예외
   const FLOOR = new Set(['에셋 팩']);
-  const names = [...body.matchAll(/return '([^']+)';/g)].map((m) => m[1]);
+  const names = spots.map(([, t]) => nameOf[t] ?? `(없는 탭 ${t})`);
   const bad = names.filter((n) => !tabs.has(n) && !FLOOR.has(n));
   ck('★ 모든 이름표가 실제 탭(또는 층) 이름이다', bad.length === 0, bad.join(', '));
   // 이식 때 실제로 틀렸던 것들 — 탭은 달력/시간이 따로인데 "시간·달력"으로, 보드는 "커뮤니티 보드"로 불렀다
-  ck('달력·시간을 뭉뚱그리지 않는다', names.includes('달력') && names.includes('시간'), names.join(' / '));
-  ck('보드는 탭 이름 그대로', names.includes('보드') && !names.includes('커뮤니티 보드'), '');
+  const at = Object.fromEntries(spots.map(([k, t]) => [k, nameOf[t]]));
+  ck('달력·시간을 뭉뚱그리지 않는다', at.calendar === '달력' && at.schedule === '달력' && at.time === '시간', JSON.stringify([at.calendar, at.schedule, at.time]));
+  ck('보드는 탭 이름 그대로', at.board === '보드', at.board);
 }
 
 // ── 이식 때 빠졌던 둘이 살아 있는가 ──

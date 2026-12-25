@@ -3058,6 +3058,7 @@ const CSS = `
 .sce .sce-validation-icon { width:22px; height:22px; display:grid; place-items:center; border-radius:50%; background:var(--sce-danger-bg); color:var(--sce-danger); font-size:11px; font-weight:850; }
 .sce .sce-validation-issue.is-warning .sce-validation-icon { background:var(--sce-warning-bg); color:var(--sce-warning); }
 .sce .sce-validation-copy { min-width:0; }
+.sce .sce-validation-copy > .sce-validation-jump { margin-top:6px; }
 .sce .sce-validation-copy strong { display:block; color:var(--sce-text-strong); font-size:12px; }
 .sce .sce-validation-copy span { display:block; margin-top:2px; color:var(--sce-text); font-size:11.5px; line-height:1.5; }
 .sce .sce-validation-tech { grid-column:2; width:max-content; max-width:100%; color:var(--sce-muted); font-size:10px; }
@@ -7726,7 +7727,7 @@ const parsePoolGroups = (text) => {
 };
 function poolsSection(schema, rerender) {
   const pools = poolsOf(schema);
-  const det = h('details', { class: 'sce-fold sce-pools' });
+  const det = h('details', { class: 'sce-fold sce-pools', 'data-sce-validation-path': '$.pools' });
   det.open = poolsFoldOpen; det.addEventListener('toggle', () => { poolsFoldOpen = det.open; });
   det.appendChild(h('summary', {}, `🎲 후보 풀 (${pools.length}) — 추첨 효과가 뽑는 이름 목록`));
   det.appendChild(h('div', { class: 'sce-hint' },
@@ -7734,7 +7735,7 @@ function poolsSection(schema, rerender) {
     + '이름은 풀에 있는 것만, 난수는 엔진이. 한 줄에 하나: 이름 | 가중치 | 그룹 (가중치·그룹은 생략 가능). 그룹 보정은 "그룹 | 같이 뽑힐 배수 | 최대 인원" — 1보다 큰 배수는 '
     + '같은 그룹이 같이 뽑히기 쉽게, 작은 배수는 어렵게, 최대 인원은 상한이에요. 강제 묶음이 아니라 확률 보정이에요.'));
   pools.forEach((p, i) => {
-    const card = h('div', { class: 'sce-pool-card' });
+    const card = h('div', { class: 'sce-pool-card', 'data-sce-validation-path': `$.pools[${i}]` });
     const itemsArea = bound(h('textarea', { class: 'sce-pool-items', 'aria-label': `풀 ${p.id} 후보`, placeholder: '아린 | 2 | 경비대\n브란\n세실 | 1 | 상인' }),
       (Array.isArray(p.items) ? p.items : []).map(poolItemLine).join('\n'), (x) => { p.items = parsePoolItems(x); rerender(); });
     const groupsArea = bound(h('textarea', { class: 'sce-pool-groups', 'aria-label': `풀 ${p.id} 그룹`, placeholder: '경비대 | 1.5 | 2\n상인 | 0.5 |' }),
@@ -8107,6 +8108,14 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (now === true) paint.now(); else { dropNote = null; render(); }
   }
 
+  /** 새 변수의 빈 id — 검사 보고의 [기본 변수 만들기]도 쓴다 (전엔 변수 탭 안에만 있어 그 단추가 죽어 있었다, v1.59.0) */
+  const nextEditorId = (prefix) => {
+    const used = new Set([...schema.vars, ...schema.derived].map((item) => item?.id).filter(Boolean));
+    let n = 1;
+    while (used.has(`${prefix}${n}`)) n += 1;
+    return `${prefix}${n}`;
+  };
+
   // ── 탭: 변수 ──────────────────────────────────────────────
   function tabVars() {
     const wrap = h('div');
@@ -8172,12 +8181,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     };
     const itemLines = (items) => (Array.isArray(items) ? items : []).join('\n');
     const parseItemLines = (text) => String(text).split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-    const nextEditorId = (prefix) => {
-      const used = new Set([...schema.vars, ...schema.derived].map((item) => item?.id).filter(Boolean));
-      let n = 1;
-      while (used.has(`${prefix}${n}`)) n += 1;
-      return `${prefix}${n}`;
-    };
+
     const trimSummary = (value, limit = 32) => {
       const text = String(value ?? '').trim();
       return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
@@ -9486,29 +9490,25 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   let featureLook = false;
   let featureRun = null; // { id, icon, label, step, total, tab } — 여러 단계짜리 기능의 진행 위치
 
-  // 검증 오류 경로 → 그 오류가 속한 탭. 변수를 갈아끼웠을 때 어디를 고쳐야 하는지 알려준다.
-  const PATH_TABS = [
-    [/^\$\.(rules|directives|liveChoices)\b/, '규칙·이벤트', true],
-    [/^\$\.actions\b/, '액션', true],
-    [/^\$\.party\b/, '편성표', false],
-    [/^\$\.calendar\b/, '달력', false],
-    [/^\$\.board\b/, '보드', false],
-    [/^\$\.shops?\b/, '상점', false],
-    [/^\$\.questBoard\b/, '의뢰판', false],
-    [/^\$\.map\b/, '지도', false],
-    [/^\$\.time\b/, '시간', false],
-    [/^\$\.scenario\b/, '시나리오', true],
-    [/^\$\.secrets\b/, '비밀', true],
-    [/^\$\.checkpoint\b/, '시나리오', true], // 되감기 카드 (v1.11.0)
-    [/^\$\.fronts\b/, '무대 뒤', true], // v1.12.0
+  // 스키마의 절이 사는 탭 (v1.59.0) — 검사 보고의 이름표 · [이 위치로 이동] · 변수를 갈아끼운 뒤의 안내가 이 표 하나를 본다. 새 절은 여기 한 줄
+  //   [절, 탭('assets'는 에셋 층), 그 탭의 AI 창구로 다시 만들 수 있나]. 위에서부터 처음 맞는 줄
+  const SPOTS = [
+    ['vars', 'vars'], ['derived', 'vars'], ['pools', 'vars'],
+    ['rules', 'rules', true], ['directives', 'rules', true], ['liveChoices', 'rules', true],
+    ['actions', 'actions', true], ['checks', 'checks', true],
+    ['scenario', 'scenario', true], ['checkpoint', 'scenario', true], // 되감기 카드 (v1.11.0)
+    ['secrets', 'secrets', true], ['fronts', 'fronts', true], ['sheets', 'sheets'],
+    ['party', 'party'], ['calendar', 'calendar'], ['schedule', 'calendar'], ['time', 'time'], ['board', 'board'], ['messenger', 'msgr'],
+    ['shop', 'shop'], ['shops', 'shop'], ['questBoard', 'quest'], ['map', 'map'],
     // 상태창은 v0.62부터 슬라이스가 생겨 [내보내기]로 다시 만들 수 있다.
     // promptState(AI에게 가는 상태 요약)는 같은 슬라이스가 아니라 따로 안내한다.
-    [/^\$\.statusUI\b/, '상태창', true],
-    [/^\$\.promptState\b/, 'AI 설정', false],
-    [/^\$\.updater\b/, 'AI 설정', false],
-    [/^\$\.setup\.presets\b/, '새 시작(프리셋)', true],
-    [/^\$\.setup\b/, '새 시작', false],
+    ['statusUI', 'status', true], ['promptState', 'ai'], ['updater', 'ai'], ['suggest', 'ai'],
+    ['setup.presets', 'setup', true], ['setup', 'setup'],
+    ['assets', 'assets'], ['vn', 'assets'], ['stream', 'assets'],   // 🎬 VN 무대와 라이브 방송 카드가 에셋 층에 있다
   ];
+  const spotOf = (path) => SPOTS.find(([k]) => new RegExp(`^\\$\\.${k.replace('.', '\\.')}(?:[.\\[]|$)`).test(String(path || '')));
+  // ⚠ 이름은 **3층 탭 이름 그대로** — 유저가 그 탭을 찾아가야 쓸모가 있다 (v1.9.28)
+  const spotLabel = (tab) => (tab === 'assets' ? '에셋 팩' : TABS.find(([k]) => k === tab)[1]);
 
   // 변수를 갈아끼우면 그 변수를 쓰던 다른 탭이 조용히 깨진다. 검증기에 물어 사라진 이름과 깨진 탭을 뽑는다.
   function breakageAfterVarImport() {
@@ -9518,8 +9518,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (!/알 수 없는 변수|vars에 없음|정의되지 않음/.test(e.msg)) continue;
       const m = /'([a-zA-Z_][a-zA-Z0-9_]*)'/.exec(e.msg);
       if (m) missing.add(m[1]);
-      const hit = PATH_TABS.find(([re]) => re.test(e.path || ''));
-      if (hit) (hit[2] ? aiReady : manual).add(hit[1]);
+      const hit = spotOf(e.path);
+      if (hit && hit[1] !== 'vars') (hit[2] ? aiReady : manual).add(spotLabel(hit[1]) + (hit[0] === 'setup.presets' ? '(프리셋)' : ''));
     }
     return { missing: [...missing], aiReady: [...aiReady], manual: [...manual] };
   }
@@ -10302,7 +10302,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         ruleIconButton('trash', '삭제', () => { list.splice(i, 1); rerender(); }),
       );
     };
-    const ruleEffectRows = (o, k = 'effects') => {
+    const ruleEffectRows = (o, k = 'effects', path = '') => {
       const [effects, rerender] = lateList(o, k);
       const box = h('div', { class: 'sce-sub sce-rules-effect-rows' });
       const nonListVars = schema.vars.filter((v) => v.type !== 'list');
@@ -10356,6 +10356,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         ));
       });
 
+      if (path) [...box.children].forEach((row, i) => row.setAttribute('data-sce-validation-path', `${path}[${i}]`));   // 줄마다 [이 위치로 이동]이 찾는 자리
       const btnRow = h('div', { class: 'sce-row sce-rules-effect-add' });
       btnRow.appendChild(h('button', {
         class: 'sce-btn sce-add', style: 'flex:1',
@@ -10462,7 +10463,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       '매 턴 자동 처리',
       '수입·소비·회복처럼 매 턴 반복되는 시스템 효과예요. 시간 체계가 켜져 있으면 turn_hour·turn_day(이번 정산에서 흐른 시간)를 곱해 시간당 소모로 쓸 수 있어요 — 예: hunger - turn_hour * 5. 시간이 안 흐른 턴은 0이라 안 깎여요.',
       h('div', { class: 'sce-rules-ticks' },
-        ruleEffectRows(schema.rules, 'onTurn')),
+        ruleEffectRows(schema.rules, 'onTurn', '$.rules.onTurn')),
     );
 
     wrap.appendChild(section(
@@ -11533,6 +11534,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         const slotCard = h('div', {
           class: `sce-block sce-party-slot-card${moveFeedback ? ` is-just-moved moved-${moveFeedback.kind}` : ''}`
             + (newlyCreated ? ' is-newly-created' : ''),
+          'data-sce-validation-path': `${tabPath}.slots[${i}]`,
         },
           h('div', { class: 'sce-party-slot-head' },
             h('div', { class: 'sce-party-slot-identity' },
@@ -11645,7 +11647,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const list = () => (owner.items = Array.isArray(owner.items) ? owner.items : []);
       (owner.items || []).forEach((it, i) => {
         const def = schema.vars.find((v) => v.id === it.var);
-        frag.appendChild(h('div', { class: 'sce-block sce-party-item-card' },
+        frag.appendChild(h('div', { class: 'sce-block sce-party-item-card', 'data-sce-validation-path': `${tabPath}.items[${i}]` },
           h('div', { class: 'sce-row' },
             pair('변수', bindSelect(it.var ?? '', ints.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
               (x) => { it.var = x; rerender(); }), '레벨이 저장되는 int 변수'),
@@ -11755,7 +11757,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }, `이 ${word} 삭제`);
 
     const partyPreviewMount = h('div', { class: 'sce-party-preview-mount' });
-    const formationEditor = h('section', { class: 'sce-party-formation-editor', role: 'tabpanel' },
+    const formationEditor = h('section', { class: 'sce-party-formation-editor', role: 'tabpanel', 'data-sce-validation-path': tabPath },
       h('div', { class: 'sce-party-formation-head' },
         pair(`${word} 이름`, formationName, '채팅 팝업에서 보이는 이름'),
         pair(apps ? '안내 한 줄' : '짧은 설명', formationNote, apps ? '무엇을 하는 화면인지 — 처음 하는 사람이 제일 먼저 읽어요' : '비워 두어도 됩니다'),
@@ -12917,7 +12919,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const allSheets = () => [M, ...(Array.isArray(M.sheets) ? M.sheets : []).filter((x) => x && typeof x === 'object' && !Array.isArray(x))];
     if (mapSheet !== 'main' && !moreSheets.some((x) => x.id === mapSheet)) mapSheet = 'main';
     const S = mapSheet === 'main' ? M : moreSheets.find((x) => x.id === mapSheet);
-    const isMain = S === M;
+    const isMain = S === M, sheetPath = isMain ? '$.map' : `$.map.sheets[${(M.sheets || []).indexOf(S)}]`;
     const sheetOpts = [['main', `첫 장 — ${M.label || '지도'}`], ...moreSheets.map((x) => [x.id, `${x.label || x.id} (${x.id})`])];
     const ownerOf = (k) => (k === 'categories' ? M : S);
     const arrOf = (k) => { const o = ownerOf(k); return Array.isArray(o[k]) ? o[k] : (o[k] = []); };
@@ -13189,7 +13191,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const zoneRows = h('div', { class: 'sce-map-rows' });
     (S.zones || []).forEach((z, i) => {
       if (!z || typeof z !== 'object') return;
-      zoneRows.appendChild(h('div', { class: `sce-map-row${mapSel === `z${i}` ? ' is-sel' : ''}` },
+      zoneRows.appendChild(h('div', { class: `sce-map-row${mapSel === `z${i}` ? ' is-sel' : ''}`, 'data-sce-validation-path': `${sheetPath}.zones[${i}]` },
         h('div', { class: 'sce-map-row-main' },
           bindInput(z.label, (x) => { const t = x.trim(); if (t) z.label = t; rerender(); }, { cls: 'sce-w-m', ph: '구역 이름' }),
           cats.length ? catSelect(z.cat, (x) => { if (x) z.cat = x; else delete z.cat; }) : null,
@@ -13217,7 +13219,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const placeRows = h('div', { class: 'sce-map-rows' });
     (S.places || []).forEach((pl, i) => {
       if (!pl || typeof pl !== 'object') return;
-      placeRows.appendChild(h('div', { class: `sce-map-row${mapSel === `p${i}` ? ' is-sel' : ''}` },
+      placeRows.appendChild(h('div', { class: `sce-map-row${mapSel === `p${i}` ? ' is-sel' : ''}`, 'data-sce-validation-path': `${sheetPath}.places[${i}]` },
         h('div', { class: 'sce-map-row-main' },
           bindInput(pl.name, (x) => { const t = x.trim(); if (t) { renameStop(pl.name, t); pl.name = t; } rerender(); }, { cls: 'sce-w-m', ph: '장소 이름' }),
           bindInput(pl.sub, (x) => { pl.sub = x.trim() || undefined; rerender(); }, { cls: 'sce-w-s', ph: '부제 (御所)' }),
@@ -13242,7 +13244,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const DIR_OPTS = Object.entries(mapMod.DIRS).map(([k, a]) => [k, `${a} ${k}`]);
     (S.exits || []).forEach((e, i) => {
       if (!e || typeof e !== 'object') return;
-      exitRows.appendChild(h('div', { class: 'sce-map-row' }, h('div', { class: 'sce-map-row-main' },
+      exitRows.appendChild(h('div', { class: 'sce-map-row', 'data-sce-validation-path': `${sheetPath}.exits[${i}]` }, h('div', { class: 'sce-map-row-main' },
         bindInput(e.label, (x) => { const t = x.trim(); if (t) { renameStop(e.label, t); e.label = t; } rerender(); }, { cls: 'sce-w-m', ph: '이정표 (예: 에도)' }),
         bindSelect(e.dir ?? 'n', DIR_OPTS, (x) => { e.dir = x; rerender(); }),
         numInput(e.at, (x) => { if (x == null) delete e.at; else e.at = x; }, '자리(자동)'),
@@ -13830,7 +13832,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           : [calendarField('요일', bindSelect(mk.weekday ?? tcfg.weekdays[0],
               tcfg.weekdays.map((w) => [w, w]),
               (x) => { mk.weekday = x; rerender(); }))];
-      marksHost.appendChild(h('article', { class: 'sce-calendar-mark' },
+      marksHost.appendChild(h('article', { class: 'sce-calendar-mark', 'data-sce-validation-path': `$.calendar.marks[${i}]` },
         h('div', { class: 'sce-calendar-mark-head' },
           h('div', { class: 'sce-calendar-mark-title' },
             h('strong', {}, mk.label || `기념일 ${i + 1}`),
@@ -14834,7 +14836,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const allow = schema.updater.allow;
     allow.forEach((a, i) => {
       const def = schema.vars.find((v) => v.id === a.id);
-      const row = h('div', { class: 'sce-ai-settings-allow-card' },
+      const row = h('div', { class: 'sce-ai-settings-allow-card', 'data-sce-validation-path': `$.updater.allow[${i}]` },
         bindSelect(a.id, schema.vars.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]), (x) => { a.id = x; rerender(); }),
       );
       if (def && (def.type === 'int' || def.type === 'float')) {
@@ -17716,24 +17718,29 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const command = /^\$\.vars\[\d+\]\.cmd(?:[.\[]|$)/.test(path)
       || (/^\$\.vars\[\d+\]$/.test(path)
         && /^(?:cmd는 |cmd '|중복된 cmd: |'선택'은 갈림길 선택 명령)/.test(String(issue.msg || '')));
-    let tab, floor = 'deep';
-    if (command) tab = 'commands';
-    else if (/^\$\.(vars|derived)(?:[.\[]|$)/.test(path)) tab = 'vars';
-    else if (/^\$\.checks(?:[.\[]|$)/.test(path)) tab = 'checks';
-    else if (/^\$\.assets(?:[.\[]|$)/.test(path)) floor = 'assets';
-    else if (/^\$\.suggest(?:[.\[]|$)/.test(path)) tab = 'ai';
-    else {
-      const hit = PATH_TABS.find(([re]) => re.test(path));
-      tab = hit && TABS.find(([, label]) => label === hit[1].replace('(프리셋)', ''))?.[0];
-    }
-    if (!tab && floor !== 'assets') return null;
+    const hit = command ? null : spotOf(path);
+    if (!command && !hit) return null;
+    const floor = hit?.[1] === 'assets' ? 'assets' : 'deep', tab = command ? 'commands' : floor === 'assets' ? undefined : hit[1];
     const match = /^\$\.(vars|derived|actions|checks|directives|rules\.events|rules\.randomEvents\.table|statusUI\.groups|assets\.packs|scenario\.acts|setup\.presets)\[(\d+)\](?:[.\[]|$)/.exec(path);
     const parts = match ? match[1].split('.') : null;
     const list = parts?.reduce((value, key) => value?.[key], schema);
     const item = Array.isArray(list) ? list[Number(match[2])] : null;
-    return { tab, floor, parts, item: item && typeof item === 'object' ? item : null, command };
+    return { tab, floor, parts, path, item: item && typeof item === 'object' ? item : null, command };
   }
 
+  /** 층을 옮긴다 — 호스트가 있으면 사이드바의 표시도 함께. 호스트가 이미 그렸으면 true */
+  function goFloor(to) {
+    if (to === 'assets') assetsOpen = true; else lowerOpen = true;
+    let hostRendered = false;
+    if (floorView && floorView !== to && onRequestFloor) {
+      try {
+        onRequestFloor(to);
+        hostRendered = floorView === to;
+      } catch (_) { /* 호스트 전환을 사용할 수 없으면 편집기 내부 층 전환으로 폴백 */ }
+    }
+    if (floorView) floorView = to;
+    return hostRendered;
+  }
 
   function jumpToValidation(target) {
     if (destroyed) return;
@@ -17752,31 +17759,29 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             : target.tab === 'rules' ? collapsedRuleDirectives
               : target.floor === 'assets' ? collapsedAssetPackSettings : null;
       folded?.delete(target.item);
+      collapsedCards.delete(target.item);   // 이벤트 · 액션 · 판정 카드
+      if (target.tab === 'vars') collapsedVarGroups.delete(typeof target.item.group === 'string' ? target.item.group.trim() : '');
     }
+    // 접어 둔 줄과, 하나씩만 보이는 것(편성표의 앱 · 지도의 장)도 그 자리로 (v1.59.0)
+    for (let at = target.path; at.length > 2; at = at.replace(/(?:\.[^.[\]]+|\[\d+\])$/, '')) { forms.open(at); if (!/[.\]][^.[\]]*$|\]$/.test(at)) break; }
+    const nth = (re) => { const m = re.exec(target.path); return m ? Number(m[1]) : null; }, formation = nth(/^\$\.party\.tabs\[(\d+)\]/), sheet = nth(/^\$\.map\.sheets\[(\d+)\]/);
+    if (formation !== null) partyEditorIndex = formation;
+    if (target.tab === 'map') mapSheet = (sheet !== null && schema.map?.sheets?.[sheet]?.id) || 'main';
+    if (/^\$\.pools\b/.test(target.path)) poolsFoldOpen = true;
     if (target.tab) activeTab = target.tab;
-    if (target.floor === 'assets') assetsOpen = true;
-    else lowerOpen = true;
-    // 기존 호스트 층 전환을 사용해 사이드바 선택도 함께 바꾼다.
-    let hostRendered = false;
-    if (floorView && floorView !== target.floor && onRequestFloor) {
-      try {
-        onRequestFloor(target.floor);
-        hostRendered = floorView === target.floor;
-      } catch (_) { /* 호스트 전환을 사용할 수 없으면 편집기 내부 층 전환으로 폴백 */ }
-    }
-    if (floorView) floorView = target.floor;
-    if (!hostRendered) render();
+    if (!goFloor(target.floor)) render();
     requestAnimationFrame(() => {
       if (destroyed || seq !== validationJumpSeq
         || (floorView && floorView !== target.floor)
         || (target.tab && activeTab !== target.tab)) return;
       try {
-        const path = currentPath();
+        // 그 자리에 가장 가까운 카드 — 줄 안의 칸을 가리키면 그 칸, 없으면 그 줄, 그 절
+        const path = target.command ? currentPath() : target.path, near = (k) => k === path || (path.startsWith(k) && /[.[]/.test(path[k.length]));
         const card = path && [...root.querySelectorAll('[data-sce-validation-path]')]
-          .find((el) => el.getAttribute('data-sce-validation-path') === path);
+          .filter((el) => near(el.getAttribute('data-sce-validation-path'))).sort((a, b) => b.getAttribute('data-sce-validation-path').length - a.getAttribute('data-sce-validation-path').length)[0];
         const destination = card || root.querySelector(target.floor === 'assets' ? '.sce-assets-intro' : '.sce-deep-body');
         if (!destination) return; // 정확한 항목이 없으면 이미 완료된 탭 이동만 유지한다.
-        for (let parent = destination.parentElement; parent && parent !== root; parent = parent.parentElement) {
+        for (let parent = destination; parent && parent !== root; parent = parent.parentElement) {
           if (parent.tagName === 'DETAILS') parent.open = true;
         }
         // 실제 호스트 스크롤 영역은 #sc-root(overflow:auto). window 스크롤은 사용하지 않는다.
@@ -18912,39 +18917,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // 라이브 검증 리포트 — 오류는 항상 보이고, 경고는 둘 이상이면 접는다 (수백 줄이 오류를 가리는 것 방지).
   // 문턱 3건 → 2건 (v1.9.10, 커뮤니티 제보 "고칠 때마다 경고가 바로바로 쌓여 불편") — 한 건이면 그대로 보인다.
   function buildReport(v) {
-    const areaLabel = (path) => {
-      const p = String(path || '');
-      // ⚠ 여기 이름은 **3층 탭 이름 그대로** 써야 한다 (TABS 목록) — 유저가 그 탭을 찾아가야
-      // 쓸모가 있다. 빠뜨린 경로는 '작업본'으로 뭉개져 어디로 갈지 알 수 없어진다 (v1.9.28).
-      if (p.startsWith('$.vars') || p.startsWith('$.derived')) return '변수';
-      if (p.startsWith('$.updater') || p.startsWith('$.promptState') || p.startsWith('$.suggest')) return 'AI 설정';
-      if (p.startsWith('$.rules') || p.startsWith('$.directives') || p.startsWith('$.liveChoices')) return '규칙·이벤트';
-      if (p.startsWith('$.statusUI')) return '상태창';
-      if (p.startsWith('$.party')) return '편성표';
-      if (p.startsWith('$.calendar')) return '달력';
-      if (p.startsWith('$.schedule')) return '달력';
-      if (p.startsWith('$.time')) return '시간';
-      if (p.startsWith('$.setup')) return '새 시작';
-      if (p.startsWith('$.messenger')) return '메신저';
-      if (p.startsWith('$.questBoard')) return '의뢰판';
-      if (p.startsWith('$.map')) return '지도';
-      if (p.startsWith('$.board')) return '보드';
-      if (p.startsWith('$.shop') || p.startsWith('$.shops')) return '상점';
-      if (p.startsWith('$.assets')) return '에셋 팩';
-      if (p.startsWith('$.vn')) return '에셋 팩';   // 🎬 VN 무대 카드가 그 탭에 있다
-      if (p.startsWith('$.stream')) return '에셋 팩';
-      if (p.startsWith('$.actions')) return '액션';
-      if (p.startsWith('$.checks')) return '판정';
-      if (p.startsWith('$.scenario')) return '시나리오';
-      if (p.startsWith('$.secrets')) return '비밀';
-      if (p.startsWith('$.checkpoint')) return '시나리오'; // 되감기 카드 (v1.11.0)
-      if (p.startsWith('$.fronts')) return '무대 뒤';
-      return '작업본';
-    };
+    const areaLabel = (path) => { const at = spotOf(path); return at ? spotLabel(at[1]) : '작업본'; };   // 표(SPOTS)에 없는 절은 '작업본'으로 뭉개진다
+    const targets = [];   // [이 위치로 이동] — 갈 곳이 있는 지적에만
+    const jumpHtml = (e) => { const to = validationTarget(e); return to ? `<button type="button" class="sce-btn sce-mini sce-validation-jump" data-sce-validation-jump="${targets.push(to) - 1}">이 위치로 이동</button>` : ''; };
     const issueHtml = (e, warning = false) => `<div class="sce-validation-issue${warning ? ' is-warning' : ''}">`
       + `<span class="sce-validation-icon" aria-hidden="true">${warning ? '!' : '×'}</span>`
       + `<div class="sce-validation-copy"><strong>${escText(areaLabel(e.path))}에서 확인이 필요해요</strong>`
-      + `<span>${escText(e.msg)}</span></div>`
+      + `<span>${escText(e.msg)}</span>${jumpHtml(e)}</div>`
       + `<details class="sce-validation-tech"><summary>기술 위치 보기</summary><code>${escText(e.path)}</code></details></div>`;
     const needsFirstVariable = v.errors.some((e) => e.path === '$.vars'
       && String(e.msg || '').includes('변수도 켜진 기능도 없음'));
@@ -18971,12 +18950,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     reportEl.innerHTML = html;
     const fold = reportEl.querySelector('details.sce-fold');
     if (fold) fold.addEventListener('toggle', () => { reportWarnOpen = fold.open; });
+    if (targets.length) for (const b of reportEl.querySelectorAll('[data-sce-validation-jump]')) b.onclick = () => jumpToValidation(targets[Number(b.getAttribute('data-sce-validation-jump'))]);
     const createFirst = reportEl.querySelector('[data-sce-create-first-var]');
     if (createFirst) createFirst.addEventListener('click', () => {
       const item = { id: nextEditorId('var'), label: '', type: 'int', init: 0 };
       schema.vars.push(item);
+      activeTab = 'vars'; goFloor('deep');   // JSON 관리자에서 눌러도 변수 탭으로
       createdVariableCard = item;
-      activeTab = 'vars';
       rerender();
     });
   }

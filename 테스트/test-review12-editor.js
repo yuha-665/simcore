@@ -283,6 +283,32 @@ async function parts(b) {
     await T.tab('변수'); await T.card(0).locator('button[title="삭제"]').click(); await T.nap(); await load(); ck('★ 변수 정리 계획도', await T.btn('정리하고 지우기').count() === 0 && (await T.S()).vars.length === 2); await T.type(T.card(0).locator('.sce-variable-title-field input'), '금'); await T.page.keyboard.press('Enter'); await T.nap(); ck('알림은 다음에 고칠 때 사라진다', !/다른 작업본을 열어서/.test(await told(T))); await T.close();
   });
 
+  // ── 보기만 했는데 ── 탭을 열기만 해도 빈 목록이 생겨, 고친 적 없는 판이 「고친 것」이 되고 프로필의 덧칠이 부풀었다
+  part('보기만 하기', async () => {
+    const F = require('./fixtures/fields-full.js'), T0 = require(R('core/templates.js')).TEMPLATES, bots = { MAIN: F.MAIN, PLAIN: F.PLAIN, ...Object.fromEntries(['rpg', 'estate', 'smith', 'idol'].map((k) => [k, T0[k].schema])) };
+    try { bots.얼헌 = JSON.parse(fs.readFileSync(R('얼헌/헌터-신안.json'), 'utf8')); } catch { /* 그 봇이 없는 사본 */ }
+    // 덜 적힌 절 — 효과 없는 이벤트 · 막 · 등급, 글로만 적은 지도 분류처럼 손으로 쓴 스키마에 흔한 꼴
+    bots['덜 적힌 봇'] = S([V('gold'), V('hp')], { rules: { onTurn: [], events: [{ id: 'e', when: 'false', notify: '알림' }], randomEvents: { chancePerTurn: 0.1, table: [{ id: 'r', notify: '사건' }] } }, scenario: { acts: [{ id: 'a1', title: '1막' }, { id: 'a2', title: '2막', unlock: 'gold > 5' }] }, checks: [{ id: 'c', label: '판정', roll: 'rand(1, 20)' }, { id: 'f', label: '싸움', roll: 'rand(1, 20)', grades: [{ label: '성공', gain: 1 }], fight: { gauge: 10, win: {}, lose: { when: 'hp <= 0' } } }],
+      fronts: [{ id: 'f1', about: '음모', rate: 3, stages: [{ at: 30, hint: '징후' }] }], map: { label: '지도', categories: ['산', '강'], places: [{ id: 'p', label: '집', x: 1, y: 1, cat: '산' }] }, statusUI: { mode: 'template', template: '<div>{gold}</div>', groups: [{ label: '빈 묶음' }] }, setup: { presets: [{ id: 'p1', label: '쉬움' }], ai: { enabled: true } }, party: { label: '편성', tabs: [{ id: 't', label: '하나' }] }, secrets: [{ id: 's', label: '비밀' }], assets: { packs: [{ id: 'p' }] }, actions: [{ id: 'a', label: '일' }], derived: [{ id: 'd', expr: 'gold' }], liveChoices: { chance: 0.1 }, calendar: {}, time: { start: '2026-01-01 09:00' }, stream: { on: false }, vn: { on: true } });
+    const T = await open(three(), {}), bad = []; let seen = 0;
+    for (const [name, bot] of Object.entries(bots)) {
+      const out = await T.f.evaluate(async (bot) => {
+        const nap = (ms) => new Promise((r) => setTimeout(r, ms)), unfold = async () => { for (let i = 0; i < 3; i++) { const l = document.querySelectorAll('.sce details:not([open])'); if (!l.length) return; for (const d of l) d.open = true; await nap(0); } }, out = [];
+        const where = (a, b, p = '$') => { if (JSON.stringify(a) === JSON.stringify(b)) return null; if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return p; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const w = where(a[k], b[k], `${p}.${k}`); if (w) return w; } return p; };
+        E.setFloor('deep'); E.setSchema(bot); let was = E.getSchema(); const look = async (n) => { await unfold(); const now = E.getSchema(), w = where(was, now); if (w) { out.push(`${n} ${w}`); was = now; } };
+        for (const t of [...document.querySelectorAll('.sce-tab')].map((x) => x.textContent)) { [...document.querySelectorAll('.sce-tab')].find((x) => x.textContent === t).click(); await look(t); }
+        for (const f of ['top', 'json', 'assets', 'bible']) { E.setFloor(f); await look(f); } return out;
+      }, bot); seen++; bad.push(...out.map((x) => `${name}: ${x}`));
+    }
+    ck(`★ 봇 ${seen}개 — 모든 층과 탭을 열고 접이를 다 펴도 작업본이 한 글자도 안 바뀐다`, seen > 6 && !bad.length, `${bad.length}곳 ${bad.slice(0, 14).join(' · ')}`);
+    // 없던 목록에 첫 줄 — 그때 생긴다
+    await T.f.evaluate((s) => { E.setFloor('deep'); E.setSchema(s); }, bots['덜 적힌 봇']); const add = async (tab, text, n = 0) => { await T.tab(tab); await T.unfold(); await T.f.evaluate(([t, i]) => [...document.querySelectorAll('.sce-deep-body button')].filter((x) => x.textContent.trim() === t)[i].click(), [text, n]); await T.nap(30); return T.S(); }, first = [];
+    let s = await add('규칙·이벤트', '+ 수치 효과', 1); first.push(['이벤트 효과', s.rules.events[0].effects?.length]); s = await add('규칙·이벤트', '+ 태그'); first.push(['갈림길 태그', s.liveChoices.tags?.length]); s = await add('판정', '+ 등급'); first.push(['판정 등급', s.checks[0].grades?.length]); s = await add('비밀', '+ 단계 추가'); first.push(['비밀 단계', s.secrets[0].tiers?.length]);
+    s = await add('달력', '기념일 추가'); first.push(['기념일', s.calendar.marks?.length]); s = await add('새 시작', '+ 시작값'); first.push(['프리셋 값', Object.keys(s.setup.presets[0].set || {}).length]); s = await add('상태창', '+ 조건부 템플릿 추가'); first.push(['조건부 템플릿', s.statusUI.templates?.length]);
+    await T.tab('지도'); await T.type(T.at('input[placeholder="분류 이름"]').first(), '높은 산'); await T.page.keyboard.press('Enter'); await T.nap(); s = await T.S(); first.push(['지도 분류', J([s.map.categories, s.map.places[0].cat]) === '[[{"label":"높은 산"},"강"],"높은 산"]' ? 1 : J(s.map.categories)]);
+    ck('★ 없던 목록은 첫 줄을 더할 때 생긴다', first.every(([, n]) => n === 1), J(first)); await T.close();
+  });
+
   const at = Date.now(); await Promise.all(Array.from({ length: 3 }, async () => { while (jobs.length) await jobs.shift()(); }));
   ck('화면에서 난 오류 없음', !errors.length, errors.join(' | '));
   if (only.length) console.log(`  (모두 ${Date.now() - at}ms)`);

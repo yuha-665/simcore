@@ -8027,7 +8027,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   container.appendChild(root);
 
   /** 효과 칸 (v1.53.0) — 효과가 없던 항목은 첫 효과를 더할 때 effects를 만든다. 보기만 해서는 안 바뀐다 */
-  const fxRows = (o) => { const l = Array.isArray(o.effects) ? o.effects : []; return effectRows(schema, l, () => { if (l.length && o.effects !== l) o.effects = l; rerender(); }); };
+  const fxRows = (o, k = 'effects') => { const [l, done] = lateList(o, k); return effectRows(schema, l, done); };
+  /** 없던 목록 — [목록, 고친 뒤 부를 것]. 첫 줄을 더할 때 스키마에 붙인다. 보기만 해도 빈 목록이 생기면 고친 적 없는 판이 「고친 것」이 되고 프로필이 부푼다 (v1.59.0) */
+  function lateList(o, k) { const l = Array.isArray(o[k]) ? o[k] : []; return [l, () => { if (l.length && o[k] !== l) o[k] = l; rerender(); }]; }
   const forms = makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, schema: () => schema, rerender: () => rerender() });
 
   // 3층(심층 편집)의 탭들 — 진단은 1층(AI에게 맡기기 곁)으로, JSON은 2층(독립 작업대)으로 올라갔다
@@ -9113,16 +9115,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           h('div', {}, '{uid}는 상태창마다 라디오 id와 name이 겹치지 않게 해요. 탭 뼈대에서 이 값을 지우면 다른 메시지의 탭까지 함께 바뀔 수 있습니다.'))));
 
       // ── 조건부 템플릿: 한 봇에 두 가지 플레이가 있을 때 상태창을 통째로 갈아끼운다 ──
-      ui.templates = ui.templates || [];
+      const [tpls, tplsDone] = lateList(ui, 'templates');
       const conditionalList = h('div', { class: 'sce-status-conditional-list' });
-      ui.templates.forEach((t, i) => {
+      tpls.forEach((t, i) => {
         conditionalList.appendChild(h('div', { class: 'sce-status-conditional-card' },
           h('div', { class: 'sce-status-conditional-head' },
             pair('템플릿 ID', bindInput(t.id, (x) => { t.id = x.trim(); rerender(); }, { cls: 'sce-w-s', ph: 'estate' }),
               '영문·숫자·_만'),
             pair('표시 조건', bindInput(t.when, (x) => { t.when = x || undefined; rerender(); },
               { cls: 'sce-w-l', ph: '예: mode == "영지" · 비우면 항상 표시' })),
-            grip(ui.templates, i, rerender),
+            grip(tpls, i, rerender),
           ),
           bindArea(t.template, (x) => { t.template = x; rerender(); },
             '<style>.ledger{...}</style>\n<div class="ledger">{gold}G</div>'),
@@ -9133,10 +9135,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '한 봇에서 영지 운영·전투처럼 화면 구성이 완전히 달라질 때만 추가해요. 위 기본 템플릿은 어떤 조건도 맞지 않을 때 사용됩니다.'),
         conditionalList,
         addBtn('조건부 템플릿 추가', () => {
-          ui.templates.push({ id: 'tpl' + (ui.templates.length + 1), when: '', template: '' });
-          rerender();
+          tpls.push({ id: 'tpl' + (tpls.length + 1), when: '', template: '' });
+          tplsDone();
         }));
-      if (!ui.templates.length) conditionalList.appendChild(h('div', { class: 'sce-hint' },
+      if (!tpls.length) conditionalList.appendChild(h('div', { class: 'sce-hint' },
         '조건부 템플릿이 없어요. 한 가지 화면만 쓴다면 추가하지 않아도 됩니다.'));
       templateBox.appendChild(conditionalStep);
       wrap.appendChild(templateBox);
@@ -9188,7 +9190,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     wrap.appendChild(groupsHead);
     const groupsList = h('div', { class: 'sce-status-groups' });
     ui.groups.forEach((g, gi) => {
-      g.items = g.items || [];
+      const [gItems, gItemsDone] = lateList(g, 'items');
       const collapsed = collapsedStatusGroups.has(g);
       const groupMoveFeedback = statusMoveFeedback?.item === g ? statusMoveFeedback : null;
       if (groupMoveFeedback) statusMoveFeedback = null;
@@ -9208,7 +9210,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         h('div', { class: 'sce-status-group-identity' }, groupDragHandle,
           h('div', { class: 'sce-status-group-title' },
             h('strong', {}, `${String(gi + 1).padStart(2, '0')}  ${groupLabel}`),
-            h('span', {}, `항목 ${g.items.length}개 · ${visibilityLabel}${g.showWhen ? ' · 조건부 표시' : ''}${g.tab ? ` · 장 '${g.tab}'` : ''}`))),
+            h('span', {}, `항목 ${gItems.length}개 · ${visibilityLabel}${g.showWhen ? ' · 조건부 표시' : ''}${g.tab ? ` · 장 '${g.tab}'` : ''}`))),
         h('div', { class: 'sce-status-group-actions' },
           groupMoveFeedback ? h('span', { class: 'sce-status-move-feedback', role: 'status', 'aria-live': 'polite' },
             `✓ ${groupMoveFeedback.position}번째로 이동`) : null,
@@ -9247,15 +9249,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               }))));
         }
         const items = h('div', { class: 'sce-status-items' });
-        if (!g.items.length) {
+        if (!gItems.length) {
           items.appendChild(h('div', { class: 'sce-status-empty' },
             '아직 표시할 값이 없어요. 아래에서 항목을 추가하세요.'));
         }
-        g.items.forEach((it, ii) => {
+        gItems.forEach((it, ii) => {
           const itemMoveFeedback = statusMoveFeedback?.item === it ? statusMoveFeedback : null;
           if (itemMoveFeedback) statusMoveFeedback = null;
           const itemLabel = allIds.find(([id]) => id === it.var)?.[1] || it.var || '상태창 항목';
-          const itemDragHandle = statusDragHandle(it, g.items, itemLabel);
+          const itemDragHandle = statusDragHandle(it, gItems, itemLabel);
           const descriptor = statusItemDef(it.var);
           const meta = statusItemMeta(descriptor);
           const previewValue = statusItemValue(it.var);
@@ -9292,7 +9294,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               'aria-expanded': String(advancedOpen), onclick: toggleAdvanced }, advancedOpen ? '조건·색상 닫기' : '조건·색상'),
             itemMoveFeedback ? h('span', { class: 'sce-status-move-feedback', role: 'status', 'aria-live': 'polite' },
               `✓ ${itemMoveFeedback.position}번째로 이동`) : null,
-            grip(g.items, ii, rerender, null, (movedItem, nextIndex, direction) => {
+            grip(gItems, ii, rerender, null, (movedItem, nextIndex, direction) => {
               statusMoveFeedback = {
                 item: movedItem,
                 position: nextIndex + 1,
@@ -9338,7 +9340,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           items.appendChild(row);
         });
         items.appendChild(h('button', { class: 'sce-btn sce-add sce-status-add-item', onclick: () => {
-          g.items.push({ var: schema.vars[0]?.id ?? '' }); rerender();
+          gItems.push({ var: schema.vars[0]?.id ?? '' }); gItemsDone();
         } }, '+ 항목 추가'));
         body.appendChild(items);
         block.appendChild(body);
@@ -10295,7 +10297,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         ruleIconButton('trash', '삭제', () => { list.splice(i, 1); rerender(); }),
       );
     };
-    const ruleEffectRows = (effects) => {
+    const ruleEffectRows = (o, k = 'effects') => {
+      const [effects, rerender] = lateList(o, k);
       const box = h('div', { class: 'sce-sub sce-rules-effect-rows' });
       const nonListVars = schema.vars.filter((v) => v.type !== 'list');
       const listVars = schema.vars.filter((v) => v.type === 'list');
@@ -10454,7 +10457,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       '매 턴 자동 처리',
       '수입·소비·회복처럼 매 턴 반복되는 시스템 효과예요. 시간 체계가 켜져 있으면 turn_hour·turn_day(이번 정산에서 흐른 시간)를 곱해 시간당 소모로 쓸 수 있어요 — 예: hunger - turn_hour * 5. 시간이 안 흐른 턴은 0이라 안 깎여요.',
       h('div', { class: 'sce-rules-ticks' },
-        ruleEffectRows(schema.rules.onTurn)),
+        ruleEffectRows(schema.rules, 'onTurn')),
     );
 
     wrap.appendChild(section(
@@ -10585,7 +10588,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           ),
           h('div', { class: 'sce-rules-effect-block' },
             h('div', { class: 'sce-rules-subtitle' }, '발동 효과'),
-            ruleEffectRows(ev.effects = ev.effects || []),
+            ruleEffectRows(ev),
           ),
           field('AI 통지',
             bindInput(ev.notify, (x) => { ev.notify = x || undefined; rerender(); },
@@ -10735,7 +10738,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           ),
           h('div', { class: 'sce-rules-effect-block' },
             h('div', { class: 'sce-rules-subtitle' }, '발동 효과'),
-            ruleEffectRows(ev.effects = ev.effects || []),
+            ruleEffectRows(ev),
           ),
           field('AI 통지',
             bindInput(ev.notify, (x) => { ev.notify = x || undefined; rerender(); },
@@ -10902,14 +10905,14 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   function liveSetEditor(L, si, multi) {
     const box = h('div', { class: 'sce-live-set' });
-    L.tags = Array.isArray(L.tags) ? L.tags : [];
+    const [tags, tagsDone] = lateList(L, 'tags');
     if (multi) {
       box.appendChild(h('div', { class: 'sce-row' },
         pair(`${si + 1}번째 벌 id`, bindInput(L.id, (x) => { L.id = String(x).trim() || undefined; rerender(); }, { cls: 'sce-w-s', ph: 'interview' }),
           si === 0 ? '이벤트 트리거가 이 id로 불러요 — 첫 벌은 "켜기"(true)로도 불려요' : '이벤트 트리거가 이 id로 불러요. 추첨은 위 벌부터 차례로')));
     }
     const checkOpts = [['', '(없음)'], ...(schema.checks || []).map((k) => [k.id, `${k.label ?? k.id} (${k.id})`])];
-    const tagOpts = [['', '(없음 — 마지막 항목이 그냥 마지막)'], ...L.tags.filter((t) => t && t.id).map((t) => [t.id, t.id])];
+    const tagOpts = [['', '(없음 — 마지막 항목이 그냥 마지막)'], ...tags.filter((t) => t && t.id).map((t) => [t.id, t.id])];
     box.appendChild(h('div', { class: 'sce-block' },
       h('div', { class: 'sce-row' },
         pair('이름', bindInput(L.label, (x) => { L.label = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '선택지' }), '상태창 제목이 돼요 (예: 절대선택)'),
@@ -10941,14 +10944,14 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         '보조가 desc를 안 쓴 턴에 상태창 선택 블록 머리에 붙는 한 줄'),
     ));
     box.appendChild(h('div', { class: 'sce-hint' }, '태그 — 보조가 항목마다 붙이는 낱말. 결과는 전부 여기서 정해요 (판정·효과·AI 전달문). 태그가 없으면 라벨뿐이라 서사만 갈려요.'));
-    L.tags.forEach((t, ti) => {
+    tags.forEach((t, ti) => {
       box.appendChild(h('div', { class: 'sce-block' },
         h('div', { class: 'sce-row' },
           bindInput(t.id, (x) => { t.id = String(x).trim().slice(0, 16); rerender(); }, { cls: 'sce-w-s', ph: '태그 (예: 굴욕)' }),
           pair('뜻', bindInput(t.desc, (x) => { t.desc = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '보조에게 보이는 한 줄 (예: 남 앞에서 망신당하는 행동)' })),
           pair('판정', bindSelect(t.check ?? '', checkOpts, (x) => { if (x) t.check = x; else delete t.check; rerender(); }),
             (schema.checks || []).length ? '이 태그를 고르면 굴려요' : '[판정] 탭에서 먼저 만들면 고를 수 있어요'),
-          grip(L.tags, ti, rerender),
+          grip(tags, ti, rerender),
         ),
         fxRows(t),
         h('div', { class: 'sce-row' },
@@ -10958,7 +10961,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ));
     });
     box.appendChild(h('div', { class: 'sce-row' },
-      h('button', { class: 'sce-btn sce-add', style: 'flex:1', onclick: () => { L.tags.push({ id: '', effects: [] }); rerender(); } }, '+ 태그'),
+      h('button', { class: 'sce-btn sce-add', style: 'flex:1', onclick: () => { tags.push({ id: '', effects: [] }); tagsDone(); } }, '+ 태그'),
       h('button', { class: 'sce-btn sce-mini sce-danger', onclick: () => {
         if (confirm('보조가 쓰는 갈림길을 지울까요? (걸려 있던 선택지는 다음 전송에 풀립니다)')) {
           if (multi) { schema.liveChoices.splice(si, 1); if (!schema.liveChoices.length) delete schema.liveChoices; }
@@ -11424,7 +11427,6 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     const P = schema.party;
     const hasTabs = Array.isArray(P.tabs) && P.tabs.length > 0;
-    if (!hasTabs) P.slots = Array.isArray(P.slots) ? P.slots : [];
     const partyTabs = hasTabs ? P.tabs : [P];
     const partySlots = partyTabs.flatMap((t) => (Array.isArray(t.slots) ? t.slots : []));
     const partyItems = partyTabs.flatMap((t) => (Array.isArray(t.items) ? t.items : []));
@@ -11475,7 +11477,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ));
 
     // ── 슬롯·액션 편집 조각 (축약형과 탭 양쪽에서 재사용) ──
-    const allFlatSlots = () => (hasTabs ? P.tabs.flatMap((t) => (Array.isArray(t.slots) ? t.slots : [])) : P.slots);
+    const allFlatSlots = () => (hasTabs ? P.tabs.flatMap((t) => (Array.isArray(t.slots) ? t.slots : [])) : Array.isArray(P.slots) ? P.slots : []);
     const makeSlotVar = (label, names = []) => {
       const ids = new Set(schema.vars.map((v) => v.id));
       let id = 'party_slot', n = 2;
@@ -11678,7 +11680,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     const convertToFormations = () => {
       if (Array.isArray(P.tabs) && P.tabs.length) return;
-      P.tabs = [{ id: 'formation1', label: '편성표 1', slots: P.slots,
+      P.tabs = [{ id: 'formation1', label: '편성표 1', slots: Array.isArray(P.slots) ? P.slots : [],
         ...(P.actions ? { actions: P.actions } : {}),
         ...(P.items ? { items: P.items } : {}),
         ...(P.points ? { points: P.points } : {}),
@@ -12085,12 +12087,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           { cls: 'sce-w-l', ph: '(비워도 됨) [이야기] 수면 아래에서 무언가 움직이기 시작했다.' }),
           '막이 열리는 턴에 [이벤트] 줄로 모델에게 한 번 전달해요. 비워도 됩니다.', true)));
       // 전환 순간 1회 효과 — 이벤트 효과와 같은 형식·같은 편집 UI
-      a.onEnter = a.onEnter || [];
-      if (a.onEnter.length || i > 0) {
+      if (a.onEnter?.length || i > 0) {
         p.appendChild(h('section', { class: 'sce-scenario-act-section sce-scenario-effects' },
           h('div', { class: 'sce-scenario-group-title' }, '진입 효과'),
           h('div', { class: 'sce-scenario-effects-copy' }, '이 막이 열리는 순간에 한 번만 적용됩니다.'),
-          effectRows(schema, a.onEnter, rerender)));
+          fxRows(a, 'onEnter')));
       }
       wrap.appendChild(p);
     });
@@ -12316,7 +12317,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     list.forEach((s, i) => {
       if (!s || typeof s !== 'object') return;
-      s.tiers = Array.isArray(s.tiers) ? s.tiers : [];
+      const [tiers, tiersDone] = lateList(s, 'tiers');
       const kind = secretMod.KINDS.includes(s.kind) ? s.kind : 'person';
       const sid = s.id || `secret${i + 1}`;
       const card = h('article', { class: 'sce-board-section', 'data-sce-validation-path': `$.secrets[${i}]` });
@@ -12343,7 +12344,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const tiersBox = h('div', { class: 'sce-board-stack sce-board-workgroup' });
       tiersBox.appendChild(h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '밝혀지는 순서'),
         h('span', {}, '낮은 단계부터 누적으로 공개돼요. 높은 단계 조건이 먼저 참이 되면 그 아래도 함께 열리고, 한 번 열리면 안 닫혀요.')));
-      s.tiers.forEach((t, j) => {
+      tiers.forEach((t, j) => {
         if (!t || typeof t !== 'object') return;
         const row = h('div', { class: 'sce-board-field-grid', 'data-sce-validation-path': `$.secrets[${i}].tiers[${j}]` });
         row.appendChild(h('div', { class: 'sce-board-toggle-copy is-wide' },
@@ -12361,10 +12362,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '이 단계가 열리면 모델에게 가는 글. 열리기 전엔 프롬프트 어디에도 없어요.', true));
         row.appendChild(field('열릴 때 통지', bindInput(t.notify, (x) => { t.notify = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '[비밀] 리나가 과거를 조금 털어놓았다.' }), '다음 전송에 한 줄로 실려요. 비워도 돼요.', true));
-        row.appendChild(h('div', { class: 'is-wide' }, grip(s.tiers, j, rerender)));
+        row.appendChild(h('div', { class: 'is-wide' }, grip(tiers, j, rerender)));
         tiersBox.appendChild(row);
       });
-      tiersBox.appendChild(addBtn('단계 추가', () => { s.tiers.push({ when: '', text: '' }); rerender(); }));
+      tiersBox.appendChild(addBtn('단계 추가', () => { tiers.push({ when: '', text: '' }); tiersDone(); }));
       body.appendChild(tiersBox);
       card.appendChild(body);
       wrap.appendChild(card);
@@ -12417,7 +12418,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     list.forEach((f, i) => {
       if (!f || typeof f !== 'object') return;
-      f.stages = Array.isArray(f.stages) ? f.stages : [];
+      const [stages, stagesDone] = lateList(f, 'stages');
       const fid = f.id || `front${i + 1}`;
       const sched = engine.frontIdleSchedule(f);
       const card = h('article', { class: 'sce-board-section', 'data-sce-validation-path': `$.fronts[${i}]` });
@@ -12446,7 +12447,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const stagesBox = h('div', { class: 'sce-board-stack sce-board-workgroup' });
       stagesBox.appendChild(h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '문턱'),
         h('span', {}, '시계가 문턱을 넘으면 그 단계가 열려요(안 닫힘). 징후는 이유 없이 깔리고, 밑작업은 표면화가 올 때까지 숨어 있다가 그때 한꺼번에 열려요.')));
-      f.stages.forEach((st, j) => {
+      stages.forEach((st, j) => {
         if (!st || typeof st !== 'object') return;
         const when = sched && sched[j] != null ? ` — 방치하면 ${sched[j]}${unit}째` : '';
         const row = h('div', { class: 'sce-board-field-grid', 'data-sce-validation-path': `$.fronts[${i}].stages[${j}]` });
@@ -12459,16 +12460,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '대신관이 구호 자금을 빼돌려 추기경단을 매수했다.'), '무대 뒤에서 벌어진 일. 표면화가 올 때까지 프롬프트 어디에도 없어요.', true));
         row.appendChild(field('표면화', bindInput(st.surface, (x) => { st.surface = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '성녀를 이단 심문에 회부한다는 공고가 붙었다.' }), '사건이 터지는 통지 한 줄 — 이때 밑작업이 모델에게 열려요.', true));
-        st.effects = Array.isArray(st.effects) ? st.effects : [];
         row.appendChild(h('div', { class: 'is-wide' }, h('small', {}, '결과 (문턱을 넘는 턴에 한 번 — 다른 줄기가 읽을 플래그)'),
-          effectRows(schema, st.effects, rerender)));
-        row.appendChild(h('div', { class: 'is-wide' }, grip(f.stages, j, rerender)));
+          fxRows(st)));
+        row.appendChild(h('div', { class: 'is-wide' }, grip(stages, j, rerender)));
         stagesBox.appendChild(row);
       });
       stagesBox.appendChild(addBtn('문턱 추가', () => {
-        const last = f.stages.length ? Number(f.stages[f.stages.length - 1].at) || 0 : 0;
-        f.stages.push({ at: Math.min(Number(f.max) || 100, last + 20) });
-        rerender();
+        const last = stages.length ? Number(stages[stages.length - 1].at) || 0 : 0;
+        stages.push({ at: Math.min(Number(f.max) || 100, last + 20) });
+        stagesDone();
       }));
       body.appendChild(stagesBox);
       card.appendChild(body);
@@ -13161,16 +13161,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     // 분류
     const catRows = h('div', { class: 'sce-map-rows' });
-    (Array.isArray(M.categories) ? M.categories : []).forEach((c, i) => {
-      if (typeof c === 'string') M.categories[i] = c = { label: c };
+    (Array.isArray(M.categories) ? M.categories : []).forEach((x, i) => {
+      const c = x && typeof x === 'object' ? x : { label: String(x ?? '') };   // 글로만 적은 분류는 고칠 때 묶음으로 바꾼다
       catRows.appendChild(h('div', { class: 'sce-map-row' }, h('div', { class: 'sce-map-row-main' },
         bindInput(c.label, (x) => {
           const old = c.label; const t = x.trim(); if (!t) return;
-          c.label = t;
+          c.label = t; M.categories[i] = c;
           for (const X of allSheets()) for (const k of ['places', 'zones']) for (const e of (Array.isArray(X[k]) ? X[k] : [])) if (e && e.cat === old) e.cat = t; // 이름이 열쇠 — 전 장에서 같이 바꾼다
           rerender();
         }, { cls: 'sce-w-m', ph: '분류 이름' }),
-        bindInput(c.color || mapMod.PALETTE[i % mapMod.PALETTE.length], (x) => { c.color = x; rerender(); }, { type: 'color', cls: '' }),
+        bindInput(c.color || mapMod.PALETTE[i % mapMod.PALETTE.length], (x) => { c.color = x; M.categories[i] = c; rerender(); }, { type: 'color', cls: '' }),
         delBtn('categories', i))));
     });
     wrap.appendChild(section('04', '분류', '지도 위 분류 단추(전체/권력/유흥…)와 핀 색이에요. 없어도 돼요.',
@@ -13689,7 +13689,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
 
     const C = schema.calendar;
-    C.marks = Array.isArray(C.marks) ? C.marks : [];
+    const [marks, marksDone] = lateList(C, 'marks');
     const hasExpire = !!C.list && (schema.rules?.onTurn || []).some((r) => r && r.list === C.list && r.expire);
     const allowed = !!C.list && (schema.updater?.allow || []).some((a) => a.id === C.list);
     const calendarField = (label, control, help = '', wide = false) => h('label', {
@@ -13712,7 +13712,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('div', { class: 'sce-calendar-head-state' },
         h('span', { class: 'sce-tag' }, `${C.icon || '📅'} ${C.label || '달력'}`),
         h('span', { class: 'sce-tag' }, C.list ? '일정 등록 켜짐' : '보기 전용'),
-        h('span', { class: 'sce-tag' }, `기념일 ${C.marks.length}개`))));
+        h('span', { class: 'sce-tag' }, `기념일 ${marks.length}개`))));
 
     flow.appendChild(calendarSection('01', '기본 표시', '채팅에 보이는 버튼과 팝업 설명을 정합니다.',
       h('div', { class: 'sce-calendar-field-grid' },
@@ -13773,9 +13773,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('div', { class: 'sce-calendar-connections' }, ...scheduleConnections)));
 
     const marksHost = h('div', { class: 'sce-calendar-marks' });
-    if (!C.marks.length) marksHost.appendChild(h('div', { class: 'sce-calendar-marks-empty' },
+    if (!marks.length) marksHost.appendChild(h('div', { class: 'sce-calendar-marks-empty' },
       '등록된 날짜 표식이 없습니다. 한 번만 있는 사건이나 반복되는 생일·축제·정산일을 추가해 보세요.'));
-    C.marks.forEach((mk, i) => {
+    marks.forEach((mk, i) => {
       const repeatMode = mk.year != null ? 'once' : mk.month != null ? 'yearly'
         : mk.dom != null ? 'monthly' : mk.weekday ? 'weekly' : 'yearly';
       // 편집기에서는 한 방식만 저장한다. 예전 혼합 조합도 현재 선택 방식에 맞춰 정리한다.
@@ -13830,7 +13830,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           h('div', { class: 'sce-calendar-mark-title' },
             h('strong', {}, mk.label || `기념일 ${i + 1}`),
             h('span', {}, repeat)),
-          h('div', { class: 'sce-calendar-mark-actions' }, grip(C.marks, i, rerender))),
+          h('div', { class: 'sce-calendar-mark-actions' }, grip(marks, i, () => { if (!marks.length) delete C.marks; rerender(); }))),   // 다 지우면 빈 목록을 안 남긴다
         h('div', { class: 'sce-calendar-mark-grid' },
           h('div', { class: 'sce-calendar-mark-core' },
             calendarField('이름', bindInput(mk.label, (x) => { mk.label = x; rerender(); },
@@ -13843,17 +13843,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             calendarField('날짜 메모', bindInput(mk.note, (x) => { mk.note = x || undefined; rerender(); },
               { cls: 'sce-w-m', ph: '그날 눌렀을 때 표시할 내용' }))))));
     });
-    flow.appendChild(calendarSection('03', `기념일 · ${C.marks.length}개`,
+    flow.appendChild(calendarSection('03', `기념일 · ${marks.length}개`,
       '표시 방식을 먼저 고르면 필요한 날짜만 나타납니다.',
       h('div', { class: 'sce-calendar-recurrence' },
         '1회 지정은 연·월·일에 한 번만 표시되고, 매년은 월·일 · 매달은 일 · 매주는 요일을 기준으로 반복됩니다.'),
       marksHost,
       h('div', { class: 'sce-calendar-section-actions' },
         h('button', { type: 'button', class: 'sce-btn', onclick: () => {
-          (C.marks = Array.isArray(C.marks) ? C.marks : []).push({ label: '기념일', month: 1, dom: 1 });
-          rerender();
+          marks.push({ label: '기념일', month: 1, dom: 1 });
+          marksDone();
         } }, '기념일 추가'))));
-    if (!C.marks.length) delete C.marks;   // 빈 배열은 스키마에 안 남긴다 (addBtn이 되살린다)
 
     flow.appendChild(calendarSection('04', '팝업 꾸미기', '필요할 때만 달력 팝업 안쪽 CSS를 수정합니다.',
       h('details', { class: 'sce-calendar-css' },
@@ -14142,11 +14141,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '안무 시트 머리에 붙는 지시예요.', 'is-wide'),
         checkField('대기 줄 (⚔ 없는 턴)', bindArea(f.hold ?? '', (x) => { if (x && x.trim()) f.hold = x; else delete f.hold; rerender(); }, '(비우면 기본) [교전 중 — 상대: {fight_foe} · 누적 {fight_gauge}/{fight_max}] 공방 없이 …'),
           '교전이 열린 채 ⚔ 없이 보내는 턴마다 끝에 실려요. {fight_foe}·{fight_gauge}·{fight_max}·{fight_round} 사용 가능.', 'is-wide')));
-      f.win = f.win && typeof f.win === 'object' && !Array.isArray(f.win) ? f.win : {};
+      const win = f.win && typeof f.win === 'object' && !Array.isArray(f.win) ? f.win : {}, [winFx, winFxDone] = lateList(win, 'effects');
       sec.appendChild(h('div', { class: 'sce-check-effect-group' }, h('div', { class: 'sce-check-subtitle' }, '🏆 승리 — 상태 효과 (게이지가 찬 라운드)'),
-        effectRows(schema, f.win.effects = f.win.effects || [], rerender)));
+        effectRows(schema, winFx, () => { if (winFx.length) f.win = win; winFxDone(); })));
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-grade' },
-        checkField('승리 연출 지시', bindInput(f.win.inject ?? '', (x) => { if (x && x.trim()) f.win.inject = x; else delete f.win.inject; rerender(); },
+        checkField('승리 연출 지시', bindInput(win.inject ?? '', (x) => { if (x && x.trim()) { win.inject = x; f.win = win; } else delete win.inject; rerender(); },
           { cls: 'sce-w-l', ph: '(비우면 기본) 결착 — 상대는 더 싸울 수 없다. 도주·항복·전투 불능 중 하나로 …' }), '', 'is-wide'),
         checkField('패배 조건', bindInput(f.lose && typeof f.lose === 'object' ? f.lose.when ?? '' : '', (x) => {
           const t = String(x).trim(); if (t) { if (!f.lose || typeof f.lose !== 'object') f.lose = {}; f.lose.when = t; } else delete f.lose; rerender();
@@ -14157,20 +14156,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       // 수 유형 (v1.15.0) — 주인공 수 낱말(비우면 기본표)·상대 수 가중치
       sec.appendChild(h('div', { class: 'sce-check-group-copy' }, '수 유형: 유저 글의 낱말로 주인공의 수(공격·기술·수비·견제)를 읽고, 상대의 수(공격·밀어붙이기·수세·탐색)는 '
         + '판세(몰림·주인공의 수·라운드)를 보고 시스템이 뽑아요. 낱말 칸을 비우면 기본 낱말표, 가중치를 비우면 기본 비율이에요.'));
-      if (f.moves && (typeof f.moves !== 'object' || Array.isArray(f.moves))) delete f.moves;
-      if (f.foeMoves && (typeof f.foeMoves !== 'object' || Array.isArray(f.foeMoves))) delete f.foeMoves;
+      const isMap = (x) => !!x && typeof x === 'object' && !Array.isArray(x), putMove = (at, k, v) => { if (!isMap(f[at])) f[at] = {}; setOr(f[at], k, v); if (!Object.keys(f[at]).length) delete f[at]; rerender(); };
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-grade' }, ...fightMod.MOVE_TYPES.map((k) => checkField(`주인공 수 낱말 — ${fightMod.MOVE_LABEL[k]}`,
         bindInput((Array.isArray(f.moves?.[k]) ? f.moves[k] : []).join(', '), (x) => {
           const arr = String(x).split(',').map((t) => t.trim()).filter(Boolean);
-          if (arr.length) { f.moves = f.moves || {}; f.moves[k] = arr; } else if (f.moves) { delete f.moves[k]; if (!Object.keys(f.moves).length) delete f.moves; }
-          rerender();
+          putMove('moves', k, arr.length ? arr : null);
         }, { cls: 'sce-w-l', ph: `(기본) ${fightMod.DEFAULT_MOVES[k].slice(0, 6).join(', ')} …` }),
         '쉼표로 구분, 활용형으로("막는, 막아"). 글에서 가장 뒤에 나온 낱말의 유형이 그 턴의 수예요.', 'is-wide'))));
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-roll' }, ...fightMod.FOE_MOVES.map((k) => checkField(`상대 수 가중치 — ${fightMod.FOE_LABEL[k]}`,
         bindInput(f.foeMoves?.[k] ?? '', (x) => {
           const n = readNum(x);
-          if (n !== null && n >= 0) { f.foeMoves = f.foeMoves || {}; f.foeMoves[k] = n; } else if (f.foeMoves) { delete f.foeMoves[k]; if (!Object.keys(f.foeMoves).length) delete f.foeMoves; }
-          rerender();
+          putMove('foeMoves', k, n >= 0 ? n : null);
         }, { cls: 'sce-w-s', ph: String(fightMod.DEFAULT_FOE_MOVES[k]) }), k === 'attack' ? '기본 비율 위에 판세가 얹혀요 — 전부 탐색이면 공방 없는 전투가 돼요.' : ''))));
       const hasLeave = (schema.actions || []).some((a) => a && (a.fightEnd === true || (typeof a.fightEnd === 'string' && a.fightEnd.trim())));
       sec.appendChild(h('div', { class: 'sce-check-grade-actions' },
@@ -14217,15 +14213,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             c.vs = readCalc(x) ?? undefined; rerender();
           }, { cls: 'sce-w-s', ph: 'dc 또는 13' }),
             '숫자나 수식입니다. 비우면 목표치 없이 판정합니다.'))));
-      c.grades = c.grades || [];
+      const [gradeList, gradesDone] = lateList(c, 'grades');
       const grades = h('section', { class: 'sce-check-card-section sce-check-grades' },
         h('div', { class: 'sce-check-group-title' }, '결과 등급과 효과'),
         h('div', { class: 'sce-check-group-copy' }, '조건은 위에서부터 검사합니다. 효과는 상태를 바꾸고, 연출 지시는 결과를 메인 AI에 전달합니다.'));
-      c.grades.forEach((g, gi) => {
+      gradeList.forEach((g, gi) => {
         grades.appendChild(h('div', { class: 'sce-check-grade' },
           h('div', { class: 'sce-check-grade-head' },
             h('span', {}, `결과 ${gi + 1}`),
-            grip(c.grades, gi, rerender),
+            grip(gradeList, gi, rerender),
           ),
           h('div', { class: 'sce-check-field-grid is-grade' },
             checkField('조건', bindInput(g.when, (x) => { g.when = String(x).trim() || undefined; rerender(); },
@@ -14247,8 +14243,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       });
       grades.appendChild(h('div', { class: 'sce-check-grade-actions' },
         h('button', { class: 'sce-btn sce-add', style: 'flex:1', onclick: () => {
-          c.grades.push({ label: '등급' + (c.grades.length + 1) });
-          rerender();
+          gradeList.push({ label: '등급' + (gradeList.length + 1) });
+          gradesDone();
         } }, '+ 등급'),
         h('button', { class: 'sce-btn', style: 'flex:1', disabled: hasBtn || undefined, onclick: () => {
           if ((schema.actions || []).some((a) => a.check === c.id)) return;
@@ -14654,28 +14650,27 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         + '진행 중 채팅에서 눌러도 시계가 이 시점으로 점프한다 — 변수를 안 적으면 시계만 옮긴다. '
         + '한 번만 옮길 거면 채팅에 /날짜 2026-10-05 를 쳐도 된다', 'sce-setup-start-at'),
         { className: 'sce-setup-field sce-setup-start-at' })));
-      p.set = p.set || {};
-      const entries = Object.entries(p.set);
+      const set = p.set && typeof p.set === 'object' ? p.set : {}, entries = Object.entries(set);
       const sub = h('section', { class: 'sce-setup-card-section sce-setup-values' },
         h('div', { class: 'sce-setup-group-title' }, '시작 변수값'),
         h('div', { class: 'sce-setup-group-copy' }, '기존 변수 중 이 프리셋에서 바꿀 값만 선택합니다. 비워 둔 변수는 원래 시작값을 사용합니다.'));
       entries.forEach(([id, val], ei) => {
         sub.appendChild(h('div', { class: 'sce-setup-value-row' },
           bindSelect(id, schema.vars.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]), (nid) => {
-            delete p.set[id]; p.set[nid] = val; rerender();
+            delete set[id]; set[nid] = val; rerender();
           }),
           h('span', {}, '='),
           bindInput(typeof val === 'string' ? val : JSON.stringify(val), (x) => {
-            p.set[id] = smartVal(schema, id, x); rerender();
+            set[id] = smartVal(schema, id, x); rerender();
           }, { cls: 'sce-w-l' }),
-          h('button', { class: 'sce-btn sce-mini sce-danger', onclick: () => { delete p.set[id]; rerender(); } }, '✕'),
+          h('button', { class: 'sce-btn sce-mini sce-danger', onclick: () => { delete set[id]; rerender(); } }, '✕'),
         ));
       });
       const addStartValue = addBtn('시작값', () => {
-        const unused = schema.vars.find((v) => !(v.id in p.set));
-        if (unused) { p.set[unused.id] = unused.init ?? 0; rerender(); }
+        const unused = schema.vars.find((v) => !(v.id in set));
+        if (unused) { set[unused.id] = unused.init ?? 0; p.set = set; rerender(); }
       });
-      addStartValue.disabled = !schema.vars.some((v) => !(v.id in p.set));
+      addStartValue.disabled = !schema.vars.some((v) => !(v.id in set));
       sub.appendChild(addStartValue);
       if (addStartValue.disabled) sub.appendChild(h('div', { class: 'sce-hint' },
         schema.vars.length ? '모든 변수의 시작값이 이미 추가되어 있어요.' : '변수를 먼저 만들면 시작값을 추가할 수 있어요.'));
@@ -14697,13 +14692,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       bindCheck(ai.enabled, (x) => { ai.enabled = x; rerender(); }, '사용'),
       ));
     if (ai.enabled) {
-      ai.vars = ai.vars || [];
+      const chosen = Array.isArray(ai.vars) ? ai.vars : [];
       aiSetup.appendChild(h('div', { class: 'sce-setup-group-copy' }, 'AI가 정할 수 있는 변수 선택:'));
       const chips = h('div', { class: 'sce-chips' });
       for (const v of schema.vars) {
-        chips.appendChild(bindCheck(ai.vars.includes(v.id), (on) => {
-          if (on && !ai.vars.includes(v.id)) ai.vars.push(v.id);
-          if (!on) ai.vars = ai.vars.filter((x) => x !== v.id);
+        chips.appendChild(bindCheck(chosen.includes(v.id), (on) => {
+          ai.vars = [...chosen.filter((x) => x !== v.id), ...(on ? [v.id] : [])];
           rerender();
         }, v.label ?? v.id));
       }

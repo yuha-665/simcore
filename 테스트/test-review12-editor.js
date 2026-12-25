@@ -1,0 +1,172 @@
+// 2026-12 점검 — 편집기에서 나온 것들. 하나마다 유저가 누르는 순서 그대로 눌러 보고, 화면이 아니라 편집기가 들고 있는 스키마를 본다.
+//   ① 코어 — node로 바로   ② 크롬 — 편집기만 빈 쪽에 띄우고 진짜 마우스 · 손가락 · 자판으로 누른다
+const fs = require('fs'), path = require('path'), R = (...p) => path.resolve(__dirname, '..', ...p);
+const J = JSON.stringify, cp = (x) => JSON.parse(J(x));
+let pass = 0, fail = 0;
+const ck = (name, ok, x = '') => { if (ok) pass++; else { fail++; console.log(`FAIL ${name}${x === '' ? '' : ` → ${String(x).slice(0, 600)}`}`); } };
+const only = process.argv.slice(2);   // 묶음 이름의 일부 — 고치는 동안 하나만 돌릴 때
+
+const V = (id, x = {}) => ({ id, label: id, type: 'int', init: 1, min: 0, max: 9999, ...x });
+const S = (vars, x = {}) => ({ simcore: '0.1', meta: { name: '봇' }, vars, derived: [], directives: [], rules: { onTurn: [], events: [] }, actions: [], updater: { allow: [] },
+  promptState: { template: vars.map((v) => `${v.id} {${v.id}}`).join(' ') }, statusUI: { mode: 'auto', groups: [{ label: '상태', items: vars.map((v) => ({ var: v.id })) }] }, ...x });
+
+// ══ ② 크롬 ══
+function findPlaywright() { for (const p of [process.env.SIMCORE_PLAYWRIGHT, 'playwright', R('../autoqa/node_modules/playwright')]) { if (!p) continue; try { return require(p); } catch { /* 다음 */ } } return null; }
+async function launch(pw) {
+  try { return await pw.chromium.launch(); } catch { /* 받아 둔 다른 판 */ }
+  const root = path.join(process.env.LOCALAPPDATA || '', 'ms-playwright');
+  for (const d of (fs.existsSync(root) ? fs.readdirSync(root) : []).filter((x) => x.startsWith('chromium_headless_shell-')).sort().reverse()) {
+    const exe = path.join(root, d, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe');
+    if (fs.existsSync(exe)) return pw.chromium.launch({ executablePath: exe });
+  }
+  return null;
+}
+const SRC = fs.readFileSync(R('simcore.plugin.js'), 'utf8'), CORE = SRC.slice(SRC.indexOf('const SimCore = (() => {'), SRC.indexOf('(async () => {'));
+
+/** 편집기 하나를 세운다 — E = 편집기, draws = 다시 그린 횟수 */
+function boot([schema, floor, prefs]) {
+  window.draws = 0; window.seen = null;
+  const opts = { floor, onChange: (s) => { window.seen = s; }, onRequestFloor: (f) => E.setFloor(f), ...(window.OPTS ? window.OPTS() : {}) };
+  if (prefs) opts.uiPrefs = { load: () => new Promise((r) => { window.prefsNow = () => r(prefs); }), save: async () => {} };
+  window.E = SimCore.require('editor').createSchemaEditor(document.getElementById('ed'), schema, opts);
+  const root = document.querySelector('.sce');
+  new MutationObserver((l) => { for (const m of l) if (m.target === root && m.removedNodes.length > 0 && !m.addedNodes.length) window.draws++; }).observe(root, { childList: true });
+}
+
+async function browserPart() {
+  const pw = findPlaywright(), b = pw && await launch(pw);
+  if (!b) { console.log('(플레이라이트가 없어 크롬 시험은 건너뜀)'); return; }
+  try { await parts(b); } finally { await b.close(); }   // 시험이 어디서 넘어져도 크롬은 닫는다
+}
+async function parts(b) {
+  const errors = [], jobs = [];
+  async function open(schema, { tab, floor = 'deep', size = [1100, 900], touch = false, frame = false, clock = false, prefs = null, before = null } = {}) {
+    const ctx = await b.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: touch, isMobile: touch }), page = await ctx.newPage();
+    if (clock) await page.clock.install();
+    page.setDefaultTimeout(5000); page.errs = []; page.on('pageerror', (e) => { page.errs.push(e.message); errors.push(e.message); });
+    const body = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0"><div id="ed"></div></body></html>';
+    let f = page;
+    if (frame) {   // 리수처럼 칸(iframe) 안에 — 칸 밖에서 손을 떼 볼 수 있다
+      await page.setContent('<!DOCTYPE html><body style="margin:0"><iframe id="f" sandbox="allow-scripts" style="display:block;border:0;width:900px;height:640px"></iframe><button id="out" style="margin:40px">밖 단추</button></body>');
+      await page.evaluate((x) => new Promise((r) => { const el = document.getElementById('f'); el.onload = r; el.srcdoc = x; }), body); f = page.frames().find((x) => x !== page.mainFrame());
+    } else await page.setContent(body);
+    await f.addScriptTag({ content: CORE }); if (before) await f.evaluate(before);
+    await f.evaluate(boot, [schema, floor, prefs]);
+    const T = { page, f, at: (sel, o) => f.locator(sel, o), nap: (ms = 60) => page.waitForTimeout(ms), close: () => ctx.close(),
+      S: () => f.evaluate(() => E.getSchema()), on: () => f.evaluate(() => document.querySelector('.sce-tab.on')?.textContent), draws: () => f.evaluate(() => { const n = draws; draws = 0; return n; }),
+      tab: async (t) => { await f.locator('.sce-tab', { hasText: new RegExp(`^${t}$`) }).click(); },
+      tap: (l) => (touch ? l.tap() : l.click({ delay: 40 })), card: (i) => f.locator('.sce-variable-card').nth(i), btn: (t, box = f) => box.locator('button', { hasText: t }),
+      /** 접이를 다 편다 — 펼 때 안을 채우는 접이가 있어 몇 번 돈다 */
+      unfold: () => f.evaluate(async () => { for (let i = 0; i < 4; i++) { for (const d of document.querySelectorAll('.sce-deep-body details:not([open])')) d.open = true; await new Promise((r) => setTimeout(r, 25)); } }),
+      /** 칸의 글을 진짜 자판으로 바꾼다 — 굳히지는 않는다 */
+      type: async (l, text) => { await l.click(); await page.keyboard.press('Control+A'); await page.keyboard.type(text); },
+      focus: () => f.evaluate(() => { const a = document.activeElement; return a && a !== document.body ? { tag: a.tagName, text: (a.textContent || '').trim().slice(0, 12), value: a.value ?? null, caret: a.selectionStart ?? null, box: a.closest('[data-sce-validation-path]')?.dataset.sceValidationPath ?? null } : null; }) };
+    if (tab) await T.tab(tab);
+    await T.nap(30); await T.draws();
+    return T;
+  }
+  const part = (name, fn) => { if (!only.length || only.some((x) => name.includes(x))) jobs.push(async () => { const t0 = Date.now(); try { await fn(); } catch (e) { ck(`${name} — 끝까지 돈다`, false, e.message.split('\n').slice(0, 14).join(' ')); } if (only.length) console.log(`  (${name} ${Date.now() - t0}ms)`); }); };
+
+  // ── 첫 클릭 ── 칸을 고치고 곧바로 단추를 누르면, 고친 것이 굳으며 편집기가 다시 그려져 누르던 단추가 사라졌다. 13탭 모두에서 첫 클릭이 헛나갔다
+  const three = () => S([V('gold'), V('hp'), V('mp'), V('day')]);
+  part('첫 클릭 — 마우스', async () => {
+    const T = await open(three()), name = (i) => T.card(i).locator('.sce-variable-title-field input');
+    await T.type(name(1), '체력'); await T.tap(T.btn('접기', T.card(1))); await T.nap();
+    ck('★ 이름을 고치고 [접기] 한 번 — 접힌다', await T.card(1).evaluate((c) => c.classList.contains('is-collapsed')) && (await T.S()).vars[1].label === '체력', J((await T.S()).vars[1]));
+    ck('한 번만 다시 그린다 (고침 + 접기)', await T.draws() <= 2);
+    await T.type(name(0), '골드'); await T.tap(T.at('.sce-tab', { hasText: /^액션$/ })); await T.nap();
+    ck('★ 이름을 고치고 다른 탭 한 번 — 옮겨 가고 이름도 남는다', await T.on() === '액션' && (await T.S()).vars[0].label === '골드', J([await T.on(), (await T.S()).vars[0].label]));
+    await T.tab('변수'); await T.type(name(0), '금'); await T.tap(name(2)); await T.nap(); const at = await T.focus();
+    ck('★ 이름을 고치고 다른 칸 한 번 — 그 칸에 초점이 간다', at?.tag === 'INPUT' && at.value === 'mp' && at.box === '$.vars[2]', J(at));
+    await T.page.keyboard.press('End'); await T.page.keyboard.type('!'); await T.tap(T.card(3).locator('.sce-variable-ai-allow input').first()); await T.nap(); const s = await T.S();
+    ck('★ 이름을 고치고 체크칸 한 번 — 켜진다', s.vars[2].label === 'mp!' && J(s.updater.allow) === '[{"id":"day"}]', J([s.vars[2].label, s.updater.allow]));
+    await T.close();
+  });
+
+  part('첫 클릭 — 손가락 · Tab', async () => {
+    const T = await open(three(), { touch: true, size: [412, 860] }), name = (i, t = T) => t.card(i).locator('.sce-variable-title-field input');
+    await T.tap(name(1)); await T.page.keyboard.type('가'); await T.tap(T.btn('접기', T.card(1))); await T.nap(400);
+    ck('★ 손가락으로도 — 이름을 고치고 [접기] 한 번', await T.card(1).evaluate((c) => c.classList.contains('is-collapsed')) && /가/.test((await T.S()).vars[1].label), J((await T.S()).vars[1].label)); await T.close();
+    const U = await open(three()); await U.type(name(0, U), '골드'); await U.page.keyboard.press('Tab'); await U.nap(); const a = await U.focus(); await U.page.keyboard.press('Tab'); await U.page.keyboard.press('Enter'); await U.nap();
+    ck('★ Tab — 다음 것으로 간다. 한 번 더 Tab하고 Enter로 [접기]', a?.tag === 'BUTTON' && a.box === '$.vars[0]' && (await U.S()).vars[0].label === '골드' && await U.card(0).evaluate((c) => c.classList.contains('is-collapsed')), J(a)); await U.close();
+  });
+
+  // ── 미룬 그리기는 꼭 한 번 돈다 ──
+  part('미룬 그리기 — 뗐다는 소식이 안 올 때', async () => {
+    const T = await open(three(), { frame: true }), { page } = T, name = (i) => T.card(i).locator('.sce-variable-title-field input'), head = () => T.at('.sce-variable-section-head .sce-tag').first();
+    const hold = async (text) => { await T.type(name(1), text); const q = await T.btn('접기', T.card(1)).boundingBox(); await page.mouse.move(q.x + 5, q.y + 5); await page.mouse.down(); await T.nap(40); const n = await T.draws(); return n; };
+    const open1 = async () => !(await T.card(1).evaluate((c) => c.classList.contains('is-collapsed'))) && (await T.S()).vars[1].label;
+    let n = await hold('하나'); await page.mouse.move(950, 300, { steps: 4 }); await page.mouse.up(); await T.nap(700); let m = await T.draws();
+    ck('★ 누른 채 칸(iframe) 밖에서 떼면 — 한 번 그리고, 단추는 안 눌린다', n === 0 && m === 1 && await open1() === '하나', J([n, m, await open1()]));
+    n = await hold('둘'); await T.f.evaluate(() => window.dispatchEvent(new Event('blur'))); await T.nap(250); m = await T.draws(); await page.mouse.up(); await T.nap();
+    ck('★ 누른 채 창이 초점을 잃으면 — 한 번 그린다', n === 0 && m === 1 && (await T.S()).vars[1].label === '둘', J([n, m]));
+    n = await hold('셋'); await T.f.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }))); await T.nap(250); m = await T.draws(); await page.mouse.up(); await T.nap();
+    ck('★ 누르다 취소되면(손가락으로 넘기기) — 한 번 그린다', n === 0 && m === 1, J([n, m]));
+    await T.type(name(1), '넷'); const o = await page.locator('#out').boundingBox(); await page.mouse.click(o.x + 5, o.y + 5); await T.nap(250); m = await T.draws();
+    ck('칸 밖의 단추를 눌러도 — 쓰던 글이 남고 한 번 그린다', m === 1 && (await T.S()).vars[1].label === '넷', J([m, (await T.S()).vars[1].label])); await T.close();
+    // 끝내 아무 소식도 없을 때 — 시계를 빨리 돌려 본다
+    const U = await open(three(), { clock: true, prefs: {} }); await U.f.evaluate(() => { document.querySelector('.sce-variable-card button').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); prefsNow(); }); await U.nap(30); n = await U.draws();
+    await U.page.clock.runFor(4000); const k = await U.draws(); await U.page.clock.runFor(3000); m = await U.draws(); await U.page.clock.runFor(9000);
+    ck('★ 뗐다는 소식이 끝내 없어도 — 잠시 뒤 한 번 그린다', n === 0 && k === 0 && m === 1 && await U.draws() === 0, J([n, k, m])); await U.close();
+    // 화면이 바쁘면 앞 누름을 푸는 타이머가 다음 누름 뒤에 온다 — 그 누름까지 풀면 안 된다
+    const W = await open(three(), { prefs: {} }), go = (...t) => W.f.evaluate((l) => { const el = document.querySelector('.sce-variable-card button'); for (const x of l) el.dispatchEvent(new PointerEvent(x, { bubbles: true, cancelable: true })); }, t);
+    await go('pointerdown', 'pointerup', 'pointerdown'); await W.f.evaluate(() => prefsNow()); await W.nap(200); n = await W.draws(); await go('pointerup'); await W.nap(); ck('★ 앞 누름의 뒷정리가 늦게 와도 지금 누름은 지킨다', n === 0 && await W.draws() === 1, n); await W.close();
+  });
+
+  // ── 한글 조합 ── 치는 도중에 다시 그리면 글자가 깨지거나 칸이 사라졌다
+  part('한글 조합', async () => {
+    const T = await open(three(), { prefs: {} }), name = (i) => T.card(i).locator('.sce-variable-title-field input'), cdp = await T.page.context().newCDPSession(T.page);
+    const ime = (t) => cdp.send('Input.imeSetComposition', { text: t, selectionStart: t.length, selectionEnd: t.length }), done = (t) => cdp.send('Input.insertText', { text: t });
+    await name(1).click(); await T.page.keyboard.press('End'); await ime('ㅎ'); await ime('하'); await T.f.evaluate(() => prefsNow()); await T.nap(200); const n = await T.draws();
+    await ime('한'); await done('한'); await ime('ㄱ'); await ime('글'); await done('글'); await T.nap(200); const m = await T.draws(), v = await name(1).inputValue();
+    ck('★ 조합하는 동안 · 다 칠 때까지는 다시 그리지 않는다', n === 0 && m === 0 && v === 'hp한글', J([n, m, v]));
+    await ime('끝'); await T.tap(T.btn('접기', T.card(1))); await T.nap(); const s = await T.S();
+    ck('★ 조합을 안 끝내고 [접기]를 눌러도 — 글이 남고 접힌다. 밀린 그리기도 돈다', s.vars[1].label === 'hp한글끝' && await T.card(1).evaluate((c) => c.classList.contains('is-collapsed')) && await T.draws() >= 1, J(s.vars[1].label)); await T.close();
+  });
+
+  // ── 다시 그려도 남는 것 ── 초점과 커서 · 펴 둔 접이 · 스크롤 (고칠 때마다 다 사라졌다)
+  part('초점 · 접이 · 스크롤', async () => {
+    const T = await open(S(Array.from({ length: 24 }, (_, i) => V('v' + i)), { derived: [{ id: 'sum', expr: 'v20 + v21' }] }), { prefs: {} }), { page } = T, card = T.card(20), name = card.locator('.sce-variable-title-field input'), top = () => T.f.evaluate(() => document.scrollingElement.scrollTop);
+    await card.locator('.sce-variable-reference-note summary').click(); await T.type(name, '스물'); const y = await top(); await page.keyboard.press('Enter'); await T.nap(); let a = await T.focus();
+    ck('★ 고치고 Enter — 그 칸에 그대로 있다. 스크롤도 그대로', a?.value === '스물' && a.caret === 2 && a.box === '$.vars[20]' && y > 500 && Math.abs(await top() - y) < 2 && await T.draws() === 1, J([a, y, await top()]));
+    ck('★ 펴 둔 [N곳에서 참조 중]이 안 닫힌다', await card.locator('.sce-variable-reference-note').evaluate((d) => d.open) && await T.at('.sce-variable-reference-note[open]').count() === 1);
+    await page.keyboard.press('ArrowLeft'); await T.f.evaluate(() => prefsNow()); await T.nap(200); a = await T.focus(); ck('딴 일로 다시 그려도 커서가 그 자리에', a?.value === '스물' && a.caret === 1 && await T.draws() === 1, J(a));
+    // 맨 아래까지 내려간 채로 — 편 접이의 높이만큼 위로 튀지 않는다
+    const memo = T.at('.sce-variable-card').last().locator('input[placeholder^="round("]'); await T.f.evaluate(() => scrollTo(0, 1e6)); const z = await top(); await T.type(memo, 'v20 + v21 + 1'); await page.keyboard.press('Enter'); await T.nap(); ck('맨 아래에서 고쳐도 화면이 안 튄다', Math.abs(await top() - z) < 40 && z > 1000, J([z, await top()]));
+    // 접는 단추는 누르면 글이 [펼치기]로 바뀐다 — 자판으로 다시 누를 수 있게 초점이 남는다
+    await T.btn('접기', T.card(3)).focus(); const shut = () => T.card(3).evaluate((c) => c.classList.contains('is-collapsed')); await page.keyboard.press('Enter'); await T.nap(); const s1 = await shut(); await page.keyboard.press('Enter'); await T.nap(); ck('[접기]를 자판으로 두 번 — 접혔다 펴진다', s1 && !(await shut())); await T.close();
+  });
+
+  // ── 끌기 손잡이 ── 손잡이는 초점을 안 옮겨서, 쓰던 이름이 굳지 않은 채 다시 그려져 사라졌다
+  part('끌기 손잡이', async () => {
+    const T = await open(three()), { page } = T; await T.type(T.card(0).locator('.sce-variable-title-field input'), '골드'); const h = await T.card(0).locator('.sce-variable-drag-handle').boundingBox(), to = await T.card(2).boundingBox();
+    await page.mouse.move(h.x + 5, h.y + 5); await page.mouse.down(); await page.mouse.move(h.x + 30, h.y + 60, { steps: 3 }); await page.mouse.move(to.x + 60, to.y + to.height - 12, { steps: 5 }); await page.mouse.up(); await T.nap(80); const s = await T.S();
+    ck('★ 이름을 쓰다 곧바로 끌어 옮겨도 — 쓴 이름이 남고 옮겨진다', J(s.vars.map((v) => v.label)) === '["hp","mp","골드","day"]', J(s.vars.map((v) => v.label))); await T.close();
+  });
+
+  // ── 미루는 동안 누른 단추는 옛 화면의 번호를 물고 있다 ── 고친 것 때문에 줄의 차례나 수가 달라지면 엉뚱한 줄을 지우면 안 된다
+  part('첫 클릭 — 차례가 바뀌는 고침', async () => {
+    const bot = () => S([V('gold', { group: '돈' }), V('hp'), V('mp'), V('day')], { promptState: { template: '' }, statusUI: { mode: 'auto', groups: [] } }), ids = async (T) => (await T.S()).vars.map((v) => v.id).join();
+    const T = await open(bot()), box = (id) => T.f.locator('.sce-variable-card', { has: T.f.locator(`.sce-variable-grid input[placeholder^="영문"]`) }).filter({ has: T.f.locator(`[data-t="${id}"]`) });
+    const tagAll = () => T.f.evaluate(() => { for (const c of document.querySelectorAll('.sce-variable-card')) { const i = c.querySelector('.sce-variable-grid input'); if (i) c.dataset.t = i.value; } }); const card = (id) => T.f.locator(`.sce-variable-card[data-t="${id}"]`);
+    const group = (id) => card(id).locator('input[placeholder^="예: 경제"]'), del = (id) => card(id).locator('button[title="삭제"]');
+    await tagAll(); await T.type(group('day'), '돈'); await T.tap(del('hp')); await T.nap(); let s = await T.S();
+    ck('★ 묶음을 옮기고(카드가 위로 간다) 다른 카드의 ✕ 한 번 — 그 카드만 지워진다', await ids(T) === 'gold,mp,day' && s.vars[2].group === '돈', J(s.vars.map((v) => [v.id, v.group])));
+    await tagAll(); await T.type(card('mp').locator('.sce-variable-grid input').first(), 'mana'); await T.tap(del('mp')); await T.nap(); ck('★ 이름표(id)를 바꾸고 그 카드의 ✕ 한 번 — 바꾼 그 카드가 지워진다', await ids(T) === 'gold,day', await ids(T));
+    await T.type(T.at('.sce-var-group-name').first(), ' '); await tagAll(); await T.tap(del('gold')); await T.nap(); ck('★ 묶음 이름을 비우고(묶음이 풀린다) 그 안의 ✕ 한 번', await ids(T) === 'day' && !(await T.S()).vars[0].group, J((await T.S()).vars)); await T.close();
+    // 고친 것이 그 줄을 없애는 자리 — 명령 이름을 비우면 카드가 사라지고 다음 카드가 그 자리에 온다
+    const cmd = (id, c) => V(id, { cmd: c }), U = await open(S([cmd('gold', '돈'), cmd('hp', '체력'), cmd('mp', '마나')]), { tab: '명령' }), cards = () => U.at('.sce-command-card');
+    await U.type(cards().nth(0).locator('input'), ' '); await U.tap(U.btn('삭제', cards().nth(0))); await U.nap(); s = await U.S();
+    ck('★ 명령 이름을 비우고 그 카드의 [삭제] — 다음 카드가 대신 지워지지 않는다', J(s.vars.map((v) => v.cmd ?? null)) === '[null,"체력","마나"]', J(s.vars.map((v) => v.cmd ?? null)));
+    await U.type(cards().nth(0).locator('input'), '피'); await U.tap(U.btn('삭제', cards().nth(1))); await U.nap(); s = await U.S(); ck('명령 이름을 고치고 다음 카드의 [삭제]', J(s.vars.map((v) => v.cmd ?? null)) === '[null,"피",null]', J(s.vars.map((v) => v.cmd ?? null))); await U.close();
+  });
+
+  const at = Date.now(); await Promise.all(Array.from({ length: 3 }, async () => { while (jobs.length) await jobs.shift()(); }));
+  ck('화면에서 난 오류 없음', !errors.length, errors.join(' | '));
+  if (only.length) console.log(`  (모두 ${Date.now() - at}ms)`);
+}
+
+(async () => {
+  try { await browserPart(); } catch (e) { ck('크롬 시험이 끝까지 돈다', false, e.stack); }
+  console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+})();

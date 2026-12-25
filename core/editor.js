@@ -31,6 +31,7 @@ const { INTENSITIES } = require('./scenario');
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 종류·존재 알림 상수
 const vnMod = require('./vn');         // VN 무대 (v1.29.0) — 기본값 · 배경 이름 (화면과 같은 한 벌)
 const { makeForms, FORM_CSS } = require('./fieldform');   // 칸 표에서 그리는 칸 (v1.53.0)
+const { makeRedraw } = require('./redraw');   // 누르는 중 · 조합 중에는 다시 그리기를 미룬다 (v1.59.0)
 const tabletMod = require('./tablet');   // 태블릿 미리보기 — 화면과 같은 그림
 const { partyView } = require('./party');
 const { streamRefs } = require('./stream');   // 라이브 방송 (v1.42.0) — 변수 쓰임
@@ -8004,11 +8005,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (onChange) onChange(JSON.parse(JSON.stringify(schema)));
   }
 
-  function rerender() {
+  function rerender(now = false) {
     if (destroyed) return;
     normalize();
     emit();
-    render();
+    if (now === true) paint.now(); else render();
   }
 
   // ── 탭: 변수 ──────────────────────────────────────────────
@@ -18920,10 +18921,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return kept;
   }
   function restoreScroll(kept) { for (const [n, top] of kept) { try { n.scrollTop = top; } catch { /* 방어 */ } } }
-  function render() {
+  function draw() {
     const kept = captureScroll();
     try { renderBody(); } finally { restoreScroll(kept); }
   }
+  const paint = makeRedraw({ root, draw, keepScroll: () => { const kept = captureScroll(); return () => restoreScroll(kept); } });
+  function render() { paint.render(); }
   function renderBody() {
     root.innerHTML = '';
     // ── 삼층 구조 (docs/design-접근성.md §2) ──
@@ -19003,10 +19006,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   return {
     getSchema: () => JSON.parse(JSON.stringify(schema)),
-    setSchema: (s) => { schema = JSON.parse(JSON.stringify(s)); rerender(); },
-    setFloor: (f) => { floorView = f || null; render(); }, // 'top'|'json'|'assets'|'deep'|'bible'|null(스택형)
+    setSchema: (s) => { schema = JSON.parse(JSON.stringify(s)); rerender(true); },   // 쓰던 칸을 기다리지 않는다 — 옛 화면의 칸이 새 판에 굳으면 안 된다
+    setFloor: (f) => { floorView = f || null; paint.now(); }, // 'top'|'json'|'assets'|'deep'|'bible'|null(스택형). 부른 쪽이 곧바로 새 화면을 찾으므로 안 미룬다
     validateNow: () => validateSchema(schema),
-    destroy: () => { destroyed = true; container.innerHTML = ''; },
+    destroy: () => { destroyed = true; paint.stop(); container.innerHTML = ''; },
   };
 }
 

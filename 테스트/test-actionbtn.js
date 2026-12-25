@@ -48,6 +48,7 @@ if (!engine.makeLookup) engine.makeLookup = engine2.makeLookup;
 let panelBuilt = false;
 const renderPanel = () => {};
 const loadForCurrentChar = async () => {};
+const aimView = async () => {}, inView = () => !!session, sameChat = (a, b) => a === b, auxRedo = null, swiped = false; // v1.59.0 — 단추는 먼저 보이는 채팅으로 맞춘다 (그 길은 test-review12-flow가 본다)
 
 let schema = null, session = null;
 const UTIL_BTN_PREFIX = 'simcore:util:';

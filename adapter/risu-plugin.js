@@ -311,11 +311,12 @@
     } catch { return { ...l }; }
   }
   function bundleFromChar(char, name) {
+    const regex = (char?.customscript || []).map((r) => ({ ...r }));
     return {
       simcoreBundle: 1,
       name: String(name || char?.name || '개조 번들'),
       lorebook: (char?.globalLore || []).map(stripNotesFromLore),
-      regex: (char?.customscript || []).map((r) => ({ ...r })),
+      ...(regex.length ? { regex } : {}),   // 없으면 열쇠째 뺀다 (v1.59.0) — 빈 목록도 "통째 교체"라 받는 카드의 정규식을 전부 지웠다
     };
   }
   /** 번들 형식 검사 — 아니면 이유 문자열, 맞으면 null */
@@ -324,6 +325,10 @@
     if (!Array.isArray(data.lorebook) || !data.lorebook.length) return '번들에 로어북이 비어 있음';
     if (data.regex != null && !Array.isArray(data.regex)) return 'regex는 배열이어야 함';
     if (data.regexAdd != null && !Array.isArray(data.regexAdd)) return 'regexAdd는 배열이어야 함';
+    for (const [what, list] of [['로어북', data.lorebook], ['정규식', data.regex || []], ['덧붙일 정규식', data.regexAdd || []]]) {
+      const i = list.findIndex((x) => !x || typeof x !== 'object' || Array.isArray(x));
+      if (i >= 0) return `${what}의 ${i + 1}번째 항목이 비었거나 깨졌어요 — 파일을 다시 받아 주세요`;
+    }
     return null;
   }
   /**
@@ -656,7 +661,7 @@
     const prev = (await bundleRecipes(char)).find((r) => r.kind === 'whole');
     const id = prev ? prev.id : bundleMod.newBundleId();
     const rev = (prev && Number.isFinite(Number(prev.rev)) ? Number(prev.rev) : 0) + 1;
-    const data = { simcoreBundle: 1, id, rev, name: base.name, lorebook: base.lorebook.map(stripKeepFromLore), regex: base.regex };
+    const data = { simcoreBundle: 1, id, rev, name: base.name, lorebook: base.lorebook.map(stripKeepFromLore), ...(base.regex ? { regex: base.regex } : {}) };
     try { await saveBundleRecipe(char, { id, kind: 'whole', name: data.name, rev }); }
     catch (e) { console.log('[simcore] 번들 구성 저장 실패:', e.message); }
     return { data };
@@ -8746,7 +8751,7 @@ count(목록)  has(목록, "항목")</pre>
         const hasSchema = data.lorebook.some((l) => l.comment === SCHEMA_LORE_COMMENT);
         downloadJson(data, `simcore-bundle-${fileSafe(data.name)}.json`);
         const profN = data.lorebook.filter((l) => profileMod.profileNameOf(l) != null).length; // 🔀 (v1.24.0)
-        rep.innerHTML = `<span class="status-ok">✓ 내보내기 완료 (r${data.rev}) — 로어북 ${data.lorebook.length}개 · 정규식 ${data.regex.length}개`
+        rep.innerHTML = `<span class="status-ok">✓ 내보내기 완료 (r${data.rev}) — 로어북 ${data.lorebook.length}개 · 정규식 ${data.regex ? `${data.regex.length}개` : '0개 (받는 카드의 정규식은 안 건드려요)'}`
           + `${hasSchema ? ' · ⚙simcore 동봉' : ' · <b>⚠ ⚙simcore 없음 — 스키마를 먼저 [설치/업데이트] 하고 다시 내보내세요</b>'}`
           + `${profN ? ` · 🔀 프로필 ${profN}개 동봉` : ''}</span>`;
       } catch (e) {
@@ -8856,6 +8861,7 @@ count(목록)  has(목록, "항목")</pre>
       const file = ev.target.files?.[0];
       ev.target.value = '';
       if (!file) return;
+      bundlePending = null;
       try {
         const data = JSON.parse(await file.text());
         const k = bundleKindOf(data);
@@ -8889,7 +8895,7 @@ count(목록)  has(목록, "항목")</pre>
         await renderPiecePlan();
         return;
       }
-      bundlePending = { data, kind, until: Date.now() + 60000 };
+      bundlePending = null;   // 요약을 다 그린 뒤에 세운다 (v1.59.0) — 먼저 세우면 요약이 안 뜬 채로도 한 번 더 누른 것이 들어갔다
       const hasSchema = data.lorebook.some((l) => l.comment === SCHEMA_LORE_COMMENT);
       // 적용 전에 알린다 (v1.14.9) — 전엔 ⚙simcore 없는 번들이 현재 시스템까지 지우고 "시스템은 그대로"라고 했고, 검증 실패 스키마도 그대로 설치됐다
       let schemaWarn = '';
@@ -8901,20 +8907,23 @@ count(목록)  has(목록, "항목")</pre>
         } catch { schemaWarn = ' · <b>⚠ 동봉 ⚙simcore JSON 손상</b> — 적용하면 시스템이 꺼집니다'; }
       } else if (schema) schemaWarn = ' · <b>⚠ 번들에 ⚙simcore가 없어 현재 시스템 로어북이 제거</b>됩니다';
       // 🔀 유저가 만든 프로필 중 번들에 없는 것은 남는다 (v1.24.0)
-      let keepN = 0, pieceN = 0;
+      let keepN = 0, pieceN = 0, chaId = null, own = 0;
       try {
         const c0 = await Risuai.getCharacter();
-        if (c0) bundlePending.chaId = String(c0.chaId ?? c0.name);
+        if (c0) { chaId = String(c0.chaId ?? c0.name); own = (c0.customscript || []).length; }
         const inc = new Set(data.lorebook.map((l) => l && l.comment));
         keepN = (c0?.globalLore || []).filter((l) => profileMod.profileNameOf(l) != null && !inc.has(l.comment)).length;
         pieceN = c0 ? Object.keys(await bundleBases(c0)).filter((id) => id !== data.id).length : 0;
       } catch { keepN = 0; }
       rep.innerHTML = `<span class="status-warn">'${escapeText(data.name)}' — 로어북 ${data.lorebook.length}개`
         + `${Array.isArray(data.regex) ? ` · 정규식 ${data.regex.length}개` : ''}${hasSchema ? ' · ⚙simcore 동봉' : ''}${schemaWarn}.<br>`
-        + '이 캐릭터의 <b>로어북 전체와 정규식이 교체</b>됩니다 (이전 상태는 자동 백업). '
+        + `이 캐릭터의 <b>로어북 전체${data.regex ? '와 정규식이' : '가'} 교체</b>됩니다 (이전 상태는 자동 백업). `
+        + (data.regex && !data.regex.length && own ? `<b>⚠ 파일의 정규식 목록이 비어 있어 이 카드의 정규식 ${own}개가 지워져요.</b> ` : '')
+        + (data.regexAdd?.length ? `정규식 ${data.regexAdd.length}개를 덧붙여요. ` : data.regex ? '' : '정규식은 그대로예요. ')
         + (keepN ? `🔀 이 캐릭터에서 만든 프로필 ${keepN}개는 남겨요. ` : '')
         + (pieceN ? `🧩 따로 넣은 조각 ${pieceN}개의 내용도 같이 갈려요 — 교체 뒤 그 조각을 다시 넣어 주세요. ` : '')
         + '[번들 넣기]를 한 번 더 누르면 적용해요 (60초 안에).</span>';
+      bundlePending = { data, kind, until: Date.now() + 60000, chaId };
     }
     // 요약 화면 안의 단추 — 줄 바꾸기 · 처음부터 다시 넣기 · 작업본 버리고 계속 (보고 칸은 통째로 다시 그려지므로 위임으로 받는다)
     bundleRep().addEventListener('click', async (ev) => {

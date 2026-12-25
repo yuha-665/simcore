@@ -303,6 +303,24 @@ async function browserPart() {
     await give(B2); await give(B1); await give(B2); ck('백업은 셋까지', await p.evaluate(() => W.keys('sim:bundle-backup:A:').length) === 3, ''); await p.close();
   });
 
+  // 전체 번들 — 정규식이 없는 봇을 내보내면 빈 목록이 실려 가서, 받는 카드의 정규식을 전부 지웠다. 깨진 번들은 "실패"라 해 놓고 한 번 더 누르면 들어갔다
+  part('번들의 정규식 · 깨진 번들', async () => {
+    const RX = ['에셋 표시', '내 말풍선'].map((c) => ({ comment: c, in: 'a', out: 'b', type: 'editdisplay' })), mine = () => open([char('B', '받는 카드', { globalLore: [sim(S('내 봇', [V('mp', 1)])), lore('마을', '내 글')], customscript: RX })]);
+    const a = await open([char('A', '제작자', { globalLore: [sim(S('배포 봇', [V('hp', 1)])), lore('도시', 'v1')] })]); await a.go('save'); await a.click('#sc-bundle-export'); await a.nap(100); const [dl] = await Promise.all([a.waitForEvent('download'), a.click('[data-bexp="whole"]')]), file = JSON.parse(fs.readFileSync(await dl.path(), 'utf8')); await a.nap(80);
+    const said = await a.see('#sc-bundle-report'); ck('★ 정규식이 없으면 빈 목록을 싣지 않고, 그렇다고 말한다', !('regex' in file) && file.lorebook.length === 2 && /내보내기 완료/.test(said) && /정규식 0개.*안 건드/.test(said), J([Object.keys(file), said])); await a.close();
+    const rx = (p) => p.evaluate(() => W.chars[0].customscript.map((r) => r.comment).join()), show = async (p, d) => { await p.file('#sc-bundle-file', d); await p.nap(150); return p.see('#sc-bundle-report'); };
+    const p = await mine(); await p.go('save'); const t = await show(p, file); await p.click('#sc-bundle-apply'); await p.until(() => /교체 완료/.test(document.getElementById('sc-bundle-report').textContent));
+    ck('★ 받는 카드의 정규식은 그대로 — 요약도 그렇게 말한다', await rx(p) === '에셋 표시,내 말풍선' && /정규식은 그대로/.test(t) && !/정규식이 교체/.test(t), J([await rx(p), t]));
+    const old = await show(p, { ...file, regex: [] }), add = await (async () => { const q = await mine(); await q.go('save'); const x = await show(q, { ...file, regexAdd: [{ comment: '푸터 지우기', in: 'z', out: '' }] }); await q.close(); return x; })();
+    ck('★ 빈 목록이 실린 옛 파일은 무엇이 지워지는지, 덧붙이는 파일은 덧붙인다고 적는다', /이 카드의 정규식 2개가 지워져요/.test(old) && /정규식 1개를 덧붙/.test(add) && !/정규식이 교체/.test(add), J([old, add])); await p.close();
+    const q = await mine(), now = () => q.evaluate(() => JSON.stringify([W.lore(), W.chars[0].customscript])), v0 = await now(), bad = []; await q.go('save');
+    for (const [name, x, re] of [['로어북에 null', { lorebook: [sim(S('x', [V('a')])), null] }, /로어북의 2번째/], ['로어북이 글자들', { lorebook: ['abc', 'def'] }, /로어북의 1번째/], ['정규식에 글자', { regex: ['abc'] }, /정규식의 1번째/], ['덧붙일 정규식에 null', { regexAdd: [RX[0], null] }, /정규식의 2번째/]]) {
+      const s1 = await show(q, { simcoreBundle: 1, name: 'x', lorebook: [sim(S('x', [V('a')]))], ...x }); await q.click('#sc-bundle-apply'); await q.nap(250); if (!re.test(s1) || await now() !== v0) bad.push([name, s1, await now() === v0]); }
+    ck('★ 항목이 깨진 번들 — 몇 번째가 틀렸는지 말하고, 한 번 더 눌러도 안 들어간다', !bad.length, J(bad));
+    await q.evaluate(() => { const g = Risuai.getCharacter; Risuai.getCharacter = async () => { await new Promise((r) => setTimeout(r, 250)); return g(); }; }); await q.file('#sc-bundle-file', file); await q.nap(60); await q.click('#sc-bundle-apply'); await q.nap(1500);
+    ck('★ 요약이 뜨기 전에 누른 것은 넣지 않는다', await now() === v0, await q.see('#sc-bundle-report')); await q.close();
+  });
+
   // 프로필 되돌리기 — 만들기는 안 적혀서, 방금 만든 것을 물리려다 다른 프로필의 앞 수정이 사라졌다
   part('프로필 되돌리기', async () => {
     const base = S('봇', [V('hp', 1)]), more = (...ids) => S('봇', [V('hp', 1), ...ids.map((x) => V(x, 1))]), body = (p, n) => p.evaluate((x) => W.chars[0].globalLore.find((l) => l.comment === '⚙simcore:' + x)?.content ?? null, n);

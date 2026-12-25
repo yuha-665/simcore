@@ -176,6 +176,26 @@ async function parts(b) {
     await U.type(cards().nth(0).locator('input'), '피'); await U.tap(U.btn('삭제', cards().nth(1))); await U.nap(); s = await U.S(); ck('명령 이름을 고치고 다음 카드의 [삭제]', J(s.vars.map((v) => v.cmd ?? null)) === '[null,"피",null]', J(s.vars.map((v) => v.cmd ?? null))); await U.close();
   });
 
+  // ── 느린 탭 ── 바이오로이드 [액션]은 칸 하나 고칠 때마다 5초 — 화면의 95%가 아무도 안 펼친 변수 목록이었고, 접힌 카드도 본문을 다 만들었다
+  const wide = (x) => S(Array.from({ length: 90 }, (_, i) => V('v' + i, { label: '변수 ' + i })), { actions: Array.from({ length: 30 }, (_, i) => ({ id: 'a' + i, label: '액션 ' + i, effects: Array.from({ length: 5 }, (_, j) => ({ set: i === 0 && j === 1 ? '지워진것' : 'v' + (i + j), expr: 'v0 + 1' })) })), ...x });
+  part('느린 탭 — 목록과 접힌 카드', async () => {
+    const T = await open(wide(), { tab: '액션', prefs: {} }), sel = (i) => T.at('.sce-action-card').nth(0).locator('.sce-action-effects select').nth(i), look = (l) => l.evaluate((x) => ({ n: x.options.length, v: x.value, at: x.selectedIndex, w: x.offsetWidth, open: x.matches(':open') }));
+    const all = await T.f.evaluate(() => [document.querySelectorAll('.sce-action-effects select').length, document.querySelectorAll('.sce-action-effects option').length]); ck('★ 안 만진 목록은 채우지 않는다', all[0] === 150 && all[1] < 400, J(all));
+    const a0 = await look(sel(0)); await sel(0).click(); const a1 = await look(sel(0)); ck('★ 누르면 다 채워진 채로 펼쳐진다 — 폭도 값도 그대로', a0.v === 'v0' && a1.n === 90 && a1.v === 'v0' && a1.w === a0.w && a1.open, J([a0, a1]));
+    await T.f.evaluate(() => prefsNow()); await T.nap(250); const a2 = await look(sel(0)), d = await T.draws(); await T.page.keyboard.press('ArrowDown'); await T.page.keyboard.press('ArrowDown'); await T.page.keyboard.press('Enter'); await T.nap(80);
+    ck('★ 펼친 채로는 다시 그리지 않고, 고르면 들어간다', a2.open && a2.n === 90 && d === 0 && (await T.S()).actions[0].effects[0].set === 'v2', J([a2, d, (await T.S()).actions[0].effects[0]]));
+    const g = await look(sel(1)); await sel(1).focus(); const g1 = await look(sel(1)); ck('★ 목록에 없는 값(지워진 변수)은 전처럼 빈 칸 — 딴 변수로 보이지 않는다', g.at === -1 && g1.at === -1 && g1.n === 90 && (await T.S()).actions[0].effects[1].set === '지워진것', J([g, g1]));
+    // 자판으로 — 앞 칸에서 Tab으로 들어와 아래 화살표
+    await T.btn('접기', T.at('.sce-action-card').nth(1)).focus(); const target = T.at('.sce-action-card').nth(1).locator('.sce-action-effects select').first(); await target.focus(); await T.page.keyboard.press('ArrowDown'); await T.page.keyboard.press('Enter'); await T.nap(80); ck('★ 자판으로 들어와 아래 화살표를 눌러도 다음 것으로', (await T.S()).actions[1].effects[0].set === 'v2', J((await T.S()).actions[1].effects[0]));
+    // 식을 고치고 곧바로 목록을 펼쳐 고르기 — 둘 다 남는다
+    await T.type(T.at('.sce-action-card').nth(2).locator('.sce-action-effects input').first(), 'v0 + 7'); await T.at('.sce-action-card').nth(2).locator('.sce-action-effects select').nth(1).click(); await T.nap(150); await T.page.keyboard.press('ArrowDown'); await T.page.keyboard.press('Enter'); await T.nap(80); const e = (await T.S()).actions[2].effects;
+    ck('★ 식을 고치고 곧바로 다른 목록에서 골라도 — 둘 다 들어간다', e[0].expr === 'v0 + 7' && e[1].set === 'v4', J(e.slice(0, 2)));
+    // 접힌 카드
+    await T.f.evaluate(() => { const c = document.createElement.bind(document); window.made = 0; document.createElement = (...x) => { window.made++; return c(...x); }; }); await T.btn('모두 접기').first().click(); await T.f.evaluate(() => { made = 0; }); await T.btn('펼치기', T.at('.sce-action-card').nth(3)).first().click(); const made = await T.f.evaluate(() => made);
+    ck('★ [모두 접기] 뒤에는 편 카드의 본문만 만든다', await T.at('.sce-action-effects').count() === 1 && made < 1200, J([await T.at('.sce-action-effects').count(), made])); await T.close();
+    const U = await open(wide({ derived: [{ id: 'sum', expr: 'v1 + 1' }] }), { prefs: { fold: { vars: { mode: 'closed', except: ['v3'] }, derived: { mode: 'closed', except: [] }, groups: [] } } }); await U.f.evaluate(() => prefsNow()); await U.nap(80); ck('접힌 변수 카드 · 파생 카드도 — 펴 둔 하나만 본문이 있다', await U.at('.sce-variable-card').count() === 91 && await U.at('.sce-variable-card-body').count() === 1 && await U.at('.sce-derived-grid').count() === 0, await U.at('.sce-variable-card-body').count()); await U.close();
+  });
+
   // ── 수 · 범위 · 표 칸 ── 못 읽은 조각이 있으면 옛값을 그대로 두고, 적은 글을 칸에 둔 채 그 밑에 무엇을 못 읽었는지 말한다
   part('수 칸', async () => {
     const shop = { label: '상점', currency: 'gold', buyTo: 'bag', bands: { 일반: [1, 60] }, units: [{ label: '골드', ratio: 1 }], staples: [{ name: '물', price: 3 }] }, quest = { listVar: 'quests', days: [1, 30], accept: [{ set: 'gold', expr: 'gold - 1' }] };

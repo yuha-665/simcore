@@ -3759,10 +3759,25 @@ function bindCheck(value, apply, label) {
   cb.onchange = () => apply(cb.checked);
   return h('label', { class: 'sce-chip', style: 'cursor:pointer' }, cb, label);
 }
+const LONG_LIST = 40, spans = new Map(); let ruler;
+/** 글의 폭(견주기만 한다) — 같은 이름이 칸마다 나오므로 적어 둔다 */
+function span(s) {
+  if (ruler === undefined) { try { ruler = document.createElement('canvas').getContext('2d'); ruler.font = '13px sans-serif'; } catch { ruler = null; } }
+  let n = spans.get(s); if (n === undefined) { n = ruler ? ruler.measureText(String(s)).width : String(s).length; if (spans.size > 9999) spans.clear(); spans.set(s, n); } return n;
+}
 function bindSelect(value, options, apply) {
-  const el = h('select', {}, ...options.map(([v, l]) => h('option', { value: v }, l)));
-  el.value = value ?? options[0][0];
-  el.onchange = () => apply(el.value);
+  const now = value ?? options[0][0], opt = ([v, l]) => h('option', { value: v }, l), long = options.length > LONG_LIST;
+  const el = h('select', {}, ...(long ? [] : options.map(opt)));
+  if (long) {
+    // 긴 목록은 처음 만질 때 채운다 (v1.59.0) — 변수 고르기가 탭 하나에 수백 개라, 화면의 95%가 아무도 안 펼친 목록이었다.
+    // 그때까지는 지금 값과, 폭이 안 달라지게 제일 긴 이름 하나(숨김). 초점 · 누름 · 손가락 어느 쪽으로 와도 펼쳐지기 전에 다 채워진다
+    const cur = options.find(([v]) => String(v) === String(now)), wide = opt(options.reduce((a, b) => (span(b[1]) > span(a[1]) ? b : a))); wide.hidden = true;
+    if (cur) el.appendChild(opt(cur)); el.appendChild(wide);
+    el.sceFill = () => { el.sceFill = null; el.replaceChildren(...options.map(opt)); el.value = now; };
+    el.onpointerdown = el.onmousedown = el.ontouchstart = el.onfocus = el.onkeydown = () => { if (el.sceFill) el.sceFill(); };
+  }
+  el.value = now;
+  el.onchange = () => commit(el, apply);
   return el;
 }
 
@@ -8284,7 +8299,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
                 kind: direction < 0 ? 'up' : 'down',
               };
             }))),
-        collapsed ? null : h('div', { class: 'sce-variable-card-body' }, body));
+        collapsed ? null : h('div', { class: 'sce-variable-card-body' }, typeof body === 'function' ? body() : body));
       if (moveFeedback) {
         setTimeout(() => {
           card.classList.remove('is-just-moved', `moved-${moveFeedback.kind}`);
@@ -8439,9 +8454,24 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     const variableList = h('div', { class: 'sce-variable-list sce-variable-list-root' });
     const varCards = [];
+    const inShutGroup = (list) => { const on = groupNames(list).length > 0; return (it) => on && collapsedVarGroups.has(typeof it?.group === 'string' ? it.group.trim() : ''); };   // 접어 둔 묶음의 카드는 만들지도 않는다 (v1.59.0)
+    const varShut = inShutGroup(schema.vars), derivedShut = inShutGroup(schema.derived);
     schema.vars.forEach((v, i) => {
+      if (varShut(v)) { varCards.push(null); return; }
       const path = `$.vars[${i}]`;
       const issues = itemErrors(path);
+      const allowEntry = schema.updater.allow.find((a) => a && a.id === v.id);
+      const push = (body) => varCards.push(variableCard(v, `변수 ${i + 1}`, schema.vars, i, body, issues, () => {
+          if (!v.id) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
+          // 중복 id의 사본 하나는 그냥 지운다 (v1.14.9) — 정리 마법사는 id로 지워 둘 다, 참조까지 날렸다
+          if (schema.vars.filter((x) => x.id === v.id).length > 1) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
+          const plan = planVarPurge(schema, [v.id]);
+          if (!plan.notes.length && !plan.errors.length) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
+          purge = { id: v.id, label: v.label ?? v.id, plan };
+          rerender();
+          return false;
+        }, variableSummary(v) + (allowEntry ? ' · 🤖 보조 AI' : '')));
+      if (collapsedVariableCards.has(v) && createdVariableCard !== v) { push(null); return; }
       const identity = h('div', { class: 'sce-variable-grid' },
         variableField('변수 ID', bindInput(v.id, (x) => { v.id = x.trim(); rerender(); },
           { cls: 'sce-w-l', ph: '영문 ID (예: gold)' }), { issues: fieldIssues(path, 'id') }),
@@ -8522,7 +8552,6 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       // 보조 AI 허용 (v1.9.29) — updater.allow와 같은 목록을 카드에서 켜고 끈다. 커뮤니티 제보: "변수 만들 때마다 AI 설정 탭에
       // 가서 등록하는 줄 알았다 / 비워 놔도 문제없더라" — 허용은 필수가 아니라 "서사를 보고 보조가 값을 적어도 되는 변수" 명단이다.
       // 규칙·이벤트·액션(버튼)이 움직이는 값은 여기 없어도 되고, 이야기 흐름 따라 바뀌어야 하는 값(호감도 등)은 없으면 영영 안 움직인다.
-      const allowEntry = schema.updater.allow.find((a) => a && a.id === v.id);
       const aiAllowRow = h('div', { class: 'sce-variable-ai-allow' + (allowEntry ? ' is-on' : '') },
         bindCheck(!!allowEntry, (on) => {
           schema.updater.allow = schema.updater.allow.filter((a) => !(a && a.id === v.id));
@@ -8539,17 +8568,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           bindSelect(qMode, [['off', '알려요 (기본)'], ['on', '조용히 — 장부용'], ['when', '조건일 때만 조용히']], (x) => { if (x === 'on') v.quiet = true; else if (x === 'when') v.quiet = 'true'; else delete v.quiet; rerender(); }),
           qMode === 'when' ? bindInput(v.quiet, (x) => { if (x.trim()) v.quiet = x.trim(); else delete v.quiet; rerender(); }, { cls: 'sce-w-m', ph: '예: day_closing' }) : null),
         h('small', {}, qMode === 'off' ? '계산에만 쓰는 값이면 [조용히]로 두세요 — 변화 카드가 넘치지 않아요.' : '상태창의 변화 카드와 보조 AI가 보는 변화 목록에 안 나와요. 값은 그대로 움직여요.'));
-      varCards.push(variableCard(v, `변수 ${i + 1}`, schema.vars, i,
-        [identity, referenceNote(v), typeHelp, detail, preview, h('div', { class: 'sce-variable-description' }, description), aiAllowRow, quietRow], issues, () => {
-          if (!v.id) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
-          // 중복 id의 사본 하나는 그냥 지운다 (v1.14.9) — 정리 마법사는 id로 지워 둘 다, 참조까지 날렸다
-          if (schema.vars.filter((x) => x.id === v.id).length > 1) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
-          const plan = planVarPurge(schema, [v.id]);
-          if (!plan.notes.length && !plan.errors.length) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
-          purge = { id: v.id, label: v.label ?? v.id, plan };
-          rerender();
-          return false;
-        }, variableSummary(v) + (allowEntry ? ' · 🤖 보조 AI' : '')));
+      push([identity, referenceNote(v), typeHelp, detail, preview, h('div', { class: 'sce-variable-description' }, description), aiAllowRow, quietRow]);
     });
     groupedAppend(variableList, schema.vars, varCards);
     wrap.appendChild(variableList);
@@ -8576,10 +8595,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const derivedList = h('div', { class: 'sce-variable-list sce-variable-list-root' });
     const derivedCards = [];
     schema.derived.forEach((d, i) => {
+      if (derivedShut(d)) { derivedCards.push(null); return; }
       const path = `$.derived[${i}]`;
       const issues = itemErrors(path);
       derivedCards.push(variableCard(d, `파생 변수 ${i + 1}`, schema.derived, i,
-        [h('div', { class: 'sce-derived-grid' },
+        () => [h('div', { class: 'sce-derived-grid' },
           variableField('변수 ID', bindInput(d.id, (x) => { d.id = x.trim(); rerender(); },
             { cls: 'sce-w-l', ph: '영문 ID' }), { issues: fieldIssues(path, 'id') }),
           variableField('계산식', bindInput(d.expr, (x) => { d.expr = x; rerender(); },
@@ -13884,6 +13904,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         keepBtn(a, a.label || `액션 ${i + 1}`),
         foldBtn(a, a.label || `액션 ${i + 1}`),
         grip(schema.actions, i, rerender)));
+      if (acFold) { wrap.appendChild(card); return; }   // 접힌 카드는 본문을 만들지 않는다 — 만들고 안 붙이기만 해서 [모두 접기]여도 느렸다 (v1.59.0)
       body.appendChild(h('section', { class: 'sce-action-card-section sce-action-basic' },
         h('div', { class: 'sce-action-group-title' }, '기본 정보'),
         h('div', { class: 'sce-action-field-grid is-basic' },
@@ -13962,7 +13983,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               ? '주인공 부재 지시문이 프롬프트 맨 끝에 붙고, 페르소나 칸도 그 턴만 프롬프트에서 빠집니다 (유저 입력은 "무엇을 비출지" 연출 지시로 읽힙니다). 껄 때까지 계속 두려면 지속형으로.'
               : '조연들끼리의 장면·흑막의 뒷이야기용. 페르소나가 있으면 모델이 주인공을 억지로 등장시키는 문제를 버튼 하나로 끕니다.'),
         )));
-      if (!acFold) card.appendChild(body);
+      card.appendChild(body);
       wrap.appendChild(card);
     });
     wrap.appendChild(h('div', { class: 'sce-actions-add' }, addBtn('액션 추가', addAction)));
@@ -14096,6 +14117,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         keepBtn(c, c.label || c.id || `판정 ${i + 1}`),
         foldBtn(c, c.label || c.id || `판정 ${i + 1}`),
         grip(schema.checks, i, rerender)));
+      if (ckFold) { wrap.appendChild(block); return; }
       body.appendChild(h('section', { class: 'sce-check-card-section' },
         h('div', { class: 'sce-check-group-title' }, '기본 정보'),
         h('div', { class: 'sce-check-field-grid is-basic' },
@@ -14159,7 +14181,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ));
       body.appendChild(grades);
       body.appendChild(fightSection(c));
-      if (!ckFold) block.appendChild(body);
+      block.appendChild(body);
       wrap.appendChild(block);
     });
     if (schema.checks.length) wrap.appendChild(h('div', { class: 'sce-checks-add' }, addBtn('판정 추가', () => {

@@ -271,8 +271,7 @@ function turn(schema, state, changes = {}) {
   ck('최상위 키 목록에 secrets', /최상위 키:[^\n]*`secrets`/.test(src), '');
   ck('탭 규격서 분기', src.includes("tabKey === 'secrets'") && src.includes("'## 비밀 규격'"), '');
   ck('🔒 기능 카드', src.includes("id: 'secrets', icon: '🔒', label: '비밀'"), '');
-  ck('areaLabel $.secrets → 비밀', src.includes("if (p.startsWith('$.secrets')) return '비밀';"), '');
-  ck('PATH_TABS $.secrets', src.includes("[/^\\$\\.secrets\\b/, '비밀', true]"), '');
+  ck('이름표 $.secrets → 비밀 · AI 창구로 다시 만들 수 있다', src.includes("['secrets', 'secrets', true]") && src.includes("['secrets', '비밀']"), '');
   ck('대화 편집기 지도에 [비밀] 탭', src.includes('[비밀] 탭'), '');
   ck('다이제스트 참조 절 (내용은 안 싣는다)', src.includes("'### 비밀 (secrets) — 패치로 못 다룹니다"), '');
   ck('★ 다이제스트가 단계 text를 싣지 않는다 (정적)', !/### 비밀 \(secrets\)[\s\S]{0,1200}\.text/.test(src.slice(src.indexOf("'### 비밀 (secrets)"))), '');

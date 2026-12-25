@@ -435,8 +435,7 @@ const cloneJ = (o) => JSON.parse(JSON.stringify(o));
   const blankSrc = src.slice(src.indexOf('function schemaIsBlank(s) {')); const body = blankSrc.slice(0, blankSrc.indexOf('\n}\n') + 2);
   const blank = (0, eval)(`(${body})`);
   eq('④ schemaIsBlank: VN만 있어도 빈 봇이 아니다', [blank({ vn: { on: true } }), blank({}), blank({ vn: { on: false } })], [false, true, true]);
-  const area = src.slice(src.indexOf('const areaLabel = (path)'));
-  ck("④ 편집기 areaLabel: $.vn → '에셋 팩' 탭", /startsWith\('\$\.vn'\)\) return '에셋 팩'/.test(area.slice(0, area.indexOf("return '작업본';"))), '');
+  ck("④ 편집기 이름표: $.vn → '에셋 팩' 층", src.includes("['vn', 'assets']") && src.includes("tab === 'assets' ? '에셋 팩'"), '');
 }
 
 // ── ⑤ 엔진 — move_at (작업 6) ──

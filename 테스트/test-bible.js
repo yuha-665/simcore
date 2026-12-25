@@ -204,7 +204,7 @@ const tick = (ms = 15) => new Promise((r) => setTimeout(r, ms));
   // 거부 — 두 번 다 모르는 키면 버리고 설정집은 그대로
   replies.push('넣었어요.\n```json\n{"bible":{"foo":1}}\n```', '```json\n{"bible":{"foo":2}}\n```');
   await say('뭔가 넣어줘');
-  ck('★ 형식 불합격 2회 → 버림 + 거부 원문, 설정집 그대로', has('sce-bible-card') === 2 && box.textContent.includes('⚠ 붙은 JSON이 두 번 모두') && box.textContent.includes("알 수 없는 키 'foo'"), '');
+  ck('★ 형식 불합격 2회 → 버림 + 거부 원문, 설정집 그대로', has('sce-bible-card') === 2 && box.textContent.includes('⚠ 붙은 JSON이 형식 검사를') && box.textContent.includes("알 수 없는 키 'foo'"), '');
 
   // 논의 턴 — JSON 없음
   await say('아린은 어떤 사람이야?');

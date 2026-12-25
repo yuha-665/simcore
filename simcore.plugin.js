@@ -22239,6 +22239,274 @@ module.exports = { diagnose, writerMap, bottleneck, pickLoseVar, findingKey, com
 
 });
 
+SimCore.define("typed", function (require, module, exports) {
+// ✍ 칸에 적은 글 읽기 (v1.59.0) — 편집기의 수 · 범위 · 표 칸이 같이 쓴다. 순수 함수뿐이다.
+// 자릿수 쉼표(1,000)와 뒤에 붙은 단위(100G · 7일)는 받아 준다. 못 읽은 조각이 있으면 Unread를 던진다 — 부르는 칸은 아무것도 바꾸지 않고
+// 그 밑에 무엇을 못 읽었는지 말한다(editor bindInput). 전엔 1,000이 0이 되고, 조각 하나 때문에 표가 말없이 지워졌다.
+
+class Unread extends Error {}
+/** piece = 못 읽은 조각 (null이면 읽기는 했는데 넣을 수 없는 값), how = 어떻게 적으면 되는지 */
+const unread = (piece, how) => { throw new Unread(`${piece === null ? '' : `‘${String(piece).trim().slice(0, 40)}’ — 이 부분을 못 읽었어요. `}전 값을 그대로 두었어요. ${how}`); };
+
+const NUM = '(\\d+(?:\\.\\d+)?)', UNIT = '\\s*([\\p{L}%₩$€¥°]{0,6})', TO = '[~～〜∼\\-–—]';
+const SCALE = /[천만억조]|^[kKmM]$/;   // 만 · 억을 단위로 알고 떼면 1만이 1이 된다 — 풀어 적어 달라고 한다
+const SCALE_HOW = '만 · 억은 10000처럼 숫자로 풀어 적어 주세요.';
+/** 1,000 → 1000. 쉼표로 나눈 목록('60, 400')은 안 건드린다 */
+const ungroup = (s) => String(s).replace(/(\d)[,，](?=\d{3}(?!\d))/g, '$1');
+
+/** 수 하나 — 비었으면 null */
+function readNum(x) {
+  const t = String(x ?? '').trim(); if (!t) return null;
+  const plain = Number(t); if (Number.isFinite(plain)) return plain;
+  const m = new RegExp(`^([-−+]?)\\s*${NUM}${UNIT}$`, 'u').exec(ungroup(t));
+  if (!m) unread(t, '숫자로 적어 주세요. 예: 1000');
+  if (SCALE.test(m[3])) unread(t, SCALE_HOW);
+  return m[1] === '-' || m[1] === '−' ? -Number(m[2]) : Number(m[2]);
+}
+
+/** 0~1로 적는 비율 — 30%라고 적으면 0.3. 비었으면 null */
+function readRate(x) {
+  const m = /^(.*\d)\s*%$/.exec(String(x ?? '').trim());
+  return m ? Math.round(readNum(m[1]) * 1e4) / 1e6 : readNum(x);
+}
+
+/** 수이거나 식인 칸 — 수면 수로, 아니면 적은 그대로(식은 검사가 본다). 비었으면 null */
+function readCalc(x) {
+  const t = String(x ?? '').trim(); if (!t) return null;
+  if (/[%]$/.test(t)) return t;   // 비율 칸인지 아닌지 여기서는 모른다
+  try { return readNum(t); } catch { return t; }
+}
+
+/** '100, 500, 1,000' → [100, 500, 1000]. 쉼표 뒤를 띄어 적었으면 붙은 쉼표는 자릿수다. 다 붙여 적었으면 뒤가 0으로 시작할 때만(1,000) 자릿수로 본다. 비었으면 null */
+function readNums(x) {
+  const t = /[,，]\s/.test(x) ? ungroup(x) : String(x ?? '').replace(/(\d)[,，](?=0\d\d(?!\d))/g, '$1');
+  const out = t.split(/[,，\n]/).map((s) => s.trim()).filter(Boolean).map(readNum);
+  return out.length ? out : null;
+}
+
+/** '2~14' → [2, 14] · '7일' → [7, 7]. 비었으면 null */
+function readRange(x, ex = '3~10') {
+  const t = String(x ?? '').trim(); if (!t) return null;
+  const m = new RegExp(`^${NUM}${UNIT}(?:\\s*${TO}\\s*${NUM}${UNIT})?$`, 'u').exec(ungroup(t));
+  if (!m) unread(t, `예: ${ex}`);
+  if (SCALE.test(m[2]) || SCALE.test(m[4] ?? '')) unread(t, SCALE_HOW);
+  const a = Number(m[1]), b = m[3] === undefined ? a : Number(m[3]);
+  return [Math.min(a, b), Math.max(a, b)];
+}
+
+/** '일반 1~60, 레어 60~3,000' → { 일반: [1, 60], 레어: [60, 3000] }. 비었으면 null */
+function readBands(x) {
+  const out = {}, re = new RegExp(`^(.+?)\\s*[:：]?\\s+${NUM}${UNIT}\\s*${TO}\\s*${NUM}${UNIT}$`, 'u');
+  for (const seg of ungroup(x ?? '').split(/[,，\n]/).map((s) => s.trim()).filter(Boolean)) {
+    const m = re.exec(seg);
+    if (!m) unread(seg, '예: 일반 1~60, 레어 60~400');
+    if (SCALE.test(m[3]) || SCALE.test(m[5])) unread(seg, SCALE_HOW);
+    out[m[1]] = [Number(m[2]), Number(m[4])];
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** '골드=10,000, 코퍼=1' → [{ label, ratio }]. 비었으면 null */
+function readUnits(x) {
+  const out = ungroup(x ?? '').split(/[,，\n]/).map((s) => s.trim()).filter(Boolean).map((seg) => {
+    const m = /^(.+?)\s*=\s*(\d+)$/.exec(seg);
+    if (!m) unread(seg, '예: 골드=10000, 실버=100, 코퍼=1');
+    return { label: m[1], ratio: Number(m[2]) };
+  });
+  return out.length ? out : null;
+}
+
+/** 'renown = renown + 1; gold = gold - 5' → [{ set, expr }]. 비었으면 null */
+function readSets(x) {
+  const out = String(x ?? '').split(/[;\n]/).map((s) => s.trim()).filter(Boolean).map((seg) => {
+    const m = /^([A-Za-z_]\w*)\s*=(?!=)\s*(.+)$/.exec(seg);
+    if (!m) unread(seg, '예: renown = renown + 1; stamina = stamina - 5');
+    return { set: m[1], expr: m[2].trim() };
+  });
+  return out.length ? out : null;
+}
+
+module.exports = { Unread, unread, ungroup, readNum, readNums, readRate, readCalc, readRange, readBands, readUnits, readSets };
+
+});
+
+SimCore.define("redraw", function (require, module, exports) {
+// 🖐 편집기를 다시 그릴 때 (v1.59.0)
+//
+// 편집기는 칸을 고칠 때마다 통째로 다시 그린다. 그런데 다른 단추를 누르는 순간 고치던 칸의 change가 먼저 나서, 누르던 단추가 화면에서
+// 사라졌다 — 첫 클릭 · Tab으로 옮긴 초점 · 열어 둔 접이가 칸을 고칠 때마다 같이 사라졌다.
+//   ① 누르고 있는 동안 · 한글을 조합하는 동안 · 고르기 목록을 펼친 동안 · 아직 안 굳힌 글이 있는 동안은 그리기를 미룬다.
+//   ② 손을 떼면 먼저 새로 그리고, 눌렀던 것을 새 화면에서 찾아 대신 누른다. 옛 화면의 단추는 고치기 전의 번호와 목록을 물고 있어서,
+//      그대로 누르면 엉뚱한 줄이 지워지거나 방금 고친 값이 되돌아간다. 같은 것이라고 확신할 수 없으면 누르지 않는다.
+//   ③ 초점과 커서 · 손으로 펼친 접이 · 칸 밑의 안내(data-unread)를 새 화면으로 옮긴다.
+// 순수 화면 모듈 — 스키마를 모른다. 가짜 DOM(시험)에서는 아무것도 안 미루고 바로 그린다.
+
+const HOT = 'button, summary, a[href], label, input, select, textarea, .sce-map-preview';   // 누를 수 있는 것
+const FIELD = 'input, select, textarea';
+const WRITE = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range])';
+const ROW_MAX = 150;    // 칸이 이보다 많이 든 묶음은 '한 줄'이 아니다
+const STUCK = 5000;     // 뗐다는 소식이 끝내 안 오면 이만큼 뒤에 뗀 것으로 본다
+
+/** 보이는 글 — 고르기 칸의 목록은 빼고 (늦게 채워서 볼 때마다 다르다) */
+function words(el) {
+  if (!el.querySelector('select')) return (el.textContent || '').replace(/\s+/g, ' ').trim();
+  const w = document.createTreeWalker(el, 5, (n) => (n.nodeName === 'SELECT' ? 2 : n.nodeType === 3 ? 1 : 3)); let s = '';
+  while (w.nextNode()) s += w.currentNode.data;
+  return s.replace(/\s+/g, ' ').trim();
+}
+const valueOf = (el) => (el.type === 'checkbox' || el.type === 'radio' ? String(el.checked) : el.value);
+/** 생김새 — 켜짐 · 접힘 같은 상태 표시는 뺀다 */
+const kindOf = (el) => `${el.tagName}|${el.type || ''}|${el.placeholder || ''}|${[...el.classList].filter((c) => !/^(?:on|is-.*|sce-danger)$/.test(c)).join('.')}`;
+
+/**
+ * root = 편집기의 뿌리, draw(bare) = 비우고 다시 그리는 일(bare면 스크롤은 여기서 본다), keepScroll() = 지금 스크롤을 적어 두고 되돌리는 함수를 준다, carry = { take(el), put(el, x) } 칸 밑의 안내를 떼고 붙이는 법.
+ * 돌려주는 것: render(그려 달라 — 미룰 수 있다) · now(당장 그린다) · stop(듣기를 그만둔다)
+ */
+function makeRedraw({ root, draw, keepScroll, carry }) {
+  const doc = typeof document === 'undefined' ? null : document, win = typeof window === 'undefined' ? null : window;
+  const real = !!(doc && typeof root.querySelectorAll === 'function' && root.isConnected !== undefined && typeof MouseEvent !== 'undefined');
+  let pressed = false, press = 0, seen = 0, away = 0;   // 누르는 중 · 몇 번째 누름 · 마지막 손짓 · 편집기 칸(iframe) 밖으로 나간 때
+  let composing = false, touched = null;     // 한글 조합 중 · 손으로 누른 고르기 칸
+  let typed = null, edited = null;           // 아직 안 굳힌 글 칸 · 방금 굳힌 칸
+  let late = false, timer = null, queued = [];   // queued = 그리기를 미룬 사이에 굳은 칸 — 옛 화면의 처리기에 맡기지 않고 새 칸에 넣는다
+
+  const inside = (el) => !!el && el !== root && root.contains(el);
+  const listOpen = () => { const el = doc.activeElement; if (!inside(el) || el.tagName !== 'SELECT') return false; try { return el.matches(':open'); } catch { return el === touched; } };   // :open을 모르는 옛 브라우저는 손으로 누른 칸을 펼친 것으로 본다
+  const waiting = () => root.isConnected && (pressed || composing || (!!typed && inside(typed)) || listOpen());
+
+  // ── 새 화면에서 같은 것 찾기 ──
+  const pathOf = (el, top) => { const p = []; for (let n = el; n && n !== top; n = n.parentElement) p.unshift([...n.parentElement.children].indexOf(n)); return p; };
+  const walk = (p, top) => p.reduce((n, i) => n?.children[i], top);
+  const up = (el, n) => { let x = el; while (x && n-- > 0) x = x.parentElement; return x; };
+  /** n칸 위 묶음이 말하는 것 — 칸 값들(v)과 글(t). w = 그 가운데 방금 고친 칸 (새 화면에서는 값이 다듬어져 있을 수 있다) */
+  function rowAt(el, n) {
+    const box = up(el, n); if (!box || box === root || !root.contains(box)) return null;
+    const f = [...box.querySelectorAll(FIELD)].filter((x) => x !== el); return f.length > ROW_MAX ? null : { v: f.map(valueOf), t: words(box), w: f.indexOf(edited) };
+  }
+  const sameV = (a, b) => a.v.length === b.v.length && a.v.every((x, i) => x === b.v[i]), near = (me, b) => me.v.length === b.v.length && me.v.every((x, i) => i === me.w || x === b.v[i]);
+  const kin = (m) => [...root.querySelectorAll(m.tag)].filter((x) => kindOf(x) === m.kind), like = (m) => (m.field ? kin(m) : kin(m).filter((x) => words(x) === m.text));
+  /** 무엇이었나 — 똑같이 생긴 것들(✕ · 접기) 사이에서 하나로 가려질 때까지 위 묶음으로 올라간다. 끝내 안 가려지면 row가 없다 */
+  function mark(el) {
+    const m = { tag: el.tagName, kind: kindOf(el), field: el.matches(FIELD), path: pathOf(el, root) }; m.text = m.field ? '' : words(el);
+    const all = like(m); m.count = all.length; m.nth = all.indexOf(el); m.kin = kin(m).length;
+    for (let n = 1, rest = all.filter((x) => x !== el); rest.length; n++) {
+      const me = rowAt(el, n); if (!me) break;
+      rest = rest.filter((x) => { const o = rowAt(x, n); return o && o.t === me.t && sameV(me, o); });
+      if (!rest.length) m.row = { n, me, others: all.filter((x) => x !== el).map((x) => rowAt(x, n)).filter(Boolean) };
+    }
+    return m;
+  }
+  /** 새 화면의 같은 것 — 확신할 수 없으면 null */
+  function find(m) {
+    const all = like(m), here = walk(m.path, root);
+    if (!m.row) return all.length === m.count ? all[m.nth] : null;   // 화면에 하나뿐이거나, 줄까지 똑같은 것들 — 수가 그대로면 같은 차례의 것
+    const { n, me, others } = m.row, ids = all.map((x) => rowAt(x, n)), was = (f) => others.some(f);
+    const pick = (f) => { const hit = all.filter((x, i) => ids[i] && f(ids[i])); return hit.length === 1 ? hit[0] : hit.includes(here) ? here : null; };
+    const hit = pick((x) => x.t === me.t && sameV(me, x)) || (me.v.length > 0 && !was((o) => sameV(me, o)) && pick((x) => sameV(me, x)))
+      || pick((x) => near(me, x) && !was((o) => sameV(o, x))) || (!was((o) => o.t === me.t) && pick((x) => x.t === me.t)); if (hit) return hit;   // 고친 값이 다듬어졌으면 딴 줄들을 빼고 남은 것
+    // 고친 것 때문에 그 줄의 다른 값이나 글까지 달라졌다(선택지를 고치면 시작값도 바뀐다) — 자리와 수가 그대로이고, 딴 줄이 그 자리에 온 게 아니면 같은 것
+    const now = here && kindOf(here) === m.kind ? rowAt(here, n) : null;
+    return now && kin(m).length === m.kin && !was((o) => (now.v.length ? sameV(o, now) : o.t === now.t)) ? here : null;
+  }
+
+  // ── 옮기기 ──
+  const folds = () => [...root.querySelectorAll('details')];
+  /** 초점과 커서 */
+  function keepFocus() {
+    const el = doc.activeElement; if (!inside(el)) return () => {};
+    const at = mark(el), fold = el.hasAttribute('aria-expanded'); let caret = null;
+    if (el.matches(WRITE)) { try { caret = [el.selectionStart, el.selectionEnd, el.selectionDirection, el.scrollTop]; } catch { /* 숫자 칸에는 커서 자리가 없다 */ } }
+    return () => {
+      if (inside(doc.activeElement)) return;
+      const here = fold ? walk(at.path, root) : null, to = find(at) || (here && here.tagName === at.tag && here.hasAttribute('aria-expanded') ? here : null); if (!to) return;   // 접는 단추는 누르면 글이 바뀐다
+      to.focus({ preventScroll: true });
+      if (caret && caret[0] != null) { try { to.setSelectionRange(caret[0], caret[1], caret[2] || 'none'); to.scrollTop = caret[3]; } catch { /* 숫자 칸 */ } }
+    };
+  }
+  /** 손으로 펴고 접은 것과 칸 밑의 안내 */
+  function remember() {
+    const list = folds(), titleOf = (d) => words(d.querySelector('summary') || d);
+    const moved = list.filter((d) => d.open !== !!d.sceDrawn).map((d) => ({ path: pathOf(d, root), kind: kindOf(d), sum: titleOf(d), was: !!d.sceDrawn, open: d.open }));
+    const notes = carry ? [...root.querySelectorAll('[data-unread]')].map((x) => [mark(x), carry.take(x)]) : [];
+    return () => {
+      const next = folds(); for (const d of next) d.sceDrawn = d.open;
+      for (const f of moved) {
+        const same = (x) => kindOf(x) === f.kind && titleOf(x) === f.sum, at = walk(f.path, root), here = at && at.tagName === 'DETAILS' && kindOf(at) === f.kind ? at : null;
+        const d = here && same(here) ? here : next.find(same) || (next.length === list.length ? here : null);   // 제목에 든 이름을 고쳤으면 제목이 다르다 — 접이 수가 그대로면 같은 자리의 것
+        if (d && d.sceDrawn === f.was) d.open = f.open;   // 그리는 쪽이 마음을 바꾼 접이(처음 모양이 달라짐)는 그대로 둔다
+      }
+      for (const [m, x] of notes) { const to = find(m); if (to) carry.put(to, x); }
+    };
+  }
+  /** 한 손짓에 두 번 그려도(고친 것 · 누른 것) 초점과 스크롤은 맨 끝에 한 번만 되돌린다 — 되돌릴 때마다 온 화면의 자리를 다시 재서, 큰 탭에서는 한 번에 0.3초다 */
+  let holding = false;
+  function steady(fn) {
+    if (holding || !real || !root.isConnected) return fn();
+    const scroll = keepScroll ? keepScroll() : null, focus = keepFocus(); holding = true;
+    try { fn(); } finally { holding = false; focus(); if (scroll) scroll(); }   // 스크롤은 접이를 다시 편 뒤라야 끝까지 내려가 있던 자리로 돌아간다
+  }
+  function now() {
+    late = false; queued = []; pressed = composing = false; typed = touched = null; if (timer) { clearInterval(timer); timer = null; }
+    steady(() => { const back = holding ? remember() : null; draw(holding && !!keepScroll); if (back) back(); });
+    edited = null;
+  }
+  /** 밀린 것을 차례대로 — 새로 그리고, 그사이 굳은 칸의 값을 새 칸에 넣는다 */
+  const settle = () => steady(() => {
+    const list = queued; now();
+    for (const { m, v } of list) {
+      const to = find(m); if (!to) continue; to.sceFill?.();
+      if (to.type === 'checkbox' || to.type === 'radio') to.checked = v === 'true'; else to.value = v;
+      to.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  /** 미룬 그리기는 꼭 한 번 돈다 — 뗐다는 소식이 안 와도(칸 밖에서 뗌 · 목록을 Esc로 닫음) 여기서 알아챈다 */
+  function watch() {
+    if (timer) return;
+    timer = setInterval(() => { const t = Date.now(); if (pressed && ((away && t - away > 250) || t - seen > STUCK)) pressed = false; if (!waiting()) settle(); }, 120);
+  }
+  function render() { if (real && waiting()) { late = true; watch(); } else now(); }
+  const catchUp = () => { if (late && !waiting()) settle(); }, release = () => { pressed = false; catchUp(); };
+
+  if (!real) return { render, now, stop() {} };
+  const gone = new AbortController(), on = (el, types, fn) => { for (const t of types.split(' ')) el.addEventListener(t, fn, { capture: true, signal: gone.signal }); };
+  const later = () => setTimeout(catchUp, 0), soon = () => { const n = press; setTimeout(() => (n === press ? release() : catchUp()), 0); };   // click이 mouseup 바로 뒤에 온다 — 그다음에. 바쁘면 타이머가 밀려 다음 누름 뒤에 온다: 그 누름은 풀지 않는다
+  const hold = () => { pressed = true; press++; seen = Date.now(); away = 0; };
+
+  on(root, 'pointerdown mousedown', (e) => {
+    hold(); touched = e.target.tagName === 'SELECT' ? e.target : null;
+    if (typed && e.target.closest?.('[class*="drag-handle"]')) typed.dispatchEvent(new Event('change', { bubbles: true }));   // 끌기 손잡이는 초점을 안 옮겨서 쓰던 글이 안 굳는다
+  });
+  on(doc, 'pointerup mouseup pointercancel dragend contextmenu', soon);
+  on(doc, 'pointermove', (e) => { if (!pressed) return; if (!e.buttons) release(); else { seen = Date.now(); away = 0; } });
+  on(doc.documentElement, 'pointerleave', (e) => { if (pressed && e.target === doc.documentElement) away = Date.now(); });
+  if (win) on(win, 'blur', (e) => { if (e.target === win) soon(); });   // 칸마다의 blur도 여기를 지나간다
+  on(root, 'keydown', (e) => { if (e.key === 'Tab') { hold(); soon(); } });
+  on(root, 'compositionstart', () => { composing = true; });
+  on(root, 'compositionend', () => { composing = false; later(); });
+  on(root, 'input', (e) => { if (e.target.matches(WRITE) && !e.target.oninput) typed = e.target; });   // oninput이 있는 칸은 치는 대로 간직한다
+  on(root, 'focusout', (e) => { composing = false; if (typed === e.target) typed = null; if (touched === e.target) touched = null; later(); });
+  on(root, 'change', (e) => {
+    const el = e.target; if (typed === el) typed = null; if (touched === el) touched = null;
+    const m = late ? mark(el) : null; edited = el; if (!m) return;
+    e.stopImmediatePropagation(); queued.push({ m, v: valueOf(el) }); catchUp();
+  });
+  on(root, 'click', (e) => {
+    pressed = false; if (!late || waiting()) return;
+    const hot = e.target.closest(HOT), m = hot && mark(hot), inner = hot ? pathOf(e.target, hot) : null;
+    e.preventDefault(); e.stopImmediatePropagation();
+    steady(() => {
+      settle();
+      const to = m && find(m); if (!to || to.matches(WRITE) || to.tagName === 'SELECT') return;   // 글 칸은 초점만 옮기면 된다
+      (walk(inner, to) || to).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: win, detail: 1, clientX: e.clientX, clientY: e.clientY }));
+    });
+  });
+  return { render, now, stop() { gone.abort(); if (timer) clearInterval(timer); timer = null; late = false; queued = []; } };
+}
+
+module.exports = { makeRedraw };
+
+});
+
 SimCore.define("fieldform", function (require, module, exports) {
 // 🧱 칸 표에서 그리는 편집기 칸 (v1.53.0) — core/fields.js의 한 줄이 칸 하나가 된다. 설계: docs/design-기초공사.md §4 · §6
 //
@@ -22248,6 +22516,7 @@ SimCore.define("fieldform", function (require, module, exports) {
 //   칸마다 data-field="절.칸"과 data-sce-validation-path를 단다 — 앞은 시험이, 뒤는 검증 보고의 [이동]이 쓴다.
 
 const { FIELDS } = require('./fields');
+const { readNum, readNums, readCalc } = require('./typed');
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 const empty = (v) => v == null || v === '' || (Array.isArray(v) && !v.length) || (isObj(v) && !Object.keys(v).length);
@@ -22277,7 +22546,7 @@ const SEEDS = {
 };
 const TITLE = ['label', 'title', 'text', 'name', 'word', 'action', 'fx', 'id'];
 
-function makeForms({ h, bindInput, bindArea, bindSelect, bindCheck, schema, rerender }) {
+function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, schema, rerender }) {
   const opened = new Set();   // 펴 둔 줄 — 다시 그려도 남는다
   const S = () => schema();
   const varName = (v) => `${v.label ?? v.id} (${v.id})`;
@@ -22363,10 +22632,11 @@ function makeForms({ h, bindInput, bindArea, bindSelect, bindCheck, schema, rere
     const listOf = () => (Array.isArray(v) ? v : []);
     const own = (list) => ({ attach: () => { cell.make()[c.k] = list; }, detach: () => { const p = cell.get(); if (p) { delete p[c.k]; cell.prune(); } } });
     switch (c.kind) {
-      case 'text': case 'tpl': case 'icon': case 'asset': case 'expr':
+      case 'tpl': return bindLines(typeof v === 'string' || typeof v === 'number' ? String(v) : '', (x) => set(x.trim() ? x.replace(/[\r\n]+$/, '') : null), { cls: 'sce-w-l', ph });   // 화면에 나가는 글은 줄을 바꿀 수 있다 — 한 줄 칸에 담으면 줄이 사라졌다 (v1.59.0). 끝의 빈 줄은 엔터로 굳히던 버릇이라 뗀다
+      case 'text': case 'icon': case 'asset': case 'expr':
         return bindInput(typeof v === 'string' || typeof v === 'number' ? String(v) : '', (x) => set(x.trim() ? (c.kind === 'expr' ? x.trim() : x) : null), { cls: c.kind === 'icon' ? 'sce-w-s' : 'sce-w-l', ph });
-      case 'calc': return bindInput(v ?? '', (x) => { const t = x.trim(); set(t === '' ? null : isFinite(Number(t)) ? Number(t) : t); }, { cls: 'sce-w-l', ph });
-      case 'num': return bindInput(v ?? '', (x) => { const n = Number(x); if (String(x).trim() === '' || !isFinite(n)) return set(null); const [lo, hi] = Array.isArray(c.of) ? c.of : [-Infinity, Infinity]; set(Math.max(lo, Math.min(hi, n))); }, { type: 'number', cls: 'sce-w-s', ph });
+      case 'calc': return bindInput(v ?? '', (x) => set(readCalc(x)), { cls: 'sce-w-l', ph });
+      case 'num': return bindInput(v ?? '', (x) => { const n = readNum(x); if (n === null) return set(null); const [lo, hi] = Array.isArray(c.of) ? c.of : [-Infinity, Infinity]; set(Math.max(lo, Math.min(hi, n))); }, { type: 'number', cls: 'sce-w-s', ph });
       case 'bool': return bindCheck(c.def === true ? v !== false : v === true, (x) => set(c.def === true ? (x ? null : false) : x ? true : null), c.label);
       case 'pick': return bindSelect(v ?? (c.def ?? ''), [...(c.def == null ? [['', '(안 씀)']] : []), ...c.of, ...(v != null && !c.of.some(([x]) => x === v) ? [[v, `${v} (모르는 값)`]] : [])], (x) => set(x === '' || x === c.def ? null : x));
       case 'var': case 'action': case 'tab': case 'room': case 'weekday': {
@@ -22374,7 +22644,7 @@ function makeForms({ h, bindInput, bindArea, bindSelect, bindCheck, schema, rere
         return bindSelect(v ?? '', [['', c.need ? '(고르세요)' : '(안 씀)'], ...list, ...(v != null && v !== '' && !list.some(([x]) => x === v) ? [[v, `${v} (없는 것)`]] : [])], (x) => set(x || null));
       }
       case 'names': return bindInput(listOf().join(', '), (x) => set(split(x)), { cls: 'sce-w-l', ph: Array.isArray(c.ex) ? `예: ${c.ex.join(', ')}` : '쉼표로 나눠 적어요' });
-      case 'nums': return bindInput(listOf().join(', '), (x) => set(split(x).map(Number).filter((n) => isFinite(n))), { cls: 'sce-w-l', ph: Array.isArray(c.ex) ? `예: ${c.ex.join(', ')}` : '' });
+      case 'nums': return bindInput(listOf().join(', '), (x) => set(readNums(x)), { cls: 'sce-w-l', ph: Array.isArray(c.ex) ? `예: ${c.ex.join(', ')}` : '' });
       case 'range': { const two = Array.isArray(v) ? v : typeof v === 'number' ? [v, v] : ['', '']; const d = Array.isArray(c.def) ? c.def : Array.isArray(c.ex) ? c.ex : ['', ''];
         const ends = [0, 1].map((i) => bindInput(two[i] ?? '', () => { const a = ends.map((e, j) => (String(e.value).trim() === '' ? NaN : Number(e.value))); if (a.every((n) => !isFinite(n))) return set(null); const [x, y] = [isFinite(a[0]) ? a[0] : a[1], isFinite(a[1]) ? a[1] : a[0]]; set([Math.min(x, y), Math.max(x, y)]); }, { type: 'number', cls: 'sce-w-s', ph: String(d[i]) }));
         return h('div', { class: 'sce-row' }, ends[0], h('span', {}, '~'), ends[1]); }
@@ -22482,7 +22752,7 @@ const CARD_DRAG = true;
 const { validateSchema, activeSections } = require('./validate');
 const { referencedVars, evaluate, truthy } = require('./expr');
 const { seededRng } = require('./rng');
-const { renderStatusHtml, renderPanelTemplate, THEMES, multiPanelTemplate, scopeCss: scopeCssFn, pickTemplate } = require('./render');
+const { renderStatusHtml, renderPanelTemplate, multiPanelTemplate, scopeCss: scopeCssFn, pickTemplate } = require('./render');
 const { monthView } = require('./calendar');
 const fightMod = require('./fight');   // 전투 안무 수 유형 기본표 (v1.15.0)
 const bibleMod = require('./bible');   // 🧑‍🎨 봇 제작 설정집 (v1.16.0)
@@ -22497,6 +22767,8 @@ const { INTENSITIES } = require('./scenario');
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 종류·존재 알림 상수
 const vnMod = require('./vn');         // VN 무대 (v1.29.0) — 기본값 · 배경 이름 (화면과 같은 한 벌)
 const { makeForms, FORM_CSS } = require('./fieldform');   // 칸 표에서 그리는 칸 (v1.53.0)
+const { makeRedraw } = require('./redraw');   // 누르는 중 · 조합 중에는 다시 그리기를 미룬다 (v1.59.0)
+const { Unread, unread, readNum, readRate, readCalc, readRange, readBands, readUnits, readSets } = require('./typed');   // 칸에 적은 수 · 범위 · 표 읽기 (v1.59.0)
 const tabletMod = require('./tablet');   // 태블릿 미리보기 — 화면과 같은 그림
 const { partyView } = require('./party');
 const { streamRefs } = require('./stream');   // 라이브 방송 (v1.42.0) — 변수 쓰임
@@ -22966,6 +23238,10 @@ const CSS = `
 .sce .sce-variable-bool { display:flex; gap:6px; }
 .sce .sce-variable-bool .sce-mode-btn { min-width:76px; }
 .sce .sce-field-error { color:var(--sce-danger); font-size:11.5px; font-weight:600; line-height:1.45; }
+/* 못 읽은 글 (v1.59.0) — 줄 밑이나 칸 밑에. 여러 줄이 들어가는 칸은 한 줄이면 한 줄 높이 */
+.sce small.sce-unread { flex:1 0 100%; grid-column:1 / -1; min-height:0 !important; margin-top:2px; white-space:normal; color:var(--sce-danger) !important; font-size:11.5px !important; font-weight:600 !important; line-height:1.45; }
+.sce [data-unread] { outline:2px solid var(--sce-danger) !important; outline-offset:-1px; }
+.sce textarea.sce-lines, .sce .sce-board-field > textarea.sce-lines { min-height:38px !important; max-height:260px; padding-top:8px !important; padding-bottom:8px !important; field-sizing:content; font-family:inherit !important; line-height:1.5; }
 .sce .sce-card-issue-count { flex:none; padding-bottom:8px; color:var(--sce-danger); font-size:11.5px;
   font-weight:700; white-space:nowrap; }
 .sce .sce-card-issue-summary { min-width:0; color:var(--sce-danger); font-size:11.5px;
@@ -25369,7 +25645,7 @@ const CSS = `
   min-width:0 !important;
 }
 /* V8 Rules */
-.sce .sce-rules-field-grid > .sce-rules-field { grid-template-rows:auto 40px minmax(30px,auto) !important; align-content:start !important; }
+.sce .sce-rules-field-grid > .sce-rules-field { grid-template-rows:auto minmax(40px,auto) minmax(30px,auto) !important; align-content:start !important; }
 .sce .sce-rules-field-grid > .sce-rules-field > input, .sce .sce-rules-field-grid > .sce-rules-field > select { height:40px !important; min-height:40px !important; }
 .sce .sce-rules-field-grid > .sce-rules-field > small { min-height:30px !important; display:block !important; padding-top:2px !important; }
 /* V8 Board */
@@ -25518,6 +25794,7 @@ const CSS = `
 .sce .sce-validation-icon { width:22px; height:22px; display:grid; place-items:center; border-radius:50%; background:var(--sce-danger-bg); color:var(--sce-danger); font-size:11px; font-weight:850; }
 .sce .sce-validation-issue.is-warning .sce-validation-icon { background:var(--sce-warning-bg); color:var(--sce-warning); }
 .sce .sce-validation-copy { min-width:0; }
+.sce .sce-validation-copy > .sce-validation-jump { margin-top:6px; }
 .sce .sce-validation-copy strong { display:block; color:var(--sce-text-strong); font-size:12px; }
 .sce .sce-validation-copy span { display:block; margin-top:2px; color:var(--sce-text); font-size:11.5px; line-height:1.5; }
 .sce .sce-validation-tech { grid-column:2; width:max-content; max-width:100%; color:var(--sce-muted); font-size:10px; }
@@ -25677,7 +25954,7 @@ const CSS = `
 }
 .sce .sce-shop-workgroup.is-secondary { background:transparent; }
 .sce .sce-shop-field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-.sce .sce-shop-field { display:grid; grid-template-rows:auto 40px auto; gap:4px; min-width:0; }
+.sce .sce-shop-field { display:grid; grid-template-rows:auto minmax(40px,auto) auto; gap:4px; min-width:0; }
 .sce .sce-shop-field.is-wide, .sce .sce-shop-inline-hint.is-wide { grid-column:1 / -1; }
 .sce .sce-shop-field > span { color:var(--sce-text-strong); font-size:11.5px; font-weight:720; }
 .sce .sce-shop-field > small { min-height:1.4em; color:var(--sce-muted); font-size:10.5px; line-height:1.4; }
@@ -26182,18 +26459,36 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+// ── 칸에 적은 것 넣기 (v1.59.0) ── 못 읽은 조각이 있으면(typed.js) 아무것도 안 바꾼다. 적은 글은 칸에 둔 채 그 밑에 무엇을 못 읽었는지 말한다
+const UNREAD_BOX = '.sce-row, .sce-variable-grid, .sce-board-field, .sce-shop-field';
+function sayUnread(el, msg) {
+  el.setAttribute('aria-invalid', 'true'); el.setAttribute('data-unread', '1');
+  el.sceNote = h('small', { class: 'sce-unread', role: 'alert' }, msg);
+  const up = el.parentElement, box = el.closest(UNREAD_BOX);
+  if (!box && up.classList.contains('sce-pair')) up.after(el.sceNote); else (box || up).appendChild(el.sceNote);   // 옆으로 늘어선 줄이면 그 줄 밑에
+}
+function commit(el, apply) {
+  if (el.sceNote) { el.sceNote.remove(); el.sceNote = null; el.removeAttribute('data-unread'); el.removeAttribute('aria-invalid'); }
+  try { if (el.validity?.badInput) unread(null, '숫자로 적어 주세요. 예: 1000'); apply(el.value); }
+  catch (e) { if (!(e instanceof Unread)) throw e; sayUnread(el, e.message); }
+}
+/** 딴 칸을 고쳐 다시 그려도 안내와 적은 글이 남는다 — 그사이 값이 바뀌었으면 버린다 (redraw.js) */
+const carryUnread = { take: (el) => ({ was: el.sceWas, text: el.value, msg: el.sceNote?.textContent }), put: (el, x) => { if (x.msg && x.text && el.sceWas === x.was) { el.value = x.text; sayUnread(el, x.msg); } } };
+function bound(el, value, apply) { el.value = value ?? ''; el.sceWas = el.value; el.onchange = () => commit(el, apply); return el; }
+/** 읽은 값 넣기 — 비었으면(null) 칸을 지운다. 수는 상하한 안으로 */
+const setOr = (o, k, v) => { if (v == null) delete o[k]; else o[k] = v; };
+const clip = (n, lo, hi) => (typeof n === 'number' ? Math.max(lo, Math.min(hi, n)) : n), whole = (x) => { const n = readNum(x); return n === null ? null : Math.trunc(n); };
+
 // 값 바인딩 입력 (blur/변경 시 콜백 — 타이핑 중 리렌더로 포커스 잃지 않게)
 function bindInput(value, apply, { cls = 'sce-w-m', ph = '', type = 'text', title = '' } = {}) {
-  const el = h('input', { class: cls, placeholder: ph, type, title });
-  el.value = value ?? '';
-  el.onchange = () => apply(el.value);
-  return el;
+  // 줄바꿈이 든 글을 한 줄 칸에 넣으면 줄이 사라진 채 저장된다 — 그런 글은 여러 줄 칸으로 (v1.59.0)
+  if (type === 'text' && typeof value === 'string' && /[\r\n]/.test(value)) return bindLines(value, apply, { cls, ph, title });
+  return bound(h('input', { class: cls, placeholder: ph, type, title }), value, apply);
 }
-function bindArea(value, apply, ph = '') {
-  const el = h('textarea', { placeholder: ph });
-  el.value = value ?? '';
-  el.onchange = () => apply(el.value);
-  return el;
+function bindArea(value, apply, ph = '') { return bound(h('textarea', { placeholder: ph }), value, apply); }
+/** 여러 줄이 들어가는 칸 — 한 줄이면 한 줄 높이 (v1.59.0) */
+function bindLines(value, apply, { cls = 'sce-w-l', ph = '', title = '' } = {}) {
+  return bound(h('textarea', { class: `${cls} sce-lines`, placeholder: ph, title, rows: String(Math.min(8, String(value ?? '').split('\n').length)) }), value, apply);
 }
 function bindCheck(value, apply, label) {
   const cb = h('input', { type: 'checkbox' });
@@ -26201,10 +26496,25 @@ function bindCheck(value, apply, label) {
   cb.onchange = () => apply(cb.checked);
   return h('label', { class: 'sce-chip', style: 'cursor:pointer' }, cb, label);
 }
+const LONG_LIST = 40, spans = new Map(); let ruler;
+/** 글의 폭(견주기만 한다) — 같은 이름이 칸마다 나오므로 적어 둔다 */
+function span(s) {
+  if (ruler === undefined) { try { ruler = document.createElement('canvas').getContext('2d'); ruler.font = '13px sans-serif'; } catch { ruler = null; } }
+  let n = spans.get(s); if (n === undefined) { n = ruler ? ruler.measureText(String(s)).width : String(s).length; if (spans.size > 9999) spans.clear(); spans.set(s, n); } return n;
+}
 function bindSelect(value, options, apply) {
-  const el = h('select', {}, ...options.map(([v, l]) => h('option', { value: v }, l)));
-  el.value = value ?? options[0][0];
-  el.onchange = () => apply(el.value);
+  const now = value ?? options[0][0], opt = ([v, l]) => h('option', { value: v }, l), long = options.length > LONG_LIST;
+  const el = h('select', {}, ...(long ? [] : options.map(opt)));
+  if (long) {
+    // 긴 목록은 처음 만질 때 채운다 (v1.59.0) — 변수 고르기가 탭 하나에 수백 개라, 화면의 95%가 아무도 안 펼친 목록이었다.
+    // 그때까지는 지금 값과, 폭이 안 달라지게 제일 긴 이름 하나(숨김). 초점 · 누름 · 손가락 어느 쪽으로 와도 펼쳐지기 전에 다 채워진다
+    const cur = options.find(([v]) => String(v) === String(now)), wide = opt(options.reduce((a, b) => (span(b[1]) > span(a[1]) ? b : a))); wide.hidden = true;
+    if (cur) el.appendChild(opt(cur)); el.appendChild(wide);
+    el.sceFill = () => { el.sceFill = null; el.replaceChildren(...options.map(opt)); el.value = now; };
+    el.onpointerdown = el.onmousedown = el.ontouchstart = el.onfocus = el.onkeydown = () => { if (el.sceFill) el.sceFill(); };
+  }
+  el.value = now;
+  el.onchange = () => commit(el, apply);
   return el;
 }
 
@@ -30055,7 +30365,7 @@ function colorBuilder(it, varId, rerender) {
       swatchPicker(spec.solid, (c) => write({ ...spec, solid: c }))));
   } else if (spec.mode === 'threshold') {
     box.appendChild(h('div', { class: 'sce-row' },
-      pair('기준', bindInput(spec.value, (x) => write({ ...spec, value: Number(x) || 0 }), { cls: 'sce-w-s' })),
+      pair('기준', bindInput(spec.value, (x) => write({ ...spec, value: readNum(x) ?? 0 }), { cls: 'sce-w-s' })),
       bindSelect(spec.kind, [['pct', '% (최대 대비)'], ['abs', '값 이하']], (k) => write({ ...spec, kind: k })),
     ));
     box.appendChild(h('div', { class: 'sce-row' },
@@ -30114,7 +30424,7 @@ function sampleEffectRow(schema, ef, gripEl, rerender, cls = 'sce-row') {
   const wrap = h('div', { class: `${cls} sce-effect-sample`, title: '후보 풀에서 N개를 중복 없이 뽑아 목록 변수에 넣는다 — 이름은 풀에 있는 것만, 난수는 엔진' });
   wrap.appendChild(h('span', {}, '🎲'));
   wrap.appendChild(pair('어디서', bindSelect(ef.sample, srcOpts.length ? srcOpts : [['', '(풀·목록 없음)']], (v) => { ef.sample = v; rerender(); }), '후보 풀([변수] 탭 🎲 후보 풀) 또는 목록 변수'));
-  wrap.appendChild(pair('몇 개', bindInput(ef.n ?? '', (x) => { const t = x.trim(); ef.n = /^\d+$/.test(t) ? Number(t) : t; rerender(); }, { cls: 'sce-w-s', ph: '4' }), '숫자 또는 식 (예: 4, count(residents) - 1)'));
+  wrap.appendChild(pair('몇 개', bindInput(ef.n ?? '', (x) => { ef.n = readCalc(x) ?? ''; rerender(); }, { cls: 'sce-w-s', ph: '4' }), '숫자 또는 식 (예: 4, count(residents) - 1)'));
   wrap.appendChild(pair('어디로', bindSelect(ef.into, listOpts.length ? listOpts : [['', '(목록 변수 없음)']], (v) => { ef.into = v; rerender(); }), '뽑힌 이름이 들어갈 목록 변수 — 덧붙임이 아니면 통째로 새 명단'));
   wrap.appendChild(pair('대표', bindSelect(ef.leader ?? '', leadOpts, (v) => { if (v) ef.leader = v; else delete ef.leader; rerender(); }), '첫 당첨 이름을 넣을 text/enum 변수 — 리더·첫 대상'));
   wrap.appendChild(pair('빼고', bindSelect(ef.exclude ?? '', [['', '(없음)'], ...listOpts], (v) => { if (v) ef.exclude = v; else delete ef.exclude; rerender(); }), '이 목록에 있는 이름은 안 뽑는다'));
@@ -30134,8 +30444,7 @@ const poolItemLine = (it) => {
 };
 const parsePoolItems = (text) => String(text).split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
   const [name, w, g] = l.split('|').map((x) => x.trim());
-  const it = { name };
-  if (w !== undefined && w !== '' && Number.isFinite(Number(w))) it.weight = Number(w);
+  const it = { name }, n = readNum(w); if (n !== null) it.weight = n;
   if (g) it.group = g;
   return it;
 });
@@ -30145,16 +30454,16 @@ const parsePoolGroups = (text) => {
   for (const l of String(text).split('\n').map((x) => x.trim()).filter(Boolean)) {
     const [g, a, m] = l.split('|').map((x) => x.trim());
     if (!g) continue;
-    const cfg = {};
-    if (a !== undefined && a !== '' && Number.isFinite(Number(a))) cfg.affinity = Number(a);
-    if (m !== undefined && m !== '' && Number.isFinite(Number(m))) cfg.max = Math.floor(Number(m));
+    const cfg = {}, aff = readNum(a), max = whole(m);
+    if (aff !== null) cfg.affinity = aff;
+    if (max !== null) cfg.max = max;
     out[g] = cfg;
   }
   return Object.keys(out).length ? out : undefined;
 };
 function poolsSection(schema, rerender) {
   const pools = poolsOf(schema);
-  const det = h('details', { class: 'sce-fold sce-pools' });
+  const det = h('details', { class: 'sce-fold sce-pools', 'data-sce-validation-path': '$.pools' });
   det.open = poolsFoldOpen; det.addEventListener('toggle', () => { poolsFoldOpen = det.open; });
   det.appendChild(h('summary', {}, `🎲 후보 풀 (${pools.length}) — 추첨 효과가 뽑는 이름 목록`));
   det.appendChild(h('div', { class: 'sce-hint' },
@@ -30162,13 +30471,11 @@ function poolsSection(schema, rerender) {
     + '이름은 풀에 있는 것만, 난수는 엔진이. 한 줄에 하나: 이름 | 가중치 | 그룹 (가중치·그룹은 생략 가능). 그룹 보정은 "그룹 | 같이 뽑힐 배수 | 최대 인원" — 1보다 큰 배수는 '
     + '같은 그룹이 같이 뽑히기 쉽게, 작은 배수는 어렵게, 최대 인원은 상한이에요. 강제 묶음이 아니라 확률 보정이에요.'));
   pools.forEach((p, i) => {
-    const card = h('div', { class: 'sce-pool-card' });
-    const itemsArea = h('textarea', { class: 'sce-pool-items', 'aria-label': `풀 ${p.id} 후보`, placeholder: '아린 | 2 | 경비대\n브란\n세실 | 1 | 상인' });
-    itemsArea.value = (Array.isArray(p.items) ? p.items : []).map(poolItemLine).join('\n');
-    itemsArea.onchange = () => { p.items = parsePoolItems(itemsArea.value); rerender(); };
-    const groupsArea = h('textarea', { class: 'sce-pool-groups', 'aria-label': `풀 ${p.id} 그룹`, placeholder: '경비대 | 1.5 | 2\n상인 | 0.5 |' });
-    groupsArea.value = poolGroupLines(p.groups);
-    groupsArea.onchange = () => { const g = parsePoolGroups(groupsArea.value); if (g) p.groups = g; else delete p.groups; rerender(); };
+    const card = h('div', { class: 'sce-pool-card', 'data-sce-validation-path': `$.pools[${i}]` });
+    const itemsArea = bound(h('textarea', { class: 'sce-pool-items', 'aria-label': `풀 ${p.id} 후보`, placeholder: '아린 | 2 | 경비대\n브란\n세실 | 1 | 상인' }),
+      (Array.isArray(p.items) ? p.items : []).map(poolItemLine).join('\n'), (x) => { p.items = parsePoolItems(x); rerender(); });
+    const groupsArea = bound(h('textarea', { class: 'sce-pool-groups', 'aria-label': `풀 ${p.id} 그룹`, placeholder: '경비대 | 1.5 | 2\n상인 | 0.5 |' }),
+      poolGroupLines(p.groups), (x) => { setOr(p, 'groups', parsePoolGroups(x)); rerender(); });
     card.appendChild(h('div', { class: 'sce-row' },
       pair('풀 ID', bindInput(p.id, (x) => { p.id = x.trim(); rerender(); }, { cls: 'sce-w-m', ph: 'residents_pool' }), '영문 식별자 — 효과의 "어디서"에 뜬다'),
       pair('이름', bindInput(p.label ?? '', (x) => { if (x.trim()) p.label = x.trim(); else delete p.label; rerender(); }, { cls: 'sce-w-m', ph: '마을 주민 후보' })),
@@ -30397,6 +30704,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('button', { class: 'sce-btn sce-mini', type: 'button', onclick: () => { list.forEach((x) => collapsedCards.add(x)); rerender(); } }, '모두 접기'),
       h('button', { class: 'sce-btn sce-mini', type: 'button', onclick: () => { list.forEach((x) => collapsedCards.delete(x)); rerender(); } }, '모두 펼치기')));
   };
+  const setAside = new Map();   // 꺼 둔 것 — 변수 id → { entry, at } · 'm:' + id → 낱말. 다시 켜면 돌아온다. 전엔 실수로 한 번 끄면 한도 · 낱말 · 잠금이 다 사라졌다 (v1.59.0)
   let deletedVariableCard = null;
   let variableMoveFeedback = null; // { item, position, kind } — 다음 렌더에서 한 번 소비
   let createdVariableCard = null;
@@ -30457,8 +30765,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   container.appendChild(root);
 
   /** 효과 칸 (v1.53.0) — 효과가 없던 항목은 첫 효과를 더할 때 effects를 만든다. 보기만 해서는 안 바뀐다 */
-  const fxRows = (o) => { const l = Array.isArray(o.effects) ? o.effects : []; return effectRows(schema, l, () => { if (l.length && o.effects !== l) o.effects = l; rerender(); }); };
-  const forms = makeForms({ h, bindInput, bindArea, bindSelect, bindCheck, schema: () => schema, rerender: () => rerender() });
+  const fxRows = (o, k = 'effects') => { const [l, done] = lateList(o, k); return effectRows(schema, l, done); };
+  /** 없던 목록 — [목록, 고친 뒤 부를 것]. 첫 줄을 더할 때 스키마에 붙인다. 보기만 해도 빈 목록이 생기면 고친 적 없는 판이 「고친 것」이 되고 프로필이 부푼다 (v1.59.0) */
+  function lateList(o, k) { const l = Array.isArray(o[k]) ? o[k] : []; return [l, () => { if (l.length && o[k] !== l) o[k] = l; rerender(); }]; }
+  const forms = makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, schema: () => schema, rerender: () => rerender() });
 
   // 3층(심층 편집)의 탭들 — 진단은 1층(AI에게 맡기기 곁)으로, JSON은 2층(독립 작업대)으로 올라갔다
   const TABS = [
@@ -30466,16 +30776,81 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ['actions', '액션'], ['checks', '판정'], ['time', '시간'], ['setup', '새 시작'], ['ai', 'AI 설정'],
   ];
 
+  let nowJson = JSON.stringify(schema);   // 지금 작업본(글)
   function emit() {
-    if (onChange) onChange(JSON.parse(JSON.stringify(schema)));
+    nowJson = JSON.stringify(schema);
+    if (onChange) onChange(JSON.parse(nowJson));
   }
 
-  function rerender() {
+  // ── 되돌리기 (v1.59.0) ── 통째로 되돌리므로, 넣은 뒤에 손으로 고친 것까지 같이 돌아간다. 그런 것이 있으면 알리고 한 번 더 누르게 한다
+  const undoAt = new WeakMap();   // 되돌릴 사본 → 그것으로 바꾼 직후의 작업본(글)
+  let undoArm = null;             // 한 번 눌러 둔 되돌리기
+  const undoSlots = () => [tabUndo?.before, patchBackup, jsonImportBackup, purgeBackup].filter(Boolean);
+  const cssState = () => { const u = schema.statusUI; return JSON.stringify([u.mode, u.template, u.customCSS, u.templates]); };
+  const undoNow = (b) => (b === cssBackup ? cssState() : bibleUndo.includes(b) ? JSON.stringify(bible) : nowJson);   // 꾸미기는 꾸미기만, 설정집은 설정집만 돌아간다
+  function undoBtn(label, before, back, cls = 'sce-btn', title) {
+    const armed = undoArm === before;
+    return h('button', { class: cls, title, onclick: () => {
+      if (!armed && undoAt.has(before) && undoAt.get(before) !== undoNow(before)) { undoArm = before; render(); return; }
+      undoArm = null; back();
+    } }, armed ? '그 뒤에 고친 것도 같이 돌아가요 — 한 번 더 누르면 되돌려요' : label);
+  }
+
+  // ── 그리다 멈추면 (v1.59.0) ── 모양이 틀린 작업본을 만나면 화면이 통째로 비어, 되돌릴 길까지 없어졌다. 무슨 일인지와 돌아갈 길은 남긴다
+  const goodView = new Map();     // 화면 → 그것이 끝까지 그려진 마지막 작업본(글)
+  let loadedJson = nowJson;       // 편집기에 실은 작업본(글)
+  function drawn(view, make) {
+    try { const el = make(); goodView.set(view, nowJson); return el; }
+    catch (e) {
+      console.log(`[simcore] 편집기 그리기 실패 (${view}):`, e);
+      const back = [goodView.get(view), ...undoSlots().map((s) => JSON.stringify(s)), loadedJson].find((s) => s && s !== nowJson);
+      return h('div', { class: 'sce-block', role: 'alert' },
+        h('div', { class: 'sce-err' }, '이 화면을 그리지 못했어요 — 작업본에 모양이 맞지 않는 곳이 있어요.'),
+        h('div', { class: 'sce-hint' }, `${back ? '되돌리거나, ' : ''}JSON 관리자에서 고쳐 주세요. 채팅에 깔린 것은 그대로예요. (${e.message})`),
+        h('div', { class: 'sce-row' },
+          back ? h('button', { class: 'sce-btn', onclick: () => { schema = JSON.parse(back); rerender(); } }, '↩ 되돌리기') : null,
+          view === 'json' ? null : h('button', { class: 'sce-btn', onclick: toJson }, '🧾 JSON 관리자로')));
+    }
+  }
+  function toJson() {
+    if (floorView && onRequestFloor) { onRequestFloor('json'); return; }   // 호스트가 사이드바와 함께 전환
+    if (floorView) floorView = 'json'; else jsonOpen = true;
+    render();
+  }
+
+  // ── 다른 작업본을 실을 때 (v1.59.0) ── 편집기 하나로 여러 판을 본다. 앞 판에서 기다리던 답 · 확인 상자 · 되돌리기를 남겨 두면 새 판을 덮는다
+  let era = 0, dropNote = null;   // era = 몇 번째 작업본 — 답을 기다리다 돌아온 일이 제 작업본인지 이것으로 본다
+  const MOVED = '\n\n(답을 기다리는 사이 다른 작업본을 열어서 수정안은 담지 않았어요 — 이 작업본에 넣으려면 [정리해서 반영]을 눌러 주세요)';
+  function dropWaiting() {
+    const lost = [(tabGen.busy || askLoading || aiGen.busy || cssGen.busy || assetBusy) && 'AI가 만들던 것', (tabPending || patchPlan || aiFull || jsonImportPreview || purge) && '적용을 기다리던 것',
+      jsonDraftDirty && 'JSON 칸에 쓰던 글', (undoSlots().length || cssBackup) && '되돌리기'].filter(Boolean);
+    era++;
+    for (const g of [tabGen, aiGen, cssGen]) { g.seq++; g.busy = false; }
+    aiGen.note = aiGen.raw = cssGen.note = null; assetBusy = askLoading = false; topAsks = []; topAskNote = '';
+    tabPending = tabUndo = tabAiMsg = featureRun = null; dropChatProposal(); for (const m of chat.msgs) if (m.pending) m.pending = false;
+    patchPlan = patchBackup = patchReport = aiFull = aiFullReport = chatProposal = lastWorkEntry = null; patchChoices = {};
+    jsonDraft = jsonImportPreview = jsonImportBackup = null; jsonDraftDirty = jsonImportApplied = false;
+    purge = purgeDone = purgeBackup = cssBackup = null; deletedVariableCard = deletedCommand = createdVariableCard = createdCommandCard = createdPartySlot = null;
+    diagResult = diagPrev = presetPreview = tplArm = null; trial.result = null; startTplArm = timeChooserOpen = false; setAside.clear(); mapPick = mapSel = null; mapSheet = 'main'; manifestPick = manifestOut = null;
+    goodView.clear();
+    return lost.length ? `다른 작업본을 열어서, 앞에서 하던 것(${lost.join(' · ')})은 비웠어요.` : null;
+  }
+
+  function rerender(now = false) {
     if (destroyed) return;
     normalize();
     emit();
-    render();
+    undoArm = null; for (const s of [...undoSlots(), cssBackup, bibleUndo[bibleUndo.length - 1]]) if (s && !undoAt.has(s)) undoAt.set(s, undoNow(s));
+    if (now === true) paint.now(); else { dropNote = null; render(); }
   }
+
+  /** 새 변수의 빈 id — 검사 보고의 [기본 변수 만들기]도 쓴다 (전엔 변수 탭 안에만 있어 그 단추가 죽어 있었다, v1.59.0) */
+  const nextEditorId = (prefix) => {
+    const used = new Set([...schema.vars, ...schema.derived].map((item) => item?.id).filter(Boolean));
+    let n = 1;
+    while (used.has(`${prefix}${n}`)) n += 1;
+    return `${prefix}${n}`;
+  };
 
   // ── 탭: 변수 ──────────────────────────────────────────────
   function tabVars() {
@@ -30542,12 +30917,6 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     };
     const itemLines = (items) => (Array.isArray(items) ? items : []).join('\n');
     const parseItemLines = (text) => String(text).split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-    const nextEditorId = (prefix) => {
-      const used = new Set([...schema.vars, ...schema.derived].map((item) => item?.id).filter(Boolean));
-      let n = 1;
-      while (used.has(`${prefix}${n}`)) n += 1;
-      return `${prefix}${n}`;
-    };
     const trimSummary = (value, limit = 32) => {
       const text = String(value ?? '').trim();
       return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
@@ -30729,7 +31098,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
                 kind: direction < 0 ? 'up' : 'down',
               };
             }))),
-        collapsed ? null : h('div', { class: 'sce-variable-card-body' }, body));
+        collapsed ? null : h('div', { class: 'sce-variable-card-body' }, typeof body === 'function' ? body() : body));
       if (moveFeedback) {
         setTimeout(() => {
           card.classList.remove('is-just-moved', `moved-${moveFeedback.kind}`);
@@ -30764,6 +31133,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const box = h('div', { class: 'sce-block' });
       box.appendChild(h('div', { class: 'sce-warn' },
         `⚠ '${label}'(${id})는 다른 곳에서 쓰이고 있습니다 — 같이 정리할 자리 ${plan.notes.length}군데:`));
+      if (purge.grown) box.appendChild(h('div', { class: 'sce-hint' }, '그사이 고친 것이 있어 목록을 새로 뽑았어요. 보고 한 번 더 눌러 주세요.'));
       const list = h('div');
       for (const n of plan.notes) list.appendChild(h('div', { class: 'sce-hint' }, `· ${n}`));
       box.appendChild(plan.notes.length > 6
@@ -30783,9 +31153,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       }
       box.appendChild(h('div', { class: 'sce-row' },
         plan.errors.length ? null : h('button', { class: 'sce-btn sce-danger', onclick: () => {
+          // 계획을 띄운 뒤에 고친 것이 지워지지 않게 누를 때 다시 짠다 (v1.59.0). 못 보여 준 자리가 생겼으면 목록부터 다시
+          const next = planVarPurge(schema, purge.ids);
+          if (next.errors.length || next.notes.some((n) => !plan.notes.includes(n))) { purge = { ...purge, plan: next, grown: true }; rerender(); return; }
           purgeBackup = JSON.parse(JSON.stringify(schema));
-          schema = plan.schema;
-          purge = null; purgeDone = `'${label}' 및 참조 ${plan.notes.length}군데를 정리했습니다.`;
+          schema = next.schema;
+          purge = null; purgeDone = `'${label}' 및 참조 ${next.notes.length}군데를 정리했습니다.`;
           rerender();
         } }, '🧹 정리하고 지우기'),
         h('button', { class: 'sce-btn', onclick: () => { purge = null; rerender(); } }, '취소'),
@@ -30796,9 +31169,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       wrap.appendChild(h('div', { class: 'sce-block' },
         h('div', { class: 'sce-ok' }, `✅ ${purgeDone}`),
         h('div', { class: 'sce-row' },
-          purgeBackup ? h('button', { class: 'sce-btn', onclick: () => {
+          purgeBackup ? undoBtn('↩ 되돌리기', purgeBackup, () => {
             schema = purgeBackup; purgeBackup = null; purgeDone = null; rerender();
-          } }, '↩ 되돌리기') : null,
+          }) : null,
           h('button', { class: 'sce-btn', onclick: () => { purgeDone = null; rerender(); } }, '확인'))));
     }
     if (deletedVariableCard) {
@@ -30884,9 +31257,24 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     const variableList = h('div', { class: 'sce-variable-list sce-variable-list-root' });
     const varCards = [];
+    const inShutGroup = (list) => { const on = groupNames(list).length > 0; return (it) => on && collapsedVarGroups.has(typeof it?.group === 'string' ? it.group.trim() : ''); };   // 접어 둔 묶음의 카드는 만들지도 않는다 (v1.59.0)
+    const varShut = inShutGroup(schema.vars), derivedShut = inShutGroup(schema.derived);
     schema.vars.forEach((v, i) => {
+      if (varShut(v)) { varCards.push(null); return; }
       const path = `$.vars[${i}]`;
       const issues = itemErrors(path);
+      const allowEntry = schema.updater.allow.find((a) => a && a.id === v.id);
+      const push = (body) => varCards.push(variableCard(v, `변수 ${i + 1}`, schema.vars, i, body, issues, () => {
+          if (!v.id) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
+          // 중복 id의 사본 하나는 그냥 지운다 (v1.14.9) — 정리 마법사는 id로 지워 둘 다, 참조까지 날렸다
+          if (schema.vars.filter((x) => x.id === v.id).length > 1) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
+          const plan = planVarPurge(schema, [v.id]);
+          if (!plan.notes.length && !plan.errors.length) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
+          purge = { id: v.id, ids: [v.id], label: v.label ?? v.id, plan };
+          rerender();
+          return false;
+        }, variableSummary(v) + (allowEntry ? ' · 🤖 보조 AI' : '')));
+      if (collapsedVariableCards.has(v) && createdVariableCard !== v) { push(null); return; }
       const identity = h('div', { class: 'sce-variable-grid' },
         variableField('변수 ID', bindInput(v.id, (x) => { v.id = x.trim(); rerender(); },
           { cls: 'sce-w-l', ph: '영문 ID (예: gold)' }), { issues: fieldIssues(path, 'id') }),
@@ -30967,16 +31355,18 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       // 보조 AI 허용 (v1.9.29) — updater.allow와 같은 목록을 카드에서 켜고 끈다. 커뮤니티 제보: "변수 만들 때마다 AI 설정 탭에
       // 가서 등록하는 줄 알았다 / 비워 놔도 문제없더라" — 허용은 필수가 아니라 "서사를 보고 보조가 값을 적어도 되는 변수" 명단이다.
       // 규칙·이벤트·액션(버튼)이 움직이는 값은 여기 없어도 되고, 이야기 흐름 따라 바뀌어야 하는 값(호감도 등)은 없으면 영영 안 움직인다.
-      const allowEntry = schema.updater.allow.find((a) => a && a.id === v.id);
       const aiAllowRow = h('div', { class: 'sce-variable-ai-allow' + (allowEntry ? ' is-on' : '') },
         bindCheck(!!allowEntry, (on) => {
+          if (allowEntry) setAside.set(v.id, { entry: allowEntry, at: schema.updater.allow.indexOf(allowEntry) });
           schema.updater.allow = schema.updater.allow.filter((a) => !(a && a.id === v.id));
-          if (on) { const entry = { id: v.id }; if (v.type === 'text' && v.maxLength) entry.maxLength = v.maxLength; schema.updater.allow.push(entry); }
+          const back = setAside.get(v.id);
+          if (on && back) schema.updater.allow.splice(back.at, 0, back.entry);
+          else if (on) { const entry = { id: v.id }; if (v.type === 'text' && v.maxLength) entry.maxLength = v.maxLength; schema.updater.allow.push(entry); }
           rerender();
         }, '🤖 서사를 보고 보조 AI가 값을 적음'),
         h('small', {}, allowEntry
           ? '허용 목록에 있어요 — 턴당 한도·등장 낱말 잠금은 [AI 설정] 탭에서.'
-          : '꺼짐 — 규칙·이벤트·액션(버튼)만 이 값을 바꿔요. 이야기 흐름에 따라 바뀌어야 하는 값(호감도·평판 같은 것)이면 켜세요.'));
+          : '꺼짐 — 규칙·이벤트·액션(버튼)만 이 값을 바꿔요. 이야기 흐름에 따라 바뀌어야 하는 값(호감도·평판 같은 것)이면 켜세요.' + (setAside.has(v.id) ? ' 다시 켜면 정해 둔 한도 · 낱말 · 잠금도 돌아와요.' : '')));
       // 장부용 (v1.30.0 엔진 · v1.53.0 칸) — 변화 카드와 보조 원장에서 뺀다
       const qMode = typeof v.quiet === 'string' ? 'when' : v.quiet === true ? 'on' : 'off';
       const quietRow = h('div', { class: 'sce-variable-ai-allow' + (qMode !== 'off' ? ' is-on' : ''), 'data-field': 'vars.quiet' },
@@ -30984,17 +31374,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           bindSelect(qMode, [['off', '알려요 (기본)'], ['on', '조용히 — 장부용'], ['when', '조건일 때만 조용히']], (x) => { if (x === 'on') v.quiet = true; else if (x === 'when') v.quiet = 'true'; else delete v.quiet; rerender(); }),
           qMode === 'when' ? bindInput(v.quiet, (x) => { if (x.trim()) v.quiet = x.trim(); else delete v.quiet; rerender(); }, { cls: 'sce-w-m', ph: '예: day_closing' }) : null),
         h('small', {}, qMode === 'off' ? '계산에만 쓰는 값이면 [조용히]로 두세요 — 변화 카드가 넘치지 않아요.' : '상태창의 변화 카드와 보조 AI가 보는 변화 목록에 안 나와요. 값은 그대로 움직여요.'));
-      varCards.push(variableCard(v, `변수 ${i + 1}`, schema.vars, i,
-        [identity, referenceNote(v), typeHelp, detail, preview, h('div', { class: 'sce-variable-description' }, description), aiAllowRow, quietRow], issues, () => {
-          if (!v.id) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
-          // 중복 id의 사본 하나는 그냥 지운다 (v1.14.9) — 정리 마법사는 id로 지워 둘 다, 참조까지 날렸다
-          if (schema.vars.filter((x) => x.id === v.id).length > 1) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
-          const plan = planVarPurge(schema, [v.id]);
-          if (!plan.notes.length && !plan.errors.length) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
-          purge = { id: v.id, label: v.label ?? v.id, plan };
-          rerender();
-          return false;
-        }, variableSummary(v) + (allowEntry ? ' · 🤖 보조 AI' : '')));
+      push([identity, referenceNote(v), typeHelp, detail, preview, h('div', { class: 'sce-variable-description' }, description), aiAllowRow, quietRow]);
     });
     groupedAppend(variableList, schema.vars, varCards);
     wrap.appendChild(variableList);
@@ -31021,10 +31401,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const derivedList = h('div', { class: 'sce-variable-list sce-variable-list-root' });
     const derivedCards = [];
     schema.derived.forEach((d, i) => {
+      if (derivedShut(d)) { derivedCards.push(null); return; }
       const path = `$.derived[${i}]`;
       const issues = itemErrors(path);
       derivedCards.push(variableCard(d, `파생 변수 ${i + 1}`, schema.derived, i,
-        [h('div', { class: 'sce-derived-grid' },
+        () => [h('div', { class: 'sce-derived-grid' },
           variableField('변수 ID', bindInput(d.id, (x) => { d.id = x.trim(); rerender(); },
             { cls: 'sce-w-l', ph: '영문 ID' }), { issues: fieldIssues(path, 'id') }),
           variableField('계산식', bindInput(d.expr, (x) => { d.expr = x; rerender(); },
@@ -31478,16 +31859,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           h('div', {}, '{uid}는 상태창마다 라디오 id와 name이 겹치지 않게 해요. 탭 뼈대에서 이 값을 지우면 다른 메시지의 탭까지 함께 바뀔 수 있습니다.'))));
 
       // ── 조건부 템플릿: 한 봇에 두 가지 플레이가 있을 때 상태창을 통째로 갈아끼운다 ──
-      ui.templates = ui.templates || [];
+      const [tpls, tplsDone] = lateList(ui, 'templates');
       const conditionalList = h('div', { class: 'sce-status-conditional-list' });
-      ui.templates.forEach((t, i) => {
+      tpls.forEach((t, i) => {
         conditionalList.appendChild(h('div', { class: 'sce-status-conditional-card' },
           h('div', { class: 'sce-status-conditional-head' },
             pair('템플릿 ID', bindInput(t.id, (x) => { t.id = x.trim(); rerender(); }, { cls: 'sce-w-s', ph: 'estate' }),
               '영문·숫자·_만'),
             pair('표시 조건', bindInput(t.when, (x) => { t.when = x || undefined; rerender(); },
               { cls: 'sce-w-l', ph: '예: mode == "영지" · 비우면 항상 표시' })),
-            grip(ui.templates, i, rerender),
+            grip(tpls, i, rerender),
           ),
           bindArea(t.template, (x) => { t.template = x; rerender(); },
             '<style>.ledger{...}</style>\n<div class="ledger">{gold}G</div>'),
@@ -31498,10 +31879,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '한 봇에서 영지 운영·전투처럼 화면 구성이 완전히 달라질 때만 추가해요. 위 기본 템플릿은 어떤 조건도 맞지 않을 때 사용됩니다.'),
         conditionalList,
         addBtn('조건부 템플릿 추가', () => {
-          ui.templates.push({ id: 'tpl' + (ui.templates.length + 1), when: '', template: '' });
-          rerender();
+          tpls.push({ id: 'tpl' + (tpls.length + 1), when: '', template: '' });
+          tplsDone();
         }));
-      if (!ui.templates.length) conditionalList.appendChild(h('div', { class: 'sce-hint' },
+      if (!tpls.length) conditionalList.appendChild(h('div', { class: 'sce-hint' },
         '조건부 템플릿이 없어요. 한 가지 화면만 쓴다면 추가하지 않아도 됩니다.'));
       templateBox.appendChild(conditionalStep);
       wrap.appendChild(templateBox);
@@ -31553,7 +31934,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     wrap.appendChild(groupsHead);
     const groupsList = h('div', { class: 'sce-status-groups' });
     ui.groups.forEach((g, gi) => {
-      g.items = g.items || [];
+      const [gItems, gItemsDone] = lateList(g, 'items');
       const collapsed = collapsedStatusGroups.has(g);
       const groupMoveFeedback = statusMoveFeedback?.item === g ? statusMoveFeedback : null;
       if (groupMoveFeedback) statusMoveFeedback = null;
@@ -31573,7 +31954,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         h('div', { class: 'sce-status-group-identity' }, groupDragHandle,
           h('div', { class: 'sce-status-group-title' },
             h('strong', {}, `${String(gi + 1).padStart(2, '0')}  ${groupLabel}`),
-            h('span', {}, `항목 ${g.items.length}개 · ${visibilityLabel}${g.showWhen ? ' · 조건부 표시' : ''}${g.tab ? ` · 장 '${g.tab}'` : ''}`))),
+            h('span', {}, `항목 ${gItems.length}개 · ${visibilityLabel}${g.showWhen ? ' · 조건부 표시' : ''}${g.tab ? ` · 장 '${g.tab}'` : ''}`))),
         h('div', { class: 'sce-status-group-actions' },
           groupMoveFeedback ? h('span', { class: 'sce-status-move-feedback', role: 'status', 'aria-live': 'polite' },
             `✓ ${groupMoveFeedback.position}번째로 이동`) : null,
@@ -31612,15 +31993,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               }))));
         }
         const items = h('div', { class: 'sce-status-items' });
-        if (!g.items.length) {
+        if (!gItems.length) {
           items.appendChild(h('div', { class: 'sce-status-empty' },
             '아직 표시할 값이 없어요. 아래에서 항목을 추가하세요.'));
         }
-        g.items.forEach((it, ii) => {
+        gItems.forEach((it, ii) => {
           const itemMoveFeedback = statusMoveFeedback?.item === it ? statusMoveFeedback : null;
           if (itemMoveFeedback) statusMoveFeedback = null;
           const itemLabel = allIds.find(([id]) => id === it.var)?.[1] || it.var || '상태창 항목';
-          const itemDragHandle = statusDragHandle(it, g.items, itemLabel);
+          const itemDragHandle = statusDragHandle(it, gItems, itemLabel);
           const descriptor = statusItemDef(it.var);
           const meta = statusItemMeta(descriptor);
           const previewValue = statusItemValue(it.var);
@@ -31657,7 +32038,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               'aria-expanded': String(advancedOpen), onclick: toggleAdvanced }, advancedOpen ? '조건·색상 닫기' : '조건·색상'),
             itemMoveFeedback ? h('span', { class: 'sce-status-move-feedback', role: 'status', 'aria-live': 'polite' },
               `✓ ${itemMoveFeedback.position}번째로 이동`) : null,
-            grip(g.items, ii, rerender, null, (movedItem, nextIndex, direction) => {
+            grip(gItems, ii, rerender, null, (movedItem, nextIndex, direction) => {
               statusMoveFeedback = {
                 item: movedItem,
                 position: nextIndex + 1,
@@ -31703,7 +32084,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           items.appendChild(row);
         });
         items.appendChild(h('button', { class: 'sce-btn sce-add sce-status-add-item', onclick: () => {
-          g.items.push({ var: schema.vars[0]?.id ?? '' }); rerender();
+          gItems.push({ var: schema.vars[0]?.id ?? '' }); gItemsDone();
         } }, '+ 항목 추가'));
         body.appendChild(items);
         block.appendChild(body);
@@ -31844,29 +32225,25 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   let featureLook = false;
   let featureRun = null; // { id, icon, label, step, total, tab } — 여러 단계짜리 기능의 진행 위치
 
-  // 검증 오류 경로 → 그 오류가 속한 탭. 변수를 갈아끼웠을 때 어디를 고쳐야 하는지 알려준다.
-  const PATH_TABS = [
-    [/^\$\.(rules|directives|liveChoices)\b/, '규칙·이벤트', true],
-    [/^\$\.actions\b/, '액션', true],
-    [/^\$\.party\b/, '편성표', false],
-    [/^\$\.calendar\b/, '달력', false],
-    [/^\$\.board\b/, '보드', false],
-    [/^\$\.shops?\b/, '상점', false],
-    [/^\$\.questBoard\b/, '의뢰판', false],
-    [/^\$\.map\b/, '지도', false],
-    [/^\$\.time\b/, '시간', false],
-    [/^\$\.scenario\b/, '시나리오', true],
-    [/^\$\.secrets\b/, '비밀', true],
-    [/^\$\.checkpoint\b/, '시나리오', true], // 되감기 카드 (v1.11.0)
-    [/^\$\.fronts\b/, '무대 뒤', true], // v1.12.0
+  // 스키마의 절이 사는 탭 (v1.59.0) — 검사 보고의 이름표 · [이 위치로 이동] · 변수를 갈아끼운 뒤의 안내가 이 표 하나를 본다. 새 절은 여기 한 줄
+  //   [절, 탭('assets'는 에셋 층), 그 탭의 AI 창구로 다시 만들 수 있나]. 위에서부터 처음 맞는 줄
+  const SPOTS = [
+    ['vars', 'vars'], ['derived', 'vars'], ['pools', 'vars'],
+    ['rules', 'rules', true], ['directives', 'rules', true], ['liveChoices', 'rules', true],
+    ['actions', 'actions', true], ['checks', 'checks', true],
+    ['scenario', 'scenario', true], ['checkpoint', 'scenario', true], // 되감기 카드 (v1.11.0)
+    ['secrets', 'secrets', true], ['fronts', 'fronts', true], ['sheets', 'sheets'],
+    ['party', 'party'], ['calendar', 'calendar'], ['schedule', 'calendar'], ['time', 'time'], ['board', 'board'], ['messenger', 'msgr'],
+    ['shop', 'shop'], ['shops', 'shop'], ['questBoard', 'quest'], ['map', 'map'],
     // 상태창은 v0.62부터 슬라이스가 생겨 [내보내기]로 다시 만들 수 있다.
     // promptState(AI에게 가는 상태 요약)는 같은 슬라이스가 아니라 따로 안내한다.
-    [/^\$\.statusUI\b/, '상태창', true],
-    [/^\$\.promptState\b/, 'AI 설정', false],
-    [/^\$\.updater\b/, 'AI 설정', false],
-    [/^\$\.setup\.presets\b/, '새 시작(프리셋)', true],
-    [/^\$\.setup\b/, '새 시작', false],
+    ['statusUI', 'status', true], ['promptState', 'ai'], ['updater', 'ai'], ['suggest', 'ai'],
+    ['setup.presets', 'setup', true], ['setup', 'setup'],
+    ['assets', 'assets'], ['vn', 'assets'], ['stream', 'assets'],   // 🎬 VN 무대와 라이브 방송 카드가 에셋 층에 있다
   ];
+  const spotOf = (path) => { const p = String(path || ''); return SPOTS.find(([k]) => p.startsWith(`$.${k}`) && !/\w/.test(p[k.length + 2] || '')); };
+  // ⚠ 이름은 **3층 탭 이름 그대로** — 유저가 그 탭을 찾아가야 쓸모가 있다 (v1.9.28)
+  const spotLabel = (tab) => (tab === 'assets' ? '에셋 팩' : TABS.find(([k]) => k === tab)[1]);
 
   // 변수를 갈아끼우면 그 변수를 쓰던 다른 탭이 조용히 깨진다. 검증기에 물어 사라진 이름과 깨진 탭을 뽑는다.
   function breakageAfterVarImport() {
@@ -31876,8 +32253,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (!/알 수 없는 변수|vars에 없음|정의되지 않음/.test(e.msg)) continue;
       const m = /'([a-zA-Z_][a-zA-Z0-9_]*)'/.exec(e.msg);
       if (m) missing.add(m[1]);
-      const hit = PATH_TABS.find(([re]) => re.test(e.path || ''));
-      if (hit) (hit[2] ? aiReady : manual).add(hit[1]);
+      const hit = spotOf(e.path);
+      if (hit && hit[1] !== 'vars') (hit[2] ? aiReady : manual).add(spotLabel(hit[1]) + (hit[0] === 'setup.presets' ? '(프리셋)' : ''));
     }
     return { missing: [...missing], aiReady: [...aiReady], manual: [...manual] };
   }
@@ -31916,7 +32293,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     // 넣기 **전에** 사라지는 것을 보여주고 멈춘다. 아래 급감 경고는 이미 넣은 뒤에 뜨므로,
     // "작업하던 게 통 교체로 날아간다"를 실제로 막는 건 여기다. 손실이 없으면 그냥 통과한다.
-    const plan = planTabImport(schema, tabKey, picked);
+    const odd = Object.keys(picked).find((k) => picked[k] != null && (typeof picked[k] !== 'object' || Array.isArray(picked[k]) !== LIST_KEYS.has(k)));
+    if (odd) return refuseImport(tabKey, new Error(`'${odd}' 자리에는 ${LIST_KEYS.has(odd) ? '목록' : '묶음'}이 와야 해요`));   // 묶음이 온 것을 '항목이 다 사라진다'고 묻지 않게
+    let plan; try { plan = planTabImport(schema, tabKey, picked); } catch (e) { return refuseImport(tabKey, e); }
     if (plan.lost.length) {
       tabPending = { tabKey, picked, ...plan };
       return false;
@@ -31924,7 +32303,23 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return commitTabImport(tabKey, picked, plan);
   }
 
+  const LIST_KEYS = new Set(['vars', 'derived', 'directives', 'actions', 'checks', 'secrets', 'fronts', 'shops']);   // 나머지 절은 묶음
+  /** 넣을 수 없는 모양 — 목록 자리에 이름표 묶음이 오는 식. 전엔 던지고 멈춰 화면이 비거나 「생성 중」이 안 풀렸다 (v1.59.0) */
+  function refuseImport(tabKey, e) {
+    tabPending = null;
+    tabAiMsg = { tabKey, warn: true, text: `넣지 않았어요 — 받은 답의 모양이 ${TAB_SLICES[tabKey].label}에 맞지 않아요. 작업본은 그대로예요. 한 번 더 시켜 보세요. (${e.message})` };
+    return false;
+  }
   function commitTabImport(tabKey, picked, plan) {
+    const before = nowJson, undo = tabUndo;
+    try {
+      const ok = putTabImport(tabKey, picked, plan);
+      const view = tabViews()[{ presets: 'setup', start: 'setup' }[tabKey] ?? tabKey] ?? { vn: vnCard, stream: streamCard }[tabKey];
+      view?.();   // 그 탭이 그려지는 모양인지 넣고 바로 본다
+      return ok;
+    } catch (e) { schema = JSON.parse(before); tabUndo = undo; return refuseImport(tabKey, e); }
+  }
+  function putTabImport(tabKey, picked, plan) {
     const slice = TAB_SLICES[tabKey];
     const beforeCounts = tabItemCounts(schema, tabKey);
     tabUndo = { tabKey, label: slice.label, before: JSON.parse(JSON.stringify(schema)) };
@@ -32010,8 +32405,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     featureRun = { id: recipe.id, icon: recipe.icon, label: recipe.label,
       step, total: recipe.steps.length, tab: s.tab };
     if (recipe.prep === 'pack' && step === 0) {
-      const stop = await packFromCard();
-      if (destroyed) return;
+      const at = era, stop = await packFromCard();
+      if (destroyed || at !== era) return;
       if (stop) { tabPending = null; tabAiMsg = { tabKey: s.tab, text: stop, warn: true }; rerender(); return; }
     }
     const extra = featureWant.trim();
@@ -32030,16 +32425,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   let topAsks = [], topAskNote = '', askLoading = false;
   async function runAsk(a) {
     if (!ai || !ai.generate || tabGen.busy || askLoading) return;
+    const at = era;
     askLoading = true; featureRun = null; a.ran = true; a.diff = ''; a.from = tabUndo; tabAiMsg = null; tabPending = null; rerender();
     try {
       if (!assetNames && ['vn', 'stream', 'map', 'start', 'party', 'status'].includes(a.tab)) await loadAssetNames().catch(() => null);
-      const stop = a.tab === 'vn' ? await packFromCard() : null;
-      if (destroyed) return;
+      const stop = a.tab === 'vn' && at === era ? await packFromCard() : null;
+      if (destroyed || at !== era) return;
       if (stop) { tabAiMsg = { tabKey: a.tab, text: stop, warn: true }; return; }
       tabWant[a.tab] = a.want;
       askLoading = false;
       await runTabGenerate(a.tab);
-    } finally { askLoading = false; if (!destroyed) rerender(); }
+    } finally { if (at === era) askLoading = false; if (!destroyed) rerender(); }
   }
   /** 맡긴 일이 바꾼 것 — 사람이 읽는 한 줄 (v1.57.1). 전엔 "…바꿔 주세요"라고 적힌 부탁 글만 남아서, 다 끝났는데도 유저에게 시키는 말로 읽혔다 (2026-12-25 실기) */
   function askChanges(before, tab) {
@@ -32092,7 +32488,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   /** VN 무대 카드의 준비 (v1.56.0) — 카드의 그림 이름을 읽고, 팩이 없으면 그 이름에서 만든다. 못 하면 까닭을 돌려준다 */
   async function packFromCard() {
-    if (!assetNames) await loadAssetNames();
+    const at = era; if (!assetNames) await loadAssetNames();
+    if (at !== era) return null;   // 그사이 다른 작업본을 열었다 — 부른 쪽도 그만둔다
     if ((schema.assets?.packs || []).length) return null;
     const cast = (assetNames || []).filter((n) => !ASIDE_RE.test(String(n).trim()));
     // 한 사람 한 표정이면(rose.smile · rose.smile.1~3) 감지가 물러선다 — 처음 시험해 보는 사람이 딱 그렇게 올린다
@@ -32336,12 +32733,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
     if (tabUndo && tabUndo.tabKey === tabKey) {
       wrap.appendChild(h('div', { class: 'sce-row' },
-        h('button', { class: 'sce-btn sce-danger', onclick: () => {
+        undoBtn(`↩ ${TAB_SLICES[tabKey].label} 가져오기 되돌리기`, tabUndo.before, () => {
           schema = tabUndo.before;
           tabUndo = null; tabPending = null;
           tabAiMsg = { tabKey, text: '↩ 가져오기 전으로 되돌렸습니다.', warn: false };
           rerender();
-        } }, `↩ ${TAB_SLICES[tabKey].label} 가져오기 되돌리기`)));
+        }, 'sce-btn sce-danger')));
     }
     return wrap;
   }
@@ -32518,8 +32915,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ));
     // N턴 (v1.9.20)
     wrap.appendChild(h('div', { class: 'sce-row sce-trial-multi' },
-      pair('턴 수', bindInput(trial.turns, (x) => { trial.turns = x; }, { cls: 'sce-w-s', ph: '1' }), '1~500. 2 이상이면 턴별 표가 나와요.'),
-      pair('매 턴 시간(분)', bindInput(trial.everyMin, (x) => { trial.everyMin = x; }, { cls: 'sce-w-s', ph: '0' }),
+      pair('턴 수', bindInput(trial.turns, (x) => { trial.turns = String(readNum(x) ?? 1); }, { cls: 'sce-w-s', ph: '1' }), '1~500. 2 이상이면 턴별 표가 나와요.'),
+      pair('매 턴 시간(분)', bindInput(trial.everyMin, (x) => { trial.everyMin = String(readNum(x) ?? ''); }, { cls: 'sce-w-s', ph: '0' }),
         timeConfig(schema) ? '매 턴 이만큼 흐른 걸로 쳐요 (skip_min에 실림). 비우면 액션 고정값·정기 틱만.' : '시간 체계가 꺼져 있어요 — [시간] 탭에서 켜면 써요.'),
       pair('행동 반복', bindSelect(trial.actionEvery ? 'every' : 'once', [['once', '첫 턴만'], ['every', '매 턴']], (x) => { trial.actionEvery = x === 'every'; }),
         '위에서 고른 행동을 첫 턴에만 준비할지, 매 턴 준비할지.'),
@@ -32640,7 +33037,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         ruleIconButton('trash', '삭제', () => { list.splice(i, 1); rerender(); }),
       );
     };
-    const ruleEffectRows = (effects) => {
+    const ruleEffectRows = (o, k = 'effects', path = '') => {
+      const [effects, rerender] = lateList(o, k);
       const box = h('div', { class: 'sce-sub sce-rules-effect-rows' });
       const nonListVars = schema.vars.filter((v) => v.type !== 'list');
       const listVars = schema.vars.filter((v) => v.type === 'list');
@@ -32693,6 +33091,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         ));
       });
 
+      if (path) [...box.children].forEach((row, i) => row.setAttribute('data-sce-validation-path', `${path}[${i}]`));   // 줄마다 [이 위치로 이동]이 찾는 자리
       const btnRow = h('div', { class: 'sce-row sce-rules-effect-add' });
       btnRow.appendChild(h('button', {
         class: 'sce-btn sce-add', style: 'flex:1',
@@ -32799,7 +33198,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       '매 턴 자동 처리',
       '수입·소비·회복처럼 매 턴 반복되는 시스템 효과예요. 시간 체계가 켜져 있으면 turn_hour·turn_day(이번 정산에서 흐른 시간)를 곱해 시간당 소모로 쓸 수 있어요 — 예: hunger - turn_hour * 5. 시간이 안 흐른 턴은 0이라 안 깎여요.',
       h('div', { class: 'sce-rules-ticks' },
-        ruleEffectRows(schema.rules.onTurn)),
+        ruleEffectRows(schema.rules, 'onTurn', '$.rules.onTurn')),
     );
 
     wrap.appendChild(section(
@@ -32930,7 +33329,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           ),
           h('div', { class: 'sce-rules-effect-block' },
             h('div', { class: 'sce-rules-subtitle' }, '발동 효과'),
-            ruleEffectRows(ev.effects = ev.effects || []),
+            ruleEffectRows(ev),
           ),
           field('AI 통지',
             bindInput(ev.notify, (x) => { ev.notify = x || undefined; rerender(); },
@@ -33006,9 +33405,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const gOn = !!(re.gauge && typeof re.gauge === 'object' && !Array.isArray(re.gauge));
     const cdUnit = gOn && timeConfig(schema) ? '일' : '턴';
     const gRate = (k, ph) => bindInput(gOn ? (re.gauge[k] ?? '') : '', (x) => {
-      const t = String(x).trim(), n = Number(t);
-      if (!t) delete re.gauge[k]; else re.gauge[k] = isFinite(n) ? Math.max(0, n) : t;
-      rerender();
+      setOr(re.gauge, k, clip(readCalc(x), 0, Infinity)); rerender();
     }, { cls: 'sce-w-l', ph });
     randomList.appendChild(h('div', { class: 'sce-rules-random-config' },
       field('발동 방식',
@@ -33025,9 +33422,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         '날이 안 가는 대화 턴에도 조금씩 — 보통 0 (날이 안 가면 사건도 안 오는 게 자연스러워요)') : null,
       gOn ? field('흔들림 (%)',
         bindInput(Math.round((re.gauge.jitter ?? 0.5) * 100), (x) => {
-          const n = Number(String(x).trim());
-          if (String(x).trim() === '' || !isFinite(n)) delete re.gauge.jitter; else re.gauge.jitter = Math.max(0, Math.min(100, n)) / 100;
-          rerender();
+          const n = clip(readNum(x), 0, 100); setOr(re.gauge, 'jitter', n === null ? null : n / 100); rerender();
         }, { cls: 'sce-w-s', ph: '50' }),
         '50이면 차는 양이 ×0.5~×1.5 — 박자는 있되 달력처럼 딱 맞지 않게') : null,
       gOn ? field(`터진 뒤 쉬는 ${cdUnit === '일' ? '날' : '턴'}`,
@@ -33037,21 +33432,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       // 징조 선 (v1.14.1) — 비우면 표에 징조 글이 있을 때 80, 0이면 끔
       gOn ? field('징조가 비치는 선',
         bindInput(re.gauge.omenAt ?? '', (x) => {
-          const t = String(x).trim(), n = Number(t);
-          if (!t) delete re.gauge.omenAt; else if (isFinite(n)) re.gauge.omenAt = Math.max(0, Math.min(99, n));
-          rerender();
+          setOr(re.gauge, 'omenAt', clip(readNum(x), 0, 99)); rerender();
         }, { cls: 'sce-w-s', ph: '80' }),
         '게이지가 이 선을 넘으면 다음에 올 사건을 미리 하나 정하고, 그 사건의 "징조" 글을 메인에 이유 없는 징후로 깔아요. 비우면 80, 0이면 꺼요') : null,
       gOn ? null : field('턴당 발동 확률',
         bindInput(
           typeof re.chancePerTurn === 'string' ? re.chancePerTurn : Math.round((re.chancePerTurn ?? 0) * 100),
           (x) => {
-            const t = String(x).trim();
-            const n = Number(t);
-            if (!t) re.chancePerTurn = 0;
-            else if (isFinite(n)) re.chancePerTurn = Math.max(0, Math.min(100, n)) / 100;
-            else re.chancePerTurn = t;
-            rerender();
+            const v = /%$/.test(x.trim()) ? readNum(x) : readCalc(x);
+            re.chancePerTurn = typeof v === 'string' ? v : clip(v ?? 0, 0, 100) / 100; rerender();
           },
           { cls: 'sce-w-l', ph: '15 (%) 또는 식: 0.04 + hardship * 0.001' },
         ),
@@ -33090,7 +33479,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           ),
           h('div', { class: 'sce-rules-effect-block' },
             h('div', { class: 'sce-rules-subtitle' }, '발동 효과'),
-            ruleEffectRows(ev.effects = ev.effects || []),
+            ruleEffectRows(ev),
           ),
           field('AI 통지',
             bindInput(ev.notify, (x) => { ev.notify = x || undefined; rerender(); },
@@ -33257,33 +33646,30 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   function liveSetEditor(L, si, multi) {
     const box = h('div', { class: 'sce-live-set' });
-    L.tags = Array.isArray(L.tags) ? L.tags : [];
+    const [tags, tagsDone] = lateList(L, 'tags');
     if (multi) {
       box.appendChild(h('div', { class: 'sce-row' },
         pair(`${si + 1}번째 벌 id`, bindInput(L.id, (x) => { L.id = String(x).trim() || undefined; rerender(); }, { cls: 'sce-w-s', ph: 'interview' }),
           si === 0 ? '이벤트 트리거가 이 id로 불러요 — 첫 벌은 "켜기"(true)로도 불려요' : '이벤트 트리거가 이 id로 불러요. 추첨은 위 벌부터 차례로')));
     }
     const checkOpts = [['', '(없음)'], ...(schema.checks || []).map((k) => [k.id, `${k.label ?? k.id} (${k.id})`])];
-    const tagOpts = [['', '(없음 — 마지막 항목이 그냥 마지막)'], ...L.tags.filter((t) => t && t.id).map((t) => [t.id, t.id])];
+    const tagOpts = [['', '(없음 — 마지막 항목이 그냥 마지막)'], ...tags.filter((t) => t && t.id).map((t) => [t.id, t.id])];
     box.appendChild(h('div', { class: 'sce-block' },
       h('div', { class: 'sce-row' },
         pair('이름', bindInput(L.label, (x) => { L.label = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '선택지' }), '상태창 제목이 돼요 (예: 절대선택)'),
         pair('아이콘', bindInput(L.icon, (x) => { L.icon = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '⌛' })),
         pair('발동 확률', bindInput(L.chance ?? '', (x) => {
-          const t = String(x).trim(); if (!t) { delete L.chance; rerender(); return; }
-          const n = Number(t); L.chance = isFinite(n) ? Math.max(0, Math.min(1, n)) : t; rerender();
+          setOr(L, 'chance', clip(/%$/.test(x.trim()) ? readRate(x) : readCalc(x), 0, 1)); rerender();
         }, { cls: 'sce-w-m', ph: '0.3 또는 curse / 100' }), '매 전송 이 확률로 "이번 응답 뒤 선택지를 써라"를 걸어요. 식이면 변수를 읽어요 (0~1)'),
         pair('개수', bindInput(Array.isArray(L.count) ? L.count.join('~') : '', (x) => {
-          const m = String(x).match(/^\s*(\d)\s*[~\-]\s*(\d)\s*$/);
-          if (m) { const a = Math.max(2, Math.min(4, +m[1])); const b = Math.max(2, Math.min(4, +m[2])); L.count = [Math.min(a, b), Math.max(a, b)]; }
-          else delete L.count; rerender();
+          setOr(L, 'count', readRange(x, '2~3')?.map((n) => clip(Math.trunc(n), 2, 4))); rerender();
         }, { cls: 'sce-w-s', ph: '2~3' })),
       ),
       h('div', { class: 'sce-row' },
         pair('강제', bindSelect(L.strict === true ? 'last' : (L.strict || ''), [['', '안 함 — 고를 때까지 기다림'], ['last', '마지막 항목으로 (최악 규약)'], ['random', '열린 항목 중 무작위']],
           (x) => { if (x) L.strict = x; else delete L.strict; rerender(); }),
           '켜면 선택지 밖의 글을 보내도 그 턴에 시스템이 정해요 — 플레이어 글은 AI에게 안 가요'),
-        pair('타임아웃', bindInput(L.timeout ?? '', (x) => { const n = parseInt(x, 10); if (isFinite(n) && n >= 1) L.timeout = n; else delete L.timeout; rerender(); }, { cls: 'sce-w-s', ph: '턴' }),
+        pair('타임아웃', bindInput(L.timeout ?? '', (x) => { const n = whole(x); setOr(L, 'timeout', n >= 1 ? n : null); rerender(); }, { cls: 'sce-w-s', ph: '턴' }),
           '강제가 아닐 때 — 이 턴 수 안 고르면 마지막 항목 (최악 태그가 있으면 그 항목)'),
         pair('최악 태그', bindSelect(L.worst ?? '', tagOpts, (x) => { if (x) L.worst = x; else delete L.worst; rerender(); }),
           '보조가 이 태그를 하나 꼭 쓰고, 안 고르면 그 항목으로 흘러가요 (섞지 않으면 맨 끝에 둬요)'),
@@ -33299,14 +33685,14 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         '보조가 desc를 안 쓴 턴에 상태창 선택 블록 머리에 붙는 한 줄'),
     ));
     box.appendChild(h('div', { class: 'sce-hint' }, '태그 — 보조가 항목마다 붙이는 낱말. 결과는 전부 여기서 정해요 (판정·효과·AI 전달문). 태그가 없으면 라벨뿐이라 서사만 갈려요.'));
-    L.tags.forEach((t, ti) => {
+    tags.forEach((t, ti) => {
       box.appendChild(h('div', { class: 'sce-block' },
         h('div', { class: 'sce-row' },
           bindInput(t.id, (x) => { t.id = String(x).trim().slice(0, 16); rerender(); }, { cls: 'sce-w-s', ph: '태그 (예: 굴욕)' }),
           pair('뜻', bindInput(t.desc, (x) => { t.desc = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '보조에게 보이는 한 줄 (예: 남 앞에서 망신당하는 행동)' })),
           pair('판정', bindSelect(t.check ?? '', checkOpts, (x) => { if (x) t.check = x; else delete t.check; rerender(); }),
             (schema.checks || []).length ? '이 태그를 고르면 굴려요' : '[판정] 탭에서 먼저 만들면 고를 수 있어요'),
-          grip(L.tags, ti, rerender),
+          grip(tags, ti, rerender),
         ),
         fxRows(t),
         h('div', { class: 'sce-row' },
@@ -33316,7 +33702,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ));
     });
     box.appendChild(h('div', { class: 'sce-row' },
-      h('button', { class: 'sce-btn sce-add', style: 'flex:1', onclick: () => { L.tags.push({ id: '', effects: [] }); rerender(); } }, '+ 태그'),
+      h('button', { class: 'sce-btn sce-add', style: 'flex:1', onclick: () => { tags.push({ id: '', effects: [] }); tagsDone(); } }, '+ 태그'),
       h('button', { class: 'sce-btn sce-mini sce-danger', onclick: () => {
         if (confirm('보조가 쓰는 갈림길을 지울까요? (걸려 있던 선택지는 다음 전송에 풀립니다)')) {
           if (multi) { schema.liveChoices.splice(si, 1); if (!schema.liveChoices.length) delete schema.liveChoices; }
@@ -33782,7 +34168,6 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     const P = schema.party;
     const hasTabs = Array.isArray(P.tabs) && P.tabs.length > 0;
-    if (!hasTabs) P.slots = Array.isArray(P.slots) ? P.slots : [];
     const partyTabs = hasTabs ? P.tabs : [P];
     const partySlots = partyTabs.flatMap((t) => (Array.isArray(t.slots) ? t.slots : []));
     const partyItems = partyTabs.flatMap((t) => (Array.isArray(t.items) ? t.items : []));
@@ -33833,7 +34218,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ));
 
     // ── 슬롯·액션 편집 조각 (축약형과 탭 양쪽에서 재사용) ──
-    const allFlatSlots = () => (hasTabs ? P.tabs.flatMap((t) => (Array.isArray(t.slots) ? t.slots : [])) : P.slots);
+    const allFlatSlots = () => (hasTabs ? P.tabs.flatMap((t) => (Array.isArray(t.slots) ? t.slots : [])) : Array.isArray(P.slots) ? P.slots : []);
     const makeSlotVar = (label, names = []) => {
       const ids = new Set(schema.vars.map((v) => v.id));
       let id = 'party_slot', n = 2;
@@ -33884,6 +34269,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         const slotCard = h('div', {
           class: `sce-block sce-party-slot-card${moveFeedback ? ` is-just-moved moved-${moveFeedback.kind}` : ''}`
             + (newlyCreated ? ' is-newly-created' : ''),
+          'data-sce-validation-path': `${tabPath}.slots[${i}]`,
         },
           h('div', { class: 'sce-party-slot-head' },
             h('div', { class: 'sce-party-slot-identity' },
@@ -33996,7 +34382,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const list = () => (owner.items = Array.isArray(owner.items) ? owner.items : []);
       (owner.items || []).forEach((it, i) => {
         const def = schema.vars.find((v) => v.id === it.var);
-        frag.appendChild(h('div', { class: 'sce-block sce-party-item-card' },
+        frag.appendChild(h('div', { class: 'sce-block sce-party-item-card', 'data-sce-validation-path': `${tabPath}.items[${i}]` },
           h('div', { class: 'sce-row' },
             pair('변수', bindSelect(it.var ?? '', ints.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
               (x) => { it.var = x; rerender(); }), '레벨이 저장되는 int 변수'),
@@ -34004,10 +34390,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             pair('최대', bindInput(it.max, (x) => { it.max = numOrNull(x) ?? undefined; rerender(); }, { cls: 'sce-w-s', ph: def?.max != null ? String(def.max) : '5' }),
               'max 1이면 특성(해금)이 된다'),
             pair('비용', bindInput(it.cost, (x) => {
-              const t = String(x).trim();
-              if (!t) { delete it.cost; }
-              else { const n = Number(t); it.cost = isFinite(n) ? n : t; }
-              rerender();
+              setOr(it, 'cost', readCalc(x)); rerender();
             }, { cls: 'sce-w-m', ph: '1 또는 식: (skill+1)*10' }),
               '숫자 또는 표현식 — 식은 현재 레벨을 참조해 점증 비용을 만든다'),
             grip(owner.items, i, rerender),
@@ -34039,7 +34422,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     const convertToFormations = () => {
       if (Array.isArray(P.tabs) && P.tabs.length) return;
-      P.tabs = [{ id: 'formation1', label: '편성표 1', slots: P.slots,
+      P.tabs = [{ id: 'formation1', label: '편성표 1', slots: Array.isArray(P.slots) ? P.slots : [],
         ...(P.actions ? { actions: P.actions } : {}),
         ...(P.items ? { items: P.items } : {}),
         ...(P.points ? { points: P.points } : {}),
@@ -34109,7 +34492,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }, `이 ${word} 삭제`);
 
     const partyPreviewMount = h('div', { class: 'sce-party-preview-mount' });
-    const formationEditor = h('section', { class: 'sce-party-formation-editor', role: 'tabpanel' },
+    const formationEditor = h('section', { class: 'sce-party-formation-editor', role: 'tabpanel', 'data-sce-validation-path': tabPath },
       h('div', { class: 'sce-party-formation-head' },
         pair(`${word} 이름`, formationName, '채팅 팝업에서 보이는 이름'),
         pair(apps ? '안내 한 줄' : '짧은 설명', formationNote, apps ? '무엇을 하는 화면인지 — 처음 하는 사람이 제일 먼저 읽어요' : '비워 두어도 됩니다'),
@@ -34422,9 +34805,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               { cls: 'sce-w-l', ph: 'finds >= 2 or day >= 30' }),
               '상태 조건이 참이 되면 이전 막에서 넘어와요. 플레이가 움직이는 변수를 사용하며 rand()는 쓸 수 없습니다.'),
             field('최소 체류', bindInput(a.minTurns, (x) => {
-              const n = parseInt(x, 10);
-              if (isFinite(n) && n > 0) a.minTurns = n; else delete a.minTurns;
-              rerender();
+              const n = whole(x); setOr(a, 'minTurns', n > 0 ? n : null); rerender();
             }, { cls: 'sce-w-s', ph: '0' }), '조건이 먼저 충족돼도 이전 막에서 최소한 머무를 턴 수예요.'))));
       } else {
         p.appendChild(h('section', { class: 'sce-scenario-act-section sce-scenario-progress is-first' },
@@ -34448,12 +34829,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           { cls: 'sce-w-l', ph: '(비워도 됨) [이야기] 수면 아래에서 무언가 움직이기 시작했다.' }),
           '막이 열리는 턴에 [이벤트] 줄로 모델에게 한 번 전달해요. 비워도 됩니다.', true)));
       // 전환 순간 1회 효과 — 이벤트 효과와 같은 형식·같은 편집 UI
-      a.onEnter = a.onEnter || [];
-      if (a.onEnter.length || i > 0) {
+      if (a.onEnter?.length || i > 0) {
         p.appendChild(h('section', { class: 'sce-scenario-act-section sce-scenario-effects' },
           h('div', { class: 'sce-scenario-group-title' }, '진입 효과'),
           h('div', { class: 'sce-scenario-effects-copy' }, '이 막이 열리는 순간에 한 번만 적용됩니다.'),
-          effectRows(schema, a.onEnter, rerender)));
+          fxRows(a, 'onEnter')));
       }
       wrap.appendChild(p);
     });
@@ -34581,7 +34961,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         box.appendChild(h('div', { class: 'sce-sheet-slot-row' },
           bindInput(s.id, (x) => { own(); s.id = x.trim(); rerender(); }, { cls: 'sce-sheet-slot-id', ph: '관계', title: '칸 이름' }),
           bindInput(s.desc, (x) => { own(); s.desc = x; rerender(); }, { cls: 'sce-sheet-slot-desc', ph: '주인공·주요 인물과의 사이', title: '무엇 — 보조 AI가 이 칸에 적을 것' }),
-          bindInput(s.max, (x) => { own(); s.max = Number(x); rerender(); }, { cls: 'sce-sheet-slot-max', type: 'number', title: `글자 상한 ${LIM.slotMaxMin}~${LIM.slotMaxMax}` }),
+          bindInput(s.max, (x) => { const n = readNum(x); if (n === null) unread(null, '글자 상한은 비울 수 없어요.'); own(); s.max = n; rerender(); }, { cls: 'sce-sheet-slot-max', type: 'number', title: `글자 상한 ${LIM.slotMaxMin}~${LIM.slotMaxMax}` }),
           del));
       });
       const add = addBtn('칸 더하기', () => { own(); arr.push({ id: `칸${arr.length + 1}`, desc: '', max: 150 }); rerender(); });
@@ -34619,10 +34999,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const num = (v, def) => (Number.isInteger(v) ? v : def);
     wrap.appendChild(section('⑤ 갱신 시점',
       bindCheck(sh.command !== false, (x) => { if (x) delete sh.command; else sh.command = false; rerender(); }, '/시트 명령 — 할 말 뒤에 /시트 · /시트 이름 (이번 응답 뒤에 갱신, 턴 없이는 현황 패널 [지금 갱신])'),
-      field('N턴마다', bindInput(num(sh.every, 0), (x) => { const n = Number(x); if (!n) delete sh.every; else sh.every = n; rerender(); }, { cls: 'sce-w-s sce-sheet-every', type: 'number' }),
+      field('N턴마다', bindInput(num(sh.every, 0), (x) => { setOr(sh, 'every', readNum(x) || null); rerender(); }, { cls: 'sce-w-s sce-sheet-every', type: 'number' }),
         `0 = 끔(기본). 마지막 갱신 시도(버튼·명령 포함, 실패해도)부터 다시 세요. 0~${LIM.everyMax}`),
       // 빈 칸·숫자 아닌 값은 기본(5)으로 — Number('')는 0이라 "간격 없음"으로 읽혔다
-      field('자동 갱신 최소 간격(턴)', bindInput(num(sh.minGap, 5), (x) => { const n = Number(x); if (String(x).trim() === '' || !Number.isFinite(n) || n === 5) delete sh.minGap; else sh.minGap = n; rerender(); }, { cls: 'sce-w-s sce-sheet-mingap', type: 'number' }),
+      field('자동 갱신 최소 간격(턴)', bindInput(num(sh.minGap, 5), (x) => { const n = readNum(x); setOr(sh, 'minGap', n === 5 ? null : n); rerender(); }, { cls: 'sce-w-s sce-sheet-mingap', type: 'number' }),
         `N턴마다·일단락 신호에만 걸려요 (기본 5 — 비우면 기본, 0~${LIM.minGapMax})`),
       bindCheck(sh.moment === true, (x) => { if (x) sh.moment = true; else delete sh.moment; rerender(); }, '일단락 신호 — 큰 사건이 끝났다고 보조 AI가 알리면 갱신 (켜면 시트가 실린 턴마다 보조 호출이 돌아요)'),
       bindCheck(sh.notes !== false, (x) => { if (x) delete sh.notes; else sh.notes = false; rerender(); }, '매 턴 메모 — 보조 AI가 어차피 도는 턴에 "시트에 남길 일"을 한 줄씩 (호출은 안 늘어요)'),
@@ -34679,7 +35059,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     list.forEach((s, i) => {
       if (!s || typeof s !== 'object') return;
-      s.tiers = Array.isArray(s.tiers) ? s.tiers : [];
+      const [tiers, tiersDone] = lateList(s, 'tiers');
       const kind = secretMod.KINDS.includes(s.kind) ? s.kind : 'person';
       const sid = s.id || `secret${i + 1}`;
       const card = h('article', { class: 'sce-board-section', 'data-sce-validation-path': `$.secrets[${i}]` });
@@ -34706,7 +35086,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const tiersBox = h('div', { class: 'sce-board-stack sce-board-workgroup' });
       tiersBox.appendChild(h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '밝혀지는 순서'),
         h('span', {}, '낮은 단계부터 누적으로 공개돼요. 높은 단계 조건이 먼저 참이 되면 그 아래도 함께 열리고, 한 번 열리면 안 닫혀요.')));
-      s.tiers.forEach((t, j) => {
+      tiers.forEach((t, j) => {
         if (!t || typeof t !== 'object') return;
         const row = h('div', { class: 'sce-board-field-grid', 'data-sce-validation-path': `$.secrets[${i}].tiers[${j}]` });
         row.appendChild(h('div', { class: 'sce-board-toggle-copy is-wide' },
@@ -34724,10 +35104,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '이 단계가 열리면 모델에게 가는 글. 열리기 전엔 프롬프트 어디에도 없어요.', true));
         row.appendChild(field('열릴 때 통지', bindInput(t.notify, (x) => { t.notify = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '[비밀] 리나가 과거를 조금 털어놓았다.' }), '다음 전송에 한 줄로 실려요. 비워도 돼요.', true));
-        row.appendChild(h('div', { class: 'is-wide' }, grip(s.tiers, j, rerender)));
+        row.appendChild(h('div', { class: 'is-wide' }, grip(tiers, j, rerender)));
         tiersBox.appendChild(row);
       });
-      tiersBox.appendChild(addBtn('단계 추가', () => { s.tiers.push({ when: '', text: '' }); rerender(); }));
+      tiersBox.appendChild(addBtn('단계 추가', () => { tiers.push({ when: '', text: '' }); tiersDone(); }));
       body.appendChild(tiersBox);
       card.appendChild(body);
       wrap.appendChild(card);
@@ -34755,7 +35135,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const list = Array.isArray(schema.fronts) ? schema.fronts : [];
     const unit = timeConfig(schema) ? '일' : '턴';
     const newFront = (n) => ({ id: `front${n}`, about: '', rate: 3, stages: [{ at: 30, hint: '' }, { at: 60, backstage: '' }, { at: 90, surface: '' }] });
-    const numOrExpr = (x) => { const t = String(x ?? '').trim(); if (!t) return undefined; const n = Number(t); return Number.isFinite(n) ? n : t; };
+    const numOrExpr = (x) => readCalc(x) ?? undefined;
 
     wrap.appendChild(h('header', { class: 'sce-board-head' }, h('div', {},
       h('h3', {}, '무대 뒤'),
@@ -34780,7 +35160,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     list.forEach((f, i) => {
       if (!f || typeof f !== 'object') return;
-      f.stages = Array.isArray(f.stages) ? f.stages : [];
+      const [stages, stagesDone] = lateList(f, 'stages');
       const fid = f.id || `front${i + 1}`;
       const sched = engine.frontIdleSchedule(f);
       const card = h('article', { class: 'sce-board-section', 'data-sce-validation-path': `$.fronts[${i}]` });
@@ -34801,20 +35181,20 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           { cls: 'sce-w-s', ph: '3' }), `작중 ${unit}마다 오르는 양. 숫자 또는 식(난이도 변수).`),
         field('흐르는 조건', bindInput(f.when, (x) => { f.when = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '(비우면 처음부터) power_known and met_dianne' }), '거짓인 동안은 멈춰요. rand()는 안 돼요.', true),
-        field('최대', bindInput(f.max ?? '', (x) => { const n = Number(x); if (x !== '' && Number.isFinite(n) && n > 0) f.max = n; else delete f.max; rerender(); },
+        field('최대', bindInput(f.max ?? '', (x) => { const n = readNum(x); setOr(f, 'max', n > 0 ? n : null); rerender(); },
           { cls: 'sce-w-s', ph: '100' }), '시계 상한.'),
-        field('시작값', bindInput(f.init ?? '', (x) => { const n = Number(x); if (x !== '' && Number.isFinite(n) && n >= 0) f.init = n; else delete f.init; rerender(); },
+        field('시작값', bindInput(f.init ?? '', (x) => { const n = readNum(x); setOr(f, 'init', n >= 0 ? n : null); rerender(); },
           { cls: 'sce-w-s', ph: '0' }), '이미 진행 중인 음모면 올려 두세요.')));
 
       const stagesBox = h('div', { class: 'sce-board-stack sce-board-workgroup' });
       stagesBox.appendChild(h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '문턱'),
         h('span', {}, '시계가 문턱을 넘으면 그 단계가 열려요(안 닫힘). 징후는 이유 없이 깔리고, 밑작업은 표면화가 올 때까지 숨어 있다가 그때 한꺼번에 열려요.')));
-      f.stages.forEach((st, j) => {
+      stages.forEach((st, j) => {
         if (!st || typeof st !== 'object') return;
         const when = sched && sched[j] != null ? ` — 방치하면 ${sched[j]}${unit}째` : '';
         const row = h('div', { class: 'sce-board-field-grid', 'data-sce-validation-path': `$.fronts[${i}].stages[${j}]` });
         row.appendChild(h('div', { class: 'sce-board-toggle-copy is-wide' }, h('strong', {}, `${j + 1}단계${when}`)));
-        row.appendChild(field('문턱', bindInput(st.at ?? '', (x) => { const n = Number(x); if (Number.isFinite(n)) st.at = n; rerender(); },
+        row.appendChild(field('문턱', bindInput(st.at ?? '', (x) => { const n = readNum(x); if (n === null) unread(null, '문턱은 비울 수 없어요. 예: 30'); st.at = n; rerender(); },
           { cls: 'sce-w-s', ph: '30' }), '시계가 이 값에 닿으면 열려요.'));
         row.appendChild(field('징후', bindArea(st.hint, (x) => { st.hint = x || undefined; rerender(); },
           '신전 앞 구호소가 요즘 자주 문을 닫는다.'), '모델에게 매 턴 깔리는 겉모습 — 이유는 쓰지 마세요.', true));
@@ -34822,16 +35202,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '대신관이 구호 자금을 빼돌려 추기경단을 매수했다.'), '무대 뒤에서 벌어진 일. 표면화가 올 때까지 프롬프트 어디에도 없어요.', true));
         row.appendChild(field('표면화', bindInput(st.surface, (x) => { st.surface = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '성녀를 이단 심문에 회부한다는 공고가 붙었다.' }), '사건이 터지는 통지 한 줄 — 이때 밑작업이 모델에게 열려요.', true));
-        st.effects = Array.isArray(st.effects) ? st.effects : [];
         row.appendChild(h('div', { class: 'is-wide' }, h('small', {}, '결과 (문턱을 넘는 턴에 한 번 — 다른 줄기가 읽을 플래그)'),
-          effectRows(schema, st.effects, rerender)));
-        row.appendChild(h('div', { class: 'is-wide' }, grip(f.stages, j, rerender)));
+          fxRows(st)));
+        row.appendChild(h('div', { class: 'is-wide' }, grip(stages, j, rerender)));
         stagesBox.appendChild(row);
       });
       stagesBox.appendChild(addBtn('문턱 추가', () => {
-        const last = f.stages.length ? Number(f.stages[f.stages.length - 1].at) || 0 : 0;
-        f.stages.push({ at: Math.min(Number(f.max) || 100, last + 20) });
-        rerender();
+        const last = stages.length ? Number(stages[stages.length - 1].at) || 0 : 0;
+        stages.push({ at: Math.min(Number(f.max) || 100, last + 20) });
+        stagesDone();
       }));
       body.appendChild(stagesBox);
       card.appendChild(body);
@@ -34857,10 +35236,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         nums.filter((v) => v.id !== SH.currency && !taken(EX).includes(v.id)).map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
         (x) => { EX.var = x; setEx(exArr); }), '상점 통화와 맞바꿀 다른 숫자 지갑 (예: 코인 ↔ 현금)'),
       shopField('환율', bindInput(EX.rate ?? '', (x) => {
-        const n = parseFloat(x); if (isFinite(n) && n > 0) { EX.rate = n; setEx(exArr); }
+        const n = readNum(x); if (!(n > 0)) unread(null, '환율은 0보다 큰 숫자예요. 예: 1000'); EX.rate = n; setEx(exArr);
       }, { cls: 'sce-w-s', ph: '1000' }), '통화 1 = 상대 지갑 얼마'),
       shopField('수수료', bindInput(EX.spread ?? '', (x) => {
-        const n = parseFloat(x); if (isFinite(n)) EX.spread = Math.max(0, Math.min(0.9, n)); else delete EX.spread; setEx(exArr);
+        setOr(EX, 'spread', clip(readRate(x), 0, 0.9)); setEx(exArr);
       }, { cls: 'sce-w-s', ph: '0.2' }), '살 때 ×(1+s), 팔 때 ×(1-s) — 계산은 전부 시스템'),
       shopField('창구 이름', bindInput(EX.label ?? '', (x) => {
         if (x) EX.label = x; else delete EX.label; setEx(exArr);
@@ -35001,11 +35380,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const st = { name };
       if (cat) st.cat = cat;
       if (grade) st.grade = grade;
-      if (price !== undefined && price !== '' && isFinite(Number(price))) st.price = Number(price);
+      setOr(st, 'price', readNum(price));
       if (note) st.note = note;
       out.push(st);
     }
-    return out.slice(0, 20);
+    if (out.length > 20) unread(null, `상시 재고는 20줄까지예요 — ‘${out[20].name}’부터 넘쳐요.`);   // 전엔 말없이 잘랐다
+    return out;
   }
   function shopFieldBlock(SH, nums, lists) {
     // 상점 하나의 설정 섹션 묶음 — 개조본 6단 뼈대(v1.7.13) 위에 우리 칸을 되살렸다:
@@ -35019,15 +35399,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           shopField('지갑', bindSelect(SH.currency ?? '', nums.map(varOpt),
             (x) => { SH.currency = x; rerender(); }), '결제에 쓰는 숫자 변수'),
           shopField('진열 상한', bindInput(SH.maxStock ?? '', (x) => {
-            const n = parseInt(x, 10); if (isFinite(n)) SH.maxStock = Math.max(4, Math.min(48, n)); else delete SH.maxStock; rerender();
+            setOr(SH, 'maxStock', clip(whole(x), 4, 48)); rerender();
           }, { cls: 'sce-w-s', ph: '18' }), '한 번에 유지할 진열 상품 수예요. 4~48 사이로 설정해요.'),
           shopField('카테고리당 개수', bindInput(Array.isArray(SH.perCat) ? SH.perCat.join('~') : '', (x) => {
-            const m = x.match(/^\s*(\d+)\s*[~\-]\s*(\d+)\s*$/);
-            if (m) {
-              const lo = Math.max(1, Math.min(9, parseInt(m[1], 10)));
-              SH.perCat = [lo, Math.max(lo, Math.min(9, parseInt(m[2], 10)))];
-            } else delete SH.perCat;
-            rerender();
+            setOr(SH, 'perCat', readRange(x, '4~6')?.map((n) => clip(Math.trunc(n), 1, 9))); rerender();
           }, { cls: 'sce-w-s', ph: '4~6' }), '입고 지시가 "카테고리마다 N~M개씩"이 됩니다 (비우면 총량 지시)'),
           shopField('구매품 목록', bindSelect(SH.buyTo ?? '', lists.map(varOpt),
             (x) => { SH.buyTo = x; rerender(); }), '산 물건이 들어갈 list 변수'),
@@ -35047,12 +35422,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             '상품에 사용할 수 있는 등급 이름을 쉼표로 구분해요.', true),
           shopField('가격 밴드', bindInput(SH.bands ? Object.entries(SH.bands).map(([g, [a, b]]) => `${g} ${a}~${b}`).join(', ') : '',
             (x) => {
-              const bands = {};
-              for (const seg of x.split(',')) {
-                const m = seg.trim().match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*~\s*(\d+(?:\.\d+)?)$/); // 소수 밴드도 (v1.14.9 — 전엔 0.5~3이 안 걸려 조용히 삭제됐다)
-                if (m) bands[m[1]] = [Number(m[2]), Number(m[3])];
-              }
-              if (Object.keys(bands).length) SH.bands = bands; else delete SH.bands; rerender();
+              setOr(SH, 'bands', readBands(x)); rerender();
             }, { cls: 'sce-w-full', ph: '일반 1~60, 레어 60~400, 유니크 400~3000' }),
             '등급별 최소~최대 가격이에요. 진열가는 시스템이 이 범위 안으로 제한해요 (뇌절 방지의 본체).', true),
           // 시세 (v1.7.8) — 식 하나. 카테고리별 { 칸: 식, '*': 기본 }은 JSON 관리자에서
@@ -35062,12 +35432,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           }, { cls: 'sce-w-full', ph: "market == '품귀' ? 1.5 : 1" }),
             '진열가·매입가에 곱한다 (0.2~5로 묶임). 상태가 바뀌면 같은 재고의 값이 바로 달라진다. 카테고리별은 JSON 관리자에서 { "소재": "식", "*": "식" }', true),
           shopField('표기 단위', bindInput((Array.isArray(SH.units) ? SH.units : []).map((u) => `${u.label}=${u.ratio}`).join(', '), (x) => {
-            const arr = [];
-            for (const seg of x.split(',')) {
-              const m = seg.trim().match(/^(.+?)\s*=\s*(\d+)$/);
-              if (m) arr.push({ label: m[1], ratio: Number(m[2]) });
-            }
-            if (arr.length) SH.units = arr.slice(0, 4); else delete SH.units; rerender();
+            const arr = readUnits(x); if (arr && arr.length > 4) unread(null, `단위는 4개까지예요 — ‘${arr[4].label}’부터 넘쳐요.`);
+            setOr(SH, 'units', arr); rerender();
           }, { cls: 'sce-w-full', ph: '골드=10000, 실버=100, 코퍼=1 (비우면 숫자 그대로)' }),
             '지갑·가격 표기를 단위 사다리로 쪼갭니다 (123456 → 12골드 34실버 56코퍼). 지갑·계산은 여전히 최소 단위(ratio 1) 정수 하나 — 단위마다 지갑 변수를 쪼개지 마세요', true),
           // 상시 재고 (v1.7.14) — 보조가 못 빼는 고정 진열. 패널은 "늘 있는 것 / 오늘의 물건" 두 묶음
@@ -35082,7 +35448,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             [['', '(없음 — 판매 창구 닫힘)'], ...lists.map(varOpt)],
             (x) => { if (x) SH.sellFrom = x; else delete SH.sellFrom; rerender(); }), '팔 물건을 꺼낼 list 변수'),
           shopField('매입률', bindInput(SH.sellRate ?? '', (x) => {
-            const n = parseFloat(x); if (isFinite(n)) SH.sellRate = Math.max(0.1, Math.min(1, n)); else delete SH.sellRate; rerender();
+            setOr(SH, 'sellRate', clip(readRate(x), 0.1, 1)); rerender();
           }, { cls: 'sce-w-s', ph: '0.5' }), '감정가 대비 지급 비율이에요. 시세판에 있는 물건은 표시된 시세를 그대로 사용해요.'))),
 
       shopSection('04', '환전 설정', '상점 통화와 다른 숫자 지갑을 맞바꾸는 보조 창구예요. 지갑이 여럿이면(원·달러·엔) 창구를 지갑마다 하나씩 (최대 4).',
@@ -35150,21 +35516,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
     const Q = schema.questBoard;
     const pairStr = (v) => (Array.isArray(v) ? v.join('~') : '');
-    const parsePair = (x, lo, hi) => {
-      const m = String(x).match(/^\s*(\d+)\s*[~\-]\s*(\d+)\s*$/);
-      if (!m) return null;
-      const a = Math.max(lo, Math.min(hi, parseInt(m[1], 10))); const b = Math.max(lo, Math.min(hi, parseInt(m[2], 10)));
-      return [Math.min(a, b), Math.max(a, b)];
-    };
+    const parsePair = (x, lo, hi) => readRange(x)?.map((n) => clip(Math.trunc(n), lo, hi));
     const fxStr = (arr) => (Array.isArray(arr) ? arr : []).map((e) => `${e?.set ?? ''} = ${e?.expr ?? ''}`).join('; ');
-    const parseFx = (x) => {
-      const out = [];
-      for (const seg of String(x).split(';')) {
-        const m = seg.trim().match(/^([A-Za-z_][\w]*)\s*=\s*(.+)$/);
-        if (m) out.push({ set: m[1], expr: m[2].trim() });
-      }
-      return out;
-    };
     wrap.appendChild(h('header', { class: 'sce-board-head' },
       h('div', {}, h('h3', {}, '의뢰판'),
         h('p', {}, '표시 정보, 게시 규격, 보충 주기, 수락·취소 효과를 순서대로 설정해요.')),
@@ -35196,26 +35549,21 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         }, { cls: 'sce-w-full', ph: '심부름, 기초, 필드, 위험, 중대' }),
           '쉼표로 구분해 허용할 등급 이름을 적어요. 목록 밖 등급은 시스템이 거부해요.', true),
         field('보수 밴드', bindInput(Q.bands ? Object.entries(Q.bands).map(([g, [a, b]]) => `${g} ${a}~${b}`).join(', ') : '', (x) => {
-          const bands = {};
-          for (const seg of x.split(',')) {
-            const m = seg.trim().match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*~\s*(\d+(?:\.\d+)?)$/); // 소수 밴드도 (v1.14.9 — 전엔 0.5~3이 안 걸려 조용히 삭제됐다)
-            if (m) bands[m[1]] = [Number(m[2]), Number(m[3])];
-          }
-          if (Object.keys(bands).length) Q.bands = bands; else delete Q.bands; rerender();
+          setOr(Q, 'bands', readBands(x)); rerender();
         }, { cls: 'sce-w-full', ph: '심부름 50~200, 기초 150~500, 필드 500~1500' }),
           '각 등급의 최소~최대 보수를 시스템이 강제해 과도한 보상을 막아요.', true))));
 
     wrap.appendChild(section('03', '게시 흐름', '의뢰가 붙어 있는 기간과 새 의뢰를 보충하는 시점을 조절해요.',
       h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
-        field('기한 범위', bindInput(pairStr(Q.days), (x) => { const p = parsePair(x, 1, 365); if (p) Q.days = p; else delete Q.days; rerender(); },
+        field('기한 범위', bindInput(pairStr(Q.days), (x) => { setOr(Q, 'days', parsePair(x, 1, 365)); rerender(); },
           { cls: 'sce-w-s', ph: '1~30' }), '수락 후 완료까지 허용할 일수예요.'),
-        field('게시 유지', bindInput(pairStr(Q.postDays), (x) => { const p = parsePair(x, 1, 365); if (p) Q.postDays = p; else delete Q.postDays; rerender(); },
+        field('게시 유지', bindInput(pairStr(Q.postDays), (x) => { setOr(Q, 'postDays', parsePair(x, 1, 365)); rerender(); },
           { cls: 'sce-w-s', ph: '3~10' }), '이 기간이 지나면 게시물만 내려가요. 시간 체계가 없으면 턴 수로 계산해요.'),
-        field('게시 상한', bindInput(Q.maxOffers ?? '', (x) => { const n = parseInt(x, 10); if (isFinite(n)) Q.maxOffers = Math.max(3, Math.min(12, n)); else delete Q.maxOffers; rerender(); },
+        field('게시 상한', bindInput(Q.maxOffers ?? '', (x) => { setOr(Q, 'maxOffers', clip(whole(x), 3, 12)); rerender(); },
           { cls: 'sce-w-s', ph: '6' }), '동시에 붙어 있을 수 있는 의뢰 수예요. 3~12.'),
-        field('보충 기준', bindInput(Q.minOffers ?? '', (x) => { const n = parseInt(x, 10); if (isFinite(n)) Q.minOffers = Math.max(0, Math.min(12, n)); else delete Q.minOffers; rerender(); },
+        field('보충 기준', bindInput(Q.minOffers ?? '', (x) => { setOr(Q, 'minOffers', clip(whole(x), 0, 12)); rerender(); },
           { cls: 'sce-w-s', ph: '2' }), '게시 수가 이 값 아래로 내려가면 다음 보충 시점에 채워요.'),
-        field('보충 간격', bindInput(Q.refillEvery ?? '', (x) => { const n = parseInt(x, 10); if (isFinite(n)) Q.refillEvery = Math.max(1, Math.min(20, n)); else delete Q.refillEvery; rerender(); },
+        field('보충 간격', bindInput(Q.refillEvery ?? '', (x) => { setOr(Q, 'refillEvery', clip(whole(x), 1, 20)); rerender(); },
           { cls: 'sce-w-s', ph: '3' }), '새 의뢰를 확인하는 턴 간격이에요. 1~20.'),
         h('div', { class: 'sce-board-toggle' },
           h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '메인 서사에 게시 목록 전달'),
@@ -35224,9 +35572,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     wrap.appendChild(section('04', '수락과 취소', '버튼을 눌렀을 때 함께 바뀔 변수를 식으로 지정해요.',
       h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
-        field('수락 효과', bindInput(fxStr(Q.accept), (x) => { const a = parseFx(x); if (a.length) Q.accept = a; else delete Q.accept; rerender(); },
+        field('수락 효과', bindInput(fxStr(Q.accept), (x) => { setOr(Q, 'accept', readSets(x)); rerender(); },
           { cls: 'sce-w-l', ph: 'stamina = stamina - 5; renown = renown + 1' }), '세미콜론으로 나눠 여러 효과를 쓸 수 있고 pay·days·grade를 읽을 수 있어요.'),
-        field('취소 효과', bindInput(fxStr(Q.cancel), (x) => { const a = parseFx(x); if (a.length) Q.cancel = a; else delete Q.cancel; rerender(); },
+        field('취소 효과', bindInput(fxStr(Q.cancel), (x) => { setOr(Q, 'cancel', readSets(x)); rerender(); },
           { cls: 'sce-w-l', ph: 'renown = max(renown - 3, 0)' }), scalars.length ? `사용 가능한 변수: ${scalars.slice(0, 8).map((v) => v.id).join(', ')}${scalars.length > 8 ? ' …' : ''}` : '효과에 사용할 일반 변수가 없어요.'))));
 
     wrap.appendChild(section('05', '게시 지침과 노출', '어떤 의뢰가 만들어지고 어느 장소에서 버튼이 보일지 정해요.',
@@ -35306,7 +35654,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const allSheets = () => [M, ...(Array.isArray(M.sheets) ? M.sheets : []).filter((x) => x && typeof x === 'object' && !Array.isArray(x))];
     if (mapSheet !== 'main' && !moreSheets.some((x) => x.id === mapSheet)) mapSheet = 'main';
     const S = mapSheet === 'main' ? M : moreSheets.find((x) => x.id === mapSheet);
-    const isMain = S === M;
+    const isMain = S === M, sheetPath = isMain ? '$.map' : `$.map.sheets[${(M.sheets || []).indexOf(S)}]`;
     const sheetOpts = [['main', `첫 장 — ${M.label || '지도'}`], ...moreSheets.map((x) => [x.id, `${x.label || x.id} (${x.id})`])];
     const ownerOf = (k) => (k === 'categories' ? M : S);
     const arrOf = (k) => { const o = ownerOf(k); return Array.isArray(o[k]) ? o[k] : (o[k] = []); };
@@ -35334,7 +35682,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const cats = (Array.isArray(M.categories) ? M.categories : []).map((c) => (typeof c === 'string' ? c : c?.label)).filter(Boolean);
     const mapFog = M.fog === true;
     const fogOn = (isMain ? M.fog : (S.fog ?? M.fog)) === true;   // 고친 장의 안개 (장마다 켜고 끌 수 있다)
-    const n2 = (x) => { const v = Number(x); return isFinite(v) ? Math.max(0, Math.min(100, Math.round(v * 10) / 10)) : null; };
+    const n2 = (x) => { const v = readNum(x); return v === null ? null : clip(Math.round(v * 10) / 10, 0, 100); };
     const numInput = (val, apply, ph = '') => bindInput(val ?? '', (x) => { const v = n2(x); apply(v); rerender(); }, { type: 'number', ph, cls: '' });
     const catSelect = (val, apply) => bindSelect(val ?? '', [['', '(분류 없음)'], ...cats.map((c) => [c, c])], (x) => { apply(x || undefined); rerender(); });
     // 공개 조건 — true(처음부터) / 없음(가 봐야) / 식
@@ -35379,7 +35727,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
         field('지도 이름', bindInput(M.label, (x) => { M.label = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '지도' }), '버튼과 패널 제목에 보여요.'),
         field('아이콘', bindInput(M.icon, (x) => { M.icon = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '🗺️' }), '버튼 아이콘이에요.'),
-        field('세로 비율', bindInput(M.ratio ?? '', (x) => { const r = Number(x); if (x !== '' && isFinite(r)) M.ratio = Math.max(0.4, Math.min(2.5, r)); else delete M.ratio; rerender(); },
+        field('세로 비율', bindInput(M.ratio ?? '', (x) => { setOr(M, 'ratio', clip(readNum(x), 0.4, 2.5)); rerender(); },
           { type: 'number', cls: 'sce-w-s', ph: '1' }), '세로 ÷ 가로. 1은 정사각, 1.3은 세로로 긴 지도예요.'),
         field('배경 그림', bindInput(M.bg, (x) => { M.bg = x.trim() || undefined; rerender(); }, { cls: 'sce-w-m', ph: '카드 에셋 이름 (선택)' }),
           '카드에 넣은 이미지 에셋 이름이에요. 비우면 종이 지도 바탕을 써요. 아래 미리보기에도 깔려서 그림을 보며 찍을 수 있어요.'),
@@ -35465,7 +35813,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             rerender();
           }, { cls: 'sce-w-s', ph: 'upper' }), 'sheet-id'), '영문·숫자·_·- . 문과 번들 조각이 이 이름으로 장을 찾아요 (main은 첫 장).'),
           field('배경 그림', bindInput(S.bg, (x) => { S.bg = x.trim() || undefined; rerender(); }, { cls: 'sce-w-m', ph: '카드 에셋 이름 (선택)' }), '이 장의 그림이에요. 아래 미리보기에도 깔려요.'),
-          field('세로 비율', bindInput(S.ratio ?? '', (x) => { const v = Number(x); if (x !== '' && isFinite(v)) S.ratio = Math.max(0.4, Math.min(2.5, v)); else delete S.ratio; rerender(); },
+          field('세로 비율', bindInput(S.ratio ?? '', (x) => { setOr(S, 'ratio', clip(readNum(x), 0.4, 2.5)); rerender(); },
             { type: 'number', cls: 'sce-w-s', ph: '1' }), '세로 ÷ 가로. 그림의 비율과 맞춰야 핀이 안 밀려요.'),
           field('안개', tag(bindSelect(S.fog === true ? 'on' : S.fog === false ? 'off' : '', [['', `지도 설정 따름 (지금: ${mapFog ? '켬' : '끔'})`], ['on', '켬'], ['off', '끔']],
             (x) => { if (x === 'on') S.fog = true; else if (x === 'off') S.fog = false; else delete S.fog; rerender(); }), 'sheet-fog'), '이 장만 따로 정할 수 있어요 (도시는 다 보이고 던전만 안개).'),
@@ -35555,16 +35903,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     // 분류
     const catRows = h('div', { class: 'sce-map-rows' });
-    (Array.isArray(M.categories) ? M.categories : []).forEach((c, i) => {
-      if (typeof c === 'string') M.categories[i] = c = { label: c };
+    (Array.isArray(M.categories) ? M.categories : []).forEach((x, i) => {
+      const c = x && typeof x === 'object' ? x : { label: String(x ?? '') };   // 글로만 적은 분류는 고칠 때 묶음으로 바꾼다
       catRows.appendChild(h('div', { class: 'sce-map-row' }, h('div', { class: 'sce-map-row-main' },
         bindInput(c.label, (x) => {
           const old = c.label; const t = x.trim(); if (!t) return;
-          c.label = t;
+          c.label = t; M.categories[i] = c;
           for (const X of allSheets()) for (const k of ['places', 'zones']) for (const e of (Array.isArray(X[k]) ? X[k] : [])) if (e && e.cat === old) e.cat = t; // 이름이 열쇠 — 전 장에서 같이 바꾼다
           rerender();
         }, { cls: 'sce-w-m', ph: '분류 이름' }),
-        bindInput(c.color || mapMod.PALETTE[i % mapMod.PALETTE.length], (x) => { c.color = x; rerender(); }, { type: 'color', cls: '' }),
+        bindInput(c.color || mapMod.PALETTE[i % mapMod.PALETTE.length], (x) => { c.color = x; M.categories[i] = c; rerender(); }, { type: 'color', cls: '' }),
         delBtn('categories', i))));
     });
     wrap.appendChild(section('04', '분류', '지도 위 분류 단추(전체/권력/유흥…)와 핀 색이에요. 없어도 돼요.',
@@ -35578,7 +35926,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const zoneRows = h('div', { class: 'sce-map-rows' });
     (S.zones || []).forEach((z, i) => {
       if (!z || typeof z !== 'object') return;
-      zoneRows.appendChild(h('div', { class: `sce-map-row${mapSel === `z${i}` ? ' is-sel' : ''}` },
+      zoneRows.appendChild(h('div', { class: `sce-map-row${mapSel === `z${i}` ? ' is-sel' : ''}`, 'data-sce-validation-path': `${sheetPath}.zones[${i}]` },
         h('div', { class: 'sce-map-row-main' },
           bindInput(z.label, (x) => { const t = x.trim(); if (t) z.label = t; rerender(); }, { cls: 'sce-w-m', ph: '구역 이름' }),
           cats.length ? catSelect(z.cat, (x) => { if (x) z.cat = x; else delete z.cat; }) : null,
@@ -35606,7 +35954,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const placeRows = h('div', { class: 'sce-map-rows' });
     (S.places || []).forEach((pl, i) => {
       if (!pl || typeof pl !== 'object') return;
-      placeRows.appendChild(h('div', { class: `sce-map-row${mapSel === `p${i}` ? ' is-sel' : ''}` },
+      placeRows.appendChild(h('div', { class: `sce-map-row${mapSel === `p${i}` ? ' is-sel' : ''}`, 'data-sce-validation-path': `${sheetPath}.places[${i}]` },
         h('div', { class: 'sce-map-row-main' },
           bindInput(pl.name, (x) => { const t = x.trim(); if (t) { renameStop(pl.name, t); pl.name = t; } rerender(); }, { cls: 'sce-w-m', ph: '장소 이름' }),
           bindInput(pl.sub, (x) => { pl.sub = x.trim() || undefined; rerender(); }, { cls: 'sce-w-s', ph: '부제 (御所)' }),
@@ -35631,7 +35979,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const DIR_OPTS = Object.entries(mapMod.DIRS).map(([k, a]) => [k, `${a} ${k}`]);
     (S.exits || []).forEach((e, i) => {
       if (!e || typeof e !== 'object') return;
-      exitRows.appendChild(h('div', { class: 'sce-map-row' }, h('div', { class: 'sce-map-row-main' },
+      exitRows.appendChild(h('div', { class: 'sce-map-row', 'data-sce-validation-path': `${sheetPath}.exits[${i}]` }, h('div', { class: 'sce-map-row-main' },
         bindInput(e.label, (x) => { const t = x.trim(); if (t) { renameStop(e.label, t); e.label = t; } rerender(); }, { cls: 'sce-w-m', ph: '이정표 (예: 에도)' }),
         bindSelect(e.dir ?? 'n', DIR_OPTS, (x) => { e.dir = x; rerender(); }),
         numInput(e.at, (x) => { if (x == null) delete e.at; else e.at = x; }, '자리(자동)'),
@@ -35739,20 +36087,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         // 범위 표기 = 자율형 (우리 쪽 v1.7.x — 개조본 이식 뒤 되살림)
         field('턴당 새 글', bindInput(
           Array.isArray(B.postsPerTurn) ? B.postsPerTurn.join('~') : (B.postsPerTurn ?? ''), (x) => {
-            const m = x.match(/^\s*(\d+)\s*[~\-]\s*(\d+)\s*$/);
-            if (m) {
-              const lo = Math.max(1, Math.min(6, parseInt(m[1], 10)));
-              B.postsPerTurn = [lo, Math.max(lo, Math.min(6, parseInt(m[2], 10)))];
-            } else {
-              const n = parseInt(x, 10);
-              if (isFinite(n)) B.postsPerTurn = Math.max(0, Math.min(6, n)); else delete B.postsPerTurn;
-            }
-            rerender();
+            const two = /[~\-–]/.test(x.trim().slice(1)) ? readRange(x, '4~5') : null;
+            setOr(B, 'postsPerTurn', two ? two.map((n) => clip(Math.trunc(n), 1, 6)) : clip(whole(x), 0, 6)); rerender();
           }, { cls: 'sce-w-s', ph: '2' }),
         '숫자(0~6) = 서사에 반응할 때만. "4~5"처럼 범위 = 매턴 그만큼, 대부분 주인공과 무관한 세계의 글 (자율형)'),
         field('보존 글 수', bindInput(B.maxPosts ?? '', (x) => {
-          const n = parseInt(x, 10); if (isFinite(n)) B.maxPosts = Math.max(4, Math.min(40, n));
-          else delete B.maxPosts; rerender();
+          setOr(B, 'maxPosts', clip(whole(x), 4, 40)); rerender();
         }, { cls: 'sce-w-s', ph: '20' }), '이 수를 넘으면 오래된 글부터 정리해요. 4~40 사이로 설정해요.'))));
 
     wrap.appendChild(section('02', '게시판 주제',
@@ -35797,9 +36137,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           rerender();
         }, { cls: 'sce-w-m', ph: '(비우면 끔) 예: 현재 화제' }), '기사 슬롯의 제목이에요. 비우면 기능이 꺼져요.'),
         B.hot ? field('갱신 주기(턴)', bindInput(B.hot.every ?? '', (x) => {
-          const n = parseInt(x, 10);
-          if (isFinite(n)) B.hot.every = Math.max(2, Math.min(20, n)); else delete B.hot.every;
-          rerender();
+          setOr(B.hot, 'every', clip(whole(x), 2, 20)); rerender();
         }, { cls: 'sce-w-s', ph: '5' }), '2~20턴. 비우면 5턴마다.') : null,
         B.hot ? field('기사 지침', bindArea(B.hot.guide, (x) => { B.hot.guide = x || undefined; rerender(); },
           '예: S랭크 헌터 동향, 게이트 브레이크 활약담, 협회 발표, 길드 스캔들 — 주인공과 무관한 세계급 화제'),
@@ -35910,10 +36248,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     wrap.appendChild(section('02', '선톡과 통신', '상대가 먼저 연락하는 빈도와 통신이 가능한 상황을 정해요.',
       h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
         field('선톡 확률', bindInput(M.firstChance ?? '', (x) => {
-          const n = parseFloat(x); if (isFinite(n)) M.firstChance = Math.max(0, Math.min(1, n)); else delete M.firstChance; rerender();
+          setOr(M, 'firstChance', clip(readRate(x), 0, 1)); rerender();
         }, { cls: 'sce-w-s', ph: '0.25' }), '턴마다 상대가 먼저 문자를 보낼 확률이에요. 0이면 선톡을 꺼요.'),
         field('선톡 쿨다운', bindInput(M.cooldown ?? '', (x) => {
-          const n = parseInt(x, 10); if (isFinite(n)) M.cooldown = Math.max(0, Math.min(20, n)); else delete M.cooldown; rerender();
+          setOr(M, 'cooldown', clip(whole(x), 0, 20)); rerender();
         }, { cls: 'sce-w-s', ph: '3' }), '같은 방이 다시 선톡하기까지 기다릴 턴 수예요.'),
         field('통신 조건', bindInput(M.when, (x) => { M.when = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '예: not in_gate (비우면 항상)' }),
@@ -36093,7 +36431,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
 
     const C = schema.calendar;
-    C.marks = Array.isArray(C.marks) ? C.marks : [];
+    const [marks, marksDone] = lateList(C, 'marks');
     const hasExpire = !!C.list && (schema.rules?.onTurn || []).some((r) => r && r.list === C.list && r.expire);
     const allowed = !!C.list && (schema.updater?.allow || []).some((a) => a.id === C.list);
     const calendarField = (label, control, help = '', wide = false) => h('label', {
@@ -36116,7 +36454,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('div', { class: 'sce-calendar-head-state' },
         h('span', { class: 'sce-tag' }, `${C.icon || '📅'} ${C.label || '달력'}`),
         h('span', { class: 'sce-tag' }, C.list ? '일정 등록 켜짐' : '보기 전용'),
-        h('span', { class: 'sce-tag' }, `기념일 ${C.marks.length}개`))));
+        h('span', { class: 'sce-tag' }, `기념일 ${marks.length}개`))));
 
     flow.appendChild(calendarSection('01', '기본 표시', '채팅에 보이는 버튼과 팝업 설명을 정합니다.',
       h('div', { class: 'sce-calendar-field-grid' },
@@ -36177,9 +36515,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('div', { class: 'sce-calendar-connections' }, ...scheduleConnections)));
 
     const marksHost = h('div', { class: 'sce-calendar-marks' });
-    if (!C.marks.length) marksHost.appendChild(h('div', { class: 'sce-calendar-marks-empty' },
+    if (!marks.length) marksHost.appendChild(h('div', { class: 'sce-calendar-marks-empty' },
       '등록된 날짜 표식이 없습니다. 한 번만 있는 사건이나 반복되는 생일·축제·정산일을 추가해 보세요.'));
-    C.marks.forEach((mk, i) => {
+    marks.forEach((mk, i) => {
       const repeatMode = mk.year != null ? 'once' : mk.month != null ? 'yearly'
         : mk.dom != null ? 'monthly' : mk.weekday ? 'weekly' : 'yearly';
       // 편집기에서는 한 방식만 저장한다. 예전 혼합 조합도 현재 선택 방식에 맞춰 정리한다.
@@ -36229,12 +36567,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           : [calendarField('요일', bindSelect(mk.weekday ?? tcfg.weekdays[0],
               tcfg.weekdays.map((w) => [w, w]),
               (x) => { mk.weekday = x; rerender(); }))];
-      marksHost.appendChild(h('article', { class: 'sce-calendar-mark' },
+      marksHost.appendChild(h('article', { class: 'sce-calendar-mark', 'data-sce-validation-path': `$.calendar.marks[${i}]` },
         h('div', { class: 'sce-calendar-mark-head' },
           h('div', { class: 'sce-calendar-mark-title' },
             h('strong', {}, mk.label || `기념일 ${i + 1}`),
             h('span', {}, repeat)),
-          h('div', { class: 'sce-calendar-mark-actions' }, grip(C.marks, i, rerender))),
+          h('div', { class: 'sce-calendar-mark-actions' }, grip(marks, i, () => { if (!marks.length) delete C.marks; rerender(); }))),   // 다 지우면 빈 목록을 안 남긴다
         h('div', { class: 'sce-calendar-mark-grid' },
           h('div', { class: 'sce-calendar-mark-core' },
             calendarField('이름', bindInput(mk.label, (x) => { mk.label = x; rerender(); },
@@ -36247,17 +36585,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             calendarField('날짜 메모', bindInput(mk.note, (x) => { mk.note = x || undefined; rerender(); },
               { cls: 'sce-w-m', ph: '그날 눌렀을 때 표시할 내용' }))))));
     });
-    flow.appendChild(calendarSection('03', `기념일 · ${C.marks.length}개`,
+    flow.appendChild(calendarSection('03', `기념일 · ${marks.length}개`,
       '표시 방식을 먼저 고르면 필요한 날짜만 나타납니다.',
       h('div', { class: 'sce-calendar-recurrence' },
         '1회 지정은 연·월·일에 한 번만 표시되고, 매년은 월·일 · 매달은 일 · 매주는 요일을 기준으로 반복됩니다.'),
       marksHost,
       h('div', { class: 'sce-calendar-section-actions' },
         h('button', { type: 'button', class: 'sce-btn', onclick: () => {
-          (C.marks = Array.isArray(C.marks) ? C.marks : []).push({ label: '기념일', month: 1, dom: 1 });
-          rerender();
+          marks.push({ label: '기념일', month: 1, dom: 1 });
+          marksDone();
         } }, '기념일 추가'))));
-    if (!C.marks.length) delete C.marks;   // 빈 배열은 스키마에 안 남긴다 (addBtn이 되살린다)
 
     flow.appendChild(calendarSection('04', '팝업 꾸미기', '필요할 때만 달력 팝업 안쪽 CSS를 수정합니다.',
       h('details', { class: 'sce-calendar-css' },
@@ -36388,6 +36725,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         keepBtn(a, a.label || `액션 ${i + 1}`),
         foldBtn(a, a.label || `액션 ${i + 1}`),
         grip(schema.actions, i, rerender)));
+      if (acFold) { wrap.appendChild(card); return; }   // 접힌 카드는 본문을 만들지 않는다 — 만들고 안 붙이기만 해서 [모두 접기]여도 느렸다 (v1.59.0)
       body.appendChild(h('section', { class: 'sce-action-card-section sce-action-basic' },
         h('div', { class: 'sce-action-group-title' }, '기본 정보'),
         h('div', { class: 'sce-action-field-grid is-basic' },
@@ -36466,7 +36804,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               ? '주인공 부재 지시문이 프롬프트 맨 끝에 붙고, 페르소나 칸도 그 턴만 프롬프트에서 빠집니다 (유저 입력은 "무엇을 비출지" 연출 지시로 읽힙니다). 껄 때까지 계속 두려면 지속형으로.'
               : '조연들끼리의 장면·흑막의 뒷이야기용. 페르소나가 있으면 모델이 주인공을 억지로 등장시키는 문제를 버튼 하나로 끕니다.'),
         )));
-      if (!acFold) card.appendChild(body);
+      card.appendChild(body);
       wrap.appendChild(card);
     });
     wrap.appendChild(h('div', { class: 'sce-actions-add' }, addBtn('액션 추가', addAction)));
@@ -36528,11 +36866,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const others = schema.checks.filter((o) => o && o.id && o !== c && !fightOn(o));
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-roll' },
         checkField('상대 게이지 크기', bindInput(f.gauge ?? '', (x) => {
-          const t = String(x).trim(); if (!t) delete f.gauge; else { const n = Number(t); f.gauge = Number.isFinite(n) && String(n) === t ? n : t; } rerender();
+          setOr(f, 'gauge', readCalc(x)); rerender();
         }, { cls: 'sce-w-m', ph: '30 + opp_n * 25' }), '숫자 또는 식. 등급 gain이 여기까지 쌓이면 결착 — 클수록 라운드가 길어져요.'),
         checkField('반격 판정', bindSelect(f.reply ?? '', [['', '(없음 — 주인공만 때림)'], ...others.map((o) => [o.id, `${o.label || o.id} (${o.id})`])],
           (v) => { if (v) f.reply = v; else delete f.reply; rerender(); }), '상대가 되받아치는 비트를 굴릴 평판정(회피·방어). 전투 안무가 달린 판정은 못 써요.'),
-        checkField('방치 턴', bindInput(f.idleTurns ?? '', (x) => { const n = parseInt(String(x).trim(), 10); if (Number.isInteger(n) && n >= 1) f.idleTurns = n; else delete f.idleTurns; rerender(); },
+        checkField('방치 턴', bindInput(f.idleTurns ?? '', (x) => { const n = whole(x); setOr(f, 'idleTurns', n >= 1 ? n : null); rerender(); },
           { cls: 'sce-w-s', ph: '8' }), '⚔ 없이 이만큼 지나면 교전을 정리해요 (기본 8).')));
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-grade' },
         checkField('상대 이름', bindInput(f.foe ?? '', (x) => { if (x && x.trim()) f.foe = x; else delete f.foe; rerender(); }, { cls: 'sce-w-l', ph: '(선택) {변수} 가능 — 예: {target} 또는 산적 두목' }),
@@ -36545,11 +36883,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '안무 시트 머리에 붙는 지시예요.', 'is-wide'),
         checkField('대기 줄 (⚔ 없는 턴)', bindArea(f.hold ?? '', (x) => { if (x && x.trim()) f.hold = x; else delete f.hold; rerender(); }, '(비우면 기본) [교전 중 — 상대: {fight_foe} · 누적 {fight_gauge}/{fight_max}] 공방 없이 …'),
           '교전이 열린 채 ⚔ 없이 보내는 턴마다 끝에 실려요. {fight_foe}·{fight_gauge}·{fight_max}·{fight_round} 사용 가능.', 'is-wide')));
-      f.win = f.win && typeof f.win === 'object' && !Array.isArray(f.win) ? f.win : {};
+      const win = f.win && typeof f.win === 'object' && !Array.isArray(f.win) ? f.win : {}, [winFx, winFxDone] = lateList(win, 'effects');
       sec.appendChild(h('div', { class: 'sce-check-effect-group' }, h('div', { class: 'sce-check-subtitle' }, '🏆 승리 — 상태 효과 (게이지가 찬 라운드)'),
-        effectRows(schema, f.win.effects = f.win.effects || [], rerender)));
+        effectRows(schema, winFx, () => { if (winFx.length) f.win = win; winFxDone(); })));
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-grade' },
-        checkField('승리 연출 지시', bindInput(f.win.inject ?? '', (x) => { if (x && x.trim()) f.win.inject = x; else delete f.win.inject; rerender(); },
+        checkField('승리 연출 지시', bindInput(win.inject ?? '', (x) => { if (x && x.trim()) { win.inject = x; f.win = win; } else delete win.inject; rerender(); },
           { cls: 'sce-w-l', ph: '(비우면 기본) 결착 — 상대는 더 싸울 수 없다. 도주·항복·전투 불능 중 하나로 …' }), '', 'is-wide'),
         checkField('패배 조건', bindInput(f.lose && typeof f.lose === 'object' ? f.lose.when ?? '' : '', (x) => {
           const t = String(x).trim(); if (t) { if (!f.lose || typeof f.lose !== 'object') f.lose = {}; f.lose.when = t; } else delete f.lose; rerender();
@@ -36560,20 +36898,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       // 수 유형 (v1.15.0) — 주인공 수 낱말(비우면 기본표)·상대 수 가중치
       sec.appendChild(h('div', { class: 'sce-check-group-copy' }, '수 유형: 유저 글의 낱말로 주인공의 수(공격·기술·수비·견제)를 읽고, 상대의 수(공격·밀어붙이기·수세·탐색)는 '
         + '판세(몰림·주인공의 수·라운드)를 보고 시스템이 뽑아요. 낱말 칸을 비우면 기본 낱말표, 가중치를 비우면 기본 비율이에요.'));
-      if (f.moves && (typeof f.moves !== 'object' || Array.isArray(f.moves))) delete f.moves;
-      if (f.foeMoves && (typeof f.foeMoves !== 'object' || Array.isArray(f.foeMoves))) delete f.foeMoves;
+      const isMap = (x) => !!x && typeof x === 'object' && !Array.isArray(x), putMove = (at, k, v) => { if (!isMap(f[at])) f[at] = {}; setOr(f[at], k, v); if (!Object.keys(f[at]).length) delete f[at]; rerender(); };
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-grade' }, ...fightMod.MOVE_TYPES.map((k) => checkField(`주인공 수 낱말 — ${fightMod.MOVE_LABEL[k]}`,
         bindInput((Array.isArray(f.moves?.[k]) ? f.moves[k] : []).join(', '), (x) => {
           const arr = String(x).split(',').map((t) => t.trim()).filter(Boolean);
-          if (arr.length) { f.moves = f.moves || {}; f.moves[k] = arr; } else if (f.moves) { delete f.moves[k]; if (!Object.keys(f.moves).length) delete f.moves; }
-          rerender();
+          putMove('moves', k, arr.length ? arr : null);
         }, { cls: 'sce-w-l', ph: `(기본) ${fightMod.DEFAULT_MOVES[k].slice(0, 6).join(', ')} …` }),
         '쉼표로 구분, 활용형으로("막는, 막아"). 글에서 가장 뒤에 나온 낱말의 유형이 그 턴의 수예요.', 'is-wide'))));
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-roll' }, ...fightMod.FOE_MOVES.map((k) => checkField(`상대 수 가중치 — ${fightMod.FOE_LABEL[k]}`,
         bindInput(f.foeMoves?.[k] ?? '', (x) => {
-          const t = String(x).trim(); const n = Number(t);
-          if (t && Number.isFinite(n) && n >= 0) { f.foeMoves = f.foeMoves || {}; f.foeMoves[k] = n; } else if (f.foeMoves) { delete f.foeMoves[k]; if (!Object.keys(f.foeMoves).length) delete f.foeMoves; }
-          rerender();
+          const n = readNum(x);
+          putMove('foeMoves', k, n >= 0 ? n : null);
         }, { cls: 'sce-w-s', ph: String(fightMod.DEFAULT_FOE_MOVES[k]) }), k === 'attack' ? '기본 비율 위에 판세가 얹혀요 — 전부 탐색이면 공방 없는 전투가 돼요.' : ''))));
       const hasLeave = (schema.actions || []).some((a) => a && (a.fightEnd === true || (typeof a.fightEnd === 'string' && a.fightEnd.trim())));
       sec.appendChild(h('div', { class: 'sce-check-grade-actions' },
@@ -36600,6 +36935,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         keepBtn(c, c.label || c.id || `판정 ${i + 1}`),
         foldBtn(c, c.label || c.id || `판정 ${i + 1}`),
         grip(schema.checks, i, rerender)));
+      if (ckFold) { wrap.appendChild(block); return; }
       body.appendChild(h('section', { class: 'sce-check-card-section' },
         h('div', { class: 'sce-check-group-title' }, '기본 정보'),
         h('div', { class: 'sce-check-field-grid is-basic' },
@@ -36616,20 +36952,18 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           checkField('보정식', bindInput(c.mod, (x) => { c.mod = String(x).trim() || undefined; rerender(); }, { cls: 'sce-w-m', ph: '(비우면 0) str_mod' }),
             '변수·파생값을 읽는 보너스 식입니다. rand는 사용할 수 없습니다.'),
           checkField('목표치', bindInput(c.vs, (x) => {
-            const t = String(x).trim();
-            if (!t) { c.vs = undefined; } else { const n = Number(t); c.vs = isFinite(n) && String(n) === t ? n : t; }
-            rerender();
+            c.vs = readCalc(x) ?? undefined; rerender();
           }, { cls: 'sce-w-s', ph: 'dc 또는 13' }),
             '숫자나 수식입니다. 비우면 목표치 없이 판정합니다.'))));
-      c.grades = c.grades || [];
+      const [gradeList, gradesDone] = lateList(c, 'grades');
       const grades = h('section', { class: 'sce-check-card-section sce-check-grades' },
         h('div', { class: 'sce-check-group-title' }, '결과 등급과 효과'),
         h('div', { class: 'sce-check-group-copy' }, '조건은 위에서부터 검사합니다. 효과는 상태를 바꾸고, 연출 지시는 결과를 메인 AI에 전달합니다.'));
-      c.grades.forEach((g, gi) => {
+      gradeList.forEach((g, gi) => {
         grades.appendChild(h('div', { class: 'sce-check-grade' },
           h('div', { class: 'sce-check-grade-head' },
             h('span', {}, `결과 ${gi + 1}`),
-            grip(c.grades, gi, rerender),
+            grip(gradeList, gi, rerender),
           ),
           h('div', { class: 'sce-check-field-grid is-grade' },
             checkField('조건', bindInput(g.when, (x) => { g.when = String(x).trim() || undefined; rerender(); },
@@ -36639,7 +36973,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               '판정 결과에 표시할 이름입니다.'),
             // 유효량 (v1.14.15) — 전투 안무가 켜진 판정만. 이 등급이 상대 게이지에 쌓는 양. 0이면 빗나감
             c.fight && typeof c.fight === 'object' ? checkField('유효량 (gain)', bindInput(g.gain ?? '', (x) => {
-              const n = Number(String(x).trim()); if (String(x).trim() && Number.isFinite(n) && n >= 0) g.gain = n; else delete g.gain; rerender();
+              const n = readNum(x); setOr(g, 'gain', n >= 0 ? n : null); rerender();
             }, { cls: 'sce-w-s', ph: '0' }), '이 등급이 상대 게이지에 쌓는 양. 0·빈칸이면 빗나감. 하나는 0보다 커야 결착이 나요.') : null),
           h('div', { class: 'sce-check-effect-group' },
             h('div', { class: 'sce-check-subtitle' }, '상태 효과'),
@@ -36651,8 +36985,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       });
       grades.appendChild(h('div', { class: 'sce-check-grade-actions' },
         h('button', { class: 'sce-btn sce-add', style: 'flex:1', onclick: () => {
-          c.grades.push({ label: '등급' + (c.grades.length + 1) });
-          rerender();
+          gradeList.push({ label: '등급' + (gradeList.length + 1) });
+          gradesDone();
         } }, '+ 등급'),
         h('button', { class: 'sce-btn', style: 'flex:1', disabled: hasBtn || undefined, onclick: () => {
           if ((schema.actions || []).some((a) => a.check === c.id)) return;
@@ -36665,7 +36999,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ));
       body.appendChild(grades);
       body.appendChild(fightSection(c));
-      if (!ckFold) block.appendChild(body);
+      block.appendChild(body);
       wrap.appendChild(block);
     });
     if (schema.checks.length) wrap.appendChild(h('div', { class: 'sce-checks-add' }, addBtn('판정 추가', () => {
@@ -36732,6 +37066,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         h('div', { class: 'sce-time-empty-title' }, '시간 체계 시작하기'),
         h('div', { class: 'sce-time-empty-copy' },
           '날짜·시각·요일·계절을 엔진이 한 시계로 관리합니다. 아래에서 시간이 흐르는 방식을 고르세요. 나중에 변경할 수 있습니다.'),
+        schema.time ? h('div', { class: 'sce-row' }, h('button', { type: 'button', class: 'sce-btn', onclick: () => { timeChooserOpen = false; rerender(); } }, '← 그대로 두고 돌아가기')) : null,
         legacy.length ? h('div', { class: 'sce-time-legacy-alert' },
           `직접 만든 날짜 변수가 있습니다: ${legacy.map((v) => v.id).join(', ')}. 시간 체계를 켠 뒤 정리 도구에서 충돌 여부를 확인할 수 있습니다.`) : null,
         h('div', { class: 'sce-time-enable-grid' },
@@ -36821,10 +37156,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       for (const [key, label, lo, hi, ph, meaning] of RF) {
         const cur = Array.isArray(SR[key]) ? SR[key].join(', ') : '';
         rangeGrid.appendChild(timeField(`${label} 범위`, bindInput(cur, (x) => {
-          const nums = String(x).split(/[,~\-\s]+/).map((n) => n.trim()).filter(Boolean).map(Number);
-          if (nums.length === 2 && nums.every((n) => isFinite(n))) SR[key] = [Math.floor(nums[0]), Math.floor(nums[1])];
-          else delete SR[key];
-          rerender();
+          setOr(SR, key, readRange(x.split(/[,，~\-\s]+/).filter(Boolean).join('~'), ph)?.map(Math.floor)); rerender();
         }, { cls: 'sce-w-s', ph }), `예: ${ph} = ${meaning} · 허용 ${lo}~${hi} · 비우면 고정`));
       }
       randomBody.push(rangeGrid);
@@ -36851,7 +37183,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           rerender();
         }, { cls: 'sce-w-m', ph: '수업, 강의' }), '서사·유저 글에 나온 턴 (쉼표로 여러 개)'),
         timeField('분', bindInput(String(p.min ?? ''), (x) => {
-          const n = Number(x); p.min = isFinite(n) && n >= 0 ? Math.floor(n) : 0; rerender();
+          p.min = Math.max(0, whole(x) ?? 0); rerender();
         }, { cls: 'sce-w-s', ph: '60' }), '한 시간 60 · 반나절 360 · 하루 1440'),
         timeField('방식', bindSelect(p.mode === 'add' ? 'add' : 'set', [
           ['set', '고정 — AI 추정을 버리고 이 값'], ['add', '더하기 — AI 추정 위에 얹기'],
@@ -36957,7 +37289,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           addBtn('🧹 변수 탭에서 정리 계획 확인', () => {
             const ids = legacy.map((v) => v.id);
             const plan = planVarPurge(schema, ids);
-            purge = { id: ids[0], label: ids.join(', '), plan };
+            purge = { id: ids[0], ids, label: ids.join(', '), plan };
             activeTab = 'vars';
             rerender();
           }))));
@@ -37061,28 +37393,27 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         + '진행 중 채팅에서 눌러도 시계가 이 시점으로 점프한다 — 변수를 안 적으면 시계만 옮긴다. '
         + '한 번만 옮길 거면 채팅에 /날짜 2026-10-05 를 쳐도 된다', 'sce-setup-start-at'),
         { className: 'sce-setup-field sce-setup-start-at' })));
-      p.set = p.set || {};
-      const entries = Object.entries(p.set);
+      const set = p.set && typeof p.set === 'object' ? p.set : {}, entries = Object.entries(set);
       const sub = h('section', { class: 'sce-setup-card-section sce-setup-values' },
         h('div', { class: 'sce-setup-group-title' }, '시작 변수값'),
         h('div', { class: 'sce-setup-group-copy' }, '기존 변수 중 이 프리셋에서 바꿀 값만 선택합니다. 비워 둔 변수는 원래 시작값을 사용합니다.'));
       entries.forEach(([id, val], ei) => {
         sub.appendChild(h('div', { class: 'sce-setup-value-row' },
           bindSelect(id, schema.vars.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]), (nid) => {
-            delete p.set[id]; p.set[nid] = val; rerender();
+            delete set[id]; set[nid] = val; rerender();
           }),
           h('span', {}, '='),
           bindInput(typeof val === 'string' ? val : JSON.stringify(val), (x) => {
-            p.set[id] = smartVal(schema, id, x); rerender();
+            set[id] = smartVal(schema, id, x); rerender();
           }, { cls: 'sce-w-l' }),
-          h('button', { class: 'sce-btn sce-mini sce-danger', onclick: () => { delete p.set[id]; rerender(); } }, '✕'),
+          h('button', { class: 'sce-btn sce-mini sce-danger', onclick: () => { delete set[id]; rerender(); } }, '✕'),
         ));
       });
       const addStartValue = addBtn('시작값', () => {
-        const unused = schema.vars.find((v) => !(v.id in p.set));
-        if (unused) { p.set[unused.id] = unused.init ?? 0; rerender(); }
+        const unused = schema.vars.find((v) => !(v.id in set));
+        if (unused) { set[unused.id] = unused.init ?? 0; p.set = set; rerender(); }
       });
-      addStartValue.disabled = !schema.vars.some((v) => !(v.id in p.set));
+      addStartValue.disabled = !schema.vars.some((v) => !(v.id in set));
       sub.appendChild(addStartValue);
       if (addStartValue.disabled) sub.appendChild(h('div', { class: 'sce-hint' },
         schema.vars.length ? '모든 변수의 시작값이 이미 추가되어 있어요.' : '변수를 먼저 만들면 시작값을 추가할 수 있어요.'));
@@ -37104,13 +37435,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       bindCheck(ai.enabled, (x) => { ai.enabled = x; rerender(); }, '사용'),
       ));
     if (ai.enabled) {
-      ai.vars = ai.vars || [];
+      const chosen = Array.isArray(ai.vars) ? ai.vars : [];
       aiSetup.appendChild(h('div', { class: 'sce-setup-group-copy' }, 'AI가 정할 수 있는 변수 선택:'));
       const chips = h('div', { class: 'sce-chips' });
       for (const v of schema.vars) {
-        chips.appendChild(bindCheck(ai.vars.includes(v.id), (on) => {
-          if (on && !ai.vars.includes(v.id)) ai.vars.push(v.id);
-          if (!on) ai.vars = ai.vars.filter((x) => x !== v.id);
+        chips.appendChild(bindCheck(chosen.includes(v.id), (on) => {
+          ai.vars = [...chosen.filter((x) => x !== v.id), ...(on ? [v.id] : [])];
           rerender();
         }, v.label ?? v.id));
       }
@@ -37241,7 +37571,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const allow = schema.updater.allow;
     allow.forEach((a, i) => {
       const def = schema.vars.find((v) => v.id === a.id);
-      const row = h('div', { class: 'sce-ai-settings-allow-card' },
+      const row = h('div', { class: 'sce-ai-settings-allow-card', 'data-sce-validation-path': `$.updater.allow[${i}]` },
         bindSelect(a.id, schema.vars.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]), (x) => { a.id = x; rerender(); }),
       );
       if (def && (def.type === 'int' || def.type === 'float')) {
@@ -37275,7 +37605,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           h('strong', {}, '낱말 게이트'),
           h('small', {}, '정해 둔 표현이 이번 턴 서사에 등장할 때만 이 변수를 엽니다.')),
         bindCheck(onMention, (on) => {
-        if (on) a.mentions = true; else delete a.mentions;
+        if (on) a.mentions = setAside.get('m:' + a.id) ?? true; else { if (a.mentions !== true) setAside.set('m:' + a.id, a.mentions); delete a.mentions; }
         rerender();
       }, '등장할 때만'));
       if (onMention) {
@@ -37562,15 +37892,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }, 400);
   };
   // 답이 오기 전에 다른 봇의 패널을 열면 이 편집기는 치워진다 (v1.59.0) — 답을 버리지 않고 이 봇의 저장 칸에 이어 붙인다. 그사이 그 대화가 더 나아갔으면 손대지 않는다
-  async function keepLateChat(r) {
-    if (typeof r !== 'string' || !r.trim() || !ai.loadChats || !ai.saveChats) return;
+  async function keepLateChat(r, intro = '') {
+    if (((typeof r !== 'string' || !r.trim()) && !intro) || !ai.loadChats || !ai.saveChats) return;
     try {
-      const kept = sanitizeChats(await ai.loadChats()), msgs = kept.current.msgs, got = splitChatResponse(r);
+      const kept = sanitizeChats(await ai.loadChats()), msgs = kept.current.msgs, got = typeof r === 'string' && r.trim() ? splitChatResponse(r) : { prose: '', json: null };
       if (kept.current.id !== chat.id || !msgs.length || msgs[msgs.length - 1].role !== 'user') return;
-      msgs.push({ role: 'ai', ts: Date.now(), text: [got.prose || (got.json ? '' : r.trim()), got.json ? '(다른 봇을 보는 동안 온 답이라 수정안은 못 담았어요 — [정리해서 반영]을 다시 눌러 주세요)' : ''].filter(Boolean).join('\n\n') });
+      msgs.push({ role: 'ai', ts: Date.now(), text: [proseOf(intro, got), got.json || !got.prose ? '(다른 봇을 보는 동안 온 답이라 수정안은 못 담았어요 — [정리해서 반영]을 다시 눌러 주세요)' : ''].filter(Boolean).join('\n\n') });
       await ai.saveChats(kept);
     } catch { /* 저장소 오류 — 대화는 그대로 있다 */ }
   }
+  /** 말풍선의 글 — 수정안이 틀려 한 번 더 시키면 둘째 답에는 JSON만 온다. 첫 답의 설명(intro)을 남긴다 (v1.59.0) */
+  const proseOf = (intro, split) => (split.json ? intro || split.prose : [...new Set([intro, split.prose])].filter(Boolean).join('\n\n'));
   const dropChatProposal = () => { if (patchSource === 'chat') { patchPlan = null; patchChoices = {}; aiFull = null; chatProposal = null; } };
   /** 지금 채팅을 지난 채팅 맨 앞에 (비었으면 안 넣는다) */
   const shelveChat = () => {
@@ -37967,13 +38299,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     cssControls.appendChild(h('span', { class: 'sce-generation-state' + cssStateClass, 'aria-live': 'polite' },
       cssGen.busy ? (layoutMode ? '배치 생성 중…' : '스킨 생성 중…') : (cssGen.note || '')));
     if (cssBackup) {
-      cssControls.appendChild(h('button', { class: 'sce-btn sce-mini', onclick: () => {
+      cssControls.appendChild(undoBtn('꾸미기 되돌리기', cssBackup, () => {
         schema.statusUI.mode = cssBackup.mode;
         schema.statusUI.template = cssBackup.template;
         schema.statusUI.customCSS = cssBackup.customCSS;
         if (cssBackup.templates) schema.statusUI.templates = JSON.parse(JSON.stringify(cssBackup.templates));
         cssBackup = null; cssGen.note = null; rerender();
-      } }, '꾸미기 되돌리기'));
+      }, 'sce-btn sce-mini'));
     }
     cssActions.appendChild(cssControls);
     wrap.appendChild(cssActions);
@@ -38252,9 +38584,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       out.push(h('div', { class: 'sce-block' },
         h('div', {}, aiFullReport),
         h('div', { class: 'sce-row' },
-          patchBackup ? h('button', { class: 'sce-btn', onclick: () => {
+          patchBackup ? undoBtn('↩ 되돌리기 (반영 전으로)', patchBackup, () => {
             schema = patchBackup; patchBackup = null; aiFullReport = null; markWorkUndone(); rerender();
-          } }, '↩ 되돌리기 (반영 전으로)') : null,
+          }) : null,
           h('button', { class: 'sce-btn', onclick: () => { aiFullReport = null; rerender(); } }, '확인'),
         )));
     }
@@ -38277,11 +38609,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     chatPersist();
     rerender();
 
-    let ctxText = '';
+    let ctxText = '', intro = '';
     if (aiCtxOn) ctxText = assembleCtx(await fetchBotCtx()).text;
     if (chat.seq !== mySeq || destroyed) return;
 
-    const blank = schemaIsBlank(schema);
+    const at = era, blank = schemaIsBlank(schema);
     const system = buildChatSystemPrompt(schema, ctxText, workLog, chatTalkText(chat.msgs));
     const messages = [...chatHistoryMessages(chat.msgs.slice(0, -1)), { role: 'user', content: text }];
     chat.sent += chatTurnEstimate(system, messages);
@@ -38320,30 +38652,33 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       let r = null;
       try { r = await ai.generate({ system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
       if (chat.seq !== mySeq) return; // 취소 — 결과를 버린다
-      if (destroyed) { keepLateChat(r); return; }
+      if (destroyed) { keepLateChat(r, intro); return; }
       if (typeof r !== 'string' || !r.trim()) {
-        chat.busy = false;
         chat.note = r && r.blocked
           ? `⚠ ${selectedModelLabel} 호출이 이 환경에서 차단됐어요 — 대화는 직결 호출이 되는 환경에서만 됩니다.`
           : `⚠ ${selectedModelLabel} 호출 실패 — ${(r && r.error) || '원인 불명 — 콘솔(F12)의 [simcore] 생성 호출 로그를 확인하세요'}`;
-        rerender();
+        if (attempt) break;   // 고쳐 달라고 한 번 더 시킨 것이 실패했다 — 첫 답은 그대로 보여 준다 (v1.59.0)
+        chat.busy = false; rerender();
         return;
       }
       chat.got += estTokens(r);
       res = r;
       split = splitChatResponse(r);
+      if (!attempt) intro = split.prose;
       if (!split.json) break;          // 논의 턴 — 검사할 JSON이 없다
       // 안내만 든 JSON은 말이다 (v1.21.1) — 규격의 {"note":"…"} 꼴. 패치가 아니라서 형식 오류로 돌리면 재시도가 한 번 더 나가고 안내는 ⚠ 밑에 묻힌다
       const said = splitProposal(split.json);
       if (said.ok) asks = said.asks;
-      if (said.ok && !said.body && (said.note || asks.length)) { split = { prose: [split.prose, said.note].filter(Boolean).join('\n') || '아래에서 이어서 만들 수 있어요.', json: null }; break; }
+      if (said.ok && !said.body && (said.note || asks.length)) { split = { prose: [split.prose, said.note].filter(Boolean).join('\n') || '아래에서 이어서 만들 수 있어요.', json: null }; intro = attempt ? intro : ''; break; }
+      if (at !== era) break;           // 그사이 다른 작업본을 열었다 — 그 판에 대고 검사할 것이 아니다
       got = inspect(split.json);
       if (got.ok) break;
     }
 
     const msg = { role: 'ai', ts: Date.now(),
-      text: split.prose || (split.json ? (blank ? '(설명 없이 스키마만 보냈어요)' : '(설명 없이 수정안만 보냈어요)') : res.trim()) };
-    if (split.json && got && got.ok) {
+      text: proseOf(intro, split) || (split.json ? (blank ? '(설명 없이 스키마만 보냈어요)' : '(설명 없이 수정안만 보냈어요)') : res.trim()) };
+    if (at !== era) { if (split.json || asks.length) msg.text += MOVED; asks = []; }
+    else if (split.json && got && got.ok) {
       // 규약상 대화엔 JSON이 없지만, 그래도 오면 버리지 않고 🗂 제안 상자로 (v1.16.0)
       msg.json = split.json; msg.pending = true;
       patchSource = 'chat';
@@ -38380,7 +38715,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (aiCtxOn) ctxText = assembleCtx(await fetchBotCtx()).text;
     if (chat.seq !== mySeq || destroyed) return;
 
-    const blank = schemaIsBlank(schema);
+    const at = era, blank = schemaIsBlank(schema);
     const req = buildExtractRequest(schema, chat.msgs.slice(0, -1), instruction, ctxText, workLog);
     chat.sent += chatTurnEstimate(req.system, req.messages);
     const selectedModelLabel = aiGenModel?.choice === 'main' ? '메인 모델'
@@ -38416,24 +38751,27 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (chat.seq !== mySeq) return;
       if (destroyed) { keepLateChat(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
-        chat.busy = false;
         chat.note = r && r.blocked
           ? `⚠ ${selectedModelLabel} 호출이 이 환경에서 차단됐어요 — 정리는 직결 호출이 되는 환경에서만 됩니다.`
           : `⚠ ${selectedModelLabel} 호출 실패 — ${(r && r.error) || '원인 불명 — 콘솔(F12)의 [simcore] 생성 호출 로그를 확인하세요'}`;
-        chatPersist(); rerender();
+        if (attempt) break;   // 첫 답은 그대로 보여 준다 (v1.59.0)
+        chat.busy = false; chatPersist(); rerender();
         return;
       }
       chat.got += estTokens(r);
       res = r;
       split = splitChatResponse(r);
+      if (at !== era) break;
       if (!split.json) { got = { ok: false, errors: ['JSON이 없음 — 정리 결과는 JSON 하나여야 합니다'] }; continue; }
       got = inspect(split.json, attempt > 0);
       if (got.ok) break;
     }
 
     const msg = { role: 'ai', kind: 'extract', ts: Date.now(), text: '' };
-    if (got && got.ok && got.asks?.length) msg.asks = got.asks;   // v1.57.0
-    if (got && got.ok && got.empty && msg.asks) {
+    if (at === era && got && got.ok && got.asks?.length) msg.asks = got.asks;   // v1.57.0
+    if (at !== era) {
+      msg.text = '🗂 정리한 답이 왔어요.' + MOVED;
+    } else if (got && got.ok && got.empty && msg.asks) {
       msg.text = '🗂 정리했어요. 아래 단추를 누르면 그 기능을 맡은 AI가 만들어요.' + (got.note ? ` — ${got.note}` : '');
     } else if (got && got.ok && got.empty) {
       msg.text = '🗂 반영할 것이 없대요' + (got.note ? ` — ${got.note}` : '.');
@@ -38812,7 +39150,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         if (m.jsonError) {
           const rawArea = h('textarea', { style: 'height:90px', readonly: 'readonly' });
           rawArea.value = m.jsonRaw || '';
-          bubble.appendChild(h('div', { class: 'sce-warn sce-chat-tag' }, `⚠ 붙은 JSON이 두 번 모두 형식 검사를 통과하지 못해 버렸어요 — ${m.jsonError}`));
+          bubble.appendChild(h('div', { class: 'sce-warn sce-chat-tag' }, `⚠ 붙은 JSON이 형식 검사를 통과하지 못해 버렸어요 — ${m.jsonError}`));
           bubble.appendChild(h('details', { class: 'sce-fold' }, h('summary', {}, '거부된 JSON 원문'), rawArea));
         }
       }
@@ -38903,7 +39241,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     bibleChat.msgs.push({ role: 'user', text, ts: Date.now() });
     bibleChat.draft = ''; bibleChat.busy = true; bibleChat.note = null;
     rerender();
-    let ctxText = '';
+    let ctxText = '', intro = '';
     if (aiCtxOn) ctxText = assembleCtx(await fetchBotCtx()).text;
     if (bibleChat.seq !== mySeq || destroyed) return;
     const system = buildBibleSystemPrompt(ctxText);
@@ -38923,22 +39261,23 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (bibleChat.seq !== mySeq) return; // 취소 — 결과를 버린다
       if (destroyed) { keepLateBible(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
-        bibleChat.busy = false;
         bibleChat.note = r && r.blocked
           ? `⚠ ${modelLabel} 호출이 이 환경에서 차단됐어요 — 봇 제작 대화는 직결 호출이 되는 환경에서만 됩니다.`
           : `⚠ ${modelLabel} 호출 실패 — ${(r && r.error) || '원인 불명 — 콘솔(F12)의 [simcore] 생성 호출 로그를 확인하세요'}`;
-        rerender();
+        if (attempt) break;   // 첫 답은 그대로 보여 준다 (v1.59.0)
+        bibleChat.busy = false; rerender();
         return;
       }
       bibleChat.got += estTokens(r);
       res = r;
       split = bibleMod.splitBibleResponse(r);
+      if (!attempt) intro = split.prose;
       if (!split.json) break;          // 논의 턴 — 검사할 JSON이 없다
       try { got = bibleMod.applyBibleUpdate(bible, JSON.parse(split.json)); }
       catch (e) { got = { ok: false, errors: [`JSON 문법 오류 — ${e.message}`] }; }
       if (got.ok) break;
     }
-    const msg = { role: 'ai', ts: Date.now(), text: split.prose || (split.json ? '(설명 없이 수정안만 보냈어요)' : res.trim()) };
+    const msg = { role: 'ai', ts: Date.now(), text: proseOf(intro, split) || (split.json ? '(설명 없이 수정안만 보냈어요)' : res.trim()) };
     if (split.json && got && got.ok) {
       bibleSnapshot();
       bible = got.bible; biblePersist();
@@ -39054,14 +39393,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     titleIn.onchange = () => { bible.title = titleIn.value.trim().slice(0, bibleMod.LIMITS.nameChars); biblePersist(); };
     const premIn = h('textarea', { class: 'sce-bible-premise', placeholder: '한 줄 전제 — 어떤 봇인지', 'aria-label': '전제' }); premIn.value = bible.premise;
     premIn.onchange = () => { const had = bibleCut; bible.premise = bibleFit('전제', premIn.value.trim(), bibleMod.LIMITS.premiseChars); biblePersist(); if (had || bibleCut) rerender(); };
-    const undoBtn = h('button', { class: 'sce-btn', disabled: bibleUndo.length ? null : 'disabled', title: '수정안 적용·지우기 전으로 (최근 10단계)', onclick: () => {
+    const bibleBack = undoBtn(`↩ 되돌리기${bibleUndo.length ? ` (${bibleUndo.length})` : ''}`, bibleUndo[bibleUndo.length - 1], () => {
       const prev = bibleUndo.pop(); if (!prev) return; bible = bibleMod.normalizeBible(prev); biblePersist(); rerender();
-    } }, `↩ 되돌리기${bibleUndo.length ? ` (${bibleUndo.length})` : ''}`);
+    }, 'sce-btn', '수정안 적용·지우기 전으로 (최근 10단계)');
+    bibleBack.disabled = !bibleUndo.length;
     const clearBtn = h('button', { class: 'sce-btn' + (bibleClearArm ? ' sce-danger' : ''), disabled: bibleMod.bibleIsBlank(bible) ? 'disabled' : null, title: '설정집을 비워요 (두 번 누르기 · 되돌리기 가능)', onclick: () => {
       if (!bibleClearArm) { bibleClearArm = true; rerender(); return; }
       bibleSnapshot(); bible = bibleMod.emptyBible(); bibleClearArm = false; biblePersist(); rerender();
     } }, bibleClearArm ? '한 번 더 누르면 설정집을 비워요' : '🧹 설정집 비우기');
-    side.appendChild(h('div', { class: 'sce-bible-meta' }, h('div', { class: 'sce-bible-meta-row' }, titleIn, undoBtn, clearBtn), premIn, bibleCutLine('전제', bible.premise))); // v1.18.2: 설정집 전체에 작용하는 둘은 제목 줄 오른쪽 — 입력칸과 같은 높이
+    side.appendChild(h('div', { class: 'sce-bible-meta' }, h('div', { class: 'sce-bible-meta-row' }, titleIn, bibleBack, clearBtn), premIn, bibleCutLine('전제', bible.premise))); // v1.18.2: 설정집 전체에 작용하는 둘은 제목 줄 오른쪽 — 입력칸과 같은 높이
 
     { // 📚 항목 — 폴더가 있으면 폴더별, 없으면 종류별 묶음
       const body = h('div', { class: 'sce-bible-sec-body' });
@@ -39214,7 +39554,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (m.role === 'ai' && m.jsonError) {
         const rawArea = h('textarea', { style: 'height:90px', readonly: 'readonly' });
         rawArea.value = m.jsonRaw || '';
-        bubble.appendChild(h('div', { class: 'sce-warn sce-chat-tag' }, `⚠ 붙은 JSON이 두 번 모두 형식 검사를 통과하지 못해 버렸어요 — ${m.jsonError}`));
+        bubble.appendChild(h('div', { class: 'sce-warn sce-chat-tag' }, `⚠ 붙은 JSON이 형식 검사를 통과하지 못해 버렸어요 — ${m.jsonError}`));
         bubble.appendChild(h('details', { class: 'sce-fold' }, h('summary', {}, '거부된 JSON 원문'), rawArea));
       }
       log.appendChild(bubble);
@@ -39848,9 +40188,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             ...repWarns)]
         : repWarns),
       h('div', { class: 'sce-row' },
-        patchBackup ? h('button', { class: 'sce-btn', onclick: () => {
+        patchBackup ? undoBtn('적용 전으로 되돌리기', patchBackup, () => {
           schema = patchBackup; patchBackup = null; patchReport = null; markWorkUndone(); rerender();
-        } }, '적용 전으로 되돌리기') : null,
+        }) : null,
         h('button', { class: 'sce-btn', onclick: () => { patchReport = null; rerender(); } }, '확인'),
       ));
   }
@@ -39898,7 +40238,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (jsonImportApplied && jsonImportBackup) {
       sourceBody.appendChild(h('div', { class: 'sce-json-import-applied' },
         h('span', {}, '전체 JSON을 현재 작업본에 불러왔어요. 캐릭터에는 아직 반영되지 않았습니다.'),
-        h('button', { class: 'sce-btn sce-mini', onclick: () => {
+        undoBtn('이전 작업본으로 되돌리기', jsonImportBackup, () => {
           schema = jsonImportBackup;
           jsonImportBackup = null;
           jsonImportApplied = false;
@@ -39906,7 +40246,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           jsonDraftDirty = false;
           jsonImportPreview = null;
           rerender();
-        } }, '이전 작업본으로 되돌리기')));
+        }, 'sce-btn sce-mini')));
     }
     const baselineJson = JSON.stringify(schema, null, 2);
     const area = h('textarea', { id: 'sce-json', 'aria-label': '스키마 원본 JSON' });
@@ -40118,24 +40458,29 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const command = /^\$\.vars\[\d+\]\.cmd(?:[.\[]|$)/.test(path)
       || (/^\$\.vars\[\d+\]$/.test(path)
         && /^(?:cmd는 |cmd '|중복된 cmd: |'선택'은 갈림길 선택 명령)/.test(String(issue.msg || '')));
-    let tab, floor = 'deep';
-    if (command) tab = 'commands';
-    else if (/^\$\.(vars|derived)(?:[.\[]|$)/.test(path)) tab = 'vars';
-    else if (/^\$\.checks(?:[.\[]|$)/.test(path)) tab = 'checks';
-    else if (/^\$\.assets(?:[.\[]|$)/.test(path)) floor = 'assets';
-    else if (/^\$\.suggest(?:[.\[]|$)/.test(path)) tab = 'ai';
-    else {
-      const hit = PATH_TABS.find(([re]) => re.test(path));
-      tab = hit && TABS.find(([, label]) => label === hit[1].replace('(프리셋)', ''))?.[0];
-    }
-    if (!tab && floor !== 'assets') return null;
+    const hit = command ? null : spotOf(path);
+    if (!command && !hit) return null;
+    const floor = hit?.[1] === 'assets' ? 'assets' : 'deep', tab = command ? 'commands' : floor === 'assets' ? undefined : hit[1];
     const match = /^\$\.(vars|derived|actions|checks|directives|rules\.events|rules\.randomEvents\.table|statusUI\.groups|assets\.packs|scenario\.acts|setup\.presets)\[(\d+)\](?:[.\[]|$)/.exec(path);
     const parts = match ? match[1].split('.') : null;
     const list = parts?.reduce((value, key) => value?.[key], schema);
     const item = Array.isArray(list) ? list[Number(match[2])] : null;
-    return { tab, floor, parts, item: item && typeof item === 'object' ? item : null, command };
+    return { tab, floor, parts, path, item: item && typeof item === 'object' ? item : null, command };
   }
 
+  /** 층을 옮긴다 — 호스트가 있으면 사이드바의 표시도 함께. 호스트가 이미 그렸으면 true */
+  function goFloor(to) {
+    if (to === 'assets') assetsOpen = true; else lowerOpen = true;
+    let hostRendered = false;
+    if (floorView && floorView !== to && onRequestFloor) {
+      try {
+        onRequestFloor(to);
+        hostRendered = floorView === to;
+      } catch (_) { /* 호스트 전환을 사용할 수 없으면 편집기 내부 층 전환으로 폴백 */ }
+    }
+    if (floorView) floorView = to;
+    return hostRendered;
+  }
 
   function jumpToValidation(target) {
     if (destroyed) return;
@@ -40154,31 +40499,29 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             : target.tab === 'rules' ? collapsedRuleDirectives
               : target.floor === 'assets' ? collapsedAssetPackSettings : null;
       folded?.delete(target.item);
+      collapsedCards.delete(target.item);   // 이벤트 · 액션 · 판정 카드
+      if (target.tab === 'vars') collapsedVarGroups.delete(typeof target.item.group === 'string' ? target.item.group.trim() : '');
     }
+    // 접어 둔 줄과, 하나씩만 보이는 것(편성표의 앱 · 지도의 장)도 그 자리로 (v1.59.0)
+    target.path.replace(/\.[^.[\]]+|\[\d+\]/g, (part, i) => { forms.open(target.path.slice(0, i + part.length)); return part; });
+    const nth = (re) => { const m = re.exec(target.path); return m ? Number(m[1]) : null; }, formation = nth(/^\$\.party\.tabs\[(\d+)\]/), sheet = nth(/^\$\.map\.sheets\[(\d+)\]/);
+    if (formation !== null) partyEditorIndex = formation;
+    if (target.tab === 'map') mapSheet = (sheet !== null && schema.map?.sheets?.[sheet]?.id) || 'main';
+    if (/^\$\.pools\b/.test(target.path)) poolsFoldOpen = true;
     if (target.tab) activeTab = target.tab;
-    if (target.floor === 'assets') assetsOpen = true;
-    else lowerOpen = true;
-    // 기존 호스트 층 전환을 사용해 사이드바 선택도 함께 바꾼다.
-    let hostRendered = false;
-    if (floorView && floorView !== target.floor && onRequestFloor) {
-      try {
-        onRequestFloor(target.floor);
-        hostRendered = floorView === target.floor;
-      } catch (_) { /* 호스트 전환을 사용할 수 없으면 편집기 내부 층 전환으로 폴백 */ }
-    }
-    if (floorView) floorView = target.floor;
-    if (!hostRendered) render();
+    if (!goFloor(target.floor)) render();
     requestAnimationFrame(() => {
       if (destroyed || seq !== validationJumpSeq
         || (floorView && floorView !== target.floor)
         || (target.tab && activeTab !== target.tab)) return;
       try {
-        const path = currentPath();
+        // 그 자리에 가장 가까운 카드 — 줄 안의 칸을 가리키면 그 칸, 없으면 그 줄, 그 절
+        const path = target.command ? currentPath() : target.path, near = (k) => k === path || (path.startsWith(k) && /[.[]/.test(path[k.length]));
         const card = path && [...root.querySelectorAll('[data-sce-validation-path]')]
-          .find((el) => el.getAttribute('data-sce-validation-path') === path);
+          .filter((el) => near(el.getAttribute('data-sce-validation-path'))).sort((a, b) => b.getAttribute('data-sce-validation-path').length - a.getAttribute('data-sce-validation-path').length)[0];
         const destination = card || root.querySelector(target.floor === 'assets' ? '.sce-assets-intro' : '.sce-deep-body');
         if (!destination) return; // 정확한 항목이 없으면 이미 완료된 탭 이동만 유지한다.
-        for (let parent = destination.parentElement; parent && parent !== root; parent = parent.parentElement) {
+        for (let parent = destination; parent && parent !== root; parent = parent.parentElement) {
           if (parent.tagName === 'DETAILS') parent.open = true;
         }
         // 실제 호스트 스크롤 영역은 #sc-root(overflow:auto). window 스크롤은 사용하지 않는다.
@@ -40637,9 +40980,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     const tools = h('div', { class: 'sce-row sce-assets-tools' });
     tools.appendChild(h('button', { class: 'sce-btn', onclick: async () => {
-      assetNote = null;
+      const at = era; assetNote = null;
       const names = await loadAssetNames();
-      if (!names) return;
+      if (!names || at !== era) return;
       const det = detectSlotsFromNames(names);
       if (!det) { assetNote = `에셋 이름 ${names.length}개에서 공통 구분자를 찾지 못했어요. 빈 팩을 추가해 칸을 직접 설정해 주세요.`; rerender(); return; }
       const A = ensureAssets();
@@ -40992,8 +41335,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           assetImportText = ta.value;
           if (!assetImportText.trim()) { assetImportNote = '변환할 이미지 지침을 먼저 붙여넣어 주세요.'; rerender(); return; }
           assetBusy = true; assetImportNote = null; rerender();
+          const at = era;
           try {
             const r = await ai.generate(buildPackImportPrompt(assetImportText));
+            if (destroyed || at !== era) return;
             const text = typeof r === 'string' ? r : null;
             if (!text) {
               assetImportNote = '변환 호출 실패' + (r && r.error ? ' — ' + r.error : (r && r.blocked ? ' — 차단됨' : ''));
@@ -41025,7 +41370,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               assetImportNote = `팩 ${got.length}개 변환 반영 — 게이트(when)와 출력 태그는 눈으로 확인할 것.`
                 + (before ? ' ⚠ 기존 오류가 남아 있어요. 설치하기 전에 위 팩 카드의 오류(빈 어휘 등)를 먼저 해결해 주세요.' : '');
             }
-          } finally { assetBusy = false; rerender(); }
+          } finally { if (at === era) assetBusy = false; rerender(); }
         } }, assetBusy ? '변환 중…' : '팩으로 변환');
       const refreshImportState = () => {
         const ready = !!ta.value.trim();
@@ -41111,9 +41456,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const num = (k, label, help) => {
       const [lo, hi] = vnMod.VN_RANGES[k];
       return field(label, mark(bindInput(V[k] ?? '', (x) => {
-        const n = Number(x);
-        if (String(x).trim() === '' || !isFinite(n)) delete V[k]; else V[k] = Math.max(lo, Math.min(hi, n));
-        rerender();
+        setOr(V, k, clip(readNum(x), lo, hi)); rerender();
       }, { type: 'number', cls: 'sce-w-s', ph: String(D[k]) }), k), `${help} (${lo}~${hi}%)`);
     };
     body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
@@ -41301,51 +41644,26 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return groups;
   }
 
+  const tabViews = () => ({ vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
+      checks: tabChecks, time: tabTime, setup: tabSetup, ai: tabAi });
   // 심층 편집 몸통 — 폭 상한을 **여기 한 곳에서** 건다.
   // 블록마다 숫자를 박던 방식이라 820·960·1040·680이 섞여 한 탭 안에서 오른쪽 끝이
   // 네 군데로 갈라져 있었다 (실측 제보). 새 블록이 늘어도 이 상자를 못 넘어간다.
   function deepBody() {
-    const body = { vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
-      checks: tabChecks, time: tabTime, setup: tabSetup, ai: tabAi }[activeTab]();
+    const body = drawn(activeTab, tabViews()[activeTab]);
     return h('div', { class: 'sce-deep-body' }, deepFlowStrip(), body);
   }
 
   // 라이브 검증 리포트 — 오류는 항상 보이고, 경고는 둘 이상이면 접는다 (수백 줄이 오류를 가리는 것 방지).
   // 문턱 3건 → 2건 (v1.9.10, 커뮤니티 제보 "고칠 때마다 경고가 바로바로 쌓여 불편") — 한 건이면 그대로 보인다.
   function buildReport(v) {
-    const areaLabel = (path) => {
-      const p = String(path || '');
-      // ⚠ 여기 이름은 **3층 탭 이름 그대로** 써야 한다 (TABS 목록) — 유저가 그 탭을 찾아가야
-      // 쓸모가 있다. 빠뜨린 경로는 '작업본'으로 뭉개져 어디로 갈지 알 수 없어진다 (v1.9.28).
-      if (p.startsWith('$.vars') || p.startsWith('$.derived')) return '변수';
-      if (p.startsWith('$.updater') || p.startsWith('$.promptState') || p.startsWith('$.suggest')) return 'AI 설정';
-      if (p.startsWith('$.rules') || p.startsWith('$.directives') || p.startsWith('$.liveChoices')) return '규칙·이벤트';
-      if (p.startsWith('$.statusUI')) return '상태창';
-      if (p.startsWith('$.party')) return '편성표';
-      if (p.startsWith('$.calendar')) return '달력';
-      if (p.startsWith('$.schedule')) return '달력';
-      if (p.startsWith('$.time')) return '시간';
-      if (p.startsWith('$.setup')) return '새 시작';
-      if (p.startsWith('$.messenger')) return '메신저';
-      if (p.startsWith('$.questBoard')) return '의뢰판';
-      if (p.startsWith('$.map')) return '지도';
-      if (p.startsWith('$.board')) return '보드';
-      if (p.startsWith('$.shop') || p.startsWith('$.shops')) return '상점';
-      if (p.startsWith('$.assets')) return '에셋 팩';
-      if (p.startsWith('$.vn')) return '에셋 팩';   // 🎬 VN 무대 카드가 그 탭에 있다
-      if (p.startsWith('$.stream')) return '에셋 팩';
-      if (p.startsWith('$.actions')) return '액션';
-      if (p.startsWith('$.checks')) return '판정';
-      if (p.startsWith('$.scenario')) return '시나리오';
-      if (p.startsWith('$.secrets')) return '비밀';
-      if (p.startsWith('$.checkpoint')) return '시나리오'; // 되감기 카드 (v1.11.0)
-      if (p.startsWith('$.fronts')) return '무대 뒤';
-      return '작업본';
-    };
+    const areaLabel = (path) => { const at = spotOf(path); return at ? spotLabel(at[1]) : '작업본'; };   // 표(SPOTS)에 없는 절은 '작업본'으로 뭉개진다
+    const targets = [];   // [이 위치로 이동] — 갈 곳이 있는 지적에만
+    const jumpHtml = (e) => { const to = validationTarget(e); return to ? `<button type="button" class="sce-btn sce-mini sce-validation-jump" data-sce-validation-jump="${targets.push(to) - 1}">이 위치로 이동</button>` : ''; };
     const issueHtml = (e, warning = false) => `<div class="sce-validation-issue${warning ? ' is-warning' : ''}">`
       + `<span class="sce-validation-icon" aria-hidden="true">${warning ? '!' : '×'}</span>`
       + `<div class="sce-validation-copy"><strong>${escText(areaLabel(e.path))}에서 확인이 필요해요</strong>`
-      + `<span>${escText(e.msg)}</span></div>`
+      + `<span>${escText(e.msg)}</span>${jumpHtml(e)}</div>`
       + `<details class="sce-validation-tech"><summary>기술 위치 보기</summary><code>${escText(e.path)}</code></details></div>`;
     const needsFirstVariable = v.errors.some((e) => e.path === '$.vars'
       && String(e.msg || '').includes('변수도 켜진 기능도 없음'));
@@ -41372,12 +41690,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     reportEl.innerHTML = html;
     const fold = reportEl.querySelector('details.sce-fold');
     if (fold) fold.addEventListener('toggle', () => { reportWarnOpen = fold.open; });
+    if (targets.length) for (const b of reportEl.querySelectorAll('[data-sce-validation-jump]')) b.onclick = () => jumpToValidation(targets[Number(b.getAttribute('data-sce-validation-jump'))]);
     const createFirst = reportEl.querySelector('[data-sce-create-first-var]');
     if (createFirst) createFirst.addEventListener('click', () => {
       const item = { id: nextEditorId('var'), label: '', type: 'int', init: 0 };
       schema.vars.push(item);
+      activeTab = 'vars'; goFloor('deep');   // JSON 관리자에서 눌러도 변수 탭으로
       createdVariableCard = item;
-      activeTab = 'vars';
       rerender();
     });
   }
@@ -41391,10 +41710,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return kept;
   }
   function restoreScroll(kept) { for (const [n, top] of kept) { try { n.scrollTop = top; } catch { /* 방어 */ } } }
-  function render() {
-    const kept = captureScroll();
+  function draw(bare) {
+    const kept = bare ? [] : captureScroll();
     try { renderBody(); } finally { restoreScroll(kept); }
   }
+  const paint = makeRedraw({ root, draw, keepScroll: () => { const kept = captureScroll(); return () => restoreScroll(kept); }, carry: carryUnread });
+  function render() { paint.render(); }
   function renderBody() {
     root.innerHTML = '';
     // ── 삼층 구조 (docs/design-접근성.md §2) ──
@@ -41402,45 +41723,46 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     // 층은 어떻게 나뉘어 보이든 같은 스키마·같은 rerender — 어느 층에서 고쳐도 다 반영된다.
     const v = validateSchema(schema);
     buildReport(v);
+    if (dropNote) root.appendChild(h('div', { class: 'sce-hint', role: 'status' }, dropNote));
 
     // 호스트 사이드 내비 모드 — 층 하나만 (v0.47.4: 2·3층을 사이드바로 승격, 스크롤 압박 제거)
     if (floorView) {
       if (floorView === 'json') {
-        root.appendChild(tabJson());
+        root.appendChild(drawn('json', tabJson));
         root.appendChild(reportEl);
       } else if (floorView === 'assets') {
-        root.appendChild(assetsFloor());
+        root.appendChild(drawn('assets', assetsFloor));
       } else if (floorView === 'deep') {
         // v1.7.15: 한 기둥(.sce-deep-side)에 묶는다 — 넓은 화면에서 탭 묶음이 오른쪽 sticky 사이드로 간다
         root.appendChild(h('div', { class: 'sce-deep sce-deep-side' }, deepTabs(), deepBody(), reportEl));
       } else if (floorView === 'bible') {
-        root.appendChild(bibleFloor());   // 🧑‍🎨 봇 제작 (v1.16.0)
+        root.appendChild(drawn('bible', bibleFloor));   // 🧑‍🎨 봇 제작 (v1.16.0)
       } else {
-        root.appendChild(topFloor());
+        root.appendChild(drawn('top', topFloor));
       }
       return;
     }
 
     // 스택형 폴백 — 1층 + 2·3층 접기 (층 내비가 없는 호스트: 플레이그라운드 등)
-    root.appendChild(topFloor());
+    root.appendChild(drawn('top', topFloor));
 
     const jsonFloor = h('details', { class: 'sce-lower' },
       h('summary', {}, '🧾 JSON 관리자 — 통짜 생성 · 패치 · 오류 돌려주기 · 원본'),
-      tabJson());
+      drawn('json', tabJson));
     jsonFloor.open = jsonOpen;
     jsonFloor.addEventListener('toggle', () => { jsonOpen = jsonFloor.open; });
     root.appendChild(jsonFloor);
 
     const assetFold = h('details', { class: 'sce-lower' },
       h('summary', {}, '🎨 에셋 팩 — 이미지 태그 자동화'),
-      assetsFloor());
+      drawn('assets', assetsFloor));
     assetFold.open = assetsOpen;
     assetFold.addEventListener('toggle', () => { assetsOpen = assetFold.open; });
     root.appendChild(assetFold);
 
     const bibleFold = h('details', { class: 'sce-lower' },
       h('summary', {}, '🧑‍🎨 봇 제작 — 설정집 대화 (로어북·캐릭터 시트 초안)'),
-      bibleFloor());
+      drawn('bible', bibleFloor));
     bibleFold.open = bibleOpen;
     bibleFold.addEventListener('toggle', () => { bibleOpen = bibleFold.open; });
     root.appendChild(bibleFold);
@@ -41456,8 +41778,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   }
 
   function escText(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
-  function num(x) { const n = Number(x); return isFinite(n) ? n : 0; }
-  function numOrNull(x) { if (x === '' || x == null) return null; const n = Number(x); return isFinite(n) ? n : null; }
+  function num(x) { return readNum(x) ?? 0; }   // 못 읽는 글이면 던진다 — 칸(commit)이 받아 옛값을 두고 말한다 (v1.59.0). 전엔 1,000이 0이 됐다
+  function numOrNull(x) { return readNum(x); }
   function smartVal(sch, id, raw) {
     const def = sch.vars.find((v) => v.id === id);
     if (!def) return raw;
@@ -41474,10 +41796,14 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   return {
     getSchema: () => JSON.parse(JSON.stringify(schema)),
-    setSchema: (s) => { schema = JSON.parse(JSON.stringify(s)); rerender(); },
-    setFloor: (f) => { floorView = f || null; render(); }, // 'top'|'json'|'assets'|'deep'|'bible'|null(스택형)
+    setSchema: (s) => {
+      if (destroyed) return;
+      dropNote = dropWaiting(); schema = JSON.parse(JSON.stringify(s)); normalize(); loadedJson = JSON.stringify(schema);
+      rerender(true);   // 쓰던 칸을 기다리지 않는다 — 옛 화면의 칸이 새 판에 굳으면 안 된다
+    },
+    setFloor: (f) => { floorView = f || null; paint.now(); }, // 'top'|'json'|'assets'|'deep'|'bible'|null(스택형). 부른 쪽이 곧바로 새 화면을 찾으므로 안 미룬다
     validateNow: () => validateSchema(schema),
-    destroy: () => { destroyed = true; container.innerHTML = ''; },
+    destroy: () => { destroyed = true; paint.stop(); container.innerHTML = ''; },
   };
 }
 

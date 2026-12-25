@@ -234,6 +234,51 @@
     return ok.length ? [{ name: '', schema: base }, ...ok.map((p) => ({ name: p.name, schema: p.merged }))] : base;
   }
 
+  // ── 백업 보관 (v1.59.0) ── 스키마 · 번들 · 프로필 백업이 같이 쓴다. 열쇠 = 머리(종류:캐릭터:) + 때(ms)
+  // 봇을 통째로 담아 크다(실측: 설정 파일 27MB 가운데 11MB). 리수는 저장할 때마다 그 파일을 통째로 다시 쓰니 넣을 때 gzip으로 줄인다.
+  // 표식이 없는 것은 옛 판이 적은 날것 — 읽는 쪽은 둘 다 받고, 줄일 수 없는 환경이면 날것으로 적는다
+  const PACK_MARK = 'gz1:';
+  async function packText(text) {
+    try {
+      const buf = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      const out = PACK_MARK + btoa(bin);
+      return out.length < text.length ? out : text;
+    } catch { return text; }
+  }
+  async function unpackText(raw) {
+    if (typeof raw !== 'string' || !raw.startsWith(PACK_MARK)) return raw;
+    const buf = Uint8Array.from(atob(raw.slice(PACK_MARK.length)), (c) => c.charCodeAt(0));
+    return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  }
+  const schemaBkKeyBase = (char) => `sim:schema-backup:${char.chaId ?? char.name}:`;
+  const profileBkKeyBase = (char) => `sim:profile-backup:${char.chaId ?? char.name}:`;
+  /** 옛것부터 */
+  const backupKeys = async (pre) => (await Risuai.pluginStorage.keys()).filter((k) => k.startsWith(pre)).sort();
+  const backupRead = async (key) => unpackText(await Risuai.pluginStorage.getItem(key));
+  const backupWhen = (key) => new Date(Number(key.slice(key.lastIndexOf(':') + 1))).toLocaleString();
+  let backupLast = 0;
+  /** 하나 쌓고 keep개만 남긴다. 바로 앞 것과 같으면 안 쌓는다 — 같은 것이 옛 백업을 밀어내지 않게 (same = 때 · 까닭을 빼고 대는 법) */
+  async function backupPush(pre, text, keep, same = (a) => a === text) {
+    const last = (await backupKeys(pre)).pop();
+    if (last && same(await backupRead(last).catch(() => null))) return last;
+    const key = pre + (backupLast = Math.max(Date.now(), backupLast + 1));   // 같은 밀리초에 두 번 떠도 앞 것을 안 덮는다
+    await Risuai.pluginStorage.setItem(key, await packText(text));
+    for (const k of (await backupKeys(pre)).slice(0, -keep)) await Risuai.pluginStorage.removeItem(k);
+    return key;
+  }
+  /** 백업 목록을 그 자리에 편다 — 날짜 · 무엇 · 단추. rows = [{ key, what, bad }] */
+  function backupListInto(el, head, rows, label, onPick) {
+    el.innerHTML = '';
+    const top = document.createElement('div'); top.textContent = head; el.appendChild(top);
+    for (const r of rows) {
+      const line = document.createElement('div'); line.style.margin = '4px 0'; line.textContent = `${backupWhen(r.key)} — ${r.what} `;
+      if (!r.bad) line.appendChild(mkBtn(label, '', (ev) => onPick(r.key, ev.currentTarget)));
+      el.appendChild(line);
+    }
+  }
+
   // ── 개조 번들 (v1.0.5) — 로어북+정규식을 한 파일로 배포하고 한 번에 교체 적용 ──
   // 계기: 개조 배포에서 원본 카드 재배포가 비허가 → "원본 카드 + 개조 파일"로 갈랐는데,
   // 리수에 로어북·정규식 일괄삭제가 없어 받는 쪽이 원본 항목을 하나씩 지워야 했다.
@@ -328,18 +373,22 @@
     const pre = bundleBaseKeyBase(char);
     for (const k of (await Risuai.pluginStorage.keys()).filter((x) => x.startsWith(pre))) await Risuai.pluginStorage.removeItem(k);
   }
-  /** 교체·병합 전 백업 (캐릭터당 최근 3개) — 스키마 백업과 같은 결의 안전망. 지문 사본도 같이 넣어 [교체 되돌리기]가 함께 돌린다 */
-  let bundleBkLast = 0;
-  async function bundleBackup(char, bases) {
+  /** 교체·병합 전 백업 (캐릭터당 최근 3개) — 스키마 백업과 같은 결의 안전망. 지문 사본도 같이 넣어 [교체 되돌리기]가 함께 돌린다.
+   *  why = 무엇을 하기 전인지(목록에 보인다), undo = 되돌리기 전 상태. 보관했으면 true */
+  async function bundleBackup(char, bases, why = '', undo = false) {
     try {
-      bundleBkLast = Math.max(Date.now(), bundleBkLast + 1); // 같은 밀리초에 두 번 떠도 앞 백업을 안 덮는다
-      await Risuai.pluginStorage.setItem(bundleBkKeyBase(char) + bundleBkLast, JSON.stringify({
-        lorebook: char.globalLore || [], regex: char.customscript || [], bases: bases || {},
-      }));
-      const keys = (await Risuai.pluginStorage.keys())
-        .filter((k) => k.startsWith(bundleBkKeyBase(char))).sort();
-      for (const k of keys.slice(0, -3)) await Risuai.pluginStorage.removeItem(k);
-    } catch (e) { console.log('[simcore] 번들 백업 실패:', e.message); }
+      const head = JSON.stringify({ lorebook: char.globalLore || [], regex: char.customscript || [], bases: bases || {} }).slice(0, -1);
+      await backupPush(bundleBkKeyBase(char), `${head},"why":${JSON.stringify(String(why))}${undo ? ',"undo":true' : ''}}`, undo ? 4 : 3, (a) => typeof a === 'string' && (a === head + '}' || a.startsWith(head + ',"why":')));
+      return true;
+    } catch (e) { console.log('[simcore] 번들 백업 실패:', e.message); return false; }
+  }
+  /** 브리지 재굽기 (v1.14.6) — 스키마를 바꿨는데 브리지가 옛 템플릿이면 옛 선택지·옛 변수로 보조를 부른다. 번들 넣기와 되돌리기가 같이 쓴다 (v1.59.0) */
+  async function rebakeBridge(why) {
+    try {
+      const c2 = await Risuai.getCharacter();
+      const set = c2 ? bridgeSetForChar(c2) : null; // 🔀 프로필이 있으면 판마다 (v1.24.0)
+      if (c2 && set && hasLuaBridge(c2) && bridgeIsStale(c2, set)) { installLuaBridgeOn(c2, set); await Risuai.setCharacter(c2); console.log(`[simcore] ${why} 뒤 루아 브리지 다시 구움`); }
+    } catch (e) { console.log(`[simcore] ${why} 뒤 브리지 재굽기 실패:`, e.message); }
   }
   /** 캐릭터에 쓴 뒤의 뒷정리 — 되읽기 대조 · 편집기 작업본 · 루아 브리지. 통째 교체와 조각 병합이 같이 쓴다. 반환: 시스템이 그 스키마로 도는가 */
   async function bundleAfterWrite(bundled) {
@@ -361,14 +410,7 @@
       // 작업본이 더티 배너로 남아 [지금 적용]이 방금 넣은 스키마를 도로 지우려 든다.
       if (editor) loadIntoEditor(bundled, '');
     }
-    // 브리지 재굽기 (v1.14.6) — 번들이 스키마를 바꿨는데 브리지는 옛 템플릿이면 옛 선택지·옛 변수로 보조를 부른다
-    if (bundled) {
-      try {
-        const c2 = await Risuai.getCharacter();
-        const set = c2 ? bridgeSetForChar(c2) : null; // 🔀 프로필이 있으면 판마다 (v1.24.0)
-        if (c2 && set && hasLuaBridge(c2) && bridgeIsStale(c2, set)) { installLuaBridgeOn(c2, set); await Risuai.setCharacter(c2); console.log('[simcore] 번들 교체 뒤 루아 브리지 다시 구움'); }
-      } catch (e) { console.log('[simcore] 번들 교체 뒤 브리지 재굽기 실패:', e.message); }
-    }
+    if (bundled) await rebakeBridge('번들 교체');
     return !!bundled && sig((profileList.length ? baseSchema : schema) ?? {}) === sig(bundled);
   }
   /** 번들 칸에 온 파일이 무엇인가 — { kind: 'piece'|'whole' } 또는 { error } */
@@ -386,7 +428,7 @@
       if (!char) return { ok: false, html: '<span class="status-bad">캐릭터가 선택되지 않음</span>' };
       let bases = {};
       try { bases = await bundleBases(char); } catch { bases = {}; }
-      await bundleBackup(char, bases);
+      await bundleBackup(char, bases, `'${data.name || '이름 없는'}' 번들을 넣기 전`);
       // 번들 속 스키마를 미리 읽어 둔다 — 적용 검증(되읽기 대조)과 편집기 갱신에 쓴다
       let bundled = null;
       try {
@@ -456,7 +498,7 @@
         try { await saveBundleBase(char, data, plan.fingerprint); } catch (e) { saved = false; console.log('[simcore] 번들 지문 저장 실패:', e.message); }
         return { ok: true, plan, html: `<span class="status-ok">✓ ${escapeText(bundleMod.summaryText(plan))}${saved ? ` · 설치 기록만 r${plan.rev}로 맞췄어요` : ''}</span>` };
       }
-      await bundleBackup(char, bases);
+      await bundleBackup(char, bases, `'${plan.name}' 조각(r${plan.rev})을 넣기 전`);
       bundleMod.applyPlanToChar(char, plan);
       await Risuai.setCharacter(char);
       // 지문은 캐릭터에 쓴 바로 뒤에 — 아래 뒷정리가 던져도 넣은 것과 지문이 어긋나지 않게
@@ -480,16 +522,20 @@
       return { ok: false, html: `<span class="status-bad">넣기 실패: ${escapeText(e.message)}</span>` };
     }
   }
-  /** 교체·넣기 되돌리기 — 로어북·정규식과 함께 지문도 그때 것으로 */
-  async function bundleRevert() {
+  /** 교체·넣기 되돌리기 — 로어북·정규식과 함께 지문도 그때 것으로. key = 목록에서 고른 백업, 없으면 가장 새것.
+   *  지금 것과 맞바꾼다 (v1.59.0): 되돌리기 전 상태도 백업에 남아 다시 돌아올 수 있다 — 전엔 번들 뒤에 쓴 글과 프로필이 사본도 없이 사라졌다 */
+  async function bundleRevert(key = null) {
     try {
       const char = await Risuai.getCharacter();
       if (!char) return { ok: false, html: '<span class="status-bad">캐릭터가 선택되지 않음</span>' };
-      const keys = (await Risuai.pluginStorage.keys())
-        .filter((k) => k.startsWith(bundleBkKeyBase(char))).sort();
-      if (!keys.length) return { ok: false, html: '<span class="status-warn">이 캐릭터의 번들 교체 백업이 없음</span>' };
-      const raw = await Risuai.pluginStorage.getItem(keys[keys.length - 1]);
-      const bk = JSON.parse(raw);
+      const keys = await backupKeys(bundleBkKeyBase(char));
+      let used = null, bk = null;
+      for (const k of key ? keys.filter((x) => x === key) : keys.reverse()) {
+        const b = JSON.parse(await backupRead(k));
+        if (key || !b.undo) { used = k; bk = b; break; }   // 안 골랐으면 되돌리며 남긴 것은 건너뛴다 — 되풀이하면 한 단계씩 옛날로
+      }
+      if (!bk) return { ok: false, html: '<span class="status-warn">이 캐릭터의 번들 교체 백업이 없음</span>' };
+      if (!(await bundleBackup(char, await bundleBases(char), '', true))) return { ok: false, html: '<span class="status-bad">지금 상태를 보관하지 못해 멈췄어요 — 아무것도 바꾸지 않았어요.</span>' };
       char.globalLore = bk.lorebook || [];
       char.customscript = bk.regex || [];
       await Risuai.setCharacter(char);
@@ -500,7 +546,7 @@
           for (const [id, b] of Object.entries(bk.bases)) await Risuai.pluginStorage.setItem(bundleBaseKeyBase(char) + id, JSON.stringify(b));
         } catch (e) { console.log('[simcore] 번들 지문 되돌리기 실패:', e.message); }
       }
-      await Risuai.pluginStorage.removeItem(keys[keys.length - 1]); // 쓴 백업은 소모 (되돌리기 반복 = 한 단계씩)
+      await Risuai.pluginStorage.removeItem(used); // 쓴 백업은 이제 지금 상태다 — 그 자리는 되돌리기 전 상태가 채운다
       charKey = null;
       await loadForCurrentChar();
       // 되읽기 레이스 방어 (v1.25.1, v0.85.1과 같은 사연) — setCharacter 직후의 getCharacter가 옛 캐릭터를 돌려주면 방금 되돌린 스키마가 도로 로드된다.
@@ -519,15 +565,34 @@
         }
       }
       const late = want !== null && got() !== want;
+      await rebakeBridge('되돌리기');
       // 복구본에 ⚙simcore가 있으면 편집기 작업본도 맞춘다 (적용 경로와 같은 규약)
       try { if (restored && validateSchema(restored).ok && editor) loadIntoEditor(restored, ''); }
       catch { /* 복구본 스키마 손상 — 편집기는 그대로 */ }
       return { ok: true, html: `<span class="status-ok">✓ 교체 전 상태로 복구 — 로어북 ${(bk.lorebook || []).length}개 · 정규식 ${(bk.regex || []).length}개`
         + `${entry ? '' : ' · 넣기 전엔 시스템(⚙simcore)이 없던 봇이라 시스템도 내려갔어요'}`
+        + ' · 되돌리기 전 상태도 보관했어요 — [교체 되돌리기]를 다시 누르면 목록에 있어요'
         + `${late ? ' · ⚠ 리수 반영이 늦어요 — 패널을 닫았다 다시 열어 확인해 주세요' : ''}</span>` };
     } catch (e) {
       return { ok: false, html: `<span class="status-bad">되돌리기 실패: ${escapeText(e.message)}</span>` };
     }
+  }
+  /** [교체 되돌리기]가 펴는 목록 (v1.59.0) — 언제 무엇을 넣기 전인지 보고 고른다. 전엔 누르는 순간 되돌아갔다 */
+  async function bundleBackupsHtml() {
+    const char = await Risuai.getCharacter();
+    if (!char) return '<span class="status-bad">캐릭터가 선택되지 않음</span>';
+    const rows = [];
+    for (const k of (await backupKeys(bundleBkKeyBase(char))).reverse()) {
+      let what = '읽을 수 없는 백업', btn = '';
+      try {
+        const b = JSON.parse(await backupRead(k));
+        what = `${b.undo ? '되돌리기 전' : b.why || '번들을 넣기 전'} · 로어북 ${(b.lorebook || []).length}개 · 정규식 ${(b.regex || []).length}개`;
+        btn = ` <button data-brevert="${escapeText(k)}" style="padding:1px 8px;font-size:12px;">이때로 되돌리기</button>`;
+      } catch { /* 깨진 백업 — 단추 없이 보이기만 */ }
+      rows.push(`<div style="margin:4px 0;">${escapeText(backupWhen(k))} — ${escapeText(what)}${btn}</div>`);
+    }
+    if (!rows.length) return '<span class="status-warn">이 캐릭터의 번들 교체 백업이 없음</span>';
+    return '<div>어느 때로 되돌릴까요? 그 뒤에 고친 로어북 · 정규식 · 스키마 · 프로필도 그때 것으로 바뀌어요. 지금 상태도 함께 보관해서 다시 돌아올 수 있어요.</div>' + rows.join('');
   }
   /** 조각 계획의 요약 화면 — 요약 한 줄 + 제작자 설명 + 줄마다 [번들 것]/[내 것]. 충돌·검증에 걸린 줄은 펼친 채, 나머지는 접어 둔다 */
   function bundlePlanHtml(plan, opts = {}) {
@@ -685,7 +750,7 @@
   // 테스트 배수구 (__simcoreDrainTurn과 같은 결) — 순수 로직과 흐름만 노출, 화면은 실기 확인
   try {
     globalThis.__simcoreBundle = { bundleFromChar, bundleShapeError, applyBundleToChar,
-      planFor: bundlePlanFor, pieceApply: bundlePieceApply, wholeApply: bundleWholeApply, revert: bundleRevert,
+      planFor: bundlePlanFor, pieceApply: bundlePieceApply, wholeApply: bundleWholeApply, revert: bundleRevert, backupsHtml: bundleBackupsHtml, unpack: unpackText,
       bases: async () => bundleBases(await Risuai.getCharacter()), kindOf: bundleKindOf, planHtml: bundlePlanHtml,
       exportWhole: async () => bundleExportWhole(await Risuai.getCharacter()),
       exportPiece: async (picks, info) => bundleExportPiece(await Risuai.getCharacter(), picks, info),
@@ -8340,18 +8405,22 @@ count(목록)  has(목록, "항목")</pre>
       const rep = document.getElementById('sc-schema-report');
       const char = await Risuai.getCharacter();
       if (!char) return;
-      const prefix = `sim:schema-backup:${char.chaId ?? char.name}:`;
-      const keys = (await Risuai.pluginStorage.keys()).filter((k) => k.startsWith(prefix)).sort();
+      // 전엔 다섯 개를 쌓아 두고 맨 위 하나만 열어 주었다 — 두 번 적용한 뒤에는 그 앞 판으로 갈 길이 없었다 (v1.59.0)
+      const keys = (await backupKeys(schemaBkKeyBase(char))).reverse(), rows = [];
       if (!keys.length) { rep.innerHTML = '<span class="status-warn">이 캐릭터의 스키마 자동 백업이 없음</span>'; return; }
-      const latest = keys[keys.length - 1];
-      try {
-        const parsed = JSON.parse(await Risuai.pluginStorage.getItem(latest));
-        loadIntoEditor(parsed, ''); // 이 백업은 기본 판(⚙simcore)의 것 — 프로필 백업은 [🔀 프로필 → ↶ 되돌리기] (v1.24.0)
-        const when = new Date(parseInt(latest.slice(prefix.length), 10)).toLocaleString();
-        rep.innerHTML = `<span class="status-ok">✓ ${escapeText(when)} 백업을 편집기에 불러옴 — 내용 확인 후 [캐릭터에 적용]을 눌러야 적용됨 (백업 ${keys.length}개 보유)${profileList.length ? ' · 기본 판으로 들어가요' : ''}</span>`;
-      } catch (e) {
-        rep.innerHTML = `<span class="status-bad">백업 해석 실패: ${escapeText(e.message)}</span>`;
+      for (const key of keys) {
+        try { const s = JSON.parse(await backupRead(key)); rows.push({ key, what: `'${s.meta?.name ?? '이름 없음'}' · 변수 ${[].concat(s.vars ?? []).length}개` }); }
+        catch { rows.push({ key, what: '읽을 수 없는 백업', bad: true }); }
       }
+      backupListInto(rep, '어느 때의 스키마를 편집기에 열까요? 열기만 해서는 캐릭터가 안 바뀌어요.', rows, '편집기에 열기', async (key, btn) => {
+        if (!draftGate(btn)) return;
+        try {
+          loadIntoEditor(JSON.parse(await backupRead(key)), ''); // 이 백업은 기본 판(⚙simcore)의 것 — 프로필 백업은 [🔀 프로필 → ↶ 되돌리기] (v1.24.0)
+          rep.innerHTML = `<span class="status-ok">✓ ${escapeText(backupWhen(key))} 백업을 편집기에 불러옴 — 내용 확인 후 [캐릭터에 적용]을 눌러야 적용됨${profileList.length ? ' · 기본 판으로 들어가요' : ''}</span>`;
+        } catch (e) {
+          rep.innerHTML = `<span class="status-bad">백업 해석 실패: ${escapeText(e.message)}</span>`;
+        }
+      });
     };
     document.getElementById('sc-uninstall').onclick = async () => {
       const char = await Risuai.getCharacter();
@@ -8359,7 +8428,7 @@ count(목록)  has(목록, "항목")</pre>
       // 제거 전에도 자동 백업 (제거 → 새 설치 흐름에서 이전 스키마가 영영 사라지는 사고 방지)
       const removing = char.globalLore.find((l) => l.comment === SCHEMA_LORE_COMMENT);
       if (removing) {
-        try { await Risuai.pluginStorage.setItem(`sim:schema-backup:${char.chaId ?? char.name}:${Date.now()}`, removing.content); }
+        try { await backupPush(schemaBkKeyBase(char), removing.content, 5); }
         catch (e) { console.log('[simcore] 스키마 백업 실패:', e.message); }
       }
       char.globalLore = char.globalLore.filter((l) => l.comment !== SCHEMA_LORE_COMMENT);
@@ -8399,7 +8468,7 @@ count(목록)  has(목록, "항목")</pre>
     }
     document.getElementById('sc-new').onclick = () => {
       const t = TEMPLATES[tplSelect.value];
-      if (!t) return;
+      if (!t || !draftGate(document.getElementById('sc-new'))) return;
       ensureEditor();
       editor.setSchema(JSON.parse(JSON.stringify(t.schema))); // 기준선은 갱신하지 않음 → '설치본과 다름' 경고가 뜬다
       renderPanel();
@@ -8803,6 +8872,13 @@ count(목록)  has(목록, "항목")</pre>
           if (held) await showBundlePlan(held.data, held.kind);
           return;
         }
+        if (t.dataset.brevert) {
+          if (!draftGate(t)) return;
+          const top = document.getElementById('sc-bundle-revert');
+          top.disabled = true; bundleRep().innerHTML = '<span class="status-warn">되돌리는 중이에요…</span>';
+          try { const r = await bundleRevert(t.dataset.brevert); bundleRep().innerHTML = r.html; if (r.ok) renderPanel(); } finally { top.disabled = false; }
+          return;
+        }
         if (t.dataset.bexp === 'whole') { await runWholeExport(); return; }
         if (t.dataset.bexp === 'file') { document.getElementById('sc-bundle-recipe-file').click(); return; }
         if (t.dataset.bexp === 'piece' || t.dataset.bexpRecipe) {
@@ -8855,9 +8931,8 @@ count(목록)  has(목록, "항목")</pre>
       if (r.ok) renderPanel();
     }
     document.getElementById('sc-bundle-revert').onclick = async () => {
-      const r = await bundleRevert();
-      bundleRep().innerHTML = r.html;
-      if (r.ok) renderPanel();
+      bundlePending = null;   // 목록이 뜨면 앞의 요약은 지나간 것 — 안 보이는 요약을 [번들 넣기]가 넣지 않게
+      try { bundleRep().innerHTML = await bundleBackupsHtml(); } catch (e) { bundleRep().innerHTML = `<span class="status-bad">백업을 읽지 못했어요: ${escapeText(e.message)}</span>`; }
     };
   }
 
@@ -8912,6 +8987,13 @@ count(목록)  has(목록, "항목")</pre>
     if (editorSig() === installed) return false;
     return editorIsDirty() || editorBaseSig !== installed;
   }
+  /** 적용 안 한 작업본을 갈아 끼우는 단추 — 있을 때만 한 번 더 묻는다 (v1.59.0, 번들·프로필은 전부터). 눌러도 되면 true */
+  function draftGate(btn) { return !editorDiffersFromInstalled() || pressTwice(btn, '한 번 더 누르면 적용 안 한 작업본을 버려요'); }
+  /** 편집기에 열린 것이 지금 고른 캐릭터의 것인가 (v1.59.0) — 패널이 뜬 채 캐릭터가 바뀌면 앞 봇의 작업본이 이 봇을 덮는다. 아니면 까닭 */
+  async function editorElsewhere() {
+    const c = await Risuai.getCharacter();
+    return c && editorChaId !== null && String(c.chaId ?? c.name) !== String(editorChaId) ? '편집기에 열린 것은 다른 캐릭터의 작업본이에요 — 패널을 닫았다 다시 열어 주세요. 아무것도 바꾸지 않았어요.' : null;
+  }
   /** 편집기에 스키마를 싣고 기준선을 갱신. prof를 주면 편집기가 고치는 판도 그것으로 (🔀 v1.24.0) */
   function loadIntoEditor(next, prof) {
     // 캐릭터가 바뀌었으면 편집기를 새로 만든다 (v1.16.3) — 인스턴스가 전역이라 캐릭터별 상태(캐릭터 정보 캐시·보낼 것 선택·설정집·
@@ -8958,19 +9040,16 @@ count(목록)  has(목록, "항목")</pre>
       const content = profileMod.entryContent(profileMod.diffSchema(base, parsed), keep);
       if (existing && existing.content !== content) backedUp = await backupProfileEntry(char, existing, '수정');
       if (existing) existing.content = content;
-      else char.globalLore.push(schemaLoreEntry(comment, content));
+      else {
+        await backupProfileEntry(char, { comment, content: null }, '만들기');   // 만들기도 적어야 되돌리기가 이것을 물린다 (v1.59.0)
+        char.globalLore.push(schemaLoreEntry(comment, content));
+      }
     } else {
       const existing = char.globalLore.find((l) => l.comment === SCHEMA_LORE_COMMENT);
       const content = JSON.stringify(parsed);
       if (existing && existing.content !== content) {
-        try {
-          const bk = `sim:schema-backup:${char.chaId ?? char.name}:${Date.now()}`;
-          await Risuai.pluginStorage.setItem(bk, existing.content);
-          const keys = (await Risuai.pluginStorage.keys())
-            .filter((k) => k.startsWith(`sim:schema-backup:${char.chaId ?? char.name}:`)).sort();
-          for (const k of keys.slice(0, -5)) await Risuai.pluginStorage.removeItem(k);
-          backedUp = true;
-        } catch (e) { console.log('[simcore] 스키마 백업 실패:', e.message); }
+        try { await backupPush(schemaBkKeyBase(char), existing.content, 5); backedUp = true; }
+        catch (e) { console.log('[simcore] 스키마 백업 실패:', e.message); }
       }
       if (existing) existing.content = content;
       else char.globalLore.push(schemaLoreEntry(SCHEMA_LORE_COMMENT, content));
@@ -9004,13 +9083,10 @@ count(목록)  has(목록, "항목")</pre>
     if (got() !== want) console.log('[simcore] ⚠ 설치 되읽기가 계속 옛 스키마 — 리수 반영 지연');
     return { ok: true, backedUp, brokenProfiles: profileList.filter((p) => !p.ok).map((p) => p.name) };
   }
-  /** 🔀 프로필 항목을 바꾸기 전에 남긴다 (v1.24.0) — 캐릭터당 최근 8개, [↶ 되돌리기]가 한 단계씩 쓴다 */
+  /** 🔀 프로필 항목을 바꾸기 전에 남긴다 (v1.24.0) — 캐릭터당 최근 8개, [↶ 프로필 되돌리기]의 목록이 된다. content null = 그때는 없던 프로필 */
   async function backupProfileEntry(char, entry, why, extra = {}) {
     try {
-      const pre = `sim:profile-backup:${char.chaId ?? char.name}:`;
-      await Risuai.pluginStorage.setItem(pre + Date.now(), JSON.stringify({ comment: entry.comment, content: entry.content, why, ...extra }));
-      const keys = (await Risuai.pluginStorage.keys()).filter((k) => k.startsWith(pre)).sort();
-      for (const k of keys.slice(0, -8)) await Risuai.pluginStorage.removeItem(k);
+      await backupPush(profileBkKeyBase(char), JSON.stringify({ comment: entry.comment, content: entry.content ?? null, why, ...extra }), 8);
       return true;
     } catch (e) { console.log('[simcore] 프로필 백업 실패:', e.message); return false; }
   }
@@ -9042,6 +9118,8 @@ count(목록)  has(목록, "항목")</pre>
         + '</div>';
       return;
     }
+    const wrong = await editorElsewhere();
+    if (wrong) { rep.innerHTML = `<span class="status-bad">${escapeText(wrong)}</span>`; return; }
     const prof = editorProfile; // 🔀 편집기가 고치는 판에만 (v1.24.0)
     const r = await installSchemaToCurrentChar(parsed, prof);
     if (!r.ok) { rep.innerHTML = `<span class="status-bad">${escapeText(r.msg)}</span>`; return; }
@@ -9446,15 +9524,13 @@ count(목록)  has(목록, "항목")</pre>
     div.appendChild(hint);
     const ur = document.createElement('div');
     ur.className = 'row';
-    const ub = mkBtn('↶ 마지막 프로필 변경 되돌리기', '', () => undoProfileChange());
+    const ub = mkBtn('↶ 프로필 되돌리기', '', () => showProfileBackups());
     ub.disabled = true;
     ur.appendChild(ub);
     div.appendChild(ur);
-    const pre = `sim:profile-backup:${currentChaId}:`;
-    Risuai.pluginStorage.keys().then((keys) => {
-      const n = keys.filter((k) => k.startsWith(pre)).length;
+    backupKeys(`sim:profile-backup:${currentChaId}:`).then(({ length: n }) => {
       ub.disabled = !n;
-      ub.textContent = `↶ 마지막 프로필 변경 되돌리기${n ? ` (보관 ${n}개)` : ' (보관 없음)'}`;
+      ub.textContent = `↶ 프로필 되돌리기${n ? ` (보관 ${n}개)` : ' (보관 없음)'}`;
     }).catch(() => {});
   }
 
@@ -9481,6 +9557,8 @@ count(목록)  has(목록, "항목")</pre>
     if (bad) { profSay('status-bad', escapeText(bad)); return; }
     if (profileList.length >= profileMod.PROFILE_MAX) { profSay('status-bad', `프로필은 ${profileMod.PROFILE_MAX}개까지예요`); return; }
     ensureEditor();
+    const wrong = await editorElsewhere();
+    if (wrong) { profSay('status-bad', escapeText(wrong)); return; }
     const parsed = editor.getSchema();
     const v = validateSchema(parsed);
     if (!v.ok) { profSay('status-bad', `작업본에 오류가 ${v.errors.length}건 있어요 — 고친 뒤 다시 (첫 오류: ${escapeText(v.errors[0].msg)})`); return; }
@@ -9614,30 +9692,52 @@ count(목록)  has(목록, "항목")</pre>
     } finally { profUi.busy = false; renderPanel(); }
   }
 
-  async function undoProfileChange() {
+  /** [↶ 프로필 되돌리기] — 언제 무엇을 하기 전인지 목록에서 고른다 (v1.59.0). 전엔 누르는 순간 맨 위 하나를 되돌렸는데, 만들기는 안 적혀 있어
+   *  방금 만든 것을 물리려다 다른 프로필의 앞 수정이 사라졌고 돌아올 길도 없었다 */
+  async function showProfileBackups() {
+    const char = await Risuai.getCharacter(), rep = document.getElementById('sc-profile-report');
+    if (!char || !rep) return;
+    const rows = [], name = (c) => `'${profileMod.profileNameOf({ comment: c }) ?? c}'`;
+    for (const key of (await backupKeys(profileBkKeyBase(char))).reverse()) {
+      try {
+        const b = JSON.parse(await backupRead(key)), none = b.content === null ? ' (없던 때)' : '';
+        const what = { 수정: '고치기 전', 삭제: '지우기 전', 만들기: '만들기 전', 되돌리기: '되돌리기 전' }[b.why] || '바꾸기 전';
+        rows.push({ key, what: b.renamedTo && b.why !== '되돌리기' ? `${name(b.comment)} → ${name(b.renamedTo)} 이름 바꾸기 전` : `${name(b.comment)} ${what}${none}` });
+      } catch { rows.push({ key, what: '읽을 수 없는 백업', bad: true }); }
+    }
+    if (!rows.length) { profSay('status-warn', '되돌릴 프로필 변경이 없어요'); return; }
+    backupListInto(rep, '어느 때로 되돌릴까요? 그 프로필만 바뀌고, 지금 것도 함께 보관해요.', rows, '이때로', (key) => undoProfileChange(key));
+  }
+  async function undoProfileChange(key) {
     if (profUi.busy) return;
     profUi.busy = true;
     try {
       const char = await Risuai.getCharacter();
       if (!char) { profSay('status-bad', '캐릭터가 선택되지 않음'); return; }
-      const pre = `sim:profile-backup:${char.chaId ?? char.name}:`;
-      const keys = (await Risuai.pluginStorage.keys()).filter((k) => k.startsWith(pre)).sort();
-      if (!keys.length) { profSay('status-warn', '되돌릴 프로필 변경이 없어요'); return; }
-      const last = keys[keys.length - 1];
-      const bk = JSON.parse(await Risuai.pluginStorage.getItem(last));
+      const last = (await backupKeys(profileBkKeyBase(char))).find((k) => k === key);
+      if (!last) { profSay('status-warn', '되돌릴 프로필 변경이 없어요'); return; }
+      const bk = JSON.parse(await backupRead(last));
+      profSay('status-warn', '되돌리는 중이에요…');
       char.globalLore = char.globalLore || [];
+      // 지금 것을 먼저 보관한다 — 이름을 바꾼 것이면 새 이름의 것과(되돌리면 다시 그 이름으로), 옛 이름을 새로 쓰고 있던 것까지
+      const now = (c) => ({ comment: c, content: char.globalLore.find((l) => l.comment === c)?.content ?? null }), held = now(bk.comment);
+      const kept = bk.renamedTo ? (held.content === null || await backupProfileEntry(char, held, '되돌리기')) && await backupProfileEntry(char, now(bk.renamedTo), '되돌리기', { renamedTo: bk.comment })
+        : await backupProfileEntry(char, held, '되돌리기');
+      if (!kept) { profSay('status-bad', '지금 것을 보관하지 못해 멈췄어요 — 아무것도 바꾸지 않았어요'); return; }
       if (bk.renamedTo) char.globalLore = char.globalLore.filter((l) => l.comment !== bk.renamedTo);
       const ex = char.globalLore.find((l) => l.comment === bk.comment);
-      if (ex) ex.content = bk.content; else char.globalLore.push(schemaLoreEntry(bk.comment, bk.content));
+      if (bk.content === null) char.globalLore = char.globalLore.filter((l) => l !== ex);
+      else if (ex) ex.content = bk.content; else char.globalLore.push(schemaLoreEntry(bk.comment, bk.content));
       if (hasLuaBridge(char)) { const set = bridgeSetForChar(char); if (set) installLuaBridgeOn(char, set); }
       await Risuai.setCharacter(char);
-      await Risuai.pluginStorage.removeItem(last); // 쓴 백업은 소모 — 한 번에 한 단계 (번들 되돌리기와 같은 규약)
+      await Risuai.pluginStorage.removeItem(last); // 쓴 백업은 이제 지금 상태다 (번들 되돌리기와 같은 규약)
       const oldN = profileMod.profileNameOf({ comment: bk.comment });
       if (bk.renamedTo) await followRename(profileMod.profileNameOf({ comment: bk.renamedTo }), oldN);
+      if (bk.content === null && startProfile === oldN) { startProfile = ''; await saveStartProfile(); }
       charKey = null;
       await loadForCurrentChar();
       syncEditorToChar();
-      profSay('status-ok', `✓ 되돌렸어요 — '${escapeText(oldN)}' (${escapeText(bk.why || '변경')} 전으로)`);
+      profSay('status-ok', bk.content === null ? `✓ 되돌렸어요 — '${escapeText(oldN)}' 프로필을 뺐어요. 다시 살리려면 [↶ 프로필 되돌리기]의 맨 위예요` : `✓ 되돌렸어요 — '${escapeText(oldN)}' (${escapeText(bk.why || '변경')} 전으로)`);
     } catch (e) {
       profSay('status-bad', `되돌리기 실패: ${escapeText(e.message)}`);
     } finally { profUi.busy = false; renderPanel(); }

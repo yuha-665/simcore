@@ -568,6 +568,7 @@ const cp = (x) => JSON.parse(JSON.stringify(x));
     ck('배수구 — 넣기 흐름 함수들', !!H && ['planFor', 'pieceApply', 'wholeApply', 'revert', 'bases', 'kindOf', 'planHtml'].every((k) => typeof H[k] === 'function'), H ? Object.keys(H).join(',') : '없음');
     const baseKeys = () => [...store.keys()].filter((k) => k.startsWith('sim:bundle-base:c-recv:'));
     const bkKeys = () => [...store.keys()].filter((k) => k.startsWith('sim:bundle-backup:c-recv:')).sort();
+    const bkRead = async (k) => JSON.parse(await H.unpack(store.get(k)));   // 백업은 줄여서 적는다 (v1.59.0)
     const wSchema = () => schemaOf(world.char);
 
     // 형식 가리기
@@ -584,7 +585,7 @@ const cp = (x) => JSON.parse(JSON.stringify(x));
     ck('★ 조각 넣기 — 캐릭터에 병합', r1.ok && world.char.globalLore.some((l) => l.comment === '던전') && wSchema().map?.locVar === 'location' && world.char.customscript.length === 3, r1.html);
     ck('★ 조각 넣기 — 기준 지문 저장 (rev·단위 해시)', (() => { const k = 'sim:bundle-base:c-recv:b_map00001'; if (!store.has(k)) return false; const b = JSON.parse(store.get(k));
       return b.id === 'b_map00001' && b.rev === 1 && b.name === '오라리오 지도' && typeof b.units['schema:map.locVar'] === 'string' && typeof b.at === 'number'; })(), baseKeys().join(','));
-    ck('조각 넣기 — 적용 전 백업(지문 사본 포함)', bkKeys().length === 1 && (() => { const b = JSON.parse(store.get(bkKeys()[0])); return Array.isArray(b.lorebook) && b.bases && typeof b.bases === 'object' && !Object.keys(b.bases).length; })(), bkKeys().join(','));
+    ck('조각 넣기 — 적용 전 백업(지문 사본 포함)', bkKeys().length === 1 && await (async () => { const b = await bkRead(bkKeys()[0]); return Array.isArray(b.lorebook) && b.bases && typeof b.bases === 'object' && !Object.keys(b.bases).length && /오라리오 지도.*넣기 전/.test(b.why); })(), bkKeys().join(','));
     ck('조각 넣기 — 시스템이 병합된 판으로 돈다 (지도 버튼 재료)', (await H.bases())['b_map00001']?.rev === 1 && /넣기 완료/.test(r1.html), r1.html);
 
     // r2 — 내 수정은 남고 번들 수정만
@@ -598,7 +599,8 @@ const cp = (x) => JSON.parse(JSON.stringify(x));
     // 되돌리기 — 로어북·정규식·지문
     const rv = await H.revert();
     ck('★ 되돌리기 — 로어북·정규식이 r2 전으로', rv.ok && P.stable(world.char.globalLore) === P.stable(beforeR2.globalLore) && P.stable(world.char.customscript) === P.stable(beforeR2.customscript), rv.html);
-    ck('★ 되돌리기 — 지문도 r1으로', JSON.parse(store.get('sim:bundle-base:c-recv:b_map00001')).rev === 1 && bkKeys().length === 1, baseKeys().join(','));
+    ck('★ 되돌리기 — 지문도 r1으로', JSON.parse(store.get('sim:bundle-base:c-recv:b_map00001')).rev === 1, baseKeys().join(','));
+    ck('★ 되돌리기 — 쓴 백업 자리에 되돌리기 전 상태가 남는다 (v1.59.0)', bkKeys().length === 2 && (await bkRead(bkKeys()[1])).undo === true && (await bkRead(bkKeys()[1])).lorebook.some((l) => l.comment === '⚙simcore' && l.content.includes('오라리오 전도')), bkKeys().join(','));
 
     // 검증 실패 조각 — 무변화
     const snapBad = JSON.stringify(world.char); const bkN = bkKeys().length;
@@ -619,7 +621,7 @@ const cp = (x) => JSON.parse(JSON.stringify(x));
     ck('★ 옛 번들(id 없음) — 캐릭터 결과가 지금 동작과 글자까지 같다', rOld.ok && JSON.stringify(world.char.globalLore) === JSON.stringify(expectOld.globalLore)
       && JSON.stringify(world.char.customscript) === JSON.stringify(expectOld.customscript), rOld.html);
     ck('★ 옛 번들 — 지문을 만들지 않고, 통째 교체라 조각 지문은 지운다', baseKeys().length === 0, baseKeys().join(','));
-    ck('옛 번들 — 백업에 지워진 지문의 사본', (() => { const b = JSON.parse(store.get(bkKeys()[bkKeys().length - 1])); return b.bases && b.bases['b_map00001'] && b.bases['b_map00001'].rev === 1; })(), '');
+    ck('옛 번들 — 백업에 지워진 지문의 사본', await (async () => { const b = await bkRead(bkKeys()[bkKeys().length - 1]); return b.bases && b.bases['b_map00001'] && b.bases['b_map00001'].rev === 1; })(), '');
     ck('옛 번들 — 보고 문구는 그대로', /교체 완료/.test(rOld.html) && /시스템 인식됨/.test(rOld.html), rOld.html);
 
     // 통째 교체 뒤 같은 조각이 다시 들어간다
@@ -716,11 +718,11 @@ const cp = (x) => JSON.parse(JSON.stringify(x));
       let dirty = false, panelRenders = 0;
       const names = ['document', 'Risuai', 'bundleMod', 'profileMod', 'validateSchema', 'SCHEMA_LORE_COMMENT', 'escapeText', 'schema', 'renderPanel', 'editorDiffersFromInstalled',
         'bundleKindOf', 'bundlePlanFor', 'bundlePieceApply', 'bundleWholeApply', 'bundleRevert', 'bundlePlanHtml', 'bundleChooserHtml', 'bundlePickerHtml',
-        'bundleRecipes', 'bundleExportWhole', 'bundleExportPiece', 'bundleRecipeFromFile', 'bundleBases'];
+        'bundleRecipes', 'bundleExportWhole', 'bundleExportPiece', 'bundleRecipeFromFile', 'bundleBases', 'bundleBackupsHtml', 'draftGate'];
       const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
       new Function(...names, src.slice(a, b))(doc, global.Risuai, B, P, validateSchema, '⚙simcore', esc, wSchema(), () => { panelRenders++; }, () => dirty,
         H.kindOf, H.planFor, H.pieceApply, H.wholeApply, H.revert, H.planHtml, H.chooserHtml, H.pickerHtml,
-        () => H.recipes(), () => H.exportWhole(), (_c, picks, info) => H.exportPiece(picks, info), (_c, data) => H.recipeFromFile(data), () => H.bases());
+        () => H.recipes(), () => H.exportWhole(), (_c, picks, info) => H.exportPiece(picks, info), (_c, data) => H.recipeFromFile(data), () => H.bases(), H.backupsHtml, () => !dirty);
       const rep = () => els['sc-bundle-report'].innerHTML;
       const picker = () => els['sc-bundle-picker'].innerHTML;
 
@@ -774,8 +776,11 @@ const cp = (x) => JSON.parse(JSON.stringify(x));
       ck('배선 — 스키마 JSON을 넣으면 JSON 관리자를 가리킨다', rep().includes('JSON 관리자'), rep().slice(0, 120));
       await els['sc-bundle-file'].onchange(fileEv(cp(oldBundle)));
       ck('배선 — 전체 번들 요약: 통째 교체 안내 + 따로 넣은 조각 경고', rep().includes('로어북 전체와 정규식이 교체') && /따로 넣은 조각 \d+개/.test(rep()) && rep().includes('[번들 넣기]를 한 번 더'), rep().slice(0, 200));
-      await els['sc-bundle-revert'].onclick();
-      ck('배선 — [교체 되돌리기]', rep().includes('교체 전 상태로 복구'), rep().slice(0, 100));
+      const snapRv = JSON.stringify(world.char); await els['sc-bundle-revert'].onclick();
+      ck('★ 배선 — [교체 되돌리기]는 목록만 편다 (v1.59.0)', JSON.stringify(world.char) === snapRv && /data-brevert="[^"]+"/.test(rep()) && rep().includes('넣기 전'), rep().slice(0, 200));
+      const pickRv = /data-brevert="([^"]+)"/.exec(rep())[1]; dirty = true; await fire('sc-bundle-report', 'click', btn({ brevert: pickRv })); ck('배선 — 적용 안 한 작업본이 있으면 한 번 더 묻는다', JSON.stringify(world.char) === snapRv, rep().slice(0, 100)); dirty = false;
+      await fire('sc-bundle-report', 'click', btn({ brevert: pickRv }));
+      ck('배선 — 고르면 되돌린다', rep().includes('교체 전 상태로 복구'), rep().slice(0, 100));
 
       // 최종 검토 — 검증에 막힌 계획에서 한 번 더 눌러도 고른 줄이 안 날아간다
       const badP = { ...piece(1, (d) => { d.schema.map.locVar = 'nowhere'; }), id: 'b_badwire1' };

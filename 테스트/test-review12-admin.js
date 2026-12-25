@@ -210,6 +210,64 @@ async function browserPart() {
     ck('★ 되살린 값이 채팅을 나갔다 와도 남는다', g1 === 4321 && await gold() === 4321, J([g1, await gold()])); await q.close();
   });
 
+  // 백업 — 다섯 개를 쌓아 두고 맨 위 하나만 꺼내 주었고, 봇 통째를 날것으로 적어 설정 파일의 4할이 백업이었다
+  const N = (n) => S('봇 v' + n, Array.from({ length: n }, (_, i) => V('v' + i, i, { desc: '백업이 줄어드는지 보려고 적는 긴 설명 '.repeat(8) })));
+  const put = (p, s, prof = '') => p.evaluate(([x, n]) => __simcoreProfile.install(x, n).then((r) => r.ok), [s, prof]), rows = (p, sel) => p.locator(`${sel} button`, { hasText: /열기|되돌리기|이때로/ });
+  part('스키마 백업', async () => {
+    const p = await open([char('A', '가', { globalLore: [sim(N(1))] })], { store: { 'sim:schema-backup:A:1600000000000': J(N(9)) } });   // 앞의 것은 옛 판이 적은 날것
+    for (const n of [2, 3, 4]) await put(p, N(n)); await p.evaluate(() => W.open()); await p.go('work'); await p.click('#sc-schema-restore'); await p.nap(150); const t = await p.see('#sc-schema-report');
+    ck('★ [백업 복원] — 날짜가 붙은 목록이 새것부터 뜨고, 옛 날것도 섞여 읽힌다', /봇 v3.*봇 v2.*봇 v1.*봇 v9/.test(t) && await rows(p, '#sc-schema-report').count() === 4 && /2020/.test(t), t);
+    const raw = await p.evaluate(() => W.keys('sim:schema-backup:A:').map((k) => W.store.get(k))); ck('★ 새로 적는 백업은 줄어 있다 — 옛것은 그대로 둔다', raw[0].startsWith('{') && raw.slice(1).every((x) => x.startsWith('gz1:')) && raw[3].length < J(N(3)).length / 2, J(raw.map((x) => [x.slice(0, 6), x.length])));
+    await rows(p, '#sc-schema-report').nth(2).click(); await p.nap(280); const w = await p.see('#sc-work-warn'); ck('★ 맨 위가 아닌 것도 꺼낸다', /작업본 '봇 v1'/.test(w), w);
+    await p.click('#sc-install'); await p.nap(150); ck('꺼낸 것을 적용할 수 있다', (await p.evaluate(() => W.schema().meta.name)) === '봇 v1', ''); await p.close();
+    // 같은 것을 또 쌓지 않는다 — 제거 → 다시 설치 → 제거
+    const q = await open([char('A', '가', { globalLore: [sim(N(2))] })]); for (let i = 0; i < 2; i++) { await q.go('work'); await q.click('#sc-uninstall'); await q.nap(80); await put(q, N(2)); }
+    ck('★ 바로 앞 백업과 똑같으면 새로 쌓지 않는다', await q.evaluate(() => W.keys('sim:schema-backup:A:').length) === 1, String(await q.evaluate(() => W.keys('sim:schema-backup:A:').length))); await q.close();
+    const o = await open([char('A', '가', { globalLore: [sim(N(1))] })]); await o.evaluate(() => { delete window.CompressionStream; }); await put(o, N(2)); await o.evaluate(() => W.open()); await o.go('work'); await o.click('#sc-schema-restore'); await o.nap(120);
+    ck('줄이지 못하는 환경이면 날것으로 적고, 똑같이 꺼낸다', await o.evaluate(() => W.store.get(W.keys('sim:schema-backup:A:')[0]).startsWith('{')) && /봇 v1/.test(await o.see('#sc-schema-report')), await o.see('#sc-schema-report')); await o.close();
+  });
+
+  // [교체 되돌리기] — 번들 뒤에 만든 것까지 묻지 않고 지우고, 두 번 눌리면 두 단계를 갔다
+  part('교체 되돌리기', async () => {
+    const B1 = { simcoreBundle: 1, name: '배포 봇', lorebook: [sim(S('배포 봇', [V('fans', 1)])), lore('도시', 'v1')] }, B2 = { ...B1, lorebook: [B1.lorebook[0], lore('도시', 'v2')] };
+    const p = await open([char('A', '가', { globalLore: [sim(S('내 봇', [V('mana', 1)])), lore('마을', '내 글')] })], { args: { aux_model_mode: 'lua' } }); await p.go('work'); await p.click('#sc-luabridge'); await p.nap(60);
+    const names = () => p.evaluate(() => W.lore().join()), bake = () => p.evaluate(() => JSON.stringify(W.chars[0].triggerscript)), give = async (b) => { await p.go('save'); await p.file('#sc-bundle-file', b); await p.until(() => /한 번 더/.test(document.getElementById('sc-bundle-report').textContent)); await p.click('#sc-bundle-apply'); await p.until(() => /교체 완료/.test(document.getElementById('sc-bundle-report').textContent)); };
+    await give(B1); await p.evaluate(() => { W.chars[0].globalLore.push({ comment: '내 설정', key: '내', content: '2주 동안 쓴 글', mode: 'normal' }); }); await put(p, S('판', [V('fans', 1), V('z', 1)]), '마법사'); const mine = await names();
+    await p.click('#sc-bundle-revert'); await p.click('#sc-bundle-revert'); await p.nap(150); const t = await p.see('#sc-bundle-report');
+    ck('★ 한 번 눌러서는(더블클릭도) 안 되돌린다 — 언제 무엇을 넣기 전인지, 무엇이 바뀌는지 보인다', await names() === mine && /배포 봇/.test(t) && /넣기 전/.test(t) && /로어북 2개/.test(t) && /보관/.test(t), t);
+    await rows(p, '#sc-bundle-report').first().dblclick(); await p.nap(500); ck('★ 고르면 되돌린다 — 두 번 눌러도 한 단계', await names() === '⚙simcore,마을' && /교체 전 상태로 복구/.test(await p.see('#sc-bundle-report')), J([await names(), await p.see('#sc-bundle-report')]));
+    ck('★ 루아 브리지도 되돌린 스키마로 다시 굽는다', /mana/.test(await bake()) && !/fans/.test(await bake()), (await bake()).length);
+    await p.click('#sc-bundle-revert'); await p.nap(150); const t2 = await p.see('#sc-bundle-report'); await rows(p, '#sc-bundle-report').first().click(); await p.nap(500);
+    ck('★ 되돌리기 전 상태도 목록에 있어 다시 돌아온다 — 2주 동안 쓴 글과 새 프로필까지', /되돌리기 전/.test(t2) && await names() === mine && await p.evaluate(() => W.chars[0].globalLore.some((l) => l.content === '2주 동안 쓴 글')), J([t2, await names()]));
+    await give(B2); await give(B1); await give(B2); ck('백업은 셋까지', await p.evaluate(() => W.keys('sim:bundle-backup:A:').length) === 3, ''); await p.close();
+  });
+
+  // 프로필 되돌리기 — 만들기는 안 적혀서, 방금 만든 것을 물리려다 다른 프로필의 앞 수정이 사라졌다
+  part('프로필 되돌리기', async () => {
+    const base = S('봇', [V('hp', 1)]), more = (...ids) => S('봇', [V('hp', 1), ...ids.map((x) => V(x, 1))]), body = (p, n) => p.evaluate((x) => W.chars[0].globalLore.find((l) => l.comment === '⚙simcore:' + x)?.content ?? null, n);
+    const p = await open([char('A', '가', { globalLore: [sim(base)] })]); await put(p, more('a'), '마법사'); await put(p, more('a', 'mana'), '마법사'); await p.evaluate(() => W.open()); await p.go('work');
+    await p.locator('#sc-profile-manage input').first().fill('실수로'); await p.locator('#sc-profile-manage button', { hasText: '지금 작업본을 새 프로필로' }).click(); await p.nap(200);
+    const undo = () => p.locator('#sc-profile-manage button', { hasText: '되돌리기' }), was = await body(p, '마법사'); await undo().click(); await p.nap(120); await undo().click(); await p.nap(120); const t = await p.see('#sc-profile-report');
+    ck('★ 목록에 만들기도 적혀 있고, 여는 것만으로는 안 바뀐다', /실수로.*만들기 전.*마법사.*고치기 전/.test(t) && await body(p, '마법사') === was && await body(p, '실수로') !== null, t);
+    await rows(p, '#sc-profile-report').first().dblclick(); await p.nap(250); ck('★ 방금 만든 것만 물린다', await body(p, '실수로') === null && await body(p, '마법사') === was, J([await body(p, '실수로'), await body(p, '마법사')]));
+    await undo().click(); await p.nap(120); await p.locator('#sc-profile-report button', { hasText: '이때로' }).nth(1).click(); await p.nap(250); const now = await body(p, '마법사'); await undo().click(); await p.nap(120); const t2 = await p.see('#sc-profile-report'); await rows(p, '#sc-profile-report').first().click(); await p.nap(250);
+    ck('★ 고친 것을 물렸다가 다시 돌아온다', !/mana/.test(now) && /되돌리기 전/.test(t2) && await body(p, '마법사') === was, J([now, t2, await body(p, '마법사')])); await p.close();
+  });
+
+  // 적용 안 한 작업본을 말없이 버리던 단추들 · 다른 캐릭터에 적용
+  part('적용 안 한 작업본', async () => {
+    const mk = () => open([char('A', '가', { globalLore: [sim(S('내 봇', [V('hp', 1)]))] }), char('B', '나', { globalLore: [sim(S('나 봇', [V('mp', 1)]))] })], { store: { 'sim:schema-backup:A:1700000000000': J(S('옛 봇', [V('hp', 1)])), 'sim:bundle-backup:A:1700000000000': J({ lorebook: [sim(S('옛 봇', [V('hp', 1)]))], regex: [], bases: {} }) } });
+    const draft = async (p) => { await p.floor('deep'); await p.ed('+ 변수 추가').first().click(); await p.nap(260); }, warn = async (p) => { await p.nap(280); return p.evaluate(() => document.getElementById('sc-work-warn').textContent); };
+    { const p = await mk(); await draft(p); await p.go('work'); await p.selectOption('#sc-template', { index: 2 }); await p.click('#sc-new'); const a = await warn(p), l = await p.see('#sc-new'); await p.click('#sc-new'); const b2 = await warn(p);
+      ck('★ 템플릿 열기 — 작업본이 있으면 한 번 더 묻는다', /'내 봇' · 변수 2개/.test(a) && /한 번 더/.test(l) && !/'내 봇' · 변수 2개/.test(b2), J([a.slice(0, 200), l])); await p.close(); }
+    { const p = await mk(); await draft(p); await p.go('work'); await p.click('#sc-schema-restore'); await p.nap(120); await rows(p, '#sc-schema-report').first().click(); const a = await warn(p); await rows(p, '#sc-schema-report').count(); await p.locator('#sc-schema-report button', { hasText: '한 번 더' }).click(); const b2 = await warn(p);
+      ck('★ 백업 복원 — 작업본이 있으면 한 번 더 묻는다', /'내 봇' · 변수 2개/.test(a) && /작업본 '옛 봇'/.test(b2), J([a.slice(0, 200), b2.slice(0, 200)]));
+      await p.go('save'); await draft(p); await p.go('save'); await p.click('#sc-bundle-revert'); await p.nap(120); await rows(p, '#sc-bundle-report').first().click(); await p.nap(200); const c = await p.evaluate(() => W.schema().meta.name); await p.locator('#sc-bundle-report button', { hasText: '한 번 더' }).click(); await p.nap(400);
+      ck('★ 교체 되돌리기 — 작업본이 있으면 한 번 더 묻는다', c === '내 봇' && await p.evaluate(() => W.schema().meta.name) === '옛 봇', J([c, await p.evaluate(() => W.schema().meta.name)])); await p.close(); }
+    { const p = await mk(); await draft(p); await p.evaluate(() => { W.sel = 1; }); await p.go('work'); await p.click('#sc-install'); await p.nap(200);   // 패널이 뜬 채 캐릭터가 바뀐 경우
+      ck('★ 앞 봇의 작업본은 다른 봇에 안 들어간다', await p.evaluate(() => W.schema(1).meta.name) === '나 봇' && /다른 캐릭터/.test(await p.see('#sc-schema-report')), await p.see('#sc-schema-report')); await p.close(); }
+  });
+
   await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()(); }));
   ck('크롬 — 스크립트 오류 없음', !errors.length, errors.slice(0, 4).join(' | '));
   await b.close();

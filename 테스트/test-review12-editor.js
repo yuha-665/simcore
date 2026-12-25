@@ -309,6 +309,18 @@ async function parts(b) {
     ck('★ 없던 목록은 첫 줄을 더할 때 생긴다', first.every(([, n]) => n === 1), J(first)); await T.close();
   });
 
+  // ── 대화의 설명 ── 붙은 수정안이 틀려 한 번 더 시키면, 두 번째 답에는 JSON만 와서 첫 답의 설명이 사라졌다. 두 번째 호출이 실패하면 답이 통째로 사라졌다
+  part('대화의 설명', async () => {
+    const chatAI = () => { window.LINE = []; window.STORE = null; window.OPTS = () => ({ ai: { generate: async () => { const a = LINE.shift(); return typeof a === 'function' ? a() : a; }, getBotContext: async () => null, saveChats: async (c) => { STORE = c; } } }); };
+    const T = await open(full(), { floor: 'top', before: chatAI }), talk = () => T.f.evaluate(() => [...document.querySelectorAll('.sce-chat-msg')].map((x) => x.innerText).join('\n---\n')), fence = (o) => '\n```json\n' + J(o) + '\n```', wrong = fence({ add: { vars: 'x' } }), right = fence({ patchVersion: 1, add: { vars: [V('fame')] } });
+    const x = T.at('.sce-first-install-close:visible'); if (await x.count()) await x.click(); await T.btn('대화').first().click(); await T.nap(); const say = async (text, ...line) => { await T.f.evaluate((l) => { LINE = l; }, line); await T.at('textarea.sce-chat-input').fill(text); await T.btn(/^보내기$/).last().click(); await T.nap(80); };
+    await say('명성을 넣어 줘', '명성은 소문으로 오르는 값이에요.' + wrong, right.trim()); let t = await talk(); ck('★ 한 번 더 시켜 수정안을 받아도 첫 답의 설명이 남는다', /명성은 소문으로 오르는 값이에요/.test(t) && !/설명 없이/.test(t) && await T.btn(/반영/).count() > 0, t.slice(-300));
+    await say('다른 것도', '두 번째 설명이에요.' + wrong, null); t = await talk(); ck('★ 한 번 더 시킨 호출이 실패해도 — 첫 답의 설명과 까닭이 남는다', /두 번째 설명이에요/.test(t) && /호출 실패/.test(await told(T)), t.slice(-300)); ck('그 답은 저장도 된다', await T.f.waitForFunction(() => JSON.stringify(STORE || '').includes('두 번째 설명')).then(() => true, () => false));
+    await say('그건?', '', ''); ck('첫 호출이 실패하면 전처럼 실패만 말한다', /호출 실패/.test(await told(T))); await T.f.evaluate((s) => { LINE = [() => { E.setSchema({ ...s, meta: { name: '다른 판' } }); return '셋째 설명이에요.\n```json\n{"patchVersion":1,"add":{"vars":[{"id":"zeal","label":"열의","type":"int","init":0}]}}\n```'; }]; }, full());
+    await T.at('textarea.sce-chat-input').fill('열의도'); await T.btn(/^보내기$/).last().click(); await T.nap(100); t = await talk(); ck('★ 답을 기다리는 사이 다른 판을 열면 — 설명은 남기고 수정안은 담지 않는다', /셋째 설명이에요/.test(t) && /담지 않았어요/.test(t) && await T.btn(/개 반영/).count() === 0 && !(await T.S()).vars.some((v) => v.id === 'zeal'), t.slice(-300)); await T.close();
+    const U = await open(full(), { floor: 'bible', before: chatAI }), bad = fence({ sections: 'x' }); await U.f.evaluate((l) => { LINE = l; }, ['아린은 순찰대원이에요.' + bad, null]); await U.at('textarea.sce-chat-input').fill('아린을 만들자'); await U.btn(/^보내기$/).last().click(); await U.nap(80); t = await talk.call(null).catch(() => ''); t = await U.f.evaluate(() => document.querySelector('.sce').innerText); ck('★ 봇 제작 대화도 — 첫 답의 설명이 남는다', /아린은 순찰대원이에요/.test(t), t.slice(-300)); await U.close();
+  });
+
   const at = Date.now(); await Promise.all(Array.from({ length: 3 }, async () => { while (jobs.length) await jobs.shift()(); }));
   ck('화면에서 난 오류 없음', !errors.length, errors.join(' | '));
   if (only.length) console.log(`  (모두 ${Date.now() - at}ms)`);

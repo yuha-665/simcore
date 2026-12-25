@@ -8082,6 +8082,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   // ── 다른 작업본을 실을 때 (v1.59.0) ── 편집기 하나로 여러 판을 본다. 앞 판에서 기다리던 답 · 확인 상자 · 되돌리기를 남겨 두면 새 판을 덮는다
   let era = 0, dropNote = null;   // era = 몇 번째 작업본 — 답을 기다리다 돌아온 일이 제 작업본인지 이것으로 본다
+  const MOVED = '\n\n(답을 기다리는 사이 다른 작업본을 열어서 수정안은 담지 않았어요 — 이 작업본에 넣으려면 [정리해서 반영]을 눌러 주세요)';
   function dropWaiting() {
     const lost = [(tabGen.busy || askLoading || aiGen.busy || cssGen.busy || assetBusy) && 'AI가 만들던 것', (tabPending || patchPlan || aiFull || jsonImportPreview || purge) && '적용을 기다리던 것',
       jsonDraftDirty && 'JSON 칸에 쓰던 글', (undoSlots().length || cssBackup) && '되돌리기'].filter(Boolean);
@@ -15149,15 +15150,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }, 400);
   };
   // 답이 오기 전에 다른 봇의 패널을 열면 이 편집기는 치워진다 (v1.59.0) — 답을 버리지 않고 이 봇의 저장 칸에 이어 붙인다. 그사이 그 대화가 더 나아갔으면 손대지 않는다
-  async function keepLateChat(r) {
-    if (typeof r !== 'string' || !r.trim() || !ai.loadChats || !ai.saveChats) return;
+  async function keepLateChat(r, intro = '') {
+    if (((typeof r !== 'string' || !r.trim()) && !intro) || !ai.loadChats || !ai.saveChats) return;
     try {
-      const kept = sanitizeChats(await ai.loadChats()), msgs = kept.current.msgs, got = splitChatResponse(r);
+      const kept = sanitizeChats(await ai.loadChats()), msgs = kept.current.msgs, got = typeof r === 'string' && r.trim() ? splitChatResponse(r) : { prose: '', json: null };
       if (kept.current.id !== chat.id || !msgs.length || msgs[msgs.length - 1].role !== 'user') return;
-      msgs.push({ role: 'ai', ts: Date.now(), text: [got.prose || (got.json ? '' : r.trim()), got.json ? '(다른 봇을 보는 동안 온 답이라 수정안은 못 담았어요 — [정리해서 반영]을 다시 눌러 주세요)' : ''].filter(Boolean).join('\n\n') });
+      msgs.push({ role: 'ai', ts: Date.now(), text: [proseOf(intro, got), got.json || !got.prose ? '(다른 봇을 보는 동안 온 답이라 수정안은 못 담았어요 — [정리해서 반영]을 다시 눌러 주세요)' : ''].filter(Boolean).join('\n\n') });
       await ai.saveChats(kept);
     } catch { /* 저장소 오류 — 대화는 그대로 있다 */ }
   }
+  /** 말풍선의 글 — 수정안이 틀려 한 번 더 시키면 둘째 답에는 JSON만 온다. 첫 답의 설명(intro)을 남긴다 (v1.59.0) */
+  const proseOf = (intro, split) => (split.json ? intro || split.prose : [...new Set([intro, split.prose])].filter(Boolean).join('\n\n'));
   const dropChatProposal = () => { if (patchSource === 'chat') { patchPlan = null; patchChoices = {}; aiFull = null; chatProposal = null; } };
   /** 지금 채팅을 지난 채팅 맨 앞에 (비었으면 안 넣는다) */
   const shelveChat = () => {
@@ -15864,11 +15867,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     chatPersist();
     rerender();
 
-    let ctxText = '';
+    let ctxText = '', intro = '';
     if (aiCtxOn) ctxText = assembleCtx(await fetchBotCtx()).text;
     if (chat.seq !== mySeq || destroyed) return;
 
-    const blank = schemaIsBlank(schema);
+    const at = era, blank = schemaIsBlank(schema);
     const system = buildChatSystemPrompt(schema, ctxText, workLog, chatTalkText(chat.msgs));
     const messages = [...chatHistoryMessages(chat.msgs.slice(0, -1)), { role: 'user', content: text }];
     chat.sent += chatTurnEstimate(system, messages);
@@ -15907,30 +15910,33 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       let r = null;
       try { r = await ai.generate({ system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
       if (chat.seq !== mySeq) return; // 취소 — 결과를 버린다
-      if (destroyed) { keepLateChat(r); return; }
+      if (destroyed) { keepLateChat(r, intro); return; }
       if (typeof r !== 'string' || !r.trim()) {
-        chat.busy = false;
         chat.note = r && r.blocked
           ? `⚠ ${selectedModelLabel} 호출이 이 환경에서 차단됐어요 — 대화는 직결 호출이 되는 환경에서만 됩니다.`
           : `⚠ ${selectedModelLabel} 호출 실패 — ${(r && r.error) || '원인 불명 — 콘솔(F12)의 [simcore] 생성 호출 로그를 확인하세요'}`;
-        rerender();
+        if (attempt) break;   // 고쳐 달라고 한 번 더 시킨 것이 실패했다 — 첫 답은 그대로 보여 준다 (v1.59.0)
+        chat.busy = false; rerender();
         return;
       }
       chat.got += estTokens(r);
       res = r;
       split = splitChatResponse(r);
+      if (!attempt) intro = split.prose;
       if (!split.json) break;          // 논의 턴 — 검사할 JSON이 없다
       // 안내만 든 JSON은 말이다 (v1.21.1) — 규격의 {"note":"…"} 꼴. 패치가 아니라서 형식 오류로 돌리면 재시도가 한 번 더 나가고 안내는 ⚠ 밑에 묻힌다
       const said = splitProposal(split.json);
       if (said.ok) asks = said.asks;
-      if (said.ok && !said.body && (said.note || asks.length)) { split = { prose: [split.prose, said.note].filter(Boolean).join('\n') || '아래에서 이어서 만들 수 있어요.', json: null }; break; }
+      if (said.ok && !said.body && (said.note || asks.length)) { split = { prose: [split.prose, said.note].filter(Boolean).join('\n') || '아래에서 이어서 만들 수 있어요.', json: null }; intro = attempt ? intro : ''; break; }
+      if (at !== era) break;           // 그사이 다른 작업본을 열었다 — 그 판에 대고 검사할 것이 아니다
       got = inspect(split.json);
       if (got.ok) break;
     }
 
     const msg = { role: 'ai', ts: Date.now(),
-      text: split.prose || (split.json ? (blank ? '(설명 없이 스키마만 보냈어요)' : '(설명 없이 수정안만 보냈어요)') : res.trim()) };
-    if (split.json && got && got.ok) {
+      text: proseOf(intro, split) || (split.json ? (blank ? '(설명 없이 스키마만 보냈어요)' : '(설명 없이 수정안만 보냈어요)') : res.trim()) };
+    if (at !== era) { if (split.json || asks.length) msg.text += MOVED; asks = []; }
+    else if (split.json && got && got.ok) {
       // 규약상 대화엔 JSON이 없지만, 그래도 오면 버리지 않고 🗂 제안 상자로 (v1.16.0)
       msg.json = split.json; msg.pending = true;
       patchSource = 'chat';
@@ -15967,7 +15973,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (aiCtxOn) ctxText = assembleCtx(await fetchBotCtx()).text;
     if (chat.seq !== mySeq || destroyed) return;
 
-    const blank = schemaIsBlank(schema);
+    const at = era, blank = schemaIsBlank(schema);
     const req = buildExtractRequest(schema, chat.msgs.slice(0, -1), instruction, ctxText, workLog);
     chat.sent += chatTurnEstimate(req.system, req.messages);
     const selectedModelLabel = aiGenModel?.choice === 'main' ? '메인 모델'
@@ -16003,24 +16009,27 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (chat.seq !== mySeq) return;
       if (destroyed) { keepLateChat(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
-        chat.busy = false;
         chat.note = r && r.blocked
           ? `⚠ ${selectedModelLabel} 호출이 이 환경에서 차단됐어요 — 정리는 직결 호출이 되는 환경에서만 됩니다.`
           : `⚠ ${selectedModelLabel} 호출 실패 — ${(r && r.error) || '원인 불명 — 콘솔(F12)의 [simcore] 생성 호출 로그를 확인하세요'}`;
-        chatPersist(); rerender();
+        if (attempt) break;   // 첫 답은 그대로 보여 준다 (v1.59.0)
+        chat.busy = false; chatPersist(); rerender();
         return;
       }
       chat.got += estTokens(r);
       res = r;
       split = splitChatResponse(r);
+      if (at !== era) break;
       if (!split.json) { got = { ok: false, errors: ['JSON이 없음 — 정리 결과는 JSON 하나여야 합니다'] }; continue; }
       got = inspect(split.json, attempt > 0);
       if (got.ok) break;
     }
 
     const msg = { role: 'ai', kind: 'extract', ts: Date.now(), text: '' };
-    if (got && got.ok && got.asks?.length) msg.asks = got.asks;   // v1.57.0
-    if (got && got.ok && got.empty && msg.asks) {
+    if (at === era && got && got.ok && got.asks?.length) msg.asks = got.asks;   // v1.57.0
+    if (at !== era) {
+      msg.text = '🗂 정리한 답이 왔어요.' + MOVED;
+    } else if (got && got.ok && got.empty && msg.asks) {
       msg.text = '🗂 정리했어요. 아래 단추를 누르면 그 기능을 맡은 AI가 만들어요.' + (got.note ? ` — ${got.note}` : '');
     } else if (got && got.ok && got.empty) {
       msg.text = '🗂 반영할 것이 없대요' + (got.note ? ` — ${got.note}` : '.');
@@ -16399,7 +16408,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         if (m.jsonError) {
           const rawArea = h('textarea', { style: 'height:90px', readonly: 'readonly' });
           rawArea.value = m.jsonRaw || '';
-          bubble.appendChild(h('div', { class: 'sce-warn sce-chat-tag' }, `⚠ 붙은 JSON이 두 번 모두 형식 검사를 통과하지 못해 버렸어요 — ${m.jsonError}`));
+          bubble.appendChild(h('div', { class: 'sce-warn sce-chat-tag' }, `⚠ 붙은 JSON이 형식 검사를 통과하지 못해 버렸어요 — ${m.jsonError}`));
           bubble.appendChild(h('details', { class: 'sce-fold' }, h('summary', {}, '거부된 JSON 원문'), rawArea));
         }
       }
@@ -16490,7 +16499,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     bibleChat.msgs.push({ role: 'user', text, ts: Date.now() });
     bibleChat.draft = ''; bibleChat.busy = true; bibleChat.note = null;
     rerender();
-    let ctxText = '';
+    let ctxText = '', intro = '';
     if (aiCtxOn) ctxText = assembleCtx(await fetchBotCtx()).text;
     if (bibleChat.seq !== mySeq || destroyed) return;
     const system = buildBibleSystemPrompt(ctxText);
@@ -16510,22 +16519,23 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (bibleChat.seq !== mySeq) return; // 취소 — 결과를 버린다
       if (destroyed) { keepLateBible(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
-        bibleChat.busy = false;
         bibleChat.note = r && r.blocked
           ? `⚠ ${modelLabel} 호출이 이 환경에서 차단됐어요 — 봇 제작 대화는 직결 호출이 되는 환경에서만 됩니다.`
           : `⚠ ${modelLabel} 호출 실패 — ${(r && r.error) || '원인 불명 — 콘솔(F12)의 [simcore] 생성 호출 로그를 확인하세요'}`;
-        rerender();
+        if (attempt) break;   // 첫 답은 그대로 보여 준다 (v1.59.0)
+        bibleChat.busy = false; rerender();
         return;
       }
       bibleChat.got += estTokens(r);
       res = r;
       split = bibleMod.splitBibleResponse(r);
+      if (!attempt) intro = split.prose;
       if (!split.json) break;          // 논의 턴 — 검사할 JSON이 없다
       try { got = bibleMod.applyBibleUpdate(bible, JSON.parse(split.json)); }
       catch (e) { got = { ok: false, errors: [`JSON 문법 오류 — ${e.message}`] }; }
       if (got.ok) break;
     }
-    const msg = { role: 'ai', ts: Date.now(), text: split.prose || (split.json ? '(설명 없이 수정안만 보냈어요)' : res.trim()) };
+    const msg = { role: 'ai', ts: Date.now(), text: proseOf(intro, split) || (split.json ? '(설명 없이 수정안만 보냈어요)' : res.trim()) };
     if (split.json && got && got.ok) {
       bibleSnapshot();
       bible = got.bible; biblePersist();
@@ -16797,7 +16807,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (m.role === 'ai' && m.jsonError) {
         const rawArea = h('textarea', { style: 'height:90px', readonly: 'readonly' });
         rawArea.value = m.jsonRaw || '';
-        bubble.appendChild(h('div', { class: 'sce-warn sce-chat-tag' }, `⚠ 붙은 JSON이 두 번 모두 형식 검사를 통과하지 못해 버렸어요 — ${m.jsonError}`));
+        bubble.appendChild(h('div', { class: 'sce-warn sce-chat-tag' }, `⚠ 붙은 JSON이 형식 검사를 통과하지 못해 버렸어요 — ${m.jsonError}`));
         bubble.appendChild(h('details', { class: 'sce-fold' }, h('summary', {}, '거부된 JSON 원문'), rawArea));
       }
       log.appendChild(bubble);

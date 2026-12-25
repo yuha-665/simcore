@@ -150,6 +150,47 @@ async function browserPart() {
     ck('캐릭터를 안 고른 채 연 편집기도, 고른 뒤에는 그 봇의 칸에 적는다', (await got(p, 'sim:bible:A'))?.title === '가 제목' && !(await p.evaluate(() => W.store.has('sim:bible:null'))), J(await p.evaluate(() => W.keys('sim:bible')))); await p.close();
   });
 
+  // [새 시작] 카드 — 다음 채팅에 쓸 프리셋을 고르려다 지금 채팅의 값과 시계가 한 번에 시작값으로 돌아갔다
+  part('새 시작 카드', async () => {
+    const BAG = { id: 'bag', label: '가방', type: 'list', init: [], maxItems: 9 }, s = S('봇', [V('hp', 10), V('gold', 100), V('skip_min', 0, { max: 1440 }), BAG], { time: { start: '2026-04-01 07:30', advance: 'explicit', expose: ['date', 'clock'] },
+      setup: { presets: [{ id: 'easy', label: '쉬움', set: { gold: 500, hp: 20 } }, { id: 'hard', label: '어려움', set: { gold: 0, hp: 5, bag: [] }, startAt: '2026-04-01 07:30' }], ai: { enabled: false, vars: [] } } });
+    const two = () => [char('A', '가', { globalLore: [sim(s)], chats: [chat('c1'), chat('c2'), chat('c3')] })], vars = (p) => p.evaluate(() => { const c = W.st(); return JSON.stringify([c.vars.hp, c.vars.gold, c.vars.bag.join(), c.vars.time_epoch, c.meta.turn]); });
+    const press = (p, t) => p.locator('#sc-presets button', { hasText: t }).first().click(), move = async (p, n) => { await p.evaluate((x) => { W.chars[0].chatPage = x; }, n); await p.nap(260); };
+    { const p = await open(two()); await p.evaluate(async () => { await W.turn('하나', { gold: 200 }); await W.turn('둘', { bag: { add: ['할머니의 편지'] }, skip_min: 600 }); await W.open(); }); await p.nap(); const v0 = await vars(p);
+      await press(p, '어려움'); await p.nap(); const t = await p.see('#sc-presets');
+      ck('★ 진행 중인 채팅 — 프리셋을 눌러도 바로 덮지 않고 어디에 쓸지 묻는다', await vars(p) === v0 && /새 채팅부터 쓰기/.test(t) && /지금 값이 지워져요/.test(t), J([v0, await vars(p), t]));
+      await press(p, '새 채팅부터 쓰기'); await p.nap(); ck('★ [새 채팅부터 쓰기] — 지금 값은 그대로, 고른 표시만 바뀐다', await vars(p) === v0 && /✓ 어려움/.test(await p.see('#sc-presets')) && !/새 채팅부터 쓰기/.test(await p.see('#sc-presets')), await vars(p));
+      await move(p, 1); ck('새 채팅은 고른 프리셋으로 시작한다', J(JSON.parse(await vars(p)).slice(0, 2)) === '[5,0]', await vars(p)); await move(p, 0); await p.evaluate(() => W.open()); await p.nap();
+      await press(p, '어려움'); await press(p, '지금 채팅도'); await p.nap(); ck('★ [지금 채팅도 처음 값으로]는 한 번 더 물어본다', await vars(p) === v0, await vars(p));
+      await press(p, '한 번 더'); await p.nap(); const v1 = JSON.parse(await vars(p)), saved = await p.evaluate(() => JSON.parse(W.store.get('sim:A:c1:out:3')).vars.gold); ck('두 번째에 바뀌고 저장된다', J(v1.slice(0, 3)) === '[5,0,""]' && saved === 0, J([v1, saved])); await p.close(); }
+    { const p = await open(two()); await press(p, '쉬움'); await p.nap(); ck('시작 전인 채팅에는 바로 들어간다', J(JSON.parse(await vars(p)).slice(0, 2)) === '[20,500]', await vars(p));
+      // 첫 말 전에 산 것 — 나갔다 오면 프리셋이 다시 얹혀 돈만 돌아오고 물건은 남았다
+      const row = (id) => p.locator('#sc-vars tr', { hasText: `(${id})` }); await row('gold').locator('input').fill('30'); await row('gold').locator('button').click(); await p.nap(); await move(p, 1); await move(p, 0);
+      ck('★ 첫 말 전에 고친 값이 채팅을 나갔다 와도 남는다', JSON.parse(await vars(p))[1] === 30, await vars(p));
+      await p.evaluate(async () => { await W.turn('시작', {}); }); ck('첫 턴 뒤에도 그 값이다', JSON.parse(await vars(p))[1] === 30, await vars(p));
+      // 되돌릴 수 없는 단추
+      await p.evaluate(() => W.open()); await p.click('#sc-resetall'); await p.nap(); ck('★ [상태 완전 초기화]는 한 번으로는 안 지운다', JSON.parse(await vars(p))[1] === 30 && /한 번 더/.test(await p.see('#sc-resetall')), await vars(p));
+      await p.click('#sc-resetall'); await p.nap(150); ck('두 번째에 지우고, 고른 프리셋의 시작값으로 선다', J(JSON.parse(await vars(p)).slice(0, 2)) === '[20,500]' && !/한 번 더/.test(await p.see('#sc-resetall')), await vars(p));
+      await p.evaluate(async () => { await W.send('답을 기다리는 중'); }); await press(p, '어려움'); await p.nap(); const v2 = await vars(p); await p.click('#sc-resetall'); await p.click('#sc-resetall'); await p.nap();
+      ck('★ 턴 중 — 막고, 까닭이 패널 안에 보인다 (리수 알림은 패널 뒤에 가려진다)', await vars(p) === v2 && /턴이 진행 중/.test(await p.see('#sc-page-play')) && !(await p.evaluate(() => W.alerts.length)), J([await vars(p), await p.evaluate(() => W.alerts)])); await p.close(); }
+    { // 표식이 없던 때의 시작 전 저장본 — 한 번 얹히고, 그 뒤에 고친 것은 남는다
+      const boot = { vars: { hp: 10, gold: 100, skip_min: 0, bag: [] }, meta: { turn: 0, setupDone: false, armed: {}, actionLastUsed: {}, eventLastFired: {}, firedOnce: {}, pendingNotifies: [] } };
+      const p = await open(two(), { store: { 'sim:start-preset:A': 'easy', 'sim:A:c1:boot:0': J(boot) } }); const a = JSON.parse(await vars(p))[1]; await p.locator('#sc-vars tr', { hasText: '(gold)' }).locator('input').fill('44'); await p.locator('#sc-vars tr', { hasText: '(gold)' }).locator('button').click(); await p.nap(); await move(p, 1); await move(p, 0);
+      ck('옛 저장본도 한 번만 얹힌다', a === 500 && JSON.parse(await vars(p))[1] === 44, J([a, await vars(p)])); await p.close(); }
+  });
+
+  // [미러에서 복원] — 변수 말고 게시글 · 톡방 · 시트 칸까지 비웠고, 복원한 값은 나갔다 오면 시작 프리셋으로 되돌아갔다
+  part('미러에서 복원', async () => {
+    const s = S('봇', [V('hp', 10), V('gold', 100), { id: 'ppl', label: '동료', type: 'list', init: ['아린'], maxItems: 9 }], { board: { label: '게시판', guide: '짧게' }, messenger: { label: '메신저', contactsVar: 'ppl', guide: '짧게' }, sheets: {}, setup: { presets: [{ id: 'easy', label: '쉬움', set: { gold: 500 } }], ai: { enabled: false, vars: [] } } });
+    const p = await open([char('A', '가', { globalLore: [sim(s)] })]); await p.evaluate(async () => { await W.turn('안녕', {}); const c = W.st(); c.board.posts.push({ id: 'p1', title: '첫 글', body: 'x', author: '아린', re: [], turn: 1 }); c.msgr.rooms.push({ id: 'r1', name: '아린', kind: 'dm', members: ['아린'], log: [{ who: '아린', text: '톡', turn: 1 }] }); c.sheets.slots['아린'] = { 관계: '연인' }; W.chat().scriptstate.$gold = '4321'; await W.open(); });
+    await p.go('save'); await p.click('#sc-mirror'); await p.nap(120); const r = await p.evaluate(() => { const c = W.st(); return [c.vars.gold, c.board.posts.length, c.msgr.rooms.length, c.sheets.slots, c.meta.turn]; });
+    ck('★ 변수만 되살리고 게시글 · 톡방 · 시트 칸은 남긴다', J(r) === J([4321, 1, 1, { 아린: { 관계: '연인' } }, 1]), J(r)); await p.close();
+    const msgs = [0, 1, 2].flatMap((i) => [{ role: 'user', data: 'u' + i }, { role: 'char', data: `c${i}\n\n⟦simcore:${i * 2 + 1}⟧` }]);   // 다른 기기에서 옮겨 온 채팅 — 스냅샷은 없고 미러만 있다
+    const q = await open([char('A', '가', { globalLore: [sim(s)], chats: [chat('moved', { message: msgs, scriptstate: { $hp: '3', $gold: '4321' } }), chat('other')] })], { store: { 'sim:start-preset:A': 'easy' } }), gold = () => q.evaluate(() => W.st().vars.gold);
+    await q.go('save'); await q.click('#sc-mirror'); await q.nap(120); const g1 = await gold(); for (const n of [1, 0]) { await q.evaluate((x) => { W.chars[0].chatPage = x; }, n); await q.nap(260); }
+    ck('★ 되살린 값이 채팅을 나갔다 와도 남는다', g1 === 4321 && await gold() === 4321, J([g1, await gold()])); await q.close();
+  });
+
   await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()(); }));
   ck('크롬 — 스크립트 오류 없음', !errors.length, errors.slice(0, 4).join(' | '));
   await b.close();

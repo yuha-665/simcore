@@ -1848,16 +1848,16 @@
     // 새 시작 프리셋은 채팅이 아니라 **캐릭터에** 붙는다 (v0.85.2). 패널에서 고른 순간의
     // 채팅에만 적용하던 예전 방식은 새 채팅을 만드는 순간 초기값으로 증발했다 — 실사고:
     // 리얼리티를 골랐는데 새 채팅이 10레벨·팬 200명(초기값)으로 시작. 선택을 저장해 두고
-    // 턴 0인 세션이 잡힐 때마다 다시 적용한다. 첫 턴이 지나면 스냅샷이 이기므로 안 건드린다.
+    // 턴 0인 세션이 잡히면 적용한다. 첫 턴이 지나면 스냅샷이 이기므로 안 건드린다. 이미 얹은 채팅(meta.startPreset)도 — 첫 말 전에 산 것 · 고친 값이 남아야 한다 (v1.59.0)
     startPresetKey = `sim:start-preset:${currentChaId}`;
     try { startPresetId = (await Risuai.pluginStorage.getItem(startPresetKey)) || null; }
     catch { startPresetId = null; }
     // 🔀 시작 전 채팅이 다른 판으로 서 있었으면 새 판의 시작값으로 (v1.24.0) — 정합만 하면 이름이 같은 변수가 옛 판의 시작값을 들고 간다
     if (freshSwitch) sess.current = sess.stampProfile(engine.initState(schema, { rng: sess._rng(-1, 'start') }));
     session = sess; // 여기서부터 바깥에 보인다 (v1.14.10)
-    // 🔀 판 이름 없는 시작 전 슬롯에 고른 판을 적어 둔다 (v1.27.1 검토) — 프리셋을 얹기 전 상태로 (프리셋은 턴 0이면 로드마다 다시 얹는다)
+    // 🔀 판 이름 없는 시작 전 슬롯에 고른 판을 적어 둔다 (v1.27.1 검토) — 프리셋을 얹기 전 상태로 (얹은 표식이 없으니 다음 로드가 다시 얹는다)
     if (freezePick) { try { await persistCurrent(); } catch (e) { console.log('[simcore] 🔀 시작 전 슬롯 판 이름 저장 실패:', e.message); } }
-    if (startPresetId && session.current.meta.turn === 0 && !session.current.meta.setupDone) { // 최초설정이 끝난 턴 0엔 다시 안 덮는다 (v1.14.7, 영역 3 #3)
+    if (startPresetId && session.current.meta.turn === 0 && !session.current.meta.setupDone && !session.current.meta.startPreset) { // 최초설정이 끝난 턴 0엔 다시 안 덮는다 (v1.14.7, 영역 3 #3)
       if ((schema.setup?.presets || []).some((p) => p.id === startPresetId)) {
         session.applyPreset(startPresetId);
         console.log('[simcore] 새 시작 프리셋 자동 적용:', startPresetId);
@@ -7122,7 +7122,23 @@
   let panelVisible = false; // 전체화면 패널이 떠 있는 동안은 클릭 히트테스트를 쉰다
   let lastManualApply = { id: '', at: 0 };
   let auxRedoSure = 0, auxRedoSay = '';     // 패널의 [마지막 응답 다시 반영] — 두 번 누르기 · 마지막 결과 (v1.58.0)
+  let presetAsk = null;                     // 진행 중인 채팅에서 누른 새 시작 프리셋 — 어디에 쓸지 묻는 중 { key: 채팅, id, sure } (v1.59.0)
   const FIRST_INSTALL_GUIDE_KEY = 'sim:ui:first-install-guide-dismissed';
+
+  /** 턴 중이면 그 자리에 알리고 true (금지 #24). 패널이 떠 있는 동안 리수 알림은 뒤에 가려진다(#6) — 글은 다음 그리기에서 지워진다 */
+  function turnBusyNote(el) {
+    if (!turnBusy) return false;
+    if (el) { el.hidden = false; el.textContent = TURN_BUSY_MSG; }
+    return true;
+  }
+  /** 되돌릴 수 없는 단추는 8초 안에 두 번 (v1.59.0) — 두 번째면 true, 첫 번째면 단추 글만 바꾼다 */
+  function pressTwice(btn, text) {
+    const off = () => { btn.textContent = btn.dataset.was; delete btn.dataset.sure; };
+    if (btn.dataset.sure) { off(); return true; }
+    const at = btn.dataset.sure = String(Date.now()); btn.dataset.was = btn.textContent; btn.textContent = text;
+    setTimeout(() => { if (btn.dataset.sure === at) off(); }, 8000);
+    return false;
+  }
 
   async function getFirstInstallGuideDismissed() {
     try { return (await Risuai.pluginStorage.getItem(FIRST_INSTALL_GUIDE_KEY)) === '1'; }
@@ -7790,15 +7806,16 @@
               <div class="sc-card-head">
                 <div>
                   <h3 class="sc-card-title">새 시작</h3>
-                  <p class="sc-card-desc">고른 프리셋(✓)은 캐릭터에 저장되어 <b>새 채팅을 시작할 때마다 자동 적용</b>돼요.<br>AI 최초설정이 켜진 스키마는 첫 대화에서 시작 상황을 정해요.<br>프로필이 있는 봇은 여기서 이 채팅의 판(🔀)도 골라요.</p>
+                  <p class="sc-card-desc">고른 프리셋(✓)으로 <b>새 채팅을 시작</b>해요. 시작 전인 채팅에는 바로 들어가고, 진행 중인 채팅이면 어디에 쓸지 먼저 물어봐요.<br>AI 최초설정이 켜진 스키마는 첫 대화에서 시작 상황을 정해요.<br>프로필이 있는 봇은 여기서 이 채팅의 판(🔀)도 골라요.</p>
                 </div>
                 <span class="sc-card-badge">시작 설정</span>
               </div>
               <div id="sc-profiles" class="sc-card-body sc-profile-box" style="display:none"></div>
               <div id="sc-presets" class="sc-card-body row">-</div>
+              <div id="sc-start-say" class="status-warn" role="status" hidden></div>
               <div class="sc-divider"></div>
               <div class="sc-card-actions">
-                <span class="muted">현재 채팅의 상태와 SimCore 스냅샷을 삭제해요.</span>
+                <span class="muted">이 채팅의 상태와 기록을 전부 지우고 처음부터 시작해요. 되돌릴 수 없어요.</span>
                 <button id="sc-resetall" class="danger">상태 완전 초기화</button>
               </div>
             </section>
@@ -7998,7 +8015,7 @@
             <section class="sc-card sc-save-action">
               <div class="sc-card-body">
                 <h3 class="sc-card-title">채팅 미러에서 복원</h3>
-                <p class="sc-card-desc">스냅샷이 없는 채팅에서는 채팅 미러에 남은 변수값만 복원해요. 쿨다운과 대기 이벤트는 초기화돼요.</p>
+                <p class="sc-card-desc">다른 기기에서 옮겨 온 채팅처럼 기록이 없을 때, 채팅 미러에 남은 변수값을 되살려요. 게시판 · 메신저 · 시트 칸은 지금 것 그대로예요.</p>
                 <button id="sc-mirror">미러에서 복원</button>
               </div>
             </section>
@@ -8275,13 +8292,15 @@ count(목록)  has(목록, "항목")</pre>
     };
     document.getElementById('sc-reload').onclick = async () => { charKey = null; await loadForCurrentChar(); renderPanel(); };
     document.getElementById('sc-resetall').onclick = async () => {
-      if (!session) return;
+      if (!session || turnBusyNote(document.getElementById('sc-start-say'))) return;
+      if (!pressTwice(document.getElementById('sc-resetall'), '한 번 더 누르면 전부 지워요')) return;
       const rep = document.getElementById('sc-status');
       await withProgress(rep, ['sc-resetall', 'sc-reload'], '상태 초기화 중',
         (progress) => session.resetAll(progress));
       histStates = new Map(); histPending.clear();   // 램 캐시도 비운다 (v1.7.3) — 옛 out:N이 상태창으로 되살아나지 않게
       lastOutIndex = -1;
       lastChangeLog = [];
+      if (startPresetId) session.applyPreset(startPresetId);   // 새 채팅과 같은 자리에서 시작한다 (v1.59.0) — 전엔 나갔다 와야 얹혀, 그사이 고친 값을 덮었다
       await persistCurrent();   // 첫 전송 전 슬롯에 저장 (v1.14.12) — 전엔 초기화 직후 전송 없이 재로드하면 채팅 시드의 시작 시각으로 돌아갔다
       const chaIdx = await Risuai.getCurrentCharacterIndex();
       const chatIdx = await Risuai.getCurrentChatIndex();
@@ -8534,14 +8553,14 @@ count(목록)  has(목록, "항목")</pre>
     };
     document.getElementById('sc-mirror').onclick = async () => {
       const rep = document.getElementById('sc-save-report');
-      if (!session) return;
+      if (!session || turnBusyNote(rep)) return;
       const chaIdx = await Risuai.getCurrentCharacterIndex();
       const chatIdx = await Risuai.getCurrentChatIndex();
       const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
       const n = session.restoreFromMirror(chat?.scriptstate || {});
       if (n > 0) { try { await persistCurrent(); } catch (e) { console.log('[simcore] 미러 복원 저장 실패:', e.message); } } // 복원분을 스냅샷에 (v1.14.7)
       rep.innerHTML = n > 0
-        ? `<span class="status-ok">✓ 값 ${n}개 복원 — 날짜·막·비밀·진영·게이지·교전 키 포함, 쿨다운·대기 이벤트는 초기화됨</span>`
+        ? `<span class="status-ok">✓ 값 ${n}개 복원 — 날짜·막·비밀·진영·게이지·교전 키 포함. 게시판 · 메신저 · 시트 칸은 그대로예요</span>`
         : '<span class="status-warn">미러에 복원할 값이 없음</span>';
       renderPanel();
     };
@@ -9792,17 +9811,29 @@ count(목록)  has(목록, "항목")</pre>
     // 프리셋 버튼
     presetsDiv.innerHTML = '';
     const presets = schema.setup?.presets || [];
+    const going = () => session.current.meta.turn > 0 || session.current.meta.setupDone === true;   // 시작한 채팅 — 누른 순간에 본다
+    const startSay = document.getElementById('sc-start-say'); if (startSay && !turnBusy) startSay.hidden = true;
     if (!presets.length) presetsDiv.innerHTML = '<span class="muted">정의된 프리셋 없음</span>';
     for (const p of presets) {
       const btn = document.createElement('button');
       // 저장된 선택엔 ✓ — 새 채팅마다 자동 적용되는 것이 무엇인지 보여야 한다 (v0.85.2)
       btn.textContent = (p.id === startPresetId ? '✓ ' : '') + (p.label ?? p.id);
       btn.onclick = async () => {
-        if (turnBusy) { try { await Risuai.alert(TURN_BUSY_MSG); } catch {} return; }
+        if (turnBusyNote(startSay)) return;
+        // 진행 중인 채팅 (v1.59.0) — 다음 채팅에 쓰려고 누른 한 번에 지금 값과 시계가 시작값으로 돌아갔다(베리디아에서 24개). 어디에 쓸지 먼저 묻는다
+        if (going()) { presetAsk = { key: charKey, id: p.id, sure: false }; renderPanel(); return; }
+        await usePreset(p, true);
+      };
+      presetsDiv.appendChild(btn);
+    }
+    /** 고른 것을 캐릭터에 저장한다 — 이후 새 채팅은 이 프리셋으로 시작한다 (v0.85.2). now면 이 채팅에도 얹는다 */
+    async function usePreset(p, now) {
+      if (turnBusyNote(startSay)) return;
+      presetAsk = null;
+      startPresetId = p.id;
+      try { if (startPresetKey) await Risuai.pluginStorage.setItem(startPresetKey, p.id); } catch {}
+      if (now) {
         session.applyPreset(p.id);
-        // 선택을 캐릭터에 저장 — 이후 새 채팅은 턴 0 로드 때 이 프리셋으로 시작한다 (v0.85.2)
-        startPresetId = p.id;
-        try { if (startPresetKey) await Risuai.pluginStorage.setItem(startPresetKey, p.id); } catch {}
         // ⚠ 스냅샷 저장을 빼먹으면 프리셋이 메모리에만 남는다 — 채팅을 옮겼다 돌아오면
         // 마지막 저장본으로 되돌아가 조용히 사라진다 (v0.85.1, 변수 수동 보정과 같은 규약)
         await persistCurrent();
@@ -9810,9 +9841,19 @@ count(목록)  has(목록, "항목")</pre>
         const chatIdx = await Risuai.getCurrentChatIndex();
         await mirrorVars(chaIdx, chatIdx);
         try { await refreshStatusDom(); } catch {} // 채팅 속 상태창도 제자리 갱신 (v0.85.4)
-        renderPanel();
-      };
-      presetsDiv.appendChild(btn);
+      }
+      renderPanel();
+    }
+    const askP = presetAsk && presetAsk.key === charKey && going() ? presets.find((p) => p.id === presetAsk.id) : null;
+    if (askP) {
+      const box = document.createElement('div'), n = Object.keys(askP.set || {}).length, row = document.createElement('div');
+      box.style.flexBasis = '100%'; row.className = 'row';
+      const say = document.createElement('div'); say.className = 'status-warn';
+      say.textContent = `'${askP.label ?? askP.id}' — 어디에 쓸까요? 지금 채팅에도 쓰면 여기 든 값 ${n}개${askP.startAt ? '와 시계' : ''}가 시작값으로 바뀌고, 되돌릴 수 없어요.`;
+      row.appendChild(mkBtn('새 채팅부터 쓰기', 'primary', () => usePreset(askP, false)));
+      row.appendChild(mkBtn(presetAsk.sure ? '한 번 더 누르면 지금 값을 지워요' : '지금 채팅도 처음 값으로 (지금 값이 지워져요)', 'danger', () => { if (presetAsk.sure) return usePreset(askP, true); presetAsk.sure = true; renderPanel(); }));
+      row.appendChild(mkBtn('그만두기', '', () => { presetAsk = null; renderPanel(); }));
+      box.appendChild(say); box.appendChild(row); presetsDiv.appendChild(box);
     }
     if (engine.isSetupPending(schema, session.current)) {
       const note = document.createElement('div');

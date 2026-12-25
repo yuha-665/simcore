@@ -4488,7 +4488,9 @@
       #sc-game .scg-chip.scg-locked { opacity:.38; cursor:not-allowed; }
       #sc-game .scg-chip.scg-clear { border-color:#8f3a4c; color:#f2aab6; background:#241019; }
       #sc-game .scg-roster { margin-top:10px; color:#7d8aa5; font-size:12px; }
-      #sc-game .scg-notice { margin-top:10px; font-size:12.5px; color:#ffd166; min-height:1.2em; }
+      #sc-game .scg-notice { margin-top:10px; font-size:12.5px; color:#ffd166; min-height:1.2em; background:inherit; }
+      /* 화면보다 긴 판(scg-long)의 알림은 아래쪽에 붙잡아 둔다 (v1.59.0) — 보던 자리를 지키니, 안 붙잡으면 샀다는 말이 화면 아래에 숨는다 */
+      #sc-game .scg-long > .scg-notice:last-child:not(:empty) { position:sticky; bottom:-14px; z-index:5; margin-bottom:-14px; padding-block:6px 14px; }
       #sc-game .scs-day { display:flex; align-items:center; gap:10px; padding:7px 10px; border-bottom:1px solid #1f2b47; }
       #sc-game .scs-crew { padding:8px 0 4px; border-bottom:1px solid #2b3d63; }
       #sc-game .scs-crew-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; padding:0 10px 2px; }
@@ -4770,9 +4772,26 @@
     if (hitState === 'pending') setTimeout(() => { initClickControls().catch(() => {}); }, 400);
   }
 
+  /**
+   * 같은 화면을 다시 그리면 보던 자리를 지킨다 (v1.59.0, 태블릿은 제 안에서) — 살 때마다 맨 위로 튀어, 같은 자리를 한 번 더 누르면 다른 물건이 사졌다.
+   * 그리기 전에 부르고, 돌려준 것을 그린 뒤에 부른다
+   */
+  function holdPanelScroll(root) {
+    const view = () => JSON.stringify([gameKind, gameOpenTab, shopView.shopId, shopView.cat, boardView.mode, boardView.postId, boardView.cat, msgrView.mode, msgrView.roomId, msgrView.kind, questView.tab]);
+    const now = view(), was = root.querySelector('.scg-card'), top = was && root.dataset.view === now ? was.scrollTop : 0;
+    return () => {
+      root.dataset.view = view();   // 그리는 쪽이 탭 · 칸을 고쳐 잡기도 한다
+      const card = root.querySelector('.scg-card');
+      if (!card) return;
+      card.classList.toggle('scg-long', card.scrollHeight > card.clientHeight);
+      if (top && root.dataset.view === now) card.scrollTop = top;
+    };
+  }
+
   function renderGamePanel() {
     const root = document.getElementById('sc-game');
     if (!root || !session || !schema) return;
+    const backToPlace = holdPanelScroll(root);
     if (gameKind === 'party') renderPartyPanel(root);
     else if (gameKind === 'calendar') renderCalendarPanel(root);
     else if (gameKind === 'board') renderBoardPanel(root);
@@ -4782,6 +4801,7 @@
     else if (gameKind === 'map') renderMapPanel(root);
     else if (gameKind === 'schedule') renderSchedulePanel(root);
     else if (gameKind === 'stream') renderStreamPanel(root);
+    backToPlace();
   }
 
   // ── 주간 일정 (v1.28.0) — 게임 패널 8호 ────────────────────────────

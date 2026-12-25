@@ -98,9 +98,35 @@ async function browserPart() {
       await T.open('board'); await T.press('글쓰기'); await p.fill('#sc-game [placeholder="제목"]', '모집'); await p.fill('#sc-game [placeholder="내용"]', '- 탱커 한 명\n- 힐러 한 명'); await drag('#sc-game [placeholder="내용"]', 60);
       ck('★ 글을 긁다가 카드 밖에서 놓아도 판이 안 닫힌다', await T.shown() && await p.inputValue('#sc-game [placeholder="내용"]') === '- 탱커 한 명\n- 힐러 한 명', '');
       await p.mouse.click(60, 400); ck('배경을 누르면 전처럼 닫힌다', !(await T.shown()), '');
+      // 편지 — 줄바꿈 · 통신 두절 · 고르던 자리
+      await T.open('msgr'); await T.press('새 방'); await p.evaluate(() => { document.querySelector('#sc-game .scg-card').scrollTop = 400; }); const top0 = await p.$eval('#sc-game .scg-card', (e) => e.scrollTop); await p.click('.scm-pick:has-text("사람20")'); const top1 = await p.$eval('#sc-game .scg-card', (e) => e.scrollTop); ck('★ 메신저 — 아래쪽 사람을 골라도 보던 자리 그대로', top0 > 100 && Math.abs(top1 - top0) < 4, J([top0, top1]));
       await p.close();
     }),
 
+    // ── 상점 ── 살 때마다 판이 맨 위로 튀어 같은 자리를 한 번 더 누르면 다른 물건이 사졌고, 새로고침한 물건은 그때 열어 둔 상점에 들어갔다
+    step('상점', async () => {
+      const goods = Array.from({ length: 20 }, (_, i) => ({ name: `물건${String.fromCharCode(65 + i)}`, price: 10, note: '설명 한 줄' }));
+      const T = await boot(base({ vars: [int('gold', '골드', 5000, 99999), int('usd', '달러', 100, 9999), list('bag', '가방', [], { maxItems: 60 })], shops: [{ id: 'smith', label: '대장간', currency: 'gold', buyTo: 'bag', categories: ['무기', '방어구'], guide: 'x', staples: goods }, { id: 'black', label: '암시장', currency: 'usd', buyTo: 'bag', categories: ['약'], guide: 'x' }] })), { p } = T;
+      const top = () => p.$eval('#sc-game .scg-card', (e) => Math.round(e.scrollTop));
+      await T.open('shop_smith'); const btn = await p.$('#sc-game .sch-stock-item:has-text("물건T") .scb-btn'); await btn.scrollIntoViewIfNeeded(); const r = await btn.boundingBox(), t0 = await top();
+      for (let i = 0; i < 2; i++) { await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); await T.wait(150); } const t1 = await top();
+      ck('★ 같은 자리를 두 번 누르면 같은 물건이 둘', J((await T.now()).vars.bag) === J(['물건T 2']) && t0 > 100 && Math.abs(t1 - t0) < 40, J([(await T.now()).vars.bag, t0, t1]));
+      // 보던 자리에 그대로 서 있으니 "샀다"는 말도 그 자리에서 보여야 한다 — 긴 판에서는 알림이 화면 아래에 숨었다
+      const told = () => p.$eval('#sc-game .scg-card', (c) => { const n = c.querySelector(':scope > .scg-notice'), a = c.getBoundingClientRect(), r = n?.getBoundingClientRect(); return !!r && r.top > a.top && r.bottom <= a.bottom && document.elementFromPoint(r.left + 9, r.top + r.height / 2) === n ? n.textContent : ''; });
+      await p.evaluate(() => { document.querySelector('#sc-game .scg-card').scrollTop = 0; }); await p.click('#sc-game .sch-stock-item:has-text("물건B") .scb-btn'); await T.wait(80); ck('★ 긴 진열의 위쪽에서 사도 샀다는 말이 보인다', /물건B/.test(await told()) && await top() === 0, J([await told(), await top()]));
+      await p.click('#sc-game .sch-tab:has-text("방어구")'); ck('다른 칸으로 가면 맨 위부터', await top() === 0, ''); await p.click('#sc-game .sch-tab:has-text("무기")');
+      await p.evaluate(() => { document.querySelector('#sc-game .scg-card').scrollTop = 300; }); await p.mouse.click(5, 5); const shut = !(await T.shown()); await T.open('shop_smith'); ck('닫았다 다시 열면 맨 위부터', shut && await top() === 0, J([shut, await top()]));
+      await p.close();
+    }),
+
+    // ── 게시판 읽던 자리 · 태블릿 ──
+    step('태블릿', async () => {
+      const T = await boot(base({ vars: [int('gold', '골드', 1000, 99999), int('bed', '침대', 0, 5), int('oven', '오븐', 0, 5)], board: { label: '게시판', guide: 'x' }, party: { label: '태블릿', icon: '📟', nav: 'apps', points: 'gold', home: { todoLabel: '할 일', todo: [{ text: '집을 손보자', tab: 'home' }] },
+        tabs: [{ id: 'home', label: '집', icon: '🏠', items: [{ var: 'bed', label: '침대', cost: 100 }] }, { id: 'kitchen', label: '부엌', icon: '🍳', items: [{ var: 'oven', label: '오븐', cost: 100 }] }] } }), { h: 420 }), { p } = T;
+      await p.evaluate(() => { M.now().board.posts = [{ id: 1, title: '긴 글', author: '가', time: '오늘', views: 1, up: 0, body: '줄\n'.repeat(60), re: [{ author: '나', body: '첫' }, { author: '다', body: '둘' }] }]; }); await T.open('board'); await p.click('.scb-row'); await p.evaluate(() => { const c = document.querySelector('#sc-game .scg-card'); c.scrollTop = c.scrollHeight; });
+      const a = await p.$eval('#sc-game .scg-card', (e) => e.scrollTop); await p.click('.scb-re-x'); await T.wait(80); const z = await p.$eval('#sc-game .scg-card', (e) => e.scrollTop); ck('★ 게시판 — 댓글을 지워도 읽던 자리', a > 300 && Math.abs(a - z) < 60, J([a, z]));
+      await T.press('← 목록'); ck('목록으로 나오면 맨 위', await p.$eval('#sc-game .scg-card', (e) => e.scrollTop) === 0, ''); await p.close();
+    }),
   ]);
   ck('크롬 — 스크립트 오류 없음', !errors.length, errors.slice(0, 3).join(' | '));
   await b.close();

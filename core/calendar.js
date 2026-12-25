@@ -13,7 +13,7 @@
 // 그래서 날짜↔@D 변환은 [절대일 = 오늘절대일 + (D − 지금의 expire 식 값)]으로 잇고,
 // expire 규칙이 없는 목록만 elapsed(시작부터 경과일) 규약으로 간주한다.
 
-const { timeConfig, calendarOf, epochFrom, daysInMonth, MIN_PER_DAY, EPOCH_KEY } = require('./time');
+const { timeConfig, calendarOf, epochFrom, daysInMonth, MIN_PER_DAY, EPOCH_KEY, startOf } = require('./time');
 const { itemExpiry } = require('./expr');
 
 function dayIdx(epochMin) { return Math.floor(epochMin / MIN_PER_DAY); }
@@ -65,7 +65,7 @@ function monthView(schema, state, opts = {}) {
   const m = opts.month ?? today.m;
   const dim = daysInMonth(y, m, cfg.calendar);
   const todayDay = dayIdx(epoch);
-  const startDay = dayIdx(cfg.startEpoch);
+  const startDay = dayIdx(startOf(cfg, state.vars));
   const absOf = (d) => dayIdx(epochFrom({ y, m, d, h: 0, mi: 0 }, cfg.calendar));
   const byId = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
 
@@ -159,7 +159,7 @@ function addPlan(schema, state, { year, month, dom, label }) {
   const now = expireNow(schema, state, c.list);
   const D = now != null
     ? Math.round(now + (targetDay - todayDay))
-    : targetDay - dayIdx(cfg.startEpoch);
+    : targetDay - dayIdx(startOf(cfg, state.vars));
   const item = `${name} @${D}`;
   const cur = state.vars?.[c.list] ?? def?.init ?? [];
   if (def?.maxItems && cur.length >= def.maxItems) {

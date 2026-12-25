@@ -13,12 +13,12 @@
 //   }
 // }
 
-const { compile, evaluate, truthy, itemExpiry, itemValue } = require('./expr');
+const { evaluate, truthy, itemExpiry, itemValue, referencedVars } = require('./expr');
 const { mainInjectionText, auxImageSpec, fillInstruction } = require('./assets');
 const { SCN_IDX, SCN_TURNS, scenarioConfig, currentActIndex, scenarioExposedVal, scenarioTransition,
   scenarioInjectionText } = require('./scenario');
 const { timeConfig, exposedValues, parseStart, epochFrom, calendarOf, formatDate, formatClock, clockExposed, parseClockText,
-  MIN_PER_DAY, SKIP_DAY, SKIP_MIN, EPOCH_KEY, TURN_MIN_KEY, rollStart } = require('./time');
+  MIN_PER_DAY, SKIP_DAY, SKIP_MIN, EPOCH_KEY, TURN_MIN_KEY, rollStart, startOf, markStart } = require('./time');
 const boardMod = require('./board'); // 커뮤니티 보드 (v0.95) — 옵트인
 const shopMod = require('./shop');   // 상점 (v0.96) — 옵트인
 const msgrMod = require('./messenger'); // 메신저 (v1.2.0) — 옵트인
@@ -128,6 +128,7 @@ function initState(schema, opts = {}) {
     vars[EPOCH_KEY] = tcfg.startRandom && typeof opts.rng === 'function'
       ? epochFrom(rollStart(tcfg, opts.rng), tcfg.calendar)
       : tcfg.startEpoch;
+    markStart(tcfg, vars);
   }
   // 시나리오(v0.90)도 같은 계열의 예약 키 — 1막·0턴에서 시작한다
   if (scenarioConfig(schema)) { vars[SCN_IDX] = 0; vars[SCN_TURNS] = 0; }
@@ -168,7 +169,7 @@ function applyPreset(schema, prevState, presetId) {
   const tcfg = timeConfig(schema);
   if (tcfg && preset.startAt) {
     const parts = parseStart(preset.startAt, tcfg.calendar);
-    if (parts) state.vars[EPOCH_KEY] = epochFrom(parts, tcfg.calendar);
+    if (parts) { state.vars[EPOCH_KEY] = epochFrom(parts, tcfg.calendar); markStart(tcfg, state.vars); }
   }
   for (const [id, val] of Object.entries(preset.set || {})) {
     const def = varById[id];
@@ -270,6 +271,7 @@ function reconcileState(schema, state) {
 // 정기 틱(onTurn)은 뺀다 — 매 턴 같은 줄이 반복되어 정보량이 없고, "정기 수입·소비는
 // 시스템이 계산하니 반영하지 마라"는 규칙이 이미 그 몫을 한다.
 const CHANGE_MEMO_MAX = 8;
+const HAND_MEMO_MAX = 24;   // 화면에서 손댄 값 — 변수마다 한 줄이라 넉넉히
 
 /** 장부용 변수 (vars[].quiet v1.30.0) — true거나 조건식이 지금 참인 id들. 변화 카드·원장·시스템 관리 항목에서 뺀다 */
 function quietIds(schema, vars) {
@@ -286,13 +288,13 @@ function quietIds(schema, vars) {
 }
 
 /** @param ffDays 빨리 가기가 닫은 날의 변화 로그 구간 [{ day, start, end }] — 그 안의 항목은 여기서 빼고 ffMemoLines가 날마다 한 줄로 싣는다 */
-function changeMemoLines(schema, changeLog, ffDays = null, quiet = new Set()) {
+function changeMemoLines(schema, changeLog, ffDays = null, quiet = new Set(), max = CHANGE_MEMO_MAX) {
   const cfg = timeConfig(schema);
   const varById = Object.fromEntries([...schema.vars, ...(schema.derived || [])].map((v) => [v.id, v]));
   const out = [];
   const inFf = (i) => !!ffDays && ffDays.some((d) => i >= d.start && i < d.end);
   for (const [i, c] of (changeLog || []).entries()) {
-    if (out.length >= CHANGE_MEMO_MAX) break;
+    if (out.length >= max) break;
     if (inFf(i)) continue;
     if (c.source === 'onTurn') continue;
     // 무대 뒤 (v1.12.0) — 시계·문턱·결과는 보조 원장에도 안 싣는다 (보조는 기록자고, 무대 뒤는 아무도 모르는 일이다)
@@ -378,14 +380,33 @@ function ffMemoLines(schema, changeLog, ffDays, quiet = new Set()) {
  * @param append true면 이번 사이클에 이어 붙인다 (전송 단계 → 응답 단계 순서 보존)
  * @param ffDays 빨리 가기가 닫은 날 구간 — 그 날 줄은 상한(CHANGE_MEMO_MAX) 밖에 전부 붙는다
  */
-function recordChangeMemo(schema, state, changeLog, append = false, ffDays = null) {
+function recordChangeMemo(schema, state, changeLog, append = false, ffDays = null, hands = []) {
   const quiet = quietIds(schema, state.vars);
   const lines = changeMemoLines(schema, changeLog, ffDays, quiet);
-  const base = append
-    ? [...(state.meta.lastChanges || []), ...lines].slice(-CHANGE_MEMO_MAX)
-    : lines;
+  // 이어 붙일 때 상한은 엔진이 적은 줄(- …)에만 — 유저가 산 것 · 판 것은 하나라도 빠지면 보조가 또 센다 (v1.59.0)
+  const all = append ? [...(state.meta.lastChanges || []), ...hands, ...lines] : lines, own = (l) => l.startsWith('- ') && !hands.includes(l);
+  let over = append ? all.filter(own).length - CHANGE_MEMO_MAX : 0;
+  const base = over > 0 ? all.filter((l) => !(own(l) && over-- > 0)) : all;
   const ff = ffMemoLines(schema, changeLog, ffDays, quiet);
   state.meta.lastChanges = ff.length ? [...base, ...ff] : base;
+}
+
+/**
+ * 턴 사이에 화면에서 손댄 값 (v1.59.0) — 즉시 액션 · 올리기 · 후원 · 배정. meta.hands = { 변수: 손대기 전 값 }.
+ * 본문 AI는 "우유를 팔았다"를 받아 장면을 쓰는데 보조에게는 이미 셌다는 말이 없어, 그 장면을 읽고 돈을 또 올릴 수 있었다.
+ * 여러 번 눌러도 변수마다 한 줄이 되게 처음 값만 적어 두고, 전송 때 지금 값과 견줘 줄로 만든다.
+ * @param before { 변수: 바뀌기 전 값 } — 바꾸기 전에 부른다
+ */
+function noteHands(schema, state, before) {
+  const known = new Set((schema.vars || []).map((v) => v.id)), h = (state.meta.hands ??= {});
+  for (const [id, v] of Object.entries(before || {})) if (known.has(id) && !(id in h)) h[id] = v === undefined ? null : clone(v);
+}
+function takeHands(schema, state) {
+  const h = state.meta.hands;
+  delete state.meta.hands;
+  if (!h) return [];
+  const log = Object.entries(h).filter(([id, v]) => v !== null && JSON.stringify(v) !== JSON.stringify(state.vars[id])).map(([id, from]) => ({ id, from, to: state.vars[id], source: 'hand' }));
+  return changeMemoLines(schema, log, null, quietIds(schema, state.vars), HAND_MEMO_MAX);
 }
 
 /**
@@ -477,7 +498,7 @@ function makeLookup(schema, vars) {
   const timeVal = (name) => {
     if (!tcfg || !tcfg.expose.includes(name)) return undefined;
     const e = vars[EPOCH_KEY];
-    if (tVals === null || e !== tEpoch) { tEpoch = e; tVals = exposedValues(tcfg, e); }
+    if (tVals === null || e !== tEpoch) { tEpoch = e; tVals = exposedValues(tcfg, e, startOf(tcfg, vars)); }
     return tVals[name];
   };
   // 사람별 배정 — 조회기 하나에 설정은 한 번만 읽는다. 있는 사람인지(when)는 이 조회기로 잰다
@@ -684,12 +705,20 @@ function applyListOps(varDef, current, ops, notes = null) {
   return coerce({ ...varDef, maxItems: Math.max(maxItems, arr.length) }, arr);
 }
 
+// ── 식 오류 가두기 (v1.59.0) ──
+// 등급이 F · E · D인 변수에 "rank >= 2"를 적은 식 하나가 던지면 그 턴의 시간 · 정산 · 사건이 통째로 멈췄다(매 턴, 콘솔에만 남고).
+// 던진 줄만 건너뛰고 까닭을 남긴다 — 응답 단계 끝에서 거부 원장으로 옮겨 패널에 보인다
+function failLine(state, where, e) {
+  const list = (state.meta.exprFails ??= []), why = `${where} — ${String(e?.message || e).slice(0, 80)}`;
+  if (list.length < 6 && !list.includes(why)) list.push(why);
+}
+
 // overlay: 판정 등급 효과에서 roll/mod/total/vs를 임시 식별자로 여는 데 쓴다 (변수보다 우선)
 function applySets(schema, state, rules, rng, changeLog, source, overlay = null) {
   const varById = Object.fromEntries(schema.vars.map((v) => [v.id, v]));
   // overlay를 모든 식 평가에 (v1.14.5) — 전엔 set 분기만 받아서 등급 효과의 {front,add:'-total'}·{gauge}·list expire가 roll/total을 못 읽고 조용히 무시됐다
   const lk = () => { const base = makeLookup(schema, state.vars); return overlay ? (n) => (n in overlay ? overlay[n] : base(n)) : base; };
-  for (const rule of rules || []) {
+  for (const rule of rules || []) try {
     // 체크포인트 (v1.11.0) — 여기선 줄만 세운다. 적용은 단계 끝 flushCheckpoints (같은 목록의 다른 효과가 순서와 무관하게 산다)
     if (cpMod.isCheckpointEffect(rule)) { cpMod.queueOp(state, rule, source); continue; }
     // 동적 시트 (v1.27.0) { sheet: true | [이름] } — 갱신 요청 줄만 세운다. 판정은 응답 단계 8.97, 집행은 어댑터가 응답 뒤에
@@ -746,7 +775,7 @@ function applySets(schema, state, rules, rng, changeLog, source, overlay = null)
       state.vars[rule.set] = to;
       changeLog.push({ id: rule.set, from, to, source });
     }
-  }
+  } catch (e) { failLine(state, `${source} 효과 ${rule?.set ?? rule?.list ?? ''}`.trim(), e); }
 }
 
 // ── 시간 고정표 (v1.9.11) ────────────────────────────────────
@@ -1208,11 +1237,31 @@ function flushCheckpoints(schema, state, changeLog) {
   return [renderTemplate(text, makeLookup(schema, state.vars))];
 }
 
-// userText (v1.6.0): 이번 전송의 유저 입력 원문 — 전투 안무의 맡김/내 수 판단에만 쓴다 (굴림엔 무관)
-// seenSheets (v1.27.0): 이번 프롬프트에 실린 시트 이름들 — 어댑터가 마커에서 모아 넘긴다(send 상태에 실려 리롤에도 같다)
 /** 명령 줄이 남긴 확인 글 "(시스템: …)"을 뺀 유저의 말 (v1.59.0) — 전투의 "짧게 말했으면 맡긴 것"과 본문으로 고르기가 그 글까지 유저 말로 셌다 */
 const spokenText = (t) => String(t ?? '').split('\n').filter((l) => !/^\(시스템: .*\)$/.test(l.trim())).join('\n').trim();
 
+/** 식이 지금 시각을 읽나 — hour · minute · clock과, 그것을 읽는 파생까지. "다음 아침 7시까지" 꼴을 알아본다 (v1.59.0) */
+function readsClock(schema, expr, seen = new Set()) {
+  let names; try { names = referencedVars(String(expr ?? '')); } catch { return false; }
+  return names.some((n) => {
+    if (['hour', 'minute', 'clock', EPOCH_KEY].includes(n)) return true;
+    const d = seen.has(n) ? null : (schema.derived || []).find((x) => x.id === n);
+    return d ? readsClock(schema, d.expr, seen.add(n)) : false;
+  });
+}
+
+// 시간 우편함(skip_day · skip_min)을 비우고 그 몫을 돌려준다 / 도로 넣는다 — 늦게 온 답이 사건의 몫과 섞이지 않게 (v1.59.0)
+function takeSkips(schema, state) {
+  const got = { [SKIP_DAY]: 0, [SKIP_MIN]: 0 };
+  if (timeConfig(schema)) for (const k of [SKIP_DAY, SKIP_MIN]) if (state.vars[k]) { got[k] = Math.max(0, Number(state.vars[k]) || 0); state.vars[k] = 0; }
+  return got;
+}
+function giveSkips(state, got) {
+  for (const k of [SKIP_DAY, SKIP_MIN]) if (got[k]) state.vars[k] = (Number(state.vars[k]) || 0) + got[k];
+}
+
+// userText (v1.6.0): 이번 전송의 유저 입력 원문 — 전투 안무의 맡김/내 수 판단에만 쓴다 (굴림엔 무관)
+// seenSheets (v1.27.0): 이번 프롬프트에 실린 시트 이름들 — 어댑터가 마커에서 모아 넘긴다(send 상태에 실려 리롤에도 같다)
 function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } = {}) {
   userText = spokenText(userText);
   const state = reconcileState(schema, clone(prevState));
@@ -1223,10 +1272,31 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   const injects = [];
   const consumedActions = [];
   let fightRoundFired = false;
+  const handLines = takeHands(schema, state);            // 패널에서 손댄 값 — 아래 원장에 싣는다 (v1.59.0)
+  // ── 이번 전송에 흐를 시간 (v1.59.0) ──
+  // 효과는 거의 다 "skip_min = 120"처럼 덮어쓰는 꼴이라, 지난 응답의 사건이 굳혀 둔 몫(🌙로 아침까지 560분)이나 같이 누른 앞 액션의 몫이 지워져
+  // 아침이 됐어야 할 시계가 한밤에 남았다. 몫마다 덜어 내어 합친다:
+  //   길이로 적은 것(120분)은 더하고, 시각을 향해 가는 것("다음 아침 7시까지" — 식이 hour · minute을 읽는다)은 늦은 쪽에 맞춘다.
+  //   밤에 쓰러져 아침 8시까지 간 뒤 [하루를 마친다]를 누른 사람은 그 아침을 바란 것이지, 하루를 더 건너뛰려던 것이 아니다.
+  // 시계는 1.5에서 한 번에 옮긴다 — 그때까지 조건과 식은 유저가 보고 누른 시계를 읽는다.
+  const tcfgS = timeConfig(schema), minutes = (s) => s[SKIP_DAY] * MIN_PER_DAY + s[SKIP_MIN], fixedBy = [];
+  let owed = tcfgS ? minutes(takeSkips(schema, state)) : 0;
+  const bankTime = (effects, action = null) => {
+    if (!tcfgS) return;
+    // 시간 고정표 — 액션 항목 (v1.9.11): 효과가 적은 skip_min을 덮거나(set) 더한다(add).
+    // time.byAction (v1.54.0): 효과가 시간을 정한 액션이면 그것도 고정이다 — 가기(30분)를 누른 전송에서 보조가 길 위의 시간을 또 세어 시계가 두 번 갔다.
+    //   날짜는 액션이 정했을 때만 닫는다("사흘 뒤"는 유저 말)
+    const setPin = action ? applyTimePins(schema, state, tcfgS.pins.filter((p) => p.action === action.id), changeLog, 'timePin') : null;
+    const got = takeSkips(schema, state), min = minutes(got), own = (effects || []).filter((x) => x && (x.set === SKIP_MIN || x.set === SKIP_DAY));
+    if (setPin) fixedBy.push({ min: setPin.min, label: setPin.label || setPin.action });
+    else if (action && tcfgS.byAction && min > 0 && own.length) fixedBy.push({ min, label: action.label || action.id, day: got[SKIP_DAY] > 0 });
+    owed = !setPin && own.some((x) => readsClock(schema, x.expr)) ? Math.max(owed, min) : owed + min;
+  };
   // 프롬프트가 연 집합(meta.auxOpen)은 응답 단계가 새로 기록한다 (v1.14.6) — 전송 상태에는 없어야 소급 적용이
   // 지난 응답의 집합을 잘못 쓰지 않고, 집합이 없을 땐 적용 시점 판정(갈림길 동결 등)으로 돌아간다
   delete state.meta.auxOpen;
   delete state.meta.auxMiss;   // 보조가 답하지 못한 응답의 표식 (v1.58.0) — 그 응답의 것이다
+  delete state.meta.timeFixed;
 
   // 1. 무장 액션 effects (결정적) + inject 수집
   // firedThisSend: whenArmed 게이트의 기준. oneshot은 여기서 무장이 풀리므로 armed만으로는
@@ -1285,6 +1355,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
           let checkResult = null;
           if (c.check && checkById[c.check]) checkResult = rollCheck(schema, state, checkById[c.check], rng, changeLog);
           applySets(schema, state, c.effects, rng, changeLog, `choice:${ev.id}`);
+          bankTime(c.effects);
           injects.push(forcedChoice ? `[선택] ${c.label} (유저가 고르지 않아 시스템이 정했다)` : `[선택] ${c.label}`);
           if (c.inject) injects.push(c.inject);
           if (checkResult) {
@@ -1302,7 +1373,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   // 세션 0(최초설정)엔 안 한다 — 첫 장면도 아직인데 선택지부터 내밀 수는 없다.
   if (!isSetupPending(schema, state)) choiceMod.rollAsk(schema, state, rng, makeLookup);
 
-  for (const action of schema.actions || []) {
+  for (const action of schema.actions || []) try {
     if (!state.meta.armed[action.id]) continue;
     if (action.when && !truthy(evaluate(action.when, makeLookup(schema, state.vars), null))) {
       // oneshot은 그 턴에 무장을 푼다 (v1.14.12) — 전엔 무장이 남아 몇 턴 뒤 조건이 맞는 순간 유저가 잊은 액션이 터졌다.
@@ -1328,6 +1399,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
       }
     }
     applySets(schema, state, action.effects, rng, changeLog, `action:${action.id}`);
+    bankTime(action.effects, action);
     if (action.inject) injects.push(action.inject);
     if (checkResult) {
       injects.push(checkResult.line);
@@ -1349,7 +1421,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
       delete state.meta.armed[action.id];
       state.meta.actionLastUsed[action.id] = state.meta.turn;
     }
-  }
+  } catch (e) { failLine(state, `액션 ${action.label || action.id}`, e); if ((action.mode || 'oneshot') === 'oneshot') delete state.meta.armed[action.id]; }
 
   // 1.3 체크포인트 (v1.11.0) — 선택지·액션이 세운 저장·되감기를 지금 처리한다. 되감겼으면 이번 프롬프트가 되감긴 상태로
   // 나가고, 안내는 이번 턴 서사에 (고른 그 턴에 "눈을 뜨면 그 아침"을 쓴다). 시간 소비(1.5)보다 먼저 — 되감긴 날짜 위에 진행을 얹는다.
@@ -1357,24 +1429,15 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   // 동적 시트 (v1.27.0) — 전송 단계 되감기면 이번 응답은 되감은 뒤 쓰이는 새 시간선의 첫 장면이다. 세션이 cut을 그 앞(유저 글 자리)에 둔다
   if (state.sheets && state.sheets.cutPending === true) state.sheets.cutPending = 'send';
 
-  // 1.4 시간 고정표 — 액션 항목 (v1.9.11). 눌린 액션에 고정 시간이 있으면 효과가 적은 skip_min을 덮거나(set) 더한다(add).
-  // set이면 응답 단계의 보조 추정도 버려야 하므로 깃발(meta.timePin)을 세워 둔다 — 보조 프롬프트도 이 깃발을 본다.
-  {
-    const tcfgP = timeConfig(schema);
-    const hit = tcfgP ? tcfgP.pins.filter((p) => p.action && consumedActions.includes(p.action)) : [];
-    const setPin = applyTimePins(schema, state, hit, changeLog, 'timePin');
-    state.meta.timePin = setPin ? { min: setPin.min, label: setPin.label || setPin.action } : null;
-    // time.byAction (v1.54.0) — 눌린 액션의 효과가 시간을 정했으면 그것도 고정이다. 가기(30분)를 누른 전송에서 보조가 길 위의 시간을 또 세어
-    // 시계가 두 번 가던 것 — 봇마다 allow에 when: "turn_min == 0"을 적어 막던 일을 구조로. 날짜는 액션이 정했을 때만 닫는다("사흘 뒤"는 유저 말)
-    if (!setPin && tcfgP?.byAction) {
-      const by = schema.actions.filter((a) => consumedActions.includes(a.id) && (a.effects || []).some((e) => e && (e.set === SKIP_MIN || e.set === SKIP_DAY)));
-      const day = Math.max(0, Number(state.vars[SKIP_DAY]) || 0), min = day * MIN_PER_DAY + Math.max(0, Number(state.vars[SKIP_MIN]) || 0);
-      if (by.length && min > 0) state.meta.timePin = { min, label: by.map((a) => a.label || a.id).join(' · '), ...(day > 0 ? { day: true } : {}) };
-    }
-  }
+  // 1.4 이번에 시간을 정한 것들을 깃발(meta.timePin)로 — 서면 응답 단계가 보조의 추정을 버리고(5.45), 보조 프롬프트도 "시간은 시스템이 굳혔다"고 말한다
+  state.meta.timePin = fixedBy.length ? { min: fixedBy.reduce((sum, x) => sum + x.min, 0), label: fixedBy.map((x) => x.label).join(' · '), ...(fixedBy.some((x) => x.day) ? { day: true } : {}) } : null;
 
   // 1.5 시간 진행 소비 — 액션(🌙 하루를 마친다 등)이 굳힌 진행량을 지금 반영해야
-  // 아래 상태 블록의 날짜가 새 날로 나가고, AI가 이튿날 장면을 쓴다
+  // 아래 상태 블록의 날짜가 새 날로 나가고, AI가 이튿날 장면을 쓴다. 되감기(1.3) 뒤라 되감긴 날짜 위에 얹는다
+  if (tcfgS && owed > 0) {
+    const days = schema.vars.some((v) => v.id === SKIP_DAY) ? Math.floor(owed / MIN_PER_DAY) : 0;
+    giveSkips(state, { [SKIP_DAY]: days, [SKIP_MIN]: owed - days * MIN_PER_DAY });
+  }
   consumeTimeSkips(schema, state, changeLog);
 
   // 1.6 ⏩ 빨리 가기 (v1.28.0 주간 일정) — 걸려 있으면 정산날까지 남은 날을 하루씩, 그날 일정으로 하루 닫기 액션을 돌린다.
@@ -1567,7 +1630,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   // 전송 단계에서 일어난 것(무장 액션 효과·시간 소비)도 "이미 반영됨"에 이어 붙인다 —
   // 이번 턴 보조 호출은 이 뒤에 오므로, 보조가 그걸 자기 몫으로 또 세면 안 된다.
   // ⏩ 빨리 가기가 닫은 날은 날마다 한 줄로, 상한 밖에 전부 (정산 사이의 날이 하나라도 빠지면 보조가 그날 몫을 또 센다)
-  recordChangeMemo(schema, state, changeLog, true, ffMarks);
+  recordChangeMemo(schema, state, changeLog, true, ffMarks, handLines);
 
   return { state, promptBlock: lines.join('\n'), consumedActions, changeLog, activeDirectives,
     offstage: offstageFired(schema, state),
@@ -1781,6 +1844,11 @@ function applyChangesToState(schema, prevState, changes, reasons, seenText = nul
   const openIds = Array.isArray(prevState?.meta?.auxOpen) ? new Set(prevState.meta.auxOpen) : null; // 프롬프트가 연 집합 (v1.14.6)
   ({ changes, moveAt } = liftMove(schema, changes, moveAt));
   ({ changes, clock } = liftClock(schema, changes, clock));
+  // 그 턴의 시간 규칙은 이미 돌았다 (v1.59.0): 고정표가 정한 턴이면 보조의 분을 버리고, 사건이 굳혀 둔 몫(쓰러져 여덟 시간)이 있으면 시각 보고가
+  // 그것을 덮지 않게 비킨다 — 처음부터 온 답과 같은 결과가 되도록
+  const owed = takeSkips(schema, state);
+  if (state.meta.timeFixed) { changes = { ...changes }; delete changes[SKIP_MIN]; clock = null; }
+  if (owed[SKIP_DAY] || owed[SKIP_MIN]) clock = null;
   const fresh = [];
   const rejected = applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenText, openIds, fresh);
   trimDayCloseEcho(schema, state, changeLog);   // 🌙 메아리 (v1.19.1) — 소급 경로도 그 출력의 보고다 (firedThisSend·깃발은 그 턴 것 그대로)
@@ -1789,8 +1857,9 @@ function applyChangesToState(schema, prevState, changes, reasons, seenText = nul
   applyClockReport(schema, state, clock, changeLog, dayPassed);
   trimMidnight(schema, state, changeLog);
   {
-    const at = state.vars[EPOCH_KEY], owed = (Number(state.vars[SKIP_DAY]) || 0) * MIN_PER_DAY + (Number(state.vars[SKIP_MIN]) || 0);   // 다음 전송이 굳힐 몫
-    shiftFreshDue(schema, state, fresh, at, typeof at === 'number' ? at + owed : at, changeLog);
+    const at = state.vars[EPOCH_KEY], mine = (Number(state.vars[SKIP_DAY]) || 0) * MIN_PER_DAY + (Number(state.vars[SKIP_MIN]) || 0);   // 다음 전송이 굳힐, 이 답의 몫
+    shiftFreshDue(schema, state, fresh, at, typeof at === 'number' ? at + mine : at, changeLog);
+    giveSkips(state, owed);
   }
   if (suggest != null) state.meta.suggestions = sanitizeSuggestions(schema, suggest);
   // 불일치 신고 — 소급 경로에서도 통지로만. 다음 전송에 실린다 (한 턴 늦지만 안 실리는 것보단 낫다)
@@ -2010,6 +2079,8 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
       } else {
         applyTimePins(schema, state, hit, changeLog, 'timePin');
       }
+      // 보조 답 없이 도는 턴이면 적어 둔다 — 늦게 온 답이 그 시간을 또 세지 않게 (v1.59.0)
+      if (!Object.keys(changes || {}).length && clock == null && (state.meta.timePin || hit.some((p) => p.mode === 'set'))) state.meta.timeFixed = true;
     }
     state.meta.timePin = null;
   }
@@ -2097,7 +2168,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   // 갈림길(choices) 이벤트는 발동하면서 pendingChoice로 들어간다 — 동시 1개 상한이라,
   // 하나가 걸려 있는 동안 다른 갈림길은 (자기 자신 포함) 발동을 미룬다. 일반 이벤트는 정상.
   const checkById = Object.fromEntries((schema.checks || []).map((c) => [c.id, c]));
-  for (const ev of schema.rules?.events || []) {
+  for (const ev of schema.rules?.events || []) try {
     if (ev.once && state.meta.firedOnce[ev.id]) continue;
     if (Array.isArray(ev.choices) && ev.choices.length && state.meta.pendingChoice) continue;
     const lookup = makeLookup(schema, state.vars);
@@ -2119,7 +2190,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     if (ev.once) state.meta.firedOnce[ev.id] = true;
     state.meta.eventLastFired[ev.id] = state.meta.turn;
     firedEvents.push(ev.id);
-  }
+  } catch (e) { failLine(state, `이벤트 ${ev.id}`, e); }
 
   // 8. 랜덤 이벤트 추첨 — 옛 방식(턴마다 chancePerTurn으로 굴림) 또는 사건 게이지(v1.14.0, 작중 시간으로 차는 숨은 게이지).
   const re = schema.rules?.randomEvents;
@@ -2305,6 +2376,8 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
 
   // 9. 턴 카운터
   state.meta.turn += 1;
+  for (const why of state.meta.exprFails || []) rejected.push({ id: '식 오류', why });
+  delete state.meta.exprFails;
 
   // 이번 사이클의 원장을 새로 쓴다 (전송 단계 몫은 보조가 이미 봤으니 여기서 교체).
   recordChangeMemo(schema, state, changeLog, false);
@@ -2332,6 +2405,8 @@ function toggleAction(schema, prevState, actionId) {
 }
 
 const DEED = '[한 일] ';
+/** 변화 기록에서 변수마다 맨 처음 값 */
+const firstFrom = (log) => { const out = {}; for (const c of log) if (!(c.id in out)) out[c.id] = c.from; return out; };
 /**
  * 즉시 액션 (v1.31.0, actions[].instant) — 걸어 두지 않고 누르는 자리에서 효과를 낸다. 장부 정리처럼 주사위도 서사도 필요 없는 조작용.
  * 한 일(inject)은 다음 전송에 [한 일] 한 줄로 모인다 — 이벤트가 아니라서 "반드시 드러내라" 규칙을 안 탄다. 같은 글은 한 번만.
@@ -2346,6 +2421,7 @@ function runInstant(schema, prevState, actionId) {
   if (!avail.ok) return no(avail.reason);
   const changeLog = [];
   applySets(schema, state, action.effects, null, changeLog, `action:${action.id}`);
+  noteHands(schema, state, firstFrom(changeLog));
   state.meta.actionLastUsed[action.id] = state.meta.turn;
   if (!(state.meta.did ??= []).includes(action.id)) state.meta.did.push(action.id);   // 다음 전송까지 — 누른 단추를 켜진 채로 보인다 (v1.49.0)
   // 처리한 뒤의 값으로 채운 글 (v1.47.0) — 누구에게 무엇을 건넸는지처럼 화면에서 고른 것을 전한다. 자리표시자가 없으면 글 그대로다
@@ -2359,6 +2435,7 @@ function castSend(schema, prevState, payload) {
   if (!r.ok) return { state: prevState, ok: false, why: r.why, changeLog: [] };
   const changeLog = [], g = r.give;
   if (g) applySets(schema, state, [{ set: g.var, expr: `${g.var} - ${r.amount}` }, ...(g.into ? [{ set: g.into, expr: `${g.into} + ${r.amount}` }] : []), ...g.effects], null, changeLog, 'stream:give');
+  noteHands(schema, state, firstFrom(changeLog));
   return { state, ok: true, why: '', changeLog };
 }
 /** 새 톡이 온 방마다 변화 카드 한 장 (v1.41.0) — 정해 둔 방만. 보조 원장에는 안 싣는다 */
@@ -2507,7 +2584,7 @@ function randomEligible(schema, state) {
     }
     if (ev.when) {
       const lookup = makeLookup(schema, state.vars);
-      if (!truthy(evaluate(ev.when, lookup, null))) return false;
+      try { if (!truthy(evaluate(ev.when, lookup, null))) return false; } catch (e) { failLine(state, `랜덤 이벤트 ${ev.id}`, e); return false; }
     }
     return true;
   });
@@ -2679,7 +2756,7 @@ function actionAvailability(schema, state, action) {
   }
   if (action.when) {
     const lookup = makeLookup(schema, state.vars);
-    if (!truthy(evaluate(action.when, lookup, null))) return { ok: false, reason: '조건 미충족' };
+    try { if (!truthy(evaluate(action.when, lookup, null))) return { ok: false, reason: '조건 미충족' }; } catch (e) { return { ok: false, reason: `조건식 오류 — ${e.message}` }; }
   }
   return { ok: true };
 }
@@ -3274,6 +3351,7 @@ function applyChatCommands(schema, state, text, rng) {
   const applied = [];
   let pick = null;
   let meta = null; // /액션이 무장을 바꿨을 때만 채워진다 — 호스트가 state.meta에 반영
+  let msgr = null; // 즉시 액션이 톡방 알림을 냈을 때 (v1.59.0) — 호스트가 state.msgr에 반영
   let sheetAsk = null; // /시트 (v1.27.0) — { ids: string[] | null }. 호스트가 meta.sheetQueue에 얹는다
   const out = text.split('\n').map((line) => {
     const m = line.match(CMD_LINE_RE);
@@ -3299,6 +3377,14 @@ function applyChatCommands(schema, state, text, rng) {
       }
       if (idx < 0 || idx >= acts.length) return usage();
       const a = acts[idx];
+      // 누르는 즉시 처리하는 액션 (v1.59.0) — 전엔 "runInstant로"라는 안쪽 말이 유저 글에 박혀 모델에게 갔고 아무 일도 안 했다
+      if (a.instant === true) {
+        const r = runInstant(schema, { ...state, vars: { ...vars }, meta: meta ?? state.meta, ...(msgr ? { msgr } : {}) }, a.id);
+        if (!r.done) return `(시스템: 액션 ${a.label ?? a.id} — ${r.blocked})`;
+        Object.assign(vars, r.state.vars); meta = r.state.meta; msgr = r.state.msgr ?? null;
+        applied.push({ id: `action:${a.id}`, from: null, to: true, how: '처리' });
+        return `(시스템: 액션 ${a.label ?? a.id} — 처리함)`;
+      }
       // 명령 앞줄이 변수를 바꿨을 수 있으니 지금까지의 vars로 판정한다 (클릭 조작과 같은 검증기)
       const r = toggleAction(schema, { ...state, vars: { ...vars }, meta: meta ?? state.meta }, a.id);
       if (r.blocked) return `(시스템: 액션 ${a.label ?? a.id} — ${r.blocked})`;
@@ -3429,7 +3515,7 @@ function applyChatCommands(schema, state, text, rng) {
       : String(to);
     return `(시스템: ${def.label ?? def.id} ${how} — ${shown})`;
   }).join('\n');
-  return { text: out, applied, vars, pick, meta, sheetAsk };
+  return { text: out, applied, vars, pick, meta, sheetAsk, msgr };
 }
 
 // ── 보조가 답하지 못한 응답 (v1.58.0) ────────────────────────
@@ -3539,7 +3625,7 @@ module.exports = {
   checkpointSlots: cpMod.slotsUsed, // 체크포인트 (v1.11.0) — 편집기 되감기 카드가 쓰는 칸 요약
   gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, // 사건 게이지 (v1.14.0) — 편집기 미리보기
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
-  sendPhase, outputPhase, toggleAction, runInstant, castSend, noteDeed, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
+  sendPhase, outputPhase, toggleAction, runInstant, castSend, noteDeed, noteHands, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   dropThoughts, auxFailure, auxMissText,   // 보조가 답하지 못한 응답 (v1.58.0)
   renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,

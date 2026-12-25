@@ -217,6 +217,9 @@ function validateSchema(schema) {
       if (Array.isArray(v.init) && v.init.some((x) => typeof x !== 'string')) err(p, 'list 항목은 전부 문자열');
       if (v.maxItems != null && (typeof v.maxItems !== 'number' || v.maxItems < 1)) err(p, 'maxItems는 양수');
       if (v.itemMaxLength != null && (typeof v.itemMaxLength !== 'number' || v.itemMaxLength < 1)) err(p, 'itemMaxLength는 양수');
+      // 시작값이 칸보다 많으면 처음부터 가득 차 있다 — 아무것도 못 넣는다 (v1.59.0)
+      const cap = typeof v.maxItems === 'number' && v.maxItems >= 1 ? v.maxItems : 20;   // engine DEFAULT_LIST_MAX_ITEMS
+      if (Array.isArray(v.init) && v.init.length > cap) warn(p, `시작값이 ${v.init.length}개인데 최대 ${cap}개까지 담는 목록입니다${v.maxItems == null ? '(maxItems를 안 적으면 20개)' : ''} — 새 항목이 들어갈 자리가 없습니다. maxItems를 늘리세요`);
     }
   }
 

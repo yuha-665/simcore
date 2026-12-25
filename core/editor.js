@@ -10936,10 +10936,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       return {
         rows: [
           [`${command} on`, '켜요'],
-          [`${command} 0`, '꺼요'],
-          [`${command} false`, '꺼요'],
+          [`${command} off`, '꺼요'],
         ],
-        note: '영문은 소문자로 입력하세요. 끄려면 0 또는 false를 사용하세요.',
+        note: '끄려면 off를 적으세요. 끔 · 0 · 아니오도 알아들어요.',
       };
     }
     if (v.type === 'text') {

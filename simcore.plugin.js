@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.58.1
-//@display-name SimCore (시뮬 엔진) v1.58.1 🔄 다시 반영
+//@version 1.59.0
+//@display-name SimCore (시뮬 엔진) v1.59.0 🩺 전체 점검
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -2580,6 +2580,9 @@ function validateSchema(schema) {
       if (Array.isArray(v.init) && v.init.some((x) => typeof x !== 'string')) err(p, 'list 항목은 전부 문자열');
       if (v.maxItems != null && (typeof v.maxItems !== 'number' || v.maxItems < 1)) err(p, 'maxItems는 양수');
       if (v.itemMaxLength != null && (typeof v.itemMaxLength !== 'number' || v.itemMaxLength < 1)) err(p, 'itemMaxLength는 양수');
+      // 시작값이 칸보다 많으면 처음부터 가득 차 있다 — 아무것도 못 넣는다 (v1.59.0)
+      const cap = typeof v.maxItems === 'number' && v.maxItems >= 1 ? v.maxItems : 20;   // engine DEFAULT_LIST_MAX_ITEMS
+      if (Array.isArray(v.init) && v.init.length > cap) warn(p, `시작값이 ${v.init.length}개인데 최대 ${cap}개까지 담는 목록입니다${v.maxItems == null ? '(maxItems를 안 적으면 20개)' : ''} — 새 항목이 들어갈 자리가 없습니다. maxItems를 늘리세요`);
     }
   }
 
@@ -11964,7 +11967,16 @@ function rollAsk(schema, state, rng, makeLookup) {
   const cfgs = liveConfigs(schema);
   if (!cfgs.length || !rng) return false;
   const m = state.meta;
-  if (m.liveAsk || m.pendingChoice) return false;
+  if (m.pendingChoice) return false;
+  // 깃발이 선 벌이 닫혔으면 접어 두고 다른 벌을 본다 (v1.59.0) — 닫힌 벌의 깃발이 남아 있으면 모든 벌이 영영 안 떴다.
+  // 버리지는 않는다: 한 번뿐인 사건이 부탁한 것일 수 있어, 다시 열리면 그때 먼저 묻는다
+  const open = (v) => { const c = askedConfig(schema, { liveAsk: v }); return !!c && liveOpen(c, schema, state.vars, makeLookup); };
+  if (m.liveAsk) {
+    if (cfgs.length < 2 || open(m.liveAsk)) return false;
+    m.liveHeld = [...new Set([...(m.liveHeld || []), m.liveAsk])]; m.liveAsk = false;
+  }
+  const back = (m.liveHeld || []).find(open);
+  if (back) { m.liveAsk = back; m.liveHeld = m.liveHeld.filter((v) => v !== back); if (!m.liveHeld.length) delete m.liveHeld; return true; }
   // 여러 벌은 배열 순서대로 — 열리고 확률이 있는 벌만 rng를 쓴다 (한 벌 봇의 시드 순서는 예전 그대로)
   for (const cfg of cfgs) {
     if (!liveOpen(cfg, schema, state.vars, makeLookup)) continue;
@@ -15880,10 +15892,32 @@ function makeLookup(schema, vars) {
 // 길어진 항목을 그냥 slice하면 `@153`이 남아 같은 턴 만료로 사라지거나, 꼬리표가 통째로 잘려 무기한·0이 됐다.
 function clipListItem(s, cap) {
   if (s.length <= cap) return s;
-  const m = s.match(/((?:\s*(?:@-?\d+(?:\.\d+)?|[+-]?\d+(?:\.\d+)?)){1,2})\s*$/);
+  const m = s.match(/((?:\s*(?:@[+-]?\d+(?:\.\d+)?|[+-]?\d+(?:\.\d+)?)){1,2})\s*$/);
   const tail = m ? m[1] : '';
   if (!tail || tail.length >= cap) return s.slice(0, cap);
   return s.slice(0, Math.max(1, cap - tail.length)).trimEnd() + tail;
+}
+
+// ── 보조가 적은 값 읽기 (v1.59.0) ──
+// 모델은 숫자에 쉼표를 찍고("3,000"), 모르면 null을 적고, 참거짓을 한국어로 쓴다. 전엔 쉼표 숫자가 최초설정에서 0이 되고, null이 글자 "null"로
+// 남고, "거짓"이 켜짐이 됐다 — 거부 기록도 없이. 읽을 수 있으면 읽고, 못 읽으면 undefined(부르는 쪽이 거부로 남긴다), null은 "안 바뀜"이다.
+const NO_WORDS = /^(?:0|false|off|no|n|x|끔|꺼|꺼짐|끄기|끈다|거짓|아니|아니오|아니요|없음)$/i;
+const YES_WORDS = /^(?:1|true|on|yes|y|o|켬|켜|켜짐|켜기|켠다|참|예|네|응|있음)$/i;
+function readBool(v) {
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'number') return v !== 0;
+  const s = typeof v === 'string' ? v.trim() : '';
+  return NO_WORDS.test(s) ? false : YES_WORDS.test(s) ? true : undefined;
+}
+/** 숫자 — "3,000" · "+5" · " 12 "까지. 못 읽으면 undefined */
+function readNum(v) {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v.replace(/[\s,_]/g, '')) : NaN;
+  return isFinite(n) ? n : undefined;
+}
+/** 목록 항목 — 글이면 그대로, { name: '검' } 같은 덩어리면 이름만. 못 읽으면 null */
+function readItem(x) {
+  const v = x && typeof x === 'object' && !Array.isArray(x) ? x.name ?? x.label ?? x.item ?? x.text : x;
+  return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : null;
 }
 
 function coerce(varDef, value) {
@@ -15945,6 +15979,30 @@ function resolveRelativeExpiry(schema, state, listId, items, rng) {
     (_, n) => '@' + Math.round(now + parseFloat(n))));
 }
 
+/**
+ * 이번 답이 새로 적은 기한을, 같은 답이 넘긴 날만큼 민다 (v1.59.0).
+ * 보조는 "보름이 지났다. 이레 안에 갚기로 했다"를 skip_day 14와 "@+7"로 한 번에 적는다. 이레는 보름이 지난 뒤부터인데 기한은 건너뛰기 전 날짜로
+ * 굳어서, 넣자마자 만료돼 말없이 사라졌다. fresh = [{ id, item }] 굳힌 새 항목들, from · to = 건너뛰기 전후의 시각.
+ * 날을 안 따라가는 시계(턴 수)로 재는 목록은 안 밀린다 — 시계를 두 시각에서 읽어 본 차이만큼만 민다.
+ */
+function shiftFreshDue(schema, state, fresh, from, to, changeLog) {
+  if (!fresh.length || typeof from !== 'number' || typeof to !== 'number' || from === to) return;
+  for (const { id, item } of fresh) {
+    const rules = schema.rules?.onTurn || [], rule = rules.find((r) => r.list === id && r.expire);
+    if (!rule) continue;
+    // 만료식이 읽는 변수를 정산이 먼저 옮기는 봇(베리디아 — day = elapsed)은 옮긴 뒤의 값으로 본다
+    const sets = Object.fromEntries(rules.slice(0, rules.indexOf(rule)).filter((r) => r.set && r.expr != null).map((r) => [r.set, r.expr]));
+    const clock = (epoch) => { const at = makeLookup(schema, { ...state.vars, [EPOCH_KEY]: epoch }); return Number(evaluate(rule.expire, (n) => (Object.hasOwn(sets, n) ? evaluate(sets[n], at, null) : at(n)), null)); };
+    let move = 0;
+    try { move = Math.round(clock(to) - clock(from)); } catch { continue; }
+    if (!isFinite(move) || move <= 0) continue;
+    const later = item.replace(/@(-?\d+(?:\.\d+)?)/g, (_, n) => '@' + (parseFloat(n) + move));
+    const swap = (arr) => { const i = Array.isArray(arr) ? arr.lastIndexOf(item) : -1; return i < 0 ? arr : [...arr.slice(0, i), later, ...arr.slice(i + 1)]; };
+    state.vars[id] = swap(state.vars[id]);
+    for (const c of changeLog) if (c.id === id && c.source === 'llm') c.to = swap(c.to);
+  }
+}
+
 /** 목록 add/remove 연산 적용 (중복 추가 허용 — '회복약'을 2개 가질 수 있음) */
 function applyListOps(varDef, current, ops, notes = null) {
   let arr = Array.isArray(current) ? [...current] : [];
@@ -15959,12 +16017,15 @@ function applyListOps(varDef, current, ops, notes = null) {
   }
   const maxItems = varDef.maxItems ?? DEFAULT_LIST_MAX_ITEMS;
   for (const item of [].concat(ops?.add ?? [])) {
-    if (item == null || !String(item).trim()) continue;
+    const word = readItem(item);
+    if (word === null && item != null && notes) notes.push(`add ${JSON.stringify(item).slice(0, 30)} — 글이 아님`);
+    if (!word) continue;
     // 가득 찬 목록 (v1.14.5) — 전엔 coerce의 slice가 새 항목을 말없이 버렸다. 버리는 건 같되 사유를 남긴다
-    if (arr.length >= maxItems) { if (notes) notes.push(`add '${String(item).trim().slice(0, 30)}' — 가득 참(최대 ${maxItems}개)`); continue; }
-    arr.push(String(item).trim());
+    if (arr.length >= maxItems) { if (notes) notes.push(`add '${word.slice(0, 30)}' — 가득 참(최대 ${maxItems}개)`); continue; }
+    arr.push(word);
   }
-  return coerce(varDef, arr);
+  // 이미 칸보다 많은 목록(시작값 25명, 추첨 30명)은 자르지 않는다 (v1.59.0) — 한 명을 빼는 순간 뒤쪽 다섯이 말없이 사라졌다
+  return coerce({ ...varDef, maxItems: Math.max(maxItems, arr.length) }, arr);
 }
 
 // overlay: 판정 등급 효과에서 roll/mod/total/vs를 임시 식별자로 여는 데 쓴다 (변수보다 우선)
@@ -16493,7 +16554,11 @@ function flushCheckpoints(schema, state, changeLog) {
 
 // userText (v1.6.0): 이번 전송의 유저 입력 원문 — 전투 안무의 맡김/내 수 판단에만 쓴다 (굴림엔 무관)
 // seenSheets (v1.27.0): 이번 프롬프트에 실린 시트 이름들 — 어댑터가 마커에서 모아 넘긴다(send 상태에 실려 리롤에도 같다)
+/** 명령 줄이 남긴 확인 글 "(시스템: …)"을 뺀 유저의 말 (v1.59.0) — 전투의 "짧게 말했으면 맡긴 것"과 본문으로 고르기가 그 글까지 유저 말로 셌다 */
+const spokenText = (t) => String(t ?? '').split('\n').filter((l) => !/^\(시스템: .*\)$/.test(l.trim())).join('\n').trim();
+
 function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } = {}) {
+  userText = spokenText(userText);
   const state = reconcileState(schema, clone(prevState));
   // ⏩ 빨리 가기 (v1.28.0) — "새로 참이 되는 사건"의 기준은 들어온 상태(직전 출력 단계가 본 것). 1단계 버튼이 날을 넘기기 전에 적는다
   const ffEntryTruth = state.meta.ff ? eventTruth(schema, state) : null;
@@ -16861,13 +16926,17 @@ function setupPhase(schema, prevState, values, reasons) {
   const state = reconcileState(schema, clone(prevState));
   const changeLog = [];
   const varById = Object.fromEntries(schema.vars.map((v) => [v.id, v]));
-  const allowed = new Set(schema.setup?.ai?.vars ?? schema.vars.map((v) => v.id));
+  const allowed = new Set(schema.setup?.ai?.vars ?? schema.vars.map((v) => v.id)), rejected = [];
   for (const [id, proposed] of Object.entries(values || {})) {
     const def = varById[id];
-    if (!def || !allowed.has(id)) continue;
+    if (!def || !allowed.has(id) || proposed == null) continue;   // null = 기본값 그대로 (v1.59.0)
     const from = state.vars[id];
-    const to = coerce(def, def.type === 'bool' ? truthy(proposed) : proposed);
-    if (to === undefined || to === from) continue;
+    // 못 읽는 값은 0 · 글자 "[object Object]"로 넣지 않고 기본값을 둔다 — 거부로 남긴다
+    const list = def.type === 'list' && typeof proposed === 'object' ? [].concat(Array.isArray(proposed) ? proposed : proposed.add ?? []).map(readItem).filter(Boolean) : proposed;
+    const read = def.type === 'int' || def.type === 'float' ? readNum(proposed) : def.type === 'bool' ? readBool(proposed) : def.type === 'text' && typeof proposed === 'object' ? undefined : list;
+    const to = read === undefined ? undefined : coerce(def, def.type === 'enum' && typeof read === 'string' ? read.trim() : read);
+    if (to === undefined) { rejected.push({ id, why: `읽을 수 없는 값(${JSON.stringify(proposed).slice(0, 24)})` }); continue; }
+    if (to === from) continue;
     if (def.type === 'list' && JSON.stringify(to) === JSON.stringify(from)) continue;
     state.vars[id] = to;
     changeLog.push({ id, from, to, source: 'setup', reason: reasons?.[id] });
@@ -16875,7 +16944,7 @@ function setupPhase(schema, prevState, values, reasons) {
   state.meta.setupDone = true; // 값이 비어도 설정 단계는 소비됨 (재시도는 리롤로)
   if (TURN_MIN_KEY in state.vars) state.vars[TURN_MIN_KEY] = 0; // 최초설정 턴에 흐른 시간은 다음 정규 응답에 더하지 않는다 (v1.14.5)
   state.meta.timePin = null;
-  return { state, changeLog, firedEvents: [] };
+  return { state, changeLog, firedEvents: [], rejected };
 }
 
 /** 최초설정용 보조 모델 프롬프트 — 절대값 + 허용 범위 명세 */
@@ -17056,12 +17125,17 @@ function applyChangesToState(schema, prevState, changes, reasons, seenText = nul
   const openIds = Array.isArray(prevState?.meta?.auxOpen) ? new Set(prevState.meta.auxOpen) : null; // 프롬프트가 연 집합 (v1.14.6)
   ({ changes, moveAt } = liftMove(schema, changes, moveAt));
   ({ changes, clock } = liftClock(schema, changes, clock));
-  const rejected = applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenText, openIds);
+  const fresh = [];
+  const rejected = applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenText, openIds, fresh);
   trimDayCloseEcho(schema, state, changeLog);   // 🌙 메아리 (v1.19.1) — 소급 경로도 그 출력의 보고다 (firedThisSend·깃발은 그 턴 것 그대로)
   // 시각 보고 (v1.19.0) — 지연 경로도 시각 보고 프롬프트로 물었다. 안 받으면 보조가 분을 안 적었으니 시간이 통째로 멈춘다.
   // 옮긴 skip_day/skip_min은 다음 전송 단계의 소비가 굳힌다 (소급 경로의 다른 시간 보고와 같다)
   applyClockReport(schema, state, clock, changeLog, dayPassed);
   trimMidnight(schema, state, changeLog);
+  {
+    const at = state.vars[EPOCH_KEY], owed = (Number(state.vars[SKIP_DAY]) || 0) * MIN_PER_DAY + (Number(state.vars[SKIP_MIN]) || 0);   // 다음 전송이 굳힐 몫
+    shiftFreshDue(schema, state, fresh, at, typeof at === 'number' ? at + owed : at, changeLog);
+  }
   if (suggest != null) state.meta.suggestions = sanitizeSuggestions(schema, suggest);
   // 불일치 신고 — 소급 경로에서도 통지로만. 다음 전송에 실린다 (한 턴 늦지만 안 실리는 것보단 낫다)
   pushConflictNotifies(state, conflicts);
@@ -17120,7 +17194,7 @@ function consumeDetected(schema, state, detected) {
 
 /** @param seenText 이번 턴 글. 주면 그때 열어 준 변수만 받는다 (auxAllowList와 같은 기준) */
 /** @returns 거부 원장 [{id, why}] (v1.14.5) — 전엔 허용 밖·숫자 아님·선택지 밖·목록 통째 교체가 전부 말없이 버려져 "왜 안 바뀌었나"를 알 길이 없었다 */
-function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenText = null, openIds = null) {
+function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenText = null, openIds = null, fresh = null) {
   const varById = Object.fromEntries(schema.vars.map((v) => [v.id, v]));
   const rejected = [];
   const short = (x) => JSON.stringify(x ?? null).slice(0, 24);
@@ -17133,11 +17207,13 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
     const def = varById[id];
     const allow = allowById[id];
     if (!def || !allow) { rejected.push({ id, why: !def ? '없는 변수' : '이번 턴 닫힘(허용 밖·게이트)' }); continue; }
+    if (proposed == null) continue;   // null = 안 바뀜 (v1.59.0)
     const from = state.vars[id];
     let to;
     if (def.type === 'int' || def.type === 'float') {
-      let delta = Number(proposed);
-      if (!isFinite(delta)) { rejected.push({ id, why: `숫자 아님(${short(proposed)})` }); continue; }
+      if (typeof proposed === 'string' && !proposed.trim()) continue;
+      let delta = readNum(proposed);
+      if (delta === undefined) { rejected.push({ id, why: `숫자 아님(${short(proposed)})` }); continue; }
       if (delta === 0) continue;
       const gainCap = allow.maxGain ?? allow.maxDelta;
       const lossCap = allow.maxLoss ?? allow.maxDelta;
@@ -17145,6 +17221,7 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
       if (delta < 0 && lossCap != null) delta = Math.max(-lossCap, delta);
       to = coerce(def, from + delta);
     } else if (def.type === 'text') {
+      if (typeof proposed === 'object') { rejected.push({ id, why: `글이 아님(${short(proposed)})` }); continue; }
       const cap = allow.maxLength ?? def.maxLength ?? DEFAULT_TEXT_MAXLEN;
       to = coerce({ ...def, maxLength: cap }, proposed);
       if (String(proposed ?? '').length > cap) rejected.push({ id, why: `${cap}자로 잘림`, soft: true });
@@ -17152,15 +17229,15 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
       // {"add": [...], "remove": [...]} 연산만 허용 (전체 교체 금지 — 아이템 증발 방지)
       if (typeof proposed !== 'object' || proposed === null || Array.isArray(proposed)) { rejected.push({ id, why: '목록은 {"add","remove"} 연산만' }); continue; }
       // 보조 모델이 "@+1080"(3년)이라고만 써도 여기서 실제 날짜로 굳는다 — 산술은 시스템 몫
-      const ops = proposed.add
-        ? { ...proposed, add: resolveRelativeExpiry(schema, state, id, [].concat(proposed.add)) }
-        : proposed;
+      const raw = proposed.add == null ? null : [].concat(proposed.add).map((x) => readItem(x) ?? x);
+      const ops = raw ? { ...proposed, add: resolveRelativeExpiry(schema, state, id, raw) } : proposed;
       const notes = [];
       to = applyListOps(def, from, ops, notes);
+      if (raw && fresh) raw.forEach((x, i) => { if (/@\+\d/.test(String(x)) && ops.add[i] !== x) fresh.push({ id, item: String(ops.add[i]).trim() }); });   // 날을 건너뛴 답이면 shiftFreshDue가 민다
       for (const n of notes) rejected.push({ id, why: n, soft: true });
     } else {
-      to = coerce(def, proposed); // enum(목록 밖 거부) / bool
-      if (to === undefined) { rejected.push({ id, why: `선택지 밖(${short(proposed)})` }); continue; }
+      to = def.type === 'bool' ? readBool(proposed) : coerce(def, typeof proposed === 'string' ? proposed.trim() : proposed); // enum(목록 밖 거부) / bool
+      if (to === undefined) { rejected.push({ id, why: `${def.type === 'bool' ? '참 · 거짓이 아님' : '선택지 밖'}(${short(proposed)})` }); continue; }
       if (to !== from && !valueOpen(schema, state, allow, to)) { rejected.push({ id, why: `아직 닫힌 값(${short(to)})` }); continue; }
     }
     if (to === undefined || to === from) continue;
@@ -17185,7 +17262,8 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   // 프롬프트가 연 집합을 기록 (v1.14.6) — 지연·브리지 소급 적용이 "그때 열렸던 변수"를 그대로 쓰게. 전엔 적용 시점 상태로 다시
   // 판정해 감지 해제(wordUnlock)·시간 고정(timePin)·갈림길 동결이 이미 지난 뒤라 프롬프트와 적용이 어긋났다 (점검 영역 2).
   state.meta.auxOpen = auxAllowList(schema, seenText, state).map((a) => a.id);
-  const rejected = applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenText);
+  const fresh = [], clockAtStart = state.vars[EPOCH_KEY];   // 새로 적은 기한 — 시간 소비(5.5) 뒤에 넘긴 날만큼 민다
+  const rejected = applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenText, null, fresh);
   // 5.1 다음 행동 제안 (v0.43) — 보조 응답에 실려 오면 여기서 갈아끼운다 (변수가 아니라 meta)
   if (suggest != null) state.meta.suggestions = sanitizeSuggestions(schema, suggest);
   // 5.2 서사-시스템 불일치 신고 (v0.71) — **신고 전용, 변수에는 절대 반영하지 않는다.**
@@ -17262,7 +17340,8 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     if (tcfgP && tcfgP.pins.length && !closedOwn) {
       // 루아·off 모드도 서사+유저 글로 판정 (v1.14.6). ⏩ 빨리 가기 턴은 낱말을 안 본다 — 몰아 쓴 서사가 여러 날의 낱말을 담아
       // add가 정산날 너머로 시계를 밀었다(최종 검토). 날짜는 반복이 정했다
-      const hit = state.meta.ffRan?.days > 0 ? [] : tcfgP.pins.filter((p) => !p.action && pinMatchesText(p, pinText ?? seenText));
+      // 하루 닫기 대리가 돈 턴이면 낱말 set은 쉰다 (v1.59.0) — 정산이 정한 이튿날 아침을 "수업 50분"이 덮어, 돈은 빠졌는데 날짜는 안 갔고 그날 밤에 또 정산됐다
+      const hit = state.meta.ffRan?.days > 0 ? [] : tcfgP.pins.filter((p) => !p.action && !(dayClosed && p.mode === 'set') && pinMatchesText(p, pinText ?? seenText));
       if (state.meta.timePin) {
         const from = Number(state.vars[SKIP_MIN]) || 0;
         // 전송 단계 set은 이미 굳었으니 0으로(보조 추정 버림). 대리 정산(proxy)의 set은 아직이라 그 값으로 갈아끼운다 (v1.14.5)
@@ -17285,6 +17364,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   // 안 쉬면 정산날에 닿은 뒤 하루가 더 갔다(일 → 월, 최종 검토 사소함 → 유저 요청으로 고침).
   // 단 이번 응답 단계에서 하루 닫기 대리(5.4, 보조의 day_passed)가 그날을 닫았으면 틱을 낸다 — 안 내면 다음 반복이 같은 날을 또 닫는다
   consumeTimeSkips(schema, state, changeLog, { perTurnTick: dayClosed || !(state.meta.ff || state.meta.ffRan?.ticks > 0) });
+  shiftFreshDue(schema, state, fresh, clockAtStart, state.vars[EPOCH_KEY], changeLog);
 
   // 5.7 커뮤니티 보드 (v0.95) — 보조가 실어 온 델타 적용 + 지표 표류(매 턴, 시드 rng).
   // 시간 소비 뒤여야 새 글의 날짜 도장이 이번 턴의 새 날짜로 찍힌다.
@@ -18466,8 +18546,8 @@ function commandSpecs(schema) {
         : v.type === 'enum'
           ? [[`${c} ${en.slice(0, 3).join(' / ')}${en.length > 3 ? ' / …' : ''}`, '선택지 중 하나로 바꾼다']]
           : v.type === 'bool'
-            ? [[`${c} on`, '켠다 (끄려면 0 / false)']]
-            : [[`${c} 내용`, '적은 그대로 넣는다']];
+            ? [[`${c} on`, '켠다 (끄려면 off)']]
+            : [[`${c} 내용`, `적은 그대로 넣는다 (비우려면 ${c}-)`]];
     return { cmd: v.cmd, id: v.id, label: v.label ?? v.id, type: v.type, usage };
   });
 }
@@ -18630,8 +18710,10 @@ function applyChatCommands(schema, state, text, rng) {
     const arg = argRaw.trim();
     const from = vars[def.id];
     let to, how, removed = null;
+    // 이름만 쳤거나 못 알아들을 말이면 쓰는 법을 알려 주고 아무것도 안 바꾼다 (v1.59.0) — 전엔 /금만 치면 0이 되고 /클래스만 치면 빈 글이 됐다
+    const usage = () => `(시스템: ${def.label ?? def.id} — 이렇게 씁니다: ${commandSpecs({ vars: [def] })[0].usage.map(([u, w]) => `${u} (${w})`).join(' · ')})`;
+    if (!arg && !(minus && def.type === 'text')) return usage();
     if (def.type === 'list') {
-      if (!arg) return line;
       if (minus) {
         // 유저는 항목을 글자까지 외우고 있지 않다. 앞머리만 맞아도 찾아 준다.
         const hit = matchListItem(from, arg);
@@ -18650,14 +18732,17 @@ function applyChatCommands(schema, state, text, rng) {
         to = applyListOps(def, from, { add }); how = '등록';
       }
     } else if (def.type === 'int' || def.type === 'float') {
-      const n = Number(arg.replace(/\s/g, ''));
-      if (!isFinite(n)) return line;
+      // 붙여 쓴 /금-300의 -는 명령 이름 뒤 빼기 표시로 잘려 나온다 — 숫자에서는 부호다 (v1.59.0, 300으로 지정되던 것)
+      const signed = (minus && !/^[+-]/.test(arg) ? '-' : '') + arg, n = readNum(signed);
+      if (n === undefined) return line;
       // 부호를 붙였으면 증감, 안 붙였으면 그 값으로 지정
-      to = coerce(def, /^[+-]/.test(arg.trim()) ? Number(from) + n : n);
-      how = /^[+-]/.test(arg.trim()) ? '조정' : '지정';
+      const step = /^[+-]/.test(signed);
+      to = coerce(def, step ? Number(from) + n : n);
+      how = step ? '조정' : '지정';
     } else {
-      if (!arg && def.type !== 'text') return line;
-      to = coerce(def, def.type === 'bool' ? truthy(arg) : arg);
+      const flag = def.type === 'bool' ? readBool(arg) : null;
+      if (flag === undefined) return usage();
+      to = coerce(def, def.type === 'bool' ? flag : arg);
       how = '지정';
     }
     // 거부와 '변화 없음'은 다르다. 거부는 왜 거부됐는지 말해 줘야 유저가 고칠 수 있다.
@@ -32994,10 +33079,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       return {
         rows: [
           [`${command} on`, '켜요'],
-          [`${command} 0`, '꺼요'],
-          [`${command} false`, '꺼요'],
+          [`${command} off`, '꺼요'],
         ],
-        note: '영문은 소문자로 입력하세요. 끄려면 0 또는 false를 사용하세요.',
+        note: '끄려면 off를 적으세요. 끔 · 0 · 아니오도 알아들어요.',
       };
     }
     if (v.type === 'text') {

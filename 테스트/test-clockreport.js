@@ -354,7 +354,7 @@ console.log('── 정적');
   ck('자정 넘김 한도 6시간', /const CLOCK_CROSS_MAX = 360;/.test(src), '');
   const i533 = src.indexOf('// 5.33 🌙 메아리');
   ck('엔진: 5.33 🌙 메아리가 시각 보고(5.35)보다 앞', i533 > 0 && i533 < i535, `${i533} ${i535}`);
-  ck('소급 경로도 메아리를 뺀다', /applyLLMChangesInto\(schema, state, changes, reasons, changeLog, seenText, openIds\);\n  trimDayCloseEcho\(/.test(src), '');
+  ck('소급 경로도 메아리를 뺀다', /applyLLMChangesInto\(schema, state, changes, reasons, changeLog, seenText, openIds, fresh\);\n  trimDayCloseEcho\(/.test(src), '');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

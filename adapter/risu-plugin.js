@@ -4701,8 +4701,11 @@
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
-    // 배경막 클릭 = 닫기 (카드 안 클릭은 stopPropagation)
-    root.addEventListener('click', (ev) => { if (ev.target === root) closeGamePanel(); });
+    // 배경막 클릭 = 닫기 (카드 안 클릭은 stopPropagation). 누르기 시작한 곳도 배경일 때만 (v1.59.0) —
+    // 쓰던 글을 긁다가 카드 밖에서 손을 떼면 브라우저는 그것도 배경 클릭으로 알려, 판이 닫히고 글이 날아갔다
+    let fromBackdrop = false;
+    root.addEventListener('pointerdown', (ev) => { fromBackdrop = ev.target === root; });
+    root.addEventListener('click', (ev) => { if (ev.target === root && fromBackdrop) closeGamePanel(); });
     document.body.appendChild(root);
   }
 

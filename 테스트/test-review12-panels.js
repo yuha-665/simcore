@@ -90,6 +90,17 @@ async function browserPart() {
       await write('힐러 구함', '일요일'); await T.answer(null); const miss = traces(await T.send('다음')); ck('★ 보조가 답하지 못해도 쓴 글의 흔적은 남는다', miss.length === 1 && miss[0].includes('힐러 구함'), J(miss)); await T.reply('…'); await p.close();
     }),
 
+    // ── 글칸 · 닫기 · 댓글 · 편지 ──
+    step('글칸', async () => {
+      const T = await boot(base({ vars: [int('gold', '골드', 1000, 99999), { id: 'gate', label: '게이트', type: 'bool', init: false }, list('ppl', '동료', ['아린', ...Array.from({ length: 29 }, (_, i) => `사람${i + 1}`)], { maxItems: 40 })], board: { label: '게시판', guide: 'x' }, messenger: { label: '서신', medium: 'letter', contactsVar: 'ppl', when: 'not gate', guide: 'x' } })), { p } = T;
+      const drag = async (sel, x1) => { const r = await (await p.$(sel)).boundingBox(); await p.mouse.move(r.x + r.width / 2, r.y + 14); await p.mouse.down(); await p.mouse.move(r.x + 10, r.y + 14, { steps: 4 }); await p.mouse.move(x1, r.y + 14, { steps: 4 }); await p.mouse.up(); await T.wait(60); };
+      // 긁다가 카드 밖에서 손을 떼면 판이 닫히고 쓰던 글이 날아갔다
+      await T.open('board'); await T.press('글쓰기'); await p.fill('#sc-game [placeholder="제목"]', '모집'); await p.fill('#sc-game [placeholder="내용"]', '- 탱커 한 명\n- 힐러 한 명'); await drag('#sc-game [placeholder="내용"]', 60);
+      ck('★ 글을 긁다가 카드 밖에서 놓아도 판이 안 닫힌다', await T.shown() && await p.inputValue('#sc-game [placeholder="내용"]') === '- 탱커 한 명\n- 힐러 한 명', '');
+      await p.mouse.click(60, 400); ck('배경을 누르면 전처럼 닫힌다', !(await T.shown()), '');
+      await p.close();
+    }),
+
   ]);
   ck('크롬 — 스크립트 오류 없음', !errors.length, errors.slice(0, 3).join(' | '));
   await b.close();

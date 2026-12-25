@@ -439,6 +439,8 @@ char라 전부 걸러진다. (`runLLMModel`은 1.8.1에선 replacer 루프가 �
   `{{specialcomment::branchedfrom::<원본 chat.id>::<원본 이름>::<원본 메시지 chatId>::}}`를 붙인다(메시지 번호 보존, 새 채팅은 목록 0번).
   복사(SideChatList.svelte)는 표식이 없고 메시지가 글자 그대로 같다(마커 포함, 원본은 복사 직전 hydrate됨). **v1.14.13**부터 스냅샷 없는
   채팅을 로드할 때 원본을 찾아 스냅샷을 잘라 베낀다(`detectInheritSource` + `SimSession.inheritFrom`). [미러에서 복원]은 그대로 남는다.
+  맨 위 채팅에서 분기하면 **자리 번호가 그대로다** — 번호만 보면 옮긴 줄 모른다(v1.59.0).
+- **리롤**은 원본을 떠 두고 응답을 뗀 뒤 다시 보낸다. 실패하거나 멈추면 원본(옛 id · 옛 마커 번호)을 그 자리에 되돌리고, 되면 `swipes`에 쌓아 ‹ ›로 넘기게 한다. 유저 글을 넣을 때는 훅을 부르기 **전에** 잡아 둔 글 배열을 도로 달아, 그사이 우리가 고친 글이 옛것으로 돌아간다(v1.59.0, 차례는 `테스트/fixtures/fake-risu.js` 머리말).
 - **리수 요청 재시도**(`requestRetrys`·금지어)는 replacer를 다시 돌린다 — 매 시도마다 상태 블록을 push하면 겹겹이 쌓인다. 지난 블록을
   걷어내고 붙인다(v1.14.10).
 - **스트리밍 flush는 `setTimeout(125)` → `requestAnimationFrame`** — 숨은 탭에선 rAF가 멈춰 저장 글도 editoutput도 멎지만 플러그인

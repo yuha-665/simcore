@@ -78,6 +78,7 @@ PowerShell의 `Set-Content` · `-replace`로 한글 파일을 고치지 않는�
 22. 동적 시트가 카드 · 로어북 · 페르소나에 쓰는 것 — 칸은 `state.sheets`에만 산다.
 23. 보조 호출의 실패를 패널에만 적는 것 — 본문은 멀쩡히 오니 아무도 모른다. `auxAsk` → `meta.auxMiss` → 입력창 위 알림.
 24. 패널 처리기가 턴 중인지(`turnBusy`) 안 보고 상태를 바꾸는 것 — 답이 오면 덮여 사라진다.
+25. 응답을 처리하면서 "지금 채팅"을 묻는 것 — 보낼 때 잡은 `turn`만 쓴다. `session` · `schema` · `lastOutIndex`는 **보고 있는** 채팅의 것이다. 고쳤으면 `test-review12-flow` · `test-flow-random`.
 
 ## 더 읽을 것
 

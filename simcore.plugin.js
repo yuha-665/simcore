@@ -8160,7 +8160,6 @@ const SCN_IDX = 'scn_idx';
 const SCN_TURNS = 'scn_turns';
 // 조건식·자리표시자에서 쓸 수 있는 노출 이름. scn_turns는 vars에 직접 살아 lookup의
 // `name in vars`에서 잡히고, scn_act/scn_label은 makeLookup이 이 모듈에 물어 계산한다.
-const SCN_EXPOSED = ['scn_act', 'scn_label', 'scn_turns'];
 
 // 국면별 기본 연출 문구 — 루아 "중심 사건 생성기 v1.3"의 [연출 지시]에서 출발.
 // 양면 어법(금지 + "이건 사고를 잠그는 규칙이 아니다")은 S2D FACT LOCK에서 이식했다 (설계 §5):
@@ -8269,7 +8268,7 @@ function scenarioInjectionText(schema, vars, render = (s) => s) {
 }
 
 module.exports = {
-  SCN_IDX, SCN_TURNS, SCN_EXPOSED, INTENSITIES,
+  SCN_IDX, SCN_TURNS, INTENSITIES,
   scenarioConfig, currentActIndex, scenarioExposedVal, scenarioTransition, scenarioInjectionText,
 };
 
@@ -12974,9 +12973,6 @@ function gaugeConfig(schema) {
   };
 }
 
-/** 예약 이름들 — 검증이 조건식 이름표에 등록하고 변수 id 충돌을 막는다 */
-function gaugeExposedNames(schema) { return gaugeConfig(schema) ? RESERVED.slice() : []; }
-
 /** 진행 중 세이브에 나중에 켜도 안전하게 — 없는 키만 0으로 */
 function ensureGaugeKeys(schema, vars) {
   if (!gaugeConfig(schema)) return;
@@ -13042,7 +13038,7 @@ function meanInterval(cfg, lookup = () => 0) {
 
 module.exports = {
   GAUGE_KEY, COOL_KEY, NEXT_KEY, GAUGE_MAX, DEFAULT_JITTER, DEFAULT_OMEN_AT, RESERVED,
-  gaugeConfig, gaugeExposedNames, ensureGaugeKeys, isGaugeEffect, applyGaugeEffect, fillAmount, predictFill, meanInterval, omenInjectionText, tidy,
+  gaugeConfig, ensureGaugeKeys, isGaugeEffect, applyGaugeEffect, fillAmount, predictFill, meanInterval, omenInjectionText, tidy,
 };
 
 });

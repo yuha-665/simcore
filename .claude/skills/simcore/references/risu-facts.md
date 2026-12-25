@@ -317,6 +317,8 @@ v0.43.0 증상의 해법 — 히트테스트 리스너는 캡처로 걸 것).
 메시지 파이프라인의 x-risu- 접두까지 해독). 주의: 접힌/숨은 요소는 rect 0×0이라 자연히 제외되고,
 상태창은 메시지마다 그려지므로 같은 논리 버튼이 여럿 명중할 수 있다 — 첫 명중 하나만 쓸 것.
 우리 iframe 패널이 떠 있는 동안은 쉬어야 한다.
+좌표만으로는 **입력창이나 리수 창에 덮인 단추**도 그 자리에 있다 — 마우스가 무엇 위에 있는지는 `querySelector('…:hover')`로 물을 수 있다(v1.59.0 `hitBox`). 손가락이거나 누르자마자 마우스를 옮겼으면 답이 없으니, 그때는 좌표로 찾는다.
+받은 요소 하나하나가 리수 쪽에 붙들려 남는다 — 되풀이해 재는 자리는 다 쓴 것을 놓을 것(`vnFree`).
 
 **소리의 음량은 못 준다** (리스바드 1.1.9에서 확인, 2026-12-24): 요소에 `volume`도 임의 속성도 못 건다. `setInnerHTML`로 `<audio autoplay loop src=…>`를 끼우는 것까지만 된다(DOMPurify가 autoplay · loop · data 주소를 남긴다). SimCore 배경음악(v1.46.0)은 mp3 조각마다 적힌 음량 값(global_gain)을 고친 data 주소를 만들어 페이드와 음량 단계를 낸다 — 5.6MB 주소 하나에 거르기 + 끼우기 0.06초.
   플러그인 칸(iframe)의 WebAudio는 그 칸을 한 번 누르기 전까지 막힌다. 메시지 안에 둔 소리는 메시지가 다시 그려지면 처음부터 나므로, 이어져야 하는 소리는 body 끝의 안 보이는 칸에 둔다.
@@ -357,7 +359,8 @@ SafeElement에 있는 것(전부 프록시 경유 await): appendChild/remove류,
 replacer/db/provider는 3일마다 재확인(periodically), mainDom/sendChat은 1회 영구.
 
 `Risuai.sendChat(message)` — **유저 메시지를 넣고 생성까지 돌리는 공식 API** ('sendChat' 권한).
-생성 중(doingChat)이면 throw, 권한 거부면 false. ⚠ **메인 모델이 플러그인 프로바이더**(`pluginmodel:::`,
+생성 중(doingChat)이면 throw, 권한 거부면 false. ⚠ **답이 다 온 뒤에야 돌아온다** — 클릭 처리에서 기다리면 그동안 우리 단추가 전부 먹통이다(v1.59.0에서 고침: 띄워 두고 돌아간다).
+⚠ **메인 모델이 플러그인 프로바이더**(`pluginmodel:::`,
 게이트웨이류)면 "Sending chat with plugin-based model is currently blocked"로 **정책 차단(throw)** —
 그 환경에선 자동 전송이 원천 불가 — **클립보드 복사로 강등**할 것 (v0.43.3; 입력창 채우기 API는
 플러그인에 없다 — 입력값은 채팅 화면 컴포넌트 로컬 상태고 v3 API 전수 확인에도 setInput류 부재.

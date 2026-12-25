@@ -445,8 +445,11 @@ char라 전부 걸러진다. (`runLLMModel`은 1.8.1에선 replacer 루프가 �
 
 - `Risuai.setCharacter(char)`는 **현재 선택된 슬롯**(`db.characters[selectedCharID]`)에 통째로 덮어쓴다
   — char 객체의 출처와 무관. 캐릭터 전환 후 stale 객체로 부르면 대참사
-- `getChatFromIndex`가 주는 chat 객체는 **라이브 참조**(mutation이 저장됨),
-  `getCharacter`는 **스냅샷**(setCharacter 필요)
+- `getChatFromIndex` · `getCharacter`가 주는 것은 **둘 다 복사본**이다 (api 3.0은 iframe 왕복 — 2026-12-25 고침, 옛 문서는 채팅을 라이브 참조라고 했다).
+  고친 것은 `setChatToIndex` · `setCharacter`로 되써야 남는다
+- **★ 리스바드에서 채팅 읽기는 공짜가 아니다** (1.1.11 번들 `stores.svelte`의 `JZ`, 2026-12-25): 두 함수 모두 바드위키 기억을 얹어 돌려주려고,
+  최근 메시지가 지난번과 다르면 `/api/risubard/memory/inquiry`로 **서버에 물어보고 답을 기다린다**(기본 제한 10초). 스트리밍 중에는 조각마다 마지막 글이 다르니 조각마다 왕복이 생긴다.
+  → 자주 도는 자리(출력 훅 · 순찰 · 1.5초 감시)에서는 `getCurrentCharacterIndex` · `getCurrentChatIndex`로 먼저 가르고, 바뀌었을 때만 읽는다
 - 플러그인 재임포트는 `pluginStorage`를 지우지 않는다 (실측)
 - 변수는 CBS `{{getvar}}` / Lua `getChatVar` / 트리거 V2가 **한 저장소**(`chat.scriptstate['$'+key]`)를 공유한다.
   값은 항상 문자열이고 없으면 문자열 `'null'`이 온다 (빈 문자열 아님)

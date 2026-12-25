@@ -321,6 +321,18 @@ async function parts(b) {
     const U = await open(full(), { floor: 'bible', before: chatAI }), bad = fence({ sections: 'x' }); await U.f.evaluate((l) => { LINE = l; }, ['아린은 순찰대원이에요.' + bad, null]); await U.at('textarea.sce-chat-input').fill('아린을 만들자'); await U.btn(/^보내기$/).last().click(); await U.nap(80); t = await talk.call(null).catch(() => ''); t = await U.f.evaluate(() => document.querySelector('.sce').innerText); ck('★ 봇 제작 대화도 — 첫 답의 설명이 남는다', /아린은 순찰대원이에요/.test(t), t.slice(-300)); await U.close();
   });
 
+  // ── 껐다 켜기 ── 체크를 실수로 껐다 다시 켜면 한도 · 낱말 · 잠금이 다 사라져 있었다. 시간의 진행 방식을 다시 고르러 들어가면 나올 길이 없었다
+  part('껐다 켜기', async () => {
+    const allow = [{ id: 'hp', maxGain: 5, mentions: ['다쳤', '부상'], when: 'gold > 1' }, { id: 'gold', maxLoss: 3 }], T = await open(S([V('gold'), V('hp')], { updater: { allow }, time: { start: '2026-01-01 09:00', advance: 'explicit' } })), box = (i) => T.card(i).locator('.sce-variable-ai-allow input').first(), A = async () => (await T.S()).updater.allow;
+    await box(1).click(); await T.nap(); const off = await A(); ck('끄면 명단에서 빠지고, 다시 켜면 돌아온다고 말한다', J(off) === J([allow[1]]) && /다시 켜면/.test(await T.card(1).textContent()), J(off)); await box(1).click(); await T.nap(); ck('★ 다시 켜면 한도 · 낱말 · 잠금이 제자리로 돌아온다', J(await A()) === J(allow), J(await A()));
+    await box(0).click(); await T.nap(); await T.f.evaluate((s) => E.setSchema(s), S([V('gold'), V('hp')])); await box(0).click(); await T.nap(); ck('다른 작업본으로는 안 따라간다', J(await A()) === '[{"id":"gold"}]', J(await A()));
+    await T.f.evaluate((s) => E.setSchema(s), S([V('gold'), V('hp')], { updater: { allow } })); await T.tab('AI 설정'); const gate = () => T.at('.sce-ai-settings-gate', { hasText: '낱말 게이트' }).first().locator('input[type=checkbox]'); await gate().click(); await T.nap(); const g = (await A())[0].mentions ?? null; await gate().click(); await T.nap();
+    ck('★ 낱말 게이트도 — 적어 둔 낱말이 돌아온다', g === null && J((await A())[0].mentions) === '["다쳤","부상"]', J([g, (await A())[0]]));
+    await T.f.evaluate((s) => E.setSchema(s), S([V('gold')], { time: { start: '2030-05-05 09:00', advance: 'explicit' } })); await T.tab('시간'); await T.btn('뒤로가기').click(); await T.nap(); const inside = await T.at('.sce-time-enable-grid').count(); await T.btn('그대로 두고 돌아가기').click(); await T.nap();
+    ck('★ 시간 — 진행 방식을 다시 고르러 들어갔다가 그대로 돌아 나온다', inside === 1 && await T.at('.sce-time-enable-grid').count() === 0 && (await T.S()).time.start === '2030-05-05 09:00' && await T.at('input[placeholder^="2026-04-01"]').count() === 1, inside);
+    await T.f.evaluate((s) => E.setSchema(s), S([V('gold')])); await T.nap(); ck('처음 켜는 화면에는 돌아갈 곳이 없다', await T.at('.sce-time-enable-grid').count() === 1 && await T.btn('그대로 두고 돌아가기').count() === 0); await T.close();
+  });
+
   const at = Date.now(); await Promise.all(Array.from({ length: 3 }, async () => { while (jobs.length) await jobs.shift()(); }));
   ck('화면에서 난 오류 없음', !errors.length, errors.join(' | '));
   if (only.length) console.log(`  (모두 ${Date.now() - at}ms)`);

@@ -7967,6 +7967,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('button', { class: 'sce-btn sce-mini', type: 'button', onclick: () => { list.forEach((x) => collapsedCards.add(x)); rerender(); } }, '모두 접기'),
       h('button', { class: 'sce-btn sce-mini', type: 'button', onclick: () => { list.forEach((x) => collapsedCards.delete(x)); rerender(); } }, '모두 펼치기')));
   };
+  const setAside = new Map();   // 꺼 둔 것 — 변수 id → { entry, at } · 'm:' + id → 낱말. 다시 켜면 돌아온다. 전엔 실수로 한 번 끄면 한도 · 낱말 · 잠금이 다 사라졌다 (v1.59.0)
   let deletedVariableCard = null;
   let variableMoveFeedback = null; // { item, position, kind } — 다음 렌더에서 한 번 소비
   let createdVariableCard = null;
@@ -8093,7 +8094,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     patchPlan = patchBackup = patchReport = aiFull = aiFullReport = chatProposal = lastWorkEntry = null; patchChoices = {};
     jsonDraft = jsonImportPreview = jsonImportBackup = null; jsonDraftDirty = jsonImportApplied = false;
     purge = purgeDone = purgeBackup = cssBackup = null; deletedVariableCard = deletedCommand = createdVariableCard = createdCommandCard = createdPartySlot = null;
-    diagResult = diagPrev = presetPreview = tplArm = null; trial.result = null; startTplArm = false; mapPick = mapSel = null; mapSheet = 'main'; manifestPick = manifestOut = null;
+    diagResult = diagPrev = presetPreview = tplArm = null; trial.result = null; startTplArm = timeChooserOpen = false; setAside.clear(); mapPick = mapSel = null; mapSheet = 'main'; manifestPick = manifestOut = null;
     goodView.clear();
     return lost.length ? `다른 작업본을 열어서, 앞에서 하던 것(${lost.join(' · ')})은 비웠어요.` : null;
   }
@@ -8617,13 +8618,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       // 규칙·이벤트·액션(버튼)이 움직이는 값은 여기 없어도 되고, 이야기 흐름 따라 바뀌어야 하는 값(호감도 등)은 없으면 영영 안 움직인다.
       const aiAllowRow = h('div', { class: 'sce-variable-ai-allow' + (allowEntry ? ' is-on' : '') },
         bindCheck(!!allowEntry, (on) => {
+          if (allowEntry) setAside.set(v.id, { entry: allowEntry, at: schema.updater.allow.indexOf(allowEntry) });
           schema.updater.allow = schema.updater.allow.filter((a) => !(a && a.id === v.id));
-          if (on) { const entry = { id: v.id }; if (v.type === 'text' && v.maxLength) entry.maxLength = v.maxLength; schema.updater.allow.push(entry); }
+          const back = setAside.get(v.id);
+          if (on && back) schema.updater.allow.splice(back.at, 0, back.entry);
+          else if (on) { const entry = { id: v.id }; if (v.type === 'text' && v.maxLength) entry.maxLength = v.maxLength; schema.updater.allow.push(entry); }
           rerender();
         }, '🤖 서사를 보고 보조 AI가 값을 적음'),
         h('small', {}, allowEntry
           ? '허용 목록에 있어요 — 턴당 한도·등장 낱말 잠금은 [AI 설정] 탭에서.'
-          : '꺼짐 — 규칙·이벤트·액션(버튼)만 이 값을 바꿔요. 이야기 흐름에 따라 바뀌어야 하는 값(호감도·평판 같은 것)이면 켜세요.'));
+          : '꺼짐 — 규칙·이벤트·액션(버튼)만 이 값을 바꿔요. 이야기 흐름에 따라 바뀌어야 하는 값(호감도·평판 같은 것)이면 켜세요.' + (setAside.has(v.id) ? ' 다시 켜면 정해 둔 한도 · 낱말 · 잠금도 돌아와요.' : '')));
       // 장부용 (v1.30.0 엔진 · v1.53.0 칸) — 변화 카드와 보조 원장에서 뺀다
       const qMode = typeof v.quiet === 'string' ? 'when' : v.quiet === true ? 'on' : 'off';
       const quietRow = h('div', { class: 'sce-variable-ai-allow' + (qMode !== 'off' ? ' is-on' : ''), 'data-field': 'vars.quiet' },
@@ -14325,6 +14329,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         h('div', { class: 'sce-time-empty-title' }, '시간 체계 시작하기'),
         h('div', { class: 'sce-time-empty-copy' },
           '날짜·시각·요일·계절을 엔진이 한 시계로 관리합니다. 아래에서 시간이 흐르는 방식을 고르세요. 나중에 변경할 수 있습니다.'),
+        schema.time ? h('div', { class: 'sce-row' }, h('button', { type: 'button', class: 'sce-btn', onclick: () => { timeChooserOpen = false; rerender(); } }, '← 그대로 두고 돌아가기')) : null,
         legacy.length ? h('div', { class: 'sce-time-legacy-alert' },
           `직접 만든 날짜 변수가 있습니다: ${legacy.map((v) => v.id).join(', ')}. 시간 체계를 켠 뒤 정리 도구에서 충돌 여부를 확인할 수 있습니다.`) : null,
         h('div', { class: 'sce-time-enable-grid' },
@@ -14863,7 +14868,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           h('strong', {}, '낱말 게이트'),
           h('small', {}, '정해 둔 표현이 이번 턴 서사에 등장할 때만 이 변수를 엽니다.')),
         bindCheck(onMention, (on) => {
-        if (on) a.mentions = true; else delete a.mentions;
+        if (on) a.mentions = setAside.get('m:' + a.id) ?? true; else { if (a.mentions !== true) setAside.set('m:' + a.id, a.mentions); delete a.mentions; }
         rerender();
       }, '등장할 때만'));
       if (onMention) {

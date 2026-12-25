@@ -4792,7 +4792,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
       '```js',
       // 주석만 있는 줄과 들여쓰기는 뺀다 (v1.13.0 · v1.21.0) — 코드는 한 글자도 안 바뀐다. 개발 경위 주석이 검증기의 1할이 넘어
       // 128KB 붙여넣기 상한에 닿았다 (test-aischema: 닿으면 상한을 올리지 말고 검증기 원문 동봉을 재고할 것)
-      String(validateSchema).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trimStart()).join('\n'),
+      String(validateSchema.source || validateSchema).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trimStart()).join('\n'),
       '```');
   }
   // 대화형(v1.9.0) 꼬리 — "JSON 하나만"은 코드펜스 안의 규칙이지 답 전체의 규칙이 아니다
@@ -9557,7 +9557,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   /** 제안을 보여 주기 전에 미리 넣어 본다 (v1.57.0) — 전엔 [반영]을 눌러야 검증 오류가 나와서, 그다음에 맡길 일까지 막혔다. 고를 것(충돌)이 있거나 작업본이 원래 깨져 있으면 안 본다 */
   function dryRun(patch, plan) {
     if (plan.conflicts.length || !validateSchema(schema).ok) return [];
-    try { const r = patchMod.applyPatch(schema, patch, {}, patchPurgeOpts); return r.ok ? [] : r.errors; } catch { return []; }
+    try { const r = patchMod.applyPatch(schema, patch, {}, patchPurgeOpts); return r.ok ? [] : r.errors; } catch (e) { return [`넣어 보다가 멈췄습니다 — ${e.message}`]; }   // 삼키면 '오류 없음'이 되어 안 눌리는 [반영]이 떴다 (v1.59.0)
   }
 
   // ── 맡길 일 상자 (v1.57.0) — 창작·대화의 답이 패치로 못 고치는 기능을 가리키면, 그 기능의 AI 창구를 그 자리에서 부른다 ──

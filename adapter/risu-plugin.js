@@ -1722,7 +1722,7 @@
     try { parsed = JSON.parse(lore.content); }
     catch (e) {
       console.log('[simcore] 스키마 JSON 파싱 실패:', e.message);
-      session = null; dropProfiles();
+      session = null; schema = null; dropProfiles();   // schema도 비운다 (v1.59.0) — 안 비우면 앞에서 보던 봇의 스키마가 이 봇의 편집기에 열려, [적용] 한 번에 남의 봇이 깔렸다
       panelStatus = { state: 'parse-error', charName: char.name, report: [{ path: '$', msg: 'JSON 파싱 실패: ' + e.message }] };
       return;
     }
@@ -1731,7 +1731,7 @@
     if (!v.ok) {
       console.log('[simcore] 스키마 검증 실패:');
       for (const err of v.errors) console.log(`  - ${err.path}: ${err.msg}`);
-      session = null; dropProfiles();
+      session = null; schema = null; dropProfiles();
       panelStatus = { state: 'invalid', charName: char.name, report: v.errors, warnings: v.warnings };
       return;
     }

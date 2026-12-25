@@ -102,6 +102,8 @@ function msgrOpen(cfg, schema, vars, makeLookup) {
 }
 
 const cut = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+/** 오간 글 — 줄바꿈은 쓴 대로 남긴다, 빈 줄은 하나까지 (v1.59.0). 입력칸은 "Shift+Enter 줄바꿈"이라면서 편지가 한 줄로 붙었다. 프롬프트에 싣는 자리(tail · mainLine)는 cut이 한 줄로 편다 */
+const cutBody = (s, n) => String(s ?? '').split(/\r\n?|\n/).map((x) => x.replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, n).trimEnd();
 /** 줄바꿈은 살리고 자른다 — 시스템 알림 */
 const cutLines = (s, n) => String(s ?? '').split('\n').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n').slice(0, n);
 
@@ -309,7 +311,7 @@ function pushMsg(schema, state, room, from, body, extra = {}) {
 /** 주인공 발신 — 즉시 등록 (답장은 전용 보조 호출이 이어 받는다) */
 function userMsg(schema, state, roomId, body) {
   const room = ensureMsgr(state).rooms.find((r) => r.id === roomId);
-  const b = cut(body, msgLen(msgrConfig(schema)));
+  const b = cutBody(body, msgLen(msgrConfig(schema)));
   if (!room || !b || room.hidden || room.kind === 'notice') return false;
   pushMsg(schema, state, room, 'me', b);
   return true;
@@ -334,7 +336,7 @@ function applyDelta(schema, state, rawDelta) {
     for (const m of Array.isArray(d.msgs) ? d.msgs : []) {
       if (n >= CAPS.IN_PER_TURN) break;
       const from = cut(m?.from, CAPS.ROOM_NAME);
-      const body = cut(m?.body, msgLen(cfg));
+      const body = cutBody(m?.body, msgLen(cfg));
       if (!body || !here.includes(from)) continue;   // 'me'·비멤버 위조 차단
       pushMsg(schema, state, room, from, body);
       spoke.add(from);
@@ -618,6 +620,6 @@ function validateRooms(schema, { allIds, varById, err, warn, checkExpr, checkTem
 module.exports = {
   syncRooms, runNotices, unread, lastLine, appView, canSend, personaText, validateRooms, appMode,   // 정해 둔 방 (v1.41.0)
   CAPS, msgLen, msgrConfig, initMsgr, ensureMsgr, msgrOpen, contacts,
-  createRoom, leaveRoom, setActive, markRead, userMsg,
+  createRoom, leaveRoom, setActive, markRead, userMsg, cutBody,
   applyDelta, firstContactRoom, auxSpec, mainLine, interactionPrompt, parseInteraction, personaEntry,
 };

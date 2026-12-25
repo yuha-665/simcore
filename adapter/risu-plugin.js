@@ -5935,7 +5935,7 @@
         const raw = ci.value.trim();
         if (!raw) return;
         if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
-        const m = raw.match(/^([^:]{1,20}):\s*(.+)$/s);
+        const m = raw.match(/^([^:]{1,20}):\s+(.+)$/s);   // 쌍점 뒤에 빈칸이 있을 때만 닉네임 (v1.59.0) — "오늘 12:30에 봐요"가 닉네임 "오늘 12"가 됐다
         const author = m ? m[1].trim() : '';
         const body = m ? m[2] : raw;
         if (!boardMod.applyUserComment(session.current, post.id, { author, body })) {

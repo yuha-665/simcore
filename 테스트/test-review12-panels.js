@@ -61,6 +61,20 @@ const warns = (s) => validateSchema(JSON.parse(J(s))).warnings.map((w) => `${w.p
   ck('★ 칸 수를 안 적은 약속 목록도 스물이면 가득 찼다고 말한다', ok === 20 && /가득/.test(why), J([ok, why]));
 }
 
+// ── 적은 글의 줄바꿈 ── 편지 · 톡 · 게시판 글이 저장되며 한 줄로 붙었다. 프롬프트에는 전처럼 한 줄로 나간다
+{
+  const S = base({ vars: [int('gold', '골드', 1, 9), list('ppl', '동료', ['아린'])], messenger: { label: '서신', medium: 'letter', contactsVar: 'ppl', guide: 'x' }, board: { label: '게시판', guide: 'x' } }), st = fresh(S), cfg = msgr.msgrConfig(S);
+  const id = msgr.createRoom(cfg, st, { kind: 'dm', members: ['아린'] }).id, room = () => st.msgr.rooms[0], LETTER = '아린에게\n\n잘 지내는지.\n남작 씀';
+  msgr.userMsg(S, st, id, `  ${LETTER}\r\n`); ck('★ 내가 쓴 편지의 줄바꿈이 남는다', room().msgs[0].body === LETTER, J(room().msgs[0].body));
+  msgr.applyDelta(S, st, [{ id, msgs: [{ from: '아린', body: '잘 받았습니다.\n\n\n\n봄에   뵙겠습니다.\n아린 드림' }] }]); ck('★ 받은 편지도', room().msgs[1].body === '잘 받았습니다.\n\n봄에 뵙겠습니다.\n아린 드림', J(room().msgs[1]?.body));
+  msgr.setActive(st, id); const main = msgr.mainLine(S, st), ask = msgr.interactionPrompt(S, st, id, {});
+  ck('본문 AI에게는 편지 한 통이 한 줄', main.split('\n').includes('  나: 아린에게 잘 지내는지. 남작 씀'), main); ck('답장을 부탁할 때도 한 줄', ask.includes('나: "아린에게 잘 지내는지. 남작 씀" / 아린: "잘 받았습니다. 봄에 뵙겠습니다. 아린 드림"'), ask.slice(0, 600));
+  const POST = '- 탱커 한 명\n- 힐러 한 명\n\n토요일 저녁', pid = board.applyUserPost(S, st, { title: '모집', author: '나', body: POST }); board.applyDelta(S, st, { new: [{ title: '후기', body: '첫 줄\n둘째 줄' }] }, { rng: () => 0.5 });
+  ck('★ 게시판에 쓴 글의 줄바꿈이 남는다', st.board.posts.find((p) => p.id === pid).body === POST, J(st.board.posts.map((p) => p.body))); ck('남이 쓴 글도', st.board.posts.some((p) => p.body === '첫 줄\n둘째 줄'), '');
+  ck('현황 · 흔적은 한 줄', board.digest(st).split('\n').length === 2 && !board.userEcho(S, st, 'user_post', { postId: pid, body: POST }).includes('\n'), board.digest(st));
+  ck('글자 수 상한은 전과 같다', (msgr.userMsg(S, st, id, '가\n'.repeat(900)), room().msgs.at(-1).body.length <= msgr.msgLen(cfg)), room().msgs.at(-1).body.length);
+}
+
 // ── 게시판 흔적 ── 반응이 달리면 먼저 적어 둔 줄을 그 자리에서 고친다. 벌써 전송에 실렸으면 다시 적지 않는다
 {
   const S = base({ board: { label: '게시판', guide: 'x' } }), st = fresh(S), pid = board.applyUserPost(S, st, { title: '모집', author: '나', body: '탱커 구함' }); st.meta.pendingNotifies = ['앞 소식'];
@@ -154,9 +168,15 @@ async function browserPart() {
       // 긁다가 카드 밖에서 손을 떼면 판이 닫히고 쓰던 글이 날아갔다
       await T.open('board'); await T.press('글쓰기'); await p.fill('#sc-game [placeholder="제목"]', '모집'); await p.fill('#sc-game [placeholder="내용"]', '- 탱커 한 명\n- 힐러 한 명'); await drag('#sc-game [placeholder="내용"]', 60);
       ck('★ 글을 긁다가 카드 밖에서 놓아도 판이 안 닫힌다', await T.shown() && await p.inputValue('#sc-game [placeholder="내용"]') === '- 탱커 한 명\n- 힐러 한 명', '');
+      await T.press('등록'); await T.wait(80); ck('★ 올린 글이 줄을 바꿔 보인다', (await p.innerText('#sc-game .scb-body')).split('\n').length === 2, J(await p.innerText('#sc-game .scb-body')));
+      const say = async (t) => { await p.fill('#sc-game [placeholder^="댓글"]', t); await T.press('댓글 달기'); await T.wait(80); const r = (await T.now()).board.posts[0].re.at(-1); return `${r.author}|${r.body}`; };
+      for (const [t, want] of [['오늘 12:30에 봐요', 'ㅇㅇ|오늘 12:30에 봐요'], ['좋네요 :)', 'ㅇㅇ|좋네요 :)'], ['참고 https://a.b/c', 'ㅇㅇ|참고 https://a.b/c'], ['아린: 저도요', '아린|저도요']]) { const got = await say(t); ck(`${/^아린/.test(t) ? '' : '★ '}댓글 "${t}"`, got === want, got); }
       await p.mouse.click(60, 400); ck('배경을 누르면 전처럼 닫힌다', !(await T.shown()), '');
       // 편지 — 줄바꿈 · 통신 두절 · 고르던 자리
       await T.open('msgr'); await T.press('새 방'); await p.evaluate(() => { document.querySelector('#sc-game .scg-card').scrollTop = 400; }); const top0 = await p.$eval('#sc-game .scg-card', (e) => e.scrollTop); await p.click('.scm-pick:has-text("사람20")'); const top1 = await p.$eval('#sc-game .scg-card', (e) => e.scrollTop); ck('★ 메신저 — 아래쪽 사람을 골라도 보던 자리 그대로', top0 > 100 && Math.abs(top1 - top0) < 4, J([top0, top1]));
+      await p.click('.scm-pick:has-text("아린")'); await T.press('만들기'); await T.wait(60); await p.evaluate(() => { M.auto = '{"msgr":[{"id":1,"msgs":[{"from":"아린","body":"잘 받았어요.\\n아린 드림"}]}]}'; });
+      await p.click('#sc-game textarea'); await p.keyboard.type('아린에게'); await p.keyboard.press('Shift+Enter'); await p.keyboard.type('잘 지내지?'); await p.keyboard.press('Enter'); await T.wait(120);
+      ck('★ 편지가 쓴 대로 줄을 바꿔 보인다', J(await p.$$eval('#sc-game .scm-body', (l) => l.map((x) => x.innerText))) === J(['아린에게\n잘 지내지?', '잘 받았어요.\n아린 드림']), J(await p.$$eval('#sc-game .scm-body', (l) => l.map((x) => x.innerText))));
       await p.close();
     }),
 

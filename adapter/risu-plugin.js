@@ -5769,7 +5769,7 @@
       } else if (typeof res === 'string') {
         const delta = boardMod.parseInteraction(res, engine.extractJsonObject);
         if (delta) {
-          const r = boardMod.applyDelta(schema, session.current, delta, { rng: makeUnstableRng(Math.random) });
+          const r = boardMod.applyDelta(schema, session.current, delta, { rng: makeUnstableRng(Math.random), asked: true });
           if (payload.echo) boardMod.userEcho(schema, session.current, kind, payload, payload.echo);   // 달린 반응까지 흔적에 얹는다
           await boardSaveNow('보드 갱신');
           gameNotice = kind === 'refresh'

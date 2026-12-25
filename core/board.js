@@ -160,13 +160,14 @@ function hotDue(cfg, state) {
 
 /**
  * 델타 적용 + 지표 표류. 상태를 제자리 수정한다 (outputPhase의 clone 뒤에서 불린다).
+ * asked = 유저가 단추로 부른 것 (v1.59.0) — postsPerTurn이 0인 봇도 글 하나는 받는다. 부탁은 "새 글 1개"로 해 놓고 받은 글을 버렸다
  * @returns { added, replied } 적용 통계
  */
-function applyDelta(schema, state, rawDelta, { rng } = {}) {
+function applyDelta(schema, state, rawDelta, { rng, asked = false } = {}) {
   const cfg = boardConfig(schema);
   if (!cfg) return { added: 0, replied: 0 };
   const board = ensureBoard(state);
-  const delta = sanitizeDelta(rawDelta, cfg);
+  const delta = sanitizeDelta(rawDelta, asked ? { ...cfg, postsPerTurn: Math.max(1, cfg.postsPerTurn) } : cfg);
   const now = stampNow(schema, state);
   const r = rng || (() => 0.5);
   const ri = (a, b) => a + Math.floor(r() * (b - a + 1));

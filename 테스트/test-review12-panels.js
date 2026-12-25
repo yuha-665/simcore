@@ -84,6 +84,12 @@ const warns = (s) => validateSchema(JSON.parse(J(s))).warnings.map((w) => `${w.p
   st.meta.pendingNotifies = []; ck('★ 이미 본문에 실린 흔적은 다시 안 적는다', board.userEcho(S, st, 'user_post', { postId: pid, body: '탱커 구함' }, two) === null && !st.meta.pendingNotifies.length, J(st.meta.pendingNotifies));
 }
 
+// ── postsPerTurn: 0 ── 턴마다는 조용히 두고 [새 소식]으로만 받겠다는 봇에서 그 단추가 늘 0건이었다
+{
+  const S = base({ board: { label: '게시판', guide: 'x', postsPerTurn: 0 } }), st = fresh(S), d = () => ({ new: [{ title: '소식', body: '내용' }, { title: '둘째', body: '내용' }] });
+  ck('★ [새 소식]은 한 건을 받는다', board.applyDelta(S, st, d(), { rng: () => 0.5, asked: true }).added === 1 && st.board.posts.length === 1, J(st.board.posts.map((p) => p.title))); ck('턴 갱신은 전처럼 안 받는다', board.applyDelta(S, st, d(), { rng: () => 0.5 }).added === 0, '');
+}
+
 // ── 올리기 상한 ── 항목 max가 변수 max보다 크면 돈만 빠지고 단계는 다음 턴에 되돌아왔다
 {
   const S = base({ vars: [int('gold', '골드', 1000, 9999), int('barn', '축사', 2, 3)], party: { label: '영지', points: 'gold', slots: [], items: [{ var: 'barn', label: '축사', cost: 100, max: 5 }] } }), st = fresh(S);
@@ -102,6 +108,14 @@ const warns = (s) => validateSchema(JSON.parse(J(s))).warnings.map((w) => `${w.p
   const c = put([]); buy(c, 'AK-47'); buy(c, 'AK-47'); ck('★ AK-47의 이름이 안 깨진다', J(c.vars.bag) === J(['AK-47 2']) && sellAll(c) === 2, J(c.vars.bag));
   const d = put([]); d.shop.stock = [{ id: 1, cat: '무기', name: '글록 17', grade: null, price: 50, qty: null }]; buy(d, '글록 17'); d.shop.stock = []; ck('★ 진열이 바뀐 뒤에 팔아도 한 번', sellAll(d) === 1, J(d.vars.bag));
   const o1 = put(['콜트 45']), o2 = put(['고블린 마정석 3', '붕대 2']); ck('옛 세이브 — 팔고 있는 이름 그대로면 한 자루로 읽는다', sellAll(o1) === 1, ''); buy(o2, '붕대'); ck('옛 세이브 — 끝의 수량은 전처럼 읽고 더한다', J(o2.vars.bag) === J(['고블린 마정석 3', '붕대 3']) && sellAll(o2) === 6, J(o2.vars.bag));
+}
+
+// ── 방송 후원 ── 네 번 넘게 보내면 먼저 낸 후원은 돈만 빠지고 본문에 안 실렸다
+{
+  const S = base({ vars: [int('gold', '골드', 1000, 9999), { id: 'live', label: '방송', type: 'bool', init: true }], vn: { on: true }, stream: { on: true, when: 'live', title: '방송', guide: 'x', send: { as: 'viewer', name: '나', give: { var: 'gold', amounts: [100], unit: '원' } } } });
+  let st = fresh(S); for (const w of ['하나', '둘', '셋', '넷', '다섯']) st = E.castSend(S, st, { body: w, amount: 100 }).state; st = E.castSend(S, st, { body: '그냥 한마디', amount: 0 }).state;
+  const line = stream.mainLine(S, st); ck('★ 돈을 낸 말은 몇 번이든 다 실린다', st.vars.gold === 500 && ['하나', '둘', '셋', '넷', '다섯'].every((w) => line.includes(w)), J(line.split('\n').filter((l) => /나:/.test(l)))); ck('마지막에 한 말도 같이', line.includes('그냥 한마디'), '');
+  for (const w of ['두 마디', '세 마디', '네 마디']) st = E.castSend(S, st, { body: w, amount: 0 }).state; ck('후원 없는 말은 전처럼 마지막 것만 남는다', st.stream.out.filter((x) => !x.a).length <= 3 && st.stream.out.at(-1).b === '네 마디', J(st.stream.out.map((x) => x.b)));
 }
 
 // ═══════════════════ ② 크롬 ═══════════════════

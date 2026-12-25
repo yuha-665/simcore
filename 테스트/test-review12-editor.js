@@ -222,6 +222,67 @@ async function parts(b) {
     await T.tab('액션'); const inj = T.at('.sce-action-inject textarea'); await inj.click(); await T.page.keyboard.press('Control+End'); await T.page.keyboard.type('.'); await inj.evaluate((x) => x.blur()); await T.nap(30); ck('★ 한 줄 칸이던 자리(액션 전달문)도 줄이 든 글이면 줄을 지킨다', (await T.S()).actions[0].inject === '한 줄\n두 줄.', J((await T.S()).actions[0].inject)); await T.close();
   });
 
+  // ── AI의 이상한 답 ── 목록 자리에 이름표 묶음이 오면 화면이 통째로 비거나 「생성 중」에서 멈췄다. 되돌리기도 안 보였다
+  const AI = () => { window.ASK = []; window.SAY = undefined; window.OPTS = () => ({ ai: { generate: (p) => new Promise((r) => { ASK.push(r); if (SAY !== undefined) r(SAY); }), getBotContext: async () => null } }); };
+  const full = () => S([V('gold'), V('hp')], { actions: [{ id: 'work', label: '일', effects: [{ set: 'gold', expr: 'gold + 1' }] }], checks: [{ id: 'luck', label: '운', roll: 'rand(1, 20)', grades: [{ label: '성공' }] }] });
+  const blank = (T) => T.f.evaluate(() => !document.querySelector('.sce').children.length), told = (T) => T.f.evaluate(() => document.querySelector('.sce').innerText);
+  const asked = async (T, tab, ans) => { if (tab) await T.tab(tab); await T.f.evaluate((a) => { SAY = a; }, ans === undefined || typeof ans === 'string' ? ans : J(ans)); await T.f.evaluate(() => { const d = [...document.querySelectorAll('.sce-deep-body details')].find((x) => /AI로/.test(x.querySelector('summary')?.textContent || '')); if (d) d.open = true; }); await T.btn(/만들어 달라기$|^설정 생성$/).first().click(); await T.nap(50); };
+  part('이상한 답', async () => {
+    const T = await open(full(), { before: AI }), bad = []; const odd = [['판정', { checks: { luck: { label: '운' } } }], ['판정', { checks: [{ id: 'a', roll: '1', grades: { a: 1 } }] }], ['판정', { checks: [null] }], ['액션', { actions: { a: { label: '일' } } }], ['액션', { actions: [{ id: 'a', effects: 'x' }] }], ['액션', { actions: [null] }], ['변수', { vars: '금화' }], ['변수', { vars: [null] }],
+      ['규칙·이벤트', { rules: { events: { a: 1 }, onTurn: 'x' } }], ['상태창', { groups: [{ label: '가', items: 'x' }] }], ['비밀', { secrets: { a: { label: '가' } } }], ['비밀', { secrets: [null] }], ['무대 뒤', { fronts: [{ id: 'a', stages: { a: 1 } }] }], ['편성표', { party: { tabs: { a: 1 } } }], ['편성표', { party: { tabs: [{ id: 'a', slots: 'x' }] } }], ['지도', { map: { places: { a: 1 }, zones: 'x' } }], ['의뢰판', { questBoard: { bands: 'x', days: 3 } }], ['상점', { shop: { staples: { a: 1 }, bands: { a: 1 } } }], ['새 시작', { presets: [{ label: '가', set: 'x' }] }], ['새 시작', { presets: { a: 1 } }]];
+    for (const [tab, ans] of odd) {
+      await T.f.evaluate((s) => E.setSchema(s), full()); const was = J(await T.S()); await asked(T, tab, ans); const say = await told(T), now = J(await T.S());
+      if (await blank(T) || /생성 중이에요/.test(say) || (now !== was && !(await T.btn(/되돌리기/).count()))) bad.push(`${tab} ${J(ans)} → ${await blank(T) ? '빈 화면' : /생성 중이에요/.test(say) ? '멈춤' : '되돌릴 길 없음'}`);
+    }
+    ck(`★ 이상한 답 ${odd.length}가지 — 화면이 비지 않고, 멈추지 않고, 들어갔으면 되돌릴 수 있다`, !bad.length, bad.join(' · '));
+    await T.f.evaluate((s) => E.setSchema(s), full()); await asked(T, '판정', { checks: { luck: { label: '운' } } }); ck('★ 못 그릴 모양이면 넣지 않고 까닭을 말한다', J((await T.S()).checks) === J(full().checks) && /넣지 않았어요/.test(await told(T)), (await told(T)).slice(0, 300)); await T.close();
+  });
+  part('그리다 멈춤', async () => {
+    const boom = () => { const c = document.createElement.bind(document); window.BOOM = ''; document.createElement = (t) => { if (window.BOOM && t === window.BOOM) throw new Error('못 그림(시험)'); return c(t); }; };
+    const T = await open(full(), { before: boom, tab: '액션' }); await T.f.evaluate(() => { BOOM = 'article'; }); const name = T.at('.sce-action-card input[placeholder="버튼 이름"]'); await T.type(name, '일하기'); await T.page.keyboard.press('Enter'); await T.nap(); const say = await told(T);
+    ck('★ 그리다 멈추면 — 탭은 그대로 있고, 무슨 일인지와 [되돌리기] · [JSON 관리자로]가 있다', !(await blank(T)) && await T.at('.sce-tab').count() > 10 && /그리지 못했어요/.test(say) && await T.btn('되돌리기').count() === 1 && await T.btn('JSON 관리자로').count() === 1, say.slice(-400));
+    await T.f.evaluate(() => { BOOM = ''; }); await T.btn('되돌리기').click(); await T.nap(); ck('★ [되돌리기] — 이 화면이 보이던 때로 돌아간다', (await T.S()).actions[0].label === '일' && await T.at('.sce-action-card').count() === 1, J((await T.S()).actions[0].label));
+    await T.f.evaluate(() => { BOOM = 'article'; }); await T.tab('판정'); await T.btn('JSON 관리자로').click(); await T.nap(); ck('[JSON 관리자로] — 그 층은 그려진다', await T.at('#sce-json').count() === 1); await T.close();
+    // 모양이 틀린 작업본을 실어도 — JSON 관리자는 늘 열린다
+    const U = await open(full(), { floor: 'json' }), dead = []; for (const [k, x] of [['actions', { a: 1 }], ['checks', [null]], ['vars', [null]], ['vars', '글'], ['rules', { events: 'x', onTurn: { a: 1 } }], ['statusUI', { groups: [{ items: 'x' }] }], ['directives', [null]], ['updater', { allow: 'x' }], ['setup', 'x'], ['time', 3], ['assets', { packs: { a: 1 } }]]) { const s = full(); s[k] = x; await U.f.evaluate((y) => E.setSchema(y), s); if (!(await U.at('#sce-json').count())) dead.push(k + ' ' + J(x)); } ck('★ 틀린 모양을 실어도 JSON 관리자는 그려진다', !dead.length, dead.join(' · ')); await U.close();
+  });
+
+  // ── 되돌리기와 변수 정리 ── 넣은 뒤에 손으로 고친 것까지 말없이 같이 돌아갔다. 정리 계획도 띄운 뒤에 고친 것을 지웠다
+  part('되돌리기', async () => {
+    const T = await open(full(), { before: AI, tab: '판정' }), undo = () => T.btn(/가져오기 되돌리기/), more = () => T.btn('그 뒤에 고친 것도 같이 돌아가요'); await asked(T, null, { checks: [{ id: 'luck', label: '운', roll: 'rand(1, 6)', grades: [{ label: '성공' }] }] });
+    ck('AI가 준 것이 들어갔다', (await T.S()).checks[0].roll === 'rand(1, 6)', J((await T.S()).checks)); await undo().click(); await T.nap(); ck('손댄 것이 없으면 한 번에 돌아간다', (await T.S()).checks[0].roll === 'rand(1, 20)');
+    await asked(T, null, { checks: [{ id: 'luck', label: '운', roll: 'rand(1, 6)', grades: [{ label: '성공' }] }] }); await T.type(T.at('.sce-check-card input[placeholder^="표시 이름"]'), '행운'); await T.tap(undo()); await T.nap(); let s = await T.S();
+    ck('★ 그 뒤에 고친 것이 있으면 — 먼저 알리고 아직 안 돌린다', s.checks[0].roll === 'rand(1, 6)' && s.checks[0].label === '행운' && await more().count() === 1, J([s.checks[0], await more().count()]));
+    await T.type(T.at('.sce-check-card input[placeholder^="표시 이름"]'), '행운!'); await T.page.keyboard.press('Enter'); await T.nap(); ck('그사이 또 고치면 처음부터 다시 묻는다', await more().count() === 0 && await undo().count() === 1);
+    await undo().click(); await T.nap(); await more().click(); await T.nap(); s = await T.S(); ck('★ 한 번 더 누르면 돌아간다', s.checks[0].roll === 'rand(1, 20)' && s.checks[0].label === '운', J(s.checks[0])); await T.close();
+  });
+  part('꾸미기 · 설정집 되돌리기', async () => {
+    const T = await open(full(), { before: AI, tab: '상태창' }), css = () => T.at('textarea[placeholder^=".sim-status"]'), undo = () => T.btn('꾸미기 되돌리기'), C = async () => (await T.S()).statusUI.customCSS ?? null; await T.unfold(); await T.f.evaluate(() => [...document.querySelectorAll('.sce-deep-body button')].find((x) => /참고서|수첩/.test(x.title)).click()); await T.nap(); const put = await C(); await T.unfold();
+    await T.type(css(), '.sim-status { color: red; }'); await css().evaluate((x) => x.blur()); await T.nap(); await T.f.evaluate(() => E.setFloor('top')); await T.btn('결과').first().click(); await T.nap(); await undo().click(); await T.nap(); const kept = await C(), asks = await T.btn('그 뒤에 고친 것도 같이 돌아가요').count();
+    await T.btn('그 뒤에 고친 것도 같이 돌아가요').click(); await T.nap(); ck('★ 꾸미기 되돌리기 — 손으로 고친 CSS가 있으면 먼저 알린다', !!put && kept === '.sim-status { color: red; }' && asks === 1 && await C() === null, J([put?.slice(0, 30), kept, asks, await C()])); await T.close();
+    const U = await open(full(), { floor: 'bible', before: () => { const card = (n) => ({ id: n, name: n, kind: 'char', keys: [n], body: n + ' 이야기', always: false }); window.OPTS = () => ({ ai: { generate: async () => '', getBotContext: async () => null, loadBible: async () => ({ title: '봇', premise: '', folders: [], sections: [card('아린'), card('바크'), card('세실')] }), saveBible: async () => {} } }); } });
+    await U.nap(100); const card = (i) => U.at('.sce-bible-card').nth(i), shut = () => U.f.evaluate(() => [...document.querySelectorAll('.sce-bible-card')].map((d) => +d.open).join('')); await card(1).locator('summary').click(); await U.type(card(1).locator('input').first(), '바크스'); await U.page.keyboard.press('Enter'); await U.nap(); ck('★ 설정집 카드 — 이름을 고쳐도 펴 둔 채로', await shut() === '010' && /바크스/.test(await card(1).textContent()), await shut());
+    await U.tap(U.btn('지우기', card(1))); await U.nap(); ck('편 카드를 지워도 다음 카드가 대신 펴지지 않는다', await shut() === '00', await shut()); await card(0).locator('summary').click(); await U.type(card(0).locator('textarea'), '새 이야기'); await U.tap(U.btn(/^↩ 되돌리기/)); await U.nap();
+    ck('★ 설정집 되돌리기 — 그 뒤에 고친 글이 있으면 먼저 알린다', await card(0).locator('textarea').inputValue() === '새 이야기' && await U.btn('그 뒤에 고친 것도 같이 돌아가요').count() === 1 && await U.at('.sce-bible-card').count() === 2); await U.btn('그 뒤에 고친 것도 같이 돌아가요').click(); await U.nap(); ck('한 번 더 누르면 지운 카드가 돌아온다', await U.at('.sce-bible-card').count() === 3); await U.close();
+  });
+  part('변수 정리', async () => {
+    const T = await open(full()), clean = () => T.btn('정리하고 지우기'), del = (i) => T.card(i).locator('button[title="삭제"]'), name = (i) => T.card(i).locator('.sce-variable-title-field input');
+    await del(0).click(); await T.nap(); ck('쓰이는 변수를 지우려 하면 계획이 뜬다', await clean().count() === 1); await T.type(name(1), '체력'); await T.tap(clean()); await T.nap(); let s = await T.S();
+    ck('★ 계획을 띄운 뒤에 고친 이름이 남는다', J(s.vars.map((v) => [v.id, v.label])) === '[["hp","체력"]]' && !s.actions[0].effects.length, J(s.vars)); await T.btn(/^↩ 되돌리기$/).click(); await T.nap(); s = await T.S(); ck('되돌리면 변수와 쓰던 자리가 다 돌아온다 — 그 앞에 고친 이름도', J(s.vars.map((v) => [v.id, v.label])) === '[["gold","gold"],["hp","체력"]]' && s.actions[0].effects.length === 1, J(s.vars));
+    await del(0).click(); await T.nap(); await T.card(0).locator('.sce-variable-ai-allow input').first().click(); await T.nap(); await clean().click(); await T.nap(); s = await T.S();
+    ck('★ 그사이 쓰는 자리가 늘었으면 — 지우지 않고 목록을 다시 보여 준다', s.vars.length === 2 && await clean().count() === 1 && /허용/.test(await told(T)), J([s.vars.length, (await told(T)).slice(0, 200)])); await clean().click(); await T.nap(); s = await T.S(); ck('한 번 더 누르면 지운다', s.vars.length === 1 && !s.updater.allow.length, J(s.vars.map((v) => v.id))); await T.close();
+  });
+
+  // ── 판 바꾸기 ── 편집기 하나로 여러 판을 본다. 앞 판에서 기다리던 답 · 계획 · 되돌리기가 새 판을 덮었다
+  part('판 바꾸기', async () => {
+    const other = () => ({ ...full(), meta: { name: '다른 판' } }), T = await open(full(), { before: AI, tab: '판정' }), load = async () => { await T.f.evaluate((s) => E.setSchema(s), other()); await T.nap(30); }, want = { checks: [{ id: 'luck', label: '운', roll: 'rand(1, 6)', grades: [{ label: '성공' }] }] };
+    await asked(T, null, undefined); ck('만드는 중', /생성 중이에요/.test(await told(T))); await load(); const say = await told(T); await T.f.evaluate((a) => ASK.pop()(a), J(want)); await T.nap(50); let s = await T.S();
+    ck('★ 앞 판에 시킨 답이 늦게 와도 — 새 판은 그대로이고, 비웠다고 알린다', J(s.checks) === J(full().checks) && !/생성 중이에요/.test(say) && /다른 작업본을 열어서/.test(say), J([s.checks, say.slice(0, 200)]));
+    await T.f.evaluate((s0) => E.setSchema(s0), full()); await asked(T, null, want); ck('되돌리기가 보인다', await T.btn(/가져오기 되돌리기/).count() === 1); await load(); ck('★ 앞 판의 되돌리기가 새 판에 안 남는다', await T.btn(/가져오기 되돌리기/).count() === 0);
+    await T.f.evaluate((s0) => E.setSchema(s0), full()); await asked(T, null, { checks: [] }); ck('사라지는 것이 있으면 묻는다', await T.btn(/그래도 적용/).count() === 1); await load(); ck('★ 앞 판의 확인 상자가 새 판에 안 남는다', await T.btn(/그래도 적용/).count() === 0 && J((await T.S()).checks) === J(full().checks));
+    await T.tab('변수'); await T.card(0).locator('button[title="삭제"]').click(); await T.nap(); await load(); ck('★ 변수 정리 계획도', await T.btn('정리하고 지우기').count() === 0 && (await T.S()).vars.length === 2); await T.type(T.card(0).locator('.sce-variable-title-field input'), '금'); await T.page.keyboard.press('Enter'); await T.nap(); ck('알림은 다음에 고칠 때 사라진다', !/다른 작업본을 열어서/.test(await told(T))); await T.close();
+  });
+
   const at = Date.now(); await Promise.all(Array.from({ length: 3 }, async () => { while (jobs.length) await jobs.shift()(); }));
   ck('화면에서 난 오류 없음', !errors.length, errors.join(' | '));
   if (only.length) console.log(`  (모두 ${Date.now() - at}ms)`);

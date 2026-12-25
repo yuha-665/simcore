@@ -81,13 +81,15 @@ function makeRedraw({ root, draw, keepScroll, carry }) {
   function remember() {
     const el = doc.activeElement, at = inside(el) ? mark(el) : null, fold = !!at && el.hasAttribute('aria-expanded'); let caret = null;
     if (at && el.matches(WRITE)) { try { caret = [el.selectionStart, el.selectionEnd, el.selectionDirection, el.scrollTop]; } catch { /* 숫자 칸에는 커서 자리가 없다 */ } }
-    const moved = folds().filter((d) => d.open !== !!d.sceDrawn).map((d) => ({ path: pathOf(d, root), kind: kindOf(d), sum: words(d.querySelector('summary') || d), was: !!d.sceDrawn, open: d.open }));
+    const list = folds(), titleOf = (d) => words(d.querySelector('summary') || d);
+    const moved = list.filter((d) => d.open !== !!d.sceDrawn).map((d) => ({ path: pathOf(d, root), kind: kindOf(d), sum: titleOf(d), was: !!d.sceDrawn, open: d.open }));
     const notes = carry ? [...root.querySelectorAll('[data-unread]')].map((x) => [mark(x), carry.take(x)]) : [];
     return () => {
-      for (const d of folds()) d.sceDrawn = d.open;
-      for (const f of moved) {   // 그리는 쪽이 마음을 바꾼 접이(처음 모양이 달라짐)는 그대로 둔다
-        const here = walk(f.path, root), d = here && here.tagName === 'DETAILS' && kindOf(here) === f.kind ? here : folds().find((x) => kindOf(x) === f.kind && words(x.querySelector('summary') || x) === f.sum);
-        if (d && d.sceDrawn === f.was) d.open = f.open;
+      const next = folds(); for (const d of next) d.sceDrawn = d.open;
+      for (const f of moved) {
+        const same = (x) => kindOf(x) === f.kind && titleOf(x) === f.sum, at = walk(f.path, root), here = at && at.tagName === 'DETAILS' && kindOf(at) === f.kind ? at : null;
+        const d = here && same(here) ? here : next.find(same) || (next.length === list.length ? here : null);   // 제목에 든 이름을 고쳤으면 제목이 다르다 — 접이 수가 그대로면 같은 자리의 것
+        if (d && d.sceDrawn === f.was) d.open = f.open;   // 그리는 쪽이 마음을 바꾼 접이(처음 모양이 달라짐)는 그대로 둔다
       }
       for (const [m, x] of notes) { const to = find(m); if (to) carry.put(to, x); }
       if (!at || inside(doc.activeElement)) return;

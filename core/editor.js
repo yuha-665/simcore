@@ -8036,15 +8036,71 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ['actions', '액션'], ['checks', '판정'], ['time', '시간'], ['setup', '새 시작'], ['ai', 'AI 설정'],
   ];
 
+  let nowJson = JSON.stringify(schema);   // 지금 작업본(글)
   function emit() {
-    if (onChange) onChange(JSON.parse(JSON.stringify(schema)));
+    nowJson = JSON.stringify(schema);
+    if (onChange) onChange(JSON.parse(nowJson));
+  }
+
+  // ── 되돌리기 (v1.59.0) ── 통째로 되돌리므로, 넣은 뒤에 손으로 고친 것까지 같이 돌아간다. 그런 것이 있으면 알리고 한 번 더 누르게 한다
+  const undoAt = new WeakMap();   // 되돌릴 사본 → 그것으로 바꾼 직후의 작업본(글)
+  let undoArm = null;             // 한 번 눌러 둔 되돌리기
+  const undoSlots = () => [tabUndo?.before, patchBackup, jsonImportBackup, purgeBackup].filter(Boolean);
+  const cssState = () => { const u = schema.statusUI; return JSON.stringify([u.mode, u.template, u.customCSS, u.templates]); };
+  const undoNow = (b) => (b === cssBackup ? cssState() : bibleUndo.includes(b) ? JSON.stringify(bible) : nowJson);   // 꾸미기는 꾸미기만, 설정집은 설정집만 돌아간다
+  function undoBtn(label, before, back, cls = 'sce-btn', title) {
+    const armed = undoArm === before;
+    return h('button', { class: cls, title, onclick: () => {
+      if (!armed && undoAt.has(before) && undoAt.get(before) !== undoNow(before)) { undoArm = before; render(); return; }
+      undoArm = null; back();
+    } }, armed ? '그 뒤에 고친 것도 같이 돌아가요 — 한 번 더 누르면 되돌려요' : label);
+  }
+
+  // ── 그리다 멈추면 (v1.59.0) ── 모양이 틀린 작업본을 만나면 화면이 통째로 비어, 되돌릴 길까지 없어졌다. 무슨 일인지와 돌아갈 길은 남긴다
+  const goodView = new Map();     // 화면 → 그것이 끝까지 그려진 마지막 작업본(글)
+  let loadedJson = nowJson;       // 편집기에 실은 작업본(글)
+  function drawn(view, make) {
+    try { const el = make(); goodView.set(view, nowJson); return el; }
+    catch (e) {
+      console.log(`[simcore] 편집기 그리기 실패 (${view}):`, e);
+      const back = [goodView.get(view), ...undoSlots().map((s) => JSON.stringify(s)), loadedJson].find((s) => s && s !== nowJson);
+      return h('div', { class: 'sce-block', role: 'alert' },
+        h('div', { class: 'sce-err' }, '이 화면을 그리지 못했어요 — 작업본에 모양이 맞지 않는 곳이 있어요.'),
+        h('div', { class: 'sce-hint' }, `${back ? '되돌리거나, ' : ''}JSON 관리자에서 고쳐 주세요. 채팅에 깔린 것은 그대로예요. (${e.message})`),
+        h('div', { class: 'sce-row' },
+          back ? h('button', { class: 'sce-btn', onclick: () => { schema = JSON.parse(back); rerender(); } }, '↩ 되돌리기') : null,
+          view === 'json' ? null : h('button', { class: 'sce-btn', onclick: toJson }, '🧾 JSON 관리자로')));
+    }
+  }
+  function toJson() {
+    if (floorView && onRequestFloor) { onRequestFloor('json'); return; }   // 호스트가 사이드바와 함께 전환
+    if (floorView) floorView = 'json'; else jsonOpen = true;
+    render();
+  }
+
+  // ── 다른 작업본을 실을 때 (v1.59.0) ── 편집기 하나로 여러 판을 본다. 앞 판에서 기다리던 답 · 확인 상자 · 되돌리기를 남겨 두면 새 판을 덮는다
+  let era = 0, dropNote = null;   // era = 몇 번째 작업본 — 답을 기다리다 돌아온 일이 제 작업본인지 이것으로 본다
+  function dropWaiting() {
+    const lost = [(tabGen.busy || askLoading || aiGen.busy || cssGen.busy || assetBusy) && 'AI가 만들던 것', (tabPending || patchPlan || aiFull || jsonImportPreview || purge) && '적용을 기다리던 것',
+      jsonDraftDirty && 'JSON 칸에 쓰던 글', (undoSlots().length || cssBackup) && '되돌리기'].filter(Boolean);
+    era++;
+    for (const g of [tabGen, aiGen, cssGen]) { g.seq++; g.busy = false; }
+    aiGen.note = aiGen.raw = cssGen.note = null; assetBusy = askLoading = false; topAsks = []; topAskNote = '';
+    tabPending = tabUndo = tabAiMsg = featureRun = null; dropChatProposal(); for (const m of chat.msgs) if (m.pending) m.pending = false;
+    patchPlan = patchBackup = patchReport = aiFull = aiFullReport = chatProposal = lastWorkEntry = null; patchChoices = {};
+    jsonDraft = jsonImportPreview = jsonImportBackup = null; jsonDraftDirty = jsonImportApplied = false;
+    purge = purgeDone = purgeBackup = cssBackup = null; deletedVariableCard = deletedCommand = createdVariableCard = createdCommandCard = createdPartySlot = null;
+    diagResult = diagPrev = presetPreview = tplArm = null; trial.result = null; startTplArm = false; mapPick = mapSel = null; mapSheet = 'main'; manifestPick = manifestOut = null;
+    goodView.clear();
+    return lost.length ? `다른 작업본을 열어서, 앞에서 하던 것(${lost.join(' · ')})은 비웠어요.` : null;
   }
 
   function rerender(now = false) {
     if (destroyed) return;
     normalize();
     emit();
-    if (now === true) paint.now(); else render();
+    undoArm = null; for (const s of [...undoSlots(), cssBackup, bibleUndo[bibleUndo.length - 1]]) if (s && !undoAt.has(s)) undoAt.set(s, undoNow(s));
+    if (now === true) paint.now(); else { dropNote = null; render(); }
   }
 
   // ── 탭: 변수 ──────────────────────────────────────────────
@@ -8334,6 +8390,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const box = h('div', { class: 'sce-block' });
       box.appendChild(h('div', { class: 'sce-warn' },
         `⚠ '${label}'(${id})는 다른 곳에서 쓰이고 있습니다 — 같이 정리할 자리 ${plan.notes.length}군데:`));
+      if (purge.grown) box.appendChild(h('div', { class: 'sce-hint' }, '그사이 고친 것이 있어 목록을 새로 뽑았어요. 보고 한 번 더 눌러 주세요.'));
       const list = h('div');
       for (const n of plan.notes) list.appendChild(h('div', { class: 'sce-hint' }, `· ${n}`));
       box.appendChild(plan.notes.length > 6
@@ -8353,9 +8410,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       }
       box.appendChild(h('div', { class: 'sce-row' },
         plan.errors.length ? null : h('button', { class: 'sce-btn sce-danger', onclick: () => {
+          // 계획을 띄운 뒤에 고친 것이 지워지지 않게 누를 때 다시 짠다 (v1.59.0). 못 보여 준 자리가 생겼으면 목록부터 다시
+          const next = planVarPurge(schema, purge.ids);
+          if (next.errors.length || next.notes.some((n) => !plan.notes.includes(n))) { purge = { ...purge, plan: next, grown: true }; rerender(); return; }
           purgeBackup = JSON.parse(JSON.stringify(schema));
-          schema = plan.schema;
-          purge = null; purgeDone = `'${label}' 및 참조 ${plan.notes.length}군데를 정리했습니다.`;
+          schema = next.schema;
+          purge = null; purgeDone = `'${label}' 및 참조 ${next.notes.length}군데를 정리했습니다.`;
           rerender();
         } }, '🧹 정리하고 지우기'),
         h('button', { class: 'sce-btn', onclick: () => { purge = null; rerender(); } }, '취소'),
@@ -8366,9 +8426,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       wrap.appendChild(h('div', { class: 'sce-block' },
         h('div', { class: 'sce-ok' }, `✅ ${purgeDone}`),
         h('div', { class: 'sce-row' },
-          purgeBackup ? h('button', { class: 'sce-btn', onclick: () => {
+          purgeBackup ? undoBtn('↩ 되돌리기', purgeBackup, () => {
             schema = purgeBackup; purgeBackup = null; purgeDone = null; rerender();
-          } }, '↩ 되돌리기') : null,
+          }) : null,
           h('button', { class: 'sce-btn', onclick: () => { purgeDone = null; rerender(); } }, '확인'))));
     }
     if (deletedVariableCard) {
@@ -8467,7 +8527,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           if (schema.vars.filter((x) => x.id === v.id).length > 1) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
           const plan = planVarPurge(schema, [v.id]);
           if (!plan.notes.length && !plan.errors.length) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
-          purge = { id: v.id, label: v.label ?? v.id, plan };
+          purge = { id: v.id, ids: [v.id], label: v.label ?? v.id, plan };
           rerender();
           return false;
         }, variableSummary(v) + (allowEntry ? ' · 🤖 보조 AI' : '')));
@@ -9491,7 +9551,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     // 넣기 **전에** 사라지는 것을 보여주고 멈춘다. 아래 급감 경고는 이미 넣은 뒤에 뜨므로,
     // "작업하던 게 통 교체로 날아간다"를 실제로 막는 건 여기다. 손실이 없으면 그냥 통과한다.
-    const plan = planTabImport(schema, tabKey, picked);
+    const odd = Object.keys(picked).find((k) => picked[k] != null && (typeof picked[k] !== 'object' || Array.isArray(picked[k]) !== LIST_KEYS.has(k)));
+    if (odd) return refuseImport(tabKey, new Error(`'${odd}' 자리에는 ${LIST_KEYS.has(odd) ? '목록' : '묶음'}이 와야 해요`));   // 묶음이 온 것을 '항목이 다 사라진다'고 묻지 않게
+    let plan; try { plan = planTabImport(schema, tabKey, picked); } catch (e) { return refuseImport(tabKey, e); }
     if (plan.lost.length) {
       tabPending = { tabKey, picked, ...plan };
       return false;
@@ -9499,7 +9561,23 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return commitTabImport(tabKey, picked, plan);
   }
 
+  const LIST_KEYS = new Set(['vars', 'derived', 'directives', 'actions', 'checks', 'secrets', 'fronts', 'shops']);   // 나머지 절은 묶음
+  /** 넣을 수 없는 모양 — 목록 자리에 이름표 묶음이 오는 식. 전엔 던지고 멈춰 화면이 비거나 「생성 중」이 안 풀렸다 (v1.59.0) */
+  function refuseImport(tabKey, e) {
+    tabPending = null;
+    tabAiMsg = { tabKey, warn: true, text: `넣지 않았어요 — 받은 답의 모양이 ${TAB_SLICES[tabKey].label}에 맞지 않아요. 작업본은 그대로예요. 한 번 더 시켜 보세요. (${e.message})` };
+    return false;
+  }
   function commitTabImport(tabKey, picked, plan) {
+    const before = nowJson, undo = tabUndo;
+    try {
+      const ok = putTabImport(tabKey, picked, plan);
+      const view = tabViews()[{ presets: 'setup', start: 'setup' }[tabKey] ?? tabKey] ?? { vn: vnCard, stream: streamCard }[tabKey];
+      view?.();   // 그 탭이 그려지는 모양인지 넣고 바로 본다
+      return ok;
+    } catch (e) { schema = JSON.parse(before); tabUndo = undo; return refuseImport(tabKey, e); }
+  }
+  function putTabImport(tabKey, picked, plan) {
     const slice = TAB_SLICES[tabKey];
     const beforeCounts = tabItemCounts(schema, tabKey);
     tabUndo = { tabKey, label: slice.label, before: JSON.parse(JSON.stringify(schema)) };
@@ -9585,8 +9663,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     featureRun = { id: recipe.id, icon: recipe.icon, label: recipe.label,
       step, total: recipe.steps.length, tab: s.tab };
     if (recipe.prep === 'pack' && step === 0) {
-      const stop = await packFromCard();
-      if (destroyed) return;
+      const at = era, stop = await packFromCard();
+      if (destroyed || at !== era) return;
       if (stop) { tabPending = null; tabAiMsg = { tabKey: s.tab, text: stop, warn: true }; rerender(); return; }
     }
     const extra = featureWant.trim();
@@ -9605,16 +9683,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   let topAsks = [], topAskNote = '', askLoading = false;
   async function runAsk(a) {
     if (!ai || !ai.generate || tabGen.busy || askLoading) return;
+    const at = era;
     askLoading = true; featureRun = null; a.ran = true; a.diff = ''; a.from = tabUndo; tabAiMsg = null; tabPending = null; rerender();
     try {
       if (!assetNames && ['vn', 'stream', 'map', 'start', 'party', 'status'].includes(a.tab)) await loadAssetNames().catch(() => null);
-      const stop = a.tab === 'vn' ? await packFromCard() : null;
-      if (destroyed) return;
+      const stop = a.tab === 'vn' && at === era ? await packFromCard() : null;
+      if (destroyed || at !== era) return;
       if (stop) { tabAiMsg = { tabKey: a.tab, text: stop, warn: true }; return; }
       tabWant[a.tab] = a.want;
       askLoading = false;
       await runTabGenerate(a.tab);
-    } finally { askLoading = false; if (!destroyed) rerender(); }
+    } finally { if (at === era) askLoading = false; if (!destroyed) rerender(); }
   }
   /** 맡긴 일이 바꾼 것 — 사람이 읽는 한 줄 (v1.57.1). 전엔 "…바꿔 주세요"라고 적힌 부탁 글만 남아서, 다 끝났는데도 유저에게 시키는 말로 읽혔다 (2026-12-25 실기) */
   function askChanges(before, tab) {
@@ -9667,7 +9746,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   /** VN 무대 카드의 준비 (v1.56.0) — 카드의 그림 이름을 읽고, 팩이 없으면 그 이름에서 만든다. 못 하면 까닭을 돌려준다 */
   async function packFromCard() {
-    if (!assetNames) await loadAssetNames();
+    const at = era; if (!assetNames) await loadAssetNames();
+    if (at !== era) return null;   // 그사이 다른 작업본을 열었다 — 부른 쪽도 그만둔다
     if ((schema.assets?.packs || []).length) return null;
     const cast = (assetNames || []).filter((n) => !ASIDE_RE.test(String(n).trim()));
     // 한 사람 한 표정이면(rose.smile · rose.smile.1~3) 감지가 물러선다 — 처음 시험해 보는 사람이 딱 그렇게 올린다
@@ -9911,12 +9991,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
     if (tabUndo && tabUndo.tabKey === tabKey) {
       wrap.appendChild(h('div', { class: 'sce-row' },
-        h('button', { class: 'sce-btn sce-danger', onclick: () => {
+        undoBtn(`↩ ${TAB_SLICES[tabKey].label} 가져오기 되돌리기`, tabUndo.before, () => {
           schema = tabUndo.before;
           tabUndo = null; tabPending = null;
           tabAiMsg = { tabKey, text: '↩ 가져오기 전으로 되돌렸습니다.', warn: false };
           rerender();
-        } }, `↩ ${TAB_SLICES[tabKey].label} 가져오기 되돌리기`)));
+        }, 'sce-btn sce-danger')));
     }
     return wrap;
   }
@@ -14470,7 +14550,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           addBtn('🧹 변수 탭에서 정리 계획 확인', () => {
             const ids = legacy.map((v) => v.id);
             const plan = planVarPurge(schema, ids);
-            purge = { id: ids[0], label: ids.join(', '), plan };
+            purge = { id: ids[0], ids, label: ids.join(', '), plan };
             activeTab = 'vars';
             rerender();
           }))));
@@ -15480,13 +15560,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     cssControls.appendChild(h('span', { class: 'sce-generation-state' + cssStateClass, 'aria-live': 'polite' },
       cssGen.busy ? (layoutMode ? '배치 생성 중…' : '스킨 생성 중…') : (cssGen.note || '')));
     if (cssBackup) {
-      cssControls.appendChild(h('button', { class: 'sce-btn sce-mini', onclick: () => {
+      cssControls.appendChild(undoBtn('꾸미기 되돌리기', cssBackup, () => {
         schema.statusUI.mode = cssBackup.mode;
         schema.statusUI.template = cssBackup.template;
         schema.statusUI.customCSS = cssBackup.customCSS;
         if (cssBackup.templates) schema.statusUI.templates = JSON.parse(JSON.stringify(cssBackup.templates));
         cssBackup = null; cssGen.note = null; rerender();
-      } }, '꾸미기 되돌리기'));
+      }, 'sce-btn sce-mini'));
     }
     cssActions.appendChild(cssControls);
     wrap.appendChild(cssActions);
@@ -15765,9 +15845,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       out.push(h('div', { class: 'sce-block' },
         h('div', {}, aiFullReport),
         h('div', { class: 'sce-row' },
-          patchBackup ? h('button', { class: 'sce-btn', onclick: () => {
+          patchBackup ? undoBtn('↩ 되돌리기 (반영 전으로)', patchBackup, () => {
             schema = patchBackup; patchBackup = null; aiFullReport = null; markWorkUndone(); rerender();
-          } }, '↩ 되돌리기 (반영 전으로)') : null,
+          }) : null,
           h('button', { class: 'sce-btn', onclick: () => { aiFullReport = null; rerender(); } }, '확인'),
         )));
     }
@@ -16562,14 +16642,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     titleIn.onchange = () => { bible.title = titleIn.value.trim().slice(0, bibleMod.LIMITS.nameChars); biblePersist(); };
     const premIn = h('textarea', { class: 'sce-bible-premise', placeholder: '한 줄 전제 — 어떤 봇인지', 'aria-label': '전제' }); premIn.value = bible.premise;
     premIn.onchange = () => { bible.premise = premIn.value.trim().slice(0, bibleMod.LIMITS.premiseChars); biblePersist(); };
-    const undoBtn = h('button', { class: 'sce-btn', disabled: bibleUndo.length ? null : 'disabled', title: '수정안 적용·지우기 전으로 (최근 10단계)', onclick: () => {
+    const bibleBack = undoBtn(`↩ 되돌리기${bibleUndo.length ? ` (${bibleUndo.length})` : ''}`, bibleUndo[bibleUndo.length - 1], () => {
       const prev = bibleUndo.pop(); if (!prev) return; bible = bibleMod.normalizeBible(prev); biblePersist(); rerender();
-    } }, `↩ 되돌리기${bibleUndo.length ? ` (${bibleUndo.length})` : ''}`);
+    }, 'sce-btn', '수정안 적용·지우기 전으로 (최근 10단계)');
+    bibleBack.disabled = !bibleUndo.length;
     const clearBtn = h('button', { class: 'sce-btn' + (bibleClearArm ? ' sce-danger' : ''), disabled: bibleMod.bibleIsBlank(bible) ? 'disabled' : null, title: '설정집을 비워요 (두 번 누르기 · 되돌리기 가능)', onclick: () => {
       if (!bibleClearArm) { bibleClearArm = true; rerender(); return; }
       bibleSnapshot(); bible = bibleMod.emptyBible(); bibleClearArm = false; biblePersist(); rerender();
     } }, bibleClearArm ? '한 번 더 누르면 설정집을 비워요' : '🧹 설정집 비우기');
-    side.appendChild(h('div', { class: 'sce-bible-meta' }, h('div', { class: 'sce-bible-meta-row' }, titleIn, undoBtn, clearBtn), premIn)); // v1.18.2: 설정집 전체에 작용하는 둘은 제목 줄 오른쪽 — 입력칸과 같은 높이
+    side.appendChild(h('div', { class: 'sce-bible-meta' }, h('div', { class: 'sce-bible-meta-row' }, titleIn, bibleBack, clearBtn), premIn)); // v1.18.2: 설정집 전체에 작용하는 둘은 제목 줄 오른쪽 — 입력칸과 같은 높이
 
     { // 📚 항목 — 폴더가 있으면 폴더별, 없으면 종류별 묶음
       const body = h('div', { class: 'sce-bible-sec-body' });
@@ -17356,9 +17437,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             ...repWarns)]
         : repWarns),
       h('div', { class: 'sce-row' },
-        patchBackup ? h('button', { class: 'sce-btn', onclick: () => {
+        patchBackup ? undoBtn('적용 전으로 되돌리기', patchBackup, () => {
           schema = patchBackup; patchBackup = null; patchReport = null; markWorkUndone(); rerender();
-        } }, '적용 전으로 되돌리기') : null,
+        }) : null,
         h('button', { class: 'sce-btn', onclick: () => { patchReport = null; rerender(); } }, '확인'),
       ));
   }
@@ -17406,7 +17487,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (jsonImportApplied && jsonImportBackup) {
       sourceBody.appendChild(h('div', { class: 'sce-json-import-applied' },
         h('span', {}, '전체 JSON을 현재 작업본에 불러왔어요. 캐릭터에는 아직 반영되지 않았습니다.'),
-        h('button', { class: 'sce-btn sce-mini', onclick: () => {
+        undoBtn('이전 작업본으로 되돌리기', jsonImportBackup, () => {
           schema = jsonImportBackup;
           jsonImportBackup = null;
           jsonImportApplied = false;
@@ -17414,7 +17495,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           jsonDraftDirty = false;
           jsonImportPreview = null;
           rerender();
-        } }, '이전 작업본으로 되돌리기')));
+        }, 'sce-btn sce-mini')));
     }
     const baselineJson = JSON.stringify(schema, null, 2);
     const area = h('textarea', { id: 'sce-json', 'aria-label': '스키마 원본 JSON' });
@@ -18145,9 +18226,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     const tools = h('div', { class: 'sce-row sce-assets-tools' });
     tools.appendChild(h('button', { class: 'sce-btn', onclick: async () => {
-      assetNote = null;
+      const at = era; assetNote = null;
       const names = await loadAssetNames();
-      if (!names) return;
+      if (!names || at !== era) return;
       const det = detectSlotsFromNames(names);
       if (!det) { assetNote = `에셋 이름 ${names.length}개에서 공통 구분자를 찾지 못했어요. 빈 팩을 추가해 칸을 직접 설정해 주세요.`; rerender(); return; }
       const A = ensureAssets();
@@ -18500,8 +18581,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           assetImportText = ta.value;
           if (!assetImportText.trim()) { assetImportNote = '변환할 이미지 지침을 먼저 붙여넣어 주세요.'; rerender(); return; }
           assetBusy = true; assetImportNote = null; rerender();
+          const at = era;
           try {
             const r = await ai.generate(buildPackImportPrompt(assetImportText));
+            if (destroyed || at !== era) return;
             const text = typeof r === 'string' ? r : null;
             if (!text) {
               assetImportNote = '변환 호출 실패' + (r && r.error ? ' — ' + r.error : (r && r.blocked ? ' — 차단됨' : ''));
@@ -18533,7 +18616,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               assetImportNote = `팩 ${got.length}개 변환 반영 — 게이트(when)와 출력 태그는 눈으로 확인할 것.`
                 + (before ? ' ⚠ 기존 오류가 남아 있어요. 설치하기 전에 위 팩 카드의 오류(빈 어휘 등)를 먼저 해결해 주세요.' : '');
             }
-          } finally { assetBusy = false; rerender(); }
+          } finally { if (at === era) assetBusy = false; rerender(); }
         } }, assetBusy ? '변환 중…' : '팩으로 변환');
       const refreshImportState = () => {
         const ready = !!ta.value.trim();
@@ -18807,12 +18890,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return groups;
   }
 
+  const tabViews = () => ({ vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
+      checks: tabChecks, time: tabTime, setup: tabSetup, ai: tabAi });
   // 심층 편집 몸통 — 폭 상한을 **여기 한 곳에서** 건다.
   // 블록마다 숫자를 박던 방식이라 820·960·1040·680이 섞여 한 탭 안에서 오른쪽 끝이
   // 네 군데로 갈라져 있었다 (실측 제보). 새 블록이 늘어도 이 상자를 못 넘어간다.
   function deepBody() {
-    const body = { vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
-      checks: tabChecks, time: tabTime, setup: tabSetup, ai: tabAi }[activeTab]();
+    const body = drawn(activeTab, tabViews()[activeTab]);
     return h('div', { class: 'sce-deep-body' }, deepFlowStrip(), body);
   }
 
@@ -18910,45 +18994,46 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     // 층은 어떻게 나뉘어 보이든 같은 스키마·같은 rerender — 어느 층에서 고쳐도 다 반영된다.
     const v = validateSchema(schema);
     buildReport(v);
+    if (dropNote) root.appendChild(h('div', { class: 'sce-hint', role: 'status' }, dropNote));
 
     // 호스트 사이드 내비 모드 — 층 하나만 (v0.47.4: 2·3층을 사이드바로 승격, 스크롤 압박 제거)
     if (floorView) {
       if (floorView === 'json') {
-        root.appendChild(tabJson());
+        root.appendChild(drawn('json', tabJson));
         root.appendChild(reportEl);
       } else if (floorView === 'assets') {
-        root.appendChild(assetsFloor());
+        root.appendChild(drawn('assets', assetsFloor));
       } else if (floorView === 'deep') {
         // v1.7.15: 한 기둥(.sce-deep-side)에 묶는다 — 넓은 화면에서 탭 묶음이 오른쪽 sticky 사이드로 간다
         root.appendChild(h('div', { class: 'sce-deep sce-deep-side' }, deepTabs(), deepBody(), reportEl));
       } else if (floorView === 'bible') {
-        root.appendChild(bibleFloor());   // 🧑‍🎨 봇 제작 (v1.16.0)
+        root.appendChild(drawn('bible', bibleFloor));   // 🧑‍🎨 봇 제작 (v1.16.0)
       } else {
-        root.appendChild(topFloor());
+        root.appendChild(drawn('top', topFloor));
       }
       return;
     }
 
     // 스택형 폴백 — 1층 + 2·3층 접기 (층 내비가 없는 호스트: 플레이그라운드 등)
-    root.appendChild(topFloor());
+    root.appendChild(drawn('top', topFloor));
 
     const jsonFloor = h('details', { class: 'sce-lower' },
       h('summary', {}, '🧾 JSON 관리자 — 통짜 생성 · 패치 · 오류 돌려주기 · 원본'),
-      tabJson());
+      drawn('json', tabJson));
     jsonFloor.open = jsonOpen;
     jsonFloor.addEventListener('toggle', () => { jsonOpen = jsonFloor.open; });
     root.appendChild(jsonFloor);
 
     const assetFold = h('details', { class: 'sce-lower' },
       h('summary', {}, '🎨 에셋 팩 — 이미지 태그 자동화'),
-      assetsFloor());
+      drawn('assets', assetsFloor));
     assetFold.open = assetsOpen;
     assetFold.addEventListener('toggle', () => { assetsOpen = assetFold.open; });
     root.appendChild(assetFold);
 
     const bibleFold = h('details', { class: 'sce-lower' },
       h('summary', {}, '🧑‍🎨 봇 제작 — 설정집 대화 (로어북·캐릭터 시트 초안)'),
-      bibleFloor());
+      drawn('bible', bibleFloor));
     bibleFold.open = bibleOpen;
     bibleFold.addEventListener('toggle', () => { bibleOpen = bibleFold.open; });
     root.appendChild(bibleFold);
@@ -18982,7 +19067,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   return {
     getSchema: () => JSON.parse(JSON.stringify(schema)),
-    setSchema: (s) => { schema = JSON.parse(JSON.stringify(s)); rerender(true); },   // 쓰던 칸을 기다리지 않는다 — 옛 화면의 칸이 새 판에 굳으면 안 된다
+    setSchema: (s) => {
+      if (destroyed) return;
+      dropNote = dropWaiting(); schema = JSON.parse(JSON.stringify(s)); normalize(); loadedJson = JSON.stringify(schema);
+      rerender(true);   // 쓰던 칸을 기다리지 않는다 — 옛 화면의 칸이 새 판에 굳으면 안 된다
+    },
     setFloor: (f) => { floorView = f || null; paint.now(); }, // 'top'|'json'|'assets'|'deep'|'bible'|null(스택형). 부른 쪽이 곧바로 새 화면을 찾으므로 안 미룬다
     validateNow: () => validateSchema(schema),
     destroy: () => { destroyed = true; paint.stop(); container.innerHTML = ''; },

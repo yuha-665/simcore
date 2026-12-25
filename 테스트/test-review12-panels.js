@@ -70,6 +70,17 @@ const warns = (s) => validateSchema(JSON.parse(J(s))).warnings.map((w) => `${w.p
   st.meta.pendingNotifies = []; ck('★ 이미 본문에 실린 흔적은 다시 안 적는다', board.userEcho(S, st, 'user_post', { postId: pid, body: '탱커 구함' }, two) === null && !st.meta.pendingNotifies.length, J(st.meta.pendingNotifies));
 }
 
+// ── 이름이 숫자로 끝나는 물건 ── "콜트 45" 한 자루가 45번 팔렸고, "AK-47" 둘은 "AK- 2"가 됐다
+{
+  const S = base({ vars: [int('gold', '골드', 1000, 99999), list('bag', '가방')], shop: { label: '총포상', currency: 'gold', buyTo: 'bag', sellFrom: 'bag', categories: ['무기'], guide: 'x', staples: [{ name: '콜트 45', price: 100 }, { name: 'AK-47', price: 100 }, { name: '붕대', price: 10 }] } }), L = E.makeLookup;
+  const sellAll = (st) => { let k = 0; while (st.vars.bag.length && k < 60 && shop.sell(S, st, st.vars.bag[0], 100, undefined, L).ok) k++; return k; }, put = (bag) => { const st = fresh(S); st.vars.bag = bag; return st; }, buy = (st, name) => { const it = shop.shopConfig(S).staples.find((x) => x.name === name) || st.shop.stock.find((x) => x.name === name); return shop.buy(S, st, it.id, undefined, L); };
+  const a = put([]); buy(a, '콜트 45'); ck('★ 콜트 45 한 자루는 한 번 팔린다', sellAll(a) === 1, J(a.vars.bag));
+  const b = put([]); buy(b, '콜트 45'); buy(b, '콜트 45'); ck('★ 두 자루는 두 번', b.vars.bag.length === 1 && sellAll(b) === 2, J(b.vars.bag));
+  const c = put([]); buy(c, 'AK-47'); buy(c, 'AK-47'); ck('★ AK-47의 이름이 안 깨진다', J(c.vars.bag) === J(['AK-47 2']) && sellAll(c) === 2, J(c.vars.bag));
+  const d = put([]); d.shop.stock = [{ id: 1, cat: '무기', name: '글록 17', grade: null, price: 50, qty: null }]; buy(d, '글록 17'); d.shop.stock = []; ck('★ 진열이 바뀐 뒤에 팔아도 한 번', sellAll(d) === 1, J(d.vars.bag));
+  const o1 = put(['콜트 45']), o2 = put(['고블린 마정석 3', '붕대 2']); ck('옛 세이브 — 팔고 있는 이름 그대로면 한 자루로 읽는다', sellAll(o1) === 1, ''); buy(o2, '붕대'); ck('옛 세이브 — 끝의 수량은 전처럼 읽고 더한다', J(o2.vars.bag) === J(['고블린 마정석 3', '붕대 3']) && sellAll(o2) === 6, J(o2.vars.bag));
+}
+
 // ═══════════════════ ② 크롬 ═══════════════════
 const SRC = fs.readFileSync(R('simcore.plugin.js'), 'utf8');
 function findPlaywright() { for (const p of [process.env.SIMCORE_PLAYWRIGHT, 'playwright', R('..', 'autoqa', 'node_modules', 'playwright')]) { if (!p) continue; try { return require(p); } catch { /* 다음 */ } } return null; }

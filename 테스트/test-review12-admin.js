@@ -67,6 +67,20 @@ const sessionPart = async () => {
   data.current.vars.gold = 777; const r3 = await tryIt(data); ck('넣으면 이 채팅의 앞 기록은 지워지고 그 상태에서 이어진다', r3 === true && [...m.keys()].join() === 'sim:c1:out:3' && ses.current.vars.gold === 777, J([r3, [...m.keys()]]));
 };
 
+// ── 이 PC의 Claude Code 다리 ── 창을 닫거나 새로 고쳐 부른 쪽이 끊겨도 CLI가 끝까지 돌아 구독 사용량을 썼다
+const bridgePart = async () => {
+  const { spawn } = require('child_process'), http = require('http'), nap = (ms) => new Promise((r) => setTimeout(r, ms)), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'simcore-cut-')), beat = path.join(dir, 'beat'), fake = path.join(dir, 'fake.js');
+  // 가짜 CLI — 살아 있는 동안 계속 적는다. '빨리'면 바로, 아니면 6초 뒤에 답한다
+  fs.writeFileSync(fake, `const fs = require('fs'); if (process.argv.includes('--version')) { console.log('9.9.9'); process.exit(0); } let t = ''; process.stdin.setEncoding('utf8').on('data', (c) => { t += c; }).on('end', () => { setInterval(() => fs.appendFileSync(${J(beat)}, '.'), 40); setTimeout(() => { console.log(JSON.stringify({ type: 'result', subtype: 'success', result: '왔어요', usage: {} })); process.exit(0); }, /빨리/.test(t) ? 50 : 6000); });`);
+  const c = spawn(process.execPath, [R('tools/cli-bridge/simcore-cli-bridge.js')], { env: { ...process.env, SIMCORE_CLI_PORT: '0', SIMCORE_CLI_CLAUDE_BIN: fake, SIMCORE_CLI_CODEX_BIN: path.join(dir, 'none') }, windowsHide: true }); let out = ''; for (const s of [c.stdout, c.stderr]) s.setEncoding('utf8').on('data', (d) => { out += d; });
+  try {
+    for (let i = 0; i < 200 && !/LISTENING/.test(out); i++) await nap(50); const port = Number(/LISTENING http:\/\/[^:]+:(\d+)/.exec(out)[1]), n = () => { try { return fs.statSync(beat).size; } catch { return 0; } };
+    const ask = (stream, text) => { const r = http.request({ host: '127.0.0.1', port, path: '/v1/chat/completions', method: 'POST', headers: { 'Content-Type': 'application/json' } }); r.on('error', () => {}); r.end(J({ model: 'claude-code', stream, messages: [{ role: 'user', content: text }] })); return r; };
+    for (const stream of [false, true]) { fs.rmSync(beat, { force: true }); const r = ask(stream, '기다려'); for (let i = 0; i < 80 && !n(); i++) await nap(50); const a = n(); r.destroy(); await nap(900); const b = n(); await nap(300); ck(`★ 다리 — 부른 쪽이 끊기면 CLI를 멈춘다 (${stream ? '흘려 받기' : '한 번에 받기'})`, a > 0 && n() === b, J([a, b, n()])); }
+    const got = await new Promise((done) => { ask(false, '빨리').on('response', (m) => { let s = ''; m.on('data', (d) => { s += d; }).on('end', () => done([m.statusCode, s])); }); }); ck('다리 — 안 끊은 것은 그대로 답이 온다', got[0] === 200 && /왔어요/.test(got[1]) && c.exitCode === null, J(got));
+  } finally { c.kill(); await nap(100); try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* 안 멈춘 가짜가 쥐고 있다 */ } }
+};
+
 // ══ ② 크롬 ══
 function findPlaywright() { for (const p of [process.env.SIMCORE_PLAYWRIGHT, 'playwright', R('../autoqa/node_modules/playwright')]) { if (!p) continue; try { return require(p); } catch { /* 다음 */ } } return null; }
 async function launch(pw) {
@@ -351,4 +365,4 @@ async function browserPart() {
   ck('크롬 — 스크립트 오류 없음', !errors.length, errors.slice(0, 4).join(' | '));
   await b.close();
 }
-sessionPart().catch((e) => ck('세이브 순서 시험이 끝까지 돈다', false, e.stack)).then(browserPart).catch((e) => ck('크롬 시험이 끝까지 돈다', false, e.stack)).finally(() => { console.log(`[test-review12-admin] ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); });
+sessionPart().catch((e) => ck('세이브 순서 시험이 끝까지 돈다', false, e.stack)).then(() => Promise.all([bridgePart().catch((e) => ck('다리 시험이 끝까지 돈다', false, e.stack)), browserPart()])).catch((e) => ck('크롬 시험이 끝까지 돈다', false, e.stack)).finally(() => { console.log(`[test-review12-admin] ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); });

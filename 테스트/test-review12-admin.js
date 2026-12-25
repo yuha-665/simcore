@@ -204,7 +204,10 @@ async function browserPart() {
       await p.evaluate(() => W.open()); await p.click('#sc-resetall'); await p.nap(); ck('★ [상태 완전 초기화]는 한 번으로는 안 지운다', JSON.parse(await vars(p))[1] === 30 && /한 번 더/.test(await p.see('#sc-resetall')), await vars(p));
       await p.click('#sc-resetall'); await p.nap(150); ck('두 번째에 지우고, 고른 프리셋의 시작값으로 선다', J(JSON.parse(await vars(p)).slice(0, 2)) === '[20,500]' && !/한 번 더/.test(await p.see('#sc-resetall')), await vars(p));
       await p.evaluate(async () => { await W.send('답을 기다리는 중'); }); await press(p, '어려움'); await p.nap(); const v2 = await vars(p); await p.click('#sc-resetall'); await p.click('#sc-resetall'); await p.nap();
-      ck('★ 턴 중 — 막고, 까닭이 패널 안에 보인다 (리수 알림은 패널 뒤에 가려진다)', await vars(p) === v2 && /턴이 진행 중/.test(await p.see('#sc-page-play')) && !(await p.evaluate(() => W.alerts.length)), J([await vars(p), await p.evaluate(() => W.alerts)])); await p.close(); }
+      ck('★ 턴 중 — 막고, 까닭이 패널 안에 보인다 (리수 알림은 패널 뒤에 가려진다)', await vars(p) === v2 && /턴이 진행 중/.test(await p.see('#sc-page-play')) && !(await p.evaluate(() => W.alerts.length)), J([await vars(p), await p.evaluate(() => W.alerts)]));
+      // 값을 고친 직후(적용됨 표시가 떠 있는 1.4초)에 턴이 시작돼도 까닭이 안 지워진다
+      await p.evaluate(async () => { await W.reply('답'); }); await p.nap(1200); await row('gold').locator('input').fill('77'); await row('gold').locator('button').click(); await p.nap(); await p.evaluate(async () => { await W.send('또 기다리는 중'); }); await p.click('#sc-resetall'); await p.nap(1700);
+      ck('★ 고친 직후에 턴이 시작돼도 까닭이 남아 있다', /턴이 진행 중/.test(await p.see('#sc-page-play')) && JSON.parse(await vars(p))[1] === 77, await p.see('#sc-start-say')); await p.close(); }
     { // 표식이 없던 때의 시작 전 저장본 — 한 번 얹히고, 그 뒤에 고친 것은 남는다
       const boot = { vars: { hp: 10, gold: 100, skip_min: 0, bag: [] }, meta: { turn: 0, setupDone: false, armed: {}, actionLastUsed: {}, eventLastFired: {}, firedOnce: {}, pendingNotifies: [] } };
       const p = await open(two(), { store: { 'sim:start-preset:A': 'easy', 'sim:A:c1:boot:0': J(boot) } }); const a = JSON.parse(await vars(p))[1]; await p.locator('#sc-vars tr', { hasText: '(gold)' }).locator('input').fill('44'); await p.locator('#sc-vars tr', { hasText: '(gold)' }).locator('button').click(); await p.nap(); await move(p, 1); await move(p, 0);

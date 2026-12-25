@@ -54486,8 +54486,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   function redrawPanel() {
     const drafts = () => [...document.querySelectorAll('#sc-page-play [data-draft]')];
     const kept = drafts().filter((el) => el.value !== el.dataset.from || el === document.activeElement).map((el) => ({ k: el.dataset.draft, v: el.value === el.dataset.from ? null : el.value, on: el === document.activeElement, at: el.selectionStart }));
-    for (const el of busyNoted) if (el.textContent === TURN_BUSY_MSG) el.textContent = '';
-    busyNoted.clear();
+    if (!turnBusy) { for (const el of busyNoted) if (el.textContent === TURN_BUSY_MSG) el.textContent = ''; busyNoted.clear(); }   // 턴 중에 다시 그려도 까닭은 남는다
     renderPanel();
     for (const d of kept) {
       const el = drafts().find((x) => x.dataset.draft === d.k); if (!el) continue;
@@ -57378,7 +57377,7 @@ count(목록)  has(목록, "항목")</pre>
         setTimeout(() => {
           if (lastManualApply.id !== v.id) return;
           lastManualApply = { id: '', at: 0 };
-          if (panelVisible) redrawPanel();
+          if (panelVisible && !turnBusy) redrawPanel();   // 턴 중이면 답이 온 뒤 panelWatch가 그린다 — 방금 띄운 까닭을 지우지 않게
         }, 1400);
       };
       tdBtn.appendChild(btn);

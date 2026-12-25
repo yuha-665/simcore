@@ -20,6 +20,7 @@ const { SnapshotStore, mapLimited } = require('./store');
 const IO_CONCURRENCY = 12; // 샌드박스 브리지 동시 요청 수 (너무 키우면 브리지가 밀린다)
 const { seededRng, makeUnstableRng, hashStr } = require('./rng');
 const { PROFILE_KEY } = require('./profile'); // 🔀 프로필 (v1.24.0) — 상태 예약 키 sim_profile
+const { EPOCH_KEY, START_KEY } = require('./time');
 
 /** 키 순서에 안 흔들리는 직렬화 — 스냅샷을 두 경로로 만들면 키 순서가 달라질 수 있다 */
 function stableJson(x) {
@@ -281,6 +282,7 @@ class SimSession {
   /** 프리셋 적용 (새 시작 시점에) */
   applyPreset(presetId) {
     const r = engine.applyPreset(this.schema, this.current, presetId);
+    if (r.applied) r.state.meta.startPreset = presetId;   // 한 번만 얹는다 (v1.59.0) — 표식이 없으면 로드마다 다시 얹혀, 첫 말 전에 산 것 · 고친 값이 되돌아갔다
     this.current = r.state;
     return r.applied;
   }
@@ -375,7 +377,7 @@ class SimSession {
     if (!data || data.simcoreSave !== 1 || !data.current?.vars) return false;
     const sameChat = !!data.chatId && data.chatId === this.chatId;
     const prefix = this.store.p + ':';
-    this.sent = null;   // 가져온 상태는 유령이 아니다 (v1.59.0)
+    const next = engine.reconcileState(this.schema, JSON.parse(JSON.stringify(data.current)));   // 못 읽는 세이브면 여기서 던진다 — 아직 아무것도 안 바꿨다 (v1.59.0)
     if (sameChat) {
       // 파일이 진실이다 (v1.7.3) — 파일에 없는 스냅샷은 지운다. 병합이면 유저가 파일에서 지운 턴이
       // 저장소에 그대로 남아 채팅이 그 번호에 닿는 순간 되살아난다 (실기 제보: "세이브 내보내서
@@ -393,28 +395,30 @@ class SimSession {
       onProgress?.(0, stale.length, '기존 스냅샷 정리 중');
       await mapLimited(stale, IO_CONCURRENCY, (k) => this.store.b.remove(k),
         (d, t) => onProgress?.(d, t, '기존 스냅샷 정리 중'));
-      this.current = engine.reconcileState(this.schema, JSON.parse(JSON.stringify(data.current)));
     } else {
-      onProgress?.(0, 1, '기존 스냅샷 정리 중');
-      const mine = (await this.store.b.keys()).filter((k) => k.startsWith(prefix));
+      // 여기도 먼저 쓰고 나서 지운다 (v1.59.0) — 전엔 다 지운 뒤 썼다. 저장이 실패하면 이 채팅의 기록이 빈 채로 남았다
+      const at = anchorIndex >= 0 ? ['out', anchorIndex] : ['boot', 0]; // char 메시지가 없는 채팅 — 첫 전송 전 슬롯 (v1.14.7)
+      onProgress?.(0, 1, '상태 앵커 저장 중');
+      await this.store.save(...at, next);
+      onProgress?.(1, 1, '상태 앵커 저장 중');
+      const keep = this.store._k(...at);
+      const mine = (await this.store.b.keys()).filter((k) => k.startsWith(prefix) && k !== keep);
+      onProgress?.(0, mine.length, '기존 스냅샷 정리 중');
       await mapLimited(mine, IO_CONCURRENCY, (k) => this.store.b.remove(k),
         (d, t) => onProgress?.(d, t, '기존 스냅샷 정리 중'));
-      this.current = engine.reconcileState(this.schema, JSON.parse(JSON.stringify(data.current)));
-      onProgress?.(0, 1, '상태 앵커 저장 중');
-      if (anchorIndex >= 0) await this.store.save('out', anchorIndex, this.current);
-      else await this.store.save('boot', 0, this.current); // char 메시지가 없는 채팅 — 첫 전송 전 슬롯 (v1.14.7)
-      onProgress?.(1, 1, '상태 앵커 저장 중');
     }
+    this.current = next;
+    this.sent = null;   // 가져온 상태는 유령이 아니다 (v1.59.0)
     return { ok: true, sameChat };
   }
 
   /**
    * CBS 미러(chat.scriptstate)에서 상태 복구 — 스냅샷이 없는 채팅(다른 기기에서
-   * 가져온 채팅 등)용 최후 수단. 변수 값만 복원되고 쿨다운·대기 이벤트는 초기화된다.
+   * 가져온 채팅 등)용 최후 수단. 지금 상태 위에 변수 값만 덮는다 (v1.59.0) — 전엔 초기 상태에서 시작해 게시글·톡방·시트 칸까지 말없이 비웠다.
    */
   restoreFromMirror(scriptstate) {
     const eng = require('./engine');
-    const state = eng.initState(this.schema);
+    const state = this.current ? eng.reconcileState(this.schema, JSON.parse(JSON.stringify(this.current))) : eng.initState(this.schema);
     let restored = 0;
     const byId = Object.fromEntries(this.schema.vars.map((v) => [v.id, v]));
     // 스키마 변수 + 예약 키(time_epoch·scn_*·sec_*·fr_*·re_*·fight_*) 전부 (v1.14.7) — 전엔 스키마 변수만 돌려 날짜·막·비밀·
@@ -422,6 +426,7 @@ class SimSession {
     for (const id of Object.keys(state.vars)) {
       const raw = scriptstate?.['$' + id];
       if (raw == null || raw === 'null') continue;
+      if (String(state.vars[id]) === raw) { restored++; continue; }   // 지금 값 그대로 — 쉼표가 든 목록 항목을 다시 쪼개지 않는다
       const v = byId[id];
       if (v) {
         let val = raw;
@@ -432,16 +437,19 @@ class SimSession {
         state.vars[id] = to;
       } else {
         const cur = state.vars[id];
+        if (Array.isArray(cur)) continue;   // 스키마에서 빠진 옛 목록 — 글자로 바꾸지 않는다
         if (typeof cur === 'number') { const n = Number(raw); if (!isFinite(n)) continue; state.vars[id] = n; }
         else if (typeof cur === 'boolean') state.vars[id] = raw === 'true' || raw === '1';
         else state.vars[id] = String(raw);
       }
       restored++;
     }
+    // 이 채팅이 시작한 날 (v1.59.0) — time.start와 다른 날에 시작한 판에만 있는 열쇠라 위에서 안 돈다. 미러에 시계는 있고 이것이 없으면 보통 날에서 시작한 채팅이다
+    if (scriptstate?.['$' + EPOCH_KEY] != null) { const day0 = Number(scriptstate['$' + START_KEY] ?? NaN); if (isFinite(day0)) state.vars[START_KEY] = day0; else delete state.vars[START_KEY]; }
     // 엔진 턴 근사: turn 계열 변수가 있으면 그걸 따라감 (없으면 0에서 재시작)
-    if (typeof state.vars.turn === 'number') state.meta.turn = Math.max(0, state.vars.turn - 1);
-    // 미러가 있다 = 첫 응답은 이미 지났다. AI 최초설정 봇에서 이걸 안 세우면 다음 전송이 최초설정으로 돌아 복원한 값을 덮는다 (v1.14.7)
-    if (restored && this.schema.setup?.ai?.enabled) state.meta.setupDone = true;
+    if (!state.meta.turn && typeof state.vars.turn === 'number') state.meta.turn = Math.max(0, state.vars.turn - 1);
+    // 미러가 있다 = 첫 응답은 이미 지났다. 안 세우면 다음 전송의 최초설정이나(v1.14.7) 다음 로드의 새 시작 프리셋이(v1.59.0) 복원한 값을 덮는다
+    if (restored) state.meta.setupDone = true;
     this.sent = null;
     this.current = this.stampProfile(eng.reconcileState(this.schema, state));
     return restored;

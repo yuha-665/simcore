@@ -1,6 +1,6 @@
 // 스키마 검증 — 제작자 경험의 절반. 오류는 위치(path)와 함께 전부 수집해서 돌려준다.
 
-const { compile, referencedVars, ExprError } = require('./expr');
+const { compile, referencedVars, ExprError, parse } = require('./expr');
 const fightMod = require('./fight'); // 전투 안무 (v1.6.0) — checks[].fight 검증·예약 이름
 const tabletMod = require('./tablet');
 const msgrMod = require('./messenger');
@@ -14,8 +14,9 @@ const mapMod = require('./map'); // 지도 (v1.23.0) — map 절 검증(validate
 const sheetMod = require('./sheet'); // 동적 시트 (v1.27.0) — sheets 절·sheet 효과 검증
 const vnMod = require('./vn'); // VN 무대 (v1.29.0) — vn 절 검증(validateVn)
 const scheduleMod = require('./schedule'); // 주간 일정 (v1.28.0) — schedule 절 검증(validateSchedule)
+const questMod = require('./quest'); // 의뢰판 — 수첩 한 줄에 남는 자리 (v1.59.0)
 const fieldsMod = require('./fields'); // 칸 표 (v1.52.0) — 신기능 절의 모르는 칸
-const { parseStart, timeConfig, EXPOSABLE, SKIP_DAY, SKIP_MIN, EPOCH_KEY, TURN_EXPOSED,
+const { parseStart, timeConfig, EXPOSABLE, SKIP_DAY, SKIP_MIN, EPOCH_KEY, START_KEY, TURN_EXPOSED,
   RANDOM_BOUNDS: TIME_RANDOM_BOUNDS } = require('./time');
 
 const VAR_TYPES = ['int', 'float', 'text', 'bool', 'enum', 'list'];
@@ -134,6 +135,7 @@ function validateSchema(schema) {
 
   // ── vars ──
   const vars = Array.isArray(schema.vars) ? schema.vars : [];
+  TYPES = typesOf(vars); HINT = warn;   // 식 검사(checkExpr)가 글과 숫자를 섞은 자리를 알려 준다
   // 변수 0개 — v0.64까지는 무조건 오류였다. 그런데 에셋 팩(이미지 태그 자동화)은 상태를
   // 하나도 안 본다. 그것만 쓰려는 제작자에게 "쓰지도 않을 변수를 하나 만들어라"라고 하는 건
   // 설계가 아니라 통행세다. 그래서 **변수 없이도 도는 기능이 실제로 켜져 있으면** 통과시키고,
@@ -408,6 +410,7 @@ function validateSchema(schema) {
             err('$.time.expose', `노출 이름 '${n}'이 변수와 겹칩니다 — 변수를 지우거나(정리 마법사) expose에서 빼세요`);
         }
       }
+      if (ids.has(START_KEY)) err('$.vars', `'${START_KEY}'는 이 채팅이 시작한 날을 담는 예약 키입니다 — 변수 id를 바꾸세요`);
       if (ids.has(EPOCH_KEY))
         err('$.vars', `'${EPOCH_KEY}'는 시간 체계가 쓰는 예약 키입니다 — 변수 id를 바꾸세요`);
       for (const rn of TURN_EXPOSED) {
@@ -428,6 +431,7 @@ function validateSchema(schema) {
             const hasWords = Array.isArray(p.mentions) && p.mentions.some((k) => typeof k === 'string' && k.trim());
             if (!hasAct && !hasWords) err(pp, '행동(action) 또는 낱말(mentions) 중 하나는 있어야 함');
             if (hasAct && !actionIds.has(p.action.trim())) err(pp + '.action', `'${p.action}' 액션이 없음`);
+            else if (hasAct && (schema.actions || []).some((x) => x?.instant === true && x.id === p.action.trim())) warn(pp + '.action', `'${p.action}'는 누르는 즉시 처리하는 액션(instant)이라 시간 고정이 걸리지 않습니다 — 효과에 skip_min을 적으세요`);
             if (p.mode != null && !['set', 'add'].includes(p.mode)) err(pp + '.mode', 'mode는 set(고정 — 추정을 버림) | add(더하기)');
             if (hasWords) for (const k of p.mentions) {
               if (typeof k === 'string' && k.trim().length === 1) warn(pp + '.mentions', `낱말 '${k}'는 한 글자라 아무 문장에나 걸립니다`);
@@ -512,7 +516,11 @@ function validateSchema(schema) {
   const poolIds = new Set(sampleMod.poolsConfig(schema).map((x) => x.id));
   const poolNamesById = sampleMod.poolNames(schema);
   const varDefs = new Map(vars.filter((v) => v && typeof v === 'object').map((v) => [v.id, v]));
+  /** 식이 통째로 내는 글자들 — 'A' 또는 조건 ? 'A' : 'B' 꼴만 */
+  const literalsOf = (src) => { const out = [], walk = (n) => { if (n.t === 'str') out.push(n.v); else if (n.t === 'ternary') { walk(n.a); walk(n.b); } }; try { walk(parse(String(src))); } catch { /* 문법 오류는 checkExpr가 말한다 */ } return out; };
   const checkSet = (rule, p, exprIds = allIds) => {
+    // 효과 줄에 적은 조건은 읽지 않는다 (v1.59.0) — "when"을 달아 두고 조건이 맞을 때만 도는 줄로 알았는데 매 턴 돌았다
+    if (rule && typeof rule === 'object') for (const k of ['when', 'if', 'cond', 'condition']) if (rule[k] !== undefined) warn(p, `효과 줄의 ${k}는 읽지 않습니다 — 늘 실행됩니다. 조건은 식 안에 적으세요: "조건 ? 바뀐 값 : 지금 값"`);
     // 추첨 (v1.18.0) { sample, into, n, leader?, exclude?, stable?, append? }
     if (rule && typeof rule === 'object' && rule.sample !== undefined) {
       sampleMod.validateSampleEffect(rule, p, { err, warn, listIds, poolIds, poolNames: poolNamesById, varDefs,
@@ -572,7 +580,9 @@ function validateSchema(schema) {
     }
     if (!ids.has(rule.set)) err(p, `set 대상 '${rule.set}'이 vars에 없음 (derived는 set 불가)`);
     else if (listIds.has(rule.set)) err(p, `목록 '${rule.set}'은 수식 set 불가 — list 효과(add/remove)를 사용`);
-    checkExpr(rule.expr, p + '.expr', exprIds, err, { allowRand: true });
+    const kind = checkExpr(rule.expr, p + '.expr', exprIds, err, { allowRand: true }), def = varDefs.get(rule.set);
+    if ((def?.type === 'int' || def?.type === 'float') && (kind === 'str' || kind === 'text')) warn(p + '.expr', `숫자 변수 '${rule.set}'에 글이 들어갑니다 — 0이 되거나 엉뚱한 수가 됩니다`);
+    if (def?.type === 'enum' && Array.isArray(def.enum)) for (const w of literalsOf(rule.expr)) if (!def.enum.includes(w)) warn(p + '.expr', `'${w}'은(는) '${rule.set}'의 선택지(${def.enum.slice(0, 6).join(' | ')}${def.enum.length > 6 ? ' …' : ''})에 없습니다 — 이 효과는 아무것도 안 바꿉니다`);
   };
 
   // ── rules ──
@@ -738,12 +748,13 @@ function validateSchema(schema) {
     // whenArmed(액션 잠금) — 그 액션이 무장·발동된 턴에만 보조 AI에게 열린다
     if (a.whenArmed != null) {
       const ids = [].concat(a.whenArmed);
-      const actionIds = new Set((schema.actions || []).map((x) => x.id));
+      const actionIds = new Set((schema.actions || []).map((x) => x.id)), instantIds = new Set((schema.actions || []).filter((x) => x?.instant === true).map((x) => x.id));
       if (!ids.length || ids.some((k) => typeof k !== 'string' || !k.trim()))
         err(p, 'whenArmed는 액션 id 문자열(또는 그 배열)이어야 함');
       else {
         for (const k of ids) {
           if (!actionIds.has(k)) err(p, `whenArmed의 '${k}'가 actions에 없음`);
+          else if (instantIds.has(k)) warn(p, `whenArmed의 '${k}'는 누르는 즉시 처리하는 액션(instant)입니다 — 걸리는 턴이 없어 이 변수는 영영 안 열립니다. when(조건)으로 여세요`);
         }
       }
     }
@@ -821,9 +832,7 @@ function validateSchema(schema) {
         err('$.suggest.guide', '제안 지침은 문자열이어야 함');
       if (typeof sg.guide === 'string' && sg.guide.length > 400)
         warn('$.suggest.guide', '제안 지침이 400자를 넘습니다 — 매 턴 보조 프롬프트에 실리는 글입니다');
-      // 제안은 보조 AI 응답에 실려 온다 — 보조 AI가 아예 안 도는 봇이면 영영 안 뜬다
-      if (!schema.updater || !(schema.updater.allow || []).length)
-        warn('$.suggest', '다음 행동 제안은 보조 AI 응답에 실려 옵니다 — 허용 변수(updater.allow)가 없으면 보조 AI가 돌지 않아 제안도 뜨지 않습니다');
+      // (허용 변수가 없어도 제안을 켰으면 보조를 부른다 — engine.auxHasWork. 전엔 "제안도 뜨지 않습니다"라고 틀리게 말했다, v1.59.0)
     }
   }
 
@@ -1337,6 +1346,7 @@ function validateSchema(schema) {
           if (seen.has(it.var)) err(ip, `'${it.var}'가 다른 슬롯/항목과 겹침 — 변수 하나는 한 자리에만`);
           seen.add(it.var);
           if (it.max != null && (typeof it.max !== 'number' || it.max < 1)) err(ip, 'max는 1 이상 숫자');
+          if (it.max != null && def.max != null && it.max > def.max) warn(ip, `항목 max(${it.max})가 변수 '${it.var}'의 max(${def.max})보다 큽니다 — ${def.max}까지만 올라갑니다`);   // v1.59.0
           if (it.max == null && def.max == null) {
             warn(ip, `'${it.var}'에 max가 없습니다 (변수에도 상한 없음) — 무한히 찍을 수 있게 됩니다. 의도가 아니면 max를 정하세요`);
           }
@@ -1744,6 +1754,8 @@ function validateSchema(schema) {
       }
       const fmt = typeof Q.format === 'string' ? Q.format : '{client} · {title} ({grade}) @+{days} +{pay}';
       if (!fmt.includes('{title}')) warn(`${P}.format`, '항목 형식에 {title}이 없습니다 — 무엇을 하는 의뢰인지 목록에 안 남습니다');
+      const fit = questMod.entryRoom(schema);
+      if (fit && fit.room < 30) warn(`${P}.format`, `수락한 의뢰 한 줄(${fit.cap}자)에서 의뢰인과 제목에 남는 자리가 ${Math.max(0, fit.room)}자쯤이라 제목이 줄어 적힙니다 — '${Q.listVar}'의 itemMaxLength를 ${Math.ceil((fit.cap - fit.room + 40) / 10) * 10}쯤으로 늘리세요`);
       if (fmt.includes('@+{days}') && !timeConfig(schema)) warn(`${P}.format`, '시간 체계(time)가 없어 "@+{days}" 기한이 돌지 않습니다 — 기한을 쓰려면 [시간] 탭에서 먼저 켜세요');
       if (Q.grades != null && (!Array.isArray(Q.grades) || !Q.grades.length || Q.grades.some((g) => typeof g !== 'string'))) {
         err(`${P}.grades`, '등급 어휘는 문자열 배열');
@@ -2178,17 +2190,56 @@ function validateSchema(schema) {
   // ── 신기능 절의 모르는 칸 (v1.52.0) — 표는 core/fields.js 하나 ──
   fieldsMod.warnUnknown(schema, warn);
 
+  TYPES = HINT = null;
   return { ok: errors.length === 0, errors, warnings };
 }
 
+// ── 글과 숫자를 섞은 식 (v1.59.0) ──
+// 등급이 F · E · D인 변수에 "rank >= 2"를 적으면 셈이 던져 그 줄이 영영 안 돈다. 지금까지는 저장이 되고 콘솔에만 남았다.
+// 확실한 것만 말한다 — 모르는 이름 · 숫자 꼴 선택지 · 파생은 지나간다. 오류가 아니라 경고다: 이미 깔린 봇이 새 판에서 막히면 안 된다.
+// TYPES = 이번 검사의 { 이름: 'num' | 'str' | 'text' | 'list' }, HINT = 경고 함수. validateSchema가 세우고 걷는다.
+let TYPES = null, HINT = null;
+const numeric = (s) => String(s).trim() !== '' && !isNaN(Number(s));
+function typesOf(vars) {
+  const out = Object.create(null);
+  for (const v of vars) if (v && typeof v.id === 'string') out[v.id] = v.type === 'enum' ? (Array.isArray(v.enum) && v.enum.some((x) => !numeric(x)) ? 'str' : undefined) : v.type === 'text' ? 'text' : v.type === 'list' ? 'list' : 'num';
+  for (const n of ['date', 'weekday', 'season']) if (!(n in out)) out[n] = 'str';
+  return out;
+}
+/** 식의 형. 섞인 자리를 만나면 say(무엇, 형)를 부른다 */
+function exprType(n, say) {
+  const need = (x) => { const t = exprType(x, say); if (t === 'str' || t === 'text' || t === 'list') say(x, t); return 'num'; };
+  switch (n.t) {
+    case 'num': return 'num';
+    case 'str': return n.v === '' || numeric(n.v) ? undefined : 'str';
+    case 'var': return TYPES[n.name];
+    case 'un': if (n.op === '-') return need(n.e); exprType(n.e, say); return 'num';
+    case 'ternary': { exprType(n.c, say); const a = exprType(n.a, say), b = exprType(n.b, say); return a === b ? a : undefined; }
+    case 'call': { const any = ['count', 'has', 'sum'].includes(n.fn); for (const x of n.args) any ? exprType(x, say) : need(x); return 'num'; }
+    case 'bin': {
+      if (n.op === 'and' || n.op === 'or') { exprType(n.l, say); exprType(n.r, say); return 'num'; }
+      if (n.op === '==' || n.op === '!=') { const a = exprType(n.l, say), b = exprType(n.r, say); if (a === 'list' && b === 'num') say(n.l, a); if (b === 'list' && a === 'num') say(n.r, b); return 'num'; }
+      if (n.op === '+') { const a = exprType(n.l, say), b = exprType(n.r, say); if (a === 'list') say(n.l, a); if (b === 'list') say(n.r, b); return a === 'num' && b === 'num' ? 'num' : a === 'str' || b === 'str' || a === 'text' || b === 'text' ? 'str' : undefined; }
+      need(n.l); need(n.r); return 'num';
+    }
+  }
+  return undefined;
+}
+const MIXED = { str: '글자라서 셈하거나 크기를 견줄 수 없습니다 — 이 줄은 돌 때마다 건너뜁니다. 같은지만 볼 수 있어요 (== \'값\')', text: '글 변수라서 숫자가 아닌 글이 들어 있으면 이 줄은 건너뜁니다', list: '목록이라서 셈할 수 없습니다 — 개수는 count(목록), 합은 sum(목록)' };
+function hintMixed(src, path) {
+  if (!TYPES || !HINT) return undefined;
+  return exprType(parse(src), (n, t) => HINT(path, `${n.t === 'var' ? `'${n.name}'은(는)` : n.t === 'str' ? `'${n.v}'은(는)` : '이 식은'} ${MIXED[t]}`));
+}
+
 function checkExpr(src, path, knownIds, err, { allowRand }) {
-  if (typeof src !== 'string' || !src.trim()) { err(path, '표현식 필요'); return; }
+  if (typeof src !== 'string' || !src.trim()) { err(path, '표현식 필요'); return undefined; }
   try {
     compile(src); // 문법 검사
     for (const name of referencedVars(src)) {
       if (!knownIds.has(name)) err(path, `알 수 없는 변수 '${name}'`);
     }
     if (!allowRand && /\brand\s*\(/.test(src)) err(path, '이 위치에서는 rand() 사용 불가');
+    return hintMixed(src, path);
   } catch (e) {
     if (e instanceof ExprError) err(path, `표현식 오류: ${e.message}`);
     else throw e;
@@ -2388,4 +2439,34 @@ validateSchema.SHEET = { ID_RE: sheetMod.SHEET_ID_RE, SLOT_ID_RE: sheetMod.SLOT_
 // 같은 이유로 편집기 🎨 적용 경로가 쓰는 것도 매단다 (v1.21.3)
 validateSchema.dropBlankLines = dropBlankLines;
 validateSchema.cssChatProblems = cssChatProblems;
-module.exports = { validateSchema, varFreeWork, KNOWN_KEYS, activeSections, chatSafeTemplate, chatMarkdownLines, cssChatProblems, fixedIdRefs, dropBlankLines, maskCbs };
+// ── 모양부터 어긋난 스키마 (v1.59.0) ──
+// 목록 자리에 객체 하나가 오면(AI가 effects를 [ ] 없이 보내는 일이 흔하다) 위 검사가 도중에 던졌다. 부르는 쪽은 오류 목록만 보므로 대화가 끝없이 기다리고,
+// [반영]이 안 눌리고, 그런 스키마가 깔린 봇은 패널조차 안 열렸다 → 던졌을 때만 목록 자리를 훑어 어디인지 짚어 준다 (멀쩡한 스키마의 결과는 그대로)
+const EFFECT_OWNERS = ['actions[]', 'rules.events[]', 'rules.events[].choices[]', 'rules.randomEvents.table[]', 'rules.randomEvents.table[].choices[]', 'checks[].grades[]', 'checks[].fight.win'];
+const LIST_SPOTS = ['vars', 'vars[].enum', 'derived', 'directives', 'actions', 'checks', 'checks[].grades', 'rules.onTurn', 'rules.events', 'rules.events[].choices', 'rules.randomEvents.table', 'rules.randomEvents.table[].choices',
+  'updater.allow', 'statusUI.groups', 'statusUI.groups[].items', 'statusUI.templates', 'setup.presets', 'setup.ai.vars', 'scenario.acts', 'scenario.acts[].onEnter', 'assets.packs', 'assets.packs[].slots', 'assets.packs[].slots[].values',
+  'shop.grades', 'shops', 'shops[].grades', ...EFFECT_OWNERS.map((o) => o + '.effects')];
+function shapeErrors(schema) {
+  const out = [];
+  const step = (o, path, [head, ...rest]) => {
+    if (!o || typeof o !== 'object') return;
+    const many = head.endsWith('[]'), k = many ? head.slice(0, -2) : head, v = o[k], p = `${path}.${k}`;
+    if (v == null) return;
+    if (rest.length) { if (!many) step(v, p, rest); else if (Array.isArray(v)) v.forEach((x, i) => step(x, `${p}[${i}]`, rest)); return; }
+    if (!Array.isArray(v)) out.push({ path: p, msg: `목록 자리에 ${typeof v === 'object' ? '객체' : '값'} 하나가 왔습니다 — 하나뿐이어도 [ ]로 감싸세요` });
+    else v.forEach((x, i) => { if (x === null) out.push({ path: `${p}[${i}]`, msg: '빈 항목(null)이 끼어 있습니다 — 지우거나 채우세요' }); });
+  };
+  for (const spot of LIST_SPOTS) step(schema, '$', spot.split('.'));
+  return out;
+}
+/** 밖에서 부르는 검증 — 던지지 않는다 */
+function safeValidate(schema) {
+  try { return validateSchema(schema); } catch (e) {
+    let at = []; try { at = shapeErrors(schema); } catch { /* 훑는 것도 안 되는 모양 — 아래 한 줄로 */ }
+    return { ok: false, errors: at.length ? at : [{ path: '$', msg: `스키마의 모양이 어긋나 검사를 끝내지 못했습니다 — ${e.message}` }], warnings: [] };
+  }
+}
+// 위에서 매단 것(KNOWN_KEYS · spec · SHEET …)도 그대로. source = 규격서 부록의 '검증기 원문'이 싣는 검사 본문 (editor buildSchemaSpecPrompt)
+Object.assign(safeValidate, validateSchema, { source: validateSchema });
+
+module.exports = { validateSchema: safeValidate, varFreeWork, KNOWN_KEYS, activeSections, chatSafeTemplate, chatMarkdownLines, cssChatProblems, fixedIdRefs, dropBlankLines, maskCbs };

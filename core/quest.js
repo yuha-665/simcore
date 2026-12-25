@@ -25,6 +25,8 @@
 
 const { evaluate, truthy } = require('./expr');
 const { timeConfig } = require('./time');
+const E = () => require('./engine');   // 늦게 부른다 — 엔진이 이 모듈을 먼저 싣는다
+const LINE = 40;   // 목록 한 줄의 기본 상한 (engine DEFAULT_LIST_ITEM_MAXLEN)
 
 const CAPS = {
   CLIENT: 24, TITLE: 40, NOTE: 80, GRADE: 12, OFFERS_MAX: 12, LOG_MAX: 6, PAY_MAX: 100000000, DAYS_MAX: 365,
@@ -193,6 +195,47 @@ function formatEntry(cfg, o) {
   return s.replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * 수첩 한 줄에 맞추기 (v1.59.0) — 뒤에서 자르면 끝의 기한(@17)과 보수(+800)가 날아가, 기한 없는 의뢰가 되거나 "@1"만 남아 다음 턴에 사라졌다.
+ * 덧말 → 제목 → 의뢰인 차례로 줄이고 나머지는 글자 그대로 둔다. 그래도 넘치면 엔진이 꼬리표를 살려 자른다. make = 의뢰 → 항목 글
+ */
+function fitEntry(offer, cap, make) {
+  let o = offer, s = make(o);
+  for (const [k, least] of [['note', 0], ['title', 4], ['client', 2]]) {
+    const v = String(o[k] ?? ''), keep = Math.max(least, v.length - (s.length - cap) - 1);   // 한 글자는 줄였다는 표시(…) 몫
+    if (s.length <= cap || keep >= v.length - 1) continue;
+    o = { ...o, [k]: keep ? v.slice(0, keep).trimEnd() + '…' : '' };
+    s = make(o);
+  }
+  return s.length <= cap ? s : E().coerce({ type: 'list', itemMaxLength: cap }, [s])[0];
+}
+
+/** 수첩 한 줄에서 의뢰인 + 제목에 남는 글자 수 (v1.59.0) — 검사가 좁다고 알릴 때 본다. 등급은 가장 긴 것, 보수는 밴드의 가장 큰 수로 잰다 */
+function entryRoom(schema) {
+  const cfg = questConfig(schema), def = Array.isArray(schema?.vars) ? schema.vars.find((v) => v && v.id === cfg?.listVar) : null;   // 검사는 쓰다 만 봇도 본다
+  if (!cfg || def?.type !== 'list') return null;
+  const cap = def.itemMaxLength ?? LINE, grade = (cfg.grades?.length ? cfg.grades : ['등급']).reduce((a, b) => (b.length > a.length ? b : a));
+  const pay = Math.max(1000, ...Object.values(cfg.bands || {}).flat().filter((x) => typeof x === 'number'));
+  return { cap, room: cap - formatEntry(cfg, { client: '', title: '', note: '', grade, pay, days: 100 }).length };
+}
+
+/**
+ * 목록을 같이 쓰는 화면(달력)이 묻는다 (v1.59.0) — 의뢰판이 적은 항목이면 의뢰판의 이름, 아니면 null.
+ * 형식의 붙박이 글자(· @ +)가 차례로 다 있으면 의뢰로 본다 — 같은 목록에 손으로 적은 약속은 아니다
+ */
+function ownerOf(schema, listId, item) {
+  const cfg = questConfig(schema), flat = (s) => String(s).replace(/[\s()]/g, '').replace(/@\+/g, '@');
+  if (!cfg || cfg.listVar !== listId) return null;
+  const text = flat(item), marks = cfg.format.split(/\{\w+\}/).map(flat).filter(Boolean);
+  let at = 0;
+  for (const mark of marks) {
+    const i = text.indexOf(mark, at);
+    if (i < 0) return null;
+    at = i + mark.length;
+  }
+  return marks.length ? cfg.label : null;
+}
+
 /** 거래 공통 마무리 — 통지(다음 턴 서사) + 원장 + 패널 로그 */
 function logTx(cfg, state, line, tail) {
   const m = state.meta;
@@ -254,11 +297,9 @@ function accept(schema, state, offerId, makeLookup) {
   const list = Array.isArray(state.vars[cfg.listVar]) ? [...state.vars[cfg.listVar]] : [];
   const maxItems = def?.maxItems ?? 20;
   if (list.length >= maxItems) return { ok: false, reason: `수첩이 가득 찼어요 (${maxItems}건)` };
-  let entry = formatEntry(cfg, o);
   // "@+N"은 저장 전에 절대 경과값으로 굳힌다 — 보조 델타는 엔진(resolveRelativeExpiry)이 굳히지만 패널 삽입은
   // 그 길을 안 지난다. 안 굳히면 (N일)이 영영 안 줄고 expire도 안 걸린다 (엔진과 같은 규약: 목록의 expire 식이 "지금")
-  entry = freezeRelative(schema, state, cfg.listVar, entry, makeLookup);
-  if (def?.itemMaxLength) entry = entry.slice(0, def.itemMaxLength);
+  const entry = fitEntry(o, def?.itemMaxLength ?? LINE, (x) => freezeRelative(schema, state, cfg.listVar, formatEntry(cfg, x), makeLookup));
   if (!entry) return { ok: false, reason: '항목 형식이 비었어요' };
   if (list.includes(entry)) return { ok: false, reason: '이미 받은 의뢰예요' };
   list.push(entry);
@@ -378,6 +419,6 @@ function parseInteraction(text, extractJsonObject) {
 
 module.exports = {
   CAPS, DEFAULT_FORMAT, questConfig, initQuestBoard, ensureQuestBoard, questOpen, nowOf, clampPay,
-  sanitizeOffers, applyOffers, pruneExpired, offerLeft, formatEntry, accept, cancel,
+  sanitizeOffers, applyOffers, pruneExpired, offerLeft, formatEntry, accept, cancel, entryRoom, ownerOf,
   auxSpec, mainLine, interactionPrompt, parseInteraction,
 };

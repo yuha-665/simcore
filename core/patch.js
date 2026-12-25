@@ -122,6 +122,10 @@ function parsePatch(raw) {
         if (!e || typeof e !== 'object' || Array.isArray(e)) { err(`${op}.${key}[${i}]: 항목은 객체여야 함`); return; }
         if (typeof e.id !== 'string' || !e.id) { err(`${op}.${key}[${i}]: id 필요`); return; }
         if (seen.has(e.id)) { err(`${op}.${key}: '${e.id}'가 패치 안에서 중복`); return; }
+        // 목록 자리에 하나만 온 것 (v1.59.0, AI가 자주 낸다) — 그대로 두면 개명·참조 정리가 도중에 던진다
+        for (const o of [e, ...['choices', 'grades'].flatMap((k) => (Array.isArray(e[k]) ? e[k] : []))]) for (const k of ['effects', 'choices', 'grades']) {
+          if (o && o[k] != null && !Array.isArray(o[k])) { err(`${op}.${key} '${e.id}': ${k}는 목록이어야 함 — 하나뿐이어도 [ ]로 감싸세요`); return; }
+        }
         seen.add(e.id);
         list.push(e);
       });
@@ -475,6 +479,11 @@ function suggestFreeId(schema, patch, section, base) {
  * @returns { ok, schema?, errors[], warnings[], applied?, purgeBlocked? }
  */
 function applyPatch(schema, patch0, resolutions = {}, opts = {}) {
+  // 던지지 않는다 (v1.59.0) — [반영] 단추가 결과의 errors만 보므로, 던지면 눌러도 아무 일이 없는 단추가 된다
+  try { return mergePatch(schema, patch0, resolutions, opts); }
+  catch (e) { return { ok: false, errors: [`패치를 합치다 멈춤 — 아무것도 적용되지 않음 (${e.message})`], warnings: [] }; }
+}
+function mergePatch(schema, patch0, resolutions, opts) {
   // 개명이 패치를 바꾸므로 사본으로 작업 — 호출자의 패치도 원본 유지
   const patch = JSON.parse(JSON.stringify(patch0));
   let plan = planPatch(schema, patch);

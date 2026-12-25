@@ -107,6 +107,7 @@ function stampNow(schema, state) {
 }
 
 const cut = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const cutBody = (s, n) => require('./messenger').cutBody(s, n);   // 글 본문은 줄바꿈을 남긴다 (v1.59.0). 프롬프트에 싣는 자리(digest · 흔적)는 cut이 한 줄로 편다
 
 function sanitizeReply(r) {
   if (!r || typeof r !== 'object') return null;
@@ -124,7 +125,7 @@ function sanitizeDelta(raw, cfg) {
     if (out.posts.length >= maxNew) break;
     if (!p || typeof p !== 'object') continue;
     const title = cut(p.title, CAPS.TITLE);
-    const body = cut(p.body ?? p.content ?? '', CAPS.BODY);
+    const body = cutBody(p.body ?? p.content ?? '', CAPS.BODY);
     if (!title || !body) continue;
     out.posts.push({
       title, body,
@@ -159,13 +160,14 @@ function hotDue(cfg, state) {
 
 /**
  * 델타 적용 + 지표 표류. 상태를 제자리 수정한다 (outputPhase의 clone 뒤에서 불린다).
+ * asked = 유저가 단추로 부른 것 (v1.59.0) — postsPerTurn이 0인 봇도 글 하나는 받는다. 부탁은 "새 글 1개"로 해 놓고 받은 글을 버렸다
  * @returns { added, replied } 적용 통계
  */
-function applyDelta(schema, state, rawDelta, { rng } = {}) {
+function applyDelta(schema, state, rawDelta, { rng, asked = false } = {}) {
   const cfg = boardConfig(schema);
   if (!cfg) return { added: 0, replied: 0 };
   const board = ensureBoard(state);
-  const delta = sanitizeDelta(rawDelta, cfg);
+  const delta = sanitizeDelta(rawDelta, asked ? { ...cfg, postsPerTurn: Math.max(1, cfg.postsPerTurn) } : cfg);
   const now = stampNow(schema, state);
   const r = rng || (() => 0.5);
   const ri = (a, b) => a + Math.floor(r() * (b - a + 1));
@@ -216,7 +218,7 @@ function applyUserPost(schema, state, { title, author, body, cat }) {
     author: cut(author, CAPS.AUTHOR) || 'ㅇㅇ',
     time: stampNow(schema, state),
     views: 1, up: 0,
-    body: cut(body, CAPS.BODY),
+    body: cutBody(body, CAPS.BODY),
     re: [],
     ...(nc ? { cat: nc } : {}),
   };
@@ -325,8 +327,9 @@ function auxSpec(schema, state, makeLookup) {
  * 유저가 모집글을 올리든 키배를 뜨든, 그 스레드(내 글 + 최신 반응)가 다음 턴 메인에
  * "쓸 수 있으면 쓰고 아니면 무시하라"로 넘어간다. pendingNotifies를 타므로 자동 소거.
  * mainLine의 "원문 금지" 원칙과 안 부딪힌다 — 주인공이 직접 한 일은 서사의 사실이다.
+ * 글을 올리는 자리에서 바로 적고(v1.59.0), 반응이 달리면 prev(그때 적은 줄)를 그 자리에서 고친다. prev가 벌써 전송에 실렸으면 다시 적지 않는다.
  */
-function userEcho(schema, state, kind, payload) {
+function userEcho(schema, state, kind, payload, prev = null) {
   const cfg = boardConfig(schema);
   if (!cfg || !cfg.echo || !state?.meta) return null;
   const post = (state.board?.posts || []).find((p) => p.id === payload?.postId);
@@ -339,8 +342,9 @@ function userEcho(schema, state, kind, payload) {
     : `${post.cat ? `[${post.cat}] ` : ''}"${cut(post.title, 30)}" — ${post.author}: "${cut(post.body, 80)}"`;
   const line = `[${cfg.label}] 주인공이 방금 게시판에 남긴 흔적 (다음 서사에 쓸 수 있으면 쓰고, 아니면 무시하라): `
     + head + (rs ? ` / 최신 반응: ${rs}` : '');
-  state.meta.pendingNotifies = state.meta.pendingNotifies || [];
-  state.meta.pendingNotifies.push(line);
+  const box = (state.meta.pendingNotifies = state.meta.pendingNotifies || []);
+  if (prev != null && !box.includes(prev)) return null;
+  if (prev != null) box[box.indexOf(prev)] = line; else box.push(line);
   return line;
 }
 

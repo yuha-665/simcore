@@ -255,7 +255,7 @@ async function sweep(pg, k, tag) {
           const f = document.querySelectorAll('.sim-vn-frame')[k], scr = f.querySelector('.sim-vn-screen'), st = f.querySelector('.sim-status'), box = f.querySelector('.sim-vn-box');
           return { status: !!st && st.parentElement === f, box: box.offsetHeight / scr.offsetHeight, inBox: [...scr.children].map((c) => c.className || c.tagName).join(), dup: [...f.querySelectorAll('.bot-img')].some((x) => x.offsetHeight > 0), btns: f.querySelector('.sim-vn-btns')?.parentElement === f };
         }, i);
-        ck(`깨는 글 — ${names[i]}: 화면 · 상태창이 제자리`, g.status && g.btns && g.box > 0.35 && g.inBox === 'sim-vn-stage,STYLE,sim-vn-box', JSON.stringify(g));
+        ck(`깨는 글 — ${names[i]}: 화면 · 상태창이 제자리`, g.status && g.btns && g.box > 0.35 && /^sim-vn-stage,(?:STYLE,)+sim-vn-box$/.test(g.inBox), JSON.stringify(g));
         ck(`깨는 글 — ${names[i]}: 그림이 한 번만, 끝에서 다음 컷으로`, !g.dup && top.shown === 0 && end.shown === 1 && end.op[1] > 0.9, JSON.stringify([g.dup, top.op, end.op]));
       }
       await pg.close();
@@ -317,7 +317,7 @@ async function sweep(pg, k, tag) {
           getBoundingClientRect: async () => e.getBoundingClientRect(), getParent: async () => wrap(e.parentElement), querySelector: async (q) => wrap(e.querySelector(q)), scrollIntoView: async (o) => e.scrollIntoView(o), setTextContent: async (x) => { e.textContent = x; },
           querySelectorAll: async (q) => { const xs = [...e.querySelectorAll(q)]; return { length: async () => xs.length, at: async (i) => wrap(xs[i]) }; } };
         window.acts = []; const kv = {};
-        const env = { vnMod: SC.require('vn'), decodeHitClass: SC.require('render').decodeHitClass, schema: { vn: { on: true } }, session: {}, hitDoc: wrap(document.documentElement), hitState: 'on', panelVisible: false, hitLastClick: null, histStates: new Map(), currentChaId: 'c',
+        const env = { vnMod: SC.require('vn'), decodeHitClass: SC.require('render').decodeHitClass, schema: { vn: { on: true } }, session: {}, hitDoc: wrap(document.documentElement), hitState: 'on', panelVisible: false, hitLastClick: null, histStates: new Map(), currentChaId: 'c', turnBusy: false,
           safeCall: async (o, m, p) => (typeof o[m] === 'function' ? o[m]() : o[p]), onActionButton: async (id) => { acts.push(id); }, openGamePanel: async (k) => { acts.push('panel:' + k); }, syncUtilButtons: async () => {}, Risuai: { pluginStorage: { getItem: async (k) => kv[k] ?? null, setItem: async (k, v) => { kv[k] = v; } } } };
         window.api = new Function('env', `with (env) { let vnFs = null, vnCache = null; ${body}\nvnMem().btns.set(3, [{ kind: 'map', tab: null }]); return { onDocClick, vnFsOff, vnStateText, fs: () => vnFs }; }`)(env);
         document.addEventListener('click', (ev) => { window.busy = api.onDocClick(ev); }, true);

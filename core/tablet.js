@@ -84,7 +84,7 @@ const TABLET_CSS = `
 @media (max-width:640px){#sc-game .sct-bd{padding:10px 12px}#sc-game .sct-tpl>.sct-bds,#sc-game .sct-cols{gap:9px}#sc-game .sct-stats{gap:7px 18px}#sc-game .sct.sct-lit .scs-crew-head{gap:6px 16px}}
 `.trim();
 
-const HOME = 'home';
+const HOME = '~';   // 탭 id로 못 쓰는 글자 (v1.59.0) — 'home'이던 때는 id가 home인 앱(집)이 눌러도 안 열렸다
 /** 전광판이면 도트 글자의 클래스를, 아니면 빈 글을 — ' class="…"'째로 */
 const litAs = (led, size = 's', more = '') => { const c = [led && 'sct-led', led && size !== 'm' && `sct-led-${size}`, led && more].filter(Boolean).join(' '); return c ? ` class="${c}"` : ''; };
 /** '컨디션 60 · 기분 59' → [{ name: '컨디션', value: '60' }, …]. 숫자로 안 끝나는 조각은 value가 null */
@@ -136,7 +136,7 @@ function appBody(tab, ui, tplHtml) {
 
 /**
  * 태블릿 한 벌. view = party.partyView 결과, ui = { tab, slot, notice, tpl(탭 → HTML) }.
- * tab이 null · 'home' · 지금 숨은 탭이면 홈.
+ * tab이 null이거나 지금 숨은 탭이면 홈.
  */
 function renderTabletHtml(view, ui = {}) {
   const led = view.led ? ' sct-led sct-led-s' : '';   // 💡 party.led — 제목 · 이름 · 숫자는 도트로, 카드는 전광판 판으로 (v1.34.0 제목만 → v1.36.0 전체)

@@ -164,7 +164,9 @@ function post(schema, state, { name, body, amount = 0 } = {}) {
   const who = meOf(cfg, s, reader(schema, state)), money = pay ? { a: pay, ...(give.unit ? { u: give.unit } : {}) } : {};
   push(s, { k: 'me', w: who, b: text, ...money, n: 1 });
   s.out.push({ w: who, b: text, ...money });
-  while (s.out.length > CAPS.OUT) s.out.splice(Math.max(0, s.out.findIndex((x) => !x.a)), 1);   // 넘치면 후원 없는 말부터 뺀다 — 돈을 낸 말이 안 전해지는 일이 없게
+  // 넘치면 후원 없는 말만 오래된 것부터 뺀다 — 돈을 낸 말은 몇 번이든 다 전한다 (v1.59.0, 네 번째부터 첫 후원이 돈만 빠지고 안 실렸다). 방금 한 말은 안 뺀다
+  const extra = () => (s.out.length > CAPS.OUT ? s.out.findIndex((x, k) => !x.a && k < s.out.length - 1) : -1);
+  for (let i = extra(); i >= 0; i = extra()) s.out.splice(i, 1);
   return { ok: true, why: '', amount: pay, give: pay ? give : null };
 }
 const meOf = (cfg, s, rd) => (cfg.send.as === 'viewer' && s?.me) || rd.say(cfg.send.name, CAPS.WHO) || (cfg.send.as === 'viewer' ? '시청자' : '운영자');

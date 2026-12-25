@@ -32,7 +32,8 @@ const SM = TEMPLATES.smith.schema; // suggest 실물 예시 (count 3)
     rules: { onTurn: [], events: [], randomEvents: { chancePerTurn: 0, table: [] } },
     statusUI: { mode: 'auto', groups: [] },
   };
-  ck('보조 AI 없는 봇의 suggest는 경고', validateSchema(orphan).warnings.some((w) => w.path === '$.suggest'),
+  // 허용 변수가 없어도 제안을 켰으면 보조를 부른다 — 전엔 "제안도 뜨지 않습니다"라고 틀리게 경고했다 (v1.59.0)
+  ck('허용 변수 없이 제안만 켠 봇도 보조를 부르고, 안 뜬다는 경고는 없다', engine.auxHasWork(orphan, engine.initState(orphan)) && !validateSchema(orphan).warnings.some((w) => w.path === '$.suggest'),
     JSON.stringify(validateSchema(orphan).warnings));
 }
 

@@ -218,6 +218,8 @@ overflow:hidden 앱 컨테이너까지 스크롤되어 **화면 전체가 밀리
 - 안으로 들어가 접두를 붙이는 at-rule은 `media·supports·document·host·container`뿐 — **`@layer`·`@starting-style`·`@scope` 안 규칙은 접두가 안 붙어 채팅에서 아무것도 못 집는다**.
 - **브라우저의 자동 다크 모드**(크롬 계열 설정 · 깃발)는 CSS가 아니라 **그리는 순간** 밝은 배경 · 그라데이션을 뒤집는다 — 흰 눈송이가 검게, 흰 버튼이 검게. 그림 파일과 글자색은 남는다. 색을 어떻게 적어도(`currentColor`도) 소용없고
   그 요소에 `color-scheme: only light`(어두운 디자인이면 `only dark`)를 줘야 빠진다 — `only` 없는 `dark`는 안 듣는다(실측, v1.38.1). 배포할 봇은 처음부터 이걸 적어 두면 누구에게나 같은 색이다(본보기 `바이오로이드/skin.js`의 DARK). 재현: 크롬 `--blink-settings=forceDarkModeEnabled=true`. "흰색으로 디자인했는데 유저 화면엔 검다"면 이것부터.
+- **`<style>` 한 덩이가 길수록 제곱으로 느려진다** (css-tools 4.4.4, 2026-12-25 실측: 1만 자 2ms · 3만 자 12ms · 4.5만 자 22ms). 메시지마다 드는 시간이라 규칙 사이에서 8천 자씩 나눠 싣는다(`vn.vnStyles` — 4.5만 자가 9ms).
+  "그 메시지가 쓰는 규칙만" 남기면 안 된다: 메시지의 CSS는 채팅 전체에 걸려서 뒤 글의 기본 규칙이 앞 글의 특별한 규칙을 덮는다. 봇이나 채팅 단위로 통째로 빼는 것만 되고, 그때도 섞인 화면을 크롬에서 견준다(`test-vn-style`)
 - SimCore는 기본 CSS와 제작자 CSS를 한 블록에 싣고 있어서 제작자 오타 하나가 기본 CSS까지 지웠다 → v1.21.3에서 `<style>` 둘로(`render.statusCssParts`),
   CSS의 `{uid}`는 메시지 번호로 치환. 나머지는 검증 경고(`validate.cssChatProblems`).
 
@@ -315,6 +317,8 @@ v0.43.0 증상의 해법 — 히트테스트 리스너는 캡처로 걸 것).
 메시지 파이프라인의 x-risu- 접두까지 해독). 주의: 접힌/숨은 요소는 rect 0×0이라 자연히 제외되고,
 상태창은 메시지마다 그려지므로 같은 논리 버튼이 여럿 명중할 수 있다 — 첫 명중 하나만 쓸 것.
 우리 iframe 패널이 떠 있는 동안은 쉬어야 한다.
+좌표만으로는 **입력창이나 리수 창에 덮인 단추**도 그 자리에 있다 — 마우스가 무엇 위에 있는지는 `querySelector('…:hover')`로 물을 수 있다(v1.59.0 `hitBox`). 손가락이거나 누르자마자 마우스를 옮겼으면 답이 없으니, 그때는 좌표로 찾는다.
+받은 요소 하나하나가 리수 쪽에 붙들려 남는다 — 되풀이해 재는 자리는 다 쓴 것을 놓을 것(`vnFree`).
 
 **소리의 음량은 못 준다** (리스바드 1.1.9에서 확인, 2026-12-24): 요소에 `volume`도 임의 속성도 못 건다. `setInnerHTML`로 `<audio autoplay loop src=…>`를 끼우는 것까지만 된다(DOMPurify가 autoplay · loop · data 주소를 남긴다). SimCore 배경음악(v1.46.0)은 mp3 조각마다 적힌 음량 값(global_gain)을 고친 data 주소를 만들어 페이드와 음량 단계를 낸다 — 5.6MB 주소 하나에 거르기 + 끼우기 0.06초.
   플러그인 칸(iframe)의 WebAudio는 그 칸을 한 번 누르기 전까지 막힌다. 메시지 안에 둔 소리는 메시지가 다시 그려지면 처음부터 나므로, 이어져야 하는 소리는 body 끝의 안 보이는 칸에 둔다.
@@ -355,7 +359,8 @@ SafeElement에 있는 것(전부 프록시 경유 await): appendChild/remove류,
 replacer/db/provider는 3일마다 재확인(periodically), mainDom/sendChat은 1회 영구.
 
 `Risuai.sendChat(message)` — **유저 메시지를 넣고 생성까지 돌리는 공식 API** ('sendChat' 권한).
-생성 중(doingChat)이면 throw, 권한 거부면 false. ⚠ **메인 모델이 플러그인 프로바이더**(`pluginmodel:::`,
+생성 중(doingChat)이면 throw, 권한 거부면 false. ⚠ **답이 다 온 뒤에야 돌아온다** — 클릭 처리에서 기다리면 그동안 우리 단추가 전부 먹통이다(v1.59.0에서 고침: 띄워 두고 돌아간다).
+⚠ **메인 모델이 플러그인 프로바이더**(`pluginmodel:::`,
 게이트웨이류)면 "Sending chat with plugin-based model is currently blocked"로 **정책 차단(throw)** —
 그 환경에선 자동 전송이 원천 불가 — **클립보드 복사로 강등**할 것 (v0.43.3; 입력창 채우기 API는
 플러그인에 없다 — 입력값은 채팅 화면 컴포넌트 로컬 상태고 v3 API 전수 확인에도 setInput류 부재.
@@ -443,8 +448,11 @@ char라 전부 걸러진다. (`runLLMModel`은 1.8.1에선 replacer 루프가 �
 
 - `Risuai.setCharacter(char)`는 **현재 선택된 슬롯**(`db.characters[selectedCharID]`)에 통째로 덮어쓴다
   — char 객체의 출처와 무관. 캐릭터 전환 후 stale 객체로 부르면 대참사
-- `getChatFromIndex`가 주는 chat 객체는 **라이브 참조**(mutation이 저장됨),
-  `getCharacter`는 **스냅샷**(setCharacter 필요)
+- `getChatFromIndex` · `getCharacter`가 주는 것은 **둘 다 복사본**이다 (api 3.0은 iframe 왕복 — 2026-12-25 고침, 옛 문서는 채팅을 라이브 참조라고 했다).
+  고친 것은 `setChatToIndex` · `setCharacter`로 되써야 남는다
+- **★ 리스바드에서 채팅 읽기는 공짜가 아니다** (1.1.11 번들 `stores.svelte`의 `JZ`, 2026-12-25): 두 함수 모두 바드위키 기억을 얹어 돌려주려고,
+  최근 메시지가 지난번과 다르면 `/api/risubard/memory/inquiry`로 **서버에 물어보고 답을 기다린다**(기본 제한 10초). 스트리밍 중에는 조각마다 마지막 글이 다르니 조각마다 왕복이 생긴다.
+  → 자주 도는 자리(출력 훅 · 순찰 · 1.5초 감시)에서는 `getCurrentCharacterIndex` · `getCurrentChatIndex`로 먼저 가르고, 바뀌었을 때만 읽는다
 - 플러그인 재임포트는 `pluginStorage`를 지우지 않는다 (실측)
 - 변수는 CBS `{{getvar}}` / Lua `getChatVar` / 트리거 V2가 **한 저장소**(`chat.scriptstate['$'+key]`)를 공유한다.
   값은 항상 문자열이고 없으면 문자열 `'null'`이 온다 (빈 문자열 아님)

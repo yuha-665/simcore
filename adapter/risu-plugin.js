@@ -7125,12 +7125,34 @@
   let presetAsk = null;                     // 진행 중인 채팅에서 누른 새 시작 프리셋 — 어디에 쓸지 묻는 중 { key: 채팅, id, sure } (v1.59.0)
   const FIRST_INSTALL_GUIDE_KEY = 'sim:ui:first-install-guide-dismissed';
 
-  /** 턴 중이면 그 자리에 알리고 true (금지 #24). 패널이 떠 있는 동안 리수 알림은 뒤에 가려진다(#6) — 글은 다음 그리기에서 지워진다 */
+  let panelDrawn = null, panelDrawnBusy = false;   // renderPanel이 마지막으로 그린 상태 · 그때 턴 중이었나 (v1.59.0)
+  const busyNoted = new Set();
+
+  /** 턴 중이면 그 자리에 알리고 true (금지 #24). 패널이 떠 있는 동안 리수 알림은 뒤에 가려진다(#6) — 글은 턴이 끝나면 redrawPanel이 지운다 */
   function turnBusyNote(el) {
     if (!turnBusy) return false;
-    if (el) { el.hidden = false; el.textContent = TURN_BUSY_MSG; }
+    if (el) { el.hidden = false; el.textContent = TURN_BUSY_MSG; busyNoted.add(el); }
     return true;
   }
+  /** 열려 있는 패널을 새 상태로 다시 그린다 — 쓰던 글과 커서는 그대로 */
+  function redrawPanel() {
+    const drafts = () => [...document.querySelectorAll('#sc-page-play [data-draft]')];
+    const kept = drafts().filter((el) => el.value !== el.dataset.from || el === document.activeElement).map((el) => ({ k: el.dataset.draft, v: el.value === el.dataset.from ? null : el.value, on: el === document.activeElement, at: el.selectionStart }));
+    for (const el of busyNoted) if (el.textContent === TURN_BUSY_MSG) el.textContent = '';
+    busyNoted.clear();
+    renderPanel();
+    for (const d of kept) {
+      const el = drafts().find((x) => x.dataset.draft === d.k); if (!el) continue;
+      if (d.v !== null) { el.value = d.v; el.dispatchEvent(new Event('input')); }
+      if (d.on) { el.focus(); try { el.setSelectionRange(d.at, d.at); } catch { /* 고르기 칸 */ } }
+    }
+  }
+  // 전엔 답이 와도 열린 패널에 옛 표가 남아, 거기서 ✕를 누르면 방금 얻은 물건까지 지워지고 [+1시간]이 시계를 뒤로 돌렸다 (v1.59.0).
+  // 상태는 단계마다 새 객체로 갈리므로 객체만 대 본다 — 도는 값이 싸다
+  const panelWatch = setInterval(() => {
+    if (!panelVisible || !session || turnBusy || (panelDrawn === session.current && !panelDrawnBusy)) return;
+    try { redrawPanel(); } catch (e) { console.log('[simcore] 열린 패널 다시 그리기 실패:', e.message); }
+  }, 1000);
   /** 되돌릴 수 없는 단추는 8초 안에 두 번 (v1.59.0) — 두 번째면 true, 첫 번째면 단추 글만 바꾼다 */
   function pressTwice(btn, text) {
     const off = () => { btn.textContent = btn.dataset.was; delete btn.dataset.sure; };
@@ -8474,7 +8496,7 @@ count(목록)  has(목록, "항목")</pre>
     document.getElementById('sc-import-file').onchange = async (ev) => {
       const rep = document.getElementById('sc-save-report');
       const file = ev.target.files?.[0];
-      if (!file) return;
+      if (!file || turnBusyNote(rep)) return;
       try {
         const data = JSON.parse(await file.text());
         if (!data || data.simcoreSave !== 1 || !data.current?.vars) {
@@ -9694,6 +9716,7 @@ count(목록)  has(목록, "항목")</pre>
 
   function renderPanel() {
     buildPanelSkeleton();
+    panelDrawn = session?.current ?? null; panelDrawnBusy = turnBusy;
     const st = document.getElementById('sc-status');
     const charName = String(panelStatus.charName || '').trim();
     // 캐릭터 이름·스키마 이름은 카드에서 온 글 — 플러그인 iframe엔 새니타이저가 없다 (v1.14.8)
@@ -9874,7 +9897,7 @@ count(목록)  has(목록, "항목")</pre>
       const chatIdx = await Risuai.getCurrentChatIndex();
       await mirrorVars(chaIdx, chatIdx);
       try { await refreshStatusDom(); } catch {} // 채팅 속 상태창도 제자리 갱신 (v0.85.4)
-      renderPanel();
+      redrawPanel();   // 다른 칸에 쓰던 글은 그대로
     };
 
     for (const v of schema.vars) {
@@ -9912,9 +9935,9 @@ count(목록)  has(목록, "항목")</pre>
           x.textContent = '✕';
           x.title = '이 항목 제거';
           x.onclick = async () => {
-            const next = items.slice();
-            next.splice(i, 1);
-            session.current.vars[v.id] = next;
+            if (turnBusyNote(addError)) return;
+            const now = [].concat(session.current.vars[v.id] ?? []), at = now[i] === it ? i : now.indexOf(it);   // 그린 뒤에 바뀌었을 수 있다 — 지금 목록에서 이 항목만 뺀다
+            if (at >= 0) session.current.vars[v.id] = now.filter((_, k) => k !== at);
             await commitVars();
           };
           chip.appendChild(x);
@@ -9933,6 +9956,7 @@ count(목록)  has(목록, "항목")</pre>
         const addRow = document.createElement('div');
         addRow.className = 'sc-var-add';
         const addIn = document.createElement('input');
+        addIn.dataset.draft = 'add:' + v.id; addIn.dataset.from = '';
         addIn.placeholder = '항목 추가 (끝에 숫자)';
         addRow.appendChild(addIn);
         const addError = document.createElement('div');
@@ -9944,14 +9968,15 @@ count(목록)  has(목록, "항목")</pre>
         addIn.oninput = () => { addBtn.disabled = !addIn.value.trim(); };
         addBtn.onclick = async () => {
           const text = addIn.value.trim();
-          if (!text) return;
-          const to = engine.applyListOps(v, items, { add: [text] });
-          if (to === undefined || JSON.stringify(to) === JSON.stringify(items)) {
+          if (!text || turnBusyNote(addError)) return;
+          const now = [].concat(session.current.vars[v.id] ?? []), to = engine.applyListOps(v, now, { add: [text] });
+          if (to === undefined || JSON.stringify(to) === JSON.stringify(now)) {
             addError.hidden = false;
             addError.textContent = '항목이 추가되지 않았어요. 목록 개수·항목 길이 제한을 확인해 주세요. 예: 회복약 1';
             return;
           }
           session.current.vars[v.id] = to;
+          addIn.value = '';
           await commitVars();
         };
         addRow.appendChild(addBtn);
@@ -9975,6 +10000,7 @@ count(목록)  has(목록, "항목")</pre>
         }
       }
       input.value = String(cur);
+      input.dataset.draft = 'var:' + v.id; input.dataset.from = input.value;
       tdIn.appendChild(input);
       const editError = document.createElement('div');
       editError.className = 'status-bad'; editError.setAttribute('role', 'status');
@@ -10008,6 +10034,7 @@ count(목록)  has(목록, "항목")</pre>
       input.addEventListener('change', syncApplyState);
       syncApplyState();
       btn.onclick = async () => {
+        if (turnBusyNote(editError)) return;
         const to = readEditedValue();
         if (to === undefined) { showEditError(true); return; }
         session.current.vars[v.id] = to;
@@ -10016,7 +10043,7 @@ count(목록)  has(목록, "항목")</pre>
         setTimeout(() => {
           if (lastManualApply.id !== v.id) return;
           lastManualApply = { id: '', at: 0 };
-          if (panelVisible) renderPanel();
+          if (panelVisible) redrawPanel();
         }, 1400);
       };
       tdBtn.appendChild(btn);
@@ -10042,7 +10069,10 @@ count(목록)  has(목록, "항목")</pre>
         const startCal = timeMod.calendarOf(tcfg.startEpoch, tcfg.calendar);
         clockDiv.classList.remove('muted');
         clockDiv.innerHTML = '';
-        const setEpoch = async (next) => {
+        // by — 누른 순간의 시각에서 셈한다 (그린 뒤에 시간이 흘렀을 수 있다)
+        const setEpoch = async (by) => {
+          if (turnBusyNote(clockError)) return;
+          const at = session.current.vars[timeMod.EPOCH_KEY], next = by(typeof at === 'number' && isFinite(at) ? at : tcfg.startEpoch);
           session.current.vars[timeMod.EPOCH_KEY] = next;
           await commitVars();
         };
@@ -10059,7 +10089,7 @@ count(목록)  has(목록, "항목")</pre>
         for (const [label, delta] of [['−1일', -1440], ['−1시간', -60], ['+1시간', 60], ['+1일', 1440]]) {
           const b = document.createElement('button');
           b.textContent = label;
-          b.onclick = () => setEpoch(epoch + delta);
+          b.onclick = () => setEpoch((at) => at + delta);
           quick.appendChild(b);
         }
         clockDiv.appendChild(quick);
@@ -10075,6 +10105,7 @@ count(목록)  has(목록, "항목")</pre>
         clockIn.value = `${String(cal.h).padStart(2, '0')}:${String(cal.mi).padStart(2, '0')}`;
         clockIn.placeholder = 'HH:mm';
         clockIn.setAttribute('aria-label', '시각 (HH:mm)');
+        for (const [el, k] of [[dateIn, 'clock:date'], [clockIn, 'clock:time']]) { el.dataset.draft = k; el.dataset.from = el.value; }
         const clockError = document.createElement('div');
         clockError.className = 'status-bad'; clockError.setAttribute('role', 'status');
         clockError.hidden = true;
@@ -10087,7 +10118,7 @@ count(목록)  has(목록, "항목")</pre>
             clockError.textContent = '날짜·시각 형식이 맞지 않거나 현재 달력에 없는 날짜예요. 예: 2026-01-15 / 09:30 (시 00~23, 분 00~59)';
             return;
           }
-          await setEpoch(timeMod.epochFrom(parts, tcfg.calendar));
+          await setEpoch(() => timeMod.epochFrom(parts, tcfg.calendar));
         };
         setRow.appendChild(dateIn);
         setRow.appendChild(clockIn);
@@ -10099,6 +10130,7 @@ count(목록)  has(목록, "항목")</pre>
 
     // 액션 토글
     actionsDiv.innerHTML = '';
+    const actSay = document.createElement('div'); actSay.className = 'status-warn'; actSay.setAttribute('role', 'status'); actSay.hidden = true;
     if (!(schema.actions || []).length) actionsDiv.textContent = '정의된 액션 없음';
     for (const a of schema.actions || []) {
       const avail = safeAvailability(a);
@@ -10123,7 +10155,7 @@ count(목록)  has(목록, "항목")</pre>
         item.appendChild(btn);
       }
       btn.onclick = async () => { // 가드·저장 (v1.14.10 — 전엔 turnBusy 무시, 저장 없음, blocked 무시)
-        if (turnBusy) { renderPanel(); return; }
+        if (turnBusyNote(actSay)) return;
         const r = session.toggle(a.id);
         if (r.blocked) console.log('[simcore] 액션 차단:', a.id, r.blocked);
         else if (r.done) await commitPanelChanges({}, `즉시 처리 ${a.id}`);   // v1.31.0
@@ -10132,6 +10164,7 @@ count(목록)  has(목록, "항목")</pre>
       };
       actionsDiv.appendChild(item);
     }
+    if ((schema.actions || []).length) actionsDiv.appendChild(actSay);
 
     const armedIds = Object.keys(session.current.meta.armed);
     const armedSummary = armedIds.join(', ') || '없음';
@@ -10212,6 +10245,7 @@ count(목록)  has(목록, "항목")</pre>
   await Risuai.onUnload(() => {
     const vnOff = vnFsOff(true);   // 배경음악은 꼬리 없이 바로. 고정 · 숨김을 걷는다 (v1.29.0) — 여러 왕복이라 끝날 때까지 리수가 기다리게 약속을 돌려준다
     clearInterval(switchTimer);
+    clearInterval(panelWatch);
     if (luaPollTimer) clearInterval(luaPollTimer);
     if (outSettle) { clearTimeout(outSettle.timer); outSettle = null; }
     clearTimeout(auxRedoTimer);

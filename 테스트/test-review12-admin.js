@@ -179,6 +179,25 @@ async function browserPart() {
       ck('옛 저장본도 한 번만 얹힌다', a === 500 && JSON.parse(await vars(p))[1] === 44, J([a, await vars(p)])); await p.close(); }
   });
 
+  // 현황 표 — 답을 기다리는 동안 고치면 "적용됨"이라 해 놓고 사라졌고, 답이 와도 옛 표가 남아 거기서 누르면 방금 얻은 것까지 지워졌다
+  part('현황 표와 턴', async () => {
+    const s = S('봇', [V('hp', 10), V('gold', 100), V('skip_min', 0, { max: 1440 }), { id: 'bag', label: '가방', type: 'list', init: ['빵', '물통'], maxItems: 9 }], { time: { start: '2026-04-01 07:30', advance: 'explicit', expose: ['date', 'clock'] }, actions: [{ id: 'rest', label: '쉬기', effects: [{ set: 'hp', expr: 'hp + 1' }] }] });
+    const p = await open([char('A', '가', { globalLore: [sim(s)] })]), row = (id) => p.locator('#sc-vars tr', { hasText: `(${id})` }), BUSY = /턴이 진행 중/, now = () => p.evaluate(() => { const v = W.st().vars; return JSON.stringify([v.hp, v.gold, v.bag, v.time_epoch % 1440]); });
+    await p.evaluate(async () => { await W.turn('하나', {}); await W.send('용을 잡았다'); await W.open(); }); await p.nap(); const v0 = await now();
+    await row('hp').locator('input').fill('77'); await row('hp').locator('button').click(); await p.nap(); const t1 = await row('hp').innerText(), v1 = await now();
+    ck('★ 턴 중 값 고치기 — 안 바꾸고, 그 자리에 까닭을 적고, 쓰던 글은 남긴다', v1 === v0 && BUSY.test(t1) && !/적용됨/.test(t1) && await row('hp').locator('input').inputValue() === '77', J([v1, t1]));
+    await row('bag').locator('.chip', { hasText: '빵' }).locator('button').click(); await row('bag').locator('.sc-var-add input').fill('물약 1'); await row('bag').locator('.sc-var-add button').click(); await p.nap(); const t2 = await row('bag').innerText();
+    ck('★ 턴 중 목록 — 빼기 · 더하기도', await now() === v0 && BUSY.test(t2) && await row('bag').locator('.sc-var-add input').inputValue() === '물약 1', J([await now(), t2]));
+    await p.locator('.sc-clock-quick button', { hasText: '+1일' }).click(); await p.nap(); ck('★ 턴 중 시계', await now() === v0 && BUSY.test(await p.see('#sc-clock')), await now());
+    await p.locator('#sc-actions button', { hasText: '쉬기' }).click(); await p.nap(); ck('★ 턴 중 행동 — 아무 반응이 없던 것', BUSY.test(await p.see('#sc-actions')) && !(await p.evaluate(() => W.st().meta.armed.rest)), await p.see('#sc-actions'));
+    await p.evaluate(async () => { W.llm = () => JSON.stringify({ changes: { gold: 350, bag: { add: ['용의 비늘'] }, skip_min: 480 }, reasons: {} }); await W.reply('용이 쓰러졌다.'); }); await p.nap(280);   // 패널은 그대로 열려 있다
+    ck('★ 답이 오면 열린 표가 새 값으로 — 쓰던 글은 그대로', /450/.test(await row('gold').innerText()) && /용의 비늘/.test(await row('bag').innerText()) && /15:30/.test(await p.see('#sc-clock')) && !BUSY.test(await p.see('#sc-page-play')) && await row('hp').locator('input').inputValue() === '77' && await row('hp').locator('button').isEnabled(), J([await row('gold').innerText(), await row('hp').locator('input').inputValue()]));
+    // 새로 그리기 직전에 누른 셈 — 옛 표의 단추라도 지금 상태에서 그 항목만 뺀다
+    await p.evaluate(() => { const c = W.st(); c.vars.bag = ['열쇠', ...c.vars.bag]; c.vars.time_epoch += 60; }); await row('bag').locator('.chip', { hasText: '빵' }).locator('button').click(); await p.nap(); ck('★ 목록의 ✕는 그 항목만 뺀다', J(JSON.parse(await now())[2]) === J(['열쇠', '물통', '용의 비늘']), await now());
+    await p.evaluate(() => { W.st().vars.time_epoch += 60; }); await p.locator('.sc-clock-quick button', { hasText: '+1시간' }).click(); await p.nap(); ck('★ [+1시간]은 지금 시각에서 더한다', JSON.parse(await now())[3] === 18 * 60 + 30, await now());
+    await row('hp').locator('button').click(); await p.nap(); ck('턴이 끝나면 고친 값이 들어가고 저장된다', JSON.parse(await now())[0] === 77 && await p.evaluate(() => JSON.parse(W.store.get('sim:A:A-1:out:3')).vars.hp) === 77, await now()); await p.close();
+  });
+
   // [미러에서 복원] — 변수 말고 게시글 · 톡방 · 시트 칸까지 비웠고, 복원한 값은 나갔다 오면 시작 프리셋으로 되돌아갔다
   part('미러에서 복원', async () => {
     const s = S('봇', [V('hp', 10), V('gold', 100), { id: 'ppl', label: '동료', type: 'list', init: ['아린'], maxItems: 9 }], { board: { label: '게시판', guide: '짧게' }, messenger: { label: '메신저', contactsVar: 'ppl', guide: '짧게' }, sheets: {}, setup: { presets: [{ id: 'easy', label: '쉬움', set: { gold: 500 } }], ai: { enabled: false, vars: [] } } });

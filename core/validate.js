@@ -1338,6 +1338,7 @@ function validateSchema(schema) {
           if (seen.has(it.var)) err(ip, `'${it.var}'가 다른 슬롯/항목과 겹침 — 변수 하나는 한 자리에만`);
           seen.add(it.var);
           if (it.max != null && (typeof it.max !== 'number' || it.max < 1)) err(ip, 'max는 1 이상 숫자');
+          if (it.max != null && def.max != null && it.max > def.max) warn(ip, `항목 max(${it.max})가 변수 '${it.var}'의 max(${def.max})보다 큽니다 — ${def.max}까지만 올라갑니다`);   // v1.59.0
           if (it.max == null && def.max == null) {
             warn(ip, `'${it.var}'에 max가 없습니다 (변수에도 상한 없음) — 무한히 찍을 수 있게 됩니다. 의도가 아니면 max를 정하세요`);
           }

@@ -84,6 +84,15 @@ const warns = (s) => validateSchema(JSON.parse(J(s))).warnings.map((w) => `${w.p
   st.meta.pendingNotifies = []; ck('★ 이미 본문에 실린 흔적은 다시 안 적는다', board.userEcho(S, st, 'user_post', { postId: pid, body: '탱커 구함' }, two) === null && !st.meta.pendingNotifies.length, J(st.meta.pendingNotifies));
 }
 
+// ── 올리기 상한 ── 항목 max가 변수 max보다 크면 돈만 빠지고 단계는 다음 턴에 되돌아왔다
+{
+  const S = base({ vars: [int('gold', '골드', 1000, 9999), int('barn', '축사', 2, 3)], party: { label: '영지', points: 'gold', slots: [], items: [{ var: 'barn', label: '축사', cost: 100, max: 5 }] } }), st = fresh(S);
+  const buy = () => { const r = party.applyUpgrade(S, st, 'barn'); if (r.ok) Object.assign(st.vars, r.changes); return r.ok; }, got = [buy(), buy()], it = party.partyView(S, st).tabs[0].items[0], after = turn(S, st).vars;
+  ck('★ 변수 상한까지만 오르고 돈도 그만큼만 빠진다', J(got) === '[true,false]' && it.maxed && it.max === 3 && after.barn === 3 && after.gold === 900, J([got, it.max, after.barn, after.gold]));
+  ck('★ 검사가 두 상한이 어긋난 것을 알려 준다', warns(S).some((w) => /items\[0\]/.test(w) && w.includes('5') && w.includes('3')), J(warns(S)));
+  const same = JSON.parse(J(S)); same.party.items[0].max = 3; ck('같으면 말이 없다', !warns(same).some((w) => /items\[0\]/.test(w)), J(warns(same)));
+}
+
 // ── 이름이 숫자로 끝나는 물건 ── "콜트 45" 한 자루가 45번 팔렸고, "AK-47" 둘은 "AK- 2"가 됐다
 {
   const S = base({ vars: [int('gold', '골드', 1000, 99999), list('bag', '가방')], shop: { label: '총포상', currency: 'gold', buyTo: 'bag', sellFrom: 'bag', categories: ['무기'], guide: 'x', staples: [{ name: '콜트 45', price: 100 }, { name: 'AK-47', price: 100 }, { name: '붕대', price: 10 }] } }), L = E.makeLookup;

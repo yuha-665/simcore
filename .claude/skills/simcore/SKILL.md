@@ -59,7 +59,7 @@ v1.6까지를, **아틀리에**(Atelier Resleriana 이식) 실기가 v1.7 줄기
 ```bash
 cd /c/claude/simcore   # Git Bash — 작업 디렉터리가 호출마다 초기화되므로 매 명령 앞에 붙인다
 node build.js && cp dist/simcore.plugin.js simcore.plugin.js && cmp dist/simcore.plugin.js simcore.plugin.js && echo BYTE-MATCH-OK
-node test/run-tests.js | tail -1                                   # 통과 130 / 실패 0
+node test/run-tests.js | tail -1                                   # 통과 131 / 실패 0
 # 스위프 — 집계 형식이 둘이다: "N passed, 0 failed" 와 "[test-x] N/N 통과"
 for f in 테스트/test-*.js; do out=$(node "$f" 2>&1); rc=$?; line=$(echo "$out" | grep -E "[0-9]+ failed|[0-9]+/[0-9]+ 통과" | tail -1); ok=0; echo "$line" | grep -qE " 0 failed" && ok=1; echo "$line" | grep -qE "([0-9]+)/\1 통과" && ok=1; [ $rc -ne 0 -o $ok -ne 1 ] && echo "FAIL $f :: $line"; done
 node 베리디아/estate-vars.js | tail -3                              # 검증: 통과 / 미치환 없음
@@ -70,6 +70,7 @@ node 얼헌/hunter-vars.js | grep -E "❗|검증:|저장:"                  # �
   플러그인 목록의 display-name뿐. `테스트/test-bundle.js`가 두 줄 다 핀으로 잡고 있으니 같이 올린다.
 - **규격서 크기** — 기본 규격서는 **80KB(글자)** 안(`test-aischema.js`, 현재 56KB). v1.52.0에 검증기 원문(90KB)을 기본에서 뺐다: 신기능의 검사는 모듈에 있어 거기 한 줄도 없었다. 넘으면 상한을 올리지 말고 절을 골라 싣게 쪼갤 것.
 - **규격 글을 고치면 실제 모델로 비교한다** — 같은 요청을 고치기 전 · 뒤 규격서로 시켜 진짜 검증기에 넣는다(본보기: `docs/plans/2026-12-24-기초공사.md` 2-3). 2026-12-24엔 목록 효과를 글로 잘못 적은 한 줄을 AI가 그대로 베껴 오류 둘이 났고, 비교로만 드러났다. 예제는 `test-spec.js`가 검증기에 넣어 본다.
+- **겉을 안 바꾸는 정리(공통으로 묶기)는 `테스트/test-same.js`가 그대로 통과해야 한다** — 봇 전부를 정해진 씨앗으로 놀려 값 · 본문 AI 글 · 보조 AI 글 · 화면을 지문으로 견준다. 어디서 갈라지는지는 `node 테스트/test-same.js HEAD`, 일부러 바꾼 것이면 `--update`(달라진 줄이 곧 건드린 봇). 남은 일은 `docs/plans/2026-12-25-공통화.md`.
 - PowerShell에서 한글 파일에 `Set-Content`/`-replace` 금지(인코딩 깨짐) — Edit 도구나 `node -e`로. 커밋 메시지에 `"` 넣지 말 것.
 - **유저에게 "다시 임포트하세요"를 반드시 말할 것.** 파일만 고치면 리수에서 도는 건 옛 빌드다.
   얼헌은 한 단계 더 — 배포본은 번들이라 `hunter-vars.js` → `convert-import.js` → **`build-bundle.js`**까지 돌려야 바뀐다 (리수 내보내기 불필요, §P11).

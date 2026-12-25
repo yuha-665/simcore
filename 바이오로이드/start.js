@@ -43,7 +43,7 @@ function buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon, C, need }) {
     `.st-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;padding:10px 14px;border-radius:11px;background:${C.bar};color:${C.warn};box-shadow:inset 0 0 0 1px #3c63b5}`, `.st-top b{font-size:1.15em}`, `.st-top small{color:${C.dim}}`,
     `.st-sec{padding:10px 12px 12px;border-radius:11px;background:${C.screen};box-shadow:inset 0 0 0 1px ${C.line}}`,
     `.st-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-bottom:8px;color:${C.ink}}`, `.st-h small,.st-foot small{color:${C.dim}}`,
-    '.st-row{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}', '.st-five{grid-template-columns:repeat(5,minmax(0,1fr))}',
+    '.st-row{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}', '.st-five{grid-template-columns:repeat(5,minmax(0,1fr))}', '.st-four{grid-template-columns:repeat(4,minmax(0,1fr))}',
     `.st-pick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;padding:9px 6px;border:2px solid ${C.btnLine};border-radius:10px;background:${C.btn};color:${C.btnInk};text-align:center;line-height:1.35;cursor:pointer;user-select:none;word-break:keep-all;overflow-wrap:anywhere}`,
     `.st-pick small{color:${C.dim};font-size:.84em}`, `.st-pick.st-on{background:#2b2413;border-color:${C.warn};color:${C.warn};box-shadow:0 0 12px rgba(255,217,138,.3)}`, '.st-pick.st-on small{color:#e6cf9a}', '.st-pick.st-on b::before{content:"✓ "}',
     // 얼굴만 — 그림(832×1216)에서 얼굴이 든 정사각형을 잘라 보인다
@@ -55,7 +55,7 @@ function buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon, C, need }) {
     '@media (max-width:560px){.st-five{grid-template-columns:repeat(3,minmax(0,1fr))}.st-row small{display:none}}',
   ].join('\n');
   const template = `<style>${css}</style><div class="st"><div class="st-top"><b>🏭 섹터 7 바이오 정제소</b><small>2187년 4월 1일 일요일 — 인수하는 날</small></div>`
-    + sec('①', '첫 바이오로이드', '미리 맡겨 둔 배양이 오늘 아침 끝난다', picks.who, 'st-three')
+    + sec('①', '첫 바이오로이드', '미리 맡겨 둔 배양이 오늘 아침 끝난다', picks.who, people.length > 6 ? 'st-four' : 'st-three')
     + sec('②', '난이도', weekly, picks.hard, 'st-three')
     + sec('③', '미리 맡긴 배합', '이 일을 맡고 숙련도가 1.5배 빨리 는다 · 첫 납품도 이 품목', picks.mix, 'st-five')
     + sec('④', '인수한 사연', '첫 이야기가 달라진다. 빚은 같다', picks.from, 'st-three')

@@ -10259,7 +10259,7 @@ count(목록)  has(목록, "항목")</pre>
         const rawEpoch = session.current.vars[timeMod.EPOCH_KEY];
         const epoch = typeof rawEpoch === 'number' && isFinite(rawEpoch) ? rawEpoch : tcfg.startEpoch;
         const cal = timeMod.calendarOf(epoch, tcfg.calendar);
-        const startCal = timeMod.calendarOf(tcfg.startEpoch, tcfg.calendar);
+        const day0 = timeMod.startOf(tcfg, session.current.vars), startCal = timeMod.calendarOf(day0, tcfg.calendar);   // 이 채팅이 시작한 날 (v1.59.0) — 시작 달을 뽑거나 프리셋이 정한 판은 time.start와 다르다
         clockDiv.classList.remove('muted');
         clockDiv.innerHTML = '';
         // by — 누른 순간의 시각에서 셈한다 (그린 뒤에 시간이 흘렀을 수 있다)
@@ -10271,7 +10271,7 @@ count(목록)  has(목록, "항목")</pre>
         };
         const now = document.createElement('div');
         now.className = 'sc-clock-now';
-        const elapsed = Math.floor(epoch / 1440) - Math.floor(tcfg.startEpoch / 1440);
+        const elapsed = Math.floor(epoch / 1440) - Math.floor(day0 / 1440);
         now.innerHTML = `<b>${escapeText(timeMod.formatDate(tcfg.dateFmt, cal))}</b>`
           + ` (${escapeText(tcfg.weekdays[cal.wd])}) <b>${escapeText(timeMod.formatClock(tcfg.clockFmt, cal))}</b>`
           + `<span class="muted"> · 시작 ${escapeText(timeMod.formatDate(tcfg.dateFmt, startCal))}부터 ${elapsed}일째</span>`;

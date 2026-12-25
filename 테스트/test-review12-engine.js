@@ -142,6 +142,12 @@ const out = (s, st, ch = {}, o = {}) => E.outputPhase(s, st, ch, {}, { rng: rng(
   ck('★ 프리셋이 다른 날에서 시작해도 0', at(w) === 0 && when(s, w) === '2026-12-01 07:30', J([at(w), when(s, w)])); ck('★ 시작 때 적어 둔 기한도 그날부터 센다', out(s, send(s, w)).state.vars.plans.length === 1, '');
   const old = E.initState(s); old.vars.time_epoch += 5 * 1440; ck('옛 세이브(표식 없음)는 지금까지처럼 time.start부터', at(old) === 5, at(old));
   const C = require(R('core/calendar.js')), cal = { ...s, calendar: { list: 'plans' } }, view = C.monthView(cal, w, { year: 2026, month: 12 }); ck('달력의 기한 점도 같은 날에', view.cells.filter((c) => c.marks.length).map((c) => c.dom).join() === '31', view.cells.filter((c) => c.marks.length).map((c) => c.dom).join());
+  {   // 미러에서 복원 — 시작한 날도 같이 와야 경과일이 이어진다
+    const { SimSession } = require(R('core/session.js')), mirror = (vars) => Object.fromEntries(Object.entries(vars).map(([k, v]) => ['$' + k, String(v)])), back = (from, now) => { const x = new SimSession(s, {}, { chatId: 'm' }); x.current = now; x.restoreFromMirror(mirror(from)); return at(x.current); };
+    const later = { ...w.vars, time_epoch: w.vars.time_epoch + 3 * 1440 }, plainLater = { ...E.initState({ ...s, time: { ...s.time, startRandom: undefined } }).vars }; plainLater.time_epoch += 3 * 1440; delete plainLater.time_day0;
+    ck('★ 다른 날에서 시작한 채팅을 복원해도 사흘째는 사흘째다', back(later, E.initState({ ...s, time: { ...s.time, startRandom: undefined } })) === 3, back(later, E.initState(s)));
+    ck('  보통 날에서 시작한 채팅을, 다른 날로 뽑힌 새 채팅에 복원해도', back(plainLater, w) === 3, back(plainLater, w));
+  }
   ck('예약 이름이라 변수로는 못 쓴다', V(base({ ...s, vars: [...s.vars, { id: 'time_day0', label: 'x', type: 'int', init: 0 }] })).err.some((e) => /time_day0/.test(e)), '');
 }
 

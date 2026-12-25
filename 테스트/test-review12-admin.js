@@ -267,6 +267,11 @@ async function browserPart() {
     ck('★ 원문 · 형식 · 설명 · 첫 메시지 · 전제도, 방금 고친 칸 하나에만', got.every((x) => x[1] === 1 && x[2] === 1), J(got)); await paste('전제', 20); ck('줄여 쓰면 사라진다', await told('빠졌어요') === 0, ''); await p.close();
   });
 
+  part('세션 시계의 경과일', async () => {   // 프리셋이 다른 날에서 시작하면 첫날부터 "244일째"였다
+    const s = S('봇', [V('hp', 10)], { time: { start: '2026-04-01 07:30', advance: 'explicit', expose: ['date', 'clock'] }, setup: { presets: [{ id: 'winter', label: '겨울', set: {}, startAt: '2026-12-01 07:30' }] } });
+    const p = await open([char('A', '가', { globalLore: [sim(s)] })], { store: { 'sim:start-preset:A': 'winter' } }), t = await p.see('#sc-clock'); ck('★ 다른 날에서 시작한 판도 시작한 날부터 센다', /시작 2026-12-01부터 0일째/.test(t), t); await p.close();
+  });
+
   // [미러에서 복원] — 변수 말고 게시글 · 톡방 · 시트 칸까지 비웠고, 복원한 값은 나갔다 오면 시작 프리셋으로 되돌아갔다
   part('미러에서 복원', async () => {
     const s = S('봇', [V('hp', 10), V('gold', 100), { id: 'ppl', label: '동료', type: 'list', init: ['아린'], maxItems: 9 }], { board: { label: '게시판', guide: '짧게' }, messenger: { label: '메신저', contactsVar: 'ppl', guide: '짧게' }, sheets: {}, setup: { presets: [{ id: 'easy', label: '쉬움', set: { gold: 500 } }], ai: { enabled: false, vars: [] } } });

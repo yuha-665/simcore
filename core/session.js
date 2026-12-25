@@ -20,6 +20,7 @@ const { SnapshotStore, mapLimited } = require('./store');
 const IO_CONCURRENCY = 12; // 샌드박스 브리지 동시 요청 수 (너무 키우면 브리지가 밀린다)
 const { seededRng, makeUnstableRng, hashStr } = require('./rng');
 const { PROFILE_KEY } = require('./profile'); // 🔀 프로필 (v1.24.0) — 상태 예약 키 sim_profile
+const { EPOCH_KEY, START_KEY } = require('./time');
 
 /** 키 순서에 안 흔들리는 직렬화 — 스냅샷을 두 경로로 만들면 키 순서가 달라질 수 있다 */
 function stableJson(x) {
@@ -396,6 +397,8 @@ class SimSession {
       }
       restored++;
     }
+    // 이 채팅이 시작한 날 (v1.59.0) — time.start와 다른 날에 시작한 판에만 있는 열쇠라 위에서 안 돈다. 미러에 시계는 있고 이것이 없으면 보통 날에서 시작한 채팅이다
+    if (scriptstate?.['$' + EPOCH_KEY] != null) { const day0 = Number(scriptstate['$' + START_KEY] ?? NaN); if (isFinite(day0)) state.vars[START_KEY] = day0; else delete state.vars[START_KEY]; }
     // 엔진 턴 근사: turn 계열 변수가 있으면 그걸 따라감 (없으면 0에서 재시작)
     if (!state.meta.turn && typeof state.vars.turn === 'number') state.meta.turn = Math.max(0, state.vars.turn - 1);
     // 미러가 있다 = 첫 응답은 이미 지났다. 안 세우면 다음 전송의 최초설정이나(v1.14.7) 다음 로드의 새 시작 프리셋이(v1.59.0) 복원한 값을 덮는다

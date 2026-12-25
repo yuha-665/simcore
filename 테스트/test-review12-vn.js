@@ -114,6 +114,7 @@ const FIVE = say(['ann', 'smile', '첫 대사'], ['bea', 'calm', '둘째 대사'
 (async () => {
   const pw = findPlaywright(), b = pw && await launch(pw);
   if (!b) { console.log('(플레이라이트가 없어 크롬 시험은 건너뜀)'); return; }
+  setTimeout(() => { console.log('FAIL 너무 오래 걸려 크롬을 닫는다'); b.close().finally(() => process.exit(1)); }, 120000).unref();   // 어디서 멈춰도 크롬은 남기지 않는다
   try {
     const open = async ({ bot = BOT(), chats = [{ id: 'a', message: past(1) }], w = 1280, h = 860, bar = '', names = NAMES, ...o } = {}) => {
       const p = await b.newPage({ viewport: { width: w, height: h } }); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message)); p.on('console', (m) => { if (/오류|실패/.test(m.text()) && !/before initialization|직접 호출|보조/.test(m.text())) p.errs.push(m.text()); });

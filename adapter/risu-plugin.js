@@ -3664,6 +3664,7 @@
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
         cast: onAir ? { live: onAir.live, chat: onAir.chat, drip: n >= last && castDrip?.s === session ? castDrip : null, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok } : null,
+        aired: !!onAir || session.current.stream?.seq > 1,   // 방송을 한 적이 없는 채팅에는 방송 CSS를 안 싣는다 (v1.59.0)
         at: { i: at.i, age: at.done ? 1e9 : Date.now() - at.t },
         fresh,
         fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged, menu: vnFs.menu, mute: vnFs.mute, level: vnFs.bgm?.level } : null,

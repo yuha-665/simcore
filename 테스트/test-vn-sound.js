@@ -34,7 +34,7 @@ const say = (...l) => l.map(([w, e, t]) => `<img="${w}.${e}">\n\n"${t || e}"`).j
   ck('소리 자리에는 저절로 나는 것이 없다', !/autoplay/.test(html), '');
   const plain = draw({ ...S.vn.fx, sound: undefined });
   ck('안 적은 봇: 소리 흔적이 없다', !/sim-vn-(se|snd|ring|rg-|mute|go)/.test(plain) && !/<audio/.test(plain), '');
-  const bare = (h) => h.replace(/<style>[\s\S]*?<\/style>/, '');
+  const bare = (h) => h.replace(/<style>[\s\S]*?<\/style>/g, '');
   ck('카드에 소리가 없으면 단추도 자리도 없다 · 이름을 못 읽었을 때도', bare(draw(S.vn.fx, NAMES.filter((x) => !/^se_/.test(x)))) === bare(plain) && !/<audio/.test(draw(S.vn.fx, null)), '');
   ck('꺼 둔 채 다시 그려지면 꺼진 단추로', /sim-vn-mute/.test(draw(S.vn.fx, NAMES, { fs: { mute: true } }).slice(0, 200)) && !/sim-vn-mute/.test(draw({ mood: MOOD }, NAMES, { fs: { mute: true } }).slice(0, 200)), '');
   eq('단추: 클릭 자리', [decodeHitClass('x-risu-sim-hit x-risu-sim-hitvn-snd'), decodeHitClass('sim-hitvn-swap'), decodeHitClass('sim-hitvn-menu')], [{ kind: 'vn', op: 'snd' }, { kind: 'vn', op: 'swap' }, { kind: 'vn', op: 'menu' }]);

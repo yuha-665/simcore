@@ -144,9 +144,10 @@ const seats = (html) => Object.fromEntries([...lastLayer(html).matchAll(/sim-vn-
   const noHost = clone(one.out.state.stream); noHost.live.host = '';
   ck('진행자를 안 적었으면 가장 오래 조용한 사람이 빠진다', J(seats(draw(body('ann', 'bea', 'cat', 'dan'), noHost))) === J({ l: 'dan', r: 'bea', c: 'cat' }), '');
   ck('라이브 틀 — 가운데 배치와 숨기기를 안 단다', (() => { const h = draw(tag('ann'), undefined, { fs: { pin: null, center: true, hidden: true, paged: true } }), c = /class="(sim-vn-frame[^"]*)"/.exec(h)[1]; return /sim-vn-live/.test(c) && !/center|hidebox/.test(c) && /paged/.test(c); })(), '');
-  ck('라이브가 아닌 글은 클래스 · 채팅이 없다', !/sim-vn-live|sim-cast-chat"|sim-vn-k\d/.test(draw(body('ann', 'bea'), null).replace(/<style>[\s\S]*?<\/style>/, '')), '');
+  ck('라이브가 아닌 글은 클래스 · 채팅이 없다', !/sim-vn-live|sim-cast-chat"|sim-vn-k\d/.test(draw(body('ann', 'bea'), null).replace(/<style>[\s\S]*?<\/style>/g, '')), '');
   { const off = clone(BOT); delete off.stream; ck('안 적은 봇의 무대에는 방송 CSS가 한 글자도 없다', !/sim-cast|sim-vn-live|sim-vn-k\d/.test(draw(body('ann', 'bea', 'cat'), one.out.state.stream, { cfg: vn.vnConfig(off) })), ''); }
-  ck('메시지 CSS는 라이브든 아니든 같은 글자다', /<style>([\s\S]*?)<\/style>/.exec(draw(tag('ann')))[1] === /<style>([\s\S]*?)<\/style>/.exec(draw(tag('ann'), null))[1], '');
+  { const css = (h) => [...h.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('');
+    ck('메시지 CSS는 라이브든 아니든 같은 글자다', css(draw(tag('ann'))).includes('.sim-cast-') && css(draw(tag('ann'))) === css(draw(tag('ann'), null)), ''); }   // 방송을 한 적이 없는 채팅은 test-vn-style
   const evil = clone(one.out.state.stream); evil.chat = [{ i: 1, k: 'c', w: '<b>x', b: '</div><img src=x onerror=1> {{raw::a}} **굵게** `코드` |표|' }]; evil.live = { ...evil.live, title: '<script>', topic: '{{user}}', from: 1 };
   const chat = /<div class="sim-cast-chat">[\s\S]*?<style>/.exec(draw(tag('ann'), evil))[0];
   ck('채팅과 제목이 화면을 못 깬다 — 태그 · CBS · 마크다운 글자', !/<img|<script|\{\{|\*\*|`|\|/.test(chat) && !/<script>|\{\{user/.test(draw(tag('ann'), evil).split('<style>')[0]), chat.slice(0, 300));

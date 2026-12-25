@@ -218,6 +218,8 @@ overflow:hidden 앱 컨테이너까지 스크롤되어 **화면 전체가 밀리
 - 안으로 들어가 접두를 붙이는 at-rule은 `media·supports·document·host·container`뿐 — **`@layer`·`@starting-style`·`@scope` 안 규칙은 접두가 안 붙어 채팅에서 아무것도 못 집는다**.
 - **브라우저의 자동 다크 모드**(크롬 계열 설정 · 깃발)는 CSS가 아니라 **그리는 순간** 밝은 배경 · 그라데이션을 뒤집는다 — 흰 눈송이가 검게, 흰 버튼이 검게. 그림 파일과 글자색은 남는다. 색을 어떻게 적어도(`currentColor`도) 소용없고
   그 요소에 `color-scheme: only light`(어두운 디자인이면 `only dark`)를 줘야 빠진다 — `only` 없는 `dark`는 안 듣는다(실측, v1.38.1). 배포할 봇은 처음부터 이걸 적어 두면 누구에게나 같은 색이다(본보기 `바이오로이드/skin.js`의 DARK). 재현: 크롬 `--blink-settings=forceDarkModeEnabled=true`. "흰색으로 디자인했는데 유저 화면엔 검다"면 이것부터.
+- **`<style>` 한 덩이가 길수록 제곱으로 느려진다** (css-tools 4.4.4, 2026-12-25 실측: 1만 자 2ms · 3만 자 12ms · 4.5만 자 22ms). 메시지마다 드는 시간이라 규칙 사이에서 8천 자씩 나눠 싣는다(`vn.vnStyles` — 4.5만 자가 9ms).
+  "그 메시지가 쓰는 규칙만" 남기면 안 된다: 메시지의 CSS는 채팅 전체에 걸려서 뒤 글의 기본 규칙이 앞 글의 특별한 규칙을 덮는다. 봇이나 채팅 단위로 통째로 빼는 것만 되고, 그때도 섞인 화면을 크롬에서 견준다(`test-vn-style`)
 - SimCore는 기본 CSS와 제작자 CSS를 한 블록에 싣고 있어서 제작자 오타 하나가 기본 CSS까지 지웠다 → v1.21.3에서 `<style>` 둘로(`render.statusCssParts`),
   CSS의 `{uid}`는 메시지 번호로 치환. 나머지는 검증 경고(`validate.cssChatProblems`).
 

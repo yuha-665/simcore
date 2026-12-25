@@ -6434,11 +6434,11 @@ const musicRules = () => ['.sim-vn-mv{display:none}',
 
 /** 봇이 꾸민 VN 틀 (v1.31.0, vn.css) — .sim-vn-frame 안으로 가두고 한 줄로. 리수가 <style>을 버리지 않게 꺾쇠는 뺀다 */
 function skinCss(cfg) {
-  const own = (cfg.names ? '.sim-vn-who{display:inline-block;margin:8px 0 2px;padding:1px 12px;border-radius:12px;background:rgba(255,255,255,.14);font-weight:700;font-size:.92em}' : '');
-  return own + [cfg.css, cfg.castCss].filter(Boolean).map((css) => require('./render').scopeCss(css, '.sim-vn-frame').replace(/</g, '').replace(/\s*\n\s*/g, ' ')).join('');
+  return [cfg.css, cfg.castCss].filter(Boolean).map((css) => require('./render').scopeCss(css, '.sim-vn-frame').replace(/</g, '').replace(/\s*\n\s*/g, ' ')).join('');
 }
 
-function vnCss(cfg, nCuts) {
+/** 이 봇의 규칙들 — 하나하나 괄호 짝이 맞는 덩이다. 이 사이에서만 나눠 실을 수 있다. aired = 방송 규칙도 싣나(vnStyles) */
+function vnRules(cfg, nCuts, aired = true) {
   const m = Math.min(nCuts, VN_MAX_CUTS);
   const move = [
     SCOPE_RULE,
@@ -6472,9 +6472,26 @@ function vnCss(cfg, nCuts) {
     '@keyframes simvn-on{from,to{--simvn-on:1;--simvn-see:visible}}', '@keyframes simvn-gone{from,to{--simvn-see:hidden}}',
     '@keyframes simvn-head{from,to{--simvn-on:0;--simvn-see:hidden}}', '@keyframes simvn-top{from,to{--simvn-see:visible}}',
     ...fxRules(cfg.fx, cfg.figPct), ...(cfg.fx?.sound ? soundRules() : []), ...(cfg.bgm ? musicRules() : []),
-    ...(cfg.cast ? require('./streamview').castRules(cfg) : []),   // 라이브 방송 (v1.42.0) — 쓰는 봇만
-    skinCss(cfg),
-  ].join('');
+    ...(cfg.cast && aired ? require('./streamview').castRules(cfg) : []),   // 라이브 방송 (v1.42.0) — 쓰는 봇만
+    ...(cfg.names ? ['.sim-vn-who{display:inline-block;margin:8px 0 2px;padding:1px 12px;border-radius:12px;background:rgba(255,255,255,.14);font-weight:700;font-size:.92em}'] : []),
+  ];
+}
+const vnCss = (cfg, nCuts) => vnRules(cfg, nCuts).join('') + skinCss(cfg);
+
+const VN_STYLE_MAX = 8000;
+/**
+ * 메시지에 싣는 <style>들 (v1.59.0). 리수는 <style> 한 덩이를 통째로 해석하는데 길수록 제곱으로 느려진다(4.5만 자 22ms, 여섯으로 나누면 9ms — 메시지마다). 그래서 규칙 사이에서 나눈다.
+ * 제작자 CSS는 따로 싣는다: 하나라도 못 읽으면 그 <style>을 통째로 버리므로, 한 덩이면 제작자의 오타가 우리 틀까지 지운다.
+ * aired = 이 채팅에서 방송을 한 적이 있나. 없으면 방송 규칙(전체의 1/3)만 뺀다. 메시지의 CSS는 서로 덮으므로 나머지는 한 글자도 달라지면 안 된다 —
+ * 방송 규칙은 선택자가 더 세서, 든 글과 안 든 글이 섞여도 모양이 같다(test-vn-style이 크롬에서 견준다).
+ */
+function vnStyles(cfg, nCuts, aired = true) {
+  const parts = [''];
+  for (const r of vnRules(cfg, nCuts, aired)) {
+    if (parts.at(-1) && parts.at(-1).length + r.length > VN_STYLE_MAX) parts.push('');
+    parts[parts.length - 1] += r;
+  }
+  return [...parts, skinCss(aired ? cfg : { ...cfg, castCss: '' })].filter(Boolean).map((x) => `<style>${x}</style>`).join('');
 }
 
 // ── 묶음 (v1.35.0) ───────────────────────────────────────────
@@ -6659,7 +6676,7 @@ function renderVnMessage(content, ctx) {
       + (music ? `<span class="sim-vn-bgm sim-hit sim-hitvn-bgm">🎵 음악 ${Object.entries(VN_LEVELS).map(([k, t]) => `<span class="sim-vn-mv sim-vn-mv-${k}">${t}</span>`).join('')}</span>` : '') + '</div></div>'
       + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
-      + `</div>${air ? air.chat : ''}<style>${vnCss(cfg, layers.length)}</style><div class="sim-vn-box"><span class="sim-vn-top"></span>`,
+      + `</div>${air ? air.chat : ''}${vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
     pageHtml,
     '</div></div>',
     ctx.statusHtml,
@@ -6672,7 +6689,7 @@ module.exports = {
   VN_LEVELS, dropCues, cueState, VN_DEFAULTS, VN_RANGES, VN_POWER, VN_SKIES, VN_MOODS, moodOf, soundOf, soundFile, skyFx, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   placeBgName, vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
   tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
-  vnCss, vnPinStyle, renderVnMessage, wrapPages, splitNotes, VN_READS, VN_TYPE_STEP,
+  vnCss, vnStyles, vnPinStyle, renderVnMessage, wrapPages, splitNotes, VN_READS, VN_TYPE_STEP,
 };
 
 });
@@ -50110,6 +50127,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
         cast: onAir ? { live: onAir.live, chat: onAir.chat, drip: n >= last && castDrip?.s === session ? castDrip : null, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok } : null,
+        aired: !!onAir || session.current.stream?.seq > 1,   // 방송을 한 적이 없는 채팅에는 방송 CSS를 안 싣는다 (v1.59.0)
         at: { i: at.i, age: at.done ? 1e9 : Date.now() - at.t },
         fresh,
         fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged, menu: vnFs.menu, mute: vnFs.mute, level: vnFs.bgm?.level } : null,

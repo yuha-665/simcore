@@ -255,7 +255,7 @@ async function sweep(pg, k, tag) {
           const f = document.querySelectorAll('.sim-vn-frame')[k], scr = f.querySelector('.sim-vn-screen'), st = f.querySelector('.sim-status'), box = f.querySelector('.sim-vn-box');
           return { status: !!st && st.parentElement === f, box: box.offsetHeight / scr.offsetHeight, inBox: [...scr.children].map((c) => c.className || c.tagName).join(), dup: [...f.querySelectorAll('.bot-img')].some((x) => x.offsetHeight > 0), btns: f.querySelector('.sim-vn-btns')?.parentElement === f };
         }, i);
-        ck(`깨는 글 — ${names[i]}: 화면 · 상태창이 제자리`, g.status && g.btns && g.box > 0.35 && g.inBox === 'sim-vn-stage,STYLE,sim-vn-box', JSON.stringify(g));
+        ck(`깨는 글 — ${names[i]}: 화면 · 상태창이 제자리`, g.status && g.btns && g.box > 0.35 && /^sim-vn-stage,(?:STYLE,)+sim-vn-box$/.test(g.inBox), JSON.stringify(g));
         ck(`깨는 글 — ${names[i]}: 그림이 한 번만, 끝에서 다음 컷으로`, !g.dup && top.shown === 0 && end.shown === 1 && end.op[1] > 0.9, JSON.stringify([g.dup, top.op, end.op]));
       }
       await pg.close();

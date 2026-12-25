@@ -169,7 +169,7 @@ ck('안 적은 봇 — 뷰와 VN 설정에 새 칸이 안 생긴다', () => {
   });
   ck('VN 이름표 — 그림 뒤가 대사일 때만, 이름을 적은 사람만', () => { const h = make({ names: { azki: '아즈키<' } }, BODY); return [(h.match(/<div class="sim-vn-who">/g) || []).length === 1 && h.includes('아즈키&lt;'), (h.match(/<div class="sim-vn-who">[^<]*/g) || []).join()]; });
   ck('VN 꾸미기 — .sim-vn-frame 안으로 갇히고 한 줄이다 · 안 적으면 없다', () => {
-    const h = make({ css: '.sim-vn-box{\n color:red;\n}\nbody .x{color:blue}</style><b>' }, BODY), css = h.slice(h.indexOf('<style>') + 7, h.indexOf('</style>'));
+    const h = make({ css: '.sim-vn-box{\n color:red;\n}\nbody .x{color:blue}</style><b>' }, BODY), css = h.slice(h.lastIndexOf('<style>') + 7, h.lastIndexOf('</style>'));
     return [css.includes('.sim-vn-frame .sim-vn-box{color:red;}') && css.includes('.sim-vn-frame body .x{') && !css.includes('\n') && !make({}, BODY).includes('color:red') && !make({}, BODY).includes('class="sim-vn-who"'), css.slice(-120)];
   });
 }

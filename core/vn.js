@@ -9,7 +9,7 @@
 
 const { evaluate, truthy } = require('./expr');
 const bgmMod = require('./bgm');   // 배경음악 (v1.46.0)
-const { findAnchor, packChars, resolveInPack } = require('./assets');
+const { findAnchor, packChars, resolveInPack, stripImgExt } = require('./assets');
 const { timeConfig, EPOCH_KEY, MIN_PER_DAY } = require('./time');
 
 const VN_READS = ['scroll', 'click'];     // 전체화면에서 읽는 법 — 스크롤 · 눌러서 한 묶음씩 (v1.35.0)
@@ -429,7 +429,8 @@ const SOLID_RE = /^\s{0,3}(?:\||<!--|<\/?(?!(?:m?img|span|b|i|em|strong|q|font|u
  * 생성 중인 글은 상자를 다 쓸 때까지 늘 그렇다. 안 닫힌 것(<div> · <table> · 코드 울타리 · 주석 · <style>)은 닫고, 남는 닫기는 뺀다.
  */
 function balanceHtml(text) {
-  const RE = /(^|\n)( {0,3})(`{3,}|~{3,})[^\n]*|`[^`\n]+`|<!--[\s\S]*?(-->|$)|<(style|script|textarea)\b[^>]*>[\s\S]*?(<\/\5\s*>|$)|<(\/?)(div|table)\b[^<>]*>/gi;
+  // 여는 줄에 `가 또 있으면 울타리가 아니다(v1.59.0) — 한 줄 ```글```을 울타리로 보면 글 끝에 닫는 줄을 붙여, 그 뒤의 상태창과 단추가 코드가 됐다
+  const RE = /(^|\n)( {0,3})(`{3,}(?=[^`\n]*(?:\n|$))|~{3,})[^\n]*|`[^`\n]+`|<!--[\s\S]*?(-->|$)|<(style|script|textarea)\b[^>]*>[\s\S]*?(<\/\5\s*>|$)|<(\/?)(div|table)\b[^<>]*>/gi;
   let out = '', last = 0, m, fence = '';
   const open = [];
   while ((m = RE.exec(text))) {
@@ -916,15 +917,18 @@ const VN_TYPE_STEP = 200, VN_TYPE_MAX = 12;   // 글이 켜지는 시간 = 단�
 /** 글자 수 → 켜지는 단계 (2~12) */
 const typeStep = (chars) => Math.max(2, Math.min(VN_TYPE_MAX, Math.ceil(chars * 18 / VN_TYPE_STEP)));
 const OWN_BLOCK_RE = /^<div class="sim-vn-(?:cut|who|inline)">/;
+/** 구분선 — 장식 부호(와 안 보이는 글자)만인 줄. 말줄임표 · 물음표 · 느낌표 · 따옴표 · 물결 · 하트가 들면 누가 한 말이다 (v1.59.0) */
+const RULE_RE = /^[\s\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufe0e\ufe0f\-‐-―−⸺⸻－*＊_＿=+#|/\\<>^·•‧∙⋅・※⁂⁎⁑★☆♠♢-♤♦♧❖\u2190-\u21ff\u2500-\u25ff\u2722-\u274b]*$/;
+const MEDIA_RE = /<(?:m?img|video|table|iframe|audio)\b/i;
 const plainOf = (s) => s.replace(/<(style|script)\b[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->|<[^<>]*>/gi, ' ').replace(/\s+/g, ' ').trim();
 const unclosed = (s) => ['style', 'script', 'textarea'].some((k) => (s.match(new RegExp(`<${k}\\b`, 'gi')) || []).length > (s.match(new RegExp(`</${k}\\s*>`, 'gi')) || []).length)
   || (s.match(/<!--/g) || []).length > (s.match(/-->/g) || []).length;
 
 /**
- * extractCuts가 낸 글 → { text, pages: [{ layer, step }] }. 덩이 = 빈 줄로 갈린 것. 우리가 넣은 표식 · 이름표와 글자 없는 줄(구분선)은 다음 글에 붙는다.
- * 코드 울타리 · 모델이 쓴 상자 · 표 안에서는 가르지 않는다. layer = 그 묶음에서 보일 무대 층.
+ * extractCuts가 낸 글 → { text, pages: [{ layer, step }] }. 덩이 = 빈 줄로 갈린 것. 우리가 넣은 표식 · 이름표와 구분선, 카드에 없는 그림뿐인 덩이는 다음 글에 붙는다.
+ * 코드 울타리 · 모델이 쓴 상자 · 표 안에서는 가르지 않는다. layer = 그 묶음에서 보일 무대 층. hasAsset = 그 이름의 그림이 카드에 있나.
  */
-function wrapPages(text) {
+function wrapPages(text, hasAsset = () => true) {
   const blocks = [];
   let cur = [], fence = null, depth = 0;
   const cut = () => { if (cur.length) blocks.push(cur.join('\n')); cur = []; };
@@ -939,9 +943,10 @@ function wrapPages(text) {
   cut();
   const groups = [];
   let lead = [];
+  const quiet = (b) => OWN_BLOCK_RE.test(b) || (RULE_RE.test(plainOf(b).replace(/&(?:nbsp|ensp|emsp|thinsp|zwnj|zwj|shy);/gi, '')) && !MEDIA_RE.test(b.replace(/<m?img\s*=\s*"([^"]*)"[^<>]*>/gi, (tag, name) => (hasAsset(name.trim()) ? tag : ''))));
   for (const b of blocks) {
     lead.push(b);
-    if (OWN_BLOCK_RE.test(b) || !/[\p{L}\p{N}]/u.test(plainOf(b))) { if (!/<(?:m?img|video|table|iframe|audio)\b/i.test(b) || OWN_BLOCK_RE.test(b)) continue; }
+    if (quiet(b)) continue;
     groups.push(lead); lead = [];
   }
   if (lead.length) { if (groups.length) groups[groups.length - 1].push(...lead); else groups.push(lead); }
@@ -1064,7 +1069,7 @@ function renderVnMessage(content, ctx) {
   const ses = [...new Set(layers.slice(0, VN_MAX_CUTS).map((l) => l.se).filter(Boolean))];
   const buttons = ctx.buttons || [];
   // 묶음 (v1.35.0) — at = 이 글에서 지금 보는 묶음 { i, age(ms) }. 다시 그려져도 읽던 자리, 켜지던 글도 켜지던 데서
-  const { pages, groups } = wrapPages(body.text);
+  const { pages, groups } = wrapPages(body.text, (name) => !assetSet || assetSet.has(name) || assetSet.has(stripImgExt(name)));
   if (note.head) groups[0].unshift(balanceHtml(note.head));   // 접히거나 지워져도 빈 쪽이 안 남는 자리
   if (note.tail) groups[groups.length - 1].push(balanceHtml(note.tail));
   const last = Math.max(0, pages.length - 1), at = Math.max(0, Math.min(last, ctx.at?.i || 0)), age = Math.max(0, ctx.at?.age || 0);

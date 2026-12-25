@@ -25,6 +25,18 @@ const draw = (text, o = {}) => vn.renderVnMessage(text, { cfg: CFG, n: 1, assetS
 /** 묶음마다 [보일 층, 읽을 글] — 우리가 넣은 상자는 뺀다 */
 const pagesOf = (text) => { const h = draw(text), t = h.html.split(/<div class="sim-vn-pg sim-vn-pg-\d+[^"]*">/).slice(1).map((x) => x.split('<div class="sim-status">')[0].replace(/<div class="sim-vn-(?:gap|cut|who|inline)">.*?<\/div>/g, '').replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim()); return h.pages.map((p, i) => [p.layer, t[i]]); };
 
+// ── 묶음 ── 말줄임표뿐인 대사가 구분선처럼 다음 글에 붙어, 두 사람의 말이 한 쪽에 뭉쳤다
+{
+  const n = (x) => pagesOf(`가.\n\n${x}\n\n나.`).length;
+  eq('★ 말줄임표 · 물음표뿐인 대사도 제 그림과 제 쪽이 있다', pagesOf(say(['ann', 'calm', '……'], ['bea', 'calm', '왜 그래?'], ['ann', 'sad', '?!'], ['bea', 'smile', '앉아.'])), [[0, '"……"'], [1, '"왜 그래?"'], [2, '"?!"'], [3, '"앉아."']]);
+  eq('★ 따옴표 없는 것도', ['……', '...', '…', '?', '?!', '!!', '“ ”', '~', '～', '♥', '♡♡', '"—"'].filter((x) => n(x) !== 3), []);
+  eq('구분선은 다음 글에 붙는다', ['---', '***', '___', '* * *', '- - -', '◇', '◆ ◆ ◆', '✦', '⁂', '─────', '═══', '※', '☆★☆', '•', '<br>', '<hr>', '&nbsp;', '\u200b', '\ufeff', '✦\ufe0f'].filter((x) => n(x) !== 2), []);
+  eq('★ 카드에 없는 그림뿐인 덩이는 빈 쪽이 되지 않는다', pagesOf('가.\n\n<img="ann.angry">\n\n나.\n\n<img="cat.calm">').map((x) => x[1]), ['가.', '나.']);
+  eq('진짜 그림은 제 쪽 그대로 · 카드를 못 읽었으면 가리지 않는다', [n('<img src="data:,x">'), draw('가.\n\n<img="cat.calm">\n\n나.', { assetSet: null }).pages.length], [3, 3]);
+}
+// ── 한 줄로 여닫은 코드 ──
+eq('★ 한 줄 ```글```은 울타리가 아니다 — 닫는 줄을 안 붙인다', vn.balanceHtml('가\n\n```[경고] 산소```\n\n나'), '가\n\n```[경고] 산소```\n\n나');
+eq('여는 줄뿐인 울타리는 예전처럼 닫는다', ['```\n글', '```js\n글', '~~~\n글', '````\n```\n글'].map((t) => vn.balanceHtml(t)), ['```\n글\n```', '```js\n글\n```', '~~~\n글\n~~~', '````\n```\n글\n````']);
 // ── 패널 단추 ── id가 한글이거나 빈칸이 있는 상점은 상태창의 단추를 눌러도 아무 일이 없었다
 {
   const S = BOT(), cls = (key) => /class="([^"]*sim-hitopen[^"]*)"/.exec(renderStatusHtml(S, engine.initState(S), null, null, { opens: [{ key, label: 'x' }] }))[1], hit = (key) => decodeHitClass(cls(key).split(' ').map((c) => 'x-risu-' + c).join(' '));
@@ -119,6 +131,12 @@ const FIVE = say(['ann', 'smile', '첫 대사'], ['bea', 'calm', '둘째 대사'
     const job = (name, fn) => jobs.push(() => fn().catch((e) => ck(name, false, e.stack.split('\n').slice(0, 3).join(' | '))));
     const PART = process.argv[2];   // 하나만 볼 때: node 테스트/test-review12-vn.js <이름 일부>
     const it = (name, fn) => { if (!PART || name.includes(PART)) job(name, fn); };
+
+    // ── 한 줄로 여닫은 코드 ── 그 줄 하나가 상태창과 단추를 코드로 만들어 버렸다
+    it('한 줄 코드', async () => {
+      const p = await open({ chats: [{ id: 'a', message: [{ role: 'user', data: 'ㄱ' }, { role: 'char', data: '문이 열렸다.\n\n```[경고] 산소 부족```\n\n"들어가자."\n\n⟦simcore:1⟧' }] }] });
+      eq('★ 한 줄 ```글```이 있어도 상태창과 단추 칸이 제자리', await p.evaluate((d) => { const m = document.querySelector('[data-chat-index="1"]'); return [m.querySelectorAll(`${d}sim-status`).length, m.querySelectorAll(`${d}sim-vn-btns`).length, m.querySelectorAll('pre').length]; }, DOT), [1, 1, 0]); await p.close();
+    });
 
     // ── 패널 단추 ──
     const SHOPS = ['대장간', 'black market', 'store'], MARKET = BOT({ top: { vars: [...BOT().vars, { id: 'gold', label: '돈', type: 'int', init: 100, min: 0, max: 9999 }, { id: 'bag', label: '가방', type: 'list', init: [], maxItems: 20 }], shops: SHOPS.map((id) => ({ id, label: id, icon: '🛒', currency: 'gold', buyTo: 'bag', categories: ['물건'] })), statusUI: { mode: 'auto', panels: true, groups: [{ label: '상태', items: [{ var: 'hp' }] }] } } });

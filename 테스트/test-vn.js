@@ -752,7 +752,7 @@ if (SHOW_SRC && FULL_SRC) {
   });
   ck('⑦ 이 구간은 확인창을 안 띄운다', !/Risuai\.alert|alertConfirm|confirm\(/.test(SHOW_SRC + FULL_SRC), '');
   ck('⑦ 세션이 바뀌면 걷는다 (전송마다가 아니라)', /if \(session !== was\) await vnFsOff\(\)/.test(src), '');
-  ck('⑦ 언로드 · 제거에서 걷는다', /onUnload\(\(\) => \{\s*const vnOff = vnFsOff\(true\);[\s\S]*?return vnOff;/.test(src) && src.slice(src.indexOf("getElementById('sc-uninstall').onclick"), src.indexOf("getElementById('sc-uninstall').onclick") + 2600).includes('vnFsOff()'), '');
+  ck('⑦ 언로드 · 제거에서 걷는다', /onUnload\(\(\) => \{\s*const vnOff = vnFsOff\(true\);[\s\S]*?return Promise\.all\(\[vnOff, /.test(src) && src.slice(src.indexOf("getElementById('sc-uninstall').onclick"), src.indexOf("getElementById('sc-uninstall').onclick") + 2600).includes('vnFsOff()'), '');
   ck('⑦ 클릭 조작이 켜진 직후 [⛶]를 보인다', /hitState = 'on';[\s\S]{0,300}vnRevealFs\(\)/.test(src), '');
   ck("⑦ 클릭 처리에 'vn' 갈래 · 찾는 자리", /hit\.kind === 'vn'\) await act\(\(\) => vnOnHit\(hit\)/.test(src) && src.includes('await vnHitRoot(ev.clientX, ev.clientY, used)'), '');
   ck('⑦ 진단 자리', src.includes('id="sc-vnstate"') && src.includes("getElementById('sc-vnstate')"), '');

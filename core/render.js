@@ -291,7 +291,7 @@ function decodeHitClass(className) {
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitsug-(\d+)/); // 다음 행동 제안 칩 (v0.43, 조작줄 전용)
   if (m) return { kind: 'suggest', idx: Number(m[1]) };
   if (/(?:^|\s)(?:x-risu-)?sim-hitaux-again(?=\s|$)/.test(s)) return { kind: 'aux', op: 'again' };   // [🔄 다시 반영] (v1.58.0, 조작줄 전용)
-  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitvn-(fs|hide|menu|swap|read|snd|bgm|back|chat|say|btn)(?:-(\d+))?(?=\s|$)/); // VN 무대의 단추 (v1.29.0)
+  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitvn-(fs|hide|menu|swap|read|snd|bgm|redo|back|chat|say|btn)(?:-(\d+))?(?=\s|$)/); // VN 무대의 단추 (v1.29.0)
   if (m) return m[1] === 'btn' ? { kind: 'vn', op: 'btn', idx: Number(m[2]) } : { kind: 'vn', op: m[1] };
   return null;
 }

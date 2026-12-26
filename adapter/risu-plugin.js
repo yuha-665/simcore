@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.59.0
-//@display-name SimCore (시뮬 엔진) v1.59.0 🩺 전체 점검
+//@version 1.60.0
+//@display-name SimCore (시뮬 엔진) v1.60.0 ↻ 전체화면 리롤
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -2865,7 +2865,10 @@
   } catch { /* 전역이 막힌 환경 */ }
   // ── 동적 시트 끝 ──
 
-  await Risuai.addRisuScriptHandler('input', async (content) => {
+  // 건 훅을 적어 두었다가 물러날 때 거둔다 (v1.60.0) — 리수는 플러그인을 갈아 끼울 때 옛 훅을 안 지운다. 없어진 우리를 기다리느라, 업데이트한 뒤 새로고침할 때까지 답이 안 왔다
+  const hooked = [], hook = Object.fromEntries(['addRisuScriptHandler', 'addRisuReplacer'].map((add) => [add, async (name, f) => { await Risuai[add](name, f); hooked.push([add.replace('add', 'remove'), name, f]); }]));
+
+  await hook.addRisuScriptHandler('input', async (content) => {
     turnNo++;   // 새 유저 글 (v1.59.0) — 뒤에서 돌던 [다시 반영]은 여기서부터 낡은 것이다
     // 리수는 답을 만드는 동안 새 글을 안 받는다 — 확정을 기다리는 응답이 아니면 앞 턴은 답 없이 끝난 것이다(오류 · 정지). 아래 로드가 앞 응답의 상태로 되세운다
     if (!outSettle && !outSettleRunning) { if (turn) turn.done = true; turnBusy = false; }
@@ -3033,7 +3036,7 @@
     return messages.filter((m) => !(m && typeof m.content === 'string' && !m.content.trim()));
   }
 
-  await Risuai.addRisuReplacer('beforeRequest', async (messages, type) => {
+  await hook.addRisuReplacer('beforeRequest', async (messages, type) => {
     // 마커 제거만 전 타입 공통 — ⟦simcore:N⟧이 모듈의 줄번호 계산이나 번역문에 새면 안 된다.
     // try 바깥이므로 여기서 던지면 앱의 모든 요청이 죽는다. 타입을 확인하고 만진다.
     // 번역 요청만은 뗀 번호를 기억해 둔다 — afterRequest가 결과 끝에 도로 붙인다 (v1.10.2).
@@ -3152,7 +3155,7 @@
   // 안 건드린다. 호출부(request.ts)에 try/catch가 없으니 안에서 던지지 않는다. 옛 리수엔 이 훅 이름이 없어
   // 등록이 던질 수 있다 — 그러면 되붙이기만 조용히 포기한다(나머지 기능은 그대로).
   try {
-    await Risuai.addRisuReplacer('afterRequest', async (content, type) => {
+    await hook.addRisuReplacer('afterRequest', async (content, type) => {
       if (type !== 'translate' || typeof content !== 'string') return content;
       try { return trRestore(content); } catch (e) {
         console.log('[simcore] 번역 마커 되붙이기 실패:', e?.message ?? e);
@@ -3533,7 +3536,7 @@
     if (turn) { turn.no = ++turnNo; newest.set(turn.sess.store.p, turn.no); turnBusy = true; turnBusyAt = Date.now(); }
     return turn;
   }
-  await Risuai.addRisuScriptHandler('output', async (content) => {
+  await hook.addRisuScriptHandler('output', async (content) => {
     if (nonTurnRequest) return content; // 이어쓰기·루아 LLM()·미리보기의 응답 — 정산하면 send 스냅샷 재계산으로 그 뒤 조작이 사라진다 (v1.14.10)
     const t = turn && !(turn.loose && turn.done) ? turn : turnFromView();   // 보낼 때 잡은 채팅 — 지금 보고 있는 채팅이 아니다 (v1.59.0)
     if (!t) { turnBusy = false; return content; }
@@ -4240,7 +4243,7 @@
         cast: onAir ? { live: onAir.live, chat: onAir.chat, drip: n >= last && castDrip?.s === session ? castDrip : null, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok } : null,
         aired: !!onAir || session.current.stream?.seq > 1,   // 방송을 한 적이 없는 채팅에는 방송 CSS를 안 싣는다 (v1.59.0)
         at: (x) => vnSeat(mem, n, last, x), more: turnBusy && n >= last,
-        fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged, menu: vnFs.menu, mute: vnFs.mute, level: vnFs.bgm?.level } : null,
+        fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged, menu: vnFs.menu, redo: vnFs.redo?.n === n, mute: vnFs.mute, level: vnFs.bgm?.level } : null,
       });
       const late = r.pages[r.pages.length - 1]?.late;
       if (late) late.t = Date.now();
@@ -4256,7 +4259,7 @@
   // ── VN 전체화면 ── (v1.29.0, 확장층 — docs/design-권한-단계.md) 마지막 VN 메시지의 틀을 채팅 칸에 고정한다.
   // 플레이어가 [⛶]를 누르는 것이 곧 허가다: 누르기 전엔 메인 화면에 아무것도 안 쓰고, [▭] · 채팅 전환 · 언로드 · 제거에서 전부 걷는다.
   // 리수바드는 fixed를 화면이 아니라 어느 조상(main[data-chat-pane], contain:layout)에 가둔다 — 놓인 자리를 재서 어긋난 만큼 메운다.
-  const VN_FULL = ['sim-vn-full', 'sim-vn-hidebox', 'sim-vn-center', 'sim-vn-paged', 'sim-vn-menuon', 'sim-vn-mute', 'sim-vn-mu-low', 'sim-vn-mu-off', 'sim-vn-mu-high'];
+  const VN_FULL = ['sim-vn-full', 'sim-vn-hidebox', 'sim-vn-center', 'sim-vn-paged', 'sim-vn-menuon', 'sim-vn-redoon', 'sim-vn-mute', 'sim-vn-mu-low', 'sim-vn-mu-off', 'sim-vn-mu-high'];
   let vnSyncing = null;
   /**
    * 리수에게 물은 것의 답을 ms까지만 기다린다 (v1.34.0). 답은 드물게 영영 안 온다 — 그때 기다리는 채로 두면 클릭 잠금 · 순찰이 안 풀려
@@ -4335,6 +4338,40 @@
     return { left: c.left, top: c.top, width: c.width, height: Math.max(120, bottom - c.top), strip };
   }
 
+  /**
+   * ↻ 리롤 (v1.60.0, 유저 요청) — 전체화면은 메시지 밑의 리롤 단추를 덮는다. 플러그인은 리수의 단추를 대신 누를 수 없다(화면 요소에 click이 없다). 그래서 메뉴를 펼친 동안
+   * 리수의 진짜 단추를 안 보이게 우리 칸 위에 얹어 둔다 — 누르면 리수가 평소처럼 리롤한다(되묻기 · 앞 답 보관 · 실패하면 되돌리기가 다 리수의 것이다). 접거나 끄면 제자리로.
+   * 순찰이 0.2초마다 다시 본다: 창 크기가 바뀌거나 리수가 단추를 새로 그리면 어긋난다. 답을 만드는 중이거나 단추를 못 찾으면 칸을 숨긴다.
+   */
+  async function vnRedo(me, frame) {
+    if (me.redoing || (!me.menu && !me.redo)) return;
+    const used = [], here = () => vnFs === me && me.menu, was = me.redo;
+    me.redoing = true;
+    try {
+      // 옆에 같은 이름의 ›(다음 답)도 있다 — 마지막 것이 순수한 리롤이다. 첫 글(-1)의 것은 다른 인사말로 넘기는 단추라 뺀다
+      const el = here() && !turnBusy && frame.n >= 0 ? (await vnList(hitDoc, `[data-chat-index="${frame.n}"] .button-icon-reroll`, used)).pop() : null;
+      if (el && here()) {
+        if (was?.n !== frame.n || !/sim-vn-redoon/.test(frame.cls || '')) await vnSetClass(frame.el, 'sim-vn-redoon', true);
+        const item = await vnPart(frame.el, 'sim-vn-redo', used), [r, b, css] = await Promise.all([item?.getBoundingClientRect(), el.getBoundingClientRect(), safeCall(el, 'getStyleAttribute')]);
+        if (r?.width > 0 && here()) {
+          if (['left', 'top', 'width', 'height'].some((k) => Math.abs(r[k] - b[k]) > 1) || !/opacity/.test(css || '')) await el.setStyleAttribute(`position:fixed!important;display:block!important;left:${r.left - me.comp.x}px;top:${r.top - me.comp.y}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:41;opacity:0;cursor:pointer`);
+          me.redo = { n: frame.n, el, box: r };
+          used.splice(used.indexOf(el), 1);
+          if (was) vnFree([was.el]);
+        }
+        if (here()) return;
+      }
+      if (me.redo) await vnRedoOff(me);
+      if (/sim-vn-redoon/.test(frame.cls || '') || was) await vnSetClass(frame.el, 'sim-vn-redoon', false);
+    } catch (e) { console.log('[simcore] VN 리롤 단추:', e.message); }
+    finally { me.redoing = false; vnFree(used); }
+  }
+  async function vnRedoOff(me) {
+    const r = me.redo;
+    me.redo = null;
+    if (r) { try { await r.el.setStyleAttribute(''); } catch { /* 리롤하며 그 글째로 없어졌다 */ } vnFree([r.el]); }
+  }
+
   /** 한 번 맞추기 — 가장 큰 번호의 틀을 칸에 고정하고 나머지는 숨긴다. 200ms마다 돈다(창 크기 · 새 메시지 · 다시 그리기) */
   function vnSync() {
     if (!vnFs || !hitDoc) return Promise.resolve();
@@ -4390,7 +4427,7 @@
           // 메시지 안에서 보던 글을 전체화면으로 — 서 있던 그림은 이미 움직였다. 소리를 기다리게 하면 자세가 풀리고 또 튄다 (v1.44.0)
           if (me.snd && !/sim-vn-full/.test(top.cls)) { const seen = await vnPart(top.el, `sim-vn-l-${me.paged ? vnMem().pages.get(top.n)?.[vnMem().at.get(top.n)?.i ?? 0]?.layer ?? 0 : 0}`, used); if (seen) await vnSetClass(seen, 'sim-vn-was', true); }
           await place();
-          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden && !me.live], ['sim-vn-center', me.center && !me.live], ['sim-vn-paged', me.paged], ['sim-vn-menuon', me.menu], ...(me.snd ? [['sim-vn-mute', me.mute]] : []), ...(me.bgm ? ['low', 'off', 'high'].map((x) => [`sim-vn-mu-${x}`, me.bgm.level === x]) : [])]) await vnSetClass(top.el, c, on);
+          for (const [c, on] of [['sim-vn-full', true], ['sim-vn-hidebox', me.hidden && !me.live], ['sim-vn-center', me.center && !me.live], ['sim-vn-paged', me.paged], ['sim-vn-menuon', me.menu], ['sim-vn-redoon', me.redo?.n === top.n], ...(me.snd ? [['sim-vn-mute', me.mute]] : []), ...(me.bgm ? ['low', 'off', 'high'].map((x) => [`sim-vn-mu-${x}`, me.bgm.level === x]) : [])]) await vnSetClass(top.el, c, on);
           me.pins++;
           if (gone()) return;
           const r = await top.el.getBoundingClientRect();
@@ -4404,6 +4441,8 @@
             if (now) await now.scrollIntoView({ behavior: 'auto', block: 'start' });
           }
         }
+        if (/sim-vn-menuon/.test(top.cls) !== me.menu && !gone()) await vnSetClass(top.el, 'sim-vn-menuon', me.menu);   // 리롤을 누르면 그 글이 없어지고 앞 글이 선다 — 펼쳐진 채로 (v1.60.0)
+        if (!gone()) await vnRedo(me, top);
         const at = vnMem().at.get(top.n), pages = vnMem().pages.get(top.n);
         if (me.paged && at && pages?.length && !gone()) {   // ▼ — 끝까지 읽은 뒤에 뒤가 더 왔으면 다시 보인다 (v1.59.0)
           const done = at.i >= pages.length - 1;
@@ -4621,11 +4660,14 @@
       try { me.end = await hitDoc.addEventListener('scrollend', () => { vnEnd(me); }, true); } catch { /* 순찰로 */ }
       if (vnFs !== me) { vnUnend(me); return; }
     }
+    try { me.down = await hitDoc.addEventListener('pointerdown', (e) => { const p = me.pin, x = p && e.clientX - p.left - me.comp.x, y = p && e.clientY - p.top - me.comp.y; me.over = p && x >= 0 && y >= 0 && x <= p.width && y <= p.height ? vnWithin(vnCovered(e.clientX, e.clientY), 600, '덮은 창').catch(() => false) : null; }, true);   // 무대 밖(조작줄 · 입력창)은 hitBox가 가린다
+    } catch { /* 못 거는 곳에서는 예전처럼 */ }
+    if (vnFs !== me) { vnUnend(me); return; }
     me.timer = setInterval(vnSync, 200);
     await vnSync();
     vnWake();
   }
-  const vnUnend = (me) => { if (me.end && hitDoc) { try { Promise.resolve(hitDoc.removeEventListener('scrollend', me.end, true)).catch(() => {}); } catch { /* 이미 없다 */ } me.end = null; } };
+  const vnUnend = (me) => { for (const [k, type] of [['end', 'scrollend'], ['down', 'pointerdown']]) if (me[k] && hitDoc) { try { Promise.resolve(hitDoc.removeEventListener(type, me[k], true)).catch(() => {}); } catch { /* 이미 없다 */ } me[k] = null; } };
   /** 묶음 읽기가 화면에 막 켜졌다 — 지금 묶음의 글이 이제부터 켜진다 */
   function vnWake() {
     const at = vnFs?.paged && vnMem().at.get(vnFs.n);
@@ -4653,6 +4695,7 @@
     try {
       if (vnSyncing) await vnSyncing;
       vnFree([was.bar]);
+      await vnRedoOff(was);
       await vnClear(() => true);
       // 걷기 직전에 훅이 만든 고정 HTML이 이제야 화면에 들어올 수 있다 — 조금 뒤 남은 것만 한 번 더
       setTimeout(() => { vnClear((f) => /sim-vn-full/.test(f.cls)).catch(() => {}); }, 600);
@@ -4680,6 +4723,7 @@
     }
     if (hit.op === 'back') { await vnTurn(-1); return; }
     if (hit.op === 'read') { await vnRead(); return; }
+    if (hit.op === 'redo') return;   // 얹기 전에 눌렀다 — 아직 아무 일도 안 났다. 얹힌 뒤의 것은 onDocClick이 자리로 안다
     /** 지금 글의 틀에 클래스를 — 다 쓰면 놓는다 */
     const paint = async (list) => { const used = []; try { const f = await vnFrame(vnFs?.n ?? -1, used); if (f) for (const [c, on] of list) await vnSetClass(f.el, c, on); } finally { vnFree(used); } };
     if (hit.op === 'bgm') {   // 보통 → 작게 → 꺼짐 → 크게
@@ -4694,8 +4738,27 @@
     const [k, c] = { menu: ['menu', 'sim-vn-menuon'], swap: ['center', 'sim-vn-center'], hide: ['hidden', 'sim-vn-hidebox'], snd: ['mute', 'sim-vn-mute'] }[hit.op];
     const on = vnFs[k] = !vnFs[k];
     await paint([[c, on]]);
+    if (k === 'menu') { const used = [], me = vnFs; try { const f = me && await vnFrame(me.n, used); if (f) await vnRedo(me, f); } finally { vnFree(used); } }   // ↻ 리롤 — 펼치면 얹고, 접으면 돌려놓는다
     const keep = { swap: [vnLayoutKey(), on ? 'center' : 'right'], snd: [vnSoundKey(), on ? 'off' : 'on'] }[hit.op];
     if (keep) { try { await Risuai.pluginStorage.setItem(...keep); } catch { /* 기억만 못 한다 */ } }
+  }
+
+  /**
+   * 무대를 덮은 리수의 창(되묻기 · 알림)을 누르나 (v1.60.0) — [취소]를 눌렀는데 뒤의 대사가 넘어갔다. 그런 창은 누르는 순간 닫혀서, 클릭을 받고 물으면 벌써 없다 —
+   * 누르기 시작할 때(pointerdown) 마우스 바로 밑의 것이 무엇인지 물어 둔다. 우리 무대도 아니고 무대를 품은 상자도 아닌 것이 그 자리에 있거나, 묻는 사이 없어졌으면 덮인 것이다.
+   */
+  async function vnCovered(x, y) {
+    const used = [], OURS = '[class*="sim-vn-full"]';
+    try {
+      const [own, over] = await Promise.all([hitDoc.querySelector(`${OURS}:hover`), hitDoc.querySelectorAll(':hover')]);
+      used.push(own, over);
+      if (own) return false;
+      const n = await over.length(), leaf = n ? await over.at(n - 1) : null;
+      used.push(leaf);
+      const r = leaf && await leaf.getBoundingClientRect(), holds = leaf && await leaf.querySelector(OURS);
+      used.push(holds);
+      return !!r && !holds && (!(r.width > 0 || r.height > 0) || (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom));
+    } catch { return false; /* 물을 길이 없는 리수 */ } finally { vnFree(used); }
   }
 
   /**
@@ -4834,7 +4897,7 @@
   // ── VN 전체화면 끝 ──
 
   // ── ④ 표시: 마커 → 상태창 HTML ────────────────────────────
-  await Risuai.addRisuScriptHandler('display', async (content) => {
+  await hook.addRisuScriptHandler('display', async (content) => {
     if (Date.now() > calmUntil && !turnOf(session)) unsure = true;   // 채팅을 막 옮긴 화면이면 그 채팅부터 읽는다 (v1.27.1 — syncToView). 마커가 있는 글만 — 메시지마다 위치를 묻지 않게
     if (hasMarker(content)) await capWait(syncToView(), VIEW_SYNC_CAP_MS);
     else { const first = await startStatus(content); if (first) return vnMod.dropCues(content) + '\n\n' + first; }   // 새 채팅의 인사말 (v1.49.0)
@@ -7648,6 +7711,14 @@
     try {
       if (!session || !schema || !hitDoc || panelVisible) return; // 우리 전체화면 패널이 덮는 동안은 무시
       if ((ev.button ?? 0) !== 0) return;
+      const redo = vnFs?.redo?.box, over = vnFs?.over;
+      if (redo && ev.clientX >= redo.left && ev.clientX <= redo.left + redo.width && ev.clientY >= redo.top && ev.clientY <= redo.top + redo.height) {   // ↻ 리롤 — 리수의 단추가 벌써 눌렸다. 글이 바뀌는 중이라 화면에 묻지 않고 메뉴만 접는다 (v1.60.0)
+        vnFs.menu = false;
+        await vnRedoOff(vnFs);
+        await vnSync();
+        return;
+      }
+      if (over) { vnFs.over = null; if (await over) return; }
       const root = vnFs ? await vnHitRoot(ev.clientX, ev.clientY, used) : await hitBox(ev.clientX, ev.clientY, used);   // VN 전체화면이면 눌린 칸 하나만 (v1.29.0)
       if (!root && vnFs) { await vnTurn(1); return; }   // 대사창 — 다음 자리로 (v1.33.0)
       const els = root ? await root.querySelectorAll(HIT_ANY) : [];
@@ -11012,7 +11083,7 @@ count(목록)  has(목록, "항목")</pre>
     try { delete globalThis.__simcoreDrainTurn; } catch { /* 전역이 막힌 환경 */ }
     try { delete globalThis.__simcoreBundle; } catch { /* 전역이 막힌 환경 */ }
     console.log('[simcore] 언로드');
-    return vnOff;
+    return Promise.all([vnOff, ...hooked.map(async ([drop, name, f]) => { try { await Risuai[drop](name, f); } catch { /* 거두는 길이 없는 리수 */ } })]);
   });
   // 부팅 로드는 이 파일 아래쪽의 이름들이 서기 전에 돈다 — 모듈 팩 · 조작줄 · 클릭 조작 · 첫 화면 끼우기가 그때마다 조용히 실패하고, 다음 로드(채팅을 옮기거나 말을 보낼 때)까지 안 켜졌다.
   // 다 선 지금 그 넷만 다시 한다 (v1.50.0 — 플러그인을 통째로 크롬에 띄운 시험이 잡았다)

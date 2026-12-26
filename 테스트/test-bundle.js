@@ -91,6 +91,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ck('세이브 페이지에 번들 카드', src.includes('sc-bundle-export') && src.includes('sc-bundle-apply')
     && src.includes('sc-bundle-revert'), '');
   ck('백업 키 규약', src.includes("'sim:bundle-backup:'"), '');
+  ck('★ 훅은 전부 hook으로 건다 — 물러날 때 거둘 수 있게 (v1.60.0)', !/Risuai\.addRisu(ScriptHandler|Replacer)\(/.test(src) && (src.match(/await hook\.addRisu/g) || []).length === 5, '');
   ck('onUnload에서 배수구 정리', src.includes('delete globalThis.__simcoreBundle'), '');
   ck('2단 확인 (패널 안 — host alert 금지 규칙)', src.includes('한 번 더 누르면 적용'), '');
 }

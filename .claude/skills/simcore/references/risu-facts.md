@@ -430,6 +430,11 @@ char라 전부 걸러진다. (`runLLMModel`은 1.8.1에선 replacer 루프가 �
   (length−1). 턴으로 처리하면 교환 하나에 턴이 두 번 넘어간다. 위 규칙(마지막이 char)으로 같이 걸러지고 output도 건드리지 않는다.
 - **생성 중에 옮기기** (리스바드 1.1.4 빌드를 읽음, 2026-12-26 · 앱에서 눌러 보지는 않음): 캐릭터 목록을 눌러 옮기는 길(`changeChar`)은 doingChat이면
   아무 말 없이 돌아간다. 같은 봇의 채팅을 옮기는 길(`changeChatTo`, 채팅 목록 누르기)에는 그 검사가 없다 — 보낸 채팅과 보는 채팅은 여기서 갈린다.
+- **플러그인은 리수의 단추를 못 누른다** (리수바드 1.1.12, 2026-12-26 앱을 띄워 확인): 화면 요소에 `click` · `dispatchEvent`가 없다(`focus`뿐). 대신 진짜 단추에 `position:fixed`를 적어 우리 칸 위에 얹으면
+  유저가 누르는 것이 곧 그 단추다 — 메시지 밑 단추 줄에서 `main`까지 가두는 상자가 없다(`main`은 contain:layout이라 자리를 그만큼 뺀다). 리롤은 `.button-icon-reroll`이 둘(› 다음 답 · ↻)이고 마지막 것이 순수한 리롤이다.
+- **플러그인을 갈아 끼우면 옛 훅이 남는다** (같은 앱에서 빈 플러그인으로도 재현): 리수가 없어진 플러그인의 `beforeRequest`를 기다려 새로고침할 때까지 답이 안 온다. `onUnload`에서 `removeRisuReplacer` · `removeRisuScriptHandler`로 거두면 안 멈춘다 — 훅은 어댑터의 `hook`으로만 건다(test-bundle이 본다).
+- **리수의 창은 누르는 순간 닫힌다** — 클릭을 받고 `:hover`를 물으면 벌써 밑의 것이다. 덮였는지는 `pointerdown`에 묻는다(v1.60.0 `vnCovered`).
+- **리수바드를 빈 세이브로 따로 띄울 수 있다**: 앱 폴더를 `save` 없이 복사하고 `RISUBARD_DATA_ROOT` · `PORT`를 주면 된다. 모델을 `echo_model`로 두면 `echoMessage`가 그대로 답이 된다 — 진짜 앱에서 단추를 눌러 볼 수 있다.
 - **리롤 단축키** (같은 빌드를 읽음): 기본값 Ctrl+Alt+R이 화면 속 `[data-hotkey-action="reroll"]`(마지막 답의 리롤 단추)을 대신 누른다. 단추가 우리 전체화면 무대에 가려 있어도 문서에는 있다.
 - **포켓리스 지연 로딩**: 채팅·캐릭터 전환은 `chatPage`를 먼저 바꾸고 본문을 비동기로 채운다. 그동안 `getChatFromIndex`는
   `{ message: [], id: <진짜 id>, _placeholder: true }`를 준다. 이걸 빈 채팅으로 믿으면 initState로 고정된다 — `_placeholder`면 다음 틱에 다시.

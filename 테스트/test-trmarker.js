@@ -26,7 +26,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ck('★ translate가 아니면 그대로 돌려준다 (타입 가드가 첫 줄)',
     /addRisuReplacer\('afterRequest', async \(content, type\) => \{\s*if \(type !== 'translate' \|\| typeof content !== 'string'\) return content;/.test(src), '');
   ck('등록이 던져도 부팅이 안 죽는다 (옛 리수엔 이 훅 이름이 없다)',
-    /try \{\s*await Risuai\.addRisuReplacer\('afterRequest'/.test(src), '');
+    /try \{\s*await hook\.addRisuReplacer\('afterRequest'/.test(src), '');
   ck('★ 떼기는 그대로 — beforeRequest의 전 타입 마커 제거가 남아 있다',
     // v1.22.1 — 표지가 든 메시지만 손댄다(남의 요청 끝 공백까지 자르던 것). 표지가 든 메시지는 여전히 전 타입에서 뗀다
     /if \(m && typeof m\.content === 'string' && m\.content\.includes\('⟦'\)\) m\.content = stripMarkers\(m\.content\);/.test(src), '');

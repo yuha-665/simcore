@@ -17,7 +17,7 @@ const TURN = ['applyLate', 'pollLuaBridge', 'input', 'loadForCurrentCharInner', 
 {
   /** 그 자리를 감싼 처리기 — { name, own: 머리부터 그 자리까지 } */
   const inside = (i) => {
-    const before = ADAPTER.slice(0, i), at = (...k) => Math.max(...k.map((x) => before.lastIndexOf(x))), top = at('\n  async function ', '\n  function ', '\n  await Risuai.addRisu');
+    const before = ADAPTER.slice(0, i), at = (...k) => Math.max(...k.map((x) => before.lastIndexOf(x))), top = at('\n  async function ', '\n  function ', '\n  await hook.addRisu');
     return { name: (/function (\w+)|addRisu\w+\('(\w+)'/.exec(before.slice(top)) || []).slice(1).find(Boolean), own: before.slice(Math.max(top, at('async () => {', 'async (name) => {'))) };
   };
   const bad = [], seen = [];

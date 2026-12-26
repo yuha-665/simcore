@@ -26,7 +26,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     src.includes('const turnLocked = () => turnBusy && Date.now() - turnBusyAt < 120000;')
     && /async function syncToViewOnce\(force = false\) \{\n\s*const sig = await readSwitchSig\(\);/.test(src), '');
   ck('★ display 훅은 마커가 있을 때만, 상한을 두고 따라잡는다', src.includes("addRisuScriptHandler('display', async (content) => {")
-    && /addRisuScriptHandler\('display', async \(content\) => \{\n[^\n]*\n\s*if \(hasMarker\(content\)\) await capWait\(syncToView\(\), VIEW_SYNC_CAP_MS\);/.test(src), '');
+    && /addRisuScriptHandler\('display', async \(content\) => \{\n\s*if \(hasCssSlot\(content\)\) return cssServe\(content\);[^\n]*\n[^\n]*\n\s*if \(hasMarker\(content\)\) await capWait\(syncToView\(\), VIEW_SYNC_CAP_MS\);/.test(src), '');
   ck('★ 따라잡기는 폴링이 본 자리가 아니라 세운 자리와 댄다 (본문 적재 전 사본)', src.includes('if (sig === viewSig && !placeholderRetry && !force) return;')
     && src.includes('viewSig = placeholderRetry ? null : loadSig;'), '');
   ck('★ 지난 창 적재는 읽는 사이 채팅이 바뀌면 버린다', src.includes('if (st && cache === histStates) histPut(idx, st);'), '');

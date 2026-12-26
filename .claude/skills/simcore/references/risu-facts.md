@@ -186,6 +186,15 @@ overflow:hidden 앱 컨테이너까지 스크롤되어 **화면 전체가 밀리
 - **플러그인 본문은 위에서부터 돈다** — 부팅 때의 `await loadForCurrentChar()`는 그 아래 `let`이 서기 전이라, 거기 기대는 것(클릭 조작 · 조작줄 · 모듈 팩 · 첫 화면 끼우기)은 던지고 조용히 넘어간다. 파일 맨 끝에서 다시 한다(v1.50.0). 새 준비 작업을 로드에 얹으면 끝에도 같이 적을 것. 잡은 시험 = `테스트/test-start.js`(플러그인을 통째로 크롬에 띄운다).
 - **새 채팅은 맨 앞(0번)에 생긴다** — 0번을 보고 있었으면 캐릭터 번호 · 채팅 번호가 그대로라 위치 폴링으로는 안 보인다. 채팅 id를 봐야 한다(어댑터 `syncToViewOnce(true)`).
 
+## 배경 임베딩은 언제 어떻게 그려지나 (2026-12-26, 리스바드 1.1.12 번들 · 포켓리스 1.8.1 소스)
+
+- `BackgroundDom` — 화면 모양(기본 · waifu · waifuMobile) 셋 다에 한 번. `{#key $ReloadGUIPointer}` 안에서 `ParseMarkdown(CBS를 푼 backgroundHTML + '\n' + 모듈 배경, char, 'back')`.
+- **'back'도 display 훅을 탄다**(메시지 번호는 -1). 마크다운은 안 탄다. `<style>` 처리(`x-risu-` · `.chattext`)와 `{{raw::}}` 풀기는 메시지와 같다 — 그래서 배경의 CSS는 메시지에 걸리고, 배경 속 제 요소에는 안 걸린다(배경은 `.chattext` 밖이다).
+- 표시 결과의 기억(`getScriptCache`)은 플러그인 훅 **뒤**에 본다 — 같은 글을 다시 그려도 훅은 늘 불린다.
+- 다시 그려질 때 먼저 비운다. 메시지는 리스바드에서는 앞 모습을 둔 채 바꿔 그리고, 포켓리스에서는 같이 비운다.
+- 끝의 다섯 메시지는 글 수가 바뀔 때마다 다시 그린다(`idx > total - 6`). 리스바드에는 **쪽 보기**가 있어 옛 쪽을 열면 마지막 답이 화면에 없다.
+- 진짜 앱으로 시험하기: 빈 폴더에 `dist`를 junction으로 걸고 `package.json`을 베낀 뒤 그 폴더에서 `RISUBARD_DATA_ROOT=<빈 폴더> PORT=6099 RISU_UPDATE_CHECK=false RISU_TUNNEL_DISABLED=true bin/node.exe server/node/server.cjs` — 유저의 save · backups를 안 건드린다. 바꾼 뒤 5초쯤 있어야 저장된다.
+
 ## ★ 메시지 HTML은 마크다운을, <style>은 엄격한 CSS 해석기를 한 번 더 탄다 — 미리보기와 갈라지는 자리 (v1.21.3 실사)
 
 커뮤니티 제보(2026-11-03): "상태창 2열 그리드가 편집기 결과창에선 깔끔한데 채팅에선 찌그러진다, 탭 체크박스가 가끔 안 먹는다." RisuAI main

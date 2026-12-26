@@ -4,6 +4,7 @@
 //   리롤 — 원본을 떠 두고 응답을 뗀 뒤 다시 보낸다. 실패하거나 멈추면 원본(옛 id째)을 되돌린다. 되면 swipes에 쌓는다
 //   분기 — 앞 글을 베끼고 숨김 주석(role char)을 단 새 채팅을 맨 앞(0번)에 넣고 그리로 옮긴다
 //   그리기(screen) — 글이 달라졌거나 글 수가 바뀌면 끝의 다섯을 다시 그린다. 그린 것은 화면에 남고, 플러그인이 제자리에서 고쳐 쓸 수 있다
+//   배경(카드의 bg = 배경 임베딩) — 글과 같은 display 훅을 탄다. 채팅을 옮기거나 화면을 새로 그리면(w.redraw) 비웠다가 다시 채운다. w.bg = 지금 배경의 HTML
 // 시계는 둘 중 하나: 진짜 시계(플러그인의 타이머만 speed배 빠르게) / clock: true = 가상 시계 — w.pass(ms) · w.run(약속)이 시계를 밀고, 진짜로는 기다리지 않는다
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const SRC = fs.readFileSync(process.env.SIMCORE_BUNDLE || path.resolve(__dirname, '../../simcore.plugin.js'), 'utf8');
@@ -27,13 +28,13 @@ const fail = (t) => ({ type: 'fail', result: t });
 const text = (h) => String(h).replace(/<style>[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const el = () => new Proxy({ style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, children: [], appendChild() {}, append() {}, remove() {}, setAttribute() {}, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] }, { get: (t, k) => (k in t ? t[k] : undefined), set: () => true });
 
-/** opts: schema · chars [{ schema, chats, lore, … }] · store · llm(횟수, 글들) · arg(보조 경로) · click(화면 조작 허락) · screen(화면까지) · without(이 리수에 없는 API 이름들) · speed | clock · crash(앞 판을 정리 없이 죽인다) */
-async function boot({ schema, chars = [{}], store = new Map(), llm = () => ok({}), arg = 'aux', click = true, screen = false, without = [], speed: sp = 10, clock: virtual = false, crash = false } = {}) {
+/** opts: schema · chars [{ schema, chats, lore, … }] · store · llm(횟수, 글들) · arg(보조 경로) · click(화면 조작 허락) · screen(화면까지) · without(이 리수에 없는 API 이름들) · back(false = 배경을 안 그리는 리수, 숫자 = 그만큼 늦게) · speed | clock · crash(앞 판을 정리 없이 죽인다) */
+async function boot({ schema, chars = [{}], store = new Map(), llm = () => ok({}), arg = 'aux', click = true, screen = false, without = [], back = true, speed: sp = 10, clock: virtual = false, crash = false } = {}) {
   if (live?.unload && !crash) { try { await live.unload(); } catch { /* 앞 판 정리 */ } }
   speed = sp; skew = 0; clock = virtual ? { now: clock?.now ?? 1.8e12, n: 0, q: new Set() } : null;
   const w = { store, llm, arg, log: [], alerts: [], calls: [], strip: null, buttons: new Map(), sel: 0, busy: false, sent: null, reads: 0, lag: 0, db: { personas: [], selectedPersona: 0, modules: [], enabledModules: [] },
     chars: chars.map((c, i) => ({ chaId: c.chaId || 'c' + i, name: c.name || '봇' + i, triggerscript: c.triggerscript || [], globalLore: c.schema === null ? [] : [{ comment: LORE, content: J(c.schema || schema) }, ...(c.lore || [])],
-      chats: C(c.chats || [{ id: 'A', message: [] }]), chatPage: c.chatPage || 0, additionalAssets: c.assets || [], firstMessage: c.firstMessage, desc: c.desc })) };
+      chats: C(c.chats || [{ id: 'A', message: [] }]), chatPage: c.chatPage || 0, additionalAssets: c.assets || [], backgroundHTML: c.bg, firstMessage: c.firstMessage, desc: c.desc })) };
   live = w;
   w.cur = () => w.chars[w.sel]; w.chat = () => w.cur().chats[w.cur().chatPage];
   const hooks = w.hooks = {}, id = () => 'm' + (++ids);
@@ -44,16 +45,27 @@ async function boot({ schema, chars = [{}], store = new Map(), llm = () => ok({}
   w.run = async (p, max = 900000) => { let out = null; p.then((v) => { out = { v }; }, (e) => { out = { e }; }); const to = clock.now + max; await breathe(); while (!out) { if (!step(to)) throw new Error('끝나지 않는다: ' + String(p.what ?? '')); await breathe(); } if (out.e) throw out.e; return out.v; };
   // ── 화면 ── 글 열쇠 → { sig, html }
   const dom = w.dom = new Map(), painting = new Set();
+  let backSig = null; w.gui = 0; w.bg = ''; w.backs = 0;
+  const paintBack = () => {
+    const me = w.cur(), sig = back === false || !me.backgroundHTML ? '' : [me.chaId, w.gui, me.backgroundHTML].join('|');
+    if (sig === backSig) return;
+    backSig = sig; w.bg = ''; if (!sig) return;
+    w.backs++;
+    const p = (async () => { if (typeof back === 'number') await sleep(back); const h = await hooks.display(me.backgroundHTML); if (backSig === sig) w.bg = h; })(); painting.add(p); p.finally(() => painting.delete(p));
+  };
+  /** 화면을 통째로 새로 그린다 (ReloadGUIPointer) */
+  w.redraw = () => { w.gui++; w.paint(); };
   w.paint = () => {
     if (!screen || !hooks.display || live !== w) return;
+    paintBack();
     const me = w.cur(), ch = w.chat(), total = ch.message.length, seen = new Set();
     const put = (key, sig, data) => {
       seen.add(key); const old = dom.get(key); if (old?.sig === sig) return;
       const cell = { sig, html: old?.html ?? '' }; dom.set(key, cell);
       const p = hooks.display(data).then((h) => { if (dom.get(key) === cell) cell.html = h; }); painting.add(p); p.finally(() => painting.delete(p));
     };
-    if (me.firstMessage && total < 30) put(`greet|${me.chaId}|${ch.id}`, total < 5 ? total : 0, me.firstMessage);
-    ch.message.forEach((m, i) => { m.chatId ??= id(); if (i >= total - 30 && !m.isComment) put([me.chaId, ch.id, m.chatId, i, m.swipeId ?? 0, m.swipes?.length ?? 0].join('|'), `${i > total - 6 ? total : 0}|${m.data}`, m.data); });
+    if (me.firstMessage && total < 30) put(`greet|${me.chaId}|${ch.id}`, `${total < 5 ? total : 0}|${w.gui}`, me.firstMessage);
+    ch.message.forEach((m, i) => { m.chatId ??= id(); if (i >= total - 30 && !m.isComment) put([me.chaId, ch.id, m.chatId, i, m.swipeId ?? 0, m.swipes?.length ?? 0].join('|'), `${i > total - 6 ? total : 0}|${w.gui}|${m.data}`, m.data); });
     for (const k of [...dom.keys()]) if (!seen.has(k)) dom.delete(k);
   };
   w.painted = async () => { while (painting.size) await Promise.all([...painting]); };
@@ -127,9 +139,9 @@ async function boot({ schema, chars = [{}], store = new Map(), llm = () => ok({}
     chat().message.push(...tail); w.paint(); return true;
   };
   w.swipe = (k) => { const m = w.chat().message.findLast((x) => x.role === 'char' && !x.isComment); m.swipeId = k; m.data = m.swipes[k]; w.paint(); };
-  w.branch = (i) => { const c = C(w.chat()), from = c.id; c.id = 'br' + (++ids); delete c.isStreaming; c.message = c.message.slice(0, i + 1).map((m) => ({ ...m, chatId: id() })); c.message.push({ role: 'char', isComment: true, disabled: true, chatId: id(), data: `{{specialcomment::branchedfrom::${from}::채팅::x::}}` }); w.cur().chats.unshift(c); w.cur().chatPage = 0; w.paint(); return c; };
-  w.newChat = (cid) => { w.cur().chats.unshift({ id: cid, message: [] }); w.cur().chatPage = 0; w.paint(); };
-  w.go = (ca, ci = 0) => { w.sel = ca; w.chars[ca].chatPage = ci; w.paint(); };
+  w.branch = (i) => { w.gui++; const c = C(w.chat()), from = c.id; c.id = 'br' + (++ids); delete c.isStreaming; c.message = c.message.slice(0, i + 1).map((m) => ({ ...m, chatId: id() })); c.message.push({ role: 'char', isComment: true, disabled: true, chatId: id(), data: `{{specialcomment::branchedfrom::${from}::채팅::x::}}` }); w.cur().chats.unshift(c); w.cur().chatPage = 0; w.paint(); return c; };
+  w.newChat = (cid) => { w.gui++; w.cur().chats.unshift({ id: cid, message: [] }); w.cur().chatPage = 0; w.paint(); };
+  w.go = (ca, ci = 0) => { w.gui++; w.sel = ca; w.chars[ca].chatPage = ci; w.paint(); };
   /** 글을 지우거나 고친다 */
   w.edit = (f) => { f(w.chat().message); w.paint(); };
   // ── 들여다보기 ──

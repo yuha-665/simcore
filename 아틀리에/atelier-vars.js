@@ -1712,7 +1712,7 @@ const S = {
         { var: 'bedroom' }, { var: 'kitchen' }, { var: 'parlor' }, { var: 'bath' },   // 살림 (2026-09-08)
         // 찬 정도 — 막대의 max가 설비 파생값. 값은 "12종", 막대가 용량 대비 비율 (bar.max는 식을 받는다)
         { var: 'storage' }, { var: 'mat_n', bar: { max: 'mat_cap' }, color: "'#b08968'" }, { var: 'mat_cap' },
-        { var: 'tax_due' }, { var: 'sales_month' }, { var: 'tax_arrears', when: 'tax_arrears > 0' },
+        { var: 'tax_due' }, { var: 'sales_month' }, { var: 'tax_arrears', showWhen: 'tax_arrears > 0' },
         { var: 'shelf_n', bar: { max: 'shelf_cap' }, color: "'#c9a24a'" }, { var: 'shelf_cap' },
         { var: 'field_n', bar: { max: 'field_cap' }, color: "'#7fa87f'" }, { var: 'field_cap' },
       ] },
@@ -1720,7 +1720,7 @@ const S = {
         { var: 'renown', bar: { max: 1000 }, color: "'#b08968'" },
         { var: 'alch_tier' }, { var: 'last_quality' },
         { var: 'stamina', bar: { max: 'stamina_max' }, color: "'#7fa87f'" }, { var: 'stamina_max' },   // 침실이 최대를 올린다 (살림)
-        { var: 'meal_buff', when: 'meal_until > elapsed and meal_buff > 0' },
+        { var: 'meal_buff', showWhen: 'meal_until > elapsed and meal_buff > 0' },
         ...CATS.map(([, id]) => ({ var: id, bar: { max: 100 } })),
         { var: 'sk_fight', bar: { max: 100 }, color: "'#a86a5a'" },   // 전투 숙련 — 분야 숙련 뒤, 색만 갈라 둔다
       ] },

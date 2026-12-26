@@ -122,6 +122,10 @@ function parsePatch(raw) {
         if (!e || typeof e !== 'object' || Array.isArray(e)) { err(`${op}.${key}[${i}]: 항목은 객체여야 함`); return; }
         if (typeof e.id !== 'string' || !e.id) { err(`${op}.${key}[${i}]: id 필요`); return; }
         if (seen.has(e.id)) { err(`${op}.${key}: '${e.id}'가 패치 안에서 중복`); return; }
+        // 목록 자리에 하나만 온 것 (v1.59.0, AI가 자주 낸다) — 그대로 두면 개명·참조 정리가 도중에 던진다
+        for (const o of [e, ...['choices', 'grades'].flatMap((k) => (Array.isArray(e[k]) ? e[k] : []))]) for (const k of ['effects', 'choices', 'grades']) {
+          if (o && o[k] != null && !Array.isArray(o[k])) { err(`${op}.${key} '${e.id}': ${k}는 목록이어야 함 — 하나뿐이어도 [ ]로 감싸세요`); return; }
+        }
         seen.add(e.id);
         list.push(e);
       });
@@ -475,6 +479,11 @@ function suggestFreeId(schema, patch, section, base) {
  * @returns { ok, schema?, errors[], warnings[], applied?, purgeBlocked? }
  */
 function applyPatch(schema, patch0, resolutions = {}, opts = {}) {
+  // 던지지 않는다 (v1.59.0) — [반영] 단추가 결과의 errors만 보므로, 던지면 눌러도 아무 일이 없는 단추가 된다
+  try { return mergePatch(schema, patch0, resolutions, opts); }
+  catch (e) { return { ok: false, errors: [`패치를 합치다 멈춤 — 아무것도 적용되지 않음 (${e.message})`], warnings: [] }; }
+}
+function mergePatch(schema, patch0, resolutions, opts) {
   // 개명이 패치를 바꾸므로 사본으로 작업 — 호출자의 패치도 원본 유지
   const patch = JSON.parse(JSON.stringify(patch0));
   let plan = planPatch(schema, patch);
@@ -595,12 +604,14 @@ const DIFF_AREAS = [
   ['messenger', (s) => s?.messenger, '메신저'], ['questBoard', (s) => s?.questBoard, '의뢰판'], ['map', (s) => s?.map, '지도'], ['assets', (s) => s?.assets, '에셋'],
   ['secrets', (s) => s?.secrets, '비밀'], ['shops', (s) => s?.shops, '상점(여러)'], ['liveChoices', (s) => s?.liveChoices, '보조 갈림길'],
   ['rerollStableRng', (s) => s?.rerollStableRng, '리롤 안정'], // (v1.14.9 — 전엔 비밀만 바뀐 판이 "같습니다"로 나왔다)
-  ['liveChoices', (s) => s?.liveChoices, '갈림길 설정'], ['suggest', (s) => s?.suggest, '행동 제안'],
+  ['suggest', (s) => s?.suggest, '행동 제안'],
   ['checkpoint', (s) => s?.checkpoint, '되감기(checkpoint)'],
   ['fronts', (s) => s?.fronts, '무대 뒤(fronts)'],
   ['pools', (s) => s?.pools, '후보 풀(pools)'],
   ['stream', (s) => s?.stream, '라이브 방송(stream)'],
+  ['schedule', (s) => s?.schedule, '주간 일정(schedule)'], ['vn', (s) => s?.vn, 'VN 무대(vn)'], ['sheets', (s) => s?.sheets, '시트(sheets)'],   // (v1.58.1 — 셋만 바뀐 판이 "같습니다"로 나왔다)
 ];
+const DIFF_TOLD = new Set([...DIFF_AREAS.map(([k]) => k), ...SECTION_KEYS, 'rules', 'simcore']);
 const nameOfEntry = (e) => (e && (e.label ?? e.notify ?? e.text ?? e.title)) || '';
 function diffSchemas(a, b) {
   const J = (x) => JSON.stringify(x ?? null);
@@ -619,6 +630,8 @@ function diffSchemas(a, b) {
     }
   }
   for (const [key, pick, label] of DIFF_AREAS) if (J(pick(a)) !== J(pick(b))) out.areas.push({ key, label });
+  // 위 목록에 아직 없는 절 — 이름표는 없어도 바뀐 것은 말한다 (v1.58.1)
+  for (const key of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) if (!DIFF_TOLD.has(key) && J(a?.[key]) !== J(b?.[key])) out.areas.push({ key, label: key });
   out.same = !out.added.length && !out.removed.length && !out.changed.length && !out.areas.length;
   return out;
 }

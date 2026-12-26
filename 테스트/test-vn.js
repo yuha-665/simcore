@@ -435,8 +435,7 @@ const cloneJ = (o) => JSON.parse(JSON.stringify(o));
   const blankSrc = src.slice(src.indexOf('function schemaIsBlank(s) {')); const body = blankSrc.slice(0, blankSrc.indexOf('\n}\n') + 2);
   const blank = (0, eval)(`(${body})`);
   eq('④ schemaIsBlank: VN만 있어도 빈 봇이 아니다', [blank({ vn: { on: true } }), blank({}), blank({ vn: { on: false } })], [false, true, true]);
-  const area = src.slice(src.indexOf('const areaLabel = (path)'));
-  ck("④ 편집기 areaLabel: $.vn → '에셋 팩' 탭", /startsWith\('\$\.vn'\)\) return '에셋 팩'/.test(area.slice(0, area.indexOf("return '작업본';"))), '');
+  ck("④ 편집기 이름표: $.vn → '에셋 팩' 층", src.includes("['vn', 'assets']") && src.includes("tab === 'assets' ? '에셋 팩'"), '');
 }
 
 // ── ⑤ 엔진 — move_at (작업 6) ──
@@ -495,7 +494,7 @@ ck('⑥ VN 표시 구간이 번들에 있다', !!SHOW_SRC, ''); ck('⑦ VN 전�
 function rig(o = {}) {
   const E = SC.require('engine');
   const w = {
-    schema: cloneJ(VNBOT), histStates: new Map(), lastOutIndex: 5, hitState: 'on', hitDoc: null, currentChaId: 'c1', loads: [], opened: [], store: {}, kv: {}, assetReads: 0, utils: [],
+    schema: cloneJ(VNBOT), histStates: new Map(), lastOutIndex: 5, hitState: 'on', hitDoc: null, currentChaId: 'c1', turnBusy: false, loads: [], opened: [], store: {}, kv: {}, assetReads: 0, utils: [],
     names: ['azki.smile', 'azki.sad', 'mina.sad', 'bg.quarters.day.clear', 'bg.dock.day.clear'], specs: [{ key: 'map', kind: 'map', tab: null, label: '지도', icon: '🗺️' }, { key: 'shop_a', kind: 'shop', tab: 'a', label: '상점', icon: '🛒' }], ...o,
   };
   w.state = (vars = {}, meta = {}) => { const s = E.initState(w.schema); Object.assign(s.vars, vars); Object.assign(s.meta, meta); return s; };
@@ -510,7 +509,7 @@ function rig(o = {}) {
     Risuai: { pluginStorage: { getItem: async (k) => w.kv[k] ?? null, setItem: async (k, v) => { w.kv[k] = v; } } },
     safeCall: async (ob, m, p) => (typeof ob[m] === 'function' ? ob[m]() : ob[p]),
   };
-  const live = ['schema', 'session', 'histStates', 'lastOutIndex', 'hitState', 'hitDoc', 'currentChaId'];   // 어댑터에서 let인 것 — 늘 지금 값을 읽는다
+  const live = ['schema', 'session', 'histStates', 'lastOutIndex', 'hitState', 'hitDoc', 'currentChaId', 'turnBusy'];   // 어댑터에서 let인 것 — 늘 지금 값을 읽는다
   const scope = new Proxy({}, { has: (t, k) => k !== 'vnFs' && k !== 'vnCache' && (live.includes(k) || k in w.env), get: (t, k) => (live.includes(k) ? w[k] : w.env[k]) });
   w.api = new Function('scope', `with (scope) { let vnFs = null; let vnCache = null; ${SHOW_SRC}\n${FULL_SRC}
     return { vnFree, vnRender, vnFsOn, vnFsOff, vnSync, vnOnHit, vnRevealFs, vnStateText, vnHitRoot, vnForgetStart, ageAssets: () => { vnMem().assetsAt = 0; }, fs: () => vnFs, setFs: (v) => { vnFs = v; } }; }`)(scope);
@@ -753,7 +752,7 @@ if (SHOW_SRC && FULL_SRC) {
   });
   ck('⑦ 이 구간은 확인창을 안 띄운다', !/Risuai\.alert|alertConfirm|confirm\(/.test(SHOW_SRC + FULL_SRC), '');
   ck('⑦ 세션이 바뀌면 걷는다 (전송마다가 아니라)', /if \(session !== was\) await vnFsOff\(\)/.test(src), '');
-  ck('⑦ 언로드 · 제거에서 걷는다', /onUnload\(\(\) => \{\s*const vnOff = vnFsOff\(true\);[\s\S]*?return vnOff;/.test(src) && src.slice(src.indexOf("getElementById('sc-uninstall').onclick"), src.indexOf("getElementById('sc-uninstall').onclick") + 2600).includes('vnFsOff()'), '');
+  ck('⑦ 언로드 · 제거에서 걷는다', /onUnload\(\(\) => \{\s*const vnOff = vnFsOff\(true\);[\s\S]*?return Promise\.all\(\[vnOff, /.test(src) && src.slice(src.indexOf("getElementById('sc-uninstall').onclick"), src.indexOf("getElementById('sc-uninstall').onclick") + 2600).includes('vnFsOff()'), '');
   ck('⑦ 클릭 조작이 켜진 직후 [⛶]를 보인다', /hitState = 'on';[\s\S]{0,300}vnRevealFs\(\)/.test(src), '');
   ck("⑦ 클릭 처리에 'vn' 갈래 · 찾는 자리", /hit\.kind === 'vn'\) await act\(\(\) => vnOnHit\(hit\)/.test(src) && src.includes('await vnHitRoot(ev.clientX, ev.clientY, used)'), '');
   ck('⑦ 진단 자리', src.includes('id="sc-vnstate"') && src.includes("getElementById('sc-vnstate')"), '');

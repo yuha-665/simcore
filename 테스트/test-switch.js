@@ -10,24 +10,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ── 소스 정적 확인 (배선이 실제로 들어갔는가) ──
 {
   ck('전환 감지 타이머가 존재', /setInterval\(switchTick, \d+\)/.test(src), '');
-  ck('★ 턴 중에는 세션을 갈아끼우지 않는다', src.includes('if (turnBusy && Date.now() - turnBusyAt'), '');
-  ck('★ 취소된 턴은 스스로 풀린다 (플래그 영구 잠김 방지)', src.includes('turnBusy = false;\n    const sig'), '');
+  // v1.59.0 — 턴 중에도 보이는 채팅의 세션으로 갈아 끼운다. 응답 처리는 보낼 때 잡은 묶음(turn)만 쓴다 (흐름은 test-review12-flow가 돌려 본다)
+  ck('★ 응답은 보고 있는 채팅이 아니라 보낸 채팅의 세션 · 스키마로 처리한다', src.includes('const t = turn && !(turn.loose && turn.done) ? turn : turnFromView();') && src.includes('const session = t.sess; let schema = session.schema;'), '');
+  ck('★ 취소된 턴은 스스로 풀린다 (플래그 영구 잠김 방지)', src.includes('const dead = turnBusy && Date.now() - turnBusyAt >= 120000;\n    if (dead) turnBusy = false;\n    const sig'), '');
   // v1.0.1: 인라인 턴은 핸들러 finally가, 스트리밍 확정 턴은 finalize의 finally가 푼다
   ck('★ output이 실패해도 플래그를 푼다 (인라인 경로)', /if \(!deferred\) \{\n        turnBusy = false;/.test(src), '');
   // v1.14.10 — 재무장으로 끝난 확정은 플래그를 유지한다 (그 밖엔 여전히 finally에서 푼다)
-  ck('★ 스트리밍 확정도 실패 시 플래그를 푼다', /finally \{\n        if \(!rearmed\) \{\n          turnBusy = false;\s*\/\/ 이 턴의 busy는 여기서 푼다/.test(src), '');
+  ck('★ 스트리밍 확정도 실패 시 플래그를 푼다', /finally \{\n        working--;\n        if \(!rearmed\) \{\n          turnBusy = false;\s*\/\/ 이 턴의 busy는 여기서 푼다/.test(src), '');
   ck('★ 언로드 시 타이머 정리', src.includes('clearInterval(switchTimer)'), '');
   ck('부팅 직후 중복 로드를 하지 않는다', !src.includes('await switchTick();'), '');
   ck("'스키마 없음'은 재시도하지 않는다 (폴링 낭비 방지)",
     src.includes("panelStatus.state !== 'no-char'"), '');
   // v1.27.1 — display 훅의 화면 따라잡기
-  ck('★ 화면 따라잡기도 턴 중엔 세션을 안 갈아 끼운다 (출력 훅이 그 세션에 쓴다) — 로드를 기다린 뒤에도 다시 본다',
+  ck('★ 화면 따라잡기는 턴 중에도 보이는 채팅을 세운다 (v1.59.0 — 전엔 앞 채팅의 값이 그려졌다)',
     src.includes('const turnLocked = () => turnBusy && Date.now() - turnBusyAt < 120000;')
-    && /async function syncToViewOnce\(force = false\) \{\n\s*if \(turnLocked\(\)\) return;[\s\S]{0,400}?await loadingPromise;[^\n]*\n\s*if \(turnLocked\(\)\) return;/.test(src), '');
+    && /async function syncToViewOnce\(force = false\) \{\n\s*const sig = await readSwitchSig\(\);/.test(src), '');
   ck('★ display 훅은 마커가 있을 때만, 상한을 두고 따라잡는다', src.includes("addRisuScriptHandler('display', async (content) => {")
     && /addRisuScriptHandler\('display', async \(content\) => \{\n[^\n]*\n\s*if \(hasMarker\(content\)\) await capWait\(syncToView\(\), VIEW_SYNC_CAP_MS\);/.test(src), '');
   ck('★ 따라잡기는 폴링이 본 자리가 아니라 세운 자리와 댄다 (본문 적재 전 사본)', src.includes('if (sig === viewSig && !placeholderRetry && !force) return;')
-    && src.includes('if (!placeholderRetry) viewSig = sig;'), '');
+    && src.includes('viewSig = placeholderRetry ? null : loadSig;'), '');
   ck('★ 지난 창 적재는 읽는 사이 채팅이 바뀌면 버린다', src.includes('if (st && cache === histStates) histPut(idx, st);'), '');
 }
 

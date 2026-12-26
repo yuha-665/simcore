@@ -100,6 +100,7 @@ const ASK = { asks: [{ tab: 'vn', want: LINE }] };
     ck('★ 대화도 🗂로 된다고 안내받는다', /맡기는 단추가 나옵니다/.test(t.asked[0]) && !/안 들어갑니다/.test(t.asked[0]), '');
     await t.press('정리해서 반영'); ck('★ 정리하면 맡기는 단추', !!t.btn('VN 무대 맡기기') && /아래 단추를 누르면/.test(t.text()), t.text().slice(-400));
     await t.press('VN 무대 맡기기'); ck('누르면 들어간다', t.ed.getSchema().vn.bg.places.호수 === 'lake', J(t.ed.getSchema().vn));
+    for (let i = 0; i < 99 && !t.saved.length; i++) await K.settle();   // 대화 저장은 0.4초 모아서 한다 — 빠른 PC에서는 아직 안 됐다
     const last = t.saved.at(-1).current.msgs.at(-1); ck('저장한 대화에도 남는다 — 했는지까지', last.asks?.[0]?.tab === 'vn' && last.asks[0].done === true && !('from' in last.asks[0]) && !('log' in last.asks[0]), J(last));
     await t.press('정리해서 반영'); ck('★ 다시 정리할 때 이미 한 일이라고 알려 준다', /VN 무대 AI에게 맡길 일 — 작업본에 적용됨/.test(t.asked[3]), t.asked[3].slice(-500));
     const r = await boot(STUCK, () => GOOD, { current: { id: 'c1', title: '', msgs: [{ role: 'user', text: '해 줘' }, { role: 'ai', kind: 'extract', text: '정리', asks: [{ tab: 'vn', want: LINE }, { tab: 'nope', want: 'x' }] }] }, shelf: [] });

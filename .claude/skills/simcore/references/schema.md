@@ -1,6 +1,6 @@
 # SimCore 스키마 레퍼런스
 
-**v1.18.2 기준 (2026-10 전체 점검 반영 — 뒤쪽 버전별 절이 최신).** 진실의 원천은 `core/validate.js`(검증 규칙 전부) — 모듈 검증은 각 `core/<모듈>.js`가 내보내 validate가 부른다 (fight·secret 꼴).
+크니 필요한 절만 읽는다: `grep -n "^## " references/schema.md`. 진실의 원천은 `core/validate.js`(검증 규칙 전부)와 `core/fields.js`(새 절의 칸 표) — 이 문서에 이름이 빠진 칸은 `test-guide`가 잡는다 — 모듈 검증은 각 `core/<모듈>.js`가 내보내 validate가 부른다 (fight·secret 꼴).
 
 최상위 키: `simcore`("0.1") · `meta` · `vars` · `derived` · `rules` · `directives` · `actions`
 · `checks` · `suggest` · `updater` · `promptState` · `statusUI` · `setup` · `time` · `calendar`
@@ -8,7 +8,7 @@
 
 - `rerollStableRng` — true/false (기본 true, 리롤해도 같은 눈). 다른 값은 검증 오류
 - **알 수 없는 키 경고 (v1.14.4)** — vars·derived·events·randomEvents·actions·checks·directives·allow(+ choices·grades) 항목에 `validate.js KNOWN_KEYS` 표에 없는 키가 있으면 경고(비차단). 밑줄로 시작하는 키(`_note`)는 메모로 통과. 같은 표가 AI 요청서·어시스턴트의 "필드 사전" 절이 된다 — **엔진에 필드를 추가하면 그 표에 한 줄 같이 적을 것**
-- **엔진 예약 키** (세이브 vars에 살지만 스키마 vars로 만들면 오류): `time_epoch`(시간),
+- **엔진 예약 키** (세이브 vars에 살지만 스키마 vars로 만들면 오류): `time_epoch`(시간) · `time_day0`(이 채팅이 시작한 날 — 시작일이 `time.start`와 다른 판에만, v1.59.0),
   `scn_idx`·`scn_turns`(시나리오), `fight_max/gauge/round/foe/idle/check`(전투 안무 v1.6), **`sec_<id>`**(비밀 v1.10 — 열린 최고 단계, −1 = 아직),
   **`sim_profile`**(🔀 프로필 v1.24 — 이 채팅의 판 이름, 아래 "프로필" 절)
 
@@ -179,6 +179,8 @@ stamina를 회복시킴), 문턱 변수를 올린다(smith noble_offer — 모�
 | `keywords[]` (v1.7.7) | **낱말 자동 무장** — 유저 글에 이 낱말(부분 일치)이 있으면 버튼 없이 그 턴에 무장. 이미 무장이면 손대지 않고, when·쿨다운은 그대로(막히면 콘솔 로그). 한 글자면 경고, 두 액션에 같은 낱말이면 경고. "조합서"에 "조합"이 걸리듯 짧은 낱말은 오발 — 활용형("조합하", "채집하")으로. **hold 모드(v1.14.12)**: 로어북 스캔 깊이처럼 최근 메시지 창(이번 글 + 앞 4개)에 낱말이 있는 동안만 켜 두고 사라지면 끈다 — 버튼·`/액션`으로 켠 hold는 그대로. oneshot은 조건 미충족으로 못 쏜 턴에 무장이 풀린다(원장에 "취소") |
 | `effects[]` | rules와 같은 형식 |
 | `check` | 판정 id — 무장 → 전송 시 굴림, 같은 턴 서사 반영 |
+| `instant` (v1.31.0) | true면 걸지 않고 **누르는 자리에서** 효과를 낸다. 한 일(`inject`)은 다음 전송에 [한 일]로, 바뀐 값은 보조의 "이미 반영된 변화"로 간다(v1.59.0). `whenArmed`와 시간 고정표는 즉시 액션을 못 기다린다(경고) |
+| `impactExempt` | true면 진단이 "누르면 손해"라고 지적하지 않는다 — 일부러 대가를 치르게 만든 단추에 |
 
 - 막간 판정 기준은 armed가 아니라 **`meta.firedThisSend`** (oneshot도 발동한 그 턴엔 걸려야 하므로).
   엔진·어댑터 공용 `engine.offstageFired(schema, state)` 한 군데. 지시문 교체·끄기는
@@ -396,6 +398,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 | `changeLog` | 변화 로그 표시 (v0.72): `open`(펼침) \| `collapsed`(기본, 접힘) \| `off`(숨김). 다른 값은 오류 |
 | `highlights` | 하이라이트 카드 (v0.86.4): 기본 켜짐, `'off'`로만 끈다. 이번 턴의 체감 나는 변화(판정 성패·돈·소지품·enum 전환)를 접힌 상자 **바깥** 맨 위에 게임 알림처럼 세운다. bool 변수·onTurn 틱·시간 소비는 안 세운다 |
 | `customCSS` | 자동으로 `.sim-status` 하위로 스코핑됨. **CSS 속 CBS는 그대로 넘긴다** (v1.27.3, 템플릿 `<style>`도 같다) — 질감은 base64로 박지 말고 카드 추가 에셋에 올려 `url({{raw::이름}})`로 건다(리수가 display 뒤에 에셋 주소로 푼다, 메시지마다 수십 KB → 수십 바이트). `{{#when}}…{{/when}}`으로 규칙을 감싸도 된다. 편집기 미리보기·게임 패널은 리수가 아니라 이 주소가 안 풀린다(그림만 빠짐) |
+| `hidePanelActions` (v1.54.0) | true면 태블릿에 있는 단추를 상태창에서 뺀다 — 할 일을 전부 태블릿으로 옮긴 봇에. 이미 걸어 둔 것은 취소할 수 있게 남는다 |
 | `groups[]` | `{ label, visibility: show\|collapsed\|hidden, showWhen, tab, items[] }` |
 | `groups[].tab` | (v1.12.1) 묶을 장 이름 — `tabs`·`accordion`·`popover`에서 같은 이름의 그룹이 **한 장 안에 제 이름표를 달고 쌓인다**. 장 순서 = 그 이름이 처음 나온 자리, tab 없는 그룹은 예전처럼 한 장. `stack`은 무시(경고), 빈 글자는 오류. 고른 탭 색은 봇 CSS의 `--sim-tab-on-bg`·`--sim-tab-on-line`으로 (조퇴악녀 "현황 \| 빙의자"가 본보기) |
 | `groups[].items[]` | `{ var, label, bar: {max}, color, showWhen }` — bar.max·color는 수식 가능 (rand 불가) |
@@ -462,6 +465,9 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
   dom/hour/minute/elapsed): 조건식·상태창·템플릿에서 변수처럼 쓴다 —
   `dom == 1`(매달 1일), `weekday == "토"`, `hour >= 22`, `{date}` `{clock}`.
   같은 이름의 변수/파생이 있으면 검증이 거부한다. 자릿수(`07:05`)는 포맷이 책임진다.
+- **경과일(`elapsed`)은 이 채팅이 시작한 날부터** (v1.59.0) — 시작 달을 무작위로 뽑거나 프리셋 `startAt`이 다른 날이어도 새 채팅은 0에서 시작한다(`elapsed == 0`이 시작 화면의 조건이다). 옛 세이브는 `time.start`부터 그대로.
+- **한 전송에 시간이 여럿 겹치면** (v1.59.0) — 지난 응답의 사건이 굳혀 둔 몫, 누른 액션들, 고른 선택지의 몫을 합친다: 길이로 적은 것(`skip_min = 120`)은 더하고, 시각을 향해 가는 것(식이 `hour` · `minute`을 읽는 "다음 아침 7시까지")은 늦은 쪽에 맞춘다.
+- **byAction** (v1.54.0): true면 효과가 `skip_min` · `skip_day`를 정한 액션을 누른 전송에서 보조가 시간을 또 보태지 않는다 — [가기]가 30분인데 길 위의 시간까지 세어 한 시간이 가던 것.
 - **startRandom** (v0.80): 칸은 year/month/dom/hour/minute, 범위는 각각 1~9999 / 1~12 / 1~31 /
   0~23 / 0~59. 안 적은 칸은 start 값 그대로. flat30에서 dom 31은 30으로 당겨짐(경고).
 - **진행은 양(量)으로**: 예약 이름 int 변수 `skip_day`(일)·`skip_min`(분)을 엔진이 매 턴 소비
@@ -693,6 +699,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 | `empty` | 빈 슬롯 값 — 각 슬롯 enum에 이 값이 있어야 비울 수 있다 (없으면 오류). 아예 없으면 "맞교환만 된다" 경고 |
 | `roster` | 공용 보유 목록 (list 변수 id) |
 | `points` | 공용 포인트 변수 (숫자 타입) — items 비용의 지갑 |
+| `unique` | 기본 true — 한 사람은 한 자리에만 앉는다. false면 여러 자리에 앉을 수 있다 |
 | `nav` | `tabs`(탭 바) \| `select`(셀렉트+검색, 인물 많을 때) (v0.58.1) \| **`apps`**(팝업 태블릿 — 탭 하나가 앱 하나, v1.31.0. 아래 "태블릿") |
 | `home` | 태블릿 홈 (v1.31.0) — `{ bar: ['{date}', …], right: '{gold}cr', todoLabel, todoDone, todo: [{ when, text, tab, tone: bad\|warn\|ok }] }`. 글은 자리표시자, `todo`는 조건이 참인 것만 · 누르면 그 앱 |
 | `wide` | `true`면 카드 640px (기본 440) — 지도·도감처럼 가로가 넓은 대장 템플릿용 (v1.7.6) |
@@ -707,7 +714,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 | `when` | 탭 표시 조건 (v0.59) — 거짓이면 탭이 통째로 숨는다. `has(deployed, '이름')`으로 편성된 인물의 탭만 남기는 패턴. 모든 탭에 when이 있으면 "전부 거짓이면 빈 편성표" 경고 |
 | `slots[]` | `{ var, label?, ... }` — var는 **enum 변수** (후보 목록 = enum 값). 탭을 가로질러 슬롯 변수 중복 불가 (한 인물 = 한 자리) |
 | `actions[]` | 기존 액션 id 배열 — 시설 버튼. actions에 없으면 오류 |
-| `items[]` | 업그레이드 항목 (v0.58): `{ var(int 변수), max?, cost?(숫자 또는 식), requires?(식) }`. 비용이 있으면 points 필수. max도 변수 max도 없으면 "무한히 찍힌다" 경고 |
+| `items[]` | 업그레이드 항목 (v0.58): `{ var(int 변수), max?, cost?(숫자 또는 식), requires?(식), requiresLabel?(못 살 때의 까닭 — "창고 2단계부터") }`. 비용이 있으면 points 필수. max도 변수 max도 없으면 "무한히 찍힌다" 경고 |
 | `roster` / `points` | 탭별 오버라이드 |
 | `template` | **대장 템플릿** (v0.89) — 상태창과 같은 자리표시자 문법의 HTML 탭. 변수 오타는 검증이 잡는다 |
 | `fab` | 탭별 플로팅 버튼 글리프 (v0.89) — 이모지 한두 글자 (8자 초과 오류). tabs 구조 전용 |
@@ -744,6 +751,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 | 필드 | |
 |---|---|
 | `by` | `aux`(맨 앞 1장) \| `aux_flow`(서사 위치 여러 장) \| `main` |
+| `fill` (v1.55.0) | `by: 'main'`일 때, 본문 AI가 그림 태그를 빠뜨린 응답이면 보조가 대사마다 채운다. VN 무대를 켠 봇은 안 적어도 켜져 있다(끄려면 false) |
 | `moduleManifests` | true면 활성 모듈 로어북의 `⚙simcore-pack` 항목(내용=팩 JSON)을 로드 시 병합 (v0.94) — 에셋 애드온을 모듈 임포트만으로 붙이는 통로. 병합 팩은 `origin:'module'`이라 편집기·저장에서 걸러진다. id 충돌은 스키마·선착 우선, 상한 8, 깨진 매니페스트는 그 팩만 탈락. 매니페스트 모듈의 이미지는 module_assets가 꺼져 있어도 실존 대조에 합류 |
 | `packs[]` | 아래 |
 

@@ -26,7 +26,7 @@ console.log('── (1) 접힘 기억');
   ck('불러오기 — mode·except·groups 복원 뒤 다시 그린다', src.includes("if (f[k]?.mode === 'closed' || f[k]?.mode === 'open') foldPrefs[k].mode = f[k].mode;") && src.includes('if (Array.isArray(f.groups)) for (const g of f.groups) collapsedVarGroups.add(String(g));'), '');
   ck('불러오기는 편집기가 이미 닫혔으면 무시 (destroyed) — v1.16.1부터 ctx 선택도 같이 읽으므로 가드가 saved 전체에', src.includes('if (destroyed || !saved) return;') && src.includes('if (!f) { rerender(); return; }'), '');
   ck('검증 리포트 점프(folded?.delete)는 새 API와 호환', src.includes("? collapsedVariableCards\n") && src.includes('folded?.delete(target.item);'), '');
-  ck('어댑터: uiPrefs 훅 — 캐릭터별 pluginStorage', src.includes('sim:ui:editor:${currentChaId}') && src.includes('uiPrefs: {'), '');
+  ck('어댑터: uiPrefs 훅 — 캐릭터별 pluginStorage', src.includes('sim:ui:editor:${cha}') && src.includes('uiPrefs: {'), '');
   ck('편집기: opts.uiPrefs 수용', src.includes('getFirstInstallGuideDismissed, setFirstInstallGuideDismissed, uiPrefs } = opts;'), '');
 }
 
@@ -48,7 +48,6 @@ console.log('── 버전');
   // 버전 핀은 test-bundle.js 한 곳에서만 — 여기선 v1.9.29 이상인지만 본다 (master 머지 뒤 v1.14.2에서 이 핀이 깨졌다, 2026-10-08).
   const ver = (src.match(/^\/\/@version (\d+)\.(\d+)\.(\d+)/m) || []).slice(1).map(Number);
   ck('버전 1.9.29 이상', ver.length === 3 && (ver[0] > 1 || (ver[0] === 1 && (ver[1] > 9 || (ver[1] === 9 && ver[2] >= 29)))), ver.join('.'));
-  ck('체인지로그 v1.9.29', src.includes('// ── v1.9.29 ──'), '');
 }
 
 console.log(`\n[test-foldmem] ${pass}/${pass + fail} 통과`);

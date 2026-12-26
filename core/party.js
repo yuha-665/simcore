@@ -108,7 +108,7 @@ function itemState(schema, state, tab, item) {
   const { makeLookup } = require('./engine');
   const def = (schema.vars || []).find((v) => v.id === item.var);
   const level = Number(state.vars[item.var] ?? def?.init ?? 0);
-  const max = item.max ?? def?.max ?? null;
+  const caps = [item.max, def?.max].filter((x) => x != null), max = caps.length ? Math.min(...caps) : null;   // 변수 상한을 넘겨 올리면 돈만 빠지고 단계는 다음 턴에 되돌아온다 (v1.59.0)
   const maxed = max != null && level >= max;
   const lookup = makeLookup(schema, state.vars);
   let cost = null, locked = false, reason = '';

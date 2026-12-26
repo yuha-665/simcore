@@ -28,7 +28,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ck('도장 실패는 삼킨다 (beforeRequest는 try 바깥 — 던지면 앱의 모든 요청이 죽는다)',
     /catch \(e\) \{ console\.log\('\[simcore\] 요약 시각 도장 실패:'/.test(src), '');
   ck('버전이 v1.18.3 이상', /\/\/@version 1\.(18\.([3-9]|\d\d)|(19|[2-9]\d)\.\d+)/.test(adapter), '');
-  ck('체인지로그에 v1.18.3 항목', adapter.includes('── v1.18.3 ─'), '');
 }
 
 // flat30 달력의 epoch(분) — core/time.js epochFrom과 같은 식

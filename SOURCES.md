@@ -1,39 +1,98 @@
-# SimCore 소스 트리
+# SimCore 소스 지도
 
-`simcore.plugin.js`(배포 번들)의 원본 소스. **`node build.js` 산출물(`dist/simcore.plugin.js`)이
-리포의 번들과 바이트 단위로 일치**하도록 유지한다.
+`simcore.plugin.js`(리수에 넣는 번들)의 원본. 번들은 늘 `node build.js` 산출물과 바이트까지 같다 — `node tools/check.js`가 빌드하고, 넣고, 시험까지 돌린다.
 
-## 구조
+## 자리
 
-| 경로 | 내용 |
+| 자리 | 무엇 |
 |---|---|
-| `core/*.js` | 엔진 모듈 23개 — `build.js` `CORE` 순서: expr, rng, store, time, fight, validate, assets, party, calendar, scenario, board, messenger, shop, quest, choice, secret, patch, engine, render, session, diagnose, editor, templates (새 모듈은 `CORE`에 넣어야 번들에 실린다) |
-| `adapter/risu-plugin.js` | 리스 어댑터 — `//@` 헤더 + 플러그인 본문 (버전·체인지로그도 여기) |
-| `build.js` | 번들러. `node build.js` → `dist/simcore.plugin.js` + `playground.html` |
-| `tools/unbundle.js` | **역추출기.** 번들을 직접 수정한 판본을 소스로 되돌린다: `node tools/unbundle.js <번들>` |
-| `test/` | 테스트 (아래) |
+| `core/*.js` | 엔진과 편집기(아래 모듈 지도). 순수한 쪽 — 리수를 모른다 |
+| `adapter/risu-plugin.js` | 리수와 붙는 자리 — `//@` 머리말, 훅, 패널, 태블릿, VN 전체화면, 소리 |
+| `build.js` | 묶기 → `dist/simcore.plugin.js` + `playground.html`. 새 모듈은 `CORE`에 넣어야 실린다 |
+| `tools/check.js` | 고치고 나면 돌리는 것 전부 |
+| `tools/unbundle.js` | 번들을 직접 고친 판을 소스로 되돌린다 |
+| `tools/release.js` | 배포 — 공개 리포 `../simcore-release`에 번들 · CHANGELOG.md · 다리 zip |
+| `tools/cli-bridge/` | 이 PC의 Claude Code · Codex 다리 |
+| `test/run-tests.js` · `테스트/test-*.js` | 코어 단위 시험 · 기능별 시험(일부는 크롬). `테스트/fixtures/` = 기준 자료 |
+| `docs/` | 설계 `design-*` · 계획 `plans/` · 점검 기록 · `업데이트-기록.md` |
+| `베리디아/` `얼헌/` `아틀리에/` `바이오로이드/` `설원/` | 봇 — 생성기를 고치고 돌린다 |
+| `배포/` | 공지 · 가이드 원고 |
 
-## 작업 규약 (로컬 직수정 ↔ 소스 동기화)
+## 모듈 지도
 
-로컬에서 번들(`simcore.plugin.js`)을 직접 고치는 워크플로를 쓰는 경우:
+모듈마다 파일 머리에 무엇이고 왜 있는지가 적혀 있다. 이 표는 어디를 열지만 알려 준다(`test-guide`가 `build.js`의 `CORE`와 대 본다).
 
-1. 번들 수정 후 리포에 반영할 때 → `node tools/unbundle.js simcore.plugin.js` 로 소스에 역반영
-2. `node build.js` → `cmp dist/simcore.plugin.js simcore.plugin.js` 로 **바이트 일치 확인** (다르면 역추출 실패)
-3. 소스를 고쳤을 때는 반대로 `node build.js` 산출물을 번들 자리에 복사
+| 모듈 | 무엇 | 설계 |
+|---|---|---|
+| **바닥** | | |
+| `expr` | 조건식 · 계산식의 파서와 평가기 |  |
+| `rng` | 씨앗으로 정해지는 난수 — 리롤해도 같은 눈 |  |
+| `store` | 스냅샷 저장(pre · send · out) |  |
+| `time` | 시간 · 달력 셈, 표시 꼴 | `docs/design-시간.md` |
+| `engine` | 턴 처리의 심장 — 전송 · 응답 단계, 보조 지시문, 답 읽기. 전부 순수 함수 |  |
+| `session` | 스냅샷 규약과 파이프라인 순서 |  |
+| `render` | 상태창 HTML · CSS 가두기 | `docs/design-UI-크롬.md` |
+| **스키마를 아는 자리** | | |
+| `fields` | 🧱 칸 표 — 새 칸은 여기 한 줄이 경고 · AI 규격 · 편집기 칸이 된다 | `docs/design-기초공사.md` |
+| `spec` | 신기능 규격 글과 예제(AI가 읽는다) | `docs/design-기초공사.md` |
+| `validate` | 검증 · 아는 키 표 · 켜진 절 목록 |  |
+| `diagnose` | N턴 굴려 보고 죽은 콘텐츠 찾기 |  |
+| `patch` | AI가 준 부분 수정 얹기 · 비교 | `docs/design-ai-왕복-패치.md` |
+| `profile` | 🔀 한 봇에 판 여러 벌 | `docs/design-프로필.md` |
+| `bundle` | 🧩 번들 조각 · 업데이트 병합 | `docs/design-번들-조각.md` |
+| `templates` | 내장 템플릿 16종 |  |
+| **규칙이 있는 기능** | | |
+| `fight` | 전투 안무 | `docs/design-주사위-선택지.md` |
+| `choice` | 보조가 쓰는 갈림길 | `docs/design-갈림길-확장.md` |
+| `scenario` | 막과 해금 | `docs/design-시나리오레이터.md` |
+| `secret` | 🔒 비밀 | `docs/design-비밀.md` |
+| `checkpoint` | ⏪ 되감기 | `docs/design-조퇴악녀.md` |
+| `front` | 🎭 무대 뒤 | `docs/design-조퇴악녀.md` |
+| `gauge` | 사건 게이지 · 징조 |  |
+| `sample` | 🎲 추첨 | `docs/design-추첨.md` |
+| `schedule` | 📅 주간 일정 · ⏩ 빨리 가기 | `docs/design-바이오로이드-타이쿤.md` |
+| `sheet` | 🪪 동적 시트 | `docs/design-동적-시트.md` |
+| `assets` | 에셋 팩 · 이미지 태그 | `docs/design-에셋-슬롯.md` |
+| **게임 패널** | | |
+| `party` | 편성표 · 업그레이드 · 물건 | `docs/design-편성표.md` |
+| `tablet` | 📟 태블릿(party.nav: apps) | `docs/plans/2026-12-22-태블릿-화면.md` |
+| `calendar` | 달력 |  |
+| `board` | 게시판 |  |
+| `messenger` | 메신저 — 방 · 연락처 · 첫 답장 |  |
+| `msgrapp` | 💬 태블릿 안 톡방 화면 | `docs/design-바이오로이드-톡방.md` |
+| `stream` | 🔴 라이브 방송 — 규칙 | `docs/design-바이오로이드-라이브.md` |
+| `streamview` | 🔴 라이브 방송 — 화면 |  |
+| `shop` | 상점 · 환전 |  |
+| `quest` | 의뢰판 |  |
+| `map` | 🗺️ 지도 | `docs/design-지도.md` · `docs/design-지도-여러장.md` |
+| `route` | 🚉 노선도 |  |
+| `led` | 💡 전광판 글자 |  |
+| `led-font` | 전광판 글꼴(허락 전문 포함) |  |
+| **메시지 화면** | | |
+| `vn` | 🎬 VN 무대 — 컷 · 묶음 · 표정 효과 | `docs/design-VN-무대.md` |
+| `bgm` | 🎵 배경음악 고르기 |  |
+| `start` | 🎮 첫 화면 · 게임 방법 | `docs/design-바이오로이드-첫화면.md` |
+| **만들기 도구** | | |
+| `editor` | 블록 편집기 · AI 어시스턴트 | `docs/design-내장-AI-생성.md` |
+| `fieldform` | 칸 표에서 그리는 편집기 칸 | `docs/design-기초공사.md` |
+| `typed` | 칸에 적은 글 읽기 — 수 · 범위 · 표 |  |
+| `redraw` | 편집기를 다시 그릴 때 — 미루기 · 눌렀던 것 · 초점 |  |
+| `bible` | 🧑‍🎨 봇 제작 설정집 | `docs/design-봇제작-대화.md` |
 
-버전 올릴 때 `//@version`과 `//@display-name`을 같이 올린다 (adapter/risu-plugin.js 최상단).
+서로 부를 때: 상수 · 검증 · 표시 조각은 제 모듈에, 엔진 함수를 쓰는 로직은 `engine.js`에 둔다(순환 require를 피한다 — `fight.js`가 본보기).
 
-## 테스트
+## 번들을 직접 고쳤을 때
+
+1. `node tools/unbundle.js simcore.plugin.js` — 소스로 되돌린다
+2. `node tools/check.js` — 바이트까지 같은지 보고 시험한다 (번들이 손으로 고친 판인데 1을 빠뜨리면 멈춘다)
+
+## 따로 돌리는 시험
 
 ```bash
-node test/run-tests.js          # 코어 단위 테스트 (Node만 있으면 됨)
-node test/smoke-plugin-mock.js  # 모의 리스 API 위 통합 스모크 (playwright 필요)
-node test/smoke-playground.js   # 플레이그라운드 UI 스모크 (playwright 필요)
-node test/check-lua-bridge.js   # 생성 루아 브리지 문법 검증 (playwright + luaparse 필요)
+node test/smoke-plugin-mock.js  # 모의 리스 API 위 통합 (playwright)
+node test/smoke-playground.js   # 플레이그라운드 화면 (playwright)
+node test/check-lua-bridge.js   # 생성한 루아 브리지의 문법 (playwright + luaparse)
 ```
-
-playwright/luaparse는 `npm i --no-save playwright luaparse` 후 사용.
-(별도 로컬 실측 테스트 `테스트/test-*.js`가 있다면 그쪽도 함께 돌릴 것.)
 
 ## 빌려 온 것
 

@@ -10,8 +10,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ── 소스 정적 확인 ──
 {
-  ck('버전 1.58.0', src.includes('//@version 1.58.0'), '');
-  ck('display-name 동반 범프', /\/\/@display-name .*v1[.]58[.]0/.test(src), '');
+  // 판 번호는 여기 적지 않는다 — 머리말에서 읽어 이름과 대 본다. 기록(docs/업데이트-기록.md)과 맞는지는 test-guide가 본다
+  const ver = (/^\/\/@version (\d+\.\d+\.\d+)$/m.exec(src) || [])[1];
+  ck('판 번호가 있고, 플러그인 이름에도 같은 번호가 있다', !!ver && new RegExp(`^//@display-name .*v${ver.replace(/\./g, '[.]')}(?!\\d)`, 'm').test(src), ver);
   // v1.21.5 — 업데이트 버튼. 리수(리스바드·포켓리스 plugins.svelte.ts importPlugin)가 거부하는 머리말을 그대로 옮겨 잰다:
   // 모든 줄의 `//@`를 머리말로 읽는다 · update-url은 https · 그때 버전 필수 · `//@version` 줄 끝이 앞 500바이트 안 · link는 https
   {
@@ -90,6 +91,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ck('세이브 페이지에 번들 카드', src.includes('sc-bundle-export') && src.includes('sc-bundle-apply')
     && src.includes('sc-bundle-revert'), '');
   ck('백업 키 규약', src.includes("'sim:bundle-backup:'"), '');
+  ck('★ 훅은 전부 hook으로 건다 — 물러날 때 거둘 수 있게 (v1.60.0)', !/Risuai\.addRisu(ScriptHandler|Replacer)\(/.test(src) && (src.match(/await hook\.addRisu/g) || []).length === 5, '');
   ck('onUnload에서 배수구 정리', src.includes('delete globalThis.__simcoreBundle'), '');
   ck('2단 확인 (패널 안 — host alert 금지 규칙)', src.includes('한 번 더 누르면 적용'), '');
 }

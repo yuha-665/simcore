@@ -129,7 +129,7 @@ const calOf = (S, chat) => time.calendarOf(epochOf(S, chat), time.timeConfig(S).
     src.includes('T.startRandom = v ? { hour: [6, 22] } : undefined'), '');
   ck('★ 다섯 칸 전부 입력 가능', ['hour', 'minute', 'dom', 'month', 'year']
     .every((k) => new RegExp(`\\['${k}', '`).test(src)), '');
-  ck('빈 칸은 고정으로 되돌린다', src.includes('else delete SR[key];'), '');
+  ck('빈 칸은 고정으로 되돌린다', src.includes('setOr(SR, key, readRange(') && src.includes('if (v == null) delete o[k]; else o[k] = v;') && require('../core/typed').readRange('') === null, '');
   ck('빈 껍데기 경고', src.includes('범위가 하나도 없습니다. 무작위로 바꿀 항목을 하나 이상'), '');
 }
 

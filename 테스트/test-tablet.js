@@ -169,7 +169,7 @@ ck('안 적은 봇 — 뷰와 VN 설정에 새 칸이 안 생긴다', () => {
   });
   ck('VN 이름표 — 그림 뒤가 대사일 때만, 이름을 적은 사람만', () => { const h = make({ names: { azki: '아즈키<' } }, BODY); return [(h.match(/<div class="sim-vn-who">/g) || []).length === 1 && h.includes('아즈키&lt;'), (h.match(/<div class="sim-vn-who">[^<]*/g) || []).join()]; });
   ck('VN 꾸미기 — .sim-vn-frame 안으로 갇히고 한 줄이다 · 안 적으면 없다', () => {
-    const h = make({ css: '.sim-vn-box{\n color:red;\n}\nbody .x{color:blue}</style><b>' }, BODY), css = h.slice(h.indexOf('<style>') + 7, h.indexOf('</style>'));
+    const h = make({ css: '.sim-vn-box{\n color:red;\n}\nbody .x{color:blue}</style><b>' }, BODY), css = h.slice(h.lastIndexOf('<style>') + 7, h.lastIndexOf('</style>'));
     return [css.includes('.sim-vn-frame .sim-vn-box{color:red;}') && css.includes('.sim-vn-frame body .x{') && !css.includes('\n') && !make({}, BODY).includes('color:red') && !make({}, BODY).includes('class="sim-vn-who"'), css.slice(-120)];
   });
 }
@@ -214,6 +214,7 @@ async function browserPart(out) {
     let schema, session, msgrView = { roomId: null, drafts: {} }, msgrBusy = false, msgrBusyRoom = null, gameBuilt = false, gameKind = 'party', gameVisible = true, gameNotice = null, gameOpenSlot = null, gameOpenTab = null, scheduleView = { confirm: false }, turnBusy = false, panelBuilt = false, shopView = null, mapUi = { cat: null, sel: null, sheet: null }, mapBgShown = { sheet: null, url: null, ask: null }, currentChaId = 'c', portraitCache = new Map(), closed = 0, saved = 0;
     const boardSaveNow = async () => { saved++; }, talkSend = async () => {}, callMsgrAux = async () => {}, castSend = async () => {}, castMore = async () => {}, castUi = { body: '', name: null, amount: 0, note: null }, castBusy = false;   // 보내기 · 답장은 test-talk-ui.js가 본다
     const vnAssetIndex = async () => ({ set: new Set(['bg.lake.day.clear', 'bg.quarters.day.clear']), picks: new Map() });
+    const aimView = async () => {}, inView = () => !!session, sameChat = (a, b) => a === b;   // 보이는 채팅으로 맞추기 (v1.59.0)
     const TURN_BUSY_MSG = '바쁨', humanCond = (x) => x, escapeText = (x) => String(x).replace(/</g, '&lt;');
     const closeGamePanel = () => { closed++; }, persistCurrent = async () => { saved++; }, syncControls = async () => { renderGamePanel(); }, syncUtilButtons = async () => {}, refreshStatusDom = async () => true, renderPanel = () => {}, updateControlStrip = async () => {};
     const commitPanelChanges = async (c) => { Object.assign(session.current.vars, c); saved++; renderGamePanel(); };
@@ -240,7 +241,7 @@ async function browserPart(out) {
     const look = async (k) => { await shot(k); if (await p.evaluate(() => { const v = document.querySelector('.sct-view'), t = document.querySelector('.sct').getBoundingClientRect(); return v.scrollWidth > v.clientWidth + 1 || t.right > innerWidth + 1 || t.bottom > innerHeight + 1; })) wide.push(k); };
     const dull = [];   // 안 켜진 도트 글자 · 판이 아닌 카드
     const lit = async (k) => { const bad = await p.evaluate(() => { const bg = (e) => getComputedStyle(e).backgroundColor, low = innerWidth <= 640; return [...document.querySelectorAll('.sct-led')].filter((e) => e.textContent.trim() && !(low && e.classList.contains('sct-led-w'))).map((e) => '글자 ' + e.textContent).concat([...document.querySelectorAll('.sct-card,.sct-row,.sct-cell:not(.sct-no),.scs-crew,.sct-bd,.sct-todo')].filter((e) => bg(e) !== 'rgb(6, 13, 32)').map((e) => e.className + ' ' + bg(e))); }); if (bad.length) dull.push(`${k}: ${bad.slice(0, 3)}`); };
-    const go = (id) => p.click(`[data-sct-go="${id}"]`), peek = () => p.evaluate(() => window.peek());
+    const go = (id) => p.click(id === 'home' ? '.sct-back' : `[data-sct-go="${id}"]`), peek = () => p.evaluate(() => window.peek());
     await look('home');
     const apps = await p.$$eval('.sct-app', (l) => l.map((x) => x.getAttribute('data-sct-go')));
     for (const id of apps) { await p.click(`.sct-app[data-sct-go="${id}"]`); await p.waitForTimeout(60); await look(id); await lit(id); await go('home'); }

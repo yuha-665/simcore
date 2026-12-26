@@ -671,10 +671,10 @@ if (sch && typeof engine.armFastForward === 'function') {
     const t2 = auxOf(s, sendOf(s, engine.armFastForward(s, full, true).state).state);
     const miss2 = DAYS4.filter((w) => !t2.includes(w));
     ck('⑨ 보조 원장: 앞 원장이 꽉 차 있어도 빨리 가기 날은 다 남는다', !miss2.length, miss2.join(' / '));
-    // 평소 턴의 원장은 그대로 (8줄 상한)
+    // 평소 턴 — 엔진이 적은 줄(- …)은 8줄 상한, 유저가 산 것은 하나도 안 빠진다 (v1.59.0: 빠진 만큼 보조가 또 셌다)
     const plain = clone(st); plain.meta.lastChanges = Array.from({ length: 12 }, (_, i) => `상점: 물건 ${i}`);
     const ps = sendOf(s, engine.toggleAction(s, plain, 'sleep').state);
-    ck('⑨ 평소 턴 원장은 8줄 상한 그대로', ps.state.meta.lastChanges.length === 8, String(ps.state.meta.lastChanges.length));
+    const own = ps.state.meta.lastChanges.filter((l) => l.startsWith('- ')); ck('⑨ 평소 턴 원장 — 엔진 줄은 8줄 상한, 산 것 열두 줄은 다 남는다', own.length <= 8 && ps.state.meta.lastChanges.length === own.length + 12, String(ps.state.meta.lastChanges.length));
   }
 }
 
@@ -901,9 +901,7 @@ if (sch) {
   }).map(([k]) => k);
   ck('⑤ 내장 템플릿 16종: 일정 관련 오류·경고 없음', Object.keys(T).length === 16 && !noisy.length, noisy.join(', '));
   ck("⑤ patch 힌트: schedule → '[달력] 탭'", SC.require('patch').UNSUPPORTED_HINT.schedule === '[달력] 탭', String(SC.require('patch').UNSUPPORTED_HINT.schedule));
-  const seg = src.slice(src.indexOf('const areaLabel = (path)'));
-  const areaBody = seg.slice(0, seg.indexOf("return '작업본';"));
-  ck("⑤ 편집기 areaLabel: $.schedule → '달력'", /startsWith\('\$\.schedule'\)\) return '달력'/.test(areaBody), '');
+  ck("⑤ 편집기 이름표: $.schedule → '달력'", src.includes("['schedule', 'calendar']") && src.includes("['calendar', '달력']"), '');
 }
 
 Promise.all(ASYNC).then(() => {

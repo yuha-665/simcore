@@ -60,9 +60,6 @@ function gaugeConfig(schema) {
   };
 }
 
-/** 예약 이름들 — 검증이 조건식 이름표에 등록하고 변수 id 충돌을 막는다 */
-function gaugeExposedNames(schema) { return gaugeConfig(schema) ? RESERVED.slice() : []; }
-
 /** 진행 중 세이브에 나중에 켜도 안전하게 — 없는 키만 0으로 */
 function ensureGaugeKeys(schema, vars) {
   if (!gaugeConfig(schema)) return;
@@ -128,5 +125,5 @@ function meanInterval(cfg, lookup = () => 0) {
 
 module.exports = {
   GAUGE_KEY, COOL_KEY, NEXT_KEY, GAUGE_MAX, DEFAULT_JITTER, DEFAULT_OMEN_AT, RESERVED,
-  gaugeConfig, gaugeExposedNames, ensureGaugeKeys, isGaugeEffect, applyGaugeEffect, fillAmount, predictFill, meanInterval, omenInjectionText, tidy,
+  gaugeConfig, ensureGaugeKeys, isGaugeEffect, applyGaugeEffect, fillAmount, predictFill, meanInterval, omenInjectionText, tidy,
 };

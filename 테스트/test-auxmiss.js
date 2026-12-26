@@ -188,6 +188,18 @@ const fail = (t) => ({ type: 'fail', result: t });
       ck('늦게 얹을 때 물어보는 값도 지금 값이다', /금화[^\n]*현재 90/.test(b.calls.at(-1)), b.calls.at(-1).split('\n').find((l) => /금화/.test(l)));
     }
 
+    {   // 늦게 얹는 입고도 제때 온 답과 같은 곳으로 (v1.58.1) — 상점이 여럿이고 답에 id가 없으면, 부탁한 곳(열린 곳)이 아니라 먼저 적힌 닫힌 곳에 들어갔다
+      const S = JSON.parse(J(SCHEMA)); S.vars.push({ id: 'bag', label: '소지품', type: 'list', init: [], maxItems: 9 });
+      S.shops = [['night', 'ticks > 90'], ['day', 'ticks <= 90']].map(([id, when]) => ({ id, label: id, currency: 'gold', buyTo: 'bag', when, categories: ['잡화'], guide: '짧게' }));
+      const b = await boot({ schema: S, llm: () => fail(GONE) });
+      await b.turn('문이 열렸다.');
+      b.strip += '<span class="sim-hit sim-hitact-buy"></span>'; await b.press('sim-hitact-buy'); await until(() => b.snap('out', 1).vars.gold === 90);
+      b.llm = () => ok({ hp: -5 }, { shop: { stock: [{ name: '등불', cat: '잡화', price: 10, grade: '일반' }] } });
+      await b.press('sim-hitaux-again'); await until(() => !b.snap('out', 1).meta.auxMiss); await sleep(40);
+      const s = b.snap('out', 1), n = (id) => s.shops?.[id]?.stock?.length || 0;
+      ck('★ 늦게 온 입고도 열린 상점으로 간다', s.vars.gold === 90 && s.vars.hp === 45 && n('day') === 1 && n('night') === 0, J([s.vars, s.shops]));
+    }
+
     // ═══════════════ ⑤ 한 번 더 · 못 읽는 답 ═══════════════
     {
       const c = await boot({ llm: (n) => (n === 1 ? fail('{"error":{"code":503,"message":"The model is overloaded."}}') : ok({ hp: -5, gold: 7 })) });

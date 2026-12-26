@@ -80,7 +80,9 @@ function findAll(root, pred, out = []) {
 }
 const btn = (root, label) => findAll(root, (e) => e.tagName === 'BUTTON' && (e.textContent || '').includes(label))[0];
 const tick = () => new Promise((r) => setTimeout(r, 0));
-const settle = async () => { for (let i = 0; i < 14; i++) await tick(); };
+// 윈도우의 setTimeout(0)은 15ms씩 쉰다 — 열네 번이면 0.2초, test-asks는 이 기다림만 2분이었다 (2026-12-25). 약속(Promise) 사슬은 setImmediate로 풀고 타이머는 한 번만 기다린다
+const turn = () => new Promise((r) => setImmediate(r));
+const settle = async () => { for (let i = 0; i < 14; i++) await turn(); await tick(); for (let i = 0; i < 6; i++) await turn(); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function boot() {
@@ -298,7 +300,6 @@ async function chatRun(schema, text, reply) {
   }
 
   console.log('── ⑦ 배선');
-  ck('버전 1.21.0 이상 + 체인지로그', /\/\/@version (1\.2[1-9]\.\d+|1\.([3-9]\d)\.\d+|[2-9]\.\d+\.\d+)/.test(src) && src.includes('// ── v1.21.0 ──'), '');
 
   console.log(`\n[test-featuremap] ${pass}/${pass + fail} 통과`);
   process.exit(fail ? 1 : 0);

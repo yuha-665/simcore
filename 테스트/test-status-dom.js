@@ -34,12 +34,13 @@ const HOST = `
   const code = `${CORE};
     const R = SimCore.require, engine = R('engine'), { renderStatusHtml } = R('render');
     let schema, session, hitState = 'on', hitDoc, lastOutIndex = -1, histStates = new Map(), lastChangeLog = [], viewLen = 0, turn = false, startDrawn = 0, refreshNonce = 0, startBoxed = false, startBoxing = false; const startOpts = (more = {}) => ({ includeStyle: true, uid: 'start', opens: statusOpens(), ...more }), inlineRaw = async (h) => h;
+    const histFetch = async () => {}, schemaForState = () => schema, liveFrom = () => lastOutIndex, asState = (s, draw) => draw();   // 번호를 준 제자리 갱신 (v1.59.0) — 지난 창은 그 스냅샷에서
     const turnLocked = () => turn, statusOpens = () => [{ key: 'party', label: '태블릿', icon: '📟' }], humanCond = (x) => x;
-    ${['function safeAvailability(', 'function currentActionStates()', 'async function safeCall(', 'function vnFree(', 'async function vnList(', 'function chatPrefix(', 'async function refreshStatusDom()', 'async function startBox()'].map(fnOf).join('\n')}
+    ${['function safeAvailability(', 'function currentActionStates()', 'async function safeCall(', 'function vnFree(', 'async function vnList(', 'function chatPrefix(', 'async function refreshStatusDom(', 'async function startBox()'].map(fnOf).join('\n')}
     ${HOST}
     window.go = (s) => { schema = s; session = { current: engine.initState(s) }; session.current.meta.setupDone = true; hitDoc = hostDoc(); };
     window.html = (uid, old) => renderStatusHtml(schema, session.current, null, old ? null : currentActionStates(), { includeStyle: true, uid, opens: old ? null : statusOpens() });
-    window.T = { set: (o) => { if ('last' in o) lastOutIndex = o.last; if ('len' in o) viewLen = o.len; if ('drawn' in o) startDrawn = o.drawn; if ('turn' in o) turn = o.turn; if (o.vars) Object.assign(session.current.vars, o.vars); if ('arm' in o) session.current = engine.toggleAction(schema, session.current, o.arm).state; }, refresh: refreshStatusDom, box: startBox };`;
+    window.T = { hist: (i, vars) => { const s = JSON.parse(JSON.stringify(session.current)); Object.assign(s.vars, vars); histStates.set(i, s); }, set: (o) => { if ('last' in o) lastOutIndex = o.last; if ('len' in o) viewLen = o.len; if ('drawn' in o) startDrawn = o.drawn; if ('turn' in o) turn = o.turn; if (o.vars) Object.assign(session.current.vars, o.vars); if ('arm' in o) session.current = engine.toggleAction(schema, session.current, o.arm).state; }, refresh: refreshStatusDom, box: startBox };`;
   const errors = []; let p = null;
   const fresh = async () => { if (p) await p.close(); p = await b.newPage({ viewport: { width: 1000, height: 1100 } }); p.on('pageerror', (e) => errors.push(e.message)); await p.setContent('<!doctype html><html lang="ko"><meta charset="utf-8"><body style="margin:14px;background:#1b1f2a;color:#ddd;font:15px/1.6 sans-serif"></body></html>'); if (PURIFY) await p.addScriptTag({ path: PURIFY }); await p.addScriptTag({ content: code }); await p.evaluate((s) => window.go(s), bio); };
   const text = (q) => p.evaluate((x) => document.querySelector(x)?.textContent.replace(/\s+/g, ' ') ?? '', q);
@@ -57,6 +58,10 @@ const HOST = `
   ck('보던 탭이 그대로다', tab0 > 0 && look.tab === tab0, J([tab0, look.tab])); await shot('제자리');
   const shut = await p.evaluate(async () => { document.querySelector('#simst-5 details').open = false; T.set({ arm: 'sleep' }); const r = await T.refresh(); return [r, document.querySelector('#simst-5 details').open, document.querySelector('#simst-5 .x-risu-sim-hitact-sleep').classList.contains('x-risu-sim-armed')]; });
   ck('접어 둔 상태창은 접힌 채로 · 다시 누르면 꺼진다', J(shut) === J([true, false, false]), J(shut));
+  // 번호를 주면 그 창들을 저마다 제 스냅샷으로 (v1.59.0) — 앞 채팅의 세션으로 그렸거나 비워 둔 창을 되돌리는 길
+  await fresh();
+  const each = await p.evaluate(async () => { T.set({ last: 5, vars: { credits: 1955 } }); T.hist(3, { credits: 321 }); paint(3, '옛 글 ' + html('3', true)); paint(5, '지금 글 <div class="sim-status" id="simst-5"></div>'); const r = await T.refresh(['3', '5', '9'], true); const q = (n) => document.querySelector('#simst-' + n), t = (n) => q(n).textContent.replace(/\s+/g, ' '); return { r, old: t(3), now: t(5), btn: [3, 5].map((n) => q(n).querySelectorAll('.x-risu-sim-hitact-sleep').length), css: getComputedStyle(q(5)).backgroundImage.slice(0, 15) }; });
+  ck('★ 번호를 주면 창마다 제 값으로 — 지난 창은 그때 값에 단추 없이, 비워 둔 지금 창은 단추와 모양까지', each.r === true && each.old.includes('321cr') && !each.old.includes('1,955cr') && each.now.includes('1,955cr') && J(each.btn) === '[0,1]' && each.css === 'linear-gradient', J([each.r, each.old.slice(0, 80), each.now.slice(0, 80), each.btn, each.css]));
   ck('떠 있는 상태창이 없으면 못 고쳤다고 답한다', await p.evaluate(async () => { document.body.innerHTML = ''; return T.refresh(); }) === false, '');
 
   // ── 이미 그려진 인사말 ──

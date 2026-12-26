@@ -13,7 +13,7 @@
 // 그래서 날짜↔@D 변환은 [절대일 = 오늘절대일 + (D − 지금의 expire 식 값)]으로 잇고,
 // expire 규칙이 없는 목록만 elapsed(시작부터 경과일) 규약으로 간주한다.
 
-const { timeConfig, calendarOf, epochFrom, daysInMonth, MIN_PER_DAY, EPOCH_KEY } = require('./time');
+const { timeConfig, calendarOf, epochFrom, daysInMonth, MIN_PER_DAY, EPOCH_KEY, startOf } = require('./time');
 const { itemExpiry } = require('./expr');
 
 function dayIdx(epochMin) { return Math.floor(epochMin / MIN_PER_DAY); }
@@ -48,12 +48,15 @@ function expireNow(schema, state, listId) {
   try { return require('./engine').listClockNow(schema, state, listId); } catch { return null; }
 }
 
+// 의뢰판과 목록을 같이 쓰는 봇(아틀리에)에서 이 항목이 맡은 의뢰인가 (v1.59.0) — 맞으면 그 의뢰판의 이름. 달력의 ✕ 한 번이 의뢰를 벌점도 알림도 없이 지웠다
+const questOwner = (schema, listId, item) => require('./quest').ownerOf(schema, listId, item);
+
 /**
  * 한 달치 그리기 재료. 상태를 바꾸지 않는다.
  * opts { year, month } — 생략하면 오늘이 든 달.
  * 반환: { year, month, label, weekdays, lead, today: {y,m,d}, canRegister, listLabel,
  *         prev: {year,month}, next: {year,month},
- *         cells: [{ dom, weekday, today, marks: [{kind:'mark'|'plan'|'due', label, note?, from?, item?}] }] }
+ *         cells: [{ dom, weekday, today, marks: [{kind:'mark'|'plan'|'due', label, note?, from?, item?, held?}] }] }   held = 여기서 못 지우는 의뢰 — 그 의뢰판의 이름
  */
 function monthView(schema, state, opts = {}) {
   const c = calendarConfig(schema);
@@ -65,7 +68,7 @@ function monthView(schema, state, opts = {}) {
   const m = opts.month ?? today.m;
   const dim = daysInMonth(y, m, cfg.calendar);
   const todayDay = dayIdx(epoch);
-  const startDay = dayIdx(cfg.startEpoch);
+  const startDay = dayIdx(startOf(cfg, state.vars));
   const absOf = (d) => dayIdx(epochFrom({ y, m, d, h: 0, mi: 0 }, cfg.calendar));
   const byId = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
 
@@ -84,7 +87,8 @@ function monthView(schema, state, opts = {}) {
       const D = itemExpiry(it);
       if (D == null) continue;   // 기한 없는 항목은 달력에 못 앉는다 (목록에는 그대로 있다)
       const absDay = now != null ? todayDay + Math.round(D - now) : startDay + Math.round(D);
-      put(absDay, { kind: 'plan', label: planLabel(it), item: String(it) });
+      const held = questOwner(schema, c.list, it);
+      put(absDay, { kind: 'plan', label: planLabel(it), item: String(it), ...(held ? { held } : {}) });
     }
   }
   // ② 기한 (다른 목록의 @기한 — 계약 만료·버프 종료가 달력에 저절로 보인다)
@@ -159,12 +163,11 @@ function addPlan(schema, state, { year, month, dom, label }) {
   const now = expireNow(schema, state, c.list);
   const D = now != null
     ? Math.round(now + (targetDay - todayDay))
-    : targetDay - dayIdx(cfg.startEpoch);
+    : targetDay - dayIdx(startOf(cfg, state.vars));
   const item = `${name} @${D}`;
   const cur = state.vars?.[c.list] ?? def?.init ?? [];
-  if (def?.maxItems && cur.length >= def.maxItems) {
-    return { ok: false, reason: `일정이 가득 찼어요 (최대 ${def.maxItems}개)` };
-  }
+  const maxItems = def?.maxItems ?? 20;   // 안 적은 목록도 스무 칸이다 (engine DEFAULT_LIST_MAX_ITEMS, v1.59.0) — 넘게 적으면 뒤의 것이 말없이 사라진다
+  if (cur.length >= maxItems) return { ok: false, reason: `일정이 가득 찼어요 (최대 ${maxItems}개)` };
   // coerce의 길이 자르기에 맡기면 `@D`가 잘려 무기한 일정이 된다 — 여기서 막는다
   if (def?.itemMaxLength && item.length > def.itemMaxLength) {
     return { ok: false, reason: `내용이 너무 길어요 (기한 표기 포함 ${def.itemMaxLength}자까지)` };
@@ -181,6 +184,8 @@ function removePlan(schema, state, item) {
   if (!Array.isArray(cur) || !cur.includes(String(item))) {
     return { ok: false, reason: '이미 없는 일정이에요' };
   }
+  const held = questOwner(schema, c.list, item);
+  if (held) return { ok: false, reason: `맡은 의뢰예요 — 취소는 ${held}에서 해요` };
   return { ok: true, listId: c.list, item: String(item) };
 }
 

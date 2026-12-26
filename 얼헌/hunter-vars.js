@@ -276,7 +276,7 @@ const S = {
         + 'updates the count (remove old entry, add updated one). Money is NOT an item.' },
     { id: 'skills', label: '스킬', type: 'list', init: [], maxItems: 14, itemMaxLength: 24, cmd: '스킬',
       desc: 'Learned skills, name only — no numbers. Skills come from skill books, training, Awakening moments.' },
-    { id: 'quests', label: '퀘스트', type: 'list', init: [], maxItems: 5, itemMaxLength: 48, cmd: '퀘스트',
+    { id: 'quests', label: '퀘스트', type: 'list', init: [], maxItems: 5, itemMaxLength: 70, cmd: '퀘스트',
       desc: 'Active quests — "제목 — 목표 (보상)". No progress numbers inside; narrate progress instead. '
         + 'Remove on completion/failure. A deadline may be tagged "@+days" — the system expires it. '
         + 'Quests taken from the quest board (📋) are inserted BY THE SYSTEM as "[발주처] 제목 (등급 · 보수원) @+기한" — '

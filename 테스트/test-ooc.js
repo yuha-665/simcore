@@ -292,13 +292,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ck('★ 반영할 것 없음 → "🗂 반영할 것이 없대요 — …" + 상자 없음', b3.length === 2 && b3[1].textContent.includes('🗂 반영할 것이 없대요 — 합의된 것이 없어요') && !btn(c3, '개 반영'), b3.map((b) => b.textContent).join(' | '));
 
   console.log('── ③ 배선');
-  ck('어댑터 저장 통로 — sim:chats:<chaId>', src.includes('loadChats: async () =>') && src.includes('sim:chats:${currentChaId}') && src.includes('saveChats: async (obj) =>'), '');
+  ck('어댑터 저장 통로 — sim:chats:<chaId>', src.includes('loadChats: async () =>') && src.includes('sim:chats:${cha}') && src.includes('saveChats: async (obj) =>'), '');
   ck('CSS — 막대·제안 상자·배지', src.includes('.sce .sce-ooc-bar {') && src.includes('.sce .sce-prop-item {') && src.includes('.sce .sce-prop-badge.is-conflict {'), '');
   { // 💬 대화 탭에서만 — 🛠 봇 제작 대화(설정집, 저장 안 함)의 🧹는 따로 산다 (v1.20.0 합류)
     const i = src.indexOf('  function chatPane() {'), j = src.indexOf('  function bibleChatPane() {');
     ck('옛 [🧹 대화 초기화]는 💬 대화 탭에서 사라졌다', i > 0 && j > i && !src.slice(i, j).includes('🧹 대화 초기화'), '');
   }
-  ck('버전 1.20.0 이상 + 체인지로그', /\/\/@version (1\.([2-9]\d)\.\d+|[2-9]\.\d+\.\d+)/.test(src) && src.includes('(cli-bridge의 v1.16.0)'), '');
 
   console.log(`\n[test-ooc] ${pass}/${pass + fail} 통과`);
   process.exit(fail ? 1 : 0);

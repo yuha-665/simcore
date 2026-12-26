@@ -317,17 +317,18 @@ function logTx(cfg, state, line, shopSt) {
   shop.log = [`${line}`, ...shop.log].slice(0, CAPS.LOG_MAX);
 }
 
+// 수량은 "이름 N" — 빈칸 하나와 끝 숫자. 이름이 그 꼴로 끝나는 물건("콜트 45")은 하나일 때도 "콜트 45 1"로 적는다 (v1.59.0) — 안 적으면 45자루로 읽혀 45번 팔렸다
+const COUNTED = /^(.*)\s(\d+)$/;
+const shownName = (it) => (it.grade ? `${it.name} (${it.grade})` : it.name);
+
 /** 소지 목록에 구매품 합류 — "이름 (등급)" 또는 기존 "… N" 끝수 증가 */
 function mergeIntoList(list, display, maxItems) {
-  const mBase = display.replace(/\s*\d+$/, '');
   for (let i = 0; i < list.length; i++) {
-    const item = list[i];
-    if (item === display || item === mBase) { list[i] = `${mBase} 2`; return true; }
-    const m = item.match(/^(.*)\s(\d+)$/);
-    if (m && m[1] === mBase) { list[i] = `${mBase} ${Number(m[2]) + 1}`; return true; }
+    const item = list[i], m = item === display ? null : item.match(COUNTED);
+    if (item === display || (m && m[1] === display)) { list[i] = `${display} ${(m ? Number(m[2]) : 1) + 1}`; return true; }
   }
   if (list.length >= maxItems) return false;
-  list.push(display);
+  list.push(COUNTED.test(display) ? `${display} 1` : display);
   return true;
 }
 
@@ -374,7 +375,7 @@ function buy(schema, state, itemId, shopId, makeLookup) {
   if (wallet < price) return { ok: false, reason: `잔액 부족 (${fmtMoney(cfg, wallet)} < ${fmtMoney(cfg, price)})` };
   const listDef = (schema.vars || []).find((v) => v.id === cfg.buyTo);
   const list = Array.isArray(state.vars[cfg.buyTo]) ? [...state.vars[cfg.buyTo]] : [];
-  const display = it.grade ? `${it.name} (${it.grade})` : it.name;
+  const display = shownName(it);
   if (!mergeIntoList(list, display, listDef?.maxItems ?? 20)) {
     return { ok: false, reason: '소지품이 가득 찼어요' };
   }
@@ -410,8 +411,9 @@ function sell(schema, state, itemText, appraised = null, shopId, makeLookup) {
   // 시세판 가격은 이미 매입가, 감정가는 sellRate를 물린다. 시세 배율('*')은 둘 다에 (v1.7.8)
   const mul = typeof makeLookup === 'function' ? priceMulFor(cfg, '*', makeLookup(schema, state.vars)) : 1;
   const payout = Math.max(1, Math.round((quoted != null ? quoted : gross * cfg.sellRate) * mul));
-  // 끝수 수량("… N")이면 하나만 깎고, 아니면 항목 제거
-  const m = itemText.match(/^(.*)\s(\d+)$/);
+  // 끝수 수량("… N")이면 하나만 깎고, 아니면 항목 제거. 지금 파는 물건의 이름 그대로면 끝 숫자도 이름이다 (옛 세이브의 "콜트 45")
+  const named = shopConfigs(schema).some((c) => [...c.staples, ...shopStateOf(state, c).stock].some((it) => shownName(it) === itemText));
+  const m = named ? null : itemText.match(COUNTED);
   if (m && Number(m[2]) > 1) list[idx] = `${m[1]} ${Number(m[2]) - 1}`;
   else list.splice(idx, 1);
   state.vars[cfg.sellFrom] = list;

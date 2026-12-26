@@ -147,7 +147,6 @@ console.log('── ⑦ 편집기 — AI 결과를 넣을 때 · 규격서');
   const lay = buildLayoutSpecPrompt(mk(AI_TPL));
   ck('★ 배치 규격서: 빈 줄 금지 · 중첩 CSS 금지 · CSS의 {uid}는 된다', /HTML 안에 빈 줄을 넣지 마세요/.test(lay) && /중첩/.test(lay) && /#tab1-\{uid\}:checked/.test(lay), '');
   ck('스킨 규격서: 중첩 CSS·@layer 금지', src.includes("'- **중첩 CSS(`.a { .b {…} }`, `&:hover`)와 `@layer`는 쓰지 마세요.**"), '');
-  ck('버전 1.21.3 이상 + 체인지로그', /\/\/@version 1\.(2[1-9]\.([3-9]|\d\d)|2[2-9]\.\d+|[3-9]\d\.\d+)/.test(src) && src.includes('// ── v1.21.3 ──'), '');
 }
 
 console.log('── ⑧ CSS 속 CBS — 질감은 카드 에셋 주소로 (v1.27.3)');

@@ -355,6 +355,7 @@ const FIELDS = {
     { k: 'crew', kind: 'rows', of: 'schedule.crew', label: '사람별 배정', help: '사람마다 담당 하나와 쉬는 날을 골라요. 요일 칸과 같이 못 써요' },
     { k: 'restDays', kind: 'dictNames', label: '쉬는 요일', help: '쉬는 날 변수의 값마다 어느 요일에 쉬는지 적어요', ex: { '2일': ['수', '토'] } },
     { k: 'restWord', kind: 'text', def: '휴식', label: '쉬는 날의 글' },
+    { k: 'off', kind: 'expr', label: '다 같이 쉬는 날', help: '이 조건이 맞는 날은 정해 둔 요일이 아니어도 모두 쉬어요. 명절에 써요', ex: 'day_kind == "holiday"' },
     { k: 'settleDay', kind: 'weekday', label: '정산날', help: '이날에는 칸을 두지 않아요. 빨리 가기는 여기까지 가요' },
     { k: 'fastForward', kind: 'obj', of: 'schedule.fastForward', label: '빨리 가기' },
   ] },
@@ -473,7 +474,9 @@ const FIELDS = {
     { k: 'first', kind: 'text', label: '바로 그날에 보일 이름', help: '태어난 그날처럼 처음 한 번만 보이는 이름이에요', ex: '카나타 탄생' },
     { k: 'when', kind: 'expr', label: '있는 조건', ex: 'kanata_in' },
     { k: 'tell', kind: 'tpl', label: '그날 AI에게 줄 한 줄', help: '안 적으면 날짜 메모가 가요', ex: '광장에서 마을 사람들과 상을 차린다' },
+    { k: 'called', kind: 'text', label: 'AI에게 줄 이름', help: '내 생일처럼 누구의 것인지 모를 이름일 때 적어요', ex: '매니저의 생일' },
     { k: 'perks', kind: 'tpls', label: '그날 달라지는 것', help: '달력에서 그날을 누르면 보여요. 규칙은 따로 만들어야 해요', ex: ['간식 효과가 두 배'] },
+    { k: 'mini', kind: 'bool', label: '칸 구석에 그림만', help: '자주 오는 날에 켜요. 이름은 눌렀을 때 보여요' },
     { k: 'lead', kind: 'obj', of: 'calendar.lead', label: '앞에 걸치는 띠', help: '그날까지 이어지는 기간이에요. 조건식은 lead_id로 읽어요' },
   ] },
   'calendar.lead': { title: '앞에 걸치는 띠', f: [

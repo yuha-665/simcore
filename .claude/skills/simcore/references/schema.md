@@ -592,8 +592,9 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 
 - 모듈 `core/calendar.js`(날 세기 · 노출 이름 · 검증 `validateDays`) · `core/calview.js`(달 · 한 해 화면). 설계 `docs/design-달력.md`, 본보기 `바이오로이드/days.js`.
 - **새 칸을 하나라도 쓰면**(`richCalendar`) 화면이 새것으로 바뀐다 — 태블릿 앱 `party.tabs[].panel: "calendar"`, 태블릿이 아닌 봇은 달력 단추. 안 쓴 봇은 옛 패널 그대로, 한 글자도 안 바뀐다.
-- **`id`가 있는 날만** 조건식과 메인 AI가 안다. 읽는 이름: `day_id` · `day_ids`(목록) · `day_name` · `day_kind` · `day_no`(연휴 며칠째) · `day_note` · `day_next` · `day_next_id` · `day_next_in`(없으면 999) · `lead_id` · `lead_name` · `day_say`(오늘 — AI에게 줄 글) · `day_soon`(`soon`일 안의 날과 약속). 한 날에 둘이면 적은 순서가 앞선 것이 `day_id`. **AI에게는 `promptState.template`에 `{day_say}` · `{day_soon}`을 넣어야 간다.**
+- **`id`가 있는 날만** 조건식과 메인 AI가 안다. 읽는 이름: `day_id` · `day_ids`(목록) · `day_name` · `day_kind` · `day_no`(연휴 며칠째) · `day_note` · `day_icon` · `day_next` · `day_next_id` · `day_next_kind` · `day_next_in`(없으면 999) · `lead_id` · `lead_name` · `day_say`(오늘 — AI에게 줄 글) · `day_soon`(`soon`일 안의 날과 약속). 한 날에 둘이면 적은 순서가 앞선 것이 `day_id`. **AI에게는 `promptState.template`에 `{day_say}` · `{day_soon}`을 넣어야 간다.**
 - 날짜: `nth`(그 달의 몇째 `weekday`, -1 = 마지막. `month`를 비우면 매달) · `days`(1~14) · `skip`(그 요일이면 다음 날로, 이어지는 날도 그 요일은 안 센다 = 대체 휴일) · `on`(글 변수: `"08-09"` 해마다 / `"2187-05-13"` 그해부터 — 바로 그날은 `first`로 보이기만 하고 `day_id`에는 안 든다) · `plus`(그날부터 며칠 뒤 한 번). 글의 `{n}` = 몇 해째.
+- `called` = AI에게 줄 이름("내 생일" → "매니저의 생일") · `mini: true` = 칸 구석에 그림만(장날처럼 자주 오는 날. 한 해 보기에는 안 나온다).
 - `lead` = 앞에 걸치는 띠. `weekday` + `count`(앞의 그 요일 몇 번째부터) 또는 `days`. 그날까지 `lead_id`가 참. `peak`는 그 요일 칸의 글, `short`는 한 해 보기에 붙는 글.
 - `counts[].in` = 지금부터 며칠 뒤(0 = 오늘), `every`를 적으면 되풀이. `peek.icon`의 식에서만 `ahead`(며칠 뒤)를 읽는다. **달력의 식은 `day_*`를 못 읽는다**(서로 물고 돈다 — 검사기가 막는다).
 - 날을 적는 것만으로는 아무 일도 안 일어난다. 그날의 일은 `rules.events`(`when: day_id == "harvest"` — 빨리 가기도 그 앞에서 선다) · 하루 닫기의 식 · 액션의 `when`으로.
@@ -609,6 +610,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 | `crew[]` | `{ id, label, job, rest?, when?, info? }` 최대 36 — `job`·`rest` = enum 변수(칸마다 다른 변수), `when` = 있는 사람인가(조건식), `info` = 패널 상태 글(`{식}`) |
 | `restDays` | `{ "2일": ["수", "토"] }` — `rest` 값마다 쉬는 요일. 값이 하나라도 빠지면 오류, 정산날은 못 넣는다 |
 | `restWord` | 쉬는 날 `today_<id>` 값 (기본 `휴식`) — 담당 값과 같으면 경고 |
+| `off` | (v1.65.0) 조건식 — 참인 날은 모두 `restWord`(정산날은 그대로). 명절: `"day_kind == \"holiday\""`. ⏩의 날 줄에는 그날의 이름도 붙는다(`[목 · 항해자의 날]`) |
 
 - 노출 이름: `today_<id>` = 그 사람의 오늘 일(정산날·`when` 거짓이면 빈 글), `today_job` = 모두 이은 글("아즈키 우유 · 카나타 휴식"). ⏩ 날 줄도 이 글.
 - 편성표(`party` 슬롯)로는 못 한다 — 칸 하나 = 인물 하나라 같은 일을 둘에게 맡기면 먼저 칸이 빈다.
@@ -704,7 +706,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 
 ---
 
-## papers — 🧾 결과 종이 (v1.64.0, 옵트인)
+## papers — 🧾 결과 종이 (v1.64.0 · 일력 v1.65.0, 옵트인)
 
 ```jsonc
 "papers": {

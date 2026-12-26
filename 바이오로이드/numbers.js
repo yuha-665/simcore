@@ -88,7 +88,7 @@ module.exports = {
   cost: {
     사람: PEOPLE.slice(1).map((_, k) => growCost(k)),   // 둘째부터 마지막 사람까지 — 사람 파일이 늘면 저절로 이어진다. 재료(tank.need)가 따로 든다 — 여덟 끼 값 150cr쯤을 뺐다
     숙소: [400, 800, 1400], 부엌: [300, 700, 1200], 정제실: [500, 1000, 1700], 창고: [250, 550, 1000], 밭: [300, 600, 1000], 목장: [300, 600, 1000], 보일러: [400, 800],
-    배양조: [200, 400, 700], 욕실: [250, 500, 850], 휴게실: [250, 500, 850], 생산실: [200, 400, 700], 사무실: [300, 600, 1000], 차고: [250, 500, 850], 하역장: [250, 450, 700],
+    배양조: [200, 400, 700], 욕실: [200, 410, 690], 휴게실: [200, 410, 690], 생산실: [200, 400, 700], 사무실: [300, 600, 1000], 차고: [180, 380, 650], 하역장: [250, 450, 700],
     자연: [250, 400, 600, 850, 1150], 휴양: [300, 450, 650, 900, 1200],
     생활: [300, 450, 650, 900, 1200], 산업교통: [350, 550, 800, 1100, 1450],
   },
@@ -114,9 +114,17 @@ module.exports = {
     mice: { weight: 2, rest: 21, from: 12, food: 2, feed: 1 }, ducklings: { weight: 2, rest: 84, mood: 6 },
     storm: { weight: 8, rest: 14, feed: 2 }, sunshine: { weight: 4, rest: 14, feed: 4 }, snowed_in: { weight: 12, rest: 10, cond: 6, mood: 2 }, meteors: { weight: 4, rest: 28, mood: 6 }, first_snow: { mood: 5 },
     merchant: { weight: 2, rest: 14, over: 6 }, market_day: { weight: 2, rest: 14, from: 4, over: 4 }, coop_news: { weight: 2, rest: 14 },
-    festival: { weight: 8, rest: 28, mood: 12, cond: 18, stay: 2 },          // 가면 그날 생산이 없다
     train_guest: { weight: 3, rest: 14, pay: 80, cond: 6, calm: 3 }, researcher: { weight: 3, rest: 28, pay: 160, cond: 10, mood: 5, trust: 4 },
     azki_gift: { weight: 1, rest: 14, int: 3 }, nightmare: { weight: 2, rest: 10, under: 40, cond: 5, int: 2 }, catalog: { weight: 2, rest: 21, from: 30, cost: 60, mood: 8 },
+  },
+  // 한 해의 날(days.js). holiday 휴일 하루의 컨디션 · 기분(쉬는 날과 같다. 더 주면 욕실 · 휴게실 · 차고가 값을 못 한다. 나들이 덤은 따로)과 유급 휴일 수당(등급마다 한 사람에 cr — 이야기의 맛이라 조금만. 휴일은 수당 없이도 기분이 올라 한 해로 보면 본전이다), big 큰 명절에 더, over 특근(평소만큼 만들고 수당이 없다 — 그날 밤 기분 · 헌장의 날에는 더), lead 대목 웃돈(하나에 cr)
+  // fest 축제에 간 날(생산이 없다)과 안 간 날, 나머지는 그 축제만의 것. fair.at = 품평회 등수의 문턱(재고 값 ÷ 모두 상급일 때의 값, %)
+  year: {
+    holiday: { cond: 20, mood: 6, pay: [15, 20, 25, 30, 35] }, big: 4, over: { mood: -8, charter: -16 },   // 모의실험: 그냥 지내면 +2~4%, 대목에 맞춰 준비하면 +4~8%, 특근은 이득이 아니다
+    lead: { 우유: 2, 꿀: 4, 술: 6, 식수: 1, 연료: 1 },
+    fest: { mood: 12, cond: 18, stay: 2 }, flower: { cost: 20, int: 2 }, water: 15, snow: 12, harvest: 8, wine: 10,
+    fair: { need: 4, at: [102, 94, 84], prize: [700, 400, 200, 50], fame: [30, 20, 10, 3] },
+    star: 2, reply: 3, year: 6, mine: 8,
   },
   // 시설 더하기 — 단계 0~3. bath 일한 날 밤 기분, lounge 대화한 날 기분, garage 나들이 기분, made 생산실이 올리는 상급 확률, office 주문 보너스 cr, dock 사료 한 포대 값
   bath: [0, 1, 2, 3], lounge: [0, 1, 2, 3], garage: [0, 2, 3, 4], made: [0, 0.03, 0.06, 0.10], office: [0, 50, 100, 160], dock: [8, 6, 4, 3],

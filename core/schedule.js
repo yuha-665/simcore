@@ -46,6 +46,7 @@ function scheduleConfig(schema) {
     crew: Array.isArray(s.crew) ? s.crew.filter((m) => isObj(m) && typeof m.id === 'string' && m.id) : null,
     restDays: isObj(s.restDays) ? s.restDays : {},
     restWord: str(s.restWord, '휴식'),
+    off: str(s.off, null),   // 이 식이 참인 날은 다 같이 쉰다 — 명절 (v1.65.0). 정산날은 그대로
     ff,
   };
 }
@@ -63,6 +64,7 @@ function validateSchedule(schema, { weekdays, varsById, hasDayClose, dayClosePin
   const wd = new Set(weekdays);
 
   const hasCrew = s.crew !== undefined;
+  if (s.off != null) { if (typeof s.off !== 'string' || !s.off.trim()) err(`${P}.off`, '다 같이 쉬는 날(off)은 조건식이에요'); else checkExpr(s.off, `${P}.off`, exprIds, err, { allowRand: false }); if (!hasCrew) warn(`${P}.off`, 'off는 사람별 배정(crew)에서만 읽어요'); }
   if (hasCrew) {
     if (s.days !== undefined) err(`${P}.days`, '요일 칸(days)과 사람별 배정(crew)은 하나만 써요');
     validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr });

@@ -13334,11 +13334,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const crew = Array.isArray(S.crew) ? S.crew.filter(isObjS) : null, hasDays = Object.keys(D).length > 0;
       // 배정 방식 (v1.53.0) — 둘을 같이 쓰면 오류라, 쓰던 쪽을 비워야 바꿀 수 있다 (말없이 지우지 않는다)
       const mode = bindSelect(crew ? 'crew' : 'days', [['days', '요일마다 할 일 하나'], ['crew', '사람마다 맡을 일과 쉬는 날']], (x) => {
-        if (x === 'crew') { delete S.days; S.crew = [{ id: 'p1', label: '이름', job: '' }]; } else { delete S.crew; delete S.restDays; delete S.restWord; S.days = {}; } rerender(); });
+        if (x === 'crew') { delete S.days; S.crew = [{ id: 'p1', label: '이름', job: '' }]; } else { delete S.crew; delete S.restDays; delete S.restWord; delete S.off; S.days = {}; } rerender(); });
       const stuck = crew ? crew.some((m) => m.job) : hasDays;
       if (stuck) mode.disabled = true;
       body.appendChild(sField('배정 방식', mode, stuck ? '지금 적은 것이 있어서 잠겼어요 — 바꾸려면 아래 칸을 먼저 비우세요.' : '사람이 둘 이상이면 사람마다 정하는 쪽이 편해요.'));
-      if (crew) body.appendChild(forms.form('schedule', forms.root(S), '$.schedule', { only: ['crew', 'restDays', 'restWord'] }));
+      if (crew) body.appendChild(forms.form('schedule', forms.root(S), '$.schedule', { only: ['crew', 'restDays', 'restWord', 'off'] }));
       if (!crew && !enums.length) {
         body.appendChild(h('div', { class: 'sce-hint' }, '고를 일 목록이 될 enum 변수가 없어요 — [변수] 탭에서 enum 변수(예: 우유·꿀·휴식)를 먼저 만드세요.'));
       }
@@ -13585,7 +13585,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             calendarField('날짜 메모', bindInput(mk.note, (x) => { mk.note = x || undefined; rerender(); },
               { cls: 'sce-w-m', ph: '그날 눌렀을 때 표시할 내용' })))),
         h('details', { class: 'sce-ff-fold' }, h('summary', {}, h('span', { class: 'sce-ff-title' }, mk.id ? `그날의 일 — ${mk.icon ? mk.icon + ' ' : ''}${mk.id}` : '그날의 일'), h('span', { class: 'sce-ff-note' }, '종류 · 연휴 · AI에게 알리기 · 앞의 대목')),
-          h('div', { class: 'sce-ff-body' }, forms.form('calendar.mark', forms.root(mk), `$.calendar.marks[${i}]`, { only: ['id', 'icon', 'kind', 'days', 'skip', 'when', 'tell', 'perks', 'lead'] })))));
+          h('div', { class: 'sce-ff-body' }, forms.form('calendar.mark', forms.root(mk), `$.calendar.marks[${i}]`, { only: ['id', 'icon', 'kind', 'days', 'skip', 'when', 'tell', 'called', 'perks', 'mini', 'lead'] })))));
     });
     flow.appendChild(calendarSection('03', `기념일 · ${marks.length}개`,
       '표시 방식을 먼저 고르면 필요한 날짜만 나타납니다.',

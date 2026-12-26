@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.64.0
-//@display-name SimCore (시뮬 엔진) v1.64.0 🧾 결과창
+//@version 1.65.0
+//@display-name SimCore (시뮬 엔진) v1.65.0 📅 달력
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -2085,6 +2085,7 @@ const FIELDS = {
     { k: 'crew', kind: 'rows', of: 'schedule.crew', label: '사람별 배정', help: '사람마다 담당 하나와 쉬는 날을 골라요. 요일 칸과 같이 못 써요' },
     { k: 'restDays', kind: 'dictNames', label: '쉬는 요일', help: '쉬는 날 변수의 값마다 어느 요일에 쉬는지 적어요', ex: { '2일': ['수', '토'] } },
     { k: 'restWord', kind: 'text', def: '휴식', label: '쉬는 날의 글' },
+    { k: 'off', kind: 'expr', label: '다 같이 쉬는 날', help: '이 조건이 맞는 날은 정해 둔 요일이 아니어도 모두 쉬어요. 명절에 써요', ex: 'day_kind == "holiday"' },
     { k: 'settleDay', kind: 'weekday', label: '정산날', help: '이날에는 칸을 두지 않아요. 빨리 가기는 여기까지 가요' },
     { k: 'fastForward', kind: 'obj', of: 'schedule.fastForward', label: '빨리 가기' },
   ] },
@@ -2203,7 +2204,9 @@ const FIELDS = {
     { k: 'first', kind: 'text', label: '바로 그날에 보일 이름', help: '태어난 그날처럼 처음 한 번만 보이는 이름이에요', ex: '카나타 탄생' },
     { k: 'when', kind: 'expr', label: '있는 조건', ex: 'kanata_in' },
     { k: 'tell', kind: 'tpl', label: '그날 AI에게 줄 한 줄', help: '안 적으면 날짜 메모가 가요', ex: '광장에서 마을 사람들과 상을 차린다' },
+    { k: 'called', kind: 'text', label: 'AI에게 줄 이름', help: '내 생일처럼 누구의 것인지 모를 이름일 때 적어요', ex: '매니저의 생일' },
     { k: 'perks', kind: 'tpls', label: '그날 달라지는 것', help: '달력에서 그날을 누르면 보여요. 규칙은 따로 만들어야 해요', ex: ['간식 효과가 두 배'] },
+    { k: 'mini', kind: 'bool', label: '칸 구석에 그림만', help: '자주 오는 날에 켜요. 이름은 눌렀을 때 보여요' },
     { k: 'lead', kind: 'obj', of: 'calendar.lead', label: '앞에 걸치는 띠', help: '그날까지 이어지는 기간이에요. 조건식은 lead_id로 읽어요' },
   ] },
   'calendar.lead': { title: '앞에 걸치는 띠', f: [
@@ -2542,7 +2545,7 @@ const SPEC = {
       '- 조건식: `day_id == "harvest"`(오늘) · `day_kind` · `day_no`(연휴 며칠째) · `day_next` · `day_next_in`(며칠 뒤) · `has(day_ids, "…")`(한 날에 둘이 겹칠 수 있으면). 그날의 일은 있던 기계로 만드세요 — `rules.events`의 `when`, 액션의 `when`, 하루 닫기의 식. **날만 적으면 표시뿐이고 아무 일도 안 일어납니다.**',
       '- `lead`는 그날 앞의 기간(대목 · 준비 기간): `{ "label": "명절 대목", "weekday": "일", "count": 2 }`는 앞의 일요일 두 번부터. 조건식은 `lead_id == "harvest"`. 미리 보고 준비하는 재미가 달력을 펼치게 합니다.',
       '- 날짜가 정해져 있지 않은 날은 글 변수에: `"on": "ann_birth"`(값 "2026-05-13" — 그해부터 해마다, "05-13" — 해마다). `"plus": 100`이면 그날부터 100일째 한 번. 태어난 순간 효과로 `year + "-" + month + "-" + dom`을 넣으면 생일이 저절로 적힙니다(`time.expose`에 셋이 있어야 합니다).',
-      '- 유저가 정할 날은 `picks`: `[{ "var": "my_birthday", "label": "내 생일", "icon": "🎂" }]`와 그 변수를 `on`으로 읽는 날 하나.',
+      '- 유저가 정할 날은 `picks`: `[{ "var": "my_birthday", "label": "내 생일", "icon": "🎂" }]`와 그 변수를 `on`으로 읽는 날 하나. AI에게는 `called`의 이름이 갑니다("내 생일" → "주인공의 생일").',
       '- 메인 AI에게는 `promptState.template`에 `{day_say}`(오늘)와 `{day_soon}`(며칠 안)을 넣어야 갑니다. 태블릿 봇이면 `party.tabs`에 `{ "panel": "calendar" }` 앱을, 그날 아침을 크게 알리려면 `papers`에 `look: "day"`(일력) 한 장을 `"when": "day_id != \\"\\"", "key": "day_id"`로 두세요.',
       '- 한 해에 스무 날 안팎이면 충분합니다. 종류마다 하는 일을 하나로 정하고, 모르고 지나가도 손해는 없게 하세요.',
     ],
@@ -7925,11 +7928,11 @@ const { itemExpiry, evaluate, truthy } = require('./expr');
 
 // ── 한 해의 날 (v1.65.0) — 설계: docs/design-달력.md ──
 //   marks의 새 칸: id · icon · kind · nth(그 달의 몇째 요일, -1 = 마지막) · days(며칠) · skip(이 요일이면 다음 날로) · on(날짜를 담은 글 변수) · plus(그날부터 며칠 뒤 한 번)
-//     · first(on의 바로 그날에 보일 이름) · when · tell(그날 메인 AI에게) · perks(그날 달라지는 것 — 화면에만) · lead(앞에 걸치는 띠)
+//     · first(on의 바로 그날에 보일 이름) · when · tell(그날 메인 AI에게) · called(AI에게 줄 이름) · mini(칸 구석에 그림만) · perks(그날 달라지는 것 — 화면에만) · lead(앞에 걸치는 띠)
 //   id가 있는 날만 조건식(day_id …)과 메인 AI(day_say · day_soon)가 안다. 새 칸을 하나도 안 쓴 봇은 옛 달력 그대로다.
 const KINDS = ['festival', 'holiday', 'birthday', 'small'];
-const DAY_NAMES = ['day_id', 'day_ids', 'day_name', 'day_kind', 'day_no', 'day_note', 'day_next', 'day_next_id', 'day_next_in', 'lead_id', 'lead_name', 'day_say', 'day_soon'];
-const NEW_KEYS = ['id', 'icon', 'kind', 'nth', 'days', 'skip', 'on', 'plus', 'first', 'when', 'tell', 'perks', 'lead'];
+const DAY_NAMES = ['day_id', 'day_ids', 'day_name', 'day_kind', 'day_no', 'day_note', 'day_icon', 'day_next', 'day_next_id', 'day_next_kind', 'day_next_in', 'lead_id', 'lead_name', 'day_say', 'day_soon'];
+const NEW_KEYS = ['id', 'icon', 'kind', 'nth', 'days', 'skip', 'on', 'plus', 'first', 'when', 'tell', 'called', 'perks', 'lead', 'mini'];
 const CAPS = { MARKS: 160, DAYS: 14, LEAD: 60, SOON: 31, PEEK: 14, LINES: 5 };
 const NONE_AHEAD = 999;   // 다음 날이 없을 때의 day_next_in
 const filled = (x) => typeof x === 'string' && x.trim() !== '';
@@ -8008,6 +8011,7 @@ function daysIn(cfg, marks, vars, lo, hi) {
   return out.sort((x, y) => x.start - y.start || x.i - y.i);
 }
 const say = (text, ev) => String(text ?? '').replace(/\{n\}/g, ev.n ?? '').trim();
+const calledOf = (ev) => (filled(ev.mk.called) ? say(ev.mk.called, ev) : nameOf(ev));   // '내 생일'은 AI에게 누구의 생일인지 모를 말이다
 const nameOf = (ev) => (ev.first ? say(ev.mk.first, ev) : say(ev.mk.label, ev));
 
 const memo = new WeakMap();   // calendar 절 → { key, list }. 조건식마다 한 해를 다시 세지 않게
@@ -8031,11 +8035,11 @@ function dayValues(schema, vars, look) {
   const when = (d) => { const c = calAt(cfg, d); return `${c.m}월 ${c.d}일(${cfg.weekdays[c.wd]})`; };
   const plans = plansOf(schema, vars, today, cfg), soon = Math.max(0, Math.min(CAPS.SOON, Math.round(Number(schema.calendar.soon ?? 7)) || 0));
   return {
-    day_id: top?.mk.id ?? '', day_ids: now.map((ev) => ev.mk.id), day_name: top ? nameOf(top) : '', day_kind: top?.mk.kind ?? '', day_no: top ? top.days.indexOf(today) + 1 : 0, day_note: top ? say(top.mk.note, top) : '',
-    day_next: next ? nameOf(next) : '', day_next_id: next?.mk.id ?? '', day_next_in: next ? next.start - today : NONE_AHEAD,
+    day_id: top?.mk.id ?? '', day_ids: now.map((ev) => ev.mk.id), day_name: top ? nameOf(top) : '', day_kind: top?.mk.kind ?? '', day_no: top ? top.days.indexOf(today) + 1 : 0, day_note: top ? say(top.mk.note, top) : '', day_icon: top?.mk.icon ?? '',
+    day_next: next ? nameOf(next) : '', day_next_id: next?.mk.id ?? '', day_next_kind: next?.mk.kind ?? '', day_next_in: next ? next.start - today : NONE_AHEAD,
     lead_id: lead?.mk.id ?? '', lead_name: lead ? (filled(lead.mk.lead.label) ? lead.mk.lead.label.trim() : `${nameOf(lead)} 대목`) : '',
-    day_say: [...now.map((ev) => { const t = put(ev.mk.tell ?? ev.mk.note, ev); return `${nameOf(ev)}${ev.days.length > 1 ? `(${ev.days.length}일 연휴의 ${ev.days.indexOf(today) + 1}일째)` : ''}${t ? ` — ${t}` : ''}`; }), ...plans.filter((p) => p.day === today).map((p) => `약속 「${p.label}」`)].join(' / '),
-    day_soon: soon ? [...all.filter((ev) => ev.start > today && ev.start <= today + soon && on(ev)).map((ev) => [ev.start, nameOf(ev)]), ...plans.filter((p) => p.day > today && p.day <= today + soon).map((p) => [p.day, `약속 「${p.label}」`])]
+    day_say: [...now.map((ev) => { const t = put(ev.mk.tell ?? ev.mk.note, ev); return `${calledOf(ev)}${ev.days.length > 1 ? `(${ev.days.length}일 연휴의 ${ev.days.indexOf(today) + 1}일째)` : ''}${t ? ` — ${t}` : ''}`; }), ...plans.filter((p) => p.day === today).map((p) => `약속 「${p.label}」`)].join(' / '),
+    day_soon: soon ? [...all.filter((ev) => ev.start > today && ev.start <= today + soon && on(ev)).map((ev) => [ev.start, calledOf(ev)]), ...plans.filter((p) => p.day > today && p.day <= today + soon).map((p) => [p.day, `약속 「${p.label}」`])]
       .sort((a, b) => a[0] - b[0]).slice(0, CAPS.LINES).map(([d, n]) => `${when(d)} ${n}`).join(' · ') : '',
     _top: top, _next: next, _lead: lead,   // 화면이 쓴다 — 조건식은 못 읽는다
   };
@@ -8143,6 +8147,7 @@ function monthView(schema, state, opts = {}) {
     const lo = absOf(1), hi = absOf(dim), fresh = marks.filter((mk) => isObj(mk) && filled(mk.label) && isNew(mk)), seen = new Map();
     const evs = daysIn(cfg, fresh, state.vars, lo, hi).filter((ev) => { if (!seen.has(ev.i)) seen.set(ev.i, yes(ev.mk.when)); return seen.get(ev.i); });
     for (const ev of [...evs].sort((a, b) => a.i - b.i)) {
+      if (ev.mk.mini === true) { ev.days.forEach((d) => put(d, { kind: 'count', label: nameOf(ev), icon: ev.mk.icon ?? '' })); continue; }
       ev.days.forEach((d, i) => put(d, { kind: 'mark', type: ev.mk.kind ?? 'small', label: nameOf(ev), note: say(ev.mk.note, ev) || null, icon: ev.mk.icon ?? '', id: ev.first ? null : ev.mk.id ?? null, no: i + 1, of: ev.days.length, ...(Array.isArray(ev.mk.perks) && !ev.first ? { perks: ev.mk.perks.filter(filled).map((t) => { try { return String(E().renderTemplate(say(t, ev), look)).trim(); } catch { return t; } }).filter(Boolean) } : {}), ...(ev.first ? { first: true } : {}) }));
       if (ev.lead) for (let d = Math.max(lo, ev.lead[0]); d <= Math.min(hi, ev.lead[1]); d++) if (!leads.has(d)) leads.set(d, { id: ev.mk.id ?? null, label: filled(ev.mk.lead.label) ? ev.mk.lead.label.trim() : `${nameOf(ev)} 대목`, name: nameOf(ev), head: d === ev.lead[0], tail: d === ev.lead[1], peak: filled(ev.mk.lead.weekday) && cfg.weekdays[calAt(cfg, d).wd] === ev.mk.lead.weekday, peakSay: ev.mk.lead.peak ?? '', note: ev.mk.lead.note ?? '' });
     }
@@ -8200,7 +8205,7 @@ function yearView(schema, state) {
   const cfg = timeConfig(schema), epoch = Number(state.vars?.[EPOCH_KEY] ?? cfg.startEpoch), now = calendarOf(epoch, cfg.calendar), first = calendarOf(startOf(cfg, state.vars), cfg.calendar).m;
   const y0 = now.m >= first ? now.y : now.y - 1, lo = dayOf(cfg, y0, first, 1), hi = dayOf(cfg, y0 + 1, first, 1) - 1, look = E().makeLookup(schema, state.vars), seen = new Map();
   const yes = (ev) => { if (!filled(ev.mk.when)) return true; if (!seen.has(ev.i)) { let v = false; try { v = truthy(evaluate(ev.mk.when, look, null)); } catch { v = false; } seen.set(ev.i, v); } return seen.get(ev.i); };
-  const evs = daysIn(cfg, marksOf(c).filter((m) => isNew(m) || m.month != null), state.vars, lo, hi).filter((ev) => ev.start >= lo && ev.start <= hi && yes(ev));
+  const evs = daysIn(cfg, marksOf(c).filter((m) => m.mini !== true && (isNew(m) || m.month != null)), state.vars, lo, hi).filter((ev) => ev.start >= lo && ev.start <= hi && yes(ev));
   const months = Array.from({ length: 12 }, (_, i) => { const m = (first - 1 + i) % 12 + 1, y = m >= first ? y0 : y0 + 1; return { year: y, month: m, now: y === now.y && m === now.m, past: y * 12 + m < now.y * 12 + now.m, items: [] }; });
   for (const ev of evs) { const d = calAt(cfg, ev.start), box = months.find((x) => x.year === d.y && x.month === d.m); if (box) box.items.push({ dom: d.d, label: nameOf(ev), icon: ev.mk.icon ?? '', type: ev.mk.kind ?? 'small', of: ev.days.length, lead: isObj(ev.mk.lead) ? ev.mk.lead.short ?? '' : '' }); }
   return { months };
@@ -8214,8 +8219,8 @@ function calView(schema, state, { ym = null, dom = null } = {}) {
   const sel = cells.find((x) => x.dom === dom) ?? cells.find((x) => x.today) ?? cells.find((x) => x.marks.some((m) => m.type)) ?? cells[0];
   const top = v?._top, next = v?._next, lead = v?._lead, icon = (ev) => (ev?.mk.icon ? `${ev.mk.icon} ` : '');
   const strip = top || next ? { text: top ? `${icon(top)}${nameOf(top)} — 오늘` : `${icon(next)}${nameOf(next)} ${v.day_next_in}일 뒤`, note: lead ? `지금 ${v.lead_name}${filled(lead.mk.lead.note) ? ` — ${lead.mk.lead.note}` : ''}` : say((top ?? next).mk.note, top ?? next) } : null;
-  const kinds = [...new Set(marksOf(c).filter(isNew).map((m) => m.kind ?? 'small'))];
-  return { month, today: t, sel, strip, picks: picksFor(schema, state, { year: month.year, month: month.month, dom: sel.dom }), kinds, hasLead: marksOf(c).some((m) => m.lead), counts: [...new Map((c.counts || []).filter(isObj).map((k) => [k.label, { label: k.label, icon: k.icon ?? '' }])).values()] };
+  const kinds = [...new Set(marksOf(c).filter((m) => isNew(m) && m.mini !== true).map((m) => m.kind ?? 'small'))], minis = marksOf(c).filter((m) => m.mini === true);
+  return { month, today: t, sel, strip, picks: picksFor(schema, state, { year: month.year, month: month.month, dom: sel.dom }), kinds, hasLead: marksOf(c).some((m) => m.lead), counts: [...new Map([...(c.counts || []), ...minis].filter(isObj).map((k) => [k.label, { label: k.label, icon: k.icon ?? '' }])).values()] };
 }
 
 /** 유저가 날을 골라 적는 단추들 — 이 날에 이미 적혀 있으면 on */
@@ -8296,7 +8301,8 @@ function validateDays(schema, { varById, allIds, err, warn, checkExpr, checkTemp
     if (m.kind != null && !KINDS.includes(m.kind)) err(`${at}.kind`, `kind는 ${KINDS.join(' · ')} 중 하나예요`);
     if (m.nth != null) { if (!(m.nth === -1 || (Number.isInteger(m.nth) && m.nth >= 1 && m.nth <= 5))) err(`${at}.nth`, 'nth는 1~5나 -1(마지막)이에요'); if (m.weekday == null) err(`${at}.nth`, 'nth는 weekday와 같이 적어요 — 그 달의 몇째 무슨 요일인가'); if (m.dom != null) warn(`${at}.nth`, 'dom과 nth를 같이 적으면 둘 다 맞는 해에만 와요'); if (m.nth === 5) warn(`${at}.nth`, '다섯째 요일이 없는 달이 많아요 — 마지막이면 -1을 적어요'); }
     whole(m.days, `${at}.days`, 1, CAPS.DAYS, '이어지는 날은'); day(m.skip, `${at}.skip`);
-    for (const k of ['icon', 'first', 'tell']) text(m[k], `${at}.${k}`);
+    if (m.mini != null && typeof m.mini !== 'boolean') err(`${at}.mini`, 'mini는 true/false예요');
+    for (const k of ['icon', 'first', 'tell', 'called']) text(m[k], `${at}.${k}`);
     if (m.perks != null && (!Array.isArray(m.perks) || m.perks.some((x) => typeof x !== 'string'))) err(`${at}.perks`, 'perks는 글의 배열이에요'); else (m.perks || []).forEach((x, j) => checkTemplateRefs(x.replace(/\{n\}/g, ''), `${at}.perks[${j}]`, ids, err));
     if (m.on != null) { const v = varById[m.on]; if (!v) err(`${at}.on`, `날짜를 담을 변수 '${m.on}'가 vars에 없어요`); else if (v.type !== 'text') err(`${at}.on`, `날짜를 담는 변수는 글(text)이어야 해요 (지금: ${v.type})`); for (const k of ['month', 'dom', 'weekday', 'nth', 'year']) if (m[k] != null) warn(`${at}.${k}`, `on을 적으면 날짜는 그 변수가 정해요 — ${k}는 안 읽어요`); }
     if (m.plus != null) { if (m.on == null) err(`${at}.plus`, 'plus는 on과 같이 적어요 — 그 날짜부터 며칠 뒤'); whole(m.plus, `${at}.plus`, 1, 3650, '며칠 뒤는'); }
@@ -8338,7 +8344,7 @@ SimCore.define("calview", function (require, module, exports) {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const KIND = { festival: '축제', holiday: '휴일', birthday: '생일', small: '기념일' };
 const btn = (attr, text, cls = '', more = '') => `<button type="button" class="scy-b${cls}" ${attr}${more}>${text}</button>`;
-const led = (text) => `<b class="sct-led">${esc(text)}</b>`;
+const led = (text) => `<b class="sct-led sct-led-s">${esc(text)}</b>`;
 const nameTag = (k, icon, text) => `<span class="scy-nm scy-k-${k}">${esc(icon)}<span> ${esc(text)}</span></span>`;
 
 function monthHtml(v) {
@@ -8380,22 +8386,22 @@ const CAL_CSS = [
   `${G}{--card:var(--sct-card,#1a2540);--deep:var(--sct-bar,#0b1120);--line:var(--sct-line,#2f3e60);--ink:var(--sct-ink,#eef2fa);--dim:var(--sct-dim,#a0aec8);--hot:var(--sct-accent,#8fb4ff);--warn:var(--sct-warn,#ffd98a);color:var(--ink);font-size:15px;line-height:1.55;word-break:keep-all}`,
   `${G} button{font:inherit;color:inherit;cursor:pointer;margin:0}`, `${G} button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}`, `${G} i,${G} em{font-style:normal}`,
   ...[['festival', '#ffc95e'], ['holiday', '#ff9aa8'], ['birthday', '#ff9fdc'], ['small', '#b7a4ff'], ['lead', '#6fd3c4'], ['plan', '#9cc2ff'], ['due', '#ffdf9e'], ['mark', '#cdd8f3']].map(([k, c]) => `${G} .scy-k-${k}{--k:${c}}`),
-  `${G} .scy-top{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px 16px;margin-bottom:12px}`, `${G} .scy-top>div{display:flex;align-items:center;gap:8px}`, `${G} .scy-top>div:first-child:not(:last-child){margin-right:auto}`, `${G} .scy-ml{min-width:8.5em;text-align:center;font-size:18px;font-weight:700}`,
+  `${G} .scy-top{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px 16px;margin-bottom:9px}`, `${G} .scy-top>div{display:flex;align-items:center;gap:8px}`, `${G} .scy-top>div:first-child:not(:last-child){margin-right:auto}`, `${G} .scy-ml{min-width:8.5em;text-align:center;font-size:18px;font-weight:700}`,
   `${G} .scy-b{padding:7px 14px;border:0;border-radius:8px;background:var(--card);white-space:nowrap}`, `${G} .scy-b:hover{color:var(--hot)}`, `${G} .scy-b.scy-on{background:#2b2413;color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn)}`, `${G} .scy-b.scy-go{background:var(--sct-btn,linear-gradient(#4a78dc,#345fc0));color:var(--sct-btn-ink,#fff);font-weight:700}`,
-  `${G} .scy-next{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-bottom:12px;padding:9px 16px;border-radius:10px;background:var(--deep);box-shadow:inset 0 0 0 1px var(--line)}`, `${G} .scy-next b{color:var(--warn);font-size:18px}`, `${G} .scy-next small{color:var(--dim);font-size:13.5px}`,
-  `${G} .scy-two{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:14px}`, `${G} .scy-mon{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}`, `${G} .scy-wd{text-align:center;color:var(--dim);font-size:13px;font-weight:600}`, `${G} .scy-wd.scy-sat{color:#ffc95e}`, `${G} .scy-wd.scy-sun{color:#ff9aa8}`,
-  `${G} .scy-d{position:relative;display:flex;flex-direction:column;gap:2px;height:88px;padding:5px 7px;border:1px solid transparent;border-radius:9px;background:var(--card);text-align:left}`, `${G} .scy-d:hover{border-color:var(--hot)}`, `${G} .scy-d.scy-past{opacity:.45}`,
+  `${G} .scy-next{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-bottom:9px;padding:6px 14px;border-radius:10px;background:var(--deep);box-shadow:inset 0 0 0 1px var(--line)}`, `${G} .scy-next b{color:var(--warn);font-size:18px}`, `${G} .scy-next small{color:var(--dim);font-size:13.5px}`,
+  `${G} .scy-two{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:14px}`, `${G} .scy-mon{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px 5px}`, `${G} .scy-wd{text-align:center;color:var(--dim);font-size:13px;font-weight:600}`, `${G} .scy-wd.scy-sat{color:#ffc95e}`, `${G} .scy-wd.scy-sun{color:#ff9aa8}`,
+  `${G} .scy-d{position:relative;display:flex;flex-direction:column;gap:1px;height:76px;padding:4px 7px;border:1px solid transparent;border-radius:9px;background:var(--card);text-align:left}`, `${G} .scy-d:hover{border-color:var(--hot)}`, `${G} .scy-d.scy-past{opacity:.45}`,
   `${G} .scy-n{display:flex;justify-content:space-between;align-items:center;font-size:16.5px;line-height:1.25;font-variant-numeric:tabular-nums}`, `${G} .scy-n i{font-size:14px}`, `${G} .scy-d.scy-sun .scy-n,${G} .scy-is-holiday .scy-n{color:#ff9aa8}`,
-  `${G} .scy-nm{display:block;overflow:hidden;color:var(--k);font-size:13px;font-weight:700;line-height:1.3;white-space:nowrap;text-overflow:ellipsis}`, `${G} .scy-au{margin-top:auto;overflow:hidden;font-size:12px;line-height:1.25;letter-spacing:1px;white-space:nowrap}`,
+  `${G} .scy-nm{display:block;overflow:hidden;color:var(--k);font-size:13px;font-weight:700;line-height:1.3;white-space:nowrap;text-overflow:ellipsis}`, `${G} .scy-au{margin-top:auto;overflow:hidden;font-size:11px;line-height:1.15;letter-spacing:1px;white-space:nowrap}`,
   `${G} .scy-is-festival{background:linear-gradient(165deg,#4a3410,#20264f 78%);box-shadow:inset 0 0 0 1px #8a6a26}`, `${G} .scy-is-holiday{background:linear-gradient(165deg,#451c33,#1b2756 78%);box-shadow:inset 0 0 0 1px #7c3b58}`, `${G} .scy-is-birthday{background:linear-gradient(165deg,#43204a,#1b2756 78%);box-shadow:inset 0 0 0 1px #7d4482}`,
   `${G} .scy-d.scy-today,${G} .scy-ym.scy-today{box-shadow:0 0 0 2px var(--warn),0 0 16px rgba(255,217,138,.35)}`, `${G} .scy-d.scy-sel{border-color:#fff}`,
-  `${G} .scy-rb{position:absolute;z-index:1;left:-3px;right:-3px;bottom:21px;height:17px;padding:0 7px;overflow:hidden;background:linear-gradient(#1d6a61,#124842);color:#c9fff5;font-size:11.5px;font-weight:700;line-height:17px;white-space:nowrap;pointer-events:none}`, `${G} .scy-rb.scy-ra{left:3px;border-radius:9px 0 0 9px}`, `${G} .scy-rb.scy-rz{right:3px;border-radius:0 9px 9px 0}`, `${G} .scy-d:nth-child(7n) .scy-rb{right:0}`, `${G} .scy-d:nth-child(7n+1) .scy-rb{left:0}`,
+  `${G} .scy-rb{position:absolute;z-index:1;left:-3px;right:-3px;bottom:16px;height:15px;padding:0 7px;overflow:hidden;background:linear-gradient(#1d6a61,#124842);color:#c9fff5;font-size:11px;font-weight:700;line-height:15px;white-space:nowrap;pointer-events:none}`, `${G} .scy-rb.scy-ra{left:3px;border-radius:9px 0 0 9px}`, `${G} .scy-rb.scy-rz{right:3px;border-radius:0 9px 9px 0}`, `${G} .scy-d:nth-child(7n) .scy-rb{right:0}`, `${G} .scy-d:nth-child(7n+1) .scy-rb{left:0}`,
   `${G} .scy-lg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;color:var(--dim);font-size:13px}`, `${G} .scy-lg i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px;background:var(--k)}`,
   `${G} .scy-sd{display:flex;flex-direction:column;gap:9px;padding:14px 16px;border-radius:12px;background:var(--deep);box-shadow:inset 0 0 0 1px var(--line)}`, `${G} .scy-dt b{color:var(--hot);font-size:19px}`, `${G} .scy-dt small{margin-left:9px;color:var(--dim);font-size:13.5px;font-weight:600}`,
   `${G} .scy-bx h4{display:block;margin:0;color:var(--k);font-size:18px;line-height:1.4}`, `${G} .scy-bx small{color:var(--dim)}`, `${G} .scy-bx p{margin:6px 0 8px;color:var(--ink)}`, `${G} .scy-tg{display:inline-block;margin-right:7px;padding:1px 9px;border-radius:99px;background:var(--k);color:#161007;font-size:12.5px;font-weight:800;vertical-align:2px}`,
   `${G} .scy-sd ul{margin:0;padding:0;list-style:none}`, `${G} .scy-sd li{display:flex;align-items:flex-start;gap:9px;margin:0;padding:6px 0;border-top:1px solid var(--line);color:var(--k,var(--ink));font-size:14.5px;line-height:1.5}`, `${G} .scy-sd li div{flex:1}`, `${G} .scy-sd li.scy-good{color:var(--sct-ok,#8fd6b4)}`, `${G} .scy-x{padding:0 8px;border:0;background:none;color:var(--dim)}`, `${G} .scy-mt{margin:0;color:var(--dim)}`,
   `${G} .scy-ad{display:grid;gap:8px;margin-top:auto;padding-top:8px}`, `${G} .scy-ad>div{display:flex;flex-wrap:wrap;gap:7px}`, `${G} .scy-ad .scy-b:not(.scy-go):not(.scy-on){background:var(--sct-chip,#24314f);box-shadow:inset 0 0 0 1px var(--line)}`, `${G} .scy-in{flex:1;min-width:0;box-sizing:border-box;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--sct-screen,#101828);color:var(--ink);font:inherit}`,
-  `${G} .scy-yr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}`, `${G} .scy-ym{display:flex;flex-direction:column;min-height:150px;padding:10px 12px 8px;border:1px solid transparent;border-radius:10px;background:var(--card);text-align:left}`, `${G} .scy-ym:hover{border-color:var(--hot)}`, `${G} .scy-ym.scy-past{opacity:.62}`, `${G} .scy-ym .scy-mt{margin-bottom:3px;font-size:12.5px;font-weight:600}`, `${G} .scy-ym b{color:var(--hot);font-size:16.5px}`,
+  `${G} .scy-yr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}`, `${G} .scy-ym{display:flex;flex-direction:column;min-height:138px;padding:8px 12px 7px;border:1px solid transparent;border-radius:10px;background:var(--card);text-align:left}`, `${G} .scy-ym:hover{border-color:var(--hot)}`, `${G} .scy-ym.scy-past{opacity:.62}`, `${G} .scy-ym .scy-mt{margin-bottom:3px;font-size:12.5px;font-weight:600}`, `${G} .scy-ym b{color:var(--hot);font-size:16.5px}`,
   `${G} .scy-yi{display:block;overflow:hidden;color:var(--k);font-size:13.5px;line-height:1.6;white-space:nowrap;text-overflow:ellipsis}`, `${G} .scy-yi i{display:inline-block;width:1.5em;margin-right:7px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}`, `${G} .scy-yi em{color:#6fd3c4}`,
   `@media (max-width:900px){${G} .scy-two{grid-template-columns:1fr}${G} .scy-yr{grid-template-columns:repeat(2,minmax(0,1fr))}}`,
   `@media (max-width:640px){${G} .scy-mon{gap:3px}${G} .scy-d{height:64px;padding:3px 4px}${G} .scy-n{font-size:14px}${G} .scy-n i{font-size:11px}${G} .scy-nm{font-size:15px;line-height:1.2;overflow:visible;text-overflow:clip}${G} .scy-nm span,${G} .scy-rb span{display:none}${G} .scy-au{font-size:9.5px;letter-spacing:0}${G} .scy-rb{bottom:16px;height:13px;padding:0 4px;font-size:9.5px;line-height:13px}${G} .scy-ml{min-width:7em}${G} .scy-ym{min-height:0;padding:8px}${G} .scy-yi{font-size:12.5px}}`,
@@ -8454,6 +8460,7 @@ function scheduleConfig(schema) {
     crew: Array.isArray(s.crew) ? s.crew.filter((m) => isObj(m) && typeof m.id === 'string' && m.id) : null,
     restDays: isObj(s.restDays) ? s.restDays : {},
     restWord: str(s.restWord, '휴식'),
+    off: str(s.off, null),   // 이 식이 참인 날은 다 같이 쉰다 — 명절 (v1.65.0). 정산날은 그대로
     ff,
   };
 }
@@ -8471,6 +8478,7 @@ function validateSchedule(schema, { weekdays, varsById, hasDayClose, dayClosePin
   const wd = new Set(weekdays);
 
   const hasCrew = s.crew !== undefined;
+  if (s.off != null) { if (typeof s.off !== 'string' || !s.off.trim()) err(`${P}.off`, '다 같이 쉬는 날(off)은 조건식이에요'); else checkExpr(s.off, `${P}.off`, exprIds, err, { allowRand: false }); if (!hasCrew) warn(`${P}.off`, 'off는 사람별 배정(crew)에서만 읽어요'); }
   if (hasCrew) {
     if (s.days !== undefined) err(`${P}.days`, '요일 칸(days)과 사람별 배정(crew)은 하나만 써요');
     validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr });
@@ -11796,7 +11804,7 @@ const dayWords = (d) => `<div class="ppr-ln">${d.icon ? `${esc(d.icon)} ` : ''}$
 /** 화면에 뜨는 한 장. hold = 누를 때까지 남는다(태블릿) */
 function showHtml(d, { hold = false, pic = () => '' } = {}) {
   const cls = `ppr ppr-l-${d.look}${hold && LOCK[d.look] && d.look !== 'box' ? '' : ' ppr-auto'}${d.badge ? ' ppr-long' : ''}${d.old ? ' ppr-torn' : ''}`, dark = '<div class="ppr-dk"></div>', tip = '<div class="ppr-tip">눌러서 닫기</div>';
-  if (d.look === 'day') return `<div class="${cls} ppr-ink-${d.ink || 'red'}"><div class="ppr-dk ppr-dim"></div>${d.fall ? `<div class="ppr-fall ppr-fl-${d.fall}">${'<i></i>'.repeat(FALLN)}</div>` : ''}${d.lamps ? `<div class="ppr-lamps"><svg viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M0 3Q25 19 50 6Q75 19 100 3" vector-effect="non-scaling-stroke"/></svg>${'<i></i>'.repeat(LAMPS.length)}</div>` : ''}<div class="ppr-pad"><div class="ppr-clip"></div>${leafBody(d, d.cal?.[1], '', dayWords(d))}${d.cal ? leafBody(d, d.cal[0], ' ppr-was') : ''}</div></div>`;
+  if (d.look === 'day') return `<div class="${cls} ppr-ink-${d.ink || 'red'}"><div class="ppr-dk ppr-dim"></div>${d.fall ? `<div class="ppr-fall ppr-fl-${d.fall}">${'<i></i>'.repeat(FALLN)}</div>` : ''}${d.lamps ? `<div class="ppr-lamps"><svg viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M0 3Q25 19 50 6Q75 19 100 3"/></svg>${'<i></i>'.repeat(LAMPS.length)}</div>` : ''}<div class="ppr-pad"><div class="ppr-clip"></div>${leafBody(d, d.cal?.[1], '', dayWords(d))}${d.cal ? leafBody(d, d.cal[0], ' ppr-was') : ''}</div></div>`;
   if (d.look === 'memo') return `<div class="${cls}">${memoBody(d)}</div>`;
   if (d.look === 'box') return `<div class="${cls}">${dark}<div class="ppr-q${d.stamp ? ' ppr-hit' : ''}"><div class="ppr-belt"></div><div class="ppr-box"><div class="ppr-kb"></div><div class="ppr-tape"></div>${d.icon ? `<div class="ppr-mark"><div>${esc(d.icon)}</div>위쪽 ↑<br>취급 주의</div>` : ''}${billBody(d)}</div></div>${d.badge ? `<div class="ppr-rank">${esc(d.badge)}</div>` : ''}</div>`;
   if (d.look === 'cert') {
@@ -11876,7 +11884,7 @@ function showRules() {
       '.ppr-dim{background:radial-gradient(80% 90% at 50% 45%,rgba(3,6,18,.45),rgba(3,6,18,.8))}', `.ppr-pad{position:absolute;left:50%;top:calc(50% - ${u(27)});width:${u(47)};height:${u(60)};margin-left:${u(-23.5)};filter:drop-shadow(0 ${u(2.4)} ${u(3)} rgba(0,0,0,.55));animation:ppr-hang .5s cubic-bezier(.3,1.4,.5,1) both}`, '.ppr-pad .ppr-leaf{position:absolute;inset:0;transform-origin:50% 0}',
       `.ppr-clip{position:absolute;z-index:5;left:${u(-1)};right:${u(-1)};top:${u(-2.6)};height:${u(6.4)};border-radius:${u(1)};background:linear-gradient(#6d7b98,#39435c 45%,#1c2436);box-shadow:0 ${u(0.8)} ${u(1.4)} rgba(0,0,0,.45),inset 0 ${u(0.25)} 0 #a8b7d4}`, ...['::before{left', '::after{right'].map((x) => `.ppr-clip${x}:${u(3)};content:"";position:absolute;top:50%;width:${u(2)};height:${u(2)};margin-top:${u(-1)};border-radius:50%;background:radial-gradient(circle at 35% 30%,#f2f6fd,#7a869c 60%,#2a3242)}`),
       '.ppr-pad .ppr-was{z-index:3;animation:ppr-tear .62s cubic-bezier(.5,0,.8,.45) .75s forwards;clip-path:polygon(0 3%,6% 1%,12% 3.4%,19% 1.2%,27% 3%,35% .8%,44% 3.3%,52% 1.3%,61% 3.2%,70% 1%,78% 3.5%,87% 1.4%,94% 3%,100% 1%,100% 100%,0 100%)}', '.ppr-pad .ppr-ln{animation:ppr-seal .3s cubic-bezier(.3,1.5,.5,1) 1.4s both}', '.ppr-pad .ppr-ls{animation:ppr-show .4s 1.7s both}',
-      '.ppr-lamps{position:absolute;inset:0;animation:ppr-show .5s 1.2s both}', `.ppr-lamps svg{position:absolute;left:0;top:0;width:100%;height:${u(30)}}`, '.ppr-lamps path{fill:none;stroke:#2b2540;stroke-width:3px}', `.ppr-lamps i{position:absolute;width:${u(4.4)};height:${u(5.6)};margin-left:${u(-2.2)};border-radius:46%;transform-origin:50% -20%}`,
+      '.ppr-lamps{position:absolute;inset:0;animation:ppr-show .5s 1.2s both}', `.ppr-lamps svg{position:absolute;left:0;top:0;width:100%;height:${u(30)}}`, '.ppr-lamps path{fill:none;stroke:#2b2540;stroke-width:3px;vector-effect:non-scaling-stroke}', `.ppr-lamps i{position:absolute;width:${u(4.4)};height:${u(5.6)};margin-left:${u(-2.2)};border-radius:46%;transform-origin:50% -20%}`,
       ...LAMPS.map((l, i) => { const t = (l % 50) / 50, [p, q] = l < 50 ? [3, 6] : [6, 3], y = (1 - t) ** 2 * p + 2 * (1 - t) * t * 19 + t ** 2 * q, c = ['#ffb03a', '#ff6a5e', '#ffd76a'][i % 3]; return `.ppr-lamps i:nth-of-type(${i + 1}){left:${l}%;top:${u((y + 0.4).toFixed(1))};background:radial-gradient(circle at 50% 45%,#fff6cf,${c} 55%,rgba(0,0,0,.25));box-shadow:0 0 ${u(3.4)} ${c};animation:ppr-show .3s ${(1.25 + i * 0.07).toFixed(2)}s both,ppr-sway 2.8s ease-in-out ${(i * 0.21).toFixed(2)}s infinite alternate}`; }),
       `.ppr-fall i{position:absolute;top:${u(-5)};border-radius:60% 0 60% 0}`, '.ppr-fl-snow i{border-radius:50%}', '.ppr-fl-drop i{border-radius:50% 50% 50% 50%/62% 62% 38% 38%}', '.ppr-fl-star i{border-radius:0;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}',
       ...Object.entries(FALL).flatMap(([k, list]) => list.map((c, i) => `.ppr-fl-${k} i:nth-child(${list.length}n+${i + 1}){background:${c}}`)),
@@ -18062,8 +18070,11 @@ function makeLookup(schema, vars) {
     if (dayMemo === undefined || dayEpoch !== vars[EPOCH_KEY]) { dayBusy = true; dayEpoch = vars[EPOCH_KEY]; try { dayMemo = calendarMod.dayValues(schema, vars, lookup); } finally { dayBusy = false; } }
     return dayMemo?.[name];
   };
-  const crewToday = (m) => (m.when && !truthy(evaluate(m.when, lookup, null)) ? ''
-    : scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null));
+  const crewToday = (m) => {
+    if (m.when && !truthy(evaluate(m.when, lookup, null))) return '';
+    const job = scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null);
+    return job && crewCfg().off && truthy(evaluate(crewCfg().off, lookup, null)) ? crewCfg().restWord : job;   // 명절 (v1.65.0)
+  };
   const lookup = (name) => {
     if (name in vars) return vars[name];
     // 이번 정산에서 흐른 시간 (v1.9.11) — turn_min은 vars에 살아 위에서 잡혔고, 시·일은 여기서 나눈다
@@ -20244,6 +20255,7 @@ function runFastForward(schema, state, rng, changeLog, injects, { entryTruth = n
     if (res.days >= scheduleMod.FF_MAX_DAYS) { stop = 'max'; break; }
     if (predictEventDay(schema, state, ctx)) { stop = 'event'; break; }
     if (dc.when && holds(dc.when) !== true) { stop = 'gate'; break; }
+    const feast = schema.calendar ? String(makeLookup(schema, state.vars)('day_name') ?? '') : '';   // 그날이 명절이면 보고 줄에 이름을 (v1.65.0)
     const job = cfg.crew?.length ? String(makeLookup(schema, state.vars)('today_job')) : scheduleMod.todayJob(cfg, state.vars, today);
     const snap = clone(state);
     const mark = changeLog.length, imark = injects.length;
@@ -20270,7 +20282,7 @@ function runFastForward(schema, state, rng, changeLog, injects, { entryTruth = n
     if (perTurn) ticks++;
     res.days++;
     if (marks) marks.push({ day: today, start: mark, end: changeLog.length });
-    lines.push(scheduleMod.dayLine(today, job, dayDeltas(schema, changeLog.slice(mark), cfg.ff.report, quietIds(schema, state.vars)), !!cfg.ff.report));
+    lines.push(scheduleMod.dayLine(feast ? `${today} · ${feast}` : today, job, dayDeltas(schema, changeLog.slice(mark), cfg.ff.report, quietIds(schema, state.vars)), !!cfg.ff.report));
   }
   res.stop = stop;
   res.to = weekdayNow(schema, state.vars);
@@ -38228,11 +38240,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const crew = Array.isArray(S.crew) ? S.crew.filter(isObjS) : null, hasDays = Object.keys(D).length > 0;
       // 배정 방식 (v1.53.0) — 둘을 같이 쓰면 오류라, 쓰던 쪽을 비워야 바꿀 수 있다 (말없이 지우지 않는다)
       const mode = bindSelect(crew ? 'crew' : 'days', [['days', '요일마다 할 일 하나'], ['crew', '사람마다 맡을 일과 쉬는 날']], (x) => {
-        if (x === 'crew') { delete S.days; S.crew = [{ id: 'p1', label: '이름', job: '' }]; } else { delete S.crew; delete S.restDays; delete S.restWord; S.days = {}; } rerender(); });
+        if (x === 'crew') { delete S.days; S.crew = [{ id: 'p1', label: '이름', job: '' }]; } else { delete S.crew; delete S.restDays; delete S.restWord; delete S.off; S.days = {}; } rerender(); });
       const stuck = crew ? crew.some((m) => m.job) : hasDays;
       if (stuck) mode.disabled = true;
       body.appendChild(sField('배정 방식', mode, stuck ? '지금 적은 것이 있어서 잠겼어요 — 바꾸려면 아래 칸을 먼저 비우세요.' : '사람이 둘 이상이면 사람마다 정하는 쪽이 편해요.'));
-      if (crew) body.appendChild(forms.form('schedule', forms.root(S), '$.schedule', { only: ['crew', 'restDays', 'restWord'] }));
+      if (crew) body.appendChild(forms.form('schedule', forms.root(S), '$.schedule', { only: ['crew', 'restDays', 'restWord', 'off'] }));
       if (!crew && !enums.length) {
         body.appendChild(h('div', { class: 'sce-hint' }, '고를 일 목록이 될 enum 변수가 없어요 — [변수] 탭에서 enum 변수(예: 우유·꿀·휴식)를 먼저 만드세요.'));
       }
@@ -38479,7 +38491,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             calendarField('날짜 메모', bindInput(mk.note, (x) => { mk.note = x || undefined; rerender(); },
               { cls: 'sce-w-m', ph: '그날 눌렀을 때 표시할 내용' })))),
         h('details', { class: 'sce-ff-fold' }, h('summary', {}, h('span', { class: 'sce-ff-title' }, mk.id ? `그날의 일 — ${mk.icon ? mk.icon + ' ' : ''}${mk.id}` : '그날의 일'), h('span', { class: 'sce-ff-note' }, '종류 · 연휴 · AI에게 알리기 · 앞의 대목')),
-          h('div', { class: 'sce-ff-body' }, forms.form('calendar.mark', forms.root(mk), `$.calendar.marks[${i}]`, { only: ['id', 'icon', 'kind', 'days', 'skip', 'when', 'tell', 'perks', 'lead'] })))));
+          h('div', { class: 'sce-ff-body' }, forms.form('calendar.mark', forms.root(mk), `$.calendar.marks[${i}]`, { only: ['id', 'icon', 'kind', 'days', 'skip', 'when', 'tell', 'called', 'perks', 'mini', 'lead'] })))));
     });
     flow.appendChild(calendarSection('03', `기념일 · ${marks.length}개`,
       '표시 방식을 먼저 고르면 필요한 날짜만 나타납니다.',

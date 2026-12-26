@@ -14,8 +14,8 @@ function voiceOf(person) {
   return m ? m[1].trim().slice(0, 480) : '';
 }
 
-/** @param h { people, SUN(일요일 식), NONE, orderQty(품목 식) → 식, unitOf(품목 식) → 식, buyers: { 품목: 주문처 } } */
-function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers }) {
+/** @param h { people, SUN(일요일 식), NONE, orderQty(품목 식) → 식, unitOf(품목 식) → 식, buyers: { 품목: 주문처 }, more: 달력의 알림(days.js) } */
+function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers, more = [] }) {
   const Q = JSON.stringify, every = T.order.every;
   const coopGoods = Object.keys(buyers).filter((g) => !buyers[g].startsWith(BRAM)), bramGoods = Object.keys(buyers).filter((g) => buyers[g].startsWith(BRAM));
   const oneOf = (v, goods) => `(${goods.map((g) => `${v} == ${Q(g)}`).join(' or ')})`;
@@ -61,6 +61,7 @@ function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers }) {
       { id: 'bram_hello', room: 'bram', when: 'true', text: '정제소 새 매니저지. 잡화점 브램이다. 술 남으면 딴 데 넘기지 말고 나한테 먼저 보여 줘.' },
       ...orders('coop', 'coop', coopGoods, { title: '새 납품 주문', first: '"인수를 축하드립니다. " + order_good + " 소질로 배양을 맡기셨다기에 첫 주문은 " + order_good + "로 넣었습니다. "', order: '다 채우시면 웃돈 {order_bonus}cr를 드립니다.', dueTitle: '납품 마지막 날', due: '아직 남았습니다. 오늘 밤에 마감합니다.', doneTitle: '납품 확인', done: '{order_good} 주문을 모두 받았습니다. 웃돈까지 장부에 넣었습니다.' }),
       ...orders('bram', 'bram', bramGoods, { title: '술 주문', first: '"술 소질로 배양을 맡겨 뒀다며. 그래서 첫 주문은 술이다. "', order: '다 채우면 {order_bonus}cr 더 얹어 준다.', dueTitle: '오늘까지다', due: '아직 안 왔어. 문 닫기 전에 보내.', doneTitle: '잘 받았다', done: '약속한 웃돈도 넣었다. 다음에도 부탁해.' }),
+      ...more,
       { id: 'market', room: 'coop', when: 'market_next != "—"', key: 'week', go: 'market', title: '다음 달 시세표', text: '{market_next}\n오늘 밤부터 바뀝니다. 오늘까지는 이달 값입니다.' },
       { id: 'sky', room: 'coop', when: `${SUN} and (hot_days >= 2 or cold_days >= 2)`, key: 'week', go: 'sky', title: '날씨 주의', text: '다음 주 {hot_days >= 2 ? "폭염 " + hot_days + "일" : ""}{hot_days >= 2 and cold_days >= 2 ? " · " : ""}{cold_days >= 2 ? "한파 " + cold_days + "일" : ""}\n쉬는 날을 넉넉히 잡아 두세요.{cold_days >= 2 ? " 난방을 더 때니 공과금도 더 나옵니다." : ""}' },
       { id: 'rank', room: 'coop', when: 'rank >= 1', key: 'rank', title: '새 등급 · {rank_name}', text: '이번 소식지에 정제소 이야기를 실었습니다. 이제 주문 웃돈은 {order_bonus}cr입니다.' },

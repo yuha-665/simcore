@@ -1487,6 +1487,109 @@
       "quiet": true
     },
     {
+      "id": "plans",
+      "label": "약속",
+      "type": "list",
+      "init": [],
+      "maxItems": 12,
+      "itemMaxLength": 40,
+      "quiet": true,
+      "desc": "이야기에서 **날을 정한** 약속만 \"무엇 @+며칠 뒤\"로 더한다(예: 온천 가기 @+3). 날을 안 정했거나 이미 있는 약속이면 적지 마라. 지난 것은 시스템이 지운다."
+    },
+    {
+      "id": "my_birth",
+      "label": "매니저 생일",
+      "type": "text",
+      "init": "",
+      "maxLength": 24,
+      "quiet": true
+    },
+    {
+      "id": "took",
+      "label": "정제소를 맡은 날",
+      "type": "text",
+      "init": "2187-04-01",
+      "maxLength": 24,
+      "quiet": true
+    },
+    {
+      "id": "day_seen",
+      "label": "알린 날",
+      "type": "text",
+      "init": "",
+      "maxLength": 24,
+      "quiet": true
+    },
+    {
+      "id": "my_seen",
+      "label": "생일을 챙긴 해",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99999,
+      "quiet": true
+    },
+    {
+      "id": "over",
+      "label": "휴일 특근",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "fair_item",
+      "label": "품평회에 낸 것",
+      "type": "text",
+      "init": "",
+      "maxLength": 24,
+      "quiet": true
+    },
+    {
+      "id": "fair_place",
+      "label": "품평회 등수",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 4,
+      "quiet": true
+    },
+    {
+      "id": "yr_in",
+      "label": "올해 수입",
+      "type": "int",
+      "init": 0,
+      "min": -9999999,
+      "max": 99999999,
+      "quiet": true
+    },
+    {
+      "id": "yr_out",
+      "label": "올해 지출",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99999999,
+      "quiet": true
+    },
+    {
+      "id": "yr_best",
+      "label": "올해 가장 많이 번 주",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999999,
+      "quiet": true
+    },
+    {
+      "id": "yr_off",
+      "label": "올해 쉰 휴일",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 366,
+      "quiet": true
+    },
+    {
       "id": "bought",
       "label": "방금 산 개수",
       "type": "int",
@@ -2214,6 +2317,7 @@
         "휴식",
         "축제",
         "재조정",
+        "휴일",
         "우유",
         "꿀",
         "술",
@@ -2354,6 +2458,21 @@
       "quiet": true
     },
     {
+      "id": "a_birth",
+      "label": "아즈키 깨어난 날",
+      "type": "text",
+      "init": "",
+      "maxLength": 24,
+      "quiet": true
+    },
+    {
+      "id": "a_choco",
+      "label": "아즈키 초콜릿 받음",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
       "id": "b_in",
       "label": "카나타 합류",
       "type": "bool",
@@ -2455,6 +2574,7 @@
         "휴식",
         "축제",
         "재조정",
+        "휴일",
         "우유",
         "꿀",
         "술",
@@ -2595,6 +2715,21 @@
       "quiet": true
     },
     {
+      "id": "b_birth",
+      "label": "카나타 깨어난 날",
+      "type": "text",
+      "init": "",
+      "maxLength": 24,
+      "quiet": true
+    },
+    {
+      "id": "b_choco",
+      "label": "카나타 초콜릿 받음",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
       "id": "c_in",
       "label": "아쿠아 합류",
       "type": "bool",
@@ -2696,6 +2831,7 @@
         "휴식",
         "축제",
         "재조정",
+        "휴일",
         "우유",
         "꿀",
         "술",
@@ -2836,6 +2972,21 @@
       "quiet": true
     },
     {
+      "id": "c_birth",
+      "label": "아쿠아 깨어난 날",
+      "type": "text",
+      "init": "",
+      "maxLength": 24,
+      "quiet": true
+    },
+    {
+      "id": "c_choco",
+      "label": "아쿠아 초콜릿 받음",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
       "id": "d_in",
       "label": "초텐쨩 합류",
       "type": "bool",
@@ -2937,6 +3088,7 @@
         "휴식",
         "축제",
         "재조정",
+        "휴일",
         "우유",
         "꿀",
         "술",
@@ -3077,6 +3229,21 @@
       "quiet": true
     },
     {
+      "id": "d_birth",
+      "label": "초텐쨩 깨어난 날",
+      "type": "text",
+      "init": "",
+      "maxLength": 24,
+      "quiet": true
+    },
+    {
+      "id": "d_choco",
+      "label": "초텐쨩 초콜릿 받음",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
       "id": "e_in",
       "label": "슈엔 합류",
       "type": "bool",
@@ -3178,6 +3345,7 @@
         "휴식",
         "축제",
         "재조정",
+        "휴일",
         "우유",
         "꿀",
         "술",
@@ -3318,6 +3486,21 @@
       "quiet": true
     },
     {
+      "id": "e_birth",
+      "label": "슈엔 깨어난 날",
+      "type": "text",
+      "init": "",
+      "maxLength": 24,
+      "quiet": true
+    },
+    {
+      "id": "e_choco",
+      "label": "슈엔 초콜릿 받음",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
       "id": "f_in",
       "label": "푸리나 합류",
       "type": "bool",
@@ -3419,6 +3602,7 @@
         "휴식",
         "축제",
         "재조정",
+        "휴일",
         "우유",
         "꿀",
         "술",
@@ -3559,6 +3743,21 @@
       "quiet": true
     },
     {
+      "id": "f_birth",
+      "label": "푸리나 깨어난 날",
+      "type": "text",
+      "init": "",
+      "maxLength": 24,
+      "quiet": true
+    },
+    {
+      "id": "f_choco",
+      "label": "푸리나 초콜릿 받음",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
       "id": "g_in",
       "label": "반디 합류",
       "type": "bool",
@@ -3660,6 +3859,7 @@
         "휴식",
         "축제",
         "재조정",
+        "휴일",
         "우유",
         "꿀",
         "술",
@@ -3800,6 +4000,21 @@
       "quiet": true
     },
     {
+      "id": "g_birth",
+      "label": "반디 깨어난 날",
+      "type": "text",
+      "init": "",
+      "maxLength": 24,
+      "quiet": true
+    },
+    {
+      "id": "g_choco",
+      "label": "반디 초콜릿 받음",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
       "id": "h_in",
       "label": "카멜리아 합류",
       "type": "bool",
@@ -3901,6 +4116,7 @@
         "휴식",
         "축제",
         "재조정",
+        "휴일",
         "우유",
         "꿀",
         "술",
@@ -4038,6 +4254,21 @@
       "init": 0,
       "min": 0,
       "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "h_birth",
+      "label": "카멜리아 깨어난 날",
+      "type": "text",
+      "init": "",
+      "maxLength": 24,
+      "quiet": true
+    },
+    {
+      "id": "h_choco",
+      "label": "카멜리아 초콜릿 받음",
+      "type": "bool",
+      "init": false,
       "quiet": true
     }
   ],
@@ -5401,7 +5632,19 @@
   "time": {
     "start": "2187-04-01 08:00",
     "advance": "explicit",
-    "calendar": "gregorian"
+    "calendar": "gregorian",
+    "expose": [
+      "date",
+      "clock",
+      "weekday",
+      "season",
+      "year",
+      "month",
+      "dom",
+      "hour",
+      "minute",
+      "elapsed"
+    ]
   },
   "derived": [
     {
@@ -5486,7 +5729,7 @@
     {
       "id": "day_power",
       "label": "오늘 전기",
-      "expr": "7"
+      "expr": "day_id == \"silence\" and holiday ? 0 : 7"
     },
     {
       "id": "day_heat",
@@ -5564,7 +5807,7 @@
     {
       "id": "milk_adj",
       "label": "우유 시세",
-      "expr": "(market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\") ? 2 : ((market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\") ? -2 : 0)"
+      "expr": "((market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\") ? 2 : ((market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\") ? -2 : 0)) + milk_lead"
     },
     {
       "id": "milk_worth",
@@ -5575,7 +5818,7 @@
     {
       "id": "honey_adj",
       "label": "꿀 시세",
-      "expr": "(market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\") ? 4 : ((market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? -4 : 0)"
+      "expr": "((market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\") ? 4 : ((market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? -4 : 0)) + honey_lead"
     },
     {
       "id": "honey_worth",
@@ -5586,7 +5829,7 @@
     {
       "id": "liquor_adj",
       "label": "술 시세",
-      "expr": "(market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\") ? 6 : ((market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? -6 : 0)"
+      "expr": "((market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\") ? 6 : ((market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? -6 : 0)) + liquor_lead"
     },
     {
       "id": "liquor_worth",
@@ -5597,7 +5840,7 @@
     {
       "id": "water_adj",
       "label": "식수 시세",
-      "expr": "(market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? 1 : ((market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\") ? -1 : 0)"
+      "expr": "((market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? 1 : ((market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\") ? -1 : 0)) + water_lead"
     },
     {
       "id": "water_worth",
@@ -5608,7 +5851,7 @@
     {
       "id": "fuel_adj",
       "label": "연료 시세",
-      "expr": "(market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? 1 : ((market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\") ? -1 : 0)"
+      "expr": "((market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? 1 : ((market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\") ? -1 : 0)) + fuel_lead"
     },
     {
       "id": "fuel_worth",
@@ -5634,7 +5877,7 @@
     {
       "id": "order_bonus",
       "label": "주문 보너스",
-      "expr": "(rank == 1 ? 250 : (rank == 2 ? 400 : (rank == 3 ? 600 : (rank == 4 ? 1200 : 150)))) + (upg_office == 1 ? 50 : (upg_office == 2 ? 100 : (upg_office == 3 ? 160 : 0)))",
+      "expr": "((rank == 1 ? 250 : (rank == 2 ? 400 : (rank == 3 ? 600 : (rank == 4 ? 1200 : 150)))) + (upg_office == 1 ? 50 : (upg_office == 2 ? 100 : (upg_office == 3 ? 160 : 0)))) * (lead_id == \"harvest\" ? 2 : 1)",
       "format": "{v}cr"
     },
     {
@@ -6276,6 +6519,16 @@
       "expr": "(gift_who == \"아즈키\" and (gift_what == \"푸딩\" or gift_what == \"마사지 젤\")) or (gift_who == \"카나타\" and (gift_what == \"과자\" or gift_what == \"성인잡지\")) or (gift_who == \"아쿠아\" and (gift_what == \"초콜릿\" or gift_what == \"1회용 용품\")) or (gift_who == \"초텐쨩\" and (gift_what == \"젤리\" or gift_what == \"커플 세트\")) or (gift_who == \"슈엔\" and (gift_what == \"아이스크림\" or gift_what == \"성인 비디오\")) or (gift_who == \"푸리나\" and (gift_what == \"케이크\" or gift_what == \"아로마 캔들\")) or (gift_who == \"반디\" and (gift_what == \"케이크\" or gift_what == \"거품 입욕제\")) or (gift_who == \"카멜리아\" and (gift_what == \"젤리\" or gift_what == \"커플 세트\"))"
     },
     {
+      "id": "gift_x",
+      "label": "오늘의 배수",
+      "expr": "day_id == \"xmas\" or (day_id == \"mask\" and gift_kind == \"간식\") or (day_id == \"choco\" and gift_what == \"초콜릿\") ? 2 : 1"
+    },
+    {
+      "id": "gift_mul",
+      "label": "건넬 사람의 배수",
+      "expr": "(gift_who == \"아즈키\" ? (a_bday ? 2 : gift_x) : (gift_who == \"카나타\" ? (b_bday ? 2 : gift_x) : (gift_who == \"아쿠아\" ? (c_bday ? 2 : gift_x) : (gift_who == \"초텐쨩\" ? (d_bday ? 2 : gift_x) : (gift_who == \"슈엔\" ? (e_bday ? 2 : gift_x) : (gift_who == \"푸리나\" ? (f_bday ? 2 : gift_x) : (gift_who == \"반디\" ? (g_bday ? 2 : gift_x) : (gift_who == \"카멜리아\" ? (h_bday ? 2 : gift_x) : gift_x))))))))"
+    },
+    {
       "id": "gift_ok",
       "label": "건넬 수 있음",
       "expr": "gift_have > 0 and gift_here and not gift_done"
@@ -6283,12 +6536,138 @@
     {
       "id": "gift_say",
       "label": "건네기",
-      "expr": "not gift_here ? \"아직 없는 식구다\" : (gift_have <= 0 ? \"가진 게 없다\" : (gift_done ? (gift_kind == \"간식\" ? (gift_all ? \"오늘 간식을 먹은 사람이 있다\" : \"오늘은 간식을 먹었다\") : \"용품은 한 사람이 한 주에 하나\") : (gift_mood > 0 ? \"기분 +\" + (gift_mood + (gift_like and gift_kind == \"간식\" ? 3 : 0)) : \"\") + (gift_mood > 0 and gift_cond > 0 ? \" · \" : \"\") + (gift_cond > 0 ? \"컨디션 +\" + (gift_cond + (gift_like ? 5 : 0)) : \"\") + (gift_fill > 0 ? \" · 포만 +\" + gift_fill : \"\") + (gift_like ? \" · 좋아하는 것!\" : \"\")))"
+      "expr": "not gift_here ? \"아직 없는 식구다\" : (gift_have <= 0 ? \"가진 게 없다\" : (gift_done ? (gift_kind == \"간식\" ? (gift_all ? \"오늘 간식을 먹은 사람이 있다\" : \"오늘은 간식을 먹었다\") : \"용품은 한 사람이 한 주에 하나\") : (gift_mood > 0 ? \"기분 +\" + (gift_mood + (gift_like and gift_kind == \"간식\" ? 3 : 0)) * gift_mul : \"\") + (gift_mood > 0 and gift_cond > 0 ? \" · \" : \"\") + (gift_cond > 0 ? \"컨디션 +\" + (gift_cond + (gift_like ? 5 : 0)) * gift_mul : \"\") + (gift_fill > 0 ? \" · 포만 +\" + gift_fill : \"\") + (gift_like ? \" · 좋아하는 것!\" : \"\") + (gift_mul > 1 ? \" · \" + day_name + \"이라 두 배!\" : \"\")))"
     },
     {
       "id": "gift_obj",
       "label": "건넨 것",
       "expr": "(gift_what == \"젤리\" ? \"젤리를\" : (gift_what == \"과자\" ? \"과자를\" : (gift_what == \"푸딩\" ? \"푸딩을\" : (gift_what == \"찐빵\" ? \"찐빵을\" : (gift_what == \"아이스크림\" ? \"아이스크림을\" : (gift_what == \"초콜릿\" ? \"초콜릿을\" : (gift_what == \"케이크\" ? \"케이크를\" : (gift_what == \"성인잡지\" ? \"성인잡지를\" : (gift_what == \"성인 비디오\" ? \"성인 비디오를\" : (gift_what == \"거품 입욕제\" ? \"거품 입욕제를\" : (gift_what == \"아로마 캔들\" ? \"아로마 캔들을\" : (gift_what == \"마사지 젤\" ? \"마사지 젤을\" : (gift_what == \"1회용 용품\" ? \"1회용 용품을\" : (gift_what == \"커플 세트\" ? \"커플 세트를\" : \"\"))))))))))))))"
+    },
+    {
+      "id": "holiday",
+      "label": "오늘 휴일",
+      "expr": "day_kind == \"holiday\" and not over"
+    },
+    {
+      "id": "holiday_pay",
+      "label": "휴일 수당",
+      "expr": "(rank == 1 ? 20 : (rank == 2 ? 25 : (rank == 3 ? 30 : (rank == 4 ? 35 : 15))))",
+      "format": "한 사람에 {v}cr"
+    },
+    {
+      "id": "overtime",
+      "label": "오늘 특근",
+      "expr": "day_kind == \"holiday\" and over and not (weekday == \"일\")"
+    },
+    {
+      "id": "milk_lead",
+      "label": "우유 대목 웃돈",
+      "expr": "(lead_id == \"harvest\" or lead_id == \"xmas\") ? 2 : 0"
+    },
+    {
+      "id": "honey_lead",
+      "label": "꿀 대목 웃돈",
+      "expr": "(lead_id == \"flower\" or lead_id == \"harvest\") ? 4 : 0"
+    },
+    {
+      "id": "liquor_lead",
+      "label": "술 대목 웃돈",
+      "expr": "(lead_id == \"harvest\" or lead_id == \"wine\") ? 6 : 0"
+    },
+    {
+      "id": "water_lead",
+      "label": "식수 대목 웃돈",
+      "expr": "(lead_id == \"water\" or lead_id == \"harvest\") ? 1 : 0"
+    },
+    {
+      "id": "fuel_lead",
+      "label": "연료 대목 웃돈",
+      "expr": "(lead_id == \"harvest\" or lead_id == \"snow\") ? 1 : 0"
+    },
+    {
+      "id": "lead_say",
+      "label": "대목",
+      "expr": "(lead_id == \"flower\" ? \"꿀에 웃돈 — 꽃시장까지\" : (lead_id == \"water\" ? \"식수에 웃돈 — 물놀이 축제까지\" : (lead_id == \"harvest\" ? \"다섯 품목에 웃돈 — 수확제까지\" : (lead_id == \"wine\" ? \"술에 웃돈 — 햇술 여는 날까지\" : (lead_id == \"xmas\" ? \"우유에 웃돈 — 성탄절까지\" : (lead_id == \"snow\" ? \"연료에 웃돈 — 눈꽃 축제까지\" : \"\"))))))"
+    },
+    {
+      "id": "next_day",
+      "label": "다음 날",
+      "expr": "day_id != \"\" ? \"오늘 \" + day_name : (day_next_in < 999 ? day_next + \" \" + day_next_in + \"일 뒤\" : \"\")"
+    },
+    {
+      "id": "a_bday",
+      "label": "아즈키 축하할 날",
+      "expr": "has(day_ids, \"birth_a\") or has(day_ids, \"d100_a\")"
+    },
+    {
+      "id": "b_bday",
+      "label": "카나타 축하할 날",
+      "expr": "has(day_ids, \"birth_b\") or has(day_ids, \"d100_b\")"
+    },
+    {
+      "id": "c_bday",
+      "label": "아쿠아 축하할 날",
+      "expr": "has(day_ids, \"birth_c\") or has(day_ids, \"d100_c\")"
+    },
+    {
+      "id": "d_bday",
+      "label": "초텐쨩 축하할 날",
+      "expr": "has(day_ids, \"birth_d\") or has(day_ids, \"d100_d\")"
+    },
+    {
+      "id": "e_bday",
+      "label": "슈엔 축하할 날",
+      "expr": "has(day_ids, \"birth_e\") or has(day_ids, \"d100_e\")"
+    },
+    {
+      "id": "f_bday",
+      "label": "푸리나 축하할 날",
+      "expr": "has(day_ids, \"birth_f\") or has(day_ids, \"d100_f\")"
+    },
+    {
+      "id": "g_bday",
+      "label": "반디 축하할 날",
+      "expr": "has(day_ids, \"birth_g\") or has(day_ids, \"d100_g\")"
+    },
+    {
+      "id": "h_bday",
+      "label": "카멜리아 축하할 날",
+      "expr": "has(day_ids, \"birth_h\") or has(day_ids, \"d100_h\")"
+    },
+    {
+      "id": "eve_who",
+      "label": "내일의 주인공",
+      "expr": "day_next_in != 1 ? \"\" : (day_next_id == \"birth_a\" or day_next_id == \"d100_a\" ? \"아즈키\" : (day_next_id == \"birth_b\" or day_next_id == \"d100_b\" ? \"카나타\" : (day_next_id == \"birth_c\" or day_next_id == \"d100_c\" ? \"아쿠아\" : (day_next_id == \"birth_d\" or day_next_id == \"d100_d\" ? \"초텐쨩\" : (day_next_id == \"birth_e\" or day_next_id == \"d100_e\" ? \"슈엔\" : (day_next_id == \"birth_f\" or day_next_id == \"d100_f\" ? \"푸리나\" : (day_next_id == \"birth_g\" or day_next_id == \"d100_g\" ? \"반디\" : (day_next_id == \"birth_h\" or day_next_id == \"d100_h\" ? \"카멜리아\" : \"\"))))))))"
+    },
+    {
+      "id": "eve_from",
+      "label": "귀띔하는 식구",
+      "expr": "eve_who == \"\" ? \"\" : (a_in and eve_who != \"아즈키\" ? \"아즈키\" : (b_in and eve_who != \"카나타\" ? \"카나타\" : (c_in and eve_who != \"아쿠아\" ? \"아쿠아\" : (d_in and eve_who != \"초텐쨩\" ? \"초텐쨩\" : (e_in and eve_who != \"슈엔\" ? \"슈엔\" : (f_in and eve_who != \"푸리나\" ? \"푸리나\" : (g_in and eve_who != \"반디\" ? \"반디\" : (h_in and eve_who != \"카멜리아\" ? \"카멜리아\" : \"\"))))))))"
+    },
+    {
+      "id": "fair_score",
+      "label": "품평회 점수",
+      "expr": "max((milk >= 4 ? round(100 * milk_val / (milk * 11)) : 0), (honey >= 4 ? round(100 * honey_val / (honey * 22)) : 0), (liquor >= 4 ? round(100 * liquor_val / (liquor * 32)) : 0), (water >= 4 ? round(100 * water_val / (water * 4)) : 0), (fuel >= 4 ? round(100 * fuel_val / (fuel * 7)) : 0))"
+    },
+    {
+      "id": "fair_best",
+      "label": "제일 좋은 품목",
+      "expr": "(fair_score > 0 and (milk >= 4 ? round(100 * milk_val / (milk * 11)) : 0) == fair_score ? \"우유\" : (fair_score > 0 and (honey >= 4 ? round(100 * honey_val / (honey * 22)) : 0) == fair_score ? \"꿀\" : (fair_score > 0 and (liquor >= 4 ? round(100 * liquor_val / (liquor * 32)) : 0) == fair_score ? \"술\" : (fair_score > 0 and (water >= 4 ? round(100 * water_val / (water * 4)) : 0) == fair_score ? \"식수\" : (fair_score > 0 and (fuel >= 4 ? round(100 * fuel_val / (fuel * 7)) : 0) == fair_score ? \"연료\" : \"없음\")))))"
+    },
+    {
+      "id": "fair_prize",
+      "label": "품평회 상금",
+      "expr": "(fair_place == 1 ? 700 : (fair_place == 2 ? 400 : (fair_place == 3 ? 200 : (fair_place == 4 and fair_item != \"없음\" ? 50 : 0))))"
+    },
+    {
+      "id": "fair_fame",
+      "label": "품평회 명성",
+      "expr": "(fair_place == 1 ? 30 : (fair_place == 2 ? 20 : (fair_place == 3 ? 10 : (fair_place == 4 and fair_item != \"없음\" ? 3 : 0))))"
+    },
+    {
+      "id": "fair_say",
+      "label": "품평회",
+      "expr": "fair_place == 0 ? \"\" : (fair_item == \"없음\" ? \"내놓을 것이 없어 구경만 했다\" : fair_item + \" — \" + (fair_place == 1 ? \"최우수상\" : (fair_place == 2 ? \"우수상\" : (fair_place == 3 ? \"장려상\" : \"등수에는 못 들었다\"))))"
     },
     {
       "id": "a_fit",
@@ -6372,7 +6751,7 @@
     {
       "id": "a_now",
       "label": "아즈키 오늘 일",
-      "expr": "a_down > 0 ? \"쓰러져 쉼\" : (a_tank ? \"탱크에서 재조정\" : fest ? \"광장 축제\" : today_a == \"\" ? \"정산날\" : (today_a == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_a))"
+      "expr": "a_down > 0 ? \"쓰러져 쉼\" : (a_tank ? \"탱크에서 재조정\" : fest ? \"축제\" : today_a == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip == \"비움\" ? \"다 같이 쉼\" : trip + \" 나들이\") : (today_a == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_a))"
     },
     {
       "id": "a_say",
@@ -6461,7 +6840,7 @@
     {
       "id": "b_now",
       "label": "카나타 오늘 일",
-      "expr": "b_down > 0 ? \"쓰러져 쉼\" : (b_tank ? \"탱크에서 재조정\" : fest ? \"광장 축제\" : today_b == \"\" ? \"정산날\" : (today_b == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_b))"
+      "expr": "b_down > 0 ? \"쓰러져 쉼\" : (b_tank ? \"탱크에서 재조정\" : fest ? \"축제\" : today_b == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip == \"비움\" ? \"다 같이 쉼\" : trip + \" 나들이\") : (today_b == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_b))"
     },
     {
       "id": "b_say",
@@ -6550,7 +6929,7 @@
     {
       "id": "c_now",
       "label": "아쿠아 오늘 일",
-      "expr": "c_down > 0 ? \"쓰러져 쉼\" : (c_tank ? \"탱크에서 재조정\" : fest ? \"광장 축제\" : today_c == \"\" ? \"정산날\" : (today_c == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_c))"
+      "expr": "c_down > 0 ? \"쓰러져 쉼\" : (c_tank ? \"탱크에서 재조정\" : fest ? \"축제\" : today_c == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip == \"비움\" ? \"다 같이 쉼\" : trip + \" 나들이\") : (today_c == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_c))"
     },
     {
       "id": "c_say",
@@ -6639,7 +7018,7 @@
     {
       "id": "d_now",
       "label": "초텐쨩 오늘 일",
-      "expr": "d_down > 0 ? \"쓰러져 쉼\" : (d_tank ? \"탱크에서 재조정\" : fest ? \"광장 축제\" : today_d == \"\" ? \"정산날\" : (today_d == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_d))"
+      "expr": "d_down > 0 ? \"쓰러져 쉼\" : (d_tank ? \"탱크에서 재조정\" : fest ? \"축제\" : today_d == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip == \"비움\" ? \"다 같이 쉼\" : trip + \" 나들이\") : (today_d == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_d))"
     },
     {
       "id": "d_say",
@@ -6728,7 +7107,7 @@
     {
       "id": "e_now",
       "label": "슈엔 오늘 일",
-      "expr": "e_down > 0 ? \"쓰러져 쉼\" : (e_tank ? \"탱크에서 재조정\" : fest ? \"광장 축제\" : today_e == \"\" ? \"정산날\" : (today_e == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_e))"
+      "expr": "e_down > 0 ? \"쓰러져 쉼\" : (e_tank ? \"탱크에서 재조정\" : fest ? \"축제\" : today_e == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip == \"비움\" ? \"다 같이 쉼\" : trip + \" 나들이\") : (today_e == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_e))"
     },
     {
       "id": "e_say",
@@ -6817,7 +7196,7 @@
     {
       "id": "f_now",
       "label": "푸리나 오늘 일",
-      "expr": "f_down > 0 ? \"쓰러져 쉼\" : (f_tank ? \"탱크에서 재조정\" : fest ? \"광장 축제\" : today_f == \"\" ? \"정산날\" : (today_f == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_f))"
+      "expr": "f_down > 0 ? \"쓰러져 쉼\" : (f_tank ? \"탱크에서 재조정\" : fest ? \"축제\" : today_f == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip == \"비움\" ? \"다 같이 쉼\" : trip + \" 나들이\") : (today_f == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_f))"
     },
     {
       "id": "f_say",
@@ -6906,7 +7285,7 @@
     {
       "id": "g_now",
       "label": "반디 오늘 일",
-      "expr": "g_down > 0 ? \"쓰러져 쉼\" : (g_tank ? \"탱크에서 재조정\" : fest ? \"광장 축제\" : today_g == \"\" ? \"정산날\" : (today_g == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_g))"
+      "expr": "g_down > 0 ? \"쓰러져 쉼\" : (g_tank ? \"탱크에서 재조정\" : fest ? \"축제\" : today_g == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip == \"비움\" ? \"다 같이 쉼\" : trip + \" 나들이\") : (today_g == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_g))"
     },
     {
       "id": "g_say",
@@ -6995,7 +7374,7 @@
     {
       "id": "h_now",
       "label": "카멜리아 오늘 일",
-      "expr": "h_down > 0 ? \"쓰러져 쉼\" : (h_tank ? \"탱크에서 재조정\" : fest ? \"광장 축제\" : today_h == \"\" ? \"정산날\" : (today_h == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_h))"
+      "expr": "h_down > 0 ? \"쓰러져 쉼\" : (h_tank ? \"탱크에서 재조정\" : fest ? \"축제\" : today_h == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip == \"비움\" ? \"다 같이 쉼\" : trip + \" 나들이\") : (today_h == \"휴식\" and trip != \"비움\" ? \"휴식 · \" + trip + \" 나들이\" : today_h))"
     },
     {
       "id": "h_say",
@@ -7043,6 +7422,7 @@
         "토"
       ]
     },
+    "off": "holiday or fest",
     "crew": [
       {
         "id": "a",
@@ -9250,19 +9630,23 @@
       "mode": "oneshot",
       "instant": true,
       "when": "gift_ok",
-      "inject": "[선물] {gift_all ? \"다 같이 모여 \" + gift_obj + \" 나눠 먹었다\" : \"매니저가 \" + gift_who + \"에게 \" + gift_obj + \" 건넸다\"}{gift_like ? \" — 좋아하는 것이다\" : \"\"}. 이 장면을 그려라. 몸과 기분이 나아진 것은 현황에 이미 들어갔다.",
+      "inject": "[선물] {gift_all ? \"다 같이 모여 \" + gift_obj + \" 나눠 먹었다\" : \"매니저가 \" + gift_who + \"에게 \" + gift_obj + \" 건넸다\"}{gift_like ? \" — 좋아하는 것이다\" : \"\"}{gift_mul > 1 ? \" — \" + day_name + \"이라 더 기뻐한다\" : \"\"}. 이 장면을 그려라. 몸과 기분이 나아진 것은 현황에 이미 들어갔다.",
       "effects": [
         {
           "set": "a_mood",
-          "expr": "(a_in and (gift_all or gift_who == \"아즈키\")) ? clamp(a_mood + gift_mood + (gift_what == \"푸딩\" ? 3 : 0), 0, 100) : a_mood"
+          "expr": "(a_in and (gift_all or gift_who == \"아즈키\")) ? clamp(a_mood + (gift_mood + (gift_what == \"푸딩\" ? 3 : 0)) * (a_bday ? 2 : gift_x), 0, 100) : a_mood"
         },
         {
           "set": "a_cond",
-          "expr": "(a_in and (gift_all or gift_who == \"아즈키\")) ? clamp(a_cond + gift_cond + (gift_what == \"마사지 젤\" ? 5 : 0), 0, 100) : a_cond"
+          "expr": "(a_in and (gift_all or gift_who == \"아즈키\")) ? clamp(a_cond + (gift_cond + (gift_what == \"마사지 젤\" ? 5 : 0)) * (a_bday ? 2 : gift_x), 0, 100) : a_cond"
         },
         {
           "set": "a_sat",
           "expr": "(a_in and (gift_all or gift_who == \"아즈키\")) ? clamp(a_sat + gift_fill, 0, 100) : a_sat"
+        },
+        {
+          "set": "a_choco",
+          "expr": "a_choco or (day_id == \"choco\" and gift_what == \"초콜릿\" and (a_in and (gift_all or gift_who == \"아즈키\")))"
         },
         {
           "set": "a_treat",
@@ -9274,15 +9658,19 @@
         },
         {
           "set": "b_mood",
-          "expr": "(b_in and (gift_all or gift_who == \"카나타\")) ? clamp(b_mood + gift_mood + (gift_what == \"과자\" ? 3 : 0), 0, 100) : b_mood"
+          "expr": "(b_in and (gift_all or gift_who == \"카나타\")) ? clamp(b_mood + (gift_mood + (gift_what == \"과자\" ? 3 : 0)) * (b_bday ? 2 : gift_x), 0, 100) : b_mood"
         },
         {
           "set": "b_cond",
-          "expr": "(b_in and (gift_all or gift_who == \"카나타\")) ? clamp(b_cond + gift_cond + (gift_what == \"성인잡지\" ? 5 : 0), 0, 100) : b_cond"
+          "expr": "(b_in and (gift_all or gift_who == \"카나타\")) ? clamp(b_cond + (gift_cond + (gift_what == \"성인잡지\" ? 5 : 0)) * (b_bday ? 2 : gift_x), 0, 100) : b_cond"
         },
         {
           "set": "b_sat",
           "expr": "(b_in and (gift_all or gift_who == \"카나타\")) ? clamp(b_sat + gift_fill, 0, 100) : b_sat"
+        },
+        {
+          "set": "b_choco",
+          "expr": "b_choco or (day_id == \"choco\" and gift_what == \"초콜릿\" and (b_in and (gift_all or gift_who == \"카나타\")))"
         },
         {
           "set": "b_treat",
@@ -9294,15 +9682,19 @@
         },
         {
           "set": "c_mood",
-          "expr": "(c_in and (gift_all or gift_who == \"아쿠아\")) ? clamp(c_mood + gift_mood + (gift_what == \"초콜릿\" ? 3 : 0), 0, 100) : c_mood"
+          "expr": "(c_in and (gift_all or gift_who == \"아쿠아\")) ? clamp(c_mood + (gift_mood + (gift_what == \"초콜릿\" ? 3 : 0)) * (c_bday ? 2 : gift_x), 0, 100) : c_mood"
         },
         {
           "set": "c_cond",
-          "expr": "(c_in and (gift_all or gift_who == \"아쿠아\")) ? clamp(c_cond + gift_cond + (gift_what == \"1회용 용품\" ? 5 : 0), 0, 100) : c_cond"
+          "expr": "(c_in and (gift_all or gift_who == \"아쿠아\")) ? clamp(c_cond + (gift_cond + (gift_what == \"1회용 용품\" ? 5 : 0)) * (c_bday ? 2 : gift_x), 0, 100) : c_cond"
         },
         {
           "set": "c_sat",
           "expr": "(c_in and (gift_all or gift_who == \"아쿠아\")) ? clamp(c_sat + gift_fill, 0, 100) : c_sat"
+        },
+        {
+          "set": "c_choco",
+          "expr": "c_choco or (day_id == \"choco\" and gift_what == \"초콜릿\" and (c_in and (gift_all or gift_who == \"아쿠아\")))"
         },
         {
           "set": "c_treat",
@@ -9314,15 +9706,19 @@
         },
         {
           "set": "d_mood",
-          "expr": "(d_in and (gift_all or gift_who == \"초텐쨩\")) ? clamp(d_mood + gift_mood + (gift_what == \"젤리\" ? 3 : 0), 0, 100) : d_mood"
+          "expr": "(d_in and (gift_all or gift_who == \"초텐쨩\")) ? clamp(d_mood + (gift_mood + (gift_what == \"젤리\" ? 3 : 0)) * (d_bday ? 2 : gift_x), 0, 100) : d_mood"
         },
         {
           "set": "d_cond",
-          "expr": "(d_in and (gift_all or gift_who == \"초텐쨩\")) ? clamp(d_cond + gift_cond + (gift_what == \"커플 세트\" ? 5 : 0), 0, 100) : d_cond"
+          "expr": "(d_in and (gift_all or gift_who == \"초텐쨩\")) ? clamp(d_cond + (gift_cond + (gift_what == \"커플 세트\" ? 5 : 0)) * (d_bday ? 2 : gift_x), 0, 100) : d_cond"
         },
         {
           "set": "d_sat",
           "expr": "(d_in and (gift_all or gift_who == \"초텐쨩\")) ? clamp(d_sat + gift_fill, 0, 100) : d_sat"
+        },
+        {
+          "set": "d_choco",
+          "expr": "d_choco or (day_id == \"choco\" and gift_what == \"초콜릿\" and (d_in and (gift_all or gift_who == \"초텐쨩\")))"
         },
         {
           "set": "d_treat",
@@ -9334,15 +9730,19 @@
         },
         {
           "set": "e_mood",
-          "expr": "(e_in and (gift_all or gift_who == \"슈엔\")) ? clamp(e_mood + gift_mood + (gift_what == \"아이스크림\" ? 3 : 0), 0, 100) : e_mood"
+          "expr": "(e_in and (gift_all or gift_who == \"슈엔\")) ? clamp(e_mood + (gift_mood + (gift_what == \"아이스크림\" ? 3 : 0)) * (e_bday ? 2 : gift_x), 0, 100) : e_mood"
         },
         {
           "set": "e_cond",
-          "expr": "(e_in and (gift_all or gift_who == \"슈엔\")) ? clamp(e_cond + gift_cond + (gift_what == \"성인 비디오\" ? 5 : 0), 0, 100) : e_cond"
+          "expr": "(e_in and (gift_all or gift_who == \"슈엔\")) ? clamp(e_cond + (gift_cond + (gift_what == \"성인 비디오\" ? 5 : 0)) * (e_bday ? 2 : gift_x), 0, 100) : e_cond"
         },
         {
           "set": "e_sat",
           "expr": "(e_in and (gift_all or gift_who == \"슈엔\")) ? clamp(e_sat + gift_fill, 0, 100) : e_sat"
+        },
+        {
+          "set": "e_choco",
+          "expr": "e_choco or (day_id == \"choco\" and gift_what == \"초콜릿\" and (e_in and (gift_all or gift_who == \"슈엔\")))"
         },
         {
           "set": "e_treat",
@@ -9354,15 +9754,19 @@
         },
         {
           "set": "f_mood",
-          "expr": "(f_in and (gift_all or gift_who == \"푸리나\")) ? clamp(f_mood + gift_mood + (gift_what == \"케이크\" ? 3 : 0), 0, 100) : f_mood"
+          "expr": "(f_in and (gift_all or gift_who == \"푸리나\")) ? clamp(f_mood + (gift_mood + (gift_what == \"케이크\" ? 3 : 0)) * (f_bday ? 2 : gift_x), 0, 100) : f_mood"
         },
         {
           "set": "f_cond",
-          "expr": "(f_in and (gift_all or gift_who == \"푸리나\")) ? clamp(f_cond + gift_cond + (gift_what == \"아로마 캔들\" ? 5 : 0), 0, 100) : f_cond"
+          "expr": "(f_in and (gift_all or gift_who == \"푸리나\")) ? clamp(f_cond + (gift_cond + (gift_what == \"아로마 캔들\" ? 5 : 0)) * (f_bday ? 2 : gift_x), 0, 100) : f_cond"
         },
         {
           "set": "f_sat",
           "expr": "(f_in and (gift_all or gift_who == \"푸리나\")) ? clamp(f_sat + gift_fill, 0, 100) : f_sat"
+        },
+        {
+          "set": "f_choco",
+          "expr": "f_choco or (day_id == \"choco\" and gift_what == \"초콜릿\" and (f_in and (gift_all or gift_who == \"푸리나\")))"
         },
         {
           "set": "f_treat",
@@ -9374,15 +9778,19 @@
         },
         {
           "set": "g_mood",
-          "expr": "(g_in and (gift_all or gift_who == \"반디\")) ? clamp(g_mood + gift_mood + (gift_what == \"케이크\" ? 3 : 0), 0, 100) : g_mood"
+          "expr": "(g_in and (gift_all or gift_who == \"반디\")) ? clamp(g_mood + (gift_mood + (gift_what == \"케이크\" ? 3 : 0)) * (g_bday ? 2 : gift_x), 0, 100) : g_mood"
         },
         {
           "set": "g_cond",
-          "expr": "(g_in and (gift_all or gift_who == \"반디\")) ? clamp(g_cond + gift_cond + (gift_what == \"거품 입욕제\" ? 5 : 0), 0, 100) : g_cond"
+          "expr": "(g_in and (gift_all or gift_who == \"반디\")) ? clamp(g_cond + (gift_cond + (gift_what == \"거품 입욕제\" ? 5 : 0)) * (g_bday ? 2 : gift_x), 0, 100) : g_cond"
         },
         {
           "set": "g_sat",
           "expr": "(g_in and (gift_all or gift_who == \"반디\")) ? clamp(g_sat + gift_fill, 0, 100) : g_sat"
+        },
+        {
+          "set": "g_choco",
+          "expr": "g_choco or (day_id == \"choco\" and gift_what == \"초콜릿\" and (g_in and (gift_all or gift_who == \"반디\")))"
         },
         {
           "set": "g_treat",
@@ -9394,15 +9802,19 @@
         },
         {
           "set": "h_mood",
-          "expr": "(h_in and (gift_all or gift_who == \"카멜리아\")) ? clamp(h_mood + gift_mood + (gift_what == \"젤리\" ? 3 : 0), 0, 100) : h_mood"
+          "expr": "(h_in and (gift_all or gift_who == \"카멜리아\")) ? clamp(h_mood + (gift_mood + (gift_what == \"젤리\" ? 3 : 0)) * (h_bday ? 2 : gift_x), 0, 100) : h_mood"
         },
         {
           "set": "h_cond",
-          "expr": "(h_in and (gift_all or gift_who == \"카멜리아\")) ? clamp(h_cond + gift_cond + (gift_what == \"커플 세트\" ? 5 : 0), 0, 100) : h_cond"
+          "expr": "(h_in and (gift_all or gift_who == \"카멜리아\")) ? clamp(h_cond + (gift_cond + (gift_what == \"커플 세트\" ? 5 : 0)) * (h_bday ? 2 : gift_x), 0, 100) : h_cond"
         },
         {
           "set": "h_sat",
           "expr": "(h_in and (gift_all or gift_who == \"카멜리아\")) ? clamp(h_sat + gift_fill, 0, 100) : h_sat"
+        },
+        {
+          "set": "h_choco",
+          "expr": "h_choco or (day_id == \"choco\" and gift_what == \"초콜릿\" and (h_in and (gift_all or gift_who == \"카멜리아\")))"
         },
         {
           "set": "h_treat",
@@ -9467,6 +9879,20 @@
         {
           "set": "it_couple",
           "expr": "it_couple - (gift_what == \"커플 세트\" ? 1 : 0)"
+        }
+      ]
+    },
+    {
+      "id": "over_set",
+      "label": "⚙️ 휴일 특근",
+      "mode": "oneshot",
+      "instant": true,
+      "when": "true",
+      "inject": "[휴일 특근] {over ? \"다음 휴일 하루는 쉬지 않고 일하기로 했다\" : \"휴일 특근을 물렀다 — 다 같이 쉰다\"}.",
+      "effects": [
+        {
+          "set": "over",
+          "expr": "not over"
         }
       ]
     },
@@ -10283,7 +10709,7 @@
         },
         {
           "set": "a_did",
-          "expr": "not a_in ? \"—\" : (a_down > 0 ? \"쓰러짐\" : (a_tank and today_a != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_a == \"\" ? \"정산날\" : today_a))))"
+          "expr": "not a_in ? \"—\" : (a_down > 0 ? \"쓰러짐\" : (a_tank and today_a != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_a == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_a)))))"
         },
         {
           "set": "a_r1",
@@ -10395,7 +10821,7 @@
         },
         {
           "set": "b_did",
-          "expr": "not b_in ? \"—\" : (b_down > 0 ? \"쓰러짐\" : (b_tank and today_b != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_b == \"\" ? \"정산날\" : today_b))))"
+          "expr": "not b_in ? \"—\" : (b_down > 0 ? \"쓰러짐\" : (b_tank and today_b != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_b == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_b)))))"
         },
         {
           "set": "b_r1",
@@ -10507,7 +10933,7 @@
         },
         {
           "set": "c_did",
-          "expr": "not c_in ? \"—\" : (c_down > 0 ? \"쓰러짐\" : (c_tank and today_c != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_c == \"\" ? \"정산날\" : today_c))))"
+          "expr": "not c_in ? \"—\" : (c_down > 0 ? \"쓰러짐\" : (c_tank and today_c != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_c == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_c)))))"
         },
         {
           "set": "c_r1",
@@ -10619,7 +11045,7 @@
         },
         {
           "set": "d_did",
-          "expr": "not d_in ? \"—\" : (d_down > 0 ? \"쓰러짐\" : (d_tank and today_d != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_d == \"\" ? \"정산날\" : today_d))))"
+          "expr": "not d_in ? \"—\" : (d_down > 0 ? \"쓰러짐\" : (d_tank and today_d != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_d == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_d)))))"
         },
         {
           "set": "d_r1",
@@ -10731,7 +11157,7 @@
         },
         {
           "set": "e_did",
-          "expr": "not e_in ? \"—\" : (e_down > 0 ? \"쓰러짐\" : (e_tank and today_e != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_e == \"\" ? \"정산날\" : today_e))))"
+          "expr": "not e_in ? \"—\" : (e_down > 0 ? \"쓰러짐\" : (e_tank and today_e != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_e == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_e)))))"
         },
         {
           "set": "e_r1",
@@ -10843,7 +11269,7 @@
         },
         {
           "set": "f_did",
-          "expr": "not f_in ? \"—\" : (f_down > 0 ? \"쓰러짐\" : (f_tank and today_f != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_f == \"\" ? \"정산날\" : today_f))))"
+          "expr": "not f_in ? \"—\" : (f_down > 0 ? \"쓰러짐\" : (f_tank and today_f != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_f == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_f)))))"
         },
         {
           "set": "f_r1",
@@ -10955,7 +11381,7 @@
         },
         {
           "set": "g_did",
-          "expr": "not g_in ? \"—\" : (g_down > 0 ? \"쓰러짐\" : (g_tank and today_g != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_g == \"\" ? \"정산날\" : today_g))))"
+          "expr": "not g_in ? \"—\" : (g_down > 0 ? \"쓰러짐\" : (g_tank and today_g != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_g == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_g)))))"
         },
         {
           "set": "g_r1",
@@ -11067,7 +11493,7 @@
         },
         {
           "set": "h_did",
-          "expr": "not h_in ? \"—\" : (h_down > 0 ? \"쓰러짐\" : (h_tank and today_h != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_h == \"\" ? \"정산날\" : today_h))))"
+          "expr": "not h_in ? \"—\" : (h_down > 0 ? \"쓰러짐\" : (h_tank and today_h != \"\" ? \"재조정\" : (fest ? \"축제\" : (today_h == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_h)))))"
         },
         {
           "set": "h_r1",
@@ -11179,15 +11605,15 @@
         },
         {
           "set": "bean",
-          "expr": "weekday == \"토\" ? min(bean + bean_plots * plot_grow, 30) : bean"
+          "expr": "weekday == \"토\" ? min(bean + bean_plots * plot_grow * (fest and day_id == \"seed\" ? 2 : 1), 30) : bean"
         },
         {
           "set": "beet",
-          "expr": "weekday == \"토\" ? min(beet + beet_plots * plot_grow, 30) : beet"
+          "expr": "weekday == \"토\" ? min(beet + beet_plots * plot_grow * (fest and day_id == \"seed\" ? 2 : 1), 30) : beet"
         },
         {
           "set": "veg",
-          "expr": "weekday == \"토\" ? min(veg + veg_plots * plot_grow, 30) : veg"
+          "expr": "weekday == \"토\" ? min(veg + veg_plots * plot_grow * (fest and day_id == \"seed\" ? 2 : 1), 30) : veg"
         },
         {
           "set": "egg",
@@ -11199,15 +11625,15 @@
         },
         {
           "set": "credits",
-          "expr": "credits + (weekday == \"토\" ? town_income : 0)"
+          "expr": "credits + (weekday == \"토\" ? town_income * (fest and day_id == \"found\" ? 2 : 1) : 0)"
         },
         {
           "set": "wk_etc",
-          "expr": "wk_etc + (weekday == \"토\" ? town_income : 0)"
+          "expr": "wk_etc + (weekday == \"토\" ? town_income * (fest and day_id == \"found\" ? 2 : 1) : 0)"
         },
         {
           "set": "went",
-          "expr": "(a_did == \"휴식\" or b_did == \"휴식\" or c_did == \"휴식\" or d_did == \"휴식\" or e_did == \"휴식\" or f_did == \"휴식\" or g_did == \"휴식\" or h_did == \"휴식\") and trip != \"비움\" ? trip : \"—\""
+          "expr": "(a_did == \"휴식\" or a_did == \"휴일\" or b_did == \"휴식\" or b_did == \"휴일\" or c_did == \"휴식\" or c_did == \"휴일\" or d_did == \"휴식\" or d_did == \"휴일\" or e_did == \"휴식\" or e_did == \"휴일\" or f_did == \"휴식\" or f_did == \"휴일\" or g_did == \"휴식\" or g_did == \"휴일\" or h_did == \"휴식\" or h_did == \"휴일\") and trip != \"비움\" ? trip : \"—\""
         },
         {
           "set": "power",
@@ -11259,7 +11685,7 @@
         },
         {
           "set": "a_cond",
-          "expr": "a_in ? clamp(a_cond + (a_did == \"우유\" ? -10 : (a_did == \"꿀\" ? -10 : (a_did == \"술\" ? -12 : (a_did == \"식수\" ? -10 : (a_did == \"연료\" ? -10 : (a_did == \"농장\" ? 5 : (a_did == \"휴식\" ? 20 : (a_did == \"재조정\" ? 20 : (a_did == \"쓰러짐\" ? 15 : (a_did == \"정산날\" ? 10 : (a_did == \"축제\" ? 18 : 0))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (a_did == \"농장\" ? sky_farm : ((a_did == \"우유\" or a_did == \"꿀\" or a_did == \"술\" or a_did == \"식수\" or a_did == \"연료\" or a_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (a_sat <= 0 ? -10 : 0), 0, 100) : a_cond"
+          "expr": "a_in ? clamp(a_cond + (a_did == \"우유\" ? -10 : (a_did == \"꿀\" ? -10 : (a_did == \"술\" ? -12 : (a_did == \"식수\" ? -10 : (a_did == \"연료\" ? -10 : (a_did == \"농장\" ? 5 : (a_did == \"휴식\" ? 20 : (a_did == \"재조정\" ? 20 : (a_did == \"쓰러짐\" ? 15 : (a_did == \"정산날\" ? 10 : (a_did == \"축제\" ? 18 : (a_did == \"휴일\" ? 20 : 0)))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (a_did == \"농장\" ? sky_farm : ((a_did == \"우유\" or a_did == \"꿀\" or a_did == \"술\" or a_did == \"식수\" or a_did == \"연료\" or a_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (a_sat <= 0 ? -10 : 0), 0, 100) : a_cond"
         },
         {
           "set": "a_mood",
@@ -11267,7 +11693,7 @@
         },
         {
           "set": "a_mood",
-          "expr": "a_in ? clamp(a_mood + (a_mood >= 80 ? -3 : (a_mood >= 65 ? -2 : (a_mood >= 40 ? 0 : 2))) + (a_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (a_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (a_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (a_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (a_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (a_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (a_did == \"재조정\" ? 6 : (a_did == \"휴식\" ? (6 + trip_mood) : (a_did == \"축제\" ? 12 : 0))))))))) + (a_res == \"불량\" ? -5 : 0) + (a_sat <= 0 ? -5 : 0) + (a_down == 0 and a_cond <= 0 ? -15 : 0), 0, 100) : a_mood"
+          "expr": "a_in ? clamp(a_mood + (a_mood >= 80 ? -3 : (a_mood >= 65 ? -2 : (a_mood >= 40 ? 0 : 2))) + (a_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (a_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (a_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (a_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (a_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (a_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (a_did == \"재조정\" ? 6 : (a_did == \"휴식\" ? (6 + trip_mood) : (a_did == \"휴일\" ? (6 + trip_mood) : (a_did == \"축제\" ? 12 : 0)))))))))) + (a_res == \"불량\" ? -5 : 0) + (a_sat <= 0 ? -5 : 0) + (a_down == 0 and a_cond <= 0 ? -15 : 0), 0, 100) : a_mood"
         },
         {
           "set": "a_down",
@@ -11283,7 +11709,7 @@
         },
         {
           "set": "b_cond",
-          "expr": "b_in ? clamp(b_cond + (b_did == \"우유\" ? -10 : (b_did == \"꿀\" ? -10 : (b_did == \"술\" ? -12 : (b_did == \"식수\" ? -10 : (b_did == \"연료\" ? -10 : (b_did == \"농장\" ? 5 : (b_did == \"휴식\" ? 20 : (b_did == \"재조정\" ? 20 : (b_did == \"쓰러짐\" ? 15 : (b_did == \"정산날\" ? 10 : (b_did == \"축제\" ? 18 : 0))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (b_did == \"농장\" ? sky_farm : ((b_did == \"우유\" or b_did == \"꿀\" or b_did == \"술\" or b_did == \"식수\" or b_did == \"연료\" or b_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (b_sat <= 0 ? -10 : 0), 0, 100) : b_cond"
+          "expr": "b_in ? clamp(b_cond + (b_did == \"우유\" ? -10 : (b_did == \"꿀\" ? -10 : (b_did == \"술\" ? -12 : (b_did == \"식수\" ? -10 : (b_did == \"연료\" ? -10 : (b_did == \"농장\" ? 5 : (b_did == \"휴식\" ? 20 : (b_did == \"재조정\" ? 20 : (b_did == \"쓰러짐\" ? 15 : (b_did == \"정산날\" ? 10 : (b_did == \"축제\" ? 18 : (b_did == \"휴일\" ? 20 : 0)))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (b_did == \"농장\" ? sky_farm : ((b_did == \"우유\" or b_did == \"꿀\" or b_did == \"술\" or b_did == \"식수\" or b_did == \"연료\" or b_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (b_sat <= 0 ? -10 : 0), 0, 100) : b_cond"
         },
         {
           "set": "b_mood",
@@ -11291,7 +11717,7 @@
         },
         {
           "set": "b_mood",
-          "expr": "b_in ? clamp(b_mood + (b_mood >= 80 ? -3 : (b_mood >= 65 ? -2 : (b_mood >= 40 ? 0 : 2))) + (b_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (b_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (b_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (b_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (b_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (b_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (b_did == \"재조정\" ? 6 : (b_did == \"휴식\" ? (6 + trip_mood) : (b_did == \"축제\" ? 12 : 0))))))))) + (b_res == \"불량\" ? -5 : 0) + (b_sat <= 0 ? -5 : 0) + (b_down == 0 and b_cond <= 0 ? -15 : 0), 0, 100) : b_mood"
+          "expr": "b_in ? clamp(b_mood + (b_mood >= 80 ? -3 : (b_mood >= 65 ? -2 : (b_mood >= 40 ? 0 : 2))) + (b_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (b_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (b_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (b_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (b_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (b_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (b_did == \"재조정\" ? 6 : (b_did == \"휴식\" ? (6 + trip_mood) : (b_did == \"휴일\" ? (6 + trip_mood) : (b_did == \"축제\" ? 12 : 0)))))))))) + (b_res == \"불량\" ? -5 : 0) + (b_sat <= 0 ? -5 : 0) + (b_down == 0 and b_cond <= 0 ? -15 : 0), 0, 100) : b_mood"
         },
         {
           "set": "b_down",
@@ -11307,7 +11733,7 @@
         },
         {
           "set": "c_cond",
-          "expr": "c_in ? clamp(c_cond + (c_did == \"우유\" ? -10 : (c_did == \"꿀\" ? -10 : (c_did == \"술\" ? -12 : (c_did == \"식수\" ? -10 : (c_did == \"연료\" ? -10 : (c_did == \"농장\" ? 5 : (c_did == \"휴식\" ? 20 : (c_did == \"재조정\" ? 20 : (c_did == \"쓰러짐\" ? 15 : (c_did == \"정산날\" ? 10 : (c_did == \"축제\" ? 18 : 0))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (c_did == \"농장\" ? sky_farm : ((c_did == \"우유\" or c_did == \"꿀\" or c_did == \"술\" or c_did == \"식수\" or c_did == \"연료\" or c_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (c_sat <= 0 ? -10 : 0), 0, 100) : c_cond"
+          "expr": "c_in ? clamp(c_cond + (c_did == \"우유\" ? -10 : (c_did == \"꿀\" ? -10 : (c_did == \"술\" ? -12 : (c_did == \"식수\" ? -10 : (c_did == \"연료\" ? -10 : (c_did == \"농장\" ? 5 : (c_did == \"휴식\" ? 20 : (c_did == \"재조정\" ? 20 : (c_did == \"쓰러짐\" ? 15 : (c_did == \"정산날\" ? 10 : (c_did == \"축제\" ? 18 : (c_did == \"휴일\" ? 20 : 0)))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (c_did == \"농장\" ? sky_farm : ((c_did == \"우유\" or c_did == \"꿀\" or c_did == \"술\" or c_did == \"식수\" or c_did == \"연료\" or c_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (c_sat <= 0 ? -10 : 0), 0, 100) : c_cond"
         },
         {
           "set": "c_mood",
@@ -11315,7 +11741,7 @@
         },
         {
           "set": "c_mood",
-          "expr": "c_in ? clamp(c_mood + (c_mood >= 80 ? -3 : (c_mood >= 65 ? -2 : (c_mood >= 40 ? 0 : 2))) + (c_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"재조정\" ? 6 : (c_did == \"휴식\" ? (6 + trip_mood) : (c_did == \"축제\" ? 12 : 0))))))))) + (c_res == \"불량\" ? -5 : 0) + (c_sat <= 0 ? -5 : 0) + (c_down == 0 and c_cond <= 0 ? -15 : 0), 0, 100) : c_mood"
+          "expr": "c_in ? clamp(c_mood + (c_mood >= 80 ? -3 : (c_mood >= 65 ? -2 : (c_mood >= 40 ? 0 : 2))) + (c_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (c_did == \"재조정\" ? 6 : (c_did == \"휴식\" ? (6 + trip_mood) : (c_did == \"휴일\" ? (6 + trip_mood) : (c_did == \"축제\" ? 12 : 0)))))))))) + (c_res == \"불량\" ? -5 : 0) + (c_sat <= 0 ? -5 : 0) + (c_down == 0 and c_cond <= 0 ? -15 : 0), 0, 100) : c_mood"
         },
         {
           "set": "c_down",
@@ -11331,7 +11757,7 @@
         },
         {
           "set": "d_cond",
-          "expr": "d_in ? clamp(d_cond + (d_did == \"우유\" ? -10 : (d_did == \"꿀\" ? -10 : (d_did == \"술\" ? -12 : (d_did == \"식수\" ? -10 : (d_did == \"연료\" ? -10 : (d_did == \"농장\" ? 5 : (d_did == \"휴식\" ? 20 : (d_did == \"재조정\" ? 20 : (d_did == \"쓰러짐\" ? 15 : (d_did == \"정산날\" ? 10 : (d_did == \"축제\" ? 18 : 0))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (d_did == \"농장\" ? sky_farm : ((d_did == \"우유\" or d_did == \"꿀\" or d_did == \"술\" or d_did == \"식수\" or d_did == \"연료\" or d_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (d_sat <= 0 ? -10 : 0), 0, 100) : d_cond"
+          "expr": "d_in ? clamp(d_cond + (d_did == \"우유\" ? -10 : (d_did == \"꿀\" ? -10 : (d_did == \"술\" ? -12 : (d_did == \"식수\" ? -10 : (d_did == \"연료\" ? -10 : (d_did == \"농장\" ? 5 : (d_did == \"휴식\" ? 20 : (d_did == \"재조정\" ? 20 : (d_did == \"쓰러짐\" ? 15 : (d_did == \"정산날\" ? 10 : (d_did == \"축제\" ? 18 : (d_did == \"휴일\" ? 20 : 0)))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (d_did == \"농장\" ? sky_farm : ((d_did == \"우유\" or d_did == \"꿀\" or d_did == \"술\" or d_did == \"식수\" or d_did == \"연료\" or d_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (d_sat <= 0 ? -10 : 0), 0, 100) : d_cond"
         },
         {
           "set": "d_mood",
@@ -11339,7 +11765,7 @@
         },
         {
           "set": "d_mood",
-          "expr": "d_in ? clamp(d_mood + (d_mood >= 80 ? -3 : (d_mood >= 65 ? -2 : (d_mood >= 40 ? 0 : 2))) + (d_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (d_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (d_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (d_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (d_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (d_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (d_did == \"재조정\" ? 6 : (d_did == \"휴식\" ? (6 + trip_mood) : (d_did == \"축제\" ? 12 : 0))))))))) + (d_res == \"불량\" ? -5 : 0) + (d_sat <= 0 ? -5 : 0) + (d_down == 0 and d_cond <= 0 ? -15 : 0), 0, 100) : d_mood"
+          "expr": "d_in ? clamp(d_mood + (d_mood >= 80 ? -3 : (d_mood >= 65 ? -2 : (d_mood >= 40 ? 0 : 2))) + (d_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (d_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (d_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (d_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (d_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (d_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (d_did == \"재조정\" ? 6 : (d_did == \"휴식\" ? (6 + trip_mood) : (d_did == \"휴일\" ? (6 + trip_mood) : (d_did == \"축제\" ? 12 : 0)))))))))) + (d_res == \"불량\" ? -5 : 0) + (d_sat <= 0 ? -5 : 0) + (d_down == 0 and d_cond <= 0 ? -15 : 0), 0, 100) : d_mood"
         },
         {
           "set": "d_down",
@@ -11355,7 +11781,7 @@
         },
         {
           "set": "e_cond",
-          "expr": "e_in ? clamp(e_cond + (e_did == \"우유\" ? -10 : (e_did == \"꿀\" ? -10 : (e_did == \"술\" ? -12 : (e_did == \"식수\" ? -10 : (e_did == \"연료\" ? -10 : (e_did == \"농장\" ? 5 : (e_did == \"휴식\" ? 20 : (e_did == \"재조정\" ? 20 : (e_did == \"쓰러짐\" ? 15 : (e_did == \"정산날\" ? 10 : (e_did == \"축제\" ? 18 : 0))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (e_did == \"농장\" ? sky_farm : ((e_did == \"우유\" or e_did == \"꿀\" or e_did == \"술\" or e_did == \"식수\" or e_did == \"연료\" or e_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (e_sat <= 0 ? -10 : 0), 0, 100) : e_cond"
+          "expr": "e_in ? clamp(e_cond + (e_did == \"우유\" ? -10 : (e_did == \"꿀\" ? -10 : (e_did == \"술\" ? -12 : (e_did == \"식수\" ? -10 : (e_did == \"연료\" ? -10 : (e_did == \"농장\" ? 5 : (e_did == \"휴식\" ? 20 : (e_did == \"재조정\" ? 20 : (e_did == \"쓰러짐\" ? 15 : (e_did == \"정산날\" ? 10 : (e_did == \"축제\" ? 18 : (e_did == \"휴일\" ? 20 : 0)))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (e_did == \"농장\" ? sky_farm : ((e_did == \"우유\" or e_did == \"꿀\" or e_did == \"술\" or e_did == \"식수\" or e_did == \"연료\" or e_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (e_sat <= 0 ? -10 : 0), 0, 100) : e_cond"
         },
         {
           "set": "e_mood",
@@ -11363,7 +11789,7 @@
         },
         {
           "set": "e_mood",
-          "expr": "e_in ? clamp(e_mood + (e_mood >= 80 ? -3 : (e_mood >= 65 ? -2 : (e_mood >= 40 ? 0 : 2))) + (e_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (e_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (e_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (e_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (e_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (e_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (e_did == \"재조정\" ? 6 : (e_did == \"휴식\" ? (6 + trip_mood) : (e_did == \"축제\" ? 12 : 0))))))))) + (e_res == \"불량\" ? -5 : 0) + (e_sat <= 0 ? -5 : 0) + (e_down == 0 and e_cond <= 0 ? -15 : 0), 0, 100) : e_mood"
+          "expr": "e_in ? clamp(e_mood + (e_mood >= 80 ? -3 : (e_mood >= 65 ? -2 : (e_mood >= 40 ? 0 : 2))) + (e_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (e_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (e_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (e_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (e_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (e_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (e_did == \"재조정\" ? 6 : (e_did == \"휴식\" ? (6 + trip_mood) : (e_did == \"휴일\" ? (6 + trip_mood) : (e_did == \"축제\" ? 12 : 0)))))))))) + (e_res == \"불량\" ? -5 : 0) + (e_sat <= 0 ? -5 : 0) + (e_down == 0 and e_cond <= 0 ? -15 : 0), 0, 100) : e_mood"
         },
         {
           "set": "e_down",
@@ -11379,7 +11805,7 @@
         },
         {
           "set": "f_cond",
-          "expr": "f_in ? clamp(f_cond + (f_did == \"우유\" ? -10 : (f_did == \"꿀\" ? -10 : (f_did == \"술\" ? -12 : (f_did == \"식수\" ? -10 : (f_did == \"연료\" ? -10 : (f_did == \"농장\" ? 5 : (f_did == \"휴식\" ? 20 : (f_did == \"재조정\" ? 20 : (f_did == \"쓰러짐\" ? 15 : (f_did == \"정산날\" ? 10 : (f_did == \"축제\" ? 18 : 0))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (f_did == \"농장\" ? sky_farm : ((f_did == \"우유\" or f_did == \"꿀\" or f_did == \"술\" or f_did == \"식수\" or f_did == \"연료\" or f_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (f_sat <= 0 ? -10 : 0), 0, 100) : f_cond"
+          "expr": "f_in ? clamp(f_cond + (f_did == \"우유\" ? -10 : (f_did == \"꿀\" ? -10 : (f_did == \"술\" ? -12 : (f_did == \"식수\" ? -10 : (f_did == \"연료\" ? -10 : (f_did == \"농장\" ? 5 : (f_did == \"휴식\" ? 20 : (f_did == \"재조정\" ? 20 : (f_did == \"쓰러짐\" ? 15 : (f_did == \"정산날\" ? 10 : (f_did == \"축제\" ? 18 : (f_did == \"휴일\" ? 20 : 0)))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (f_did == \"농장\" ? sky_farm : ((f_did == \"우유\" or f_did == \"꿀\" or f_did == \"술\" or f_did == \"식수\" or f_did == \"연료\" or f_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (f_sat <= 0 ? -10 : 0), 0, 100) : f_cond"
         },
         {
           "set": "f_mood",
@@ -11387,7 +11813,7 @@
         },
         {
           "set": "f_mood",
-          "expr": "f_in ? clamp(f_mood + (f_mood >= 80 ? -3 : (f_mood >= 65 ? -2 : (f_mood >= 40 ? 0 : 2))) + (f_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (f_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (f_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (f_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (f_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (f_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (f_did == \"재조정\" ? 6 : (f_did == \"휴식\" ? (6 + trip_mood) : (f_did == \"축제\" ? 12 : 0))))))))) + (f_res == \"불량\" ? -5 : 0) + (f_sat <= 0 ? -5 : 0) + (f_down == 0 and f_cond <= 0 ? -15 : 0), 0, 100) : f_mood"
+          "expr": "f_in ? clamp(f_mood + (f_mood >= 80 ? -3 : (f_mood >= 65 ? -2 : (f_mood >= 40 ? 0 : 2))) + (f_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (f_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (f_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (f_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (f_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (f_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (f_did == \"재조정\" ? 6 : (f_did == \"휴식\" ? (6 + trip_mood) : (f_did == \"휴일\" ? (6 + trip_mood) : (f_did == \"축제\" ? 12 : 0)))))))))) + (f_res == \"불량\" ? -5 : 0) + (f_sat <= 0 ? -5 : 0) + (f_down == 0 and f_cond <= 0 ? -15 : 0), 0, 100) : f_mood"
         },
         {
           "set": "f_down",
@@ -11403,7 +11829,7 @@
         },
         {
           "set": "g_cond",
-          "expr": "g_in ? clamp(g_cond + (g_did == \"우유\" ? -10 : (g_did == \"꿀\" ? -10 : (g_did == \"술\" ? -12 : (g_did == \"식수\" ? -10 : (g_did == \"연료\" ? -10 : (g_did == \"농장\" ? 5 : (g_did == \"휴식\" ? 20 : (g_did == \"재조정\" ? 20 : (g_did == \"쓰러짐\" ? 15 : (g_did == \"정산날\" ? 10 : (g_did == \"축제\" ? 18 : 0))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (g_did == \"농장\" ? sky_farm : ((g_did == \"우유\" or g_did == \"꿀\" or g_did == \"술\" or g_did == \"식수\" or g_did == \"연료\" or g_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (g_sat <= 0 ? -10 : 0), 0, 100) : g_cond"
+          "expr": "g_in ? clamp(g_cond + (g_did == \"우유\" ? -10 : (g_did == \"꿀\" ? -10 : (g_did == \"술\" ? -12 : (g_did == \"식수\" ? -10 : (g_did == \"연료\" ? -10 : (g_did == \"농장\" ? 5 : (g_did == \"휴식\" ? 20 : (g_did == \"재조정\" ? 20 : (g_did == \"쓰러짐\" ? 15 : (g_did == \"정산날\" ? 10 : (g_did == \"축제\" ? 18 : (g_did == \"휴일\" ? 20 : 0)))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (g_did == \"농장\" ? sky_farm : ((g_did == \"우유\" or g_did == \"꿀\" or g_did == \"술\" or g_did == \"식수\" or g_did == \"연료\" or g_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (g_sat <= 0 ? -10 : 0), 0, 100) : g_cond"
         },
         {
           "set": "g_mood",
@@ -11411,7 +11837,7 @@
         },
         {
           "set": "g_mood",
-          "expr": "g_in ? clamp(g_mood + (g_mood >= 80 ? -3 : (g_mood >= 65 ? -2 : (g_mood >= 40 ? 0 : 2))) + (g_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (g_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (g_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (g_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (g_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (g_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (g_did == \"재조정\" ? 6 : (g_did == \"휴식\" ? (6 + trip_mood) : (g_did == \"축제\" ? 12 : 0))))))))) + (g_res == \"불량\" ? -5 : 0) + (g_sat <= 0 ? -5 : 0) + (g_down == 0 and g_cond <= 0 ? -15 : 0), 0, 100) : g_mood"
+          "expr": "g_in ? clamp(g_mood + (g_mood >= 80 ? -3 : (g_mood >= 65 ? -2 : (g_mood >= 40 ? 0 : 2))) + (g_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (g_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (g_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (g_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (g_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (g_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (g_did == \"재조정\" ? 6 : (g_did == \"휴식\" ? (6 + trip_mood) : (g_did == \"휴일\" ? (6 + trip_mood) : (g_did == \"축제\" ? 12 : 0)))))))))) + (g_res == \"불량\" ? -5 : 0) + (g_sat <= 0 ? -5 : 0) + (g_down == 0 and g_cond <= 0 ? -15 : 0), 0, 100) : g_mood"
         },
         {
           "set": "g_down",
@@ -11427,7 +11853,7 @@
         },
         {
           "set": "h_cond",
-          "expr": "h_in ? clamp(h_cond + (h_did == \"우유\" ? -10 : (h_did == \"꿀\" ? -10 : (h_did == \"술\" ? -12 : (h_did == \"식수\" ? -10 : (h_did == \"연료\" ? -10 : (h_did == \"농장\" ? 5 : (h_did == \"휴식\" ? 20 : (h_did == \"재조정\" ? 20 : (h_did == \"쓰러짐\" ? 15 : (h_did == \"정산날\" ? 10 : (h_did == \"축제\" ? 18 : 0))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (h_did == \"농장\" ? sky_farm : ((h_did == \"우유\" or h_did == \"꿀\" or h_did == \"술\" or h_did == \"식수\" or h_did == \"연료\" or h_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (h_sat <= 0 ? -10 : 0), 0, 100) : h_cond"
+          "expr": "h_in ? clamp(h_cond + (h_did == \"우유\" ? -10 : (h_did == \"꿀\" ? -10 : (h_did == \"술\" ? -12 : (h_did == \"식수\" ? -10 : (h_did == \"연료\" ? -10 : (h_did == \"농장\" ? 5 : (h_did == \"휴식\" ? 20 : (h_did == \"재조정\" ? 20 : (h_did == \"쓰러짐\" ? 15 : (h_did == \"정산날\" ? 10 : (h_did == \"축제\" ? 18 : (h_did == \"휴일\" ? 20 : 0)))))))))))) + (upg_quarters == 1 ? 1 : (upg_quarters == 2 ? 2 : (upg_quarters == 3 ? 3 : 0))) + (h_did == \"농장\" ? sky_farm : ((h_did == \"우유\" or h_did == \"꿀\" or h_did == \"술\" or h_did == \"식수\" or h_did == \"연료\" or h_did == \"농장\") ? sky_work : sky_rest)) + (power < 40 ? -10 : 0) + (h_sat <= 0 ? -10 : 0), 0, 100) : h_cond"
         },
         {
           "set": "h_mood",
@@ -11435,7 +11861,7 @@
         },
         {
           "set": "h_mood",
-          "expr": "h_in ? clamp(h_mood + (h_mood >= 80 ? -3 : (h_mood >= 65 ? -2 : (h_mood >= 40 ? 0 : 2))) + (h_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (h_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (h_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (h_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (h_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (h_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (h_did == \"재조정\" ? 6 : (h_did == \"휴식\" ? (6 + trip_mood) : (h_did == \"축제\" ? 12 : 0))))))))) + (h_res == \"불량\" ? -5 : 0) + (h_sat <= 0 ? -5 : 0) + (h_down == 0 and h_cond <= 0 ? -15 : 0), 0, 100) : h_mood"
+          "expr": "h_in ? clamp(h_mood + (h_mood >= 80 ? -3 : (h_mood >= 65 ? -2 : (h_mood >= 40 ? 0 : 2))) + (h_did == \"우유\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (h_did == \"꿀\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (h_did == \"술\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (h_did == \"식수\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (h_did == \"연료\" ? (-4 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (h_did == \"농장\" ? (1 + (upg_bath == 1 ? 1 : (upg_bath == 2 ? 2 : (upg_bath == 3 ? 3 : 0)))) : (h_did == \"재조정\" ? 6 : (h_did == \"휴식\" ? (6 + trip_mood) : (h_did == \"휴일\" ? (6 + trip_mood) : (h_did == \"축제\" ? 12 : 0)))))))))) + (h_res == \"불량\" ? -5 : 0) + (h_sat <= 0 ? -5 : 0) + (h_down == 0 and h_cond <= 0 ? -15 : 0), 0, 100) : h_mood"
         },
         {
           "set": "h_down",
@@ -11452,6 +11878,110 @@
         {
           "set": "dish_days",
           "expr": "dish_days + (ate != \"사료\" and ate != \"—\" ? 1 : 0)"
+        },
+        {
+          "set": "credits",
+          "expr": "credits + (holiday ? joined * holiday_pay : 0)"
+        },
+        {
+          "set": "wk_etc",
+          "expr": "wk_etc + (holiday ? joined * holiday_pay : 0)"
+        },
+        {
+          "set": "a_mood",
+          "expr": "a_in ? clamp(a_mood + (day_id == \"year\" ? 6 : (holiday and (day_id == \"moon\" or day_id == \"xmas\" or day_id == \"new\" or day_id == \"ring\") ? 4 : (overtime ? (day_id == \"charter\" ? -16 : -8) : 0))), 0, 100) : a_mood"
+        },
+        {
+          "set": "b_mood",
+          "expr": "b_in ? clamp(b_mood + (day_id == \"year\" ? 6 : (holiday and (day_id == \"moon\" or day_id == \"xmas\" or day_id == \"new\" or day_id == \"ring\") ? 4 : (overtime ? (day_id == \"charter\" ? -16 : -8) : 0))), 0, 100) : b_mood"
+        },
+        {
+          "set": "c_mood",
+          "expr": "c_in ? clamp(c_mood + (day_id == \"year\" ? 6 : (holiday and (day_id == \"moon\" or day_id == \"xmas\" or day_id == \"new\" or day_id == \"ring\") ? 4 : (overtime ? (day_id == \"charter\" ? -16 : -8) : 0))), 0, 100) : c_mood"
+        },
+        {
+          "set": "d_mood",
+          "expr": "d_in ? clamp(d_mood + (day_id == \"year\" ? 6 : (holiday and (day_id == \"moon\" or day_id == \"xmas\" or day_id == \"new\" or day_id == \"ring\") ? 4 : (overtime ? (day_id == \"charter\" ? -16 : -8) : 0))), 0, 100) : d_mood"
+        },
+        {
+          "set": "e_mood",
+          "expr": "e_in ? clamp(e_mood + (day_id == \"year\" ? 6 : (holiday and (day_id == \"moon\" or day_id == \"xmas\" or day_id == \"new\" or day_id == \"ring\") ? 4 : (overtime ? (day_id == \"charter\" ? -16 : -8) : 0))), 0, 100) : e_mood"
+        },
+        {
+          "set": "f_mood",
+          "expr": "f_in ? clamp(f_mood + (day_id == \"year\" ? 6 : (holiday and (day_id == \"moon\" or day_id == \"xmas\" or day_id == \"new\" or day_id == \"ring\") ? 4 : (overtime ? (day_id == \"charter\" ? -16 : -8) : 0))), 0, 100) : f_mood"
+        },
+        {
+          "set": "g_mood",
+          "expr": "g_in ? clamp(g_mood + (day_id == \"year\" ? 6 : (holiday and (day_id == \"moon\" or day_id == \"xmas\" or day_id == \"new\" or day_id == \"ring\") ? 4 : (overtime ? (day_id == \"charter\" ? -16 : -8) : 0))), 0, 100) : g_mood"
+        },
+        {
+          "set": "h_mood",
+          "expr": "h_in ? clamp(h_mood + (day_id == \"year\" ? 6 : (holiday and (day_id == \"moon\" or day_id == \"xmas\" or day_id == \"new\" or day_id == \"ring\") ? 4 : (overtime ? (day_id == \"charter\" ? -16 : -8) : 0))), 0, 100) : h_mood"
+        },
+        {
+          "set": "a_int",
+          "expr": "a_in ? clamp(a_int + (day_id == \"star\" ? 2 : 0), 0, 100) : a_int"
+        },
+        {
+          "set": "b_int",
+          "expr": "b_in ? clamp(b_int + (day_id == \"star\" ? 2 : 0), 0, 100) : b_int"
+        },
+        {
+          "set": "c_int",
+          "expr": "c_in ? clamp(c_int + (day_id == \"star\" ? 2 : 0), 0, 100) : c_int"
+        },
+        {
+          "set": "d_int",
+          "expr": "d_in ? clamp(d_int + (day_id == \"star\" ? 2 : 0), 0, 100) : d_int"
+        },
+        {
+          "set": "e_int",
+          "expr": "e_in ? clamp(e_int + (day_id == \"star\" ? 2 : 0), 0, 100) : e_int"
+        },
+        {
+          "set": "f_int",
+          "expr": "f_in ? clamp(f_int + (day_id == \"star\" ? 2 : 0), 0, 100) : f_int"
+        },
+        {
+          "set": "g_int",
+          "expr": "g_in ? clamp(g_int + (day_id == \"star\" ? 2 : 0), 0, 100) : g_int"
+        },
+        {
+          "set": "h_int",
+          "expr": "h_in ? clamp(h_int + (day_id == \"star\" ? 2 : 0), 0, 100) : h_int"
+        },
+        {
+          "set": "grow_left",
+          "expr": "day_id == \"first\" and grow_left > 1 ? grow_left - 1 : grow_left"
+        },
+        {
+          "set": "yr_off",
+          "expr": "yr_off + (holiday ? 1 : 0)"
+        },
+        {
+          "set": "over",
+          "expr": "day_kind == \"holiday\" ? false : over"
+        },
+        {
+          "set": "fair_place",
+          "expr": "0"
+        },
+        {
+          "set": "yr_in",
+          "expr": "day_id == \"new\" ? 0 : yr_in + (weekday == \"일\" ? wk_in : 0)"
+        },
+        {
+          "set": "yr_out",
+          "expr": "day_id == \"new\" ? 0 : yr_out + (weekday == \"일\" ? wk_out : 0)"
+        },
+        {
+          "set": "yr_best",
+          "expr": "day_id == \"new\" ? 0 : (weekday == \"일\" ? max(yr_best, wk_net) : yr_best)"
+        },
+        {
+          "set": "yr_off",
+          "expr": "day_id == \"new\" ? 0 : yr_off"
         },
         {
           "set": "fest",
@@ -13058,6 +13588,85 @@
             }
           ]
         }
+      },
+      {
+        "id": "morning",
+        "look": "day",
+        "when": "day_id != \"\"",
+        "key": "day_id",
+        "title": "{day_name}",
+        "sub": "{day_note}",
+        "icon": "{day_icon}",
+        "ink": "{day_kind == \"birthday\" ? \"pink\" : (day_kind == \"small\" ? \"blue\" : \"red\")}",
+        "lamps": "day_kind == \"festival\"",
+        "fall": "{day_kind == \"birthday\" ? \"spark\" : (day_id == \"water\" ? \"drop\" : (day_id == \"moon\" or day_id == \"ring\" or day_id == \"star\" or day_id == \"eclipse\" or day_id == \"leap\" or day_id == \"sail\" ? \"star\" : (month == 12 or month <= 2 ? \"snow\" : (month <= 5 ? \"petal\" : (month >= 9 ? \"leaf\" : \"spark\")))))}"
+      },
+      {
+        "id": "fair",
+        "look": "cert",
+        "when": "fair_place >= 1 and fair_place <= 3",
+        "title": "상장",
+        "sub": "섹터 7 품평회 · {year}년",
+        "text": "섹터 7 바이오 정제소의",
+        "amount": "{fair_item} — {fair_place == 1 ? \"최우수상\" : (fair_place == 2 ? \"우수상\" : \"장려상\")}",
+        "more": "올해 섹터 7에서 난 것 가운데 뛰어난 솜씨를 보였기에 이 상장과 상금 {fair_prize}cr을 드립니다.",
+        "sign": "섹터 7 협동조합장",
+        "seal": "품평회 심사"
+      },
+      {
+        "id": "year",
+        "look": "receipt",
+        "when": "day_id == \"close\"",
+        "title": "섹터 7 정제소",
+        "sub": "{year}년 결산",
+        "rows": [
+          {
+            "label": "수입",
+            "value": "+{yr_in + wk_in}"
+          },
+          {
+            "label": "지불",
+            "value": "−{yr_out + wk_out}"
+          },
+          {
+            "line": true
+          },
+          {
+            "label": "식구",
+            "value": "{joined}명"
+          },
+          {
+            "label": "정제소 등급",
+            "value": "{rank_name}"
+          },
+          {
+            "label": "다 같이 쉰 휴일",
+            "value": "{yr_off}일"
+          },
+          {
+            "label": "가장 많이 번 주",
+            "value": "{max(yr_best, wk_net)}cr"
+          },
+          {
+            "label": "남은 빚",
+            "value": "{debt}cr"
+          }
+        ],
+        "total": {
+          "label": "한 해 순수익",
+          "value": "{yr_in + wk_in - yr_out - wk_out}cr"
+        },
+        "stamp": [
+          {
+            "when": "yr_in + wk_in >= yr_out + wk_out",
+            "text": "흑자"
+          },
+          {
+            "text": "적자",
+            "tone": "blue"
+          }
+        ],
+        "note": "올해도 고생 많았습니다"
       }
     ]
   },
@@ -13129,6 +13738,18 @@
           "text": "오늘 먹을 사료가 모자란다 — 시키면 내일 온다",
           "tab": "mail",
           "tone": "bad"
+        },
+        {
+          "when": "weekday == \"일\" and lead_id != \"\"",
+          "text": "🏮 {lead_name} — 오늘 장터에서 {lead_say}",
+          "tab": "shop",
+          "tone": "ok"
+        },
+        {
+          "when": "eve_who != \"\"",
+          "text": "🎂 내일은 {day_next} — 좋아하는 것을 준비해 두기",
+          "tab": "mail",
+          "tone": "ok"
         },
         {
           "when": "parcel != \"\"",
@@ -13510,6 +14131,23 @@
             "note": "{cast_tip > 0 ? \"오늘 후원 \" + cast_tip + \"cr은 밤에 들어온다\" : \"끝내면 다음 장면부터 보통 화면으로 돌아온다\"}",
             "button": "방송 끝내기",
             "showWhen": "cast_on"
+          }
+        }
+      },
+      {
+        "id": "cal",
+        "label": "달력",
+        "icon": "🗓️",
+        "panel": "calendar",
+        "sub": "{next_day}",
+        "actions": [
+          "over_set"
+        ],
+        "actionInfo": {
+          "over_set": {
+            "title": "휴일 특근",
+            "note": "{over ? \"걸어 뒀다 — 다음 휴일 하루는 평소처럼 일한다. 수당은 없고 그날 밤 모두 기분 −8\" : \"휴일은 저절로 쉬고 수당이 나온다(한 사람에 \" + holiday_pay + \"cr). 급한 주문이 있을 때 걸어 두면 다음 휴일 하루만 평소처럼 일한다 — 수당이 없고 모두 기분 −8\"}",
+            "button": "{over ? \"특근 풀기\" : \"특근 걸기\"}"
           }
         }
       },
@@ -14233,7 +14871,7 @@
         "label": "시세·주문",
         "icon": "📈",
         "sub": "이달 {market}",
-        "template": "<div class=\"sct-bds\"><div class=\"sct-bd sct-belt\"><b class=\"sct-led sct-led-run\">{news != \"\" ? \"📮 \" + news : \"📈 이달 시세 \" + market} 　 🚚 납품 주문 {order_label} 　 🏅 정제소 등급 {rank_name}</b></div><div class=\"sct-bd\"><div class=\"sct-tr sct-th\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><span>하나 값(cr)</span><span>특급</span><span>상급</span><span>보통</span><span>하급</span><span>이달</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🥛 우유</b><b class=\"sct-led sct-c-warn\">{15 + milk_adj}</b><b class=\"sct-led sct-c-ice\">{11 + milk_adj}</b><b class=\"sct-led sct-c-ice\">{8 + milk_adj}</b><b class=\"sct-led sct-c-ice\">{5 + milk_adj}</b><b class=\"sct-led {milk_adj > 0 ? \"sct-c-ok\" : (milk_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{milk_adj > 0 ? \"▲\" + milk_adj : (milk_adj < 0 ? \"▼\" + abs(milk_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🍯 꿀</b><b class=\"sct-led sct-c-warn\">{30 + honey_adj}</b><b class=\"sct-led sct-c-ice\">{22 + honey_adj}</b><b class=\"sct-led sct-c-ice\">{17 + honey_adj}</b><b class=\"sct-led sct-c-ice\">{12 + honey_adj}</b><b class=\"sct-led {honey_adj > 0 ? \"sct-c-ok\" : (honey_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{honey_adj > 0 ? \"▲\" + honey_adj : (honey_adj < 0 ? \"▼\" + abs(honey_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🍶 술</b><b class=\"sct-led sct-c-warn\">{42 + liquor_adj}</b><b class=\"sct-led sct-c-ice\">{32 + liquor_adj}</b><b class=\"sct-led sct-c-ice\">{24 + liquor_adj}</b><b class=\"sct-led sct-c-ice\">{16 + liquor_adj}</b><b class=\"sct-led {liquor_adj > 0 ? \"sct-c-ok\" : (liquor_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{liquor_adj > 0 ? \"▲\" + liquor_adj : (liquor_adj < 0 ? \"▼\" + abs(liquor_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">💧 식수</b><b class=\"sct-led sct-c-warn\">{5 + water_adj}</b><b class=\"sct-led sct-c-ice\">{4 + water_adj}</b><b class=\"sct-led sct-c-ice\">{3 + water_adj}</b><b class=\"sct-led sct-c-ice\">{2 + water_adj}</b><b class=\"sct-led {water_adj > 0 ? \"sct-c-ok\" : (water_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{water_adj > 0 ? \"▲\" + water_adj : (water_adj < 0 ? \"▼\" + abs(water_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🪵 연료</b><b class=\"sct-led sct-c-warn\">{9 + fuel_adj}</b><b class=\"sct-led sct-c-ice\">{7 + fuel_adj}</b><b class=\"sct-led sct-c-ice\">{5 + fuel_adj}</b><b class=\"sct-led sct-c-ice\">{3 + fuel_adj}</b><b class=\"sct-led {fuel_adj > 0 ? \"sct-c-ok\" : (fuel_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{fuel_adj > 0 ? \"▲\" + fuel_adj : (fuel_adj < 0 ? \"▼\" + abs(fuel_adj) : \"―\")}</b></div></div><div class=\"sct-cols\"><div class=\"sct-bd\"><h4>🚚 납품 주문</h4><b class=\"sct-led sct-led-l sct-c-warn\">{order_good == \"없음\" ? \"없음\" : order_good + \" \" + ((order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0))))) - order_left) + \"/\" + (order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0)))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (order_good == \"없음\" ? 0 : (order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0))))) - order_left) / max(1, (order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0))))))))}%\"></i></div><p>{order_label}</p></div><div class=\"sct-bd\"><h4>🏅 정제소 등급</h4><b class=\"sct-led sct-led-l sct-c-ok\">{rank_name}</b><p>명성 {fame}{rank_next > 0 ? \" · 다음 등급까지 \" + rank_next : \" · 끝 등급\"}</p><p>주문을 다 채우면 명성 +10, 상급이나 특급이 나온 날 한 사람마다 +1. 등급이 오르면 주문 보너스가 150 → 250 → 400 → 600 → 1200cr로 커진다.</p></div></div><p>특급은 숙련도 S인 품목에서 상급 대신 가끔 나온다. 시세는 달마다, 주문은 2주마다 바뀐다. 일요일 아침에 미리 알리고 그날 밤부터 적용된다.</p></div>"
+        "template": "<div class=\"sct-bds\"><div class=\"sct-bd sct-belt\"><b class=\"sct-led sct-led-run\">{lead_id != \"\" ? \"🏮 \" + lead_name + \" — \" + lead_say + \" 　 \" : \"\"}{news != \"\" ? \"📮 \" + news : \"📈 이달 시세 \" + market} 　 🚚 납품 주문 {order_label} 　 🏅 정제소 등급 {rank_name}</b></div><div class=\"sct-bd\"><div class=\"sct-tr sct-th\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><span>하나 값(cr)</span><span>특급</span><span>상급</span><span>보통</span><span>하급</span><span>이달</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🥛 우유</b><b class=\"sct-led sct-c-warn\">{15 + milk_adj}</b><b class=\"sct-led sct-c-ice\">{11 + milk_adj}</b><b class=\"sct-led sct-c-ice\">{8 + milk_adj}</b><b class=\"sct-led sct-c-ice\">{5 + milk_adj}</b><b class=\"sct-led {milk_adj > 0 ? \"sct-c-ok\" : (milk_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{milk_adj > 0 ? \"▲\" + milk_adj : (milk_adj < 0 ? \"▼\" + abs(milk_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🍯 꿀</b><b class=\"sct-led sct-c-warn\">{30 + honey_adj}</b><b class=\"sct-led sct-c-ice\">{22 + honey_adj}</b><b class=\"sct-led sct-c-ice\">{17 + honey_adj}</b><b class=\"sct-led sct-c-ice\">{12 + honey_adj}</b><b class=\"sct-led {honey_adj > 0 ? \"sct-c-ok\" : (honey_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{honey_adj > 0 ? \"▲\" + honey_adj : (honey_adj < 0 ? \"▼\" + abs(honey_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🍶 술</b><b class=\"sct-led sct-c-warn\">{42 + liquor_adj}</b><b class=\"sct-led sct-c-ice\">{32 + liquor_adj}</b><b class=\"sct-led sct-c-ice\">{24 + liquor_adj}</b><b class=\"sct-led sct-c-ice\">{16 + liquor_adj}</b><b class=\"sct-led {liquor_adj > 0 ? \"sct-c-ok\" : (liquor_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{liquor_adj > 0 ? \"▲\" + liquor_adj : (liquor_adj < 0 ? \"▼\" + abs(liquor_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">💧 식수</b><b class=\"sct-led sct-c-warn\">{5 + water_adj}</b><b class=\"sct-led sct-c-ice\">{4 + water_adj}</b><b class=\"sct-led sct-c-ice\">{3 + water_adj}</b><b class=\"sct-led sct-c-ice\">{2 + water_adj}</b><b class=\"sct-led {water_adj > 0 ? \"sct-c-ok\" : (water_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{water_adj > 0 ? \"▲\" + water_adj : (water_adj < 0 ? \"▼\" + abs(water_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🪵 연료</b><b class=\"sct-led sct-c-warn\">{9 + fuel_adj}</b><b class=\"sct-led sct-c-ice\">{7 + fuel_adj}</b><b class=\"sct-led sct-c-ice\">{5 + fuel_adj}</b><b class=\"sct-led sct-c-ice\">{3 + fuel_adj}</b><b class=\"sct-led {fuel_adj > 0 ? \"sct-c-ok\" : (fuel_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{fuel_adj > 0 ? \"▲\" + fuel_adj : (fuel_adj < 0 ? \"▼\" + abs(fuel_adj) : \"―\")}</b></div></div><div class=\"sct-cols\"><div class=\"sct-bd\"><h4>🚚 납품 주문</h4><b class=\"sct-led sct-led-l sct-c-warn\">{order_good == \"없음\" ? \"없음\" : order_good + \" \" + ((order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0))))) - order_left) + \"/\" + (order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0)))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (order_good == \"없음\" ? 0 : (order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0))))) - order_left) / max(1, (order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0))))))))}%\"></i></div><p>{order_label}</p></div><div class=\"sct-bd\"><h4>🏅 정제소 등급</h4><b class=\"sct-led sct-led-l sct-c-ok\">{rank_name}</b><p>명성 {fame}{rank_next > 0 ? \" · 다음 등급까지 \" + rank_next : \" · 끝 등급\"}</p><p>주문을 다 채우면 명성 +10, 상급이나 특급이 나온 날 한 사람마다 +1. 등급이 오르면 주문 보너스가 150 → 250 → 400 → 600 → 1200cr로 커진다.</p></div></div><p>특급은 숙련도 S인 품목에서 상급 대신 가끔 나온다. 시세는 달마다, 주문은 2주마다 바뀐다. 일요일 아침에 미리 알리고 그날 밤부터 적용된다.</p></div>"
       },
       {
         "id": "store",
@@ -14295,7 +14933,7 @@
             "group": "생활",
             "inject": "[시설] 욕실을 손봤다.",
             "max": 3,
-            "cost": "(upg_bath == 1 ? 500 : (upg_bath == 2 ? 850 : 250))",
+            "cost": "(upg_bath == 1 ? 410 : (upg_bath == 2 ? 690 : 200))",
             "requires": "weekday == \"일\" and relief_owed == 0",
             "requiresLabel": "일요일에만 · 구제 대출이 있으면 갚은 뒤에"
           },
@@ -14307,7 +14945,7 @@
             "group": "생활",
             "inject": "[시설] 휴게실을 꾸몄다.",
             "max": 3,
-            "cost": "(upg_lounge == 1 ? 500 : (upg_lounge == 2 ? 850 : 250))",
+            "cost": "(upg_lounge == 1 ? 410 : (upg_lounge == 2 ? 690 : 200))",
             "requires": "weekday == \"일\" and relief_owed == 0",
             "requiresLabel": "일요일에만 · 구제 대출이 있으면 갚은 뒤에"
           },
@@ -14319,7 +14957,7 @@
             "group": "생활",
             "inject": "[시설] 낡은 픽업트럭을 손봤다.",
             "max": 3,
-            "cost": "(upg_garage == 1 ? 500 : (upg_garage == 2 ? 850 : 250))",
+            "cost": "(upg_garage == 1 ? 380 : (upg_garage == 2 ? 650 : 180))",
             "requires": "weekday == \"일\" and relief_owed == 0",
             "requiresLabel": "일요일에만 · 구제 대출이 있으면 갚은 뒤에"
           },
@@ -14564,7 +15202,7 @@
         "label": "게임 방법",
         "icon": "❓",
         "sub": "처음이면 여기부터",
-        "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><h4>🎯 목표</h4><p>정제소와 함께 떠안은 빚 30,000cr를 갚는다. 이자는 매주 일요일에 내고, 첫 이자는 5월 6일이다. 빚을 다 갚으면 정제소는 온전히 매니저의 것이 된다.</p></div><div class=\"sct-bd\"><h4>🌙 하루와 한 주</h4><p>이야기를 나누며 하루를 보내고, 끝낼 때 [🌙 하루 마감]을 누른 뒤 아무 말이나 보낸다. 그날의 생산과 소비가 정산되고 이튿날 아침이 된다. 월요일부터 토요일까지 만들고, 일요일은 팔고 준비하는 날이다.</p></div><div class=\"sct-bd\"><h4>⏩ 빨리 가기</h4><p>태블릿 [주간 배정]의 [빨리 가기]를 누르면 일요일 아침까지 한 번에 넘어간다. 대화가 없는 날은 기분이 안 오른다. 급한 일이 생기면 그날 멈춘다.</p></div><div class=\"sct-bd\"><h4>📊 상태창</h4><p>글 위의 창에 오늘 · 사람 · 창고 · 공장 · 마을 · 장부가 나온다. 컨디션이 60 아래로 내려가면 불량이 나고, 기분이 좋으면 비싼 상급이 잘 나온다. 포만이 60 아래면 덜 만든다.</p></div><div class=\"sct-bd\"><h4>📟 태블릿</h4><p>정제소 일은 모두 [📟 태블릿]에서 정한다. 홈 화면 왼쪽의 [오늘 할 일]을 위에서부터 하나씩 누르면 된다.</p></div><div class=\"sct-bd\"><h4>📅 담당과 쉬는 날</h4><p>[주간 배정]에서 누가 무엇을 만들지, 언제 쉴지 정한다. 일하면 하루에 컨디션이 10쯤 떨어지고 쉬면 20 오른다. 한 사람이면 이틀쯤 쉬는 것이 좋다.</p></div><div class=\"sct-bd\"><h4>🎖️ 생산품과 숙련도</h4><p>우유 · 꿀 · 술 · 식수 · 연료, 다섯 가지를 만든다. 자주 만든 것은 숙련도가 F에서 S까지 올라 비싼 등급이 잘 나온다. 소질이 있는 것은 1.5배 빨리 오른다.</p></div><div class=\"sct-bd\"><h4>🍳 식단과 밭</h4><p>[식단]에서 월요일부터 토요일까지 요리를 고른다. 재료마다 잘되는 일이 있다: 콩 → 우유 · 계란 → 꿀 · 사탕무 → 술 · 채소 → 식수 · 고기 → 연료. 재료는 [밭·목장]에 심은 것을 토요일마다 거둔다. 요리를 안 하는 날은 사료를 먹는다.</p></div><div class=\"sct-bd\"><h4>🚚 장터</h4><p>일요일마다 하역장에 트럭이 온다. [장터]에서 만든 것을 팔고 이자와 공과금을 낸다. 시세는 달마다 바뀌고, 납품 주문을 기한 안에 채우면 웃돈 150cr부터 받는다.</p></div><div class=\"sct-bd\"><h4>📮 첫 납품</h4><p>첫 납품 주문은 시작할 때 고른 배합의 품목으로 온다. 4월 15일까지 모아 [장터]에서 [납품하기]를 누르면 값에 웃돈이 붙는다. 평일에도 보낼 수 있다. 그다음부터는 두 주마다 다른 품목을 주문한다.</p></div><div class=\"sct-bd\"><h4>📦 통신판매</h4><p>[상점]에서 사료 · 간식 · 용품을 시키면 이튿날 아침에 온다. 간식은 기분을, 용품은 컨디션을 올린다. 사람마다 좋아하는 물건이 있어 그것을 건네면 더 좋다.</p></div><div class=\"sct-bd\"><h4>💡 공과금</h4><p>수도 · 전기 · 연료비가 토요일 밤에 고지서로 나온다. 밀리면 밤마다 전력이 15씩 떨어지고, 40 아래로 내려가면 탱크가 식는다. 살림을 살 돈마저 없으면 [장터]에서 구제 대출을 받을 수 있다.</p></div><div class=\"sct-bd\"><h4>🧬 새 식구와 투자</h4><p>돈이 모이면 일요일에 투자한다. [배양조]에서 새 바이오로이드를 키우고(1,650cr · 재료 8개 · 두 주), [시설]을 올리고, [밀브룩]에 투자해 매주 수익과 나들이 갈 곳을 늘린다.</p></div><div class=\"sct-bd\"><h4>💬 그 밖의 재미</h4><p>[메신저]로 식구와 거래처에 톡을 보내고, [방송]을 켜면 저녁에 시청자와 이야기한다. 후원은 그날 밤 들어온다. 쉬는 날에는 [나들이]로 밀브룩에 다녀온다. 친해질수록 마음을 연다.</p></div><div class=\"sct-bd\"><h4>🗓️ 첫날에 할 일</h4><p>4월 1일은 일요일이라 생산이 없다. ① [주간 배정]에서 담당과 쉬는 날 ② [식단]에서 요리 ③ [밭·목장]에서 심을 것을 정하고 [🌙 하루 마감]을 누르면 월요일부터 일이 시작된다.</p></div></div>"
+        "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><h4>🎯 목표</h4><p>정제소와 함께 떠안은 빚 30,000cr를 갚는다. 이자는 매주 일요일에 내고, 첫 이자는 5월 6일이다. 빚을 다 갚으면 정제소는 온전히 매니저의 것이 된다.</p></div><div class=\"sct-bd\"><h4>🌙 하루와 한 주</h4><p>이야기를 나누며 하루를 보내고, 끝낼 때 [🌙 하루 마감]을 누른 뒤 아무 말이나 보낸다. 그날의 생산과 소비가 정산되고 이튿날 아침이 된다. 월요일부터 토요일까지 만들고, 일요일은 팔고 준비하는 날이다.</p></div><div class=\"sct-bd\"><h4>⏩ 빨리 가기</h4><p>태블릿 [주간 배정]의 [빨리 가기]를 누르면 일요일 아침까지 한 번에 넘어간다. 대화가 없는 날은 기분이 안 오른다. 급한 일이 생기면 그날 멈춘다.</p></div><div class=\"sct-bd\"><h4>📊 상태창</h4><p>글 위의 창에 오늘 · 사람 · 창고 · 공장 · 마을 · 장부가 나온다. 컨디션이 60 아래로 내려가면 불량이 나고, 기분이 좋으면 비싼 상급이 잘 나온다. 포만이 60 아래면 덜 만든다.</p></div><div class=\"sct-bd\"><h4>📟 태블릿</h4><p>정제소 일은 모두 [📟 태블릿]에서 정한다. 홈 화면 왼쪽의 [오늘 할 일]을 위에서부터 하나씩 누르면 된다.</p></div><div class=\"sct-bd\"><h4>📅 담당과 쉬는 날</h4><p>[주간 배정]에서 누가 무엇을 만들지, 언제 쉴지 정한다. 일하면 하루에 컨디션이 10쯤 떨어지고 쉬면 20 오른다. 한 사람이면 이틀쯤 쉬는 것이 좋다.</p></div><div class=\"sct-bd\"><h4>🎖️ 생산품과 숙련도</h4><p>우유 · 꿀 · 술 · 식수 · 연료, 다섯 가지를 만든다. 자주 만든 것은 숙련도가 F에서 S까지 올라 비싼 등급이 잘 나온다. 소질이 있는 것은 1.5배 빨리 오른다.</p></div><div class=\"sct-bd\"><h4>🍳 식단과 밭</h4><p>[식단]에서 월요일부터 토요일까지 요리를 고른다. 재료마다 잘되는 일이 있다: 콩 → 우유 · 계란 → 꿀 · 사탕무 → 술 · 채소 → 식수 · 고기 → 연료. 재료는 [밭·목장]에 심은 것을 토요일마다 거둔다. 요리를 안 하는 날은 사료를 먹는다.</p></div><div class=\"sct-bd\"><h4>🚚 장터</h4><p>일요일마다 하역장에 트럭이 온다. [장터]에서 만든 것을 팔고 이자와 공과금을 낸다. 시세는 달마다 바뀌고, 납품 주문을 기한 안에 채우면 웃돈 150cr부터 받는다.</p></div><div class=\"sct-bd\"><h4>📮 첫 납품</h4><p>첫 납품 주문은 시작할 때 고른 배합의 품목으로 온다. 4월 15일까지 모아 [장터]에서 [납품하기]를 누르면 값에 웃돈이 붙는다. 평일에도 보낼 수 있다. 그다음부터는 두 주마다 다른 품목을 주문한다.</p></div><div class=\"sct-bd\"><h4>📦 통신판매</h4><p>[상점]에서 사료 · 간식 · 용품을 시키면 이튿날 아침에 온다. 간식은 기분을, 용품은 컨디션을 올린다. 사람마다 좋아하는 물건이 있어 그것을 건네면 더 좋다.</p></div><div class=\"sct-bd\"><h4>💡 공과금</h4><p>수도 · 전기 · 연료비가 토요일 밤에 고지서로 나온다. 밀리면 밤마다 전력이 15씩 떨어지고, 40 아래로 내려가면 탱크가 식는다. 살림을 살 돈마저 없으면 [장터]에서 구제 대출을 받을 수 있다.</p></div><div class=\"sct-bd\"><h4>🧬 새 식구와 투자</h4><p>돈이 모이면 일요일에 투자한다. [배양조]에서 새 바이오로이드를 키우고(1,650cr · 재료 8개 · 두 주), [시설]을 올리고, [밀브룩]에 투자해 매주 수익과 나들이 갈 곳을 늘린다.</p></div><div class=\"sct-bd\"><h4>📆 달력과 명절</h4><p>[달력]에 축제와 명절이 적혀 있다. 휴일은 한 해에 스무 날쯤이고 저절로 다 같이 쉰다. 축제 앞 일요일 두 번은 대목이라 정해진 품목에 웃돈이 붙으니 창고에 모아 두면 좋다. 달력에서 날을 누르면 약속을 적거나 [내 생일]을 정할 수 있다.</p></div><div class=\"sct-bd\"><h4>💬 그 밖의 재미</h4><p>[메신저]로 식구와 거래처에 톡을 보내고, [방송]을 켜면 저녁에 시청자와 이야기한다. 후원은 그날 밤 들어온다. 쉬는 날에는 [나들이]로 밀브룩에 다녀온다. 친해질수록 마음을 연다.</p></div><div class=\"sct-bd\"><h4>🗓️ 첫날에 할 일</h4><p>4월 1일은 일요일이라 생산이 없다. ① [주간 배정]에서 담당과 쉬는 날 ② [식단]에서 요리 ③ [밭·목장]에서 심을 것을 정하고 [🌙 하루 마감]을 누르면 월요일부터 일이 시작된다.</p></div></div>"
       },
       {
         "id": "tank",
@@ -15544,6 +16182,79 @@
         "text": "약속한 웃돈도 넣었다. 다음에도 부탁해."
       },
       {
+        "id": "lead",
+        "room": "coop",
+        "when": "lead_id != \"\"",
+        "key": "lead_id",
+        "go": "cal",
+        "title": "{lead_name} 시작",
+        "text": "{lead_say}\n일요일 장터에서 값이 오릅니다. 창고에 모아 두셨다가 내십시오.{lead_id == \"harvest\" ? \"\\n이번 대목에는 납품 주문의 웃돈도 두 배입니다.\" : \"\"}"
+      },
+      {
+        "id": "a_eve",
+        "room": "a",
+        "when": "eve_from == \"아즈키\"",
+        "key": "eve_who",
+        "go": "mail",
+        "text": "매니저님, 내일이 {day_next}이에요. 좋아하는 것을 하나 준비해 두시면 기뻐할 거예요."
+      },
+      {
+        "id": "b_eve",
+        "room": "b",
+        "when": "eve_from == \"카나타\"",
+        "key": "eve_who",
+        "go": "mail",
+        "text": "매니저, 매니저! 내일 {day_next}인 거 알죠?! 좋아하는 거 하나만 준비해 주세요. 저도 비밀 지킬게요!"
+      },
+      {
+        "id": "c_eve",
+        "room": "c",
+        "when": "eve_from == \"아쿠아\"",
+        "key": "eve_who",
+        "go": "mail",
+        "text": "있지, 내일이 {day_next}이래. 빈손으로 있으면 안 되는 거 알지? 내가 알려 준 건 비밀이야. …내 차례 땐 초콜릿인 것도 알지?"
+      },
+      {
+        "id": "d_eve",
+        "room": "d",
+        "when": "eve_from == \"초텐쨩\"",
+        "key": "eve_who",
+        "go": "mail",
+        "text": "내일 {day_next}. 까먹은 거 아니지? 좋아하는 거 하나 챙겨 둬. 이런 거 챙겨 주는 사람, 오래 기억에 남는다니까."
+      },
+      {
+        "id": "e_eve",
+        "room": "e",
+        "when": "eve_from == \"슈엔\"",
+        "key": "eve_who",
+        "go": "mail",
+        "text": "내일 일정 확인했어? {day_next}이야. 좋아하는 것 하나 준비해 둬. 까먹었다고 하면 가만 안 둬!"
+      },
+      {
+        "id": "f_eve",
+        "room": "f",
+        "when": "eve_from == \"푸리나\"",
+        "key": "eve_who",
+        "go": "mail",
+        "text": "쉿, 무대 뒤 소식이야. 내일이 {day_next}이래. 좋아하는 것 하나를 소품으로 준비해 두면 완벽한 막이 될 거야!"
+      },
+      {
+        "id": "g_eve",
+        "room": "g",
+        "when": "eve_from == \"반디\"",
+        "key": "eve_who",
+        "go": "mail",
+        "text": "있잖아, 내일이 {day_next}이야. 좋아하는 걸 하나 준비하면 어떨까? 놀라는 얼굴, 같이 보고 싶어."
+      },
+      {
+        "id": "h_eve",
+        "room": "h",
+        "when": "eve_from == \"카멜리아\"",
+        "key": "eve_who",
+        "go": "mail",
+        "text": "내일 {day_next}이래. 몰래 좋아하는 거 하나 챙겨 둬. 놀래 주는 건 내가 도와줄 수도 있는데. 후훗."
+      },
+      {
         "id": "market",
         "room": "coop",
         "when": "market_next != \"—\"",
@@ -15630,7 +16341,820 @@
       }
     ]
   },
+  "calendar": {
+    "label": "달력",
+    "icon": "📅",
+    "list": "plans",
+    "soon": 7,
+    "marks": [
+      {
+        "id": "my_day",
+        "icon": "🎉",
+        "label": "내 생일",
+        "called": "매니저의 생일",
+        "kind": "birthday",
+        "on": "my_birth",
+        "note": "식구들이 며칠 전부터 몰래 무언가를 준비한다",
+        "tell": "식구들이 며칠 전부터 몰래 준비한 것을 꺼낸다. 누가 무엇을 준비했는지 그 사람답게 그려라",
+        "perks": [
+          "모두 기분 +8",
+          "식구들이 케이크를 준비한다"
+        ]
+      },
+      {
+        "id": "sail",
+        "icon": "🚀",
+        "label": "항해자의 날",
+        "kind": "holiday",
+        "month": 4,
+        "dom": 12,
+        "note": "옛 지구에서 첫 사람이 별로 나간 날",
+        "tell": "언덕에서 종이배에 불을 실어 띄우고, 저마다 가 보고 싶은 별을 말한다",
+        "perks": [
+          "유급 휴일 — 한 사람에 {holiday_pay}cr"
+        ],
+        "skip": "일"
+      },
+      {
+        "id": "seed",
+        "icon": "🌱",
+        "label": "파종제",
+        "kind": "festival",
+        "month": 4,
+        "weekday": "토",
+        "nth": 3,
+        "note": "한 해 농사를 여는 날",
+        "tell": "이웃들이 씨앗을 나누고 서로의 밭에 물을 뿌려 준다",
+        "perks": [
+          "다녀오면 오늘 밤 밭에서 두 배로 거둔다"
+        ]
+      },
+      {
+        "id": "labor",
+        "icon": "🛠️",
+        "label": "일꾼의 날",
+        "kind": "holiday",
+        "month": 5,
+        "dom": 1,
+        "note": "일하는 이들이 쉬는 날. 읍내 가게도 문을 닫는다",
+        "tell": "읍내 가게도 문을 닫고 다들 늦잠을 잔다",
+        "perks": [
+          "유급 휴일 — 한 사람에 {holiday_pay}cr"
+        ],
+        "skip": "일"
+      },
+      {
+        "id": "flower",
+        "icon": "🌼",
+        "label": "꽃시장",
+        "kind": "festival",
+        "month": 5,
+        "weekday": "토",
+        "nth": 3,
+        "note": "마을 한가운데가 화분과 꽃다발로 덮인다",
+        "tell": "{town_life >= 1 ? \"광장이\" : \"마을 중심가가\"} 화분과 꽃다발로 덮이고, 꿀 바른 과자를 파는 좌판이 줄을 선다",
+        "perks": [
+          "꽃을 사면 한 사람에 20cr, 모두 친밀도 +2"
+        ],
+        "lead": {
+          "label": "꿀 대목",
+          "weekday": "일",
+          "count": 2,
+          "note": "일요일 장터에서 꿀에 웃돈",
+          "peak": "웃돈",
+          "short": "꿀"
+        }
+      },
+      {
+        "id": "charter",
+        "icon": "📜",
+        "label": "헌장의 날",
+        "kind": "holiday",
+        "month": 5,
+        "dom": 29,
+        "note": "바이오로이드에게 이름과 쉬는 날을 준 헌장이 선 날",
+        "tell": "바이오로이드의 이름과 쉴 권리를 적은 헌장을 다 같이 읽는다. 식구들에게는 남다른 날이다",
+        "perks": [
+          "유급 휴일 — 한 사람에 {holiday_pay}cr",
+          "오늘 일을 시키면 다른 휴일보다 더 서운해한다"
+        ],
+        "skip": "일"
+      },
+      {
+        "id": "found",
+        "icon": "🏘️",
+        "label": "개척 기념일",
+        "kind": "festival",
+        "month": 6,
+        "weekday": "토",
+        "nth": 3,
+        "note": "첫 개척선이 벨드라에 내린 날. 밀브룩의 생일이다",
+        "tell": "첫 개척선이 내린 날을 기념해 마을 사람들이 긴 식탁을 펴고 옛날이야기를 나눈다",
+        "perks": [
+          "다녀오면 이번 주 마을 수입이 두 배"
+        ]
+      },
+      {
+        "id": "signal",
+        "icon": "📡",
+        "label": "첫 신호의 날",
+        "kind": "holiday",
+        "month": 6,
+        "dom": 28,
+        "note": "벨드라가 보낸 인사가 코어 월드에 닿은 날",
+        "tell": "오래 못 본 이에게 안부를 묻는 날이라 벽 단말이 종일 울린다",
+        "perks": [
+          "유급 휴일 — 한 사람에 {holiday_pay}cr"
+        ],
+        "skip": "일"
+      },
+      {
+        "id": "star",
+        "icon": "🌌",
+        "label": "별맞이 밤",
+        "kind": "small",
+        "month": 7,
+        "dom": 7,
+        "note": "고리 행성이 가장 밝은 밤. 종이에 소원을 적어 언덕에 매단다",
+        "tell": "밤이면 언덕에 올라 소원을 적은 종이를 매단다. 누가 무엇을 적었는지는 서로 묻지 않는 것이 예의다",
+        "perks": [
+          "모두 친밀도 +2"
+        ]
+      },
+      {
+        "id": "step",
+        "icon": "👣",
+        "label": "첫 발자국의 날",
+        "kind": "holiday",
+        "month": 7,
+        "dom": 20,
+        "note": "사람이 처음 다른 땅을 밟은 날",
+        "tell": "마당에 물을 뿌리고 맨발로 발자국을 찍어 남긴다",
+        "perks": [
+          "유급 휴일 — 한 사람에 {holiday_pay}cr"
+        ],
+        "skip": "일"
+      },
+      {
+        "id": "water",
+        "icon": "💦",
+        "label": "물놀이 축제",
+        "kind": "festival",
+        "month": 7,
+        "weekday": "토",
+        "nth": 4,
+        "note": "소방차가 온 마을에 물을 뿌린다",
+        "tell": "소방차가 {town_life >= 1 ? \"광장\" : \"마을 중심가\"}에 물을 뿌리고 모두 흠뻑 젖는다. 더위에 지친 바이오로이드가 가장 기다리는 날이다",
+        "perks": [
+          "다녀오면 컨디션 +15 더"
+        ],
+        "lead": {
+          "label": "식수 대목",
+          "weekday": "일",
+          "count": 2,
+          "note": "일요일 장터에서 식수에 웃돈",
+          "peak": "웃돈",
+          "short": "식수"
+        }
+      },
+      {
+        "id": "summer",
+        "icon": "🏖️",
+        "label": "여름 휴가",
+        "kind": "holiday",
+        "month": 8,
+        "dom": 15,
+        "days": 3,
+        "note": "한여름의 사흘. 마을 전체가 느긋해진다",
+        "tell": "마을 전체가 느긋해져 그늘과 물가에서 하루를 보낸다",
+        "perks": [
+          "유급 휴일 — 한 사람에 {holiday_pay}cr"
+        ],
+        "skip": "일"
+      },
+      {
+        "id": "silence",
+        "icon": "🕯️",
+        "label": "침묵의 날",
+        "kind": "holiday",
+        "month": 9,
+        "dom": 3,
+        "note": "통신이 끊긴 사흘을 버틴 해를 기린다",
+        "tell": "통신이 끊겼던 해를 기려 단말을 끄고 촛불을 켠다. 저녁이면 마을에 전깃불이 하나도 없다",
+        "perks": [
+          "유급 휴일 — 한 사람에 {holiday_pay}cr",
+          "오늘은 전기비가 안 나온다"
+        ],
+        "skip": "일"
+      },
+      {
+        "id": "moon",
+        "icon": "🌕",
+        "label": "온달절",
+        "kind": "holiday",
+        "month": 9,
+        "weekday": "목",
+        "nth": 2,
+        "days": 2,
+        "note": "고리 행성이 가장 둥글게 차는 밤. 흩어진 식구가 모인다",
+        "tell": "벨드라의 한가위. 고리 행성이 가장 둥글게 차는 밤이라, 흩어진 식구가 모여 햇곡식으로 빚은 떡을 나누고 밤늦게까지 하늘을 본다",
+        "perks": [
+          "유급 휴일 — 한 사람에 {holiday_pay}cr",
+          "모두 기분 +4 더"
+        ],
+        "skip": "일"
+      },
+      {
+        "id": "harvest",
+        "icon": "🌾",
+        "label": "수확제",
+        "kind": "festival",
+        "month": 9,
+        "weekday": "토",
+        "nth": 3,
+        "note": "한 해의 가장 큰 잔치. 거둔 것을 한 상에 올린다",
+        "tell": "한 해의 가장 큰 잔치. {town_life >= 1 ? \"광장\" : \"마을 중심가\"}에 긴 상을 차리고 거둔 것을 이웃과 나눈다",
+        "perks": [
+          "다녀오면 모두 기분 +8 더",
+          "대목 동안 납품 주문의 웃돈이 두 배"
+        ],
+        "lead": {
+          "label": "명절 대목",
+          "weekday": "일",
+          "count": 2,
+          "note": "일요일 장터에서 다섯 품목에 웃돈",
+          "peak": "웃돈",
+          "short": "다섯 품목"
+        }
+      },
+      {
+        "id": "leap",
+        "icon": "✨",
+        "label": "도약의 날",
+        "kind": "holiday",
+        "month": 10,
+        "dom": 4,
+        "note": "빛보다 빠른 배가 처음 별 사이를 건넌 날",
+        "tell": "밤이면 들판 너머로 불꽃이 오르고, 배가 지나간 자리라며 하늘을 손가락으로 긋는다",
+        "perks": [
+          "유급 휴일 — 한 사람에 {holiday_pay}cr"
+        ],
+        "skip": "일"
+      },
+      {
+        "id": "fair",
+        "icon": "🏆",
+        "label": "섹터 7 품평회",
+        "kind": "festival",
+        "month": 10,
+        "weekday": "토",
+        "nth": 2,
+        "note": "이웃 마을까지 모여 올해 가장 좋은 것을 가린다",
+        "tell": "이웃 마을까지 모여 올해 가장 좋은 우유와 꿀과 술을 가린다",
+        "perks": [
+          "창고에 4개 넘게 있는 것 가운데 제일 좋은 품목이 나간다",
+          "상등품이 많을수록 등수가 오른다 — 명성과 상금(700 · 400 · 200cr)"
+        ]
+      },
+      {
+        "id": "mask",
+        "icon": "🎃",
+        "label": "가면의 밤",
+        "kind": "small",
+        "month": 10,
+        "dom": 31,
+        "note": "가면을 쓰고 술집과 골목을 돌며 단것을 나누는 저녁",
+        "tell": "저녁이면 다들 가면을 쓰고 술집과 골목을 돌며 단것을 나눈다. 누가 누군지 모르는 척하는 것이 재미다",
+        "perks": [
+          "오늘 건네는 간식은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "eclipse",
+        "icon": "🌑",
+        "label": "대일식",
+        "kind": "holiday",
+        "month": 11,
+        "dom": 8,
+        "note": "고리 행성이 해를 가려 한낮이 밤이 된다",
+        "tell": "고리 행성이 해를 가려 한낮이 밤처럼 캄캄하다. 모두 마당에 나와 하늘을 올려다본다",
+        "perks": [
+          "유급 휴일 — 한 사람에 {holiday_pay}cr"
+        ],
+        "skip": "일"
+      },
+      {
+        "id": "wine",
+        "icon": "🍷",
+        "label": "햇술 여는 날",
+        "kind": "festival",
+        "month": 11,
+        "weekday": "토",
+        "nth": 3,
+        "note": "브램 머서가 한 해에 한 번 웃는 날",
+        "tell": "잡화점 앞에 술통이 늘어서고, 브램 머서가 한 해에 한 번 웃는다",
+        "perks": [
+          "다녀오면 명성 +10"
+        ],
+        "lead": {
+          "label": "술 대목",
+          "weekday": "일",
+          "count": 2,
+          "note": "일요일 장터에서 술에 웃돈",
+          "peak": "웃돈",
+          "short": "술"
+        }
+      },
+      {
+        "id": "xmas",
+        "icon": "🎄",
+        "label": "성탄절",
+        "kind": "holiday",
+        "month": 12,
+        "dom": 24,
+        "days": 2,
+        "note": "난로 곁에서 선물을 주고받는다",
+        "tell": "난로 곁에 나무를 세우고 선물을 주고받는다. 이틀 동안 읍내에도 불이 켜져 있다",
+        "perks": [
+          "유급 휴일 — 한 사람에 {holiday_pay}cr",
+          "건네는 물건은 효과가 두 배",
+          "모두 기분 +4 더"
+        ],
+        "skip": "일",
+        "lead": {
+          "label": "우유 대목",
+          "weekday": "일",
+          "count": 2,
+          "note": "일요일 장터에서 우유에 웃돈",
+          "peak": "웃돈",
+          "short": "우유"
+        }
+      },
+      {
+        "id": "close",
+        "icon": "🧾",
+        "label": "결산의 밤",
+        "kind": "small",
+        "month": 12,
+        "dom": 31,
+        "note": "장부를 덮고 한 해를 돌아본다",
+        "tell": "한 해의 장부를 덮는 밤. 난로 앞에서 올해 있었던 일을 하나씩 꺼낸다",
+        "perks": [
+          "한 해의 영수증이 나온다"
+        ]
+      },
+      {
+        "id": "new",
+        "icon": "🎍",
+        "label": "새해",
+        "kind": "holiday",
+        "month": 1,
+        "dom": 1,
+        "note": "첫 해가 정제소 굴뚝 위로 뜬다",
+        "tell": "굴뚝 위로 뜨는 첫 해를 다 같이 보고 올해 바라는 것을 하나씩 말한다",
+        "perks": [
+          "유급 휴일 — 한 사람에 {holiday_pay}cr",
+          "모두 기분 +4 더"
+        ],
+        "skip": "일"
+      },
+      {
+        "id": "ring",
+        "icon": "🪐",
+        "label": "고리설",
+        "kind": "holiday",
+        "month": 1,
+        "weekday": "목",
+        "nth": 3,
+        "days": 3,
+        "note": "고리 행성이 한 바퀴를 마치는 날. 뜨거운 떡국과 새해 인사",
+        "tell": "벨드라의 설날. 고리 행성이 한 바퀴를 마치는 날이라, 뜨거운 떡국을 먹고 서로 새해 인사를 하며 작은 봉투를 건넨다",
+        "perks": [
+          "유급 휴일 — 한 사람에 {holiday_pay}cr",
+          "모두 기분 +4 더"
+        ],
+        "skip": "일"
+      },
+      {
+        "id": "snow",
+        "icon": "☃️",
+        "label": "눈꽃 축제",
+        "kind": "festival",
+        "month": 2,
+        "weekday": "토",
+        "nth": 1,
+        "note": "눈 조각이 서고 화톳불이 줄지어 탄다",
+        "tell": "{town_life >= 1 ? \"광장\" : \"마을 중심가\"}에 눈 조각이 서고 화톳불이 줄지어 탄다. 마을 사람들이 껴입은 틈에서 바이오로이드의 몸은 난로처럼 따뜻하다",
+        "perks": [
+          "다녀오면 컨디션 +12 더"
+        ],
+        "lead": {
+          "label": "연료 대목",
+          "weekday": "일",
+          "count": 2,
+          "note": "일요일 장터에서 연료에 웃돈",
+          "peak": "웃돈",
+          "short": "연료"
+        }
+      },
+      {
+        "id": "choco",
+        "icon": "🍫",
+        "label": "밸런타인",
+        "kind": "small",
+        "month": 2,
+        "dom": 14,
+        "note": "초콜릿을 건네는 날",
+        "tell": "마음에 둔 이에게 초콜릿을 건네는 날이라 다들 아침부터 은근히 눈치를 본다",
+        "perks": [
+          "초콜릿은 효과가 두 배",
+          "받은 사람은 다음 달 답례의 날에 갚는다"
+        ]
+      },
+      {
+        "id": "first",
+        "icon": "🧬",
+        "label": "첫 배양의 날",
+        "kind": "holiday",
+        "month": 3,
+        "dom": 6,
+        "note": "첫 바이오로이드가 탱크에서 눈을 뜬 날",
+        "tell": "첫 바이오로이드가 눈을 뜬 날을 기려 배양조 앞에 꽃을 놓는다",
+        "perks": [
+          "유급 휴일 — 한 사람에 {holiday_pay}cr",
+          "배양조가 하룻밤 더 나아간다"
+        ],
+        "skip": "일"
+      },
+      {
+        "id": "reply",
+        "icon": "🎁",
+        "label": "답례의 날",
+        "kind": "small",
+        "month": 3,
+        "dom": 14,
+        "note": "지난달 초콜릿을 받은 사람이 무언가를 들고 온다",
+        "tell": "지난달에 초콜릿을 받은 사람이 답례를 들고 오는 날이다",
+        "perks": [
+          "초콜릿을 준 사람마다 친밀도 +3와 쿠키 하나"
+        ]
+      },
+      {
+        "id": "year",
+        "icon": "🏭",
+        "label": "인수 기념일",
+        "kind": "small",
+        "on": "took",
+        "first": "정제소를 맡은 날",
+        "note": "정제소를 맡은 지 {n}년이 됐다",
+        "tell": "정제소를 맡은 지 {n}년째 되는 날이다. 첫날의 이야기를 꺼내기 좋다",
+        "perks": [
+          "모두 기분 +6"
+        ]
+      },
+      {
+        "id": "birth_a",
+        "icon": "🎂",
+        "label": "아즈키 생일",
+        "called": "아즈키의 생일",
+        "kind": "birthday",
+        "on": "a_birth",
+        "first": "아즈키 탄생",
+        "when": "a_in",
+        "note": "배양조에서 깨어난 날이 돌아왔다",
+        "tell": "아즈키가 배양조에서 깨어난 날이 돌아왔다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "d100_a",
+        "icon": "🎂",
+        "label": "아즈키 100일",
+        "called": "아즈키가 식구가 된 지 100일",
+        "kind": "birthday",
+        "on": "a_birth",
+        "plus": 100,
+        "when": "a_in",
+        "note": "식구가 된 지 100일",
+        "tell": "아즈키가 깨어나 정제소 식구가 된 지 100일이다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "birth_b",
+        "icon": "🎂",
+        "label": "카나타 생일",
+        "called": "카나타의 생일",
+        "kind": "birthday",
+        "on": "b_birth",
+        "first": "카나타 탄생",
+        "when": "b_in",
+        "note": "배양조에서 깨어난 날이 돌아왔다",
+        "tell": "카나타가 배양조에서 깨어난 날이 돌아왔다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "d100_b",
+        "icon": "🎂",
+        "label": "카나타 100일",
+        "called": "카나타가 식구가 된 지 100일",
+        "kind": "birthday",
+        "on": "b_birth",
+        "plus": 100,
+        "when": "b_in",
+        "note": "식구가 된 지 100일",
+        "tell": "카나타가 깨어나 정제소 식구가 된 지 100일이다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "birth_c",
+        "icon": "🎂",
+        "label": "아쿠아 생일",
+        "called": "아쿠아의 생일",
+        "kind": "birthday",
+        "on": "c_birth",
+        "first": "아쿠아 탄생",
+        "when": "c_in",
+        "note": "배양조에서 깨어난 날이 돌아왔다",
+        "tell": "아쿠아가 배양조에서 깨어난 날이 돌아왔다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "d100_c",
+        "icon": "🎂",
+        "label": "아쿠아 100일",
+        "called": "아쿠아가 식구가 된 지 100일",
+        "kind": "birthday",
+        "on": "c_birth",
+        "plus": 100,
+        "when": "c_in",
+        "note": "식구가 된 지 100일",
+        "tell": "아쿠아가 깨어나 정제소 식구가 된 지 100일이다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "birth_d",
+        "icon": "🎂",
+        "label": "초텐쨩 생일",
+        "called": "초텐쨩의 생일",
+        "kind": "birthday",
+        "on": "d_birth",
+        "first": "초텐쨩 탄생",
+        "when": "d_in",
+        "note": "배양조에서 깨어난 날이 돌아왔다",
+        "tell": "초텐쨩이 배양조에서 깨어난 날이 돌아왔다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "d100_d",
+        "icon": "🎂",
+        "label": "초텐쨩 100일",
+        "called": "초텐쨩이 식구가 된 지 100일",
+        "kind": "birthday",
+        "on": "d_birth",
+        "plus": 100,
+        "when": "d_in",
+        "note": "식구가 된 지 100일",
+        "tell": "초텐쨩이 깨어나 정제소 식구가 된 지 100일이다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "birth_e",
+        "icon": "🎂",
+        "label": "슈엔 생일",
+        "called": "슈엔의 생일",
+        "kind": "birthday",
+        "on": "e_birth",
+        "first": "슈엔 탄생",
+        "when": "e_in",
+        "note": "배양조에서 깨어난 날이 돌아왔다",
+        "tell": "슈엔이 배양조에서 깨어난 날이 돌아왔다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "d100_e",
+        "icon": "🎂",
+        "label": "슈엔 100일",
+        "called": "슈엔이 식구가 된 지 100일",
+        "kind": "birthday",
+        "on": "e_birth",
+        "plus": 100,
+        "when": "e_in",
+        "note": "식구가 된 지 100일",
+        "tell": "슈엔이 깨어나 정제소 식구가 된 지 100일이다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "birth_f",
+        "icon": "🎂",
+        "label": "푸리나 생일",
+        "called": "푸리나의 생일",
+        "kind": "birthday",
+        "on": "f_birth",
+        "first": "푸리나 탄생",
+        "when": "f_in",
+        "note": "배양조에서 깨어난 날이 돌아왔다",
+        "tell": "푸리나가 배양조에서 깨어난 날이 돌아왔다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "d100_f",
+        "icon": "🎂",
+        "label": "푸리나 100일",
+        "called": "푸리나가 식구가 된 지 100일",
+        "kind": "birthday",
+        "on": "f_birth",
+        "plus": 100,
+        "when": "f_in",
+        "note": "식구가 된 지 100일",
+        "tell": "푸리나가 깨어나 정제소 식구가 된 지 100일이다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "birth_g",
+        "icon": "🎂",
+        "label": "반디 생일",
+        "called": "반디의 생일",
+        "kind": "birthday",
+        "on": "g_birth",
+        "first": "반디 탄생",
+        "when": "g_in",
+        "note": "배양조에서 깨어난 날이 돌아왔다",
+        "tell": "반디가 배양조에서 깨어난 날이 돌아왔다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "d100_g",
+        "icon": "🎂",
+        "label": "반디 100일",
+        "called": "반디가 식구가 된 지 100일",
+        "kind": "birthday",
+        "on": "g_birth",
+        "plus": 100,
+        "when": "g_in",
+        "note": "식구가 된 지 100일",
+        "tell": "반디가 깨어나 정제소 식구가 된 지 100일이다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "birth_h",
+        "icon": "🎂",
+        "label": "카멜리아 생일",
+        "called": "카멜리아의 생일",
+        "kind": "birthday",
+        "on": "h_birth",
+        "first": "카멜리아 탄생",
+        "when": "h_in",
+        "note": "배양조에서 깨어난 날이 돌아왔다",
+        "tell": "카멜리아가 배양조에서 깨어난 날이 돌아왔다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "d100_h",
+        "icon": "🎂",
+        "label": "카멜리아 100일",
+        "called": "카멜리아가 식구가 된 지 100일",
+        "kind": "birthday",
+        "on": "h_birth",
+        "plus": 100,
+        "when": "h_in",
+        "note": "식구가 된 지 100일",
+        "tell": "카멜리아가 깨어나 정제소 식구가 된 지 100일이다",
+        "perks": [
+          "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "icon": "📈",
+        "label": "오늘 밤 시세가 바뀐다",
+        "weekday": "일",
+        "nth": -1,
+        "mini": true
+      }
+    ],
+    "counts": [
+      {
+        "label": "장터 · 이자와 공과금",
+        "icon": "💰",
+        "in": "dow == 0 ? 0 : 7 - dow",
+        "every": 7
+      },
+      {
+        "label": "납품 마지막 날",
+        "icon": "🚚",
+        "in": "(dow == 0 ? 0 : 7 - dow) + max(0, order_weeks - 1) * 7",
+        "when": "order_left > 0"
+      },
+      {
+        "label": "배양조가 끝나는 아침",
+        "icon": "🧬",
+        "in": "grow_left",
+        "when": "grow_left > 0 and not tank_cold"
+      }
+    ],
+    "peek": {
+      "days": 8,
+      "icon": "ahead == 0 ? (weather == \"맑음\" ? \"☀️\" : (weather == \"흐림\" ? \"☁️\" : (weather == \"비\" ? \"🌧️\" : (weather == \"눈\" ? \"❄️\" : \"\")))) : (dow + ahead > 7 ? \"\" : (dow + ahead == 1 ? (fw_1 == \"맑음\" ? \"☀️\" : (fw_1 == \"흐림\" ? \"☁️\" : (fw_1 == \"비\" ? \"🌧️\" : (fw_1 == \"눈\" ? \"❄️\" : \"\")))) : (dow + ahead == 2 ? (fw_2 == \"맑음\" ? \"☀️\" : (fw_2 == \"흐림\" ? \"☁️\" : (fw_2 == \"비\" ? \"🌧️\" : (fw_2 == \"눈\" ? \"❄️\" : \"\")))) : (dow + ahead == 3 ? (fw_3 == \"맑음\" ? \"☀️\" : (fw_3 == \"흐림\" ? \"☁️\" : (fw_3 == \"비\" ? \"🌧️\" : (fw_3 == \"눈\" ? \"❄️\" : \"\")))) : (dow + ahead == 4 ? (fw_4 == \"맑음\" ? \"☀️\" : (fw_4 == \"흐림\" ? \"☁️\" : (fw_4 == \"비\" ? \"🌧️\" : (fw_4 == \"눈\" ? \"❄️\" : \"\")))) : (dow + ahead == 5 ? (fw_5 == \"맑음\" ? \"☀️\" : (fw_5 == \"흐림\" ? \"☁️\" : (fw_5 == \"비\" ? \"🌧️\" : (fw_5 == \"눈\" ? \"❄️\" : \"\")))) : (dow + ahead == 6 ? (fw_6 == \"맑음\" ? \"☀️\" : (fw_6 == \"흐림\" ? \"☁️\" : (fw_6 == \"비\" ? \"🌧️\" : (fw_6 == \"눈\" ? \"❄️\" : \"\")))) : (dow + ahead == 7 ? (fw_7 == \"맑음\" ? \"☀️\" : (fw_7 == \"흐림\" ? \"☁️\" : (fw_7 == \"비\" ? \"🌧️\" : (fw_7 == \"눈\" ? \"❄️\" : \"\")))) : \"\"))))))))"
+    },
+    "picks": [
+      {
+        "var": "my_birth",
+        "label": "내 생일",
+        "icon": "🎉"
+      },
+      {
+        "var": "a_birth",
+        "label": "아즈키가 깨어난 날",
+        "icon": "🧬",
+        "year": true,
+        "when": "a_in and a_birth == \"\""
+      },
+      {
+        "var": "b_birth",
+        "label": "카나타가 깨어난 날",
+        "icon": "🧬",
+        "year": true,
+        "when": "b_in and b_birth == \"\""
+      },
+      {
+        "var": "c_birth",
+        "label": "아쿠아가 깨어난 날",
+        "icon": "🧬",
+        "year": true,
+        "when": "c_in and c_birth == \"\""
+      },
+      {
+        "var": "d_birth",
+        "label": "초텐쨩이 깨어난 날",
+        "icon": "🧬",
+        "year": true,
+        "when": "d_in and d_birth == \"\""
+      },
+      {
+        "var": "e_birth",
+        "label": "슈엔이 깨어난 날",
+        "icon": "🧬",
+        "year": true,
+        "when": "e_in and e_birth == \"\""
+      },
+      {
+        "var": "f_birth",
+        "label": "푸리나가 깨어난 날",
+        "icon": "🧬",
+        "year": true,
+        "when": "f_in and f_birth == \"\""
+      },
+      {
+        "var": "g_birth",
+        "label": "반디가 깨어난 날",
+        "icon": "🧬",
+        "year": true,
+        "when": "g_in and g_birth == \"\""
+      },
+      {
+        "var": "h_birth",
+        "label": "카멜리아가 깨어난 날",
+        "icon": "🧬",
+        "year": true,
+        "when": "h_in and h_birth == \"\""
+      }
+    ]
+  },
   "rules": {
+    "onTurn": [
+      {
+        "list": "plans",
+        "expire": "elapsed"
+      }
+    ],
     "randomEvents": {
       "gauge": {
         "perDay": "difficulty == \"평화\" ? 12 : (difficulty == \"위험\" ? 19 : 15)",
@@ -15653,7 +17177,8 @@
               "set": "power",
               "expr": "max(power - 10, 0)"
             }
-          ]
+          ],
+          "when": "day_id == \"\""
         },
         {
           "id": "blackout",
@@ -15666,13 +17191,14 @@
               "set": "power",
               "expr": "max(power - 25, 0)"
             }
-          ]
+          ],
+          "when": "day_id == \"\""
         },
         {
           "id": "tank_alert",
           "weight": 2,
           "cooldown": 18,
-          "when": "start_who == \"아즈키\"",
+          "when": "(start_who == \"아즈키\") and day_id == \"\"",
           "omen": "배양조 모니터의 그래프가 가끔 튄다.",
           "notify": "배양조 모니터에 이상 신호가 떴다 — 아즈키가 하루 종일 기운이 없었다.",
           "effects": [
@@ -15686,7 +17212,7 @@
           "id": "b_tank_alert",
           "weight": 2,
           "cooldown": 18,
-          "when": "start_who == \"카나타\"",
+          "when": "(start_who == \"카나타\") and day_id == \"\"",
           "omen": "배양조 모니터의 그래프가 가끔 튄다.",
           "notify": "배양조 모니터에 이상 신호가 떴다 — 카나타가 하루 종일 기운이 없었다.",
           "effects": [
@@ -15700,7 +17226,7 @@
           "id": "c_tank_alert",
           "weight": 2,
           "cooldown": 18,
-          "when": "start_who == \"아쿠아\"",
+          "when": "(start_who == \"아쿠아\") and day_id == \"\"",
           "omen": "배양조 모니터의 그래프가 가끔 튄다.",
           "notify": "배양조 모니터에 이상 신호가 떴다 — 아쿠아가 하루 종일 기운이 없었다.",
           "effects": [
@@ -15714,7 +17240,7 @@
           "id": "d_tank_alert",
           "weight": 2,
           "cooldown": 18,
-          "when": "start_who == \"초텐쨩\"",
+          "when": "(start_who == \"초텐쨩\") and day_id == \"\"",
           "omen": "배양조 모니터의 그래프가 가끔 튄다.",
           "notify": "배양조 모니터에 이상 신호가 떴다 — 초텐쨩이 하루 종일 기운이 없었다.",
           "effects": [
@@ -15728,7 +17254,7 @@
           "id": "e_tank_alert",
           "weight": 2,
           "cooldown": 18,
-          "when": "start_who == \"슈엔\"",
+          "when": "(start_who == \"슈엔\") and day_id == \"\"",
           "omen": "배양조 모니터의 그래프가 가끔 튄다.",
           "notify": "배양조 모니터에 이상 신호가 떴다 — 슈엔이 하루 종일 기운이 없었다.",
           "effects": [
@@ -15742,7 +17268,7 @@
           "id": "f_tank_alert",
           "weight": 2,
           "cooldown": 18,
-          "when": "start_who == \"푸리나\"",
+          "when": "(start_who == \"푸리나\") and day_id == \"\"",
           "omen": "배양조 모니터의 그래프가 가끔 튄다.",
           "notify": "배양조 모니터에 이상 신호가 떴다 — 푸리나가 하루 종일 기운이 없었다.",
           "effects": [
@@ -15756,7 +17282,7 @@
           "id": "g_tank_alert",
           "weight": 2,
           "cooldown": 18,
-          "when": "start_who == \"반디\"",
+          "when": "(start_who == \"반디\") and day_id == \"\"",
           "omen": "배양조 모니터의 그래프가 가끔 튄다.",
           "notify": "배양조 모니터에 이상 신호가 떴다 — 반디가 하루 종일 기운이 없었다.",
           "effects": [
@@ -15770,7 +17296,7 @@
           "id": "h_tank_alert",
           "weight": 2,
           "cooldown": 18,
-          "when": "start_who == \"카멜리아\"",
+          "when": "(start_who == \"카멜리아\") and day_id == \"\"",
           "omen": "배양조 모니터의 그래프가 가끔 튄다.",
           "notify": "배양조 모니터에 이상 신호가 떴다 — 카멜리아가 하루 종일 기운이 없었다.",
           "effects": [
@@ -15784,7 +17310,7 @@
           "id": "mice",
           "weight": 2,
           "cooldown": 21,
-          "when": "bean + beet + veg >= 12",
+          "when": "(bean + beet + veg >= 12) and day_id == \"\"",
           "omen": "밤이면 창고 벽 안쪽에서 사각거리는 소리가 난다.",
           "notify": "창고에 쥐가 들었다 — 재료 자루마다 귀퉁이가 갉혀 있고, 사료 포대에도 구멍이 났다.",
           "effects": [
@@ -15810,7 +17336,7 @@
           "id": "ducklings",
           "weight": 2,
           "cooldown": 84,
-          "when": "upg_ranch == 2",
+          "when": "(upg_ranch == 2) and day_id == \"\"",
           "notify": "닭장 구석의 둥지에서 새끼 오리들이 알을 깨고 나왔다 — 노란 솜털 뭉치들이 사람 뒤를 졸졸 따라다닌다.",
           "effects": [
             {
@@ -15851,7 +17377,7 @@
           "id": "storm",
           "weight": 8,
           "cooldown": 14,
-          "when": "weather == \"비\"",
+          "when": "(weather == \"비\") and day_id == \"\"",
           "omen": "서쪽 하늘이 낮게 깔리고 바람이 눅눅하다.",
           "notify": "밤새 폭우가 쏟아져 창고 지붕이 샜다 — 사료 몇 포대가 젖어 못 쓰게 됐다.",
           "effects": [
@@ -15865,7 +17391,7 @@
           "id": "sunshine",
           "weight": 4,
           "cooldown": 14,
-          "when": "weather == \"맑음\" and (season == \"봄\" or season == \"여름\")",
+          "when": "(weather == \"맑음\" and (season == \"봄\" or season == \"여름\")) and day_id == \"\"",
           "notify": "볕 좋은 날이 이어져 밭에서 거둔 것이 넉넉했다 — 사료가 늘었다.",
           "effects": [
             {
@@ -15878,7 +17404,7 @@
           "id": "snowed_in",
           "weight": 12,
           "cooldown": 10,
-          "when": "weather == \"눈\" and snow_seen == 2",
+          "when": "(weather == \"눈\" and snow_seen == 2) and day_id == \"\"",
           "notify": "밤새 내린 눈에 진입로가 파묻혔다 — 아침부터 다 같이 삽을 들고 길을 냈다. 이웃 농가가 트랙터를 몰고 와 거들었다.",
           "effects": [
             {
@@ -15951,7 +17477,7 @@
           "id": "meteors",
           "weight": 4,
           "cooldown": 28,
-          "when": "(town_leisure >= 3) and weather == \"맑음\"",
+          "when": "((town_leisure >= 3) and weather == \"맑음\") and day_id == \"\"",
           "notify": "천문 관측소에서 오늘 밤 별똥별이 쏟아질 거라고 알려 왔다 — 정제소 마당에서도 보인다고 한다.",
           "effects": [
             {
@@ -15992,7 +17518,7 @@
           "id": "merchant",
           "weight": 2,
           "cooldown": 14,
-          "when": "liquor >= 2 and not (order_good == \"술\" and order_left > 0)",
+          "when": "(liquor >= 2 and not (order_good == \"술\" and order_left > 0)) and day_id == \"\"",
           "notify": "밀브룩 잡화점의 브램 머서가 들러, 술을 웃돈을 얹어 전부 사 갔다.",
           "effects": [
             {
@@ -16017,7 +17543,7 @@
           "id": "market_day",
           "weight": 2,
           "cooldown": 14,
-          "when": "(town_life >= 1) and honey >= 4 and not (order_good == \"꿀\" and order_left > 0)",
+          "when": "((town_life >= 1) and honey >= 4 and not (order_good == \"꿀\" and order_left > 0)) and day_id == \"\"",
           "notify": "농산물 시장에 큰 장이 섰다 — 정제소 꿀이 좌판에 오르자마자 웃돈까지 붙어 전부 팔렸다.",
           "effects": [
             {
@@ -16043,78 +17569,14 @@
           "weight": 2,
           "cooldown": 14,
           "notify": "섹터 7 협동조합 소식지가 우편함에 꽂혀 있었다 — 밀브룩과 이웃 농가의 소식이 실렸다.",
-          "effects": []
-        },
-        {
-          "id": "festival",
-          "weight": 8,
-          "cooldown": 28,
-          "when": "(town_life >= 1) and weekday != \"일\" and weather != \"비\" and ((a_in and a_down == 0 and today_a != \"\" and today_a != \"휴식\" and not a_tank) or (b_in and b_down == 0 and today_b != \"\" and today_b != \"휴식\" and not b_tank) or (c_in and c_down == 0 and today_c != \"\" and today_c != \"휴식\" and not c_tank) or (d_in and d_down == 0 and today_d != \"\" and today_d != \"휴식\" and not d_tank) or (e_in and e_down == 0 and today_e != \"\" and today_e != \"휴식\" and not e_tank) or (f_in and f_down == 0 and today_f != \"\" and today_f != \"휴식\" and not f_tank) or (g_in and g_down == 0 and today_g != \"\" and today_g != \"휴식\" and not g_tank) or (h_in and h_down == 0 and today_h != \"\" and today_h != \"휴식\" and not h_tank))",
-          "notify": "밀브룩 광장에 천막과 등불이 걸렸다 — 오늘 하루 마을 축제가 열린다며 정제소 식구들도 놀러 오라는 전갈이 왔다.",
-          "effects": [
-            {
-              "set": "ev_dow",
-              "expr": "dow"
-            }
-          ],
-          "timeout": 3,
-          "choices": [
-            {
-              "label": "🎪 오늘 일을 쉬고 다 같이 간다 (생산 없음 · 기분 +12 · 컨디션 +18)",
-              "when": "dow == ev_dow",
-              "effects": [
-                {
-                  "set": "fest",
-                  "expr": "true"
-                }
-              ],
-              "inject": "[축제] 오늘은 일을 쉬고 정제소 식구가 다 같이 광장 축제에 간다."
-            },
-            {
-              "label": "🏭 그냥 일한다 (기분 +2)",
-              "effects": [
-                {
-                  "set": "a_mood",
-                  "expr": "a_in ? clamp(a_mood + 2, 0, 100) : a_mood"
-                },
-                {
-                  "set": "b_mood",
-                  "expr": "b_in ? clamp(b_mood + 2, 0, 100) : b_mood"
-                },
-                {
-                  "set": "c_mood",
-                  "expr": "c_in ? clamp(c_mood + 2, 0, 100) : c_mood"
-                },
-                {
-                  "set": "d_mood",
-                  "expr": "d_in ? clamp(d_mood + 2, 0, 100) : d_mood"
-                },
-                {
-                  "set": "e_mood",
-                  "expr": "e_in ? clamp(e_mood + 2, 0, 100) : e_mood"
-                },
-                {
-                  "set": "f_mood",
-                  "expr": "f_in ? clamp(f_mood + 2, 0, 100) : f_mood"
-                },
-                {
-                  "set": "g_mood",
-                  "expr": "g_in ? clamp(g_mood + 2, 0, 100) : g_mood"
-                },
-                {
-                  "set": "h_mood",
-                  "expr": "h_in ? clamp(h_mood + 2, 0, 100) : h_mood"
-                }
-              ],
-              "inject": "[축제] 축제에는 안 가고 평소대로 일했다 — 이웃이 축제 음식을 한 바구니 싸다 줬다."
-            }
-          ]
+          "effects": [],
+          "when": "day_id == \"\""
         },
         {
           "id": "train_guest",
           "weight": 3,
           "cooldown": 14,
-          "when": "(town_industry >= 3) and feed >= heads + 1",
+          "when": "((town_industry >= 3) and feed >= heads + 1) and day_id == \"\"",
           "notify": "막차를 놓친 여행객이 정제소 문을 두드렸다 — 하룻밤 재워 주면 숙박비를 치르겠다고 한다.",
           "effects": [
             {
@@ -16219,7 +17681,7 @@
           "id": "researcher",
           "weight": 3,
           "cooldown": 28,
-          "when": "(town_industry >= 4) and weekday != \"일\"",
+          "when": "((town_industry >= 4) and weekday != \"일\") and day_id == \"\"",
           "notify": "연구센터에서 연구원이 찾아왔다 — 체내 생산 설비를 하루 동안 재고 기록하게 해 주면 사례금을 내겠다고 한다.",
           "effects": [
             {
@@ -16352,7 +17814,7 @@
           "id": "azki_gift",
           "weight": 1,
           "cooldown": 14,
-          "when": "a_in and a_int >= 30",
+          "when": "(a_in and a_int >= 30) and day_id == \"\"",
           "notify": "아즈키가 밭 가장자리에서 꺾어 온 들꽃을 관리 사무실 책상에 놓아 두었다.",
           "effects": [
             {
@@ -16365,7 +17827,7 @@
           "id": "a_nightmare",
           "weight": 2,
           "cooldown": 10,
-          "when": "a_in and a_mood < 40",
+          "when": "(a_in and a_mood < 40) and day_id == \"\"",
           "notify": "아즈키가 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
           "effects": [
             {
@@ -16382,7 +17844,7 @@
           "id": "a_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "a_in and a_int >= 30 and credits >= 60",
+          "when": "(a_in and a_int >= 30 and credits >= 60) and day_id == \"\"",
           "notify": "아즈키가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -16417,7 +17879,7 @@
           "id": "b_nightmare",
           "weight": 2,
           "cooldown": 10,
-          "when": "b_in and b_mood < 40",
+          "when": "(b_in and b_mood < 40) and day_id == \"\"",
           "notify": "카나타가 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
           "effects": [
             {
@@ -16434,7 +17896,7 @@
           "id": "b_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "b_in and b_int >= 30 and credits >= 60",
+          "when": "(b_in and b_int >= 30 and credits >= 60) and day_id == \"\"",
           "notify": "카나타가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -16469,7 +17931,7 @@
           "id": "c_nightmare",
           "weight": 2,
           "cooldown": 10,
-          "when": "c_in and c_mood < 40",
+          "when": "(c_in and c_mood < 40) and day_id == \"\"",
           "notify": "아쿠아가 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
           "effects": [
             {
@@ -16486,7 +17948,7 @@
           "id": "c_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "c_in and c_int >= 30 and credits >= 60",
+          "when": "(c_in and c_int >= 30 and credits >= 60) and day_id == \"\"",
           "notify": "아쿠아가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -16521,7 +17983,7 @@
           "id": "d_nightmare",
           "weight": 2,
           "cooldown": 10,
-          "when": "d_in and d_mood < 40",
+          "when": "(d_in and d_mood < 40) and day_id == \"\"",
           "notify": "초텐쨩이 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
           "effects": [
             {
@@ -16538,7 +18000,7 @@
           "id": "d_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "d_in and d_int >= 30 and credits >= 60",
+          "when": "(d_in and d_int >= 30 and credits >= 60) and day_id == \"\"",
           "notify": "초텐쨩이 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -16573,7 +18035,7 @@
           "id": "e_nightmare",
           "weight": 2,
           "cooldown": 10,
-          "when": "e_in and e_mood < 40",
+          "when": "(e_in and e_mood < 40) and day_id == \"\"",
           "notify": "슈엔이 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
           "effects": [
             {
@@ -16590,7 +18052,7 @@
           "id": "e_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "e_in and e_int >= 30 and credits >= 60",
+          "when": "(e_in and e_int >= 30 and credits >= 60) and day_id == \"\"",
           "notify": "슈엔이 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -16625,7 +18087,7 @@
           "id": "f_nightmare",
           "weight": 2,
           "cooldown": 10,
-          "when": "f_in and f_mood < 40",
+          "when": "(f_in and f_mood < 40) and day_id == \"\"",
           "notify": "푸리나가 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
           "effects": [
             {
@@ -16642,7 +18104,7 @@
           "id": "f_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "f_in and f_int >= 30 and credits >= 60",
+          "when": "(f_in and f_int >= 30 and credits >= 60) and day_id == \"\"",
           "notify": "푸리나가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -16677,7 +18139,7 @@
           "id": "g_nightmare",
           "weight": 2,
           "cooldown": 10,
-          "when": "g_in and g_mood < 40",
+          "when": "(g_in and g_mood < 40) and day_id == \"\"",
           "notify": "반디가 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
           "effects": [
             {
@@ -16694,7 +18156,7 @@
           "id": "g_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "g_in and g_int >= 30 and credits >= 60",
+          "when": "(g_in and g_int >= 30 and credits >= 60) and day_id == \"\"",
           "notify": "반디가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -16729,7 +18191,7 @@
           "id": "h_nightmare",
           "weight": 2,
           "cooldown": 10,
-          "when": "h_in and h_mood < 40",
+          "when": "(h_in and h_mood < 40) and day_id == \"\"",
           "notify": "카멜리아가 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
           "effects": [
             {
@@ -16746,7 +18208,7 @@
           "id": "h_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "h_in and h_int >= 30 and credits >= 60",
+          "when": "(h_in and h_int >= 30 and credits >= 60) and day_id == \"\"",
           "notify": "카멜리아가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -16791,8 +18253,924 @@
           {
             "set": "begun",
             "expr": "true"
+          },
+          {
+            "set": "a_birth",
+            "expr": "start_who == \"아즈키\" and elapsed == 0 ? year + \"-\" + month + \"-\" + dom : a_birth"
+          },
+          {
+            "set": "b_birth",
+            "expr": "start_who == \"카나타\" and elapsed == 0 ? year + \"-\" + month + \"-\" + dom : b_birth"
+          },
+          {
+            "set": "c_birth",
+            "expr": "start_who == \"아쿠아\" and elapsed == 0 ? year + \"-\" + month + \"-\" + dom : c_birth"
+          },
+          {
+            "set": "d_birth",
+            "expr": "start_who == \"초텐쨩\" and elapsed == 0 ? year + \"-\" + month + \"-\" + dom : d_birth"
+          },
+          {
+            "set": "e_birth",
+            "expr": "start_who == \"슈엔\" and elapsed == 0 ? year + \"-\" + month + \"-\" + dom : e_birth"
+          },
+          {
+            "set": "f_birth",
+            "expr": "start_who == \"푸리나\" and elapsed == 0 ? year + \"-\" + month + \"-\" + dom : f_birth"
+          },
+          {
+            "set": "g_birth",
+            "expr": "start_who == \"반디\" and elapsed == 0 ? year + \"-\" + month + \"-\" + dom : g_birth"
+          },
+          {
+            "set": "h_birth",
+            "expr": "start_who == \"카멜리아\" and elapsed == 0 ? year + \"-\" + month + \"-\" + dom : h_birth"
           }
         ]
+      },
+      {
+        "id": "fest_seed",
+        "when": "(day_id == \"seed\") and day_seen != \"\" + year + day_id",
+        "effects": [
+          {
+            "set": "day_seen",
+            "expr": "\"\" + year + day_id"
+          }
+        ],
+        "timeout": 3,
+        "choices": [
+          {
+            "label": "🎪 다 같이 간다 (생산 없음 · 기분 +12 · 컨디션 +18 · 오늘 밤 밭 수확 두 배)",
+            "when": "day_id == \"seed\"",
+            "effects": [
+              {
+                "set": "fest",
+                "expr": "true"
+              }
+            ],
+            "inject": "[축제] 오늘은 일을 쉬고 정제소 식구가 다 같이 파종제에 간다 — 씨앗을 나누고 서로의 밭에 물을 뿌린다."
+          },
+          {
+            "label": "🏭 오늘은 일한다 (기분 +2)",
+            "effects": [
+              {
+                "set": "a_mood",
+                "expr": "a_in ? clamp(a_mood + 2, 0, 100) : a_mood"
+              },
+              {
+                "set": "b_mood",
+                "expr": "b_in ? clamp(b_mood + 2, 0, 100) : b_mood"
+              },
+              {
+                "set": "c_mood",
+                "expr": "c_in ? clamp(c_mood + 2, 0, 100) : c_mood"
+              },
+              {
+                "set": "d_mood",
+                "expr": "d_in ? clamp(d_mood + 2, 0, 100) : d_mood"
+              },
+              {
+                "set": "e_mood",
+                "expr": "e_in ? clamp(e_mood + 2, 0, 100) : e_mood"
+              },
+              {
+                "set": "f_mood",
+                "expr": "f_in ? clamp(f_mood + 2, 0, 100) : f_mood"
+              },
+              {
+                "set": "g_mood",
+                "expr": "g_in ? clamp(g_mood + 2, 0, 100) : g_mood"
+              },
+              {
+                "set": "h_mood",
+                "expr": "h_in ? clamp(h_mood + 2, 0, 100) : h_mood"
+              }
+            ],
+            "inject": "[축제] 축제에는 안 가고 평소대로 일했다 — 이웃이 축제 음식을 한 바구니 싸다 줬다."
+          }
+        ],
+        "notify": "오늘은 파종제다 — 한 해 농사를 여는 날. 아침부터 마을 쪽에서 음악이 들리고, 정제소 식구들도 놀러 오라는 전갈이 왔다."
+      },
+      {
+        "id": "fest_flower",
+        "when": "(day_id == \"flower\") and day_seen != \"\" + year + day_id",
+        "effects": [
+          {
+            "set": "day_seen",
+            "expr": "\"\" + year + day_id"
+          }
+        ],
+        "timeout": 3,
+        "choices": [
+          {
+            "label": "🎪 다 같이 간다 (생산 없음 · 기분 +12 · 컨디션 +18)",
+            "when": "day_id == \"flower\"",
+            "effects": [
+              {
+                "set": "fest",
+                "expr": "true"
+              }
+            ],
+            "inject": "[축제] 오늘은 일을 쉬고 정제소 식구가 다 같이 꽃시장에 간다 — 꽃 좌판 사이를 돌아다닌다."
+          },
+          {
+            "label": "💐 가서 꽃도 산다 (한 사람에 20cr · 모두 친밀도 +2)",
+            "when": "day_id == \"flower\" and credits >= joined * 20",
+            "effects": [
+              {
+                "set": "fest",
+                "expr": "true"
+              },
+              {
+                "set": "wk_gift",
+                "expr": "wk_gift + joined * 20"
+              },
+              {
+                "set": "credits",
+                "expr": "credits - joined * 20"
+              },
+              {
+                "set": "a_int",
+                "expr": "a_in ? clamp(a_int + 2, 0, 100) : a_int"
+              },
+              {
+                "set": "b_int",
+                "expr": "b_in ? clamp(b_int + 2, 0, 100) : b_int"
+              },
+              {
+                "set": "c_int",
+                "expr": "c_in ? clamp(c_int + 2, 0, 100) : c_int"
+              },
+              {
+                "set": "d_int",
+                "expr": "d_in ? clamp(d_int + 2, 0, 100) : d_int"
+              },
+              {
+                "set": "e_int",
+                "expr": "e_in ? clamp(e_int + 2, 0, 100) : e_int"
+              },
+              {
+                "set": "f_int",
+                "expr": "f_in ? clamp(f_int + 2, 0, 100) : f_int"
+              },
+              {
+                "set": "g_int",
+                "expr": "g_in ? clamp(g_int + 2, 0, 100) : g_int"
+              },
+              {
+                "set": "h_int",
+                "expr": "h_in ? clamp(h_int + 2, 0, 100) : h_int"
+              }
+            ],
+            "inject": "[축제] 오늘은 일을 쉬고 정제소 식구가 다 같이 꽃시장에 간다 — 꽃 좌판 사이를 돌아다닌다. 매니저가 한 사람마다 어울리는 꽃을 골라 준다."
+          },
+          {
+            "label": "🏭 오늘은 일한다 (기분 +2)",
+            "effects": [
+              {
+                "set": "a_mood",
+                "expr": "a_in ? clamp(a_mood + 2, 0, 100) : a_mood"
+              },
+              {
+                "set": "b_mood",
+                "expr": "b_in ? clamp(b_mood + 2, 0, 100) : b_mood"
+              },
+              {
+                "set": "c_mood",
+                "expr": "c_in ? clamp(c_mood + 2, 0, 100) : c_mood"
+              },
+              {
+                "set": "d_mood",
+                "expr": "d_in ? clamp(d_mood + 2, 0, 100) : d_mood"
+              },
+              {
+                "set": "e_mood",
+                "expr": "e_in ? clamp(e_mood + 2, 0, 100) : e_mood"
+              },
+              {
+                "set": "f_mood",
+                "expr": "f_in ? clamp(f_mood + 2, 0, 100) : f_mood"
+              },
+              {
+                "set": "g_mood",
+                "expr": "g_in ? clamp(g_mood + 2, 0, 100) : g_mood"
+              },
+              {
+                "set": "h_mood",
+                "expr": "h_in ? clamp(h_mood + 2, 0, 100) : h_mood"
+              }
+            ],
+            "inject": "[축제] 축제에는 안 가고 평소대로 일했다 — 이웃이 축제 음식을 한 바구니 싸다 줬다."
+          }
+        ],
+        "notify": "오늘은 꽃시장다 — 마을 한가운데가 화분과 꽃다발로 덮인다. 아침부터 마을 쪽에서 음악이 들리고, 정제소 식구들도 놀러 오라는 전갈이 왔다."
+      },
+      {
+        "id": "fest_found",
+        "when": "(day_id == \"found\") and day_seen != \"\" + year + day_id",
+        "effects": [
+          {
+            "set": "day_seen",
+            "expr": "\"\" + year + day_id"
+          }
+        ],
+        "timeout": 3,
+        "choices": [
+          {
+            "label": "🎪 다 같이 간다 (생산 없음 · 기분 +12 · 컨디션 +18 · 이번 주 마을 수입 두 배)",
+            "when": "day_id == \"found\"",
+            "effects": [
+              {
+                "set": "fest",
+                "expr": "true"
+              }
+            ],
+            "inject": "[축제] 오늘은 일을 쉬고 정제소 식구가 다 같이 개척 기념일에 간다 — 긴 식탁에 마을 사람들과 섞여 앉는다."
+          },
+          {
+            "label": "🏭 오늘은 일한다 (기분 +2)",
+            "effects": [
+              {
+                "set": "a_mood",
+                "expr": "a_in ? clamp(a_mood + 2, 0, 100) : a_mood"
+              },
+              {
+                "set": "b_mood",
+                "expr": "b_in ? clamp(b_mood + 2, 0, 100) : b_mood"
+              },
+              {
+                "set": "c_mood",
+                "expr": "c_in ? clamp(c_mood + 2, 0, 100) : c_mood"
+              },
+              {
+                "set": "d_mood",
+                "expr": "d_in ? clamp(d_mood + 2, 0, 100) : d_mood"
+              },
+              {
+                "set": "e_mood",
+                "expr": "e_in ? clamp(e_mood + 2, 0, 100) : e_mood"
+              },
+              {
+                "set": "f_mood",
+                "expr": "f_in ? clamp(f_mood + 2, 0, 100) : f_mood"
+              },
+              {
+                "set": "g_mood",
+                "expr": "g_in ? clamp(g_mood + 2, 0, 100) : g_mood"
+              },
+              {
+                "set": "h_mood",
+                "expr": "h_in ? clamp(h_mood + 2, 0, 100) : h_mood"
+              }
+            ],
+            "inject": "[축제] 축제에는 안 가고 평소대로 일했다 — 이웃이 축제 음식을 한 바구니 싸다 줬다."
+          }
+        ],
+        "notify": "오늘은 개척 기념일다 — 첫 개척선이 벨드라에 내린 날. 밀브룩의 생일이다. 아침부터 마을 쪽에서 음악이 들리고, 정제소 식구들도 놀러 오라는 전갈이 왔다."
+      },
+      {
+        "id": "fest_water",
+        "when": "(day_id == \"water\") and day_seen != \"\" + year + day_id",
+        "effects": [
+          {
+            "set": "day_seen",
+            "expr": "\"\" + year + day_id"
+          }
+        ],
+        "timeout": 3,
+        "choices": [
+          {
+            "label": "🎪 다 같이 간다 (생산 없음 · 기분 +12 · 컨디션 +18 · 컨디션 +15 더)",
+            "when": "day_id == \"water\"",
+            "effects": [
+              {
+                "set": "fest",
+                "expr": "true"
+              },
+              {
+                "set": "a_cond",
+                "expr": "a_in ? clamp(a_cond + 15, 0, 100) : a_cond"
+              },
+              {
+                "set": "b_cond",
+                "expr": "b_in ? clamp(b_cond + 15, 0, 100) : b_cond"
+              },
+              {
+                "set": "c_cond",
+                "expr": "c_in ? clamp(c_cond + 15, 0, 100) : c_cond"
+              },
+              {
+                "set": "d_cond",
+                "expr": "d_in ? clamp(d_cond + 15, 0, 100) : d_cond"
+              },
+              {
+                "set": "e_cond",
+                "expr": "e_in ? clamp(e_cond + 15, 0, 100) : e_cond"
+              },
+              {
+                "set": "f_cond",
+                "expr": "f_in ? clamp(f_cond + 15, 0, 100) : f_cond"
+              },
+              {
+                "set": "g_cond",
+                "expr": "g_in ? clamp(g_cond + 15, 0, 100) : g_cond"
+              },
+              {
+                "set": "h_cond",
+                "expr": "h_in ? clamp(h_cond + 15, 0, 100) : h_cond"
+              }
+            ],
+            "inject": "[축제] 오늘은 일을 쉬고 정제소 식구가 다 같이 물놀이 축제에 간다 — 온종일 물을 맞는다."
+          },
+          {
+            "label": "🏭 오늘은 일한다 (기분 +2)",
+            "effects": [
+              {
+                "set": "a_mood",
+                "expr": "a_in ? clamp(a_mood + 2, 0, 100) : a_mood"
+              },
+              {
+                "set": "b_mood",
+                "expr": "b_in ? clamp(b_mood + 2, 0, 100) : b_mood"
+              },
+              {
+                "set": "c_mood",
+                "expr": "c_in ? clamp(c_mood + 2, 0, 100) : c_mood"
+              },
+              {
+                "set": "d_mood",
+                "expr": "d_in ? clamp(d_mood + 2, 0, 100) : d_mood"
+              },
+              {
+                "set": "e_mood",
+                "expr": "e_in ? clamp(e_mood + 2, 0, 100) : e_mood"
+              },
+              {
+                "set": "f_mood",
+                "expr": "f_in ? clamp(f_mood + 2, 0, 100) : f_mood"
+              },
+              {
+                "set": "g_mood",
+                "expr": "g_in ? clamp(g_mood + 2, 0, 100) : g_mood"
+              },
+              {
+                "set": "h_mood",
+                "expr": "h_in ? clamp(h_mood + 2, 0, 100) : h_mood"
+              }
+            ],
+            "inject": "[축제] 축제에는 안 가고 평소대로 일했다 — 이웃이 축제 음식을 한 바구니 싸다 줬다."
+          }
+        ],
+        "notify": "오늘은 물놀이 축제다 — 소방차가 온 마을에 물을 뿌린다. 아침부터 마을 쪽에서 음악이 들리고, 정제소 식구들도 놀러 오라는 전갈이 왔다."
+      },
+      {
+        "id": "fest_harvest",
+        "when": "(day_id == \"harvest\") and day_seen != \"\" + year + day_id",
+        "effects": [
+          {
+            "set": "day_seen",
+            "expr": "\"\" + year + day_id"
+          }
+        ],
+        "timeout": 3,
+        "choices": [
+          {
+            "label": "🎪 다 같이 간다 (생산 없음 · 기분 +12 · 컨디션 +18 · 기분 +8 더)",
+            "when": "day_id == \"harvest\"",
+            "effects": [
+              {
+                "set": "fest",
+                "expr": "true"
+              },
+              {
+                "set": "a_mood",
+                "expr": "a_in ? clamp(a_mood + 8, 0, 100) : a_mood"
+              },
+              {
+                "set": "b_mood",
+                "expr": "b_in ? clamp(b_mood + 8, 0, 100) : b_mood"
+              },
+              {
+                "set": "c_mood",
+                "expr": "c_in ? clamp(c_mood + 8, 0, 100) : c_mood"
+              },
+              {
+                "set": "d_mood",
+                "expr": "d_in ? clamp(d_mood + 8, 0, 100) : d_mood"
+              },
+              {
+                "set": "e_mood",
+                "expr": "e_in ? clamp(e_mood + 8, 0, 100) : e_mood"
+              },
+              {
+                "set": "f_mood",
+                "expr": "f_in ? clamp(f_mood + 8, 0, 100) : f_mood"
+              },
+              {
+                "set": "g_mood",
+                "expr": "g_in ? clamp(g_mood + 8, 0, 100) : g_mood"
+              },
+              {
+                "set": "h_mood",
+                "expr": "h_in ? clamp(h_mood + 8, 0, 100) : h_mood"
+              }
+            ],
+            "inject": "[축제] 오늘은 일을 쉬고 정제소 식구가 다 같이 수확제에 간다 — 정제소에서 가져간 것도 상에 올린다."
+          },
+          {
+            "label": "🏭 오늘은 일한다 (기분 +2)",
+            "effects": [
+              {
+                "set": "a_mood",
+                "expr": "a_in ? clamp(a_mood + 2, 0, 100) : a_mood"
+              },
+              {
+                "set": "b_mood",
+                "expr": "b_in ? clamp(b_mood + 2, 0, 100) : b_mood"
+              },
+              {
+                "set": "c_mood",
+                "expr": "c_in ? clamp(c_mood + 2, 0, 100) : c_mood"
+              },
+              {
+                "set": "d_mood",
+                "expr": "d_in ? clamp(d_mood + 2, 0, 100) : d_mood"
+              },
+              {
+                "set": "e_mood",
+                "expr": "e_in ? clamp(e_mood + 2, 0, 100) : e_mood"
+              },
+              {
+                "set": "f_mood",
+                "expr": "f_in ? clamp(f_mood + 2, 0, 100) : f_mood"
+              },
+              {
+                "set": "g_mood",
+                "expr": "g_in ? clamp(g_mood + 2, 0, 100) : g_mood"
+              },
+              {
+                "set": "h_mood",
+                "expr": "h_in ? clamp(h_mood + 2, 0, 100) : h_mood"
+              }
+            ],
+            "inject": "[축제] 축제에는 안 가고 평소대로 일했다 — 이웃이 축제 음식을 한 바구니 싸다 줬다."
+          }
+        ],
+        "notify": "오늘은 수확제다 — 한 해의 가장 큰 잔치. 거둔 것을 한 상에 올린다. 아침부터 마을 쪽에서 음악이 들리고, 정제소 식구들도 놀러 오라는 전갈이 왔다."
+      },
+      {
+        "id": "fest_fair",
+        "when": "(day_id == \"fair\") and day_seen != \"\" + year + day_id",
+        "effects": [
+          {
+            "set": "day_seen",
+            "expr": "\"\" + year + day_id"
+          }
+        ],
+        "timeout": 3,
+        "choices": [
+          {
+            "label": "🎪 다 같이 간다 (생산 없음 · 기분 +12 · 컨디션 +18 · 제일 좋은 품목을 내놓는다)",
+            "when": "day_id == \"fair\"",
+            "effects": [
+              {
+                "set": "fest",
+                "expr": "true"
+              },
+              {
+                "set": "fair_item",
+                "expr": "fair_best"
+              },
+              {
+                "set": "fair_place",
+                "expr": "fair_score >= 102 ? 1 : (fair_score >= 94 ? 2 : (fair_score >= 84 ? 3 : 4))"
+              },
+              {
+                "set": "credits",
+                "expr": "credits + fair_prize"
+              },
+              {
+                "set": "wk_etc",
+                "expr": "wk_etc + fair_prize"
+              },
+              {
+                "set": "fame",
+                "expr": "fame + fair_fame"
+              }
+            ],
+            "inject": "[축제] 오늘은 일을 쉬고 정제소 식구가 다 같이 섹터 7 품평회에 간다 — 정제소에서 제일 잘된 것을 심사대에 올린다. 등수는 현황의 품평회 줄을 따른다."
+          },
+          {
+            "label": "🏭 오늘은 일한다 (기분 +2)",
+            "effects": [
+              {
+                "set": "a_mood",
+                "expr": "a_in ? clamp(a_mood + 2, 0, 100) : a_mood"
+              },
+              {
+                "set": "b_mood",
+                "expr": "b_in ? clamp(b_mood + 2, 0, 100) : b_mood"
+              },
+              {
+                "set": "c_mood",
+                "expr": "c_in ? clamp(c_mood + 2, 0, 100) : c_mood"
+              },
+              {
+                "set": "d_mood",
+                "expr": "d_in ? clamp(d_mood + 2, 0, 100) : d_mood"
+              },
+              {
+                "set": "e_mood",
+                "expr": "e_in ? clamp(e_mood + 2, 0, 100) : e_mood"
+              },
+              {
+                "set": "f_mood",
+                "expr": "f_in ? clamp(f_mood + 2, 0, 100) : f_mood"
+              },
+              {
+                "set": "g_mood",
+                "expr": "g_in ? clamp(g_mood + 2, 0, 100) : g_mood"
+              },
+              {
+                "set": "h_mood",
+                "expr": "h_in ? clamp(h_mood + 2, 0, 100) : h_mood"
+              }
+            ],
+            "inject": "[축제] 축제에는 안 가고 평소대로 일했다 — 이웃이 축제 음식을 한 바구니 싸다 줬다."
+          }
+        ],
+        "notify": "오늘은 섹터 7 품평회다 — 이웃 마을까지 모여 올해 가장 좋은 것을 가린다. 아침부터 마을 쪽에서 음악이 들리고, 정제소 식구들도 놀러 오라는 전갈이 왔다."
+      },
+      {
+        "id": "fest_wine",
+        "when": "(day_id == \"wine\") and day_seen != \"\" + year + day_id",
+        "effects": [
+          {
+            "set": "day_seen",
+            "expr": "\"\" + year + day_id"
+          }
+        ],
+        "timeout": 3,
+        "choices": [
+          {
+            "label": "🎪 다 같이 간다 (생산 없음 · 기분 +12 · 컨디션 +18 · 명성 +10)",
+            "when": "day_id == \"wine\"",
+            "effects": [
+              {
+                "set": "fest",
+                "expr": "true"
+              },
+              {
+                "set": "fame",
+                "expr": "fame + 10"
+              }
+            ],
+            "inject": "[축제] 오늘은 일을 쉬고 정제소 식구가 다 같이 햇술 여는 날에 간다 — 잡화점 앞 술통 곁에서 브램 머서와 잔을 부딪친다."
+          },
+          {
+            "label": "🏭 오늘은 일한다 (기분 +2)",
+            "effects": [
+              {
+                "set": "a_mood",
+                "expr": "a_in ? clamp(a_mood + 2, 0, 100) : a_mood"
+              },
+              {
+                "set": "b_mood",
+                "expr": "b_in ? clamp(b_mood + 2, 0, 100) : b_mood"
+              },
+              {
+                "set": "c_mood",
+                "expr": "c_in ? clamp(c_mood + 2, 0, 100) : c_mood"
+              },
+              {
+                "set": "d_mood",
+                "expr": "d_in ? clamp(d_mood + 2, 0, 100) : d_mood"
+              },
+              {
+                "set": "e_mood",
+                "expr": "e_in ? clamp(e_mood + 2, 0, 100) : e_mood"
+              },
+              {
+                "set": "f_mood",
+                "expr": "f_in ? clamp(f_mood + 2, 0, 100) : f_mood"
+              },
+              {
+                "set": "g_mood",
+                "expr": "g_in ? clamp(g_mood + 2, 0, 100) : g_mood"
+              },
+              {
+                "set": "h_mood",
+                "expr": "h_in ? clamp(h_mood + 2, 0, 100) : h_mood"
+              }
+            ],
+            "inject": "[축제] 축제에는 안 가고 평소대로 일했다 — 이웃이 축제 음식을 한 바구니 싸다 줬다."
+          }
+        ],
+        "notify": "오늘은 햇술 여는 날다 — 브램 머서가 한 해에 한 번 웃는 날. 아침부터 마을 쪽에서 음악이 들리고, 정제소 식구들도 놀러 오라는 전갈이 왔다."
+      },
+      {
+        "id": "fest_snow",
+        "when": "(day_id == \"snow\") and day_seen != \"\" + year + day_id",
+        "effects": [
+          {
+            "set": "day_seen",
+            "expr": "\"\" + year + day_id"
+          }
+        ],
+        "timeout": 3,
+        "choices": [
+          {
+            "label": "🎪 다 같이 간다 (생산 없음 · 기분 +12 · 컨디션 +18 · 컨디션 +12 더)",
+            "when": "day_id == \"snow\"",
+            "effects": [
+              {
+                "set": "fest",
+                "expr": "true"
+              },
+              {
+                "set": "a_cond",
+                "expr": "a_in ? clamp(a_cond + 12, 0, 100) : a_cond"
+              },
+              {
+                "set": "b_cond",
+                "expr": "b_in ? clamp(b_cond + 12, 0, 100) : b_cond"
+              },
+              {
+                "set": "c_cond",
+                "expr": "c_in ? clamp(c_cond + 12, 0, 100) : c_cond"
+              },
+              {
+                "set": "d_cond",
+                "expr": "d_in ? clamp(d_cond + 12, 0, 100) : d_cond"
+              },
+              {
+                "set": "e_cond",
+                "expr": "e_in ? clamp(e_cond + 12, 0, 100) : e_cond"
+              },
+              {
+                "set": "f_cond",
+                "expr": "f_in ? clamp(f_cond + 12, 0, 100) : f_cond"
+              },
+              {
+                "set": "g_cond",
+                "expr": "g_in ? clamp(g_cond + 12, 0, 100) : g_cond"
+              },
+              {
+                "set": "h_cond",
+                "expr": "h_in ? clamp(h_cond + 12, 0, 100) : h_cond"
+              }
+            ],
+            "inject": "[축제] 오늘은 일을 쉬고 정제소 식구가 다 같이 눈꽃 축제에 간다 — 화톳불 곁에서 눈 조각을 구경한다."
+          },
+          {
+            "label": "🏭 오늘은 일한다 (기분 +2)",
+            "effects": [
+              {
+                "set": "a_mood",
+                "expr": "a_in ? clamp(a_mood + 2, 0, 100) : a_mood"
+              },
+              {
+                "set": "b_mood",
+                "expr": "b_in ? clamp(b_mood + 2, 0, 100) : b_mood"
+              },
+              {
+                "set": "c_mood",
+                "expr": "c_in ? clamp(c_mood + 2, 0, 100) : c_mood"
+              },
+              {
+                "set": "d_mood",
+                "expr": "d_in ? clamp(d_mood + 2, 0, 100) : d_mood"
+              },
+              {
+                "set": "e_mood",
+                "expr": "e_in ? clamp(e_mood + 2, 0, 100) : e_mood"
+              },
+              {
+                "set": "f_mood",
+                "expr": "f_in ? clamp(f_mood + 2, 0, 100) : f_mood"
+              },
+              {
+                "set": "g_mood",
+                "expr": "g_in ? clamp(g_mood + 2, 0, 100) : g_mood"
+              },
+              {
+                "set": "h_mood",
+                "expr": "h_in ? clamp(h_mood + 2, 0, 100) : h_mood"
+              }
+            ],
+            "inject": "[축제] 축제에는 안 가고 평소대로 일했다 — 이웃이 축제 음식을 한 바구니 싸다 줬다."
+          }
+        ],
+        "notify": "오늘은 눈꽃 축제다 — 눈 조각이 서고 화톳불이 줄지어 탄다. 아침부터 마을 쪽에서 음악이 들리고, 정제소 식구들도 놀러 오라는 전갈이 왔다."
+      },
+      {
+        "id": "big_moon",
+        "when": "(day_id == \"moon\") and day_seen != \"\" + year + day_id",
+        "effects": [
+          {
+            "set": "day_seen",
+            "expr": "\"\" + year + day_id"
+          }
+        ],
+        "notify": "오늘은 온달절, 이틀 연휴의 첫날이다 — 고리 행성이 가장 둥글게 차는 밤. 흩어진 식구가 모인다."
+      },
+      {
+        "id": "big_xmas",
+        "when": "(day_id == \"xmas\") and day_seen != \"\" + year + day_id",
+        "effects": [
+          {
+            "set": "day_seen",
+            "expr": "\"\" + year + day_id"
+          }
+        ],
+        "notify": "오늘은 성탄절, 이틀 연휴의 첫날이다 — 난로 곁에서 선물을 주고받는다."
+      },
+      {
+        "id": "big_new",
+        "when": "(day_id == \"new\") and day_seen != \"\" + year + day_id",
+        "effects": [
+          {
+            "set": "day_seen",
+            "expr": "\"\" + year + day_id"
+          }
+        ],
+        "notify": "오늘은 새해다 — 첫 해가 정제소 굴뚝 위로 뜬다."
+      },
+      {
+        "id": "big_ring",
+        "when": "(day_id == \"ring\") and day_seen != \"\" + year + day_id",
+        "effects": [
+          {
+            "set": "day_seen",
+            "expr": "\"\" + year + day_id"
+          }
+        ],
+        "notify": "오늘은 고리설, 사흘 연휴의 첫날이다 — 고리 행성이 한 바퀴를 마치는 날. 뜨거운 떡국과 새해 인사."
+      },
+      {
+        "id": "first_birth",
+        "when": "begun and ((start_who == \"아즈키\" and a_birth == \"\") or (start_who == \"카나타\" and b_birth == \"\") or (start_who == \"아쿠아\" and c_birth == \"\") or (start_who == \"초텐쨩\" and d_birth == \"\") or (start_who == \"슈엔\" and e_birth == \"\") or (start_who == \"푸리나\" and f_birth == \"\") or (start_who == \"반디\" and g_birth == \"\") or (start_who == \"카멜리아\" and h_birth == \"\"))",
+        "once": true,
+        "effects": [
+          {
+            "set": "a_birth",
+            "expr": "start_who == \"아즈키\" and a_birth == \"\" ? took : a_birth"
+          },
+          {
+            "set": "b_birth",
+            "expr": "start_who == \"카나타\" and b_birth == \"\" ? took : b_birth"
+          },
+          {
+            "set": "c_birth",
+            "expr": "start_who == \"아쿠아\" and c_birth == \"\" ? took : c_birth"
+          },
+          {
+            "set": "d_birth",
+            "expr": "start_who == \"초텐쨩\" and d_birth == \"\" ? took : d_birth"
+          },
+          {
+            "set": "e_birth",
+            "expr": "start_who == \"슈엔\" and e_birth == \"\" ? took : e_birth"
+          },
+          {
+            "set": "f_birth",
+            "expr": "start_who == \"푸리나\" and f_birth == \"\" ? took : f_birth"
+          },
+          {
+            "set": "g_birth",
+            "expr": "start_who == \"반디\" and g_birth == \"\" ? took : g_birth"
+          },
+          {
+            "set": "h_birth",
+            "expr": "start_who == \"카멜리아\" and h_birth == \"\" ? took : h_birth"
+          }
+        ]
+      },
+      {
+        "id": "my_day",
+        "when": "has(day_ids, \"my_day\") and my_seen != year",
+        "effects": [
+          {
+            "set": "my_seen",
+            "expr": "year"
+          },
+          {
+            "set": "a_mood",
+            "expr": "a_in ? clamp(a_mood + 8, 0, 100) : a_mood"
+          },
+          {
+            "set": "b_mood",
+            "expr": "b_in ? clamp(b_mood + 8, 0, 100) : b_mood"
+          },
+          {
+            "set": "c_mood",
+            "expr": "c_in ? clamp(c_mood + 8, 0, 100) : c_mood"
+          },
+          {
+            "set": "d_mood",
+            "expr": "d_in ? clamp(d_mood + 8, 0, 100) : d_mood"
+          },
+          {
+            "set": "e_mood",
+            "expr": "e_in ? clamp(e_mood + 8, 0, 100) : e_mood"
+          },
+          {
+            "set": "f_mood",
+            "expr": "f_in ? clamp(f_mood + 8, 0, 100) : f_mood"
+          },
+          {
+            "set": "g_mood",
+            "expr": "g_in ? clamp(g_mood + 8, 0, 100) : g_mood"
+          },
+          {
+            "set": "h_mood",
+            "expr": "h_in ? clamp(h_mood + 8, 0, 100) : h_mood"
+          },
+          {
+            "set": "it_cake",
+            "expr": "min(it_cake + 1, 9)"
+          }
+        ],
+        "notify": "오늘은 매니저의 생일이다 — 식구들이 아침부터 서로 눈짓을 하더니, 몰래 구운 케이크를 들고 나왔다. 사람마다 그 사람다운 축하를 그려라."
+      },
+      {
+        "id": "reply_day",
+        "when": "(day_id == \"reply\" and (a_choco or b_choco or c_choco or d_choco or e_choco or f_choco or g_choco or h_choco)) and day_seen != \"\" + year + day_id",
+        "effects": [
+          {
+            "set": "day_seen",
+            "expr": "\"\" + year + day_id"
+          },
+          {
+            "set": "a_int",
+            "expr": "a_choco ? clamp(a_int + 3, 0, 100) : a_int"
+          },
+          {
+            "set": "b_int",
+            "expr": "b_choco ? clamp(b_int + 3, 0, 100) : b_int"
+          },
+          {
+            "set": "c_int",
+            "expr": "c_choco ? clamp(c_int + 3, 0, 100) : c_int"
+          },
+          {
+            "set": "d_int",
+            "expr": "d_choco ? clamp(d_int + 3, 0, 100) : d_int"
+          },
+          {
+            "set": "e_int",
+            "expr": "e_choco ? clamp(e_int + 3, 0, 100) : e_int"
+          },
+          {
+            "set": "f_int",
+            "expr": "f_choco ? clamp(f_int + 3, 0, 100) : f_int"
+          },
+          {
+            "set": "g_int",
+            "expr": "g_choco ? clamp(g_int + 3, 0, 100) : g_int"
+          },
+          {
+            "set": "h_int",
+            "expr": "h_choco ? clamp(h_int + 3, 0, 100) : h_int"
+          },
+          {
+            "set": "it_cookie",
+            "expr": "min(it_cookie + (a_choco ? 1 : 0) + (b_choco ? 1 : 0) + (c_choco ? 1 : 0) + (d_choco ? 1 : 0) + (e_choco ? 1 : 0) + (f_choco ? 1 : 0) + (g_choco ? 1 : 0) + (h_choco ? 1 : 0), 9)"
+          },
+          {
+            "set": "a_choco",
+            "expr": "false"
+          },
+          {
+            "set": "b_choco",
+            "expr": "false"
+          },
+          {
+            "set": "c_choco",
+            "expr": "false"
+          },
+          {
+            "set": "d_choco",
+            "expr": "false"
+          },
+          {
+            "set": "e_choco",
+            "expr": "false"
+          },
+          {
+            "set": "f_choco",
+            "expr": "false"
+          },
+          {
+            "set": "g_choco",
+            "expr": "false"
+          },
+          {
+            "set": "h_choco",
+            "expr": "false"
+          }
+        ],
+        "notify": "지난달 매니저에게 초콜릿을 받은 식구가 저마다 답례를 들고 왔다 — 손수 구운 쿠키다."
       },
       {
         "id": "first_news",
@@ -16932,56 +19310,96 @@
         "id": "a_wake",
         "when": "a_in and start_who != \"아즈키\"",
         "once": true,
-        "effects": [],
+        "effects": [
+          {
+            "set": "a_birth",
+            "expr": "year + \"-\" + month + \"-\" + dom"
+          }
+        ],
         "notify": "배양조의 물이 빠지고 아즈키가 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
       },
       {
         "id": "b_wake",
         "when": "b_in and start_who != \"카나타\"",
         "once": true,
-        "effects": [],
+        "effects": [
+          {
+            "set": "b_birth",
+            "expr": "year + \"-\" + month + \"-\" + dom"
+          }
+        ],
         "notify": "배양조의 물이 빠지고 카나타가 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
       },
       {
         "id": "c_wake",
         "when": "c_in and start_who != \"아쿠아\"",
         "once": true,
-        "effects": [],
+        "effects": [
+          {
+            "set": "c_birth",
+            "expr": "year + \"-\" + month + \"-\" + dom"
+          }
+        ],
         "notify": "배양조의 물이 빠지고 아쿠아가 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
       },
       {
         "id": "d_wake",
         "when": "d_in and start_who != \"초텐쨩\"",
         "once": true,
-        "effects": [],
+        "effects": [
+          {
+            "set": "d_birth",
+            "expr": "year + \"-\" + month + \"-\" + dom"
+          }
+        ],
         "notify": "배양조의 물이 빠지고 초텐쨩이 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
       },
       {
         "id": "e_wake",
         "when": "e_in and start_who != \"슈엔\"",
         "once": true,
-        "effects": [],
+        "effects": [
+          {
+            "set": "e_birth",
+            "expr": "year + \"-\" + month + \"-\" + dom"
+          }
+        ],
         "notify": "배양조의 물이 빠지고 슈엔이 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
       },
       {
         "id": "f_wake",
         "when": "f_in and start_who != \"푸리나\"",
         "once": true,
-        "effects": [],
+        "effects": [
+          {
+            "set": "f_birth",
+            "expr": "year + \"-\" + month + \"-\" + dom"
+          }
+        ],
         "notify": "배양조의 물이 빠지고 푸리나가 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
       },
       {
         "id": "g_wake",
         "when": "g_in and start_who != \"반디\"",
         "once": true,
-        "effects": [],
+        "effects": [
+          {
+            "set": "g_birth",
+            "expr": "year + \"-\" + month + \"-\" + dom"
+          }
+        ],
         "notify": "배양조의 물이 빠지고 반디가 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
       },
       {
         "id": "h_wake",
         "when": "h_in and start_who != \"카멜리아\"",
         "once": true,
-        "effects": [],
+        "effects": [
+          {
+            "set": "h_birth",
+            "expr": "year + \"-\" + month + \"-\" + dom"
+          }
+        ],
         "notify": "배양조의 물이 빠지고 카멜리아가 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
       },
       {
@@ -17066,6 +19484,11 @@
           },
           {
             "var": "week"
+          },
+          {
+            "var": "next_day",
+            "label": "달력",
+            "showWhen": "next_day != \"\""
           },
           {
             "var": "dish_today"
@@ -17647,14 +20070,17 @@
     ]
   },
   "promptState": {
-    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n몸과 날씨: {sky_note}\n{a_in ? \"아즈키: 오늘 \" + a_now + \" · 컨디션 \" + a_cond + \" · 기분 \" + a_mood + \" · 포만 \" + a_sat + \" · 친밀도 \" + a_int + \" · 담당 숙련도 \" + a_skill + \" · 지난 하루 \" + a_say : \"\"}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 친밀도 \" + b_int + \" · 담당 숙련도 \" + b_skill + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 친밀도 \" + c_int + \" · 담당 숙련도 \" + c_skill + \" · 지난 하루 \" + c_say : \"\"}\n{d_in ? \"초텐쨩: 오늘 \" + d_now + \" · 컨디션 \" + d_cond + \" · 기분 \" + d_mood + \" · 포만 \" + d_sat + \" · 친밀도 \" + d_int + \" · 담당 숙련도 \" + d_skill + \" · 지난 하루 \" + d_say : \"\"}\n{e_in ? \"슈엔: 오늘 \" + e_now + \" · 컨디션 \" + e_cond + \" · 기분 \" + e_mood + \" · 포만 \" + e_sat + \" · 친밀도 \" + e_int + \" · 담당 숙련도 \" + e_skill + \" · 지난 하루 \" + e_say : \"\"}\n{f_in ? \"푸리나: 오늘 \" + f_now + \" · 컨디션 \" + f_cond + \" · 기분 \" + f_mood + \" · 포만 \" + f_sat + \" · 친밀도 \" + f_int + \" · 담당 숙련도 \" + f_skill + \" · 지난 하루 \" + f_say : \"\"}\n{g_in ? \"반디: 오늘 \" + g_now + \" · 컨디션 \" + g_cond + \" · 기분 \" + g_mood + \" · 포만 \" + g_sat + \" · 친밀도 \" + g_int + \" · 담당 숙련도 \" + g_skill + \" · 지난 하루 \" + g_say : \"\"}\n{h_in ? \"카멜리아: 오늘 \" + h_now + \" · 컨디션 \" + h_cond + \" · 기분 \" + h_mood + \" · 포만 \" + h_sat + \" · 친밀도 \" + h_int + \" · 담당 숙련도 \" + h_skill + \" · 지난 하루 \" + h_say : \"\"}\n창고(팔 것): 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg / 먹을 것: 사료 {feed}포대 · 콩 {bean} 사탕무 {beet} 채소 {veg} 계란 {egg} 고기 {meat}{parcel != \"\" ? \" / 오늘 아침 온 택배: \" + parcel : \"\"}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name} · 배양조 {grow_label}\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? \" · 공과금 고지서 \" + owed + \"cr\" : \"\"} · 연체 {late}회{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: 이달 {market} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{news != \"\" ? \"소식: \" + news : \"\"}\n{cast_got > 0 ? \"지난밤 정산: 방송 후원 \" + cast_got + \"cr이 들어왔다\" : \"\"}\n{cast_goal > 0 ? \"휴게실에 시청자들이 보내 준 것: \" + cast_items : \"\"}",
-    "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[메신저] 정제소 식구와 거래처는 낡은 벽 단말의 메신저로도 연락한다 — 오간 톡은 [메신저]에 적힌 것만 사실이다.\n[마을] 밀브룩에서 갈 수 있는 곳은 현황에 적힌 곳뿐이다 — 거기 없는 시설은 아직 생기지 않았다. 쉬는 날 나들이는 현황대로 다녀온 것으로 친다.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
+    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n몸과 날씨: {sky_note}\n{a_in ? \"아즈키: 오늘 \" + a_now + \" · 컨디션 \" + a_cond + \" · 기분 \" + a_mood + \" · 포만 \" + a_sat + \" · 친밀도 \" + a_int + \" · 담당 숙련도 \" + a_skill + \" · 지난 하루 \" + a_say : \"\"}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 친밀도 \" + b_int + \" · 담당 숙련도 \" + b_skill + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 친밀도 \" + c_int + \" · 담당 숙련도 \" + c_skill + \" · 지난 하루 \" + c_say : \"\"}\n{d_in ? \"초텐쨩: 오늘 \" + d_now + \" · 컨디션 \" + d_cond + \" · 기분 \" + d_mood + \" · 포만 \" + d_sat + \" · 친밀도 \" + d_int + \" · 담당 숙련도 \" + d_skill + \" · 지난 하루 \" + d_say : \"\"}\n{e_in ? \"슈엔: 오늘 \" + e_now + \" · 컨디션 \" + e_cond + \" · 기분 \" + e_mood + \" · 포만 \" + e_sat + \" · 친밀도 \" + e_int + \" · 담당 숙련도 \" + e_skill + \" · 지난 하루 \" + e_say : \"\"}\n{f_in ? \"푸리나: 오늘 \" + f_now + \" · 컨디션 \" + f_cond + \" · 기분 \" + f_mood + \" · 포만 \" + f_sat + \" · 친밀도 \" + f_int + \" · 담당 숙련도 \" + f_skill + \" · 지난 하루 \" + f_say : \"\"}\n{g_in ? \"반디: 오늘 \" + g_now + \" · 컨디션 \" + g_cond + \" · 기분 \" + g_mood + \" · 포만 \" + g_sat + \" · 친밀도 \" + g_int + \" · 담당 숙련도 \" + g_skill + \" · 지난 하루 \" + g_say : \"\"}\n{h_in ? \"카멜리아: 오늘 \" + h_now + \" · 컨디션 \" + h_cond + \" · 기분 \" + h_mood + \" · 포만 \" + h_sat + \" · 친밀도 \" + h_int + \" · 담당 숙련도 \" + h_skill + \" · 지난 하루 \" + h_say : \"\"}\n창고(팔 것): 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg / 먹을 것: 사료 {feed}포대 · 콩 {bean} 사탕무 {beet} 채소 {veg} 계란 {egg} 고기 {meat}{parcel != \"\" ? \" / 오늘 아침 온 택배: \" + parcel : \"\"}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name} · 배양조 {grow_label}\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? \" · 공과금 고지서 \" + owed + \"cr\" : \"\"} · 연체 {late}회{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: 이달 {market} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n{day_say != \"\" or day_soon != \"\" or fair_say != \"\" ? \"달력: \" + (day_say != \"\" ? \"오늘 \" + day_say : \"\") + (fair_say != \"\" ? \" · 품평회 \" + fair_say : \"\") + (day_say != \"\" and day_soon != \"\" ? \" / \" : \"\") + (day_soon != \"\" ? \"이레 안 \" + day_soon : \"\") : \"\"}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{news != \"\" ? \"소식: \" + news : \"\"}\n{cast_got > 0 ? \"지난밤 정산: 방송 후원 \" + cast_got + \"cr이 들어왔다\" : \"\"}\n{cast_goal > 0 ? \"휴게실에 시청자들이 보내 준 것: \" + cast_items : \"\"}",
+    "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[메신저] 정제소 식구와 거래처는 낡은 벽 단말의 메신저로도 연락한다 — 오간 톡은 [메신저]에 적힌 것만 사실이다.\n[달력] 오늘이 무슨 날인지와 이레 안의 일은 현황의 달력 줄에 있는 것만 사실이다. 다가오는 명절과 생일, 약속은 자연스럽게 말에 섞되 날짜를 지어내지 마라.\n[마을] 밀브룩에서 갈 수 있는 곳은 현황에 적힌 곳뿐이다 — 거기 없는 시설은 아직 생기지 않았다. 쉬는 날 나들이는 현황대로 다녀온 것으로 친다.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
   },
   "updater": {
     "allow": [
       {
         "id": "skip_min",
         "maxGain": 720
+      },
+      {
+        "id": "plans"
       },
       {
         "id": "location",
@@ -17886,6 +20312,10 @@
         ]
       },
       "times": [
+        {
+          "word": "night",
+          "when": "day_id == \"eclipse\" and hour >= 9 and hour < 17"
+        },
         {
           "word": "dawn",
           "when": "location == \"숙소\" and hour >= 5 and hour < 8 and (weather == \"맑음\" or weather == \"흐림\")"
@@ -18685,6 +21115,54 @@
       {
         "when": "start_who == \"아즈키\"",
         "cue": "휴게실",
+        "img": "azki.nude.smile",
+        "text": "<span class=\"vn-say\">“축제와 명절은 [달력]에 적혀 있어요. 휴일은 한 해에 스무 날쯤이고, 그날은 다 같이 쉬어요. 축제 앞 일요일 두 번은 대목이라 웃돈이 붙으니 미리 모아 두면 좋아요. 매니저님 생일도… 달력에서 알려 주세요. 꼭 기억할게요.”</span>"
+      },
+      {
+        "when": "start_who == \"카나타\"",
+        "cue": "휴게실",
+        "img": "kanata.nude.joyful",
+        "text": "<span class=\"vn-say\">“축제랑 명절은 [달력]에 다 있어요! 쉬는 날이 한 해에 스무 날이나 돼요, 굉장하죠? 축제 앞 일요일 두 번은 대목이라 더 비싸게 팔려요. 아, 매니저 생일도 달력에서 눌러 주세요! 안 알려 주면 진짜 섭섭해요!”</span>"
+      },
+      {
+        "when": "start_who == \"아쿠아\"",
+        "cue": "휴게실",
+        "img": "aqua.nude.lovestruck",
+        "text": "<span class=\"vn-say\">“[달력]을 봐! 축제에 명절에, 쉬는 날이 한 해에 스무 날이야. 축제 앞 일요일 두 번은 대목이라 값이 오르니까 모아 뒀다 팔아. 그리고 네 생일도 거기 적어 둬. 이 아쿠아가 특별히 축하해 줄 테니까!”</span>"
+      },
+      {
+        "when": "start_who == \"초텐쨩\"",
+        "cue": "휴게실",
+        "img": "kangel.nude.joyful",
+        "text": "<span class=\"vn-say\">“축제랑 명절은 [달력]에서 봐. 휴일이 한 해에 스무 날이라니, 여기 천국 아니야? 축제 앞 일요일 두 번은 대목이라 비싸게 팔리니까 모아 두고. 네 생일도 눌러 줘. 그런 날 혼자 두면… 안 되잖아?”</span>"
+      },
+      {
+        "when": "start_who == \"슈엔\"",
+        "cue": "휴게실",
+        "img": "syuen.nude.determined",
+        "text": "<span class=\"vn-say\">“축제와 명절은 [달력]에 다 정리해 놨어. 휴일이 한 해에 스무 날이나 된다고! …뭐, 쉬어야 능률이 오르니까. 축제 앞 일요일 두 번은 대목이야, 재고를 쌓아 뒀다가 비싸게 팔아. 네 생일도 적어 둬. 일정 관리 차원이야!”</span>"
+      },
+      {
+        "when": "start_who == \"푸리나\"",
+        "cue": "휴게실",
+        "img": "furina.nude.joyful",
+        "text": "<span class=\"vn-say\">“공연 일정은 [달력]에! 축제에 명절에, 휴일이 한 해에 스무 날쯤이지. 축제 앞 일요일 두 번은 대목이라 값이 오르니 미리 모아 두게. 네 생일도 적어 둬. 그날의 주연은… 특별히 양보해 줄 테니까.”</span>"
+      },
+      {
+        "when": "start_who == \"반디\"",
+        "cue": "휴게실",
+        "img": "firefly.nude.smile",
+        "text": "<span class=\"vn-say\">“축제랑 명절은 [달력]에 적혀 있어. 휴일이 한 해에 스무 날쯤이래. 그날은 다 같이 쉬는 거야. 축제 앞 일요일 두 번은 대목이라 웃돈이 붙으니까 모아 두면 좋아. 네 생일도 알려 줘. 평범한 하루라도, 그날은 같이 있고 싶어.”</span>"
+      },
+      {
+        "when": "start_who == \"카멜리아\"",
+        "cue": "휴게실",
+        "img": "camellya.nude.joyful",
+        "text": "<span class=\"vn-say\">“노는 날은 [달력]에 있어. 휴일이 한 해에 스무 날쯤, 그날은 다 같이 뒹굴면 돼. 축제 앞 일요일 두 번은 대목이라 더 비싸게 팔리니까 모아 둬. 네 생일도 눌러 놔. 어떻게 놀래 줄지 생각 좀 해 두게.”</span>"
+      },
+      {
+        "when": "start_who == \"아즈키\"",
+        "cue": "휴게실",
         "img": "azki.nude.embarrassed",
         "text": "<span class=\"vn-say\">“떨어져 있을 때는 [메신저]로 말을 걸어 주세요. 저녁에 [방송]을 켜면 섹터 7 사람들과 이야기할 수도 있고, 쉬는 날에는 밀브룩으로 나들이도 가요. 저는… 매니저님과 가는 곳이면 어디든 좋아요.”</span>"
       },
@@ -18810,6 +21288,14 @@
       {
         "name": "bgm_start",
         "when": "elapsed == 0 and hour >= 5 and hour < 17"
+      },
+      {
+        "name": "bgm_town",
+        "when": "day_kind == \"festival\" and hour >= 5 and hour < 17"
+      },
+      {
+        "name": "bgm_trip",
+        "when": "day_kind == \"holiday\" and hour >= 5 and hour < 17"
       },
       {
         "name": "bgm_rain",

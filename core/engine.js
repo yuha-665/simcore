@@ -519,8 +519,11 @@ function makeLookup(schema, vars) {
     if (dayMemo === undefined || dayEpoch !== vars[EPOCH_KEY]) { dayBusy = true; dayEpoch = vars[EPOCH_KEY]; try { dayMemo = calendarMod.dayValues(schema, vars, lookup); } finally { dayBusy = false; } }
     return dayMemo?.[name];
   };
-  const crewToday = (m) => (m.when && !truthy(evaluate(m.when, lookup, null)) ? ''
-    : scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null));
+  const crewToday = (m) => {
+    if (m.when && !truthy(evaluate(m.when, lookup, null))) return '';
+    const job = scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null);
+    return job && crewCfg().off && truthy(evaluate(crewCfg().off, lookup, null)) ? crewCfg().restWord : job;   // 명절 (v1.65.0)
+  };
   const lookup = (name) => {
     if (name in vars) return vars[name];
     // 이번 정산에서 흐른 시간 (v1.9.11) — turn_min은 vars에 살아 위에서 잡혔고, 시·일은 여기서 나눈다
@@ -2701,6 +2704,7 @@ function runFastForward(schema, state, rng, changeLog, injects, { entryTruth = n
     if (res.days >= scheduleMod.FF_MAX_DAYS) { stop = 'max'; break; }
     if (predictEventDay(schema, state, ctx)) { stop = 'event'; break; }
     if (dc.when && holds(dc.when) !== true) { stop = 'gate'; break; }
+    const feast = schema.calendar ? String(makeLookup(schema, state.vars)('day_name') ?? '') : '';   // 그날이 명절이면 보고 줄에 이름을 (v1.65.0)
     const job = cfg.crew?.length ? String(makeLookup(schema, state.vars)('today_job')) : scheduleMod.todayJob(cfg, state.vars, today);
     const snap = clone(state);
     const mark = changeLog.length, imark = injects.length;
@@ -2727,7 +2731,7 @@ function runFastForward(schema, state, rng, changeLog, injects, { entryTruth = n
     if (perTurn) ticks++;
     res.days++;
     if (marks) marks.push({ day: today, start: mark, end: changeLog.length });
-    lines.push(scheduleMod.dayLine(today, job, dayDeltas(schema, changeLog.slice(mark), cfg.ff.report, quietIds(schema, state.vars)), !!cfg.ff.report));
+    lines.push(scheduleMod.dayLine(feast ? `${today} · ${feast}` : today, job, dayDeltas(schema, changeLog.slice(mark), cfg.ff.report, quietIds(schema, state.vars)), !!cfg.ff.report));
   }
   res.stop = stop;
   res.to = weekdayNow(schema, state.vars);

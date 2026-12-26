@@ -18,11 +18,11 @@ const { itemExpiry, evaluate, truthy } = require('./expr');
 
 // ── 한 해의 날 (v1.65.0) — 설계: docs/design-달력.md ──
 //   marks의 새 칸: id · icon · kind · nth(그 달의 몇째 요일, -1 = 마지막) · days(며칠) · skip(이 요일이면 다음 날로) · on(날짜를 담은 글 변수) · plus(그날부터 며칠 뒤 한 번)
-//     · first(on의 바로 그날에 보일 이름) · when · tell(그날 메인 AI에게) · perks(그날 달라지는 것 — 화면에만) · lead(앞에 걸치는 띠)
+//     · first(on의 바로 그날에 보일 이름) · when · tell(그날 메인 AI에게) · called(AI에게 줄 이름) · mini(칸 구석에 그림만) · perks(그날 달라지는 것 — 화면에만) · lead(앞에 걸치는 띠)
 //   id가 있는 날만 조건식(day_id …)과 메인 AI(day_say · day_soon)가 안다. 새 칸을 하나도 안 쓴 봇은 옛 달력 그대로다.
 const KINDS = ['festival', 'holiday', 'birthday', 'small'];
-const DAY_NAMES = ['day_id', 'day_ids', 'day_name', 'day_kind', 'day_no', 'day_note', 'day_next', 'day_next_id', 'day_next_in', 'lead_id', 'lead_name', 'day_say', 'day_soon'];
-const NEW_KEYS = ['id', 'icon', 'kind', 'nth', 'days', 'skip', 'on', 'plus', 'first', 'when', 'tell', 'perks', 'lead'];
+const DAY_NAMES = ['day_id', 'day_ids', 'day_name', 'day_kind', 'day_no', 'day_note', 'day_icon', 'day_next', 'day_next_id', 'day_next_kind', 'day_next_in', 'lead_id', 'lead_name', 'day_say', 'day_soon'];
+const NEW_KEYS = ['id', 'icon', 'kind', 'nth', 'days', 'skip', 'on', 'plus', 'first', 'when', 'tell', 'called', 'perks', 'lead', 'mini'];
 const CAPS = { MARKS: 160, DAYS: 14, LEAD: 60, SOON: 31, PEEK: 14, LINES: 5 };
 const NONE_AHEAD = 999;   // 다음 날이 없을 때의 day_next_in
 const filled = (x) => typeof x === 'string' && x.trim() !== '';
@@ -101,6 +101,7 @@ function daysIn(cfg, marks, vars, lo, hi) {
   return out.sort((x, y) => x.start - y.start || x.i - y.i);
 }
 const say = (text, ev) => String(text ?? '').replace(/\{n\}/g, ev.n ?? '').trim();
+const calledOf = (ev) => (filled(ev.mk.called) ? say(ev.mk.called, ev) : nameOf(ev));   // '내 생일'은 AI에게 누구의 생일인지 모를 말이다
 const nameOf = (ev) => (ev.first ? say(ev.mk.first, ev) : say(ev.mk.label, ev));
 
 const memo = new WeakMap();   // calendar 절 → { key, list }. 조건식마다 한 해를 다시 세지 않게
@@ -124,11 +125,11 @@ function dayValues(schema, vars, look) {
   const when = (d) => { const c = calAt(cfg, d); return `${c.m}월 ${c.d}일(${cfg.weekdays[c.wd]})`; };
   const plans = plansOf(schema, vars, today, cfg), soon = Math.max(0, Math.min(CAPS.SOON, Math.round(Number(schema.calendar.soon ?? 7)) || 0));
   return {
-    day_id: top?.mk.id ?? '', day_ids: now.map((ev) => ev.mk.id), day_name: top ? nameOf(top) : '', day_kind: top?.mk.kind ?? '', day_no: top ? top.days.indexOf(today) + 1 : 0, day_note: top ? say(top.mk.note, top) : '',
-    day_next: next ? nameOf(next) : '', day_next_id: next?.mk.id ?? '', day_next_in: next ? next.start - today : NONE_AHEAD,
+    day_id: top?.mk.id ?? '', day_ids: now.map((ev) => ev.mk.id), day_name: top ? nameOf(top) : '', day_kind: top?.mk.kind ?? '', day_no: top ? top.days.indexOf(today) + 1 : 0, day_note: top ? say(top.mk.note, top) : '', day_icon: top?.mk.icon ?? '',
+    day_next: next ? nameOf(next) : '', day_next_id: next?.mk.id ?? '', day_next_kind: next?.mk.kind ?? '', day_next_in: next ? next.start - today : NONE_AHEAD,
     lead_id: lead?.mk.id ?? '', lead_name: lead ? (filled(lead.mk.lead.label) ? lead.mk.lead.label.trim() : `${nameOf(lead)} 대목`) : '',
-    day_say: [...now.map((ev) => { const t = put(ev.mk.tell ?? ev.mk.note, ev); return `${nameOf(ev)}${ev.days.length > 1 ? `(${ev.days.length}일 연휴의 ${ev.days.indexOf(today) + 1}일째)` : ''}${t ? ` — ${t}` : ''}`; }), ...plans.filter((p) => p.day === today).map((p) => `약속 「${p.label}」`)].join(' / '),
-    day_soon: soon ? [...all.filter((ev) => ev.start > today && ev.start <= today + soon && on(ev)).map((ev) => [ev.start, nameOf(ev)]), ...plans.filter((p) => p.day > today && p.day <= today + soon).map((p) => [p.day, `약속 「${p.label}」`])]
+    day_say: [...now.map((ev) => { const t = put(ev.mk.tell ?? ev.mk.note, ev); return `${calledOf(ev)}${ev.days.length > 1 ? `(${ev.days.length}일 연휴의 ${ev.days.indexOf(today) + 1}일째)` : ''}${t ? ` — ${t}` : ''}`; }), ...plans.filter((p) => p.day === today).map((p) => `약속 「${p.label}」`)].join(' / '),
+    day_soon: soon ? [...all.filter((ev) => ev.start > today && ev.start <= today + soon && on(ev)).map((ev) => [ev.start, calledOf(ev)]), ...plans.filter((p) => p.day > today && p.day <= today + soon).map((p) => [p.day, `약속 「${p.label}」`])]
       .sort((a, b) => a[0] - b[0]).slice(0, CAPS.LINES).map(([d, n]) => `${when(d)} ${n}`).join(' · ') : '',
     _top: top, _next: next, _lead: lead,   // 화면이 쓴다 — 조건식은 못 읽는다
   };
@@ -236,6 +237,7 @@ function monthView(schema, state, opts = {}) {
     const lo = absOf(1), hi = absOf(dim), fresh = marks.filter((mk) => isObj(mk) && filled(mk.label) && isNew(mk)), seen = new Map();
     const evs = daysIn(cfg, fresh, state.vars, lo, hi).filter((ev) => { if (!seen.has(ev.i)) seen.set(ev.i, yes(ev.mk.when)); return seen.get(ev.i); });
     for (const ev of [...evs].sort((a, b) => a.i - b.i)) {
+      if (ev.mk.mini === true) { ev.days.forEach((d) => put(d, { kind: 'count', label: nameOf(ev), icon: ev.mk.icon ?? '' })); continue; }
       ev.days.forEach((d, i) => put(d, { kind: 'mark', type: ev.mk.kind ?? 'small', label: nameOf(ev), note: say(ev.mk.note, ev) || null, icon: ev.mk.icon ?? '', id: ev.first ? null : ev.mk.id ?? null, no: i + 1, of: ev.days.length, ...(Array.isArray(ev.mk.perks) && !ev.first ? { perks: ev.mk.perks.filter(filled).map((t) => { try { return String(E().renderTemplate(say(t, ev), look)).trim(); } catch { return t; } }).filter(Boolean) } : {}), ...(ev.first ? { first: true } : {}) }));
       if (ev.lead) for (let d = Math.max(lo, ev.lead[0]); d <= Math.min(hi, ev.lead[1]); d++) if (!leads.has(d)) leads.set(d, { id: ev.mk.id ?? null, label: filled(ev.mk.lead.label) ? ev.mk.lead.label.trim() : `${nameOf(ev)} 대목`, name: nameOf(ev), head: d === ev.lead[0], tail: d === ev.lead[1], peak: filled(ev.mk.lead.weekday) && cfg.weekdays[calAt(cfg, d).wd] === ev.mk.lead.weekday, peakSay: ev.mk.lead.peak ?? '', note: ev.mk.lead.note ?? '' });
     }
@@ -293,7 +295,7 @@ function yearView(schema, state) {
   const cfg = timeConfig(schema), epoch = Number(state.vars?.[EPOCH_KEY] ?? cfg.startEpoch), now = calendarOf(epoch, cfg.calendar), first = calendarOf(startOf(cfg, state.vars), cfg.calendar).m;
   const y0 = now.m >= first ? now.y : now.y - 1, lo = dayOf(cfg, y0, first, 1), hi = dayOf(cfg, y0 + 1, first, 1) - 1, look = E().makeLookup(schema, state.vars), seen = new Map();
   const yes = (ev) => { if (!filled(ev.mk.when)) return true; if (!seen.has(ev.i)) { let v = false; try { v = truthy(evaluate(ev.mk.when, look, null)); } catch { v = false; } seen.set(ev.i, v); } return seen.get(ev.i); };
-  const evs = daysIn(cfg, marksOf(c).filter((m) => isNew(m) || m.month != null), state.vars, lo, hi).filter((ev) => ev.start >= lo && ev.start <= hi && yes(ev));
+  const evs = daysIn(cfg, marksOf(c).filter((m) => m.mini !== true && (isNew(m) || m.month != null)), state.vars, lo, hi).filter((ev) => ev.start >= lo && ev.start <= hi && yes(ev));
   const months = Array.from({ length: 12 }, (_, i) => { const m = (first - 1 + i) % 12 + 1, y = m >= first ? y0 : y0 + 1; return { year: y, month: m, now: y === now.y && m === now.m, past: y * 12 + m < now.y * 12 + now.m, items: [] }; });
   for (const ev of evs) { const d = calAt(cfg, ev.start), box = months.find((x) => x.year === d.y && x.month === d.m); if (box) box.items.push({ dom: d.d, label: nameOf(ev), icon: ev.mk.icon ?? '', type: ev.mk.kind ?? 'small', of: ev.days.length, lead: isObj(ev.mk.lead) ? ev.mk.lead.short ?? '' : '' }); }
   return { months };
@@ -307,8 +309,8 @@ function calView(schema, state, { ym = null, dom = null } = {}) {
   const sel = cells.find((x) => x.dom === dom) ?? cells.find((x) => x.today) ?? cells.find((x) => x.marks.some((m) => m.type)) ?? cells[0];
   const top = v?._top, next = v?._next, lead = v?._lead, icon = (ev) => (ev?.mk.icon ? `${ev.mk.icon} ` : '');
   const strip = top || next ? { text: top ? `${icon(top)}${nameOf(top)} — 오늘` : `${icon(next)}${nameOf(next)} ${v.day_next_in}일 뒤`, note: lead ? `지금 ${v.lead_name}${filled(lead.mk.lead.note) ? ` — ${lead.mk.lead.note}` : ''}` : say((top ?? next).mk.note, top ?? next) } : null;
-  const kinds = [...new Set(marksOf(c).filter(isNew).map((m) => m.kind ?? 'small'))];
-  return { month, today: t, sel, strip, picks: picksFor(schema, state, { year: month.year, month: month.month, dom: sel.dom }), kinds, hasLead: marksOf(c).some((m) => m.lead), counts: [...new Map((c.counts || []).filter(isObj).map((k) => [k.label, { label: k.label, icon: k.icon ?? '' }])).values()] };
+  const kinds = [...new Set(marksOf(c).filter((m) => isNew(m) && m.mini !== true).map((m) => m.kind ?? 'small'))], minis = marksOf(c).filter((m) => m.mini === true);
+  return { month, today: t, sel, strip, picks: picksFor(schema, state, { year: month.year, month: month.month, dom: sel.dom }), kinds, hasLead: marksOf(c).some((m) => m.lead), counts: [...new Map([...(c.counts || []), ...minis].filter(isObj).map((k) => [k.label, { label: k.label, icon: k.icon ?? '' }])).values()] };
 }
 
 /** 유저가 날을 골라 적는 단추들 — 이 날에 이미 적혀 있으면 on */
@@ -389,7 +391,8 @@ function validateDays(schema, { varById, allIds, err, warn, checkExpr, checkTemp
     if (m.kind != null && !KINDS.includes(m.kind)) err(`${at}.kind`, `kind는 ${KINDS.join(' · ')} 중 하나예요`);
     if (m.nth != null) { if (!(m.nth === -1 || (Number.isInteger(m.nth) && m.nth >= 1 && m.nth <= 5))) err(`${at}.nth`, 'nth는 1~5나 -1(마지막)이에요'); if (m.weekday == null) err(`${at}.nth`, 'nth는 weekday와 같이 적어요 — 그 달의 몇째 무슨 요일인가'); if (m.dom != null) warn(`${at}.nth`, 'dom과 nth를 같이 적으면 둘 다 맞는 해에만 와요'); if (m.nth === 5) warn(`${at}.nth`, '다섯째 요일이 없는 달이 많아요 — 마지막이면 -1을 적어요'); }
     whole(m.days, `${at}.days`, 1, CAPS.DAYS, '이어지는 날은'); day(m.skip, `${at}.skip`);
-    for (const k of ['icon', 'first', 'tell']) text(m[k], `${at}.${k}`);
+    if (m.mini != null && typeof m.mini !== 'boolean') err(`${at}.mini`, 'mini는 true/false예요');
+    for (const k of ['icon', 'first', 'tell', 'called']) text(m[k], `${at}.${k}`);
     if (m.perks != null && (!Array.isArray(m.perks) || m.perks.some((x) => typeof x !== 'string'))) err(`${at}.perks`, 'perks는 글의 배열이에요'); else (m.perks || []).forEach((x, j) => checkTemplateRefs(x.replace(/\{n\}/g, ''), `${at}.perks[${j}]`, ids, err));
     if (m.on != null) { const v = varById[m.on]; if (!v) err(`${at}.on`, `날짜를 담을 변수 '${m.on}'가 vars에 없어요`); else if (v.type !== 'text') err(`${at}.on`, `날짜를 담는 변수는 글(text)이어야 해요 (지금: ${v.type})`); for (const k of ['month', 'dom', 'weekday', 'nth', 'year']) if (m[k] != null) warn(`${at}.${k}`, `on을 적으면 날짜는 그 변수가 정해요 — ${k}는 안 읽어요`); }
     if (m.plus != null) { if (m.on == null) err(`${at}.plus`, 'plus는 on과 같이 적어요 — 그 날짜부터 며칠 뒤'); whole(m.plus, `${at}.plus`, 1, 3650, '며칠 뒤는'); }

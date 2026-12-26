@@ -17,6 +17,17 @@ const POSTS = [
   { id: '2-v1.60.0-공지', name: 'v1.60.0 업데이트 공지', src: '아카라이브-v1.60.0-업데이트.html' },
 ];
 
+// webp의 가로/세로 비 — 도구가 "이 자리 그림이 아닌 것 같다"를 알리는 데 쓴다
+function ratio(file) {
+  const b = fs.readFileSync(file), t = b.toString('latin1', 12, 16);
+  let w, h;
+  if (t === 'VP8X') { w = 1 + b.readUIntLE(24, 3); h = 1 + b.readUIntLE(27, 3); }
+  else if (t === 'VP8L') { const n = b.readUInt32LE(21); w = 1 + (n & 0x3fff); h = 1 + ((n >>> 14) & 0x3fff); }
+  else if (t === 'VP8 ') { w = b.readUInt16LE(26) & 0x3fff; h = b.readUInt16LE(28) & 0x3fff; }
+  else throw new Error(`webp가 아닙니다 — ${file}`);
+  return +(w / h).toFixed(3);
+}
+
 const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/&middot;/g, '·').replace(/&rarr;/g, '→').replace(/&mdash;/g, '—').trim();
 
 function readPost(post) {
@@ -44,6 +55,7 @@ function readPost(post) {
   if (!slots.length) throw new Error(`${post.src}: 그림 자리를 하나도 못 찾았습니다`);
   slots.forEach((s, i) => {
     if (!fs.existsSync(path.join(CLIPS, s.file))) throw new Error(`${post.src}: 파일이 없습니다 — 짤/${s.file}`);
+    s.ratio = ratio(path.join(CLIPS, s.file));
     s.up = `${String(i + 1).padStart(2, '0')}-${s.file}`;
   });
   return { id: post.id, name: post.name, html, slots, links };
@@ -72,6 +84,6 @@ for (const p of posts) {
 }
 
 const data = JSON.stringify({ dir: OUT_DIR, posts }).replace(/</g, '\\u003c');
-const page = fs.readFileSync(path.join(HERE, '화면.html'), 'utf8').replace('/*DATA*/null', () => data);
+const page = fs.readFileSync(path.join(HERE, '화면-틀.txt'), 'utf8').replace('/*DATA*/null', () => data);
 fs.writeFileSync(path.join(HERE, '아카-올리기.html'), page);
 for (const p of posts) console.log(`${p.name}: 그림 ${p.slots.length}자리 · 링크 ${p.links.length}자리 → ${OUT_DIR}/${p.id}`);

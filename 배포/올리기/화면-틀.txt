@@ -20,7 +20,6 @@
   button:focus-visible, textarea:focus-visible, input:focus-visible { outline:2px solid var(--green); outline-offset:1px; }
   button:disabled { opacity:.45; cursor:default; }
   .tabs button[aria-pressed=true], button.main { background:var(--green); border-color:var(--green); color:#fff; font-weight:700; }
-  button.small { padding:2px 9px; font-size:13px; }
   code { font-family:inherit; background:var(--soft); border-radius:4px; padding:1px 6px; font-size:13px; word-break:break-all; }
   textarea { width:100%; height:76px; font-family:inherit; font-size:14px; line-height:1.5; padding:10px; border:2px dashed #9db39f; border-radius:6px; background:#fff; color:inherit; resize:vertical; }
   .note { padding:10px 13px; border-radius:6px; background:var(--soft); font-size:14px; margin:10px 0 0; }
@@ -31,6 +30,8 @@
   .pic { width:100%; aspect-ratio:16/10; background:#e3e6dc; border-radius:4px; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:12px; color:var(--dim); text-align:center; padding:0; }
   .pic img, .pic video { width:100%; height:100%; object-fit:contain; }
   .slot.off { opacity:.5; }
+  .odd { color:var(--warn); font-size:13px; font-weight:700; }
+  select { font:inherit; font-size:13px; padding:3px 6px; border:1px solid var(--line); border-radius:5px; background:#fff; color:inherit; }
   input[type=text] { width:100%; font-family:inherit; font-size:13px; line-height:1.4; padding:7px 9px; border:1px solid var(--line); border-radius:5px; background:#fff; color:inherit; }
   .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:6px; }
   iframe { width:100%; height:640px; border:1px solid var(--line); border-radius:6px; background:#fff; margin-top:14px; }
@@ -62,6 +63,7 @@
 
   <section>
     <h2>3. 짝이 맞는지 보기</h2>
+    <p class="dim">순서가 섞였으면 [올라간 그림의 자리]에서 맞는 번호를 고르세요. 그 번호와 맞바뀝니다.</p>
     <div class="heads"><span></span><span>이 자리의 그림</span><span>아카에 올라간 것</span><span></span></div>
     <div id="slots"></div>
     <div id="links"></div>
@@ -185,24 +187,29 @@ function draw() {
   $('count').textContent = `파일 ${p.slots.length}개`;
   $('slots').replaceChildren(...p.slots.map((s, i) => {
     const g = st.got[i], pic = el('div', { className: 'pic' });
+    const odd = el('div', { className: 'odd', hidden: true, textContent: '크기가 다릅니다. 이 자리 그림이 아닌 것 같아요.' });
     if (g) {
       const m = g.video ? el('video', { muted: true, loop: true, autoplay: true, playsInline: true }) : el('img', { alt: '' });
       m.onerror = () => pic.replaceChildren('그림이 안 열립니다. 주소가 끊겼을 수 있어요');
+      const check = () => { const r = (m.videoWidth || m.naturalWidth) / (m.videoHeight || m.naturalHeight); odd.hidden = !(r > 0) || Math.abs(r / s.ratio - 1) < 0.02; };
+      m.addEventListener(g.video ? 'loadedmetadata' : 'load', check);
       m.src = g.url;
       pic.append(m);
     } else pic.textContent = st.off[i] ? '뺌' : '아직 없음';
     const input = el('input', { type: 'text', value: g ? g.url : '', placeholder: '주소를 직접 붙여도 됩니다' });
     input.setAttribute('aria-label', `${i + 1}번 주소`);
     input.onchange = () => { st.got[i] = find('', input.value)[0] || null; draw(); };
-    const swap = (d) => el('button', { className: 'small', textContent: d < 0 ? '↑ 위와 바꾸기' : '↓ 아래와 바꾸기', disabled: i + d < 0 || i + d >= p.slots.length,
-      onclick() { [st.got[i], st.got[i + d]] = [st.got[i + d], st.got[i]]; draw(); } });
+    // 순서가 섞였을 때: 올라간 그림을 보고 제자리 번호를 고르면 그 자리와 맞바꾼다
+    const swap = el('select', { disabled: !g, onchange() { const j = +swap.value; [st.got[i], st.got[j]] = [st.got[j], st.got[i]]; draw(); } },
+      ...p.slots.map((_, j) => el('option', { value: j, textContent: `${j + 1}번`, selected: j === i })));
+    swap.setAttribute('aria-label', `${i + 1}번에 올라간 그림의 자리`);
     const off = el('input', { type: 'checkbox', checked: st.off[i], onchange() { st.off[i] = off.checked; draw(); } });
     return el('div', { className: 'slot' + (st.off[i] ? ' off' : '') },
       el('div', { className: 'num', textContent: i + 1 }),
       el('div', { className: 'pic' }, el('img', { alt: s.desc, loading: 'lazy', src: `${DATA.dir}/${encodeURIComponent(p.id)}/${encodeURIComponent(s.up)}` })),
       pic,
-      el('div', {}, el('div', { textContent: s.desc }), el('div', { className: 'dim', textContent: s.up }), input,
-        el('div', { className: 'row' }, swap(-1), swap(1), el('label', { className: 'dim' }, off, ' 이 그림 빼기'))));
+      el('div', {}, el('div', { textContent: s.desc }), el('div', { className: 'dim', textContent: s.up }), odd, input,
+        el('div', { className: 'row' }, el('label', { className: 'dim' }, '올라간 그림의 자리 ', swap), el('label', { className: 'dim' }, off, ' 이 그림 빼기'))));
   }));
   $('links').replaceChildren(...p.links.map((l, i) => {
     const input = el('input', { type: 'text', value: st.links[i], placeholder: 'https://arca.live/b/…' });
@@ -218,7 +225,7 @@ function ready() {
   html = build(false);
   $('copy').disabled = $('open').disabled = miss.length > 0;
   say($('done'), miss.length ? `아직 빈 자리: ${miss.join(', ')}번` : '', true);
-  $('view').srcdoc = '<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><body style="margin:0">' + build(true);
+  $('view').srcdoc = '<!doctype html><meta charset="utf-8"><style>:root{color-scheme:only light}</style><meta name="referrer" content="no-referrer"><body style="margin:0">' + build(true);
 }
 
 $('paste').addEventListener('paste', (e) => {
@@ -234,7 +241,7 @@ $('copy').onclick = () => {
   say($('done'), ok ? '복사했습니다. 글쓰기 칸을 비우고 Ctrl+V 하세요.' + until() : '복사가 막혔습니다. [완성본만 새 창으로]를 눌러 Ctrl+A → Ctrl+C 하세요.', !ok);
 };
 $('open').onclick = () => {
-  const page = '<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>완성본</title><body style="margin:0">' + html;
+  const page = '<!doctype html><meta charset="utf-8"><style>:root{color-scheme:only light}</style><meta name="referrer" content="no-referrer"><title>완성본</title><body style="margin:0">' + html;
   window.open(URL.createObjectURL(new Blob([page], { type: 'text/html' })), '_blank');
 };
 draw();

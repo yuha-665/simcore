@@ -48385,7 +48385,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (now !== was) { char.backgroundHTML = now; await Risuai.setCharacter(char); }
     let back = null;
     for (let i = 0; i < 4 && !(back && hasCssSlot(back.backgroundHTML) === on); i++) { if (i) await new Promise((r) => setTimeout(r, 350)); back = await Risuai.getCharacter(); }   // 되읽기가 늦을 수 있다 (v0.85.1)
-    if (!back || hasCssSlot(back.backgroundHTML) !== on) return { ok: false, msg: '리수가 배경 임베딩 칸을 받아 주지 않았어요 — 지금까지처럼 답마다 싣습니다' };
+    if (!back || hasCssSlot(back.backgroundHTML) !== on) return { ok: false, msg: '리수가 [백그라운드 임베딩] 칸을 받아 주지 않았어요 — 지금까지처럼 답마다 싣습니다' };
     cssAim(back);
     if (!on) cssOnce.text = null;
     return { ok: true, msg: on ? '✓ 켰어요 — 이 채팅을 나갔다가 다시 들어오면 적용돼요. 카드를 내보내면 받는 사람에게도 켜진 채로 가요' : '✓ 껐어요 — 이 채팅을 나갔다가 다시 들어오면 답마다 싣습니다' };
@@ -48400,7 +48400,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     div.style.display = '';
     div.innerHTML = `<span class="muted"><b>모양(CSS) 한 번만 싣기 — ${on ? '켜짐' : '꺼짐'}</b><br>${on
       ? (cssShared(schema) ? `지난 답마다 약 ${kb}KB를 덜 실어요.` : cssOnce.dead ? '⚠ 이 리수가 카드의 배경을 그리지 않아 지금까지처럼 답마다 싣고 있어요. 이 채팅을 나갔다가 다시 들어와도 그대로면 끄셔도 돼요.' : note?.ok ? '' : '이 채팅을 나갔다가 다시 들어오면 적용돼요.')
-      : `지금은 답마다 상태창${vnMod.vnConfig(schema) ? '과 VN 무대' : ''}의 모양이 약 ${kb}KB씩 붙어요. 켜면 한 번만 실어서 긴 채팅이 가벼워져요. 봇 카드의 [배경 임베딩] 칸에 표시 한 줄을 적고, 그 칸의 원래 글은 그대로 둬요.`}${note ? `${on && note.ok && !cssShared(schema) && !cssOnce.dead ? '' : '<br>'}<span class="${note.ok ? 'status-ok' : 'status-bad'}">${escapeText(note.msg)}</span>` : ''}</span>`
+      : `지금은 답마다 상태창${vnMod.vnConfig(schema) ? '과 VN 무대' : ''}의 모양이 약 ${kb}KB씩 붙어요. 켜면 한 번만 실어서 긴 채팅이 가벼워져요. 캐릭터 설정 → 스크립트(&lt;/&gt;) 탭의 [백그라운드 임베딩] 칸에 표시 한 줄을 적고, 그 칸의 원래 글은 그대로 둬요.`}${note ? `${on && note.ok && !cssShared(schema) && !cssOnce.dead ? '' : '<br>'}<span class="${note.ok ? 'status-ok' : 'status-bad'}">${escapeText(note.msg)}</span>` : ''}</span>`
       + `<button type="button" data-cssonce="${on ? 0 : 1}">${on ? '끄기' : '켜기'}</button>`;
     div.querySelector('button').onclick = async (ev) => {
       ev.target.disabled = true;

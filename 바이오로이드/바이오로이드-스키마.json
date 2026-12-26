@@ -12558,13 +12558,13 @@
       {
         "id": "everyone",
         "name": "방마다 불빛",
-        "desc": "식구가 모두 모였다",
+        "desc": "식구가 여덟이 됐다",
         "icon": "🛏️",
         "tier": "gold",
         "group": "식구",
         "have": "joined",
         "need": "8",
-        "tell": "배양조에서 마지막 식구가 깨어나 여덟이 다 모였다"
+        "tell": "배양조에서 또 한 사람이 깨어나 식구가 여덟이 됐다. 방마다 불이 켜졌다"
       },
       {
         "id": "close_one",
@@ -12579,13 +12579,13 @@
       {
         "id": "close_all",
         "name": "모두의 이름",
-        "desc": "식구 모두와 친밀도 100",
+        "desc": "식구 여덟과 친밀도 100",
         "icon": "👪",
         "tier": "top",
         "group": "식구",
         "have": "(a_in and a_int >= 100 ? 1 : 0) + (b_in and b_int >= 100 ? 1 : 0) + (c_in and c_int >= 100 ? 1 : 0) + (d_in and d_int >= 100 ? 1 : 0) + (e_in and e_int >= 100 ? 1 : 0) + (f_in and f_int >= 100 ? 1 : 0) + (g_in and g_int >= 100 ? 1 : 0) + (h_in and h_int >= 100 ? 1 : 0)",
         "need": "8",
-        "tell": "식구 모두가 매니저에게 마음을 다 열었다"
+        "tell": "식구 여덟이 매니저에게 마음을 다 열었다"
       },
       {
         "id": "five_s",

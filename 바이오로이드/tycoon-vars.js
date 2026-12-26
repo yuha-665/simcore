@@ -411,6 +411,12 @@ console.log('━━ 두 사람 · 배양 ━━');
     const t = turn(TWO, s, {}).state, has = (x) => J(x.meta.pendingNotifies || []).includes('카나타가 눈을 떴다');
     return [s.vars.b_in === true && has(s) && !has(t), J([s.vars.b_in, has(s), has(t)])];
   });
+  check('스무 명까지 늘려도 만들어진다 — 엔진의 상한(톡방 · 배정)에 안 걸린다', () => {
+    const more = Array.from({ length: Math.max(0, 20 - READY.length) }, (_, i) => ({ ...READY[READY.length - 1], id: 'x' + i, name: '새사람' + i, key: 'new' + i, start: false })), all = [...READY, ...more], pics = PICS[READY[READY.length - 1].key];
+    const B = buildSchema(all, { ...PICS, ...Object.fromEntries(more.map((p) => [p.key, pics])) }), v = validateSchema(B);
+    return [!v.errors.length && B.schedule.crew.length === 20 && B.messenger.rooms.length === 24, J([v.errors.slice(0, 3), B.schedule.crew.length, B.messenger.rooms.length])];
+  });
+  check('배양값 — 나간 값은 안 바뀌고, 사람이 늘면 규칙대로 이어진다', () => { const c = T.cost.사람, was = [1650, 2650, 3850, 5200, 6700, 8350, 10150], step = c.slice(2).map((x, i) => x - c[i + 1]); return [c.length === PEOPLE.length - 1 && was.every((x, i) => c[i] === x) && step.every((x, i) => x === 1200 + 150 * i), J(c)]; });
   check('배양값 — 몇 번째 사람인지로 오른다 (셋째는 2,650)', () => { const g = [look(TWO, fresh(TWO), 'grow_cost'), look(TWO, fresh(TWO, { b_in: true }), 'grow_cost')]; return [J(g) === J([1650, 2650]), J(g)]; });
   check('합류 전 — 고르는 칸에 이름을 올려 둬도 보조 요청과 현황에 안 샌다', () => {
     const s = fresh(TWO, { tank_pick: '카나타' }), p = String(engine.sendPhase(TWO, s, { rng: seededRng('t', 1, 's') }).promptBlock) + String(engine.buildAuxPrompt(TWO, s, '아즈키가 웃었다.', '안녕', ''));
@@ -494,7 +500,8 @@ console.log('━━ 🎮 첫 화면 · 시작 · 게임 방법 ━━');
   check('식구가 다 모여도 — 한 주가 끝까지 돌고, 저마다 제 일을 하고, 톡방 · 시트의 말투 · 게임 방법 대사 · 첫인사가 사람마다 있다', () => {
     const Q6 = quiet(), in6 = Object.fromEntries(READY.flatMap((p) => [[p.id + '_in', true], [p.id + '_job', p.job], [p.id + '_cond', 90]]));
     const s = nights(Q6, fresh(Q6, { ...in6, feed: 200, credits: 5000, upg_store: 3 }), 7), did = READY.map((p) => GOODS_OF(s, p)), v = SC.require('messenger').appView(Q6, turn(Q6, s).state), talk = require('./talk'), G = require('./guide').PAGES;
-    const lack = READY.filter((p) => !talk.voiceOf(p) || !v.rooms.some((r) => r.name === p.name && r.msgs.length) || G.some((x) => !x.say[p.id] || !x.face[p.id]) || !p.intro || !p.tag).map((p) => p.name);
+    // 빠진 칸은 사람과 칸 이름으로 — 새 사람을 넣을 때 무엇을 안 채웠는지 바로 보이게
+    const lack = READY.flatMap((p) => [!talk.voiceOf(p) && 'sheet의 말투 줄', !v.rooms.some((r) => r.name === p.name && r.msgs.length) && 'hello', ...G.filter((x) => !x.say[p.id] || !x.face[p.id]).map((x) => `guide 「${x.title}」`), !p.loreKey && 'loreKey', !p.intro && 'intro', !p.tag && 'tag'].filter(Boolean).map((k) => `${p.name}: ${k}`));
     return [look(Q6, s, 'joined') === READY.length && did.every((n) => n > 0) && !lack.length, J([look(Q6, s, 'joined'), did, lack])];
   });
   check('좋아하는 것 — 간식과 용품이 상점에 있고, 재료가 다섯 가운데 있다. 케이크를 좋아하는 사람은 다 같이 먹어도 더 오른다', () => {

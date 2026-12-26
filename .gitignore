@@ -22,3 +22,4 @@ simcore-save-*.json
 테스트/_clibridge_gen.js
 # 시연 짤의 원본 영상 — make-clips.js로 다시 뽑는다
 배포/가이드북/짤/mp4/
+배포/올리기/올릴파일/*/mp4/

@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>아카 올리기</title>
+<style>
+  :root { --bg:#f6f4ee; --card:#fffefa; --line:#ced9ca; --ink:#283b32; --dim:#637367; --green:#28553b; --soft:#e8ede3; --warn:#8a4b1f; --warnbg:#fbeedd; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.7 -apple-system,'Segoe UI','Malgun Gothic',sans-serif; word-break:keep-all; }
+  main { max-width:980px; margin:0 auto; padding:26px 18px 80px; }
+  h1 { font-size:24px; margin:0 0 14px; }
+  h2 { font-size:18px; margin:0 0 8px; color:var(--green); }
+  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:18px; margin:0 0 16px; }
+  p { margin:0 0 10px; }
+  .dim { color:var(--dim); font-size:13px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:6px; padding:7px 14px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--green); }
+  button:focus-visible, textarea:focus-visible, input:focus-visible { outline:2px solid var(--green); outline-offset:1px; }
+  button:disabled { opacity:.45; cursor:default; }
+  .tabs button[aria-pressed=true], button.main { background:var(--green); border-color:var(--green); color:#fff; font-weight:700; }
+  button.small { padding:2px 9px; font-size:13px; }
+  code { font-family:inherit; background:var(--soft); border-radius:4px; padding:1px 6px; font-size:13px; word-break:break-all; }
+  textarea { width:100%; height:76px; font-family:inherit; font-size:14px; line-height:1.5; padding:10px; border:2px dashed #9db39f; border-radius:6px; background:#fff; color:inherit; resize:vertical; }
+  .note { padding:10px 13px; border-radius:6px; background:var(--soft); font-size:14px; margin:10px 0 0; }
+  .note.warn { background:var(--warnbg); color:var(--warn); }
+  .slot { display:grid; grid-template-columns:34px 170px 170px minmax(0,1fr); gap:12px; align-items:center; padding:12px 0; border-top:1px solid var(--line); }
+  .slot:first-child { border-top:0; }
+  .num { font-size:18px; font-weight:700; color:var(--green); text-align:center; }
+  .pic { width:100%; aspect-ratio:16/10; background:#e3e6dc; border-radius:4px; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:12px; color:var(--dim); text-align:center; padding:0; }
+  .pic img, .pic video { width:100%; height:100%; object-fit:contain; }
+  .slot.off { opacity:.5; }
+  input[type=text] { width:100%; font-family:inherit; font-size:13px; line-height:1.4; padding:7px 9px; border:1px solid var(--line); border-radius:5px; background:#fff; color:inherit; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:6px; }
+  iframe { width:100%; height:640px; border:1px solid var(--line); border-radius:6px; background:#fff; margin-top:14px; }
+  .heads { display:grid; grid-template-columns:34px 170px 170px minmax(0,1fr); gap:12px; font-size:12px; color:var(--dim); }
+  @media (max-width:720px) {
+    .slot, .heads { grid-template-columns:28px 1fr 1fr; }
+    .slot > :last-child { grid-column:1/-1; }
+    .heads > :last-child { display:none; }
+  }
+</style>
+<main>
+  <h1>아카 올리기</h1>
+  <div class="tabs" id="tabs"></div>
+
+  <section>
+    <h2>1. 빈 글에 그림 올리기</h2>
+    <p>아카라이브 글쓰기를 새로 열고, 아래 폴더의 파일을 <strong>번호 순서대로</strong> 올립니다. 저장은 안 해도 됩니다.</p>
+    <p><code id="folder"></code> <span class="dim" id="count"></span></p>
+    <p class="dim">올린 그림이 안 움직이면 같은 폴더 안 mp4 폴더의 파일을 대신 올리세요.</p>
+  </section>
+
+  <section>
+    <h2>2. 올린 것 가져오기</h2>
+    <p>그 글쓰기 칸에서 <strong>Ctrl+A → Ctrl+C</strong> 하고, 아래 칸에 <strong>Ctrl+V</strong> 합니다. 주소를 한꺼번에 찾아 순서대로 넣습니다.</p>
+    <textarea id="paste" aria-label="올린 그림 붙여넣는 칸" placeholder="여기에 Ctrl+V"></textarea>
+    <p class="dim"><strong>mp4로 올렸으면</strong> Ctrl+A로는 동영상이 빠집니다. 편집기의 HTML 보기(&lt;/&gt;) 내용을 통째로 복사해 붙이세요. 그림 주소를 하나씩 붙여도 됩니다.</p>
+    <div class="note" id="status" role="status" hidden></div>
+  </section>
+
+  <section>
+    <h2>3. 짝이 맞는지 보기</h2>
+    <div class="heads"><span></span><span>이 자리의 그림</span><span>아카에 올라간 것</span><span></span></div>
+    <div id="slots"></div>
+    <div id="links"></div>
+  </section>
+
+  <section>
+    <h2>4. 완성본 복사</h2>
+    <p>누른 다음, 아카라이브 글쓰기 칸을 <strong>비우고</strong> Ctrl+V 하면 됩니다. HTML 보기 칸에 붙여도 됩니다.</p>
+    <div class="row">
+      <button class="main" id="copy">완성본 복사</button>
+      <button id="open">완성본만 새 창으로</button>
+      <span class="dim">복사가 안 먹으면 새 창에서 Ctrl+A → Ctrl+C</span>
+    </div>
+    <div class="note" id="done" role="status" hidden></div>
+    <iframe id="view" title="완성본 미리보기"></iframe>
+  </section>
+</main>
+<script>
+const DATA = /*DATA*/null;
+const $ = (id) => document.getElementById(id);
+const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; };
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const HOST = /(^|\.)(arca\.live|namu\.la)$/i;
+const VIDEO = /\.(mp4|webm|mov|m4v)$/i;
+const STYLE = 'width:100%;height:auto;border-radius:4px;';
+
+// 글마다 따로: got[i] = { url, video, extra } | null, off[i] = 이 자리 빼기, links[i] = 주소
+const state = DATA.posts.map((p) => ({ got: p.slots.map(() => null), off: p.slots.map(() => false), links: p.links.map(() => '') }));
+let cur = 0;
+
+function toUrl(raw) {
+  let s = String(raw || '').trim().replace(/&amp;/g, '&');
+  if (s.startsWith('//')) s = 'https:' + s;
+  try { const u = new URL(s); return /^https?:$/.test(u.protocol) ? u : null; } catch (e) { return null; }
+}
+function item(raw, tag) {
+  const u = toUrl(raw);
+  if (!u) return null;
+  const video = tag ? tag.tagName === 'VIDEO' : VIDEO.test(u.pathname);
+  // 아카가 동영상에 달아 둔 표시(poster · data-orig 등)는 남긴다. 크기와 모양만 우리 것으로
+  const extra = [];
+  if (tag && video) for (const a of tag.attributes) {
+    if (!/^(src|style|class|width|height|contenteditable|on.*)$/i.test(a.name)) extra.push(a.value === '' ? a.name : `${a.name}="${esc(a.value)}"`);
+  }
+  return { url: u.href, host: HOST.test(u.hostname), video, extra };
+}
+function find(html, text) {
+  const src = html && /<(img|video)\b/i.test(html) ? html : /<(img|video)\b/i.test(text || '') ? text : '';
+  if (src) {
+    const doc = new DOMParser().parseFromString(src, 'text/html');
+    const out = [];
+    for (const t of doc.querySelectorAll('img, video')) {
+      if (t.classList.contains('emoticon')) continue;
+      const s = t.getAttribute('src') || (t.querySelector('source') || { getAttribute() {} }).getAttribute('src');
+      const it = item(s, t);
+      if (it && it.host) out.push(it);
+    }
+    return out;
+  }
+  return (String(text || '').match(/(?:https?:)?\/\/[^\s"'<>]+/g) || []).map((s) => item(s)).filter(Boolean);
+}
+function say(node, msg, warn) { node.hidden = !msg; node.textContent = msg || ''; node.className = 'note' + (warn ? ' warn' : ''); }
+
+function take(found) {
+  const st = state[cur], n = st.got.length;
+  if (!found.length) return say($('status'), '아카에 올라간 그림 주소를 못 찾았습니다. 편집기의 HTML 보기 내용을 통째로 붙여 보세요.', true);
+  if (found.length === 1) {
+    const same = st.got.findIndex((g) => g && g.url === found[0].url);
+    if (same >= 0) return say($('status'), `이미 ${same + 1}번에 들어 있는 주소입니다.`, true);
+    const at = st.got.findIndex((g, i) => !g && !st.off[i]);
+    if (at < 0) return say($('status'), '빈 자리가 없습니다. 바꾸려면 그 번호의 주소 칸에 붙이세요.', true);
+    st.got[at] = found[0];
+    draw();
+    return say($('status'), `${at + 1}번에 넣었습니다. ` + rest());
+  }
+  st.got = st.got.map((_, i) => found[i] || null);
+  st.off = st.off.map(() => false);
+  draw();
+  if (found.length === n) say($('status'), `${n}개를 모두 찾아 순서대로 넣었습니다. 아래에서 짝이 맞는지 한 번 봐 주세요.` + until(), /⚠/.test(until()));
+  else say($('status'), `자리는 ${n}개인데 ${found.length}개를 찾았습니다. 몇 번부터 어긋나는지 아래에서 봐 주세요. 동영상이 빠졌으면 HTML 보기 내용을 통째로 붙이면 됩니다.` + until(), true);
+}
+const rest = () => { const k = state[cur].got.filter((g, i) => !g && !state[cur].off[i]).length; return k ? `남은 자리 ${k}개.` : '다 찼습니다.' + until(); };
+function until() {
+  const t = state[cur].got.map((g) => g && +new URL(g.url).searchParams.get('expires')).filter(Boolean);
+  if (!t.length) return '';
+  const d = new Date(Math.min(...t) * 1000), hm = d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  return d < Date.now() ? ` ⚠ 이 주소는 ${hm}에 끊겼습니다. 그림을 다시 올려 주세요.` : ` 이 주소는 ${hm}까지만 열리니 그 전에 글을 올려 주세요.`;
+}
+
+function mediaHtml(g) {
+  if (!g.video) return `<img style="${STYLE}" src="${esc(g.url)}">`;
+  const has = (k) => g.extra.some((a) => a.split('=')[0].toLowerCase() === k);
+  const add = ['loop', 'autoplay', 'muted', 'playsinline', 'controls'].filter((k) => !has(k) && !(k === 'controls' && has('data-orig')));
+  return `<video style="${STYLE}" src="${esc(g.url)}" ${[...g.extra, ...add].join(' ')}></video>`;
+}
+function build(preview) {
+  const p = DATA.posts[cur], st = state[cur];
+  return p.html
+    .replace(/[ \t]*%%M(\d+)%%\n?/g, (all, i) => {
+      const s = p.slots[i], g = st.got[i];
+      if (st.off[i]) return '';
+      const body = g ? mediaHtml(g) : preview ? `<span style="display:block;padding:40px 10px;text-align:center;background:#d9ddd2;color:#4b594f;border-radius:4px;">${+i + 1}번 그림 자리</span>` : '';
+      return all.replace(`%%M${i}%%`, () => s.before + body + s.after);
+    })
+    .replace(/%%L(\d+)%%/g, (_, i) => {
+      const u = toUrl(st.links[i]), l = p.links[i];
+      if (!u) return '';
+      const color = /background:#0d1117/.test(p.html) ? '#7fc7d9' : '#28553b';
+      return l.para.replace('%%A%%', () => `<a href="${esc(u.href)}" style="color:${color};">${esc(l.name)}</a>`);
+    });
+}
+
+function draw() {
+  const p = DATA.posts[cur], st = state[cur];
+  $('tabs').replaceChildren(...DATA.posts.map((q, i) => {
+    const b = el('button', { textContent: `${i + 1}. ${q.name}`, onclick() { cur = i; say($('status'), ''); say($('done'), ''); draw(); } });
+    b.setAttribute('aria-pressed', i === cur);
+    return b;
+  }));
+  $('folder').textContent = `배포\\올리기\\${DATA.dir}\\${p.id}`;
+  $('count').textContent = `파일 ${p.slots.length}개`;
+  $('slots').replaceChildren(...p.slots.map((s, i) => {
+    const g = st.got[i], pic = el('div', { className: 'pic' });
+    if (g) {
+      const m = g.video ? el('video', { muted: true, loop: true, autoplay: true, playsInline: true }) : el('img', { alt: '' });
+      m.onerror = () => pic.replaceChildren('그림이 안 열립니다. 주소가 끊겼을 수 있어요');
+      m.src = g.url;
+      pic.append(m);
+    } else pic.textContent = st.off[i] ? '뺌' : '아직 없음';
+    const input = el('input', { type: 'text', value: g ? g.url : '', placeholder: '주소를 직접 붙여도 됩니다' });
+    input.setAttribute('aria-label', `${i + 1}번 주소`);
+    input.onchange = () => { st.got[i] = find('', input.value)[0] || null; draw(); };
+    const swap = (d) => el('button', { className: 'small', textContent: d < 0 ? '↑ 위와 바꾸기' : '↓ 아래와 바꾸기', disabled: i + d < 0 || i + d >= p.slots.length,
+      onclick() { [st.got[i], st.got[i + d]] = [st.got[i + d], st.got[i]]; draw(); } });
+    const off = el('input', { type: 'checkbox', checked: st.off[i], onchange() { st.off[i] = off.checked; draw(); } });
+    return el('div', { className: 'slot' + (st.off[i] ? ' off' : '') },
+      el('div', { className: 'num', textContent: i + 1 }),
+      el('div', { className: 'pic' }, el('img', { alt: s.desc, loading: 'lazy', src: `${DATA.dir}/${encodeURIComponent(p.id)}/${encodeURIComponent(s.up)}` })),
+      pic,
+      el('div', {}, el('div', { textContent: s.desc }), el('div', { className: 'dim', textContent: s.up }), input,
+        el('div', { className: 'row' }, swap(-1), swap(1), el('label', { className: 'dim' }, off, ' 이 그림 빼기'))));
+  }));
+  $('links').replaceChildren(...p.links.map((l, i) => {
+    const input = el('input', { type: 'text', value: st.links[i], placeholder: 'https://arca.live/b/…' });
+    input.setAttribute('aria-label', `${l.name} 글 주소`);
+    input.oninput = () => { st.links[i] = input.value; ready(); };
+    return el('div', { className: 'note' }, el('strong', { textContent: `「${l.name}」 글 주소` }), el('div', { className: 'dim', textContent: '비워 두면 이 글을 가리키는 문장을 뺍니다.' }), input);
+  }));
+  ready();
+}
+let html = '';
+function ready() {
+  const st = state[cur], miss = st.got.map((g, i) => (!g && !st.off[i] ? i + 1 : 0)).filter(Boolean);
+  html = build(false);
+  $('copy').disabled = $('open').disabled = miss.length > 0;
+  say($('done'), miss.length ? `아직 빈 자리: ${miss.join(', ')}번` : '', true);
+  $('view').srcdoc = '<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><body style="margin:0">' + build(true);
+}
+
+$('paste').addEventListener('paste', (e) => {
+  e.preventDefault();
+  take(find(e.clipboardData.getData('text/html'), e.clipboardData.getData('text/plain')));
+});
+$('paste').addEventListener('input', () => { take(find('', $('paste').value)); $('paste').value = ''; });
+$('copy').onclick = () => {
+  let ok = false;
+  const put = (e) => { e.preventDefault(); e.clipboardData.setData('text/html', html); e.clipboardData.setData('text/plain', html); ok = true; };
+  document.addEventListener('copy', put);
+  try { document.execCommand('copy'); } finally { document.removeEventListener('copy', put); }
+  say($('done'), ok ? '복사했습니다. 글쓰기 칸을 비우고 Ctrl+V 하세요.' + until() : '복사가 막혔습니다. [완성본만 새 창으로]를 눌러 Ctrl+A → Ctrl+C 하세요.', !ok);
+};
+$('open').onclick = () => {
+  const page = '<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>완성본</title><body style="margin:0">' + html;
+  window.open(URL.createObjectURL(new Blob([page], { type: 'text/html' })), '_blank');
+};
+draw();
+</script>
+</html>

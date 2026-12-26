@@ -158,6 +158,62 @@ const FIELDS = {
   ] },
   'achievements.sounds': { title: '내 소리', f: [{ k: 'small', kind: 'asset', label: '작은 알림' }, { k: 'big', kind: 'asset', label: '큰 알림' }] },
 
+  // ── 결과 종이 ──
+  papers: { title: '결과 종이', f: [
+    { k: 'on', kind: 'bool', need: true, label: '결과 종이 켜기' },
+    { k: 'items', kind: 'rows', of: 'papers.item', need: true, label: '종이 목록' },
+    { k: 'maker', kind: 'text', label: '맨 위 이름', help: '제목을 안 적은 종이에 들어가요. 안 적으면 봇 이름이에요', ex: '섹터 7 정제소' },
+    { k: 'sound', kind: 'bool', def: true, label: '소리', help: '카드에 소리를 안 넣어도 나요' },
+  ] },
+  'papers.item': { title: '종이', f: [
+    { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '영문으로 적어요', ex: 'week_receipt' },
+    { k: 'look', kind: 'pick', def: 'receipt', label: '모양', of: [['receipt', '영수증 — 뽑혀 나오고 도장이 찍힌다'], ['box', '상자 — 송장이 붙고 실려 나간다'], ['memo', '쪽지 — 구석에 잠깐'], ['cert', '증명서 — 한 번뿐인 큰 마무리']] },
+    { k: 'after', kind: 'actions', label: '이 단추를 누른 뒤', help: '단추가 처리된 바로 뒤에 나와요' },
+    { k: 'when', kind: 'expr', label: '나오는 조건', help: '위의 단추를 골랐으면 그때 맞아야 나와요. 안 골랐으면 이 조건이 새로 참이 될 때 나와요', ex: 'debt <= 0' },
+    { k: 'title', kind: 'tpl', label: '제목', ex: '섹터 7 정제소' },
+    { k: 'sub', kind: 'tpl', label: '제목 아래 한 줄', ex: '{week}주차 정산 · {date}' },
+    { k: 'icon', kind: 'tpl', label: '상자의 그림', help: '상자에서만 보여요', ex: '🥛' },
+    { k: 'rows', kind: 'rows', of: 'papers.row', label: '줄' },
+    { k: 'total', kind: 'obj', of: 'papers.total', label: '큰 숫자' },
+    { k: 'bars', kind: 'rows', of: 'papers.bar', label: '견줄 막대', help: '영수증에서만 보여요. 맨 아래 막대가 이번 것이에요' },
+    { k: 'gauge', kind: 'obj', of: 'papers.gauge', label: '채운 만큼', help: '상자와 쪽지에서 보여요' },
+    { k: 'stamp', kind: 'rows', of: 'papers.stamp', label: '도장', help: '위에서부터 조건이 맞는 첫 도장이 찍혀요' },
+    { k: 'badge', kind: 'rows', of: 'papers.word', label: '금딱지', help: '특별할 때만 붙이는 한마디예요. 조건을 꼭 적으세요' },
+    { k: 'note', kind: 'tpl', label: '맨 아래 한 줄', ex: '남은 빚 {debt}원' },
+    { k: 'text', kind: 'tpl', label: '증명서 — 글', ex: '아래의 돈을' },
+    { k: 'amount', kind: 'tpl', label: '증명서 — 금액', ex: '30000원' },
+    { k: 'more', kind: 'tpl', label: '증명서 — 이어지는 글', ex: '모두 갚았음을 증명한다.' },
+    { k: 'sign', kind: 'tpl', label: '증명서 — 서명한 곳', ex: '중앙신용청 출납관' },
+    { k: 'seal', kind: 'tpl', label: '증명서 — 봉랍의 글', help: '두 낱말이면 두 줄로 나뉘어요', ex: '채무 말소' },
+    { k: 'old', kind: 'obj', of: 'papers.old', label: '증명서 — 먼저 나와 찢기는 종이', help: '도장이 이 종이에 찍힌 뒤 찢겨요' },
+    { k: 'photo', kind: 'obj', of: 'papers.photo', label: '증명서 — 사진' },
+  ] },
+  'papers.row': { title: '줄', f: [
+    { k: 'label', kind: 'tpl', label: '이름', ex: '출하' },
+    { k: 'value', kind: 'tpl', label: '값', ex: '+{sold}' },
+    { k: 'when', kind: 'expr', label: '보이는 조건', ex: 'sold > 0' },
+    { k: 'line', kind: 'bool', label: '점선으로 나누기', help: '켜면 이 줄은 점선이 돼요' },
+  ] },
+  'papers.total': { title: '큰 숫자', f: [{ k: 'label', kind: 'tpl', label: '이름', ex: '순수익' }, { k: 'value', kind: 'tpl', label: '값', ex: '{net}원' }] },
+  'papers.bar': { title: '막대', f: [{ k: 'label', kind: 'tpl', label: '이름', ex: '지난주' }, { k: 'have', kind: 'calc', need: true, label: '길이가 될 값', ex: 'last_net' }, { k: 'show', kind: 'tpl', label: '옆에 적을 글', help: '안 적으면 값을 그대로 적어요' }, { k: 'when', kind: 'expr', label: '보이는 조건' }] },
+  'papers.gauge': { title: '채운 만큼', f: [{ k: 'have', kind: 'calc', need: true, label: '지금', ex: 'sent' }, { k: 'need', kind: 'calc', need: true, label: '다 채우면', ex: '40' }] },
+  'papers.stamp': { title: '도장', f: [{ k: 'text', kind: 'tpl', need: true, label: '글자', ex: '흑자' }, { k: 'when', kind: 'expr', label: '찍는 조건', ex: 'net >= 0' }, { k: 'tone', kind: 'pick', def: 'red', label: '색', of: [['red', '빨강'], ['blue', '파랑 — 아쉬운 결과']] }] },
+  'papers.word': { title: '금딱지', f: [{ k: 'text', kind: 'tpl', need: true, label: '글자', ex: '지금까지 최고' }, { k: 'when', kind: 'expr', label: '붙이는 조건', ex: 'net > was_best' }] },
+  'papers.old': { title: '찢기는 종이', f: [{ k: 'title', kind: 'tpl', label: '제목', ex: '차용증' }, { k: 'text', kind: 'tpl', label: '글' }, { k: 'amount', kind: 'tpl', label: '금액' }, { k: 'more', kind: 'tpl', label: '이어지는 글' }, { k: 'sign', kind: 'tpl', label: '맨 아래 이름' }] },
+  'papers.photo': { title: '사진', f: [
+    { k: 'people', kind: 'rows', of: 'papers.face', need: true, label: '사람' },
+    { k: 'bg', kind: 'asset', label: '배경 그림' },
+    { k: 'note', kind: 'tpl', label: '사진 아래 글', ex: '우리 가게' },
+    { k: 'max', kind: 'num', def: 4, label: '몇 명까지', help: '많아도 넷이에요' },
+  ] },
+  'papers.face': { title: '사진 속 사람', f: [
+    { k: 'img', kind: 'asset', need: true, label: '그림' },
+    { k: 'x', kind: 'num', def: 50, label: '눈 자리 가로 %', help: '두 눈 사이가 그림의 왼쪽에서 몇 %인지' },
+    { k: 'y', kind: 'num', def: 22, label: '눈 자리 세로 %', help: '위에서 몇 %인지' },
+    { k: 'when', kind: 'expr', label: '나오는 조건' },
+    { k: 'by', kind: 'calc', label: '앞에 세울 순서', help: '큰 사람부터 골라요', ex: 'love' },
+  ] },
+
   // ── 라이브 방송 ──
   stream: { title: '라이브 방송', f: [
     { k: 'on', kind: 'bool', need: true, label: '방송 켜기', help: 'VN 무대를 켠 봇에서만 돼요' },
@@ -452,7 +508,7 @@ const FIELDS = {
 };
 
 /** 최상위 키 → 절. 여기 없는 최상위 키는 이 표가 안 본다 */
-const ROOTS = ['party', 'stream', 'achievements', 'messenger', 'schedule', 'vn', 'statusUI', 'time', 'assets'];
+const ROOTS = ['party', 'stream', 'achievements', 'papers', 'messenger', 'schedule', 'vn', 'statusUI', 'time', 'assets'];
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 

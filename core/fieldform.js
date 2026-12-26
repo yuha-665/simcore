@@ -35,6 +35,11 @@ const SEEDS = {
   'time.pin': () => ({ min: 60 }),
   'achievements.item': (s, l) => ({ id: freeId(l.map((x) => x?.id), 'ach'), name: '새 업적', tier: 'bronze', ...(l.at(-1)?.group ? { group: l.at(-1).group } : {}), when: 'false' }),
   'achievements.reward': () => ({ tier: 'gold', effects: [] }),
+  'papers.item': (s, l) => ({ id: freeId(l.map((x) => x?.id), 'paper'), look: 'receipt', title: '새 종이', ...(s.actions?.[0]?.id ? { after: [s.actions[0].id] } : { when: 'false' }) }),
+  'papers.row': () => ({ label: '항목', value: '0' }),
+  'papers.bar': () => ({ label: '이번', have: '0' }),
+  'papers.word': () => ({ text: '확인' }),
+  'papers.face': () => ({ img: '', x: 50, y: 22 }),
 };
 const TITLE = ['label', 'title', 'text', 'name', 'word', 'who', 'action', 'fx', 'id', 'amount'];
 

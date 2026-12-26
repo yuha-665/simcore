@@ -84,6 +84,26 @@ Object.assign(SONGS, {
   wall: [4.8, (o, n) => { hiss(o, n, 0.35, 1.2, 260, 900, 0.42, 0.7); thud(o, 2.22, 0.4, 118, 36, 0.4, 0.65); clank(o, n, 2.225, 0.62); ratchet(o, n, 2.5); [659, 880, 1109, 1319].forEach((f, i) => bell(o, f, 2.9 + i * 0.09, 1.3, 0.11)); }],
 });
 
+// 결과 종이 (v1.64.0) — 때는 paperview.js의 움직임과 맞춘다
+const printing = (o, n) => { for (let i = 0; i < 14; i++) hiss(o, n, 0.35 + i * 0.136, 0.09, 2300 + (i % 3) * 350, 2300 + (i % 3) * 350, 0.62, 2.5); hiss(o, n, 2.3, 0.18, 3200, 1200, 0.4, 0.8); };
+const stamp = (o, n, at, vol = 0.42) => { thud(o, at, vol, 165, 46, 0.22, 0.38); hiss(o, n, at, 0.08, 1200, 700, 0.45); };
+const crate = (o, n, up) => {
+  hiss(o, n, 0, 0.55, 260, 180, 0.5, 0.8); hiss(o, n, 0.7, 0.3, 1500, 3600, 0.5, 0.7); thud(o, 1.36, 0.22, 200, 70, 0.12, 0.2); stamp(o, n, 2.84); [659, 880].forEach((f, i) => bell(o, f, 3.05 + i * 0.09, 0.9, 0.1));
+  if (up) [784, 988, 1175, 1568].forEach((f, i) => bell(o, f, 3.4 + i * 0.09, 1.1, 0.1));
+  hiss(o, n, up ? 5.7 : 4.6, 0.5, 240, 420, 0.45, 0.8);
+};
+Object.assign(SONGS, {
+  paper: [4.4, (o, n) => { printing(o, n); stamp(o, n, 2.82); [784, 988, 1319].forEach((f, i) => bell(o, f, 3.02 + i * 0.1, 1.1, 0.1)); }],
+  paperlow: [3.4, (o, n) => { printing(o, n); stamp(o, n, 2.82, 0.36); }],
+  crate: [5.2, (o, n) => crate(o, n, false)],
+  crateup: [6.3, (o, n) => crate(o, n, true)],
+  note: [0.5, (o, n) => { hiss(o, n, 0, 0.2, 2400, 1400, 0.45, 0.8); }],
+  deed: [7.4, (o, n) => {   // 차용증이 떨어지고 — 도장 — 찢기고 — 서명 — 봉랍 — 사진
+    hiss(o, n, 0, 0.3, 900, 400, 0.45, 0.6); stamp(o, n, 1.55, 0.44); hiss(o, n, 2.5, 0.5, 1500, 5200, 0.62, 0.7); [523, 659, 784, 1047].forEach((f, i) => bell(o, f, 2.85 + i * 0.1, 1.4, 0.1));
+    for (let i = 0; i < 5; i++) hiss(o, n, 3.5 + i * 0.18, 0.14, 4200, 3400, 0.16, 3); stamp(o, n, 4.8, 0.3); [784, 988, 1175, 1568].forEach((f, i) => bell(o, f, 5 + i * 0.09, 1.3, 0.1)); hiss(o, n, 5.05, 0.12, 1800, 1300, 0.3, 0.8);
+  }],
+});
+
 /** 열쇠 → 16비트 모노 WAV. 모르는 열쇠면 null */
 function render(key) {
   const s = Object.prototype.hasOwnProperty.call(SONGS, key) ? SONGS[key] : null;

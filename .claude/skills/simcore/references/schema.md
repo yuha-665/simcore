@@ -681,6 +681,30 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 
 ---
 
+## papers — 🧾 결과 종이 (v1.64.0, 옵트인)
+
+```jsonc
+"papers": {
+  "on": true, "maker": "섹터 7 정제소", "sound": true,
+  "items": [
+    { "id": "week", "look": "receipt", "after": ["pay"], "title": "가게", "sub": "{week}주차", "rows": [{ "label": "출하", "value": "+{sold}", "when": "sold > 0" }, { "line": true }, { "label": "남은 빚", "value": "{debt}원" }],
+      "total": { "label": "순수익", "value": "{net}원" }, "bars": [{ "label": "지난주", "have": "last" }, { "label": "이번 주", "have": "net" }], "stamp": [{ "when": "net >= 0", "text": "흑자" }, { "text": "적자", "tone": "blue" }], "badge": [{ "when": "net > best", "text": "지금까지 최고" }], "note": "수고하셨습니다" },
+    { "id": "sent", "look": "box", "after": ["ship"], "when": "left <= 0", "title": "납품 송장", "icon": "🥛", "total": { "label": "우유", "value": "40병" }, "gauge": { "have": "40", "need": "40" }, "rows": [{ "label": "웃돈", "value": "+{was_bonus}원" }], "stamp": [{ "text": "납품 완료" }], "badge": [{ "when": "rank > was_rank", "text": "승급" }] },
+    { "id": "free", "look": "cert", "after": ["repay"], "when": "debt <= 0", "title": "완납 증명서", "text": "…", "amount": "30000원", "more": "…", "sign": "은행", "seal": "채무 말소", "stamp": [{ "text": "완납" }], "old": { "title": "차용증", "text": "…", "amount": "…", "more": "…", "sign": "…" },
+      "photo": { "bg": "bg.home", "note": "우리 가게", "max": 4, "people": [{ "img": "ann.smile.1", "x": 50, "y": 21, "when": "ann_in", "by": "ann_love" }] } }]
+}
+```
+
+- 모듈 `core/papers.js`(규칙 · `state.papers` · 검증) · `core/paperview.js`(그림 · CSS). 계획과 판정 `docs/plans/2026-12-26-결과-종이.md`, 본보기 `바이오로이드/papers.js`.
+- 언제: `after` = 그 액션이 처리된 바로 뒤(즉시 액션은 화면에서, 걸어 두는 액션은 전송 단계에서). `when`을 같이 적으면 그때 맞아야 나온다. `after`가 없으면 `when`이 **새로 참이 될 때**(막 켰을 때 벌써 참인 것은 안 나온다).
+- `after`가 있는 종이의 식과 글에서는 **`was_이름` = 누르기 전의 값**(파생값도). 처리하면서 바뀌거나 0이 되는 것을 적을 때.
+- 글은 그 자리의 값으로 굳어 상태에 남는다. 리롤 · 삭제에 같이 되돌아간다. 줄의 값 · 큰 숫자 · 금액은 네 자리부터 쉼표가 저절로 붙는다(제목과 `note`는 안 붙인다).
+- 모양: `receipt`는 `bars` · `note`까지, `box`는 `total`이 송장의 큰 글씨 · `gauge` · `icon` · `badge`가 위의 띠, `memo`는 `title` · `sub` · `rows` · `gauge`만, `cert`만 `text` · `amount` · `more` · `sign` · `seal` · `old` · `photo`. `old`가 있으면 도장은 거기 찍히고 찢긴다.
+- `photo.people`의 `x` · `y` = 그 그림의 두 눈 사이(%). 카드에 없는 그림은 빠지고, 아무도 없으면 사진이 안 나온다. `by`가 큰 사람부터 `max`명.
+- 띄우기: 태블릿 · 패널을 보고 있으면 `#sc-ach` 위에(영수증 · 증명서는 누를 때까지), 아니면 다음 글에(후원 연출 · 업적과 같은 스위치와 문지기, 저절로 걷힌다). 차례는 종이 → 업적. VN이 아닌 봇은 상태창 앞에 종이를 그대로.
+
+---
+
 ## stream — 🔴 라이브 방송 (v1.42.0, 옵트인)
 
 ```jsonc

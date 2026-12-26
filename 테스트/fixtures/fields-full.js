@@ -74,4 +74,10 @@ const FEAT = { ...MAIN, meta: { name: '업적' }, party: { ...MAIN.party, tabs: 
   achievements: { on: true, label: '업적', icon: '🏅', small: 'plate', big: 'press', bigFrom: 'gold', tellFrom: 'gold', names: ['동', '은', '금', '별'], maker: '우유 가게', stamp: '{date}', mode: 'level_pick', keep: true, sound: true, sounds: { small: 'se_small', big: 'se_big' }, rewards: [{ tier: 'gold', effects: [{ set: 'mood', expr: 'min(100, mood + 3)' }] }],
     items: [{ id: 'rich', name: '부자', desc: '골드 1000', icon: '💰', tier: 'silver', group: '가게', have: 'gold', need: '1000' }, { id: 'often', name: '단골', desc: '우유를 열 번 판다', icon: '🥛', tier: 'bronze', group: '가게', count: 'milk == 0', need: '10' },
       { id: 'calm', name: '쉬운 길', desc: '쉬움에서 비누 다섯', icon: '🌱', tier: 'gold', group: '숨은 것', when: 'soap >= 5', hidden: true, hint: '손을 자주 씻자', modes: ['쉬움'], effects: [{ set: 'coin', expr: 'coin + 1' }], tell: '비누를 {soap}개나 모았다' }] } };
+// 결과 종이의 칸 전부 (v1.64.0)
+const ACT = MAIN.actions[0].id;
+FEAT.papers = { on: true, maker: '우유 가게', sound: true, items: [
+  { id: 'bill', look: 'receipt', after: [ACT], when: 'gold >= 0', title: '정산', sub: '{date}', rows: [{ label: '돈', value: '{was_gold}', when: 'gold > 0' }, { line: true }, { label: '비누', value: '{soap}' }], total: { label: '지금', value: '{gold}' }, bars: [{ label: '전', have: 'was_gold', show: '{was_gold}', when: 'gold > 0' }], stamp: [{ text: '흑자', when: 'gold > was_gold', tone: 'red' }, { text: '적자', tone: 'blue' }], badge: [{ text: '최고', when: 'gold > 9000' }], note: '끝' },
+  { id: 'crate', look: 'box', after: [ACT], title: '송장', icon: '🥛', gauge: { have: 'soap', need: '5' } },
+  { id: 'deed', look: 'cert', when: 'gold > 99999', title: '증명서', text: '글', amount: '1000', more: '끝', sign: '은행', seal: '말소', stamp: [{ text: '완납' }], old: { title: '차용증', text: '글', amount: '1000', more: '담보', sign: '은행' }, photo: { bg: 'room', note: '우리', max: 3, people: [{ img: 'ann.smile.1', x: 50, y: 20, when: 'soap > 0', by: 'soap' }] } }] };
 module.exports = { MAIN, PLAIN, LIVE, FEAT };

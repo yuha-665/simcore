@@ -68,7 +68,7 @@ function vnConfig(schema) {
     ...(read !== 'scroll' ? { read } : {}), ...(isObj(v.fx) ? { fx: fxConfig(v.fx) } : {}), ...(bgmMod.tuneList(v.bgm).length ? { bgm: bgmMod.tuneList(v.bgm) } : {}),
     ...(filled(v.css) ? { css: v.css } : {}), ...(isObj(v.names) ? { names: { ...v.names } } : {}),
     ...(Array.isArray(v.actions) ? { actions: v.actions.filter(filled) } : {}),
-    ...(isObj(schema.stream) && schema.stream.on === true ? { cast: true, ...(filled(schema.stream.css) ? { castCss: schema.stream.css } : {}), ...(isObj(schema.stream.fx) ? { castFx: require('./castfx').fxConfig(schema.stream) } : {}) } : {}), ...(require('./achieve').achConfig(schema)?.sound ? { achSound: true } : {}),   // 라이브 방송 (v1.42.0) · 업적 소리 (v1.63.0 — 켜고 끄는 단추를 세우려고)
+    ...(isObj(schema.stream) && schema.stream.on === true ? { cast: true, ...(filled(schema.stream.css) ? { castCss: schema.stream.css } : {}), ...(isObj(schema.stream.fx) ? { castFx: require('./castfx').fxConfig(schema.stream) } : {}) } : {}), ...(require('./achieve').achConfig(schema)?.sound || require('./papers').paperConfig(schema)?.sound ? { achSound: true } : {}),   // 라이브 방송 (v1.42.0) · 업적 소리 (v1.63.0 — 켜고 끄는 단추를 세우려고)
   };
 }
 
@@ -1161,9 +1161,10 @@ function renderVnMessage(content, ctx) {
   const pageHtml = groups.map((g, i) => `<div class="sim-vn-pg sim-vn-pg-${i} sim-vn-t-${pages[i].step} sim-vn-pl-${pages[i].layer}${gen}${i === at ? ` sim-vn-at${typed ? ' sim-vn-done' : ''}` : ''}">${gap}\n\n${g.join('\n\n')}\n\n${i < last ? gap : ''}</div>`).join('\n\n');
   const lit = Math.min(pages[at]?.layer ?? 0, VN_MAX_CUTS - 1);
   const air = cast ? require('./streamview').castParts(cast, { tools: cast.tools, post: cast.post, pages: Math.max(1, pages.length), at, fresh, ...(cfg.castFx ? { fx: cfg.castFx, scene: sceneFor(cfg, layers, pages, ctx, assetSet), sounds: castSounds(cfg.castFx, assetSet) } : {}) }) : null;
-  // 🏅 업적 (v1.63.0) — 마지막 글에만. 번호는 라이브 연출 뒤에 이어 매긴다
-  const feats = ctx.ach ? require('./achview').popsHtml(ctx.ach.pops, { pages: Math.max(1, pages.length), at, fresh, from: air?.shows?.length || 0, done: ctx.ach.done, playing: ctx.ach.playing, wall: ctx.ach.wall, sounds: Object.entries(ctx.ach.pops.cfg.sounds).map(([k, s]) => [k === 'big' ? 'achb' : 'achs', soundFile(s, assetSet)]).filter(([, f]) => f).map(([k, f]) => [k, assetUrl(f)]) }) : null;
-  const styled = (rules) => packed(rules).map((x) => `<style>${x}</style>`).join(''), shows = [...(air?.shows || []), ...(feats?.shows || [])];
+  // 🧾 결과 종이 (v1.64.0) · 🏅 업적 (v1.63.0) — 마지막 글에만. 번호는 라이브 연출 뒤에 이어 매긴다. 결과가 먼저, 업적이 나중
+  const notes = ctx.papers ? require('./paperview').popsHtml(ctx.papers.pops, { pages: Math.max(1, pages.length), at, fresh, from: air?.shows?.length || 0, done: ctx.papers.done, playing: ctx.papers.playing, pic: (name) => (!assetSet || assetSet.has(name) ? assetUrl(name) : '') }) : null;
+  const feats = ctx.ach ? require('./achview').popsHtml(ctx.ach.pops, { pages: Math.max(1, pages.length), at, fresh, from: (air?.shows?.length || 0) + (notes?.shows.length || 0), done: ctx.ach.done, playing: ctx.ach.playing, wall: ctx.ach.wall, sounds: Object.entries(ctx.ach.pops.cfg.sounds).map(([k, s]) => [k === 'big' ? 'achb' : 'achs', soundFile(s, assetSet)]).filter(([, f]) => f).map(([k, f]) => [k, assetUrl(f)]) }) : null;
+  const styled = (rules) => packed(rules).map((x) => `<style>${x}</style>`).join(''), shows = [...(air?.shows || []), ...(notes?.shows || []), ...(feats?.shows || [])];
   const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
     idle && 'sim-vn-wait', air && 'sim-vn-live', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', fs?.menu && 'sim-vn-menuon', fs?.redo && 'sim-vn-redoon', loud && fs?.mute && 'sim-vn-mute', music && fs?.level && fs.level !== 'mid' && `sim-vn-mu-${fs.level}`, at === last && 'sim-vn-last'].filter(Boolean).join(' ');
@@ -1180,13 +1181,13 @@ function renderVnMessage(content, ctx) {
       + '<span class="sim-vn-redo sim-hit sim-hitvn-redo">↻ 리롤</span></div></div>'
       + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}${' '.repeat((seat.gen || 0) % 10)}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
-      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
+      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
     pageHtml,
     '</div></div>',
     ctx.statusHtml,
     `<div class="sim-vn-btns">${air && buttons.length ? air.buttons : ''}${buttons.map((b, k) => `<span class="sim-vn-pb${b.armed ? ' sim-vn-armed' : ''}${b.news ? ' sim-vn-new' : ''} sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
   ].filter(Boolean).join('\n\n');
-  return { html, pages, hot, ...(air?.shows || feats ? { shows } : {}), lastChars: layers[layers.length - 1].chars.map((c) => c.name) };
+  return { html, pages, hot, ...(air?.shows || notes || feats ? { shows } : {}), lastChars: layers[layers.length - 1].chars.map((c) => c.name) };
 }
 
 module.exports = {

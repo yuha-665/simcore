@@ -183,6 +183,17 @@ const SPEC = {
     ],
     example: { achievements: { on: true, stamp: '{date}', mode: 'hard', items: [{ id: 'clean_start', name: '깔끔한 가게', desc: '비누를 처음 들여놨다', icon: '🧼', tier: 'bronze', group: '가게', when: 'soap > 0' }, { id: 'full_shelf', name: '꽉 찬 선반', desc: '선반을 끝까지 늘렸다', icon: '🗄️', tier: 'silver', group: '가게', have: 'shelf', need: '3' }, { id: 'rich', name: '우유 부자', desc: '돈 10000', icon: '🥛', tier: 'gold', group: '가게', have: 'gold', need: '10000', tell: '가게 금고가 처음으로 가득 찼다' }, { id: 'empty_purse', name: '동전 한 닢', desc: '가진 돈이 0이 됐다', icon: '🪙', tier: 'bronze', group: '숨은 것', hidden: true, hint: '바닥을 봐야 보이는 것도 있다', when: 'gold == 0' }] }, party: { tabs: [{ id: 'medals', label: '업적', icon: '🏅', panel: 'achievements' }] } },
   },
+  papers: {
+    title: '결과 종이 (papers)', roots: ['papers'],
+    rules: [
+      '- 단추를 누른 결과를 종이로 보여 줍니다. 화면에만 있고 이야기 AI에게는 가지 않습니다 — 한 일은 그 액션의 `inject`가 전합니다.',
+      '- `after`에 액션 id를 적으면 그 단추가 처리된 바로 뒤에 나옵니다. **누르기 전의 값은 이름 앞에 `was_`**를 붙여 읽습니다(`{was_bonus}`). 처리하면서 바뀌거나 0이 되는 값을 적을 때 쓰세요.',
+      '- 모양은 드문 만큼 크게: 한 주의 정산은 `receipt`, 주문을 다 채운 것은 `box`, 중간에 조금 한 것은 `memo`(화면을 안 덮음), 한 판에 한 번뿐인 마무리만 `cert`. 날마다 누르는 단추에는 달지 마세요 — 금방 질립니다.',
+      '- 도장은 `stamp`에 위에서부터 조건을 적고 맨 아래는 조건 없이 둡니다. 아쉬운 결과는 `tone: "blue"`. `badge`(금딱지)는 신기록처럼 특별할 때만 — `when`을 꼭 적으세요.',
+      '- 값이 0인 줄은 `when`으로 빼면 종이가 짧아집니다. 나누는 자리에는 `{ "line": true }`.',
+    ],
+    example: { papers: { on: true, items: [{ id: 'day_bill', look: 'receipt', after: ['sell_milk'], title: '우유 가게', sub: '{date}', rows: [{ label: '우유', value: '{was_milk}병' }, { line: true }, { label: '전에 있던 돈', value: '{was_gold}' }], total: { label: '지금', value: '{gold}' }, stamp: [{ when: 'gold > was_gold', text: '흑자' }, { text: '본전', tone: 'blue' }] }] } },
+  },
   rooms: {
     title: '정해 둔 톡방 (messenger.rooms)', roots: ['messenger'], rules: [],
     example: { messenger: { firstChance: 0.04, cooldown: 20, guide: '짧은 말투로 한두 문장. 지금 하는 일이 묻어나게.', context: '지금 {date} {clock}, 날씨 {weather}', carry: 'day',

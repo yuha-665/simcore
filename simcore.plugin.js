@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.63.0
-//@display-name SimCore (시뮬 엔진) v1.63.0 🏅 업적
+//@version 1.64.0
+//@display-name SimCore (시뮬 엔진) v1.64.0 🧾 결과창
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -1888,6 +1888,62 @@ const FIELDS = {
   ] },
   'achievements.sounds': { title: '내 소리', f: [{ k: 'small', kind: 'asset', label: '작은 알림' }, { k: 'big', kind: 'asset', label: '큰 알림' }] },
 
+  // ── 결과 종이 ──
+  papers: { title: '결과 종이', f: [
+    { k: 'on', kind: 'bool', need: true, label: '결과 종이 켜기' },
+    { k: 'items', kind: 'rows', of: 'papers.item', need: true, label: '종이 목록' },
+    { k: 'maker', kind: 'text', label: '맨 위 이름', help: '제목을 안 적은 종이에 들어가요. 안 적으면 봇 이름이에요', ex: '섹터 7 정제소' },
+    { k: 'sound', kind: 'bool', def: true, label: '소리', help: '카드에 소리를 안 넣어도 나요' },
+  ] },
+  'papers.item': { title: '종이', f: [
+    { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '영문으로 적어요', ex: 'week_receipt' },
+    { k: 'look', kind: 'pick', def: 'receipt', label: '모양', of: [['receipt', '영수증 — 뽑혀 나오고 도장이 찍힌다'], ['box', '상자 — 송장이 붙고 실려 나간다'], ['memo', '쪽지 — 구석에 잠깐'], ['cert', '증명서 — 한 번뿐인 큰 마무리']] },
+    { k: 'after', kind: 'actions', label: '이 단추를 누른 뒤', help: '단추가 처리된 바로 뒤에 나와요' },
+    { k: 'when', kind: 'expr', label: '나오는 조건', help: '위의 단추를 골랐으면 그때 맞아야 나와요. 안 골랐으면 이 조건이 새로 참이 될 때 나와요', ex: 'debt <= 0' },
+    { k: 'title', kind: 'tpl', label: '제목', ex: '섹터 7 정제소' },
+    { k: 'sub', kind: 'tpl', label: '제목 아래 한 줄', ex: '{week}주차 정산 · {date}' },
+    { k: 'icon', kind: 'tpl', label: '상자의 그림', help: '상자에서만 보여요', ex: '🥛' },
+    { k: 'rows', kind: 'rows', of: 'papers.row', label: '줄' },
+    { k: 'total', kind: 'obj', of: 'papers.total', label: '큰 숫자' },
+    { k: 'bars', kind: 'rows', of: 'papers.bar', label: '견줄 막대', help: '영수증에서만 보여요. 맨 아래 막대가 이번 것이에요' },
+    { k: 'gauge', kind: 'obj', of: 'papers.gauge', label: '채운 만큼', help: '상자와 쪽지에서 보여요' },
+    { k: 'stamp', kind: 'rows', of: 'papers.stamp', label: '도장', help: '위에서부터 조건이 맞는 첫 도장이 찍혀요' },
+    { k: 'badge', kind: 'rows', of: 'papers.word', label: '금딱지', help: '특별할 때만 붙이는 한마디예요. 조건을 꼭 적으세요' },
+    { k: 'note', kind: 'tpl', label: '맨 아래 한 줄', ex: '남은 빚 {debt}원' },
+    { k: 'text', kind: 'tpl', label: '증명서 — 글', ex: '아래의 돈을' },
+    { k: 'amount', kind: 'tpl', label: '증명서 — 금액', ex: '30000원' },
+    { k: 'more', kind: 'tpl', label: '증명서 — 이어지는 글', ex: '모두 갚았음을 증명한다.' },
+    { k: 'sign', kind: 'tpl', label: '증명서 — 서명한 곳', ex: '중앙신용청 출납관' },
+    { k: 'seal', kind: 'tpl', label: '증명서 — 봉랍의 글', help: '두 낱말이면 두 줄로 나뉘어요', ex: '채무 말소' },
+    { k: 'old', kind: 'obj', of: 'papers.old', label: '증명서 — 먼저 나와 찢기는 종이', help: '도장이 이 종이에 찍힌 뒤 찢겨요' },
+    { k: 'photo', kind: 'obj', of: 'papers.photo', label: '증명서 — 사진' },
+  ] },
+  'papers.row': { title: '줄', f: [
+    { k: 'label', kind: 'tpl', label: '이름', ex: '출하' },
+    { k: 'value', kind: 'tpl', label: '값', ex: '+{sold}' },
+    { k: 'when', kind: 'expr', label: '보이는 조건', ex: 'sold > 0' },
+    { k: 'line', kind: 'bool', label: '점선으로 나누기', help: '켜면 이 줄은 점선이 돼요' },
+  ] },
+  'papers.total': { title: '큰 숫자', f: [{ k: 'label', kind: 'tpl', label: '이름', ex: '순수익' }, { k: 'value', kind: 'tpl', label: '값', ex: '{net}원' }] },
+  'papers.bar': { title: '막대', f: [{ k: 'label', kind: 'tpl', label: '이름', ex: '지난주' }, { k: 'have', kind: 'calc', need: true, label: '길이가 될 값', ex: 'last_net' }, { k: 'show', kind: 'tpl', label: '옆에 적을 글', help: '안 적으면 값을 그대로 적어요' }, { k: 'when', kind: 'expr', label: '보이는 조건' }] },
+  'papers.gauge': { title: '채운 만큼', f: [{ k: 'have', kind: 'calc', need: true, label: '지금', ex: 'sent' }, { k: 'need', kind: 'calc', need: true, label: '다 채우면', ex: '40' }] },
+  'papers.stamp': { title: '도장', f: [{ k: 'text', kind: 'tpl', need: true, label: '글자', ex: '흑자' }, { k: 'when', kind: 'expr', label: '찍는 조건', ex: 'net >= 0' }, { k: 'tone', kind: 'pick', def: 'red', label: '색', of: [['red', '빨강'], ['blue', '파랑 — 아쉬운 결과']] }] },
+  'papers.word': { title: '금딱지', f: [{ k: 'text', kind: 'tpl', need: true, label: '글자', ex: '지금까지 최고' }, { k: 'when', kind: 'expr', label: '붙이는 조건', ex: 'net > was_best' }] },
+  'papers.old': { title: '찢기는 종이', f: [{ k: 'title', kind: 'tpl', label: '제목', ex: '차용증' }, { k: 'text', kind: 'tpl', label: '글' }, { k: 'amount', kind: 'tpl', label: '금액' }, { k: 'more', kind: 'tpl', label: '이어지는 글' }, { k: 'sign', kind: 'tpl', label: '맨 아래 이름' }] },
+  'papers.photo': { title: '사진', f: [
+    { k: 'people', kind: 'rows', of: 'papers.face', need: true, label: '사람' },
+    { k: 'bg', kind: 'asset', label: '배경 그림' },
+    { k: 'note', kind: 'tpl', label: '사진 아래 글', ex: '우리 가게' },
+    { k: 'max', kind: 'num', def: 4, label: '몇 명까지', help: '많아도 넷이에요' },
+  ] },
+  'papers.face': { title: '사진 속 사람', f: [
+    { k: 'img', kind: 'asset', need: true, label: '그림' },
+    { k: 'x', kind: 'num', def: 50, label: '눈 자리 가로 %', help: '두 눈 사이가 그림의 왼쪽에서 몇 %인지' },
+    { k: 'y', kind: 'num', def: 22, label: '눈 자리 세로 %', help: '위에서 몇 %인지' },
+    { k: 'when', kind: 'expr', label: '나오는 조건' },
+    { k: 'by', kind: 'calc', label: '앞에 세울 순서', help: '큰 사람부터 골라요', ex: 'love' },
+  ] },
+
   // ── 라이브 방송 ──
   stream: { title: '라이브 방송', f: [
     { k: 'on', kind: 'bool', need: true, label: '방송 켜기', help: 'VN 무대를 켠 봇에서만 돼요' },
@@ -2182,7 +2238,7 @@ const FIELDS = {
 };
 
 /** 최상위 키 → 절. 여기 없는 최상위 키는 이 표가 안 본다 */
-const ROOTS = ['party', 'stream', 'achievements', 'messenger', 'schedule', 'vn', 'statusUI', 'time', 'assets'];
+const ROOTS = ['party', 'stream', 'achievements', 'papers', 'messenger', 'schedule', 'vn', 'statusUI', 'time', 'assets'];
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 
@@ -2411,6 +2467,17 @@ const SPEC = {
     ],
     example: { achievements: { on: true, stamp: '{date}', mode: 'hard', items: [{ id: 'clean_start', name: '깔끔한 가게', desc: '비누를 처음 들여놨다', icon: '🧼', tier: 'bronze', group: '가게', when: 'soap > 0' }, { id: 'full_shelf', name: '꽉 찬 선반', desc: '선반을 끝까지 늘렸다', icon: '🗄️', tier: 'silver', group: '가게', have: 'shelf', need: '3' }, { id: 'rich', name: '우유 부자', desc: '돈 10000', icon: '🥛', tier: 'gold', group: '가게', have: 'gold', need: '10000', tell: '가게 금고가 처음으로 가득 찼다' }, { id: 'empty_purse', name: '동전 한 닢', desc: '가진 돈이 0이 됐다', icon: '🪙', tier: 'bronze', group: '숨은 것', hidden: true, hint: '바닥을 봐야 보이는 것도 있다', when: 'gold == 0' }] }, party: { tabs: [{ id: 'medals', label: '업적', icon: '🏅', panel: 'achievements' }] } },
   },
+  papers: {
+    title: '결과 종이 (papers)', roots: ['papers'],
+    rules: [
+      '- 단추를 누른 결과를 종이로 보여 줍니다. 화면에만 있고 이야기 AI에게는 가지 않습니다 — 한 일은 그 액션의 `inject`가 전합니다.',
+      '- `after`에 액션 id를 적으면 그 단추가 처리된 바로 뒤에 나옵니다. **누르기 전의 값은 이름 앞에 `was_`**를 붙여 읽습니다(`{was_bonus}`). 처리하면서 바뀌거나 0이 되는 값을 적을 때 쓰세요.',
+      '- 모양은 드문 만큼 크게: 한 주의 정산은 `receipt`, 주문을 다 채운 것은 `box`, 중간에 조금 한 것은 `memo`(화면을 안 덮음), 한 판에 한 번뿐인 마무리만 `cert`. 날마다 누르는 단추에는 달지 마세요 — 금방 질립니다.',
+      '- 도장은 `stamp`에 위에서부터 조건을 적고 맨 아래는 조건 없이 둡니다. 아쉬운 결과는 `tone: "blue"`. `badge`(금딱지)는 신기록처럼 특별할 때만 — `when`을 꼭 적으세요.',
+      '- 값이 0인 줄은 `when`으로 빼면 종이가 짧아집니다. 나누는 자리에는 `{ "line": true }`.',
+    ],
+    example: { papers: { on: true, items: [{ id: 'day_bill', look: 'receipt', after: ['sell_milk'], title: '우유 가게', sub: '{date}', rows: [{ label: '우유', value: '{was_milk}병' }, { line: true }, { label: '전에 있던 돈', value: '{was_gold}' }], total: { label: '지금', value: '{gold}' }, stamp: [{ when: 'gold > was_gold', text: '흑자' }, { text: '본전', tone: 'blue' }] }] } },
+  },
   rooms: {
     title: '정해 둔 톡방 (messenger.rooms)', roots: ['messenger'], rules: [],
     example: { messenger: { firstChance: 0.04, cooldown: 20, guide: '짧은 말투로 한두 문장. 지금 하는 일이 묻어나게.', context: '지금 {date} {clock}, 날씨 {weather}', carry: 'day',
@@ -2477,6 +2544,7 @@ const tabletMod = require('./tablet');
 const msgrMod = require('./messenger');
 const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — stream 절 검증
 const achMod = require('./achieve'); // 업적 (v1.63.0) — achievements 절 검증
+const paperMod = require('./papers'); // 결과 종이 (v1.64.0) — papers 절 검증
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 예약 이름 sec_<id>·종류·단계 검증
 const cpMod = require('./checkpoint'); // 체크포인트 (v1.11.0) — 되감기 효과·칸 짝 검증
 const frontMod = require('./front'); // 무대 뒤 (v1.12.0) — 예약 이름 fr_·frs_·문턱·개입 효과 검증
@@ -2563,6 +2631,7 @@ function activeSections(schema) {
   if (obj(s.vn) && s.vn.on === true) out.push('VN 무대');
   if (obj(s.stream) && s.stream.on === true) out.push('라이브 방송');
   if (obj(s.achievements) && s.achievements.on === true) out.push('업적');
+  if (obj(s.papers) && s.papers.on === true) out.push('결과 종이');
   if (s.suggest) out.push('행동 제안');
   if (obj(s.board)) out.push('게시판');
   if (obj(s.messenger)) out.push('메신저');
@@ -4293,6 +4362,7 @@ function validateSchema(schema) {
   // ── stream (라이브 방송 v1.42.0 — 옵트인) — 검증은 stream.validateStream ──
   streamMod.validateStream(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, err, warn, checkExpr, checkTemplateRefs });
   achMod.validateAch(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, err, warn, checkExpr, checkTemplateRefs });   // 업적 (v1.63.0)
+  paperMod.validatePapers(schema, { allIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr, checkTemplateRefs });   // 결과 종이 (v1.64.0)
   // ── vn (VN 무대 v1.29.0 — 옵트인) — 검증은 vn.validateVn ──
   vnMod.validateVn(schema, {
     varsById: varById,
@@ -5768,7 +5838,7 @@ function vnConfig(schema) {
     ...(read !== 'scroll' ? { read } : {}), ...(isObj(v.fx) ? { fx: fxConfig(v.fx) } : {}), ...(bgmMod.tuneList(v.bgm).length ? { bgm: bgmMod.tuneList(v.bgm) } : {}),
     ...(filled(v.css) ? { css: v.css } : {}), ...(isObj(v.names) ? { names: { ...v.names } } : {}),
     ...(Array.isArray(v.actions) ? { actions: v.actions.filter(filled) } : {}),
-    ...(isObj(schema.stream) && schema.stream.on === true ? { cast: true, ...(filled(schema.stream.css) ? { castCss: schema.stream.css } : {}), ...(isObj(schema.stream.fx) ? { castFx: require('./castfx').fxConfig(schema.stream) } : {}) } : {}), ...(require('./achieve').achConfig(schema)?.sound ? { achSound: true } : {}),   // 라이브 방송 (v1.42.0) · 업적 소리 (v1.63.0 — 켜고 끄는 단추를 세우려고)
+    ...(isObj(schema.stream) && schema.stream.on === true ? { cast: true, ...(filled(schema.stream.css) ? { castCss: schema.stream.css } : {}), ...(isObj(schema.stream.fx) ? { castFx: require('./castfx').fxConfig(schema.stream) } : {}) } : {}), ...(require('./achieve').achConfig(schema)?.sound || require('./papers').paperConfig(schema)?.sound ? { achSound: true } : {}),   // 라이브 방송 (v1.42.0) · 업적 소리 (v1.63.0 — 켜고 끄는 단추를 세우려고)
   };
 }
 
@@ -6861,9 +6931,10 @@ function renderVnMessage(content, ctx) {
   const pageHtml = groups.map((g, i) => `<div class="sim-vn-pg sim-vn-pg-${i} sim-vn-t-${pages[i].step} sim-vn-pl-${pages[i].layer}${gen}${i === at ? ` sim-vn-at${typed ? ' sim-vn-done' : ''}` : ''}">${gap}\n\n${g.join('\n\n')}\n\n${i < last ? gap : ''}</div>`).join('\n\n');
   const lit = Math.min(pages[at]?.layer ?? 0, VN_MAX_CUTS - 1);
   const air = cast ? require('./streamview').castParts(cast, { tools: cast.tools, post: cast.post, pages: Math.max(1, pages.length), at, fresh, ...(cfg.castFx ? { fx: cfg.castFx, scene: sceneFor(cfg, layers, pages, ctx, assetSet), sounds: castSounds(cfg.castFx, assetSet) } : {}) }) : null;
-  // 🏅 업적 (v1.63.0) — 마지막 글에만. 번호는 라이브 연출 뒤에 이어 매긴다
-  const feats = ctx.ach ? require('./achview').popsHtml(ctx.ach.pops, { pages: Math.max(1, pages.length), at, fresh, from: air?.shows?.length || 0, done: ctx.ach.done, playing: ctx.ach.playing, wall: ctx.ach.wall, sounds: Object.entries(ctx.ach.pops.cfg.sounds).map(([k, s]) => [k === 'big' ? 'achb' : 'achs', soundFile(s, assetSet)]).filter(([, f]) => f).map(([k, f]) => [k, assetUrl(f)]) }) : null;
-  const styled = (rules) => packed(rules).map((x) => `<style>${x}</style>`).join(''), shows = [...(air?.shows || []), ...(feats?.shows || [])];
+  // 🧾 결과 종이 (v1.64.0) · 🏅 업적 (v1.63.0) — 마지막 글에만. 번호는 라이브 연출 뒤에 이어 매긴다. 결과가 먼저, 업적이 나중
+  const notes = ctx.papers ? require('./paperview').popsHtml(ctx.papers.pops, { pages: Math.max(1, pages.length), at, fresh, from: air?.shows?.length || 0, done: ctx.papers.done, playing: ctx.papers.playing, pic: (name) => (!assetSet || assetSet.has(name) ? assetUrl(name) : '') }) : null;
+  const feats = ctx.ach ? require('./achview').popsHtml(ctx.ach.pops, { pages: Math.max(1, pages.length), at, fresh, from: (air?.shows?.length || 0) + (notes?.shows.length || 0), done: ctx.ach.done, playing: ctx.ach.playing, wall: ctx.ach.wall, sounds: Object.entries(ctx.ach.pops.cfg.sounds).map(([k, s]) => [k === 'big' ? 'achb' : 'achs', soundFile(s, assetSet)]).filter(([, f]) => f).map(([k, f]) => [k, assetUrl(f)]) }) : null;
+  const styled = (rules) => packed(rules).map((x) => `<style>${x}</style>`).join(''), shows = [...(air?.shows || []), ...(notes?.shows || []), ...(feats?.shows || [])];
   const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
     idle && 'sim-vn-wait', air && 'sim-vn-live', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', fs?.menu && 'sim-vn-menuon', fs?.redo && 'sim-vn-redoon', loud && fs?.mute && 'sim-vn-mute', music && fs?.level && fs.level !== 'mid' && `sim-vn-mu-${fs.level}`, at === last && 'sim-vn-last'].filter(Boolean).join(' ');
@@ -6880,13 +6951,13 @@ function renderVnMessage(content, ctx) {
       + '<span class="sim-vn-redo sim-hit sim-hitvn-redo">↻ 리롤</span></div></div>'
       + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}${' '.repeat((seat.gen || 0) % 10)}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
-      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
+      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
     pageHtml,
     '</div></div>',
     ctx.statusHtml,
     `<div class="sim-vn-btns">${air && buttons.length ? air.buttons : ''}${buttons.map((b, k) => `<span class="sim-vn-pb${b.armed ? ' sim-vn-armed' : ''}${b.news ? ' sim-vn-new' : ''} sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
   ].filter(Boolean).join('\n\n');
-  return { html, pages, hot, ...(air?.shows || feats ? { shows } : {}), lastChars: layers[layers.length - 1].chars.map((c) => c.name) };
+  return { html, pages, hot, ...(air?.shows || notes || feats ? { shows } : {}), lastChars: layers[layers.length - 1].chars.map((c) => c.name) };
 }
 
 module.exports = {
@@ -9962,6 +10033,26 @@ Object.assign(SONGS, {
   wall: [4.8, (o, n) => { hiss(o, n, 0.35, 1.2, 260, 900, 0.42, 0.7); thud(o, 2.22, 0.4, 118, 36, 0.4, 0.65); clank(o, n, 2.225, 0.62); ratchet(o, n, 2.5); [659, 880, 1109, 1319].forEach((f, i) => bell(o, f, 2.9 + i * 0.09, 1.3, 0.11)); }],
 });
 
+// 결과 종이 (v1.64.0) — 때는 paperview.js의 움직임과 맞춘다
+const printing = (o, n) => { for (let i = 0; i < 14; i++) hiss(o, n, 0.35 + i * 0.136, 0.09, 2300 + (i % 3) * 350, 2300 + (i % 3) * 350, 0.62, 2.5); hiss(o, n, 2.3, 0.18, 3200, 1200, 0.4, 0.8); };
+const stamp = (o, n, at, vol = 0.42) => { thud(o, at, vol, 165, 46, 0.22, 0.38); hiss(o, n, at, 0.08, 1200, 700, 0.45); };
+const crate = (o, n, up) => {
+  hiss(o, n, 0, 0.55, 260, 180, 0.5, 0.8); hiss(o, n, 0.7, 0.3, 1500, 3600, 0.5, 0.7); thud(o, 1.36, 0.22, 200, 70, 0.12, 0.2); stamp(o, n, 2.84); [659, 880].forEach((f, i) => bell(o, f, 3.05 + i * 0.09, 0.9, 0.1));
+  if (up) [784, 988, 1175, 1568].forEach((f, i) => bell(o, f, 3.4 + i * 0.09, 1.1, 0.1));
+  hiss(o, n, up ? 5.7 : 4.6, 0.5, 240, 420, 0.45, 0.8);
+};
+Object.assign(SONGS, {
+  paper: [4.4, (o, n) => { printing(o, n); stamp(o, n, 2.82); [784, 988, 1319].forEach((f, i) => bell(o, f, 3.02 + i * 0.1, 1.1, 0.1)); }],
+  paperlow: [3.4, (o, n) => { printing(o, n); stamp(o, n, 2.82, 0.36); }],
+  crate: [5.2, (o, n) => crate(o, n, false)],
+  crateup: [6.3, (o, n) => crate(o, n, true)],
+  note: [0.5, (o, n) => { hiss(o, n, 0, 0.2, 2400, 1400, 0.45, 0.8); }],
+  deed: [7.4, (o, n) => {   // 차용증이 떨어지고 — 도장 — 찢기고 — 서명 — 봉랍 — 사진
+    hiss(o, n, 0, 0.3, 900, 400, 0.45, 0.6); stamp(o, n, 1.55, 0.44); hiss(o, n, 2.5, 0.5, 1500, 5200, 0.62, 0.7); [523, 659, 784, 1047].forEach((f, i) => bell(o, f, 2.85 + i * 0.1, 1.4, 0.1));
+    for (let i = 0; i < 5; i++) hiss(o, n, 3.5 + i * 0.18, 0.14, 4200, 3400, 0.16, 3); stamp(o, n, 4.8, 0.3); [784, 988, 1175, 1568].forEach((f, i) => bell(o, f, 5 + i * 0.09, 1.3, 0.1)); hiss(o, n, 5.05, 0.12, 1800, 1300, 0.3, 0.8);
+  }],
+});
+
 /** 열쇠 → 16비트 모노 WAV. 모르는 열쇠면 null */
 function render(key) {
   const s = Object.prototype.hasOwnProperty.call(SONGS, key) ? SONGS[key] : null;
@@ -10798,7 +10889,7 @@ function achView(schema, state, book = null, chat = null) {
       modes: it.modes, mode: g?.m ?? null, past: away || g ? (Array.isArray(b?.m) ? b.m : []) : [], shut: !g && it.modes.length > 0 && !it.modes.includes(mode), bar,
     };
   });
-  return { cfg, items, groups: [...new Set(items.map((x) => x.group))], got: items.filter((x) => x.state === 'got').length, tiers: cfg.names.map((name, i) => ({ name, n: items.filter((x) => x.state === 'got' && x.tier === i).length, all: items.filter((x) => x.tier === i).length })) };
+  return { cfg, items, soon: !!A.first, groups: [...new Set(items.map((x) => x.group))], got: items.filter((x) => x.state === 'got').length, tiers: cfg.names.map((name, i) => ({ name, n: items.filter((x) => x.state === 'got' && x.tier === i).length, all: items.filter((x) => x.tier === i).length })) };
 }
 
 // ── 검증 · 변수 쓰임 ─────────────────────────────────────────
@@ -11021,6 +11112,7 @@ ${[...plateRules(), ...popRules()].map((x) => (x.startsWith('@media') ? x.replac
 #sc-game .acv{--al:var(--sct-line,#2f3e60);--ad:var(--sct-dim,#a0aec8);--ac:var(--sct-accent,#8fb4ff);--aw:var(--sct-warn,#ffd98a);--ab:var(--sct-board,#0b1326);color-scheme:only dark;color:var(--sct-ink,#eef2fa);font-size:13px;word-break:keep-all}
 #sc-game .acv-sum{display:flex;flex-wrap:wrap;align-items:center;gap:10px 26px;margin-bottom:14px;padding:13px 18px;border:1px solid var(--al);border-radius:10px;background:var(--ab)}
 #sc-game .acv-all{color:var(--aw);font-size:26px;font-weight:800;line-height:1.2}#sc-game .acv-sum span.acv-tn{color:var(--ad);font-size:14px}#sc-game .acv-tn b{margin-left:5px;color:var(--sct-ink,#eef2fa);font-size:17px}#sc-game .acv-tn::before{content:"";display:inline-block;width:11px;height:11px;margin-right:7px;border-radius:3px;background:linear-gradient(135deg,var(--m3),var(--m));vertical-align:-.05em}
+#sc-game .acv-soon{flex-basis:100%;color:var(--aw);font-size:14px}
 #sc-game .acv-chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:6px}#sc-game .acv button.acv-chip{padding:6px 13px;border:1px solid var(--al);border-radius:8px;background:var(--sct-chip,#24314f);color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:pointer}#sc-game .acv button.acv-chip.acv-on{border-color:var(--aw);background:#2b2413;color:var(--aw)}#sc-game .acv-gap{flex:1}
 #sc-game .acv-gh{display:flex;align-items:baseline;gap:10px;margin:18px 0 9px;color:var(--ac);font-size:15.5px;font-weight:700}#sc-game .acv-gh span{color:var(--ad);font-size:13px;font-weight:400}
 #sc-game .acv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
@@ -11031,7 +11123,7 @@ ${[...plateRules(), ...popRules()].map((x) => (x.startsWith('@media') ? x.replac
 #sc-game .acv button.acv-no1,#sc-game .acv button.acv-away1{background:rgba(3,7,18,.55);box-shadow:inset 0 0 0 1px var(--al)}#sc-game .acv button.acv-away1{box-shadow:inset 0 0 0 1px var(--m2)}#sc-game .acv-no1::before,#sc-game .acv-no1::after{background:#0a1228;box-shadow:inset 0 0 0 1px var(--al)}#sc-game .acv-no1 .acv-md{background:#081024;box-shadow:0 0 0 2px var(--al)}#sc-game .acv-no1 .acv-md span{filter:grayscale(1) brightness(.62)}#sc-game .acv-no1 b{color:var(--ad)}#sc-game .acv-away1 .acv-md{box-shadow:0 0 0 2px var(--m2)}#sc-game .acv-away1 .acv-md span{filter:grayscale(.55) brightness(.85)}
 #sc-game .acv-bar{position:relative;width:82%;height:8px;margin-top:auto;background:radial-gradient(circle,#1a2850 2.6px,transparent 3.1px) 0 0/8px 8px}#sc-game .acv-bar i{position:absolute;inset:0 auto 0 0;background:radial-gradient(circle,var(--aw) 2.6px,transparent 3.2px) 0 0/8px 8px}
 #sc-game .acv-tag{padding:0 8px;border-radius:7px;background:#33204a;color:#ffb3bd;font-size:12px;line-height:20px}#sc-game .acv-new{position:absolute;top:-6px;right:-5px;z-index:2;padding:0 8px;border-radius:9px;background:var(--sct-bad,#ff9d9d);color:#3d0a14;font-size:11.5px;font-weight:700;line-height:20px}
-#sc-game .acv-det{position:sticky;bottom:-16px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:14px -4px 0;padding:12px 16px;border-top:1px solid var(--al);border-radius:0 0 10px 10px;background:var(--sct-bar,#0b1120);box-shadow:0 -10px 24px rgba(0,0,0,.4)}#sc-game .acv-det .acv-md{font-size:14px}#sc-game .acv-det>.acv-dt{flex:1 1 180px;min-width:0}#sc-game .acv-dt b{display:block;font-size:16px}#sc-game .acv-dt b span{margin-left:7px;color:var(--m3);font-size:13px}#sc-game .acv-dt span.acv-dd{color:var(--ad);font-size:14px}#sc-game .acv-det .acv-when{color:var(--aw);font-size:14px;text-align:right}#sc-game .acv-when small{display:block;color:var(--ad);font-size:12.5px}
+#sc-game .acv-det{position:sticky;bottom:-16px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:14px -4px 0;padding:12px 16px;border-top:1px solid var(--al);background:var(--sct-bar,#0b1120);box-shadow:0 -10px 24px rgba(0,0,0,.4)}#sc-game .acv-det .acv-md{font-size:14px}#sc-game .acv-det>.acv-dt{flex:1 1 180px;min-width:0}#sc-game .acv-dt b{display:block;font-size:16px}#sc-game .acv-dt b span{margin-left:7px;color:var(--m3);font-size:13px}#sc-game .acv-dt span.acv-dd{color:var(--ad);font-size:14px}#sc-game .acv-det .acv-when{color:var(--aw);font-size:14px;text-align:right}#sc-game .acv-when small{display:block;color:var(--ad);font-size:12.5px}
 #sc-game .acv-list .acv-grid{grid-template-columns:1fr;gap:6px}#sc-game .acv-list button.acv-it{flex-direction:row;gap:14px;min-height:0;padding:9px 32px;text-align:left}#sc-game .acv-list .acv-it .acv-md{font-size:11px}#sc-game .acv-list .acv-it b{flex:0 0 190px}#sc-game .acv-list .acv-it .acv-dd{flex:1}#sc-game .acv-list .acv-it .acv-ft{margin:0}#sc-game .acv-list .acv-bar{flex:0 0 140px;margin:0}
 @media (max-width:640px){#sc-game .acv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#sc-game .acv-list button.acv-it{flex-wrap:wrap;gap:4px 12px;padding:9px 26px}#sc-game .acv-list .acv-it b{flex:1 1 55%}#sc-game .acv-det{bottom:-11px}}
 `.trim();
@@ -11043,15 +11135,374 @@ function appHtml(view, ui = {}) {
   const foot = (x) => (x.state === 'got' ? x.at || '이뤘어요' : x.state === 'away' ? '다른 채팅에서' : x.veil ? '숨은 업적' : '');
   const item = (x) => `<button type="button" class="acv-it acv-t${x.tier} ${{ got: 'acv-got1', away: 'acv-away1', none: 'acv-no1' }[x.state]}${x.id === ui.pick ? ' acv-on' : ''}" data-acv-pick="${H(x.id)}">${fresh.has(x.id) ? '<span class="acv-new">새로</span>' : ''}<span class="acv-md"><span>${H(x.icon)}</span></span><b>${H(x.name)}</b><span class="acv-dd">${H(x.desc)}</span>${x.modes.length && !x.veil ? `<span class="acv-tag">${H(x.modes.join(' · '))} 난이도</span>` : ''}${x.bar ? `<span class="acv-bar"><i style="width:${Math.max(0, Math.min(100, x.bar.need > 0 ? x.bar.have / x.bar.need * 100 : 0)).toFixed(1)}%"></i></span>` : foot(x) ? `<span class="acv-ft">${H(foot(x))}</span>` : ''}</button>`;
   const x = view.items.find((q) => q.id === ui.pick), past = x ? x.past.filter((m) => m !== x.mode) : [];
-  const when = x && (x.state === 'got' ? `${x.at ? `${x.at}에 이뤘어요` : '이뤘어요'}` : x.state === 'away' ? '이 채팅에서는 아직이에요' : x.shut ? '이 난이도에서는 못 이뤄요' : x.bar ? `${money(x.bar.have)} / ${money(x.bar.need)}` : x.veil ? '이루면 이름이 나와요' : '아직이에요');
+  const when = x && (x.state === 'got' ? `${x.at ? `${x.at}에 이뤘어요` : '이뤘어요'}` : x.state === 'away' ? '이 채팅에서는 아직이에요' : x.shut ? '이 난이도에서는 못 이뤄요' : x.bar ? `${money(x.bar.have)} / ${money(x.bar.need)}` : x.veil ? '이루면 이름이 나와요' : view.soon ? '다음 답부터 채워져요' : '아직이에요');
   const sub = x && [x.mode ? `${x.mode} 난이도` : '', past.length ? `다른 채팅: ${past.join(' · ')} 난이도` : ''].filter(Boolean).join(' · ');
-  return `<div class="acv${ui.list ? ' acv-list' : ''}"><div class="acv-sum"><b class="acv-all${ui.led ? ' sct-led sct-led-l' : ''}">${view.got} / ${view.items.length}</b>${view.tiers.map((t, i) => (t.all ? `<span class="acv-tn acv-t${i}">${H(t.name)}<b>${t.n}</b></span>` : '')).join('')}</div>`
+  return `<div class="acv${ui.list ? ' acv-list' : ''}"><div class="acv-sum"><b class="acv-all${ui.led ? ' sct-led sct-led-l' : ''}">${view.got} / ${view.items.length}</b>${view.tiers.map((t, i) => (t.all ? `<span class="acv-tn acv-t${i}">${H(t.name)}<b>${t.n}</b></span>` : '')).join('')}${view.soon ? '<span class="acv-soon">지금까지 이룬 것은 다음 답부터 채워져요</span>' : ''}</div>`
     + `<div class="acv-chips">${view.groups.length > 1 ? [null, ...view.groups].map((g) => `<button type="button" class="acv-chip${g === group ? ' acv-on' : ''}" data-acv-group="${H(g ?? '')}">${H(g ?? '전체')}</button>`).join('') : ''}<span class="acv-gap"></span><button type="button" class="acv-chip${ui.list ? ' acv-on' : ''}" data-acv-list>줄로 보기</button></div>`
     + view.groups.filter((g) => !group || g === group).map((g) => { const m = view.items.filter((q) => q.group === g); return `<div class="acv-gh">${H(g)}<span>${m.filter((q) => q.state === 'got').length} / ${m.length}</span></div><div class="acv-grid">${m.map(item).join('')}</div>`; }).join('')
     + (x ? `<div class="acv-det acv-t${x.tier}"><span class="acv-md"><span>${H(x.icon)}</span></span><div class="acv-dt"><b>${H(x.name)}<span>${H(cfg.names[x.tier])}</span></b><span class="acv-dd">${H(x.desc)}</span></div><div class="acv-when">${H(when)}${sub ? `<small>${H(sub)}</small>` : ''}</div></div>` : '') + '</div>';
 }
 
 module.exports = { MS, LOCK, framesOf, popsHtml, stripHtml, messageRules, stripRules, APP_CSS, appHtml, smallHtml, bigHtml, plateRules, popRules };
+
+});
+
+SimCore.define("papers", function (require, module, exports) {
+// 🧾 결과 종이 (v1.64.0) — 단추를 누른 결과를 영수증 · 상자 · 쪽지 · 증명서로. 규칙 · 찍기 · 검증. 그림은 paperview.js. 설계: docs/plans/2026-12-26-결과-종이.md
+//
+//   · **옵트인** — papers.on === true이고 종이가 하나라도 있을 때만. 안 적은 봇은 상태도 프롬프트도 한 글자도 안 바뀐다.
+//   · 화면에만 있다. AI에게는 아무것도 안 간다 — 한 일은 액션의 inject가 이미 전한다.
+//   · 글은 누른 그 자리의 값으로 굳혀 상태에 둔다. 리롤 · 메시지 삭제에 같이 되돌아간다.
+//
+// 스키마:
+//   papers: { on, maker?, sound?,
+//     items: [{ id, after?: [액션 id], when?(식), look?: 'receipt' | 'box' | 'memo' | 'cert', title?, sub?, icon?, rows?: [{ label, value, when? } | { line: true }], total?: { label, value },
+//       bars?: [{ label, have(식), show?, when? }], gauge?: { have, need }, stamp?: [{ text, when?, tone?: 'red' | 'blue' }], badge?: [{ text, when? }], note?,
+//       text?, amount?, more?, sign?, seal?, old?: { title, text, amount, more, sign }, photo?: { bg?, note?, max?, people: [{ img, x, y, when?, by? }] } }] }   // 끝줄은 증명서만
+//   after가 있으면 그 액션이 처리된 뒤(when은 거르는 조건), 없으면 when이 새로 참이 될 때.
+//   after가 있는 종이의 식과 글에서는 was_이름 = 누르기 전의 값.
+//   state.papers = { on: { id: 1 }(when이 지금 참), now: [{ …종이, p }](이번 글에 뜰 것 — p 0 첫 쪽 · 1 마지막 쪽), wait: [종이](화면에서 나온 것), first?: 1(아직 지금 값을 안 적었다) }
+
+const { evaluate, truthy } = require('./expr');
+
+const LOOKS = ['receipt', 'box', 'memo', 'cert'], TONES = ['red', 'blue'], WAS = 'was_';
+const CAPS = { ITEMS: 40, ROWS: 14, BARS: 4, PEOPLE: 60, SHOWN: 4, NOW: 4, LINE: 60, TEXT: 240 };
+
+const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
+const filled = (x) => typeof x === 'string' && x.trim() !== '';
+const listOf = (x) => (Array.isArray(x) ? x : isObj(x) ? [x] : []);
+const E = () => require('./engine');   // 서로 부르는 사이 — 쓸 때 부른다
+/** 네 자리부터 쉼표 — 줄의 값과 큰 숫자에만(날짜가 든 제목에는 안 쓴다) */
+const comma = (s) => s.replace(/(?<![\d.])\d{4,}/g, (m) => m.replace(/\B(?=(\d{3})+$)/g, ','));
+
+/** 설정 — 꺼져 있거나 쓸 종이가 없으면 null */
+function paperConfig(schema) {
+  const s = schema?.papers;
+  if (!isObj(s) || s.on !== true || !Array.isArray(s.items)) return null;
+  const seen = new Set(), items = [];
+  for (const x of s.items) {
+    if (!isObj(x) || !filled(x.id) || seen.has(x.id)) continue;
+    const after = Array.isArray(x.after) ? x.after.filter(filled) : filled(x.after) ? [x.after] : [];
+    if (!after.length && !filled(x.when)) continue;
+    seen.add(x.id);
+    items.push({ ...x, after, look: LOOKS.includes(x.look) ? x.look : 'receipt' });
+  }
+  return items.length ? { maker: filled(s.maker) ? s.maker.trim() : filled(schema.meta?.name) ? schema.meta.name.trim() : '', sound: s.sound !== false, items } : null;
+}
+
+/** 켠 봇에만 자리를 만든다 */
+function ensurePapers(schema, state) {
+  if (!paperConfig(schema)) return;
+  const P = isObj(state.papers) ? state.papers : (state.papers = { first: 1 });
+  if (!isObj(P.on)) P.on = {};
+  for (const k of ['now', 'wait']) if (!Array.isArray(P[k])) P[k] = [];
+}
+
+/** 지금 값 + was_(누르기 전 값) */
+function peek(schema, vars, before) {
+  const now = E().makeLookup(schema, vars);
+  if (!before) return now;
+  const was = E().makeLookup(schema, before), own = new Set([...(schema.vars || []), ...(schema.derived || [])].map((v) => v?.id));
+  return (n) => (typeof n === 'string' && n.startsWith(WAS) && !own.has(n) ? was(n.slice(WAS.length)) : now(n));
+}
+
+/** 종이 한 장을 지금 값으로 채운다 — 빈 칸은 안 싣는다(상태에 남는 것이라 작게). all = 조건을 안 따진다(편집기 미리 보기) */
+function fill(cfg, it, look, all = false) {
+  const { renderTemplate } = E(), cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+  const say = (t, n = CAPS.LINE) => (filled(t) ? cut(String(renderTemplate(t, look)).trim(), n) : ''), big = (t) => comma(say(t));
+  const yes = (w) => all || !filled(w) || truthy(evaluate(w, look, null)), num = (x) => { const v = Number(typeof x === 'number' ? x : filled(x) ? evaluate(x, look, null) : 0); return Number.isFinite(v) ? v : 0; };
+  const pick = (l) => listOf(l).find((x) => filled(x.text) && yes(x.when)), d = { id: it.id, look: it.look }, put = (k, v) => { if (v !== '' && v != null) d[k] = v; };
+  put('title', say(it.title) || cfg.maker); put('sub', say(it.sub)); put('icon', say(it.icon, 8)); put('note', say(it.note));
+  const rows = [];
+  for (const r of listOf(it.rows).slice(0, CAPS.ROWS * 2)) {
+    if (!isObj(r) || !yes(r.when)) continue;
+    if (r.line === true) { if (rows.length && rows[rows.length - 1] !== 0) rows.push(0); } else rows.push([say(r.label), big(r.value)]);
+  }
+  while (rows[rows.length - 1] === 0) rows.pop();
+  if (rows.length) d.rows = rows.slice(0, CAPS.ROWS);
+  if (isObj(it.total)) d.total = [say(it.total.label), big(it.total.value)];
+  const bars = listOf(it.bars).filter((b) => isObj(b) && yes(b.when)).slice(0, CAPS.BARS).map((b) => { const v = num(b.have); return [say(b.label), v, big(b.show) || comma(String(Math.round(v * 10) / 10))]; });
+  if (bars.length) d.bars = bars;
+  if (isObj(it.gauge)) d.gauge = [num(it.gauge.have), num(it.gauge.need)];
+  const stamp = pick(it.stamp), badge = pick(it.badge);
+  if (stamp) d.stamp = [say(stamp.text, 12), stamp.tone === 'blue' ? 1 : 0];
+  if (badge) d.badge = say(badge.text, 40);
+  if (it.look === 'cert') {
+    const page = (o) => Object.fromEntries([['title', say(o.title)], ['text', say(o.text, CAPS.TEXT)], ['amount', big(o.amount)], ['more', say(o.more, CAPS.TEXT)], ['sign', say(o.sign)]].filter(([, v]) => v !== ''));
+    Object.assign(d, page({ ...it, title: it.title })); put('seal', say(it.seal, 12)); d.title ??= cfg.maker;
+    if (isObj(it.old)) d.old = page(it.old);
+    if (isObj(it.photo)) {
+      const who = listOf(it.photo.people).filter((p) => isObj(p) && filled(p.img) && yes(p.when)).map((p, i) => [say(p.img, 120), num(p.x ?? 50), num(p.y ?? 22), p.by == null ? 0 : num(p.by), i]);
+      const max = Math.max(1, Math.min(CAPS.SHOWN, Math.floor(num(it.photo.max ?? CAPS.SHOWN)) || 1));
+      const bg = say(it.photo.bg, 120), note = say(it.photo.note), people = who.sort((a, b) => b[3] - a[3] || a[4] - b[4]).slice(0, max).map(([img, x, y]) => [img, x, y]);
+      if (people.length) d.photo = { ...(bg ? { bg } : {}), ...(note ? { note } : {}), people };
+    }
+  }
+  return d;
+}
+
+function add(schema, state, cfg, it, look, where) {
+  try {
+    const d = fill(cfg, it, look), P = state.papers;
+    if (where === 'panel') P.wait = [...P.wait.filter((x) => x.id !== it.id), d].slice(-CAPS.NOW);   // 연달아 누르면 마지막 것만
+    else P.now = [...P.now, { ...d, p: where === 'send' ? 0 : 1 }].slice(0, CAPS.NOW);
+  } catch (e) { E().failLine(state, `결과 종이 ${it.id}`, e); }
+}
+const holds = (state, it, look) => { try { return truthy(evaluate(it.when, look, null)); } catch (e) { E().failLine(state, `결과 종이 ${it.id}`, e); return null; } };
+
+/** 지금 참인 조건을 적어 둔다 — 막 켰을 때 벌써 참인 것이 튀어나오지 않게. 효과를 내기 전에 부른다 */
+function basePapers(schema, state) {
+  const P = state.papers, cfg = P?.first ? paperConfig(schema) : null;
+  if (!cfg) return;
+  delete P.first;
+  const look = peek(schema, state.vars);
+  for (const it of cfg.items) if (!it.after.length && holds(state, it, look)) P.on[it.id] = 1;
+}
+/** 전송 단계 첫머리 — 화면에서 나왔는데 못 띄운 것은 이번 답의 첫 쪽에 */
+function beginPapers(schema, state) {
+  const P = state.papers;
+  if (!P) return;
+  basePapers(schema, state);
+  P.now = P.wait.splice(0).map((d) => ({ ...d, p: 0 }));
+}
+/** 이 액션 뒤에 나올 종이가 있나 — 있을 때만 누르기 전 값을 떠 둔다 */
+const wantsPaper = (schema, state, actionId) => !!state.papers && !!paperConfig(schema)?.items.some((it) => it.after.includes(actionId));
+/** 액션이 처리된 직후. before = 누르기 전의 변수들. where = 'send' · 'out' · 'panel' */
+function firePapers(schema, state, actionId, before, where) {
+  const cfg = state.papers ? paperConfig(schema) : null;
+  if (!cfg) return;
+  const look = peek(schema, state.vars, before);
+  for (const it of cfg.items) if (it.after.includes(actionId) && (!filled(it.when) || holds(state, it, look))) add(schema, state, cfg, it, look, where);
+}
+/** when만 있는 종이 — 새로 참이 됐나 */
+function sweepPapers(schema, state, where) {
+  const P = state.papers, cfg = P ? paperConfig(schema) : null;
+  if (!cfg) return;
+  if (P.first) { basePapers(schema, state); return; }
+  const look = peek(schema, state.vars);
+  for (const it of cfg.items) {
+    if (it.after.length) continue;
+    const now = holds(state, it, look);
+    if (now === null) continue;
+    if (now && !P.on[it.id]) add(schema, state, cfg, it, look, where);
+    if (now) P.on[it.id] = 1; else delete P.on[it.id];
+  }
+}
+
+/** 이번 글에 뜰 것 */
+function papersOf(schema, state) { const cfg = state?.papers?.now?.length ? paperConfig(schema) : null; return cfg ? { cfg, list: state.papers.now } : null; }
+/** 화면에서 나온 것을 거기서 바로 띄우려고 꺼낸다 */
+function takePapers(schema, state) { const cfg = state?.papers?.wait?.length ? paperConfig(schema) : null; return cfg ? { cfg, list: state.papers.wait.splice(0).map((d) => ({ ...d, p: 0 })) } : null; }
+
+// ── 검증 · 변수 쓰임 ─────────────────────────────────────────
+
+/** 종이 하나의 식과 글을 차례로 — 검증과 편집기의 변수 쓰임이 같이 쓴다 */
+function walk(it, { ex, tpl }) {
+  const ask = (l, k, at) => listOf(l).forEach((x, i) => { if (isObj(x)) { for (const n of k) tpl(x[n], `${at}[${i}].${n}`); ex(x.when, `${at}[${i}].when`); } });
+  ex(it.when, 'when');
+  for (const k of ['title', 'sub', 'icon', 'note', 'text', 'amount', 'more', 'sign', 'seal']) tpl(it[k], k);
+  ask(it.rows, ['label', 'value'], 'rows'); ask(it.stamp, ['text'], 'stamp'); ask(it.badge, ['text'], 'badge'); ask(it.bars, ['label', 'show'], 'bars');
+  listOf(it.bars).forEach((b, i) => ex(b?.have, `bars[${i}].have`));
+  if (isObj(it.total)) for (const k of ['label', 'value']) tpl(it.total[k], `total.${k}`);
+  if (isObj(it.gauge)) for (const k of ['have', 'need']) ex(it.gauge[k], `gauge.${k}`);
+  if (isObj(it.old)) for (const k of ['title', 'text', 'amount', 'more', 'sign']) tpl(it.old[k], `old.${k}`);
+  if (isObj(it.photo)) { for (const k of ['bg', 'note']) tpl(it.photo[k], `photo.${k}`); listOf(it.photo.people).forEach((p, i) => { if (isObj(p)) { tpl(p.img, `photo.people[${i}].img`); ex(p.when, `photo.people[${i}].when`); ex(p.by, `photo.people[${i}].by`); } }); }
+}
+
+function validatePapers(schema, { allIds, err, warn, checkExpr, checkTemplateRefs }) {
+  const s = schema.papers, P = '$.papers';
+  if (s == null) return;
+  if (!isObj(s)) { err(P, '결과 종이(papers)는 객체여야 해요'); return; }
+  if (typeof s.on !== 'boolean') err(`${P}.on`, 'on은 true/false — true일 때만 켜져요');
+  if (s.maker != null && typeof s.maker !== 'string') err(`${P}.maker`, '문자열이어야 해요');
+  if (s.sound != null && typeof s.sound !== 'boolean') err(`${P}.sound`, 'sound는 true/false예요');
+  if (!Array.isArray(s.items)) { err(`${P}.items`, 'items는 종이의 배열이에요'); return; }
+  if (s.items.length > CAPS.ITEMS) err(`${P}.items`, `종이는 ${CAPS.ITEMS}개까지예요`);
+  if (s.on === true && !s.items.length) warn(`${P}.items`, '종이가 하나도 없어요');
+  const seen = new Set(), acts = new Set((schema.actions || []).map((a) => a?.id)), withWas = new Set([...allIds, ...[...allIds].map((x) => WAS + x)]);
+  s.items.forEach((it, i) => {
+    const at = `${P}.items[${i}]`;
+    if (!isObj(it)) { err(at, '종이는 { id, look, … } 객체예요'); return; }
+    if (!filled(it.id)) err(`${at}.id`, '종이마다 id가 필요해요'); else if (seen.has(it.id)) err(`${at}.id`, `같은 id '${it.id}'가 둘이에요`); else seen.add(it.id);
+    if (it.look != null && !LOOKS.includes(it.look)) err(`${at}.look`, `look은 ${LOOKS.join(' · ')} 중 하나예요`);
+    const after = Array.isArray(it.after) ? it.after : it.after == null ? [] : [it.after], ids = after.length ? withWas : allIds;
+    for (const a of after) if (!acts.has(a)) err(`${at}.after`, `'${a}'라는 액션이 없어요`);
+    if (!after.length && !filled(it.when)) err(at, '언제 나오는지가 없어요 — after(이 단추를 누른 뒤)나 when(이 조건이 새로 참이 될 때)을 적어요');
+    const text = (x, k) => { if (x == null) return; if (typeof x !== 'string') err(`${at}.${k}`, '문자열이어야 해요'); else checkTemplateRefs(x, `${at}.${k}`, ids, err); };
+    const expr = (x, k) => { if (x == null || typeof x === 'number') return; if (!filled(x)) err(`${at}.${k}`, '표현식 문자열이어야 해요'); else checkExpr(x, `${at}.${k}`, ids, err, { allowRand: false }); };
+    walk(it, { ex: expr, tpl: text });
+    for (const [k, l] of [['rows', it.rows], ['bars', it.bars]]) if (l != null && !Array.isArray(l)) err(`${at}.${k}`, `${k}는 배열이에요`);
+    if (Array.isArray(it.rows) && it.rows.filter((r) => r?.line !== true).length > CAPS.ROWS) warn(`${at}.rows`, `줄은 ${CAPS.ROWS}개까지 보여요`);
+    listOf(it.stamp).forEach((x, j) => { if (x?.tone != null && !TONES.includes(x.tone)) err(`${at}.stamp[${j}].tone`, `tone은 ${TONES.join(' · ')} 중 하나예요`); });
+    if (isObj(it.gauge) && (it.gauge.have == null || it.gauge.need == null)) err(`${at}.gauge`, 'gauge는 { have, need } 둘 다 적어요');
+    if (it.look !== 'cert') for (const k of ['old', 'photo', 'seal', 'sign', 'text', 'amount', 'more']) if (it[k] != null) warn(`${at}.${k}`, `${k}는 증명서(look: 'cert')에서만 보여요`);
+    if (isObj(it.photo)) { const l = it.photo.people; if (it.photo.max != null && !(it.photo.max >= 1 && it.photo.max <= CAPS.SHOWN)) err(`${at}.photo.max`, `사진에는 1~${CAPS.SHOWN}명이에요`); if (!Array.isArray(l) || !l.length) err(`${at}.photo.people`, '사진에 넣을 사람을 적어요 — [{ img, x, y }]'); else l.forEach((p, j) => { for (const k of ['x', 'y']) if (p?.[k] != null && (typeof p[k] !== 'number' || p[k] < 0 || p[k] > 100)) err(`${at}.photo.people[${j}].${k}`, '두 눈 사이의 자리예요 — 그림의 0~100%'); }); }
+  });
+}
+
+/** 식 · 글 · 액션을 쓰는 자리를 차례로 부른다 — 편집기의 변수 쓰임 · 삭제 막기 */
+function paperRefs(S, { ex, tpl }) {
+  for (const it of Array.isArray(S?.items) ? S.items : []) if (isObj(it)) { const at = filled(it.title) ? it.title : it.id || '종이', bare = (x) => (typeof x === 'string' ? x.replace(/\bwas_(?=\w)/g, '') : x); walk(it, { ex: (x) => ex(bare(x), at), tpl: (x) => tpl(bare(x), at) }); }
+}
+
+module.exports = { LOOKS, TONES, WAS, CAPS, paperConfig, ensurePapers, basePapers, beginPapers, wantsPaper, firePapers, sweepPapers, papersOf, takePapers, fill, peek, validatePapers, paperRefs };
+
+});
+
+SimCore.define("paperview", function (require, module, exports) {
+// 🧾 결과 종이 — 그림 (v1.64.0). 규칙은 papers.js. 모양: 바이오로이드/시안/결과창-시안.html
+//   · 글에 얹는 것은 후원 연출 · 업적과 같은 스위치(--simcast)와 같은 문지기(어댑터 castShow)를 쓴다. 그래서 겉껍데기 클래스가 cfx-w · cfx-cue다.
+//   · 크기의 자는 --u 하나 — 무대 높이의 1%, 좁으면 폭의 1.5%. 메시지의 style 속성에는 --변수를 안 쓴다(리수가 거를 수 있다).
+//   · 테마가 메시지 글에 입히는 색 · 여백을 이기려고 규칙마다 앞에 .ppr를 붙인다(rules).
+
+const { esc, gateRules } = require('./castfx');
+const { sw, switchRules, STEPS } = require('./streamview');
+
+const MS = { receipt: 8200, box: 5300, memo: 3400, cert: 12000 }, LONG = 6500;   // 글 위에서 다 끝나기까지. LONG = 띠가 달린 상자
+const LOCK = { receipt: 7600, box: 4500, memo: 0, cert: 11400 };                 // 이 안에 누르면 걷힌다
+const SOUND = (d) => (d.look === 'box' ? (d.badge ? 'crateup' : 'crate') : d.look === 'memo' ? 'note' : d.look === 'cert' ? 'deed' : d.stamp?.[1] || !d.stamp ? 'paperlow' : 'paper');
+
+const seeded = (s) => () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+const row = ([a, b]) => `<div class="ppr-li"><span>${esc(a)}</span><b>${esc(b)}</b></div>`;
+const rowsOf = (d) => (d.rows || []).map((r) => (r === 0 ? '<div class="ppr-hl"></div>' : row(r))).join('');
+const stampOf = (d) => (d.stamp ? `<div class="ppr-seal${d.stamp[1] ? ' ppr-blue' : ''}">${esc(d.stamp[0])}</div>` : '');
+const pct = (a, b) => Math.max(0, Math.min(100, b > 0 ? a / b * 100 : 0)).toFixed(1);
+const gaugeOf = (d) => (d.gauge ? `<div class="ppr-fill"><i style="width:${pct(...d.gauge)}%"></i></div>` : '');
+/** 막대 — 가장 긴 것을 끝까지. 0 아래는 빗금 */
+function barsOf(d) {
+  if (!d.bars) return '';
+  const top = Math.max(1, ...d.bars.map((b) => Math.abs(b[1])));
+  return `<div class="ppr-bars">${d.bars.map(([name, v, show], i) => `<div class="ppr-br${i === d.bars.length - 1 ? ' ppr-now' : ''}${v < 0 ? ' ppr-neg' : ''}"><span>${esc(name)}</span><div><i style="width:${pct(Math.abs(v), top)}%"></i></div><b>${esc(show)}</b></div>`).join('')}</div>`;
+}
+const headOf = (d) => `<div class="ppr-hd">${esc(d.title)}</div>${d.sub ? `<div class="ppr-c">${esc(d.sub)}</div>` : ''}`;
+
+const receiptBody = (d) => `<div class="ppr-rc${d.stamp?.[1] ? ' ppr-cold' : ''}">${headOf(d)}${d.badge ? `<div class="ppr-gold">★ ${esc(d.badge)}</div>` : ''}${d.rows ? `<div class="ppr-hl"></div>${rowsOf(d)}` : ''}`
+  + (d.total ? `<div class="ppr-hl"></div><div class="ppr-to"><span>${esc(d.total[0])}</span><em>${esc(d.total[1])}</em></div>` : '') + barsOf(d)
+  + `<div class="ppr-ft"><div class="ppr-code"></div>${d.note ? `<div class="ppr-by">${esc(d.note)}</div>` : ''}</div>${stampOf(d)}</div>`;
+const billBody = (d) => `<div class="ppr-bill"><div class="ppr-bh"><b>${esc(d.title)}</b><span>${esc(d.sub || '')}</span></div>${d.total ? `<div class="ppr-big">${esc(`${d.total[0]} ${d.total[1]}`.trim())}</div>` : ''}${gaugeOf(d)}${rowsOf(d)}${d.note ? `<div class="ppr-by">${esc(d.note)}</div>` : ''}${stampOf(d)}</div>`;
+const memoBody = (d) => `<div class="ppr-memo"><b>${esc(d.title)}</b>${d.sub ? `<div>${esc(d.sub)}</div>` : ''}${rowsOf(d)}${gaugeOf(d)}</div>`;
+const oldBody = (d) => `<div class="ppr-iou"><div class="ppr-it">${esc(d.old.title || '')}</div><div>${esc(d.old.text || '')}</div>${d.old.amount ? `<div class="ppr-am">${esc(d.old.amount)}</div>` : ''}${d.old.more ? `<div>${esc(d.old.more)}</div>` : ''}<div class="ppr-if"><span>${esc(d.old.sign || '')}</span><span>(인)</span></div>${stampOf(d)}</div>`;
+/** 증명서. pic(그림 이름) → 주소('' 이면 사진에서 뺀다) */
+function certBody(d, pic) {
+  const who = (d.photo?.people || []).map(([img, x, y]) => [pic(img), x, y]).filter(([u]) => u), n = who.length, bg = n && d.photo.bg ? pic(d.photo.bg) : '';
+  // 얼굴 자리 맞추기 — 그림 한 장이 칸 하나. 두 눈 사이가 칸의 가운데 · 위에서 42%에 온다(그림의 가로세로비를 몰라도 되게 폭만 정한다)
+  const photo = n ? `<div class="ppr-pho"><div class="ppr-ph ppr-ph${n}">${bg ? `<img class="ppr-bg" alt="" src="${bg}">` : ''}${who.map(([u, x, y]) => `<div class="ppr-fc"><img alt="" src="${u}" style="left:50%;top:42%;transform:translate(-${Number(x).toFixed(1)}%,-${Number(y).toFixed(1)}%)"></div>`).join('')}</div>${d.photo.note ? `<div class="ppr-by">${esc(d.photo.note)}</div>` : ''}</div>` : '';
+  return `<div class="ppr-cert"><div class="ppr-fr"><div class="ppr-no">${esc(d.sub || '')}</div><div class="ppr-ct">${esc(d.title)}</div><div class="ppr-tx">${esc(d.text || '')}${d.amount ? `<div class="ppr-ca">${esc(d.amount)}</div>` : ''}${esc(d.more || '')}</div>${photo}`
+    + `${d.sign ? `<div class="ppr-sg"><div class="ppr-ink">${'<i></i>'.repeat(8)}</div>${esc(d.sign)}</div>` : ''}${d.seal ? `<div class="ppr-wax">${esc(d.seal).replace(/\s+/, '<br>')}</div>` : ''}</div></div>`;
+}
+
+/** 화면에 뜨는 한 장. hold = 누를 때까지 남는다(태블릿) */
+function showHtml(d, { hold = false, pic = () => '' } = {}) {
+  const cls = `ppr ppr-l-${d.look}${hold && LOCK[d.look] && d.look !== 'box' ? '' : ' ppr-auto'}${d.badge ? ' ppr-long' : ''}${d.old ? ' ppr-torn' : ''}`, dark = '<div class="ppr-dk"></div>', tip = '<div class="ppr-tip">눌러서 닫기</div>';
+  if (d.look === 'memo') return `<div class="${cls}">${memoBody(d)}</div>`;
+  if (d.look === 'box') return `<div class="${cls}">${dark}<div class="ppr-q${d.stamp ? ' ppr-hit' : ''}"><div class="ppr-belt"></div><div class="ppr-box"><div class="ppr-kb"></div><div class="ppr-tape"></div>${d.icon ? `<div class="ppr-mark"><div>${esc(d.icon)}</div>위쪽 ↑<br>취급 주의</div>` : ''}${billBody(d)}</div></div>${d.badge ? `<div class="ppr-rank">${esc(d.badge)}</div>` : ''}</div>`;
+  if (d.look === 'cert') {
+    const old = d.old ? oldBody(d) : '';
+    return `<div class="${cls}">${dark}<div class="ppr-glow"></div><div class="ppr-q${d.old && d.stamp ? ' ppr-hit' : ''}">${certBody(d, pic)}${old ? `<div class="ppr-half ppr-ha"><div>${old}</div></div><div class="ppr-half ppr-hz"><div>${old}</div></div>` : ''}</div><div class="ppr-bits">${'<i></i>'.repeat(BITS)}</div>${tip}</div>`;
+  }
+  return `<div class="${cls}">${dark}<div class="ppr-slot"></div><div class="ppr-q${d.stamp && !d.stamp[1] ? ' ppr-hit' : ''}"><div class="ppr-rw"><div class="ppr-rr">${receiptBody(d)}</div></div></div>${tip}</div>`;
+}
+
+/** 뜰 차례 [{ p, k, html, ms, lock, snd, own }] — 업적의 framesOf와 같은 꼴. hold면 영수증 · 증명서는 ms 0(누를 때까지) */
+function framesOf(pops, { hold = false, pic } = {}) {
+  const list = [...pops.list].sort((a, b) => a.p - b.p);
+  return list.map((d) => { const stay = hold && (d.look === 'receipt' || d.look === 'cert'), ms = stay ? 0 : d.look === 'box' && d.badge ? LONG : MS[d.look]; return { p: d.p, k: 'ppr', html: showHtml(d, { hold, pic }), ms, lock: stay ? Infinity : d.look === 'box' && d.badge ? LONG - 800 : LOCK[d.look], snd: SOUND(d), own: 'ppr' }; });
+}
+/** 글에 얹을 조각 → { html, shows }. 옵션은 achview.popsHtml과 같다 */
+function popsHtml(pops, { pages = 1, at = 0, fresh = false, from = 0, done = null, playing = null, pic } = {}) {
+  const all = framesOf(pops, { pic }), end = Math.max(0, pages - 1), shows = all.map((e, i) => ({ n: from + i, k: e.k, r: e.p ? end : 0, d: 0, ms: e.ms, lock: e.lock, snd: e.snd, own: e.own, quiet: !pops.cfg.sound }));
+  const html = all.map((e, i) => ({ ...e, n: from + i, r: shows[i].r })).filter((e) => !done?.has(e.n))
+    .map((e) => `<div class="cfx-w cfx-w-${e.n}${sw(e.r, e.p ? STEPS - 1 : 0, 0, at, fresh)}${playing === e.n ? ' sim-cast-play' : ''}"><i class="cfx-cue cfx-cue-${e.n}"></i><div class="cfx-in">${e.html}</div></div>`).join('');
+  return { shows, html: `<div class="ppr-fxs">${html}<span class="cfx-snd"></span></div>` };
+}
+/** VN이 아닌 봇 — 상태창 앞에 종이를 그대로 놓는다 */
+function stripHtml(pops) {
+  return `<div class="ppr ppr-strip">${pops.list.map((d) => (d.look === 'memo' ? memoBody(d) : d.look === 'box' ? billBody(d) : d.look === 'receipt' ? receiptBody(d)
+    : `<div class="ppr-rc">${headOf(d)}<div class="ppr-hl"></div><div class="ppr-c">${esc(d.text || '')}</div>${d.amount ? `<div class="ppr-am">${esc(d.amount)}</div>` : ''}<div class="ppr-c">${esc(d.more || '')}</div><div class="ppr-ft">${d.sign ? `<div class="ppr-by">${esc(d.sign)}</div>` : ''}</div>${stampOf(d)}</div>`)).join('')}</div>`;
+}
+
+// ── CSS ─────────────────────────────────────────────────────
+
+const BITS = 30, u = (n) => `calc(var(--u)*${n})`, PAPER = 'linear-gradient(92deg,#e9e3d5,#fffdf6 12%,#fbf7ec 88%,#e4dccb)', SLIP = 'linear-gradient(92deg,#f3dd8f,#fff2bd 14% 88%,#eed27c)';
+const BAR = `repeating-linear-gradient(90deg,#2a2430 0 ${u(0.32)},transparent ${u(0.32)} ${u(0.6)},#2a2430 ${u(0.6)} ${u(0.72)},transparent ${u(0.72)} ${u(1.3)},#2a2430 ${u(1.3)} ${u(1.8)},transparent ${u(1.8)} ${u(2.1)})`;
+const TEAR = ['46% 0', '53% 12%', '45% 25%', '54% 39%', '46% 53%', '55% 67%', '47% 82%', '52% 100%'];
+/** 규칙마다 앞에 .ppr를 — 쉼표로 이은 고르개는 안 쓴다 */
+const own = (list) => list.map((x) => (x.startsWith('@') ? x : `.ppr ${x}`));
+
+/** 종이 그 자체 — 글 · 패널 · 한 줄이 같이 쓴다 */
+const paperRules = () => ['.ppr{--red:#c5173f;--blue:#2b57b0;text-align:left;text-indent:0;word-break:keep-all;color:#2a2430}', ...own([
+  ':is(b,i,em,span){margin:0;padding:0;background:none;color:inherit;font-style:normal;text-indent:0}', 'img{margin:0;padding:0;border:0;border-radius:0;box-shadow:none;max-width:none}',
+  `.ppr-rc{position:relative;box-sizing:border-box;padding:${u(2.6)} ${u(3.4)} ${u(3.4)};background:${PAPER};color:#2a2430;font-size:max(10px,${u(2.5)});line-height:1.45;font-variant-numeric:tabular-nums}`,
+  '.ppr-hd{font-size:1.5em;font-weight:600;line-height:1.3;text-align:center}', '.ppr-c{text-align:center;color:#6d6470}', `.ppr-hl{height:0;margin:${u(1)} 0;border-top:${u(0.3)} dashed #a79f96}`,
+  '.ppr-li{display:flex;align-items:baseline;gap:.5em}', `.ppr-li::before{content:"";order:1;flex:1;border-bottom:${u(0.25)} dotted #b6ada2}`, '.ppr-li b{order:2;font-weight:700;white-space:nowrap}',
+  '.ppr-to{display:flex;align-items:baseline;justify-content:space-between;font-size:1.15em;font-weight:700}', '.ppr-to em{font:italic 400 1.75em/1.1 Impact,"Arial Black","Malgun Gothic",sans-serif}',
+  '.ppr-bars{margin-top:.4em;color:#6d6470;font-size:.86em}', '.ppr-br{display:flex;align-items:center;gap:.7em}', '.ppr-br span{flex:0 0 4.2em}', '.ppr-br div{flex:1}', '.ppr-br b{flex:0 0 4.4em;font-weight:600;text-align:right}', `.ppr-br i{display:block;height:${u(1.5)};border-radius:${u(0.3)};background:#b8aea6}`,
+  '.ppr-now i{background:var(--red)}', '.ppr-cold .ppr-now i{background:var(--blue)}', `.ppr-neg.ppr-br i{background:repeating-linear-gradient(115deg,var(--blue) 0 ${u(0.5)},transparent ${u(0.5)} ${u(1)});box-shadow:inset 0 0 0 ${u(0.2)} var(--blue)}`,
+  `.ppr-ft{margin-top:${u(1.6)};padding-top:${u(2.2)};min-height:${u(9.6)};border-top:${u(0.3)} dashed #a79f96}`, `.ppr-code{width:42%;height:${u(3.6)};background:${BAR}}`, '.ppr-by{font-size:.84em;color:#6d6470}',
+  `.ppr-gold{display:table;margin:${u(0.5)} auto 0;padding:.1em .9em;border-radius:99px;background:linear-gradient(120deg,#8a5a10,#ffe9a8 40%,#d79a2c 60%,#fff2c4);color:#4a2f06;font-size:.95em;font-weight:800;box-shadow:0 ${u(0.3)} ${u(0.7)} rgba(0,0,0,.3)}`,
+  `.ppr-seal{position:absolute;right:4%;bottom:${u(1.2)};display:grid;place-items:center;padding:.3em .5em;border:.13em solid var(--red);border-radius:.34em;outline:.05em solid var(--red);outline-offset:-.24em;color:var(--red);font:900 max(20px,${u(5.4)})/1.2 "Malgun Gothic",sans-serif;letter-spacing:.04em;white-space:nowrap;rotate:-12deg;mix-blend-mode:multiply}`, '.ppr-seal.ppr-blue{border-color:var(--blue);outline-color:var(--blue);color:var(--blue);rotate:-6deg}',
+  `.ppr-bill{position:relative;box-sizing:border-box;padding:${u(2.2)} ${u(2.6)} ${u(2.6)};background:${SLIP};color:#33260c;font-size:max(10px,${u(2.6)});line-height:1.5}`, `.ppr-bh{display:flex;justify-content:space-between;margin-bottom:.4em;padding-bottom:.35em;border-bottom:${u(0.3)} solid #33260c;font-size:1.05em}`, '.ppr-big{font-size:1.75em;font-weight:700;line-height:1.3}',
+  `.ppr-fill{height:${u(1.9)};margin:.3em 0 .5em;border:${u(0.25)} solid #33260c;padding:${u(0.25)}}`, '.ppr-fill i{display:block;height:100%;background:#33260c}', '.ppr-bill .ppr-by{margin-top:.5em;color:#5c4a1e}', `.ppr-memo{box-sizing:border-box;padding:${u(1.8)} ${u(2.2)};background:${SLIP};color:#33260c;font-size:max(11px,${u(2.5)});line-height:1.45}`, '.ppr-memo>b{display:block;font-size:1.25em}', `.ppr-memo .ppr-fill{height:${u(1.5)};margin:.5em 0 0}`,
+  `.ppr-am{margin:${u(1.6)} 0;padding:${u(1)} 0;border-top:${u(0.25)} solid currentColor;border-bottom:${u(0.25)} solid currentColor;font-size:1.65em;font-weight:700;text-align:center}`,
+])];
+
+/** 화면에 뜨는 움직임 */
+function showRules() {
+  const r = seeded(21), K = ['#ffd76a', '#ff8fa8', '#8fc7ff', '#ffffff', '#b7f0c8'];
+  return [
+    '.ppr-fxs{position:absolute;inset:0;z-index:6;overflow:hidden;container-type:size;pointer-events:none}', '.ppr-fxs .ppr{position:absolute;inset:0;--u:min(1cqh,1.5cqw);--T:2.55s}', '.ppr-fxs .ppr:not(.ppr-torn){--T:0s}',
+    ...paperRules(),
+    ...own([
+      '.ppr-dk{position:absolute;inset:0;background:rgba(3,6,18,.7);animation:ppr-show .3s both}', '.ppr-q{position:absolute;inset:0}', '.ppr-q.ppr-hit{animation:ppr-quake .32s linear 2.84s}', `.ppr-tip{position:absolute;right:${u(2.4)};bottom:${u(1.8)};color:#cdd8f3;font-size:max(12px,${u(2)});text-shadow:0 1px 4px #000;animation:ppr-show .4s 3.4s both}`,
+      // 영수증
+      `.ppr-slot{position:absolute;z-index:3;left:50%;top:0;translate:-50% 0;width:${u(62)};height:${u(4.4)};border-radius:0 0 ${u(1.4)} ${u(1.4)};background:linear-gradient(#39435c,#171d30 70%,#0a0e1c);box-shadow:0 ${u(1)} ${u(2)} rgba(0,0,0,.6),inset 0 ${u(-0.5)} 0 #04060e;animation:ppr-slot .28s ease-out both}`, `.ppr-slot::after{content:"";position:absolute;right:${u(2)};top:${u(1.3)};width:${u(1.3)};height:${u(1.3)};border-radius:50%;background:#7dffb0;box-shadow:0 0 ${u(1.2)} #7dffb0}`,
+      `.ppr-rw{position:absolute;left:50%;top:${u(3.8)};bottom:0;box-sizing:border-box;width:${u(62)};translate:-50% 0;padding:0 ${u(4)};overflow:hidden}`, `.ppr-rr{transform-origin:50% 0;filter:drop-shadow(0 ${u(1.2)} ${u(1.6)} rgba(0,0,0,.5));animation:ppr-print 1.9s steps(14) .35s both,ppr-rip .4s cubic-bezier(.3,1.5,.5,1) 2.3s forwards}`,
+      '.ppr-seal{animation:ppr-seal .26s cubic-bezier(.5,0,.8,.4) 2.6s both}', '.ppr-gold{animation:ppr-seal .3s 3s both}',
+      // 상자
+      `.ppr-belt{position:absolute;left:-5%;right:-5%;top:calc(50% + ${u(29)});height:${u(6.4)};background:repeating-linear-gradient(90deg,#1b2029 0 ${u(3)},#0b0e14 ${u(3)} ${u(3.6)});box-shadow:inset 0 ${u(0.5)} 0 #3c4554,0 ${u(1.6)} ${u(3)} #000;animation:ppr-belt .6s linear both}`,
+      `.ppr-box{position:absolute;left:50%;top:calc(50% - ${u(35)});width:${u(66)};height:${u(64)};margin-left:${u(-33)};animation:ppr-come .6s cubic-bezier(.2,.8,.3,1) both,ppr-go .55s cubic-bezier(.6,0,.9,.5) 4.6s forwards}`,
+      `.ppr-kb{position:absolute;inset:0;border-radius:${u(0.8)};background:linear-gradient(90deg,rgba(0,0,0,.18),transparent 12% 88%,rgba(0,0,0,.24)),repeating-linear-gradient(90deg,rgba(90,55,20,.1) 0 ${u(0.4)},transparent ${u(0.4)} ${u(1.1)}),linear-gradient(#c99a62,#ad7c45);box-shadow:inset 0 0 0 ${u(0.3)} rgba(80,48,16,.5),0 ${u(2)} ${u(3)} rgba(0,0,0,.45)}`, `.ppr-kb::before{content:"";position:absolute;left:0;right:0;top:0;height:${u(13)};background:linear-gradient(rgba(255,255,255,.12),transparent);border-bottom:${u(0.35)} solid rgba(80,48,16,.55)}`,
+      `.ppr-mark{position:absolute;right:${u(2.6)};top:${u(17)};color:rgba(70,40,12,.78);font-size:max(10px,${u(2.7)});font-weight:800;line-height:1.35;text-align:center}`, '.ppr-mark div{font-size:2.6em;line-height:1.15;filter:sepia(1) saturate(.6) brightness(.7)}',
+      '.ppr-tape{position:absolute;left:42%;top:0;width:16%;height:100%;background:linear-gradient(90deg,rgba(255,240,205,.36),rgba(255,248,226,.6) 45%,rgba(255,240,205,.34));transform-origin:50% 0;animation:ppr-tape .3s ease-in .7s both}',
+      `.ppr-box .ppr-bill{position:absolute;left:${u(3)};top:${u(8)};width:${u(44)};rotate:-2deg;box-shadow:0 ${u(1)} ${u(1.6)} rgba(0,0,0,.4);animation:ppr-slap .24s cubic-bezier(.5,0,.8,.4) 1.15s both}`, `.ppr-box .ppr-seal{right:${u(-16)};bottom:${u(-11)};font-size:max(20px,${u(6.6)});animation-delay:2.62s}`, '.ppr-box .ppr-fill i{transform-origin:0 50%;animation:ppr-fill .55s ease-out 1.5s both}',
+      `.ppr-rank{position:absolute;left:50%;top:calc(50% - ${u(46)});translate:-50% 0;padding:.5em 1.6em;color:#4a2f06;font-size:max(13px,${u(3.6)});font-weight:800;white-space:nowrap;background:linear-gradient(120deg,#8a5a10,#ffe9a8 30%,#d79a2c 55%,#fff2c4 78%,#b47a1c);clip-path:polygon(0 0,100% 0,97% 50%,100% 100%,0 100%,3% 50%);animation:ppr-seal .32s 3.2s both,ppr-gone .3s 5.6s forwards}`,
+      // 쪽지
+      `.ppr-memo{position:absolute;right:${u(4)};top:${u(12)};width:min(${u(46)},92cqw);rotate:1.6deg;box-shadow:0 ${u(1.2)} ${u(2.4)} rgba(0,0,0,.5);animation:ppr-slip .36s cubic-bezier(.2,.9,.3,1.1) both,ppr-back .3s ease-in 2.9s forwards}`,
+      // 증명서
+      '.ppr-glow{position:absolute;inset:0;background:radial-gradient(60% 70% at 50% 50%,rgba(255,214,130,.55),transparent 70%);animation:ppr-show 1s var(--T) both}',
+      `.ppr-half{position:absolute;left:50%;top:50%;width:${u(60)};height:${u(82)};margin:${u(-41)} 0 0 ${u(-30)}}`, `.ppr-ha{clip-path:polygon(0 0,${TEAR.join(',')},0 100%);animation:ppr-ta .75s cubic-bezier(.5,0,.9,.6) 2.45s forwards}`, `.ppr-hz{clip-path:polygon(100% 0,${TEAR.join(',')},100% 100%);animation:ppr-tz .75s cubic-bezier(.5,0,.9,.6) 2.45s forwards}`, '.ppr-half>div{height:100%;animation:ppr-drop .5s cubic-bezier(.3,1.2,.5,1) both}',
+      `.ppr-iou{position:relative;box-sizing:border-box;height:100%;padding:${u(5)};background:radial-gradient(${u(12)} ${u(9)} at 82% 16%,rgba(120,80,30,.26),transparent 70%),radial-gradient(${u(20)} ${u(14)} at 12% 88%,rgba(120,80,30,.22),transparent 70%),linear-gradient(100deg,#d9c49b,#eadbb8 40%,#d6bf92);color:#3a2a17;font:max(11px,${u(2.8)})/1.75 Batang,"Nanum Myeongjo",serif;box-shadow:0 ${u(2.4)} ${u(4)} rgba(0,0,0,.6),inset 0 0 ${u(6)} rgba(110,70,20,.35)}`,
+      `.ppr-it{margin-bottom:${u(2.4)};font-size:2em;font-weight:700;line-height:1.3;letter-spacing:.4em;text-indent:.4em;text-align:center}`, `.ppr-if{position:absolute;left:${u(5)};right:${u(5)};bottom:${u(5)};display:flex;justify-content:space-between}`, `.ppr-iou .ppr-seal{right:auto;bottom:auto;left:50%;top:54%;translate:-50% -50%;font-size:${u(14)};rotate:-16deg;animation-delay:1.35s}`,
+      `.ppr-cert{position:absolute;left:50%;top:50%;box-sizing:border-box;width:min(${u(128)},94cqw);height:${u(84)};translate:-50% -50%;padding:${u(2)};background:linear-gradient(120deg,#fbf6e6,#fffef8 45%,#f4ecd4);color:#2b2a3a;box-shadow:0 0 ${u(9)} rgba(255,206,110,.55),0 ${u(2.4)} ${u(5)} rgba(0,0,0,.6);animation:ppr-cert .7s cubic-bezier(.2,1,.3,1) var(--T) both}`,
+      `.ppr-fr{position:relative;box-sizing:border-box;height:100%;padding:${u(3.4)} ${u(4)};border:${u(0.5)} solid #b98a2e;outline:${u(0.18)} solid #b98a2e;outline-offset:${u(-1.5)};font:max(11px,${u(2.8)})/1.7 Batang,"Nanum Myeongjo",serif;text-align:center}`, `.ppr-fr::before{content:"";position:absolute;inset:0;background:repeating-radial-gradient(circle at 50% 46%,transparent 0 ${u(1.5)},rgba(185,138,46,.1) ${u(1.5)} ${u(1.7)});mask-image:radial-gradient(circle at 50% 46%,#000,transparent 62%)}`,
+      '.ppr-no{color:#7d6a3e;font-size:.78em}', `.ppr-ct{margin:${u(0.6)} 0 ${u(2)};color:#7a5410;font-size:2.6em;font-weight:700;line-height:1.25;letter-spacing:.2em;text-indent:.2em}`, '.ppr-tx{position:relative;font-size:1.1em}', '.ppr-ca{color:#8c1b32;font-size:1.5em;font-weight:700}',
+      `.ppr-sg{position:absolute;right:23%;bottom:${u(3)};width:${u(30)};color:#5c5442;font-size:.84em}`, `.ppr-ink{display:flex;height:${u(7)};margin:0 ${u(3)};transform:skewX(-24deg);animation:ppr-pen 1s ease-in-out calc(var(--T) + .95s) both}`, '.ppr-ink i{flex:1;height:100%;border:2px solid #1d2c66;border-bottom:0;border-radius:50% 50% 0 0/90% 90% 0 0;margin-left:-2px}', '.ppr-ink i:nth-child(2n){border-top:0;border-bottom:2px solid #1d2c66;border-radius:0 0 50% 50%/0 0 90% 90%;height:70%}', '.ppr-ink i:nth-child(3n){height:60%;margin-top:4%}', '.ppr-ink i:last-child{flex:2.4;height:36%}',
+      `.ppr-wax{position:absolute;right:4%;bottom:${u(3)};display:grid;place-items:center;width:${u(17)};height:${u(17)};border-radius:47% 53% 51% 49%/52% 48% 53% 47%;background:radial-gradient(circle at 36% 30%,#ff7d86,#c5173f 42%,#7c0a25);box-shadow:0 ${u(0.8)} ${u(1.6)} rgba(0,0,0,.4),inset 0 0 0 ${u(1.5)} rgba(90,5,25,.35);color:#ffd9d2;font:900 ${u(3.6)}/1.15 "Malgun Gothic",sans-serif;text-shadow:0 ${u(-0.2)} 0 rgba(80,0,20,.7);animation:ppr-seal .28s cubic-bezier(.5,0,.8,.4) calc(var(--T) + 2.05s) both}`,
+      `.ppr-pho{position:absolute;left:3%;bottom:${u(2)};padding:${u(1.2)} ${u(1.2)} ${u(0.8)};background:#fffdf6;rotate:-7deg;box-shadow:0 ${u(1)} ${u(2.4)} rgba(0,0,0,.42);font-family:"Malgun Gothic",sans-serif;animation:ppr-toss .45s cubic-bezier(.3,1.3,.5,1) calc(var(--T) + 2.5s) both}`, `.ppr-ph{position:relative;display:flex;width:${u(34)};height:${u(25)};margin-bottom:${u(0.6)};overflow:hidden;background:#8a94ad}`, `.ppr-ph1.ppr-ph{width:${u(26)}}`, `.ppr-ph4.ppr-ph{flex-wrap:wrap}`,
+      '.ppr-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}', '.ppr-fc{position:relative;flex:1 1 0;overflow:hidden}', `.ppr-fc>img{position:absolute;width:${u(48)};height:auto}`, `.ppr-ph1 .ppr-fc>img{width:${u(62)}}`, `.ppr-ph3 .ppr-fc>img{width:${u(40)}}`, '.ppr-ph4 .ppr-fc{flex:0 0 50%;height:50%}', `.ppr-ph4 .ppr-fc>img{width:${u(36)};top:46%!important}`,
+      ...Array.from({ length: BITS }, (_, i) => `.ppr-bits i:nth-child(${i + 1}){left:${(r() * 100).toFixed(1)}%;background:${K[i % 5]};animation:ppr-f${i % 3} ${(2.8 + r() * 1.4).toFixed(2)}s linear calc(var(--T) + ${(2.1 + r() * 1.6).toFixed(2)}s) both}`), `.ppr-bits i{position:absolute;top:${u(-4)};width:${u(1.1)};height:${u(2)}}`,
+    ]),
+    '.ppr-l-cert .ppr-q.ppr-hit{animation-delay:1.58s}',
+    // 저절로 걷힌다 — 글 위에서
+    '.ppr-auto.ppr-l-receipt{animation:ppr-gone .35s ease-in 7.8s forwards}', '.ppr-auto.ppr-l-cert{animation:ppr-gone .4s ease-in 11.5s forwards}', '.ppr-auto.ppr-l-box{animation:ppr-gone .3s ease-in 5s forwards}', '.ppr-long.ppr-auto.ppr-l-box{animation-delay:6.1s}', '.ppr-long.ppr-l-box .ppr-box{animation-delay:0s,5.7s}',
+    '@keyframes ppr-show{from{opacity:0}}', '@keyframes ppr-gone{to{opacity:0}}', '@keyframes ppr-slot{from{transform:translateY(-110%)}}', '@keyframes ppr-print{from{transform:translateY(-101%)}}', `@keyframes ppr-rip{to{transform:translateY(${u(1.4)}) rotate(-1.3deg)}}`, '@keyframes ppr-seal{from{opacity:0;transform:scale(2.8)}60%{opacity:1}}', '@keyframes ppr-quake{0%,100%{transform:none}20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(3px,2px)}}',
+    `@keyframes ppr-belt{from{background-position-x:${u(-60)}}}`, '@keyframes ppr-come{from{transform:translateX(-105cqw)}}', '@keyframes ppr-go{to{transform:translateX(105cqw)}}', '@keyframes ppr-tape{from{transform:scaleY(0)}}', '@keyframes ppr-slap{from{transform:scale(1.9) rotate(9deg);opacity:0}}', '@keyframes ppr-fill{from{transform:scaleX(.45)}}', `@keyframes ppr-slip{from{transform:translateX(${u(70)}) rotate(12deg)}}`, `@keyframes ppr-back{to{transform:translateX(${u(70)})}}`,
+    `@keyframes ppr-drop{from{transform:translateY(-100cqh) rotate(-9deg)}}`, `@keyframes ppr-ta{70%{opacity:1}to{transform:translate(-46cqw,${u(46)}) rotate(-24deg);opacity:0}}`, `@keyframes ppr-tz{70%{opacity:1}to{transform:translate(46cqw,${u(46)}) rotate(22deg);opacity:0}}`, '@keyframes ppr-cert{from{opacity:0;transform:scale(.86)}}', '@keyframes ppr-pen{from{clip-path:inset(-20% 100% -20% 0)}to{clip-path:inset(-20% -10% -20% 0)}}', '@keyframes ppr-toss{from{opacity:0;transform:translate(-20cqw,-40cqh) rotate(-34deg) scale(1.4)}}',
+    ...[[-9, 420], [6, -380], [12, 640]].map(([x, d], i) => `@keyframes ppr-f${i}{to{transform:translate(${x}cqw,118cqh) rotate(${d}deg)}}`),
+    // 좁은 화면 — 증명서의 사진과 서명을 줄인다
+    `@container (max-aspect-ratio:1/1){.ppr .ppr-cert{height:${u(98)}}.ppr .ppr-ct{font-size:2em}.ppr .ppr-pho{left:50%;bottom:${u(19)};translate:-50% 0;rotate:-4deg}.ppr .ppr-sg{right:32%;width:${u(24)}}.ppr .ppr-ink{margin:0}.ppr .ppr-wax{width:${u(14)};height:${u(14)};font-size:${u(3)}}}`,
+    '@media (prefers-reduced-motion:reduce){.ppr-fxs .ppr *{animation-duration:.01s!important;animation-delay:0s!important}.ppr-fxs .ppr-half,.ppr-fxs .ppr-bits,.ppr-fxs .ppr-belt{display:none}.ppr-fxs .ppr .ppr-box,.ppr-fxs .ppr .ppr-memo,.ppr-fxs .ppr .ppr-rank{animation:none!important}}',
+  ];
+}
+/** 글에 싣는 것 — 자리와 스위치까지. 업적의 자리(achview.messageRules)와 같다 */
+function messageRules({ stagePct = 60, textPct = 25 } = {}) {
+  const A = '.sim-vn-frame', L = `${A}.sim-vn-live`, F = `${A}.sim-vn-full`;
+  return [...switchRules(A), ...gateRules(), `${A}:not(.sim-vn-full) .sim-vn-screen{position:relative}`, ...showRules(),
+    `.ppr-fxs{bottom:auto;height:${stagePct}%}`, `${A}:not(.sim-vn-full) .ppr-fxs .ppr-tip{display:none}`, `${L}:not(.sim-vn-full) .ppr-fxs{top:13px;left:13px;right:13px;height:calc(${stagePct}% - 14px)}`, `${F} .ppr-fxs{height:auto;bottom:0}`, `${L}.sim-vn-full .ppr-fxs{top:19px;left:19px;bottom:19px;right:calc(${textPct}% + 19px)}`];
+}
+const stripRules = () => [...paperRules(), '.ppr-strip{--u:5px;display:flex;flex-wrap:wrap;gap:14px;margin:10px 0}', '.ppr-strip>div{width:min(280px,100%);box-shadow:0 4px 14px rgba(0,0,0,.4)}'];
+
+module.exports = { MS, LOCK, framesOf, popsHtml, stripHtml, showHtml, showRules, paperRules, messageRules, stripRules };
 
 });
 
@@ -14920,7 +15371,7 @@ const UNSUPPORTED_HINT = {
   checkpoint: '[시나리오] 탭 되감기 카드 또는 JSON 관리자', fronts: '[무대 뒤] 탭', assets: '[에셋 관리자]', party: '[편성표] 탭',
   calendar: '[달력] 탭', board: '[보드] 탭', messenger: '[메신저] 탭', shop: '[상점] 탭', shops: '[상점] 탭', questBoard: '[의뢰판] 탭', map: '[지도] 탭',
   liveChoices: '[규칙·이벤트] 탭 보조 갈림길 절', scenario: '[시나리오] 탭', secrets: '[비밀] 탭', rerollStableRng: '[규칙·이벤트] 탭',
-  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭', vn: '[에셋 관리자]', stream: '[에셋 관리자]', achievements: '[업적] 탭',
+  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭', vn: '[에셋 관리자]', stream: '[에셋 관리자]', achievements: '[업적] 탭', papers: '[결과창] 탭',
 };
 const UNSUPPORTED = new Set(Object.keys(UNSUPPORTED_HINT));
 
@@ -15490,7 +15941,7 @@ const DIFF_AREAS = [
   ['checkpoint', (s) => s?.checkpoint, '되감기(checkpoint)'],
   ['fronts', (s) => s?.fronts, '무대 뒤(fronts)'],
   ['pools', (s) => s?.pools, '후보 풀(pools)'],
-  ['stream', (s) => s?.stream, '라이브 방송(stream)'], ['achievements', (s) => s?.achievements, '업적(achievements)'],
+  ['stream', (s) => s?.stream, '라이브 방송(stream)'], ['achievements', (s) => s?.achievements, '업적(achievements)'], ['papers', (s) => s?.papers, '결과 종이(papers)'],
   ['schedule', (s) => s?.schedule, '주간 일정(schedule)'], ['vn', (s) => s?.vn, 'VN 무대(vn)'], ['sheets', (s) => s?.sheets, '시트(sheets)'],   // (v1.58.1 — 셋만 바뀐 판이 "같습니다"로 나왔다)
 ];
 const DIFF_TOLD = new Set([...DIFF_AREAS.map(([k]) => k), ...SECTION_KEYS, 'rules', 'simcore']);
@@ -15810,7 +16261,7 @@ const AREA = {
   promptState: 'AI 설정', updater: '보조 AI', setup: '새 시작', meta: '제목·메모', time: '시간', calendar: '달력', scenario: '시나리오',
   secrets: '비밀', map: '지도', shop: '상점', shops: '상점', board: '보드', messenger: '메신저', questBoard: '의뢰판', party: '편성표',
   assets: '에셋', fronts: '무대 뒤', liveChoices: '보조 갈림길', checkpoint: '되감기', pools: '후보 풀', suggest: '행동 제안', onTurn: '매 턴 정산',
-  schedule: '주간 일정', vn: 'VN 무대', stream: '라이브 방송', achievements: '업적', sheets: '시트', rerollStableRng: '리롤 안정',
+  schedule: '주간 일정', vn: 'VN 무대', stream: '라이브 방송', achievements: '업적', papers: '결과 종이', sheets: '시트', rerollStableRng: '리롤 안정',
 };
 
 /** 덧칠이 무엇을 바꾸는지 짧은 줄들 — ['변수 +2 ~1', '상태창', …] */
@@ -15967,7 +16418,7 @@ const PATH_LABELS = [
   ['vars', '변수'], ['derived', '파생'], ['checks', '판정'], ['actions', '액션'], ['directives', '지시문'], ['rules', '규칙'],
   ['statusUI', '상태창'], ['promptState', 'AI 상태 요약'], ['map', '지도'], ['shops', '상점'], ['shop', '상점'], ['board', '보드'], ['messenger', '메신저'],
   ['questBoard', '의뢰판'], ['party', '편성표'], ['calendar', '달력'], ['scenario', '시나리오'], ['secrets', '비밀'], ['fronts', '무대 뒤'],
-  ['time', '시간'], ['liveChoices', '보조 갈림길'], ['assets', '에셋'], ['vn', 'VN 무대'], ['stream', '라이브 방송'], ['achievements', '업적'], ['checkpoint', '되감기'], ['pools', '후보 풀'], ['suggest', '행동 제안'], ['meta', '제목·지침'],
+  ['time', '시간'], ['liveChoices', '보조 갈림길'], ['assets', '에셋'], ['vn', 'VN 무대'], ['stream', '라이브 방송'], ['achievements', '업적'], ['papers', '결과 종이'], ['checkpoint', '되감기'], ['pools', '후보 풀'], ['suggest', '행동 제안'], ['meta', '제목·지침'],
   ['schedule', '주간 일정'], ['sheets', '시트'], ['rerollStableRng', '리롤 안정'],
 ];
 function schemaLabel(path, id) {
@@ -16697,6 +17148,7 @@ const shopMod = require('./shop');   // 상점 (v0.96) — 옵트인
 const msgrMod = require('./messenger'); // 메신저 (v1.2.0) — 옵트인
 const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — 옵트인
 const achMod = require('./achieve');   // 업적 (v1.63.0)
+const paperMod = require('./papers');  // 결과 종이 (v1.64.0)
 const questMod = require('./quest');    // 의뢰판 (v1.7.9) — 옵트인
 const vnMod = require('./vn');          // VN 무대 (v1.29.0) — 장소가 바뀐 자리(move_at)만 엔진 몫, 옵트인
 const mapMod = require('./map');        // 지도 (v1.23.0) — 들른 곳 기록, 옵트인
@@ -16920,6 +17372,7 @@ function reconcileState(schema, state) {
   if (msgrMod.msgrConfig(schema)) msgrMod.syncRooms(schema, state); // 메신저 (v1.2.0) — 같은 규약. 정해 둔 방은 여기서 표에 맞춘다 (v1.41.0)
   streamMod.ensureStream(schema, state); // 라이브 방송 (v1.42.0) — 켠 봇만
   achMod.ensureAch(schema, state); // 업적 (v1.63.0) — 켠 봇만
+  paperMod.ensurePapers(schema, state); // 결과 종이 (v1.64.0) — 켠 봇만
   const m = (state.meta = state.meta || {});
   m.turn = m.turn ?? 0;
   m.setupDone = m.setupDone ?? false;
@@ -17455,6 +17908,7 @@ function applySets(schema, state, rules, rng, changeLog, source, overlay = null)
 
 /** 업적 (v1.63.0) — 지금 값으로 이룬 것을 기록하고 보상을 낸다. where = 'send' · 'out' · 'panel'(화면에서 조작한 직후 — 어댑터가 부른다). 반환 = 이번에 이룬 것들 */
 function earn(schema, state, where, changeLog = []) {
+  if (state.papers && !isSetupPending(schema, state)) paperMod.sweepPapers(schema, state, where);   // 결과 종이 (v1.64.0) — 조건이 새로 참이 된 것
   if (!state.ach || isSetupPending(schema, state)) return [];
   const got = achMod.sweep(schema, state, where);
   for (const g of got) applySets(schema, state, g.effects, null, changeLog, `ach:${g.id}`);
@@ -17952,6 +18406,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   const ffEntryTruth = state.meta.ff ? eventTruth(schema, state) : null;
   if (seenSheets) sheetMod.noteSeen(state, seenSheets, state.meta.turn);
   achMod.beginAch(state);   // 업적 (v1.63.0) — 앞 글에 뜬 것을 걷고, 화면에서 이룬 것을 이번 글로
+  paperMod.beginPapers(schema, state);
   const changeLog = [];
   const injects = [];
   const consumedActions = [];
@@ -18082,7 +18537,9 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
         checkResult = rollCheck(schema, state, chk, rng, changeLog);
       }
     }
+    const was = paperMod.wantsPaper(schema, state, action.id) ? { ...state.vars } : null;   // 결과 종이 (v1.64.0)
     applySets(schema, state, action.effects, rng, changeLog, `action:${action.id}`);
+    if (was) paperMod.firePapers(schema, state, action.id, was, 'send');
     bankTime(action.effects, action);
     if (action.inject) injects.push(action.inject);
     if (checkResult) {
@@ -18721,7 +19178,9 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
       // 이틀 연속 하루 닫기가 됐다 ("두 입구가 갈라질 수 없다"는 약속 위반). 전투 안무 판정은 라운드 입력이 없어 대리 불가 — 건너뛴다.
       const chkD = dcAction.check ? (schema.checks || []).find((c) => c.id === dcAction.check) : null;
       const dcCheck = chkD && !(chkD.fight && typeof chkD.fight === 'object') ? rollCheck(schema, state, chkD, rng, changeLog) : null;
+      const was = paperMod.wantsPaper(schema, state, dcAction.id) ? { ...state.vars } : null;
       applySets(schema, state, dcAction.effects, rng, changeLog, `action:${dcAction.id}`);
+      if (was) paperMod.firePapers(schema, state, dcAction.id, was, 'out');
       if (dcAction.inject) state.meta.pendingNotifies.push(dcAction.inject);
       if (dcCheck) { state.meta.pendingNotifies.push(dcCheck.line); if (dcCheck.inject) state.meta.pendingNotifies.push(dcCheck.inject); }
       state.meta.firedThisSend[dcAction.id] = true;
@@ -19115,7 +19574,10 @@ function runInstant(schema, prevState, actionId) {
   const avail = actionAvailability(schema, state, action);
   if (!avail.ok) return no(avail.reason);
   const changeLog = [];
+  paperMod.basePapers(schema, state);
+  const was = paperMod.wantsPaper(schema, state, action.id) ? { ...state.vars } : null;   // 결과 종이 (v1.64.0) — 누르기 전의 값
   applySets(schema, state, action.effects, null, changeLog, `action:${action.id}`);
+  if (was) paperMod.firePapers(schema, state, action.id, was, 'panel');
   noteHands(schema, state, firstFrom(changeLog));
   state.meta.actionLastUsed[action.id] = state.meta.turn;
   if (!(state.meta.did ??= []).includes(action.id)) state.meta.did.push(action.id);   // 다음 전송까지 — 누른 단추를 켜진 채로 보인다 (v1.49.0)
@@ -23805,6 +24267,11 @@ const SEEDS = {
   'time.pin': () => ({ min: 60 }),
   'achievements.item': (s, l) => ({ id: freeId(l.map((x) => x?.id), 'ach'), name: '새 업적', tier: 'bronze', ...(l.at(-1)?.group ? { group: l.at(-1).group } : {}), when: 'false' }),
   'achievements.reward': () => ({ tier: 'gold', effects: [] }),
+  'papers.item': (s, l) => ({ id: freeId(l.map((x) => x?.id), 'paper'), look: 'receipt', title: '새 종이', ...(s.actions?.[0]?.id ? { after: [s.actions[0].id] } : { when: 'false' }) }),
+  'papers.row': () => ({ label: '항목', value: '0' }),
+  'papers.bar': () => ({ label: '이번', have: '0' }),
+  'papers.word': () => ({ text: '확인' }),
+  'papers.face': () => ({ img: '', x: 50, y: 22 }),
 };
 const TITLE = ['label', 'title', 'text', 'name', 'word', 'who', 'action', 'fx', 'id', 'amount'];
 
@@ -24036,6 +24503,7 @@ const tabletMod = require('./tablet');   // 태블릿 미리보기 — 화면과
 const { partyView } = require('./party');
 const { streamRefs } = require('./stream');   // 라이브 방송 (v1.42.0) — 변수 쓰임
 const { achRefs } = require('./achieve');   // 업적 (v1.63.0) — 변수 쓰임
+const { paperRefs } = require('./papers');   // 결과 종이 (v1.64.0) — 변수 쓰임
 const mapMod = require('./map');       // 지도 (v1.23.0) — 미리보기 그림·기본 모양 (패널과 같은 한 벌)
 
 // 편집기 크롬 CSS — v1.7.13: 커뮤니티 UI 개조본(v1.0.7 기준, 그래파이트·얇은 선·파란 강조·반응형)의 CSS 층을 이식.
@@ -27274,6 +27742,7 @@ const CSS = `
 .sce .sce-ach-stage { position:relative; width:min(720px,100%); height:392px; overflow:hidden; border-radius:12px; background:linear-gradient(160deg,#33456e,#141c30); }
 .sce .sce-ach-stage[hidden] { display:none; }
 .sce .sce-ach-stage .acv-fxs { inset:0; }
+.sce .sce-ach-stage.sce-paper-stage { aspect-ratio:16/9; height:auto; cursor:pointer; }
 /* 지도 탭 (v1.23.0) — 미리보기를 누르면 좌표가 찍힌다 */
 .sce .sce-map-preview { max-width:560px; }
 .sce .sce-map-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 8px; }
@@ -28208,7 +28677,7 @@ const FEATURE_MAP = [
     what: '중심 이야기를 막 단위로 — 조건 해금, 숨은 글은 그 막까지 프롬프트에 안 감',
     on: (s) => fmN(s.scenario?.acts) > 0, words: /시나리오|기승전결|\bscenario\b/i, rules: SCHEMA_SCENARIO_RULES },
   { id: 'sheets', name: '시트', keys: ['sheets'], where: '[시트] 탭',
-    what: '마커(⟦시트:이름⟧)를 단 카드 설명·로어북·페르소나에 채팅마다 "지금 달라진 점" 칸을 붙이고 정한 때만 보조가 칸을 고친다 — 원본은 안 바뀐다',
+    what: '마커(⟦시트:이름⟧)를 단 카드 설명·로어북·페르소나에 채팅마다 "지금 달라진 점" 칸 — 정한 때만 보조가 고치고 원본은 안 바뀐다',
     on: (s) => fmObj(s.sheets), words: /캐릭터\s?시트|시트\s?갱신|달라진\s?점|⟦시트|\bsheets?\b/i },
   { id: 'secrets', name: '비밀', keys: ['secrets'], where: '[비밀] 탭',
     what: '밝혀지기 전엔 모델이 몰라야 하는 것 — 조건이 열릴 때까지 프롬프트에서 뺌',
@@ -28230,12 +28699,15 @@ const FEATURE_MAP = [
     on: (s) => fmN(s.pools) > 0 },
   // 라이브 방송(v1.42.0 stream)도 같은 자리라 이 줄에 얹는다 — 지도의 5KB 상한. 규격과 낱말은 방송 것이다
   { id: 'assets', name: '에셋 팩·VN 무대·라이브 방송', keys: ['assets', 'vn', 'stream'], where: '[에셋 관리자]',
-    what: '장면에 맞는 그림 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·.2), 번호 없이 부르면 무작위. VN 무대 = 그림 + 대사창',
+    what: '장면에 맞는 그림 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·.2), 번호 없이 부르면 무작위',
     on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) || (fmObj(s.stream) && s.stream.on === true),
     words: /생방송|라이브\s?방송|방송\s?(?:화면|기능|채팅|목표)|스트리밍|도네|슈퍼챗|후원\s?(?:연출|목표|표)|\bstreams?\b/i, rules: SCHEMA_STREAM_RULES },
   { id: 'achievements', name: '업적', keys: ['achievements'], where: '[업적] 탭',
-    what: '값으로 가려 명판으로 — 알림 · 업적 벽', on: (s) => fmObj(s.achievements) && s.achievements.on === true,
+    what: '이룬 일을 명판으로', on: (s) => fmObj(s.achievements) && s.achievements.on === true,
     words: /업적|도전\s?과제|트로피|\bachievements?\b/i, rules: specOf('achievements') },
+  { id: 'papers', name: '결과 종이', keys: ['papers'], where: '[결과창] 탭',
+    what: '누른 결과를 영수증 · 증명서로', on: (s) => fmObj(s.papers) && s.papers.on === true,
+    words: /영수증|결과\s?(창|종이|화면)|정산서|송장|증명서|도장|\bpapers?\b|\breceipts?\b/i, rules: specOf('papers') },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
     what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
   { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
@@ -28273,7 +28745,7 @@ function featureMapLines(schema = null) {
 // ── 맡길 일 (v1.57.0) — 패치로 못 고치는 기능은 그 기능의 AI 창구가 만든다. 전엔 답이 "[에셋 관리자]에서 손으로 고쳐 주세요"로 끝나서,
 // 가이드대로 "rose는 로제야"라고 부탁한 사람이 거기서 멈췄다 (2026-12-25 실기). 열쇠는 TAB_SLICES의 것
 const ASK_TABS = { vn: 'VN 무대', stream: '라이브 방송', map: '지도', shop: '상점', board: '보드', msgr: '메신저', quest: '의뢰판', party: '편성표 · 태블릿', calendar: '달력 · 주간 일정',
-  scenario: '시나리오', secrets: '비밀', fronts: '무대 뒤', time: '시간 체계', status: '상태창 항목', start: '시작 화면', ach: '업적', rules: '매 턴 정산 · 보조 갈림길', presets: '시작 프리셋' };
+  scenario: '시나리오', secrets: '비밀', fronts: '무대 뒤', time: '시간 체계', status: '상태창 항목', start: '시작 화면', ach: '업적', papers: '결과창', rules: '매 턴 정산 · 보조 갈림길', presets: '시작 프리셋' };
 const askTabList = () => Object.entries(ASK_TABS).map(([k, n]) => `\`${k}\`(${n})`).join(' ');
 /** 맡길 일을 믿지 않는다 — 있는 창구만, 한 창구에 하나, 다섯까지. 모델이 스키마 키(messenger)로 적은 것도 받아 준다 */
 function sanitizeAsks(list) {
@@ -28395,7 +28867,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     ...SCHEMA_CALENDAR_RULES,
     '',
     ...(validateSchema.spec ? [`> 아래 예제들에 대해: ${validateSchema.spec.EXAMPLE_NOTE}`, ''] : []),
-    ...['close', 'tablet', 'schedule', 'assets', 'vn', 'start', 'achievements'].flatMap((id) => [`## ${specTitle(id)} — 이런 화면이 필요한 봇이면 (선택)`, ...specOf(id), '']),
+    ...['close', 'tablet', 'schedule', 'assets', 'vn', 'start', 'achievements', 'papers'].flatMap((id) => [`## ${specTitle(id)} — 이런 화면이 필요한 봇이면 (선택)`, ...specOf(id), '']),
     '## 시나리오(scenario) — 중심 이야기를 막 단위로 끌고 가는 봇이면 (선택)',
     ...SCHEMA_SCENARIO_RULES,
     '',
@@ -28625,6 +29097,7 @@ function featureDigestLines(s) {
   if (fmObj(s.board)) lines.push(`- **보드**: ${brief(s.board)}`);
   if (fmObj(s.messenger)) lines.push(`- **메신저**: ${brief(s.messenger)}${held(s.messenger.contactsVar, s.messenger.notesVar)}`);
   if (fmObj(s.stream) && s.stream.on === true) lines.push(`- **라이브 방송**: ${brief(s.stream)}${held(s.stream.send?.give?.var, s.stream.send?.give?.into)}`);
+  if (fmObj(s.papers) && s.papers.on === true) lines.push(`- **결과 종이**: ${brief({ items: fmN(s.papers.items), after: (s.papers.items || []).flatMap((x) => x?.after || []).slice(0, 20).join(',') })} — 종이가 읽는 변수 **remove 금지**`);
   if (fmObj(s.achievements) && s.achievements.on === true) lines.push(`- **업적**: ${brief({ mode: s.achievements.mode, items: fmN(s.achievements.items), names: (s.achievements.items || []).map((x) => x?.name).filter(Boolean).slice(0, 30).join(',') })} — 조건이 읽는 변수 **remove 금지**`);
   if (fmObj(s.questBoard)) lines.push(`- **의뢰판**: ${brief(s.questBoard)}${held(s.questBoard.listVar)}`);
   if (fmObj(s.map)) {
@@ -29388,6 +29861,7 @@ function varReferenceIndex(schema) {
   for (const g of Array.isArray(schema.vn?.guide) ? schema.vn.guide : []) { ex(g?.when, 'VN 무대', '게임 방법'); for (const k of ['text', 'img', 'cue']) tpl(g?.[k], 'VN 무대', '게임 방법'); }   // v1.50.0
   tpl(schema.statusUI?.startTemplate, '상태창', '시작 화면'); tpl(schema.statusUI?.startText, '상태창', '시작 화면');
   streamRefs(schema.stream, { ex: (e, what) => ex(e, '라이브 방송', what), tpl: (t, what) => tpl(t, '라이브 방송', what), set: (id, what) => add(id, '라이브 방송', what) });
+  paperRefs(schema.papers, { ex: (e, what) => ex(e, '결과 종이', what), tpl: (t, what) => tpl(t, '결과 종이', what) });
   achRefs(schema.achievements, { ex: (e, what) => ex(e, '업적', what), tpl: (t, what) => tpl(t, '업적', what), set: (id, what) => add(id, '업적', what) });
   if (schema.messenger) {
     add(schema.messenger.contactsVar, '메신저', '연락처 목록');
@@ -29772,6 +30246,11 @@ function planVarPurge(schema0, rootIds) {
     streamRefs(schema.stream, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
     for (const what of used) block('라이브 방송', what);
   }
+  if (schema.papers && typeof schema.papers === 'object') {   // 결과 종이 (v1.64.0) — 지운 변수를 읽는 종이는 안 나온다
+    const used = new Set();
+    paperRefs(schema.papers, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); } });
+    for (const what of used) block('결과 종이', what);
+  }
   if (schema.achievements && typeof schema.achievements === 'object') {   // 업적 (v1.63.0) — 조건이 빠진 업적은 영영 못 이룬다. 먼저 고치게 막는다
     const used = new Set();
     achRefs(schema.achievements, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
@@ -29922,6 +30401,7 @@ const TAB_SLICES = {
   stream: { keys: ['stream'], label: '라이브 방송' },
   // 업적 (v1.63.0) — achievements 통째. id가 이룬 기록의 열쇠라 요청서가 그대로 두라고 시킨다
   ach: { keys: ['achievements'], label: '업적' },
+  papers: { keys: ['papers'], label: '결과창' },   // 결과 종이 (v1.64.0)
   // 시작 화면 (v1.52.0) — statusUI에서 이 네 칸만. one = 배열이 아니라 값 하나, part = [상태창]과 절을 나눠 쥔다(서로의 칸은 안 건드린다)
   start: { keys: ['statusUI'], sub: 'startTemplate', subOpt: ['startText', 'start', 'panels'], one: true, part: true, label: '시작 화면' },
 };
@@ -29949,6 +30429,7 @@ const TAB_WANT_PH = {
   time: '예: 현대 서울, 3월 개학 아침 시작 — 분 시계 + 요일·계절 노출',
   vn: '예: 배경은 bg.home.day · bg.home.night, 인물은 ann · bell — 놀란 표정에 톡 튀기, 비 오면 비',
   ach: '예: 처음 해 본 일 다섯, 가게 성장 여섯, 숨은 것 셋 — 빚을 다 갚는 것이 최고 등급',
+  papers: '예: 일요일 정산 단추를 누르면 영수증 — 수입 · 지출 · 순이익, 흑자면 빨간 도장',
   stream: '예: 앤이 저녁마다 방송 — 시청자는 단골 위주 반말, 나는 운영자로 채팅만',
   start: '예: 난이도 셋과 첫 인물을 고르고 시작 — 따뜻한 나무 간판 느낌',
 };
@@ -29990,6 +30471,7 @@ function tabItemCounts(schema, tabKey) {
   else if (tabKey === 'vn') { push('vn.bgm', schema.vn?.bgm); push('vn.guide', schema.vn?.guide); out.push(['이름표', Object.keys(schema.vn?.names || {}).length]); out.push(['장소 낱말', Object.keys(schema.vn?.bg?.places || {}).length]); }
   else if (tabKey === 'stream') { if (schema.stream) out.push(['stream', 1]); }
   else if (tabKey === 'ach') push('achievements.items', schema.achievements?.items);
+  else if (tabKey === 'papers') push('papers.items', schema.papers?.items);
   else if (tabKey === 'start') { if (schema.statusUI?.startTemplate) out.push(['startTemplate', 1]); }
   else if (tabKey === 'scenario') push('scenario.acts', schema.scenario?.acts);
   else if (tabKey === 'secrets') {
@@ -30240,6 +30722,8 @@ function tabItemIds(schema, tabKey) {
     add('상점', schema.shops, 'label');
   } else if (tabKey === 'stream') {
     for (const [k, n] of [['gift', '시청자 후원'], ['send', '내가 보내기'], ['css', '방송 CSS']]) if (schema.stream?.[k]) out.push(n);
+  } else if (tabKey === 'papers') {
+    add('종이', schema.papers?.items, 'title');
   } else if (tabKey === 'ach') {
     add('업적', schema.achievements?.items, 'name');
     if (schema.achievements?.rewards) out.push('등급 보상');
@@ -30723,6 +31207,8 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '```',
       '⚠ explicit 진행이면 skip_day/skip_min **변수**(vars 절)가 시간 입구입니다 — 이 창구는 time 섹션만 다루니, 그 변수가 없다면 [변수] 탭에서 따로 만들어야 합니다.',
       '');
+  } else if (tabKey === 'papers') {   // v1.64.0
+    body.push(`## ${specTitle('papers')}`, ...specOf('papers'), '');
   } else if (tabKey === 'ach') {   // v1.63.0
     body.push(`## ${specTitle('achievements')}`, ...specOf('achievements'), '', '## ⚠ 이미 있는 업적의 `id`는 그대로 두세요 — 이룬 기록이 그 이름으로 남아 있습니다', '');
   } else if (tabKey === 'vn' || tabKey === 'stream' || tabKey === 'start') {   // v1.52.0 — 전엔 AI 창구가 없던 셋
@@ -31647,7 +32133,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   // 3층(심층 편집)의 탭들 — 진단은 1층(AI에게 맡기기 곁)으로, JSON은 2층(독립 작업대)으로 올라갔다
   const TABS = [
-    ['vars', '변수'], ['commands', '명령'], ['status', '상태창'], ['party', '편성표'], ['calendar', '달력'], ['board', '보드'], ['msgr', '메신저'], ['shop', '상점'], ['quest', '의뢰판'], ['map', '지도'], ['ach', '업적'], ['rules', '규칙·이벤트'], ['scenario', '시나리오'], ['secrets', '비밀'], ['sheets', '시트'], ['fronts', '무대 뒤'],
+    ['vars', '변수'], ['commands', '명령'], ['status', '상태창'], ['party', '편성표'], ['calendar', '달력'], ['board', '보드'], ['msgr', '메신저'], ['shop', '상점'], ['quest', '의뢰판'], ['map', '지도'], ['ach', '업적'], ['papers', '결과창'], ['rules', '규칙·이벤트'], ['scenario', '시나리오'], ['secrets', '비밀'], ['sheets', '시트'], ['fronts', '무대 뒤'],
     ['actions', '액션'], ['checks', '판정'], ['time', '시간'], ['setup', '새 시작'], ['ai', 'AI 설정'],
   ];
 
@@ -32303,7 +32789,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // 탭 내비 묶음 (v1.7.13 개조본 이식) — 메신저·의뢰판은 우리 쪽 탭.
   // v1.9.0: 기본 → 진행 → 세계 순. 세계 묶음은 전부 선택 모듈인데 필수 흐름(변수 → 규칙) 한가운데 앉아 있어서
   // 처음 만드는 사람이 [규칙·이벤트]를 못 보고 규칙을 변수 설명에 적었다 (실기 제보 — 얼추 돌다가 정산에서 깨짐).
-  const TAB_GROUPS = [['기본', ['vars', 'commands', 'status']], ['진행', ['rules', 'scenario', 'secrets', 'sheets', 'fronts', 'actions', 'checks', 'time', 'setup']], ['세계', ['party', 'calendar', 'board', 'msgr', 'shop', 'quest', 'map', 'ach']], ['자동화', ['ai']]];
+  const TAB_GROUPS = [['기본', ['vars', 'commands', 'status']], ['진행', ['rules', 'scenario', 'secrets', 'sheets', 'fronts', 'actions', 'checks', 'time', 'setup']], ['세계', ['party', 'calendar', 'board', 'msgr', 'shop', 'quest', 'map', 'ach', 'papers']], ['자동화', ['ai']]];
   // 만드는 순서 띠 (v1.9.0) — 3층 머리에. 처음 설치 순서(1층)와 같은 모양으로 "변수 → AI 설정 → 규칙 → 상태창"
   const DEEP_FLOW = [
     ['vars', '① 변수', '추적할 값을 만들어요 — 설명(desc)에는 뜻만, 언제 어떻게 바뀌는지는 ③에'],
@@ -33109,7 +33595,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ['scenario', 'scenario', true], ['checkpoint', 'scenario', true], // 되감기 카드 (v1.11.0)
     ['secrets', 'secrets', true], ['fronts', 'fronts', true], ['sheets', 'sheets'],
     ['party', 'party'], ['calendar', 'calendar'], ['schedule', 'calendar'], ['time', 'time'], ['board', 'board'], ['messenger', 'msgr'],
-    ['shop', 'shop'], ['shops', 'shop'], ['questBoard', 'quest'], ['map', 'map'], ['achievements', 'ach', true],
+    ['shop', 'shop'], ['shops', 'shop'], ['questBoard', 'quest'], ['map', 'map'], ['achievements', 'ach', true], ['papers', 'papers', true],
     // 상태창은 v0.62부터 슬라이스가 생겨 [내보내기]로 다시 만들 수 있다.
     // promptState(AI에게 가는 상태 요약)는 같은 슬라이스가 아니라 따로 안내한다.
     ['statusUI', 'status', true], ['promptState', 'ai'], ['updater', 'ai'], ['suggest', 'ai'],
@@ -35914,6 +36400,47 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       section('3', '인물 · 보상 · 난이도', '인물이 알아채는 등급과 등급마다의 보상을 정해요. 보상으로 돈을 주면 업적이 숙제가 되기 쉬워요.', form(['tellFrom', 'rewards', 'mode'])),
       section('4', '기록', '이룬 때를 어떻게 적을지, 다른 채팅에서 이룬 것을 벽에 남길지 정해요.', form(['label', 'icon', 'stamp', 'keep'])), aiFold('AI로 업적 만들기', 'ach'));
     return wrap;
+  }
+
+  // 🧾 결과 종이 (v1.64.0) — 칸은 칸 표(fields.js)가 그리고, 여기는 순서와 미리 보기만
+  function tabPapers() {
+    const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o), A = isObj(schema.papers) ? schema.papers : null, on = A?.on === true, wrap = h('div', { class: 'sce-board-editor' });
+    const section = (n, title, copy, ...kids) => h('section', { class: 'sce-board-section' }, h('div', { class: 'sce-board-section-head' }, h('div', { class: 'sce-board-step' }, n), h('div', { class: 'sce-board-section-title' }, title), h('div', { class: 'sce-board-section-copy' }, copy)), h('div', { class: 'sce-board-section-body' }, ...kids));
+    wrap.appendChild(h('header', { class: 'sce-board-head' }, h('div', {}, h('h3', {}, '결과창'), h('p', {}, '단추를 누른 결과를 영수증 · 상자 · 쪽지 · 증명서로 보여 줘요. 태블릿을 보고 있으면 그 위에, 아니면 다음 글에 떠요.')),
+      on ? h('div', { class: 'sce-board-summary' }, h('span', {}, `종이 ${(A.items || []).length}장`)) : null));
+    const check = bindCheck(on, (x) => { if (x) schema.papers = { ...(A || {}), on: true, items: Array.isArray(A?.items) ? A.items : [] }; else if ((A?.items || []).length || Object.keys(A || {}).some((k) => !['on', 'items'].includes(k))) A.on = false; else delete schema.papers; rerender(); }, '결과 종이 켜기');
+    check.setAttribute('data-field', 'papers.on');
+    wrap.appendChild(check);
+    if (!on) { wrap.appendChild(aiFold('AI로 결과창 만들기', 'papers')); return wrap; }
+    const cell = forms.root(A), form = (only) => forms.form('papers', cell, '$.papers', { only });
+    wrap.append(
+      section('1', '종이', '어느 단추 뒤에 무엇을 보여 줄지 적어요. 누르기 전의 값은 이름 앞에 was_를 붙여요 — {was_gold}. 날마다 누르는 단추에는 안 다는 편이 좋아요.', form(['items']), paperPreview(A)),
+      section('2', '이름과 소리', '제목을 안 적은 종이에 들어갈 이름과 소리를 정해요.', form(['maker', 'sound'])), aiFold('AI로 결과창 만들기', 'papers'));
+    return wrap;
+  }
+
+  /** ▶ 종이 미리 보기 — 진짜 종이를 그 자리에서. 숫자는 시작값이고, 조건이 붙은 줄도 다 보인다 */
+  function paperPreview(A) {
+    const M = require('./papers'), V = require('./paperview'), E = require('./engine'), stage = h('div', { class: 'sce-ach-stage sce-paper-stage', hidden: '' }), note = h('p', { class: 'sce-hint', role: 'status' }, '누르면 소리와 함께 나와요. 숫자는 시작값이라 0이 많을 수 있어요.');
+    const box = h('div', { class: 'sce-fx-try', 'data-field': 'papers.try' }, h('div', { class: 'sce-label' }, '▶ 종이 미리 보기')), cfg = M.paperConfig({ ...schema, papers: { ...A, items: (Array.isArray(A.items) ? A.items : []).map((x) => ({ ...x, when: x?.when || 'true' })) } });
+    let run = 0, timer = null;
+    const stop = () => { run++; clearTimeout(timer); stage.innerHTML = ''; stage.hidden = true; try { fxSound?.pause(); } catch { /* 소리 없이 */ } };
+    const play = async (it) => {
+      stop();
+      const no = run, src = (A.items || []).find((x) => x?.id === it.id) || it;
+      let d;
+      try { const vars = E.initState(schema).vars; d = M.fill(cfg, { ...it, ...src, look: it.look }, M.peek(schema, vars, vars), true); } catch (e) { note.textContent = `이 종이는 아직 못 그려요 — ${e.message}`; return; }
+      const urls = new Map(), names = d.photo ? [d.photo.bg, ...d.photo.people.map((p) => p[0])].filter(Boolean) : [];
+      if (typeof opts.assetUrl === 'function') await Promise.all(names.map(async (n) => { try { urls.set(n, String(await opts.assetUrl(n) || '')); } catch { /* 사진에서 빠진다 */ } }));
+      if (no !== run) return;
+      const f = V.framesOf({ cfg, list: [{ ...d, p: 0 }] }, { hold: true, pic: (n) => urls.get(n) || '' })[0];
+      stage.innerHTML = `<style>${V.showRules().join('')}</style><div class="ppr-fxs">${f.html}</div>`; stage.hidden = false; stage.removeAttribute?.('hidden');
+      if (cfg.sound) { try { fxSound = new Audio(require('./castsound').dataUrl(f.snd)); fxSound.play().catch(() => {}); } catch { /* 소리 없이 */ } }
+      if (f.ms) timer = setTimeout(() => { if (no === run) stop(); }, f.ms);
+    };
+    stage.addEventListener?.('click', stop);
+    box.append(cfg ? h('div', { class: 'sce-row' }, ...cfg.items.map((it, i) => h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: () => play(it) }, String(it.title || it.id || `종이 ${i + 1}`).replace(/\{[^{}]*\}/g, '…')))) : h('p', { class: 'sce-hint' }, '종이를 하나 만들면 여기서 바로 볼 수 있어요.'), note, stage);
+    return box;
   }
 
   /** ▶ 알림 미리 보기 — 진짜 알림의 HTML을 그 자리에서. 등급마다 이 봇의 업적 하나를 골라 쓴다 */
@@ -42640,7 +43167,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return groups;
   }
 
-  const tabViews = () => ({ vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, ach: tabAch, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
+  const tabViews = () => ({ vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, ach: tabAch, papers: tabPapers, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
       checks: tabChecks, time: tabTime, setup: tabSetup, ai: tabAi });
   // 심층 편집 몸통 — 폭 상한을 **여기 한 곳에서** 건다.
   // 블록마다 숫자를 박던 방식이라 820·960·1040·680이 섞여 한 탭 안에서 오른쪽 끝이
@@ -47988,6 +48515,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const shopMod = SimCore.require('shop');         // 상점 (v0.96)
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
   const achMod = SimCore.require('achieve'), achView = SimCore.require('achview');   // 🏅 업적 (v1.63.0) — 규칙 · 그림
+  const paperMod = SimCore.require('papers'), paperView = SimCore.require('paperview');   // 🧾 결과 종이 (v1.64.0) — 규칙 · 그림
   const streamMod = SimCore.require('stream'), castView = SimCore.require('streamview');   // 🔴 라이브 방송 (v1.42.0) — 규칙 · 그림
   const talkMod = SimCore.require('msgrapp');      // 💬 톡방 앱 (v1.41.0) — 태블릿 안의 메신저 화면
   const questMod = SimCore.require('quest');       // 의뢰판 (v1.7.9)
@@ -52270,7 +52798,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (base.fx?.sound) mem.sounds = [base.fx.sound.filter((x) => vnMod.soundFile(x.name, assets.set)).length, base.fx.sound.length];   // 표정 소리 (v1.43.0) — 첫 그림의 소리는 순찰이 한 번 튼다
       if (base.bgm) { const l = [...new Set(base.bgm.map((x) => x.name))]; mem.tunes = [l.filter((x) => vnMod.soundFile(x, assets.set)).length, l.length]; }   // 배경음악 (v1.46.0)
       const feats = n >= last && session.sent == null ? achPops(n) : null;   // 업적 (v1.63.0) — 방금 온 글에만
-      const shown = ((cfg.castFx && onAir) || feats) && n >= last && session.sent == null ? castSeen(mem, n, cfg.castFx && onAir ? onAir.live.from : 'a', content) : null;   // 후원 연출 (v1.62.0) — 답이 다 온 마지막 글에만
+      const notes = n >= last && session.sent == null ? paperPops(n) : null;   // 결과 종이 (v1.64.0)
+      const shown = ((cfg.castFx && onAir) || notes || feats) && n >= last && session.sent == null ? castSeen(mem, n, cfg.castFx && onAir ? onAir.live.from : 'a', content) : null;   // 후원 연출 (v1.62.0) — 답이 다 온 마지막 글에만
       const r = vnMod.renderVnMessage(stripMarkers(content), {
         cfg, n, assetSet: assets.set, picks: assets.picks,
         packs: [...open, ...packs.filter((p) => !open.includes(p))],   // 닫힌 팩도 뒤에 — 이미 쓴 태그는 조건이 닫힌 뒤에도 그림이다
@@ -52280,6 +52809,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
         cast: onAir ? { live: onAir.live, chat: onAir.chat, drip: n >= last && castDrip?.s === session ? castDrip : null, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok, ...(cfg.castFx ? { show: onAir.show, play: !!shown, done: shown && new Set([...shown.done].filter((k) => k !== shown.now())), playing: shown?.now() } : {}) } : null,
+        papers: notes && { pops: notes, done: new Set([...shown.done].filter((k) => k !== shown.now())), playing: shown.now() },
         ach: feats && { pops: feats, done: new Set([...shown.done].filter((k) => k !== shown.now())), playing: shown.now(), wall: achWall(feats) },
         lean: !!thin && thin(n, schema),   // 같은 CSS가 배경에 실려 있다 (v1.61.0)
         aired: !!onAir || session.current.stream?.seq > 1,   // 방송을 한 적이 없는 채팅에는 방송 CSS를 안 싣는다 (v1.59.0)
@@ -52725,22 +53255,35 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   }
   /** 답이 다 왔다 — 그 글에 알림을 띄울 수 있다 */
   function achBirth(n) {
-    if (!session?.current?.ach) return;
+    if (!session?.current?.ach && !session?.current?.papers) return;
     achBorn = { p: session.store.p, n };
+    if (!session.current.ach) return;
     achUi.fresh = session.current.ach.now.map((x) => x.id);
     achKeep();
   }
   /** n번 글에 뜰 것. 방금 온 글이 아니면 null */
   const achPops = (n) => (achBorn && achBorn.n === n && achBorn.p === session.store.p ? achMod.popsOf(schema, session.current) : null);
+  /** n번 글에 뜰 결과 종이 (v1.64.0) */
+  const paperPops = (n) => (achBorn && achBorn.n === n && achBorn.p === session.store.p ? paperMod.papersOf(schema, session.current) : null);
   /** 벽에 벌써 걸린 것들 — 벽에 거는 연출의 배경 */
   const achWall = (pops) => (pops.cfg.big === 'wall' ? pops.cfg.items.filter((it) => !pops.list.some((x) => x.id === it.id)).map((it) => ({ icon: it.icon, name: it.name, tier: it.tier, got: Object.hasOwn(session.current.ach.got, it.id) })) : []);
   /** 화면에서 조작한 직후 — 이룬 것을 기록하고, 패널을 보고 있으면 거기 띄울 것을 돌려준다. 저장하기 전에 부른다 */
   function achEarn() {
-    if (!session?.current?.ach || turnBusy) return null;
+    if ((!session?.current?.ach && !session?.current?.papers) || turnBusy) return null;
     const got = engine.earn(schema, session.current, 'panel');
     if (!got.length) return null;
     achUi.fresh = got.map((g) => g.id);
     return gameVisible ? achMod.takeWait(schema, session.current) : null;
+  }
+  /** 결과 종이 다음에 업적 — 증명서의 사진은 먼저 읽어 둔다 (v1.64.0) */
+  async function paperToast(notes, feats) {
+    if (notes) {
+      const sess = session, names = [...new Set(notes.list.flatMap((d) => (d.photo ? [d.photo.bg, ...d.photo.people.map((p) => p[0])] : [])).filter(Boolean))], urls = new Map();
+      await Promise.all(names.map(async (x) => { try { urls.set(x, await resolvePortraitUrl(x)); } catch { /* 사진에서 빠진다 */ } }));
+      if (sess !== session || !gameVisible) return;
+      achQueue.push(...paperView.framesOf(notes, { hold: true, pic: (x) => urls.get(x) || '' }).map((f) => ({ ...f, wrap: 'ppr-fxs', quiet: !notes.cfg.sound })));
+    }
+    if (feats) achToast(feats); else if (!achRun) achNext();
   }
   /** 패널 위에 차례로 띄운다 */
   function achToast(pops) {
@@ -52753,8 +53296,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     clearTimeout(achRun?.timer);
     box.className = ''; box.onclick = null; box.replaceChildren(); achRun = null;
     if (!f || !gameVisible) { achQueue = []; return; }
-    box.innerHTML = `<div class="acv-fxs">${f.html}</div>`;
-    const run = achRun = { timer: setTimeout(() => { if (achRun === run) achNext(); }, f.ms) };
+    box.innerHTML = `<div class="${f.wrap || 'acv-fxs'}">${f.html}</div>`;
+    const run = achRun = { timer: f.ms ? setTimeout(() => { if (achRun === run) achNext(); }, f.ms) : null };   // ms 0 = 누를 때까지
     if (f.lock) { box.className = 'acv-lock'; const t = Date.now(); box.onclick = () => { if (Date.now() - t > 400 && achRun === run) { try { run.audio?.pause(); } catch { /* 벌써 끝났다 */ } achNext(); } }; }
     if (!f.quiet && typeof Audio !== 'undefined') (async () => {
       try { if (await Risuai.pluginStorage.getItem(vnSoundKey()) === 'off' || achRun !== run) return; run.audio = new Audio(SimCore.require('castsound').dataUrl(f.snd)); await run.audio.play(); } catch { /* 소리 없이 */ }
@@ -52765,6 +53308,12 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (!session?.current?.ach || session.sent != null || Number(idxStr) < liveFrom()) return '';
     const pops = achMod.popsOf(schema, session.current);
     return pops ? `${achView.stripHtml(pops, !!achPops(Number(idxStr))).replace('>', () => `><style>${achView.stripRules().join('')}</style>`)}\n\n` : '';
+  }
+  /** VN이 아닌 봇 — 상태창 앞에 이번 결과를 종이 그대로 (v1.64.0) */
+  function paperStrip(idxStr) {
+    if (!session?.current?.papers || session.sent != null || Number(idxStr) < liveFrom()) return '';
+    const notes = paperMod.papersOf(schema, session.current);
+    return notes ? `${paperView.stripHtml(notes).replace('>', () => `><style>${paperView.stripRules().join('')}</style>`)}\n\n` : '';
   }
   /** 업적 앱을 끼운다 */
   function achBody(mount, led = false) {
@@ -53222,10 +53771,10 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     // 전부 "끝에 있다"를 전제) — 옮기는 건 렌더 시점의 이 분기뿐이다.
     if (schema?.statusUI?.position === 'top') {
       const blocks = [];
-      const stripped = content.replace(MARKER_RE, (_, idxStr) => { const b = renderFor(idxStr); if (b) blocks.push(achStrip(idxStr) + b); return ''; });
+      const stripped = content.replace(MARKER_RE, (_, idxStr) => { const b = renderFor(idxStr); if (b) blocks.push(paperStrip(idxStr) + achStrip(idxStr) + b); return ''; });
       return blocks.length ? blocks.join('\n\n') + '\n\n' + stripped.trimEnd() : stripped; // 빈 블록(mode off)은 빈 줄도 안 남긴다
     }
-    return content.replace(MARKER_RE, (_, idxStr) => achStrip(idxStr) + renderFor(idxStr));
+    return content.replace(MARKER_RE, (_, idxStr) => paperStrip(idxStr) + achStrip(idxStr) + renderFor(idxStr));
   });
 
   // (상태창 CSS는 메시지 내 <style>로 자체 포함되므로 메인 DOM 스타일 주입 불필요)
@@ -53683,7 +54232,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${paperView.showRules().join('\n')}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -54597,6 +55146,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     engine.noteHands(schema, session.current, Object.fromEntries(Object.keys(changes).map((id) => [id, session.current.vars[id]])));   // 올리기 · 일정 · 의뢰 — 보조에게 이미 센 변화라고 알려 준다 (v1.59.0). 그 장면을 읽고 돈을 또 뺄 수 있었다
     Object.assign(session.current.vars, changes);
     const feats = achEarn();   // 업적 (v1.63.0) — 저장하기 전에
+    const notes = gameVisible && !turnBusy && session.current.papers ? paperMod.takePapers(schema, session.current) : null;   // 결과 종이 (v1.64.0)
     try {
       await persistCurrent();
       const chaIdx = await Risuai.getCurrentCharacterIndex();
@@ -54611,7 +55161,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       gameNotice += ' · 채팅 속 상태창은 다음 메시지에서 갱신돼요';
     }
     renderGamePanel();
-    if (feats) { achToast(feats); achKeep(); }
+    if (notes || feats) paperToast(notes, feats).catch((e) => console.log('[simcore] 결과 종이:', e.message));
+    if (feats) achKeep();
     await updateControlStrip();
     if (panelBuilt) renderPanel();
   }

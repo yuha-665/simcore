@@ -66,6 +66,8 @@
 | `castsound` | 🔔 후원 연출 · 업적의 소리 — 그 자리에서 만든다 |  |
 | `achieve` | 🏅 업적 — 규칙 · 기록 | `docs/design-업적.md` |
 | `achview` | 🏅 업적 — 알림과 업적 벽의 그림 |  |
+| `papers` | 🧾 결과 종이 — 규칙 · 찍기 | `docs/plans/2026-12-26-결과-종이.md` |
+| `paperview` | 🧾 결과 종이 — 영수증 · 상자 · 쪽지 · 증명서의 그림 |  |
 | `shop` | 상점 · 환전 |  |
 | `quest` | 의뢰판 |  |
 | `map` | 🗺️ 지도 | `docs/design-지도.md` · `docs/design-지도-여러장.md` |

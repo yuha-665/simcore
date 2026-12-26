@@ -158,7 +158,7 @@ const paid = (s, st, a, lines = GIFT) => { const t = clone(st); t.stream.next = 
 // ── ⑧ 소리 ──
 {
   const info = W.KEYS.map((k) => { const b = W.render(k), d = new Int16Array(b.buffer, 44); let top = 0, end = 0; d.forEach((v, i) => { const a = Math.abs(v); if (a > top) top = a; if (a > 90) end = i; }); return [k, top / 32767, end / W.RATE, d.length / W.RATE, String.fromCharCode(...b.slice(0, 4))]; });
-  ck('소리 열넷(후원 아홉 · 업적 다섯) — 들릴 만큼 나고 안 찢어진다', info.length === 14 && info.every(([, top, , , h]) => h === 'RIFF' && top > 0.1 && top < 0.7), J(info));
+  ck('소리 스물(후원 아홉 · 업적 다섯 · 결과 종이 여섯) — 들릴 만큼 나고 안 찢어진다', info.length === 20 && info.every(([, top, , , h]) => h === 'RIFF' && top > 0.1 && top < 0.7), J(info));
   ck('엔딩의 곡이 컷신이 끝날 때까지 이어진다', (() => { const f = info.find((x) => x[0] === 'film'); return f[2] > 11 && f[2] * 1000 < F.MS.film + 600; })(), J(info.find((x) => x[0] === 'film')));
   ck('같은 소리는 한 번만 만든다 · 모르는 이름은 null', W.dataUrl('s') === W.dataUrl('s') && W.dataUrl('s').startsWith('data:audio/wav;base64,UklGR') && W.dataUrl('constructor') === null, '');
 }

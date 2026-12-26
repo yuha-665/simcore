@@ -24,6 +24,7 @@ const shopMod = require('./shop');   // 상점 (v0.96) — 옵트인
 const msgrMod = require('./messenger'); // 메신저 (v1.2.0) — 옵트인
 const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — 옵트인
 const achMod = require('./achieve');   // 업적 (v1.63.0)
+const paperMod = require('./papers');  // 결과 종이 (v1.64.0)
 const questMod = require('./quest');    // 의뢰판 (v1.7.9) — 옵트인
 const vnMod = require('./vn');          // VN 무대 (v1.29.0) — 장소가 바뀐 자리(move_at)만 엔진 몫, 옵트인
 const mapMod = require('./map');        // 지도 (v1.23.0) — 들른 곳 기록, 옵트인
@@ -247,6 +248,7 @@ function reconcileState(schema, state) {
   if (msgrMod.msgrConfig(schema)) msgrMod.syncRooms(schema, state); // 메신저 (v1.2.0) — 같은 규약. 정해 둔 방은 여기서 표에 맞춘다 (v1.41.0)
   streamMod.ensureStream(schema, state); // 라이브 방송 (v1.42.0) — 켠 봇만
   achMod.ensureAch(schema, state); // 업적 (v1.63.0) — 켠 봇만
+  paperMod.ensurePapers(schema, state); // 결과 종이 (v1.64.0) — 켠 봇만
   const m = (state.meta = state.meta || {});
   m.turn = m.turn ?? 0;
   m.setupDone = m.setupDone ?? false;
@@ -782,6 +784,7 @@ function applySets(schema, state, rules, rng, changeLog, source, overlay = null)
 
 /** 업적 (v1.63.0) — 지금 값으로 이룬 것을 기록하고 보상을 낸다. where = 'send' · 'out' · 'panel'(화면에서 조작한 직후 — 어댑터가 부른다). 반환 = 이번에 이룬 것들 */
 function earn(schema, state, where, changeLog = []) {
+  if (state.papers && !isSetupPending(schema, state)) paperMod.sweepPapers(schema, state, where);   // 결과 종이 (v1.64.0) — 조건이 새로 참이 된 것
   if (!state.ach || isSetupPending(schema, state)) return [];
   const got = achMod.sweep(schema, state, where);
   for (const g of got) applySets(schema, state, g.effects, null, changeLog, `ach:${g.id}`);
@@ -1279,6 +1282,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   const ffEntryTruth = state.meta.ff ? eventTruth(schema, state) : null;
   if (seenSheets) sheetMod.noteSeen(state, seenSheets, state.meta.turn);
   achMod.beginAch(state);   // 업적 (v1.63.0) — 앞 글에 뜬 것을 걷고, 화면에서 이룬 것을 이번 글로
+  paperMod.beginPapers(schema, state);
   const changeLog = [];
   const injects = [];
   const consumedActions = [];
@@ -1409,7 +1413,9 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
         checkResult = rollCheck(schema, state, chk, rng, changeLog);
       }
     }
+    const was = paperMod.wantsPaper(schema, state, action.id) ? { ...state.vars } : null;   // 결과 종이 (v1.64.0)
     applySets(schema, state, action.effects, rng, changeLog, `action:${action.id}`);
+    if (was) paperMod.firePapers(schema, state, action.id, was, 'send');
     bankTime(action.effects, action);
     if (action.inject) injects.push(action.inject);
     if (checkResult) {
@@ -2048,7 +2054,9 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
       // 이틀 연속 하루 닫기가 됐다 ("두 입구가 갈라질 수 없다"는 약속 위반). 전투 안무 판정은 라운드 입력이 없어 대리 불가 — 건너뛴다.
       const chkD = dcAction.check ? (schema.checks || []).find((c) => c.id === dcAction.check) : null;
       const dcCheck = chkD && !(chkD.fight && typeof chkD.fight === 'object') ? rollCheck(schema, state, chkD, rng, changeLog) : null;
+      const was = paperMod.wantsPaper(schema, state, dcAction.id) ? { ...state.vars } : null;
       applySets(schema, state, dcAction.effects, rng, changeLog, `action:${dcAction.id}`);
+      if (was) paperMod.firePapers(schema, state, dcAction.id, was, 'out');
       if (dcAction.inject) state.meta.pendingNotifies.push(dcAction.inject);
       if (dcCheck) { state.meta.pendingNotifies.push(dcCheck.line); if (dcCheck.inject) state.meta.pendingNotifies.push(dcCheck.inject); }
       state.meta.firedThisSend[dcAction.id] = true;
@@ -2442,7 +2450,10 @@ function runInstant(schema, prevState, actionId) {
   const avail = actionAvailability(schema, state, action);
   if (!avail.ok) return no(avail.reason);
   const changeLog = [];
+  paperMod.basePapers(schema, state);
+  const was = paperMod.wantsPaper(schema, state, action.id) ? { ...state.vars } : null;   // 결과 종이 (v1.64.0) — 누르기 전의 값
   applySets(schema, state, action.effects, null, changeLog, `action:${action.id}`);
+  if (was) paperMod.firePapers(schema, state, action.id, was, 'panel');
   noteHands(schema, state, firstFrom(changeLog));
   state.meta.actionLastUsed[action.id] = state.meta.turn;
   if (!(state.meta.did ??= []).includes(action.id)) state.meta.did.push(action.id);   // 다음 전송까지 — 누른 단추를 켜진 채로 보인다 (v1.49.0)

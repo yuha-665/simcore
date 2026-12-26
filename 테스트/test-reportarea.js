@@ -45,7 +45,7 @@ const NO_TAB = new Set(['simcore', 'meta', 'rerollStableRng']);
   const tabs = new Set(), nameOf = { assets: '에셋 팩' };
   const tabSeg = editorSrc.slice(editorSrc.indexOf('const TABS = ['));
   for (const m of tabSeg.slice(0, tabSeg.indexOf('];')).matchAll(/'([a-zA-Z]+)', '([^']+)'/g)) { tabs.add(m[2]); nameOf[m[1]] = m[2]; }
-  ck('3층 탭 이름 목록 추출 (21개 — v1.10.0 [비밀]·v1.12.0 [무대 뒤]·v1.23.0 [지도]·v1.27.0 [시트]·v1.63.0 [업적] 포함)', tabs.size === 21, `${tabs.size}개: ${[...tabs].join(',')}`);
+  ck('3층 탭 이름 목록 추출 (22개 — v1.10.0 [비밀]·v1.12.0 [무대 뒤]·v1.23.0 [지도]·v1.27.0 [시트]·v1.63.0 [업적]·v1.64.0 [결과창] 포함)', tabs.size === 22, `${tabs.size}개: ${[...tabs].join(',')}`);
   // 탭이 아닌 층(에셋 팩)은 예외
   const FLOOR = new Set(['에셋 팩']);
   const names = spots.map(([, t]) => nameOf[t] ?? `(없는 탭 ${t})`);

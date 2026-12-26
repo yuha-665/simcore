@@ -15,7 +15,7 @@ const FF_DEFAULTS = Object.freeze({
 const FF_MAX_DAYS = 7;   // 빨리 가기 한 번에 닫는 날 상한 (안전판 — 정산날까지는 많아야 6일)
 const DELTA_MAX = 6;     // 보고 줄 하나에 싣는 변화 수
 
-const CREW_MAX = 12;     // 사람별 배정 — 패널에 줄로 서는 수
+const CREW_MAX = 36;     // 사람별 배정 — 패널에 줄로 서는 수
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 const str = (x, d) => (typeof x === 'string' && x.trim() ? x : d);

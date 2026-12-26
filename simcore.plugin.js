@@ -7974,7 +7974,7 @@ const FF_DEFAULTS = Object.freeze({
 const FF_MAX_DAYS = 7;   // 빨리 가기 한 번에 닫는 날 상한 (안전판 — 정산날까지는 많아야 6일)
 const DELTA_MAX = 6;     // 보고 줄 하나에 싣는 변화 수
 
-const CREW_MAX = 12;     // 사람별 배정 — 패널에 줄로 서는 수
+const CREW_MAX = 36;     // 사람별 배정 — 패널에 줄로 서는 수
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 const str = (x, d) => (typeof x === 'string' && x.trim() ? x : d);
@@ -8886,7 +8886,7 @@ const CAPS = {
   MSGS_PER_ROOM: 60, MSG_LEN: 300, ROOM_NAME: 20,
   IN_PER_TURN: 3, INJECT_N: 10, INJECT_LEN: 120,
   LETTER_LEN: 600, LETTER_INJECT_N: 6, LETTER_INJECT_LEN: 240,   // medium 'letter' — 한 통이 길고 통수는 적다
-  ROOMS: 12, ROOM_PEOPLE: 8, NOTICES: 40, TITLE: 40, KEEP_ROOM: 40, KEEP_NOTICE: 20,   // 정해 둔 방 (v1.41.0)
+  ROOMS: 40, ROOM_PEOPLE: 36, NOTICES: 80, VOICES: 4000, TITLE: 40, KEEP_ROOM: 40, KEEP_NOTICE: 20,   // 정해 둔 방 (v1.41.0)
 };
 const isLetter = (cfg) => cfg?.medium === 'letter';
 /** 한 통 길이 상한 — 문자 300 / 편지 600 */
@@ -9236,10 +9236,10 @@ const tail = (room, n, len = 80) => room.msgs.slice(-n)
 
 /** 답장 · 선톡 요청에 붙는 줄 (v1.41.0) — 지금 · 사람마다 말투와 상태 · 답할 수 없는 사람. 안 적은 봇이면 빈 목록 */
 function peopleLines(cfg, room, rd, persona = '') {
-  const { here, away } = whoIsIn(cfg, room, rd), out = [];
+  const { here, away } = whoIsIn(cfg, room, rd), out = [], long = Math.max(160, Math.min(500, Math.floor(CAPS.VOICES / Math.max(1, here.length))));   // 여덟까지는 500자씩, 더 모이면 나눠 갖는다
   if (cfg.context) out.push(rd.say(cfg.context));
   for (const name of here) {
-    const p = cfg.people[name] || {}, bits = [p.voice && !String(persona).includes(cut(p.voice, 40)) && `말투와 성격: ${cut(p.voice, 500)}`, p.now && `지금: ${rd.say(p.now)}`].filter(Boolean);
+    const p = cfg.people[name] || {}, bits = [p.voice && !String(persona).includes(cut(p.voice, 40)) && `말투와 성격: ${cut(p.voice, long)}`, p.now && `지금: ${rd.say(p.now)}`].filter(Boolean);
     if (bits.length) out.push(`◆ ${name} — ${bits.join(' / ')}`);
   }
   if (away.length) out.push(`지금 답할 수 없는 사람(답장에 넣지 마라): ${away.map((a) => `${a.name} — ${a.say}`).join(', ')}`);

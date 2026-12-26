@@ -136,6 +136,11 @@ ck('답장 요청 — 말투 · 지금 · 방의 알림까지. 답할 수 없는
   st.vars.a_tank = true; const b = M.interactionPrompt(BOT, st, room(st, 'home').id, {});
   return [a.includes('방 멤버 (주인공 제외): 아즈키, 카나타') && a.includes('속사포') && a.includes('빚 50') && a.includes('[지금] 주문 0') && a.includes('나: "저녁 뭐 먹지"') && b.includes('방 멤버 (주인공 제외): 카나타') && b.includes('아즈키 — 탱크에서 자는 중'), J([a, b])];
 });
+ck('식구가 많은 단체방 — 여덟까지는 말투를 500자씩 다 싣고, 스물이면 나눠 갖는다. 아무도 안 빠진다', () => {
+  const big = (n) => { const B = JSON.parse(J(BOT)), who = Array.from({ length: n }, (_, i) => '사람' + (i + 1)); B.messenger.people = Object.fromEntries(who.map((w) => [w, { voice: w + ' ' + '말'.repeat(480) }])); B.messenger.rooms = [{ id: 'home', label: '식구', icon: '🏭', members: who.map((name) => ({ name })) }]; B.messenger.notices = []; const st = engine.initState(B), r = st.msgr.rooms.find((x) => x.key === 'home') || st.msgr.rooms[0]; return [M.interactionPrompt(B, st, r.id, {}), who]; };
+  const [a, wa] = big(8), [b, wb] = big(20), run = (t) => Math.max(...(t.match(/말{2,}/g) || ['']).map((x) => x.length)), all = (t, w) => w.every((x) => t.includes('◆ ' + x + ' '));
+  return [run(a) === 480 && all(a, wa) && run(b) < 210 && all(b, wb), J([run(a), run(b), a.length, b.length])];
+});
 ck('인물 발췌 — 긴 시트에서도 말투 줄이 남는다. 짧으면 그대로', () => {
   const long = `이름: 가\n${'생김새. '.repeat(200)}\nSpeech: 속사포로 말한다\n${'뒤. '.repeat(200)}`, t = M.personaText(long, 700);
   return [t.length <= 700 && t.startsWith('이름: 가') && t.includes('Speech: 속사포로 말한다') && M.personaText(' 짧다 ', 700) === '짧다' && M.personaText('가'.repeat(900), 700) === '가'.repeat(700), t.slice(-80)];

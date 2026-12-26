@@ -1,4 +1,4 @@
-// 🧾 결과 종이 (v1.64.0) — 단추를 누른 결과를 영수증 · 상자 · 쪽지 · 증명서로. 규칙 · 찍기 · 검증. 그림은 paperview.js. 설계: docs/plans/2026-12-26-결과-종이.md
+// 🧾 결과 종이 (v1.64.0) — 단추를 누른 결과를 영수증 · 상자 · 쪽지 · 증명서로. 일력(day, v1.65.0)은 특별한 날 아침에 한 장 뜯긴다. 규칙 · 찍기 · 검증. 그림은 paperview.js. 설계: docs/plans/2026-12-26-결과-종이.md
 //
 //   · **옵트인** — papers.on === true이고 종이가 하나라도 있을 때만. 안 적은 봇은 상태도 프롬프트도 한 글자도 안 바뀐다.
 //   · 화면에만 있다. AI에게는 아무것도 안 간다 — 한 일은 액션의 inject가 이미 전한다.
@@ -6,16 +6,18 @@
 //
 // 스키마:
 //   papers: { on, maker?, sound?,
-//     items: [{ id, after?: [액션 id], when?(식), look?: 'receipt' | 'box' | 'memo' | 'cert', title?, sub?, icon?, rows?: [{ label, value, when? } | { line: true }], total?: { label, value },
+//     items: [{ id, after?: [액션 id], when?(식), key?(식 — 값이 바뀔 때마다 다시), look?: 'receipt' | 'box' | 'memo' | 'cert' | 'day', title?, sub?, icon?, rows?: [{ label, value, when? } | { line: true }], total?: { label, value },
 //       bars?: [{ label, have(식), show?, when? }], gauge?: { have, need }, stamp?: [{ text, when?, tone?: 'red' | 'blue' }], badge?: [{ text, when? }], note?,
-//       text?, amount?, more?, sign?, seal?, old?: { title, text, amount, more, sign }, photo?: { bg?, note?, max?, people: [{ img, x, y, when?, by? }] } }] }   // 끝줄은 증명서만
+//       text?, amount?, more?, sign?, seal?, old?: { title, text, amount, more, sign }, photo?: { bg?, note?, max?, people: [{ img, x, y, when?, by? }] },   // 이 줄은 증명서만
+//       ink?: 'red' | 'blue' | 'pink', fall?: 'petal' | 'leaf' | 'snow' | 'drop' | 'spark' | 'star', lamps?(식) }] }   // 이 줄은 일력만. 날짜는 그날의 것이 저절로
 //   after가 있으면 그 액션이 처리된 뒤(when은 거르는 조건), 없으면 when이 새로 참이 될 때.
 //   after가 있는 종이의 식과 글에서는 was_이름 = 누르기 전의 값.
 //   state.papers = { on: { id: 1 }(when이 지금 참), now: [{ …종이, p }](이번 글에 뜰 것 — p 0 첫 쪽 · 1 마지막 쪽), wait: [종이](화면에서 나온 것), first?: 1(아직 지금 값을 안 적었다) }
 
 const { evaluate, truthy } = require('./expr');
+const { timeConfig, calendarOf, EPOCH_KEY, MIN_PER_DAY } = require('./time');
 
-const LOOKS = ['receipt', 'box', 'memo', 'cert'], TONES = ['red', 'blue'], WAS = 'was_';
+const LOOKS = ['receipt', 'box', 'memo', 'cert', 'day'], TONES = ['red', 'blue'], INKS = ['red', 'blue', 'pink'], FALLS = ['petal', 'leaf', 'snow', 'drop', 'spark', 'star'], WAS = 'was_';
 const CAPS = { ITEMS: 40, ROWS: 14, BARS: 4, PEOPLE: 60, SHOWN: 4, NOW: 4, LINE: 60, TEXT: 240 };
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
@@ -56,8 +58,16 @@ function peek(schema, vars, before) {
   return (n) => (typeof n === 'string' && n.startsWith(WAS) && !own.has(n) ? was(n.slice(WAS.length)) : now(n));
 }
 
+/** 일력에 찍을 날 — 뜯기는 어제와 오늘 [[년, 월, 일, 요일], [년, 월, 일, 요일]]. 시간 체계가 없으면 null */
+function leaves(schema, vars) {
+  const t = timeConfig(schema);
+  if (!t) return null;
+  const at = (e) => { const c = calendarOf(e, t.calendar); return [c.y, c.m, c.d, t.weekdays[c.wd]]; }, now = Number(vars?.[EPOCH_KEY] ?? t.startEpoch);
+  return [at(now - MIN_PER_DAY), at(now)];
+}
+
 /** 종이 한 장을 지금 값으로 채운다 — 빈 칸은 안 싣는다(상태에 남는 것이라 작게). all = 조건을 안 따진다(편집기 미리 보기) */
-function fill(cfg, it, look, all = false) {
+function fill(cfg, it, look, all = false, days = null) {
   const { renderTemplate } = E(), cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
   const say = (t, n = CAPS.LINE) => (filled(t) ? cut(String(renderTemplate(t, look)).trim(), n) : ''), big = (t) => comma(say(t));
   const yes = (w) => all || !filled(w) || truthy(evaluate(w, look, null)), num = (x) => { const v = Number(typeof x === 'number' ? x : filled(x) ? evaluate(x, look, null) : 0); return Number.isFinite(v) ? v : 0; };
@@ -77,6 +87,7 @@ function fill(cfg, it, look, all = false) {
   const stamp = pick(it.stamp), badge = pick(it.badge);
   if (stamp) d.stamp = [say(stamp.text, 12), stamp.tone === 'blue' ? 1 : 0];
   if (badge) d.badge = say(badge.text, 40);
+  if (it.look === 'day') { if (days) d.cal = days; const ink = say(it.ink, 8), fall = say(it.fall, 8); if (INKS.includes(ink)) d.ink = ink; if (FALLS.includes(fall)) d.fall = fall; if (filled(it.lamps) && yes(it.lamps)) d.lamps = 1; }
   if (it.look === 'cert') {
     const page = (o) => Object.fromEntries([['title', say(o.title)], ['text', say(o.text, CAPS.TEXT)], ['amount', big(o.amount)], ['more', say(o.more, CAPS.TEXT)], ['sign', say(o.sign)]].filter(([, v]) => v !== ''));
     Object.assign(d, page({ ...it, title: it.title })); put('seal', say(it.seal, 12)); d.title ??= cfg.maker;
@@ -93,11 +104,13 @@ function fill(cfg, it, look, all = false) {
 
 function add(schema, state, cfg, it, look, where) {
   try {
-    const d = fill(cfg, it, look), P = state.papers;
+    const d = fill(cfg, it, look, false, it.look === 'day' ? leaves(schema, state.vars) : null), P = state.papers;
     if (where === 'panel') P.wait = [...P.wait.filter((x) => x.id !== it.id), d].slice(-CAPS.NOW);   // 연달아 누르면 마지막 것만
     else P.now = [...P.now, { ...d, p: where === 'send' ? 0 : 1 }].slice(0, CAPS.NOW);
   } catch (e) { E().failLine(state, `결과 종이 ${it.id}`, e); }
 }
+/** when이 참인 동안의 이름표 — key가 있으면 그 값. 바뀌면 다시 나온다 */
+const keyOf = (state, it, look) => { if (!filled(it.key)) return 1; try { return `k:${evaluate(it.key, look, null)}`; } catch (e) { E().failLine(state, `결과 종이 ${it.id}`, e); return 1; } };
 const holds = (state, it, look) => { try { return truthy(evaluate(it.when, look, null)); } catch (e) { E().failLine(state, `결과 종이 ${it.id}`, e); return null; } };
 
 /** 지금 참인 조건을 적어 둔다 — 막 켰을 때 벌써 참인 것이 튀어나오지 않게. 효과를 내기 전에 부른다 */
@@ -106,7 +119,7 @@ function basePapers(schema, state) {
   if (!cfg) return;
   delete P.first;
   const look = peek(schema, state.vars);
-  for (const it of cfg.items) if (!it.after.length && holds(state, it, look)) P.on[it.id] = 1;
+  for (const it of cfg.items) if (!it.after.length && holds(state, it, look)) P.on[it.id] = keyOf(state, it, look);
 }
 /** 전송 단계 첫머리 — 화면에서 나왔는데 못 띄운 것은 이번 답의 첫 쪽에 */
 function beginPapers(schema, state) {
@@ -134,8 +147,9 @@ function sweepPapers(schema, state, where) {
     if (it.after.length) continue;
     const now = holds(state, it, look);
     if (now === null) continue;
-    if (now && !P.on[it.id]) add(schema, state, cfg, it, look, where);
-    if (now) P.on[it.id] = 1; else delete P.on[it.id];
+    const key = now ? keyOf(state, it, look) : null;
+    if (now && P.on[it.id] !== key) add(schema, state, cfg, it, look, where);
+    if (now) P.on[it.id] = key; else delete P.on[it.id];
   }
 }
 
@@ -149,8 +163,8 @@ function takePapers(schema, state) { const cfg = state?.papers?.wait?.length ? p
 /** 종이 하나의 식과 글을 차례로 — 검증과 편집기의 변수 쓰임이 같이 쓴다 */
 function walk(it, { ex, tpl }) {
   const ask = (l, k, at) => listOf(l).forEach((x, i) => { if (isObj(x)) { for (const n of k) tpl(x[n], `${at}[${i}].${n}`); ex(x.when, `${at}[${i}].when`); } });
-  ex(it.when, 'when');
-  for (const k of ['title', 'sub', 'icon', 'note', 'text', 'amount', 'more', 'sign', 'seal']) tpl(it[k], k);
+  ex(it.when, 'when'); ex(it.key, 'key'); ex(it.lamps, 'lamps');
+  for (const k of ['title', 'sub', 'icon', 'note', 'text', 'amount', 'more', 'sign', 'seal', 'ink', 'fall']) tpl(it[k], k);
   ask(it.rows, ['label', 'value'], 'rows'); ask(it.stamp, ['text'], 'stamp'); ask(it.badge, ['text'], 'badge'); ask(it.bars, ['label', 'show'], 'bars');
   listOf(it.bars).forEach((b, i) => ex(b?.have, `bars[${i}].have`));
   if (isObj(it.total)) for (const k of ['label', 'value']) tpl(it.total[k], `total.${k}`);
@@ -185,6 +199,10 @@ function validatePapers(schema, { allIds, err, warn, checkExpr, checkTemplateRef
     if (Array.isArray(it.rows) && it.rows.filter((r) => r?.line !== true).length > CAPS.ROWS) warn(`${at}.rows`, `줄은 ${CAPS.ROWS}개까지 보여요`);
     listOf(it.stamp).forEach((x, j) => { if (x?.tone != null && !TONES.includes(x.tone)) err(`${at}.stamp[${j}].tone`, `tone은 ${TONES.join(' · ')} 중 하나예요`); });
     if (isObj(it.gauge) && (it.gauge.have == null || it.gauge.need == null)) err(`${at}.gauge`, 'gauge는 { have, need } 둘 다 적어요');
+    if (it.key != null && after.length) warn(`${at}.key`, 'key는 단추 없이 나오는 종이에서만 읽어요');
+    if (it.look === 'day' && !timeConfig(schema)) err(`${at}.look`, '일력은 시간 체계(time)가 켜져 있어야 해요');
+    for (const [k, l] of [['ink', INKS], ['fall', FALLS]]) if (filled(it[k]) && !it[k].includes('{') && !l.includes(it[k])) err(`${at}.${k}`, `${k}는 ${l.join(' · ')} 중 하나예요`);
+    if (it.look !== 'day') for (const k of ['ink', 'fall', 'lamps']) if (it[k] != null) warn(`${at}.${k}`, `${k}는 일력(look: 'day')에서만 보여요`);
     if (it.look !== 'cert') for (const k of ['old', 'photo', 'seal', 'sign', 'text', 'amount', 'more']) if (it[k] != null) warn(`${at}.${k}`, `${k}는 증명서(look: 'cert')에서만 보여요`);
     if (isObj(it.photo)) { const l = it.photo.people; if (it.photo.max != null && !(it.photo.max >= 1 && it.photo.max <= CAPS.SHOWN)) err(`${at}.photo.max`, `사진에는 1~${CAPS.SHOWN}명이에요`); if (!Array.isArray(l) || !l.length) err(`${at}.photo.people`, '사진에 넣을 사람을 적어요 — [{ img, x, y }]'); else l.forEach((p, j) => { for (const k of ['x', 'y']) if (p?.[k] != null && (typeof p[k] !== 'number' || p[k] < 0 || p[k] > 100)) err(`${at}.photo.people[${j}].${k}`, '두 눈 사이의 자리예요 — 그림의 0~100%'); }); }
   });
@@ -195,4 +213,4 @@ function paperRefs(S, { ex, tpl }) {
   for (const it of Array.isArray(S?.items) ? S.items : []) if (isObj(it)) { const at = filled(it.title) ? it.title : it.id || '종이', bare = (x) => (typeof x === 'string' ? x.replace(/\bwas_(?=\w)/g, '') : x); walk(it, { ex: (x) => ex(bare(x), at), tpl: (x) => tpl(bare(x), at) }); }
 }
 
-module.exports = { LOOKS, TONES, WAS, CAPS, paperConfig, ensurePapers, basePapers, beginPapers, wantsPaper, firePapers, sweepPapers, papersOf, takePapers, fill, peek, validatePapers, paperRefs };
+module.exports = { LOOKS, TONES, INKS, FALLS, WAS, leaves, CAPS, paperConfig, ensurePapers, basePapers, beginPapers, wantsPaper, firePapers, sweepPapers, papersOf, takePapers, fill, peek, validatePapers, paperRefs };

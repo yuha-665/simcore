@@ -14,9 +14,9 @@ function voiceOf(person) {
   return m ? m[1].trim().slice(0, 480) : '';
 }
 
-/** @param h { people, SUN(일요일 식), NONE, orderQty(품목 식) → 식, unitOf(품목 식) → 식, buyers: { 품목: 주문처 } } */
-function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers }) {
-  const Q = JSON.stringify, every = T.order.every;
+/** @param h { people, SUN(일요일 식), NONE, orderQty(품목 식) → 식, unitOf(품목 식) → 식, buyers: { 품목: 주문처 }, more: 달력의 알림(days.js) } */
+function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers, more = [] }) {
+  const Q = JSON.stringify;
   const coopGoods = Object.keys(buyers).filter((g) => !buyers[g].startsWith(BRAM)), bramGoods = Object.keys(buyers).filter((g) => buyers[g].startsWith(BRAM));
   const oneOf = (v, goods) => `(${goods.map((g) => `${v} == ${Q(g)}`).join(' or ')})`;
   /** 한 주문처의 알림 셋 — 새 주문(예고 때 한 번, 시작할 때 또 안 온다) · 마지막 날 · 다 받음. key = 그 주문이 시작하는 주 */
@@ -24,8 +24,8 @@ function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers }) {
     const wk = 'floor((elapsed + 6) / 7)';   // week와 같되 시작하는 일요일은 0 — week는 그날도 1이라 월요일에 같은 주문이 또 왔다 (rev 24)
     const next = oneOf('order_next', goods), now = oneOf('order_good', goods);
     return [
-      { id: `${id}_order`, room, when: `${next} or (order_next == ${Q(NONE)} and ${now} and order_left > 0)`, key: `${next} ? ${wk} + 1 : ${wk} - (${every} - order_weeks)`, go: 'market',
-        title: say.title, text: `{${next} ? order_next + " " + ${orderQty('order_next')} + ${unitOf('order_next')} : order_good + " " + order_left + ${unitOf('order_good')}}\n{${next} ? "내일부터 ${every}주 안에" : order_due}\n{elapsed < 7 and order_good == start_job ? ${say.first} : ""}${say.order}` },   // 첫 주문은 맡긴 배합의 품목 — 까닭을 한마디
+      { id: `${id}_order`, room, when: `${next} or (order_next == ${Q(NONE)} and ${now} and order_left > 0)`, key: `${next} ? ${wk} + 1 : ${wk} - (order_span - order_weeks)`, go: 'market',
+        title: say.title, text: `{${next} ? order_next + " " + ${orderQty('order_next')} + ${unitOf('order_next')} : order_good + " " + order_left + ${unitOf('order_good')}}\n{${next} ? "내일부터 " + order_next_w + "주 안에" : order_due}\n{elapsed < 7 and order_good == start_job ? ${say.first} : ""}${say.order}` },   // 첫 주문은 맡긴 배합의 품목 — 까닭을 한마디
       { id: `${id}_due`, room, when: `${SUN} and ${now} and order_left > 0 and order_weeks <= 1`, key: 'week', go: 'shop', title: say.dueTitle, text: `{order_good} {order_left}{${unitOf('order_good')}}, ${say.due}` },
       { id: `${id}_done`, room, when: `${now} and order_left == 0`, quiet: true, title: say.doneTitle, text: say.done },
     ];
@@ -59,11 +59,12 @@ function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers }) {
     notices: [
       ...people.filter((p) => HELLO[p.id]).map((p) => ({ id: `${p.id}_hello`, room: p.id, when: 'true', text: HELLO[p.id] })),
       { id: 'bram_hello', room: 'bram', when: 'true', text: '정제소 새 매니저지. 잡화점 브램이다. 술 남으면 딴 데 넘기지 말고 나한테 먼저 보여 줘.' },
-      ...orders('coop', 'coop', coopGoods, { title: '새 납품 주문', first: '"인수를 축하드립니다. " + order_good + " 소질로 배양을 맡기셨다기에 첫 주문은 " + order_good + "로 넣었습니다. "', order: '다 채우시면 웃돈 {order_bonus}cr를 드립니다.', dueTitle: '납품 마지막 날', due: '아직 남았습니다. 오늘 밤에 마감합니다.', doneTitle: '납품 확인', done: '{order_good} 주문을 모두 받았습니다. 웃돈까지 장부에 넣었습니다.' }),
-      ...orders('bram', 'bram', bramGoods, { title: '술 주문', first: '"술 소질로 배양을 맡겨 뒀다며. 그래서 첫 주문은 술이다. "', order: '다 채우면 {order_bonus}cr 더 얹어 준다.', dueTitle: '오늘까지다', due: '아직 안 왔어. 문 닫기 전에 보내.', doneTitle: '잘 받았다', done: '약속한 웃돈도 넣었다. 다음에도 부탁해.' }),
+      ...orders('coop', 'coop', coopGoods, { title: '{feast_name != "" ? "대목 주문" : "새 납품 주문"}', first: '"인수를 축하드립니다. " + order_good + " 소질로 배양을 맡기셨다기에 첫 주문은 " + order_good + "로 넣었습니다. "', order: '{feast_name != "" ? feast_name + "에 쓸 몫이라 웃돈이 두 배입니다. 시세가 내려도 평소 값은 쳐 드립니다. " : ""}다 채우시면 웃돈 {order_ask}cr를 드립니다.', dueTitle: '납품 마지막 날', due: '아직 남았습니다. 오늘 밤에 마감합니다.', doneTitle: '납품 확인', done: '{order_good} 주문을 모두 받았습니다. 웃돈까지 장부에 넣었습니다.' }),
+      ...orders('bram', 'bram', bramGoods, { title: '{feast_name != "" ? "대목 술 주문" : "술 주문"}', first: '"술 소질로 배양을 맡겨 뒀다며. 그래서 첫 주문은 술이다. "', order: '{feast_name != "" ? feast_name + "에 풀 술이다. 웃돈은 두 배, 술값이 내려도 평소 값은 쳐 준다. " : ""}다 채우면 {order_ask}cr 더 얹어 준다.', dueTitle: '오늘까지다', due: '아직 안 왔어. 문 닫기 전에 보내.', doneTitle: '잘 받았다', done: '약속한 웃돈도 넣었다. 다음에도 부탁해.' }),
+      ...more,
       { id: 'market', room: 'coop', when: 'market_next != "—"', key: 'week', go: 'market', title: '다음 달 시세표', text: '{market_next}\n오늘 밤부터 바뀝니다. 오늘까지는 이달 값입니다.' },
       { id: 'sky', room: 'coop', when: `${SUN} and (hot_days >= 2 or cold_days >= 2)`, key: 'week', go: 'sky', title: '날씨 주의', text: '다음 주 {hot_days >= 2 ? "폭염 " + hot_days + "일" : ""}{hot_days >= 2 and cold_days >= 2 ? " · " : ""}{cold_days >= 2 ? "한파 " + cold_days + "일" : ""}\n쉬는 날을 넉넉히 잡아 두세요.{cold_days >= 2 ? " 난방을 더 때니 공과금도 더 나옵니다." : ""}' },
-      { id: 'rank', room: 'coop', when: 'rank >= 1', key: 'rank', title: '새 등급 · {rank_name}', text: '이번 소식지에 정제소 이야기를 실었습니다. 이제 주문 웃돈은 {order_bonus}cr입니다.' },
+      { id: 'rank', room: 'coop', when: 'rank >= 1', key: 'rank', title: '새 등급 · {rank_name}', text: '이번 소식지에 정제소 이야기를 실었습니다. 이제 주문 웃돈은 {order_base}cr입니다.' },
       { id: 'relief', room: 'coop', when: 'relief_ok', key: 'week', go: 'shop', title: '살림이 어려우시면', text: '한 주 치 사료를 외상으로 실어 보내고 공과금도 대신 내 드립니다. 갚으실 돈은 {relief_cost}cr입니다.' },
       { id: 'bill', room: 'coop', when: `${SUN} and owed > 0`, key: 'week', go: 'shop', title: '공과금 고지서 {owed}cr', text: '{owed_say}\n밀리면 전력이 밤마다 떨어집니다.' },
       { id: 'relief_sent', room: 'coop', when: 'relief_owed > 0', quiet: true, title: '외상으로 보냈습니다', text: '갚으실 돈 {relief_owed}cr' },

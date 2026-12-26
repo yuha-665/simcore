@@ -28,7 +28,7 @@ const MAIN = {
   statusUI: { mode: 'auto', groups: [{ label: '지금', items: [{ var: 'gold' }] }], start: true, panels: true, hidePanelActions: true, startTemplate: '<div><button class="sim-hit sim-hitact-easy">쉬움</button><button class="sim-hit sim-hitstart-guide">게임 방법</button><button class="sim-hit sim-hitstart-go">시작</button>{opens}</div>', startText: '시작 — {gold}원' },
   assets: { by: 'main', moduleManifests: true, fill: true, packs: [{ id: 'face', source: '시험', format: '<img="{name}">', sep: '.', when: 'here', usage: '말할 때마다 한 장', chars: ['ann', 'bell'], verify: false, enabled: true,
     slots: [{ id: 'who', label: '사람', values: ['ann', 'bell'] }, { id: 'face', label: '표정', values: ['smile', 'surprised', 'angry', 'sad'], optional: true, fallback: 'smile' }] }] },
-  schedule: { label: '이번 주', icon: '🗓️', settleDay: '일', restWord: '쉼', restDays: { '1일': ['토'], '2일': ['수', '토'] },
+  schedule: { label: '이번 주', icon: '🗓️', settleDay: '일', restWord: '쉼', off: 'gold > 99999', restDays: { '1일': ['토'], '2일': ['수', '토'] },
     crew: [{ id: 'ann', label: '앤', job: 'job_ann', rest: 'rest_ann', when: 'here', info: '기분 {mood}' }],
     fastForward: { label: '건너뛰기', days: ['월', '화', '수'], confirm: '정말 건너뛸까요?', stopWhen: 'milk > 900', stopLabel: '우유 {milk}', report: ['milk', 'gold'], guide: '짧게 몰아 써라.' } },
   vn: { on: true, layout: 'center', read: 'click', stagePct: 55, sideW: 30, statusPct: 40, buttonsPct: 12, figPct: 90, names: { ann: '앤', bell: '벨' }, actions: ['night'], css: '.sim-vn-box{color:#fff}',
@@ -80,4 +80,12 @@ FEAT.papers = { on: true, maker: '우유 가게', sound: true, items: [
   { id: 'bill', look: 'receipt', after: [ACT], when: 'gold >= 0', title: '정산', sub: '{date}', rows: [{ label: '돈', value: '{was_gold}', when: 'gold > 0' }, { line: true }, { label: '비누', value: '{soap}' }], total: { label: '지금', value: '{gold}' }, bars: [{ label: '전', have: 'was_gold', show: '{was_gold}', when: 'gold > 0' }], stamp: [{ text: '흑자', when: 'gold > was_gold', tone: 'red' }, { text: '적자', tone: 'blue' }], badge: [{ text: '최고', when: 'gold > 9000' }], note: '끝' },
   { id: 'crate', look: 'box', after: [ACT], title: '송장', icon: '🥛', gauge: { have: 'soap', need: '5' } },
   { id: 'deed', look: 'cert', when: 'gold > 99999', title: '증명서', text: '글', amount: '1000', more: '끝', sign: '은행', seal: '말소', stamp: [{ text: '완납' }], old: { title: '차용증', text: '글', amount: '1000', more: '담보', sign: '은행' }, photo: { bg: 'room', note: '우리', max: 3, people: [{ img: 'ann.smile.1', x: 50, y: 20, when: 'soap > 0', by: 'soap' }] } }] };
+// 일력 · 한 해의 날의 칸 전부 (v1.65.0)
+FEAT.papers.items.push({ id: 'morning', look: 'day', when: 'day_id != ""', key: 'day_id', title: '{day_name}', sub: '{day_note}', icon: '🌾', ink: 'red', fall: 'leaf', lamps: 'day_kind == "festival"' });
+FEAT.vars = [...FEAT.vars, { id: 'my_day', label: '내 생일', type: 'text', init: '04-05', quiet: true }, { id: 'born', label: '태어난 날', type: 'text', init: '2026-03-20', quiet: true }];
+FEAT.calendar = { label: '달력', icon: '📅', soon: 10, marks: [
+  { id: 'milk_day', label: '우유 축제', icon: '🥛', kind: 'festival', month: 4, weekday: '토', nth: 2, days: 2, skip: '일', when: 'gold >= 0', note: '광장', tell: '광장에서 축제', perks: ['우유값이 오른다 {gold}'], lead: { label: '축제 대목', weekday: '일', count: 2, note: '우유에 웃돈', peak: '웃돈', short: '우유', icon: '🏮', only: true } },
+  { id: 'my', label: '내 생일', kind: 'birthday', on: 'my_day', called: '손님의 생일' }, { label: '장날', icon: '🧺', weekday: '일', nth: -1, mini: true }, { id: 'born_day', label: '앤 생일', kind: 'birthday', on: 'born', first: '앤 탄생' }, { id: 'hundred', label: '앤 100일', kind: 'birthday', on: 'born', plus: 100, lead: { label: '준비', days: 3 } }],
+  counts: [{ label: '임대료', icon: '🧾', in: '3', every: 7, when: 'gold >= 0' }], picks: [{ var: 'my_day', label: '내 생일', icon: '🎂', year: false, when: 'gold >= 0' }], peek: { days: 3, icon: 'ahead == 0 ? "☀️" : ""' } };
+FEAT.party.tabs.push({ id: 'cal', label: '달력', icon: '📅', panel: 'calendar' });
 module.exports = { MAIN, PLAIN, LIVE, FEAT };

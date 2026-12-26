@@ -28,7 +28,7 @@ const CASES = [
       const up = applyUpgrade(S, s, 'upg_kitchen');
       return { ok: c1 - c0 === worth + 150 && c2 - c1 === -cost && up.ok, say: `우유 출하 ${c0} → ${c1} · 이자와 공과금 → ${c2} · 순수익 ${go.look(s, 'wk_net')} · 부엌 → ${up.changes?.credits}` };
     } },
-  { file: '2-축제-고르기', day: 15, choice: 'festival', vars: { ...LIVING, ...NEWS, order_weeks: 2, credits: 900, town_life: 1, weather: '맑음', temp: 21, a_cond: 55, a_mood: 55 },
+  { file: '2-축제-고르기', day: 19, choice: 'fest_seed', vars: { ...LIVING, ...NEWS, order_weeks: 2, credits: 900, town_life: 1, weather: '맑음', temp: 21, a_cond: 55, a_mood: 55, a_rest: '1일' },
     want: (go) => { const a = go.pick(go.state, 0), b = go.pick(go.state, 1); return { ok: a.vars.a_did === '축제' && a.vars.a_got === 0 && b.vars.a_did === '우유', say: `축제 → 컨디션 ${a.vars.a_cond} · 기분 ${a.vars.a_mood} · 생산 0 / 일하면 컨디션 ${b.vars.a_cond} · 우유 ${b.vars.a_got}병` }; } },
   { file: '3-다-지은-마을', day: 195, vars: { ...LIVING, ...STOCK, ...NEWS, ...TOWN(5), credits: 8000, weather: '맑음', temp: 17, trip: '놀이공원', a_int: 60, upg_kitchen: 3, upg_field: 3, upg_ranch: 2, upg_refine: 2, upg_quarters: 2, upg_store: 2, bean: 20, beet: 20, veg: 20, egg: 16, meat: 12, fame: 230, ...sk('a', { milk: 70, honey: 52, liquor: 20, water: 9, fuel: 3 }), ...week([['맑음', 15], ['흐림', 14], ['맑음', 16], ['비', 11], ['맑음', 14], ['맑음', 15], ['흐림', 13]]) },
     want: (go) => ({ ok: go.look(go.state, 'town_stage') === 2 && go.look(go.state, 'town_income') === 565, say: `${go.look(go.state, 'town_name')} · 매주 ${go.look(go.state, 'town_income')}cr` }) },
@@ -80,6 +80,16 @@ const CASES = [
       const M = SC.require('messenger'), n = go.night(go.night(go.state)), v = M.appView(S, engine.outputPhase(S, engine.sendPhase(S, go.state, { rng: seededRng('save', 6) }).state, {}, {}, { rng: seededRng('save', 7) }).state), crew = S.schedule.crew.map((c) => c.id), did = crew.map((id) => n.vars[id + '_did']);
       return { ok: go.look(go.state, 'heads') === 8 && v.rooms.length === 12 && n.vars.ate === '콩 오믈렛' && did.every((x) => x !== '—' && x !== '정산날') && !J2(n.meta.pendingNotifies).includes('눈을 떴다'), say: `사람 ${go.look(go.state, 'heads')} · 톡방 ${v.rooms.length}개 · 월요일 ${did.join(' ')} · ${n.vars.ate}` };
     } }] : []),
+  // 달력 — 9월 9일 일요일, 수확제 대목 주문의 마감. 시세는 내려가 있지만 대목이라 평소 값에 보너스가 두 배다. 나흘 뒤가 온달절 연휴, 이어서 수확제
+  ...(S.vars.some((v) => v.id === 'c_in') ? [{ file: '17-달력-대목', day: 160, woke: true, vars: { ...LIVING, ...STOCK, ...NEWS, ...BILL, feed: 60, credits: 3200, wk_start: 3200, fame: 60, b_in: true, c_in: true, b_job: '꿀', c_job: '식수', upg_store: 2, upg_field: 2, town_life: 1, weather: '맑음', temp: 24, market: '꿀 +4 · 술 +6 · 우유 −2 · 식수 −1', order_feast: 'harvest', order_next: '꿀' },
+    want: (go) => {
+      const C = SC.require('calendar'), v = C.calView(S, go.state, {}), k = go.look(go.state, 'lead_id'), y = C.yearView(S, go.state).months.flatMap((m) => m.items).filter((x) => x.type === 'holiday').reduce((a, x) => a + x.of, 0);
+      const s = go.inst(go.state, 'deliver'), got = s.vars.credits - go.state.vars.credits;
+      return { ok: k === 'harvest' && go.look(go.state, 'order_bonus') === 500 && y === 20 && v.strip.text.includes('온달절 4일 뒤') && s.vars.order_left === 0 && got === 45 * 500 / 60 + 500, say: `${v.strip.text} · ${v.strip.note} · 휴일 ${y}일 · 우유 45병 납품 +${got}cr(보너스 ${go.look(go.state, 'order_bonus')})` };
+    } },
+  // 명절 앞날 — 9월 12일 수요일 저녁. 하루 마감을 누르면 온달절 아침의 일력이 나오고, 두 밤 뒤가 수확제다
+  { file: '18-명절-앞날', day: 163, hour: 18, woke: true, vars: { ...LIVING, ...STOCK, ...NEWS, feed: 60, credits: 3200, fame: 60, b_in: true, c_in: true, b_job: '꿀', c_job: '식수', upg_store: 2, upg_field: 2, town_life: 1, weather: '맑음', temp: 22 },
+    want: (go) => { const a = go.night(go.state), b = go.night(a), c = go.night(b); return { ok: go.look(a, 'day_id') === 'moon' && a.papers?.now?.[0]?.id === 'morning' && !b.papers?.now?.length && go.look(c, 'day_id') === 'harvest' && b.vars.a_did === '휴일', say: `이튿날 ${go.look(a, 'day_name')}(일력 ${a.papers?.now?.[0]?.title}) → ${go.look(b, 'day_name')} 둘째 날 → ${go.look(c, 'day_name')}` }; } }] : []),
   // 통신판매 — 택배가 온 화요일 아침. 물건이 갈래마다 있어 바로 건네 볼 수 있고, 돈이 있어 더 살 수 있다
   { file: '13-통신판매', day: 15, vars: { ...LIVING, ...NEWS, credits: 900, feed: 2, a_mood: 48, a_cond: 45, it_pudding: 2, it_choco: 1, it_cake: 1, it_gel: 1, it_magazine: 1, parcel: '푸딩 2개 초콜릿 1개 케이크 1개 마사지 젤 1개 성인잡지 1개', gift_what: '푸딩', ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true, b_mood: 55, b_cond: 60 } : {}), weather: '맑음', temp: 20 },
     want: (go) => { const s = go.inst(go.state, 'give'), up = applyUpgrade(S, s, 'way_cake'); return { ok: s.vars.a_mood === 55 && s.vars.it_pudding === 1 && up.ok && up.changes.credits === 860, say: `아즈키에게 푸딩 → 기분 ${s.vars.a_mood} · 케이크 주문 → ${up.changes?.credits}cr` }; } },
@@ -99,11 +109,16 @@ function build({ day, hour = 7, vars, choice, woke }) {
   const lost = Object.keys(vars).filter((k) => !known.has(k));
   if (lost.length) throw new Error(`봇에 없는 변수: ${lost.join(', ')}`);
   // 첫 화면은 지났고 이자 유예도 없는 판 — 점검은 규칙이 다 도는 자리에서
-  Object.assign(st.vars, { begun: true, a_apt: '없음', location: '숙소', feed: 10 }, vars);
+  Object.assign(st.vars, { begun: true, a_apt: '없음', a_birth: '2187-4-1', location: '숙소', feed: 10 }, vars);
+  if (woke) {   // 벌써 같이 지내던 식구 — 태어난 날을 고르게 나눠 적는다(4월 15일부터)
+    const more = S.schedule.crew.map((c) => c.id).filter((id) => id !== 'a' && st.vars[`${id}_in`]), T0 = SC.require('time'), zero = st.vars[EPOCH_KEY];
+    more.forEach((id, i) => { const c = T0.calendarOf(zero + Math.round(14 + (day - 21) * i / more.length) * 1440); st.vars[`${id}_birth`] = `${c.y}-${c.m}-${c.d}`; });
+  }
   st.vars[EPOCH_KEY] += (day + 1) * 1440 + (hour - 8) * 60;   // 시작은 4월 1일 08:00
   if (woke) for (const e of S.rules.events) if (/_wake$/.test(e.id)) st.meta.firedOnce[e.id] = true;
   if (choice) {
-    const ev = S.rules.randomEvents.table.find((e) => e.id === choice);
+    const ev = [...S.rules.events, ...S.rules.randomEvents.table].find((e) => e.id === choice);
+    const seen = (ev.effects || []).find((e) => e.set === 'day_seen'); if (seen) st.vars.day_seen = String(SC.require('expr').evaluate(seen.expr, engine.makeLookup(S, st.vars), null));
     st.vars.ev_dow = engine.makeLookup(S, st.vars)('dow');
     st.meta.pendingChoice = { id: choice, turn: st.meta.turn };
     st.meta.pendingNotifies.push(ev.notify);

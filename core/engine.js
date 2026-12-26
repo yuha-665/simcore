@@ -36,6 +36,7 @@ const frontMod = require('./front');    // 무대 뒤 (v1.12.0) — 유저가 �
 const gaugeMod = require('./gauge');    // 사건 게이지 (v1.14.0) — 랜덤 사건이 작중 시간으로 차는 숨은 게이지로 온다, 옵트인
 const sampleMod = require('./sample');  // 추첨 (v1.18.0) — 후보 풀에서 N개를 중복 없이 목록 변수에, 옵트인
 const sheetMod = require('./sheet');    // 동적 시트 (v1.27.0) — 마크한 시트의 채팅별 '지금 달라진 점' 칸, 옵트인
+const calendarMod = require('./calendar'); // 달력 — 한 해의 날(day_id · lead_id …, v1.65.0), 옵트인
 const scheduleMod = require('./schedule'); // 주간 일정 (v1.28.0) — 요일 칸·today_job·⏩ 빨리 가기, 옵트인
 
 const DEFAULT_TEXT_MAXLEN = 200;
@@ -511,8 +512,18 @@ function makeLookup(schema, vars) {
     if (crewMemo === undefined) { const c = scheduleMod.scheduleConfig(schema); crewMemo = c?.crew?.length ? c : null; }
     return crewMemo;
   };
-  const crewToday = (m) => (m.when && !truthy(evaluate(m.when, lookup, null)) ? ''
-    : scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null));
+  // 한 해의 날 (v1.65.0) — 조회기 하나에 한 번. 날의 when이 day_*를 되물으면 빈 값(검증이 막지만 식은 안 멈추게)
+  let dayMemo, dayBusy = false, dayEpoch;
+  const dayVal = (name) => {
+    if (dayBusy) return name === 'day_ids' ? [] : name === 'day_no' ? 0 : name === 'day_next_in' ? calendarMod.NONE_AHEAD : '';
+    if (dayMemo === undefined || dayEpoch !== vars[EPOCH_KEY]) { dayBusy = true; dayEpoch = vars[EPOCH_KEY]; try { dayMemo = calendarMod.dayValues(schema, vars, lookup); } finally { dayBusy = false; } }
+    return dayMemo?.[name];
+  };
+  const crewToday = (m) => {
+    if (m.when && !truthy(evaluate(m.when, lookup, null))) return '';
+    const job = scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null);
+    return job && crewCfg().off && truthy(evaluate(crewCfg().off, lookup, null)) ? crewCfg().restWord : job;   // 명절 (v1.65.0)
+  };
   const lookup = (name) => {
     if (name in vars) return vars[name];
     // 이번 정산에서 흐른 시간 (v1.9.11) — turn_min은 vars에 살아 위에서 잡혔고, 시·일은 여기서 나눈다
@@ -554,6 +565,7 @@ function makeLookup(schema, vars) {
       const m = crewCfg()?.crew.find((x) => `today_${x.id}` === name);
       if (m) return crewToday(m);
     }
+    if (schema.calendar && calendarMod.DAY_NAMES.includes(name) && !derivedOf(name)) { const v = dayVal(name); if (v !== undefined) return v; }
     const d = derivedOf(name);
     if (!d) return undefined;
     if (name in memo) return memo[name];
@@ -2692,6 +2704,7 @@ function runFastForward(schema, state, rng, changeLog, injects, { entryTruth = n
     if (res.days >= scheduleMod.FF_MAX_DAYS) { stop = 'max'; break; }
     if (predictEventDay(schema, state, ctx)) { stop = 'event'; break; }
     if (dc.when && holds(dc.when) !== true) { stop = 'gate'; break; }
+    const feast = schema.calendar ? String(makeLookup(schema, state.vars)('day_name') ?? '') : '';   // 그날이 명절이면 보고 줄에 이름을 (v1.65.0)
     const job = cfg.crew?.length ? String(makeLookup(schema, state.vars)('today_job')) : scheduleMod.todayJob(cfg, state.vars, today);
     const snap = clone(state);
     const mark = changeLog.length, imark = injects.length;
@@ -2718,7 +2731,7 @@ function runFastForward(schema, state, rng, changeLog, injects, { entryTruth = n
     if (perTurn) ticks++;
     res.days++;
     if (marks) marks.push({ day: today, start: mark, end: changeLog.length });
-    lines.push(scheduleMod.dayLine(today, job, dayDeltas(schema, changeLog.slice(mark), cfg.ff.report, quietIds(schema, state.vars)), !!cfg.ff.report));
+    lines.push(scheduleMod.dayLine(feast ? `${today} · ${feast}` : today, job, dayDeltas(schema, changeLog.slice(mark), cfg.ff.report, quietIds(schema, state.vars)), !!cfg.ff.report));
   }
   res.stop = stop;
   res.to = weekdayNow(schema, state.vars);

@@ -4,6 +4,7 @@
 //
 // - 평균 일주일에 한 번(게이지, schema.js rules). 종류가 늘어도 횟수는 안 는다 — 나올 수 있는 것끼리 weight로 나눈다.
 // - 통지 글엔 숫자를 쓰지 않는다. 숫자는 효과가, 묘사는 모델이. 고르는 단추에만 값을 적는다(유저가 보는 글).
+// - 축제는 여기 없다 — 날짜가 정해진 것은 days.js.
 // - 날씨에 걸린 사건은 그 날씨가 예보된 날에만 — 예보와 어긋나지 않게.
 // - 고르는 사건은 사흘째 입력까지 안 고르면 맨 끝 항목으로 흘러간다. '오늘'인 것은 날이 바뀌면 그 항목이 잠긴다(ev_dow).
 const T = require('./numbers');
@@ -19,7 +20,6 @@ function buildEvents({ people, lead, iga, openAt }) {
   /** 돈이 오가면 정산서에도 — 줄 이름은 schema.js의 BOOK */
   const cash = (n, line = 'etc') => [{ set: 'credits', expr: `credits ${n < 0 ? '-' : '+'} ${Math.abs(n)}` }, { set: `wk_${line}`, expr: `wk_${line} + ${line === 'etc' ? `(${n})` : Math.abs(n)}` }];
   const TODAY = { set: 'ev_dow', expr: 'dow' }, sameDay = 'dow == ev_dow', TIMEOUT = 3;
-  const working = people.map((p) => `(${p.id}_in and ${p.id}_down == 0 and today_${p.id} != "" and today_${p.id} != "휴식" and not ${p.id}_tank)`).join(' or ');
   const idle = (j) => `not (order_good == "${j}" and order_left > 0)`;   // 주문 몫을 털어 가지 않게
   const ev = (id, body) => ({ id, weight: X[id].weight, ...(X[id].rest ? { cooldown: X[id].rest } : {}), ...body });
 
@@ -62,14 +62,6 @@ function buildEvents({ people, lead, iga, openAt }) {
       notify: '농산물 시장에 큰 장이 섰다 — 정제소 꿀이 좌판에 오르자마자 웃돈까지 붙어 전부 팔렸다.',
       effects: [{ set: 'wk_sell', expr: `wk_sell + honey_worth + honey * ${X.market_day.over}` }, { set: 'credits', expr: `credits + honey_worth + honey * ${X.market_day.over}` }, { set: 'honey', expr: '0' }, { set: 'honey_val', expr: '0' }] }),
     ev('coop_news', { notify: '섹터 7 협동조합 소식지가 우편함에 꽂혀 있었다 — 밀브룩과 이웃 농가의 소식이 실렸다.', effects: [] }),
-    ev('festival', { when: `(${openAt('광장')}) and weekday != "일" and weather != "비" and (${working})`,
-      notify: '밀브룩 광장에 천막과 등불이 걸렸다 — 오늘 하루 마을 축제가 열린다며 정제소 식구들도 놀러 오라는 전갈이 왔다.',
-      effects: [TODAY], timeout: TIMEOUT, choices: [
-        { label: `🎪 오늘 일을 쉬고 다 같이 간다 (생산 없음 · 기분 +${X.festival.mood} · 컨디션 +${X.festival.cond})`, when: sameDay, effects: [{ set: 'fest', expr: 'true' }],
-          inject: '[축제] 오늘은 일을 쉬고 정제소 식구가 다 같이 광장 축제에 간다.' },
-        { label: `🏭 그냥 일한다 (기분 +${X.festival.stay})`, effects: all('mood', X.festival.stay),
-          inject: '[축제] 축제에는 안 가고 평소대로 일했다 — 이웃이 축제 음식을 한 바구니 싸다 줬다.' },
-      ] }),
     ev('train_guest', { when: `(${openAt('철도역')}) and feed >= heads + 1`,
       notify: '막차를 놓친 여행객이 정제소 문을 두드렸다 — 하룻밤 재워 주면 숙박비를 치르겠다고 한다.',
       effects: [TODAY], timeout: TIMEOUT, choices: [
@@ -113,6 +105,8 @@ function buildEvents({ people, lead, iga, openAt }) {
     { set: 'fest', expr: 'false' },
     { set: 'snow_seen', expr: 'month >= 4 and month <= 10 ? 0 : (snow_seen == 1 ? 2 : snow_seen)' },
   ];
+  // 명절 · 축제 · 생일에는 안 온다 — 그날은 그날의 일로 채운다(days.js)
+  for (const e of table) e.when = e.when ? `(${e.when}) and day_id == ""` : 'day_id == ""';
   return { table, events, NIGHT };
 }
 

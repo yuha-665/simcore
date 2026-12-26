@@ -16,7 +16,7 @@
 
 const OPEN = true;   // 이 절의 다른 칸은 여기서 안 따진다 (다른 표나 검사기가 맡는다)
 const apps = { only: 'apps' };
-const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적']];
+const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력']];
 const GRADES = [['bronze', '동'], ['silver', '은'], ['gold', '금'], ['top', '최고 등급']];
 
 const FIELDS = {
@@ -170,9 +170,10 @@ const FIELDS = {
     { k: 'look', kind: 'pick', def: 'receipt', label: '모양', of: [['receipt', '영수증 — 뽑혀 나오고 도장이 찍힌다'], ['box', '상자 — 송장이 붙고 실려 나간다'], ['memo', '쪽지 — 구석에 잠깐'], ['cert', '증명서 — 한 번뿐인 큰 마무리']] },
     { k: 'after', kind: 'actions', label: '이 단추를 누른 뒤', help: '단추가 처리된 바로 뒤에 나와요' },
     { k: 'when', kind: 'expr', label: '나오는 조건', help: '위의 단추를 골랐으면 그때 맞아야 나와요. 안 골랐으면 이 조건이 새로 참이 될 때 나와요', ex: 'debt <= 0' },
+    { k: 'key', kind: 'expr', label: '다시 나오는 기준', help: '단추 없이 나오는 종이에서, 이 값이 바뀔 때마다 다시 나와요', ex: 'day_id' },
     { k: 'title', kind: 'tpl', label: '제목', ex: '섹터 7 정제소' },
     { k: 'sub', kind: 'tpl', label: '제목 아래 한 줄', ex: '{week}주차 정산 · {date}' },
-    { k: 'icon', kind: 'tpl', label: '상자의 그림', help: '상자에서만 보여요', ex: '🥛' },
+    { k: 'icon', kind: 'tpl', label: '그림', help: '상자와 일력에서 보여요', ex: '🥛' },
     { k: 'rows', kind: 'rows', of: 'papers.row', label: '줄' },
     { k: 'total', kind: 'obj', of: 'papers.total', label: '큰 숫자' },
     { k: 'bars', kind: 'rows', of: 'papers.bar', label: '견줄 막대', help: '영수증에서만 보여요. 맨 아래 막대가 이번 것이에요' },
@@ -187,6 +188,9 @@ const FIELDS = {
     { k: 'seal', kind: 'tpl', label: '증명서 — 봉랍의 글', help: '두 낱말이면 두 줄로 나뉘어요', ex: '채무 말소' },
     { k: 'old', kind: 'obj', of: 'papers.old', label: '증명서 — 먼저 나와 찢기는 종이', help: '도장이 이 종이에 찍힌 뒤 찢겨요' },
     { k: 'photo', kind: 'obj', of: 'papers.photo', label: '증명서 — 사진' },
+    { k: 'ink', kind: 'tpl', label: '일력 — 글씨 색', help: 'red · blue · pink 중 하나예요. 안 적으면 red예요', ex: '{day_kind == "birthday" ? "pink" : "red"}' },
+    { k: 'fall', kind: 'tpl', label: '일력 — 흩날리는 것', help: 'petal 꽃잎 · leaf 낙엽 · snow 눈 · drop 물방울 · spark 색종이 · star 별 중 하나예요', ex: 'leaf' },
+    { k: 'lamps', kind: 'expr', label: '일력 — 등불을 거는 조건', ex: 'day_kind == "festival"' },
   ] },
   'papers.row': { title: '줄', f: [
     { k: 'label', kind: 'tpl', label: '이름', ex: '출하' },
@@ -351,6 +355,7 @@ const FIELDS = {
     { k: 'crew', kind: 'rows', of: 'schedule.crew', label: '사람별 배정', help: '사람마다 담당 하나와 쉬는 날을 골라요. 요일 칸과 같이 못 써요' },
     { k: 'restDays', kind: 'dictNames', label: '쉬는 요일', help: '쉬는 날 변수의 값마다 어느 요일에 쉬는지 적어요', ex: { '2일': ['수', '토'] } },
     { k: 'restWord', kind: 'text', def: '휴식', label: '쉬는 날의 글' },
+    { k: 'off', kind: 'expr', label: '다 같이 쉬는 날', help: '이 조건이 맞는 날은 정해 둔 요일이 아니어도 모두 쉬어요. 명절에 써요', ex: 'day_kind == "holiday"' },
     { k: 'settleDay', kind: 'weekday', label: '정산날', help: '이날에는 칸을 두지 않아요. 빨리 가기는 여기까지 가요' },
     { k: 'fastForward', kind: 'obj', of: 'schedule.fastForward', label: '빨리 가기' },
   ] },
@@ -449,6 +454,61 @@ const FIELDS = {
     { k: 'startText', kind: 'tpl', label: '[시작]이 보낼 말', ex: '시작' },
   ] },
 
+  // ── 달력 — 이름 · 아이콘 · 일정 목록 · 옛 날짜 칸은 [달력] 탭과 검사기가 맡는다 ──
+  calendar: { title: '달력', open: OPEN, f: [
+    { k: 'soon', kind: 'num', def: 7, label: '며칠 앞까지 AI에게 알릴까', help: '이만큼 안에 오는 날과 약속이 day_soon에 담겨요. 0이면 안 담아요' },
+    { k: 'marks', kind: 'rows', of: 'calendar.mark', label: '날' },
+    { k: 'counts', kind: 'rows', of: 'calendar.count', label: '계산으로 나오는 날', help: '납품 마지막 날처럼 며칠 뒤인지 식으로 정하는 날이에요' },
+    { k: 'picks', kind: 'rows', of: 'calendar.pick', label: '유저가 정하는 날', help: '달력에서 날을 누르면 이 단추가 나와요. 내 생일에 쓰면 좋아요' },
+    { k: 'peek', kind: 'obj', of: 'calendar.peek', label: '앞날 칸의 작은 그림', help: '일기예보를 넣기 좋아요' },
+  ] },
+  'calendar.mark': { title: '날', open: OPEN, f: [
+    { k: 'id', kind: 'text', label: '내부 ID', help: '영문으로 적어요. 적으면 조건식이 day_id로 읽고 메인 AI도 그날을 알아요', ex: 'harvest' },
+    { k: 'icon', kind: 'icon', label: '아이콘', ex: '🌾' },
+    { k: 'kind', kind: 'pick', label: '종류', of: [['festival', '축제'], ['holiday', '휴일'], ['birthday', '생일'], ['small', '기념일']] },
+    { k: 'nth', kind: 'num', label: '몇째 요일', help: '요일과 같이 적어요. 셋째 토요일이면 3, 마지막이면 -1이에요' },
+    { k: 'days', kind: 'num', def: 1, label: '며칠 이어지나' },
+    { k: 'skip', kind: 'weekday', label: '건너뛸 요일', help: '이 요일에 걸리면 다음 날로 미뤄요. 대체 휴일이에요' },
+    { k: 'on', kind: 'var', of: ['text'], label: '날짜를 담은 변수', help: '값은 08-09나 2187-05-13처럼 적어요. 해까지 적으면 그해부터 해마다 와요' },
+    { k: 'plus', kind: 'num', label: '그날부터 며칠 뒤 한 번', help: '100일 기념에 써요. 위의 변수에 해까지 적혀 있어야 해요', ex: '100' },
+    { k: 'first', kind: 'text', label: '바로 그날에 보일 이름', help: '태어난 그날처럼 처음 한 번만 보이는 이름이에요', ex: '카나타 탄생' },
+    { k: 'when', kind: 'expr', label: '있는 조건', ex: 'kanata_in' },
+    { k: 'tell', kind: 'tpl', label: '그날 AI에게 줄 한 줄', help: '안 적으면 날짜 메모가 가요', ex: '광장에서 마을 사람들과 상을 차린다' },
+    { k: 'called', kind: 'text', label: 'AI에게 줄 이름', help: '내 생일처럼 누구의 것인지 모를 이름일 때 적어요', ex: '매니저의 생일' },
+    { k: 'perks', kind: 'tpls', label: '그날 달라지는 것', help: '달력에서 그날을 누르면 보여요. 규칙은 따로 만들어야 해요', ex: ['간식 효과가 두 배'] },
+    { k: 'mini', kind: 'bool', label: '칸 구석에 그림만', help: '자주 오는 날에 켜요. 이름은 눌렀을 때 보여요' },
+    { k: 'lead', kind: 'obj', of: 'calendar.lead', label: '앞에 걸치는 띠', help: '그날까지 이어지는 기간이에요. 조건식은 lead_id(지금)와 lead_next_in(며칠 뒤)으로 읽어요' },
+  ] },
+  'calendar.lead': { title: '앞에 걸치는 띠', f: [
+    { k: 'label', kind: 'text', label: '이름', ex: '명절 대목' },
+    { k: 'weekday', kind: 'weekday', label: '이 요일부터', help: '그날 앞의 이 요일을 거꾸로 세요' },
+    { k: 'count', kind: 'num', def: 1, label: '몇 번 앞의 요일부터', ex: '2' },
+    { k: 'only', kind: 'bool', label: '띠 없이 그 요일 하루만', help: '일요일 하루에만 표시하고, 조건식도 그날에만 참이에요' },
+    { k: 'days', kind: 'num', label: '며칠 앞부터', help: '요일 대신 날 수로 정할 때 적어요', ex: '14' },
+    { k: 'note', kind: 'text', label: '설명', ex: '일요일 장터에서 꿀에 웃돈' },
+    { k: 'icon', kind: 'text', label: '그림글자', ex: '🏮', help: '안 적으면 📈' },
+    { k: 'peak', kind: 'text', label: '그 요일 칸에 적을 말', ex: '웃돈' },
+    { k: 'short', kind: 'text', label: '한 해 보기에 붙일 말', ex: '꿀' },
+  ] },
+  'calendar.count': { title: '계산으로 나오는 날', f: [
+    { k: 'label', kind: 'text', need: true, label: '이름', ex: '납품 마지막 날' },
+    { k: 'icon', kind: 'icon', label: '아이콘', ex: '🚚' },
+    { k: 'in', kind: 'calc', need: true, label: '며칠 뒤', help: '오늘이면 0이에요', ex: 'tank_left' },
+    { k: 'every', kind: 'num', label: '며칠마다 되풀이', ex: '7' },
+    { k: 'when', kind: 'expr', label: '보이는 조건', ex: 'order_left > 0' },
+  ] },
+  'calendar.pick': { title: '유저가 정하는 날', f: [
+    { k: 'label', kind: 'text', need: true, label: '이름', ex: '내 생일' },
+    { k: 'icon', kind: 'icon', label: '아이콘', ex: '🎂' },
+    { k: 'var', kind: 'var', of: ['text'], need: true, label: '날짜를 담을 변수' },
+    { k: 'year', kind: 'bool', label: '해까지 적기', help: '100일이나 몇 주년을 셀 날이면 켜요' },
+    { k: 'when', kind: 'expr', label: '단추가 보이는 조건' },
+  ] },
+  'calendar.peek': { title: '앞날 칸의 작은 그림', f: [
+    { k: 'days', kind: 'num', def: 7, label: '며칠 앞까지' },
+    { k: 'icon', kind: 'calc', need: true, label: '그림을 고르는 식', help: '이 식에서 ahead는 며칠 뒤인지예요. 오늘이면 0이에요', ex: 'ahead == 0 and weather == "비" ? "🌧️" : ""' },
+  ] },
+
   // ── 시간 체계 ──
   time: { title: '시간 체계', f: [
     { k: 'start', kind: 'text', need: true, label: '시작 시점', ex: '2026-04-01 07:30' },
@@ -508,7 +568,7 @@ const FIELDS = {
 };
 
 /** 최상위 키 → 절. 여기 없는 최상위 키는 이 표가 안 본다 */
-const ROOTS = ['party', 'stream', 'achievements', 'papers', 'messenger', 'schedule', 'vn', 'statusUI', 'time', 'assets'];
+const ROOTS = ['party', 'stream', 'achievements', 'papers', 'messenger', 'schedule', 'calendar', 'vn', 'statusUI', 'time', 'assets'];
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 

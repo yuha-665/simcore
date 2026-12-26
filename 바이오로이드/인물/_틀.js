@@ -21,6 +21,8 @@ module.exports = {
 
   // 메신저 — 방이 처음 열릴 때 오는 톡
   hello: '',
+  // 다른 식구의 생일 전날 이 사람이 귀띔하는 톡. {day_next}에 '카나타 생일'처럼 들어간다
+  eve: '',
 
   // 게임 방법 — 장면마다 [표정, 할 말]. 말은 이 사람 말투로, 내용은 guide.js의 plain대로. 한 장면은 세 문장 안쪽
   // {debt} · {start_job} · {start_need}는 지금 값으로 채워진다. ${RENT} 이번 주 이자 · ${GROW} 둘째 배양비 · ${T.…} 숫자표 — 쓰는 줄은 백틱으로 감싼다
@@ -39,6 +41,7 @@ module.exports = {
     '통신판매': ['curious', ''],
     '공과금': ['worried', ''],
     '새 식구와 투자': ['curious', `${GROW} · ${T.tank.need.grow[0]}`],
+    '달력과 명절': ['smile', ''],
     '그 밖의 재미': ['joyful', ''],
     '첫날에 할 일': ['smile', ''],
   }),

@@ -73,6 +73,14 @@ const tag = (w, t) => `<img="${w}.smile">\n\n"${t}"`, TEXT = [tag('ann', '하나
     await say(p, 5); await p.evaluate(() => T.sync()); await p.waitForTimeout(400); ck('다음 글에는 없다', !(await p.evaluate(() => document.querySelectorAll('[class*="ppr-"]').length)), ''); ck('오류 없음(글 위)', !p.errs.length, J(p.errs)); await p.close();
   });
 
+  job('채팅 안 — 줄 서기', async () => {   // v1.65.0 — 전체화면이 아니면 문지기(어댑터)가 없다. 한꺼번에 걸린 것은 CSS가 차례를 세운다
+    const bot = { ...BOT, papers: { on: true, maker: '정제소', items: [{ id: 'note', look: 'memo', when: 'gold < 0', title: '쪽지' }, { id: 'crate', look: 'box', when: 'gold < 0', title: '송장', icon: '🥛' }] } };
+    const p = await open(700, 800, bot), look = () => p.evaluate(() => [['쪽지', 'ppr-memo'], ['상자', 'ppr-kb'], ['업적', 'acv-A']].filter(([, c]) => [...document.querySelectorAll(`.x-risu-${c}`)].some((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > 0 && r.left < innerWidth && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); })).map(([n]) => n).join());   // 다 걷힌 것은 투명하게 남는다 — 눈에 보이는 것만 센다
+    await say(p, 1, { text: tag('ann', '시작') }); await say(p, 3, { text: tag('ann', '하나'), sent: { gold: -5, debt: 0 } });
+    const order = []; for (const t = Date.now(); Date.now() - t < 12500;) { const k = await look(); if (order.at(-1) !== k) order.push(k); await p.waitForTimeout(110); }
+    ck('채팅 안 — 한꺼번에 걸려도 하나씩: 쪽지, 상자, 업적', order.filter(Boolean).slice(0, 3).join(' > ') === '쪽지 > 상자 > 업적', J(order)); ck('오류 없음(채팅 안)', !p.errs.length, J(p.errs)); await p.close();
+  });
+
   await Promise.all(jobs); await b.close();
 })().then(() => {
   const bad = R.filter((x) => !x[0]); for (const [ok, n, x] of R) console.log(`${ok ? '✓' : '✗'} ${n}${ok ? '' : ` → ${String(x).slice(0, 700)}`}`);

@@ -3,7 +3,7 @@
 //   · 메시지의 style 속성에는 --변수를 안 쓴다(리수가 거를 수 있다). 등급의 색은 acv-t0~3 클래스가 정한다.
 
 const { esc, gateRules } = require('./castfx');
-const { sw, switchRules, STEPS } = require('./streamview');
+const { sw, lateOf, lateBox, switchRules, STEPS } = require('./streamview');
 
 const MS = { plate: 4900, led: 4900, slip: 4900, press: 6100, wall: 5800 };   // 다 끝나기까지
 const LOCK = { press: 5300, wall: 5400 };   // 이 안에 누르면 건너뛰기
@@ -52,10 +52,10 @@ function framesOf(pops, wall = []) {
  * 글에 얹을 조각 → { html, shows }. pops = achieve.popsOf, from = 앞에 놓인 연출(라이브)의 수 — 번호를 이어 매긴다.
  * done = 이미 보여 준 번호들, playing = 지금 나오는 중인 번호, sounds = 카드의 소리로 갈아 끼울 것 [[열쇠, 주소]], wall = 벽에 걸린 것들
  */
-function popsHtml(pops, { pages = 1, at = 0, fresh = false, from = 0, done = null, playing = null, sounds = [], wall = [] } = {}) {
+function popsHtml(pops, { pages = 1, at = 0, fresh = false, from = 0, before = [], done = null, playing = null, sounds = [], wall = [] } = {}) {
   const { cfg } = pops, all = framesOf(pops, wall), end = Math.max(0, pages - 1), shows = all.map((e, i) => ({ n: from + i, k: e.k, r: e.p ? end : 0, d: 0, ms: e.ms, lock: e.lock, snd: e.snd, own: e.own, quiet: !cfg.sound }));
   const html = all.map((e, i) => ({ ...e, n: from + i, r: shows[i].r })).filter((e) => !done?.has(e.n))
-    .map((e) => `<div class="cfx-w cfx-w-${e.n}${sw(e.r, e.p ? STEPS - 1 : 0, 0, at, fresh)}${playing === e.n ? ' sim-cast-play' : ''}"><i class="cfx-cue cfx-cue-${e.n}"></i><div class="cfx-in">${e.html}</div></div>`).join('');
+    .map((e) => `<div class="cfx-w cfx-w-${e.n}${sw(e.r, e.p ? STEPS - 1 : 0, 0, at, fresh)}${playing === e.n ? ' sim-cast-play' : ''}"><i class="cfx-cue cfx-cue-${e.n}"></i><div class="cfx-in">${lateBox(e.html, lateOf([...before, ...shows], e, done))}</div></div>`).join('');
   return { shows, html: `<div class="acv-fxs">${html}${sounds.map(([k, src]) => `<audio class="cfx-se-${k}" preload="none" src="${src}"></audio>`).join('')}<span class="cfx-snd"></span></div>` };
 }
 

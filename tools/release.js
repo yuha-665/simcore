@@ -122,7 +122,8 @@ if (bridgeChanged) {
   fs.mkdirSync(relBridge, { recursive: true });
   fs.copyFileSync(path.join(ROOT, '배포', BRIDGE_ZIP), path.join(relBridge, BRIDGE_ZIP));
   fs.writeFileSync(relManifest, manifest);
-  git('add', 'bridge');
+  // 이름을 적어 담는다 — 'bridge'로 담았다가 옆에 풀어 둔 옛 다리 폴더까지 공개됐다 (v1.60.0)
+  git('add', `bridge/${BRIDGE_ZIP}`, 'bridge/MANIFEST.txt');
 }
 const what = name.replace(/^SimCore \(시뮬 엔진\) v[\d.]+\s*/, '');
 git('commit', '-q', '-m', BRIDGE_ONLY

@@ -41,6 +41,13 @@ function placed(chat, { from = 0, more = null, pages = 1, at = 0, fresh = false,
 }
 /** 스위치 클래스 — 묶음 r · 스크롤 눈금 p · 그 묶음의 몇째 d */
 const sw = (r, p, d, at, fresh) => ` sim-cast-new sim-cast-r-${r} sim-cast-p-${p} sim-cast-d-${d}${r <= at ? ' sim-cast-on' : ''}${fresh ? ' sim-cast-hi' : ''}`;
+/**
+ * 줄 서기 (v1.65.0) — 채팅 안에서는 문지기(어댑터)가 없어 같은 쪽에 걸린 것이 한꺼번에 떴다: 명절 아침의 일력 위에 업적이, 월요일이면 영수증 위에 일력이.
+ * 앞의 것이 끝날 때까지 안쪽을 안 세운다 — 세워지는 순간부터 제 움직임이 시작된다. 전체화면은 어댑터가 하나씩 켜 주니 안 기다린다.
+ */
+const lateOf = (shows, e, done) => shows.filter((x) => x.r === e.r && x.n < e.n && !done?.has(x.n)).reduce((a, x) => a + x.ms, 0);
+const lateBox = (html, ms) => (ms ? `<div class="cfx-late" style="animation-duration:${ms}ms"><div class="cfx-turn">${html}</div></div>` : html);
+const lateRules = () => ['.cfx-late{--simlate:1;animation:simcast-late 5s step-end backwards}', '@keyframes simcast-late{from{--simlate:0}}', '.cfx-turn{display:none}', '@container style(--simlate:1){.cfx-late>.cfx-turn{display:block}}', '.sim-vn-full .cfx-late{animation:none}'];
 function castList(chat, o = {}) {
   const html = placed(chat, o).map(([c, cls]) => lineHtml(c, cls, true, o.fx)).join('');
   return o.fx && o.fx.chat !== 'plain' ? `<div class="sim-cast-roll">${html}</div>` : html;   // 한 겹 더 — 위로 넘친 줄이 통째로 옅어지게 상자를 뒤집는다(castfx)
@@ -180,4 +187,4 @@ function renderPanelHtml(view, ui = {}) {
       : `<div class="scair-amt">${esc(v.can.why)}</div>`) + '</div>';
 }
 
-module.exports = { sw, STEPS, switchRules, DRIP, moreOf, castList, castParts, castRules, PANEL_CSS: `${PANEL_CSS}\n${fxMod.endRules().join('')}`, renderPanelHtml };
+module.exports = { sw, lateOf, lateBox, lateRules, STEPS, switchRules, DRIP, moreOf, castList, castParts, castRules, PANEL_CSS: `${PANEL_CSS}\n${fxMod.endRules().join('')}`, renderPanelHtml };

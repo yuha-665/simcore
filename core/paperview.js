@@ -4,7 +4,7 @@
 //   · 테마가 메시지 글에 입히는 색 · 여백을 이기려고 규칙마다 앞에 .ppr를 붙인다(rules).
 
 const { esc, gateRules } = require('./castfx');
-const { sw, switchRules, STEPS } = require('./streamview');
+const { sw, lateOf, lateBox, switchRules, STEPS } = require('./streamview');
 
 const MS = { receipt: 8200, box: 5300, memo: 3400, cert: 12000, day: 5400 }, LONG = 6500;   // 글 위에서 다 끝나기까지. LONG = 띠가 달린 상자
 const LOCK = { receipt: 7600, box: 4500, memo: 0, cert: 11400, day: 4900 };                 // 이 안에 누르면 걷힌다
@@ -61,10 +61,10 @@ function framesOf(pops, { hold = false, pic } = {}) {
   return list.map((d) => { const stay = hold && (d.look === 'receipt' || d.look === 'cert'), ms = stay ? 0 : d.look === 'box' && d.badge ? LONG : MS[d.look]; return { p: d.p, k: 'ppr', html: showHtml(d, { hold, pic }), ms, lock: stay ? Infinity : d.look === 'box' && d.badge ? LONG - 800 : LOCK[d.look], snd: SOUND(d), own: 'ppr' }; });
 }
 /** 글에 얹을 조각 → { html, shows }. 옵션은 achview.popsHtml과 같다 */
-function popsHtml(pops, { pages = 1, at = 0, fresh = false, from = 0, done = null, playing = null, pic } = {}) {
+function popsHtml(pops, { pages = 1, at = 0, fresh = false, from = 0, before = [], done = null, playing = null, pic } = {}) {
   const all = framesOf(pops, { pic }), end = Math.max(0, pages - 1), shows = all.map((e, i) => ({ n: from + i, k: e.k, r: e.p ? end : 0, d: 0, ms: e.ms, lock: e.lock, snd: e.snd, own: e.own, quiet: !pops.cfg.sound }));
   const html = all.map((e, i) => ({ ...e, n: from + i, r: shows[i].r })).filter((e) => !done?.has(e.n))
-    .map((e) => `<div class="cfx-w cfx-w-${e.n}${sw(e.r, e.p ? STEPS - 1 : 0, 0, at, fresh)}${playing === e.n ? ' sim-cast-play' : ''}"><i class="cfx-cue cfx-cue-${e.n}"></i><div class="cfx-in">${e.html}</div></div>`).join('');
+    .map((e) => `<div class="cfx-w cfx-w-${e.n}${sw(e.r, e.p ? STEPS - 1 : 0, 0, at, fresh)}${playing === e.n ? ' sim-cast-play' : ''}"><i class="cfx-cue cfx-cue-${e.n}"></i><div class="cfx-in">${lateBox(e.html, lateOf([...before, ...shows], e, done))}</div></div>`).join('');
   return { shows, html: `<div class="ppr-fxs">${html}<span class="cfx-snd"></span></div>` };
 }
 /** VN이 아닌 봇 — 상태창 앞에 종이를 그대로 놓는다 */

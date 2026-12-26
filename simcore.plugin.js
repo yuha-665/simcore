@@ -7008,8 +7008,8 @@ function renderVnMessage(content, ctx) {
   const lit = Math.min(pages[at]?.layer ?? 0, VN_MAX_CUTS - 1);
   const air = cast ? require('./streamview').castParts(cast, { tools: cast.tools, post: cast.post, pages: Math.max(1, pages.length), at, fresh, ...(cfg.castFx ? { fx: cfg.castFx, scene: sceneFor(cfg, layers, pages, ctx, assetSet), sounds: castSounds(cfg.castFx, assetSet) } : {}) }) : null;
   // 🧾 결과 종이 (v1.64.0) · 🏅 업적 (v1.63.0) — 마지막 글에만. 번호는 라이브 연출 뒤에 이어 매긴다. 결과가 먼저, 업적이 나중
-  const notes = ctx.papers ? require('./paperview').popsHtml(ctx.papers.pops, { pages: Math.max(1, pages.length), at, fresh, from: air?.shows?.length || 0, done: ctx.papers.done, playing: ctx.papers.playing, pic: (name) => (!assetSet || assetSet.has(name) ? assetUrl(name) : '') }) : null;
-  const feats = ctx.ach ? require('./achview').popsHtml(ctx.ach.pops, { pages: Math.max(1, pages.length), at, fresh, from: (air?.shows?.length || 0) + (notes?.shows.length || 0), done: ctx.ach.done, playing: ctx.ach.playing, wall: ctx.ach.wall, sounds: Object.entries(ctx.ach.pops.cfg.sounds).map(([k, s]) => [k === 'big' ? 'achb' : 'achs', soundFile(s, assetSet)]).filter(([, f]) => f).map(([k, f]) => [k, assetUrl(f)]) }) : null;
+  const notes = ctx.papers ? require('./paperview').popsHtml(ctx.papers.pops, { pages: Math.max(1, pages.length), at, fresh, from: air?.shows?.length || 0, before: air?.shows || [], done: ctx.papers.done, playing: ctx.papers.playing, pic: (name) => (!assetSet || assetSet.has(name) ? assetUrl(name) : '') }) : null;
+  const feats = ctx.ach ? require('./achview').popsHtml(ctx.ach.pops, { pages: Math.max(1, pages.length), at, fresh, from: (air?.shows?.length || 0) + (notes?.shows.length || 0), before: [...(air?.shows || []), ...(notes?.shows || [])], done: ctx.ach.done, playing: ctx.ach.playing, wall: ctx.ach.wall, sounds: Object.entries(ctx.ach.pops.cfg.sounds).map(([k, s]) => [k === 'big' ? 'achb' : 'achs', soundFile(s, assetSet)]).filter(([, f]) => f).map(([k, f]) => [k, assetUrl(f)]) }) : null;
   const styled = (rules) => packed(rules).map((x) => `<style>${x}</style>`).join(''), shows = [...(air?.shows || []), ...(notes?.shows || []), ...(feats?.shows || [])];
   const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
@@ -7027,7 +7027,7 @@ function renderVnMessage(content, ctx) {
       + '<span class="sim-vn-redo sim-hit sim-hitvn-redo">↻ 리롤</span></div></div>'
       + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}${' '.repeat((seat.gen || 0) % 10)}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
-      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ day: ctx.papers.pops.list.some((d) => d.look === 'day'),  stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
+      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ day: ctx.papers.pops.list.some((d) => d.look === 'day'),  stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}${/cfx-late/.test((notes?.html || '') + (feats?.html || '')) ? styled(require('./streamview').lateRules()) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
     pageHtml,
     '</div></div>',
     ctx.statusHtml,
@@ -10972,6 +10972,13 @@ function placed(chat, { from = 0, more = null, pages = 1, at = 0, fresh = false,
 }
 /** 스위치 클래스 — 묶음 r · 스크롤 눈금 p · 그 묶음의 몇째 d */
 const sw = (r, p, d, at, fresh) => ` sim-cast-new sim-cast-r-${r} sim-cast-p-${p} sim-cast-d-${d}${r <= at ? ' sim-cast-on' : ''}${fresh ? ' sim-cast-hi' : ''}`;
+/**
+ * 줄 서기 (v1.65.0) — 채팅 안에서는 문지기(어댑터)가 없어 같은 쪽에 걸린 것이 한꺼번에 떴다: 명절 아침의 일력 위에 업적이, 월요일이면 영수증 위에 일력이.
+ * 앞의 것이 끝날 때까지 안쪽을 안 세운다 — 세워지는 순간부터 제 움직임이 시작된다. 전체화면은 어댑터가 하나씩 켜 주니 안 기다린다.
+ */
+const lateOf = (shows, e, done) => shows.filter((x) => x.r === e.r && x.n < e.n && !done?.has(x.n)).reduce((a, x) => a + x.ms, 0);
+const lateBox = (html, ms) => (ms ? `<div class="cfx-late" style="animation-duration:${ms}ms"><div class="cfx-turn">${html}</div></div>` : html);
+const lateRules = () => ['.cfx-late{--simlate:1;animation:simcast-late 5s step-end backwards}', '@keyframes simcast-late{from{--simlate:0}}', '.cfx-turn{display:none}', '@container style(--simlate:1){.cfx-late>.cfx-turn{display:block}}', '.sim-vn-full .cfx-late{animation:none}'];
 function castList(chat, o = {}) {
   const html = placed(chat, o).map(([c, cls]) => lineHtml(c, cls, true, o.fx)).join('');
   return o.fx && o.fx.chat !== 'plain' ? `<div class="sim-cast-roll">${html}</div>` : html;   // 한 겹 더 — 위로 넘친 줄이 통째로 옅어지게 상자를 뒤집는다(castfx)
@@ -11111,7 +11118,7 @@ function renderPanelHtml(view, ui = {}) {
       : `<div class="scair-amt">${esc(v.can.why)}</div>`) + '</div>';
 }
 
-module.exports = { sw, STEPS, switchRules, DRIP, moreOf, castList, castParts, castRules, PANEL_CSS: `${PANEL_CSS}\n${fxMod.endRules().join('')}`, renderPanelHtml };
+module.exports = { sw, lateOf, lateBox, lateRules, STEPS, switchRules, DRIP, moreOf, castList, castParts, castRules, PANEL_CSS: `${PANEL_CSS}\n${fxMod.endRules().join('')}`, renderPanelHtml };
 
 });
 
@@ -11351,7 +11358,7 @@ SimCore.define("achview", function (require, module, exports) {
 //   · 메시지의 style 속성에는 --변수를 안 쓴다(리수가 거를 수 있다). 등급의 색은 acv-t0~3 클래스가 정한다.
 
 const { esc, gateRules } = require('./castfx');
-const { sw, switchRules, STEPS } = require('./streamview');
+const { sw, lateOf, lateBox, switchRules, STEPS } = require('./streamview');
 
 const MS = { plate: 4900, led: 4900, slip: 4900, press: 6100, wall: 5800 };   // 다 끝나기까지
 const LOCK = { press: 5300, wall: 5400 };   // 이 안에 누르면 건너뛰기
@@ -11400,10 +11407,10 @@ function framesOf(pops, wall = []) {
  * 글에 얹을 조각 → { html, shows }. pops = achieve.popsOf, from = 앞에 놓인 연출(라이브)의 수 — 번호를 이어 매긴다.
  * done = 이미 보여 준 번호들, playing = 지금 나오는 중인 번호, sounds = 카드의 소리로 갈아 끼울 것 [[열쇠, 주소]], wall = 벽에 걸린 것들
  */
-function popsHtml(pops, { pages = 1, at = 0, fresh = false, from = 0, done = null, playing = null, sounds = [], wall = [] } = {}) {
+function popsHtml(pops, { pages = 1, at = 0, fresh = false, from = 0, before = [], done = null, playing = null, sounds = [], wall = [] } = {}) {
   const { cfg } = pops, all = framesOf(pops, wall), end = Math.max(0, pages - 1), shows = all.map((e, i) => ({ n: from + i, k: e.k, r: e.p ? end : 0, d: 0, ms: e.ms, lock: e.lock, snd: e.snd, own: e.own, quiet: !cfg.sound }));
   const html = all.map((e, i) => ({ ...e, n: from + i, r: shows[i].r })).filter((e) => !done?.has(e.n))
-    .map((e) => `<div class="cfx-w cfx-w-${e.n}${sw(e.r, e.p ? STEPS - 1 : 0, 0, at, fresh)}${playing === e.n ? ' sim-cast-play' : ''}"><i class="cfx-cue cfx-cue-${e.n}"></i><div class="cfx-in">${e.html}</div></div>`).join('');
+    .map((e) => `<div class="cfx-w cfx-w-${e.n}${sw(e.r, e.p ? STEPS - 1 : 0, 0, at, fresh)}${playing === e.n ? ' sim-cast-play' : ''}"><i class="cfx-cue cfx-cue-${e.n}"></i><div class="cfx-in">${lateBox(e.html, lateOf([...before, ...shows], e, done))}</div></div>`).join('');
   return { shows, html: `<div class="acv-fxs">${html}${sounds.map(([k, src]) => `<audio class="cfx-se-${k}" preload="none" src="${src}"></audio>`).join('')}<span class="cfx-snd"></span></div>` };
 }
 
@@ -11763,7 +11770,7 @@ SimCore.define("paperview", function (require, module, exports) {
 //   · 테마가 메시지 글에 입히는 색 · 여백을 이기려고 규칙마다 앞에 .ppr를 붙인다(rules).
 
 const { esc, gateRules } = require('./castfx');
-const { sw, switchRules, STEPS } = require('./streamview');
+const { sw, lateOf, lateBox, switchRules, STEPS } = require('./streamview');
 
 const MS = { receipt: 8200, box: 5300, memo: 3400, cert: 12000, day: 5400 }, LONG = 6500;   // 글 위에서 다 끝나기까지. LONG = 띠가 달린 상자
 const LOCK = { receipt: 7600, box: 4500, memo: 0, cert: 11400, day: 4900 };                 // 이 안에 누르면 걷힌다
@@ -11820,10 +11827,10 @@ function framesOf(pops, { hold = false, pic } = {}) {
   return list.map((d) => { const stay = hold && (d.look === 'receipt' || d.look === 'cert'), ms = stay ? 0 : d.look === 'box' && d.badge ? LONG : MS[d.look]; return { p: d.p, k: 'ppr', html: showHtml(d, { hold, pic }), ms, lock: stay ? Infinity : d.look === 'box' && d.badge ? LONG - 800 : LOCK[d.look], snd: SOUND(d), own: 'ppr' }; });
 }
 /** 글에 얹을 조각 → { html, shows }. 옵션은 achview.popsHtml과 같다 */
-function popsHtml(pops, { pages = 1, at = 0, fresh = false, from = 0, done = null, playing = null, pic } = {}) {
+function popsHtml(pops, { pages = 1, at = 0, fresh = false, from = 0, before = [], done = null, playing = null, pic } = {}) {
   const all = framesOf(pops, { pic }), end = Math.max(0, pages - 1), shows = all.map((e, i) => ({ n: from + i, k: e.k, r: e.p ? end : 0, d: 0, ms: e.ms, lock: e.lock, snd: e.snd, own: e.own, quiet: !pops.cfg.sound }));
   const html = all.map((e, i) => ({ ...e, n: from + i, r: shows[i].r })).filter((e) => !done?.has(e.n))
-    .map((e) => `<div class="cfx-w cfx-w-${e.n}${sw(e.r, e.p ? STEPS - 1 : 0, 0, at, fresh)}${playing === e.n ? ' sim-cast-play' : ''}"><i class="cfx-cue cfx-cue-${e.n}"></i><div class="cfx-in">${e.html}</div></div>`).join('');
+    .map((e) => `<div class="cfx-w cfx-w-${e.n}${sw(e.r, e.p ? STEPS - 1 : 0, 0, at, fresh)}${playing === e.n ? ' sim-cast-play' : ''}"><i class="cfx-cue cfx-cue-${e.n}"></i><div class="cfx-in">${lateBox(e.html, lateOf([...before, ...shows], e, done))}</div></div>`).join('');
   return { shows, html: `<div class="ppr-fxs">${html}<span class="cfx-snd"></span></div>` };
 }
 /** VN이 아닌 봇 — 상태창 앞에 종이를 그대로 놓는다 */

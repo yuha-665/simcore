@@ -3261,8 +3261,8 @@ const CSS = `
 .sce .sce-eyes-stage { position:relative; width:min(260px,100%); line-height:0; }
 .sce .sce-eyes-pic { width:100%; height:auto; border-radius:8px; cursor:crosshair; background:#20242e; }
 .sce .sce-eyes-dot { position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px; border:2px solid #ffe27a; border-radius:50%; box-shadow:0 0 0 2px #12060b, inset 0 0 0 2px #12060b; pointer-events:none; }
-.sce .sce-eyes-cut { position:relative; width:min(320px,100%); height:96px; overflow:hidden; background:linear-gradient(100deg,#f03a5f,#8a0d2c 70%,#3a0515); clip-path:polygon(0 14%,100% 0,100% 86%,0 100%); }
-.sce .sce-eyes-cut img { position:absolute; left:50%; top:50%; width:150%; max-width:none; height:auto; }
+.sce .sce-eyes-cut { position:relative; width:min(320px,100%); height:132px; overflow:hidden; background:linear-gradient(100deg,#f03a5f,#8a0d2c 70%,#3a0515); clip-path:polygon(0 14%,100% 0,100% 86%,0 100%); }
+.sce .sce-eyes-cut img { position:absolute; left:50%; top:48%; width:120%; max-width:none; height:auto; }
 /* ▶ 연출 미리 보기 (v1.62.0) — 진짜 무대의 위쪽(방송 화면)만 보인다 */
 .sce .sce-fx-try { display:grid; gap:8px; }
 .sce .sce-fx-try .sce-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }

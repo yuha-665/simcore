@@ -49,7 +49,7 @@ const face = (p, left, top, width) => `<img class="cfx-fc" alt="" src="${p.smile
 function ribbon(head, main, tail, cls = '') { return `<div class="cfx-l${cls}">${head}<em>${main}</em>${tail}</div>`; }
 const giftRibbon = (e) => ribbon(`<b><span class="cfx-tw-${e.i}">${esc(e.w)}</span> 님의 후원</b>`, sum(e), said(e));
 
-/** 대박 — 'cut' 눈매 띠 · 'tear' 화면 찢기. 눈 자리를 아는 사람만 나온다 */
+/** 대박 — 'cut' 얼굴 띠 · 'tear' 화면 찢기. 눈 자리를 아는 사람만 나온다 */
 function jackpot(e, scene, power) {
   const ps = scene.people.filter((p) => p.eye).slice(0, 3), n = ps.length, text = `<div class="cfx-tx">${who(e)}<em>${sum(e)}</em>${said(e)}</div>`, shards = bits(18, 'cfx-shs', power);
   if (e.big === 'tear') {
@@ -57,8 +57,9 @@ function jackpot(e, scene, power) {
     return `<div class="cfx-x cfx-t k${n}"><div class="qk"><div class="gp">${ps.map((p, k) => `<div class="cl c${k}"><div class="bk"></div><span class="fw">${face(p, at[k], n > 1 ? '46%' : '50%', wide)}</span></div>`).join('')}</div>${shards}`
       + ['up', 'dn'].map((h) => `<div class="hf ${h}"><div class="pp"></div><div class="sc">${scene.html}</div></div>`).join('') + `${text}</div><div class="cfx-fl"></div></div>`;
   }
-  const at = [['45%'], ['40%', '56%'], ['37%', '60%', '35%']][n - 1], wide = ['max(165cqh,125cqw)', 'max(135cqh,105cqw)', 'max(112cqh,88cqw)'][n - 1];
-  return `<div class="cfx-x cfx-c k${n}"><div class="qk"><div class="dk"></div><div class="ln"></div>${ps.map((p, k) => `<div class="bd c${k}${k % 2 ? ' r' : ''}"><div class="bi"><span class="fw">${face(p, at[k], '50%', wide)}</span></div></div>`).join('')}${shards}${text}</div><div class="cfx-fl"></div></div>`;
+  // 이마부터 턱까지 띠에 들어오게 — 크기는 띠 두께(cqh)를 따르고, 아주 넓은 화면에서만 조금 키운다. 맨 아래 사람은 금액 글자를 피해 왼쪽에 (v1.62.1)
+  const at = [[['42%', '50%']], [['56%', '48%'], ['36%', '51%']], [['36%', '51%'], ['60%', '47%'], ['34%', '51%']]][n - 1], wide = ['max(150cqh,92cqw)', 'max(122cqh,75cqw)', 'max(92cqh,57cqw)'][n - 1];
+  return `<div class="cfx-x cfx-c k${n}"><div class="qk"><div class="dk"></div><div class="ln"></div>${ps.map((p, k) => `<div class="bd c${k}${k % 2 ? ' r' : ''}"><div class="bi"><span class="fw">${face(p, ...at[k], wide)}</span></div></div>`).join('')}${shards}${text}</div><div class="cfx-fl"></div></div>`;
 }
 
 /** 목표 달성 — 엔딩 컷신 12초. e = { label, title, host, with, viewers, donors: [[이름, 금액]], u } */
@@ -213,7 +214,7 @@ function showRules() {
     '.cfx-tx q{margin-top:1.2cqh;padding:.7cqh 2.4cqh;background:#fff;color:#12060b;font-weight:700;font-size:max(13px,min(3.3cqh,3.6cqw));clip-path:polygon(0 0,99% 0,100% 100%,2% 100%);animation:cfx-tag .25s ease-out 1.5s both}', '.cfx-shs i{position:absolute;left:45%;top:50%;clip-path:polygon(50% 0,100% 82%,12% 100%);animation:cfx-shard .75s cubic-bezier(.1,.7,.3,1) .32s both}', nth('.cfx-shs i', 11, (i) => { const a = i / 11 * 6.28, far = 28 + r() * 45, z = f(1.6, 6, 1); return `width:${z}cqh;height:${z}cqh;--dx:${(Math.cos(a) * far).toFixed(0)}cqw;--dy:${(Math.sin(a) * far).toFixed(0)}cqh;--r:${f(-400, 400)}deg`; }), nth('.cfx-shs i', 4, (i) => `background:${['#fff', '#ffe27a', '#f03a5f', '#12060b'][i]}`),
     '.cfx-t:is(.k2,.k3) .cfx-tx{top:auto;bottom:4%;translate:none}', '.cfx-x:is(.k2,.k3) .cfx-tx em{font-size:min(20cqh,17cqw)}', '@container (max-aspect-ratio:115/100){.cfx-t .cfx-tx{top:auto;bottom:7%;translate:none}.cfx-t.k1 .cfx-fc{left:44%!important;top:43%!important}}',
     '.cfx-c .dk{position:absolute;inset:0;background:rgba(6,3,14,.8);animation:cfx-show .15s both}', '.cfx-c .ln{position:absolute;inset:-20% -40%;background:repeating-linear-gradient(174deg,transparent 0 2.2cqh,rgba(255,255,255,.2) 2.2cqh 2.5cqh,transparent 2.5cqh 6.3cqh,rgba(240,58,95,.35) 6.3cqh 7cqh,transparent 7cqh 11cqh);animation:cfx-run .3s linear infinite}',
-    '.cfx-c .bd{position:absolute;left:-2%;right:-2%;background:#fff;clip-path:polygon(0 22%,100% 0,100% 78%,0 100%);animation:cfx-bl .26s cubic-bezier(.1,.8,.3,1) .12s both,cfx-br2 .24s cubic-bezier(.7,0,1,.6) 3.45s forwards}', '.cfx-c .bd.r{animation-name:cfx-br,cfx-bl2;animation-delay:.29s,3.45s}', '.cfx-c .c2{animation-delay:.46s,3.45s}', ...[[1, [[17, 48]]], [2, [[5, 39], [37, 39]]], [3, [[2, 31], [26.5, 31], [51, 31]]]].flatMap(([n, l]) => l.map(([t, h], k) => `.cfx-c.k${n} .c${k}{top:${t}%;height:${h}%}`)),
+    '.cfx-c .bd{position:absolute;left:-2%;right:-2%;background:#fff;clip-path:polygon(0 22%,100% 0,100% 78%,0 100%);animation:cfx-bl .26s cubic-bezier(.1,.8,.3,1) .12s both,cfx-br2 .24s cubic-bezier(.7,0,1,.6) 3.45s forwards}', '.cfx-c .bd.r{animation-name:cfx-br,cfx-bl2;animation-delay:.29s,3.45s}', '.cfx-c .c2{animation-delay:.46s,3.45s}', ...[[1, [[8, 66]]], [2, [[0, 50], [40.5, 50]]], [3, [[0, 38], [31, 38], [62, 38]]]].flatMap(([n, l]) => l.map(([t, h], k) => `.cfx-c.k${n} .c${k}{top:${t}%;height:${h}%}`)),
     '.cfx-c .bi{position:absolute;inset:1cqh 0;overflow:hidden;clip-path:polygon(0 22%,100% 0,100% 78%,0 100%);background:linear-gradient(100deg,#f03a5f,#8a0d2c 70%,#3a0515)}', '.cfx-c .c2 .bi{background:linear-gradient(100deg,#ffd35c,#c0701a 70%,#3a1a05)}', '.cfx-c .r .bi{background:linear-gradient(260deg,#5c93ff,#1d3f9c 70%,#0b1939)}', '.cfx-c .bi::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(172deg,transparent 0 1.7cqh,rgba(255,255,255,.28) 1.7cqh 2cqh,transparent 2cqh 5.1cqh);animation:cfx-run .24s linear infinite}',
     '.cfx-c .fw{position:absolute;inset:0;animation:cfx-pan 3.4s cubic-bezier(.05,.75,.3,1) .15s both}', '.cfx-c .r .fw{animation-name:cfx-pan2}', '.cfx-c .cfx-tx{top:auto;bottom:5%;rotate:-5deg;animation:cfx-fade .18s 3.4s both}', '.cfx-c{animation:cfx-fade .2s 3.6s both}', '.cfx-c .cfx-fl{animation-delay:.1s}',
     // 목표 달성 — 엔딩 컷신

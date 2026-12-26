@@ -1082,9 +1082,11 @@ const castSounds = (fx, have) => (fx.sound ? Object.entries(fx.sounds).map(([k, 
 function sceneFor(cfg, layers, pages, ctx, assetSet) {
   const fx = cfg.castFx, { eyesOf } = require('./castfx'), memo = new Map();
   const near = (k) => [k, ...Array.from({ length: layers.length }, (_, i) => [k + i + 1, k - i - 1]).flat()].find((i) => layers[i]?.chars.length) ?? k;
+  /** 팩이 칸마다 아는 낱말로 읽히나 — routeTag는 모르는 낱말(calm.2)도 받아 주므로 그것만으로는 번호를 못 가른다 */
+  const knows = (n) => ctx.packs.some((p) => { const v = routeTag(p, n); return !!v && (p.slots || []).every((s) => v[s.id] == null || (s.values || []).includes(v[s.id])); });
   const person = (c) => {   // 번호가 붙은 그림(…smile.2)은 떼고 읽는다
-    const plain = c.name.replace(/[._-]\d+$/, ''), base = ctx.packs.some((p) => routeTag(p, c.name)) ? c.name : plain, pack = ctx.packs.find((p) => routeTag(p, base)), vals = pack ? routeTag(pack, base) || {} : {}, who = c.who || Object.values(vals)[0] || c.name, name = cfg.names?.[who] || who;
-    const glad = pack && smileOf(pack, base, vals, fx, assetSet, ctx.picks, ctx.n);
+    const plain = c.name.replace(/[._-]\d+$/, ''), base = plain !== c.name && !knows(c.name) && ctx.packs.some((p) => routeTag(p, plain)) ? plain : c.name, packs = ctx.packs.filter((p) => routeTag(p, base)), vals = packs.length ? routeTag(packs[0], base) : {}, who = c.who || Object.values(vals)[0] || c.name, name = cfg.names?.[who] || who;
+    const glad = smileOf(packs, base, c.name, fx, assetSet, ctx.picks, ctx.n);
     return { pos: c.pos, who: name, src: assetUrl(c.name), ...(glad && glad !== c.name ? { smile: assetUrl(glad) } : {}), eye: eyesOf(fx, glad, glad?.replace(/[._-]\d+$/, ''), c.name, plain, who, name) };
   };
   return (r) => {
@@ -1097,13 +1099,17 @@ function sceneFor(cfg, layers, pages, ctx, assetSet) {
     return memo.get(k);
   };
 }
-/** 같은 사람의 웃는 그림 — 이름에서 표정 칸의 낱말만 바꿔 카드에 있는 것을 찾는다. 번호가 여럿이면 눈 자리를 찍어 둔 것 가운데서 글마다 돌아가며. 없으면 null */
-function smileOf(pack, name, vals, fx, have, picks, n = 0) {
-  for (const w of fx.smile) for (const slot of pack.slots || []) {
-    const now = vals[slot.id];
-    if (!now || now === w || !(slot.values || []).includes(w)) continue;
-    const sep = pack.sep || '.', to = name.split(sep).map((x) => (x === now ? w : x)).join(sep);
-    const many = picks?.get(to), own = many?.filter((x) => fx.faces.some((f) => f.who === x));
+/**
+ * 같은 사람의 웃는 그림 — 이름에서 표정 칸의 낱말만 바꿔 카드에 있는 것을 찾는다. 번호가 여럿이면 눈 자리를 찍어 둔 것 가운데서 글마다 돌아가며. 없으면 null.
+ * packs = 이 이름을 읽는 팩들(표정이 없는 팩의 그림이면 표정 팩이 대신 답한다), shown = 지금 서 있는 그림(번호까지)
+ */
+function smileOf(packs, name, shown, fx, have, picks, n = 0) {
+  for (const w of fx.smile) for (const pack of packs) for (const slot of pack.slots || []) {
+    const now = routeTag(pack, name)[slot.id];
+    if (!now || !(slot.values || []).includes(w)) continue;
+    const at = name.toLowerCase().lastIndexOf(String(now).toLowerCase()), to = now === w ? name : name.slice(0, at) + w + name.slice(at + now.length);
+    const many = picks?.get(to), own = many?.filter((x) => fx.faces.some((f) => f.who === x)) || [];
+    if (now === w) return own.length && !own.includes(shown) ? own[seedOf(n, 0, to) % own.length] : null;   // 이미 웃는다 — 눈 자리를 모르는 번호면 아는 번호로
     if (many?.length) return own.length ? own[seedOf(n, 0, to) % own.length] : many[0];
     if (!have || have.has(to)) return to;
   }

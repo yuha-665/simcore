@@ -131,6 +131,13 @@ const paid = (s, st, a, lines = GIFT) => { const t = clone(st); t.stream.next = 
   const one = turn(BOT, start(BOT)).st, x = paid(BOT, one, 500), bodyOf = (h) => h.replace(/<style>[\s\S]*?<\/style>/g, '');
   const ng = bot((s) => { delete s.stream.fx.goal; }), r = draw(ng, paid(ng, turn(ng, start(ng)).st, 500)), H = bodyOf(r.html);
   ck('대박 — 눈 자리를 찍은 사람만 컷인에, 웃는 그림으로. 그림마다 다른 자리도 읽는다', J(r.shows.map((s) => s.k)) === J(['x']) && (H.match(/class="cl c\d/g) || []).length === 2 && H.includes('raw::ann.smile}}" style="left:26%') && H.includes('translate(-44%,-18%)'), J(r.shows));
+  {   // 번호가 붙은 그림 (v1.62.1) — 카드에 있는 것은 ann.calm.1 꼴이다. 무대에는 늘 번호 붙은 이름이 선다
+    const nums = ['ann.calm.1', 'ann.calm.2', 'ann.smile.1', 'ann.smile.2', 'ann.wave.hard.1', 'ann.wave.hard.2'], nb = bot((s) => { delete s.stream.fx.goal; s.stream.fx.faces = [{ who: 'ann.smile.2', x: 41, y: 17 }, { who: 'ann', x: 50, y: 20 }]; s.assets.packs.push({ id: 'act', sep: '.', format: '<img="{name}">', slots: [{ id: 'who', values: ['ann'] }, { id: 'act', values: ['wave.hard'] }] }); });
+    const nx = paid(nb, turn(nb, start(nb)).st, 500), A = require('../core/assets'), groups = new Map(A.variantGroups(nums).map((g) => [g.base, g.picks]));
+    const cut = (name) => bodyOf(vn.renderVnMessage(`<img="${name}">\n\n"말."\n\n서술.`, { cfg: vn.vnConfig(nb), packs: nb.assets.packs, n: 1, assetSet: A.assetNameSet(nums), picks: groups, startWords: null, endWords: { place: '', time: '', weather: '' }, startPlace: null, endPlace: '', prevChars: [], statusHtml: '', statusTop: false, buttons: [], fsOk: true, fs: null, cast: { live: nx.stream.live, chat: nx.stream.chat, show: nx.stream.show, play: true, tools: true, post: true } }).html);
+    const face = (h) => /class="cfx-fc"[^>]*raw::([^}]+)\}\}"[^>]*translate\(([^)]+)\)/.exec(h)?.slice(1).join(' ');
+    for (const [name, why] of [['ann.calm', '번호 없이 부른 표정'], ['ann.calm.2', '번호까지 부른 표정'], ['ann.smile.1', '이미 웃는데 눈 자리를 안 찍은 그림'], ['ann.smile.2', '이미 웃고 눈 자리도 찍은 그림'], ['ann.wave.hard', '웃는 표정이 없는 다른 팩의 그림']]) ck(`컷인의 얼굴은 눈 자리를 찍은 웃는 그림 — ${why}`, face(cut(name)) === 'ann.smile.2 -41%,-17%', face(cut(name)));
+  }
   ck('연출은 그 후원 줄과 같은 스위치를 단다', (() => { const line = /sim-cast-ln sim-cast-g cfx-gx( sim-cast-new[^"]*)"/.exec(H)?.[1], w = /cfx-w cfx-k-x cfx-w-0([^"]*)"/.exec(H)?.[1]; return !!line && line === w; })(), '');
   ck('style 속성에 --변수가 없다(리수가 거를 수 있다)', !/style="[^"]*--/.test(H), '');
   ck('본 연출은 다시 안 싣는다', !/cfx-w-0/.test(bodyOf(draw(BOT, x, { done: new Set([0]) }).html)), '');

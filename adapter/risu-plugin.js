@@ -28,6 +28,7 @@
   const ledMod = SimCore.require('led');         // 💡 전광판 글자 (v1.34.0)
   const tabletMod = SimCore.require('tablet');   // 📟 태블릿 (v1.31.0) — 편성표 패널의 앱 모양
   const calendarMod = SimCore.require('calendar');
+  const calView = SimCore.require('calview');   // 📅 달 · 한 해 (v1.65.0)
   const timeMod = SimCore.require('time');
   const boardMod = SimCore.require('board');       // 커뮤니티 보드 (v0.95)
   const shopMod = SimCore.require('shop');         // 상점 (v0.96)
@@ -1695,6 +1696,7 @@
   let gameTabSearch = '';   // nav='select'의 탭 검색어 (v0.58.1 — 인물 많은 봇)
   let gameCalYm = null;     // 달력이 보고 있는 달 {year, month} (v0.61 — null이면 오늘이 든 달)
   let gameCalSel = null;    // 달력에서 선택한 날 dom (하단 상세·일정 등록 칸이 열리는 날)
+  let gameCalMode = 'month'; // 달 · 한 해 (v1.65.0)
   let gameCalDraft = '';    // 그날 칸에 쓰던 일정 (v1.58.1) — 턴이 끝나며 판을 다시 그려도 남는다
   // 커뮤니티 보드 패널 (v0.95) — 목록/읽기/쓰기 3면 상태 머신
   let boardView = { mode: 'list', postId: null, cat: null, draft: {} };  // mode: 'list' | 'read' | 'write', cat: 카테고리 필터(null=전체), draft: 쓰던 글 · 댓글 (v1.58.1)
@@ -5375,7 +5377,7 @@
         specs.push({ key: `partytab_${f.id}`, kind: 'party', tab: f.id, label: f.label, icon: f.icon });
       }
       const c = calendarMod.calendarButtonSpec(schema);
-      if (c) specs.push({ key: 'calendar', kind: 'calendar', tab: null, ...c });
+      if (c && !inTablet('calendar')) specs.push({ key: 'calendar', kind: 'calendar', tab: null, ...c });
       // 커뮤니티 보드 (v0.95) — 게임 패널 3호. 스키마가 board를 켠 봇만.
       const b = boardMod.boardConfig(schema);
       if (b) specs.push({ key: 'board', kind: 'board', tab: null, label: b.label, icon: b.icon });
@@ -5750,7 +5752,7 @@
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${paperView.showRules().join('\n')}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -5791,7 +5793,7 @@
     // 그 탭이 표시 조건(when)으로 지금 숨어 있으면 renderPartyPanel의 폴백(첫 탭)이 받는다.
     gameOpenTab = tabId;
     gameTabSearch = '';
-    gameCalYm = null;   // 달력은 열 때마다 오늘이 든 달부터
+    gameCalYm = null; gameCalMode = 'month';   // 달력은 열 때마다 오늘이 든 달부터
     gameCalSel = null; gameCalDraft = '';
     boardView = { mode: 'list', postId: null, cat: null, draft: {} };  // 보드는 열 때마다 목록·전체 칸부터
     // 상점은 열 때마다 첫 카테고리부터. 다중 상점(v1.4.0)은 버튼이 목적지 상점 id를 tab으로 들고 온다
@@ -6206,6 +6208,7 @@
     const castAt = box.querySelector('[data-sct-mount="stream"]'), settleCast = castAt && castBody(castAt, root);   // 🔴 라이브 방송 (v1.42.0)
     const achAt = box.querySelector('[data-sct-mount="achievements"]');
     if (achAt) achBody(achAt, view.led);   // 🏅 업적 (v1.63.0)
+    const calAt = box.querySelector('[data-sct-mount="calendar"]'), settleCal = calAt && calBody(calAt, root);   // 📅 달력 (v1.65.0)
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
       if (!b) { if (ev.target === root) closeGamePanel(); return; }
@@ -6223,6 +6226,7 @@
     if (at && now && now.getAttribute('data-sct-view') === at.id) now.scrollTop = at.top;
     if (settle) settle();
     if (settleCast) settleCast();
+    if (settleCal) settleCal();
     ledMod.lightLeds(box, window).catch((e) => console.log('[simcore] 전광판 글자 실패:', e.message));   // 💡 (v1.34.0)
   }
 
@@ -6495,7 +6499,55 @@
   // ── 달력 패널 (v0.61) — 월 그리드 + 기한·기념일 마킹 + 날짜 클릭 일정 등록 ──────
   // 일정 = calendar.list(평범한 list 변수) 항목 + `@기한` 규약. 새 저장소 없음 —
   // 그래서 expire 자동 정리·AI의 @+N 등록·has() 조건식이 전부 기존 기계로 돈다.
+  /** 새 달력 (v1.65.0) — 태블릿 앱과 따로 뜨는 패널이 같이 쓴다. 화면에 붙은 뒤 할 일(글칸 되살리기)을 돌려준다 */
+  function calBody(mount, old) {
+    const v = calendarMod.calView(schema, session.current, { ym: gameCalYm, dom: gameCalSel });
+    if (!v) return null;
+    const was = old && old.querySelector('.scy-in'), caret = was && document.activeElement === was ? [was.selectionStart, was.selectionEnd] : null, m = v.month;
+    mount.innerHTML = calView.calHtml({ ...v, draft: gameCalDraft }, gameCalMode === 'year' ? calendarMod.yearView(schema, session.current) : null);
+    const add = () => { const inp = mount.querySelector('.scy-in'); if (inp && inp.value.trim()) onPlanAdd(m.year, m.month, v.sel.dom, inp.value); };
+    mount.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null, d = (k) => b && b.getAttribute(`data-scy-${k}`);
+      if (!b) return;
+      if (d('add') != null) return add();
+      if (d('del') != null) return void onPlanRemove(d('del'));
+      if (d('pick') != null) return void onDayPick(Number(d('pick')), { year: m.year, month: m.month, dom: v.sel.dom });
+      if (d('ym') != null) { const [y, mo] = d('ym').split(',').map(Number); gameCalYm = { year: y, month: mo }; gameCalSel = null; gameCalMode = 'month'; }
+      else if (d('now') != null) { gameCalYm = null; gameCalSel = null; }
+      else if (d('mode') != null) gameCalMode = d('mode');
+      else if (d('day') != null) gameCalSel = Number(d('day'));
+      else return;
+      gameCalDraft = ''; gameNotice = null; renderGamePanel();
+    });
+    const inp = mount.querySelector('.scy-in');
+    if (inp) { inp.oninput = () => { gameCalDraft = inp.value; }; inp.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(); } }; }
+    return () => { if (inp && caret) { inp.focus({ preventScroll: true }); try { inp.setSelectionRange(caret[0], caret[1]); } catch { /* 글이 짧아졌다 */ } } };
+  }
+  /** 고른 날을 변수에 적는다 — 내 생일처럼 (calendar.picks) */
+  async function onDayPick(i, at) {
+    if (!session || !schema) return;
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
+    const r = calendarMod.pickDay(schema, session.current, i, at);
+    if (!r.ok) { gameNotice = `⚠ ${r.reason}`; renderGamePanel(); return; }
+    gameNotice = r.off ? `✓ ${r.label} 지움` : `✓ ${r.label} — ${at.month}월 ${at.dom}일로 정했어요`;
+    await commitPanelChanges({ [r.id]: r.value }, '날 정하기');
+  }
+
   function renderCalendarPanel(root) {
+    if (calendarMod.richCalendar(schema)) {   // 새 칸을 쓴 달력 (v1.65.0) — 태블릿이 아닌 봇
+      const card = document.createElement('div'), title = document.createElement('div'), body = document.createElement('div'), c = schema.calendar;
+      card.className = 'scg-card scb-wide'; title.className = 'scg-title';
+      card.addEventListener('click', (ev) => ev.stopPropagation());
+      title.append(Object.assign(document.createElement('span'), { textContent: `${c.icon ?? '📅'} ${c.label ?? '달력'}` }), Object.assign(document.createElement('button'), { className: 'scg-x', textContent: '✕', title: '닫기', onclick: () => closeGamePanel() }));
+      card.append(title);
+      if (c.note) card.append(Object.assign(document.createElement('p'), { className: 'scg-note', textContent: c.note }));
+      if (gameNotice) card.append(Object.assign(document.createElement('div'), { className: 'scg-notice', textContent: gameNotice }));
+      card.append(body);
+      const settle = calBody(body, root);
+      root.replaceChildren(card);
+      if (settle) settle();
+      return;
+    }
     const view = calendarMod.monthView(schema, session.current, gameCalYm ?? {});
     if (!view) { root.innerHTML = ''; return; }
     root.innerHTML = '';

@@ -5,6 +5,7 @@ const fightMod = require('./fight'); // 전투 안무 (v1.6.0) — checks[].figh
 const tabletMod = require('./tablet');
 const msgrMod = require('./messenger');
 const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — stream 절 검증
+const calMod = require('./calendar'); // 한 해의 날 (v1.65.0) — calendar의 새 칸
 const achMod = require('./achieve'); // 업적 (v1.63.0) — achievements 절 검증
 const paperMod = require('./papers'); // 결과 종이 (v1.64.0) — papers 절 검증
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 예약 이름 sec_<id>·종류·단계 검증
@@ -249,6 +250,7 @@ function validateSchema(schema) {
     allIds.add('today_job');
     if (Array.isArray(schema.schedule.crew)) for (const m of schema.schedule.crew) if (m && typeof m.id === 'string') allIds.add(`today_${m.id}`);   // 사람별 배정 (v1.30.0)
   }
+  if (tcfg && calMod.namesDays(schema)) for (const n of calMod.DAY_NAMES) allIds.add(n);   // 한 해의 날 (v1.65.0) — id가 있는 날이 하나라도 있으면
   // 시나리오 노출 (v0.90) — scn_act(막 id)·scn_label(라벨)·scn_turns(막 경과 턴).
   // 규칙·파생 검사보다 먼저 등록해야 `scn_act == "act2"` 같은 조건이 통과한다.
   if (schema.scenario != null && typeof schema.scenario === 'object' && !Array.isArray(schema.scenario)) {
@@ -1450,7 +1452,7 @@ function validateSchema(schema) {
           const p = `$.calendar.marks[${i}]`;
           if (!mk || typeof mk !== 'object') { err(p, '기념일은 객체여야 함'); return; }
           if (!mk.label || typeof mk.label !== 'string' || !mk.label.trim()) err(p, '기념일 label 필요');
-          if (mk.month == null && mk.dom == null && mk.weekday == null) {
+          if (mk.on == null && mk.month == null && mk.dom == null && mk.weekday == null) {
             err(p, '언제인지가 없습니다 — month(월)·dom(일)·weekday(요일) 중 하나는 필요합니다 '
               + '(month+dom=매년, dom만=매달, weekday만=매주)');
           }
@@ -1823,6 +1825,7 @@ function validateSchema(schema) {
   });
   // ── stream (라이브 방송 v1.42.0 — 옵트인) — 검증은 stream.validateStream ──
   streamMod.validateStream(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, err, warn, checkExpr, checkTemplateRefs });
+  calMod.validateDays(schema, { varById, allIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr, checkTemplateRefs });   // 한 해의 날 (v1.65.0)
   achMod.validateAch(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, err, warn, checkExpr, checkTemplateRefs });   // 업적 (v1.63.0)
   paperMod.validatePapers(schema, { allIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr, checkTemplateRefs });   // 결과 종이 (v1.64.0)
   // ── vn (VN 무대 v1.29.0 — 옵트인) — 검증은 vn.validateVn ──

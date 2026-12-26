@@ -58,6 +58,7 @@ let count = 0; for (const t of TABS) count += fuzz(FIX, t); for (const n of [2, 
 count += fuzz(BOTS.LIVE, 'assets');   // 후원을 표에서 뽑는 방송 (v1.62.0)
 count += fuzz(BOTS.FEAT, 'ach');   // 업적 (v1.63.0)
 count += fuzz(BOTS.FEAT, 'papers');   // 결과 종이 (v1.64.0)
+count += fuzz(BOTS.FEAT, 'calendar');   // 한 해의 날 (v1.65.0)
 ck('② 표의 칸은 모두 편집기에서 고칠 수 있다', () => {
   const miss = Object.entries(FIELDS).flatMap(([sec, S]) => S.f.filter((c) => !c.inner).map((c) => `${sec}.${c.k}`)).concat('actions.instant', 'actions.dayClose', 'vars.quiet', 'updater.allow.values').filter((f) => !touched.has(f));
   return [!miss.length && count > 300, `${count}번 · 못 고침: ${miss.join(' ')}`];

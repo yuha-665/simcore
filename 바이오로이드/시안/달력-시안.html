@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>달력 시안</title>
-<!-- 달력 시안 (2026-12-26). 봇에는 아직 안 들어간다. 설계 = docs/design-달력.md. 생일 날짜와 효과는 임시다. 도트 글꼴은 core/led-font.js에서 읽는다. -->
+<!-- 달력 시안 (2026-12-26). 봇에는 아직 안 들어간다. 설계 = docs/design-달력.md. 도트 글꼴은 core/led-font.js에서 읽는다. -->
 <style>
 :root{color-scheme:only dark;--ink:#f3f6ff;--dim:#a3b6dd;--ice:#9cc2ff;--warn:#ffdf9e;--ok:#8fdcd2;--line:#2c4988;--card:#152a5c;--deep:#060d20;--fest:#ffc95e;--rest:#ff9aa8;--lead:#6fd3c4;--birth:#ff9fdc;--small:#b7a4ff;--plan:#9cc2ff}
 *{box-sizing:border-box}
@@ -47,12 +47,12 @@ q{quotes:none}.d .au{margin-top:auto;font-size:12px;line-height:1.25;letter-spac
 .sd .dt{font-size:20px;color:var(--ice)}.sd .dt small{margin-left:8px;color:var(--dim);font:600 13.5px "Malgun Gothic",sans-serif}
 .sd h4{margin:0;font-size:19px;line-height:1.35;color:var(--k,var(--ink))}.sd .tg{display:inline-block;margin-right:7px;padding:1px 9px;border-radius:99px;background:var(--k);color:#161007;font-size:12.5px;font-weight:800;vertical-align:3px}
 .sd .tx{color:#dbe4fb}.sd ul{margin:0;padding:0;list-style:none}.sd li{display:flex;gap:9px;padding:6px 0;border-top:1px solid #1b2c55;font-size:14.5px;line-height:1.5}.sd li span{flex:none}.sd li.g{color:var(--ok)}
-.sd .ad{display:flex;gap:7px;margin-top:auto;padding-top:8px}.sd input{flex:1;min-width:0;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:#0a1531}.sd .ad button{padding:7px 14px;border:0;border-radius:8px;background:linear-gradient(#5c93ff,#2458cc);font-weight:700}
+.sd .ad{display:flex;gap:7px;margin-top:auto;padding-top:8px}.sd input{flex:1;min-width:0;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:#0a1531}.sd .ad button[data-mine]{background:#1d3874;box-shadow:inset 0 0 0 1px var(--line);font-size:14px;font-weight:600}.sd .ad+.ad{margin-top:0;padding-top:0}.sd .ad button{padding:7px 14px;border:0;border-radius:8px;background:linear-gradient(#5c93ff,#2458cc);font-weight:700}
 .mt{color:var(--dim)}
 
 /* 한 해 */
 .yr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.ym{padding:10px 12px 8px;border:1px solid transparent;border-radius:10px;background:var(--card);text-align:left;min-height:142px;display:flex;flex-direction:column}.ym:hover{border-color:var(--ice)}.ym.now{box-shadow:0 0 0 2px var(--warn)}.ym.past{opacity:.5}
+.ym{padding:10px 12px 8px;border:1px solid transparent;border-radius:10px;background:var(--card);text-align:left;min-height:164px;display:flex;flex-direction:column}.ym:hover{border-color:var(--ice)}.ym.now{box-shadow:0 0 0 2px var(--warn)}.ym.past{opacity:.62}
 .ym b{font-size:17px;color:var(--ice);margin-bottom:3px}.ym b small{margin-left:6px;color:var(--dim);font:600 12.5px "Malgun Gothic",sans-serif}
 .ym u{display:flex;gap:7px;text-decoration:none;font-size:13.5px;line-height:1.6;color:var(--k);white-space:nowrap;overflow:hidden}.ym u em{flex:0 0 1.5em;font-style:normal;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
 
@@ -89,7 +89,7 @@ pre{margin:0;padding:10px 12px;border-radius:9px;background:var(--deep);color:#d
 </style>
 <main>
 <h1>📅 달력 시안</h1>
-<p>한 해의 명절 · 축제 · 휴일을 미리 보고 준비하는 앱이에요. 칸을 누르면 오른쪽에 그날이 나와요. 생일 날짜와 효과는 임시예요.</p>
+<p>한 해의 명절 · 축제 · 휴일을 미리 보고 준비하는 앱이에요. 칸을 누르면 오른쪽에 그날이 나와요. 휴일은 한 해 스무 날이에요.</p>
 <div class="row" id="when"><span>오늘을 옮기기</span></div>
 <div class="tb"><div class="plate">섹터 7 정제소 · 관리 태블릿</div><div class="scr"><div class="bar" id="bar"></div><div class="view" id="view"></div></div></div>
 
@@ -101,7 +101,7 @@ pre{margin:0;padding:10px 12px;border-radius:9px;background:var(--deep);color:#d
 <h2>달력을 안 열어도 보이는 곳</h2>
 <div class="three">
   <div class="bx"><h4>홈 화면</h4><div class="tile"><i>📅</i><div><b>달력</b><small>🌾 수확제까지 12일</small><span class="mt">지금 명절 대목 — 다섯 품목 웃돈</span></div></div></div>
-  <div class="bx"><h4>메신저</h4><div class="who">🌾 섹터 7 협동조합</div><div class="msg"><b>명절 대목 시작</b>오늘부터 수확제 전 일요일까지 두 번, 다섯 품목을 웃돈에 받습니다. 선물 세트 주문서도 넣었습니다.</div><div class="who">🧬 카나타</div><div class="msg">매니저! 내일 아즈키 생일인 거 알지? 푸딩 좋아하는 거 알지??</div></div>
+  <div class="bx"><h4>메신저</h4><div class="who">🌾 섹터 7 협동조합</div><div class="msg"><b>명절 대목 시작</b>오늘부터 수확제 전 일요일까지 두 번, 다섯 품목을 웃돈에 받습니다. 선물 세트 주문서도 넣었습니다.</div><div class="who">🧬 카나타</div><div class="msg">매니저! 내일이 아즈키 백일인 거 알지? 푸딩 좋아하는 거 알지??</div></div>
   <div class="bx"><h4>이야기를 쓰는 AI가 보는 줄 — 이레 안의 것만</h4><pre>[달력] 오늘: 수확제 — 광장에서 마을 사람들과 상을 차린다.
 이레 안: 금요일 약속 「온천 가기」</pre></div>
 </div>
@@ -117,31 +117,48 @@ const nth=(y,m,w,n)=>{const f=D(y,m,1);return new Date(+f+((w-wd(f)+7)%7+(n-1)*7
 const KIND={fest:['축제','--fest'],rest:['휴일','--rest'],birth:['생일','--birth'],small:['작은 날','--small'],lead:['대목','--lead'],plan:['약속','--plan']};
 // m, d(날짜) 또는 [요일, 몇째]
 const DAYS=[
+  {id:'sail',m:4,d:12,k:'rest',i:'🚀',n:'항해자의 날',t:'옛 지구에서 첫 사람이 별로 나간 날. 언덕에서 종이배에 불을 실어 띄운다.'},
   {id:'seed',m:4,d:[5,3],k:'fest',i:'🌱',n:'파종제',t:'한 해 농사를 여는 날. 이웃들이 씨앗을 나누고 밭마다 물을 뿌려 준다.',g:['다녀오면 모두 기분과 컨디션이 오른다','밭 한 구획을 골라 다음 수확을 두 배로']},
-  {id:'labor',m:5,d:1,k:'rest',i:'🛠️',n:'일꾼의 날',t:'일하는 이들이 쉬는 날. 읍내 가게도 문을 닫는다.',g:['다 같이 하루를 쉰다','일을 시키면 더 만들지만 기분이 상한다']},
+  {id:'labor',m:5,d:1,k:'rest',i:'🛠️',n:'일꾼의 날',t:'일하는 이들이 쉬는 날. 읍내 가게도 문을 닫는다.'},
   {id:'flower',m:5,d:[5,3],k:'fest',i:'🌼',n:'꽃시장',lead:'꿀',t:'광장이 화분과 꽃다발로 덮인다. 꿀 바른 과자를 파는 좌판이 줄을 선다.',g:['꽃을 한 다발 사서 한 사람에게 — 기분과 친밀도']},
+  {id:'charter',m:5,d:29,k:'rest',i:'📜',n:'헌장의 날',t:'바이오로이드에게 이름과 쉬는 날을 준 헌장이 선 날.',g:['오늘 일을 시키면 다른 휴일보다 더 서운해한다']},
   {id:'found',m:6,d:[5,3],k:'fest',i:'🏘️',n:'개척 기념일',t:'첫 개척선이 벨드라에 내린 날. 밀브룩의 생일이다.',g:['이번 주 마을 수입이 두 배']},
+  {id:'signal',m:6,d:28,k:'rest',i:'📡',n:'첫 신호의 날',t:'벨드라가 보낸 인사가 코어 월드에 닿은 날. 오래 못 본 이에게 안부를 묻는다.'},
   {id:'star',m:7,d:7,k:'small',i:'🌌',n:'별맞이 밤',t:'고리 행성이 가장 밝은 밤. 종이에 소원을 적어 언덕에 매단다.',g:['한 사람과 언덕에 오른다 — 친밀도']},
+  {id:'step',m:7,d:20,k:'rest',i:'👣',n:'첫 발자국의 날',t:'사람이 처음 다른 땅을 밟은 날. 마당에 물을 뿌리고 맨발로 발자국을 찍는다.'},
   {id:'water',m:7,d:[5,4],k:'fest',i:'💦',n:'물놀이 축제',lead:'식수',t:'소방차가 광장에 물을 뿌린다. 더위에 지친 바이오로이드가 가장 기다리는 날.',g:['더위로 떨어진 컨디션이 크게 돌아온다']},
-  {id:'summer',m:8,d:15,k:'rest',i:'🏖️',n:'여름 휴일',t:'한여름의 하루짜리 휴가.',g:['다 같이 하루를 쉰다','오늘 나들이는 효과가 두 배']},
+  {id:'summer',m:8,d:15,len:3,k:'rest',i:'🏖️',n:'여름 휴가',t:'한여름의 사흘. 마을 전체가 느긋해진다.'},
+  {id:'silence',m:9,d:3,k:'rest',i:'🕯️',n:'침묵의 날',t:'통신이 끊긴 사흘을 버틴 해를 기린다. 단말을 끄고 촛불을 켠다.',g:['오늘은 전기비가 안 나온다']},
+  {id:'moon',m:9,d:[3,2],len:2,k:'rest',big:1,i:'🌕',n:'온달절',t:'벨드라의 한가위. 고리 행성이 가장 둥글게 차는 밤, 흩어진 식구가 모인다.',g:['식구 모두 기분이 크게 오른다']},
   {id:'harvest',m:9,d:[5,3],k:'fest',i:'🌾',n:'수확제',big:1,lead:'다섯 품목',t:'한 해의 가장 큰 명절. 거둔 것을 한 상에 올리고 이웃과 나눈다.',g:['선물 세트 특별 주문 — 우유 · 꿀 · 술','식구와 한 상을 차린다 — 모두 기분이 크게 오른다']},
+  {id:'leap',m:10,d:4,k:'rest',i:'✨',n:'도약의 날',t:'빛보다 빠른 배가 처음 별 사이를 건넌 날. 밤이면 우주항 쪽에서 불꽃이 오른다.'},
   {id:'fair',m:10,d:[5,2],k:'fest',i:'🏆',n:'섹터 7 품평회',t:'이웃 마을까지 모여 올해 가장 좋은 것을 가린다.',g:['품목 하나를 골라 내놓는다. 상등품일수록 등수가 오른다','등수대로 명성과 상금, 그리고 상장']},
   {id:'mask',m:10,d:31,k:'small',i:'🎃',n:'가면의 밤',t:'가면을 쓰고 단것을 얻으러 다니는 저녁.',g:['오늘 건네는 간식은 효과가 두 배']},
+  {id:'eclipse',m:11,d:8,k:'rest',i:'🌑',n:'대일식',t:'고리 행성이 해를 가려 한낮이 밤이 되는 날. 모두 마당에 나와 하늘을 본다.'},
   {id:'wine',m:11,d:[5,3],k:'fest',i:'🍷',n:'햇술 여는 날',lead:'술',t:'브램 머서가 한 해에 한 번 웃는 날. 잡화점 앞에 술통이 늘어선다.',g:['우리 술통도 연다 — 명성']},
-  {id:'xmas',m:12,d:25,k:'rest',i:'🎄',n:'성탄절',big:1,lead:'우유',t:'난로 곁에서 선물을 주고받는다.',g:['다 같이 하루를 쉰다','좋아하는 물건을 건네면 효과가 두 배, 식구도 답례를 한다']},
+  {id:'xmas',m:12,d:24,len:2,k:'rest',i:'🎄',n:'성탄절',big:1,lead:'우유',t:'난로 곁에서 선물을 주고받는다.',g:['좋아하는 물건을 건네면 효과가 두 배']},
   {id:'close',m:12,d:31,k:'small',i:'🧾',n:'결산의 밤',t:'장부를 덮고 한 해를 돌아본다.',g:['한 해 영수증이 나온다']},
-  {id:'new',m:1,d:1,k:'rest',i:'🎍',n:'새해',big:1,t:'첫 해가 정제소 굴뚝 위로 뜬다.',g:['다 같이 하루를 쉰다','올해 목표를 하나 고른다']},
+  {id:'new',m:1,d:1,k:'rest',i:'🎍',n:'새해',big:1,t:'첫 해가 정제소 굴뚝 위로 뜬다.'},
+  {id:'ring',m:1,d:[3,3],len:3,k:'rest',big:1,i:'🪐',n:'고리설',t:'벨드라의 설날. 고리 행성이 한 바퀴를 마치는 날, 뜨거운 떡국을 먹고 새해 인사를 나눈다.',g:['식구 모두 기분이 크게 오른다']},
   {id:'snow',m:2,d:[5,1],k:'fest',i:'☃️',n:'눈꽃 축제',lead:'연료',t:'광장에 눈 조각이 서고 화톳불이 줄지어 탄다.',g:['난로 곁에서 하루를 보낸다 — 컨디션']},
   {id:'choco',m:2,d:14,k:'small',i:'🍫',n:'밸런타인',t:'초콜릿을 건네는 날.',g:['초콜릿 효과가 두 배']},
+  {id:'first',m:3,d:6,k:'rest',i:'🧬',n:'첫 배양의 날',t:'첫 바이오로이드가 탱크에서 눈을 뜬 날.',g:['배양조가 하룻밤 더 나아간다']},
   {id:'reply',m:3,d:14,k:'small',i:'🎁',n:'답례의 날',t:'지난달 초콜릿을 받은 사람이 무언가를 들고 온다.',g:['받은 사람마다 작은 답례']},
   {id:'year',m:4,d:1,k:'small',i:'🏭',n:'인수 기념일',from:2188,t:'정제소를 맡은 지 한 해가 지났다.',g:['그해의 사진 한 장']},
 ];
-const PEOPLE=[['아즈키',6,2],['카나타',4,27],['아쿠아',7,18],['초텐쨩',2,27],['슈엔',8,30],['푸리나',9,28],['반디',12,7],['카멜리아',1,17]];
+// 태어난 날 — 배양조에서 깨어난 아침에 저절로 적힌다. 백일과 해마다의 생일
+const BORN=[['아즈키',D(2187,4,1)],['카나타',D(2187,5,13)],['아쿠아',D(2187,7,1)],['초텐쨩',D(2187,8,26)],['슈엔',D(2187,10,21)],['푸리나',D(2187,12,16)]];
+let mine='8-9';
 const WX={'맑음':'☀️','흐림':'☁️','비':'🌧️','눈':'❄️'},SKY=['맑음','맑음','흐림','맑음','비','흐림','맑음','맑음'];
 const NOWS=[['첫날 4/1',D(2187,4,1),1],['꽃시장 닷새 전 5/14',D(2187,5,14),2],['수확제 대목 9/3',D(2187,9,3),4],['한겨울 12/20',D(2187,12,20),6]];
 let now=NOWS[1],sel=null,ym=null,mode='month';const plans=new Map([[+D(2187,5,24),'온천 가기'],[+D(2187,9,7),'언덕에서 저녁']]);
 const at=(x,y)=>x.d.length?nth(y,x.m,x.d[0],x.d[1]):D(y,x.m,x.d);
-function big(date){const [y,m]=ymd(date),out=[];for(const x of DAYS)if(x.m===m&&same(at(x,y),date)&&!(x.from&&y<x.from))out.push({...x,date});PEOPLE.slice(0,now[2]).forEach(([p,bm,bd])=>{if(same(D(y,bm,bd),date))out.push({k:'birth',i:'🎂',n:`${p} 생일`,date,t:`${p}의 생일이다. 정제소 식구끼리 조촐하게 챙긴다.`,g:['오늘 건네는 좋아하는 것은 효과가 두 배','전날 다른 식구가 메신저로 귀띔한다']})});return out}
+function big(date){
+  const y=ymd(date)[0],out=[];for(const x of DAYS){if(x.from&&y<x.from)continue;let t=+at(x,y);for(let i=0;i<(x.len||1);i++,t+=DAY){while(x.k==='rest'&&wd(new Date(t))===6)t+=DAY;if(t===+date)out.push({...x,date,no:i+1})}}
+  const [,m,d]=ymd(date);if(mine===m+'-'+d)out.unshift({k:'birth',i:'🎉',n:'내 생일',date,t:'매니저의 생일. 식구들이 며칠 전부터 몰래 무언가를 준비한다.',g:['아침에 식구들이 챙겨 준다']});
+  for(const [p,b] of BORN.slice(0,now[2])){const c=ymd(b),n=diff(date,b);if(n===0)out.push({k:'birth',i:'🧬',n:p+' 탄생',date,t:p+iga(p)+' 배양조에서 깨어난 날.',g:['해마다 이날이 생일이다']});else if(n===100)out.push({k:'birth',i:'🎂',n:p+' 백일',date,t:p+iga(p)+' 태어난 지 백일.',g:['오늘 건네는 것은 효과가 두 배']});else if(n>0&&c[1]===m&&c[2]===d)out.push({k:'birth',i:'🎂',n:p+' 생일',date,t:p+'의 생일이다.',g:['오늘 건네는 것은 효과가 두 배']})}
+  return out}
+const iga=(s)=>(s.charCodeAt(s.length-1)-0xac00)%28?'이':'가';
 /** 이 날이 걸친 대목 — 축제 앞 일요일 두 번부터 축제날까지 */
 function lead(date){for(const x of DAYS){if(!x.lead)continue;for(const y of [ymd(date)[0],ymd(date)[0]+1]){const e=at(x,y);let s=new Date(+e-DAY);while(wd(s)!==6)s=new Date(+s-DAY);s=new Date(+s-7*DAY);if(date>=s&&date<=e)return{...x,a:same(date,s),z:same(date,e),sun:wd(date)===6}}}return null}
 function auto(date){const o=[],n=diff(date,START);if(date<now[1])return o;if(wd(date)===6){const free=n<35;o.push(['💰',free?'장터 · 공과금 (4월은 이자 없음)':'장터 · 이자와 공과금']);if(Math.floor((n+6)/7)%2===0&&n>0)o.push(['🚚','납품 마지막 날']);if(ymd(new Date(+date+7*DAY))[1]!==ymd(date)[1])o.push(['📈','오늘 밤 시세가 바뀐다'])}if(now[2]>1&&same(date,new Date(+now[1]+((6-wd(now[1]))+7)*DAY)))o.push(['🧬','새 식구가 깨어난다']);return o}
@@ -163,17 +180,17 @@ function month(){
 function side(){
   const [y,m,d]=ymd(sel),b=big(sel),ld=lead(sel),a=auto(sel),n=diff(sel,now[1]),p=plans.get(+sel);
   return `<div class="sd"><div class="dt led">${m}월 ${d}일 ${WD[wd(sel)]}<small>${n===0?'오늘':n>0?`${n}일 뒤`:`${-n}일 전`}</small></div>`
-    +b.map(x=>`<div style="${k(x.k)}"><h4><span class="tg">${KIND[x.k][0]}</span>${x.i} ${x.n}</h4></div><div class="tx">${x.t}</div><ul>${x.g.map(t=>`<li class="g"><span>◆</span>${t}</li>`).join('')}${x.k==='fest'?'<li><span>🏭</span>다녀오면 오늘 생산은 없다. 안 가도 벌은 없다</li>':''}</ul>`).join('')
+    +b.map(x=>`<div style="${k(x.k)}"><h4><span class="tg">${KIND[x.k][0]}</span>${x.i} ${x.n}</h4></div><div class="tx">${x.t}</div><ul>${(x.g||[]).map(t=>`<li class="g"><span>◆</span>${t}</li>`).join('')}${x.k==='fest'?'<li><span>🏭</span>다녀오면 오늘 생산은 없다. 안 가도 벌은 없다</li>':x.k==='rest'?'<li><span>🛋️</span>'+(x.len?`${x.len===2?'이틀':'사흘'} 연휴 가운데 ${['첫','둘째','셋째'][x.no-1]} 날. `:'')+'다 같이 쉰다. 특근을 걸면 일하지만 기분이 상한다</li>':''}</ul>`).join('')
     +`<ul>${ld&&!ld.z?`<li style="color:var(--lead)"><span>📈</span>${ld.n} 대목${ld.sun?` — 오늘 장터에서 ${ld.lead}에 웃돈`:` — 다음 일요일 장터에서 ${ld.lead}에 웃돈`}</li>`:''}${a.map(x=>`<li><span>${x[0]}</span>${x[1]}</li>`).join('')}${n>=0&&n<7?`<li><span>${WX[SKY[n]]}</span>${SKY[n]} ${[21,22,20,23,18,19,21][n]}°C</li>`:''}${p?`<li style="color:var(--plan)"><span>📝</span>${p}</li>`:''}</ul>`
-    +(!b.length&&!ld&&!a.length&&!p?'<div class="mt">아무 일도 없는 날.</div>':'')+(n>=0?'<div class="ad"><input id="pl" maxlength="24" placeholder="약속 적기 — 예: 온천 가기" aria-label="약속 적기"><button data-add>적기</button></div>':'')+'</div>'}
+    +(!b.length&&!ld&&!a.length&&!p?'<div class="mt">아무 일도 없는 날.</div>':'')+`<div class="ad" style="padding:0">${mine===m+'-'+d?'<button data-mine="">🎉 내 생일 지우기</button>':`<button data-mine="${m}-${d}">🎂 내 생일로 정하기</button>`}</div>`+(n>=0?'<div class="ad"><input id="pl" maxlength="24" placeholder="약속 적기 — 예: 온천 가기" aria-label="약속 적기"><button data-add>적기</button></div>':'')+'</div>'}
 function year(){
-  let h='';for(let i=0;i<12;i++){const m=(3+i)%12+1,y=m>=4?2187:2188,f=D(y,m,1),L=[];for(let j=0;j<31;j++){const dt=new Date(+f+j*DAY);if(ymd(dt)[1]!==m)break;for(const x of big(dt))L.push(x)}
-    const [ny,nm]=ymd(now[1]);h+=`<button class="ym${y===ny&&m===nm?' now':''}${y*12+m<ny*12+nm?' past':''}" data-ym="${y},${m}"><b class="led">${m}월<small>${m===4||m===1?y+'년':''}</small></b>${L.map(x=>`<u style="${k(x.k)}"><em>${ymd(x.date)[2]}</em>${x.i} ${x.n}${x.lead?` <span style="color:var(--lead)">· ${x.lead}</span>`:''}</u>`).join('')||'<span class="mt">—</span>'}</button>`}
-  return `<div class="yr">${h}</div><div class="lg"><span style="--k:var(--lead)"><i></i>옆에 적힌 것은 대목 품목</span><span>생일은 합류한 식구만</span></div>`}
-const STY={seed:['#5b7a4a','#12201a',['#ffd3e4','#fff','#bfe6a0']],flower:['#8a5f7f','#1d1430',['#ffd3e4','#ffe9a8','#fff']],water:['#3f7fae','#0d1f3a',['#bfe9ff','#e9fbff']],harvest:['#9a5f2a','#24120c',['#ffb25e','#e2703a','#ffd98a']],xmas:['#3a4d7a','#0c1430',['#fff','#dfeaff']],new:['#a0533a','#1b1026',['#ffe9a8','#fff']],birth:['#7a4a80','#1c1230',['#ff9fdc','#ffe9a8','#9cc2ff']]};
-const MORN=[['🌾 수확제','harvest'],['🌼 꽃시장','flower'],['💦 물놀이 축제','water'],['🎄 성탄절','xmas'],['🎍 새해','new'],['🎂 생일','birth']];let mi=0;
+  let h='';for(let i=0;i<12;i++){const m=(3+i)%12+1,y=m>=4?2187:2188,f=D(y,m,1),L=[];for(let j=0;j<31;j++){const dt=new Date(+f+j*DAY);if(ymd(dt)[1]!==m)break;for(const x of big(dt))if(!(x.no>1))L.push(x)}
+    const [ny,nm]=ymd(now[1]);h+=`<button class="ym${y===ny&&m===nm?' now':''}${y*12+m<ny*12+nm?' past':''}" data-ym="${y},${m}"><b class="led">${m}월<small>${m===4||m===1?y+'년':''}</small></b>${L.map(x=>`<u style="${k(x.k)}"><em>${ymd(x.date)[2]}</em>${x.i} ${x.n}${x.len?` ${x.len}일`:''}${x.lead?` <span style="color:var(--lead)">· ${x.lead}</span>`:''}</u>`).join('')||'<span class="mt">—</span>'}</button>`}
+  return `<div class="yr">${h}</div><div class="lg"><span style="--k:var(--lead)"><i></i>옆에 적힌 것은 대목 품목</span><span>생일은 태어난 날에 저절로 적힌다</span></div>`}
+const STY={seed:['#5b7a4a','#12201a',['#ffd3e4','#fff','#bfe6a0']],flower:['#8a5f7f','#1d1430',['#ffd3e4','#ffe9a8','#fff']],water:['#3f7fae','#0d1f3a',['#bfe9ff','#e9fbff']],harvest:['#9a5f2a','#24120c',['#ffb25e','#e2703a','#ffd98a']],moon:['#6a5a2a','#0d1226',['#fff6cf','#ffe08a']],ring:['#4a3a7a','#0b0c22',['#ffe9a8','#c9d4ff','#ffb3c8']],eclipse:['#2a1f2e','#040308',['#ffb25e','#7d86b8']],xmas:['#3a4d7a','#0c1430',['#fff','#dfeaff']],new:['#a0533a','#1b1026',['#ffe9a8','#fff']],birth:['#7a4a80','#1c1230',['#ff9fdc','#ffe9a8','#9cc2ff']]};
+const MORN=[['🌾 수확제','harvest'],['🌼 꽃시장','flower'],['💦 물놀이 축제','water'],['🌕 온달절','moon'],['🪐 고리설','ring'],['🌑 대일식','eclipse'],['🎄 성탄절','xmas'],['🎉 내 생일','birth']];let mi=0;
 function play(){
-  const id=MORN[mi][1],x=id==='birth'?{m:6,d:2,k:'birth',n:'아즈키 생일',t:'오늘은 좋아하는 것을 건네 보자'}:DAYS.find(v=>v.id===id),y=x.m>=4?2187:2188,dt=at({...x},y),pv=new Date(+dt-DAY),s=STY[id],round=['water','xmas','new'].includes(id);
+  const id=MORN[mi][1],x=id==='birth'?{m:8,d:9,k:'birth',n:'내 생일',t:'식구들이 몰래 준비했다'}:DAYS.find(v=>v.id===id),y=x.m>=4?2187:2188,dt=at({...x},y),pv=new Date(+dt-DAY),s=STY[id],round=['water','xmas','moon','ring','eclipse'].includes(id);
   const leaf=(c,date,extra,col)=>`<div class="leaf ${c}" style="--nc:${col}"><div class="m"><span>${ymd(date)[0]}년</span><span>${ymd(date)[1]}월</span></div><div class="dd">${ymd(date)[2]}</div><div class="w">${WD[wd(date)]}요일</div>${extra}</div>`;
   const lamps=x.k==='fest'?`<svg class="wire" viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M0 3Q25 19 50 6Q75 19 100 3" vector-effect="non-scaling-stroke" style="stroke-width:3px"/></svg>`+[6,16,27,38,49,61,72,83,94].map((l,i)=>{const u=(l%50)/50,[p,q]=l<50?[3,6]:[6,3],top=(1-u)**2*p+2*(1-u)*u*19+u**2*q;return`<i class="lamp" style="left:${l}%;top:calc(${top.toFixed(2)}cqh + .5cqh);--lc:${['#ffb03a','#ff6a5e','#ffd76a'][i%3]};--d:${1.25+i*.07}s"></i>`}).join(''):'';
   const bits=Array.from({length:26},(_,i)=>`<i class="bit" style="--x:${(i*37)%100}%;--s:${1.1+(i%4)*.45}cqh;--c:${s[2][i%s[2].length]};--t:${5+(i%5)}s;--d:${1.3+(i%9)*.45}s;--dx:${(i%2?1:-1)*(6+i%9)}cqh;${round?'--br:50%':''}"></i>`).join('');
@@ -184,7 +201,7 @@ function play(){
 const buttons=()=>{$('#when').innerHTML='<span>오늘을 옮기기</span>'+NOWS.map((n,i)=>`<button class="b" data-n="${i}" aria-pressed="${n===now}">${n[0]}</button>`).join('')};
 addEventListener('click',(e)=>{const t=e.target.closest('button,.st');if(!t)return;const d=t.dataset;
   if(d.n){now=NOWS[d.n];sel=ym=null;buttons();draw()}else if(d.d){sel=new Date(+d.d);draw()}else if(d.go){let m=ym[1]+ +d.go,y=ym[0];if(m>12){m=1;y++}if(m<1){m=12;y--}ym=[y,m];draw()}else if('today'in d){sel=ym=null;draw()}else if(d.mode){mode=d.mode;draw()}else if(d.ym){ym=d.ym.split(',').map(Number);mode='month';const f=D(ym[0],ym[1],1);for(let j=0;j<31;j++){const x=new Date(+f+j*DAY);if(ymd(x)[1]!==ym[1])break;if(big(x)[0]){sel=x;break}}draw()}
-  else if('add'in d){const v=$('#pl').value.trim();if(v){plans.set(+sel,v);draw()}}else if(d.m){mi=+d.m;play()}else if(t.id==='st')play()});
+  else if('mine'in d){mine=d.mine;draw()}else if('add'in d){const v=$('#pl').value.trim();if(v){plans.set(+sel,v);draw()}}else if(d.m){mi=+d.m;play()}else if(t.id==='st')play()});
 buttons();draw();play();
 </script>
 </html>

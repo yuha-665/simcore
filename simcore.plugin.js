@@ -1746,7 +1746,7 @@ SimCore.define("fields", function (require, module, exports) {
 
 const OPEN = true;   // 이 절의 다른 칸은 여기서 안 따진다 (다른 표나 검사기가 맡는다)
 const apps = { only: 'apps' };
-const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적']];
+const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력']];
 const GRADES = [['bronze', '동'], ['silver', '은'], ['gold', '금'], ['top', '최고 등급']];
 
 const FIELDS = {
@@ -1900,9 +1900,10 @@ const FIELDS = {
     { k: 'look', kind: 'pick', def: 'receipt', label: '모양', of: [['receipt', '영수증 — 뽑혀 나오고 도장이 찍힌다'], ['box', '상자 — 송장이 붙고 실려 나간다'], ['memo', '쪽지 — 구석에 잠깐'], ['cert', '증명서 — 한 번뿐인 큰 마무리']] },
     { k: 'after', kind: 'actions', label: '이 단추를 누른 뒤', help: '단추가 처리된 바로 뒤에 나와요' },
     { k: 'when', kind: 'expr', label: '나오는 조건', help: '위의 단추를 골랐으면 그때 맞아야 나와요. 안 골랐으면 이 조건이 새로 참이 될 때 나와요', ex: 'debt <= 0' },
+    { k: 'key', kind: 'expr', label: '다시 나오는 기준', help: '단추 없이 나오는 종이에서, 이 값이 바뀔 때마다 다시 나와요', ex: 'day_id' },
     { k: 'title', kind: 'tpl', label: '제목', ex: '섹터 7 정제소' },
     { k: 'sub', kind: 'tpl', label: '제목 아래 한 줄', ex: '{week}주차 정산 · {date}' },
-    { k: 'icon', kind: 'tpl', label: '상자의 그림', help: '상자에서만 보여요', ex: '🥛' },
+    { k: 'icon', kind: 'tpl', label: '그림', help: '상자와 일력에서 보여요', ex: '🥛' },
     { k: 'rows', kind: 'rows', of: 'papers.row', label: '줄' },
     { k: 'total', kind: 'obj', of: 'papers.total', label: '큰 숫자' },
     { k: 'bars', kind: 'rows', of: 'papers.bar', label: '견줄 막대', help: '영수증에서만 보여요. 맨 아래 막대가 이번 것이에요' },
@@ -1917,6 +1918,9 @@ const FIELDS = {
     { k: 'seal', kind: 'tpl', label: '증명서 — 봉랍의 글', help: '두 낱말이면 두 줄로 나뉘어요', ex: '채무 말소' },
     { k: 'old', kind: 'obj', of: 'papers.old', label: '증명서 — 먼저 나와 찢기는 종이', help: '도장이 이 종이에 찍힌 뒤 찢겨요' },
     { k: 'photo', kind: 'obj', of: 'papers.photo', label: '증명서 — 사진' },
+    { k: 'ink', kind: 'tpl', label: '일력 — 글씨 색', help: 'red · blue · pink 중 하나예요. 안 적으면 red예요', ex: '{day_kind == "birthday" ? "pink" : "red"}' },
+    { k: 'fall', kind: 'tpl', label: '일력 — 흩날리는 것', help: 'petal 꽃잎 · leaf 낙엽 · snow 눈 · drop 물방울 · spark 색종이 · star 별 중 하나예요', ex: 'leaf' },
+    { k: 'lamps', kind: 'expr', label: '일력 — 등불을 거는 조건', ex: 'day_kind == "festival"' },
   ] },
   'papers.row': { title: '줄', f: [
     { k: 'label', kind: 'tpl', label: '이름', ex: '출하' },
@@ -2179,6 +2183,57 @@ const FIELDS = {
     { k: 'startText', kind: 'tpl', label: '[시작]이 보낼 말', ex: '시작' },
   ] },
 
+  // ── 달력 — 이름 · 아이콘 · 일정 목록 · 옛 날짜 칸은 [달력] 탭과 검사기가 맡는다 ──
+  calendar: { title: '달력', open: OPEN, f: [
+    { k: 'soon', kind: 'num', def: 7, label: '며칠 앞까지 AI에게 알릴까', help: '이만큼 안에 오는 날과 약속이 day_soon에 담겨요. 0이면 안 담아요' },
+    { k: 'marks', kind: 'rows', of: 'calendar.mark', label: '날' },
+    { k: 'counts', kind: 'rows', of: 'calendar.count', label: '계산으로 나오는 날', help: '납품 마지막 날처럼 며칠 뒤인지 식으로 정하는 날이에요' },
+    { k: 'picks', kind: 'rows', of: 'calendar.pick', label: '유저가 정하는 날', help: '달력에서 날을 누르면 이 단추가 나와요. 내 생일에 쓰면 좋아요' },
+    { k: 'peek', kind: 'obj', of: 'calendar.peek', label: '앞날 칸의 작은 그림', help: '일기예보를 넣기 좋아요' },
+  ] },
+  'calendar.mark': { title: '날', open: OPEN, f: [
+    { k: 'id', kind: 'text', label: '내부 ID', help: '영문으로 적어요. 적으면 조건식이 day_id로 읽고 메인 AI도 그날을 알아요', ex: 'harvest' },
+    { k: 'icon', kind: 'icon', label: '아이콘', ex: '🌾' },
+    { k: 'kind', kind: 'pick', label: '종류', of: [['festival', '축제'], ['holiday', '휴일'], ['birthday', '생일'], ['small', '기념일']] },
+    { k: 'nth', kind: 'num', label: '몇째 요일', help: '요일과 같이 적어요. 셋째 토요일이면 3, 마지막이면 -1이에요' },
+    { k: 'days', kind: 'num', def: 1, label: '며칠 이어지나' },
+    { k: 'skip', kind: 'weekday', label: '건너뛸 요일', help: '이 요일에 걸리면 다음 날로 미뤄요. 대체 휴일이에요' },
+    { k: 'on', kind: 'var', of: ['text'], label: '날짜를 담은 변수', help: '값은 08-09나 2187-05-13처럼 적어요. 해까지 적으면 그해부터 해마다 와요' },
+    { k: 'plus', kind: 'num', label: '그날부터 며칠 뒤 한 번', help: '100일 기념에 써요. 위의 변수에 해까지 적혀 있어야 해요', ex: '100' },
+    { k: 'first', kind: 'text', label: '바로 그날에 보일 이름', help: '태어난 그날처럼 처음 한 번만 보이는 이름이에요', ex: '카나타 탄생' },
+    { k: 'when', kind: 'expr', label: '있는 조건', ex: 'kanata_in' },
+    { k: 'tell', kind: 'tpl', label: '그날 AI에게 줄 한 줄', help: '안 적으면 날짜 메모가 가요', ex: '광장에서 마을 사람들과 상을 차린다' },
+    { k: 'perks', kind: 'tpls', label: '그날 달라지는 것', help: '달력에서 그날을 누르면 보여요. 규칙은 따로 만들어야 해요', ex: ['간식 효과가 두 배'] },
+    { k: 'lead', kind: 'obj', of: 'calendar.lead', label: '앞에 걸치는 띠', help: '그날까지 이어지는 기간이에요. 조건식은 lead_id로 읽어요' },
+  ] },
+  'calendar.lead': { title: '앞에 걸치는 띠', f: [
+    { k: 'label', kind: 'text', label: '이름', ex: '명절 대목' },
+    { k: 'weekday', kind: 'weekday', label: '이 요일부터', help: '그날 앞의 이 요일을 거꾸로 세요' },
+    { k: 'count', kind: 'num', def: 1, label: '몇 번 앞의 요일부터', ex: '2' },
+    { k: 'days', kind: 'num', label: '며칠 앞부터', help: '요일 대신 날 수로 정할 때 적어요', ex: '14' },
+    { k: 'note', kind: 'text', label: '설명', ex: '일요일 장터에서 꿀에 웃돈' },
+    { k: 'peak', kind: 'text', label: '그 요일 칸에 적을 말', ex: '웃돈' },
+    { k: 'short', kind: 'text', label: '한 해 보기에 붙일 말', ex: '꿀' },
+  ] },
+  'calendar.count': { title: '계산으로 나오는 날', f: [
+    { k: 'label', kind: 'text', need: true, label: '이름', ex: '납품 마지막 날' },
+    { k: 'icon', kind: 'icon', label: '아이콘', ex: '🚚' },
+    { k: 'in', kind: 'calc', need: true, label: '며칠 뒤', help: '오늘이면 0이에요', ex: 'tank_left' },
+    { k: 'every', kind: 'num', label: '며칠마다 되풀이', ex: '7' },
+    { k: 'when', kind: 'expr', label: '보이는 조건', ex: 'order_left > 0' },
+  ] },
+  'calendar.pick': { title: '유저가 정하는 날', f: [
+    { k: 'label', kind: 'text', need: true, label: '이름', ex: '내 생일' },
+    { k: 'icon', kind: 'icon', label: '아이콘', ex: '🎂' },
+    { k: 'var', kind: 'var', of: ['text'], need: true, label: '날짜를 담을 변수' },
+    { k: 'year', kind: 'bool', label: '해까지 적기', help: '100일이나 몇 주년을 셀 날이면 켜요' },
+    { k: 'when', kind: 'expr', label: '단추가 보이는 조건' },
+  ] },
+  'calendar.peek': { title: '앞날 칸의 작은 그림', f: [
+    { k: 'days', kind: 'num', def: 7, label: '며칠 앞까지' },
+    { k: 'icon', kind: 'calc', need: true, label: '그림을 고르는 식', help: '이 식에서 ahead는 며칠 뒤인지예요. 오늘이면 0이에요', ex: 'ahead == 0 and weather == "비" ? "🌧️" : ""' },
+  ] },
+
   // ── 시간 체계 ──
   time: { title: '시간 체계', f: [
     { k: 'start', kind: 'text', need: true, label: '시작 시점', ex: '2026-04-01 07:30' },
@@ -2238,7 +2293,7 @@ const FIELDS = {
 };
 
 /** 최상위 키 → 절. 여기 없는 최상위 키는 이 표가 안 본다 */
-const ROOTS = ['party', 'stream', 'achievements', 'papers', 'messenger', 'schedule', 'vn', 'statusUI', 'time', 'assets'];
+const ROOTS = ['party', 'stream', 'achievements', 'papers', 'messenger', 'schedule', 'calendar', 'vn', 'statusUI', 'time', 'assets'];
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 
@@ -2474,9 +2529,24 @@ const SPEC = {
       '- `after`에 액션 id를 적으면 그 단추가 처리된 바로 뒤에 나옵니다. **누르기 전의 값은 이름 앞에 `was_`**를 붙여 읽습니다(`{was_bonus}`). 처리하면서 바뀌거나 0이 되는 값을 적을 때 쓰세요.',
       '- 모양은 드문 만큼 크게: 한 주의 정산은 `receipt`, 주문을 다 채운 것은 `box`, 중간에 조금 한 것은 `memo`(화면을 안 덮음), 한 판에 한 번뿐인 마무리만 `cert`. 날마다 누르는 단추에는 달지 마세요 — 금방 질립니다.',
       '- 도장은 `stamp`에 위에서부터 조건을 적고 맨 아래는 조건 없이 둡니다. 아쉬운 결과는 `tone: "blue"`. `badge`(금딱지)는 신기록처럼 특별할 때만 — `when`을 꼭 적으세요.',
+      '- `day`는 일력입니다 — 특별한 날 아침에 어제 장이 뜯기고 그날의 이름이 찍힙니다. `after` 없이 `when`과 `key`로 부르고, 제목에 그날의 이름을 적습니다. 축제에는 `lamps`(등불)와 `fall`(꽃잎 · 낙엽 · 눈)을.',
       '- 값이 0인 줄은 `when`으로 빼면 종이가 짧아집니다. 나누는 자리에는 `{ "line": true }`.',
     ],
     example: { papers: { on: true, items: [{ id: 'day_bill', look: 'receipt', after: ['sell_milk'], title: '우유 가게', sub: '{date}', rows: [{ label: '우유', value: '{was_milk}병' }, { line: true }, { label: '전에 있던 돈', value: '{was_gold}' }], total: { label: '지금', value: '{gold}' }, stamp: [{ when: 'gold > was_gold', text: '흑자' }, { text: '본전', tone: 'blue' }] }] } },
+  },
+  calendar: {
+    title: '한 해의 날 (calendar.marks의 새 칸)', roots: ['calendar'],
+    rules: [
+      '- 명절 · 축제 · 휴일 · 생일처럼 **그날 무슨 일이 일어나는 날**은 `marks`에 `id`(영문)와 `kind`("festival" · "holiday" · "birthday" · "small")를 같이 적으세요. `id`가 있어야 조건식과 메인 AI가 그날을 압니다. `icon` · `note`(화면 설명) · `tell`(그날 AI에게 갈 한 줄) · `perks`(그날 달라지는 것 — 보여 주기만)도 있습니다.',
+      '- 날짜: `month`+`dom`은 매년, `month`+`weekday`+`nth`는 "9월 셋째 토요일"(`nth: -1`은 마지막). `days`는 며칠 이어지나, `skip: "일"`은 그 요일에 걸리면 다음 날로(대체 휴일).',
+      '- 조건식: `day_id == "harvest"`(오늘) · `day_kind` · `day_no`(연휴 며칠째) · `day_next` · `day_next_in`(며칠 뒤) · `has(day_ids, "…")`(한 날에 둘이 겹칠 수 있으면). 그날의 일은 있던 기계로 만드세요 — `rules.events`의 `when`, 액션의 `when`, 하루 닫기의 식. **날만 적으면 표시뿐이고 아무 일도 안 일어납니다.**',
+      '- `lead`는 그날 앞의 기간(대목 · 준비 기간): `{ "label": "명절 대목", "weekday": "일", "count": 2 }`는 앞의 일요일 두 번부터. 조건식은 `lead_id == "harvest"`. 미리 보고 준비하는 재미가 달력을 펼치게 합니다.',
+      '- 날짜가 정해져 있지 않은 날은 글 변수에: `"on": "ann_birth"`(값 "2026-05-13" — 그해부터 해마다, "05-13" — 해마다). `"plus": 100`이면 그날부터 100일째 한 번. 태어난 순간 효과로 `year + "-" + month + "-" + dom`을 넣으면 생일이 저절로 적힙니다(`time.expose`에 셋이 있어야 합니다).',
+      '- 유저가 정할 날은 `picks`: `[{ "var": "my_birthday", "label": "내 생일", "icon": "🎂" }]`와 그 변수를 `on`으로 읽는 날 하나.',
+      '- 메인 AI에게는 `promptState.template`에 `{day_say}`(오늘)와 `{day_soon}`(며칠 안)을 넣어야 갑니다. 태블릿 봇이면 `party.tabs`에 `{ "panel": "calendar" }` 앱을, 그날 아침을 크게 알리려면 `papers`에 `look: "day"`(일력) 한 장을 `"when": "day_id != \\"\\"", "key": "day_id"`로 두세요.',
+      '- 한 해에 스무 날 안팎이면 충분합니다. 종류마다 하는 일을 하나로 정하고, 모르고 지나가도 손해는 없게 하세요.',
+    ],
+    example: { calendar: { label: '달력', icon: '📅', marks: [{ id: 'milk_day', label: '우유 축제', icon: '🥛', kind: 'festival', month: 6, weekday: '토', nth: 1, note: '광장에 우유 가게들이 모인다', tell: '광장에서 우유 축제가 열린다', perks: ['우유가 더 비싸게 팔린다'], lead: { label: '축제 대목', weekday: '일', count: 2 } }, { id: 'my_day', label: '내 생일', icon: '🎉', kind: 'birthday', on: 'my_birthday' }], picks: [{ var: 'my_birthday', label: '내 생일', icon: '🎂' }], counts: [{ label: '임대료', icon: '🧾', in: '(7 - elapsed % 7) % 7', every: 7 }] } },
   },
   rooms: {
     title: '정해 둔 톡방 (messenger.rooms)', roots: ['messenger'], rules: [],
@@ -2513,7 +2583,7 @@ const BASE = {
     { id: 'mood_ann', label: '앤의 기분', type: 'int', init: 50, min: 0, max: 100, desc: '앤의 기분. 다정한 장면 +1~3, 무심하거나 힘든 장면 -1~3' },
     { id: 'job_ann', label: '앤의 담당', type: 'enum', enum: ['우유', '가게'], init: '우유' }, { id: 'rest_ann', label: '앤의 쉬는 날', type: 'enum', enum: ['1일', '2일'], init: '1일' },
     { id: 'place', label: '장소', type: 'enum', enum: ['가게', '목장'], init: '가게', desc: '지금 장면이 있는 곳' }, { id: 'weather', label: '날씨', type: 'enum', enum: ['맑음', '비'], init: '맑음' },
-    { id: 'hard', label: '난이도', type: 'enum', enum: ['쉬움', '보통'], init: '보통' }, { id: 'started', label: '시작했음', type: 'bool', init: false, quiet: true },
+    { id: 'hard', label: '난이도', type: 'enum', enum: ['쉬움', '보통'], init: '보통' }, { id: 'started', label: '시작했음', type: 'bool', init: false, quiet: true }, { id: 'my_birthday', label: '내 생일', type: 'text', init: '', quiet: true },
     { id: 'skip_min', label: '흐른 분', type: 'int', init: 0, min: 0, max: 1440, desc: '이번 장면에서 흐른 분. 짧은 대화 5~15' },
   ],
   derived: [], rules: { onTurn: [], events: [] }, directives: [], actions: [],
@@ -2543,6 +2613,7 @@ const fightMod = require('./fight'); // 전투 안무 (v1.6.0) — checks[].figh
 const tabletMod = require('./tablet');
 const msgrMod = require('./messenger');
 const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — stream 절 검증
+const calMod = require('./calendar'); // 한 해의 날 (v1.65.0) — calendar의 새 칸
 const achMod = require('./achieve'); // 업적 (v1.63.0) — achievements 절 검증
 const paperMod = require('./papers'); // 결과 종이 (v1.64.0) — papers 절 검증
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 예약 이름 sec_<id>·종류·단계 검증
@@ -2787,6 +2858,7 @@ function validateSchema(schema) {
     allIds.add('today_job');
     if (Array.isArray(schema.schedule.crew)) for (const m of schema.schedule.crew) if (m && typeof m.id === 'string') allIds.add(`today_${m.id}`);   // 사람별 배정 (v1.30.0)
   }
+  if (tcfg && calMod.namesDays(schema)) for (const n of calMod.DAY_NAMES) allIds.add(n);   // 한 해의 날 (v1.65.0) — id가 있는 날이 하나라도 있으면
   // 시나리오 노출 (v0.90) — scn_act(막 id)·scn_label(라벨)·scn_turns(막 경과 턴).
   // 규칙·파생 검사보다 먼저 등록해야 `scn_act == "act2"` 같은 조건이 통과한다.
   if (schema.scenario != null && typeof schema.scenario === 'object' && !Array.isArray(schema.scenario)) {
@@ -3988,7 +4060,7 @@ function validateSchema(schema) {
           const p = `$.calendar.marks[${i}]`;
           if (!mk || typeof mk !== 'object') { err(p, '기념일은 객체여야 함'); return; }
           if (!mk.label || typeof mk.label !== 'string' || !mk.label.trim()) err(p, '기념일 label 필요');
-          if (mk.month == null && mk.dom == null && mk.weekday == null) {
+          if (mk.on == null && mk.month == null && mk.dom == null && mk.weekday == null) {
             err(p, '언제인지가 없습니다 — month(월)·dom(일)·weekday(요일) 중 하나는 필요합니다 '
               + '(month+dom=매년, dom만=매달, weekday만=매주)');
           }
@@ -4361,6 +4433,7 @@ function validateSchema(schema) {
   });
   // ── stream (라이브 방송 v1.42.0 — 옵트인) — 검증은 stream.validateStream ──
   streamMod.validateStream(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, err, warn, checkExpr, checkTemplateRefs });
+  calMod.validateDays(schema, { varById, allIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr, checkTemplateRefs });   // 한 해의 날 (v1.65.0)
   achMod.validateAch(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, err, warn, checkExpr, checkTemplateRefs });   // 업적 (v1.63.0)
   paperMod.validatePapers(schema, { allIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr, checkTemplateRefs });   // 결과 종이 (v1.64.0)
   // ── vn (VN 무대 v1.29.0 — 옵트인) — 검증은 vn.validateVn ──
@@ -6951,7 +7024,7 @@ function renderVnMessage(content, ctx) {
       + '<span class="sim-vn-redo sim-hit sim-hitvn-redo">↻ 리롤</span></div></div>'
       + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}${' '.repeat((seat.gen || 0) % 10)}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
-      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
+      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ day: ctx.papers.pops.list.some((d) => d.look === 'day'),  stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
     pageHtml,
     '</div></div>',
     ctx.statusHtml,
@@ -7764,9 +7837,9 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   }
   if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
   if (t.panel != null) {
-    if (!['schedule', 'map', 'messenger', 'stream', 'achievements'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방) · 'stream'(📡 라이브 방송) · 'achievements'(🏅 업적)");
+    if (!['schedule', 'map', 'messenger', 'stream', 'achievements', 'calendar'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방) · 'stream'(📡 라이브 방송) · 'achievements'(🏅 업적) · 'calendar'(📅 달력)");
     else if (t.panel === 'messenger') { if (!Array.isArray(schema.messenger?.rooms) || !schema.messenger.rooms.length) err(`${p}.panel`, '톡방 앱에는 정해 둔 방(messenger.rooms)이 필요합니다'); }
-    else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'stream' ? 'stream이 없습니다 — 라이브 방송을 먼저 적으세요' : t.panel === 'achievements' ? 'achievements가 없습니다 — 업적을 먼저 적으세요' : t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
+    else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'stream' ? 'stream이 없습니다 — 라이브 방송을 먼저 적으세요' : t.panel === 'achievements' ? 'achievements가 없습니다 — 업적을 먼저 적으세요' : t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : t.panel === 'calendar' ? 'calendar가 없습니다 — 달력을 먼저 적으세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
     if (P.nav !== 'apps') warn(`${p}.panel`, "panel은 nav: 'apps'에서만 보입니다");
   }
   (Array.isArray(t.items) ? t.items : []).forEach((it, i) => { if (P.nav === 'apps') tplRef(it?.note, `${p}.items[${i}].note`); tplRef(it?.inject, `${p}.items[${i}].inject`); if (it?.group != null && typeof it.group !== 'string') err(`${p}.items[${i}].group`, 'group은 묶음 제목 글');
@@ -7848,7 +7921,125 @@ SimCore.define("calendar", function (require, module, exports) {
 // expire 규칙이 없는 목록만 elapsed(시작부터 경과일) 규약으로 간주한다.
 
 const { timeConfig, calendarOf, epochFrom, daysInMonth, MIN_PER_DAY, EPOCH_KEY, startOf } = require('./time');
-const { itemExpiry } = require('./expr');
+const { itemExpiry, evaluate, truthy } = require('./expr');
+
+// ── 한 해의 날 (v1.65.0) — 설계: docs/design-달력.md ──
+//   marks의 새 칸: id · icon · kind · nth(그 달의 몇째 요일, -1 = 마지막) · days(며칠) · skip(이 요일이면 다음 날로) · on(날짜를 담은 글 변수) · plus(그날부터 며칠 뒤 한 번)
+//     · first(on의 바로 그날에 보일 이름) · when · tell(그날 메인 AI에게) · perks(그날 달라지는 것 — 화면에만) · lead(앞에 걸치는 띠)
+//   id가 있는 날만 조건식(day_id …)과 메인 AI(day_say · day_soon)가 안다. 새 칸을 하나도 안 쓴 봇은 옛 달력 그대로다.
+const KINDS = ['festival', 'holiday', 'birthday', 'small'];
+const DAY_NAMES = ['day_id', 'day_ids', 'day_name', 'day_kind', 'day_no', 'day_note', 'day_next', 'day_next_id', 'day_next_in', 'lead_id', 'lead_name', 'day_say', 'day_soon'];
+const NEW_KEYS = ['id', 'icon', 'kind', 'nth', 'days', 'skip', 'on', 'plus', 'first', 'when', 'tell', 'perks', 'lead'];
+const CAPS = { MARKS: 160, DAYS: 14, LEAD: 60, SOON: 31, PEEK: 14, LINES: 5 };
+const NONE_AHEAD = 999;   // 다음 날이 없을 때의 day_next_in
+const filled = (x) => typeof x === 'string' && x.trim() !== '';
+const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
+const E = () => require('./engine');   // 서로 부르는 사이 — 쓸 때 부른다
+const marksOf = (c) => (Array.isArray(c?.marks) ? c.marks.filter((m) => isObj(m) && filled(m.label)) : []);
+const isNew = (m) => NEW_KEYS.some((k) => m[k] != null);
+/** 새 칸을 하나라도 쓴 달력인가 — 화면을 새것으로 그린다 */
+function richCalendar(schema) {
+  const c = calendarConfig(schema);
+  return !!c && (marksOf(c).some(isNew) || ['counts', 'picks'].some((k) => Array.isArray(c[k]) && c[k].length) || isObj(c.peek));
+}
+/** 조건식이 읽을 이름이 생기는 달력인가 */
+const namesDays = (schema) => isObj(schema?.calendar) && marksOf(schema.calendar).some((m) => filled(m.id));
+
+/** "2187-05-13" · "08-09" → { y|null, m, d }. 못 읽으면 null */
+function parseDay(v) {
+  const m = /^\s*(?:(\d{1,5})-)?(\d{1,2})-(\d{1,2})\s*$/.exec(typeof v === 'string' ? v : '');
+  if (!m) return null;
+  const o = { y: m[1] ? Number(m[1]) : null, m: Number(m[2]), d: Number(m[3]) };
+  return o.m >= 1 && o.m <= 12 && o.d >= 1 && o.d <= 31 ? o : null;
+}
+const dayText = (y, m, d) => `${y == null ? '' : `${y}-`}${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const dayOf = (cfg, y, m, d) => dayIdx(epochFrom({ y, m, d: Math.min(d, daysInMonth(y, m, cfg.calendar)), h: 0, mi: 0 }, cfg.calendar));
+const calAt = (cfg, day) => calendarOf(day * MIN_PER_DAY, cfg.calendar);
+
+/** 이 날에 시작하나 → null | { first?, n? }. n = 몇 해째(on에 해가 적혀 있을 때) */
+function startsOn(mk, c, day, cfg, vars) {
+  if (mk.on != null) {
+    const b = parseDay(vars?.[mk.on]);
+    if (!b) return null;
+    const born = b.y == null ? null : dayOf(cfg, b.y, b.m, b.d);
+    if (mk.plus != null) return born != null && day === born + Math.round(Number(mk.plus)) ? {} : null;
+    if (born != null && day < born) return null;
+    if (c.m !== b.m || c.d !== Math.min(b.d, daysInMonth(c.y, b.m, cfg.calendar))) return null;
+    if (born === day) return filled(mk.first) ? { first: true } : null;
+    return born == null ? {} : { n: c.y - b.y };
+  }
+  if (mk.month == null && mk.dom == null && mk.weekday == null) return null;
+  if ((mk.year != null && mk.year !== c.y) || (mk.month != null && mk.month !== c.m) || (mk.dom != null && mk.dom !== c.d)) return null;
+  if (mk.weekday != null && cfg.weekdays[c.wd] !== mk.weekday) return null;
+  if (mk.nth != null && (mk.weekday == null || (mk.nth === -1 ? c.d + 7 <= daysInMonth(c.y, c.m, cfg.calendar) : Math.ceil(c.d / 7) !== mk.nth))) return null;
+  return {};
+}
+/** 앞에 걸치는 띠가 시작하는 날 */
+function leadStart(cfg, lead, start) {
+  if (!isObj(lead)) return null;
+  if (filled(lead.weekday)) {
+    let left = Math.max(1, Math.min(8, Math.round(Number(lead.count)) || 1)), d = start;
+    if (!cfg.weekdays.includes(lead.weekday)) return null;
+    while (left > 0) { d--; if (cfg.weekdays[calAt(cfg, d).wd] === lead.weekday) left--; }
+    return d;
+  }
+  const n = Math.round(Number(lead.days));
+  return n >= 1 ? start - Math.min(n, CAPS.LEAD) : null;
+}
+/**
+ * [lo, hi]에 걸치는 날들 — when은 안 따진다. 차례는 시작하는 날, 같은 날이면 적은 순서.
+ * → [{ i(marks 자리), mk, days: [절대일…], start, first?, n?, lead: [시작, 그날] | null }]
+ */
+function daysIn(cfg, marks, vars, lo, hi) {
+  const out = [], back = CAPS.DAYS * 2, fore = marks.some((m) => m.lead) ? CAPS.LEAD : 0;
+  for (let day = lo - back; day <= hi + fore; day++) {
+    const c = calAt(cfg, day);
+    marks.forEach((mk, i) => {
+      const hit = startsOn(mk, c, day, cfg, vars);
+      if (!hit) return;
+      const len = hit.first ? 1 : Math.max(1, Math.min(CAPS.DAYS, Math.round(Number(mk.days)) || 1)), skip = filled(mk.skip) && !hit.first ? mk.skip : null, days = [];
+      for (let d = day, guard = 0; days.length < len && guard < CAPS.DAYS * 2; d++, guard++) if (cfg.weekdays[calAt(cfg, d).wd] !== skip) days.push(d);
+      if (!days.length) return;
+      const a = hit.first ? null : leadStart(cfg, mk.lead, days[0]);
+      if (days[days.length - 1] < lo || (days[0] > hi && (a == null || a > hi))) return;
+      out.push({ i, mk, days, start: days[0], ...hit, lead: a == null ? null : [a, days[0]] });
+    });
+  }
+  return out.sort((x, y) => x.start - y.start || x.i - y.i);
+}
+const say = (text, ev) => String(text ?? '').replace(/\{n\}/g, ev.n ?? '').trim();
+const nameOf = (ev) => (ev.first ? say(ev.mk.first, ev) : say(ev.mk.label, ev));
+
+const memo = new WeakMap();   // calendar 절 → { key, list }. 조건식마다 한 해를 다시 세지 않게
+function yearAhead(schema, cfg, vars, today) {
+  const marks = marksOf(schema.calendar).filter((m) => filled(m.id)), key = `${today}|${JSON.stringify(marks)}|${marks.map((m) => (m.on ? vars?.[m.on] ?? '' : '')).join('|')}`;
+  const had = memo.get(schema.calendar);
+  if (had?.key === key) return had.list;
+  const list = daysIn(cfg, marks, vars, today, today + 400);
+  memo.set(schema.calendar, { key, list });
+  return list;
+}
+/** 조건식과 메인 AI가 읽는 값 한 벌. look = 그 자리의 조회기 */
+function dayValues(schema, vars, look) {
+  const cfg = timeConfig(schema);
+  if (!cfg || !namesDays(schema)) return null;
+  const today = dayIdx(Number(vars?.[EPOCH_KEY] ?? cfg.startEpoch)), known = new Map();
+  const on = (ev) => { if (!filled(ev.mk.when)) return true; if (!known.has(ev.i)) { let v = false; try { v = truthy(evaluate(ev.mk.when, look, null)); } catch { v = false; } known.set(ev.i, v); } return known.get(ev.i); };
+  const all = yearAhead(schema, cfg, vars, today).filter((ev) => !ev.first), now = all.filter((ev) => ev.days.includes(today) && on(ev)).sort((a, b) => a.i - b.i);
+  const next = all.find((ev) => ev.start > today && on(ev)), lead = all.find((ev) => ev.lead && ev.lead[0] <= today && today <= ev.lead[1] && on(ev)), top = now[0];
+  const put = (text, ev) => { try { return String(E().renderTemplate(say(text, ev), look)).trim(); } catch { return ''; } };
+  const when = (d) => { const c = calAt(cfg, d); return `${c.m}월 ${c.d}일(${cfg.weekdays[c.wd]})`; };
+  const plans = plansOf(schema, vars, today, cfg), soon = Math.max(0, Math.min(CAPS.SOON, Math.round(Number(schema.calendar.soon ?? 7)) || 0));
+  return {
+    day_id: top?.mk.id ?? '', day_ids: now.map((ev) => ev.mk.id), day_name: top ? nameOf(top) : '', day_kind: top?.mk.kind ?? '', day_no: top ? top.days.indexOf(today) + 1 : 0, day_note: top ? say(top.mk.note, top) : '',
+    day_next: next ? nameOf(next) : '', day_next_id: next?.mk.id ?? '', day_next_in: next ? next.start - today : NONE_AHEAD,
+    lead_id: lead?.mk.id ?? '', lead_name: lead ? (filled(lead.mk.lead.label) ? lead.mk.lead.label.trim() : `${nameOf(lead)} 대목`) : '',
+    day_say: [...now.map((ev) => { const t = put(ev.mk.tell ?? ev.mk.note, ev); return `${nameOf(ev)}${ev.days.length > 1 ? `(${ev.days.length}일 연휴의 ${ev.days.indexOf(today) + 1}일째)` : ''}${t ? ` — ${t}` : ''}`; }), ...plans.filter((p) => p.day === today).map((p) => `약속 「${p.label}」`)].join(' / '),
+    day_soon: soon ? [...all.filter((ev) => ev.start > today && ev.start <= today + soon && on(ev)).map((ev) => [ev.start, nameOf(ev)]), ...plans.filter((p) => p.day > today && p.day <= today + soon).map((p) => [p.day, `약속 「${p.label}」`])]
+      .sort((a, b) => a[0] - b[0]).slice(0, CAPS.LINES).map(([d, n]) => `${when(d)} ${n}`).join(' · ') : '',
+    _top: top, _next: next, _lead: lead,   // 화면이 쓴다 — 조건식은 못 읽는다
+  };
+}
 
 function dayIdx(epochMin) { return Math.floor(epochMin / MIN_PER_DAY); }
 
@@ -7885,6 +8076,18 @@ function expireNow(schema, state, listId) {
 // 의뢰판과 목록을 같이 쓰는 봇(아틀리에)에서 이 항목이 맡은 의뢰인가 (v1.59.0) — 맞으면 그 의뢰판의 이름. 달력의 ✕ 한 번이 의뢰를 벌점도 알림도 없이 지웠다
 const questOwner = (schema, listId, item) => require('./quest').ownerOf(schema, listId, item);
 
+/** 일정 목록의 항목마다 어느 날인가 → [{ day, label, item }] */
+function plansOf(schema, vars, todayDay, cfg) {
+  const id = schema.calendar?.list;
+  if (!id) return [];
+  const items = vars?.[id] ?? (schema.vars || []).find((v) => v?.id === id)?.init ?? [], now = expireNow(schema, { vars }, id), startDay = dayIdx(startOf(cfg, vars)), out = [];
+  for (const it of Array.isArray(items) ? items : []) {
+    const D = itemExpiry(it);
+    if (D != null) out.push({ day: now != null ? todayDay + Math.round(D - now) : startDay + Math.round(D), label: planLabel(it), item: String(it) });
+  }
+  return out;
+}
+
 /**
  * 한 달치 그리기 재료. 상태를 바꾸지 않는다.
  * opts { year, month } — 생략하면 오늘이 든 달.
@@ -7902,7 +8105,6 @@ function monthView(schema, state, opts = {}) {
   const m = opts.month ?? today.m;
   const dim = daysInMonth(y, m, cfg.calendar);
   const todayDay = dayIdx(epoch);
-  const startDay = dayIdx(startOf(cfg, state.vars));
   const absOf = (d) => dayIdx(epochFrom({ y, m, d, h: 0, mi: 0 }, cfg.calendar));
   const byId = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
 
@@ -7914,16 +8116,9 @@ function monthView(schema, state, opts = {}) {
   };
 
   // ① 일정 (calendar.list) — 유저·AI가 등록한 항목
-  if (c.list) {
-    const items = state.vars?.[c.list] ?? byId[c.list]?.init ?? [];
-    const now = expireNow(schema, state, c.list);
-    for (const it of (Array.isArray(items) ? items : [])) {
-      const D = itemExpiry(it);
-      if (D == null) continue;   // 기한 없는 항목은 달력에 못 앉는다 (목록에는 그대로 있다)
-      const absDay = now != null ? todayDay + Math.round(D - now) : startDay + Math.round(D);
-      const held = questOwner(schema, c.list, it);
-      put(absDay, { kind: 'plan', label: planLabel(it), item: String(it), ...(held ? { held } : {}) });
-    }
+  for (const p of plansOf(schema, state.vars, todayDay, cfg)) {   // 기한 없는 항목은 달력에 못 앉는다 (목록에는 그대로 있다)
+    const held = questOwner(schema, c.list, p.item);
+    put(p.day, { kind: 'plan', label: p.label, item: p.item, ...(held ? { held } : {}) });
   }
   // ② 기한 (다른 목록의 @기한 — 계약 만료·버프 종료가 달력에 저절로 보인다)
   for (const rule of (schema.rules?.onTurn || [])) {
@@ -7941,13 +8136,35 @@ function monthView(schema, state, opts = {}) {
   }
 
   const marks = Array.isArray(c.marks) ? c.marks : [];
+  // ④ 한 해의 날 · 계산으로 나오는 날 · 앞날의 그림 (v1.65.0)
+  const rich = richCalendar(schema), leads = new Map(), peeks = new Map();
+  if (rich) {
+    const look = E().makeLookup(schema, state.vars), yes = (w) => { if (!filled(w)) return true; try { return truthy(evaluate(w, look, null)); } catch { return false; } };
+    const lo = absOf(1), hi = absOf(dim), fresh = marks.filter((mk) => isObj(mk) && filled(mk.label) && isNew(mk)), seen = new Map();
+    const evs = daysIn(cfg, fresh, state.vars, lo, hi).filter((ev) => { if (!seen.has(ev.i)) seen.set(ev.i, yes(ev.mk.when)); return seen.get(ev.i); });
+    for (const ev of [...evs].sort((a, b) => a.i - b.i)) {
+      ev.days.forEach((d, i) => put(d, { kind: 'mark', type: ev.mk.kind ?? 'small', label: nameOf(ev), note: say(ev.mk.note, ev) || null, icon: ev.mk.icon ?? '', id: ev.first ? null : ev.mk.id ?? null, no: i + 1, of: ev.days.length, ...(Array.isArray(ev.mk.perks) && !ev.first ? { perks: ev.mk.perks.filter(filled).map((t) => { try { return String(E().renderTemplate(say(t, ev), look)).trim(); } catch { return t; } }).filter(Boolean) } : {}), ...(ev.first ? { first: true } : {}) }));
+      if (ev.lead) for (let d = Math.max(lo, ev.lead[0]); d <= Math.min(hi, ev.lead[1]); d++) if (!leads.has(d)) leads.set(d, { id: ev.mk.id ?? null, label: filled(ev.mk.lead.label) ? ev.mk.lead.label.trim() : `${nameOf(ev)} 대목`, name: nameOf(ev), head: d === ev.lead[0], tail: d === ev.lead[1], peak: filled(ev.mk.lead.weekday) && cfg.weekdays[calAt(cfg, d).wd] === ev.mk.lead.weekday, peakSay: ev.mk.lead.peak ?? '', note: ev.mk.lead.note ?? '' });
+    }
+    for (const k of Array.isArray(c.counts) ? c.counts : []) {
+      if (!isObj(k) || !filled(k.label) || !yes(k.when)) continue;
+      let n; try { n = Number(typeof k.in === 'number' ? k.in : evaluate(k.in, look, null)); } catch { continue; }
+      const step = Math.round(Number(k.every)) || 0;
+      if (!Number.isFinite(n) || n < 0) continue;
+      for (let d = todayDay + Math.round(n), i = 0; d <= hi && i < 60; d += step, i++) { if (d >= lo) put(d, { kind: 'count', label: k.label.trim(), icon: k.icon ?? '' }); if (step < 1) break; }
+    }
+    if (isObj(c.peek)) {
+      const n = Math.max(1, Math.min(CAPS.PEEK, Math.round(Number(c.peek.days ?? 7)) || 7));
+      for (let i = 0; i < n; i++) { const d = todayDay + i; if (d < lo || d > hi) continue; try { const v = evaluate(c.peek.icon, (x) => (x === 'ahead' ? i : look(x)), null); if (v !== '' && v != null) peeks.set(d, String(v)); } catch { /* 그림 하나 없는 셈 */ } }
+    }
+  }
   const cells = [];
   for (let d = 1; d <= dim; d++) {
     const wd = calendarOf(epochFrom({ y, m, d, h: 0, mi: 0 }, cfg.calendar), cfg.calendar).wd;
     const cellMarks = [];
     // ③ 제작자 기념일 — 적힌 성분이 전부 맞아야 그 칸 (month+dom=매년, dom만=매달, weekday만=매주)
     for (const mk of marks) {
-      if (!mk || !mk.label) continue;
+      if (!mk || !mk.label || isNew(mk)) continue;   // 새 칸을 쓴 것은 위에서
       if (mk.year != null && mk.year !== y) continue; // 1회 지정(연도) — 편집기가 쓰는데 엔진이 안 읽어 매년 반복되던 것 (v1.14.9)
       if (mk.month != null && mk.month !== m) continue;
       if (mk.dom != null && mk.dom !== d) continue;
@@ -7960,6 +8177,7 @@ function monthView(schema, state, opts = {}) {
       dom: d, weekday: wd,
       today: y === today.y && m === today.m && d === today.d,
       marks: cellMarks,
+      ...(rich ? { day: absOf(d), lead: leads.get(absOf(d)) ?? null, peek: peeks.get(absOf(d)) ?? '' } : {}),
     });
   }
 
@@ -7971,7 +8189,46 @@ function monthView(schema, state, opts = {}) {
     prev: m <= 1 ? { year: y - 1, month: 12 } : { year: y, month: m - 1 },
     next: m >= 12 ? { year: y + 1, month: 1 } : { year: y, month: m + 1 },
     cells,
+    ...(rich ? { rich: true, todayDay } : {}),
   };
+}
+
+/** 한 해를 열두 달로 — 게임을 시작한 달부터. 새 칸을 쓴 날과 해마다 오는 옛 표시만 */
+function yearView(schema, state) {
+  const c = calendarConfig(schema);
+  if (!c) return null;
+  const cfg = timeConfig(schema), epoch = Number(state.vars?.[EPOCH_KEY] ?? cfg.startEpoch), now = calendarOf(epoch, cfg.calendar), first = calendarOf(startOf(cfg, state.vars), cfg.calendar).m;
+  const y0 = now.m >= first ? now.y : now.y - 1, lo = dayOf(cfg, y0, first, 1), hi = dayOf(cfg, y0 + 1, first, 1) - 1, look = E().makeLookup(schema, state.vars), seen = new Map();
+  const yes = (ev) => { if (!filled(ev.mk.when)) return true; if (!seen.has(ev.i)) { let v = false; try { v = truthy(evaluate(ev.mk.when, look, null)); } catch { v = false; } seen.set(ev.i, v); } return seen.get(ev.i); };
+  const evs = daysIn(cfg, marksOf(c).filter((m) => isNew(m) || m.month != null), state.vars, lo, hi).filter((ev) => ev.start >= lo && ev.start <= hi && yes(ev));
+  const months = Array.from({ length: 12 }, (_, i) => { const m = (first - 1 + i) % 12 + 1, y = m >= first ? y0 : y0 + 1; return { year: y, month: m, now: y === now.y && m === now.m, past: y * 12 + m < now.y * 12 + now.m, items: [] }; });
+  for (const ev of evs) { const d = calAt(cfg, ev.start), box = months.find((x) => x.year === d.y && x.month === d.m); if (box) box.items.push({ dom: d.d, label: nameOf(ev), icon: ev.mk.icon ?? '', type: ev.mk.kind ?? 'small', of: ev.days.length, lead: isObj(ev.mk.lead) ? ev.mk.lead.short ?? '' : '' }); }
+  return { months };
+}
+
+/** 달력 화면 한 벌 (calview.js) — ym 보고 있는 달, dom 고른 날(없으면 오늘 · 그 달의 첫 특별한 날) */
+function calView(schema, state, { ym = null, dom = null } = {}) {
+  const month = monthView(schema, state, ym ?? {});
+  if (!month) return null;
+  const v = dayValues(schema, state.vars, E().makeLookup(schema, state.vars)), t = month.todayDay ?? 0, c = calendarConfig(schema), cells = month.cells;
+  const sel = cells.find((x) => x.dom === dom) ?? cells.find((x) => x.today) ?? cells.find((x) => x.marks.some((m) => m.type)) ?? cells[0];
+  const top = v?._top, next = v?._next, lead = v?._lead, icon = (ev) => (ev?.mk.icon ? `${ev.mk.icon} ` : '');
+  const strip = top || next ? { text: top ? `${icon(top)}${nameOf(top)} — 오늘` : `${icon(next)}${nameOf(next)} ${v.day_next_in}일 뒤`, note: lead ? `지금 ${v.lead_name}${filled(lead.mk.lead.note) ? ` — ${lead.mk.lead.note}` : ''}` : say((top ?? next).mk.note, top ?? next) } : null;
+  const kinds = [...new Set(marksOf(c).filter(isNew).map((m) => m.kind ?? 'small'))];
+  return { month, today: t, sel, strip, picks: picksFor(schema, state, { year: month.year, month: month.month, dom: sel.dom }), kinds, hasLead: marksOf(c).some((m) => m.lead), counts: [...new Map((c.counts || []).filter(isObj).map((k) => [k.label, { label: k.label, icon: k.icon ?? '' }])).values()] };
+}
+
+/** 유저가 날을 골라 적는 단추들 — 이 날에 이미 적혀 있으면 on */
+function picksFor(schema, state, { year, month, dom }) {
+  const c = calendarConfig(schema), look = c && E().makeLookup(schema, state.vars);
+  return (Array.isArray(c?.picks) ? c.picks : []).map((p, i) => ({ p, i })).filter(({ p }) => isObj(p) && filled(p.var) && filled(p.label)).filter(({ p }) => { if (!filled(p.when)) return true; try { return truthy(evaluate(p.when, look, null)); } catch { return false; } })
+    .map(({ p, i }) => { const b = parseDay(state.vars?.[p.var]); return { i, label: p.label.trim(), icon: p.icon ?? '', on: !!b && b.m === month && b.d === dom && (b.y == null || p.year !== true || b.y === year), at: b ? `${b.m}월 ${b.d}일` : '' }; });
+}
+/** 고른 날을 변수에 — 같은 날을 또 누르면 지운다. 바뀔 값만 돌려준다 (적용은 호스트) */
+function pickDay(schema, state, i, { year, month, dom }) {
+  const c = calendarConfig(schema), p = c?.picks?.[i], now = c && picksFor(schema, state, { year, month, dom }).find((x) => x.i === i);
+  if (!now) return { ok: false, reason: '정할 수 없는 날이에요' };
+  return { ok: true, id: p.var, value: now.on ? '' : dayText(p.year === true ? year : null, month, dom), label: now.label, off: now.on };
 }
 
 /**
@@ -8023,7 +8280,128 @@ function removePlan(schema, state, item) {
   return { ok: true, listId: c.list, item: String(item) };
 }
 
-module.exports = { calendarConfig, calendarButtonSpec, monthView, addPlan, removePlan, planLabel };
+// ── 검증 · 변수 쓰임 (v1.65.0의 칸) — 옛 칸은 validate.js가 본다 ──
+function validateDays(schema, { varById, allIds, err, warn, checkExpr, checkTemplateRefs }) {
+  const c = schema.calendar, P = '$.calendar', cfg = timeConfig(schema);
+  if (!isObj(c)) return;
+  const ids = new Set([...allIds].filter((n) => !DAY_NAMES.includes(n))), seen = new Set(), week = cfg?.weekdays || [];
+  const expr = (x, at, more = []) => { if (x == null || typeof x === 'number') return; if (!filled(x)) err(at, '표현식 문자열이어야 해요'); else checkExpr(x, at, more.length ? new Set([...ids, ...more]) : ids, err, { allowRand: false }); };   // 달력의 식은 day_*를 못 읽는다 — 서로 물고 돈다
+  const text = (x, at) => { if (x != null && typeof x !== 'string') err(at, '문자열이어야 해요'); };
+  const whole = (x, at, lo, hi, what) => { if (x != null && !(Number.isInteger(x) && x >= lo && x <= hi)) err(at, `${what} ${lo}~${hi} 정수예요`); };
+  const day = (x, at) => { if (x != null && cfg && !week.includes(x)) err(at, `'${x}'는 요일 이름이 아니에요 — 이 봇의 요일: ${week.join(', ')}`); };
+  (Array.isArray(c.marks) ? c.marks : []).forEach((m, i) => {
+    if (!isObj(m)) return;
+    const at = `${P}.marks[${i}]`;
+    if (m.id != null) { if (!filled(m.id) || !/^[A-Za-z_]\w*$/.test(m.id)) err(`${at}.id`, 'id는 영문으로 적어요 — 조건식이 day_id로 읽어요'); else if (seen.has(m.id)) err(`${at}.id`, `같은 id '${m.id}'가 둘이에요`); else seen.add(m.id); }
+    if (m.kind != null && !KINDS.includes(m.kind)) err(`${at}.kind`, `kind는 ${KINDS.join(' · ')} 중 하나예요`);
+    if (m.nth != null) { if (!(m.nth === -1 || (Number.isInteger(m.nth) && m.nth >= 1 && m.nth <= 5))) err(`${at}.nth`, 'nth는 1~5나 -1(마지막)이에요'); if (m.weekday == null) err(`${at}.nth`, 'nth는 weekday와 같이 적어요 — 그 달의 몇째 무슨 요일인가'); if (m.dom != null) warn(`${at}.nth`, 'dom과 nth를 같이 적으면 둘 다 맞는 해에만 와요'); if (m.nth === 5) warn(`${at}.nth`, '다섯째 요일이 없는 달이 많아요 — 마지막이면 -1을 적어요'); }
+    whole(m.days, `${at}.days`, 1, CAPS.DAYS, '이어지는 날은'); day(m.skip, `${at}.skip`);
+    for (const k of ['icon', 'first', 'tell']) text(m[k], `${at}.${k}`);
+    if (m.perks != null && (!Array.isArray(m.perks) || m.perks.some((x) => typeof x !== 'string'))) err(`${at}.perks`, 'perks는 글의 배열이에요'); else (m.perks || []).forEach((x, j) => checkTemplateRefs(x.replace(/\{n\}/g, ''), `${at}.perks[${j}]`, ids, err));
+    if (m.on != null) { const v = varById[m.on]; if (!v) err(`${at}.on`, `날짜를 담을 변수 '${m.on}'가 vars에 없어요`); else if (v.type !== 'text') err(`${at}.on`, `날짜를 담는 변수는 글(text)이어야 해요 (지금: ${v.type})`); for (const k of ['month', 'dom', 'weekday', 'nth', 'year']) if (m[k] != null) warn(`${at}.${k}`, `on을 적으면 날짜는 그 변수가 정해요 — ${k}는 안 읽어요`); }
+    if (m.plus != null) { if (m.on == null) err(`${at}.plus`, 'plus는 on과 같이 적어요 — 그 날짜부터 며칠 뒤'); whole(m.plus, `${at}.plus`, 1, 3650, '며칠 뒤는'); }
+    if (m.first != null && (m.on == null || m.plus != null)) warn(`${at}.first`, 'first는 on에 해까지 적힌 날에만 쓰여요');
+    expr(m.when, `${at}.when`);
+    if (filled(m.tell)) checkTemplateRefs(m.tell.replace(/\{n\}/g, ''), `${at}.tell`, ids, err);
+    if (m.tell != null && m.id == null) warn(`${at}.tell`, 'id가 없는 날은 AI에게 안 가요 — id를 적어 주세요');
+    if (m.lead != null) { if (!isObj(m.lead)) err(`${at}.lead`, 'lead는 { label, weekday, count } 나 { label, days } 예요'); else { for (const k of ['label', 'short', 'note', 'peak']) text(m.lead[k], `${at}.lead.${k}`); day(m.lead.weekday, `${at}.lead.weekday`); whole(m.lead.count, `${at}.lead.count`, 1, 8, '몇 번 앞은'); whole(m.lead.days, `${at}.lead.days`, 1, CAPS.LEAD, '며칠 앞은'); if (m.lead.weekday == null && m.lead.days == null) err(`${at}.lead`, '언제부터인지가 없어요 — weekday와 count, 또는 days를 적어요'); } }
+  });
+  if (Array.isArray(c.marks) && c.marks.length > CAPS.MARKS) err(`${P}.marks`, `날은 ${CAPS.MARKS}개까지예요`);
+  whole(c.soon, `${P}.soon`, 0, CAPS.SOON, '며칠 앞까지는');
+  for (const [k, f] of [['counts', (x, at) => { if (!filled(x.label)) err(`${at}.label`, '이름을 적어요'); text(x.icon, `${at}.icon`); if (x.in == null) err(`${at}.in`, '며칠 뒤인지 적어요'); expr(x.in, `${at}.in`); expr(x.when, `${at}.when`); whole(x.every, `${at}.every`, 1, 366, '며칠마다는'); }],
+    ['picks', (x, at) => { if (!filled(x.label)) err(`${at}.label`, '단추에 적을 이름이 필요해요'); text(x.icon, `${at}.icon`); const v = varById[x.var]; if (!v) err(`${at}.var`, `변수 '${x.var}'가 vars에 없어요`); else if (v.type !== 'text') err(`${at}.var`, '날짜를 담는 변수는 글(text)이어야 해요'); expr(x.when, `${at}.when`); if (x.year != null && typeof x.year !== 'boolean') err(`${at}.year`, 'year는 true/false예요'); }]]) {
+    if (c[k] == null) continue;
+    if (!Array.isArray(c[k])) err(`${P}.${k}`, `${k}는 배열이에요`); else c[k].forEach((x, i) => { const at = `${P}.${k}[${i}]`; if (!isObj(x)) err(at, '객체여야 해요'); else f(x, at); });
+  }
+  if (c.peek != null) { if (!isObj(c.peek)) err(`${P}.peek`, 'peek는 { days, icon } 이에요'); else { whole(c.peek.days, `${P}.peek.days`, 1, CAPS.PEEK, '며칠은'); if (!filled(c.peek.icon)) err(`${P}.peek.icon`, '앞날에 보일 그림을 고르는 식이 필요해요'); else expr(c.peek.icon, `${P}.peek.icon`, ['ahead']); } }
+  if (namesDays(schema)) for (const n of DAY_NAMES) if (varById[n] || (schema.derived || []).some((d) => d?.id === n)) warn(P, `'${n}'라는 변수가 이미 있어서 달력의 값이 가려져요 — 다른 id를 권해요`);
+}
+/** 식 · 글 · 변수를 쓰는 자리를 차례로 부른다 — 편집기의 변수 쓰임 · 삭제 막기 */
+function calRefs(c, { ex, tpl, id }) {
+  if (!isObj(c)) return;
+  if (c.list) id(c.list, '일정 목록');
+  for (const m of Array.isArray(c.marks) ? c.marks : []) if (isObj(m)) { const at = m.label || '날'; ex(m.when, at); tpl(m.tell, at); for (const t of Array.isArray(m.perks) ? m.perks : []) tpl(t, at); if (m.on) id(m.on, at); }
+  for (const k of Array.isArray(c.counts) ? c.counts : []) if (isObj(k)) { ex(k.in, k.label || '계산한 날'); ex(k.when, k.label || '계산한 날'); }
+  for (const p of Array.isArray(c.picks) ? c.picks : []) if (isObj(p)) { id(p.var, p.label || '날 정하기'); ex(p.when, p.label || '날 정하기'); }
+  if (isObj(c.peek)) ex(c.peek.icon, '앞날 그림');
+}
+
+module.exports = { KINDS, DAY_NAMES, CAPS, NONE_AHEAD, calendarConfig, calendarButtonSpec, richCalendar, namesDays, parseDay, dayText, daysIn, dayValues, monthView, yearView, calView, picksFor, pickDay, addPlan, removePlan, planLabel, validateDays, calRefs };
+
+});
+
+SimCore.define("calview", function (require, module, exports) {
+// 📅 달력 — 그림 (v1.65.0). 달 · 한 해 두 화면. 규칙은 calendar.js. 설계: docs/design-달력.md §5, 모양: 바이오로이드/시안/달력-시안.html
+//   태블릿의 앱과 따로 뜨는 패널이 같은 HTML을 쓴다. 클릭은 어댑터(calBody)가 data-scy-*로 받는다. 색은 태블릿의 --sct-*를 물려받고, 없으면 여기 값.
+//   값은 전부 esc를 거친다.
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const KIND = { festival: '축제', holiday: '휴일', birthday: '생일', small: '기념일' };
+const btn = (attr, text, cls = '', more = '') => `<button type="button" class="scy-b${cls}" ${attr}${more}>${text}</button>`;
+const led = (text) => `<b class="sct-led">${esc(text)}</b>`;
+const nameTag = (k, icon, text) => `<span class="scy-nm scy-k-${k}">${esc(icon)}<span> ${esc(text)}</span></span>`;
+
+function monthHtml(v) {
+  const m = v.month, last = m.weekdays.length;
+  let h = m.weekdays.map((w, i) => `<span class="scy-wd${i === last - 1 ? ' scy-sun' : i === last - 2 ? ' scy-sat' : ''}">${esc(w)}</span>`).join('') + '<span class="scy-no"></span>'.repeat(m.lead);
+  m.cells.forEach((c, i) => {
+    const big = c.marks.filter((x) => x.type), rest = c.marks.filter((x) => x.kind === 'plan' || x.kind === 'due' || (x.kind === 'mark' && !x.type)), small = c.marks.filter((x) => x.kind === 'count'), L = c.lead, ahead = c.day - v.today;
+    const names = [...big.map((x) => nameTag(x.type, x.icon, x.label)), ...rest.map((x) => nameTag(x.kind, x.kind === 'plan' ? '📝' : x.kind === 'due' ? '⏳' : '📌', x.label))];
+    const cls = `scy-d${c.weekday === last - 1 ? ' scy-sun' : ''}${big[0] && !big[0].first ? ` scy-is-${big[0].type}` : ''}${ahead < 0 ? ' scy-past' : ''}${c.today ? ' scy-today' : ''}${v.sel === c ? ' scy-sel' : ''}`;
+    const band = L ? `<span class="scy-rb${L.head ? ' scy-ra' : ''}${L.tail ? ' scy-rz' : ''}">${L.head || c.weekday === 0 || i === 0 ? `📈<span> ${esc(L.label)}</span>` : L.peak ? esc(L.peakSay) : ''}</span>` : '';
+    h += `<button type="button" class="${cls}" data-scy-day="${c.dom}" aria-label="${esc([`${m.month}월 ${c.dom}일`, ...c.marks.map((x) => x.label)].join(' '))}"><span class="scy-n">${c.dom}<i>${esc(c.peek)}</i></span>${names.slice(0, L ? 1 : 2).join('')}${band}<span class="scy-au">${small.map((x) => esc(x.icon)).join('')}${names.length > (L ? 1 : 2) ? ' ＋' : ''}</span></button>`;
+  });
+  const legend = [...v.kinds.map((k) => `<span class="scy-k-${k}"><i></i>${KIND[k]}</span>`), ...(v.hasLead ? ['<span class="scy-k-lead"><i></i>대목</span>'] : []), ...(m.canRegister ? ['<span class="scy-k-plan"><i></i>약속</span>'] : []), ...v.counts.map((k) => `<span>${esc(k.icon)} ${esc(k.label)}</span>`)];
+  return `<div class="scy-two"><div><div class="scy-mon">${h}</div><div class="scy-lg">${legend.join('')}</div></div>${sideHtml(v)}</div>`;
+}
+function sideHtml(v) {
+  const m = v.month, c = v.sel, n = c.day - v.today, big = c.marks.filter((x) => x.type), L = c.lead;
+  const row = (icon, text, cls = '', tail = '') => `<li${cls ? ` class="${cls}"` : ''}><span>${esc(icon)}</span><div>${esc(text)}</div>${tail}</li>`;
+  const rows = [...(L && !L.tail ? [row('📈', `${L.label}${L.note ? ` — ${L.note}` : ''}`, 'scy-k-lead')] : []),
+    ...c.marks.filter((x) => !x.type).map((x) => (x.kind === 'plan' ? row('📝', x.label, 'scy-k-plan', x.held ? '' : `<button type="button" class="scy-x" data-scy-del="${esc(x.item)}" aria-label="${esc(x.label)} 지우기">✕</button>`) : row(x.kind === 'count' ? x.icon || '•' : x.kind === 'due' ? '⏳' : '📌', `${x.label}${x.from ? ` (${x.from})` : ''}${x.note ? ` — ${x.note}` : ''}${x.held ? ` — 취소는 ${x.held}에서` : ''}`)))];
+  return `<div class="scy-sd"><div class="scy-dt">${led(`${m.month}월 ${c.dom}일 ${m.weekdays[c.weekday]}`)}<small>${n === 0 ? '오늘' : n > 0 ? `${n}일 뒤` : `${-n}일 전`}</small></div>`
+    + big.map((x) => `<div class="scy-bx scy-k-${x.type}"><h4><span class="scy-tg">${KIND[x.type]}</span>${esc(x.icon)} ${esc(x.label)}</h4>${x.of > 1 ? `<small>${x.of}일 연휴의 ${x.no}일째</small>` : ''}${x.note ? `<p>${esc(x.note)}</p>` : ''}${x.perks?.length ? `<ul>${x.perks.map((t) => row('◆', t, 'scy-good')).join('')}</ul>` : ''}</div>`).join('')
+    + (rows.length ? `<ul>${rows.join('')}</ul>` : big.length ? '' : '<p class="scy-mt">아무 일도 없는 날이에요.</p>')
+    + `<div class="scy-ad">${v.picks.length ? `<div>${v.picks.map((p) => btn(`data-scy-pick="${p.i}"`, `${esc(p.icon)} ${esc(p.label)}${p.on ? ' 지우기' : '로 정하기'}`, p.on ? ' scy-on' : '', p.at && !p.on ? ` title="지금은 ${esc(p.at)}"` : '')).join('')}</div>` : ''}`
+    + `${m.canRegister && n >= 0 ? `<div><input class="scy-in" maxlength="40" placeholder="약속 적기 — 예: 온천 가기" aria-label="약속 적기" value="${esc(v.draft ?? '')}">${btn('data-scy-add', '적기', ' scy-go')}</div>` : ''}</div></div>`;
+}
+function yearHtml(y) {
+  return `<div class="scy-yr">${y.months.map((m, i) => `<button type="button" class="scy-ym${m.now ? ' scy-today' : ''}${m.past ? ' scy-past' : ''}" data-scy-ym="${m.year},${m.month}"><span class="scy-mt">${led(`${m.month}월`)}${i === 0 || m.month === 1 ? ` ${m.year}년` : ''}</span>${m.items.map((x) => `<span class="scy-yi scy-k-${x.type}"><i>${x.dom}</i>${esc(x.icon)} ${esc(x.label)}${x.of > 1 ? ` ${x.of}일` : ''}${x.lead ? `<em> · ${esc(x.lead)}</em>` : ''}</span>`).join('')}</button>`).join('')}</div>`;
+}
+/** v = calendar.calView(…) + draft, year = calendar.yearView(…)(한 해를 볼 때만) */
+function calHtml(v, year = null) {
+  const m = v.month, at = (o) => `data-scy-ym="${o.year},${o.month}"`, tab = (k, text, on) => btn(`data-scy-mode="${k}"`, text, on ? ' scy-on' : '', ` aria-pressed="${on}"`);
+  return `<div class="scy"><div class="scy-top">${year ? '' : `<div>${btn(at(m.prev), '◀', '', ' aria-label="앞 달"')}<span class="scy-ml">${led(m.label)}</span>${btn(at(m.next), '▶', '', ' aria-label="다음 달"')}${btn('data-scy-now', '오늘')}</div>`}<div>${tab('month', '달', !year)}${tab('year', '한 해', !!year)}</div></div>`
+    + `${v.strip ? `<div class="scy-next">${led(v.strip.text)}${v.strip.note ? `<small>${esc(v.strip.note)}</small>` : ''}</div>` : ''}${year ? yearHtml(year) : monthHtml(v)}</div>`;
+}
+
+const G = '#sc-game .scy';
+const CAL_CSS = [
+  `${G}{--card:var(--sct-card,#1a2540);--deep:var(--sct-bar,#0b1120);--line:var(--sct-line,#2f3e60);--ink:var(--sct-ink,#eef2fa);--dim:var(--sct-dim,#a0aec8);--hot:var(--sct-accent,#8fb4ff);--warn:var(--sct-warn,#ffd98a);color:var(--ink);font-size:15px;line-height:1.55;word-break:keep-all}`,
+  `${G} button{font:inherit;color:inherit;cursor:pointer;margin:0}`, `${G} button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}`, `${G} i,${G} em{font-style:normal}`,
+  ...[['festival', '#ffc95e'], ['holiday', '#ff9aa8'], ['birthday', '#ff9fdc'], ['small', '#b7a4ff'], ['lead', '#6fd3c4'], ['plan', '#9cc2ff'], ['due', '#ffdf9e'], ['mark', '#cdd8f3']].map(([k, c]) => `${G} .scy-k-${k}{--k:${c}}`),
+  `${G} .scy-top{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px 16px;margin-bottom:12px}`, `${G} .scy-top>div{display:flex;align-items:center;gap:8px}`, `${G} .scy-top>div:first-child:not(:last-child){margin-right:auto}`, `${G} .scy-ml{min-width:8.5em;text-align:center;font-size:18px;font-weight:700}`,
+  `${G} .scy-b{padding:7px 14px;border:0;border-radius:8px;background:var(--card);white-space:nowrap}`, `${G} .scy-b:hover{color:var(--hot)}`, `${G} .scy-b.scy-on{background:#2b2413;color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn)}`, `${G} .scy-b.scy-go{background:var(--sct-btn,linear-gradient(#4a78dc,#345fc0));color:var(--sct-btn-ink,#fff);font-weight:700}`,
+  `${G} .scy-next{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-bottom:12px;padding:9px 16px;border-radius:10px;background:var(--deep);box-shadow:inset 0 0 0 1px var(--line)}`, `${G} .scy-next b{color:var(--warn);font-size:18px}`, `${G} .scy-next small{color:var(--dim);font-size:13.5px}`,
+  `${G} .scy-two{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:14px}`, `${G} .scy-mon{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}`, `${G} .scy-wd{text-align:center;color:var(--dim);font-size:13px;font-weight:600}`, `${G} .scy-wd.scy-sat{color:#ffc95e}`, `${G} .scy-wd.scy-sun{color:#ff9aa8}`,
+  `${G} .scy-d{position:relative;display:flex;flex-direction:column;gap:2px;height:88px;padding:5px 7px;border:1px solid transparent;border-radius:9px;background:var(--card);text-align:left}`, `${G} .scy-d:hover{border-color:var(--hot)}`, `${G} .scy-d.scy-past{opacity:.45}`,
+  `${G} .scy-n{display:flex;justify-content:space-between;align-items:center;font-size:16.5px;line-height:1.25;font-variant-numeric:tabular-nums}`, `${G} .scy-n i{font-size:14px}`, `${G} .scy-d.scy-sun .scy-n,${G} .scy-is-holiday .scy-n{color:#ff9aa8}`,
+  `${G} .scy-nm{display:block;overflow:hidden;color:var(--k);font-size:13px;font-weight:700;line-height:1.3;white-space:nowrap;text-overflow:ellipsis}`, `${G} .scy-au{margin-top:auto;overflow:hidden;font-size:12px;line-height:1.25;letter-spacing:1px;white-space:nowrap}`,
+  `${G} .scy-is-festival{background:linear-gradient(165deg,#4a3410,#20264f 78%);box-shadow:inset 0 0 0 1px #8a6a26}`, `${G} .scy-is-holiday{background:linear-gradient(165deg,#451c33,#1b2756 78%);box-shadow:inset 0 0 0 1px #7c3b58}`, `${G} .scy-is-birthday{background:linear-gradient(165deg,#43204a,#1b2756 78%);box-shadow:inset 0 0 0 1px #7d4482}`,
+  `${G} .scy-d.scy-today,${G} .scy-ym.scy-today{box-shadow:0 0 0 2px var(--warn),0 0 16px rgba(255,217,138,.35)}`, `${G} .scy-d.scy-sel{border-color:#fff}`,
+  `${G} .scy-rb{position:absolute;z-index:1;left:-3px;right:-3px;bottom:21px;height:17px;padding:0 7px;overflow:hidden;background:linear-gradient(#1d6a61,#124842);color:#c9fff5;font-size:11.5px;font-weight:700;line-height:17px;white-space:nowrap;pointer-events:none}`, `${G} .scy-rb.scy-ra{left:3px;border-radius:9px 0 0 9px}`, `${G} .scy-rb.scy-rz{right:3px;border-radius:0 9px 9px 0}`, `${G} .scy-d:nth-child(7n) .scy-rb{right:0}`, `${G} .scy-d:nth-child(7n+1) .scy-rb{left:0}`,
+  `${G} .scy-lg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;color:var(--dim);font-size:13px}`, `${G} .scy-lg i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px;background:var(--k)}`,
+  `${G} .scy-sd{display:flex;flex-direction:column;gap:9px;padding:14px 16px;border-radius:12px;background:var(--deep);box-shadow:inset 0 0 0 1px var(--line)}`, `${G} .scy-dt b{color:var(--hot);font-size:19px}`, `${G} .scy-dt small{margin-left:9px;color:var(--dim);font-size:13.5px;font-weight:600}`,
+  `${G} .scy-bx h4{display:block;margin:0;color:var(--k);font-size:18px;line-height:1.4}`, `${G} .scy-bx small{color:var(--dim)}`, `${G} .scy-bx p{margin:6px 0 8px;color:var(--ink)}`, `${G} .scy-tg{display:inline-block;margin-right:7px;padding:1px 9px;border-radius:99px;background:var(--k);color:#161007;font-size:12.5px;font-weight:800;vertical-align:2px}`,
+  `${G} .scy-sd ul{margin:0;padding:0;list-style:none}`, `${G} .scy-sd li{display:flex;align-items:flex-start;gap:9px;margin:0;padding:6px 0;border-top:1px solid var(--line);color:var(--k,var(--ink));font-size:14.5px;line-height:1.5}`, `${G} .scy-sd li div{flex:1}`, `${G} .scy-sd li.scy-good{color:var(--sct-ok,#8fd6b4)}`, `${G} .scy-x{padding:0 8px;border:0;background:none;color:var(--dim)}`, `${G} .scy-mt{margin:0;color:var(--dim)}`,
+  `${G} .scy-ad{display:grid;gap:8px;margin-top:auto;padding-top:8px}`, `${G} .scy-ad>div{display:flex;flex-wrap:wrap;gap:7px}`, `${G} .scy-ad .scy-b:not(.scy-go):not(.scy-on){background:var(--sct-chip,#24314f);box-shadow:inset 0 0 0 1px var(--line)}`, `${G} .scy-in{flex:1;min-width:0;box-sizing:border-box;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--sct-screen,#101828);color:var(--ink);font:inherit}`,
+  `${G} .scy-yr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}`, `${G} .scy-ym{display:flex;flex-direction:column;min-height:150px;padding:10px 12px 8px;border:1px solid transparent;border-radius:10px;background:var(--card);text-align:left}`, `${G} .scy-ym:hover{border-color:var(--hot)}`, `${G} .scy-ym.scy-past{opacity:.62}`, `${G} .scy-ym .scy-mt{margin-bottom:3px;font-size:12.5px;font-weight:600}`, `${G} .scy-ym b{color:var(--hot);font-size:16.5px}`,
+  `${G} .scy-yi{display:block;overflow:hidden;color:var(--k);font-size:13.5px;line-height:1.6;white-space:nowrap;text-overflow:ellipsis}`, `${G} .scy-yi i{display:inline-block;width:1.5em;margin-right:7px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}`, `${G} .scy-yi em{color:#6fd3c4}`,
+  `@media (max-width:900px){${G} .scy-two{grid-template-columns:1fr}${G} .scy-yr{grid-template-columns:repeat(2,minmax(0,1fr))}}`,
+  `@media (max-width:640px){${G} .scy-mon{gap:3px}${G} .scy-d{height:64px;padding:3px 4px}${G} .scy-n{font-size:14px}${G} .scy-n i{font-size:11px}${G} .scy-nm{font-size:15px;line-height:1.2;overflow:visible;text-overflow:clip}${G} .scy-nm span,${G} .scy-rb span{display:none}${G} .scy-au{font-size:9.5px;letter-spacing:0}${G} .scy-rb{bottom:16px;height:13px;padding:0 4px;font-size:9.5px;line-height:13px}${G} .scy-ml{min-width:7em}${G} .scy-ym{min-height:0;padding:8px}${G} .scy-yi{font-size:12.5px}}`,
+].join('\n');
+
+module.exports = { KIND, CAL_CSS, calHtml };
 
 });
 
@@ -10046,6 +10424,9 @@ Object.assign(SONGS, {
   paperlow: [3.4, (o, n) => { printing(o, n); stamp(o, n, 2.82, 0.36); }],
   crate: [5.2, (o, n) => crate(o, n, false)],
   crateup: [6.3, (o, n) => crate(o, n, true)],
+  // 일력 (v1.65.0) — 뜯기고, 이름이 찍히고, 방울. 등불이 걸린 날은 한 가락
+  page: [2.9, (o, n) => { hiss(o, n, 0.74, 0.5, 1500, 3600, 0.5, 0.7); hiss(o, n, 1.05, 0.35, 900, 300, 0.22, 0.8); thud(o, 1.52, 0.4, 150, 60, 0.12, 0.2); [784, 1175].forEach((f, i) => bell(o, f, 1.6 + i * 0.13, 1.1, 0.1)); }],
+  pagefest: [3.8, (o, n) => { hiss(o, n, 0.74, 0.5, 1500, 3600, 0.5, 0.7); hiss(o, n, 1.05, 0.35, 900, 300, 0.22, 0.8); thud(o, 1.52, 0.4, 150, 60, 0.12, 0.2); [659, 784, 988, 1319, 1175, 1568].forEach((f, i) => bell(o, f, 1.6 + i * 0.15, i === 5 ? 1.3 : 0.8, 0.1)); }],
   note: [0.5, (o, n) => { hiss(o, n, 0, 0.2, 2400, 1400, 0.45, 0.8); }],
   deed: [7.4, (o, n) => {   // 차용증이 떨어지고 — 도장 — 찢기고 — 서명 — 봉랍 — 사진
     hiss(o, n, 0, 0.3, 900, 400, 0.45, 0.6); stamp(o, n, 1.55, 0.44); hiss(o, n, 2.5, 0.5, 1500, 5200, 0.62, 0.7); [523, 659, 784, 1047].forEach((f, i) => bell(o, f, 2.85 + i * 0.1, 1.4, 0.1));
@@ -11148,7 +11529,7 @@ module.exports = { MS, LOCK, framesOf, popsHtml, stripHtml, messageRules, stripR
 });
 
 SimCore.define("papers", function (require, module, exports) {
-// 🧾 결과 종이 (v1.64.0) — 단추를 누른 결과를 영수증 · 상자 · 쪽지 · 증명서로. 규칙 · 찍기 · 검증. 그림은 paperview.js. 설계: docs/plans/2026-12-26-결과-종이.md
+// 🧾 결과 종이 (v1.64.0) — 단추를 누른 결과를 영수증 · 상자 · 쪽지 · 증명서로. 일력(day, v1.65.0)은 특별한 날 아침에 한 장 뜯긴다. 규칙 · 찍기 · 검증. 그림은 paperview.js. 설계: docs/plans/2026-12-26-결과-종이.md
 //
 //   · **옵트인** — papers.on === true이고 종이가 하나라도 있을 때만. 안 적은 봇은 상태도 프롬프트도 한 글자도 안 바뀐다.
 //   · 화면에만 있다. AI에게는 아무것도 안 간다 — 한 일은 액션의 inject가 이미 전한다.
@@ -11156,16 +11537,18 @@ SimCore.define("papers", function (require, module, exports) {
 //
 // 스키마:
 //   papers: { on, maker?, sound?,
-//     items: [{ id, after?: [액션 id], when?(식), look?: 'receipt' | 'box' | 'memo' | 'cert', title?, sub?, icon?, rows?: [{ label, value, when? } | { line: true }], total?: { label, value },
+//     items: [{ id, after?: [액션 id], when?(식), key?(식 — 값이 바뀔 때마다 다시), look?: 'receipt' | 'box' | 'memo' | 'cert' | 'day', title?, sub?, icon?, rows?: [{ label, value, when? } | { line: true }], total?: { label, value },
 //       bars?: [{ label, have(식), show?, when? }], gauge?: { have, need }, stamp?: [{ text, when?, tone?: 'red' | 'blue' }], badge?: [{ text, when? }], note?,
-//       text?, amount?, more?, sign?, seal?, old?: { title, text, amount, more, sign }, photo?: { bg?, note?, max?, people: [{ img, x, y, when?, by? }] } }] }   // 끝줄은 증명서만
+//       text?, amount?, more?, sign?, seal?, old?: { title, text, amount, more, sign }, photo?: { bg?, note?, max?, people: [{ img, x, y, when?, by? }] },   // 이 줄은 증명서만
+//       ink?: 'red' | 'blue' | 'pink', fall?: 'petal' | 'leaf' | 'snow' | 'drop' | 'spark' | 'star', lamps?(식) }] }   // 이 줄은 일력만. 날짜는 그날의 것이 저절로
 //   after가 있으면 그 액션이 처리된 뒤(when은 거르는 조건), 없으면 when이 새로 참이 될 때.
 //   after가 있는 종이의 식과 글에서는 was_이름 = 누르기 전의 값.
 //   state.papers = { on: { id: 1 }(when이 지금 참), now: [{ …종이, p }](이번 글에 뜰 것 — p 0 첫 쪽 · 1 마지막 쪽), wait: [종이](화면에서 나온 것), first?: 1(아직 지금 값을 안 적었다) }
 
 const { evaluate, truthy } = require('./expr');
+const { timeConfig, calendarOf, EPOCH_KEY, MIN_PER_DAY } = require('./time');
 
-const LOOKS = ['receipt', 'box', 'memo', 'cert'], TONES = ['red', 'blue'], WAS = 'was_';
+const LOOKS = ['receipt', 'box', 'memo', 'cert', 'day'], TONES = ['red', 'blue'], INKS = ['red', 'blue', 'pink'], FALLS = ['petal', 'leaf', 'snow', 'drop', 'spark', 'star'], WAS = 'was_';
 const CAPS = { ITEMS: 40, ROWS: 14, BARS: 4, PEOPLE: 60, SHOWN: 4, NOW: 4, LINE: 60, TEXT: 240 };
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
@@ -11206,8 +11589,16 @@ function peek(schema, vars, before) {
   return (n) => (typeof n === 'string' && n.startsWith(WAS) && !own.has(n) ? was(n.slice(WAS.length)) : now(n));
 }
 
+/** 일력에 찍을 날 — 뜯기는 어제와 오늘 [[년, 월, 일, 요일], [년, 월, 일, 요일]]. 시간 체계가 없으면 null */
+function leaves(schema, vars) {
+  const t = timeConfig(schema);
+  if (!t) return null;
+  const at = (e) => { const c = calendarOf(e, t.calendar); return [c.y, c.m, c.d, t.weekdays[c.wd]]; }, now = Number(vars?.[EPOCH_KEY] ?? t.startEpoch);
+  return [at(now - MIN_PER_DAY), at(now)];
+}
+
 /** 종이 한 장을 지금 값으로 채운다 — 빈 칸은 안 싣는다(상태에 남는 것이라 작게). all = 조건을 안 따진다(편집기 미리 보기) */
-function fill(cfg, it, look, all = false) {
+function fill(cfg, it, look, all = false, days = null) {
   const { renderTemplate } = E(), cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
   const say = (t, n = CAPS.LINE) => (filled(t) ? cut(String(renderTemplate(t, look)).trim(), n) : ''), big = (t) => comma(say(t));
   const yes = (w) => all || !filled(w) || truthy(evaluate(w, look, null)), num = (x) => { const v = Number(typeof x === 'number' ? x : filled(x) ? evaluate(x, look, null) : 0); return Number.isFinite(v) ? v : 0; };
@@ -11227,6 +11618,7 @@ function fill(cfg, it, look, all = false) {
   const stamp = pick(it.stamp), badge = pick(it.badge);
   if (stamp) d.stamp = [say(stamp.text, 12), stamp.tone === 'blue' ? 1 : 0];
   if (badge) d.badge = say(badge.text, 40);
+  if (it.look === 'day') { if (days) d.cal = days; const ink = say(it.ink, 8), fall = say(it.fall, 8); if (INKS.includes(ink)) d.ink = ink; if (FALLS.includes(fall)) d.fall = fall; if (filled(it.lamps) && yes(it.lamps)) d.lamps = 1; }
   if (it.look === 'cert') {
     const page = (o) => Object.fromEntries([['title', say(o.title)], ['text', say(o.text, CAPS.TEXT)], ['amount', big(o.amount)], ['more', say(o.more, CAPS.TEXT)], ['sign', say(o.sign)]].filter(([, v]) => v !== ''));
     Object.assign(d, page({ ...it, title: it.title })); put('seal', say(it.seal, 12)); d.title ??= cfg.maker;
@@ -11243,11 +11635,13 @@ function fill(cfg, it, look, all = false) {
 
 function add(schema, state, cfg, it, look, where) {
   try {
-    const d = fill(cfg, it, look), P = state.papers;
+    const d = fill(cfg, it, look, false, it.look === 'day' ? leaves(schema, state.vars) : null), P = state.papers;
     if (where === 'panel') P.wait = [...P.wait.filter((x) => x.id !== it.id), d].slice(-CAPS.NOW);   // 연달아 누르면 마지막 것만
     else P.now = [...P.now, { ...d, p: where === 'send' ? 0 : 1 }].slice(0, CAPS.NOW);
   } catch (e) { E().failLine(state, `결과 종이 ${it.id}`, e); }
 }
+/** when이 참인 동안의 이름표 — key가 있으면 그 값. 바뀌면 다시 나온다 */
+const keyOf = (state, it, look) => { if (!filled(it.key)) return 1; try { return `k:${evaluate(it.key, look, null)}`; } catch (e) { E().failLine(state, `결과 종이 ${it.id}`, e); return 1; } };
 const holds = (state, it, look) => { try { return truthy(evaluate(it.when, look, null)); } catch (e) { E().failLine(state, `결과 종이 ${it.id}`, e); return null; } };
 
 /** 지금 참인 조건을 적어 둔다 — 막 켰을 때 벌써 참인 것이 튀어나오지 않게. 효과를 내기 전에 부른다 */
@@ -11256,7 +11650,7 @@ function basePapers(schema, state) {
   if (!cfg) return;
   delete P.first;
   const look = peek(schema, state.vars);
-  for (const it of cfg.items) if (!it.after.length && holds(state, it, look)) P.on[it.id] = 1;
+  for (const it of cfg.items) if (!it.after.length && holds(state, it, look)) P.on[it.id] = keyOf(state, it, look);
 }
 /** 전송 단계 첫머리 — 화면에서 나왔는데 못 띄운 것은 이번 답의 첫 쪽에 */
 function beginPapers(schema, state) {
@@ -11284,8 +11678,9 @@ function sweepPapers(schema, state, where) {
     if (it.after.length) continue;
     const now = holds(state, it, look);
     if (now === null) continue;
-    if (now && !P.on[it.id]) add(schema, state, cfg, it, look, where);
-    if (now) P.on[it.id] = 1; else delete P.on[it.id];
+    const key = now ? keyOf(state, it, look) : null;
+    if (now && P.on[it.id] !== key) add(schema, state, cfg, it, look, where);
+    if (now) P.on[it.id] = key; else delete P.on[it.id];
   }
 }
 
@@ -11299,8 +11694,8 @@ function takePapers(schema, state) { const cfg = state?.papers?.wait?.length ? p
 /** 종이 하나의 식과 글을 차례로 — 검증과 편집기의 변수 쓰임이 같이 쓴다 */
 function walk(it, { ex, tpl }) {
   const ask = (l, k, at) => listOf(l).forEach((x, i) => { if (isObj(x)) { for (const n of k) tpl(x[n], `${at}[${i}].${n}`); ex(x.when, `${at}[${i}].when`); } });
-  ex(it.when, 'when');
-  for (const k of ['title', 'sub', 'icon', 'note', 'text', 'amount', 'more', 'sign', 'seal']) tpl(it[k], k);
+  ex(it.when, 'when'); ex(it.key, 'key'); ex(it.lamps, 'lamps');
+  for (const k of ['title', 'sub', 'icon', 'note', 'text', 'amount', 'more', 'sign', 'seal', 'ink', 'fall']) tpl(it[k], k);
   ask(it.rows, ['label', 'value'], 'rows'); ask(it.stamp, ['text'], 'stamp'); ask(it.badge, ['text'], 'badge'); ask(it.bars, ['label', 'show'], 'bars');
   listOf(it.bars).forEach((b, i) => ex(b?.have, `bars[${i}].have`));
   if (isObj(it.total)) for (const k of ['label', 'value']) tpl(it.total[k], `total.${k}`);
@@ -11335,6 +11730,10 @@ function validatePapers(schema, { allIds, err, warn, checkExpr, checkTemplateRef
     if (Array.isArray(it.rows) && it.rows.filter((r) => r?.line !== true).length > CAPS.ROWS) warn(`${at}.rows`, `줄은 ${CAPS.ROWS}개까지 보여요`);
     listOf(it.stamp).forEach((x, j) => { if (x?.tone != null && !TONES.includes(x.tone)) err(`${at}.stamp[${j}].tone`, `tone은 ${TONES.join(' · ')} 중 하나예요`); });
     if (isObj(it.gauge) && (it.gauge.have == null || it.gauge.need == null)) err(`${at}.gauge`, 'gauge는 { have, need } 둘 다 적어요');
+    if (it.key != null && after.length) warn(`${at}.key`, 'key는 단추 없이 나오는 종이에서만 읽어요');
+    if (it.look === 'day' && !timeConfig(schema)) err(`${at}.look`, '일력은 시간 체계(time)가 켜져 있어야 해요');
+    for (const [k, l] of [['ink', INKS], ['fall', FALLS]]) if (filled(it[k]) && !it[k].includes('{') && !l.includes(it[k])) err(`${at}.${k}`, `${k}는 ${l.join(' · ')} 중 하나예요`);
+    if (it.look !== 'day') for (const k of ['ink', 'fall', 'lamps']) if (it[k] != null) warn(`${at}.${k}`, `${k}는 일력(look: 'day')에서만 보여요`);
     if (it.look !== 'cert') for (const k of ['old', 'photo', 'seal', 'sign', 'text', 'amount', 'more']) if (it[k] != null) warn(`${at}.${k}`, `${k}는 증명서(look: 'cert')에서만 보여요`);
     if (isObj(it.photo)) { const l = it.photo.people; if (it.photo.max != null && !(it.photo.max >= 1 && it.photo.max <= CAPS.SHOWN)) err(`${at}.photo.max`, `사진에는 1~${CAPS.SHOWN}명이에요`); if (!Array.isArray(l) || !l.length) err(`${at}.photo.people`, '사진에 넣을 사람을 적어요 — [{ img, x, y }]'); else l.forEach((p, j) => { for (const k of ['x', 'y']) if (p?.[k] != null && (typeof p[k] !== 'number' || p[k] < 0 || p[k] > 100)) err(`${at}.photo.people[${j}].${k}`, '두 눈 사이의 자리예요 — 그림의 0~100%'); }); }
   });
@@ -11345,7 +11744,7 @@ function paperRefs(S, { ex, tpl }) {
   for (const it of Array.isArray(S?.items) ? S.items : []) if (isObj(it)) { const at = filled(it.title) ? it.title : it.id || '종이', bare = (x) => (typeof x === 'string' ? x.replace(/\bwas_(?=\w)/g, '') : x); walk(it, { ex: (x) => ex(bare(x), at), tpl: (x) => tpl(bare(x), at) }); }
 }
 
-module.exports = { LOOKS, TONES, WAS, CAPS, paperConfig, ensurePapers, basePapers, beginPapers, wantsPaper, firePapers, sweepPapers, papersOf, takePapers, fill, peek, validatePapers, paperRefs };
+module.exports = { LOOKS, TONES, INKS, FALLS, WAS, leaves, CAPS, paperConfig, ensurePapers, basePapers, beginPapers, wantsPaper, firePapers, sweepPapers, papersOf, takePapers, fill, peek, validatePapers, paperRefs };
 
 });
 
@@ -11358,9 +11757,9 @@ SimCore.define("paperview", function (require, module, exports) {
 const { esc, gateRules } = require('./castfx');
 const { sw, switchRules, STEPS } = require('./streamview');
 
-const MS = { receipt: 8200, box: 5300, memo: 3400, cert: 12000 }, LONG = 6500;   // 글 위에서 다 끝나기까지. LONG = 띠가 달린 상자
-const LOCK = { receipt: 7600, box: 4500, memo: 0, cert: 11400 };                 // 이 안에 누르면 걷힌다
-const SOUND = (d) => (d.look === 'box' ? (d.badge ? 'crateup' : 'crate') : d.look === 'memo' ? 'note' : d.look === 'cert' ? 'deed' : d.stamp?.[1] || !d.stamp ? 'paperlow' : 'paper');
+const MS = { receipt: 8200, box: 5300, memo: 3400, cert: 12000, day: 5400 }, LONG = 6500;   // 글 위에서 다 끝나기까지. LONG = 띠가 달린 상자
+const LOCK = { receipt: 7600, box: 4500, memo: 0, cert: 11400, day: 4900 };                 // 이 안에 누르면 걷힌다
+const SOUND = (d) => (d.look === 'box' ? (d.badge ? 'crateup' : 'crate') : d.look === 'memo' ? 'note' : d.look === 'cert' ? 'deed' : d.look === 'day' ? (d.lamps ? 'pagefest' : 'page') : d.stamp?.[1] || !d.stamp ? 'paperlow' : 'paper');
 
 const seeded = (s) => () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
 const row = ([a, b]) => `<div class="ppr-li"><span>${esc(a)}</span><b>${esc(b)}</b></div>`;
@@ -11391,9 +11790,13 @@ function certBody(d, pic) {
     + `${d.sign ? `<div class="ppr-sg"><div class="ppr-ink">${'<i></i>'.repeat(8)}</div>${esc(d.sign)}</div>` : ''}${d.seal ? `<div class="ppr-wax">${esc(d.seal).replace(/\s+/, '<br>')}</div>` : ''}</div></div>`;
 }
 
+/** 일력 한 장. day = [년, 월, 일, 요일] */
+const leafBody = (d, day, cls = '', words = '') => `<div class="ppr-leaf${cls}">${day ? `<div class="ppr-lm"><span>${esc(day[0])}년</span><span>${esc(day[1])}월</span></div><div class="ppr-ld">${esc(day[2])}</div><div class="ppr-lw">${esc(String(day[3]).length > 1 ? day[3] : `${day[3]}요일`)}</div>` : ''}${words}</div>`;
+const dayWords = (d) => `<div class="ppr-ln">${d.icon ? `${esc(d.icon)} ` : ''}${esc(d.title)}</div>${d.sub ? `<div class="ppr-ls">${esc(d.sub)}</div>` : ''}`;
 /** 화면에 뜨는 한 장. hold = 누를 때까지 남는다(태블릿) */
 function showHtml(d, { hold = false, pic = () => '' } = {}) {
   const cls = `ppr ppr-l-${d.look}${hold && LOCK[d.look] && d.look !== 'box' ? '' : ' ppr-auto'}${d.badge ? ' ppr-long' : ''}${d.old ? ' ppr-torn' : ''}`, dark = '<div class="ppr-dk"></div>', tip = '<div class="ppr-tip">눌러서 닫기</div>';
+  if (d.look === 'day') return `<div class="${cls} ppr-ink-${d.ink || 'red'}"><div class="ppr-dk ppr-dim"></div>${d.fall ? `<div class="ppr-fall ppr-fl-${d.fall}">${'<i></i>'.repeat(FALLN)}</div>` : ''}${d.lamps ? `<div class="ppr-lamps"><svg viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M0 3Q25 19 50 6Q75 19 100 3" vector-effect="non-scaling-stroke"/></svg>${'<i></i>'.repeat(LAMPS.length)}</div>` : ''}<div class="ppr-pad"><div class="ppr-clip"></div>${leafBody(d, d.cal?.[1], '', dayWords(d))}${d.cal ? leafBody(d, d.cal[0], ' ppr-was') : ''}</div></div>`;
   if (d.look === 'memo') return `<div class="${cls}">${memoBody(d)}</div>`;
   if (d.look === 'box') return `<div class="${cls}">${dark}<div class="ppr-q${d.stamp ? ' ppr-hit' : ''}"><div class="ppr-belt"></div><div class="ppr-box"><div class="ppr-kb"></div><div class="ppr-tape"></div>${d.icon ? `<div class="ppr-mark"><div>${esc(d.icon)}</div>위쪽 ↑<br>취급 주의</div>` : ''}${billBody(d)}</div></div>${d.badge ? `<div class="ppr-rank">${esc(d.badge)}</div>` : ''}</div>`;
   if (d.look === 'cert') {
@@ -11417,13 +11820,14 @@ function popsHtml(pops, { pages = 1, at = 0, fresh = false, from = 0, done = nul
 }
 /** VN이 아닌 봇 — 상태창 앞에 종이를 그대로 놓는다 */
 function stripHtml(pops) {
-  return `<div class="ppr ppr-strip">${pops.list.map((d) => (d.look === 'memo' ? memoBody(d) : d.look === 'box' ? billBody(d) : d.look === 'receipt' ? receiptBody(d)
+  return `<div class="ppr ppr-strip">${pops.list.map((d) => (d.look === 'day' ? leafBody(d, d.cal?.[1], ` ppr-ink-${d.ink || 'red'}`, dayWords(d)) : d.look === 'memo' ? memoBody(d) : d.look === 'box' ? billBody(d) : d.look === 'receipt' ? receiptBody(d)
     : `<div class="ppr-rc">${headOf(d)}<div class="ppr-hl"></div><div class="ppr-c">${esc(d.text || '')}</div>${d.amount ? `<div class="ppr-am">${esc(d.amount)}</div>` : ''}<div class="ppr-c">${esc(d.more || '')}</div><div class="ppr-ft">${d.sign ? `<div class="ppr-by">${esc(d.sign)}</div>` : ''}</div>${stampOf(d)}</div>`)).join('')}</div>`;
 }
 
 // ── CSS ─────────────────────────────────────────────────────
 
-const BITS = 30, u = (n) => `calc(var(--u)*${n})`, PAPER = 'linear-gradient(92deg,#e9e3d5,#fffdf6 12%,#fbf7ec 88%,#e4dccb)', SLIP = 'linear-gradient(92deg,#f3dd8f,#fff2bd 14% 88%,#eed27c)';
+const BITS = 30, FALLN = 24, LAMPS = [6, 16, 27, 38, 49, 61, 72, 83, 94], FALL = { petal: ['#ffd3e4', '#ffffff', '#ffe9a8'], leaf: ['#ffb25e', '#e2703a', '#ffd98a'], snow: ['#ffffff', '#dfeaff'], drop: ['#bfe9ff', '#e9fbff'], spark: ['#ff9fdc', '#ffe9a8', '#9cc2ff'], star: ['#fff6cf', '#c9d4ff', '#ffe08a'] };
+const u = (n) => `calc(var(--u)*${n})`, PAPER = 'linear-gradient(92deg,#e9e3d5,#fffdf6 12%,#fbf7ec 88%,#e4dccb)', SLIP = 'linear-gradient(92deg,#f3dd8f,#fff2bd 14% 88%,#eed27c)';
 const BAR = `repeating-linear-gradient(90deg,#2a2430 0 ${u(0.32)},transparent ${u(0.32)} ${u(0.6)},#2a2430 ${u(0.6)} ${u(0.72)},transparent ${u(0.72)} ${u(1.3)},#2a2430 ${u(1.3)} ${u(1.8)},transparent ${u(1.8)} ${u(2.1)})`;
 const TEAR = ['46% 0', '53% 12%', '45% 25%', '54% 39%', '46% 53%', '55% 67%', '47% 82%', '52% 100%'];
 /** 규칙마다 앞에 .ppr를 — 쉼표로 이은 고르개는 안 쓴다 */
@@ -11443,6 +11847,8 @@ const paperRules = () => ['.ppr{--red:#c5173f;--blue:#2b57b0;text-align:left;tex
   `.ppr-seal{position:absolute;right:4%;bottom:${u(1.2)};display:grid;place-items:center;padding:.3em .5em;border:.13em solid var(--red);border-radius:.34em;outline:.05em solid var(--red);outline-offset:-.24em;color:var(--red);font:900 max(20px,${u(5.4)})/1.2 "Malgun Gothic",sans-serif;letter-spacing:.04em;white-space:nowrap;rotate:-12deg;mix-blend-mode:multiply}`, '.ppr-seal.ppr-blue{border-color:var(--blue);outline-color:var(--blue);color:var(--blue);rotate:-6deg}',
   `.ppr-bill{position:relative;box-sizing:border-box;padding:${u(2.2)} ${u(2.6)} ${u(2.6)};background:${SLIP};color:#33260c;font-size:max(10px,${u(2.6)});line-height:1.5}`, `.ppr-bh{display:flex;justify-content:space-between;margin-bottom:.4em;padding-bottom:.35em;border-bottom:${u(0.3)} solid #33260c;font-size:1.05em}`, '.ppr-big{font-size:1.75em;font-weight:700;line-height:1.3}',
   `.ppr-fill{height:${u(1.9)};margin:.3em 0 .5em;border:${u(0.25)} solid #33260c;padding:${u(0.25)}}`, '.ppr-fill i{display:block;height:100%;background:#33260c}', '.ppr-bill .ppr-by{margin-top:.5em;color:#5c4a1e}', `.ppr-memo{box-sizing:border-box;padding:${u(1.8)} ${u(2.2)};background:${SLIP};color:#33260c;font-size:max(11px,${u(2.5)});line-height:1.45}`, '.ppr-memo>b{display:block;font-size:1.25em}', `.ppr-memo .ppr-fill{height:${u(1.5)};margin:.5em 0 0}`,
+  // 일력
+  `.ppr-leaf{position:relative;box-sizing:border-box;padding:${u(6)} ${u(3)} ${u(3)};background:linear-gradient(180deg,#e9e3d5,#fffdf6 9% 90%,#ece5d5);color:#2a2430;text-align:center}`, `.ppr-lm{display:flex;justify-content:space-between;padding-bottom:${u(0.6)};border-bottom:${u(0.3)} solid #cfc5b4;color:#6d6470;font-size:max(11px,${u(3)});font-weight:700}`, `.ppr-ld{font:italic 400 max(64px,${u(24)})/1.04 Impact,"Arial Black","Malgun Gothic",sans-serif;letter-spacing:-.02em}`, `.ppr-lw{color:#6d6470;font-size:max(12px,${u(3.2)});font-weight:700}`, `.ppr-ln{margin-top:${u(0.8)};font-size:max(17px,${u(4.8)});font-weight:900;line-height:1.25}`, `.ppr-ls{color:#5c5360;font-size:max(11px,${u(2.5)});line-height:1.4}`,
   `.ppr-am{margin:${u(1.6)} 0;padding:${u(1)} 0;border-top:${u(0.25)} solid currentColor;border-bottom:${u(0.25)} solid currentColor;font-size:1.65em;font-weight:700;text-align:center}`,
 ])];
 
@@ -11466,6 +11872,15 @@ function showRules() {
       '.ppr-tape{position:absolute;left:42%;top:0;width:16%;height:100%;background:linear-gradient(90deg,rgba(255,240,205,.36),rgba(255,248,226,.6) 45%,rgba(255,240,205,.34));transform-origin:50% 0;animation:ppr-tape .3s ease-in .7s both}',
       `.ppr-box .ppr-bill{position:absolute;left:${u(3)};top:${u(8)};width:${u(44)};rotate:-2deg;box-shadow:0 ${u(1)} ${u(1.6)} rgba(0,0,0,.4);animation:ppr-slap .24s cubic-bezier(.5,0,.8,.4) 1.15s both}`, `.ppr-box .ppr-seal{right:${u(-16)};bottom:${u(-11)};font-size:max(20px,${u(6.6)});animation-delay:2.62s}`, '.ppr-box .ppr-fill i{transform-origin:0 50%;animation:ppr-fill .55s ease-out 1.5s both}',
       `.ppr-rank{position:absolute;left:50%;top:calc(50% - ${u(46)});translate:-50% 0;padding:.5em 1.6em;color:#4a2f06;font-size:max(13px,${u(3.6)});font-weight:800;white-space:nowrap;background:linear-gradient(120deg,#8a5a10,#ffe9a8 30%,#d79a2c 55%,#fff2c4 78%,#b47a1c);clip-path:polygon(0 0,100% 0,97% 50%,100% 100%,0 100%,3% 50%);animation:ppr-seal .32s 3.2s both,ppr-gone .3s 5.6s forwards}`,
+      // 일력
+      '.ppr-dim{background:radial-gradient(80% 90% at 50% 45%,rgba(3,6,18,.45),rgba(3,6,18,.8))}', `.ppr-pad{position:absolute;left:50%;top:calc(50% - ${u(27)});width:${u(47)};height:${u(60)};margin-left:${u(-23.5)};filter:drop-shadow(0 ${u(2.4)} ${u(3)} rgba(0,0,0,.55));animation:ppr-hang .5s cubic-bezier(.3,1.4,.5,1) both}`, '.ppr-pad .ppr-leaf{position:absolute;inset:0;transform-origin:50% 0}',
+      `.ppr-clip{position:absolute;z-index:5;left:${u(-1)};right:${u(-1)};top:${u(-2.6)};height:${u(6.4)};border-radius:${u(1)};background:linear-gradient(#6d7b98,#39435c 45%,#1c2436);box-shadow:0 ${u(0.8)} ${u(1.4)} rgba(0,0,0,.45),inset 0 ${u(0.25)} 0 #a8b7d4}`, ...['::before{left', '::after{right'].map((x) => `.ppr-clip${x}:${u(3)};content:"";position:absolute;top:50%;width:${u(2)};height:${u(2)};margin-top:${u(-1)};border-radius:50%;background:radial-gradient(circle at 35% 30%,#f2f6fd,#7a869c 60%,#2a3242)}`),
+      '.ppr-pad .ppr-was{z-index:3;animation:ppr-tear .62s cubic-bezier(.5,0,.8,.45) .75s forwards;clip-path:polygon(0 3%,6% 1%,12% 3.4%,19% 1.2%,27% 3%,35% .8%,44% 3.3%,52% 1.3%,61% 3.2%,70% 1%,78% 3.5%,87% 1.4%,94% 3%,100% 1%,100% 100%,0 100%)}', '.ppr-pad .ppr-ln{animation:ppr-seal .3s cubic-bezier(.3,1.5,.5,1) 1.4s both}', '.ppr-pad .ppr-ls{animation:ppr-show .4s 1.7s both}',
+      '.ppr-lamps{position:absolute;inset:0;animation:ppr-show .5s 1.2s both}', `.ppr-lamps svg{position:absolute;left:0;top:0;width:100%;height:${u(30)}}`, '.ppr-lamps path{fill:none;stroke:#2b2540;stroke-width:3px}', `.ppr-lamps i{position:absolute;width:${u(4.4)};height:${u(5.6)};margin-left:${u(-2.2)};border-radius:46%;transform-origin:50% -20%}`,
+      ...LAMPS.map((l, i) => { const t = (l % 50) / 50, [p, q] = l < 50 ? [3, 6] : [6, 3], y = (1 - t) ** 2 * p + 2 * (1 - t) * t * 19 + t ** 2 * q, c = ['#ffb03a', '#ff6a5e', '#ffd76a'][i % 3]; return `.ppr-lamps i:nth-of-type(${i + 1}){left:${l}%;top:${u((y + 0.4).toFixed(1))};background:radial-gradient(circle at 50% 45%,#fff6cf,${c} 55%,rgba(0,0,0,.25));box-shadow:0 0 ${u(3.4)} ${c};animation:ppr-show .3s ${(1.25 + i * 0.07).toFixed(2)}s both,ppr-sway 2.8s ease-in-out ${(i * 0.21).toFixed(2)}s infinite alternate}`; }),
+      `.ppr-fall i{position:absolute;top:${u(-5)};border-radius:60% 0 60% 0}`, '.ppr-fl-snow i{border-radius:50%}', '.ppr-fl-drop i{border-radius:50% 50% 50% 50%/62% 62% 38% 38%}', '.ppr-fl-star i{border-radius:0;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}',
+      ...Object.entries(FALL).flatMap(([k, list]) => list.map((c, i) => `.ppr-fl-${k} i:nth-child(${list.length}n+${i + 1}){background:${c}}`)),
+      ...Array.from({ length: FALLN }, (_, i) => `.ppr-fall i:nth-child(${i + 1}){left:${(i * 37 + 4) % 100}%;width:${u((1.1 + (i % 4) * 0.45).toFixed(2))};height:${u((1.1 + (i % 4) * 0.45).toFixed(2))};animation:ppr-f${i % 3} ${5 + i % 4}s linear ${(1.2 + (i % 8) * 0.35).toFixed(2)}s both}`),
       // 쪽지
       `.ppr-memo{position:absolute;right:${u(4)};top:${u(12)};width:min(${u(46)},92cqw);rotate:1.6deg;box-shadow:0 ${u(1.2)} ${u(2.4)} rgba(0,0,0,.5);animation:ppr-slip .36s cubic-bezier(.2,.9,.3,1.1) both,ppr-back .3s ease-in 2.9s forwards}`,
       // 증명서
@@ -11484,23 +11899,27 @@ function showRules() {
     ]),
     '.ppr-l-cert .ppr-q.ppr-hit{animation-delay:1.58s}',
     // 저절로 걷힌다 — 글 위에서
+    '.ppr-ink-red .ppr-ln{color:#c5173f}', '.ppr-ink-blue .ppr-ln{color:#2b57b0}', '.ppr-ink-pink .ppr-ln{color:#c23a8d}', '.ppr-ink-red .ppr-leaf:not(.ppr-was) .ppr-ld{color:#c5173f}', '.ppr-ink-blue .ppr-leaf:not(.ppr-was) .ppr-ld{color:#2b57b0}', '.ppr-ink-pink .ppr-leaf:not(.ppr-was) .ppr-ld{color:#c23a8d}', '.ppr-auto.ppr-l-day{animation:ppr-gone .35s ease-in 5s forwards}',
     '.ppr-auto.ppr-l-receipt{animation:ppr-gone .35s ease-in 7.8s forwards}', '.ppr-auto.ppr-l-cert{animation:ppr-gone .4s ease-in 11.5s forwards}', '.ppr-auto.ppr-l-box{animation:ppr-gone .3s ease-in 5s forwards}', '.ppr-long.ppr-auto.ppr-l-box{animation-delay:6.1s}', '.ppr-long.ppr-l-box .ppr-box{animation-delay:0s,5.7s}',
+    `@keyframes ppr-hang{from{transform:translateY(${u(-90)}) rotate(-3deg)}}`, `@keyframes ppr-tear{22%{transform:rotate(5deg) translate(${u(1)},${u(2)})}to{transform:rotate(38deg) translate(${u(64)},${u(96)})}}`, '@keyframes ppr-sway{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}',
     '@keyframes ppr-show{from{opacity:0}}', '@keyframes ppr-gone{to{opacity:0}}', '@keyframes ppr-slot{from{transform:translateY(-110%)}}', '@keyframes ppr-print{from{transform:translateY(-101%)}}', `@keyframes ppr-rip{to{transform:translateY(${u(1.4)}) rotate(-1.3deg)}}`, '@keyframes ppr-seal{from{opacity:0;transform:scale(2.8)}60%{opacity:1}}', '@keyframes ppr-quake{0%,100%{transform:none}20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(3px,2px)}}',
     `@keyframes ppr-belt{from{background-position-x:${u(-60)}}}`, '@keyframes ppr-come{from{transform:translateX(-105cqw)}}', '@keyframes ppr-go{to{transform:translateX(105cqw)}}', '@keyframes ppr-tape{from{transform:scaleY(0)}}', '@keyframes ppr-slap{from{transform:scale(1.9) rotate(9deg);opacity:0}}', '@keyframes ppr-fill{from{transform:scaleX(.45)}}', `@keyframes ppr-slip{from{transform:translateX(${u(70)}) rotate(12deg)}}`, `@keyframes ppr-back{to{transform:translateX(${u(70)})}}`,
     `@keyframes ppr-drop{from{transform:translateY(-100cqh) rotate(-9deg)}}`, `@keyframes ppr-ta{70%{opacity:1}to{transform:translate(-46cqw,${u(46)}) rotate(-24deg);opacity:0}}`, `@keyframes ppr-tz{70%{opacity:1}to{transform:translate(46cqw,${u(46)}) rotate(22deg);opacity:0}}`, '@keyframes ppr-cert{from{opacity:0;transform:scale(.86)}}', '@keyframes ppr-pen{from{clip-path:inset(-20% 100% -20% 0)}to{clip-path:inset(-20% -10% -20% 0)}}', '@keyframes ppr-toss{from{opacity:0;transform:translate(-20cqw,-40cqh) rotate(-34deg) scale(1.4)}}',
     ...[[-9, 420], [6, -380], [12, 640]].map(([x, d], i) => `@keyframes ppr-f${i}{to{transform:translate(${x}cqw,118cqh) rotate(${d}deg)}}`),
     // 좁은 화면 — 증명서의 사진과 서명을 줄인다
     `@container (max-aspect-ratio:1/1){.ppr .ppr-cert{height:${u(98)}}.ppr .ppr-ct{font-size:2em}.ppr .ppr-pho{left:50%;bottom:${u(19)};translate:-50% 0;rotate:-4deg}.ppr .ppr-sg{right:32%;width:${u(24)}}.ppr .ppr-ink{margin:0}.ppr .ppr-wax{width:${u(14)};height:${u(14)};font-size:${u(3)}}}`,
-    '@media (prefers-reduced-motion:reduce){.ppr-fxs .ppr *{animation-duration:.01s!important;animation-delay:0s!important}.ppr-fxs .ppr-half,.ppr-fxs .ppr-bits,.ppr-fxs .ppr-belt{display:none}.ppr-fxs .ppr .ppr-box,.ppr-fxs .ppr .ppr-memo,.ppr-fxs .ppr .ppr-rank{animation:none!important}}',
+    '@media (prefers-reduced-motion:reduce){.ppr-fxs .ppr *{animation-duration:.01s!important;animation-delay:0s!important}.ppr-fxs .ppr-was,.ppr-fxs .ppr-fall,.ppr-fxs .ppr-half,.ppr-fxs .ppr-bits,.ppr-fxs .ppr-belt{display:none}.ppr-fxs .ppr .ppr-box,.ppr-fxs .ppr .ppr-memo,.ppr-fxs .ppr .ppr-rank{animation:none!important}}',
   ];
 }
-/** 글에 싣는 것 — 자리와 스위치까지. 업적의 자리(achview.messageRules)와 같다 */
-function messageRules({ stagePct = 60, textPct = 25 } = {}) {
+/** 일력에만 쓰는 규칙인가 — 글에는 뜰 때만 싣는다(10KB) */
+const DAY_ONLY = /\.ppr-(?:leaf|l[mdwns]\b|dim|pad|clip|was|lamps|fall|fl-|ink-|l-day)|@keyframes ppr-(?:hang|tear|sway)/;
+/** 글에 싣는 것 — 자리와 스위치까지. 업적의 자리(achview.messageRules)와 같다. day = 이번에 일력이 뜨나 */
+function messageRules({ stagePct = 60, textPct = 25, day = true } = {}) {
   const A = '.sim-vn-frame', L = `${A}.sim-vn-live`, F = `${A}.sim-vn-full`;
-  return [...switchRules(A), ...gateRules(), `${A}:not(.sim-vn-full) .sim-vn-screen{position:relative}`, ...showRules(),
+  return [...switchRules(A), ...gateRules(), `${A}:not(.sim-vn-full) .sim-vn-screen{position:relative}`, ...(day ? showRules() : showRules().filter((r) => !DAY_ONLY.test(r.split('{')[0]))),
     `.ppr-fxs{bottom:auto;height:${stagePct}%}`, `${A}:not(.sim-vn-full) .ppr-fxs .ppr-tip{display:none}`, `${L}:not(.sim-vn-full) .ppr-fxs{top:13px;left:13px;right:13px;height:calc(${stagePct}% - 14px)}`, `${F} .ppr-fxs{height:auto;bottom:0}`, `${L}.sim-vn-full .ppr-fxs{top:19px;left:19px;bottom:19px;right:calc(${textPct}% + 19px)}`];
 }
-const stripRules = () => [...paperRules(), '.ppr-strip{--u:5px;display:flex;flex-wrap:wrap;gap:14px;margin:10px 0}', '.ppr-strip>div{width:min(280px,100%);box-shadow:0 4px 14px rgba(0,0,0,.4)}'];
+const stripRules = () => [...paperRules(), '.ppr-strip .ppr-ink-red .ppr-ld,.ppr-strip .ppr-ink-red .ppr-ln{color:#c5173f}', '.ppr-strip .ppr-ink-blue .ppr-ld,.ppr-strip .ppr-ink-blue .ppr-ln{color:#2b57b0}', '.ppr-strip .ppr-ink-pink .ppr-ld,.ppr-strip .ppr-ink-pink .ppr-ln{color:#c23a8d}', '.ppr-strip{--u:5px;display:flex;flex-wrap:wrap;gap:14px;margin:10px 0}', '.ppr-strip>div{width:min(280px,100%);box-shadow:0 4px 14px rgba(0,0,0,.4)}'];
 
 module.exports = { MS, LOCK, framesOf, popsHtml, stripHtml, showHtml, showRules, paperRules, messageRules, stripRules };
 
@@ -17160,6 +17579,7 @@ const frontMod = require('./front');    // 무대 뒤 (v1.12.0) — 유저가 �
 const gaugeMod = require('./gauge');    // 사건 게이지 (v1.14.0) — 랜덤 사건이 작중 시간으로 차는 숨은 게이지로 온다, 옵트인
 const sampleMod = require('./sample');  // 추첨 (v1.18.0) — 후보 풀에서 N개를 중복 없이 목록 변수에, 옵트인
 const sheetMod = require('./sheet');    // 동적 시트 (v1.27.0) — 마크한 시트의 채팅별 '지금 달라진 점' 칸, 옵트인
+const calendarMod = require('./calendar'); // 달력 — 한 해의 날(day_id · lead_id …, v1.65.0), 옵트인
 const scheduleMod = require('./schedule'); // 주간 일정 (v1.28.0) — 요일 칸·today_job·⏩ 빨리 가기, 옵트인
 
 const DEFAULT_TEXT_MAXLEN = 200;
@@ -17635,6 +18055,13 @@ function makeLookup(schema, vars) {
     if (crewMemo === undefined) { const c = scheduleMod.scheduleConfig(schema); crewMemo = c?.crew?.length ? c : null; }
     return crewMemo;
   };
+  // 한 해의 날 (v1.65.0) — 조회기 하나에 한 번. 날의 when이 day_*를 되물으면 빈 값(검증이 막지만 식은 안 멈추게)
+  let dayMemo, dayBusy = false, dayEpoch;
+  const dayVal = (name) => {
+    if (dayBusy) return name === 'day_ids' ? [] : name === 'day_no' ? 0 : name === 'day_next_in' ? calendarMod.NONE_AHEAD : '';
+    if (dayMemo === undefined || dayEpoch !== vars[EPOCH_KEY]) { dayBusy = true; dayEpoch = vars[EPOCH_KEY]; try { dayMemo = calendarMod.dayValues(schema, vars, lookup); } finally { dayBusy = false; } }
+    return dayMemo?.[name];
+  };
   const crewToday = (m) => (m.when && !truthy(evaluate(m.when, lookup, null)) ? ''
     : scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null));
   const lookup = (name) => {
@@ -17678,6 +18105,7 @@ function makeLookup(schema, vars) {
       const m = crewCfg()?.crew.find((x) => `today_${x.id}` === name);
       if (m) return crewToday(m);
     }
+    if (schema.calendar && calendarMod.DAY_NAMES.includes(name) && !derivedOf(name)) { const v = dayVal(name); if (v !== undefined) return v; }
     const d = derivedOf(name);
     if (!d) return undefined;
     if (name in memo) return memo[name];
@@ -24483,7 +24911,7 @@ const { validateSchema, activeSections } = require('./validate');
 const { referencedVars, evaluate, truthy } = require('./expr');
 const { seededRng } = require('./rng');
 const { renderStatusHtml, renderPanelTemplate, multiPanelTemplate, scopeCss: scopeCssFn, pickTemplate } = require('./render');
-const { monthView } = require('./calendar');
+const { monthView, yearView, namesDays } = require('./calendar');
 const fightMod = require('./fight');   // 전투 안무 수 유형 기본표 (v1.15.0)
 const bibleMod = require('./bible');   // 🧑‍🎨 봇 제작 설정집 (v1.16.0)
 const engine = require('./engine');
@@ -24503,6 +24931,7 @@ const tabletMod = require('./tablet');   // 태블릿 미리보기 — 화면과
 const { partyView } = require('./party');
 const { streamRefs } = require('./stream');   // 라이브 방송 (v1.42.0) — 변수 쓰임
 const { achRefs } = require('./achieve');   // 업적 (v1.63.0) — 변수 쓰임
+const { calRefs } = require('./calendar');   // 한 해의 날 (v1.65.0) — 변수 쓰임
 const { paperRefs } = require('./papers');   // 결과 종이 (v1.64.0) — 변수 쓰임
 const mapMod = require('./map');       // 지도 (v1.23.0) — 미리보기 그림·기본 모양 (패널과 같은 한 벌)
 
@@ -28672,7 +29101,7 @@ const FEATURE_MAP = [
   // 주간 일정(v1.28.0 schedule)은 같은 [달력] 탭이라 이 줄에 얹는다 — 지도가 매 턴 5KB 상한에 거의 닿아 따로 한 줄을 둘 자리가 없다
   { id: 'calendar', name: '달력·일정', keys: ['calendar', 'schedule'], where: '[달력] 탭',
     what: '기념일·날짜 클릭 일정·주간 일정·빨리 가기 (시간 필요)',
-    on: (s) => fmObj(s.calendar) || fmObj(s.schedule), words: /달력|기념일|일정|\bcalendar\b/i, rules: SCHEMA_CALENDAR_RULES },
+    on: (s) => fmObj(s.calendar) || fmObj(s.schedule), words: /달력|기념일|일정|명절|휴일|축제|생일|\bcalendar\b/i, rules: [...SCHEMA_CALENDAR_RULES, ...specOf('calendar', { fields: false })] },
   { id: 'scenario', name: '시나리오', keys: ['scenario'], where: '[시나리오] 탭',
     what: '중심 이야기를 막 단위로 — 조건 해금, 숨은 글은 그 막까지 프롬프트에 안 감',
     on: (s) => fmN(s.scenario?.acts) > 0, words: /시나리오|기승전결|\bscenario\b/i, rules: SCHEMA_SCENARIO_RULES },
@@ -28864,7 +29293,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     ...SCHEMA_PARTY_RULES,
     '',
     '## 달력(calendar) — 날짜가 중요한 봇이면 (선택)',
-    ...SCHEMA_CALENDAR_RULES,
+    ...SCHEMA_CALENDAR_RULES, '', `## ${specTitle('calendar')} — 명절 · 축제 · 생일에 무슨 일이 일어나는 봇이면 (선택)`, ...specOf('calendar'),
     '',
     ...(validateSchema.spec ? [`> 아래 예제들에 대해: ${validateSchema.spec.EXAMPLE_NOTE}`, ''] : []),
     ...['close', 'tablet', 'schedule', 'assets', 'vn', 'start', 'achievements', 'papers'].flatMap((id) => [`## ${specTitle(id)} — 이런 화면이 필요한 봇이면 (선택)`, ...specOf(id), '']),
@@ -29854,7 +30283,7 @@ function varReferenceIndex(schema) {
       tpl(t.template, '편성표', t.label ?? '대장 템플릿');
     });
   }
-  add(schema.calendar?.list, '달력', '일정 목록');
+  calRefs(schema.calendar, { ex: (e, what) => ex(e, '달력', what), tpl: (t, what) => tpl(t, '달력', what), id: (id, what) => add(id, '달력', what) });
   ex(schema.board?.when, '보드', 'when');
   ex(schema.messenger?.when, '메신저', 'when');
   for (const r of Array.isArray(schema.vn?.bgm) ? schema.vn.bgm : []) ex(r?.when, 'VN 무대', '배경음악');   // v1.46.0
@@ -30276,7 +30705,11 @@ function planVarPurge(schema0, rootIds) {
       for (const k of ['zones', 'places', 'exits']) for (const e of (Array.isArray(S[k]) ? S[k] : [])) dropWhen(e, 'known', '지도', `'${e?.name ?? e?.label ?? '?'}'의 공개 조건 — 빼냄`);
     }
   }
-  if (schema.calendar && typeof schema.calendar === 'object' && doomed.has(schema.calendar.list)) block('달력', `일정 목록 변수 '${schema.calendar.list}'`);
+  if (schema.calendar && typeof schema.calendar === 'object') {   // 일정 목록 · 날짜를 담은 변수 · 날의 조건 — 먼저 고치게 막는다
+    const used = new Set();
+    calRefs(schema.calendar, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, id: (id, what) => { if (doomed.has(id)) used.add(id === schema.calendar.list ? `일정 목록 변수 '${id}'` : what); } });
+    for (const what of used) block('달력', what);
+  }
   for (const pk of (Array.isArray(schema.assets?.packs) ? schema.assets.packs : [])) dropWhen(pk, 'when', '에셋', `팩 '${pk?.id ?? ''}'의 여는 조건`);
 
   // 새 오류만 (v1.14.9) — 작성 중인 다른 항목의 오류가 아무 데도 안 쓰는 변수 삭제까지 막았다
@@ -31061,7 +31494,7 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
   } else if (tabKey === 'calendar') {
     const tcal = timeConfig(schema);
     const listVars = (schema.vars || []).filter((v) => v.type === 'list');
-    body.push('## 달력 규격', ...SCHEMA_CALENDAR_RULES, '',
+    body.push('## 달력 규격', ...SCHEMA_CALENDAR_RULES, '', `## ${specTitle('calendar')}`, ...specOf('calendar'), '',
       `## ${specTitle('schedule')} — 사람마다 일을 맡기거나 빨리 가기를 부탁받았으면`,
       '- 이 탭은 `calendar`(기념일 · 약속)와 `schedule`(주간 일정)을 함께 맡습니다. **부탁받은 쪽만** 만들고, 이미 있는 다른 쪽은 원문 그대로 옮겨 담으세요.', ...specOf('schedule'), '',
       `- 하루 닫기 액션: ${(schema.actions || []).filter((a) => a && a.dayClose === true).map((a) => `\`${a.id}\``).join(' ') || '(없음 — 빨리 가기는 넣지 말고, [액션] 탭에서 하루 닫기를 먼저 만들라고 알려 주세요)'}`,
@@ -36429,7 +36862,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       stop();
       const no = run, src = (A.items || []).find((x) => x?.id === it.id) || it;
       let d;
-      try { const vars = E.initState(schema).vars; d = M.fill(cfg, { ...it, ...src, look: it.look }, M.peek(schema, vars, vars), true); } catch (e) { note.textContent = `이 종이는 아직 못 그려요 — ${e.message}`; return; }
+      try { const vars = E.initState(schema).vars, far = it.look === 'day' && namesDays(schema) ? Number(E.makeLookup(schema, vars)('day_next_in')) : 0; if (far > 0 && far < 999) vars.time_epoch += far * 1440;   // 일력은 다음 특별한 날로 보여 준다
+        d = M.fill(cfg, { ...it, ...src, look: it.look }, M.peek(schema, vars, vars), true, M.leaves(schema, vars)); } catch (e) { note.textContent = `이 종이는 아직 못 그려요 — ${e.message}`; return; }
       const urls = new Map(), names = d.photo ? [d.photo.bg, ...d.photo.people.map((p) => p[0])].filter(Boolean) : [];
       if (typeof opts.assetUrl === 'function') await Promise.all(names.map(async (n) => { try { urls.set(n, String(await opts.assetUrl(n) || '')); } catch { /* 사진에서 빠진다 */ } }));
       if (no !== run) return;
@@ -37966,14 +38400,18 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (!marks.length) marksHost.appendChild(h('div', { class: 'sce-calendar-marks-empty' },
       '등록된 날짜 표식이 없습니다. 한 번만 있는 사건이나 반복되는 생일·축제·정산일을 추가해 보세요.'));
     marks.forEach((mk, i) => {
-      const repeatMode = mk.year != null ? 'once' : mk.month != null ? 'yearly'
+      const repeatMode = mk.on != null ? 'on' : mk.nth != null ? 'nth' : mk.year != null ? 'once' : mk.month != null ? 'yearly'
         : mk.dom != null ? 'monthly' : mk.weekday ? 'weekly' : 'yearly';
       // 편집기에서는 한 방식만 저장한다. 예전 혼합 조합도 현재 선택 방식에 맞춰 정리한다.
-      if (repeatMode === 'once') delete mk.weekday;
+      if (repeatMode === 'on') for (const k of ['year', 'month', 'dom', 'weekday', 'nth']) delete mk[k];
+      else if (repeatMode === 'nth') { delete mk.year; delete mk.dom; }
+      else if (repeatMode === 'once') delete mk.weekday;
       else if (repeatMode === 'yearly') { delete mk.year; delete mk.weekday; }
       else if (repeatMode === 'monthly') { delete mk.year; delete mk.month; delete mk.weekday; }
       else { delete mk.year; delete mk.month; delete mk.dom; }
       const repeat = repeatMode === 'once' ? `${mk.year ?? 1}년 ${mk.month ?? 1}월 ${mk.dom ?? 1}일 · 1회`
+        : repeatMode === 'on' ? '변수에 담긴 날'
+        : repeatMode === 'nth' ? `${mk.month ? `매년 ${mk.month}월` : '매달'} ${mk.nth === -1 ? '마지막' : `${['첫', '둘', '셋', '넷', '다섯'][mk.nth - 1] ?? mk.nth}째`} ${mk.weekday ?? ''}요일`
         : repeatMode === 'yearly' ? '매년 반복'
         : repeatMode === 'monthly' ? '매달 반복' : '매주 반복';
       const setRepeatMode = (mode) => {
@@ -37981,8 +38419,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         const month = mk.month;
         const dom = mk.dom;
         const weekday = mk.weekday;
-        delete mk.year; delete mk.month; delete mk.dom; delete mk.weekday;
-        if (mode === 'once') {
+        for (const k of ['year', 'month', 'dom', 'weekday', 'nth', 'on', 'plus', 'first']) delete mk[k];
+        if (mode === 'on') mk.on = (schema.vars || []).find((v) => v?.type === 'text')?.id ?? '';
+        else if (mode === 'nth') { mk.month = month ?? 1; mk.weekday = weekday ?? tcfg.weekdays[0]; mk.nth = 1; }
+        else if (mode === 'once') {
           mk.year = year ?? tcfg.start.y;
           mk.month = month ?? 1;
           mk.dom = dom ?? 1;
@@ -37993,7 +38433,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         else mk.weekday = weekday ?? tcfg.weekdays[0];
         rerender();
       };
-      const whenFields = repeatMode === 'once'
+      const whenFields = repeatMode === 'on' ? [forms.form('calendar.mark', forms.root(mk), `$.calendar.marks[${i}]`, { only: ['on', 'plus', 'first'] })]
+        : repeatMode === 'nth' ? [
+            calendarField('월', bindInput(mk.month, (x) => { mk.month = numOrNull(x) ?? undefined; rerender(); }, { cls: 'sce-w-s', ph: '매달' }), '비우면 매달'),
+            calendarField('몇째', bindSelect(String(mk.nth), [['1', '첫째'], ['2', '둘째'], ['3', '셋째'], ['4', '넷째'], ['5', '다섯째'], ['-1', '마지막']], (x) => { mk.nth = Number(x); rerender(); })),
+            calendarField('요일', bindSelect(mk.weekday ?? tcfg.weekdays[0], tcfg.weekdays.map((w) => [w, w]), (x) => { mk.weekday = x; rerender(); })),
+          ]
+        : repeatMode === 'once'
         ? [
             calendarField('연도', bindInput(mk.year, (x) => { mk.year = numOrNull(x) ?? undefined; rerender(); },
               { cls: 'sce-w-s', ph: String(tcfg.start.y) }), '1–9999'),
@@ -38026,12 +38472,14 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             calendarField('이름', bindInput(mk.label, (x) => { mk.label = x; rerender(); },
               { cls: 'sce-w-m', ph: '월간 정산' })),
             calendarField('반복 방식', bindSelect(repeatMode,
-              [['once', '1회 지정 · 연/월/일'], ['yearly', '매년 · 월/일'], ['monthly', '매달 · 일'], ['weekly', '매주 · 요일']],
+              [['once', '1회 지정 · 연/월/일'], ['yearly', '매년 · 월/일'], ['nth', '몇째 요일 · 셋째 토요일처럼'], ['monthly', '매달 · 일'], ['weekly', '매주 · 요일'], ['on', '변수에 담긴 날 · 생일처럼']],
               setRepeatMode))),
           h('div', { class: `sce-calendar-mark-details is-${repeatMode}` },
             h('div', { class: `sce-calendar-mark-when is-${repeatMode}` }, ...whenFields),
             calendarField('날짜 메모', bindInput(mk.note, (x) => { mk.note = x || undefined; rerender(); },
-              { cls: 'sce-w-m', ph: '그날 눌렀을 때 표시할 내용' }))))));
+              { cls: 'sce-w-m', ph: '그날 눌렀을 때 표시할 내용' })))),
+        h('details', { class: 'sce-ff-fold' }, h('summary', {}, h('span', { class: 'sce-ff-title' }, mk.id ? `그날의 일 — ${mk.icon ? mk.icon + ' ' : ''}${mk.id}` : '그날의 일'), h('span', { class: 'sce-ff-note' }, '종류 · 연휴 · AI에게 알리기 · 앞의 대목')),
+          h('div', { class: 'sce-ff-body' }, forms.form('calendar.mark', forms.root(mk), `$.calendar.marks[${i}]`, { only: ['id', 'icon', 'kind', 'days', 'skip', 'when', 'tell', 'perks', 'lead'] })))));
     });
     flow.appendChild(calendarSection('03', `기념일 · ${marks.length}개`,
       '표시 방식을 먼저 고르면 필요한 날짜만 나타납니다.',
@@ -38042,9 +38490,22 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         h('button', { type: 'button', class: 'sce-btn', onclick: () => {
           marks.push({ label: '기념일', month: 1, dom: 1 });
           marksDone();
-        } }, '기념일 추가'))));
+        } }, '기념일 추가'),
+        schema.vars.some((v) => v.id === 'my_birthday') ? null : h('button', { type: 'button', class: 'sce-btn', title: '유저가 달력에서 날을 골라 적는 생일을 한 벌 만들어요', onclick: () => {
+          schema.vars.push({ id: 'my_birthday', label: '내 생일', type: 'text', init: '', quiet: true, maxLength: 12 });
+          marks.push({ id: 'my_day', label: '내 생일', icon: '🎉', kind: 'birthday', on: 'my_birthday', tell: '오늘은 {{user}}의 생일이다' });
+          (C.picks ??= []).push({ var: 'my_birthday', label: '내 생일', icon: '🎂' }); marksDone();
+        } }, '내 생일 만들기'),
+        schema.party?.nav === 'apps' && !(schema.party.tabs || []).some((t) => t?.panel === 'calendar') ? h('button', { type: 'button', class: 'sce-btn', onclick: () => {
+          const ids = new Set((schema.party.tabs || []).map((t) => t?.id)); let id = 'calendar', n = 2; while (ids.has(id)) id = `calendar${n++}`;
+          (schema.party.tabs ??= []).push({ id, label: C.label || '달력', icon: C.icon || '📅', panel: 'calendar' }); rerender();
+        } }, '태블릿에 달력 앱 넣기') : null)));
 
-    flow.appendChild(calendarSection('04', '팝업 꾸미기', '필요할 때만 달력 팝업 안쪽 CSS를 수정합니다.',
+    const cell = forms.root(C);
+    flow.appendChild(calendarSection('04', '저절로 뜨는 것', '계산으로 나오는 날, 유저가 정하는 날, 앞날의 작은 그림이에요. 비워 두면 안 써요.',
+      forms.form('calendar', cell, '$.calendar', { only: ['counts', 'picks', 'peek', 'soon'] })));
+
+    flow.appendChild(calendarSection('05', '팝업 꾸미기', '필요할 때만 달력 팝업 안쪽 CSS를 수정합니다.',
       h('details', { class: 'sce-calendar-css' },
         h('summary', {}, h('span', {}, '커스텀 CSS 편집기 열기'), h('span', { class: 'sce-tag' }, C.css?.trim() ? '사용 중' : '선택')),
         h('div', { class: 'sce-calendar-css-body' },
@@ -38111,6 +38572,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         previewPanel.appendChild(h('div', { class: 'sce-hint' },
           '점은 기념일·일정·기한을 뜻합니다. 달 이동과 날짜 클릭 등록은 실제 채팅 화면에서 확인하세요.'));
       }
+      const yv = yearView(schema, pvState);   // 한 해 (v1.65.0)
+      if (yv && yv.months.some((x) => x.items.length)) previewPanel.appendChild(h('div', { class: 'sce-calendar-year', 'data-field': 'calendar.year' }, h('div', { class: 'sce-label' }, '한 해'),
+        ...yv.months.filter((x) => x.items.length).map((x) => h('div', { class: 'sce-hint' }, `${x.month}월 — ${x.items.map((y) => `${y.dom} ${y.icon ? y.icon + ' ' : ''}${y.label}${y.of > 1 ? ` ${y.of}일` : ''}`).join(' · ')}`))));
     } catch (e) {
       previewPanel.appendChild(h('div', { class: 'sce-hint sce-warn' }, `미리보기 실패 — ${e.message}`));
     }
@@ -48510,6 +48974,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const ledMod = SimCore.require('led');         // 💡 전광판 글자 (v1.34.0)
   const tabletMod = SimCore.require('tablet');   // 📟 태블릿 (v1.31.0) — 편성표 패널의 앱 모양
   const calendarMod = SimCore.require('calendar');
+  const calView = SimCore.require('calview');   // 📅 달 · 한 해 (v1.65.0)
   const timeMod = SimCore.require('time');
   const boardMod = SimCore.require('board');       // 커뮤니티 보드 (v0.95)
   const shopMod = SimCore.require('shop');         // 상점 (v0.96)
@@ -50177,6 +50642,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   let gameTabSearch = '';   // nav='select'의 탭 검색어 (v0.58.1 — 인물 많은 봇)
   let gameCalYm = null;     // 달력이 보고 있는 달 {year, month} (v0.61 — null이면 오늘이 든 달)
   let gameCalSel = null;    // 달력에서 선택한 날 dom (하단 상세·일정 등록 칸이 열리는 날)
+  let gameCalMode = 'month'; // 달 · 한 해 (v1.65.0)
   let gameCalDraft = '';    // 그날 칸에 쓰던 일정 (v1.58.1) — 턴이 끝나며 판을 다시 그려도 남는다
   // 커뮤니티 보드 패널 (v0.95) — 목록/읽기/쓰기 3면 상태 머신
   let boardView = { mode: 'list', postId: null, cat: null, draft: {} };  // mode: 'list' | 'read' | 'write', cat: 카테고리 필터(null=전체), draft: 쓰던 글 · 댓글 (v1.58.1)
@@ -53857,7 +54323,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         specs.push({ key: `partytab_${f.id}`, kind: 'party', tab: f.id, label: f.label, icon: f.icon });
       }
       const c = calendarMod.calendarButtonSpec(schema);
-      if (c) specs.push({ key: 'calendar', kind: 'calendar', tab: null, ...c });
+      if (c && !inTablet('calendar')) specs.push({ key: 'calendar', kind: 'calendar', tab: null, ...c });
       // 커뮤니티 보드 (v0.95) — 게임 패널 3호. 스키마가 board를 켠 봇만.
       const b = boardMod.boardConfig(schema);
       if (b) specs.push({ key: 'board', kind: 'board', tab: null, label: b.label, icon: b.icon });
@@ -54232,7 +54698,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${paperView.showRules().join('\n')}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -54273,7 +54739,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     // 그 탭이 표시 조건(when)으로 지금 숨어 있으면 renderPartyPanel의 폴백(첫 탭)이 받는다.
     gameOpenTab = tabId;
     gameTabSearch = '';
-    gameCalYm = null;   // 달력은 열 때마다 오늘이 든 달부터
+    gameCalYm = null; gameCalMode = 'month';   // 달력은 열 때마다 오늘이 든 달부터
     gameCalSel = null; gameCalDraft = '';
     boardView = { mode: 'list', postId: null, cat: null, draft: {} };  // 보드는 열 때마다 목록·전체 칸부터
     // 상점은 열 때마다 첫 카테고리부터. 다중 상점(v1.4.0)은 버튼이 목적지 상점 id를 tab으로 들고 온다
@@ -54688,6 +55154,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const castAt = box.querySelector('[data-sct-mount="stream"]'), settleCast = castAt && castBody(castAt, root);   // 🔴 라이브 방송 (v1.42.0)
     const achAt = box.querySelector('[data-sct-mount="achievements"]');
     if (achAt) achBody(achAt, view.led);   // 🏅 업적 (v1.63.0)
+    const calAt = box.querySelector('[data-sct-mount="calendar"]'), settleCal = calAt && calBody(calAt, root);   // 📅 달력 (v1.65.0)
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
       if (!b) { if (ev.target === root) closeGamePanel(); return; }
@@ -54705,6 +55172,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (at && now && now.getAttribute('data-sct-view') === at.id) now.scrollTop = at.top;
     if (settle) settle();
     if (settleCast) settleCast();
+    if (settleCal) settleCal();
     ledMod.lightLeds(box, window).catch((e) => console.log('[simcore] 전광판 글자 실패:', e.message));   // 💡 (v1.34.0)
   }
 
@@ -54977,7 +55445,55 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // ── 달력 패널 (v0.61) — 월 그리드 + 기한·기념일 마킹 + 날짜 클릭 일정 등록 ──────
   // 일정 = calendar.list(평범한 list 변수) 항목 + `@기한` 규약. 새 저장소 없음 —
   // 그래서 expire 자동 정리·AI의 @+N 등록·has() 조건식이 전부 기존 기계로 돈다.
+  /** 새 달력 (v1.65.0) — 태블릿 앱과 따로 뜨는 패널이 같이 쓴다. 화면에 붙은 뒤 할 일(글칸 되살리기)을 돌려준다 */
+  function calBody(mount, old) {
+    const v = calendarMod.calView(schema, session.current, { ym: gameCalYm, dom: gameCalSel });
+    if (!v) return null;
+    const was = old && old.querySelector('.scy-in'), caret = was && document.activeElement === was ? [was.selectionStart, was.selectionEnd] : null, m = v.month;
+    mount.innerHTML = calView.calHtml({ ...v, draft: gameCalDraft }, gameCalMode === 'year' ? calendarMod.yearView(schema, session.current) : null);
+    const add = () => { const inp = mount.querySelector('.scy-in'); if (inp && inp.value.trim()) onPlanAdd(m.year, m.month, v.sel.dom, inp.value); };
+    mount.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null, d = (k) => b && b.getAttribute(`data-scy-${k}`);
+      if (!b) return;
+      if (d('add') != null) return add();
+      if (d('del') != null) return void onPlanRemove(d('del'));
+      if (d('pick') != null) return void onDayPick(Number(d('pick')), { year: m.year, month: m.month, dom: v.sel.dom });
+      if (d('ym') != null) { const [y, mo] = d('ym').split(',').map(Number); gameCalYm = { year: y, month: mo }; gameCalSel = null; gameCalMode = 'month'; }
+      else if (d('now') != null) { gameCalYm = null; gameCalSel = null; }
+      else if (d('mode') != null) gameCalMode = d('mode');
+      else if (d('day') != null) gameCalSel = Number(d('day'));
+      else return;
+      gameCalDraft = ''; gameNotice = null; renderGamePanel();
+    });
+    const inp = mount.querySelector('.scy-in');
+    if (inp) { inp.oninput = () => { gameCalDraft = inp.value; }; inp.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(); } }; }
+    return () => { if (inp && caret) { inp.focus({ preventScroll: true }); try { inp.setSelectionRange(caret[0], caret[1]); } catch { /* 글이 짧아졌다 */ } } };
+  }
+  /** 고른 날을 변수에 적는다 — 내 생일처럼 (calendar.picks) */
+  async function onDayPick(i, at) {
+    if (!session || !schema) return;
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
+    const r = calendarMod.pickDay(schema, session.current, i, at);
+    if (!r.ok) { gameNotice = `⚠ ${r.reason}`; renderGamePanel(); return; }
+    gameNotice = r.off ? `✓ ${r.label} 지움` : `✓ ${r.label} — ${at.month}월 ${at.dom}일로 정했어요`;
+    await commitPanelChanges({ [r.id]: r.value }, '날 정하기');
+  }
+
   function renderCalendarPanel(root) {
+    if (calendarMod.richCalendar(schema)) {   // 새 칸을 쓴 달력 (v1.65.0) — 태블릿이 아닌 봇
+      const card = document.createElement('div'), title = document.createElement('div'), body = document.createElement('div'), c = schema.calendar;
+      card.className = 'scg-card scb-wide'; title.className = 'scg-title';
+      card.addEventListener('click', (ev) => ev.stopPropagation());
+      title.append(Object.assign(document.createElement('span'), { textContent: `${c.icon ?? '📅'} ${c.label ?? '달력'}` }), Object.assign(document.createElement('button'), { className: 'scg-x', textContent: '✕', title: '닫기', onclick: () => closeGamePanel() }));
+      card.append(title);
+      if (c.note) card.append(Object.assign(document.createElement('p'), { className: 'scg-note', textContent: c.note }));
+      if (gameNotice) card.append(Object.assign(document.createElement('div'), { className: 'scg-notice', textContent: gameNotice }));
+      card.append(body);
+      const settle = calBody(body, root);
+      root.replaceChildren(card);
+      if (settle) settle();
+      return;
+    }
     const view = calendarMod.monthView(schema, session.current, gameCalYm ?? {});
     if (!view) { root.innerHTML = ''; return; }
     root.innerHTML = '';

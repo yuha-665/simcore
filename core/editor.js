@@ -17,7 +17,7 @@ const { validateSchema, activeSections } = require('./validate');
 const { referencedVars, evaluate, truthy } = require('./expr');
 const { seededRng } = require('./rng');
 const { renderStatusHtml, renderPanelTemplate, multiPanelTemplate, scopeCss: scopeCssFn, pickTemplate } = require('./render');
-const { monthView } = require('./calendar');
+const { monthView, yearView, namesDays } = require('./calendar');
 const fightMod = require('./fight');   // 전투 안무 수 유형 기본표 (v1.15.0)
 const bibleMod = require('./bible');   // 🧑‍🎨 봇 제작 설정집 (v1.16.0)
 const engine = require('./engine');
@@ -37,6 +37,7 @@ const tabletMod = require('./tablet');   // 태블릿 미리보기 — 화면과
 const { partyView } = require('./party');
 const { streamRefs } = require('./stream');   // 라이브 방송 (v1.42.0) — 변수 쓰임
 const { achRefs } = require('./achieve');   // 업적 (v1.63.0) — 변수 쓰임
+const { calRefs } = require('./calendar');   // 한 해의 날 (v1.65.0) — 변수 쓰임
 const { paperRefs } = require('./papers');   // 결과 종이 (v1.64.0) — 변수 쓰임
 const mapMod = require('./map');       // 지도 (v1.23.0) — 미리보기 그림·기본 모양 (패널과 같은 한 벌)
 
@@ -4206,7 +4207,7 @@ const FEATURE_MAP = [
   // 주간 일정(v1.28.0 schedule)은 같은 [달력] 탭이라 이 줄에 얹는다 — 지도가 매 턴 5KB 상한에 거의 닿아 따로 한 줄을 둘 자리가 없다
   { id: 'calendar', name: '달력·일정', keys: ['calendar', 'schedule'], where: '[달력] 탭',
     what: '기념일·날짜 클릭 일정·주간 일정·빨리 가기 (시간 필요)',
-    on: (s) => fmObj(s.calendar) || fmObj(s.schedule), words: /달력|기념일|일정|\bcalendar\b/i, rules: SCHEMA_CALENDAR_RULES },
+    on: (s) => fmObj(s.calendar) || fmObj(s.schedule), words: /달력|기념일|일정|명절|휴일|축제|생일|\bcalendar\b/i, rules: [...SCHEMA_CALENDAR_RULES, ...specOf('calendar', { fields: false })] },
   { id: 'scenario', name: '시나리오', keys: ['scenario'], where: '[시나리오] 탭',
     what: '중심 이야기를 막 단위로 — 조건 해금, 숨은 글은 그 막까지 프롬프트에 안 감',
     on: (s) => fmN(s.scenario?.acts) > 0, words: /시나리오|기승전결|\bscenario\b/i, rules: SCHEMA_SCENARIO_RULES },
@@ -4398,7 +4399,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     ...SCHEMA_PARTY_RULES,
     '',
     '## 달력(calendar) — 날짜가 중요한 봇이면 (선택)',
-    ...SCHEMA_CALENDAR_RULES,
+    ...SCHEMA_CALENDAR_RULES, '', `## ${specTitle('calendar')} — 명절 · 축제 · 생일에 무슨 일이 일어나는 봇이면 (선택)`, ...specOf('calendar'),
     '',
     ...(validateSchema.spec ? [`> 아래 예제들에 대해: ${validateSchema.spec.EXAMPLE_NOTE}`, ''] : []),
     ...['close', 'tablet', 'schedule', 'assets', 'vn', 'start', 'achievements', 'papers'].flatMap((id) => [`## ${specTitle(id)} — 이런 화면이 필요한 봇이면 (선택)`, ...specOf(id), '']),
@@ -5388,7 +5389,7 @@ function varReferenceIndex(schema) {
       tpl(t.template, '편성표', t.label ?? '대장 템플릿');
     });
   }
-  add(schema.calendar?.list, '달력', '일정 목록');
+  calRefs(schema.calendar, { ex: (e, what) => ex(e, '달력', what), tpl: (t, what) => tpl(t, '달력', what), id: (id, what) => add(id, '달력', what) });
   ex(schema.board?.when, '보드', 'when');
   ex(schema.messenger?.when, '메신저', 'when');
   for (const r of Array.isArray(schema.vn?.bgm) ? schema.vn.bgm : []) ex(r?.when, 'VN 무대', '배경음악');   // v1.46.0
@@ -5810,7 +5811,11 @@ function planVarPurge(schema0, rootIds) {
       for (const k of ['zones', 'places', 'exits']) for (const e of (Array.isArray(S[k]) ? S[k] : [])) dropWhen(e, 'known', '지도', `'${e?.name ?? e?.label ?? '?'}'의 공개 조건 — 빼냄`);
     }
   }
-  if (schema.calendar && typeof schema.calendar === 'object' && doomed.has(schema.calendar.list)) block('달력', `일정 목록 변수 '${schema.calendar.list}'`);
+  if (schema.calendar && typeof schema.calendar === 'object') {   // 일정 목록 · 날짜를 담은 변수 · 날의 조건 — 먼저 고치게 막는다
+    const used = new Set();
+    calRefs(schema.calendar, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, id: (id, what) => { if (doomed.has(id)) used.add(id === schema.calendar.list ? `일정 목록 변수 '${id}'` : what); } });
+    for (const what of used) block('달력', what);
+  }
   for (const pk of (Array.isArray(schema.assets?.packs) ? schema.assets.packs : [])) dropWhen(pk, 'when', '에셋', `팩 '${pk?.id ?? ''}'의 여는 조건`);
 
   // 새 오류만 (v1.14.9) — 작성 중인 다른 항목의 오류가 아무 데도 안 쓰는 변수 삭제까지 막았다
@@ -6595,7 +6600,7 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
   } else if (tabKey === 'calendar') {
     const tcal = timeConfig(schema);
     const listVars = (schema.vars || []).filter((v) => v.type === 'list');
-    body.push('## 달력 규격', ...SCHEMA_CALENDAR_RULES, '',
+    body.push('## 달력 규격', ...SCHEMA_CALENDAR_RULES, '', `## ${specTitle('calendar')}`, ...specOf('calendar'), '',
       `## ${specTitle('schedule')} — 사람마다 일을 맡기거나 빨리 가기를 부탁받았으면`,
       '- 이 탭은 `calendar`(기념일 · 약속)와 `schedule`(주간 일정)을 함께 맡습니다. **부탁받은 쪽만** 만들고, 이미 있는 다른 쪽은 원문 그대로 옮겨 담으세요.', ...specOf('schedule'), '',
       `- 하루 닫기 액션: ${(schema.actions || []).filter((a) => a && a.dayClose === true).map((a) => `\`${a.id}\``).join(' ') || '(없음 — 빨리 가기는 넣지 말고, [액션] 탭에서 하루 닫기를 먼저 만들라고 알려 주세요)'}`,
@@ -11963,7 +11968,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       stop();
       const no = run, src = (A.items || []).find((x) => x?.id === it.id) || it;
       let d;
-      try { const vars = E.initState(schema).vars; d = M.fill(cfg, { ...it, ...src, look: it.look }, M.peek(schema, vars, vars), true); } catch (e) { note.textContent = `이 종이는 아직 못 그려요 — ${e.message}`; return; }
+      try { const vars = E.initState(schema).vars, far = it.look === 'day' && namesDays(schema) ? Number(E.makeLookup(schema, vars)('day_next_in')) : 0; if (far > 0 && far < 999) vars.time_epoch += far * 1440;   // 일력은 다음 특별한 날로 보여 준다
+        d = M.fill(cfg, { ...it, ...src, look: it.look }, M.peek(schema, vars, vars), true, M.leaves(schema, vars)); } catch (e) { note.textContent = `이 종이는 아직 못 그려요 — ${e.message}`; return; }
       const urls = new Map(), names = d.photo ? [d.photo.bg, ...d.photo.people.map((p) => p[0])].filter(Boolean) : [];
       if (typeof opts.assetUrl === 'function') await Promise.all(names.map(async (n) => { try { urls.set(n, String(await opts.assetUrl(n) || '')); } catch { /* 사진에서 빠진다 */ } }));
       if (no !== run) return;
@@ -13500,14 +13506,18 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (!marks.length) marksHost.appendChild(h('div', { class: 'sce-calendar-marks-empty' },
       '등록된 날짜 표식이 없습니다. 한 번만 있는 사건이나 반복되는 생일·축제·정산일을 추가해 보세요.'));
     marks.forEach((mk, i) => {
-      const repeatMode = mk.year != null ? 'once' : mk.month != null ? 'yearly'
+      const repeatMode = mk.on != null ? 'on' : mk.nth != null ? 'nth' : mk.year != null ? 'once' : mk.month != null ? 'yearly'
         : mk.dom != null ? 'monthly' : mk.weekday ? 'weekly' : 'yearly';
       // 편집기에서는 한 방식만 저장한다. 예전 혼합 조합도 현재 선택 방식에 맞춰 정리한다.
-      if (repeatMode === 'once') delete mk.weekday;
+      if (repeatMode === 'on') for (const k of ['year', 'month', 'dom', 'weekday', 'nth']) delete mk[k];
+      else if (repeatMode === 'nth') { delete mk.year; delete mk.dom; }
+      else if (repeatMode === 'once') delete mk.weekday;
       else if (repeatMode === 'yearly') { delete mk.year; delete mk.weekday; }
       else if (repeatMode === 'monthly') { delete mk.year; delete mk.month; delete mk.weekday; }
       else { delete mk.year; delete mk.month; delete mk.dom; }
       const repeat = repeatMode === 'once' ? `${mk.year ?? 1}년 ${mk.month ?? 1}월 ${mk.dom ?? 1}일 · 1회`
+        : repeatMode === 'on' ? '변수에 담긴 날'
+        : repeatMode === 'nth' ? `${mk.month ? `매년 ${mk.month}월` : '매달'} ${mk.nth === -1 ? '마지막' : `${['첫', '둘', '셋', '넷', '다섯'][mk.nth - 1] ?? mk.nth}째`} ${mk.weekday ?? ''}요일`
         : repeatMode === 'yearly' ? '매년 반복'
         : repeatMode === 'monthly' ? '매달 반복' : '매주 반복';
       const setRepeatMode = (mode) => {
@@ -13515,8 +13525,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         const month = mk.month;
         const dom = mk.dom;
         const weekday = mk.weekday;
-        delete mk.year; delete mk.month; delete mk.dom; delete mk.weekday;
-        if (mode === 'once') {
+        for (const k of ['year', 'month', 'dom', 'weekday', 'nth', 'on', 'plus', 'first']) delete mk[k];
+        if (mode === 'on') mk.on = (schema.vars || []).find((v) => v?.type === 'text')?.id ?? '';
+        else if (mode === 'nth') { mk.month = month ?? 1; mk.weekday = weekday ?? tcfg.weekdays[0]; mk.nth = 1; }
+        else if (mode === 'once') {
           mk.year = year ?? tcfg.start.y;
           mk.month = month ?? 1;
           mk.dom = dom ?? 1;
@@ -13527,7 +13539,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         else mk.weekday = weekday ?? tcfg.weekdays[0];
         rerender();
       };
-      const whenFields = repeatMode === 'once'
+      const whenFields = repeatMode === 'on' ? [forms.form('calendar.mark', forms.root(mk), `$.calendar.marks[${i}]`, { only: ['on', 'plus', 'first'] })]
+        : repeatMode === 'nth' ? [
+            calendarField('월', bindInput(mk.month, (x) => { mk.month = numOrNull(x) ?? undefined; rerender(); }, { cls: 'sce-w-s', ph: '매달' }), '비우면 매달'),
+            calendarField('몇째', bindSelect(String(mk.nth), [['1', '첫째'], ['2', '둘째'], ['3', '셋째'], ['4', '넷째'], ['5', '다섯째'], ['-1', '마지막']], (x) => { mk.nth = Number(x); rerender(); })),
+            calendarField('요일', bindSelect(mk.weekday ?? tcfg.weekdays[0], tcfg.weekdays.map((w) => [w, w]), (x) => { mk.weekday = x; rerender(); })),
+          ]
+        : repeatMode === 'once'
         ? [
             calendarField('연도', bindInput(mk.year, (x) => { mk.year = numOrNull(x) ?? undefined; rerender(); },
               { cls: 'sce-w-s', ph: String(tcfg.start.y) }), '1–9999'),
@@ -13560,12 +13578,14 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             calendarField('이름', bindInput(mk.label, (x) => { mk.label = x; rerender(); },
               { cls: 'sce-w-m', ph: '월간 정산' })),
             calendarField('반복 방식', bindSelect(repeatMode,
-              [['once', '1회 지정 · 연/월/일'], ['yearly', '매년 · 월/일'], ['monthly', '매달 · 일'], ['weekly', '매주 · 요일']],
+              [['once', '1회 지정 · 연/월/일'], ['yearly', '매년 · 월/일'], ['nth', '몇째 요일 · 셋째 토요일처럼'], ['monthly', '매달 · 일'], ['weekly', '매주 · 요일'], ['on', '변수에 담긴 날 · 생일처럼']],
               setRepeatMode))),
           h('div', { class: `sce-calendar-mark-details is-${repeatMode}` },
             h('div', { class: `sce-calendar-mark-when is-${repeatMode}` }, ...whenFields),
             calendarField('날짜 메모', bindInput(mk.note, (x) => { mk.note = x || undefined; rerender(); },
-              { cls: 'sce-w-m', ph: '그날 눌렀을 때 표시할 내용' }))))));
+              { cls: 'sce-w-m', ph: '그날 눌렀을 때 표시할 내용' })))),
+        h('details', { class: 'sce-ff-fold' }, h('summary', {}, h('span', { class: 'sce-ff-title' }, mk.id ? `그날의 일 — ${mk.icon ? mk.icon + ' ' : ''}${mk.id}` : '그날의 일'), h('span', { class: 'sce-ff-note' }, '종류 · 연휴 · AI에게 알리기 · 앞의 대목')),
+          h('div', { class: 'sce-ff-body' }, forms.form('calendar.mark', forms.root(mk), `$.calendar.marks[${i}]`, { only: ['id', 'icon', 'kind', 'days', 'skip', 'when', 'tell', 'perks', 'lead'] })))));
     });
     flow.appendChild(calendarSection('03', `기념일 · ${marks.length}개`,
       '표시 방식을 먼저 고르면 필요한 날짜만 나타납니다.',
@@ -13576,9 +13596,22 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         h('button', { type: 'button', class: 'sce-btn', onclick: () => {
           marks.push({ label: '기념일', month: 1, dom: 1 });
           marksDone();
-        } }, '기념일 추가'))));
+        } }, '기념일 추가'),
+        schema.vars.some((v) => v.id === 'my_birthday') ? null : h('button', { type: 'button', class: 'sce-btn', title: '유저가 달력에서 날을 골라 적는 생일을 한 벌 만들어요', onclick: () => {
+          schema.vars.push({ id: 'my_birthday', label: '내 생일', type: 'text', init: '', quiet: true, maxLength: 12 });
+          marks.push({ id: 'my_day', label: '내 생일', icon: '🎉', kind: 'birthday', on: 'my_birthday', tell: '오늘은 {{user}}의 생일이다' });
+          (C.picks ??= []).push({ var: 'my_birthday', label: '내 생일', icon: '🎂' }); marksDone();
+        } }, '내 생일 만들기'),
+        schema.party?.nav === 'apps' && !(schema.party.tabs || []).some((t) => t?.panel === 'calendar') ? h('button', { type: 'button', class: 'sce-btn', onclick: () => {
+          const ids = new Set((schema.party.tabs || []).map((t) => t?.id)); let id = 'calendar', n = 2; while (ids.has(id)) id = `calendar${n++}`;
+          (schema.party.tabs ??= []).push({ id, label: C.label || '달력', icon: C.icon || '📅', panel: 'calendar' }); rerender();
+        } }, '태블릿에 달력 앱 넣기') : null)));
 
-    flow.appendChild(calendarSection('04', '팝업 꾸미기', '필요할 때만 달력 팝업 안쪽 CSS를 수정합니다.',
+    const cell = forms.root(C);
+    flow.appendChild(calendarSection('04', '저절로 뜨는 것', '계산으로 나오는 날, 유저가 정하는 날, 앞날의 작은 그림이에요. 비워 두면 안 써요.',
+      forms.form('calendar', cell, '$.calendar', { only: ['counts', 'picks', 'peek', 'soon'] })));
+
+    flow.appendChild(calendarSection('05', '팝업 꾸미기', '필요할 때만 달력 팝업 안쪽 CSS를 수정합니다.',
       h('details', { class: 'sce-calendar-css' },
         h('summary', {}, h('span', {}, '커스텀 CSS 편집기 열기'), h('span', { class: 'sce-tag' }, C.css?.trim() ? '사용 중' : '선택')),
         h('div', { class: 'sce-calendar-css-body' },
@@ -13645,6 +13678,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         previewPanel.appendChild(h('div', { class: 'sce-hint' },
           '점은 기념일·일정·기한을 뜻합니다. 달 이동과 날짜 클릭 등록은 실제 채팅 화면에서 확인하세요.'));
       }
+      const yv = yearView(schema, pvState);   // 한 해 (v1.65.0)
+      if (yv && yv.months.some((x) => x.items.length)) previewPanel.appendChild(h('div', { class: 'sce-calendar-year', 'data-field': 'calendar.year' }, h('div', { class: 'sce-label' }, '한 해'),
+        ...yv.months.filter((x) => x.items.length).map((x) => h('div', { class: 'sce-hint' }, `${x.month}월 — ${x.items.map((y) => `${y.dom} ${y.icon ? y.icon + ' ' : ''}${y.label}${y.of > 1 ? ` ${y.of}일` : ''}`).join(' · ')}`))));
     } catch (e) {
       previewPanel.appendChild(h('div', { class: 'sce-hint sce-warn' }, `미리보기 실패 — ${e.message}`));
     }

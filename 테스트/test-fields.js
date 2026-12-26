@@ -52,6 +52,7 @@ function tour(bot) {
   go('방송', () => { const M = Q('stream'); M.auxSpec(s, st); M.refreshPrompt(s, st, {}); M.mainLine(s, st); M.panelView(s, st); });
   go('톡방', () => { const M = Q('messenger'); M.appView(s, st); M.auxSpec(s, st, () => 0); M.mainLine(s, st); for (const r of st.msgr?.rooms || []) M.interactionPrompt(s, st, r.id, '안녕', {}); });
   go('에셋', () => { A.mainInjectionText(s, lk); A.auxImageSpec(s, lk); A.resolveImage(s, { who: 'ann', face: 'sad' }, new Set(['ann.sad']), lk); });
+  go('달력', () => { const C = Q('calendar'), v = C.calView(s, st, {}); if (v) Q('calview').calHtml(v, C.yearView(s, st)); C.pickDay(s, st, 0, { year: 2026, month: 4, dom: 9 }); });
   go('시간', () => Q('time').timeConfig(s));
 }
 log = new Set();

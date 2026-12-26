@@ -6,9 +6,9 @@
 const { esc, gateRules } = require('./castfx');
 const { sw, switchRules, STEPS } = require('./streamview');
 
-const MS = { receipt: 8200, box: 5300, memo: 3400, cert: 12000 }, LONG = 6500;   // 글 위에서 다 끝나기까지. LONG = 띠가 달린 상자
-const LOCK = { receipt: 7600, box: 4500, memo: 0, cert: 11400 };                 // 이 안에 누르면 걷힌다
-const SOUND = (d) => (d.look === 'box' ? (d.badge ? 'crateup' : 'crate') : d.look === 'memo' ? 'note' : d.look === 'cert' ? 'deed' : d.stamp?.[1] || !d.stamp ? 'paperlow' : 'paper');
+const MS = { receipt: 8200, box: 5300, memo: 3400, cert: 12000, day: 5400 }, LONG = 6500;   // 글 위에서 다 끝나기까지. LONG = 띠가 달린 상자
+const LOCK = { receipt: 7600, box: 4500, memo: 0, cert: 11400, day: 4900 };                 // 이 안에 누르면 걷힌다
+const SOUND = (d) => (d.look === 'box' ? (d.badge ? 'crateup' : 'crate') : d.look === 'memo' ? 'note' : d.look === 'cert' ? 'deed' : d.look === 'day' ? (d.lamps ? 'pagefest' : 'page') : d.stamp?.[1] || !d.stamp ? 'paperlow' : 'paper');
 
 const seeded = (s) => () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
 const row = ([a, b]) => `<div class="ppr-li"><span>${esc(a)}</span><b>${esc(b)}</b></div>`;
@@ -39,9 +39,13 @@ function certBody(d, pic) {
     + `${d.sign ? `<div class="ppr-sg"><div class="ppr-ink">${'<i></i>'.repeat(8)}</div>${esc(d.sign)}</div>` : ''}${d.seal ? `<div class="ppr-wax">${esc(d.seal).replace(/\s+/, '<br>')}</div>` : ''}</div></div>`;
 }
 
+/** 일력 한 장. day = [년, 월, 일, 요일] */
+const leafBody = (d, day, cls = '', words = '') => `<div class="ppr-leaf${cls}">${day ? `<div class="ppr-lm"><span>${esc(day[0])}년</span><span>${esc(day[1])}월</span></div><div class="ppr-ld">${esc(day[2])}</div><div class="ppr-lw">${esc(String(day[3]).length > 1 ? day[3] : `${day[3]}요일`)}</div>` : ''}${words}</div>`;
+const dayWords = (d) => `<div class="ppr-ln">${d.icon ? `${esc(d.icon)} ` : ''}${esc(d.title)}</div>${d.sub ? `<div class="ppr-ls">${esc(d.sub)}</div>` : ''}`;
 /** 화면에 뜨는 한 장. hold = 누를 때까지 남는다(태블릿) */
 function showHtml(d, { hold = false, pic = () => '' } = {}) {
   const cls = `ppr ppr-l-${d.look}${hold && LOCK[d.look] && d.look !== 'box' ? '' : ' ppr-auto'}${d.badge ? ' ppr-long' : ''}${d.old ? ' ppr-torn' : ''}`, dark = '<div class="ppr-dk"></div>', tip = '<div class="ppr-tip">눌러서 닫기</div>';
+  if (d.look === 'day') return `<div class="${cls} ppr-ink-${d.ink || 'red'}"><div class="ppr-dk ppr-dim"></div>${d.fall ? `<div class="ppr-fall ppr-fl-${d.fall}">${'<i></i>'.repeat(FALLN)}</div>` : ''}${d.lamps ? `<div class="ppr-lamps"><svg viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M0 3Q25 19 50 6Q75 19 100 3" vector-effect="non-scaling-stroke"/></svg>${'<i></i>'.repeat(LAMPS.length)}</div>` : ''}<div class="ppr-pad"><div class="ppr-clip"></div>${leafBody(d, d.cal?.[1], '', dayWords(d))}${d.cal ? leafBody(d, d.cal[0], ' ppr-was') : ''}</div></div>`;
   if (d.look === 'memo') return `<div class="${cls}">${memoBody(d)}</div>`;
   if (d.look === 'box') return `<div class="${cls}">${dark}<div class="ppr-q${d.stamp ? ' ppr-hit' : ''}"><div class="ppr-belt"></div><div class="ppr-box"><div class="ppr-kb"></div><div class="ppr-tape"></div>${d.icon ? `<div class="ppr-mark"><div>${esc(d.icon)}</div>위쪽 ↑<br>취급 주의</div>` : ''}${billBody(d)}</div></div>${d.badge ? `<div class="ppr-rank">${esc(d.badge)}</div>` : ''}</div>`;
   if (d.look === 'cert') {
@@ -65,13 +69,14 @@ function popsHtml(pops, { pages = 1, at = 0, fresh = false, from = 0, done = nul
 }
 /** VN이 아닌 봇 — 상태창 앞에 종이를 그대로 놓는다 */
 function stripHtml(pops) {
-  return `<div class="ppr ppr-strip">${pops.list.map((d) => (d.look === 'memo' ? memoBody(d) : d.look === 'box' ? billBody(d) : d.look === 'receipt' ? receiptBody(d)
+  return `<div class="ppr ppr-strip">${pops.list.map((d) => (d.look === 'day' ? leafBody(d, d.cal?.[1], ` ppr-ink-${d.ink || 'red'}`, dayWords(d)) : d.look === 'memo' ? memoBody(d) : d.look === 'box' ? billBody(d) : d.look === 'receipt' ? receiptBody(d)
     : `<div class="ppr-rc">${headOf(d)}<div class="ppr-hl"></div><div class="ppr-c">${esc(d.text || '')}</div>${d.amount ? `<div class="ppr-am">${esc(d.amount)}</div>` : ''}<div class="ppr-c">${esc(d.more || '')}</div><div class="ppr-ft">${d.sign ? `<div class="ppr-by">${esc(d.sign)}</div>` : ''}</div>${stampOf(d)}</div>`)).join('')}</div>`;
 }
 
 // ── CSS ─────────────────────────────────────────────────────
 
-const BITS = 30, u = (n) => `calc(var(--u)*${n})`, PAPER = 'linear-gradient(92deg,#e9e3d5,#fffdf6 12%,#fbf7ec 88%,#e4dccb)', SLIP = 'linear-gradient(92deg,#f3dd8f,#fff2bd 14% 88%,#eed27c)';
+const BITS = 30, FALLN = 24, LAMPS = [6, 16, 27, 38, 49, 61, 72, 83, 94], FALL = { petal: ['#ffd3e4', '#ffffff', '#ffe9a8'], leaf: ['#ffb25e', '#e2703a', '#ffd98a'], snow: ['#ffffff', '#dfeaff'], drop: ['#bfe9ff', '#e9fbff'], spark: ['#ff9fdc', '#ffe9a8', '#9cc2ff'], star: ['#fff6cf', '#c9d4ff', '#ffe08a'] };
+const u = (n) => `calc(var(--u)*${n})`, PAPER = 'linear-gradient(92deg,#e9e3d5,#fffdf6 12%,#fbf7ec 88%,#e4dccb)', SLIP = 'linear-gradient(92deg,#f3dd8f,#fff2bd 14% 88%,#eed27c)';
 const BAR = `repeating-linear-gradient(90deg,#2a2430 0 ${u(0.32)},transparent ${u(0.32)} ${u(0.6)},#2a2430 ${u(0.6)} ${u(0.72)},transparent ${u(0.72)} ${u(1.3)},#2a2430 ${u(1.3)} ${u(1.8)},transparent ${u(1.8)} ${u(2.1)})`;
 const TEAR = ['46% 0', '53% 12%', '45% 25%', '54% 39%', '46% 53%', '55% 67%', '47% 82%', '52% 100%'];
 /** 규칙마다 앞에 .ppr를 — 쉼표로 이은 고르개는 안 쓴다 */
@@ -91,6 +96,8 @@ const paperRules = () => ['.ppr{--red:#c5173f;--blue:#2b57b0;text-align:left;tex
   `.ppr-seal{position:absolute;right:4%;bottom:${u(1.2)};display:grid;place-items:center;padding:.3em .5em;border:.13em solid var(--red);border-radius:.34em;outline:.05em solid var(--red);outline-offset:-.24em;color:var(--red);font:900 max(20px,${u(5.4)})/1.2 "Malgun Gothic",sans-serif;letter-spacing:.04em;white-space:nowrap;rotate:-12deg;mix-blend-mode:multiply}`, '.ppr-seal.ppr-blue{border-color:var(--blue);outline-color:var(--blue);color:var(--blue);rotate:-6deg}',
   `.ppr-bill{position:relative;box-sizing:border-box;padding:${u(2.2)} ${u(2.6)} ${u(2.6)};background:${SLIP};color:#33260c;font-size:max(10px,${u(2.6)});line-height:1.5}`, `.ppr-bh{display:flex;justify-content:space-between;margin-bottom:.4em;padding-bottom:.35em;border-bottom:${u(0.3)} solid #33260c;font-size:1.05em}`, '.ppr-big{font-size:1.75em;font-weight:700;line-height:1.3}',
   `.ppr-fill{height:${u(1.9)};margin:.3em 0 .5em;border:${u(0.25)} solid #33260c;padding:${u(0.25)}}`, '.ppr-fill i{display:block;height:100%;background:#33260c}', '.ppr-bill .ppr-by{margin-top:.5em;color:#5c4a1e}', `.ppr-memo{box-sizing:border-box;padding:${u(1.8)} ${u(2.2)};background:${SLIP};color:#33260c;font-size:max(11px,${u(2.5)});line-height:1.45}`, '.ppr-memo>b{display:block;font-size:1.25em}', `.ppr-memo .ppr-fill{height:${u(1.5)};margin:.5em 0 0}`,
+  // 일력
+  `.ppr-leaf{position:relative;box-sizing:border-box;padding:${u(6)} ${u(3)} ${u(3)};background:linear-gradient(180deg,#e9e3d5,#fffdf6 9% 90%,#ece5d5);color:#2a2430;text-align:center}`, `.ppr-lm{display:flex;justify-content:space-between;padding-bottom:${u(0.6)};border-bottom:${u(0.3)} solid #cfc5b4;color:#6d6470;font-size:max(11px,${u(3)});font-weight:700}`, `.ppr-ld{font:italic 400 max(64px,${u(24)})/1.04 Impact,"Arial Black","Malgun Gothic",sans-serif;letter-spacing:-.02em}`, `.ppr-lw{color:#6d6470;font-size:max(12px,${u(3.2)});font-weight:700}`, `.ppr-ln{margin-top:${u(0.8)};font-size:max(17px,${u(4.8)});font-weight:900;line-height:1.25}`, `.ppr-ls{color:#5c5360;font-size:max(11px,${u(2.5)});line-height:1.4}`,
   `.ppr-am{margin:${u(1.6)} 0;padding:${u(1)} 0;border-top:${u(0.25)} solid currentColor;border-bottom:${u(0.25)} solid currentColor;font-size:1.65em;font-weight:700;text-align:center}`,
 ])];
 
@@ -114,6 +121,15 @@ function showRules() {
       '.ppr-tape{position:absolute;left:42%;top:0;width:16%;height:100%;background:linear-gradient(90deg,rgba(255,240,205,.36),rgba(255,248,226,.6) 45%,rgba(255,240,205,.34));transform-origin:50% 0;animation:ppr-tape .3s ease-in .7s both}',
       `.ppr-box .ppr-bill{position:absolute;left:${u(3)};top:${u(8)};width:${u(44)};rotate:-2deg;box-shadow:0 ${u(1)} ${u(1.6)} rgba(0,0,0,.4);animation:ppr-slap .24s cubic-bezier(.5,0,.8,.4) 1.15s both}`, `.ppr-box .ppr-seal{right:${u(-16)};bottom:${u(-11)};font-size:max(20px,${u(6.6)});animation-delay:2.62s}`, '.ppr-box .ppr-fill i{transform-origin:0 50%;animation:ppr-fill .55s ease-out 1.5s both}',
       `.ppr-rank{position:absolute;left:50%;top:calc(50% - ${u(46)});translate:-50% 0;padding:.5em 1.6em;color:#4a2f06;font-size:max(13px,${u(3.6)});font-weight:800;white-space:nowrap;background:linear-gradient(120deg,#8a5a10,#ffe9a8 30%,#d79a2c 55%,#fff2c4 78%,#b47a1c);clip-path:polygon(0 0,100% 0,97% 50%,100% 100%,0 100%,3% 50%);animation:ppr-seal .32s 3.2s both,ppr-gone .3s 5.6s forwards}`,
+      // 일력
+      '.ppr-dim{background:radial-gradient(80% 90% at 50% 45%,rgba(3,6,18,.45),rgba(3,6,18,.8))}', `.ppr-pad{position:absolute;left:50%;top:calc(50% - ${u(27)});width:${u(47)};height:${u(60)};margin-left:${u(-23.5)};filter:drop-shadow(0 ${u(2.4)} ${u(3)} rgba(0,0,0,.55));animation:ppr-hang .5s cubic-bezier(.3,1.4,.5,1) both}`, '.ppr-pad .ppr-leaf{position:absolute;inset:0;transform-origin:50% 0}',
+      `.ppr-clip{position:absolute;z-index:5;left:${u(-1)};right:${u(-1)};top:${u(-2.6)};height:${u(6.4)};border-radius:${u(1)};background:linear-gradient(#6d7b98,#39435c 45%,#1c2436);box-shadow:0 ${u(0.8)} ${u(1.4)} rgba(0,0,0,.45),inset 0 ${u(0.25)} 0 #a8b7d4}`, ...['::before{left', '::after{right'].map((x) => `.ppr-clip${x}:${u(3)};content:"";position:absolute;top:50%;width:${u(2)};height:${u(2)};margin-top:${u(-1)};border-radius:50%;background:radial-gradient(circle at 35% 30%,#f2f6fd,#7a869c 60%,#2a3242)}`),
+      '.ppr-pad .ppr-was{z-index:3;animation:ppr-tear .62s cubic-bezier(.5,0,.8,.45) .75s forwards;clip-path:polygon(0 3%,6% 1%,12% 3.4%,19% 1.2%,27% 3%,35% .8%,44% 3.3%,52% 1.3%,61% 3.2%,70% 1%,78% 3.5%,87% 1.4%,94% 3%,100% 1%,100% 100%,0 100%)}', '.ppr-pad .ppr-ln{animation:ppr-seal .3s cubic-bezier(.3,1.5,.5,1) 1.4s both}', '.ppr-pad .ppr-ls{animation:ppr-show .4s 1.7s both}',
+      '.ppr-lamps{position:absolute;inset:0;animation:ppr-show .5s 1.2s both}', `.ppr-lamps svg{position:absolute;left:0;top:0;width:100%;height:${u(30)}}`, '.ppr-lamps path{fill:none;stroke:#2b2540;stroke-width:3px}', `.ppr-lamps i{position:absolute;width:${u(4.4)};height:${u(5.6)};margin-left:${u(-2.2)};border-radius:46%;transform-origin:50% -20%}`,
+      ...LAMPS.map((l, i) => { const t = (l % 50) / 50, [p, q] = l < 50 ? [3, 6] : [6, 3], y = (1 - t) ** 2 * p + 2 * (1 - t) * t * 19 + t ** 2 * q, c = ['#ffb03a', '#ff6a5e', '#ffd76a'][i % 3]; return `.ppr-lamps i:nth-of-type(${i + 1}){left:${l}%;top:${u((y + 0.4).toFixed(1))};background:radial-gradient(circle at 50% 45%,#fff6cf,${c} 55%,rgba(0,0,0,.25));box-shadow:0 0 ${u(3.4)} ${c};animation:ppr-show .3s ${(1.25 + i * 0.07).toFixed(2)}s both,ppr-sway 2.8s ease-in-out ${(i * 0.21).toFixed(2)}s infinite alternate}`; }),
+      `.ppr-fall i{position:absolute;top:${u(-5)};border-radius:60% 0 60% 0}`, '.ppr-fl-snow i{border-radius:50%}', '.ppr-fl-drop i{border-radius:50% 50% 50% 50%/62% 62% 38% 38%}', '.ppr-fl-star i{border-radius:0;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}',
+      ...Object.entries(FALL).flatMap(([k, list]) => list.map((c, i) => `.ppr-fl-${k} i:nth-child(${list.length}n+${i + 1}){background:${c}}`)),
+      ...Array.from({ length: FALLN }, (_, i) => `.ppr-fall i:nth-child(${i + 1}){left:${(i * 37 + 4) % 100}%;width:${u((1.1 + (i % 4) * 0.45).toFixed(2))};height:${u((1.1 + (i % 4) * 0.45).toFixed(2))};animation:ppr-f${i % 3} ${5 + i % 4}s linear ${(1.2 + (i % 8) * 0.35).toFixed(2)}s both}`),
       // 쪽지
       `.ppr-memo{position:absolute;right:${u(4)};top:${u(12)};width:min(${u(46)},92cqw);rotate:1.6deg;box-shadow:0 ${u(1.2)} ${u(2.4)} rgba(0,0,0,.5);animation:ppr-slip .36s cubic-bezier(.2,.9,.3,1.1) both,ppr-back .3s ease-in 2.9s forwards}`,
       // 증명서
@@ -132,22 +148,26 @@ function showRules() {
     ]),
     '.ppr-l-cert .ppr-q.ppr-hit{animation-delay:1.58s}',
     // 저절로 걷힌다 — 글 위에서
+    '.ppr-ink-red .ppr-ln{color:#c5173f}', '.ppr-ink-blue .ppr-ln{color:#2b57b0}', '.ppr-ink-pink .ppr-ln{color:#c23a8d}', '.ppr-ink-red .ppr-leaf:not(.ppr-was) .ppr-ld{color:#c5173f}', '.ppr-ink-blue .ppr-leaf:not(.ppr-was) .ppr-ld{color:#2b57b0}', '.ppr-ink-pink .ppr-leaf:not(.ppr-was) .ppr-ld{color:#c23a8d}', '.ppr-auto.ppr-l-day{animation:ppr-gone .35s ease-in 5s forwards}',
     '.ppr-auto.ppr-l-receipt{animation:ppr-gone .35s ease-in 7.8s forwards}', '.ppr-auto.ppr-l-cert{animation:ppr-gone .4s ease-in 11.5s forwards}', '.ppr-auto.ppr-l-box{animation:ppr-gone .3s ease-in 5s forwards}', '.ppr-long.ppr-auto.ppr-l-box{animation-delay:6.1s}', '.ppr-long.ppr-l-box .ppr-box{animation-delay:0s,5.7s}',
+    `@keyframes ppr-hang{from{transform:translateY(${u(-90)}) rotate(-3deg)}}`, `@keyframes ppr-tear{22%{transform:rotate(5deg) translate(${u(1)},${u(2)})}to{transform:rotate(38deg) translate(${u(64)},${u(96)})}}`, '@keyframes ppr-sway{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}',
     '@keyframes ppr-show{from{opacity:0}}', '@keyframes ppr-gone{to{opacity:0}}', '@keyframes ppr-slot{from{transform:translateY(-110%)}}', '@keyframes ppr-print{from{transform:translateY(-101%)}}', `@keyframes ppr-rip{to{transform:translateY(${u(1.4)}) rotate(-1.3deg)}}`, '@keyframes ppr-seal{from{opacity:0;transform:scale(2.8)}60%{opacity:1}}', '@keyframes ppr-quake{0%,100%{transform:none}20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(3px,2px)}}',
     `@keyframes ppr-belt{from{background-position-x:${u(-60)}}}`, '@keyframes ppr-come{from{transform:translateX(-105cqw)}}', '@keyframes ppr-go{to{transform:translateX(105cqw)}}', '@keyframes ppr-tape{from{transform:scaleY(0)}}', '@keyframes ppr-slap{from{transform:scale(1.9) rotate(9deg);opacity:0}}', '@keyframes ppr-fill{from{transform:scaleX(.45)}}', `@keyframes ppr-slip{from{transform:translateX(${u(70)}) rotate(12deg)}}`, `@keyframes ppr-back{to{transform:translateX(${u(70)})}}`,
     `@keyframes ppr-drop{from{transform:translateY(-100cqh) rotate(-9deg)}}`, `@keyframes ppr-ta{70%{opacity:1}to{transform:translate(-46cqw,${u(46)}) rotate(-24deg);opacity:0}}`, `@keyframes ppr-tz{70%{opacity:1}to{transform:translate(46cqw,${u(46)}) rotate(22deg);opacity:0}}`, '@keyframes ppr-cert{from{opacity:0;transform:scale(.86)}}', '@keyframes ppr-pen{from{clip-path:inset(-20% 100% -20% 0)}to{clip-path:inset(-20% -10% -20% 0)}}', '@keyframes ppr-toss{from{opacity:0;transform:translate(-20cqw,-40cqh) rotate(-34deg) scale(1.4)}}',
     ...[[-9, 420], [6, -380], [12, 640]].map(([x, d], i) => `@keyframes ppr-f${i}{to{transform:translate(${x}cqw,118cqh) rotate(${d}deg)}}`),
     // 좁은 화면 — 증명서의 사진과 서명을 줄인다
     `@container (max-aspect-ratio:1/1){.ppr .ppr-cert{height:${u(98)}}.ppr .ppr-ct{font-size:2em}.ppr .ppr-pho{left:50%;bottom:${u(19)};translate:-50% 0;rotate:-4deg}.ppr .ppr-sg{right:32%;width:${u(24)}}.ppr .ppr-ink{margin:0}.ppr .ppr-wax{width:${u(14)};height:${u(14)};font-size:${u(3)}}}`,
-    '@media (prefers-reduced-motion:reduce){.ppr-fxs .ppr *{animation-duration:.01s!important;animation-delay:0s!important}.ppr-fxs .ppr-half,.ppr-fxs .ppr-bits,.ppr-fxs .ppr-belt{display:none}.ppr-fxs .ppr .ppr-box,.ppr-fxs .ppr .ppr-memo,.ppr-fxs .ppr .ppr-rank{animation:none!important}}',
+    '@media (prefers-reduced-motion:reduce){.ppr-fxs .ppr *{animation-duration:.01s!important;animation-delay:0s!important}.ppr-fxs .ppr-was,.ppr-fxs .ppr-fall,.ppr-fxs .ppr-half,.ppr-fxs .ppr-bits,.ppr-fxs .ppr-belt{display:none}.ppr-fxs .ppr .ppr-box,.ppr-fxs .ppr .ppr-memo,.ppr-fxs .ppr .ppr-rank{animation:none!important}}',
   ];
 }
-/** 글에 싣는 것 — 자리와 스위치까지. 업적의 자리(achview.messageRules)와 같다 */
-function messageRules({ stagePct = 60, textPct = 25 } = {}) {
+/** 일력에만 쓰는 규칙인가 — 글에는 뜰 때만 싣는다(10KB) */
+const DAY_ONLY = /\.ppr-(?:leaf|l[mdwns]\b|dim|pad|clip|was|lamps|fall|fl-|ink-|l-day)|@keyframes ppr-(?:hang|tear|sway)/;
+/** 글에 싣는 것 — 자리와 스위치까지. 업적의 자리(achview.messageRules)와 같다. day = 이번에 일력이 뜨나 */
+function messageRules({ stagePct = 60, textPct = 25, day = true } = {}) {
   const A = '.sim-vn-frame', L = `${A}.sim-vn-live`, F = `${A}.sim-vn-full`;
-  return [...switchRules(A), ...gateRules(), `${A}:not(.sim-vn-full) .sim-vn-screen{position:relative}`, ...showRules(),
+  return [...switchRules(A), ...gateRules(), `${A}:not(.sim-vn-full) .sim-vn-screen{position:relative}`, ...(day ? showRules() : showRules().filter((r) => !DAY_ONLY.test(r.split('{')[0]))),
     `.ppr-fxs{bottom:auto;height:${stagePct}%}`, `${A}:not(.sim-vn-full) .ppr-fxs .ppr-tip{display:none}`, `${L}:not(.sim-vn-full) .ppr-fxs{top:13px;left:13px;right:13px;height:calc(${stagePct}% - 14px)}`, `${F} .ppr-fxs{height:auto;bottom:0}`, `${L}.sim-vn-full .ppr-fxs{top:19px;left:19px;bottom:19px;right:calc(${textPct}% + 19px)}`];
 }
-const stripRules = () => [...paperRules(), '.ppr-strip{--u:5px;display:flex;flex-wrap:wrap;gap:14px;margin:10px 0}', '.ppr-strip>div{width:min(280px,100%);box-shadow:0 4px 14px rgba(0,0,0,.4)}'];
+const stripRules = () => [...paperRules(), '.ppr-strip .ppr-ink-red .ppr-ld,.ppr-strip .ppr-ink-red .ppr-ln{color:#c5173f}', '.ppr-strip .ppr-ink-blue .ppr-ld,.ppr-strip .ppr-ink-blue .ppr-ln{color:#2b57b0}', '.ppr-strip .ppr-ink-pink .ppr-ld,.ppr-strip .ppr-ink-pink .ppr-ln{color:#c23a8d}', '.ppr-strip{--u:5px;display:flex;flex-wrap:wrap;gap:14px;margin:10px 0}', '.ppr-strip>div{width:min(280px,100%);box-shadow:0 4px 14px rgba(0,0,0,.4)}'];
 
 module.exports = { MS, LOCK, framesOf, popsHtml, stripHtml, showHtml, showRules, paperRules, messageRules, stripRules };

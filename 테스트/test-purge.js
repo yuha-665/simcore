@@ -16,8 +16,8 @@ const R = []; const ck = (n, c, x = '') => R.push([c, n, x]);
 
 // 편집기의 정리 계층만 뽑아 쓴다 (test-tabai·test-patch와 같은 추출 방식)
 const purgeSeg = src.slice(src.indexOf('function exprHits'), src.indexOf('/** AI에게'));
-const P = new Function('validateSchema', 'referencedVars',
-  purgeSeg + '\nreturn { planVarPurge, stripPlaceholders, exprHits };')(validateSchema, referencedVars);
+const P = new Function('validateSchema', 'referencedVars', 'calRefs',
+  purgeSeg + '\nreturn { planVarPurge, stripPlaceholders, exprHits };')(validateSchema, referencedVars, SC.require('calendar').calRefs);
 
 // ── 실험대: 1인용 잔재 층(affection)이 다섯 탭에 뻗어 있는 봇 ──
 const BASE = {

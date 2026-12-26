@@ -80,4 +80,12 @@ FEAT.papers = { on: true, maker: '우유 가게', sound: true, items: [
   { id: 'bill', look: 'receipt', after: [ACT], when: 'gold >= 0', title: '정산', sub: '{date}', rows: [{ label: '돈', value: '{was_gold}', when: 'gold > 0' }, { line: true }, { label: '비누', value: '{soap}' }], total: { label: '지금', value: '{gold}' }, bars: [{ label: '전', have: 'was_gold', show: '{was_gold}', when: 'gold > 0' }], stamp: [{ text: '흑자', when: 'gold > was_gold', tone: 'red' }, { text: '적자', tone: 'blue' }], badge: [{ text: '최고', when: 'gold > 9000' }], note: '끝' },
   { id: 'crate', look: 'box', after: [ACT], title: '송장', icon: '🥛', gauge: { have: 'soap', need: '5' } },
   { id: 'deed', look: 'cert', when: 'gold > 99999', title: '증명서', text: '글', amount: '1000', more: '끝', sign: '은행', seal: '말소', stamp: [{ text: '완납' }], old: { title: '차용증', text: '글', amount: '1000', more: '담보', sign: '은행' }, photo: { bg: 'room', note: '우리', max: 3, people: [{ img: 'ann.smile.1', x: 50, y: 20, when: 'soap > 0', by: 'soap' }] } }] };
+// 일력 · 한 해의 날의 칸 전부 (v1.65.0)
+FEAT.papers.items.push({ id: 'morning', look: 'day', when: 'day_id != ""', key: 'day_id', title: '{day_name}', sub: '{day_note}', icon: '🌾', ink: 'red', fall: 'leaf', lamps: 'day_kind == "festival"' });
+FEAT.vars = [...FEAT.vars, { id: 'my_day', label: '내 생일', type: 'text', init: '04-05', quiet: true }, { id: 'born', label: '태어난 날', type: 'text', init: '2026-03-20', quiet: true }];
+FEAT.calendar = { label: '달력', icon: '📅', soon: 10, marks: [
+  { id: 'milk_day', label: '우유 축제', icon: '🥛', kind: 'festival', month: 4, weekday: '토', nth: 2, days: 2, skip: '일', when: 'gold >= 0', note: '광장', tell: '광장에서 축제', perks: ['우유값이 오른다 {gold}'], lead: { label: '축제 대목', weekday: '일', count: 2, note: '우유에 웃돈', peak: '웃돈', short: '우유' } },
+  { id: 'my', label: '내 생일', kind: 'birthday', on: 'my_day' }, { id: 'born_day', label: '앤 생일', kind: 'birthday', on: 'born', first: '앤 탄생' }, { id: 'hundred', label: '앤 100일', kind: 'birthday', on: 'born', plus: 100, lead: { label: '준비', days: 3 } }],
+  counts: [{ label: '임대료', icon: '🧾', in: '3', every: 7, when: 'gold >= 0' }], picks: [{ var: 'my_day', label: '내 생일', icon: '🎂', year: false, when: 'gold >= 0' }], peek: { days: 3, icon: 'ahead == 0 ? "☀️" : ""' } };
+FEAT.party.tabs.push({ id: 'cal', label: '달력', icon: '📅', panel: 'calendar' });
 module.exports = { MAIN, PLAIN, LIVE, FEAT };

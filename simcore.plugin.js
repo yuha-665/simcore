@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.65.0
-//@display-name SimCore (시뮬 엔진) v1.65.0 📅 달력
+//@version 1.66.0
+//@display-name SimCore (시뮬 엔진) v1.66.0 🏅 난이도별 업적
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -11283,22 +11283,22 @@ function noteBook(schema, state, book, chat) {
   return hit ? next : null;
 }
 
-/** 업적 앱에 보일 것. book = 다른 채팅 기록, chat = 이 채팅 */
+/** 업적 앱에 보일 것. book = 다른 채팅 기록, chat = 이 채팅. total = 이 난이도에서 이룰 수 있는 수(이미 이룬 것까지) — 한 채팅에서 끝까지 채울 수 있게 (v1.66.0) */
 function achView(schema, state, book = null, chat = null) {
   const cfg = achConfig(schema);
   if (!cfg) return null;
   const A = state?.ach || { got: {}, n: {} }, look = E().makeLookup(schema, state?.vars || {}), mode = modeNow(cfg, look);
   const items = cfg.items.map((it) => {
-    const g = Object.hasOwn(A.got, it.id) ? A.got[it.id] : null, b = cfg.keep && isObj(book) && Object.hasOwn(book, it.id) && isObj(book[it.id]) ? book[it.id] : null, away = !g && b && b.c !== chat;   // 이 채팅에서 이뤘다가 되돌린 것은 안 세운다
+    const g = Object.hasOwn(A.got, it.id) ? A.got[it.id] : null, b = cfg.keep && isObj(book) && Object.hasOwn(book, it.id) && isObj(book[it.id]) ? book[it.id] : null, away = !g && b && b.c !== chat, shut = !g && it.modes.length > 0 && !it.modes.includes(mode);   // away — 이 채팅에서 이뤘다가 되돌린 것은 안 세운다. shut — 이 난이도에서는 못 이룬다
     let bar = null;
-    if (!g && !it.hidden && (it.count || it.have != null)) try { const need = needOf(it, look), have = it.count ? A.n[it.id] || 0 : num(it.have, look); if (need > 1 || it.have != null) bar = { have: Math.max(0, Math.min(have, need)), need }; } catch { /* 진행 없이 */ }
+    if (!g && !shut && !it.hidden && (it.count || it.have != null)) try { const need = needOf(it, look), have = it.count ? A.n[it.id] || 0 : num(it.have, look); if (need > 1 || it.have != null) bar = { have: Math.max(0, Math.min(have, need)), need }; } catch { /* 진행 없이 */ }
     const veil = it.hidden && !g && !away;
     return {
       id: it.id, tier: it.tier, group: it.group, name: veil ? '???' : it.name, desc: veil ? it.hint || '숨은 업적' : it.desc, icon: veil ? '❔' : it.icon, state: g ? 'got' : away ? 'away' : 'none', veil, at: g ? g.a : away ? b.a || '' : '',
-      modes: it.modes, mode: g?.m ?? null, past: away || g ? (Array.isArray(b?.m) ? b.m : []) : [], shut: !g && it.modes.length > 0 && !it.modes.includes(mode), bar,
+      modes: it.modes, mode: g?.m ?? null, past: away || g ? (Array.isArray(b?.m) ? b.m : []) : [], shut, bar,
     };
   });
-  return { cfg, items, soon: !!A.first, groups: [...new Set(items.map((x) => x.group))], got: items.filter((x) => x.state === 'got').length, tiers: cfg.names.map((name, i) => ({ name, n: items.filter((x) => x.state === 'got' && x.tier === i).length, all: items.filter((x) => x.tier === i).length })) };
+  return { cfg, items, soon: !!A.first, groups: [...new Set(items.map((x) => x.group))], got: items.filter((x) => x.state === 'got').length, total: items.filter((x) => !x.shut).length, tiers: cfg.names.map((name, i) => ({ name, n: items.filter((x) => x.state === 'got' && x.tier === i).length, all: items.filter((x) => x.tier === i).length })) };
 }
 
 // ── 검증 · 변수 쓰임 ─────────────────────────────────────────
@@ -11408,7 +11408,7 @@ function bigHtml(it, cfg, wall = []) {
 function framesOf(pops, wall = []) {
   const { cfg } = pops, all = [];
   for (const p of [0, 1]) {
-    const mine = pops.list.filter((x) => x.p === p), bigs = mine.filter((x) => x.tier >= cfg.bigFrom).slice(0, BIGS_AT_ONCE), smalls = mine.filter((x) => !bigs.includes(x));
+    const mine = pops.list.filter((x) => x.p === p), top = new Set(mine.filter((x) => x.tier >= cfg.bigFrom).sort((a, b) => b.tier - a.tier).slice(0, BIGS_AT_ONCE)), bigs = mine.filter((x) => top.has(x)), smalls = mine.filter((x) => !bigs.includes(x));
     if (!p && pops.late) all.push({ p, k: 'ach', html: lateHtml(pops.late, cfg), ms: MS.plate, lock: 0, snd: 'plate', own: 'achs' });
     if (smalls.length) all.push({ p, k: 'ach', html: smallHtml(smalls.slice(0, STACK), cfg, smalls.length - Math.min(STACK, smalls.length)), ms: MS[cfg.small], lock: 0, snd: cfg.small, own: 'achs' });
     for (const it of bigs) all.push({ p, k: 'achb', html: bigHtml(it, cfg, wall), ms: MS[cfg.big], lock: LOCK[cfg.big], snd: cfg.big, own: 'achb' });
@@ -11546,9 +11546,9 @@ function appHtml(view, ui = {}) {
   const x = view.items.find((q) => q.id === ui.pick), past = x ? x.past.filter((m) => m !== x.mode) : [];
   const when = x && (x.state === 'got' ? `${x.at ? `${x.at}에 이뤘어요` : '이뤘어요'}` : x.state === 'away' ? '이 채팅에서는 아직이에요' : x.shut ? '이 난이도에서는 못 이뤄요' : x.bar ? `${money(x.bar.have)} / ${money(x.bar.need)}` : x.veil ? '이루면 이름이 나와요' : view.soon ? '다음 답부터 채워져요' : '아직이에요');
   const sub = x && [x.mode ? `${x.mode} 난이도` : '', past.length ? `다른 채팅: ${past.join(' · ')} 난이도` : ''].filter(Boolean).join(' · ');
-  return `<div class="acv${ui.list ? ' acv-list' : ''}"><div class="acv-sum"><b class="acv-all${ui.led ? ' sct-led sct-led-l' : ''}">${view.got} / ${view.items.length}</b>${view.tiers.map((t, i) => (t.all ? `<span class="acv-tn acv-t${i}">${H(t.name)}<b>${t.n}</b></span>` : '')).join('')}${view.soon ? '<span class="acv-soon">지금까지 이룬 것은 다음 답부터 채워져요</span>' : ''}</div>`
+  return `<div class="acv${ui.list ? ' acv-list' : ''}"><div class="acv-sum"><b class="acv-all${ui.led ? ' sct-led sct-led-l' : ''}">${view.got} / ${view.total}</b>${view.tiers.map((t, i) => (t.all ? `<span class="acv-tn acv-t${i}">${H(t.name)}<b>${t.n}</b></span>` : '')).join('')}${view.soon ? '<span class="acv-soon">지금까지 이룬 것은 다음 답부터 채워져요</span>' : ''}</div>`
     + `<div class="acv-chips">${view.groups.length > 1 ? [null, ...view.groups].map((g) => `<button type="button" class="acv-chip${g === group ? ' acv-on' : ''}" data-acv-group="${H(g ?? '')}">${H(g ?? '전체')}</button>`).join('') : ''}<span class="acv-gap"></span><button type="button" class="acv-chip${ui.list ? ' acv-on' : ''}" data-acv-list>줄로 보기</button></div>`
-    + view.groups.filter((g) => !group || g === group).map((g) => { const m = view.items.filter((q) => q.group === g); return `<div class="acv-gh">${H(g)}<span>${m.filter((q) => q.state === 'got').length} / ${m.length}</span></div><div class="acv-grid">${m.map(item).join('')}</div>`; }).join('')
+    + view.groups.filter((g) => !group || g === group).map((g) => { const all = view.items.filter((q) => q.group === g), off = all.filter((q) => q.shut), m = [...all.filter((q) => !q.shut), ...off]; return `<div class="acv-gh">${H(g)}<span>${m.filter((q) => q.state === 'got').length} / ${m.length - off.length}${off.length ? ` · 다른 난이도 ${off.length}` : ''}</span></div><div class="acv-grid">${m.map(item).join('')}</div>`; }).join('')
     + (x ? `<div class="acv-det acv-t${x.tier}"><span class="acv-md"><span>${H(x.icon)}</span></span><div class="acv-dt"><b>${H(x.name)}<span>${H(cfg.names[x.tier])}</span></b><span class="acv-dd">${H(x.desc)}</span></div><div class="acv-when">${H(when)}${sub ? `<small>${H(sub)}</small>` : ''}</div></div>` : '') + '</div>';
 }
 

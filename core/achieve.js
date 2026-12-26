@@ -145,22 +145,22 @@ function noteBook(schema, state, book, chat) {
   return hit ? next : null;
 }
 
-/** 업적 앱에 보일 것. book = 다른 채팅 기록, chat = 이 채팅 */
+/** 업적 앱에 보일 것. book = 다른 채팅 기록, chat = 이 채팅. total = 이 난이도에서 이룰 수 있는 수(이미 이룬 것까지) — 한 채팅에서 끝까지 채울 수 있게 (v1.66.0) */
 function achView(schema, state, book = null, chat = null) {
   const cfg = achConfig(schema);
   if (!cfg) return null;
   const A = state?.ach || { got: {}, n: {} }, look = E().makeLookup(schema, state?.vars || {}), mode = modeNow(cfg, look);
   const items = cfg.items.map((it) => {
-    const g = Object.hasOwn(A.got, it.id) ? A.got[it.id] : null, b = cfg.keep && isObj(book) && Object.hasOwn(book, it.id) && isObj(book[it.id]) ? book[it.id] : null, away = !g && b && b.c !== chat;   // 이 채팅에서 이뤘다가 되돌린 것은 안 세운다
+    const g = Object.hasOwn(A.got, it.id) ? A.got[it.id] : null, b = cfg.keep && isObj(book) && Object.hasOwn(book, it.id) && isObj(book[it.id]) ? book[it.id] : null, away = !g && b && b.c !== chat, shut = !g && it.modes.length > 0 && !it.modes.includes(mode);   // away — 이 채팅에서 이뤘다가 되돌린 것은 안 세운다. shut — 이 난이도에서는 못 이룬다
     let bar = null;
-    if (!g && !it.hidden && (it.count || it.have != null)) try { const need = needOf(it, look), have = it.count ? A.n[it.id] || 0 : num(it.have, look); if (need > 1 || it.have != null) bar = { have: Math.max(0, Math.min(have, need)), need }; } catch { /* 진행 없이 */ }
+    if (!g && !shut && !it.hidden && (it.count || it.have != null)) try { const need = needOf(it, look), have = it.count ? A.n[it.id] || 0 : num(it.have, look); if (need > 1 || it.have != null) bar = { have: Math.max(0, Math.min(have, need)), need }; } catch { /* 진행 없이 */ }
     const veil = it.hidden && !g && !away;
     return {
       id: it.id, tier: it.tier, group: it.group, name: veil ? '???' : it.name, desc: veil ? it.hint || '숨은 업적' : it.desc, icon: veil ? '❔' : it.icon, state: g ? 'got' : away ? 'away' : 'none', veil, at: g ? g.a : away ? b.a || '' : '',
-      modes: it.modes, mode: g?.m ?? null, past: away || g ? (Array.isArray(b?.m) ? b.m : []) : [], shut: !g && it.modes.length > 0 && !it.modes.includes(mode), bar,
+      modes: it.modes, mode: g?.m ?? null, past: away || g ? (Array.isArray(b?.m) ? b.m : []) : [], shut, bar,
     };
   });
-  return { cfg, items, soon: !!A.first, groups: [...new Set(items.map((x) => x.group))], got: items.filter((x) => x.state === 'got').length, tiers: cfg.names.map((name, i) => ({ name, n: items.filter((x) => x.state === 'got' && x.tier === i).length, all: items.filter((x) => x.tier === i).length })) };
+  return { cfg, items, soon: !!A.first, groups: [...new Set(items.map((x) => x.group))], got: items.filter((x) => x.state === 'got').length, total: items.filter((x) => !x.shut).length, tiers: cfg.names.map((name, i) => ({ name, n: items.filter((x) => x.state === 'got' && x.tier === i).length, all: items.filter((x) => x.tier === i).length })) };
 }
 
 // ── 검증 · 변수 쓰임 ─────────────────────────────────────────

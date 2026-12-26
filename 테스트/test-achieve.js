@@ -70,6 +70,14 @@ const got = (st) => Object.keys(st.ach.got).sort().join();
 {
   const a = turn(BOT, boot(BOT, { hard: '어려움' }), { out: { gold: 200 } }).st; ck('그 난이도에서만 이룬다', got(a) === 'brave,rich' && a.ach.got.brave.m === '어려움', J(a.ach.got));
   const b = turn(BOT, boot(), { out: { gold: 200 } }).st; ck('다른 난이도에서는 안 이룬다 — 앱이 까닭을 안다', got(b) === 'rich' && M.achView(BOT, b).items.find((x) => x.id === 'brave').shut === true, J(M.achView(BOT, b).items[3]));
+  // 한 채팅에서 끝까지 채울 수 있게 — 이 난이도에서 못 이루는 것은 전체 수에 안 넣는다 (v1.66.0)
+  const vb = M.achView(BOT, b), va = M.achView(BOT, a), n0 = BOT.achievements.items.length;
+  ck('전체 수 — 이 난이도에서 이룰 수 있는 것만', vb.total === n0 - 1 && va.total === n0 && vb.got === 1 && va.got === 2, J([vb.total, va.total, n0]));
+  ck('다른 난이도 것은 진행 막대가 없다', vb.items.find((x) => x.id === 'brave').bar === null && !!M.achView(BOT, boot(BOT, { hard: '어려움' })).items.find((x) => x.id === 'brave').bar, '');
+  const moved = JSON.parse(J(a)); moved.vars.hard = '보통'; ck('이룬 뒤 난이도가 바뀌어도 이룬 것은 센다', M.achView(BOT, moved).total === n0 && M.achView(BOT, moved).got === 2, '');
+  const front = bot((s) => { s.achievements.items.splice(2, 0, s.achievements.items.splice(3, 1)[0]); }), fv = V.appHtml(M.achView(front, turn(front, boot(front), { out: { gold: 200 } }).st)), at = (id) => fv.indexOf(`data-acv-pick="${id}"`);
+  ck('앱 — 맨 위와 묶음의 수, 다른 난이도 것은 묶음 끝에', fv.includes(`>1 / ${n0 - 1}</b>`) && fv.includes('가게<span>0 / 1 · 다른 난이도 1</span>') && at('often') > 0 && at('brave') > at('often'), fv.slice(0, 300));
+  ck('앱 — 다 이룰 수 있는 난이도면 덧말이 없다', !V.appHtml(va).includes('다른 난이도'), '');
   const n = bot((s) => { s.achievements.items[2].modes = ['어려움']; }); ck('다른 난이도에서는 세지도 않는다', !turn(n, boot(n), { out: { sold: true } }).st.ach.n.often, '');
   const late = bot((s) => { delete s.achievements.mode; s.achievements.items.splice(3, 1); }), c = turn(late, boot(late), { out: { gold: 200 } }).st; ck('난이도 없는 봇은 난이도를 안 적는다', !('m' in c.ach.got.rich), J(c.ach.got));
 }
@@ -100,7 +108,7 @@ const got = (st) => Object.keys(st.ach.got).sort().join();
   ck('이 채팅에서 이뤘다 되돌린 것은 안 세운다', by(M.achView(BOT, fresh, b1, 'A'), 'rich').state === 'none', '');
   ck('안 남기기로 하면 책도 안 쓴다', M.noteBook(bot((s) => { s.achievements.keep = false; }), st, {}, 'A') === null, '');
   const veil = by(M.achView(BOT, fresh), 'veil'); ck('숨은 것은 이름 대신 힌트', veil.name === '???' && veil.desc === '바닥' && !J(veil).includes('비밀') && !J(veil).includes('돈이 없다'), J(veil));
-  const html = V.appHtml(M.achView(BOT, st, b2, 'A'), { pick: 'rich', fresh: ['rich'] }); ck('앱 — 새로 · 언제 · 난이도 · 진행이 보인다', /새로/.test(html) && /3주차에 이뤘어요/.test(html) && /보통 난이도/.test(html) && /다른 채팅: 어려움 난이도/.test(html) && /1 \/ 5/.test(html) && /어려움 난이도/.test(html), html.slice(0, 300));
+  const html = V.appHtml(M.achView(BOT, st, b2, 'A'), { pick: 'rich', fresh: ['rich'] }); ck('앱 — 새로 · 언제 · 난이도 · 진행이 보인다', /새로/.test(html) && /3주차에 이뤘어요/.test(html) && /보통 난이도/.test(html) && /다른 채팅: 어려움 난이도/.test(html) && /1 \/ 4/.test(html) && /어려움 난이도/.test(html), html.slice(0, 300));
   const wild = bot((s) => { s.achievements.items[0].name = '<img src=x onerror=1>'; s.achievements.items[0].group = '"><b>'; }); ck('제작자 글은 태그가 못 된다', ((x) => !/<img/.test(x) && x.includes('data-acv-group="&quot;&gt;&lt;b&gt;"'))(V.appHtml(M.achView(wild, boot(wild)), { pick: 'rich' })), '');
 }
 
@@ -117,6 +125,7 @@ const got = (st) => Object.keys(st.ach.got).sort().join();
   const css = [...V.messageRules(), ...V.stripRules()]; ck('CSS — 괄호 짝 · 꺾쇠 없음 · 한 줄', css.every((t) => [...t].reduce((d, c) => d + (c === '{') - (c === '}'), 0) === 0 && !/[<\n]|undefined|NaN/.test(t)), '');
   const many = VB((x) => { x.achievements.items = Array.from({ length: 6 }, (_, i) => ({ id: `a${i}`, name: `업적${i}`, tier: 'bronze', when: 'gold >= 100' })); }), m = body(draw(many, turn(many, boot(many), { out: { gold: 200 } }).st).html); ck('한꺼번에 여럿 — 셋까지 쌓고 나머지는 수로', (m.match(/acv-pl /g) || []).length === 3 && /그리고 3개 더/.test(m), '');
   const big = VB((x) => { x.achievements.items = Array.from({ length: 4 }, (_, i) => ({ id: `a${i}`, name: `업적${i}`, tier: 'gold', when: 'gold >= 100' })); }), bs = draw(big, turn(big, boot(big), { out: { gold: 200 } }).st).shows; ck('큰 것은 한 글에 둘까지, 나머지는 작은 알림으로 먼저', J(bs.map((x) => x.k)) === J(['ach', 'achb', 'achb']), J(bs));
+  const mix = VB((x) => { x.achievements.items = ['top', 'gold', 'gold', 'top'].map((tier, i) => ({ id: `a${i}`, name: `업적${i}`, tier, when: 'gold >= 100' })); }), fr = V.framesOf(M.popsOf(mix, turn(mix, boot(mix), { out: { gold: 200 } }).st)).map((f) => f.k + (f.html.match(/업적\d/g) || []).filter((x, i, l) => l.indexOf(x) === i).map((x) => x.at(-1)).join('')); ck('큰 자리는 귀한 등급부터 (v1.66.0) — 순서는 목록대로', J(fr) === J(['ach12', 'achb0', 'achb3']), J(fr));
   for (const [k, v, re] of [['small', 'led', /acv-led/], ['small', 'slip', /acv-slip/], ['big', 'wall', /acv-wall/]]) { const z = VB((x) => { x.achievements[k] = v; }), zs = turn(z, boot(z), { arm: ['pay'], out: { gold: 200 } }).st; ck(`${k}: ${v}`, re.test(body(draw(z, zs, { wall: [{ icon: '🚚', name: '첫 출하', tier: 0, got: true }] }).html)), ''); }
   const wild = VB((x) => { x.achievements.items[0].name = '<b>굵게</b>{{user}}**'; }); ck('이름은 태그도 매크로도 안 된다', !/<b>굵게|\{\{user/.test(body(draw(wild, turn(wild, boot(wild), { out: { gold: 200 } }).st).html)), '');
   const strip = V.stripHtml(M.popsOf(BOT, st), true); ck('VN이 아닌 봇의 한 줄 — 귀한 것이 앞', strip.indexOf('우리 공장') < strip.indexOf('부자') && !/\n/.test(strip), strip);

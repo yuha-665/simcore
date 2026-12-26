@@ -9,7 +9,7 @@ const TOWN = require('./village');
 const { buildEvents } = require('./events');
 const { buildTalk } = require('./talk');
 const { buildLive } = require('./live');
-const { buildFeats, VARS: FEAT_VARS } = require('./feats');
+const { buildFeats, VARS: FEAT_VARS, upSale } = require('./feats');
 const { buildPapers } = require('./papers');
 const { buildShop, ITEMS } = require('./shop');
 const { buildDays } = require('./days');
@@ -617,7 +617,7 @@ function buildSchema(people, pics) {
       // 주문받은 품목이면 주문 몫부터 채운다 — 모르고 다 팔아서 주문을 놓치지 않게
       effects: [
         { set: 'deal_n', expr: `order_good == ${Q(job)} ? min(order_left, ${g.v}) : 0` },
-        { set: 'wk_sell', expr: `wk_sell + ${g.v}_worth + deal_n * order_floor` }, { set: 'wk_order', expr: `wk_order + ${BONUS}` },
+        { set: 'wk_sell', expr: `wk_sell + ${g.v}_worth + deal_n * order_floor` }, { set: 'wk_order', expr: `wk_order + ${BONUS}` }, ...upSale(`${g.v}_adj`, `${g.v}_worth`),
         { set: 'credits', expr: `credits + ${g.v}_worth + deal_n * order_floor + ${BONUS}` }, PRAISE,
         { set: 'order_left', expr: 'order_left - deal_n' },
         { set: g.v, expr: '0' }, { set: g.val, expr: '0' },
@@ -633,6 +633,7 @@ function buildSchema(people, pics) {
       { set: 'deal_val', expr: byGood('order_good', (j, g) => `round((${g.val} > 0 ? ${g.val} : ${g.v} * ${T.goods[j].price[1]}) * deal_n / max(${g.v}, 1))`, 0) },
       { set: 'wk_sell', expr: `wk_sell + deal_val + deal_n * (${byGood('order_good', (j, g) => `${g.v}_adj`, 0)} + order_floor)` }, { set: 'wk_order', expr: `wk_order + ${BONUS}` },
       { set: 'credits', expr: `credits + deal_val + deal_n * (${byGood('order_good', (j, g) => `${g.v}_adj`, 0)} + order_floor) + ${BONUS}` }, PRAISE,
+      ...upSale(byGood('order_good', (j, g) => `${g.v}_adj`, 0), `deal_val + deal_n * ${byGood('order_good', (j, g) => `${g.v}_adj`, 0)}`),
       ...Object.entries(GOODS).flatMap(([j, g]) => [
         { set: g.val, expr: `max(0, ${g.val} - (order_good == ${Q(j)} ? deal_val : 0))` },
         { set: g.v, expr: `${g.v} - (order_good == ${Q(j)} ? deal_n : 0)` },

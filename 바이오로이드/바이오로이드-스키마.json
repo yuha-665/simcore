@@ -142,6 +142,135 @@
       "quiet": true
     },
     {
+      "id": "trip_days",
+      "label": "나들이한 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "fine_days",
+      "label": "불량이 안 난 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "rent_run",
+      "label": "내리 이자를 낸 주",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "up_sold",
+      "label": "이번 주 오른 품목 판매",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999999,
+      "quiet": true
+    },
+    {
+      "id": "up_best",
+      "label": "오른 품목을 가장 많이 판 주",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999999,
+      "quiet": true
+    },
+    {
+      "id": "saw_seed",
+      "label": "가 본 축제 파종제",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "saw_flower",
+      "label": "가 본 축제 꽃시장",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "saw_found",
+      "label": "가 본 축제 개척 기념일",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "saw_water",
+      "label": "가 본 축제 물놀이 축제",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "saw_harvest",
+      "label": "가 본 축제 수확제",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "saw_fair",
+      "label": "가 본 축제 섹터 7 품평회",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "saw_wine",
+      "label": "가 본 축제 햇술 여는 날",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "saw_snow",
+      "label": "가 본 축제 눈꽃 축제",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "hit_spoil",
+      "label": "겪은 일 상한 재고",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "hit_pipe",
+      "label": "겪은 일 터진 배관",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "hit_flu",
+      "label": "겪은 일 몸살",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "hit_rumor",
+      "label": "겪은 일 헛소문",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
       "id": "milk",
       "label": "우유",
       "type": "int",
@@ -9513,6 +9642,14 @@
           "expr": "fame + (deal_n > 0 and deal_n >= order_left ? (difficulty == \"지옥\" ? 7 : 10) : 0)"
         },
         {
+          "set": "up_sold",
+          "expr": "up_sold + (((order_good == \"우유\" ? milk_adj : (order_good == \"꿀\" ? honey_adj : (order_good == \"술\" ? liquor_adj : (order_good == \"식수\" ? water_adj : (order_good == \"연료\" ? fuel_adj : 0)))))) > 0 ? deal_val + deal_n * (order_good == \"우유\" ? milk_adj : (order_good == \"꿀\" ? honey_adj : (order_good == \"술\" ? liquor_adj : (order_good == \"식수\" ? water_adj : (order_good == \"연료\" ? fuel_adj : 0))))) : 0)"
+        },
+        {
+          "set": "up_best",
+          "expr": "max(up_best, up_sold)"
+        },
+        {
           "set": "milk_val",
           "expr": "max(0, milk_val - (order_good == \"우유\" ? deal_val : 0))"
         },
@@ -9579,6 +9716,14 @@
           "expr": "wk_order + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
         {
+          "set": "up_sold",
+          "expr": "up_sold + ((milk_adj) > 0 ? milk_worth : 0)"
+        },
+        {
+          "set": "up_best",
+          "expr": "max(up_best, up_sold)"
+        },
+        {
           "set": "credits",
           "expr": "credits + milk_worth + deal_n * order_floor + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
@@ -9619,6 +9764,14 @@
         {
           "set": "wk_order",
           "expr": "wk_order + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
+        },
+        {
+          "set": "up_sold",
+          "expr": "up_sold + ((honey_adj) > 0 ? honey_worth : 0)"
+        },
+        {
+          "set": "up_best",
+          "expr": "max(up_best, up_sold)"
         },
         {
           "set": "credits",
@@ -9663,6 +9816,14 @@
           "expr": "wk_order + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
         {
+          "set": "up_sold",
+          "expr": "up_sold + ((liquor_adj) > 0 ? liquor_worth : 0)"
+        },
+        {
+          "set": "up_best",
+          "expr": "max(up_best, up_sold)"
+        },
+        {
           "set": "credits",
           "expr": "credits + liquor_worth + deal_n * order_floor + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
@@ -9705,6 +9866,14 @@
           "expr": "wk_order + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
         {
+          "set": "up_sold",
+          "expr": "up_sold + ((water_adj) > 0 ? water_worth : 0)"
+        },
+        {
+          "set": "up_best",
+          "expr": "max(up_best, up_sold)"
+        },
+        {
           "set": "credits",
           "expr": "credits + water_worth + deal_n * order_floor + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
@@ -9745,6 +9914,14 @@
         {
           "set": "wk_order",
           "expr": "wk_order + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
+        },
+        {
+          "set": "up_sold",
+          "expr": "up_sold + ((fuel_adj) > 0 ? fuel_worth : 0)"
+        },
+        {
+          "set": "up_best",
+          "expr": "max(up_best, up_sold)"
         },
         {
           "set": "credits",
@@ -12300,6 +12477,54 @@
           "expr": "dish_days + (ate != \"사료\" and ate != \"—\" ? 1 : 0)"
         },
         {
+          "set": "trip_days",
+          "expr": "trip_days + (went != \"—\" ? 1 : 0)"
+        },
+        {
+          "set": "fine_days",
+          "expr": "((a_in and a_res == \"불량\") or (b_in and b_res == \"불량\") or (c_in and c_res == \"불량\") or (d_in and d_res == \"불량\") or (e_in and e_res == \"불량\") or (f_in and f_res == \"불량\") or (g_in and g_res == \"불량\") or (h_in and h_res == \"불량\")) ? 0 : fine_days + 1"
+        },
+        {
+          "set": "rent_run",
+          "expr": "weekday != \"일\" ? rent_run : (interest_paid ? rent_run + 1 : (interest > 0 ? 0 : rent_run))"
+        },
+        {
+          "set": "up_sold",
+          "expr": "weekday == \"일\" ? 0 : up_sold"
+        },
+        {
+          "set": "saw_seed",
+          "expr": "saw_seed or (fest and day_id == \"seed\")"
+        },
+        {
+          "set": "saw_flower",
+          "expr": "saw_flower or (fest and day_id == \"flower\")"
+        },
+        {
+          "set": "saw_found",
+          "expr": "saw_found or (fest and day_id == \"found\")"
+        },
+        {
+          "set": "saw_water",
+          "expr": "saw_water or (fest and day_id == \"water\")"
+        },
+        {
+          "set": "saw_harvest",
+          "expr": "saw_harvest or (fest and day_id == \"harvest\")"
+        },
+        {
+          "set": "saw_fair",
+          "expr": "saw_fair or (fest and day_id == \"fair\")"
+        },
+        {
+          "set": "saw_wine",
+          "expr": "saw_wine or (fest and day_id == \"wine\")"
+        },
+        {
+          "set": "saw_snow",
+          "expr": "saw_snow or (fest and day_id == \"snow\")"
+        },
+        {
           "set": "credits",
           "expr": "credits + (holiday ? joined * holiday_pay : 0)"
         },
@@ -13724,6 +13949,187 @@
         "tier": "silver",
         "group": "살림",
         "when": "went == \"천문 관측소\""
+      },
+      {
+        "id": "peace_trips",
+        "name": "바람 쐬는 날",
+        "desc": "나들이를 열 번 다녀왔다",
+        "icon": "🧺",
+        "tier": "bronze",
+        "group": "난이도",
+        "have": "trip_days",
+        "need": "10",
+        "modes": [
+          "평화"
+        ]
+      },
+      {
+        "id": "peace_smiles",
+        "name": "모두 웃는 날",
+        "desc": "식구 다섯 이상이 모두 기분 90 이상",
+        "icon": "😊",
+        "tier": "silver",
+        "group": "난이도",
+        "when": "joined >= 5 and (not a_in or a_mood >= 90) and (not b_in or b_mood >= 90) and (not c_in or c_mood >= 90) and (not d_in or d_mood >= 90) and (not e_in or e_mood >= 90) and (not f_in or f_mood >= 90) and (not g_in or g_mood >= 90) and (not h_in or h_mood >= 90)",
+        "modes": [
+          "평화"
+        ]
+      },
+      {
+        "id": "peace_fests",
+        "name": "축제 개근",
+        "desc": "한 해의 축제 여덟 가지에 다 가 봤다",
+        "icon": "🎏",
+        "tier": "gold",
+        "group": "난이도",
+        "have": "(saw_seed ? 1 : 0) + (saw_flower ? 1 : 0) + (saw_found ? 1 : 0) + (saw_water ? 1 : 0) + (saw_harvest ? 1 : 0) + (saw_fair ? 1 : 0) + (saw_wine ? 1 : 0) + (saw_snow ? 1 : 0)",
+        "need": "8",
+        "tell": "밀브룩의 축제 여덟 가지에 빠짐없이 다 가 봤다. 이제 마을 사람들이 정제소 식구의 얼굴을 다 안다",
+        "modes": [
+          "평화"
+        ]
+      },
+      {
+        "id": "norm_first",
+        "name": "첫 이자",
+        "desc": "첫 이자를 제때 냈다",
+        "icon": "💵",
+        "tier": "bronze",
+        "group": "난이도",
+        "when": "interest_paid",
+        "modes": [
+          "보통"
+        ]
+      },
+      {
+        "id": "norm_credit",
+        "name": "밀린 적 없음",
+        "desc": "26주 내리 이자를 제때 냈다",
+        "icon": "🤝",
+        "tier": "silver",
+        "group": "난이도",
+        "have": "rent_run",
+        "need": "26",
+        "modes": [
+          "보통"
+        ]
+      },
+      {
+        "id": "norm_year",
+        "name": "한 해 안에",
+        "desc": "빚 100,000cr를 52주 안에 다 갚았다",
+        "icon": "🗓️",
+        "tier": "gold",
+        "group": "난이도",
+        "when": "debt == 0 and debt_from >= 100000 and week <= 52",
+        "tell": "정제소를 맡고 한 해가 다 가기 전에 해낸 일이다",
+        "modes": [
+          "보통"
+        ]
+      },
+      {
+        "id": "hard_hand",
+        "name": "손에 밴 일",
+        "desc": "한 사람이 한 품목에서 숙련도 S",
+        "icon": "✋",
+        "tier": "silver",
+        "group": "난이도",
+        "have": "floor(max(a_sk_milk, a_sk_honey, a_sk_liquor, a_sk_water, a_sk_fuel, b_sk_milk, b_sk_honey, b_sk_liquor, b_sk_water, b_sk_fuel, c_sk_milk, c_sk_honey, c_sk_liquor, c_sk_water, c_sk_fuel, d_sk_milk, d_sk_honey, d_sk_liquor, d_sk_water, d_sk_fuel, e_sk_milk, e_sk_honey, e_sk_liquor, e_sk_water, e_sk_fuel, f_sk_milk, f_sk_honey, f_sk_liquor, f_sk_water, f_sk_fuel, g_sk_milk, g_sk_honey, g_sk_liquor, g_sk_water, g_sk_fuel, h_sk_milk, h_sk_honey, h_sk_liquor, h_sk_water, h_sk_fuel) / 2)",
+        "need": "70 * xp_x",
+        "modes": [
+          "하드코어"
+        ]
+      },
+      {
+        "id": "hard_clean",
+        "name": "버릴 것이 없다",
+        "desc": "60일 내리 불량이 안 났다",
+        "icon": "🧼",
+        "tier": "silver",
+        "group": "난이도",
+        "have": "fine_days",
+        "need": "60",
+        "modes": [
+          "하드코어"
+        ]
+      },
+      {
+        "id": "hard_year",
+        "name": "한 해 반 안에",
+        "desc": "빚 100,000cr를 78주 안에 다 갚았다",
+        "icon": "🗻",
+        "tier": "gold",
+        "group": "난이도",
+        "when": "debt == 0 and debt_from >= 100000 and week <= 78",
+        "tell": "남들은 몇 해가 걸려도 못 할 거라던 일을 한 해 반 만에 해냈다",
+        "modes": [
+          "하드코어"
+        ]
+      },
+      {
+        "id": "hell_four",
+        "name": "네 가지 화",
+        "desc": "상한 재고 · 터진 배관 · 몸살 · 헛소문을 다 겪었다",
+        "icon": "🌩️",
+        "tier": "silver",
+        "group": "난이도",
+        "have": "(hit_spoil ? 1 : 0) + (hit_pipe ? 1 : 0) + (hit_flu ? 1 : 0) + (hit_rumor ? 1 : 0)",
+        "need": "4",
+        "modes": [
+          "지옥"
+        ]
+      },
+      {
+        "id": "hell_market",
+        "name": "뒤집힌 시세",
+        "desc": "값이 오른 품목을 한 주에 2,000cr어치 팔았다",
+        "icon": "🎢",
+        "tier": "silver",
+        "group": "난이도",
+        "have": "up_best",
+        "need": "2000",
+        "modes": [
+          "지옥"
+        ]
+      },
+      {
+        "id": "hell_winter",
+        "name": "첫 겨울",
+        "desc": "12월부터 2월까지 아무도 안 쓰러졌다",
+        "icon": "🧣",
+        "tier": "silver",
+        "group": "난이도",
+        "when": "month == 3 and calm_days >= 90",
+        "modes": [
+          "지옥"
+        ]
+      },
+      {
+        "id": "hell_years",
+        "name": "두 해 안에",
+        "desc": "빚 100,000cr를 104주 안에 다 갚았다",
+        "icon": "⏳",
+        "tier": "gold",
+        "group": "난이도",
+        "when": "debt == 0 and debt_from >= 100000 and week <= 104",
+        "tell": "정제소를 맡고 두 해가 다 가기 전에 해낸 일이다",
+        "modes": [
+          "지옥"
+        ]
+      },
+      {
+        "id": "hell_top",
+        "name": "지옥을 건넌 사람",
+        "desc": "지옥에서 빚 100,000cr를 다 갚았다",
+        "icon": "👹",
+        "tier": "top",
+        "group": "난이도",
+        "have": "debt_from >= 100000 ? debt_from - debt : 0",
+        "need": "100000",
+        "tell": "아무도 못 버틸 거라던 형편에서 식구들과 끝까지 살아남았다",
+        "modes": [
+          "지옥"
+        ]
       },
       {
         "id": "penny",
@@ -18000,6 +18406,14 @@
           "notify": "밀브룩 잡화점의 브램 머서가 들러, 술을 웃돈을 얹어 전부 사 갔다.",
           "effects": [
             {
+              "set": "up_sold",
+              "expr": "up_sold + ((liquor_adj) > 0 ? liquor_worth + liquor * 6 : 0)"
+            },
+            {
+              "set": "up_best",
+              "expr": "max(up_best, up_sold)"
+            },
+            {
               "set": "wk_sell",
               "expr": "wk_sell + liquor_worth + liquor * 6"
             },
@@ -18024,6 +18438,14 @@
           "when": "((town_life >= 1) and honey >= 4 and not (order_good == \"꿀\" and order_left > 0)) and day_id == \"\"",
           "notify": "농산물 시장에 큰 장이 섰다 — 정제소 꿀이 좌판에 오르자마자 웃돈까지 붙어 전부 팔렸다.",
           "effects": [
+            {
+              "set": "up_sold",
+              "expr": "up_sold + ((honey_adj) > 0 ? honey_worth + honey * 4 : 0)"
+            },
+            {
+              "set": "up_best",
+              "expr": "max(up_best, up_sold)"
+            },
             {
               "set": "wk_sell",
               "expr": "wk_sell + honey_worth + honey * 4"
@@ -18732,6 +19154,10 @@
             {
               "set": "milk",
               "expr": "milk - round(milk * 0.3)"
+            },
+            {
+              "set": "hit_spoil",
+              "expr": "true"
             }
           ]
         },
@@ -18750,6 +19176,10 @@
             {
               "set": "honey",
               "expr": "honey - round(honey * 0.3)"
+            },
+            {
+              "set": "hit_spoil",
+              "expr": "true"
             }
           ]
         },
@@ -18768,6 +19198,10 @@
             {
               "set": "liquor",
               "expr": "liquor - round(liquor * 0.3)"
+            },
+            {
+              "set": "hit_spoil",
+              "expr": "true"
             }
           ]
         },
@@ -18786,6 +19220,10 @@
             {
               "set": "water",
               "expr": "water - round(water * 0.3)"
+            },
+            {
+              "set": "hit_spoil",
+              "expr": "true"
             }
           ]
         },
@@ -18804,6 +19242,10 @@
             {
               "set": "fuel",
               "expr": "fuel - round(fuel * 0.3)"
+            },
+            {
+              "set": "hit_spoil",
+              "expr": "true"
             }
           ]
         },
@@ -18818,6 +19260,10 @@
             {
               "set": "acc_water",
               "expr": "acc_water + 20 + 15 * joined"
+            },
+            {
+              "set": "hit_pipe",
+              "expr": "true"
             }
           ]
         },
@@ -18860,6 +19306,10 @@
             {
               "set": "h_cond",
               "expr": "h_in ? clamp(h_cond + -12, 0, 100) : h_cond"
+            },
+            {
+              "set": "hit_flu",
+              "expr": "true"
             }
           ]
         },
@@ -18902,6 +19352,10 @@
             {
               "set": "h_mood",
               "expr": "h_in ? clamp(h_mood + -10, 0, 100) : h_mood"
+            },
+            {
+              "set": "hit_rumor",
+              "expr": "true"
             }
           ]
         }

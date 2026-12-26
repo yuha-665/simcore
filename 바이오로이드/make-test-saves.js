@@ -93,6 +93,10 @@ const CASES = [
   // 난이도 지옥 — 둘이서 버티는 일요일 아침. 시세가 예고 없이 바뀌어 있고, 이자는 식구가 둘이라 200cr다. 원금 단추 셋도 여기서 본다
   ...(S.vars.some((v) => v.id === 'b_in') ? [{ file: '19-지옥-일요일', day: 48, woke: true, vars: { ...LIVING, ...STOCK, ...BILL, difficulty: '지옥', feed: 40, credits: 7400, wk_start: 7400, fame: 40, b_in: true, b_job: '꿀', upg_store: 1, upg_field: 1, weather: '맑음', temp: 22, market: '술 +9 · 연료 +2 · 우유 −3 · 꿀 −6', order_good: '꿀', order_left: 22, order_weeks: 2 },
     want: (go) => { const n = go.night(go.night(go.state)), m = (s) => s.vars.market, big = go.inst(go.state, 'pay_big'); let s = go.state; for (let i = 0; i < 7; i++) s = go.night(s); return { ok: go.look(go.state, 'interest') === 200 && m(n) === m(go.state) && m(s) !== m(go.state) && s.vars.market_next === '—' && big.vars.debt === 95000 && go.look(go.state, 'grow_cost') === 5300, say: `이자 ${go.look(go.state, 'interest')} · 셋째 ${go.look(go.state, 'grow_cost')}cr · 다음 일요일 시세 ${m(s)} · 5,000 갚으면 빚 ${big.vars.debt}` }; } }] : []),
+  // 지옥의 마지막 일요일 — 102주째. 빚 4,200cr가 남았고 돈은 있다. [남는 돈 모두 갚기] 한 번이면 증명서가 나오고 지옥 업적이 이어서 뜬다. 업적 앱에서는 난이도 묶음을 본다
+  ...(S.vars.some((v) => v.id === 'e_in') ? [{ file: '20-지옥-마지막-빚', day: 713, woke: true, earned: true, vars: { ...LIVING, ...STOCK, ...NEWS, ...TOWN(3), difficulty: '지옥', debt: 4200, interest_paid: true, late: 0, feed: 90, credits: 9600, wk_start: 9600, fame: 260, b_in: true, c_in: true, d_in: true, e_in: true, b_job: '꿀', c_job: '식수', d_job: '연료', a_int: 100, b_int: 82, c_int: 74, d_int: 66, e_int: 91,
+      upg_kitchen: 3, upg_field: 3, upg_ranch: 2, upg_refine: 3, upg_quarters: 2, upg_store: 3, upg_tank: 2, weather: '맑음', temp: 9, calm_days: 61, fine_days: 40, rent_run: 97, trip_days: 60, up_best: 1640, hit_spoil: true, hit_pipe: true, hit_rumor: true, ...sk('a', { milk: 140, honey: 31 }), ...sk('b', { honey: 128 }), ...sk('c', { water: 96 }) },
+    want: (go) => { const p = go.inst(go.state, 'pay_all'), w = engine.earn(S, p, 'panel').map((x) => x.id), V = SC.require('achieve').achView(S, go.state), g = V.items.filter((x) => x.group === '난이도'); return { ok: p.vars.debt === 0 && ['debt_free', 'hell_top', 'hell_years', 'own_feet'].every((x) => w.includes(x)) && w.length === 4 && V.total === 41 && !g.some((x) => x.state === 'got'), say: `${go.look(go.state, 'week')}주차 · 다 갚으면 ${w.join(' · ')} · 업적 ${V.got} / ${V.total}` }; } }] : []),
   // 통신판매 — 택배가 온 화요일 아침. 물건이 갈래마다 있어 바로 건네 볼 수 있고, 돈이 있어 더 살 수 있다
   { file: '13-통신판매', day: 15, vars: { ...LIVING, ...NEWS, credits: 900, feed: 2, a_mood: 48, a_cond: 45, it_pudding: 2, it_choco: 1, it_cake: 1, it_gel: 1, it_magazine: 1, parcel: '푸딩 2개 초콜릿 1개 케이크 1개 마사지 젤 1개 성인잡지 1개', gift_what: '푸딩', ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true, b_mood: 55, b_cond: 60 } : {}), weather: '맑음', temp: 20 },
     want: (go) => { const s = go.inst(go.state, 'give'), up = applyUpgrade(S, s, 'way_cake'); return { ok: s.vars.a_mood === 55 && s.vars.it_pudding === 1 && up.ok && up.changes.credits === 860, say: `아즈키에게 푸딩 → 기분 ${s.vars.a_mood} · 케이크 주문 → ${up.changes?.credits}cr` }; } },
@@ -106,7 +110,7 @@ const CASES = [
 
 const J2 = (x) => JSON.stringify(x || []);
 const known = new Set(S.vars.map((v) => v.id));
-function build({ day, hour = 7, vars, choice, woke }) {
+function build({ day, hour = 7, vars, choice, woke, earned }) {
   const st = engine.initState(S);
   st.meta.setupDone = true;
   const lost = Object.keys(vars).filter((k) => !known.has(k));
@@ -126,6 +130,7 @@ function build({ day, hour = 7, vars, choice, woke }) {
     st.meta.pendingChoice = { id: choice, turn: st.meta.turn };
     st.meta.pendingNotifies.push(ev.notify);
   }
+  if (earned) { const r = engine.reconcileState(S, JSON.parse(JSON.stringify(st))); engine.earn(S, r, 'send'); st.ach = { ...r.ach, now: [], wait: [], tell: [] }; }   // 그동안 이룬 업적은 이룬 것으로 — 누르는 순간 새것만 뜨게
   return st;
 }
 class Mem { constructor() { this.m = new Map(); } async get(k) { return this.m.get(k) ?? null; } async set(k, v) { this.m.set(k, v); } async remove(k) { this.m.delete(k); } async keys() { return [...this.m.keys()]; } }

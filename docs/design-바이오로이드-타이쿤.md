@@ -188,7 +188,7 @@ Sector 7 Agro-Industrial Basin, an aging rural district on the frontier colony p
 
 식수는 마시고 밭에 주고, 고형 연료는 난방·발전에, 우유·꿀은 식량이다. 매일 사람·바이오로이드가 먹고 쓰고, 모자라면 컨디션과 생산이 깎인다.
 그래서 매주 **"쓸까, 팔까"**가 고민이 된다 — 생존(소비·부족)과 경영(생산·판매·빚)이 한 고리.
-난이도는 평화/보통/위험 — 소비량·납입금·멈춤 문턱만 다르게(설계 원칙: 난이도는 문턱을 민다).
+난이도는 평화 · 보통 · 하드코어 · 지옥 — 숫자는 `design-바이오로이드-난이도.md` §5 (처음엔 평화/보통/위험 셋이었다).
 
 ### 6.3 있는 부품
 
@@ -233,7 +233,7 @@ Sector 7 Agro-Industrial Basin, an aging rural district on the frontier colony p
 | 그 밖 | 식단 `diet` 기본 · 장소 `location` 숙소 · 날씨 `weather` 맑음(굴림 칸 `wx_roll`) · 난이도 `difficulty` 보통 · `skip_min` |
 
 파생:
-- 이자 `interest = round(debt × 이율)` — 평화 0.4% · 보통 0.65% · 위험 0.9%. 보통 첫 주 195cr.
+- 이자와 빚 — `design-바이오로이드-난이도.md` §5 · §6 (처음엔 빚 30,000 · 0.65%였다).
 - 하루 연료 `fuel_need = max(1, 2 − upg_boiler + 난이도)` — 평화 −1 · 위험 +1. 1kg 아래로는 안 내려가서 보일러 개량은 `fuel_need > 1`일 때만 판다
   (평화는 처음부터, 보통은 1단 뒤 잠김 — 안 잠그면 값만 받고 아무것도 안 바뀐다).
 - 생산 배율 `pm = (0.4 + 0.6 × condition / 100) × (포만 30 미만이면 0.6) × (1 + 0.15 × upg_tank)`.

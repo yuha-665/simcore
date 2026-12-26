@@ -2,7 +2,7 @@
 // 💬 톡방 — 방 · 사람 · 알림. schema.js가 부른다. 설계: docs/design-바이오로이드-톡방.md
 // 사람을 더하면(인물/) 그 사람 방과 단체방 자리는 저절로 생긴다. 말투는 그 사람 시트(sheet)의 말투 줄(Speech: 또는 성격:)에서 뽑는다. 첫인사(hello)는 있으면 적고 없어도 된다.
 // 알림은 시스템이 쓴다 — 조건이 참이 되거나 key가 바뀌는 순간 한 통. 숫자는 그때 값으로 굳는다. AI는 알림을 못 쓴다.
-const T = require('./numbers'), LORE = require('./lore'), PEOPLE = require('./people');
+const T = require('./numbers'), LORE = require('./lore'), PEOPLE = require('./people'), { onlyIf } = require('./level');
 
 const HELLO = Object.fromEntries(PEOPLE.filter((p) => p.hello).map((p) => [p.id, p.hello]));
 const BRAM = '브램 머서';
@@ -46,7 +46,7 @@ function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers, more = [] }) {
       }])),
       [BRAM]: {
         voice: '말이 짧고 무뚝뚝한 반말. 잡화점을 하며 픽업트럭을 모는 장사꾼이다. 술 이야기면 반색하고, 가끔 마을 소문을 한마디 흘린다.',
-        now: `정제소에 넣은 술 주문 — {${oneOf('order_good', bramGoods)} and order_left > 0 ? order_left + "병 남음, " + order_due : "지금은 없다"} · 이달 술값은 {liquor_adj > 0 ? "올랐다" : (liquor_adj < 0 ? "내렸다" : "평소와 같다")}`,
+        now: `정제소에 넣은 술 주문 — {${oneOf('order_good', bramGoods)} and order_left > 0 ? order_left + "병 남음, " + order_due : "지금은 없다"} · {price_when} 술값은 {liquor_adj > 0 ? "올랐다" : (liquor_adj < 0 ? "내렸다" : "평소와 같다")}`,
       },
     },
     rooms: [
@@ -63,14 +63,16 @@ function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers, more = [] }) {
       ...orders('bram', 'bram', bramGoods, { title: '{feast_name != "" ? "대목 술 주문" : "술 주문"}', first: '"술 소질로 배양을 맡겨 뒀다며. 그래서 첫 주문은 술이다. "', order: '{feast_name != "" ? feast_name + "에 풀 술이다. 웃돈은 두 배, 술값이 내려도 평소 값은 쳐 준다. " : ""}다 채우면 {order_ask}cr 더 얹어 준다.', dueTitle: '오늘까지다', due: '아직 안 왔어. 문 닫기 전에 보내.', doneTitle: '잘 받았다', done: '약속한 웃돈도 넣었다. 다음에도 부탁해.' }),
       ...more,
       { id: 'market', room: 'coop', when: 'market_next != "—"', key: 'week', go: 'market', title: '다음 달 시세표', text: '{market_next}\n오늘 밤부터 바뀝니다. 오늘까지는 이달 값입니다.' },
+      { id: 'market_week', room: 'coop', when: `${SUN} and elapsed > 0 and (${onlyIf((h) => h.weekly)})`, key: 'week', go: 'market', title: '이번 주 시세표', text: '{market}\n밤사이 값이 뒤집혔습니다. 다음 일요일 아침까지 이 값입니다.' },
       { id: 'sky', room: 'coop', when: `${SUN} and (hot_days >= 2 or cold_days >= 2)`, key: 'week', go: 'sky', title: '날씨 주의', text: '다음 주 {hot_days >= 2 ? "폭염 " + hot_days + "일" : ""}{hot_days >= 2 and cold_days >= 2 ? " · " : ""}{cold_days >= 2 ? "한파 " + cold_days + "일" : ""}\n쉬는 날을 넉넉히 잡아 두세요.{cold_days >= 2 ? " 난방을 더 때니 공과금도 더 나옵니다." : ""}' },
       { id: 'rank', room: 'coop', when: 'rank >= 1', key: 'rank', title: '새 등급 · {rank_name}', text: '이번 소식지에 정제소 이야기를 실었습니다. 이제 주문 웃돈은 {order_base}cr입니다.' },
       { id: 'relief', room: 'coop', when: 'relief_ok', key: 'week', go: 'shop', title: '살림이 어려우시면', text: '한 주 치 사료를 외상으로 실어 보내고 공과금도 대신 내 드립니다. 갚으실 돈은 {relief_cost}cr입니다.' },
       { id: 'bill', room: 'coop', when: `${SUN} and owed > 0`, key: 'week', go: 'shop', title: '공과금 고지서 {owed}cr', text: '{owed_say}\n밀리면 전력이 밤마다 떨어집니다.' },
       { id: 'relief_sent', room: 'coop', when: 'relief_owed > 0', quiet: true, title: '외상으로 보냈습니다', text: '갚으실 돈 {relief_owed}cr' },
-      { id: 'rent', room: 'bank', when: `${SUN} and interest > 0 and not interest_paid`, key: 'week', go: 'shop', title: '이번 주 이자 {interest}cr', text: '오늘 안에 내 주십시오. 넘기면 연체로 적고 이자를 빚에 얹습니다.\n남은 빚 {debt}cr' },
-      { id: 'rent_paid', room: 'bank', when: `${SUN} and interest_paid and debt > 0`, key: 'week', quiet: true, title: '납부 확인', text: '이번 주 이자를 받았습니다.\n남은 빚 {debt}cr' },
-      { id: 'late', room: 'bank', when: 'late > 0', key: 'late', title: '연체 {late}회', text: '밀린 이자를 빚에 얹었습니다. 남은 빚 {debt}cr\n{late >= 2 ? "이어지면 설비를 차압할 수 있습니다." : ""}' },
+      { id: 'rent', room: 'bank', when: `${SUN} and interest > 0 and not interest_paid`, key: 'week', go: 'shop', title: '이번 주 이자 {interest}cr', text: '오늘 안에 내 주십시오. 넘기면 연체로 적고 이자를 빚에 얹습니다.\n남은 빚 {debt_say}cr' },
+      { id: 'rent_up', room: 'bank', when: `joined >= 2 and debt > 0 and (${onlyIf((h) => Array.isArray(h.interest))})`, title: '이자 조정 안내', text: '식구가 늘어 정제소 규모를 다시 심사했습니다. 이제 이자는 매주 {rent_full}cr부터 셉니다.' },
+      { id: 'rent_paid', room: 'bank', when: `${SUN} and interest_paid and rent_full > 0 and debt > 0`, key: 'week', quiet: true, title: '납부 확인', text: '이번 주 이자를 받았습니다.\n남은 빚 {debt_say}cr' },
+      { id: 'late', room: 'bank', when: 'late > 0', key: 'late', title: '연체 {late}회', text: '밀린 이자를 빚에 얹었습니다. 남은 빚 {debt_say}cr\n{late >= 2 ? "이어지면 설비를 차압할 수 있습니다." : ""}' },
       { id: 'debt_clear', room: 'bank', when: 'debt <= 0', title: '완납 증명', text: '빚을 모두 갚으셨습니다. 정제소는 이제 온전히 매니저님의 것입니다.' },
     ],
   };

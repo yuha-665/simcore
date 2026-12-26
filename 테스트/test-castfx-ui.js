@@ -70,7 +70,8 @@ const LINES = [{ who: 'ㅇㅇ', text: '왔다' }, { who: '배달', text: '저녁
     await hit(p, 'sim-vn-box'); await p.waitForTimeout(80);
     ck('누르면 연출부터 끝난다', (await log(p)).includes('x 끝') && !(await rectOf(p, 'cfx-x')) && await p.evaluate(() => !document.querySelector('.x-risu-cfx-snd').innerHTML || LOG.at(-1)[0] !== 'x 끝'), J(await log(p)));
     ck('이어서 엔딩이 나온다', await until(p, async () => (await log(p)).includes('film')), J(await log(p)));
-    await p.waitForTimeout(2600); await shot(p, '엔딩'); ck('엔딩의 제목이 보인다', await p.evaluate(() => { const h = document.querySelector('.x-risu-cfx-ed h4'); return h && h.offsetWidth > 100 && h.textContent.replace(/\u00a0/g, ' ') === '새 오븐'; }), '');
+    await p.waitForTimeout(600); await p.evaluate(() => T.paint()); await p.evaluate(() => T.sync()); await p.waitForTimeout(150); ck('나오는 도중에 글이 다시 그려져도 끊기지 않는다', await show(p) === 'film' && !!(await rectOf(p, 'cfx-ed')), J(await log(p)));
+    await p.waitForTimeout(2300); await shot(p, '엔딩'); ck('엔딩의 제목이 보인다', await p.evaluate(() => { const h = document.querySelector('.x-risu-cfx-ed .x-risu-tl'); return h && h.offsetWidth > 100 && h.textContent.replace(/\u00a0/g, ' ') === '새 오븐'; }), '');
     await hit(p, 'sim-vn-box'); await p.waitForTimeout(100); ck('엔딩도 한 번 누르면 끝난다', await show(p) === null && !(await rectOf(p, 'cfx-ed')), J(await log(p)));
     ck('오류 없음(대박)', !p.errs.length, J(p.errs)); await p.close();
   });

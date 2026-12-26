@@ -1313,6 +1313,25 @@ console.log('━━ 📡 라이브 방송 ━━');
     return [KEY(a) === KEY(b) && !f.vars.cast_on && !f.stream.live, KEY(a) === KEY(b) ? J(f.vars.cast_on) : Object.keys(a).filter((k) => !k.startsWith('cast_') && J(a[k]) !== J(b[k])).map((k) => `${k} ${a[k]}→${b[k]}`).join(' · ')];
   });
   check('방송 — 매니저 채팅만 된다. 후원 칸은 없다', () => { const st = air(TWO, go(TWO).state).st, r = engine.castSend(TWO, st, { name: '사칭', body: '질문은 하나씩' }); return [r.ok && r.state.stream.chat.at(-1).w === '매니저' && !engine.castSend(TWO, st, { body: 'x', amount: 100 }).ok && C.panelView(TWO, st).give === null, J(r.state.stream.chat.at(-1))]; });
+  // 후원 · 목표 (v1.62.0)
+  const LV2 = require('./live'), paid = (Q2, st, a) => { const t = JSON.parse(J(st)); t.stream.next = a; const s = engine.sendPhase(Q2, t, { rng: seededRng('live', 1) }); return { s, st: engine.outputPhase(Q2, s.state, {}, {}, { rng: seededRng('live', 2), stream: [...chat(4), { who: '농부', text: '힘내', gift: true }] }).state }; };
+  check('방송 후원 — 그 자리에서는 모이기만 하고, 그날 밤 장부의 그 밖으로 들어온다', () => {
+    const on = air(TWO, go(TWO).state).st, g = paid(TWO, on, 25).st, n0 = turnNo, a = turn(TWO, on, { arm: ['sleep'] }).state; turnNo = n0; const b = turn(TWO, g, { arm: ['sleep'] }), v = b.state.vars, p = String(engine.sendPhase(TWO, b.state, { rng: seededRng('live', 3) }).promptBlock);
+    return [g.vars.cast_tip === 25 && g.vars.cast_cnt === 1 && g.vars.credits === on.vars.credits && v.credits - a.vars.credits === 25 && v.wk_etc - a.vars.wk_etc === 25 && v.cast_got === 25 && !v.cast_tip && !v.cast_cnt && /방송 후원 25cr이 들어왔다/.test(p), J([g.vars.cast_tip, v.credits - a.vars.credits, v.wk_etc - a.vars.wk_etc, v.cast_got])];
+  });
+  check('방송 후원 — 하루 다섯 번까지. 방송 한 번(네 응답)에 15~35cr, 온종일 틀어도 평균 70cr 아래', () => {
+    const play = (n, seed) => { let k = seed; const r = () => { k = (k * 16807) % 2147483647; return k / 2147483647; }; let st = go(TWO).state, big = 0; for (let i = 0; i < n; i++) { st = engine.outputPhase(TWO, engine.sendPhase(TWO, st, { rng: r }).state, {}, {}, { rng: r, stream: chat(1) }).state; if (st.stream.show.gifts.some((x) => x.k === 'x')) big = 1; } return [st.vars.cast_tip, st.vars.cast_cnt, big]; };
+    const four = Array.from({ length: 160 }, (_, i) => play(4, 7919 * (i + 1))), long = Array.from({ length: 24 }, (_, i) => play(20, 104729 * (i + 1))), avg = (l, i) => l.reduce((t, x) => t + x[i], 0) / l.length;
+    return [avg(four, 0) > 15 && avg(four, 0) < 35 && avg(long, 0) < 75 && long.every((x) => x[1] <= LV2.A_DAY) && avg(four, 2) > 0.08 && avg(four, 2) < 0.3, `한 번 ${avg(four, 0).toFixed(1)}cr(대박 ${Math.round(avg(four, 2) * 100)}%) · 온종일 ${avg(long, 0).toFixed(1)}cr`];
+  });
+  check('방송 목표 — 채우면 물건이 휴게실에 들어오고 식구들 기분이 오르고, 다음 목표로 넘어간다. 여덟 가지 뒤에는 케이크', () => {
+    const on = air(TWO, go(TWO, { cast_fund: 38, a_mood: 60, b_mood: 60 }).state).st, g = paid(TWO, on, 5).st, l = g.stream.live.goal, last = fresh(TWO, { cast_goal: 8, cast_fund: 119 });
+    return [l.label === '전기담요' && l.hit === 1 && l.have === 43 && l.need === 40 && g.vars.cast_goal === 1 && g.vars.cast_fund === 3 && g.vars.a_mood === 66 && g.vars.b_mood === 60 && look(TWO, g, 'cast_items') === '전기담요' && look(TWO, g, 'cast_want') === LV2.GOALS[1][0] && look(TWO, last, 'cast_want') === LV2.CAKE[0] && look(TWO, last, 'cast_items').split(' · ').length === 8, J([l, g.vars.cast_goal, g.vars.cast_fund, g.vars.a_mood, look(TWO, last, 'cast_items')])];
+  });
+  check('방송 연출 — 나가는 사람마다 눈 자리가 있고, 그 그림이 카드에 있다', () => {
+    const F = S.stream.fx.faces, names = new Set(J(require('./에셋-이름.json')).match(/"[^"]+"/g).map((x) => x.slice(1, -1))), pics = F.filter((f) => f.who.includes('.')), who = S.assets.packs.filter((p) => p.id.endsWith('_face')).map((p) => p.slots[0].values[0]);
+    return [who.every((w) => F.some((f) => f.who === w)) && pics.length >= who.length * 2 && (!names.size || pics.every((f) => names.has(f.who))), `${who.length}명 · 그림 ${pics.length}장 · 없는 것 ${pics.filter((f) => !names.has(f.who)).map((f) => f.who)}`];
+  });
   check('방송 — 표정 그림만 있는 셋째 사람도 봇에 들어가고, 라이브 무대에 셋이 선다', () => {
     const third = { id: 'c', name: '셋째', key: 'third', outfit: 'casual', start: false, job: '식수', rest: '2일', likes: '채소', snack: '젤리', goods: '아로마 캔들' }, people = [...DUO, third], face = PICS[DUO[0].key].face;
     const Q3 = buildSchema(people, { ...Object.fromEntries(DUO.map((p) => [p.key, PICS[p.key] || PICS[DUO[0].key]])), third: { face, scene: [] } }), v = validateSchema(Q3);

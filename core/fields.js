@@ -151,7 +151,7 @@ const FIELDS = {
     { k: 'power', kind: 'pick', def: 'normal', label: '세기', of: [['soft', '은은하게 — 번쩍임과 흔들림 없이'], ['normal', '보통'], ['full', '화려하게']] },
     { k: 'tiers', kind: 'nums', label: '단계를 가르는 금액', help: '이 금액부터 중간 · 큰 · 대박이에요. 안 적으면 모두 작은 카드로 나와요', ex: [50, 200, 500] },
     { k: 'big', kind: 'pick', def: 'both', label: '대박 연출', of: [['both', '번갈아'], ['cut', '컷인 — 눈매만 크게'], ['tear', '화면이 찢어지며 얼굴']] },
-    { k: 'faces', kind: 'rows', of: 'stream.face', label: '눈 자리', help: '대박과 엔딩에서 얼굴을 맞추는 데 써요. 아래 [눈 자리 찍기]로 그림을 눌러 넣어요' },
+    { k: 'faces', kind: 'rows', of: 'stream.face', label: '눈 자리', help: '대박과 엔딩에서 얼굴을 맞추는 데 써요. 위의 [눈 자리 찍기]에서 그림을 누르면 저절로 채워져요' },
     { k: 'smile', kind: 'names', label: '웃는 표정 낱말', help: '연출에는 이 표정의 그림이 나와요. 그림 이름의 낱말을 앞에서부터 찾아요', ex: ['smile', 'happy'] },
     { k: 'goal', kind: 'obj', of: 'stream.goal', label: '오늘의 목표' },
     { k: 'open', kind: 'bool', def: true, label: '켤 때 막 열기' },

@@ -1084,7 +1084,7 @@ function sceneFor(cfg, layers, pages, ctx, assetSet) {
   const near = (k) => [k, ...Array.from({ length: layers.length }, (_, i) => [k + i + 1, k - i - 1]).flat()].find((i) => layers[i]?.chars.length) ?? k;
   const person = (c) => {   // 번호가 붙은 그림(…smile.2)은 떼고 읽는다
     const plain = c.name.replace(/[._-]\d+$/, ''), base = ctx.packs.some((p) => routeTag(p, c.name)) ? c.name : plain, pack = ctx.packs.find((p) => routeTag(p, base)), vals = pack ? routeTag(pack, base) || {} : {}, who = c.who || Object.values(vals)[0] || c.name, name = cfg.names?.[who] || who;
-    const glad = pack && smileOf(pack, base, vals, fx.smile, assetSet, ctx.picks);
+    const glad = pack && smileOf(pack, base, vals, fx, assetSet, ctx.picks, ctx.n);
     return { pos: c.pos, who: name, src: assetUrl(c.name), ...(glad && glad !== c.name ? { smile: assetUrl(glad) } : {}), eye: eyesOf(fx, glad, glad?.replace(/[._-]\d+$/, ''), c.name, plain, who, name) };
   };
   return (r) => {
@@ -1097,13 +1097,14 @@ function sceneFor(cfg, layers, pages, ctx, assetSet) {
     return memo.get(k);
   };
 }
-/** 같은 사람의 웃는 그림 — 이름에서 표정 칸의 낱말만 바꿔 카드에 있는 것을 찾는다. 없으면 null */
-function smileOf(pack, name, vals, words, have, picks) {
-  for (const w of words) for (const slot of pack.slots || []) {
+/** 같은 사람의 웃는 그림 — 이름에서 표정 칸의 낱말만 바꿔 카드에 있는 것을 찾는다. 번호가 여럿이면 눈 자리를 찍어 둔 것 가운데서 글마다 돌아가며. 없으면 null */
+function smileOf(pack, name, vals, fx, have, picks, n = 0) {
+  for (const w of fx.smile) for (const slot of pack.slots || []) {
     const now = vals[slot.id];
     if (!now || now === w || !(slot.values || []).includes(w)) continue;
     const sep = pack.sep || '.', to = name.split(sep).map((x) => (x === now ? w : x)).join(sep);
-    if (picks?.get(to)) return picks.get(to)[0];
+    const many = picks?.get(to), own = many?.filter((x) => fx.faces.some((f) => f.who === x));
+    if (many?.length) return own.length ? own[seedOf(n, 0, to) % own.length] : many[0];
     if (!have || have.has(to)) return to;
   }
   return null;

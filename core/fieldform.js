@@ -34,7 +34,7 @@ const SEEDS = {
   'vn.bgm': (s, l) => ({ name: freeId(l.map((x) => x?.name), 'bgm_') }),
   'time.pin': () => ({ min: 60 }),
 };
-const TITLE = ['label', 'title', 'text', 'name', 'word', 'action', 'fx', 'id'];
+const TITLE = ['label', 'title', 'text', 'name', 'word', 'who', 'action', 'fx', 'id', 'amount'];
 
 function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, schema, rerender }) {
   const opened = new Set();   // 펴 둔 줄 — 다시 그려도 남는다

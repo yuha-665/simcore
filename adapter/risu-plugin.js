@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.61.0
-//@display-name SimCore (시뮬 엔진) v1.61.0 🪶 모양 한 번만 싣기
+//@version 1.62.0
+//@display-name SimCore (시뮬 엔진) v1.62.0 🎆 라이브 후원 연출
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -4247,7 +4247,7 @@
   function castSeen(mem, n, air, content) {
     const key = `${air.live.from}|${String(content).replace(/\s+/g, '').slice(0, 60)}`, was = mem.shows.get(n), now = Date.now();
     if (was?.key === key) { if (!vnFs && now - was.t > 4000) for (const x of was.list) was.done.add(x.n); return was; }
-    const it = { key, list: [], done: new Set(), t: now, fs: !!vnFs };
+    const it = { key, list: [], done: new Set(), t: now, fs: !!vnFs, now: () => (vnFs?.show?.on && vnFs.show.id === n ? vnFs.show.n : null) };   // now = 지금 나오는 중인 것 — 다시 그려도 그대로 둔다(끊기지 않게)
     vnKeep(mem.shows, n, it);
     return it;
   }
@@ -4318,7 +4318,7 @@
         moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
-        cast: onAir ? { live: onAir.live, chat: onAir.chat, drip: n >= last && castDrip?.s === session ? castDrip : null, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok, ...(cfg.castFx ? { show: onAir.show, play: !!shown, done: shown?.done } : {}) } : null,
+        cast: onAir ? { live: onAir.live, chat: onAir.chat, drip: n >= last && castDrip?.s === session ? castDrip : null, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok, ...(cfg.castFx ? { show: onAir.show, play: !!shown, done: shown && new Set([...shown.done].filter((k) => k !== shown.now())), playing: shown?.now() } : {}) } : null,
         lean: !!thin && thin(n, schema),   // 같은 CSS가 배경에 실려 있다 (v1.61.0)
         aired: !!onAir || session.current.stream?.seq > 1,   // 방송을 한 적이 없는 채팅에는 방송 CSS를 안 싣는다 (v1.59.0)
         at: (x) => vnSeat(mem, n, last, x), more: turnBusy && n >= last,
@@ -4727,6 +4727,11 @@
       if (!quiet && streamMod.streamConfig(schema)?.fx?.sound) await castRing(top.el, 'bill', 'bill', used);
       return true;
     } catch (e) { console.log('[simcore] 방송 영수증:', e.message); return false; } finally { vnFree(used); }
+  }
+  /** 태블릿에서 끝냈을 때 — 방금 이 칸을 눌렀으니 여기서 바로 튼다 */
+  async function castBillSound() {
+    if (!streamMod.streamConfig(schema)?.fx?.sound || typeof Audio === 'undefined') return;
+    try { if (await Risuai.pluginStorage.getItem(vnSoundKey()) !== 'off') await new Audio(SimCore.require('castsound').dataUrl('bill')).play(); } catch { /* 소리 없이 */ }
   }
   async function castBillOff(me = vnFs) {
     const used = [];
@@ -5319,7 +5324,7 @@
       gameNotice = `✓ ${schema.actions.find((a) => a.id === actionId)?.label ?? actionId}`;
       await commitPanelChanges({}, `즉시 처리 ${actionId}`);
       await syncUtilButtons();
-      if (airing && !streamMod.isLive(schema, session.current)) { castUi.bill = Date.now(); if (!gameVisible) await castBill(streamMod.reportOf(schema, session.current)); else renderGamePanel(); }   // 방송이 끝났다 — 화면에, 태블릿을 보고 있으면 거기에
+      if (airing && !streamMod.isLive(schema, session.current)) { castUi.bill = Date.now(); if (!gameVisible) await castBill(streamMod.reportOf(schema, session.current)); else { renderGamePanel(); await castBillSound(); } }   // 방송이 끝났다 — 화면에, 태블릿을 보고 있으면 거기에
       return;
     }
     console.log('[simcore] 액션', actionId, r.armed ? '무장 ●' : '해제', r.blocked ? `(차단: ${r.blocked})` : '');

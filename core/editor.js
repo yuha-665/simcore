@@ -3263,6 +3263,13 @@ const CSS = `
 .sce .sce-eyes-dot { position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px; border:2px solid #ffe27a; border-radius:50%; box-shadow:0 0 0 2px #12060b, inset 0 0 0 2px #12060b; pointer-events:none; }
 .sce .sce-eyes-cut { position:relative; width:min(320px,100%); height:96px; overflow:hidden; background:linear-gradient(100deg,#f03a5f,#8a0d2c 70%,#3a0515); clip-path:polygon(0 14%,100% 0,100% 86%,0 100%); }
 .sce .sce-eyes-cut img { position:absolute; left:50%; top:50%; width:150%; max-width:none; height:auto; }
+/* ▶ 연출 미리 보기 (v1.62.0) — 진짜 무대의 위쪽(방송 화면)만 보인다 */
+.sce .sce-fx-try { display:grid; gap:8px; }
+.sce .sce-fx-try .sce-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.sce .sce-fx-stage { width:min(720px,100%); height:392px; overflow:hidden; border-radius:12px; }
+.sce .sce-fx-stage[hidden] { display:none; }
+.sce .sce-fx-stage .sim-vn-screen { height:640px !important; }
+.sce .sce-fx-stage .cfx-x9, .sce .sce-fx-stage .sim-vn-menu { display:none; }
 /* 지도 탭 (v1.23.0) — 미리보기를 누르면 좌표가 찍힌다 */
 .sce .sce-map-preview { max-width:560px; }
 .sce .sce-map-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 8px; }
@@ -7472,7 +7479,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   let purge = null, purgeDone = null, purgeBackup = null;
   // 지도 탭 (v1.23.0) — 찍기 대기(어느 칸에 좌표를 넣을지)·미리보기에서 고른 것·안개 걷은 모습
   let mapPick = null, mapSel = null, mapReveal = true;
-  let eyeAt = { who: null, pic: null, only: false }; const eyeUrls = new Map();   // 👁 눈 자리 찍기 (v1.62.0) — 고른 사람과 그림, 읽은 주소
+  let eyeAt = { who: null, pic: null, only: false }; const eyeUrls = new Map(); let fxSound = null;   // 👁 눈 자리 찍기 (v1.62.0) — 고른 사람과 그림, 읽은 주소
   let mapSheet = 'main';              // 지도 탭이 고치는 장 (v1.26.0) — 'main' = 첫 장
   const mapBgCache = new Map();       // 미리보기 배경 그림: 에셋 이름 → 주소 | null(읽는 중·없음)
   // 변수 카드의 접힘 상태는 편집 화면에만 남기고 스키마에는 기록하지 않는다.
@@ -18265,7 +18272,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     show.setAttribute('data-field', 'stream.fx');
     body.appendChild(h('div', { class: 'sce-stream-fx', 'data-sce-validation-path': '$.stream.fx' }, h('h4', {}, '🎆 후원 연출 · 목표 · 영수증'),
       h('p', { class: 'sce-hint' }, '후원이 금액에 따라 카드 · 띠 · 컷인으로 뜨고, 목표를 채우면 엔딩이, 방송을 끝내면 영수증이 나와요. 후원이 언제 얼마나 오는지는 위의 [시청자 후원]에서 정해요.'), show,
-      ...(F ? [forms.form('stream.fx', forms.root(F), '$.stream.fx', { skip: ['faces'] }), eyePicker(F), forms.form('stream.fx', forms.root(F), '$.stream.fx', { only: ['faces'] })] : [])));
+      ...(F ? [forms.form('stream.fx', forms.root(F), '$.stream.fx', { skip: ['faces'] }), eyePicker(F), forms.form('stream.fx', forms.root(F), '$.stream.fx', { only: ['faces'] }), fxPreview(T, F)] : [])));
     body.appendChild(aiFold('AI로 라이브 방송 만들기', 'stream'));
     return card;
   }
@@ -18278,7 +18285,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const list = () => (Array.isArray(F.faces) ? F.faces : []), people = [...new Set((schema.assets?.packs || []).flatMap((p) => p?.slots?.[0]?.values || []))], bare = (n) => String(n).replace(/\.(?:png|jpe?g|gif|webp|avif|bmp)$/i, '');
     const box = h('div', { class: 'sce-eyes', 'data-field': 'stream.fx.eyes' }, h('div', { class: 'sce-label' }, '👁 눈 자리 찍기'));
     if (!people.length || typeof opts.assetUrl !== 'function') { box.appendChild(h('p', { class: 'sce-hint' }, people.length ? '이 환경에서는 그림을 읽을 수 없어요. 아래 칸에 숫자로 적어 주세요.' : '에셋 팩의 첫 칸에 인물 낱말이 있어야 골라 찍을 수 있어요.')); return box; }
-    if (!assetNames) { box.append(h('p', { class: 'sce-hint' }, '카드의 그림을 읽어 와서, 사람마다 두 눈 사이를 한 번씩 눌러 주세요.'), h('button', { type: 'button', class: 'sce-btn', onclick: () => { loadAssetNames(); } }, '그림 읽어 오기')); return box; }
+    if (!assetNames) { box.append(h('p', { class: 'sce-hint' }, '카드의 그림을 읽어 와서, 사람마다 두 눈 사이를 한 번씩 눌러 주세요.'), h('button', { type: 'button', class: 'sce-btn', onclick: async () => { if (await loadAssetNames()) rerender(); } }, '그림 읽어 오기')); return box; }
     const who = people.includes(eyeAt.who) ? eyeAt.who : people.find((p) => !list().some((f) => f?.who === p)) ?? people[0];
     const mine = assetNames.map(bare).filter((n) => new RegExp(`(?:^|[^\\p{L}\\p{N}])${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^\\p{L}\\p{N}])`, 'u').test(n)), glad = (F.smile || []).map(String);
     const pic = mine.includes(eyeAt.pic) ? eyeAt.pic : mine.find((n) => glad.some((g) => n.includes(g))) ?? mine[0], key = eyeAt.only ? pic : who, now = list().find((f) => f?.who === key) || (eyeAt.only ? null : list().find((f) => f?.who === who));
@@ -18298,7 +18305,44 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       eyeUrls.set(pic, null);
       Promise.resolve().then(() => opts.assetUrl(pic)).then((u) => { eyeUrls.set(pic, u ? String(u) : ''); rerender(); }).catch(() => { eyeUrls.set(pic, ''); rerender(); });
     }
-    box.append(h('p', { class: 'sce-hint' }, url === '' ? '이 그림을 읽지 못했어요. 다른 그림을 고르거나 아래 칸에 숫자로 적어 주세요.' : url ? (now ? '아래가 컷인에 나올 모습이에요. 어긋나면 두 눈 사이를 다시 누르세요.' : '그림에서 두 눈 사이를 누르세요.') : '그림을 읽는 중이에요…'), h('div', { class: 'sce-eyes-both' }, stage, now && url ? cut : null));
+    box.append(h('p', { class: 'sce-hint' }, url === '' ? '이 그림을 읽지 못했어요. 다른 그림을 고르거나 아래 칸에 숫자로 적어 주세요.' : url ? (now ? '컷인에는 이렇게 나와요. 어긋나면 두 눈 사이를 다시 누르세요.' : '그림에서 두 눈 사이를 누르세요.') : '그림을 읽는 중이에요…'), h('div', { class: 'sce-eyes-both' }, stage, now && url ? cut : null));
+    return box;
+  }
+
+  /**
+   * ▶ 연출 미리 보기 (v1.62.0) — 대박과 엔딩은 드물어서 놀다가 확인하기 어렵다. 진짜 무대(renderVnMessage)에 이 봇의 그림을 넣고 그 자리에서 튼다. 스키마도 채팅도 안 건드린다.
+   */
+  function fxPreview(T, F) {
+    const box = h('div', { class: 'sce-fx-try', 'data-field': 'stream.fx.try' }, h('div', { class: 'sce-label' }, '▶ 연출 미리 보기')), fxMod = require('./castfx'), cfg = fxMod.fxConfig(T);
+    if (typeof opts.assetUrl !== 'function' || !assetNames || schema.vn?.on !== true) { box.appendChild(h('p', { class: 'sce-hint' }, schema.vn?.on !== true ? 'VN 무대를 켜면 여기서 틀어 볼 수 있어요.' : '위에서 [그림 읽어 오기]를 누르면 이 봇의 그림으로 틀어 볼 수 있어요.')); return box; }
+    const bare = (n) => String(n).replace(/\.(?:png|jpe?g|gif|webp|avif|bmp)$/i, ''), have = assetNameSet(assetNames), picks = new Map(variantGroups(assetNames).filter((g) => !g.shadowed).map((g) => [g.base, g.picks])), known = new Set([...assetNames.map(bare), ...picks.keys()]);
+    /** 사람마다 무대에 세울 그림 하나 — 팩이 아는 이름으로 */
+    const cast = [...new Map((schema.assets?.packs || []).flatMap((p) => (p?.slots?.[0]?.values || []).map((w) => [w, p]))).entries()].map(([w, pack]) => ({ w, pack, name: [...known].find((n) => vnMod.routeTag(pack, n)?.[pack.slots[0].id] === w) })).filter((c) => c.name);
+    const stage = h('div', { class: 'sce-fx-stage', hidden: '' }), note = h('p', { class: 'sce-hint', role: 'status' }, cast.length ? '누르면 소리와 함께 나와요.' : '에셋 팩의 이름과 맞는 그림이 카드에 없어요.');
+    if (!cast.length) { box.appendChild(note); return box; }
+    let many = Math.min(2, cast.length), run = 0;
+    const plain = (t, or) => (typeof t === 'string' && t.trim() && !t.includes('{') ? t : or), t = cfg.tiers, AMOUNT = { s: Math.max(1, Math.round((t[0] ?? 50) / 5)), m: t[0] ?? 50, l: t[1] ?? 200, x: t[2] ?? 500 }, unit = T.gift?.unit || T.send?.give?.unit || '';
+    const play = async (key) => {
+      const no = ++run, team = cast.slice(0, many), who = team.map((c) => schema.vn?.names?.[c.w] || c.w), k = key === 'cut' || key === 'tear' ? 'x' : key, a = AMOUNT[k], paid = !!a, hit = key === 'goal', label = plain(F.goal?.label, '새 목표'), title = plain(T.title, '저녁 방송');
+      const chat = [['단골', '왔다'], ['ㅇㅇ', '오늘도 하네'], ['ㅇㅇ', '오오'], ['단골', 'ㅋㅋㅋ'], ...(paid ? [['새벽손님', '오늘 방송 최고!', a]] : [])].map(([w, b, m], i) => ({ i: i + 1, k: m ? 'g' : 'c', w, b, ...(m ? { a: m, u: unit } : {}) }));
+      const show = { no: 2, sum: 0, views: [], lines: 0, gifts: [...(paid ? [{ i: 5, w: '새벽손님', a, k, t: 2, b: key === 'cut' ? 'cut' : 'tear' }] : [{ i: 0, w: '새벽손님', a: AMOUNT.x, k: 'x', t: 1 }, { i: 0, w: '단골', a: AMOUNT.m, k: 'm', t: 1 }])] };
+      const live = { title, host: who[0], ...(who[1] ? { with: who.slice(1).join(' · ') } : {}), topic: '', sub: '', viewers: 128, from: 1, no: key === 'open' ? 1 : 2, pins: [], ...(F.goal ? { goal: { label, was: 40, have: hit ? 100 : paid ? 70 : 40, need: 100, unit: '%', ...(hit ? { hit: 1 } : {}) } } : hit ? { goal: { label, was: 40, have: 100, need: 100, unit: '%', hit: 1 } } : {}) };
+      const text = team.map((c) => `${String(c.pack.format || '<img="{name}">').replace('{name}', c.name)}\n\n“…”`).join('\n\n'), one = { ...vnMod.vnConfig(schema), read: 'scroll', castFx: { ...cfg, open: key === 'open', goal: cfg.goal || { end: 'film' }, big: 'both' } };
+      const r = vnMod.renderVnMessage(text, { cfg: one, n: no, assetSet: have, picks, packs: schema.assets.packs, startWords: null, endWords: { place: '', time: '', weather: '' }, startPlace: null, endPlace: '', prevChars: [], statusHtml: '', statusTop: false, buttons: [], fsOk: false, at: { i: 99, age: 9e9 }, fs: null, cast: { live, chat, show, play: true, tools: false, post: false } });
+      note.textContent = '그림을 읽는 중이에요…';
+      const names = [...new Set([...r.html.matchAll(/\{\{raw::([^}]+)\}\}/g)].map((m) => m[1]))];
+      await Promise.all(names.filter((n) => !eyeUrls.get(n)).map(async (n) => { try { eyeUrls.set(n, String(await opts.assetUrl(n) || '')); } catch { eyeUrls.set(n, ''); } }));
+      if (no !== run) return;
+      let html = r.html.replace(/\{\{raw::([^}]+)\}\}/g, (_, n) => eyeUrls.get(n) || '').replace(/ sim-cast-(?:new|p-\d+|hi)(?=[ "])/g, '');
+      if (key === 'bill') html = html.replace('<div class="cfx-bill"></div>', () => `<div class="cfx-bill">${fxMod.receiptHtml({ title, host: who[0], with: who.slice(1).join(' · '), topic: '', views: [40, 72, 90, 128, 121], peak: 128, lines: 42, donors: [['새벽손님', AMOUNT.x], ['단골', AMOUNT.m]], sum: AMOUNT.x + AMOUNT.m, unit, goal: F.goal ? { label, hit: true, have: 1, need: 1 } : null, stamp: 'grand' }, { pics: { people: team.map((c) => eyeUrls.get(picks.get(c.name)?.[0] ?? c.name)).filter(Boolean) } })}</div>`);
+      stage.innerHTML = html; stage.hidden = false; stage.removeAttribute?.('hidden');
+      const body = stage.querySelector?.('.sim-vn-box'); if (body) body.scrollTop = 1e6;   // 끝 그림 — 나온 사람이 다 서 있는 자리
+      const got = r.shows?.find((x) => (hit ? ['film', 'ribbon'] : [k, 'l']).includes(x.k));
+      note.textContent = k === 'x' && got?.k === 'l' ? '눈 자리를 찍은 사람이 없어서 컷인 대신 띠로 나왔어요.' : '채팅 화면에서도 이 모양 그대로 나와요.';
+      if (cfg.sound) { try { fxSound?.pause(); fxSound = new Audio(require('./castsound').dataUrl(key === 'bill' ? 'bill' : got?.snd ?? key)); fxSound.play().catch(() => {}); } catch { /* 소리 없이 */ } }
+    };
+    box.append(h('div', { class: 'sce-row' }, ...[['s', '작은 후원'], ['m', '중간 후원'], ['l', '큰 후원'], ['cut', '대박 · 컷인'], ['tear', '대박 · 찢기'], ['goal', '목표 달성'], ['open', '방송 켜기'], ['bill', '영수증']].map(([key, name]) => h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: () => { play(key).catch((e) => { note.textContent = `못 틀었어요 — ${e.message}`; }); } }, name)),
+      ...(cast.length > 1 ? [bindSelect(String(many), [1, 2, 3].filter((n) => n <= cast.length).map((n) => [String(n), `${n}명 나온 방송`]), (x) => { many = Number(x); })] : [])), note, stage);
     return box;
   }
 

@@ -57,6 +57,51 @@
       "quiet": true
     },
     {
+      "id": "cast_tip",
+      "label": "오늘 방송 후원",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "cast_cnt",
+      "label": "오늘 후원 횟수",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
+      "quiet": true
+    },
+    {
+      "id": "cast_got",
+      "label": "지난밤 정산한 방송 후원",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "cast_fund",
+      "label": "방송 목표에 모인 후원",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "cast_goal",
+      "label": "이룬 방송 목표 수",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 8,
+      "quiet": true
+    },
+    {
       "id": "milk",
       "label": "우유",
       "type": "int",
@@ -5906,6 +5951,21 @@
       "id": "cast_co",
       "label": "방송에 함께 나오는 사람",
       "expr": "((cast_who != \"아즈키\" and (cast_with == \"아즈키\" or cast_with == \"다 같이\") and (a_in and a_down == 0 and not a_tank)) ? \"아즈키\" : \"\") + ((cast_who != \"카나타\" and (cast_with == \"카나타\" or cast_with == \"다 같이\") and (b_in and b_down == 0 and not b_tank)) ? ((cast_who != \"아즈키\" and (cast_with == \"아즈키\" or cast_with == \"다 같이\") and (a_in and a_down == 0 and not a_tank)) ? \" · \" : \"\") + \"카나타\" : \"\") + ((cast_who != \"아쿠아\" and (cast_with == \"아쿠아\" or cast_with == \"다 같이\") and (c_in and c_down == 0 and not c_tank)) ? ((cast_who != \"아즈키\" and (cast_with == \"아즈키\" or cast_with == \"다 같이\") and (a_in and a_down == 0 and not a_tank)) or (cast_who != \"카나타\" and (cast_with == \"카나타\" or cast_with == \"다 같이\") and (b_in and b_down == 0 and not b_tank)) ? \" · \" : \"\") + \"아쿠아\" : \"\") + ((cast_who != \"초텐쨩\" and (cast_with == \"초텐쨩\" or cast_with == \"다 같이\") and (d_in and d_down == 0 and not d_tank)) ? ((cast_who != \"아즈키\" and (cast_with == \"아즈키\" or cast_with == \"다 같이\") and (a_in and a_down == 0 and not a_tank)) or (cast_who != \"카나타\" and (cast_with == \"카나타\" or cast_with == \"다 같이\") and (b_in and b_down == 0 and not b_tank)) or (cast_who != \"아쿠아\" and (cast_with == \"아쿠아\" or cast_with == \"다 같이\") and (c_in and c_down == 0 and not c_tank)) ? \" · \" : \"\") + \"초텐쨩\" : \"\") + ((cast_who != \"슈엔\" and (cast_with == \"슈엔\" or cast_with == \"다 같이\") and (e_in and e_down == 0 and not e_tank)) ? ((cast_who != \"아즈키\" and (cast_with == \"아즈키\" or cast_with == \"다 같이\") and (a_in and a_down == 0 and not a_tank)) or (cast_who != \"카나타\" and (cast_with == \"카나타\" or cast_with == \"다 같이\") and (b_in and b_down == 0 and not b_tank)) or (cast_who != \"아쿠아\" and (cast_with == \"아쿠아\" or cast_with == \"다 같이\") and (c_in and c_down == 0 and not c_tank)) or (cast_who != \"초텐쨩\" and (cast_with == \"초텐쨩\" or cast_with == \"다 같이\") and (d_in and d_down == 0 and not d_tank)) ? \" · \" : \"\") + \"슈엔\" : \"\") + ((cast_who != \"푸리나\" and (cast_with == \"푸리나\" or cast_with == \"다 같이\") and (f_in and f_down == 0 and not f_tank)) ? ((cast_who != \"아즈키\" and (cast_with == \"아즈키\" or cast_with == \"다 같이\") and (a_in and a_down == 0 and not a_tank)) or (cast_who != \"카나타\" and (cast_with == \"카나타\" or cast_with == \"다 같이\") and (b_in and b_down == 0 and not b_tank)) or (cast_who != \"아쿠아\" and (cast_with == \"아쿠아\" or cast_with == \"다 같이\") and (c_in and c_down == 0 and not c_tank)) or (cast_who != \"초텐쨩\" and (cast_with == \"초텐쨩\" or cast_with == \"다 같이\") and (d_in and d_down == 0 and not d_tank)) or (cast_who != \"슈엔\" and (cast_with == \"슈엔\" or cast_with == \"다 같이\") and (e_in and e_down == 0 and not e_tank)) ? \" · \" : \"\") + \"푸리나\" : \"\")"
+    },
+    {
+      "id": "cast_want",
+      "label": "방송 목표",
+      "expr": "(cast_goal == 0 ? \"전기담요\" : (cast_goal == 1 ? \"보드게임 한 상자\" : (cast_goal == 2 ? \"낡은 턴테이블\" : (cast_goal == 3 ? \"창가 화분\" : (cast_goal == 4 ? \"빈백 소파\" : (cast_goal == 5 ? \"새 오븐\" : (cast_goal == 6 ? \"필름 영사기\" : (cast_goal == 7 ? \"천체 망원경\" : \"다 같이 먹을 케이크\"))))))))"
+    },
+    {
+      "id": "cast_need",
+      "label": "방송 목표 금액",
+      "expr": "(cast_goal == 0 ? 40 : (cast_goal == 1 ? 60 : (cast_goal == 2 ? 80 : (cast_goal == 3 ? 100 : (cast_goal == 4 ? 130 : (cast_goal == 5 ? 160 : (cast_goal == 6 ? 200 : (cast_goal == 7 ? 250 : 120))))))))"
+    },
+    {
+      "id": "cast_items",
+      "label": "시청자들이 보내 준 것",
+      "expr": "(cast_goal > 0 ? \"전기담요\" : \"\") + (cast_goal > 1 ? \" · 보드게임 한 상자\" : \"\") + (cast_goal > 2 ? \" · 낡은 턴테이블\" : \"\") + (cast_goal > 3 ? \" · 창가 화분\" : \"\") + (cast_goal > 4 ? \" · 빈백 소파\" : \"\") + (cast_goal > 5 ? \" · 새 오븐\" : \"\") + (cast_goal > 6 ? \" · 필름 영사기\" : \"\") + (cast_goal > 7 ? \" · 천체 망원경\" : \"\")"
     }
   ],
   "schedule": {
@@ -9885,6 +9945,26 @@
           "expr": "false"
         },
         {
+          "set": "credits",
+          "expr": "credits + cast_tip"
+        },
+        {
+          "set": "wk_etc",
+          "expr": "wk_etc + cast_tip"
+        },
+        {
+          "set": "cast_got",
+          "expr": "cast_tip"
+        },
+        {
+          "set": "cast_tip",
+          "expr": "0"
+        },
+        {
+          "set": "cast_cnt",
+          "expr": "0"
+        },
+        {
           "set": "location",
           "expr": "\"숙소\""
         }
@@ -9910,6 +9990,198 @@
     "send": {
       "as": "staff",
       "name": "매니저"
+    },
+    "gift": {
+      "chance": "cast_cnt >= 5 ? 0 : 70",
+      "table": [
+        {
+          "amount": 3,
+          "weight": 50
+        },
+        {
+          "amount": 5,
+          "weight": 40
+        },
+        {
+          "amount": 10,
+          "weight": 30
+        },
+        {
+          "amount": 25,
+          "weight": 15
+        },
+        {
+          "amount": 60,
+          "weight": 12
+        },
+        {
+          "amount": 100,
+          "weight": 5,
+          "when": "fame >= 100"
+        },
+        {
+          "amount": 150,
+          "weight": 4,
+          "when": "fame >= 220"
+        }
+      ],
+      "unit": "cr",
+      "effects": [
+        {
+          "set": "cast_tip",
+          "expr": "cast_tip + gift"
+        },
+        {
+          "set": "cast_fund",
+          "expr": "cast_fund + gift"
+        },
+        {
+          "set": "cast_cnt",
+          "expr": "cast_cnt + 1"
+        }
+      ]
+    },
+    "fx": {
+      "tiers": [
+        10,
+        25,
+        60
+      ],
+      "smile": [
+        "smile"
+      ],
+      "faces": [
+        {
+          "who": "azki.nude.smile.2",
+          "x": 52,
+          "y": 19
+        },
+        {
+          "who": "azki.nude.smile.3",
+          "x": 50,
+          "y": 19.2
+        },
+        {
+          "who": "azki",
+          "x": 50,
+          "y": 19.2
+        },
+        {
+          "who": "kanata.nude.smile.2",
+          "x": 50,
+          "y": 24.7
+        },
+        {
+          "who": "kanata.nude.smile.3",
+          "x": 52.3,
+          "y": 22.9
+        },
+        {
+          "who": "kanata",
+          "x": 52.3,
+          "y": 22.9
+        },
+        {
+          "who": "aqua.nude.smile.2",
+          "x": 53.5,
+          "y": 23.4
+        },
+        {
+          "who": "aqua.nude.smile.3",
+          "x": 49.2,
+          "y": 21
+        },
+        {
+          "who": "aqua",
+          "x": 49.2,
+          "y": 21
+        },
+        {
+          "who": "kangel.nude.smile.2",
+          "x": 51.5,
+          "y": 23.4
+        },
+        {
+          "who": "kangel.nude.smile.3",
+          "x": 50,
+          "y": 24.6
+        },
+        {
+          "who": "kangel",
+          "x": 50,
+          "y": 24.6
+        },
+        {
+          "who": "syuen.nude.smile.2",
+          "x": 48.5,
+          "y": 21.8
+        },
+        {
+          "who": "syuen.nude.smile.3",
+          "x": 51.5,
+          "y": 22.9
+        },
+        {
+          "who": "syuen",
+          "x": 51.5,
+          "y": 22.9
+        },
+        {
+          "who": "furina.nude.smile.2",
+          "x": 50.4,
+          "y": 21
+        },
+        {
+          "who": "furina.nude.smile.3",
+          "x": 51.5,
+          "y": 22.9
+        },
+        {
+          "who": "furina",
+          "x": 51.5,
+          "y": 22.9
+        }
+      ],
+      "goal": {
+        "label": "{cast_want}",
+        "have": "cast_fund",
+        "need": "cast_need",
+        "unit": "cr",
+        "effects": [
+          {
+            "set": "a_mood",
+            "expr": "a_in ? min(100, a_mood + 6) : a_mood"
+          },
+          {
+            "set": "b_mood",
+            "expr": "b_in ? min(100, b_mood + 6) : b_mood"
+          },
+          {
+            "set": "c_mood",
+            "expr": "c_in ? min(100, c_mood + 6) : c_mood"
+          },
+          {
+            "set": "d_mood",
+            "expr": "d_in ? min(100, d_mood + 6) : d_mood"
+          },
+          {
+            "set": "e_mood",
+            "expr": "e_in ? min(100, e_mood + 6) : e_mood"
+          },
+          {
+            "set": "f_mood",
+            "expr": "f_in ? min(100, f_mood + 6) : f_mood"
+          },
+          {
+            "set": "cast_fund",
+            "expr": "max(0, cast_fund - cast_need)"
+          },
+          {
+            "set": "cast_goal",
+            "expr": "min(8, cast_goal + 1)"
+          }
+        ]
+      }
     }
   },
   "party": {
@@ -10225,7 +10497,7 @@
         "label": "방송",
         "icon": "📡",
         "panel": "stream",
-        "sub": "{cast_on ? \"방송 중 — \" + cast_who : \"저녁 19시 · \" + cast_who}{cast_co == \"\" ? \"\" : \" · \" + cast_co}{cast_on ? \"\" : \" · \" + cast_show}",
+        "sub": "{cast_on ? \"방송 중 — \" + cast_who : \"저녁 19시 · \" + cast_who}{cast_co == \"\" ? \"\" : \" · \" + cast_co}{cast_on ? \"\" : \" · \" + cast_show}{cast_tip > 0 ? \" · 오늘 밤 +\" + cast_tip + \"cr\" : \"\"}",
         "slots": [
           {
             "var": "cast_who",
@@ -10312,13 +10584,13 @@
         "actionInfo": {
           "cast_go": {
             "title": "오늘 방송",
-            "note": "{hour < 19 ? \"저녁 19시로 넘어가 \" : \"\"}휴게실에서 켠다. 안 봐도 손해는 없다",
+            "note": "{hour < 19 ? \"저녁 19시로 넘어가 \" : \"\"}휴게실에서 켠다. {cast_tip > 0 ? \"오늘 후원 \" + cast_tip + \"cr은 밤에 들어온다\" : \"안 봐도 손해는 없다\"}",
             "button": "방송 보러 가기",
             "showWhen": "not cast_on"
           },
           "cast_end": {
             "title": "방송 중",
-            "note": "끝내면 다음 장면부터 보통 화면으로 돌아온다",
+            "note": "{cast_tip > 0 ? \"오늘 후원 \" + cast_tip + \"cr은 밤에 들어온다\" : \"끝내면 다음 장면부터 보통 화면으로 돌아온다\"}",
             "button": "방송 끝내기",
             "showWhen": "cast_on"
           }
@@ -11358,7 +11630,7 @@
         "label": "게임 방법",
         "icon": "❓",
         "sub": "처음이면 여기부터",
-        "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><h4>🎯 목표</h4><p>정제소와 함께 떠안은 빚 30,000cr를 갚는다. 이자는 매주 일요일에 내고, 첫 이자는 5월 6일이다. 빚을 다 갚으면 정제소는 온전히 매니저의 것이 된다.</p></div><div class=\"sct-bd\"><h4>🌙 하루와 한 주</h4><p>이야기를 나누며 하루를 보내고, 끝낼 때 [🌙 하루 마감]을 누른 뒤 아무 말이나 보낸다. 그날의 생산과 소비가 정산되고 이튿날 아침이 된다. 월요일부터 토요일까지 만들고, 일요일은 팔고 준비하는 날이다.</p></div><div class=\"sct-bd\"><h4>⏩ 빨리 가기</h4><p>태블릿 [주간 배정]의 [빨리 가기]를 누르면 일요일 아침까지 한 번에 넘어간다. 대화가 없는 날은 기분이 안 오른다. 급한 일이 생기면 그날 멈춘다.</p></div><div class=\"sct-bd\"><h4>📊 상태창</h4><p>글 위의 창에 오늘 · 사람 · 창고 · 공장 · 마을 · 장부가 나온다. 컨디션이 60 아래로 내려가면 불량이 나고, 기분이 좋으면 비싼 상급이 잘 나온다. 포만이 60 아래면 덜 만든다.</p></div><div class=\"sct-bd\"><h4>📟 태블릿</h4><p>정제소 일은 모두 [📟 태블릿]에서 정한다. 홈 화면 왼쪽의 [오늘 할 일]을 위에서부터 하나씩 누르면 된다.</p></div><div class=\"sct-bd\"><h4>📅 담당과 쉬는 날</h4><p>[주간 배정]에서 누가 무엇을 만들지, 언제 쉴지 정한다. 일하면 하루에 컨디션이 10쯤 떨어지고 쉬면 20 오른다. 한 사람이면 이틀쯤 쉬는 것이 좋다.</p></div><div class=\"sct-bd\"><h4>🎖️ 생산품과 숙련도</h4><p>우유 · 꿀 · 술 · 식수 · 연료, 다섯 가지를 만든다. 자주 만든 것은 숙련도가 F에서 S까지 올라 비싼 등급이 잘 나온다. 소질이 있는 것은 1.5배 빨리 오른다.</p></div><div class=\"sct-bd\"><h4>🍳 식단과 밭</h4><p>[식단]에서 월요일부터 토요일까지 요리를 고른다. 재료마다 잘되는 일이 있다: 콩 → 우유 · 계란 → 꿀 · 사탕무 → 술 · 채소 → 식수 · 고기 → 연료. 재료는 [밭·목장]에 심은 것을 토요일마다 거둔다. 요리를 안 하는 날은 사료를 먹는다.</p></div><div class=\"sct-bd\"><h4>🚚 장터</h4><p>일요일마다 하역장에 트럭이 온다. [장터]에서 만든 것을 팔고 이자와 공과금을 낸다. 시세는 달마다 바뀌고, 납품 주문을 기한 안에 채우면 웃돈 150cr부터 받는다.</p></div><div class=\"sct-bd\"><h4>📮 첫 납품</h4><p>첫 납품 주문은 시작할 때 고른 배합의 품목으로 온다. 4월 15일까지 모아 [장터]에서 [납품하기]를 누르면 값에 웃돈이 붙는다. 평일에도 보낼 수 있다. 그다음부터는 두 주마다 다른 품목을 주문한다.</p></div><div class=\"sct-bd\"><h4>📦 통신판매</h4><p>[상점]에서 사료 · 간식 · 용품을 시키면 이튿날 아침에 온다. 간식은 기분을, 용품은 컨디션을 올린다. 사람마다 좋아하는 물건이 있어 그것을 건네면 더 좋다.</p></div><div class=\"sct-bd\"><h4>💡 공과금</h4><p>수도 · 전기 · 연료비가 토요일 밤에 고지서로 나온다. 밀리면 밤마다 전력이 15씩 떨어지고, 40 아래로 내려가면 탱크가 식는다. 살림을 살 돈마저 없으면 [장터]에서 구제 대출을 받을 수 있다.</p></div><div class=\"sct-bd\"><h4>🧬 새 식구와 투자</h4><p>돈이 모이면 일요일에 투자한다. [배양조]에서 새 바이오로이드를 키우고(1,650cr · 재료 8개 · 두 주), [시설]을 올리고, [밀브룩]에 투자해 매주 수익과 나들이 갈 곳을 늘린다.</p></div><div class=\"sct-bd\"><h4>💬 그 밖의 재미</h4><p>[메신저]로 식구와 거래처에 톡을 보내고, [방송]을 켜면 저녁에 시청자와 이야기한다. 쉬는 날에는 [나들이]로 밀브룩에 다녀온다. 친해질수록 마음을 연다.</p></div><div class=\"sct-bd\"><h4>🗓️ 첫날에 할 일</h4><p>4월 1일은 일요일이라 생산이 없다. ① [주간 배정]에서 담당과 쉬는 날 ② [식단]에서 요리 ③ [밭·목장]에서 심을 것을 정하고 [🌙 하루 마감]을 누르면 월요일부터 일이 시작된다.</p></div></div>"
+        "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><h4>🎯 목표</h4><p>정제소와 함께 떠안은 빚 30,000cr를 갚는다. 이자는 매주 일요일에 내고, 첫 이자는 5월 6일이다. 빚을 다 갚으면 정제소는 온전히 매니저의 것이 된다.</p></div><div class=\"sct-bd\"><h4>🌙 하루와 한 주</h4><p>이야기를 나누며 하루를 보내고, 끝낼 때 [🌙 하루 마감]을 누른 뒤 아무 말이나 보낸다. 그날의 생산과 소비가 정산되고 이튿날 아침이 된다. 월요일부터 토요일까지 만들고, 일요일은 팔고 준비하는 날이다.</p></div><div class=\"sct-bd\"><h4>⏩ 빨리 가기</h4><p>태블릿 [주간 배정]의 [빨리 가기]를 누르면 일요일 아침까지 한 번에 넘어간다. 대화가 없는 날은 기분이 안 오른다. 급한 일이 생기면 그날 멈춘다.</p></div><div class=\"sct-bd\"><h4>📊 상태창</h4><p>글 위의 창에 오늘 · 사람 · 창고 · 공장 · 마을 · 장부가 나온다. 컨디션이 60 아래로 내려가면 불량이 나고, 기분이 좋으면 비싼 상급이 잘 나온다. 포만이 60 아래면 덜 만든다.</p></div><div class=\"sct-bd\"><h4>📟 태블릿</h4><p>정제소 일은 모두 [📟 태블릿]에서 정한다. 홈 화면 왼쪽의 [오늘 할 일]을 위에서부터 하나씩 누르면 된다.</p></div><div class=\"sct-bd\"><h4>📅 담당과 쉬는 날</h4><p>[주간 배정]에서 누가 무엇을 만들지, 언제 쉴지 정한다. 일하면 하루에 컨디션이 10쯤 떨어지고 쉬면 20 오른다. 한 사람이면 이틀쯤 쉬는 것이 좋다.</p></div><div class=\"sct-bd\"><h4>🎖️ 생산품과 숙련도</h4><p>우유 · 꿀 · 술 · 식수 · 연료, 다섯 가지를 만든다. 자주 만든 것은 숙련도가 F에서 S까지 올라 비싼 등급이 잘 나온다. 소질이 있는 것은 1.5배 빨리 오른다.</p></div><div class=\"sct-bd\"><h4>🍳 식단과 밭</h4><p>[식단]에서 월요일부터 토요일까지 요리를 고른다. 재료마다 잘되는 일이 있다: 콩 → 우유 · 계란 → 꿀 · 사탕무 → 술 · 채소 → 식수 · 고기 → 연료. 재료는 [밭·목장]에 심은 것을 토요일마다 거둔다. 요리를 안 하는 날은 사료를 먹는다.</p></div><div class=\"sct-bd\"><h4>🚚 장터</h4><p>일요일마다 하역장에 트럭이 온다. [장터]에서 만든 것을 팔고 이자와 공과금을 낸다. 시세는 달마다 바뀌고, 납품 주문을 기한 안에 채우면 웃돈 150cr부터 받는다.</p></div><div class=\"sct-bd\"><h4>📮 첫 납품</h4><p>첫 납품 주문은 시작할 때 고른 배합의 품목으로 온다. 4월 15일까지 모아 [장터]에서 [납품하기]를 누르면 값에 웃돈이 붙는다. 평일에도 보낼 수 있다. 그다음부터는 두 주마다 다른 품목을 주문한다.</p></div><div class=\"sct-bd\"><h4>📦 통신판매</h4><p>[상점]에서 사료 · 간식 · 용품을 시키면 이튿날 아침에 온다. 간식은 기분을, 용품은 컨디션을 올린다. 사람마다 좋아하는 물건이 있어 그것을 건네면 더 좋다.</p></div><div class=\"sct-bd\"><h4>💡 공과금</h4><p>수도 · 전기 · 연료비가 토요일 밤에 고지서로 나온다. 밀리면 밤마다 전력이 15씩 떨어지고, 40 아래로 내려가면 탱크가 식는다. 살림을 살 돈마저 없으면 [장터]에서 구제 대출을 받을 수 있다.</p></div><div class=\"sct-bd\"><h4>🧬 새 식구와 투자</h4><p>돈이 모이면 일요일에 투자한다. [배양조]에서 새 바이오로이드를 키우고(1,650cr · 재료 8개 · 두 주), [시설]을 올리고, [밀브룩]에 투자해 매주 수익과 나들이 갈 곳을 늘린다.</p></div><div class=\"sct-bd\"><h4>💬 그 밖의 재미</h4><p>[메신저]로 식구와 거래처에 톡을 보내고, [방송]을 켜면 저녁에 시청자와 이야기한다. 후원은 그날 밤 들어온다. 쉬는 날에는 [나들이]로 밀브룩에 다녀온다. 친해질수록 마음을 연다.</p></div><div class=\"sct-bd\"><h4>🗓️ 첫날에 할 일</h4><p>4월 1일은 일요일이라 생산이 없다. ① [주간 배정]에서 담당과 쉬는 날 ② [식단]에서 요리 ③ [밭·목장]에서 심을 것을 정하고 [🌙 하루 마감]을 누르면 월요일부터 일이 시작된다.</p></div></div>"
       },
       {
         "id": "tank",
@@ -13997,7 +14269,7 @@
     ]
   },
   "promptState": {
-    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n몸과 날씨: {sky_note}\n{a_in ? \"아즈키: 오늘 \" + a_now + \" · 컨디션 \" + a_cond + \" · 기분 \" + a_mood + \" · 포만 \" + a_sat + \" · 친밀도 \" + a_int + \" · 담당 숙련도 \" + a_skill + \" · 지난 하루 \" + a_say : \"\"}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 친밀도 \" + b_int + \" · 담당 숙련도 \" + b_skill + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 친밀도 \" + c_int + \" · 담당 숙련도 \" + c_skill + \" · 지난 하루 \" + c_say : \"\"}\n{d_in ? \"초텐쨩: 오늘 \" + d_now + \" · 컨디션 \" + d_cond + \" · 기분 \" + d_mood + \" · 포만 \" + d_sat + \" · 친밀도 \" + d_int + \" · 담당 숙련도 \" + d_skill + \" · 지난 하루 \" + d_say : \"\"}\n{e_in ? \"슈엔: 오늘 \" + e_now + \" · 컨디션 \" + e_cond + \" · 기분 \" + e_mood + \" · 포만 \" + e_sat + \" · 친밀도 \" + e_int + \" · 담당 숙련도 \" + e_skill + \" · 지난 하루 \" + e_say : \"\"}\n{f_in ? \"푸리나: 오늘 \" + f_now + \" · 컨디션 \" + f_cond + \" · 기분 \" + f_mood + \" · 포만 \" + f_sat + \" · 친밀도 \" + f_int + \" · 담당 숙련도 \" + f_skill + \" · 지난 하루 \" + f_say : \"\"}\n창고(팔 것): 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg / 먹을 것: 사료 {feed}포대 · 콩 {bean} 사탕무 {beet} 채소 {veg} 계란 {egg} 고기 {meat}{parcel != \"\" ? \" / 오늘 아침 온 택배: \" + parcel : \"\"}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name} · 배양조 {grow_label}\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? \" · 공과금 고지서 \" + owed + \"cr\" : \"\"} · 연체 {late}회{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: 이달 {market} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{news != \"\" ? \"소식: \" + news : \"\"}",
+    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n몸과 날씨: {sky_note}\n{a_in ? \"아즈키: 오늘 \" + a_now + \" · 컨디션 \" + a_cond + \" · 기분 \" + a_mood + \" · 포만 \" + a_sat + \" · 친밀도 \" + a_int + \" · 담당 숙련도 \" + a_skill + \" · 지난 하루 \" + a_say : \"\"}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 친밀도 \" + b_int + \" · 담당 숙련도 \" + b_skill + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 친밀도 \" + c_int + \" · 담당 숙련도 \" + c_skill + \" · 지난 하루 \" + c_say : \"\"}\n{d_in ? \"초텐쨩: 오늘 \" + d_now + \" · 컨디션 \" + d_cond + \" · 기분 \" + d_mood + \" · 포만 \" + d_sat + \" · 친밀도 \" + d_int + \" · 담당 숙련도 \" + d_skill + \" · 지난 하루 \" + d_say : \"\"}\n{e_in ? \"슈엔: 오늘 \" + e_now + \" · 컨디션 \" + e_cond + \" · 기분 \" + e_mood + \" · 포만 \" + e_sat + \" · 친밀도 \" + e_int + \" · 담당 숙련도 \" + e_skill + \" · 지난 하루 \" + e_say : \"\"}\n{f_in ? \"푸리나: 오늘 \" + f_now + \" · 컨디션 \" + f_cond + \" · 기분 \" + f_mood + \" · 포만 \" + f_sat + \" · 친밀도 \" + f_int + \" · 담당 숙련도 \" + f_skill + \" · 지난 하루 \" + f_say : \"\"}\n창고(팔 것): 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg / 먹을 것: 사료 {feed}포대 · 콩 {bean} 사탕무 {beet} 채소 {veg} 계란 {egg} 고기 {meat}{parcel != \"\" ? \" / 오늘 아침 온 택배: \" + parcel : \"\"}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name} · 배양조 {grow_label}\n장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? \" · 공과금 고지서 \" + owed + \"cr\" : \"\"} · 연체 {late}회{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: 이달 {market} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{news != \"\" ? \"소식: \" + news : \"\"}\n{cast_got > 0 ? \"지난밤 정산: 방송 후원 \" + cast_got + \"cr이 들어왔다\" : \"\"}\n{cast_goal > 0 ? \"휴게실에 시청자들이 보내 준 것: \" + cast_items : \"\"}",
     "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[메신저] 정제소 식구와 거래처는 낡은 벽 단말의 메신저로도 연락한다 — 오간 톡은 [메신저]에 적힌 것만 사실이다.\n[마을] 밀브룩에서 갈 수 있는 곳은 현황에 적힌 곳뿐이다 — 거기 없는 시설은 아직 생기지 않았다. 쉬는 날 나들이는 현황대로 다녀온 것으로 친다.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
   },
   "updater": {

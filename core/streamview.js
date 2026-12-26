@@ -48,7 +48,7 @@ function castList(chat, o = {}) {
 
 /**
  * 후원 연출의 조각 (v1.62.0) → { pins, goal, html, shows }. shows = 어댑터가 전체화면에서 차례로 재생할 것 [{ n, k, ms, lock, snd, own, d, big }].
- * play = 마지막 라이브 글인가(연출은 거기에만), done = 이미 보여 준 번호들, scene(r) = r번 묶음의 무대 { people, html, bg }.
+ * play = 마지막 라이브 글인가(연출은 거기에만), done = 이미 보여 준 번호들, playing = 지금 나오는 중인 번호, scene(r) = r번 묶음의 무대 { people, html, bg }.
  */
 function castShows(view, fx, { pages, at, fresh, scene, sounds = [] }) {
   const v = view.live, list = placed(view.chat, { from: v.from, more: moreOf(v), pages, at, fresh, drip: view.drip }), gift = new Map((view.show?.gifts || []).map((g) => [g.i, g]));
@@ -68,7 +68,7 @@ function castShows(view, fx, { pages, at, fresh, scene, sounds = [] }) {
     return { ...e, n, s };
   });
   const shows = all.map((e) => ({ n: e.n, k: e.k, r: e.r, d: e.d, ms: fxMod.MS[e.k], lock: fxMod.LOCK[e.k] || 0, snd: e.k === 'x' ? e.big : e.k === 'ribbon' ? 'goal' : e.k, own: { x: 'x', ribbon: 'goal', film: 'goal' }[e.k] || e.k }));
-  const html = all.filter((e) => !view.done?.has(e.n)).map((e) => `<div class="cfx-w cfx-k-${e.k} cfx-w-${e.n}${e.cls}"><i class="cfx-cue cfx-cue-${e.n}"></i>${fxMod.showHtml(e, e.s, fx)}</div>`).join('');
+  const html = all.filter((e) => !view.done?.has(e.n)).map((e) => `<div class="cfx-w cfx-k-${e.k} cfx-w-${e.n}${e.cls}${view.playing === e.n ? ' sim-cast-play' : ''}"><i class="cfx-cue cfx-cue-${e.n}"></i>${fxMod.showHtml(e, e.s, fx)}</div>`).join('');
   return { pins, goal, shows, html: `<div class="cfx-fxs">${html}${sounds.map(([k, src]) => `<audio class="cfx-se-${k}" preload="none" src="${src}"></audio>`).join('')}<div class="cfx-bill"></div><span class="cfx-snd"></span></div>` };
 }
 
@@ -154,7 +154,7 @@ const PANEL_CSS = `
 #sc-game .scair-hint{margin:auto;color:var(--dm);text-align:center}#sc-game .scair-amt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--dm);font-size:13.5px}
 #sc-game .scair button{font:inherit;font-size:14px;color:inherit;cursor:pointer;padding:7px 14px;border:1px solid var(--l);border-radius:9px;background:rgba(255,255,255,.07)}#sc-game .scair button[aria-pressed=true]{border-color:#d9ab4c;background:#a8781f;color:#fff;font-weight:700}#sc-game .scair button:disabled{opacity:.42;cursor:default}#sc-game .scair button:focus-visible,#sc-game .scair input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 #sc-game .scair-ft{display:flex;gap:9px}#sc-game .scair input{min-width:0;box-sizing:border-box;padding:9px 13px;border:1px solid var(--l);border-radius:9px;background:#0a1531;color:inherit;font:inherit;font-size:16px}#sc-game .scair-ft input[data-scair=body]{flex:1}#sc-game .scair-ft input[data-scair=name]{width:132px;flex:none}#sc-game .scair button.scair-go{flex:none;border-color:#7fa8ff;background:linear-gradient(#5c93ff,#2458cc);color:#fff;font-weight:700}
-#sc-game .scair-rc{position:relative;flex:none;height:min(560px,64vh);border-radius:12px;overflow:hidden;container-type:size;color-scheme:only dark}#sc-game .scair-goal{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--dm)}#sc-game .scair-goal s{flex:1;height:7px;border-radius:5px;overflow:hidden;background:rgba(255,255,255,.12);text-decoration:none}#sc-game .scair-goal u{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#4f86f7,#8fdcd2)}
+#sc-game .scair-rc{position:relative;flex:none;height:min(430px,48vh);border-radius:12px;overflow:hidden;container-type:size;color-scheme:only dark}#sc-game .scair-goal{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--dm)}#sc-game .scair-goal s{flex:1;height:7px;border-radius:5px;overflow:hidden;background:rgba(255,255,255,.12);text-decoration:none}#sc-game .scair-goal u{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#4f86f7,#8fdcd2)}
 @media (max-width:640px){#sc-game .scair-ft{flex-wrap:wrap}#sc-game .scair-ft input[data-scair=name]{width:100%}}
 `.trim();
 

@@ -2,10 +2,10 @@
 // 게임 방법 — 두 군데에 나간다. ① 첫 화면의 [게임 방법]: 고른 바이오로이드가 VN 무대에서 말로 알려 준다(vn.guide)  ② 태블릿 [게임 방법] 앱: 같은 내용을 짧은 글로(plain)
 // 사람마다 할 말과 표정은 인물/<이름>.js의 guide에 있다 — 열쇠는 제목에서 앞 그림만 뺀 글이다. 없는 사람은 plain을 그대로 읽는다.
 //   cue = 무대 지시(장소 | 시각). {…}는 지금 값으로 채워진다
-const T = require('./numbers'), PEOPLE = require('./people');
+const T = require('./numbers'), PEOPLE = require('./people'), { sayHard, rentSay } = require('./level');
 const n = (x) => Number(x).toLocaleString('en-US');
-const RENT = `{round(debt * (difficulty == "평화" ? 0.004 : (difficulty == "위험" ? 0.009 : ${T.interest})))}cr`;
-const GROW = `${n(T.cost.사람[0])}cr`;
+// 난이도마다 다른 말 — RENT 한 주 이자, GROW 둘째 배양비, BONUS 첫 주문의 웃돈, WHEN 시세가 바뀌는 때, IF('이자랑 ') 이자가 없는 난이도에서 빠지는 말
+const RENT = '{round(rent_full * debt / max(debt_from, 1))}cr', GROW = sayHard((h) => `${n(T.priced(T.cost.사람[0], h.grow))}cr`), BONUS = sayHard((h) => `${Math.round(T.fame.bonus[0] * h.order)}cr`), WHEN = sayHard((h) => (h.weekly ? '일요일마다' : '달마다')), IF = rentSay;
 
 const SCENES = [
   {
@@ -14,7 +14,7 @@ const SCENES = [
   },
   {
     title: '🎯 목표', cue: '관리 사무실',
-    plain: `정제소와 함께 떠안은 빚 ${n(T.start.debt)}cr를 갚는다. 이자는 매주 일요일에 내고, 첫 이자는 5월 6일이다. 빚을 다 갚으면 정제소는 온전히 매니저의 것이 된다.`,
+    plain: `정제소와 함께 떠안은 빚 {debt_from_say}cr를 갚는다. ${IF('이자는 매주 일요일에 내고, 첫 이자는 5월 6일이다. ', '이자는 없으니 서두르지 않아도 된다. ')}빚을 다 갚으면 정제소는 온전히 매니저의 것이 된다.`,
   },
   {
     title: '🌙 하루와 한 주', cue: '생산실',
@@ -46,7 +46,7 @@ const SCENES = [
   },
   {
     title: '🚚 장터', cue: '하역장',
-    plain: `일요일마다 하역장에 트럭이 온다. [장터]에서 만든 것을 팔고 이자와 공과금을 낸다. 시세는 달마다 바뀌고, 납품 주문을 기한 안에 채우면 웃돈 ${T.fame.bonus[0]}cr부터 받는다.`,
+    plain: `일요일마다 하역장에 트럭이 온다. [장터]에서 만든 것을 팔고 ${IF('이자와 ')}공과금을 낸다. 시세는 ${WHEN} 바뀌고, 납품 주문을 기한 안에 채우면 웃돈 ${BONUS}부터 받는다.`,
   },
   {
     title: '📮 첫 납품', cue: '하역장',
@@ -66,7 +66,7 @@ const SCENES = [
   },
   {
     title: '📆 달력과 명절', cue: '휴게실',
-    plain: '[달력]에 축제와 명절이 적혀 있다. 휴일은 한 해에 스무 날쯤이고 저절로 다 같이 쉰다. 한 해에 여섯 번, 큰 날 앞 일요일은 대목이다. 두세 주 전에 그날 쓸 품목으로 납품 주문이 오고, 기한까지 다 채우면 보너스가 두 배다. 달마다 오르는 시세를 노릴지 대목을 노릴지는 고르기 나름이다. 달력에서 날을 누르면 약속을 적거나 [내 생일]을 정할 수 있다.',
+    plain: '[달력]에 축제와 명절이 적혀 있다. 휴일은 한 해에 스무 날쯤이고 저절로 다 같이 쉰다. 한 해에 여섯 번, 큰 날 앞 일요일은 대목이다. 두세 주 전에 그날 쓸 품목으로 납품 주문이 오고, 기한까지 다 채우면 보너스가 두 배다. 오르는 시세를 노릴지 대목을 노릴지는 고르기 나름이다. 달력에서 날을 누르면 약속을 적거나 [내 생일]을 정할 수 있다.',
   },
   {
     title: '💬 그 밖의 재미', cue: '휴게실',
@@ -77,21 +77,21 @@ const SCENES = [
     plain: '4월 1일은 일요일이라 생산이 없다. ① [주간 배정]에서 담당과 쉬는 날 ② [식단]에서 요리 ③ [밭·목장]에서 심을 것을 정하고 [🌙 하루 마감]을 누르면 월요일부터 일이 시작된다.',
   },
 ];
-// 사람 파일의 guide를 장면에 끼운다 — say · face = { 사람 id: … }
-const TOLD = PEOPLE.filter((p) => p.guide).map((p) => [p.id, p.guide({ T, RENT, GROW })]);
+// 사람 파일의 guide를 장면에 끼운다 — say · face = { 사람 id: … }, calm = 이자가 없는 난이도의 말(목표의 셋째 칸)
+const TOLD = PEOPLE.filter((p) => p.guide).map((p) => [p.id, p.guide({ T, RENT, GROW, BONUS, WHEN, IF })]);
 const PAGES = SCENES.map((s) => {
   const key = s.title.slice(s.title.indexOf(' ') + 1), pick = (k) => Object.fromEntries(TOLD.filter(([, g]) => g[key]).map(([id, g]) => [id, g[key][k]]));
-  return { ...s, face: pick(0), say: pick(1) };
+  return { ...s, face: pick(0), say: pick(1), calm: pick(2) };
 });
 
 /** @returns {{ pages: object[], tpl: (board, boards) => string }} */
 function buildGuide(people) {
   const Q = JSON.stringify;
   return {
-    pages: PAGES.flatMap((g) => people.map((p) => ({
-      when: `start_who == ${Q(p.name)}`, cue: g.cue, img: `${p.key}.${p.outfit}.${g.face[p.id] || 'smile'}`,
-      text: g.say[p.id] ? `<span class="vn-say">“${g.say[p.id]}”</span>` : g.plain,
-    }))),
+    pages: PAGES.flatMap((g) => people.flatMap((p) => {
+      const page = (say, more = '') => ({ when: `start_who == ${Q(p.name)}${more}`, cue: g.cue, img: `${p.key}.${p.outfit}.${g.face[p.id] || 'smile'}`, text: say ? `<span class="vn-say">“${say}”</span>` : g.plain });
+      return g.calm[p.id] ? [page(g.say[p.id], ' and rent_full > 0'), page(g.calm[p.id], ' and rent_full == 0')] : [page(g.say[p.id])];
+    })),
     /** 태블릿 앱 — 읽는 법은 뺀다(무대에서만 쓰는 말) */
     tpl: (board, boards) => boards(...PAGES.slice(1).map((g) => board(g.title, `<p>${g.plain}</p>`))),
   };

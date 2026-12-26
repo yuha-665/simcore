@@ -28,12 +28,16 @@ const dish = (list, big) => ({
 });
 const DISHES = Object.fromEntries([...RECIPES.map(([n, ...l]) => [n, dish(l)]), ...RECIPES.filter((r) => r.length === 4).map(([n, ...l]) => [`별미 ${n}`, dish(l, true)])]);
 
+// 보통 난이도의 칸 — levels에 안 적은 것은 이 값이다
+const BASE = { q: 1, cost: 1, grow: 1, order: 1, xp: 1, tired: 1, food: 1, fame: 1, town: 1, live: 1, heat: 0, pace: 15 };
+
 module.exports = {
   pair: PAIR, fill: FILL,
-  // 시작 — 4월 1일 일요일(준비하는 날). 한 푼도 못 벌어도 첫 달은 버틴다: 공과금 한 달 치가 난이도마다 504 · 644 · 784cr(평화 · 보통 · 위험), 사료 30포대.
+  // 시작 — 4월 1일 일요일(준비하는 날). 한 푼도 못 벌어도 첫 달은 버틴다: 공과금 한 달 치가 평화 504 · 나머지 644cr, 사료 30포대.
   // free = 이자가 없는 일요일 수. 돈으로만 1,900cr을 주면 둘째를 4주 만에 들여 너무 빠르다 (유저와 정함 2026-12-24)
-  start: { credits: 800, debt: 30000, condition: 70, mood: 60, feed: 30, free: 4 },
-  interest: 0.0065,                       // 주 이자(보통 난이도)
+  // debt = 1억쯤(1cr ≈ 1,000원, 유저 2026-12-26 「빚 3천이라 진짜 애매하네」 → 1억). 매주 내는 이자는 그대로 두고 빚만 키웠다. debtWas = v1.65까지 시작한 판의 빚
+  start: { credits: 800, debt: 100000, debtWas: 30000, condition: 70, mood: 60, feed: 30, free: 4 },
+  interest: 0.002,                        // 주 이자 — 한 해 10%쯤, 처음엔 주 200cr. 실제로는 '빚이 그대로일 때의 이자 × 남은 몫'으로 센다(schema.js의 rent_full)
   // 품목 — q 기준량, best 특급 값, price [상, 보통, 하], tired 하루 컨디션, food 하루 포만도, refine 정제실 Lv0~3, swing 월 시세 폭, order 주문 수량, store 창고 Lv0~3
   goods: {
     우유: { q: 12, best: 15, price: [11, 8, 5], tired: 10, food: 25, refine: [0, 1, 2, 3], swing: 2, order: 45, store: [80, 110, 150, 200] },
@@ -53,9 +57,9 @@ module.exports = {
   // 기분은 밤마다 보통으로 조금 돌아간다 — 없으면 작은 보너스 하나로도 끝내 100이나 바닥에 붙는다
   calm: [[80, -3], [65, -2], [40, 0], [0, 2]],
   living: { feed: 8 },   // 사료 한 포대 값 — 요리를 안 먹은 날 한 사람이 한 포대
-  // 공과금 — 날마다 쌓여 토요일 밤에 고지서가 나온다. water 한 사람 수도, power 전기, heat 연료비(보일러 Lv0~2), hard 난이도가 연료비에 더하는 값
+  // 공과금 — 날마다 쌓여 토요일 밤에 고지서가 나온다. water 한 사람 수도, power 전기, heat 연료비(보일러 Lv0~2). 난이도가 더하는 것은 levels의 heat
   // 밀리면 낼 때까지 밤마다 전력이 cut씩 떨어지고, 안 밀리면 back씩 돌아온다. 한 주를 통째로 안 내야 추워진다
-  bill: { water: 4, power: 7, heat: [12, 6, 0], hard: { 평화: -5, 보통: 0, 위험: 5 }, cut: 15, back: 15 },
+  bill: { water: 4, power: 7, heat: [12, 6, 0], cut: 15, back: 15 },
   // 구제 대출 — 창고를 다 팔아도 한 주 살림을 못 살 때만. 돈이 아니라 살림으로 주고, 값에 이만큼 얹어 갚는다(이자는 없다).
   // 갚을 때까지 투자(시설 · 마을 · 배양)를 못 한다 — 안 막으면 살림값까지 투자하고 매주 빌리는 쪽이 1할 더 벌었다. 0.2로는 막아도 3~4% 앞서고 0.5부터 손해다
   // rates = 몇 번째인지에 따라 갚는 배수(끝 값에서 멈춘다). calm주 동안 안 빌리면 처음 값으로 돌아간다 — 횟수로 막으면 돌아올 길 없는 판이 다시 생긴다
@@ -116,6 +120,8 @@ module.exports = {
     merchant: { weight: 2, rest: 14, over: 6 }, market_day: { weight: 2, rest: 14, from: 4, over: 4 }, coop_news: { weight: 2, rest: 14 },
     train_guest: { weight: 3, rest: 14, pay: 80, cond: 6, calm: 3 }, researcher: { weight: 3, rest: 28, pay: 160, cond: 10, mood: 5, trust: 4 },
     azki_gift: { weight: 1, rest: 14, int: 3 }, nightmare: { weight: 2, rest: 10, under: 40, cond: 5, int: 2 }, catalog: { weight: 2, rest: 21, from: 30, cost: 60, mood: 8 },
+    // 👹 지옥에만 — 넷이 합쳐 세 주에 한 번쯤(게이지가 그만큼 더 빨리 찬다, levels의 pace)
+    hell_spoil: { weight: 2, rest: 21, part: 0.3, from: 60 }, hell_pipe: { weight: 2, rest: 21, cost: 20, each: 15 }, hell_flu: { weight: 2, rest: 21, cond: 12 }, hell_rumor: { weight: 2, rest: 21, mood: 10 },
   },
   // 한 해의 날(days.js). holiday 휴일 하루의 컨디션 · 기분(쉬는 날과 같다. 더 주면 욕실 · 휴게실 · 차고가 값을 못 한다. 나들이 덤은 따로)과 유급 휴일 수당(등급마다 한 사람에 cr — 이야기의 맛이라 조금만. 휴일은 수당 없이도 기분이 올라 한 해로 보면 본전이다), big 큰 명절에 더, over 특근(평소만큼 만들고 수당이 없다 — 그날 밤 기분 · 헌장의 날에는 더), lead 대목 웃돈(하나에 cr)
   // fest 축제에 간 날(생산이 없다)과 안 간 날, 나머지는 그 축제만의 것. fair.at = 품평회 등수의 문턱(재고 값 ÷ 모두 상급일 때의 값, %)
@@ -126,13 +132,13 @@ module.exports = {
     fair: { need: 4, at: [102, 94, 84], prize: [700, 400, 200, 50], fame: [30, 20, 10, 3] },
     star: 2, reply: 3, year: 6, mine: 8,
   },
-  // 난이도 후보 — 아직 모의실험만 읽는다(2026-12-26, 유저가 표를 보고 정하기 전). 안 적은 칸은 보통과 같다. 뜻은 balance-sim.js의 H, 까닭은 docs/design-바이오로이드-난이도.md §5
-  // q 기본 생산량, cost 시설 · 마을 값, grow 배양비, order 주문 보너스, xp 숙련도에 드는 날, tired · food 일한 날 컨디션 · 포만도, interest 주 이자(배열이면 식구 하나 · 둘 · 셋부터 — 지옥에서 처음부터 0.8%면 대화도 주문도 안 챙기는 판이 영영 못 빠져나온다), swing 시세 폭, down 내리는 품목 수, heat 하루 연료비, fame 명성, town 마을 수입, weekly 시세가 일요일 아침마다, bad 한 주에 나쁜 사건, live 방송 후원
+  // 난이도 넷 (유저와 정함 2026-12-26 ~ 27) — 봇과 모의실험이 같이 읽는다. 안 적은 칸은 BASE(보통)와 같다. 까닭과 걸리는 주는 docs/design-바이오로이드-난이도.md §5
+  // q 기본 생산량, cost 시설 · 마을 값, grow 배양비, order 주문 보너스, xp 숙련도에 드는 날, tired · food 일한 날 컨디션 · 포만도, interest 주 이자(배열이면 식구 하나 · 둘부터 — 지옥에서 혼자일 때도 다 받으면 대화도 주문도 안 챙기는 판이 영영 못 빠져나온다. 유저 2026-12-27: 다른 벌이 많으니 이자로는 더 안 조인다), swing 시세 폭, down 내리는 품목 수, heat 하루 연료비, fame 명성, town 마을 수입, weekly 시세가 일요일 아침마다, bad 한 주에 나쁜 사건(모의실험. 봇은 events의 hell_*), pace 하루에 차는 사건 게이지, live 방송 후원
   levels: {
-    평화: { cost: 0.8, grow: 0.8, tired: 0.7, food: 0.7, interest: 0, heat: -5, down: 1, defect: [[50, 0], [30, 0.05], [10, 0.20], [0, 0.40]] },
+    평화: { cost: 0.8, grow: 0.8, tired: 0.7, food: 0.7, interest: 0, heat: -5, down: 1, pace: 12, defect: [[50, 0], [30, 0.05], [10, 0.20], [0, 0.40]] },
     보통: {},
     하드코어: { q: 0.9, cost: 1.5, grow: 1.5, order: 0.8, xp: 2, tired: 1.1, food: 1.1 },
-    지옥: { q: 0.9, cost: 2, grow: 2, order: 0.8, xp: 2, tired: 1.1, food: 1.1, interest: [0.004, 0.008, 0.015], swing: { 우유: 3, 꿀: 6, 술: 9, 연료: 2 }, fame: 0.7, town: 0.8, live: 0.5, weekly: true, bad: 0.35, grade: [[80, 0.50, 0.40], [60, 0.30, 0.52], [40, 0.12, 0.53], [0, 0.02, 0.35]] },
+    지옥: { q: 0.9, cost: 2, grow: 2, order: 0.8, xp: 2, tired: 1.1, food: 1.1, interest: [0.0012, 0.002], pace: 20, swing: { 우유: 3, 꿀: 6, 술: 9, 연료: 2 }, fame: 0.7, town: 0.8, live: 0.5, weekly: true, bad: 0.35, grade: [[80, 0.50, 0.40], [60, 0.30, 0.52], [40, 0.12, 0.53], [0, 0.02, 0.35]] },
   },
   // 시설 더하기 — 단계 0~3. bath 일한 날 밤 기분, lounge 대화한 날 기분, garage 나들이 기분, made 생산실이 올리는 상급 확률, office 주문 보너스 cr, dock 사료 한 포대 값
   bath: [0, 1, 2, 3], lounge: [0, 1, 2, 3], garage: [0, 2, 3, 4], made: [0, 0.03, 0.06, 0.10], office: [0, 50, 100, 160], dock: [8, 6, 4, 3],
@@ -159,3 +165,8 @@ module.exports = {
     },
   },
 };
+const T = module.exports;
+/** 난이도 이름 → 다 채운 칸. 봇(schema.js)과 모의실험이 같은 것을 읽는다 */
+T.level = (name) => ({ ...BASE, interest: T.interest, grade: T.grade, defect: T.defect, up: T.market.up, down: T.market.down, bad: 0, ...T.levels[name] });
+/** 난이도를 곱한 값 — 10cr 단위 */
+T.priced = (x, k) => Math.round(x * k / 10) * 10;

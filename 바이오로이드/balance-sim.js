@@ -53,9 +53,9 @@ const skillOf = (days) => { let k = LAST; while (T.skill.at[k] > days) k--; retu
 function play(seed, opt) {
   const R = rng(seed);
   const o = { weeks: 40, care: true, rest: 'adapt', pick: 'flex', buy: 'people', people: 1, farmer: 99, ...opt };
-  // 난이도 — 보통이면 모두 1. q 기본 생산량, cost 시설과 마을 값, grow 배양비(second 둘째만 따로), order 주문 보너스, xp 숙련도에 드는 날, tired 컨디션, food 포만도, fame 명성, town 마을 수입, heat 하루 연료비 +,
-  //   interest 주 이자(배열이면 식구 하나 · 둘 · 셋부터), swing 품목마다 시세 폭, up · down 오르고 내리는 품목 수, weekly 시세가 일요일마다 바뀐다, grade · defect 품질 표, bad 한 주에 나쁜 사건이 올 확률
-  const H = { q: 1, cost: 1, grow: 1, order: 1, xp: 1, tired: 1, food: 1, fame: 1, town: 1, heat: 0, interest: T.interest, grade: T.grade, defect: T.defect, bad: 0, bed: 0, up: T.market.up, down: T.market.down, ...(typeof o.hard === 'string' ? T.levels[o.hard] : o.hard || {}) }, price = (k, i) => Math.round(T.cost[k][i] * (k === '사람' ? (i ? H.grow : H.second ?? H.grow) : H.cost) / 10) * 10, ill = rng(seed ^ 0x2545f491), wide = (g) => H.swing?.[g] ?? T.goods[g].swing, rate = () => (Array.isArray(H.interest) ? H.interest[Math.min(ps.length, H.interest.length) - 1] : H.interest);
+  // 난이도 — 보통이면 모두 1. q 기본 생산량, cost 시설과 마을 값, grow 배양비, order 주문 보너스, xp 숙련도에 드는 날, tired 컨디션, food 포만도, fame 명성, town 마을 수입, heat 하루 연료비 +,
+  //   interest 주 이자(배열이면 식구 하나 · 둘부터), swing 품목마다 시세 폭, up · down 오르고 내리는 품목 수, weekly 시세가 일요일마다 바뀐다, grade · defect 품질 표, bad 한 주에 나쁜 사건이 올 확률
+  const H = { ...T.level(typeof o.hard === 'string' ? o.hard : '보통'), ...(typeof o.hard === 'object' ? o.hard : {}) }, price = (k, i) => T.priced(T.cost[k][i], k === '사람' ? H.grow : H.cost), ill = rng(seed ^ 0x2545f491), wide = (g) => H.swing?.[g] ?? T.goods[g].swing, rate = () => (Array.isArray(H.interest) ? H.interest[Math.min(ps.length, H.interest.length) - 1] : H.interest);
   let owe = 0, relief = 0;   // 구제 대출 — 난이도를 줄 때만 센다
   const ps = [];
   const join = () => ps.push({ c: T.start.condition, m: T.start.mood, s: T.full.start, down: 0, apt: o.apt || null, rest: Object.fromEntries(GOODS.map((g) => [g, 0])), sk: Object.fromEntries(GOODS.map((g) => [g, 0])), ...((o.who || [])[ps.length] || {}) });
@@ -162,7 +162,7 @@ function play(seed, opt) {
         p.m = cl(p.m + dish.mood + (p.likes && dish.need[p.likes] ? T.likes : 0));
         p.m = cl(p.m + at(T.calm, p.m)[1]);
         const bad = at(H.defect, p.c)[1];   // 판정은 그날의 컨디션으로 — 밤 회복은 아래에서
-        p.c = cl(p.c + T.bed[lv.숙소] + H.bed);
+        p.c = cl(p.c + T.bed[lv.숙소]);
         const idle = () => { p.s = cl(p.s - T.full.rest); hungry(); };
         if (d === 6) { p.c = cl(p.c + T.body.sunday + bear(X.b.rest)); idle(); return; }
         if (p.down > 0) { p.down--; p.c = cl(p.c + T.body.faintRest + bear(X.b.rest)); idle(); return; }

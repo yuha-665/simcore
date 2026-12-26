@@ -25,10 +25,12 @@ module.exports = {
   eve: '',
 
   // 게임 방법 — 장면마다 [표정, 할 말]. 말은 이 사람 말투로, 내용은 guide.js의 plain대로. 한 장면은 세 문장 안쪽
-  // {debt} · {start_job} · {start_need}는 지금 값으로 채워진다. ${RENT} 이번 주 이자 · ${GROW} 둘째 배양비 · ${T.…} 숫자표 — 쓰는 줄은 백틱으로 감싼다
-  guide: ({ GROW, RENT, T }) => ({
+  // {debt_say} · {start_job} · {start_need}는 지금 값으로 채워진다. 쓰는 줄은 백틱으로 감싼다. 아래 것은 난이도에 맞게 저절로 바뀐다:
+  //   ${RENT} 한 주 이자 · ${GROW} 둘째 배양비 · ${BONUS} 첫 주문의 웃돈 · ${WHEN} 시세가 바뀌는 때(달마다 · 일요일마다) · ${IF('이자랑 ')} 이자가 없는 난이도에서는 빠지는 말 · ${T.…} 숫자표
+  // '목표'의 셋째 칸은 이자가 없는 난이도(평화)에서 하는 말이다
+  guide: ({ GROW, RENT, BONUS, WHEN, IF, T }) => ({
     '읽는 법': ['smile', ''],
-    '목표': ['determined', `{debt}cr · ${RENT}`],
+    '목표': ['determined', `{debt_say}cr · ${RENT}`, '{debt_say}cr'],
     '하루와 한 주': ['smile', ''],
     '빨리 가기': ['curious', ''],
     '상태창': ['smile', ''],
@@ -36,7 +38,7 @@ module.exports = {
     '담당과 쉬는 날': ['determined', `${T.body.rest}`],
     '생산품과 숙련도': ['proud', '{start_job}'],
     '식단과 밭': ['joyful', ''],
-    '장터': ['curious', `${T.fame.bonus[0]}`],
+    '장터': ['curious', `${IF('이자랑 ')} · ${WHEN} · ${BONUS}`],
     '첫 납품': ['determined', '{start_job} · {start_need}'],
     '통신판매': ['curious', ''],
     '공과금': ['worried', ''],

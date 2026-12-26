@@ -3,7 +3,7 @@
 // 더하려면 LIST에 한 줄 → tycoon-vars.js의 FEAT_PROBE(그 업적을 이루는 상태)에 한 줄. id는 이룬 기록의 열쇠라 바꾸지 말 것.
 //   · 이뤘는지는 하루 마감 · 액션 · 응답이 끝난 자리의 값으로만 본다. 한순간 지나가는 일은 셈 변수(VARS)를 둔다.
 //   · 동 = 처음 해 본 일, 은 = 꾸준히, 금 = 한 판의 큰 고비, 사파이어 = 끝에 닿는 둘. 금부터 화면을 덮고 식구들도 알아챈다. 돈은 안 준다(유저 2026-12-26).
-//   · 난이도별 업적은 아직 없다. 어느 난이도에서 이뤘는지는 처음부터 적히니(mode), 넣을 때는 줄 끝에 { modes: ['위험'] }을 붙이면 된다.
+//   · 난이도별 업적은 아직 없다. 어느 난이도에서 이뤘는지는 처음부터 적히니(mode), 넣을 때는 줄 끝에 { modes: ['지옥'] }을 붙이면 된다.
 const T = require('./numbers');
 const MOOD = { gold: 5, top: 10 }, BIG_WEEK = 3000, CALM = 28, MEALS = 30, SNACKS = 20;
 const NUM = { 5: '다섯', 6: '여섯', 7: '일곱', 8: '여덟', 9: '아홉', 10: '열' };
@@ -18,7 +18,7 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
   const Q = JSON.stringify, any = (f) => people.map((p) => `(${p.id}_in and ${f(p)})`).join(' or '), sum = (l) => l.join(' + '), most = (l) => (l.length > 1 ? `max(${l.join(', ')})` : l[0]), all = NUM[FULL] || String(FULL);
   const LIST = [
     ['정제소', 'bronze', 'first_sale', '🚚', '첫 출하', '만든 것을 처음 내다 팔았다', { when: 'wk_sell > 0' }],
-    ['정제소', 'bronze', 'first_order', '📦', '약속을 지켰다', '납품 주문을 처음 다 채웠다', { when: 'order_good != "없음" and order_left == 0 and fame >= 10' }],
+    ['정제소', 'bronze', 'first_order', '📦', '약속을 지켰다', '납품 주문을 처음 다 채웠다', { when: 'order_good != "없음" and order_left == 0 and fame > 0' }],
     ['정제소', 'silver', 'best_grade', '✨', '특급', '특급이 처음 나왔다', { when: any((p) => `${p.id}_res == "특급"`) }],
     ['정제소', 'bronze', 'full_store', '🏚️', '꽉 찬 창고', '창고 한 칸을 끝까지 채웠다', { when: goods.map((g) => `${g.v} >= ${g.v}_cap`).join(' or ') }],
     ['정제소', 'silver', 'big_week', '💼', '큰손', `한 주에 ${BIG_WEEK.toLocaleString('en-US')}cr어치를 팔았다`, { have: 'wk_sell', need: String(BIG_WEEK) }],
@@ -26,8 +26,8 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
     ['정제소', 'gold', 'rank_core', '🏛️', '코어까지 간 이름', `정제소 등급이 ${T.fame.names[4]}가 됐다`, { have: 'fame', need: String(T.fame.at[4]) }],
     ['정제소', 'silver', 'one_max', '🔧', '설비의 끝', '시설 하나를 끝 단계까지 올렸다', { when: upg.map((u) => `${u.id} >= ${u.max}`).join(' or ') }],
     ['정제소', 'gold', 'all_max', '🏭', '새 공장', '시설을 모두 끝 단계까지 올렸다', { have: sum(upg.map((u) => u.id)), need: String(upg.reduce((n, u) => n + u.max, 0)) }],
-    ['정제소', 'silver', 'half_debt', '⚖️', '절반', '빚을 절반으로 줄였다', { have: `max(0, ${T.start.debt} - debt)`, need: String(T.start.debt / 2) }],
-    ['정제소', 'top', 'debt_free', '🔑', '우리 공장', '빚을 다 갚았다', { have: `max(0, ${T.start.debt} - debt)`, need: String(T.start.debt), tell: '정제소에 딸려 있던 빚을 마지막 한 푼까지 다 갚았다. 이제 여기는 온전히 우리 공장이다' }],
+    ['정제소', 'silver', 'half_debt', '⚖️', '절반', '빚을 절반으로 줄였다', { have: 'max(0, debt_from - debt)', need: 'debt_from / 2' }],
+    ['정제소', 'top', 'debt_free', '🔑', '우리 공장', '빚을 다 갚았다', { have: 'max(0, debt_from - debt)', need: 'debt_from', tell: '정제소에 딸려 있던 빚을 마지막 한 푼까지 다 갚았다. 이제 여기는 온전히 우리 공장이다' }],
 
     ['식구', 'bronze', 'two', '🧬', '둘이 되었다', '배양조에서 두 번째 식구가 깨어났다', { when: 'joined >= 2' }],
     ['식구', 'silver', 'four', '🏠', '북적이는 숙소', '식구가 넷이 됐다', { have: 'joined', need: '4' }],

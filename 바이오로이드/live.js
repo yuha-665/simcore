@@ -22,6 +22,7 @@ const CAKE = ['다 같이 먹을 케이크', 120], GOAL_MOOD = 6;
 
 const info = (title, note, button) => ({ title, note, button });
 
+const { byHard, sayHard } = require('./level');
 /** @param people 봇에 들어가는 사람(그림이 있는 사람) */
 function buildLive(people) {
   const Q = JSON.stringify, names = people.map((p) => p.name), free = (p) => `(${p.id}_in and ${p.id}_down == 0 and not ${p.id}_tank)`;
@@ -68,14 +69,14 @@ function buildLive(people) {
       choices: Object.fromEntries(people.map((p) => [p.name, { when: free(p), lock: `{${p.id}_in ? "쉬어야 한다" : "아직 깨어나지 않았다"}` }])),
       actions: ['cast_go', 'cast_end'],
       actionInfo: {
-        cast_go: { ...info('오늘 방송', `{hour < ${AIR} ? "저녁 ${AIR}시로 넘어가 " : ""}휴게실에서 켠다. {${tonight}"안 봐도 손해는 없다"}`, '방송 보러 가기'), showWhen: 'not cast_on' },
+        cast_go: { ...info('오늘 방송', `{hour < ${AIR} ? "저녁 ${AIR}시로 넘어가 " : ""}휴게실에서 켠다. {${tonight}"안 봐도 손해는 없다"}${sayHard((h) => (h.live < 1 ? '. 후원은 통신망이 절반을 떼고 들어온다' : ''))}`, '방송 보러 가기'), showWhen: 'not cast_on' },
         cast_end: { ...info('방송 중', `{${tonight}"끝내면 다음 장면부터 보통 화면으로 돌아온다"}`, '방송 끝내기'), showWhen: 'cast_on' },
       },
     },
     stream: {
       on: true, when: 'cast_on', title: '섹터 7 정제소 저녁 방송', host: '{cast_who}', with: '{cast_co}', topic: '{cast_show}', viewers: '14 + round(fame * 0.3)', lines: [8, 12], guide: GUIDE,
       actions: ['cast_end'], send: { as: 'staff', name: '매니저' },
-      gift: { chance: `cast_cnt >= ${A_DAY} ? 0 : ${CHANCE}`, table: GIFTS.map(([amount, weight, when]) => ({ amount, weight, ...(when ? { when } : {}) })), unit: 'cr', effects: ['cast_tip', 'cast_fund'].map((v) => ({ set: v, expr: `${v} + gift` })).concat({ set: 'cast_best', expr: 'max(cast_best, gift)' }, { set: 'cast_cnt', expr: 'cast_cnt + 1' }) },
+      gift: { chance: `cast_cnt >= ${A_DAY} ? 0 : ${CHANCE}`, table: GIFTS.map(([amount, weight, when]) => ({ amount, weight, ...(when ? { when } : {}) })), unit: 'cr', effects: [{ set: 'cast_tip', expr: byHard((h) => (h.live === 1 ? 'cast_tip + gift' : `cast_tip + max(1, round(gift * ${h.live}))`)) }, { set: 'cast_fund', expr: 'cast_fund + gift' }].concat({ set: 'cast_best', expr: 'max(cast_best, gift)' }, { set: 'cast_cnt', expr: 'cast_cnt + 1' }) },
       fx: {
         tiers: TIERS, smile: ['smile'],
         // 얼굴 자리 — 그림마다, 그리고 그 사람의 기본(끝엣것)

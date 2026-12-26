@@ -90,6 +90,9 @@ const CASES = [
   // 명절 앞날 — 9월 12일 수요일 저녁. 하루 마감을 누르면 온달절 아침의 일력이 나오고, 두 밤 뒤가 수확제다
   { file: '18-명절-앞날', day: 163, hour: 18, woke: true, vars: { ...LIVING, ...STOCK, ...NEWS, feed: 60, credits: 3200, fame: 60, b_in: true, c_in: true, b_job: '꿀', c_job: '식수', upg_store: 2, upg_field: 2, town_life: 1, weather: '맑음', temp: 22 },
     want: (go) => { const a = go.night(go.state), b = go.night(a), c = go.night(b); return { ok: go.look(a, 'day_id') === 'moon' && a.papers?.now?.[0]?.id === 'morning' && !b.papers?.now?.length && go.look(c, 'day_id') === 'harvest' && b.vars.a_did === '휴일', say: `이튿날 ${go.look(a, 'day_name')}(일력 ${a.papers?.now?.[0]?.title}) → ${go.look(b, 'day_name')} 둘째 날 → ${go.look(c, 'day_name')}` }; } }] : []),
+  // 난이도 지옥 — 둘이서 버티는 일요일 아침. 시세가 예고 없이 바뀌어 있고, 이자는 식구가 둘이라 200cr다. 원금 단추 셋도 여기서 본다
+  ...(S.vars.some((v) => v.id === 'b_in') ? [{ file: '19-지옥-일요일', day: 48, woke: true, vars: { ...LIVING, ...STOCK, ...BILL, difficulty: '지옥', feed: 40, credits: 7400, wk_start: 7400, fame: 40, b_in: true, b_job: '꿀', upg_store: 1, upg_field: 1, weather: '맑음', temp: 22, market: '술 +9 · 연료 +2 · 우유 −3 · 꿀 −6', order_good: '꿀', order_left: 22, order_weeks: 2 },
+    want: (go) => { const n = go.night(go.night(go.state)), m = (s) => s.vars.market, big = go.inst(go.state, 'pay_big'); let s = go.state; for (let i = 0; i < 7; i++) s = go.night(s); return { ok: go.look(go.state, 'interest') === 200 && m(n) === m(go.state) && m(s) !== m(go.state) && s.vars.market_next === '—' && big.vars.debt === 95000 && go.look(go.state, 'grow_cost') === 5300, say: `이자 ${go.look(go.state, 'interest')} · 셋째 ${go.look(go.state, 'grow_cost')}cr · 다음 일요일 시세 ${m(s)} · 5,000 갚으면 빚 ${big.vars.debt}` }; } }] : []),
   // 통신판매 — 택배가 온 화요일 아침. 물건이 갈래마다 있어 바로 건네 볼 수 있고, 돈이 있어 더 살 수 있다
   { file: '13-통신판매', day: 15, vars: { ...LIVING, ...NEWS, credits: 900, feed: 2, a_mood: 48, a_cond: 45, it_pudding: 2, it_choco: 1, it_cake: 1, it_gel: 1, it_magazine: 1, parcel: '푸딩 2개 초콜릿 1개 케이크 1개 마사지 젤 1개 성인잡지 1개', gift_what: '푸딩', ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true, b_mood: 55, b_cond: 60 } : {}), weather: '맑음', temp: 20 },
     want: (go) => { const s = go.inst(go.state, 'give'), up = applyUpgrade(S, s, 'way_cake'); return { ok: s.vars.a_mood === 55 && s.vars.it_pudding === 1 && up.ok && up.changes.credits === 860, say: `아즈키에게 푸딩 → 기분 ${s.vars.a_mood} · 케이크 주문 → ${up.changes?.credits}cr` }; } },
@@ -109,7 +112,7 @@ function build({ day, hour = 7, vars, choice, woke }) {
   const lost = Object.keys(vars).filter((k) => !known.has(k));
   if (lost.length) throw new Error(`봇에 없는 변수: ${lost.join(', ')}`);
   // 첫 화면은 지났고 이자 유예도 없는 판 — 점검은 규칙이 다 도는 자리에서
-  Object.assign(st.vars, { begun: true, a_apt: '없음', a_birth: '2187-4-1', location: '숙소', feed: 10 }, vars);
+  Object.assign(st.vars, { begun: true, debt0: st.vars.debt, a_apt: '없음', a_birth: '2187-4-1', location: '숙소', feed: 10 }, vars);
   if (woke) {   // 벌써 같이 지내던 식구 — 태어난 날을 고르게 나눠 적는다(4월 15일부터)
     const more = S.schedule.crew.map((c) => c.id).filter((id) => id !== 'a' && st.vars[`${id}_in`]), T0 = SC.require('time'), zero = st.vars[EPOCH_KEY];
     more.forEach((id, i) => { const c = T0.calendarOf(zero + Math.round(14 + (day - 21) * i / more.length) * 1440); st.vars[`${id}_birth`] = `${c.y}-${c.m}-${c.d}`; });

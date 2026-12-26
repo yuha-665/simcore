@@ -5,7 +5,7 @@
 // - 휴일은 날만 적으면 저절로 쉰다. 축제는 GO에 한 줄(가면 무엇이 다른가)을 같이 적는다. 그 밖의 일은 아래 night · 상점(gift_x) · schema.js(전기비 · 수확 · 마을 수입)에 있다.
 // - 사건은 조건이 참인 동안 매번 나오니 '올해 그날은 봤다'(day_seen)를 적어 한 번만. 휴일과 작은 날은 사건 없이 현황 줄(day_say)로만 알린다 — 빨리 가기를 안 세운다.
 // - 식구 생일은 깨어난 아침에 저절로 적힌다(born). 나이나 돌 이야기는 쓰지 않는다 — 처음부터 성인체다. 아이들이 나오는 말도 쓰지 않는다.
-const T = require('./numbers'), Y = T.year;
+const T = require('./numbers'), Y = T.year, { byHard, sayHard } = require('./level'), fameOf = (n) => byHard((h) => Math.round(n * h.fame));   // 명성은 난이도만큼
 const Q = JSON.stringify, iga = (name) => name + ((name.charCodeAt(name.length - 1) - 0xac00) % 28 > 0 ? '이' : '가');
 const GOODS = Object.keys(T.goods);
 
@@ -48,7 +48,7 @@ const GO = {
   harvest: [`기분 +${Y.harvest} 더`, (h) => h.all('mood', Y.harvest), '정제소에서 가져간 것도 상에 올린다'],
   fair: ['제일 좋은 품목을 내놓는다', () => [{ set: 'fair_item', expr: 'fair_best' }, { set: 'fair_place', expr: `fair_score >= ${Y.fair.at[0]} ? 1 : (fair_score >= ${Y.fair.at[1]} ? 2 : (fair_score >= ${Y.fair.at[2]} ? 3 : 4))` },
     { set: 'credits', expr: 'credits + fair_prize' }, { set: 'wk_etc', expr: 'wk_etc + fair_prize' }, { set: 'fame', expr: 'fame + fair_fame' }], '정제소에서 제일 잘된 것을 심사대에 올린다. 등수는 현황의 품평회 줄을 따른다'],
-  wine: [`명성 +${Y.wine}`, () => [{ set: 'fame', expr: `fame + ${Y.wine}` }], '잡화점 앞 술통 곁에서 브램 머서와 잔을 부딪친다'],
+  wine: [`명성 +${sayHard((h) => Math.round(Y.wine * h.fame))}`, () => [{ set: 'fame', expr: `fame + ${fameOf(Y.wine)}` }], '잡화점 앞 술통 곁에서 브램 머서와 잔을 부딪친다'],
   snow: [`컨디션 +${Y.snow} 더`, (h) => h.all('cond', Y.snow), '화톳불 곁에서 눈 조각을 구경한다'],
 };
 const PLACE = ['', '최우수', '우수', '장려', '참가'];
@@ -121,7 +121,7 @@ function buildDays({ people, int, Q1, SUN, square, goods }) {
     { id: 'fair_score', label: '품평회 점수', expr: `max(${scores.map((s) => s[1]).join(', ')})` },
     { id: 'fair_best', label: '제일 좋은 품목', expr: scores.reduceRight((rest, [j, e]) => `(fair_score > 0 and ${e} == fair_score ? ${Q(j)} : ${rest})`, '"없음"') },
     { id: 'fair_prize', label: '품평회 상금', expr: [1, 2, 3].reduceRight((rest, k) => `(fair_place == ${k} ? ${Y.fair.prize[k - 1]} : ${rest})`, `(fair_place == 4 and fair_item != "없음" ? ${Y.fair.prize[3]} : 0)`) },
-    { id: 'fair_fame', label: '품평회 명성', expr: [1, 2, 3].reduceRight((rest, k) => `(fair_place == ${k} ? ${Y.fair.fame[k - 1]} : ${rest})`, `(fair_place == 4 and fair_item != "없음" ? ${Y.fair.fame[3]} : 0)`) },
+    { id: 'fair_fame', label: '품평회 명성', expr: [1, 2, 3].reduceRight((rest, k) => `(fair_place == ${k} ? ${fameOf(Y.fair.fame[k - 1])} : ${rest})`, `(fair_place == 4 and fair_item != "없음" ? ${fameOf(Y.fair.fame[3])} : 0)`) },
     { id: 'fair_say', label: '품평회', expr: `fair_place == 0 ? "" : (fair_item == "없음" ? "내놓을 것이 없어 구경만 했다" : fair_item + " — " + ${[1, 2, 3].reduceRight((rest, k) => `(fair_place == ${k} ? ${Q(PLACE[k] + '상')} : ${rest})`, Q('등수에는 못 들었다'))})` },
   ];
 
@@ -170,7 +170,7 @@ function buildDays({ people, int, Q1, SUN, square, goods }) {
       fall: '{day_kind == "birthday" ? "spark" : (day_id == "water" ? "drop" : (day_id == "moon" or day_id == "ring" or day_id == "star" or day_id == "eclipse" or day_id == "leap" or day_id == "sail" ? "star" : (month == 12 or month <= 2 ? "snow" : (month <= 5 ? "petal" : (month >= 9 ? "leaf" : "spark")))))}' },
     { id: 'fair', look: 'cert', when: 'fair_place >= 1 and fair_place <= 3', title: '상장', sub: '섹터 7 품평회 · {year}년', text: '섹터 7 바이오 정제소의', amount: `{fair_item} — {fair_place == 1 ? "${PLACE[1]}상" : (fair_place == 2 ? "${PLACE[2]}상" : "${PLACE[3]}상")}`,
       more: '올해 섹터 7에서 난 것 가운데 뛰어난 솜씨를 보였기에 이 상장과 상금 {fair_prize}cr을 드립니다.', sign: '섹터 7 협동조합장', seal: '품평회 심사' },
-    { id: 'year', look: 'receipt', when: day('close'), title: '섹터 7 정제소', sub: '{year}년 결산', rows: [{ label: '수입', value: '+{yr_in + wk_in}' }, { label: '지불', value: '−{yr_out + wk_out}' }, { line: true }, { label: '식구', value: '{joined}명' }, { label: '정제소 등급', value: '{rank_name}' }, { label: '다 같이 쉰 휴일', value: '{yr_off}일' }, { label: '가장 많이 번 주', value: '{max(yr_best, wk_net)}cr' }, { label: '남은 빚', value: '{debt}cr' }],
+    { id: 'year', look: 'receipt', when: day('close'), title: '섹터 7 정제소', sub: '{year}년 결산', rows: [{ label: '수입', value: '+{yr_in + wk_in}' }, { label: '지불', value: '−{yr_out + wk_out}' }, { line: true }, { label: '식구', value: '{joined}명' }, { label: '정제소 등급', value: '{rank_name}' }, { label: '다 같이 쉰 휴일', value: '{yr_off}일' }, { label: '가장 많이 번 주', value: '{max(yr_best, wk_net)}cr' }, { label: '남은 빚', value: '{debt_say}cr' }],
       total: { label: '한 해 순수익', value: '{yr_in + wk_in - yr_out - wk_out}cr' }, stamp: [{ when: 'yr_in + wk_in >= yr_out + wk_out', text: '흑자' }, { text: '적자', tone: 'blue' }], note: '올해도 고생 많았습니다' },
   ];
 

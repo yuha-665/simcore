@@ -7,11 +7,11 @@
 // - 축제는 여기 없다 — 날짜가 정해진 것은 days.js.
 // - 날씨에 걸린 사건은 그 날씨가 예보된 날에만 — 예보와 어긋나지 않게.
 // - 고르는 사건은 사흘째 입력까지 안 고르면 맨 끝 항목으로 흘러간다. '오늘'인 것은 날이 바뀌면 그 항목이 잠긴다(ev_dow).
-const T = require('./numbers');
-const X = T.events;
+const T = require('./numbers'), { onlyIf } = require('./level');
+const X = T.events, HELL = onlyIf((h) => h.bad > 0);   // 나쁜 일이 더 끼는 난이도(지옥)
 
-/** @param h { people, lead, iga, openAt(장소) → 조건식 } */
-function buildEvents({ people, lead, iga, openAt }) {
+/** @param h { people, lead, iga, openAt(장소) → 조건식, goods: { 품목: { v, val } } } */
+function buildEvents({ people, lead, iga, openAt, goods }) {
   const add = (v, n, hi) => `clamp(${v} + ${n}, 0, ${hi})`;
   /** 식구 모두 — 합류 전인 사람은 그대로 */
   const all = (what, n) => people.map((p) => ({ set: `${p.id}_${what}`, expr: `${p.id}_in ? ${add(`${p.id}_${what}`, n, 100)} : ${p.id}_${what}` }));
@@ -95,6 +95,17 @@ function buildEvents({ people, lead, iga, openAt }) {
             inject: `[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — ${p.name}에게 따로 말하지는 않았다.` },
         ] }), id: `${p.id}_catalog` },
     ]),
+    // ── 👹 지옥에만 ── 고를 것 없이 당한다. 상하는 것은 창고에서 제일 값나가는 품목 하나
+    ...Object.entries(goods).map(([j, g]) => { const worth = Object.values(goods).map((x) => `${x.v}_worth`), X0 = X.hell_spoil; return { ...ev('hell_spoil', { when: `(${HELL}) and ${g.v}_worth >= ${X0.from} and ${g.v}_worth == max(${worth.join(', ')})`, omen: '창고 안쪽 벽에 물기가 번져 있다.',
+      notify: `창고 한쪽에 습기가 차 쌓아 둔 ${iga(j)} 상했다 — 못 쓰게 된 것을 골라 내다 버렸다. 셋에 하나꼴이다.`,
+      effects: [{ set: g.val, expr: `${g.val} - round(${g.val} * ${X0.part})` }, { set: g.v, expr: `${g.v} - round(${g.v} * ${X0.part})` }] }), id: `hell_spoil_${g.v}` }; }),
+    ev('hell_pipe', { when: HELL, omen: '벽 속에서 물 새는 소리가 난다.',
+      notify: '벽 속 배관이 터져 바닥이 물바다가 됐다 — 급히 수리 기사를 불렀고, 값은 이번 공과금에 얹혀 나온다.',
+      effects: [{ set: 'acc_water', expr: `acc_water + ${X.hell_pipe.cost} + ${X.hell_pipe.each} * joined` }] }),
+    ev('hell_flu', { when: HELL, omen: '아침부터 여기저기서 재채기 소리가 난다.',
+      notify: '몸살이 돌아 정제소 식구가 다 같이 앓았다 — 열은 내렸지만 다들 기운이 없다.', effects: all('cond', -X.hell_flu.cond) }),
+    ev('hell_rumor', { when: HELL, omen: '마을 사람들이 정제소 이야기를 하다 말을 멈춘다.',
+      notify: '밀브룩에 정제소를 헐뜯는 소문이 돌았다 — 식구들도 전해 듣고 풀이 죽었다.', effects: all('mood', -X.hell_rumor.mood) }),
   ];
   // 첫눈은 굴리지 않는다 — 그해 처음 눈이 오는 날 늘 온다. snow_seen: 0 아직 · 1 오늘이 첫눈 · 2 그 뒤 (4월에 0으로)
   const events = [

@@ -1337,6 +1337,27 @@ console.log('━━ 📡 라이브 방송 ━━');
     const on = air(TWO, go(TWO, { cast_fund: 38, a_mood: 60, b_mood: 60 }).state).st, g = paid(TWO, on, 5).st, l = g.stream.live.goal, last = fresh(TWO, { cast_goal: 8, cast_fund: 119 });
     return [l.label === '전기담요' && l.hit === 1 && l.have === 43 && l.need === 40 && g.vars.cast_goal === 1 && g.vars.cast_fund === 3 && g.vars.a_mood === 66 && g.vars.b_mood === 60 && look(TWO, g, 'cast_items') === '전기담요' && look(TWO, g, 'cast_want') === LV2.GOALS[1][0] && look(TWO, last, 'cast_want') === LV2.CAKE[0] && look(TWO, last, 'cast_items').split(' · ').length === 8, J([l, g.vars.cast_goal, g.vars.cast_fund, g.vars.a_mood, look(TWO, last, 'cast_items')])];
   });
+  // ═══ 🧾 결과 종이 — papers.js ═══
+  const PM = SC.require('papers'), copy = (x) => JSON.parse(J(x));
+  const SUNDAY = (() => { const s = engine.reconcileState(S, JSON.parse(fs.readFileSync(__P('점검세이브/1-일요일-장터.json'), 'utf8')).current); return (v) => { const x = copy(s); Object.assign(x.vars, v); return x; }; })();
+  const sunday = (v, id) => { const r = engine.runInstant(S, SUNDAY(v), id); return { done: r.done, why: r.blocked, st: r.state, w: r.state.papers.wait, fails: (r.state.meta.exprFails || []).filter((x) => x.includes('결과 종이')) }; };
+  check('결과 종이 — 일요일에 이자와 공과금을 내면 영수증. 줄을 다 더하면 순수익이고, 도장은 벌이를 본다', () => {
+    const n = (t) => Number(t.replace(/[+,cr]/g, '').replace('−', '-')), go = (v) => sunday({ wk_sell: 1240, wk_order: 250, credits: 3000, ...v }, 'pay_interest'), a = go({ net_best: 0 }), b = go({ net_best: 500 }), c = go({ wk_sell: 10, wk_order: 0, wk_feed: 400 }), d = a.w[0], rows = d.rows.filter((r) => r && r[0] !== '남은 빚');
+    return [a.done && a.w.length === 1 && d.look === 'receipt' && rows.reduce((s, r) => s + n(r[1]), 0) === n(d.total[1]) && n(d.total[1]) === look(S, a.st, 'wk_net') && d.stamp[0] === '흑자' && !d.badge && b.w[0].stamp[0] === '대흑자' && b.w[0].badge === '지금까지 최고' && c.w[0].stamp[1] === 1 && c.w[0].total[1].startsWith('−') && ![a, b, c].some((x) => x.fails.length), J([d, b.w[0].stamp, c.w[0].total])];
+  });
+  check('결과 종이 — 주문은 나눠 실으면 쪽지, 다 채우면 상자. 보너스는 채우기 전 등급의 것이고, 다 팔아서 채워도 나온다', () => {
+    const o = { order_good: '우유', order_left: 40, milk: 23, milk_val: 300 }, a = sunday(o, 'deliver'), full = { ...o, milk: 60, milk_val: 700, fame: 95 }, b = sunday(full, 'deliver'), c = sunday(full, 'sell_milk'), other = sunday({ ...full, honey: 5, honey_val: 90 }, 'sell_honey'), bonus = look(S, SUNDAY(full), 'order_bonus'), box = b.w[0], money = (r) => Number(r[1].replace(/[^\d]/g, ''));
+    return [a.w[0].look === 'memo' && a.w[0].gauge[0] === a.w[0].gauge[1] - 17 && box.look === 'box' && box.badge === '정제소 등급 ▸ 조합 인증' && box.rows[1][1] === '+' + bonus + 'cr' && money(box.rows[0]) + bonus === b.st.vars.credits - SUNDAY(full).vars.credits && c.w[0].look === 'box' && !other.w.length && ![a, b, c].some((x) => x.fails.length), J([a.w[0], box, c.w[0].rows, other.w.length])];
+  });
+  check('결과 종이 — 빚을 다 갚는 마지막 한 번에만 증명서. 사진은 같이 사는 사람만, 친한 순서로, 그 그림이 카드에 있다', () => {
+    const not = sunday({ debt: 900, credits: 9000, free_weeks: 0, elapsed: 90 }, 'pay_principal'), all = new Set([...READY.flatMap((p) => NAMES.people[p.key].face), ...BG_NAMES]), late = (v) => { const x = engine.reconcileState(S, JSON.parse(fs.readFileSync(__P('점검세이브/3-다-지은-마을.json'), 'utf8')).current); Object.assign(x.vars, { debt: 380, credits: 9000, ...v }); const r = engine.runInstant(S, x, 'pay_principal'); return { ...r, w: r.state.papers.wait }; };
+    const one = late({}), many = late({ ...Object.fromEntries(READY.map((p, i) => [p.id + '_in', true])), ...Object.fromEntries(READY.map((p, i) => [p.id + '_int', i * 10])) }), who = (r) => r.w[0].photo.people.map((x) => x[0].split('.')[0]), cfg = PM.paperConfig(S).items.find((x) => x.id === 'debt_free');
+    return [!not.w.length && one.w[0].look === 'cert' && who(one).length === READY.filter((p) => one.state.vars[p.id + '_in']).length && J(who(many)) === J([...READY].reverse().slice(0, 4).map((p) => p.key)) && cfg.photo.people.length === READY.length && [cfg.photo.bg, ...cfg.photo.people.map((p) => p.img)].every((x) => all.has(x)), J([not.w.length, who(one), who(many), [cfg.photo.bg, ...cfg.photo.people.map((p) => p.img)].filter((x) => !all.has(x))])];
+  });
+  check('결과 종이 — 하루 마감 · 구매에는 안 나온다. 가장 많이 번 주는 일요일 밤에 적힌다', () => {
+    const s = turn(Q0(), SUNDAY({ wk_sell: 5000, credits: 6000, interest_paid: true, owed: 0 }), { arm: ['sleep'] }).state, on = new Set(S.papers.items.flatMap((x) => x.after));
+    return [!s.papers.now.length && s.vars.net_best > 4000 && s.vars.wk_sell === 0 && !on.has('sleep') && ![...on].some((x) => /^(buy|give|grow|tune)/.test(x)), J([s.papers.now, s.vars.net_best, [...on]])];
+  });
   // ═══ 🏅 업적 — feats.js ═══ 그 업적을 이루는 상태. 새 업적은 여기에도 한 줄
   const ALL_IN = Object.fromEntries(PEOPLE.map((p) => [`${p.id}_in`, true])), UPG = Object.fromEntries(S.vars.filter((v) => /^upg_/.test(v.id)).map((v) => [v.id, v.max])), A0 = PEOPLE[0].id;
   const FEAT_PROBE = {

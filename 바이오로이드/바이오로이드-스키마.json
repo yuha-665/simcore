@@ -1550,6 +1550,15 @@
       "quiet": true
     },
     {
+      "id": "net_best",
+      "label": "가장 많이 번 주",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999999,
+      "quiet": true
+    },
+    {
       "id": "wk_start",
       "label": "이번 주 시작 소지금",
       "type": "int",
@@ -11745,6 +11754,10 @@
           "expr": "weekday == \"일\" ? max(free_weeks - 1, 0) : free_weeks"
         },
         {
+          "set": "net_best",
+          "expr": "weekday == \"일\" ? max(net_best, wk_net) : net_best"
+        },
+        {
           "set": "lw_inv",
           "expr": "weekday == \"일\" ? wk_inv : lw_inv"
         },
@@ -12785,6 +12798,266 @@
         "hidden": true,
         "hint": "은행의 도움은 받지 않겠다",
         "when": "debt == 0 and relief_owed == 0 and relief_used == 0"
+      }
+    ]
+  },
+  "papers": {
+    "on": true,
+    "maker": "섹터 7 정제소",
+    "items": [
+      {
+        "id": "week",
+        "look": "receipt",
+        "after": [
+          "pay_interest"
+        ],
+        "title": "섹터 7 정제소",
+        "sub": "{week}주차 정산 · {month}월 {dom}일 일요일",
+        "rows": [
+          {
+            "label": "출하",
+            "value": "{wk_sell < 0 ? \"−\" + abs(wk_sell) : \"+\" + wk_sell}",
+            "when": "wk_sell != 0"
+          },
+          {
+            "label": "납품 보너스",
+            "value": "{wk_order < 0 ? \"−\" + abs(wk_order) : \"+\" + wk_order}",
+            "when": "wk_order != 0"
+          },
+          {
+            "label": "마을 · 그 밖",
+            "value": "{wk_etc < 0 ? \"−\" + abs(wk_etc) : \"+\" + wk_etc}",
+            "when": "wk_etc != 0"
+          },
+          {
+            "line": true
+          },
+          {
+            "label": "이자",
+            "value": "{wk_int < 0 ? \"−\" + abs(wk_int) : \"−\" + wk_int}",
+            "when": "wk_int != 0"
+          },
+          {
+            "label": "공과금",
+            "value": "{wk_bill < 0 ? \"−\" + abs(wk_bill) : \"−\" + wk_bill}",
+            "when": "wk_bill != 0"
+          },
+          {
+            "label": "사료",
+            "value": "{wk_feed < 0 ? \"−\" + abs(wk_feed) : \"−\" + wk_feed}",
+            "when": "wk_feed != 0"
+          },
+          {
+            "label": "간식 · 용품",
+            "value": "{wk_gift < 0 ? \"−\" + abs(wk_gift) : \"−\" + wk_gift}",
+            "when": "wk_gift != 0"
+          },
+          {
+            "line": true
+          },
+          {
+            "label": "남은 빚",
+            "value": "{debt}cr",
+            "when": "debt > 0"
+          }
+        ],
+        "total": {
+          "label": "순수익",
+          "value": "{wk_net < 0 ? \"−\" + abs(wk_net) : \"+\" + wk_net}cr"
+        },
+        "bars": [
+          {
+            "label": "지난주",
+            "have": "lw_net",
+            "show": "{lw_net < 0 ? \"−\" + abs(lw_net) : \"+\" + lw_net}",
+            "when": "week > 1"
+          },
+          {
+            "label": "이번 주",
+            "have": "wk_net",
+            "show": "{wk_net < 0 ? \"−\" + abs(wk_net) : \"+\" + wk_net}",
+            "when": "week > 1"
+          }
+        ],
+        "stamp": [
+          {
+            "when": "net_best > 0 and wk_net > net_best",
+            "text": "대흑자"
+          },
+          {
+            "when": "wk_net >= 0",
+            "text": "흑자"
+          },
+          {
+            "text": "적자",
+            "tone": "blue"
+          }
+        ],
+        "badge": [
+          {
+            "when": "net_best > 0 and wk_net > net_best",
+            "text": "지금까지 최고"
+          }
+        ],
+        "note": "{wk_net >= 0 ? \"수고하셨습니다\" : \"다음 주는 나아질 거예요\"}"
+      },
+      {
+        "id": "order_done",
+        "look": "box",
+        "after": [
+          "deliver",
+          "sell_milk",
+          "sell_honey",
+          "sell_liquor",
+          "sell_water",
+          "sell_fuel"
+        ],
+        "when": "order_good != \"없음\" and deal_n > 0 and order_left <= 0",
+        "title": "납품 송장",
+        "sub": "{month}월 {dom}일",
+        "icon": "{(order_good == \"우유\" ? \"🥛\" : (order_good == \"꿀\" ? \"🍯\" : (order_good == \"술\" ? \"🍶\" : (order_good == \"식수\" ? \"💧\" : (order_good == \"연료\" ? \"🪵\" : \"\")))))}",
+        "total": {
+          "label": "{order_good}",
+          "value": "{((order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 1))))))}{(order_good == \"우유\" ? \"병\" : (order_good == \"꿀\" ? \"병\" : (order_good == \"술\" ? \"병\" : (order_good == \"식수\" ? \"L\" : (order_good == \"연료\" ? \"kg\" : \"\")))))}"
+        },
+        "gauge": {
+          "have": "((order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 1))))))",
+          "need": "((order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 1))))))"
+        },
+        "rows": [
+          {
+            "label": "받은 값",
+            "value": "{credits - was_credits - was_order_bonus}cr"
+          },
+          {
+            "label": "주문 보너스",
+            "value": "+{was_order_bonus}cr"
+          },
+          {
+            "label": "명성",
+            "value": "+{fame - was_fame}"
+          }
+        ],
+        "note": "받는 곳 · {(order_good == \"우유\" ? \"섹터 7 협동조합\" : (order_good == \"꿀\" ? \"섹터 7 협동조합\" : (order_good == \"술\" ? \"브램 머서의 잡화점\" : (order_good == \"식수\" ? \"섹터 7 협동조합\" : (order_good == \"연료\" ? \"섹터 7 협동조합\" : \"\")))))}",
+        "stamp": [
+          {
+            "text": "납품 완료"
+          }
+        ],
+        "badge": [
+          {
+            "when": "rank > was_rank",
+            "text": "정제소 등급 ▸ {rank_name}"
+          }
+        ]
+      },
+      {
+        "id": "order_part",
+        "look": "memo",
+        "after": [
+          "deliver",
+          "sell_milk",
+          "sell_honey",
+          "sell_liquor",
+          "sell_water",
+          "sell_fuel"
+        ],
+        "when": "order_good != \"없음\" and deal_n > 0 and order_left > 0",
+        "title": "주문 몫으로 {order_good} {deal_n}{(order_good == \"우유\" ? \"병\" : (order_good == \"꿀\" ? \"병\" : (order_good == \"술\" ? \"병\" : (order_good == \"식수\" ? \"L\" : (order_good == \"연료\" ? \"kg\" : \"\")))))}",
+        "sub": "{((order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 1))))))}{(order_good == \"우유\" ? \"병\" : (order_good == \"꿀\" ? \"병\" : (order_good == \"술\" ? \"병\" : (order_good == \"식수\" ? \"L\" : (order_good == \"연료\" ? \"kg\" : \"\")))))} 가운데 {((order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 1)))))) - order_left}{(order_good == \"우유\" ? \"병\" : (order_good == \"꿀\" ? \"병\" : (order_good == \"술\" ? \"병\" : (order_good == \"식수\" ? \"L\" : (order_good == \"연료\" ? \"kg\" : \"\")))))} · 남은 것 {order_left}{(order_good == \"우유\" ? \"병\" : (order_good == \"꿀\" ? \"병\" : (order_good == \"술\" ? \"병\" : (order_good == \"식수\" ? \"L\" : (order_good == \"연료\" ? \"kg\" : \"\")))))}",
+        "gauge": {
+          "have": "((order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 1)))))) - order_left",
+          "need": "((order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 1))))))"
+        }
+      },
+      {
+        "id": "debt_free",
+        "look": "cert",
+        "after": [
+          "pay_principal"
+        ],
+        "when": "debt <= 0",
+        "title": "완납 증명서",
+        "sub": "중앙신용청 · {month}월 {dom}일",
+        "text": "섹터 7 정제소에 딸려 있던 빚",
+        "amount": "30000cr",
+        "more": "전액을 마지막 한 푼까지 갚았음을 증명한다.",
+        "sign": "중앙신용청 출납관",
+        "seal": "채무 말소",
+        "stamp": [
+          {
+            "text": "완납"
+          }
+        ],
+        "old": {
+          "title": "차용증",
+          "text": "섹터 7 정제소를 넘겨받는 이는 아래의 빚을 함께 떠안으며, 다 갚을 때까지 매주 일요일에 이자를 낸다.",
+          "amount": "금 30000cr",
+          "more": "담보 — 정제소 건물과 설비 일체",
+          "sign": "채권자 중앙신용청"
+        },
+        "photo": {
+          "note": "이제 여기는 우리 공장",
+          "bg": "bg.lounge",
+          "people": [
+            {
+              "img": "azki.nude.smile.3",
+              "x": 50,
+              "y": 19.2,
+              "when": "a_in",
+              "by": "a_int"
+            },
+            {
+              "img": "kanata.nude.smile.3",
+              "x": 52.3,
+              "y": 22.9,
+              "when": "b_in",
+              "by": "b_int"
+            },
+            {
+              "img": "aqua.nude.smile.3",
+              "x": 49.2,
+              "y": 21,
+              "when": "c_in",
+              "by": "c_int"
+            },
+            {
+              "img": "kangel.nude.smile.3",
+              "x": 50,
+              "y": 24.6,
+              "when": "d_in",
+              "by": "d_int"
+            },
+            {
+              "img": "syuen.nude.smile.3",
+              "x": 51.5,
+              "y": 22.9,
+              "when": "e_in",
+              "by": "e_int"
+            },
+            {
+              "img": "furina.nude.smile.3",
+              "x": 51.5,
+              "y": 22.9,
+              "when": "f_in",
+              "by": "f_int"
+            },
+            {
+              "img": "firefly.nude.smile.3",
+              "x": 49.7,
+              "y": 20.8,
+              "when": "g_in",
+              "by": "g_int"
+            },
+            {
+              "img": "camellya.nude.smile.3",
+              "x": 53.2,
+              "y": 23.7,
+              "when": "h_in",
+              "by": "h_int"
+            }
+          ]
+        }
       }
     ]
   },

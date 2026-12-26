@@ -75,7 +75,7 @@ function buildLive(people) {
     stream: {
       on: true, when: 'cast_on', title: '섹터 7 정제소 저녁 방송', host: '{cast_who}', with: '{cast_co}', topic: '{cast_show}', viewers: '14 + round(fame * 0.3)', lines: [8, 12], guide: GUIDE,
       actions: ['cast_end'], send: { as: 'staff', name: '매니저' },
-      gift: { chance: `cast_cnt >= ${A_DAY} ? 0 : ${CHANCE}`, table: GIFTS.map(([amount, weight, when]) => ({ amount, weight, ...(when ? { when } : {}) })), unit: 'cr', effects: ['cast_tip', 'cast_fund'].map((v) => ({ set: v, expr: `${v} + gift` })).concat({ set: 'cast_cnt', expr: 'cast_cnt + 1' }) },
+      gift: { chance: `cast_cnt >= ${A_DAY} ? 0 : ${CHANCE}`, table: GIFTS.map(([amount, weight, when]) => ({ amount, weight, ...(when ? { when } : {}) })), unit: 'cr', effects: ['cast_tip', 'cast_fund'].map((v) => ({ set: v, expr: `${v} + gift` })).concat({ set: 'cast_best', expr: 'max(cast_best, gift)' }, { set: 'cast_cnt', expr: 'cast_cnt + 1' }) },
       fx: {
         tiers: TIERS, smile: ['smile'],
         // 얼굴 자리 — 그림마다, 그리고 그 사람의 기본(끝엣것)

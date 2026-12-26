@@ -36,6 +36,7 @@ const { Unread, unread, readNum, readRate, readCalc, readRange, readBands, readU
 const tabletMod = require('./tablet');   // 태블릿 미리보기 — 화면과 같은 그림
 const { partyView } = require('./party');
 const { streamRefs } = require('./stream');   // 라이브 방송 (v1.42.0) — 변수 쓰임
+const { achRefs } = require('./achieve');   // 업적 (v1.63.0) — 변수 쓰임
 const mapMod = require('./map');       // 지도 (v1.23.0) — 미리보기 그림·기본 모양 (패널과 같은 한 벌)
 
 // 편집기 크롬 CSS — v1.7.13: 커뮤니티 UI 개조본(v1.0.7 기준, 그래파이트·얇은 선·파란 강조·반응형)의 CSS 층을 이식.
@@ -3270,6 +3271,10 @@ const CSS = `
 .sce .sce-fx-stage[hidden] { display:none; }
 .sce .sce-fx-stage .sim-vn-screen { height:640px !important; }
 .sce .sce-fx-stage .cfx-x9, .sce .sce-fx-stage .sim-vn-menu { display:none; }
+/* ▶ 업적 알림 미리 보기 (v1.63.0) */
+.sce .sce-ach-stage { position:relative; width:min(720px,100%); height:392px; overflow:hidden; border-radius:12px; background:linear-gradient(160deg,#33456e,#141c30); }
+.sce .sce-ach-stage[hidden] { display:none; }
+.sce .sce-ach-stage .acv-fxs { inset:0; }
 /* 지도 탭 (v1.23.0) — 미리보기를 누르면 좌표가 찍힌다 */
 .sce .sce-map-preview { max-width:560px; }
 .sce .sce-map-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 8px; }
@@ -4229,6 +4234,9 @@ const FEATURE_MAP = [
     what: '장면에 맞는 그림 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·.2), 번호 없이 부르면 무작위. VN 무대 = 그림 + 대사창',
     on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) || (fmObj(s.stream) && s.stream.on === true),
     words: /생방송|라이브\s?방송|방송\s?(?:화면|기능|채팅|목표)|스트리밍|도네|슈퍼챗|후원\s?(?:연출|목표|표)|\bstreams?\b/i, rules: SCHEMA_STREAM_RULES },
+  { id: 'achievements', name: '업적', keys: ['achievements'], where: '[업적] 탭',
+    what: '값으로 가려 명판으로 — 알림 · 업적 벽', on: (s) => fmObj(s.achievements) && s.achievements.on === true,
+    words: /업적|도전\s?과제|트로피|\bachievements?\b/i, rules: specOf('achievements') },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
     what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
   { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
@@ -4266,7 +4274,7 @@ function featureMapLines(schema = null) {
 // ── 맡길 일 (v1.57.0) — 패치로 못 고치는 기능은 그 기능의 AI 창구가 만든다. 전엔 답이 "[에셋 관리자]에서 손으로 고쳐 주세요"로 끝나서,
 // 가이드대로 "rose는 로제야"라고 부탁한 사람이 거기서 멈췄다 (2026-12-25 실기). 열쇠는 TAB_SLICES의 것
 const ASK_TABS = { vn: 'VN 무대', stream: '라이브 방송', map: '지도', shop: '상점', board: '보드', msgr: '메신저', quest: '의뢰판', party: '편성표 · 태블릿', calendar: '달력 · 주간 일정',
-  scenario: '시나리오', secrets: '비밀', fronts: '무대 뒤', time: '시간 체계', status: '상태창 항목', start: '시작 화면', rules: '매 턴 정산 · 보조 갈림길', presets: '시작 프리셋' };
+  scenario: '시나리오', secrets: '비밀', fronts: '무대 뒤', time: '시간 체계', status: '상태창 항목', start: '시작 화면', ach: '업적', rules: '매 턴 정산 · 보조 갈림길', presets: '시작 프리셋' };
 const askTabList = () => Object.entries(ASK_TABS).map(([k, n]) => `\`${k}\`(${n})`).join(' ');
 /** 맡길 일을 믿지 않는다 — 있는 창구만, 한 창구에 하나, 다섯까지. 모델이 스키마 키(messenger)로 적은 것도 받아 준다 */
 function sanitizeAsks(list) {
@@ -4337,7 +4345,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '',
     '## 출력 형식',
     '- **JSON 하나만** 출력하세요. 코드펜스 바깥에 설명을 덧붙이지 마세요.',
-    '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup` + 필요한 것만 골라서: `time`(날짜 · 시각), `checks`(주사위 판정), `shop`·`shops`(사고팔기), `board`(게시판), `messenger`(문자 · 편지 · 톡방), `questBoard`(의뢰), `map`(지도), `party`(편성표 · **태블릿**), `calendar`(달력), `schedule`(주간 일정 · 빨리 가기), `scenario`(막), `secrets`(비밀), `fronts`(무대 뒤 세력), `assets`(글 속 그림), `vn`(그림 무대), `stream`(라이브 방송), `liveChoices` · `pools` · `checkpoint` · `suggest`',
+    '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup` + 필요한 것만 골라서: `time`(날짜 · 시각), `checks`(주사위 판정), `shop`·`shops`(사고팔기), `board`(게시판), `messenger`(문자 · 편지 · 톡방), `questBoard`(의뢰), `map`(지도), `party`(편성표 · **태블릿**), `calendar`(달력), `schedule`(주간 일정 · 빨리 가기), `scenario`(막), `secrets`(비밀), `fronts`(무대 뒤 세력), `assets`(글 속 그림), `vn`(그림 무대), `stream`(라이브 방송), `achievements`(업적), `liveChoices` · `pools` · `checkpoint` · `suggest`',
     '- 부탁받았지만 넣지 못한 것(그림 이름을 몰라서 뺀 그림 팩 등)이 있으면 최상위 `note`에 한두 문장으로 적으세요 — 사용자에게 그대로 보이고, 설치본에는 안 들어갑니다. 말없이 빼지 마세요.',
     '- **부탁받지 않은 기능은 넣지 마세요.** 있어야 할 것 같으면 만들기 전에 한 줄로 권하세요 — 기능이 많을수록 처음 하는 사람이 헤맵니다.',
     '- 화면에 보이고 AI가 아는 변수는 8~16개가 적당합니다. 너무 많으면 플레이어도 모델도 못 따라갑니다. 장부용(`quiet: true`)과 `skip_min` 같은 입구는 세지 않아도 됩니다.',
@@ -4388,7 +4396,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     ...SCHEMA_CALENDAR_RULES,
     '',
     ...(validateSchema.spec ? [`> 아래 예제들에 대해: ${validateSchema.spec.EXAMPLE_NOTE}`, ''] : []),
-    ...['close', 'tablet', 'schedule', 'assets', 'vn', 'start'].flatMap((id) => [`## ${specTitle(id)} — 이런 화면이 필요한 봇이면 (선택)`, ...specOf(id), '']),
+    ...['close', 'tablet', 'schedule', 'assets', 'vn', 'start', 'achievements'].flatMap((id) => [`## ${specTitle(id)} — 이런 화면이 필요한 봇이면 (선택)`, ...specOf(id), '']),
     '## 시나리오(scenario) — 중심 이야기를 막 단위로 끌고 가는 봇이면 (선택)',
     ...SCHEMA_SCENARIO_RULES,
     '',
@@ -4618,6 +4626,7 @@ function featureDigestLines(s) {
   if (fmObj(s.board)) lines.push(`- **보드**: ${brief(s.board)}`);
   if (fmObj(s.messenger)) lines.push(`- **메신저**: ${brief(s.messenger)}${held(s.messenger.contactsVar, s.messenger.notesVar)}`);
   if (fmObj(s.stream) && s.stream.on === true) lines.push(`- **라이브 방송**: ${brief(s.stream)}${held(s.stream.send?.give?.var, s.stream.send?.give?.into)}`);
+  if (fmObj(s.achievements) && s.achievements.on === true) lines.push(`- **업적**: ${brief({ mode: s.achievements.mode, items: fmN(s.achievements.items), names: (s.achievements.items || []).map((x) => x?.name).filter(Boolean).slice(0, 30).join(',') })} — 조건이 읽는 변수 **remove 금지**`);
   if (fmObj(s.questBoard)) lines.push(`- **의뢰판**: ${brief(s.questBoard)}${held(s.questBoard.listVar)}`);
   if (fmObj(s.map)) {
     const M = s.map;
@@ -5380,6 +5389,7 @@ function varReferenceIndex(schema) {
   for (const g of Array.isArray(schema.vn?.guide) ? schema.vn.guide : []) { ex(g?.when, 'VN 무대', '게임 방법'); for (const k of ['text', 'img', 'cue']) tpl(g?.[k], 'VN 무대', '게임 방법'); }   // v1.50.0
   tpl(schema.statusUI?.startTemplate, '상태창', '시작 화면'); tpl(schema.statusUI?.startText, '상태창', '시작 화면');
   streamRefs(schema.stream, { ex: (e, what) => ex(e, '라이브 방송', what), tpl: (t, what) => tpl(t, '라이브 방송', what), set: (id, what) => add(id, '라이브 방송', what) });
+  achRefs(schema.achievements, { ex: (e, what) => ex(e, '업적', what), tpl: (t, what) => tpl(t, '업적', what), set: (id, what) => add(id, '업적', what) });
   if (schema.messenger) {
     add(schema.messenger.contactsVar, '메신저', '연락처 목록');
     add(schema.messenger.notesVar, '메신저', '인물 변화 목록');
@@ -5763,6 +5773,11 @@ function planVarPurge(schema0, rootIds) {
     streamRefs(schema.stream, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
     for (const what of used) block('라이브 방송', what);
   }
+  if (schema.achievements && typeof schema.achievements === 'object') {   // 업적 (v1.63.0) — 조건이 빠진 업적은 영영 못 이룬다. 먼저 고치게 막는다
+    const used = new Set();
+    achRefs(schema.achievements, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
+    for (const what of used) block('업적', what);
+  }
   if (schema.questBoard && typeof schema.questBoard === 'object') {
     const Q = schema.questBoard;
     if (doomed.has(Q.listVar)) block('의뢰판', `수락 목록 변수 '${Q.listVar}'`);
@@ -5906,6 +5921,8 @@ const TAB_SLICES = {
   // VN 무대 · 라이브 방송 (v1.52.0) — 자리는 [에셋 관리자]의 카드. 전엔 AI 창구가 없었다
   vn: { keys: ['vn'], label: 'VN 무대' },
   stream: { keys: ['stream'], label: '라이브 방송' },
+  // 업적 (v1.63.0) — achievements 통째. id가 이룬 기록의 열쇠라 요청서가 그대로 두라고 시킨다
+  ach: { keys: ['achievements'], label: '업적' },
   // 시작 화면 (v1.52.0) — statusUI에서 이 네 칸만. one = 배열이 아니라 값 하나, part = [상태창]과 절을 나눠 쥔다(서로의 칸은 안 건드린다)
   start: { keys: ['statusUI'], sub: 'startTemplate', subOpt: ['startText', 'start', 'panels'], one: true, part: true, label: '시작 화면' },
 };
@@ -5932,6 +5949,7 @@ const TAB_WANT_PH = {
   fronts: '예: 신전의 암투 — 한 달 방치하면 성녀가 이단 심문에 회부, 그 전엔 구호소가 닫히는 징후만',
   time: '예: 현대 서울, 3월 개학 아침 시작 — 분 시계 + 요일·계절 노출',
   vn: '예: 배경은 bg.home.day · bg.home.night, 인물은 ann · bell — 놀란 표정에 톡 튀기, 비 오면 비',
+  ach: '예: 처음 해 본 일 다섯, 가게 성장 여섯, 숨은 것 셋 — 빚을 다 갚는 것이 최고 등급',
   stream: '예: 앤이 저녁마다 방송 — 시청자는 단골 위주 반말, 나는 운영자로 채팅만',
   start: '예: 난이도 셋과 첫 인물을 고르고 시작 — 따뜻한 나무 간판 느낌',
 };
@@ -5972,6 +5990,7 @@ function tabItemCounts(schema, tabKey) {
   else if (tabKey === 'time') { if (schema.time) out.push(['time', 1]); }
   else if (tabKey === 'vn') { push('vn.bgm', schema.vn?.bgm); push('vn.guide', schema.vn?.guide); out.push(['이름표', Object.keys(schema.vn?.names || {}).length]); out.push(['장소 낱말', Object.keys(schema.vn?.bg?.places || {}).length]); }
   else if (tabKey === 'stream') { if (schema.stream) out.push(['stream', 1]); }
+  else if (tabKey === 'ach') push('achievements.items', schema.achievements?.items);
   else if (tabKey === 'start') { if (schema.statusUI?.startTemplate) out.push(['startTemplate', 1]); }
   else if (tabKey === 'scenario') push('scenario.acts', schema.scenario?.acts);
   else if (tabKey === 'secrets') {
@@ -6222,6 +6241,9 @@ function tabItemIds(schema, tabKey) {
     add('상점', schema.shops, 'label');
   } else if (tabKey === 'stream') {
     for (const [k, n] of [['gift', '시청자 후원'], ['send', '내가 보내기'], ['css', '방송 CSS']]) if (schema.stream?.[k]) out.push(n);
+  } else if (tabKey === 'ach') {
+    add('업적', schema.achievements?.items, 'name');
+    if (schema.achievements?.rewards) out.push('등급 보상');
   } else if (tabKey === 'scenario') {
     (schema.scenario?.acts || []).forEach((a, i) => out.push(`막 ${a?.label || a?.id || `#${i + 1}`}`));
   } else if (tabKey === 'rules') {
@@ -6702,6 +6724,8 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '```',
       '⚠ explicit 진행이면 skip_day/skip_min **변수**(vars 절)가 시간 입구입니다 — 이 창구는 time 섹션만 다루니, 그 변수가 없다면 [변수] 탭에서 따로 만들어야 합니다.',
       '');
+  } else if (tabKey === 'ach') {   // v1.63.0
+    body.push(`## ${specTitle('achievements')}`, ...specOf('achievements'), '', '## ⚠ 이미 있는 업적의 `id`는 그대로 두세요 — 이룬 기록이 그 이름으로 남아 있습니다', '');
   } else if (tabKey === 'vn' || tabKey === 'stream' || tabKey === 'start') {   // v1.52.0 — 전엔 AI 창구가 없던 셋
     const names = Array.isArray(opts.assetNames) ? opts.assetNames : [];
     if (tabKey === 'stream') body.push('## 라이브 방송 규격', ...SCHEMA_STREAM_RULES, ...specOf('stream'), '');
@@ -7624,7 +7648,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   // 3층(심층 편집)의 탭들 — 진단은 1층(AI에게 맡기기 곁)으로, JSON은 2층(독립 작업대)으로 올라갔다
   const TABS = [
-    ['vars', '변수'], ['commands', '명령'], ['status', '상태창'], ['party', '편성표'], ['calendar', '달력'], ['board', '보드'], ['msgr', '메신저'], ['shop', '상점'], ['quest', '의뢰판'], ['map', '지도'], ['rules', '규칙·이벤트'], ['scenario', '시나리오'], ['secrets', '비밀'], ['sheets', '시트'], ['fronts', '무대 뒤'],
+    ['vars', '변수'], ['commands', '명령'], ['status', '상태창'], ['party', '편성표'], ['calendar', '달력'], ['board', '보드'], ['msgr', '메신저'], ['shop', '상점'], ['quest', '의뢰판'], ['map', '지도'], ['ach', '업적'], ['rules', '규칙·이벤트'], ['scenario', '시나리오'], ['secrets', '비밀'], ['sheets', '시트'], ['fronts', '무대 뒤'],
     ['actions', '액션'], ['checks', '판정'], ['time', '시간'], ['setup', '새 시작'], ['ai', 'AI 설정'],
   ];
 
@@ -8280,7 +8304,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // 탭 내비 묶음 (v1.7.13 개조본 이식) — 메신저·의뢰판은 우리 쪽 탭.
   // v1.9.0: 기본 → 진행 → 세계 순. 세계 묶음은 전부 선택 모듈인데 필수 흐름(변수 → 규칙) 한가운데 앉아 있어서
   // 처음 만드는 사람이 [규칙·이벤트]를 못 보고 규칙을 변수 설명에 적었다 (실기 제보 — 얼추 돌다가 정산에서 깨짐).
-  const TAB_GROUPS = [['기본', ['vars', 'commands', 'status']], ['진행', ['rules', 'scenario', 'secrets', 'sheets', 'fronts', 'actions', 'checks', 'time', 'setup']], ['세계', ['party', 'calendar', 'board', 'msgr', 'shop', 'quest', 'map']], ['자동화', ['ai']]];
+  const TAB_GROUPS = [['기본', ['vars', 'commands', 'status']], ['진행', ['rules', 'scenario', 'secrets', 'sheets', 'fronts', 'actions', 'checks', 'time', 'setup']], ['세계', ['party', 'calendar', 'board', 'msgr', 'shop', 'quest', 'map', 'ach']], ['자동화', ['ai']]];
   // 만드는 순서 띠 (v1.9.0) — 3층 머리에. 처음 설치 순서(1층)와 같은 모양으로 "변수 → AI 설정 → 규칙 → 상태창"
   const DEEP_FLOW = [
     ['vars', '① 변수', '추적할 값을 만들어요 — 설명(desc)에는 뜻만, 언제 어떻게 바뀌는지는 ③에'],
@@ -9086,7 +9110,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ['scenario', 'scenario', true], ['checkpoint', 'scenario', true], // 되감기 카드 (v1.11.0)
     ['secrets', 'secrets', true], ['fronts', 'fronts', true], ['sheets', 'sheets'],
     ['party', 'party'], ['calendar', 'calendar'], ['schedule', 'calendar'], ['time', 'time'], ['board', 'board'], ['messenger', 'msgr'],
-    ['shop', 'shop'], ['shops', 'shop'], ['questBoard', 'quest'], ['map', 'map'],
+    ['shop', 'shop'], ['shops', 'shop'], ['questBoard', 'quest'], ['map', 'map'], ['achievements', 'ach', true],
     // 상태창은 v0.62부터 슬라이스가 생겨 [내보내기]로 다시 만들 수 있다.
     // promptState(AI에게 가는 상태 요약)는 같은 슬라이스가 아니라 따로 안내한다.
     ['statusUI', 'status', true], ['promptState', 'ai'], ['updater', 'ai'], ['suggest', 'ai'],
@@ -11868,6 +11892,52 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     wrap.appendChild(h('div', { class: 'sce-board-foot' },
       h('button', { type: 'button', class: 'sce-btn sce-danger', onclick: () => { delete schema.sheets; rerender(); } }, '시트 기능 끄기 (칸은 각 채팅 상태에 남아요)')));
     return wrap;
+  }
+
+  // 🏅 업적 (v1.63.0) — 칸은 칸 표(fields.js)가 그리고, 여기는 순서와 미리 보기만
+  function tabAch() {
+    const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o), A = isObj(schema.achievements) ? schema.achievements : null, on = A?.on === true, wrap = h('div', { class: 'sce-board-editor' });
+    const section = (n, title, copy, ...kids) => h('section', { class: 'sce-board-section' }, h('div', { class: 'sce-board-section-head' }, h('div', { class: 'sce-board-step' }, n), h('div', { class: 'sce-board-section-title' }, title), h('div', { class: 'sce-board-section-copy' }, copy)), h('div', { class: 'sce-board-section-body' }, ...kids));
+    wrap.appendChild(h('header', { class: 'sce-board-head' }, h('div', {}, h('h3', {}, '업적'), h('p', {}, '이룬 일을 명판으로 남겨요. 이뤘는지는 시스템이 변수로 가려요 — AI가 정하지 않아요. 이루면 글 위에 알림이 뜨고 업적 벽에 걸려요.')),
+      on ? h('div', { class: 'sce-board-summary' }, h('span', {}, `업적 ${(A.items || []).length}개`)) : null));
+    const check = bindCheck(on, (x) => { if (x) schema.achievements = { ...(A || {}), on: true, items: Array.isArray(A?.items) ? A.items : [] }; else if ((A?.items || []).length || Object.keys(A || {}).some((k) => !['on', 'items'].includes(k))) A.on = false; else delete schema.achievements; rerender(); }, '업적 켜기');
+    check.setAttribute('data-field', 'achievements.on');
+    wrap.appendChild(check);
+    if (!on) { wrap.appendChild(aiFold('AI로 업적 만들기', 'ach')); return wrap; }
+    const cell = forms.root(A), form = (only) => forms.form('achievements', cell, '$.achievements', { only });
+    if (schema.party?.nav === 'apps' && !(schema.party.tabs || []).some((t) => t?.panel === 'achievements')) wrap.appendChild(h('div', { class: 'sce-row' }, h('button', { type: 'button', class: 'sce-btn', onclick: () => {
+      const used = new Set((schema.party.tabs || []).map((t) => t?.id)); let id = 'medals', n = 2; while (used.has(id)) id = `medals${n++}`;
+      (schema.party.tabs ??= []).push({ id, label: A.label || '업적', icon: A.icon || '🏅', panel: 'achievements' }); rerender();
+    } }, '태블릿에 업적 앱 두기'), h('span', { class: 'sce-hint' }, '지금은 업적 단추가 따로 서요. 누르면 태블릿 홈으로 들어가요.')));
+    wrap.append(
+      section('1', '업적', '이름과 언제 이루는지를 적어요. 처음 해 본 일은 동, 큰 고비는 금, 끝에 닿는 하나둘만 최고 등급으로 두면 알림이 귀해져요.', form(['items'])),
+      section('2', '알림의 모양', '작은 것은 화면 구석에 짧게, 귀한 것은 화면을 덮고 나와요. 아래에서 바로 틀어 볼 수 있어요.', form(['small', 'big', 'bigFrom', 'names', 'maker', 'sound', 'sounds']), achPreview(A)),
+      section('3', '인물 · 보상 · 난이도', '인물이 알아채는 등급과 등급마다의 보상을 정해요. 보상으로 돈을 주면 업적이 숙제가 되기 쉬워요.', form(['tellFrom', 'rewards', 'mode'])),
+      section('4', '기록', '이룬 때를 어떻게 적을지, 다른 채팅에서 이룬 것을 벽에 남길지 정해요.', form(['label', 'icon', 'stamp', 'keep'])), aiFold('AI로 업적 만들기', 'ach'));
+    return wrap;
+  }
+
+  /** ▶ 알림 미리 보기 — 진짜 알림의 HTML을 그 자리에서. 등급마다 이 봇의 업적 하나를 골라 쓴다 */
+  function achPreview(A) {
+    const box = h('div', { class: 'sce-fx-try', 'data-field': 'achievements.try' }, h('div', { class: 'sce-label' }, '▶ 알림 미리 보기')), M = require('./achieve'), V = require('./achview'), stage = h('div', { class: 'sce-ach-stage', hidden: '' }), note = h('p', { class: 'sce-hint', role: 'status' }, '누르면 소리와 함께 나와요.');
+    let run = 0, timer = null;
+    const play = (tiers) => {
+      const no = ++run, src = (Array.isArray(A.items) ? A.items : []).filter((x) => x && typeof x.name === 'string' && x.name.trim());
+      const pick = (t, i) => { const mine = src.filter((x) => (x.tier || 'bronze') === M.TIERS[t]), x = mine[i % Math.max(1, mine.length)]; return { id: `try${i}`, name: x?.name || ['첫걸음', '꾸준한 사람', '큰 고비를 넘다', '끝까지 온 사람'][t], desc: x?.desc || '여기에 설명이 나와요', icon: x?.icon || '🏅', tier: M.TIERS[t], when: 'false' }; };
+      const cfg = M.achConfig({ ...schema, achievements: { ...A, on: true, items: tiers.map(pick) } });
+      const frames = V.framesOf({ cfg, list: cfg.items.map((it) => ({ ...it, p: 0, at: '오늘' })), late: 0 }, src.slice(0, 19).map((x, i) => ({ icon: x.icon || '🏅', name: x.name, tier: Math.max(0, M.TIERS.indexOf(x.tier)), got: i % 3 !== 1 })));
+      const step = (i) => {
+        if (no !== run) return;
+        clearTimeout(timer); stage.innerHTML = ''; const f = frames[i];
+        if (!f) return;
+        stage.innerHTML = `<style>${[...V.plateRules(), ...V.popRules()].join('')}</style><div class="acv-fxs">${f.html}</div>`; stage.hidden = false; stage.removeAttribute?.('hidden');
+        if (cfg.sound) { try { fxSound?.pause(); fxSound = new Audio(require('./castsound').dataUrl(f.snd)); fxSound.play().catch(() => {}); } catch { /* 소리 없이 */ } }
+        timer = setTimeout(() => step(i + 1), f.ms);
+      };
+      step(0);
+    };
+    box.append(h('div', { class: 'sce-row' }, ...[...M.NAMES.map((n, i) => [`${(typeof A.names?.[i] === 'string' && A.names[i].trim()) || n} 업적`, [i]]), ['한꺼번에 여럿', [0, 0, 1, 0, 1]]].map(([name, t]) => h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: () => play(t) }, name))), note, stage);
+    return box;
   }
 
   function tabSecrets() {
@@ -18571,7 +18641,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return groups;
   }
 
-  const tabViews = () => ({ vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
+  const tabViews = () => ({ vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, ach: tabAch, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
       checks: tabChecks, time: tabTime, setup: tabSetup, ai: tabAi });
   // 심층 편집 몸통 — 폭 상한을 **여기 한 곳에서** 건다.
   // 블록마다 숫자를 박던 방식이라 820·960·1040·680이 섞여 한 탭 안에서 오른쪽 끝이

@@ -55,11 +55,11 @@ function tour(bot) {
   go('시간', () => Q('time').timeConfig(s));
 }
 log = new Set();
-for (const b of [BOTS.MAIN, BOTS.PLAIN, BOTS.LIVE, MINE.바이오로이드]) tour(b);
+for (const b of [BOTS.MAIN, BOTS.PLAIN, BOTS.LIVE, BOTS.FEAT, MINE.바이오로이드]) tour(b);
 for (const by of ['aux', 'aux_flow']) { const s = clone(BOTS.MAIN); s.assets.by = by; s.messenger.medium = 'letter'; tour(s); }
 const seen = log; log = null;
 
-ck('전부 쓴 봇 셋 — 검사 오류 0 · 경고 0', () => { const v = Object.values(BOTS).map((b) => validateSchema(clone(b))); return [v.every((x) => !x.errors.length && !x.warnings.length), J(v.map((x) => [x.errors, x.warnings]))]; });
+ck('전부 쓴 봇 넷 — 검사 오류 0 · 경고 0', () => { const v = Object.values(BOTS).map((b) => validateSchema(clone(b))); return [v.every((x) => !x.errors.length && !x.warnings.length), J(v.map((x) => [x.errors, x.warnings]))]; });
 ck('① 엔진이 읽는 칸은 모두 표에 있다', () => { const miss = [...seen].filter((x) => x.includes('.?')); return [!miss.length, miss.join(' ')]; });
 ck('③ 표의 칸은 모두 누군가 읽는다', () => {
   const dead = [];

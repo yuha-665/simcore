@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.62.1
-//@display-name SimCore (시뮬 엔진) v1.62.1 🎆 라이브 후원 연출
+//@version 1.63.0
+//@display-name SimCore (시뮬 엔진) v1.63.0 🏅 업적
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -32,6 +32,7 @@
   const boardMod = SimCore.require('board');       // 커뮤니티 보드 (v0.95)
   const shopMod = SimCore.require('shop');         // 상점 (v0.96)
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
+  const achMod = SimCore.require('achieve'), achView = SimCore.require('achview');   // 🏅 업적 (v1.63.0) — 규칙 · 그림
   const streamMod = SimCore.require('stream'), castView = SimCore.require('streamview');   // 🔴 라이브 방송 (v1.42.0) — 규칙 · 그림
   const talkMod = SimCore.require('msgrapp');      // 💬 톡방 앱 (v1.41.0) — 태블릿 안의 메신저 화면
   const questMod = SimCore.require('quest');       // 의뢰판 (v1.7.9)
@@ -1709,6 +1710,8 @@
   let mapUi = { cat: null, sel: null, sheet: null }; // 지도 (v1.23.0): 분류 거르기 · 고른 장소 열쇠 · 구경 중인 장(v1.26.0, null = 지금 여기를 따라간다)
   let scheduleView = { confirm: false };             // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나
   let questBusy = false;
+  let achBorn = null;   // 업적 (v1.63.0): 방금 온 답 { p: 채팅의 저장소, n } — 그 글에서만 뜬다. 채팅을 떠나거나 새로 고치면 지난 것이 또 터지지 않게 비운다. ⚠ 첫 로드가 읽으니 여기 있어야 한다
+  let achUi = { group: null, list: false, pick: null, fresh: [] }, achBook = { cha: null, map: {} }, achQueue = [], achRun = null;   // 업적 앱에서 고른 것 · 다른 채팅 기록 · 패널 위에 띄울 차례
   let castUi = { body: '', name: null, amount: 0, note: null }, castBusy = false, castSending = false, castDrip = null;   // 라이브 방송 (v1.42.0): 쓰다 만 말 · 채팅 받는 중 · 보내는 중 · 갱신한 채팅을 풀어 놓기 시작한 때 { s: 그 채팅, from, t }
   let msgrBusy = false;                             // 메신저 전용 보조 호출 진행 중
   let msgrBusyRoom = null;                          // 그 답장을 기다리는 방 (v1.41.0)
@@ -2209,6 +2212,7 @@
     // 유저 글로 끝나는데 그 답의 저장본이 있다 — 리롤이 떼어 낸 것이다 (v1.59.0). 답이 실패하면 리수가 되돌린다
     const torn = msgs.at(-1)?.role === 'user' && !turnOf(sess) && await sess.store.load('out', msgs.length) ? { p: sess.store.p, spot: msgs.length } : null;
     session = sess; // 여기서부터 바깥에 보인다 (v1.14.10)
+    if (achBorn && achBorn.p !== sess.store.p) achBorn = null;   // 떠났다 돌아온 채팅의 지난 업적은 다시 안 띄운다 (v1.63.0)
     unsure = false; calmUntil = Date.now() + 1500;
     turnBusy = turnOf(sess); swiped = false; popped = torn; mirrorDue = false; drawnAt = Date.now(); clearTimeout(hunch); hunch = null;   // v1.59.0 — 잠금도 보는 채팅의 것
     // 🔀 판 이름 없는 시작 전 슬롯에 고른 판을 적어 둔다 (v1.27.1 검토) — 프리셋을 얹기 전 상태로 (얹은 표식이 없으니 다음 로드가 다시 얹는다)
@@ -3798,6 +3802,7 @@
     if (!viewing(t)) return false;
     if (session !== t.sess) { session.current = engine.reconcileState(session.schema, JSON.parse(JSON.stringify(t.sess.current))); session.sent = null; repaint(null, true); }
     lastOutIndex = outIndex; swiped = false; popped = null;
+    achBirth(outIndex);   // 업적 (v1.63.0)
     return true;
   }
 
@@ -4244,8 +4249,8 @@
    * 이 글의 후원 연출 가운데 이미 보여 준 것 (v1.62.0) — { key, list, done, t }. 다시 그려져도 또 나오지 않게 한다. 리롤하면(글이 다르면) 처음부터.
    * 메시지 안에서는 CSS가 혼자 재생해 무엇이 나왔는지 모른다 — 처음 그리고 4초가 지나 다시 그려지면 다 나온 것으로 친다(내려 읽던 자리 위의 것이 한꺼번에 터진다).
    */
-  function castSeen(mem, n, air, content) {
-    const key = `${air.live.from}|${String(content).replace(/\s+/g, '').slice(0, 60)}`, was = mem.shows.get(n), now = Date.now();
+  function castSeen(mem, n, tag, content) {
+    const key = `${tag}|${String(content).replace(/\s+/g, '').slice(0, 60)}`, was = mem.shows.get(n), now = Date.now();
     if (was?.key === key) { if (!vnFs && now - was.t > 4000) for (const x of was.list) was.done.add(x.n); return was; }
     const it = { key, list: [], done: new Set(), t: now, fs: !!vnFs, now: () => (vnFs?.show?.on && vnFs.show.id === n ? vnFs.show.n : null) };   // now = 지금 나오는 중인 것 — 다시 그려도 그대로 둔다(끊기지 않게)
     vnKeep(mem.shows, n, it);
@@ -4309,7 +4314,8 @@
       try { clickable = hitState === 'on'; } catch { /* 부팅 중 — 클릭 조작이 아직 안 섰다 */ }
       if (base.fx?.sound) mem.sounds = [base.fx.sound.filter((x) => vnMod.soundFile(x.name, assets.set)).length, base.fx.sound.length];   // 표정 소리 (v1.43.0) — 첫 그림의 소리는 순찰이 한 번 튼다
       if (base.bgm) { const l = [...new Set(base.bgm.map((x) => x.name))]; mem.tunes = [l.filter((x) => vnMod.soundFile(x, assets.set)).length, l.length]; }   // 배경음악 (v1.46.0)
-      const shown = cfg.castFx && onAir && n >= last && session.sent == null ? castSeen(mem, n, onAir, content) : null;   // 후원 연출 (v1.62.0) — 답이 다 온 마지막 글에만
+      const feats = n >= last && session.sent == null ? achPops(n) : null;   // 업적 (v1.63.0) — 방금 온 글에만
+      const shown = ((cfg.castFx && onAir) || feats) && n >= last && session.sent == null ? castSeen(mem, n, cfg.castFx && onAir ? onAir.live.from : 'a', content) : null;   // 후원 연출 (v1.62.0) — 답이 다 온 마지막 글에만
       const r = vnMod.renderVnMessage(stripMarkers(content), {
         cfg, n, assetSet: assets.set, picks: assets.picks,
         packs: [...open, ...packs.filter((p) => !open.includes(p))],   // 닫힌 팩도 뒤에 — 이미 쓴 태그는 조건이 닫힌 뒤에도 그림이다
@@ -4319,6 +4325,7 @@
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
         cast: onAir ? { live: onAir.live, chat: onAir.chat, drip: n >= last && castDrip?.s === session ? castDrip : null, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok, ...(cfg.castFx ? { show: onAir.show, play: !!shown, done: shown && new Set([...shown.done].filter((k) => k !== shown.now())), playing: shown?.now() } : {}) } : null,
+        ach: feats && { pops: feats, done: new Set([...shown.done].filter((k) => k !== shown.now())), playing: shown.now(), wall: achWall(feats) },
         lean: !!thin && thin(n, schema),   // 같은 CSS가 배경에 실려 있다 (v1.61.0)
         aired: !!onAir || session.current.stream?.seq > 1,   // 방송을 한 적이 없는 채팅에는 방송 CSS를 안 싣는다 (v1.59.0)
         at: (x) => vnSeat(mem, n, last, x), more: turnBusy && n >= last,
@@ -4540,7 +4547,7 @@
             await Promise.all([vnSetClass(to, 'sim-vn-lon', true), from && vnSetClass(from, 'sim-vn-lon', false)]);
           }
         }
-        if (me.live && !gone()) await castShow(me, top.el, used);   // 후원 연출 (v1.62.0)
+        if ((me.live || vnMem().shows.get(top.n)?.list.length) && !gone()) await castShow(me, top.el, used);   // 후원 연출 (v1.62.0) · 업적 (v1.63.0)
         if (me.snd && !gone()) {   // 표정 소리 (v1.43.0) — 막 온 글의 첫 그림, 그리고 스크롤로 읽다 멈춘 그림
           if (at?.ring) {
             const k = me.paged ? pages?.[at.i]?.layer ?? 0 : 0, late = Date.now() - at.ring > 2000;   // 늦었으면 소리 없이 자세만
@@ -4672,7 +4679,7 @@
     try {
       const f = here() && await vnFrame(run.id, used), box = f && await vnPart(f.el, `cfx-w-${run.n}`, used);
       if (!box || !here()) { if (me.show === run) me.show = null; return; }
-      if (!me.mute) { await castRing(f.el, run.snd, run.own, used); me.rang = Date.now(); await new Promise((ok) => setTimeout(ok, CAST_LEAD)); }
+      if (!me.mute && !run.quiet) { await castRing(f.el, run.snd, run.own, used); me.rang = Date.now(); await new Promise((ok) => setTimeout(ok, CAST_LEAD)); }
       if (!here()) return;
       await vnSetClass(box, 'sim-cast-play', true);
       Object.assign(run, { on: true, t: Date.now() });
@@ -4740,6 +4747,96 @@
   }
   /** 메시지 CSS의 접두 규칙 그대로 — 우리가 끼우는 HTML의 클래스에도 x-risu-를 */
   const castClasses = (html) => html.replace(/class="([^"]*)"/g, (_, cls) => `class="${cls.split(/\s+/).filter(Boolean).map((c) => (/^x-risu-/.test(c) ? c : `x-risu-${c}`)).join(' ')}"`);
+
+  // ── 🏅 업적 (v1.63.0, achievements) ──
+  // 글 위에 뜨는 것은 후원 연출과 같은 길(cfx-w · castShow)을 탄다. 태블릿이나 패널을 보고 있을 때 이룬 것은 그 위(#sc-ach)에 바로 띄운다.
+  const achBookKey = () => `sim:ach:${currentChaId}`;
+  /** 이 캐릭터의 다른 채팅에서 이룬 것 (플러그인 저장소) */
+  async function achBookLoad() {
+    if (achBook.cha === currentChaId) return achBook.map;
+    const cha = currentChaId;
+    let map = {};
+    try { map = JSON.parse((await Risuai.pluginStorage.getItem(achBookKey())) || '{}') || {}; } catch { /* 처음이거나 깨졌다 — 빈 책으로 */ }
+    if (cha === currentChaId) achBook = { cha, map };
+    return map;
+  }
+  /** 이 채팅에서 이룬 것을 책에 적는다. 달라졌을 때만 쓴다 */
+  async function achKeep(sess = session) {
+    if (!sess || !achMod.achConfig(sess.schema)?.keep) return;
+    try {
+      const next = achMod.noteBook(sess.schema, sess.current, await achBookLoad(), sess.store.p);
+      if (next && sess === session) { achBook.map = next; await Risuai.pluginStorage.setItem(achBookKey(), JSON.stringify(next)); }
+    } catch (e) { console.log('[simcore] 업적 책 저장 실패:', e.message); }
+  }
+  /** 답이 다 왔다 — 그 글에 알림을 띄울 수 있다 */
+  function achBirth(n) {
+    if (!session?.current?.ach) return;
+    achBorn = { p: session.store.p, n };
+    achUi.fresh = session.current.ach.now.map((x) => x.id);
+    achKeep();
+  }
+  /** n번 글에 뜰 것. 방금 온 글이 아니면 null */
+  const achPops = (n) => (achBorn && achBorn.n === n && achBorn.p === session.store.p ? achMod.popsOf(schema, session.current) : null);
+  /** 벽에 벌써 걸린 것들 — 벽에 거는 연출의 배경 */
+  const achWall = (pops) => (pops.cfg.big === 'wall' ? pops.cfg.items.filter((it) => !pops.list.some((x) => x.id === it.id)).map((it) => ({ icon: it.icon, name: it.name, tier: it.tier, got: Object.hasOwn(session.current.ach.got, it.id) })) : []);
+  /** 화면에서 조작한 직후 — 이룬 것을 기록하고, 패널을 보고 있으면 거기 띄울 것을 돌려준다. 저장하기 전에 부른다 */
+  function achEarn() {
+    if (!session?.current?.ach || turnBusy) return null;
+    const got = engine.earn(schema, session.current, 'panel');
+    if (!got.length) return null;
+    achUi.fresh = got.map((g) => g.id);
+    return gameVisible ? achMod.takeWait(schema, session.current) : null;
+  }
+  /** 패널 위에 차례로 띄운다 */
+  function achToast(pops) {
+    if (!pops) return;
+    achQueue.push(...achView.framesOf(pops, achWall(pops)).map((f) => ({ ...f, quiet: !pops.cfg.sound })));
+    if (!achRun) achNext();
+  }
+  function achNext() {
+    const box = document.getElementById('sc-ach') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'sc-ach' })), f = achQueue.shift();
+    clearTimeout(achRun?.timer);
+    box.className = ''; box.onclick = null; box.replaceChildren(); achRun = null;
+    if (!f || !gameVisible) { achQueue = []; return; }
+    box.innerHTML = `<div class="acv-fxs">${f.html}</div>`;
+    const run = achRun = { timer: setTimeout(() => { if (achRun === run) achNext(); }, f.ms) };
+    if (f.lock) { box.className = 'acv-lock'; const t = Date.now(); box.onclick = () => { if (Date.now() - t > 400 && achRun === run) { try { run.audio?.pause(); } catch { /* 벌써 끝났다 */ } achNext(); } }; }
+    if (!f.quiet && typeof Audio !== 'undefined') (async () => {
+      try { if (await Risuai.pluginStorage.getItem(vnSoundKey()) === 'off' || achRun !== run) return; run.audio = new Audio(SimCore.require('castsound').dataUrl(f.snd)); await run.audio.play(); } catch { /* 소리 없이 */ }
+    })();
+  }
+  /** VN이 아닌 봇 — 상태창 앞에 이번에 이룬 것을 한 줄로 */
+  function achStrip(idxStr) {
+    if (!session?.current?.ach || session.sent != null || Number(idxStr) < liveFrom()) return '';
+    const pops = achMod.popsOf(schema, session.current);
+    return pops ? `${achView.stripHtml(pops, !!achPops(Number(idxStr))).replace('>', () => `><style>${achView.stripRules().join('')}</style>`)}\n\n` : '';
+  }
+  /** 업적 앱을 끼운다 */
+  function achBody(mount, led = false) {
+    const view = achMod.achView(schema, session.current, achBook.cha === currentChaId ? achBook.map : null, session.store.p);
+    if (!view) return;
+    if (achBook.cha !== currentChaId) achBookLoad().then(() => { if (gameVisible) renderGamePanel(); }).catch(() => {});
+    if (!view.items.some((x) => x.id === achUi.pick)) achUi.pick = achUi.fresh.find((id) => view.items.some((x) => x.id === id)) ?? view.items.find((x) => x.state === 'got')?.id ?? null;
+    mount.innerHTML = achView.appHtml(view, { ...achUi, led });
+    mount.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!b) return;
+      if (b.hasAttribute('data-acv-pick')) achUi.pick = b.getAttribute('data-acv-pick');
+      else if (b.hasAttribute('data-acv-group')) achUi.group = b.getAttribute('data-acv-group') || null;
+      else if (b.hasAttribute('data-acv-list')) achUi.list = !achUi.list;
+      else return;
+      renderGamePanel();
+    });
+  }
+  function renderAchPanel(root) {
+    const card = document.createElement('div'), title = document.createElement('div'), body = document.createElement('div'), cfg = achMod.achConfig(schema);
+    card.className = 'scg-card scb-wide'; title.className = 'scg-title';
+    card.addEventListener('click', (ev) => ev.stopPropagation());
+    title.append(Object.assign(document.createElement('span'), { textContent: `${cfg?.icon ?? '🏅'} ${cfg?.label ?? '업적'}` }), Object.assign(document.createElement('button'), { className: 'scg-x', textContent: '✕', title: '닫기', onclick: () => closeGamePanel() }));
+    card.append(title, body);
+    achBody(body);
+    root.replaceChildren(card);
+  }
 
   // ── 배경음악 (v1.46.0, vn.bgm) ──
   // 소리 요소는 메시지 밖(문서 맨 끝의 안 보이는 칸)에 둔다 — 메시지는 다시 그려지거나 새 글에 밀리므로 거기 두면 그때마다 처음부터 난다.
@@ -4821,7 +4918,7 @@
   async function vnFsOn(extra = null) {
     const cfg = vnMod.vnConfig(schema);
     if (vnFs || !hitDoc || !cfg) return;
-    const me = vnFs = { n: -1, pin: null, comp: { x: 0, y: 0 }, hidden: false, center: cfg.layout === 'center', paged: cfg.read === 'click', menu: false, fit: 0, armed: vnArmed().join(), pins: 0, strip: false, timer: null, snd: !!cfg.fx?.sound, air: !!cfg.castFx, mute: false,
+    const me = vnFs = { n: -1, pin: null, comp: { x: 0, y: 0 }, hidden: false, center: cfg.layout === 'center', paged: cfg.read === 'click', menu: false, fit: 0, armed: vnArmed().join(), pins: 0, strip: false, timer: null, snd: !!cfg.fx?.sound, air: !!(cfg.castFx || cfg.achSound), mute: false,
       bgm: cfg.bgm ? { names: cfg.bgm.map((r) => r.name), level: 'mid', want: undefined, wantAt: 0, play: null, busy: false, at: new Map(), bad: new Set(), root: null } : null };
     try {
       const [saved, read] = await Promise.all([vnLayoutKey(), vnReadKey()].map((k) => Risuai.pluginStorage.getItem(k)));
@@ -5023,7 +5120,8 @@
     const [off, on, no] = await Promise.all([moved && layer(i), moved && layer(to), vnPart(f.el, 'sim-vn-pgno', used)]);
     if (on && me.snd) await vnSetClass(on, 'sim-vn-go', false);   // 다시 온 그림도 소리를 기다린다 (v1.44.0)
     if (on && fore && !still) await vnSetClass(on, 'sim-vn-was', false);   // 되짚었다 다시 온 그림 — 소리가 나면 동작도 (v1.59.0)
-    const rows = me.live ? Array.from({ length: Math.abs(to - i) }, (_, k) => (fore ? i + 1 + k : i - k)) : [];   // 읽는 만큼 채팅도 올라오고, 되짚으면 떠난 묶음의 것이 내려간다 (v1.45.1)
+    const airy = me.live || vnMem().shows.get(me.n)?.list.length;   // 읽는 만큼 켜지는 것이 있는 글 — 라이브 채팅 · 업적 알림(v1.63.0)
+    const rows = airy ? Array.from({ length: Math.abs(to - i) }, (_, k) => (fore ? i + 1 + k : i - k)) : [];   // 읽는 만큼 채팅도 올라오고, 되짚으면 떠난 묶음의 것이 내려간다 (v1.45.1)
     const cast = (await Promise.all(rows.map((k) => vnList(f.el, `.x-risu-sim-cast-r-${k},.sim-cast-r-${k}`, used)))).flat();
     await Promise.all([
       vnSetClass(next, 'sim-vn-done', !fore), vnSetClass(next, 'sim-vn-at', true), now && vnSetClass(now, 'sim-vn-at', false),
@@ -5033,7 +5131,7 @@
     ]);
     if (me.snd) { if (moved) vnRing(me, pages[to].layer, still || !fore); else { me.ringNo = (me.ringNo || 0) + 1; await vnHush(me, f.el, used); } }   // 넘기면 기다리던 앞 소리는 접는다 (v1.43.0)
     await next.scrollIntoView({ behavior: 'auto', block: 'start' });
-    if (me.live) { if (still) castPass(me.n, to); else await castShow(me, f.el, used); }
+    if (airy) { if (still) castPass(me.n, to); else await castShow(me, f.el, used); }
   }
   /** [읽는 법] — 보던 자리를 들고 간다 (v1.59.0). 전엔 스크롤로 바꾸면 글 맨 위로, 눌러 읽기로 바꾸면 스크롤하기 전의 쪽으로 돌아갔다 */
   async function vnRead() {
@@ -5169,10 +5267,10 @@
     // 전부 "끝에 있다"를 전제) — 옮기는 건 렌더 시점의 이 분기뿐이다.
     if (schema?.statusUI?.position === 'top') {
       const blocks = [];
-      const stripped = content.replace(MARKER_RE, (_, idxStr) => { const b = renderFor(idxStr); if (b) blocks.push(b); return ''; });
+      const stripped = content.replace(MARKER_RE, (_, idxStr) => { const b = renderFor(idxStr); if (b) blocks.push(achStrip(idxStr) + b); return ''; });
       return blocks.length ? blocks.join('\n\n') + '\n\n' + stripped.trimEnd() : stripped; // 빈 블록(mode off)은 빈 줄도 안 남긴다
     }
-    return content.replace(MARKER_RE, (_, idxStr) => renderFor(idxStr));
+    return content.replace(MARKER_RE, (_, idxStr) => achStrip(idxStr) + renderFor(idxStr));
   });
 
   // (상태창 CSS는 메시지 내 <style>로 자체 포함되므로 메인 DOM 스타일 주입 불필요)
@@ -5276,6 +5374,8 @@
       // 라이브 방송 (v1.42.0) — 방송 중이고 태블릿에 방송 앱이 없을 때만
       if (streamMod.streamConfig(schema) && !inTablet('stream') && streamMod.isLive(schema, session.current)) specs.push({ key: 'stream', kind: 'stream', tab: null, label: '방송 채팅', icon: '📡' });
       if (mp && !inTablet('map')) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
+      const ac = achMod.achConfig(schema);   // 🏅 업적 (v1.63.0)
+      if (ac && !inTablet('achievements')) specs.push({ key: 'ach', kind: 'ach', tab: null, label: ac.label, icon: ac.icon });
       const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0)
       if (sc && !inTablet('schedule')) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
       // 메신저 (v1.2.0) — 게임 패널 5호. 열람은 항상이므로 when이 닫혀도 버튼은 둔다 (보드 규약)
@@ -5628,7 +5728,7 @@
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -5680,6 +5780,7 @@
     mapUi = { cat: null, sel: null, sheet: null };   // 지도는 열 때마다 전체·고른 것 없이 · 지금 여기의 장부터
     scheduleView = { confirm: false };               // 주간 일정은 경고 상자 닫힌 채로
     castUi = { body: '', name: null, amount: 0, note: null };
+    achUi = { ...achUi, group: null, pick: null };
     applyGameCss();
     // 편집기 패널이 같은 컨테이너에 있다 — 겹치면 안 되므로 자리를 비켜 준다
     const editorRoot = document.getElementById('sc-root');
@@ -5696,6 +5797,7 @@
     panelVisible = false;
     const el = document.getElementById('sc-game');
     if (el) el.style.display = 'none';
+    achQueue = []; if (achRun) achNext();
     Risuai.hideContainer();
     // 패널이 떠 있어 미뤘던 클릭 초기화를 이제 시도한다 (편집기 닫기와 같은 규약)
     if (hitState === 'pending') setTimeout(() => { initClickControls().catch(() => {}); }, 400);
@@ -5730,6 +5832,7 @@
     else if (gameKind === 'map') renderMapPanel(root);
     else if (gameKind === 'schedule') renderSchedulePanel(root);
     else if (gameKind === 'stream') renderStreamPanel(root);
+    else if (gameKind === 'ach') renderAchPanel(root);
     backToPlace();
   }
 
@@ -6079,6 +6182,8 @@
     if (mapNow) mapBody(mapAt, mapNow, { led: view.led });
     const talkAt = box.querySelector('[data-sct-mount="messenger"]'), settle = talkAt && talkBody(talkAt, root, view);   // 💬 톡방 (v1.41.0)
     const castAt = box.querySelector('[data-sct-mount="stream"]'), settleCast = castAt && castBody(castAt, root);   // 🔴 라이브 방송 (v1.42.0)
+    const achAt = box.querySelector('[data-sct-mount="achievements"]');
+    if (achAt) achBody(achAt, view.led);   // 🏅 업적 (v1.63.0)
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
       if (!b) { if (ev.target === root) closeGamePanel(); return; }
@@ -6536,6 +6641,7 @@
   async function commitPanelChanges(changes, what) {
     engine.noteHands(schema, session.current, Object.fromEntries(Object.keys(changes).map((id) => [id, session.current.vars[id]])));   // 올리기 · 일정 · 의뢰 — 보조에게 이미 센 변화라고 알려 준다 (v1.59.0). 그 장면을 읽고 돈을 또 뺄 수 있었다
     Object.assign(session.current.vars, changes);
+    const feats = achEarn();   // 업적 (v1.63.0) — 저장하기 전에
     try {
       await persistCurrent();
       const chaIdx = await Risuai.getCurrentCharacterIndex();
@@ -6550,6 +6656,7 @@
       gameNotice += ' · 채팅 속 상태창은 다음 메시지에서 갱신돼요';
     }
     renderGamePanel();
+    if (feats) { achToast(feats); achKeep(); }
     await updateControlStrip();
     if (panelBuilt) renderPanel();
   }

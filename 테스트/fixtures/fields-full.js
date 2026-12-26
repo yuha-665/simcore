@@ -69,4 +69,9 @@ const PLAIN = {
 };
 // MAIN인데 후원을 표에서 뽑는 방송 (v1.62.0) — 조건식 꼴은 MAIN에 있다
 const LIVE = { ...MAIN, meta: { name: '추첨 방송' }, stream: { ...MAIN.stream, gift: { chance: '40 + mood * 0.5', table: [{ amount: 10, weight: 5 }, { amount: 500, weight: 1, when: 'mood >= 40' }], unit: '원', effects: [{ set: 'subs', expr: 'subs + 10' }] } } };
-module.exports = { MAIN, PLAIN, LIVE };
+// 업적의 칸 전부 (v1.63.0)
+const FEAT = { ...MAIN, meta: { name: '업적' }, party: { ...MAIN.party, tabs: [...MAIN.party.tabs, { id: 'medals', label: '업적', icon: '🏅', panel: 'achievements' }] },
+  achievements: { on: true, label: '업적', icon: '🏅', small: 'plate', big: 'press', bigFrom: 'gold', tellFrom: 'gold', names: ['동', '은', '금', '별'], maker: '우유 가게', stamp: '{date}', mode: 'level_pick', keep: true, sound: true, sounds: { small: 'se_small', big: 'se_big' }, rewards: [{ tier: 'gold', effects: [{ set: 'mood', expr: 'min(100, mood + 3)' }] }],
+    items: [{ id: 'rich', name: '부자', desc: '골드 1000', icon: '💰', tier: 'silver', group: '가게', have: 'gold', need: '1000' }, { id: 'often', name: '단골', desc: '우유를 열 번 판다', icon: '🥛', tier: 'bronze', group: '가게', count: 'milk == 0', need: '10' },
+      { id: 'calm', name: '쉬운 길', desc: '쉬움에서 비누 다섯', icon: '🌱', tier: 'gold', group: '숨은 것', when: 'soap >= 5', hidden: true, hint: '손을 자주 씻자', modes: ['쉬움'], effects: [{ set: 'coin', expr: 'coin + 1' }], tell: '비누를 {soap}개나 모았다' }] } };
+module.exports = { MAIN, PLAIN, LIVE, FEAT };

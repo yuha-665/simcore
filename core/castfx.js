@@ -130,6 +130,9 @@ function jag() {
 const cell = (k, n) => { const l = k / n * 100, r = (k + 1) / n * 100, L = k ? [l + 5.1, l - 3.9] : [0, 0], R = k < n - 1 ? [r + 3.9, r - 5.1] : [100, 100]; return `polygon(${L[0].toFixed(1)}% 0,${R[0].toFixed(1)}% 0,${R[1].toFixed(1)}% 100%,${L[1].toFixed(1)}% 100%)`; };
 const HUES = { cs: ['#5c93ff', '#1d3f9c'], cm: ['#ffc552', '#8a5a10'], cl: ['#ff5277', '#7a0e2a'], cx: ['#ffe27a', '#a5123a'] };
 
+/** 연출 한 벌의 문지기 — 스위치가 켜지면 안쪽이 서고, 전체화면에서는 어댑터가 켜 줄 때까지 기다린다. 업적(achview.js, v1.63.0)도 쓴다 */
+const gateRules = () => ['.cfx-w{--simcast:1}', '.cfx-w>.cfx-in{display:none}', '@container style(--simcast:1){.cfx-w>.cfx-in{display:block}}', '.sim-vn-full .cfx-w:not(.sim-cast-play)>.cfx-in,.cfx-w.sim-cast-was>.cfx-in{display:none!important}', '.cfx-cue{position:absolute;top:0;left:0;height:1px;width:calc(var(--simcast)*4px)}', '.cfx-snd{display:none}'];
+
 /** 늘 싣는 것 — 채팅 모양 · 고정 이름 · 목표 막대 · 연출 칸의 자리와 문지기 */
 function baseRules({ stagePct = 60, textPct = 25 } = {}) {
   const A = '.sim-vn-frame.sim-vn-live', M = `${A}:not(.sim-vn-full)`, F = `${A}.sim-vn-full`, T = '.cfx-chat', tx = '.sim-cast-tx', on = 'var(--simcast)';
@@ -138,7 +141,7 @@ function baseRules({ stagePct = 60, textPct = 25 } = {}) {
   return [
     // 연출 칸 — 방송 화면과 같은 자리. 채팅과 메뉴보다 위
     '.cfx-fxs{position:absolute;z-index:6;overflow:hidden;border-radius:8px;pointer-events:none;container-type:size;color-scheme:only dark;color:#fff}', `${M} .cfx-fxs{top:13px;left:13px;right:13px;height:calc(${stagePct}% - 14px)}`, `${F} .cfx-fxs{top:19px;left:19px;bottom:19px;right:calc(${textPct}% + 19px)}`,
-    '.cfx-w{--simcast:1}', '.cfx-w>.cfx-in{display:none}', '@container style(--simcast:1){.cfx-w>.cfx-in{display:block}}', '.sim-vn-full .cfx-w:not(.sim-cast-play)>.cfx-in,.cfx-w.sim-cast-was>.cfx-in{display:none!important}', '.cfx-cue{position:absolute;top:0;left:0;height:1px;width:calc(var(--simcast)*4px)}', '.cfx-snd{display:none}',
+    ...gateRules(),
     // 목표 막대 — 방송 화면 맨 아랫단. 이름 띠와 단추가 그만큼 올라간다
     `.cfx-goal{position:absolute;z-index:2;left:7px;right:7px;bottom:7px;height:21px;display:flex;align-items:center;gap:10px;box-sizing:border-box;padding:0 12px;border-radius:0 0 8px 8px;background:rgba(6,12,30,.92);color:#fff;font-size:12.5px;line-height:1.4;white-space:nowrap;color-scheme:only dark}`, `${M} .cfx-goal{height:18px;font-size:11.5px}`,
     '.cfx-goal :is(b,u,s,i){color:inherit}', '.cfx-goal .gn{overflow:hidden;text-overflow:ellipsis}', '.cfx-goal>i{position:relative;flex:1 1 90px;min-width:50px;height:8px;border-radius:5px;background:#24355f;overflow:hidden}', '.cfx-goal s{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:linear-gradient(90deg,#4f86f7,#8fdcd2);text-decoration:none}', '.cfx-goal u{text-decoration:none}',
@@ -260,4 +263,4 @@ function endRules() {
   ];
 }
 
-module.exports = { POWERS, CHATS, BIGS, ENDS, SOUNDS, PINS, MS, LOCK, STAMPS, fxConfig, kindOf, eyesOf, showHtml, pinHtml, goalHtml, receiptHtml, baseRules, showRules, endRules };
+module.exports = { esc, gateRules, POWERS, CHATS, BIGS, ENDS, SOUNDS, PINS, MS, LOCK, STAMPS, fxConfig, kindOf, eyesOf, showHtml, pinHtml, goalHtml, receiptHtml, baseRules, showRules, endRules };

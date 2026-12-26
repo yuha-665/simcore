@@ -170,6 +170,19 @@ const SPEC = {
     example: { time: { start: '2026-04-01 07:30', advance: 'explicit', byAction: true, expose: ['date', 'clock', 'weekday', 'month', 'dom', 'hour', 'minute', 'elapsed'], format: { date: 'M월 D일', clock: 'HH:mm' } } },
   },
   stream: { title: '라이브 방송 (stream)', roots: ['stream'], rules: [], example: null },
+  achievements: {
+    title: '업적 (achievements)', roots: ['achievements'],
+    rules: [
+      '- 이뤘는지는 시스템이 변수로만 가릅니다. 보조 AI에게 판단시키지 마세요. 그래서 **값이 남아 있는 것만** 조건으로 쓸 수 있습니다 — 한순간 지나가는 일(특급이 나왔다)은 그 값이 다음 셈까지 남는지 보고, 안 남으면 세는 변수를 하나 두세요.',
+      '- 이루는 법은 셋: `when`(조건) · `have`와 `need`(값이 그만큼, 진행이 보임) · `count`와 `need`(조건이 새로 참이 된 횟수). 시작할 때부터 참인 조건은 첫 답에서 바로 이뤄지니 피하세요.',
+      '- 등급은 드문 만큼: 처음 해 본 일은 bronze, 꾸준히 해야 하는 일은 silver, 한 판의 큰 고비는 gold, 이야기의 끝에 닿는 하나둘만 top. gold부터는 화면을 덮고 인물도 알아챕니다.',
+      '- 보상으로 돈을 주지 마세요. 업적이 숙제가 되고 밸런스가 흔들립니다. 주더라도 기분 같은 작은 값으로.',
+      '- 숨은 업적(`hidden`)은 `hint` 한 줄을 꼭 적으세요. 답을 말하지 말고 결만.',
+      '- 난이도가 있는 봇이면 `mode`에 그 변수를 적으세요. 어느 난이도에서 이뤘는지가 처음부터 남고, 나중에 `modes`로 난이도 업적을 더할 수 있습니다.',
+      '- `id`는 이룬 기록의 열쇠입니다. 이미 있는 업적의 id를 바꾸지 마세요. 태블릿 봇이면 `party.tabs`에 `{ "panel": "achievements" }` 앱을 두세요.',
+    ],
+    example: { achievements: { on: true, stamp: '{date}', mode: 'hard', items: [{ id: 'clean_start', name: '깔끔한 가게', desc: '비누를 처음 들여놨다', icon: '🧼', tier: 'bronze', group: '가게', when: 'soap > 0' }, { id: 'full_shelf', name: '꽉 찬 선반', desc: '선반을 끝까지 늘렸다', icon: '🗄️', tier: 'silver', group: '가게', have: 'shelf', need: '3' }, { id: 'rich', name: '우유 부자', desc: '돈 10000', icon: '🥛', tier: 'gold', group: '가게', have: 'gold', need: '10000', tell: '가게 금고가 처음으로 가득 찼다' }, { id: 'empty_purse', name: '동전 한 닢', desc: '가진 돈이 0이 됐다', icon: '🪙', tier: 'bronze', group: '숨은 것', hidden: true, hint: '바닥을 봐야 보이는 것도 있다', when: 'gold == 0' }] }, party: { tabs: [{ id: 'medals', label: '업적', icon: '🏅', panel: 'achievements' }] } },
+  },
   rooms: {
     title: '정해 둔 톡방 (messenger.rooms)', roots: ['messenger'], rules: [],
     example: { messenger: { firstChance: 0.04, cooldown: 20, guide: '짧은 말투로 한두 문장. 지금 하는 일이 묻어나게.', context: '지금 {date} {clock}, 날씨 {weather}', carry: 'day',

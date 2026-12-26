@@ -660,6 +660,27 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 
 ---
 
+## achievements — 🏅 업적 (v1.63.0, 옵트인)
+
+```jsonc
+"achievements": {
+  "on": true, "label": "업적", "icon": "🏅", "small": "plate", "big": "press", "bigFrom": "gold", "tellFrom": "gold", "names": ["동", "은", "금", "사파이어"], "maker": "섹터 7 정제소",
+  "stamp": "{week}주차 {weekday}", "mode": "difficulty", "keep": true, "sound": true, "sounds": { "small": "se_a", "big": "se_b" }, "rewards": [{ "tier": "gold", "effects": [{ "set": "mood", "expr": "mood + 5" }] }],
+  "items": [{ "id": "known", "name": "조합 인증", "desc": "…", "icon": "📜", "tier": "silver", "group": "정제소", "have": "fame", "need": "100", "modes": ["위험"], "hidden": false, "hint": "…", "effects": [], "tell": "…" }]
+}
+```
+
+- 모듈 `core/achieve.js`(규칙 · `state.ach` · 검증) · `core/achview.js`(그림 · CSS · 앱). 설계 `docs/design-업적.md`.
+- 이루는 법: `when`(조건) · `have` ≥ `need`(진행이 보임) · `count`(조건이 **새로 참이 된** 횟수) ≥ `need`. 섞으면 다 맞아야 한다. 보는 자리는 전송 단계 끝 · 응답 단계 끝(되감기 앞) · 화면 조작 직후 — 그 사이에 지나가는 값은 못 본다.
+- `tier`: bronze · silver · gold · top. `bigFrom`부터 화면을 덮는 큰 알림, `tellFrom`부터 메인에게 `[큰일]` 한 줄(다음 장면에 한 번). 둘 다 `"none"`이면 안 쓴다. 보조에게는 안 간다.
+- `mode` = 난이도를 담은 식. 이룬 난이도가 기록(`got[id].m`)과 다른 채팅 기록에 쌓인다. 업적의 `modes`는 그 난이도에서만 이루고 세게 한다. 중간에 바꿀 수 있는 난이도면 시작할 때 굳힌 변수를 적는다.
+- `names` 네 등급의 이름 · `maker` 프레스에 새기는 글(기본 봇 이름) · `stamp` 이룬 때(기본 `{date}` 또는 몇 번째 답) · `rewards` 등급마다의 효과 · `keep` 다른 채팅 기록(어댑터 `sim:ach:<캐릭터>`, 플러그인 저장소).
+- 하던 채팅에 켜면 벌써 이룬 것은 조용히 채우고 한 장만 띄운다(`ach.first` → `ach.late`). 리롤 · 삭제에는 같이 되돌아가고, 되감기(`checkpoint`)에는 남는다. **`id`는 기록의 열쇠라 바꾸지 말 것.**
+- 알림은 라이브 연출과 같은 스위치(`--simcast`, `streamview.switchRules`)와 문지기(`castfx.gateRules`, 어댑터 `castShow`)를 탄다. 방금 온 글(`achBorn`)에만 뜨고, 채팅을 떠나거나 새로 고치면 지난 것은 안 뜬다. 태블릿을 보고 있으면 `#sc-ach`에 바로.
+- 앱: `party.tabs[].panel: "achievements"`. 태블릿이 없으면 게임 패널 단추(`ach`)가 따로 선다. VN이 아닌 봇은 상태창 앞에 한 줄.
+
+---
+
 ## stream — 🔴 라이브 방송 (v1.42.0, 옵트인)
 
 ```jsonc

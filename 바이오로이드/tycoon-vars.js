@@ -66,8 +66,10 @@ function arrive(schema, vars = {}) {
   const st = engine.initState(schema);
   st.meta.setupDone = true;
   Object.assign(st.vars, vars);
+  if (schema.achievements) st.ach = { got: Object.fromEntries(schema.achievements.items.map((x) => [x.id, { a: '', t: 0 }])), n: {}, on: {}, now: [], wait: [], tell: [] };   // 업적은 다 이룬 것으로 — 금 업적의 기분 보상이 숫자 시험에 섞이지 않게. 업적 시험은 unfeat으로 비우고 본다
   return st;
 }
+const unfeat = (st) => { st.ach.got = {}; return st; };
 /** 사건 없는 봇 · 조건 사건(첫 시세 · 시작)은 남는다 */
 const Q0 = () => { const q = JSON.parse(J(S)); delete q.rules.randomEvents; return q; };
 const iga2 = (w) => w + ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '이' : '가');
@@ -1328,6 +1330,35 @@ console.log('━━ 📡 라이브 방송 ━━');
     const on = air(TWO, go(TWO, { cast_fund: 38, a_mood: 60, b_mood: 60 }).state).st, g = paid(TWO, on, 5).st, l = g.stream.live.goal, last = fresh(TWO, { cast_goal: 8, cast_fund: 119 });
     return [l.label === '전기담요' && l.hit === 1 && l.have === 43 && l.need === 40 && g.vars.cast_goal === 1 && g.vars.cast_fund === 3 && g.vars.a_mood === 66 && g.vars.b_mood === 60 && look(TWO, g, 'cast_items') === '전기담요' && look(TWO, g, 'cast_want') === LV2.GOALS[1][0] && look(TWO, last, 'cast_want') === LV2.CAKE[0] && look(TWO, last, 'cast_items').split(' · ').length === 8, J([l, g.vars.cast_goal, g.vars.cast_fund, g.vars.a_mood, look(TWO, last, 'cast_items')])];
   });
+  // ═══ 🏅 업적 — feats.js ═══ 그 업적을 이루는 상태. 새 업적은 여기에도 한 줄
+  const ALL_IN = Object.fromEntries(PEOPLE.map((p) => [`${p.id}_in`, true])), UPG = Object.fromEntries(S.vars.filter((v) => /^upg_/.test(v.id)).map((v) => [v.id, v.max])), A0 = PEOPLE[0].id;
+  const FEAT_PROBE = {
+    first_sale: { wk_sell: 40 }, first_order: { order_good: '우유', order_left: 0, fame: 10 }, best_grade: { [`${A0}_res`]: '특급' }, full_store: { milk: 80 }, big_week: { wk_sell: 3000 }, rank_union: { fame: 100 }, rank_core: { fame: 400 }, one_max: { upg_boiler: 2 }, all_max: UPG, half_debt: { debt: 15000 }, debt_free: { debt: 0 },
+    two: { b_in: true }, four: { b_in: true, c_in: true, d_in: true }, everyone: ALL_IN, close_one: { [`${A0}_int`]: 100 }, close_all: { ...ALL_IN, ...Object.fromEntries(PEOPLE.map((p) => [`${p.id}_int`, 100])) }, five_s: Object.fromEntries(['milk', 'honey', 'liquor', 'water', 'fuel'].map((g) => [`${A0}_sk_${g}`, 140])), snacks: { [`${A0}_treat`]: 1 }, calm: { calm_days: 28 },
+    first_spade: { town_life: 1 }, festival: { fest: true }, first_snow: { snow_seen: 1 }, all_trips: Object.fromEntries(S.vars.filter((v) => /^been_/.test(v.id)).map((v) => [v.id, true])), town_full: Object.fromEntries(S.vars.filter((v) => /^town_/.test(v.id)).map((v) => [v.id, v.max])),
+    on_air: { cast_on: true }, trio: { cast_on: true, cast_with: '다 같이', b_in: true, c_in: true }, jackpot: { cast_best: 60 }, lounge: { cast_goal: 8 }, home_meal: { dish_days: 1 }, meals: { dish_days: 30 }, turkey: { upg_ranch: 3 }, stars: { went: '천문 관측소' },
+    penny: { credits: 0 }, snow_bath: { went: '온천', weather: '눈' }, day_off: { b_in: true, a_did: '휴식', b_did: '휴식' }, own_feet: { debt: 0 },
+  };
+  const earned = (vars, tune) => { const st = unfeat(engine.reconcileState(S, fresh(S, vars))); if (tune) tune(st); return [engine.earn(S, st, 'send').map((x) => x.id), st]; };
+  check('업적 — 하나하나 이룰 수 있고, 새 판에서는 하나도 안 이뤄져 있다', () => {
+    const ids = S.achievements.items.map((x) => x.id), none = earned({})[0], start = engine.earn(S, unfeat(engine.reconcileState(S, arrive(S))), 'send').map((x) => x.id);
+    const bad = ids.filter((id) => !FEAT_PROBE[id] || !earned(FEAT_PROBE[id], (st) => { if (id === 'snacks') st.ach.n.snacks = 19; })[0].includes(id)), left = Object.keys(FEAT_PROBE).filter((id) => !ids.includes(id));
+    return [!bad.length && !left.length && !none.length && !start.length, J({ 못이룸: bad, 남음: left, 새판: none, 첫화면: start }) + ` ${ids.length}개`];
+  });
+  check('업적 — 하루 마감이 세는 것: 집밥 · 무탈한 날은 쌓이고, 쓰러지면 처음부터', () => {
+    const night = (vars) => turn(Q0(), fresh(Q0(), { calm_days: 9, dish_days: 4, ...vars }), { arm: ['sleep'] }).state.vars, a = night({ ...menu('콩 스튜'), bean: 20 }), b = night(menu()), c = night({ [`${A0}_cond`]: 0, [`${A0}_job`]: '우유' });
+    return [a.calm_days === 10 && a.dish_days === 5 && b.dish_days === 4 && c.calm_days === 0, J([a.calm_days, a.dish_days, b.dish_days, c.calm_days])];
+  });
+  check('업적 — 금과 사파이어만 식구들 기분이 오르고 돈 · 명성은 그대로. 인물에게는 큰일만 전해진다', () => {
+    const st = unfeat(fresh(S, { b_in: true, a_mood: 50, b_mood: 97 })); let s = turn(Q0(), st).state; const was = { ...s.vars }; s.vars.debt = 0; const r = turn(Q0(), s), v = r.state.vars, ids = r.state.ach.now.map((x) => x.id).sort();
+    return [J(ids) === J(['debt_free', 'half_debt', 'own_feet']) && v.a_mood === Math.min(100, was.a_mood + 15) && v.b_mood === 100 && v.credits === was.credits && v.fame === was.fame && /\[큰일\]/.test(r.send.promptBlock) && !/절반/.test(/\[큰일\].*/.exec(r.send.promptBlock)[0]), J([ids, was.a_mood, v.a_mood, v.b_mood, /\[큰일\].*/.exec(r.send.promptBlock)?.[0]])];
+  });
+  check('업적 — 실제로 보름을 살면 몇 개는 이뤄지고, 한 번에 넷 넘게 터지지 않는다', () => {
+    let st = unfeat(fresh(Q0(), { ...menu('콩 스튜'), bean: 30 })), most = 0; const at = [];
+    for (let i = 0; i < 15; i++) { const w = engine.makeLookup(S, st.vars)('weekday'), sell = w === '일' && st.vars.milk > 0 ? ['sell_milk'] : []; st = turn(Q0(), st, { arm: [...sell, 'sleep'] }).state; most = Math.max(most, st.ach.now.length); if (st.ach.now.length) at.push(`${i + 1}일 ${st.ach.now.map((x) => x.id)}`); }
+    return [Object.keys(st.ach.got).length >= 2 && most <= 4, at.join(' · ')];
+  });
+  check('업적 — 업적 앱이 태블릿에 있고, 난이도가 기록에 남는다', () => { const [, st] = earned({ wk_sell: 5, difficulty: '위험' }); return [S.party.tabs.some((t) => t.panel === 'achievements') && st.ach.got.first_sale?.m === '위험' && /주차 .요일/.test(st.ach.got.first_sale.a), J(st.ach.got)]; });
   check('방송 연출 — 나가는 사람마다 눈 자리가 있고, 그 그림이 카드에 있다', () => {
     const F = S.stream.fx.faces, names = new Set(J(require('./에셋-이름.json')).match(/"[^"]+"/g).map((x) => x.slice(1, -1))), pics = F.filter((f) => f.who.includes('.')), who = S.assets.packs.filter((p) => p.id.endsWith('_face')).map((p) => p.slots[0].values[0]);
     return [who.every((w) => F.some((f) => f.who === w)) && pics.length >= who.length * 2 && (!names.size || pics.every((f) => names.has(f.who))), `${who.length}명 · 그림 ${pics.length}장 · 없는 것 ${pics.filter((f) => !names.has(f.who)).map((f) => f.who)}`];

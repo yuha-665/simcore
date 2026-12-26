@@ -500,7 +500,7 @@ function rig(o = {}) {
   w.state = (vars = {}, meta = {}) => { const s = E.initState(w.schema); Object.assign(s.vars, vars); Object.assign(s.meta, meta); return s; };
   w.session = { current: w.state(), store: { load: async (ph, i) => { w.loads.push(ph + ':' + i); const v = w.store[ph + ':' + i]; return v ? cloneJ(v) : null; } } };
   w.env = {
-    engine: E, mapMod: SC.require('map'), vnMod: vn, assetsMod: SC.require('assets'), modulePackState: { moduleAssetNames: [] },
+    achBorn: null, engine: E, mapMod: SC.require('map'), vnMod: vn, assetsMod: SC.require('assets'), modulePackState: { moduleAssetNames: [] },
     schemaForState: () => w.oldSchema || w.schema, histFetch: async () => {}, utilButtonSpecs: () => w.specs,
     getAssetSources: async () => { w.assetReads++; return { sources: w.names.length ? [{ label: '캐릭터', names: w.names }] : [] }; },
     collectAssetNames: null, MARKER_RE: /⟦simcore:(\d+)⟧/g, stripMarkers: (t) => t.replace(/⟦simcore:\d+⟧/g, '').trimEnd(),

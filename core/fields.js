@@ -16,7 +16,8 @@
 
 const OPEN = true;   // 이 절의 다른 칸은 여기서 안 따진다 (다른 표나 검사기가 맡는다)
 const apps = { only: 'apps' };
-const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송']];
+const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적']];
+const GRADES = [['bronze', '동'], ['silver', '은'], ['gold', '금'], ['top', '최고 등급']];
 
 const FIELDS = {
   // ── 편성표 · 태블릿 ──
@@ -114,6 +115,48 @@ const FIELDS = {
     { k: 'tally', kind: 'var', of: ['int'], label: '쓴 돈을 모을 변수', help: '정산서에 쓸 돈을 더해 둬요' },
     { k: 'inject', kind: 'tpl', label: '이야기에 전할 글', help: '다음 말을 보낼 때 AI에게 한 줄로 가요', ex: '부엌을 {kitchen}단계로 넓혔다.' },
   ] },
+
+  // ── 업적 ──
+  achievements: { title: '업적', f: [
+    { k: 'on', kind: 'bool', need: true, label: '업적 켜기' },
+    { k: 'items', kind: 'rows', of: 'achievements.item', need: true, label: '업적 목록' },
+    { k: 'label', kind: 'text', def: '업적', label: '부르는 이름', ex: '업적' },
+    { k: 'icon', kind: 'icon', label: '아이콘', ex: '🏅' },
+    { k: 'small', kind: 'pick', def: 'plate', label: '작은 알림', of: [['plate', '명판 — 떨어지고 나사가 조인다'], ['led', '전광판 — 윗줄에 불이 켜진다'], ['slip', '작업표 — 종이에 도장을 찍는다']] },
+    { k: 'big', kind: 'pick', def: 'press', label: '큰 알림', of: [['press', '달군 쇠에 찍기'], ['wall', '업적 벽에 걸기']] },
+    { k: 'bigFrom', kind: 'pick', def: 'gold', label: '큰 알림을 쓸 등급', help: '이 등급부터 화면을 덮고 나와요', of: [...GRADES.map(([v, n]) => [v, `${n}부터`]), ['none', '안 써요 — 모두 작은 알림']] },
+    { k: 'tellFrom', kind: 'pick', def: 'gold', label: '인물이 알아챌 등급', help: '이 등급부터 다음 장면에서 인물이 자연스럽게 반응해요', of: [...GRADES.map(([v, n]) => [v, `${n}부터`]), ['none', '안 알려요']] },
+    { k: 'names', kind: 'names', label: '네 등급의 이름', help: '낮은 것부터 네 개', ex: ['동', '은', '금', '백금'] },
+    { k: 'maker', kind: 'text', label: '새기는 이름', help: '프레스와 작업표에 찍혀요. 안 적으면 봇 이름이에요', ex: '섹터 7 정제소' },
+    { k: 'stamp', kind: 'tpl', label: '이룬 때', help: '명판에 남는 날짜예요. 안 적으면 날짜(시간 체계가 있을 때)나 몇 번째 답인지가 남아요', ex: '{week}주차 {weekday}' },
+    { k: 'mode', kind: 'expr', label: '난이도 변수', help: '어느 난이도에서 이뤘는지 기록에 남고, 업적마다 [이룰 수 있는 난이도]를 정할 수 있어요', ex: 'difficulty' },
+    { k: 'rewards', kind: 'rows', of: 'achievements.reward', label: '등급마다의 보상' },
+    { k: 'keep', kind: 'bool', def: true, label: '다른 채팅에서 이룬 것도 벽에 남기기' },
+    { k: 'sound', kind: 'bool', def: true, label: '알림 소리', help: '카드에 소리를 안 넣어도 나요' },
+    { k: 'sounds', kind: 'obj', of: 'achievements.sounds', label: '내 소리로 바꾸기' },
+  ] },
+  'achievements.item': { title: '업적', f: [
+    { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '영문으로 적어요. 이룬 기록이 이 이름으로 남으니 나중에 바꾸지 마세요', ex: 'first_sale' },
+    { k: 'name', kind: 'text', need: true, label: '이름', ex: '첫 출하' },
+    { k: 'desc', kind: 'text', label: '설명', ex: '만든 것을 처음 내다 팔았다' },
+    { k: 'icon', kind: 'icon', label: '그림', ex: '🚚' },
+    { k: 'tier', kind: 'pick', def: 'bronze', label: '등급', of: GRADES },
+    { k: 'group', kind: 'text', label: '묶음', help: '업적 앱에서 이 이름끼리 모여요', ex: '정제소' },
+    { k: 'when', kind: 'expr', label: '이루는 조건', ex: 'sold > 0' },
+    { k: 'have', kind: 'calc', label: '모으는 값', help: '이 값이 아래의 [채울 만큼]이 되면 이뤄요. 앱에 진행이 보여요', ex: 'fame' },
+    { k: 'count', kind: 'expr', label: '세는 조건', help: '이 조건이 새로 참이 될 때마다 하나씩 세요. [모으는 값]과 같이 못 써요', ex: 'order_done' },
+    { k: 'need', kind: 'calc', label: '채울 만큼', ex: '100' },
+    { k: 'modes', kind: 'names', label: '이룰 수 있는 난이도', help: '비우면 어느 난이도에서나 돼요. 난이도 변수의 값 그대로 적어요', ex: ['어려움'] },
+    { k: 'hidden', kind: 'bool', label: '숨은 업적', help: '이루기 전에는 이름 대신 힌트만 보여요' },
+    { k: 'hint', kind: 'text', label: '힌트', ex: '눈이 오는 날이 좋다고 한다' },
+    { k: 'effects', kind: 'effects', label: '이뤘을 때의 효과' },
+    { k: 'tell', kind: 'tpl', label: '인물에게 알릴 글', help: '안 적으면 설명을 써요', ex: '오늘 공장의 빚을 다 갚았다' },
+  ] },
+  'achievements.reward': { title: '등급 보상', f: [
+    { k: 'tier', kind: 'pick', need: true, label: '등급', of: GRADES },
+    { k: 'effects', kind: 'effects', need: true, label: '효과' },
+  ] },
+  'achievements.sounds': { title: '내 소리', f: [{ k: 'small', kind: 'asset', label: '작은 알림' }, { k: 'big', kind: 'asset', label: '큰 알림' }] },
 
   // ── 라이브 방송 ──
   stream: { title: '라이브 방송', f: [
@@ -409,7 +452,7 @@ const FIELDS = {
 };
 
 /** 최상위 키 → 절. 여기 없는 최상위 키는 이 표가 안 본다 */
-const ROOTS = ['party', 'stream', 'messenger', 'schedule', 'vn', 'statusUI', 'time', 'assets'];
+const ROOTS = ['party', 'stream', 'achievements', 'messenger', 'schedule', 'vn', 'statusUI', 'time', 'assets'];
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 

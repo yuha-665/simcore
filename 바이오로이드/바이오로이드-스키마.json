@@ -102,6 +102,42 @@
       "quiet": true
     },
     {
+      "id": "calm_days",
+      "label": "아무도 안 쓰러진 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "dish_days",
+      "label": "집밥을 먹은 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "cast_best",
+      "label": "가장 큰 방송 후원",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "relief_used",
+      "label": "구제 대출을 받은 횟수",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
+      "quiet": true
+    },
+    {
       "id": "milk",
       "label": "우유",
       "type": "int",
@@ -7586,6 +7622,10 @@
         {
           "set": "relief_calm",
           "expr": "8"
+        },
+        {
+          "set": "relief_used",
+          "expr": "relief_used + 1"
         }
       ]
     },
@@ -9365,6 +9405,14 @@
           "expr": "0"
         },
         {
+          "set": "calm_days",
+          "expr": "((a_in and a_down > 0) or (b_in and b_down > 0) or (c_in and c_down > 0) or (d_in and d_down > 0) or (e_in and e_down > 0) or (f_in and f_down > 0)) ? 0 : calm_days + 1"
+        },
+        {
+          "set": "dish_days",
+          "expr": "dish_days + (ate != \"사료\" and ate != \"—\" ? 1 : 0)"
+        },
+        {
           "set": "fest",
           "expr": "false"
         },
@@ -10036,6 +10084,10 @@
           "expr": "cast_fund + gift"
         },
         {
+          "set": "cast_best",
+          "expr": "max(cast_best, gift)"
+        },
+        {
           "set": "cast_cnt",
           "expr": "cast_cnt + 1"
         }
@@ -10183,6 +10235,440 @@
         ]
       }
     }
+  },
+  "achievements": {
+    "on": true,
+    "small": "plate",
+    "big": "press",
+    "bigFrom": "gold",
+    "tellFrom": "gold",
+    "names": [
+      "동",
+      "은",
+      "금",
+      "사파이어"
+    ],
+    "maker": "섹터 7 정제소",
+    "stamp": "{week}주차 {weekday}요일",
+    "mode": "difficulty",
+    "rewards": [
+      {
+        "tier": "gold",
+        "effects": [
+          {
+            "set": "a_mood",
+            "expr": "a_in ? min(100, a_mood + 5) : a_mood"
+          },
+          {
+            "set": "b_mood",
+            "expr": "b_in ? min(100, b_mood + 5) : b_mood"
+          },
+          {
+            "set": "c_mood",
+            "expr": "c_in ? min(100, c_mood + 5) : c_mood"
+          },
+          {
+            "set": "d_mood",
+            "expr": "d_in ? min(100, d_mood + 5) : d_mood"
+          },
+          {
+            "set": "e_mood",
+            "expr": "e_in ? min(100, e_mood + 5) : e_mood"
+          },
+          {
+            "set": "f_mood",
+            "expr": "f_in ? min(100, f_mood + 5) : f_mood"
+          }
+        ]
+      },
+      {
+        "tier": "top",
+        "effects": [
+          {
+            "set": "a_mood",
+            "expr": "a_in ? min(100, a_mood + 10) : a_mood"
+          },
+          {
+            "set": "b_mood",
+            "expr": "b_in ? min(100, b_mood + 10) : b_mood"
+          },
+          {
+            "set": "c_mood",
+            "expr": "c_in ? min(100, c_mood + 10) : c_mood"
+          },
+          {
+            "set": "d_mood",
+            "expr": "d_in ? min(100, d_mood + 10) : d_mood"
+          },
+          {
+            "set": "e_mood",
+            "expr": "e_in ? min(100, e_mood + 10) : e_mood"
+          },
+          {
+            "set": "f_mood",
+            "expr": "f_in ? min(100, f_mood + 10) : f_mood"
+          }
+        ]
+      }
+    ],
+    "items": [
+      {
+        "id": "first_sale",
+        "name": "첫 출하",
+        "desc": "만든 것을 처음 내다 팔았다",
+        "icon": "🚚",
+        "tier": "bronze",
+        "group": "정제소",
+        "when": "wk_sell > 0"
+      },
+      {
+        "id": "first_order",
+        "name": "약속을 지켰다",
+        "desc": "납품 주문을 처음 다 채웠다",
+        "icon": "📦",
+        "tier": "bronze",
+        "group": "정제소",
+        "when": "order_good != \"없음\" and order_left == 0 and fame >= 10"
+      },
+      {
+        "id": "best_grade",
+        "name": "특급",
+        "desc": "특급이 처음 나왔다",
+        "icon": "✨",
+        "tier": "silver",
+        "group": "정제소",
+        "when": "(a_in and a_res == \"특급\") or (b_in and b_res == \"특급\") or (c_in and c_res == \"특급\") or (d_in and d_res == \"특급\") or (e_in and e_res == \"특급\") or (f_in and f_res == \"특급\")"
+      },
+      {
+        "id": "full_store",
+        "name": "꽉 찬 창고",
+        "desc": "창고 한 칸을 끝까지 채웠다",
+        "icon": "🏚️",
+        "tier": "bronze",
+        "group": "정제소",
+        "when": "milk >= milk_cap or honey >= honey_cap or liquor >= liquor_cap or water >= water_cap or fuel >= fuel_cap"
+      },
+      {
+        "id": "big_week",
+        "name": "큰손",
+        "desc": "한 주에 3,000cr어치를 팔았다",
+        "icon": "💼",
+        "tier": "silver",
+        "group": "정제소",
+        "have": "wk_sell",
+        "need": "3000"
+      },
+      {
+        "id": "rank_union",
+        "name": "조합 인증",
+        "desc": "정제소 등급이 조합 인증이 됐다",
+        "icon": "📜",
+        "tier": "silver",
+        "group": "정제소",
+        "have": "fame",
+        "need": "100"
+      },
+      {
+        "id": "rank_core",
+        "name": "코어까지 간 이름",
+        "desc": "정제소 등급이 코어 납품처가 됐다",
+        "icon": "🏛️",
+        "tier": "gold",
+        "group": "정제소",
+        "have": "fame",
+        "need": "400"
+      },
+      {
+        "id": "one_max",
+        "name": "설비의 끝",
+        "desc": "시설 하나를 끝 단계까지 올렸다",
+        "icon": "🔧",
+        "tier": "silver",
+        "group": "정제소",
+        "when": "upg_refine >= 3 or upg_boiler >= 2 or upg_quarters >= 3 or upg_kitchen >= 3 or upg_store >= 3 or upg_field >= 3 or upg_ranch >= 3 or upg_tank >= 3 or upg_bath >= 3 or upg_lounge >= 3 or upg_made >= 3 or upg_office >= 3 or upg_garage >= 3 or upg_dock >= 3"
+      },
+      {
+        "id": "all_max",
+        "name": "새 공장",
+        "desc": "시설을 모두 끝 단계까지 올렸다",
+        "icon": "🏭",
+        "tier": "gold",
+        "group": "정제소",
+        "have": "upg_refine + upg_boiler + upg_quarters + upg_kitchen + upg_store + upg_field + upg_ranch + upg_tank + upg_bath + upg_lounge + upg_made + upg_office + upg_garage + upg_dock",
+        "need": "41"
+      },
+      {
+        "id": "half_debt",
+        "name": "절반",
+        "desc": "빚을 절반으로 줄였다",
+        "icon": "⚖️",
+        "tier": "silver",
+        "group": "정제소",
+        "have": "max(0, 30000 - debt)",
+        "need": "15000"
+      },
+      {
+        "id": "debt_free",
+        "name": "우리 공장",
+        "desc": "빚을 다 갚았다",
+        "icon": "🔑",
+        "tier": "top",
+        "group": "정제소",
+        "have": "max(0, 30000 - debt)",
+        "need": "30000",
+        "tell": "정제소에 딸려 있던 빚을 마지막 한 푼까지 다 갚았다. 이제 여기는 온전히 우리 공장이다"
+      },
+      {
+        "id": "two",
+        "name": "둘이 되었다",
+        "desc": "배양조에서 두 번째 식구가 깨어났다",
+        "icon": "🧬",
+        "tier": "bronze",
+        "group": "식구",
+        "when": "joined >= 2"
+      },
+      {
+        "id": "four",
+        "name": "북적이는 숙소",
+        "desc": "식구가 넷이 됐다",
+        "icon": "🏠",
+        "tier": "silver",
+        "group": "식구",
+        "have": "joined",
+        "need": "4"
+      },
+      {
+        "id": "everyone",
+        "name": "여섯 개의 방",
+        "desc": "식구 여섯이 다 모였다",
+        "icon": "🛏️",
+        "tier": "gold",
+        "group": "식구",
+        "have": "joined",
+        "need": "6",
+        "tell": "배양조에서 마지막 식구가 깨어나 여섯이 다 모였다"
+      },
+      {
+        "id": "close_one",
+        "name": "마음을 연 사람",
+        "desc": "한 사람과 친밀도 100",
+        "icon": "💗",
+        "tier": "silver",
+        "group": "식구",
+        "have": "max((a_in ? a_int : 0), (b_in ? b_int : 0), (c_in ? c_int : 0), (d_in ? d_int : 0), (e_in ? e_int : 0), (f_in ? f_int : 0))",
+        "need": "100"
+      },
+      {
+        "id": "close_all",
+        "name": "모두의 이름",
+        "desc": "여섯 모두와 친밀도 100",
+        "icon": "👪",
+        "tier": "top",
+        "group": "식구",
+        "have": "(a_in and a_int >= 100 ? 1 : 0) + (b_in and b_int >= 100 ? 1 : 0) + (c_in and c_int >= 100 ? 1 : 0) + (d_in and d_int >= 100 ? 1 : 0) + (e_in and e_int >= 100 ? 1 : 0) + (f_in and f_int >= 100 ? 1 : 0)",
+        "need": "6",
+        "tell": "식구 모두가 매니저에게 마음을 다 열었다"
+      },
+      {
+        "id": "five_s",
+        "name": "다섯 개의 S",
+        "desc": "한 사람의 숙련도가 모두 S",
+        "icon": "🎖️",
+        "tier": "gold",
+        "group": "식구",
+        "have": "max(((a_lv_milk == 6 ? 1 : 0) + (a_lv_honey == 6 ? 1 : 0) + (a_lv_liquor == 6 ? 1 : 0) + (a_lv_water == 6 ? 1 : 0) + (a_lv_fuel == 6 ? 1 : 0)), ((b_lv_milk == 6 ? 1 : 0) + (b_lv_honey == 6 ? 1 : 0) + (b_lv_liquor == 6 ? 1 : 0) + (b_lv_water == 6 ? 1 : 0) + (b_lv_fuel == 6 ? 1 : 0)), ((c_lv_milk == 6 ? 1 : 0) + (c_lv_honey == 6 ? 1 : 0) + (c_lv_liquor == 6 ? 1 : 0) + (c_lv_water == 6 ? 1 : 0) + (c_lv_fuel == 6 ? 1 : 0)), ((d_lv_milk == 6 ? 1 : 0) + (d_lv_honey == 6 ? 1 : 0) + (d_lv_liquor == 6 ? 1 : 0) + (d_lv_water == 6 ? 1 : 0) + (d_lv_fuel == 6 ? 1 : 0)), ((e_lv_milk == 6 ? 1 : 0) + (e_lv_honey == 6 ? 1 : 0) + (e_lv_liquor == 6 ? 1 : 0) + (e_lv_water == 6 ? 1 : 0) + (e_lv_fuel == 6 ? 1 : 0)), ((f_lv_milk == 6 ? 1 : 0) + (f_lv_honey == 6 ? 1 : 0) + (f_lv_liquor == 6 ? 1 : 0) + (f_lv_water == 6 ? 1 : 0) + (f_lv_fuel == 6 ? 1 : 0)))",
+        "need": "5",
+        "tell": "한 사람이 정제소의 모든 일에 더 오를 데가 없는 솜씨를 갖췄다"
+      },
+      {
+        "id": "snacks",
+        "name": "간식 담당",
+        "desc": "간식을 챙겨 준 날이 20일",
+        "icon": "🍮",
+        "tier": "bronze",
+        "group": "식구",
+        "count": "(a_in and a_treat > 0) or (b_in and b_treat > 0) or (c_in and c_treat > 0) or (d_in and d_treat > 0) or (e_in and e_treat > 0) or (f_in and f_treat > 0)",
+        "need": "20"
+      },
+      {
+        "id": "calm",
+        "name": "무탈한 한 달",
+        "desc": "네 주 동안 아무도 안 쓰러졌다",
+        "icon": "🌿",
+        "tier": "silver",
+        "group": "식구",
+        "have": "calm_days",
+        "need": "28"
+      },
+      {
+        "id": "first_spade",
+        "name": "첫 삽",
+        "desc": "마을에 처음 투자했다",
+        "icon": "🧱",
+        "tier": "bronze",
+        "group": "밀브룩",
+        "when": "town_nature + town_leisure + town_life + town_industry >= 1"
+      },
+      {
+        "id": "festival",
+        "name": "축제의 밤",
+        "desc": "밀브룩 축제에 함께 갔다",
+        "icon": "🎪",
+        "tier": "bronze",
+        "group": "밀브룩",
+        "when": "fest"
+      },
+      {
+        "id": "first_snow",
+        "name": "첫눈",
+        "desc": "정제소에서 첫눈을 맞았다",
+        "icon": "❄️",
+        "tier": "bronze",
+        "group": "밀브룩",
+        "when": "snow_seen > 0"
+      },
+      {
+        "id": "all_trips",
+        "name": "열 곳",
+        "desc": "나들이할 곳을 다 가 봤다",
+        "icon": "🗺️",
+        "tier": "silver",
+        "group": "밀브룩",
+        "have": "(been_overlook ? 1 : 0) + (been_lake ? 1 : 0) + (been_forest_trail ? 1 : 0) + (been_riverside ? 1 : 0) + (been_flower_field ? 1 : 0) + (been_beach ? 1 : 0) + (been_campsite ? 1 : 0) + (been_hot_springs ? 1 : 0) + (been_observatory ? 1 : 0) + (been_amusement_park ? 1 : 0)",
+        "need": "10"
+      },
+      {
+        "id": "town_full",
+        "name": "다시 켜진 마을",
+        "desc": "네 구역을 모두 끝까지 키웠다",
+        "icon": "🌆",
+        "tier": "gold",
+        "group": "밀브룩",
+        "have": "town_nature + town_leisure + town_life + town_industry",
+        "need": "20",
+        "tell": "밀브룩의 네 구역이 모두 되살아났다. 마을 사람들도 다 안다"
+      },
+      {
+        "id": "on_air",
+        "name": "온 에어",
+        "desc": "첫 방송을 켰다",
+        "icon": "📡",
+        "tier": "bronze",
+        "group": "방송",
+        "when": "cast_on"
+      },
+      {
+        "id": "trio",
+        "name": "다 같이",
+        "desc": "세 사람 넘게 한 방송에 나왔다",
+        "icon": "🎙️",
+        "tier": "bronze",
+        "group": "방송",
+        "when": "cast_on and cast_with == \"다 같이\" and joined >= 3"
+      },
+      {
+        "id": "jackpot",
+        "name": "대박",
+        "desc": "방송에 대박 후원이 왔다",
+        "icon": "💥",
+        "tier": "silver",
+        "group": "방송",
+        "when": "cast_best >= 60"
+      },
+      {
+        "id": "lounge",
+        "name": "시청자가 꾸민 방",
+        "desc": "방송 목표 여덟 가지를 다 이뤘다",
+        "icon": "🛋️",
+        "tier": "gold",
+        "group": "방송",
+        "have": "cast_goal",
+        "need": "8",
+        "tell": "시청자들이 보내 준 물건으로 휴게실이 가득 찼다"
+      },
+      {
+        "id": "home_meal",
+        "name": "첫 집밥",
+        "desc": "직접 기른 재료로 한 끼를 차렸다",
+        "icon": "🍲",
+        "tier": "bronze",
+        "group": "살림",
+        "when": "dish_days >= 1"
+      },
+      {
+        "id": "meals",
+        "name": "집밥 서른 끼",
+        "desc": "사료 대신 집밥을 먹은 날이 30일",
+        "icon": "👩‍🍳",
+        "tier": "silver",
+        "group": "살림",
+        "have": "dish_days",
+        "need": "30"
+      },
+      {
+        "id": "turkey",
+        "name": "칠면조",
+        "desc": "목장에 칠면조가 왔다",
+        "icon": "🦃",
+        "tier": "silver",
+        "group": "살림",
+        "have": "upg_ranch",
+        "need": "3"
+      },
+      {
+        "id": "stars",
+        "name": "별 보는 밤",
+        "desc": "천문 관측소에서 별을 보고 왔다",
+        "icon": "🔭",
+        "tier": "silver",
+        "group": "살림",
+        "when": "went == \"천문 관측소\""
+      },
+      {
+        "id": "penny",
+        "name": "동전 한 닢",
+        "desc": "소지금이 0이 됐다",
+        "icon": "🪙",
+        "tier": "bronze",
+        "group": "숨은 것",
+        "hidden": true,
+        "hint": "바닥을 봐야 보이는 것도 있다",
+        "when": "credits == 0"
+      },
+      {
+        "id": "snow_bath",
+        "name": "눈 오는 아침의 온천",
+        "desc": "온천에 다녀온 이튿날 눈이 내렸다",
+        "icon": "♨️",
+        "tier": "silver",
+        "group": "숨은 것",
+        "hidden": true,
+        "hint": "눈이 오는 날이 좋다고 한다",
+        "when": "went == \"온천\" and weather == \"눈\""
+      },
+      {
+        "id": "day_off",
+        "name": "아무것도 안 하는 재주",
+        "desc": "둘 넘는 식구가 모두 같은 날 쉬었다",
+        "icon": "🛌",
+        "tier": "silver",
+        "group": "숨은 것",
+        "hidden": true,
+        "hint": "아무것도 안 하는 것도 재주다",
+        "when": "joined >= 2 and (not a_in or a_did == \"휴식\") and (not b_in or b_did == \"휴식\") and (not c_in or c_did == \"휴식\") and (not d_in or d_did == \"휴식\") and (not e_in or e_did == \"휴식\") and (not f_in or f_did == \"휴식\")"
+      },
+      {
+        "id": "own_feet",
+        "name": "제 발로",
+        "desc": "구제 대출 없이 빚을 다 갚았다",
+        "icon": "👢",
+        "tier": "gold",
+        "group": "숨은 것",
+        "hidden": true,
+        "hint": "은행의 도움은 받지 않겠다",
+        "when": "debt == 0 and relief_owed == 0 and relief_used == 0"
+      }
+    ]
   },
   "party": {
     "label": "태블릿",
@@ -11322,6 +11808,13 @@
         "sub": "{(start_who == \"아즈키\" ? \"아즈키 \" + a_ranks : (start_who == \"카나타\" ? \"카나타 \" + b_ranks : (start_who == \"아쿠아\" ? \"아쿠아 \" + c_ranks : (start_who == \"초텐쨩\" ? \"초텐쨩 \" + d_ranks : (start_who == \"슈엔\" ? \"슈엔 \" + e_ranks : (start_who == \"푸리나\" ? \"푸리나 \" + f_ranks : \"\"))))))}",
         "note": "자주 만들수록 오른다. 한 가지에 집중하면 강점이 되고, 안 한 것은 약점으로 남는다.",
         "template": "<div class=\"sct-bds\"><div class=\"sct-bd {a_in ? \"\" : \"sk-off\"}\"><h4>아즈키</h4><b class=\"sct-led sct-led-l {a_ranks == \"SSSSS\" ? \"sct-c-warn\" : \"sct-c-ice\"}\">{a_ranks}</b><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🥛 우유</b><b class=\"sct-led {a_lv_milk == 6 ? \"sct-c-warn\" : (a_lv_milk == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(a_lv_milk == 1 ? \"E\" : (a_lv_milk == 2 ? \"D\" : (a_lv_milk == 3 ? \"C\" : (a_lv_milk == 4 ? \"B\" : (a_lv_milk == 5 ? \"A\" : (a_lv_milk == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (a_lv_milk == 6 ? 1 : a_sk_milk - (a_lv_milk == 1 ? 6 : (a_lv_milk == 2 ? 18 : (a_lv_milk == 3 ? 40 : (a_lv_milk == 4 ? 70 : (a_lv_milk == 5 ? 104 : (a_lv_milk == 6 ? 140 : 0))))))) / max(1, a_lv_milk == 6 ? 1 : (a_lv_milk == 1 ? 18 : (a_lv_milk == 2 ? 40 : (a_lv_milk == 3 ? 70 : (a_lv_milk == 4 ? 104 : (a_lv_milk == 5 ? 140 : (a_lv_milk == 6 ? 141 : 6)))))) - (a_lv_milk == 1 ? 6 : (a_lv_milk == 2 ? 18 : (a_lv_milk == 3 ? 40 : (a_lv_milk == 4 ? 70 : (a_lv_milk == 5 ? 104 : (a_lv_milk == 6 ? 140 : 0)))))))))}%\"></i></div><span>{a_lv_milk == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((a_lv_milk == 1 ? 18 : (a_lv_milk == 2 ? 40 : (a_lv_milk == 3 ? 70 : (a_lv_milk == 4 ? 104 : (a_lv_milk == 5 ? 140 : (a_lv_milk == 6 ? 141 : 6)))))) - a_sk_milk) / 2) + \"일\"}{a_apt != \"없음\" and (a_apt == \"단백\" ? \"우유\" : (a_apt == \"난황\" ? \"꿀\" : (a_apt == \"당분\" ? \"술\" : (a_apt == \"수분\" ? \"식수\" : (a_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"우유\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🍯 꿀</b><b class=\"sct-led {a_lv_honey == 6 ? \"sct-c-warn\" : (a_lv_honey == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(a_lv_honey == 1 ? \"E\" : (a_lv_honey == 2 ? \"D\" : (a_lv_honey == 3 ? \"C\" : (a_lv_honey == 4 ? \"B\" : (a_lv_honey == 5 ? \"A\" : (a_lv_honey == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (a_lv_honey == 6 ? 1 : a_sk_honey - (a_lv_honey == 1 ? 6 : (a_lv_honey == 2 ? 18 : (a_lv_honey == 3 ? 40 : (a_lv_honey == 4 ? 70 : (a_lv_honey == 5 ? 104 : (a_lv_honey == 6 ? 140 : 0))))))) / max(1, a_lv_honey == 6 ? 1 : (a_lv_honey == 1 ? 18 : (a_lv_honey == 2 ? 40 : (a_lv_honey == 3 ? 70 : (a_lv_honey == 4 ? 104 : (a_lv_honey == 5 ? 140 : (a_lv_honey == 6 ? 141 : 6)))))) - (a_lv_honey == 1 ? 6 : (a_lv_honey == 2 ? 18 : (a_lv_honey == 3 ? 40 : (a_lv_honey == 4 ? 70 : (a_lv_honey == 5 ? 104 : (a_lv_honey == 6 ? 140 : 0)))))))))}%\"></i></div><span>{a_lv_honey == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((a_lv_honey == 1 ? 18 : (a_lv_honey == 2 ? 40 : (a_lv_honey == 3 ? 70 : (a_lv_honey == 4 ? 104 : (a_lv_honey == 5 ? 140 : (a_lv_honey == 6 ? 141 : 6)))))) - a_sk_honey) / 2) + \"일\"}{a_apt != \"없음\" and (a_apt == \"단백\" ? \"우유\" : (a_apt == \"난황\" ? \"꿀\" : (a_apt == \"당분\" ? \"술\" : (a_apt == \"수분\" ? \"식수\" : (a_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"꿀\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🍶 술</b><b class=\"sct-led {a_lv_liquor == 6 ? \"sct-c-warn\" : (a_lv_liquor == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(a_lv_liquor == 1 ? \"E\" : (a_lv_liquor == 2 ? \"D\" : (a_lv_liquor == 3 ? \"C\" : (a_lv_liquor == 4 ? \"B\" : (a_lv_liquor == 5 ? \"A\" : (a_lv_liquor == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (a_lv_liquor == 6 ? 1 : a_sk_liquor - (a_lv_liquor == 1 ? 6 : (a_lv_liquor == 2 ? 18 : (a_lv_liquor == 3 ? 40 : (a_lv_liquor == 4 ? 70 : (a_lv_liquor == 5 ? 104 : (a_lv_liquor == 6 ? 140 : 0))))))) / max(1, a_lv_liquor == 6 ? 1 : (a_lv_liquor == 1 ? 18 : (a_lv_liquor == 2 ? 40 : (a_lv_liquor == 3 ? 70 : (a_lv_liquor == 4 ? 104 : (a_lv_liquor == 5 ? 140 : (a_lv_liquor == 6 ? 141 : 6)))))) - (a_lv_liquor == 1 ? 6 : (a_lv_liquor == 2 ? 18 : (a_lv_liquor == 3 ? 40 : (a_lv_liquor == 4 ? 70 : (a_lv_liquor == 5 ? 104 : (a_lv_liquor == 6 ? 140 : 0)))))))))}%\"></i></div><span>{a_lv_liquor == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((a_lv_liquor == 1 ? 18 : (a_lv_liquor == 2 ? 40 : (a_lv_liquor == 3 ? 70 : (a_lv_liquor == 4 ? 104 : (a_lv_liquor == 5 ? 140 : (a_lv_liquor == 6 ? 141 : 6)))))) - a_sk_liquor) / 2) + \"일\"}{a_apt != \"없음\" and (a_apt == \"단백\" ? \"우유\" : (a_apt == \"난황\" ? \"꿀\" : (a_apt == \"당분\" ? \"술\" : (a_apt == \"수분\" ? \"식수\" : (a_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"술\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">💧 식수</b><b class=\"sct-led {a_lv_water == 6 ? \"sct-c-warn\" : (a_lv_water == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(a_lv_water == 1 ? \"E\" : (a_lv_water == 2 ? \"D\" : (a_lv_water == 3 ? \"C\" : (a_lv_water == 4 ? \"B\" : (a_lv_water == 5 ? \"A\" : (a_lv_water == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (a_lv_water == 6 ? 1 : a_sk_water - (a_lv_water == 1 ? 6 : (a_lv_water == 2 ? 18 : (a_lv_water == 3 ? 40 : (a_lv_water == 4 ? 70 : (a_lv_water == 5 ? 104 : (a_lv_water == 6 ? 140 : 0))))))) / max(1, a_lv_water == 6 ? 1 : (a_lv_water == 1 ? 18 : (a_lv_water == 2 ? 40 : (a_lv_water == 3 ? 70 : (a_lv_water == 4 ? 104 : (a_lv_water == 5 ? 140 : (a_lv_water == 6 ? 141 : 6)))))) - (a_lv_water == 1 ? 6 : (a_lv_water == 2 ? 18 : (a_lv_water == 3 ? 40 : (a_lv_water == 4 ? 70 : (a_lv_water == 5 ? 104 : (a_lv_water == 6 ? 140 : 0)))))))))}%\"></i></div><span>{a_lv_water == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((a_lv_water == 1 ? 18 : (a_lv_water == 2 ? 40 : (a_lv_water == 3 ? 70 : (a_lv_water == 4 ? 104 : (a_lv_water == 5 ? 140 : (a_lv_water == 6 ? 141 : 6)))))) - a_sk_water) / 2) + \"일\"}{a_apt != \"없음\" and (a_apt == \"단백\" ? \"우유\" : (a_apt == \"난황\" ? \"꿀\" : (a_apt == \"당분\" ? \"술\" : (a_apt == \"수분\" ? \"식수\" : (a_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"식수\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🪵 연료</b><b class=\"sct-led {a_lv_fuel == 6 ? \"sct-c-warn\" : (a_lv_fuel == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(a_lv_fuel == 1 ? \"E\" : (a_lv_fuel == 2 ? \"D\" : (a_lv_fuel == 3 ? \"C\" : (a_lv_fuel == 4 ? \"B\" : (a_lv_fuel == 5 ? \"A\" : (a_lv_fuel == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (a_lv_fuel == 6 ? 1 : a_sk_fuel - (a_lv_fuel == 1 ? 6 : (a_lv_fuel == 2 ? 18 : (a_lv_fuel == 3 ? 40 : (a_lv_fuel == 4 ? 70 : (a_lv_fuel == 5 ? 104 : (a_lv_fuel == 6 ? 140 : 0))))))) / max(1, a_lv_fuel == 6 ? 1 : (a_lv_fuel == 1 ? 18 : (a_lv_fuel == 2 ? 40 : (a_lv_fuel == 3 ? 70 : (a_lv_fuel == 4 ? 104 : (a_lv_fuel == 5 ? 140 : (a_lv_fuel == 6 ? 141 : 6)))))) - (a_lv_fuel == 1 ? 6 : (a_lv_fuel == 2 ? 18 : (a_lv_fuel == 3 ? 40 : (a_lv_fuel == 4 ? 70 : (a_lv_fuel == 5 ? 104 : (a_lv_fuel == 6 ? 140 : 0)))))))))}%\"></i></div><span>{a_lv_fuel == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((a_lv_fuel == 1 ? 18 : (a_lv_fuel == 2 ? 40 : (a_lv_fuel == 3 ? 70 : (a_lv_fuel == 4 ? 104 : (a_lv_fuel == 5 ? 140 : (a_lv_fuel == 6 ? 141 : 6)))))) - a_sk_fuel) / 2) + \"일\"}{a_apt != \"없음\" and (a_apt == \"단백\" ? \"우유\" : (a_apt == \"난황\" ? \"꿀\" : (a_apt == \"당분\" ? \"술\" : (a_apt == \"수분\" ? \"식수\" : (a_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"연료\" ? \" · 소질\" : \"\"}</span></div></div><div class=\"sct-bd {b_in ? \"\" : \"sk-off\"}\"><h4>카나타</h4><b class=\"sct-led sct-led-l {b_ranks == \"SSSSS\" ? \"sct-c-warn\" : \"sct-c-ice\"}\">{b_ranks}</b><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🥛 우유</b><b class=\"sct-led {b_lv_milk == 6 ? \"sct-c-warn\" : (b_lv_milk == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(b_lv_milk == 1 ? \"E\" : (b_lv_milk == 2 ? \"D\" : (b_lv_milk == 3 ? \"C\" : (b_lv_milk == 4 ? \"B\" : (b_lv_milk == 5 ? \"A\" : (b_lv_milk == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (b_lv_milk == 6 ? 1 : b_sk_milk - (b_lv_milk == 1 ? 6 : (b_lv_milk == 2 ? 18 : (b_lv_milk == 3 ? 40 : (b_lv_milk == 4 ? 70 : (b_lv_milk == 5 ? 104 : (b_lv_milk == 6 ? 140 : 0))))))) / max(1, b_lv_milk == 6 ? 1 : (b_lv_milk == 1 ? 18 : (b_lv_milk == 2 ? 40 : (b_lv_milk == 3 ? 70 : (b_lv_milk == 4 ? 104 : (b_lv_milk == 5 ? 140 : (b_lv_milk == 6 ? 141 : 6)))))) - (b_lv_milk == 1 ? 6 : (b_lv_milk == 2 ? 18 : (b_lv_milk == 3 ? 40 : (b_lv_milk == 4 ? 70 : (b_lv_milk == 5 ? 104 : (b_lv_milk == 6 ? 140 : 0)))))))))}%\"></i></div><span>{b_lv_milk == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((b_lv_milk == 1 ? 18 : (b_lv_milk == 2 ? 40 : (b_lv_milk == 3 ? 70 : (b_lv_milk == 4 ? 104 : (b_lv_milk == 5 ? 140 : (b_lv_milk == 6 ? 141 : 6)))))) - b_sk_milk) / 2) + \"일\"}{b_apt != \"없음\" and (b_apt == \"단백\" ? \"우유\" : (b_apt == \"난황\" ? \"꿀\" : (b_apt == \"당분\" ? \"술\" : (b_apt == \"수분\" ? \"식수\" : (b_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"우유\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🍯 꿀</b><b class=\"sct-led {b_lv_honey == 6 ? \"sct-c-warn\" : (b_lv_honey == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(b_lv_honey == 1 ? \"E\" : (b_lv_honey == 2 ? \"D\" : (b_lv_honey == 3 ? \"C\" : (b_lv_honey == 4 ? \"B\" : (b_lv_honey == 5 ? \"A\" : (b_lv_honey == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (b_lv_honey == 6 ? 1 : b_sk_honey - (b_lv_honey == 1 ? 6 : (b_lv_honey == 2 ? 18 : (b_lv_honey == 3 ? 40 : (b_lv_honey == 4 ? 70 : (b_lv_honey == 5 ? 104 : (b_lv_honey == 6 ? 140 : 0))))))) / max(1, b_lv_honey == 6 ? 1 : (b_lv_honey == 1 ? 18 : (b_lv_honey == 2 ? 40 : (b_lv_honey == 3 ? 70 : (b_lv_honey == 4 ? 104 : (b_lv_honey == 5 ? 140 : (b_lv_honey == 6 ? 141 : 6)))))) - (b_lv_honey == 1 ? 6 : (b_lv_honey == 2 ? 18 : (b_lv_honey == 3 ? 40 : (b_lv_honey == 4 ? 70 : (b_lv_honey == 5 ? 104 : (b_lv_honey == 6 ? 140 : 0)))))))))}%\"></i></div><span>{b_lv_honey == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((b_lv_honey == 1 ? 18 : (b_lv_honey == 2 ? 40 : (b_lv_honey == 3 ? 70 : (b_lv_honey == 4 ? 104 : (b_lv_honey == 5 ? 140 : (b_lv_honey == 6 ? 141 : 6)))))) - b_sk_honey) / 2) + \"일\"}{b_apt != \"없음\" and (b_apt == \"단백\" ? \"우유\" : (b_apt == \"난황\" ? \"꿀\" : (b_apt == \"당분\" ? \"술\" : (b_apt == \"수분\" ? \"식수\" : (b_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"꿀\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🍶 술</b><b class=\"sct-led {b_lv_liquor == 6 ? \"sct-c-warn\" : (b_lv_liquor == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(b_lv_liquor == 1 ? \"E\" : (b_lv_liquor == 2 ? \"D\" : (b_lv_liquor == 3 ? \"C\" : (b_lv_liquor == 4 ? \"B\" : (b_lv_liquor == 5 ? \"A\" : (b_lv_liquor == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (b_lv_liquor == 6 ? 1 : b_sk_liquor - (b_lv_liquor == 1 ? 6 : (b_lv_liquor == 2 ? 18 : (b_lv_liquor == 3 ? 40 : (b_lv_liquor == 4 ? 70 : (b_lv_liquor == 5 ? 104 : (b_lv_liquor == 6 ? 140 : 0))))))) / max(1, b_lv_liquor == 6 ? 1 : (b_lv_liquor == 1 ? 18 : (b_lv_liquor == 2 ? 40 : (b_lv_liquor == 3 ? 70 : (b_lv_liquor == 4 ? 104 : (b_lv_liquor == 5 ? 140 : (b_lv_liquor == 6 ? 141 : 6)))))) - (b_lv_liquor == 1 ? 6 : (b_lv_liquor == 2 ? 18 : (b_lv_liquor == 3 ? 40 : (b_lv_liquor == 4 ? 70 : (b_lv_liquor == 5 ? 104 : (b_lv_liquor == 6 ? 140 : 0)))))))))}%\"></i></div><span>{b_lv_liquor == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((b_lv_liquor == 1 ? 18 : (b_lv_liquor == 2 ? 40 : (b_lv_liquor == 3 ? 70 : (b_lv_liquor == 4 ? 104 : (b_lv_liquor == 5 ? 140 : (b_lv_liquor == 6 ? 141 : 6)))))) - b_sk_liquor) / 2) + \"일\"}{b_apt != \"없음\" and (b_apt == \"단백\" ? \"우유\" : (b_apt == \"난황\" ? \"꿀\" : (b_apt == \"당분\" ? \"술\" : (b_apt == \"수분\" ? \"식수\" : (b_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"술\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">💧 식수</b><b class=\"sct-led {b_lv_water == 6 ? \"sct-c-warn\" : (b_lv_water == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(b_lv_water == 1 ? \"E\" : (b_lv_water == 2 ? \"D\" : (b_lv_water == 3 ? \"C\" : (b_lv_water == 4 ? \"B\" : (b_lv_water == 5 ? \"A\" : (b_lv_water == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (b_lv_water == 6 ? 1 : b_sk_water - (b_lv_water == 1 ? 6 : (b_lv_water == 2 ? 18 : (b_lv_water == 3 ? 40 : (b_lv_water == 4 ? 70 : (b_lv_water == 5 ? 104 : (b_lv_water == 6 ? 140 : 0))))))) / max(1, b_lv_water == 6 ? 1 : (b_lv_water == 1 ? 18 : (b_lv_water == 2 ? 40 : (b_lv_water == 3 ? 70 : (b_lv_water == 4 ? 104 : (b_lv_water == 5 ? 140 : (b_lv_water == 6 ? 141 : 6)))))) - (b_lv_water == 1 ? 6 : (b_lv_water == 2 ? 18 : (b_lv_water == 3 ? 40 : (b_lv_water == 4 ? 70 : (b_lv_water == 5 ? 104 : (b_lv_water == 6 ? 140 : 0)))))))))}%\"></i></div><span>{b_lv_water == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((b_lv_water == 1 ? 18 : (b_lv_water == 2 ? 40 : (b_lv_water == 3 ? 70 : (b_lv_water == 4 ? 104 : (b_lv_water == 5 ? 140 : (b_lv_water == 6 ? 141 : 6)))))) - b_sk_water) / 2) + \"일\"}{b_apt != \"없음\" and (b_apt == \"단백\" ? \"우유\" : (b_apt == \"난황\" ? \"꿀\" : (b_apt == \"당분\" ? \"술\" : (b_apt == \"수분\" ? \"식수\" : (b_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"식수\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🪵 연료</b><b class=\"sct-led {b_lv_fuel == 6 ? \"sct-c-warn\" : (b_lv_fuel == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(b_lv_fuel == 1 ? \"E\" : (b_lv_fuel == 2 ? \"D\" : (b_lv_fuel == 3 ? \"C\" : (b_lv_fuel == 4 ? \"B\" : (b_lv_fuel == 5 ? \"A\" : (b_lv_fuel == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (b_lv_fuel == 6 ? 1 : b_sk_fuel - (b_lv_fuel == 1 ? 6 : (b_lv_fuel == 2 ? 18 : (b_lv_fuel == 3 ? 40 : (b_lv_fuel == 4 ? 70 : (b_lv_fuel == 5 ? 104 : (b_lv_fuel == 6 ? 140 : 0))))))) / max(1, b_lv_fuel == 6 ? 1 : (b_lv_fuel == 1 ? 18 : (b_lv_fuel == 2 ? 40 : (b_lv_fuel == 3 ? 70 : (b_lv_fuel == 4 ? 104 : (b_lv_fuel == 5 ? 140 : (b_lv_fuel == 6 ? 141 : 6)))))) - (b_lv_fuel == 1 ? 6 : (b_lv_fuel == 2 ? 18 : (b_lv_fuel == 3 ? 40 : (b_lv_fuel == 4 ? 70 : (b_lv_fuel == 5 ? 104 : (b_lv_fuel == 6 ? 140 : 0)))))))))}%\"></i></div><span>{b_lv_fuel == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((b_lv_fuel == 1 ? 18 : (b_lv_fuel == 2 ? 40 : (b_lv_fuel == 3 ? 70 : (b_lv_fuel == 4 ? 104 : (b_lv_fuel == 5 ? 140 : (b_lv_fuel == 6 ? 141 : 6)))))) - b_sk_fuel) / 2) + \"일\"}{b_apt != \"없음\" and (b_apt == \"단백\" ? \"우유\" : (b_apt == \"난황\" ? \"꿀\" : (b_apt == \"당분\" ? \"술\" : (b_apt == \"수분\" ? \"식수\" : (b_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"연료\" ? \" · 소질\" : \"\"}</span></div></div><div class=\"sct-bd {c_in ? \"\" : \"sk-off\"}\"><h4>아쿠아</h4><b class=\"sct-led sct-led-l {c_ranks == \"SSSSS\" ? \"sct-c-warn\" : \"sct-c-ice\"}\">{c_ranks}</b><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🥛 우유</b><b class=\"sct-led {c_lv_milk == 6 ? \"sct-c-warn\" : (c_lv_milk == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(c_lv_milk == 1 ? \"E\" : (c_lv_milk == 2 ? \"D\" : (c_lv_milk == 3 ? \"C\" : (c_lv_milk == 4 ? \"B\" : (c_lv_milk == 5 ? \"A\" : (c_lv_milk == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (c_lv_milk == 6 ? 1 : c_sk_milk - (c_lv_milk == 1 ? 6 : (c_lv_milk == 2 ? 18 : (c_lv_milk == 3 ? 40 : (c_lv_milk == 4 ? 70 : (c_lv_milk == 5 ? 104 : (c_lv_milk == 6 ? 140 : 0))))))) / max(1, c_lv_milk == 6 ? 1 : (c_lv_milk == 1 ? 18 : (c_lv_milk == 2 ? 40 : (c_lv_milk == 3 ? 70 : (c_lv_milk == 4 ? 104 : (c_lv_milk == 5 ? 140 : (c_lv_milk == 6 ? 141 : 6)))))) - (c_lv_milk == 1 ? 6 : (c_lv_milk == 2 ? 18 : (c_lv_milk == 3 ? 40 : (c_lv_milk == 4 ? 70 : (c_lv_milk == 5 ? 104 : (c_lv_milk == 6 ? 140 : 0)))))))))}%\"></i></div><span>{c_lv_milk == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((c_lv_milk == 1 ? 18 : (c_lv_milk == 2 ? 40 : (c_lv_milk == 3 ? 70 : (c_lv_milk == 4 ? 104 : (c_lv_milk == 5 ? 140 : (c_lv_milk == 6 ? 141 : 6)))))) - c_sk_milk) / 2) + \"일\"}{c_apt != \"없음\" and (c_apt == \"단백\" ? \"우유\" : (c_apt == \"난황\" ? \"꿀\" : (c_apt == \"당분\" ? \"술\" : (c_apt == \"수분\" ? \"식수\" : (c_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"우유\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🍯 꿀</b><b class=\"sct-led {c_lv_honey == 6 ? \"sct-c-warn\" : (c_lv_honey == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(c_lv_honey == 1 ? \"E\" : (c_lv_honey == 2 ? \"D\" : (c_lv_honey == 3 ? \"C\" : (c_lv_honey == 4 ? \"B\" : (c_lv_honey == 5 ? \"A\" : (c_lv_honey == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (c_lv_honey == 6 ? 1 : c_sk_honey - (c_lv_honey == 1 ? 6 : (c_lv_honey == 2 ? 18 : (c_lv_honey == 3 ? 40 : (c_lv_honey == 4 ? 70 : (c_lv_honey == 5 ? 104 : (c_lv_honey == 6 ? 140 : 0))))))) / max(1, c_lv_honey == 6 ? 1 : (c_lv_honey == 1 ? 18 : (c_lv_honey == 2 ? 40 : (c_lv_honey == 3 ? 70 : (c_lv_honey == 4 ? 104 : (c_lv_honey == 5 ? 140 : (c_lv_honey == 6 ? 141 : 6)))))) - (c_lv_honey == 1 ? 6 : (c_lv_honey == 2 ? 18 : (c_lv_honey == 3 ? 40 : (c_lv_honey == 4 ? 70 : (c_lv_honey == 5 ? 104 : (c_lv_honey == 6 ? 140 : 0)))))))))}%\"></i></div><span>{c_lv_honey == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((c_lv_honey == 1 ? 18 : (c_lv_honey == 2 ? 40 : (c_lv_honey == 3 ? 70 : (c_lv_honey == 4 ? 104 : (c_lv_honey == 5 ? 140 : (c_lv_honey == 6 ? 141 : 6)))))) - c_sk_honey) / 2) + \"일\"}{c_apt != \"없음\" and (c_apt == \"단백\" ? \"우유\" : (c_apt == \"난황\" ? \"꿀\" : (c_apt == \"당분\" ? \"술\" : (c_apt == \"수분\" ? \"식수\" : (c_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"꿀\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🍶 술</b><b class=\"sct-led {c_lv_liquor == 6 ? \"sct-c-warn\" : (c_lv_liquor == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(c_lv_liquor == 1 ? \"E\" : (c_lv_liquor == 2 ? \"D\" : (c_lv_liquor == 3 ? \"C\" : (c_lv_liquor == 4 ? \"B\" : (c_lv_liquor == 5 ? \"A\" : (c_lv_liquor == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (c_lv_liquor == 6 ? 1 : c_sk_liquor - (c_lv_liquor == 1 ? 6 : (c_lv_liquor == 2 ? 18 : (c_lv_liquor == 3 ? 40 : (c_lv_liquor == 4 ? 70 : (c_lv_liquor == 5 ? 104 : (c_lv_liquor == 6 ? 140 : 0))))))) / max(1, c_lv_liquor == 6 ? 1 : (c_lv_liquor == 1 ? 18 : (c_lv_liquor == 2 ? 40 : (c_lv_liquor == 3 ? 70 : (c_lv_liquor == 4 ? 104 : (c_lv_liquor == 5 ? 140 : (c_lv_liquor == 6 ? 141 : 6)))))) - (c_lv_liquor == 1 ? 6 : (c_lv_liquor == 2 ? 18 : (c_lv_liquor == 3 ? 40 : (c_lv_liquor == 4 ? 70 : (c_lv_liquor == 5 ? 104 : (c_lv_liquor == 6 ? 140 : 0)))))))))}%\"></i></div><span>{c_lv_liquor == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((c_lv_liquor == 1 ? 18 : (c_lv_liquor == 2 ? 40 : (c_lv_liquor == 3 ? 70 : (c_lv_liquor == 4 ? 104 : (c_lv_liquor == 5 ? 140 : (c_lv_liquor == 6 ? 141 : 6)))))) - c_sk_liquor) / 2) + \"일\"}{c_apt != \"없음\" and (c_apt == \"단백\" ? \"우유\" : (c_apt == \"난황\" ? \"꿀\" : (c_apt == \"당분\" ? \"술\" : (c_apt == \"수분\" ? \"식수\" : (c_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"술\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">💧 식수</b><b class=\"sct-led {c_lv_water == 6 ? \"sct-c-warn\" : (c_lv_water == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(c_lv_water == 1 ? \"E\" : (c_lv_water == 2 ? \"D\" : (c_lv_water == 3 ? \"C\" : (c_lv_water == 4 ? \"B\" : (c_lv_water == 5 ? \"A\" : (c_lv_water == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (c_lv_water == 6 ? 1 : c_sk_water - (c_lv_water == 1 ? 6 : (c_lv_water == 2 ? 18 : (c_lv_water == 3 ? 40 : (c_lv_water == 4 ? 70 : (c_lv_water == 5 ? 104 : (c_lv_water == 6 ? 140 : 0))))))) / max(1, c_lv_water == 6 ? 1 : (c_lv_water == 1 ? 18 : (c_lv_water == 2 ? 40 : (c_lv_water == 3 ? 70 : (c_lv_water == 4 ? 104 : (c_lv_water == 5 ? 140 : (c_lv_water == 6 ? 141 : 6)))))) - (c_lv_water == 1 ? 6 : (c_lv_water == 2 ? 18 : (c_lv_water == 3 ? 40 : (c_lv_water == 4 ? 70 : (c_lv_water == 5 ? 104 : (c_lv_water == 6 ? 140 : 0)))))))))}%\"></i></div><span>{c_lv_water == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((c_lv_water == 1 ? 18 : (c_lv_water == 2 ? 40 : (c_lv_water == 3 ? 70 : (c_lv_water == 4 ? 104 : (c_lv_water == 5 ? 140 : (c_lv_water == 6 ? 141 : 6)))))) - c_sk_water) / 2) + \"일\"}{c_apt != \"없음\" and (c_apt == \"단백\" ? \"우유\" : (c_apt == \"난황\" ? \"꿀\" : (c_apt == \"당분\" ? \"술\" : (c_apt == \"수분\" ? \"식수\" : (c_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"식수\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🪵 연료</b><b class=\"sct-led {c_lv_fuel == 6 ? \"sct-c-warn\" : (c_lv_fuel == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(c_lv_fuel == 1 ? \"E\" : (c_lv_fuel == 2 ? \"D\" : (c_lv_fuel == 3 ? \"C\" : (c_lv_fuel == 4 ? \"B\" : (c_lv_fuel == 5 ? \"A\" : (c_lv_fuel == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (c_lv_fuel == 6 ? 1 : c_sk_fuel - (c_lv_fuel == 1 ? 6 : (c_lv_fuel == 2 ? 18 : (c_lv_fuel == 3 ? 40 : (c_lv_fuel == 4 ? 70 : (c_lv_fuel == 5 ? 104 : (c_lv_fuel == 6 ? 140 : 0))))))) / max(1, c_lv_fuel == 6 ? 1 : (c_lv_fuel == 1 ? 18 : (c_lv_fuel == 2 ? 40 : (c_lv_fuel == 3 ? 70 : (c_lv_fuel == 4 ? 104 : (c_lv_fuel == 5 ? 140 : (c_lv_fuel == 6 ? 141 : 6)))))) - (c_lv_fuel == 1 ? 6 : (c_lv_fuel == 2 ? 18 : (c_lv_fuel == 3 ? 40 : (c_lv_fuel == 4 ? 70 : (c_lv_fuel == 5 ? 104 : (c_lv_fuel == 6 ? 140 : 0)))))))))}%\"></i></div><span>{c_lv_fuel == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((c_lv_fuel == 1 ? 18 : (c_lv_fuel == 2 ? 40 : (c_lv_fuel == 3 ? 70 : (c_lv_fuel == 4 ? 104 : (c_lv_fuel == 5 ? 140 : (c_lv_fuel == 6 ? 141 : 6)))))) - c_sk_fuel) / 2) + \"일\"}{c_apt != \"없음\" and (c_apt == \"단백\" ? \"우유\" : (c_apt == \"난황\" ? \"꿀\" : (c_apt == \"당분\" ? \"술\" : (c_apt == \"수분\" ? \"식수\" : (c_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"연료\" ? \" · 소질\" : \"\"}</span></div></div><div class=\"sct-bd {d_in ? \"\" : \"sk-off\"}\"><h4>초텐쨩</h4><b class=\"sct-led sct-led-l {d_ranks == \"SSSSS\" ? \"sct-c-warn\" : \"sct-c-ice\"}\">{d_ranks}</b><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🥛 우유</b><b class=\"sct-led {d_lv_milk == 6 ? \"sct-c-warn\" : (d_lv_milk == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(d_lv_milk == 1 ? \"E\" : (d_lv_milk == 2 ? \"D\" : (d_lv_milk == 3 ? \"C\" : (d_lv_milk == 4 ? \"B\" : (d_lv_milk == 5 ? \"A\" : (d_lv_milk == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (d_lv_milk == 6 ? 1 : d_sk_milk - (d_lv_milk == 1 ? 6 : (d_lv_milk == 2 ? 18 : (d_lv_milk == 3 ? 40 : (d_lv_milk == 4 ? 70 : (d_lv_milk == 5 ? 104 : (d_lv_milk == 6 ? 140 : 0))))))) / max(1, d_lv_milk == 6 ? 1 : (d_lv_milk == 1 ? 18 : (d_lv_milk == 2 ? 40 : (d_lv_milk == 3 ? 70 : (d_lv_milk == 4 ? 104 : (d_lv_milk == 5 ? 140 : (d_lv_milk == 6 ? 141 : 6)))))) - (d_lv_milk == 1 ? 6 : (d_lv_milk == 2 ? 18 : (d_lv_milk == 3 ? 40 : (d_lv_milk == 4 ? 70 : (d_lv_milk == 5 ? 104 : (d_lv_milk == 6 ? 140 : 0)))))))))}%\"></i></div><span>{d_lv_milk == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((d_lv_milk == 1 ? 18 : (d_lv_milk == 2 ? 40 : (d_lv_milk == 3 ? 70 : (d_lv_milk == 4 ? 104 : (d_lv_milk == 5 ? 140 : (d_lv_milk == 6 ? 141 : 6)))))) - d_sk_milk) / 2) + \"일\"}{d_apt != \"없음\" and (d_apt == \"단백\" ? \"우유\" : (d_apt == \"난황\" ? \"꿀\" : (d_apt == \"당분\" ? \"술\" : (d_apt == \"수분\" ? \"식수\" : (d_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"우유\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🍯 꿀</b><b class=\"sct-led {d_lv_honey == 6 ? \"sct-c-warn\" : (d_lv_honey == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(d_lv_honey == 1 ? \"E\" : (d_lv_honey == 2 ? \"D\" : (d_lv_honey == 3 ? \"C\" : (d_lv_honey == 4 ? \"B\" : (d_lv_honey == 5 ? \"A\" : (d_lv_honey == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (d_lv_honey == 6 ? 1 : d_sk_honey - (d_lv_honey == 1 ? 6 : (d_lv_honey == 2 ? 18 : (d_lv_honey == 3 ? 40 : (d_lv_honey == 4 ? 70 : (d_lv_honey == 5 ? 104 : (d_lv_honey == 6 ? 140 : 0))))))) / max(1, d_lv_honey == 6 ? 1 : (d_lv_honey == 1 ? 18 : (d_lv_honey == 2 ? 40 : (d_lv_honey == 3 ? 70 : (d_lv_honey == 4 ? 104 : (d_lv_honey == 5 ? 140 : (d_lv_honey == 6 ? 141 : 6)))))) - (d_lv_honey == 1 ? 6 : (d_lv_honey == 2 ? 18 : (d_lv_honey == 3 ? 40 : (d_lv_honey == 4 ? 70 : (d_lv_honey == 5 ? 104 : (d_lv_honey == 6 ? 140 : 0)))))))))}%\"></i></div><span>{d_lv_honey == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((d_lv_honey == 1 ? 18 : (d_lv_honey == 2 ? 40 : (d_lv_honey == 3 ? 70 : (d_lv_honey == 4 ? 104 : (d_lv_honey == 5 ? 140 : (d_lv_honey == 6 ? 141 : 6)))))) - d_sk_honey) / 2) + \"일\"}{d_apt != \"없음\" and (d_apt == \"단백\" ? \"우유\" : (d_apt == \"난황\" ? \"꿀\" : (d_apt == \"당분\" ? \"술\" : (d_apt == \"수분\" ? \"식수\" : (d_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"꿀\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🍶 술</b><b class=\"sct-led {d_lv_liquor == 6 ? \"sct-c-warn\" : (d_lv_liquor == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(d_lv_liquor == 1 ? \"E\" : (d_lv_liquor == 2 ? \"D\" : (d_lv_liquor == 3 ? \"C\" : (d_lv_liquor == 4 ? \"B\" : (d_lv_liquor == 5 ? \"A\" : (d_lv_liquor == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (d_lv_liquor == 6 ? 1 : d_sk_liquor - (d_lv_liquor == 1 ? 6 : (d_lv_liquor == 2 ? 18 : (d_lv_liquor == 3 ? 40 : (d_lv_liquor == 4 ? 70 : (d_lv_liquor == 5 ? 104 : (d_lv_liquor == 6 ? 140 : 0))))))) / max(1, d_lv_liquor == 6 ? 1 : (d_lv_liquor == 1 ? 18 : (d_lv_liquor == 2 ? 40 : (d_lv_liquor == 3 ? 70 : (d_lv_liquor == 4 ? 104 : (d_lv_liquor == 5 ? 140 : (d_lv_liquor == 6 ? 141 : 6)))))) - (d_lv_liquor == 1 ? 6 : (d_lv_liquor == 2 ? 18 : (d_lv_liquor == 3 ? 40 : (d_lv_liquor == 4 ? 70 : (d_lv_liquor == 5 ? 104 : (d_lv_liquor == 6 ? 140 : 0)))))))))}%\"></i></div><span>{d_lv_liquor == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((d_lv_liquor == 1 ? 18 : (d_lv_liquor == 2 ? 40 : (d_lv_liquor == 3 ? 70 : (d_lv_liquor == 4 ? 104 : (d_lv_liquor == 5 ? 140 : (d_lv_liquor == 6 ? 141 : 6)))))) - d_sk_liquor) / 2) + \"일\"}{d_apt != \"없음\" and (d_apt == \"단백\" ? \"우유\" : (d_apt == \"난황\" ? \"꿀\" : (d_apt == \"당분\" ? \"술\" : (d_apt == \"수분\" ? \"식수\" : (d_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"술\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">💧 식수</b><b class=\"sct-led {d_lv_water == 6 ? \"sct-c-warn\" : (d_lv_water == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(d_lv_water == 1 ? \"E\" : (d_lv_water == 2 ? \"D\" : (d_lv_water == 3 ? \"C\" : (d_lv_water == 4 ? \"B\" : (d_lv_water == 5 ? \"A\" : (d_lv_water == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (d_lv_water == 6 ? 1 : d_sk_water - (d_lv_water == 1 ? 6 : (d_lv_water == 2 ? 18 : (d_lv_water == 3 ? 40 : (d_lv_water == 4 ? 70 : (d_lv_water == 5 ? 104 : (d_lv_water == 6 ? 140 : 0))))))) / max(1, d_lv_water == 6 ? 1 : (d_lv_water == 1 ? 18 : (d_lv_water == 2 ? 40 : (d_lv_water == 3 ? 70 : (d_lv_water == 4 ? 104 : (d_lv_water == 5 ? 140 : (d_lv_water == 6 ? 141 : 6)))))) - (d_lv_water == 1 ? 6 : (d_lv_water == 2 ? 18 : (d_lv_water == 3 ? 40 : (d_lv_water == 4 ? 70 : (d_lv_water == 5 ? 104 : (d_lv_water == 6 ? 140 : 0)))))))))}%\"></i></div><span>{d_lv_water == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((d_lv_water == 1 ? 18 : (d_lv_water == 2 ? 40 : (d_lv_water == 3 ? 70 : (d_lv_water == 4 ? 104 : (d_lv_water == 5 ? 140 : (d_lv_water == 6 ? 141 : 6)))))) - d_sk_water) / 2) + \"일\"}{d_apt != \"없음\" and (d_apt == \"단백\" ? \"우유\" : (d_apt == \"난황\" ? \"꿀\" : (d_apt == \"당분\" ? \"술\" : (d_apt == \"수분\" ? \"식수\" : (d_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"식수\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🪵 연료</b><b class=\"sct-led {d_lv_fuel == 6 ? \"sct-c-warn\" : (d_lv_fuel == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(d_lv_fuel == 1 ? \"E\" : (d_lv_fuel == 2 ? \"D\" : (d_lv_fuel == 3 ? \"C\" : (d_lv_fuel == 4 ? \"B\" : (d_lv_fuel == 5 ? \"A\" : (d_lv_fuel == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (d_lv_fuel == 6 ? 1 : d_sk_fuel - (d_lv_fuel == 1 ? 6 : (d_lv_fuel == 2 ? 18 : (d_lv_fuel == 3 ? 40 : (d_lv_fuel == 4 ? 70 : (d_lv_fuel == 5 ? 104 : (d_lv_fuel == 6 ? 140 : 0))))))) / max(1, d_lv_fuel == 6 ? 1 : (d_lv_fuel == 1 ? 18 : (d_lv_fuel == 2 ? 40 : (d_lv_fuel == 3 ? 70 : (d_lv_fuel == 4 ? 104 : (d_lv_fuel == 5 ? 140 : (d_lv_fuel == 6 ? 141 : 6)))))) - (d_lv_fuel == 1 ? 6 : (d_lv_fuel == 2 ? 18 : (d_lv_fuel == 3 ? 40 : (d_lv_fuel == 4 ? 70 : (d_lv_fuel == 5 ? 104 : (d_lv_fuel == 6 ? 140 : 0)))))))))}%\"></i></div><span>{d_lv_fuel == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((d_lv_fuel == 1 ? 18 : (d_lv_fuel == 2 ? 40 : (d_lv_fuel == 3 ? 70 : (d_lv_fuel == 4 ? 104 : (d_lv_fuel == 5 ? 140 : (d_lv_fuel == 6 ? 141 : 6)))))) - d_sk_fuel) / 2) + \"일\"}{d_apt != \"없음\" and (d_apt == \"단백\" ? \"우유\" : (d_apt == \"난황\" ? \"꿀\" : (d_apt == \"당분\" ? \"술\" : (d_apt == \"수분\" ? \"식수\" : (d_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"연료\" ? \" · 소질\" : \"\"}</span></div></div><div class=\"sct-bd {e_in ? \"\" : \"sk-off\"}\"><h4>슈엔</h4><b class=\"sct-led sct-led-l {e_ranks == \"SSSSS\" ? \"sct-c-warn\" : \"sct-c-ice\"}\">{e_ranks}</b><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🥛 우유</b><b class=\"sct-led {e_lv_milk == 6 ? \"sct-c-warn\" : (e_lv_milk == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(e_lv_milk == 1 ? \"E\" : (e_lv_milk == 2 ? \"D\" : (e_lv_milk == 3 ? \"C\" : (e_lv_milk == 4 ? \"B\" : (e_lv_milk == 5 ? \"A\" : (e_lv_milk == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (e_lv_milk == 6 ? 1 : e_sk_milk - (e_lv_milk == 1 ? 6 : (e_lv_milk == 2 ? 18 : (e_lv_milk == 3 ? 40 : (e_lv_milk == 4 ? 70 : (e_lv_milk == 5 ? 104 : (e_lv_milk == 6 ? 140 : 0))))))) / max(1, e_lv_milk == 6 ? 1 : (e_lv_milk == 1 ? 18 : (e_lv_milk == 2 ? 40 : (e_lv_milk == 3 ? 70 : (e_lv_milk == 4 ? 104 : (e_lv_milk == 5 ? 140 : (e_lv_milk == 6 ? 141 : 6)))))) - (e_lv_milk == 1 ? 6 : (e_lv_milk == 2 ? 18 : (e_lv_milk == 3 ? 40 : (e_lv_milk == 4 ? 70 : (e_lv_milk == 5 ? 104 : (e_lv_milk == 6 ? 140 : 0)))))))))}%\"></i></div><span>{e_lv_milk == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((e_lv_milk == 1 ? 18 : (e_lv_milk == 2 ? 40 : (e_lv_milk == 3 ? 70 : (e_lv_milk == 4 ? 104 : (e_lv_milk == 5 ? 140 : (e_lv_milk == 6 ? 141 : 6)))))) - e_sk_milk) / 2) + \"일\"}{e_apt != \"없음\" and (e_apt == \"단백\" ? \"우유\" : (e_apt == \"난황\" ? \"꿀\" : (e_apt == \"당분\" ? \"술\" : (e_apt == \"수분\" ? \"식수\" : (e_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"우유\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🍯 꿀</b><b class=\"sct-led {e_lv_honey == 6 ? \"sct-c-warn\" : (e_lv_honey == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(e_lv_honey == 1 ? \"E\" : (e_lv_honey == 2 ? \"D\" : (e_lv_honey == 3 ? \"C\" : (e_lv_honey == 4 ? \"B\" : (e_lv_honey == 5 ? \"A\" : (e_lv_honey == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (e_lv_honey == 6 ? 1 : e_sk_honey - (e_lv_honey == 1 ? 6 : (e_lv_honey == 2 ? 18 : (e_lv_honey == 3 ? 40 : (e_lv_honey == 4 ? 70 : (e_lv_honey == 5 ? 104 : (e_lv_honey == 6 ? 140 : 0))))))) / max(1, e_lv_honey == 6 ? 1 : (e_lv_honey == 1 ? 18 : (e_lv_honey == 2 ? 40 : (e_lv_honey == 3 ? 70 : (e_lv_honey == 4 ? 104 : (e_lv_honey == 5 ? 140 : (e_lv_honey == 6 ? 141 : 6)))))) - (e_lv_honey == 1 ? 6 : (e_lv_honey == 2 ? 18 : (e_lv_honey == 3 ? 40 : (e_lv_honey == 4 ? 70 : (e_lv_honey == 5 ? 104 : (e_lv_honey == 6 ? 140 : 0)))))))))}%\"></i></div><span>{e_lv_honey == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((e_lv_honey == 1 ? 18 : (e_lv_honey == 2 ? 40 : (e_lv_honey == 3 ? 70 : (e_lv_honey == 4 ? 104 : (e_lv_honey == 5 ? 140 : (e_lv_honey == 6 ? 141 : 6)))))) - e_sk_honey) / 2) + \"일\"}{e_apt != \"없음\" and (e_apt == \"단백\" ? \"우유\" : (e_apt == \"난황\" ? \"꿀\" : (e_apt == \"당분\" ? \"술\" : (e_apt == \"수분\" ? \"식수\" : (e_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"꿀\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🍶 술</b><b class=\"sct-led {e_lv_liquor == 6 ? \"sct-c-warn\" : (e_lv_liquor == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(e_lv_liquor == 1 ? \"E\" : (e_lv_liquor == 2 ? \"D\" : (e_lv_liquor == 3 ? \"C\" : (e_lv_liquor == 4 ? \"B\" : (e_lv_liquor == 5 ? \"A\" : (e_lv_liquor == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (e_lv_liquor == 6 ? 1 : e_sk_liquor - (e_lv_liquor == 1 ? 6 : (e_lv_liquor == 2 ? 18 : (e_lv_liquor == 3 ? 40 : (e_lv_liquor == 4 ? 70 : (e_lv_liquor == 5 ? 104 : (e_lv_liquor == 6 ? 140 : 0))))))) / max(1, e_lv_liquor == 6 ? 1 : (e_lv_liquor == 1 ? 18 : (e_lv_liquor == 2 ? 40 : (e_lv_liquor == 3 ? 70 : (e_lv_liquor == 4 ? 104 : (e_lv_liquor == 5 ? 140 : (e_lv_liquor == 6 ? 141 : 6)))))) - (e_lv_liquor == 1 ? 6 : (e_lv_liquor == 2 ? 18 : (e_lv_liquor == 3 ? 40 : (e_lv_liquor == 4 ? 70 : (e_lv_liquor == 5 ? 104 : (e_lv_liquor == 6 ? 140 : 0)))))))))}%\"></i></div><span>{e_lv_liquor == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((e_lv_liquor == 1 ? 18 : (e_lv_liquor == 2 ? 40 : (e_lv_liquor == 3 ? 70 : (e_lv_liquor == 4 ? 104 : (e_lv_liquor == 5 ? 140 : (e_lv_liquor == 6 ? 141 : 6)))))) - e_sk_liquor) / 2) + \"일\"}{e_apt != \"없음\" and (e_apt == \"단백\" ? \"우유\" : (e_apt == \"난황\" ? \"꿀\" : (e_apt == \"당분\" ? \"술\" : (e_apt == \"수분\" ? \"식수\" : (e_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"술\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">💧 식수</b><b class=\"sct-led {e_lv_water == 6 ? \"sct-c-warn\" : (e_lv_water == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(e_lv_water == 1 ? \"E\" : (e_lv_water == 2 ? \"D\" : (e_lv_water == 3 ? \"C\" : (e_lv_water == 4 ? \"B\" : (e_lv_water == 5 ? \"A\" : (e_lv_water == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (e_lv_water == 6 ? 1 : e_sk_water - (e_lv_water == 1 ? 6 : (e_lv_water == 2 ? 18 : (e_lv_water == 3 ? 40 : (e_lv_water == 4 ? 70 : (e_lv_water == 5 ? 104 : (e_lv_water == 6 ? 140 : 0))))))) / max(1, e_lv_water == 6 ? 1 : (e_lv_water == 1 ? 18 : (e_lv_water == 2 ? 40 : (e_lv_water == 3 ? 70 : (e_lv_water == 4 ? 104 : (e_lv_water == 5 ? 140 : (e_lv_water == 6 ? 141 : 6)))))) - (e_lv_water == 1 ? 6 : (e_lv_water == 2 ? 18 : (e_lv_water == 3 ? 40 : (e_lv_water == 4 ? 70 : (e_lv_water == 5 ? 104 : (e_lv_water == 6 ? 140 : 0)))))))))}%\"></i></div><span>{e_lv_water == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((e_lv_water == 1 ? 18 : (e_lv_water == 2 ? 40 : (e_lv_water == 3 ? 70 : (e_lv_water == 4 ? 104 : (e_lv_water == 5 ? 140 : (e_lv_water == 6 ? 141 : 6)))))) - e_sk_water) / 2) + \"일\"}{e_apt != \"없음\" and (e_apt == \"단백\" ? \"우유\" : (e_apt == \"난황\" ? \"꿀\" : (e_apt == \"당분\" ? \"술\" : (e_apt == \"수분\" ? \"식수\" : (e_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"식수\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🪵 연료</b><b class=\"sct-led {e_lv_fuel == 6 ? \"sct-c-warn\" : (e_lv_fuel == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(e_lv_fuel == 1 ? \"E\" : (e_lv_fuel == 2 ? \"D\" : (e_lv_fuel == 3 ? \"C\" : (e_lv_fuel == 4 ? \"B\" : (e_lv_fuel == 5 ? \"A\" : (e_lv_fuel == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (e_lv_fuel == 6 ? 1 : e_sk_fuel - (e_lv_fuel == 1 ? 6 : (e_lv_fuel == 2 ? 18 : (e_lv_fuel == 3 ? 40 : (e_lv_fuel == 4 ? 70 : (e_lv_fuel == 5 ? 104 : (e_lv_fuel == 6 ? 140 : 0))))))) / max(1, e_lv_fuel == 6 ? 1 : (e_lv_fuel == 1 ? 18 : (e_lv_fuel == 2 ? 40 : (e_lv_fuel == 3 ? 70 : (e_lv_fuel == 4 ? 104 : (e_lv_fuel == 5 ? 140 : (e_lv_fuel == 6 ? 141 : 6)))))) - (e_lv_fuel == 1 ? 6 : (e_lv_fuel == 2 ? 18 : (e_lv_fuel == 3 ? 40 : (e_lv_fuel == 4 ? 70 : (e_lv_fuel == 5 ? 104 : (e_lv_fuel == 6 ? 140 : 0)))))))))}%\"></i></div><span>{e_lv_fuel == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((e_lv_fuel == 1 ? 18 : (e_lv_fuel == 2 ? 40 : (e_lv_fuel == 3 ? 70 : (e_lv_fuel == 4 ? 104 : (e_lv_fuel == 5 ? 140 : (e_lv_fuel == 6 ? 141 : 6)))))) - e_sk_fuel) / 2) + \"일\"}{e_apt != \"없음\" and (e_apt == \"단백\" ? \"우유\" : (e_apt == \"난황\" ? \"꿀\" : (e_apt == \"당분\" ? \"술\" : (e_apt == \"수분\" ? \"식수\" : (e_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"연료\" ? \" · 소질\" : \"\"}</span></div></div><div class=\"sct-bd {f_in ? \"\" : \"sk-off\"}\"><h4>푸리나</h4><b class=\"sct-led sct-led-l {f_ranks == \"SSSSS\" ? \"sct-c-warn\" : \"sct-c-ice\"}\">{f_ranks}</b><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🥛 우유</b><b class=\"sct-led {f_lv_milk == 6 ? \"sct-c-warn\" : (f_lv_milk == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(f_lv_milk == 1 ? \"E\" : (f_lv_milk == 2 ? \"D\" : (f_lv_milk == 3 ? \"C\" : (f_lv_milk == 4 ? \"B\" : (f_lv_milk == 5 ? \"A\" : (f_lv_milk == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (f_lv_milk == 6 ? 1 : f_sk_milk - (f_lv_milk == 1 ? 6 : (f_lv_milk == 2 ? 18 : (f_lv_milk == 3 ? 40 : (f_lv_milk == 4 ? 70 : (f_lv_milk == 5 ? 104 : (f_lv_milk == 6 ? 140 : 0))))))) / max(1, f_lv_milk == 6 ? 1 : (f_lv_milk == 1 ? 18 : (f_lv_milk == 2 ? 40 : (f_lv_milk == 3 ? 70 : (f_lv_milk == 4 ? 104 : (f_lv_milk == 5 ? 140 : (f_lv_milk == 6 ? 141 : 6)))))) - (f_lv_milk == 1 ? 6 : (f_lv_milk == 2 ? 18 : (f_lv_milk == 3 ? 40 : (f_lv_milk == 4 ? 70 : (f_lv_milk == 5 ? 104 : (f_lv_milk == 6 ? 140 : 0)))))))))}%\"></i></div><span>{f_lv_milk == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((f_lv_milk == 1 ? 18 : (f_lv_milk == 2 ? 40 : (f_lv_milk == 3 ? 70 : (f_lv_milk == 4 ? 104 : (f_lv_milk == 5 ? 140 : (f_lv_milk == 6 ? 141 : 6)))))) - f_sk_milk) / 2) + \"일\"}{f_apt != \"없음\" and (f_apt == \"단백\" ? \"우유\" : (f_apt == \"난황\" ? \"꿀\" : (f_apt == \"당분\" ? \"술\" : (f_apt == \"수분\" ? \"식수\" : (f_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"우유\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🍯 꿀</b><b class=\"sct-led {f_lv_honey == 6 ? \"sct-c-warn\" : (f_lv_honey == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(f_lv_honey == 1 ? \"E\" : (f_lv_honey == 2 ? \"D\" : (f_lv_honey == 3 ? \"C\" : (f_lv_honey == 4 ? \"B\" : (f_lv_honey == 5 ? \"A\" : (f_lv_honey == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (f_lv_honey == 6 ? 1 : f_sk_honey - (f_lv_honey == 1 ? 6 : (f_lv_honey == 2 ? 18 : (f_lv_honey == 3 ? 40 : (f_lv_honey == 4 ? 70 : (f_lv_honey == 5 ? 104 : (f_lv_honey == 6 ? 140 : 0))))))) / max(1, f_lv_honey == 6 ? 1 : (f_lv_honey == 1 ? 18 : (f_lv_honey == 2 ? 40 : (f_lv_honey == 3 ? 70 : (f_lv_honey == 4 ? 104 : (f_lv_honey == 5 ? 140 : (f_lv_honey == 6 ? 141 : 6)))))) - (f_lv_honey == 1 ? 6 : (f_lv_honey == 2 ? 18 : (f_lv_honey == 3 ? 40 : (f_lv_honey == 4 ? 70 : (f_lv_honey == 5 ? 104 : (f_lv_honey == 6 ? 140 : 0)))))))))}%\"></i></div><span>{f_lv_honey == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((f_lv_honey == 1 ? 18 : (f_lv_honey == 2 ? 40 : (f_lv_honey == 3 ? 70 : (f_lv_honey == 4 ? 104 : (f_lv_honey == 5 ? 140 : (f_lv_honey == 6 ? 141 : 6)))))) - f_sk_honey) / 2) + \"일\"}{f_apt != \"없음\" and (f_apt == \"단백\" ? \"우유\" : (f_apt == \"난황\" ? \"꿀\" : (f_apt == \"당분\" ? \"술\" : (f_apt == \"수분\" ? \"식수\" : (f_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"꿀\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🍶 술</b><b class=\"sct-led {f_lv_liquor == 6 ? \"sct-c-warn\" : (f_lv_liquor == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(f_lv_liquor == 1 ? \"E\" : (f_lv_liquor == 2 ? \"D\" : (f_lv_liquor == 3 ? \"C\" : (f_lv_liquor == 4 ? \"B\" : (f_lv_liquor == 5 ? \"A\" : (f_lv_liquor == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (f_lv_liquor == 6 ? 1 : f_sk_liquor - (f_lv_liquor == 1 ? 6 : (f_lv_liquor == 2 ? 18 : (f_lv_liquor == 3 ? 40 : (f_lv_liquor == 4 ? 70 : (f_lv_liquor == 5 ? 104 : (f_lv_liquor == 6 ? 140 : 0))))))) / max(1, f_lv_liquor == 6 ? 1 : (f_lv_liquor == 1 ? 18 : (f_lv_liquor == 2 ? 40 : (f_lv_liquor == 3 ? 70 : (f_lv_liquor == 4 ? 104 : (f_lv_liquor == 5 ? 140 : (f_lv_liquor == 6 ? 141 : 6)))))) - (f_lv_liquor == 1 ? 6 : (f_lv_liquor == 2 ? 18 : (f_lv_liquor == 3 ? 40 : (f_lv_liquor == 4 ? 70 : (f_lv_liquor == 5 ? 104 : (f_lv_liquor == 6 ? 140 : 0)))))))))}%\"></i></div><span>{f_lv_liquor == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((f_lv_liquor == 1 ? 18 : (f_lv_liquor == 2 ? 40 : (f_lv_liquor == 3 ? 70 : (f_lv_liquor == 4 ? 104 : (f_lv_liquor == 5 ? 140 : (f_lv_liquor == 6 ? 141 : 6)))))) - f_sk_liquor) / 2) + \"일\"}{f_apt != \"없음\" and (f_apt == \"단백\" ? \"우유\" : (f_apt == \"난황\" ? \"꿀\" : (f_apt == \"당분\" ? \"술\" : (f_apt == \"수분\" ? \"식수\" : (f_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"술\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">💧 식수</b><b class=\"sct-led {f_lv_water == 6 ? \"sct-c-warn\" : (f_lv_water == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(f_lv_water == 1 ? \"E\" : (f_lv_water == 2 ? \"D\" : (f_lv_water == 3 ? \"C\" : (f_lv_water == 4 ? \"B\" : (f_lv_water == 5 ? \"A\" : (f_lv_water == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (f_lv_water == 6 ? 1 : f_sk_water - (f_lv_water == 1 ? 6 : (f_lv_water == 2 ? 18 : (f_lv_water == 3 ? 40 : (f_lv_water == 4 ? 70 : (f_lv_water == 5 ? 104 : (f_lv_water == 6 ? 140 : 0))))))) / max(1, f_lv_water == 6 ? 1 : (f_lv_water == 1 ? 18 : (f_lv_water == 2 ? 40 : (f_lv_water == 3 ? 70 : (f_lv_water == 4 ? 104 : (f_lv_water == 5 ? 140 : (f_lv_water == 6 ? 141 : 6)))))) - (f_lv_water == 1 ? 6 : (f_lv_water == 2 ? 18 : (f_lv_water == 3 ? 40 : (f_lv_water == 4 ? 70 : (f_lv_water == 5 ? 104 : (f_lv_water == 6 ? 140 : 0)))))))))}%\"></i></div><span>{f_lv_water == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((f_lv_water == 1 ? 18 : (f_lv_water == 2 ? 40 : (f_lv_water == 3 ? 70 : (f_lv_water == 4 ? 104 : (f_lv_water == 5 ? 140 : (f_lv_water == 6 ? 141 : 6)))))) - f_sk_water) / 2) + \"일\"}{f_apt != \"없음\" and (f_apt == \"단백\" ? \"우유\" : (f_apt == \"난황\" ? \"꿀\" : (f_apt == \"당분\" ? \"술\" : (f_apt == \"수분\" ? \"식수\" : (f_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"식수\" ? \" · 소질\" : \"\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,1.6fr) minmax(0,1.3fr)\"><b class=\"sct-led sct-led-s\">🪵 연료</b><b class=\"sct-led {f_lv_fuel == 6 ? \"sct-c-warn\" : (f_lv_fuel == 0 ? \"sct-c-dim\" : \"sct-c-ok\")}\">{(f_lv_fuel == 1 ? \"E\" : (f_lv_fuel == 2 ? \"D\" : (f_lv_fuel == 3 ? \"C\" : (f_lv_fuel == 4 ? \"B\" : (f_lv_fuel == 5 ? \"A\" : (f_lv_fuel == 6 ? \"S\" : \"F\"))))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (f_lv_fuel == 6 ? 1 : f_sk_fuel - (f_lv_fuel == 1 ? 6 : (f_lv_fuel == 2 ? 18 : (f_lv_fuel == 3 ? 40 : (f_lv_fuel == 4 ? 70 : (f_lv_fuel == 5 ? 104 : (f_lv_fuel == 6 ? 140 : 0))))))) / max(1, f_lv_fuel == 6 ? 1 : (f_lv_fuel == 1 ? 18 : (f_lv_fuel == 2 ? 40 : (f_lv_fuel == 3 ? 70 : (f_lv_fuel == 4 ? 104 : (f_lv_fuel == 5 ? 140 : (f_lv_fuel == 6 ? 141 : 6)))))) - (f_lv_fuel == 1 ? 6 : (f_lv_fuel == 2 ? 18 : (f_lv_fuel == 3 ? 40 : (f_lv_fuel == 4 ? 70 : (f_lv_fuel == 5 ? 104 : (f_lv_fuel == 6 ? 140 : 0)))))))))}%\"></i></div><span>{f_lv_fuel == 6 ? \"상급 셋에 하나는 특급\" : \"다음까지 \" + ceil(((f_lv_fuel == 1 ? 18 : (f_lv_fuel == 2 ? 40 : (f_lv_fuel == 3 ? 70 : (f_lv_fuel == 4 ? 104 : (f_lv_fuel == 5 ? 140 : (f_lv_fuel == 6 ? 141 : 6)))))) - f_sk_fuel) / 2) + \"일\"}{f_apt != \"없음\" and (f_apt == \"단백\" ? \"우유\" : (f_apt == \"난황\" ? \"꿀\" : (f_apt == \"당분\" ? \"술\" : (f_apt == \"수분\" ? \"식수\" : (f_apt == \"열량\" ? \"연료\" : \"—\"))))) == \"연료\" ? \" · 소질\" : \"\"}</span></div></div><div class=\"sct-bd\"><p>불량이 안 난 날 하루씩 쌓이고 안 내려간다. 상급 확률 F +0 · E +4 · D +8 · C +13 · B +18 · A +24 · S +30%p</p></div></div>"
+      },
+      {
+        "id": "medals",
+        "label": "업적",
+        "icon": "🏅",
+        "panel": "achievements",
+        "sub": "이룬 일을 벽에 걸어 둔다"
       },
       {
         "id": "works",

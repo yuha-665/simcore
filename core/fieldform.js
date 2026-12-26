@@ -33,6 +33,8 @@ const SEEDS = {
   'vn.sky': () => ({ fx: 'rain', when: 'false' }),
   'vn.bgm': (s, l) => ({ name: freeId(l.map((x) => x?.name), 'bgm_') }),
   'time.pin': () => ({ min: 60 }),
+  'achievements.item': (s, l) => ({ id: freeId(l.map((x) => x?.id), 'ach'), name: '새 업적', tier: 'bronze', ...(l.at(-1)?.group ? { group: l.at(-1).group } : {}), when: 'false' }),
+  'achievements.reward': () => ({ tier: 'gold', effects: [] }),
 };
 const TITLE = ['label', 'title', 'text', 'name', 'word', 'who', 'action', 'fx', 'id', 'amount'];
 
@@ -57,6 +59,7 @@ function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, s
     if (at === 'vn.names') return [...new Set((S().assets?.packs || []).flatMap((p) => p?.slots?.[0]?.values || []))];
     if (at === 'vn.bg.weather') return E(o?.weatherVar);
     if (at === 'vn.bg.places') return E(o?.placeVar);
+    if (at === 'achievements.item.modes') return byId(S().achievements?.mode)?.enum || null;
     return null;
   }
   const optsFor = (c, o) => {

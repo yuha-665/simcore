@@ -63,7 +63,9 @@
 | `stream` | 🔴 라이브 방송 — 규칙 | `docs/design-바이오로이드-라이브.md` |
 | `streamview` | 🔴 라이브 방송 — 화면 |  |
 | `castfx` | 🎆 라이브 후원 연출 — 단계 · 목표 · 영수증의 그림과 CSS |  |
-| `castsound` | 🔔 후원 연출의 소리 — 그 자리에서 만든다 |  |
+| `castsound` | 🔔 후원 연출 · 업적의 소리 — 그 자리에서 만든다 |  |
+| `achieve` | 🏅 업적 — 규칙 · 기록 | `docs/design-업적.md` |
+| `achview` | 🏅 업적 — 알림과 업적 벽의 그림 |  |
 | `shop` | 상점 · 환전 |  |
 | `quest` | 의뢰판 |  |
 | `map` | 🗺️ 지도 | `docs/design-지도.md` · `docs/design-지도-여러장.md` |

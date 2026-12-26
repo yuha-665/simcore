@@ -7,7 +7,7 @@ const SC = globalThis.__SC, Q = SC.require, S = Q('spec'), { FIELDS } = Q('field
 const R = [], J = JSON.stringify, clone = (o) => JSON.parse(J(o)), isO = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const ck = (n, fn) => { let r; try { r = fn(); } catch (e) { r = [false, '던짐: ' + e.stack.split('\n').slice(0, 3).join(' ')]; } R.push([!!r[0], n, r[1] ?? '']); };
 const lay = (a, b) => { for (const [k, v] of Object.entries(b)) { if (Array.isArray(v) && Array.isArray(a[k])) a[k] = [...a[k], ...clone(v)]; else if (isO(v) && isO(a[k])) lay(a[k], v); else a[k] = clone(v); } return a; };
-const ORDER = ['time', 'schedule', 'close', 'tablet', 'assets', 'vn', 'start', 'rooms'];
+const ORDER = ['time', 'schedule', 'close', 'tablet', 'assets', 'vn', 'start', 'rooms', 'achievements'];
 const shop = ORDER.reduce((s, id) => lay(s, S.SPEC[id].example), clone(S.BASE));
 const probs = (s) => { const v = validateSchema(clone(s)); return [...v.errors, ...v.warnings].map((e) => `${e.path} ${e.msg}`); };
 

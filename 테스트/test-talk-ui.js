@@ -14,7 +14,7 @@ async function launch(pw) {
 }
 const PAGE = `${CORE};
   const R = SimCore.require, engine = R('engine'), partyMod = R('party'), tabletMod = R('tablet'), talkMod = R('msgrapp'), castView = R('streamview'), streamMod = R('stream'), msgrMod = R('messenger'), ledMod = R('led'), scheduleMod = R('schedule'), timeMod = R('time'), mapMod = R('map'), profileMod = R('profile'), vnMod = R('vn'), calendarMod = R('calendar'), boardMod = R('board'), shopMod = R('shop'), questMod = R('quest'), { renderPanelTemplate, scopeCss } = R('render'), { SimSession } = R('session');
-  const achMod = R('achieve'), achView = R('achview'), achEarn = () => null, achToast = () => {}, achKeep = async () => {}, achBody = () => {}, achNext = () => {}; let achQueue = [], achRun = null, achUi = {};   // 업적은 test-achieve-ui.js가 본다
+  const paperMod = R('papers'), paperView = R('paperview'), achMod = R('achieve'), achView = R('achview'), achEarn = () => null, achToast = () => {}, achKeep = async () => {}, achBody = () => {}, achNext = () => {}; let achQueue = [], achRun = null, achUi = {};   // 업적은 test-achieve-ui.js가 본다
   let schema, session, lore = [], gameBuilt = false, gameKind = 'party', gameVisible = true, gameNotice = null, gameOpenSlot = null, gameOpenTab = null, scheduleView = { confirm: false }, turnBusy = false, shopView = null, msgrBusy = false, msgrBusyRoom = null, msgrView = { roomId: null, drafts: {} }, panelBuilt = false;
   const log = { saved: 0, commits: 0, prompts: [], synced: 0 }; let answer = null;
   const Risuai = { getCharacter: async () => ({ globalLore: lore }), getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getChatFromIndex: async () => ({ message: [{ data: '앞 이야기' }] }) };

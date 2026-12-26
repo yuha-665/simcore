@@ -9,7 +9,7 @@ const R = []; const ck = (n, ok, x = '') => R.push([!!ok, n, x]);
 
 // ── ① 소스 ──
 // 읽기만 하는 것. 여기 없는 이름이 session.current를 받으면 바꾸는 것으로 본다 — 새 함수는 가드를 달거나, 정말 읽기만 하면 여기 적는다
-const READ = new Set(`popsOf achView interactionPrompt refreshPrompt ensureBoard ensureMsgr ensureQuestBoard monthView mapView appView partyView panelView slotView panelModel canSend canPost isLive contacts unread nowOf listClockNow
+const READ = new Set(`papersOf popsOf achView interactionPrompt refreshPrompt ensureBoard ensureMsgr ensureQuestBoard monthView mapView appView partyView panelView slotView panelModel canSend canPost isLive contacts unread nowOf listClockNow
   questOpen shopOpen shopStateOf placeBgName weekdayNow crewPanel pendingChoiceEvent pickChoice actionAvailability isSetupPending reconcileState auxHasWork makeLookup
   markRead`.split(/\s+/));   // markRead — 읽음 표시. 저장은 턴이 쉴 때만 한다
 const TURN = ['applyLate', 'pollLuaBridge', 'input', 'loadForCurrentCharInner', 'applyProfileInPlace',   // 입력 · 응답을 처리하는 쪽 — 패널이 아니다

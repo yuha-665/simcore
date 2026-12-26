@@ -107,7 +107,7 @@ const PATH_LABELS = [
   ['vars', '변수'], ['derived', '파생'], ['checks', '판정'], ['actions', '액션'], ['directives', '지시문'], ['rules', '규칙'],
   ['statusUI', '상태창'], ['promptState', 'AI 상태 요약'], ['map', '지도'], ['shops', '상점'], ['shop', '상점'], ['board', '보드'], ['messenger', '메신저'],
   ['questBoard', '의뢰판'], ['party', '편성표'], ['calendar', '달력'], ['scenario', '시나리오'], ['secrets', '비밀'], ['fronts', '무대 뒤'],
-  ['time', '시간'], ['liveChoices', '보조 갈림길'], ['assets', '에셋'], ['vn', 'VN 무대'], ['stream', '라이브 방송'], ['achievements', '업적'], ['checkpoint', '되감기'], ['pools', '후보 풀'], ['suggest', '행동 제안'], ['meta', '제목·지침'],
+  ['time', '시간'], ['liveChoices', '보조 갈림길'], ['assets', '에셋'], ['vn', 'VN 무대'], ['stream', '라이브 방송'], ['achievements', '업적'], ['papers', '결과 종이'], ['checkpoint', '되감기'], ['pools', '후보 풀'], ['suggest', '행동 제안'], ['meta', '제목·지침'],
   ['schedule', '주간 일정'], ['sheets', '시트'], ['rerollStableRng', '리롤 안정'],
 ];
 function schemaLabel(path, id) {

@@ -125,7 +125,7 @@ const base = (extra) => ({ simcore: '0.1', meta: { name: '변수 없음' }, vars
       ck('저장본은 안 건드린다 (다시 설치하면 과거 상태가 그 번호로 돌아온다)', before === '옛 장면 ⟦simcore:3⟧', before);
     }
     ck('소스: 설치본 없을 때 분기가 stripMarkers를 탄다', src.includes("if (!session) return hasMarker(content) ? stripMarkers(content.replace(MARKER_TAIL_RE, '')) : content;"), '');
-    ck('소스: 위치 top에서 빈 블록은 빈 줄을 안 남긴다', src.includes('const b = renderFor(idxStr); if (b) blocks.push(achStrip(idxStr) + b);'), '');
+    ck('소스: 위치 top에서 빈 블록은 빈 줄을 안 남긴다', src.includes('const b = renderFor(idxStr); if (b) blocks.push(paperStrip(idxStr) + achStrip(idxStr) + b);'), '');
   }
 
   console.log(`\n[test-novars] ${pass}/${pass + fail} 통과`);

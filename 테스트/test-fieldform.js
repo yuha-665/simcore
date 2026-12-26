@@ -15,12 +15,12 @@ global.requestAnimationFrame = (f) => f(); global.confirm = () => true;
 
 const all = (root, pred, out = []) => { for (const c of root.children || []) { if (pred(c)) out.push(c); all(c, pred, out); } return out; };
 const mount = (s, floor, ai) => { const c = document.createElement('div'); const ed = ED.createSchemaEditor(c, clone(s), { onChange: () => {}, floor, ai }); return { c, ed }; };
-const LABEL = { party: '편성표', msgr: '메신저', calendar: '달력', status: '상태창', actions: '액션', vars: '변수', ai: 'AI 설정', time: '시간', rules: '규칙·이벤트', map: '지도', ach: '업적' };
+const LABEL = { party: '편성표', msgr: '메신저', calendar: '달력', status: '상태창', actions: '액션', vars: '변수', ai: 'AI 설정', time: '시간', rules: '규칙·이벤트', map: '지도', ach: '업적', papers: '결과창' };
 const go = (m, tab) => { if (tab === 'assets') return; const b = all(m.c, (e) => e.tagName === 'BUTTON' && e.className.includes('sce-tab') && e.textContent === LABEL[tab])[0]; if (!b) throw new Error('탭 없음 ' + tab); b.onclick({}); };
 /** 접힌 줄을 전부 편다 — 펴면 또 접힌 줄이 나오므로 더 없을 때까지 */
 const unfold = (m) => { const did = new Set(); for (let i = 0; i < 12; i++) { const d = all(m.c, (e) => e.tagName === 'DETAILS' && e.ontoggle && !did.has(e)); if (!d.length) break; for (const e of d) { did.add(e); e.open = true; e.ontoggle(); } } };
 const view = (s, tab) => { const m = mount(s, tab === 'assets' ? 'assets' : 'deep'); go(m, tab); unfold(m); return m; };
-const TABS = ['party', 'msgr', 'calendar', 'status', 'actions', 'vars', 'ai', 'time', 'assets', 'ach'];
+const TABS = ['party', 'msgr', 'calendar', 'status', 'actions', 'vars', 'ai', 'time', 'assets', 'ach', 'papers'];
 
 ck('① 보기만 해서는 한 글자도 안 바뀐다 — 바이오로이드 · 전부 쓴 봇 · 템플릿 · 다른 봇', () => {
   const bots = { 바이오: read('바이오로이드/바이오로이드-스키마.json'), 전부: BOTS.MAIN, 줄임: BOTS.PLAIN, 베리디아: read('베리디아/영지-변수상태창-신안.json'), 아틀리에: read('아틀리에/공방-아틀리에.json'), fleet: TEMPLATES.fleet.schema, rpg: TEMPLATES.rpg.schema }, bad = [];
@@ -57,6 +57,7 @@ FIX.party.tabs[2].slots[0].keep = false; FIX.party.tabs[2].slots[0].choices = { 
 let count = 0; for (const t of TABS) count += fuzz(FIX, t); for (const n of [2, 3]) count += fuzz(FIX, 'party', n); for (const t of ['party', 'msgr', 'calendar']) count += fuzz(BOTS.PLAIN, t);
 count += fuzz(BOTS.LIVE, 'assets');   // 후원을 표에서 뽑는 방송 (v1.62.0)
 count += fuzz(BOTS.FEAT, 'ach');   // 업적 (v1.63.0)
+count += fuzz(BOTS.FEAT, 'papers');   // 결과 종이 (v1.64.0)
 ck('② 표의 칸은 모두 편집기에서 고칠 수 있다', () => {
   const miss = Object.entries(FIELDS).flatMap(([sec, S]) => S.f.filter((c) => !c.inner).map((c) => `${sec}.${c.k}`)).concat('actions.instant', 'actions.dayClose', 'vars.quiet', 'updater.allow.values').filter((f) => !touched.has(f));
   return [!miss.length && count > 300, `${count}번 · 못 고침: ${miss.join(' ')}`];

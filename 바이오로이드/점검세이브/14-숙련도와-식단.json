@@ -129,6 +129,7 @@
    "due_power": 49,
    "acc_heat": 0,
    "due_heat": 84,
+   "net_best": 0,
    "wk_start": 3200,
    "lw_inv": 0,
    "wk_sell": 0,

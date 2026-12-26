@@ -1,0 +1,49 @@
+'use strict';
+// 새 사람 틀 — 이 파일을 복사해 <이름>.js로 저장하고 채운다. 밑줄로 시작하는 파일은 안 읽으니 이 파일은 그대로 둔다.
+// 채운 뒤: node 바이오로이드/list-assets.js → tycoon-vars.js → make-bundle.js → make-test-saves.js. 빠뜨린 칸은 tycoon-vars.js가 이름을 댄다.
+module.exports = {
+  // 표정 ?장 · 장면 ?장
+  id: '',            // 변수 앞 글자. 다음 글자를 쓴다(h 다음은 i). 이 차례로 화면에 선다. 한번 나간 뒤엔 바꾸지 않는다(세이브가 잃는다)
+  name: '',
+  key: '',           // 그림 이름 첫 칸 — azki.nude.smile.1의 azki
+  outfit: 'nude',    // 그림 이름 둘째 칸
+  start: false,      // 첫 화면에서 처음 골라져 있는 사람(한 명뿐 — 아즈키)
+  job: '우유',       // 처음 담당 — 우유 · 꿀 · 술 · 식수 · 연료 · 농장
+  rest: '2일',       // 처음 쉬는 날 수 — 0일 ~ 3일
+  dir: 'E:/0.Risu/nai/', face: '', scene: '',   // 그림 폴더와 그 안의 표정 · 장면 폴더(list-assets.js가 읽는다). 표정 그림만 있으면 scene은 안 적어도 된다
+  likes: '',         // 좋아하는 재료 — 콩 · 계란 · 사탕무 · 채소 · 고기. 든 요리를 먹은 날 기분이 더 오른다
+  snack: '',         // 좋아하는 간식 · goods 좋아하는 용품 — 이름은 numbers.js의 shop
+  goods: '',
+  face1: 'smile.1',  // 첫 화면의 얼굴 그림(표정.번호)
+  eyes: { 2: [50, 21], 3: [50, 21] },   // 후원 컷인이 얼굴을 맞출 자리 — 웃는 그림(smile.번호)의 두 눈 사이, 그림의 [가로 %, 세로 %]. 끝엣것을 기본으로 쓴다
+  tag: '',           // 첫 화면의 한 줄 소개
+  intro: '',         // 첫 응답에 싣는 성격과 말투 — 시트가 아직 안 걸리는 첫 장면을 위해 서너 문장
+
+  // 메신저 — 방이 처음 열릴 때 오는 톡
+  hello: '',
+
+  // 게임 방법 — 장면마다 [표정, 할 말]. 말은 이 사람 말투로, 내용은 guide.js의 plain대로. 한 장면은 세 문장 안쪽
+  // {debt} · {start_job} · {start_need}는 지금 값으로 채워진다. ${RENT} 이번 주 이자 · ${GROW} 둘째 배양비 · ${T.…} 숫자표 — 쓰는 줄은 백틱으로 감싼다
+  guide: ({ GROW, RENT, T }) => ({
+    '읽는 법': ['smile', ''],
+    '목표': ['determined', `{debt}cr · ${RENT}`],
+    '하루와 한 주': ['smile', ''],
+    '빨리 가기': ['curious', ''],
+    '상태창': ['smile', ''],
+    '태블릿': ['proud', ''],
+    '담당과 쉬는 날': ['determined', `${T.body.rest}`],
+    '생산품과 숙련도': ['proud', '{start_job}'],
+    '식단과 밭': ['joyful', ''],
+    '장터': ['curious', `${T.fame.bonus[0]}`],
+    '첫 납품': ['determined', '{start_job} · {start_need}'],
+    '통신판매': ['curious', ''],
+    '공과금': ['worried', ''],
+    '새 식구와 투자': ['curious', `${GROW} · ${T.tank.need.grow[0]}`],
+    '그 밖의 재미': ['joyful', ''],
+    '첫날에 할 일': ['smile', ''],
+  }),
+
+  // 로어북 — 카드에 쓴 시트 그대로. 고치면 카드와 같이. 말투 줄(Speech: 또는 성격:)이 있어야 메신저가 말투를 안다
+  loreKey: '',       // 이 시트를 부르는 말 — '반디, Firefly'처럼 쉼표로
+  sheet: ``,
+};

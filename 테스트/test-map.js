@@ -276,7 +276,7 @@ const BASE = {
     ck('어댑터 패널은 data-* 위임 클릭', src.includes("closest('[data-scm-act],[data-scm-go],[data-scm-sheet],[data-scm-cat],[data-scm]')"), '');
     const E = SC.require('editor');
     ck('기능 지도 표에 지도', E.FEATURE_MAP.some((f) => f.id === 'map' && f.keys.includes('map') && f.where === '[지도] 탭' && f.on({ map: {} }) && !f.on({})), '');
-    ck('편집기 탭 목록·묶음·본문', src.includes("['map', '지도']") && src.includes("'quest', 'map', 'ach']]") && src.includes('map: tabMap'), '');
+    ck('편집기 탭 목록·묶음·본문', src.includes("['map', '지도']") && src.includes("'quest', 'map', 'ach', 'papers']]") && src.includes('map: tabMap'), '');
     const PM = SC.require('patch');
     ck('패치 거부 문구 → [지도] 탭', PM.UNSUPPORTED_HINT.map === '[지도] 탭', '');
     ck('규격서 절', src.includes("'## 지도(map) — 장소를 오가는 봇이면 (선택)'"), '');

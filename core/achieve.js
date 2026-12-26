@@ -160,7 +160,7 @@ function achView(schema, state, book = null, chat = null) {
       modes: it.modes, mode: g?.m ?? null, past: away || g ? (Array.isArray(b?.m) ? b.m : []) : [], shut: !g && it.modes.length > 0 && !it.modes.includes(mode), bar,
     };
   });
-  return { cfg, items, groups: [...new Set(items.map((x) => x.group))], got: items.filter((x) => x.state === 'got').length, tiers: cfg.names.map((name, i) => ({ name, n: items.filter((x) => x.state === 'got' && x.tier === i).length, all: items.filter((x) => x.tier === i).length })) };
+  return { cfg, items, soon: !!A.first, groups: [...new Set(items.map((x) => x.group))], got: items.filter((x) => x.state === 'got').length, tiers: cfg.names.map((name, i) => ({ name, n: items.filter((x) => x.state === 'got' && x.tier === i).length, all: items.filter((x) => x.tier === i).length })) };
 }
 
 // ── 검증 · 변수 쓰임 ─────────────────────────────────────────

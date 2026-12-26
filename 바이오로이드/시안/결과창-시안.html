@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>결과창 시안</title>
+<!-- 결과창 시안 (2026-12-26). 봇에는 아직 안 들어간다. 완납 증명서의 사진은 이 PC의 nai/가이드 연습 그림(옷 입은 로제 · 비올라)을 상대 경로로 부른다. 도트 글꼴은 core/led-font.js에서 읽는다. -->
+<style>
+:root{color-scheme:only dark;--ink:#f3f6ff;--dim:#a3b6dd;--ice:#9cc2ff;--warn:#ffdf9e;--ok:#8fdcd2;--paper:linear-gradient(92deg,#e9e3d5,#fffdf6 12%,#fbf7ec 88%,#e4dccb);--pen:#2a2430;--red:#c5173f;--blue:#2b57b0}
+*{box-sizing:border-box}
+body{margin:0;padding:26px 20px 60px;background:#14171e;color:var(--ink);font:15.5px/1.65 "Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+main{max-width:1180px;margin:auto}
+h1{margin:0 0 4px;font-size:25px}h2{margin:40px 0 6px;font-size:20px}p{margin:0 0 12px;color:var(--dim)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}.row>span{min-width:118px;color:var(--dim)}
+button{font:inherit;cursor:pointer;color:var(--ink)}
+.b{padding:7px 15px;border:1px solid #55637e;border-radius:9px;background:linear-gradient(#121212,#263244);font-weight:600}.b:hover{border-color:var(--ice)}.b[aria-pressed=true]{background:#2b2413;border-color:var(--warn);color:var(--warn)}
+:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+table{border-collapse:collapse;width:100%}th,td{padding:9px 12px;border-bottom:1px solid #333c50;text-align:left;vertical-align:top}th{color:var(--dim);font-weight:600}td:first-child{font-weight:600;white-space:nowrap}td b{color:var(--warn)}
+
+/* ── 태블릿 화면 ── */
+.st{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:14px;background:linear-gradient(180deg,#10234f,#0b1939);box-shadow:0 0 0 1px #45484d,0 14px 40px rgba(0,0,0,.5);container-type:size;margin-top:14px}
+.tab{position:absolute;inset:0;font-size:max(11px,2.5cqh);color:var(--ink)}
+.tab .top{display:flex;justify-content:space-between;align-items:center;height:9cqh;padding:0 2cqw;background:#0a1531;color:var(--dim)}.tab .top b{color:var(--ink)}
+.led{font-family:SimCoreLed,"Malgun Gothic",sans-serif;-webkit-font-smoothing:none;line-height:1.15;color:var(--warn);font-weight:400}
+.tab .gr{display:grid;grid-template-columns:1.25fr 1fr;gap:2cqh;padding:2cqh 2cqw}
+.bd{padding:2cqh 1.6cqw;border-radius:1.4cqh;background:#060d20;box-shadow:inset 0 0 0 1px #2c4988}.bd h4{margin:0 0 1cqh;font-size:1em;color:var(--ice)}
+.bd .t{display:flex;justify-content:space-between;padding:.75cqh 0;border-top:1px solid #1b2c55}.bd .t span{color:var(--dim)}
+.btn{display:block;width:100%;margin-top:1.4cqh;padding:1.5cqh;border-radius:1.2cqh;text-align:center;background:#132a5c;box-shadow:inset 0 0 0 1px #4a6fc0;font-weight:700}.btn.hot{background:#2b2413;box-shadow:inset 0 0 0 1px var(--warn);color:var(--warn)}
+.fx{position:absolute;inset:0;overflow:hidden;color:#fff;cursor:pointer}.fx:empty{display:none}
+.dk{position:absolute;inset:0;background:rgba(3,6,18,.68);animation:show .3s both}
+.fx.out{animation:gone .28s ease-in forwards}
+.quake{animation:quake .32s linear var(--q,0s)}
+@keyframes show{from{opacity:0}}@keyframes gone{to{opacity:0}}
+@keyframes quake{0%,100%{translate:0 0}20%{translate:-.7cqw .5cqh}40%{translate:.6cqw -.6cqh}60%{translate:-.4cqw -.3cqh}80%{translate:.3cqw .3cqh}}
+@keyframes seal{from{opacity:0;transform:scale(2.8)}60%{opacity:1}}
+.seal{position:absolute;display:grid;place-items:center;padding:.3em .5em;border:.13em solid var(--c,var(--red));border-radius:.34em;outline:.05em solid var(--c,var(--red));outline-offset:-.24em;color:var(--c,var(--red));font:900 6.2cqh/1.2 "Malgun Gothic",sans-serif;letter-spacing:.04em;white-space:nowrap;rotate:-12deg;mix-blend-mode:multiply;animation:seal .26s cubic-bezier(.5,0,.8,.4) var(--at,2.6s) both}
+.seal.bl{--c:var(--blue);rotate:-6deg}
+.tip{position:absolute;right:1.4cqw;bottom:1.8cqh;font-size:max(11px,2cqh);color:#cdd8f3;text-shadow:0 1px 4px #000;animation:show .4s var(--tip,3.4s) both}
+
+/* ① 영수증 */
+.slot{position:absolute;z-index:3;left:50%;top:0;translate:-50% 0;width:62cqh;height:4.4cqh;border-radius:0 0 1.4cqh 1.4cqh;background:linear-gradient(#39435c,#171d30 70%,#0a0e1c);box-shadow:0 1cqh 2cqh rgba(0,0,0,.6),inset 0 -.5cqh 0 #04060e;animation:slot .28s ease-out both}.slot::after{content:"";position:absolute;right:2cqh;top:1.3cqh;width:1.3cqh;height:1.3cqh;border-radius:50%;background:#7dffb0;box-shadow:0 0 1.2cqh #7dffb0}
+@keyframes slot{from{transform:translateY(-110%)}}
+.rw{position:absolute;left:50%;top:3.8cqh;bottom:0;translate:-50% 0;width:62cqh;padding:0 4cqh;overflow:hidden}
+.rr{transform-origin:50% 0;filter:drop-shadow(0 1.2cqh 1.6cqh rgba(0,0,0,.5));animation:print 1.9s steps(14) .35s both,rip .4s cubic-bezier(.3,1.5,.5,1) 2.3s forwards}
+@keyframes print{from{transform:translateY(-101%)}}@keyframes rip{to{transform:translateY(1.4cqh) rotate(-1.3deg)}}
+.rc{position:relative;padding:2.6cqh 3.4cqh 4cqh;background:var(--paper);color:var(--pen);font-size:max(10px,2.5cqh);line-height:1.45;font-variant-numeric:tabular-nums}
+.rc .hd{text-align:center;font-size:1.5em;line-height:1.3;font-weight:600}.rc .c{text-align:center;color:#6d6470}.hl{height:0;margin:1cqh 0;border-top:.3cqh dashed #a79f96}
+.li{display:flex;align-items:baseline;gap:.5em}.li::before{content:"";order:1;flex:1;border-bottom:.25cqh dotted #b6ada2}.li b{order:2}
+.to{display:flex;align-items:baseline;justify-content:space-between;font-weight:700;font-size:1.15em}.to em{font:italic 400 1.75em/1.1 Impact,"Arial Black","Malgun Gothic",sans-serif}
+.bars{display:grid;grid-template-columns:4.2em 1fr 4em;gap:.35em .7em;align-items:center;font-size:.86em;color:#6d6470;margin:.4em 0 0}.bars i{display:block;height:1.5cqh;border-radius:.3cqh;background:#b8aea6;width:var(--w)}.bars i.now{background:var(--c,var(--red))}.bars b{text-align:right}.bars i.neg{background:repeating-linear-gradient(115deg,var(--blue) 0 .5cqh,transparent .5cqh 1cqh);box-shadow:inset 0 0 0 .2cqh var(--blue)}
+.code{height:3.6cqh;margin-top:4cqh;width:42%;background:repeating-linear-gradient(90deg,#2a2430 0 .32cqh,transparent .32cqh .6cqh,#2a2430 .6cqh .72cqh,transparent .72cqh 1.3cqh,#2a2430 1.3cqh 1.8cqh,transparent 1.8cqh 2.1cqh)}
+.rc .seal{right:4%;bottom:1.6cqh;font-size:5.4cqh}
+.gold{display:table;margin:.5cqh auto 0;padding:.1em .9em;border-radius:99px;background:linear-gradient(120deg,#8a5a10,#ffe9a8 40%,#d79a2c 60%,#fff2c4);color:#4a2f06;font-weight:800;font-size:.95em;box-shadow:0 .3cqh .7cqh rgba(0,0,0,.3);animation:seal .3s 3s both}
+
+/* ①-나 장부 */
+.book{position:absolute;left:50%;top:50%;width:min(88cqw,142cqh);height:80cqh;translate:-50% -50%;padding:1.6cqh;border-radius:1.4cqh;background:linear-gradient(120deg,#4a2b1b,#2b1710 60%,#3d2316);box-shadow:0 3cqh 6cqh rgba(0,0,0,.65),inset 0 0 0 .3cqh #6b4329;animation:rise .45s cubic-bezier(.2,.9,.3,1.1) both}
+@keyframes rise{from{transform:translateY(60cqh) rotate(3deg)}}
+.book .pg{position:absolute;top:1.6cqh;bottom:1.6cqh;width:calc(50% - 1.6cqh);padding:3cqh 3.4cqh;background:repeating-linear-gradient(transparent 0 5.4cqh,rgba(90,120,170,.28) 5.4cqh 5.6cqh) 0 9.4cqh,linear-gradient(90deg,#f1e8d3,#fbf5e6);color:#23366e;font:max(11px,2.75cqh)/5.6cqh Batang,"Nanum Myeongjo",serif;font-variant-numeric:tabular-nums}
+.book .l{left:1.6cqh;border-radius:.6cqh 0 0 .6cqh;color:#8b8fa3;box-shadow:inset -3cqh 0 4cqh -2cqh rgba(80,50,20,.35)}.book .r{right:1.6cqh;border-radius:0 .6cqh .6cqh 0;box-shadow:inset 3cqh 0 4cqh -2cqh rgba(80,50,20,.35)}
+.pg h5{margin:0;height:6.4cqh;font:700 1.12em/5cqh Batang,serif;color:#5a3520}.pg .ln{display:flex;justify-content:space-between}.r .ln{clip-path:inset(0 100% 0 0);animation:pen .24s linear var(--d) forwards}@keyframes pen{to{clip-path:inset(0)}}
+.pg .sum{font-weight:700;font-size:1.3em;border-bottom:.8cqh double var(--c,#b3163c);color:var(--c,#b3163c);line-height:6cqh}
+.book .seal{right:4cqh;bottom:4cqh;border-radius:50%;width:2.6em;height:2.6em;padding:0;line-height:1;text-align:center}
+
+/* ② 납품 상자 */
+.belt{position:absolute;left:-5%;right:-5%;top:79%;height:6.4cqh;background:repeating-linear-gradient(90deg,#1b2029 0 3cqh,#0b0e14 3cqh 3.6cqh);box-shadow:inset 0 .5cqh 0 #3c4554,0 1.6cqh 3cqh #000;animation:belt .6s linear both}@keyframes belt{from{background-position-x:-60cqh}}
+.box{position:absolute;left:50%;top:15%;width:78cqh;height:64cqh;translate:-50% 0;animation:come .6s cubic-bezier(.2,.8,.3,1) both,go .55s cubic-bezier(.6,0,.9,.5) var(--go,4.6s) forwards}
+@keyframes come{from{transform:translateX(-105cqw)}}@keyframes go{to{transform:translateX(105cqw)}}
+.kb{position:absolute;inset:0;border-radius:.8cqh;background:linear-gradient(90deg,rgba(0,0,0,.18),transparent 12% 88%,rgba(0,0,0,.24)),repeating-linear-gradient(90deg,rgba(90,55,20,.1) 0 .4cqh,transparent .4cqh 1.1cqh),linear-gradient(#c99a62,#ad7c45);box-shadow:inset 0 0 0 .3cqh rgba(80,48,16,.5),0 2cqh 3cqh rgba(0,0,0,.45)}
+.kb::before{content:"";position:absolute;left:0;right:0;top:0;height:13cqh;background:linear-gradient(rgba(255,255,255,.12),transparent);border-bottom:.35cqh solid rgba(80,48,16,.55)}
+.mark{position:absolute;right:4cqh;top:17cqh;color:rgba(70,40,12,.72);font-weight:800;font-size:3.2cqh;line-height:1.35;text-align:center}.mark span{display:block;font-size:2.6em;line-height:1.1;filter:sepia(1) saturate(.6) brightness(.7)}
+.tape{position:absolute;left:42%;top:0;width:16%;height:100%;background:linear-gradient(90deg,rgba(255,240,205,.36),rgba(255,248,226,.6) 45%,rgba(255,240,205,.34));transform-origin:50% 0;animation:tape .3s ease-in .7s both}@keyframes tape{from{transform:scaleY(0)}}
+.bill{position:absolute;left:5cqh;top:9cqh;width:46cqh;padding:2.2cqh 2.6cqh 2.6cqh;rotate:-2deg;background:linear-gradient(92deg,#f3dd8f,#fff2bd 14% 88%,#eed27c);color:#33260c;font-size:max(10px,2.6cqh);line-height:1.5;box-shadow:0 1cqh 1.6cqh rgba(0,0,0,.4);animation:slap .24s cubic-bezier(.5,0,.8,.4) 1.15s both}
+@keyframes slap{from{transform:scale(1.9) rotate(9deg);opacity:0}}
+.bill h6{display:flex;justify-content:space-between;margin:0 0 .4em;padding-bottom:.35em;border-bottom:.3cqh solid #33260c;font-size:1.05em}.bill h6 small{font-weight:400}.bill strong{display:block;font-size:1.75em;line-height:1.3}.bill .fill{height:1.9cqh;margin:.3em 0 .5em;border:.25cqh solid #33260c;padding:.25cqh}.bill .fill i{display:block;height:100%;background:#33260c;transform-origin:0 50%;animation:fill .55s ease-out 1.5s both}@keyframes fill{from{transform:scaleX(var(--f))}}
+.bill .seal{right:-22cqh;bottom:-10.5cqh;font-size:7cqh}
+.rank{white-space:nowrap;position:absolute;left:50%;top:4.5cqh;translate:-50% 0;padding:.5em 1.6em;font-size:max(13px,3.6cqh);font-weight:800;color:#4a2f06;background:linear-gradient(120deg,#8a5a10,#ffe9a8 30%,#d79a2c 55%,#fff2c4 78%,#b47a1c);clip-path:polygon(0 0,100% 0,97% 50%,100% 100%,0 100%,3% 50%);animation:seal .32s 3.1s both,gone .3s 5.6s forwards}
+/* ②-나 나눠 실었을 때 */
+.memo{position:absolute;right:2.4cqw;top:12cqh;width:44cqh;padding:1.8cqh 2.2cqh;rotate:1.6deg;background:linear-gradient(92deg,#f3dd8f,#fff2bd 14% 88%,#eed27c);color:#33260c;font-size:max(11px,2.5cqh);line-height:1.45;box-shadow:0 1.2cqh 2.4cqh rgba(0,0,0,.5);animation:slip .36s cubic-bezier(.2,.9,.3,1.1) both,slipout .3s ease-in 2.9s forwards}.memo b{display:block;font-size:1.25em}
+.memo .fill{height:1.5cqh;margin-top:.5em;border:.25cqh solid #33260c;padding:.2cqh}.memo .fill i{display:block;height:100%;width:58%;background:#33260c}
+@keyframes slip{from{transform:translateX(60cqh) rotate(12deg)}}@keyframes slipout{to{transform:translateX(60cqh)}}
+
+/* ③ 완납 — 차용증이 찢기고 증명서가 나온다 */
+.glow{position:absolute;inset:0;background:radial-gradient(60% 70% at 50% 50%,rgba(255,214,130,.55),transparent 70%);animation:show 1s 2.6s both}
+.deb,.half{position:absolute;left:50%;top:50%;width:62cqh;height:82cqh;margin:-41cqh 0 0 -31cqh}
+.half{animation:hide0 .01s 2.45s both}.half.a{clip-path:polygon(0 0,46% 0,53% 12%,45% 25%,54% 39%,46% 53%,55% 67%,47% 82%,52% 100%,0 100%);--tx:-46cqw;--tr:-24deg}.half.z{clip-path:polygon(46% 0,100% 0,100% 100%,52% 100%,47% 82%,55% 67%,46% 53%,54% 39%,45% 25%,53% 12%);--tx:46cqw;--tr:22deg}
+.half>div{height:100%;animation:drop .5s cubic-bezier(.3,1.2,.5,1) both}
+.half.a,.half.z{animation:apart .75s cubic-bezier(.5,0,.9,.6) 2.5s forwards}@keyframes apart{70%{opacity:1}to{transform:translate(var(--tx),46cqh) rotate(var(--tr));opacity:0}}
+@keyframes drop{from{transform:translateY(-100cqh) rotate(-9deg)}}
+.iou{height:100%;padding:5cqh 5cqh;background:radial-gradient(12cqh 9cqh at 82% 16%,rgba(120,80,30,.26),transparent 70%),radial-gradient(20cqh 14cqh at 12% 88%,rgba(120,80,30,.22),transparent 70%),linear-gradient(100deg,#d9c49b,#eadbb8 40%,#d6bf92);color:#3a2a17;font:max(11px,2.8cqh)/1.75 Batang,"Nanum Myeongjo",serif;box-shadow:0 2.4cqh 4cqh rgba(0,0,0,.6),inset 0 0 6cqh rgba(110,70,20,.35)}
+.iou h3{margin:0 0 2.4cqh;text-align:center;font:700 5.6cqh/1.3 Batang,serif;letter-spacing:.5em;text-indent:.5em}.iou .am{display:block;margin:1.6cqh 0;padding:1cqh 0;border-block:.25cqh solid #3a2a17;text-align:center;font-size:1.65em;font-weight:700}.iou .f{position:absolute;left:5cqh;right:5cqh;bottom:5cqh;display:flex;justify-content:space-between}
+.iou .seal{left:50%;top:54%;translate:-50% -50%;font-size:15cqh;--at:1.35s;rotate:-16deg}
+.cert{position:absolute;left:50%;top:50%;width:min(92cqw,128cqh);height:84cqh;translate:-50% -50%;padding:2cqh;background:linear-gradient(120deg,#fbf6e6,#fffef8 45%,#f4ecd4);color:#2b2a3a;box-shadow:0 0 9cqh rgba(255,206,110,.55),0 2.4cqh 5cqh rgba(0,0,0,.6);animation:cert .7s cubic-bezier(.2,1,.3,1) 2.55s both}@keyframes cert{from{opacity:0;transform:scale(.86)}}
+.cert .fr{position:relative;height:100%;padding:3.4cqh 4cqh;border:.5cqh solid #b98a2e;outline:.18cqh solid #b98a2e;outline-offset:-1.5cqh;text-align:center;font:max(11px,2.8cqh)/1.7 Batang,"Nanum Myeongjo",serif}
+.cert .fr::before{content:"";position:absolute;inset:0;background:repeating-radial-gradient(circle at 50% 46%,transparent 0 1.5cqh,rgba(185,138,46,.1) 1.5cqh 1.7cqh);mask-image:radial-gradient(circle at 50% 46%,#000,transparent 62%)}
+.cert .fr>*{position:relative}.cert .no{font-size:.78em;color:#7d6a3e}.cert h3{margin:.6cqh 0 2cqh;font:700 7.4cqh/1.25 Batang,serif;letter-spacing:.24em;text-indent:.24em;color:#7a5410}.cert .tx{margin:0 auto;color:inherit;font-size:1.1em}.cert .tx b{font-size:1.45em;color:#8c1b32}
+.cert .sg{position:absolute;right:23%;bottom:3cqh;width:30cqh;font-size:.84em;color:#5c5442;text-align:center}.cert svg{display:block;width:100%;height:9cqh;overflow:visible}.cert path{fill:none;stroke:#1d2c66;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:420;stroke-dashoffset:420;animation:sign 1s ease-in-out 3.5s forwards}@keyframes sign{to{stroke-dashoffset:0}}
+.wax{position:absolute!important;right:4%;bottom:3cqh;width:17cqh;height:17cqh;display:grid;place-items:center;border-radius:47% 53% 51% 49%/52% 48% 53% 47%;background:radial-gradient(circle at 36% 30%,#ff7d86,#c5173f 42%,#7c0a25);box-shadow:0 .8cqh 1.6cqh rgba(0,0,0,.4),inset 0 0 0 1.5cqh rgba(90,5,25,.35);color:#ffd9d2;font:900 3.6cqh/1.15 "Malgun Gothic",sans-serif;text-shadow:0 -.2cqh 0 rgba(80,0,20,.7);animation:seal .28s cubic-bezier(.5,0,.8,.4) 4.6s both}
+.pho{position:absolute!important;left:3%;bottom:2cqh;width:36cqh;padding:1.2cqh 1.2cqh 1cqh;background:#fffdf6;rotate:-7deg;box-shadow:0 1cqh 2.4cqh rgba(0,0,0,.42);font:max(10px,2.3cqh)/1.5 "Malgun Gothic",sans-serif;color:#4a4450;animation:toss .45s cubic-bezier(.3,1.3,.5,1) 5.05s both}.pho div{position:relative;height:25cqh;overflow:hidden;background:#89a center/cover;margin-bottom:.6cqh}.pho img{position:absolute;top:4%;height:210%;transform:translateX(-50%)}
+@keyframes toss{from{opacity:0;transform:translate(-20cqw,-40cqh) rotate(-34deg) scale(1.4)}}
+.bits i{position:absolute;top:-4cqh;width:1.1cqh;height:2cqh;background:var(--k);left:var(--x);animation:fall 3.4s linear var(--d) both}@keyframes fall{to{transform:translate(var(--dx),118cqh) rotate(var(--r))}}
+
+@media (max-width:700px){.st{aspect-ratio:3/4}.tab .gr{grid-template-columns:1fr}.tab .gr .bd:last-child{display:none}.tab .top span:first-child{font-size:.86em}.box{scale:.82}.memo{top:11cqh}.book .pg{padding:3cqh 2.2cqh;font-size:max(10px,2cqh)}.pg .sum{font-size:1.12em}.cert{height:70cqh}.cert h3{font-size:5.4cqh}.pho{width:26cqh}.pho div{height:18cqh}.cert .sg{right:26%;width:18cqh;bottom:2cqh}.wax{width:12cqh;height:12cqh;font-size:2.6cqh}.cert .fr{padding:3.4cqh 2.4cqh}}
+@media (prefers-reduced-motion:reduce){.fx *{animation-duration:.01s!important;animation-delay:0s!important}.half{display:none}.box,.memo{animation:none!important}}
+</style>
+<main>
+<h1>결과창 시안</h1>
+<p>방송 끝 영수증과 한 벌이 되게, 결과를 <b>종이와 도장</b>으로 보여 줍니다. 단추를 누르면 아래 화면에서 바로 돌아가고, 화면을 누르면 닫힙니다.</p>
+
+<div class="row"><span>① 주간 정산</span><button class="b" data-p="rc" data-k="plus">영수증 — 흑자</button><button class="b" data-p="rc" data-k="best">영수증 — 최고 기록</button><button class="b" data-p="rc" data-k="minus">영수증 — 적자</button><button class="b" data-p="book" data-k="plus">장부에 적기 (다른 안)</button></div>
+<div class="row"><span>② 납품</span><button class="b" data-p="box" data-k="">다 채웠을 때</button><button class="b" data-p="box" data-k="rank">채우고 등급도 올랐을 때</button><button class="b" data-p="memo" data-k="">나눠 실었을 때</button></div>
+<div class="row"><span>③ 빚 완납</span><button class="b" data-p="cert" data-k="">차용증 → 완납 증명서</button><button class="b" id="snd" aria-pressed="true" style="margin-left:auto">🔊 소리 켜짐</button></div>
+
+<div class="st" id="st">
+  <div class="tab">
+    <div class="top"><span><b>6월 24일 일</b>  아침 ☀️ 26°  12주차  🎖️ 동네 납품처</span><span class="led" style="font-size:1.9em">3000cr</span></div>
+    <div class="gr">
+      <div class="bd"><h4>🚚 장터 — 출하 · 납부</h4>
+        <div class="t"><span>🥛 우유 40병</span><b class="led">620cr</b></div><div class="t"><span>🍯 꿀 12병</span><b class="led">312cr</b></div><div class="t"><span>🍶 술 9병</span><b class="led">308cr</b></div>
+        <div class="btn hot">🚚 주문 납품 — 우유 40병</div><div class="btn">💰 이자 · 공과금 내기 — 446cr</div><div class="btn">💳 원금 500 상환</div></div>
+      <div class="bd"><h4>📒 정산서</h4>
+        <div class="t"><span>출하</span><b class="led">+1240</b></div><div class="t"><span>납품 보너스</span><b class="led">+250</b></div><div class="t"><span>이자</span><b class="led">−300</b></div><div class="t"><span>공과금</span><b class="led">−146</b></div><div class="t"><span>사료</span><b class="led">−180</b></div><div class="t"><span>순수익</span><b class="led" style="font-size:1.5em">+889</b></div></div>
+    </div>
+  </div>
+  <div class="fx" id="fx"></div>
+</div>
+<p id="say" style="margin-top:12px;min-height:3.3em"></p>
+
+<h2>정할 것</h2>
+<table>
+<tr><th>무엇</th><th>추천</th><th>까닭</th></tr>
+<tr><td>주간 정산 모양</td><td><b>영수증</b></td><td>방송 끝 영수증과 한 벌이 된다. 장부는 느낌이 좋지만 두 쪽을 펼쳐야 해서 좁은 화면에서 글자가 작아진다.</td></tr>
+<tr><td>언제 뜨나</td><td><b>일요일에 [이자 · 공과금 내기]를 눌렀을 때</b></td><td>한 주에 한 번이라 안 질린다. 낸 뒤에 더 팔면 장부 숫자만 바뀌고 영수증은 다시 안 나온다.</td></tr>
+<tr><td>납품</td><td><b>다 채웠을 때만 상자</b>, 나눠 실으면 작은 쪽지</td><td>2주에 한 번 오는 주문이라 마무리할 맛이 있어야 한다. 중간에 나눠 싣는 것까지 화면을 덮으면 번거롭다.</td></tr>
+<tr><td>빚 완납</td><td><b>누를 때까지 남는다</b>. 닫으면 업적 「우리 공장」이 이어진다</td><td>한 판에 한 번뿐인 마무리다. 사진 자리에는 그 채팅의 식구들이 들어간다.</td></tr>
+<tr><td>하루 마감 · 출하 · 구매</td><td><b>지금처럼 조용히</b></td><td>날마다 나오는 것까지 꾸미면 특별한 것이 안 특별해진다.</td></tr>
+<tr><td>다른 봇에서도</td><td><b>심코어 기능으로</b></td><td>누구든 단추나 사건에 영수증 · 상자 · 증명서를 달고, 줄과 도장 글자를 정할 수 있게 한다.</td></tr>
+</table>
+</main>
+<script>var module={exports:{}};</script>
+<script src="../../core/led-font.js"></script>
+<script>
+const $=s=>document.querySelector(s),fx=$('#fx'),st=$('#st'),PIC='../../../nai/가이드 연습 그림/';
+try{const r=atob(module.exports.FONT_B64),u=Uint8Array.from(r,c=>c.charCodeAt(0));new FontFace('SimCoreLed',u.buffer).load().then(f=>document.fonts.add(f))}catch(e){console.log(e)}
+const li=(a,b)=>`<div class="li"><span>${a}</span><b>${b}</b></div>`;
+const W={plus:{s:[1240,250,120],o:[300,146,180,95],last:675,st:'흑자',w:[76,100]},best:{s:[2860,400,310],o:[300,146,180,95],last:1910,st:'대흑자',w:[67,100]},minus:{s:[310,0,60],o:[300,146,180,20],last:675,st:'적자',w:[100,41]}};
+const IN=['출하','납품 보너스','마을 · 그 밖'],OUT=['이자','공과금','사료','간식 · 용품'],n=v=>Math.abs(v).toLocaleString('en-US'),net=k=>W[k].s.reduce((a,b)=>a+b)-W[k].o.reduce((a,b)=>a+b),sg=v=>(v<0?'−':'+')+n(v);
+const P={
+ rc(k){const w=W[k],t=net(k),bl=k==='minus';return `<div class="dk"></div><div class="slot"></div><div class="rw"><div class="rr"><div class="rc"><div class="hd">섹터 7 정제소</div><div class="c">12주차 정산 · 6월 24일 일요일</div>${k==='best'?'<span class="gold">★ 지금까지 최고</span>':''}<div class="hl"></div>${IN.map((x,i)=>w.s[i]?li(x,'+'+n(w.s[i])):'').join('')}<div class="hl"></div>${OUT.map((x,i)=>li(x,'−'+n(w.o[i]))).join('')}<div class="hl"></div><div class="to"><span>순수익</span><em>${sg(t)}cr</em></div><div class="bars" style="--c:${bl?'var(--blue)':'var(--red)'}"><span>지난주</span><i style="--w:${w.w[0]}%"></i><b>${sg(w.last)}</b><span>이번 주</span><i class="now${bl?" neg":""}" style="--w:${w.w[1]}%"></i><b>${sg(t)}</b></div><div class="hl"></div>${li('남은 빚','24,500cr')}<div class="code"></div><div class="c" style="text-align:left;font-size:.82em">${bl?'다음 주는 나아질 거예요':'수고하셨습니다'}</div><div class="seal${bl?' bl':''}">${w.st}</div></div></div></div><span class="tip">눌러서 닫기</span>`},
+ book(k){const w=W[k],ln=(a,b,i,c='')=>`<div class="ln ${c}" style="--d:${.6+i*.2}s"><span>${a}</span><span>${b}</span></div>`;return `<div class="dk"></div><div class="book"><div class="pg l"><h5>11주차</h5>${[['출하','+980'],['납품 보너스','0'],['마을 · 그 밖','+110'],['이자','−0'],['공과금','−140'],['사료','−180'],['간식 · 용품','−95']].map(x=>`<div class="ln"><span>${x[0]}</span><span>${x[1]}</span></div>`).join('')}<div class="ln sum" style="--c:#8b8fa3"><span>순수익</span><span>+675</span></div></div><div class="pg r"><h5>12주차 · 6월 24일</h5>${IN.map((x,i)=>ln(x,'+'+n(w.s[i]),i)).join('')}${OUT.map((x,i)=>ln(x,'−'+n(w.o[i]),i+3)).join('')}${ln('순수익',sg(net(k)),7.6,'sum')}<div class="seal" style="--at:2.6s">흑자</div></div></div><span class="tip">눌러서 닫기</span>`},
+ box(k){return `<div class="dk"></div><div class="belt"></div><div class="box" style="--go:${k?5.7:4.6}s"><div class="kb"></div><div class="tape"></div><div class="mark"><span>🥛</span>위쪽 ↑<br>취급 주의</div><div class="bill"><h6><span>납품 송장</span><small>No. 0612</small></h6><strong>우유 40병</strong><div class="fill"><i style="--f:.45"></i></div>${li('값','620cr')}${li('주문 보너스','+250cr')}${li('명성','+10')}<div style="margin-top:.5em;font-size:.86em">받는 곳 · 섹터 7 협동조합</div><div class="seal" style="--at:2.2s">납품 완료</div></div></div>${k?'<div class="rank">정제소 등급 ▸ 조합 인증</div>':''}`},
+ memo(){return `<div class="memo"><b>우유 23병을 실었다</b>주문 40병 가운데 23병 · 356cr<div class="fill"><i></i></div></div>`},
+ cert(){const iou='<div class="iou"><h3>차용증</h3>섹터 7 정제소는 중앙신용청에서 아래 돈을 빌렸으며, 다 갚을 때까지 매주 일요일에 이자를 낸다.<b class="am">금 30,000cr</b>담보 — 정제소 건물과 설비 일체<div class="f"><span>채무자 섹터 7 정제소</span><span>(인)</span></div><div class="seal">완납</div></div>';let r=7;const R=()=>(r=(r*16807)%2147483647)/2147483647,K=['#ffd76a','#ff8fa8','#8fc7ff','#fff','#b7f0c8'];
+  return `<div class="dk"></div><div class="glow"></div><div class="cert"><div class="fr"><div class="no">중앙신용청 제 2187 – 0714 호</div><h3>완납 증명서</h3><p class="tx">섹터 7 정제소는 중앙신용청에서 빌린<br><b>30,000cr</b><br>전액을 마지막 한 푼까지 갚았음을 증명한다.</p><div class="pho"><div style="background-image:url('${encodeURI(PIC+'bg.home.webp')}')"><img alt="" src="${encodeURI(PIC+'rose.smile.png')}" style="left:31%"><img alt="" src="${encodeURI(PIC+'viola.smile.webp')}" style="left:70%"></div>이제 여기는 우리 공장</div><div class="sg"><svg viewBox="0 0 220 70" preserveAspectRatio="none"><path d="M8 48C22 8 40 6 34 36S20 66 44 44 66 22 72 38 84 58 98 34 116 20 118 40 136 56 150 32 166 26 170 42 190 50 212 28"/></svg>중앙신용청 출납관</div><div class="wax">채무<br>말소</div></div></div><div class="half a"><div>${iou}</div></div><div class="half z"><div>${iou}</div></div><div class="bits">${Array.from({length:34},()=>`<i style="--x:${(R()*100).toFixed(1)}%;--k:${K[Math.floor(R()*5)]};--d:${(4.7+R()*1.6).toFixed(2)}s;--dx:${(R()*24-12).toFixed(1)}cqw;--r:${Math.round(R()*900-450)}deg"></i>`).join('')}</div><span class="tip" style="--tip:5.8s">눌러서 닫기</span>`}
+};
+const NOTE={rc:'일요일에 [이자 · 공과금 내기]를 누르면 나온다. 지난주와 견준 막대가 있고, 도장은 순수익을 보고 찍는다. 지금까지 가장 많이 번 주면 금딱지가 하나 더 붙는다.',book:'같은 때에 나오는 다른 모양. 한 줄씩 펜으로 적히고 마지막에 도장. 조용하고 옛 맛이 나는 대신 좁은 화면에서는 글자가 작다.',box:'주문을 다 채웠을 때. 상자가 굴러와 송장이 붙고, 도장이 찍히면 저절로 실려 나간다. 주문 보너스로 등급이 오르면 위에 띠가 하나 더 뜬다.',memo:'주문 몫의 일부만 실었을 때. 구석에 쪽지가 3초 떴다가 들어간다. 화면을 안 덮는다.',cert:'빚이 0이 되는 순간. 차용증에 도장이 찍히고 반으로 찢기면 뒤에서 증명서가 나온다. 서명 → 봉랍 → 식구들 사진. 닫으면 업적 「우리 공장」이 이어진다.'};
+
+// ── 소리 ──
+let ac,on=true,end=[];const S={
+ n(t,d,f,q,v,to){const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**2;const s=ac.createBufferSource(),l=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;l.type='bandpass';l.frequency.setValueAtTime(f,t);if(to)l.frequency.exponentialRampToValueAtTime(to,t+d);l.Q.value=q;g.gain.value=v;s.connect(l).connect(g).connect(ac.destination);s.start(t);end.push(s)},
+ o(t,d,f,v,type='sine',to){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);end.push(o)},
+ thud(t,v=.5){S.o(t,.3,170,v,'sine',44);S.n(t,.09,900,.7,v*.8)},print(t){for(let i=0;i<14;i++)S.n(t+i*.136,.09,2500+(i%3)*300,3,.16)},bell(t,l){l.forEach((f,i)=>{S.o(t+i*.09,1,f,.08);S.o(t+i*.09,.5,f*2.01,.03)})}};
+const SOUND={rc(t,k){S.print(t+.35);S.n(t+2.3,.2,3200,.8,.35,1200);S.thud(t+2.6);if(k==='best')S.bell(t+3,[784,988,1319]);else if(k==='plus')S.bell(t+2.85,[784,988])},book(t){S.n(t,.35,700,.6,.3,300);for(let i=0;i<8;i++)S.n(t+.6+i*.2,.15,4200,2,.09,3000);S.thud(t+2.6)},box(t,k){S.n(t,.55,260,.8,.4,180);S.n(t+.7,.3,1500,.7,.45,3600);S.thud(t+1.15,.25);S.thud(t+2.2);S.bell(t+2.45,[659,880]);if(k)S.bell(t+3.1,[784,988,1175,1568]);S.n(t+(k?5.7:4.6),.5,240,.8,.4,420)},memo(t){S.n(t,.18,2400,.8,.25,1400)},cert(t){S.n(t,.3,900,.6,.3,400);S.thud(t+1.35,.8);S.n(t+2.5,.55,1500,.6,.7,5200);S.bell(t+2.75,[523,659,784,1047]);S.n(t+3.5,.9,4200,3,.07,3400);S.thud(t+4.6,.5);S.bell(t+4.8,[784,988,1175,1568]);S.n(t+5.05,.12,1800,.8,.25)}};
+const LIFE={memo:3.4,box:5.3,'box-rank':6.4},Q={rc:2.6,book:2.6,box:2.2,cert:1.35};let to;
+const hush=()=>{end.forEach(x=>{try{x.stop()}catch{}});end=[]};
+function close(){if(!fx.innerHTML||fx.classList.contains('out'))return;clearTimeout(to);hush();fx.classList.add('out');setTimeout(()=>{fx.className='fx';fx.innerHTML=''},280)}
+function play(p,k){clearTimeout(to);hush();fx.className='fx';fx.innerHTML='';void fx.offsetWidth;fx.innerHTML=P[p](k);if(Q[p]!=null&&k!=='minus'){fx.style.setProperty('--q',Q[p]+'s');fx.classList.add('quake')}$('#say').textContent=NOTE[p];
+ if(on){ac??=new AudioContext();ac.resume();SOUND[p](ac.currentTime+.03,k)}
+ const l=LIFE[p+(k?'-'+k:'')]??LIFE[p];if(l)to=setTimeout(()=>{fx.className='fx';fx.innerHTML=''},l*1000)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){play(b.dataset.p,b.dataset.k);st.scrollIntoView({block:'nearest',behavior:'smooth'})}});
+fx.onclick=close;$('#snd').onclick=e=>{on=!on;if(!on)hush();e.target.setAttribute('aria-pressed',on);e.target.textContent=on?'🔊 소리 켜짐':'🔇 소리 꺼짐'};
+</script>
+</html>

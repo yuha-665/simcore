@@ -10,6 +10,7 @@ const { buildEvents } = require('./events');
 const { buildTalk } = require('./talk');
 const { buildLive } = require('./live');
 const { buildFeats, VARS: FEAT_VARS } = require('./feats');
+const { buildPapers } = require('./papers');
 const { buildShop, ITEMS } = require('./shop');
 const { buildStart } = require('./start');
 
@@ -260,7 +261,7 @@ function buildSchema(people, pics) {
     // 공과금 — acc_ 이번 주에 쌓인 것, due_ 지난 고지서의 내역
     ...BILLS.flatMap(([id, label]) => [int(`acc_${id}`, `${label}(쌓인 것)`, 0, 0, 99999, Q1), int(`due_${id}`, `${label}(고지서)`, 0, 0, 99999, Q1)]),
     // 정산서 — wk_ 이번 주, lw_ 지난주. 일요일 밤에 넘어간다
-    int('wk_start', '이번 주 시작 소지금', T.start.credits, 0, 9999999, Q1), int('lw_inv', '지난주 투자', 0, 0, 9999999, Q1),
+    int('net_best', '가장 많이 번 주', 0, 0, 9999999, Q1), int('wk_start', '이번 주 시작 소지금', T.start.credits, 0, 9999999, Q1), int('lw_inv', '지난주 투자', 0, 0, 9999999, Q1),
     ...BOOK.flatMap(([id, label]) => [int(`wk_${id}`, `이번 주 ${label}`, 0, -999999, 9999999, Q1), int(`lw_${id}`, `지난주 ${label}`, 0, -999999, 9999999, Q1)]),
     ...SHOP.vars,
     enm('difficulty', '난이도', ['평화', '보통', '위험'], '보통'),
@@ -566,7 +567,7 @@ function buildSchema(people, pics) {
       { set: 'debt', expr: `(${SUN} and not interest_paid) ? debt + interest : debt` },
       { set: 'interest_paid', expr: `${SUN} ? false : interest_paid` }, { set: 'free_weeks', expr: `${SUN} ? max(free_weeks - 1, 0) : free_weeks` },
       // 정산서 넘기기 — 투자는 남은 돈에서 거꾸로 세니 먼저
-      { set: 'lw_inv', expr: `${SUN} ? wk_inv : lw_inv` }, ...BOOK.map(([id]) => ({ set: `lw_${id}`, expr: `${SUN} ? wk_${id} : lw_${id}` })), ...BOOK.map(([id]) => ({ set: `wk_${id}`, expr: `${SUN} ? 0 : wk_${id}` })), { set: 'wk_start', expr: `${SUN} ? credits : wk_start` },
+      { set: 'net_best', expr: `${SUN} ? max(net_best, wk_net) : net_best` }, { set: 'lw_inv', expr: `${SUN} ? wk_inv : lw_inv` }, ...BOOK.map(([id]) => ({ set: `lw_${id}`, expr: `${SUN} ? wk_${id} : lw_${id}` })), ...BOOK.map(([id]) => ({ set: `wk_${id}`, expr: `${SUN} ? 0 : wk_${id}` })), { set: 'wk_start', expr: `${SUN} ? credits : wk_start` },
       ...SHOP.NIGHT,
       { set: 'relief_calm', expr: `${SUN} ? max(relief_calm - 1, 0) : relief_calm` }, { set: 'relief_n', expr: 'relief_calm == 0 ? 0 : relief_n' },
       ...NEWS,
@@ -664,6 +665,7 @@ function buildSchema(people, pics) {
   ];
   S.actions = [...START.actions, DELIVER, ...SHOP_ACTIONS, ...SHOP.actions, ...TANK_ACTIONS, ...LIVE.actions, SLEEP];
   S.stream = LIVE.stream; S.achievements = FEATS.achievements;
+  S.papers = buildPapers({ people, goods: GOODS, book: BOOK, incomes: IN, outgoes: OUT, buyers: BUYERS, icons: GOOD_ICON, none: NONE });   // 🧾 결과 종이 — papers.js
 
   // ═══ 🏭 공장 패널 ═══ 자리표시자는 식 값 그대로 들어간다(변수 format 안 탐) — 단위를 여기 쓴다
   // 💡 화면은 엔진의 전광판 조각으로 짠다 (v1.36.0, core/tablet.js): sct-bds > sct-bd(판) · sct-tr(표) · sct-stat(이름 + 숫자) · sct-gauge(눈금).

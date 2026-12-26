@@ -411,6 +411,12 @@ console.log('━━ 두 사람 · 배양 ━━');
     const t = turn(TWO, s, {}).state, has = (x) => J(x.meta.pendingNotifies || []).includes('카나타가 눈을 떴다');
     return [s.vars.b_in === true && has(s) && !has(t), J([s.vars.b_in, has(s), has(t)])];
   });
+  check('스무 명까지 늘려도 만들어진다 — 엔진의 상한(톡방 · 배정)에 안 걸린다', () => {
+    const more = Array.from({ length: Math.max(0, 20 - READY.length) }, (_, i) => ({ ...READY[READY.length - 1], id: 'x' + i, name: '새사람' + i, key: 'new' + i, start: false })), all = [...READY, ...more], pics = PICS[READY[READY.length - 1].key];
+    const B = buildSchema(all, { ...PICS, ...Object.fromEntries(more.map((p) => [p.key, pics])) }), v = validateSchema(B);
+    return [!v.errors.length && B.schedule.crew.length === 20 && B.messenger.rooms.length === 24, J([v.errors.slice(0, 3), B.schedule.crew.length, B.messenger.rooms.length])];
+  });
+  check('배양값 — 나간 값은 안 바뀌고, 사람이 늘면 규칙대로 이어진다', () => { const c = T.cost.사람, was = [1650, 2650, 3850, 5200, 6700, 8350, 10150], step = c.slice(2).map((x, i) => x - c[i + 1]); return [c.length === PEOPLE.length - 1 && was.every((x, i) => c[i] === x) && step.every((x, i) => x === 1200 + 150 * i), J(c)]; });
   check('배양값 — 몇 번째 사람인지로 오른다 (셋째는 2,650)', () => { const g = [look(TWO, fresh(TWO), 'grow_cost'), look(TWO, fresh(TWO, { b_in: true }), 'grow_cost')]; return [J(g) === J([1650, 2650]), J(g)]; });
   check('합류 전 — 고르는 칸에 이름을 올려 둬도 보조 요청과 현황에 안 샌다', () => {
     const s = fresh(TWO, { tank_pick: '카나타' }), p = String(engine.sendPhase(TWO, s, { rng: seededRng('t', 1, 's') }).promptBlock) + String(engine.buildAuxPrompt(TWO, s, '아즈키가 웃었다.', '안녕', ''));
@@ -494,7 +500,8 @@ console.log('━━ 🎮 첫 화면 · 시작 · 게임 방법 ━━');
   check('식구가 다 모여도 — 한 주가 끝까지 돌고, 저마다 제 일을 하고, 톡방 · 시트의 말투 · 게임 방법 대사 · 첫인사가 사람마다 있다', () => {
     const Q6 = quiet(), in6 = Object.fromEntries(READY.flatMap((p) => [[p.id + '_in', true], [p.id + '_job', p.job], [p.id + '_cond', 90]]));
     const s = nights(Q6, fresh(Q6, { ...in6, feed: 200, credits: 5000, upg_store: 3 }), 7), did = READY.map((p) => GOODS_OF(s, p)), v = SC.require('messenger').appView(Q6, turn(Q6, s).state), talk = require('./talk'), G = require('./guide').PAGES;
-    const lack = READY.filter((p) => !talk.voiceOf(p) || !v.rooms.some((r) => r.name === p.name && r.msgs.length) || G.some((x) => !x.say[p.id] || !x.face[p.id]) || !p.intro || !p.tag).map((p) => p.name);
+    // 빠진 칸은 사람과 칸 이름으로 — 새 사람을 넣을 때 무엇을 안 채웠는지 바로 보이게
+    const lack = READY.flatMap((p) => [!talk.voiceOf(p) && 'sheet의 말투 줄', !v.rooms.some((r) => r.name === p.name && r.msgs.length) && 'hello', ...G.filter((x) => !x.say[p.id] || !x.face[p.id]).map((x) => `guide 「${x.title}」`), !p.loreKey && 'loreKey', !p.intro && 'intro', !p.tag && 'tag'].filter(Boolean).map((k) => `${p.name}: ${k}`));
     return [look(Q6, s, 'joined') === READY.length && did.every((n) => n > 0) && !lack.length, J([look(Q6, s, 'joined'), did, lack])];
   });
   check('좋아하는 것 — 간식과 용품이 상점에 있고, 재료가 다섯 가운데 있다. 케이크를 좋아하는 사람은 다 같이 먹어도 더 오른다', () => {
@@ -1329,6 +1336,27 @@ console.log('━━ 📡 라이브 방송 ━━');
   check('방송 목표 — 채우면 물건이 휴게실에 들어오고 식구들 기분이 오르고, 다음 목표로 넘어간다. 여덟 가지 뒤에는 케이크', () => {
     const on = air(TWO, go(TWO, { cast_fund: 38, a_mood: 60, b_mood: 60 }).state).st, g = paid(TWO, on, 5).st, l = g.stream.live.goal, last = fresh(TWO, { cast_goal: 8, cast_fund: 119 });
     return [l.label === '전기담요' && l.hit === 1 && l.have === 43 && l.need === 40 && g.vars.cast_goal === 1 && g.vars.cast_fund === 3 && g.vars.a_mood === 66 && g.vars.b_mood === 60 && look(TWO, g, 'cast_items') === '전기담요' && look(TWO, g, 'cast_want') === LV2.GOALS[1][0] && look(TWO, last, 'cast_want') === LV2.CAKE[0] && look(TWO, last, 'cast_items').split(' · ').length === 8, J([l, g.vars.cast_goal, g.vars.cast_fund, g.vars.a_mood, look(TWO, last, 'cast_items')])];
+  });
+  // ═══ 🧾 결과 종이 — papers.js ═══
+  const PM = SC.require('papers'), copy = (x) => JSON.parse(J(x));
+  const SUNDAY = (() => { const s = engine.reconcileState(S, JSON.parse(fs.readFileSync(__P('점검세이브/1-일요일-장터.json'), 'utf8')).current); return (v) => { const x = copy(s); Object.assign(x.vars, v); return x; }; })();
+  const sunday = (v, id) => { const r = engine.runInstant(S, SUNDAY(v), id); return { done: r.done, why: r.blocked, st: r.state, w: r.state.papers.wait, fails: (r.state.meta.exprFails || []).filter((x) => x.includes('결과 종이')) }; };
+  check('결과 종이 — 일요일에 이자와 공과금을 내면 영수증. 줄을 다 더하면 순수익이고, 도장은 벌이를 본다', () => {
+    const n = (t) => Number(t.replace(/[+,cr]/g, '').replace('−', '-')), go = (v) => sunday({ wk_sell: 1240, wk_order: 250, credits: 3000, ...v }, 'pay_interest'), a = go({ net_best: 0 }), b = go({ net_best: 500 }), c = go({ wk_sell: 10, wk_order: 0, wk_feed: 400 }), d = a.w[0], rows = d.rows.filter((r) => r && r[0] !== '남은 빚');
+    return [a.done && a.w.length === 1 && d.look === 'receipt' && rows.reduce((s, r) => s + n(r[1]), 0) === n(d.total[1]) && n(d.total[1]) === look(S, a.st, 'wk_net') && d.stamp[0] === '흑자' && !d.badge && b.w[0].stamp[0] === '대흑자' && b.w[0].badge === '지금까지 최고' && c.w[0].stamp[1] === 1 && c.w[0].total[1].startsWith('−') && ![a, b, c].some((x) => x.fails.length), J([d, b.w[0].stamp, c.w[0].total])];
+  });
+  check('결과 종이 — 주문은 나눠 실으면 쪽지, 다 채우면 상자. 보너스는 채우기 전 등급의 것이고, 다 팔아서 채워도 나온다', () => {
+    const o = { order_good: '우유', order_left: 40, milk: 23, milk_val: 300 }, a = sunday(o, 'deliver'), full = { ...o, milk: 60, milk_val: 700, fame: 95 }, b = sunday(full, 'deliver'), c = sunday(full, 'sell_milk'), other = sunday({ ...full, honey: 5, honey_val: 90 }, 'sell_honey'), bonus = look(S, SUNDAY(full), 'order_bonus'), box = b.w[0], money = (r) => Number(r[1].replace(/[^\d]/g, ''));
+    return [a.w[0].look === 'memo' && a.w[0].gauge[0] === a.w[0].gauge[1] - 17 && box.look === 'box' && box.badge === '정제소 등급 ▸ 조합 인증' && box.rows[1][1] === '+' + bonus + 'cr' && money(box.rows[0]) + bonus === b.st.vars.credits - SUNDAY(full).vars.credits && c.w[0].look === 'box' && !other.w.length && ![a, b, c].some((x) => x.fails.length), J([a.w[0], box, c.w[0].rows, other.w.length])];
+  });
+  check('결과 종이 — 빚을 다 갚는 마지막 한 번에만 증명서. 사진은 같이 사는 사람만, 친한 순서로, 그 그림이 카드에 있다', () => {
+    const not = sunday({ debt: 900, credits: 9000, free_weeks: 0, elapsed: 90 }, 'pay_principal'), all = new Set([...READY.flatMap((p) => NAMES.people[p.key].face), ...BG_NAMES]), late = (v) => { const x = engine.reconcileState(S, JSON.parse(fs.readFileSync(__P('점검세이브/3-다-지은-마을.json'), 'utf8')).current); Object.assign(x.vars, { debt: 380, credits: 9000, ...v }); const r = engine.runInstant(S, x, 'pay_principal'); return { ...r, w: r.state.papers.wait }; };
+    const one = late({}), many = late({ ...Object.fromEntries(READY.map((p, i) => [p.id + '_in', true])), ...Object.fromEntries(READY.map((p, i) => [p.id + '_int', i * 10])) }), who = (r) => r.w[0].photo.people.map((x) => x[0].split('.')[0]), cfg = PM.paperConfig(S).items.find((x) => x.id === 'debt_free');
+    return [!not.w.length && one.w[0].look === 'cert' && who(one).length === READY.filter((p) => one.state.vars[p.id + '_in']).length && J(who(many)) === J([...READY].reverse().slice(0, 4).map((p) => p.key)) && cfg.photo.people.length === READY.length && [cfg.photo.bg, ...cfg.photo.people.map((p) => p.img)].every((x) => all.has(x)), J([not.w.length, who(one), who(many), [cfg.photo.bg, ...cfg.photo.people.map((p) => p.img)].filter((x) => !all.has(x))])];
+  });
+  check('결과 종이 — 하루 마감 · 구매에는 안 나온다. 가장 많이 번 주는 일요일 밤에 적힌다', () => {
+    const s = turn(Q0(), SUNDAY({ wk_sell: 5000, credits: 6000, interest_paid: true, owed: 0 }), { arm: ['sleep'] }).state, on = new Set(S.papers.items.flatMap((x) => x.after));
+    return [!s.papers.now.length && s.vars.net_best > 4000 && s.vars.wk_sell === 0 && !on.has('sleep') && ![...on].some((x) => /^(buy|give|grow|tune)/.test(x)), J([s.papers.now, s.vars.net_best, [...on]])];
   });
   // ═══ 🏅 업적 — feats.js ═══ 그 업적을 이루는 상태. 새 업적은 여기에도 한 줄
   const ALL_IN = Object.fromEntries(PEOPLE.map((p) => [`${p.id}_in`, true])), UPG = Object.fromEntries(S.vars.filter((v) => /^upg_/.test(v.id)).map((v) => [v.id, v.max])), A0 = PEOPLE[0].id;

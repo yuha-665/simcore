@@ -55,6 +55,7 @@ function fuzz(bot, tab, nth = 0) {   // nth — 편성표 탭에서 몇 번째 �
 const FIX = clone(BOTS.MAIN); FIX.vars.find((v) => v.id === 'spent').quiet = true; FIX.updater.allow.push({ id: 'place', values: { 마당: 'week > 1' } });
 FIX.party.tabs[2].slots[0].keep = false; FIX.party.tabs[2].slots[0].choices = { 정식: { note: '배부르다', when: 'week > 1', lock: '아직', group: '밖' } };
 let count = 0; for (const t of TABS) count += fuzz(FIX, t); for (const n of [2, 3]) count += fuzz(FIX, 'party', n); for (const t of ['party', 'msgr', 'calendar']) count += fuzz(BOTS.PLAIN, t);
+count += fuzz(BOTS.LIVE, 'assets');   // 후원을 표에서 뽑는 방송 (v1.62.0)
 ck('② 표의 칸은 모두 편집기에서 고칠 수 있다', () => {
   const miss = Object.entries(FIELDS).flatMap(([sec, S]) => S.f.filter((c) => !c.inner).map((c) => `${sec}.${c.k}`)).concat('actions.instant', 'actions.dayClose', 'vars.quiet', 'updater.allow.values').filter((f) => !touched.has(f));
   return [!miss.length && count > 300, `${count}번 · 못 고침: ${miss.join(' ')}`];

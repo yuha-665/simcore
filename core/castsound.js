@@ -1,0 +1,93 @@
+// 🔔 라이브 연출 소리 (v1.62.0) — 카드에 소리를 안 넣어도 나게 그 자리에서 만든다. render(열쇠) → WAV 바이트, dataUrl(열쇠) → <audio>에 끼울 주소.
+// 봇이 제 소리를 쓰려면 stream.fx.sounds에 카드의 mp3 이름을 적는다. 순수 모듈 — 아무것도 require하지 않는다.
+
+const RATE = 22050;
+
+/** 한 음 — 0.012초에 서고 len초에 걸쳐 꺼진다. 톱니파 · 세모파는 배음을 더해 만든다(그냥 그으면 높은 음이 갈라진다) */
+function tone(out, f, at, len, type = 'triangle', vol = 0.2) {
+  const parts = type === 'sine' ? [[1, 1]] : type === 'triangle' ? [[1, 0.81], [3, -0.09], [5, 0.032]] : type === 'square' ? [[1, 1.2], [3, 0.4], [5, 0.24]] : Array.from({ length: 12 }, (_, k) => [k + 1, 0.64 / (k + 1)]);
+  const s0 = Math.round(at * RATE), n = Math.min(out.length - s0, Math.round(len * RATE)), up = Math.round(0.012 * RATE), fall = (0.0001 / vol) ** (1 / Math.max(1, n - up));
+  for (const [h, amp] of parts) {
+    const w = 2 * Math.PI * f * h / RATE;
+    if (w > Math.PI * 0.9) continue;
+    const c = 2 * Math.cos(w);   // 사인을 점화식으로 — 한 소리에 음이 수십 개라 Math.sin을 매번 부르면 느리다
+    let a = 0, b = Math.sin(w), env = vol;
+    for (let i = 0; i < n; i++) {
+      out[s0 + i] += a * amp * (i < up ? vol * i / up : (env *= fall));
+      const t = c * b - a; a = b; b = t;
+    }
+  }
+}
+const bell = (out, f, at, len, vol = 0.13) => { tone(out, f, at, len, 'sine', vol); tone(out, f * 2.01, at, len * 0.6, 'sine', vol * 0.4); tone(out, f * 3.02, at, len * 0.3, 'sine', vol * 0.18); };
+/** 쿵 — 높이가 뚝 떨어지는 음 */
+function thud(out, at, vol, from = 170, to = 42, drop = 0.28, len = 0.4) {
+  const s0 = Math.round(at * RATE), n = Math.min(out.length - s0, Math.round(len * RATE)), fall = (0.0001 / vol) ** (1 / n);
+  let ph = 0, env = vol;
+  for (let i = 0; i < n; i++) { const t = i / RATE, f = from * (to / from) ** Math.min(1, t / drop); ph += 2 * Math.PI * f / RATE; out[s0 + i] += Math.sin(ph) * (env *= fall); }
+}
+/** 쉬익 — 잡음을 좁은 띠로 걸러 높이를 옮긴다 */
+function hiss(out, noise, at, len, from, to, vol, q = 0.9) {
+  const s0 = Math.round(at * RATE), n = Math.min(out.length - s0, Math.round(len * RATE)), fall = (0.0001 / vol) ** (1 / n);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0, env = vol, b0 = 0, a1 = 0, a2 = 0;
+  for (let i = 0; i < n; i++) {
+    if (i % 32 === 0) { const f = Math.min(RATE * 0.45, from * (to / from) ** (i / n)), w = 2 * Math.PI * f / RATE, al = Math.sin(w) / (2 * q), a0 = 1 + al; b0 = al / a0; a1 = -2 * Math.cos(w) / a0; a2 = (1 - al) / a0; }
+    const x = noise(), y = b0 * (x - x2) - a1 * y1 - a2 * y2;
+    x2 = x1; x1 = x; y2 = y1; y1 = y;
+    out[s0 + i] += y * (env *= fall);
+  }
+}
+const seeded = (s) => () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 1073741824 - 1; };
+const TWINKLE = [1, 1.26, 1.5, 2];
+
+const SONGS = {
+  s: [0.9, (o) => { bell(o, 988, 0, 0.35); bell(o, 1319, 0.09, 0.7); }],
+  m: [1.3, (o) => { [784, 988, 1175, 1568].forEach((f, i) => bell(o, f, i * 0.085, 0.9)); }],
+  l: [2.4, (o) => {
+    [523, 659, 784].forEach((f) => tone(o, f, 0, 0.3, 'saw', 0.085)); [587, 740, 880].forEach((f) => tone(o, f, 0.22, 0.26, 'saw', 0.085)); [659, 831, 988, 1319].forEach((f) => tone(o, f, 0.44, 1.5, 'saw', 0.085));
+    for (let i = 0; i < 12; i++) bell(o, 1319 * TWINKLE[i % 4], 0.5 + i * 0.09, 0.8, 0.085);
+  }],
+  cut: [3.1, (o, n) => jackpot(o, () => { hiss(o, n, 0.1, 0.22, 4000, 700, 0.6); hiss(o, n, 0.28, 0.22, 700, 4000, 0.5); }, n)],
+  tear: [3.1, (o, n) => jackpot(o, () => hiss(o, n, 0.2, 0.34, 900, 5200, 0.8), n)],
+  goal: [1.8, (o) => { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => bell(o, f, i * 0.1, 1.2, 0.11)); }],
+  open: [2.9, (o) => { bell(o, 659, 1.7, 0.5, 0.1); bell(o, 880, 1.86, 0.9, 0.1); }],
+  bill: [4.6, (o, n) => {   // 영수증이 뽑히고 — 도장이 찍히고 — 종
+    for (let i = 0; i < 15; i++) { hiss(o, n, 0.5 + i * 0.14, 0.1, 2300 + (i % 3) * 350, 2300 + (i % 3) * 350, 0.7, 2.5); tone(o, 150, 0.5 + i * 0.14, 0.05, 'square', 0.018); }
+    thud(o, 3.02, 0.42, 160, 48, 0.22, 0.38); [784, 988, 1319].forEach((f, i) => bell(o, f, 3.2 + i * 0.1, 1.2, 0.1));
+  }],
+  film: [12.8, (o) => {   // 엔딩 — 피아노. 넉 박에 화음 하나, 여덟 마디
+    const B = 0.365, N = (m) => 440 * 2 ** ((m - 69) / 12), key = (f, at, len, v) => { tone(o, f, at, len, 'triangle', v); tone(o, f * 2, at, len * 0.55, 'sine', v * 0.35); tone(o, f * 3, at, len * 0.25, 'sine', v * 0.12); };
+    [[53, 60, 64, 69], [55, 59, 62, 67], [52, 59, 62, 67], [57, 60, 64, 69], [53, 60, 65, 69], [55, 62, 65, 71], [48, 55, 64, 67], [48, 60, 64, 72]].forEach((c, i) => c.forEach((m, k) => { key(N(m), (i * 4 + k) * B + 0.5, i === 7 ? 3.2 : 1.7, 0.085); if (!k) key(N(m - 12), i * 4 * B + 0.5, 1.9, 0.1); }));
+    let at = 0.5;
+    for (const [m, l] of [[76, 1.5], [77, 0.5], [79, 1], [81, 1], [79, 2], [74, 1], [76, 1], [71, 1], [74, 1], [79, 2], [76, 3], [72, 1], [81, 1.5], [79, 0.5], [77, 1], [76, 1], [74, 1], [76, 1], [79, 1], [83, 1], [84, 4], [88, 1], [91, 1], [96, 2]]) { key(N(m), at, Math.max(0.9, l * B * 1.6), 0.15); at += l * B; }
+    [0.75, 1.15, 1.7, 2.3].forEach((t, i) => bell(o, [1720, 1980, 1610, 2050][i], t, 0.7, 0.035));
+  }],
+};
+function jackpot(o, rip, n) {
+  rip(); thud(o, 0.42, 0.34); hiss(o, n, 1.08, 0.18, 2600, 500, 0.7); thud(o, 1.1, 0.4);
+  [330, 494, 659, 988].forEach((f) => tone(o, f, 1.12, 1.1, 'saw', 0.06));
+  for (let i = 0; i < 10; i++) bell(o, 1319 * TWINKLE[i % 4], 1.5 + i * 0.08, 0.8, 0.06);
+}
+
+/** 열쇠 → 16비트 모노 WAV. 모르는 열쇠면 null */
+function render(key) {
+  const s = Object.prototype.hasOwnProperty.call(SONGS, key) ? SONGS[key] : null;
+  if (!s) return null;
+  const out = new Float32Array(Math.round(s[0] * RATE));
+  s[1](out, seeded(9));
+  const buf = new Uint8Array(44 + out.length * 2), v = new DataView(buf.buffer), text = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); v.setUint32(4, 36 + out.length * 2, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); text(36, 'data'); v.setUint32(40, out.length * 2, true);
+  for (let i = 0; i < out.length; i++) v.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, out[i])) * 32767), true);
+  return buf;
+}
+const made = new Map();   // 한 번 만든 것은 들고 있다
+function dataUrl(key) {
+  if (!made.has(key)) {
+    const b = render(key);
+    let t = '';
+    for (let i = 0; b && i < b.length; i += 8190) t += btoa(String.fromCharCode(...b.subarray(i, i + 8190)));   // 3의 배수로 끊어 이어 붙인다
+    made.set(key, b ? `data:audio/wav;base64,${t}` : null);
+  }
+  return made.get(key);
+}
+
+module.exports = { RATE, KEYS: Object.keys(SONGS), render, dataUrl };

@@ -38,6 +38,8 @@ const MAIN = {
     bgm: [{ name: 'bgm_close', when: 'not live_on', packs: ['face'], skip: ['sad'] }, { name: 'bgm_day' }],
     guide: [{ when: 'gold > 0', img: 'ann.smile', cue: '부엌 | 밤', text: '“여기가 부엌이에요. 돈은 {gold}원.”' }] },
   stream: { on: true, when: 'live_on', title: '저녁 방송', host: '{host_pick}', with: '벨', topic: '질문 받아요', sub: '구독 {subs}', viewers: 'subs * 0.4', lines: [8, 12], guide: '단골 시청자들, 짧은 반말', css: '.sim-cast{color:#fff}', actions: ['live_end'],
+    fx: { chat: 'glass', power: 'full', tiers: [50, 200, 500], big: 'cut', faces: [{ who: '앤', x: 50, y: 20 }], smile: ['smile'], open: true, receipt: true, sound: true, sounds: { small: 'se_a', mid: 'se_a', big: 'se_a', jackpot: 'se_a', goal: 'se_a', open: 'se_a', receipt: 'se_a' },
+      goal: { label: '새 마이크', have: 'subs', need: '800', unit: '원', end: 'ribbon', effects: [{ set: 'subs', expr: 'subs + 1' }] } },
     gift: { when: 'tip > 0', amount: 'tip', unit: '원', effects: [{ set: 'tip', expr: '0' }] },
     send: { as: 'viewer', name: '새벽반', chat: true, give: { var: 'coin', amounts: [100, 500], unit: '코인', into: 'given', effects: [{ set: 'mood', expr: 'mood + 1' }] } } },
   messenger: { label: '톡', icon: '💬', firstChance: 0.04, cooldown: 20, when: 'here', medium: 'text', guide: '짧게, 반말로', css: '.scm-x{color:#fff}', context: '지금 {place}', carry: 'day', notesVar: 'friends',
@@ -65,4 +67,6 @@ const PLAIN = {
   messenger: { contactsVar: 'allies', notesVar: 'allies', guide: '짧게' },
   schedule: { days: { 월: 'mon' }, settleDay: '일' },
 };
-module.exports = { MAIN, PLAIN };
+// MAIN인데 후원을 표에서 뽑는 방송 (v1.62.0) — 조건식 꼴은 MAIN에 있다
+const LIVE = { ...MAIN, meta: { name: '추첨 방송' }, stream: { ...MAIN.stream, gift: { chance: '40 + mood * 0.5', table: [{ amount: 10, weight: 5 }, { amount: 500, weight: 1, when: 'mood >= 40' }], unit: '원', effects: [{ set: 'subs', expr: 'subs + 10' }] } } };
+module.exports = { MAIN, PLAIN, LIVE };

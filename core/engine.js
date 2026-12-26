@@ -2113,8 +2113,11 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   // 5.92 라이브 방송 (v1.42.0) — 시청자 채팅을 붙이고, 이번 후원의 효과를 한 번 낸다
   if (cast.live) {
     streamMod.applyLines(schema, state, stream, { gift: cast.gift });
-    if (cast.gift) applySets(schema, state, streamMod.streamConfig(schema).gift.effects, null, changeLog, 'stream:gift');
+    if (cast.gift) applySets(schema, state, streamMod.streamConfig(schema).gift.effects, null, changeLog, 'stream:gift', { gift: cast.gift.amount });   // 식의 gift = 이번 금액 (v1.62.0)
+    const won = streamMod.settle(schema, state);   // 방송의 기록과 목표 (v1.62.0) — 이번에 목표를 채웠으면 그 효과
+    if (won.length) applySets(schema, state, won, null, changeLog, 'stream:goal');
   }
+  streamMod.roll(schema, state, subRng('stream'));   // 다음 응답의 후원 (v1.62.0, 추첨을 쓰는 봇만)
   // 5.95 의뢰판 (v1.7.9) — 게시 마감은 매 턴 시스템이 걷고(시간 소비 뒤라 새 날짜 기준), 온 게시만 얹는다
   if (questMod.questConfig(schema)) {
     const qnow = questMod.nowOf(schema, state, makeLookup);
@@ -2434,7 +2437,7 @@ function castSend(schema, prevState, payload) {
   const state = reconcileState(schema, clone(prevState)), r = streamMod.post(schema, state, payload);
   if (!r.ok) return { state: prevState, ok: false, why: r.why, changeLog: [] };
   const changeLog = [], g = r.give;
-  if (g) applySets(schema, state, [{ set: g.var, expr: `${g.var} - ${r.amount}` }, ...(g.into ? [{ set: g.into, expr: `${g.into} + ${r.amount}` }] : []), ...g.effects], null, changeLog, 'stream:give');
+  if (g) applySets(schema, state, [{ set: g.var, expr: `${g.var} - ${r.amount}` }, ...(g.into ? [{ set: g.into, expr: `${g.into} + ${r.amount}` }] : []), ...g.effects], null, changeLog, 'stream:give', { gift: r.amount });
   noteHands(schema, state, firstFrom(changeLog));
   return { state, ok: true, why: '', changeLog };
 }

@@ -3252,6 +3252,17 @@ const CSS = `
 }
 /* 실행 중 실황 진단줄 (v1.2.4) — 2열 그리드의 전폭 행으로. 셀에 흘러들면 셀렉트가 짜부라진다 (실사고) */
 .sce .sce-assets-live { grid-column:1 / -1; min-width:0; margin:0; overflow-wrap:anywhere; line-height:1.5; }
+/* 👁 눈 자리 찍기 (v1.62.0) — 왼쪽은 누르는 그림, 오른쪽은 컷인에 나올 모습 */
+.sce .sce-stream-fx { display:grid; gap:10px; margin-top:6px; padding-top:14px; border-top:1px solid var(--sce-border); }
+.sce .sce-stream-fx h4 { margin:0; }
+.sce .sce-eyes { display:grid; gap:8px; }
+.sce .sce-eyes .sce-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.sce .sce-eyes-both { display:flex; flex-wrap:wrap; gap:14px; align-items:flex-start; }
+.sce .sce-eyes-stage { position:relative; width:min(260px,100%); line-height:0; }
+.sce .sce-eyes-pic { width:100%; height:auto; border-radius:8px; cursor:crosshair; background:#20242e; }
+.sce .sce-eyes-dot { position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px; border:2px solid #ffe27a; border-radius:50%; box-shadow:0 0 0 2px #12060b, inset 0 0 0 2px #12060b; pointer-events:none; }
+.sce .sce-eyes-cut { position:relative; width:min(320px,100%); height:96px; overflow:hidden; background:linear-gradient(100deg,#f03a5f,#8a0d2c 70%,#3a0515); clip-path:polygon(0 14%,100% 0,100% 86%,0 100%); }
+.sce .sce-eyes-cut img { position:absolute; left:50%; top:50%; width:150%; max-width:none; height:auto; }
 /* 지도 탭 (v1.23.0) — 미리보기를 누르면 좌표가 찍힌다 */
 .sce .sce-map-preview { max-width:560px; }
 .sce .sce-map-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 8px; }
@@ -3996,6 +4007,8 @@ const SCHEMA_STREAM_RULES = [
   '- `gift: { "when": "식", "amount": "식", "unit"?: "cr", "effects": [{ "set", "expr" }] }` — 이번 응답에 시청자 후원 한 건. 조건이 참인 동안 응답마다 나오니 `effects`로 조건을 꺼야 합니다(오늘 받았음 표시 등). 돈을 넣는 것도 `effects`에서.',
   '- `send: { "as": "staff" | "viewer", "name"?: "보내는 이름", "chat"?: true, "give"?: { "var": "돈 변수", "amounts": [100, 500, 1000], "unit"?: "코인", "into"?: "후원 합계 변수", "effects"?: [{ "set", "expr" }] } }` — 유저가 채팅 · 후원을 보내는 자리. `viewer`면 닉네임을 고를 수 있습니다. 보낸 순간 `var`에서 빠지고 다음 응답에서 진행자가 반응합니다. `effects`는 후원 한 번마다(예: 호감 +1).',
   '- 태블릿 봇(`party.nav: "apps"`)이면 `{ "id", "label", "icon", "panel": "stream" }` 탭을 두면 방송 채팅이 앱으로 들어갑니다.',
+  '- 후원을 저절로 오게 하려면 `gift: { "chance": "50 + fame * 0.2", "table": [{ "amount": 10, "weight": 6 }, { "amount": 50, "weight": 3 }, { "amount": 500, "weight": 1, "when": "fame >= 60" }], "unit": "cr", "effects": [{ "set": "fund", "expr": "fund + gift" }] }` — 응답마다 확률로 한 줄을 뽑습니다(`when` · `amount`는 안 씁니다). `effects`의 식에서만 `gift`가 이번 금액입니다.',
+  '- `fx: { "tiers": [50, 200, 500], "smile": ["smile"], "faces": [], "goal": { "label": "새 오븐", "have": "fund", "need": "800", "unit": "cr", "effects": [...] } }` — 후원 연출(v1.62.0). 빈 객체 `{}`만 적어도 켜집니다: 금액이 `tiers`를 넘을 때마다 카드 → 금색 카드 → 띠 → 컷인. `goal`은 화면 아래 목표 막대이고, 채우면 엔딩이 나오며 `effects`가 한 번 납니다(모은 것을 비우고 다음 목표로). 방송을 끝내면 영수증이 나옵니다. `faces`(눈 자리)는 유저가 편집기에서 그림을 눌러 넣으니 비워 두세요.',
 ];
 
 // 메신저(messenger, v1.2.0) — 단말기 문자.
@@ -4208,7 +4221,7 @@ const FEATURE_MAP = [
   { id: 'assets', name: '에셋 팩·VN 무대·라이브 방송', keys: ['assets', 'vn', 'stream'], where: '[에셋 관리자]',
     what: '장면에 맞는 그림 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·.2), 번호 없이 부르면 무작위. VN 무대 = 그림 + 대사창',
     on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) || (fmObj(s.stream) && s.stream.on === true),
-    words: /생방송|라이브\s?방송|방송\s?(?:화면|기능|채팅)|스트리밍|도네|슈퍼챗|\bstreams?\b/i, rules: SCHEMA_STREAM_RULES },
+    words: /생방송|라이브\s?방송|방송\s?(?:화면|기능|채팅|목표)|스트리밍|도네|슈퍼챗|후원\s?(?:연출|목표|표)|\bstreams?\b/i, rules: SCHEMA_STREAM_RULES },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
     what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
   { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
@@ -7459,6 +7472,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   let purge = null, purgeDone = null, purgeBackup = null;
   // 지도 탭 (v1.23.0) — 찍기 대기(어느 칸에 좌표를 넣을지)·미리보기에서 고른 것·안개 걷은 모습
   let mapPick = null, mapSel = null, mapReveal = true;
+  let eyeAt = { who: null, pic: null, only: false }; const eyeUrls = new Map();   // 👁 눈 자리 찍기 (v1.62.0) — 고른 사람과 그림, 읽은 주소
   let mapSheet = 'main';              // 지도 탭이 고치는 장 (v1.26.0) — 'main' = 첫 장
   const mapBgCache = new Map();       // 미리보기 배경 그림: 에셋 이름 → 주소 | null(읽는 중·없음)
   // 변수 카드의 접힘 상태는 편집 화면에만 남기고 스키마에는 기록하지 않는다.
@@ -18245,9 +18259,47 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       schema.actions.push({ id: a1, label: '🔴 방송 시작', mode: 'oneshot', instant: true, when: `not ${live}`, inject: '방송을 켰다.', effects: [{ set: live, expr: 'true' }] }, { id: a2, label: '⏹ 방송 끝', mode: 'oneshot', instant: true, when: live, inject: '방송을 껐다.', effects: [{ set: live, expr: 'false' }] });
       T.when = live; T.actions = [...(Array.isArray(T.actions) ? T.actions : []), a2]; rerender();
     } }, '켜고 끄는 단추 만들기'), h('span', { class: 'sce-hint' }, '방송 중인지 담는 변수와 [시작] · [끝] 단추를 만들어 연결해요.')));
-    body.appendChild(forms.form('stream', forms.root(T), '$.stream', { skip: ['on'] }));
+    body.appendChild(forms.form('stream', forms.root(T), '$.stream', { skip: ['on', 'fx'] }));
+    // 🎆 후원 연출 (v1.62.0) — 빈 객체여도 켠 것이라 켜기 칸을 따로 둔다
+    const F = T.fx && typeof T.fx === 'object' && !Array.isArray(T.fx) ? T.fx : null, show = bindCheck(!!F, (x) => { if (x) T.fx = {}; else delete T.fx; rerender(); }, '후원 연출 켜기');
+    show.setAttribute('data-field', 'stream.fx');
+    body.appendChild(h('div', { class: 'sce-stream-fx', 'data-sce-validation-path': '$.stream.fx' }, h('h4', {}, '🎆 후원 연출 · 목표 · 영수증'),
+      h('p', { class: 'sce-hint' }, '후원이 금액에 따라 카드 · 띠 · 컷인으로 뜨고, 목표를 채우면 엔딩이, 방송을 끝내면 영수증이 나와요. 후원이 언제 얼마나 오는지는 위의 [시청자 후원]에서 정해요.'), show,
+      ...(F ? [forms.form('stream.fx', forms.root(F), '$.stream.fx', { skip: ['faces'] }), eyePicker(F), forms.form('stream.fx', forms.root(F), '$.stream.fx', { only: ['faces'] })] : [])));
     body.appendChild(aiFold('AI로 라이브 방송 만들기', 'stream'));
     return card;
+  }
+
+  /**
+   * 👁 눈 자리 찍기 (v1.62.0) — 대박 컷인과 엔딩의 사진은 얼굴을 크게 잘라 쓴다. 그림마다 키와 여백이 달라 두 눈 사이가 어디인지 사람마다 한 번 알려 줘야 한다.
+   * 그림은 어댑터가 넘긴 훅(opts.assetUrl)으로 읽는다. 훅이 없는 곳에서는 숫자 칸만 쓴다.
+   */
+  function eyePicker(F) {
+    const list = () => (Array.isArray(F.faces) ? F.faces : []), people = [...new Set((schema.assets?.packs || []).flatMap((p) => p?.slots?.[0]?.values || []))], bare = (n) => String(n).replace(/\.(?:png|jpe?g|gif|webp|avif|bmp)$/i, '');
+    const box = h('div', { class: 'sce-eyes', 'data-field': 'stream.fx.eyes' }, h('div', { class: 'sce-label' }, '👁 눈 자리 찍기'));
+    if (!people.length || typeof opts.assetUrl !== 'function') { box.appendChild(h('p', { class: 'sce-hint' }, people.length ? '이 환경에서는 그림을 읽을 수 없어요. 아래 칸에 숫자로 적어 주세요.' : '에셋 팩의 첫 칸에 인물 낱말이 있어야 골라 찍을 수 있어요.')); return box; }
+    if (!assetNames) { box.append(h('p', { class: 'sce-hint' }, '카드의 그림을 읽어 와서, 사람마다 두 눈 사이를 한 번씩 눌러 주세요.'), h('button', { type: 'button', class: 'sce-btn', onclick: () => { loadAssetNames(); } }, '그림 읽어 오기')); return box; }
+    const who = people.includes(eyeAt.who) ? eyeAt.who : people.find((p) => !list().some((f) => f?.who === p)) ?? people[0];
+    const mine = assetNames.map(bare).filter((n) => new RegExp(`(?:^|[^\\p{L}\\p{N}])${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^\\p{L}\\p{N}])`, 'u').test(n)), glad = (F.smile || []).map(String);
+    const pic = mine.includes(eyeAt.pic) ? eyeAt.pic : mine.find((n) => glad.some((g) => n.includes(g))) ?? mine[0], key = eyeAt.only ? pic : who, now = list().find((f) => f?.who === key) || (eyeAt.only ? null : list().find((f) => f?.who === who));
+    box.appendChild(h('div', { class: 'sce-row' }, ...people.map((p) => h('button', { type: 'button', class: 'sce-btn sce-mini', 'aria-pressed': String(p === who), onclick: () => { eyeAt = { who: p, pic: null, only: false }; rerender(); } }, `${list().some((f) => f?.who === p) ? '✓ ' : ''}${schema.vn?.names?.[p] || p}`))));
+    if (!pic) { box.appendChild(h('p', { class: 'sce-hint' }, `카드에 '${who}'가 든 그림이 없어요.`)); return box; }
+    box.appendChild(h('div', { class: 'sce-row' }, bindSelect(pic, mine.map((n) => [n, n]), (x) => { eyeAt = { ...eyeAt, who, pic: x }; rerender(); }), bindCheck(!!eyeAt.only, (x) => { eyeAt = { who, pic, only: x }; rerender(); }, '이 그림만 따로')));
+    const stage = h('div', { class: 'sce-eyes-stage' }), cut = h('div', { class: 'sce-eyes-cut', 'aria-hidden': 'true' }), url = eyeUrls.get(pic);
+    if (url) {
+      const img = h('img', { src: url, alt: `${pic} — 두 눈 사이를 누르세요`, class: 'sce-eyes-pic', onclick: (ev) => {
+        const r = img.getBoundingClientRect(), pct = (a, b) => Math.round(Math.max(0, Math.min(100, a / b * 100)) * 10) / 10, f = { who: key, x: pct(ev.clientX - r.left, r.width), y: pct(ev.clientY - r.top, r.height) }, k = list().findIndex((q) => q?.who === key);
+        if (k >= 0) F.faces[k] = f; else F.faces = [...list(), f];
+        eyeAt = { ...eyeAt, who, pic }; rerender();
+      } });
+      stage.appendChild(img);
+      if (now) { stage.appendChild(h('i', { class: 'sce-eyes-dot', style: `left:${now.x}%;top:${now.y}%` })); cut.appendChild(h('img', { src: url, alt: '', style: `transform:translate(-${now.x}%,-${now.y}%)` })); }
+    } else if (url === undefined) {
+      eyeUrls.set(pic, null);
+      Promise.resolve().then(() => opts.assetUrl(pic)).then((u) => { eyeUrls.set(pic, u ? String(u) : ''); rerender(); }).catch(() => { eyeUrls.set(pic, ''); rerender(); });
+    }
+    box.append(h('p', { class: 'sce-hint' }, url === '' ? '이 그림을 읽지 못했어요. 다른 그림을 고르거나 아래 칸에 숫자로 적어 주세요.' : url ? (now ? '아래가 컷인에 나올 모습이에요. 어긋나면 두 눈 사이를 다시 누르세요.' : '그림에서 두 눈 사이를 누르세요.') : '그림을 읽는 중이에요…'), h('div', { class: 'sce-eyes-both' }, stage, now && url ? cut : null));
+    return box;
   }
 
   // 🎬 VN 무대 (v1.29.0) — 규칙 #3: 엔진 기능엔 편집기 칸. 기본값은 스키마에 안 쓴다(바꾼 칸만).

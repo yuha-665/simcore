@@ -71,10 +71,11 @@ function play(seed, opt) {
     const value = (p, g) => T.goods[g].q * priceNow(p, g);
     let jobs;
     if (o.pick === 'flex') {
-      const left = new Set(GOODS), done = new Map();
+      const done = new Map();
       const cells = ps.flatMap((p, i) => GOODS.map((g) => ({ i, g, v: value(p, g) + (order && order.g === g && order.left > 0 ? bonus() / T.order.every / 5 : 0) }))).sort((a, b) => b.v - a.v);
-      for (const c of cells) if (!done.has(c.i) && left.has(c.g)) { done.set(c.i, c.g); left.delete(c.g); }
-      jobs = ps.map((_, i) => done.get(i) || GOODS[0]);
+      // 다섯 품목에 한 명씩, 여섯째부터는 다시 한 바퀴 — 남는 사람을 다 우유에 붙이면 창고가 넘쳐 식구가 늘수록 손해로 보인다
+      while (done.size < ps.length) { const left = new Set(GOODS); for (const c of cells) if (!done.has(c.i) && left.has(c.g)) { done.set(c.i, c.g); left.delete(c.g); } }
+      jobs = ps.map((_, i) => done.get(i));
     } else if (o.pick === 'grow') {
       jobs = ps.map((p) => { const g = GOODS.find((x) => p.sk[x] < TOP) || GOODS[0]; if (o.retune && !fit(p, g)) { p.apt = Object.keys(T.tank.mix).find((m) => T.pair[T.tank.mix[m]] === g); p.tank = 3; } return g; });
     } else jobs = ps.map((_, i) => (Array.isArray(o.pick) ? o.pick[i % o.pick.length] : o.pick));

@@ -11,7 +11,13 @@ const BG = process.argv.length > 2 ? process.argv.slice(2) : ['E:/0.Risu/nai/배
 const OUT = path.join(__dirname, '에셋-이름.json');
 // 확장자는 알려진 그림 확장자만 뗀다 — 범용 `\.[a-z0-9]+$`는 끝 번호(.3)까지 먹는다 (금지 #11)
 const IMG = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
-const names = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => IMG.test(f)).map((f) => f.replace(IMG, '')).sort() : null);
+// 그림 이름은 모두 소문자다. 대문자가 든 것(Missionary_Cum.1)은 이름을 아직 안 고친 원본이라 뺀다 — 실으면 카드에 없는 이름을 모델이 부른다 (아쿠아 2026-12-25)
+const names = (dir) => {
+  if (!fs.existsSync(dir)) return null;
+  const all = fs.readdirSync(dir).filter((f) => IMG.test(f)).map((f) => f.replace(IMG, '')).sort(), raw = all.filter((n) => /[A-Z]/.test(n));
+  if (raw.length) console.log(`⚠ 이름을 안 고친 그림 ${raw.length}장은 뺀다 — ${raw.slice(0, 3).join(', ')} … (${path.basename(dir)})`);
+  return all.filter((n) => !raw.includes(n));
+};
 
 const out = { people: {} };
 for (const p of PEOPLE) {

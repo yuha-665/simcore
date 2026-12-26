@@ -1,7 +1,7 @@
 'use strict';
 // 바이오로이드 인물표 — 한 줄이 한 사람. 그림이 준비된 사람만 봇에 들어간다(에셋-이름.json에 그 key의 그림이 있을 때).
 //
-// 새 사람 더하기: ① 그림 폴더를 정리하고 ② 여기 한 줄 ③ lore.js에 시트 ④ node 바이오로이드/list-assets.js → tycoon-vars.js → make-bundle.js
+// 새 사람 더하기: ① 그림 폴더를 정리하고 ② 여기 한 줄 ③ lore.js에 시트 · guide.js에 튜토리얼 대사 열여섯과 표정 · talk.js에 첫 톡 · numbers.js에 배양비 한 칸 ④ node 바이오로이드/list-assets.js → tycoon-vars.js → make-bundle.js → make-test-saves.js. 빠뜨린 것은 tycoon-vars.js의 자체 시험이 이름을 댄다
 //   id     변수 앞 글자(a_cond …) — 한번 나간 뒤엔 바꾸지 않는다(세이브가 잃는다)
 //   key    그림 이름 첫 칸(azki.nude.smile의 azki) · outfit 둘째 칸
 //   dir · face · scene   그림이 든 폴더(list-assets.js가 읽는다). 표정 그림만 있으면 scene은 안 적어도 된다
@@ -59,5 +59,22 @@ module.exports = [
     likes: '계란', snack: '케이크', goods: '아로마 캔들',
     face1: 'smile.1', eyes: { 2: [50.4, 21], 3: [51.5, 22.9] }, tag: '무대 체질, 속은 소박하다',
     intro: '"후후", "오호" 하고 무대의 주연 배우처럼 과장된 반말을 쓴다. 거창한 선언 바로 뒤에 배고프다 같은 솔직한 말이 샌다. 들키면 "다, 대본대로야!" 하고 얼버무린다. 둘만 남은 믿는 사이가 되면 연기를 내려놓고 조용히 말한다. 차와 케이크를 좋아한다.',
+  },
+  // 일곱째 · 여덟째 — 2026-12-25. 시트는 유저, 좋아하는 것과 처음 담당은 내 추천
+  {
+    // 표정 120 · 장면 211
+    id: 'g', name: '반디', key: 'firefly', outfit: 'nude', start: false, job: '우유', rest: '2일',
+    dir: 'E:/0.Risu/nai/반디', face: '축약 감정 프리셋 반디_main_images_1798123715518', scene: 'churnpark 반디_main_images_1798124873493',
+    likes: '계란', snack: '케이크', goods: '거품 입욕제',
+    face1: 'smile.1', eyes: { 2: [53.8, 18.7], 3: [49.7, 20.8] }, tag: '평범한 하루를 아낀다',
+    intro: '맑고 차분하다. 처음 만난 자리에서는 존댓말을 쓰다가 금세 따뜻한 반말로 풀린다. "고마워", "기뻐", "미안해"를 꾸밈없이 말하고 칭찬에는 수줍어한다. 위급할 때만 갑자기 딱딱하고 비장한 말투("지금 물러서면 아무도 안 다쳐")가 나왔다가 금방 돌아온다. 조용한 산책과 달콤한 간식을 좋아하고, 스스로 고른 길에서는 물러서지 않는다.',
+  },
+  {
+    // 표정 103 · 장면 222
+    id: 'h', name: '카멜리아', key: 'camellya', outfit: 'nude', start: false, job: '술', rest: '2일',
+    dir: 'E:/0.Risu/nai/카멜리아', face: '축약 감정 프리셋 카멜리아_main_images_1798130645228', scene: 'churnpark 카멜리아_main_images_1798130625860',
+    likes: '채소', snack: '젤리', goods: '커플 세트',
+    face1: 'smile.1', eyes: { 2: [52.5, 22.4], 3: [53.2, 23.7] }, tag: '나른하다가 불쑥 놀래 준다',
+    intro: '첫마디부터 나른하고 느긋한 반말로 거리를 성큼 좁힌다. 장난스럽게 놀리다가도 솔직한 말을 들으면 눈을 빛내며 웃음을 터뜨린다. 거창한 규칙과 핑계, 얕은꾀에는 웃는 얼굴 그대로 흥미를 잃는다. 볕 드는 자리의 낮잠과 몰래 다가가 놀래 주는 것을 좋아하고, 마음에 든 한 사람 곁에는 끈질기게 머문다.',
   },
 ];

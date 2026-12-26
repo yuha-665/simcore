@@ -126,6 +126,14 @@ module.exports = {
     fair: { need: 4, at: [102, 94, 84], prize: [700, 400, 200, 50], fame: [30, 20, 10, 3] },
     star: 2, reply: 3, year: 6, mine: 8,
   },
+  // 난이도 후보 — 아직 모의실험만 읽는다(2026-12-26, 유저가 표를 보고 정하기 전). 안 적은 칸은 보통과 같다. 뜻은 balance-sim.js의 H, 까닭은 docs/design-바이오로이드-난이도.md §5
+  // q 기본 생산량, cost 시설 · 마을 값, grow 배양비, order 주문 보너스, xp 숙련도에 드는 날, tired · food 일한 날 컨디션 · 포만도, interest 주 이자, heat 하루 연료비, fame 명성, town 마을 수입, weekly 시세가 일요일 아침마다, bad 한 주에 나쁜 사건, live 방송 후원
+  levels: {
+    평화: { cost: 0.8, grow: 0.8, tired: 0.7, food: 0.7, interest: 0, heat: -5, defect: [[50, 0], [30, 0.05], [10, 0.20], [0, 0.40]] },
+    보통: {},
+    하드코어: { q: 0.9, cost: 1.5, grow: 1.5, order: 0.8, xp: 2, tired: 1.1, food: 1.1 },
+    지옥: { q: 0.9, cost: 2, grow: 2, second: 1.5, order: 0.8, xp: 2, tired: 1.1, food: 1.1, interest: 0.008, fame: 0.7, town: 0.8, live: 0.5, weekly: true, bad: 0.35, grade: [[80, 0.50, 0.40], [60, 0.30, 0.52], [40, 0.12, 0.53], [0, 0.02, 0.35]] },
+  },
   // 시설 더하기 — 단계 0~3. bath 일한 날 밤 기분, lounge 대화한 날 기분, garage 나들이 기분, made 생산실이 올리는 상급 확률, office 주문 보너스 cr, dock 사료 한 포대 값
   bath: [0, 1, 2, 3], lounge: [0, 1, 2, 3], garage: [0, 2, 3, 4], made: [0, 0.03, 0.06, 0.10], office: [0, 50, 100, 160], dock: [8, 6, 4, 3],
   // 배양조 — 사람 → 배합 → 투입. nights 걸리는 밤(배양 · 재조정은 배양조 단계마다), need 재료 수, cold 전력이 이 아래인 밤은 안 센다(Lv1부터는 센다)

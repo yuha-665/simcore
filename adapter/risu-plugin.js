@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.60.0
-//@display-name SimCore (시뮬 엔진) v1.60.0 ↻ 전체화면 리롤
+//@version 1.61.0
+//@display-name SimCore (시뮬 엔진) v1.61.0 🪶 모양 한 번만 싣기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -18,7 +18,7 @@
 (async () => {
   const { validateSchema } = SimCore.require('validate');
   const { SimSession, detectInheritSource, stateMark } = SimCore.require('session');
-  const { renderStatusHtml, renderPanelTemplate, decodeHitClass, openToken, scopeCss } = SimCore.require('render');
+  const { renderStatusHtml, renderPanelTemplate, decodeHitClass, openToken, scopeCss, hasCssSlot, addCssSlot, dropCssSlot, fillCssSlot, onceStyles, onceSaving } = SimCore.require('render');
   const { createSchemaEditor } = SimCore.require('editor');
   const { TEMPLATES } = SimCore.require('templates');
   const engine = SimCore.require('engine');
@@ -1715,6 +1715,70 @@
   let startPresetId = null;  // 이 캐릭터에 저장된 새 시작 프리셋 (v0.85.2 — 새 채팅마다 자동 적용)
   let startPresetKey = null; // 그 저장 키 (sim:start-preset:<캐릭터>)
 
+  // ── CSS 한 번만 싣기 (v1.61.0, 확장층 — docs/design-권한-단계.md) ── 카드의 배경 임베딩에 표시(⚙simcore:css)가 있는 봇만.
+  // 리수는 배경을 그릴 때도 display 훅을 부른다 — 그때 거기에 CSS를 채우고, 채운 것과 같은 CSS를 쓰는 **지난 답**만 CSS 없이 그린다.
+  // 지금 답은 늘 제 CSS를 갖는다: 리수가 화면을 통째로 다시 그리면 배경이 잠깐 비는데, 그사이 모든 상태창이 맨몸이 되지 않게.
+  // 배경을 안 그리는 리수이거나 훅이 안 오면 그냥 지금까지처럼 답마다 싣는다.
+  const cssOnce = { on: false, cha: null, key: null, text: null, ever: false, dead: false, wait: null, go: null };
+  const onceMem = new WeakMap();
+  const onceOf = (sch) => { let t = onceMem.get(sch); if (t === undefined) onceMem.set(sch, t = onceStyles(sch)); return t; };
+  const cssShared = (sch) => cssOnce.on && !!sch && cssOnce.text !== null && cssOnce.text === onceOf(sch);
+  /** 카드를 읽을 때마다 — 표시가 있나. 다른 카드로 옮겼으면 앞 카드의 배경은 없다 */
+  function cssAim(char) {
+    const cha = char ? String(char.chaId ?? char.name) : null, key = `${cha}:${char?.chatPage}`;
+    cssOnce.on = hasCssSlot(char?.backgroundHTML);
+    if (cha !== cssOnce.cha) cssOnce.text = null;
+    if (key !== cssOnce.key) cssOnce.dead = !cssOnce.ever && cssOnce.dead;
+    Object.assign(cssOnce, { cha, key });
+  }
+  /** 지난 답을 그리기 전에 배경이 먼저 채워지길 잠깐 기다린다 — 채팅을 열면 둘이 같이 그려진다. 안 오면 이 화면에서는 더 안 기다린다 */
+  function cssWait() {
+    if (!cssOnce.on || cssOnce.dead || !schema || cssShared(schema)) return null;
+    return cssOnce.wait ??= capWait(new Promise((r) => { cssOnce.go = r; }), 500).then(() => { cssOnce.wait = cssOnce.go = null; if (!cssShared(schema)) cssOnce.dead = true; });
+  }
+  /** 켜고 끈다 — 카드의 배경 임베딩에 표시 한 줄만 더하거나 뺀다. 원래 글은 그대로다 */
+  async function cssOnceSet(on) {
+    if (turnLocked()) return { ok: false, msg: TURN_BUSY_MSG };
+    const char = await Risuai.getCharacter();
+    if (!char) return { ok: false, msg: '캐릭터가 선택되지 않음' };
+    const was = String(char.backgroundHTML ?? ''), now = on ? addCssSlot(was) : dropCssSlot(was);
+    if (now !== was) { char.backgroundHTML = now; await Risuai.setCharacter(char); }
+    let back = null;
+    for (let i = 0; i < 4 && !(back && hasCssSlot(back.backgroundHTML) === on); i++) { if (i) await new Promise((r) => setTimeout(r, 350)); back = await Risuai.getCharacter(); }   // 되읽기가 늦을 수 있다 (v0.85.1)
+    if (!back || hasCssSlot(back.backgroundHTML) !== on) return { ok: false, msg: '리수가 [백그라운드 임베딩] 칸을 받아 주지 않았어요 — 지금까지처럼 답마다 싣습니다' };
+    cssAim(back);
+    if (!on) cssOnce.text = null;
+    return { ok: true, msg: on ? '✓ 켰어요 — 이 채팅을 나갔다가 다시 들어오면 적용돼요. 카드를 내보내면 받는 사람에게도 켜진 채로 가요' : '✓ 껐어요 — 이 채팅을 나갔다가 다시 들어오면 답마다 싣습니다' };
+  }
+  globalThis.__simcoreCssOnce = { set: cssOnceSet, state: () => ({ ...cssOnce, shared: cssShared(schema) }) };   // 시험용
+  /** [편집 작업공간 → 캐릭터 설치 관리]의 줄 */
+  function renderCssOnce(note = null) {
+    const div = document.getElementById('sc-cssonce');
+    if (!div) return;
+    if (!schema) { div.style.display = 'none'; return; }
+    const on = cssOnce.on, kb = Math.max(1, Math.round(onceSaving(schema) / 1024));
+    div.style.display = '';
+    div.innerHTML = `<span class="muted"><b>모양(CSS) 한 번만 싣기 — ${on ? '켜짐' : '꺼짐'}</b><br>${on
+      ? (cssShared(schema) ? `지난 답마다 약 ${kb}KB를 덜 실어요.` : cssOnce.dead ? '⚠ 이 리수가 카드의 배경을 그리지 않아 지금까지처럼 답마다 싣고 있어요. 이 채팅을 나갔다가 다시 들어와도 그대로면 끄셔도 돼요.' : note?.ok ? '' : '이 채팅을 나갔다가 다시 들어오면 적용돼요.')
+      : `지금은 답마다 상태창${vnMod.vnConfig(schema) ? '과 VN 무대' : ''}의 모양이 약 ${kb}KB씩 붙어요. 켜면 한 번만 실어서 긴 채팅이 가벼워져요. 캐릭터 설정 → 스크립트(&lt;/&gt;) 탭의 [백그라운드 임베딩] 칸에 표시 한 줄을 적고, 그 칸의 원래 글은 그대로 둬요.`}${note ? `${on && note.ok && !cssShared(schema) && !cssOnce.dead ? '' : '<br>'}<span class="${note.ok ? 'status-ok' : 'status-bad'}">${escapeText(note.msg)}</span>` : ''}</span>`
+      + `<button type="button" data-cssonce="${on ? 0 : 1}">${on ? '끄기' : '켜기'}</button>`;
+    div.querySelector('button').onclick = async (ev) => {
+      ev.target.disabled = true;
+      let r;
+      try { r = await cssOnceSet(!on); } catch (e) { r = { ok: false, msg: '실패: ' + e.message }; }
+      renderCssOnce(r);
+    };
+  }
+  /** 배경이 그려진다 — 표시 자리에 지금 판의 CSS를 채운다 */
+  async function cssServe(content) {
+    await capWait(syncToView(), VIEW_SYNC_CAP_MS);
+    const styles = schema && inView() ? onceOf(schema) : null, html = styles === null ? null : fillCssSlot(content, styles);
+    cssOnce.text = html === null ? null : styles;
+    if (html !== null) { cssOnce.ever = true; cssOnce.dead = false; }
+    cssOnce.go?.();
+    return html ?? content;
+  }
+
   // ── 보낸 채팅과 보는 채팅 (v1.59.0) ─────────────────────────
   // session · schema · lastOutIndex는 **보고 있는 채팅의 것**이고 turn은 **보낸 채팅의 것**이다. 응답을 처리하는 길(output 훅 ~ processTurnOutput)은 turn만 쓴다
   const sameChat = (a, b) => !!a && !!b && a.store.p === b.store.p;
@@ -1995,6 +2059,7 @@
     let sig = await readSwitchSig(), char = await Risuai.getCharacter();
     for (let k = 0, now; k < 3 && (now = await readSwitchSig()) !== sig; k++) { sig = now; char = await Risuai.getCharacter(); }   // 읽는 사이 옮겼으면 다시 — 앞 카드와 뒤 채팅이 한 세션에 섞인다 (v1.59.0)
     lastSwitchSig = loadSig = sig;   // 이 로드가 보는 자리 (v1.59.0)
+    cssAim(char);
     // 🔀 기본 판이 없거나 깨지면 프로필도 없다 (덧칠할 바탕이 없다)
     const dropProfiles = () => { baseSchema = null; baseWarnings = []; profileList = []; currentProfile = null; profileNote = null; activeWarnings = null; };
     if (!char) { session = null; schema = null; currentChaId = null; dropProfiles(); panelStatus = { state: 'no-char' }; return; }
@@ -4201,7 +4266,7 @@
   }
 
   /** 마커가 붙은 글 하나 → VN 틀 HTML. VN 봇이 아니거나 못 그리면 null — 훅이 지금까지의 길로 그린다 */
-  async function vnRender(content, renderFor) {
+  async function vnRender(content, renderFor, thin = null) {
     const base = vnMod.vnConfig(schema);
     if (!base || !session) return null;
     const marks = [...content.matchAll(MARKER_RE)];
@@ -4241,6 +4306,7 @@
         prevChars: prev >= 0 ? mem.chars.get(prev) : [],
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
         cast: onAir ? { live: onAir.live, chat: onAir.chat, drip: n >= last && castDrip?.s === session ? castDrip : null, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok } : null,
+        lean: !!thin && thin(n, schema),   // 같은 CSS가 배경에 실려 있다 (v1.61.0)
         aired: !!onAir || session.current.stream?.seq > 1,   // 방송을 한 적이 없는 채팅에는 방송 CSS를 안 싣는다 (v1.59.0)
         at: (x) => vnSeat(mem, n, last, x), more: turnBusy && n >= last,
         fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged, menu: vnFs.menu, redo: vnFs.redo?.n === n, mute: vnFs.mute, level: vnFs.bgm?.level } : null,
@@ -4898,6 +4964,7 @@
 
   // ── ④ 표시: 마커 → 상태창 HTML ────────────────────────────
   await hook.addRisuScriptHandler('display', async (content) => {
+    if (hasCssSlot(content)) return cssServe(content);   // 메시지가 아니라 카드의 배경이다 (v1.61.0)
     if (Date.now() > calmUntil && !turnOf(session)) unsure = true;   // 채팅을 막 옮긴 화면이면 그 채팅부터 읽는다 (v1.27.1 — syncToView). 마커가 있는 글만 — 메시지마다 위치를 묻지 않게
     if (hasMarker(content)) await capWait(syncToView(), VIEW_SYNC_CAP_MS);
     else { const first = await startStatus(content); if (first) return vnMod.dropCues(content) + '\n\n' + first; }   // 새 채팅의 인사말 (v1.49.0)
@@ -4931,10 +4998,12 @@
       for (const m of content.matchAll(MARKER_RE)) {
         const i = Number(m[1]);
         if (isFinite(i) && anchor >= 0 && i < anchor && !histStates.has(i)) waits.push(histFetch(i));
+        if (isFinite(i) && anchor >= 0 && i < anchor && i !== lastOutIndex) { const w = cssWait(); if (w) waits.push(w); }
       }
       if (waits.length) await Promise.all(waits);
       if (!session) return stripMarkers(content); // 기다리는 사이 채팅이 또 바뀌어 다시 읽는 중 — 틀린 값 대신 빈자리 (리수가 다시 그릴 때 선다)
     }
+    const thin = (idx, sch) => liveFrom() >= 0 && idx < liveFrom() && idx !== lastOutIndex && cssShared(sch);   // CSS를 빼고 그려도 되는 지난 답인가 (v1.61.0)
     const renderFor = (idxStr) => {
       try {
         // 마지막 메시지의 마커는 실시간 상태, 과거 마커는 해당 시점 스냅샷 (v1.0 #1 —
@@ -4958,7 +5027,7 @@
           if (cached && idx === lastOutIndex) return asState(cached, () => renderStatusHtml(schema, cached, null, currentActionStates(), { includeStyle: true, uid: idxStr, opens: statusOpens() }));
           if (cached) {
             // 🔀 그 시점의 판으로 (v1.24.0) — 판을 바꾼 채팅의 옛 메시지가 새 판 모양에 옛 값으로 그려지던 것
-            return renderStatusHtml(schemaForState(cached), cached, null, null, { includeStyle: true, uid: idxStr });
+            return renderStatusHtml(schemaForState(cached), cached, null, null, { includeStyle: true, uid: idxStr, lean: thin(idx, schemaForState(cached)) });
           }
           // 스냅샷이 없다 (위에서 기다려 읽었다 — keepN 밖 옛 메시지, 시간선 재정렬로 잃은 자리) — 지금 값으로, 범례 없이.
           // ⚠ v1.5.1 — 캐시가 없어도 '과거'라는 사실은 이미 안다. 예전엔 여기서 아래로 떨어져
@@ -4967,7 +5036,7 @@
           // (실사고: "액션을 눌러도 UI가 1초 만에 사라지고 반응 없는 것처럼 보인다" —
           //  토글은 실제로 됐고 조작줄엔 무장이 떴는데, 누른 자리의 ✅만 증발했다).
           // 값은 현재 것으로 임시로 보여도, 범례·하이라이트는 처음부터 안 그린다.
-          return renderStatusHtml(schema, session.current, null, null, { includeStyle: true, uid: idxStr });
+          return renderStatusHtml(schema, session.current, null, null, { includeStyle: true, uid: idxStr, lean: thin(idx, schema) });
         }
         return renderStatusHtml(schema, session.current, lastChangeLog, currentActionStates(),
           { includeStyle: true, uid: idxStr, opens: statusOpens() });
@@ -4977,7 +5046,7 @@
       }
     };
     // 🎬 VN 무대 (v1.29.0, 옵트인) — 켠 봇만. null이면 아래 지금까지의 길
-    const vnHtml = await vnRender(content, renderFor);
+    const vnHtml = await vnRender(content, renderFor, thin);
     if (vnHtml != null) return vnHtml;
     content = vnMod.dropCues(content);   // 무대 지시는 무대가 있을 때만 뜻이 있다
     // 위치 (v1.0.2) — statusUI.position: 'top'이면 상태창을 본문 **앞**에 그린다.
@@ -8710,6 +8779,7 @@
                 <button id="sc-copy">설치본 불러오기</button>
                 <button id="sc-schema-restore">백업 복원</button>
               </div>
+              <div class="sc-danger-zone" id="sc-cssonce"></div>
               <div class="sc-danger-zone">
                 <span class="muted">제거하기 전 현재 스키마가 자동으로 백업돼요.</span>
                 <button id="sc-uninstall" class="danger">캐릭터에서 제거</button>
@@ -9114,6 +9184,7 @@ count(목록)  has(목록, "항목")</pre>
       }
       char.globalLore = char.globalLore.filter((l) => l.comment !== SCHEMA_LORE_COMMENT);
       char.triggerscript = (char.triggerscript || []).filter((t) => t.comment !== LUA_BRIDGE_COMMENT);
+      if (hasCssSlot(char.backgroundHTML)) char.backgroundHTML = dropCssSlot(char.backgroundHTML);   // (v1.61.0)
       // 🧩 번들 지문도 지운다 (v1.25.0) — 조각이 넣은 스키마 단위가 같이 사라지는데 지문만 남으면, 그 조각을 다시 넣을 때 전부 "내가 지움"으로 판정된다
       try { await clearBundleBases(char); } catch (e) { console.log('[simcore] 번들 지문 정리 실패:', e.message); }
       // 🔀 프로필(⚙simcore:이름)은 남긴다 (v1.24.0) — 키가 절대 안 걸리는 꺼진 항목이라 무해하고, 기본 판을 다시 설치하면 그대로 이어진다
@@ -10598,6 +10669,7 @@ count(목록)  has(목록, "항목")</pre>
       + warnList(panelStatus.warnings);
     // 🔀 프로필 관리 카드 (v1.24.0) — 세션이 없어도(기본 판 미설치) 안내는 그린다
     try { renderProfileManage(); } catch (e) { console.log('[simcore] 프로필 카드 그리기 실패:', e.message); }
+    try { renderCssOnce(); } catch (e) { console.log('[simcore] CSS 한 번만 싣기 줄 그리기 실패:', e.message); }
     const warnFold = st.querySelector('details.sc-report-warns');
     if (warnFold) warnFold.addEventListener('toggle', () => { panelWarnOpen = warnFold.open; });
 

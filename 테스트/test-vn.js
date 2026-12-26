@@ -600,7 +600,7 @@ if (SHOW_SRC && FULL_SRC) {
   {
     const hook = src.slice(src.indexOf("addRisuScriptHandler('display'"));
     const at = (t) => hook.indexOf(t);
-    ck('⑥ 훅: renderFor 뒤 · position 분기 앞에서 부른다', at('const renderFor') > 0 && at('await vnRender(content, renderFor)') > at('const renderFor') && at("position === 'top'") > at('await vnRender(content, renderFor)'), '');
+    ck('⑥ 훅: renderFor 뒤 · position 분기 앞에서 부른다', at('const renderFor') > 0 && at('await vnRender(content, renderFor, thin)') > at('const renderFor') && at("position === 'top'") > at('await vnRender(content, renderFor, thin)'), '');
     ck('⑥ syncUtilButtons가 utilButtonSpecs를 부른다', /const specs = vnHasButtons\(\) \? \[\] : utilButtonSpecs\(\);/.test(src), '');
     ck('⑥ 새 전송이 저장되면 시작 상태 캐시를 버린다', /vnForgetStart\(index\)/.test(src), '');
   }

@@ -68,6 +68,67 @@ function statusCssParts(schema, uid = null) {
   return { base: BASE_CSS + layoutCss(ui) + theme, custom };
 }
 
+// ── CSS 한 번만 싣기 (v1.61.0) ── 메시지의 CSS는 채팅 전체에 걸리니(리수가 .chattext로 붙인다) 답마다 같은 글자를 되풀이할 까닭이 없다.
+// 카드의 배경 임베딩에는 표시 한 줄(CSS_SLOT)만 적고, 리수가 배경을 그릴 때 display 훅이 거기에 CSS를 채운다(어댑터 cssServe) — 카드에 사본이 없어 낡을 일이 없다.
+// 답마다 달라야 하는 것({uid})은 지금처럼 그 답에 남는다. 설계: docs/design-권한-단계.md
+const CSS_SLOT = '<!-- ⚙simcore:css --><!-- 심코어가 상태창 모양(CSS)을 여기에 한 번만 싣습니다. 지우면 답마다 싣습니다. --><!-- /⚙simcore:css -->';
+const CSS_SLOT_RE = /<!-- ⚙simcore:css -->[\s\S]*?<!-- \/⚙simcore:css -->/;
+const hasCssSlot = (html) => CSS_SLOT_RE.test(String(html ?? ''));
+/** 맨 뒤에 붙인다 — 카드의 배경 CSS보다 우리 것이 뒤에 오던 순서 그대로 */
+const addCssSlot = (html) => { const h = String(html ?? ''); return hasCssSlot(h) ? h : h + (h ? '\n' : '') + CSS_SLOT; };
+const dropCssSlot = (html) => String(html ?? '').replace(new RegExp(`\\n?${CSS_SLOT_RE.source}`, 'g'), '');
+/** 표시 자리에 CSS를 채운다. 앞에 안 닫힌 주석이나 <style>이 있어 묻힐 자리면 null */
+function fillCssSlot(html, styles) {
+  const at = String(html).search(CSS_SLOT_RE);
+  if (at < 0) return null;
+  const head = html.slice(0, at), n = (re) => (head.match(re) || []).length;
+  if (n(/<!--/g) > n(/-->/g) || n(/<style\b/gi) > n(/<\/style\s*>/gi)) return null;
+  return html.replace(CSS_SLOT_RE, () => styles);
+}
+
+const UID_MARK = 'zzsimuidzz';
+/** 맨 바깥 규칙들로 나눈다. 괄호 짝이 안 맞으면 null */
+function topRules(css) {
+  const cbs = maskCbs(css), s = cbs.text, out = [];
+  let depth = 0, from = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '{') depth++;
+    else if (s[i] === '}' && --depth < 0) return null;
+    if (depth === 0 && (s[i] === '}' || s[i] === ';')) { out.push(cbs.restore(s.slice(from, i + 1))); from = i + 1; }
+  }
+  if (depth) return null;
+  if (s.slice(from).trim()) out.push(cbs.restore(s.slice(from)));
+  return out;
+}
+/**
+ * 제작자 CSS를 둘로 — once: 어느 답에서나 같은 글자, each: 답마다 실어야 하는 것({uid}는 UID_MARK로 적혀 있다).
+ * each는 once보다 뒤에 실리게 되니, 순서가 바뀌어도 모양이 같을 때만 {uid} 규칙만 골라낸다: 그 규칙의 선택자는 모두 #id가 들어 더 세고, 뒤의 나머지에는 #id가 없다.
+ * 아니면 처음 나온 {uid} 규칙부터 끝까지를 답에 남긴다. 그림 주소({{raw::}} · {{path::}}) 말고 다른 CBS가 있으면 값이 답마다 다를 수 있어 통째로 남긴다
+ */
+function splitCustom(schema) {
+  const all = statusCssParts(schema, UID_MARK).custom, keep = { once: '', each: all };
+  if (!all.trim()) return { once: '', each: '' };
+  if (/\{\{(?!\s*(?:raw|path)\s*::[^{}]*\}\})/i.test(all)) return keep;
+  const rules = topRules(all);
+  if (!rules) return keep;
+  const own = (r) => r.includes(UID_MARK), k = rules.findIndex(own);
+  if (k < 0) return { once: all, each: '' };
+  const heads = (r) => r.replace(/\{[^{}]*\}/g, '{}');   // 선언을 뺀 나머지 — 색 #fff를 id로 안 읽게
+  const lift = rules.slice(k).every((r) => (own(r) ? !/^\s*@/.test(r) && r.slice(0, r.indexOf('{')).split(',').every((x) => x.includes('#')) : !heads(r).includes('#')));
+  return lift ? { once: rules.filter((r) => !own(r)).join(''), each: rules.filter(own).join('') } : { once: rules.slice(0, k).join(''), each: rules.slice(k).join('') };
+}
+/** 배경에 한 번 싣는 <style>들 — VN 무대의 것까지. 컷 수 · 방송은 다 든 것으로: 섞인 채팅에서도 모양이 같다(vn.vnStyles) */
+function onceStyles(schema) {
+  const vn = require('./vn'), cfg = vn.vnConfig(schema), once = splitCustom(schema).once;
+  return (cfg ? vn.vnStyles(cfg, vn.VN_MAX_CUTS) : '')
+    + (schema?.statusUI?.mode === 'off' ? '' : `<style>${statusCssParts(schema).base}</style>${once.trim() ? `<style>${once}</style>` : ''}`);
+}
+/** 한 번만 싣기를 켜면 지난 답마다 줄어드는 크기(바이트) — VN은 컷 넷짜리 보통 글로 셈한다 */
+function onceSaving(schema) {
+  const vn = require('./vn'), cfg = vn.vnConfig(schema), css = schema?.statusUI?.mode === 'off' ? '' : statusCssParts(schema).base + splitCustom(schema).once;
+  return new TextEncoder().encode((cfg ? vn.vnStyles(cfg, 4, false) : '') + css).length;
+}
+
 const BASE_CSS = `
 .sim-status{border:1px solid rgba(128,128,128,.35);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:.92em;line-height:1.5}
 .sim-status summary{cursor:pointer;font-weight:600;opacity:.85}
@@ -659,8 +720,10 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   const cards = highlightCards(schema, changeLog, varById, dueNow, quiet);
   let styleTag = '';
   if (opts.includeStyle) {
-    const css = statusCssParts(schema, uid);
-    styleTag = `<style>${css.base}</style>` + (css.custom.trim() ? `<style>${css.custom}</style>` : '');
+    // lean (v1.61.0) — 같은 CSS가 배경에 실려 있다. 이 답의 번호가 든 규칙만 싣는다. 실을 것이 없어도 빈 <style> 하나는 둔다: 리수는 <style>로 시작하는 줄을
+    // 문단으로 읽어 앞뒤에 빈 줄을 남긴다. 없애면 그 답이 지난 글이 되는 순간 84px 줄어 화면이 튄다 (진짜 앱에서 잰 값)
+    const css = opts.lean ? { base: '', custom: splitCustom(schema).each.split(UID_MARK).join(uid) } : statusCssParts(schema, uid);
+    styleTag = (css.base ? `<style>${css.base}</style>` : '') + (css.custom.trim() ? `<style>${css.custom}</style>` : '') || '<style>.sim-status{}</style>';
     const own = first ? extractTemplateParts(first).css : '';   // 첫 화면의 CSS는 첫 화면에만 싣는다 (v1.50.0)
     if (own.trim()) styleTag += `<style>${scopeCss(own.replace(/\{\s*uid\s*\}/g, uid))}</style>`;
   }
@@ -987,6 +1050,6 @@ function fmtNum(n) {
   return Number.isInteger(n) ? n.toLocaleString('en-US') : (Math.round(n * 100) / 100).toLocaleString('en-US');
 }
 
-module.exports = { renderStatusHtml, renderPanelTemplate, actionGlyph, scopeCss, buildStatusCss, statusCssParts, extractTemplateParts,
+module.exports = { hasCssSlot, addCssSlot, dropCssSlot, fillCssSlot, splitCustom, onceStyles, onceSaving, renderStatusHtml, renderPanelTemplate, actionGlyph, scopeCss, buildStatusCss, statusCssParts, extractTemplateParts,
   pickTemplate,
   layoutGroups, layoutCss, multiPanelTemplate, decodeHitClass, openToken, scenarioChipHtml, BASE_CSS, THEMES };

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>달력 시안</title>
+<!-- 달력 시안 (2026-12-26). 봇에는 아직 안 들어간다. 설계 = docs/design-달력.md. 생일 날짜와 효과는 임시다. 도트 글꼴은 core/led-font.js에서 읽는다. -->
+<style>
+:root{color-scheme:only dark;--ink:#f3f6ff;--dim:#a3b6dd;--ice:#9cc2ff;--warn:#ffdf9e;--ok:#8fdcd2;--line:#2c4988;--card:#152a5c;--deep:#060d20;--fest:#ffc95e;--rest:#ff9aa8;--lead:#6fd3c4;--birth:#ff9fdc;--small:#b7a4ff;--plan:#9cc2ff}
+*{box-sizing:border-box}
+body{margin:0;padding:26px 20px 60px;background:#14171e;color:var(--ink);font:15.5px/1.65 "Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+main{max-width:1240px;margin:auto}
+h1{margin:0 0 4px;font-size:25px}h2{margin:44px 0 6px;font-size:20px}p{margin:0 0 12px;color:var(--dim)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}.row>span{min-width:96px;color:var(--dim)}
+button,input{font:inherit;color:var(--ink)}button{cursor:pointer}
+.b{padding:7px 15px;border:1px solid #55637e;border-radius:9px;background:linear-gradient(#121212,#263244);font-weight:600}.b:hover{border-color:var(--ice)}.b[aria-pressed=true]{background:#2b2413;border-color:var(--warn);color:var(--warn)}
+:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+.led{font-family:SimCoreLed,"Malgun Gothic",sans-serif;-webkit-font-smoothing:none;font-weight:400;line-height:1.2}
+
+/* ── 태블릿 ── */
+.tb{position:relative;padding:10px 18px 18px;border-radius:24px;background:linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb);box-shadow:0 0 0 1px #7f97c4,0 18px 44px rgba(0,0,0,.6)}
+.tb::before,.tb::after{content:"";position:absolute;left:50%;width:13px;height:13px;margin-left:-6px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #1e2126,0 0 10px rgba(79,134,247,.65)}.tb::before{top:-6px}.tb::after{bottom:-6px}
+.plate{padding:0 4px 8px;color:#b6c9ff;font-size:12.5px;font-weight:700}
+.scr{border-radius:12px;overflow:hidden;background:linear-gradient(180deg,#10234f,#0b1939);box-shadow:inset 0 0 0 1px var(--line)}
+.bar{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 16px;background:#0a1531;color:var(--dim);font-size:13.5px}.bar b{color:var(--ink)}.bar .r{margin-left:auto;color:var(--warn)}
+.view{padding:14px 16px 16px}
+.hd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}.hd h3{margin:0;font-size:22px;color:var(--ice)}.hd .sp{margin-left:auto}.gp{display:flex;align-items:center;gap:8px}
+.bk,.nv{padding:7px 14px;border:0;border-radius:8px;background:var(--card)}.nv:hover,.bk:hover{color:var(--ice)}.nv[aria-pressed=true]{background:#2b2413;color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn)}
+.next{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:12px;padding:9px 16px;border-radius:10px;background:var(--deep);box-shadow:inset 0 0 0 1px var(--line),inset 0 0 22px rgba(80,130,255,.13)}.next .led{font-size:19px;color:var(--warn)}.next small{color:var(--dim);font-size:13.5px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:14px;align-items:stretch}
+
+/* 달 */
+.mon{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.wd{text-align:center;color:var(--dim);font-size:13px;font-weight:600}.wd.s6{color:var(--fest)}.wd.s7{color:var(--rest)}
+.d{position:relative;display:flex;flex-direction:column;gap:2px;height:92px;padding:5px 7px;border:1px solid transparent;border-radius:9px;background:var(--card);text-align:left;overflow:visible}
+.d:hover{border-color:var(--ice)}.d.no{visibility:hidden}.d.past{opacity:.42}
+.d .n{display:flex;justify-content:space-between;align-items:center;font-size:17px;line-height:1.25;font-variant-numeric:tabular-nums}.d .n i{font-style:normal;font-size:14px}.d.s7 .n,.d.rest .n{color:var(--rest)}
+.d .nm{display:block;font-size:13px;line-height:1.3;font-weight:700;color:var(--k);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+q{quotes:none}.d .au{margin-top:auto;font-size:12px;line-height:1.25;letter-spacing:1px;white-space:nowrap;overflow:hidden}
+.d.fest{background:linear-gradient(165deg,#4a3410,#20264f 78%);box-shadow:inset 0 0 0 1px #8a6a26}.d.rest{background:linear-gradient(165deg,#451c33,#1b2756 78%);box-shadow:inset 0 0 0 1px #7c3b58}
+.d.today{box-shadow:0 0 0 2px var(--warn),0 0 16px rgba(255,217,138,.35)}.d.sel{border-color:#fff}
+.rb{position:absolute;left:-3px;right:-3px;bottom:22px;height:17px;padding:0 7px;background:linear-gradient(#1d6a61,#124842);color:#c9fff5;font-size:11.5px;line-height:17px;font-weight:700;white-space:nowrap;pointer-events:none;z-index:1}
+.rb.a{left:3px;border-radius:9px 0 0 9px}.rb.z{right:3px;border-radius:0 9px 9px 0}.d.s1 .rb{left:0}.d.s7 .rb{right:0}
+.lg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;color:var(--dim);font-size:13px}.lg i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px;background:var(--k)}
+
+/* 고른 날 */
+.sd{display:flex;flex-direction:column;gap:9px;padding:14px 16px;border-radius:12px;background:var(--deep);box-shadow:inset 0 0 0 1px var(--line)}
+.sd .dt{font-size:20px;color:var(--ice)}.sd .dt small{margin-left:8px;color:var(--dim);font:600 13.5px "Malgun Gothic",sans-serif}
+.sd h4{margin:0;font-size:19px;line-height:1.35;color:var(--k,var(--ink))}.sd .tg{display:inline-block;margin-right:7px;padding:1px 9px;border-radius:99px;background:var(--k);color:#161007;font-size:12.5px;font-weight:800;vertical-align:3px}
+.sd .tx{color:#dbe4fb}.sd ul{margin:0;padding:0;list-style:none}.sd li{display:flex;gap:9px;padding:6px 0;border-top:1px solid #1b2c55;font-size:14.5px;line-height:1.5}.sd li span{flex:none}.sd li.g{color:var(--ok)}
+.sd .ad{display:flex;gap:7px;margin-top:auto;padding-top:8px}.sd input{flex:1;min-width:0;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:#0a1531}.sd .ad button{padding:7px 14px;border:0;border-radius:8px;background:linear-gradient(#5c93ff,#2458cc);font-weight:700}
+.mt{color:var(--dim)}
+
+/* 한 해 */
+.yr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ym{padding:10px 12px 8px;border:1px solid transparent;border-radius:10px;background:var(--card);text-align:left;min-height:142px;display:flex;flex-direction:column}.ym:hover{border-color:var(--ice)}.ym.now{box-shadow:0 0 0 2px var(--warn)}.ym.past{opacity:.5}
+.ym b{font-size:17px;color:var(--ice);margin-bottom:3px}.ym b small{margin-left:6px;color:var(--dim);font:600 12.5px "Malgun Gothic",sans-serif}
+.ym u{display:flex;gap:7px;text-decoration:none;font-size:13.5px;line-height:1.6;color:var(--k);white-space:nowrap;overflow:hidden}.ym u em{flex:0 0 1.5em;font-style:normal;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+
+/* ── 그날 아침 ── */
+.st{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:14px;background:radial-gradient(90% 90% at 50% 20%,var(--bg1,#33406b),var(--bg2,#0c1226));box-shadow:0 0 0 1px #45484d,0 14px 40px rgba(0,0,0,.5);container-type:size;cursor:pointer}
+.st .pad{position:absolute;left:50%;top:53%;width:47cqh;height:62cqh;translate:-50% -50%;filter:drop-shadow(0 3cqh 4cqh rgba(0,0,0,.55));animation:hang .5s cubic-bezier(.3,1.4,.5,1) both}
+@keyframes hang{from{transform:translateY(-90cqh) rotate(-3deg)}}
+.st .clip{position:absolute;z-index:5;left:-1cqh;right:-1cqh;top:-2.6cqh;height:6.4cqh;border-radius:1cqh;background:linear-gradient(#6d7b98,#39435c 45%,#1c2436);box-shadow:0 .8cqh 1.4cqh rgba(0,0,0,.45),inset 0 .25cqh 0 #a8b7d4}.st .clip::before,.st .clip::after{content:"";position:absolute;top:50%;width:2cqh;height:2cqh;margin-top:-1cqh;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f2f6fd,#7a869c 60%,#2a3242)}.st .clip::before{left:3cqh}.st .clip::after{right:3cqh}
+.leaf{position:absolute;inset:0;padding:6.4cqh 3cqh 3cqh;background:linear-gradient(180deg,#e9e3d5,#fffdf6 9% 90%,#ece5d5);color:#2a2430;text-align:center;transform-origin:50% 0}
+.leaf .m{display:flex;justify-content:space-between;font-size:3cqh;font-weight:700;color:#6d6470;border-bottom:.3cqh solid #cfc5b4;padding-bottom:.6cqh}
+.leaf .dd{font:italic 400 25cqh/1.02 Impact,"Arial Black","Malgun Gothic",sans-serif;color:var(--nc,#2a2430);letter-spacing:-.02em}
+.leaf .w{font-size:3.2cqh;font-weight:700;color:#6d6470}.leaf .nm{margin-top:.8cqh;font-size:5cqh;line-height:1.2;font-weight:900;color:var(--nc)}.leaf .sb{font-size:2.6cqh;line-height:1.4;color:#5c5360}
+.leaf.old{z-index:3;animation:tear .62s cubic-bezier(.5,0,.8,.45) .75s forwards;clip-path:polygon(0 3%,6% 1%,12% 3.4%,19% 1.2%,27% 3%,35% .8%,44% 3.3%,52% 1.3%,61% 3.2%,70% 1%,78% 3.5%,87% 1.4%,94% 3%,100% 1%,100% 100%,0 100%)}
+@keyframes tear{0%{transform:none}22%{transform:rotate(5deg) translate(1cqh,2cqh)}100%{transform:rotate(38deg) translate(64cqh,96cqh)}}
+.leaf.new .nm{animation:ink .3s cubic-bezier(.3,1.5,.5,1) 1.3s both}.leaf.new .sb{animation:show .4s 1.6s both}
+@keyframes ink{from{opacity:0;transform:scale(2.2)}}@keyframes show{from{opacity:0}}
+.wire{position:absolute;left:0;top:0;width:100%;height:30cqh;animation:show .5s 1.2s both}.wire path{fill:none;stroke:#2b2540;stroke-width:.5}
+.lamp{position:absolute;width:4.4cqh;height:5.6cqh;margin-left:-2.2cqh;border-radius:46%;background:radial-gradient(circle at 50% 45%,#fff6cf,var(--lc) 55%,rgba(0,0,0,.25));box-shadow:0 0 3.4cqh var(--lc);transform-origin:50% -1cqh;animation:lamp .3s var(--d) both,sway 2.8s ease-in-out var(--d) infinite alternate}
+.lamp::before{content:"";position:absolute;left:30%;right:30%;top:-.7cqh;height:1cqh;background:#2b2540;border-radius:.3cqh}
+@keyframes lamp{from{opacity:0;filter:brightness(.2)}}@keyframes sway{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+.bit{position:absolute;top:-6%;left:var(--x);width:var(--s);height:var(--s);background:var(--c);border-radius:var(--br,60% 0 60% 0);animation:fall var(--t) linear var(--d) infinite both}
+@keyframes fall{from{transform:translate(0,0) rotate(0)}to{transform:translate(var(--dx),112cqh) rotate(540deg)}}
+.go{position:absolute;left:50%;bottom:3.4cqh;translate:-50% 0;display:flex;gap:1.6cqh;animation:show .4s 2s both}.go span{padding:1.3cqh 2.8cqh;border-radius:1.2cqh;background:rgba(10,20,49,.92);box-shadow:inset 0 0 0 1px #4a6fc0;font-size:max(11px,2.5cqh);font-weight:700;white-space:nowrap}.go span:first-child{background:#2b2413;box-shadow:inset 0 0 0 1px var(--warn);color:var(--warn)}
+@media (prefers-reduced-motion:reduce){.st *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}.leaf.old{display:none}}
+
+/* ── 그 밖의 자리 ── */
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.bx{padding:14px 16px;border-radius:12px;background:linear-gradient(180deg,#10234f,#0b1939);box-shadow:inset 0 0 0 1px var(--line)}.bx h4{margin:0 0 8px;font-size:14px;color:var(--dim)}
+.tile{display:flex;gap:14px;align-items:center}.tile i{flex:none;display:grid;place-items:center;width:68px;height:68px;border-radius:16px;background:linear-gradient(160deg,#121212,#283445);box-shadow:0 0 0 1px var(--line);font-style:normal;font-size:31px}.tile small{display:block;color:var(--warn)}
+.msg{padding:9px 13px;border-radius:4px 12px 12px 12px;background:#1d3874;font-size:14.5px}.msg b{display:block;color:var(--warn)}.msg+.msg{margin-top:7px}.who{margin:9px 0 3px;color:var(--dim);font-size:13px}.who:first-of-type{margin-top:0}
+pre{margin:0;padding:10px 12px;border-radius:9px;background:var(--deep);color:#dbe4fb;font:13.5px/1.7 "Malgun Gothic",sans-serif;white-space:pre-wrap}
+
+@media (max-width:900px){.two{grid-template-columns:1fr}.yr{grid-template-columns:repeat(2,minmax(0,1fr))}.three{grid-template-columns:1fr}}
+@media (max-width:640px){body{padding:18px 8px 40px}.tb{padding:8px 8px 11px;border-radius:20px}.view{padding:10px 8px}.mon{gap:3px}.d{height:66px;padding:3px 4px}.d .n{font-size:14px}.d .n i{font-size:11px}.d .nm{font-size:15px;line-height:1.2;overflow:visible}q{display:none}.hd{gap:8px}.hd h3{flex:1}.hd .sp{order:3;width:100%;justify-content:space-between;margin:0}.hd .sp:empty{display:none}.d .au{font-size:9.5px;letter-spacing:0}.rb{height:13px;line-height:13px;font-size:9.5px;bottom:16px;padding:0 4px}.go span{padding:1.3cqh 1.6cqh}}
+</style>
+<main>
+<h1>📅 달력 시안</h1>
+<p>한 해의 명절 · 축제 · 휴일을 미리 보고 준비하는 앱이에요. 칸을 누르면 오른쪽에 그날이 나와요. 생일 날짜와 효과는 임시예요.</p>
+<div class="row" id="when"><span>오늘을 옮기기</span></div>
+<div class="tb"><div class="plate">섹터 7 정제소 · 관리 태블릿</div><div class="scr"><div class="bar" id="bar"></div><div class="view" id="view"></div></div></div>
+
+<h2>그날 아침</h2>
+<p>축제나 휴일 아침에만 일력 한 장이 뜯겨요. 축제면 이어서 갈지 골라요. 누르면 다시 나와요.</p>
+<div class="row" id="morn"></div>
+<div class="st" id="st"></div>
+
+<h2>달력을 안 열어도 보이는 곳</h2>
+<div class="three">
+  <div class="bx"><h4>홈 화면</h4><div class="tile"><i>📅</i><div><b>달력</b><small>🌾 수확제까지 12일</small><span class="mt">지금 명절 대목 — 다섯 품목 웃돈</span></div></div></div>
+  <div class="bx"><h4>메신저</h4><div class="who">🌾 섹터 7 협동조합</div><div class="msg"><b>명절 대목 시작</b>오늘부터 수확제 전 일요일까지 두 번, 다섯 품목을 웃돈에 받습니다. 선물 세트 주문서도 넣었습니다.</div><div class="who">🧬 카나타</div><div class="msg">매니저! 내일 아즈키 생일인 거 알지? 푸딩 좋아하는 거 알지??</div></div>
+  <div class="bx"><h4>이야기를 쓰는 AI가 보는 줄 — 이레 안의 것만</h4><pre>[달력] 오늘: 수확제 — 광장에서 마을 사람들과 상을 차린다.
+이레 안: 금요일 약속 「온천 가기」</pre></div>
+</div>
+</main>
+<script>var module={exports:{}}</script>
+<script src="../../core/led-font.js"></script>
+<script>
+'use strict';
+try{const r=atob(module.exports.FONT_B64),u=Uint8Array.from(r,c=>c.charCodeAt(0));new FontFace('SimCoreLed',u.buffer).load().then(f=>document.fonts.add(f))}catch(e){console.log(e)}
+const $=(s)=>document.querySelector(s),DAY=864e5,WD='월화수목금토일',D=(y,m,d)=>new Date(Date.UTC(y,m-1,d)),wd=(x)=>(x.getUTCDay()+6)%7,ymd=(x)=>[x.getUTCFullYear(),x.getUTCMonth()+1,x.getUTCDate()],same=(a,b)=>+a===+b;
+const START=D(2187,4,1),diff=(a,b)=>Math.round((a-b)/DAY),week=(x)=>Math.floor((diff(x,START)+6)/7);
+const nth=(y,m,w,n)=>{const f=D(y,m,1);return new Date(+f+((w-wd(f)+7)%7+(n-1)*7)*DAY)};
+const KIND={fest:['축제','--fest'],rest:['휴일','--rest'],birth:['생일','--birth'],small:['작은 날','--small'],lead:['대목','--lead'],plan:['약속','--plan']};
+// m, d(날짜) 또는 [요일, 몇째]
+const DAYS=[
+  {id:'seed',m:4,d:[5,3],k:'fest',i:'🌱',n:'파종제',t:'한 해 농사를 여는 날. 이웃들이 씨앗을 나누고 밭마다 물을 뿌려 준다.',g:['다녀오면 모두 기분과 컨디션이 오른다','밭 한 구획을 골라 다음 수확을 두 배로']},
+  {id:'labor',m:5,d:1,k:'rest',i:'🛠️',n:'일꾼의 날',t:'일하는 이들이 쉬는 날. 읍내 가게도 문을 닫는다.',g:['다 같이 하루를 쉰다','일을 시키면 더 만들지만 기분이 상한다']},
+  {id:'flower',m:5,d:[5,3],k:'fest',i:'🌼',n:'꽃시장',lead:'꿀',t:'광장이 화분과 꽃다발로 덮인다. 꿀 바른 과자를 파는 좌판이 줄을 선다.',g:['꽃을 한 다발 사서 한 사람에게 — 기분과 친밀도']},
+  {id:'found',m:6,d:[5,3],k:'fest',i:'🏘️',n:'개척 기념일',t:'첫 개척선이 벨드라에 내린 날. 밀브룩의 생일이다.',g:['이번 주 마을 수입이 두 배']},
+  {id:'star',m:7,d:7,k:'small',i:'🌌',n:'별맞이 밤',t:'고리 행성이 가장 밝은 밤. 종이에 소원을 적어 언덕에 매단다.',g:['한 사람과 언덕에 오른다 — 친밀도']},
+  {id:'water',m:7,d:[5,4],k:'fest',i:'💦',n:'물놀이 축제',lead:'식수',t:'소방차가 광장에 물을 뿌린다. 더위에 지친 바이오로이드가 가장 기다리는 날.',g:['더위로 떨어진 컨디션이 크게 돌아온다']},
+  {id:'summer',m:8,d:15,k:'rest',i:'🏖️',n:'여름 휴일',t:'한여름의 하루짜리 휴가.',g:['다 같이 하루를 쉰다','오늘 나들이는 효과가 두 배']},
+  {id:'harvest',m:9,d:[5,3],k:'fest',i:'🌾',n:'수확제',big:1,lead:'다섯 품목',t:'한 해의 가장 큰 명절. 거둔 것을 한 상에 올리고 이웃과 나눈다.',g:['선물 세트 특별 주문 — 우유 · 꿀 · 술','식구와 한 상을 차린다 — 모두 기분이 크게 오른다']},
+  {id:'fair',m:10,d:[5,2],k:'fest',i:'🏆',n:'섹터 7 품평회',t:'이웃 마을까지 모여 올해 가장 좋은 것을 가린다.',g:['품목 하나를 골라 내놓는다. 상등품일수록 등수가 오른다','등수대로 명성과 상금, 그리고 상장']},
+  {id:'mask',m:10,d:31,k:'small',i:'🎃',n:'가면의 밤',t:'가면을 쓰고 단것을 얻으러 다니는 저녁.',g:['오늘 건네는 간식은 효과가 두 배']},
+  {id:'wine',m:11,d:[5,3],k:'fest',i:'🍷',n:'햇술 여는 날',lead:'술',t:'브램 머서가 한 해에 한 번 웃는 날. 잡화점 앞에 술통이 늘어선다.',g:['우리 술통도 연다 — 명성']},
+  {id:'xmas',m:12,d:25,k:'rest',i:'🎄',n:'성탄절',big:1,lead:'우유',t:'난로 곁에서 선물을 주고받는다.',g:['다 같이 하루를 쉰다','좋아하는 물건을 건네면 효과가 두 배, 식구도 답례를 한다']},
+  {id:'close',m:12,d:31,k:'small',i:'🧾',n:'결산의 밤',t:'장부를 덮고 한 해를 돌아본다.',g:['한 해 영수증이 나온다']},
+  {id:'new',m:1,d:1,k:'rest',i:'🎍',n:'새해',big:1,t:'첫 해가 정제소 굴뚝 위로 뜬다.',g:['다 같이 하루를 쉰다','올해 목표를 하나 고른다']},
+  {id:'snow',m:2,d:[5,1],k:'fest',i:'☃️',n:'눈꽃 축제',lead:'연료',t:'광장에 눈 조각이 서고 화톳불이 줄지어 탄다.',g:['난로 곁에서 하루를 보낸다 — 컨디션']},
+  {id:'choco',m:2,d:14,k:'small',i:'🍫',n:'밸런타인',t:'초콜릿을 건네는 날.',g:['초콜릿 효과가 두 배']},
+  {id:'reply',m:3,d:14,k:'small',i:'🎁',n:'답례의 날',t:'지난달 초콜릿을 받은 사람이 무언가를 들고 온다.',g:['받은 사람마다 작은 답례']},
+  {id:'year',m:4,d:1,k:'small',i:'🏭',n:'인수 기념일',from:2188,t:'정제소를 맡은 지 한 해가 지났다.',g:['그해의 사진 한 장']},
+];
+const PEOPLE=[['아즈키',6,2],['카나타',4,27],['아쿠아',7,18],['초텐쨩',2,27],['슈엔',8,30],['푸리나',9,28],['반디',12,7],['카멜리아',1,17]];
+const WX={'맑음':'☀️','흐림':'☁️','비':'🌧️','눈':'❄️'},SKY=['맑음','맑음','흐림','맑음','비','흐림','맑음','맑음'];
+const NOWS=[['첫날 4/1',D(2187,4,1),1],['꽃시장 닷새 전 5/14',D(2187,5,14),2],['수확제 대목 9/3',D(2187,9,3),4],['한겨울 12/20',D(2187,12,20),6]];
+let now=NOWS[1],sel=null,ym=null,mode='month';const plans=new Map([[+D(2187,5,24),'온천 가기'],[+D(2187,9,7),'언덕에서 저녁']]);
+const at=(x,y)=>x.d.length?nth(y,x.m,x.d[0],x.d[1]):D(y,x.m,x.d);
+function big(date){const [y,m]=ymd(date),out=[];for(const x of DAYS)if(x.m===m&&same(at(x,y),date)&&!(x.from&&y<x.from))out.push({...x,date});PEOPLE.slice(0,now[2]).forEach(([p,bm,bd])=>{if(same(D(y,bm,bd),date))out.push({k:'birth',i:'🎂',n:`${p} 생일`,date,t:`${p}의 생일이다. 정제소 식구끼리 조촐하게 챙긴다.`,g:['오늘 건네는 좋아하는 것은 효과가 두 배','전날 다른 식구가 메신저로 귀띔한다']})});return out}
+/** 이 날이 걸친 대목 — 축제 앞 일요일 두 번부터 축제날까지 */
+function lead(date){for(const x of DAYS){if(!x.lead)continue;for(const y of [ymd(date)[0],ymd(date)[0]+1]){const e=at(x,y);let s=new Date(+e-DAY);while(wd(s)!==6)s=new Date(+s-DAY);s=new Date(+s-7*DAY);if(date>=s&&date<=e)return{...x,a:same(date,s),z:same(date,e),sun:wd(date)===6}}}return null}
+function auto(date){const o=[],n=diff(date,START);if(date<now[1])return o;if(wd(date)===6){const free=n<35;o.push(['💰',free?'장터 · 공과금 (4월은 이자 없음)':'장터 · 이자와 공과금']);if(Math.floor((n+6)/7)%2===0&&n>0)o.push(['🚚','납품 마지막 날']);if(ymd(new Date(+date+7*DAY))[1]!==ymd(date)[1])o.push(['📈','오늘 밤 시세가 바뀐다'])}if(now[2]>1&&same(date,new Date(+now[1]+((6-wd(now[1]))+7)*DAY)))o.push(['🧬','새 식구가 깨어난다']);return o}
+const k=(id)=>`--k:var(${KIND[id][1]})`;
+function next(){for(let i=0;i<370;i++){const dt=new Date(+now[1]+i*DAY),b=big(dt)[0];if(b)return{...b,in:i}}}
+function draw(){
+  const [ny,nm,nd]=ymd(now[1]);ym=ym||[ny,nm];sel=sel||now[1];const nx=next(),ld=lead(now[1]);
+  $('#bar').innerHTML=`<b>${ny}년 ${nm}월 ${nd}일 (${WD[wd(now[1])]})</b><span>${Math.max(1,week(now[1]))}주차</span><span>☀️ 21°C</span><span class="r">📅 ${nx.i} ${nx.n} ${nx.in?`${nx.in}일 뒤`:'오늘'}</span>`;
+  const tabs=`<div class="hd"><button class="bk">‹ 홈</button><h3 class="led">📅 달력</h3><span class="gp sp">${mode==='month'?`<button class="nv" data-go="-1" aria-label="앞 달">◀</button><b class="led" style="font-size:20px;min-width:7.6em;text-align:center">${ym[0]}년 ${ym[1]}월</b><button class="nv" data-go="1" aria-label="다음 달">▶</button><button class="nv" data-today>오늘</button>`:''}</span><span class="gp"><button class="nv" data-mode="month" aria-pressed="${mode==='month'}">달</button><button class="nv" data-mode="year" aria-pressed="${mode==='year'}">한 해</button></span></div>`;
+  const strip=`<div class="next"><span class="led">${nx.i} ${nx.n} ${nx.in?`${nx.in}일 뒤`:'— 오늘'}</span><small>${ld&&!ld.z?`지금 ${ld.n} 대목 — 일요일 장터에서 ${ld.lead}에 웃돈`:nx.lead?`${nx.lead} 대목은 축제 앞 일요일 두 번`:nx.t}</small></div>`;
+  $('#view').innerHTML=tabs+strip+(mode==='month'?month():year());
+}
+function month(){
+  const [y,m]=ym,f=D(y,m,1),len=diff(D(m===12?y+1:y,m===12?1:m+1,1),f);let h=[...WD].map((c,i)=>`<span class="wd s${i+1}">${c}</span>`).join('')+'<span class="d no"></span>'.repeat(wd(f));
+  for(let i=0;i<len;i++){const dt=new Date(+f+i*DAY),b=big(dt),ld=lead(dt),a=auto(dt),ahead=diff(dt,now[1]),p=plans.get(+dt),w=wd(dt)+1;
+    const names=[...b.map(x=>[x.k,x.i,x.n]),...(p&&ahead>=0?[['plan','📝',p]]:[])];
+    h+=`<button class="d s${w} ${b[0]?.k||''}${ahead<0?' past':''}${ahead===0?' today':''}${same(dt,sel)?' sel':''}" data-d="${+dt}" aria-label="${m}월 ${i+1}일 ${names.map(x=>x[2]).join(' ')}"><span class="n">${i+1}<i>${ahead>=0&&ahead<7?WX[SKY[ahead]]:''}</i></span>${names.slice(0,ld?1:2).map(x=>`<span class="nm" style="${k(x[0])}">${x[1]}<q> ${x[2]}</q></span>`).join('')}${ld?`<span class="rb${ld.a?' a':''}${ld.z?' z':''}">${ld.a||w===1||i===0?`📈<q> ${ld.lead} 대목</q>`:ld.sun?'웃돈':''}</span>`:''}<span class="au">${a.map(x=>x[0]).join('')}</span></button>`}
+  return `<div class="two"><div><div class="mon">${h}</div><div class="lg">${['fest','rest','lead','birth','small','plan'].map(x=>`<span style="${k(x)}"><i></i>${KIND[x][0]}</span>`).join('')}<span>💰 장터 · 이자</span><span>🚚 납품 마지막</span><span>📈 시세 바뀜</span></div></div>${side()}</div>`}
+function side(){
+  const [y,m,d]=ymd(sel),b=big(sel),ld=lead(sel),a=auto(sel),n=diff(sel,now[1]),p=plans.get(+sel);
+  return `<div class="sd"><div class="dt led">${m}월 ${d}일 ${WD[wd(sel)]}<small>${n===0?'오늘':n>0?`${n}일 뒤`:`${-n}일 전`}</small></div>`
+    +b.map(x=>`<div style="${k(x.k)}"><h4><span class="tg">${KIND[x.k][0]}</span>${x.i} ${x.n}</h4></div><div class="tx">${x.t}</div><ul>${x.g.map(t=>`<li class="g"><span>◆</span>${t}</li>`).join('')}${x.k==='fest'?'<li><span>🏭</span>다녀오면 오늘 생산은 없다. 안 가도 벌은 없다</li>':''}</ul>`).join('')
+    +`<ul>${ld&&!ld.z?`<li style="color:var(--lead)"><span>📈</span>${ld.n} 대목${ld.sun?` — 오늘 장터에서 ${ld.lead}에 웃돈`:` — 다음 일요일 장터에서 ${ld.lead}에 웃돈`}</li>`:''}${a.map(x=>`<li><span>${x[0]}</span>${x[1]}</li>`).join('')}${n>=0&&n<7?`<li><span>${WX[SKY[n]]}</span>${SKY[n]} ${[21,22,20,23,18,19,21][n]}°C</li>`:''}${p?`<li style="color:var(--plan)"><span>📝</span>${p}</li>`:''}</ul>`
+    +(!b.length&&!ld&&!a.length&&!p?'<div class="mt">아무 일도 없는 날.</div>':'')+(n>=0?'<div class="ad"><input id="pl" maxlength="24" placeholder="약속 적기 — 예: 온천 가기" aria-label="약속 적기"><button data-add>적기</button></div>':'')+'</div>'}
+function year(){
+  let h='';for(let i=0;i<12;i++){const m=(3+i)%12+1,y=m>=4?2187:2188,f=D(y,m,1),L=[];for(let j=0;j<31;j++){const dt=new Date(+f+j*DAY);if(ymd(dt)[1]!==m)break;for(const x of big(dt))L.push(x)}
+    const [ny,nm]=ymd(now[1]);h+=`<button class="ym${y===ny&&m===nm?' now':''}${y*12+m<ny*12+nm?' past':''}" data-ym="${y},${m}"><b class="led">${m}월<small>${m===4||m===1?y+'년':''}</small></b>${L.map(x=>`<u style="${k(x.k)}"><em>${ymd(x.date)[2]}</em>${x.i} ${x.n}${x.lead?` <span style="color:var(--lead)">· ${x.lead}</span>`:''}</u>`).join('')||'<span class="mt">—</span>'}</button>`}
+  return `<div class="yr">${h}</div><div class="lg"><span style="--k:var(--lead)"><i></i>옆에 적힌 것은 대목 품목</span><span>생일은 합류한 식구만</span></div>`}
+const STY={seed:['#5b7a4a','#12201a',['#ffd3e4','#fff','#bfe6a0']],flower:['#8a5f7f','#1d1430',['#ffd3e4','#ffe9a8','#fff']],water:['#3f7fae','#0d1f3a',['#bfe9ff','#e9fbff']],harvest:['#9a5f2a','#24120c',['#ffb25e','#e2703a','#ffd98a']],xmas:['#3a4d7a','#0c1430',['#fff','#dfeaff']],new:['#a0533a','#1b1026',['#ffe9a8','#fff']],birth:['#7a4a80','#1c1230',['#ff9fdc','#ffe9a8','#9cc2ff']]};
+const MORN=[['🌾 수확제','harvest'],['🌼 꽃시장','flower'],['💦 물놀이 축제','water'],['🎄 성탄절','xmas'],['🎍 새해','new'],['🎂 생일','birth']];let mi=0;
+function play(){
+  const id=MORN[mi][1],x=id==='birth'?{m:6,d:2,k:'birth',n:'아즈키 생일',t:'오늘은 좋아하는 것을 건네 보자'}:DAYS.find(v=>v.id===id),y=x.m>=4?2187:2188,dt=at({...x},y),pv=new Date(+dt-DAY),s=STY[id],round=['water','xmas','new'].includes(id);
+  const leaf=(c,date,extra,col)=>`<div class="leaf ${c}" style="--nc:${col}"><div class="m"><span>${ymd(date)[0]}년</span><span>${ymd(date)[1]}월</span></div><div class="dd">${ymd(date)[2]}</div><div class="w">${WD[wd(date)]}요일</div>${extra}</div>`;
+  const lamps=x.k==='fest'?`<svg class="wire" viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M0 3Q25 19 50 6Q75 19 100 3" vector-effect="non-scaling-stroke" style="stroke-width:3px"/></svg>`+[6,16,27,38,49,61,72,83,94].map((l,i)=>{const u=(l%50)/50,[p,q]=l<50?[3,6]:[6,3],top=(1-u)**2*p+2*(1-u)*u*19+u**2*q;return`<i class="lamp" style="left:${l}%;top:calc(${top.toFixed(2)}cqh + .5cqh);--lc:${['#ffb03a','#ff6a5e','#ffd76a'][i%3]};--d:${1.25+i*.07}s"></i>`}).join(''):'';
+  const bits=Array.from({length:26},(_,i)=>`<i class="bit" style="--x:${(i*37)%100}%;--s:${1.1+(i%4)*.45}cqh;--c:${s[2][i%s[2].length]};--t:${5+(i%5)}s;--d:${1.3+(i%9)*.45}s;--dx:${(i%2?1:-1)*(6+i%9)}cqh;${round?'--br:50%':''}"></i>`).join('');
+  const el=$('#st');el.style.setProperty('--bg1',s[0]);el.style.setProperty('--bg2',s[1]);
+  el.innerHTML=bits+lamps+`<div class="pad"><div class="clip"></div>${leaf('new',dt,`<div class="nm">${x.n}</div><div class="sb">${x.t.split('. ')[0].replace(/\.$/,'')}</div>`,x.k==='birth'?'#c23a8d':'#c5173f')}${leaf('old',pv,'','#2a2430')}</div>`+(x.k==='fest'?'<div class="go"><span>🎪 다 같이 간다 (오늘 생산 없음)</span><span>🏭 오늘은 일한다</span></div>':x.k==='rest'?'<div class="go"><span>🛋️ 다 같이 쉰다</span><span>⚙️ 특근을 부탁한다</span></div>':'');
+  $('#morn').innerHTML=MORN.map((r,i)=>`<button class="b" data-m="${i}" aria-pressed="${i===mi}">${r[0]}</button>`).join('');
+}
+const buttons=()=>{$('#when').innerHTML='<span>오늘을 옮기기</span>'+NOWS.map((n,i)=>`<button class="b" data-n="${i}" aria-pressed="${n===now}">${n[0]}</button>`).join('')};
+addEventListener('click',(e)=>{const t=e.target.closest('button,.st');if(!t)return;const d=t.dataset;
+  if(d.n){now=NOWS[d.n];sel=ym=null;buttons();draw()}else if(d.d){sel=new Date(+d.d);draw()}else if(d.go){let m=ym[1]+ +d.go,y=ym[0];if(m>12){m=1;y++}if(m<1){m=12;y--}ym=[y,m];draw()}else if('today'in d){sel=ym=null;draw()}else if(d.mode){mode=d.mode;draw()}else if(d.ym){ym=d.ym.split(',').map(Number);mode='month';const f=D(ym[0],ym[1],1);for(let j=0;j<31;j++){const x=new Date(+f+j*DAY);if(ymd(x)[1]!==ym[1])break;if(big(x)[0]){sel=x;break}}draw()}
+  else if('add'in d){const v=$('#pl').value.trim();if(v){plans.set(+sel,v);draw()}}else if(d.m){mi=+d.m;play()}else if(t.id==='st')play()});
+buttons();draw();play();
+</script>
+</html>

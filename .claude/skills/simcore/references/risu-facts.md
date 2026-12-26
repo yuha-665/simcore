@@ -428,6 +428,8 @@ char라 전부 걸러진다. (`runLLMModel`은 1.8.1에선 replacer 루프가 �
 
 - **이어쓰기(계속·autoContinueChat)**: 비스트리밍은 editoutput을 **두 번** 부른다 — 이어 쓴 조각만(길이 = length), 그 다음 기존 글+조각
   (length−1). 턴으로 처리하면 교환 하나에 턴이 두 번 넘어간다. 위 규칙(마지막이 char)으로 같이 걸러지고 output도 건드리지 않는다.
+- **생성 중에 옮기기** (리스바드 1.1.4 빌드를 읽음, 2026-12-26 · 앱에서 눌러 보지는 않음): 캐릭터 목록을 눌러 옮기는 길(`changeChar`)은 doingChat이면
+  아무 말 없이 돌아간다. 같은 봇의 채팅을 옮기는 길(`changeChatTo`, 채팅 목록 누르기)에는 그 검사가 없다 — 보낸 채팅과 보는 채팅은 여기서 갈린다.
 - **포켓리스 지연 로딩**: 채팅·캐릭터 전환은 `chatPage`를 먼저 바꾸고 본문을 비동기로 채운다. 그동안 `getChatFromIndex`는
   `{ message: [], id: <진짜 id>, _placeholder: true }`를 준다. 이걸 빈 채팅으로 믿으면 initState로 고정된다 — `_placeholder`면 다음 틱에 다시.
 - **removeIncompleteResponse** 설정은 비스트리밍 저장 글을 끝 글자가 문장부호일 때까지 한 글자씩 자른다. `⟧`·숫자는 목록 밖, `:`는 안이라

@@ -1,0 +1,210 @@
+<div style="background:#0d1117;color:#dbe2ea;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Malgun Gothic','맑은 고딕',sans-serif;font-size:15px;line-height:1.8;padding:28px 22px;border-radius:6px;max-width:860px;margin:0 auto;">
+
+<!-- ─────────── 머리 ─────────── -->
+<div style="border-bottom:2px solid #e0a94a;padding-bottom:16px;margin-bottom:26px;">
+  <div style="font-family:ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.18em;color:#8b98a9;margin-bottom:6px;">RISUAI / POCKETRISU PLUGIN</div>
+  <div style="font-size:30px;font-weight:700;letter-spacing:-.01em;line-height:1.2;">SimCore <span style="color:#8b98a9;font-weight:400;">시뮬레이션 엔진</span> <span style="font-family:ui-monospace,Consolas,monospace;font-size:14px;color:#0d1117;background:#e0a94a;padding:2px 9px;border-radius:3px;font-weight:700;vertical-align:middle;">업데이트</span></div>
+  <div style="font-family:ui-monospace,Consolas,monospace;font-size:19px;color:#e0a94a;margin-top:10px;">v1.27.1 &nbsp;→&nbsp; v1.60.0</div>
+</div>
+
+<!-- ─────────── 처음 보는 사람용 ─────────── -->
+<div style="background:#161b22;border-left:3px solid #8b98a9;border-radius:0 4px 4px 0;padding:14px 18px;margin-bottom:26px;">
+  <div style="font-size:13px;color:#8b98a9;margin-bottom:6px;">처음 보시는 분께</div>
+  <p style="margin:0;color:#a9b4c2;font-size:14px;line-height:1.75;">
+  SimCore는 봇에 <b style="color:#dbe2ea;">숫자로 굴러가는 상태</b>를 붙여 주는 플러그인입니다.
+  식량·호감도·소지금 같은 걸 AI에게 세라고 시키는 대신 시스템이 직접 계산하고, 그 결과를 상태창과 프롬프트로 내보냅니다.
+  이번 글은 <b style="color:#dbe2ea;">봇을 비주얼 노벨처럼 보여 주는 화면</b>과 <b style="color:#dbe2ea;">그걸 AI에게 말로 시켜 만드는 길</b> 이야기입니다.
+  </p>
+</div>
+
+<!-- ─────────── 한 줄 ─────────── -->
+<div style="font-size:22px;font-weight:700;margin-bottom:6px;">이번 업데이트를 한 줄로</div>
+<p style="margin:0 0 10px;font-size:18px;line-height:1.7;">
+글은 그대로인데 <b style="color:#e0a94a;">화면이 비주얼 노벨</b>이 됩니다. 만드는 일은 <b style="color:#e0a94a;">AI에게 말로</b> 맡기시면 됩니다.
+</p>
+<p style="margin:0 0 10px;color:#a9b4c2;line-height:2;">
+🎬 <b style="color:#dbe2ea;">VN 무대</b> — 대사에 맞춰 인물과 표정이, 장소와 시간에 맞춰 배경이 바뀝니다. 정규식이 필요 없습니다<br>
+🤝 <b style="color:#dbe2ea;">말로 끝까지</b> — 만들고 싶은 것을 적으면 기능마다 맡은 AI가 만들어 넣습니다<br>
+📟 <b style="color:#dbe2ea;">게임 화면</b> — 태블릿, 주간 일정, 시작 화면, 톡방, 라이브 방송<br>
+🔧 <b style="color:#dbe2ea;">전체 점검</b> — 두 달 반 만에 코드를 처음부터 다시 읽고 고쳤습니다
+</p>
+<p style="margin:0 0 24px;color:#8b98a9;font-size:13.5px;">
+새 기능은 전부 <b style="color:#a9b4c2;">켠 봇에서만</b> 나옵니다. 쓰시던 봇의 모양은 그대로입니다.
+글에 나오는 봇들은 기능을 보여 드리려고 만든 예시라 따로 배포하지 않습니다.
+</p>
+
+<!-- ─────────── 먼저 ─────────── -->
+<div style="background:#2a1a1a;border:1px solid #c98a7a;border-radius:6px;padding:20px 20px;margin-bottom:26px;">
+  <div style="font-size:19px;font-weight:700;margin-bottom:10px;">⚠ 먼저 — 새 기능을 안 쓰셔도 올려 주세요</div>
+  <p style="margin:0 0 10px;color:#dbe2ea;font-size:14px;line-height:1.9;">
+  v1.27.1까지 있던 문제들입니다. 겉으로는 티가 안 나서, 겪고 계셔도 모르셨을 수 있습니다.
+  </p>
+  <p style="margin:0 0 12px;color:#dbe2ea;font-size:14px;line-height:2;">
+  · <b style="color:#c98a7a;">글을 지우고 이어 쓰거나 리롤이 실패하면</b> 지운 턴의 돈과 날짜가 남거나, 상태가 엉뚱한 글의 값으로 돌아갔습니다<br>
+  · <b style="color:#c98a7a;">답을 기다리는 동안 다른 채팅을 보면</b> 그 답의 변화가 사라지거나 보고 있던 채팅에 섞였습니다<br>
+  · <b style="color:#c98a7a;">답을 기다리는 동안 상점·편성표·달력에서 한 일</b>이 됐다고 떠 놓고 사라졌습니다. 이제 막고 이유를 알려 줍니다<br>
+  · <b style="color:#c98a7a;">진행 중인 채팅에서 새 시작 프리셋을 누르면</b> 한 번에 지금 값이 시작값으로 덮였습니다. 이제 어디에 쓸지 먼저 묻습니다<br>
+  · <b style="color:#c98a7a;">정규식이 없는 봇의 번들을 넣으면</b> 받는 카드의 정규식이 모두 지워졌습니다<br>
+  · <b style="color:#c98a7a;">게시판에 쓴 글</b>이 다른 채팅의 이야기에 섞일 수 있었습니다
+  </p>
+  <p style="margin:0;color:#a9b4c2;font-size:13.5px;line-height:1.9;">
+  이미 어긋난 채팅은 업데이트만으로 돌아오지 않습니다. ⚙ SimCore → <b style="color:#dbe2ea;">[현황]</b>의 표에서 값을 고치시거나, 어긋난 글부터 지우고 다시 보내 주세요.
+  </p>
+</div>
+
+<!-- ─────────── ① VN 무대 ─────────── -->
+<div style="background:#161b22;border-radius:6px;padding:22px 20px;margin-bottom:14px;">
+  <div style="margin-bottom:14px;">
+    <span style="font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#0d1117;background:#e0a94a;padding:2px 9px;border-radius:3px;font-weight:700;white-space:nowrap;">✨ 새 기능</span>
+    <span style="font-size:19px;font-weight:600;">&nbsp;🎬 VN 무대 — 같은 글을 비주얼 노벨로</span>
+  </div>
+
+  <p style="margin:0 0 12px;color:#dbe2ea;">
+  봇이 쓴 글은 한 글자도 안 바뀝니다. <b style="color:#e0a94a;">보여 주는 화면만</b> 바꿉니다. 끄면 보통 채팅으로 돌아옵니다.
+  </p>
+  <p style="margin:0 0 14px;color:#dbe2ea;">[스샷: 같은 글을 보통 채팅과 VN 화면으로 본 모습 — 가이드북/짤/전후.webp]</p>
+
+  <div style="font-size:16px;font-weight:700;color:#e0a94a;margin:0 0 8px;">읽기</div>
+  <p style="margin:0 0 14px;color:#a9b4c2;font-size:14px;line-height:2;">
+  · 메시지 왼쪽 위 <b style="color:#dbe2ea;">[⛶ 전체화면]</b>을 누르면 인물과 배경이 화면을 채웁니다<br>
+  · <b style="color:#dbe2ea;">눌러서 한 대사씩</b> 읽거나, 스크롤로 읽습니다. [⚙ 설정]에서 바꾸고, 고른 것은 봇마다 기억합니다<br>
+  · 대화창은 가운데나 오른쪽에 두고, 그림만 보고 싶으면 숨깁니다<br>
+  · 전체화면에서 바로 <b style="color:#dbe2ea;">[↻ 리롤]</b>할 수 있습니다. 리수의 리롤을 그대로 쓰는 것이라 앞 답은 ‹ ›로 다시 볼 수 있습니다
+  </p>
+  <p style="margin:0 0 14px;color:#dbe2ea;">[스샷: 눌러서 읽기 — 가이드북/짤/눌러서-읽기.webp]</p>
+
+  <div style="font-size:16px;font-weight:700;color:#e0a94a;margin:0 0 8px;">그림은 이름만 맞으면 됩니다</div>
+  <p style="margin:0 0 14px;color:#a9b4c2;font-size:14px;line-height:2;">
+  · 카드의 추가 에셋에 <span style="font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#7fc7d9;">rose.smile</span>처럼 <b style="color:#dbe2ea;">누구.표정</b>으로 올리시면 됩니다. 표시용 정규식을 만들 필요가 없습니다<br>
+  · 같은 표정이 여러 장이면 <span style="font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#7fc7d9;">rose.smile.1</span>, <span style="font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#7fc7d9;">rose.smile.2</span>로 올리세요. 그중 하나가 나옵니다. <b style="color:#dbe2ea;">표정마다 장수가 달라도 됩니다</b><br>
+  · 없는 표정이 나오면 기본 표정으로 대신하고, 본문 AI가 그림을 빠뜨리면 보조 모델이 누구의 어떤 표정인지 골라 채웁니다<br>
+  · 배경은 <span style="font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#7fc7d9;">bg.forest.night</span>처럼 올리면 봇의 장소·시간·날씨 값을 따라갑니다. 장소마다 한 장만 있어도 됩니다
+  </p>
+
+  <div style="font-size:16px;font-weight:700;color:#e0a94a;margin:0 0 8px;">더 넣고 싶다면</div>
+  <p style="margin:0 0 14px;color:#a9b4c2;font-size:14px;line-height:2;">
+  숨쉬기, 등장, 비와 눈, 표정에 맞춘 움직임(놀라면 튀고 겁먹으면 떨기), 표정 소리, 장면에 맞춘 배경음악이 있습니다. 소리는 카드에 mp3로 넣고, 전체화면에서만 납니다.
+  </p>
+
+  <div style="font-size:16px;font-weight:700;color:#e0a94a;margin:0 0 8px;">알아 두실 것</div>
+  <p style="margin:0;color:#a9b4c2;font-size:14px;line-height:2;">
+  · 전체화면은 리수가 묻는 <b style="color:#dbe2ea;">화면 조작 권한</b>을 허용해야 나옵니다. 메시지 안에서 보는 것은 권한이 없어도 됩니다<br>
+  · 크롬 계열 브라우저에서 만들고 확인했습니다. 그림 전환을 지원하지 않는 브라우저에서는 전처럼 글 사이에 그림이 나옵니다<br>
+  · 좁은 화면에서는 위아래로 쌓입니다. 다만 폰은 <b style="color:#dbe2ea;">PC의 좁은 창으로만</b> 확인했습니다. 폰에서 이상하면 알려 주세요<br>
+  · 인물 그림은 배경이 투명한 PNG나 WebP가 좋습니다
+  </p>
+</div>
+
+<!-- ─────────── ② 말로 끝까지 ─────────── -->
+<div style="background:#161b22;border-radius:6px;padding:22px 20px;margin-bottom:14px;">
+  <div style="margin-bottom:14px;">
+    <span style="font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#0d1117;background:#e0a94a;padding:2px 9px;border-radius:3px;font-weight:700;white-space:nowrap;">✨ 새 기능</span>
+    <span style="font-size:19px;font-weight:600;">&nbsp;🤝 말로 끝까지 — 만드는 일은 AI에게</span>
+  </div>
+
+  <p style="margin:0 0 12px;color:#dbe2ea;">
+  처음이시면 메뉴를 다 아실 필요가 없습니다. <b style="color:#e0a94a;">⚙ SimCore → [AI 어시스턴트]</b> 하나면 시작할 수 있습니다.
+  </p>
+  <p style="margin:0 0 14px;color:#a9b4c2;font-size:14px;line-height:2;">
+  · <b style="color:#dbe2ea;">창작</b>에 만들고 싶은 봇을 적고 [작업본 생성]을 누르면 뼈대가 나옵니다. 카드에 올려 둔 그림 이름도 AI가 같이 봅니다<br>
+  · VN 화면·지도·상점·방송처럼 큰 기능은 <b style="color:#dbe2ea;">[🤝 이어서 맡길 일]</b>로 나옵니다. 단추를 누르면 그 기능을 맡은 AI가 만들어 넣고, 무엇이 바뀌었는지 보여 줍니다<br>
+  · 다 됐으면 <b style="color:#dbe2ea;">[지금 적용]</b>을 누르세요. 그 전에는 봇이 안 바뀝니다
+  </p>
+  <p style="margin:0 0 14px;color:#dbe2ea;">[스샷: 이어서 맡길 일 단추로 VN 무대를 맡기는 모습 — 가이드북/짤/시작-맡기기.webp]</p>
+  <p style="margin:0 0 14px;color:#a9b4c2;font-size:14px;line-height:2;">
+  그림 이름 짓기부터 첫 채팅까지는 그림으로 따로 정리했습니다. [링크: VN편 가이드]
+  </p>
+
+  <div style="font-size:16px;font-weight:700;color:#e0a94a;margin:0 0 8px;">직접 만드시던 분께</div>
+  <p style="margin:0;color:#a9b4c2;font-size:14px;line-height:2;">
+  · 새 기능도 전부 편집기 칸으로 고칠 수 있습니다. 모르는 칸 이름이 있으면 어디가 틀렸는지 짚어 줍니다<br>
+  · 바깥 AI에 붙여 넣던 <b style="color:#dbe2ea;">규격서가 122KB에서 56KB로</b> 줄었고, 새 기능의 규칙과 예제가 들어갔습니다. 예전에 저장해 둔 규격서 대신 새로 복사해 주세요
+  </p>
+</div>
+
+<!-- ─────────── ③ 게임 화면 ─────────── -->
+<div style="background:#161b22;border-radius:6px;padding:22px 20px;margin-bottom:14px;">
+  <div style="margin-bottom:14px;">
+    <span style="font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#0d1117;background:#e0a94a;padding:2px 9px;border-radius:3px;font-weight:700;white-space:nowrap;">✨ 새 기능</span>
+    <span style="font-size:19px;font-weight:600;">&nbsp;📟 게임 화면 — 반은 채팅, 반은 게임</span>
+  </div>
+
+  <p style="margin:0 0 12px;color:#dbe2ea;">
+  경영이나 육성 봇에서 숫자만 바꾸는 일까지 말로 하면 턴이 아깝습니다. 그런 일은 누르고, 이야기는 채팅으로 하게 나눴습니다. 필요한 것만 골라 켜시면 됩니다.
+  </p>
+  <p style="margin:0 0 14px;color:#a9b4c2;font-size:14px;line-height:2;">
+  · 📟 <b style="color:#dbe2ea;">태블릿</b> — 상점, 편성, 시설, 일정, 지도를 앱처럼 한 화면에 모읍니다<br>
+  · ⚡ <b style="color:#dbe2ea;">누르면 바로 처리</b> — 팔기, 갚기처럼 장부만 바뀌는 일은 누르는 자리에서 끝납니다. 한 일은 다음 말에 한 줄로 실려서 AI도 압니다<br>
+  · 📅 <b style="color:#dbe2ea;">주간 일정과 ⏩ 빨리 가기</b> — 한 주를 짜 두고 정산날까지 한 번에 넘깁니다. 사건이 생기면 그날 멈춥니다<br>
+  · 👋 <b style="color:#dbe2ea;">시작 화면과 게임 방법</b> — 새 채팅에서 난이도나 첫 인물을 고르고, 등장인물이 하는 법을 설명해 줍니다. 설명은 미리 적어 둔 글이라 AI를 부르지 않습니다<br>
+  · 💬 <b style="color:#dbe2ea;">톡방</b> — 정해 둔 사람과 단체방, 시스템 알림이 있습니다. 그날 나눈 톡은 이야기에 이어집니다<br>
+  · 🔴 <b style="color:#dbe2ea;">라이브 방송</b> — 무대가 방송 화면이 되고 시청자 채팅이 올라옵니다. 채팅은 매 턴 부르던 보조 모델이 같이 쓰고, 시청자 수와 후원은 시스템이 계산합니다<br>
+  · 🗺️ <b style="color:#dbe2ea;">지도</b> — 장소를 길로 이은 노선도로 그릴 수 있고, 장소를 누르면 그곳의 배경 그림이 깔립니다
+  </p>
+  <p style="margin:0;color:#dbe2ea;">[스샷: 태블릿에서 바로 처리하는 모습 — 가이드북/짤/태블릿.webp]</p>
+</div>
+
+<!-- ─────────── ④ 고친 것 ─────────── -->
+<div style="background:#161b22;border-radius:6px;padding:22px 20px;margin-bottom:26px;">
+  <div style="margin-bottom:14px;">
+    <span style="font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#0d1117;background:#8b98a9;padding:2px 9px;border-radius:3px;font-weight:700;white-space:nowrap;">🔧 수리</span>
+    <span style="font-size:19px;font-weight:600;">&nbsp;🔧 전체 점검</span>
+  </div>
+
+  <p style="margin:0 0 14px;color:#a9b4c2;font-size:14px;">
+  맨 위 ⚠ 상자 말고도 고친 것이 많아 자주 겪으실 만한 것만 적습니다. 전부는 <a href="https://github.com/yuha-665/simcore-release/blob/main/CHANGELOG.md" style="color:#7fc7d9;">바뀐 내용 전체</a>에 있습니다.
+  </p>
+
+  <div style="font-size:16px;font-weight:700;color:#e0a94a;margin:0 0 8px;">플레이하시는 분</div>
+  <p style="margin:0 0 14px;color:#a9b4c2;font-size:14px;line-height:2;">
+  · <b style="color:#dbe2ea;">상태창만 멈춰 있을 때 이유를 알려 줍니다.</b> 보조 모델이 답하지 못하면 입력창 위에 까닭과 [🔄 다시 반영]이 뜹니다. 누르면 본문은 그대로 두고 상태만 다시 받습니다<br>
+  · 보조 모델이 끝내 답하지 않아 본문까지 안 나오던 것 — 3분까지만 기다립니다<br>
+  · 상점에서 물건을 살 때마다 맨 위로 튀던 것, 쓰던 글을 긁다가 창 밖에서 손을 떼면 창이 닫히던 것<br>
+  · 달력의 ✕ 한 번에 맡은 의뢰가 사라지던 것 — 취소는 의뢰판에서 합니다<br>
+  · 입력창을 눌렀는데 그 밑에 가려진 단추가 눌리던 것<br>
+  · <span style="font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#7fc7d9;">/금-300</span>이 빼기가 아니라 300으로 정해지던 것. 이름만 치면 쓰는 법을 알려 줍니다<br>
+  · 세이브 파일은 어느 봇의 몇 턴 것인지 먼저 보여 주고, 한 번 더 눌러야 들어갑니다
+  </p>
+
+  <div style="font-size:16px;font-weight:700;color:#e0a94a;margin:0 0 8px;">봇을 만드시는 분</div>
+  <p style="margin:0 0 14px;color:#a9b4c2;font-size:14px;line-height:2;">
+  · 편집기에서 칸을 고치고 바로 단추를 누르면 첫 번째가 안 먹던 것<br>
+  · 숫자 칸에 1,000을 적으면 0이 되던 것<br>
+  · AI 답을 기다리다 다른 봇으로 옮기면 그 봇의 대화와 설정집이 덮이던 것<br>
+  · 되돌리기가 날짜 목록에서 고르게 바뀌었습니다([백업 복원] · [교체 되돌리기] · [프로필 되돌리기]). 되돌리기 전 상태도 남습니다<br>
+  · 상태창 CSS에서 카드 그림을 <span style="font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#7fc7d9;">url({{raw::이름}})</span>으로 부를 수 있습니다. 그림을 글자로 바꿔 박지 않아도 됩니다(커뮤니티 제보)
+  </p>
+
+  <div style="font-size:16px;font-weight:700;color:#e0a94a;margin:0 0 8px;">가벼워진 것</div>
+  <p style="margin:0;color:#a9b4c2;font-size:14px;line-height:2;">
+  · 규칙이 많은 봇의 편집기 — [규칙·이벤트]에서 칸 하나를 고칠 때 3.8초 걸리던 것이 0.9초로 줄었습니다<br>
+  · 스키마·번들 백업의 크기가 봇에 따라 절반에서 5분의 1로 줄었습니다. 쌓여 있던 것도 다음 백업 때 같이 줄어듭니다
+  </p>
+</div>
+
+<!-- ─────────── 받는 법 ─────────── -->
+<div style="background:#2a1a1a;border:1px solid #c98a7a;border-radius:6px;padding:20px 20px;margin-bottom:8px;">
+  <div style="font-size:19px;font-weight:700;margin-bottom:10px;">받는 법 · 적용법</div>
+  <p style="margin:0 0 12px;color:#dbe2ea;font-size:14px;line-height:1.9;">
+  <b style="color:#c98a7a;">① 플러그인</b> — 리수 <b style="color:#dbe2ea;">설정 → 플러그인</b>의 <b style="color:#e0a94a;">초록 업데이트 버튼</b>을 누르세요.
+  버튼이 안 보이면 화면을 닫았다 다시 열어 주세요. v1.21.5보다 옛 판이면 <a href="https://github.com/yuha-665/simcore-release" style="color:#7fc7d9;">github.com/yuha-665/simcore-release</a>에서
+  <span style="font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#7fc7d9;">simcore.plugin.js</span>를 한 번만 직접 받아(파일을 누르고 Download raw file) 설정 → 플러그인 → 가져오기 하시면 됩니다.
+  </p>
+  <p style="margin:0 0 12px;color:#dbe2ea;font-size:14px;line-height:1.9;background:#0d1117;border-left:3px solid #e0a94a;padding:10px 14px;">
+  <b style="color:#e0a94a;">② 업데이트한 다음 리수를 새로고침해 주세요.</b> 새로고침하지 않고 말을 보내면 답이 안 올 수 있습니다.
+  리수가 방금 빠진 옛 플러그인을 계속 기다려서 그렇습니다. 이번 판부터는 SimCore가 빠질 때 스스로 정리하게 했습니다(리스바드에서 확인했습니다).
+  </p>
+  <p style="margin:0 0 12px;color:#dbe2ea;font-size:14px;line-height:1.9;">
+  <b style="color:#c98a7a;">③ 이름 확인</b> — 플러그인 목록의 이름이 <span style="font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#7fc7d9;">v1.60.0 ↻ 전체화면 리롤</span>로 끝나면 됩니다. 리수가 권한을 다시 물으면 허용해 주세요.<br>
+  <b style="color:#c98a7a;">④ 번들 교체는 필요 없습니다</b> — 얼터헌터 개조판·아틀리에 SimCore판은 플러그인만 바꾸면 됩니다. 진행 중인 세이브도 그대로입니다.<br>
+  <b style="color:#c98a7a;">⑤ 🔌 다리를 쓰시는 분만</b> — <a href="https://github.com/yuha-665/simcore-release/raw/main/bridge/SimCore-bridge.zip" style="color:#7fc7d9;">SimCore-bridge.zip</a>을 새로 받아 주세요(1.1.1). 창을 닫아도 Claude Code·Codex가 끝까지 돌며 사용량을 쓰던 것을 고쳤습니다. 켜 둔 옛 다리는 닫고 새 파일로 켜세요.<br>
+  <b style="color:#c98a7a;">⑥ 루아 브리지를 쓰시는 분</b> — 다시 설치할 것이 없습니다.<br>
+  <b style="color:#c98a7a;">⑦ 윈도우 디펜더가 플러그인 파일을 트로이잔으로 잡는다면</b> — 오탐입니다. 파일은 평문 자바스크립트 하나이고 난독화가 없습니다.
+  보안 센터에서 허용한 뒤 임포트하시고, 탐지명을 댓글로 남겨 주시면 오탐 신고에 씁니다.
+  </p>
+  <p style="margin:0;color:#8b98a9;font-size:13px;">
+  한 번에 많이 바뀐 판입니다. 문제가 있으면 플러그인 목록의 이름과 스샷을 같이 댓글로 남겨 주세요.
+  </p>
+</div>
+
+</div>

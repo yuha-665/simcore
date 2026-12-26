@@ -16,7 +16,8 @@
 
 const OPEN = true;   // 이 절의 다른 칸은 여기서 안 따진다 (다른 표나 검사기가 맡는다)
 const apps = { only: 'apps' };
-const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송']];
+const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적']];
+const GRADES = [['bronze', '동'], ['silver', '은'], ['gold', '금'], ['top', '최고 등급']];
 
 const FIELDS = {
   // ── 편성표 · 태블릿 ──
@@ -115,6 +116,48 @@ const FIELDS = {
     { k: 'inject', kind: 'tpl', label: '이야기에 전할 글', help: '다음 말을 보낼 때 AI에게 한 줄로 가요', ex: '부엌을 {kitchen}단계로 넓혔다.' },
   ] },
 
+  // ── 업적 ──
+  achievements: { title: '업적', f: [
+    { k: 'on', kind: 'bool', need: true, label: '업적 켜기' },
+    { k: 'items', kind: 'rows', of: 'achievements.item', need: true, label: '업적 목록' },
+    { k: 'label', kind: 'text', def: '업적', label: '부르는 이름', ex: '업적' },
+    { k: 'icon', kind: 'icon', label: '아이콘', ex: '🏅' },
+    { k: 'small', kind: 'pick', def: 'plate', label: '작은 알림', of: [['plate', '명판 — 떨어지고 나사가 조인다'], ['led', '전광판 — 윗줄에 불이 켜진다'], ['slip', '작업표 — 종이에 도장을 찍는다']] },
+    { k: 'big', kind: 'pick', def: 'press', label: '큰 알림', of: [['press', '달군 쇠에 찍기'], ['wall', '업적 벽에 걸기']] },
+    { k: 'bigFrom', kind: 'pick', def: 'gold', label: '큰 알림을 쓸 등급', help: '이 등급부터 화면을 덮고 나와요', of: [...GRADES.map(([v, n]) => [v, `${n}부터`]), ['none', '안 써요 — 모두 작은 알림']] },
+    { k: 'tellFrom', kind: 'pick', def: 'gold', label: '인물이 알아챌 등급', help: '이 등급부터 다음 장면에서 인물이 자연스럽게 반응해요', of: [...GRADES.map(([v, n]) => [v, `${n}부터`]), ['none', '안 알려요']] },
+    { k: 'names', kind: 'names', label: '네 등급의 이름', help: '낮은 것부터 네 개', ex: ['동', '은', '금', '백금'] },
+    { k: 'maker', kind: 'text', label: '새기는 이름', help: '프레스와 작업표에 찍혀요. 안 적으면 봇 이름이에요', ex: '섹터 7 정제소' },
+    { k: 'stamp', kind: 'tpl', label: '이룬 때', help: '명판에 남는 날짜예요. 안 적으면 날짜(시간 체계가 있을 때)나 몇 번째 답인지가 남아요', ex: '{week}주차 {weekday}' },
+    { k: 'mode', kind: 'expr', label: '난이도 변수', help: '어느 난이도에서 이뤘는지 기록에 남고, 업적마다 [이룰 수 있는 난이도]를 정할 수 있어요', ex: 'difficulty' },
+    { k: 'rewards', kind: 'rows', of: 'achievements.reward', label: '등급마다의 보상' },
+    { k: 'keep', kind: 'bool', def: true, label: '다른 채팅에서 이룬 것도 벽에 남기기' },
+    { k: 'sound', kind: 'bool', def: true, label: '알림 소리', help: '카드에 소리를 안 넣어도 나요' },
+    { k: 'sounds', kind: 'obj', of: 'achievements.sounds', label: '내 소리로 바꾸기' },
+  ] },
+  'achievements.item': { title: '업적', f: [
+    { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '영문으로 적어요. 이룬 기록이 이 이름으로 남으니 나중에 바꾸지 마세요', ex: 'first_sale' },
+    { k: 'name', kind: 'text', need: true, label: '이름', ex: '첫 출하' },
+    { k: 'desc', kind: 'text', label: '설명', ex: '만든 것을 처음 내다 팔았다' },
+    { k: 'icon', kind: 'icon', label: '그림', ex: '🚚' },
+    { k: 'tier', kind: 'pick', def: 'bronze', label: '등급', of: GRADES },
+    { k: 'group', kind: 'text', label: '묶음', help: '업적 앱에서 이 이름끼리 모여요', ex: '정제소' },
+    { k: 'when', kind: 'expr', label: '이루는 조건', ex: 'sold > 0' },
+    { k: 'have', kind: 'calc', label: '모으는 값', help: '이 값이 아래의 [채울 만큼]이 되면 이뤄요. 앱에 진행이 보여요', ex: 'fame' },
+    { k: 'count', kind: 'expr', label: '세는 조건', help: '이 조건이 새로 참이 될 때마다 하나씩 세요. [모으는 값]과 같이 못 써요', ex: 'order_done' },
+    { k: 'need', kind: 'calc', label: '채울 만큼', ex: '100' },
+    { k: 'modes', kind: 'names', label: '이룰 수 있는 난이도', help: '비우면 어느 난이도에서나 돼요. 난이도 변수의 값 그대로 적어요', ex: ['어려움'] },
+    { k: 'hidden', kind: 'bool', label: '숨은 업적', help: '이루기 전에는 이름 대신 힌트만 보여요' },
+    { k: 'hint', kind: 'text', label: '힌트', ex: '눈이 오는 날이 좋다고 한다' },
+    { k: 'effects', kind: 'effects', label: '이뤘을 때의 효과' },
+    { k: 'tell', kind: 'tpl', label: '인물에게 알릴 글', help: '안 적으면 설명을 써요', ex: '오늘 공장의 빚을 다 갚았다' },
+  ] },
+  'achievements.reward': { title: '등급 보상', f: [
+    { k: 'tier', kind: 'pick', need: true, label: '등급', of: GRADES },
+    { k: 'effects', kind: 'effects', need: true, label: '효과' },
+  ] },
+  'achievements.sounds': { title: '내 소리', f: [{ k: 'small', kind: 'asset', label: '작은 알림' }, { k: 'big', kind: 'asset', label: '큰 알림' }] },
+
   // ── 라이브 방송 ──
   stream: { title: '라이브 방송', f: [
     { k: 'on', kind: 'bool', need: true, label: '방송 켜기', help: 'VN 무대를 켠 봇에서만 돼요' },
@@ -130,13 +173,51 @@ const FIELDS = {
     { k: 'actions', kind: 'actions', label: '방송 중에 보일 단추', help: '방송 끝내기 같은 것이에요' },
     { k: 'gift', kind: 'obj', of: 'stream.gift', label: '시청자 후원' },
     { k: 'send', kind: 'obj', of: 'stream.send', label: '내가 보내기' },
+    { k: 'fx', kind: 'obj', of: 'stream.fx', label: '후원 연출 · 목표 · 채팅 모양', help: '켜면 후원이 금액에 따라 카드 · 띠 · 컷인으로 뜨고, 방송이 끝나면 영수증이 나와요' },
     { k: 'css', kind: 'css', label: '방송 CSS' },
   ] },
   'stream.gift': { title: '시청자 후원', f: [
-    { k: 'when', kind: 'expr', need: true, label: '후원이 오는 조건', ex: 'tip > 0' },
-    { k: 'amount', kind: 'calc', need: true, label: '금액', ex: 'tip' },
+    { k: 'chance', kind: 'calc', def: 100, label: '올 확률 (%)', help: '아래 표에서 뽑을 때 써요. 방송을 켠 첫 답에는 안 와요', ex: '50 + fame * 0.2' },
+    { k: 'table', kind: 'rows', of: 'stream.row', label: '금액 표', help: '답마다 확률로 한 줄이 뽑혀요. 이 표를 쓰면 아래의 조건과 금액은 안 적어요' },
+    { k: 'when', kind: 'expr', label: '후원이 오는 조건', help: '표 없이 직접 정할 때', ex: 'tip > 0' },
+    { k: 'amount', kind: 'calc', label: '금액', help: '표 없이 직접 정할 때', ex: 'tip' },
     { k: 'unit', kind: 'text', label: '단위', ex: '원' },
-    { k: 'effects', kind: 'effects', label: '효과', help: '돈을 더하고, 조건을 꺼서 한 번만 오게 해요' },
+    { k: 'effects', kind: 'effects', label: '효과', help: '식에서 gift가 이번 금액이에요. 조건으로 정하는 후원은 여기서 조건을 꺼야 한 번만 와요', ex: 'fund + gift' },
+  ] },
+  'stream.row': { title: '금액 한 줄', f: [
+    { k: 'amount', kind: 'num', need: true, label: '금액', ex: 50 },
+    { k: 'weight', kind: 'num', def: 1, label: '나올 몫', help: '클수록 자주 나와요. 다른 줄과 견준 비율이에요' },
+    { k: 'when', kind: 'expr', label: '나올 수 있는 조건', help: '안 적으면 늘 나와요', ex: 'fame >= 40' },
+  ] },
+  'stream.fx': { title: '후원 연출', f: [
+    { k: 'chat', kind: 'pick', def: 'caption', label: '채팅 모양', of: [['caption', '자막 — 조용하고 또렷하게'], ['glass', '유리 — 뒤가 비치는 말풍선'], ['slant', '컷인 톤 — 비스듬한 이름표'], ['plain', '지금까지의 모양']] },
+    { k: 'power', kind: 'pick', def: 'normal', label: '세기', of: [['soft', '은은하게 — 번쩍임과 흔들림 없이'], ['normal', '보통'], ['full', '화려하게']] },
+    { k: 'tiers', kind: 'nums', label: '단계를 가르는 금액', help: '이 금액부터 중간 · 큰 · 대박이에요. 안 적으면 모두 작은 카드로 나와요', ex: [50, 200, 500] },
+    { k: 'big', kind: 'pick', def: 'both', label: '대박 연출', of: [['both', '번갈아'], ['cut', '컷인 — 눈매만 크게'], ['tear', '화면이 찢어지며 얼굴']] },
+    { k: 'faces', kind: 'rows', of: 'stream.face', label: '눈 자리', help: '대박과 엔딩에서 얼굴을 맞추는 데 써요. 위의 [눈 자리 찍기]에서 그림을 누르면 저절로 채워져요' },
+    { k: 'smile', kind: 'names', label: '웃는 표정 낱말', help: '연출에는 이 표정의 그림이 나와요. 그림 이름의 낱말을 앞에서부터 찾아요', ex: ['smile', 'happy'] },
+    { k: 'goal', kind: 'obj', of: 'stream.goal', label: '오늘의 목표' },
+    { k: 'open', kind: 'bool', def: true, label: '켤 때 막 열기' },
+    { k: 'receipt', kind: 'bool', def: true, label: '끝낼 때 영수증' },
+    { k: 'sound', kind: 'bool', def: true, label: '연출 소리', help: '카드에 소리를 안 넣어도 나요. 전체화면에서만 들려요' },
+    { k: 'sounds', kind: 'obj', of: 'stream.sounds', label: '내 소리로 바꾸기' },
+  ] },
+  'stream.face': { title: '눈 자리', f: [
+    { k: 'who', kind: 'text', need: true, label: '사람', help: '그림 이름의 인물 낱말이나 보이는 이름이에요. 한 그림만 다르면 그 그림 이름을 적어요', ex: 'anne' },
+    { k: 'x', kind: 'num', need: true, label: '가로 (%)', help: '두 눈 사이가 그림 왼쪽에서 얼마나 떨어졌나', ex: 50 },
+    { k: 'y', kind: 'num', need: true, label: '세로 (%)', help: '그림 위에서 얼마나 내려왔나', ex: 22 },
+  ] },
+  'stream.goal': { title: '오늘의 목표', f: [
+    { k: 'label', kind: 'tpl', need: true, label: '이름', ex: '휴게실 새 오븐' },
+    { k: 'have', kind: 'calc', need: true, label: '모은 만큼', help: '후원의 효과가 더하는 변수예요', ex: 'fund' },
+    { k: 'need', kind: 'calc', need: true, label: '채울 만큼', ex: '800' },
+    { k: 'unit', kind: 'text', label: '단위', ex: '원' },
+    { k: 'end', kind: 'pick', def: 'film', label: '채웠을 때', of: [['film', '엔딩 컷신 (12초)'], ['ribbon', '띠 하나 (5초)']] },
+    { k: 'effects', kind: 'effects', label: '채웠을 때의 효과', help: '모은 것을 비우고 다음 목표로 넘기는 자리예요' },
+  ] },
+  'stream.sounds': { title: '내 소리', f: [
+    { k: 'small', kind: 'asset', label: '작은 후원' }, { k: 'mid', kind: 'asset', label: '중간 후원' }, { k: 'big', kind: 'asset', label: '큰 후원' }, { k: 'jackpot', kind: 'asset', label: '대박' },
+    { k: 'goal', kind: 'asset', label: '목표 달성' }, { k: 'open', kind: 'asset', label: '방송 켜기' }, { k: 'receipt', kind: 'asset', label: '영수증' },
   ] },
   'stream.send': { title: '내가 보내기', f: [
     { k: 'as', kind: 'pick', def: 'staff', label: '내 자격', of: [['staff', '운영자'], ['viewer', '시청자 — 닉네임을 고를 수 있어요']] },
@@ -149,7 +230,7 @@ const FIELDS = {
     { k: 'amounts', kind: 'nums', need: true, label: '고를 금액', ex: [100, 500, 1000] },
     { k: 'unit', kind: 'text', label: '단위', ex: '코인' },
     { k: 'into', kind: 'var', of: ['int', 'float'], label: '합계를 모을 변수' },
-    { k: 'effects', kind: 'effects', label: '한 번마다의 효과' },
+    { k: 'effects', kind: 'effects', label: '한 번마다의 효과', help: '식에서 gift가 보낸 금액이에요' },
   ] },
 
   // ── 메신저 · 정해 둔 톡방 ──
@@ -371,7 +452,7 @@ const FIELDS = {
 };
 
 /** 최상위 키 → 절. 여기 없는 최상위 키는 이 표가 안 본다 */
-const ROOTS = ['party', 'stream', 'messenger', 'schedule', 'vn', 'statusUI', 'time', 'assets'];
+const ROOTS = ['party', 'stream', 'achievements', 'messenger', 'schedule', 'vn', 'statusUI', 'time', 'assets'];
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 

@@ -263,7 +263,7 @@ const AREA = {
   promptState: 'AI 설정', updater: '보조 AI', setup: '새 시작', meta: '제목·메모', time: '시간', calendar: '달력', scenario: '시나리오',
   secrets: '비밀', map: '지도', shop: '상점', shops: '상점', board: '보드', messenger: '메신저', questBoard: '의뢰판', party: '편성표',
   assets: '에셋', fronts: '무대 뒤', liveChoices: '보조 갈림길', checkpoint: '되감기', pools: '후보 풀', suggest: '행동 제안', onTurn: '매 턴 정산',
-  schedule: '주간 일정', vn: 'VN 무대', stream: '라이브 방송', sheets: '시트', rerollStableRng: '리롤 안정',
+  schedule: '주간 일정', vn: 'VN 무대', stream: '라이브 방송', achievements: '업적', sheets: '시트', rerollStableRng: '리롤 안정',
 };
 
 /** 덧칠이 무엇을 바꾸는지 짧은 줄들 — ['변수 +2 ~1', '상태창', …] */

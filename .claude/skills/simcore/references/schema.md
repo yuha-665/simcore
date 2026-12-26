@@ -660,6 +660,27 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 
 ---
 
+## achievements — 🏅 업적 (v1.63.0, 옵트인)
+
+```jsonc
+"achievements": {
+  "on": true, "label": "업적", "icon": "🏅", "small": "plate", "big": "press", "bigFrom": "gold", "tellFrom": "gold", "names": ["동", "은", "금", "사파이어"], "maker": "섹터 7 정제소",
+  "stamp": "{week}주차 {weekday}", "mode": "difficulty", "keep": true, "sound": true, "sounds": { "small": "se_a", "big": "se_b" }, "rewards": [{ "tier": "gold", "effects": [{ "set": "mood", "expr": "mood + 5" }] }],
+  "items": [{ "id": "known", "name": "조합 인증", "desc": "…", "icon": "📜", "tier": "silver", "group": "정제소", "have": "fame", "need": "100", "modes": ["위험"], "hidden": false, "hint": "…", "effects": [], "tell": "…" }]
+}
+```
+
+- 모듈 `core/achieve.js`(규칙 · `state.ach` · 검증) · `core/achview.js`(그림 · CSS · 앱). 설계 `docs/design-업적.md`.
+- 이루는 법: `when`(조건) · `have` ≥ `need`(진행이 보임) · `count`(조건이 **새로 참이 된** 횟수) ≥ `need`. 섞으면 다 맞아야 한다. 보는 자리는 전송 단계 끝 · 응답 단계 끝(되감기 앞) · 화면 조작 직후 — 그 사이에 지나가는 값은 못 본다.
+- `tier`: bronze · silver · gold · top. `bigFrom`부터 화면을 덮는 큰 알림, `tellFrom`부터 메인에게 `[큰일]` 한 줄(다음 장면에 한 번). 둘 다 `"none"`이면 안 쓴다. 보조에게는 안 간다.
+- `mode` = 난이도를 담은 식. 이룬 난이도가 기록(`got[id].m`)과 다른 채팅 기록에 쌓인다. 업적의 `modes`는 그 난이도에서만 이루고 세게 한다. 중간에 바꿀 수 있는 난이도면 시작할 때 굳힌 변수를 적는다.
+- `names` 네 등급의 이름 · `maker` 프레스에 새기는 글(기본 봇 이름) · `stamp` 이룬 때(기본 `{date}` 또는 몇 번째 답) · `rewards` 등급마다의 효과 · `keep` 다른 채팅 기록(어댑터 `sim:ach:<캐릭터>`, 플러그인 저장소).
+- 하던 채팅에 켜면 벌써 이룬 것은 조용히 채우고 한 장만 띄운다(`ach.first` → `ach.late`). 리롤 · 삭제에는 같이 되돌아가고, 되감기(`checkpoint`)에는 남는다. **`id`는 기록의 열쇠라 바꾸지 말 것.**
+- 알림은 라이브 연출과 같은 스위치(`--simcast`, `streamview.switchRules`)와 문지기(`castfx.gateRules`, 어댑터 `castShow`)를 탄다. 방금 온 글(`achBorn`)에만 뜨고, 채팅을 떠나거나 새로 고치면 지난 것은 안 뜬다. 태블릿을 보고 있으면 `#sc-ach`에 바로.
+- 앱: `party.tabs[].panel: "achievements"`. 태블릿이 없으면 게임 패널 단추(`ach`)가 따로 선다. VN이 아닌 봇은 상태창 앞에 한 줄.
+
+---
+
 ## stream — 🔴 라이브 방송 (v1.42.0, 옵트인)
 
 ```jsonc
@@ -681,7 +702,26 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 - **세 명까지** — 라이브에서만. 셋째는 가운데로 들어오고, 넷째가 나오면 `host`가 아닌 가장 오래 조용한 사람이 빠진다. 평소 무대는 두 명 그대로.
 - **그 응답이 라이브였는지는 응답 단계 첫머리에 찍는다**(`state.stream.live`). 켜고 꺼도 이미 나온 글의 모양은 안 바뀐다. 화면은 `session.current`가 아니라 그 메시지의 스냅샷을 본다.
 - 채팅은 턴 보조 호출에 얹힌다(추가 0, 출력 상한 +700). [🔄 채팅 갱신]만 따로 한 번(`live.more` = 그때 받은 첫 줄). `state.stream.chat`에 40줄. AI가 쓰는 것은 글뿐이고 **시청자 수와 후원은 시스템**이 정한다.
-- `gift` — 조건이 참인 응답마다 후원 한 건. `effects`로 조건을 꺼야 한 번으로 끝난다(없으면 경고).
+- `gift` — 조건이 참인 응답마다 후원 한 건. `effects`로 조건을 꺼야 한 번으로 끝난다(없으면 경고). `effects`의 식에서 `gift`는 이번 금액(v1.62.0).
+- `gift` 추첨 (v1.62.0) — `when` · `amount` 대신 `{ "chance": "50 + fame * 0.2", "table": [{ "amount": 10, "weight": 6 }, { "amount": 500, "weight": 1, "when": "fame >= 60" }], "unit", "effects" }`. 응답마다 `chance`%로 표에서 한 줄(몫 `weight`)을 뽑는다. **다음 응답의 것을 응답 단계 끝에서 굴려 `state.stream.next`에 적어 둔다** — 메인 · 보조 · 화면이 같은 금액을 알고, 리롤해도 같다. 켠 첫 응답에는 없다.
+- `fx` (v1.62.0, `core/castfx.js` · 소리 `core/castsound.js`) — 후원 연출. 객체가 있으면(빈 `{}`도) 켜진다. 안 적은 봇은 프롬프트 · 상태 · HTML이 안 바뀐다.
+```jsonc
+"fx": {
+  "chat": "caption",            // caption 자막(기본) · glass 유리 · slant 컷인 톤 · plain 지금까지의 모양
+  "power": "normal",            // soft 번쩍임 · 흔들림 없이 · normal · full
+  "tiers": [50, 200, 500],      // 중간 · 큰 · 대박이 시작되는 금액. 안 적으면 모두 작은 카드
+  "big": "both",                // 대박: both 번갈아 · cut 컷인 · tear 화면 찢기
+  "faces": [{ "who": "anne", "x": 50, "y": 22 }],   // 두 눈 사이의 자리(그림의 %). who = 그림 이름 · 인물 낱말 · 보이는 이름, 이 차례로 찾는다. 편집기 [눈 자리 찍기]가 채운다
+  "smile": ["smile", "happy"],  // 연출에 쓸 표정 낱말. 번호가 여럿이면 faces에 적힌 그림에서 고른다
+  "goal": { "label": "새 오븐", "have": "fund", "need": "800", "unit": "cr", "end": "film", "effects": [{ "set": "fund", "expr": "0" }] },   // end: film 12초 엔딩 · ribbon 띠
+  "open": true, "receipt": true, "sound": true,      // 켤 때 막 · 끝낼 때 영수증 · 소리(전체화면만)
+  "sounds": { "small": "", "mid": "", "big": "", "jackpot": "", "goal": "", "open": "", "receipt": "" }   // 카드의 mp3로 바꾸기
+}
+```
+  - 단계: s 카드 → m 금색 카드(고정 1응답) → l 띠와 색종이(2응답) → x 대박(3응답). 눈 자리를 아는 사람이 없으면 대박도 띠. `send.give`로 유저가 낸 후원도 다음 응답에서 같은 연출이 난다.
+  - 목표는 응답 단계에서 **앞 응답에서 본 값 → 지금 값**으로 달성을 가른다(`stream.settle`). `effects`는 달성한 그 응답에 한 번 — 모은 것을 비우고 이름(`label`)을 다음 목표로 넘긴다. 메인 · 보조에는 "이 후원으로 채운다"를 미리 알린다.
+  - 기록은 `state.stream.show`(번호 · 후원 · 시청자 · 채팅 수), 그 글에 찍히는 것은 `stream.live.{no, pins, goal}`. 영수증 = `stream.reportOf` — 꺼진 뒤 다음 방송까지. 방금 끝난 방송은 다음 전송에 한 줄로 한 번 알린다.
+  - 재생: 연출 HTML(`.cfx-w`)이 **그 후원 줄과 같은 스위치 클래스**를 달고, `@container style(--simcast:1)`가 켠다. 마지막 라이브 글에만 싣는다. 전체화면은 어댑터(`castShow`)가 소리 → 그림(`sim-cast-play`) 차례로 틀고 `mem.shows`에 적어 한 번만. 덮는 것(막 · 대박 · 엔딩)은 누르면 끝난다(`castSkip`). 메시지 `style`에 `--변수`를 쓰지 말 것.
 - `send` — 유저가 보내는 자리(메시지 안에는 글칸을 못 둔다 → 게임 패널 `stream`, 태블릿이면 `party.tabs[].panel: 'stream'`). `engine.castSend`가 돈을 빼고 효과를 낸다. 다음 전송에 최근 셋까지 실리고, 넘치면 후원 없는 말부터 빠진다.
 - 직접 보는 것이 의무가 되지 않게: 보상은 방송을 안 켜도 들어오게 만들고, 라이브는 덤만 준다(사용자 원칙, 설계 §2).
 

@@ -38,7 +38,7 @@ const UNSUPPORTED_HINT = {
   checkpoint: '[시나리오] 탭 되감기 카드 또는 JSON 관리자', fronts: '[무대 뒤] 탭', assets: '[에셋 관리자]', party: '[편성표] 탭',
   calendar: '[달력] 탭', board: '[보드] 탭', messenger: '[메신저] 탭', shop: '[상점] 탭', shops: '[상점] 탭', questBoard: '[의뢰판] 탭', map: '[지도] 탭',
   liveChoices: '[규칙·이벤트] 탭 보조 갈림길 절', scenario: '[시나리오] 탭', secrets: '[비밀] 탭', rerollStableRng: '[규칙·이벤트] 탭',
-  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭', vn: '[에셋 관리자]', stream: '[에셋 관리자]',
+  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭', vn: '[에셋 관리자]', stream: '[에셋 관리자]', achievements: '[업적] 탭',
 };
 const UNSUPPORTED = new Set(Object.keys(UNSUPPORTED_HINT));
 
@@ -608,7 +608,7 @@ const DIFF_AREAS = [
   ['checkpoint', (s) => s?.checkpoint, '되감기(checkpoint)'],
   ['fronts', (s) => s?.fronts, '무대 뒤(fronts)'],
   ['pools', (s) => s?.pools, '후보 풀(pools)'],
-  ['stream', (s) => s?.stream, '라이브 방송(stream)'],
+  ['stream', (s) => s?.stream, '라이브 방송(stream)'], ['achievements', (s) => s?.achievements, '업적(achievements)'],
   ['schedule', (s) => s?.schedule, '주간 일정(schedule)'], ['vn', (s) => s?.vn, 'VN 무대(vn)'], ['sheets', (s) => s?.sheets, '시트(sheets)'],   // (v1.58.1 — 셋만 바뀐 판이 "같습니다"로 나왔다)
 ];
 const DIFF_TOLD = new Set([...DIFF_AREAS.map(([k]) => k), ...SECTION_KEYS, 'rules', 'simcore']);

@@ -9,6 +9,7 @@ const TOWN = require('./village');
 const { buildEvents } = require('./events');
 const { buildTalk } = require('./talk');
 const { buildLive } = require('./live');
+const { buildFeats, VARS: FEAT_VARS } = require('./feats');
 const { buildShop, ITEMS } = require('./shop');
 const { buildStart } = require('./start');
 
@@ -203,7 +204,7 @@ function buildSchema(people, pics) {
   };
   // 공용 먼저 — 보조 요청의 '시스템 관리 항목'은 앞에서부터 24개만 싣는다. 사람 변수가 앞서면 재고·돈이 밀려나고 합류 전 이름이 샌다
   S.vars = [
-    ...LIVE.vars,
+    ...LIVE.vars, ...FEAT_VARS,
     ...Object.entries(GOODS).flatMap(([job, g]) => [int(g.v, job, 0, 0, 9999, { format: `{v}${g.unit}` }), int(g.val, `${job} 값`, 0, 0, 999999, { format: '{v}cr', ...Q1 })]),
     int('feed', '사료', T.start.feed, 0, 9999, { format: '{v}포대' }),
     int('power', '전력', 60, 0, 100, { format: '{v}%' }),
@@ -530,6 +531,8 @@ function buildSchema(people, pics) {
     { set: 'order_next', expr: `(${ORDER_TOMORROW}) ? ${byRoll(GOOD_NAMES, 'news_roll')} : order_next` },
   ];
   const HAPPEN = buildEvents({ people, lead, iga, openAt: (name) => TOWN.openWhen(TOWN.LIST.find((p) => p.name === name)) });
+  // 🏅 업적 — feats.js
+  const FEATS = buildFeats({ people, goods: Object.values(GOODS), zones: ZONES, trips: TRIPS, skillTop: SKILL_LAST, upg: S.vars.filter((v) => /^upg_/.test(v.id)).map((v) => ({ id: v.id, max: v.max })) });
   const SLEEP = {
     id: 'sleep', label: '🌙 하루 마감', mode: 'oneshot', dayClose: true,
     inject: '[하루 마감] 그날 일을 마치고 잠들었다 — 하루치 생산·소비는 시스템이 정산했다(현황의 "지난 하루"). 이튿날 아침 장면으로 이어 쓴다.',
@@ -545,7 +548,7 @@ function buildSchema(people, pics) {
       ...BILLS.map(([id]) => ({ set: `acc_${id}`, expr: `acc_${id} + day_${id}` })),
       { set: 'owed', expr: 'owed + (weekday == "토" ? bill_acc : 0)' },
       ...BILLS.flatMap(([id]) => [{ set: `due_${id}`, expr: `weekday == "토" ? acc_${id} : due_${id}` }, { set: `acc_${id}`, expr: `weekday == "토" ? 0 : acc_${id}` }]),
-      ...people.flatMap(settle),
+      ...people.flatMap(settle), ...FEATS.night,
       ...HAPPEN.NIGHT,
       ...TRIPS.map((p) => ({ set: p.been, expr: `${p.been} or went == ${Q(p.name)}` })),   // 다 같이 '처음'을 누린 뒤에 적는다
       { set: 'feed', expr: `max(feed - (${SUN} ? ranch_feed : 0), 0)` },
@@ -567,7 +570,7 @@ function buildSchema(people, pics) {
       ...SHOP.NIGHT,
       { set: 'relief_calm', expr: `${SUN} ? max(relief_calm - 1, 0) : relief_calm` }, { set: 'relief_n', expr: 'relief_calm == 0 ? 0 : relief_n' },
       ...NEWS,
-      LIVE.off,
+      ...LIVE.night,
       // 잠은 숙소에서 — 안 옮기면 이튿날 아침 장면이 어제 있던 곳의 배경으로 시작한다
       { set: 'location', expr: '"숙소"' },
     ],
@@ -627,7 +630,7 @@ function buildSchema(people, pics) {
       id: 'relief', label: '🆘 구제 대출', mode: 'oneshot', instant: true, when: 'relief_ok',
       inject: '[구제 대출] 살림이 바닥나 섹터 7 협동조합이 한 주 치 사료를 외상으로 실어다 주고 공과금을 대신 내 줬다 — 값은 웃돈을 얹어 나중에 갚기로 했다.',
       effects: [{ set: 'relief_owed', expr: 'relief_owed + relief_cost' }, { set: 'feed', expr: 'feed + lack_feed' }, { set: 'owed', expr: '0' },
-        { set: 'relief_n', expr: `min(relief_n + 1, ${T.relief.rates.length - 1})` }, { set: 'relief_calm', expr: String(T.relief.calm) }],   // 값 먼저 — 살림이 차면 값이 0이 된다
+        { set: 'relief_n', expr: `min(relief_n + 1, ${T.relief.rates.length - 1})` }, { set: 'relief_calm', expr: String(T.relief.calm) }, { set: 'relief_used', expr: 'relief_used + 1' }],   // 값 먼저 — 살림이 차면 값이 0이 된다
     },
     {
       id: 'pay_relief', label: '🤝 구제 대출 갚기', mode: 'oneshot', instant: true, when: `${SUN} and relief_owed > 0 and credits >= relief_owed`,
@@ -660,7 +663,7 @@ function buildSchema(people, pics) {
     })),
   ];
   S.actions = [...START.actions, DELIVER, ...SHOP_ACTIONS, ...SHOP.actions, ...TANK_ACTIONS, ...LIVE.actions, SLEEP];
-  S.stream = LIVE.stream;
+  S.stream = LIVE.stream; S.achievements = FEATS.achievements;
 
   // ═══ 🏭 공장 패널 ═══ 자리표시자는 식 값 그대로 들어간다(변수 format 안 탐) — 단위를 여기 쓴다
   // 💡 화면은 엔진의 전광판 조각으로 짠다 (v1.36.0, core/tablet.js): sct-bds > sct-bd(판) · sct-tr(표) · sct-stat(이름 + 숫자) · sct-gauge(눈금).
@@ -832,6 +835,7 @@ function buildSchema(people, pics) {
       { id: 'market', label: '시세·주문', icon: '📈', sub: '이달 {market}', template: MARKET_TPL },
       { id: 'store', label: '창고·장부', icon: '📦', sub: `${Object.entries(GOODS).map(([j, g]) => `${j} {${g.v}}`).join(' · ')}`, template: STORE_TPL },
       { id: 'skill', label: '숙련도', icon: '🎖️', sub: `{${people.reduceRight((rest, p) => `(start_who == ${Q(p.name)} ? ${Q(`${p.name} `)} + ${p.id}_ranks : ${rest})`, '""')}}`, note: '자주 만들수록 오른다. 한 가지에 집중하면 강점이 되고, 안 한 것은 약점으로 남는다.', template: SKILL_TPL },
+      FEATS.tab,
       {
         id: 'works', label: '시설', icon: '🔧', sub: '일요일에만 올린다',
         items: byGroup.map(([k, id, icon, note]) => ({ var: id, label: FULL[k] || k, icon, note, group: HOME.includes(k) ? '생활' : '일터', inject: `[시설] ${built[id]}.`, max: T.cost[k].length, cost: levelCost(T.cost[k], id),
@@ -946,7 +950,7 @@ function buildSchema(people, pics) {
       '장부: 소지금 {credits}cr · 빚 {debt}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? " · 공과금 고지서 " + owed + "cr" : ""} · 연체 {late}회{relief_owed > 0 ? " · 협동조합 외상 " + relief_owed + "cr" : ""}',
       '시세: 이달 {market} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}',
       '밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}',
-      '{news != "" ? "소식: " + news : ""}',
+      '{news != "" ? "소식: " + news : ""}', ...LIVE.lines,
     ].join('\n'),
     systemGuide: [
       '[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.',

@@ -111,6 +111,7 @@ v1.52.0에 다섯을 더했다: `day_loop`(하루 마감 · 주간 일정) · `t
 | `msgr` | 메신저 (v1.2.0 — v1.9.28 번호 섹션 개편, 아래 `sce-board-*` 규약) |
 | `shop` | 상점 (v0.96 — units·환전 다짝 v1.3, 다중 상점 탭·`[2호점 추가]` v1.4. `TAB_SLICES.shop.keys = ['shop','shops']`) |
 | `quest` | 의뢰판 (v1.7.9 — `TAB_SLICES.quest.keys = ['questBoard']`. 수락 목록·항목 형식·등급/보수 밴드·기한/게시 기간·보충 기준·수락/취소 효과("변수 = 식; …")·게시 지침·노출 조건·CSS. v1.9.28 번호 섹션 개편, 아래 `sce-board-*` 규약) |
+| `ach` | 업적 (v1.63.0 — 목록 · 알림 모양과 미리 보기 · 인물 · 보상 · 난이도 · 기록. 칸은 schema.md achievements 절) |
 | `map` | 지도 (v1.23.0, 여러 장 v1.26.0 — 아래 「[지도] 탭」, 칸은 schema.md map 절) |
 | `rules` | 규칙·이벤트 |
 | `scenario` | 시나리오 (v0.91) |

@@ -23,6 +23,7 @@ const boardMod = require('./board'); // 커뮤니티 보드 (v0.95) — 옵트�
 const shopMod = require('./shop');   // 상점 (v0.96) — 옵트인
 const msgrMod = require('./messenger'); // 메신저 (v1.2.0) — 옵트인
 const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — 옵트인
+const achMod = require('./achieve');   // 업적 (v1.63.0)
 const questMod = require('./quest');    // 의뢰판 (v1.7.9) — 옵트인
 const vnMod = require('./vn');          // VN 무대 (v1.29.0) — 장소가 바뀐 자리(move_at)만 엔진 몫, 옵트인
 const mapMod = require('./map');        // 지도 (v1.23.0) — 들른 곳 기록, 옵트인
@@ -245,6 +246,7 @@ function reconcileState(schema, state) {
   questMod.ensureQuestBoard(schema, state); // 의뢰판 (v1.7.9) — 같은 규약
   if (msgrMod.msgrConfig(schema)) msgrMod.syncRooms(schema, state); // 메신저 (v1.2.0) — 같은 규약. 정해 둔 방은 여기서 표에 맞춘다 (v1.41.0)
   streamMod.ensureStream(schema, state); // 라이브 방송 (v1.42.0) — 켠 봇만
+  achMod.ensureAch(schema, state); // 업적 (v1.63.0) — 켠 봇만
   const m = (state.meta = state.meta || {});
   m.turn = m.turn ?? 0;
   m.setupDone = m.setupDone ?? false;
@@ -778,6 +780,14 @@ function applySets(schema, state, rules, rng, changeLog, source, overlay = null)
   } catch (e) { failLine(state, `${source} 효과 ${rule?.set ?? rule?.list ?? ''}`.trim(), e); }
 }
 
+/** 업적 (v1.63.0) — 지금 값으로 이룬 것을 기록하고 보상을 낸다. where = 'send' · 'out' · 'panel'(화면에서 조작한 직후 — 어댑터가 부른다). 반환 = 이번에 이룬 것들 */
+function earn(schema, state, where, changeLog = []) {
+  if (!state.ach || isSetupPending(schema, state)) return [];
+  const got = achMod.sweep(schema, state, where);
+  for (const g of got) applySets(schema, state, g.effects, null, changeLog, `ach:${g.id}`);
+  return got;
+}
+
 // ── 시간 고정표 (v1.9.11) ────────────────────────────────────
 // 유저 결정(2026-09-11): 시간은 기본으로 AI가 장면을 읽고 잡는다 — 그게 서사를 가장 자연스럽게 따라간다.
 // 사람이 정한 행동·상황(time.pins)만 고정값이 이긴다. set은 그 턴의 보조 추정을 버리고, add는 위에 얹는다.
@@ -1268,6 +1278,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   // ⏩ 빨리 가기 (v1.28.0) — "새로 참이 되는 사건"의 기준은 들어온 상태(직전 출력 단계가 본 것). 1단계 버튼이 날을 넘기기 전에 적는다
   const ffEntryTruth = state.meta.ff ? eventTruth(schema, state) : null;
   if (seenSheets) sheetMod.noteSeen(state, seenSheets, state.meta.turn);
+  achMod.beginAch(state);   // 업적 (v1.63.0) — 앞 글에 뜬 것을 걷고, 화면에서 이룬 것을 이번 글로
   const changeLog = [];
   const injects = [];
   const consumedActions = [];
@@ -1478,6 +1489,10 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
     }
   }
 
+  // 1.8 업적 (v1.63.0) — 액션 · 하루 마감이 바꾼 값으로. 이번 답의 첫 쪽에 뜬다
+  earn(schema, state, 'send', changeLog);
+  const feat = achMod.takeTell(state);
+
   // 2. 직전 턴 이벤트 통지 합류
   // 즉시 액션이 남긴 [한 일]은 이벤트가 아니다 — 한 줄로 모아 액션 글 자리에 싣는다 (v1.31.0)
   const waiting = state.meta.pendingNotifies.splice(0);
@@ -1504,6 +1519,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
     }
   }
   for (const inj of injects) lines.push(inj);
+  if (feat) lines.push(feat);   // 큰일을 이뤘다 — 인물이 알아챈다
 
   // 3.3 강제 갈림길 안내 (v1.8.0) — 시스템이 대신 정한 턴에만. 유저 원문은 어댑터가 대체문으로 바꾼다
   if (forcedChoice && ps.forcedChoiceGuide !== false) {
@@ -2113,8 +2129,11 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   // 5.92 라이브 방송 (v1.42.0) — 시청자 채팅을 붙이고, 이번 후원의 효과를 한 번 낸다
   if (cast.live) {
     streamMod.applyLines(schema, state, stream, { gift: cast.gift });
-    if (cast.gift) applySets(schema, state, streamMod.streamConfig(schema).gift.effects, null, changeLog, 'stream:gift');
+    if (cast.gift) applySets(schema, state, streamMod.streamConfig(schema).gift.effects, null, changeLog, 'stream:gift', { gift: cast.gift.amount });   // 식의 gift = 이번 금액 (v1.62.0)
+    const won = streamMod.settle(schema, state);   // 방송의 기록과 목표 (v1.62.0) — 이번에 목표를 채웠으면 그 효과
+    if (won.length) applySets(schema, state, won, null, changeLog, 'stream:goal');
   }
+  streamMod.roll(schema, state, subRng('stream'));   // 다음 응답의 후원 (v1.62.0, 추첨을 쓰는 봇만)
   // 5.95 의뢰판 (v1.7.9) — 게시 마감은 매 턴 시스템이 걷고(시간 소비 뒤라 새 날짜 기준), 온 게시만 얹는다
   if (questMod.questConfig(schema)) {
     const qnow = questMod.nowOf(schema, state, makeLookup);
@@ -2360,6 +2379,9 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     sheetMod.addNotes(state, sheetNotes, T, Object.keys(state.sheets.seen || {}).filter((id) => state.sheets.seen[id] === T));
   }
 
+  // 8.946 업적 (v1.63.0) — 되감기보다 먼저. 되감기면 변수가 되돌아가 「처음 쓰러졌다」 같은 것을 못 본다. 이번 글의 마지막 쪽에 뜬다
+  for (const a of earn(schema, state, 'out', changeLog)) firedEvents.push(`ach:${a.id}`);
+
   // 8.95 체크포인트 (v1.11.0) — 이벤트·막 전환·비밀까지 다 끝난 뒤. 막 onEnter의 저장이 그 턴의 전환·진입 효과·열린 비밀까지 담고,
   // 게임오버 이벤트의 되감기가 이번 턴에 벌어진 모든 것을 되돌린다. 안내는 다음 전송에 (통지).
   for (const line of flushCheckpoints(schema, state, changeLog)) state.meta.pendingNotifies.push(line);
@@ -2434,7 +2456,7 @@ function castSend(schema, prevState, payload) {
   const state = reconcileState(schema, clone(prevState)), r = streamMod.post(schema, state, payload);
   if (!r.ok) return { state: prevState, ok: false, why: r.why, changeLog: [] };
   const changeLog = [], g = r.give;
-  if (g) applySets(schema, state, [{ set: g.var, expr: `${g.var} - ${r.amount}` }, ...(g.into ? [{ set: g.into, expr: `${g.into} + ${r.amount}` }] : []), ...g.effects], null, changeLog, 'stream:give');
+  if (g) applySets(schema, state, [{ set: g.var, expr: `${g.var} - ${r.amount}` }, ...(g.into ? [{ set: g.into, expr: `${g.into} + ${r.amount}` }] : []), ...g.effects], null, changeLog, 'stream:give', { gift: r.amount });
   noteHands(schema, state, firstFrom(changeLog));
   return { state, ok: true, why: '', changeLog };
 }
@@ -3627,7 +3649,7 @@ module.exports = {
   checkpointSlots: cpMod.slotsUsed, // 체크포인트 (v1.11.0) — 편집기 되감기 카드가 쓰는 칸 요약
   gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, // 사건 게이지 (v1.14.0) — 편집기 미리보기
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
-  sendPhase, outputPhase, toggleAction, runInstant, castSend, noteDeed, noteHands, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
+  sendPhase, outputPhase, earn, failLine, toggleAction, runInstant, castSend, noteDeed, noteHands, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   dropThoughts, auxFailure, auxMissText,   // 보조가 답하지 못한 응답 (v1.58.0)
   renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,

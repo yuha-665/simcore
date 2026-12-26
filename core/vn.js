@@ -68,7 +68,7 @@ function vnConfig(schema) {
     ...(read !== 'scroll' ? { read } : {}), ...(isObj(v.fx) ? { fx: fxConfig(v.fx) } : {}), ...(bgmMod.tuneList(v.bgm).length ? { bgm: bgmMod.tuneList(v.bgm) } : {}),
     ...(filled(v.css) ? { css: v.css } : {}), ...(isObj(v.names) ? { names: { ...v.names } } : {}),
     ...(Array.isArray(v.actions) ? { actions: v.actions.filter(filled) } : {}),
-    ...(isObj(schema.stream) && schema.stream.on === true ? { cast: true, ...(filled(schema.stream.css) ? { castCss: schema.stream.css } : {}) } : {}),   // 라이브 방송 (v1.42.0)
+    ...(isObj(schema.stream) && schema.stream.on === true ? { cast: true, ...(filled(schema.stream.css) ? { castCss: schema.stream.css } : {}), ...(isObj(schema.stream.fx) ? { castFx: require('./castfx').fxConfig(schema.stream) } : {}) } : {}), ...(require('./achieve').achConfig(schema)?.sound ? { achSound: true } : {}),   // 라이브 방송 (v1.42.0) · 업적 소리 (v1.63.0 — 켜고 끄는 단추를 세우려고)
   };
 }
 
@@ -627,7 +627,7 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
     const now = new Map(seats.map((s) => [s.who ?? s.name, s.name]));
     const mvOf = (s) => { const had = before?.get(s.who ?? s.name); return !before || had === s.name ? {} : { mv: had === undefined ? 'in' : 'nod' }; };
     const actOf = (s) => (!s.act || (s.at !== i && !POSES.includes(s.act)) ? {} : { act: s.act, ...(s.at !== i ? { keep: true } : {}) });
-    const chars = seats.map((s, k) => ({ name: s.name, pos: pos[k], ...mvOf(s), ...actOf(s) }));
+    const chars = seats.map((s, k) => ({ name: s.name, pos: pos[k], ...(stays && s.who ? { who: s.who } : {}), ...mvOf(s), ...actOf(s) }));   // who는 방송에서만 — 연출이 누구의 얼굴인지 안다 (v1.62.0)
     before = now;
     return { ...scene, chars, ...(dim ? { dim } : {}), ...(se ? { se } : {}) };
   });
@@ -903,7 +903,7 @@ function vnRules(cfg, nCuts, aired = true) {
     '@keyframes simvn-more{from{transform:translateY(-2px)}to{transform:translateY(3px)}}',
     '@keyframes simvn-on{from,to{--simvn-on:1;--simvn-see:visible}}', '@keyframes simvn-gone{from,to{--simvn-see:hidden}}',
     '@keyframes simvn-head{from,to{--simvn-on:0;--simvn-see:hidden}}', '@keyframes simvn-top{from,to{--simvn-see:visible}}',
-    ...fxRules(cfg.fx, cfg.figPct), ...(cfg.fx?.sound ? soundRules() : []), ...(cfg.bgm ? musicRules() : []),
+    ...fxRules(cfg.fx, cfg.figPct), ...(cfg.fx?.sound || cfg.castFx?.sound || cfg.achSound ? soundRules() : []), ...(cfg.bgm ? musicRules() : []),
     ...(cfg.cast && aired ? require('./streamview').castRules(cfg) : []),   // 라이브 방송 (v1.42.0) — 쓰는 봇만
     ...(cfg.names ? ['.sim-vn-who{display:inline-block;margin:8px 0 2px;padding:1px 12px;border-radius:12px;background:rgba(255,255,255,.14);font-weight:700;font-size:.92em}'] : []),
   ];
@@ -918,12 +918,16 @@ const VN_STYLE_MAX = 8000;
  * 방송 규칙은 선택자가 더 세서, 든 글과 안 든 글이 섞여도 모양이 같다(test-vn-style이 크롬에서 견준다).
  */
 function vnStyles(cfg, nCuts, aired = true) {
+  return [...packed(vnRules(cfg, nCuts, aired)), skinCss(aired ? cfg : { ...cfg, castCss: '' })].filter(Boolean).map((x) => `<style>${x}</style>`).join('');
+}
+/** 규칙들을 8천 자 안팎의 덩이로 */
+function packed(rules) {
   const parts = [''];
-  for (const r of vnRules(cfg, nCuts, aired)) {
+  for (const r of rules) {
     if (parts.at(-1) && parts.at(-1).length + r.length > VN_STYLE_MAX) parts.push('');
     parts[parts.length - 1] += r;
   }
-  return [...parts, skinCss(aired ? cfg : { ...cfg, castCss: '' })].filter(Boolean).map((x) => `<style>${x}</style>`).join('');
+  return parts;
 }
 
 // ── 묶음 (v1.35.0) ───────────────────────────────────────────
@@ -1072,6 +1076,46 @@ function songs(cfg, cuts, layers, ctx) {
   return hot;
 }
 
+/** 카드의 mp3로 갈아 끼운 연출 소리 (v1.62.0) — [[열쇠, 주소]] */
+const castSounds = (fx, have) => (fx.sound ? Object.entries(fx.sounds).map(([k, n]) => [k, soundFile(n, have)]).filter(([, f]) => f).map(([k, f]) => [k, assetUrl(f)]) : []);
+/** 후원 연출이 쓸 무대 (v1.62.0) — r번 묶음에 서 있는 사람들(왼쪽부터) · 무대 한 벌의 HTML · 배경. 그 묶음에 아무도 없으면 가까운 앞뒤에서 */
+function sceneFor(cfg, layers, pages, ctx, assetSet) {
+  const fx = cfg.castFx, { eyesOf } = require('./castfx'), memo = new Map();
+  const near = (k) => [k, ...Array.from({ length: layers.length }, (_, i) => [k + i + 1, k - i - 1]).flat()].find((i) => layers[i]?.chars.length) ?? k;
+  /** 팩이 칸마다 아는 낱말로 읽히나 — routeTag는 모르는 낱말(calm.2)도 받아 주므로 그것만으로는 번호를 못 가른다 */
+  const knows = (n) => ctx.packs.some((p) => { const v = routeTag(p, n); return !!v && (p.slots || []).every((s) => v[s.id] == null || (s.values || []).includes(v[s.id])); });
+  const person = (c) => {   // 번호가 붙은 그림(…smile.2)은 떼고 읽는다
+    const plain = c.name.replace(/[._-]\d+$/, ''), base = plain !== c.name && !knows(c.name) && ctx.packs.some((p) => routeTag(p, plain)) ? plain : c.name, packs = ctx.packs.filter((p) => routeTag(p, base)), vals = packs.length ? routeTag(packs[0], base) : {}, who = c.who || Object.values(vals)[0] || c.name, name = cfg.names?.[who] || who;
+    const glad = smileOf(packs, base, c.name, fx, assetSet, ctx.picks, ctx.n);
+    return { pos: c.pos, who: name, src: assetUrl(c.name), ...(glad && glad !== c.name ? { smile: assetUrl(glad) } : {}), eye: eyesOf(fx, glad, glad?.replace(/[._-]\d+$/, ''), c.name, plain, who, name) };
+  };
+  return (r) => {
+    const k = near(Math.min(pages[r]?.layer ?? 0, VN_MAX_CUTS - 1));
+    if (!memo.has(k)) {
+      const l = layers[k] || { chars: [] }, order = { l: 0, c: 1, r: 2 }, chars = [...l.chars].sort((a, b) => order[a.pos] - order[b.pos]), h = hueOf(l.place);
+      memo.set(k, { people: chars.map(person), html: layerHtml({ ...l, chars: l.chars.map((c) => ({ name: c.name, pos: c.pos })), place: null, se: null, song: -1 }, 99, false, false, true),
+        bg: `background-image:${l.bg ? `url(${assetUrl(l.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`}` });
+    }
+    return memo.get(k);
+  };
+}
+/**
+ * 같은 사람의 웃는 그림 — 이름에서 표정 칸의 낱말만 바꿔 카드에 있는 것을 찾는다. 번호가 여럿이면 눈 자리를 찍어 둔 것 가운데서 글마다 돌아가며. 없으면 null.
+ * packs = 이 이름을 읽는 팩들(표정이 없는 팩의 그림이면 표정 팩이 대신 답한다), shown = 지금 서 있는 그림(번호까지)
+ */
+function smileOf(packs, name, shown, fx, have, picks, n = 0) {
+  for (const w of fx.smile) for (const pack of packs) for (const slot of pack.slots || []) {
+    const now = routeTag(pack, name)[slot.id];
+    if (!now || !(slot.values || []).includes(w)) continue;
+    const at = name.toLowerCase().lastIndexOf(String(now).toLowerCase()), to = now === w ? name : name.slice(0, at) + w + name.slice(at + now.length);
+    const many = picks?.get(to), own = many?.filter((x) => fx.faces.some((f) => f.who === x)) || [];
+    if (now === w) return own.length && !own.includes(shown) ? own[seedOf(n, 0, to) % own.length] : null;   // 이미 웃는다 — 눈 자리를 모르는 번호면 아는 번호로
+    if (many?.length) return own.length ? own[seedOf(n, 0, to) % own.length] : many[0];
+    if (!have || have.has(to)) return to;
+  }
+  return null;
+}
+
 /**
  * 마커를 뗀 본문 → VN 틀 HTML. ctx 항목은 계획 "정한 것 — renderVnMessage".
  * 틀은 빈 줄로 뗀 블록들이다: 여는 부분 · 본문 · 대사창 닫기 · 상태창 · 단추 칸. 본문과 상태창은 지금 채팅에서처럼 마크다운을 탄다
@@ -1079,7 +1123,7 @@ function songs(cfg, cuts, layers, ctx) {
  */
 function renderVnMessage(content, ctx) {
   const { cfg, n, assetSet, picks } = ctx, cast = cfg.cast && ctx.cast ? ctx.cast : null;   // cast = 라이브 방송 { live, chat, drip, tools, post } (v1.42.0)
-  const loud = !!cfg.fx?.sound?.some((r) => soundFile(r.name, assetSet));   // 카드에 소리가 하나라도 있나 (v1.43.0)
+  const loud = !!cfg.fx?.sound?.some((r) => soundFile(r.name, assetSet)) || !!(cast && cfg.castFx?.sound) || !!cfg.achSound;   // 카드에 소리가 하나라도 있나 (v1.43.0). 방송 연출의 소리는 카드에 없어도 난다
   const packOf = (c) => ctx.packs.find((p) => p.id === c.pack), act = (c) => (cfg.fx?.mood ? moodOf(cfg, packOf(c), c.name) : null), se = (c) => (loud ? soundOf(cfg, packOf(c), c.name, assetSet) : null);
   const tagRes = tagPatterns(ctx.packs).map((p) => p.re), note = splitNotes(String(content).replace(/\r\n/g, '\n').trim(), (s) => tagRes.some((re) => s.search(re) >= 0));   // 쪽지 (v1.57.2)
   const body = extractCuts(balanceHtml(note.text), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names, wake: (c) => !!(act(c) || se(c)) });
@@ -1116,7 +1160,10 @@ function renderVnMessage(content, ctx) {
   const gen = seat.gen ? ` sim-vn-g${seat.gen % 10}` : '';
   const pageHtml = groups.map((g, i) => `<div class="sim-vn-pg sim-vn-pg-${i} sim-vn-t-${pages[i].step} sim-vn-pl-${pages[i].layer}${gen}${i === at ? ` sim-vn-at${typed ? ' sim-vn-done' : ''}` : ''}">${gap}\n\n${g.join('\n\n')}\n\n${i < last ? gap : ''}</div>`).join('\n\n');
   const lit = Math.min(pages[at]?.layer ?? 0, VN_MAX_CUTS - 1);
-  const air = cast ? require('./streamview').castParts(cast, { tools: cast.tools, post: cast.post, pages: Math.max(1, pages.length), at, fresh }) : null;
+  const air = cast ? require('./streamview').castParts(cast, { tools: cast.tools, post: cast.post, pages: Math.max(1, pages.length), at, fresh, ...(cfg.castFx ? { fx: cfg.castFx, scene: sceneFor(cfg, layers, pages, ctx, assetSet), sounds: castSounds(cfg.castFx, assetSet) } : {}) }) : null;
+  // 🏅 업적 (v1.63.0) — 마지막 글에만. 번호는 라이브 연출 뒤에 이어 매긴다
+  const feats = ctx.ach ? require('./achview').popsHtml(ctx.ach.pops, { pages: Math.max(1, pages.length), at, fresh, from: air?.shows?.length || 0, done: ctx.ach.done, playing: ctx.ach.playing, wall: ctx.ach.wall, sounds: Object.entries(ctx.ach.pops.cfg.sounds).map(([k, s]) => [k === 'big' ? 'achb' : 'achs', soundFile(s, assetSet)]).filter(([, f]) => f).map(([k, f]) => [k, assetUrl(f)]) }) : null;
+  const styled = (rules) => packed(rules).map((x) => `<style>${x}</style>`).join(''), shows = [...(air?.shows || []), ...(feats?.shows || [])];
   const cls = ['sim-vn-frame', `sim-vn-n-${n}`,
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
     idle && 'sim-vn-wait', air && 'sim-vn-live', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', fs?.menu && 'sim-vn-menuon', fs?.redo && 'sim-vn-redoon', loud && fs?.mute && 'sim-vn-mute', music && fs?.level && fs.level !== 'mid' && `sim-vn-mu-${fs.level}`, at === last && 'sim-vn-last'].filter(Boolean).join(' ');
@@ -1133,13 +1180,13 @@ function renderVnMessage(content, ctx) {
       + '<span class="sim-vn-redo sim-hit sim-hitvn-redo">↻ 리롤</span></div></div>'
       + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}${' '.repeat((seat.gen || 0) % 10)}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
-      + `</div>${air ? air.chat : ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
+      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
     pageHtml,
     '</div></div>',
     ctx.statusHtml,
     `<div class="sim-vn-btns">${air && buttons.length ? air.buttons : ''}${buttons.map((b, k) => `<span class="sim-vn-pb${b.armed ? ' sim-vn-armed' : ''}${b.news ? ' sim-vn-new' : ''} sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
   ].filter(Boolean).join('\n\n');
-  return { html, pages, hot, lastChars: layers[layers.length - 1].chars.map((c) => c.name) };
+  return { html, pages, hot, ...(air?.shows || feats ? { shows } : {}), lastChars: layers[layers.length - 1].chars.map((c) => c.name) };
 }
 
 module.exports = {

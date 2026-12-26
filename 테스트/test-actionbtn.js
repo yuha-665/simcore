@@ -33,7 +33,7 @@ const escapeText = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 (0, eval)(src.slice(src.indexOf('const SimCore = (() => {'), src.indexOf('(async () => {')) + '\n;globalThis.__SC = SimCore;');
 const { actionGlyph } = globalThis.__SC.require('render'); // 슬라이스가 참조 — 실물 사용
 const partyMod = globalThis.__SC.require('party');
-const calendarMod = globalThis.__SC.require('calendar');
+const calendarMod = globalThis.__SC.require('calendar'), achMod = globalThis.__SC.require('achieve');
 const boardMod = globalThis.__SC.require('board'); // v0.95 — syncUtilButtons가 보드 버튼도 본다
 const shopMod = globalThis.__SC.require('shop');   // v0.96 — 상점 버튼도
 const msgrMod = globalThis.__SC.require('messenger'); // v1.2.0 — 메신저 버튼도

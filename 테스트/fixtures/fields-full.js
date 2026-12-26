@@ -38,6 +38,8 @@ const MAIN = {
     bgm: [{ name: 'bgm_close', when: 'not live_on', packs: ['face'], skip: ['sad'] }, { name: 'bgm_day' }],
     guide: [{ when: 'gold > 0', img: 'ann.smile', cue: '부엌 | 밤', text: '“여기가 부엌이에요. 돈은 {gold}원.”' }] },
   stream: { on: true, when: 'live_on', title: '저녁 방송', host: '{host_pick}', with: '벨', topic: '질문 받아요', sub: '구독 {subs}', viewers: 'subs * 0.4', lines: [8, 12], guide: '단골 시청자들, 짧은 반말', css: '.sim-cast{color:#fff}', actions: ['live_end'],
+    fx: { chat: 'glass', power: 'full', tiers: [50, 200, 500], big: 'cut', faces: [{ who: '앤', x: 50, y: 20 }], smile: ['smile'], open: true, receipt: true, sound: true, sounds: { small: 'se_a', mid: 'se_a', big: 'se_a', jackpot: 'se_a', goal: 'se_a', open: 'se_a', receipt: 'se_a' },
+      goal: { label: '새 마이크', have: 'subs', need: '800', unit: '원', end: 'ribbon', effects: [{ set: 'subs', expr: 'subs + 1' }] } },
     gift: { when: 'tip > 0', amount: 'tip', unit: '원', effects: [{ set: 'tip', expr: '0' }] },
     send: { as: 'viewer', name: '새벽반', chat: true, give: { var: 'coin', amounts: [100, 500], unit: '코인', into: 'given', effects: [{ set: 'mood', expr: 'mood + 1' }] } } },
   messenger: { label: '톡', icon: '💬', firstChance: 0.04, cooldown: 20, when: 'here', medium: 'text', guide: '짧게, 반말로', css: '.scm-x{color:#fff}', context: '지금 {place}', carry: 'day', notesVar: 'friends',
@@ -65,4 +67,11 @@ const PLAIN = {
   messenger: { contactsVar: 'allies', notesVar: 'allies', guide: '짧게' },
   schedule: { days: { 월: 'mon' }, settleDay: '일' },
 };
-module.exports = { MAIN, PLAIN };
+// MAIN인데 후원을 표에서 뽑는 방송 (v1.62.0) — 조건식 꼴은 MAIN에 있다
+const LIVE = { ...MAIN, meta: { name: '추첨 방송' }, stream: { ...MAIN.stream, gift: { chance: '40 + mood * 0.5', table: [{ amount: 10, weight: 5 }, { amount: 500, weight: 1, when: 'mood >= 40' }], unit: '원', effects: [{ set: 'subs', expr: 'subs + 10' }] } } };
+// 업적의 칸 전부 (v1.63.0)
+const FEAT = { ...MAIN, meta: { name: '업적' }, party: { ...MAIN.party, tabs: [...MAIN.party.tabs, { id: 'medals', label: '업적', icon: '🏅', panel: 'achievements' }] },
+  achievements: { on: true, label: '업적', icon: '🏅', small: 'plate', big: 'press', bigFrom: 'gold', tellFrom: 'gold', names: ['동', '은', '금', '별'], maker: '우유 가게', stamp: '{date}', mode: 'level_pick', keep: true, sound: true, sounds: { small: 'se_small', big: 'se_big' }, rewards: [{ tier: 'gold', effects: [{ set: 'mood', expr: 'min(100, mood + 3)' }] }],
+    items: [{ id: 'rich', name: '부자', desc: '골드 1000', icon: '💰', tier: 'silver', group: '가게', have: 'gold', need: '1000' }, { id: 'often', name: '단골', desc: '우유를 열 번 판다', icon: '🥛', tier: 'bronze', group: '가게', count: 'milk == 0', need: '10' },
+      { id: 'calm', name: '쉬운 길', desc: '쉬움에서 비누 다섯', icon: '🌱', tier: 'gold', group: '숨은 것', when: 'soap >= 5', hidden: true, hint: '손을 자주 씻자', modes: ['쉬움'], effects: [{ set: 'coin', expr: 'coin + 1' }], tell: '비누를 {soap}개나 모았다' }] } };
+module.exports = { MAIN, PLAIN, LIVE, FEAT };

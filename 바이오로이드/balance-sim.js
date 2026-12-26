@@ -45,6 +45,7 @@ const skillOf = (days) => { let k = LAST; while (T.skill.at[k] > days) k--; retu
  * 한 판. opt: weeks, care, rest(0~3 | 'adapt'), pick('flex' | 품목 | 'grow' 하나씩 S까지), buy('none' | 'cheap' | 'people' | 'town'), people(시작 인원), farmer(이 인원부터 제일 지친 한 명을 밭에),
  *   town(모두 Lv5로 시작), lv(시작 시설), plain(시세·주문 없이), trip(false면 나들이 없음), who([{ likes }]), plots(고정 작물), feedOnly(사료만), menuFor · plotFor({ 품목: 요리 · 작물 } 봇 시험과 똑같이 먹이고 심을 때), noBig(별미 없이),
  *   hard(난이도 이름이나 H의 칸을 덮는 값들), pay({ k, n } 빚부터 갚는 쪽 — 값이 k주 벌이를 넘거나 n명이 넘으면 안 사고 빚을 갚는다. 셋째까지는 늘 들인다),
+ *   then({ at, ...값 } 그 주부터 운영을 바꾼다 — 막 하던 판을 되살릴 수 있나),
  *   saveFor(다음 사람 값이 몇 주 벌이 안이면 다른 것을 안 사고 모으나 — 5),
  *   chase(주문은 안 보고 시세로만 품목을 고른다), cal(false = 달력 없이 · 'plan' = 휴일이 든 주는 덜 쉬고, 축제에 지쳤으면 가고, 대목 품목은 주문이 오기 전부터 남긴다), over(휴일마다 특근),
  *   tune({ at, mix } 첫 사람을 그 주에 재조정), apt(처음부터 이 배합의 소질), sky(false = 날씨 없이 · 'summer' · 'winter' 고정), blind(예보를 안 보고 쉬는 날을 정한다), gift({ snack, goods, like, smart } 날마다 간식 · 주마다 용품. smart = 기분 등급이 올라가는 날에만 간식)
@@ -53,8 +54,8 @@ function play(seed, opt) {
   const R = rng(seed);
   const o = { weeks: 40, care: true, rest: 'adapt', pick: 'flex', buy: 'people', people: 1, farmer: 99, ...opt };
   // 난이도 — 보통이면 모두 1. q 기본 생산량, cost 시설과 마을 값, grow 배양비(second 둘째만 따로), order 주문 보너스, xp 숙련도에 드는 날, tired 컨디션, food 포만도, fame 명성, town 마을 수입, heat 하루 연료비 +,
-  //   weekly 시세가 일요일마다 바뀐다, grade · defect 품질 표, bad 한 주에 나쁜 사건이 올 확률
-  const H = { q: 1, cost: 1, grow: 1, order: 1, xp: 1, tired: 1, food: 1, fame: 1, town: 1, heat: 0, interest: T.interest, grade: T.grade, defect: T.defect, bad: 0, bed: 0, ...(typeof o.hard === 'string' ? T.levels[o.hard] : o.hard || {}) }, price = (k, i) => Math.round(T.cost[k][i] * (k === '사람' ? (i ? H.grow : H.second ?? H.grow) : H.cost) / 10) * 10, ill = rng(seed ^ 0x2545f491);
+  //   interest 주 이자(배열이면 식구 하나 · 둘 · 셋부터), swing 품목마다 시세 폭, up · down 오르고 내리는 품목 수, weekly 시세가 일요일마다 바뀐다, grade · defect 품질 표, bad 한 주에 나쁜 사건이 올 확률
+  const H = { q: 1, cost: 1, grow: 1, order: 1, xp: 1, tired: 1, food: 1, fame: 1, town: 1, heat: 0, interest: T.interest, grade: T.grade, defect: T.defect, bad: 0, bed: 0, up: T.market.up, down: T.market.down, ...(typeof o.hard === 'string' ? T.levels[o.hard] : o.hard || {}) }, price = (k, i) => Math.round(T.cost[k][i] * (k === '사람' ? (i ? H.grow : H.second ?? H.grow) : H.cost) / 10) * 10, ill = rng(seed ^ 0x2545f491), wide = (g) => H.swing?.[g] ?? T.goods[g].swing, rate = () => (Array.isArray(H.interest) ? H.interest[Math.min(ps.length, H.interest.length) - 1] : H.interest);
   let owe = 0, relief = 0;   // 구제 대출 — 난이도를 줄 때만 센다
   const ps = [];
   const join = () => ps.push({ c: T.start.condition, m: T.start.mood, s: T.full.start, down: 0, apt: o.apt || null, rest: Object.fromEntries(GOODS.map((g) => [g, 0])), sk: Object.fromEntries(GOODS.map((g) => [g, 0])), ...((o.who || [])[ps.length] || {}) });
@@ -79,10 +80,11 @@ function play(seed, opt) {
   const S = rng(seed ^ 0x5bd1e995);   // 날씨는 따로 굴린다 — 날씨를 껐을 때 나머지 굴림이 그대로이게
   for (let w = 0; w < o.weeks; w++) {
     const sky = o.sky === false ? Array.from({ length: 7 }, () => ({ sky: '흐림', t: 20, b: bandOf(20) })) : skyWeek(S, w, o.sky === 'summer' ? T.sky.mean[6] : o.sky === 'winter' ? T.sky.mean[0] : null);
+    if (o.then && w === o.then.at) Object.assign(o, o.then);
     growing = growing.filter((due) => (due <= w ? (join(), false) : true));
     if (o.plain) order = null; else if (H.weekly || w % 4 === 0) {   // 달이 바뀌면 둘 오르고 둘 내린다
       const mix = [...GOODS]; for (let k = mix.length - 1; k > 0; k--) { const x = Math.floor(R() * (k + 1)); [mix[k], mix[x]] = [mix[x], mix[k]]; }
-      swing = Object.fromEntries(GOODS.map((g) => [g, mix.indexOf(g) < T.market.up ? T.goods[g].swing : mix.indexOf(g) < T.market.up + T.market.down ? -T.goods[g].swing : 0]));
+      swing = Object.fromEntries(GOODS.map((g) => [g, mix.indexOf(g) < H.up ? wide(g) : mix.indexOf(g) < H.up + H.down ? -wide(g) : 0]));
     }
     if (!o.plain && wait <= 0) {   // 두세 주 안에 대목이 있으면 그 몫으로 — 봇의 NEWS와 같다
       const any = GOODS[Math.floor(R() * GOODS.length)], mine = w ? null : GOODS.includes(o.pick) ? o.pick : o.apt && T.pair[T.tank.mix[o.apt]], k = w ? [1, 2, 3].find((x) => leadAt(w + x - 1)) : null, feast = k ? leadAt(w + k - 1) : null;
@@ -202,7 +204,7 @@ function play(seed, opt) {
     // 나쁜 사건 — 재고 하나의 3할 · 수리비 · 모두 컨디션 · 모두 기분
     if (H.bad && ill() < H.bad) { const x = ill(); if (x < 0.3) inc -= Math.max(0, stock[GOODS[Math.floor(ill() * GOODS.length)]].v * 0.3); else if (x < 0.55) bill += 20 + 15 * ps.length; else if (x < 0.8) ps.forEach((p) => { p.c = cl(p.c - 12); }); else ps.forEach((p) => { p.m = cl(p.m - 10); }); }
     const live = Math.max(0, bags + T.ranch.feed[lv.목장] - grown) * T.dock[lv.하역장] + bill;   // 농장에서 거둔 사료는 먹는 만큼만 값을 한다
-    const due = w < T.start.free ? 0 : Math.round(debt * H.interest);   // 첫 달은 이자가 없다
+    const due = w < T.start.free ? 0 : Math.round(debt * rate());   // 첫 달은 이자가 없다
     sold += inc; townSum += town; cash += inc + town + paid; paidAll += paid;
     if (cash >= due) cash -= due; else { late++; debt += due; }
     if (o.hard && cash < live) { relief++; owe += Math.round((live - cash) * 1.5); }   // 살림을 못 사는 주 — 외상으로 받고 얹어 갚는다. 갚기 전에는 투자를 못 한다

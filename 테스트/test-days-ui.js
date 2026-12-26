@@ -31,9 +31,10 @@ const PLAIN = { simcore: '0.1', meta: { name: '학교' }, vars: [{ id: 'my', lab
   job('넓은 태블릿', async () => {
     const fit = await (async () => { const q = await open(1500, 844, BIO, SAVE), r = await q.evaluate(() => { const v = document.querySelector('.sct-view'), g = document.querySelector('.scy-go').getBoundingClientRect(), d = [...document.querySelectorAll('.scy-d')].at(-1).getBoundingClientRect(), b = v.getBoundingClientRect().bottom; return [Math.round(b - g.bottom), Math.round(b - d.bottom)]; }); await q.close(); return r; })(); ck('1500×844에서 마지막 주와 [적기]까지 한 화면에', fit[0] >= 0 && fit[1] >= 0, J(fit));
     const p = await open(1500, 844, BIO, SAVE), sum = await p.evaluate(() => ({ days: document.querySelectorAll('.scy-d').length, holi: document.querySelectorAll('.scy-is-holiday').length, fest: document.querySelectorAll('.scy-is-festival').length, band: document.querySelectorAll('.scy-rb').length, today: document.querySelector('.scy-today .scy-n').textContent, canvas: document.querySelectorAll('.scy canvas').length }));
-    await shot(p, '달'); ck('9월 — 서른 칸, 휴일 셋(침묵 · 온달절 이틀), 축제 하나, 대목 띠 열나흘, 오늘 2일', sum.days === 30 && sum.holi === 3 && sum.fest === 1 && sum.band === 14 && sum.today.startsWith('2'), J(sum));
+    await shot(p, '달'); ck('9월 — 서른 칸, 휴일 셋(침묵 · 온달절 이틀), 축제 하나, 대목은 그 일요일 한 칸, 오늘 9일', sum.days === 30 && sum.holi === 3 && sum.fest === 1 && sum.band === 1 && sum.today.startsWith('9'), J(sum));
     ck('도트 글자가 켜진다', sum.canvas > 0, J(sum)); ck('가로로 안 넘치고 잘린 글이 없다', J(await over(p)) === '[0,[]]', J(await over(p)));
-    await p.click('[data-scy-day="15"]'); const d = await text(p, '.scy-sd'); await shot(p, '수확제'); ck('날을 누르면 설명 — 종류 · 며칠 뒤 · 달라지는 것', /축제/.test(d) && /13일 뒤/.test(d) && /납품 주문의 웃돈이 두 배/.test(d), d);
+    await p.click('[data-scy-day="15"]'); const d = await text(p, '.scy-sd'); await shot(p, '수확제'); ck('날을 누르면 설명 — 종류 · 며칠 뒤 · 달라지는 것', /축제/.test(d) && /6일 뒤/.test(d) && /다녀오면 모두 기분/.test(d), d);
+    await p.click('[data-scy-day="9"]'); const lead = await text(p, '.scy-sd'); await shot(p, '대목'); ck('대목 칸을 누르면 무엇을 하는 날인지', /수확제 대목 — 이날까지 내는 납품 주문/.test(lead) && /보너스 두 배/.test(lead), lead);
     await p.click('[data-scy-day="3"]'); ck('휴일 설명에 수당이 지금 값으로', /유급 휴일 — 한 사람에 \d+cr/.test(await text(p, '.scy-sd')), await text(p, '.scy-sd'));
     await p.click('[data-scy-day="20"]'); await p.fill('.scy-in', '온천 가기'); await p.keyboard.press('Enter'); await p.waitForTimeout(250);
     const plan = await vars(p, 'plans'); ck('약속을 적으면 그 칸에 뜬다', plan.length === 1 && /^온천 가기 @\d+$/.test(plan[0]) && /온천 가기/.test(await text(p, '[data-scy-day="20"]')) && (await p.inputValue('.scy-in')) === '', J(plan));
@@ -46,7 +47,7 @@ const PLAIN = { simcore: '0.1', meta: { name: '학교' }, vars: [{ id: 'my', lab
     await p.click('.scy-ym:nth-child(9)'); await p.waitForTimeout(200); ck('달을 누르면 그 달의 첫 특별한 날로', /12월 24일/.test(await p.evaluate(() => document.querySelector('.scy-sd b')?.getAttribute('aria-label') || document.querySelector('.scy-sel')?.getAttribute('aria-label') || '')), '');
     await p.click('[data-scy-now]'); ck('오늘로 돌아온다', (await p.evaluate(() => document.querySelector('.scy-today.scy-sel') != null)), '');
     ck('휴일 특근 단추 — 걸고 풀기', /특근 걸기/.test(await text(p, '.sct-view')), ''); await p.evaluate(() => [...document.querySelectorAll('button')].find((e) => /특근 걸기/.test(e.textContent)).click()); await p.waitForTimeout(250); ck('누르면 걸린다', (await vars(p, 'over')) === true && /특근 풀기/.test(await text(p, '.sct-view')), '');
-    ck('홈 — 앱 밑글에 다음 날', await p.evaluate(() => { gameOpenTab = null; renderGamePanel(); return /침묵의 날 1일 뒤/.test(document.querySelector('#sc-game').textContent); }), ''); await shot(p, '홈');
+    ck('홈 — 앱 밑글에 다음 날', await p.evaluate(() => { gameOpenTab = null; renderGamePanel(); return /온달절 4일 뒤/.test(document.querySelector('#sc-game').textContent); }), ''); await shot(p, '홈');
     ck('오류 없음(넓은)', !p.errs.length, J(p.errs)); await p.close();
   });
   job('좁은 화면', async () => {

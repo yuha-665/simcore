@@ -24,8 +24,8 @@ function buildPapers({ more = [], people, goods, book, incomes, outgoes, buyers,
         // 장터에서 다 팔아도 주문 몫부터 채워진다 — 그때도 나온다
         id: 'order_done', look: 'box', after: ['deliver', ...sells], when: `${dealt} and order_left <= 0`, title: '납품 송장', sub: day, icon: `{${by((j) => Q(icons[j]))}}`,
         total: { label: '{order_good}', value: `{${qty}}{${unit}}` }, gauge: { have: qty, need: qty },
-        rows: [{ label: '받은 값', value: '{credits - was_credits - was_order_bonus}cr' }, { label: '주문 보너스', value: '+{was_order_bonus}cr' }, { label: '명성', value: '+{fame - was_fame}' }],
-        note: `받는 곳 · {${by((j) => Q(buyers[j]))}}`, stamp: [{ text: '납품 완료' }], badge: [{ when: 'rank > was_rank', text: '정제소 등급 ▸ {rank_name}' }],
+        rows: [{ label: '받은 값', value: '{credits - was_credits - was_order_bonus}cr' }, { label: '{order_feast != "" ? "대목 보너스" : "주문 보너스"}', value: '+{was_order_bonus}cr' }, { label: '명성', value: '+{fame - was_fame}' }],
+        note: `받는 곳 · {${by((j) => Q(buyers[j]))}}`, stamp: [{ text: '납품 완료' }], badge: [{ when: 'rank > was_rank', text: '정제소 등급 ▸ {rank_name}' }, { when: 'order_feast != ""', text: '{feast_done}' }],
       },
       {
         id: 'order_part', look: 'memo', after: ['deliver', ...sells], when: `${dealt} and order_left > 0`, title: `주문 몫으로 {order_good} {deal_n}{${unit}}`,

@@ -1537,6 +1537,31 @@
       "quiet": true
     },
     {
+      "id": "order_feast",
+      "label": "주문한 축제",
+      "type": "text",
+      "init": "",
+      "maxLength": 24,
+      "quiet": true
+    },
+    {
+      "id": "feast_next",
+      "label": "다음 주문의 축제",
+      "type": "text",
+      "init": "",
+      "maxLength": 24,
+      "quiet": true
+    },
+    {
+      "id": "order_span",
+      "label": "주문 받은 일요일 수",
+      "type": "int",
+      "init": 2,
+      "min": 1,
+      "max": 3,
+      "quiet": true
+    },
+    {
       "id": "fair_item",
       "label": "품평회에 낸 것",
       "type": "text",
@@ -5807,7 +5832,7 @@
     {
       "id": "milk_adj",
       "label": "우유 시세",
-      "expr": "((market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\") ? 2 : ((market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\") ? -2 : 0)) + milk_lead"
+      "expr": "(market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\") ? 2 : ((market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\") ? -2 : 0)"
     },
     {
       "id": "milk_worth",
@@ -5818,7 +5843,7 @@
     {
       "id": "honey_adj",
       "label": "꿀 시세",
-      "expr": "((market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\") ? 4 : ((market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? -4 : 0)) + honey_lead"
+      "expr": "(market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\") ? 4 : ((market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? -4 : 0)"
     },
     {
       "id": "honey_worth",
@@ -5829,7 +5854,7 @@
     {
       "id": "liquor_adj",
       "label": "술 시세",
-      "expr": "((market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\") ? 6 : ((market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? -6 : 0)) + liquor_lead"
+      "expr": "(market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\") ? 6 : ((market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? -6 : 0)"
     },
     {
       "id": "liquor_worth",
@@ -5840,7 +5865,7 @@
     {
       "id": "water_adj",
       "label": "식수 시세",
-      "expr": "((market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? 1 : ((market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\") ? -1 : 0)) + water_lead"
+      "expr": "(market == \"우유 +2 · 식수 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? 1 : ((market == \"우유 +2 · 꿀 +4 · 술 −6 · 식수 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\") ? -1 : 0)"
     },
     {
       "id": "water_worth",
@@ -5851,7 +5876,7 @@
     {
       "id": "fuel_adj",
       "label": "연료 시세",
-      "expr": "((market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? 1 : ((market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\") ? -1 : 0)) + fuel_lead"
+      "expr": "(market == \"우유 +2 · 연료 +1 · 꿀 −4 · 술 −6\" or market == \"우유 +2 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"우유 +2 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"꿀 +4 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"꿀 +4 · 연료 +1 · 술 −6 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"술 +6 · 연료 +1 · 우유 −2 · 식수 −1\" or market == \"술 +6 · 연료 +1 · 꿀 −4 · 식수 −1\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 꿀 −4\" or market == \"식수 +1 · 연료 +1 · 우유 −2 · 술 −6\" or market == \"식수 +1 · 연료 +1 · 꿀 −4 · 술 −6\") ? 1 : ((market == \"우유 +2 · 꿀 +4 · 술 −6 · 연료 −1\" or market == \"우유 +2 · 꿀 +4 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 꿀 −4 · 연료 −1\" or market == \"우유 +2 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 술 +6 · 식수 −1 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"꿀 +4 · 식수 +1 · 술 −6 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 우유 −2 · 연료 −1\" or market == \"술 +6 · 식수 +1 · 꿀 −4 · 연료 −1\") ? -1 : 0)"
     },
     {
       "id": "fuel_worth",
@@ -5875,10 +5900,27 @@
       "expr": "rank >= 4 ? 0 : (rank == 1 ? 100 : (rank == 2 ? 220 : (rank == 3 ? 400 : 30))) - fame"
     },
     {
+      "id": "order_base",
+      "label": "보통 주문 보너스",
+      "expr": "(rank == 1 ? 250 : (rank == 2 ? 400 : (rank == 3 ? 600 : (rank == 4 ? 1200 : 150)))) + (upg_office == 1 ? 50 : (upg_office == 2 ? 100 : (upg_office == 3 ? 160 : 0)))",
+      "format": "{v}cr"
+    },
+    {
       "id": "order_bonus",
       "label": "주문 보너스",
-      "expr": "((rank == 1 ? 250 : (rank == 2 ? 400 : (rank == 3 ? 600 : (rank == 4 ? 1200 : 150)))) + (upg_office == 1 ? 50 : (upg_office == 2 ? 100 : (upg_office == 3 ? 160 : 0)))) * (lead_id == \"harvest\" ? 2 : 1)",
+      "expr": "order_base * (order_feast != \"\" ? 2 : 1)",
       "format": "{v}cr"
+    },
+    {
+      "id": "order_ask",
+      "label": "새 주문의 보너스",
+      "expr": "order_next != \"없음\" ? order_base * (feast_next != \"\" ? 2 : 1) : order_bonus",
+      "format": "{v}cr"
+    },
+    {
+      "id": "order_floor",
+      "label": "대목 주문이 메워 주는 값",
+      "expr": "order_feast != \"\" ? max(0, 0 - (order_good == \"우유\" ? milk_adj : (order_good == \"꿀\" ? honey_adj : (order_good == \"술\" ? liquor_adj : (order_good == \"식수\" ? water_adj : (order_good == \"연료\" ? fuel_adj : 0)))))) : 0"
     },
     {
       "id": "order_unit",
@@ -5898,12 +5940,12 @@
     {
       "id": "order_label",
       "label": "납품 주문",
-      "expr": "order_good == \"없음\" ? \"없음\" : (order_left > 0 ? (order_good == \"우유\" ? \"섹터 7 협동조합 — 우유\" : (order_good == \"꿀\" ? \"섹터 7 협동조합 — 꿀\" : (order_good == \"술\" ? \"브램 머서의 잡화점 — 술\" : (order_good == \"식수\" ? \"섹터 7 협동조합 — 식수\" : (order_good == \"연료\" ? \"섹터 7 협동조합 — 연료\" : \"\"))))) + \" \" + order_left + (order_good == \"우유\" ? \"병\" : (order_good == \"꿀\" ? \"병\" : (order_good == \"술\" ? \"병\" : (order_good == \"식수\" ? \"L\" : (order_good == \"연료\" ? \"kg\" : \"\"))))) + \" 남음, \" + order_due + \" (다 채우면 +\" + order_bonus + \"cr)\" : order_good + \" 주문을 다 채웠다\")"
+      "expr": "order_good == \"없음\" ? \"없음\" : (order_left > 0 ? (order_feast != \"\" ? (order_feast == \"flower\" ? \"꽃시장\" : (order_feast == \"water\" ? \"물놀이 축제\" : (order_feast == \"harvest\" ? \"수확제\" : (order_feast == \"wine\" ? \"햇술 여는 날\" : (order_feast == \"xmas\" ? \"성탄절\" : (order_feast == \"snow\" ? \"눈꽃 축제\" : \"\")))))) + \" 대목 · \" : \"\") + (order_good == \"우유\" ? \"섹터 7 협동조합 — 우유\" : (order_good == \"꿀\" ? \"섹터 7 협동조합 — 꿀\" : (order_good == \"술\" ? \"브램 머서의 잡화점 — 술\" : (order_good == \"식수\" ? \"섹터 7 협동조합 — 식수\" : (order_good == \"연료\" ? \"섹터 7 협동조합 — 연료\" : \"\"))))) + \" \" + order_left + (order_good == \"우유\" ? \"병\" : (order_good == \"꿀\" ? \"병\" : (order_good == \"술\" ? \"병\" : (order_good == \"식수\" ? \"L\" : (order_good == \"연료\" ? \"kg\" : \"\"))))) + \" 남음, \" + order_due + \" (다 채우면 +\" + order_bonus + \"cr)\" : order_good + \" 주문을 다 채웠다\")"
     },
     {
       "id": "news",
       "label": "소식",
-      "expr": "(market_next != \"—\" ? \"다음 달 시세 \" + market_next : \"\") + (market_next != \"—\" and order_next != \"없음\" ? \" / \" : \"\") + (order_next != \"없음\" ? \"내일부터 새 납품 주문 — \" + order_next + \" \" + (order_next == \"우유\" ? \"45병\" : (order_next == \"꿀\" ? \"22병\" : (order_next == \"술\" ? \"15병\" : (order_next == \"식수\" ? \"120L\" : (order_next == \"연료\" ? \"78kg\" : \"\"))))) + \", 2주 안\" : \"\")"
+      "expr": "(market_next != \"—\" ? \"다음 달 시세 \" + market_next : \"\") + (market_next != \"—\" and order_next != \"없음\" ? \" / \" : \"\") + (order_next != \"없음\" ? \"내일부터 \" + (feast_next != \"\" ? (feast_next == \"flower\" ? \"꽃시장\" : (feast_next == \"water\" ? \"물놀이 축제\" : (feast_next == \"harvest\" ? \"수확제\" : (feast_next == \"wine\" ? \"햇술 여는 날\" : (feast_next == \"xmas\" ? \"성탄절\" : (feast_next == \"snow\" ? \"눈꽃 축제\" : \"\")))))) + \" 대목 주문 — \" : \"새 납품 주문 — \") + order_next + \" \" + (order_next == \"우유\" ? \"45병\" : (order_next == \"꿀\" ? \"22병\" : (order_next == \"술\" ? \"15병\" : (order_next == \"식수\" ? \"120L\" : (order_next == \"연료\" ? \"78kg\" : \"\"))))) + \", \" + order_next_w + \"주 안\" + (feast_next != \"\" ? \", 보너스 두 배\" : \"\") : \"\")"
     },
     {
       "id": "milk_cap",
@@ -6560,34 +6602,24 @@
       "expr": "day_kind == \"holiday\" and over and not (weekday == \"일\")"
     },
     {
-      "id": "milk_lead",
-      "label": "우유 대목 웃돈",
-      "expr": "(lead_id == \"harvest\" or lead_id == \"xmas\") ? 2 : 0"
+      "id": "feast_now",
+      "label": "대목 주문의 축제",
+      "expr": "order_next != \"없음\" ? feast_next : order_feast"
     },
     {
-      "id": "honey_lead",
-      "label": "꿀 대목 웃돈",
-      "expr": "(lead_id == \"flower\" or lead_id == \"harvest\") ? 4 : 0"
-    },
-    {
-      "id": "liquor_lead",
-      "label": "술 대목 웃돈",
-      "expr": "(lead_id == \"harvest\" or lead_id == \"wine\") ? 6 : 0"
-    },
-    {
-      "id": "water_lead",
-      "label": "식수 대목 웃돈",
-      "expr": "(lead_id == \"water\" or lead_id == \"harvest\") ? 1 : 0"
-    },
-    {
-      "id": "fuel_lead",
-      "label": "연료 대목 웃돈",
-      "expr": "(lead_id == \"harvest\" or lead_id == \"snow\") ? 1 : 0"
-    },
-    {
-      "id": "lead_say",
+      "id": "feast_name",
       "label": "대목",
-      "expr": "(lead_id == \"flower\" ? \"꿀에 웃돈 — 꽃시장까지\" : (lead_id == \"water\" ? \"식수에 웃돈 — 물놀이 축제까지\" : (lead_id == \"harvest\" ? \"다섯 품목에 웃돈 — 수확제까지\" : (lead_id == \"wine\" ? \"술에 웃돈 — 햇술 여는 날까지\" : (lead_id == \"xmas\" ? \"우유에 웃돈 — 성탄절까지\" : (lead_id == \"snow\" ? \"연료에 웃돈 — 눈꽃 축제까지\" : \"\"))))))"
+      "expr": "(feast_now == \"flower\" ? \"꽃시장\" : (feast_now == \"water\" ? \"물놀이 축제\" : (feast_now == \"harvest\" ? \"수확제\" : (feast_now == \"wine\" ? \"햇술 여는 날\" : (feast_now == \"xmas\" ? \"성탄절\" : (feast_now == \"snow\" ? \"눈꽃 축제\" : \"\"))))))"
+    },
+    {
+      "id": "feast_done",
+      "label": "낸 대목",
+      "expr": "(order_feast == \"flower\" ? \"꽃시장 대목 ▸ 보너스 두 배\" : (order_feast == \"water\" ? \"물놀이 축제 대목 ▸ 보너스 두 배\" : (order_feast == \"harvest\" ? \"수확제 대목 ▸ 보너스 두 배\" : (order_feast == \"wine\" ? \"햇술 여는 날 대목 ▸ 보너스 두 배\" : (order_feast == \"xmas\" ? \"성탄절 대목 ▸ 보너스 두 배\" : (order_feast == \"snow\" ? \"눈꽃 축제 대목 ▸ 보너스 두 배\" : \"\"))))))"
+    },
+    {
+      "id": "order_next_w",
+      "label": "다음 주문의 기한",
+      "expr": "feast_next != \"\" and lead_next_id == feast_next ? clamp(round(lead_next_in / 7), 1, 3) : 2"
     },
     {
       "id": "next_day",
@@ -9198,7 +9230,7 @@
         },
         {
           "set": "wk_sell",
-          "expr": "wk_sell + deal_val + deal_n * (order_good == \"우유\" ? milk_adj : (order_good == \"꿀\" ? honey_adj : (order_good == \"술\" ? liquor_adj : (order_good == \"식수\" ? water_adj : (order_good == \"연료\" ? fuel_adj : 0)))))"
+          "expr": "wk_sell + deal_val + deal_n * ((order_good == \"우유\" ? milk_adj : (order_good == \"꿀\" ? honey_adj : (order_good == \"술\" ? liquor_adj : (order_good == \"식수\" ? water_adj : (order_good == \"연료\" ? fuel_adj : 0))))) + order_floor)"
         },
         {
           "set": "wk_order",
@@ -9206,7 +9238,7 @@
         },
         {
           "set": "credits",
-          "expr": "credits + deal_val + deal_n * (order_good == \"우유\" ? milk_adj : (order_good == \"꿀\" ? honey_adj : (order_good == \"술\" ? liquor_adj : (order_good == \"식수\" ? water_adj : (order_good == \"연료\" ? fuel_adj : 0))))) + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
+          "expr": "credits + deal_val + deal_n * ((order_good == \"우유\" ? milk_adj : (order_good == \"꿀\" ? honey_adj : (order_good == \"술\" ? liquor_adj : (order_good == \"식수\" ? water_adj : (order_good == \"연료\" ? fuel_adj : 0))))) + order_floor) + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
         {
           "set": "fame",
@@ -9272,7 +9304,7 @@
         },
         {
           "set": "wk_sell",
-          "expr": "wk_sell + milk_worth"
+          "expr": "wk_sell + milk_worth + deal_n * order_floor"
         },
         {
           "set": "wk_order",
@@ -9280,7 +9312,7 @@
         },
         {
           "set": "credits",
-          "expr": "credits + milk_worth + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
+          "expr": "credits + milk_worth + deal_n * order_floor + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
         {
           "set": "fame",
@@ -9314,7 +9346,7 @@
         },
         {
           "set": "wk_sell",
-          "expr": "wk_sell + honey_worth"
+          "expr": "wk_sell + honey_worth + deal_n * order_floor"
         },
         {
           "set": "wk_order",
@@ -9322,7 +9354,7 @@
         },
         {
           "set": "credits",
-          "expr": "credits + honey_worth + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
+          "expr": "credits + honey_worth + deal_n * order_floor + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
         {
           "set": "fame",
@@ -9356,7 +9388,7 @@
         },
         {
           "set": "wk_sell",
-          "expr": "wk_sell + liquor_worth"
+          "expr": "wk_sell + liquor_worth + deal_n * order_floor"
         },
         {
           "set": "wk_order",
@@ -9364,7 +9396,7 @@
         },
         {
           "set": "credits",
-          "expr": "credits + liquor_worth + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
+          "expr": "credits + liquor_worth + deal_n * order_floor + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
         {
           "set": "fame",
@@ -9398,7 +9430,7 @@
         },
         {
           "set": "wk_sell",
-          "expr": "wk_sell + water_worth"
+          "expr": "wk_sell + water_worth + deal_n * order_floor"
         },
         {
           "set": "wk_order",
@@ -9406,7 +9438,7 @@
         },
         {
           "set": "credits",
-          "expr": "credits + water_worth + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
+          "expr": "credits + water_worth + deal_n * order_floor + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
         {
           "set": "fame",
@@ -9440,7 +9472,7 @@
         },
         {
           "set": "wk_sell",
-          "expr": "wk_sell + fuel_worth"
+          "expr": "wk_sell + fuel_worth + deal_n * order_floor"
         },
         {
           "set": "wk_order",
@@ -9448,7 +9480,7 @@
         },
         {
           "set": "credits",
-          "expr": "credits + fuel_worth + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
+          "expr": "credits + fuel_worth + deal_n * order_floor + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
         {
           "set": "fame",
@@ -12572,12 +12604,24 @@
           "expr": "(weekday == \"일\" and order_next != \"없음\") ? (order_next == \"우유\" ? 45 : (order_next == \"꿀\" ? 22 : (order_next == \"술\" ? 15 : (order_next == \"식수\" ? 120 : (order_next == \"연료\" ? 78 : 0))))) : order_left"
         },
         {
+          "set": "order_span",
+          "expr": "(weekday == \"일\" and order_next != \"없음\") ? order_next_w : order_span"
+        },
+        {
+          "set": "order_feast",
+          "expr": "(weekday == \"일\" and order_next != \"없음\") ? feast_next : order_feast"
+        },
+        {
           "set": "order_weeks",
-          "expr": "weekday == \"일\" ? (order_next != \"없음\" ? 2 : max(order_weeks - 1, 0)) : order_weeks"
+          "expr": "weekday == \"일\" ? (order_next != \"없음\" ? order_span : max(order_weeks - 1, 0)) : order_weeks"
         },
         {
           "set": "order_next",
           "expr": "weekday == \"일\" ? \"없음\" : order_next"
+        },
+        {
+          "set": "feast_next",
+          "expr": "weekday == \"일\" ? \"\" : feast_next"
         },
         {
           "set": "news_roll",
@@ -12592,8 +12636,12 @@
           "expr": "rand(1, 5)"
         },
         {
+          "set": "feast_next",
+          "expr": "(weekday == \"토\" and order_weeks <= 1 and lead_next_in > 1 and lead_next_in <= 22) ? lead_next_id : feast_next"
+        },
+        {
           "set": "order_next",
-          "expr": "(weekday == \"토\" and order_weeks <= 1) ? (news_roll == 1 ? \"우유\" : (news_roll == 2 ? \"꿀\" : (news_roll == 3 ? \"술\" : (news_roll == 4 ? \"식수\" : \"연료\")))) : order_next"
+          "expr": "(weekday == \"토\" and order_weeks <= 1) ? (feast_next == \"flower\" ? \"꿀\" : (feast_next == \"water\" ? \"식수\" : (feast_next == \"wine\" ? \"술\" : (feast_next == \"xmas\" ? \"우유\" : (feast_next == \"snow\" ? \"연료\" : (news_roll == 1 ? \"우유\" : (news_roll == 2 ? \"꿀\" : (news_roll == 3 ? \"술\" : (news_roll == 4 ? \"식수\" : \"연료\"))))))))) : order_next"
         },
         {
           "set": "cast_on",
@@ -13460,7 +13508,7 @@
             "value": "{credits - was_credits - was_order_bonus}cr"
           },
           {
-            "label": "주문 보너스",
+            "label": "{order_feast != \"\" ? \"대목 보너스\" : \"주문 보너스\"}",
             "value": "+{was_order_bonus}cr"
           },
           {
@@ -13478,6 +13526,10 @@
           {
             "when": "rank > was_rank",
             "text": "정제소 등급 ▸ {rank_name}"
+          },
+          {
+            "when": "order_feast != \"\"",
+            "text": "{feast_done}"
           }
         ]
       },
@@ -13738,12 +13790,6 @@
           "text": "오늘 먹을 사료가 모자란다 — 시키면 내일 온다",
           "tab": "mail",
           "tone": "bad"
-        },
-        {
-          "when": "weekday == \"일\" and lead_id != \"\"",
-          "text": "🏮 {lead_name} — 오늘 장터에서 {lead_say}",
-          "tab": "shop",
-          "tone": "ok"
         },
         {
           "when": "eve_who != \"\"",
@@ -14871,7 +14917,7 @@
         "label": "시세·주문",
         "icon": "📈",
         "sub": "이달 {market}",
-        "template": "<div class=\"sct-bds\"><div class=\"sct-bd sct-belt\"><b class=\"sct-led sct-led-run\">{lead_id != \"\" ? \"🏮 \" + lead_name + \" — \" + lead_say + \" 　 \" : \"\"}{news != \"\" ? \"📮 \" + news : \"📈 이달 시세 \" + market} 　 🚚 납품 주문 {order_label} 　 🏅 정제소 등급 {rank_name}</b></div><div class=\"sct-bd\"><div class=\"sct-tr sct-th\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><span>하나 값(cr)</span><span>특급</span><span>상급</span><span>보통</span><span>하급</span><span>이달</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🥛 우유</b><b class=\"sct-led sct-c-warn\">{15 + milk_adj}</b><b class=\"sct-led sct-c-ice\">{11 + milk_adj}</b><b class=\"sct-led sct-c-ice\">{8 + milk_adj}</b><b class=\"sct-led sct-c-ice\">{5 + milk_adj}</b><b class=\"sct-led {milk_adj > 0 ? \"sct-c-ok\" : (milk_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{milk_adj > 0 ? \"▲\" + milk_adj : (milk_adj < 0 ? \"▼\" + abs(milk_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🍯 꿀</b><b class=\"sct-led sct-c-warn\">{30 + honey_adj}</b><b class=\"sct-led sct-c-ice\">{22 + honey_adj}</b><b class=\"sct-led sct-c-ice\">{17 + honey_adj}</b><b class=\"sct-led sct-c-ice\">{12 + honey_adj}</b><b class=\"sct-led {honey_adj > 0 ? \"sct-c-ok\" : (honey_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{honey_adj > 0 ? \"▲\" + honey_adj : (honey_adj < 0 ? \"▼\" + abs(honey_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🍶 술</b><b class=\"sct-led sct-c-warn\">{42 + liquor_adj}</b><b class=\"sct-led sct-c-ice\">{32 + liquor_adj}</b><b class=\"sct-led sct-c-ice\">{24 + liquor_adj}</b><b class=\"sct-led sct-c-ice\">{16 + liquor_adj}</b><b class=\"sct-led {liquor_adj > 0 ? \"sct-c-ok\" : (liquor_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{liquor_adj > 0 ? \"▲\" + liquor_adj : (liquor_adj < 0 ? \"▼\" + abs(liquor_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">💧 식수</b><b class=\"sct-led sct-c-warn\">{5 + water_adj}</b><b class=\"sct-led sct-c-ice\">{4 + water_adj}</b><b class=\"sct-led sct-c-ice\">{3 + water_adj}</b><b class=\"sct-led sct-c-ice\">{2 + water_adj}</b><b class=\"sct-led {water_adj > 0 ? \"sct-c-ok\" : (water_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{water_adj > 0 ? \"▲\" + water_adj : (water_adj < 0 ? \"▼\" + abs(water_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🪵 연료</b><b class=\"sct-led sct-c-warn\">{9 + fuel_adj}</b><b class=\"sct-led sct-c-ice\">{7 + fuel_adj}</b><b class=\"sct-led sct-c-ice\">{5 + fuel_adj}</b><b class=\"sct-led sct-c-ice\">{3 + fuel_adj}</b><b class=\"sct-led {fuel_adj > 0 ? \"sct-c-ok\" : (fuel_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{fuel_adj > 0 ? \"▲\" + fuel_adj : (fuel_adj < 0 ? \"▼\" + abs(fuel_adj) : \"―\")}</b></div></div><div class=\"sct-cols\"><div class=\"sct-bd\"><h4>🚚 납품 주문</h4><b class=\"sct-led sct-led-l sct-c-warn\">{order_good == \"없음\" ? \"없음\" : order_good + \" \" + ((order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0))))) - order_left) + \"/\" + (order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0)))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (order_good == \"없음\" ? 0 : (order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0))))) - order_left) / max(1, (order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0))))))))}%\"></i></div><p>{order_label}</p></div><div class=\"sct-bd\"><h4>🏅 정제소 등급</h4><b class=\"sct-led sct-led-l sct-c-ok\">{rank_name}</b><p>명성 {fame}{rank_next > 0 ? \" · 다음 등급까지 \" + rank_next : \" · 끝 등급\"}</p><p>주문을 다 채우면 명성 +10, 상급이나 특급이 나온 날 한 사람마다 +1. 등급이 오르면 주문 보너스가 150 → 250 → 400 → 600 → 1200cr로 커진다.</p></div></div><p>특급은 숙련도 S인 품목에서 상급 대신 가끔 나온다. 시세는 달마다, 주문은 2주마다 바뀐다. 일요일 아침에 미리 알리고 그날 밤부터 적용된다.</p></div>"
+        "template": "<div class=\"sct-bds\"><div class=\"sct-bd sct-belt\"><b class=\"sct-led sct-led-run\">{news != \"\" ? \"📮 \" + news : \"📈 이달 시세 \" + market} 　 🚚 납품 주문 {order_label} 　 🏅 정제소 등급 {rank_name}</b></div><div class=\"sct-bd\"><div class=\"sct-tr sct-th\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><span>하나 값(cr)</span><span>특급</span><span>상급</span><span>보통</span><span>하급</span><span>이달</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🥛 우유</b><b class=\"sct-led sct-c-warn\">{15 + milk_adj}</b><b class=\"sct-led sct-c-ice\">{11 + milk_adj}</b><b class=\"sct-led sct-c-ice\">{8 + milk_adj}</b><b class=\"sct-led sct-c-ice\">{5 + milk_adj}</b><b class=\"sct-led {milk_adj > 0 ? \"sct-c-ok\" : (milk_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{milk_adj > 0 ? \"▲\" + milk_adj : (milk_adj < 0 ? \"▼\" + abs(milk_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🍯 꿀</b><b class=\"sct-led sct-c-warn\">{30 + honey_adj}</b><b class=\"sct-led sct-c-ice\">{22 + honey_adj}</b><b class=\"sct-led sct-c-ice\">{17 + honey_adj}</b><b class=\"sct-led sct-c-ice\">{12 + honey_adj}</b><b class=\"sct-led {honey_adj > 0 ? \"sct-c-ok\" : (honey_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{honey_adj > 0 ? \"▲\" + honey_adj : (honey_adj < 0 ? \"▼\" + abs(honey_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🍶 술</b><b class=\"sct-led sct-c-warn\">{42 + liquor_adj}</b><b class=\"sct-led sct-c-ice\">{32 + liquor_adj}</b><b class=\"sct-led sct-c-ice\">{24 + liquor_adj}</b><b class=\"sct-led sct-c-ice\">{16 + liquor_adj}</b><b class=\"sct-led {liquor_adj > 0 ? \"sct-c-ok\" : (liquor_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{liquor_adj > 0 ? \"▲\" + liquor_adj : (liquor_adj < 0 ? \"▼\" + abs(liquor_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">💧 식수</b><b class=\"sct-led sct-c-warn\">{5 + water_adj}</b><b class=\"sct-led sct-c-ice\">{4 + water_adj}</b><b class=\"sct-led sct-c-ice\">{3 + water_adj}</b><b class=\"sct-led sct-c-ice\">{2 + water_adj}</b><b class=\"sct-led {water_adj > 0 ? \"sct-c-ok\" : (water_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{water_adj > 0 ? \"▲\" + water_adj : (water_adj < 0 ? \"▼\" + abs(water_adj) : \"―\")}</b></div><div class=\"sct-tr\" style=\"--c:minmax(0,1.4fr) repeat(5,minmax(0,1fr))\"><b class=\"sct-led\">🪵 연료</b><b class=\"sct-led sct-c-warn\">{9 + fuel_adj}</b><b class=\"sct-led sct-c-ice\">{7 + fuel_adj}</b><b class=\"sct-led sct-c-ice\">{5 + fuel_adj}</b><b class=\"sct-led sct-c-ice\">{3 + fuel_adj}</b><b class=\"sct-led {fuel_adj > 0 ? \"sct-c-ok\" : (fuel_adj < 0 ? \"sct-c-bad\" : \"sct-c-dim\")}\">{fuel_adj > 0 ? \"▲\" + fuel_adj : (fuel_adj < 0 ? \"▼\" + abs(fuel_adj) : \"―\")}</b></div></div><div class=\"sct-cols\"><div class=\"sct-bd\"><h4>🚚 납품 주문</h4><b class=\"sct-led sct-led-l sct-c-warn\">{order_good == \"없음\" ? \"없음\" : order_good + \" \" + ((order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0))))) - order_left) + \"/\" + (order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0)))))}</b><div class=\"sct-gauge\"><i style=\"width:{round(100 * min(1, (order_good == \"없음\" ? 0 : (order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0))))) - order_left) / max(1, (order_good == \"우유\" ? 45 : (order_good == \"꿀\" ? 22 : (order_good == \"술\" ? 15 : (order_good == \"식수\" ? 120 : (order_good == \"연료\" ? 78 : 0))))))))}%\"></i></div><p>{order_label}</p></div><div class=\"sct-bd\"><h4>🏅 정제소 등급</h4><b class=\"sct-led sct-led-l sct-c-ok\">{rank_name}</b><p>명성 {fame}{rank_next > 0 ? \" · 다음 등급까지 \" + rank_next : \" · 끝 등급\"}</p><p>주문을 다 채우면 명성 +10, 상급이나 특급이 나온 날 한 사람마다 +1. 등급이 오르면 주문 보너스가 150 → 250 → 400 → 600 → 1200cr로 커진다.</p></div></div><p>특급은 숙련도 S인 품목에서 상급 대신 가끔 나온다. 시세는 달마다, 주문은 2주마다 바뀐다. 일요일 아침에 미리 알리고 그날 밤부터 적용된다. 축제 앞에는 그 축제에 쓸 대목 주문이 온다 — 보너스가 두 배고, 시세가 내려도 평소 값을 쳐준다.</p></div>"
       },
       {
         "id": "store",
@@ -15202,7 +15248,7 @@
         "label": "게임 방법",
         "icon": "❓",
         "sub": "처음이면 여기부터",
-        "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><h4>🎯 목표</h4><p>정제소와 함께 떠안은 빚 30,000cr를 갚는다. 이자는 매주 일요일에 내고, 첫 이자는 5월 6일이다. 빚을 다 갚으면 정제소는 온전히 매니저의 것이 된다.</p></div><div class=\"sct-bd\"><h4>🌙 하루와 한 주</h4><p>이야기를 나누며 하루를 보내고, 끝낼 때 [🌙 하루 마감]을 누른 뒤 아무 말이나 보낸다. 그날의 생산과 소비가 정산되고 이튿날 아침이 된다. 월요일부터 토요일까지 만들고, 일요일은 팔고 준비하는 날이다.</p></div><div class=\"sct-bd\"><h4>⏩ 빨리 가기</h4><p>태블릿 [주간 배정]의 [빨리 가기]를 누르면 일요일 아침까지 한 번에 넘어간다. 대화가 없는 날은 기분이 안 오른다. 급한 일이 생기면 그날 멈춘다.</p></div><div class=\"sct-bd\"><h4>📊 상태창</h4><p>글 위의 창에 오늘 · 사람 · 창고 · 공장 · 마을 · 장부가 나온다. 컨디션이 60 아래로 내려가면 불량이 나고, 기분이 좋으면 비싼 상급이 잘 나온다. 포만이 60 아래면 덜 만든다.</p></div><div class=\"sct-bd\"><h4>📟 태블릿</h4><p>정제소 일은 모두 [📟 태블릿]에서 정한다. 홈 화면 왼쪽의 [오늘 할 일]을 위에서부터 하나씩 누르면 된다.</p></div><div class=\"sct-bd\"><h4>📅 담당과 쉬는 날</h4><p>[주간 배정]에서 누가 무엇을 만들지, 언제 쉴지 정한다. 일하면 하루에 컨디션이 10쯤 떨어지고 쉬면 20 오른다. 한 사람이면 이틀쯤 쉬는 것이 좋다.</p></div><div class=\"sct-bd\"><h4>🎖️ 생산품과 숙련도</h4><p>우유 · 꿀 · 술 · 식수 · 연료, 다섯 가지를 만든다. 자주 만든 것은 숙련도가 F에서 S까지 올라 비싼 등급이 잘 나온다. 소질이 있는 것은 1.5배 빨리 오른다.</p></div><div class=\"sct-bd\"><h4>🍳 식단과 밭</h4><p>[식단]에서 월요일부터 토요일까지 요리를 고른다. 재료마다 잘되는 일이 있다: 콩 → 우유 · 계란 → 꿀 · 사탕무 → 술 · 채소 → 식수 · 고기 → 연료. 재료는 [밭·목장]에 심은 것을 토요일마다 거둔다. 요리를 안 하는 날은 사료를 먹는다.</p></div><div class=\"sct-bd\"><h4>🚚 장터</h4><p>일요일마다 하역장에 트럭이 온다. [장터]에서 만든 것을 팔고 이자와 공과금을 낸다. 시세는 달마다 바뀌고, 납품 주문을 기한 안에 채우면 웃돈 150cr부터 받는다.</p></div><div class=\"sct-bd\"><h4>📮 첫 납품</h4><p>첫 납품 주문은 시작할 때 고른 배합의 품목으로 온다. 4월 15일까지 모아 [장터]에서 [납품하기]를 누르면 값에 웃돈이 붙는다. 평일에도 보낼 수 있다. 그다음부터는 두 주마다 다른 품목을 주문한다.</p></div><div class=\"sct-bd\"><h4>📦 통신판매</h4><p>[상점]에서 사료 · 간식 · 용품을 시키면 이튿날 아침에 온다. 간식은 기분을, 용품은 컨디션을 올린다. 사람마다 좋아하는 물건이 있어 그것을 건네면 더 좋다.</p></div><div class=\"sct-bd\"><h4>💡 공과금</h4><p>수도 · 전기 · 연료비가 토요일 밤에 고지서로 나온다. 밀리면 밤마다 전력이 15씩 떨어지고, 40 아래로 내려가면 탱크가 식는다. 살림을 살 돈마저 없으면 [장터]에서 구제 대출을 받을 수 있다.</p></div><div class=\"sct-bd\"><h4>🧬 새 식구와 투자</h4><p>돈이 모이면 일요일에 투자한다. [배양조]에서 새 바이오로이드를 키우고(1,650cr · 재료 8개 · 두 주), [시설]을 올리고, [밀브룩]에 투자해 매주 수익과 나들이 갈 곳을 늘린다.</p></div><div class=\"sct-bd\"><h4>📆 달력과 명절</h4><p>[달력]에 축제와 명절이 적혀 있다. 휴일은 한 해에 스무 날쯤이고 저절로 다 같이 쉰다. 축제 앞 일요일 두 번은 대목이라 정해진 품목에 웃돈이 붙으니 창고에 모아 두면 좋다. 달력에서 날을 누르면 약속을 적거나 [내 생일]을 정할 수 있다.</p></div><div class=\"sct-bd\"><h4>💬 그 밖의 재미</h4><p>[메신저]로 식구와 거래처에 톡을 보내고, [방송]을 켜면 저녁에 시청자와 이야기한다. 후원은 그날 밤 들어온다. 쉬는 날에는 [나들이]로 밀브룩에 다녀온다. 친해질수록 마음을 연다.</p></div><div class=\"sct-bd\"><h4>🗓️ 첫날에 할 일</h4><p>4월 1일은 일요일이라 생산이 없다. ① [주간 배정]에서 담당과 쉬는 날 ② [식단]에서 요리 ③ [밭·목장]에서 심을 것을 정하고 [🌙 하루 마감]을 누르면 월요일부터 일이 시작된다.</p></div></div>"
+        "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><h4>🎯 목표</h4><p>정제소와 함께 떠안은 빚 30,000cr를 갚는다. 이자는 매주 일요일에 내고, 첫 이자는 5월 6일이다. 빚을 다 갚으면 정제소는 온전히 매니저의 것이 된다.</p></div><div class=\"sct-bd\"><h4>🌙 하루와 한 주</h4><p>이야기를 나누며 하루를 보내고, 끝낼 때 [🌙 하루 마감]을 누른 뒤 아무 말이나 보낸다. 그날의 생산과 소비가 정산되고 이튿날 아침이 된다. 월요일부터 토요일까지 만들고, 일요일은 팔고 준비하는 날이다.</p></div><div class=\"sct-bd\"><h4>⏩ 빨리 가기</h4><p>태블릿 [주간 배정]의 [빨리 가기]를 누르면 일요일 아침까지 한 번에 넘어간다. 대화가 없는 날은 기분이 안 오른다. 급한 일이 생기면 그날 멈춘다.</p></div><div class=\"sct-bd\"><h4>📊 상태창</h4><p>글 위의 창에 오늘 · 사람 · 창고 · 공장 · 마을 · 장부가 나온다. 컨디션이 60 아래로 내려가면 불량이 나고, 기분이 좋으면 비싼 상급이 잘 나온다. 포만이 60 아래면 덜 만든다.</p></div><div class=\"sct-bd\"><h4>📟 태블릿</h4><p>정제소 일은 모두 [📟 태블릿]에서 정한다. 홈 화면 왼쪽의 [오늘 할 일]을 위에서부터 하나씩 누르면 된다.</p></div><div class=\"sct-bd\"><h4>📅 담당과 쉬는 날</h4><p>[주간 배정]에서 누가 무엇을 만들지, 언제 쉴지 정한다. 일하면 하루에 컨디션이 10쯤 떨어지고 쉬면 20 오른다. 한 사람이면 이틀쯤 쉬는 것이 좋다.</p></div><div class=\"sct-bd\"><h4>🎖️ 생산품과 숙련도</h4><p>우유 · 꿀 · 술 · 식수 · 연료, 다섯 가지를 만든다. 자주 만든 것은 숙련도가 F에서 S까지 올라 비싼 등급이 잘 나온다. 소질이 있는 것은 1.5배 빨리 오른다.</p></div><div class=\"sct-bd\"><h4>🍳 식단과 밭</h4><p>[식단]에서 월요일부터 토요일까지 요리를 고른다. 재료마다 잘되는 일이 있다: 콩 → 우유 · 계란 → 꿀 · 사탕무 → 술 · 채소 → 식수 · 고기 → 연료. 재료는 [밭·목장]에 심은 것을 토요일마다 거둔다. 요리를 안 하는 날은 사료를 먹는다.</p></div><div class=\"sct-bd\"><h4>🚚 장터</h4><p>일요일마다 하역장에 트럭이 온다. [장터]에서 만든 것을 팔고 이자와 공과금을 낸다. 시세는 달마다 바뀌고, 납품 주문을 기한 안에 채우면 웃돈 150cr부터 받는다.</p></div><div class=\"sct-bd\"><h4>📮 첫 납품</h4><p>첫 납품 주문은 시작할 때 고른 배합의 품목으로 온다. 4월 15일까지 모아 [장터]에서 [납품하기]를 누르면 값에 웃돈이 붙는다. 평일에도 보낼 수 있다. 그다음부터는 두 주마다 다른 품목을 주문한다.</p></div><div class=\"sct-bd\"><h4>📦 통신판매</h4><p>[상점]에서 사료 · 간식 · 용품을 시키면 이튿날 아침에 온다. 간식은 기분을, 용품은 컨디션을 올린다. 사람마다 좋아하는 물건이 있어 그것을 건네면 더 좋다.</p></div><div class=\"sct-bd\"><h4>💡 공과금</h4><p>수도 · 전기 · 연료비가 토요일 밤에 고지서로 나온다. 밀리면 밤마다 전력이 15씩 떨어지고, 40 아래로 내려가면 탱크가 식는다. 살림을 살 돈마저 없으면 [장터]에서 구제 대출을 받을 수 있다.</p></div><div class=\"sct-bd\"><h4>🧬 새 식구와 투자</h4><p>돈이 모이면 일요일에 투자한다. [배양조]에서 새 바이오로이드를 키우고(1,650cr · 재료 8개 · 두 주), [시설]을 올리고, [밀브룩]에 투자해 매주 수익과 나들이 갈 곳을 늘린다.</p></div><div class=\"sct-bd\"><h4>📆 달력과 명절</h4><p>[달력]에 축제와 명절이 적혀 있다. 휴일은 한 해에 스무 날쯤이고 저절로 다 같이 쉰다. 한 해에 여섯 번, 큰 날 앞 일요일은 대목이다. 두세 주 전에 그날 쓸 품목으로 납품 주문이 오고, 기한까지 다 채우면 보너스가 두 배다. 달마다 오르는 시세를 노릴지 대목을 노릴지는 고르기 나름이다. 달력에서 날을 누르면 약속을 적거나 [내 생일]을 정할 수 있다.</p></div><div class=\"sct-bd\"><h4>💬 그 밖의 재미</h4><p>[메신저]로 식구와 거래처에 톡을 보내고, [방송]을 켜면 저녁에 시청자와 이야기한다. 후원은 그날 밤 들어온다. 쉬는 날에는 [나들이]로 밀브룩에 다녀온다. 친해질수록 마음을 연다.</p></div><div class=\"sct-bd\"><h4>🗓️ 첫날에 할 일</h4><p>4월 1일은 일요일이라 생산이 없다. ① [주간 배정]에서 담당과 쉬는 날 ② [식단]에서 요리 ③ [밭·목장]에서 심을 것을 정하고 [🌙 하루 마감]을 누르면 월요일부터 일이 시작된다.</p></div></div>"
       },
       {
         "id": "tank",
@@ -16133,10 +16179,10 @@
         "id": "coop_order",
         "room": "coop",
         "when": "(order_next == \"우유\" or order_next == \"꿀\" or order_next == \"식수\" or order_next == \"연료\") or (order_next == \"없음\" and (order_good == \"우유\" or order_good == \"꿀\" or order_good == \"식수\" or order_good == \"연료\") and order_left > 0)",
-        "key": "(order_next == \"우유\" or order_next == \"꿀\" or order_next == \"식수\" or order_next == \"연료\") ? floor((elapsed + 6) / 7) + 1 : floor((elapsed + 6) / 7) - (2 - order_weeks)",
+        "key": "(order_next == \"우유\" or order_next == \"꿀\" or order_next == \"식수\" or order_next == \"연료\") ? floor((elapsed + 6) / 7) + 1 : floor((elapsed + 6) / 7) - (order_span - order_weeks)",
         "go": "market",
-        "title": "새 납품 주문",
-        "text": "{(order_next == \"우유\" or order_next == \"꿀\" or order_next == \"식수\" or order_next == \"연료\") ? order_next + \" \" + (order_next == \"우유\" ? 45 : (order_next == \"꿀\" ? 22 : (order_next == \"술\" ? 15 : (order_next == \"식수\" ? 120 : (order_next == \"연료\" ? 78 : 0))))) + (order_next == \"우유\" ? \"병\" : (order_next == \"꿀\" ? \"병\" : (order_next == \"술\" ? \"병\" : (order_next == \"식수\" ? \"L\" : (order_next == \"연료\" ? \"kg\" : \"\"))))) : order_good + \" \" + order_left + (order_good == \"우유\" ? \"병\" : (order_good == \"꿀\" ? \"병\" : (order_good == \"술\" ? \"병\" : (order_good == \"식수\" ? \"L\" : (order_good == \"연료\" ? \"kg\" : \"\")))))}\n{(order_next == \"우유\" or order_next == \"꿀\" or order_next == \"식수\" or order_next == \"연료\") ? \"내일부터 2주 안에\" : order_due}\n{elapsed < 7 and order_good == start_job ? \"인수를 축하드립니다. \" + order_good + \" 소질로 배양을 맡기셨다기에 첫 주문은 \" + order_good + \"로 넣었습니다. \" : \"\"}다 채우시면 웃돈 {order_bonus}cr를 드립니다."
+        "title": "{feast_name != \"\" ? \"대목 주문\" : \"새 납품 주문\"}",
+        "text": "{(order_next == \"우유\" or order_next == \"꿀\" or order_next == \"식수\" or order_next == \"연료\") ? order_next + \" \" + (order_next == \"우유\" ? 45 : (order_next == \"꿀\" ? 22 : (order_next == \"술\" ? 15 : (order_next == \"식수\" ? 120 : (order_next == \"연료\" ? 78 : 0))))) + (order_next == \"우유\" ? \"병\" : (order_next == \"꿀\" ? \"병\" : (order_next == \"술\" ? \"병\" : (order_next == \"식수\" ? \"L\" : (order_next == \"연료\" ? \"kg\" : \"\"))))) : order_good + \" \" + order_left + (order_good == \"우유\" ? \"병\" : (order_good == \"꿀\" ? \"병\" : (order_good == \"술\" ? \"병\" : (order_good == \"식수\" ? \"L\" : (order_good == \"연료\" ? \"kg\" : \"\")))))}\n{(order_next == \"우유\" or order_next == \"꿀\" or order_next == \"식수\" or order_next == \"연료\") ? \"내일부터 \" + order_next_w + \"주 안에\" : order_due}\n{elapsed < 7 and order_good == start_job ? \"인수를 축하드립니다. \" + order_good + \" 소질로 배양을 맡기셨다기에 첫 주문은 \" + order_good + \"로 넣었습니다. \" : \"\"}{feast_name != \"\" ? feast_name + \"에 쓸 몫이라 웃돈이 두 배입니다. 시세가 내려도 평소 값은 쳐 드립니다. \" : \"\"}다 채우시면 웃돈 {order_ask}cr를 드립니다."
       },
       {
         "id": "coop_due",
@@ -16159,10 +16205,10 @@
         "id": "bram_order",
         "room": "bram",
         "when": "(order_next == \"술\") or (order_next == \"없음\" and (order_good == \"술\") and order_left > 0)",
-        "key": "(order_next == \"술\") ? floor((elapsed + 6) / 7) + 1 : floor((elapsed + 6) / 7) - (2 - order_weeks)",
+        "key": "(order_next == \"술\") ? floor((elapsed + 6) / 7) + 1 : floor((elapsed + 6) / 7) - (order_span - order_weeks)",
         "go": "market",
-        "title": "술 주문",
-        "text": "{(order_next == \"술\") ? order_next + \" \" + (order_next == \"우유\" ? 45 : (order_next == \"꿀\" ? 22 : (order_next == \"술\" ? 15 : (order_next == \"식수\" ? 120 : (order_next == \"연료\" ? 78 : 0))))) + (order_next == \"우유\" ? \"병\" : (order_next == \"꿀\" ? \"병\" : (order_next == \"술\" ? \"병\" : (order_next == \"식수\" ? \"L\" : (order_next == \"연료\" ? \"kg\" : \"\"))))) : order_good + \" \" + order_left + (order_good == \"우유\" ? \"병\" : (order_good == \"꿀\" ? \"병\" : (order_good == \"술\" ? \"병\" : (order_good == \"식수\" ? \"L\" : (order_good == \"연료\" ? \"kg\" : \"\")))))}\n{(order_next == \"술\") ? \"내일부터 2주 안에\" : order_due}\n{elapsed < 7 and order_good == start_job ? \"술 소질로 배양을 맡겨 뒀다며. 그래서 첫 주문은 술이다. \" : \"\"}다 채우면 {order_bonus}cr 더 얹어 준다."
+        "title": "{feast_name != \"\" ? \"대목 술 주문\" : \"술 주문\"}",
+        "text": "{(order_next == \"술\") ? order_next + \" \" + (order_next == \"우유\" ? 45 : (order_next == \"꿀\" ? 22 : (order_next == \"술\" ? 15 : (order_next == \"식수\" ? 120 : (order_next == \"연료\" ? 78 : 0))))) + (order_next == \"우유\" ? \"병\" : (order_next == \"꿀\" ? \"병\" : (order_next == \"술\" ? \"병\" : (order_next == \"식수\" ? \"L\" : (order_next == \"연료\" ? \"kg\" : \"\"))))) : order_good + \" \" + order_left + (order_good == \"우유\" ? \"병\" : (order_good == \"꿀\" ? \"병\" : (order_good == \"술\" ? \"병\" : (order_good == \"식수\" ? \"L\" : (order_good == \"연료\" ? \"kg\" : \"\")))))}\n{(order_next == \"술\") ? \"내일부터 \" + order_next_w + \"주 안에\" : order_due}\n{elapsed < 7 and order_good == start_job ? \"술 소질로 배양을 맡겨 뒀다며. 그래서 첫 주문은 술이다. \" : \"\"}{feast_name != \"\" ? feast_name + \"에 풀 술이다. 웃돈은 두 배, 술값이 내려도 평소 값은 쳐 준다. \" : \"\"}다 채우면 {order_ask}cr 더 얹어 준다."
       },
       {
         "id": "bram_due",
@@ -16180,15 +16226,6 @@
         "quiet": true,
         "title": "잘 받았다",
         "text": "약속한 웃돈도 넣었다. 다음에도 부탁해."
-      },
-      {
-        "id": "lead",
-        "room": "coop",
-        "when": "lead_id != \"\"",
-        "key": "lead_id",
-        "go": "cal",
-        "title": "{lead_name} 시작",
-        "text": "{lead_say}\n일요일 장터에서 값이 오릅니다. 창고에 모아 두셨다가 내십시오.{lead_id == \"harvest\" ? \"\\n이번 대목에는 납품 주문의 웃돈도 두 배입니다.\" : \"\"}"
       },
       {
         "id": "a_eve",
@@ -16278,7 +16315,7 @@
         "when": "rank >= 1",
         "key": "rank",
         "title": "새 등급 · {rank_name}",
-        "text": "이번 소식지에 정제소 이야기를 실었습니다. 이제 주문 웃돈은 {order_bonus}cr입니다."
+        "text": "이번 소식지에 정제소 이야기를 실었습니다. 이제 주문 웃돈은 {order_base}cr입니다."
       },
       {
         "id": "relief",
@@ -16418,11 +16455,12 @@
         ],
         "lead": {
           "label": "꿀 대목",
+          "icon": "🏮",
           "weekday": "일",
-          "count": 2,
-          "note": "일요일 장터에서 꿀에 웃돈",
-          "peak": "웃돈",
-          "short": "꿀"
+          "count": 1,
+          "only": true,
+          "short": "꿀 대목",
+          "note": "이날까지 내는 납품 주문이 꿀로 온다. 보너스 두 배, 시세가 내려도 평소 값"
         }
       },
       {
@@ -16510,11 +16548,12 @@
         ],
         "lead": {
           "label": "식수 대목",
+          "icon": "🏮",
           "weekday": "일",
-          "count": 2,
-          "note": "일요일 장터에서 식수에 웃돈",
-          "peak": "웃돈",
-          "short": "식수"
+          "count": 1,
+          "only": true,
+          "short": "식수 대목",
+          "note": "이날까지 내는 납품 주문이 식수로 온다. 보너스 두 배, 시세가 내려도 평소 값"
         }
       },
       {
@@ -16575,16 +16614,16 @@
         "note": "한 해의 가장 큰 잔치. 거둔 것을 한 상에 올린다",
         "tell": "한 해의 가장 큰 잔치. {town_life >= 1 ? \"광장\" : \"마을 중심가\"}에 긴 상을 차리고 거둔 것을 이웃과 나눈다",
         "perks": [
-          "다녀오면 모두 기분 +8 더",
-          "대목 동안 납품 주문의 웃돈이 두 배"
+          "다녀오면 모두 기분 +8 더"
         ],
         "lead": {
-          "label": "명절 대목",
+          "label": "수확제 대목",
+          "icon": "🏮",
           "weekday": "일",
-          "count": 2,
-          "note": "일요일 장터에서 다섯 품목에 웃돈",
-          "peak": "웃돈",
-          "short": "다섯 품목"
+          "count": 1,
+          "only": true,
+          "short": "대목",
+          "note": "이날까지 내는 납품 주문은 보너스 두 배. 품목은 두세 주 전에 알린다, 시세가 내려도 평소 값"
         }
       },
       {
@@ -16658,11 +16697,12 @@
         ],
         "lead": {
           "label": "술 대목",
+          "icon": "🏮",
           "weekday": "일",
-          "count": 2,
-          "note": "일요일 장터에서 술에 웃돈",
-          "peak": "웃돈",
-          "short": "술"
+          "count": 1,
+          "only": true,
+          "short": "술 대목",
+          "note": "이날까지 내는 납품 주문이 술로 온다. 보너스 두 배, 시세가 내려도 평소 값"
         }
       },
       {
@@ -16683,11 +16723,12 @@
         "skip": "일",
         "lead": {
           "label": "우유 대목",
+          "icon": "🏮",
           "weekday": "일",
-          "count": 2,
-          "note": "일요일 장터에서 우유에 웃돈",
-          "peak": "웃돈",
-          "short": "우유"
+          "count": 1,
+          "only": true,
+          "short": "우유 대목",
+          "note": "이날까지 내는 납품 주문이 우유로 온다. 보너스 두 배, 시세가 내려도 평소 값"
         }
       },
       {
@@ -16750,11 +16791,12 @@
         ],
         "lead": {
           "label": "연료 대목",
+          "icon": "🏮",
           "weekday": "일",
-          "count": 2,
-          "note": "일요일 장터에서 연료에 웃돈",
-          "peak": "웃돈",
-          "short": "연료"
+          "count": 1,
+          "only": true,
+          "short": "연료 대목",
+          "note": "이날까지 내는 납품 주문이 연료로 온다. 보너스 두 배, 시세가 내려도 평소 값"
         }
       },
       {
@@ -19202,6 +19244,18 @@
             "expr": "weekday == \"일\" ? 3 : 2"
           },
           {
+            "set": "order_span",
+            "expr": "order_weeks"
+          },
+          {
+            "set": "order_feast",
+            "expr": "\"\""
+          },
+          {
+            "set": "feast_next",
+            "expr": "\"\""
+          },
+          {
             "set": "order_next",
             "expr": "\"없음\""
           }
@@ -21116,49 +21170,49 @@
         "when": "start_who == \"아즈키\"",
         "cue": "휴게실",
         "img": "azki.nude.smile",
-        "text": "<span class=\"vn-say\">“축제와 명절은 [달력]에 적혀 있어요. 휴일은 한 해에 스무 날쯤이고, 그날은 다 같이 쉬어요. 축제 앞 일요일 두 번은 대목이라 웃돈이 붙으니 미리 모아 두면 좋아요. 매니저님 생일도… 달력에서 알려 주세요. 꼭 기억할게요.”</span>"
+        "text": "<span class=\"vn-say\">“축제와 명절은 [달력]에 적혀 있어요. 휴일은 한 해에 스무 날쯤이고, 그날은 다 같이 쉬어요. 큰 축제 앞에는 대목 주문이 와요. 앞 일요일까지 다 채우면 보너스가 두 배예요. 매니저님 생일도… 달력에서 알려 주세요. 꼭 기억할게요.”</span>"
       },
       {
         "when": "start_who == \"카나타\"",
         "cue": "휴게실",
         "img": "kanata.nude.joyful",
-        "text": "<span class=\"vn-say\">“축제랑 명절은 [달력]에 다 있어요! 쉬는 날이 한 해에 스무 날이나 돼요, 굉장하죠? 축제 앞 일요일 두 번은 대목이라 더 비싸게 팔려요. 아, 매니저 생일도 달력에서 눌러 주세요! 안 알려 주면 진짜 섭섭해요!”</span>"
+        "text": "<span class=\"vn-say\">“축제랑 명절은 [달력]에 다 있어요! 쉬는 날이 한 해에 스무 날이나 돼요, 굉장하죠? 큰 축제 앞에는 대목 주문이 와요. 앞 일요일까지 채우면 보너스가 두 배! 아, 매니저 생일도 달력에서 눌러 주세요! 안 알려 주면 진짜 섭섭해요!”</span>"
       },
       {
         "when": "start_who == \"아쿠아\"",
         "cue": "휴게실",
         "img": "aqua.nude.lovestruck",
-        "text": "<span class=\"vn-say\">“[달력]을 봐! 축제에 명절에, 쉬는 날이 한 해에 스무 날이야. 축제 앞 일요일 두 번은 대목이라 값이 오르니까 모아 뒀다 팔아. 그리고 네 생일도 거기 적어 둬. 이 아쿠아가 특별히 축하해 줄 테니까!”</span>"
+        "text": "<span class=\"vn-say\">“[달력]을 봐! 축제에 명절에, 쉬는 날이 한 해에 스무 날이야. 큰 축제 앞에는 대목 주문이 와. 앞 일요일까지 채우면 보너스가 두 배야! 그리고 네 생일도 거기 적어 둬. 이 아쿠아가 특별히 축하해 줄 테니까!”</span>"
       },
       {
         "when": "start_who == \"초텐쨩\"",
         "cue": "휴게실",
         "img": "kangel.nude.joyful",
-        "text": "<span class=\"vn-say\">“축제랑 명절은 [달력]에서 봐. 휴일이 한 해에 스무 날이라니, 여기 천국 아니야? 축제 앞 일요일 두 번은 대목이라 비싸게 팔리니까 모아 두고. 네 생일도 눌러 줘. 그런 날 혼자 두면… 안 되잖아?”</span>"
+        "text": "<span class=\"vn-say\">“축제랑 명절은 [달력]에서 봐. 휴일이 한 해에 스무 날이라니, 여기 천국 아니야? 큰 축제 앞엔 대목 주문이 오는데, 앞 일요일까지 채우면 보너스가 두 배! 네 생일도 눌러 줘. 그런 날 혼자 두면… 안 되잖아?”</span>"
       },
       {
         "when": "start_who == \"슈엔\"",
         "cue": "휴게실",
         "img": "syuen.nude.determined",
-        "text": "<span class=\"vn-say\">“축제와 명절은 [달력]에 다 정리해 놨어. 휴일이 한 해에 스무 날이나 된다고! …뭐, 쉬어야 능률이 오르니까. 축제 앞 일요일 두 번은 대목이야, 재고를 쌓아 뒀다가 비싸게 팔아. 네 생일도 적어 둬. 일정 관리 차원이야!”</span>"
+        "text": "<span class=\"vn-say\">“축제와 명절은 [달력]에 다 정리해 놨어. 휴일이 한 해에 스무 날이나 된다고! …뭐, 쉬어야 능률이 오르니까. 큰 축제 앞에는 대목 주문이 와. 앞 일요일이 마감이고 보너스는 두 배, 놓치면 안 돼! 네 생일도 적어 둬. 일정 관리 차원이야!”</span>"
       },
       {
         "when": "start_who == \"푸리나\"",
         "cue": "휴게실",
         "img": "furina.nude.joyful",
-        "text": "<span class=\"vn-say\">“공연 일정은 [달력]에! 축제에 명절에, 휴일이 한 해에 스무 날쯤이지. 축제 앞 일요일 두 번은 대목이라 값이 오르니 미리 모아 두게. 네 생일도 적어 둬. 그날의 주연은… 특별히 양보해 줄 테니까.”</span>"
+        "text": "<span class=\"vn-say\">“공연 일정은 [달력]에! 축제에 명절에, 휴일이 한 해에 스무 날쯤이지. 큰 축제 앞에는 대목 주문이 온다네. 앞 일요일까지 채우면 보너스가 두 배지. 네 생일도 적어 둬. 그날의 주연은… 특별히 양보해 줄 테니까.”</span>"
       },
       {
         "when": "start_who == \"반디\"",
         "cue": "휴게실",
         "img": "firefly.nude.smile",
-        "text": "<span class=\"vn-say\">“축제랑 명절은 [달력]에 적혀 있어. 휴일이 한 해에 스무 날쯤이래. 그날은 다 같이 쉬는 거야. 축제 앞 일요일 두 번은 대목이라 웃돈이 붙으니까 모아 두면 좋아. 네 생일도 알려 줘. 평범한 하루라도, 그날은 같이 있고 싶어.”</span>"
+        "text": "<span class=\"vn-say\">“축제랑 명절은 [달력]에 적혀 있어. 휴일이 한 해에 스무 날쯤이래. 그날은 다 같이 쉬는 거야. 큰 축제 앞에는 대목 주문이 와. 앞 일요일까지 채우면 보너스가 두 배래. 네 생일도 알려 줘. 평범한 하루라도, 그날은 같이 있고 싶어.”</span>"
       },
       {
         "when": "start_who == \"카멜리아\"",
         "cue": "휴게실",
         "img": "camellya.nude.joyful",
-        "text": "<span class=\"vn-say\">“노는 날은 [달력]에 있어. 휴일이 한 해에 스무 날쯤, 그날은 다 같이 뒹굴면 돼. 축제 앞 일요일 두 번은 대목이라 더 비싸게 팔리니까 모아 둬. 네 생일도 눌러 놔. 어떻게 놀래 줄지 생각 좀 해 두게.”</span>"
+        "text": "<span class=\"vn-say\">“노는 날은 [달력]에 있어. 휴일이 한 해에 스무 날쯤, 그날은 다 같이 뒹굴면 돼. 큰 축제 앞에는 대목 주문이 와. 앞 일요일까지 채우면 보너스가 두 배니까 그때만 좀 힘내. 네 생일도 눌러 놔. 어떻게 놀래 줄지 생각 좀 해 두게.”</span>"
       },
       {
         "when": "start_who == \"아즈키\"",

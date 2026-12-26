@@ -807,10 +807,26 @@ console.log('━━ 📅 한 해 — 축제 · 휴일 · 생일 ━━');
       fair({ milk: 10, milk_val: 115 }), fair({ milk: 10, milk_val: 60, honey: 8, honey_val: 170 }), fair({ a_job: '농장' })];
     return [J(g) === J([12, 6, Y.flower.int, -Y.flower.cost, T.town.생활[1], Y.wine, ['우유', 1, Y.fair.prize[0]], ['꿀', 2, Y.fair.prize[1]], ['없음', 4, 0]]), J(g)];
   });
-  check('대목 — 축제 앞 일요일 두 번, 그 품목에만 웃돈. 수확제는 다섯 품목에 주문 웃돈도 두 배', () => {
-    const adj = (m, d) => { const st = on(S, 2187, m, d, { market: '평소 값' }); return [look(S, st, 'lead_id'), ...Object.values(GOODS).map((x) => look(S, st, `${x.v}_adj`)), look(S, st, 'order_bonus')]; }, L = Y.lead, B = T.fame.bonus[0];
-    const g = [adj(4, 29), adj(5, 6), adj(5, 13), adj(5, 20), adj(9, 2), adj(9, 9)];
-    return [J(g) === J([['', 0, 0, 0, 0, 0, B], ['flower', 0, L.꿀, 0, 0, 0, B], ['flower', 0, L.꿀, 0, 0, 0, B], ['', 0, 0, 0, 0, 0, B], ['harvest', ...Object.values(L), B * 2], ['harvest', ...Object.values(L), B * 2]]), J(g)];
+  check('대목 — 달력에는 축제 앞 일요일 하루만. 시세는 안 건드리고, 그날이 마감인 납품 주문이 두세 주 전에 그 품목으로 온다(보너스 두 배)', () => {
+    const lead = (m, d) => look(S, on(S, 2187, m, d), 'lead_id'), adj = Object.values(GOODS).map((x) => look(S, on(S, 2187, 5, 13, { market: '평소 값' }), `${x.v}_adj`)), B = T.fame.bonus[0];
+    // 토요일에 마감이 닥친 주문 → 일요일 아침의 예고 → 월요일의 새 주문
+    const roll = (m, d) => { const sat = on(Q, 2187, m, d, { order_weeks: 1, market: '평소 값' }), sun = engine.outputPhase(Q, turn(Q, sat, { arm: ['sleep'] }).state, {}, {}, { rng: seededRng('f', m, d) }).state, mon = turn(Q, sun, { arm: ['sleep'] }).state; return { sun, mon, say: [mon.vars.order_feast, mon.vars.order_weeks, look(Q, mon, 'order_bonus') / B, sun.vars.feast_next] }; };
+    const two = roll(4, 28), three = roll(4, 21), far = roll(4, 14), eve = roll(5, 12), all = roll(8, 25);
+    const g = [[lead(5, 6), lead(5, 12), lead(5, 13), lead(5, 14), lead(5, 19), lead(9, 9), lead(12, 23)], adj, two.say, three.say, far.say, eve.say, all.say, [two.mon.vars.order_good, three.mon.vars.order_good, two.mon.vars.order_left], look(Q, two.sun, 'news').split(' / ').at(-1), look(Q, two.mon, 'order_label')];
+    const want = [['', '', 'flower', '', '', 'harvest', 'xmas'], [0, 0, 0, 0, 0], ['flower', 2, 2, 'flower'], ['flower', 3, 2, 'flower'], ['', 2, 1, ''], ['', 2, 1, ''], ['harvest', 2, 2, 'harvest'], ['꿀', '꿀', T.goods.꿀.order], '내일부터 꽃시장 대목 주문 — 꿀 22병, 2주 안, 보너스 두 배', '꽃시장 대목 · 섹터 7 협동조합 — 꿀 22병 남음, 다음 주 일요일까지 (다 채우면 +300cr)'];
+    return [J(g) === J(want), J(g.map((x, k) => (J(x) === J(want[k]) ? '·' : x)))];
+  });
+  check('대목 주문 — 시세가 내려도 평소 값, 오르면 오른 값. 그냥 출하해도 주문 몫만 그렇다. 보통 주문은 시세 그대로', () => {
+    const MK = (k) => MARKETS.find((m) => m[k].includes('꿀')).text, sw = T.goods.꿀.swing, B = T.fame.bonus[0], w = (more) => on(Q, 2187, 5, 6, { credits: 0, honey: 30, honey_val: 510, order_good: '꿀', order_left: 22, order_weeks: 2, order_feast: 'flower', ...more });
+    const got = (st, act) => engine.runInstant(Q, st, act).state.vars.credits, part = 510 * 22 / 30;
+    const g = [got(w({ market: MK('down') }), 'deliver'), got(w({ market: MK('up') }), 'deliver'), got(w({ market: MK('down'), order_feast: '' }), 'deliver'), got(w({ market: MK('down') }), 'sell_honey'), got(w({ market: MK('down'), order_left: 0 }), 'sell_honey')];
+    return [J(g) === J([part + B * 2, part + 22 * sw + B * 2, part - 22 * sw + B, 510 - 8 * sw + B * 2, 510 - 30 * sw]), J([g, part])];
+  });
+  check('대목 주문의 톡과 송장 — 새 주문 알림이 한 번만 오고 무엇에 쓸 것인지 적는다. 송장에는 띠가 붙는다', () => {
+    const M = SC.require('messenger'), at = (m, d, more = {}) => turn(Q, on(Q, 2187, m, d, { order_weeks: 1, b_in: true, ...more })).state, got = (s) => M.appView(Q, s).rooms.flatMap((r) => r.msgs.filter((x) => /주문$/.test(x.title || '')).map((x) => [r.name, x.title, x.body]));
+    const s = nights(Q, at(4, 21), 9), l = got(s).filter((x) => x[1] === '대목 주문'), wine = nights(Q, at(11, 3, { order_good: '우유' }), 3), k = got(wine).filter((x) => x[1] === '대목 술 주문');
+    const paid = engine.runInstant(Q, on(Q, 2187, 5, 13, { honey: 22, honey_val: 374, order_good: '꿀', order_left: 22, order_weeks: 1, order_feast: 'flower', order_next: '우유' }), 'deliver').state, bill = paid.papers.wait.find((x) => x.look === 'box');
+    return [l.length === 1 && l[0][2].includes('꿀 22병') && l[0][2].includes('내일부터 3주 안에') && l[0][2].includes('꽃시장에 쓸 몫이라 웃돈이 두 배입니다') && l[0][2].includes('300cr') && k.length === 1 && k[0][0] === '브램 머서' && k[0][2].includes('햇술 여는 날에 풀 술이다') && J(bill || {}).includes('꽃시장 대목 ▸ 보너스 두 배') && J(bill || {}).includes('대목 보너스'), J([l, k, bill && [bill.badge, bill.rows]])];
   });
   check('빨리 가기 — 작은 휴일은 지나가고, 축제와 큰 명절 아침에는 선다', () => {
     const run = (m, d) => { const r = engine.armFastForward(Q, on(Q, 2187, m, d, { feed: 60, a_cond: 90, a_mood: 90 }), true); if (!r.armed) return r.blocked; const s = turn(Q, r.state).state, c = dateOf(Math.floor(s.vars.time_epoch / 1440)); return `${c.m}/${c.d} ${s.meta.ffRan?.stop}`; };
@@ -998,14 +1014,14 @@ console.log('━━ 📋 시세 · 납품 주문 ━━');
   check('첫 주문의 톡 — 까닭을 한마디 적어 한 번만 온다(월요일에 또 안 온다). 다음 주문도 한 번씩, 까닭 없이', () => {
     const M = SC.require('messenger'), log = [];
     MIX.forEach((m, i) => {
-      const s0 = turn(N, engine.runInstant(N, arrive(N), 'pick_mix_' + (i + 1)).state).state, got = (s) => M.appView(N, s).rooms.flatMap((r) => r.msgs.filter((x) => ['새 납품 주문', '술 주문'].includes(x.title)).map((x) => [r.name, x.body]));
+      const s0 = turn(N, engine.runInstant(N, arrive(N), 'pick_mix_' + (i + 1)).state).state, got = (s) => M.appView(N, s).rooms.flatMap((r) => r.msgs.filter((x) => ['새 납품 주문', '술 주문', '대목 주문', '대목 술 주문'].includes(x.title)).map((x) => [r.name, x.body]));
       const a = got(s0), b = got(nights(N, s0, 3)), c = got(nights(N, s0, 30)), who = m.job === '술' ? '브램 머서' : '섹터 7 협동조합';
       if (a.length !== 1 || a[0][0] !== who || !a[0][1].includes(`첫 주문은 ${m.job === '술' ? '술이다' : m.job + '로'}`) || !a[0][1].includes('150cr') || J(a) !== J(b) || c.length !== 3 || c.filter((x) => x[1].includes('첫 주문')).length !== 1) log.push([m.job, a, b.length, c.length]);
     });
     return [!log.length, J(log)];
   });
-  check('60주를 돌려 — 시세는 달마다 한 번, 주문은 2주마다, 늘 일요일 아침 예고 그대로 월요일부터', () => {
-    let s = turn(N, fresh(N), {}).state; const wrong = [], months = [], orders = []; let ups = new Set();
+  check('60주를 돌려 — 시세는 달마다 한 번, 주문은 2주마다(대목 앞은 2~3주), 늘 일요일 아침 예고 그대로 월요일부터. 대목은 한 해에 여섯', () => {
+    let s = turn(N, fresh(N), {}).state; const wrong = [], months = [], orders = [], feasts = []; let ups = new Set();
     for (let d = 0; d < 420; d++) {
       const was = s, day = look(N, s, 'weekday'), m0 = look(N, s, 'month');
       s = turn(N, withVars(s, live), { arm: ['sleep'] }).state;
@@ -1013,11 +1029,11 @@ console.log('━━ 📋 시세 · 납품 주문 ━━');
       if ((changed || ordered) && day !== '일') wrong.push(`${day} 밤에 바뀜`);
       if (was.vars.market_next !== '—') { if (day !== '일' || s.vars.market !== was.vars.market_next) wrong.push('시세 예고와 다름'); months.push(m0); ups.add(s.vars.market); }
       else if (changed) wrong.push('예고 없이 시세가 바뀜');
-      if (was.vars.order_next !== '없음') { if (day !== '일' || s.vars.order_good !== was.vars.order_next || s.vars.order_left !== T.goods[s.vars.order_good].order || s.vars.order_weeks !== 2) wrong.push('주문 예고와 다름'); orders.push(d); }
+      if (was.vars.order_next !== '없음') { if (day !== '일' || s.vars.order_good !== was.vars.order_next || s.vars.order_left !== T.goods[s.vars.order_good].order || s.vars.order_weeks !== (was.vars.feast_next ? look(N, was, 'lead_next_in') / 7 : 2) || s.vars.order_feast !== was.vars.feast_next) wrong.push('주문 예고와 다름'); orders.push(d); if (s.vars.order_feast) feasts.push([s.vars.order_feast, s.vars.order_weeks, s.vars.order_good]); }
       else if (ordered) wrong.push('예고 없이 주문이 바뀜');
     }
-    const steady = months.every((m, i) => !i || m === months[i - 1] % 12 + 1), gap = orders.every((d, i) => !i || d - orders[i - 1] === 14);
-    return [!wrong.length && steady && gap && months.length === 14 && orders.length === 30 && ups.size >= 4, wrong[0] || `시세 ${months.join(' ')}월 끝 · 주문 ${orders.length}번 · 나온 시세 ${ups.size}가지`];
+    const steady = months.every((m, i) => !i || m === months[i - 1] % 12 + 1), gap = orders.every((d, i) => !i || [14, 21].includes(d - orders[i - 1])), feast = feasts.map((x) => x[0]).join() === 'flower,water,harvest,wine,xmas,snow,flower' && feasts.every(([id, w, g]) => w >= 2 && (id === 'harvest' || g === { flower: '꿀', water: '식수', wine: '술', xmas: '우유', snow: '연료' }[id]));
+    return [!wrong.length && steady && gap && months.length === 14 && feast && orders.length >= 26 && ups.size >= 4, wrong[0] || `대목 ${feasts.map((x) => x.join(' ')).join(' · ')} · 시세 ${months.join(' ')}월 끝 · 주문 ${orders.length}번 · 나온 시세 ${ups.size}가지`];
   });
   check('출하 — 파는 달의 시세로: 우유 40병(350cr)이 오른 달 430 · 내린 달 270 · 평소 350', () => {
     const g = [up('우유'), down('우유'), '평소 값'].map((market) => run({ milk: 40, milk_val: 350, market }, ['sell_milk']).credits);
@@ -1312,21 +1328,21 @@ console.log('━━ 💬 톡방 ━━');
     for (let i = 0; i < 80 && look(Q2, s, 'week') <= 8; i++) {
       s = withVars(s, LIVE);
       if (look(Q2, s, 'weekday') === '일' && !s.vars.interest_paid) { bills++; s = engine.runInstant(Q2, s, 'pay_interest').state; }
-      const id = `${s.vars.order_good}|${look(Q2, s, 'week') - (2 - s.vars.order_weeks)}`;
+      const id = `${s.vars.order_good}|${look(Q2, s, 'week') - (s.vars.order_span - s.vars.order_weeks)}`;
       if (s.vars.order_good !== '없음' && id !== last) { last = id; starts++; orders.push(s.vars.order_good); }
       if (starts % 2 === 0 && s.vars.order_left > 0) { const g = GOODS[s.vars.order_good]; s = withVars(s, { [g.v]: 60, [g.val]: 600 }); s = engine.runInstant(Q2, s, 'deliver').state; }
       s = turn(Q2, s, step(Q2, s)).state;
     }
     const all = [...room(s, 'coop').msgs, ...room(s, 'bram').msgs, ...room(s, 'bank').msgs], n = (re) => all.filter((m) => re.test(m.title || '')).length;
-    return { bills, starts, rent: n(/^이번 주 이자/), paid: n(/^납부 확인/), order: n(/^(새 납품|술) 주문/), done: n(/^(납품 확인|잘 받았다)/), junk: all.filter((m) => /[{}]|undefined|NaN|null/.test(m.body + (m.title || ''))).length, orders: orders.join('') };
+    return { bills, starts, rent: n(/^이번 주 이자/), paid: n(/^납부 확인/), order: n(/^(새 납품|술|대목|대목 술) 주문/), done: n(/^(납품 확인|잘 받았다)/), junk: all.filter((m) => /[{}]|undefined|NaN|null/.test(m.body + (m.title || ''))).length, orders: orders.join('') };
   };
-  const fair = (r) => r.bills === 8 && r.rent === 8 && r.paid === 8 && r.starts >= 4 && r.order - r.starts >= 0 && r.order - r.starts <= 1 && !r.junk;   // 마지막 일요일의 예고 한 통은 아직 시작 전일 수 있다
-  check('톡방 — 여덟 주를 🌙로 살면 이자 · 영수증은 일요일마다 한 통, 주문은 주문마다 한 통', () => { const r = weeks(() => ({ arm: ['sleep'] })); return [fair(r) && r.done >= 2, J(r)]; });
-  check('톡방 — ⏩로 건너뛰어도 똑같이 온다', () => { const r = weeks((Q2, s) => (['월', '화', '수', '목', '금'].includes(look(Q2, s, 'weekday')) ? { ff: true } : { arm: ['sleep'] })); return [fair(r) && r.done >= 2, J(r)]; });
+  const fair = (r) => r.bills === 8 && r.rent === 8 && r.paid === 8 && r.starts >= 3 && r.order - r.starts >= 0 && r.order - r.starts <= 1 && !r.junk;   // 대목 주문은 3주짜리도 있다. 마지막 일요일의 예고 한 통은 아직 시작 전일 수 있다
+  check('톡방 — 여덟 주를 🌙로 살면 이자 · 영수증은 일요일마다 한 통, 주문은 주문마다 한 통', () => { const r = weeks(() => ({ arm: ['sleep'] })); return [fair(r) && r.done === Math.floor(r.starts / 2), J(r)]; });
+  check('톡방 — ⏩로 건너뛰어도 똑같이 온다', () => { const r = weeks((Q2, s) => (['월', '화', '수', '목', '금'].includes(look(Q2, s, 'weekday')) ? { ff: true } : { arm: ['sleep'] })); return [fair(r) && r.done === Math.floor(r.starts / 2), J(r)]; });
   check('톡방 — 알림마다 나오는 때가 있고, 글에 빈자리나 깨진 이름이 없다', () => {
     const Q2 = calm(TWO), sun = sunday(TWO), base = withVars(sun, { ...LIVE, order_good: '꿀', order_left: 0, order_weeks: 1, order_next: '없음', market_next: '—', interest_paid: true });
     const PROBE = { a_hello: {}, b_hello: { b_in: true }, bram_hello: {}, coop_order: { order_next: '꿀' }, coop_due: { order_left: 9 }, coop_done: {}, bram_order: { order_good: '술', order_left: 15, order_weeks: 2 }, bram_due: { order_good: '술', order_left: 3 }, bram_done: { order_good: '술' },
-      market: { market_next: MARKETS[0].text }, sky: { ft_1: 35, ft_2: 35, ft_3: -20, ft_4: -20 }, rank: { fame: 120 }, relief: { credits: 0, milk: 0, milk_val: 0, honey: 0, honey_val: 0, liquor: 0, liquor_val: 0, water: 0, fuel: 0, feed: 0 }, bill: { owed: 134, due_water: 20, due_power: 42, due_heat: 72 }, relief_sent: { relief_owed: 120 }, rent: { interest_paid: false }, rent_paid: {}, late: { late: 2 }, debt_clear: { debt: 0 }, lead: { time_epoch: base.vars.time_epoch + 28 * 1440 }, a_eve: { b_in: true, b_birth: '2186-4-9' }, b_eve: { b_in: true, a_birth: '2186-4-9' } };
+      market: { market_next: MARKETS[0].text }, sky: { ft_1: 35, ft_2: 35, ft_3: -20, ft_4: -20 }, rank: { fame: 120 }, relief: { credits: 0, milk: 0, milk_val: 0, honey: 0, honey_val: 0, liquor: 0, liquor_val: 0, water: 0, fuel: 0, feed: 0 }, bill: { owed: 134, due_water: 20, due_power: 42, due_heat: 72 }, relief_sent: { relief_owed: 120 }, rent: { interest_paid: false }, rent_paid: {}, late: { late: 2 }, debt_clear: { debt: 0 }, a_eve: { b_in: true, b_birth: '2186-4-9' }, b_eve: { b_in: true, a_birth: '2186-4-9' } };
     const got = Object.fromEntries(TWO.messenger.notices.map((n) => {
       const s = withVars(base, PROBE[n.id] || {}); s.msgr = { seq: 1, active: null, rooms: [] }; const one = { ...Q2, messenger: { ...Q2.messenger, notices: [n] } }; M.syncRooms(one, s); M.runNotices(one, s);
       const m = s.msgr.rooms.flatMap((r) => r.msgs)[0]; return [n.id, m ? `${m.title ? `[${m.title}] ` : ''}${m.body.replace(/\n/g, ' / ')}` : null];

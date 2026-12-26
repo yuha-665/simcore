@@ -5,14 +5,14 @@
 
 const T = require('./numbers');   // 숫자표 — 봇 생성기와 같이 읽는다
 const GOODS = Object.keys(T.goods), ZONES = Object.keys(T.town);
-// 📅 한 해의 날(days.js) — 봇과 같은 표를 같은 엔진으로 센다. 0일 = 4월 2일(월). CAL.get(날) = { kind, id, big }, LEAD.get(날) = 대목인 축제
+// 📅 한 해의 날(days.js) — 봇과 같은 표를 같은 엔진으로 센다. 0일 = 4월 2일(월). CAL.get(날) = { kind, id, big }, LEAD.get(주) = 그 주 일요일이 대목 주문의 마감인 축제
 const CAL = new Map(), LEAD = new Map();
 {
   const { YEAR } = require('./days'), { timeConfig } = require('../core/time'), C = require('../core/calendar'), cfg = timeConfig({ time: { start: '2187-04-02 08:00' } }), zero = Math.floor(cfg.startEpoch / 1440);
-  const marks = YEAR.map((d) => ({ ...d, ...(d.kind === 'holiday' ? { skip: '일' } : {}), lead: d.lead ? { weekday: '일', count: 2 } : undefined }));
+  const marks = YEAR.map((d) => ({ ...d, ...(d.kind === 'holiday' ? { skip: '일' } : {}), lead: d.lead ? { weekday: '일', count: 1 } : undefined }));
   for (const ev of C.daysIn(cfg, marks, {}, zero, zero + 365 * 6)) {
     const d = YEAR[ev.i]; ev.days.forEach((x) => { if (!CAL.has(x - zero)) CAL.set(x - zero, d); });
-    if (ev.lead) for (let x = ev.lead[0]; x <= ev.lead[1]; x++) if (!LEAD.has(x - zero)) LEAD.set(x - zero, d);
+    if (ev.lead) LEAD.set(Math.floor((ev.lead[0] - zero) / 7), d);
   }
 }
 const REST = { 0: [], 1: [3], 2: [2, 5], 3: [1, 3, 5] };
@@ -44,7 +44,7 @@ const skillOf = (days) => { let k = LAST; while (T.skill.at[k] > days) k--; retu
 /**
  * 한 판. opt: weeks, care, rest(0~3 | 'adapt'), pick('flex' | 품목 | 'grow' 하나씩 S까지), buy('none' | 'cheap' | 'people' | 'town'), people(시작 인원), farmer(이 인원부터 제일 지친 한 명을 밭에),
  *   town(모두 Lv5로 시작), lv(시작 시설), plain(시세·주문 없이), trip(false면 나들이 없음), who([{ likes }]), plots(고정 작물), feedOnly(사료만), menuFor · plotFor({ 품목: 요리 · 작물 } 봇 시험과 똑같이 먹이고 심을 때), noBig(별미 없이),
- *   cal(false = 달력 없이 · 'plan' = 휴일이 든 주는 덜 쉬고, 축제에 지쳤으면 가고, 대목 앞에 모아 둔다), over(휴일마다 특근),
+ *   chase(주문은 안 보고 시세로만 품목을 고른다), cal(false = 달력 없이 · 'plan' = 휴일이 든 주는 덜 쉬고, 축제에 지쳤으면 가고, 대목 품목은 주문이 오기 전부터 남긴다), over(휴일마다 특근),
  *   tune({ at, mix } 첫 사람을 그 주에 재조정), apt(처음부터 이 배합의 소질), sky(false = 날씨 없이 · 'summer' · 'winter' 고정), blind(예보를 안 보고 쉬는 날을 정한다), gift({ snack, goods, like, smart } 날마다 간식 · 주마다 용품. smart = 기분 등급이 올라가는 날에만 간식)
  */
 function play(seed, opt) {
@@ -63,8 +63,9 @@ function play(seed, opt) {
   const rank = () => T.fame.at.filter((x) => fame >= x).length - 1;
   let swing = Object.fromEntries(GOODS.map((g) => [g, 0])), order = null, growing = [], earn = 0, jar = 0;   // jar = 다음 사람 몫으로 아껴 둔 재료
   const fit = (p, job) => !!p.apt && T.pair[T.tank.mix[p.apt]] === job, bonus = () => T.fame.bonus[rank()] + T.office[lv.사무실];
-  const been = new Set(), Y = T.year, plan = o.cal === 'plan', dayAt = (w, d) => (o.cal === false ? null : CAL.get(w * 7 + d) || null), leadAt = (w) => (o.cal === false ? null : LEAD.get(w * 7 + 6) || null);
-  let hold = {}, paidAll = 0;   // hold = 대목을 기다리는 재고
+  const been = new Set(), Y = T.year, plan = o.cal === 'plan', dayAt = (w, d) => (o.cal === false ? null : CAL.get(w * 7 + d) || null), leadAt = (w) => (o.cal === false ? null : LEAD.get(w) || null), timesOf = (d) => (d ? Y.feast : 1);
+  let span = 0, wait = 0;   // 이번 주문이 받은 주 수 · 남은 주 수
+  let hold = {}, paidAll = 0, feasts = 0, feastDone = 0;   // hold = 대목 주문을 기다리는 재고
   const tripMood = (x) => T.trip.mood[x] + (x === '놀이공원' && lv.휴양 >= 5 ? T.trip.night : 0);
   const openTrips = () => Object.keys(T.trip.mood).filter((x) => ['자연', '휴양'].some((z) => T.places[z].slice(0, lv[z] + 1).some((l) => l.includes(x))));
   const fullness = (s) => at(T.full.at, s)[1];
@@ -77,14 +78,17 @@ function play(seed, opt) {
       const mix = [...GOODS]; for (let k = mix.length - 1; k > 0; k--) { const x = Math.floor(R() * (k + 1)); [mix[k], mix[x]] = [mix[x], mix[k]]; }
       swing = Object.fromEntries(GOODS.map((g) => [g, mix.indexOf(g) < T.market.up ? T.goods[g].swing : mix.indexOf(g) < T.market.up + T.market.down ? -T.goods[g].swing : 0]));
     }
-    if (!o.plain && w % T.order.every === 0) { const any = GOODS[Math.floor(R() * GOODS.length)], mine = w ? null : GOODS.includes(o.pick) ? o.pick : o.apt && T.pair[T.tank.mix[o.apt]], g = mine || any; order = { g, left: T.goods[g].order }; orders++; }
+    if (!o.plain && wait <= 0) {   // 두세 주 안에 대목이 있으면 그 몫으로 — 봇의 NEWS와 같다
+      const any = GOODS[Math.floor(R() * GOODS.length)], mine = w ? null : GOODS.includes(o.pick) ? o.pick : o.apt && T.pair[T.tank.mix[o.apt]], k = w ? [1, 2, 3].find((x) => leadAt(w + x - 1)) : null, feast = k ? leadAt(w + k - 1) : null;
+      const g = mine || (feast?.lead.length === 1 ? feast.lead[0] : any); order = { g, left: T.goods[g].order, feast }; orders++; if (feast) feasts++; span = wait = k || T.order.every;
+    }
     // 일요일 배정 — 사람마다 숙련도와 시세로 하루 벌이를 어림해 비싼 것부터 나눠 맡고, 주문 품목은 한 명이 맡는다
     const priceNow = (p, g) => { const G = T.goods[g], [, h0, mid] = at(T.grade, p.m), k = skillOf(p.sk[g]), hi = Math.min(1, h0 + T.skill.hi[k] + T.made[lv.생산실]), m = Math.min(1 - hi, mid), sp = k === LAST ? T.skill.best / 100 : 0; return hi * (sp * G.best + (1 - sp) * G.price[0]) + m * G.price[1] + (1 - hi - m) * G.price[2] + swing[g]; };
     const value = (p, g) => T.goods[g].q * priceNow(p, g);
     let jobs;
     if (o.pick === 'flex') {
       const done = new Map();
-      const cells = ps.flatMap((p, i) => GOODS.map((g) => ({ i, g, v: value(p, g) + (order && order.g === g && order.left > 0 ? bonus() / T.order.every / 5 : 0) }))).sort((a, b) => b.v - a.v);
+      const cells = ps.flatMap((p, i) => GOODS.map((g) => ({ i, g, v: value(p, g) + (!o.chase && order && order.g === g && order.left > 0 ? bonus() * timesOf(order.feast) / span / 5 : 0) }))).sort((a, b) => b.v - a.v);
       // 다섯 품목에 한 명씩, 여섯째부터는 다시 한 바퀴 — 남는 사람을 다 우유에 붙이면 창고가 넘쳐 식구가 늘수록 손해로 보인다
       while (done.size < ps.length) { const left = new Set(GOODS); for (const c of cells) if (!done.has(c.i) && left.has(c.g)) { done.set(c.i, c.g); left.delete(c.g); } }
       jobs = ps.map((_, i) => done.get(i));
@@ -179,11 +183,12 @@ function play(seed, opt) {
     for (const k of plots) put(k, T.field.grow[lv.밭]);
     put('계란', T.ranch.egg[lv.목장]); put('고기', T.ranch.meat[lv.목장]);
     // 일요일 정산 — 판매 · 주문 · 마을 → 이자 → 살림(사료 · 공과금) → 투자
-    // 대목 — 일요일 두 번 그 품목에 웃돈. 미리 보는 쪽은 바로 앞 일요일에 그 품목을 안 팔고 창고 반까지 남긴다
-    const lead = leadAt(w), soon = plan && !lead ? leadAt(w + 1) : null;
-    if (soon) for (const g of soon.lead) { const s = stock[g], n = Math.min(s.n, Math.floor(T.goods[g].store[lv.창고] * 0.5)); if (n > 0 && !(order && order.g === g && order.left > 0)) { const v = s.v * n / s.n; hold[g] = { n, v }; s.n -= n; s.v -= v; } }
-    let inc = GOODS.reduce((a, g) => a + stock[g].v + (lead?.lead.includes(g) ? stock[g].n * Y.lead[g] : 0), 0);
-    if (order && order.left > 0) { order.left -= stock[order.g].n; if (order.left <= 0) { inc += bonus() * (lead?.id === 'harvest' ? 2 : 1); fame += T.fame.order; orderDone++; } }
+    // 대목 — 미리 보는 쪽은 주문이 오기 전부터 그 품목을 주문량만큼 안 팔고 남긴다. 셋이 넘으면 안 남겨도 다 채운다
+    const soon = plan && ps.length < 3 && !order?.feast ? [1, 2, 3, 4].map((k) => leadAt(w + k)).find(Boolean) : null;
+    if (soon?.lead.length === 1) for (const g of soon.lead) { const s = stock[g], n = Math.min(s.n, T.goods[g].order); if (n > 0 && !(order && order.g === g && order.left > 0)) { const v = s.v * n / s.n; hold[g] = { n, v }; s.n -= n; s.v -= v; } }
+    let inc = GOODS.reduce((a, g) => a + stock[g].v, 0);
+    if (order && order.left > 0) { if (order.feast) inc += Math.min(order.left, stock[order.g].n) * Math.max(0, -swing[order.g]); order.left -= stock[order.g].n; if (order.left <= 0) { inc += bonus() * timesOf(order.feast); fame += T.fame.order; orderDone++; if (order.feast) feastDone++; } }
+    wait--;
     const town = ZONES.reduce((a, z) => a + T.town[z][o.town ? 5 : lv[z]], 0);
     const live = Math.max(0, bags + T.ranch.feed[lv.목장] - grown) * T.dock[lv.하역장] + bill;   // 농장에서 거둔 사료는 먹는 만큼만 값을 한다
     const due = w < T.start.free ? 0 : Math.round(debt * T.interest);   // 첫 달은 이자가 없다
@@ -216,7 +221,7 @@ function play(seed, opt) {
     if (o.tune && o.tune.at === w) { ps[0].tank = 3; const k = T.tank.mix[o.tune.mix]; larder[k] = Math.max(0, larder[k] - T.tank.need.tune[lv.배양조]); }   // 월 · 화 · 수
     log.push({ w: w + 1, inc, town, net, live, cheapest, bought, n: ps.length, debt, cash, fame, rank: rank(), orders, orderDone, s: ps[0].s, sk: Object.values(ps[0].sk).map(skillOf) });
   }
-  return { paid: paidAll, earn, cash, debt, late, sold, townSum, faints, wasted, orders, orderDone, log, lv, c: ps[0].c, m: ps[0].m, part: full / Math.max(1, days), low, feedDays: ateFeed / o.weeks, big: big / o.weeks };
+  return { paid: paidAll, feasts, feastDone, earn, cash, debt, late, sold, townSum, faints, wasted, orders, orderDone, log, lv, c: ps[0].c, m: ps[0].m, part: full / Math.max(1, days), low, feedDays: ateFeed / o.weeks, big: big / o.weeks };
 }
 
 module.exports = { play, skillOf };
@@ -375,12 +380,13 @@ function report() {
         check('나들이 (세 명 · ' + (care ? '대화' : '빨리 가기') + ') — 다 열면 판매가 3~15% 늘고, 자연 · 휴양도 32주 안에 본전', full > none * 1.03 && full < none * 1.15 && b.every((x) => x <= 32), '없이 ' + r0(none) + ' · 전망대만 ' + r0(start) + ' · 다 열면 ' + r0(full) + ' · 본전 자연 ' + r0(b[0]) + ' · 휴양 ' + r0(b[1]) + '주');
       }
     }],
-    ['9. 달력 (한 해) — 휴일 스무 날과 대목', () => {
+    ['9. 달력 (한 해) — 휴일 스무 날과 대목 주문', () => {
       const three = { weeks: 52, buy: 'none', people: 3, lv: { 정제실: 2, 창고: 2, 숙소: 2, 부엌: 1, 밭: 2, 목장: 1 } }, p1 = (a, b) => (a / b - 1) * 100, say = (x) => `${x >= 0 ? '+' : ''}${x.toFixed(1)}%`;
-      const list = [['한 명', { weeks: 52, buy: 'none' }], ['세 명', three], ['사람 먼저 키우는 판', { weeks: 52 }]].map(([n, o]) => { const no = avg({ ...o, cal: false }, earn); return [n, p1(avg(o, earn), no), p1(avg({ ...o, cal: 'plan' }, earn), no), p1(avg({ ...o, over: true }, earn), no)]; });
-      check('달력을 몰라도 손해가 아니다 — 달력 없는 판에 견줘 −1~+5%', list.every((x) => x[1] >= -1 && x[1] <= 5), list.map((x) => `${x[0]} ${say(x[1])}`).join(' · '));
-      check('미리 보고 준비하면 이득 — +3~9%, 그냥 지낸 쪽보다 낫다', list.every((x) => x[2] >= 3 && x[2] <= 9 && x[2] > x[1] + 1), list.map((x) => `${x[0]} ${say(x[2])}`).join(' · '));
+      const list = [['한 명 넉 달', { weeks: 16, buy: 'none' }], ['세 명 한 해', three], ['사람 먼저 키우는 한 해', { weeks: 52 }]].map(([n, o]) => { const no = avg({ ...o, cal: false }, earn); return [n, p1(avg(o, earn), no), p1(avg(o, earn), avg({ ...o, chase: true }, earn)), p1(avg({ ...o, over: true }, earn), no), avg(o, (r) => r.feastDone) / avg(o, (r) => r.feasts)]; });
+      check('쉬는 날이 스무 날이어도 손해가 아니다 — 달력 없는 판에 견줘 0~+7%', list.every((x) => x[1] >= 0 && x[1] <= 7), list.map((x) => `${x[0]} ${say(x[1])}`).join(' · '));
+      check('시세만 쫓기 대 주문까지 챙기기 — 챙기면 조금 낫지만 정답은 아니다(+1~9%)', list.every((x) => x[2] >= 1 && x[2] <= 9), list.map((x) => `${x[0]} ${say(x[2])}`).join(' · '));
       check('휴일마다 특근하는 것이 정답이 아니다', list.every((x) => x[3] < x[1] + 1), list.map((x) => `${x[0]} ${say(x[3])}`).join(' · '));
+      check('대목 주문 — 혼자면 반쯤, 식구가 있으면 거의 다 채운다', list[0][4] > 0.35 && list[0][4] < 0.75 && list[1][4] > 0.9 && list[2][4] > 0.85, list.map((x) => `${x[0]} ${Math.round(x[4] * 100)}%`).join(' · '));
     }],
   ];
 

@@ -312,7 +312,7 @@ function buildSchema(people, pics) {
     ...Object.entries(GOODS).flatMap(([job, g]) => {
       const on = (k) => MARKETS.filter((m) => m[k].includes(job)).map((m) => `market == ${Q(m.text)}`).join(' or '), w = T.goods[job].swing;
       return [
-        { id: `${g.v}_adj`, label: `${job} 시세`, expr: `((${on('up')}) ? ${w} : ((${on('down')}) ? ${-w} : 0)) + ${g.v}_lead` },   // 대목의 웃돈까지
+        { id: `${g.v}_adj`, label: `${job} 시세`, expr: `(${on('up')}) ? ${w} : ((${on('down')}) ? ${-w} : 0)` },
         { id: `${g.v}_worth`, label: `${job} 팔면`, expr: `(${g.val} > 0 ? ${g.val} : ${g.v} * ${T.goods[job].price[1]}) + ${g.v} * ${g.v}_adj`, format: '{v}cr' },   // 값이 0이면 보통 값 — 식수와 연료에 값이 없던 판(v1.46까지)에서 넘어온 것
       ];
     }),
@@ -320,13 +320,16 @@ function buildSchema(people, pics) {
     { id: 'rank', label: '등급 단계', expr: steps([...T.fame.at.keys()].reverse().map((k) => [T.fame.at[k], k]), 'fame') },
     { id: 'rank_name', label: '정제소 등급', expr: byLevel(T.fame.names.map(Q), 'rank') },
     { id: 'rank_next', label: '다음 등급까지', expr: `rank >= ${T.fame.at.length - 1} ? 0 : ${byLevel(T.fame.at.slice(1), 'rank')} - fame` },
-    { id: 'order_bonus', label: '주문 보너스', expr: `(${byLevel(T.fame.bonus, 'rank')} + ${byLevel(T.office, 'upg_office')}) * (lead_id == "harvest" ? 2 : 1)`, format: '{v}cr' },
+    { id: 'order_base', label: '보통 주문 보너스', expr: `${byLevel(T.fame.bonus, 'rank')} + ${byLevel(T.office, 'upg_office')}`, format: '{v}cr' },
+    { id: 'order_bonus', label: '주문 보너스', expr: `order_base * ${DAYS.feast.times('order_feast')}`, format: '{v}cr' },   // 대목 주문은 두 배
+    { id: 'order_ask', label: '새 주문의 보너스', expr: `order_next != ${Q(NONE)} ? order_base * ${DAYS.feast.times('feast_next')} : order_bonus`, format: '{v}cr' },
+    { id: 'order_floor', label: '대목 주문이 메워 주는 값', expr: `order_feast != "" ? max(0, 0 - ${byGood('order_good', (j, g) => `${g.v}_adj`, 0)}) : 0` },   // 시세가 내려가 있어도 평소 값
     { id: 'order_unit', label: '주문 단위', expr: byGood('order_good', (j, g) => Q(g.unit), '""') },
     { id: 'order_stock', label: '주문 품목 재고', expr: byGood('order_good', (j, g) => g.v, 0) },
     { id: 'order_due', label: '주문 기한', expr: `order_weeks <= 1 ? (${SUN} ? "오늘까지" : "이번 주 일요일까지") : (order_weeks == 2 ? "다음 주 일요일까지" : "다다음 주 일요일까지")` },
     { id: 'order_label', label: '납품 주문',
-      expr: `order_good == ${Q(NONE)} ? "없음" : (order_left > 0 ? ${byGood('order_good', (j) => Q(`${BUYERS[j]} — ${j}`), '""')} + " " + order_left + ${byGood('order_good', (j, g) => Q(g.unit), '""')} + " 남음, " + order_due + " (다 채우면 +" + order_bonus + "cr)" : order_good + " 주문을 다 채웠다")` },
-    { id: 'news', label: '소식', expr: `(market_next != "—" ? "다음 달 시세 " + market_next : "") + (market_next != "—" and order_next != ${Q(NONE)} ? " / " : "") + (order_next != ${Q(NONE)} ? "내일부터 새 납품 주문 — " + order_next + " " + ${byGood('order_next', (j, g) => Q(`${T.goods[j].order}${g.unit}`), '""')} + ", 2주 안" : "")` },
+      expr: `order_good == ${Q(NONE)} ? "없음" : (order_left > 0 ? (order_feast != "" ? ${DAYS.feast.name('order_feast')} + " 대목 · " : "") + ${byGood('order_good', (j) => Q(`${BUYERS[j]} — ${j}`), '""')} + " " + order_left + ${byGood('order_good', (j, g) => Q(g.unit), '""')} + " 남음, " + order_due + " (다 채우면 +" + order_bonus + "cr)" : order_good + " 주문을 다 채웠다")` },
+    { id: 'news', label: '소식', expr: `(market_next != "—" ? "다음 달 시세 " + market_next : "") + (market_next != "—" and order_next != ${Q(NONE)} ? " / " : "") + (order_next != ${Q(NONE)} ? "내일부터 " + (feast_next != "" ? ${DAYS.feast.name('feast_next')} + " 대목 주문 — " : "새 납품 주문 — ") + order_next + " " + ${byGood('order_next', (j, g) => Q(`${T.goods[j].order}${g.unit}`), '""')} + ", " + order_next_w + "주 안" + (feast_next != "" ? ", 보너스 두 배" : "") : "")` },
     ...Object.entries(GOODS).map(([job, g]) => ({ id: `${g.v}_cap`, label: `${job} 용량`, expr: byLevel(T.goods[job].store, 'upg_store') })),
     // ── 자급 ── 이번 주 남은 날의 식단을 차례로 따져 재료가 어디서 떨어지는지 미리 본다. 농장 담당이 거둘 몫과 토요일 수확은 안 센다
     { id: 'dow', label: '요일 번호', expr: COOK_DAYS.reduceRight((rest, d, i) => `(weekday == ${Q(d)} ? ${i + 1} : ${rest})`, '0') },
@@ -529,12 +532,14 @@ function buildSchema(people, pics) {
     { set: 'market_next', expr: `${SUN} ? "—" : market_next` },
     { set: 'order_good', expr: `(${SUN} and order_next != ${Q(NONE)}) ? order_next : order_good` },
     { set: 'order_left', expr: `(${SUN} and order_next != ${Q(NONE)}) ? ${orderQty('order_next')} : order_left` },
-    { set: 'order_weeks', expr: `${SUN} ? (order_next != ${Q(NONE)} ? ${T.order.every} : max(order_weeks - 1, 0)) : order_weeks` },
-    { set: 'order_next', expr: `${SUN} ? ${Q(NONE)} : order_next` },
+    { set: 'order_span', expr: `(${SUN} and order_next != ${Q(NONE)}) ? order_next_w : order_span` }, { set: 'order_feast', expr: `(${SUN} and order_next != ${Q(NONE)}) ? feast_next : order_feast` },
+    { set: 'order_weeks', expr: `${SUN} ? (order_next != ${Q(NONE)} ? order_span : max(order_weeks - 1, 0)) : order_weeks` },
+    { set: 'order_next', expr: `${SUN} ? ${Q(NONE)} : order_next` }, { set: 'feast_next', expr: `${SUN} ? "" : feast_next` },
     { set: 'news_roll', expr: `rand(1, ${MARKETS.length})` },
     { set: 'market_next', expr: `(${LAST_SUN_TOMORROW}) ? ${byRoll(MARKET_TEXTS, 'news_roll')} : market_next` },
     { set: 'news_roll', expr: `rand(1, ${GOOD_NAMES.length})` },
-    { set: 'order_next', expr: `(${ORDER_TOMORROW}) ? ${byRoll(GOOD_NAMES, 'news_roll')} : order_next` },
+    { set: 'feast_next', expr: `(${ORDER_TOMORROW} and ${DAYS.feast.due}) ? lead_next_id : feast_next` },   // 대목 — 축제 앞 일요일이 마감인 주문은 그 축제의 품목으로
+    { set: 'order_next', expr: `(${ORDER_TOMORROW}) ? ${DAYS.feast.good(byRoll(GOOD_NAMES, 'news_roll'))} : order_next` },
   ];
   const HAPPEN = buildEvents({ people, lead, iga, openAt: (name) => TOWN.openWhen(TOWN.LIST.find((p) => p.name === name)) });
   // 🏅 업적 — feats.js
@@ -595,8 +600,8 @@ function buildSchema(people, pics) {
       // 주문받은 품목이면 주문 몫부터 채운다 — 모르고 다 팔아서 주문을 놓치지 않게
       effects: [
         { set: 'deal_n', expr: `order_good == ${Q(job)} ? min(order_left, ${g.v}) : 0` },
-        { set: 'wk_sell', expr: `wk_sell + ${g.v}_worth` }, { set: 'wk_order', expr: `wk_order + ${BONUS}` },
-        { set: 'credits', expr: `credits + ${g.v}_worth + ${BONUS}` }, PRAISE,
+        { set: 'wk_sell', expr: `wk_sell + ${g.v}_worth + deal_n * order_floor` }, { set: 'wk_order', expr: `wk_order + ${BONUS}` },
+        { set: 'credits', expr: `credits + ${g.v}_worth + deal_n * order_floor + ${BONUS}` }, PRAISE,
         { set: 'order_left', expr: 'order_left - deal_n' },
         { set: g.v, expr: '0' }, { set: g.val, expr: '0' },
       ],
@@ -609,8 +614,8 @@ function buildSchema(people, pics) {
     effects: [
       { set: 'deal_n', expr: 'min(order_left, order_stock)' },
       { set: 'deal_val', expr: byGood('order_good', (j, g) => `round((${g.val} > 0 ? ${g.val} : ${g.v} * ${T.goods[j].price[1]}) * deal_n / max(${g.v}, 1))`, 0) },
-      { set: 'wk_sell', expr: `wk_sell + deal_val + deal_n * ${byGood('order_good', (j, g) => `${g.v}_adj`, 0)}` }, { set: 'wk_order', expr: `wk_order + ${BONUS}` },
-      { set: 'credits', expr: `credits + deal_val + deal_n * ${byGood('order_good', (j, g) => `${g.v}_adj`, 0)} + ${BONUS}` }, PRAISE,
+      { set: 'wk_sell', expr: `wk_sell + deal_val + deal_n * (${byGood('order_good', (j, g) => `${g.v}_adj`, 0)} + order_floor)` }, { set: 'wk_order', expr: `wk_order + ${BONUS}` },
+      { set: 'credits', expr: `credits + deal_val + deal_n * (${byGood('order_good', (j, g) => `${g.v}_adj`, 0)} + order_floor) + ${BONUS}` }, PRAISE,
       ...Object.entries(GOODS).flatMap(([j, g]) => [
         { set: g.val, expr: `max(0, ${g.val} - (order_good == ${Q(j)} ? deal_val : 0))` },
         { set: g.v, expr: `${g.v} - (order_good == ${Q(j)} ? deal_n : 0)` },
@@ -704,14 +709,14 @@ function buildSchema(people, pics) {
   // 이달 값 — 병마다 오르내림을 얹은 등급별 값
   const ORDER_QTY = orderQty('order_good'), PRICE_COLS = 'minmax(0,1.4fr) repeat(5,minmax(0,1fr))';
   const MARKET_TPL = boards(
-    `<div class="sct-bd sct-belt">${led('{lead_id != "" ? "🏮 " + lead_name + " — " + lead_say + " 　 " : ""}{news != "" ? "📮 " + news : "📈 이달 시세 " + market} 　 🚚 납품 주문 {order_label} 　 🏅 정제소 등급 {rank_name}', 'sct-led-run')}</div>`,
+    `<div class="sct-bd sct-belt">${led('{news != "" ? "📮 " + news : "📈 이달 시세 " + market} 　 🚚 납품 주문 {order_label} 　 🏅 정제소 등급 {rank_name}', 'sct-led-run')}</div>`,
     board('', row(PRICE_COLS, ['하나 값(cr)', '특급', '상급', '보통', '하급', '이달'].map((x) => `<span>${x}</span>`), 'sct-th')
       + Object.entries(GOODS).map(([j, g]) => row(PRICE_COLS, [led(`${GOOD_ICON[j]} ${j}`), ...[T.goods[j].best, ...T.goods[j].price].map((p, i) => led(`{${p} + ${g.v}_adj}`, i ? 'sct-c-ice' : 'sct-c-warn')),
         led(`{${g.v}_adj > 0 ? "▲" + ${g.v}_adj : (${g.v}_adj < 0 ? "▼" + abs(${g.v}_adj) : "―")}`, `{${g.v}_adj > 0 ? "sct-c-ok" : (${g.v}_adj < 0 ? "sct-c-bad" : "sct-c-dim")}`)])).join('')),
     cols(
       board('🚚 납품 주문', led(`{order_good == ${Q(NONE)} ? "없음" : order_good + " " + (${ORDER_QTY} - order_left) + "/" + ${ORDER_QTY}}`, 'sct-led-l sct-c-warn') + gauge(`order_good == ${Q(NONE)} ? 0 : ${ORDER_QTY} - order_left`, ORDER_QTY) + '<p>{order_label}</p>'),
       board('🏅 정제소 등급', led('{rank_name}', 'sct-led-l sct-c-ok') + `<p>명성 {fame}{rank_next > 0 ? " · 다음 등급까지 " + rank_next : " · 끝 등급"}</p><p>주문을 다 채우면 명성 +${T.fame.order}, 상급이나 특급이 나온 날 한 사람마다 +${T.fame.fine}. 등급이 오르면 주문 보너스가 ${T.fame.bonus.join(' → ')}cr로 커진다.</p>`)),
-    `<p>특급은 숙련도 ${SKILL.names[SKILL_LAST]}인 품목에서 상급 대신 가끔 나온다. 시세는 달마다, 주문은 2주마다 바뀐다. 일요일 아침에 미리 알리고 그날 밤부터 적용된다.</p>`);
+    `<p>특급은 숙련도 ${SKILL.names[SKILL_LAST]}인 품목에서 상급 대신 가끔 나온다. 시세는 달마다, 주문은 2주마다 바뀐다. 일요일 아침에 미리 알리고 그날 밤부터 적용된다. 축제 앞에는 그 축제에 쓸 대목 주문이 온다 — 보너스가 두 배고, 시세가 내려도 평소 값을 쳐준다.</p>`);
   const levelCost = (list, v) => byLevel(list, v);
   const onSunday = (more, label) => ({ requires: `${SUN} and relief_owed == 0${more ? ` and ${more}` : ''}`, ...(label ? { requiresLabel: `${label} · 구제 대출이 있으면 갚은 뒤에` } : {}) });
   // 🧬 배양조 앱 — 지금 탱크와 식구의 타고난 것을 위에, 고르는 칸을 아래에
@@ -790,7 +795,6 @@ function buildSchema(people, pics) {
         { when: `${SUN} and dues > 0`, text: '이번 주 낼 돈 {dues}cr{owed > 0 ? " — 이자 " + (interest_paid ? 0 : interest) + " · 공과금 " + owed : ""}', tab: 'shop', tone: 'bad' },
         { when: `not (${SUN}) and owed > 0`, text: '공과금 {owed}cr가 밀렸다 — 전력이 밤마다 떨어진다', tab: 'shop', tone: 'bad' },
         { when: 'feed < feed_need', text: '오늘 먹을 사료가 모자란다 — 시키면 내일 온다', tab: 'mail', tone: 'bad' },
-        { when: `${SUN} and lead_id != ""`, text: '🏮 {lead_name} — 오늘 장터에서 {lead_say}', tab: 'shop', tone: 'ok' },
         { when: 'eve_who != ""', text: '🎂 내일은 {day_next} — 좋아하는 것을 준비해 두기', tab: 'mail', tone: 'ok' },
         { when: 'parcel != ""', text: '📦 택배가 왔다 — {parcel}', tab: 'mail', tone: 'ok' },
         { when: 'lack_feed > 0 and feed >= feed_need', text: '사료 — 일요일까지 {lack_feed}포대 모자란다', tab: 'mail', tone: 'warn' },
@@ -914,7 +918,7 @@ function buildSchema(people, pics) {
           { set: 'news_roll', expr: `rand(1, ${MARKETS.length})` }, { set: 'market', expr: byRoll(MARKET_TEXTS, 'news_roll') },
           { set: 'news_roll', expr: `rand(1, ${GOOD_NAMES.length})` }, { set: 'order_good', expr: `elapsed < 7 ? start_job : ${byRoll(GOOD_NAMES, 'news_roll')}` },   // 첫 주문은 미리 맡긴 배합의 품목 — 시작 보너스이자 첫 목표 (유저 2026-12-24)
           { set: 'order_left', expr: orderQty('order_good') },
-          { set: 'order_weeks', expr: `${SUN} ? ${T.order.every + 1} : ${T.order.every}` },   // 일요일에 들어오면 그날은 안 센다
+          { set: 'order_weeks', expr: `${SUN} ? ${T.order.every + 1} : ${T.order.every}` }, { set: 'order_span', expr: 'order_weeks' }, { set: 'order_feast', expr: '""' }, { set: 'feast_next', expr: '""' },   // 일요일에 들어오면 그날은 안 센다
           { set: 'order_next', expr: Q(NONE) },   // 첫 턴부터 ⏩로 와서 토요일에 굴린 예고가 있으면 비운다 — 방금 온 주문을 그날 밤에 덮지 않게
         ] },
       ...HAPPEN.events,

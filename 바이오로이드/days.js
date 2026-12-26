@@ -9,7 +9,7 @@ const T = require('./numbers'), Y = T.year;
 const Q = JSON.stringify, iga = (name) => name + ((name.charCodeAt(name.length - 1) - 0xac00) % 28 > 0 ? '이' : '가');
 const GOODS = Object.keys(T.goods);
 
-// kind: festival 축제 · holiday 휴일 · small 작은 날. big = 큰 명절(사건으로 알리고 빨리 가기가 선다). lead = 대목 품목
+// kind: festival 축제 · holiday 휴일 · small 작은 날. big = 큰 명절(사건으로 알리고 빨리 가기가 선다). lead = 대목 품목(그 앞 일요일이 마감인 납품 주문이 이 품목으로 온다. 여럿이면 굴린다)
 const YEAR = [
   { id: 'sail', icon: '🚀', label: '항해자의 날', kind: 'holiday', month: 4, dom: 12, note: '옛 지구에서 첫 사람이 별로 나간 날', tell: '언덕에서 종이배에 불을 실어 띄우고, 저마다 가 보고 싶은 별을 말한다' },
   { id: 'seed', icon: '🌱', label: '파종제', kind: 'festival', month: 4, weekday: '토', nth: 3, note: '한 해 농사를 여는 날', tell: '이웃들이 씨앗을 나누고 서로의 밭에 물을 뿌려 준다', perks: ['다녀오면 오늘 밤 밭에서 두 배로 거둔다'] },
@@ -24,7 +24,7 @@ const YEAR = [
   { id: 'summer', icon: '🏖️', label: '여름 휴가', kind: 'holiday', month: 8, dom: 15, days: 3, note: '한여름의 사흘. 마을 전체가 느긋해진다', tell: '마을 전체가 느긋해져 그늘과 물가에서 하루를 보낸다' },
   { id: 'silence', icon: '🕯️', label: '침묵의 날', kind: 'holiday', month: 9, dom: 3, note: '통신이 끊긴 사흘을 버틴 해를 기린다', tell: '통신이 끊겼던 해를 기려 단말을 끄고 촛불을 켠다. 저녁이면 마을에 전깃불이 하나도 없다', perks: ['오늘은 전기비가 안 나온다'] },
   { id: 'moon', icon: '🌕', label: '온달절', kind: 'holiday', big: 1, month: 9, weekday: '목', nth: 2, days: 2, note: '고리 행성이 가장 둥글게 차는 밤. 흩어진 식구가 모인다', tell: '벨드라의 한가위. 고리 행성이 가장 둥글게 차는 밤이라, 흩어진 식구가 모여 햇곡식으로 빚은 떡을 나누고 밤늦게까지 하늘을 본다', perks: [`모두 기분 +${Y.big} 더`] },
-  { id: 'harvest', icon: '🌾', label: '수확제', kind: 'festival', big: 1, month: 9, weekday: '토', nth: 3, lead: GOODS, note: '한 해의 가장 큰 잔치. 거둔 것을 한 상에 올린다', tell: '한 해의 가장 큰 잔치. @P에 긴 상을 차리고 거둔 것을 이웃과 나눈다', perks: [`다녀오면 모두 기분 +${Y.harvest} 더`, '대목 동안 납품 주문의 웃돈이 두 배'] },
+  { id: 'harvest', icon: '🌾', label: '수확제', kind: 'festival', big: 1, month: 9, weekday: '토', nth: 3, lead: GOODS, note: '한 해의 가장 큰 잔치. 거둔 것을 한 상에 올린다', tell: '한 해의 가장 큰 잔치. @P에 긴 상을 차리고 거둔 것을 이웃과 나눈다', perks: [`다녀오면 모두 기분 +${Y.harvest} 더`] },
   { id: 'leap', icon: '✨', label: '도약의 날', kind: 'holiday', month: 10, dom: 4, note: '빛보다 빠른 배가 처음 별 사이를 건넌 날', tell: '밤이면 들판 너머로 불꽃이 오르고, 배가 지나간 자리라며 하늘을 손가락으로 긋는다' },
   { id: 'fair', icon: '🏆', label: '섹터 7 품평회', kind: 'festival', month: 10, weekday: '토', nth: 2, note: '이웃 마을까지 모여 올해 가장 좋은 것을 가린다', tell: '이웃 마을까지 모여 올해 가장 좋은 우유와 꿀과 술을 가린다', perks: [`창고에 ${Y.fair.need}개 넘게 있는 것 가운데 제일 좋은 품목이 나간다`, `상등품이 많을수록 등수가 오른다 — 명성과 상금(${Y.fair.prize.slice(0, 3).map((x) => `${x}`).join(' · ')}cr)`] },
   { id: 'mask', icon: '🎃', label: '가면의 밤', kind: 'small', month: 10, dom: 31, note: '가면을 쓰고 술집과 골목을 돌며 단것을 나누는 저녁', tell: '저녁이면 다들 가면을 쓰고 술집과 골목을 돌며 단것을 나눈다. 누가 누군지 모르는 척하는 것이 재미다', perks: ['오늘 건네는 간식은 효과가 두 배'] },
@@ -60,7 +60,7 @@ function buildDays({ people, int, Q1, SUN, square, goods }) {
   const all = (what, n) => people.map((p) => ({ set: `${p.id}_${what}`, expr: `${p.id}_in ? ${add(`${p.id}_${what}`, n, 100)} : ${p.id}_${what}` }));
   const KEY = '"" + year + day_id', once = (cond) => `(${cond}) and day_seen != ${KEY}`, seen = { set: 'day_seen', expr: KEY };
   const pickBy = (x, rows, other) => rows.reduceRight((rest, [k, e]) => `(${x} == ${Q(k)} ? ${e} : ${rest})`, other);
-  const LEADS = YEAR.filter((d) => d.lead), leadGoods = (d) => (d.lead.length > 1 ? '다섯 품목' : d.lead[0]);
+  const LEADS = YEAR.filter((d) => d.lead);
 
   // ── 달력 ──
   const calendar = {
@@ -68,7 +68,8 @@ function buildDays({ people, int, Q1, SUN, square, goods }) {
     marks: [
       { id: 'my_day', icon: '🎉', label: '내 생일', called: '매니저의 생일', kind: 'birthday', on: 'my_birth', note: '식구들이 며칠 전부터 몰래 무언가를 준비한다', tell: '식구들이 며칠 전부터 몰래 준비한 것을 꺼낸다. 누가 무엇을 준비했는지 그 사람답게 그려라', perks: [`모두 기분 +${Y.mine}`, '식구들이 케이크를 준비한다'] },
       ...YEAR.map(({ lead, big, ...d }) => ({ ...d, ...(d.kind === 'holiday' ? { perks: ['유급 휴일 — 한 사람에 {holiday_pay}cr', ...(d.perks || [])] } : {}), tell: d.tell.replace('@P이', `{${square} ? "광장이" : "마을 중심가가"}`).replace('@P', `{${square} ? "광장" : "마을 중심가"}`), ...(d.kind === 'holiday' ? { skip: '일' } : {}),
-        ...(lead ? { lead: { label: `${lead.length > 1 ? '명절' : lead[0]} 대목`, weekday: '일', count: 2, note: `일요일 장터에서 ${lead.length > 1 ? '다섯 품목' : lead[0]}에 웃돈`, peak: '웃돈', short: lead.length > 1 ? '다섯 품목' : lead[0] } } : {}) })),
+        ...(lead ? { lead: { label: `${lead.length > 1 ? d.label : lead[0]} 대목`, icon: '🏮', weekday: '일', count: 1, only: true, short: lead.length > 1 ? '대목' : `${lead[0]} 대목`,
+          note: `${lead.length > 1 ? '이날까지 내는 납품 주문은 보너스 두 배. 품목은 두세 주 전에 알린다' : `이날까지 내는 납품 주문이 ${lead[0]}로 온다. 보너스 두 배`}, 시세가 내려도 평소 값` } } : {}) })),
       { id: 'year', icon: '🏭', label: '인수 기념일', kind: 'small', on: 'took', first: '정제소를 맡은 날', note: '정제소를 맡은 지 {n}년이 됐다', tell: '정제소를 맡은 지 {n}년째 되는 날이다. 첫날의 이야기를 꺼내기 좋다', perks: [`모두 기분 +${Y.year}`] },
       ...people.flatMap((p) => [
         { id: `birth_${p.id}`, icon: '🎂', label: `${p.name} 생일`, called: `${p.name}의 생일`, kind: 'birthday', on: `${p.id}_birth`, first: `${p.name} 탄생`, when: `${p.id}_in`, note: '배양조에서 깨어난 날이 돌아왔다', tell: `${iga(p.name)} 배양조에서 깨어난 날이 돌아왔다`, perks: ['오늘 건네는 물건은 효과가 두 배'] },
@@ -95,6 +96,7 @@ function buildDays({ people, int, Q1, SUN, square, goods }) {
     { id: 'plans', label: '약속', type: 'list', init: [], maxItems: 12, itemMaxLength: 40, ...Q1, desc: '이야기에서 **날을 정한** 약속만 "무엇 @+며칠 뒤"로 더한다(예: 온천 가기 @+3). 날을 안 정했거나 이미 있는 약속이면 적지 마라. 지난 것은 시스템이 지운다.' },
     text('my_birth', '매니저 생일'), text('took', '정제소를 맡은 날', '2187-04-01'), text('day_seen', '알린 날'), int('my_seen', '생일을 챙긴 해', 0, 0, 99999, Q1),
     { id: 'over', label: '휴일 특근', type: 'bool', init: false, ...Q1 },
+    text('order_feast', '주문한 축제'), text('feast_next', '다음 주문의 축제'), int('order_span', '주문 받은 일요일 수', T.order.every, 1, T.order.every + 1, Q1),   // 대목 주문 — schema.js의 NEWS가 굴린다
     text('fair_item', '품평회에 낸 것'), int('fair_place', '품평회 등수', 0, 0, 4, Q1),
     int('yr_in', '올해 수입', 0, -9999999, 99999999, Q1), int('yr_out', '올해 지출', 0, 0, 99999999, Q1), int('yr_best', '올해 가장 많이 번 주', 0, 0, 9999999, Q1), int('yr_off', '올해 쉰 휴일', 0, 0, 366, Q1),
   ];
@@ -106,8 +108,11 @@ function buildDays({ people, int, Q1, SUN, square, goods }) {
     { id: 'holiday', label: '오늘 휴일', expr: 'day_kind == "holiday" and not over' },
     { id: 'holiday_pay', label: '휴일 수당', expr: Y.holiday.pay.slice(1).reduceRight((rest, v, i) => `(rank == ${i + 1} ? ${v} : ${rest})`, String(Y.holiday.pay[0])), format: '한 사람에 {v}cr' },
     { id: 'overtime', label: '오늘 특근', expr: `day_kind == "holiday" and over and not (${SUN})` },
-    ...Object.keys(goods).map((j) => ({ id: `${goods[j].v}_lead`, label: `${j} 대목 웃돈`, expr: `(${LEADS.filter((d) => d.lead.includes(j)).map((d) => `lead_id == ${Q(d.id)}`).join(' or ')}) ? ${Y.lead[j]} : 0` })),
-    { id: 'lead_say', label: '대목', expr: pickBy('lead_id', LEADS.map((d) => [d.id, Q(`${leadGoods(d)}에 웃돈 — ${d.label}까지`)]), '""') },
+    // 대목 주문 — 예고가 와 있으면 그것을, 아니면 지금 주문을 말한다
+    { id: 'feast_now', label: '대목 주문의 축제', expr: `order_next != "없음" ? feast_next : order_feast` },
+    { id: 'feast_name', label: '대목', expr: pickBy('feast_now', LEADS.map((d) => [d.id, Q(d.label)]), '""') },
+    { id: 'feast_done', label: '낸 대목', expr: pickBy('order_feast', LEADS.map((d) => [d.id, Q(`${d.label} 대목 ▸ 보너스 두 배`)]), '""') },   // 송장의 띠 — 일요일에는 다음 예고와 겹쳐 있어 지금 주문만 본다
+    { id: 'order_next_w', label: '다음 주문의 기한', expr: `feast_next != "" and lead_next_id == feast_next ? clamp(round(lead_next_in / 7), 1, ${T.order.every + 1}) : ${T.order.every}` },
     { id: 'next_day', label: '다음 날', expr: 'day_id != "" ? "오늘 " + day_name : (day_next_in < 999 ? day_next + " " + day_next_in + "일 뒤" : "")' },
     ...people.map((p) => ({ id: `${p.id}_bday`, label: `${p.name} 축하할 날`, expr: `has(day_ids, ${Q(`birth_${p.id}`)}) or has(day_ids, ${Q(`d100_${p.id}`)})` })),
     // 내일이 누구의 날인가 — 다른 식구가 전날 귀띔한다
@@ -170,14 +175,19 @@ function buildDays({ people, int, Q1, SUN, square, goods }) {
   ];
 
   const notices = [
-    { id: 'lead', room: 'coop', when: 'lead_id != ""', key: 'lead_id', go: 'cal', title: '{lead_name} 시작', text: `{lead_say}\n일요일 장터에서 값이 오릅니다. 창고에 모아 두셨다가 내십시오.{lead_id == "harvest" ? "\\n이번 대목에는 납품 주문의 웃돈도 두 배입니다." : ""}` },
     ...(people.length > 1 ? people.map((p) => ({ id: `${p.id}_eve`, room: p.id, when: `eve_from == ${Q(p.name)}`, key: 'eve_who', go: 'mail', text: p.eve || '내일은 {day_next}. 좋아하는 것을 하나 준비해 두면 좋겠다.' })) : []),
   ];
 
   const tab = { id: 'cal', label: '달력', icon: '🗓️', panel: 'calendar', sub: '{next_day}', actions: ['over_set'],
     actionInfo: { over_set: { title: '휴일 특근', note: `{over ? "걸어 뒀다 — 다음 휴일 하루는 평소처럼 일한다. 수당은 없고 그날 밤 모두 기분 −${-Y.over.mood}" : "휴일은 저절로 쉬고 수당이 나온다(한 사람에 " + holiday_pay + "cr). 급한 주문이 있을 때 걸어 두면 다음 휴일 하루만 평소처럼 일한다 — 수당이 없고 모두 기분 −${-Y.over.mood}"}`, button: '{over ? "특근 풀기" : "특근 걸기"}' } } };
 
-  return { calendar, vars, personVars, derived, actions, events, NIGHT, papers, notices, tab,
+  /** 대목 주문 — 내일(일요일) 새 주문이 나가는데 두세 주 안에 대목이 있으면 그 몫으로. 바로 내일이 대목이면 아니다 */
+  const feast = {
+    due: 'lead_next_in > 1 and lead_next_in <= 22', good: (roll) => pickBy('feast_next', LEADS.filter((d) => d.lead.length === 1).map((d) => [d.id, Q(d.lead[0])]), roll),
+    times: (v) => `(${v} != "" ? ${Y.feast} : 1)`, name: (v) => pickBy(v, LEADS.map((d) => [d.id, Q(d.label)]), '""'),
+  };
+
+  return { calendar, feast, vars, personVars, derived, actions, events, NIGHT, papers, notices, tab,
     onTurn: [{ list: 'plans', expire: 'elapsed' }], allow: [{ id: 'plans' }],
     born: (p) => ({ set: `${p.id}_birth`, expr: 'year + "-" + month + "-" + dom' }),
     line: '{day_say != "" or day_soon != "" or fair_say != "" ? "달력: " + (day_say != "" ? "오늘 " + day_say : "") + (fair_say != "" ? " · 품평회 " + fair_say : "") + (day_say != "" and day_soon != "" ? " / " : "") + (day_soon != "" ? "이레 안 " + day_soon : "") : ""}' };

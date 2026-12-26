@@ -84,7 +84,7 @@ FEAT.papers = { on: true, maker: '우유 가게', sound: true, items: [
 FEAT.papers.items.push({ id: 'morning', look: 'day', when: 'day_id != ""', key: 'day_id', title: '{day_name}', sub: '{day_note}', icon: '🌾', ink: 'red', fall: 'leaf', lamps: 'day_kind == "festival"' });
 FEAT.vars = [...FEAT.vars, { id: 'my_day', label: '내 생일', type: 'text', init: '04-05', quiet: true }, { id: 'born', label: '태어난 날', type: 'text', init: '2026-03-20', quiet: true }];
 FEAT.calendar = { label: '달력', icon: '📅', soon: 10, marks: [
-  { id: 'milk_day', label: '우유 축제', icon: '🥛', kind: 'festival', month: 4, weekday: '토', nth: 2, days: 2, skip: '일', when: 'gold >= 0', note: '광장', tell: '광장에서 축제', perks: ['우유값이 오른다 {gold}'], lead: { label: '축제 대목', weekday: '일', count: 2, note: '우유에 웃돈', peak: '웃돈', short: '우유' } },
+  { id: 'milk_day', label: '우유 축제', icon: '🥛', kind: 'festival', month: 4, weekday: '토', nth: 2, days: 2, skip: '일', when: 'gold >= 0', note: '광장', tell: '광장에서 축제', perks: ['우유값이 오른다 {gold}'], lead: { label: '축제 대목', weekday: '일', count: 2, note: '우유에 웃돈', peak: '웃돈', short: '우유', icon: '🏮', only: true } },
   { id: 'my', label: '내 생일', kind: 'birthday', on: 'my_day', called: '손님의 생일' }, { label: '장날', icon: '🧺', weekday: '일', nth: -1, mini: true }, { id: 'born_day', label: '앤 생일', kind: 'birthday', on: 'born', first: '앤 탄생' }, { id: 'hundred', label: '앤 100일', kind: 'birthday', on: 'born', plus: 100, lead: { label: '준비', days: 3 } }],
   counts: [{ label: '임대료', icon: '🧾', in: '3', every: 7, when: 'gold >= 0' }], picks: [{ var: 'my_day', label: '내 생일', icon: '🎂', year: false, when: 'gold >= 0' }], peek: { days: 3, icon: 'ahead == 0 ? "☀️" : ""' } };
 FEAT.party.tabs.push({ id: 'cal', label: '달력', icon: '📅', panel: 'calendar' });

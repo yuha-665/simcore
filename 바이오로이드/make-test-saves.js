@@ -80,11 +80,12 @@ const CASES = [
       const M = SC.require('messenger'), n = go.night(go.night(go.state)), v = M.appView(S, engine.outputPhase(S, engine.sendPhase(S, go.state, { rng: seededRng('save', 6) }).state, {}, {}, { rng: seededRng('save', 7) }).state), crew = S.schedule.crew.map((c) => c.id), did = crew.map((id) => n.vars[id + '_did']);
       return { ok: go.look(go.state, 'heads') === 8 && v.rooms.length === 12 && n.vars.ate === '콩 오믈렛' && did.every((x) => x !== '—' && x !== '정산날') && !J2(n.meta.pendingNotifies).includes('눈을 떴다'), say: `사람 ${go.look(go.state, 'heads')} · 톡방 ${v.rooms.length}개 · 월요일 ${did.join(' ')} · ${n.vars.ate}` };
     } }] : []),
-  // 달력 — 수확제 대목이 막 시작된 9월 2일 일요일. 내일은 침묵의 날, 열하루 뒤가 온달절 연휴, 이어서 수확제다
-  ...(S.vars.some((v) => v.id === 'c_in') ? [{ file: '17-달력-대목', day: 153, woke: true, vars: { ...LIVING, ...STOCK, ...NEWS, ...BILL, feed: 60, credits: 3200, wk_start: 3200, fame: 60, b_in: true, c_in: true, b_job: '꿀', c_job: '식수', upg_store: 2, upg_field: 2, town_life: 1, weather: '맑음', temp: 24 },
+  // 달력 — 9월 9일 일요일, 수확제 대목 주문의 마감. 시세는 내려가 있지만 대목이라 평소 값에 보너스가 두 배다. 나흘 뒤가 온달절 연휴, 이어서 수확제
+  ...(S.vars.some((v) => v.id === 'c_in') ? [{ file: '17-달력-대목', day: 160, woke: true, vars: { ...LIVING, ...STOCK, ...NEWS, ...BILL, feed: 60, credits: 3200, wk_start: 3200, fame: 60, b_in: true, c_in: true, b_job: '꿀', c_job: '식수', upg_store: 2, upg_field: 2, town_life: 1, weather: '맑음', temp: 24, market: '꿀 +4 · 술 +6 · 우유 −2 · 식수 −1', order_feast: 'harvest', order_next: '꿀' },
     want: (go) => {
       const C = SC.require('calendar'), v = C.calView(S, go.state, {}), k = go.look(go.state, 'lead_id'), y = C.yearView(S, go.state).months.flatMap((m) => m.items).filter((x) => x.type === 'holiday').reduce((a, x) => a + x.of, 0);
-      return { ok: k === 'harvest' && go.look(go.state, 'order_bonus') === 500 && y === 20 && v.strip.text.includes('침묵의 날 1일 뒤'), say: `${v.strip.text} · ${v.strip.note} · 휴일 ${y}일 · 주문 웃돈 ${go.look(go.state, 'order_bonus')}cr` };
+      const s = go.inst(go.state, 'deliver'), got = s.vars.credits - go.state.vars.credits;
+      return { ok: k === 'harvest' && go.look(go.state, 'order_bonus') === 500 && y === 20 && v.strip.text.includes('온달절 4일 뒤') && s.vars.order_left === 0 && got === 45 * 500 / 60 + 500, say: `${v.strip.text} · ${v.strip.note} · 휴일 ${y}일 · 우유 45병 납품 +${got}cr(보너스 ${go.look(go.state, 'order_bonus')})` };
     } },
   // 명절 앞날 — 9월 12일 수요일 저녁. 하루 마감을 누르면 온달절 아침의 일력이 나오고, 두 밤 뒤가 수확제다
   { file: '18-명절-앞날', day: 163, hour: 18, woke: true, vars: { ...LIVING, ...STOCK, ...NEWS, feed: 60, credits: 3200, fame: 60, b_in: true, c_in: true, b_job: '꿀', c_job: '식수', upg_store: 2, upg_field: 2, town_life: 1, weather: '맑음', temp: 22 },

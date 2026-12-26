@@ -18,10 +18,10 @@ const { itemExpiry, evaluate, truthy } = require('./expr');
 
 // ── 한 해의 날 (v1.65.0) — 설계: docs/design-달력.md ──
 //   marks의 새 칸: id · icon · kind · nth(그 달의 몇째 요일, -1 = 마지막) · days(며칠) · skip(이 요일이면 다음 날로) · on(날짜를 담은 글 변수) · plus(그날부터 며칠 뒤 한 번)
-//     · first(on의 바로 그날에 보일 이름) · when · tell(그날 메인 AI에게) · called(AI에게 줄 이름) · mini(칸 구석에 그림만) · perks(그날 달라지는 것 — 화면에만) · lead(앞에 걸치는 띠)
+//     · first(on의 바로 그날에 보일 이름) · when · tell(그날 메인 AI에게) · called(AI에게 줄 이름) · mini(칸 구석에 그림만) · perks(그날 달라지는 것 — 화면에만) · lead(앞에 걸치는 띠. only면 그 요일 하루씩만)
 //   id가 있는 날만 조건식(day_id …)과 메인 AI(day_say · day_soon)가 안다. 새 칸을 하나도 안 쓴 봇은 옛 달력 그대로다.
 const KINDS = ['festival', 'holiday', 'birthday', 'small'];
-const DAY_NAMES = ['day_id', 'day_ids', 'day_name', 'day_kind', 'day_no', 'day_note', 'day_icon', 'day_next', 'day_next_id', 'day_next_kind', 'day_next_in', 'lead_id', 'lead_name', 'day_say', 'day_soon'];
+const DAY_NAMES = ['day_id', 'day_ids', 'day_name', 'day_kind', 'day_no', 'day_note', 'day_icon', 'day_next', 'day_next_id', 'day_next_kind', 'day_next_in', 'lead_id', 'lead_name', 'lead_next', 'lead_next_id', 'lead_next_in', 'day_say', 'day_soon'];
 const NEW_KEYS = ['id', 'icon', 'kind', 'nth', 'days', 'skip', 'on', 'plus', 'first', 'when', 'tell', 'called', 'perks', 'lead', 'mini'];
 const CAPS = { MARKS: 160, DAYS: 14, LEAD: 60, SOON: 31, PEEK: 14, LINES: 5 };
 const NONE_AHEAD = 999;   // 다음 날이 없을 때의 day_next_in
@@ -79,6 +79,16 @@ function leadStart(cfg, lead, start) {
   const n = Math.round(Number(lead.days));
   return n >= 1 ? start - Math.min(n, CAPS.LEAD) : null;
 }
+/** 그날이 이 날의 대목인가. only = 띠가 아니라 그 요일 하루씩만 */
+const leadOn = (cfg, ev, d) => !!ev.lead && ev.lead[0] <= d && d <= ev.lead[1] && (ev.mk.lead.only !== true || (d < ev.start && cfg.weekdays[calAt(cfg, d).wd] === ev.mk.lead.weekday));
+/** today 다음에 오는 대목의 첫날 — 띠는 시작하는 날, only는 그 요일마다. 없으면 null */
+function leadNext(cfg, ev, today) {
+  if (!ev.lead) return null;
+  if (ev.mk.lead.only !== true) return ev.lead[0] > today ? ev.lead[0] : null;
+  for (let d = Math.max(today + 1, ev.lead[0]); d < ev.start; d++) if (leadOn(cfg, ev, d)) return d;
+  return null;
+}
+const leadName = (ev) => (filled(ev.mk.lead.label) ? ev.mk.lead.label.trim() : `${nameOf(ev)} 대목`);
 /**
  * [lo, hi]에 걸치는 날들 — when은 안 따진다. 차례는 시작하는 날, 같은 날이면 적은 순서.
  * → [{ i(marks 자리), mk, days: [절대일…], start, first?, n?, lead: [시작, 그날] | null }]
@@ -120,14 +130,15 @@ function dayValues(schema, vars, look) {
   const today = dayIdx(Number(vars?.[EPOCH_KEY] ?? cfg.startEpoch)), known = new Map();
   const on = (ev) => { if (!filled(ev.mk.when)) return true; if (!known.has(ev.i)) { let v = false; try { v = truthy(evaluate(ev.mk.when, look, null)); } catch { v = false; } known.set(ev.i, v); } return known.get(ev.i); };
   const all = yearAhead(schema, cfg, vars, today).filter((ev) => !ev.first), now = all.filter((ev) => ev.days.includes(today) && on(ev)).sort((a, b) => a.i - b.i);
-  const next = all.find((ev) => ev.start > today && on(ev)), lead = all.find((ev) => ev.lead && ev.lead[0] <= today && today <= ev.lead[1] && on(ev)), top = now[0];
+  const next = all.find((ev) => ev.start > today && on(ev)), lead = all.find((ev) => leadOn(cfg, ev, today) && on(ev)), top = now[0];
+  const ahead = all.map((ev) => [ev, leadNext(cfg, ev, today)]).filter(([ev, d]) => d != null && on(ev)).sort((a, b) => a[1] - b[1])[0];
   const put = (text, ev) => { try { return String(E().renderTemplate(say(text, ev), look)).trim(); } catch { return ''; } };
   const when = (d) => { const c = calAt(cfg, d); return `${c.m}월 ${c.d}일(${cfg.weekdays[c.wd]})`; };
   const plans = plansOf(schema, vars, today, cfg), soon = Math.max(0, Math.min(CAPS.SOON, Math.round(Number(schema.calendar.soon ?? 7)) || 0));
   return {
     day_id: top?.mk.id ?? '', day_ids: now.map((ev) => ev.mk.id), day_name: top ? nameOf(top) : '', day_kind: top?.mk.kind ?? '', day_no: top ? top.days.indexOf(today) + 1 : 0, day_note: top ? say(top.mk.note, top) : '', day_icon: top?.mk.icon ?? '',
     day_next: next ? nameOf(next) : '', day_next_id: next?.mk.id ?? '', day_next_kind: next?.mk.kind ?? '', day_next_in: next ? next.start - today : NONE_AHEAD,
-    lead_id: lead?.mk.id ?? '', lead_name: lead ? (filled(lead.mk.lead.label) ? lead.mk.lead.label.trim() : `${nameOf(lead)} 대목`) : '',
+    lead_id: lead?.mk.id ?? '', lead_name: lead ? leadName(lead) : '', lead_next: ahead ? leadName(ahead[0]) : '', lead_next_id: ahead?.[0].mk.id ?? '', lead_next_in: ahead ? ahead[1] - today : NONE_AHEAD,
     day_say: [...now.map((ev) => { const t = put(ev.mk.tell ?? ev.mk.note, ev); return `${calledOf(ev)}${ev.days.length > 1 ? `(${ev.days.length}일 연휴의 ${ev.days.indexOf(today) + 1}일째)` : ''}${t ? ` — ${t}` : ''}`; }), ...plans.filter((p) => p.day === today).map((p) => `약속 「${p.label}」`)].join(' / '),
     day_soon: soon ? [...all.filter((ev) => ev.start > today && ev.start <= today + soon && on(ev)).map((ev) => [ev.start, calledOf(ev)]), ...plans.filter((p) => p.day > today && p.day <= today + soon).map((p) => [p.day, `약속 「${p.label}」`])]
       .sort((a, b) => a[0] - b[0]).slice(0, CAPS.LINES).map(([d, n]) => `${when(d)} ${n}`).join(' · ') : '',
@@ -239,7 +250,7 @@ function monthView(schema, state, opts = {}) {
     for (const ev of [...evs].sort((a, b) => a.i - b.i)) {
       if (ev.mk.mini === true) { ev.days.forEach((d) => put(d, { kind: 'count', label: nameOf(ev), icon: ev.mk.icon ?? '' })); continue; }
       ev.days.forEach((d, i) => put(d, { kind: 'mark', type: ev.mk.kind ?? 'small', label: nameOf(ev), note: say(ev.mk.note, ev) || null, icon: ev.mk.icon ?? '', id: ev.first ? null : ev.mk.id ?? null, no: i + 1, of: ev.days.length, ...(Array.isArray(ev.mk.perks) && !ev.first ? { perks: ev.mk.perks.filter(filled).map((t) => { try { return String(E().renderTemplate(say(t, ev), look)).trim(); } catch { return t; } }).filter(Boolean) } : {}), ...(ev.first ? { first: true } : {}) }));
-      if (ev.lead) for (let d = Math.max(lo, ev.lead[0]); d <= Math.min(hi, ev.lead[1]); d++) if (!leads.has(d)) leads.set(d, { id: ev.mk.id ?? null, label: filled(ev.mk.lead.label) ? ev.mk.lead.label.trim() : `${nameOf(ev)} 대목`, name: nameOf(ev), head: d === ev.lead[0], tail: d === ev.lead[1], peak: filled(ev.mk.lead.weekday) && cfg.weekdays[calAt(cfg, d).wd] === ev.mk.lead.weekday, peakSay: ev.mk.lead.peak ?? '', note: ev.mk.lead.note ?? '' });
+      if (ev.lead) for (let d = Math.max(lo, ev.lead[0]); d <= Math.min(hi, ev.lead[1]); d++) if (!leads.has(d) && leadOn(cfg, ev, d)) leads.set(d, { id: ev.mk.id ?? null, label: leadName(ev), name: nameOf(ev), ...(filled(ev.mk.lead.icon) ? { icon: ev.mk.lead.icon } : {}), ...(ev.mk.lead.only === true ? { only: true } : {}), head: ev.mk.lead.only === true || d === ev.lead[0], tail: ev.mk.lead.only === true || d === ev.lead[1], peak: filled(ev.mk.lead.weekday) && cfg.weekdays[calAt(cfg, d).wd] === ev.mk.lead.weekday, peakSay: ev.mk.lead.peak ?? '', note: ev.mk.lead.note ?? '' });
     }
     for (const k of Array.isArray(c.counts) ? c.counts : []) {
       if (!isObj(k) || !filled(k.label) || !yes(k.when)) continue;
@@ -308,7 +319,7 @@ function calView(schema, state, { ym = null, dom = null } = {}) {
   const v = dayValues(schema, state.vars, E().makeLookup(schema, state.vars)), t = month.todayDay ?? 0, c = calendarConfig(schema), cells = month.cells;
   const sel = cells.find((x) => x.dom === dom) ?? cells.find((x) => x.today) ?? cells.find((x) => x.marks.some((m) => m.type)) ?? cells[0];
   const top = v?._top, next = v?._next, lead = v?._lead, icon = (ev) => (ev?.mk.icon ? `${ev.mk.icon} ` : '');
-  const strip = top || next ? { text: top ? `${icon(top)}${nameOf(top)} — 오늘` : `${icon(next)}${nameOf(next)} ${v.day_next_in}일 뒤`, note: lead ? `지금 ${v.lead_name}${filled(lead.mk.lead.note) ? ` — ${lead.mk.lead.note}` : ''}` : say((top ?? next).mk.note, top ?? next) } : null;
+  const strip = top || next ? { text: top ? `${icon(top)}${nameOf(top)} — 오늘` : `${icon(next)}${nameOf(next)} ${v.day_next_in}일 뒤`, note: lead ? `${lead.mk.lead.only === true ? '오늘' : '지금'} ${v.lead_name}${filled(lead.mk.lead.note) ? ` — ${lead.mk.lead.note}` : ''}` : say((top ?? next).mk.note, top ?? next) } : null;
   const kinds = [...new Set(marksOf(c).filter((m) => isNew(m) && m.mini !== true).map((m) => m.kind ?? 'small'))], minis = marksOf(c).filter((m) => m.mini === true);
   return { month, today: t, sel, strip, picks: picksFor(schema, state, { year: month.year, month: month.month, dom: sel.dom }), kinds, hasLead: marksOf(c).some((m) => m.lead), counts: [...new Map([...(c.counts || []), ...minis].filter(isObj).map((k) => [k.label, { label: k.label, icon: k.icon ?? '' }])).values()] };
 }
@@ -400,7 +411,7 @@ function validateDays(schema, { varById, allIds, err, warn, checkExpr, checkTemp
     expr(m.when, `${at}.when`);
     if (filled(m.tell)) checkTemplateRefs(m.tell.replace(/\{n\}/g, ''), `${at}.tell`, ids, err);
     if (m.tell != null && m.id == null) warn(`${at}.tell`, 'id가 없는 날은 AI에게 안 가요 — id를 적어 주세요');
-    if (m.lead != null) { if (!isObj(m.lead)) err(`${at}.lead`, 'lead는 { label, weekday, count } 나 { label, days } 예요'); else { for (const k of ['label', 'short', 'note', 'peak']) text(m.lead[k], `${at}.lead.${k}`); day(m.lead.weekday, `${at}.lead.weekday`); whole(m.lead.count, `${at}.lead.count`, 1, 8, '몇 번 앞은'); whole(m.lead.days, `${at}.lead.days`, 1, CAPS.LEAD, '며칠 앞은'); if (m.lead.weekday == null && m.lead.days == null) err(`${at}.lead`, '언제부터인지가 없어요 — weekday와 count, 또는 days를 적어요'); } }
+    if (m.lead != null) { if (!isObj(m.lead)) err(`${at}.lead`, 'lead는 { label, weekday, count } 나 { label, days } 예요'); else { for (const k of ['label', 'icon', 'short', 'note', 'peak']) text(m.lead[k], `${at}.lead.${k}`); day(m.lead.weekday, `${at}.lead.weekday`); whole(m.lead.count, `${at}.lead.count`, 1, 8, '몇 번 앞은'); whole(m.lead.days, `${at}.lead.days`, 1, CAPS.LEAD, '며칠 앞은'); if (m.lead.only != null && typeof m.lead.only !== 'boolean') err(`${at}.lead.only`, 'only는 true/false예요'); else if (m.lead.only === true && m.lead.weekday == null) err(`${at}.lead.only`, 'only는 어느 요일인지가 있어야 해요 — weekday를 적어요'); if (m.lead.weekday == null && m.lead.days == null) err(`${at}.lead`, '언제부터인지가 없어요 — weekday와 count, 또는 days를 적어요'); } }
   });
   if (Array.isArray(c.marks) && c.marks.length > CAPS.MARKS) err(`${P}.marks`, `날은 ${CAPS.MARKS}개까지예요`);
   whole(c.soon, `${P}.soon`, 0, CAPS.SOON, '며칠 앞까지는');

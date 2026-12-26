@@ -201,7 +201,7 @@ const SPEC = {
       '- 명절 · 축제 · 휴일 · 생일처럼 **그날 무슨 일이 일어나는 날**은 `marks`에 `id`(영문)와 `kind`("festival" · "holiday" · "birthday" · "small")를 같이 적으세요. `id`가 있어야 조건식과 메인 AI가 그날을 압니다. `icon` · `note`(화면 설명) · `tell`(그날 AI에게 갈 한 줄) · `perks`(그날 달라지는 것 — 보여 주기만)도 있습니다.',
       '- 날짜: `month`+`dom`은 매년, `month`+`weekday`+`nth`는 "9월 셋째 토요일"(`nth: -1`은 마지막). `days`는 며칠 이어지나, `skip: "일"`은 그 요일에 걸리면 다음 날로(대체 휴일).',
       '- 조건식: `day_id == "harvest"`(오늘) · `day_kind` · `day_no`(연휴 며칠째) · `day_next` · `day_next_in`(며칠 뒤) · `has(day_ids, "…")`(한 날에 둘이 겹칠 수 있으면). 그날의 일은 있던 기계로 만드세요 — `rules.events`의 `when`, 액션의 `when`, 하루 닫기의 식. **날만 적으면 표시뿐이고 아무 일도 안 일어납니다.**',
-      '- `lead`는 그날 앞의 기간(대목 · 준비 기간): `{ "label": "명절 대목", "weekday": "일", "count": 2 }`는 앞의 일요일 두 번부터. 조건식은 `lead_id == "harvest"`. 미리 보고 준비하는 재미가 달력을 펼치게 합니다.',
+      '- `lead`는 그날 앞의 기간(대목 · 준비 기간): `{ "label": "명절 대목", "weekday": "일", "count": 2 }`는 앞의 일요일 두 번부터. 조건식은 `lead_id == "harvest"`. `"only": true`면 띠 없이 그 요일 하루씩만(긴 띠가 무엇을 하라는 것인지 헷갈리면). 앞날은 `lead_next_id` · `lead_next_in`(며칠 뒤, 없으면 999)으로 읽어 미리 주문이나 소식을 보냅니다.',
       '- 날짜가 정해져 있지 않은 날은 글 변수에: `"on": "ann_birth"`(값 "2026-05-13" — 그해부터 해마다, "05-13" — 해마다). `"plus": 100`이면 그날부터 100일째 한 번. 태어난 순간 효과로 `year + "-" + month + "-" + dom`을 넣으면 생일이 저절로 적힙니다(`time.expose`에 셋이 있어야 합니다).',
       '- 유저가 정할 날은 `picks`: `[{ "var": "my_birthday", "label": "내 생일", "icon": "🎂" }]`와 그 변수를 `on`으로 읽는 날 하나. AI에게는 `called`의 이름이 갑니다("내 생일" → "주인공의 생일").',
       '- 메인 AI에게는 `promptState.template`에 `{day_say}`(오늘)와 `{day_soon}`(며칠 안)을 넣어야 갑니다. 태블릿 봇이면 `party.tabs`에 `{ "panel": "calendar" }` 앱을, 그날 아침을 크게 알리려면 `papers`에 `look: "day"`(일력) 한 장을 `"when": "day_id != \\"\\"", "key": "day_id"`로 두세요.',

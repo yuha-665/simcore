@@ -94,10 +94,10 @@ console.log('── 잘린 JSON 구제');
 
 console.log('── 어댑터 배선');
 {
-  ck('상한 = max(400, auxOutputBudget)', src.includes('let auxCap = Math.max(400, engine.auxOutputBudget(schema, session.current, seenText));'), '');
+  ck('상한 = max(400, auxOutputBudget)', src.includes('let auxCap = Math.max(400, engine.auxOutputBudget(schema, state, seenText));'), '');
   ck('얹힘(상점 첫 입고 등)은 그 위에 더한다', src.includes("if (auxPrompt.includes('시스템 상점 첫 입고')) auxCap += 2400;"), '');
   ck('잘린 응답은 상태줄·콘솔에 ⚠', src.includes('r.auxParsed?.truncated') && src.includes('보조 응답이 출력 상한에 잘려 완성된 항목만 반영'), '');
-  ck('파싱 실패 재시도는 긴 원문이면 상한 곱절', src.includes('const retryCap = auxText.length > 200 ? auxCap * 2 : auxCap;'), '');
+  ck('파싱 실패 재시도는 긴 원문이면 상한 곱절', src.includes('const retryCap = text.length > 200 ? cap * 2 : cap;'), '');
   ck('지연 경로도 잘림을 알린다', src.includes("if (parsed.truncated) console.log('[simcore] 지연 응답 잘림"), '');
   ck('parseAuxResponse가 truncated를 올린다', src.includes('truncated: obj.__truncated === true'), '');
   ck('클램프는 요청분×2 + 추론 예산 (Gemini는 thinking이 maxOutputTokens 안)', src.includes('auxCaps.set(capId, Math.max(1000, (Number(maxTokens) || 0) * 2) + AUX_THINK_CAP);'), '');

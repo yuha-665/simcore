@@ -315,8 +315,13 @@ function mainInjectionText(schema, lookup) {
   if ((schema?.assets?.by ?? 'aux') !== 'main') return '';
   const packs = openPacks(schema, lookup);
   if (!packs.length) return '';
-  const out = ['[Image tags] You may insert image tags in the narration.',
-    'Compose tag names ONLY from the values below. If unsure a combination exists, omit the tag entirely.'];
+  // "넣어도 된다"로 시작하면 모델이 통째로 건너뛰는 응답이 가끔 나온다 (유저 실기 2026-12-24 — 여섯 명 장면, 대사 18줄에 0장). 한 번 빠지면
+  // 다음 응답이 그걸 본받는다(콜드 스타트). 쓰임새(usage)를 적은 봇은 그 자리에 매번 넣으라고 한다 (v1.55.0)
+  const out = [packs.some((p) => p.usage)
+    ? '[Image tags] Insert image tags in the narration wherever a pack\'s "use for" note calls for one — in every reply, even if an earlier reply had none.'
+    : '[Image tags] You may insert image tags in the narration.',
+    'Compose tag names ONLY from the values below and never invent one. If no value fits, use the one marked (default); if none is marked, omit the tag.'];
+  const told = new Map();   // 긴 목록은 한 번만 — 여섯 명이 같은 표정 목록을 쓰면 여섯 벌이 실려 지시가 묻혔다 (14,000자 중 12,500자)
   for (const p of packs) {
     // ⚠ 구분자 좌우에 공백을 덧대는 건 sep이 눈에 보이는 문자일 때만 (v1.5.4).
     // sep=' '인 팩을 ` ${sep} `로 이으면 포맷 줄이 "who   outfit   [emo]" — 세 칸짜리
@@ -328,7 +333,9 @@ function mainInjectionText(schema, lookup) {
     out.push(`- pack "${p.id}": format ${p.format} · name = ${order}`);
     if (p.usage) out.push(`  use for: ${p.usage}`); // 쓰임새 — 팩이 여럿일 때 선택 기준 (v0.88)
     for (const s of p.slots || []) {
-      out.push(`  ${s.id}${s.optional ? ' (optional)' : ''}: ${(s.values || []).join(', ')}`);
+      const list = (s.values || []).join(', '), key = s.id + '\n' + list, seen = list.length > 60 ? told.get(key) : null;
+      if (!told.has(key)) told.set(key, p.id);
+      out.push(`  ${s.id}${s.optional ? ' (optional)' : ''}${s.fallback != null && (s.values || []).includes(s.fallback) ? ` (default: ${s.fallback})` : ''}: ${seen ? `same list as pack "${seen}"` : list}`);
     }
     if (p.chars && p.chars.length) out.push(`  for characters: ${p.chars.join(', ')}`);
   }
@@ -439,6 +446,92 @@ function auxImageSpec(schema, lookup) {
   return { instruction: lines.join('\n'), whoValues, slotIds: [...slotVals.keys()] };
 }
 
+// ── 빠진 그림 채우기 (v1.55.0, assets.fill) ─────────────────
+// 본문 AI가 그림을 고르는 봇(by: 'main')에서 태그가 통째로 빠진 응답이 가끔 온다. VN 무대는 인물 · 이름표 · 간격을 그 태그로 세우니 화면이 맨글이 되고,
+// 다음 응답이 그걸 본받아 계속 빠진다. 어차피 매 턴 부르는 보조에게 **대사 번호마다 누구 · 무슨 표정인지**만 묻고, 이름 조합과 자리는 여기서 정한다.
+// 번호는 서사에서 다시 세면 똑같이 나온다 — 인용(앵커)처럼 못 찾는 일이 없다.
+const SAID_RE = /^[ \t]*["“”「『]/;
+const FILL_MAX = 40;
+
+/** 켜져 있나 — VN 봇은 안 적어도 켜짐, 다른 봇은 fill: true일 때만 */
+function fillOn(schema) {
+  const A = schema?.assets;
+  return !!A && A.by === 'main' && (A.packs?.length ?? 0) > 0 && (typeof A.fill === 'boolean' ? A.fill : schema.vn?.on === true);
+}
+
+/** 대사로 시작하는 줄들 → [{ at, text, tagged }]. 울타리 코드와 <쪽지> 안은 뺀다 */
+function saidLines(text, ends) {
+  const out = [];
+  let at = 0, fence = false, memo = null;
+  for (const line of String(text ?? '').split('\n')) {
+    const t = line.trim();
+    if (/^(```|~~~)/.test(t)) fence = !fence;
+    else if (!fence) {
+      const open = /^<([a-zA-Z][\w-]*)>$/.exec(t);
+      if (memo) { if (t === `</${memo}>`) memo = null; } else if (open && text.includes(`</${open[1]}>`, at)) memo = open[1];
+      else if (SAID_RE.test(line)) out.push({ at, text: t, tagged: ends.has(text.slice(0, at).trimEnd().length) });
+    }
+    at += line.length + 1;
+  }
+  return out;
+}
+
+/** 이 응답에 물을 것 — { lines: [{ n, at, text }], people: Map(인물 → { pack, asks, fixed }), groups } 또는 null(멀쩡하거나 해당 없음) */
+function fillAsk(schema, lookup, narrative) {
+  if (!fillOn(schema) || !narrative) return null;
+  const text = String(narrative), ends = new Set();
+  let tags = 0;
+  for (const { re } of require('./vn').tagPatterns(schema.assets.packs)) for (const m of text.matchAll(re)) { const e = m.index + m[0].length; if (!ends.has(e)) { ends.add(e); tags++; } }
+  const said = saidLines(text, ends);
+  if (!said.length || tags >= Math.max(1, said.length * 0.25)) return null;   // 유저 대사가 섞여 있어 보통 절반쯤만 붙는다 — 넷에 하나도 안 되면 빠뜨린 것
+  const people = new Map(), groups = new Map();
+  for (const who of new Set(openPacks(schema, lookup).flatMap((p) => packChars(p)))) {
+    const cands = routePacks(schema, who, lookup), rest = (p) => (p.slots || []).filter((s) => s.id !== 'who');
+    const pack = cands.find((p) => rest(p).every((s) => s.optional || s.fallback != null || (s.values || []).length === 1)) || cands[0];
+    if (!pack) continue;
+    const asks = rest(pack).filter((s) => !s.optional && (s.values || []).length > 1), key = JSON.stringify(asks.map((s) => [s.id, s.values]));
+    people.set(who, { pack, asks, fixed: Object.fromEntries(rest(pack).filter((s) => (s.values || []).length === 1 && !s.optional).map((s) => [s.id, s.values[0]])) });
+    if (!groups.has(key)) groups.set(key, { who: [], asks });
+    groups.get(key).who.push(who);
+  }
+  const lines = said.filter((l) => !l.tagged).slice(0, FILL_MAX).map((l, i) => ({ n: i + 1, ...l }));
+  return people.size && lines.length ? { lines, people, groups: [...groups.values()] } : null;
+}
+
+/** 보조 프롬프트에 얹는 글 — 빠진 것이 없으면 '' */
+function fillInstruction(schema, lookup, narrative) {
+  const q = fillAsk(schema, lookup, narrative);
+  if (!q) return '';
+  const names = schema.vn?.names || {}, call = (w) => (typeof names[w] === 'string' && names[w] !== w ? `${w} = ${names[w]}` : w);
+  const cut = (t) => (t.length > 70 ? t.slice(0, 70) + '…' : t);
+  return [
+    `- 이번 서사는 대사 위에 붙을 그림이 빠졌다. 아래 번호의 대사마다 말한 사람과 그 표정을 최상위(changes 바깥) "faces" 배열에 적어라: [[번호, "인물", ${q.groups[0].asks.map((s) => `"${s.id}"`).join(', ') || '…'}], …]. 앞뒤 서술로 누가 말했는지 정한다. 아래 인물이 아닌 사람(유저 포함)의 대사와 누구 말인지 모르겠는 대사는 빼라.`,
+    ...q.groups.map((g) => `  인물 ${g.who.map(call).join(' · ')}${g.asks.map((s) => ` / ${s.id}: ${(s.values || []).join(', ')}`).join('')}`),
+    ...q.lines.map((l) => `  ${l.n}. ${cut(l.text)}`),
+  ].join('\n');
+}
+
+/** 보조가 적어 온 faces → 태그를 끼운 글. 대사 바로 윗줄 — 본문 AI가 제대로 썼을 때와 같은 모양이다. 반환 { text, placed } */
+function placeFaces(schema, lookup, content, faces, assetSet) {
+  const same = { text: content, placed: 0 }, q = Array.isArray(faces) ? fillAsk(schema, lookup, content) : null;
+  if (!q) return same;
+  const low = (x) => String(x ?? '').trim().toLowerCase(), names = Object.entries(schema.vn?.names || {});
+  const whoOf = (x) => [...q.people.keys()].find((w) => low(w) === low(x)) ?? names.find(([w, n]) => q.people.has(w) && low(n) === low(x))?.[0];
+  const at = new Map();
+  for (const f of faces) {
+    const row = Array.isArray(f) ? f : f && typeof f === 'object' ? [f.n, f.who] : null;
+    const line = row && q.lines.find((l) => l.n === Number(row[0])), who = row && whoOf(row[1]);
+    if (!line || !who || at.has(line.at)) continue;
+    const { pack, asks, fixed } = q.people.get(who), choice = { ...fixed, who };
+    asks.forEach((s, i) => { const v = Array.isArray(f) ? row[i + 2] : f[s.id]; choice[s.id] = (s.values || []).find((x) => low(x) === low(v)) ?? s.fallback ?? s.values[0]; });
+    const hit = resolveInPack(pack, choice, assetSet);
+    if (hit) at.set(line.at, renderTag(pack, hit.name, hit.used));
+  }
+  let text = content;
+  for (const [i, tag] of [...at].sort((a, b) => b[0] - a[0])) text = text.slice(0, i) + tag + '\n' + text.slice(i);
+  return { text, placed: at.size };
+}
+
 // ── 모듈 팩 매니페스트 (v0.94) ────────────────────────────────
 // 치명적 배포 구멍의 처방: 이미지는 모듈에 실어 보낼 수 있는데(module_assets) 팩 정의 —
 // 에셋 지침(format·슬롯·usage·when) — 는 스키마에만 살아서, 에셋 애드온을 모듈로 낼 방법이
@@ -500,10 +593,40 @@ function mergeModulePacks(schema, manifests, validateFn, cap = 8) {
   return { packs: accepted, warnings };
 }
 
+/**
+ * 그림 이름 목록을 AI에게 보낼 짧은 글로 (v1.56.0) — 한 칸만 다른 이름을 묶는다: `bg.[lake · forest].[day · night]`.
+ * 묶은 것을 풀면 원래 이름과 정확히 같다(없는 조합을 만들지 않는다). 확장자와 끝 번호는 뗀다. { text, count }
+ */
+const SOUND_EXT_RE = /\.(mp3|ogg|wav|m4a|aac|flac|opus|webm)$/i;
+function assetDigest(names, cap = 4096) {
+  const base = [...new Set((names || []).map((n) => { const s = stripImgExt(String(n ?? '').trim()).replace(SOUND_EXT_RE, ''); return variantOf(s)?.base ?? s; }).filter(Boolean))];
+  const kinds = new Map(), size = (s) => new TextEncoder().encode(s).length;
+  for (const n of base) {
+    const sep = ['.', '_', '-', ' '].find((x) => n.includes(x)) || '', cols = sep ? n.split(sep) : [n], key = `${sep}|${cols.length}`;
+    if (!kinds.has(key)) kinds.set(key, { sep, rows: [] });
+    kinds.get(key).rows.push(cols.map((c) => [c]));
+  }
+  const out = [];
+  for (const { sep, rows } of kinds.values()) {
+    let now = rows;
+    for (let c = rows[0].length - 1; c >= 0; c--) {
+      const by = new Map();
+      for (const r of now) { const k = JSON.stringify(r.map((v, i) => (i === c ? 0 : v))); if (by.has(k)) by.get(k)[c].push(...r[c]); else by.set(k, r.map((v) => [...v])); }
+      now = [...by.values()];
+    }
+    for (const r of now) out.push([r.map((v) => (v.length > 1 ? `[${v.join(' · ')}]` : v[0])).join(sep), r.reduce((n, v) => n * v.length, 1)]);
+  }
+  const lines = []; let used = 0, left = base.length;
+  for (const [line, n] of out) { if (used + size(line) + 1 > cap - 40) break; lines.push(line); used += size(line) + 1; left -= n; }
+  if (left > 0) lines.push(`… 이름 ${left}개 더`);
+  return { text: lines.join('\n'), count: base.length };
+}
+
 module.exports = {
+  assetDigest,
   packOpen, openPacks, packChars, whoSlot, routePack, routePacks,
   composeName, renderTag, resolveInPack, resolveImage, findAnchor, placeImages,
   IMG_EXT_RE, stripImgExt, variantOf, assetNameSet, variantGroups,
-  mainInjectionText, auxImageSpec,
+  mainInjectionText, auxImageSpec, fillOn, fillAsk, fillInstruction, placeFaces,
   MANIFEST_COMMENT, isManifestComment, parseManifest, mergeModulePacks,
 };

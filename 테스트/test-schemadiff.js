@@ -52,6 +52,19 @@ console.log('── diffSchemas');
   ck('원본 불변', A.vars.length === 3 && B.vars.length === 3, '');
 }
 
+console.log('── 빠뜨린 기능 (v1.58.1)');   // 주간 일정 · VN 무대 · 시트가 목록에 없어, 바꿔도 "같습니다"라고 했다
+{
+  const B2 = require(__P('../core/bundle.js')), PR = require(__P('../core/profile.js')), keys = Object.keys(P.UNSUPPORTED_HINT).filter((k) => k !== 'simcore');
+  const put = (k, v) => (k === 'onTurn' ? { rules: { onTurn: [v] } } : { [k]: v });
+  const blind = keys.filter((k) => { const d = P.diffSchemas(put(k, { a: 1 }), put(k, { a: 2 })); return d.same || d.areas.length !== 1 || d.areas[0].label === k; });
+  ck('★ 패치로 못 고치는 자리는 전부 비교가 알아보고, 이름으로 한 번만 말한다', !blind.length && keys.length >= 27, blind.join());
+  const d = P.diffSchemas({ later: { a: 1 }, meta: {} }, { later: { a: 2 }, meta: {} });
+  ck('★ 나중에 생길 절도 "같습니다"라고 하지 않는다', !d.same && d.areas.map((x) => x.key).join() === 'later', J(d));
+  ck('버전 표식만 다른 것은 바뀐 것이 아니다', P.diffSchemas({ ...A, simcore: '0.1' }, { ...A, simcore: '0.2' }).same, '');
+  const raw1 = keys.filter((k) => B2.schemaUnits(put(k, 1)).some((u) => u.label.includes(k))), raw2 = keys.filter((k) => PR.summarizeOverlay({}, put(k, 1)).some((t) => t.startsWith(k)));
+  ck('받은 번들 · 설정 묶음도 그 자리를 이름으로 부른다', !raw1.length && !raw2.length, J([raw1, raw2]));
+}
+
 console.log('── diffText · patchNotePrompt');
 {
   const d = P.diffSchemas(A, B);

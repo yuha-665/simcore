@@ -211,7 +211,7 @@ console.log('── 지연(소급) 경로');
   const am2 = engine.applyChangesToState(S, r.st, { clock: '09:30' }, {}, null, null, null, null);
   ck('소급 경로도 changes 안의 clock을 끌어올린다', am2.state.vars.skip_min === 60 && !am2.rejected.some((x) => x.id === 'clock'), J(am2.rejected));
   ck('세션이 clock을 넘긴다', /clock: parsed\.clock \?\? null/.test(fs.readFileSync(__P('../core/session.js'), 'utf8')), '');
-  ck('어댑터의 소급 두 곳이 clock을 넘긴다', (src.match(/\{ clock: parsed\.clock, dayPassed: parsed\.dayPassed \}/g) || []).length === 2, '');
+  ck('어댑터의 소급 두 곳이 clock을 넘긴다', (src.match(/\{ clock: parsed\.clock, dayPassed: parsed\.dayPassed(?:, moveAt: parsed\.moveAt)? \}/g) || []).length === 2, '');
 }
 
 console.log('── 실제 템플릿');
@@ -354,7 +354,7 @@ console.log('── 정적');
   ck('자정 넘김 한도 6시간', /const CLOCK_CROSS_MAX = 360;/.test(src), '');
   const i533 = src.indexOf('// 5.33 🌙 메아리');
   ck('엔진: 5.33 🌙 메아리가 시각 보고(5.35)보다 앞', i533 > 0 && i533 < i535, `${i533} ${i535}`);
-  ck('소급 경로도 메아리를 뺀다', /applyLLMChangesInto\(schema, state, changes, reasons, changeLog, seenText, openIds\);\n  trimDayCloseEcho\(/.test(src), '');
+  ck('소급 경로도 메아리를 뺀다', /applyLLMChangesInto\(schema, state, changes, reasons, changeLog, seenText, openIds, fresh\);\n  trimDayCloseEcho\(/.test(src), '');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

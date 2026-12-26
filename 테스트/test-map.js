@@ -280,7 +280,7 @@ const BASE = {
     const PM = SC.require('patch');
     ck('패치 거부 문구 → [지도] 탭', PM.UNSUPPORTED_HINT.map === '[지도] 탭', '');
     ck('규격서 절', src.includes("'## 지도(map) — 장소를 오가는 봇이면 (선택)'"), '');
-    ck('편집기 미리보기도 같은 기본 모양', src.includes('CSS + mapMod.MAP_CSS'), '');
+    ck('편집기 미리보기도 같은 기본 모양', /const style = h\('style', \{\}, CSS \+.*\+ mapMod\.MAP_CSS\)/.test(src), '');
   }
 
   console.log('── ⑧ 편집기 [지도] 탭 — 만들기 · 미리보기 · 찍기');

@@ -29,7 +29,7 @@ const S = TEMPLATES.survival.schema;
   // ★ 겹치면 안 되는 건 **갈아끼우는** 슬라이스끼리다. merge 슬라이스(명령)는 vars를 공유하지만
   //   배열을 바꾸지 않고 속성만 얹으므로 서로를 덮어쓸 수가 없다.
   ck('갈아끼우는 탭끼리는 키가 겹치지 않음', (() => {
-    const all = Object.values(E.TAB_SLICES).filter((s) => !s.merge).flatMap((s) => s.keys);
+    const all = Object.values(E.TAB_SLICES).filter((s) => !s.merge && !s.part).flatMap((s) => s.keys);   // part = 절을 칸으로 나눠 쥔다 (시작 화면 v1.52.0)
     return new Set(all).size === all.length;
   })(), JSON.stringify(Object.values(E.TAB_SLICES).filter((s) => !s.merge).map((s) => s.keys)));
   ck('명령 탭은 merge 슬라이스', E.TAB_SLICES.commands?.merge === 'cmd', JSON.stringify(E.TAB_SLICES.commands));

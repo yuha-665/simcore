@@ -233,8 +233,8 @@ const view = (schema, vars, opts) => MAP.mapView(schema, st(schema, vars), engin
 
   console.log('── ④ 패널 — 문 · 따라가기 (renderMapPanel 구간을 소스에서 떼어 가짜 DOM으로, 규칙 #8)');
   const panelRig = (schema0, vars0 = {}) => {
-    const a = src.indexOf('  function renderMapPanel(root) {');
-    const b = src.indexOf('\n  }\n', a) + 4;
+    const a = src.indexOf('  function mapViewNow() {');
+    const b = src.indexOf('\n  }\n', src.indexOf('  function mapBody(card, view', a)) + 4;   // 재료 → 패널 → 본문, 세 함수 (v1.32.0)
     const mk = (tag) => {
       const el = { tag, children: [], listeners: {}, className: '', _html: '', isConnected: true, textContent: '',
         addEventListener(t, fn) { (el.listeners[t] = el.listeners[t] || []).push(fn); },
@@ -250,12 +250,13 @@ const view = (schema, vars, opts) => MAP.mapView(schema, st(schema, vars), engin
     const cache = new Map();   // 진짜 resolvePortraitUrl처럼 읽은 그림을 캐시에 넣는다
     const rig = { root, session, asked, commits, turnBusy: false, notice: null };
     const names = ['document', 'mapMod', 'engine', 'schema', 'session', 'mapUi', 'closeGamePanel', 'currentChaId', 'portraitCache', 'resolvePortraitUrl', 'renderGamePanel', 'gameNotice',
-      'commitPanelChanges', 'turnBusy', 'TURN_BUSY_MSG'];
+      'commitPanelChanges', 'turnBusy', 'TURN_BUSY_MSG', 'mapBgShown', 'vnMod', 'vnAssetIndex'];
     const api = new Function(...names, src.slice(a, b)
       + '\nreturn { renderMapPanel, ui: () => mapUi, setUi: (v) => { mapUi = v; }, setSchema: (v) => { schema = v; }, notice: () => gameNotice, setNotice: (v) => { gameNotice = v; }, setBusy: (v) => { turnBusy = v; } };')(
       { createElement: mk }, MAP, engine, clone(schema0), session, { cat: null, sel: null, sheet: null }, () => {}, 'c1', cache,
       (name) => { asked.push(name); cache.set('c1:' + name, 'blob:' + name); return Promise.resolve('blob:' + name); }, () => api.renderMapPanel(root), null,
-      async (changes, what) => { commits.push({ changes: clone(changes), what }); Object.assign(session.current.vars, changes); api.renderMapPanel(root); }, false, '턴 진행 중');
+      async (changes, what) => { commits.push({ changes: clone(changes), what }); Object.assign(session.current.vars, changes); api.renderMapPanel(root); }, false, '턴 진행 중',
+      { sheet: null, url: null, ask: null }, { placeBgName: (sch, state, place) => (place === '그림 없는 곳' ? null : `bg.${place}`) }, async () => ({ set: null, picks: new Map() }));
     rig.api = api;
     rig.render = () => api.renderMapPanel(root);
     rig.body = () => root.children[0].children.find((c) => c.listeners.click && String(c._html).includes('class="scm'));
@@ -466,6 +467,18 @@ const view = (schema, vars, opts) => MAP.mapView(schema, st(schema, vars), engin
     t.set(doors()[0], '');
     ck('문을 빼면 키가 없다', !('to' in t.last().map.sheets[0].places[0]), J(t.last().map.sheets[0].places[0]));
     t.set(t.tagged('sheet-fog')[0], 'off');
+    {   // 🚉 노선 · 장소 배경 (v1.34.0) — 지금 고른 장(더한 장)에 적힌다
+      const R0 = clone(t.last() || BASE), places = R0.map.sheets[0].places;
+      if (places && places.length > 1) {
+        const add = btn(t.box, '＋ 노선'); ck('[노선] 단추', !!add, ''); add.click();
+        const made = t.last().map.sheets[0].routes;
+        ck('노선 — 고른 장에, 앞의 두 장소로', made?.length === 1 && J(made[0].path) === J([places[0].name, places[1].name]) && !t.last().map.routes, J(made));
+        t.set(t.tagged('route-path')[0], `${places[1].name} -> ${places[0].name}, 없는 곳`);
+        ck('노선 — 화살표 · 쉼표로 차례 적기', J(t.last().map.sheets[0].routes[0].path) === J([places[1].name, places[0].name, '없는 곳']), J(t.last().map.sheets[0].routes));
+        delete t.last().map.sheets[0].routes;
+      } else ck('시험 재료에 더한 장의 장소가 둘', false, J(places));
+      ck('장소 배경 칸', t.tagged('place-bg').length === 1, '');
+    }
     ck('장 안개 — 끔 / 따름', t.last().map.sheets[0].fog === false && (t.set(t.tagged('sheet-fog')[0], ''), !('fog' in t.last().map.sheets[0])), J(t.last().map.sheets[0].fog));
     t.set(t.tagged('sheet-fog')[0], 'on');
     t.check(t.tagged('bg-always')[0], true);

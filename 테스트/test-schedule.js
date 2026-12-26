@@ -165,6 +165,7 @@ if (sch) {
     ck('dayLine 0은 빼고 소수는 둘째 자리까지', sch.dayLine('금', '꿀', [{ label: 'a', delta: 0 }, { label: 'b', delta: 1.25 }]) === '[금] 꿀 — b +1.25',
       sch.dayLine('금', '꿀', [{ label: 'a', delta: 0 }, { label: 'b', delta: 1.25 }]));
     const seven = Array.from({ length: 7 }, (_, i) => ({ label: 'v' + i, delta: 1 }));
+    ck('dayLine 고른 변수(report)면 개수 제한 없음', sch.dayLine('월', '꿀', seven, true).split(' · ').length === 7, sch.dayLine('월', '꿀', seven, true));
     ck('dayLine 변화는 6개까지', sch.dayLine('월', '꿀', seven).split(' · ').length === 6, sch.dayLine('월', '꿀', seven));
     ck('headLine', sch.headLine('수', '일', 4) === '[빨리 가기] 수 → 일 (4일)', sch.headLine('수', '일', 4));
     const ff = sch.scheduleConfig({ schedule: SCHED }).ff;
@@ -516,6 +517,29 @@ if (sch && typeof engine.armFastForward === 'function') {
     ck('⑧ 평소 턴: 낱말 add는 그대로 (+180)', out2.state.vars[time.EPOCH_KEY] - plain.state.vars[time.EPOCH_KEY] === 180, String(out2.state.vars[time.EPOCH_KEY] - plain.state.vars[time.EPOCH_KEY]));
   }
   {
+    // 멈춤 이름 · 보고 변수 (v1.29.1) — 식 원문이 프롬프트와 패널에 나가고, 장부용 변수가 여섯 칸을 채워 정작 볼 변화가 잘렸다
+    {
+      const L = clone(BOT);
+      L.schedule.fastForward.stopLabel = '{fuel <= 0 ? "연료가 떨어졌다" : "지쳤다"}';
+      L.schedule.fastForward.report = ['fuel', 'milk'];
+      const lv = SC.require('validate').validateSchema(L);
+      ck('⑨ stopLabel · report 검증 통과', lv.errors.length === 0, J(lv.errors));
+      const st = engine.initState(L); st.meta.setupDone = true; st.vars.fuel = 2; st.vars.job_wed = '우유';
+      const send = engine.sendPhase(L, engine.armFastForward(L, st, true).state, { rng: seededRng('lbl', 1, 's') });
+      ck('⑨ 멈춤 줄이 이름으로 (식 원문 없음)', send.promptBlock.includes('멈췄다 — 연료가 떨어졌다 (빨리 가기 풀림)') && !send.promptBlock.includes('fuel <= 0'), send.promptBlock);
+      ck('⑨ 날 줄은 고른 변수만 그 차례로', send.promptBlock.includes('[수] 우유 — 연료 -1 · 우유 +10'), send.promptBlock);
+      st.vars.fuel = 0;
+      const no = engine.armFastForward(L, st, true);
+      ck('⑨ 못 거는 사유도 이름으로', !no.armed && /연료가 떨어졌다/.test(no.blocked) && !/fuel/.test(no.blocked), J(no.blocked));
+      const plain = clone(L); plain.schedule.fastForward.stopLabel = '물자가 바닥났다';
+      ck('⑨ 그냥 글도 된다', /물자가 바닥났다/.test(engine.armFastForward(plain, st, true).blocked || ''), '');
+      const badL = clone(L); badL.schedule.fastForward.stopLabel = '{fuel ?? 0}'; badL.schedule.fastForward.report = ['없는변수'];
+      const be = SC.require('validate').validateSchema(badL).errors.map((e) => e.path);
+      ck('⑨ 깨진 식 · 없는 변수는 오류', be.some((x) => x.includes('stopLabel')) && be.some((x) => x.includes('report')), J(be));
+      const w = SC.require('diagnose');
+      const rep = J(w.diagnose ? w.diagnose(L) : w);
+      ck('⑨ 진단이 요일 칸을 고정 변수로 안 잡는다 (패널이 바꾼다)', !/'job_(mon|tue|wed|thu|fri|sat)'[^"]*(바꾸는 곳이 하나도|안 변했습니다)/.test(rep), (rep.match(/'job_[a-z]+'[^"]{0,60}/) || [''])[0]);
+    }
     // 실행 중에 던지는 식 — 전송이 죽지 않는다 (stopWhen → 걸 때 막고, 걸린 채면 crisis / 하루 닫기 when → gate)
     const B = clone(BOT); B.schedule.fastForward.stopWhen = 'fuel - today_job < 3';
     const { s, st } = boot(B);
@@ -647,10 +671,10 @@ if (sch && typeof engine.armFastForward === 'function') {
     const t2 = auxOf(s, sendOf(s, engine.armFastForward(s, full, true).state).state);
     const miss2 = DAYS4.filter((w) => !t2.includes(w));
     ck('⑨ 보조 원장: 앞 원장이 꽉 차 있어도 빨리 가기 날은 다 남는다', !miss2.length, miss2.join(' / '));
-    // 평소 턴의 원장은 그대로 (8줄 상한)
+    // 평소 턴 — 엔진이 적은 줄(- …)은 8줄 상한, 유저가 산 것은 하나도 안 빠진다 (v1.59.0: 빠진 만큼 보조가 또 셌다)
     const plain = clone(st); plain.meta.lastChanges = Array.from({ length: 12 }, (_, i) => `상점: 물건 ${i}`);
     const ps = sendOf(s, engine.toggleAction(s, plain, 'sleep').state);
-    ck('⑨ 평소 턴 원장은 8줄 상한 그대로', ps.state.meta.lastChanges.length === 8, String(ps.state.meta.lastChanges.length));
+    const own = ps.state.meta.lastChanges.filter((l) => l.startsWith('- ')); ck('⑨ 평소 턴 원장 — 엔진 줄은 8줄 상한, 산 것 열두 줄은 다 남는다', own.length <= 8 && ps.state.meta.lastChanges.length === own.length + 12, String(ps.state.meta.lastChanges.length));
   }
 }
 
@@ -670,7 +694,7 @@ if (sch && typeof engine.armFastForward === 'function') {
   const hostDialog = /Risuai\.alert|alertConfirm|[^.\w]confirm\(/;
   ck('⑥ 일정 패널·빨리 가기에 리수 알림창·confirm( 없음 (금지 #6)', !!rs && !!ff && !hostDialog.test(rs) && !hostDialog.test(ff), '');
   ck('⑥ 빨리 가기는 턴 진행 중(turnBusy)을 본다', !!ff && ff.includes('turnBusy'), '');
-  ck('⑥ 유틸 버튼에 일정 (scheduleButtonSpec)', (fnSeg('syncUtilButtons') || '').includes('scheduleButtonSpec'), '');
+  ck('⑥ 유틸 버튼에 일정 (scheduleButtonSpec)', (fnSeg('utilButtonSpecs') || '').includes('scheduleButtonSpec') && (fnSeg('syncUtilButtons') || '').includes('utilButtonSpecs()'), '');
   ck("⑥ renderGamePanel에 'schedule' 갈래", /gameKind === 'schedule'/.test(fnSeg('renderGamePanel') || ''), '');
 
   // 패널을 실제로 돌려 본다 — 번들에서 일정 패널 구간을 떼어 가짜 DOM·가짜 세션으로 (test-featuremap의 makeDom과 같은 결)
@@ -843,6 +867,10 @@ if (sch) {
     ck('⑦ 카드를 그리기만 해서는 스키마가 안 바뀐다 (days 없음 그대로)', !('days' in bc.ed.getSchema().schedule), J(bc.ed.getSchema().schedule));
     setSel(bc.c, '월 칸', 'job_mon');
     ck('⑦ 칸을 고르면 그때 days가 생긴다', J(bc.ed.getSchema().schedule.days) === J({ 월: 'job_mon' }), J(bc.ed.getSchema().schedule));
+    // 사람별 배정(crew v1.30.0) 봇 — 요일 칸을 그리지 않고 안내만, 스키마는 그대로
+    const cr = clone(BOT); cr.schedule = { settleDay: '일', crew: [{ id: 'a', label: '아즈키', job: 'job_mon', rest: 'job_tue' }], restDays: { 휴식: [], 우유: ['목'], 꿀: ['수'] } };
+    const cc = openCalendar(cr);
+    ck('⑦ 사람별 배정 봇 — 요일 칸 없이 사람 줄이 보이고(v1.53.0부터 여기서 고친다) 스키마는 그대로', !fieldOf(cc.c, '월 칸', 'SELECT') && cc.c.textContent.includes('1. 아즈키') && J(cc.ed.getSchema().schedule) === J(cr.schedule), J(cc.ed.getSchema().schedule));
   } catch (e) {
     ck('⑦ 편집기 카드가 예외 없이 돈다', false, e.stack || String(e));
   }
@@ -873,9 +901,7 @@ if (sch) {
   }).map(([k]) => k);
   ck('⑤ 내장 템플릿 16종: 일정 관련 오류·경고 없음', Object.keys(T).length === 16 && !noisy.length, noisy.join(', '));
   ck("⑤ patch 힌트: schedule → '[달력] 탭'", SC.require('patch').UNSUPPORTED_HINT.schedule === '[달력] 탭', String(SC.require('patch').UNSUPPORTED_HINT.schedule));
-  const seg = src.slice(src.indexOf('const areaLabel = (path)'));
-  const areaBody = seg.slice(0, seg.indexOf("return '작업본';"));
-  ck("⑤ 편집기 areaLabel: $.schedule → '달력'", /startsWith\('\$\.schedule'\)\) return '달력'/.test(areaBody), '');
+  ck("⑤ 편집기 이름표: $.schedule → '달력'", src.includes("['schedule', 'calendar']") && src.includes("['calendar', '달력']"), '');
 }
 
 Promise.all(ASYNC).then(() => {

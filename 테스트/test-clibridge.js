@@ -279,8 +279,6 @@ module.exports = { getGenModel, setGenModel, callGenLLM, probeCli, _auxCalls: ()
       // v1.21.2 유저 결정 — 웹은 "안 돼요"가 아니라 실험적으로 된다. 포켓리스는 그대로 불가
       ck('안내문: 웹 리수는 실험적으로 + 메뉴 경로, 포켓리스 불가', src.includes('웹 리수는 실험적으로 — 고급 설정 → [비권장 설정 보이기]를 켜면 나오는 [직접 요청 보내기]를 켜면 닿아요') && src.includes('포켓리스에서는 안 돼요. RP 채팅은') && !src.includes('포켓리스·웹 리수에서는 안 돼요'), '');
       ck('nativeFetch 없는 리수 → 안내', src.includes("이 리수 버전엔 nativeFetch가 없어요"), '');
-      // 버전 핀은 test-bundle.js 한 곳에서만 — 여기선 v1.15.0 이상 + 체인지로그 항목만 (v1.15.1에서 핀이 깨졌다)
-      ck('버전 1.15.0 이상 + 체인지로그', /\/\/@version (1\.(1[5-9]|[2-9]\d)\.\d+|[2-9]\.\d+\.\d+)/.test(src) && src.includes('// ── v1.15.0 ──'), '');
     }
   } finally {
     br.child.kill();

@@ -22,8 +22,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // v1.27.1 — 캐시 미스는 이제 그 스냅샷을 기다려 그린다. 스냅샷이 아예 없을 때의 폴백이 범례 없이 남는지 본다
   ck('스냅샷 없는 과거 창 폴백도 범례 없이 (v1.5.1)',
     /스냅샷이 없다 \(위에서 기다려 읽었다[\s\S]{0,700}?return renderStatusHtml\(schema, session\.current, null, null,/.test(src), '');
-  ck('DOM 제자리 갱신도 과거 메시지엔 범례를 안 찍는다',
-    src.includes('const isLast = !(isFinite(uidNum) && lastIdxNow >= 0 && uidNum < lastIdxNow);'), '');
+  // v1.49.1 — 앵커부터의 번호만 찾아 고친다. 과거 창이 정말 안 바뀌는지는 진짜 크롬으로 test-status-dom이 본다
+  ck('DOM 제자리 갱신은 앵커보다 작은 번호(과거 메시지)를 찾지도 않는다',
+    src.includes('const uids = last >= 0 ? [0, 1, 2, 3].map((k) => String(last + k))'), '');
   // 앵커가 뒤처져도 마지막 메시지에는 범례가 남아야 한다 (켤 자리가 사라지지 않게)
   ck("'과거'는 앵커보다 작은 번호만 (idx < lastIdx)", src.includes('&& idx < lastIdx) {'), '');
   ck('버튼 토글도 스냅샷에 저장 (/액션 명령과 같은 규약)',

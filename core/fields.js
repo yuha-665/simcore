@@ -1,0 +1,413 @@
+// 🧱 칸 표 (v1.52.0) — 신기능의 칸을 한 자리에 적는다. 설계: docs/design-기초공사.md §4
+//
+// 여기 한 줄이 세 곳으로 나간다: ① 검사기의 '모르는 칸' 경고(unknownFields) ② AI 규격서의 칸 목록 ③ 편집기 칸.
+// 엔진에 칸을 새로 넣으면 여기 한 줄을 적는다 — 잊으면 테스트/test-fields.js가 잡는다(엔진이 읽는 칸을 받아 적어 대조한다).
+// 변수 · 이벤트 · 액션 · 판정 같은 옛 절은 validate.js의 KNOWN_KEYS가 맡는다. 상점 · 보드 · 의뢰판 · 지도는 아직 옮기지 않았다.
+// 순수 모듈 — 아무것도 require하지 않는다.
+//
+// 칸 = { k 이름, kind 형, label 화면 이름, help 설명, ex 예, need 꼭 필요, def 안 적었을 때, of 딸린 절 · 고를 것, only 'apps' = 태블릿에서만, short = 탭 하나짜리 줄임꼴, inner = 제작자가 적는 칸이 아님, edit = 편집기에만 보이는 이름 }
+// kind
+//   text 그대로 나가는 글 · tpl {변수}를 채우는 글 · area 긴 지침 · html · css · icon 이모지
+//   num · bool · expr 조건식 · calc 숫자가 나오는 식(숫자도 됨) · pick 고르기(of: [[값, 이름]])
+//   var 변수 하나(of: 받는 형) · action 액션 id · tab 앱(탭) id · room 방 id · asset 에셋 이름 · weekday 요일
+//   names 글 배열 · tpls {변수} 글 배열 · vars 변수 id 배열 · actions 액션 id 배열 · weekdays 요일 배열 · range [최소, 최대] · nums 숫자 배열
+//   obj 딸린 절 하나 · rows 딸린 절의 줄들 · map 이름 → 딸린 절 · dict 이름 → 글 · dictNames 이름 → 글 배열
+//   members 사람들(이름 또는 { name, when }) · words 이름 → 낱말(또는 [{ word, when }]) · effects 효과 [{ set, expr }]
+
+const OPEN = true;   // 이 절의 다른 칸은 여기서 안 따진다 (다른 표나 검사기가 맡는다)
+const apps = { only: 'apps' };
+const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송']];
+
+const FIELDS = {
+  // ── 편성표 · 태블릿 ──
+  party: { title: '편성표 · 태블릿', f: [
+    { k: 'label', kind: 'text', label: '버튼 이름', ex: '태블릿' },
+    { k: 'icon', kind: 'icon', label: '아이콘', ex: '📟' },
+    { k: 'note', kind: 'text', label: '설명', help: '패널 맨 위에 보이는 한 줄이에요' },
+    { k: 'nav', kind: 'pick', label: '보기 방식', def: 'tabs', of: [['tabs', '이름 버튼으로 전환'], ['select', '목록에서 검색해 선택'], ['apps', '태블릿 — 홈 화면에서 앱으로']] },
+    { k: 'empty', kind: 'text', label: '빈 자리 표시', help: '자리를 비웠을 때의 값이에요. 자리 변수의 고를 값에 이 글자가 있어야 해요', ex: '없음' },
+    { k: 'roster', kind: 'var', of: ['list'], label: '보유 목록', help: '이 목록에 있는 이름만 앉힐 수 있어요' },
+    { k: 'points', kind: 'var', of: ['int', 'float'], label: '비용을 낼 변수', help: '물건과 업그레이드의 값이 여기서 빠져요' },
+    { k: 'unique', kind: 'bool', def: true, label: '한 사람은 한 자리에만' },
+    { k: 'wide', kind: 'bool', label: '넓은 패널' },
+    { k: 'led', kind: 'bool', ...apps, label: '전광판으로 보이기' },
+    { k: 'portraits', kind: 'dict', label: '초상', help: '이름마다 카드에 넣은 그림 이름을 적어요' },
+    { k: 'css', kind: 'css', label: '패널 CSS' },
+    { k: 'home', kind: 'obj', of: 'party.home', ...apps, label: '홈 화면' },
+    { k: 'tabs', kind: 'rows', of: 'party.tab', label: '탭 (태블릿에서는 앱)' },
+    // 탭 하나짜리 줄임꼴 — tabs와 같이 못 쓴다
+    { k: 'slots', kind: 'rows', of: 'party.slot', short: true, label: '자리' },
+    { k: 'actions', kind: 'actions', short: true, label: '단추' },
+    { k: 'items', kind: 'rows', of: 'party.item', short: true, label: '물건 · 업그레이드' },
+    { k: 'template', kind: 'html', short: true, label: '판' },
+    { k: 'fab', kind: 'icon', inner: true, label: '바로 가기 단추 (탭에만 적어요 — 검사기가 따로 알려요)' },
+  ] },
+  'party.home': { title: '태블릿 홈', f: [
+    { k: 'bar', kind: 'tpls', label: '윗줄 글', help: '홈 맨 위에 늘어서는 짧은 글이에요', ex: ['{date}', '{weather}'] },
+    { k: 'right', kind: 'tpl', label: '오른쪽 글', help: '윗줄 오른쪽 끝이에요. 돈을 많이 적어요', ex: '{gold}원' },
+    { k: 'todoLabel', kind: 'text', label: '할 일 제목', def: '오늘 할 일' },
+    { k: 'todoDone', kind: 'text', label: '다 했을 때 글', def: '급한 일은 다 했어요' },
+    { k: 'todo', kind: 'rows', of: 'party.todo', label: '할 일', help: '조건이 맞는 줄만 보이고, 누르면 그 앱이 열려요' },
+  ] },
+  'party.todo': { title: '할 일', f: [
+    { k: 'text', kind: 'tpl', need: true, label: '글', ex: '이자 {interest}원 내기' },
+    { k: 'when', kind: 'expr', label: '보일 조건', ex: 'interest_due == 1' },
+    { k: 'tab', kind: 'tab', label: '누르면 여는 앱' },
+    { k: 'tone', kind: 'pick', label: '색', of: [['bad', '빨강 — 급한 일'], ['warn', '노랑 — 챙길 일'], ['ok', '초록 — 좋은 소식']] },
+  ] },
+  'party.tab': { title: '탭 · 앱', f: [
+    { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '영문으로 적어요' },
+    { k: 'label', kind: 'text', need: true, label: '이름', ex: '장부' },
+    { k: 'icon', kind: 'icon', ...apps, label: '아이콘', ex: '📒' },
+    { k: 'note', kind: 'text', label: '안내 한 줄', help: '이 화면이 무엇을 하는 곳인지 적어요. 처음 하는 사람이 제일 먼저 읽어요' },
+    { k: 'sub', kind: 'tpl', ...apps, label: '밑글', help: '홈에서 앱 이름 밑에 보여요', ex: '{gold}원' },
+    { k: 'badge', kind: 'calc', ...apps, label: '빨간 숫자', help: '0보다 크면 앱 위에 숫자가 떠요', ex: 'orders_ready' },
+    { k: 'when', kind: 'expr', label: '보일 조건', help: '거짓이면 통째로 숨어요. 아직 못 쓰는 것은 숨기기보다 잠그고 까닭을 적는 편이 좋아요' },
+    { k: 'panel', kind: 'pick', ...apps, label: '넣을 화면', of: PANELS },
+    { k: 'under', kind: 'tab', ...apps, label: '어느 앱 안의 탭인지', help: '적으면 홈에 안 나오고 그 앱 안에서 오가요. 화면이 길어질 때 나눠요' },
+    { k: 'page', kind: 'text', ...apps, label: '앱 안에서의 이름', help: '안 적으면 이름을 그대로 써요' },
+    { k: 'view', kind: 'pick', ...apps, label: '자리 모양', of: [['board', '격자 — 누르면 아래에 후보가 펴져요']] },
+    { k: 'top', kind: 'bool', ...apps, label: '판을 맨 위에' },
+    { k: 'actFirst', kind: 'bool', ...apps, label: '단추를 물건보다 위에' },
+    { k: 'slots', kind: 'rows', of: 'party.slot', label: '자리' },
+    { k: 'choices', kind: 'map', of: 'party.choice', label: '후보 설명과 잠금', help: '자리에서 고를 값마다 적어요' },
+    { k: 'roster', kind: 'var', of: ['list'], label: '보유 목록' },
+    { k: 'actions', kind: 'actions', label: '단추' },
+    { k: 'actionInfo', kind: 'map', of: 'party.actionInfo', ...apps, label: '단추 설명', help: '단추마다 제목과 설명을 적어 한 줄로 보여요' },
+    { k: 'items', kind: 'rows', of: 'party.item', label: '물건 · 업그레이드' },
+    { k: 'points', kind: 'var', of: ['int', 'float'], label: '비용을 낼 변수' },
+    { k: 'template', kind: 'html', label: '판', help: '{변수}를 넣은 HTML이에요. 표나 정산서처럼 보여 주기만 하는 것을 적어요' },
+    { k: 'fab', kind: 'icon', label: '바로 가기 단추', help: '적으면 화면 오른쪽 위에 이 탭 단추가 따로 생겨요' },
+  ] },
+  'party.slot': { title: '자리', f: [
+    { k: 'var', kind: 'var', of: ['enum'], need: true, label: '저장할 변수', help: '이 변수의 고를 값이 곧 후보예요' },
+    { k: 'label', kind: 'text', label: '이름' },
+    { k: 'say', kind: 'tpl', ...apps, label: '밑글', help: '자리 아래에 한 줄로 보여요' },
+    { k: 'bad', kind: 'expr', ...apps, label: '빨갛게 할 조건', ex: 'fuel < 5' },
+    { k: 'showWhen', kind: 'expr', label: '보일 조건' },
+    { k: 'keep', kind: 'bool', label: '비우기 없음', help: '늘 하나는 골라 두는 자리예요' },
+    { k: 'choices', kind: 'map', of: 'party.choice', label: '이 자리만의 후보 설명', help: '같은 이름이 여러 자리에 있을 때 여기 것이 먼저예요' },
+  ] },
+  'party.choice': { title: '후보', f: [
+    { k: 'note', kind: 'tpl', label: '설명', help: '고르면 무엇이 좋은지 적어요' },
+    { k: 'when', kind: 'expr', label: '고를 수 있는 조건', help: '거짓이면 잠겨요' },
+    { k: 'lock', kind: 'tpl', label: '잠긴 까닭', ex: '부엌 2단계부터' },
+    { k: 'group', kind: 'text', label: '묶음 제목', help: '앞 후보와 달라질 때 한 번 보여요' },
+  ] },
+  'party.actionInfo': { title: '단추 설명', f: [
+    { k: 'title', kind: 'tpl', label: '제목', ex: '우유 {milk}병' },
+    { k: 'note', kind: 'tpl', label: '설명', ex: '팔면 {milk * price}원' },
+    { k: 'button', kind: 'tpl', label: '단추 글', ex: '{milk > 0 ? "팔기" : "재고 없음"}' },
+    { k: 'showWhen', kind: 'expr', label: '보일 조건' },
+  ] },
+  'party.item': { title: '물건 · 업그레이드', f: [
+    { k: 'var', kind: 'var', of: ['int'], need: true, label: '올라갈 변수', help: '누를 때마다 1씩 올라요' },
+    { k: 'label', kind: 'text', label: '이름' },
+    { k: 'icon', kind: 'icon', ...apps, label: '아이콘' },
+    { k: 'group', kind: 'text', ...apps, label: '묶음 제목', help: '앞 물건과 달라질 때 한 번 보여요' },
+    { k: 'note', kind: 'tpl', label: '설명', help: '사면 무엇이 좋아지는지 적어요' },
+    { k: 'cost', kind: 'calc', label: '값', ex: '50 + level * 50' },
+    { k: 'max', kind: 'num', label: '최대', help: '1이면 한 번만 사요' },
+    { k: 'requires', kind: 'expr', label: '살 수 있는 조건' },
+    { k: 'requiresLabel', kind: 'text', label: '못 살 때의 까닭', ex: '창고 2단계부터' },
+    { k: 'button', kind: 'text', ...apps, label: '단추 글', help: '"사기"처럼 적으면 단계 표시가 빠지고 사는 물건이 돼요', def: '올리기' },
+    { k: 'tally', kind: 'var', of: ['int'], label: '쓴 돈을 모을 변수', help: '정산서에 쓸 돈을 더해 둬요' },
+    { k: 'inject', kind: 'tpl', label: '이야기에 전할 글', help: '다음 말을 보낼 때 AI에게 한 줄로 가요', ex: '부엌을 {kitchen}단계로 넓혔다.' },
+  ] },
+
+  // ── 라이브 방송 ──
+  stream: { title: '라이브 방송', f: [
+    { k: 'on', kind: 'bool', need: true, label: '방송 켜기', help: 'VN 무대를 켠 봇에서만 돼요' },
+    { k: 'when', kind: 'expr', need: true, label: '방송 중인 조건', help: '켜고 끄는 단추가 바꾸는 변수를 적어요', ex: 'live_on' },
+    { k: 'title', kind: 'tpl', label: '방송 제목', ex: '저녁 방송' },
+    { k: 'host', kind: 'tpl', label: '진행하는 사람', help: 'VN 무대의 이름표와 같은 이름이어야 해요', ex: '{live_host}' },
+    { k: 'with', kind: 'tpl', label: '함께 나오는 사람' },
+    { k: 'topic', kind: 'tpl', label: '아래 자막', ex: '질문 받아요' },
+    { k: 'sub', kind: 'tpl', label: '제목 옆 글', ex: '구독 {subs}' },
+    { k: 'viewers', kind: 'calc', label: '시청자 수', help: '숫자는 시스템이 정해요. AI에게 맡기지 않아요', ex: 'subs * 0.4' },
+    { k: 'lines', kind: 'range', def: [8, 12], label: '한 번에 올라올 채팅 수' },
+    { k: 'guide', kind: 'area', label: '시청자 말투', help: '어떤 사람들이 어떤 말투로 채팅하는지 적어요. 금액과 인원은 적지 마세요' },
+    { k: 'actions', kind: 'actions', label: '방송 중에 보일 단추', help: '방송 끝내기 같은 것이에요' },
+    { k: 'gift', kind: 'obj', of: 'stream.gift', label: '시청자 후원' },
+    { k: 'send', kind: 'obj', of: 'stream.send', label: '내가 보내기' },
+    { k: 'css', kind: 'css', label: '방송 CSS' },
+  ] },
+  'stream.gift': { title: '시청자 후원', f: [
+    { k: 'when', kind: 'expr', need: true, label: '후원이 오는 조건', ex: 'tip > 0' },
+    { k: 'amount', kind: 'calc', need: true, label: '금액', ex: 'tip' },
+    { k: 'unit', kind: 'text', label: '단위', ex: '원' },
+    { k: 'effects', kind: 'effects', label: '효과', help: '돈을 더하고, 조건을 꺼서 한 번만 오게 해요' },
+  ] },
+  'stream.send': { title: '내가 보내기', f: [
+    { k: 'as', kind: 'pick', def: 'staff', label: '내 자격', of: [['staff', '운영자'], ['viewer', '시청자 — 닉네임을 고를 수 있어요']] },
+    { k: 'name', kind: 'tpl', label: '보내는 이름' },
+    { k: 'chat', kind: 'bool', def: true, label: '채팅 보내기' },
+    { k: 'give', kind: 'obj', of: 'stream.give', label: '후원 보내기' },
+  ] },
+  'stream.give': { title: '후원 보내기', f: [
+    { k: 'var', kind: 'var', of: ['int', 'float'], need: true, label: '돈이 빠질 변수' },
+    { k: 'amounts', kind: 'nums', need: true, label: '고를 금액', ex: [100, 500, 1000] },
+    { k: 'unit', kind: 'text', label: '단위', ex: '코인' },
+    { k: 'into', kind: 'var', of: ['int', 'float'], label: '합계를 모을 변수' },
+    { k: 'effects', kind: 'effects', label: '한 번마다의 효과' },
+  ] },
+
+  // ── 메신저 · 정해 둔 톡방 ──
+  messenger: { title: '메신저', f: [
+    { k: 'label', kind: 'text', label: '메신저 이름' },
+    { k: 'icon', kind: 'icon', label: '아이콘' },
+    { k: 'contactsVar', kind: 'var', of: ['list'], label: '연락처 목록', help: '방을 정해 두면 필요 없어요' },
+    { k: 'notesVar', kind: 'var', of: ['list'], label: '인물 변화 목록' },
+    { k: 'firstChance', kind: 'num', def: 0.25, label: '먼저 연락 올 확률', help: '0~1이에요. 잦으면 금방 물려요 — 0.04 안팎이 좋아요' },
+    { k: 'cooldown', kind: 'num', def: 3, label: '연락 사이 간격 (입력 수)' },
+    { k: 'when', kind: 'expr', label: '통신 되는 조건' },
+    { k: 'medium', kind: 'pick', def: 'text', label: '매체', of: [['text', '문자'], ['letter', '편지']] },
+    { k: 'guide', kind: 'area', label: '말투 지침' },
+    { k: 'rooms', kind: 'rows', of: 'messenger.room', ...apps, label: '정해 둔 방', help: '적으면 유저가 방을 만드는 대신 이 방들이 열려요. 태블릿에 톡방 앱이 있어야 해요' },
+    { k: 'notices', kind: 'rows', of: 'messenger.notice', ...apps, label: '알림', help: '시스템이 보내는 톡이에요. AI를 부르지 않아요' },
+    { k: 'people', kind: 'map', of: 'messenger.person', ...apps, label: '사람' },
+    { k: 'context', kind: 'tpl', ...apps, label: '지금 상황', help: '톡을 쓸 때 AI에게 같이 가는 한 줄이에요' },
+    { k: 'carry', kind: 'pick', ...apps, label: '본편에 싣기', of: [['day', '오늘 나눈 톡을 이야기에 이어요']] },
+    { k: 'css', kind: 'css', label: '패널 CSS' },
+  ] },
+  'messenger.room': { title: '방', f: [
+    { k: 'id', kind: 'text', need: true, label: '내부 ID' },
+    { k: 'label', kind: 'text', label: '방 이름', help: '단체방과 알림 방에는 꼭 있어야 해요' },
+    { k: 'icon', kind: 'icon', label: '아이콘' },
+    { k: 'sub', kind: 'tpl', label: '밑글' },
+    { k: 'members', kind: 'members', of: 'messenger.member', label: '사람', help: '둘 이상이면 단체방이에요' },
+    { k: 'when', kind: 'expr', label: '열리는 조건' },
+    { k: 'notice', kind: 'bool', label: '알림 전용', help: '글을 쓸 수 없는 방이에요' },
+  ] },
+  'messenger.member': { title: '방에 있는 사람', f: [
+    { k: 'name', kind: 'text', need: true, label: '이름' },
+    { k: 'when', kind: 'expr', label: '있는 조건' },
+  ] },
+  'messenger.notice': { title: '알림', f: [
+    { k: 'id', kind: 'text', need: true, label: '내부 ID' },
+    { k: 'room', kind: 'room', need: true, label: '올 방' },
+    { k: 'from', kind: 'text', label: '보낸 사람' },
+    { k: 'when', kind: 'expr', need: true, label: '오는 조건', help: '거짓이다가 참이 될 때 한 통 와요' },
+    { k: 'key', kind: 'calc', label: '다시 올 기준', help: '조건이 참인 채로 이 값이 바뀌면 또 와요. 매주 오는 것은 주 번호를 적어요 — 빨리 가기로 건너뛰어도 안 빠져요', ex: 'week' },
+    { k: 'title', kind: 'tpl', label: '제목' },
+    { k: 'text', kind: 'tpl', need: true, label: '글' },
+    { k: 'go', kind: 'tab', label: '누르면 여는 앱' },
+    { k: 'quiet', kind: 'bool', label: '조용히', help: '안 읽은 수를 안 올려요. 내가 누른 일의 영수증에 써요' },
+  ] },
+  'messenger.person': { title: '톡 상대', f: [
+    { k: 'voice', kind: 'area', label: '톡 말투' },
+    { k: 'now', kind: 'tpl', label: '지금 하는 일', help: 'AI가 답을 쓸 때 봐요' },
+    { k: 'status', kind: 'tpl', label: '이름 밑의 상태' },
+    { k: 'away', kind: 'obj', of: 'messenger.away', label: '자리 비움' },
+    { k: 'onTalk', kind: 'effects', label: '그날 첫 답장의 효과', ex: [{ set: 'mood', expr: 'mood + 1' }] },
+  ] },
+  'messenger.away': { title: '자리 비움', f: [
+    { k: 'when', kind: 'expr', need: true, label: '조건', help: '참이면 AI를 부르지 않고, 보낸 톡만 남아요' },
+    { k: 'say', kind: 'tpl', label: '대신 보일 글', ex: '방송 중이라 나중에 봐요' },
+  ] },
+
+  // ── 주간 일정 · 빨리 가기 ──
+  schedule: { title: '주간 일정', f: [
+    { k: 'label', kind: 'text', def: '이번 주 일정', label: '버튼 이름' },
+    { k: 'icon', kind: 'icon', def: '📅', label: '아이콘' },
+    { k: 'days', kind: 'dict', label: '요일 칸', help: '요일마다 enum 변수 하나예요. 사람별 배정과 같이 못 써요', ex: { 월: 'job_mon' } },
+    { k: 'crew', kind: 'rows', of: 'schedule.crew', label: '사람별 배정', help: '사람마다 담당 하나와 쉬는 날을 골라요. 요일 칸과 같이 못 써요' },
+    { k: 'restDays', kind: 'dictNames', label: '쉬는 요일', help: '쉬는 날 변수의 값마다 어느 요일에 쉬는지 적어요', ex: { '2일': ['수', '토'] } },
+    { k: 'restWord', kind: 'text', def: '휴식', label: '쉬는 날의 글' },
+    { k: 'settleDay', kind: 'weekday', label: '정산날', help: '이날에는 칸을 두지 않아요. 빨리 가기는 여기까지 가요' },
+    { k: 'fastForward', kind: 'obj', of: 'schedule.fastForward', label: '빨리 가기' },
+  ] },
+  'schedule.crew': { title: '사람별 배정', f: [
+    { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '조건식에서 today_ID로 그 사람의 오늘 일을 읽어요' },
+    { k: 'label', kind: 'text', need: true, label: '이름' },
+    { k: 'job', kind: 'var', of: ['enum'], need: true, label: '담당 변수' },
+    { k: 'rest', kind: 'var', of: ['enum'], label: '쉬는 날 변수' },
+    { k: 'when', kind: 'expr', label: '있는 조건', help: '아직 안 온 사람은 거짓이에요' },
+    { k: 'info', kind: 'tpl', label: '상태 글', ex: '컨디션 {condition}' },
+  ] },
+  'schedule.fastForward': { title: '빨리 가기', f: [
+    { k: 'label', kind: 'text', def: '빨리 가기', label: '단추 이름' },
+    { k: 'days', kind: 'weekdays', need: true, label: '쓸 수 있는 요일' },
+    { k: 'confirm', kind: 'text', label: '누르기 전 경고 글' },
+    { k: 'stopWhen', kind: 'expr', label: '멈춤 조건', ex: 'fuel <= 0' },
+    { k: 'stopLabel', kind: 'tpl', label: '멈춘 까닭', ex: '연료가 떨어졌다' },
+    { k: 'report', kind: 'vars', label: '날마다 보여 줄 변수' },
+    { k: 'guide', kind: 'area', label: '몰아 쓰기 지침' },
+  ] },
+
+  // ── VN 무대 ──
+  vn: { title: 'VN 무대', f: [
+    { k: 'on', kind: 'bool', need: true, label: 'VN 무대 켜기' },
+    { k: 'layout', kind: 'pick', def: 'right', label: '전체화면 배치', of: [['right', 'UI 1 — 왼쪽 무대 · 오른쪽 기둥'], ['center', 'UI 2 — 가운데 기둥 · 양옆 인물']] },
+    { k: 'read', kind: 'pick', def: 'scroll', label: '전체화면에서 읽는 법', of: [['scroll', '스크롤'], ['click', '누를 때마다 한 묶음씩']] },
+    { k: 'stagePct', kind: 'num', def: 60, of: [25, 85], label: '메시지 안 무대 높이 (%)' },
+    { k: 'sideW', kind: 'num', def: 28, of: [18, 50], label: '기둥 폭 (%)' },
+    { k: 'statusPct', kind: 'num', def: 34, of: [0, 60], label: '상태창 칸 최대 높이 (%)' },
+    { k: 'buttonsPct', kind: 'num', def: 15, of: [0, 30], label: '단추 칸 높이 (%)' },
+    { k: 'figPct', kind: 'num', def: 100, of: [60, 150], label: '전체화면 인물 크기 (%)' },
+    { k: 'names', kind: 'dict', label: '이름표', help: '그림 이름의 첫 낱말마다 화면에 보일 이름을 적어요', ex: { ann: '앤' } },
+    { k: 'actions', kind: 'actions', label: '전체화면 단추 칸에 둘 액션', help: '하루 마감처럼 자주 쓰는 것만 둬요' },
+    { k: 'bg', kind: 'obj', of: 'vn.bg', label: '배경' },
+    { k: 'fx', kind: 'obj', of: 'vn.fx', label: '움직임' },
+    { k: 'bgm', kind: 'rows', of: 'vn.bgm', label: '배경음악', help: '위에서부터 처음 맞는 곡이 전체화면에서 흘러요. 조건 없는 곡은 맨 뒤에 둬요' },
+    { k: 'guide', kind: 'rows', of: 'vn.guide', label: '게임 방법', help: '시작 화면의 [게임 방법]이 여는 장면들이에요. AI를 부르지 않아요' },
+    { k: 'css', kind: 'css', label: '무대 CSS' },
+  ] },
+  'vn.bg': { title: '배경', f: [
+    { k: 'pattern', kind: 'text', def: 'bg.{place}.{time}.{weather}', label: '배경 그림 이름 꼴', help: '{place} · {time} · {weather} 자리에 아래 낱말이 들어가요' },
+    { k: 'placeVar', kind: 'var', of: ['enum', 'text'], label: '장소 변수', help: '지도가 있으면 안 적어도 돼요' },
+    { k: 'places', kind: 'words', of: 'vn.word', label: '장소 낱말', ex: { 부엌: 'kitchen' } },
+    { k: 'times', kind: 'rows', of: 'vn.word', label: '시간대', ex: [{ word: 'night', when: 'hour >= 20 or hour < 5' }] },
+    { k: 'weatherVar', kind: 'var', of: ['enum', 'text'], label: '날씨 변수' },
+    { k: 'weather', kind: 'dict', label: '날씨 낱말', ex: { 비: 'rain' } },
+    { k: 'fallback', kind: 'obj', of: 'vn.fallback', label: '그림이 없을 때', help: '그 시간이나 날씨의 그림이 없으면 대신 찾을 낱말이에요' },
+  ] },
+  'vn.word': { title: '낱말', f: [
+    { k: 'word', kind: 'text', need: true, label: '낱말' },
+    { k: 'when', kind: 'expr', need: true, label: '조건' },
+  ] },
+  'vn.fallback': { title: '대신할 낱말', f: [
+    { k: 'time', kind: 'names', label: '시간', ex: ['day'] },
+    { k: 'weather', kind: 'names', label: '날씨', ex: ['clear'] },
+  ] },
+  'vn.fx': { title: '움직임', f: [
+    { k: 'breathe', kind: 'bool', label: '숨쉬기' },
+    { k: 'enter', kind: 'bool', label: '등장' },
+    { k: 'drift', kind: 'bool', label: '배경이 천천히 다가오기' },
+    { k: 'power', kind: 'num', def: 1, of: [0.3, 2], label: '세기' },
+    { k: 'mood', kind: 'obj', of: 'vn.mood', label: '표정 효과', help: '가끔 나오는 표정만 넣어요' },
+    { k: 'sound', kind: 'dictNames', label: '표정 소리', help: '카드에 넣은 mp3 이름마다 그 소리를 낼 표정을 적어요', ex: { se_surprise: ['surprised'] } },
+    { k: 'sky', kind: 'rows', of: 'vn.sky', label: '날씨 효과' },
+    { k: 'indoor', kind: 'names', label: '실내 장소', help: '여기 적은 곳에는 비와 눈이 안 내려요' },
+  ] },
+  'vn.mood': { title: '표정 효과', f: [
+    { k: 'pop', kind: 'names', label: '톡 튀기', ex: ['surprised'] },
+    { k: 'shake', kind: 'names', label: '흔들기', ex: ['angry'] },
+    { k: 'close', kind: 'names', label: '얼굴로 다가오기', ex: ['embarrassed'] },
+    { k: 'sink', kind: 'names', label: '가라앉기', ex: ['sad'] },
+  ] },
+  'vn.sky': { title: '날씨 효과', f: [
+    { k: 'fx', kind: 'pick', need: true, label: '효과', of: [['rain', '비'], ['snow', '눈'], ['heat', '무더위']] },
+    { k: 'when', kind: 'expr', need: true, label: '조건', ex: 'weather == "비"' },
+  ] },
+  'vn.bgm': { title: '배경음악', f: [
+    { k: 'name', kind: 'asset', need: true, label: '곡 이름', help: '카드에 넣은 mp3 이름이에요' },
+    { k: 'when', kind: 'expr', label: '조건' },
+    { k: 'packs', kind: 'names', label: '그림 팩', help: '그 팩의 그림이 나온 때부터 그 글이 끝날 때까지 흘러요' },
+    { k: 'skip', kind: 'names', label: '뺄 그림' },
+  ] },
+  'vn.guide': { title: '게임 방법 장면', f: [
+    { k: 'text', kind: 'tpl', need: true, label: '글', help: '따옴표로 시작하면 이름표가 붙어요. 세 문장 안쪽이 좋아요', ex: '“여기가 부엌이에요.”' },
+    { k: 'img', kind: 'tpl', label: '그림 이름', ex: 'ann.smile' },
+    { k: 'cue', kind: 'tpl', label: '장소', ex: '부엌 | 밤' },
+    { k: 'when', kind: 'expr', label: '조건' },
+  ] },
+
+  // ── 시작 화면 — statusUI의 나머지 칸은 [상태창] 탭과 검사기가 맡는다 ──
+  statusUI: { title: '첫 화면', open: OPEN, f: [
+    { k: 'start', kind: 'bool', label: '인사말 밑에도 상태창' },
+    { k: 'panels', kind: 'bool', label: '상태창에 패널 단추' },
+    { k: 'hidePanelActions', kind: 'bool', label: '태블릿에 있는 단추는 상태창에서 빼기', help: '걸어 둔 것은 취소할 수 있게 남아요' },
+    { k: 'startTemplate', kind: 'html', label: '시작 화면', help: '상태창 대신 보일 화면이에요. {opens} 자리에 패널 단추가 나와요' },
+    { k: 'startText', kind: 'tpl', label: '[시작]이 보낼 말', ex: '시작' },
+  ] },
+
+  // ── 시간 체계 ──
+  time: { title: '시간 체계', f: [
+    { k: 'start', kind: 'text', need: true, label: '시작 시점', ex: '2026-04-01 07:30' },
+    { k: 'advance', kind: 'pick', def: 'explicit', label: '시간이 흐르는 법', of: [['explicit', '이야기에서 흐른 만큼'], ['perTurn', '한 번 보낼 때 하루 (옛 방식)']] },
+    { k: 'calendar', kind: 'pick', def: 'gregorian', label: '달력', of: [['gregorian', '실제 달력'], ['flat30', '한 달 30일']] },
+    { k: 'expose', kind: 'names', label: '식에서 읽을 이름', help: 'date · clock · weekday · season · year · month · dom · hour · minute · elapsed에서 골라요', ex: ['date', 'clock', 'weekday', 'hour'] },
+    { k: 'weekdays', kind: 'names', label: '요일 이름', help: '월요일부터 일곱 개예요' },
+    { k: 'seasons', kind: 'names', label: '계절 이름', help: '봄부터 네 개예요' },
+    { k: 'format', kind: 'obj', of: 'time.format', label: '표시 꼴' },
+    { k: 'startRandom', kind: 'obj', of: 'time.startRandom', label: '시작 시점 무작위' },
+    { k: 'pins', kind: 'rows', of: 'time.pin', label: '시간 고정표', help: '정해 둔 행동은 늘 이만큼 걸려요' },
+    { k: 'byAction', kind: 'bool', label: '단추가 정한 시간만 세기', help: '효과가 skip_min이나 skip_day를 정한 액션을 누른 전송에서는 보조 AI가 시간을 또 보태지 않아요' },
+  ] },
+  'time.format': { title: '표시 꼴', f: [
+    { k: 'date', kind: 'text', def: 'YYYY-MM-DD', label: '날짜' },
+    { k: 'clock', kind: 'text', def: 'HH:mm', label: '시각' },
+  ] },
+  'time.startRandom': { title: '시작 시점 무작위', f: [
+    { k: 'year', kind: 'range', label: '년' }, { k: 'month', kind: 'range', label: '월' }, { k: 'dom', kind: 'range', label: '일' },
+    { k: 'hour', kind: 'range', label: '시', ex: [6, 22] }, { k: 'minute', kind: 'range', label: '분' },
+  ] },
+  'time.pin': { title: '시간 고정', f: [
+    { k: 'label', kind: 'text', label: '이름' },
+    { k: 'action', kind: 'action', label: '액션' },
+    { k: 'mentions', kind: 'names', label: '낱말', help: '액션 대신 유저의 말에 이 낱말이 있으면 걸려요' },
+    { k: 'min', kind: 'num', need: true, label: '걸리는 시간 (분)' },
+    { k: 'mode', kind: 'pick', def: 'set', label: '방식', of: [['set', '이만큼으로 정하기'], ['add', '더하기']] },
+  ] },
+
+  // ── 에셋 팩 ──
+  assets: { title: '에셋 팩', f: [
+    { k: 'by', kind: 'pick', label: '그림을 고르는 쪽', of: [['main', '본문 AI가 글 속에'], ['aux', '보조 AI가 맨 앞에 한 장'], ['aux_flow', '보조 AI가 글 사이에 여러 장']] },
+    { k: 'moduleManifests', kind: 'bool', label: '모듈이 가져온 팩도 쓰기' },
+    { k: 'fill', kind: 'bool', label: '빠진 그림 채우기', help: '본문 AI가 그림 태그를 빠뜨린 응답이면 보조 AI가 대사마다 채워요. VN 무대를 켠 봇은 안 적어도 켜져 있어요' },
+    { k: 'packs', kind: 'rows', of: 'assets.pack', label: '팩' },
+  ] },
+  'assets.pack': { title: '팩', f: [
+    { k: 'id', kind: 'text', need: true, label: '내부 ID' },
+    { k: 'source', kind: 'text', label: '출처' },
+    { k: 'format', kind: 'text', need: true, label: '그림 태그 꼴', ex: '<img="{name}">' },
+    { k: 'sep', kind: 'text', def: '_', label: '이름 사이 글자', ex: '.' },
+    { k: 'when', kind: 'expr', label: '쓰는 조건' },
+    { k: 'usage', kind: 'text', label: '쓰임새', help: '언제 부르는지 한 줄로 적어요. 말할 때마다 한 장처럼 매번 할 일로 적어야 해요' },
+    { k: 'chars', kind: 'names', label: '맡는 인물' },
+    { k: 'slots', kind: 'rows', of: 'assets.slot', need: true, label: '이름의 칸' },
+    { k: 'verify', kind: 'bool', def: true, label: '그림이 있는지 확인' },
+    { k: 'enabled', kind: 'bool', def: true, label: '쓰기' },
+    { k: 'origin', kind: 'text', inner: true, label: '모듈에서 온 팩 표시' },
+  ] },
+  'assets.slot': { title: '이름의 칸', f: [
+    { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '인물 칸은 who로 적어요' },
+    { k: 'label', kind: 'text', edit: true, label: '표시명' },
+    { k: 'values', kind: 'names', need: true, label: '들어갈 낱말' },
+    { k: 'optional', kind: 'bool', label: '없어도 됨' },
+    { k: 'fallback', kind: 'text', label: '못 찾으면 쓸 낱말' },
+  ] },
+};
+
+/** 최상위 키 → 절. 여기 없는 최상위 키는 이 표가 안 본다 */
+const ROOTS = ['party', 'stream', 'messenger', 'schedule', 'vn', 'statusUI', 'time', 'assets'];
+
+const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
+
+/** 스키마에서 표가 아는 자리를 차례로 부른다 — fn(절 이름, 그 자리의 객체, 경로). 형이 틀린 자리는 건너뛴다(오류는 검사기 몫) */
+function walk(schema, fn) {
+  const go = (sec, o, path) => {
+    const S = FIELDS[sec];
+    if (!S || !isObj(o)) return;
+    fn(sec, o, path);
+    for (const c of S.f) {
+      const v = o[c.k], at = `${path}.${c.k}`;
+      if (v == null || typeof c.of !== 'string') continue;
+      if (c.kind === 'obj') go(c.of, v, at);
+      else if (c.kind === 'rows' || c.kind === 'members') { if (Array.isArray(v)) v.forEach((x, i) => go(c.of, x, `${at}[${i}]`)); }
+      else if (c.kind === 'map') { if (isObj(v)) for (const [n, x] of Object.entries(v)) go(c.of, x, `${at}.${n}`); }
+      else if (c.kind === 'words') { if (isObj(v)) for (const [n, l] of Object.entries(v)) if (Array.isArray(l)) l.forEach((x, i) => go(c.of, x, `${at}.${n}[${i}]`)); }
+    }
+  };
+  for (const r of ROOTS) go(r, schema?.[r], `$.${r}`);
+}
+
+const NAMES = Object.fromEntries(Object.entries(FIELDS).map(([s, S]) => [s, new Set(S.f.map((c) => c.k))]));
+
+/** 표에 없는 칸 — [{ path, key, sec, title, known }]. 밑줄로 시작하는 칸은 제작자 메모라 넘어간다 */
+function unknownFields(schema) {
+  const out = [];
+  walk(schema, (sec, o, path) => {
+    if (FIELDS[sec].open) return;
+    for (const k of Object.keys(o)) if (!NAMES[sec].has(k) && !k.startsWith('_')) out.push({ path, key: k, sec, title: FIELDS[sec].title, known: [...NAMES[sec]] });
+  });
+  return out;
+}
+
+/** 검사기가 부른다 — 글을 여기 두는 까닭: AI 규격서가 validateSchema의 원문을 싣는다 */
+function warnUnknown(schema, warn) {
+  for (const u of module.exports.unknownFields(schema)) warn(u.path, `알 수 없는 칸 '${u.key}' — 엔진이 읽지 않아요 (${u.title}에서 쓰는 칸: ${u.known.join(', ')})`);
+}
+
+module.exports = { FIELDS, ROOTS, walk, unknownFields, warnUnknown };

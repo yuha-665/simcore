@@ -38,7 +38,7 @@ const UNSUPPORTED_HINT = {
   checkpoint: '[시나리오] 탭 되감기 카드 또는 JSON 관리자', fronts: '[무대 뒤] 탭', assets: '[에셋 관리자]', party: '[편성표] 탭',
   calendar: '[달력] 탭', board: '[보드] 탭', messenger: '[메신저] 탭', shop: '[상점] 탭', shops: '[상점] 탭', questBoard: '[의뢰판] 탭', map: '[지도] 탭',
   liveChoices: '[규칙·이벤트] 탭 보조 갈림길 절', scenario: '[시나리오] 탭', secrets: '[비밀] 탭', rerollStableRng: '[규칙·이벤트] 탭',
-  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭',
+  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭', vn: '[에셋 관리자]', stream: '[에셋 관리자]',
 };
 const UNSUPPORTED = new Set(Object.keys(UNSUPPORTED_HINT));
 
@@ -92,7 +92,7 @@ function parsePatch(raw) {
     return { ok: false, errors: [`지원하지 않는 patchVersion: ${obj.patchVersion} (지원: 1)`] };
 
   for (const k of Object.keys(obj)) {
-    if (!['patchVersion', 'add', 'update', 'remove', 'randomEventsChance', 'note'].includes(k))
+    if (!['patchVersion', 'add', 'update', 'remove', 'randomEventsChance', 'note', 'asks'].includes(k))
       err(`패치 최상위에는 add/update/remove만 옵니다 — '${k}'는 알 수 없음`
         + (SECTION_KEYS.includes(k) ? ` (새 항목이면 add 안에, 기존 수정이면 update 안에 넣으세요)` : ''));
   }
@@ -100,6 +100,8 @@ function parsePatch(raw) {
   const patch = { add: {}, update: {}, remove: {} };
   // 패치로 못 넣는 일의 안내 (v1.21.0) — 변경 계획 상자에 그대로 보인다. 병합과는 무관한 말이라 계획·적용은 이 칸을 안 읽는다
   if (typeof obj.note === 'string' && obj.note.trim()) patch.note = obj.note.trim().slice(0, 800);
+  // 패치로 못 고치는 기능을 그 기능의 AI에게 맡길 일 (v1.57.0) — note처럼 계획·적용은 안 읽는다. 거르기는 편집기 sanitizeAsks
+  if (Array.isArray(obj.asks) && obj.asks.length) patch.asks = obj.asks.slice(0, 8);
   // 랜덤 이벤트 발동률 — 섹션이 아니라 randomEvents의 설정값이다. 첫 랜덤 이벤트를
   // 패치로 추가할 때 이게 없으면 병합 결과가 검증(0~1 필요)에서 무조건 죽으므로 받아준다.
   const takeChance = (v, where) => {
@@ -120,6 +122,10 @@ function parsePatch(raw) {
         if (!e || typeof e !== 'object' || Array.isArray(e)) { err(`${op}.${key}[${i}]: 항목은 객체여야 함`); return; }
         if (typeof e.id !== 'string' || !e.id) { err(`${op}.${key}[${i}]: id 필요`); return; }
         if (seen.has(e.id)) { err(`${op}.${key}: '${e.id}'가 패치 안에서 중복`); return; }
+        // 목록 자리에 하나만 온 것 (v1.59.0, AI가 자주 낸다) — 그대로 두면 개명·참조 정리가 도중에 던진다
+        for (const o of [e, ...['choices', 'grades'].flatMap((k) => (Array.isArray(e[k]) ? e[k] : []))]) for (const k of ['effects', 'choices', 'grades']) {
+          if (o && o[k] != null && !Array.isArray(o[k])) { err(`${op}.${key} '${e.id}': ${k}는 목록이어야 함 — 하나뿐이어도 [ ]로 감싸세요`); return; }
+        }
         seen.add(e.id);
         list.push(e);
       });
@@ -473,6 +479,11 @@ function suggestFreeId(schema, patch, section, base) {
  * @returns { ok, schema?, errors[], warnings[], applied?, purgeBlocked? }
  */
 function applyPatch(schema, patch0, resolutions = {}, opts = {}) {
+  // 던지지 않는다 (v1.59.0) — [반영] 단추가 결과의 errors만 보므로, 던지면 눌러도 아무 일이 없는 단추가 된다
+  try { return mergePatch(schema, patch0, resolutions, opts); }
+  catch (e) { return { ok: false, errors: [`패치를 합치다 멈춤 — 아무것도 적용되지 않음 (${e.message})`], warnings: [] }; }
+}
+function mergePatch(schema, patch0, resolutions, opts) {
   // 개명이 패치를 바꾸므로 사본으로 작업 — 호출자의 패치도 원본 유지
   const patch = JSON.parse(JSON.stringify(patch0));
   let plan = planPatch(schema, patch);
@@ -593,11 +604,14 @@ const DIFF_AREAS = [
   ['messenger', (s) => s?.messenger, '메신저'], ['questBoard', (s) => s?.questBoard, '의뢰판'], ['map', (s) => s?.map, '지도'], ['assets', (s) => s?.assets, '에셋'],
   ['secrets', (s) => s?.secrets, '비밀'], ['shops', (s) => s?.shops, '상점(여러)'], ['liveChoices', (s) => s?.liveChoices, '보조 갈림길'],
   ['rerollStableRng', (s) => s?.rerollStableRng, '리롤 안정'], // (v1.14.9 — 전엔 비밀만 바뀐 판이 "같습니다"로 나왔다)
-  ['liveChoices', (s) => s?.liveChoices, '갈림길 설정'], ['suggest', (s) => s?.suggest, '행동 제안'],
+  ['suggest', (s) => s?.suggest, '행동 제안'],
   ['checkpoint', (s) => s?.checkpoint, '되감기(checkpoint)'],
   ['fronts', (s) => s?.fronts, '무대 뒤(fronts)'],
   ['pools', (s) => s?.pools, '후보 풀(pools)'],
+  ['stream', (s) => s?.stream, '라이브 방송(stream)'],
+  ['schedule', (s) => s?.schedule, '주간 일정(schedule)'], ['vn', (s) => s?.vn, 'VN 무대(vn)'], ['sheets', (s) => s?.sheets, '시트(sheets)'],   // (v1.58.1 — 셋만 바뀐 판이 "같습니다"로 나왔다)
 ];
+const DIFF_TOLD = new Set([...DIFF_AREAS.map(([k]) => k), ...SECTION_KEYS, 'rules', 'simcore']);
 const nameOfEntry = (e) => (e && (e.label ?? e.notify ?? e.text ?? e.title)) || '';
 function diffSchemas(a, b) {
   const J = (x) => JSON.stringify(x ?? null);
@@ -616,6 +630,8 @@ function diffSchemas(a, b) {
     }
   }
   for (const [key, pick, label] of DIFF_AREAS) if (J(pick(a)) !== J(pick(b))) out.areas.push({ key, label });
+  // 위 목록에 아직 없는 절 — 이름표는 없어도 바뀐 것은 말한다 (v1.58.1)
+  for (const key of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) if (!DIFF_TOLD.has(key) && J(a?.[key]) !== J(b?.[key])) out.areas.push({ key, label: key });
   out.same = !out.added.length && !out.removed.length && !out.changed.length && !out.areas.length;
   return out;
 }

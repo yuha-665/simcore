@@ -214,6 +214,46 @@ const turn = (st, { press = null, changes = {}, dayPassed = false, sch = S, i = 
   ck('dayClose 액션이 없는 봇에 신고가 와도 조용히 무시', o.dayClosed === false && o.state.vars.g === 5, '');
 }
 
+// ── 11. 주간 일정 봇 — 보조의 분이 자정을 넘기면 그날 끝에서 멈춘다 (v1.29.1) ──
+// 하루 마감은 '오늘 요일'의 일을 정산한다 — 정산 전에 요일이 바뀌면 그날 일 · 정산날 마감이 통째로 빠졌다(바이오로이드 타이쿤 검토).
+// 일정이 없는 봇은 새벽까지 깨어 있을 수 있어야 해서 그대로 둔다 (test-timetpl daily)
+{
+  const W = clone(S);
+  W.vars.push({ id: 'job_mon', label: '월 일', type: 'enum', enum: ['쉼', '일'], init: '일' });
+  W.schedule = { days: { 월: 'job_mon' }, settleDay: '일' };
+  ck('일정 붙인 표본 검증', validateSchema(W).errors.length === 0, J(validateSchema(W).errors));
+  const late = turn(fresh(W), { changes: { skip_min: 120 }, sch: W, i: 60 });
+  ck('자정 안쪽이면 그대로 — 21:00 + 120분 = 23:00', dateOf(W, late.st).endsWith('23:00'), dateOf(W, late.st));
+  const day0 = dateOf(W, late.st).slice(0, -5);
+  const over = turn(late.st, { changes: { skip_min: 120 }, sch: W, i: 61 });
+  ck('★ 23:00 + 120분 → 같은 날 23:59 (정산 없이 날짜만 넘어가지 않는다)', dateOf(W, over.st) === day0 + '23:59' && over.st.vars.day_n === 1, dateOf(W, over.st));
+  ck('변화 기록에 이유', (over.out.changeLog || []).some((c) => c.id === 'skip_min' && c.to === 59 && /하루 마감/.test(c.reason || '')), J(over.out.changeLog));
+  const again = turn(over.st, { changes: { skip_min: 30 }, sch: W, i: 62 });
+  ck('23:59에서 더 보고해도 그대로', dateOf(W, again.st) === day0 + '23:59', dateOf(W, again.st));
+  const slept = turn(again.st, { press: 'end_day', sch: W, i: 63 });
+  ck('★ 그 뒤 🌙 → 이튿날 07:00 · 정산 한 번', dateOf(W, slept.st).endsWith('07:00') && slept.st.vars.day_n === 2 && slept.st.vars.food === 8, dateOf(W, slept.st) + ' ' + slept.st.vars.day_n);
+  const chat = turn(over.st, { dayPassed: true, sch: W, i: 64 });
+  ck('그 뒤 채팅으로 잠들어도(day_passed) 정산 한 번', dateOf(W, chat.st).endsWith('07:00') && chat.st.vars.day_n === 2, dateOf(W, chat.st));
+
+  const exact = turn(fresh(W), { changes: { skip_min: 180 }, sch: W, i: 65 });
+  ck('딱 자정도 23:59', dateOf(W, exact.st).endsWith('23:59'), dateOf(W, exact.st));
+
+  const open = clone(W);
+  open.vars.push({ id: 'skip_day', label: '넘긴 날', type: 'int', init: 0, min: 0, max: 30 });
+  open.updater.allow.push({ id: 'skip_day' });
+  ck('날짜 창구(skip_day)가 열린 봇은 지금처럼 넘긴다', dateOf(open, turn(late.st, { changes: { skip_min: 120 }, sch: open, i: 66 }).st).endsWith('01:00'), '');
+  const noBtn = clone(W); delete noBtn.actions[0].dayClose;
+  ck('하루 닫기 버튼이 없는 봇은 지금처럼 넘긴다', dateOf(noBtn, turn(late.st, { changes: { skip_min: 120 }, sch: noBtn, i: 67 }).st).endsWith('01:00'), '');
+
+  ck('★ 일정이 없는 봇은 지금처럼 새벽까지 간다', dateOf(S, turn(turn(fresh(), { changes: { skip_min: 120 }, sch: S, i: 70 }).st, { changes: { skip_min: 120 }, sch: S, i: 71 }).st).endsWith('01:00'), '');
+
+  // 지연 · 브리지 소급 경로 — 분은 다음 전송이 굳힌다
+  const amended = engine.applyChangesToState(W, late.st, { skip_min: 120 }, {}).state;
+  const next = engine.sendPhase(W, amended, { rng: rng(68, 's') }).state;
+  ck('★ 소급 경로도 23:59', dateOf(W, next) === day0 + '23:59', dateOf(W, next));
+  ck('상한 숫자판 — 보조가 분을 안 적은 턴은 아무 일도 없다', dateOf(W, turn(late.st, { sch: W, i: 69 }).st) === dateOf(W, late.st), '');
+}
+
 let p = 0, f = 0;
 for (const [ok, n, x] of R) { console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : `→ ${x}`); ok ? p++ : f++; }
 console.log(`\n${p} passed, ${f} failed`);

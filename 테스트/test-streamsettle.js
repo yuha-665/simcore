@@ -17,9 +17,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ── 소스 정적 확인 (배선이 실제로 들어갔는가) ──
 {
   ck('스트리밍 확정 기계 존재', src.includes('scheduleOutputSettle') && src.includes('finalizeOutputSettle'), '');
-  ck('★ 부분 호출은 아무것도 안 굴린다 (스트리밍 판정 → settle만)', src.includes('scheduleOutputSettle(chaIdx, chatIdx, outIndex, content)'), '');
+  ck('★ 부분 호출은 아무것도 안 굴린다 (스트리밍 판정 → settle만)', src.includes('scheduleOutputSettle(t, outIndex, content)'), '');
   // v1.14.10 — flush는 turnBusy를 세우기 전에 돈다 (확정의 finally가 새 턴의 가드를 내리지 않게)
-  ck('★ 다음 턴이 미확정분을 먼저 정산한다 (beforeRequest flush)', src.includes('try { await flushOutputSettle(); } catch (e) { console.log(\'[simcore] 확정 정산 실패:\', e.message); }\n    turnBusy = true; turnBusyAt = Date.now();'), '');
+  ck('★ 다음 턴이 미확정분을 먼저 정산한다 (beforeRequest flush)', src.includes('try { await flushOutputSettle(); } catch (e) { console.log(\'[simcore] 확정 정산 실패:\', e.message); }\n    const held = [turnBusy, turnBusyAt], prior = turn;\n    turn = null;   // 여기서 오류가 나도 이 응답을 앞 턴의 자리에 적지 않게 (v1.59.0)\n    turnBusy = true; turnBusyAt = Date.now();'), '');
   ck('★ 보조 출력 상한 클램프 존재 (runLLMModel엔 maxTokens가 없다)', src.includes('auxCapNow') && src.includes('clampAuxBody'), '');
   ck('클램프는 이중 걸쇠 (호출 진행 중 + AUX_NUDGE 실존)', src.includes('capNow == null || body == null') && src.includes('body.includes(AUX_NUDGE)'), '');
   ck('클램프 실패해도 원본 유지 (남의 요청을 죽이면 안 된다)', src.includes('catch { return body; }'), '');
@@ -168,7 +168,7 @@ async function boot() {
   ck('★ 확정에서 보조 딱 1회 (누적 3회)', world.llmCalls === 3, `${world.llmCalls}회`);
   ck('★ 델타 1회 (hp 40 → 35)', outVars(6)?.hp === 35, JSON.stringify(outVars(6)));
 
-  // 턴 4: 깃발 없는 옛 리수 + 정규식 카드 — 판정은 빗나가지만 인라인 걸쇠가 1회로 묶는다
+  // 턴 4: 깃발 없는 옛 리수 + 정규식 카드 — 첫 청크(빈 자리)로 스트리밍임을 알았으면 그 뒤로는 저장된 글과 다시 견주지 않는다 (v1.59.0)
   delete chat().isStreaming;
   chat().message.push({ role: 'user', data: '넷째' });
   await hooks.beforeRequest([{ role: 'user', content: '넷째' }], 'model');
@@ -179,21 +179,30 @@ async function boot() {
   const after2 = world.llmCalls;
   const w3 = await hooks.output('바람이 분다.');      chat().message[8].data = wrap(w3);
   const w4 = await hooks.output('바람이 분다.');      chat().message[8].data = wrap(w4);
-  // 첫 청크는 빈 자리(bare === '')라 종전 규칙대로 settle(outIndex 8)로 미뤄지고, 정규식으로 머리가
-  // 바뀐 둘째 청크부터 판정이 빗나가 인라인(outIndex 9 — length)으로 떨어진다. 가드 전엔 이 뒤로 매 청크.
   ck('깃발 없음: 첫 청크(빈 자리)는 settle로 미뤄진다 (보조 0)', after1 === 3, `${after1}회`);
-  ck('★ 판정이 빗나간 둘째 청크가 인라인 1회 (보조 +1)', after2 === 4, `${after2}회`);
-  ck('★ 이후 청크는 턴 가드로 보조 0회 (수십 번 재발 차단)', world.llmCalls === 4, `${world.llmCalls}회`);
-  ck('가드 반환에도 마커', /⟦simcore:\d+⟧$/.test(w4), w4.slice(-30));
+  ck('★ 정규식이 머리를 바꿔도 다음 청크가 인라인으로 안 떨어진다 (보조 0)', after2 === 3 && world.llmCalls === 3, `${after2}회 · ${world.llmCalls}회`);
+  ck('번호도 그 자리 그대로', [w1, w2, w3, w4].every((x) => /⟦simcore:8⟧$/.test(x)), w4.slice(-30));
   await global.__simcoreDrainTurn();
-  // 첫 청크가 걸어 둔 settle(outIndex 8)이 여기서 확정을 시도한다 — 인라인은 9로 굴렀으므로
-  // outIndex 키였다면 둘 다 굴러 두 번 정산됐을 것. 턴(cha:chat) 키라 막힌다.
-  ck('★ 배수구의 뒤늦은 확정(다른 outIndex)도 턴 가드에 막힌다 — 추가 호출 없음', world.llmCalls === 4, `${world.llmCalls}회`);
-  // 다음 턴에서 걸쇠가 풀리는지 — 새 전송 뒤 비스트리밍 1회는 정상 처리돼야 한다
+  ck('★ 확정에서 보조 딱 1회 (누적 4회)', world.llmCalls === 4 && outVars(8)?.hp === 30, `${world.llmCalls}회 ${JSON.stringify(outVars(8))}`);
+
+  // 턴 5: 첫 청크부터 판정이 빗나가는 자리 — 미리 넣어 둔 글이 비어 있지 않다. 인라인(outIndex 11 — length)으로 떨어지고, 턴당 1회 걸쇠가 뒤 청크를 막는다 (v1.7.5)
   chat().message.push({ role: 'user', data: '다섯째' });
   await hooks.beforeRequest([{ role: 'user', content: '다섯째' }], 'model');
+  chat().message.push({ role: 'char', data: wrap('…') });
+  const x1 = await hooks.output('눈이');              chat().message[10].data = wrap(x1);
+  const n1 = world.llmCalls;
+  const x2 = await hooks.output('눈이 내린다.');      chat().message[10].data = wrap(x2);
+  const x3 = await hooks.output('눈이 내린다.');      chat().message[10].data = wrap(x3);
+  ck('★ 판정이 빗나간 첫 청크가 인라인 1회 (보조 +1)', n1 === 5, `${n1}회`);
+  ck('★ 이후 청크는 턴 가드로 보조 0회 (수십 번 재발 차단)', world.llmCalls === 5, `${world.llmCalls}회`);
+  ck('가드 반환에도 마커', /⟦simcore:\d+⟧$/.test(x3), x3.slice(-30));
+  await global.__simcoreDrainTurn();
+  ck('★ 배수구도 추가 호출 없음', world.llmCalls === 5, `${world.llmCalls}회`);
+  // 다음 턴에서 걸쇠가 풀리는지 — 새 전송 뒤 비스트리밍 1회는 정상 처리돼야 한다
+  chat().message.push({ role: 'user', data: '여섯째' });
+  await hooks.beforeRequest([{ role: 'user', content: '여섯째' }], 'model');
   await hooks.output('별이 떴다.');
-  ck('★ 새 턴엔 걸쇠가 풀려 정상 1회 (누적 5회)', world.llmCalls === 5, `${world.llmCalls}회`);
+  ck('★ 새 턴엔 걸쇠가 풀려 정상 1회 (누적 6회)', world.llmCalls === 6, `${world.llmCalls}회`);
 
   try { await global.__unload?.(); } catch { /* 정리 실패는 결과와 무관 */ }
   let p = 0, f = 0;

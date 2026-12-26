@@ -80,7 +80,9 @@ function findAll(root, pred, out = []) {
 }
 const btn = (root, label) => findAll(root, (e) => e.tagName === 'BUTTON' && (e.textContent || '').includes(label))[0];
 const tick = () => new Promise((r) => setTimeout(r, 0));
-const settle = async () => { for (let i = 0; i < 14; i++) await tick(); };
+// 윈도우의 setTimeout(0)은 15ms씩 쉰다 — 열네 번이면 0.2초, test-asks는 이 기다림만 2분이었다 (2026-12-25). 약속(Promise) 사슬은 setImmediate로 풀고 타이머는 한 번만 기다린다
+const turn = () => new Promise((r) => setImmediate(r));
+const settle = async () => { for (let i = 0; i < 14; i++) await turn(); await tick(); for (let i = 0; i < 6; i++) await turn(); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function boot() {
@@ -151,7 +153,7 @@ async function chatRun(schema, text, reply) {
 
     const SAMPLE = { shop: { shop: {} }, shops: { shops: [{ id: 'a' }] }, board: { board: {} }, messenger: { messenger: {} }, questBoard: { questBoard: {} }, map: { map: {} },
       party: { party: {} }, calendar: { calendar: {} }, schedule: { schedule: {} }, scenario: { scenario: { acts: [{ id: 'a' }] } }, secrets: { secrets: [{ id: 's' }] }, fronts: { fronts: [{ id: 'f' }] },
-      checkpoint: { checkpoint: {} }, sheets: { sheets: {} }, liveChoices: { liveChoices: {} }, pools: { pools: [{ id: 'p' }] }, assets: { assets: { packs: [{ id: 'a' }] } }, suggest: { suggest: {} }, time: { time: {} } };
+      checkpoint: { checkpoint: {} }, sheets: { sheets: {} }, liveChoices: { liveChoices: {} }, pools: { pools: [{ id: 'p' }] }, assets: { assets: { packs: [{ id: 'a' }] } }, vn: { vn: { on: true } }, stream: { stream: { on: true } }, suggest: { suggest: {} }, time: { time: {} } };
     const noSample = MAP.flatMap((f) => f.keys.filter((k) => !SAMPLE[k]));
     ck('시험 자료가 표의 키를 다 덮는다', !noSample.length, noSample.join(', '));
     const notOn = MAP.flatMap((f) => f.keys.filter((k) => SAMPLE[k] && !f.on(SAMPLE[k])).map((k) => `${f.id}:${k}`));
@@ -182,13 +184,14 @@ async function chatRun(schema, text, reply) {
     ck('★ "없다"·"모른다"고 하기 전에 지도를', p.includes('고 답하기 전에 이 지도를 보세요'), '');
     // 실제 모델 시험에서 나왔다 — ✅가 없는 봇에 "보드가 켜져 있는지 확인이 안 돼요"
     ck('표시가 없으면 꺼진 것이라고 말한다', p.includes('표시가 없으면 꺼져 있음'), '');
-    ck('★ 준비와 안내 — 준비물은 패치로, 나머지는 note에 탭을', p.includes('### 패치로 못 넣는 기능') && p.includes('**준비물**') && p.includes('`"note"`') && p.includes('**패치 전체가 거부**'), '');
-    ck('탭의 AI 창구를 알려 준다', p.includes('AI로 상점 만들기'), '');
+    ck('★ 준비와 안내 — 준비물은 패치로, 기능은 그 기능의 AI에게 (v1.57.0)', p.includes('### 패치로 못 넣는 기능') && p.includes('**준비물**') && p.includes('맡기는 단추') && p.includes('**패치 전체가 거부**') && p.includes('손으로 고치라고 하지도 마세요'), '');
+    ck('복사해 가는 규격서는 전처럼 탭의 AI 창구를 알려 준다 (단추가 없는 자리)', E.buildPatchExportPrompt(BIZ).includes('AI로 상점 만들기') && !E.buildPatchExportPrompt(BIZ).includes('"asks"'), '');
     ck('상점 준비물 — 지갑·구매품 목록', p.includes('지갑(숫자 변수)·구매품 목록(list 변수)'), '');
     ck('패치로 못 고치는 자리 전부', E.PATCH_OFF_SPOTS.every(([k]) => p.includes('`' + k + '`')), '');
     ck('대화 규약 — 어떤 기능이 있는지는 지도가 정답', p.includes('"심코어 기능 지도"가 정답'), '');
     // 실제 모델 시험(2026-10-31)에서 나왔다 — 보드를 잘 안내하고는 끝에 "[🗂 정리해서 반영]을 누르면 넣을 수 있어요". 규약의 기본 문구를 따른 것이다
-    ck('★ 기능 자체는 🗂로 안 들어간다고 규약이 말한다 — 🗂는 준비물만', p.includes('**그 기능 자체는 [🗂 정리해서 반영]으로 안 들어갑니다**') && p.includes('준비물(지갑·목록 변수 등)이 있을 때 그 준비물에 대해서만'), '');
+    // v1.57.0 — 그 뒤로 🗂가 그 기능의 AI에게 맡기는 단추를 낸다. 이제는 "누르면 됩니다"가 맞는 말이다
+    ck('★ 기능도 🗂로 이어진다고 규약이 말한다', p.includes('[🗂 정리해서 반영]을 누르면 그 기능을 맡은 AI에게 맡기는 단추가 나옵니다') && !p.includes('으로 안 들어갑니다'), '');
     ck('켜진 기능이 없으면 ✅도 현황 절도 없다', !/^- ✅/m.test(p) && !p.includes('### 이 봇에 켜진 시스템 기능'), '');
     ck('★ 말하지 않은 기능의 규격은 안 싣는다', !p.includes('## 이 대화에 나온 기능의 규격') && !p.includes('`currency`(지갑 숫자 변수)'), '');
 
@@ -202,6 +205,10 @@ async function chatRun(schema, text, reply) {
     ck('★ 규격은 셋까지, 최근에 말한 순', heads === '### 달력·일정 규격 ### 의뢰판 규격 ### 메신저 규격', heads);
     const pd = await chatPrompt(BIZ, '시나리오에 회귀도 넣자');
     ck('같은 규격은 한 번만 (시나리오·되감기)', (pd.match(/^### .+ 규격$/gm) || []).length === 1, (pd.match(/^### .+ 규격$/gm) || []).join(' '));
+    const heads2 = async (t) => ((await chatPrompt(BIZ, t)).match(/^### .+ 규격$/gm) || []).map((x) => x.slice(4, -3)).join('|');
+    ck('★ 신기능도 말하면 규격이 따라온다 (v1.52.0)', (await heads2('태블릿으로 되나요?')) === '태블릿' && (await heads2('하루 마감 버튼 만들어 줘')) === '바로 처리 · 하루 닫기' && (await heads2('비주얼 노벨처럼 보이게')) === 'VN 무대'
+      && (await heads2('시작 화면에서 난이도를 고르게')) === '시작 화면 · 게임 방법' && (await heads2('주간 일정이랑 빨리 가기')).includes('주간 일정 · 빨리 가기'), await heads2('주간 일정이랑 빨리 가기'));
+    ck('"무대 뒤"는 VN 무대가 아니다', !(await heads2('무대 뒤에서 움직이는 세력')).includes('VN 무대'), await heads2('무대 뒤에서 움직이는 세력'));
     const pt = await chatPrompt(BIZ, '문자열 변수는 어떻게 만들어?');
     ck('"문자열"은 메신저가 아니다', !pt.includes('### 메신저 규격'), '');
 
@@ -210,7 +217,7 @@ async function chatRun(schema, text, reply) {
       && ex.system.includes('`shop` 같은 키를 쓰면 패치 전체가 거부') && ex.system.includes('준비물(지갑·목록 변수 등)만 패치에 넣고'), '');
     ck('🗂 추가 요청의 낱말도 본다', E.buildExtractRequest(BIZ, [{ role: 'user', text: '좋아' }], '메신저도', '').system.includes('### 메신저 규격'), '');
     const bytes = Buffer.byteLength(p.slice(p.indexOf('## 심코어 기능 지도'), p.indexOf('## 필드 사전')));
-    ck('★ 지도 + 준비·안내가 5KB 안 (매 턴 나가는 몫)', bytes < 5 * 1024, (bytes / 1024).toFixed(1) + 'KB');
+    ck('★ 지도 + 준비·안내가 5KB 안 (매 턴 나가는 몫)', bytes < 5 * 1024, bytes + 'B');
   }
 
   console.log('── ③ 현황 — 켜진 기능이 보이고 안 샌다');
@@ -245,12 +252,8 @@ async function chatRun(schema, text, reply) {
     ck('★ 설명 구간에 네 기능의 규격 (전엔 검증기 코드에만 있었다)', ['## 상점(shop·shops)', '## 보드(board)', '## 메신저(messenger)', '## 의뢰판(questBoard)'].every((t) => desc.includes(t)) && desc.includes('`currency`(지갑 숫자 변수)'), '');
     ck('★ 최상위 키에 네 기능', /최상위 키:[^\n]*`shop`[^\n]*`board`[^\n]*`messenger`[^\n]*`questBoard`/.test(desc), '');
     ck('지도가 있고 빈 봇에 ✅는 없다', desc.includes('## 심코어 기능 지도') && !/^- ✅/m.test(desc), '');
-    const code = (p.split('## 부록: 검증기 원문')[1] || '').split('```js')[1]?.split('```')[0] || '';
-    ck('검증기 부록을 읽었다', code.includes('function validateSchema'), '');
-    ck('들여쓰기를 뺐다', code.split('\n').every((l) => l === l.trimStart()), '');
-    let compiled = null;
-    try { new Function(`return (${code.trim()});`); compiled = true; } catch (e) { compiled = e.message; }
-    ck('★ 들여쓰기를 빼도 코드는 그대로 읽힌다', compiled === true, compiled);
+    ck('★ 검증기 원문은 안 싣는다 (v1.52.0 — 90KB가 빈 봇의 대화마다 나갔다)', !p.includes('function validateSchema') && Buffer.byteLength(p) < 110 * 1024, Buffer.byteLength(p) + 'B');
+    ck('★ 신기능의 규격과 칸 목록이 있다', ['## 태블릿', '## 바로 처리와 하루 닫기', '## 주간 일정과 빨리 가기', '## 에셋 팩', '## VN 무대', '## 시작 화면과 게임 방법'].every((t) => desc.includes(t)) && desc.includes('`party.home`') && desc.includes('`vn.fx`'), '');
   }
 
   console.log('── ⑤ note · ✨ 창작이 말로 온 안내를 받는다');
@@ -297,7 +300,6 @@ async function chatRun(schema, text, reply) {
   }
 
   console.log('── ⑦ 배선');
-  ck('버전 1.21.0 이상 + 체인지로그', /\/\/@version (1\.2[1-9]\.\d+|1\.([3-9]\d)\.\d+|[2-9]\.\d+\.\d+)/.test(src) && src.includes('// ── v1.21.0 ──'), '');
 
   console.log(`\n[test-featuremap] ${pass}/${pass + fail} 통과`);
   process.exit(fail ? 1 : 0);

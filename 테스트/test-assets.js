@@ -566,6 +566,12 @@ const ED = SC.require('editor');
     && dv.cols[2].values.join(',') === 'determined,flustered', JSON.stringify(dv));
   ck('자동 감지: 번호 붙은 이름 수와 묶인 이름 수', dv?.numbered === 5 && dv.total === 2,
     JSON.stringify(dv && { numbered: dv.numbered, total: dv.total }));
+  // v1.55.1 — VN 가이드대로 배경까지 올리고 [자동 감지]를 누르면 'bg'가 인물이 됐다
+  const db = ED.detectSlotsFromNames(['rose.smile.1', 'rose.smile.2', 'rose.angry', 'viola.smile', 'bg.lake', 'bg.home.day', 'bg.forest.night.snow', 'bgm_day', 'se_bounce']);
+  ck('자동 감지 — 배경 · 음악 · 효과음 이름은 인물로 안 센다', JSON.stringify(db?.cols.map((c) => c.values)) === '[["rose","viola"],["smile","angry"]]' && db.aside === 5, JSON.stringify(db));
+  const du = ED.detectSlotsFromNames(['se_bounce', 'rose_smile', 'rose_sad', 'bgm_day']);
+  ck('밑줄로 나눈 봇도 같다', JSON.stringify(du?.cols.map((c) => c.values)) === '[["rose"],["smile","sad"]]', JSON.stringify(du));
+  ck('배경만 있는 카드는 전처럼 감지한다', JSON.stringify(ED.detectSlotsFromNames(['bg.lake.day', 'bg.home.night'])?.cols[0].values) === '["bg"]', '');
   const dn = ED.detectSlotsFromNames(['Hiromi_angry', 'Hiromi_smile', 'Seiko_neutral']);
   ck('자동 감지: 번호 없는 봇은 numbered 0', dn?.numbered === 0, JSON.stringify(dn));
 
@@ -575,12 +581,12 @@ const ED = SC.require('editor');
   ck('편집기: 번호 무리 요약줄 · 안 나오는 번호 · 번호 없는 같은 이름 경고', src.includes('번호 붙은 그림 ${')
     && src.includes('안 나오는 번호') && src.includes('번호 없는 같은 이름이 있어'), '');
   ck('편집기: 자동 감지 알림이 번호 묶음을 말한다', src.includes('번호를 떼고 묶었어요'), '');
-  ck('기능 지도: 에셋 팩 줄이 번호 변형을 안다 (어시스턴트용)', src.includes('번호 없이 부르면 리수가 그중 무작위'), '');
+  ck('기능 지도: 에셋 팩 줄이 번호 변형을 안다 (어시스턴트용)', src.includes('번호 없이 부르면 무작위'), '');
 }
 
 // 번들 배선 (3단계)
 {
-  ck('★ 사이드바에 에셋 작업영역 (v0.70 소제목: 에셋 관리자)', src.includes('data-floor="assets"') && src.includes('🎨 에셋 관리자'), '');
+  ck('★ 사이드바에 에셋 작업영역 (v0.70 소제목: 에셋 관리자)', /data-floor="assets"><svg[^\n]*<\/svg><span>에셋 관리자<\/span>/.test(src), '');
   ck('편집기 assets 층 분기', src.includes("floorView === 'assets'"), '');
   ck('★ 호스트 getAssetNames 주입 (output 삽입과 같은 읽기 경로)', src.includes('getAssetNames'), '');
 }
@@ -747,6 +753,27 @@ async function bootLive(mutate, worldPatch) {
     ck('실부팅 flow: 못 찾은 인용 장은 생략 (2장만)', (outF.match(/<img=/g) || []).length === 2, '');
     ck('실부팅 flow: 마커 유지', /⟦simcore:1⟧$/.test(outF), outF.slice(-30));
 
+    if (global.__unload) global.__unload();
+  }
+
+  // ── 배선: 본문 AI가 태그를 빠뜨린 응답 (v1.55.0, 유저 실기 2026-12-24) — 같은 보조 호출이 채운다 ──
+  {
+    const w3 = await bootLive((s) => { s.assets.by = 'main'; s.assets.fill = true; });
+    const hk = global.__hooks ?? {};
+    w3.chars[0].additionalAssets.push(['Hiromi_neutral', 'c.png', 'png']);
+    w3.auxResult = '{"changes":{},"reasons":{},"faces":[[1,"Hiromi","angry"],[2,"Seiko","neutral"]]}';
+    await hk.beforeRequest([{ role: 'user', content: '가자' }], 'model');
+    const outM = await hk.output('히로미가 문을 박찼다.\n\n"비켜!"\n\n세이코가 고개를 저었다.\n\n"안 돼."');
+    ck('★ 실부팅 main: 빠진 태그를 대사 윗줄에 채운다', outM.includes('<img="Hiromi_angry">\n"비켜!"') && outM.includes('<img="Seiko_neutral">\n"안 돼."') && /⟦simcore:1⟧$/.test(outM), outM);
+    w3.chats['c-sim:0'].message.push({ role: 'char', data: outM }, { role: 'user', data: '다음' });
+    await hk.beforeRequest([{ role: 'user', content: '다음' }], 'model');
+    const good = '<img="Hiromi_angry">\n"좋아."\n\n비가 온다.', outG = await hk.output(good);
+    ck('실부팅 main: 멀쩡한 응답은 한 글자도 안 바뀐다', outG.startsWith(good) && outG.replace(good, '').trim() === '⟦simcore:3⟧', outG);
+    if (global.__unload) global.__unload();
+  }
+  {
+    const w2 = await bootLive((s) => { s.assets.by = 'aux_flow'; });
+    const hk = global.__hooks ?? {};
     // 다음 턴: 전부 못 찾는 앵커 → 첫 장 맨 앞 강등
     w2.chats['c-sim:0'].message.push({ role: 'char', data: '첫 응답' }, { role: 'user', data: '다음' });
     w2.auxResult = '{"changes":{},"reasons":{},"images":[{"who":"Hiromi","emo":"angry","anchor":"어디에도 없는 문장"}]}';

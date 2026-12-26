@@ -22,6 +22,7 @@
 //   known: true = 처음부터 보임 · 식 = 참이 되면 보임 · 없음 = 안개면 가 봐야 보임(안개가 없으면 보임)
 
 const { evaluate, truthy } = require('./expr');
+const route = require('./route');   // 🚉 노선도 (v1.34.0)
 
 const DIRS = { n: '↑', ne: '↗', e: '→', se: '↘', s: '↓', sw: '↙', w: '←', nw: '↖' };
 const DIR_EDGE = { n: 'top', s: 'bottom', e: 'right', ne: 'right', se: 'right', w: 'left', nw: 'left', sw: 'left' };
@@ -160,7 +161,7 @@ function sheetsOf(m) {
   if (!isObj(m)) return [];
   const out = [{
     id: 'main', main: true, label: str(m.label) || '지도', bg: str(m.bg) || null, ratio: ratioOf(m), note: str(m.note),
-    fog: m.fog === true, bgAlways: true, zones: m.zones, places: m.places, exits: m.exits,
+    fog: m.fog === true, bgAlways: true, zones: m.zones, places: m.places, exits: m.exits, ...(route.hasRoutes(m) ? { routes: m.routes } : {}),
   }];
   const ids = new Set(['main']);
   for (const s of arr(m.sheets)) {
@@ -169,7 +170,7 @@ function sheetsOf(m) {
     ids.add(s.id);
     out.push({
       id: s.id, main: false, label: str(s.label) || s.id, bg: str(s.bg) || null, ratio: ratioOf(s), note: str(s.note),
-      fog: (s.fog ?? m.fog) === true, bgAlways: s.bgAlways === true, zones: s.zones, places: s.places, exits: s.exits,
+      fog: (s.fog ?? m.fog) === true, bgAlways: s.bgAlways === true, zones: s.zones, places: s.places, exits: s.exits, ...(route.hasRoutes(s) ? { routes: s.routes } : {}),
     });
   }
   return out;
@@ -395,12 +396,13 @@ function mapView(schema, state, makeLookup, opts = {}) {
     pins: pins.length,
   };
   const zoneOf = (k) => zones.find((z) => z.key === k);
+  const routes = shown.sh.routes ? route.routesView(shown.sh.routes, places, exits) : [];   // 🚉 (v1.34.0) 노선이 있는 장만 — 없으면 키도 없다
   return {
     label: shown.sh.label, icon: str(m.icon) || '🗺️', note: shown.sh.note, ratio: shown.sh.ratio,
     bg: veiled ? null : shown.sh.bg, fog: shown.fog, fogOn: shown.sh.fog, cats, zones, places, pins, exits, stray,
     here, loc, counts, zoneOf,
     sheet: shown.sh.id, hereSheet: hereB ? hereB.sh.id : null, hereOn: !!here && hereB === shown, peek: !!want && want !== follow,
-    multi, strip, veiled,
+    multi, strip, veiled, ...(routes.length ? { routes } : {}), ...(m.placeBg === true ? { placeBg: true } : {}),
     // 장소 적기 (v1.26.0) — 제작자가 켠 지도에서만. 적을 수 있는 곳 = 보고 있는 장의 걷힌 구역
     // 가려진 장에는 못 적는다. 이름에 괄호·@가 든 구역도 뺀다 — 항목 "이름 (구역)"에서 구역을 못 가른다(splitTag)
     canAdd: !!findListDef(schema), addZones: findListDef(schema) && !veiled ? zones.filter((z) => z.open && !TAG_BREAKERS.test(z.label)).map((z) => z.label) : [],
@@ -650,6 +652,9 @@ function validateMap(schema, { vars, exprIds, allIds, err, warn, checkExpr }) {
     };
     checkItems(M, P, 'main');
     for (const { s, sp, id } of sheetList) checkItems(s, sp, id);
+    if (M.placeBg != null && typeof M.placeBg !== 'boolean') err(`${P}.placeBg`, 'placeBg는 true/false');
+    else if (M.placeBg === true && schema.vn?.on !== true) warn(`${P}.placeBg`, '장소 배경은 VN 무대(vn.bg)의 이름 표로 그림을 찾습니다 — VN 무대를 켜야 보입니다');
+    for (const [s, sp] of [[M, P], ...sheetList.map((x) => [x.s, x.sp])]) route.validateRoutes(s.routes, `${sp}.routes`, new Set([...(Array.isArray(s.places) ? s.places : []).map((x) => str(x?.name)), ...(Array.isArray(s.exits) ? s.exits : []).map((x) => str(x?.label))]), { err, warn });
     const all = [{ s: M, sp: P, id: 'main', fog: M.fog === true }, ...sheetList.map((x) => ({ ...x, fog: (x.s.fog ?? M.fog) === true }))];
     const len = (v) => (Array.isArray(v) ? v.length : 0);
     const nPlaces = all.reduce((n, x) => n + len(x.s.places), 0), nZones = all.reduce((n, x) => n + len(x.s.zones), 0);
@@ -689,7 +694,7 @@ function detailOf(view, key) {
     const z = p.zone ? view.zoneOf(p.zone) : null;
     const badge = p.here ? '📍 지금 여기' : p.state === 'seen' ? (view.fogOn ? '✓ 가 본 곳' : '') : view.fog ? '소문으로만 아는 곳' : '';
     const text = (p.state === 'seen' || !view.fog) ? p.desc : (p.rumor || '아직 가 보지 않은 곳이다.');
-    return { title: p.name, sub: p.sub, where: [z?.open ? z.label : null, p.cat].filter(Boolean).join(' · '), badge, text, list: [], go: p.to || null };
+    return { title: p.name, sub: p.sub, where: [z?.open ? z.label : view.routes ? route.lineOf(view.routes, p.key)?.label : null, p.cat].filter(Boolean).join(' · '), badge, text, list: [], go: p.to || null };
   }
   const d = view.pins.find((x) => x.key === key);
   if (d) {
@@ -710,9 +715,17 @@ function detailOf(view, key) {
   return null;
 }
 
+/** 보여 줄 장소 — 고른 곳 · 지금 여기 · (노선도에서 구경만 하는 장은) 첫 노선의 첫 장소. 장소가 아니면 null */
+function focusOf(view, key) {
+  const open = (k) => view.places.find((x) => x.key === k && x.state !== 'hidden');
+  return open(key) || view.places.find((x) => x.here) || (view.routes ? view.routes.flatMap((r) => r.stops).map((s) => open(s.key)).find(Boolean) : null) || null;
+}
+/** 그 장소의 배경 그림을 뒤에 깔 때(placeBg) 쓸 장소 이름 */
+const bgPlaceOf = (view, key) => (view?.placeBg && !view.veiled ? focusOf(view, key)?.name ?? null : null);
+
 /**
  * 지도 몸통 HTML — 패널과 편집기 미리보기가 같이 쓴다. 제목·닫기는 부르는 쪽 몫.
- * ui { cat: 분류 이름|null, sel: 고른 열쇠|null }, opts { bgUrl, pick: 편집기 찍기 중인가 }
+ * ui { cat: 분류 이름|null, sel: 고른 열쇠|null }, opts { bgUrl, pick: 편집기 찍기 중인가, wide: 노선도를 좁아도 세로로 안 세운다(편집기), led: 카드 제목을 전광판으로 }
  * 상호작용은 data-scm(고르기)·data-scm-cat(분류) 속성 — 부르는 쪽이 위임 클릭으로 받는다.
  */
 function renderMapHtml(view, ui = {}, opts = {}) {
@@ -724,9 +737,10 @@ function renderMapHtml(view, ui = {}, opts = {}) {
   const cat = ui.cat && cats.some((c) => c.label === ui.cat) ? ui.cat : null;
   const dim = (c) => (cat && c !== cat ? ' scm-dim' : '');
   const color = (c) => { const ok = safeColor(c); return ok ? `--scm-c:${ok};` : ''; };
-  const sel = ui.sel || null;
+  const lines = view.routes && !view.veiled ? view.routes : null;   // 🚉 노선도 (v1.34.0)
+  const sel = ui.sel || (lines && !opts.pick && focusOf(view, null)?.key) || null;   // 노선도는 고른 것이 없으면 지금 여기의 사정을 보인다
   const h = [];
-  h.push(`<div class="scm${opts.pick ? ' scm-picking' : ''}">`);
+  h.push(`<div class="scm${lines ? ` scm-route${opts.wide ? ' scm-rfix' : ''}` : ''}${opts.pick ? ' scm-picking' : ''}">`);
   // 장 띠 (v1.26.0) — 장이 둘 이상일 때만. 구경 중이면 끝에 [내 위치로]
   if (view.multi && Array.isArray(view.strip) && view.strip.length) {
     h.push('<div class="scm-sheets" role="toolbar" aria-label="지도">');
@@ -742,9 +756,12 @@ function renderMapHtml(view, ui = {}, opts = {}) {
     }
     h.push('</div>');
   }
-  h.push(`<div class="scm-frame" style="--scm-ratio:${round1(view.ratio * 100)}%"><div class="scm-surface">`);
+  if (lines) h.push(route.routeLegend(view, { esc, safeColor }) + '<div class="scm-rwrap">');
+  h.push(`<div class="scm-frame" style="--scm-ratio:${round1(view.ratio * 100)}%${lines ? `;--scm-tall:${round1(100 / view.ratio)}%` : ''}"><div class="scm-surface">`);
   if (opts.bgUrl && !view.veiled) h.push(`<img class="scm-bg" src="${esc(opts.bgUrl)}" alt="">`);
   if (view.veiled) h.push('<div class="scm-veil">아직 가 보지 않은 곳이에요</div>');
+  if (lines) h.push(route.routeSurface(view, sel, { esc, safeColor }));
+  else {
   for (const z of view.zones) {
     if (view.veiled && !z.open) continue;   // 가려진 장은 구역의 모양도 안 보인다 (구조가 먼저 드러나지 않게)
     const cls = `scm-zone${z.open ? '' : ' scm-fog'}${z.here ? ' scm-here' : ''}${sel === z.key ? ' scm-sel' : ''}${dim(z.cat)}`;
@@ -773,24 +790,25 @@ function renderMapHtml(view, ui = {}, opts = {}) {
     if (e.to) h.push(`<button type="button" class="scm-exit scm-door scm-edge-${e.edge}" data-scm-go="${esc(e.to.id)}" style="${pos}">${e.arrow} ${esc(e.label)}</button>`);
     else h.push(`<span class="scm-exit scm-edge-${e.edge}" style="${pos}">${e.arrow} ${esc(e.label)}</span>`);
   }
+  }
   h.push('</div></div>');
 
-  // 아래 — 지금 · 채운 정도 · 고른 곳의 사정
-  h.push('<div class="scm-under">');
+  // 아래 — 지금 · 채운 정도 · 고른 곳의 사정. 노선도는 사정 카드가 지도 위에 뜨고, 지금 여기는 점이 말한다
+  if (!lines) h.push('<div class="scm-under">');
   const hereLabel = view.here && view.hereOn === false ? (Array.isArray(view.strip) ? view.strip.find((x) => x.here)?.label : null) : null;
-  if (view.loc) h.push(`<div class="scm-hereline">📍 <b>${esc(view.loc)}</b>${view.here ? (hereLabel ? ` <span class="scm-off">(${esc(hereLabel)})</span>` : '') : ' <span class="scm-off">(지도 밖)</span>'}</div>`);
+  if (view.loc && !(lines && view.here)) h.push(`<div class="scm-hereline">📍 <b>${esc(view.loc)}</b>${view.here ? (hereLabel ? ` <span class="scm-off">(${esc(hereLabel)})</span>` : '') : ' <span class="scm-off">(지도 밖)</span>'}</div>`);
   const cnt = [];
   if (view.counts.places) cnt.push(view.fogOn ? `장소 ${view.counts.seen} / ${view.counts.places}` : `장소 ${view.counts.places}곳`);
   if (view.counts.zones && view.fogOn) cnt.push(`지역 ${view.counts.open} / ${view.counts.zones}`);
   if (view.counts.pins) cnt.push(`찾아낸 곳 ${view.counts.pins}`);
   if (view.exits.length) cnt.push(`이정표 ${view.exits.length}`);
-  if (cnt.length && !view.veiled) h.push(`<div class="scm-count">${cnt.join(' · ')}</div>`);
-  if (view.note && !view.veiled) h.push(`<div class="scm-note">${esc(view.note)}</div>`);
+  if (cnt.length && !view.veiled && !lines) h.push(`<div class="scm-count">${cnt.join(' · ')}</div>`);
+  if (view.note && !view.veiled && !lines) h.push(`<div class="scm-note">${esc(view.note)}</div>`);
   const dt = detailOf(view, sel);
   const form = view.canAdd && ui.form && typeof ui.form === 'object' ? ui.form : null;
   if (dt) {
     h.push('<div class="scm-detail">');
-    h.push(`<div class="scm-dt-head"><b class="scm-dt-title">${esc(dt.title)}</b>${dt.sub ? ` <span class="scm-dt-sub">${esc(dt.sub)}</span>` : ''}${dt.badge ? ` <span class="scm-dt-badge">${esc(dt.badge)}</span>` : ''}</div>`);
+    h.push(`<div class="scm-dt-head"><b class="scm-dt-title${opts.led ? ' sct-led sct-led-s' : ''}">${esc(dt.title)}</b>${dt.sub ? ` <span class="scm-dt-sub">${esc(dt.sub)}</span>` : ''}${dt.badge ? ` <span class="scm-dt-badge">${esc(dt.badge)}</span>` : ''}</div>`);
     if (dt.where) h.push(`<div class="scm-dt-where">${esc(dt.where)}</div>`);
     if (dt.text) h.push(`<div class="scm-dt-text">${esc(dt.text)}</div>`);
     if (dt.list.length) h.push(`<div class="scm-dt-list">${dt.list.map((n) => `<span>${esc(n)}</span>`).join('')}</div>`);
@@ -809,9 +827,10 @@ function renderMapHtml(view, ui = {}, opts = {}) {
       }
     }
     h.push('</div>');
-  } else {
+  } else if (!lines) {
     h.push('<div class="scm-hint">장소를 누르면 그곳의 사정을 볼 수 있어요. 다시 누르면 닫혀요.</div>');
   }
+  if (lines) h.push('</div><div class="scm-under">');
   if (view.canAdd) {
     if (form && form.kind === 'add') {
       const zs = Array.isArray(view.addZones) ? view.addZones : [];
@@ -927,9 +946,10 @@ const MAP_CSS = `
 @container (max-width:460px){.scm-name{font-size:10px;line-height:14px;padding:0 3px;top:-8px}.scm-zl{font-size:9.5px}.scm-exit{font-size:10px;line-height:15px;padding:0 4px}.scm-now{font-size:9px}}
 @container (max-width:380px){.scm-dyn .scm-name{display:none}.scm-dyn.scm-sel .scm-name,.scm-dyn.scm-here .scm-name,.scm-dyn:focus-visible .scm-name{display:block}}
 .scm-picking .scm-surface{cursor:crosshair;outline:2px dashed #ffd166;outline-offset:-2px}
+${route.ROUTE_CSS}
 `;
 
 module.exports = {
-  DIRS, DIR_EDGE, CAPS, PALETTE, DEFAULT_RATIO, MAP_CSS,
+  route, bgPlaceOf, DIRS, DIR_EDGE, CAPS, PALETTE, DEFAULT_RATIO, MAP_CSS,
   mapConfig, mapButtonSpec, sheetsOf, SHEET_ID, mapView, recordVisit, addFind, renameFind, removeFind, validateMap, renderMapHtml, detailOf, splitTag, categoriesOf, ratioOf,
 };

@@ -18,8 +18,9 @@
 const engine = require('./engine');
 const { SnapshotStore, mapLimited } = require('./store');
 const IO_CONCURRENCY = 12; // 샌드박스 브리지 동시 요청 수 (너무 키우면 브리지가 밀린다)
-const { seededRng, makeUnstableRng } = require('./rng');
+const { seededRng, makeUnstableRng, hashStr } = require('./rng');
 const { PROFILE_KEY } = require('./profile'); // 🔀 프로필 (v1.24.0) — 상태 예약 키 sim_profile
+const { EPOCH_KEY, START_KEY } = require('./time');
 
 /** 키 순서에 안 흔들리는 직렬화 — 스냅샷을 두 경로로 만들면 키 순서가 달라질 수 있다 */
 function stableJson(x) {
@@ -36,8 +37,24 @@ function stableJson(x) {
  */
 function lineageKey(schema, state) {
   const s = engine.reconcileState(schema, JSON.parse(JSON.stringify(state)));
-  const { armed, ...meta } = s.meta || {};
+  const { armed, auxMiss, ...meta } = s.meta || {};   // 못 받은 응답의 표식은 나중에 얹힌다 — 갈래가 아니다 (v1.59.0)
   return stableJson({ ...s, meta });
+}
+/** 걸어 둔 액션까지 같은가 */
+function sameState(schema, a, b) {
+  const key = (st) => { const s = engine.reconcileState(schema, JSON.parse(JSON.stringify(st))), { auxMiss, ...meta } = s.meta || {}; return stableJson({ ...s, meta }); };
+  return key(a) === key(b);
+}
+/** 아직 첫 응답 전 — 시작 화면에서 고르는 중 */
+const unstarted = (s) => !!s?.meta && !(s.meta.turn > 0) && !s.meta.setupDone;
+
+/**
+ * 응답 뒤의 상태 지문 (v1.58.0) — 보조가 답하지 못한 응답을 나중에 다시 받을 때, 그사이 유저가 손댔는지(산 것 · 고친 값) 안다.
+ * 걸어 둔 액션과 고른 선택지는 뺀다 — 다시 계산해도 그대로 이어 줄 수 있다.
+ */
+function stateMark(state) {
+  const { armed, pendingChoicePick, auxMiss, sheetDue, swipe, ...meta } = state?.meta || {}, { sheets, ...rest } = state || {};   // 시트 갱신은 응답 뒤에 혼자 돈다 — 유저가 손댄 것이 아니다 (v1.59.0)
+  return hashStr(stableJson(JSON.parse(JSON.stringify({ ...rest, meta })))).toString(36);   // 저장했다 읽은 것과 같게
 }
 
 class SimSession {
@@ -54,6 +71,8 @@ class SimSession {
     this.random = opts.random ?? Math.random;
     this.store = new SnapshotStore(backend, opts.prefix ?? `sim:${this.chatId}`, opts.keepN ?? 60);
     this.current = null; // 마지막으로 확정된 라이브 상태
+    // 보냈는데 아직 응답을 처리하지 않은 전송 자리 (v1.59.0). 답 없이 끝나면(오류 · 정지) current는 전송 단계까지만 돈 유령이다 → restand
+    this.sent = null;
     // 🔀 프로필 (v1.24.0) — 이 세션이 도는 판의 이름 ('' = 기본 판). null = 프로필 없는 봇 → 상태에 손대지 않는다
     this.profile = typeof opts.profile === 'string' ? opts.profile : null;
   }
@@ -94,6 +113,7 @@ class SimSession {
 
   /** 채팅 로드/최초 시작. latestOutIndex = 현재 채팅의 마지막 char 메시지 인덱스 (없으면 -1) */
   async init(latestOutIndex = -1) {
+    this.sent = null;
     if (latestOutIndex >= 0) {
       const found = await this.store.latestAtOrBelow('out', latestOutIndex);
       if (found) { this.current = this.stampProfile(engine.reconcileState(this.schema, found.state)); return this.current; }
@@ -108,8 +128,30 @@ class SimSession {
     return this.current;
   }
 
+  /**
+   * 마지막 응답이 n번인 지금 채팅에 다시 선다 (v1.59.0) — 마지막 주고받기를 지웠거나, 보낸 것이 답 없이 끝난 뒤. n < 0 = 응답이 하나도 없다.
+   * 첫 응답 전이면 시작 전 슬롯(boot — 거기서 고르고 친 것이 다 있다), 없으면 처음 보낼 때(pre:0 — 얹은 프리셋까지). 못 찾으면 손대지 않고 false
+   */
+  async restand(n) {
+    const sent = this.sent, pre = () => this.store.load('pre', n + 1);
+    this.sent = null;
+    let st = null;
+    if (n < 0) { const boot = await this.store.load('boot', 0), first = await pre(); st = !boot || (first?.meta?.startPreset && !boot.meta?.startPreset) ? first : boot; }   // 시작 프리셋은 얹기만 하고 저장하지 않는다 — 얹기 전에 적어 둔 boot보다 처음 보낸 것이 맞다
+    else st = (sent === n + 1 ? await pre() : null) ?? (await this.store.latestAtOrBelow('out', n))?.state ?? await pre();
+    if (!st && n < 0) { await this.init(-1); return true; }
+    if (!st) return false;
+    this.current = this.stampProfile(engine.reconcileState(this.schema, st));
+    return true;
+  }
+
   /** 액션 토글 (턴 사이). 반환 { armed, blocked? } */
   toggle(actionId) {
+    // 즉시 액션 (v1.31.0) — 걸지 않고 그 자리에서 처리한다. 저장 · 미러는 부르는 쪽(어댑터) 몫
+    if ((this.schema.actions || []).find((a) => a.id === actionId)?.instant === true) {
+      const r = engine.runInstant(this.schema, this.current, actionId);
+      this.current = r.state;
+      return { ...r, armed: false };
+    }
     const r = engine.toggleAction(this.schema, this.current, actionId);
     this.current = r.state;
     return r;
@@ -121,25 +163,35 @@ class SimSession {
    * 반환 { promptBlock, state, changeLog, consumedActions }
    */
   // opts.seenSheets (v1.27.0): 이번 프롬프트에 실린 시트 이름들 — 어댑터가 마커에서 모아 넘긴다
+  // opts.prev (v1.59.0): 직전 응답의 자리 — 보통 sendIndex - 1. 분기 채팅의 숨김 주석이나 답을 못 받은 유저 글이 사이에 있으면 더 앞이다
+  // opts.keep (v1.59.0): 리롤이면 떼어 낸 응답의 스냅샷 자리 — 갈래를 정리해도 이것은 남긴다. 실패하면 리수가 그 글을 되돌린다
   async onSend(sendIndex, userText = '', opts = {}) {
+    const prev = Number.isInteger(opts.prev) ? opts.prev : sendIndex - 1;
+    if (this.sent !== null) await this.restand(prev);   // 앞 전송이 답 없이 끝났다 — 그 위에 또 돌리면 되돌아온 응답의 변화가 통째로 빠진다
     const existingPre = await this.store.load('pre', sendIndex);
     let base = existingPre ?? this.current ?? this.stampProfile(engine.initState(this.schema));
     let branched = false;
-    if (existingPre) {
-      // 유령 시간선 대조 (v1.7.3) — pre:U는 out:U-1(+턴 사이 무장)에서 파생된 캐시다. 직전 응답이
-      // 그 뒤로 바뀌었다면(메시지 삭제 후 새 진행·패널 보정) 이 pre:U는 지워진 시간선의 유물이다.
-      // 리롤은 out:U-1이 그대로라 혈통이 같고, 그때는 종전대로 pre:U로 멱등하게 돈다.
-      const prevOut = await this.store.load('out', sendIndex - 1);
-      if (prevOut) {
-        const keyPrev = lineageKey(this.schema, prevOut);
-        if (keyPrev !== lineageKey(this.schema, existingPre)) {
-          branched = true;
-          // current가 out:U-1과 같은 혈통이면(= 거기에 무장만 얹은 상태) 무장을 살려 current로,
-          // 아니면 out:U-1로. current를 무조건 쓰면 안 된다 — 리롤 중 패널 보정이면 current는 응답 뒤 상태다.
-          base = this.current && lineageKey(this.schema, this.current) === keyPrev ? this.current : prevOut;
-          await this.store.pruneFrom(sendIndex);   // 옛 미래(pre/send/out ≥ U)는 여기서 끝난다
-        }
-      }
+    // 유령 시간선 대조 (v1.7.3) — pre:U는 out:U-1(+턴 사이 무장)에서 파생된 캐시다. 직전 응답이
+    // 그 뒤로 바뀌었다면(메시지 삭제 후 새 진행·패널 보정) 이 pre:U는 지워진 시간선의 유물이다.
+    // 리롤은 out:U-1이 그대로라 혈통이 같고, 그때는 종전대로 pre:U로 멱등하게 돈다.
+    const prevOut = prev >= 0 ? await this.store.load('out', prev) : null;
+    if (prevOut) {
+      const keyPrev = lineageKey(this.schema, prevOut);
+      if (this.current && lineageKey(this.schema, this.current) === keyPrev) {
+        // 지금 상태가 직전 응답에서 이어진 것이면 지금 상태로 (v1.59.0) — 지우고 다시 쓰는 중이다. 걸어 둔 액션은 혈통에 안 잡혀, 옛 pre:U를 쓰면
+        // "전송하면 반영"이라던 것이 말없이 빠졌다. 리롤이면 current는 응답 뒤 상태라(턴 번호가 다르다) 여기 안 걸린다
+        base = this.current;
+        branched = !!existingPre && !sameState(this.schema, existingPre, base);
+      } else if (existingPre) {
+        if (keyPrev !== lineageKey(this.schema, existingPre)) { branched = true; base = prevOut; }
+      } else if (!this.current || this.current.meta?.turn !== prevOut.meta?.turn) base = prevOut;   // pre가 없는 리롤(재정렬 뒤) — current는 그 응답의 뒤라 얹으면 두 번 센다 (v1.59.0)
+    } else if (existingPre && unstarted(this.current) && !sameState(this.schema, existingPre, this.current)) {
+      base = this.current; branched = true;   // 첫 전송을 되돌리고 다시 고른 것이 이긴다 (v1.59.0) — 첫 글에는 대조할 out이 없어 옛 선택으로 시작했다
+    }
+    if (branched) {   // 옛 미래(pre/send/out ≥ U)는 여기서 끝난다
+      const kept = opts.keep != null ? await this.store.load('out', opts.keep) : null;
+      await this.store.pruneFrom(sendIndex);
+      if (kept) await this.store.save('out', opts.keep, kept);
     }
     // 🔀 판은 유저의 마지막 선택을 따른다 (v1.24.0) — 판을 바꾼 직후 리롤하면 pre:U는 옛 판 이름을 들고 있다.
     // 세션이 도는 판으로 적어야 상태(옛 판)와 스키마(새 판)가 어긋나지 않는다. 메시지를 지우고 이어 가도 같다
@@ -149,17 +201,20 @@ class SimSession {
     if (!existingPre || branched) await this.store.save('pre', sendIndex, base);
     // userText (v1.6.0): 전투 안무의 맡김/내 수 판단용 — 굴림과 무관하니 리롤 안정성은 그대로
     const r = engine.sendPhase(this.schema, base, { rng: this._rng(sendIndex, 'send'), userText, seenSheets: opts.seenSheets ?? null });
+    delete r.state.meta.swipe;   // 앞 응답에서 고른 글의 번호 (v1.59.0) — 그 응답의 것이다
     await this.store.save('send', sendIndex, r.state);
     this.current = r.state;
+    this.sent = sendIndex;
     return r;
   }
 
   /**
    * 응답 시점 (afterRequest/output). outIndex = 이번 char 메시지 인덱스 (= sendIndex + 1)
    * auxText: 보조 모델의 원문 응답 (null이면 변화 없음으로 처리)
+   * miss: 보조가 답하지 못했으면 그 까닭(engine.auxFailure) — 스냅샷에 표식으로 남아 새로고침해도 알림이 이어진다 (v1.58.0)
    * 반환 { state, changeLog, firedEvents, auxParsed }
    */
-  async onOutput(outIndex, auxText, seenText = null, pinText = null) {
+  async onOutput(outIndex, auxText, seenText = null, pinText = null, miss = null) {
     const sendState = (await this.store.load('send', outIndex - 1)) ?? this.current;
     const parsed = engine.parseAuxResponse(auxText) ?? { changes: {}, reasons: {} };
     const r = engine.outputPhase(this.schema, sendState, parsed.changes, parsed.reasons, {
@@ -175,10 +230,12 @@ class SimSession {
       quests: parsed.quests ?? null, // 의뢰판 게시 (v1.7.9) — 같은 응답에 실려 온다
       choices: parsed.choices ?? null, // 보조 갈림길 (v1.8.0) — 부탁한 턴에만 실려 온다
       msgr: parsed.msgr ?? null,   // 메신저 선톡 (v1.2.0) — 같은 응답에 실려 온다
+      stream: parsed.stream ?? null, // 라이브 채팅 (v1.42.0) — 방송 중인 턴에만 실려 온다
       dayPassed: parsed.dayPassed === true, // 하루 넘김 신고 (v1.7.0) — dayClose 액션을 대신 돌린다
       clock: parsed.clock ?? null,          // 시각 보고 (v1.19.0) — 장면이 끝난 시각. 빼기는 엔진이
       sheetNotes: parsed.sheetNotes ?? null, // 동적 시트 메모 (v1.27.0) — 같은 응답에 얹혀 온다
       sheetMoment: parsed.sheetMoment === true, // 동적 시트 일단락 신호 (v1.27.0)
+      moveAt: parsed.moveAt ?? null,         // VN 무대 (v1.29.0) — 장소가 바뀐 문단의 인용
     });
     // 동적 시트 (v1.27.0) — 되감기가 돈 턴이면 다음 갱신 대화를 그 뒤부터. 응답 단계 되감기는 이 응답까지 지워진 시간선(cut = outIndex),
     // 전송 단계('send')는 이 응답이 새 시간선의 첫 장면이라 그 앞(유저 글 자리)에서 자른다 (최종 검토)
@@ -186,8 +243,10 @@ class SimSession {
       r.state.sheets.cut = r.state.sheets.cutPending === 'send' ? outIndex - 1 : outIndex;
       delete r.state.sheets.cutPending;
     }
+    if (miss) r.state.meta.auxMiss = { ...miss, mark: stateMark(r.state) };
     await this.store.save('out', outIndex, r.state);
     this.current = r.state;
+    this.sent = null;
     return { ...r, auxParsed: parsed };
   }
 
@@ -209,18 +268,21 @@ class SimSession {
   }
 
   /** 최초설정 응답 처리 — 절대값 적용, 틱 없음. 리롤 규약은 onOutput과 동일 */
-  async onSetupOutput(outIndex, auxText) {
+  async onSetupOutput(outIndex, auxText, miss = null) {
     const sendState = (await this.store.load('send', outIndex - 1)) ?? this.current;
     const parsed = engine.parseSetupResponse(auxText) ?? { values: {}, reasons: {} };
     const r = engine.setupPhase(this.schema, sendState, parsed.values, parsed.reasons);
+    if (miss) r.state.meta.auxMiss = { ...miss, mark: stateMark(r.state) };
     await this.store.save('out', outIndex, r.state);
     this.current = r.state;
+    this.sent = null;
     return { ...r, auxParsed: parsed };
   }
 
   /** 프리셋 적용 (새 시작 시점에) */
   applyPreset(presetId) {
     const r = engine.applyPreset(this.schema, this.current, presetId);
+    if (r.applied) r.state.meta.startPreset = presetId;   // 한 번만 얹는다 (v1.59.0) — 표식이 없으면 로드마다 다시 얹혀, 첫 말 전에 산 것 · 고친 값이 되돌아갔다
     this.current = r.state;
     return r.applied;
   }
@@ -239,10 +301,13 @@ class SimSession {
   async inheritFrom(srcPrefix, cut) {
     if (!srcPrefix || srcPrefix === this.store.p || !Number.isInteger(cut) || cut < 0) return 0;
     const re = new RegExp('^' + escapeRe(srcPrefix) + ':(pre|send|out):(\\d+)$');
+    // 원본이 아직 확정 중인 응답의 자리 (v1.59.0) — 거기 있는 out은 리롤 · 삭제로 갈린 옛 응답의 것이라 안 베낀다 (끊긴 응답으로 알린다)
+    let open = null;
+    try { open = JSON.parse((await this.store.b.get(srcPrefix + ':open')) || 'null')?.out ?? null; } catch { open = null; }
     const picks = [];
     for (const k of await this.store.b.keys()) {
       const m = k.match(re);
-      if (m && parseInt(m[2], 10) <= cut) picks.push({ k, phase: m[1], index: parseInt(m[2], 10) });
+      if (m && parseInt(m[2], 10) <= cut && !(m[1] === 'out' && parseInt(m[2], 10) === open)) picks.push({ k, phase: m[1], index: parseInt(m[2], 10) });
     }
     picks.sort((a, b) => b.index - a.index);
     const take = picks.slice(0, this.store.keepN * 3);
@@ -253,6 +318,8 @@ class SimSession {
     try {
       const rm = await this.store.b.get(srcPrefix + ':realign');
       if (rm && rm !== '{}') await this.store.b.set(this.store.p + ':realign', rm);
+      const boot = await this.store.b.get(srcPrefix + ':boot:0');   // 첫 전송 전에 고른 것 (v1.59.0) — 첫 응답을 리롤하거나 지우면 거기서 다시 선다
+      if (boot) await this.store.b.set(this.store.p + ':boot:0', boot);
     } catch {}
     return take.length;
   }
@@ -264,6 +331,7 @@ class SimSession {
     onProgress?.(0, mine.length, '스냅샷 삭제 중');
     await mapLimited(mine, IO_CONCURRENCY, (k) => this.store.b.remove(k),
       (d, t) => onProgress?.(d, t, '스냅샷 삭제 중'));
+    this.sent = null;
     // 초기화는 리롤이 아니라 "판을 지우고 새로 시작"이다 — 시작 시각 무작위를 켰다면
     // **여기서는 새로 굴린다** (chatId 시드를 쓰면 초기화해도 늘 같은 시각이 나온다).
     this.current = this.stampProfile(engine.initState(this.schema, { rng: makeUnstableRng(this.random) })); // 초기화해도 판은 그대로 (v1.24.0)
@@ -309,6 +377,7 @@ class SimSession {
     if (!data || data.simcoreSave !== 1 || !data.current?.vars) return false;
     const sameChat = !!data.chatId && data.chatId === this.chatId;
     const prefix = this.store.p + ':';
+    const next = engine.reconcileState(this.schema, JSON.parse(JSON.stringify(data.current)));   // 못 읽는 세이브면 여기서 던진다 — 아직 아무것도 안 바꿨다 (v1.59.0)
     if (sameChat) {
       // 파일이 진실이다 (v1.7.3) — 파일에 없는 스냅샷은 지운다. 병합이면 유저가 파일에서 지운 턴이
       // 저장소에 그대로 남아 채팅이 그 번호에 닿는 순간 되살아난다 (실기 제보: "세이브 내보내서
@@ -326,28 +395,30 @@ class SimSession {
       onProgress?.(0, stale.length, '기존 스냅샷 정리 중');
       await mapLimited(stale, IO_CONCURRENCY, (k) => this.store.b.remove(k),
         (d, t) => onProgress?.(d, t, '기존 스냅샷 정리 중'));
-      this.current = engine.reconcileState(this.schema, JSON.parse(JSON.stringify(data.current)));
     } else {
-      onProgress?.(0, 1, '기존 스냅샷 정리 중');
-      const mine = (await this.store.b.keys()).filter((k) => k.startsWith(prefix));
+      // 여기도 먼저 쓰고 나서 지운다 (v1.59.0) — 전엔 다 지운 뒤 썼다. 저장이 실패하면 이 채팅의 기록이 빈 채로 남았다
+      const at = anchorIndex >= 0 ? ['out', anchorIndex] : ['boot', 0]; // char 메시지가 없는 채팅 — 첫 전송 전 슬롯 (v1.14.7)
+      onProgress?.(0, 1, '상태 앵커 저장 중');
+      await this.store.save(...at, next);
+      onProgress?.(1, 1, '상태 앵커 저장 중');
+      const keep = this.store._k(...at);
+      const mine = (await this.store.b.keys()).filter((k) => k.startsWith(prefix) && k !== keep);
+      onProgress?.(0, mine.length, '기존 스냅샷 정리 중');
       await mapLimited(mine, IO_CONCURRENCY, (k) => this.store.b.remove(k),
         (d, t) => onProgress?.(d, t, '기존 스냅샷 정리 중'));
-      this.current = engine.reconcileState(this.schema, JSON.parse(JSON.stringify(data.current)));
-      onProgress?.(0, 1, '상태 앵커 저장 중');
-      if (anchorIndex >= 0) await this.store.save('out', anchorIndex, this.current);
-      else await this.store.save('boot', 0, this.current); // char 메시지가 없는 채팅 — 첫 전송 전 슬롯 (v1.14.7)
-      onProgress?.(1, 1, '상태 앵커 저장 중');
     }
+    this.current = next;
+    this.sent = null;   // 가져온 상태는 유령이 아니다 (v1.59.0)
     return { ok: true, sameChat };
   }
 
   /**
    * CBS 미러(chat.scriptstate)에서 상태 복구 — 스냅샷이 없는 채팅(다른 기기에서
-   * 가져온 채팅 등)용 최후 수단. 변수 값만 복원되고 쿨다운·대기 이벤트는 초기화된다.
+   * 가져온 채팅 등)용 최후 수단. 지금 상태 위에 변수 값만 덮는다 (v1.59.0) — 전엔 초기 상태에서 시작해 게시글·톡방·시트 칸까지 말없이 비웠다.
    */
   restoreFromMirror(scriptstate) {
     const eng = require('./engine');
-    const state = eng.initState(this.schema);
+    const state = this.current ? eng.reconcileState(this.schema, JSON.parse(JSON.stringify(this.current))) : eng.initState(this.schema);
     let restored = 0;
     const byId = Object.fromEntries(this.schema.vars.map((v) => [v.id, v]));
     // 스키마 변수 + 예약 키(time_epoch·scn_*·sec_*·fr_*·re_*·fight_*) 전부 (v1.14.7) — 전엔 스키마 변수만 돌려 날짜·막·비밀·
@@ -355,6 +426,7 @@ class SimSession {
     for (const id of Object.keys(state.vars)) {
       const raw = scriptstate?.['$' + id];
       if (raw == null || raw === 'null') continue;
+      if (String(state.vars[id]) === raw) { restored++; continue; }   // 지금 값 그대로 — 쉼표가 든 목록 항목을 다시 쪼개지 않는다
       const v = byId[id];
       if (v) {
         let val = raw;
@@ -365,16 +437,20 @@ class SimSession {
         state.vars[id] = to;
       } else {
         const cur = state.vars[id];
+        if (Array.isArray(cur)) continue;   // 스키마에서 빠진 옛 목록 — 글자로 바꾸지 않는다
         if (typeof cur === 'number') { const n = Number(raw); if (!isFinite(n)) continue; state.vars[id] = n; }
         else if (typeof cur === 'boolean') state.vars[id] = raw === 'true' || raw === '1';
         else state.vars[id] = String(raw);
       }
       restored++;
     }
+    // 이 채팅이 시작한 날 (v1.59.0) — time.start와 다른 날에 시작한 판에만 있는 열쇠라 위에서 안 돈다. 미러에 시계는 있고 이것이 없으면 보통 날에서 시작한 채팅이다
+    if (scriptstate?.['$' + EPOCH_KEY] != null) { const day0 = Number(scriptstate['$' + START_KEY] ?? NaN); if (isFinite(day0)) state.vars[START_KEY] = day0; else delete state.vars[START_KEY]; }
     // 엔진 턴 근사: turn 계열 변수가 있으면 그걸 따라감 (없으면 0에서 재시작)
-    if (typeof state.vars.turn === 'number') state.meta.turn = Math.max(0, state.vars.turn - 1);
-    // 미러가 있다 = 첫 응답은 이미 지났다. AI 최초설정 봇에서 이걸 안 세우면 다음 전송이 최초설정으로 돌아 복원한 값을 덮는다 (v1.14.7)
-    if (restored && this.schema.setup?.ai?.enabled) state.meta.setupDone = true;
+    if (!state.meta.turn && typeof state.vars.turn === 'number') state.meta.turn = Math.max(0, state.vars.turn - 1);
+    // 미러가 있다 = 첫 응답은 이미 지났다. 안 세우면 다음 전송의 최초설정이나(v1.14.7) 다음 로드의 새 시작 프리셋이(v1.59.0) 복원한 값을 덮는다
+    if (restored) state.meta.setupDone = true;
+    this.sent = null;
     this.current = this.stampProfile(eng.reconcileState(this.schema, state));
     return restored;
   }
@@ -418,4 +494,4 @@ function detectInheritSource(chat, siblings = []) {
   return null;
 }
 
-module.exports = { SimSession, detectInheritSource };
+module.exports = { SimSession, detectInheritSource, stateMark };

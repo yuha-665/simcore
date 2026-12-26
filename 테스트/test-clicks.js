@@ -82,7 +82,8 @@ const R = []; const ck = (n, c, x = '') => R.push([c, n, x]);
   const makeLoop = (els, hits) => {
     const f = new Function('session', 'schema', 'hitDoc', 'panelVisible',
       'decodeHitClass', 'onActionButton', 'onChoiceClick', 'onSuggestionClick', 'console',
-      'let hitLastClick = null;\n' + body + '\nreturn onDocClick;');
+      // VN 전체화면이 꺼진 때 — 화면 전체에서 찾는다 (v1.29.0, 켠 때는 test-vn ⑦)
+      'let hitLastClick = null, vnFs = null; const vnFree = () => {}, vnNext = async () => {}, vnHitRoot = async () => hitDoc, vnOnHit = async () => {}, vnRevealFs = async () => {};\n' + body + '\nreturn onDocClick;');
     return f({ current: { meta: {} } }, { vars: [] },
       { querySelectorAll: async () => els }, false, decodeHitClass,
       async (id) => hits.push(['action', id]),
@@ -163,7 +164,7 @@ const R = []; const ck = (n, c, x = '') => R.push([c, n, x]);
   ck('제안 칩 = sendChat 경로', src.includes('Risuai.sendChat('), '');
 
   // ── 상태창 제자리 갱신 (v0.85.4) — 패널 조작이 채팅 속 상태창에 바로 보이게 ──
-  ck('★ 제자리 갱신 함수가 있다', src.includes('async function refreshStatusDom()'), '');
+  ck('★ 제자리 갱신 함수가 있다', src.includes('async function refreshStatusDom(only = null, css = false)'), '');
   ck('★ 게임 패널 커밋이 제자리 갱신을 부른다',
     /commitPanelChanges[\s\S]{0,900}refreshStatusDom\(\)/.test(src.slice(src.indexOf('async function commitPanelChanges'))), '');
   ck('★ 안 되는 환경에선 안내를 붙인다 (조용한 실패 금지)',

@@ -1,7 +1,7 @@
 // 상태창 렌더 (auto 모드) + 커스텀 CSS 스코핑
 // 산출물은 리스 표시 파이프라인(DOMPurify)을 통과하므로 표준 태그 + 인라인/클래스 스타일만 사용.
 
-const { makeLookup, renderTemplate, quoteSafe, dueClock, dueText, commandSpecs: engineCommandSpecs, pendingChoiceEvent, checkOdds } = require('./engine');
+const { makeLookup, quietIds, renderTemplate, quoteSafe, dueClock, dueText, commandSpecs: engineCommandSpecs, pendingChoiceEvent, checkOdds } = require('./engine');
 const { evaluate, truthy } = require('./expr');
 const { exposedDefs, SKIP_DAY, SKIP_MIN } = require('./time');
 const { scenarioConfig, currentActIndex } = require('./scenario');
@@ -111,6 +111,7 @@ const BASE_CSS = `
    mainDom 권한이 없으면 그냥 표시용 범례다 (기존 동작 그대로) */
 .sim-hit{cursor:pointer}
 .sim-hit:hover{filter:brightness(1.25)}
+.sim-noclick{margin-bottom:10px;padding:9px 12px;border:1px solid #ffce6b;border-radius:8px;color:#ffe2a8;background:rgba(255,206,107,.14);font-size:.92em}
 .sim-action-hint{flex-basis:100%;font-size:.78em;opacity:.55;margin-bottom:1px}
 .sim-action{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:8px;border:1px solid rgba(128,128,128,.4);font-size:.88em;background:transparent}
 .sim-action-glyph{font-size:1.15em;line-height:1}
@@ -263,6 +264,17 @@ function choicesHtml(schema, state) {
 }
 
 /**
+ * 게임 패널 단추의 이름 (v1.59.0) — 클래스에는 영문 · 숫자만 온전히 실린다. 그 밖의 글자가 든 것(id가 한글이거나 빈칸이 있는 상점)은 지문으로 바꿔 싣고, 어댑터도 같은 지문으로 찾는다.
+ * 전엔 한글이 잘려 어느 상점을 눌러도 아무 일이 없었다. 영문 id는 예전 이름 그대로라, 벌써 그려진 글의 단추도 열린다.
+ */
+function openToken(key) {
+  const s = String(key ?? '');
+  if (/^[A-Za-z0-9_-]+$/.test(s)) return s;
+  let h = 0x811c9dc5;
+  for (const ch of s) h = Math.imul(h ^ ch.codePointAt(0), 0x01000193) >>> 0;
+  return `k-${h.toString(36)}`;
+}
+/**
  * 히트 클래스 해독 — 어댑터의 좌표 히트테스트가 명중한 요소에서 "무슨 버튼인지"를 읽는다.
  * 메시지 파이프라인은 class에 x-risu- 접두를 붙이므로 붙었든 안 붙었든(조작줄) 다 잡는다.
  */
@@ -270,10 +282,17 @@ function decodeHitClass(className) {
   const s = String(className ?? '');
   let m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitact-([A-Za-z_][A-Za-z0-9_]*)/);
   if (m) return { kind: 'action', id: m[1] };
+  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitopen-([A-Za-z0-9_-]+)/);   // 게임 패널 단추 (v1.49.0)
+  if (m) return { kind: 'open', key: m[1] };
+  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitstart-(go|guide)(?=\s|$)/);   // 첫 화면의 [시작] · [게임 방법] (v1.50.0)
+  if (m) return { kind: 'start', op: m[1] };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitchoice-(\d+)/);
   if (m) return { kind: 'choice', idx: Number(m[1]) };
   m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitsug-(\d+)/); // 다음 행동 제안 칩 (v0.43, 조작줄 전용)
   if (m) return { kind: 'suggest', idx: Number(m[1]) };
+  if (/(?:^|\s)(?:x-risu-)?sim-hitaux-again(?=\s|$)/.test(s)) return { kind: 'aux', op: 'again' };   // [🔄 다시 반영] (v1.58.0, 조작줄 전용)
+  m = s.match(/(?:^|\s)(?:x-risu-)?sim-hitvn-(fs|hide|menu|swap|read|snd|bgm|redo|back|chat|say|btn)(?:-(\d+))?(?=\s|$)/); // VN 무대의 단추 (v1.29.0)
+  if (m) return m[1] === 'btn' ? { kind: 'vn', op: 'btn', idx: Number(m[2]) } : { kind: 'vn', op: m[1] };
   return null;
 }
 
@@ -318,16 +337,16 @@ function scenarioChipHtml(schema, vars) {
  * 출처는 액션·판정·이벤트·랜덤·보조 AI만 — onTurn 틱·시간 소비는 매 턴 있는 배경이다.
  * statusUI.highlights: 'off' 로 끌 수 있다.
  */
-function highlightCards(schema, changeLog, varById, dueNow = null) {
+function highlightCards(schema, changeLog, varById, dueNow = null, quiet = new Set()) {
   if (schema.statusUI?.highlights === 'off') return '';
   if (!changeLog || !changeLog.length) return '';
   const keep = changeLog.filter((c) => (c.source === 'llm' || c.source?.startsWith('action:')
     || c.source?.startsWith('check:') || c.source?.startsWith('event:')
     || c.source?.startsWith('random:') || c.source?.startsWith('choice')
-    || c.source?.startsWith('scenario:') || c.source?.startsWith('secret:') || c.source?.startsWith('fight:') || c.source?.startsWith('checkpoint:'))
+    || c.source?.startsWith('scenario:') || c.source?.startsWith('secret:') || c.source?.startsWith('fight:') || c.source?.startsWith('checkpoint:') || c.source?.startsWith('msgr:'))
     // 시간 우편함(skip_day/skip_min)은 보조가 적어도 카드가 아니다 — 같은 턴에 시각으로 굳고 0이 된다 (v1.12.2,
     // 조퇴악녀 실기 "📊 분 진행 +5 (현재 5)": 현재는 이미 0인데 스탯 오른 것처럼 섰다. 보조 원장 changeMemoLines와 같은 규칙)
-    && c.id !== SKIP_DAY && c.id !== SKIP_MIN);
+    && c.id !== SKIP_DAY && c.id !== SKIP_MIN && !quiet.has(c.id));
   if (!keep.length) return '';
   const cards = [];
   // 막 전환 — 이야기가 다음 막으로 넘어간 순간은 이번 턴의 머리기사다 (§6 미결 3: notify는
@@ -343,6 +362,8 @@ function highlightCards(schema, changeLog, varById, dueNow = null) {
     if (!c.source?.startsWith('secret:') || varById[c.id]) continue;
     cards.push(`<div class="sim-card good">🔓 <b>${esc(String(c.id))}</b> ${esc(String(c.from ?? ''))} → <b>${esc(String(c.to ?? ''))}</b></div>`);
   }
+  // 새 톡 (v1.41.0) — 보낸 곳과 몇 통인지만. 내용은 톡방에서
+  for (const c of keep) if (c.source?.startsWith('msgr:') && !varById[c.id]) cards.push(`<div class="sim-card">💬 <b>${esc(String(c.id))}</b> ${esc(String(c.to ?? ''))}</div>`);
   // 판정 요약줄 — 성패가 색을 정한다 (성공 계열 초록 / 실패 계열 붉음).
   // ⚠ 등급 효과의 변수 변화도 source가 check:라서, "요약줄 = id가 변수가 아닌 것"으로 가른다
   const isCheckSummary = (c) => c.source?.startsWith('check:') && !varById[c.id];
@@ -409,6 +430,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   if (ui.mode === 'off') return '';
   const lookup = makeLookup(schema, state.vars);
   const dueNow = dueClock(schema, state);   // 목록 기한 환산용 시계 (목록마다 1회 평가)
+  const quiet = changeLog && changeLog.length ? quietIds(schema, state.vars) : new Set();   // 장부용 변수 (v1.30.0)
   // uid — 이 상태창이 그려진 메시지를 가리키는 꼬리표. 템플릿에서 {uid}로 쓴다.
   // 라디오/체크박스로 탭을 짤 때 id·name에 반드시 섞어야 메시지끼리 안 엉킨다.
   const uid = String(opts.uid ?? 'x').replace(/[^A-Za-z0-9_-]/g, '') || 'x';
@@ -427,7 +449,18 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   let inner = '';
   let blockFirst = false; // 템플릿 첫 줄이 블록 태그 — 상태창을 <div>로 시작해 머리 줄째 HTML 블록으로 낸다 (v1.21.3)
 
-  if (ui.mode === 'template' && (ui.template || (ui.templates || []).length)) {
+  // 새 채팅의 첫 화면 (v1.50.0, statusUI.startTemplate) — 상태창 대신 제작자의 시작 화면. 고르는 단추는 액션(sim-hitact-…)이고 시작 · 게임 방법은 sim-hitstart-go · guide.
+  // 플러그인 단추 줄은 {opens} 자리에. 클릭을 못 받는 환경이면 까닭과 다른 길을 맨 위에 적는다
+  const first = opts.start === true && typeof ui.startTemplate === 'string' && ui.startTemplate.trim() ? ui.startTemplate : null;
+  const openChips = () => (opts.opens || []).map((o) => `<span class="sim-action sim-open sim-hit sim-hitopen-${openToken(o.key)}">${o.icon ? esc(o.icon) + ' ' : ''}${esc(o.label)}${o.news ? ` 💬${esc(o.news)}` : ''}</span>`).join('');
+  if (first) {
+    const tplHtml = extractTemplateParts(first).html;
+    blockFirst = chatSafeTemplate(tplHtml).blockFirst;
+    if (opts.clickable === false) inner += '<div class="sim-noclick">🔒 단추가 안 눌려요 — 화면 조작을 아직 허락하지 않았어요. 리수 설정 → 플러그인에서 SimCore 줄의 방패(🛡)를 누르고 이 채팅을 나갔다 들어오면 다시 물어봐요(안 물어보면 새로고침). 그 창에서 허락해 주세요.'
+      + ' 허락하지 않아도 화면 오른쪽 위의 아이콘으로 고르거나, 그대로 첫 말을 보내면 시작해요.</div>';
+    inner += chatSafeTemplate(renderTemplate(tplHtml, lookup, { ...extras, opens: openChips() }, quoteSafe, dueNow)).html;
+    actionStates = null; changeLog = null; opts = { ...opts, opens: null };
+  } else if (ui.mode === 'template' && (ui.template || (ui.templates || []).length)) {
     // 조건부 템플릿: 조건이 참인 첫 번째 것만 그린다 (한 봇에 두 가지 플레이가 있을 때).
     // 그린 것을 자기 id 클래스로 감싸는 게 핵심 — 두 템플릿이 똑같은 클래스명을 써도
     // CSS가 각자 자기 껍데기 안으로 갇혀서 서로를 덮어쓰지 않는다.
@@ -501,6 +534,16 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   // 꺼져 있으면 표시용 범례 + /액션 명령이 토글을 맡는다.
   // (메시지 안의 <button>은 리스가 클릭 이벤트의 target을 잘라내 구조적으로 동작하지 않는다 —
   //  그래서 버튼 태그가 아니라 좌표 히트테스트다)
+  // 태블릿 · 편성표에 자리가 있는 즉시 액션(v1.31.0)은 여기 또 늘어놓지 않는다 — 상태창에서 잘못 눌러 바로 처리되는 일도 막는다
+  // statusUI.hidePanelActions (v1.54.0)면 걸어 두는 액션도 — 할 일을 전부 태블릿으로 옮긴 봇. 이미 걸린 것은 남긴다: 무엇이 예약됐는지 보고 취소하는 자리다
+  const dropAll = schema.statusUI?.hidePanelActions === true;
+  if (actionStates?.length && (dropAll || (schema.actions || []).some((a) => a.instant === true))) {
+    const inPanel = new Set(require('./party').partyTabs(schema).flatMap((t) => t.actions));
+    actionStates = actionStates.filter((a) => !(inPanel.has(a.id) && ((dropAll && !a.armed) || schema.actions.find((x) => x.id === a.id)?.instant === true)));
+  }
+  // 게임 패널 단추 (v1.49.0, statusUI.panels) — 태블릿 · 게시판처럼 우상단에 아이콘만 뜨던 문을 이름과 같이. 고르는 것은 어댑터
+  const opens = openChips();
+  if (opens && !actionStates?.length) inner += `<div class="sim-actions">${opens}</div>`;
   if (actionStates && actionStates.length) {
     const actionChip = (a) => {
       // 클릭 조작(v0.42): 잠긴 액션은 히트 없음 — 눌러도 잠김 안내만 나올 자리라 아예 비활성
@@ -528,6 +571,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
     const locked = actionStates.filter((a) => a.disabled);
     inner += `<div class="sim-actions">`;
     if (schema.statusUI?.actionHint !== 'off') inner += `<span class="sim-action-hint">눌러서 무장 (안 눌리면 /액션 이름 으로도 된다)</span>`; // 상태창 탭 '액션 사용 안내 — 숨김'이 아무 일도 안 하던 것 (v1.14.9)
+    inner += opens;
     for (const a of open) inner += actionChip(a);
     if (locked.length) {
       inner += `<details class="sim-actlocked"><summary>🔒 잠긴 액션 ${locked.length}개 — 해금 조건 보기</summary>`
@@ -543,6 +587,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
     ? schema.statusUI.changeLog : 'collapsed';
   if (logMode !== 'off' && changeLog && changeLog.length) {
     const items = changeLog
+      .filter((c) => !quiet.has(c.id))   // 장부용 변수 (v1.30.0)
       .filter((c) => c.source === 'llm' || c.source?.startsWith('event:') || c.source?.startsWith('random:')
         || c.source?.startsWith('action:') || c.source?.startsWith('check:') || c.source?.startsWith('scenario:')
         || c.source?.startsWith('fight:') || c.source?.startsWith('choice:') || c.source?.startsWith('checkpoint:'))
@@ -605,17 +650,19 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   if (!inner && !schema.vars.length) return '';
 
   const title = esc(schema.meta?.name ?? '상태');
-  const body = ui.collapsible !== false
+  const body = first ? inner : ui.collapsible !== false
     ? `<details open><summary>${title}</summary>${inner}</details>`
     : inner;
   // 하이라이트 카드 (v0.86.4) — 접힌 상자 **바깥**, 상태창 맨 위. 이번 턴의 체감 나는
   // 변화(판정 성패·돈·소지품·스탯)를 게임 알림처럼 세운다. 실기 제보: 변화가 전부
   // 접힌 로그 속에 있어서 "플레이가 남긴 흔적"이 채팅에서 안 보였다.
-  const cards = highlightCards(schema, changeLog, varById, dueNow);
+  const cards = highlightCards(schema, changeLog, varById, dueNow, quiet);
   let styleTag = '';
   if (opts.includeStyle) {
     const css = statusCssParts(schema, uid);
     styleTag = `<style>${css.base}</style>` + (css.custom.trim() ? `<style>${css.custom}</style>` : '');
+    const own = first ? extractTemplateParts(first).css : '';   // 첫 화면의 CSS는 첫 화면에만 싣는다 (v1.50.0)
+    if (own.trim()) styleTag += `<style>${scopeCss(own.replace(/\{\s*uid\s*\}/g, uid))}</style>`;
   }
   // id에 uid를 섞는다 (규칙 #4) — 어댑터가 패널 조작 직후 이 손잡이로 상태창을 찾아
   // 제자리 갱신한다 (v0.85.4). 새니타이저 허용 속성이 id뿐이라 data-*는 못 쓴다.
@@ -942,4 +989,4 @@ function fmtNum(n) {
 
 module.exports = { renderStatusHtml, renderPanelTemplate, actionGlyph, scopeCss, buildStatusCss, statusCssParts, extractTemplateParts,
   pickTemplate,
-  layoutGroups, layoutCss, multiPanelTemplate, decodeHitClass, scenarioChipHtml, BASE_CSS, THEMES };
+  layoutGroups, layoutCss, multiPanelTemplate, decodeHitClass, openToken, scenarioChipHtml, BASE_CSS, THEMES };

@@ -6,11 +6,12 @@
 
 ## 소스 확인 방법 (다시 캘 때)
 
-`E:\0.리수봇\PocketRisu-v1.8.1-win-x64\dist\assets\*.js.map` 에 원본 TS가 통째로 들어 있다.
+포켓리스 1.8.1 폴더(집 PC `E:\0.Risu\PocketRisu-v1.8.1-win-x64`, 다른 PC는 `E:\0.리수봇\…`)의 `dist\assets\*.js.map`에 원본 TS가 통째로 들어 있다.
+리스바드(`E:\0.Risu\RisuBard-…`)에는 소스맵이 없다 — 유저가 쓰는 판의 동작은 `dist/assets`의 줄인 코드에서 글자로 찾는다. 그 폴더의 `save/`는 열지 않는다.
 
 ```bash
 # 어느 번들에 있는지부터 찾는다
-cd "E:/0.리수봇/PocketRisu-v1.8.1-win-x64/dist/assets" && grep -l "찾을문자열" *.js
+cd "E:/0.Risu/PocketRisu-v1.8.1-win-x64/dist/assets" && grep -l "찾을문자열" *.js
 # 그 맵에서 sourcesContent를 풀어 낸다 (index-*.js.map = 앱 본체, database.svelte-*.js.map = 엔진/스크립팅)
 ```
 
@@ -104,6 +105,9 @@ RisuAI main 소스로 확인 (`ChatBody.svelte` · `translator.ts`, 2026-09-21. 
   메타에도 없으면 `getModelInfo` 폴백(OpenAICompatible, 화면에 `pluginmodel:::`가 붙어 보임)이라 다른 오류가 난다. 페이지를 새로 열면 두 목록이 다시 맞는다.
   리스바드 0.9.86은 `v3PluginInstances.map`이 순회 중 splice해서 플러그인을 하나 걸러 재시작을 건너뛴다 — 건너뛴 프로바이더는 새로고침 전까지 이 상태다 (공식 main은 복사본 순회로 수정됨).
   문구로 빌드를 가린다: 공식 main은 `Please`, 리스바드·포켓리스 1.8.1은 `please` (2026-11-01 실측)
+- **`runLLMModel`은 리수의 재시도(`requestRetrys`)도 폴백 목록도 안 탄다** — `requestChatDataMain`으로 바로 간다. 잠깐 끊긴 호출은 우리가 한 번 더 부른다(v1.58.0 `auxAsk`).
+  보조 모델은 **프롬프트 프리셋마다 따로**이고 채팅이 프리셋에 묶인다(`chat.bindedBotPreset`). 제공처가 모델을 없애면(`HTTP 400 model_deprecated`) 그 프리셋에 묶인 채팅만 매 턴 `{ type:'fail' }`인데 본문은 멀쩡히 온다 —
+  유저 실사고 2026-12-25. 호출 기록은 `save/request-logs/usage.jsonl`(source `sub` · success · model)에 남는다.
 - 클래식 경로에서 `otherAx`는 `db.seperateModelsForAxModels`가 켜져 있으면 `db.seperateModels.otherAx`를
   쓰고, 아니면 `db.subModel`. **`submodel`에는 그런 분리 키가 없다**
   그래서 **보조 모델 분리를 켜면 심코어의 두 경로가 다른 칸을 볼 수 있다** — 직접 호출(`runLLMModel` `submodel`)은 [보조 모델] 버튼만 보고, 루아 브리지(`axLLM`)는 OtherAx 칸이 차 있으면 그쪽을 본다. 루아는 `requestChatData`를 지나므로 폴백 목록(`db.fallbackModels.otherAx`)도 탄다.
@@ -172,11 +176,22 @@ ADD_ATTR: ['allow','allowfullscreen','frameborder','scrolling','risu-ctrl','risu
 overflow:hidden 앱 컨테이너까지 스크롤되어 **화면 전체가 밀리고**(아래는 검은 여백)
 스크롤바가 없어 유저가 되돌릴 수도 없다. display:none이면 렌더가 안 되어 포커스 자체가 불가능하다.
 
+## 인사말(첫 메시지)은 언제 다시 그려지나 (2026-12-24, 리수바드 1.1.9 앱 코드)
+
+- 인사말도 display 훅을 탄다(`idx: -1`). 훅에 오는 글은 **CBS를 푼 뒤**(`{{user}}` → 이름)라 카드의 `firstMessage`와 글자가 다를 수 있다. 빈 인사말(`{{none}}`·`{{blank}}`)은 안 그려져 훅도 안 온다.
+- 다시 그리는 때: 채팅을 옮길 때(`changeChatTo`가 ReloadGUIPointer를 바꾼다 — 새 채팅 만들기도 이 길이다) · 메시지가 다섯보다 적은 동안 메시지 수가 바뀔 때. 그래서 첫 말을 보내면 인사말이 한 번 다시 그려진다.
+- **훅을 달아도 이미 그려진 글은 다시 안 그린다** — `addRisuScriptHandler`는 목록에 더하기만 한다. 플러그인이나 스키마를 막 넣은 채팅에서는 나갔다 들어와야 보인다(실기 2026-12-24 — v1.49.1의 `startBox`가 그 바깥에 끼운다). 플러그인 API에는 다시 그리게 하는 것이 없다(루아 `reloadDisplay`뿐).
+  글 본문은 `[data-chat-index="-1"]` 안의 `[data-painter-body]`에 앞뒤를 견줘 고쳐 그린다 — 그 안에 끼운 요소는 다음 그리기를 헷갈리게 하니, 끼울 거면 그 바깥에.
+- **우리가 화면에 바로 쓰는 글(setInnerHTML)은 `{{raw::이름}}`이 안 풀린다** — 주소로 바꾸는 것은 리수가 메시지를 그릴 때뿐이다. 카드 추가 에셋을 `Risuai.readImage(경로)`로 읽어 data 주소로 넣는다(어댑터 `inlineRaw`, v1.50.0). 400KB 그림 27장(12MB)을 읽어 거르고 끼우는 데 0.6초.
+- **플러그인 본문은 위에서부터 돈다** — 부팅 때의 `await loadForCurrentChar()`는 그 아래 `let`이 서기 전이라, 거기 기대는 것(클릭 조작 · 조작줄 · 모듈 팩 · 첫 화면 끼우기)은 던지고 조용히 넘어간다. 파일 맨 끝에서 다시 한다(v1.50.0). 새 준비 작업을 로드에 얹으면 끝에도 같이 적을 것. 잡은 시험 = `테스트/test-start.js`(플러그인을 통째로 크롬에 띄운다).
+- **새 채팅은 맨 앞(0번)에 생긴다** — 0번을 보고 있었으면 캐릭터 번호 · 채팅 번호가 그대로라 위치 폴링으로는 안 보인다. 채팅 id를 봐야 한다(어댑터 `syncToViewOnce(true)`).
+
 ## ★ 메시지 HTML은 마크다운을, <style>은 엄격한 CSS 해석기를 한 번 더 탄다 — 미리보기와 갈라지는 자리 (v1.21.3 실사)
 
 커뮤니티 제보(2026-11-03): "상태창 2열 그리드가 편집기 결과창에선 깔끔한데 채팅에선 찌그러진다, 탭 체크박스가 가끔 안 먹는다." RisuAI main
 `src/ts/parser/parser.svelte.ts`(2026-11-03)를 옮긴 흉내 + 진짜 markdown-it 14·@adobe/css-tools 4.4.4(리수 고정 버전)·Edge 렌더로 재현했다.
 `ParseMarkdown` = editdisplay(플러그인 display 훅 포함) → `encodeStyle`(`<style>…</style>` → `<risu-style>16진</risu-style>`) → markdown-it → `trimMarkdown`(DOMPurify + risu-style 복원).
+- **`<Thoughts>`는 리수가 글 앞에 붙이고, display 훅 뒤에 접는다** (리수바드 번들 확인 2026-12-25): 추론 모델의 `reasoning_content` · `<think>`가 `<Thoughts>\n…\n</Thoughts>\n본문`으로 저장되고, 화면에서는 훅과 정규식이 끝난 뒤 글자 그대로 `<Thoughts>`를 찾아 `<details>`로 바꾼다(대소문자 구별 · 겹침 셈 · 안 닫히면 그대로). 그래서 본문을 상자로 감싸는 기능은 그것을 **먼저 빼야** 한다 — VN은 `vn.js splitNotes`(v1.57.2)가 생각은 틀 위로, 프롬프트 · 모듈의 숨은 쪽지(`<dm-memo>` 등)는 첫 쪽 · 끝 쪽에 붙인다. 숨기는 정규식은 흔히 `(?:</태그>|$)`라 **안 닫힌 쪽지 뒤에 우리가 붙인 것(상태창 · 단추)까지 지운다** — 그래서 닫아 준다.
 편집기 미리보기는 innerHTML 그대로라 **둘 다 안 거친다**.
 
 **① 마크다운** — `markdownit({ html:true, breaks:true, typographer:true })` + `md.disable(['code'])`(들여쓴 코드 블록 끔).
@@ -192,11 +207,19 @@ overflow:hidden 앱 컨테이너까지 스크롤되어 **화면 전체가 밀리
 - **SimCore v1.21.3**: 블록 태그로 시작하는 템플릿은 상태창을 `<div>`로 시작하고 `<style>`을 뒤로 내보내 통째로 HTML 블록이 되게, 태그 안 빈 줄은 `<!---->`로 메우고
   블록 태그 줄은 들여쓰기를 뗀다(`validate.chatSafeTemplate`). 맨 바깥 빈 줄·글자 줄·글자로 시작하는 템플릿·그룹 모드는 예전 그대로 — 글자 줄은 그 `<br>`을 믿는다.
 
+- **문단을 상자로 감싸면 문단 간격이 준다** (v1.35.0 실사고) — 리수 기본 `.chattext p:first-child{margin-top:.3rem}`에 테마의 `p:last-child{margin-bottom:0}`(커스텀 테마에 흔하다)이
+  겹치면, 상자 하나에 문단 하나일 때 모든 문단이 첫 · 마지막 자식이라 간격이 사라진다. VN은 상자 앞뒤에 안 보이는 `<div class="sim-vn-gap">`을 끼워 피한다.
+  간격은 리수 CSS와 실제 테마를 입혀 재야 보인다 — 민무늬 시험 화면에서는 멀쩡했다.
+
 **② 엄격한 CSS** — `decodeStyleContent`가 `risuChatParser`(CBS) → `@adobe/css-tools` parse → 선택자마다 클래스에 `x-risu-`(postcss-selector-parser) + 앞에 `.chattext `.
 - **해석 오류가 하나라도 나면 그 `<style>` 블록을 통째로 버린다**(설정 `returnCSSError`면 "CSS ERROR" 글자). 브라우저는 그 규칙 하나만 버려서 미리보기는 멀쩡하다.
   통째로 죽는 것(4.4.4 실측): 선택자·값의 `{자리표시자}`(`#t1-{uid}`·`width:{hp}%`) · 중첩 CSS(`.a{ .b{} }`·`&:hover`) · 따옴표 안의 `{` · 닫는 `}` 빠짐.
   견디는 것: `}` 하나 더 · `@media` 범위식 · `@container` · `:has()`·`:is()` · `@keyframes` · `@property` · `:root` 변수.
 - 안으로 들어가 접두를 붙이는 at-rule은 `media·supports·document·host·container`뿐 — **`@layer`·`@starting-style`·`@scope` 안 규칙은 접두가 안 붙어 채팅에서 아무것도 못 집는다**.
+- **브라우저의 자동 다크 모드**(크롬 계열 설정 · 깃발)는 CSS가 아니라 **그리는 순간** 밝은 배경 · 그라데이션을 뒤집는다 — 흰 눈송이가 검게, 흰 버튼이 검게. 그림 파일과 글자색은 남는다. 색을 어떻게 적어도(`currentColor`도) 소용없고
+  그 요소에 `color-scheme: only light`(어두운 디자인이면 `only dark`)를 줘야 빠진다 — `only` 없는 `dark`는 안 듣는다(실측, v1.38.1). 배포할 봇은 처음부터 이걸 적어 두면 누구에게나 같은 색이다(본보기 `바이오로이드/skin.js`의 DARK). 재현: 크롬 `--blink-settings=forceDarkModeEnabled=true`. "흰색으로 디자인했는데 유저 화면엔 검다"면 이것부터.
+- **`<style>` 한 덩이가 길수록 제곱으로 느려진다** (css-tools 4.4.4, 2026-12-25 실측: 1만 자 2ms · 3만 자 12ms · 4.5만 자 22ms). 메시지마다 드는 시간이라 규칙 사이에서 8천 자씩 나눠 싣는다(`vn.vnStyles` — 4.5만 자가 9ms).
+  "그 메시지가 쓰는 규칙만" 남기면 안 된다: 메시지의 CSS는 채팅 전체에 걸려서 뒤 글의 기본 규칙이 앞 글의 특별한 규칙을 덮는다. 봇이나 채팅 단위로 통째로 빼는 것만 되고, 그때도 섞인 화면을 크롬에서 견준다(`test-vn-style`)
 - SimCore는 기본 CSS와 제작자 CSS를 한 블록에 싣고 있어서 제작자 오타 하나가 기본 CSS까지 지웠다 → v1.21.3에서 `<style>` 둘로(`render.statusCssParts`),
   CSS의 `{uid}`는 메시지 번호로 치환. 나머지는 검증 경고(`validate.cssChatProblems`).
 
@@ -245,8 +268,10 @@ editinput·editoutput과 같은 고리). 오랫동안 "display 훅은 동기"라
 2번 채팅 본문 아래 1번 채팅의 상태창). 그래서 v1.27.1부터 마커를 그리기 전에 위치를 한 번 보고(`syncToView`) 지난 창 스냅샷도 기다려 그린다.
 display 훅에서 리수 호출을 늘릴 땐 마커가 있는 글만 — 훅은 메시지마다 불린다.
 
-함정 셋:
+함정 다섯:
 
+- **요소에서 id를 읽는 길이 없다** (v1.49.1, 리수바드 1.1.9 앱 코드) — SafeElement에 `getId`가 없고 `getAttribute`는 `x-`로 시작하는 것만 준다. 없는 메서드를 부르면 거절될 뿐이라, 오랫동안 제자리 갱신이 한 번도 안 돌고 있던 것을 몰랐다. **번호를 아는 쪽에서 `querySelectorAll('#simst-12')`로 찾는다.** 있는 메서드만 흉내 낸 껍데기로 시험할 것(`테스트/test-status-dom.js`)
+- **맨 앞의 `<style>`은 사라진다** — DOMPurify가 머리로 보낸다. 상자로 한 겹 싸서 넣는다
 - **클래스 접두를 직접 붙여야 한다** (v0.86.5 실사고): 제자리 쓰기는 메시지 파이프라인을 안 타므로
   x-risu- 접두가 안 붙는다 — 이미 접두된 `<style>`과 어긋나 상태창이 통짜 텍스트로 깨진다.
   파이프라인 규칙 그대로(x-risu-·hljs 시작이면 유지) 미리 접두할 것 — 멱등이라 재갱신도 안전
@@ -270,6 +295,11 @@ SafeClassArray — `__classType: 'REMOTE_REQUIRED'`)는 게스트에 **REMOTE_RE
   그려지는 상태창)에서 클릭 한 번에 몇 초 = "안 눌린다"로 체감. **전 후보를 병렬로 조회**해
   왕복을 겹칠 것(전체가 한 왕복 수준) + 스캔 중 중복 클릭은 버릴 것(hitScanBusy)
 
+- ⚠ **답이 영영 안 올 수 있다고 보고 짤 것** (v1.34.0, 2026-12-22 실기 — 전체화면에서 누르다 모든 단추가 먹통). 요청 번호가 `Math.random().toString(36).substring(7)`(대개 5~6자)이고 시간제한이 없어,
+  번호가 겹치거나 답이 하나만 빠져도 그 `await`는 끝나지 않는다. 잠금 · 순찰을 `await` 뒤의 `finally`에만 맡기지 말고 기한을 둔다(`vnWithin` · `hitScan.until`)
+- ⚠ **리수는 건네준 요소를 우리가 놓을 때까지 붙든다** — `el.release()`로 놓는다(리스바드 1.1.6에서 확인, 30초에 참조 5천 개 → 4개). 0.2초마다 도는 순찰은 반드시. 놓기가 없는 판에서는 거절되니 `catch`(`vnFree`)
+- ⚠ 번들에서 첫 `(async () => {`는 어댑터여야 한다 — 테스트 · 봇 생성기가 그 앞까지를 코어로 자른다. 코어 모듈은 이름 붙인 async 함수로 쓸 것(led.js)
+
 ## ★ 메인 DOM 클릭은 target을 못 받는다 — 그러나 좌표 히트테스트로 우회된다 (v0.42, v0.43 수정)
 
 리수가 플러그인에 이벤트를 넘길 때 `trimEvent`로 잘라 마우스는 `{type, clientX, clientY, button,
@@ -287,6 +317,11 @@ v0.43.0 증상의 해법 — 히트테스트 리스너는 캡처로 걸 것).
 메시지 파이프라인의 x-risu- 접두까지 해독). 주의: 접힌/숨은 요소는 rect 0×0이라 자연히 제외되고,
 상태창은 메시지마다 그려지므로 같은 논리 버튼이 여럿 명중할 수 있다 — 첫 명중 하나만 쓸 것.
 우리 iframe 패널이 떠 있는 동안은 쉬어야 한다.
+좌표만으로는 **입력창이나 리수 창에 덮인 단추**도 그 자리에 있다 — 마우스가 무엇 위에 있는지는 `querySelector('…:hover')`로 물을 수 있다(v1.59.0 `hitBox`). 손가락이거나 누르자마자 마우스를 옮겼으면 답이 없으니, 그때는 좌표로 찾는다.
+받은 요소 하나하나가 리수 쪽에 붙들려 남는다 — 되풀이해 재는 자리는 다 쓴 것을 놓을 것(`vnFree`).
+
+**소리의 음량은 못 준다** (리스바드 1.1.9에서 확인, 2026-12-24): 요소에 `volume`도 임의 속성도 못 건다. `setInnerHTML`로 `<audio autoplay loop src=…>`를 끼우는 것까지만 된다(DOMPurify가 autoplay · loop · data 주소를 남긴다). SimCore 배경음악(v1.46.0)은 mp3 조각마다 적힌 음량 값(global_gain)을 고친 data 주소를 만들어 페이드와 음량 단계를 낸다 — 5.6MB 주소 하나에 거르기 + 끼우기 0.06초.
+  플러그인 칸(iframe)의 WebAudio는 그 칸을 한 번 누르기 전까지 막힌다. 메시지 안에 둔 소리는 메시지가 다시 그려지면 처음부터 나므로, 이어져야 하는 소리는 body 끝의 안 보이는 칸에 둔다.
 
 SafeElement에 있는 것(전부 프록시 경유 await): appendChild/remove류, `textContent()`/`setTextContent`,
 `setAttribute`(**x- 접두만 허용**), `setStyle(prop, val)`, add/remove/hasClass, `getClassName()`,
@@ -310,6 +345,11 @@ SafeElement에 있는 것(전부 프록시 경유 await): appendChild/remove류,
 
 ## ★ 플러그인 권한 — 거부가 영구 저장된다 (mainDom·sendChat 등 6종)
 
+**리수바드 1.1.9 실측 (2026-12-23, `stores.svelte` + 저장된 기록)** — 아래의 '이름 기준 키'는 옛 판 이야기다:
+- 열쇠는 **플러그인 글 전체의 해시 + 권한**. 한 글자라도 다른 판을 넣으면 권한마다 다시 묻는다(심코어는 켤 때 `replacer` · `mainDom` 둘, `db`는 쓰는 때). 거부도 그 판에만 남으니 새 판을 넣으면 다시 물어본다.
+- `replacer` · `db` · `provider` · `inlay`는 허락한 지 **3일이 지나면 다시 묻는다**(`_lastGrantTime`). `mainDom` · `sendChat`은 그 판에서 한 번뿐.
+- 같은 판에서 새로고침만 했는데 또 물으면 정상이 아니다. 기록은 서버 저장소의 `cache/plugin-permissions/state.json`(save/kv/manifest.json에서 object를 찾아 읽는다).
+
 `fetchLogs / db / mainDom / replacer / provider / sendChat` 6종. 확인창은 **alertConfirm**이라
 아래 절의 함정이 그대로 적용된다 — **우리 전체화면 패널이 떠 있을 때 권한을 요청하면 창이 가려져
 자동 falsy = 거부로 저장된다** (v0.42 실기 무반응의 절반). 허용/거부 모두
@@ -319,7 +359,8 @@ SafeElement에 있는 것(전부 프록시 경유 await): appendChild/remove류,
 replacer/db/provider는 3일마다 재확인(periodically), mainDom/sendChat은 1회 영구.
 
 `Risuai.sendChat(message)` — **유저 메시지를 넣고 생성까지 돌리는 공식 API** ('sendChat' 권한).
-생성 중(doingChat)이면 throw, 권한 거부면 false. ⚠ **메인 모델이 플러그인 프로바이더**(`pluginmodel:::`,
+생성 중(doingChat)이면 throw, 권한 거부면 false. ⚠ **답이 다 온 뒤에야 돌아온다** — 클릭 처리에서 기다리면 그동안 우리 단추가 전부 먹통이다(v1.59.0에서 고침: 띄워 두고 돌아간다).
+⚠ **메인 모델이 플러그인 프로바이더**(`pluginmodel:::`,
 게이트웨이류)면 "Sending chat with plugin-based model is currently blocked"로 **정책 차단(throw)** —
 그 환경에선 자동 전송이 원천 불가 — **클립보드 복사로 강등**할 것 (v0.43.3; 입력창 채우기 API는
 플러그인에 없다 — 입력값은 채팅 화면 컴포넌트 로컬 상태고 v3 API 전수 확인에도 setInput류 부재.
@@ -387,6 +428,14 @@ char라 전부 걸러진다. (`runLLMModel`은 1.8.1에선 replacer 루프가 �
 
 - **이어쓰기(계속·autoContinueChat)**: 비스트리밍은 editoutput을 **두 번** 부른다 — 이어 쓴 조각만(길이 = length), 그 다음 기존 글+조각
   (length−1). 턴으로 처리하면 교환 하나에 턴이 두 번 넘어간다. 위 규칙(마지막이 char)으로 같이 걸러지고 output도 건드리지 않는다.
+- **생성 중에 옮기기** (리스바드 1.1.4 빌드를 읽음, 2026-12-26 · 앱에서 눌러 보지는 않음): 캐릭터 목록을 눌러 옮기는 길(`changeChar`)은 doingChat이면
+  아무 말 없이 돌아간다. 같은 봇의 채팅을 옮기는 길(`changeChatTo`, 채팅 목록 누르기)에는 그 검사가 없다 — 보낸 채팅과 보는 채팅은 여기서 갈린다.
+- **플러그인은 리수의 단추를 못 누른다** (리수바드 1.1.12, 2026-12-26 앱을 띄워 확인): 화면 요소에 `click` · `dispatchEvent`가 없다(`focus`뿐). 대신 진짜 단추에 `position:fixed`를 적어 우리 칸 위에 얹으면
+  유저가 누르는 것이 곧 그 단추다 — 메시지 밑 단추 줄에서 `main`까지 가두는 상자가 없다(`main`은 contain:layout이라 자리를 그만큼 뺀다). 리롤은 `.button-icon-reroll`이 둘(› 다음 답 · ↻)이고 마지막 것이 순수한 리롤이다.
+- **플러그인을 갈아 끼우면 옛 훅이 남는다** (같은 앱에서 빈 플러그인으로도 재현): 리수가 없어진 플러그인의 `beforeRequest`를 기다려 새로고침할 때까지 답이 안 온다. `onUnload`에서 `removeRisuReplacer` · `removeRisuScriptHandler`로 거두면 안 멈춘다 — 훅은 어댑터의 `hook`으로만 건다(test-bundle이 본다).
+- **리수의 창은 누르는 순간 닫힌다** — 클릭을 받고 `:hover`를 물으면 벌써 밑의 것이다. 덮였는지는 `pointerdown`에 묻는다(v1.60.0 `vnCovered`).
+- **리수바드를 빈 세이브로 따로 띄울 수 있다**: 앱 폴더를 `save` 없이 복사하고 `RISUBARD_DATA_ROOT` · `PORT`를 주면 된다. 모델을 `echo_model`로 두면 `echoMessage`가 그대로 답이 된다 — 진짜 앱에서 단추를 눌러 볼 수 있다.
+- **리롤 단축키** (같은 빌드를 읽음): 기본값 Ctrl+Alt+R이 화면 속 `[data-hotkey-action="reroll"]`(마지막 답의 리롤 단추)을 대신 누른다. 단추가 우리 전체화면 무대에 가려 있어도 문서에는 있다.
 - **포켓리스 지연 로딩**: 채팅·캐릭터 전환은 `chatPage`를 먼저 바꾸고 본문을 비동기로 채운다. 그동안 `getChatFromIndex`는
   `{ message: [], id: <진짜 id>, _placeholder: true }`를 준다. 이걸 빈 채팅으로 믿으면 initState로 고정된다 — `_placeholder`면 다음 틱에 다시.
 - **removeIncompleteResponse** 설정은 비스트리밍 저장 글을 끝 글자가 문장부호일 때까지 한 글자씩 자른다. `⟧`·숫자는 목록 밖, `:`는 안이라
@@ -398,6 +447,8 @@ char라 전부 걸러진다. (`runLLMModel`은 1.8.1에선 replacer 루프가 �
   `{{specialcomment::branchedfrom::<원본 chat.id>::<원본 이름>::<원본 메시지 chatId>::}}`를 붙인다(메시지 번호 보존, 새 채팅은 목록 0번).
   복사(SideChatList.svelte)는 표식이 없고 메시지가 글자 그대로 같다(마커 포함, 원본은 복사 직전 hydrate됨). **v1.14.13**부터 스냅샷 없는
   채팅을 로드할 때 원본을 찾아 스냅샷을 잘라 베낀다(`detectInheritSource` + `SimSession.inheritFrom`). [미러에서 복원]은 그대로 남는다.
+  맨 위 채팅에서 분기하면 **자리 번호가 그대로다** — 번호만 보면 옮긴 줄 모른다(v1.59.0).
+- **리롤**은 원본을 떠 두고 응답을 뗀 뒤 다시 보낸다. 실패하거나 멈추면 원본(옛 id · 옛 마커 번호)을 그 자리에 되돌리고, 되면 `swipes`에 쌓아 ‹ ›로 넘기게 한다. 유저 글을 넣을 때는 훅을 부르기 **전에** 잡아 둔 글 배열을 도로 달아, 그사이 우리가 고친 글이 옛것으로 돌아간다(v1.59.0, 차례는 `테스트/fixtures/fake-risu.js` 머리말).
 - **리수 요청 재시도**(`requestRetrys`·금지어)는 replacer를 다시 돌린다 — 매 시도마다 상태 블록을 push하면 겹겹이 쌓인다. 지난 블록을
   걷어내고 붙인다(v1.14.10).
 - **스트리밍 flush는 `setTimeout(125)` → `requestAnimationFrame`** — 숨은 탭에선 rAF가 멈춰 저장 글도 editoutput도 멎지만 플러그인
@@ -407,15 +458,19 @@ char라 전부 걸러진다. (`runLLMModel`은 1.8.1에선 replacer 루프가 �
 
 - `Risuai.setCharacter(char)`는 **현재 선택된 슬롯**(`db.characters[selectedCharID]`)에 통째로 덮어쓴다
   — char 객체의 출처와 무관. 캐릭터 전환 후 stale 객체로 부르면 대참사
-- `getChatFromIndex`가 주는 chat 객체는 **라이브 참조**(mutation이 저장됨),
-  `getCharacter`는 **스냅샷**(setCharacter 필요)
+- `getChatFromIndex` · `getCharacter`가 주는 것은 **둘 다 복사본**이다 (api 3.0은 iframe 왕복 — 2026-12-25 고침, 옛 문서는 채팅을 라이브 참조라고 했다).
+  고친 것은 `setChatToIndex` · `setCharacter`로 되써야 남는다
+- **★ 리스바드에서 채팅 읽기는 공짜가 아니다** (1.1.11 번들 `stores.svelte`의 `JZ`, 2026-12-25): 두 함수 모두 바드위키 기억을 얹어 돌려주려고,
+  최근 메시지가 지난번과 다르면 `/api/risubard/memory/inquiry`로 **서버에 물어보고 답을 기다린다**(기본 제한 10초). 스트리밍 중에는 조각마다 마지막 글이 다르니 조각마다 왕복이 생긴다.
+  → 자주 도는 자리(출력 훅 · 순찰 · 1.5초 감시)에서는 `getCurrentCharacterIndex` · `getCurrentChatIndex`로 먼저 가르고, 바뀌었을 때만 읽는다
 - 플러그인 재임포트는 `pluginStorage`를 지우지 않는다 (실측)
 - 변수는 CBS `{{getvar}}` / Lua `getChatVar` / 트리거 V2가 **한 저장소**(`chat.scriptstate['$'+key]`)를 공유한다.
   값은 항상 문자열이고 없으면 문자열 `'null'`이 온다 (빈 문자열 아님)
 - 캐릭터 에셋 이름은 **리수 버전마다 확장자가 붙기도 하고 안 붙기도 한다** (v0.83.1) —
   대조는 양쪽에서 확장자를 떼고 볼 것. 단 이름 안에 점이 있으면(`Nakano_Miku.default.avif`)
   꼬리 하나 떼는 규칙이 `.default`를 확장자로 착각해 진짜 이름까지 깎는다 — 오류 없이 얼굴만
-  안 뜬다 (v0.83.2 실사고). "떼고/안 떼고" 네 조합을 다 맞춰 볼 것 (core/party.js matchAssetName)
+  안 뜬다 (v0.83.2 실사고). "떼고/안 떼고" 네 조합을 다 맞춰 볼 것 (core/party.js matchAssetName).
+  **소리도 같다** — 리수바드 1.1.4 카드에는 `se_bounce.mp3`로 들어간다. `assetNameSet`은 그림 확장자만 떼므로 소리는 `vn.soundFile`로 찾는다 (v1.43.1 실사고: 동작은 되는데 소리와 [🔊]만 없었다)
 - **에셋 이름 찾기 — 같은 그림 여러 장은 리수가 고른다** (리수바드 1.1.4 `stores.svelte` 실측, 2026-12-21. 번들에서 함수를 꺼내 돌려 확인):
   추가 에셋은 소문자 이름으로 묶이고, **같은 이름 + 같은 확장자**면 경로 배열 하나가 된다(확장자가 다르면 뒤의 것은 버려진다).
   정확히 같은 이름이 없으면 비슷한 이름을 찾는다(`assetMaxDifference` "에셋 최대 차이", 기본 4 · "레거시 미디어 검색"을 켜면 안 찾음).

@@ -135,7 +135,16 @@ function rollAsk(schema, state, rng, makeLookup) {
   const cfgs = liveConfigs(schema);
   if (!cfgs.length || !rng) return false;
   const m = state.meta;
-  if (m.liveAsk || m.pendingChoice) return false;
+  if (m.pendingChoice) return false;
+  // 깃발이 선 벌이 닫혔으면 접어 두고 다른 벌을 본다 (v1.59.0) — 닫힌 벌의 깃발이 남아 있으면 모든 벌이 영영 안 떴다.
+  // 버리지는 않는다: 한 번뿐인 사건이 부탁한 것일 수 있어, 다시 열리면 그때 먼저 묻는다
+  const open = (v) => { const c = askedConfig(schema, { liveAsk: v }); return !!c && liveOpen(c, schema, state.vars, makeLookup); };
+  if (m.liveAsk) {
+    if (cfgs.length < 2 || open(m.liveAsk)) return false;
+    m.liveHeld = [...new Set([...(m.liveHeld || []), m.liveAsk])]; m.liveAsk = false;
+  }
+  const back = (m.liveHeld || []).find(open);
+  if (back) { m.liveAsk = back; m.liveHeld = m.liveHeld.filter((v) => v !== back); if (!m.liveHeld.length) delete m.liveHeld; return true; }
   // 여러 벌은 배열 순서대로 — 열리고 확률이 있는 벌만 rng를 쓴다 (한 벌 봇의 시드 순서는 예전 그대로)
   for (const cfg of cfgs) {
     if (!liveOpen(cfg, schema, state.vars, makeLookup)) continue;

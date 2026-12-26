@@ -1,0 +1,114 @@
+'use strict';
+// 바이오로이드 타이쿤 화면 꾸미기 — 사파이어 + 검은 에나멜. 색은 C만 고친다. 시안: 시안/태블릿-시안.html
+// 처음엔 흰 에나멜이었다. 유저 브라우저의 자동 다크 모드가 흰색을 검게 뒤집어 보여 왔고, 유저가 둘을 보고 검은 쪽을 골랐다 (2026-12-23 "검은색이 더 괜찮은거같긴해").
+//   그래서 그 모드가 만든 색을 재서 그대로 옮겼다. DARK = "이 화면은 이미 어둡다" — 그 모드가 다시 손대지 않아 누구에게나 같은 색으로 보인다. 흰 바탕을 새로 쓰지 말 것.
+// 셋이 같은 색을 쓴다: 대화창 틀(vn.css) · 상태창(statusUI.customCSS) · 팝업 태블릿(party.css — 엔진의 --sct-* 변수)
+// 리수 메시지 CSS 규칙: 한 줄짜리 규칙만, 중첩 없음. 그림 파일은 안 쓴다.
+const C = {
+  case: 'linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb)', rim: '#7f97c4', caseInk: '#b6c9ff',
+  screen: 'linear-gradient(180deg,#10234f,#0b1939)', bar: '#0a1531', card: '#152a5c', line: '#2c4988', ink: '#f3f6ff', dim: '#a3b6dd', ice: '#9cc2ff',
+  say: '#c993ff', tell: '#dfdfdf', think: '#8ab4f8', act: '#f09862', aside: '#87d88d', head: '#e5b380',   // 대사창의 글 — 대사 · 지문 · 생각(기울임) · 강조 · 작은따옴표 · 제목
+  btn: 'linear-gradient(#121212,#263244)', btnInk: '#e9eeff', btnLine: '#55637e', edge: '#45484d', blue: 'linear-gradient(#5c93ff,#2458cc)', ok: '#8fdcd2', warn: '#ffdf9e', bad: '#ff9aa8', badCard: '#33204a',
+};
+//   ⚠ 이걸 단 상자 안의 글자색은 다 여기서 정한다. 테마가 라이트 모드용 어두운 색을 주면 전에는 브라우저가 밝게 뒤집어 줬지만, 이제는 어두운 바탕에 어두운 글이 된다 (유저 실기 2026-12-23).
+const DARK = 'color-scheme:only dark';   // only가 있어야 듣는다
+const GEM = 'content:"";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #1e2126,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none';
+
+// 눌러서 켜 둔 단추 — 고른 칸의 램프와 같은 호박색 (유저 2026-12-24: 눌렀으면 색이 바뀌어 알려 줄 것)
+const ON = `background:#2b2413;border-color:${C.warn};color:${C.warn};box-shadow:0 0 12px rgba(255,217,138,.3)`;
+
+const TABLET = [
+  `.sct{${DARK};--sct-case:${C.case};--sct-rim:${C.rim};--sct-case-ink:${C.caseInk};--sct-screen:${C.screen};--sct-bar:${C.bar};--sct-card:${C.card};--sct-line:${C.line};--sct-ink:${C.ink};--sct-dim:${C.dim};--sct-accent:${C.ice};--sct-btn:${C.blue};--sct-btn-ink:#fff;--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#121212,#283445);--sct-ok:${C.ok};--sct-warn:${C.warn};--sct-bad:${C.bad};--sct-bad-card:${C.badCard}}`,
+  `.sct::before{${GEM};left:50%;top:-6px;margin-left:-6px}`,
+  `.sct::after{${GEM};left:50%;bottom:-6px;margin-left:-6px}`,
+  `.sct-right.sct-led{color:${C.warn}}`, `.sct-hd h2.sct-led{color:${C.ice}}`,
+  // 판 · 표 · 눈금은 엔진의 전광판 조각(core/tablet.js sct-bd …)을 쓴다. 여기는 이 봇만의 것
+  '@media (max-width:640px){.sct .bt-price{--c:minmax(0,1.5fr) repeat(4,minmax(0,1fr))!important}}',
+  // 🧬 배양조 — 점 하나가 하룻밤, 넘치는 점은 숨긴다
+  '.sct .sct-view[data-sct-view="mail"] .sct-grid{grid-template-columns:repeat(4,minmax(0,1fr))}', '@media (max-width:900px){.sct .sct-view[data-sct-view="mail"] .sct-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}',   // 상점 — 일곱 가지가 네 칸 · 세 칸으로
+  '.sct .sk-off{display:none}',   // 숙련도 앱 — 아직 없는 식구의 판
+  '.sct .bt-dots{flex-wrap:wrap;margin:12px 0 4px}', '.sct .bt-dots i.bt-none{display:none}', '.sct .bt-dots:not(:has(i:not(.bt-none))){display:none}', '.sct-bd .sct-dots~.sct-stats{margin-top:12px}', '.sct .sct-stat:has(small:empty){display:none}',
+  // 🌤️ 일기예보 — 이레를 한 줄에, 더운 날은 붉게 추운 날은 푸르게
+  '.sct .wx-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}',
+  `.sct .wx-day{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 2px 9px;border:1px solid ${C.line};border-bottom:3px solid ${C.line};border-radius:10px;background:#060d20;box-shadow:inset 0 0 22px rgba(80,130,255,.13);text-align:center;color:${C.ice}}`,
+  '.sct .wx-day i{font-style:normal;font-size:26px;line-height:1.2}', '.sct .wx-day strong{font-size:18px;font-variant-numeric:tabular-nums}', `.sct .wx-day b,.sct .wx-day small{color:${C.dim};font-weight:600}`,
+  '.sct .wx-day.wx-hot{color:#ff8d7d;background:#1f0b14;border-color:#7a3040;border-bottom-color:#ff7a6b}', '.sct .wx-day.wx-warm{color:#ffb25e;border-bottom-color:#ffb25e}', '.sct .wx-day.wx-mild{color:#8fdcd2}', '.sct .wx-day.wx-cool{border-bottom-color:#8fc4ff}', '.sct .wx-day.wx-cold{color:#d8efff;background:#0a1f3f;border-color:#2f6099;border-bottom-color:#d8efff}', '.sct .wx-day.wx-past{opacity:.4}',
+  '.sct .wx-n-hot{color:#ff8d7d}', '.sct .wx-n-warm{color:#ffb25e}', '.sct .wx-n-cold{color:#d8efff}', '.sct .wx-t{--c:120px 110px minmax(0,1fr)}',
+  '@media (max-width:640px){.sct .wx-week{gap:3px}.sct .wx-day i{font-size:20px}.sct .wx-day strong{font-size:14px}.sct .wx-day small{font-size:11px}.sct .wx-t{--c:62px 74px minmax(0,1fr)}}',
+].join('\n');
+
+// 상태창 — 작은 태블릿. 제목 줄이 기기 이름표, 탭과 본문이 화면
+const STATUS = [
+  `.sim-status{${DARK};position:relative;display:flex;flex-direction:column;padding:8px 12px 12px;border:0;border-radius:18px;background:${C.case};box-shadow:inset 0 0 0 1px #121212,0 0 0 1px ${C.rim},0 10px 26px rgba(0,0,0,.45);color:${C.ink}}`,
+  `.sim-status details>summary{color:${C.caseInk};opacity:1;font-size:.86em;padding:0 6px 6px}`,
+  `.sim-tabs{border-radius:11px;overflow:hidden;background:${C.screen};box-shadow:inset 0 0 0 1px #3c63b5}`,
+  `.sim-tabbar{flex-wrap:wrap;gap:0;margin:0;background:${C.bar};border-bottom:1px solid ${C.line};scrollbar-width:none;--sim-tab-on-bg:${C.card};--sim-tab-on-line:transparent}`,
+  // 여백은 좁게 — 자리가 남으면 flex가 고르게 벌린다. 사람이 여섯이면 탭이 열하나라 모자라면 둘째 줄로 내린다(한 줄로 밀면 끝 탭이 가려 있는 줄도 모른다)
+  `.sim-tab{flex:1 0 auto;text-align:center;margin:0;padding:8px 5px;border:0;border-radius:0;color:${C.dim};opacity:1;font-weight:600}`,
+  `.sim-panels{padding:10px 16px 14px;color:${C.ink}}`,
+  `.sim-row{margin:0;padding:5px 0;border-bottom:1px solid #223b73}`,
+  '.sim-row:last-child{border-bottom:0}',
+  `.sim-label{opacity:1;color:${C.dim}}`,
+  '.sim-value,.sim-badge{margin-left:auto;text-align:right}',
+  '.sim-badge{background:none;padding:0;font-size:1em}',
+  '.sim-bar{height:9px;border-radius:3px;background:#081229}',
+  `.sim-bar-fill{border-radius:3px;background:${C.ice}}`,
+  // 고르는 사건 — 화면 아래에 뜬 알림 한 장. 줄마다 단추
+  `.sim-choices{margin-top:8px;padding:10px 12px;border:1px solid ${C.warn};border-radius:11px;background:${C.card};color:${C.ink}}`,
+  '.sim-choices-desc{opacity:1;font-size:.9em;margin-bottom:8px}', `.sim-choices-hint{opacity:1;color:${C.dim}}`,
+  `.sim-choice{margin:5px 0;padding:7px 12px;border-radius:8px;border:1px solid ${C.btnLine};background:${C.btn};color:${C.btnInk};font-weight:600}`,
+  `.sim-choice.sim-locked{opacity:1;background:${C.bar};border-color:${C.line};color:${C.dim};font-weight:400}`,
+  // 변화 알림 — 태블릿을 밀어내지 않게 아래에 작은 알약으로
+  '.sim-cards{order:2;flex-direction:row;flex-wrap:wrap;gap:5px;margin:9px 2px 0}',
+  '.sim-card{padding:2px 11px;border-width:1px;border-radius:12px;font-size:.82em}', '.sim-card-now{display:none}',
+  `.sim-card{background:${C.card};border-color:${C.line};border-left-color:${C.ice};color:${C.ink}}`,
+  `.sim-card.good{border-left-color:${C.ok}}`, `.sim-card.bad{border-left-color:${C.bad}}`,
+  `.sim-card .d-up{color:${C.ok}}`, `.sim-card .d-down{color:${C.bad}}`,
+  `.sim-log{opacity:1;margin-top:8px;padding:6px 12px;border-radius:9px;background:${C.screen};color:${C.dim}}`,
+  `.sim-status details.sim-log>summary{color:${C.dim};padding:0}`,
+  `.sim-log-diff.plus{color:${C.ok}}`, `.sim-log-diff.minus{color:${C.bad}}`,
+  `.sim-actions{justify-content:center;padding:2px 4px 0;color:${C.caseInk}}`,
+  `.sim-action{background:${C.blue};border-color:#1d469f;color:#fff;padding:7px 22px;border-radius:10px;font-weight:600}`,
+  `.sim-action.sim-armed{${ON}}`,
+].join('\n');
+
+// 지도 — 노선도(core/route.js). 줄 색은 village.js
+const MAP = [
+  `.scm-frame{border:1px solid ${C.line};border-radius:12px;box-shadow:inset 0 0 0 1px #3c63b5}`,
+  `.scm-sbtn{border-color:${C.line};background:#0c1734;color:${C.ink};padding:9px 24px;border-radius:9px;font-size:15.5px}`, `.scm-sbtn.scm-on{background:#2b2413;border-color:${C.warn};color:${C.warn};box-shadow:0 0 12px rgba(255,217,138,.22)}`,
+  `.scm-hereline{border-color:${C.line};background:#060d20}`,
+  `.scm-rn:not(.scm-sel):not(.scm-off) i{background:#121212}`, `.scm-rn.scm-sel span{background:#121212;color:${C.btnInk}}`,   // 엔진 기본은 흰 점 · 흰 이름표
+  `.scm-rgate{background:${C.blue};color:#fff}`,
+  `.scm-detail{border-color:#6c9bff}`, `.scm-dt-title{color:${C.warn}}`,
+  `.scm-dt-go{background:${C.blue};border-color:#6c9bff;color:#fff;padding:8px 16px;font-size:14px}`,
+].join('\n');
+
+// 대화창 — 메시지 안(작은 화면)에서는 검은 틀, 전체화면에서는 가운데 기둥만 선으로 두른다
+const VN = [
+  `.sim-vn-frame{${DARK}}`,
+  `.sim-vn-screen{border:8px solid ${C.edge};border-radius:14px;box-shadow:0 0 0 1px ${C.rim},0 12px 30px rgba(0,0,0,.5);background:#0a1734}`,
+  `.sim-vn-box{background:linear-gradient(180deg,#12275a,#0c1b3e);border-top:2px solid #6c9bff;color:${C.ink};padding:4px 20px 14px}`,
+  // 글자색 — 테마(.box-wrapper p · mark[risu-mark] …)와 리수(.chattext p …)보다 세게. 색은 유저 화면에 보이던 그대로 쟀다
+  `.sim-vn-box p,.sim-vn-box li{color:${C.tell}}`, `.sim-vn-box em{color:${C.think}}`, `.sim-vn-box strong{color:${C.act}}`, `.sim-vn-box h1,.sim-vn-box h2,.sim-vn-box h3{color:${C.head};border-color:${C.line}}`,
+  `.sim-vn-box mark[risu-mark="quote2"],.sim-vn-box mark[risu-mark="blockquote2"]{color:${C.say};border-left-color:${C.say};--bg-quote2:rgba(201,147,255,.1)}`,
+  `.sim-vn-box mark[risu-mark="quote1"],.sim-vn-box mark[risu-mark="blockquote1"]{color:${C.aside};border-left-color:${C.aside};--bg-quote1:rgba(135,216,141,.15)}`,
+  `.sim-vn-box .vn-say{color:${C.say}}`,   // 게임 방법의 대사 — 마크다운을 안 타서 리수의 따옴표 색이 안 붙는다
+  `.sim-vn-who{background:linear-gradient(#121212,#27303e);color:#d1dcff;box-shadow:0 0 0 1px #6c9bff,0 2px 6px rgba(0,0,0,.4);padding:2px 18px;border-radius:15px}`,
+  `.sim-vn-place{background:rgba(10,23,52,.78);border:1px solid #6c9bff;border-radius:11px;padding:2px 12px}`,
+  `.sim-vn-frame::before{${GEM};left:-5px;top:min(38vh,430px)}`,
+  `.sim-vn-frame::after{${GEM};right:-5px;top:min(38vh,430px)}`,
+  '.sim-vn-frame.sim-vn-full::before,.sim-vn-frame.sim-vn-full::after{display:none}',
+  '.sim-vn-frame.sim-vn-full .sim-vn-screen{border:0;border-radius:0;box-shadow:none}',
+  `.sim-vn-frame.sim-vn-full .sim-vn-box{background:rgba(12,27,62,.86);border-top:2px solid #6c9bff}`,
+  `.sim-vn-frame.sim-vn-full.sim-vn-center .sim-vn-box{border-left:2px solid ${C.edge};border-right:2px solid ${C.edge}}`,
+  `.sim-vn-frame.sim-vn-full .sim-status{border-radius:0;box-shadow:inset 0 0 0 1px #121212}`,
+  '.sim-vn-frame.sim-vn-full .sim-status>*{flex:none}',
+  // 눌러서 읽기 — 전광판 바탕. 아래쪽에 낮게 깔리니 네 변을 다 두른다
+  `.sim-vn-frame.sim-vn-full.sim-vn-paged .sim-vn-box{background:radial-gradient(circle,rgba(130,165,255,.1) 0 1px,transparent 1.4px) 0 0/5px 5px,rgba(8,18,46,.92);box-shadow:inset 0 0 26px rgba(80,130,255,.16)}`,
+  `.sim-vn-frame.sim-vn-full.sim-vn-paged .sim-vn-back{background:${C.btn};color:#c9d4ff;font-weight:600}`, `.sim-vn-frame.sim-vn-full.sim-vn-paged .sim-vn-more{color:${C.warn}}`,
+  `.sim-vn-frame.sim-vn-full .sim-vn-pb.sim-vn-armed{${ON}}`,
+  `.sim-vn-frame.sim-vn-full .sim-vn-btns{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));background:${C.case};border:0;border-top:1px solid ${C.rim}}`,
+  `.sim-vn-frame.sim-vn-full .sim-vn-pb{background:${C.btn};border:1px solid ${C.btnLine};color:#c9d4ff;font-weight:600}`,
+].join('\n');
+
+module.exports = { C, TABLET, MAP, STATUS, VN };

@@ -18,11 +18,11 @@ const R = []; const ck = (n, c, x = '') => R.push([c, n, x]);
   ck('★ 사이드바 작업도구에 봇 제작 (data-floor="bible")', src.includes('data-floor="bible"') && src.includes('<span>봇 제작</span>'), '');
   ck('★ 층 머리글 FLOOR_HEADS.bible', src.includes("bible: ['봇 제작'"), '');
   ck('★ 내비 색 토큰', src.includes('--sc-nav-bible') && src.includes('.sc-maintab[data-floor="bible"] { --nav:var(--sc-nav-bible); }'), '');
-  ck('★ 설정집 저장 통로 — 캐릭터별 pluginStorage (카드·번들에 안 실림)', src.includes('sim:bible:${currentChaId}') && src.includes('loadBible: async') && src.includes('saveBible: async'), '');
+  ck('★ 설정집 저장 통로 — 캐릭터별 pluginStorage (카드·번들에 안 실림)', src.includes('sim:bible:${cha}') && src.includes('const cha = currentChaId;') && src.includes('loadBible: async') && src.includes('saveBible: async'), '');
   ck('★ 내보내기 버튼 셋', ['📋 로어북 JSON 복사', '⬇ lorebook.json', '📋 캐릭터 시트 복사'].every((t) => src.includes(t)), '');
   ck('★ 💬 어시스턴트에게 보내기 — sim 요청문을 💬 입력칸에', src.includes("'💬 어시스턴트에게 보내기'") && src.includes('chat.draft = bibleMod.simRequestText(bible)'), '');
   ck('★ 번들에 Node 전용 Buffer 참조 없음 (v1.16.2 실사고 — 브라우저엔 Buffer가 없어 봇 제작 층이 비었다)', !/\bBuffer\s*\./.test(src) && src.includes('new TextEncoder().encode(String(s)).length'), '');
-  ck('★ 캐릭터가 바뀌면 편집기를 새로 만든다 (v1.16.3 — 캐릭터별 상태가 이전 봇 것으로 남던 것)', src.includes("if (editor && editorChaId !== null && editorChaId !== currentChaId) {") && src.includes("editor = null;\n      ensureEditor();") && src.includes("editor.setFloor(floorBtn.dataset.floor || 'top')"), '');
+  ck('★ 캐릭터가 바뀌면 편집기를 새로 만든다 (v1.16.3 — 캐릭터별 상태가 이전 봇 것으로 남던 것)', src.includes("if (editor && editorChaId !== currentChaId) {") && src.includes("editor = null;\n      ensureEditor();") && src.includes("editor.setFloor(floorBtn.dataset.floor || 'top')"), '');
   ck('★ 고르기 칸에 ↻ 다시 읽기, 이름뿐이어도 칸을 그린다', src.includes("'↻ 다시 읽기'") && (src.match(/if \(!aiBotCtx\) return;   \/\/ 이름뿐이어도/g) || []).length === 2 && (src.match(/renderCtx\(\); renderMeter\(\);/g) || []).length === 2, '');
   ck('★ 📁 폴더 구역 + 카드 폴더 고르기 + 폴더별 묶음 (v1.17.0 · v1.18.1 셀렉트)', src.includes("'📁 폴더'") && src.includes("'+ 폴더 만들기'") && src.includes("'aria-label': '리수에 있는 폴더'") && src.includes("'aria-label': '폴더'") && src.includes("group('폴더 없음', loose)"), '');
   ck('★ UI 정리 (v1.18.1) — 구역 넷·ⓘ 접기·도구 막대·설정 띠·봇 제작 층 배너 숨김', ["section('items',", "section('folders',", "section('sheet',", "section('sim',"].every((c) => src.includes(c)) && src.includes('sce-bible-sec-${key}') && src.includes("'ⓘ 이 화면은?'") && src.includes("class: 'sce-bible-bar'") && src.includes("class: 'sce-bible-meta-row'") && !src.includes('sce-bible-bar-r') && src.includes("class: 'sce-bible-chatbar'") && src.includes('#sc-root.sc-floor-bible #sc-status.sc-panel-status-warn { display:none; }') && src.includes("(tab.dataset.floor === 'bible' ? '' : FLOOR_HEAD_TAIL)"), '');
@@ -204,7 +204,7 @@ const tick = (ms = 15) => new Promise((r) => setTimeout(r, ms));
   // 거부 — 두 번 다 모르는 키면 버리고 설정집은 그대로
   replies.push('넣었어요.\n```json\n{"bible":{"foo":1}}\n```', '```json\n{"bible":{"foo":2}}\n```');
   await say('뭔가 넣어줘');
-  ck('★ 형식 불합격 2회 → 버림 + 거부 원문, 설정집 그대로', has('sce-bible-card') === 2 && box.textContent.includes('⚠ 붙은 JSON이 두 번 모두') && box.textContent.includes("알 수 없는 키 'foo'"), '');
+  ck('★ 형식 불합격 2회 → 버림 + 거부 원문, 설정집 그대로', has('sce-bible-card') === 2 && box.textContent.includes('⚠ 붙은 JSON이 형식 검사를') && box.textContent.includes("알 수 없는 키 'foo'"), '');
 
   // 논의 턴 — JSON 없음
   await say('아린은 어떤 사람이야?');

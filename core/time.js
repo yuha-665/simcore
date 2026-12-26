@@ -204,6 +204,7 @@ function timeConfig(schema) {
       : DEFAULT_EXPOSE,
     startRandom: normStartRandom(t.startRandom),   // 없으면 null = 늘 start에서 시작 (v0.80)
     pins: normPins(t.pins),                         // 시간 고정표 (v1.9.11) — 없으면 []
+    byAction: t.byAction === true,                  // 액션 효과가 시간을 정한 전송에서는 보조가 시간을 안 보탠다 (v1.54.0)
   };
 }
 
@@ -257,11 +258,25 @@ function seasonIndex(month) {
 }
 
 /**
+ * 이 채팅이 시작한 때 (v1.59.0) — 시작 달을 무작위로 뽑았거나 프리셋이 다른 날에서 시작했으면 그날을 상태에 적어 두고(예약 키), 경과일은 거기서부터 센다.
+ * 전엔 늘 time.start부터 세서 새 채팅이 91일째나 -59일째로 시작했고, elapsed == 0에만 눌리는 시작 화면 단추가 전부 잠겼다.
+ * 표식이 없으면 time.start — 옛 세이브의 기한(@N)이 그대로 맞는다.
+ */
+const START_KEY = 'time_day0';
+const startOf = (cfg, vars) => (typeof vars?.[START_KEY] === 'number' && isFinite(vars[START_KEY]) ? vars[START_KEY] : cfg.startEpoch);
+const dayOf = (epoch) => Math.floor(epoch / MIN_PER_DAY);
+/** 시작한 때를 적는다 — 스키마의 시작일과 같은 날이면 적지 않는다 */
+function markStart(cfg, vars) {
+  if (dayOf(vars[EPOCH_KEY]) === dayOf(cfg.startEpoch)) delete vars[START_KEY]; else vars[START_KEY] = vars[EPOCH_KEY];
+}
+
+/**
  * 노출 파생 전부 계산 — makeLookup·상태창·진단이 같은 것을 본다.
  * @param cfg timeConfig() 결과
  * @param epoch 현재 epoch 분 (vars.time_epoch)
+ * @param start 이 채팅이 시작한 때 (startOf)
  */
-function exposedValues(cfg, epoch) {
+function exposedValues(cfg, epoch, start = cfg.startEpoch) {
   const e = typeof epoch === 'number' && isFinite(epoch) ? epoch : cfg.startEpoch;
   const cal = calendarOf(e, cfg.calendar);
   const all = {
@@ -274,7 +289,7 @@ function exposedValues(cfg, epoch) {
     dom: cal.d,
     hour: cal.h,
     minute: cal.mi,
-    elapsed: Math.floor(e / MIN_PER_DAY) - Math.floor(cfg.startEpoch / MIN_PER_DAY),
+    elapsed: dayOf(e) - dayOf(start),
   };
   const out = {};
   for (const n of cfg.expose) out[n] = all[n];
@@ -309,5 +324,5 @@ module.exports = {
   MIN_PER_DAY, EXPOSABLE, DEFAULT_EXPOSE, DEFAULT_WEEKDAYS, DEFAULT_SEASONS,
   DEFAULT_DATE_FMT, DEFAULT_CLOCK_FMT, SKIP_DAY, SKIP_MIN, EPOCH_KEY, EXPOSED_LABELS, TURN_MIN_KEY, TURN_EXPOSED, normPins,
   parseStart, epochFrom, calendarOf, isLeap, daysInMonth, seasonIndex, rollStart, normStartRandom, RANDOM_BOUNDS,
-  formatDate, formatClock, timeConfig, exposedValues, exposedDefs, clockExposed, parseClockText,
+  formatDate, formatClock, timeConfig, exposedValues, exposedDefs, clockExposed, parseClockText, START_KEY, startOf, markStart,
 };

@@ -218,7 +218,7 @@ const draw = (sch, uid) => renderStatusHtml(sch, engine.initState(sch), null, nu
   ck('라벨이 하나라도 비면 빈값', clp([{ label: '' }, { label: '노조미 호감' }]) === '', '');
   ck('한 글자 공통은 버린다', clp([{ label: '노가' }, { label: '노나' }]) === '', '');
 
-  ck('★ 편집기에 접두사 묶음 배치 버튼이 있다', src.includes('접두사로 그룹 묶어 배치'), '');
+  ck('★ 편집기에 접두사 묶음 배치 버튼이 있다', src.includes('접두사별 그룹 만들기 (${buckets.size}묶음)'), '');
   ck('묶음 그룹은 기본 접힘으로 만든다', /visibility: 'collapsed',\s*\n\s*items: arr\.map\((?:mkItem|makeStatusItem)\)/.test(src), '');
   ck('접두사 없는 나머지는 기타 그룹으로', /label: '기타', items: rest\.map\((?:mkItem|makeStatusItem)\)/.test(src), '');
   // 문구가 아니라 **동작**을 본다 — v0.66 UI 재편에서 라벨만 바뀌고 로직은 그대로였는데

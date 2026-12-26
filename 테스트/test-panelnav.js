@@ -19,8 +19,8 @@ const R = []; const ck = (n, c, x = '') => R.push([c, n, x]);
 {
   ck('★ 범주 캡션 2개 (작업도구·파일관리)',
     src.includes('<div class="sc-navcat">작업도구</div>') && src.includes('<div class="sc-navcat">파일관리</div>'), '');
-  ck('★ 작업도구 4항목 — 새 소제목', ['✨ AI 어시스턴트', '🧾 JSON 관리자', '🎨 에셋 관리자', '🧰 세부 편집기']
-    .every((s) => src.includes(s)), '');
+  ck('★ 작업도구 4항목 — 새 소제목', [['top', 'AI 어시스턴트'], ['json', 'JSON 관리자'], ['assets', '에셋 관리자'], ['deep', '세부 편집기']]
+    .every(([k, s]) => new RegExp(`data-floor="${k}"><svg[^\\n]*</svg><span>${s}</span>`).test(src)), '');
   // 옛 소제목이 사이드바 버튼에 남아 있으면 이름만 반쪽 개편된 것
   ck('★ 사이드바에 옛 소제목 없음', !/data-floor="top">✨ AI에게 맡기기|data-floor="json">🧾 JSON 작업대|data-floor="assets">🎨 에셋 팩|data-floor="deep">🧰 심층 편집/.test(src), '');
   ck('동사구 "AI에게 맡기기"는 살아 있다 (탭 이름이 아니라 행위 설명)',

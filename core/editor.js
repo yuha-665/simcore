@@ -16,7 +16,7 @@ const CARD_DRAG = true;
 const { validateSchema, activeSections } = require('./validate');
 const { referencedVars, evaluate, truthy } = require('./expr');
 const { seededRng } = require('./rng');
-const { renderStatusHtml, THEMES, multiPanelTemplate, scopeCss: scopeCssFn, pickTemplate } = require('./render');
+const { renderStatusHtml, renderPanelTemplate, multiPanelTemplate, scopeCss: scopeCssFn, pickTemplate } = require('./render');
 const { monthView } = require('./calendar');
 const fightMod = require('./fight');   // 전투 안무 수 유형 기본표 (v1.15.0)
 const bibleMod = require('./bible');   // 🧑‍🎨 봇 제작 설정집 (v1.16.0)
@@ -29,6 +29,13 @@ const { composeName, renderTag, resolveInPack, auxImageSpec, mainInjectionText,
 const { timeConfig, exposedValues, EXPOSABLE, EXPOSED_LABELS, SKIP_DAY, SKIP_MIN } = require('./time');
 const { INTENSITIES } = require('./scenario');
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 종류·존재 알림 상수
+const vnMod = require('./vn');         // VN 무대 (v1.29.0) — 기본값 · 배경 이름 (화면과 같은 한 벌)
+const { makeForms, FORM_CSS } = require('./fieldform');   // 칸 표에서 그리는 칸 (v1.53.0)
+const { makeRedraw } = require('./redraw');   // 누르는 중 · 조합 중에는 다시 그리기를 미룬다 (v1.59.0)
+const { Unread, unread, readNum, readRate, readCalc, readRange, readBands, readUnits, readSets } = require('./typed');   // 칸에 적은 수 · 범위 · 표 읽기 (v1.59.0)
+const tabletMod = require('./tablet');   // 태블릿 미리보기 — 화면과 같은 그림
+const { partyView } = require('./party');
+const { streamRefs } = require('./stream');   // 라이브 방송 (v1.42.0) — 변수 쓰임
 const mapMod = require('./map');       // 지도 (v1.23.0) — 미리보기 그림·기본 모양 (패널과 같은 한 벌)
 
 // 편집기 크롬 CSS — v1.7.13: 커뮤니티 UI 개조본(v1.0.7 기준, 그래파이트·얇은 선·파란 강조·반응형)의 CSS 층을 이식.
@@ -78,305 +85,10 @@ const CSS = `
 .sce .sce-row { display:flex; gap:7px; align-items:center; flex-wrap:wrap; margin:5px 0; }
 .sce .sce-row > label, .sce .sce-pair > label { color:var(--sce-muted); font-size:12.5px; font-weight:550; }
 .sce .sce-pair { display:inline-flex; gap:6px; align-items:center; white-space:nowrap; }
-.sce input, .sce select, .sce textarea { min-height:38px; background:var(--sce-field); color:var(--sce-text-strong);
-  border:1px solid var(--sce-line-strong); border-radius:5px; padding:6px 9px; font:inherit; font-size:13.5px; }
-.sce input::placeholder, .sce textarea::placeholder { color:#929ca7; opacity:1; }
-.sce input[type=checkbox] { width:auto; min-height:auto; accent-color:var(--sce-accent-strong); }
-.sce input.sce-w-s { width:76px; }
-.sce input.sce-w-m { width:120px; }
-.sce input.sce-w-l { width:100%; flex:1; min-width:140px; }
-.sce textarea { width:100%; min-height:72px; font-family:var(--sc-font-mono, 'D2Coding', ui-monospace, monospace); resize:vertical; }
-.sce .sce-btn { min-height:38px; background:var(--sce-surface-soft); color:var(--sce-text-strong);
-  border:1px solid var(--sce-line-strong); border-radius:5px; padding:7px 11px; cursor:pointer;
-  font:inherit; font-size:13.5px; font-weight:600; line-height:1.25; word-break:keep-all; }
-.sce .sce-btn.sce-add { border-style:dashed; color:var(--sce-accent); width:100%; margin-top:2px; }
-.sce .sce-btn.sce-mini { min-height:32px; padding:4px 8px; font-size:12.5px; }
-.sce .sce-btn.sce-danger { color:var(--sce-danger); }
-.sce .sce-btn:disabled { opacity:.5; cursor:not-allowed; }
-.sce .sce-grip { display:flex; gap:3px; margin-left:auto; }
-.sce .sce-sub { margin-left:14px; padding-left:10px; border-left:2px solid var(--sce-line); }
-.sce .sce-hint { color:var(--sce-muted); font-size:12.5px; margin:3px 0 7px; line-height:1.6; }
-.sce .sce-field-label { display:block; margin:12px 0 5px; color:var(--sce-text-strong);
-  font-size:12.5px; font-weight:700; }
-.sce .sce-report { font-family:var(--sc-font-mono, 'D2Coding', ui-monospace, monospace);
-  font-size:12.5px; white-space:pre-wrap; margin-top:8px; }
-.sce .sce-err { color:var(--sce-danger); font-weight:650; }
-.sce .sce-warn { color:var(--sce-warning); }
-.sce .sce-ok { color:var(--sce-success); font-weight:650; }
-.sce details.sce-fold { margin:4px 0; }
-.sce details.sce-fold > summary { cursor:pointer; user-select:none; color:var(--sce-text); }
-.sce details.sce-fold > div { margin-left:12px; }
-.sce .sce-tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11.5px; letter-spacing:.02em;
-  background:var(--sce-surface-soft); color:var(--sce-text); border:1px solid var(--sce-line-strong); }
-.sce .sce-preview { margin-top:10px; }
-.sce .sce-chips { display:flex; gap:6px; flex-wrap:wrap; }
-.sce .sce-chip { display:flex; align-items:center; gap:4px; border:1px solid var(--sce-line-strong);
-  border-radius:7px; padding:4px 8px; font-size:12.5px; color:var(--sce-text); }
-.sce h4 { margin:17px 0 7px; font-size:13.5px; color:var(--sce-text-strong); padding-left:9px;
-  border-left:3px solid var(--sce-accent); letter-spacing:-.01em; }
-.sce .sce-swatches { display:inline-flex; gap:4px; align-items:center; flex-wrap:wrap; }
-.sce .sce-swatch { width:24px !important; height:24px !important; min-width:0 !important;
-  border-radius:5px !important; border:1px solid var(--sce-line-strong) !important;
-  cursor:pointer; padding:0 !important; flex:none; }
-.sce .sce-swatch.on { outline:2px solid var(--sce-focus) !important; outline-offset:2px; }
-.sce input[type=color] { width:34px !important; height:30px !important; min-width:0 !important;
-  padding:2px !important; border-radius:5px !important; background:transparent !important; cursor:pointer; }
-.sce .sce-colorbox { display:flex; flex-direction:column; gap:4px; margin:4px 0; padding:7px 9px;
-  border:1px dashed var(--sce-line-strong); border-radius:6px; }
-.sce .sce-top { border-left-color:#6f9ed6; border-radius:4px; background:var(--sce-surface); }
-.sce .sce-ai-setup { margin-top:11px; padding:9px 0;
-  border-top:1px solid var(--sce-line); border-bottom:1px solid var(--sce-line); }
-.sce .sce-ai-section-label { margin-bottom:7px; color:var(--sce-text-strong); font-size:13px; font-weight:750; }
-.sce .sce-ai-request-head { display:flex; justify-content:space-between; align-items:end; gap:8px 14px;
-  margin:12px 0 5px; flex-wrap:wrap; }
-.sce .sce-ai-request-head .sce-field-label { margin:0; }
-.sce .sce-ai-request-mode { color:var(--sce-muted); font-size:11.5px; }
-.sce .sce-ai-request { min-height:92px !important; font-family:inherit; line-height:1.6; }
-.sce .sce-ai-settings-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:8px;
-  align-items:stretch; }
-.sce .sce-ai-setting-card { min-width:0; padding:9px 10px; border:1px solid var(--sce-line);
-  border-radius:4px; background:transparent; height:100%; }
-.sce .sce-ai-setting-name { margin-bottom:6px; color:var(--sce-text-strong); font-size:12px; font-weight:700; }
-.sce .sce-ai-context { display:grid; gap:6px; margin:0; align-items:start; }
-.sce .sce-ai-context-toggle { display:flex; align-items:flex-start; gap:8px; width:fit-content; max-width:100%;
-  color:var(--sce-text-strong); font-size:13px; font-weight:650; cursor:pointer; }
-.sce .sce-ai-context-toggle input { flex:none; margin-top:4px; }
-.sce .sce-ai-context-meta { display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
-  border-top:1px solid var(--sce-line); padding-top:5px; }
-.sce .sce-ai-context-meta span { min-width:0; padding:1px 8px 1px 0; color:var(--sce-muted);
-  font-size:11.5px; font-variant-numeric:tabular-nums; }
-.sce .sce-ai-context-meta span:nth-child(even) { padding-left:8px; border-left:1px solid var(--sce-line); }
-.sce .sce-ai-model-row { display:grid; grid-template-columns:auto minmax(180px,1fr); gap:6px 8px; margin:0; }
-.sce .sce-ai-model-row > .sce-hint { align-self:center; }
-.sce .sce-ai-model-copy { grid-column:1 / -1; margin:0; color:var(--sce-muted); font-size:12px; line-height:1.55; }
-.sce .sce-ai-context-note { display:block; color:var(--sce-muted); font-size:11.5px; font-weight:400; }
+.sce .sce-ai-setup { padding:9px 0;
+  border-bottom:1px solid var(--sce-line); }
 .sce .sce-ai-action-row { justify-content:space-between; margin:10px 0 0; padding-top:10px;
   border-top:1px solid var(--sce-line); }
-.sce .sce-ai-action-hint { color:var(--sce-muted); font-size:12px; }
-.sce .sce-btn.sce-ai-primary { min-width:124px; background:var(--sce-accent-strong);
-  border-color:var(--sce-accent); color:#fff; }
-.sce .sce-ai-alt { margin-top:13px; padding-top:11px; border-top:1px solid var(--sce-line); }
-.sce .sce-ai-alt-title { margin-bottom:2px; color:var(--sce-text-strong); font-size:12.5px; font-weight:750; }
-.sce .sce-design-polish { display:flex; align-items:center; gap:6px 10px; flex-wrap:wrap; margin:8px 0 10px;
-  padding:8px 0; border-top:1px solid var(--sce-line); border-bottom:1px solid var(--sce-line); background:transparent; }
-.sce .sce-design-polish .sce-chip { flex:none; padding:0; border:0; border-radius:0; background:transparent; }
-.sce .sce-hallmark-link { display:inline-flex; align-items:center; gap:4px; color:var(--sce-accent);
-  font-size:12px; font-weight:650; text-decoration:none; white-space:nowrap; }
-.sce .sce-hallmark-link:hover { text-decoration:underline; text-underline-offset:2px; }
-.sce .sce-result-section { margin-top:14px; padding-top:13px; border-top:1px solid var(--sce-line); }
-.sce .sce-result-section:first-of-type { margin-top:0; padding-top:0; border-top:0; }
-.sce .sce-result-head { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom:8px; }
-.sce .sce-result-title { color:var(--sce-text-strong); font-size:13.5px; font-weight:750; }
-.sce .sce-result-copy { margin-top:2px; color:var(--sce-muted); font-size:12px; line-height:1.5; }
-.sce .sce-mode-switch { display:flex; align-items:center; gap:8px; flex-wrap:wrap; width:100%; margin:4px 0 9px; }
-.sce .sce-mode-btn { min-height:34px; padding:5px 10px; border:1px solid var(--sce-line-strong); border-radius:4px;
-  background:transparent; color:var(--sce-muted); font:inherit; font-size:12px; cursor:pointer; }
-.sce .sce-mode-btn.on { background:var(--sce-surface-soft); color:var(--sce-text-strong); font-weight:700;
-  border-color:var(--sce-accent); box-shadow:inset 0 -2px 0 var(--sce-accent); }
-.sce .sce-design-actions { display:grid; grid-template-columns:minmax(240px,.82fr) minmax(320px,1.18fr);
-  gap:10px 14px; align-items:start; }
-.sce .sce-design-request { width:100%; min-height:112px; padding:9px 10px; font-family:inherit;
-  line-height:1.55; resize:vertical; }
-.sce .sce-design-controls { display:grid; grid-template-columns:auto minmax(240px,1fr); gap:7px 10px;
-  align-items:start; min-width:0; }
-.sce .sce-design-controls .sce-btn { flex:none; }
-.sce .sce-design-controls .sce-btn.sce-ai-primary { min-width:100px; }
-.sce .sce-generation-state { min-height:20px; margin-top:7px; color:var(--sce-muted); font-size:12px; }
-.sce .sce-generation-state.ok { color:var(--sce-success); }
-.sce .sce-generation-state.warn { color:var(--sce-warning); }
-.sce .sce-catalog-counts { display:flex; gap:6px 14px; flex-wrap:wrap; color:var(--sce-text);
-  font-size:12.5px; font-variant-numeric:tabular-nums; }
-.sce .sce-catalog-counts b { color:var(--sce-text-strong); }
-.sce .sce-catalog-details { margin-top:8px; border-top:1px solid var(--sce-line); padding-top:8px; }
-.sce .sce-catalog-details > summary { width:fit-content; color:var(--sce-text); cursor:pointer; font-size:12.5px; }
-.sce .sce-catalog-group { margin-top:12px; }
-.sce .sce-catalog-group > h4 { margin-top:0; }
-.sce .sce-catalog-grid, .sce .sce-event-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:8px; align-items:stretch; }
-.sce .sce-catalog-item, .sce .sce-event-row { min-width:0; padding:9px 10px; border:1px solid var(--sce-line);
-  border-radius:4px; background:var(--sce-field); }
-.sce .sce-catalog-item-title { color:var(--sce-text-strong); font-size:12.5px; font-weight:700; overflow-wrap:anywhere; }
-.sce .sce-catalog-item-detail { margin-top:3px; color:var(--sce-muted); font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
-.sce .sce-event-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
-.sce .sce-event-kind { flex:none; padding:2px 6px; border:1px solid var(--sce-line-strong); border-radius:3px;
-  color:var(--sce-text); font-size:10.5px; font-weight:700; letter-spacing:.02em; }
-.sce .sce-event-title { min-width:0; color:var(--sce-text-strong); font-size:13px; font-weight:700;
-  overflow-wrap:anywhere; }
-.sce .sce-event-fields { display:grid; grid-template-columns:minmax(104px,auto) minmax(0,1fr); margin:0; }
-.sce .sce-event-fields dt, .sce .sce-event-fields dd { min-width:0; margin:0; padding:4px 0;
-  border-top:1px solid var(--sce-line); font-size:12px; line-height:1.5; }
-.sce .sce-event-fields dt { padding-right:10px; color:var(--sce-muted); font-weight:650; }
-.sce .sce-event-fields dd { color:var(--sce-text); overflow-wrap:anywhere; }
-.sce .sce-diag-intro { margin:3px 0 12px; padding:9px 11px; border-left:2px solid var(--sce-accent);
-  background:var(--sce-field); }
-.sce .sce-diag-intro-title { color:var(--sce-text-strong); font-size:13.5px; font-weight:750; }
-.sce .sce-diag-intro p { margin:3px 0 0; color:var(--sce-muted); font-size:12.5px; line-height:1.55; }
-.sce .sce-diag-controls { display:grid; grid-template-columns:minmax(145px,190px) minmax(145px,190px) auto;
-  gap:8px; align-items:end; padding:10px 0; border-top:1px solid var(--sce-line); border-bottom:1px solid var(--sce-line); }
-.sce .sce-diag-field { display:grid; grid-template-columns:auto minmax(72px,1fr); gap:2px 8px; align-items:center; }
-.sce .sce-diag-field > span { color:var(--sce-text-strong); font-size:12.5px; font-weight:700; }
-.sce .sce-diag-field > small { grid-column:1 / -1; color:var(--sce-muted); font-size:11px; line-height:1.35; }
-.sce .sce-diag-field input { width:100%; }
-.sce .sce-diag-run { min-width:112px; }
-.sce .sce-diag-status { min-height:20px; margin:6px 0 0; color:var(--sce-muted); font-size:12px; }
-.sce .sce-diag-summary { margin:8px 0 12px; padding:10px 11px; border:1px solid var(--sce-line);
-  border-left:3px solid var(--sce-line-strong); border-radius:4px; background:var(--sce-surface); }
-.sce .sce-diag-summary-head { display:flex; justify-content:space-between; gap:8px 16px; align-items:center; flex-wrap:wrap; }
-.sce .sce-diag-counts { display:flex; gap:7px 14px; flex-wrap:wrap; font-variant-numeric:tabular-nums; }
-.sce .sce-diag-count { color:var(--sce-muted); font-size:12px; }
-.sce .sce-diag-count strong { margin-left:3px; color:var(--sce-text-strong); font-size:14px; }
-.sce .sce-diag-meta { color:var(--sce-text); font-size:12px; font-variant-numeric:tabular-nums; }
-.sce .sce-diag-summary-detail { margin-top:6px; padding-top:6px; border-top:1px solid var(--sce-line);
-  color:var(--sce-muted); font-size:12px; line-height:1.5; }
-.sce .sce-diag-compare { margin:10px 0 13px; border:1px solid var(--sce-line); border-radius:4px;
-  background:var(--sce-surface); }
-.sce .sce-diag-compare-head { padding:9px 11px; border-bottom:1px solid var(--sce-line);
-  color:var(--sce-text-strong); font-size:13px; font-weight:750; }
-.sce .sce-diag-compare-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
-.sce .sce-diag-compare-metric { min-width:0; padding:8px 10px; border-right:1px solid var(--sce-line); }
-.sce .sce-diag-compare-metric:last-child { border-right:0; }
-.sce .sce-diag-compare-metric span { display:block; color:var(--sce-muted); font-size:10.5px; }
-.sce .sce-diag-compare-metric strong { display:block; margin-top:1px; color:var(--sce-text-strong);
-  font-size:13.5px; font-variant-numeric:tabular-nums; }
-.sce .sce-diag-compare-detail { display:grid; gap:4px; padding:9px 11px; border-top:1px solid var(--sce-line);
-  color:var(--sce-muted); font-size:12px; line-height:1.55; }
-.sce .sce-diag-clear { margin:10px 0 13px; padding:10px 11px; border:1px solid var(--sce-line);
-  border-left:3px solid var(--sce-success); border-radius:4px; background:var(--sce-field); }
-.sce .sce-diag-clear strong { display:block; color:var(--sce-text-strong); font-size:13.5px; }
-.sce .sce-diag-clear span { display:block; margin-top:2px; color:var(--sce-muted); font-size:12px; line-height:1.55; }
-.sce .sce-diag-group { margin-top:14px; }
-.sce .sce-diag-group-head { display:flex; align-items:center; gap:7px; margin-bottom:7px; padding-left:8px;
-  border-left:3px solid var(--sce-accent); color:var(--sce-text-strong); font-size:13.5px; font-weight:750; }
-.sce .sce-diag-group-count { color:var(--sce-muted); font-size:12px; font-weight:600; }
-.sce .sce-diag-findings { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; align-items:start; }
-.sce .sce-diag-finding { min-width:0; padding:11px 12px; border:1px solid var(--sce-line); border-radius:4px;
-  background:var(--sce-field); }
-.sce .sce-diag-group-high .sce-diag-finding { border-left:3px solid var(--sce-danger); }
-.sce .sce-diag-group-mid .sce-diag-finding { border-left:3px solid var(--sce-warning); }
-.sce .sce-diag-group-low .sce-diag-finding { border-left:3px solid var(--sce-accent); }
-.sce .sce-diag-finding .sce-tag { border-radius:3px; padding:3px 7px; font-size:11.5px; }
-.sce .sce-diag-finding-main { margin-top:7px; color:var(--sce-text-strong); font-size:13.5px; line-height:1.65;
-  overflow-wrap:anywhere; }
-.sce .sce-diag-finding-next { display:grid; grid-template-columns:72px minmax(0,1fr); gap:8px;
-  margin-top:8px; padding-top:7px; border-top:1px solid var(--sce-line); color:var(--sce-text);
-  font-size:12.5px; line-height:1.6; overflow-wrap:anywhere; }
-.sce .sce-diag-finding-next > span { color:var(--sce-muted); font-size:11.5px; font-weight:700; }
-.sce .sce-diag-group-fold { border-top:1px solid var(--sce-line); }
-.sce .sce-diag-group-fold > summary { width:fit-content; padding:9px 0 7px; color:var(--sce-text);
-  font-size:12.5px; font-weight:650; cursor:pointer; }
-.sce .sce-diag-ai { margin-top:18px; padding-top:14px; border-top:1px solid var(--sce-line-strong); }
-.sce .sce-diag-ai-head { margin-bottom:9px; }
-.sce .sce-diag-ai-title { color:var(--sce-text-strong); font-size:15px; font-weight:750; }
-.sce .sce-diag-ai-copy { margin-top:3px; color:var(--sce-muted); font-size:12.5px; line-height:1.6; }
-.sce .sce-diag-ai-primary { display:flex; justify-content:space-between; align-items:center; gap:12px;
-  padding:11px 12px; border:1px solid var(--sce-line); border-left:3px solid var(--sce-accent);
-  border-radius:4px; background:var(--sce-field); }
-.sce .sce-diag-ai-primary-text { min-width:0; }
-.sce .sce-diag-ai-primary-title { color:var(--sce-text-strong); font-size:13.5px; font-weight:700; }
-.sce .sce-diag-ai-primary-copy { margin-top:2px; color:var(--sce-muted); font-size:12px; line-height:1.55; }
-.sce .sce-diag-ai-more { margin-top:9px; border-top:1px solid var(--sce-line); }
-.sce .sce-diag-ai-more > summary { display:flex; align-items:center; justify-content:space-between;
-  gap:8px; padding:10px 0 7px; color:var(--sce-text); font-size:12.5px; font-weight:650; cursor:pointer; }
-.sce .sce-diag-ai-more-body { display:grid; gap:10px; padding:2px 0 4px; }
-.sce .sce-diag-ai-subhead { margin:2px 0 -2px; color:var(--sce-text-strong); font-size:12.5px; font-weight:700; }
-.sce .sce-diag-ai-export-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-.sce .sce-diag-ai-export-card { min-width:0; padding:10px 11px; border:1px solid var(--sce-line);
-  border-radius:4px; background:var(--sce-field); }
-.sce .sce-diag-ai-export-card.is-primary { border-left:3px solid var(--sce-accent); }
-.sce .sce-diag-ai-export-card .sce-hint { margin-top:0; }
-.sce .sce-diag-ai-export-card .sce-row { margin-bottom:0; }
-.sce .sce-diag-rewrite { margin-top:2px; border-top:1px solid var(--sce-line); }
-.sce .sce-diag-rewrite > summary { padding:9px 0; color:var(--sce-text); font-size:12.5px;
-  font-weight:700; cursor:pointer; }
-.sce .sce-diag-rewrite-body { display:grid; gap:8px; padding:0 0 4px; }
-.sce .sce-diag-orphan { border-top:1px solid var(--sce-line); }
-.sce .sce-diag-orphan > summary { width:fit-content; padding:8px 0 4px; color:var(--sce-muted);
-  font-size:12px; cursor:pointer; }
-.sce .sce-diag-orphan > div { padding:3px 0 5px; color:var(--sce-muted); font-size:12px; line-height:1.55; }
-.sce .sce-diag-ai-warning { margin:10px 0 5px; padding:8px 10px; border-left:2px solid var(--sce-warning);
-  color:var(--sce-muted); font-size:12px; line-height:1.6; background:var(--sce-field); }
-.sce .sce-result-external { margin-top:12px; padding:10px 11px; border-left:2px solid var(--sce-line-strong);
-  background:var(--sce-field); }
-.sce .sce-result-external .sce-ai-alt-title { font-size:12px; }
-.sce .sce-json-intro { margin:2px 0 12px; padding:9px 11px; border-left:2px solid var(--sce-accent);
-  background:var(--sce-field); }
-.sce .sce-json-intro-title { color:var(--sce-text-strong); font-size:13.5px; font-weight:750; }
-.sce .sce-json-intro-copy { margin-top:3px; color:var(--sce-muted); font-size:12.5px; line-height:1.55; }
-.sce .sce-json-paths { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; align-items:stretch; }
-.sce .sce-json-path { min-width:0; padding:11px 12px; border:1px solid var(--sce-line); border-radius:4px;
-  background:var(--sce-surface); display:flex; flex-direction:column; height:100%; }
-.sce .sce-json-path.is-primary { border-left:3px solid var(--sce-accent); }
-.sce .sce-json-path-head { display:flex; justify-content:space-between; gap:8px; align-items:start; margin-bottom:5px; }
-.sce .sce-json-path-title { color:var(--sce-text-strong); font-size:13.5px; font-weight:750; }
-.sce .sce-json-path-badge { flex:none; color:var(--sce-muted); font-size:10.5px; font-weight:700; }
-.sce .sce-json-path-copy { min-height:38px; color:var(--sce-muted); font-size:12px; line-height:1.55; }
-.sce .sce-json-path > .sce-hint { min-height:38px; margin:8px 0 0; }
-.sce .sce-json-path > .sce-row { margin:7px 0 0; }
-.sce .sce-json-path > .sce-row:last-of-type { margin-top:auto; padding-top:7px; }
-.sce .sce-json-path > .sce-copy-output { margin-top:8px; }
-.sce .sce-copy-output[hidden] { display:none !important; }
-.sce .sce-json-workspace { margin-top:14px; padding-top:13px; border-top:1px solid var(--sce-line-strong); }
-.sce .sce-json-section-head { display:flex; justify-content:space-between; gap:8px 16px; align-items:start;
-  margin-bottom:7px; flex-wrap:wrap; }
-.sce .sce-json-section-title { color:var(--sce-text-strong); font-size:14px; font-weight:750; }
-.sce .sce-json-section-copy { margin-top:2px; color:var(--sce-muted); font-size:12px; line-height:1.5; }
-.sce .sce-json-patch-input { min-height:138px; }
-.sce .sce-json-action-row { justify-content:space-between; margin-top:8px; }
-.sce .sce-json-action-state { color:var(--sce-muted); font-size:12px; }
-.sce .sce-json-validation { margin-top:15px; padding-top:13px; border-top:1px solid var(--sce-line-strong); }
-.sce .sce-json-validation-status { display:flex; gap:8px; align-items:flex-start; padding:8px 10px;
-  border-left:3px solid var(--sce-success); background:var(--sce-field); }
-.sce .sce-json-validation-status.is-error { border-left-color:var(--sce-danger); }
-.sce .sce-json-validation-mark { flex:none; color:var(--sce-success); font-weight:800; }
-.sce .sce-json-validation-status.is-error .sce-json-validation-mark { color:var(--sce-danger); }
-.sce .sce-json-validation-main { color:var(--sce-text-strong); font-size:12.5px; font-weight:700; }
-.sce .sce-json-validation-next { margin-top:2px; color:var(--sce-muted); font-size:12px; line-height:1.5; }
-.sce .sce-json-source { margin-top:14px; border-top:1px solid var(--sce-line-strong);
-  border-bottom:1px solid var(--sce-line); }
-.sce .sce-json-source > summary { display:flex; justify-content:space-between; gap:10px; padding:11px 0;
-  color:var(--sce-text); font-size:12.5px; font-weight:700; cursor:pointer; }
-.sce .sce-json-source-body { padding:0 0 11px; }
-.sce .sce-json-source textarea { min-height:300px; }
-.sce .sce-json-source-state { min-height:20px; margin-top:6px; color:var(--sce-muted); font-size:12px; }
-.sce .sce-json-source-state.is-dirty { color:var(--sce-warning); }
-.sce .sce-json-import-preview { margin-top:9px; padding:10px 11px; border:1px solid var(--sce-line);
-  border-left:3px solid var(--sce-accent); border-radius:4px; background:var(--sce-field); }
-.sce .sce-json-import-preview.is-error { border-left-color:var(--sce-danger); }
-.sce .sce-json-import-title { color:var(--sce-text-strong); font-size:13px; font-weight:750; }
-.sce .sce-json-import-copy { margin-top:2px; color:var(--sce-muted); font-size:12px; line-height:1.5; }
-.sce .sce-json-import-metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); margin-top:8px;
-  border-top:1px solid var(--sce-line); border-bottom:1px solid var(--sce-line); }
-.sce .sce-json-import-metric { min-width:0; padding:6px 8px; border-right:1px solid var(--sce-line); }
-.sce .sce-json-import-metric:last-child { border-right:0; }
-.sce .sce-json-import-metric span { display:block; color:var(--sce-muted); font-size:10.5px; }
-.sce .sce-json-import-metric strong { display:block; color:var(--sce-text-strong); font-size:13px;
-  font-variant-numeric:tabular-nums; }
-.sce .sce-json-import-errors { margin-top:8px; color:var(--sce-danger); font-size:12px; line-height:1.55; }
-.sce .sce-json-import-applied { display:flex; justify-content:space-between; align-items:center; gap:8px 12px;
-  margin-bottom:9px; padding:8px 10px; border-left:3px solid var(--sce-success); background:var(--sce-field); }
-.sce .sce-json-import-applied span { color:var(--sce-text); font-size:12px; line-height:1.5; }
-.sce .sce-vars-intro {
-  width:100%; max-width:var(--sce-work-w); margin:2px 0 12px; padding:9px 11px; border-left:2px solid var(--sce-accent);
-  background:var(--sce-field); }
-.sce .sce-vars-intro-title { color:var(--sce-text-strong); font-size:13.5px; font-weight:750; }
-.sce .sce-vars-intro-copy { margin-top:3px; color:var(--sce-muted); font-size:12.5px; line-height:1.55; }
-.sce .sce-vars-ai { width:100%; max-width:var(--sce-work-w); margin:0 0 13px; padding:11px 12px 12px;
-  border:1px solid var(--sce-line); border-left:2px solid var(--sce-accent); border-radius:4px;
-  background:var(--sce-surface); }
-.sce .sce-vars-ai-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px 14px;
-  margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--sce-line); }
-.sce .sce-vars-ai-title { color:var(--sce-text-strong); font-size:13.5px; font-weight:750; }
-.sce .sce-vars-ai-summary { color:var(--sce-muted); font-size:11.5px; font-weight:600; }
-.sce .sce-tab-ai-vars { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);
-  gap:0; margin:0; padding:0; border:0; background:transparent; }
-.sce .sce-vars-ai-direct { grid-column:1 / -1; min-width:0; padding:0 0 9px;
-  border-bottom:1px solid var(--sce-line); margin-bottom:4px; }
-.sce .sce-vars-ai-direct > .sce-hint { margin-top:5px; }
-.sce .sce-vars-ai-export, .sce .sce-vars-ai-import { min-width:0; padding:5px 12px 3px 0; }
-.sce .sce-vars-ai-import { padding-left:12px; padding-right:0; border-left:1px solid var(--sce-line); }
-.sce .sce-vars-ai-export > .sce-hint, .sce .sce-vars-ai-import > .sce-hint { margin-top:0; }
-.sce .sce-vars-ai-export > .sce-row, .sce .sce-vars-ai-import > .sce-row { margin-bottom:0; }
-.sce .sce-vars-ai-input { min-height:88px; height:88px; }
 .sce .sce-editor-section-head {
   width:100%; max-width:var(--sce-work-w); display:flex; justify-content:space-between; gap:8px 14px;
   align-items:flex-start; margin:13px 0 7px; }
@@ -495,6 +207,10 @@ const CSS = `
 .sce .sce-variable-bool { display:flex; gap:6px; }
 .sce .sce-variable-bool .sce-mode-btn { min-width:76px; }
 .sce .sce-field-error { color:var(--sce-danger); font-size:11.5px; font-weight:600; line-height:1.45; }
+/* 못 읽은 글 (v1.59.0) — 줄 밑이나 칸 밑에. 여러 줄이 들어가는 칸은 한 줄이면 한 줄 높이 */
+.sce small.sce-unread { flex:1 0 100%; grid-column:1 / -1; min-height:0 !important; margin-top:2px; white-space:normal; color:var(--sce-danger) !important; font-size:11.5px !important; font-weight:600 !important; line-height:1.45; }
+.sce [data-unread] { outline:2px solid var(--sce-danger) !important; outline-offset:-1px; }
+.sce textarea.sce-lines, .sce .sce-board-field > textarea.sce-lines { min-height:38px !important; max-height:260px; padding-top:8px !important; padding-bottom:8px !important; field-sizing:content; font-family:inherit !important; line-height:1.5; }
 .sce .sce-card-issue-count { flex:none; padding-bottom:8px; color:var(--sce-danger); font-size:11.5px;
   font-weight:700; white-space:nowrap; }
 .sce .sce-card-issue-summary { min-width:0; color:var(--sce-danger); font-size:11.5px;
@@ -738,6 +454,8 @@ const CSS = `
 .sce .sce-prop-diff .k { color:var(--sce-text-strong); font-weight:650; }
 .sce .sce-prop-diff .b { color:var(--sce-danger); text-decoration:line-through; opacity:.8; }
 .sce .sce-prop-diff .a { color:var(--sce-success); }
+.sce .sce-ask-diff { margin:5px 0 0; color:var(--sce-success); font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
+.sce .sce-ask-quote { margin:3px 0 0; padding:2px 0 2px 10px; border-left:3px solid var(--sce-line); color:var(--sce-muted); font-size:12px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
 .sce .sce-proposal-foot { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px; padding-top:8px; border-top:1px solid var(--sce-line); }
 /* 🧹 패치가 지운 변수의 참조 정리 미리보기 (v1.20.1) */
 .sce .sce-purge-preview { margin:8px 0 4px; font-size:12.5px; }
@@ -862,14 +580,14 @@ const CSS = `
  * Asymmetric first section, staged rail, compact controls, AI as secondary tool. */
 .sce .sce-rules-editor { min-width:0; }
 .sce .sce-rules-head { display:flex; align-items:flex-start; justify-content:space-between;
-  gap:14px 24px; padding:2px 0 16px; border-bottom:1px solid var(--sce-line-strong); }
-.sce .sce-rules-head h3 { margin:0; color:var(--sce-text-strong); font-size:18px; line-height:1.3;
-  letter-spacing:-.02em; }
+  gap:14px 24px; border-bottom:1px solid var(--sce-line-strong); }
+.sce .sce-rules-head h3 { margin:0; color:var(--sce-text-strong); line-height:1.3;
+  }
 .sce .sce-rules-head p { max-width:68ch; margin:4px 0 0; color:var(--sce-muted);
   font-size:12.5px; line-height:1.55; }
 .sce .sce-rules-counts { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
-.sce .sce-rules-count { display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:4px 8px;
-  border:1px solid var(--sce-line-strong); border-radius:999px; background:var(--sce-field);
+.sce .sce-rules-count { display:inline-flex; align-items:center; gap:6px; 
+  border:1px solid var(--sce-line-strong); background:var(--sce-field);
   color:var(--sce-muted); font-size:10.5px; line-height:1; white-space:nowrap; }
 .sce .sce-rules-count b { color:inherit; font-weight:700; }
 .sce .sce-rules-count em { font-style:normal; color:var(--sce-text-strong); font-variant-numeric:tabular-nums; }
@@ -878,23 +596,23 @@ const CSS = `
 .sce .sce-rules-count.is-event { color:var(--sce-warning); border-color:color-mix(in srgb, var(--sce-warning) 34%, transparent); background:color-mix(in srgb, var(--sce-warning) 8%, transparent); }
 .sce .sce-rules-count.is-random { color:var(--sce-danger); border-color:color-mix(in srgb, var(--sce-danger) 30%, transparent); background:color-mix(in srgb, var(--sce-danger) 7%, transparent); }
 .sce .sce-rules-section { display:grid; grid-template-columns:minmax(150px,190px) minmax(0,1fr);
-  gap:24px; padding:18px 0; border-bottom:1px solid var(--sce-line-strong); }
+  border-bottom:1px solid var(--sce-line-strong); }
 .sce .sce-rules-rail { min-width:0; padding-top:2px; }
-.sce .sce-rules-step { width:34px; height:34px; display:grid; place-items:center; margin-bottom:9px;
-  border:1px solid var(--sce-line-strong); border-radius:50%; background:var(--sce-surface-soft);
+.sce .sce-rules-step { display:grid; place-items:center; 
+  border:1px solid var(--sce-line-strong); 
   color:var(--sce-accent); font-family:var(--sc-font-mono,monospace); font-size:12px; font-weight:750; }
-.sce .sce-rules-rail-title { color:var(--sce-text-strong); font-size:14px; font-weight:780; line-height:1.4; }
-.sce .sce-rules-rail-copy { margin-top:5px; color:var(--sce-muted); font-size:11.5px; line-height:1.5; }
+.sce .sce-rules-rail-title { color:var(--sce-text-strong); font-weight:780; line-height:1.4; }
+.sce .sce-rules-rail-copy { margin-top:5px; color:var(--sce-muted); }
 .sce .sce-rules-section-body { display:grid; gap:10px; min-width:0; }
 .sce .sce-rules-primary-grid { display:grid; grid-template-columns:minmax(235px,.62fr) minmax(0,1.38fr);
   gap:12px; align-items:start; }
-.sce .sce-rules-panel { min-width:0; border:1px solid var(--sce-line); border-radius:5px;
-  background:var(--sce-surface); box-shadow:0 7px 20px rgba(0,0,0,.08); }
-.sce .sce-rules-panel-head { min-height:59px; padding:11px 12px 9px; border-bottom:1px solid var(--sce-line); }
+.sce .sce-rules-panel { min-width:0; border:1px solid var(--sce-line); 
+  }
+.sce .sce-rules-panel-head { border-bottom:1px solid var(--sce-line); }
 .sce .sce-rules-panel-head strong { display:block; color:var(--sce-text-strong); font-size:13px; font-weight:760; }
 .sce .sce-rules-panel-head span { display:block; margin-top:3px; color:var(--sce-muted);
   font-size:10.5px; line-height:1.45; }
-.sce .sce-rules-panel-body { display:grid; gap:9px; min-width:0; padding:11px 12px; }
+.sce .sce-rules-panel-body { display:grid; gap:9px; min-width:0; }
 .sce .sce-rules-toggle-row { display:flex; align-items:center; min-height:36px; padding:7px 8px;
   border:1px solid var(--sce-line); border-radius:4px; background:var(--sce-field); }
 .sce .sce-rules-state { padding:7px 8px; border-left:2px solid var(--sce-accent);
@@ -909,19 +627,19 @@ const CSS = `
 .sce .sce-rules-ticks > .sce-sub > .sce-row > .sce-pair { min-width:0; }
 .sce .sce-rules-ticks > .sce-sub > .sce-row:last-child > .sce-btn { min-height:34px; }
 .sce .sce-rules-list { display:grid; gap:8px; min-width:0; }
-.sce .sce-rules-card { min-width:0; border:1px solid var(--sce-line); border-radius:5px;
-  background:var(--sce-surface); }
+.sce .sce-rules-card { min-width:0; border:1px solid var(--sce-line); 
+  }
 .sce .sce-rules-card-head { display:flex; align-items:center; justify-content:space-between;
-  gap:10px 16px; min-height:50px; padding:9px 11px; border-bottom:1px solid var(--sce-line); }
+  gap:10px 16px; border-bottom:1px solid var(--sce-line); }
 .sce .sce-rules-card-head > div:first-child { min-width:0; }
 .sce .sce-rules-card-head strong { display:block; color:var(--sce-text-strong); font-size:12.5px;
   font-weight:750; line-height:1.4; overflow-wrap:anywhere; }
 .sce .sce-rules-card-head span { display:block; margin-top:2px; color:var(--sce-muted);
   font-size:10.5px; line-height:1.4; }
-.sce .sce-rules-card-actions { display:flex; align-items:center; justify-content:flex-end;
-  gap:6px; flex:none; }
-.sce .sce-rules-card-body { display:grid; gap:10px; min-width:0; padding:11px; }
-.sce .sce-rules-field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; min-width:0; }
+.sce .sce-rules-card-actions { justify-content:flex-end;
+  flex:none; }
+.sce .sce-rules-card-body { display:grid; min-width:0; }
+.sce .sce-rules-field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); min-width:0; }
 .sce .sce-rules-field-grid-random { grid-template-columns:minmax(150px,1fr) minmax(80px,.34fr)
   minmax(80px,.34fr) minmax(210px,1.4fr); }
 .sce .sce-rules-field { display:grid; gap:4px; min-width:0; color:var(--sce-muted); font-size:11px; font-weight:650; }
@@ -938,14 +656,14 @@ const CSS = `
   border-radius:5px; background:var(--sce-field); color:var(--sce-muted); font-size:11.5px; line-height:1.5; }
 .sce .sce-rules-section-actions { display:flex; gap:7px; flex-wrap:wrap; }
 .sce .sce-rules-section-actions > .sce-row { margin:0; }
-.sce .sce-rules-random-config { padding:11px; border:1px solid var(--sce-line);
-  border-radius:5px; background:var(--sce-field); }
+.sce .sce-rules-random-config { border:1px solid var(--sce-line);
+  background:var(--sce-field); }
 .sce .sce-rules-random-config .sce-rules-field { max-width:640px; }
 .sce .sce-rules-trial > .sce-block { margin:0; }
 .sce .sce-rules-ai { margin-top:14px; border-top:1px solid var(--sce-line-strong);
   border-bottom:1px solid var(--sce-line-strong); background:transparent; }
 .sce .sce-rules-ai > summary { display:flex; align-items:center; justify-content:space-between;
-  gap:14px; padding:13px 2px; cursor:pointer; list-style:none; }
+  gap:14px; cursor:pointer; list-style:none; }
 .sce .sce-rules-ai > summary::-webkit-details-marker { display:none; }
 .sce .sce-rules-ai > summary strong { display:block; color:var(--sce-text-strong); font-size:12.5px; }
 .sce .sce-rules-ai > summary small { display:block; margin-top:2px; color:var(--sce-muted);
@@ -989,22 +707,14 @@ const CSS = `
   background:var(--sce-surface) !important;
 }
 .sce .sce-feature-head { padding-bottom:9px; border-bottom:1px solid var(--sce-line); }
-.sce .sce-feature-title { margin:0; font-size:14px; }
-.sce .sce-feature-copy { margin-top:3px; max-width:88ch; font-size:12px; line-height:1.5; }
+.sce .sce-feature-title { margin:0; }
+.sce .sce-feature-copy { max-width:88ch; }
 .sce .sce-feature-list {
-  display:grid !important;
-  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
   margin:0 !important;
   border:0 !important;
 }
 .sce .sce-feature-item {
   display:grid !important;
-  grid-template-columns:minmax(154px,.42fr) minmax(0,1fr) auto !important;
-  grid-template-areas:"action copy meta" !important;
-  align-items:center !important;
-  gap:8px 10px !important;
-  min-height:56px !important;
-  padding:8px 10px !important;
   border-bottom:1px solid var(--sce-line) !important;
   border-radius:0 !important;
   background:transparent !important;
@@ -1015,9 +725,6 @@ const CSS = `
   display:inline-flex !important;
   align-items:center !important;
   gap:7px !important;
-  width:fit-content !important;
-  min-height:36px !important;
-  padding:0 10px !important;
   border:1px solid var(--sce-line-strong) !important;
   border-radius:5px !important;
   background:var(--sce-field) !important;
@@ -1033,11 +740,7 @@ const CSS = `
 .sce .sce-feature-status { font-size:11.5px !important; line-height:1.45 !important; }
 .sce .sce-feature-meta { gap:6px !important; }
 .sce .sce-feature-step { border-radius:4px !important; }
-.sce .sce-feature-request {
-  margin-top:9px !important;
-  padding-top:9px !important;
-  border-top:1px solid var(--sce-line) !important;
-}
+.sce .sce-feature-request { margin:0 0 9px !important; }
 .sce .sce-feature-request input { width:100% !important; }
 /* First install: reviewed four-step horizontal strip on wide screens. */
 .sce .sce-first-install-guide {
@@ -1182,17 +885,9 @@ const CSS = `
 }
 /* Heroicon-like line controls; deliberately spaced, never glued together. */
 .sce .sce-rules-grip {
-  display:inline-flex;
-  align-items:center;
-  gap:6px;
   flex:none;
 }
 .sce .sce-rules-icon-btn {
-  width:34px;
-  height:34px;
-  display:inline-grid;
-  place-items:center;
-  padding:0 !important;
   border:1px solid var(--sce-line-strong) !important;
   border-radius:6px !important;
   background:var(--sce-surface-soft) !important;
@@ -1206,15 +901,6 @@ const CSS = `
 .sce .sce-rules-icon-btn:disabled {
   opacity:.3;
   cursor:not-allowed;
-}
-.sce .sce-rules-icon {
-  width:17px;
-  height:17px;
-  fill:none;
-  stroke:currentColor;
-  stroke-width:1.8;
-  stroke-linecap:round;
-  stroke-linejoin:round;
 }
 /* State directives: collapsible card with a full-width readable summary target. */
 .sce .sce-rules-card-summary {
@@ -1241,7 +927,6 @@ const CSS = `
 .sce .sce-rules-directive.is-collapsed .sce-rules-card-head {
   border-bottom:0 !important;
 }
-.sce .sce-rules-card-actions { gap:8px !important; }
 /* A little more breathing room without turning the tab into oversized tiles. */
 .sce .sce-rules-field-grid { gap:11px !important; }
 .sce .sce-rules-random-config { padding:13px !important; border-radius:8px !important; }
@@ -1329,10 +1014,10 @@ const CSS = `
 .sce .sce-calendar-mark { min-width:0; padding:11px; border:1px solid var(--sce-line);
   border-radius:4px; background:var(--sce-field); }
 .sce .sce-calendar-mark-head { display:flex; justify-content:space-between; align-items:center;
-  gap:8px; margin-bottom:8px; }
+  gap:8px; }
 .sce .sce-calendar-mark-head strong { color:var(--sce-text-strong); font-size:12.5px; }
 .sce .sce-calendar-mark-head span { color:var(--sce-muted); font-size:10.5px; }
-.sce .sce-calendar-mark-grid { display:grid; grid-template-rows:auto auto; gap:8px; min-width:0; }
+.sce .sce-calendar-mark-grid { display:grid; grid-template-rows:auto auto; }
 .sce .sce-calendar-mark-core { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; min-width:0; }
 .sce .sce-calendar-mark-details { display:grid; grid-template-columns:minmax(0,1fr) minmax(180px,2fr); gap:8px; min-width:0; }
 .sce .sce-calendar-mark-when { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; min-width:0; }
@@ -1445,26 +1130,23 @@ const CSS = `
 .sce .sce-feature-box { width:100%; margin:0; }
 .sce .sce-feature-title { color:var(--sce-text-strong); font-size:14px; font-weight:750; }
 .sce .sce-feature-copy { margin-top:3px; color:var(--sce-muted); font-size:12.5px; line-height:1.55; }
-.sce .sce-feature-request { margin-top:9px; padding-top:9px; border-top:1px solid var(--sce-line); }
 .sce .sce-feature-request .sce-field-label { margin:0 0 5px; }
-.sce .sce-feature-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+.sce .sce-feature-list { 
   margin-top:9px; border-top:1px solid var(--sce-line); border-bottom:1px solid var(--sce-line); }
-.sce .sce-feature-item { display:grid; grid-template-columns:minmax(0,1fr) auto;
-  grid-template-areas:"action meta" "copy copy"; gap:2px 8px; align-content:start; min-width:0;
-  min-height:74px; padding:9px 10px; border-bottom:1px solid var(--sce-line); background:var(--sce-surface); }
+.sce .sce-feature-item { 
+  align-content:start; min-width:0;
+  }
 .sce .sce-feature-item:nth-last-child(-n+2) { border-bottom:0; }
-.sce .sce-feature-item:nth-child(odd) { border-right:1px solid var(--sce-line); }
-.sce .sce-feature-item.is-blocked { background:var(--sce-field); }
-.sce .sce-feature-button { grid-area:action; width:fit-content; min-width:0; min-height:28px; padding:0;
-  border:0; border-radius:0; background:transparent; color:var(--sce-text-strong); font:inherit;
-  font-size:13px; font-weight:700; text-align:left; cursor:pointer; }
+.sce .sce-feature-button { grid-area:action; 
+  font:inherit;
+  text-align:left; cursor:pointer; }
 .sce .sce-feature-button:hover:not(:disabled) { color:var(--sce-accent); }
 .sce .sce-feature-button:disabled { color:var(--sce-muted); cursor:not-allowed; opacity:.62; }
-.sce .sce-feature-status { grid-area:copy; min-width:0; color:var(--sce-text); font-size:12px; line-height:1.45;
+.sce .sce-feature-status { grid-area:copy; color:var(--sce-text); 
   overflow-wrap:anywhere; }
 .sce .sce-feature-status.is-blocked { color:var(--sce-warning); }
-.sce .sce-feature-meta { grid-area:meta; display:flex; align-items:center; justify-content:flex-end; gap:5px; min-width:22px; }
-.sce .sce-feature-step { padding:2px 5px; border:1px solid var(--sce-line-strong); border-radius:3px;
+.sce .sce-feature-meta { grid-area:meta; display:flex; align-items:center; justify-content:flex-end; }
+.sce .sce-feature-step { padding:2px 5px; border:1px solid var(--sce-line-strong); 
   color:var(--sce-muted); background:var(--sce-surface); font-size:10.5px; font-weight:750; white-space:nowrap; }
 .sce .sce-feature-alert { display:inline-flex; width:18px; height:18px; align-items:center; justify-content:center;
   border:1px solid var(--sce-warning); border-radius:50%; color:#171b20; background:var(--sce-warning);
@@ -1472,7 +1154,7 @@ const CSS = `
 .sce .sce-btn.sce-ai-primary { min-width:124px; background:var(--sce-accent-strong);
   border-color:var(--sce-accent); color:#fff; }
 .sce .sce-ai-alt { margin-top:13px; padding-top:11px; border-top:1px solid var(--sce-line); }
-.sce .sce-ai-alt-title { margin-bottom:2px; color:var(--sce-text-strong); font-size:12.5px; font-weight:750; }
+.sce .sce-ai-alt-title { margin-bottom:2px; }
 .sce .sce-design-polish { display:flex; align-items:center; gap:6px 10px; flex-wrap:wrap; margin:8px 0 10px;
   padding:8px 0; border-top:1px solid var(--sce-line); border-bottom:1px solid var(--sce-line); background:transparent; }
 .sce .sce-design-polish .sce-chip { flex:none; padding:0; border:0; border-radius:0; background:transparent; }
@@ -1701,18 +1383,9 @@ const CSS = `
 .sce .sce-vars-ai-export > .sce-row, .sce .sce-vars-ai-import > .sce-row { margin-bottom:0; }
 .sce .sce-vars-ai-input { min-height:88px; height:88px; }
 .sce .sce-vars-ai-import > .sce-vars-ai-input { margin-top:7px; }
-.sce .sce-party-panel { display:grid; gap:10px; }
-.sce .sce-party-intro { display:flex; align-items:flex-start; justify-content:space-between; gap:12px 20px;
-  padding:12px; border:1px solid var(--sce-line); border-left:3px solid var(--sce-accent);
-  border-radius:4px; background:var(--sce-surface); }
-.sce .sce-party-intro-main { min-width:0; }
-.sce .sce-party-title { color:var(--sce-text-strong); font-size:14px; font-weight:750; }
-.sce .sce-party-copy { max-width:68ch; margin-top:4px; color:var(--sce-muted); font-size:14px; line-height:1.55; }
-.sce .sce-party-metrics { display:flex; flex:0 0 auto; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
-.sce .sce-party-metric { display:grid; min-width:72px; padding:4px 8px; border:1px solid var(--sce-line);
-  border-radius:4px; background:var(--sce-field); }
-.sce .sce-party-metric span { color:var(--sce-muted); font-size:10.5px; }
-.sce .sce-party-metric strong { color:var(--sce-text-strong); font-size:13px; font-variant-numeric:tabular-nums; }
+.sce .sce-party-intro { 
+  border-left:3px solid var(--sce-accent);
+  }
 .sce .sce-party-setup { display:block; padding:10px 12px; border:1px solid var(--sce-line-strong);
   border-radius:4px; background:var(--sce-surface); }
 .sce .sce-party-setup.is-blocked { border-left:3px solid var(--sce-warning); }
@@ -1737,30 +1410,28 @@ const CSS = `
 .sce .sce-party-section-copy { max-width:68ch; margin-top:4px; color:var(--sce-muted); font-size:13.5px; line-height:1.5; }
 .sce .sce-party-settings { margin-bottom:0; }
 .sce .sce-party-slot-card, .sce .sce-party-item-card { margin:8px 0 0; background:var(--sce-field); }
-.sce .sce-party-slot-list { display:grid; gap:8px; }
-.sce .sce-party-slot-card { position:relative; margin:0; padding:0; overflow:hidden; }
-.sce .sce-party-slot-card.is-just-moved, .sce .sce-party-slot-card.is-newly-created { border-color:var(--sce-accent);
+.sce .sce-party-slot-card { position:relative; padding:0; overflow:hidden; }
+.sce .sce-party-slot-card.is-just-moved, .sce .sce-party-slot-card.is-newly-created { 
   animation:sce-party-slot-ghost 1.25s var(--sce-ease-out) both; }
 .sce .sce-party-slot-card.is-just-moved::after, .sce .sce-party-slot-card.is-newly-created::after {
   content:""; position:absolute; inset:0; pointer-events:none;
   border:2px solid var(--sce-accent); opacity:.72; }
-.sce .sce-party-slot-head { display:flex; align-items:center; justify-content:space-between; gap:8px 12px;
+.sce .sce-party-slot-head { 
   padding:9px 10px; border-bottom:1px solid var(--sce-line); background:var(--sce-surface); }
-.sce .sce-party-slot-identity { display:flex; align-items:center; gap:8px; min-width:0; }
-.sce .sce-party-slot-index { flex:none; color:var(--sce-accent); font-size:11px; font-weight:800; }
-.sce .sce-party-slot-name { min-width:0; color:var(--sce-text-strong); font-size:13.5px; font-weight:750;
+.sce .sce-party-slot-index { flex:none; }
+.sce .sce-party-slot-name { 
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.sce .sce-party-slot-count { flex:none; padding:3px 7px; border:1px solid var(--sce-line); border-radius:999px;
-  color:var(--sce-muted); background:var(--sce-field); font-size:10.5px; }
+.sce .sce-party-slot-count { flex:none; 
+  background:var(--sce-field); }
 .sce .sce-party-slot-body { display:grid; grid-template-columns:minmax(144px,220px) minmax(0,1fr) auto;
   gap:8px; align-items:end; padding:10px; }
 .sce .sce-party-slot-body > .sce-pair { width:100%; min-width:0; }
 .sce .sce-party-slot-body input { width:100%; min-width:0; max-width:none; }
 .sce .sce-party-slot-actions { display:flex; align-items:end; gap:5px; }
 .sce .sce-party-slot-actions .sce-btn { padding-inline:10px; }
-.sce .sce-party-slot-move-feedback { flex:none; padding:3px 7px; border:1px solid var(--sce-success);
-  border-radius:3px; color:var(--sce-success); background:rgba(54,142,94,.14); font-size:10.5px;
-  font-weight:750; white-space:nowrap; animation:sce-variable-feedback-pop .45s var(--sce-ease-out) both; }
+.sce .sce-party-slot-move-feedback { flex:none; 
+  background:rgba(54,142,94,.14); 
+  animation:sce-variable-feedback-pop .45s var(--sce-ease-out) both; }
 .sce .sce-party-slot-meta { grid-column:1 / -1; display:flex; align-items:center; gap:8px; flex-wrap:wrap;
   color:var(--sce-muted); font-size:11px; }
 .sce .sce-party-slot-meta details { min-width:min(100%,360px); }
@@ -1926,7 +1597,7 @@ const CSS = `
   box-shadow:0 2px 12px rgba(0,0,0,.25); }
 .sce .sce-status-theme-preview.is-card .sce-status-theme-preview-bar::after { background:linear-gradient(90deg,#5b8def,#8b5bef); }
 .sce .sce-status-options-theme-preview { grid-area:preview; margin-top:10px; }
-.sce .sce-status-options-live { grid-area:live; min-width:0; width:min(860px,100%); margin-top:14px; padding-top:12px; border-top:1px dashed var(--sce-line);
+.sce .sce-status-options-live { grid-area:live; min-width:0; width:min(860px,100%); margin-top:14px; padding-top:12px; 
   border-top:1px solid var(--sce-line); }
 .sce .sce-status-options-live-title { margin-bottom:6px; color:var(--sce-text-strong);
   font-size:11.5px; font-weight:750; }
@@ -2152,25 +1823,24 @@ const CSS = `
   font-variant-numeric:tabular-nums; }
 .sce .sce-assets-cost-note { grid-column:1 / -1; padding:7px 10px; border-top:1px solid var(--sce-line);
   color:var(--sce-muted); font-size:11.5px; line-height:1.5; }
-.sce .sce-assets-list { display:grid; gap:10px; margin-top:7px; }
+.sce .sce-assets-list { display:grid; margin-top:7px; }
 .sce .sce-assets-list-head {
   width:100%; max-width:var(--sce-work-w); display:flex; justify-content:space-between; align-items:center; gap:8px;
   margin-top:14px; }
 .sce .sce-assets-list-title { color:var(--sce-text-strong); font-size:14px; font-weight:750; }
 .sce .sce-assets-list-count { color:var(--sce-muted); font-size:12px; }
-.sce .sce-asset-pack { min-width:0; padding:12px; border:1px solid var(--sce-line); border-radius:4px;
-  background:var(--sce-surface); }
-.sce .sce-asset-pack-head { display:flex; justify-content:space-between; align-items:start; gap:10px;
-  margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--sce-line); }
-.sce .sce-asset-pack-title { color:var(--sce-text-strong); font-size:13.5px; font-weight:750; }
-.sce .sce-asset-pack-sub { margin-top:2px; color:var(--sce-muted); font-size:11.5px; }
-.sce .sce-asset-pack-settings { display:grid; gap:9px; }
-.sce .sce-asset-pack-core { display:grid; grid-template-columns:auto minmax(150px,.7fr) minmax(180px,1fr);
-  gap:8px; align-items:end; }
-.sce .sce-asset-pack-layout { display:grid; grid-template-columns:minmax(110px,.35fr) minmax(240px,1fr);
-  gap:8px; }
-.sce .sce-asset-pack-options { display:grid; grid-template-columns:minmax(180px,1fr) minmax(180px,1fr) auto;
-  gap:8px; align-items:end; }
+.sce .sce-asset-pack { min-width:0; 
+  }
+.sce .sce-asset-pack-head { display:flex; justify-content:space-between; gap:10px;
+  margin-bottom:8px; padding-bottom:8px; }
+.sce .sce-asset-pack-title { color:var(--sce-text-strong); font-weight:750; }
+.sce .sce-asset-pack-sub { color:var(--sce-muted); font-size:11.5px; }
+.sce .sce-asset-pack-core { display:grid; 
+  }
+.sce .sce-asset-pack-layout { display:grid; 
+  }
+.sce .sce-asset-pack-options { display:grid; 
+  }
 .sce .sce-asset-field { display:grid; gap:4px; min-width:0; color:var(--sce-muted); font-size:11.5px;
   font-weight:650; }
 .sce .sce-asset-field > input, .sce .sce-asset-field > select { width:100%; min-width:0; }
@@ -2179,11 +1849,10 @@ const CSS = `
   margin-top:10px; padding-top:9px; border-top:1px solid var(--sce-line); }
 .sce .sce-asset-slots-title { color:var(--sce-text-strong); font-size:12.5px; font-weight:700; }
 .sce .sce-asset-slot { margin-top:8px; padding-top:8px; border-top:1px solid var(--sce-line); }
-.sce .sce-asset-slot-main { display:grid; grid-template-columns:minmax(110px,.55fr) minmax(130px,.7fr) minmax(240px,2fr);
-  gap:8px; }
-.sce .sce-asset-slot-options { display:flex; justify-content:flex-end; align-items:end; gap:8px;
+.sce .sce-asset-slot-main { display:grid; 
+  }
+.sce .sce-asset-slot-options { display:flex; align-items:end; 
   margin-top:7px; }
-.sce .sce-asset-slot-options .sce-asset-field { width:min(180px,100%); }
 .sce .sce-asset-slot-options .sce-grip { margin-left:0; }
 .sce .sce-asset-pack-status { margin-top:9px; padding-top:8px; border-top:1px solid var(--sce-line);
   color:var(--sce-muted); font-size:12px; line-height:1.55; }
@@ -2228,23 +1897,22 @@ const CSS = `
 .sce .sce-patch-report { border-left-color:var(--sce-success); }
 .sce .sce-top-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:2px 0 8px; }
 .sce .sce-top-head h4 { min-width:0; }
-.sce .sce-first-install-guide { position:relative; margin:8px 0 14px; padding:13px;
-  border:1px solid var(--sce-line-strong); border-radius:7px; background:var(--sce-surface); }
+.sce .sce-first-install-guide { position:relative; margin:8px 0 14px; 
+  border:1px solid var(--sce-line-strong); background:var(--sce-surface); }
 .sce .sce-first-install-close { position:absolute; top:8px; right:8px; min-width:32px; min-height:32px;
   padding:0; border:1px solid transparent; border-radius:5px; background:transparent; color:var(--sce-muted);
   cursor:pointer; font:inherit; font-size:20px; line-height:1; }
 .sce .sce-first-install-title { margin-bottom:2px; color:var(--sce-text-strong); font-weight:750; }
 .sce .sce-first-install-lead { margin:0 38px 11px 0; color:var(--sce-muted); font-size:12.5px; }
-.sce .sce-first-install-steps { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-.sce .sce-first-install-step { display:grid; grid-template-columns:68px minmax(0,1fr); gap:3px 9px;
-  align-content:start; min-width:0; padding:10px 11px; border:1px solid var(--sce-line); border-radius:6px;
+.sce .sce-first-install-step { 
+  align-content:start; border:1px solid var(--sce-line); 
   background:var(--sce-field); }
 .sce .sce-first-install-number { color:var(--sce-muted); font-family:var(--sc-font-mono, 'D2Coding', ui-monospace, monospace);
-  font-size:10.5px; font-weight:700; letter-spacing:.04em; }
+  font-weight:700; letter-spacing:.04em; }
 .sce .sce-first-install-step.on .sce-first-install-number, .sce .sce-first-install-step.on b { color:var(--sce-accent); }
 .sce .sce-first-install-step.done .sce-first-install-number { color:var(--sce-success); }
-.sce .sce-first-install-step b { color:var(--sce-text-strong); font-size:12.5px; }
-.sce .sce-first-install-step span:last-child { grid-column:1 / -1; color:var(--sce-muted); font-size:12px; line-height:1.5; }
+.sce .sce-first-install-step b { color:var(--sce-text-strong); }
+.sce .sce-first-install-step span:last-child { color:var(--sce-muted); }
 .sce .sce-first-install-note { margin-top:11px; color:var(--sce-text); font-size:12.5px; line-height:1.55; }
 .sce details.sce-lower { margin-top:14px; }
 .sce details.sce-lower > summary { cursor:pointer; user-select:none; color:var(--sce-text-strong); font-weight:650;
@@ -2253,22 +1921,8 @@ const CSS = `
 .sce button:focus-visible, .sce input:focus-visible, .sce select:focus-visible, .sce textarea:focus-visible, .sce summary:focus-visible, .sce a:focus-visible {
   outline:2px solid var(--sce-focus); outline-offset:2px; border-color:var(--sce-accent);
 }
-@media (hover:hover) and (pointer:fine) {
-.sce .sce-tab:hover:not(:disabled), .sce .sce-btn:hover:not(:disabled) {
-    background:#2c343d; border-color:var(--sce-accent);
-  }
-.sce .sce-mode-btn:hover:not(:disabled) { background:#2c343d; border-color:var(--sce-accent); }
-.sce .sce-btn.sce-danger:hover:not(:disabled) {
-    border-color:var(--sce-danger); background:var(--sce-danger-bg); color:#ffc1c1;
-  }
-.sce .sce-first-install-close:hover { color:var(--sce-text-strong); border-color:var(--sce-line-strong); }
-}
 @media (max-width:1040px) {
-.sce .sce-status-settings-grid { grid-template-columns:repeat(2,minmax(0,1fr));
-    grid-template-areas:"title mode" "theme layout" "log highlights" "position ."; }
-.sce .sce-status-settings-grid.is-template {
-    grid-template-areas:"title mode" "theme log" "highlights highlights" "position ."; }
-.sce .sce-status-field-theme { padding-top:10px; border-top:1px solid var(--sce-line); } /* 둘째 줄로 내려오면 선 (v1.9.3) */
+/* 둘째 줄로 내려오면 선 (v1.9.3) */
 .sce .sce-status-group-settings { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .sce .sce-asset-pack-core, .sce .sce-asset-pack-layout, .sce .sce-asset-pack-options {
     grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -2280,80 +1934,19 @@ const CSS = `
 .sce .sce-calendar-workbench { grid-template-columns:minmax(0,1fr); }
 .sce .sce-calendar-preview-panel { position:static; }
 }
-@media (max-width:1180px) {
-.sce .sce-status-core-layout { grid-template-columns:minmax(0,1fr); }
-}
 @media (max-width:760px) {
 .sce .sce-party-intro, .sce .sce-party-slot-head { align-items:stretch; flex-direction:column; }
-.sce .sce-party-metrics { justify-content:flex-start; }
-.sce .sce-tab-ai-vars { grid-template-columns:1fr; }
-.sce .sce-vars-ai-export, .sce .sce-vars-ai-import { padding:5px 0; }
-.sce .sce-vars-ai-import { margin-top:7px; padding-top:9px; border-left:0; border-top:1px solid var(--sce-line); }
-.sce .sce-editor-section-head { align-items:stretch; flex-direction:column; }
-.sce .sce-editor-section-actions { justify-content:flex-start; }
-.sce .sce-variable-card-head { align-items:stretch; flex-direction:column; }
-.sce .sce-variable-card-title { align-items:flex-start; flex-wrap:wrap; }
-.sce .sce-variable-title-field { width:100%; }
-.sce .sce-variable-card-actions { justify-content:flex-end; }
 .sce .sce-variable-grid, .sce .sce-variable-grid.values, .sce .sce-variable-grid.values.is-text, .sce .sce-variable-grid.values.is-enum, .sce .sce-variable-grid.values.is-list, .sce .sce-variable-grid.values.is-bool, .sce .sce-derived-grid { grid-template-columns:1fr; }
 .sce .sce-variable-grid.values.is-list .sce-variable-field:first-child, .sce .sce-variable-field.is-wide { grid-column:auto; }
-.sce .sce-vars-undo { align-items:stretch; flex-direction:column; }
-.sce .sce-command-create, .sce .sce-command-grid { grid-template-columns:1fr; }
-.sce .sce-command-card-head, .sce .sce-command-visibility { align-items:stretch; flex-direction:column; }
-.sce .sce-command-card-actions { width:100%; }
-.sce .sce-command-usage-line { grid-template-columns:1fr; gap:1px; }
-.sce .sce-status-core-layout { grid-template-columns:1fr; }
 .sce .sce-status-options { grid-template-columns:1fr; grid-template-areas:none;
-    padding:9px 0 0; border-left:0; border-top:1px solid var(--sce-line); }
+    }
 .sce .sce-status-options > *, .sce .sce-status-options-theme-preview, .sce .sce-status-options-live { grid-area:auto; }
-.sce .sce-status-settings-grid, .sce .sce-status-group-settings { grid-template-columns:1fr; grid-template-areas:none; }
+.sce .sce-status-settings-grid, .sce .sce-status-group-settings { grid-template-areas:none; }
 .sce .sce-status-field-title, .sce .sce-status-field-mode, .sce .sce-status-field-theme, .sce .sce-status-field-position, .sce .sce-status-field-layout, .sce .sce-status-field-log, .sce .sce-status-field-highlights { grid-area:auto; grid-column:auto; grid-row:auto; }
-.sce .sce-status-field-mode, .sce .sce-status-field-theme { padding-top:10px; border-top:1px solid var(--sce-line); }
-.sce .sce-status-section-head, .sce .sce-status-group-head { align-items:stretch; flex-direction:column; }
-.sce .sce-status-section-actions, .sce .sce-status-group-actions { justify-content:flex-start; }
-.sce .sce-status-conditional-head { grid-template-columns:1fr; align-items:stretch; }
-.sce .sce-status-conditional-head > .sce-grip { justify-self:end; }
-.sce .sce-status-item-main { grid-template-columns:minmax(0,1fr) auto; align-items:start; }
-.sce .sce-status-item-main > .sce-status-value-control { grid-column:1; grid-row:1; }
-.sce .sce-status-item-main > .sce-status-item-actions { grid-column:2; grid-row:1; }
-.sce .sce-status-item-meta, .sce .sce-status-item-preview { grid-column:1 / -1; }
-.sce .sce-status-item-settings, .sce .sce-status-item-advanced { margin-left:0; }
-.sce .sce-status-item-advanced { grid-template-columns:1fr; }
-.sce .sce-ai-settings-grid, .sce .sce-first-install-steps { grid-template-columns:1fr; }
-.sce .sce-catalog-grid, .sce .sce-event-list, .sce .sce-diag-findings { grid-template-columns:1fr; }
-.sce .sce-diag-ai-export-grid { grid-template-columns:1fr; }
-.sce .sce-json-paths { grid-template-columns:1fr; }
-.sce .sce-json-import-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.sce .sce-json-import-metric { border-bottom:1px solid var(--sce-line); }
-.sce .sce-json-import-applied { align-items:stretch; flex-direction:column; }
-.sce .sce-assets-controls { grid-template-columns:1fr; align-items:stretch; }
-.sce .sce-assets-tools { justify-content:flex-start; }
-.sce .sce-assets-note, .sce .sce-assets-count { grid-column:auto; }
 .sce .sce-asset-pack-core, .sce .sce-asset-pack-layout, .sce .sce-asset-pack-options, .sce .sce-asset-slot-main { grid-template-columns:1fr; }
 .sce .sce-asset-slot-main .sce-asset-field:last-child { grid-column:auto; }
 .sce .sce-asset-slot-options { align-items:stretch; flex-direction:column; }
 .sce .sce-asset-slot-options .sce-asset-field { width:100%; }
-.sce .sce-diag-ai-primary { align-items:stretch; flex-direction:column; }
-.sce .sce-diag-ai-primary .sce-btn { width:100%; }
-.sce .sce-diag-compare-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.sce .sce-diag-compare-metric:nth-child(2) { border-right:0; }
-.sce .sce-diag-compare-metric:nth-child(-n+2) { border-bottom:1px solid var(--sce-line); }
-.sce .sce-diag-controls { grid-template-columns:1fr 1fr; }
-.sce .sce-diag-run { grid-column:1 / -1; width:100%; }
-.sce .sce-patch-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.sce .sce-patch-metric:nth-child(2) { border-right:0; }
-.sce .sce-patch-metric:nth-child(-n+2) { border-bottom:1px solid var(--sce-line); }
-}
-@media (max-width:600px) {
-.sce { font-size:14px; }
-.sce .sce-tab, .sce .sce-btn, .sce input, .sce select, .sce textarea { min-height:44px; }
-.sce .sce-btn.sce-mini { min-height:40px; }
-.sce .sce-btn.sce-ai-primary { width:100%; }
-.sce .sce-mode-btn, .sce .sce-design-controls .sce-btn.sce-mini { min-height:44px; }
-.sce .sce-design-controls .sce-btn.sce-ai-primary { width:auto; }
-.sce .sce-event-fields { grid-template-columns:minmax(92px,auto) minmax(0,1fr); }
-.sce .sce-diag-controls { grid-template-columns:1fr; }
-.sce .sce-diag-run { grid-column:auto; }
 }
 @media (hover:hover) and (pointer:fine) {
 .sce .sce-tab:hover:not(:disabled), .sce .sce-btn:hover:not(:disabled) {
@@ -2397,8 +1990,6 @@ const CSS = `
 .sce .sce-party-slot-meta, .sce .sce-party-slot-create-report { grid-column:1; }
 .sce .sce-party-formation-add { margin-left:0; }
 .sce .sce-party-formation-head { grid-template-columns:1fr; }
-.sce .sce-feature-list { grid-template-columns:1fr; }
-.sce .sce-feature-item:nth-child(odd) { border-right:0; }
 .sce .sce-feature-item:nth-last-child(-n+2) { border-bottom:1px solid var(--sce-line); }
 .sce .sce-feature-item:last-child { border-bottom:0; }
 .sce .sce-design-actions, .sce .sce-design-controls { grid-template-columns:1fr; }
@@ -2438,7 +2029,6 @@ const CSS = `
 .sce .sce-status-item-settings, .sce .sce-status-item-advanced { margin-left:0; }
 .sce .sce-status-item-advanced { grid-template-columns:1fr; }
 .sce .sce-ai-settings-grid { grid-template-columns:1fr; }
-.sce .sce-first-install-steps { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .sce .sce-catalog-grid, .sce .sce-event-list, .sce .sce-diag-findings { grid-template-columns:1fr; }
 .sce .sce-diag-ai-export-grid { grid-template-columns:1fr; }
 .sce .sce-json-paths { grid-template-columns:1fr; }
@@ -2622,11 +2212,9 @@ const CSS = `
 .sce .sce-rules-directive .sce-rules-card-head { min-height:58px !important; padding:10px 12px !important; }
 .sce .sce-rules-directive .sce-rules-card-summary { padding:0 2px !important; }
 .sce .sce-rules-directive .sce-rules-card-actions {
-  display:flex !important; align-items:center !important; gap:8px !important; padding-left:8px;
+  padding-left:8px;
 }
 .sce .sce-rules-collapse-btn { min-width:58px !important; min-height:36px !important; margin:0 !important; }
-.sce .sce-rules-directive .sce-rules-grip { display:flex !important; gap:7px !important; }
-.sce .sce-rules-directive .sce-rules-icon-btn { margin:0 !important; }
 .sce .sce-ai-alt-title { color:var(--sce-text-strong); font-size:13.5px; font-weight:780; }
 .sce .sce-assets-list { gap:12px !important; }
 .sce .sce-asset-pack {
@@ -2644,21 +2232,12 @@ const CSS = `
 .sce .sce-asset-pack-head .sce-grip .sce-btn {
   width:38px; height:38px; min-width:38px; padding:0;
 }
-.sce .sce-asset-pack-settings {
-  display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important;
-  gap:0 !important; padding:0 12px;
-}
 .sce .sce-asset-pack-group {
-  min-width:0; padding:12px 0; border-bottom:1px solid var(--sce-line);
+  border-bottom:1px solid var(--sce-line);
 }
-.sce .sce-asset-pack-group:nth-child(odd) {
-  padding-right:12px; border-right:1px solid var(--sce-line);
-}
-.sce .sce-asset-pack-group:nth-child(even) { padding-left:12px; }
 .sce .sce-asset-pack-group:last-child {
-  grid-column:1 / -1; padding-left:0; padding-right:0; border-right:0;
+  padding-left:0; padding-right:0; border-right:0;
 }
-.sce .sce-asset-pack-group-head { min-height:37px; margin-bottom:8px; }
 .sce .sce-asset-pack-group-head strong { display:block; color:var(--sce-text-strong); font-size:12.5px; }
 .sce .sce-asset-pack-group-head span {
   display:block; margin-top:2px; color:var(--sce-muted); font-size:10.5px; line-height:1.4;
@@ -2666,9 +2245,6 @@ const CSS = `
 .sce .sce-asset-pack-core {
   grid-template-columns:minmax(145px,.8fr) minmax(170px,1fr) minmax(190px,1.15fr) !important;
   gap:8px !important;
-}
-.sce .sce-asset-pack-layout {
-  grid-template-columns:minmax(110px,.4fr) minmax(230px,1.6fr) !important; gap:8px !important;
 }
 .sce .sce-asset-pack-options {
   grid-template-columns:minmax(220px,1.5fr) minmax(170px,1fr) minmax(170px,1fr) minmax(155px,.7fr) !important;
@@ -2901,7 +2477,7 @@ const CSS = `
   min-width:0 !important;
 }
 /* V8 Rules */
-.sce .sce-rules-field-grid > .sce-rules-field { grid-template-rows:auto 40px minmax(30px,auto) !important; align-content:start !important; }
+.sce .sce-rules-field-grid > .sce-rules-field { grid-template-rows:auto minmax(40px,auto) minmax(30px,auto) !important; align-content:start !important; }
 .sce .sce-rules-field-grid > .sce-rules-field > input, .sce .sce-rules-field-grid > .sce-rules-field > select { height:40px !important; min-height:40px !important; }
 .sce .sce-rules-field-grid > .sce-rules-field > small { min-height:30px !important; display:block !important; padding-top:2px !important; }
 /* V8 Board */
@@ -2915,26 +2491,25 @@ const CSS = `
 .sce .sce-board-head p { max-width:72ch; margin:4px 0 0; color:var(--sce-muted); font-size:12px; line-height:1.55; }
 .sce .sce-board-summary { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
 .sce .sce-board-summary span { display:inline-flex; align-items:center; min-height:27px; padding:4px 8px; border:1px solid var(--sce-line); border-radius:999px; background:var(--sce-field); color:var(--sce-muted); font-size:10.5px; }
-.sce .sce-board-section { display:grid; grid-template-columns:minmax(145px,185px) minmax(0,1fr); gap:24px; padding:18px 0; border-bottom:1px solid var(--sce-line-strong); }
+.sce .sce-board-section { display:grid; grid-template-columns:minmax(145px,185px) minmax(0,1fr); gap:24px; border-bottom:1px solid var(--sce-line-strong); }
 .sce .sce-board-section-head { min-width:0; padding-top:2px; }
 .sce .sce-board-step { width:34px; height:34px; display:grid; place-items:center; margin-bottom:8px; border:1px solid var(--sce-line-strong); border-radius:50%; background:var(--sce-surface-soft); color:var(--sce-accent); font-family:var(--sc-font-mono,ui-monospace,monospace); font-size:11px; font-weight:800; }
 .sce .sce-board-section-title { color:var(--sce-text-strong); font-size:14px; font-weight:780; }
 .sce .sce-board-section-copy { margin-top:4px; color:var(--sce-muted); font-size:11.5px; line-height:1.5; }
-.sce .sce-board-section-body, .sce .sce-board-stack { display:grid; gap:10px; min-width:0; }
+.sce .sce-board-section-body, .sce .sce-board-stack { display:grid; }
 .sce .sce-board-field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-.sce .sce-board-field { display:grid; grid-template-rows:auto minmax(40px,auto) minmax(30px,auto); gap:4px; min-width:0; }
+.sce .sce-board-field { display:grid; grid-template-rows:auto minmax(40px,auto) minmax(30px,auto); gap:4px; }
 .sce .sce-board-field.is-wide { grid-column:1 / -1; }
 .sce .sce-board-field > span { color:var(--sce-text-strong); font-size:11.5px; font-weight:720; }
 .sce .sce-board-field > small { min-height:30px; color:var(--sce-muted); font-size:10.5px; line-height:1.4; }
 .sce .sce-board-field > input, .sce .sce-board-field > select { width:100% !important; height:40px !important; min-height:40px !important; min-width:0 !important; }
-.sce .sce-board-field > textarea { width:100% !important; min-height:94px !important; min-width:0 !important; resize:vertical; }
+.sce .sce-board-field > textarea { min-width:0 !important; resize:vertical; }
 .sce .sce-board-toggle-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
-.sce .sce-board-toggle { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; min-height:78px; padding:10px 11px; border:1px solid var(--sce-line); border-radius:6px; background:var(--sce-surface); }
+.sce .sce-board-toggle { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; padding:10px 11px; border:1px solid var(--sce-line); border-radius:6px; background:var(--sce-surface); }
 .sce .sce-board-toggle-copy strong { display:block; color:var(--sce-text-strong); font-size:12px; }
 .sce .sce-board-toggle-copy span { display:block; margin-top:3px; color:var(--sce-muted); font-size:10.5px; line-height:1.45; }
 .sce .sce-board-advanced { border:1px solid var(--sce-line); border-radius:6px; background:var(--sce-surface); }
 .sce .sce-board-advanced > summary { padding:10px 11px; color:var(--sce-text-strong); font-size:11.5px; font-weight:720; cursor:pointer; }
-.sce .sce-board-advanced-body { padding:0 11px 11px; }
 /* [시트] 탭 (v1.27.0) — 마커 줄·찾은 시트·경고·틀 칸 줄. 틀 칸은 한 줄 격자(이름 | 무엇 | 상한 | ✕, 실기 2026-11-29). 버튼은 안 접힌다(금지 #16) */
 .sce .sce-sheet-mark-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
 .sce .sce-sheet-marker { padding:4px 8px; border:1px solid var(--sce-line-strong); border-radius:6px; background:var(--sce-field); font-family:var(--sc-font-mono,ui-monospace,monospace); font-size:12px; overflow-wrap:anywhere; }
@@ -2960,7 +2535,7 @@ const CSS = `
 .sce .sce-sheet-slot-row > .sce-sheet-slot-desc { grid-column:1 / -1; grid-row:2; }
 .sce .sce-sheet-slot-head > span:nth-child(2) { display:none; }
 }
-.sce .sce-board-danger { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:16px; padding:11px 12px; border:1px solid color-mix(in srgb, var(--sce-danger) 45%, transparent); border-radius:6px; background:color-mix(in srgb, var(--sce-danger-bg) 55%, transparent); }
+.sce .sce-board-danger { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:11px 12px; border:1px solid color-mix(in srgb, var(--sce-danger) 45%, transparent); border-radius:6px; background:color-mix(in srgb, var(--sce-danger-bg) 55%, transparent); }
 .sce .sce-board-danger strong { display:block; color:var(--sce-text-strong); font-size:12px; }
 .sce .sce-board-danger span { display:block; margin-top:3px; color:var(--sce-muted); font-size:10.5px; line-height:1.45; }
 .sce .sce-board-empty { display:grid; grid-template-columns:42px minmax(0,1fr) auto; align-items:center; gap:12px; margin-top:14px; padding:14px; border:1px solid var(--sce-line); border-radius:6px; background:var(--sce-surface); }
@@ -3050,6 +2625,7 @@ const CSS = `
 .sce .sce-validation-icon { width:22px; height:22px; display:grid; place-items:center; border-radius:50%; background:var(--sce-danger-bg); color:var(--sce-danger); font-size:11px; font-weight:850; }
 .sce .sce-validation-issue.is-warning .sce-validation-icon { background:var(--sce-warning-bg); color:var(--sce-warning); }
 .sce .sce-validation-copy { min-width:0; }
+.sce .sce-validation-copy > .sce-validation-jump { margin-top:6px; }
 .sce .sce-validation-copy strong { display:block; color:var(--sce-text-strong); font-size:12px; }
 .sce .sce-validation-copy span { display:block; margin-top:2px; color:var(--sce-text); font-size:11.5px; line-height:1.5; }
 .sce .sce-validation-tech { grid-column:2; width:max-content; max-width:100%; color:var(--sce-muted); font-size:10px; }
@@ -3209,7 +2785,7 @@ const CSS = `
 }
 .sce .sce-shop-workgroup.is-secondary { background:transparent; }
 .sce .sce-shop-field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-.sce .sce-shop-field { display:grid; grid-template-rows:auto 40px auto; gap:4px; min-width:0; }
+.sce .sce-shop-field { display:grid; grid-template-rows:auto minmax(40px,auto) auto; gap:4px; min-width:0; }
 .sce .sce-shop-field.is-wide, .sce .sce-shop-inline-hint.is-wide { grid-column:1 / -1; }
 .sce .sce-shop-field > span { color:var(--sce-text-strong); font-size:11.5px; font-weight:720; }
 .sce .sce-shop-field > small { min-height:1.4em; color:var(--sce-muted); font-size:10.5px; line-height:1.4; }
@@ -3714,18 +3290,36 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+// ── 칸에 적은 것 넣기 (v1.59.0) ── 못 읽은 조각이 있으면(typed.js) 아무것도 안 바꾼다. 적은 글은 칸에 둔 채 그 밑에 무엇을 못 읽었는지 말한다
+const UNREAD_BOX = '.sce-row, .sce-variable-grid, .sce-board-field, .sce-shop-field';
+function sayUnread(el, msg) {
+  el.setAttribute('aria-invalid', 'true'); el.setAttribute('data-unread', '1');
+  el.sceNote = h('small', { class: 'sce-unread', role: 'alert' }, msg);
+  const up = el.parentElement, box = el.closest(UNREAD_BOX);
+  if (!box && up.classList.contains('sce-pair')) up.after(el.sceNote); else (box || up).appendChild(el.sceNote);   // 옆으로 늘어선 줄이면 그 줄 밑에
+}
+function commit(el, apply) {
+  if (el.sceNote) { el.sceNote.remove(); el.sceNote = null; el.removeAttribute('data-unread'); el.removeAttribute('aria-invalid'); }
+  try { if (el.validity?.badInput) unread(null, '숫자로 적어 주세요. 예: 1000'); apply(el.value); }
+  catch (e) { if (!(e instanceof Unread)) throw e; sayUnread(el, e.message); }
+}
+/** 딴 칸을 고쳐 다시 그려도 안내와 적은 글이 남는다 — 그사이 값이 바뀌었으면 버린다 (redraw.js) */
+const carryUnread = { take: (el) => ({ was: el.sceWas, text: el.value, msg: el.sceNote?.textContent }), put: (el, x) => { if (x.msg && x.text && el.sceWas === x.was) { el.value = x.text; sayUnread(el, x.msg); } } };
+function bound(el, value, apply) { el.value = value ?? ''; el.sceWas = el.value; el.onchange = () => commit(el, apply); return el; }
+/** 읽은 값 넣기 — 비었으면(null) 칸을 지운다. 수는 상하한 안으로 */
+const setOr = (o, k, v) => { if (v == null) delete o[k]; else o[k] = v; };
+const clip = (n, lo, hi) => (typeof n === 'number' ? Math.max(lo, Math.min(hi, n)) : n), whole = (x) => { const n = readNum(x); return n === null ? null : Math.trunc(n); };
+
 // 값 바인딩 입력 (blur/변경 시 콜백 — 타이핑 중 리렌더로 포커스 잃지 않게)
 function bindInput(value, apply, { cls = 'sce-w-m', ph = '', type = 'text', title = '' } = {}) {
-  const el = h('input', { class: cls, placeholder: ph, type, title });
-  el.value = value ?? '';
-  el.onchange = () => apply(el.value);
-  return el;
+  // 줄바꿈이 든 글을 한 줄 칸에 넣으면 줄이 사라진 채 저장된다 — 그런 글은 여러 줄 칸으로 (v1.59.0)
+  if (type === 'text' && typeof value === 'string' && /[\r\n]/.test(value)) return bindLines(value, apply, { cls, ph, title });
+  return bound(h('input', { class: cls, placeholder: ph, type, title }), value, apply);
 }
-function bindArea(value, apply, ph = '') {
-  const el = h('textarea', { placeholder: ph });
-  el.value = value ?? '';
-  el.onchange = () => apply(el.value);
-  return el;
+function bindArea(value, apply, ph = '') { return bound(h('textarea', { placeholder: ph }), value, apply); }
+/** 여러 줄이 들어가는 칸 — 한 줄이면 한 줄 높이 (v1.59.0) */
+function bindLines(value, apply, { cls = 'sce-w-l', ph = '', title = '' } = {}) {
+  return bound(h('textarea', { class: `${cls} sce-lines`, placeholder: ph, title, rows: String(Math.min(8, String(value ?? '').split('\n').length)) }), value, apply);
 }
 function bindCheck(value, apply, label) {
   const cb = h('input', { type: 'checkbox' });
@@ -3733,10 +3327,25 @@ function bindCheck(value, apply, label) {
   cb.onchange = () => apply(cb.checked);
   return h('label', { class: 'sce-chip', style: 'cursor:pointer' }, cb, label);
 }
+const LONG_LIST = 40, spans = new Map(); let ruler;
+/** 글의 폭(견주기만 한다) — 같은 이름이 칸마다 나오므로 적어 둔다 */
+function span(s) {
+  if (ruler === undefined) { try { ruler = document.createElement('canvas').getContext('2d'); ruler.font = '13px sans-serif'; } catch { ruler = null; } }
+  let n = spans.get(s); if (n === undefined) { n = ruler ? ruler.measureText(String(s)).width : String(s).length; if (spans.size > 9999) spans.clear(); spans.set(s, n); } return n;
+}
 function bindSelect(value, options, apply) {
-  const el = h('select', {}, ...options.map(([v, l]) => h('option', { value: v }, l)));
-  el.value = value ?? options[0][0];
-  el.onchange = () => apply(el.value);
+  const now = value ?? options[0][0], opt = ([v, l]) => h('option', { value: v }, l), long = options.length > LONG_LIST;
+  const el = h('select', {}, ...(long ? [] : options.map(opt)));
+  if (long) {
+    // 긴 목록은 처음 만질 때 채운다 (v1.59.0) — 변수 고르기가 탭 하나에 수백 개라, 화면의 95%가 아무도 안 펼친 목록이었다.
+    // 그때까지는 지금 값과, 폭이 안 달라지게 제일 긴 이름 하나(숨김). 초점 · 누름 · 손가락 어느 쪽으로 와도 펼쳐지기 전에 다 채워진다
+    const cur = options.find(([v]) => String(v) === String(now)), wide = opt(options.reduce((a, b) => (span(b[1]) > span(a[1]) ? b : a))); wide.hidden = true;
+    if (cur) el.appendChild(opt(cur)); el.appendChild(wide);
+    el.sceFill = () => { el.sceFill = null; el.replaceChildren(...options.map(opt)); el.value = now; };
+    el.onpointerdown = el.onmousedown = el.ontouchstart = el.onfocus = el.onkeydown = () => { if (el.sceFill) el.sceFill(); };
+  }
+  el.value = now;
+  el.onchange = () => commit(el, apply);
   return el;
 }
 
@@ -4250,7 +3859,7 @@ const SCHEMA_EXPR_RULES = [
   + '`has(deployed, "아린")`으로 "지금 편성돼 있나"를 조건·showWhen·지시문 어디서든 묻습니다. '
   + '`party.tabs[].when`에 걸면 그 탭이 조건이 참일 때만 보입니다 (인물별 스킬트리 탭 걸러내기).',
   '주간 일정(`schedule`)이 있으면 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)이 자동 제공됩니다 — '
-  + '하루 닫기 효과에서 `today_job == "우유"`처럼 그날 할 일을 읽습니다.',
+  + '하루 닫기 효과에서 `today_job == "우유"`처럼 그날 할 일을 읽습니다. 사람별 배정(`schedule.crew`)이면 사람마다 `today_<id>`를 읽습니다.',
   '**`rand()`는 효과(effects)에서만** 씁니다. 조건(`when`)과 `derived`에는 쓸 수 없습니다.',
   '  → 주사위가 필요하면 "효과에서 굴려 변수에 담고 → 그 변수로 분기"하는 2단 구조를 쓰세요.',
   '대입·반복문·점 접근(`a.b`)·배열 인덱싱은 없습니다. 목록은 `count`/`has`/`sum`으로만 다룹니다.',
@@ -4321,8 +3930,8 @@ const SCHEMA_TIME_RULES = [
   '  달력도 한 달 가야 합니다 — 캡은 달력을 서사에 뒤처지게 할 뿐. 오기입 백스톱 3650만 두세요.',
   '- **시간 등호 조건은 래치가 필요합니다.** `dom == 5`(급여일)는 그 날의 모든 턴에 참이라',
   '  래치 없이는 매 턴 지급됩니다. 위 래치 짝이나 "마지막 지급 월" 기록 변수로 막으세요.',
-  '- **🌙 하루 마무리 버튼에 "다음날 아침"을 박지 마세요** (야간·교대 서사에서 어긋납니다).',
-  '  하루 경계 넘김 패턴(v0.99): 버튼은 `day_break=true` 깃발만 세우고 inject는 "시각은 문맥이',
+  '- **늘 아침에 깨는 봇**이면 하루 닫기 액션(`dayClose`)의 식 하나로 충분합니다. 잠드는 때가 들쭉날쭉한 봇(야간·교대)이면',
+  '  버튼에 "다음날 아침"을 박지 말고 하루 경계 넘김 패턴(v0.99)을 쓰세요: 버튼은 `day_break=true` 깃발만 세우고 inject는 "시각은 문맥이',
   '  정한다", `when day_break` 지시문 유지, 보조는 장면이 잡은 시간대만 `wake_at`',
   '  (**enum** 미정/새벽/아침/정오/오후/저녁/밤/심야 — int로 받으면 changes가 델타 적용돼 어긋납니다)로 보고,',
   '  이벤트가 시간대→대표 시각 삼항 사슬(H)로 `skip_min = ((H*60-(hour*60+minute))+1439) % 1440 + 1`',
@@ -4379,6 +3988,16 @@ const SCHEMA_BOARD_RULES = [
   '- `categories`(1~6개)를 주면 패널이 탭으로 나뉘고 글마다 칸(cat)이 붙습니다 — 파티 모집판 같은 "게시판 안의 게시판". 어휘 밖 칸은 첫 칸으로 보정됩니다.',
 ];
 
+// 라이브 방송(stream, v1.42.0) — VN 무대를 켠 봇의 생방송 화면.
+const SCHEMA_STREAM_RULES = [
+  '- **VN 무대(`vn.on: true`)를 켠 봇에서만** 됩니다. `when`(식 — 보통 켜고 끄는 bool 변수)이 참인 채로 온 응답은 무대가 방송 화면(한 번에 세 명까지, 시청자 채팅이 그 위에 자막처럼 올라갑니다) + 본문 기둥으로 바뀝니다. 켜고 끄는 것은 액션(`instant: true` 권장)의 효과로 만드세요.',
+  '- 모양: `{ "on": true, "when": "live_on", "title": "글", "host"?: "진행자 이름({변수} 가능)", "with"?: "함께 나오는 사람들", "topic"?: "아래 자막", "sub"?: "제목 옆 글(구독 {subs} 등)", "viewers"?: "시청자 수 식", "lines"?: [8, 12], "guide": "시청자들이 누구고 어떤 말투인지", "actions"?: ["끝내기 액션 id"], "gift"?, "send"? }`. `host`는 자리를 안 뺏깁니다 — 인물 이름(vn.names)과 같게. `with`를 적으면 메인 모델이 방송 내내 같이 있는 사람으로 압니다.',
+  '- 채팅 글은 보조 호출에 얹혀 옵니다(추가 호출 0). **시청자 수와 후원은 시스템 몫**이라 `guide`에 금액이나 인원을 적지 마세요.',
+  '- `gift: { "when": "식", "amount": "식", "unit"?: "cr", "effects": [{ "set", "expr" }] }` — 이번 응답에 시청자 후원 한 건. 조건이 참인 동안 응답마다 나오니 `effects`로 조건을 꺼야 합니다(오늘 받았음 표시 등). 돈을 넣는 것도 `effects`에서.',
+  '- `send: { "as": "staff" | "viewer", "name"?: "보내는 이름", "chat"?: true, "give"?: { "var": "돈 변수", "amounts": [100, 500, 1000], "unit"?: "코인", "into"?: "후원 합계 변수", "effects"?: [{ "set", "expr" }] } }` — 유저가 채팅 · 후원을 보내는 자리. `viewer`면 닉네임을 고를 수 있습니다. 보낸 순간 `var`에서 빠지고 다음 응답에서 진행자가 반응합니다. `effects`는 후원 한 번마다(예: 호감 +1).',
+  '- 태블릿 봇(`party.nav: "apps"`)이면 `{ "id", "label", "icon", "panel": "stream" }` 탭을 두면 방송 채팅이 앱으로 들어갑니다.',
+];
+
 // 메신저(messenger, v1.2.0) — 단말기 문자.
 const SCHEMA_MSGR_RULES = [
   '- 메신저는 **주인공의 단말기 문자 패널**입니다 (헌터 단말기·스마트폰이 있는 세계에만). 방·대화는 세이브에 살고, 방은 **유저만** 팝니다 — AI가 만들거나 없애지 않습니다.',
@@ -4388,6 +4007,10 @@ const SCHEMA_MSGR_RULES = [
   '- **활성 방 하나만** 다음 인풋에 대화가 실립니다 — 비활성 방은 순수 패널 전용 (서사가 모름). 토큰 설계의 핵심이니 바꾸지 마세요.',
   '- `notesVar`에 "이름 — 변화" 꼴 list 변수를 연결하면 답장 생성에 인물 최근 변화가 실립니다. 인물 말투·설정은 캐릭터 로어북(이름 키워드 문항)에서 자동 발췌됩니다.',
   '- `guide`에 문자 말투(길이·이모티콘·초성체 등)를 적으세요. `when` 조건이 거짓인 턴엔 선톡·발신이 멈춥니다 (통신 두절) — 열람은 항상 가능합니다.',
+  '- **정해 둔 방 (v1.41.0, 태블릿 봇 전용)** — `rooms`를 적으면 유저가 방을 파는 대신 봇이 정한 방이 조건에 따라 열립니다. `contactsVar`는 필요 없고, `party.tabs`에 `{ "id", "label", "icon", "panel": "messenger" }` 탭이 있어야 합니다. '
+  + '`rooms: [{ "id", "label"?, "icon"?, "sub"?, "members": ["이름" | { "name", "when" }], "when"?, "notice"? }]` — 둘 이상이면 단체방(label 필수), `notice: true`면 시스템 알림만 오는 방(사람 없음, label 필수).',
+  '- `notices: [{ "id", "room", "when", "key"?, "title"?, "text", "go"?, "from"?, "quiet"? }]` — 시스템이 쓰는 알림. `when`이 참이 되는 순간, 또는 참인 채로 `key`(식) 값이 바뀌면 한 통. 날마다·주마다 와야 하면 `key`에 날·주차를 넣으세요. `text`는 자리표시자(그때 값으로 굳음), `go`는 누르면 여는 탭 id, `quiet: true`는 안 읽음 숫자를 안 올립니다.',
+  '- `people: { "이름": { "voice", "now", "status", "away": { "when", "say" }, "onTalk": [{ "set", "expr" }] } }` — 말투 · 답장 요청에 줄 지금 상태 · 방 머리 글 · 답 못 하는 때 · **그날 첫 답장**에 한 번 내는 효과(set만, rand 금지). `context`는 모든 답장 요청에 붙는 지금(날짜·장소). `carry: "day"`면 오늘 나눈 마지막 방 하나가 켜고 끄기 없이 본편에 실립니다.',
 ];
 
 // 상점(shop, v0.96) — 시스템 상점.
@@ -4430,13 +4053,14 @@ const SCHEMA_MAP_RULES = [
   '- `locVar` = 현재 위치 변수(enum 추천). 값이 장소 name·alias나 구역 label과 **똑같으면** 거기에 "현재 위치"가 찍힙니다 — **장소 이름을 위치 선택지와 맞추세요.** '
   + '위치가 자유 글(text)이면 **품은 이름**으로도 찾습니다("영주 저택 집무실" → 영주 저택, 긴 이름 우선) — 그 변수 desc에 "지도의 장소 이름으로 시작해 적어라"와 이름들을 일러 주세요.',
   '- **채워지는 지도**: `fog: true`면 못 가 본 구역은 안개로 가리고 모르는 장소는 안 그립니다. `seenVar`(list 변수)를 주면 **시스템이** 들른 장소·구역 이름을 적어 한 번 간 곳은 계속 보입니다 (allow에 안 넣어도 됨, maxItems ≥ 장소+구역 수).',
-  '- `known`: true = 처음부터 보임(집·출발지), 조건식 = 참이 되면 보임(소문·탐사 진척), 없음 = 가 봐야 보임. 보이지만 안 가 본 곳은 desc 대신 `rumor`가 나옵니다.',
+  '- `known`(안개가 없는 지도에는 안 적어도 다 보입니다): true = 처음부터 보임(집·출발지), 조건식 = 참이 되면 보임(소문·탐사 진척), 없음 = 가 봐야 보임. 보이지만 안 가 본 곳은 desc 대신 `rumor`가 나옵니다.',
   '- `listVar`(list 변수) 항목 "이름 (구역)"은 그 구역 빈자리에 핀으로 꽂힙니다 — 보조가 서사로 찾아낸 곳(채집지·던전·발견물)을 적는 목록에. 그 목록 desc에 "이름 (구역)" 꼴을 못박으세요.',
   '- `moreLists`: ["list 변수 id", …] — 찾아낸 곳으로 **함께 읽는** 목록들(최대 8). 발견이 종류별 목록에 나뉘어 쌓일 때(특산품·개척지…) 씁니다. 읽기만 합니다 — 플레이어가 적는 곳은 `listVar` 하나.',
   '- 조건식이 들른 곳을 읽습니다 — `has(visited, "기온")`, `count(visited) >= 10` (지도를 채운 만큼 열리는 이벤트·막).',
   '- **지도 여러 장**: `sheets`: [{ "id"(영문·숫자), "label", "bg"?, "ratio"?, "fog"?, "bgAlways"?, "zones"?, "places"?, "exits"? }] — 지금의 zones·places·exits가 첫 장(id `main`)이고 `sheets`가 그 뒤에 더하는 장입니다(도시 + 던전 상층 + 중층). '
   + '장소·구역 이름은 **전 장에서 하나**여야 합니다. 장소·이정표에 `"to": "장 id"`를 달면 누를 때 그 장을 펼쳐 봅니다(구경만 — 이동은 위치 변수). 위치 값이 다른 장의 장소면 패널이 그 장을 띄웁니다. '
   + '안개 낀 더한 장은 가 보기 전엔 배경 그림을 가립니다(`bgAlways: true`면 처음부터 보임).',
+  '- **노선도 (v1.34.0)**: `routes`: [{ "label"?, "color"?, "path": ["장소 이름", …] }] (첫 장은 map에, 더한 장은 sheets[]에) — 장소를 길로 이은 노선도로 그립니다. 아직 안 열린 장소(known이 거짓)는 꺼진 점이라 **투자·해금으로 넓어지는 마을**에 맞습니다. `placeBg: true`면 고른 장소의 배경 그림(vn.bg)이 뒤에 깔립니다.',
   '- `addPlace: true` + `listVar`면 플레이어가 패널에서 찾아낸 곳을 직접 적고 고치고 지울 수 있습니다 (기본 끔 — 그 목록이 보조 전용이면 켜지 마세요).',
 ];
 
@@ -4516,6 +4140,10 @@ const SCHEMA_STATUS_RULES = [
   '- 한 그룹에 항목을 열 개 넘게 몰지 마세요. 주제별로 나누고, 자주 안 보는 묶음은 `collapsed`로 접어 두세요.',
 ];
 
+// 신기능 규격 글 (v1.52.0) — 본문은 core/spec.js, 칸 이름은 core/fields.js의 표. 하니스가 validateSchema만 넣어 주므로 거기서 읽는다
+const specOf = (id, opts) => (validateSchema.spec ? validateSchema.spec.specLines(id, opts) : []);
+const specTitle = (id) => validateSchema.spec?.SPEC[id]?.title ?? id;
+
 // ── 심코어 기능 지도 (v1.21.0) ──────────────────────────────
 // 커뮤니티 제보(2026-10-31): "대화 단위에선 자기 기능을 잘 모르나요 — 자체 상점이나 보드가 있어도 어떻게든 액션 버튼에 상태창을 연동하려 하고,
 // 물어보면 모르는 것처럼 말한다." 모델 탓이 아니었다. 작업본이 있는 봇의 대화·🗂 정리·✨ 창작이 받는 패치 규격서엔 패치 8섹션의 세계만 있었고
@@ -4542,16 +4170,16 @@ const FEATURE_MAP = [
     need: '수락한 의뢰가 들어갈 목록(list 변수)', on: (s) => fmObj(s.questBoard),
     words: /의뢰|퀘스트|일감|\bquests?\b/i, rules: SCHEMA_QUEST_RULES },
   { id: 'map', name: '지도', keys: ['map'], where: '[지도] 탭',
-    what: '좌표 위 장소·구역·이정표 그림 지도 — 현재 위치 표시, 안개를 켜면 가 본 만큼 채워짐, 여러 장(도시·던전 층…)과 누르면 다음 지도가 펼쳐지는 문',
+    what: '좌표 위 장소·구역·이정표 지도나 노선도 — 현재 위치, 안개를 켜면 가 본 만큼 채워짐, 여러 장(도시·던전 층…)과 문',
     need: '현재 위치 변수(enum 추천)', on: (s) => fmObj(s.map),
-    words: /지도|약도|안개|\bmap\b/i, rules: SCHEMA_MAP_RULES },
+    words: /지도|약도|안개|노선|\bmap\b/i, rules: SCHEMA_MAP_RULES },
   { id: 'party', name: '편성표', keys: ['party'], where: '[편성표] 탭',
-    what: '인물을 자리에 앉히는 편성·포인트로 올리는 스킬 탭·대장 화면',
+    what: '인물 편성·스킬 탭·대장. 태블릿 보기면 장부·가게 앱이 든 팝업',
     on: (s) => fmObj(s.party), words: /편성|파티|스킬\s?트리|\bparty\b/i, rules: SCHEMA_PARTY_RULES },
   // 주간 일정(v1.28.0 schedule)은 같은 [달력] 탭이라 이 줄에 얹는다 — 지도가 매 턴 5KB 상한에 거의 닿아 따로 한 줄을 둘 자리가 없다
   { id: 'calendar', name: '달력·일정', keys: ['calendar', 'schedule'], where: '[달력] 탭',
-    what: '기념일 달력·날짜 클릭 일정·주간 일정 (시간 체계 필요)',
-    on: (s) => fmObj(s.calendar) || fmObj(s.schedule), words: /달력|기념일|일정|빨리\s?가기|today_job|\bcalendar\b|\bschedule\b/i, rules: SCHEMA_CALENDAR_RULES },
+    what: '기념일·날짜 클릭 일정·주간 일정·빨리 가기 (시간 필요)',
+    on: (s) => fmObj(s.calendar) || fmObj(s.schedule), words: /달력|기념일|일정|\bcalendar\b/i, rules: SCHEMA_CALENDAR_RULES },
   { id: 'scenario', name: '시나리오', keys: ['scenario'], where: '[시나리오] 탭',
     what: '중심 이야기를 막 단위로 — 조건 해금, 숨은 글은 그 막까지 프롬프트에 안 감',
     on: (s) => fmN(s.scenario?.acts) > 0, words: /시나리오|기승전결|\bscenario\b/i, rules: SCHEMA_SCENARIO_RULES },
@@ -4576,9 +4204,11 @@ const FEATURE_MAP = [
   { id: 'pools', name: '후보 풀·추첨', keys: ['pools'], where: '[변수] 탭 🎲 후보 풀',
     what: '후보에서 N개를 중복 없이 뽑아 목록에 (풀은 탭에서, 효과 `sample`은 패치로 됨)',
     on: (s) => fmN(s.pools) > 0 },
-  { id: 'assets', name: '에셋 팩', keys: ['assets'], where: '[에셋 관리자]',
-    what: '상황에 맞는 캐릭터 이미지를 서사에 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·이름.2)로 올리고, 번호 없이 부르면 리수가 그중 무작위',
-    on: (s) => fmN(s.assets?.packs) > 0 },
+  // 라이브 방송(v1.42.0 stream)도 같은 자리라 이 줄에 얹는다 — 지도의 5KB 상한. 규격과 낱말은 방송 것이다
+  { id: 'assets', name: '에셋 팩·VN 무대·라이브 방송', keys: ['assets', 'vn', 'stream'], where: '[에셋 관리자]',
+    what: '장면에 맞는 그림 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·.2), 번호 없이 부르면 무작위. VN 무대 = 그림 + 대사창',
+    on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) || (fmObj(s.stream) && s.stream.on === true),
+    words: /생방송|라이브\s?방송|방송\s?(?:화면|기능|채팅)|스트리밍|도네|슈퍼챗|\bstreams?\b/i, rules: SCHEMA_STREAM_RULES },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
     what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
   { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
@@ -4587,9 +4217,19 @@ const FEATURE_MAP = [
     what: '교전을 라운드·게이지로 굴려 결착 (판정의 `fight` 필드라 패치로 됨)',
     on: (s) => Array.isArray(s.checks) && s.checks.some((c) => fmObj(c) && fmObj(c.fight)) },
 ];
+// 대화에 나오면 따라 싣는 규격 (v1.52.0) — 지도에 제 줄이 없는 것들(지도는 매 턴 나가 5KB 상한이 있다). 낱말이 안 겹치게 둔다
+const FEATURE_TALK = [
+  { id: 'tablet', name: '태블릿', words: /태블릿|할\s?일\s?(?:목록|칸)?|팝업\s?앱|\bapps\b/i },
+  { id: 'close', name: '바로 처리 · 하루 닫기', words: /하루\s?(?:마감|닫기|넘기기)|바로\s?처리|즉시\s?처리|\bdayClose\b|\binstant\b/i },
+  { id: 'schedule', name: '주간 일정 · 빨리 가기', words: /주간\s?일정|빨리\s?가기|배정|쉬는\s?날|today_job|\bschedule\b|\bcrew\b/i },
+  { id: 'vn', name: 'VN 무대', words: /\bvn\b|비주얼\s?노벨|무대(?!\s?뒤)|배경\s?(?:그림|음악)|효과음|표정\s?효과|\bbgm\b/i },
+  { id: 'start', name: '시작 화면 · 게임 방법', words: /시작\s?화면|첫\s?화면|게임\s?방법|[튜듀]토리얼/i },
+  { id: 'assets', name: '에셋 팩', words: /에셋|이미지\s?태그|그림\s?태그|\bassets?\b/i },
+  { id: 'rooms', name: '정해 둔 톡방', words: /톡방|단톡|정해\s?둔\s?방/i },
+].map((f) => ({ ...f, rules: specOf(f.id) }));
 // 기능은 아니지만 패치로 못 고치는 자리 — FEATURE_MAP과 합치면 UNSUPPORTED_HINT 전부다 (simcore 표식 제외)
 const PATCH_OFF_SPOTS = [
-  ['statusUI', '상태창', '[상태창] 탭'], ['onTurn', '매 턴 정산', '[규칙·이벤트] 탭 첫 절'], ['setup', '시작 프리셋·첫 장면', '[새 시작] 탭'],
+  ['statusUI', '상태창·첫 화면', '[상태창] 탭'], ['onTurn', '매 턴 정산', '[규칙·이벤트] 탭 첫 절'], ['setup', '시작 프리셋·첫 장면', '[새 시작] 탭'],
   ['meta', '봇 이름·📌 작업 지침', '[상태창] 탭 제목 칸·📌 작업 지침'], ['promptState', '매 턴 보낼 상태 요약', '[AI 설정] 탭'], ['rerollStableRng', '리롤 안정', '[규칙·이벤트] 탭'],
 ];
 
@@ -4603,12 +4243,41 @@ function featureMapLines(schema = null) {
   ];
 }
 
+// ── 맡길 일 (v1.57.0) — 패치로 못 고치는 기능은 그 기능의 AI 창구가 만든다. 전엔 답이 "[에셋 관리자]에서 손으로 고쳐 주세요"로 끝나서,
+// 가이드대로 "rose는 로제야"라고 부탁한 사람이 거기서 멈췄다 (2026-12-25 실기). 열쇠는 TAB_SLICES의 것
+const ASK_TABS = { vn: 'VN 무대', stream: '라이브 방송', map: '지도', shop: '상점', board: '보드', msgr: '메신저', quest: '의뢰판', party: '편성표 · 태블릿', calendar: '달력 · 주간 일정',
+  scenario: '시나리오', secrets: '비밀', fronts: '무대 뒤', time: '시간 체계', status: '상태창 항목', start: '시작 화면', rules: '매 턴 정산 · 보조 갈림길', presets: '시작 프리셋' };
+const askTabList = () => Object.entries(ASK_TABS).map(([k, n]) => `\`${k}\`(${n})`).join(' ');
+/** 맡길 일을 믿지 않는다 — 있는 창구만, 한 창구에 하나, 다섯까지. 모델이 스키마 키(messenger)로 적은 것도 받아 준다 */
+function sanitizeAsks(list) {
+  const out = [];
+  for (const a of Array.isArray(list) ? list : []) {
+    const raw = typeof a?.tab === 'string' ? a.tab.trim() : '', want = typeof a?.want === 'string' ? a.want.trim() : '';
+    const tab = Object.hasOwn(ASK_TABS, raw) ? raw : Object.keys(ASK_TABS).find((k) => raw && TAB_SLICES[k].keys.includes(raw) && !TAB_SLICES[k].part);
+    if (!tab || !want) continue;
+    const same = out.find((x) => x.tab === tab);
+    if (same) same.want = `${same.want}\n${want}`.slice(0, 1500); else out.push({ tab, want: want.slice(0, 1500), ...(a.done === true ? { done: true } : {}) });
+  }
+  return out.slice(0, 5);
+}
+const askNotes = (m) => (m && m.asks?.length ? m.asks.map((a) => `\n[${ASK_TABS[a.tab]} AI에게 맡길 일 — ${a.done ? '작업본에 적용됨' : '아직 안 함'}: ${a.want}]`).join('') : '');
+
 // 패치 규격서 전용 — 지도 바로 밑. "못 넣는다"와 "아무것도 안 한다"는 다르다 (제보: "대화 단위에서 안 된다 그러면 준비만 해 줄 줄 알았다")
-const PATCH_FEATURE_RULES = [
+const PATCH_FEATURE_RULES = (mode = null) => [
   '### 패치로 못 넣는 기능 — 준비와 안내',
   '- 패치 섹션은 위 8개뿐입니다. `shop`·`board` 같은 기능 키를 패치에 쓰면 **패치 전체가 거부**됩니다.',
+  ...(mode === 'asks' ? [
+    '- 그래도 "못 한다"로 끝내지 말고, **손으로 고치라고 하지도 마세요.** 그 기능을 맡은 AI가 따로 있습니다 — 맡길 일을 최상위 `"asks"`에 적으면 사용자가 단추 하나로 맡깁니다: `"asks": [{ "tab": "vn", "want": "이름표를 rose는 로제, viola는 비올라로. 배경 장소는 home이 산장, lake가 호수." }]`',
+    `- \`tab\`에 쓸 수 있는 것: ${askTabList()}. \`want\`에는 정한 것(이름 · 장소 · 수치 · 분위기)을 빠짐없이 적으세요 — 그 AI는 이 부탁을 못 봅니다. **사용자 화면에도 그대로 보이니** 위 예처럼 쉬운 말로 짧게, "~해 주세요" 없이 적으세요(사용자가 자기에게 시키는 줄 압니다). 이미 그렇게 되어 있는 것은 빼고, 창구 하나에 하나씩.`,
+    '- 그 기능의 **준비물**(지갑·목록 변수 등)은 패치에 넣으세요 — 먼저 들어갑니다. 그래서 아직 꺼져 있는 시간 체계의 `hour`·`date`를 패치의 조건에 쓰면 거부됩니다. 패치로 할 일이 없으면 `{"asks": […]}`만.',
+    '- `"note"`는 심코어를 처음 쓰는 사용자가 읽습니다. 위 목록에 없는 자리를 알려 주거나 사용자가 정해야 할 것이 남았을 때만, 쉬운 말로 한두 문장. `패치` · `스키마` · `asks` 같은 속말은 쓰지 말고, 없으면 적지 마세요.',
+  ] : mode === 'chat' ? [
+    '- "못 한다"로 끝내지 말고, 손으로 고치라고 하지도 마세요. [🗂 정리해서 반영]을 누르면 **그 기능을 맡은 AI에게 맡기는 단추**가 나옵니다. 여기서는 무엇을 할지만 정하세요. **준비물**(지갑·목록 변수 등)은 패치로 같이 들어갑니다.',
+    '- 단추가 없는 것(에셋 팩·시트·되감기·후보 풀·행동 제안)만 어느 탭인지 알려 주세요.',
+  ] : [
   '- 그래도 "못 한다"로 끝내지 마세요. 그 기능의 **준비물**(지갑·목록 변수 등)은 패치로 만들고, 나머지는 패치 최상위 `"note"`에 **어느 탭에서 무엇을 채울지** 적으세요 — 사용자에게 그대로 보입니다. 패치로 할 일이 없으면 `{"note": "…"}` 하나만.',
   '- 탭마다 그 기능만 맡는 AI 창구가 있습니다 (`AI로 상점 만들기`·`🤖 편성표만 AI에게 맡기기` 같은 칸) — 규격을 아는 AI가 그 자리에서 만들어 주니 함께 알려 주세요.',
+  ]),
   `- 그 밖에 패치로 못 고치는 자리: ${PATCH_OFF_SPOTS.map(([k, n, w]) => `${n}(\`${k}\`) → ${w}`).join(' · ')}.`,
 ];
 
@@ -4619,7 +4288,7 @@ const PATCH_FEATURE_RULES = [
 function featureRuleLines(talk = '') {
   const t = String(talk || '');
   const lastAt = (re) => { let at = -1; for (const m of t.matchAll(new RegExp(re.source, 'gi'))) at = m.index; return at; };
-  const said = FEATURE_MAP.filter((f) => f.rules && f.words)
+  const said = [...FEATURE_TALK, ...FEATURE_MAP].filter((f) => f.rules && f.rules.length && f.words)
     .map((f) => [f, lastAt(f.words)]).filter(([, at]) => at >= 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([f]) => f);
   const seen = new Set(), body = [];
   for (const f of said) {
@@ -4648,8 +4317,10 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '',
     '## 출력 형식',
     '- **JSON 하나만** 출력하세요. 코드펜스 바깥에 설명을 덧붙이지 마세요.',
-    '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup`, `shop`·`shops`(선택 — 사고파는 일이 있는 봇만), `board`(선택 — 세계 안 게시판이 어울리는 봇만), `messenger`(선택 — 문자·편지가 오가는 봇만), `questBoard`(선택 — 의뢰를 받아 수행하는 봇만), `map`(선택 — 장소를 오가는 봇만), `party`(선택 — 편성표가 어울리는 봇만), `calendar`(선택 — 시간 체계 켠 봇만), `scenario`(선택 — 중심 이야기를 막 단위로 끌고 가는 봇만), `secrets`(선택 — 밝혀지기 전엔 모델이 몰라야 하는 것이 있는 봇만), `fronts`(선택 — 유저가 안 봐도 움직이는 세력이 있는 봇만)',
-    '- 변수는 8~16개가 적당합니다. 너무 많으면 플레이어도 모델도 못 따라갑니다.',
+    '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup` + 필요한 것만 골라서: `time`(날짜 · 시각), `checks`(주사위 판정), `shop`·`shops`(사고팔기), `board`(게시판), `messenger`(문자 · 편지 · 톡방), `questBoard`(의뢰), `map`(지도), `party`(편성표 · **태블릿**), `calendar`(달력), `schedule`(주간 일정 · 빨리 가기), `scenario`(막), `secrets`(비밀), `fronts`(무대 뒤 세력), `assets`(글 속 그림), `vn`(그림 무대), `stream`(라이브 방송), `liveChoices` · `pools` · `checkpoint` · `suggest`',
+    '- 부탁받았지만 넣지 못한 것(그림 이름을 몰라서 뺀 그림 팩 등)이 있으면 최상위 `note`에 한두 문장으로 적으세요 — 사용자에게 그대로 보이고, 설치본에는 안 들어갑니다. 말없이 빼지 마세요.',
+    '- **부탁받지 않은 기능은 넣지 마세요.** 있어야 할 것 같으면 만들기 전에 한 줄로 권하세요 — 기능이 많을수록 처음 하는 사람이 헤맵니다.',
+    '- 화면에 보이고 AI가 아는 변수는 8~16개가 적당합니다. 너무 많으면 플레이어도 모델도 못 따라갑니다. 장부용(`quiet: true`)과 `skip_min` 같은 입구는 세지 않아도 됩니다.',
     '',
     ...featureMapLines(),
     '',
@@ -4679,7 +4350,10 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     ...SCHEMA_BOARD_RULES,
     '',
     '## 메신저(messenger) — 문자·편지가 오가는 봇이면 (선택)',
-    ...SCHEMA_MSGR_RULES,
+    ...SCHEMA_MSGR_RULES, ...specOf('rooms'),
+    '',
+    '## 라이브 방송(stream) — VN 무대를 켠 봇에서 인물이 방송하는 이야기면 (선택)',
+    ...SCHEMA_STREAM_RULES, ...specOf('stream'),
     '',
     '## 의뢰판(questBoard) — 의뢰를 받아 수행하는 봇이면 (선택)',
     ...SCHEMA_QUEST_RULES,
@@ -4693,6 +4367,8 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '## 달력(calendar) — 날짜가 중요한 봇이면 (선택)',
     ...SCHEMA_CALENDAR_RULES,
     '',
+    ...(validateSchema.spec ? [`> 아래 예제들에 대해: ${validateSchema.spec.EXAMPLE_NOTE}`, ''] : []),
+    ...['close', 'tablet', 'schedule', 'assets', 'vn', 'start'].flatMap((id) => [`## ${specTitle(id)} — 이런 화면이 필요한 봇이면 (선택)`, ...specOf(id), '']),
     '## 시나리오(scenario) — 중심 이야기를 막 단위로 끌고 가는 봇이면 (선택)',
     ...SCHEMA_SCENARIO_RULES,
     '',
@@ -4703,7 +4379,13 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     ...SCHEMA_FRONT_RULES,
     '',
     '## 시간 진행',
-    ...SCHEMA_TIME_RULES,
+    ...SCHEMA_TIME_RULES, ...specOf('time'),
+    '',
+    '## 그 밖의 절 — 모양만',
+    ...(validateSchema.spec ? validateSchema.spec.REST : []),
+    '',
+    '## 필드 사전 — 변수 · 규칙 · 액션마다 쓸 수 있는 칸 (여기 없는 이름은 엔진이 읽지 않습니다)',
+    ...fieldDictLines(),
     '',
     `## 예제 — "${ex.label}". 이 구조를 그대로 따라가세요`,
     '```json',
@@ -4717,7 +4399,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
       '```js',
       // 주석만 있는 줄과 들여쓰기는 뺀다 (v1.13.0 · v1.21.0) — 코드는 한 글자도 안 바뀐다. 개발 경위 주석이 검증기의 1할이 넘어
       // 128KB 붙여넣기 상한에 닿았다 (test-aischema: 닿으면 상한을 올리지 말고 검증기 원문 동봉을 재고할 것)
-      String(validateSchema).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trimStart()).join('\n'),
+      String(validateSchema.source || validateSchema).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trimStart()).join('\n'),
       '```');
   }
   // 대화형(v1.9.0) 꼬리 — "JSON 하나만"은 코드펜스 안의 규칙이지 답 전체의 규칙이 아니다
@@ -4834,10 +4516,12 @@ function patchIdDigest(schema) {
   // 주간 일정(v1.28.0) — 패치 병합 밖. 요일 칸 변수와 오늘 칸 이름만 알린다 (편성표 참조 절과 같은 결)
   if (schema.schedule && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
     const sdays = schema.schedule.days && typeof schema.schedule.days === 'object' ? schema.schedule.days : {};
-    const dayVars = [...new Set(Object.values(sdays).filter((v) => typeof v === 'string' && v))];
+    const screw = Array.isArray(schema.schedule.crew) ? schema.schedule.crew.filter((m) => m && typeof m === 'object') : [];
+    const dayVars = [...new Set([...Object.values(sdays), ...screw.flatMap((m) => [m.job, m.rest])].filter((v) => typeof v === 'string' && v))];
     out.push('', '### 주간 일정 (schedule) — 패치로 못 다룹니다. 참조만 알아 두세요',
       `- 요일 칸 변수: ${dayVars.map((v) => `\`${v}\``).join(' ') || '(없음)'} — **remove 금지** (지우면 가져오기 정지)`,
-      '- 조건식·자리표시자에서는 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)을 쓸 수 있습니다');
+      '- 조건식·자리표시자에서는 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)을 쓸 수 있습니다'
+        + (screw.length ? ` · 사람마다 ${screw.map((m) => `\`today_${m.id}\``).join(' ')}` : ''));
   }
   // 매 턴 정산(onTurn, v1.9.22) — 커뮤니티 제보(에렌샤): "onTurn으로 옮긴 HP·MP 차감 공식을 어시스턴트가 '없다'고 한다".
   // 패치로 못 고치는 건 id 없는 순서 목록이라서(부분 패치 불성립)지만 못 읽게 할 이유는 없었다 — 편성표처럼 참조 절로 전문을 싣는다.
@@ -4913,6 +4597,7 @@ function featureDigestLines(s) {
   }
   if (fmObj(s.board)) lines.push(`- **보드**: ${brief(s.board)}`);
   if (fmObj(s.messenger)) lines.push(`- **메신저**: ${brief(s.messenger)}${held(s.messenger.contactsVar, s.messenger.notesVar)}`);
+  if (fmObj(s.stream) && s.stream.on === true) lines.push(`- **라이브 방송**: ${brief(s.stream)}${held(s.stream.send?.give?.var, s.stream.send?.give?.into)}`);
   if (fmObj(s.questBoard)) lines.push(`- **의뢰판**: ${brief(s.questBoard)}${held(s.questBoard.listVar)}`);
   if (fmObj(s.map)) {
     const M = s.map;
@@ -4926,12 +4611,17 @@ function featureDigestLines(s) {
   if (fmObj(s.checkpoint)) lines.push(`- **되감기**: ${brief(s.checkpoint, ['notify'])}`);
   if (fmObj(s.schedule)) {
     const sd = fmObj(s.schedule.days) ? s.schedule.days : {};
-    lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd))}`);
+    lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd), ...(Array.isArray(s.schedule.crew) ? s.schedule.crew.flatMap((m) => [m?.job, m?.rest]).filter(Boolean) : []))}`);
   }
   for (const lc of (Array.isArray(s.liveChoices) ? s.liveChoices.filter(fmObj) : fmObj(s.liveChoices) ? [s.liveChoices] : [])) lines.push(`- **보조 갈림길**: ${brief(lc)}`);
   if (fmObj(s.rules?.randomEvents?.gauge)) lines.push(`- **사건 게이지**: ${brief(s.rules.randomEvents.gauge)}`);
   if (fmN(s.pools)) lines.push(`- **후보 풀**: ${s.pools.filter(fmObj).map((p) => `\`${p.id}\`${p.label ? `(${p.label})` : ''} 후보 ${fmN(p.items)}개`).join(' · ')}`);
-  if (fmN(s.assets?.packs)) lines.push(`- **에셋 팩**: ${s.assets.packs.filter(fmObj).map((p) => '`' + (p.id ?? p.label ?? '?') + '`').join(' ')}`);
+  if (fmObj(s.vn) && s.vn.on === true) {   // 이름표와 배경 표까지 (v1.56.0) — 못 보면 이어지지 않는 변수를 권한다
+    const g = fmObj(s.vn.bg) ? s.vn.bg : {}, pat = g.pattern ?? 'bg.{place}.{time}.{weather}', hour = Array.isArray(s.time?.expose) && s.time.expose.includes('hour');
+    lines.push(`- **VN 무대**: 배치 ${s.vn.layout ?? 'right'}${fmObj(s.vn.fx) ? ' · 움직임 켜짐' : ''} · ${brief({ names: s.vn.names, bg: { pattern: pat, placeVar: g.placeVar, times: g.times, weatherVar: g.weatherVar, weather: g.weather, places: g.places } })}`
+      + (pat.includes('{time}') ? ` · 배경의 {time}은 시간 체계의 \`hour\`를 보고 \`times\`가 정하는 낱말입니다(변수로 만들지 마세요). 그 낱말이 붙은 그림이 없으면 앞까지만 맞는 그림이 나옵니다(\`bg.home.day\`가 없으면 \`bg.home\`) — 시간이 안 붙은 그림은 그대로 되니 고치거나 확인을 부탁하지 마세요. 이 봇의 시간 체계: ${hour ? '켜짐' : '꺼짐 — 낮밤을 바꾸려면 시간 체계를 켜고 `hour`를 노출해야 합니다. 낮 · 밤 그림이 있으면 VN 무대를 AI에게 맡길 때 같이 켜집니다'}` : '') + held(g.placeVar, g.weatherVar));
+  }
+  if (fmN(s.assets?.packs)) lines.push(`- **에셋 팩**: ${s.assets.packs.filter(fmObj).map((p) => { const who = (Array.isArray(p.slots) ? p.slots : []).find((x) => x?.id === 'who')?.values; return '`' + (p.id ?? p.label ?? '?') + '`' + (fmN(who) ? `(${who.slice(0, 8).join(' · ')}${who.length > 8 ? ' …' : ''})` : ''); }).join(' ')}`);
   if (s.suggest) lines.push(`- **행동 제안**: ${brief(s.suggest)}`);
   return lines.length ? ['', '### 이 봇에 켜진 시스템 기능 — 패치로 못 다룹니다. 지금 설정을 참조만 하세요 (고칠 자리는 기능 지도)', ...lines] : [];
 }
@@ -4987,7 +4677,7 @@ function buildPatchExportPrompt(schema, opts = {}) {
     '- 섹션 키는 전부 평평하게: `vars` `derived` `checks` `events` `randomEvents` `directives` `actions` `allow`',
     '- `directives` 항목은 `id`·`when`·`text` 셋이 **전부 필수**입니다. 항상 켜 둘 지시문은 `"when": "true"`로 쓰세요 — 빠뜨리면 가져오기가 true로 채우고 경고합니다. 이벤트의 `when`은 채워 주지 않으니 반드시 쓰세요.',
     '- 랜덤 이벤트를 **이 봇에 처음** 넣을 때는 최상위에 `"randomEventsChance": 0.1` 처럼 턴당 발동률(0~1)을 함께 주세요.',
-    '- 상태창(statusUI)·onTurn·setup·meta·편성표(party)·달력(calendar)과 아래 기능 지도의 시스템 기능은 패치로 못 다룹니다. 그쪽 수정이 필요하면 `"note"`에 어느 탭에서 무엇을 고칠지 적으세요. 단 onTurn(매 턴 정산)의 전문은 아래 다이제스트에 있으니 읽고 답하세요 — 거기 있는 공식을 "없다"고 하면 안 됩니다.',
+    '- 상태창(statusUI)·onTurn·setup·meta·편성표(party)·달력(calendar)과 아래 기능 지도의 시스템 기능은 패치로 못 다룹니다. ' + (opts.asks ? '그쪽 일은 `"asks"`로 맡기세요(아래 「준비와 안내」).' : opts.chat ? '그쪽 일은 아래 「준비와 안내」를 보세요.' : '그쪽 수정이 필요하면 `"note"`에 어느 탭에서 무엇을 고칠지 적으세요.') + ' 단 onTurn(매 턴 정산)의 전문은 아래 다이제스트에 있으니 읽고 답하세요 — 거기 있는 공식을 "없다"고 하면 안 됩니다.',
     '- 새 변수·파생에는 `group`을 붙이세요 — 아래 변수 표의 그룹 중 가장 가까운 것, 없으면 새 이름. update는 기존 `group`을 자동으로 유지합니다.',
     '- 새 변수를 AI(보조 모델)가 서사에 따라 움직여야 하면 `allow`에도 같이 추가하세요.',
     '  단 **판정값·이벤트 플래그·날짜류 카운터·숨긴 정답은 allow에 넣지 마세요** — 시스템이 굴리는 값입니다.',
@@ -4996,7 +4686,7 @@ function buildPatchExportPrompt(schema, opts = {}) {
     '',
     ...featureMapLines(schema),
     '',
-    ...PATCH_FEATURE_RULES,
+    ...PATCH_FEATURE_RULES(opts.asks ? 'asks' : opts.chat ? 'chat' : null),
     '',
     '## 필드 사전 — 섹션마다 쓸 수 있는 키 (여기 없는 이름은 엔진이 무시하고 가져오기가 경고합니다)',
     ...fieldDictLines(),
@@ -5046,6 +4736,7 @@ function schemaIsBlank(s) {
     // 에셋 팩 (v0.64) — 변수 0개여도 팩이 있으면 빈 봇이 아니다. 여기서 빠뜨리면
     // 에셋 전용 봇이 "아직 스키마가 없습니다" 취급을 받아 기능 카드도 패치 경로도 안 열린다.
     + n(s.assets && s.assets.packs)
+    + (s.vn && s.vn.on === true ? 1 : 0)   // VN 무대 (v1.29.0) — 배경만 쓰는 VN도 절 하나
     + n(s.setup && s.setup.presets)
     // 변수 없이 도는 절 (v1.15.1) — 시나리오·게시판·비밀만 있는 봇도 빈 봇이 아니다. validate.activeSections와 같은 목록을
     // 여기 다시 적는 건 테스트 하니스가 이 함수를 잘라 쓰기 때문(금지 #8) — 절이 늘면 둘 다 고친다.
@@ -5084,6 +4775,8 @@ function assembleBotContext(ctx, cap = BOT_CTX_CAP) {
   };
   if ((ctx.name || '').trim()) push(`### 봇 이름\n${String(ctx.name).trim()}`);
   if ((ctx.desc || '').trim()) push(`### 봇 설명 (description)\n${String(ctx.desc).trim()}`);
+  // 🖼 그림 이름 (v1.56.0) — 로어북보다 앞이라 상한에서 안 잘린다
+  if (ctx.pics?.count) push(`### 카드에 있는 그림 · 소리 이름 — ${ctx.pics.count}개\n그림 팩(\`assets\`)과 VN 무대(\`vn\`)에는 여기 있는 이름만 쓰세요. [가 · 나]는 "그중 하나"이고, 끝 번호(.1 · .2)는 떼었습니다.\n${ctx.pics.text}`);
   for (const l of ctx.lore || []) {
     const nm = String(l.name || '');
     if (nm.includes('⚙simcore')) continue;
@@ -5095,6 +4788,7 @@ function assembleBotContext(ctx, cap = BOT_CTX_CAP) {
 }
 
 /** 로어북 항목 열쇠 — 이름이 있으면 이름(리수에서 순서를 바꿔도 유지), 없으면 자리 번호 */
+const PICS_KEY = '@그림 이름';   // 📚 보낼 것 고르기에서 끈 목록에 섞이는 열쇠
 function loreKey(l, i) { const n = String(l?.name || '').trim(); return n || `#${i}`; }
 /**
  * 📚 보낼 것 고르기 (v1.16.1) — pick = { desc: bool, off: Set<key> }. 유저 제안: "로어북 위치는 봇마다 제각각이라 앞에서부터
@@ -5104,14 +4798,14 @@ function loreKey(l, i) { const n = String(l?.name || '').trim(); return n || `#$
 function filterBotCtx(ctx, pick) {
   if (!ctx || !pick) return ctx;
   const off = pick.off instanceof Set ? pick.off : new Set(Array.isArray(pick.off) ? pick.off : []);
-  return { ...ctx, desc: pick.desc === false ? '' : ctx.desc, lore: (ctx.lore || []).filter((l, i) => !off.has(loreKey(l, i))) };
+  return { ...ctx, desc: pick.desc === false ? '' : ctx.desc, ...(off.has(PICS_KEY) ? { pics: null } : {}), lore: (ctx.lore || []).filter((l, i) => !off.has(loreKey(l, i))) };
 }
 
 /** 위층 생성 프롬프트 — 스키마가 비어 있으면 통짜 생성, 있으면 부분 패치. 유저는 구분을 몰라도 된다 */
-function buildAiRequestPrompt(schema, request, botCtxText) {
+function buildAiRequestPrompt(schema, request, botCtxText, asks = false) {
   return schemaIsBlank(schema)
-    ? buildSchemaSpecPrompt('business', true, { request, botCtx: botCtxText })
-    : buildPatchExportPrompt(schema, { request, botCtx: botCtxText });
+    ? buildSchemaSpecPrompt('business', false, { request, botCtx: botCtxText })
+    : buildPatchExportPrompt(schema, { request, botCtx: botCtxText, asks });
 }
 
 // ── 💬 대화형 어시스턴트 (v1.9.0) — 단발 생성의 반대편 ──────────────────
@@ -5137,8 +4831,8 @@ function chatRules(blank) {
     '- 이력의 "[적용됨 …]"은 사용자가 그 JSON을 작업본에 넣었다는 뜻, "[적용되지 않음]"은 버렸다는 뜻입니다. '
       + (blank ? '' : '아래 "이미 있는 항목"이 지금의 작업본이니 그것을 기준으로 답하세요.'),
     ...(blank ? [] : ['- 🔒 보호 항목(아래 다이제스트 맨 위 목록)은 손대지 말고 참조만 하세요. 사용자가 그걸 고쳐 달라고 하면 먼저 "잠겨 있으니 편집기에서 🔒를 풀어 달라"고 말하고 JSON은 붙이지 마세요.',
-      '- 상태창(statusUI)·onTurn·setup·meta와 기능 지도의 시스템 기능은 패치로 못 다룹니다 — 그쪽은 세부 편집기의 어느 탭에서 어떻게 고치는지 말로 안내하세요. **그 기능 자체는 [🗂 정리해서 반영]으로 안 들어갑니다** — 위 문구 대신 그 탭의 AI 창구에 적을 내용을 정리해 주고, 🗂 버튼은 준비물(지갑·목록 변수 등)이 있을 때 그 준비물에 대해서만 말하세요.',
-      '- 그때 쓰는 세부 편집기 지도 (자리를 정확히 대세요, "옵션 메뉴" 같은 뭉뚱그림 금지): [상태창] 탭 → "상태창 기본 설정"에 상태창 제목 · 구성 방식(그룹/HTML 직접) · 기본 테마 · 상태창 출력 위치(최상단/최하단) · **이번 턴 변화**(접어 두기/항상 펼치기/표시하지 않기 — 매 턴 상태창 아래에 붙는 변화 로그) · 그룹 표시 방식(쌓기/탭/접기/팝업) · 중요 변화 강조, 그 아래가 그룹·항목 편집. '
+      '- 상태창(statusUI)·onTurn·setup·meta와 기능 지도의 시스템 기능은 패치로 못 다루지만, **[🗂 정리해서 반영]을 누르면 그 기능을 맡은 AI에게 맡기는 단추가 나옵니다**(되는 것은 아래 「준비와 안내」). 손으로 고치라고 하지 말고, 정할 것을 정한 뒤 위와 같은 문구로 안내하세요. 거기에 없는 자리만 어느 탭에서 고치는지 말로 알려 주세요.',
+      '- 사용자가 직접 고치겠다고 할 때 쓰는 세부 편집기 지도 (자리를 정확히 대세요, "옵션 메뉴" 같은 뭉뚱그림 금지): [상태창] 탭 → "상태창 기본 설정"에 상태창 제목 · 구성 방식(그룹/HTML 직접) · 기본 테마 · 상태창 출력 위치(최상단/최하단) · **이번 턴 변화**(접어 두기/항상 펼치기/표시하지 않기 — 매 턴 상태창 아래에 붙는 변화 로그) · 그룹 표시 방식(쌓기/탭/접기/팝업) · 중요 변화 강조, 그 아래가 그룹·항목 편집. '
       + '매 턴 자동 규칙(onTurn)은 [규칙·이벤트] 탭 첫 절, 시작 프리셋·첫 장면 설정(setup)은 [새 시작] 탭, 봇 이름(meta)은 [상태창] 탭의 제목 칸, 편성표는 [편성표] 탭, 달력은 [달력] 탭, 비밀(밝혀지기 전엔 모델이 몰라야 하는 것 — 단계·여는 조건·존재 알림)은 [비밀] 탭.']),
     '',
   ];
@@ -5192,7 +4886,7 @@ function notesLines(schema) {
 function buildChatSystemPrompt(schema, botCtxText, workLog = null, talk = '') {
   const blank = schemaIsBlank(schema);
   const spec = blank
-    ? buildSchemaSpecPrompt('business', true, { request: '(대화 이력과 마지막 메시지에 있습니다 — 위 대화 규약을 보세요)', botCtx: botCtxText, chat: true })
+    ? buildSchemaSpecPrompt('business', false, { request: '(대화 이력과 마지막 메시지에 있습니다 — 위 대화 규약을 보세요)', botCtx: botCtxText, chat: true })
     : buildPatchExportPrompt(schema, { request: '(대화 이력과 마지막 메시지에 있습니다 — 위 대화 규약을 보세요)', botCtx: botCtxText, chat: true, notes: false, talk });
   return notesLines(schema).join('\n') + (notesLines(schema).length ? '\n' : '') + chatRules(blank).join('\n') + '\n' + spec + workLogPromptText(workLog);
 }
@@ -5216,6 +4910,7 @@ function chatHistoryMessages(msgs, opts = {}) {
     } else if (m.role === 'ai' && m.jsonError) {
       content += '\n\n[붙인 JSON이 형식 검사에 걸려 버려짐: ' + String(m.jsonError).slice(0, 200) + ']';
     }
+    content += askNotes(m);
     const b = byteLen(content);
     if (out.length && used + b > budget) break;
     out.unshift({ role: m.role === 'ai' ? 'assistant' : 'user', content });
@@ -5280,6 +4975,7 @@ function chatTranscript(msgs, bytes = EXTRACT_TRANSCRIPT_BYTES) {
     if (!body) continue;
     if (m.role === 'ai' && m.applied) body += `\n[이 수정안은 작업본에 적용됨 — ${m.applied}]`;
     else if (m.role === 'ai' && m.json && !m.pending) body += '\n[이 수정안은 적용되지 않음]';
+    body += askNotes(m);
     const line = `${m.role === 'ai' ? '어시스턴트' : '제작자'}: ${body}`;
     const b = byteLen(line);
     if (lines.length && used + b > bytes) break;
@@ -5297,9 +4993,9 @@ function extractRules(blank) {
     '- 대화에 없는 내용을 지어내지 마세요. 애매하면 넣지 말고 note에 적으세요.',
     ...(blank ? [] : [
       '- 항목마다 왜 넣는지 한 줄 — 최상위 `"reasons": { "섹션:id": "이유" }` (섹션은 vars/derived/checks/events/randomEvents/directives/actions/allow).',
-      '- 패치로 못 다루는 것(상태창·onTurn·setup·meta와 기능 지도의 시스템 기능)은 JSON에 넣지 마세요 — `shop` 같은 키를 쓰면 패치 전체가 거부됩니다. 그 기능의 준비물(지갑·목록 변수 등)만 패치에 넣고, 나머지는 note에 "어느 탭에서 어떻게"로 적으세요.',
+      '- 패치로 못 다루는 것(상태창·onTurn·setup·meta와 기능 지도의 시스템 기능)은 JSON에 넣지 마세요 — `shop` 같은 키를 쓰면 패치 전체가 거부됩니다. 그 기능의 준비물(지갑·목록 변수 등)만 패치에 넣고, 기능 자체는 최상위 `"asks"`로 그 기능의 AI에게 맡기세요 (쓰는 법은 아래 「준비와 안내」). "아직 안 함" 표식이 붙은 맡길 일은 다시 내도 됩니다.',
     ]),
-    '- 반영할 것이 없으면 add/update/remove 없이 `{"note": "이유"}` 하나만.',
+    `- 반영할 것이 없으면 add/update/remove${blank ? '' : '/asks'} 없이 \`{"note": "이유"}\` 하나만.`,
     '- 출력은 **JSON 하나**(코드펜스 가능)이고 그 앞뒤에 다른 말을 쓰지 마세요. 최상위 `"note"`에 반영 안 한 것·확인할 것을 적으세요.',
     '',
   ];
@@ -5311,8 +5007,8 @@ function buildExtractRequest(schema, msgs, instruction, botCtxText, workLog = nu
   const extra = String(instruction || '').trim();
   const request = '아래 <대화>에서 작업본에 반영하기로 합의된 것 전부' + (extra ? ` — 특히: ${extra}` : '');
   const spec = blank
-    ? buildSchemaSpecPrompt('business', true, { request, botCtx: botCtxText })
-    : buildPatchExportPrompt(schema, { request, botCtx: botCtxText, notes: false, talk: `${chatTranscript(msgs)}\n${extra}` });
+    ? buildSchemaSpecPrompt('business', false, { request, botCtx: botCtxText })
+    : buildPatchExportPrompt(schema, { request, botCtx: botCtxText, notes: false, asks: true, talk: `${chatTranscript(msgs)}\n${extra}` });
   const system = notesLines(schema).join('\n') + (notesLines(schema).length ? '\n' : '') + extractRules(blank).join('\n') + '\n' + spec + workLogPromptText(workLog);
   const user = ['<대화>', chatTranscript(msgs) || '(대화 없음)', '</대화>', '',
     extra ? `제작자의 추가 요청: ${extra}` : null,
@@ -5331,9 +5027,11 @@ function splitProposal(jsonText) {
     for (const [k, v] of Object.entries(obj.reasons)) if (typeof v === 'string' && v.trim()) reasons[String(k).trim()] = clipText(v, 200);
   }
   const note = typeof obj.note === 'string' ? clipText(obj.note, 600) : '';
-  const body = { ...obj }; delete body.reasons; delete body.note;
+  const asks = sanitizeAsks(obj.asks);   // v1.57.0
+  const body = { ...obj }; delete body.reasons; delete body.note; delete body.asks;
+  for (const op of ['add', 'update', 'remove']) if (body[op] && typeof body[op] === 'object' && !Object.keys(body[op]).length) delete body[op];   // 맡길 일만 있는 답이 빈 칸을 달고 온다
   const empty = !Object.keys(body).filter((k) => k !== 'patchVersion').length;
-  return { ok: true, reasons, note, body: empty ? null : body };
+  return { ok: true, reasons, note, asks, body: empty ? null : body };
 }
 
 /** 제안 상자의 체크대로 패치를 자른다 — picks['add:vars:hp'] === false 면 뺀다. remove는 체크한 것만(기본 해제) */
@@ -5365,7 +5063,7 @@ function sanitizeChatMsgs(list, max = CHAT_PERSIST_MSGS) {
   return list.filter((m) => m && typeof m === 'object' && (m.role === 'user' || m.role === 'ai') && typeof m.text === 'string' && m.text)
     .slice(-max).map((m) => ({ role: m.role, text: m.text.slice(0, 20000), ts: Number(m.ts) || 0,
       ...(typeof m.applied === 'string' && m.applied ? { applied: clipText(m.applied, 200) } : {}),
-      ...(m.kind === 'extract' ? { kind: 'extract' } : {}) }));
+      ...(m.kind === 'extract' ? { kind: 'extract' } : {}), ...(sanitizeAsks(m.asks).length ? { asks: sanitizeAsks(m.asks) } : {}) }));
 }
 function sanitizeChats(raw) {
   const o = raw && typeof raw === 'object' ? raw : {};
@@ -5658,9 +5356,14 @@ function varReferenceIndex(schema) {
   add(schema.calendar?.list, '달력', '일정 목록');
   ex(schema.board?.when, '보드', 'when');
   ex(schema.messenger?.when, '메신저', 'when');
+  for (const r of Array.isArray(schema.vn?.bgm) ? schema.vn.bgm : []) ex(r?.when, 'VN 무대', '배경음악');   // v1.46.0
+  for (const g of Array.isArray(schema.vn?.guide) ? schema.vn.guide : []) { ex(g?.when, 'VN 무대', '게임 방법'); for (const k of ['text', 'img', 'cue']) tpl(g?.[k], 'VN 무대', '게임 방법'); }   // v1.50.0
+  tpl(schema.statusUI?.startTemplate, '상태창', '시작 화면'); tpl(schema.statusUI?.startText, '상태창', '시작 화면');
+  streamRefs(schema.stream, { ex: (e, what) => ex(e, '라이브 방송', what), tpl: (t, what) => tpl(t, '라이브 방송', what), set: (id, what) => add(id, '라이브 방송', what) });
   if (schema.messenger) {
     add(schema.messenger.contactsVar, '메신저', '연락처 목록');
     add(schema.messenger.notesVar, '메신저', '인물 변화 목록');
+    msgrRefs(schema.messenger, { ex: (e, what) => ex(e, '메신저', what), tpl: (t, what) => tpl(t, '메신저', what), set: (id, what) => add(id, '메신저', what) });
   }
   if (schema.shop) {
     add(schema.shop.currency, '상점', '지갑'); add(schema.shop.buyTo, '상점', '구매 목록');
@@ -5732,6 +5435,15 @@ function idsUsedElsewhere(schema) {
 // 검증을 통과할 때만 적용한다.
 
 /** 식이 지울 id를 건드리나 (토큰 기반 — 문자열 리터럴 안의 같은 낱말에 안 속는다) */
+/** 정해 둔 방(messenger.rooms · notices · people)이 식 · 글 · 효과로 쓰는 자리를 차례로 부른다 (v1.41.0) */
+function msgrRefs(M, { ex, tpl, set }) {
+  const list = (x) => (Array.isArray(x) ? x : []).filter((o) => o && typeof o === 'object');
+  tpl(M.context, '답장 요청에 붙는 지금');
+  for (const r of list(M.rooms)) { const at = `방 '${r.label || r.id}'`; ex(r.when, at); tpl(r.sub, at); for (const m of list(r.members)) ex(m.when, at); }
+  for (const n of list(M.notices)) { const at = `알림 '${n.id}'`; ex(n.when, at); ex(n.key, at); tpl(n.title, at); tpl(n.text, at); }
+  for (const [name, p] of Object.entries(M.people && typeof M.people === 'object' ? M.people : {})) { const at = `'${name}'의 답장 설정`; tpl(p?.now, at); tpl(p?.status, at); ex(p?.away?.when, at); tpl(p?.away?.say, at); for (const f of list(p?.onTalk)) { set(f.set, at); ex(f.expr, at); } }
+}
+
 function exprHits(expr, doomed) {
   if (typeof expr !== 'string' || !expr.trim()) return false;
   try { return referencedVars(expr).some((id) => doomed.has(id)); } catch { return false; }
@@ -6021,6 +5733,15 @@ function planVarPurge(schema0, rootIds) {
   if (schema.messenger && typeof schema.messenger === 'object') {
     dropWhen(schema.messenger, 'when', '메신저', '여는 조건');
     for (const [k, nm] of [['contactsVar', '연락처 목록'], ['notesVar', '인물 변화 목록']]) if (doomed.has(schema.messenger[k])) block('메신저', `${nm} 변수 '${schema.messenger[k]}'`);
+    // 정해 둔 방 (v1.41.0) — 방 · 알림 · 사람이 쓰는 변수는 빼낼 자리가 없다. 먼저 고치게 막는다
+    const used = new Set();
+    msgrRefs(schema.messenger, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
+    for (const what of used) block('메신저', what);
+  }
+  if (schema.stream && typeof schema.stream === 'object') {   // 라이브 방송 (v1.42.0) — 조건 · 돈이 빠지면 방송이 안 선다. 먼저 고치게 막는다
+    const used = new Set();
+    streamRefs(schema.stream, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
+    for (const what of used) block('라이브 방송', what);
   }
   if (schema.questBoard && typeof schema.questBoard === 'object') {
     const Q = schema.questBoard;
@@ -6162,6 +5883,11 @@ const TAB_SLICES = {
   // 시간(v1.0 #7) — time 객체 통째 교체. 일반 패치는 계속 금지 (예약 이름·달력 전환 위험)
   // 지만 탭 왕복은 [시간] 탭 손편집과 같은 위험 수준이라 연다 — 요청서가 달력 전환 경고 동봉.
   time: { keys: ['time'], label: '시간' },
+  // VN 무대 · 라이브 방송 (v1.52.0) — 자리는 [에셋 관리자]의 카드. 전엔 AI 창구가 없었다
+  vn: { keys: ['vn'], label: 'VN 무대' },
+  stream: { keys: ['stream'], label: '라이브 방송' },
+  // 시작 화면 (v1.52.0) — statusUI에서 이 네 칸만. one = 배열이 아니라 값 하나, part = [상태창]과 절을 나눠 쥔다(서로의 칸은 안 건드린다)
+  start: { keys: ['statusUI'], sub: 'startTemplate', subOpt: ['startText', 'start', 'panels'], one: true, part: true, label: '시작 화면' },
 };
 
 // 직결 생성 입력칸의 예시 문구 — 여기 쓴 내용이 요청서의 '내가 원하는 것'에 그대로 들어간다.
@@ -6185,6 +5911,9 @@ const TAB_WANT_PH = {
   secrets: '예: 동료 리나의 정체 — 호감 60에 사정을, 편지를 찾으면 전모를',
   fronts: '예: 신전의 암투 — 한 달 방치하면 성녀가 이단 심문에 회부, 그 전엔 구호소가 닫히는 징후만',
   time: '예: 현대 서울, 3월 개학 아침 시작 — 분 시계 + 요일·계절 노출',
+  vn: '예: 배경은 bg.home.day · bg.home.night, 인물은 ann · bell — 놀란 표정에 톡 튀기, 비 오면 비',
+  stream: '예: 앤이 저녁마다 방송 — 시청자는 단골 위주 반말, 나는 운영자로 채팅만',
+  start: '예: 난이도 셋과 첫 인물을 고르고 시작 — 따뜻한 나무 간판 느낌',
 };
 
 /**
@@ -6221,6 +5950,9 @@ function tabItemCounts(schema, tabKey) {
   else if (tabKey === 'quest') { if (schema.questBoard) out.push(['questBoard', 1]); }
   else if (tabKey === 'map') { push('map.places', schema.map?.places); push('map.zones', schema.map?.zones); push('map.exits', schema.map?.exits); push('map.sheets', schema.map?.sheets); }
   else if (tabKey === 'time') { if (schema.time) out.push(['time', 1]); }
+  else if (tabKey === 'vn') { push('vn.bgm', schema.vn?.bgm); push('vn.guide', schema.vn?.guide); out.push(['이름표', Object.keys(schema.vn?.names || {}).length]); out.push(['장소 낱말', Object.keys(schema.vn?.bg?.places || {}).length]); }
+  else if (tabKey === 'stream') { if (schema.stream) out.push(['stream', 1]); }
+  else if (tabKey === 'start') { if (schema.statusUI?.startTemplate) out.push(['startTemplate', 1]); }
   else if (tabKey === 'scenario') push('scenario.acts', schema.scenario?.acts);
   else if (tabKey === 'secrets') {
     push('secrets', schema.secrets);
@@ -6364,6 +6096,52 @@ const FEATURE_RECIPES = [
     steps: [{ tab: 'fronts', want: '이 봇의 세계에서 유저가 안 보는 사이에도 움직이는 세력을 1~3개 골라 무대 뒤 시계로 짜 주세요. '
       + '방치하면 언제 터지는지를 먼저 정하고, 징후(이유 없이) → 밑작업 → 표면화 순서로 문턱을 잡아 주세요.' }],
   },
+  // ── v1.52.0 — 신기능 카드 다섯. 전엔 달력도 방송도 태블릿도 카드가 없어 [JSON]으로만 시작할 수 있었다 ──
+  {
+    id: 'day_loop', icon: '🌙', label: '하루 마감 · 주간 일정',
+    desc: '하루를 닫는 단추 하나에 정산을 모으고, 사람마다 이번 주 할 일을 정하는 판을 더해요',
+    needs: (s) => (s.time ? null : '시간 체계가 필요해요 — [시간] 탭에서 먼저 켜 주세요'),
+    steps: [
+      { tab: 'vars', want: '하루 마감과 주간 일정에 쓸 변수를 더해 주세요: 흐른 분 skip_min(int, 0~1440), 일을 맡길 사람마다 담당(enum — 할 일 목록)과 쉬는 날 수(enum "1일" · "2일"), 그날 만든 것이 쌓일 재고 숫자. 알맞은 변수가 이미 있으면 그대로 두세요.' },
+      { tab: 'actions', want: '하루를 닫는 액션을 하나 만들어 주세요(dayClose: true). 다음 날 아침 7시로 가고, 날마다의 정산(생산 · 소모)을 전부 이 액션의 effects에 모아 주세요. 이미 하루를 닫는 액션이 있으면 거기에 dayClose를 켜고 다듬어 주세요. 담당에 따른 생산은 담당 변수의 값으로 셈하고, 아직 없는 today_ 이름은 쓰지 마세요.' },
+      { tab: 'calendar', want: '사람별 배정(schedule.crew)으로 주간 일정을 만들고, 정산날과 빨리 가기까지 넣어 주세요. 멈춤 조건에는 그냥 지나가면 안 되는 위기를 적어 주세요.' },
+    ],
+  },
+  {
+    id: 'tablet', icon: '📟', label: '태블릿',
+    desc: '할 일이 뜨는 홈 화면과 장부 · 가게 · 일정 앱이 담긴 팝업',
+    needs: (s) => ((s.vars || []).length >= 2 ? null : '보여 줄 변수가 2개 이상 있어야 해요 — [변수] 탭에서 먼저'),
+    steps: [
+      { tab: 'actions', want: '태블릿의 장부 앱에서 누를 단추를 만들어 주세요: 팔기 · 갚기 · 내기처럼 장부만 바뀌는 일을 즉시 처리(instant: true) 액션으로 두세 개. 지금 있는 변수로만 만들고, 이미 그런 액션이 있으면 instant만 켜 주세요. 다른 액션은 원문 그대로 두세요.' },
+      { tab: 'party', want: '보기 방식을 태블릿(nav: "apps")으로 해서 홈(윗줄 글 · 할 일)과 앱 네다섯 개를 만들어 주세요. 앱마다 무엇을 하는 곳인지 한 줄을 적고, 못 하는 단추에는 까닭이 보이게 해 주세요. 주간 일정이나 지도가 있으면 앱으로 넣어 주세요. 이미 있는 편성 탭은 앱으로 옮겨 그대로 살려 주세요.' },
+    ],
+  },
+  {
+    id: 'vn_stage', icon: '🎬', label: 'VN 무대', blank: true, prep: 'pack',   // 빈 봇에도 뜨고, 그림 팩이 없으면 카드의 이름에서 만든다 (v1.56.0)
+    desc: '응답을 그림 화면과 대사창으로 — 배경 · 이름표 · 움직임',
+    needs: () => null,
+    steps: [{ tab: 'vn', want: 'VN 무대를 켜고 인물 이름표와 배경 낱말 표를 만들어 주세요. 그림 이름 목록에 배경(bg.…)이 있으면 장소를 빠짐없이 표에 적고, 장소 이름을 안 알려 줬으면 낱말의 뜻을 옮겨 지어 주세요. 숨쉬기와 등장을 켜고, 표정 효과는 가진 표정 가운데 가끔 나오는 것에만 걸고, 없으면 비워 주세요.' }],
+  },
+  {
+    id: 'start_screen', icon: '🚪', label: '시작 화면',
+    desc: '새 채팅을 열면 난이도나 첫 설정을 고르고 시작해요',
+    needs: (s) => (s.time ? null : '시작하기 전인지 날짜로 확인해서, 시간 체계가 필요해요 — [시간] 탭에서 먼저 켜 주세요'),
+    steps: [
+      { tab: 'vars', want: '시작 화면에 쓸 변수를 더해 주세요: 시작했는지 started(bool, 처음엔 false, quiet: true), 고를 것(난이도 등)의 enum. 그리고 파생 변수 prep("시작 전") = elapsed == 0 and not started. 알맞은 것이 있으면 그대로 두세요.' },
+      { tab: 'rules', want: 'onTurn 맨 앞에 started를 true로 만드는 줄을 하나 더해 주세요(첫 응답이 끝나면 시작한 것). 나머지 규칙은 원문 그대로 두세요.' },
+      { tab: 'actions', want: '시작 화면에서 고르는 단추를 만들어 주세요: 고를 값마다 즉시 처리(instant: true) 액션 하나, when은 prep, 효과는 그 enum과 시작 자원을 정하는 것. 다른 액션은 원문 그대로 두세요.' },
+      { tab: 'start', want: '방금 만든 단추로 시작 화면을 만들어 주세요. 고른 것이 표시되고, 고르면 무엇이 달라지는지 한 줄씩 보이게 해 주세요.' },
+    ],
+  },
+  {
+    id: 'talk_rooms', icon: '💬', label: '톡방',
+    desc: '태블릿 안의 톡 앱 — 정해 둔 사람과의 방, 시스템이 보내는 알림',
+    needs: (s) => (s.party?.nav === 'apps' ? null : '태블릿이 먼저 있어야 해요 — 위의 태블릿 카드부터 만들어 주세요'),
+    steps: [
+      { tab: 'msgr', want: '정해 둔 방(messenger.rooms)으로 톡방을 만들어 주세요: 주요 인물마다 방 하나, 알림 전용 방 하나, 꼭 챙길 일의 알림 두세 개, 사람마다 톡 말투와 자리 비움. 먼저 오는 연락은 드물게(firstChance 0.04, cooldown 20).' },
+      { tab: 'party', want: '태블릿에 톡방 앱(panel: "messenger") 하나를 더해 주세요. 나머지 앱과 홈은 원문 그대로 두세요.' },
+    ],
+  },
 ];
 
 /**
@@ -6396,16 +6174,34 @@ function tabItemIds(schema, tabKey) {
     if (Array.isArray(P.tabs)) add('탭', P.tabs);
     add('슬롯', tabs.flatMap((t) => (Array.isArray(t?.slots) ? t.slots : [])), 'var');
     add('업그레이드', tabs.flatMap((t) => (Array.isArray(t?.items) ? t.items : [])), 'var');
+    if (P.home) out.push('태블릿 홈');
+  } else if (tabKey === 'msgr') {   // 정해 둔 톡방 (v1.52.0) — AI가 방이나 알림을 빠뜨리면 넣기 전에 알린다
+    add('방', schema.messenger?.rooms); add('알림', schema.messenger?.notices);
+    Object.keys(schema.messenger?.people || {}).forEach((k) => out.push(`톡 상대 ${k}`));
   } else if (tabKey === 'calendar') {
     add('기념일', schema.calendar?.marks, 'label');
     // 일정 목록 연결은 스칼라지만 잃어버리면 등록 기능이 통째로 죽는다 — 신원으로 취급해 지킨다
     if (schema.calendar?.list) out.push(`일정 목록 ${schema.calendar.list}`);
+    if (schema.schedule) { out.push('주간 일정'); add('배정', schema.schedule.crew); if (schema.schedule.fastForward) out.push('빨리 가기'); }   // v1.52.0
   } else if (tabKey === 'secrets') {
     (schema.secrets || []).forEach((s, i) => out.push(`비밀 ${s?.label || s?.about || s?.id || `#${i + 1}`}`));
   } else if (tabKey === 'sheets') {
     ((schema.sheets && schema.sheets.items) || []).forEach((it, i) => out.push(`시트 ${it?.id || `#${i + 1}`}`));
   } else if (tabKey === 'fronts') {
     (schema.fronts || []).forEach((f, i) => out.push(`진영 ${f?.label || f?.about || f?.id || `#${i + 1}`}`));
+  } else if (tabKey === 'vn') {
+    Object.keys(schema.vn?.bg?.places || {}).forEach((k) => out.push(`장소 ${k}`));
+    Object.keys(schema.vn?.names || {}).forEach((k) => out.push(`이름표 ${k}`));
+    add('곡', schema.vn?.bgm, 'name');
+    (schema.vn?.guide || []).forEach((_, i) => out.push(`게임 방법 ${i + 1}번째 장면`));
+    if (schema.vn?.css) out.push('무대 CSS');
+  } else if (tabKey === 'map') {   // v1.57.1 — 단추 하나로 맡기게 되면서, AI가 몇 곳만 돌려주면 나머지가 말없이 사라질 수 있다
+    for (const S of [schema.map, ...(Array.isArray(schema.map?.sheets) ? schema.map.sheets : [])]) { add('장소', S?.places, 'name'); add('구역', S?.zones, 'label'); add('이정표', S?.exits, 'label'); }
+    add('지도 장', schema.map?.sheets, 'label');
+  } else if (tabKey === 'shop') {
+    add('상점', schema.shops, 'label');
+  } else if (tabKey === 'stream') {
+    for (const [k, n] of [['gift', '시청자 후원'], ['send', '내가 보내기'], ['css', '방송 CSS']]) if (schema.stream?.[k]) out.push(n);
   } else if (tabKey === 'scenario') {
     (schema.scenario?.acts || []).forEach((a, i) => out.push(`막 ${a?.label || a?.id || `#${i + 1}`}`));
   } else if (tabKey === 'rules') {
@@ -6445,7 +6241,7 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
     current.commands = (schema.vars || []).filter((v) => v[slice.merge])
       .map((v) => ({ var: v.id, cmd: v[slice.merge] }));
   } else if (slice.sub) {
-    current[slice.sub] = schema[slice.keys[0]]?.[slice.sub] ?? [];
+    current[slice.sub] = schema[slice.keys[0]]?.[slice.sub] ?? (slice.one ? '' : []);
     // 곁딸린 스칼라(상태창 layout 등) — 있으면 같이 보여줘야 AI가 현 상태를 알고 고른다
     for (const k of slice.subOpt ?? []) {
       const v = schema[slice.keys[0]]?.[k];
@@ -6697,9 +6493,10 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '');
   } else if (tabKey === 'party') {
     body.push('## 편성표 규격', ...SCHEMA_PARTY_RULES, '',
+      `## ${specTitle('tablet')} — 태블릿 · 앱 · 할 일을 부탁받았거나 지금 \`nav\`가 "apps"면 이쪽 규격으로`, ...specOf('tablet'), '',
       '## 이미 있는 액션 — 탭의 `actions`는 이 id만 참조할 수 있습니다',
       (schema.actions || []).length
-        ? (schema.actions).map((a) => `- \`${a.id}\` ${a.label ?? ''}`).join('\n')
+        ? (schema.actions).map((a) => `- \`${a.id}\` ${a.label ?? ''}${a.instant === true ? ' (즉시)' : ''}${a.dayClose === true ? ' (하루 닫기)' : ''}`).join('\n')
         : '(없음 — actions 참조를 넣지 마세요. 시설 버튼이 필요하면 JSON 대신 그 사실을 알려주세요)',
       '',
       '## ⚠ portraits(초상)·css가 이미 있으면 원문 그대로 옮겨 담으세요',
@@ -6740,6 +6537,10 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
     const tcal = timeConfig(schema);
     const listVars = (schema.vars || []).filter((v) => v.type === 'list');
     body.push('## 달력 규격', ...SCHEMA_CALENDAR_RULES, '',
+      `## ${specTitle('schedule')} — 사람마다 일을 맡기거나 빨리 가기를 부탁받았으면`,
+      '- 이 탭은 `calendar`(기념일 · 약속)와 `schedule`(주간 일정)을 함께 맡습니다. **부탁받은 쪽만** 만들고, 이미 있는 다른 쪽은 원문 그대로 옮겨 담으세요.', ...specOf('schedule'), '',
+      `- 하루 닫기 액션: ${(schema.actions || []).filter((a) => a && a.dayClose === true).map((a) => `\`${a.id}\``).join(' ') || '(없음 — 빨리 가기는 넣지 말고, [액션] 탭에서 하루 닫기를 먼저 만들라고 알려 주세요)'}`,
+      `- 고를 일로 쓸 enum 변수: ${(schema.vars || []).filter((v) => v && v.type === 'enum').map((v) => `\`${v.id}\`(${(v.enum || []).slice(0, 8).join('·')})`).join(' ') || '(없음 — [변수] 탭에서 먼저)'}`, '',
       '## 이미 있는 목록 변수 — `list`(일정 등록용)는 이 중에서만 고를 수 있습니다',
       listVars.length
         ? listVars.map((v) => `- \`${v.id}\` ${v.label ?? ''}`).join('\n')
@@ -6776,7 +6577,7 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '');
   } else if (tabKey === 'msgr') {
     const lists3 = (schema.vars || []).filter((v) => v.type === 'list');
-    body.push('## 메신저 규격', ...SCHEMA_MSGR_RULES, '',
+    body.push('## 메신저 규격', ...SCHEMA_MSGR_RULES, ...specOf('rooms'), '',
       '## 이미 있는 변수 — contactsVar/notesVar는 목록에서만 고를 수 있습니다',
       `- 목록: ${lists3.map((v) => `\`${v.id}\``).join(' ') || '(없음)'}`,
       '',
@@ -6865,6 +6666,7 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '- `weekdays` / `seasons`: 요일·계절 이름 배열 (선택 — 세계관 고유 이름 가능).',
       '- `expose`: 조건식·상태창에서 쓸 노출 이름 선택 (date/clock/weekday/season/year/month/dom/hour/minute/elapsed).',
       '- `pins` (v1.9.11): 시간 고정표 — [{ "action": "액션id" 또는 "mentions": ["수업"], "min": 50, "mode": "set"|"add" }]. 기본은 보조가 장면을 읽고 시간을 추정하고, 여기 적은 행동·낱말이 걸린 턴만 사람이 정한 값이 이깁니다 (set은 추정을 버림, add는 얹음). skip_day는 안 건드립니다.',
+      '- `byAction` (v1.54.0): true면, 효과가 skip_min·skip_day를 정한 액션을 누른 전송에서 보조가 시간을 또 보태지 않습니다. 가기·수색처럼 시간이 정해진 버튼이 있는 봇이면 켜세요.',
       '- 시간이 켜져 있으면 조건식·onTurn에서 `turn_min`·`turn_hour`·`turn_day`(이번 정산에서 흐른 시간)를 읽을 수 있습니다 — 시간당 소모는 `hunger - turn_hour * 5`처럼. 응답 횟수가 아니라 흐른 시간에 비례하니 대화만 한 턴은 0입니다.',
       '',
       '## ⚠ 진행 중인 봇의 달력을 바꾸지 마세요',
@@ -6880,6 +6682,29 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '```',
       '⚠ explicit 진행이면 skip_day/skip_min **변수**(vars 절)가 시간 입구입니다 — 이 창구는 time 섹션만 다루니, 그 변수가 없다면 [변수] 탭에서 따로 만들어야 합니다.',
       '');
+  } else if (tabKey === 'vn' || tabKey === 'stream' || tabKey === 'start') {   // v1.52.0 — 전엔 AI 창구가 없던 셋
+    const names = Array.isArray(opts.assetNames) ? opts.assetNames : [];
+    if (tabKey === 'stream') body.push('## 라이브 방송 규격', ...SCHEMA_STREAM_RULES, ...specOf('stream'), '');
+    else body.push(`## ${specTitle(tabKey)}`, ...specOf(tabKey), '');
+    if (tabKey === 'vn') {
+      const places = (schema.map?.places || []).map((x) => x && x.name).filter(Boolean);
+      body.push('## 이 봇의 재료',
+        `- 그림 팩: ${(schema.assets?.packs || []).map((x) => `\`${x.id}\`(${(x.slots || []).map((s) => `${s.label || s.id}: ${(s.values || []).slice(0, 60).join(' · ')}`).join(' / ')})`).join(', ') || '(없음)'}`,
+        ...(!schema.time && names.some((n) => /^bg[._].*[._](night|dawn|evening|sunset|dusk)\b/i.test(n)) ? ['- 시간이 붙은 배경(`bg.lake.night`)이 있으니 `pattern`은 `bg.{place}.{time}`으로 하고, 장소 표에는 시간을 뺀 낱말(`lake`)만 적으세요. `forest.night` 같은 것을 장소로 만들지 마세요. 시간 체계는 아직 없지만 **이 창구가 넣을 때 편집기가 시계와 `times`를 같이 만듭니다**.'] : []),
+        '- 표정 효과(`fx.mood` · `fx.sound`)에는 위 그림 팩에 있는 표정만 적으세요. 가끔 나오는 표정이 없으면 비워 둡니다.',
+        ...(places.length ? [`- 지도의 장소 이름 (\`places\`의 왼쪽은 이 이름 그대로): ${places.slice(0, 40).join(' · ')}`] : []),
+        `- 카드에 있는 배경 · 소리 이름: ${names.filter((n) => /^(bg|bgm|se)[._]/i.test(n)).slice(0, 160).join(' · ') || '(목록을 못 읽었습니다 — 유저가 적어 준 이름만 쓰고, 없으면 그 칸을 비우세요)'}`, '');
+    }
+    if (tabKey === 'vn' || tabKey === 'stream') body.push('## 이미 있는 액션 — `actions`는 이 id만', (schema.actions || []).map((a) => `- \`${a.id}\` ${a.label ?? ''}`).join('\n') || '(없음)', '',
+      '## ⚠ css가 이미 있으면 원문 그대로 옮겨 담으세요', '');
+    if (tabKey === 'start') {
+      const inst = (schema.actions || []).filter((a) => a && a.instant === true);
+      body.push('## 이 창구가 맡는 것',
+        '- 출력은 `startTemplate`(HTML 글 하나) · `startText` · `start: true` · `panels: true` 네 칸뿐입니다. 위 예제의 `derived` · `rules` · `actions` · `vn`은 **다른 탭의 일**이니 여기에 넣지 마세요.',
+        '## 고르는 단추로 쓸 수 있는 액션 — `sim-hitact-` 뒤에는 이 id만',
+        inst.length ? inst.map((a) => `- \`${a.id}\` ${a.label ?? ''}${a.when ? ` (쓸 수 있을 때: \`${a.when}\`)` : ''}`).join('\n') : '(즉시 처리 액션이 없습니다 — 고르는 단추 없이 소개 글과 [시작]만 만들고, 고르게 하려면 [액션] 탭에서 먼저 만들라고 알려 주세요)',
+        `- 게임 방법 장면(\`vn.guide\`): ${schema.vn?.on === true && schema.vn.guide?.length ? `${schema.vn.guide.length}장 있음 — [게임 방법] 단추를 넣으세요` : '없음 — [게임 방법] 단추를 넣지 마세요'}`, '');
+    }
   } else if (tabKey === 'scenario') {
     body.push('## 시나리오 규격', ...SCHEMA_SCENARIO_RULES, '',
       '## 쓰는 순서 — 이 순서로 생각하면 좋은 시나리오가 나옵니다',
@@ -6969,6 +6794,7 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '- `mode`: `"oneshot"`(누른 턴에 1회) 또는 `"hold"`(끌 때까지 매 턴)',
       '- `when`: 사용 조건. 거짓이면 버튼이 잠깁니다(생략하면 항상 가능)',
       '- `cooldown`: 재사용까지 기다릴 턴 수',
+      '', `## ${specTitle('close')}`, ...specOf('close'),
       '');
   }
 
@@ -7051,9 +6877,10 @@ function pickTabFragment(tabKey, frag, schema) {
   // { presets: [...] }와 { setup: { presets: [...] } } 둘 다 온다.
   if (slice.sub) {
     const host = slice.keys[0];
-    const arr = Array.isArray(frag[slice.sub]) ? frag[slice.sub]
-      : Array.isArray(frag[host]?.[slice.sub]) ? frag[host][slice.sub] : null;
-    if (!arr) throw new Error(`"${slice.sub}" 배열이 없습니다`);
+    const fits = slice.one ? (x) => typeof x === 'string' && !!x.trim() : Array.isArray;   // one — 글 하나 (시작 화면 v1.52.0)
+    const arr = fits(frag[slice.sub]) ? frag[slice.sub]
+      : fits(frag[host]?.[slice.sub]) ? frag[host][slice.sub] : null;
+    if (!arr) throw new Error(`"${slice.sub}" ${slice.one ? '글이' : '배열이'} 없습니다`);
     const next = { ...(schema?.[host] ?? {}), [slice.sub]: arr };
     // 곁딸린 스칼라는 준 것만 반영한다 — 빠뜨렸다고 기존 설정을 지우면 그게 손실이다
     for (const k of slice.subOpt ?? []) {
@@ -7153,13 +6980,18 @@ function changeVarType(v, newType) {
 // 알려진 이미지 확장자만 뗀다 — 일반 꼬리 규칙(\.[a-z0-9]+$)은 'Nakano_Miku.default'의
 // .default까지 확장자로 착각해 진짜 이름을 깎는다 (v0.83.2 실사고. party matchAssetName과 같은 목록)
 
+// 배경 · 음악 · 효과음은 인물이 아니다 (v1.55.1) — 그림을 다 올린 뒤 누르면 'bg.lake.night'의 bg가 인물 칸에 들어갔다. 그것뿐인 카드면 전처럼 읽는다
+const ASIDE_RE = /^(?:bg|bgm|se)[._\- ]/i;
+
 function detectSlotsFromNames(names) {
   // 확장자는 떼고 본다 (v1.4.1) — 리수 버전따라 이름에 .webp가 붙어 와서 감지 어휘를
   // 오염시키고("Smile.webp") '.'가 구분자로 오인되던 실사고 (유저 제보: "이상하게 짤림")
   // 끝 번호도 뗀다 (v1.27.2) — 'azki.nude.determined.2'의 2는 칸이 아니라 같은 감정 그림의 몇 번째 장이다.
   // 칸으로 두면 AI가 번호까지 골라 없는 번호를 부른다. 번호 없는 이름으로 부르면 리수가 그 번호들 중에서 고른다.
   let numbered = 0;
-  const clean = [...new Set((names || []).map((n) => {
+  const all = names || [], cast = all.filter((n) => !ASIDE_RE.test(String(n).trim()));
+  const use = cast.length ? cast : all, aside = all.length - use.length;
+  const clean = [...new Set(use.map((n) => {
     const s = stripImgExt(String(n).trim());
     const v = s ? variantOf(s) : null;
     if (v) { numbered++; return v.base; }
@@ -7181,17 +7013,20 @@ function detectSlotsFromNames(names) {
     const values = [...new Set(rows.map((r) => r[c]).filter((v) => v != null))];
     cols.push({ values, optional: c >= minCols });
   }
-  return { sep, cols, covered: rows.length, total: clean.length, numbered };
+  return { sep, cols, covered: rows.length, total: clean.length, numbered, aside };
 }
 
 // 감지 결과 → 팩 초안. 칸 이름은 관례 추정(0=인물, 1=감정)이고 사람이 고친다.
+// 없는 표정 대신 쓸 표정 (v1.56.0) — 평온한 얼굴이 있으면 감정 칸의 폴백으로 적어 둔다
+const CALM_RE = /^(?:default|neutral|normal|base|calm|기본|평온|무표정)$/i;
 function packDraftFromDetect(det, packId) {
   const ids = ['who', 'emo'], labels = ['인물', '감정'];
+  const calm = (c, i) => (i ? c.values.find((v) => CALM_RE.test(v)) : null);
   return {
     id: packId, source: '자동 감지', sep: det.sep, format: '<img="{name}">',
     slots: det.cols.map((c, i) => ({
       id: ids[i] ?? 'slot' + (i + 1), label: labels[i] ?? '칸 ' + (i + 1),
-      values: c.values, ...(c.optional ? { optional: true } : {}),
+      values: c.values, ...(c.optional ? { optional: true } : {}), ...(calm(c, i) ? { fallback: calm(c, i) } : {}),
     })),
   };
 }
@@ -7361,7 +7196,7 @@ function colorBuilder(it, varId, rerender) {
       swatchPicker(spec.solid, (c) => write({ ...spec, solid: c }))));
   } else if (spec.mode === 'threshold') {
     box.appendChild(h('div', { class: 'sce-row' },
-      pair('기준', bindInput(spec.value, (x) => write({ ...spec, value: Number(x) || 0 }), { cls: 'sce-w-s' })),
+      pair('기준', bindInput(spec.value, (x) => write({ ...spec, value: readNum(x) ?? 0 }), { cls: 'sce-w-s' })),
       bindSelect(spec.kind, [['pct', '% (최대 대비)'], ['abs', '값 이하']], (k) => write({ ...spec, kind: k })),
     ));
     box.appendChild(h('div', { class: 'sce-row' },
@@ -7420,7 +7255,7 @@ function sampleEffectRow(schema, ef, gripEl, rerender, cls = 'sce-row') {
   const wrap = h('div', { class: `${cls} sce-effect-sample`, title: '후보 풀에서 N개를 중복 없이 뽑아 목록 변수에 넣는다 — 이름은 풀에 있는 것만, 난수는 엔진' });
   wrap.appendChild(h('span', {}, '🎲'));
   wrap.appendChild(pair('어디서', bindSelect(ef.sample, srcOpts.length ? srcOpts : [['', '(풀·목록 없음)']], (v) => { ef.sample = v; rerender(); }), '후보 풀([변수] 탭 🎲 후보 풀) 또는 목록 변수'));
-  wrap.appendChild(pair('몇 개', bindInput(ef.n ?? '', (x) => { const t = x.trim(); ef.n = /^\d+$/.test(t) ? Number(t) : t; rerender(); }, { cls: 'sce-w-s', ph: '4' }), '숫자 또는 식 (예: 4, count(residents) - 1)'));
+  wrap.appendChild(pair('몇 개', bindInput(ef.n ?? '', (x) => { ef.n = readCalc(x) ?? ''; rerender(); }, { cls: 'sce-w-s', ph: '4' }), '숫자 또는 식 (예: 4, count(residents) - 1)'));
   wrap.appendChild(pair('어디로', bindSelect(ef.into, listOpts.length ? listOpts : [['', '(목록 변수 없음)']], (v) => { ef.into = v; rerender(); }), '뽑힌 이름이 들어갈 목록 변수 — 덧붙임이 아니면 통째로 새 명단'));
   wrap.appendChild(pair('대표', bindSelect(ef.leader ?? '', leadOpts, (v) => { if (v) ef.leader = v; else delete ef.leader; rerender(); }), '첫 당첨 이름을 넣을 text/enum 변수 — 리더·첫 대상'));
   wrap.appendChild(pair('빼고', bindSelect(ef.exclude ?? '', [['', '(없음)'], ...listOpts], (v) => { if (v) ef.exclude = v; else delete ef.exclude; rerender(); }), '이 목록에 있는 이름은 안 뽑는다'));
@@ -7440,8 +7275,7 @@ const poolItemLine = (it) => {
 };
 const parsePoolItems = (text) => String(text).split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
   const [name, w, g] = l.split('|').map((x) => x.trim());
-  const it = { name };
-  if (w !== undefined && w !== '' && Number.isFinite(Number(w))) it.weight = Number(w);
+  const it = { name }, n = readNum(w); if (n !== null) it.weight = n;
   if (g) it.group = g;
   return it;
 });
@@ -7451,16 +7285,16 @@ const parsePoolGroups = (text) => {
   for (const l of String(text).split('\n').map((x) => x.trim()).filter(Boolean)) {
     const [g, a, m] = l.split('|').map((x) => x.trim());
     if (!g) continue;
-    const cfg = {};
-    if (a !== undefined && a !== '' && Number.isFinite(Number(a))) cfg.affinity = Number(a);
-    if (m !== undefined && m !== '' && Number.isFinite(Number(m))) cfg.max = Math.floor(Number(m));
+    const cfg = {}, aff = readNum(a), max = whole(m);
+    if (aff !== null) cfg.affinity = aff;
+    if (max !== null) cfg.max = max;
     out[g] = cfg;
   }
   return Object.keys(out).length ? out : undefined;
 };
 function poolsSection(schema, rerender) {
   const pools = poolsOf(schema);
-  const det = h('details', { class: 'sce-fold sce-pools' });
+  const det = h('details', { class: 'sce-fold sce-pools', 'data-sce-validation-path': '$.pools' });
   det.open = poolsFoldOpen; det.addEventListener('toggle', () => { poolsFoldOpen = det.open; });
   det.appendChild(h('summary', {}, `🎲 후보 풀 (${pools.length}) — 추첨 효과가 뽑는 이름 목록`));
   det.appendChild(h('div', { class: 'sce-hint' },
@@ -7468,13 +7302,11 @@ function poolsSection(schema, rerender) {
     + '이름은 풀에 있는 것만, 난수는 엔진이. 한 줄에 하나: 이름 | 가중치 | 그룹 (가중치·그룹은 생략 가능). 그룹 보정은 "그룹 | 같이 뽑힐 배수 | 최대 인원" — 1보다 큰 배수는 '
     + '같은 그룹이 같이 뽑히기 쉽게, 작은 배수는 어렵게, 최대 인원은 상한이에요. 강제 묶음이 아니라 확률 보정이에요.'));
   pools.forEach((p, i) => {
-    const card = h('div', { class: 'sce-pool-card' });
-    const itemsArea = h('textarea', { class: 'sce-pool-items', 'aria-label': `풀 ${p.id} 후보`, placeholder: '아린 | 2 | 경비대\n브란\n세실 | 1 | 상인' });
-    itemsArea.value = (Array.isArray(p.items) ? p.items : []).map(poolItemLine).join('\n');
-    itemsArea.onchange = () => { p.items = parsePoolItems(itemsArea.value); rerender(); };
-    const groupsArea = h('textarea', { class: 'sce-pool-groups', 'aria-label': `풀 ${p.id} 그룹`, placeholder: '경비대 | 1.5 | 2\n상인 | 0.5 |' });
-    groupsArea.value = poolGroupLines(p.groups);
-    groupsArea.onchange = () => { const g = parsePoolGroups(groupsArea.value); if (g) p.groups = g; else delete p.groups; rerender(); };
+    const card = h('div', { class: 'sce-pool-card', 'data-sce-validation-path': `$.pools[${i}]` });
+    const itemsArea = bound(h('textarea', { class: 'sce-pool-items', 'aria-label': `풀 ${p.id} 후보`, placeholder: '아린 | 2 | 경비대\n브란\n세실 | 1 | 상인' }),
+      (Array.isArray(p.items) ? p.items : []).map(poolItemLine).join('\n'), (x) => { p.items = parsePoolItems(x); rerender(); });
+    const groupsArea = bound(h('textarea', { class: 'sce-pool-groups', 'aria-label': `풀 ${p.id} 그룹`, placeholder: '경비대 | 1.5 | 2\n상인 | 0.5 |' }),
+      poolGroupLines(p.groups), (x) => { setOr(p, 'groups', parsePoolGroups(x)); rerender(); });
     card.appendChild(h('div', { class: 'sce-row' },
       pair('풀 ID', bindInput(p.id, (x) => { p.id = x.trim(); rerender(); }, { cls: 'sce-w-m', ph: 'residents_pool' }), '영문 식별자 — 효과의 "어디서"에 뜬다'),
       pair('이름', bindInput(p.label ?? '', (x) => { if (x.trim()) p.label = x.trim(); else delete p.label; rerender(); }, { cls: 'sce-w-m', ph: '마을 주민 후보' })),
@@ -7703,6 +7535,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('button', { class: 'sce-btn sce-mini', type: 'button', onclick: () => { list.forEach((x) => collapsedCards.add(x)); rerender(); } }, '모두 접기'),
       h('button', { class: 'sce-btn sce-mini', type: 'button', onclick: () => { list.forEach((x) => collapsedCards.delete(x)); rerender(); } }, '모두 펼치기')));
   };
+  const setAside = new Map();   // 꺼 둔 것 — 변수 id → { entry, at } · 'm:' + id → 낱말. 다시 켜면 돌아온다. 전엔 실수로 한 번 끄면 한도 · 낱말 · 잠금이 다 사라졌다 (v1.59.0)
   let deletedVariableCard = null;
   let variableMoveFeedback = null; // { item, position, kind } — 다음 렌더에서 한 번 소비
   let createdVariableCard = null;
@@ -7757,10 +7590,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }).catch(() => {});
   }
 
-  const style = h('style', {}, CSS + mapMod.MAP_CSS); // 지도 미리보기 (v1.23.0) — 패널과 같은 기본 모양
+  const style = h('style', {}, CSS + FORM_CSS + tabletMod.TABLET_CSS.replaceAll('#sc-game', '.sce-tabprev') + mapMod.MAP_CSS); // 지도 미리보기 (v1.23.0) — 패널과 같은 기본 모양
   const root = h('div', { class: 'sce' });
   container.appendChild(style);
   container.appendChild(root);
+
+  /** 효과 칸 (v1.53.0) — 효과가 없던 항목은 첫 효과를 더할 때 effects를 만든다. 보기만 해서는 안 바뀐다 */
+  const fxRows = (o, k = 'effects') => { const [l, done] = lateList(o, k); return effectRows(schema, l, done); };
+  /** 없던 목록 — [목록, 고친 뒤 부를 것]. 첫 줄을 더할 때 스키마에 붙인다. 보기만 해도 빈 목록이 생기면 고친 적 없는 판이 「고친 것」이 되고 프로필이 부푼다 (v1.59.0) */
+  function lateList(o, k) { const l = Array.isArray(o[k]) ? o[k] : []; return [l, () => { if (l.length && o[k] !== l) o[k] = l; rerender(); }]; }
+  const forms = makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, schema: () => schema, rerender: () => rerender() });
 
   // 3층(심층 편집)의 탭들 — 진단은 1층(AI에게 맡기기 곁)으로, JSON은 2층(독립 작업대)으로 올라갔다
   const TABS = [
@@ -7768,16 +7607,81 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ['actions', '액션'], ['checks', '판정'], ['time', '시간'], ['setup', '새 시작'], ['ai', 'AI 설정'],
   ];
 
+  let nowJson = JSON.stringify(schema);   // 지금 작업본(글)
   function emit() {
-    if (onChange) onChange(JSON.parse(JSON.stringify(schema)));
+    nowJson = JSON.stringify(schema);
+    if (onChange) onChange(JSON.parse(nowJson));
   }
 
-  function rerender() {
+  // ── 되돌리기 (v1.59.0) ── 통째로 되돌리므로, 넣은 뒤에 손으로 고친 것까지 같이 돌아간다. 그런 것이 있으면 알리고 한 번 더 누르게 한다
+  const undoAt = new WeakMap();   // 되돌릴 사본 → 그것으로 바꾼 직후의 작업본(글)
+  let undoArm = null;             // 한 번 눌러 둔 되돌리기
+  const undoSlots = () => [tabUndo?.before, patchBackup, jsonImportBackup, purgeBackup].filter(Boolean);
+  const cssState = () => { const u = schema.statusUI; return JSON.stringify([u.mode, u.template, u.customCSS, u.templates]); };
+  const undoNow = (b) => (b === cssBackup ? cssState() : bibleUndo.includes(b) ? JSON.stringify(bible) : nowJson);   // 꾸미기는 꾸미기만, 설정집은 설정집만 돌아간다
+  function undoBtn(label, before, back, cls = 'sce-btn', title) {
+    const armed = undoArm === before;
+    return h('button', { class: cls, title, onclick: () => {
+      if (!armed && undoAt.has(before) && undoAt.get(before) !== undoNow(before)) { undoArm = before; render(); return; }
+      undoArm = null; back();
+    } }, armed ? '그 뒤에 고친 것도 같이 돌아가요 — 한 번 더 누르면 되돌려요' : label);
+  }
+
+  // ── 그리다 멈추면 (v1.59.0) ── 모양이 틀린 작업본을 만나면 화면이 통째로 비어, 되돌릴 길까지 없어졌다. 무슨 일인지와 돌아갈 길은 남긴다
+  const goodView = new Map();     // 화면 → 그것이 끝까지 그려진 마지막 작업본(글)
+  let loadedJson = nowJson;       // 편집기에 실은 작업본(글)
+  function drawn(view, make) {
+    try { const el = make(); goodView.set(view, nowJson); return el; }
+    catch (e) {
+      console.log(`[simcore] 편집기 그리기 실패 (${view}):`, e);
+      const back = [goodView.get(view), ...undoSlots().map((s) => JSON.stringify(s)), loadedJson].find((s) => s && s !== nowJson);
+      return h('div', { class: 'sce-block', role: 'alert' },
+        h('div', { class: 'sce-err' }, '이 화면을 그리지 못했어요 — 작업본에 모양이 맞지 않는 곳이 있어요.'),
+        h('div', { class: 'sce-hint' }, `${back ? '되돌리거나, ' : ''}JSON 관리자에서 고쳐 주세요. 채팅에 깔린 것은 그대로예요. (${e.message})`),
+        h('div', { class: 'sce-row' },
+          back ? h('button', { class: 'sce-btn', onclick: () => { schema = JSON.parse(back); rerender(); } }, '↩ 되돌리기') : null,
+          view === 'json' ? null : h('button', { class: 'sce-btn', onclick: toJson }, '🧾 JSON 관리자로')));
+    }
+  }
+  function toJson() {
+    if (floorView && onRequestFloor) { onRequestFloor('json'); return; }   // 호스트가 사이드바와 함께 전환
+    if (floorView) floorView = 'json'; else jsonOpen = true;
+    render();
+  }
+
+  // ── 다른 작업본을 실을 때 (v1.59.0) ── 편집기 하나로 여러 판을 본다. 앞 판에서 기다리던 답 · 확인 상자 · 되돌리기를 남겨 두면 새 판을 덮는다
+  let era = 0, dropNote = null;   // era = 몇 번째 작업본 — 답을 기다리다 돌아온 일이 제 작업본인지 이것으로 본다
+  const MOVED = '\n\n(답을 기다리는 사이 다른 작업본을 열어서 수정안은 담지 않았어요 — 이 작업본에 넣으려면 [정리해서 반영]을 눌러 주세요)';
+  function dropWaiting() {
+    const lost = [(tabGen.busy || askLoading || aiGen.busy || cssGen.busy || assetBusy) && 'AI가 만들던 것', (tabPending || patchPlan || aiFull || jsonImportPreview || purge) && '적용을 기다리던 것',
+      jsonDraftDirty && 'JSON 칸에 쓰던 글', (undoSlots().length || cssBackup) && '되돌리기'].filter(Boolean);
+    era++;
+    for (const g of [tabGen, aiGen, cssGen]) { g.seq++; g.busy = false; }
+    aiGen.note = aiGen.raw = cssGen.note = null; assetBusy = askLoading = false; topAsks = []; topAskNote = '';
+    tabPending = tabUndo = tabAiMsg = featureRun = null; dropChatProposal(); for (const m of chat.msgs) if (m.pending) m.pending = false;
+    patchPlan = patchBackup = patchReport = aiFull = aiFullReport = chatProposal = lastWorkEntry = null; patchChoices = {};
+    jsonDraft = jsonImportPreview = jsonImportBackup = null; jsonDraftDirty = jsonImportApplied = false;
+    purge = purgeDone = purgeBackup = cssBackup = null; deletedVariableCard = deletedCommand = createdVariableCard = createdCommandCard = createdPartySlot = null;
+    diagResult = diagPrev = presetPreview = tplArm = null; trial.result = null; startTplArm = timeChooserOpen = false; setAside.clear(); mapPick = mapSel = null; mapSheet = 'main'; manifestPick = manifestOut = null;
+    goodView.clear();
+    return lost.length ? `다른 작업본을 열어서, 앞에서 하던 것(${lost.join(' · ')})은 비웠어요.` : null;
+  }
+
+  function rerender(now = false) {
     if (destroyed) return;
     normalize();
     emit();
-    render();
+    undoArm = null; for (const s of [...undoSlots(), cssBackup, bibleUndo[bibleUndo.length - 1]]) if (s && !undoAt.has(s)) undoAt.set(s, undoNow(s));
+    if (now === true) paint.now(); else { dropNote = null; render(); }
   }
+
+  /** 새 변수의 빈 id — 검사 보고의 [기본 변수 만들기]도 쓴다 (전엔 변수 탭 안에만 있어 그 단추가 죽어 있었다, v1.59.0) */
+  const nextEditorId = (prefix) => {
+    const used = new Set([...schema.vars, ...schema.derived].map((item) => item?.id).filter(Boolean));
+    let n = 1;
+    while (used.has(`${prefix}${n}`)) n += 1;
+    return `${prefix}${n}`;
+  };
 
   // ── 탭: 변수 ──────────────────────────────────────────────
   function tabVars() {
@@ -7844,12 +7748,6 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     };
     const itemLines = (items) => (Array.isArray(items) ? items : []).join('\n');
     const parseItemLines = (text) => String(text).split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-    const nextEditorId = (prefix) => {
-      const used = new Set([...schema.vars, ...schema.derived].map((item) => item?.id).filter(Boolean));
-      let n = 1;
-      while (used.has(`${prefix}${n}`)) n += 1;
-      return `${prefix}${n}`;
-    };
     const trimSummary = (value, limit = 32) => {
       const text = String(value ?? '').trim();
       return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
@@ -8031,7 +7929,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
                 kind: direction < 0 ? 'up' : 'down',
               };
             }))),
-        collapsed ? null : h('div', { class: 'sce-variable-card-body' }, body));
+        collapsed ? null : h('div', { class: 'sce-variable-card-body' }, typeof body === 'function' ? body() : body));
       if (moveFeedback) {
         setTimeout(() => {
           card.classList.remove('is-just-moved', `moved-${moveFeedback.kind}`);
@@ -8066,6 +7964,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const box = h('div', { class: 'sce-block' });
       box.appendChild(h('div', { class: 'sce-warn' },
         `⚠ '${label}'(${id})는 다른 곳에서 쓰이고 있습니다 — 같이 정리할 자리 ${plan.notes.length}군데:`));
+      if (purge.grown) box.appendChild(h('div', { class: 'sce-hint' }, '그사이 고친 것이 있어 목록을 새로 뽑았어요. 보고 한 번 더 눌러 주세요.'));
       const list = h('div');
       for (const n of plan.notes) list.appendChild(h('div', { class: 'sce-hint' }, `· ${n}`));
       box.appendChild(plan.notes.length > 6
@@ -8085,9 +7984,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       }
       box.appendChild(h('div', { class: 'sce-row' },
         plan.errors.length ? null : h('button', { class: 'sce-btn sce-danger', onclick: () => {
+          // 계획을 띄운 뒤에 고친 것이 지워지지 않게 누를 때 다시 짠다 (v1.59.0). 못 보여 준 자리가 생겼으면 목록부터 다시
+          const next = planVarPurge(schema, purge.ids);
+          if (next.errors.length || next.notes.some((n) => !plan.notes.includes(n))) { purge = { ...purge, plan: next, grown: true }; rerender(); return; }
           purgeBackup = JSON.parse(JSON.stringify(schema));
-          schema = plan.schema;
-          purge = null; purgeDone = `'${label}' 및 참조 ${plan.notes.length}군데를 정리했습니다.`;
+          schema = next.schema;
+          purge = null; purgeDone = `'${label}' 및 참조 ${next.notes.length}군데를 정리했습니다.`;
           rerender();
         } }, '🧹 정리하고 지우기'),
         h('button', { class: 'sce-btn', onclick: () => { purge = null; rerender(); } }, '취소'),
@@ -8098,9 +8000,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       wrap.appendChild(h('div', { class: 'sce-block' },
         h('div', { class: 'sce-ok' }, `✅ ${purgeDone}`),
         h('div', { class: 'sce-row' },
-          purgeBackup ? h('button', { class: 'sce-btn', onclick: () => {
+          purgeBackup ? undoBtn('↩ 되돌리기', purgeBackup, () => {
             schema = purgeBackup; purgeBackup = null; purgeDone = null; rerender();
-          } }, '↩ 되돌리기') : null,
+          }) : null,
           h('button', { class: 'sce-btn', onclick: () => { purgeDone = null; rerender(); } }, '확인'))));
     }
     if (deletedVariableCard) {
@@ -8186,9 +8088,24 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     const variableList = h('div', { class: 'sce-variable-list sce-variable-list-root' });
     const varCards = [];
+    const inShutGroup = (list) => { const on = groupNames(list).length > 0; return (it) => on && collapsedVarGroups.has(typeof it?.group === 'string' ? it.group.trim() : ''); };   // 접어 둔 묶음의 카드는 만들지도 않는다 (v1.59.0)
+    const varShut = inShutGroup(schema.vars), derivedShut = inShutGroup(schema.derived);
     schema.vars.forEach((v, i) => {
+      if (varShut(v)) { varCards.push(null); return; }
       const path = `$.vars[${i}]`;
       const issues = itemErrors(path);
+      const allowEntry = schema.updater.allow.find((a) => a && a.id === v.id);
+      const push = (body) => varCards.push(variableCard(v, `변수 ${i + 1}`, schema.vars, i, body, issues, () => {
+          if (!v.id) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
+          // 중복 id의 사본 하나는 그냥 지운다 (v1.14.9) — 정리 마법사는 id로 지워 둘 다, 참조까지 날렸다
+          if (schema.vars.filter((x) => x.id === v.id).length > 1) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
+          const plan = planVarPurge(schema, [v.id]);
+          if (!plan.notes.length && !plan.errors.length) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
+          purge = { id: v.id, ids: [v.id], label: v.label ?? v.id, plan };
+          rerender();
+          return false;
+        }, variableSummary(v) + (allowEntry ? ' · 🤖 보조 AI' : '')));
+      if (collapsedVariableCards.has(v) && createdVariableCard !== v) { push(null); return; }
       const identity = h('div', { class: 'sce-variable-grid' },
         variableField('변수 ID', bindInput(v.id, (x) => { v.id = x.trim(); rerender(); },
           { cls: 'sce-w-l', ph: '영문 ID (예: gold)' }), { issues: fieldIssues(path, 'id') }),
@@ -8269,27 +8186,26 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       // 보조 AI 허용 (v1.9.29) — updater.allow와 같은 목록을 카드에서 켜고 끈다. 커뮤니티 제보: "변수 만들 때마다 AI 설정 탭에
       // 가서 등록하는 줄 알았다 / 비워 놔도 문제없더라" — 허용은 필수가 아니라 "서사를 보고 보조가 값을 적어도 되는 변수" 명단이다.
       // 규칙·이벤트·액션(버튼)이 움직이는 값은 여기 없어도 되고, 이야기 흐름 따라 바뀌어야 하는 값(호감도 등)은 없으면 영영 안 움직인다.
-      const allowEntry = schema.updater.allow.find((a) => a && a.id === v.id);
       const aiAllowRow = h('div', { class: 'sce-variable-ai-allow' + (allowEntry ? ' is-on' : '') },
         bindCheck(!!allowEntry, (on) => {
+          if (allowEntry) setAside.set(v.id, { entry: allowEntry, at: schema.updater.allow.indexOf(allowEntry) });
           schema.updater.allow = schema.updater.allow.filter((a) => !(a && a.id === v.id));
-          if (on) { const entry = { id: v.id }; if (v.type === 'text' && v.maxLength) entry.maxLength = v.maxLength; schema.updater.allow.push(entry); }
+          const back = setAside.get(v.id);
+          if (on && back) schema.updater.allow.splice(back.at, 0, back.entry);
+          else if (on) { const entry = { id: v.id }; if (v.type === 'text' && v.maxLength) entry.maxLength = v.maxLength; schema.updater.allow.push(entry); }
           rerender();
         }, '🤖 서사를 보고 보조 AI가 값을 적음'),
         h('small', {}, allowEntry
           ? '허용 목록에 있어요 — 턴당 한도·등장 낱말 잠금은 [AI 설정] 탭에서.'
-          : '꺼짐 — 규칙·이벤트·액션(버튼)만 이 값을 바꿔요. 이야기 흐름에 따라 바뀌어야 하는 값(호감도·평판 같은 것)이면 켜세요.'));
-      varCards.push(variableCard(v, `변수 ${i + 1}`, schema.vars, i,
-        [identity, referenceNote(v), typeHelp, detail, preview, h('div', { class: 'sce-variable-description' }, description), aiAllowRow], issues, () => {
-          if (!v.id) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
-          // 중복 id의 사본 하나는 그냥 지운다 (v1.14.9) — 정리 마법사는 id로 지워 둘 다, 참조까지 날렸다
-          if (schema.vars.filter((x) => x.id === v.id).length > 1) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
-          const plan = planVarPurge(schema, [v.id]);
-          if (!plan.notes.length && !plan.errors.length) return deleteWithUndo('vars', i, `변수 ${i + 1}`);
-          purge = { id: v.id, label: v.label ?? v.id, plan };
-          rerender();
-          return false;
-        }, variableSummary(v) + (allowEntry ? ' · 🤖 보조 AI' : '')));
+          : '꺼짐 — 규칙·이벤트·액션(버튼)만 이 값을 바꿔요. 이야기 흐름에 따라 바뀌어야 하는 값(호감도·평판 같은 것)이면 켜세요.' + (setAside.has(v.id) ? ' 다시 켜면 정해 둔 한도 · 낱말 · 잠금도 돌아와요.' : '')));
+      // 장부용 (v1.30.0 엔진 · v1.53.0 칸) — 변화 카드와 보조 원장에서 뺀다
+      const qMode = typeof v.quiet === 'string' ? 'when' : v.quiet === true ? 'on' : 'off';
+      const quietRow = h('div', { class: 'sce-variable-ai-allow' + (qMode !== 'off' ? ' is-on' : ''), 'data-field': 'vars.quiet' },
+        h('div', { class: 'sce-row', style: 'margin:0' }, h('span', {}, '바뀌면 알리기'),
+          bindSelect(qMode, [['off', '알려요 (기본)'], ['on', '조용히 — 장부용'], ['when', '조건일 때만 조용히']], (x) => { if (x === 'on') v.quiet = true; else if (x === 'when') v.quiet = 'true'; else delete v.quiet; rerender(); }),
+          qMode === 'when' ? bindInput(v.quiet, (x) => { if (x.trim()) v.quiet = x.trim(); else delete v.quiet; rerender(); }, { cls: 'sce-w-m', ph: '예: day_closing' }) : null),
+        h('small', {}, qMode === 'off' ? '계산에만 쓰는 값이면 [조용히]로 두세요 — 변화 카드가 넘치지 않아요.' : '상태창의 변화 카드와 보조 AI가 보는 변화 목록에 안 나와요. 값은 그대로 움직여요.'));
+      push([identity, referenceNote(v), typeHelp, detail, preview, h('div', { class: 'sce-variable-description' }, description), aiAllowRow, quietRow]);
     });
     groupedAppend(variableList, schema.vars, varCards);
     wrap.appendChild(variableList);
@@ -8316,10 +8232,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const derivedList = h('div', { class: 'sce-variable-list sce-variable-list-root' });
     const derivedCards = [];
     schema.derived.forEach((d, i) => {
+      if (derivedShut(d)) { derivedCards.push(null); return; }
       const path = `$.derived[${i}]`;
       const issues = itemErrors(path);
       derivedCards.push(variableCard(d, `파생 변수 ${i + 1}`, schema.derived, i,
-        [h('div', { class: 'sce-derived-grid' },
+        () => [h('div', { class: 'sce-derived-grid' },
           variableField('변수 ID', bindInput(d.id, (x) => { d.id = x.trim(); rerender(); },
             { cls: 'sce-w-l', ph: '영문 ID' }), { issues: fieldIssues(path, 'id') }),
           variableField('계산식', bindInput(d.expr, (x) => { d.expr = x; rerender(); },
@@ -8372,6 +8289,68 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   const collapsedRuleDirectives = new WeakSet();   // 규칙 탭 지시문 카드 접힘 (개조본 tabRules 이식) — rerender를 살아남아야 해서 밖에
   const collapsedStatusGroups = new WeakSet();
   let statusMoveFeedback = null; // { item, position, kind } — 그룹과 항목 이동 뒤 한 번 표시
+  /**
+   * 시작 화면 짜기 (v1.53.0) — 제목 · 고르는 줄 · 단추를 고르면 HTML을 만들어 넣는다. 그 뒤로는 HTML을 직접 고쳐도 된다.
+   * 고른 표시는 액션의 효과에서 읽는다(set 변수 = 정해진 값이면 '지금 그 값인가'). 시작 전인지는 날짜와 함께 본다 — 하던 채팅에는 새 변수가 꺼진 채 들어가서다.
+   */
+  function startBuilder() {
+    const D = startDraft, esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const inst = (schema.actions || []).filter((a) => a && a.instant === true), byId = Object.fromEntries(inst.map((a) => [a.id, a]));
+    const chosen = D.groups.flatMap((g) => g.acts).filter((id) => byId[id]);
+    const markOf = (a) => { for (const e of a.effects || []) { const m = /^\s*(?:"([^"{}<>]*)"|'([^'{}<>]*)'|(true|false))\s*$/.exec(String(e?.expr ?? '')); if (e?.set && m) return `${e.set} == ${m[3] ?? `"${m[1] ?? m[2]}"`}`; } return null; };
+    const LOOK = { night: ['#141a28', '#eef2fa', '#8fb4ff', '#24314f'], paper: ['#f4ecdc', '#3a2f22', '#a4632b', '#e6d9c0'], rose: ['#2a1a24', '#ffeef4', '#ff9fc0', '#472c3b'] };
+    const build = () => {
+      const [bg, ink, hot, chip] = LOOK[D.look] || LOOK.night;
+      const css = `.sst{padding:18px 20px;border-radius:14px;background:${bg};color:${ink};line-height:1.6}.sst h3{margin:0 0 4px;font-size:20px;color:${hot}}.sst p{margin:0 0 12px;color:${ink}}.sst h4{margin:14px 0 6px;font-size:14px;color:${hot}}`
+        + `.sst-row{display:flex;flex-wrap:wrap;gap:8px}.sst b.sst-b{display:inline-block;padding:9px 14px;border:1px solid ${chip};border-radius:10px;background:${chip};color:${ink};font-weight:600;cursor:pointer}.sst b.sst-b small{display:block;font-weight:400;opacity:.75}`
+        + `.sst b.on{border-color:${hot};box-shadow:inset 0 0 0 1px ${hot}}.sst b.go{background:${hot};color:${bg};border-color:${hot}}`;
+      const btn = (id) => { const a = byId[id], m = markOf(a), note = (D.notes[id] || '').trim(); return `<b class="sst-b sim-hit sim-hitact-${id}${m ? ` {${m} ? "on" : ""}` : ''}">${esc(a.label || id)}${note ? `<small>${esc(note)}</small>` : ''}</b>`; };
+      return `<style>${css}</style><div class="sst"><h3>${esc(D.title || schema.meta?.name || '시작하기')}</h3>${D.intro.trim() ? `<p>${esc(D.intro.trim()).replace(/\n+/g, '<br>')}</p>` : ''}`
+        + D.groups.filter((g) => g.acts.some((id) => byId[id])).map((g) => `<h4>${esc(g.label)}</h4><div class="sst-row">${g.acts.filter((id) => byId[id]).map(btn).join('')}</div>`).join('')
+        + `<h4>준비가 됐으면</h4><div class="sst-row">${D.guide && schema.vn?.on === true && schema.vn.guide?.length ? '<b class="sst-b sim-hit sim-hitstart-guide">게임 방법</b>' : ''}<b class="sst-b go sim-hit sim-hitstart-go">시작</b></div><div class="sst-row">{opens}</div></div>`;
+    };
+    // 시작 전 조건 — 고르는 액션에 아직 조건이 없으면 만들어 준다
+    const loose = chosen.filter((id) => !String(byId[id].when || '').trim());
+    const canPrep = !!schema.time && (!Array.isArray(schema.time.expose) || schema.time.expose.includes('elapsed'));
+    const addPrep = () => {
+      const ids = new Set([...(schema.vars || []), ...(schema.derived || [])].map((v) => v.id)), had = (schema.derived || []).find((d) => d.id === 'prep');
+      if (!had) {
+        let id = 'started', n = 2; while (ids.has(id)) id = `started${n++}`;
+        schema.vars.push({ id, label: '시작했음', type: 'bool', init: false, quiet: true });
+        schema.derived.push({ id: 'prep', label: '시작 전', expr: `elapsed == 0 and not ${id}` });
+        schema.rules = schema.rules || {}; schema.rules.onTurn = [{ set: id, expr: 'true' }, ...(schema.rules.onTurn || [])];
+      }
+      for (const id of loose) byId[id].when = 'prep';
+      rerender();
+    };
+    const grp = (g, i) => h('div', { class: 'sce-block' }, h('div', { class: 'sce-row' }, pair('고르는 줄', bindInput(g.label, (x) => { g.label = x.trim() || '고르기'; rerender(); }, { cls: 'sce-w-m', ph: '예: 난이도' })),
+      h('button', { type: 'button', class: 'sce-btn sce-mini sce-danger', onclick: () => { D.groups.splice(i, 1); rerender(); } }, '줄 지우기')),
+      ...g.acts.filter((id) => byId[id]).map((id) => h('div', { class: 'sce-row' }, h('span', { class: 'sce-chip' }, byId[id].label || id), bindInput(D.notes[id] ?? '', (x) => { D.notes[id] = x; rerender(); }, { cls: 'sce-w-l', ph: '고르면 무엇이 달라지는지 한 줄' }),
+        markOf(byId[id]) ? null : h('span', { class: 'sce-hint' }, '골랐는지 표시는 안 돼요 (정해진 값을 넣는 효과가 없어요)'), h('button', { type: 'button', class: 'sce-btn sce-mini sce-danger', onclick: () => { g.acts = g.acts.filter((x) => x !== id); rerender(); } }, '빼기'))),
+      bindSelect('', [['', '단추 더하기…'], ...inst.filter((a) => !chosen.includes(a.id)).map((a) => [a.id, a.label || a.id])], (x) => { if (x) { g.acts.push(x); rerender(); } }));
+    const has = typeof schema.statusUI.startTemplate === 'string' && schema.statusUI.startTemplate.trim();
+    return [h('div', { class: 'sce-hint' }, '고르기만 하면 시작 화면의 HTML을 만들어 위 칸에 넣어요. 만든 뒤에는 그 HTML을 직접 고쳐도 돼요.'),
+      h('div', { class: 'sce-row' }, pair('제목', bindInput(D.title, (x) => { D.title = x; rerender(); }, { cls: 'sce-w-l', ph: schema.meta?.name || '시작하기' })),
+        pair('느낌', bindSelect(D.look, [['night', '밤 — 짙은 남색'], ['paper', '종이 — 밝은 갈색'], ['rose', '장미 — 짙은 분홍']], (x) => { D.look = x; rerender(); }))),
+      bindArea(D.intro, (x) => { D.intro = x; rerender(); }, '소개 글 (비워도 돼요) — 어떤 이야기인지 두세 줄'),
+      inst.length ? h('div', { class: 'sce-ff-rows' }, ...D.groups.map(grp), h('button', { type: 'button', class: 'sce-btn sce-add', onclick: () => { D.groups.push({ label: '고르기', acts: [] }); rerender(); } }, '+ 고르는 줄 더하기'))
+        : h('div', { class: 'sce-hint' }, '고르는 단추로 쓸 액션이 아직 없어요 — [액션] 탭에서 [누르면 바로 처리]를 켠 액션을 만들면 여기서 고를 수 있어요. 없이도 소개와 [시작]만으로 만들 수 있어요.'),
+      loose.length ? h('div', { class: 'sce-row' }, h('span', { class: 'sce-warn' }, `${loose.map((id) => byId[id].label || id).join(' · ')} — 시작한 뒤에도 눌려요.`),
+        canPrep ? h('button', { type: 'button', class: 'sce-btn', onclick: addPrep }, '시작 전에만 눌리게 하기') : h('span', { class: 'sce-hint' }, '시작 전인지는 날짜로 확인해요 — [시간] 탭에서 시간 체계를 켜고 elapsed를 열어 주세요.')) : null,
+      schema.vn?.on === true && schema.vn.guide?.length ? bindCheck(D.guide, (x) => { D.guide = x; rerender(); }, '[게임 방법] 단추 넣기') : null,
+      h('div', { class: 'sce-row' }, h('button', { type: 'button', class: 'sce-btn sce-ai-primary', onclick: () => {
+        if (has && !D.sure) { D.sure = true; rerender(); return; }
+        D.sure = false; schema.statusUI.startTemplate = build(); if (schema.statusUI.panels == null) schema.statusUI.panels = true; if (!schema.statusUI.startText) schema.statusUI.startText = '시작'; rerender();
+      } }, has && D.sure ? '정말 바꾸기 — 지금 화면이 지워져요' : has ? '이 모양으로 다시 만들기' : '이 모양으로 만들기'), D.sure ? h('button', { type: 'button', class: 'sce-btn', onclick: () => { D.sure = false; rerender(); } }, '그만두기') : null),
+      has ? startPreview() : null];
+  }
+  function startPreview() {
+    const pv = h('div', { class: 'sce-preview' });
+    try { pv.innerHTML = renderStatusHtml(schema, engine.initState(schema), null, [], { includeStyle: true, uid: 'startpv', start: true, opens: schema.party ? [{ key: 'party', icon: schema.party.icon, label: schema.party.label || '편성표' }] : [] }); }
+    catch (e) { pv.textContent = '아직 그릴 수 없어요 — ' + e.message; }
+    return pv;
+  }
+
   function tabStatus() {
     const ui = schema.statusUI;
     const wrap = h('div', { class: 'sce-status-editor' });
@@ -8623,6 +8602,25 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ['on', '표시 — 상태창에 사용법 안내 표시 (기본)'], ['off', '숨김 — 안내 문구만 숨김'],
     ], (x) => { ui.actionHint = x === 'on' ? undefined : x; rerender(); }),
     '안내 문구만 숨기며 액션과 잠긴 액션 목록은 그대로 표시해요.', 'sce-status-field-action-hint'));
+    settingsGrid.appendChild(statusField('새 채팅의 첫 화면', bindSelect(ui.start === true ? 'on' : 'off', [
+      ['off', '첫 응답부터 (기본)'], ['on', '인사말 밑에도 상태창'],
+    ], (x) => { ui.start = x === 'on' ? true : undefined; rerender(); }),
+    '첫 말을 보내기 전에도 지금 값과 단추가 보여요. 첫 말을 보내면 인사말 밑에서는 빠져요.', 'sce-status-field-start'));
+    if (ui.start === true) {   // 시작 화면 (v1.50.0)
+      settingsGrid.appendChild(statusField('시작 화면 HTML', bindArea(ui.startTemplate, (x) => { ui.startTemplate = x.trim() ? x : undefined; rerender(); }, '비우면 상태창이 그대로 보여요'),
+        '인사말 밑에 상태창 대신 보일 화면이에요. 고르는 단추는 즉시 처리 액션으로 만들고 class에 sim-hit sim-hitact-액션id를 적어요. [시작]은 sim-hitstart-go, [게임 방법]은 sim-hitstart-guide, 패널 단추는 {opens} 자리에 나와요.', 'sce-status-field-start-tpl'));
+      settingsGrid.appendChild(statusField('[시작]이 보낼 말', bindInput(ui.startText, (x) => { ui.startText = x.trim() ? x : undefined; rerender(); }, { cls: 'sce-w-l', ph: '시작' }),
+        '유저 대신 보내는 첫 말이에요. {변수}를 넣을 수 있어요. 연결에 따라 대신 못 보내면 직접 보내라고 알려 줘요.', 'sce-status-field-start-text'));
+    }
+    if (ui.start === true) settings.appendChild(forms.fold('#start-builder', '시작 화면 짜기', ui.startTemplate ? '만들어 둔 화면 있음' : '고르기만 하면 돼요', startBuilder));   // v1.53.0
+    settingsGrid.appendChild(statusField('게임 패널 단추', bindSelect(ui.panels === true ? 'on' : 'off', [
+      ['off', '화면 오른쪽 위에만 (기본)'], ['on', '상태창에도 이름과 함께'],
+    ], (x) => { ui.panels = x === 'on' ? true : undefined; rerender(); }),
+    '편성표 · 태블릿 · 게시판 같은 패널을 상태창에서 바로 열어요.', 'sce-status-field-panels'));
+    settingsGrid.appendChild(statusField('태블릿에 있는 단추', bindSelect(ui.hidePanelActions === true ? 'hide' : 'show', [
+      ['show', '상태창에도 표시 — 바로 처리 액션만 빼요 (기본)'], ['hide', '상태창에서 빼기 — 걸어 둔 것만 보여요'],
+    ], (x) => { ui.hidePanelActions = x === 'hide' ? true : undefined; rerender(); }),
+    '할 일을 태블릿이나 편성표로 모두 옮긴 봇에서 켜면 같은 단추가 두 군데에 나오지 않아요.', 'sce-status-field-panel-actions'));
     settings.prepend(settingsGrid);
     const displayOptions = h('aside', { class: 'sce-status-options' },
       h('div', { class: 'sce-status-options-title' }, '표시 방식 미리보기'),
@@ -8692,16 +8690,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           h('div', {}, '{uid}는 상태창마다 라디오 id와 name이 겹치지 않게 해요. 탭 뼈대에서 이 값을 지우면 다른 메시지의 탭까지 함께 바뀔 수 있습니다.'))));
 
       // ── 조건부 템플릿: 한 봇에 두 가지 플레이가 있을 때 상태창을 통째로 갈아끼운다 ──
-      ui.templates = ui.templates || [];
+      const [tpls, tplsDone] = lateList(ui, 'templates');
       const conditionalList = h('div', { class: 'sce-status-conditional-list' });
-      ui.templates.forEach((t, i) => {
+      tpls.forEach((t, i) => {
         conditionalList.appendChild(h('div', { class: 'sce-status-conditional-card' },
           h('div', { class: 'sce-status-conditional-head' },
             pair('템플릿 ID', bindInput(t.id, (x) => { t.id = x.trim(); rerender(); }, { cls: 'sce-w-s', ph: 'estate' }),
               '영문·숫자·_만'),
             pair('표시 조건', bindInput(t.when, (x) => { t.when = x || undefined; rerender(); },
               { cls: 'sce-w-l', ph: '예: mode == "영지" · 비우면 항상 표시' })),
-            grip(ui.templates, i, rerender),
+            grip(tpls, i, rerender),
           ),
           bindArea(t.template, (x) => { t.template = x; rerender(); },
             '<style>.ledger{...}</style>\n<div class="ledger">{gold}G</div>'),
@@ -8712,10 +8710,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '한 봇에서 영지 운영·전투처럼 화면 구성이 완전히 달라질 때만 추가해요. 위 기본 템플릿은 어떤 조건도 맞지 않을 때 사용됩니다.'),
         conditionalList,
         addBtn('조건부 템플릿 추가', () => {
-          ui.templates.push({ id: 'tpl' + (ui.templates.length + 1), when: '', template: '' });
-          rerender();
+          tpls.push({ id: 'tpl' + (tpls.length + 1), when: '', template: '' });
+          tplsDone();
         }));
-      if (!ui.templates.length) conditionalList.appendChild(h('div', { class: 'sce-hint' },
+      if (!tpls.length) conditionalList.appendChild(h('div', { class: 'sce-hint' },
         '조건부 템플릿이 없어요. 한 가지 화면만 쓴다면 추가하지 않아도 됩니다.'));
       templateBox.appendChild(conditionalStep);
       wrap.appendChild(templateBox);
@@ -8767,7 +8765,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     wrap.appendChild(groupsHead);
     const groupsList = h('div', { class: 'sce-status-groups' });
     ui.groups.forEach((g, gi) => {
-      g.items = g.items || [];
+      const [gItems, gItemsDone] = lateList(g, 'items');
       const collapsed = collapsedStatusGroups.has(g);
       const groupMoveFeedback = statusMoveFeedback?.item === g ? statusMoveFeedback : null;
       if (groupMoveFeedback) statusMoveFeedback = null;
@@ -8787,7 +8785,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         h('div', { class: 'sce-status-group-identity' }, groupDragHandle,
           h('div', { class: 'sce-status-group-title' },
             h('strong', {}, `${String(gi + 1).padStart(2, '0')}  ${groupLabel}`),
-            h('span', {}, `항목 ${g.items.length}개 · ${visibilityLabel}${g.showWhen ? ' · 조건부 표시' : ''}${g.tab ? ` · 장 '${g.tab}'` : ''}`))),
+            h('span', {}, `항목 ${gItems.length}개 · ${visibilityLabel}${g.showWhen ? ' · 조건부 표시' : ''}${g.tab ? ` · 장 '${g.tab}'` : ''}`))),
         h('div', { class: 'sce-status-group-actions' },
           groupMoveFeedback ? h('span', { class: 'sce-status-move-feedback', role: 'status', 'aria-live': 'polite' },
             `✓ ${groupMoveFeedback.position}번째로 이동`) : null,
@@ -8826,15 +8824,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               }))));
         }
         const items = h('div', { class: 'sce-status-items' });
-        if (!g.items.length) {
+        if (!gItems.length) {
           items.appendChild(h('div', { class: 'sce-status-empty' },
             '아직 표시할 값이 없어요. 아래에서 항목을 추가하세요.'));
         }
-        g.items.forEach((it, ii) => {
+        gItems.forEach((it, ii) => {
           const itemMoveFeedback = statusMoveFeedback?.item === it ? statusMoveFeedback : null;
           if (itemMoveFeedback) statusMoveFeedback = null;
           const itemLabel = allIds.find(([id]) => id === it.var)?.[1] || it.var || '상태창 항목';
-          const itemDragHandle = statusDragHandle(it, g.items, itemLabel);
+          const itemDragHandle = statusDragHandle(it, gItems, itemLabel);
           const descriptor = statusItemDef(it.var);
           const meta = statusItemMeta(descriptor);
           const previewValue = statusItemValue(it.var);
@@ -8871,7 +8869,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               'aria-expanded': String(advancedOpen), onclick: toggleAdvanced }, advancedOpen ? '조건·색상 닫기' : '조건·색상'),
             itemMoveFeedback ? h('span', { class: 'sce-status-move-feedback', role: 'status', 'aria-live': 'polite' },
               `✓ ${itemMoveFeedback.position}번째로 이동`) : null,
-            grip(g.items, ii, rerender, null, (movedItem, nextIndex, direction) => {
+            grip(gItems, ii, rerender, null, (movedItem, nextIndex, direction) => {
               statusMoveFeedback = {
                 item: movedItem,
                 position: nextIndex + 1,
@@ -8917,7 +8915,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           items.appendChild(row);
         });
         items.appendChild(h('button', { class: 'sce-btn sce-add sce-status-add-item', onclick: () => {
-          g.items.push({ var: schema.vars[0]?.id ?? '' }); rerender();
+          gItems.push({ var: schema.vars[0]?.id ?? '' }); gItemsDone();
         } }, '+ 항목 추가'));
         body.appendChild(items);
         block.appendChild(body);
@@ -9004,6 +9002,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     // 🤖 구조 창구 — "무엇을 보여줄까". 아래 꾸미기 창구와 짝이다.
     // 템플릿 모드에서는 그룹이 그려지지 않으므로 자동 구성일 때만 띄운다 (만들어도 안 보이면 사고다).
     wrap.appendChild(tabAiTools('status'));
+    wrap.appendChild(aiFold('AI로 시작 화면 만들기', 'start'));   // v1.52.0
     } // end auto mode
 
     const design = h('details', { class: 'sce-status-design' },
@@ -9044,6 +9043,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // ── 탭 하나만 떼어 AI에게 맡기는 도구 (내보내기 → 붙여넣기 → 되돌리기) ──
   let tabUndo = null; // { tabKey, label, before } — 통째로 갈아끼우므로 한 단계 되돌리기가 필수
   let tabAiMsg = null; // { tabKey, text } — rerender를 건너뛰고 살아남아야 하는 가져오기 결과 안내
+  let startDraft = { title: '', intro: '', look: 'night', guide: true, groups: [{ label: '난이도', acts: [] }], notes: {}, sure: false };   // 시작 화면 짜기 (v1.53.0) — 스키마에는 만든 HTML만 남는다
+  let tabletHome = true;   // 태블릿 미리보기가 홈인가 지금 고치는 앱인가 (v1.53.0)
   let tabWant = {};   // tabKey → 요구 문구. 요청서의 '내가 원하는 것'에 그대로 들어간다
   let tabGen = { busy: false, seq: 0, key: null }; // 탭별 직결 생성 (cssGen과 같은 취소 규약)
   // { tabKey, picked, lost, gained } — 사라지는 것이 있으면 여기 붙들어 두고 확인을 받는다.
@@ -9052,31 +9053,28 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   let presetPreview = null; // v1.0 #3 — 미리보기가 열린 프리셋 id (하나만)
   let trial = { preset: '', action: '', seed: '1', result: null, turns: '1', everyMin: '', actionEvery: false, watch: '' }; // v1.0 #4 — 1턴 시험 · v1.9.20 N턴
   let featureWant = '';  // 🧩 카드에 덧붙이는 요구 (선택)
+  let featureLook = false;
   let featureRun = null; // { id, icon, label, step, total, tab } — 여러 단계짜리 기능의 진행 위치
 
-  // 검증 오류 경로 → 그 오류가 속한 탭. 변수를 갈아끼웠을 때 어디를 고쳐야 하는지 알려준다.
-  const PATH_TABS = [
-    [/^\$\.(rules|directives|liveChoices)\b/, '규칙·이벤트', true],
-    [/^\$\.actions\b/, '액션', true],
-    [/^\$\.party\b/, '편성표', false],
-    [/^\$\.calendar\b/, '달력', false],
-    [/^\$\.board\b/, '보드', false],
-    [/^\$\.shops?\b/, '상점', false],
-    [/^\$\.questBoard\b/, '의뢰판', false],
-    [/^\$\.map\b/, '지도', false],
-    [/^\$\.time\b/, '시간', false],
-    [/^\$\.scenario\b/, '시나리오', true],
-    [/^\$\.secrets\b/, '비밀', true],
-    [/^\$\.checkpoint\b/, '시나리오', true], // 되감기 카드 (v1.11.0)
-    [/^\$\.fronts\b/, '무대 뒤', true], // v1.12.0
+  // 스키마의 절이 사는 탭 (v1.59.0) — 검사 보고의 이름표 · [이 위치로 이동] · 변수를 갈아끼운 뒤의 안내가 이 표 하나를 본다. 새 절은 여기 한 줄
+  //   [절, 탭('assets'는 에셋 층), 그 탭의 AI 창구로 다시 만들 수 있나]. 위에서부터 처음 맞는 줄
+  const SPOTS = [
+    ['vars', 'vars'], ['derived', 'vars'], ['pools', 'vars'],
+    ['rules', 'rules', true], ['directives', 'rules', true], ['liveChoices', 'rules', true],
+    ['actions', 'actions', true], ['checks', 'checks', true],
+    ['scenario', 'scenario', true], ['checkpoint', 'scenario', true], // 되감기 카드 (v1.11.0)
+    ['secrets', 'secrets', true], ['fronts', 'fronts', true], ['sheets', 'sheets'],
+    ['party', 'party'], ['calendar', 'calendar'], ['schedule', 'calendar'], ['time', 'time'], ['board', 'board'], ['messenger', 'msgr'],
+    ['shop', 'shop'], ['shops', 'shop'], ['questBoard', 'quest'], ['map', 'map'],
     // 상태창은 v0.62부터 슬라이스가 생겨 [내보내기]로 다시 만들 수 있다.
     // promptState(AI에게 가는 상태 요약)는 같은 슬라이스가 아니라 따로 안내한다.
-    [/^\$\.statusUI\b/, '상태창', true],
-    [/^\$\.promptState\b/, 'AI 설정', false],
-    [/^\$\.updater\b/, 'AI 설정', false],
-    [/^\$\.setup\.presets\b/, '새 시작(프리셋)', true],
-    [/^\$\.setup\b/, '새 시작', false],
+    ['statusUI', 'status', true], ['promptState', 'ai'], ['updater', 'ai'], ['suggest', 'ai'],
+    ['setup.presets', 'setup', true], ['setup', 'setup'],
+    ['assets', 'assets'], ['vn', 'assets'], ['stream', 'assets'],   // 🎬 VN 무대와 라이브 방송 카드가 에셋 층에 있다
   ];
+  const spotOf = (path) => { const p = String(path || ''); return SPOTS.find(([k]) => p.startsWith(`$.${k}`) && !/\w/.test(p[k.length + 2] || '')); };
+  // ⚠ 이름은 **3층 탭 이름 그대로** — 유저가 그 탭을 찾아가야 쓸모가 있다 (v1.9.28)
+  const spotLabel = (tab) => (tab === 'assets' ? '에셋 팩' : TABS.find(([k]) => k === tab)[1]);
 
   // 변수를 갈아끼우면 그 변수를 쓰던 다른 탭이 조용히 깨진다. 검증기에 물어 사라진 이름과 깨진 탭을 뽑는다.
   function breakageAfterVarImport() {
@@ -9086,8 +9084,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (!/알 수 없는 변수|vars에 없음|정의되지 않음/.test(e.msg)) continue;
       const m = /'([a-zA-Z_][a-zA-Z0-9_]*)'/.exec(e.msg);
       if (m) missing.add(m[1]);
-      const hit = PATH_TABS.find(([re]) => re.test(e.path || ''));
-      if (hit) (hit[2] ? aiReady : manual).add(hit[1]);
+      const hit = spotOf(e.path);
+      if (hit && hit[1] !== 'vars') (hit[2] ? aiReady : manual).add(spotLabel(hit[1]) + (hit[0] === 'setup.presets' ? '(프리셋)' : ''));
     }
     return { missing: [...missing], aiReady: [...aiReady], manual: [...manual] };
   }
@@ -9126,7 +9124,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     // 넣기 **전에** 사라지는 것을 보여주고 멈춘다. 아래 급감 경고는 이미 넣은 뒤에 뜨므로,
     // "작업하던 게 통 교체로 날아간다"를 실제로 막는 건 여기다. 손실이 없으면 그냥 통과한다.
-    const plan = planTabImport(schema, tabKey, picked);
+    const odd = Object.keys(picked).find((k) => picked[k] != null && (typeof picked[k] !== 'object' || Array.isArray(picked[k]) !== LIST_KEYS.has(k)));
+    if (odd) return refuseImport(tabKey, new Error(`'${odd}' 자리에는 ${LIST_KEYS.has(odd) ? '목록' : '묶음'}이 와야 해요`));   // 묶음이 온 것을 '항목이 다 사라진다'고 묻지 않게
+    let plan; try { plan = planTabImport(schema, tabKey, picked); } catch (e) { return refuseImport(tabKey, e); }
     if (plan.lost.length) {
       tabPending = { tabKey, picked, ...plan };
       return false;
@@ -9134,7 +9134,23 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return commitTabImport(tabKey, picked, plan);
   }
 
+  const LIST_KEYS = new Set(['vars', 'derived', 'directives', 'actions', 'checks', 'secrets', 'fronts', 'shops']);   // 나머지 절은 묶음
+  /** 넣을 수 없는 모양 — 목록 자리에 이름표 묶음이 오는 식. 전엔 던지고 멈춰 화면이 비거나 「생성 중」이 안 풀렸다 (v1.59.0) */
+  function refuseImport(tabKey, e) {
+    tabPending = null;
+    tabAiMsg = { tabKey, warn: true, text: `넣지 않았어요 — 받은 답의 모양이 ${TAB_SLICES[tabKey].label}에 맞지 않아요. 작업본은 그대로예요. 한 번 더 시켜 보세요. (${e.message})` };
+    return false;
+  }
   function commitTabImport(tabKey, picked, plan) {
+    const before = nowJson, undo = tabUndo;
+    try {
+      const ok = putTabImport(tabKey, picked, plan);
+      const view = tabViews()[{ presets: 'setup', start: 'setup' }[tabKey] ?? tabKey] ?? { vn: vnCard, stream: streamCard }[tabKey];
+      view?.();   // 그 탭이 그려지는 모양인지 넣고 바로 본다
+      return ok;
+    } catch (e) { schema = JSON.parse(before); tabUndo = undo; return refuseImport(tabKey, e); }
+  }
+  function putTabImport(tabKey, picked, plan) {
     const slice = TAB_SLICES[tabKey];
     const beforeCounts = tabItemCounts(schema, tabKey);
     tabUndo = { tabKey, label: slice.label, before: JSON.parse(JSON.stringify(schema)) };
@@ -9144,14 +9160,23 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const rk = patchMod.restoreKept(tabUndo.before, schema);
     const keptTouched = rk.restored.length + rk.reverted.length;
     if (keptTouched) schema = rk.schema;
+    const rawSpots = tabKey === 'vn' && vnSpots(); if (tabKey === 'vn') vnRenamePlace(tabUndo.before);
+    const madeMain = tabKey === 'vn' && vnByMain(), madePlace = tabKey === 'vn' && vnPlaceVar(), madeClock = tabKey === 'vn' && vnClock();
+    if (tabKey === 'vn') vnStatus(madePlace);
+    const madeEntry = tabKey === 'time' && timeStart(tabUndo.before);
     normalize();
     tabPending = null;
     const afterCounts = tabItemCounts(schema, tabKey);
     const counts = afterCounts.map(([p, n]) => `${p} ${n}개`).join(', ');
     let msg = `✓ 가져왔습니다${counts ? ` — ${counts}` : ''}.`;
+    const head = msg;
     let warn = false;
     // 계획을 보고 눌렀다면 무엇을 지웠는지 결과에도 남긴다 (되돌리기 판단 재료)
     if (plan?.lost?.length) msg += ` ${plan.lost.length}개를 지웠습니다 (${plan.lost.slice(0, 6).join(', ')}${plan.lost.length > 6 ? ' 외' : ''}).`;
+    if (madeMain) msg += ' 그림은 인물이 말할 때마다 한 장씩 나오게 맞췄어요.';
+    if (madePlace || madeClock) msg += ` 배경이 따라가게 ${[madePlace && '장소를 기억하는 변수', madeClock && '낮밤을 가를 시계'].filter(Boolean).join('와 ')}도 넣었어요.`;
+    if (madeEntry) msg += ' 이야기에서 흐른 시간을 적을 변수도 같이 넣었어요.';
+    if (rawSpots) msg += ' 장소 이름은 그림 이름 그대로 적었어요. 「home은 산장」처럼 적고 다시 누르면 바뀌어요.';
     if (keptTouched) msg += ` 🔒 보호 항목 ${keptTouched}개는 원본으로 되돌렸습니다 (${[...rk.reverted, ...rk.restored].slice(0, 4).join(', ')}).`;
 
     // AI가 "고친 것만" 돌려주는 일이 잦다. 통째로 갈아끼우는 구조라 그러면 나머지가 조용히 날아간다.
@@ -9175,7 +9200,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         msg += ' 이제 액션 탭과 규칙·이벤트 탭에서 내보내기를 하면 이 변수표가 함께 나갑니다.';
       }
     }
-    tabAiMsg = { tabKey, text: msg, warn };
+    tabAiMsg = { tabKey, text: msg, warn, ...(msg.startsWith(head) ? { more: msg.slice(head.length).trim() } : {}) };
     return true;
   }
 
@@ -9186,7 +9211,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     tabGen.busy = true; tabGen.key = tabKey; tabAiMsg = null; tabPending = null;
     rerender();
     let res = null;
-    try { res = await ai.generate(buildTabExportPrompt(schema, tabKey, { want: tabWant[tabKey] })); }
+    try { res = await ai.generate(buildTabExportPrompt(schema, tabKey, { want: tabWant[tabKey], assetNames })); }
     catch (e) { res = { error: '호출 예외: ' + e.message }; }
     if (tabGen.seq !== mySeq || destroyed) return;
     tabGen.busy = false;
@@ -9210,18 +9235,213 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (!s || !ai || !ai.generate || tabGen.busy) return;
     featureRun = { id: recipe.id, icon: recipe.icon, label: recipe.label,
       step, total: recipe.steps.length, tab: s.tab };
+    if (recipe.prep === 'pack' && step === 0) {
+      const at = era, stop = await packFromCard();
+      if (destroyed || at !== era) return;
+      if (stop) { tabPending = null; tabAiMsg = { tabKey: s.tab, text: stop, warn: true }; rerender(); return; }
+    }
     const extra = featureWant.trim();
     tabWant[s.tab] = s.want + (extra ? ` 그리고 이렇게 해 주세요: ${extra}` : '');
+    featureLook = true;   // "만드는 중"은 카드 목록 밑이라 안 보였다 — 시작할 때 한 번 데려간다 (v1.56.0)
     await runTabGenerate(s.tab);
   }
 
-  function featureBox() {
+  /** 제안을 보여 주기 전에 미리 넣어 본다 (v1.57.0) — 전엔 [반영]을 눌러야 검증 오류가 나와서, 그다음에 맡길 일까지 막혔다. 고를 것(충돌)이 있거나 작업본이 원래 깨져 있으면 안 본다 */
+  function dryRun(patch, plan) {
+    if (plan.conflicts.length || !validateSchema(schema).ok) return [];
+    try { const r = patchMod.applyPatch(schema, patch, {}, patchPurgeOpts); return r.ok ? [] : r.errors; } catch (e) { return [`넣어 보다가 멈췄습니다 — ${e.message}`]; }   // 삼키면 '오류 없음'이 되어 안 눌리는 [반영]이 떴다 (v1.59.0)
+  }
+
+  // ── 맡길 일 상자 (v1.57.0) — 창작·대화의 답이 패치로 못 고치는 기능을 가리키면, 그 기능의 AI 창구를 그 자리에서 부른다 ──
+  let topAsks = [], topAskNote = '', askLoading = false;
+  async function runAsk(a) {
+    if (!ai || !ai.generate || tabGen.busy || askLoading) return;
+    const at = era;
+    askLoading = true; featureRun = null; a.ran = true; a.diff = ''; a.from = tabUndo; tabAiMsg = null; tabPending = null; rerender();
+    try {
+      if (!assetNames && ['vn', 'stream', 'map', 'start', 'party', 'status'].includes(a.tab)) await loadAssetNames().catch(() => null);
+      const stop = a.tab === 'vn' && at === era ? await packFromCard() : null;
+      if (destroyed || at !== era) return;
+      if (stop) { tabAiMsg = { tabKey: a.tab, text: stop, warn: true }; return; }
+      tabWant[a.tab] = a.want;
+      askLoading = false;
+      await runTabGenerate(a.tab);
+    } finally { if (at === era) askLoading = false; if (!destroyed) rerender(); }
+  }
+  /** 맡긴 일이 바꾼 것 — 사람이 읽는 한 줄 (v1.57.1). 전엔 "…바꿔 주세요"라고 적힌 부탁 글만 남아서, 다 끝났는데도 유저에게 시키는 말로 읽혔다 (2026-12-25 실기) */
+  function askChanges(before, tab) {
+    const a = new Set(tabItemIds(before, tab)), b = new Set(tabItemIds(schema, tab)), out = [], tag = '이름표 ';
+    if (tab === 'vn') { const was = before.vn?.names || {}, now = schema.vn?.names || {}; for (const k of Object.keys(now)) if (was[k] !== now[k]) out.push(was[k] ? `${was[k]} → ${now[k]}` : tag + now[k]); }
+    for (const x of b) if (!a.has(x) && !(tab === 'vn' && x.startsWith(tag))) out.push(x);
+    for (const x of a) if (!b.has(x)) out.push(`${x} 없앰`);
+    return out.slice(0, 12).join(' · ') + (out.length > 12 ? ` 외 ${out.length - 12}개` : '');
+  }
+  /** 캐릭터 설명도 로어북도 비었나 (v1.57.1) — 그림만 올리고 시작하면 AI가 누가 누구인지 모른 채 연기한다 */
+  function bareCardHint() {
+    const c = aiBotCtx; if (!c || String(c.desc || '').trim() || (c.lore || []).some((l) => String(l.content || '').trim())) return null;
+    return h('div', { class: 'sce-hint sce-bare-card' }, '💡 이 캐릭터는 ', h('b', {}, '설명이 비어 있어요.'), ' 누가 나오는 어떤 이야기인지 리수의 캐릭터 설명에 두세 줄 적어 두면 AI가 인물답게 연기해요. 예: 눈 오는 산장 이야기. 로제는 차분한 존댓말, 비올라는 장난스러운 반말을 쓴다.');
+  }
+  /** 끝났나 — 이번에 부른 뒤 들어간 것이 있어야 끝난 것이다. 되돌리면 다시 안 한 일이 된다 */
+  function askDone(a) {
+    if (!a.ran || tabGen.busy || askLoading) return a.done === true;
+    const was = a.done === true;
+    if (tabUndo && tabUndo !== a.from && tabUndo.tabKey === a.tab && !tabPending) a.done = true;
+    else if (tabAiMsg?.tabKey === a.tab && tabAiMsg.text.startsWith('↩')) a.done = false;
+    if (a.done && !was) { a.diff = askChanges(tabUndo.before, a.tab); const keep = lastWorkEntry; recordWork({ via: chat.msgs.some((m) => m.asks?.includes(a)) ? 'chat' : 'make', req: a.want, why: '', sum: `${ASK_TABS[a.tab]} — 맡겨서 만듦`, ids: [] }); a.log = lastWorkEntry; lastWorkEntry = keep; }
+    if (was && !a.done && a.log) { a.log.undone = true; workLogPersist(); }
+    if (was !== (a.done === true)) chatPersist();
+    return a.done === true;
+  }
+  /** wait = 준비물이 든 제안이 아직 떠 있다 — 먼저 들어가야 그 변수를 보고 만든다 */
+  function askBox(asks, wait = false, note = '') {
+    if (!asks?.length) return null;
+    const box = h('div', { class: 'sce-block sce-proposal sce-ask-box' },
+      h('div', { class: 'sce-proposal-head' }, h('div', { class: 'sce-patch-title' }, '🤝 이어서 맡길 일')),
+      h('div', { class: 'sce-hint', style: 'margin:0 0 6px' }, wait ? '위의 제안을 먼저 반영하거나 닫으면 누를 수 있어요. 여기서 쓸 준비물이 들어 있어요.' : asks.every(askDone) ? '다 끝났어요. 마음에 안 들면 되돌릴 수 있어요.' : '단추를 누르면 그 기능을 맡은 AI가 대신 고쳐요. 직접 고치실 것은 없어요.'));
+    for (const a of asks) {
+      const busy = a.ran && (askLoading || (tabGen.busy && tabGen.key === a.tab)), done = askDone(a);
+      const run = h('button', { class: 'sce-btn' + (done ? ' sce-mini' : ' sce-ai-primary'), onclick: () => runAsk(a) }, done ? '다시 맡기기' : `▶ ${ASK_TABS[a.tab]} 맡기기`);
+      run.disabled = wait || tabGen.busy || askLoading;
+      const quote = h('div', { class: 'sce-ask-quote' }, a.want);
+      box.appendChild(h('div', { class: 'sce-prop-item' },
+        h('b', {}, done ? `✅ ${ASK_TABS[a.tab]} — 작업본에 넣었어요` : ASK_TABS[a.tab]),
+        done && a.diff ? h('div', { class: 'sce-ask-diff' }, '바뀐 것: ' + a.diff) : null,
+        done && a.ran ? h('div', { style: 'margin:6px 0' }, '이제 화면 맨 위의 ', h('b', {}, '[지금 적용]'), '을 누르세요. 그래야 채팅에 반영돼요.') : null,
+        a.ran && done && !busy ? tabResultEl(a.tab, true) : null,
+        done && a.ran && a.tab === 'vn' ? bareCardHint() : null,
+        busy ? h('div', { class: 'sce-generation-state' }, '⏳ 만드는 중이에요. 조금 걸릴 수 있어요.') : h('div', { class: 'sce-row' }, run),
+        a.ran && !done && !busy ? tabResultEl(a.tab) : null,
+        done ? h('details', { class: 'sce-fold' }, h('summary', {}, 'AI에게 전한 말'), quote) : h('div', {}, h('div', { class: 'sce-hint', style: 'margin:6px 0 0' }, 'AI에게 전할 말'), quote)));
+    }
+    if (note) box.appendChild(h('div', { class: 'sce-hint sce-ask-note', style: 'margin:6px 0 0' }, '💡 AI가 덧붙인 말 — ' + note));
+    return box;
+  }
+
+  /** VN 무대 카드의 준비 (v1.56.0) — 카드의 그림 이름을 읽고, 팩이 없으면 그 이름에서 만든다. 못 하면 까닭을 돌려준다 */
+  async function packFromCard() {
+    const at = era; if (!assetNames) await loadAssetNames();
+    if (at !== era) return null;   // 그사이 다른 작업본을 열었다 — 부른 쪽도 그만둔다
+    if ((schema.assets?.packs || []).length) return null;
+    const cast = (assetNames || []).filter((n) => !ASIDE_RE.test(String(n).trim()));
+    // 한 사람 한 표정이면(rose.smile · rose.smile.1~3) 감지가 물러선다 — 처음 시험해 보는 사람이 딱 그렇게 올린다
+    const base = [...new Set(cast.map((n) => { const s = stripImgExt(String(n).trim()); return variantOf(s)?.base ?? s; }))], one = base.length === 1 && /^([^._]+)([._])([^._]+)$/.exec(base[0]);
+    const det = one ? { sep: one[2], cols: [{ values: [one[1]] }, { values: [one[3]] }] } : detectSlotsFromNames(cast);
+    if (!det || det.cols.length < 2) {
+      return (cast.length ? `⚠ 그림 이름에서 인물과 표정을 못 나눴어요 (예: ${cast.slice(0, 3).join(', ')}).` : '⚠ 카드에 인물 그림이 없어요.')
+        + ' 리수에서 이 캐릭터의 추가 에셋에 「인물.표정」 꼴로 이름 붙인 그림을 올리고 다시 눌러 주세요 — 예: rose.default, rose.smile. 배경은 bg.장소.시간(bg.lake.night)이에요.';
+    }
+    if (!schema.assets) schema.assets = { packs: [] };
+    if (!Array.isArray(schema.assets.packs)) schema.assets.packs = [];
+    schema.assets.packs.push(packDraftFromDetect(det, 'pack1'));
+    return null;
+  }
+
+  /** VN은 대사마다 그림이 있어야 인물이 바뀐다 (v1.56.0) — 삽입 주체를 고른 적 없는 봇이면 본문 AI로. 고른 봇은 안 건드린다 */
+  function vnByMain() {
+    const a = schema.assets;
+    if (schema.vn?.on !== true || !(a?.packs || []).length || a.by != null) return false;
+    a.by = 'main';
+    for (const p of a.packs) if (!p.usage && !p.when && (p.slots || []).some((s) => s.id === 'who')) p.usage = '인물이 말할 때마다 대사 바로 윗줄에 한 장';
+    return true;
+  }
+
+  /** 가진 배경이 있는데 장소 표가 비면 배경이 영영 안 뜬다 (v1.57.0) — 그림 이름의 낱말 그대로라도 적어 둔다. 적은 수를 돌려준다 */
+  function vnSpots() {
+    const vn = schema.vn, bg = vn?.bg || {};
+    if (vn?.on !== true || schema.map || Object.keys(bg.places || {}).length || (schema.vars || []).some((v) => v.id === bg.placeVar)) return 0;
+    const m = /^([^{}]+)\{place\}(.?)/.exec(bg.pattern || vnMod.VN_DEFAULTS.bg.pattern); if (!m) return 0;
+    const words = [...new Set((assetNames || []).map((n) => stripImgExt(String(n).trim())).filter((n) => n.startsWith(m[1])).map((n) => n.slice(m[1].length).split(m[2] && m[2] !== '{' ? m[2] : '.')[0]).filter(Boolean))].slice(0, 40);
+    if (words.length) vn.bg = { ...bg, places: Object.fromEntries(words.map((w) => [w, w])) };
+    return words.length;
+  }
+
+  /** 장소 이름을 바꾸면 우리가 만든 장소 변수의 선택지도 따라간다 (v1.57.0) — 안 그러면 표와 변수가 어긋나 배경이 사라진다 */
+  function vnRenamePlace(before) {
+    const now = schema.vn?.bg?.places || {}, was = before?.vn?.bg?.places || {}, J = JSON.stringify, a = Object.keys(was), b = Object.keys(now);
+    // AI가 이름만 고치면서 배선을 빠뜨리는 일이 잦다 — 장소 변수와 시간 낱말은 그림 이름 꼴이 아직 쓰는 동안 이어 둔다
+    const bg = schema.vn?.bg, old = before?.vn?.bg, pat = bg?.pattern || vnMod.VN_DEFAULTS.bg.pattern;
+    if (bg && old?.placeVar && !bg.placeVar && pat.includes('{place}') && (schema.vars || []).some((x) => x.id === old.placeVar)) bg.placeVar = old.placeVar;
+    if (bg && old?.times?.length && !bg.times?.length && pat.includes('{time}')) bg.times = JSON.parse(JSON.stringify(old.times));
+    const v = (schema.vars || []).find((x) => x.id === bg?.placeVar);
+    if (v?.type !== 'enum' || !a.length || !b.length || J(v.enum) !== J(a) || J(a) === J(b)) return false;
+    v.init = b.includes(v.init) ? v.init : b.find((k) => J(now[k]) === J(was[v.init])) ?? b[0]; v.enum = b;
+    return true;
+  }
+
+  /** 배경 표가 있는데 장소를 기억할 변수가 없으면 배경이 영영 안 뜬다 (v1.56.0) — 표의 장소들로 하나 만들고 잇는다. 만든 이름을 돌려준다 */
+  function vnPlaceVar() {
+    const bg = schema.vn?.bg, spots = Object.keys(bg?.places || {});
+    if (schema.vn?.on !== true || !spots.length || schema.map?.locVar) return null;
+    const taken = (id) => [...(schema.vars || []), ...(schema.derived || [])].some((v) => v.id === id);
+    if (bg.placeVar && taken(bg.placeVar)) return null;
+    let id = /^[a-z][a-z0-9_]*$/i.test(bg.placeVar || '') ? bg.placeVar : 'place';
+    for (let k = 2; taken(id); k++) id = `place${k}`;
+    (schema.vars ||= []).push({ id, label: '장소', type: 'enum', init: spots[0], enum: spots,
+      desc: 'Where the scene is at the end of the reply. Change it only when they actually move there. If the exact spot is not listed, pick the closest one.' });
+    ((schema.updater ||= {}).allow ||= []).push({ id });
+    const ps = (schema.promptState ||= {});
+    if (!String(ps.template || '').includes(`{${id}}`)) ps.template = [ps.template, `Location: {${id}}`].filter(Boolean).join('\n');
+    bg.placeVar = id;
+    return id;
+  }
+
+  /** 낮 그림과 밤 그림이 있는데 시계가 없으면 늘 한 장만 나온다 (v1.56.0) — 가진 낱말로 시간 표를 적고 시계를 켠다. 날짜는 이야기와 어긋날 수 있어 안 보인다 */
+  function vnClock() {
+    const bg = schema.vn?.bg;
+    if (schema.vn?.on !== true || !bg || !/\{time\}/.test(bg.pattern ?? '{time}') || (schema.time && (bg.times?.length || !schema.time.expose?.includes('hour')))) return false;
+    const parts = new Set((assetNames || []).map((n) => stripImgExt(String(n).trim())).filter((n) => /^bg[._]/i.test(n)).flatMap((n) => n.split(/[._]/)));
+    const rows = [[['night'], 'hour >= 19 or hour < 5'], [['dawn', 'morning'], 'hour < 8'], [['evening', 'sunset', 'dusk'], 'hour >= 17'], [['day', 'noon', 'afternoon'], 'true']]
+      .map(([words, when]) => ({ word: words.find((w) => parts.has(w)), when })).filter((r) => r.word);
+    if (!rows.length) return false;
+    rows[rows.length - 1].when = 'true';
+    bg.times = rows;   // 시계가 이미 있으면 낱말만 잇는다 (v1.57.0)
+    if (rows.length < 2 || schema.time) return false;
+    schema.time = { start: '2026-01-01 09:00', advance: 'explicit', expose: ['clock', 'hour', 'minute'], format: { clock: 'HH:mm' } };
+    clockEntry();
+    const ps = (schema.promptState ||= {});
+    if (!String(ps.template || '').includes('{clock}')) ps.template = [ps.template, 'Time: {clock}'].filter(Boolean).join('\n');
+    return true;
+  }
+
+  /** 시간이 흐를 입구 — 보조가 흐른 분과 건너뛴 날을 적는 두 변수 */
+  function clockEntry() {
+    const put = (id, label, max, desc) => { if (!(schema.vars ||= []).some((v) => v.id === id)) schema.vars.push({ id, label, type: 'int', init: 0, min: 0, max, quiet: true, desc }); if (!((schema.updater ||= {}).allow ||= []).some((x) => x.id === id)) schema.updater.allow.push({ id }); };
+    put('skip_min', '흐른 시간(분)', 1440, 'Entry point for time passing within the story. Fill it as the system time instruction says.');
+    put('skip_day', '건너뛴 날', 3650, 'Whole days skipped when the story explicitly jumps ahead (a week later = 7). Otherwise 0.');
+  }
+
+  /** [시간]을 AI가 처음 켰는데 흐를 입구가 없으면 날짜가 영영 멈춘다 (v1.57.0) — 그 창구는 변수를 못 만드니 여기서 잇는다 */
+  function timeStart(before) {
+    const t = schema.time; if (!t || before?.time || t.advance !== 'explicit' || (schema.vars || []).some((v) => v.id === 'skip_min' || v.id === 'skip_day')) return false;
+    clockEntry();
+    const ps = (schema.promptState ||= {}), show = ['date', 'clock'].filter((k) => (t.expose || []).includes(k));
+    if (show.length && !show.some((k) => String(ps.template || '').includes(`{${k}}`))) ps.template = [ps.template, 'Time: ' + show.map((k) => `{${k}}`).join(' ')].filter(Boolean).join('\n');
+    return true;
+  }
+
+  /** 카드 하나로 만든 봇의 상태창 (v1.56.0) — 보여 줄 것이 없는 「새 시뮬레이션」 빈 칸이 대사창 위에 떴다. 장소와 시각을 보이고, 그것도 없으면 끈다 */
+  function vnStatus(madePlace) {
+    // 이름은 언제든 (v1.57.1) — 봇 이름을 나중에 지으면 상태창 제목이 「새 시뮬레이션」으로 남았다
+    if (schema.vn?.on === true) {
+      const name = String(aiBotCtx?.name || '').trim();
+      if (name && /^새 시뮬레이션$/.test(schema.meta?.name || '새 시뮬레이션')) schema.meta = { ...(schema.meta || {}), name };
+    }
+    const ui = (schema.statusUI ||= { mode: 'auto', groups: [] });
+    // 시각만 넣어 두었던 우리 칸이면 새로 생긴 장소를 앞에 (v1.57.1) — 배경 표를 나중에 채운 봇의 상태창에 장소가 빠져 있었다
+    if (madePlace && ui.groups?.length === 1 && JSON.stringify(ui.groups[0]) === '{"label":"지금","items":[{"var":"clock","label":"시각"}]}') { ui.groups[0].items.unshift({ var: madePlace }); return; }
+    if (schema.vn?.on !== true || (ui.mode ?? 'auto') !== 'auto' || (ui.groups || []).length || ui.template) return;
+    const place = schema.vn.bg?.placeVar, items = [...(place && (schema.vars || []).some((v) => v.id === place) ? [{ var: place }] : []), ...(schema.time?.expose?.includes('clock') ? [{ var: 'clock', label: '시각' }] : [])];
+    if (items.length) ui.groups = [{ label: '지금', items }]; else if (!(schema.vars || []).length) ui.mode = 'off';
+  }
+
+  function featureBox(only = null) {
     const wrap = h('div', { class: 'sce-block sce-feature-box' });
     wrap.appendChild(h('div', { class: 'sce-feature-head' },
       h('div', {},
-        h('h4', { class: 'sce-feature-title' }, '빠른 기능 추가'),
-        h('div', { class: 'sce-feature-copy' },
-          '기능을 고르면 현재 작업본을 살펴보고 필요한 변수와 규칙을 단계별로 만들어요. '
+        h('h4', { class: 'sce-feature-title' }, only ? '빠른 시작' : '빠른 기능 추가'),
+        h('div', { class: 'sce-feature-copy' }, only
+          ? '이것만 원하면 여기서 바로 시작하세요. 카드에 올린 그림 이름을 읽어 그림 팩까지 같이 만들어요. 날짜나 호감도 같은 것은 나중에 더하면 돼요.'
+          : '기능을 고르면 현재 작업본을 살펴보고 필요한 변수와 규칙을 단계별로 만들어요. '
           + '적용하기 전에는 바뀌거나 사라질 항목을 먼저 보여줘요.'))));
 
     if (!ai || !ai.generate) {
@@ -9231,8 +9451,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       return wrap;
     }
 
-    const list = h('div', { class: 'sce-feature-list' });
+    // 적는 칸이 단추 밑에 있어서, 비운 채 누르고는 딴 칸에 이름을 적었다 (v1.57.0 — 2026-12-25 실기)
+    wrap.appendChild(h('div', { class: 'sce-feature-request' },
+      h('div', { class: 'sce-field-label' }, only ? '① 인물과 장소 이름 (안 적으면 AI가 지어요)' : '덧붙일 조건 — 있으면 먼저 적고 카드를 누르세요 (선택)'),
+      bindInput(featureWant, (x) => { featureWant = x; },
+        { cls: 'sce-w-l', ph: only ? '예: rose는 로제, viola는 비올라야. bg.home은 산장, bg.lake는 호수야' : '예: 판타지 분위기로, 인물 이름은 히로미로' })));
+    if (only) wrap.appendChild(h('div', { class: 'sce-field-label', style: 'margin:8px 0 5px' }, '② 누르면 만들기 시작'));
+
+    const list = h('div', { class: 'sce-feature-list', ...(only ? { style: 'grid-template-columns:1fr !important' } : {}) });
     for (const r of FEATURE_RECIPES) {
+      if (only && !only(r)) continue;
       let blocked = null;
       try { blocked = r.needs(schema); } catch { blocked = null; }
 
@@ -9266,11 +9494,6 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
     wrap.appendChild(list);
 
-    wrap.appendChild(h('div', { class: 'sce-feature-request' },
-      h('div', { class: 'sce-field-label' }, '선택한 기능에 덧붙일 조건 (선택)'),
-      bindInput(featureWant, (x) => { featureWant = x; },
-        { cls: 'sce-w-l', ph: '예: 판타지 분위기로, 인물 이름은 히로미로' })));
-
     // 진행 중인 기능 — 단계 표시 + 결과(계획 확인·되돌리기) + 다음 단계
     if (featureRun) {
       const fr = featureRun;
@@ -9293,18 +9516,22 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             '앞 단계에서 만든 내용을 확인한 다음, 그 결과를 바탕으로 다음 단계를 만들어요.')));
       } else if (settled) {
         box.appendChild(h('div', { class: 'sce-hint' },
-          `✅ ${fr.label} 만들기가 끝났어요. 🔬 진단에서 한 번 굴려 보세요. `
-          + '새 수치가 상태창에 보이지 않으면 🧰 세부 편집기의 [상태창] 탭에서 배치하면 돼요.'));
+          fr.id === 'vn_stage'
+            ? `✅ ${fr.label} 만들기가 끝났어요. 화면 위쪽의 [지금 적용]을 누르고, 새 채팅에서 한마디 보내 보세요.`
+            : `✅ ${fr.label} 만들기가 끝났어요. 화면 위쪽의 [지금 적용]을 누르면 채팅에 반영돼요. 그 전에 🔬 진단에서 한 번 굴려 볼 수 있어요. `
+              + '새 수치가 상태창에 보이지 않으면 🧰 세부 편집기의 [상태창] 탭에서 배치하면 돼요.'));
       }
+      if (settled && fr.id === 'vn_stage') { const bh = bareCardHint(); if (bh) box.appendChild(bh); }
       box.appendChild(h('div', { class: 'sce-row' },
         h('button', { class: 'sce-btn sce-mini',
           onclick: () => { featureRun = null; rerender(); } }, '닫기')));
       wrap.appendChild(box);
+      if (featureLook) { featureLook = false; setTimeout(() => { try { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch { /* 옛 웹뷰 */ } }, 30); }
     }
     return wrap;
   }
 
-  function tabResultEl(tabKey) {
+  function tabResultEl(tabKey, brief = false) {   // brief = 무엇이 들어갔는지는 부른 쪽이 말한다 (v1.57.1)
     const wrap = h('div');
     if (tabPending && tabPending.tabKey === tabKey) {
       const p = tabPending;
@@ -9332,18 +9559,27 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       wrap.appendChild(box);
     }
     if (tabAiMsg && tabAiMsg.tabKey === tabKey) {
-      wrap.appendChild(h('div', { class: tabAiMsg.warn ? 'sce-warn' : 'sce-hint' }, tabAiMsg.text));
+      const text = brief && !tabAiMsg.warn ? tabAiMsg.more ?? tabAiMsg.text : tabAiMsg.text;
+      if (text) wrap.appendChild(h('div', { class: tabAiMsg.warn ? 'sce-warn' : 'sce-hint' }, text));
     }
     if (tabUndo && tabUndo.tabKey === tabKey) {
       wrap.appendChild(h('div', { class: 'sce-row' },
-        h('button', { class: 'sce-btn sce-danger', onclick: () => {
+        undoBtn(`↩ ${TAB_SLICES[tabKey].label} 가져오기 되돌리기`, tabUndo.before, () => {
           schema = tabUndo.before;
           tabUndo = null; tabPending = null;
           tabAiMsg = { tabKey, text: '↩ 가져오기 전으로 되돌렸습니다.', warn: false };
           rerender();
-        } }, `↩ ${TAB_SLICES[tabKey].label} 가져오기 되돌리기`)));
+        }, 'sce-btn sce-danger')));
     }
     return wrap;
+  }
+
+  // 접어 둔 AI 창구 (v1.52.0) — 방금 만들었거나 확인을 기다리는 창구는 펴 둔다
+  function aiFold(label, key) {
+    const live = tabGen.key === key || tabPending?.tabKey === key || tabAiMsg?.tabKey === key || tabUndo?.tabKey === key;
+    return h('details', { class: 'sce-calendar-ai', 'data-ai-fold': key, ...(live ? { open: '' } : {}) },
+      h('summary', {}, h('span', {}, label), h('span', { class: 'sce-ai-fold-more' }, h('span', { class: 'sce-tag' }, '선택'), h('span', { class: 'sce-ai-fold-hint', 'aria-hidden': 'true' }))),
+      h('div', { class: 'sce-calendar-ai-body' }, tabAiTools(key)));
   }
 
   function tabAiTools(tabKey) {
@@ -9421,7 +9657,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           ? '이 탭 몫의 규격서예요 — 지금 있는 변수 목록과 패턴 예시가 함께 들어갑니다.'
           : '이 탭 몫만 떼어내 AI에게 맡깁니다. 이미 정의된 변수 목록이 함께 나가서 없는 변수를 지어내지 못하고, '
             + '패턴 예시가 붙어 있어 형태도 흐트러지지 않습니다.',
-      () => buildTabExportPrompt(schema, tabKey),
+      () => buildTabExportPrompt(schema, tabKey, { assetNames }),
     ).mount(exportBox);
     // 💬로 가는 길은 접이식 안에서도 남긴다 — 통 교체 경고 바로 옆이 그 말이 필요한 자리다
     // (기여본은 guidedWorldMode에서 이 줄을 통째로 뺐었다)
@@ -9438,7 +9674,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     // 결과 문구(tabAiMsg)는 위 tabResultEl 한 곳에서만 띄운다 — 두 곳에 쓰면 같은 말이 겹친다
     const importKey = slice.merge ? 'commands' : (slice.sub ?? slice.keys[0]);
     const area = h('textarea', { class: compactMode ? 'sce-vars-ai-input' : '',
-      style: compactMode ? '' : 'height:130px', placeholder: `{ "${importKey}": [ ... ] }` });
+      style: compactMode ? '' : 'height:130px', placeholder: slice.one ? `{ "${importKey}": "..." }` : /^(vars|commands|actions|checks|presets|groups|secrets|fronts)$/.test(importKey) ? `{ "${importKey}": [ ... ] }` : `{ "${importKey}": { ... } }` });
     const row = h('div', { class: 'sce-row' },
       h('button', { class: 'sce-btn', onclick: () => {
         applyTabImport(tabKey, area.value, 'paste');
@@ -9510,8 +9746,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ));
     // N턴 (v1.9.20)
     wrap.appendChild(h('div', { class: 'sce-row sce-trial-multi' },
-      pair('턴 수', bindInput(trial.turns, (x) => { trial.turns = x; }, { cls: 'sce-w-s', ph: '1' }), '1~500. 2 이상이면 턴별 표가 나와요.'),
-      pair('매 턴 시간(분)', bindInput(trial.everyMin, (x) => { trial.everyMin = x; }, { cls: 'sce-w-s', ph: '0' }),
+      pair('턴 수', bindInput(trial.turns, (x) => { trial.turns = String(readNum(x) ?? 1); }, { cls: 'sce-w-s', ph: '1' }), '1~500. 2 이상이면 턴별 표가 나와요.'),
+      pair('매 턴 시간(분)', bindInput(trial.everyMin, (x) => { trial.everyMin = String(readNum(x) ?? ''); }, { cls: 'sce-w-s', ph: '0' }),
         timeConfig(schema) ? '매 턴 이만큼 흐른 걸로 쳐요 (skip_min에 실림). 비우면 액션 고정값·정기 틱만.' : '시간 체계가 꺼져 있어요 — [시간] 탭에서 켜면 써요.'),
       pair('행동 반복', bindSelect(trial.actionEvery ? 'every' : 'once', [['once', '첫 턴만'], ['every', '매 턴']], (x) => { trial.actionEvery = x === 'every'; }),
         '위에서 고른 행동을 첫 턴에만 준비할지, 매 턴 준비할지.'),
@@ -9632,7 +9868,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         ruleIconButton('trash', '삭제', () => { list.splice(i, 1); rerender(); }),
       );
     };
-    const ruleEffectRows = (effects) => {
+    const ruleEffectRows = (o, k = 'effects', path = '') => {
+      const [effects, rerender] = lateList(o, k);
       const box = h('div', { class: 'sce-sub sce-rules-effect-rows' });
       const nonListVars = schema.vars.filter((v) => v.type !== 'list');
       const listVars = schema.vars.filter((v) => v.type === 'list');
@@ -9685,6 +9922,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         ));
       });
 
+      if (path) [...box.children].forEach((row, i) => row.setAttribute('data-sce-validation-path', `${path}[${i}]`));   // 줄마다 [이 위치로 이동]이 찾는 자리
       const btnRow = h('div', { class: 'sce-row sce-rules-effect-add' });
       btnRow.appendChild(h('button', {
         class: 'sce-btn sce-add', style: 'flex:1',
@@ -9791,7 +10029,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       '매 턴 자동 처리',
       '수입·소비·회복처럼 매 턴 반복되는 시스템 효과예요. 시간 체계가 켜져 있으면 turn_hour·turn_day(이번 정산에서 흐른 시간)를 곱해 시간당 소모로 쓸 수 있어요 — 예: hunger - turn_hour * 5. 시간이 안 흐른 턴은 0이라 안 깎여요.',
       h('div', { class: 'sce-rules-ticks' },
-        ruleEffectRows(schema.rules.onTurn)),
+        ruleEffectRows(schema.rules, 'onTurn', '$.rules.onTurn')),
     );
 
     wrap.appendChild(section(
@@ -9922,7 +10160,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           ),
           h('div', { class: 'sce-rules-effect-block' },
             h('div', { class: 'sce-rules-subtitle' }, '발동 효과'),
-            ruleEffectRows(ev.effects = ev.effects || []),
+            ruleEffectRows(ev),
           ),
           field('AI 통지',
             bindInput(ev.notify, (x) => { ev.notify = x || undefined; rerender(); },
@@ -9998,9 +10236,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const gOn = !!(re.gauge && typeof re.gauge === 'object' && !Array.isArray(re.gauge));
     const cdUnit = gOn && timeConfig(schema) ? '일' : '턴';
     const gRate = (k, ph) => bindInput(gOn ? (re.gauge[k] ?? '') : '', (x) => {
-      const t = String(x).trim(), n = Number(t);
-      if (!t) delete re.gauge[k]; else re.gauge[k] = isFinite(n) ? Math.max(0, n) : t;
-      rerender();
+      setOr(re.gauge, k, clip(readCalc(x), 0, Infinity)); rerender();
     }, { cls: 'sce-w-l', ph });
     randomList.appendChild(h('div', { class: 'sce-rules-random-config' },
       field('발동 방식',
@@ -10017,9 +10253,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         '날이 안 가는 대화 턴에도 조금씩 — 보통 0 (날이 안 가면 사건도 안 오는 게 자연스러워요)') : null,
       gOn ? field('흔들림 (%)',
         bindInput(Math.round((re.gauge.jitter ?? 0.5) * 100), (x) => {
-          const n = Number(String(x).trim());
-          if (String(x).trim() === '' || !isFinite(n)) delete re.gauge.jitter; else re.gauge.jitter = Math.max(0, Math.min(100, n)) / 100;
-          rerender();
+          const n = clip(readNum(x), 0, 100); setOr(re.gauge, 'jitter', n === null ? null : n / 100); rerender();
         }, { cls: 'sce-w-s', ph: '50' }),
         '50이면 차는 양이 ×0.5~×1.5 — 박자는 있되 달력처럼 딱 맞지 않게') : null,
       gOn ? field(`터진 뒤 쉬는 ${cdUnit === '일' ? '날' : '턴'}`,
@@ -10029,21 +10263,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       // 징조 선 (v1.14.1) — 비우면 표에 징조 글이 있을 때 80, 0이면 끔
       gOn ? field('징조가 비치는 선',
         bindInput(re.gauge.omenAt ?? '', (x) => {
-          const t = String(x).trim(), n = Number(t);
-          if (!t) delete re.gauge.omenAt; else if (isFinite(n)) re.gauge.omenAt = Math.max(0, Math.min(99, n));
-          rerender();
+          setOr(re.gauge, 'omenAt', clip(readNum(x), 0, 99)); rerender();
         }, { cls: 'sce-w-s', ph: '80' }),
         '게이지가 이 선을 넘으면 다음에 올 사건을 미리 하나 정하고, 그 사건의 "징조" 글을 메인에 이유 없는 징후로 깔아요. 비우면 80, 0이면 꺼요') : null,
       gOn ? null : field('턴당 발동 확률',
         bindInput(
           typeof re.chancePerTurn === 'string' ? re.chancePerTurn : Math.round((re.chancePerTurn ?? 0) * 100),
           (x) => {
-            const t = String(x).trim();
-            const n = Number(t);
-            if (!t) re.chancePerTurn = 0;
-            else if (isFinite(n)) re.chancePerTurn = Math.max(0, Math.min(100, n)) / 100;
-            else re.chancePerTurn = t;
-            rerender();
+            const v = /%$/.test(x.trim()) ? readNum(x) : readCalc(x);
+            re.chancePerTurn = typeof v === 'string' ? v : clip(v ?? 0, 0, 100) / 100; rerender();
           },
           { cls: 'sce-w-l', ph: '15 (%) 또는 식: 0.04 + hardship * 0.001' },
         ),
@@ -10082,7 +10310,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           ),
           h('div', { class: 'sce-rules-effect-block' },
             h('div', { class: 'sce-rules-subtitle' }, '발동 효과'),
-            ruleEffectRows(ev.effects = ev.effects || []),
+            ruleEffectRows(ev),
           ),
           field('AI 통지',
             bindInput(ev.notify, (x) => { ev.notify = x || undefined; rerender(); },
@@ -10190,7 +10418,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             (schema.checks || []).length ? '고르면 굴려요 — 성공·실패는 판정의 등급 효과가 정해요' : '[판정] 탭에서 먼저 판정을 만들면 여기서 고를 수 있어요'),
           grip(ev.choices, ci, rerender),
         ),
-        effectRows(schema, c.effects = c.effects || [], rerender),
+        fxRows(c),
         h('div', { class: 'sce-row' },
           pair('AI 전달문', bindInput(c.inject, (x) => { c.inject = x || undefined; rerender(); },
             { cls: 'sce-w-l', ph: '(선택) 고른 턴에 AI에게 덧붙는 문장 — "[선택] 이름"은 자동으로 전달돼요' })),
@@ -10249,33 +10477,30 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   function liveSetEditor(L, si, multi) {
     const box = h('div', { class: 'sce-live-set' });
-    L.tags = Array.isArray(L.tags) ? L.tags : [];
+    const [tags, tagsDone] = lateList(L, 'tags');
     if (multi) {
       box.appendChild(h('div', { class: 'sce-row' },
         pair(`${si + 1}번째 벌 id`, bindInput(L.id, (x) => { L.id = String(x).trim() || undefined; rerender(); }, { cls: 'sce-w-s', ph: 'interview' }),
           si === 0 ? '이벤트 트리거가 이 id로 불러요 — 첫 벌은 "켜기"(true)로도 불려요' : '이벤트 트리거가 이 id로 불러요. 추첨은 위 벌부터 차례로')));
     }
     const checkOpts = [['', '(없음)'], ...(schema.checks || []).map((k) => [k.id, `${k.label ?? k.id} (${k.id})`])];
-    const tagOpts = [['', '(없음 — 마지막 항목이 그냥 마지막)'], ...L.tags.filter((t) => t && t.id).map((t) => [t.id, t.id])];
+    const tagOpts = [['', '(없음 — 마지막 항목이 그냥 마지막)'], ...tags.filter((t) => t && t.id).map((t) => [t.id, t.id])];
     box.appendChild(h('div', { class: 'sce-block' },
       h('div', { class: 'sce-row' },
         pair('이름', bindInput(L.label, (x) => { L.label = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '선택지' }), '상태창 제목이 돼요 (예: 절대선택)'),
         pair('아이콘', bindInput(L.icon, (x) => { L.icon = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '⌛' })),
         pair('발동 확률', bindInput(L.chance ?? '', (x) => {
-          const t = String(x).trim(); if (!t) { delete L.chance; rerender(); return; }
-          const n = Number(t); L.chance = isFinite(n) ? Math.max(0, Math.min(1, n)) : t; rerender();
+          setOr(L, 'chance', clip(/%$/.test(x.trim()) ? readRate(x) : readCalc(x), 0, 1)); rerender();
         }, { cls: 'sce-w-m', ph: '0.3 또는 curse / 100' }), '매 전송 이 확률로 "이번 응답 뒤 선택지를 써라"를 걸어요. 식이면 변수를 읽어요 (0~1)'),
         pair('개수', bindInput(Array.isArray(L.count) ? L.count.join('~') : '', (x) => {
-          const m = String(x).match(/^\s*(\d)\s*[~\-]\s*(\d)\s*$/);
-          if (m) { const a = Math.max(2, Math.min(4, +m[1])); const b = Math.max(2, Math.min(4, +m[2])); L.count = [Math.min(a, b), Math.max(a, b)]; }
-          else delete L.count; rerender();
+          setOr(L, 'count', readRange(x, '2~3')?.map((n) => clip(Math.trunc(n), 2, 4))); rerender();
         }, { cls: 'sce-w-s', ph: '2~3' })),
       ),
       h('div', { class: 'sce-row' },
         pair('강제', bindSelect(L.strict === true ? 'last' : (L.strict || ''), [['', '안 함 — 고를 때까지 기다림'], ['last', '마지막 항목으로 (최악 규약)'], ['random', '열린 항목 중 무작위']],
           (x) => { if (x) L.strict = x; else delete L.strict; rerender(); }),
           '켜면 선택지 밖의 글을 보내도 그 턴에 시스템이 정해요 — 플레이어 글은 AI에게 안 가요'),
-        pair('타임아웃', bindInput(L.timeout ?? '', (x) => { const n = parseInt(x, 10); if (isFinite(n) && n >= 1) L.timeout = n; else delete L.timeout; rerender(); }, { cls: 'sce-w-s', ph: '턴' }),
+        pair('타임아웃', bindInput(L.timeout ?? '', (x) => { const n = whole(x); setOr(L, 'timeout', n >= 1 ? n : null); rerender(); }, { cls: 'sce-w-s', ph: '턴' }),
           '강제가 아닐 때 — 이 턴 수 안 고르면 마지막 항목 (최악 태그가 있으면 그 항목)'),
         pair('최악 태그', bindSelect(L.worst ?? '', tagOpts, (x) => { if (x) L.worst = x; else delete L.worst; rerender(); }),
           '보조가 이 태그를 하나 꼭 쓰고, 안 고르면 그 항목으로 흘러가요 (섞지 않으면 맨 끝에 둬요)'),
@@ -10291,16 +10516,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         '보조가 desc를 안 쓴 턴에 상태창 선택 블록 머리에 붙는 한 줄'),
     ));
     box.appendChild(h('div', { class: 'sce-hint' }, '태그 — 보조가 항목마다 붙이는 낱말. 결과는 전부 여기서 정해요 (판정·효과·AI 전달문). 태그가 없으면 라벨뿐이라 서사만 갈려요.'));
-    L.tags.forEach((t, ti) => {
+    tags.forEach((t, ti) => {
       box.appendChild(h('div', { class: 'sce-block' },
         h('div', { class: 'sce-row' },
           bindInput(t.id, (x) => { t.id = String(x).trim().slice(0, 16); rerender(); }, { cls: 'sce-w-s', ph: '태그 (예: 굴욕)' }),
           pair('뜻', bindInput(t.desc, (x) => { t.desc = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '보조에게 보이는 한 줄 (예: 남 앞에서 망신당하는 행동)' })),
           pair('판정', bindSelect(t.check ?? '', checkOpts, (x) => { if (x) t.check = x; else delete t.check; rerender(); }),
             (schema.checks || []).length ? '이 태그를 고르면 굴려요' : '[판정] 탭에서 먼저 만들면 고를 수 있어요'),
-          grip(L.tags, ti, rerender),
+          grip(tags, ti, rerender),
         ),
-        effectRows(schema, t.effects = t.effects || [], rerender),
+        fxRows(t),
         h('div', { class: 'sce-row' },
           pair('AI 전달문', bindInput(t.inject, (x) => { t.inject = x || undefined; rerender(); },
             { cls: 'sce-w-l', ph: '(선택) 이 태그를 고른 턴에 AI에게 덧붙는 문장' })),
@@ -10308,7 +10533,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ));
     });
     box.appendChild(h('div', { class: 'sce-row' },
-      h('button', { class: 'sce-btn sce-add', style: 'flex:1', onclick: () => { L.tags.push({ id: '', effects: [] }); rerender(); } }, '+ 태그'),
+      h('button', { class: 'sce-btn sce-add', style: 'flex:1', onclick: () => { tags.push({ id: '', effects: [] }); tagsDone(); } }, '+ 태그'),
       h('button', { class: 'sce-btn sce-mini sce-danger', onclick: () => {
         if (confirm('보조가 쓰는 갈림길을 지울까요? (걸려 있던 선택지는 다음 전송에 풀립니다)')) {
           if (multi) { schema.liveChoices.splice(si, 1); if (!schema.liveChoices.length) delete schema.liveChoices; }
@@ -10394,10 +10619,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       return {
         rows: [
           [`${command} on`, '켜요'],
-          [`${command} 0`, '꺼요'],
-          [`${command} false`, '꺼요'],
+          [`${command} off`, '꺼요'],
         ],
-        note: '영문은 소문자로 입력하세요. 끄려면 0 또는 false를 사용하세요.',
+        note: '끄려면 off를 적으세요. 끔 · 0 · 아니오도 알아들어요.',
       };
     }
     if (v.type === 'text') {
@@ -10775,7 +10999,6 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     const P = schema.party;
     const hasTabs = Array.isArray(P.tabs) && P.tabs.length > 0;
-    if (!hasTabs) P.slots = Array.isArray(P.slots) ? P.slots : [];
     const partyTabs = hasTabs ? P.tabs : [P];
     const partySlots = partyTabs.flatMap((t) => (Array.isArray(t.slots) ? t.slots : []));
     const partyItems = partyTabs.flatMap((t) => (Array.isArray(t.items) ? t.items : []));
@@ -10814,8 +11037,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         bindCheck(P.unique !== false, (x) => { if (x) delete P.unique; else P.unique = false; rerender(); },
           '중복 편성 금지 (이미 앉은 인물을 고르면 이동/맞교환)'),
         hasTabs ? pair('편성표 선택 방식', bindSelect(P.nav ?? 'tabs',
-          [['tabs', '이름 버튼으로 전환'], ['select', '목록에서 검색해 선택']],
+          [['tabs', '이름 버튼으로 전환'], ['select', '목록에서 검색해 선택'], ['apps', '태블릿 — 홈 화면에서 앱으로']],
           (x) => { if (x === 'tabs') delete P.nav; else P.nav = x; rerender(); })) : null,
+        P.nav === 'apps' ? bindCheck(P.led === true, (x) => { if (x) P.led = true; else delete P.led; rerender(); }, '태블릿 전체를 전광판으로 — 제목 · 이름 · 숫자는 도트, 카드는 검은 판') : null,   // 💡 (v1.34.0)
         // 넓은 패널 (v1.7.6) — 지도·도감처럼 가로가 넓은 대장 템플릿용 (440 → 640px)
         bindCheck(P.wide === true, (x) => { if (x) P.wide = true; else delete P.wide; rerender(); }, '넓은 패널 (640px) — 지도·도감 템플릿용'),
       ),
@@ -10825,7 +11049,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ));
 
     // ── 슬롯·액션 편집 조각 (축약형과 탭 양쪽에서 재사용) ──
-    const allFlatSlots = () => (hasTabs ? P.tabs.flatMap((t) => (Array.isArray(t.slots) ? t.slots : [])) : P.slots);
+    const allFlatSlots = () => (hasTabs ? P.tabs.flatMap((t) => (Array.isArray(t.slots) ? t.slots : [])) : Array.isArray(P.slots) ? P.slots : []);
     const makeSlotVar = (label, names = []) => {
       const ids = new Set(schema.vars.map((v) => v.id));
       let id = 'party_slot', n = 2;
@@ -10834,7 +11058,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       schema.vars.push({ id, label, type: 'enum', init: P.empty ?? '없음', enum: [P.empty ?? '없음', ...choices] });
       return id;
     };
-    const slotBlocks = (list) => {
+    const slotBlocks = (list, attach) => {   // attach — 자리가 없던 탭에 첫 자리를 더할 때만 slots를 만든다 (보기만 해서는 안 바뀌게 v1.53.0)
       const frag = h('div', { class: 'sce-party-slot-list' });
       list.forEach((s, i) => {
         const def = schema.vars.find((v) => v.id === s.var);
@@ -10872,10 +11096,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           : newlyCreated
             ? h('span', { class: 'sce-party-slot-move-feedback', role: 'status', 'aria-live': 'polite' },
               '✓ 새 자리 추가됨')
-            : h('span', { class: 'sce-party-slot-count' }, `후보 ${choices.length}명`);
+            : h('span', { class: 'sce-party-slot-count' }, `후보 ${choices.length}${P.nav === 'apps' ? '개' : '명'}`);
         const slotCard = h('div', {
           class: `sce-block sce-party-slot-card${moveFeedback ? ` is-just-moved moved-${moveFeedback.kind}` : ''}`
             + (newlyCreated ? ' is-newly-created' : ''),
+          'data-sce-validation-path': `${tabPath}.slots[${i}]`,
         },
           h('div', { class: 'sce-party-slot-head' },
             h('div', { class: 'sce-party-slot-identity' },
@@ -10884,7 +11109,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             slotStatus),
           h('div', { class: 'sce-party-slot-body' },
             pair('자리 이름', nameInput, '편성 화면에 표시되는 이름'),
-            pair('들어갈 캐릭터', membersInput, '쉼표로 여러 이름을 나눕니다'),
+            pair(P.nav === 'apps' ? '고를 것' : '들어갈 캐릭터', membersInput, '쉼표로 여러 이름을 나눕니다'),
             h('div', { class: 'sce-party-slot-actions', 'aria-label': `${slotLabel} 자리 관리` },
               h('button', { class: 'sce-btn', disabled: i === 0 || undefined, onclick: () => {
                 if (i > 0) {
@@ -10908,6 +11133,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
                 pair('저장 변수', bindSelect(s.var ?? '',
                   enums.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
                   (x) => { s.var = x; rerender(); }), '기존 enum 변수를 연결할 때만 바꿉니다'))),
+            hasTabs ? forms.fold(`${tabPath}.slots[${i}]#more`, '보일 조건 · 후보마다 설명과 잠금', s.choices ? `${Object.keys(s.choices).length}개` : '', () => forms.form('party.slot', forms.root(s), `${tabPath}.slots[${i}]`, { skip: ['var', 'label'] })) : null,
           ),
         );
         frag.appendChild(slotCard);
@@ -10917,7 +11143,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           slotStatus.className = 'sce-party-slot-count';
           slotStatus.removeAttribute('role');
           slotStatus.removeAttribute('aria-live');
-          slotStatus.textContent = `후보 ${choices.length}명`;
+          slotStatus.textContent = `후보 ${choices.length}${P.nav === 'apps' ? '개' : '명'}`;
         }, 1250);
         if (newlyCreated) requestAnimationFrame(() => {
           const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -10925,11 +11151,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           try { nameInput.focus({ preventScroll: true }); } catch (_) { nameInput.focus(); }
         });
       });
-      const defaults = ['전위', '중위', '후위'];
+      const defaults = P.nav === 'apps' ? [] : ['전위', '중위', '후위'];
       const usedLabels = new Set(list.map((s) => s.label || schema.vars.find((v) => v.id === s.var)?.label));
       const nextLabel = defaults.find((x) => !usedLabels.has(x)) || `자리 ${list.length + 1}`;
       const newName = bindInput(nextLabel, () => {}, { cls: 'sce-w-l', ph: '예: 후위' });
-      const newMembers = bindInput('', () => {}, { cls: 'sce-w-l', ph: '예: 아린, 바크, 셀레네' });
+      const newMembers = bindInput('', () => {}, { cls: 'sce-w-l', ph: P.nav === 'apps' ? '예: 스튜, 정식, 샐러드' : '예: 아린, 바크, 셀레네' });
       const report = h('div', { class: 'sce-hint sce-party-slot-create-report', 'aria-live': 'polite' });
       const addSlot = () => {
         const label = String(newName.value || '').trim();
@@ -10942,13 +11168,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         const names = [...new Set(String(newMembers.value || '').split(/[,，\n]/)
           .map((x) => x.trim()).filter((x) => x && x !== (P.empty ?? '없음')))];
         const created = { var: makeSlotVar(label, names), label };
-        list.push(created);
+        list.push(created); attach?.();
         createdPartySlot = created;
         rerender();
       };
       frag.appendChild(h('div', { class: 'sce-party-slot-create' },
-        pair('새 자리 이름', newName, '예: 전위, 중위, 후위, 지원'),
-        pair('들어갈 캐릭터', newMembers, '지금 비워 두고 나중에 적어도 됩니다'),
+        pair('새 자리 이름', newName, P.nav === 'apps' ? '예: 월요일 저녁, 진행자' : '예: 전위, 중위, 후위, 지원'),
+        pair(P.nav === 'apps' ? '고를 것' : '들어갈 캐릭터', newMembers, '지금 비워 두고 나중에 적어도 됩니다'),
         h('button', { class: 'sce-btn sce-party-primary', onclick: addSlot }, '자리 추가'),
         report));
       return frag;
@@ -10987,7 +11213,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const list = () => (owner.items = Array.isArray(owner.items) ? owner.items : []);
       (owner.items || []).forEach((it, i) => {
         const def = schema.vars.find((v) => v.id === it.var);
-        frag.appendChild(h('div', { class: 'sce-block sce-party-item-card' },
+        frag.appendChild(h('div', { class: 'sce-block sce-party-item-card', 'data-sce-validation-path': `${tabPath}.items[${i}]` },
           h('div', { class: 'sce-row' },
             pair('변수', bindSelect(it.var ?? '', ints.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
               (x) => { it.var = x; rerender(); }), '레벨이 저장되는 int 변수'),
@@ -10995,10 +11221,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             pair('최대', bindInput(it.max, (x) => { it.max = numOrNull(x) ?? undefined; rerender(); }, { cls: 'sce-w-s', ph: def?.max != null ? String(def.max) : '5' }),
               'max 1이면 특성(해금)이 된다'),
             pair('비용', bindInput(it.cost, (x) => {
-              const t = String(x).trim();
-              if (!t) { delete it.cost; }
-              else { const n = Number(t); it.cost = isFinite(n) ? n : t; }
-              rerender();
+              setOr(it, 'cost', readCalc(x)); rerender();
             }, { cls: 'sce-w-m', ph: '1 또는 식: (skill+1)*10' }),
               '숫자 또는 표현식 — 식은 현재 레벨을 참조해 점증 비용을 만든다'),
             grip(owner.items, i, rerender),
@@ -11008,7 +11231,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             pair('조건 설명', bindInput(it.requiresLabel, (x) => { it.requiresLabel = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '검술 2 필요' }),
               '잠겼을 때 보여줄 한 줄 — 비우면 "선행 조건 미충족"'),
             pair('설명', bindInput(it.note, (x) => { it.note = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '(팝업에 보이는 한 줄)' })),
+            pair('단추 글', bindInput(it.button, (x) => { it.button = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '올리기' }), '태블릿에서만 — "사기"처럼 적으면 단계 표시가 빠져 물건처럼 보인다'),
+            pair('쓴 돈 모으기', bindSelect(it.tally ?? '', [['', '(안 함)'], ...ints.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])], (x) => { if (x) it.tally = x; else delete it.tally; rerender(); }), '살 때마다 비용이 이 변수에 더해진다 — 정산서용'),
           ),
+          forms.form('party.item', forms.root(it), `${tabPath}.items[${i}]`, { only: ['icon', 'group', 'inject'] }),
         ));
       });
       if (ints.length) {
@@ -11027,7 +11253,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     const convertToFormations = () => {
       if (Array.isArray(P.tabs) && P.tabs.length) return;
-      P.tabs = [{ id: 'formation1', label: '편성표 1', slots: P.slots,
+      P.tabs = [{ id: 'formation1', label: '편성표 1', slots: Array.isArray(P.slots) ? P.slots : [],
         ...(P.actions ? { actions: P.actions } : {}),
         ...(P.items ? { items: P.items } : {}),
         ...(P.points ? { points: P.points } : {}),
@@ -11035,7 +11261,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         ...(P.fab ? { fab: P.fab } : {}) }];
       delete P.slots; delete P.actions; delete P.items; delete P.points; delete P.template; delete P.fab;
     };
+    const addApp = () => {   // 앱 하나 — 자리 변수를 만들지 않는다. 판 하나로 시작해 칸을 더한다
+      const ids = new Set(P.tabs.map((t) => t.id)); let n = P.tabs.length + 1; while (ids.has(`app${n}`)) n++;
+      P.tabs.push({ id: `app${n}`, label: `앱 ${n}`, icon: '📦', note: '무엇을 하는 곳인지 한 줄로 적어요.', template: '<div>여기에 보여 줄 것을 적어요.</div>' });
+      partyEditorIndex = P.tabs.length - 1; rerender();
+    };
     const addFormation = () => {
+      if (P.nav === 'apps' && Array.isArray(P.tabs)) return addApp();
       convertToFormations();
       const ids = new Set(P.tabs.map((t) => t.id));
       let n = P.tabs.length + 1;
@@ -11050,7 +11282,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const formations = hasTabs ? P.tabs : [P];
     partyEditorIndex = Math.max(0, Math.min(partyEditorIndex, formations.length - 1));
     const selectedFormation = formations[partyEditorIndex];
-    selectedFormation.slots = Array.isArray(selectedFormation.slots) ? selectedFormation.slots : [];
+    const apps = P.nav === 'apps';   // 태블릿 (v1.53.0) — 탭 하나가 앱 하나. 같은 화면에서 낱말만 바꾼다
+    const selSlots = Array.isArray(selectedFormation.slots) ? selectedFormation.slots : [];
+    const tabPath = hasTabs ? `$.party.tabs[${partyEditorIndex}]` : '$.party', tabCell = forms.root(selectedFormation);
+    const word = apps ? '앱' : '편성표';
     const formationLabel = hasTabs ? (selectedFormation.label || `편성표 ${partyEditorIndex + 1}`) : '편성표 1';
 
     const formationNav = h('div', { class: 'sce-party-formation-nav', role: 'tablist', 'aria-label': '편성표 선택' });
@@ -11059,7 +11294,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       role: 'tab', 'aria-selected': String(i === partyEditorIndex), onclick: () => { partyEditorIndex = i; rerender(); },
     }, hasTabs ? (t.label || `편성표 ${i + 1}`) : '편성표 1')));
     formationNav.appendChild(h('button', { class: 'sce-btn sce-party-primary sce-party-formation-add', onclick: addFormation },
-      '+ 편성표 추가'));
+      `+ ${word} 추가`));
 
     const formationName = bindInput(formationLabel, (x) => {
       const label = String(x).trim() || `편성표 ${partyEditorIndex + 1}`;
@@ -11078,34 +11313,39 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }, { cls: 'sce-w-l', ph: '예: 탐험용 기본 편성' });
     const deleteFormation = h('button', {
       class: 'sce-btn sce-danger', disabled: !hasTabs || P.tabs.length <= 1 || undefined,
-      title: !hasTabs || P.tabs.length <= 1 ? '마지막 편성표는 아래의 전체 삭제에서 제거할 수 있습니다.' : '',
+      title: !hasTabs || P.tabs.length <= 1 ? '마지막 하나는 아래의 전체 삭제에서 제거할 수 있습니다.' : '',
       onclick: () => {
         if (!hasTabs || P.tabs.length <= 1) return;
         P.tabs.splice(partyEditorIndex, 1);
         partyEditorIndex = Math.max(0, partyEditorIndex - 1);
         rerender();
       },
-    }, '이 편성표 삭제');
+    }, `이 ${word} 삭제`);
 
     const partyPreviewMount = h('div', { class: 'sce-party-preview-mount' });
-    const formationEditor = h('section', { class: 'sce-party-formation-editor', role: 'tabpanel' },
+    const formationEditor = h('section', { class: 'sce-party-formation-editor', role: 'tabpanel', 'data-sce-validation-path': tabPath },
       h('div', { class: 'sce-party-formation-head' },
-        pair('편성표 이름', formationName, '채팅 팝업에서 보이는 이름'),
-        pair('짧은 설명', formationNote, '비워 두어도 됩니다'),
+        pair(`${word} 이름`, formationName, '채팅 팝업에서 보이는 이름'),
+        pair(apps ? '안내 한 줄' : '짧은 설명', formationNote, apps ? '무엇을 하는 화면인지 — 처음 하는 사람이 제일 먼저 읽어요' : '비워 두어도 됩니다'),
         deleteFormation),
-      sectionHead('편성 자리', '전위·중위·후위처럼 자리를 만들고 캐릭터 후보를 적으세요.', `${selectedFormation.slots.length}개`),
-      slotBlocks(selectedFormation.slots),
+      apps ? h('div', { class: 'sce-block' }, forms.form('party.tab', tabCell, tabPath, { only: ['icon', 'sub', 'badge', 'panel', 'under', 'page', 'view', 'top', 'actFirst'] })) : null,
+      sectionHead(apps ? '고르는 자리' : '편성 자리', apps ? '이 앱에서 하나씩 고를 것이에요. 고를 것이 없는 앱이면 비워 두세요.' : '전위·중위·후위처럼 자리를 만들고 캐릭터 후보를 적으세요.', `${selSlots.length}개`),
+      slotBlocks(selSlots, () => { selectedFormation.slots = selSlots; }),
       partyPreviewMount,
       h('details', { class: 'sce-party-optional' },
-        h('summary', {}, '업그레이드 설정', h('span', {}, `${(selectedFormation.items || []).length}개`)),
+        h('summary', {}, apps ? '물건 · 업그레이드' : '업그레이드 설정', h('span', {}, `${(selectedFormation.items || []).length}개`)),
         h('div', { class: 'sce-party-optional-body' },
           h('div', { class: 'sce-row' }, pointsSelect(selectedFormation, '(포인트 없음)')),
           itemBlocks(selectedFormation))),
       h('details', { class: 'sce-party-optional' },
-        h('summary', {}, '연결 액션', h('span', {}, `${(selectedFormation.actions || []).length}개`)),
-        h('div', { class: 'sce-party-optional-body' }, actionPicks(selectedFormation))),
+        h('summary', {}, apps ? '단추' : '연결 액션', h('span', {}, `${(selectedFormation.actions || []).length}개`)),
+        h('div', { class: 'sce-party-optional-body' }, actionPicks(selectedFormation),
+          apps && (selectedFormation.actions || []).length ? forms.form('party.tab', tabCell, tabPath, { only: ['actionInfo'] }) : null)),
+      hasTabs && selSlots.length ? h('details', { class: 'sce-party-optional' },
+        h('summary', {}, '후보 설명과 잠금', h('span', {}, `${Object.keys(selectedFormation.choices || {}).length}개`)),
+        h('div', { class: 'sce-party-optional-body' }, forms.form('party.tab', tabCell, tabPath, { only: ['choices'] }))) : null,
       h('details', { class: 'sce-party-optional' },
-        h('summary', {}, '편성표 고급 설정', h('span', {}, '필요할 때만')),
+        h('summary', {}, `${word} 고급 설정`, h('span', {}, '필요할 때만')),
         h('div', { class: 'sce-party-optional-body' },
           h('div', { class: 'sce-row' },
             pair('내부 ID', bindInput(selectedFormation.id, (x) => {
@@ -11117,11 +11357,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           h('div', { class: 'sce-row' },
             pair('표시 조건', bindInput(selectedFormation.when, (x) => {
               if (x) selectedFormation.when = x; else delete selectedFormation.when; rerender();
-            }, { cls: 'sce-w-l', ph: '(비우면 항상 표시)' }),
+            }, { cls: 'sce-w-l', ph: '(비우면 항상 표시)' })),
             pair('플로팅 버튼', bindInput(selectedFormation.fab, (x) => {
               selectedFormation.fab = String(x).trim() || undefined; rerender();
             }, { cls: 'sce-w-s', ph: '📋' }),
-            '아이콘을 적으면 우상단에 이 편성표 전용 버튼이 생깁니다.')),
+            `아이콘을 적으면 우상단에 이 ${word} 전용 버튼이 생깁니다.`)),
           h('details', { class: 'sce-fold', ...(selectedFormation.template ? { open: '' } : {}) },
             h('summary', {}, `📜 대장 템플릿 ${selectedFormation.template ? '(있음)' : '(없음)'} — 자리표시자 HTML을 편성표에 그려요`),
             h('div', { class: 'sce-hint' },
@@ -11129,9 +11369,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               + '<style>은 편성표 범위로 제한되며, {choices}는 이 패널에서 비어 보입니다.'),
             bindArea(selectedFormation.template, (x) => {
               selectedFormation.template = x || undefined; rerender();
-            }, '<div class="ledger">인구 {pop} · 재정 {gold}</div>\n<div>{contacts:tags}</div>'))))));
+            }, '<div class="ledger">인구 {pop} · 재정 {gold}</div>\n<div>{contacts:tags}</div>')))));
 
-    wrap.appendChild(sectionHead('편성표 관리', '편성표를 선택해 편집하거나 새 편성표를 추가하세요.', `${formations.length}개`));
+    if (apps) {   // 태블릿 홈 (v1.53.0)
+      wrap.appendChild(sectionHead('홈 화면', '태블릿을 열면 처음 보이는 화면이에요. 할 일은 조건이 맞는 줄만 떠요.', `할 일 ${(P.home?.todo || []).length}개`));
+      wrap.appendChild(h('div', { class: 'sce-block' }, forms.form('party.home', forms.sub(forms.root(P), 'home'), '$.party.home')));
+      wrap.appendChild(sectionHead('앱', '앱을 골라 고치거나 새로 더해요. 한 화면이 길어지면 [어느 앱 안의 탭인지]로 나눠요.', `${formations.length}개`));
+    } else wrap.appendChild(sectionHead('편성표 관리', '편성표를 선택해 편집하거나 새 편성표를 추가하세요.', `${formations.length}개`));
     wrap.appendChild(h('div', { class: 'sce-party-formations' }, formationNav, formationEditor));
 
     // AI가 편성을 서사로 움직이게 할지 — 슬롯 변수를 allow에 넣으면 된다 (선택 사항)
@@ -11205,6 +11449,20 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       }
     }
 
+    if (apps) {   // 진짜 태블릿 그림 — 새 채팅의 시작 상태로
+      const prev = h('div', { class: 'sce-tabprev' });
+      try {
+        const st = engine.initState(schema), view = partyView(schema, st, { actionStates: (schema.actions || []).map((a) => { const r = engine.actionAvailability(schema, st, a); return { id: a.id, label: a.label ?? a.id, disabled: !r.ok, reason: r.reason }; }) });
+        prev.innerHTML = tabletMod.renderTabletHtml(view, { tab: tabletHome ? null : selectedFormation.id, led: P.led === true, tpl: (t) => renderPanelTemplate(schema, st, t.template) });
+      } catch (e) { prev.appendChild(h('div', { class: 'sce-warn' }, '아직 그릴 수 없어요 — ' + e.message)); }
+      partyPreviewMount.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-hint' }, '미리보기 — 새 채팅을 시작할 때의 모습이에요.'),
+        h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: () => { tabletHome = !tabletHome; rerender(); } }, tabletHome ? '이 앱 보기' : '홈 보기')));
+      if (P.css) prev.appendChild(h('style', {}, scopeCssFn(String(P.css), '.sce-tabprev')));
+      partyPreviewMount.appendChild(prev);
+      partyPreviewMount.appendChild(h('details', { class: 'sce-party-optional' }, h('summary', {}, '태블릿 꾸미기 (CSS)', h('span', {}, P.css ? '사용자 CSS 적용 중' : '기본 디자인')),
+        h('div', { class: 'sce-party-optional-body' }, h('div', { class: 'sce-hint' }, '색은 .sct에 적는 --sct-* 변수로 바꿔요. 위 미리보기에 바로 보여요.'),
+          bindArea(P.css, (x) => { P.css = x || undefined; rerender(); }, '.sct { --sct-screen:#1a1420; --sct-accent:#ff9fc0; }'))));
+    }
     const previewRoot = h('div', { class: 'sce-party-live-preview' });
     const previewCard = h('div', { class: 'scg-card' },
       h('div', { class: 'scg-title' }, h('span', {}, `${P.icon || '⚔️'} ${P.label || '편성표'}`), h('span', {}, '×')),
@@ -11214,7 +11472,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         class: `scg-tab${i === partyEditorIndex ? ' scg-on' : ''}`, type: 'button', disabled: true,
       }, t.label || `편성표 ${i + 1}`))));
     if (selectedFormation.note) previewCard.appendChild(h('p', { class: 'scg-note' }, selectedFormation.note));
-    selectedFormation.slots.forEach((slot, index) => {
+    selSlots.forEach((slot, index) => {
       const def = schema.vars.find((v) => v.id === slot.var);
       const names = (def?.enum || []).filter((x) => x !== (P.empty ?? '없음'));
       const value = names[0] || P.empty || '없음';
@@ -11229,7 +11487,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           }, name)),
           names.length ? h('button', { class: 'scg-chip', type: 'button', disabled: true }, '비우기') : null)));
     });
-    if (!selectedFormation.slots.length) previewCard.appendChild(h('p', { class: 'scg-note' }, '이 편성표에는 아직 자리가 없습니다.'));
+    if (!selSlots.length) previewCard.appendChild(h('p', { class: 'scg-note' }, '이 편성표에는 아직 자리가 없습니다.'));
     previewRoot.appendChild(previewCard);
     if (P.css) previewRoot.appendChild(h('style', {}, scopeCssFn(String(P.css), '.sce-party-live-preview')));   // v1.7.16: 별칭(scopeCssFn) — scopeCss는 이 파일에 없다. 아틀리에 실사고 "편성표 누르면 화면이 빈다"
     const htmlFold = h('details', { class: 'sce-party-optional' },
@@ -11245,7 +11503,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           + '.scg-chip(후보), .scg-chip.scg-on(선택된 후보).'),
         bindArea(P.css, (x) => { P.css = x || undefined; rerender(); },
           '.scg-card { background:#1a1030; border-color:#7a5cd0; }\n.scg-chip.scg-on { background:#7a5cd0; }')));
-    partyPreviewMount.appendChild(cssFold);
+    if (!apps) partyPreviewMount.appendChild(cssFold);
 
     wrap.appendChild(h('details', { class: 'sce-party-advanced sce-party-danger' },
       h('summary', {}, '편성표 삭제', h('span', {}, '설정 전체 제거')),
@@ -11378,9 +11636,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               { cls: 'sce-w-l', ph: 'finds >= 2 or day >= 30' }),
               '상태 조건이 참이 되면 이전 막에서 넘어와요. 플레이가 움직이는 변수를 사용하며 rand()는 쓸 수 없습니다.'),
             field('최소 체류', bindInput(a.minTurns, (x) => {
-              const n = parseInt(x, 10);
-              if (isFinite(n) && n > 0) a.minTurns = n; else delete a.minTurns;
-              rerender();
+              const n = whole(x); setOr(a, 'minTurns', n > 0 ? n : null); rerender();
             }, { cls: 'sce-w-s', ph: '0' }), '조건이 먼저 충족돼도 이전 막에서 최소한 머무를 턴 수예요.'))));
       } else {
         p.appendChild(h('section', { class: 'sce-scenario-act-section sce-scenario-progress is-first' },
@@ -11404,12 +11660,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           { cls: 'sce-w-l', ph: '(비워도 됨) [이야기] 수면 아래에서 무언가 움직이기 시작했다.' }),
           '막이 열리는 턴에 [이벤트] 줄로 모델에게 한 번 전달해요. 비워도 됩니다.', true)));
       // 전환 순간 1회 효과 — 이벤트 효과와 같은 형식·같은 편집 UI
-      a.onEnter = a.onEnter || [];
-      if (a.onEnter.length || i > 0) {
+      if (a.onEnter?.length || i > 0) {
         p.appendChild(h('section', { class: 'sce-scenario-act-section sce-scenario-effects' },
           h('div', { class: 'sce-scenario-group-title' }, '진입 효과'),
           h('div', { class: 'sce-scenario-effects-copy' }, '이 막이 열리는 순간에 한 번만 적용됩니다.'),
-          effectRows(schema, a.onEnter, rerender)));
+          fxRows(a, 'onEnter')));
       }
       wrap.appendChild(p);
     });
@@ -11537,7 +11792,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         box.appendChild(h('div', { class: 'sce-sheet-slot-row' },
           bindInput(s.id, (x) => { own(); s.id = x.trim(); rerender(); }, { cls: 'sce-sheet-slot-id', ph: '관계', title: '칸 이름' }),
           bindInput(s.desc, (x) => { own(); s.desc = x; rerender(); }, { cls: 'sce-sheet-slot-desc', ph: '주인공·주요 인물과의 사이', title: '무엇 — 보조 AI가 이 칸에 적을 것' }),
-          bindInput(s.max, (x) => { own(); s.max = Number(x); rerender(); }, { cls: 'sce-sheet-slot-max', type: 'number', title: `글자 상한 ${LIM.slotMaxMin}~${LIM.slotMaxMax}` }),
+          bindInput(s.max, (x) => { const n = readNum(x); if (n === null) unread(null, '글자 상한은 비울 수 없어요.'); own(); s.max = n; rerender(); }, { cls: 'sce-sheet-slot-max', type: 'number', title: `글자 상한 ${LIM.slotMaxMin}~${LIM.slotMaxMax}` }),
           del));
       });
       const add = addBtn('칸 더하기', () => { own(); arr.push({ id: `칸${arr.length + 1}`, desc: '', max: 150 }); rerender(); });
@@ -11575,10 +11830,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const num = (v, def) => (Number.isInteger(v) ? v : def);
     wrap.appendChild(section('⑤ 갱신 시점',
       bindCheck(sh.command !== false, (x) => { if (x) delete sh.command; else sh.command = false; rerender(); }, '/시트 명령 — 할 말 뒤에 /시트 · /시트 이름 (이번 응답 뒤에 갱신, 턴 없이는 현황 패널 [지금 갱신])'),
-      field('N턴마다', bindInput(num(sh.every, 0), (x) => { const n = Number(x); if (!n) delete sh.every; else sh.every = n; rerender(); }, { cls: 'sce-w-s sce-sheet-every', type: 'number' }),
+      field('N턴마다', bindInput(num(sh.every, 0), (x) => { setOr(sh, 'every', readNum(x) || null); rerender(); }, { cls: 'sce-w-s sce-sheet-every', type: 'number' }),
         `0 = 끔(기본). 마지막 갱신 시도(버튼·명령 포함, 실패해도)부터 다시 세요. 0~${LIM.everyMax}`),
       // 빈 칸·숫자 아닌 값은 기본(5)으로 — Number('')는 0이라 "간격 없음"으로 읽혔다
-      field('자동 갱신 최소 간격(턴)', bindInput(num(sh.minGap, 5), (x) => { const n = Number(x); if (String(x).trim() === '' || !Number.isFinite(n) || n === 5) delete sh.minGap; else sh.minGap = n; rerender(); }, { cls: 'sce-w-s sce-sheet-mingap', type: 'number' }),
+      field('자동 갱신 최소 간격(턴)', bindInput(num(sh.minGap, 5), (x) => { const n = readNum(x); setOr(sh, 'minGap', n === 5 ? null : n); rerender(); }, { cls: 'sce-w-s sce-sheet-mingap', type: 'number' }),
         `N턴마다·일단락 신호에만 걸려요 (기본 5 — 비우면 기본, 0~${LIM.minGapMax})`),
       bindCheck(sh.moment === true, (x) => { if (x) sh.moment = true; else delete sh.moment; rerender(); }, '일단락 신호 — 큰 사건이 끝났다고 보조 AI가 알리면 갱신 (켜면 시트가 실린 턴마다 보조 호출이 돌아요)'),
       bindCheck(sh.notes !== false, (x) => { if (x) delete sh.notes; else sh.notes = false; rerender(); }, '매 턴 메모 — 보조 AI가 어차피 도는 턴에 "시트에 남길 일"을 한 줄씩 (호출은 안 늘어요)'),
@@ -11635,7 +11890,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     list.forEach((s, i) => {
       if (!s || typeof s !== 'object') return;
-      s.tiers = Array.isArray(s.tiers) ? s.tiers : [];
+      const [tiers, tiersDone] = lateList(s, 'tiers');
       const kind = secretMod.KINDS.includes(s.kind) ? s.kind : 'person';
       const sid = s.id || `secret${i + 1}`;
       const card = h('article', { class: 'sce-board-section', 'data-sce-validation-path': `$.secrets[${i}]` });
@@ -11662,7 +11917,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const tiersBox = h('div', { class: 'sce-board-stack sce-board-workgroup' });
       tiersBox.appendChild(h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '밝혀지는 순서'),
         h('span', {}, '낮은 단계부터 누적으로 공개돼요. 높은 단계 조건이 먼저 참이 되면 그 아래도 함께 열리고, 한 번 열리면 안 닫혀요.')));
-      s.tiers.forEach((t, j) => {
+      tiers.forEach((t, j) => {
         if (!t || typeof t !== 'object') return;
         const row = h('div', { class: 'sce-board-field-grid', 'data-sce-validation-path': `$.secrets[${i}].tiers[${j}]` });
         row.appendChild(h('div', { class: 'sce-board-toggle-copy is-wide' },
@@ -11680,10 +11935,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '이 단계가 열리면 모델에게 가는 글. 열리기 전엔 프롬프트 어디에도 없어요.', true));
         row.appendChild(field('열릴 때 통지', bindInput(t.notify, (x) => { t.notify = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '[비밀] 리나가 과거를 조금 털어놓았다.' }), '다음 전송에 한 줄로 실려요. 비워도 돼요.', true));
-        row.appendChild(h('div', { class: 'is-wide' }, grip(s.tiers, j, rerender)));
+        row.appendChild(h('div', { class: 'is-wide' }, grip(tiers, j, rerender)));
         tiersBox.appendChild(row);
       });
-      tiersBox.appendChild(addBtn('단계 추가', () => { s.tiers.push({ when: '', text: '' }); rerender(); }));
+      tiersBox.appendChild(addBtn('단계 추가', () => { tiers.push({ when: '', text: '' }); tiersDone(); }));
       body.appendChild(tiersBox);
       card.appendChild(body);
       wrap.appendChild(card);
@@ -11711,7 +11966,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const list = Array.isArray(schema.fronts) ? schema.fronts : [];
     const unit = timeConfig(schema) ? '일' : '턴';
     const newFront = (n) => ({ id: `front${n}`, about: '', rate: 3, stages: [{ at: 30, hint: '' }, { at: 60, backstage: '' }, { at: 90, surface: '' }] });
-    const numOrExpr = (x) => { const t = String(x ?? '').trim(); if (!t) return undefined; const n = Number(t); return Number.isFinite(n) ? n : t; };
+    const numOrExpr = (x) => readCalc(x) ?? undefined;
 
     wrap.appendChild(h('header', { class: 'sce-board-head' }, h('div', {},
       h('h3', {}, '무대 뒤'),
@@ -11736,7 +11991,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     list.forEach((f, i) => {
       if (!f || typeof f !== 'object') return;
-      f.stages = Array.isArray(f.stages) ? f.stages : [];
+      const [stages, stagesDone] = lateList(f, 'stages');
       const fid = f.id || `front${i + 1}`;
       const sched = engine.frontIdleSchedule(f);
       const card = h('article', { class: 'sce-board-section', 'data-sce-validation-path': `$.fronts[${i}]` });
@@ -11757,20 +12012,20 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           { cls: 'sce-w-s', ph: '3' }), `작중 ${unit}마다 오르는 양. 숫자 또는 식(난이도 변수).`),
         field('흐르는 조건', bindInput(f.when, (x) => { f.when = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '(비우면 처음부터) power_known and met_dianne' }), '거짓인 동안은 멈춰요. rand()는 안 돼요.', true),
-        field('최대', bindInput(f.max ?? '', (x) => { const n = Number(x); if (x !== '' && Number.isFinite(n) && n > 0) f.max = n; else delete f.max; rerender(); },
+        field('최대', bindInput(f.max ?? '', (x) => { const n = readNum(x); setOr(f, 'max', n > 0 ? n : null); rerender(); },
           { cls: 'sce-w-s', ph: '100' }), '시계 상한.'),
-        field('시작값', bindInput(f.init ?? '', (x) => { const n = Number(x); if (x !== '' && Number.isFinite(n) && n >= 0) f.init = n; else delete f.init; rerender(); },
+        field('시작값', bindInput(f.init ?? '', (x) => { const n = readNum(x); setOr(f, 'init', n >= 0 ? n : null); rerender(); },
           { cls: 'sce-w-s', ph: '0' }), '이미 진행 중인 음모면 올려 두세요.')));
 
       const stagesBox = h('div', { class: 'sce-board-stack sce-board-workgroup' });
       stagesBox.appendChild(h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '문턱'),
         h('span', {}, '시계가 문턱을 넘으면 그 단계가 열려요(안 닫힘). 징후는 이유 없이 깔리고, 밑작업은 표면화가 올 때까지 숨어 있다가 그때 한꺼번에 열려요.')));
-      f.stages.forEach((st, j) => {
+      stages.forEach((st, j) => {
         if (!st || typeof st !== 'object') return;
         const when = sched && sched[j] != null ? ` — 방치하면 ${sched[j]}${unit}째` : '';
         const row = h('div', { class: 'sce-board-field-grid', 'data-sce-validation-path': `$.fronts[${i}].stages[${j}]` });
         row.appendChild(h('div', { class: 'sce-board-toggle-copy is-wide' }, h('strong', {}, `${j + 1}단계${when}`)));
-        row.appendChild(field('문턱', bindInput(st.at ?? '', (x) => { const n = Number(x); if (Number.isFinite(n)) st.at = n; rerender(); },
+        row.appendChild(field('문턱', bindInput(st.at ?? '', (x) => { const n = readNum(x); if (n === null) unread(null, '문턱은 비울 수 없어요. 예: 30'); st.at = n; rerender(); },
           { cls: 'sce-w-s', ph: '30' }), '시계가 이 값에 닿으면 열려요.'));
         row.appendChild(field('징후', bindArea(st.hint, (x) => { st.hint = x || undefined; rerender(); },
           '신전 앞 구호소가 요즘 자주 문을 닫는다.'), '모델에게 매 턴 깔리는 겉모습 — 이유는 쓰지 마세요.', true));
@@ -11778,16 +12033,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '대신관이 구호 자금을 빼돌려 추기경단을 매수했다.'), '무대 뒤에서 벌어진 일. 표면화가 올 때까지 프롬프트 어디에도 없어요.', true));
         row.appendChild(field('표면화', bindInput(st.surface, (x) => { st.surface = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '성녀를 이단 심문에 회부한다는 공고가 붙었다.' }), '사건이 터지는 통지 한 줄 — 이때 밑작업이 모델에게 열려요.', true));
-        st.effects = Array.isArray(st.effects) ? st.effects : [];
         row.appendChild(h('div', { class: 'is-wide' }, h('small', {}, '결과 (문턱을 넘는 턴에 한 번 — 다른 줄기가 읽을 플래그)'),
-          effectRows(schema, st.effects, rerender)));
-        row.appendChild(h('div', { class: 'is-wide' }, grip(f.stages, j, rerender)));
+          fxRows(st)));
+        row.appendChild(h('div', { class: 'is-wide' }, grip(stages, j, rerender)));
         stagesBox.appendChild(row);
       });
       stagesBox.appendChild(addBtn('문턱 추가', () => {
-        const last = f.stages.length ? Number(f.stages[f.stages.length - 1].at) || 0 : 0;
-        f.stages.push({ at: Math.min(Number(f.max) || 100, last + 20) });
-        rerender();
+        const last = stages.length ? Number(stages[stages.length - 1].at) || 0 : 0;
+        stages.push({ at: Math.min(Number(f.max) || 100, last + 20) });
+        stagesDone();
       }));
       body.appendChild(stagesBox);
       card.appendChild(body);
@@ -11813,10 +12067,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         nums.filter((v) => v.id !== SH.currency && !taken(EX).includes(v.id)).map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
         (x) => { EX.var = x; setEx(exArr); }), '상점 통화와 맞바꿀 다른 숫자 지갑 (예: 코인 ↔ 현금)'),
       shopField('환율', bindInput(EX.rate ?? '', (x) => {
-        const n = parseFloat(x); if (isFinite(n) && n > 0) { EX.rate = n; setEx(exArr); }
+        const n = readNum(x); if (!(n > 0)) unread(null, '환율은 0보다 큰 숫자예요. 예: 1000'); EX.rate = n; setEx(exArr);
       }, { cls: 'sce-w-s', ph: '1000' }), '통화 1 = 상대 지갑 얼마'),
       shopField('수수료', bindInput(EX.spread ?? '', (x) => {
-        const n = parseFloat(x); if (isFinite(n)) EX.spread = Math.max(0, Math.min(0.9, n)); else delete EX.spread; setEx(exArr);
+        setOr(EX, 'spread', clip(readRate(x), 0, 0.9)); setEx(exArr);
       }, { cls: 'sce-w-s', ph: '0.2' }), '살 때 ×(1+s), 팔 때 ×(1-s) — 계산은 전부 시스템'),
       shopField('창구 이름', bindInput(EX.label ?? '', (x) => {
         if (x) EX.label = x; else delete EX.label; setEx(exArr);
@@ -11957,11 +12211,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const st = { name };
       if (cat) st.cat = cat;
       if (grade) st.grade = grade;
-      if (price !== undefined && price !== '' && isFinite(Number(price))) st.price = Number(price);
+      setOr(st, 'price', readNum(price));
       if (note) st.note = note;
       out.push(st);
     }
-    return out.slice(0, 20);
+    if (out.length > 20) unread(null, `상시 재고는 20줄까지예요 — ‘${out[20].name}’부터 넘쳐요.`);   // 전엔 말없이 잘랐다
+    return out;
   }
   function shopFieldBlock(SH, nums, lists) {
     // 상점 하나의 설정 섹션 묶음 — 개조본 6단 뼈대(v1.7.13) 위에 우리 칸을 되살렸다:
@@ -11975,15 +12230,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           shopField('지갑', bindSelect(SH.currency ?? '', nums.map(varOpt),
             (x) => { SH.currency = x; rerender(); }), '결제에 쓰는 숫자 변수'),
           shopField('진열 상한', bindInput(SH.maxStock ?? '', (x) => {
-            const n = parseInt(x, 10); if (isFinite(n)) SH.maxStock = Math.max(4, Math.min(48, n)); else delete SH.maxStock; rerender();
+            setOr(SH, 'maxStock', clip(whole(x), 4, 48)); rerender();
           }, { cls: 'sce-w-s', ph: '18' }), '한 번에 유지할 진열 상품 수예요. 4~48 사이로 설정해요.'),
           shopField('카테고리당 개수', bindInput(Array.isArray(SH.perCat) ? SH.perCat.join('~') : '', (x) => {
-            const m = x.match(/^\s*(\d+)\s*[~\-]\s*(\d+)\s*$/);
-            if (m) {
-              const lo = Math.max(1, Math.min(9, parseInt(m[1], 10)));
-              SH.perCat = [lo, Math.max(lo, Math.min(9, parseInt(m[2], 10)))];
-            } else delete SH.perCat;
-            rerender();
+            setOr(SH, 'perCat', readRange(x, '4~6')?.map((n) => clip(Math.trunc(n), 1, 9))); rerender();
           }, { cls: 'sce-w-s', ph: '4~6' }), '입고 지시가 "카테고리마다 N~M개씩"이 됩니다 (비우면 총량 지시)'),
           shopField('구매품 목록', bindSelect(SH.buyTo ?? '', lists.map(varOpt),
             (x) => { SH.buyTo = x; rerender(); }), '산 물건이 들어갈 list 변수'),
@@ -12003,12 +12253,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             '상품에 사용할 수 있는 등급 이름을 쉼표로 구분해요.', true),
           shopField('가격 밴드', bindInput(SH.bands ? Object.entries(SH.bands).map(([g, [a, b]]) => `${g} ${a}~${b}`).join(', ') : '',
             (x) => {
-              const bands = {};
-              for (const seg of x.split(',')) {
-                const m = seg.trim().match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*~\s*(\d+(?:\.\d+)?)$/); // 소수 밴드도 (v1.14.9 — 전엔 0.5~3이 안 걸려 조용히 삭제됐다)
-                if (m) bands[m[1]] = [Number(m[2]), Number(m[3])];
-              }
-              if (Object.keys(bands).length) SH.bands = bands; else delete SH.bands; rerender();
+              setOr(SH, 'bands', readBands(x)); rerender();
             }, { cls: 'sce-w-full', ph: '일반 1~60, 레어 60~400, 유니크 400~3000' }),
             '등급별 최소~최대 가격이에요. 진열가는 시스템이 이 범위 안으로 제한해요 (뇌절 방지의 본체).', true),
           // 시세 (v1.7.8) — 식 하나. 카테고리별 { 칸: 식, '*': 기본 }은 JSON 관리자에서
@@ -12018,12 +12263,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           }, { cls: 'sce-w-full', ph: "market == '품귀' ? 1.5 : 1" }),
             '진열가·매입가에 곱한다 (0.2~5로 묶임). 상태가 바뀌면 같은 재고의 값이 바로 달라진다. 카테고리별은 JSON 관리자에서 { "소재": "식", "*": "식" }', true),
           shopField('표기 단위', bindInput((Array.isArray(SH.units) ? SH.units : []).map((u) => `${u.label}=${u.ratio}`).join(', '), (x) => {
-            const arr = [];
-            for (const seg of x.split(',')) {
-              const m = seg.trim().match(/^(.+?)\s*=\s*(\d+)$/);
-              if (m) arr.push({ label: m[1], ratio: Number(m[2]) });
-            }
-            if (arr.length) SH.units = arr.slice(0, 4); else delete SH.units; rerender();
+            const arr = readUnits(x); if (arr && arr.length > 4) unread(null, `단위는 4개까지예요 — ‘${arr[4].label}’부터 넘쳐요.`);
+            setOr(SH, 'units', arr); rerender();
           }, { cls: 'sce-w-full', ph: '골드=10000, 실버=100, 코퍼=1 (비우면 숫자 그대로)' }),
             '지갑·가격 표기를 단위 사다리로 쪼갭니다 (123456 → 12골드 34실버 56코퍼). 지갑·계산은 여전히 최소 단위(ratio 1) 정수 하나 — 단위마다 지갑 변수를 쪼개지 마세요', true),
           // 상시 재고 (v1.7.14) — 보조가 못 빼는 고정 진열. 패널은 "늘 있는 것 / 오늘의 물건" 두 묶음
@@ -12038,7 +12279,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             [['', '(없음 — 판매 창구 닫힘)'], ...lists.map(varOpt)],
             (x) => { if (x) SH.sellFrom = x; else delete SH.sellFrom; rerender(); }), '팔 물건을 꺼낼 list 변수'),
           shopField('매입률', bindInput(SH.sellRate ?? '', (x) => {
-            const n = parseFloat(x); if (isFinite(n)) SH.sellRate = Math.max(0.1, Math.min(1, n)); else delete SH.sellRate; rerender();
+            setOr(SH, 'sellRate', clip(readRate(x), 0.1, 1)); rerender();
           }, { cls: 'sce-w-s', ph: '0.5' }), '감정가 대비 지급 비율이에요. 시세판에 있는 물건은 표시된 시세를 그대로 사용해요.'))),
 
       shopSection('04', '환전 설정', '상점 통화와 다른 숫자 지갑을 맞바꾸는 보조 창구예요. 지갑이 여럿이면(원·달러·엔) 창구를 지갑마다 하나씩 (최대 4).',
@@ -12106,21 +12347,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
     const Q = schema.questBoard;
     const pairStr = (v) => (Array.isArray(v) ? v.join('~') : '');
-    const parsePair = (x, lo, hi) => {
-      const m = String(x).match(/^\s*(\d+)\s*[~\-]\s*(\d+)\s*$/);
-      if (!m) return null;
-      const a = Math.max(lo, Math.min(hi, parseInt(m[1], 10))); const b = Math.max(lo, Math.min(hi, parseInt(m[2], 10)));
-      return [Math.min(a, b), Math.max(a, b)];
-    };
+    const parsePair = (x, lo, hi) => readRange(x)?.map((n) => clip(Math.trunc(n), lo, hi));
     const fxStr = (arr) => (Array.isArray(arr) ? arr : []).map((e) => `${e?.set ?? ''} = ${e?.expr ?? ''}`).join('; ');
-    const parseFx = (x) => {
-      const out = [];
-      for (const seg of String(x).split(';')) {
-        const m = seg.trim().match(/^([A-Za-z_][\w]*)\s*=\s*(.+)$/);
-        if (m) out.push({ set: m[1], expr: m[2].trim() });
-      }
-      return out;
-    };
     wrap.appendChild(h('header', { class: 'sce-board-head' },
       h('div', {}, h('h3', {}, '의뢰판'),
         h('p', {}, '표시 정보, 게시 규격, 보충 주기, 수락·취소 효과를 순서대로 설정해요.')),
@@ -12152,26 +12380,21 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         }, { cls: 'sce-w-full', ph: '심부름, 기초, 필드, 위험, 중대' }),
           '쉼표로 구분해 허용할 등급 이름을 적어요. 목록 밖 등급은 시스템이 거부해요.', true),
         field('보수 밴드', bindInput(Q.bands ? Object.entries(Q.bands).map(([g, [a, b]]) => `${g} ${a}~${b}`).join(', ') : '', (x) => {
-          const bands = {};
-          for (const seg of x.split(',')) {
-            const m = seg.trim().match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*~\s*(\d+(?:\.\d+)?)$/); // 소수 밴드도 (v1.14.9 — 전엔 0.5~3이 안 걸려 조용히 삭제됐다)
-            if (m) bands[m[1]] = [Number(m[2]), Number(m[3])];
-          }
-          if (Object.keys(bands).length) Q.bands = bands; else delete Q.bands; rerender();
+          setOr(Q, 'bands', readBands(x)); rerender();
         }, { cls: 'sce-w-full', ph: '심부름 50~200, 기초 150~500, 필드 500~1500' }),
           '각 등급의 최소~최대 보수를 시스템이 강제해 과도한 보상을 막아요.', true))));
 
     wrap.appendChild(section('03', '게시 흐름', '의뢰가 붙어 있는 기간과 새 의뢰를 보충하는 시점을 조절해요.',
       h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
-        field('기한 범위', bindInput(pairStr(Q.days), (x) => { const p = parsePair(x, 1, 365); if (p) Q.days = p; else delete Q.days; rerender(); },
+        field('기한 범위', bindInput(pairStr(Q.days), (x) => { setOr(Q, 'days', parsePair(x, 1, 365)); rerender(); },
           { cls: 'sce-w-s', ph: '1~30' }), '수락 후 완료까지 허용할 일수예요.'),
-        field('게시 유지', bindInput(pairStr(Q.postDays), (x) => { const p = parsePair(x, 1, 365); if (p) Q.postDays = p; else delete Q.postDays; rerender(); },
+        field('게시 유지', bindInput(pairStr(Q.postDays), (x) => { setOr(Q, 'postDays', parsePair(x, 1, 365)); rerender(); },
           { cls: 'sce-w-s', ph: '3~10' }), '이 기간이 지나면 게시물만 내려가요. 시간 체계가 없으면 턴 수로 계산해요.'),
-        field('게시 상한', bindInput(Q.maxOffers ?? '', (x) => { const n = parseInt(x, 10); if (isFinite(n)) Q.maxOffers = Math.max(3, Math.min(12, n)); else delete Q.maxOffers; rerender(); },
+        field('게시 상한', bindInput(Q.maxOffers ?? '', (x) => { setOr(Q, 'maxOffers', clip(whole(x), 3, 12)); rerender(); },
           { cls: 'sce-w-s', ph: '6' }), '동시에 붙어 있을 수 있는 의뢰 수예요. 3~12.'),
-        field('보충 기준', bindInput(Q.minOffers ?? '', (x) => { const n = parseInt(x, 10); if (isFinite(n)) Q.minOffers = Math.max(0, Math.min(12, n)); else delete Q.minOffers; rerender(); },
+        field('보충 기준', bindInput(Q.minOffers ?? '', (x) => { setOr(Q, 'minOffers', clip(whole(x), 0, 12)); rerender(); },
           { cls: 'sce-w-s', ph: '2' }), '게시 수가 이 값 아래로 내려가면 다음 보충 시점에 채워요.'),
-        field('보충 간격', bindInput(Q.refillEvery ?? '', (x) => { const n = parseInt(x, 10); if (isFinite(n)) Q.refillEvery = Math.max(1, Math.min(20, n)); else delete Q.refillEvery; rerender(); },
+        field('보충 간격', bindInput(Q.refillEvery ?? '', (x) => { setOr(Q, 'refillEvery', clip(whole(x), 1, 20)); rerender(); },
           { cls: 'sce-w-s', ph: '3' }), '새 의뢰를 확인하는 턴 간격이에요. 1~20.'),
         h('div', { class: 'sce-board-toggle' },
           h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '메인 서사에 게시 목록 전달'),
@@ -12180,9 +12403,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     wrap.appendChild(section('04', '수락과 취소', '버튼을 눌렀을 때 함께 바뀔 변수를 식으로 지정해요.',
       h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
-        field('수락 효과', bindInput(fxStr(Q.accept), (x) => { const a = parseFx(x); if (a.length) Q.accept = a; else delete Q.accept; rerender(); },
+        field('수락 효과', bindInput(fxStr(Q.accept), (x) => { setOr(Q, 'accept', readSets(x)); rerender(); },
           { cls: 'sce-w-l', ph: 'stamina = stamina - 5; renown = renown + 1' }), '세미콜론으로 나눠 여러 효과를 쓸 수 있고 pay·days·grade를 읽을 수 있어요.'),
-        field('취소 효과', bindInput(fxStr(Q.cancel), (x) => { const a = parseFx(x); if (a.length) Q.cancel = a; else delete Q.cancel; rerender(); },
+        field('취소 효과', bindInput(fxStr(Q.cancel), (x) => { setOr(Q, 'cancel', readSets(x)); rerender(); },
           { cls: 'sce-w-l', ph: 'renown = max(renown - 3, 0)' }), scalars.length ? `사용 가능한 변수: ${scalars.slice(0, 8).map((v) => v.id).join(', ')}${scalars.length > 8 ? ' …' : ''}` : '효과에 사용할 일반 변수가 없어요.'))));
 
     wrap.appendChild(section('05', '게시 지침과 노출', '어떤 의뢰가 만들어지고 어느 장소에서 버튼이 보일지 정해요.',
@@ -12262,7 +12485,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const allSheets = () => [M, ...(Array.isArray(M.sheets) ? M.sheets : []).filter((x) => x && typeof x === 'object' && !Array.isArray(x))];
     if (mapSheet !== 'main' && !moreSheets.some((x) => x.id === mapSheet)) mapSheet = 'main';
     const S = mapSheet === 'main' ? M : moreSheets.find((x) => x.id === mapSheet);
-    const isMain = S === M;
+    const isMain = S === M, sheetPath = isMain ? '$.map' : `$.map.sheets[${(M.sheets || []).indexOf(S)}]`;
     const sheetOpts = [['main', `첫 장 — ${M.label || '지도'}`], ...moreSheets.map((x) => [x.id, `${x.label || x.id} (${x.id})`])];
     const ownerOf = (k) => (k === 'categories' ? M : S);
     const arrOf = (k) => { const o = ownerOf(k); return Array.isArray(o[k]) ? o[k] : (o[k] = []); };
@@ -12290,7 +12513,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const cats = (Array.isArray(M.categories) ? M.categories : []).map((c) => (typeof c === 'string' ? c : c?.label)).filter(Boolean);
     const mapFog = M.fog === true;
     const fogOn = (isMain ? M.fog : (S.fog ?? M.fog)) === true;   // 고친 장의 안개 (장마다 켜고 끌 수 있다)
-    const n2 = (x) => { const v = Number(x); return isFinite(v) ? Math.max(0, Math.min(100, Math.round(v * 10) / 10)) : null; };
+    const n2 = (x) => { const v = readNum(x); return v === null ? null : clip(Math.round(v * 10) / 10, 0, 100); };
     const numInput = (val, apply, ph = '') => bindInput(val ?? '', (x) => { const v = n2(x); apply(v); rerender(); }, { type: 'number', ph, cls: '' });
     const catSelect = (val, apply) => bindSelect(val ?? '', [['', '(분류 없음)'], ...cats.map((c) => [c, c])], (x) => { apply(x || undefined); rerender(); });
     // 공개 조건 — true(처음부터) / 없음(가 봐야) / 식
@@ -12335,7 +12558,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
         field('지도 이름', bindInput(M.label, (x) => { M.label = x || undefined; rerender(); }, { cls: 'sce-w-m', ph: '지도' }), '버튼과 패널 제목에 보여요.'),
         field('아이콘', bindInput(M.icon, (x) => { M.icon = x || undefined; rerender(); }, { cls: 'sce-w-s', ph: '🗺️' }), '버튼 아이콘이에요.'),
-        field('세로 비율', bindInput(M.ratio ?? '', (x) => { const r = Number(x); if (x !== '' && isFinite(r)) M.ratio = Math.max(0.4, Math.min(2.5, r)); else delete M.ratio; rerender(); },
+        field('세로 비율', bindInput(M.ratio ?? '', (x) => { setOr(M, 'ratio', clip(readNum(x), 0.4, 2.5)); rerender(); },
           { type: 'number', cls: 'sce-w-s', ph: '1' }), '세로 ÷ 가로. 1은 정사각, 1.3은 세로로 긴 지도예요.'),
         field('배경 그림', bindInput(M.bg, (x) => { M.bg = x.trim() || undefined; rerender(); }, { cls: 'sce-w-m', ph: '카드 에셋 이름 (선택)' }),
           '카드에 넣은 이미지 에셋 이름이에요. 비우면 종이 지도 바탕을 써요. 아래 미리보기에도 깔려서 그림을 보며 찍을 수 있어요.'),
@@ -12379,6 +12602,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '안개 — 가 본 만큼 채워지는 지도'),
             h('span', {}, '못 가 본 구역은 가리고, 모르는 장소는 안 그려요. 장소마다 "처음부터 보임 / 가 봐야 보임 / 조건식"을 고를 수 있어요.')),
           bindCheck(mapFog, (x) => { if (x) M.fog = true; else delete M.fog; rerender(); }, '사용')),
+        h('div', { class: 'sce-board-toggle' },
+          h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '고른 장소의 배경 그림 깔기'),
+            h('span', {}, '장소를 누르면 그곳의 배경 그림이 지도 뒤에 깔려요. VN 무대의 배경 이름 표를 그대로 써요 — VN 무대를 켠 봇에서만 보여요. 미리보기에는 안 깔려요.')),
+          tag(bindCheck(M.placeBg === true, (x) => { if (x) M.placeBg = true; else delete M.placeBg; rerender(); }, '사용'), 'place-bg')),
         h('div', { class: 'sce-board-toggle', style: M.listVar ? '' : 'opacity:.55' },
           h('div', { class: 'sce-board-toggle-copy' }, h('strong', {}, '플레이어가 장소를 적어 넣기'),
             h('span', {}, '패널에 [＋ 장소 적기]가 생겨요. 찾아낸 곳 목록에 "이름 (구역)"으로 적히고, 플레이어가 고치고 지울 수 있어요. 그 목록이 보조 AI 전용(예: 아는 채집지)이면 켜지 마세요. 찾아낸 곳 목록이 있어야 해요.')),
@@ -12417,7 +12644,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             rerender();
           }, { cls: 'sce-w-s', ph: 'upper' }), 'sheet-id'), '영문·숫자·_·- . 문과 번들 조각이 이 이름으로 장을 찾아요 (main은 첫 장).'),
           field('배경 그림', bindInput(S.bg, (x) => { S.bg = x.trim() || undefined; rerender(); }, { cls: 'sce-w-m', ph: '카드 에셋 이름 (선택)' }), '이 장의 그림이에요. 아래 미리보기에도 깔려요.'),
-          field('세로 비율', bindInput(S.ratio ?? '', (x) => { const v = Number(x); if (x !== '' && isFinite(v)) S.ratio = Math.max(0.4, Math.min(2.5, v)); else delete S.ratio; rerender(); },
+          field('세로 비율', bindInput(S.ratio ?? '', (x) => { setOr(S, 'ratio', clip(readNum(x), 0.4, 2.5)); rerender(); },
             { type: 'number', cls: 'sce-w-s', ph: '1' }), '세로 ÷ 가로. 그림의 비율과 맞춰야 핀이 안 밀려요.'),
           field('안개', tag(bindSelect(S.fog === true ? 'on' : S.fog === false ? 'off' : '', [['', `지도 설정 따름 (지금: ${mapFog ? '켬' : '끔'})`], ['on', '켬'], ['off', '끔']],
             (x) => { if (x === 'on') S.fog = true; else if (x === 'off') S.fog = false; else delete S.fog; rerender(); }), 'sheet-fog'), '이 장만 따로 정할 수 있어요 (도시는 다 보이고 던전만 안개).'),
@@ -12442,7 +12669,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     // 배경 그림 (v1.26.0) — 편집기는 리수를 모른다. 어댑터가 넘긴 훅(opts.assetUrl: 에셋 이름 → 주소)으로 읽어 미리보기에 깐다 — 그림을 보며 찍게.
     // 훅이 없거나 못 읽으면 지금처럼 종이 바탕. 같은 그림은 한 번만 청한다
     const bgName = view && view.bg && typeof opts.assetUrl === 'function' ? view.bg : null;
-    art.innerHTML = mapMod.renderMapHtml(view, { sel: mapSel }, { pick: !!mapPick, bgUrl: bgName ? (mapBgCache.get(bgName) || null) : null });
+    art.innerHTML = mapMod.renderMapHtml(view, { sel: mapSel }, { wide: true, pick: !!mapPick, bgUrl: bgName ? (mapBgCache.get(bgName) || null) : null });
     if (bgName && !mapBgCache.has(bgName)) {
       mapBgCache.set(bgName, null);
       let asked = null;
@@ -12507,16 +12734,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     // 분류
     const catRows = h('div', { class: 'sce-map-rows' });
-    (Array.isArray(M.categories) ? M.categories : []).forEach((c, i) => {
-      if (typeof c === 'string') M.categories[i] = c = { label: c };
+    (Array.isArray(M.categories) ? M.categories : []).forEach((x, i) => {
+      const c = x && typeof x === 'object' ? x : { label: String(x ?? '') };   // 글로만 적은 분류는 고칠 때 묶음으로 바꾼다
       catRows.appendChild(h('div', { class: 'sce-map-row' }, h('div', { class: 'sce-map-row-main' },
         bindInput(c.label, (x) => {
           const old = c.label; const t = x.trim(); if (!t) return;
-          c.label = t;
+          c.label = t; M.categories[i] = c;
           for (const X of allSheets()) for (const k of ['places', 'zones']) for (const e of (Array.isArray(X[k]) ? X[k] : [])) if (e && e.cat === old) e.cat = t; // 이름이 열쇠 — 전 장에서 같이 바꾼다
           rerender();
         }, { cls: 'sce-w-m', ph: '분류 이름' }),
-        bindInput(c.color || mapMod.PALETTE[i % mapMod.PALETTE.length], (x) => { c.color = x; rerender(); }, { type: 'color', cls: '' }),
+        bindInput(c.color || mapMod.PALETTE[i % mapMod.PALETTE.length], (x) => { c.color = x; M.categories[i] = c; rerender(); }, { type: 'color', cls: '' }),
         delBtn('categories', i))));
     });
     wrap.appendChild(section('04', '분류', '지도 위 분류 단추(전체/권력/유흥…)와 핀 색이에요. 없어도 돼요.',
@@ -12530,7 +12757,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const zoneRows = h('div', { class: 'sce-map-rows' });
     (S.zones || []).forEach((z, i) => {
       if (!z || typeof z !== 'object') return;
-      zoneRows.appendChild(h('div', { class: `sce-map-row${mapSel === `z${i}` ? ' is-sel' : ''}` },
+      zoneRows.appendChild(h('div', { class: `sce-map-row${mapSel === `z${i}` ? ' is-sel' : ''}`, 'data-sce-validation-path': `${sheetPath}.zones[${i}]` },
         h('div', { class: 'sce-map-row-main' },
           bindInput(z.label, (x) => { const t = x.trim(); if (t) z.label = t; rerender(); }, { cls: 'sce-w-m', ph: '구역 이름' }),
           cats.length ? catSelect(z.cat, (x) => { if (x) z.cat = x; else delete z.cat; }) : null,
@@ -12551,13 +12778,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           mapPick = { kind: 'zone', i: list.length - 1 }; rerender();
         } }, '＋ 구역 (두 번 찍기)')))));
 
+    // 노선이 적어 둔 이름도 같이 바꾼다 (v1.34.0) — 이름이 열쇠다
+    const renameStop = (old, now) => { for (const r of (Array.isArray(S.routes) ? S.routes : [])) if (r && Array.isArray(r.path)) r.path = r.path.map((x) => (x === old ? now : x)); };
+
     // 장소
     const placeRows = h('div', { class: 'sce-map-rows' });
     (S.places || []).forEach((pl, i) => {
       if (!pl || typeof pl !== 'object') return;
-      placeRows.appendChild(h('div', { class: `sce-map-row${mapSel === `p${i}` ? ' is-sel' : ''}` },
+      placeRows.appendChild(h('div', { class: `sce-map-row${mapSel === `p${i}` ? ' is-sel' : ''}`, 'data-sce-validation-path': `${sheetPath}.places[${i}]` },
         h('div', { class: 'sce-map-row-main' },
-          bindInput(pl.name, (x) => { const t = x.trim(); if (t) pl.name = t; rerender(); }, { cls: 'sce-w-m', ph: '장소 이름' }),
+          bindInput(pl.name, (x) => { const t = x.trim(); if (t) { renameStop(pl.name, t); pl.name = t; } rerender(); }, { cls: 'sce-w-m', ph: '장소 이름' }),
           bindInput(pl.sub, (x) => { pl.sub = x.trim() || undefined; rerender(); }, { cls: 'sce-w-s', ph: '부제 (御所)' }),
           cats.length ? catSelect(pl.cat, (x) => { if (x) pl.cat = x; else delete pl.cat; }) : null,
           h('span', { class: 'sce-map-xy' }, `(${pl.x ?? '?'}, ${pl.y ?? '?'})`),
@@ -12580,8 +12810,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const DIR_OPTS = Object.entries(mapMod.DIRS).map(([k, a]) => [k, `${a} ${k}`]);
     (S.exits || []).forEach((e, i) => {
       if (!e || typeof e !== 'object') return;
-      exitRows.appendChild(h('div', { class: 'sce-map-row' }, h('div', { class: 'sce-map-row-main' },
-        bindInput(e.label, (x) => { const t = x.trim(); if (t) e.label = t; rerender(); }, { cls: 'sce-w-m', ph: '이정표 (예: 에도)' }),
+      exitRows.appendChild(h('div', { class: 'sce-map-row', 'data-sce-validation-path': `${sheetPath}.exits[${i}]` }, h('div', { class: 'sce-map-row-main' },
+        bindInput(e.label, (x) => { const t = x.trim(); if (t) { renameStop(e.label, t); e.label = t; } rerender(); }, { cls: 'sce-w-m', ph: '이정표 (예: 에도)' }),
         bindSelect(e.dir ?? 'n', DIR_OPTS, (x) => { e.dir = x; rerender(); }),
         numInput(e.at, (x) => { if (x == null) delete e.at; else e.at = x; }, '자리(자동)'),
         doorSelect(e),
@@ -12594,7 +12824,26 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           const list = arrOf('exits'); list.push({ label: `이정표 ${list.length + 1}`, dir: 'e' }); rerender();
         } }, '＋ 이정표')))));
 
-    wrap.appendChild(section('08', '화면 꾸미기', '필요할 때만 지도 모양을 CSS로 바꿔요.',
+    // 🚉 노선 (v1.34.0) — 하나라도 있으면 이 장은 노선도로 그려진다
+    const routeRows = h('div', { class: 'sce-map-rows' });
+    (S.routes || []).forEach((r, i) => {
+      if (!r || typeof r !== 'object') return;
+      routeRows.appendChild(h('div', { class: 'sce-map-row' },
+        h('div', { class: 'sce-map-row-main' },
+          bindInput(r.label, (x) => { r.label = x.trim() || undefined; rerender(); }, { cls: 'sce-w-m', ph: '줄 이름 (선택)' }),
+          bindInput(r.color || mapMod.route.LINE_COLORS[i % mapMod.route.LINE_COLORS.length], (x) => { r.color = x; rerender(); }, { type: 'color', cls: '' }),
+          delBtn('routes', i)),
+        tag(bindInput((Array.isArray(r.path) ? r.path : []).join(' → '), (x) => { r.path = x.split(/→|->|,/).map((t) => t.trim()).filter(Boolean); rerender(); },
+          { cls: 'sce-w-full', ph: '지나는 차례대로: 숙소 → 부엌 → 관리 사무실' }), 'route-path')));
+    });
+    wrap.appendChild(section('08', '노선', '장소를 길로 이으면 이 장이 노선도로 바뀌어요. 아직 안 보이는 장소는 꺼진 점으로 남아요. 구역 칸은 안 그려지고, 오른쪽 위(가로 73% 오른쪽 · 세로 40% 위)는 고른 곳의 설명이 뜨는 자리라 비워 두면 좋아요.',
+      h('div', { class: 'sce-board-stack sce-board-workgroup' }, routeRows,
+        h('div', {}, h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: () => {
+          const list = arrOf('routes'); if (list.length >= mapMod.route.CAP_ROUTES) return;
+          list.push({ label: `노선 ${list.length + 1}`, color: mapMod.route.LINE_COLORS[list.length % mapMod.route.LINE_COLORS.length], path: (S.places || []).slice(0, 2).map((p) => p?.name).filter(Boolean) }); rerender();
+        } }, '＋ 노선')))));
+
+    wrap.appendChild(section('09', '화면 꾸미기', '필요할 때만 지도 모양을 CSS로 바꿔요.',
       h('details', { class: 'sce-board-advanced' },
         h('summary', {}, '고급 CSS 열기'),
         h('div', { class: 'sce-board-advanced-body' },
@@ -12669,20 +12918,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         // 범위 표기 = 자율형 (우리 쪽 v1.7.x — 개조본 이식 뒤 되살림)
         field('턴당 새 글', bindInput(
           Array.isArray(B.postsPerTurn) ? B.postsPerTurn.join('~') : (B.postsPerTurn ?? ''), (x) => {
-            const m = x.match(/^\s*(\d+)\s*[~\-]\s*(\d+)\s*$/);
-            if (m) {
-              const lo = Math.max(1, Math.min(6, parseInt(m[1], 10)));
-              B.postsPerTurn = [lo, Math.max(lo, Math.min(6, parseInt(m[2], 10)))];
-            } else {
-              const n = parseInt(x, 10);
-              if (isFinite(n)) B.postsPerTurn = Math.max(0, Math.min(6, n)); else delete B.postsPerTurn;
-            }
-            rerender();
+            const two = /[~\-–]/.test(x.trim().slice(1)) ? readRange(x, '4~5') : null;
+            setOr(B, 'postsPerTurn', two ? two.map((n) => clip(Math.trunc(n), 1, 6)) : clip(whole(x), 0, 6)); rerender();
           }, { cls: 'sce-w-s', ph: '2' }),
         '숫자(0~6) = 서사에 반응할 때만. "4~5"처럼 범위 = 매턴 그만큼, 대부분 주인공과 무관한 세계의 글 (자율형)'),
         field('보존 글 수', bindInput(B.maxPosts ?? '', (x) => {
-          const n = parseInt(x, 10); if (isFinite(n)) B.maxPosts = Math.max(4, Math.min(40, n));
-          else delete B.maxPosts; rerender();
+          setOr(B, 'maxPosts', clip(whole(x), 4, 40)); rerender();
         }, { cls: 'sce-w-s', ph: '20' }), '이 수를 넘으면 오래된 글부터 정리해요. 4~40 사이로 설정해요.'))));
 
     wrap.appendChild(section('02', '게시판 주제',
@@ -12727,9 +12968,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           rerender();
         }, { cls: 'sce-w-m', ph: '(비우면 끔) 예: 현재 화제' }), '기사 슬롯의 제목이에요. 비우면 기능이 꺼져요.'),
         B.hot ? field('갱신 주기(턴)', bindInput(B.hot.every ?? '', (x) => {
-          const n = parseInt(x, 10);
-          if (isFinite(n)) B.hot.every = Math.max(2, Math.min(20, n)); else delete B.hot.every;
-          rerender();
+          setOr(B.hot, 'every', clip(whole(x), 2, 20)); rerender();
         }, { cls: 'sce-w-s', ph: '5' }), '2~20턴. 비우면 5턴마다.') : null,
         B.hot ? field('기사 지침', bindArea(B.hot.guide, (x) => { B.hot.guide = x || undefined; rerender(); },
           '예: S랭크 헌터 동향, 게이트 브레이크 활약담, 협회 발표, 길드 스캔들 — 주인공과 무관한 세계급 화제'),
@@ -12756,6 +12995,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   }
 
   // 메신저 (v1.2.0) — 단말기 문자. 규칙 #3: 엔진 기능엔 편집기 칸.
+  /** 정해 둔 톡방을 시작한다 (v1.53.0) — 방 둘과, 태블릿에 톡방 앱이 없으면 앱도 */
+  function startRooms() {
+    schema.messenger = { firstChance: 0.04, cooldown: 20, ...(schema.messenger || {}), carry: 'day', rooms: [{ id: 'room1', members: ['이름'] }, { id: 'news', label: '알림', icon: '📋', notice: true }] };
+    addTalkApp();
+  }
+  function addTalkApp() {
+    const T = schema.party.tabs = Array.isArray(schema.party.tabs) ? schema.party.tabs : [];
+    if (T.some((t) => t?.panel === 'messenger')) return;
+    let id = 'talk', n = 2; while (T.some((t) => t?.id === id)) id = `talk${n++}`;
+    T.push({ id, label: '톡', icon: '💬', panel: 'messenger' });
+  }
   function tabMessenger() {
     const wrap = h('div', { class: 'sce-board-editor' });
     const lists = schema.vars.filter((v) => v.type === 'list');
@@ -12779,6 +13029,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       wrap.appendChild(h('header', { class: 'sce-board-head' }, h('div', {},
         h('h3', {}, '메신저'),
         h('p', {}, '연락처 목록을 바탕으로 1:1·단체 대화를 열고, 선택한 방의 대화만 다음 장면에 전달해요.'))));
+      if (schema.party?.nav === 'apps') wrap.appendChild(h('section', { class: 'sce-board-empty' },   // 태블릿 봇 (v1.53.0)
+        h('div', { class: 'sce-board-empty-icon', 'aria-hidden': 'true' }, '💬'),
+        h('div', {}, h('h4', {}, '태블릿 안의 톡방으로 만들기'), h('p', {}, '정해 둔 사람과의 방과 알림 방을 태블릿 앱으로 열어요. 연락처 목록은 필요 없어요.')),
+        h('button', { type: 'button', class: 'sce-btn', onclick: () => { startRooms(); rerender(); } }, '톡방 만들기')));
       if (!lists.length) {
         wrap.appendChild(h('section', { class: 'sce-board-empty' },
           h('div', { class: 'sce-board-empty-icon', 'aria-hidden': 'true' }, '☷'),
@@ -12798,13 +13052,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       wrap.appendChild(aiTools());
       return wrap;
     }
-    const M = schema.messenger;
+    const M = schema.messenger, fixed = Array.isArray(M.rooms) ? M.rooms.length : 0;   // 정해 둔 방 (v1.41.0) — 방과 알림은 🧾 JSON이나 AI로 고친다
     wrap.appendChild(h('header', { class: 'sce-board-head' },
       h('div', {}, h('h3', {}, '메신저'),
         h('p', {}, '연락처, 선톡 규칙, 문자 말투를 순서대로 설정해요. 방과 대화 기록은 현재 세이브에 보관됩니다.')),
       h('div', { class: 'sce-board-summary' },
         h('span', {}, `${M.icon || '📱'} ${M.label || '메신저'}`),
-        h('span', {}, `연락처 ${M.contactsVar || '미연결'}`),
+        h('span', {}, fixed ? `정해 둔 방 ${fixed}개 · 알림 ${(M.notices || []).length}개` : `연락처 ${M.contactsVar || '미연결'}`),
         h('span', {}, `선톡 ${M.firstChance ?? 0.25}`),
         h('span', {}, `쿨 ${M.cooldown ?? 3}턴`),
         M.medium === 'letter' ? h('span', {}, '✉ 편지') : null)));
@@ -12815,7 +13069,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           { cls: 'sce-w-m', ph: '메신저' }), '채팅 상단 버튼과 패널 제목에 보여요.'),
         field('아이콘', bindInput(M.icon, (x) => { M.icon = x || undefined; rerender(); },
           { cls: 'sce-w-s', ph: '📱' }), '메신저 버튼 앞에 표시할 아이콘이에요.'),
-        field('연락처 목록', bindSelect(M.contactsVar ?? '', lists.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
+        fixed ? field('대화 상대', h('span', {}, M.rooms.map((r) => r?.label || (r?.members || []).map((m) => m?.name ?? m).join('·')).join(' · ')), '방이 정해져 있는 톡방이에요. 방 · 알림 · 사람은 아래 [정해 둔 톡방]에서 고쳐요.')
+          : field('연락처 목록', bindSelect(M.contactsVar ?? '', lists.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]),
           (x) => { M.contactsVar = x; rerender(); }), '이 목록에 있는 이름으로만 새 대화방을 만들 수 있어요.'),
         field('인물 변화 목록', bindSelect(M.notesVar ?? '',
           [['', '(사용 안 함)'], ...lists.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])],
@@ -12824,10 +13079,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     wrap.appendChild(section('02', '선톡과 통신', '상대가 먼저 연락하는 빈도와 통신이 가능한 상황을 정해요.',
       h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
         field('선톡 확률', bindInput(M.firstChance ?? '', (x) => {
-          const n = parseFloat(x); if (isFinite(n)) M.firstChance = Math.max(0, Math.min(1, n)); else delete M.firstChance; rerender();
+          setOr(M, 'firstChance', clip(readRate(x), 0, 1)); rerender();
         }, { cls: 'sce-w-s', ph: '0.25' }), '턴마다 상대가 먼저 문자를 보낼 확률이에요. 0이면 선톡을 꺼요.'),
         field('선톡 쿨다운', bindInput(M.cooldown ?? '', (x) => {
-          const n = parseInt(x, 10); if (isFinite(n)) M.cooldown = Math.max(0, Math.min(20, n)); else delete M.cooldown; rerender();
+          setOr(M, 'cooldown', clip(whole(x), 0, 20)); rerender();
         }, { cls: 'sce-w-s', ph: '3' }), '같은 방이 다시 선톡하기까지 기다릴 턴 수예요.'),
         field('통신 조건', bindInput(M.when, (x) => { M.when = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '예: not in_gate (비우면 항상)' }),
@@ -12843,6 +13098,14 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '예: 짧고 용건 위주, 이모티콘·초성체(ㅇㅋ, ㄱㄱ) 섞임. 인물별 말투는 로어북·명단 프로필대로.'),
           '인물 고유 말투는 캐릭터 설정을 따르고, 여기에는 문자 대화에서 공통으로 지킬 규칙을 적어요.', true))));
 
+    if (schema.party?.nav === 'apps') {   // 정해 둔 톡방 (v1.53.0)
+      const hasApp = (schema.party.tabs || []).some((t) => t?.panel === 'messenger');
+      wrap.appendChild(section('💬', '정해 둔 톡방', '태블릿 안에서 열리는 방과 알림이에요. 알림은 시스템이 보내고 AI를 부르지 않아요.',
+        fixed ? (hasApp ? null : h('div', { class: 'sce-row' }, h('span', { class: 'sce-warn' }, '태블릿에 톡방 앱이 없어서 방이 안 열려요.'),
+          h('button', { type: 'button', class: 'sce-btn', onclick: () => { addTalkApp(); rerender(); } }, '톡방 앱 넣기')))
+          : h('div', { class: 'sce-row' }, h('button', { type: 'button', class: 'sce-btn', onclick: () => { startRooms(); rerender(); } }, '정해 둔 방으로 바꾸기'), h('span', { class: 'sce-hint' }, '유저가 방을 만드는 대신, 봇이 정한 방이 열려요.')),
+        fixed ? forms.form('messenger', forms.root(M), '$.messenger', { only: ['rooms', 'notices', 'people', 'context', 'carry'] }) : null));
+    }
     wrap.appendChild(section('04', '화면 꾸미기', '필요할 때만 메신저 패널의 말풍선 CSS를 조정해요.',
       h('details', { class: 'sce-board-advanced' },
         h('summary', {}, '고급 CSS 열기'),
@@ -12910,12 +13173,21 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           if (S.fastForward && Array.isArray(S.fastForward.days)) S.fastForward.days = S.fastForward.days.filter((d) => d !== x);
           rerender();
         }), '정산날엔 칸을 두지 않습니다 — 빨리 가기는 정산날까지 갑니다.')));
-      if (!enums.length) {
+      // 사람별 배정(crew v1.30.0) 봇 — 요일 칸을 그리지 않는다 (칸을 고르면 days가 생겨 검증 오류가 된다). 사람 줄은 [JSON]에서 고친다
+      const crew = Array.isArray(S.crew) ? S.crew.filter(isObjS) : null, hasDays = Object.keys(D).length > 0;
+      // 배정 방식 (v1.53.0) — 둘을 같이 쓰면 오류라, 쓰던 쪽을 비워야 바꿀 수 있다 (말없이 지우지 않는다)
+      const mode = bindSelect(crew ? 'crew' : 'days', [['days', '요일마다 할 일 하나'], ['crew', '사람마다 맡을 일과 쉬는 날']], (x) => {
+        if (x === 'crew') { delete S.days; S.crew = [{ id: 'p1', label: '이름', job: '' }]; } else { delete S.crew; delete S.restDays; delete S.restWord; S.days = {}; } rerender(); });
+      const stuck = crew ? crew.some((m) => m.job) : hasDays;
+      if (stuck) mode.disabled = true;
+      body.appendChild(sField('배정 방식', mode, stuck ? '지금 적은 것이 있어서 잠겼어요 — 바꾸려면 아래 칸을 먼저 비우세요.' : '사람이 둘 이상이면 사람마다 정하는 쪽이 편해요.'));
+      if (crew) body.appendChild(forms.form('schedule', forms.root(S), '$.schedule', { only: ['crew', 'restDays', 'restWord'] }));
+      if (!crew && !enums.length) {
         body.appendChild(h('div', { class: 'sce-hint' }, '고를 일 목록이 될 enum 변수가 없어요 — [변수] 탭에서 enum 변수(예: 우유·꿀·휴식)를 먼저 만드세요.'));
       }
       const dayGrid = h('div', { class: 'sce-calendar-field-grid' });
       for (const d of order) {
-        if (d === S.settleDay) continue;
+        if (crew || d === S.settleDay) continue;
         dayGrid.appendChild(sField(`${d} 칸`, bindSelect(D[d] ?? '', [['', '칸 없음'], ...enums.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`])],
           (x) => { setDay(d, x); rerender(); })));
       }
@@ -12941,6 +13213,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           sField('경고 글', bindInput(F.confirm, (x) => { F.confirm = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '이번 주를 건너뜁니다 — …' })),
           sField('멈춤 조건 (stopWhen)', bindInput(F.stopWhen, (x) => { F.stopWhen = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: 'fuel <= 0' }),
             '참이 되면 그날 아침에서 서고 빨리 가기가 풀립니다. 이미 참이면 걸 수 없습니다.'),
+          sField('멈춤 이름 (stopLabel)', bindInput(F.stopLabel, (x) => { F.stopLabel = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '연료가 떨어졌다' }),
+            '멈춘 까닭을 사람 말로 — 비우면 조건식이 그대로 보입니다. {식}을 넣으면 그때 값으로 채웁니다.'),
+          sField('날 보고 변수 (report)', bindInput(Array.isArray(F.report) ? F.report.join(', ') : '', (x) => {
+            const ids = String(x || '').split(',').map((v) => v.trim()).filter(Boolean);
+            F.report = ids.length ? ids : undefined; rerender();
+          }, { cls: 'sce-w-l', ph: 'milk, fuel' }),
+            '지나간 날마다 보여 줄 변수 id를 쉼표로 — 비우면 바뀐 숫자 앞에서부터 여섯 개.'),
           sField('몰아 쓰기 지침 (guide)', bindInput(F.guide, (x) => { F.guide = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '지나간 날들을 짧게 몰아 쓰고 …' }),
             '정산날까지 간 턴에 실립니다 — 도중에 서면 "그날 아침 장면에서 멈춰라"가 대신 갑니다.')));
       }
@@ -12983,7 +13262,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
 
     const C = schema.calendar;
-    C.marks = Array.isArray(C.marks) ? C.marks : [];
+    const [marks, marksDone] = lateList(C, 'marks');
     const hasExpire = !!C.list && (schema.rules?.onTurn || []).some((r) => r && r.list === C.list && r.expire);
     const allowed = !!C.list && (schema.updater?.allow || []).some((a) => a.id === C.list);
     const calendarField = (label, control, help = '', wide = false) => h('label', {
@@ -13006,7 +13285,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('div', { class: 'sce-calendar-head-state' },
         h('span', { class: 'sce-tag' }, `${C.icon || '📅'} ${C.label || '달력'}`),
         h('span', { class: 'sce-tag' }, C.list ? '일정 등록 켜짐' : '보기 전용'),
-        h('span', { class: 'sce-tag' }, `기념일 ${C.marks.length}개`))));
+        h('span', { class: 'sce-tag' }, `기념일 ${marks.length}개`))));
 
     flow.appendChild(calendarSection('01', '기본 표시', '채팅에 보이는 버튼과 팝업 설명을 정합니다.',
       h('div', { class: 'sce-calendar-field-grid' },
@@ -13067,9 +13346,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       h('div', { class: 'sce-calendar-connections' }, ...scheduleConnections)));
 
     const marksHost = h('div', { class: 'sce-calendar-marks' });
-    if (!C.marks.length) marksHost.appendChild(h('div', { class: 'sce-calendar-marks-empty' },
+    if (!marks.length) marksHost.appendChild(h('div', { class: 'sce-calendar-marks-empty' },
       '등록된 날짜 표식이 없습니다. 한 번만 있는 사건이나 반복되는 생일·축제·정산일을 추가해 보세요.'));
-    C.marks.forEach((mk, i) => {
+    marks.forEach((mk, i) => {
       const repeatMode = mk.year != null ? 'once' : mk.month != null ? 'yearly'
         : mk.dom != null ? 'monthly' : mk.weekday ? 'weekly' : 'yearly';
       // 편집기에서는 한 방식만 저장한다. 예전 혼합 조합도 현재 선택 방식에 맞춰 정리한다.
@@ -13119,12 +13398,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           : [calendarField('요일', bindSelect(mk.weekday ?? tcfg.weekdays[0],
               tcfg.weekdays.map((w) => [w, w]),
               (x) => { mk.weekday = x; rerender(); }))];
-      marksHost.appendChild(h('article', { class: 'sce-calendar-mark' },
+      marksHost.appendChild(h('article', { class: 'sce-calendar-mark', 'data-sce-validation-path': `$.calendar.marks[${i}]` },
         h('div', { class: 'sce-calendar-mark-head' },
           h('div', { class: 'sce-calendar-mark-title' },
             h('strong', {}, mk.label || `기념일 ${i + 1}`),
             h('span', {}, repeat)),
-          h('div', { class: 'sce-calendar-mark-actions' }, grip(C.marks, i, rerender))),
+          h('div', { class: 'sce-calendar-mark-actions' }, grip(marks, i, () => { if (!marks.length) delete C.marks; rerender(); }))),   // 다 지우면 빈 목록을 안 남긴다
         h('div', { class: 'sce-calendar-mark-grid' },
           h('div', { class: 'sce-calendar-mark-core' },
             calendarField('이름', bindInput(mk.label, (x) => { mk.label = x; rerender(); },
@@ -13137,17 +13416,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             calendarField('날짜 메모', bindInput(mk.note, (x) => { mk.note = x || undefined; rerender(); },
               { cls: 'sce-w-m', ph: '그날 눌렀을 때 표시할 내용' }))))));
     });
-    flow.appendChild(calendarSection('03', `기념일 · ${C.marks.length}개`,
+    flow.appendChild(calendarSection('03', `기념일 · ${marks.length}개`,
       '표시 방식을 먼저 고르면 필요한 날짜만 나타납니다.',
       h('div', { class: 'sce-calendar-recurrence' },
         '1회 지정은 연·월·일에 한 번만 표시되고, 매년은 월·일 · 매달은 일 · 매주는 요일을 기준으로 반복됩니다.'),
       marksHost,
       h('div', { class: 'sce-calendar-section-actions' },
         h('button', { type: 'button', class: 'sce-btn', onclick: () => {
-          (C.marks = Array.isArray(C.marks) ? C.marks : []).push({ label: '기념일', month: 1, dom: 1 });
-          rerender();
+          marks.push({ label: '기념일', month: 1, dom: 1 });
+          marksDone();
         } }, '기념일 추가'))));
-    if (!C.marks.length) delete C.marks;   // 빈 배열은 스키마에 안 남긴다 (addBtn이 되살린다)
 
     flow.appendChild(calendarSection('04', '팝업 꾸미기', '필요할 때만 달력 팝업 안쪽 CSS를 수정합니다.',
       h('details', { class: 'sce-calendar-css' },
@@ -13278,6 +13556,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         keepBtn(a, a.label || `액션 ${i + 1}`),
         foldBtn(a, a.label || `액션 ${i + 1}`),
         grip(schema.actions, i, rerender)));
+      if (acFold) { wrap.appendChild(card); return; }   // 접힌 카드는 본문을 만들지 않는다 — 만들고 안 붙이기만 해서 [모두 접기]여도 느렸다 (v1.59.0)
       body.appendChild(h('section', { class: 'sce-action-card-section sce-action-basic' },
         h('div', { class: 'sce-action-group-title' }, '기본 정보'),
         h('div', { class: 'sce-action-field-grid is-basic' },
@@ -13290,6 +13569,19 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         field('조건식', bindInput(a.when, (x) => { a.when = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '(비우면 항상 가능) turn >= 2' }),
           '조건이 참일 때만 액션을 준비할 수 있어요. 비우면 항상 사용할 수 있습니다.', true)));
+      {   // 바로 처리 (v1.31.0 엔진 · v1.53.0 칸) — 같이 못 쓰는 것이 있으면 잠그고 까닭을 적는다
+        const busy = [a.check && '판정', a.dayClose === true && '하루 닫기', a.mode === 'hold' && '지속형', (a.keywords || []).length && '자동 무장 낱말', a.offstage === true && '막간', a.fightEnd && '교전 끝내기',
+          (a.effects || []).some((e) => e && e.set == null && e.list == null) && '추첨 · 되감기 같은 효과', /\brand\s*\(/.test(JSON.stringify(a.effects || [])) && 'rand()가 든 식'].filter(Boolean);
+        const box = bindCheck(a.instant === true, (x) => { if (x) a.instant = true; else delete a.instant; rerender(); }, '누르면 바로 처리');
+        if (busy.length && a.instant !== true) box.children[0].disabled = true;
+        box.setAttribute('data-field', 'actions.instant');
+        body.appendChild(h('section', { class: 'sce-action-card-section sce-action-instant' },
+          h('div', { class: 'sce-action-group-title' }, '처리 방식'),
+          h('div', { class: 'sce-row' }, box, h('span', { class: 'sce-hint', style: 'margin:0' }, busy.length
+            ? `${busy.join(' · ')}와(과)는 같이 못 써요 — 그쪽은 말을 보낼 때 처리하는 기능이에요.`
+            : a.instant === true ? '누르는 자리에서 효과가 나고, 한 일은 다음 말에 한 줄로 실려요. 태블릿의 장부 단추와 시작 화면의 고르는 단추는 이것이어야 해요.'
+              : '팔기 · 갚기 · 고르기처럼 장부만 바뀌는 일에 켜요. 이야기에 장면으로 남을 일은 끈 채로 두세요 — 걸어 두었다가 다음 말과 함께 나가요.'))));
+      }
       body.appendChild(h('section', { class: 'sce-action-card-section sce-action-check' },
         h('div', { class: 'sce-action-group-title' }, '판정 연결'),
         h('div', { class: 'sce-action-check-row' },
@@ -13304,7 +13596,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       body.appendChild(h('section', { class: 'sce-action-card-section sce-action-effects' },
         h('div', { class: 'sce-action-group-title' }, '실행 효과'),
         h('div', { class: 'sce-action-group-copy' }, '이 액션을 적용할 때 실제로 바뀌는 변수와 목록을 설정해요.'),
-        effectRows(schema, a.effects = a.effects || [], rerender)));
+        fxRows(a)));
       body.appendChild(h('section', { class: 'sce-action-card-section sce-action-inject' },
         h('div', { class: 'sce-action-group-title' }, '메인 모델 전달'),
         field('AI 전달문', bindInput(a.inject, (x) => { a.inject = x || undefined; rerender(); },
@@ -13343,7 +13635,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               ? '주인공 부재 지시문이 프롬프트 맨 끝에 붙고, 페르소나 칸도 그 턴만 프롬프트에서 빠집니다 (유저 입력은 "무엇을 비출지" 연출 지시로 읽힙니다). 껄 때까지 계속 두려면 지속형으로.'
               : '조연들끼리의 장면·흑막의 뒷이야기용. 페르소나가 있으면 모델이 주인공을 억지로 등장시키는 문제를 버튼 하나로 끕니다.'),
         )));
-      if (!acFold) card.appendChild(body);
+      card.appendChild(body);
       wrap.appendChild(card);
     });
     wrap.appendChild(h('div', { class: 'sce-actions-add' }, addBtn('액션 추가', addAction)));
@@ -13405,11 +13697,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const others = schema.checks.filter((o) => o && o.id && o !== c && !fightOn(o));
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-roll' },
         checkField('상대 게이지 크기', bindInput(f.gauge ?? '', (x) => {
-          const t = String(x).trim(); if (!t) delete f.gauge; else { const n = Number(t); f.gauge = Number.isFinite(n) && String(n) === t ? n : t; } rerender();
+          setOr(f, 'gauge', readCalc(x)); rerender();
         }, { cls: 'sce-w-m', ph: '30 + opp_n * 25' }), '숫자 또는 식. 등급 gain이 여기까지 쌓이면 결착 — 클수록 라운드가 길어져요.'),
         checkField('반격 판정', bindSelect(f.reply ?? '', [['', '(없음 — 주인공만 때림)'], ...others.map((o) => [o.id, `${o.label || o.id} (${o.id})`])],
           (v) => { if (v) f.reply = v; else delete f.reply; rerender(); }), '상대가 되받아치는 비트를 굴릴 평판정(회피·방어). 전투 안무가 달린 판정은 못 써요.'),
-        checkField('방치 턴', bindInput(f.idleTurns ?? '', (x) => { const n = parseInt(String(x).trim(), 10); if (Number.isInteger(n) && n >= 1) f.idleTurns = n; else delete f.idleTurns; rerender(); },
+        checkField('방치 턴', bindInput(f.idleTurns ?? '', (x) => { const n = whole(x); setOr(f, 'idleTurns', n >= 1 ? n : null); rerender(); },
           { cls: 'sce-w-s', ph: '8' }), '⚔ 없이 이만큼 지나면 교전을 정리해요 (기본 8).')));
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-grade' },
         checkField('상대 이름', bindInput(f.foe ?? '', (x) => { if (x && x.trim()) f.foe = x; else delete f.foe; rerender(); }, { cls: 'sce-w-l', ph: '(선택) {변수} 가능 — 예: {target} 또는 산적 두목' }),
@@ -13422,11 +13714,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '안무 시트 머리에 붙는 지시예요.', 'is-wide'),
         checkField('대기 줄 (⚔ 없는 턴)', bindArea(f.hold ?? '', (x) => { if (x && x.trim()) f.hold = x; else delete f.hold; rerender(); }, '(비우면 기본) [교전 중 — 상대: {fight_foe} · 누적 {fight_gauge}/{fight_max}] 공방 없이 …'),
           '교전이 열린 채 ⚔ 없이 보내는 턴마다 끝에 실려요. {fight_foe}·{fight_gauge}·{fight_max}·{fight_round} 사용 가능.', 'is-wide')));
-      f.win = f.win && typeof f.win === 'object' && !Array.isArray(f.win) ? f.win : {};
+      const win = f.win && typeof f.win === 'object' && !Array.isArray(f.win) ? f.win : {}, [winFx, winFxDone] = lateList(win, 'effects');
       sec.appendChild(h('div', { class: 'sce-check-effect-group' }, h('div', { class: 'sce-check-subtitle' }, '🏆 승리 — 상태 효과 (게이지가 찬 라운드)'),
-        effectRows(schema, f.win.effects = f.win.effects || [], rerender)));
+        effectRows(schema, winFx, () => { if (winFx.length) f.win = win; winFxDone(); })));
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-grade' },
-        checkField('승리 연출 지시', bindInput(f.win.inject ?? '', (x) => { if (x && x.trim()) f.win.inject = x; else delete f.win.inject; rerender(); },
+        checkField('승리 연출 지시', bindInput(win.inject ?? '', (x) => { if (x && x.trim()) { win.inject = x; f.win = win; } else delete win.inject; rerender(); },
           { cls: 'sce-w-l', ph: '(비우면 기본) 결착 — 상대는 더 싸울 수 없다. 도주·항복·전투 불능 중 하나로 …' }), '', 'is-wide'),
         checkField('패배 조건', bindInput(f.lose && typeof f.lose === 'object' ? f.lose.when ?? '' : '', (x) => {
           const t = String(x).trim(); if (t) { if (!f.lose || typeof f.lose !== 'object') f.lose = {}; f.lose.when = t; } else delete f.lose; rerender();
@@ -13437,20 +13729,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       // 수 유형 (v1.15.0) — 주인공 수 낱말(비우면 기본표)·상대 수 가중치
       sec.appendChild(h('div', { class: 'sce-check-group-copy' }, '수 유형: 유저 글의 낱말로 주인공의 수(공격·기술·수비·견제)를 읽고, 상대의 수(공격·밀어붙이기·수세·탐색)는 '
         + '판세(몰림·주인공의 수·라운드)를 보고 시스템이 뽑아요. 낱말 칸을 비우면 기본 낱말표, 가중치를 비우면 기본 비율이에요.'));
-      if (f.moves && (typeof f.moves !== 'object' || Array.isArray(f.moves))) delete f.moves;
-      if (f.foeMoves && (typeof f.foeMoves !== 'object' || Array.isArray(f.foeMoves))) delete f.foeMoves;
+      const isMap = (x) => !!x && typeof x === 'object' && !Array.isArray(x), putMove = (at, k, v) => { if (!isMap(f[at])) f[at] = {}; setOr(f[at], k, v); if (!Object.keys(f[at]).length) delete f[at]; rerender(); };
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-grade' }, ...fightMod.MOVE_TYPES.map((k) => checkField(`주인공 수 낱말 — ${fightMod.MOVE_LABEL[k]}`,
         bindInput((Array.isArray(f.moves?.[k]) ? f.moves[k] : []).join(', '), (x) => {
           const arr = String(x).split(',').map((t) => t.trim()).filter(Boolean);
-          if (arr.length) { f.moves = f.moves || {}; f.moves[k] = arr; } else if (f.moves) { delete f.moves[k]; if (!Object.keys(f.moves).length) delete f.moves; }
-          rerender();
+          putMove('moves', k, arr.length ? arr : null);
         }, { cls: 'sce-w-l', ph: `(기본) ${fightMod.DEFAULT_MOVES[k].slice(0, 6).join(', ')} …` }),
         '쉼표로 구분, 활용형으로("막는, 막아"). 글에서 가장 뒤에 나온 낱말의 유형이 그 턴의 수예요.', 'is-wide'))));
       sec.appendChild(h('div', { class: 'sce-check-field-grid is-roll' }, ...fightMod.FOE_MOVES.map((k) => checkField(`상대 수 가중치 — ${fightMod.FOE_LABEL[k]}`,
         bindInput(f.foeMoves?.[k] ?? '', (x) => {
-          const t = String(x).trim(); const n = Number(t);
-          if (t && Number.isFinite(n) && n >= 0) { f.foeMoves = f.foeMoves || {}; f.foeMoves[k] = n; } else if (f.foeMoves) { delete f.foeMoves[k]; if (!Object.keys(f.foeMoves).length) delete f.foeMoves; }
-          rerender();
+          const n = readNum(x);
+          putMove('foeMoves', k, n >= 0 ? n : null);
         }, { cls: 'sce-w-s', ph: String(fightMod.DEFAULT_FOE_MOVES[k]) }), k === 'attack' ? '기본 비율 위에 판세가 얹혀요 — 전부 탐색이면 공방 없는 전투가 돼요.' : ''))));
       const hasLeave = (schema.actions || []).some((a) => a && (a.fightEnd === true || (typeof a.fightEnd === 'string' && a.fightEnd.trim())));
       sec.appendChild(h('div', { class: 'sce-check-grade-actions' },
@@ -13477,6 +13766,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         keepBtn(c, c.label || c.id || `판정 ${i + 1}`),
         foldBtn(c, c.label || c.id || `판정 ${i + 1}`),
         grip(schema.checks, i, rerender)));
+      if (ckFold) { wrap.appendChild(block); return; }
       body.appendChild(h('section', { class: 'sce-check-card-section' },
         h('div', { class: 'sce-check-group-title' }, '기본 정보'),
         h('div', { class: 'sce-check-field-grid is-basic' },
@@ -13493,20 +13783,18 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           checkField('보정식', bindInput(c.mod, (x) => { c.mod = String(x).trim() || undefined; rerender(); }, { cls: 'sce-w-m', ph: '(비우면 0) str_mod' }),
             '변수·파생값을 읽는 보너스 식입니다. rand는 사용할 수 없습니다.'),
           checkField('목표치', bindInput(c.vs, (x) => {
-            const t = String(x).trim();
-            if (!t) { c.vs = undefined; } else { const n = Number(t); c.vs = isFinite(n) && String(n) === t ? n : t; }
-            rerender();
+            c.vs = readCalc(x) ?? undefined; rerender();
           }, { cls: 'sce-w-s', ph: 'dc 또는 13' }),
             '숫자나 수식입니다. 비우면 목표치 없이 판정합니다.'))));
-      c.grades = c.grades || [];
+      const [gradeList, gradesDone] = lateList(c, 'grades');
       const grades = h('section', { class: 'sce-check-card-section sce-check-grades' },
         h('div', { class: 'sce-check-group-title' }, '결과 등급과 효과'),
         h('div', { class: 'sce-check-group-copy' }, '조건은 위에서부터 검사합니다. 효과는 상태를 바꾸고, 연출 지시는 결과를 메인 AI에 전달합니다.'));
-      c.grades.forEach((g, gi) => {
+      gradeList.forEach((g, gi) => {
         grades.appendChild(h('div', { class: 'sce-check-grade' },
           h('div', { class: 'sce-check-grade-head' },
             h('span', {}, `결과 ${gi + 1}`),
-            grip(c.grades, gi, rerender),
+            grip(gradeList, gi, rerender),
           ),
           h('div', { class: 'sce-check-field-grid is-grade' },
             checkField('조건', bindInput(g.when, (x) => { g.when = String(x).trim() || undefined; rerender(); },
@@ -13516,11 +13804,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               '판정 결과에 표시할 이름입니다.'),
             // 유효량 (v1.14.15) — 전투 안무가 켜진 판정만. 이 등급이 상대 게이지에 쌓는 양. 0이면 빗나감
             c.fight && typeof c.fight === 'object' ? checkField('유효량 (gain)', bindInput(g.gain ?? '', (x) => {
-              const n = Number(String(x).trim()); if (String(x).trim() && Number.isFinite(n) && n >= 0) g.gain = n; else delete g.gain; rerender();
+              const n = readNum(x); setOr(g, 'gain', n >= 0 ? n : null); rerender();
             }, { cls: 'sce-w-s', ph: '0' }), '이 등급이 상대 게이지에 쌓는 양. 0·빈칸이면 빗나감. 하나는 0보다 커야 결착이 나요.') : null),
           h('div', { class: 'sce-check-effect-group' },
             h('div', { class: 'sce-check-subtitle' }, '상태 효과'),
-            effectRows(schema, g.effects = g.effects || [], rerender)),
+            fxRows(g)),
           h('div', { class: 'sce-check-text-group' },
             checkField('연출 지시', bindInput(g.inject, (x) => { g.inject = x || undefined; rerender(); },
               { cls: 'sce-w-l', ph: '(선택) 이 등급일 때 AI에게 덧붙는 지시 — 예: 기대 이상의 성과를 극적으로 그려라.' }),
@@ -13528,8 +13816,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       });
       grades.appendChild(h('div', { class: 'sce-check-grade-actions' },
         h('button', { class: 'sce-btn sce-add', style: 'flex:1', onclick: () => {
-          c.grades.push({ label: '등급' + (c.grades.length + 1) });
-          rerender();
+          gradeList.push({ label: '등급' + (gradeList.length + 1) });
+          gradesDone();
         } }, '+ 등급'),
         h('button', { class: 'sce-btn', style: 'flex:1', disabled: hasBtn || undefined, onclick: () => {
           if ((schema.actions || []).some((a) => a.check === c.id)) return;
@@ -13542,7 +13830,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ));
       body.appendChild(grades);
       body.appendChild(fightSection(c));
-      if (!ckFold) block.appendChild(body);
+      block.appendChild(body);
       wrap.appendChild(block);
     });
     if (schema.checks.length) wrap.appendChild(h('div', { class: 'sce-checks-add' }, addBtn('판정 추가', () => {
@@ -13609,6 +13897,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         h('div', { class: 'sce-time-empty-title' }, '시간 체계 시작하기'),
         h('div', { class: 'sce-time-empty-copy' },
           '날짜·시각·요일·계절을 엔진이 한 시계로 관리합니다. 아래에서 시간이 흐르는 방식을 고르세요. 나중에 변경할 수 있습니다.'),
+        schema.time ? h('div', { class: 'sce-row' }, h('button', { type: 'button', class: 'sce-btn', onclick: () => { timeChooserOpen = false; rerender(); } }, '← 그대로 두고 돌아가기')) : null,
         legacy.length ? h('div', { class: 'sce-time-legacy-alert' },
           `직접 만든 날짜 변수가 있습니다: ${legacy.map((v) => v.id).join(', ')}. 시간 체계를 켠 뒤 정리 도구에서 충돌 여부를 확인할 수 있습니다.`) : null,
         h('div', { class: 'sce-time-enable-grid' },
@@ -13635,7 +13924,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     }
 
     const T = schema.time;
-    T.format = T.format || {};
+    const fmtOf = () => (T.format && typeof T.format === 'object' ? T.format : {}), setFmt = (k, x) => { const next = { ...fmtOf() }; if (x) next[k] = x; else delete next[k]; if (Object.keys(next).length) T.format = next; else delete T.format; rerender(); };   // 탭을 열기만 해서는 안 바뀌게 (v1.53.0)
     const cfg = timeConfig(schema);
 
     const timeField = (label, control, help = '') => h('label', { class: 'sce-time-field' },
@@ -13698,10 +13987,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       for (const [key, label, lo, hi, ph, meaning] of RF) {
         const cur = Array.isArray(SR[key]) ? SR[key].join(', ') : '';
         rangeGrid.appendChild(timeField(`${label} 범위`, bindInput(cur, (x) => {
-          const nums = String(x).split(/[,~\-\s]+/).map((n) => n.trim()).filter(Boolean).map(Number);
-          if (nums.length === 2 && nums.every((n) => isFinite(n))) SR[key] = [Math.floor(nums[0]), Math.floor(nums[1])];
-          else delete SR[key];
-          rerender();
+          setOr(SR, key, readRange(x.split(/[,，~\-\s]+/).filter(Boolean).join('~'), ph)?.map(Math.floor)); rerender();
         }, { cls: 'sce-w-s', ph }), `예: ${ph} = ${meaning} · 허용 ${lo}~${hi} · 비우면 고정`));
       }
       randomBody.push(rangeGrid);
@@ -13720,6 +14006,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const actionOpts = [['', '(행동 없음 — 낱말로만)']].concat((schema.actions || []).map((a) => [a.id, (a.label || a.id) + ' · ' + a.id]));
     pins.forEach((p, i) => {
       pinRows.appendChild(h('div', { class: 'sce-time-pin-row' },
+        timeField('이름', bindInput(p.label ?? '', (x) => { if (x.trim()) p.label = x.trim(); else delete p.label; rerender(); }, { cls: 'sce-w-m', ph: '(비우면 행동 이름)' }), '흐른 시간을 알릴 때 쓰는 이름'),
         timeField('행동', bindSelect(p.action || '', actionOpts, (x) => { if (x) p.action = x; else delete p.action; rerender(); }), '이 버튼이 눌린 턴'),
         timeField('낱말', bindInput(Array.isArray(p.mentions) ? p.mentions.join(', ') : '', (x) => {
           const a = String(x).split(',').map((s) => s.trim()).filter(Boolean);
@@ -13727,7 +14014,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           rerender();
         }, { cls: 'sce-w-m', ph: '수업, 강의' }), '서사·유저 글에 나온 턴 (쉼표로 여러 개)'),
         timeField('분', bindInput(String(p.min ?? ''), (x) => {
-          const n = Number(x); p.min = isFinite(n) && n >= 0 ? Math.floor(n) : 0; rerender();
+          p.min = Math.max(0, whole(x) ?? 0); rerender();
         }, { cls: 'sce-w-s', ph: '60' }), '한 시간 60 · 반나절 360 · 하루 1440'),
         timeField('방식', bindSelect(p.mode === 'add' ? 'add' : 'set', [
           ['set', '고정 — AI 추정을 버리고 이 값'], ['add', '더하기 — AI 추정 위에 얹기'],
@@ -13736,7 +14023,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           pins.splice(i, 1); if (!pins.length) delete T.pins; rerender();
         } }, '삭제')));
     });
+    const byAction = bindCheck(T.byAction === true, (x) => { if (x) T.byAction = true; else delete T.byAction; rerender(); }, '단추가 정한 시간만 세기 — 효과가 시간을 정한 액션을 누른 전송에서는 AI가 시간을 또 보태지 않아요');
     const pinChildren = [
+      byAction,
       h('div', { class: 'sce-time-inline-note' },
         '기본은 AI가 장면을 읽고 흐른 시간을 보고합니다. 여기 적은 행동·상황만 사람이 정한 값으로 굳힙니다 — "고정"은 그 턴의 AI 추정을 버리고, "더하기"는 그 위에 얹습니다. 날짜 도약(' + SKIP_DAY + ', "사흘 뒤")은 건드리지 않습니다.'),
       pinRows,
@@ -13750,9 +14039,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       '특정 행동이나 상황에 흐르는 시간을 사람이 정합니다. 매 턴 규칙에서는 turn_hour·turn_day(이번 정산에서 흐른 시간)로 시간당 소모를 쓸 수 있습니다 — 예: hunger - turn_hour * 5',
       ...pinChildren));
 
-    const dateFormat = bindInput(T.format.date, (x) => { T.format.date = x || undefined; rerender(); },
+    const dateFormat = bindInput(fmtOf().date, (x) => setFmt('date', x),
       { cls: 'sce-w-m', ph: 'YYYY-MM-DD' });
-    const clockFormat = bindInput(T.format.clock, (x) => { T.format.clock = x || undefined; rerender(); },
+    const clockFormat = bindInput(fmtOf().clock, (x) => setFmt('clock', x),
       { cls: 'sce-w-m', ph: 'HH:mm' });
     const weekdaysInput = bindInput((T.weekdays || []).join(', '), (x) => {
       const a = x.split(',').map((s) => s.trim()).filter(Boolean);
@@ -13831,7 +14120,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           addBtn('🧹 변수 탭에서 정리 계획 확인', () => {
             const ids = legacy.map((v) => v.id);
             const plan = planVarPurge(schema, ids);
-            purge = { id: ids[0], label: ids.join(', '), plan };
+            purge = { id: ids[0], ids, label: ids.join(', '), plan };
             activeTab = 'vars';
             rerender();
           }))));
@@ -13935,28 +14224,27 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         + '진행 중 채팅에서 눌러도 시계가 이 시점으로 점프한다 — 변수를 안 적으면 시계만 옮긴다. '
         + '한 번만 옮길 거면 채팅에 /날짜 2026-10-05 를 쳐도 된다', 'sce-setup-start-at'),
         { className: 'sce-setup-field sce-setup-start-at' })));
-      p.set = p.set || {};
-      const entries = Object.entries(p.set);
+      const set = p.set && typeof p.set === 'object' ? p.set : {}, entries = Object.entries(set);
       const sub = h('section', { class: 'sce-setup-card-section sce-setup-values' },
         h('div', { class: 'sce-setup-group-title' }, '시작 변수값'),
         h('div', { class: 'sce-setup-group-copy' }, '기존 변수 중 이 프리셋에서 바꿀 값만 선택합니다. 비워 둔 변수는 원래 시작값을 사용합니다.'));
       entries.forEach(([id, val], ei) => {
         sub.appendChild(h('div', { class: 'sce-setup-value-row' },
           bindSelect(id, schema.vars.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]), (nid) => {
-            delete p.set[id]; p.set[nid] = val; rerender();
+            delete set[id]; set[nid] = val; rerender();
           }),
           h('span', {}, '='),
           bindInput(typeof val === 'string' ? val : JSON.stringify(val), (x) => {
-            p.set[id] = smartVal(schema, id, x); rerender();
+            set[id] = smartVal(schema, id, x); rerender();
           }, { cls: 'sce-w-l' }),
-          h('button', { class: 'sce-btn sce-mini sce-danger', onclick: () => { delete p.set[id]; rerender(); } }, '✕'),
+          h('button', { class: 'sce-btn sce-mini sce-danger', onclick: () => { delete set[id]; rerender(); } }, '✕'),
         ));
       });
       const addStartValue = addBtn('시작값', () => {
-        const unused = schema.vars.find((v) => !(v.id in p.set));
-        if (unused) { p.set[unused.id] = unused.init ?? 0; rerender(); }
+        const unused = schema.vars.find((v) => !(v.id in set));
+        if (unused) { set[unused.id] = unused.init ?? 0; p.set = set; rerender(); }
       });
-      addStartValue.disabled = !schema.vars.some((v) => !(v.id in p.set));
+      addStartValue.disabled = !schema.vars.some((v) => !(v.id in set));
       sub.appendChild(addStartValue);
       if (addStartValue.disabled) sub.appendChild(h('div', { class: 'sce-hint' },
         schema.vars.length ? '모든 변수의 시작값이 이미 추가되어 있어요.' : '변수를 먼저 만들면 시작값을 추가할 수 있어요.'));
@@ -13978,13 +14266,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       bindCheck(ai.enabled, (x) => { ai.enabled = x; rerender(); }, '사용'),
       ));
     if (ai.enabled) {
-      ai.vars = ai.vars || [];
+      const chosen = Array.isArray(ai.vars) ? ai.vars : [];
       aiSetup.appendChild(h('div', { class: 'sce-setup-group-copy' }, 'AI가 정할 수 있는 변수 선택:'));
       const chips = h('div', { class: 'sce-chips' });
       for (const v of schema.vars) {
-        chips.appendChild(bindCheck(ai.vars.includes(v.id), (on) => {
-          if (on && !ai.vars.includes(v.id)) ai.vars.push(v.id);
-          if (!on) ai.vars = ai.vars.filter((x) => x !== v.id);
+        chips.appendChild(bindCheck(chosen.includes(v.id), (on) => {
+          ai.vars = [...chosen.filter((x) => x !== v.id), ...(on ? [v.id] : [])];
           rerender();
         }, v.label ?? v.id));
       }
@@ -14115,7 +14402,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const allow = schema.updater.allow;
     allow.forEach((a, i) => {
       const def = schema.vars.find((v) => v.id === a.id);
-      const row = h('div', { class: 'sce-ai-settings-allow-card' },
+      const row = h('div', { class: 'sce-ai-settings-allow-card', 'data-sce-validation-path': `$.updater.allow[${i}]` },
         bindSelect(a.id, schema.vars.map((v) => [v.id, `${v.label ?? v.id} (${v.id})`]), (x) => { a.id = x; rerender(); }),
       );
       if (def && (def.type === 'int' || def.type === 'float')) {
@@ -14149,7 +14436,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           h('strong', {}, '낱말 게이트'),
           h('small', {}, '정해 둔 표현이 이번 턴 서사에 등장할 때만 이 변수를 엽니다.')),
         bindCheck(onMention, (on) => {
-        if (on) a.mentions = true; else delete a.mentions;
+        if (on) a.mentions = setAside.get('m:' + a.id) ?? true; else { if (a.mentions !== true) setAside.set('m:' + a.id, a.mentions); delete a.mentions; }
         rerender();
       }, '등장할 때만'));
       if (onMention) {
@@ -14195,6 +14482,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '변수 상태로 여닫아요. "이 국면에서만 움직이는 값"(임신 진행도·협상치처럼)에 걸면 그 밖의 턴엔 보조 AI에게 보이지도 않아 토큰도 안 들어요. '
           + '어떤 언어로 채팅해도 똑같고, 메인 모델이 특정 말을 써 주길 기다릴 필요가 없어요. 낱말·액션 잠금과 같이 걸면 전부 만족해야 열려요. '
           + '루아 브리지 모드에선 프롬프트엔 실리고 적용할 때만 걸러요.')));
+      // 값마다 여는 조건 (v1.32.0 엔진 · v1.53.0 칸) — enum만
+      if (def?.type === 'enum') {
+        const vals = a.values && typeof a.values === 'object' && !Array.isArray(a.values) ? a.values : {}, setVal = (n, x) => { const next = { ...vals }; if (x.trim()) next[n] = x.trim(); else delete next[n]; if (Object.keys(next).length) a.values = next; else delete a.values; rerender(); };
+        const names = [...new Set([...(def.enum || []), ...Object.keys(vals)])];
+        const f = forms.fold(`$.updater.allow[${i}].values`, '값마다 여는 조건', Object.keys(vals).length ? `${Object.keys(vals).length}개` : '아직 안 씀',
+          () => [h('div', { class: 'sce-hint' }, '아직 없는 장소처럼, 때가 되기 전에는 보조 AI가 못 고르게 할 값에 조건을 적어요. 비운 값은 늘 열려 있어요.'),
+            ...names.map((n) => h('div', { class: 'sce-row' }, h('span', { class: 'sce-chip' }, n), bindInput(vals[n] ?? '', (x) => setVal(n, x), { cls: 'sce-w-l', ph: '예: town >= 2 (비우면 늘 열림)' })))]);
+        f.setAttribute('data-field', 'updater.allow.values');
+        row.append(f);
+      }
       row.prepend(h('div', { class: 'sce-ai-settings-allow-head' },
         h('div', {}, h('strong', {}, def?.label || a.id || '변수 미선택'), h('small', {}, a.id || 'ID 없음')),
         grip(allow, i, rerender)));
@@ -14425,6 +14722,18 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       try { Promise.resolve(ai.saveChats({ current: { id: chat.id, title: chat.title, msgs: sanitizeChatMsgs(chat.msgs) }, shelf: chatShelf })).catch(() => {}); } catch { /* 방어 */ }
     }, 400);
   };
+  // 답이 오기 전에 다른 봇의 패널을 열면 이 편집기는 치워진다 (v1.59.0) — 답을 버리지 않고 이 봇의 저장 칸에 이어 붙인다. 그사이 그 대화가 더 나아갔으면 손대지 않는다
+  async function keepLateChat(r, intro = '') {
+    if (((typeof r !== 'string' || !r.trim()) && !intro) || !ai.loadChats || !ai.saveChats) return;
+    try {
+      const kept = sanitizeChats(await ai.loadChats()), msgs = kept.current.msgs, got = typeof r === 'string' && r.trim() ? splitChatResponse(r) : { prose: '', json: null };
+      if (kept.current.id !== chat.id || !msgs.length || msgs[msgs.length - 1].role !== 'user') return;
+      msgs.push({ role: 'ai', ts: Date.now(), text: [proseOf(intro, got), got.json || !got.prose ? '(다른 봇을 보는 동안 온 답이라 수정안은 못 담았어요 — [정리해서 반영]을 다시 눌러 주세요)' : ''].filter(Boolean).join('\n\n') });
+      await ai.saveChats(kept);
+    } catch { /* 저장소 오류 — 대화는 그대로 있다 */ }
+  }
+  /** 말풍선의 글 — 수정안이 틀려 한 번 더 시키면 둘째 답에는 JSON만 온다. 첫 답의 설명(intro)을 남긴다 (v1.59.0) */
+  const proseOf = (intro, split) => (split.json ? intro || split.prose : [...new Set([intro, split.prose])].filter(Boolean).join('\n\n'));
   const dropChatProposal = () => { if (patchSource === 'chat') { patchPlan = null; patchChoices = {}; aiFull = null; chatProposal = null; } };
   /** 지금 채팅을 지난 채팅 맨 앞에 (비었으면 안 넣는다) */
   const shelveChat = () => {
@@ -14547,7 +14856,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const refreshSum = () => {
       const a = assembleCtx(ctx);
       const on = lore.filter((x) => !botCtxPick.off.has(x.key)).length;
-      sum.textContent = `📚 보낼 것 고르기 — 설명 ${botCtxPick.desc && descBytes ? '✓' : '✗'} · 로어북 ${on}/${lore.length} · ${(a.bytes / 1024).toFixed(1)}KB${a.truncated ? ' ⚠ 64KB에서 잘림' : a.bytes > BOT_CTX_WARN ? ' ⚠ 20KB 넘음' : ''}`;
+      sum.textContent = `📚 보낼 것 고르기 — 설명 ${botCtxPick.desc && descBytes ? '✓' : '✗'}${ctx.pics?.count ? ` · 그림 이름 ${botCtxPick.off.has(PICS_KEY) ? '✗' : '✓'}` : ''} · 로어북 ${on}/${lore.length} · ${(a.bytes / 1024).toFixed(1)}KB${a.truncated ? ' ⚠ 64KB에서 잘림' : a.bytes > BOT_CTX_WARN ? ' ⚠ 20KB 넘음' : ''}`;
     };
     refreshSum();
     det.appendChild(sum);
@@ -14561,7 +14870,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     };
     det.appendChild(h('div', { class: 'sce-row' },
       h('button', { class: 'sce-btn sce-mini', onclick: () => { botCtxPick.desc = true; botCtxPick.off.clear(); changed(); rerender(); } }, '모두 켜기'),
-      h('button', { class: 'sce-btn sce-mini', onclick: () => { botCtxPick.desc = false; for (const x of lore) botCtxPick.off.add(x.key); changed(); rerender(); } }, '모두 끄기'),
+      h('button', { class: 'sce-btn sce-mini', onclick: () => { botCtxPick.desc = false; botCtxPick.off.add(PICS_KEY); for (const x of lore) botCtxPick.off.add(x.key); changed(); rerender(); } }, '모두 끄기'),
       // 리수에서 로어북을 고쳤거나 캐릭터 정보가 묵었을 때 — 캐시를 비우고 다시 읽는다 (v1.16.3)
       h('button', { class: 'sce-btn sce-mini', title: '리수에서 설명·로어북을 고친 뒤 편집기를 닫지 않고 다시 읽어요', onclick: async () => {
         aiBotCtx = undefined; aiBotCtxError = null; rerender();
@@ -14570,6 +14879,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       } }, '↻ 다시 읽기')));
     const list = h('div', { class: 'sce-ctx-pick-list' });
     if (descBytes) list.appendChild(row(botCtxPick.desc, '봇 설명 (description)', descBytes, (on) => { botCtxPick.desc = on; }));
+    if (ctx.pics?.count) list.appendChild(row(!botCtxPick.off.has(PICS_KEY), `카드의 그림 이름 ${ctx.pics.count}개`, byteLen(ctx.pics.text), (on) => { if (on) botCtxPick.off.delete(PICS_KEY); else botCtxPick.off.add(PICS_KEY); }));
     for (const x of lore) list.appendChild(row(!botCtxPick.off.has(x.key), (x.l.folder ? `${x.l.folder} › ` : '') + (x.l.name || '(이름 없음)'), x.bytes, (on) => { if (on) botCtxPick.off.delete(x.key); else botCtxPick.off.add(x.key); }));
     if (!descBytes && !lore.length) list.appendChild(h('div', { class: 'sce-hint' }, '보낼 설명·로어북이 없어요.'));
     det.appendChild(list);
@@ -14582,7 +14892,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const req = aiReq.trim();
     if (!diag && !req) { aiGen.note = '먼저 위 칸에 원하는 걸 적어주세요.'; rerender(); return; }
     const mySeq = ++aiGen.seq;
-    aiGen.busy = true; aiGen.note = null; aiGen.raw = null;
+    aiGen.busy = true; aiGen.note = null; aiGen.raw = null; topAsks = []; topAskNote = '';
     aiFull = null; aiFullReport = null;
     rerender();
 
@@ -14617,7 +14927,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     };
     // 응답 검사 — 패치는 parsePatch+planPatch, 통짜는 JSON+validateSchema까지 통과해야 합격.
     // 불합격이어도 안전하다는 게 이 설계의 핵심 — 쓰레기는 여기서 멈추고 스키마는 안 변한다.
-    const inspect = (text) => {
+    const inspect = (text, last = false) => {
       let parsedJson;
       try { parsedJson = JSON.parse(stripFence(text)); }
       catch (e) {
@@ -14632,24 +14942,26 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         return { ok: false, errors: [failure.error], retryContext: failure.context, truncated };
       }
       if (blank) {
+        const note = typeof parsedJson?.note === 'string' ? parsedJson.note.trim().slice(0, 400) : '';   // AI가 하는 말 (v1.56.0) — 작업본에는 안 넣는다
+        if (parsedJson && typeof parsedJson === 'object') delete parsedJson.note;
         const v = validateSchema(parsedJson);
         if (!v.ok) return { ok: false, errors: v.errors.map((e) => `${e.path} — ${e.msg}`) };
-        return { ok: true, full: { schema: parsedJson, warnings: v.warnings } };
+        return { ok: true, full: { schema: parsedJson, warnings: v.warnings, note } };
       }
-      // 패치로 할 일이 없고 안내만 있는 답 (v1.21.0) — 규격의 { "note": "…" } 꼴
-      if (parsedJson && typeof parsedJson.note === 'string' && parsedJson.note.trim() && !parsedJson.add && !parsedJson.update && !parsedJson.remove) {
-        return { ok: false, guide: parsedJson.note.trim() };
-      }
+      // 패치로 할 일이 없고 안내나 맡길 일만 있는 답 (v1.21.0 · v1.57.0)
+      const asks = sanitizeAsks(parsedJson?.asks), said = typeof parsedJson?.note === 'string' ? parsedJson.note.trim() : '';
+      if ((said || asks.length) && !['add', 'update', 'remove'].some((k) => parsedJson[k] && Object.keys(parsedJson[k]).length) && parsedJson.randomEventsChance == null) return { ok: false, guide: said, asks };
       const p = patchMod.parsePatch(text);
       if (!p.ok) return { ok: false, errors: p.errors };
       const plan = patchMod.planPatch(schema, p.patch);
       if (plan.errors.length) return { ok: false, errors: plan.errors };
-      return { ok: true, patch: p.patch, plan };
+      const bad = dryRun(p.patch, plan); if (bad.length && !last) return { ok: false, errors: bad };
+      return { ok: true, patch: p.patch, plan, asks, applyErrors: bad };
     };
 
     const prompt = diag
       ? buildPatchExportPrompt(schema, { findings: diag.findings, stats: diag.stats, botCtx: ctxText })
-      : buildAiRequestPrompt(schema, req, ctxText);
+      : buildAiRequestPrompt(schema, req, ctxText, true);
     const selectedModelLabel = aiGenModel?.choice === 'main' ? '메인 모델'
       : aiGenModel?.choice === 'cli' ? '이 PC의 Claude Code·Codex'
       : aiGenModel?.choice === 'static' ? '직접 지정 모델' : '보조 모델';
@@ -14671,19 +14983,20 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         break;
       }
       text = res;
-      got = inspect(res);
+      got = inspect(res, attempt > 0);
       if (got.ok) break;
-      if (got.truncated || got.guide) break; // 잘린 출력은 재시도해도 같은 자리에서 잘린다 — 안내로 직행. 말로 온 안내도 그대로 보여 준다
+      if (got.truncated || got.guide || got.asks) break; // 잘린 출력은 재시도해도 같은 자리에서 잘린다 — 안내로 직행. 말로 온 안내도 그대로 보여 준다
     }
 
     aiGen.busy = false;
+    topAsks = (!fatal && got?.asks) || [];
     if (fatal === 'blocked') {
       aiGen.note = `⚠ ${selectedModelLabel} 호출이 이 환경에서 차단됐어요 — [규격서 복사]로 다른 AI를 이용해 주세요.`;
     } else if (fatal) {
       aiGen.note = `⚠ ${selectedModelLabel} 호출 실패 — ${fatal.msg}`
         + ' · 생성 모델을 바꾸거나 [규격서 복사]를 이용해 주세요.';
-    } else if (!got.ok && got.guide) {
-      aiGen.note = `💬 ${selectedModelLabel}의 답 — ${got.guide}`;
+    } else if (!got.ok && (got.guide || got.asks?.length)) {
+      if (topAsks.length) topAskNote = got.guide || ''; else aiGen.note = `💬 ${selectedModelLabel}의 답 — ${got.guide}`;   // 맡길 일이 있으면 단추 밑에 (v1.57.1) — 노란 글이 먼저 보여 거절당한 줄 알았다
     } else if (!got.ok && got.truncated) {
       aiGen.note = `⚠ ${selectedModelLabel} 응답이 중간에 잘렸어요 — JSON이 닫히지 않은 채 `
         + `${Math.max(1, Math.round(text.length / 1024))}KB에서 끊겼습니다. 보통 모델의 **응답 최대 길이** 한계라 `
@@ -14701,7 +15014,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       aiFull = got.full; // 반영은 사람이 누른다 — 요약·경고를 보여주고 확인받는다
     } else {
       patchText = text;
-      patchPlan = { patch: got.patch, plan: got.plan };
+      patchPlan = { patch: got.patch, plan: got.plan, ...(got.applyErrors?.length ? { applyErrors: got.applyErrors } : {}) };
       patchChoices = {};
       patchSource = 'top';
     }
@@ -14817,13 +15130,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     cssControls.appendChild(h('span', { class: 'sce-generation-state' + cssStateClass, 'aria-live': 'polite' },
       cssGen.busy ? (layoutMode ? '배치 생성 중…' : '스킨 생성 중…') : (cssGen.note || '')));
     if (cssBackup) {
-      cssControls.appendChild(h('button', { class: 'sce-btn sce-mini', onclick: () => {
+      cssControls.appendChild(undoBtn('꾸미기 되돌리기', cssBackup, () => {
         schema.statusUI.mode = cssBackup.mode;
         schema.statusUI.template = cssBackup.template;
         schema.statusUI.customCSS = cssBackup.customCSS;
         if (cssBackup.templates) schema.statusUI.templates = JSON.parse(JSON.stringify(cssBackup.templates));
         cssBackup = null; cssGen.note = null; rerender();
-      } }, '꾸미기 되돌리기'));
+      }, 'sce-btn sce-mini'));
     }
     cssActions.appendChild(cssControls);
     wrap.appendChild(cssActions);
@@ -15056,6 +15369,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   }
 
   /** 통짜 생성 결과(반영 전 확인)·반영 내역 상자 — 창작 탭과 💬 대화 탭이 같은 것을 쓴다 */
+  const VN_ASK_RE = /\bvn\b|비주얼\s?노벨|미연시/i;
   function aiFullBoxes() {
     const out = [];
     if (aiFull) {
@@ -15063,10 +15377,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const cnt = (a) => (a || []).length;
       const summary = `변수 ${cnt(s2.vars)} · 이벤트 ${cnt(s2.rules && s2.rules.events)
         + cnt(s2.rules && s2.rules.randomEvents && s2.rules.randomEvents.table)}`
-        + ` · 액션 ${cnt(s2.actions)} · 판정 ${cnt(s2.checks)} · 지시문 ${cnt(s2.directives)}`;
+        + ` · 액션 ${cnt(s2.actions)} · 판정 ${cnt(s2.checks)} · 지시문 ${cnt(s2.directives)}`
+        + (cnt(s2.assets && s2.assets.packs) ? ` · 그림 팩 ${cnt(s2.assets.packs)}` : '') + (s2.vn?.on === true ? ' · VN 무대 켬' : '');
+      // 부탁한 VN이 말없이 빠졌으면 여기서 말한다 (v1.56.0) — 넣고 나서야 화면이 그대로인 것을 알게 하지 않는다
+      const asked = patchSource === 'chat' ? chat.msgs.filter((m) => m.role === 'user').map((m) => m.text).join('\n') : aiReq;
+      const noVn = s2.vn?.on !== true && VN_ASK_RE.test(asked);
       const warns = (aiFull.warnings || []).map((w) => h('div', { class: 'sce-warn' }, `⚠ ${w.path} — ${w.msg}`));
       out.push(h('div', { class: 'sce-block' },
         h('div', {}, `📦 스키마가 도착했습니다 — ${summary}`),
+        aiFull.note ? h('div', { class: 'sce-hint' }, `AI의 말 — ${aiFull.note}`) : null,
+        noVn ? h('div', { class: 'sce-warn' }, '⚠ 부탁한 VN 무대가 빠졌어요. [편집기에 넣기]를 누른 뒤 위의 [VN 무대] 카드로 더할 수 있어요 — 카드의 추가 에셋에 「인물.표정」 이름의 그림(rose.smile)이 있어야 해요.') : null,
         ...(warns.length > 3
           ? [h('details', { class: 'sce-fold' },
               h('summary', { class: 'sce-warn' }, `⚠ 경고 ${warns.length}건 — 눌러서 펼치기`), ...warns)]
@@ -15077,6 +15397,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             // 🔒 보호 항목 (v1.9.13) — 통짜가 빠뜨리거나 고쳐 온 보호 항목은 원본으로 되돌린다
             const kept = patchMod.restoreKept(schema, aiFull.schema);
             schema = kept.schema;
+            vnByMain();
             const keptNote = (kept.restored.length || kept.reverted.length)
               ? ` 🔒 보호 항목 유지 — ${[...kept.restored.map((x) => x + ' 되살림'), ...kept.reverted.map((x) => x + ' 원본 유지')].join(', ')}.` : '';
             aiFullReport = `✅ 생성된 스키마를 반영했습니다 — ${summary}.${keptNote} 아래층 탭에서 세부를 다듬을 수 있습니다.`;
@@ -15094,9 +15415,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       out.push(h('div', { class: 'sce-block' },
         h('div', {}, aiFullReport),
         h('div', { class: 'sce-row' },
-          patchBackup ? h('button', { class: 'sce-btn', onclick: () => {
+          patchBackup ? undoBtn('↩ 되돌리기 (반영 전으로)', patchBackup, () => {
             schema = patchBackup; patchBackup = null; aiFullReport = null; markWorkUndone(); rerender();
-          } }, '↩ 되돌리기 (반영 전으로)') : null,
+          }) : null,
           h('button', { class: 'sce-btn', onclick: () => { aiFullReport = null; rerender(); } }, '확인'),
         )));
     }
@@ -15119,11 +15440,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     chatPersist();
     rerender();
 
-    let ctxText = '';
+    let ctxText = '', intro = '';
     if (aiCtxOn) ctxText = assembleCtx(await fetchBotCtx()).text;
     if (chat.seq !== mySeq || destroyed) return;
 
-    const blank = schemaIsBlank(schema);
+    const at = era, blank = schemaIsBlank(schema);
     const system = buildChatSystemPrompt(schema, ctxText, workLog, chatTalkText(chat.msgs));
     const messages = [...chatHistoryMessages(chat.msgs.slice(0, -1)), { role: 'user', content: text }];
     chat.sent += chatTurnEstimate(system, messages);
@@ -15151,6 +15472,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     };
 
     let res = null, split = null, got = null;
+    let asks = [];   // 맡길 일 (v1.57.0)
     for (let attempt = 0; attempt < 2; attempt++) {
       const msgs = attempt === 0 ? messages
         // 붙은 JSON이 형식 불합격 — 오류를 첨부해 한 번 더 (단발 생성과 같은 규율). 설명은 이미 받았으니 JSON만
@@ -15160,29 +15482,34 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (attempt) chat.sent += chatTurnEstimate(system, msgs);
       let r = null;
       try { r = await ai.generate({ system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
-      if (chat.seq !== mySeq || destroyed) return; // 취소 — 결과를 버린다
+      if (chat.seq !== mySeq) return; // 취소 — 결과를 버린다
+      if (destroyed) { keepLateChat(r, intro); return; }
       if (typeof r !== 'string' || !r.trim()) {
-        chat.busy = false;
         chat.note = r && r.blocked
           ? `⚠ ${selectedModelLabel} 호출이 이 환경에서 차단됐어요 — 대화는 직결 호출이 되는 환경에서만 됩니다.`
           : `⚠ ${selectedModelLabel} 호출 실패 — ${(r && r.error) || '원인 불명 — 콘솔(F12)의 [simcore] 생성 호출 로그를 확인하세요'}`;
-        rerender();
+        if (attempt) break;   // 고쳐 달라고 한 번 더 시킨 것이 실패했다 — 첫 답은 그대로 보여 준다 (v1.59.0)
+        chat.busy = false; rerender();
         return;
       }
       chat.got += estTokens(r);
       res = r;
       split = splitChatResponse(r);
+      if (!attempt) intro = split.prose;
       if (!split.json) break;          // 논의 턴 — 검사할 JSON이 없다
       // 안내만 든 JSON은 말이다 (v1.21.1) — 규격의 {"note":"…"} 꼴. 패치가 아니라서 형식 오류로 돌리면 재시도가 한 번 더 나가고 안내는 ⚠ 밑에 묻힌다
       const said = splitProposal(split.json);
-      if (said.ok && !said.body && said.note) { split = { prose: [split.prose, said.note].filter(Boolean).join('\n'), json: null }; break; }
+      if (said.ok) asks = said.asks;
+      if (said.ok && !said.body && (said.note || asks.length)) { split = { prose: [split.prose, said.note].filter(Boolean).join('\n') || '아래에서 이어서 만들 수 있어요.', json: null }; intro = attempt ? intro : ''; break; }
+      if (at !== era) break;           // 그사이 다른 작업본을 열었다 — 그 판에 대고 검사할 것이 아니다
       got = inspect(split.json);
       if (got.ok) break;
     }
 
     const msg = { role: 'ai', ts: Date.now(),
-      text: split.prose || (split.json ? (blank ? '(설명 없이 스키마만 보냈어요)' : '(설명 없이 수정안만 보냈어요)') : res.trim()) };
-    if (split.json && got && got.ok) {
+      text: proseOf(intro, split) || (split.json ? (blank ? '(설명 없이 스키마만 보냈어요)' : '(설명 없이 수정안만 보냈어요)') : res.trim()) };
+    if (at !== era) { if (split.json || asks.length) msg.text += MOVED; asks = []; }
+    else if (split.json && got && got.ok) {
       // 규약상 대화엔 JSON이 없지만, 그래도 오면 버리지 않고 🗂 제안 상자로 (v1.16.0)
       msg.json = split.json; msg.pending = true;
       patchSource = 'chat';
@@ -15193,6 +15520,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       msg.jsonError = got.errors[0] + (got.errors.length > 1 ? ` (외 ${got.errors.length - 1}건)` : '');
       msg.jsonRaw = split.json;
     }
+    if (asks.length) msg.asks = asks;
     chat.msgs.push(msg);
     chat.busy = false;
     chatPersist();
@@ -15218,17 +15546,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (aiCtxOn) ctxText = assembleCtx(await fetchBotCtx()).text;
     if (chat.seq !== mySeq || destroyed) return;
 
-    const blank = schemaIsBlank(schema);
+    const at = era, blank = schemaIsBlank(schema);
     const req = buildExtractRequest(schema, chat.msgs.slice(0, -1), instruction, ctxText, workLog);
     chat.sent += chatTurnEstimate(req.system, req.messages);
     const selectedModelLabel = aiGenModel?.choice === 'main' ? '메인 모델'
       : aiGenModel?.choice === 'cli' ? '이 PC의 Claude Code·Codex'
       : aiGenModel?.choice === 'static' ? '직접 지정 모델' : '보조 모델';
     // 붙어 온 JSON 검사 — reasons·note를 떼고 통짜는 validateSchema, 패치는 parsePatch+planPatch
-    const inspect = (json) => {
+    const inspect = (json, last = false) => {
       const sp = splitProposal(json);
       if (!sp.ok) return { ok: false, errors: [sp.error] };
-      if (!sp.body) return { ok: true, empty: true, note: sp.note };
+      if (!sp.body) return { ok: true, empty: true, note: sp.note, asks: sp.asks };
       if (blank) {
         const v = validateSchema(sp.body);
         if (!v.ok) return { ok: false, errors: v.errors.map((e) => `${e.path} — ${e.msg}`) };
@@ -15238,7 +15566,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (!p.ok) return { ok: false, errors: p.errors };
       const plan = patchMod.planPatch(schema, p.patch);
       if (plan.errors.length) return { ok: false, errors: plan.errors };
-      return { ok: true, patch: p.patch, plan, note: sp.note, reasons: sp.reasons };
+      const bad = dryRun(p.patch, plan); if (bad.length && !last) return { ok: false, errors: bad };
+      return { ok: true, patch: p.patch, plan, note: sp.note, reasons: sp.reasons, asks: sp.asks, applyErrors: bad };
     };
 
     let res = null, split = null, got = null;
@@ -15250,25 +15579,32 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (attempt) chat.sent += chatTurnEstimate(req.system, msgs);
       let r = null;
       try { r = await ai.generate({ system: req.system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
-      if (chat.seq !== mySeq || destroyed) return;
+      if (chat.seq !== mySeq) return;
+      if (destroyed) { keepLateChat(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
-        chat.busy = false;
         chat.note = r && r.blocked
           ? `⚠ ${selectedModelLabel} 호출이 이 환경에서 차단됐어요 — 정리는 직결 호출이 되는 환경에서만 됩니다.`
           : `⚠ ${selectedModelLabel} 호출 실패 — ${(r && r.error) || '원인 불명 — 콘솔(F12)의 [simcore] 생성 호출 로그를 확인하세요'}`;
-        chatPersist(); rerender();
+        if (attempt) break;   // 첫 답은 그대로 보여 준다 (v1.59.0)
+        chat.busy = false; chatPersist(); rerender();
         return;
       }
       chat.got += estTokens(r);
       res = r;
       split = splitChatResponse(r);
+      if (at !== era) break;
       if (!split.json) { got = { ok: false, errors: ['JSON이 없음 — 정리 결과는 JSON 하나여야 합니다'] }; continue; }
-      got = inspect(split.json);
+      got = inspect(split.json, attempt > 0);
       if (got.ok) break;
     }
 
     const msg = { role: 'ai', kind: 'extract', ts: Date.now(), text: '' };
-    if (got && got.ok && got.empty) {
+    if (at === era && got && got.ok && got.asks?.length) msg.asks = got.asks;   // v1.57.0
+    if (at !== era) {
+      msg.text = '🗂 정리한 답이 왔어요.' + MOVED;
+    } else if (got && got.ok && got.empty && msg.asks) {
+      msg.text = '🗂 정리했어요. 아래 단추를 누르면 그 기능을 맡은 AI가 만들어요.' + (got.note ? ` — ${got.note}` : '');
+    } else if (got && got.ok && got.empty) {
       msg.text = '🗂 반영할 것이 없대요' + (got.note ? ` — ${got.note}` : '.');
     } else if (got && got.ok) {
       msg.text = got.note ? `🗂 정리했어요 — ${got.note}` : '🗂 정리했어요. 아래에서 확인하고 반영할 것만 고르세요.';
@@ -15276,7 +15612,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       patchSource = 'chat';
       chatProposal = { reasons: got.reasons || {}, note: got.note || '', picks: {}, fresh: false };
       if (blank) { aiFull = got.full; aiFullReport = null; }
-      else { patchText = split.json; patchPlan = { patch: got.patch, plan: got.plan }; patchChoices = {}; }
+      else { patchText = split.json; patchPlan = { patch: got.patch, plan: got.plan, ...(got.applyErrors?.length ? { applyErrors: got.applyErrors } : {}) }; patchChoices = {}; }
     } else if (split && split.json) {
       msg.text = split.prose || '(정리 결과가 형식 검사를 통과하지 못했어요)';
       msg.jsonError = got.errors[0] + (got.errors.length > 1 ? ` (외 ${got.errors.length - 1}건)` : '');
@@ -15645,7 +15981,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         if (m.jsonError) {
           const rawArea = h('textarea', { style: 'height:90px', readonly: 'readonly' });
           rawArea.value = m.jsonRaw || '';
-          bubble.appendChild(h('div', { class: 'sce-warn sce-chat-tag' }, `⚠ 붙은 JSON이 두 번 모두 형식 검사를 통과하지 못해 버렸어요 — ${m.jsonError}`));
+          bubble.appendChild(h('div', { class: 'sce-warn sce-chat-tag' }, `⚠ 붙은 JSON이 형식 검사를 통과하지 못해 버렸어요 — ${m.jsonError}`));
           bubble.appendChild(h('details', { class: 'sce-fold' }, h('summary', {}, '거부된 JSON 원문'), rawArea));
         }
       }
@@ -15657,6 +15993,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         if (patchPlan) log.appendChild(proposalReviewUI());
         for (const el of aiFullBoxes()) log.appendChild(el);
       }
+      if (i === chat.msgs.length - 1 && m.asks) { const ab = askBox(m.asks, patchSource === 'chat' && !!patchPlan); if (ab) log.appendChild(ab); }   // v1.57.0
     });
     if (chat.busy) log.appendChild(h('div', { class: 'sce-generation-state' },
       chat.msgs.at(-1)?.kind === 'extract' ? '🗂 정리하고 있어요… 대화에서 정한 것을 패치로 모아요.' : '답을 기다리고 있어요… 다른 탭을 봐도 결과는 여기에 남아요.'));
@@ -15718,6 +16055,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       return true;
     } catch { return false; }
   }
+  /** 답이 오기 전에 이 편집기가 치워졌으면 이 봇의 설정집 칸에 바로 넣는다 (v1.59.0, keepLateChat과 같은 까닭) */
+  async function keepLateBible(r) {
+    try {
+      const json = typeof r === 'string' && ai.loadBible && ai.saveBible ? bibleMod.splitBibleResponse(r).json : null; if (!json) return;
+      const got = bibleMod.applyBibleUpdate(bibleMod.normalizeBible(await ai.loadBible()), JSON.parse(json)); if (got.ok) await ai.saveBible(got.bible);
+    } catch { /* 못 읽는 답 — 설정집은 그대로 있다 */ }
+  }
   function bibleSnapshot() { bibleUndo.push(JSON.parse(JSON.stringify(bible))); if (bibleUndo.length > 10) bibleUndo.shift(); }
 
   async function runBibleSend() {
@@ -15728,7 +16072,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     bibleChat.msgs.push({ role: 'user', text, ts: Date.now() });
     bibleChat.draft = ''; bibleChat.busy = true; bibleChat.note = null;
     rerender();
-    let ctxText = '';
+    let ctxText = '', intro = '';
     if (aiCtxOn) ctxText = assembleCtx(await fetchBotCtx()).text;
     if (bibleChat.seq !== mySeq || destroyed) return;
     const system = buildBibleSystemPrompt(ctxText);
@@ -15745,24 +16089,26 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (attempt) bibleChat.sent += chatTurnEstimate(system, msgs);
       let r = null;
       try { r = await ai.generate({ system, messages: msgs }); } catch (e) { r = { error: '호출 예외: ' + e.message }; }
-      if (bibleChat.seq !== mySeq || destroyed) return; // 취소 — 결과를 버린다
+      if (bibleChat.seq !== mySeq) return; // 취소 — 결과를 버린다
+      if (destroyed) { keepLateBible(r); return; }
       if (typeof r !== 'string' || !r.trim()) {
-        bibleChat.busy = false;
         bibleChat.note = r && r.blocked
           ? `⚠ ${modelLabel} 호출이 이 환경에서 차단됐어요 — 봇 제작 대화는 직결 호출이 되는 환경에서만 됩니다.`
           : `⚠ ${modelLabel} 호출 실패 — ${(r && r.error) || '원인 불명 — 콘솔(F12)의 [simcore] 생성 호출 로그를 확인하세요'}`;
-        rerender();
+        if (attempt) break;   // 첫 답은 그대로 보여 준다 (v1.59.0)
+        bibleChat.busy = false; rerender();
         return;
       }
       bibleChat.got += estTokens(r);
       res = r;
       split = bibleMod.splitBibleResponse(r);
+      if (!attempt) intro = split.prose;
       if (!split.json) break;          // 논의 턴 — 검사할 JSON이 없다
       try { got = bibleMod.applyBibleUpdate(bible, JSON.parse(split.json)); }
       catch (e) { got = { ok: false, errors: [`JSON 문법 오류 — ${e.message}`] }; }
       if (got.ok) break;
     }
-    const msg = { role: 'ai', ts: Date.now(), text: split.prose || (split.json ? '(설명 없이 수정안만 보냈어요)' : res.trim()) };
+    const msg = { role: 'ai', ts: Date.now(), text: proseOf(intro, split) || (split.json ? '(설명 없이 수정안만 보냈어요)' : res.trim()) };
     if (split.json && got && got.ok) {
       bibleSnapshot();
       bible = got.bible; biblePersist();
@@ -15775,6 +16121,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     bibleChat.busy = false;
     rerender();
   }
+
+  // 붙여 넣은 글이 상한에서 잘리면 그 칸 밑에 몇 자가 빠졌는지 적는다 (v1.59.0) — 고쳐 쓰거나 되돌리면 그 줄도 사라진다
+  let bibleCut = null;
+  const bibleFit = (what, text, max) => { const kept = text.slice(0, max), note = bibleMod.cutNotes([[what, text, max]])[0]; bibleCut = note ? { what, kept, note } : null; return kept; };
+  const bibleCutLine = (what, now) => (bibleCut && bibleCut.what === what && bibleCut.kept === now ? h('div', { class: 'sce-warn' }, `⚠ ${bibleCut.note}`) : null);
 
   function bibleCard(s) {
     const det = h('details', { class: 'sce-bible-card' },
@@ -15793,7 +16144,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const always = h('input', { type: 'checkbox' }); always.checked = s.always;
     always.onchange = () => { s.always = always.checked; biblePersist(); rerender(); };
     const body = h('textarea', { placeholder: '본문 — 모델이 읽는 정보. 현재형 사실·관계·말투·금기', 'aria-label': '본문' }); body.value = s.body;
-    body.onchange = () => { s.body = body.value.slice(0, bibleMod.LIMITS.bodyChars); biblePersist(); rerender(); };
+    body.onchange = () => { s.body = bibleFit(`'${s.name}' 본문`, body.value, bibleMod.LIMITS.bodyChars); biblePersist(); rerender(); };
     const note = h('span', { class: 'sce-hint', style: 'margin:0' });
     const copyBtn = h('button', { class: 'sce-btn sce-mini', onclick: async () => {
       note.textContent = (await bibleCopy(bibleMod.sectionText(s))) ? '✓ 복사됨 — 리수 로어북 항목에 붙이세요' : '복사 실패 — 본문을 직접 선택하세요';
@@ -15872,21 +16223,22 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const titleIn = h('input', { class: 'sce-bible-title', placeholder: '제목 (봇 이름·작업명)', 'aria-label': '설정집 제목' }); titleIn.value = bible.title;
     titleIn.onchange = () => { bible.title = titleIn.value.trim().slice(0, bibleMod.LIMITS.nameChars); biblePersist(); };
     const premIn = h('textarea', { class: 'sce-bible-premise', placeholder: '한 줄 전제 — 어떤 봇인지', 'aria-label': '전제' }); premIn.value = bible.premise;
-    premIn.onchange = () => { bible.premise = premIn.value.trim().slice(0, bibleMod.LIMITS.premiseChars); biblePersist(); };
-    const undoBtn = h('button', { class: 'sce-btn', disabled: bibleUndo.length ? null : 'disabled', title: '수정안 적용·지우기 전으로 (최근 10단계)', onclick: () => {
+    premIn.onchange = () => { const had = bibleCut; bible.premise = bibleFit('전제', premIn.value.trim(), bibleMod.LIMITS.premiseChars); biblePersist(); if (had || bibleCut) rerender(); };
+    const bibleBack = undoBtn(`↩ 되돌리기${bibleUndo.length ? ` (${bibleUndo.length})` : ''}`, bibleUndo[bibleUndo.length - 1], () => {
       const prev = bibleUndo.pop(); if (!prev) return; bible = bibleMod.normalizeBible(prev); biblePersist(); rerender();
-    } }, `↩ 되돌리기${bibleUndo.length ? ` (${bibleUndo.length})` : ''}`);
+    }, 'sce-btn', '수정안 적용·지우기 전으로 (최근 10단계)');
+    bibleBack.disabled = !bibleUndo.length;
     const clearBtn = h('button', { class: 'sce-btn' + (bibleClearArm ? ' sce-danger' : ''), disabled: bibleMod.bibleIsBlank(bible) ? 'disabled' : null, title: '설정집을 비워요 (두 번 누르기 · 되돌리기 가능)', onclick: () => {
       if (!bibleClearArm) { bibleClearArm = true; rerender(); return; }
       bibleSnapshot(); bible = bibleMod.emptyBible(); bibleClearArm = false; biblePersist(); rerender();
     } }, bibleClearArm ? '한 번 더 누르면 설정집을 비워요' : '🧹 설정집 비우기');
-    side.appendChild(h('div', { class: 'sce-bible-meta' }, h('div', { class: 'sce-bible-meta-row' }, titleIn, undoBtn, clearBtn), premIn)); // v1.18.2: 설정집 전체에 작용하는 둘은 제목 줄 오른쪽 — 입력칸과 같은 높이
+    side.appendChild(h('div', { class: 'sce-bible-meta' }, h('div', { class: 'sce-bible-meta-row' }, titleIn, bibleBack, clearBtn), premIn, bibleCutLine('전제', bible.premise))); // v1.18.2: 설정집 전체에 작용하는 둘은 제목 줄 오른쪽 — 입력칸과 같은 높이
 
     { // 📚 항목 — 폴더가 있으면 폴더별, 없으면 종류별 묶음
       const body = h('div', { class: 'sce-bible-sec-body' });
       const group = (title, list) => {
         const grp = h('div', { class: 'sce-bible-group' }, h('div', { class: 'sce-bible-group-title' }, `${title} · ${list.length}`));
-        for (const s of list) grp.appendChild(bibleCard(s));
+        for (const s of list) { grp.appendChild(bibleCard(s)); const cut = bibleCutLine(`'${s.name}' 본문`, s.body); if (cut) grp.appendChild(cut); }   // 고치면 카드가 접히니 카드 밖에
         body.appendChild(grp);
       };
       if (!bible.sections.length) body.appendChild(h('div', { class: 'sce-hint', style: 'margin:0' }, '아직 없어요 — 오른쪽에서 봇 이야기를 하고 "정리해줘"라고 하면 여기에 쌓여요. 손으로 고쳐도 되고, 고친 것은 다음 턴부터 어시스턴트가 봐요.'));
@@ -15904,12 +16256,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       // v1.17.0 유저 제안: "원하는 캐릭터 시트 OOC 명령어를 붙여 넣는 곳을 만들고, 그 아래 캐릭 설정집 적재를 만들고".
       const fmt = h('textarea', { class: 'sce-bible-sheet-format', placeholder: '시트 형식 — 원하는 캐릭터 시트 양식·OOC 명령어를 붙여 넣으세요. 어시스턴트가 이 형식 그대로 시트를 써요', 'aria-label': '캐릭터 시트 형식' });
       fmt.value = bibleSheetFormat;
-      fmt.onchange = () => { bibleSheetFormat = fmt.value.slice(0, bibleMod.LIMITS.sheetFormatChars); biblePrefsPersist(); rerender(); };
+      fmt.onchange = () => { bibleSheetFormat = bibleFit('시트 형식', fmt.value, bibleMod.LIMITS.sheetFormatChars); biblePrefsPersist(); rerender(); };
       const srcOn = h('input', { type: 'checkbox', 'aria-label': '원문 동봉' }); srcOn.checked = bible.sourceOn !== false;
       srcOn.onchange = () => { bible.sourceOn = srcOn.checked; biblePersist(); rerender(); };
       const srcArea = h('textarea', { class: 'sce-bible-source', placeholder: '캐릭 설정집 적재 — 이미 있는 설정집·메모 원문을 붙여 넣으세요. 어시스턴트가 이걸 재료로 항목을 정리하고 시트를 써요', 'aria-label': '캐릭 설정집 원문' });
       srcArea.value = bible.source;
-      srcArea.onchange = () => { bible.source = srcArea.value.slice(0, bibleMod.LIMITS.sourceChars); biblePersist(); rerender(); };
+      srcArea.onchange = () => { bible.source = bibleFit('원문', srcArea.value, bibleMod.LIMITS.sourceChars); biblePersist(); rerender(); };
       const ub = bibleMod.bibleUserBlocks(bible, bibleSheetFormat);
       const srcKb = (ub.source.bytes / 1024).toFixed(1);
       const askBtn = h('button', { class: 'sce-btn sce-mini', disabled: ai && ai.generate ? null : 'disabled', title: '오른쪽 대화 입력칸에 요청문을 넣어요', onclick: () => {
@@ -15921,16 +16273,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const nm = h('input', { placeholder: '이름', 'aria-label': '캐릭터 이름' }); nm.value = bible.sheet.name;
       nm.onchange = () => { bible.sheet.name = nm.value.trim().slice(0, bibleMod.LIMITS.nameChars); biblePersist(); };
       const desc = h('textarea', { placeholder: '캐릭터 설명란(description)에 넣을 글 — 인물 핵심·외양·말투·관계·금기. 상태 숫자는 적지 않아요', 'aria-label': '캐릭터 설명' }); desc.value = bible.sheet.desc;
-      desc.onchange = () => { bible.sheet.desc = desc.value.slice(0, bibleMod.LIMITS.sheetChars); biblePersist(); rerender(); };
+      desc.onchange = () => { bible.sheet.desc = bibleFit('캐릭터 설명', desc.value, bibleMod.LIMITS.sheetChars); biblePersist(); rerender(); };
       const first = h('textarea', { placeholder: '첫 메시지 초안', 'aria-label': '첫 메시지' }); first.value = bible.sheet.first;
-      first.onchange = () => { bible.sheet.first = first.value.slice(0, bibleMod.LIMITS.sheetChars); biblePersist(); rerender(); };
+      first.onchange = () => { bible.sheet.first = bibleFit('첫 메시지', first.value, bibleMod.LIMITS.sheetChars); biblePersist(); rerender(); };
       const body = h('div', { class: 'sce-bible-card-body' },
-        h('div', { class: 'sce-bible-sub', title: '유저 취향이라 모든 봇에서 같이 써요 (기기 로컬)' }, '시트 형식 (OOC 명령어)'), fmt,
+        h('div', { class: 'sce-bible-sub', title: '유저 취향이라 모든 봇에서 같이 써요 (기기 로컬)' }, '시트 형식 (OOC 명령어)'), fmt, bibleCutLine('시트 형식', bibleSheetFormat),
         h('div', { class: 'sce-bible-sub', title: '이 봇에만 — 이미 있는 설정집·메모 원문을 붙여 넣으면 정리와 시트의 재료가 돼요' }, '📥 캐릭 설정집 적재'),
         h('div', { class: 'sce-bible-row' }, h('label', { class: 'sce-bible-row' }, srcOn,
           h('span', {}, `원문 동봉 ${srcKb}KB${ub.source.truncated ? ' ⚠ 48KB에서 잘려요 — 줄이거나 나눠 넣으세요' : ub.source.bytes > BOT_CTX_WARN ? ' ⚠ 20KB 넘음' : ''}`)), askBtn),
-        srcArea,
-        h('div', { class: 'sce-bible-sub', title: '"🪪 시트 써 달라기" 또는 대화에서 "캐릭터 시트 정리해줘"' }, '결과 — 설명란(desc) · 첫 메시지'), nm, desc, first);
+        srcArea, bibleCutLine('원문', bible.source),
+        h('div', { class: 'sce-bible-sub', title: '"🪪 시트 써 달라기" 또는 대화에서 "캐릭터 시트 정리해줘"' }, '결과 — 설명란(desc) · 첫 메시지'), nm, desc, bibleCutLine('캐릭터 설명', bible.sheet.desc), first, bibleCutLine('첫 메시지', bible.sheet.first));
       const cnt = `${st.sheet ? '✓' : '비어 있음'}${bibleSheetFormat.trim() ? ' · 형식 ✓' : ''}${ub.source.bytes ? ` · 원문 ${srcKb}KB${ub.source.on ? '' : ' (동봉 안 함)'}` : ''}`;
       side.appendChild(section('sheet', '🪪 캐릭터 시트', cnt, body, !!(st.sheet || ub.source.bytes || bibleSheetFormat.trim())));
     }
@@ -16033,7 +16385,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (m.role === 'ai' && m.jsonError) {
         const rawArea = h('textarea', { style: 'height:90px', readonly: 'readonly' });
         rawArea.value = m.jsonRaw || '';
-        bubble.appendChild(h('div', { class: 'sce-warn sce-chat-tag' }, `⚠ 붙은 JSON이 두 번 모두 형식 검사를 통과하지 못해 버렸어요 — ${m.jsonError}`));
+        bubble.appendChild(h('div', { class: 'sce-warn sce-chat-tag' }, `⚠ 붙은 JSON이 형식 검사를 통과하지 못해 버렸어요 — ${m.jsonError}`));
         bubble.appendChild(h('details', { class: 'sce-fold' }, h('summary', {}, '거부된 JSON 원문'), rawArea));
       }
       log.appendChild(bubble);
@@ -16129,7 +16481,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           h('div', { class: firstInstallClass(4) },
             h('span', { class: 'sce-first-install-number' }, firstInstallNumber(4)),
             h('b', {}, '캐릭터에 적용'),
-            h('span', {}, '마지막으로 화면 위쪽의 [캐릭터에 적용]을 눌러 주세요.')),
+            h('span', {}, '마지막으로 화면 위쪽의 [지금 적용]을 눌러 주세요.')),
         ),
         h('div', { class: 'sce-first-install-note' },
           installed
@@ -16212,7 +16564,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     // 🧩 기능 카드 먼저, 자유 입력은 그 아래 — "이 중에 없으면 말로 시키세요"의 동선.
     // 빈 봇에는 안 띄운다 (얹을 대상이 없다 — 통짜 생성이나 템플릿이 먼저다).
-    if (!blank) box.appendChild(featureBox());
+    // VN만은 빈 봇에서도 (v1.56.0) — 그림 화면만 원하는 사람에게 통짜 생성은 1분 넘게 걸리고 보내는 글도 열 배가 넘는다
+    box.appendChild(featureBox(blank ? (r) => r.blank : null));
 
     box.appendChild(templateStartBlock('make'));
     { const wl = workLogBlock(); if (wl) box.appendChild(wl); }
@@ -16361,6 +16714,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (rb) box.appendChild(rb);
       if (patchPlan) box.appendChild(planBoxUI());
     }
+    if (!aiGen.busy) { const ab = askBox(topAsks, patchSource === 'top' && !!patchPlan, topAskNote); if (ab) box.appendChild(ab); }   // v1.57.0
 
     // 옆문 — API 크레딧 없이 공홈(웹 AI) 구독을 쓰는 유저의 경로. 강등이 아니라 병행 —
     // 같은 프롬프트 빌더를 쓰므로 [✨ 생성]과 내용이 똑같다.
@@ -16401,11 +16755,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         '외부 AI에 전달할 전체 스키마 규격을 만들어요. 받은 JSON은 아래 원본 편집 영역에서 불러옵니다.'));
     paths.appendChild(fullPath);
     let exampleKey = 'business';
-    let withValidator = true;
+    let withValidator = false;   // 규격 글과 칸 목록이 그 몫을 한다 (v1.52.0) — 원문은 90KB인데 신기능의 검사는 들어 있지도 않다
     const exSelect = bindSelect(exampleKey,
       Object.entries(TEMPLATES).filter(([k]) => k !== 'blank').map(([k, t]) => [k, '예제: ' + t.label.split(' (')[0]]),
       (x) => { exampleKey = x; });
-    const valCheck = bindCheck(withValidator, (x) => { withValidator = x; }, '검증기 원문 첨부 (정확도↑, 길이↑)');
+    const valCheck = bindCheck(withValidator, (x) => { withValidator = x; }, '검증기 원문도 첨부 (길이가 네 배쯤 돼요 — 보통은 필요 없어요)');
     copyWidget('전체 스키마 규격 복사',
       '예제와 검증기 포함 여부를 고른 뒤 복사해 외부 AI에 전달하세요.',
       () => buildSchemaSpecPrompt(exampleKey, withValidator),
@@ -16665,9 +17019,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             ...repWarns)]
         : repWarns),
       h('div', { class: 'sce-row' },
-        patchBackup ? h('button', { class: 'sce-btn', onclick: () => {
+        patchBackup ? undoBtn('적용 전으로 되돌리기', patchBackup, () => {
           schema = patchBackup; patchBackup = null; patchReport = null; markWorkUndone(); rerender();
-        } }, '적용 전으로 되돌리기') : null,
+        }) : null,
         h('button', { class: 'sce-btn', onclick: () => { patchReport = null; rerender(); } }, '확인'),
       ));
   }
@@ -16715,7 +17069,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (jsonImportApplied && jsonImportBackup) {
       sourceBody.appendChild(h('div', { class: 'sce-json-import-applied' },
         h('span', {}, '전체 JSON을 현재 작업본에 불러왔어요. 캐릭터에는 아직 반영되지 않았습니다.'),
-        h('button', { class: 'sce-btn sce-mini', onclick: () => {
+        undoBtn('이전 작업본으로 되돌리기', jsonImportBackup, () => {
           schema = jsonImportBackup;
           jsonImportBackup = null;
           jsonImportApplied = false;
@@ -16723,7 +17077,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           jsonDraftDirty = false;
           jsonImportPreview = null;
           rerender();
-        } }, '이전 작업본으로 되돌리기')));
+        }, 'sce-btn sce-mini')));
     }
     const baselineJson = JSON.stringify(schema, null, 2);
     const area = h('textarea', { id: 'sce-json', 'aria-label': '스키마 원본 JSON' });
@@ -16935,24 +17289,29 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const command = /^\$\.vars\[\d+\]\.cmd(?:[.\[]|$)/.test(path)
       || (/^\$\.vars\[\d+\]$/.test(path)
         && /^(?:cmd는 |cmd '|중복된 cmd: |'선택'은 갈림길 선택 명령)/.test(String(issue.msg || '')));
-    let tab, floor = 'deep';
-    if (command) tab = 'commands';
-    else if (/^\$\.(vars|derived)(?:[.\[]|$)/.test(path)) tab = 'vars';
-    else if (/^\$\.checks(?:[.\[]|$)/.test(path)) tab = 'checks';
-    else if (/^\$\.assets(?:[.\[]|$)/.test(path)) floor = 'assets';
-    else if (/^\$\.suggest(?:[.\[]|$)/.test(path)) tab = 'ai';
-    else {
-      const hit = PATH_TABS.find(([re]) => re.test(path));
-      tab = hit && TABS.find(([, label]) => label === hit[1].replace('(프리셋)', ''))?.[0];
-    }
-    if (!tab && floor !== 'assets') return null;
+    const hit = command ? null : spotOf(path);
+    if (!command && !hit) return null;
+    const floor = hit?.[1] === 'assets' ? 'assets' : 'deep', tab = command ? 'commands' : floor === 'assets' ? undefined : hit[1];
     const match = /^\$\.(vars|derived|actions|checks|directives|rules\.events|rules\.randomEvents\.table|statusUI\.groups|assets\.packs|scenario\.acts|setup\.presets)\[(\d+)\](?:[.\[]|$)/.exec(path);
     const parts = match ? match[1].split('.') : null;
     const list = parts?.reduce((value, key) => value?.[key], schema);
     const item = Array.isArray(list) ? list[Number(match[2])] : null;
-    return { tab, floor, parts, item: item && typeof item === 'object' ? item : null, command };
+    return { tab, floor, parts, path, item: item && typeof item === 'object' ? item : null, command };
   }
 
+  /** 층을 옮긴다 — 호스트가 있으면 사이드바의 표시도 함께. 호스트가 이미 그렸으면 true */
+  function goFloor(to) {
+    if (to === 'assets') assetsOpen = true; else lowerOpen = true;
+    let hostRendered = false;
+    if (floorView && floorView !== to && onRequestFloor) {
+      try {
+        onRequestFloor(to);
+        hostRendered = floorView === to;
+      } catch (_) { /* 호스트 전환을 사용할 수 없으면 편집기 내부 층 전환으로 폴백 */ }
+    }
+    if (floorView) floorView = to;
+    return hostRendered;
+  }
 
   function jumpToValidation(target) {
     if (destroyed) return;
@@ -16971,31 +17330,29 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             : target.tab === 'rules' ? collapsedRuleDirectives
               : target.floor === 'assets' ? collapsedAssetPackSettings : null;
       folded?.delete(target.item);
+      collapsedCards.delete(target.item);   // 이벤트 · 액션 · 판정 카드
+      if (target.tab === 'vars') collapsedVarGroups.delete(typeof target.item.group === 'string' ? target.item.group.trim() : '');
     }
+    // 접어 둔 줄과, 하나씩만 보이는 것(편성표의 앱 · 지도의 장)도 그 자리로 (v1.59.0)
+    target.path.replace(/\.[^.[\]]+|\[\d+\]/g, (part, i) => { forms.open(target.path.slice(0, i + part.length)); return part; });
+    const nth = (re) => { const m = re.exec(target.path); return m ? Number(m[1]) : null; }, formation = nth(/^\$\.party\.tabs\[(\d+)\]/), sheet = nth(/^\$\.map\.sheets\[(\d+)\]/);
+    if (formation !== null) partyEditorIndex = formation;
+    if (target.tab === 'map') mapSheet = (sheet !== null && schema.map?.sheets?.[sheet]?.id) || 'main';
+    if (/^\$\.pools\b/.test(target.path)) poolsFoldOpen = true;
     if (target.tab) activeTab = target.tab;
-    if (target.floor === 'assets') assetsOpen = true;
-    else lowerOpen = true;
-    // 기존 호스트 층 전환을 사용해 사이드바 선택도 함께 바꾼다.
-    let hostRendered = false;
-    if (floorView && floorView !== target.floor && onRequestFloor) {
-      try {
-        onRequestFloor(target.floor);
-        hostRendered = floorView === target.floor;
-      } catch (_) { /* 호스트 전환을 사용할 수 없으면 편집기 내부 층 전환으로 폴백 */ }
-    }
-    if (floorView) floorView = target.floor;
-    if (!hostRendered) render();
+    if (!goFloor(target.floor)) render();
     requestAnimationFrame(() => {
       if (destroyed || seq !== validationJumpSeq
         || (floorView && floorView !== target.floor)
         || (target.tab && activeTab !== target.tab)) return;
       try {
-        const path = currentPath();
+        // 그 자리에 가장 가까운 카드 — 줄 안의 칸을 가리키면 그 칸, 없으면 그 줄, 그 절
+        const path = target.command ? currentPath() : target.path, near = (k) => k === path || (path.startsWith(k) && /[.[]/.test(path[k.length]));
         const card = path && [...root.querySelectorAll('[data-sce-validation-path]')]
-          .find((el) => el.getAttribute('data-sce-validation-path') === path);
+          .filter((el) => near(el.getAttribute('data-sce-validation-path'))).sort((a, b) => b.getAttribute('data-sce-validation-path').length - a.getAttribute('data-sce-validation-path').length)[0];
         const destination = card || root.querySelector(target.floor === 'assets' ? '.sce-assets-intro' : '.sce-deep-body');
         if (!destination) return; // 정확한 항목이 없으면 이미 완료된 탭 이동만 유지한다.
-        for (let parent = destination.parentElement; parent && parent !== root; parent = parent.parentElement) {
+        for (let parent = destination; parent && parent !== root; parent = parent.parentElement) {
           if (parent.tagName === 'DETAILS') parent.open = true;
         }
         // 실제 호스트 스크롤 영역은 #sc-root(overflow:auto). window 스크롤은 사용하지 않는다.
@@ -17415,9 +17772,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         pair('삽입 주체', bindSelect(a.by ?? 'aux', [
           ['aux', '보조 모델 · 첫 위치에 1장 (권장)'],
           ['aux_flow', '보조 모델 · 서사 위치에 여러 장'],
-          ['main', '메인 모델 · 매 턴 지침 전송'],
+          ['main', schema.vn?.on === true ? '메인 모델 · 대사마다 한 장 (VN 무대에 맞음)' : '메인 모델 · 매 턴 지침 전송'],
         ], (x) => { if (x === 'aux') delete a.by; else a.by = x; rerender(); }),
-        '보조 모델 경로는 실존 대조와 폴백을 사용해요. 서사 위치 방식은 인용할 문장을 찾지 못하면 해당 이미지를 생략합니다.')));
+        '보조 모델 경로는 실존 대조와 폴백을 사용해요. 서사 위치 방식은 인용할 문장을 찾지 못하면 해당 이미지를 생략합니다.'),
+        a.by === 'main' ? pair('빠진 그림 채우기', bindSelect(a.fill === true ? 'on' : a.fill === false ? 'off' : '', [
+          ['', `기본 — VN 무대를 켠 봇에서만 (지금: ${schema.vn?.on === true ? '켬' : '끔'})`], ['on', '켬'], ['off', '끔'],
+        ], (x) => { if (x) a.fill = x === 'on'; else delete a.fill; rerender(); }),
+          '메인 모델이 그림 태그를 빠뜨린 응답이면 보조 모델이 대사마다 누구의 무슨 표정인지 골라 채워요. 멀쩡한 응답에는 아무 일도 안 해요.') : null));
     } else {
       controls.appendChild(h('div', { class: 'sce-assets-mode' },
         h('div', { class: 'sce-hint', style: 'margin:0' }, '아직 활성화된 팩이 없어요. 자동 감지하거나 빈 팩을 추가해 시작하세요.')));
@@ -17450,15 +17811,16 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
     const tools = h('div', { class: 'sce-row sce-assets-tools' });
     tools.appendChild(h('button', { class: 'sce-btn', onclick: async () => {
-      assetNote = null;
+      const at = era; assetNote = null;
       const names = await loadAssetNames();
-      if (!names) return;
+      if (!names || at !== era) return;
       const det = detectSlotsFromNames(names);
       if (!det) { assetNote = `에셋 이름 ${names.length}개에서 공통 구분자를 찾지 못했어요. 빈 팩을 추가해 칸을 직접 설정해 주세요.`; rerender(); return; }
       const A = ensureAssets();
       A.packs.push(packDraftFromDetect(det, 'pack' + (A.packs.length + 1)));
       assetNote = `구분자 '${det.sep}' 기준 ${det.covered}/${det.total}개 이름에서 칸 ${det.cols.length}개 감지 — ` +
         (det.numbered ? `번호 붙은 그림 ${det.numbered}장은 번호를 떼고 묶었어요(같은 이름끼리 리수가 메시지마다 하나를 골라요). ` : '') +
+        (det.aside ? `배경 · 음악 · 효과음 이름 ${det.aside}개는 뺐어요. ` : '') +
         '출력 태그(format)는 봇의 표시 규약에 맞게 꼭 손볼 것.';
       rerender();
     } }, '에셋에서 자동 감지'));
@@ -17804,8 +18166,10 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           assetImportText = ta.value;
           if (!assetImportText.trim()) { assetImportNote = '변환할 이미지 지침을 먼저 붙여넣어 주세요.'; rerender(); return; }
           assetBusy = true; assetImportNote = null; rerender();
+          const at = era;
           try {
             const r = await ai.generate(buildPackImportPrompt(assetImportText));
+            if (destroyed || at !== era) return;
             const text = typeof r === 'string' ? r : null;
             if (!text) {
               assetImportNote = '변환 호출 실패' + (r && r.error ? ' — ' + r.error : (r && r.blocked ? ' — 차단됨' : ''));
@@ -17837,7 +18201,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
               assetImportNote = `팩 ${got.length}개 변환 반영 — 게이트(when)와 출력 태그는 눈으로 확인할 것.`
                 + (before ? ' ⚠ 기존 오류가 남아 있어요. 설치하기 전에 위 팩 카드의 오류(빈 어휘 등)를 먼저 해결해 주세요.' : '');
             }
-          } finally { assetBusy = false; rerender(); }
+          } finally { if (at === era) assetBusy = false; rerender(); }
         } }, assetBusy ? '변환 중…' : '팩으로 변환');
       const refreshImportState = () => {
         const ready = !!ta.value.trim();
@@ -17858,7 +18222,238 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     if (assetImportNote) importBody.appendChild(h('div', {
       class: 'sce-assets-import-state ' + (assetImportNote.startsWith('팩 ') ? 'sce-ok' : 'sce-warn'),
       'aria-live': 'polite' }, assetImportNote));
+    box.appendChild(vnCard());
+    if (schema.vn?.on === true || schema.stream) box.appendChild(streamCard());
     return box;
+  }
+
+  // 🔴 라이브 방송 (v1.42.0 엔진 · v1.53.0 칸)
+  function streamCard() {
+    const T = schema.stream && typeof schema.stream === 'object' && !Array.isArray(schema.stream) ? schema.stream : null, on = T?.on === true;
+    const body = h('div', { class: 'sce-board-section-body' });
+    const card = h('section', { class: 'sce-board-section sce-stream-card', 'data-sce-validation-path': '$.stream' },
+      h('div', { class: 'sce-board-section-head' }, h('div', { class: 'sce-board-step' }, '🔴'), h('div', { class: 'sce-board-section-title' }, '라이브 방송'),
+        h('div', { class: 'sce-board-section-copy' }, '인물이 방송하는 동안 무대가 방송 화면으로 바뀌고 시청자 채팅이 올라와요. VN 무대를 켠 봇에서만 돼요.')), body);
+    const check = bindCheck(on, (x) => { if (x) schema.stream = { ...(T || {}), on: true, when: T?.when || '' }; else if (Object.keys(T || {}).filter((k) => k !== 'on' && T[k] !== '').length) T.on = false; else delete schema.stream; rerender(); }, '라이브 방송 켜기');
+    check.setAttribute('data-field', 'stream.on');
+    body.appendChild(check);
+    if (!on) return card;
+    if (!T.when) body.appendChild(h('div', { class: 'sce-row' }, h('button', { type: 'button', class: 'sce-btn', onclick: () => {
+      const vids = new Set((schema.vars || []).map((v) => v.id)), aids = new Set((schema.actions || []).map((a) => a.id)), fresh = (set, id) => { let x = id, n = 2; while (set.has(x)) x = `${id}${n++}`; return x; };
+      const live = fresh(vids, 'live_on'), a1 = fresh(aids, 'live_start'), a2 = fresh(aids, 'live_end');
+      schema.vars.push({ id: live, label: '방송 중', type: 'bool', init: false });
+      schema.actions.push({ id: a1, label: '🔴 방송 시작', mode: 'oneshot', instant: true, when: `not ${live}`, inject: '방송을 켰다.', effects: [{ set: live, expr: 'true' }] }, { id: a2, label: '⏹ 방송 끝', mode: 'oneshot', instant: true, when: live, inject: '방송을 껐다.', effects: [{ set: live, expr: 'false' }] });
+      T.when = live; T.actions = [...(Array.isArray(T.actions) ? T.actions : []), a2]; rerender();
+    } }, '켜고 끄는 단추 만들기'), h('span', { class: 'sce-hint' }, '방송 중인지 담는 변수와 [시작] · [끝] 단추를 만들어 연결해요.')));
+    body.appendChild(forms.form('stream', forms.root(T), '$.stream', { skip: ['on'] }));
+    body.appendChild(aiFold('AI로 라이브 방송 만들기', 'stream'));
+    return card;
+  }
+
+  // 🎬 VN 무대 (v1.29.0) — 규칙 #3: 엔진 기능엔 편집기 칸. 기본값은 스키마에 안 쓴다(바꾼 칸만).
+  function vnCard() {
+    const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+    const V = isObj(schema.vn) ? schema.vn : null;
+    const on = V?.on === true;
+    const D = vnMod.VN_DEFAULTS;
+    const bg = isObj(V?.bg) ? V.bg : {};
+    // 배경 칸 고치기 — 빈 표 · 빈 bg는 남기지 않는다
+    const setBg = (k, v) => {
+      const next = { ...bg };
+      const empty = v == null || v === '' || (Array.isArray(v) ? !v.length : isObj(v) && !Object.keys(v).length);
+      if (empty) delete next[k]; else next[k] = v;
+      if (Object.keys(next).length) V.bg = next; else delete V.bg;
+      rerender();
+    };
+    const mark = (el, id) => { el.setAttribute('data-vn', id); return el; };
+    const field = (label, control, help = '', wide = false) => h('label', { class: `sce-board-field${wide ? ' is-wide' : ''}` },
+      h('span', {}, label), control, help ? h('small', {}, help) : null);
+    const mini = (text, id, act) => mark(h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: act }, text), id);
+    const wrap = h('section', { class: 'sce-board-section sce-vn-card', 'data-sce-validation-path': '$.vn' },
+      h('div', { class: 'sce-board-section-head' },
+        h('div', { class: 'sce-board-step' }, '🎬'),
+        h('div', { class: 'sce-board-section-title' }, 'VN 무대'),
+        h('div', { class: 'sce-board-section-copy' }, '응답을 그림 화면과 대사창으로 보여요. 읽어 내려가는 자리에 맞춰 인물과 배경이 바뀌어요.')));
+    const body = h('div', { class: 'sce-board-section-body' });
+    wrap.appendChild(body);
+    body.appendChild(mark(bindCheck(on, (x) => {
+      if (x) { schema.vn = { ...(V || {}), on: true }; vnByMain(); }
+      else if (Object.keys(V || {}).length > 1) V.on = false;   // 고쳐 둔 설정은 남긴다
+      else delete schema.vn;
+      rerender();
+    }, 'VN 무대 켜기'), 'on'));
+    if (!on) { if ((schema.assets?.packs || []).length) body.appendChild(aiFold('AI로 VN 무대 만들기', 'vn')); return wrap; }
+
+    const num = (k, label, help) => {
+      const [lo, hi] = vnMod.VN_RANGES[k];
+      return field(label, mark(bindInput(V[k] ?? '', (x) => {
+        setOr(V, k, clip(readNum(x), lo, hi)); rerender();
+      }, { type: 'number', cls: 'sce-w-s', ph: String(D[k]) }), k), `${help} (${lo}~${hi}%)`);
+    };
+    body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
+      field('전체화면 배치', mark(bindSelect(V.layout ?? D.layout, [['right', 'UI 1 — 왼쪽 무대 · 오른쪽 기둥'], ['center', 'UI 2 — 가운데 기둥 · 양옆 인물']],
+        (x) => { if (x === D.layout) delete V.layout; else V.layout = x; rerender(); }), 'layout'), '플레이어가 전체화면 안에서 [⇄]로 바꿀 수 있어요.'),
+      field('전체화면에서 읽는 법', mark(bindSelect(V.read ?? 'scroll', [['scroll', '스크롤 — 대사창을 내리며'], ['click', '클릭 — 누를 때마다 한 묶음씩']],
+        (x) => { if (x === 'scroll') delete V.read; else V.read = x; rerender(); }), 'read'), '한 묶음 = 이름표와 대사, 또는 서술 한 문단이에요. 플레이어가 전체화면 안에서 바꿀 수 있어요.'),
+      num('stagePct', '메시지 안 무대 높이', '나머지가 대사창이에요'),
+      num('sideW', '기둥 폭', '전체화면에서 상태창 · 대사창 · 단추가 모인 기둥이에요'),
+      num('statusPct', '상태창 칸 최대 높이', '내용만큼만 서고 여기까지 자라요. 0이면 없어요'),
+      num('buttonsPct', '단추 칸 높이', '기둥 맨 아래 게임 패널 단추예요. 0이면 없어요'),
+      num('figPct', '전체화면 인물 크기', '90이면 다가오는 표정에서 화면에 꼭 차요. 100을 넘기면 다리 쪽이 잘리며 커져요')));
+
+    // ── 움직임 (v1.37.0) ── 켠 것만 적고, 다 비면 절째 뺀다
+    const fx = isObj(V.fx) ? V.fx : {};
+    const setFx = (k, v) => {
+      const next = { ...fx };
+      if (v === false || v == null || (Array.isArray(v) && !v.length)) delete next[k]; else next[k] = v;
+      if (Object.keys(next).length) V.fx = next; else delete V.fx;
+      rerender();
+    };
+    const sky = Array.isArray(fx.sky) ? fx.sky : [], indoor = Array.isArray(fx.indoor) ? fx.indoor : [];
+    const setSky = (i, patch) => setFx('sky', sky.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '움직임 — 그림이 살아 있는 것처럼 움직여요. 스크롤로 읽어도 멈춘 자리에서 저 혼자 끝까지 움직여요.'));
+    body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
+      ...[['breathe', '숨쉬기'], ['enter', '등장 — 새 사람은 옆에서, 표정이 바뀌면 살짝'], ['drift', '배경이 천천히 다가오기']].map(([k, label]) => mark(bindCheck(fx[k] === true, (x) => setFx(k, x), label), `fx-${k}`)),
+      field('세기', mark(bindSelect(String(fx.power ?? 1), [...new Set(['0.6', '1', '1.6', String(fx.power ?? 1)])].map((x) => [x, { 0.6: '약하게', 1: '보통', 1.6: '세게' }[x] || x]),
+        (x) => setFx('power', Number(x) === 1 ? null : Number(x))), 'fx-power'))));
+    // 표정 효과 (v1.39.0) — 표정 이름을 쉼표로
+    const mood = isObj(fx.mood) ? fx.mood : {};
+    const setMood = (k, x) => {
+      const next = { ...mood }, list = x.split(/[,，]/).map((v) => v.trim()).filter(Boolean);
+      if (list.length) next[k] = [...new Set(list)]; else delete next[k];
+      setFx('mood', Object.keys(next).length ? next : null);
+    };
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '표정 효과 — 에셋 팩의 표정 이름을 쉼표로 적으면, 그 표정이 나올 때 움직여요. 가끔 나오는 표정만 넣는 것이 좋아요.'));
+    body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
+      ...[['pop', '톡 튀기', '예: surprised, joyful'], ['shake', '흔들기', '예: angry'], ['close', '얼굴로 다가오기', '예: embarrassed'], ['sink', '가라앉기 · 가장자리 어둡게', '예: sad']].map(([k, label, ph]) =>
+        field(label, mark(bindInput((Array.isArray(mood[k]) ? mood[k] : []).join(', '), (x) => setMood(k, x), { cls: 'sce-w-full', ph }), `fx-mood-${k}`)))));
+    // 표정 소리 (v1.43.0) — 소리 하나에 표정 여럿
+    const sound = isObj(fx.sound) ? fx.sound : {}, sounds = Object.entries(sound);
+    const putSound = (rows) => setFx('sound', rows.length ? Object.fromEntries(rows) : null);
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '표정 소리 — 카드의 추가 에셋에 넣은 mp3 이름과, 그 소리를 낼 표정을 쉼표로 적어요. 전체화면에서 앞으로 읽을 때 한 번씩 나고, 플레이어가 끌 수 있어요.'));
+    body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
+      ...sounds.map(([n, l], i) => h('div', { class: 'sce-row' },
+        mark(bindInput(n, (x) => { const to = x.trim(); if (to && to !== n && !(to in sound)) putSound(sounds.map((r, j) => (j === i ? [to, r[1]] : r))); else rerender(); }, { ph: '소리 이름' }), 'fx-sound-name'),
+        mark(bindInput((Array.isArray(l) ? l : []).join(', '), (x) => putSound(sounds.map((r, j) => (j === i ? [n, [...new Set(x.split(/[,，]/).map((v) => v.trim()).filter(Boolean))]] : r))), { cls: 'sce-w-l', ph: '예: surprised' }), 'fx-sound-of'),
+        mini('지우기', 'fx-sound-del', () => putSound(sounds.filter((_, j) => j !== i))))),
+      h('div', { class: 'sce-row' }, mini('소리 더하기', 'fx-sound-add', () => { let k = sounds.length + 1; while (`se_${k}` in sound) k++; putSound([...sounds, [`se_${k}`, []]]); }))));
+    // 배경음악 (v1.46.0) — 위에서부터 처음 맞는 곡. 팩을 적은 줄은 그 그림이 나온 때부터
+    const tunes = Array.isArray(V.bgm) ? V.bgm : [], setTunes = (l) => { if (l.length) V.bgm = l; else delete V.bgm; rerender(); };
+    const setTune = (i, x) => setTunes(tunes.map((r, j) => { if (j !== i) return r; const n = { ...r, ...x }; for (const k of Object.keys(n)) if (n[k] === '' || (Array.isArray(n[k]) && !n[k].length)) delete n[k]; return { name: '', ...n }; }));
+    const list = (x) => [...new Set(x.split(/[,，]/).map((w) => w.trim()).filter(Boolean))];
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '배경음악 — 카드의 추가 에셋에 넣은 mp3 이름을 적어요. 위에서부터 처음 맞는 곡이 전체화면에서 흘러요. 그림 팩을 적은 줄은 그 팩의 그림이 나온 때부터 그 글이 끝날 때까지예요. 조건 없는 곡은 맨 뒤에 두세요.'));
+    body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
+      ...tunes.map((r, i) => h('div', { class: 'sce-row' },
+        mark(bindInput(r?.name, (x) => setTune(i, { name: x.trim() }), { ph: '곡 이름' }), 'bgm-name'),
+        mark(bindInput(r?.when, (x) => setTune(i, { when: x.trim() }), { cls: 'sce-w-l', ph: '조건 — 예: weather == "비"' }), 'bgm-when'),
+        mark(bindInput((r?.packs || []).join(', '), (x) => setTune(i, { packs: list(x) }), { ph: '그림 팩 id' }), 'bgm-packs'),
+        mark(bindInput((r?.skip || []).join(', '), (x) => setTune(i, { skip: list(x) }), { ph: '뺄 그림' }), 'bgm-skip'),
+        mini('지우기', 'bgm-del', () => setTunes(tunes.filter((_, j) => j !== i))))),
+      h('div', { class: 'sce-row' }, mini('곡 더하기', 'bgm-add', () => setTunes([...tunes, { name: `bgm_${tunes.length + 1}` }])))));
+    // 게임 방법 (v1.50.0) — 시작 화면의 [게임 방법]이 여는 듀토리얼. 한 줄이 한 장면
+    const guide = Array.isArray(V.guide) ? V.guide : [], setGuide = (l) => { if (l.length) V.guide = l; else delete V.guide; rerender(); };
+    const setScene = (i, x) => setGuide(guide.map((r, j) => { if (j !== i) return r; const n = { ...r, ...x }; for (const k of ['when', 'img', 'cue']) if (!n[k]) delete n[k]; return n; }));
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '게임 방법 — 새 채팅의 시작 화면에서 [게임 방법]을 누르면 전체화면으로 열려, 인물이 한 장면씩 말로 알려 줘요. AI를 부르지 않고 적은 글을 그대로 보여요. 시작 화면은 [상태창] 탭에 있어요.'));
+    body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
+      ...guide.map((r, i) => h('div', { class: 'sce-row' },
+        mark(bindInput(r?.img, (x) => setScene(i, { img: x.trim() }), { ph: '그림 이름' }), 'guide-img'),
+        mark(bindInput(r?.cue, (x) => setScene(i, { cue: x.trim() }), { ph: '장소 — 예: 부엌 | 밤' }), 'guide-cue'),
+        mark(bindInput(r?.when, (x) => setScene(i, { when: x.trim() }), { ph: '조건' }), 'guide-when'),
+        mark(bindArea(r?.text, (x) => setScene(i, { text: x }), '“따옴표로 시작하면 이름표가 붙어요.”'), 'guide-text'),
+        mini('지우기', 'guide-del', () => setGuide(guide.filter((_, j) => j !== i))))),
+      h('div', { class: 'sce-row' }, mini('장면 더하기', 'guide-add', () => setGuide([...guide, { text: '“여기에 설명을 적어요.”' }])))));
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '날씨 효과 — 위에서부터 처음 맞는 줄이 무대에 내려요. 아래에 적은 실내 장소에서는 안 내려요.'));
+    body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
+      ...sky.map((r, i) => h('div', { class: 'sce-row' },
+        mark(bindSelect(r?.fx, [['rain', '비'], ['snow', '눈'], ['heat', '무더위']], (x) => setSky(i, { fx: x })), 'fx-sky-fx'),
+        mark(bindInput(r?.when, (x) => setSky(i, { when: x.trim() }), { cls: 'sce-w-l', ph: '예: weather == "비"' }), 'fx-sky-when'),
+        mini('지우기', 'fx-sky-del', () => setFx('sky', sky.filter((_, j) => j !== i))))),
+      h('div', { class: 'sce-row' }, mini('줄 더하기', 'fx-sky-add', () => setFx('sky', [...sky, { fx: 'rain', when: 'false' }])))));
+
+    // ── 배경 ──
+    const vars = [...(schema.vars || []), ...(schema.derived || [])].filter((x) => x && x.id && x.type !== 'list');
+    const varOpts = [['', '(없음)'], ...vars.map((x) => [x.id, `${x.label ?? x.id} (${x.id})`])];
+    const mapNames = mapMod.mapConfig(schema)
+      ? [...new Set(mapMod.sheetsOf(schema.map).flatMap((s) => [...(s.places || []).map((p) => p?.name), ...(s.zones || []).map((z) => z?.label)]).filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()))]
+      : null;
+    /** 이름 → 낱말 표. 다 채운 줄만 더해서 만들다 만 줄이 저장을 막지 않는다 */
+    const table = (k, tag, names, ph) => {
+      const rows = isObj(bg[k]) ? bg[k] : {};
+      const left = names ? names.filter((x) => !(x in rows)) : null;
+      const box = h('div', { class: 'sce-board-stack sce-board-workgroup' });
+      for (const [key, word] of Object.entries(rows)) {
+        if (Array.isArray(word)) {   // 상태마다 다른 그림 (v1.32.0) — 여기서는 보여 주기만. 고치기는 JSON 관리자
+          box.appendChild(forms.wordFold(rows, key, word, (x) => setBg(k, x), `$.vn.bg.${k}`, mini('지우기', `${tag}-del`, () => { const next = { ...rows }; delete next[key]; setBg(k, next); })));
+          continue;
+        }
+        box.appendChild(h('div', { class: 'sce-row' }, h('span', { class: 'sce-chip' }, key), h('span', {}, '→'),
+          mark(bindInput(word, (x) => setBg(k, { ...rows, [key]: x.trim() }), { cls: 'sce-w-m', ph }), `${tag}-word`),
+          k === 'places' ? mini('상태마다 다르게', `${tag}-many`, () => { forms.open(`$.vn.bg.${k}.${key}`); setBg(k, { ...rows, [key]: [{ word, when: 'true' }] }); }) : null,
+          mini('지우기', `${tag}-del`, () => { const next = { ...rows }; delete next[key]; setBg(k, next); })));
+      }
+      if (left && !left.length) return box;
+      const keyEl = mark(left ? bindSelect(left[0], left.map((x) => [x, x]), () => {}) : bindInput('', () => {}, { cls: 'sce-w-m', ph: '이름' }), `${tag}-new-key`);
+      const wordEl = mark(bindInput('', () => {}, { cls: 'sce-w-m', ph }), `${tag}-new-word`);
+      box.appendChild(h('div', { class: 'sce-row' }, keyEl, h('span', {}, '→'), wordEl,
+        mini('더하기', `${tag}-add`, () => { const a = String(keyEl.value || '').trim(), b = String(wordEl.value || '').trim(); if (a && b) setBg(k, { ...rows, [a]: b }); })));
+      return box;
+    };
+    if (sky.length) {
+      const left = mapNames ? mapNames.filter((x) => !indoor.includes(x)) : null;
+      const pickEl = mark(left ? bindSelect(left[0], left.map((x) => [x, x]), () => {}) : bindInput('', () => {}, { cls: 'sce-w-m', ph: '장소 이름' }), 'fx-indoor-new');
+      body.appendChild(h('div', { class: 'sce-row' }, h('span', {}, '실내 장소'), ...indoor.map((n, i) => h('span', { class: 'sce-chip' }, n, mini('지우기', 'fx-indoor-del', () => setFx('indoor', indoor.filter((_, j) => j !== i))))),
+        pickEl, mini('더하기', 'fx-indoor-add', () => { const x = String(pickEl.value || '').trim(); if (x && !indoor.includes(x)) setFx('indoor', [...indoor, x]); })));
+    }
+    const times = Array.isArray(bg.times) ? bg.times : [];
+    const setTime = (i, patch) => setBg('times', times.map((t, j) => (j === i ? { ...t, ...patch } : t)));
+    const wVar = (schema.vars || []).find((x) => x && x.id === bg.weatherVar);
+    body.appendChild(h('div', { class: 'sce-board-field-grid sce-board-workgroup' },
+      field('배경 그림 이름 꼴', mark(bindInput(bg.pattern ?? '', (x) => setBg('pattern', x.trim()), { cls: 'sce-w-full', ph: D.bg.pattern }), 'pattern'),
+        '카드에 넣은 그림 이름이에요. {place} · {time} · {weather} 자리에 아래 낱말이 들어가요. 그 이름의 그림이 없으면 끝 단계부터 떼어 찾아요.', true),
+      mapNames ? null : field('장소 변수', mark(bindSelect(bg.placeVar ?? '', varOpts, (x) => setBg('placeVar', x)), 'placeVar'), '지도가 없는 봇이 장소를 읽을 변수예요.'),
+      field('날씨 변수', mark(bindSelect(bg.weatherVar ?? '', varOpts, (x) => setBg('weatherVar', x)), 'weatherVar'), '없으면 날씨 단계를 빼고 찾아요.')));
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, mapNames ? '장소 낱말 — 지도의 장소 · 구역 이름을 그림 이름에 쓸 낱말로 바꿔요.' : '장소 낱말 — 장소 변수의 값을 그림 이름에 쓸 낱말로 바꿔요.'));
+    body.appendChild(table('places', 'place', mapNames, '예: dock'));
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '시간대 — 위에서부터 처음 맞는 줄의 낱말을 써요.'));
+    body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
+      ...times.map((t, i) => h('div', { class: 'sce-row' },
+        mark(bindInput(t?.word, (x) => setTime(i, { word: x.trim() }), { cls: 'sce-w-s', ph: '예: day' }), 'time-word'),
+        mark(bindInput(t?.when, (x) => setTime(i, { when: x.trim() }), { cls: 'sce-w-l', ph: '예: hour >= 7 and hour < 17' }), 'time-when'),
+        mini('지우기', 'time-del', () => setBg('times', times.filter((_, j) => j !== i))))),
+      h('div', { class: 'sce-row' },
+        mini('줄 더하기', 'time-add', () => setBg('times', [...times, { word: 'day', when: 'hour >= 7 and hour < 17' }])),
+        times.length ? null : mini('새벽 · 낮 · 저녁 · 밤 넣기', 'time-preset', () => setBg('times', [
+          { word: 'dawn', when: 'hour >= 5 and hour < 7' }, { word: 'day', when: 'hour >= 7 and hour < 17' },
+          { word: 'evening', when: 'hour >= 17 and hour < 20' }, { word: 'night', when: 'hour >= 20 or hour < 5' }])))));
+    if (bg.weatherVar) {
+      body.appendChild(h('div', { class: 'sce-board-section-copy' }, '날씨 낱말 — 비워 두면 날씨 변수의 값을 그대로 써요.'));
+      body.appendChild(table('weather', 'weather', Array.isArray(wVar?.enum) ? wVar.enum.map(String) : null, '예: rain'));
+    }
+
+    body.appendChild(forms.form('vn.bg', forms.sub(forms.root(V), 'bg'), '$.vn.bg', { only: ['fallback'] }));
+    body.appendChild(h('div', { class: 'sce-board-section-copy' }, '이름표 · 단추 · 꾸미기'));
+    body.appendChild(forms.form('vn', forms.root(V), '$.vn', { only: ['names', 'actions', 'css'] }));
+    body.appendChild(aiFold('AI로 VN 무대 만들기', 'vn'));
+    body.appendChild(h('div', { class: 'sce-hint' }, '배경과 날씨를 구경하려면: 마지막 응답을 편집해 ⟦무대: 장소 | 날씨 | 22시⟧ 한 줄을 적어 보세요. 그 자리부터 무대만 바뀌고, 상태는 그대로예요.'));
+    // 지금 배경 — 새 채팅의 시작 상태로 지어 본다
+    let now = '아직 지을 수 없어요 — 위 칸을 먼저 채워 주세요.';
+    try {
+      const cfg = vnMod.vnConfig(schema);
+      const sc = vnMod.stateScene(schema, cfg, engine.initState(schema), { makeLookup: engine.makeLookup, mapView: mapMod.mapView });
+      const names = vnMod.bgCandidates(cfg.bg.pattern, sc.words, cfg.bg.fallback);
+      const set = assetNames ? assetNameSet(assetNames) : null;
+      const hit = set ? vnMod.pickBg(names, set) : null;
+      now = !names.length ? `장소 '${sc.place || '(빈 값)'}'에 맞는 낱말이 없어요 — 배경 대신 무늬 바탕이 깔려요.`
+        : `${names[0]} — ${!set ? '에셋 목록을 읽으면 그림이 있는지 알려 드려요' : !hit ? '✗ 그림이 없어요 (무늬 바탕이 깔려요)' : hit === names[0] ? '✓ 있어요' : `✓ ${hit} 그림을 써요 (끝 단계를 뗐어요)`}`;
+    } catch { /* 오류는 아래 검증 줄이 말한다 */ }
+    body.appendChild(mark(h('div', { class: 'sce-hint' }, `새 채팅을 시작할 때의 배경: ${now}`), 'now'));
+    const v = validateSchema(schema);
+    const mine = [...v.errors.map((x) => ({ ...x, bad: true })), ...v.warnings].filter((x) => String(x.path).startsWith('$.vn'));
+    if (mine.length) {
+      body.appendChild(mark(h('div', { class: 'sce-map-issues' },
+        ...mine.slice(0, 12).map((x) => h('div', { class: 'sce-warn' }, `${x.bad ? '× ' : '! '}${x.msg}`))), 'issues'));
+    }
+    return wrap;
   }
 
   function deepTabs() {
@@ -17880,49 +18475,26 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return groups;
   }
 
+  const tabViews = () => ({ vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
+      checks: tabChecks, time: tabTime, setup: tabSetup, ai: tabAi });
   // 심층 편집 몸통 — 폭 상한을 **여기 한 곳에서** 건다.
   // 블록마다 숫자를 박던 방식이라 820·960·1040·680이 섞여 한 탭 안에서 오른쪽 끝이
   // 네 군데로 갈라져 있었다 (실측 제보). 새 블록이 늘어도 이 상자를 못 넘어간다.
   function deepBody() {
-    const body = { vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
-      checks: tabChecks, time: tabTime, setup: tabSetup, ai: tabAi }[activeTab]();
+    const body = drawn(activeTab, tabViews()[activeTab]);
     return h('div', { class: 'sce-deep-body' }, deepFlowStrip(), body);
   }
 
   // 라이브 검증 리포트 — 오류는 항상 보이고, 경고는 둘 이상이면 접는다 (수백 줄이 오류를 가리는 것 방지).
   // 문턱 3건 → 2건 (v1.9.10, 커뮤니티 제보 "고칠 때마다 경고가 바로바로 쌓여 불편") — 한 건이면 그대로 보인다.
   function buildReport(v) {
-    const areaLabel = (path) => {
-      const p = String(path || '');
-      // ⚠ 여기 이름은 **3층 탭 이름 그대로** 써야 한다 (TABS 목록) — 유저가 그 탭을 찾아가야
-      // 쓸모가 있다. 빠뜨린 경로는 '작업본'으로 뭉개져 어디로 갈지 알 수 없어진다 (v1.9.28).
-      if (p.startsWith('$.vars') || p.startsWith('$.derived')) return '변수';
-      if (p.startsWith('$.updater') || p.startsWith('$.promptState') || p.startsWith('$.suggest')) return 'AI 설정';
-      if (p.startsWith('$.rules') || p.startsWith('$.directives') || p.startsWith('$.liveChoices')) return '규칙·이벤트';
-      if (p.startsWith('$.statusUI')) return '상태창';
-      if (p.startsWith('$.party')) return '편성표';
-      if (p.startsWith('$.calendar')) return '달력';
-      if (p.startsWith('$.schedule')) return '달력';
-      if (p.startsWith('$.time')) return '시간';
-      if (p.startsWith('$.setup')) return '새 시작';
-      if (p.startsWith('$.messenger')) return '메신저';
-      if (p.startsWith('$.questBoard')) return '의뢰판';
-      if (p.startsWith('$.map')) return '지도';
-      if (p.startsWith('$.board')) return '보드';
-      if (p.startsWith('$.shop') || p.startsWith('$.shops')) return '상점';
-      if (p.startsWith('$.assets')) return '에셋 팩';
-      if (p.startsWith('$.actions')) return '액션';
-      if (p.startsWith('$.checks')) return '판정';
-      if (p.startsWith('$.scenario')) return '시나리오';
-      if (p.startsWith('$.secrets')) return '비밀';
-      if (p.startsWith('$.checkpoint')) return '시나리오'; // 되감기 카드 (v1.11.0)
-      if (p.startsWith('$.fronts')) return '무대 뒤';
-      return '작업본';
-    };
+    const areaLabel = (path) => { const at = spotOf(path); return at ? spotLabel(at[1]) : '작업본'; };   // 표(SPOTS)에 없는 절은 '작업본'으로 뭉개진다
+    const targets = [];   // [이 위치로 이동] — 갈 곳이 있는 지적에만
+    const jumpHtml = (e) => { const to = validationTarget(e); return to ? `<button type="button" class="sce-btn sce-mini sce-validation-jump" data-sce-validation-jump="${targets.push(to) - 1}">이 위치로 이동</button>` : ''; };
     const issueHtml = (e, warning = false) => `<div class="sce-validation-issue${warning ? ' is-warning' : ''}">`
       + `<span class="sce-validation-icon" aria-hidden="true">${warning ? '!' : '×'}</span>`
       + `<div class="sce-validation-copy"><strong>${escText(areaLabel(e.path))}에서 확인이 필요해요</strong>`
-      + `<span>${escText(e.msg)}</span></div>`
+      + `<span>${escText(e.msg)}</span>${jumpHtml(e)}</div>`
       + `<details class="sce-validation-tech"><summary>기술 위치 보기</summary><code>${escText(e.path)}</code></details></div>`;
     const needsFirstVariable = v.errors.some((e) => e.path === '$.vars'
       && String(e.msg || '').includes('변수도 켜진 기능도 없음'));
@@ -17949,12 +18521,13 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     reportEl.innerHTML = html;
     const fold = reportEl.querySelector('details.sce-fold');
     if (fold) fold.addEventListener('toggle', () => { reportWarnOpen = fold.open; });
+    if (targets.length) for (const b of reportEl.querySelectorAll('[data-sce-validation-jump]')) b.onclick = () => jumpToValidation(targets[Number(b.getAttribute('data-sce-validation-jump'))]);
     const createFirst = reportEl.querySelector('[data-sce-create-first-var]');
     if (createFirst) createFirst.addEventListener('click', () => {
       const item = { id: nextEditorId('var'), label: '', type: 'int', init: 0 };
       schema.vars.push(item);
+      activeTab = 'vars'; goFloor('deep');   // JSON 관리자에서 눌러도 변수 탭으로
       createdVariableCard = item;
-      activeTab = 'vars';
       rerender();
     });
   }
@@ -17968,10 +18541,12 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return kept;
   }
   function restoreScroll(kept) { for (const [n, top] of kept) { try { n.scrollTop = top; } catch { /* 방어 */ } } }
-  function render() {
-    const kept = captureScroll();
+  function draw(bare) {
+    const kept = bare ? [] : captureScroll();
     try { renderBody(); } finally { restoreScroll(kept); }
   }
+  const paint = makeRedraw({ root, draw, keepScroll: () => { const kept = captureScroll(); return () => restoreScroll(kept); }, carry: carryUnread });
+  function render() { paint.render(); }
   function renderBody() {
     root.innerHTML = '';
     // ── 삼층 구조 (docs/design-접근성.md §2) ──
@@ -17979,45 +18554,46 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     // 층은 어떻게 나뉘어 보이든 같은 스키마·같은 rerender — 어느 층에서 고쳐도 다 반영된다.
     const v = validateSchema(schema);
     buildReport(v);
+    if (dropNote) root.appendChild(h('div', { class: 'sce-hint', role: 'status' }, dropNote));
 
     // 호스트 사이드 내비 모드 — 층 하나만 (v0.47.4: 2·3층을 사이드바로 승격, 스크롤 압박 제거)
     if (floorView) {
       if (floorView === 'json') {
-        root.appendChild(tabJson());
+        root.appendChild(drawn('json', tabJson));
         root.appendChild(reportEl);
       } else if (floorView === 'assets') {
-        root.appendChild(assetsFloor());
+        root.appendChild(drawn('assets', assetsFloor));
       } else if (floorView === 'deep') {
         // v1.7.15: 한 기둥(.sce-deep-side)에 묶는다 — 넓은 화면에서 탭 묶음이 오른쪽 sticky 사이드로 간다
         root.appendChild(h('div', { class: 'sce-deep sce-deep-side' }, deepTabs(), deepBody(), reportEl));
       } else if (floorView === 'bible') {
-        root.appendChild(bibleFloor());   // 🧑‍🎨 봇 제작 (v1.16.0)
+        root.appendChild(drawn('bible', bibleFloor));   // 🧑‍🎨 봇 제작 (v1.16.0)
       } else {
-        root.appendChild(topFloor());
+        root.appendChild(drawn('top', topFloor));
       }
       return;
     }
 
     // 스택형 폴백 — 1층 + 2·3층 접기 (층 내비가 없는 호스트: 플레이그라운드 등)
-    root.appendChild(topFloor());
+    root.appendChild(drawn('top', topFloor));
 
     const jsonFloor = h('details', { class: 'sce-lower' },
       h('summary', {}, '🧾 JSON 관리자 — 통짜 생성 · 패치 · 오류 돌려주기 · 원본'),
-      tabJson());
+      drawn('json', tabJson));
     jsonFloor.open = jsonOpen;
     jsonFloor.addEventListener('toggle', () => { jsonOpen = jsonFloor.open; });
     root.appendChild(jsonFloor);
 
     const assetFold = h('details', { class: 'sce-lower' },
       h('summary', {}, '🎨 에셋 팩 — 이미지 태그 자동화'),
-      assetsFloor());
+      drawn('assets', assetsFloor));
     assetFold.open = assetsOpen;
     assetFold.addEventListener('toggle', () => { assetsOpen = assetFold.open; });
     root.appendChild(assetFold);
 
     const bibleFold = h('details', { class: 'sce-lower' },
       h('summary', {}, '🧑‍🎨 봇 제작 — 설정집 대화 (로어북·캐릭터 시트 초안)'),
-      bibleFloor());
+      drawn('bible', bibleFloor));
     bibleFold.open = bibleOpen;
     bibleFold.addEventListener('toggle', () => { bibleOpen = bibleFold.open; });
     root.appendChild(bibleFold);
@@ -18033,8 +18609,8 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   }
 
   function escText(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
-  function num(x) { const n = Number(x); return isFinite(n) ? n : 0; }
-  function numOrNull(x) { if (x === '' || x == null) return null; const n = Number(x); return isFinite(n) ? n : null; }
+  function num(x) { return readNum(x) ?? 0; }   // 못 읽는 글이면 던진다 — 칸(commit)이 받아 옛값을 두고 말한다 (v1.59.0). 전엔 1,000이 0이 됐다
+  function numOrNull(x) { return readNum(x); }
   function smartVal(sch, id, raw) {
     const def = sch.vars.find((v) => v.id === id);
     if (!def) return raw;
@@ -18051,19 +18627,23 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   return {
     getSchema: () => JSON.parse(JSON.stringify(schema)),
-    setSchema: (s) => { schema = JSON.parse(JSON.stringify(s)); rerender(); },
-    setFloor: (f) => { floorView = f || null; render(); }, // 'top'|'json'|'assets'|'deep'|'bible'|null(스택형)
+    setSchema: (s) => {
+      if (destroyed) return;
+      dropNote = dropWaiting(); schema = JSON.parse(JSON.stringify(s)); normalize(); loadedJson = JSON.stringify(schema);
+      rerender(true);   // 쓰던 칸을 기다리지 않는다 — 옛 화면의 칸이 새 판에 굳으면 안 된다
+    },
+    setFloor: (f) => { floorView = f || null; paint.now(); }, // 'top'|'json'|'assets'|'deep'|'bible'|null(스택형). 부른 쪽이 곧바로 새 화면을 찾으므로 안 미룬다
     validateNow: () => validateSchema(schema),
-    destroy: () => { destroyed = true; container.innerHTML = ''; },
+    destroy: () => { destroyed = true; paint.stop(); container.innerHTML = ''; },
   };
 }
 
 module.exports = { createSchemaEditor, schemaIsBlank, detectSlotsFromNames, packDraftFromDetect, packCoverage, buildPackImportPrompt, estTokens, estAssetCost,
-  activeTemplateSlot, buildLayoutSpecPrompt, buildTabExportPrompt, runTrialTurns,
+  activeTemplateSlot, buildLayoutSpecPrompt, buildTabExportPrompt, buildSchemaSpecPrompt, pickTabFragment, planTabImport, runTrialTurns,   // 뒤의 셋은 v1.52.0 — test-spec이 본다
   // 🗂 정리해서 반영·채팅 저장 (v1.16.0) — 테스트가 순수 함수로 본다
   chatTranscript, extractRules, buildExtractRequest, splitProposal, pickPatch, entryDiffLines, sanitizeChats, sanitizeChatMsgs, chatName,
   // 기능 지도 (v1.21.0) — test-featuremap이 UNSUPPORTED_HINT·activeSections와 대조한다
-  FEATURE_MAP, PATCH_OFF_SPOTS,
+  FEATURE_MAP, PATCH_OFF_SPOTS, ASK_TABS, sanitizeAsks, buildPatchExportPrompt,
   // 🧩 번들 조각 (v1.25.0) — core/bundle.js가 딸린 것 묶기·탭 고르기에 쓴다
   varReferenceIndex, TAB_SLICES,
   planVarPurge };

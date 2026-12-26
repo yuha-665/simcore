@@ -3,7 +3,7 @@
 // 사용자 리수는 설정 → 플러그인 화면을 열 때 그 리포의 raw 파일 앞 512바이트로 `//@version`을 대 보고 초록 업데이트 버튼을 띄운다.
 // 올리는 순간 모든 사용자에게 버튼이 뜬다 — **집 실기(리수에서 돌려 봄) 뒤에만** 돌릴 것.
 //
-//   node tools/release.js                빌드 → 바이트 대조 → 머리말·버전 확인 → (다리가 바뀌었으면 zip도) → 복사 → 커밋 → 푸시
+//   node tools/release.js                빌드 → 바이트 대조 → 머리말·버전·기록 확인 → (다리가 바뀌었으면 zip도) → 번들과 CHANGELOG.md 복사 → 커밋 → 푸시
 //   node tools/release.js --dry          확인만 (복사·커밋·푸시 안 함)
 //   node tools/release.js --no-push      커밋까지만
 //   node tools/release.js --bridge-only  다리 zip만 (플러그인 버전 확인·복사 생략 — 다리 파일이 바뀌었을 때만)
@@ -23,6 +23,7 @@ const ROOT = path.resolve(__dirname, '..');
 const REL = process.env.SIMCORE_RELEASE_DIR || path.resolve(ROOT, '..', 'simcore-release');
 const FILE = 'simcore.plugin.js';
 const UPDATE_URL = 'https://raw.githubusercontent.com/yuha-665/simcore-release/main/simcore.plugin.js';
+const LOG = path.join(ROOT, 'docs', '업데이트-기록.md');   // 플러그인 머리말에 있던 판별 기록 (2026-12-25에 문서로 옮김) — 공개 리포에는 CHANGELOG.md로
 const BRIDGE_SRC = path.join(ROOT, 'tools', 'cli-bridge');
 const BRIDGE_FILES = ['cli-bridge.bat', 'simcore-cli-bridge.js', 'README.txt']; // pack.js가 zip에 담는 것
 const BRIDGE_ZIP = 'SimCore-bridge.zip';
@@ -52,7 +53,7 @@ const testOk = (file) => {
   if (r.status !== 0 || !(/ 0 failed/.test(tail) || /(\d+)\/\1 통과/.test(tail))) die(`테스트/${file} 실패 — ${tail}`);
 };
 
-let ver = '', name = '', prev = '';
+let ver = '', name = '', prev = '', log = '';
 if (!BRIDGE_ONLY) {
   // ① 번들 = 소스의 빌드 산출물인가 (소스를 고치고 cp를 빠뜨리면 옛 번들이 나간다)
   run(process.execPath, ['build.js'], ROOT);
@@ -67,12 +68,16 @@ if (!BRIDGE_ONLY) {
   if (!ver) die('//@version 없음');
   if (head(src, 'update-url') !== UPDATE_URL) die(`//@update-url이 ${UPDATE_URL}가 아님`);
   if (!name.includes(`v${ver}`)) die(`display-name에 v${ver}가 없다 — 둘을 같이 올릴 것`);
+  // 이 판의 기록이 맨 위에 있나 — 플러그인 머리말이 CHANGELOG.md를 가리킨다
+  log = fs.readFileSync(LOG, 'utf8'); log = log.slice(log.indexOf('\n## v') + 1);
+  if (!log.startsWith(`## v${ver}\n`)) die(`docs/업데이트-기록.md 맨 위가 v${ver}가 아니다 — ${log.split('\n')[0]}`);
   testOk('test-bundle.js');
 }
 
 // ③ 배포 리포 — 최신으로 받고, 올라가 있는 판보다 버전이 높아야 한다 (같으면 사용자 버튼이 안 뜬다)
 if (!fs.existsSync(path.join(REL, '.git'))) die(`배포 리포가 없다: ${REL}\n  git clone https://github.com/yuha-665/simcore-release.git "${REL}"`);
-if (git('status', '--porcelain')) die(`배포 리포에 커밋 안 한 변경이 있다: ${REL}`);
+// 추적하지 않는 파일(다리 zip을 풀어 둔 폴더 같은 것)은 괜찮다 — 아래에서 이름을 지정해 담는다
+if (git('status', '--porcelain', '--untracked-files=no')) die(`배포 리포에 커밋 안 한 변경이 있다: ${REL}`);
 // 추적 브랜치가 있을 때만 받는다 — 첫 배포(원격 리포를 만들기 전)엔 없다
 const tracked = spawnSync('git', ['-c', `safe.directory=${REL.replace(/\\/g, '/')}`, 'rev-parse', '--abbrev-ref', '@{u}'], { cwd: REL, encoding: 'utf8' }).status === 0;
 if (!DRY && tracked) git('pull', '--ff-only', '-q');
@@ -108,7 +113,8 @@ if (DRY) { console.log('  --dry: 여기서 멈춤'); process.exit(0); }
 // ⑤ 올리기
 if (!BRIDGE_ONLY) {
   fs.copyFileSync(path.join(ROOT, FILE), relPath);
-  git('add', FILE);
+  fs.writeFileSync(path.join(REL, 'CHANGELOG.md'), `# SimCore 업데이트 기록\n\n${log}`);
+  git('add', FILE, 'CHANGELOG.md');
 }
 if (bridgeChanged) {
   run(process.execPath, [path.join('tools', 'cli-bridge', 'pack.js')], ROOT);   // → 배포/SimCore-bridge.zip

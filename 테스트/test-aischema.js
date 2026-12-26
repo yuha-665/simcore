@@ -82,16 +82,22 @@ const kb = (s) => (s.length / 1024).toFixed(1) + 'KB';
   // 여섯 번을 "기능 추가 = 상한 조정"으로 따라다녔고, 그 사이 이 단언은 회귀를 한 번도 못 잡았다.
   // 매번 올릴 수밖에 없는 눈금은 규율이 아니라 잡일이다.
   //
-  // 그래서 상한을 **붙여넣기 상식선** 하나로 못 박는다: 128KB (v1.21.0 기준 118KB — 네 기능의 규격 절을 넣으며 129KB에 닿아 검증기 들여쓰기를 뺐다).
-  // 여기 닿으면 그건 또 올릴 때가 아니라 규격서를 절로 쪼갤 때다 (검증기 원문 동봉을 재고할 것).
+  // v1.52.0 — 128KB에 닿아(128.1KB) 검증기 원문을 기본에서 뺐다. 원문은 90KB인데 신기능의 검사(태블릿 · VN · 방송)는 모듈에 있어 한 줄도 안 들어 있었다.
+  // 칸 이름은 칸 표(core/fields.js)와 KNOWN_KEYS가, 짜는 법은 규격 글(core/spec.js)이 맡는다. 그래서 재는 것도 **기본 규격서**(원문 없음)다: 80KB.
+  // 여기 닿으면 올리지 말고 부탁받은 기능의 절만 싣게 쪼갤 것. 원문 첨부는 유저가 켜는 것이라 안 잰다.
   //
   // ⚠ 아래 비례 단언은 **감시가 아니다**. 번들이 1.5MB까지 자라 상한이 380KB로 헐거워졌다 —
   // 규격서(96KB)와 284KB나 벌어져 있어 사실상 항상 참이다. 옛 주석의 "전체 소스 251KB"도
   // 그 시절 숫자였다. 남겨는 두되(규격서만 폭주하는 병리는 여전히 잡는다) 이걸 성장 감시로
   // 믿지 말 것 — 실질 눈금은 위의 128KB 하나뿐이다.
-  const full = buildSchemaSpecPrompt('politics', true);
-  ck('★ 규격서가 붙여넣기 가능한 크기 (128KB 미만 — 닿으면 상한을 올리지 말고 규격서를 쪼갤 것)',
-    full.length < 128 * 1024, kb(full));
+  const full = buildSchemaSpecPrompt('politics', false);
+  ck('★ 기본 규격서가 80KB 안 (닿으면 상한을 올리지 말고 규격서를 쪼갤 것)', full.length < 80 * 1024, kb(full));
+  // 원문을 켠 요청서 — 들여쓰기를 빼도 코드는 그대로 읽힌다 (v1.21.0, test-featuremap에서 옮김)
+  { const code = (p.split('## 부록: 검증기 원문')[1] || '').split('```js')[1]?.split('```')[0] || '';
+    let ok = true; try { new Function(`return (${code.trim()});`); } catch (e) { ok = e.message; }
+    ck('원문 부록 — 들여쓰기를 빼도 코드는 그대로 읽힌다', ok === true && code.split('\n').every((l) => l === l.trimStart()), String(ok)); }
+  // 편집기가 스스로 보내는 요청은 원문을 안 싣는다
+  ck('★ 편집기의 생성 · 대화 · 정리는 원문 없이', !/buildSchemaSpecPrompt\('business', true/.test(src), '');
   ck('번들 대비 비례 (헐거운 하한선 — 규격서만 폭주하는 경우만 잡힌다)',
     full.length < src.length / 4, `${kb(full)} vs ${kb(src)}`);
   console.log(`  [크기] 최소 ${kb(buildSchemaSpecPrompt('rpg', false))} / 기본 ${kb(p)} / 최대 ${kb(full)}`);

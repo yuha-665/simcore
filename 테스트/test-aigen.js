@@ -122,7 +122,7 @@ ck('실험대 스키마 자체가 유효', validateSchema(BASE).ok,
 {
   ck('★ 번들: 위층 "✨ AI 어시스턴트" 존재 (v0.70 소제목 개편)', src.includes('✨ AI 어시스턴트'), '');
   ck('번들: 생성 버튼 + 취소 존재', src.includes('작업본 생성') && src.includes('생성 취소'), ''); // v0.66 문구
-  ck('★ 번들: 복붙 옆문 병행', src.includes('📋 복사해서 다른 AI에게'), '');
+  ck('★ 번들: 복붙 옆문 병행', src.includes("'다른 AI 사용 — 위 [✨ 생성]이 안 될 때의 옆길'"), '');
   ck('★ 번들: 아래층 접기 존재', src.includes('🧰 직접 만지기'), '');
   ck('번들: 계획 UI 공유 함수 (planBoxUI)', src.includes('function planBoxUI'), '');
   ck('번들: 형식 불합격 1회 재시도 문구', src.includes('방금 응답이 형식 검사에서 거부되었습니다'), '');
@@ -149,11 +149,11 @@ ck('실험대 스키마 자체가 유효', validateSchema(BASE).ok,
   ck('번들: 미리보기 렌더러 공유 (statusPreviewEl)', src.includes('function statusPreviewEl'), '');
   ck('★ 번들: CSS 직결 생성 + 되돌리기', src.includes('runCssGenerate') && src.includes("'꾸미기 되돌리기'"), '');
   ck('번들: CSS 응답 방어 (펜스·style 껍데기 제거)', src.includes("css.replace(/<\\/?style[^>]*>/g, '')"), '');
-  ck('★ 번들: 만들어진 것들 도감', src.includes('📖 만들어진 것들') && src.includes('function catalogView'), '');
+  ck('★ 번들: 만들어진 것들 도감', src.includes("}, '만들어진 것들')") && src.includes('function catalogView'), '');
   ck('번들: CSS 규격서에 분위기 문구 주입', src.includes('buildCssSpecPrompt(schema, cssReq, cssDesignPolish, dOpts)'), '');
 
   // ── 꾸미기 2모드 (v0.47.3) — 스킨 / 배치까지 ──
-  ck('★ 번들: 스킨·배치 모드 선택', src.includes('🎨 스킨만') && src.includes('🖼 배치까지'), '');
+  ck('★ 번들: 스킨·배치 모드 선택', src.includes("['skin', '스킨만'") && src.includes("['layout', '배치까지'"), '');
   ck('★ 번들: 배치 규격서 (자리표시자 계약 + uid 격리)',
     src.includes('function buildLayoutSpecPrompt') && src.includes('id="tab1-{uid}"'), '');
   ck('★ 번들: 배치 적용은 원자적 (새 오류 → 통째 되돌림)',

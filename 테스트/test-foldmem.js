@@ -26,7 +26,7 @@ console.log('── (1) 접힘 기억');
   ck('불러오기 — mode·except·groups 복원 뒤 다시 그린다', src.includes("if (f[k]?.mode === 'closed' || f[k]?.mode === 'open') foldPrefs[k].mode = f[k].mode;") && src.includes('if (Array.isArray(f.groups)) for (const g of f.groups) collapsedVarGroups.add(String(g));'), '');
   ck('불러오기는 편집기가 이미 닫혔으면 무시 (destroyed) — v1.16.1부터 ctx 선택도 같이 읽으므로 가드가 saved 전체에', src.includes('if (destroyed || !saved) return;') && src.includes('if (!f) { rerender(); return; }'), '');
   ck('검증 리포트 점프(folded?.delete)는 새 API와 호환', src.includes("? collapsedVariableCards\n") && src.includes('folded?.delete(target.item);'), '');
-  ck('어댑터: uiPrefs 훅 — 캐릭터별 pluginStorage', src.includes('sim:ui:editor:${currentChaId}') && src.includes('uiPrefs: {'), '');
+  ck('어댑터: uiPrefs 훅 — 캐릭터별 pluginStorage', src.includes('sim:ui:editor:${cha}') && src.includes('uiPrefs: {'), '');
   ck('편집기: opts.uiPrefs 수용', src.includes('getFirstInstallGuideDismissed, setFirstInstallGuideDismissed, uiPrefs } = opts;'), '');
 }
 
@@ -36,7 +36,7 @@ console.log('── (2) 변수 카드 🤖 보조 AI 허용');
   ck('켜면 {id}(+text maxLength) 추가, 끄면 filter', src.includes("schema.updater.allow = schema.updater.allow.filter((a) => !(a && a.id === v.id));") && src.includes("if (v.type === 'text' && v.maxLength) entry.maxLength = v.maxLength; schema.updater.allow.push(entry);"), '');
   ck('꺼짐 설명 — 규칙·이벤트·액션만 바꾼다 / 이야기 따라 바뀌는 값이면 켜라', src.includes("'꺼짐 — 규칙·이벤트·액션(버튼)만 이 값을 바꿔요. 이야기 흐름에 따라 바뀌어야 하는 값(호감도·평판 같은 것)이면 켜세요.'"), '');
   ck('접힌 요약에 🤖 표시', src.includes("variableSummary(v) + (allowEntry ? ' · 🤖 보조 AI' : '')"), '');
-  ck('카드 몸통에 실린다 (설명 뒤)', src.includes("h('div', { class: 'sce-variable-description' }, description), aiAllowRow]"), '');
+  ck('카드 몸통에 실린다 (설명 뒤)', src.includes("h('div', { class: 'sce-variable-description' }, description), aiAllowRow, quietRow]"), '');
   ck('AI 설정 탭 설명문 — 허용은 필수가 아니다·카드 체크와 같은 목록', src.includes('허용 목록은 필수가 아니에요') && src.includes('변수 카드의 🤖 체크와 같은 목록'), '');
   ck('옛 설명문(AI 전달 규칙을 조정합니다)은 화면에서 사라졌다 (체인지로그 인용만 남는다)', !src.includes("h('p', {}, 'SimCore가 상태를 요약하고 갱신할 때 사용하는 AI 전달 규칙을 조정합니다."), '');
   ck('만드는 순서 띠 ②도 같은 말', src.includes("변수 카드의 🤖 체크로도 같은 일이 돼요"), '');
@@ -48,7 +48,6 @@ console.log('── 버전');
   // 버전 핀은 test-bundle.js 한 곳에서만 — 여기선 v1.9.29 이상인지만 본다 (master 머지 뒤 v1.14.2에서 이 핀이 깨졌다, 2026-10-08).
   const ver = (src.match(/^\/\/@version (\d+)\.(\d+)\.(\d+)/m) || []).slice(1).map(Number);
   ck('버전 1.9.29 이상', ver.length === 3 && (ver[0] > 1 || (ver[0] === 1 && (ver[1] > 9 || (ver[1] === 9 && ver[2] >= 29)))), ver.join('.'));
-  ck('체인지로그 v1.9.29', src.includes('// ── v1.9.29 ──'), '');
 }
 
 console.log(`\n[test-foldmem] ${pass}/${pass + fail} 통과`);

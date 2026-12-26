@@ -1380,6 +1380,22 @@ test('조건부 표시(showWhen): 항목·그룹 등장/퇴장', () => {
   assert.ok(!validateSchema(s).ok);
 });
 
+test('상태창 조건을 when으로 적으면 알려 준다 (v1.58.1)', () => {
+  // 다른 곳의 조건은 다 when이라 헷갈린다. 읽지 않으니 조용히 늘 보였다 — 아틀리에의 '세금 체납 0'
+  const lines = (s) => validateSchema(s).warnings.filter((w) => /showWhen에 적습니다/.test(w.msg)).map((w) => w.path);
+  const s = fx();
+  deep(lines(s), []);
+  s.statusUI.groups[0].when = 'famine';
+  s.statusUI.groups[1].items[0].when = 'famine';
+  deep(lines(s), ['$.statusUI.groups[0].when', '$.statusUI.groups[1].items[0].when']);
+  assert.ok(validateSchema(s).ok, '저장은 막지 않는다');
+  const bot = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../아틀리에/공방-아틀리에.json'), 'utf8')), st = engine.initState(bot);
+  deep(lines(bot), []);
+  assert.ok(!/세금 체납|식사 보정/.test(renderStatusHtml(bot, st)), '체납도 식사 효과도 없으면 줄이 없다');
+  st.vars.tax_arrears = 2;
+  assert.ok(renderStatusHtml(bot, st).includes('세금 체납'), '체납하면 뜬다');
+});
+
 test('영지 템플릿: 기근 항목은 기근일 때만 표시', () => {
   const s = fx();
   const st = engine.initState(s);

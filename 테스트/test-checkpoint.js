@@ -246,6 +246,27 @@ let startDate;
   ck('새 변수 init 채움', st.vars.newbie === 7, String(st.vars.newbie));
 }
 
+// 저장을 두는 자리 (v1.58.1) — 엔진은 전투 승리 · 여러 벌 갈림길 · 무대 뒤 단계에서도 저장하는데, 검사기가 그 셋을 몰라 "저장하는 효과가 없습니다"라고 했다
+{
+  const SAVE = [{ checkpoint: 'save' }], none = cp(BASE); none.scenario.acts[1].onEnter = [];
+  const lost = (S) => validateSchema(S).warnings.filter((w) => /저장하는 효과가 없습니다/.test(w.msg)).length, at = (x) => Object.assign(cp(none), x);
+  const go = (S, st, opt = {}, before = (x) => x) => { const s = engine.sendPhase(S, before(st), { rng: RNG, userText: '벤다' }); return engine.outputPhase(S, s.state, {}, {}, { rng: RNG, ...opt }).state; };
+  const SPOTS = {
+    '전투 승리': [at({ actions: [{ id: 'atk', label: '공격', mode: 'oneshot', check: 'clash' }],
+      checks: [{ id: 'clash', label: '전투', roll: '20', vs: '1', fight: { gauge: '10', foe: '산적', win: { effects: SAVE } }, grades: [{ label: '압도', gain: 50 }] }] }),
+      (S, st) => go(S, st, {}, (x) => engine.toggleAction(S, x, 'atk').state)],
+    '여러 벌 갈림길': [at({ liveChoices: [{ id: 'road', when: 'hp > 0', chance: 1, count: [2, 2], tags: [{ id: '쉰다', effects: SAVE }, { id: '간다' }] }] }),
+      (S, st) => { const rng = () => 0.01, a = engine.outputPhase(S, engine.sendPhase(S, st, { rng }).state, {}, {}, { rng, choices: { desc: '갈림길', items: [{ label: '쉰다', tag: '쉰다' }, { label: '간다', tag: '간다' }] } }).state; return go(S, { ...a, meta: { ...a.meta, pendingChoicePick: 0 } }); }],
+    '무대 뒤 단계': [at({ fronts: [{ id: 'f1', label: '세력', rate: '50', stages: [{ at: 20, hint: '수상하다', effects: SAVE }] }], time: { ...BASE.time, advance: 'perTurn' } }), (S, st) => go(S, go(S, st))],
+  };
+  ck('저장이 정말 없으면 여전히 말한다', lost(none) === 1, String(lost(none)));
+  for (const [name, [S, play]] of Object.entries(SPOTS)) {
+    const v = validateSchema(S), st = engine.initState(S); st.meta.setupDone = true;
+    let saved = null; try { saved = !!play(S, st).checkpoints?.main; } catch (e) { saved = e.message; }
+    ck(`★ ${name}에 둔 저장 — 엔진이 저장하고, 검사기도 안다`, v.ok && saved === true && !lost(S), JSON.stringify({ err: v.errors, saved, lost: lost(S) }));
+  }
+}
+
 // 번들·편집기 (정적)
 {
   ck('build.js CORE에 checkpoint (engine 앞)', src.includes('SimCore.define("checkpoint"')

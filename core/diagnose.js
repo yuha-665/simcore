@@ -29,10 +29,19 @@ function tabOfPath(path) {
 }
 
 /** 붕괴 판정에 쓸 변수 고르기 — 스키마가 패배 조건을 선언하지 않으므로 관례로 찾는다 */
+// 낱말 단위로 본다 (v1.59.0) — discovered(알아냈다) · recovered(나았다)의 over를 패배로 읽어 "이길 방법이 없습니다"라고 했다
+const LOSE_WORD = /^(?:lost|lose|collapsed?|dead|died|over|failed|fail|failure|ruin|ruined|defeat|defeated|gameover)$/;
 function pickLoseVar(schema) {
-  const b = schema.vars.find((v) => v.type === 'bool' && /lost|collapse|dead|over|fail|ruin|defeat|gameover/i.test(v.id));
+  const words = (id) => String(id).replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().split('_');
+  const b = schema.vars.find((v) => v.type === 'bool' && words(v.id).some((w) => LOSE_WORD.test(w)));
   return b ? b.id : null;
 }
+
+/** 톡의 첫 답장(people{}.onTalk)이 바꾸는 값 */
+const talkVars = (schema) => Object.values(schema.messenger?.people || {}).flatMap((p) => (Array.isArray(p?.onTalk) ? p.onTalk : []).map((f) => f?.set)).filter(Boolean);
+/** 방송의 후원이 바꾸는 값 — 시청자 후원의 효과 · 내가 낸 후원이 쌓이는 곳과 그 효과 */
+const castVars = (schema) => { const S = require('./stream').streamConfig(schema), g = S?.send?.give; return [...(S?.gift?.effects || []), ...(g?.effects || [])].map((f) => f?.set).concat(g?.into).filter(Boolean); };
+const BY_HAND = ['톡', '방송', '방송에 낸 돈', '지도'];   // 유저가 눌러야 움직인다 — 시뮬은 못 누른다
 
 /** 그 변수를 바꾸는 주체들 (onTurn/이벤트/랜덤/액션/AI/최초설정) */
 function writerMap(schema) {
@@ -65,14 +74,22 @@ function writerMap(schema) {
   for (const s of require('./party').allSlots(schema)) add(s.var, '편성');
   // 달력(v0.61) — 일정 목록은 유저가 팝업에서 등록한다. 시뮬은 못 움직이지만 죽은 변수가 아니다
   if (schema.calendar?.list) add(schema.calendar.list, '달력');
+  // 주간 일정(v1.28.0) — 요일 칸은 유저가 📅 패널에서 고른다 (v1.29.1, 전엔 여섯 칸이 🔴 고정 변수로)
+  const sched = require('./schedule').scheduleConfig(schema);
+  for (const id of [...Object.values(sched?.days || {}), ...(sched?.crew || []).flatMap((m) => [m.job, m.rest])]) if (id) add(id, '일정');
   // 시나리오(v0.92) — 막 전환의 onEnter도 어엿한 쓰기 경로다. 빠지면 전환 효과만 받는
   // 변수가 "고정 변수"로 오탐된다
   for (const a of (scenarioConfig(schema)?.acts || []))
     for (const f of (a.onEnter || [])) for (const _w of effTargets(f)) add(_w, '시나리오');
   // 업그레이드(v0.58) — 항목 레벨과 포인트 소비도 팝업 몫이다
   for (const t of require('./party').partyTabs(schema)) {
-    for (const it of t.items) { add(it.var, '편성'); if (t.points) add(t.points, '편성'); }
+    for (const it of t.items) { add(it.var, '편성'); if (t.points) add(t.points, '편성'); add(it.tally, '편성'); }
   }
+  // 톡의 첫 답장 · 방송 후원 (v1.58.1) — 유저가 말을 걸고 후원해야 움직인다. 빠져 있어 '고정 변수'라고 했다
+  for (const id of talkVars(schema)) add(id, '톡');
+  for (const id of castVars(schema)) add(id, '방송');
+  add(require('./stream').streamConfig(schema)?.send?.give?.var, '방송에 낸 돈');
+  if (schema.map?.addPlace === true) add(schema.map.listVar, '지도');   // 플레이어가 장소를 적는 목록 (v1.59.0)
   // 의뢰판(v1.7.9) — [수락]이 목록에 줄을 넣고, 수락·취소 효과(accept/cancel)가 값을 움직인다. 패널 버튼이라 시뮬은 못 누른다
   // (v1.13.2 — 베리디아 청원함의 pet_n이 "바꾸는 곳: onTurn"만 보여 🟡 안 움직임으로)
   const qb = schema.questBoard;
@@ -319,7 +336,7 @@ function gatedBySetting(when, schema, writers, moved, selfSets = null, states = 
     // 쓴 채로 "바꿀 수단이 없다"고 신고됐다 — 진짜 원인은 순위 쪽 항이었다).
     if (states && !blockedBy(when, states, schema, v)) continue;
     const who = writers[v.id] || new Set();
-    const byPlayer = [...who].some((s) => s === '액션' || s === '새 시작' || s === '최초설정');
+    const byPlayer = [...who].some((s) => s === '액션' || s === '새 시작' || s === '최초설정' || BY_HAND.includes(s));
     // 보조 AI가 세우는 값이면 "바꿀 수단이 없다"는 말은 사실이 아니다 — 시뮬에 AI가 없을 뿐이다.
     return { id: v.id, label: v.label ?? v.id, init: v.init, byPlayer, byAI: who.has('AI') };
   }
@@ -393,8 +410,9 @@ function diagnose(schema, opts = {}) {
   for (const a of [...ACT, ...allEv]) if (partyGated(a)) for (const f of (a.effects || [])) partyGatedWriters.add(f.set ?? f.list);
   // 업그레이드(v0.58) — 포인트 소비·레벨 상승이 팝업 클릭 뒤에 있어 같은 이유로 잴 수 없다
   for (const t of require('./party').partyTabs(schema)) {
-    for (const it of t.items) { partyGatedWriters.add(it.var); if (t.points) partyGatedWriters.add(t.points); }
+    for (const it of t.items) { partyGatedWriters.add(it.var); if (t.points) partyGatedWriters.add(t.points); if (it.tally) partyGatedWriters.add(it.tally); }
   }
+  for (const [id, who] of Object.entries(writers)) if (BY_HAND.some((k) => who.has(k))) partyGatedWriters.add(id);   // 톡 · 후원도 같은 까닭 (v1.58.1)
   // 편성 전용 쓰기 (v0.84) — in-play 쓰기 자리가 **전부** 편성 게이트 뒤인 변수는 '안 움직임'도
   // 잴 수 없다 (시뮬은 편성을 못 한다). partyGatedWriters(어느 한 자리라도 편성 뒤)와 달리
   // 편성 밖 자리가 하나라도 있으면 빠진다 — 그 자리가 안 걸린 건 진짜 결함일 수 있어서다.
@@ -430,8 +448,8 @@ function diagnose(schema, opts = {}) {
     const partyMod = require('./party');
     const allowIds = new Set((schema.updater?.allow || []).map((a) => a.id));
     const varById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
-    // 이 변수를 움직일 수 있는 곳이 있나 — '편성'(팝업 소비·잠금)은 수입/영입 경로로 안 친다
-    const canMove = (id) => allowIds.has(id) || [...(writers[id] || [])].some((w) => w !== '편성');
+    // 이 변수를 움직일 수 있는 곳이 있나 — '편성'(팝업 소비·잠금)과 방송에 낸 돈은 수입/영입 경로로 안 친다
+    const canMove = (id) => allowIds.has(id) || [...(writers[id] || [])].some((w) => w !== '편성' && w !== '방송에 낸 돈');
     const initVars = Object.fromEntries((schema.vars || []).map((v) => [v.id, v.init]));
     for (const t of partyMod.partyTabs(schema)) {
       // ① 못 버는 포인트 — 비용 있는 업그레이드가 있는데 포인트 수입 경로가 전무
@@ -471,6 +489,32 @@ function diagnose(schema, opts = {}) {
       }
     }
   }
+  // ── 신기능 정적 검사 (v1.53.0) — 바이오로이드를 만들며 배운 것 (docs/design-기초공사.md §7). 화면은 유저 클릭 뒤라 시뮬이 못 본다 ──
+  {
+    // 식이 읽는 이름 — 파생은 속까지
+    const deep = (src, seen = new Set()) => {
+      let refs = []; try { refs = referencedVars(String(src)); } catch { /* 깨진 식은 검증 몫 */ }
+      for (const r of refs) if (!seen.has(r)) { seen.add(r); const d = (schema.derived || []).find((x) => x && x.id === r); if (d?.expr) deep(d.expr, seen); }
+      return seen;
+    };
+    const ui = schema.statusUI || {}, P = schema.party;
+    if (ui.start === true && typeof ui.startTemplate === 'string' && schema.time) {
+      const DAY = ['elapsed', 'date', 'dom', 'month', 'year'];
+      const late = [...new Set([...ui.startTemplate.matchAll(/sim-hitact-([A-Za-z_]\w*)/g)].map((m) => m[1]))].map((id) => ACT.find((a) => a.id === id)).filter((a) => a && !DAY.some((d) => deep(a.when || '').has(d)));
+      if (late.length) add('mid', '시작 뒤에도 눌리는 시작 단추', `시작 화면의 ${late.slice(0, 4).map((a) => `'${a.label || a.id}'`).join(' · ')}${late.length > 4 ? ` 외 ${late.length - 4}개` : ''}의 조건에 첫날인지(elapsed == 0)가 없어요 — `
+        + '하던 채팅에는 새 변수가 꺼진 채 들어와서, 한참 진행한 판에서도 처음 설정을 다시 고를 수 있어요. 조건에 날짜를 같이 넣으세요 (예: elapsed == 0 and not started).', 'actions');
+      if (P?.nav === 'apps' && ui.panels !== true) add('low', '태블릿 여는 곳', '시작 화면이 있는데 상태창의 패널 단추(statusUI.panels)가 꺼져 있어요 — 처음 하는 사람은 화면 오른쪽 위의 아이콘을 못 찾는 일이 많아요.', 'start');
+    }
+    if (P?.nav === 'apps') {
+      const mute = [];
+      for (const t of Array.isArray(P.tabs) ? P.tabs : []) {
+        for (const m of [t?.choices, ...(t?.slots || []).map((x) => x?.choices)]) for (const [n, c] of Object.entries(m || {})) if (c?.when != null && !c.lock) mute.push(n);
+        for (const it of t?.items || []) if (it?.requires != null && !it.requiresLabel) mute.push(it.label || it.var);
+      }
+      if (mute.length) add('low', '까닭 없는 잠금', `태블릿에서 잠기는데 왜 잠겼는지 안 적힌 것이 ${mute.length}개 있어요 (${[...new Set(mute)].slice(0, 5).join(' · ')}) — 후보는 lock, 물건은 requiresLabel에 언제 열리는지 한 줄을 적어 주세요.`, 'party');
+    }
+  }
+
   const loseVar = pickLoseVar(schema);
   stats.loseVar = loseVar;
 
@@ -574,7 +618,9 @@ function diagnose(schema, opts = {}) {
       try { avail = ACT.filter((a) => engine.actionAvailability(schema, st, a).ok); } catch (e) { /* 조건 평가 실패는 무시 */ }
       for (const a of avail) everAvail[a.id] = true;
       const pick = policy ? policy(avail, st, i, seed) : null;
-      if (pick) { const t = engine.toggleAction(schema, st, pick.id); if (!t.blocked) st = t.state; } // 끄는 토글도 받는다 (v1.14.11 — hold가 영영 무장이던 것)
+      // 누르는 즉시 처리하는 액션 (v1.59.0) — 전엔 한 번도 안 눌려, 그 버튼만이 움직이는 값과 거기 걸린 사건을 "안 움직임" · "죽은 이벤트"라고 했다
+      if (pick?.instant === true) { const t = engine.runInstant(schema, st, pick.id); if (t.done) st = t.state; }
+      else if (pick) { const t = engine.toggleAction(schema, st, pick.id); if (!t.blocked) st = t.state; } // 끄는 토글도 받는다 (v1.14.11 — hold가 영영 무장이던 것)
       // 갈림길 (v1.13.1) — 놀이 판(policy 있음)은 사람처럼 고른다: 걸린 갈림길의 열린 선택지 중 시드로 하나.
       // 전엔 아무 판도 안 골라 타임아웃(맨 끝 = "외면한다")만 났다 — 허가·수락 같은 앞 선택지로만 열리는 상태가
       // 시뮬에 영영 안 와서, 그 뒤에 달린 액션·이벤트가 전부 "못 쓴다·죽었다"로 오탐됐다 (베리디아 길드 허가).
@@ -887,7 +933,7 @@ function diagnose(schema, opts = {}) {
   // 그중 하나라도 시뮬 밖(보조 AI·명령·의뢰판·편성·달력)이 움직이는 값이면 — 이 값의 정지는 입력의 정지를 옮겨 적은 것이다.
   // 베리디아 pet_n = count(petitions): 맡은 청원은 청원함 버튼과 보조만 넣고 뺀다. 결함이 아니라 잴 수 없는 것.
   // 목록 규칙(expire 등)이 섞이거나 파생·이벤트가 끼면 판단하지 않는다 (좁게 — 진짜 결함을 덮지 않게).
-  const OUTSIDE = new Set(['AI', '명령', '의뢰판', '편성', '달력']);
+  const OUTSIDE = new Set(['AI', '명령', '의뢰판', '편성', '달력', '일정', ...BY_HAND]);
   const isStill = (id) => new Set([...idle, ...play].flatMap((r) => r.hist.map((h) => JSON.stringify(h[id])))).size === 1;
   const followsOutside = (id) => {
     const w = [...(writers[id] || [])].filter((who) => IN_PLAY.has(who));
@@ -1238,6 +1284,14 @@ function diagnose(schema, opts = {}) {
           + (gateA.byPlayer ? ' (다른 설정에서는 열립니다 — 정상)'
             : ' — 이 값은 보조 AI가 서사를 보고 세웁니다. 시뮬레이션에는 AI가 없어 영영 시작값인 것이고, 결함이 아닙니다 — '
               + '**여는 조건을 낮추지 마세요.**'), null);
+        continue;
+      }
+      // 보조 AI나 유저가 채우는 목록에 막힌 버튼 (v1.59.0) — 가방에 회복약이 있어야 열리는 [회복약 사용]. AI가 없는 시뮬에서는 가방이 늘 비어 있다
+      let bagId = null;
+      try { bagId = referencedVars(String(a.when)).find((id) => schema.vars.some((v) => v.id === id && v.type === 'list') && [...(writers[id] || [])].some((w) => w === 'AI' || BY_HAND.includes(w))); } catch { /* 문법 오류는 검증이 말한다 */ }
+      if (bagId) {
+        stats.aiGated = (stats.aiGated ?? 0) + 1;
+        add('low', 'AI 담당 목록', `'${a.label ?? a.id}'가 한 번도 안 열렸습니다 — ${where}. 다만 '${bagId}'은(는) 보조 AI나 유저가 채우는 목록이라, AI 없이 굴리는 이 진단에서는 비어 있습니다 — **여는 조건을 낮추지 마세요.**`, null);
         continue;
       }
       // 안 뜬 이벤트만이 세우는 값에 막힌 버튼 (v1.13.4) — 이벤트 쪽의 연쇄와 같다: 원인은 그 이벤트 하나

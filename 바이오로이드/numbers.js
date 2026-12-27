@@ -176,6 +176,8 @@ module.exports = {
     fest: { mood: 12, cond: 18, stay: 2 }, flower: { cost: 20, int: 2 }, water: 15, snow: 12, harvest: 8, wine: 10,
     fair: { need: 4, at: [102, 94, 84], prize: [700, 400, 200, 50], fame: [30, 20, 10, 3] },
     star: 2, reply: 3, year: 6, mine: 8,
+    // 생일과 100일의 저녁 파티(birth.js). hour 하루 마감을 먼저 눌러도 이 시각으로 가서 파티부터. 케이크 · 저녁상 · 말로만 — star 주인공이 더 받는 것(기분 · 친밀도), all 모두 기분
+    party: { hour: 19, from: 18, cake: { star: { mood: 12, int: 6 }, all: 6 }, table: { cost: 20, star: { mood: 6, int: 3 }, all: 3 }, word: 2 },
   },
   // 난이도 넷 (유저와 정함 2026-12-26 ~ 27) — 봇과 모의실험이 같이 읽는다. 안 적은 칸은 BASE(보통)와 같다. 까닭과 걸리는 주는 docs/design-바이오로이드-난이도.md §5
   // q 기본 생산량, cost 시설 · 마을 값, grow 배양비, order 주문 보너스, xp 숙련도에 드는 날, tired · food 일한 날 컨디션 · 포만도, interest 주 이자(배열이면 식구 하나 · 둘부터 — 지옥에서 혼자일 때도 다 받으면 대화도 주문도 안 챙기는 판이 영영 못 빠져나온다. 유저 2026-12-27: 다른 벌이 많으니 이자로는 더 안 조인다), swing 시세 폭, down 내리는 품목 수, heat 하루 연료비, fame 명성, town 마을 수입, weekly 시세가 일요일 아침마다, bad 한 주에 나쁜 사건(모의실험. 봇은 events의 hell_*), pace 하루에 차는 사건 게이지, wx 날씨의 철이 주는 손해의 배수, live 방송 후원
@@ -204,6 +206,7 @@ module.exports = {
   // 통신판매 — 아무 날이나 주문하면 다음 날 아침에 온다. cost 값, mood 기분, cond 컨디션, fill 포만도, all 식구 모두, cool 더운 날 · warm 추운 날 기분 더
   shop: {
     keep: 9,                                 // 물건마다 보관 한도
+    cake: { v: 'bcake', icon: '🎂', name: '생일 케이크', cost: 60, keep: 2 },   // 파티에서 촛불을 켜는 것. 생일이나 100일이 이레 안일 때만 판다
     like: { 간식: { mood: 3 }, 용품: { cond: 5 } },   // 좋아하는 것이면 더
     // 간식 — 한 사람이 하루에 하나. 용품 — 한 사람이 한 주에 하나(날마다 되면 하루도 안 쉬고 물건으로 때우는 게 정답이 된다)
     간식: {

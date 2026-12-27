@@ -2363,6 +2363,76 @@
       "quiet": true
     },
     {
+      "id": "it_bcake",
+      "label": "생일 케이크",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 2,
+      "format": "{v}개",
+      "quiet": true
+    },
+    {
+      "id": "way_bcake",
+      "label": "생일 케이크(오는 중)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 2,
+      "quiet": true
+    },
+    {
+      "id": "party_day",
+      "label": "파티를 연 날",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "dawn_day",
+      "label": "생일을 알린 날",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "party_call",
+      "label": "휴게실로 부름",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "party_on",
+      "label": "파티의 주인공",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "party_why",
+      "label": "파티를 여는 까닭",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "party_pic",
+      "label": "파티 사진",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "cakes",
+      "label": "촛불을 켠 생일",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 999,
+      "quiet": true
+    },
+    {
       "id": "date_who",
       "label": "데이트 — 누구와",
       "type": "enum",
@@ -8492,7 +8562,7 @@
     {
       "id": "way_n",
       "label": "오는 물건",
-      "expr": "way_jelly + way_cookie + way_pudding + way_bun + way_icecream + way_choco + way_cake + way_magazine + way_video + way_bathbomb + way_candle + way_gel + way_toy + way_couple"
+      "expr": "way_jelly + way_cookie + way_pudding + way_bun + way_icecream + way_choco + way_cake + way_magazine + way_video + way_bathbomb + way_candle + way_gel + way_toy + way_couple + way_bcake"
     },
     {
       "id": "way_say",
@@ -9105,6 +9175,41 @@
       "id": "craft_short",
       "label": "납품 몫이 모자라짐",
       "expr": "order_left > 0 and order_stock >= order_left and order_stock - ((vat_1_ok and vat_1_src == order_good ? vat_1_need : 0) + (vat_2_ok and vat_2_src == order_good ? vat_2_need : 0) + (vat_3_ok and vat_3_src == order_good ? vat_3_need : 0)) < order_left"
+    },
+    {
+      "id": "today_key",
+      "label": "오늘(표)",
+      "expr": "\"\" + year + \"-\" + month + \"-\" + dom"
+    },
+    {
+      "id": "party_name",
+      "label": "오늘 축하할 일",
+      "expr": "(has(day_ids, \"birth_a\") ? \"아즈키의 생일\" : \"\") + (has(day_ids, \"d100_a\") ? ((has(day_ids, \"birth_a\")) ? \" · \" : \"\") + \"아즈키가 식구가 된 지 100일\" : \"\") + (has(day_ids, \"birth_b\") ? ((has(day_ids, \"birth_a\")) or (has(day_ids, \"d100_a\")) ? \" · \" : \"\") + \"카나타의 생일\" : \"\") + (has(day_ids, \"d100_b\") ? ((has(day_ids, \"birth_a\")) or (has(day_ids, \"d100_a\")) or (has(day_ids, \"birth_b\")) ? \" · \" : \"\") + \"카나타가 식구가 된 지 100일\" : \"\") + (has(day_ids, \"birth_c\") ? ((has(day_ids, \"birth_a\")) or (has(day_ids, \"d100_a\")) or (has(day_ids, \"birth_b\")) or (has(day_ids, \"d100_b\")) ? \" · \" : \"\") + \"아쿠아의 생일\" : \"\") + (has(day_ids, \"d100_c\") ? ((has(day_ids, \"birth_a\")) or (has(day_ids, \"d100_a\")) or (has(day_ids, \"birth_b\")) or (has(day_ids, \"d100_b\")) or (has(day_ids, \"birth_c\")) ? \" · \" : \"\") + \"아쿠아가 식구가 된 지 100일\" : \"\") + (has(day_ids, \"birth_d\") ? ((has(day_ids, \"birth_a\")) or (has(day_ids, \"d100_a\")) or (has(day_ids, \"birth_b\")) or (has(day_ids, \"d100_b\")) or (has(day_ids, \"birth_c\")) or (has(day_ids, \"d100_c\")) ? \" · \" : \"\") + \"초텐쨩의 생일\" : \"\") + (has(day_ids, \"d100_d\") ? ((has(day_ids, \"birth_a\")) or (has(day_ids, \"d100_a\")) or (has(day_ids, \"birth_b\")) or (has(day_ids, \"d100_b\")) or (has(day_ids, \"birth_c\")) or (has(day_ids, \"d100_c\")) or (has(day_ids, \"birth_d\")) ? \" · \" : \"\") + \"초텐쨩이 식구가 된 지 100일\" : \"\") + (has(day_ids, \"birth_e\") ? ((has(day_ids, \"birth_a\")) or (has(day_ids, \"d100_a\")) or (has(day_ids, \"birth_b\")) or (has(day_ids, \"d100_b\")) or (has(day_ids, \"birth_c\")) or (has(day_ids, \"d100_c\")) or (has(day_ids, \"birth_d\")) or (has(day_ids, \"d100_d\")) ? \" · \" : \"\") + \"슈엔의 생일\" : \"\") + (has(day_ids, \"d100_e\") ? ((has(day_ids, \"birth_a\")) or (has(day_ids, \"d100_a\")) or (has(day_ids, \"birth_b\")) or (has(day_ids, \"d100_b\")) or (has(day_ids, \"birth_c\")) or (has(day_ids, \"d100_c\")) or (has(day_ids, \"birth_d\")) or (has(day_ids, \"d100_d\")) or (has(day_ids, \"birth_e\")) ? \" · \" : \"\") + \"슈엔이 식구가 된 지 100일\" : \"\") + (has(day_ids, \"birth_f\") ? ((has(day_ids, \"birth_a\")) or (has(day_ids, \"d100_a\")) or (has(day_ids, \"birth_b\")) or (has(day_ids, \"d100_b\")) or (has(day_ids, \"birth_c\")) or (has(day_ids, \"d100_c\")) or (has(day_ids, \"birth_d\")) or (has(day_ids, \"d100_d\")) or (has(day_ids, \"birth_e\")) or (has(day_ids, \"d100_e\")) ? \" · \" : \"\") + \"푸리나의 생일\" : \"\") + (has(day_ids, \"d100_f\") ? ((has(day_ids, \"birth_a\")) or (has(day_ids, \"d100_a\")) or (has(day_ids, \"birth_b\")) or (has(day_ids, \"d100_b\")) or (has(day_ids, \"birth_c\")) or (has(day_ids, \"d100_c\")) or (has(day_ids, \"birth_d\")) or (has(day_ids, \"d100_d\")) or (has(day_ids, \"birth_e\")) or (has(day_ids, \"d100_e\")) or (has(day_ids, \"birth_f\")) ? \" · \" : \"\") + \"푸리나가 식구가 된 지 100일\" : \"\") + (has(day_ids, \"birth_g\") ? ((has(day_ids, \"birth_a\")) or (has(day_ids, \"d100_a\")) or (has(day_ids, \"birth_b\")) or (has(day_ids, \"d100_b\")) or (has(day_ids, \"birth_c\")) or (has(day_ids, \"d100_c\")) or (has(day_ids, \"birth_d\")) or (has(day_ids, \"d100_d\")) or (has(day_ids, \"birth_e\")) or (has(day_ids, \"d100_e\")) or (has(day_ids, \"birth_f\")) or (has(day_ids, \"d100_f\")) ? \" · \" : \"\") + \"반디의 생일\" : \"\") + (has(day_ids, \"d100_g\") ? ((has(day_ids, \"birth_a\")) or (has(day_ids, \"d100_a\")) or (has(day_ids, \"birth_b\")) or (has(day_ids, \"d100_b\")) or (has(day_ids, \"birth_c\")) or (has(day_ids, \"d100_c\")) or (has(day_ids, \"birth_d\")) or (has(day_ids, \"d100_d\")) or (has(day_ids, \"birth_e\")) or (has(day_ids, \"d100_e\")) or (has(day_ids, \"birth_f\")) or (has(day_ids, \"d100_f\")) or (has(day_ids, \"birth_g\")) ? \" · \" : \"\") + \"반디가 식구가 된 지 100일\" : \"\") + (has(day_ids, \"birth_h\") ? ((has(day_ids, \"birth_a\")) or (has(day_ids, \"d100_a\")) or (has(day_ids, \"birth_b\")) or (has(day_ids, \"d100_b\")) or (has(day_ids, \"birth_c\")) or (has(day_ids, \"d100_c\")) or (has(day_ids, \"birth_d\")) or (has(day_ids, \"d100_d\")) or (has(day_ids, \"birth_e\")) or (has(day_ids, \"d100_e\")) or (has(day_ids, \"birth_f\")) or (has(day_ids, \"d100_f\")) or (has(day_ids, \"birth_g\")) or (has(day_ids, \"d100_g\")) ? \" · \" : \"\") + \"카멜리아의 생일\" : \"\") + (has(day_ids, \"d100_h\") ? ((has(day_ids, \"birth_a\")) or (has(day_ids, \"d100_a\")) or (has(day_ids, \"birth_b\")) or (has(day_ids, \"d100_b\")) or (has(day_ids, \"birth_c\")) or (has(day_ids, \"d100_c\")) or (has(day_ids, \"birth_d\")) or (has(day_ids, \"d100_d\")) or (has(day_ids, \"birth_e\")) or (has(day_ids, \"d100_e\")) or (has(day_ids, \"birth_f\")) or (has(day_ids, \"d100_f\")) or (has(day_ids, \"birth_g\")) or (has(day_ids, \"d100_g\")) or (has(day_ids, \"birth_h\")) ? \" · \" : \"\") + \"카멜리아가 식구가 된 지 100일\" : \"\")"
+    },
+    {
+      "id": "party_star",
+      "label": "오늘의 주인공",
+      "expr": "(a_bday ? \"아즈키\" : \"\") + (b_bday ? ((a_bday) ? \" · \" : \"\") + \"카나타\" : \"\") + (c_bday ? ((a_bday) or (b_bday) ? \" · \" : \"\") + \"아쿠아\" : \"\") + (d_bday ? ((a_bday) or (b_bday) or (c_bday) ? \" · \" : \"\") + \"초텐쨩\" : \"\") + (e_bday ? ((a_bday) or (b_bday) or (c_bday) or (d_bday) ? \" · \" : \"\") + \"슈엔\" : \"\") + (f_bday ? ((a_bday) or (b_bday) or (c_bday) or (d_bday) or (e_bday) ? \" · \" : \"\") + \"푸리나\" : \"\") + (g_bday ? ((a_bday) or (b_bday) or (c_bday) or (d_bday) or (e_bday) or (f_bday) ? \" · \" : \"\") + \"반디\" : \"\") + (h_bday ? ((a_bday) or (b_bday) or (c_bday) or (d_bday) or (e_bday) or (f_bday) or (g_bday) ? \" · \" : \"\") + \"카멜리아\" : \"\")"
+    },
+    {
+      "id": "party_due",
+      "label": "열 파티가 있음",
+      "expr": "party_star != \"\" and party_day != today_key"
+    },
+    {
+      "id": "my_due",
+      "label": "내 생일 파티가 남음",
+      "expr": "has(day_ids, \"my_day\") and my_seen != year"
+    },
+    {
+      "id": "party_at",
+      "label": "정제소에 있음",
+      "expr": "not in_town and not cast_on and date_on == \"\" and location != \"진입로\""
+    },
+    {
+      "id": "cake_soon",
+      "label": "이레 안에 축하할 식구",
+      "expr": "(has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\") ? \"아즈키\" : \"\") + (has(day_soon, \"카나타의 생일\") or has(day_soon, \"카나타가 식구가 된 지 100일\") ? ((has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\")) ? \" · \" : \"\") + \"카나타\" : \"\") + (has(day_soon, \"아쿠아의 생일\") or has(day_soon, \"아쿠아가 식구가 된 지 100일\") ? ((has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\")) or (has(day_soon, \"카나타의 생일\") or has(day_soon, \"카나타가 식구가 된 지 100일\")) ? \" · \" : \"\") + \"아쿠아\" : \"\") + (has(day_soon, \"초텐쨩의 생일\") or has(day_soon, \"초텐쨩이 식구가 된 지 100일\") ? ((has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\")) or (has(day_soon, \"카나타의 생일\") or has(day_soon, \"카나타가 식구가 된 지 100일\")) or (has(day_soon, \"아쿠아의 생일\") or has(day_soon, \"아쿠아가 식구가 된 지 100일\")) ? \" · \" : \"\") + \"초텐쨩\" : \"\") + (has(day_soon, \"슈엔의 생일\") or has(day_soon, \"슈엔이 식구가 된 지 100일\") ? ((has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\")) or (has(day_soon, \"카나타의 생일\") or has(day_soon, \"카나타가 식구가 된 지 100일\")) or (has(day_soon, \"아쿠아의 생일\") or has(day_soon, \"아쿠아가 식구가 된 지 100일\")) or (has(day_soon, \"초텐쨩의 생일\") or has(day_soon, \"초텐쨩이 식구가 된 지 100일\")) ? \" · \" : \"\") + \"슈엔\" : \"\") + (has(day_soon, \"푸리나의 생일\") or has(day_soon, \"푸리나가 식구가 된 지 100일\") ? ((has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\")) or (has(day_soon, \"카나타의 생일\") or has(day_soon, \"카나타가 식구가 된 지 100일\")) or (has(day_soon, \"아쿠아의 생일\") or has(day_soon, \"아쿠아가 식구가 된 지 100일\")) or (has(day_soon, \"초텐쨩의 생일\") or has(day_soon, \"초텐쨩이 식구가 된 지 100일\")) or (has(day_soon, \"슈엔의 생일\") or has(day_soon, \"슈엔이 식구가 된 지 100일\")) ? \" · \" : \"\") + \"푸리나\" : \"\") + (has(day_soon, \"반디의 생일\") or has(day_soon, \"반디가 식구가 된 지 100일\") ? ((has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\")) or (has(day_soon, \"카나타의 생일\") or has(day_soon, \"카나타가 식구가 된 지 100일\")) or (has(day_soon, \"아쿠아의 생일\") or has(day_soon, \"아쿠아가 식구가 된 지 100일\")) or (has(day_soon, \"초텐쨩의 생일\") or has(day_soon, \"초텐쨩이 식구가 된 지 100일\")) or (has(day_soon, \"슈엔의 생일\") or has(day_soon, \"슈엔이 식구가 된 지 100일\")) or (has(day_soon, \"푸리나의 생일\") or has(day_soon, \"푸리나가 식구가 된 지 100일\")) ? \" · \" : \"\") + \"반디\" : \"\") + (has(day_soon, \"카멜리아의 생일\") or has(day_soon, \"카멜리아가 식구가 된 지 100일\") ? ((has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\")) or (has(day_soon, \"카나타의 생일\") or has(day_soon, \"카나타가 식구가 된 지 100일\")) or (has(day_soon, \"아쿠아의 생일\") or has(day_soon, \"아쿠아가 식구가 된 지 100일\")) or (has(day_soon, \"초텐쨩의 생일\") or has(day_soon, \"초텐쨩이 식구가 된 지 100일\")) or (has(day_soon, \"슈엔의 생일\") or has(day_soon, \"슈엔이 식구가 된 지 100일\")) or (has(day_soon, \"푸리나의 생일\") or has(day_soon, \"푸리나가 식구가 된 지 100일\")) or (has(day_soon, \"반디의 생일\") or has(day_soon, \"반디가 식구가 된 지 100일\")) ? \" · \" : \"\") + \"카멜리아\" : \"\")"
     },
     {
       "id": "works_left",
@@ -10236,8 +10341,8 @@
         "금"
       ],
       "confirm": "이번 주 남은 날을 건너뜁니다 — 다음 입력에 일요일 아침까지 날마다 배정대로 정산해요. 대화가 없는 날은 기분이 안 올라요.",
-      "stopWhen": "feed < feed_need or owed > 0 and power < 40 or (a_in and a_cond < 25) or (b_in and b_cond < 25) or (c_in and c_cond < 25) or (d_in and d_cond < 25) or (e_in and e_cond < 25) or (f_in and f_cond < 25) or (g_in and g_cond < 25) or (h_in and h_cond < 25) or (a_in and a_fed < 30) or (b_in and b_fed < 30) or (c_in and c_fed < 30) or (d_in and d_fed < 30) or (e_in and e_fed < 30) or (f_in and f_fed < 30) or (g_in and g_fed < 30) or (h_in and h_fed < 30)",
-      "stopLabel": "{(feed < feed_need ? \"오늘 먹을 사료가 모자란다\" : (owed > 0 and power < 40 ? \"공과금이 밀려 전력이 끊기게 생겼다\" : ((a_in and a_cond < 25) or (b_in and b_cond < 25) or (c_in and c_cond < 25) or (d_in and d_cond < 25) or (e_in and e_cond < 25) or (f_in and f_cond < 25) or (g_in and g_cond < 25) or (h_in and h_cond < 25) ? (a_in and a_cond < 25 ? \"아즈키가 지쳤다\" : (b_in and b_cond < 25 ? \"카나타가 지쳤다\" : (c_in and c_cond < 25 ? \"아쿠아가 지쳤다\" : (d_in and d_cond < 25 ? \"초텐쨩이 지쳤다\" : (e_in and e_cond < 25 ? \"슈엔이 지쳤다\" : (f_in and f_cond < 25 ? \"푸리나가 지쳤다\" : (g_in and g_cond < 25 ? \"반디가 지쳤다\" : (h_in and h_cond < 25 ? \"카멜리아가 지쳤다\" : \"\")))))))) : (a_in and a_fed < 30 ? \"아즈키가 굶주렸다\" : (b_in and b_fed < 30 ? \"카나타가 굶주렸다\" : (c_in and c_fed < 30 ? \"아쿠아가 굶주렸다\" : (d_in and d_fed < 30 ? \"초텐쨩이 굶주렸다\" : (e_in and e_fed < 30 ? \"슈엔이 굶주렸다\" : (f_in and f_fed < 30 ? \"푸리나가 굶주렸다\" : (g_in and g_fed < 30 ? \"반디가 굶주렸다\" : (h_in and h_fed < 30 ? \"카멜리아가 굶주렸다\" : \"\")))))))))))}",
+      "stopWhen": "feed < feed_need or owed > 0 and power < 40 or party_due or my_due or (a_in and a_cond < 25) or (b_in and b_cond < 25) or (c_in and c_cond < 25) or (d_in and d_cond < 25) or (e_in and e_cond < 25) or (f_in and f_cond < 25) or (g_in and g_cond < 25) or (h_in and h_cond < 25) or (a_in and a_fed < 30) or (b_in and b_fed < 30) or (c_in and c_fed < 30) or (d_in and d_fed < 30) or (e_in and e_fed < 30) or (f_in and f_fed < 30) or (g_in and g_fed < 30) or (h_in and h_fed < 30)",
+      "stopLabel": "{(feed < feed_need ? \"오늘 먹을 사료가 모자란다\" : (owed > 0 and power < 40 ? \"공과금이 밀려 전력이 끊기게 생겼다\" : (party_due or my_due ? \"오늘 저녁에 생일 파티가 있다\" : ((a_in and a_cond < 25) or (b_in and b_cond < 25) or (c_in and c_cond < 25) or (d_in and d_cond < 25) or (e_in and e_cond < 25) or (f_in and f_cond < 25) or (g_in and g_cond < 25) or (h_in and h_cond < 25) ? (a_in and a_cond < 25 ? \"아즈키가 지쳤다\" : (b_in and b_cond < 25 ? \"카나타가 지쳤다\" : (c_in and c_cond < 25 ? \"아쿠아가 지쳤다\" : (d_in and d_cond < 25 ? \"초텐쨩이 지쳤다\" : (e_in and e_cond < 25 ? \"슈엔이 지쳤다\" : (f_in and f_cond < 25 ? \"푸리나가 지쳤다\" : (g_in and g_cond < 25 ? \"반디가 지쳤다\" : (h_in and h_cond < 25 ? \"카멜리아가 지쳤다\" : \"\")))))))) : (a_in and a_fed < 30 ? \"아즈키가 굶주렸다\" : (b_in and b_fed < 30 ? \"카나타가 굶주렸다\" : (c_in and c_fed < 30 ? \"아쿠아가 굶주렸다\" : (d_in and d_fed < 30 ? \"초텐쨩이 굶주렸다\" : (e_in and e_fed < 30 ? \"슈엔이 굶주렸다\" : (f_in and f_fed < 30 ? \"푸리나가 굶주렸다\" : (g_in and g_fed < 30 ? \"반디가 굶주렸다\" : (h_in and h_fed < 30 ? \"카멜리아가 굶주렸다\" : \"\"))))))))))))}",
       "report": [
         "credits",
         "milk",
@@ -14114,6 +14219,32 @@
       "dayClose": true,
       "detours": [
         {
+          "when": "(party_due or my_due) and not party_call and hour >= 5",
+          "effects": [
+            {
+              "set": "party_call",
+              "expr": "true"
+            },
+            {
+              "set": "cast_on",
+              "expr": "false"
+            },
+            {
+              "set": "date_on",
+              "expr": "\"\""
+            },
+            {
+              "set": "location",
+              "expr": "my_due ? \"숙소\" : \"휴게실\""
+            },
+            {
+              "set": "skip_min",
+              "expr": "hour < 19 ? 19 * 60 - hour * 60 - minute : 0"
+            }
+          ],
+          "inject": "[아직 잠들지 않았다] {my_due ? \"하루를 마치고 방으로 가는데, 휴게실의 불이 꺼져 있고 안에서 누가 웃음을 참는 소리가 난다. 매니저가 그 문 앞에 서는 데까지만 쓴다 — 문은 유저가 연다.\" : \"잊은 것이 있다. 오늘은 \" + party_name + \"이라 저녁에 휴게실에 모이기로 했다. 식구들이 하나둘 모여 앉는 데까지만 쓴다 — 무엇을 차릴지는 유저가 고른다.\"} 아침으로 넘기지 마라."
+        },
+        {
           "when": "visit_kind == 2 and ((visit_who == \"아즈키\" and a_in and a_down == 0 and not a_tank and a_bond >= 3) or (visit_who == \"카나타\" and b_in and b_down == 0 and not b_tank and b_bond >= 3) or (visit_who == \"아쿠아\" and c_in and c_down == 0 and not c_tank and c_bond >= 3) or (visit_who == \"초텐쨩\" and d_in and d_down == 0 and not d_tank and d_bond >= 3) or (visit_who == \"슈엔\" and e_in and e_down == 0 and not e_tank and e_bond >= 3) or (visit_who == \"푸리나\" and f_in and f_down == 0 and not f_tank and f_bond >= 3) or (visit_who == \"반디\" and g_in and g_down == 0 and not g_tank and g_bond >= 3) or (visit_who == \"카멜리아\" and h_in and h_down == 0 and not h_tank and h_bond >= 3)) and (date_day == \"\" or date_day == visit_who) and (bond_ask == \"\" or bond_ask == visit_who) and hour >= 5",
           "effects": [
             {
@@ -15919,6 +16050,22 @@
           "expr": "day_id == \"new\" ? 0 : yr_off"
         },
         {
+          "set": "party_call",
+          "expr": "false"
+        },
+        {
+          "set": "party_on",
+          "expr": "\"\""
+        },
+        {
+          "set": "party_why",
+          "expr": "\"\""
+        },
+        {
+          "set": "party_pic",
+          "expr": "\"\""
+        },
+        {
           "set": "fest",
           "expr": "false"
         },
@@ -16912,7 +17059,7 @@
         },
         {
           "set": "parcel",
-          "expr": "snow_late ? \"\" : (way_jelly > 0 ? \"젤리 \" + way_jelly + \"개 \" : \"\") + (way_cookie > 0 ? \"과자 \" + way_cookie + \"개 \" : \"\") + (way_pudding > 0 ? \"푸딩 \" + way_pudding + \"개 \" : \"\") + (way_bun > 0 ? \"찐빵 \" + way_bun + \"개 \" : \"\") + (way_icecream > 0 ? \"아이스크림 \" + way_icecream + \"개 \" : \"\") + (way_choco > 0 ? \"초콜릿 \" + way_choco + \"개 \" : \"\") + (way_cake > 0 ? \"케이크 \" + way_cake + \"개 \" : \"\") + (way_magazine > 0 ? \"성인잡지 \" + way_magazine + \"개 \" : \"\") + (way_video > 0 ? \"성인 비디오 \" + way_video + \"개 \" : \"\") + (way_bathbomb > 0 ? \"거품 입욕제 \" + way_bathbomb + \"개 \" : \"\") + (way_candle > 0 ? \"아로마 캔들 \" + way_candle + \"개 \" : \"\") + (way_gel > 0 ? \"마사지 젤 \" + way_gel + \"개 \" : \"\") + (way_toy > 0 ? \"1회용 용품 \" + way_toy + \"개 \" : \"\") + (way_couple > 0 ? \"커플 세트 \" + way_couple + \"개 \" : \"\") + (way_feed > 0 ? \"사료 \" + way_feed + \"포대\" : \"\")"
+          "expr": "snow_late ? \"\" : (way_jelly > 0 ? \"젤리 \" + way_jelly + \"개 \" : \"\") + (way_cookie > 0 ? \"과자 \" + way_cookie + \"개 \" : \"\") + (way_pudding > 0 ? \"푸딩 \" + way_pudding + \"개 \" : \"\") + (way_bun > 0 ? \"찐빵 \" + way_bun + \"개 \" : \"\") + (way_icecream > 0 ? \"아이스크림 \" + way_icecream + \"개 \" : \"\") + (way_choco > 0 ? \"초콜릿 \" + way_choco + \"개 \" : \"\") + (way_cake > 0 ? \"케이크 \" + way_cake + \"개 \" : \"\") + (way_magazine > 0 ? \"성인잡지 \" + way_magazine + \"개 \" : \"\") + (way_video > 0 ? \"성인 비디오 \" + way_video + \"개 \" : \"\") + (way_bathbomb > 0 ? \"거품 입욕제 \" + way_bathbomb + \"개 \" : \"\") + (way_candle > 0 ? \"아로마 캔들 \" + way_candle + \"개 \" : \"\") + (way_gel > 0 ? \"마사지 젤 \" + way_gel + \"개 \" : \"\") + (way_toy > 0 ? \"1회용 용품 \" + way_toy + \"개 \" : \"\") + (way_couple > 0 ? \"커플 세트 \" + way_couple + \"개 \" : \"\") + (way_bcake > 0 ? \"생일 케이크 \" + way_bcake + \"개 \" : \"\") + (way_feed > 0 ? \"사료 \" + way_feed + \"포대\" : \"\")"
         },
         {
           "set": "it_jelly",
@@ -17025,6 +17172,14 @@
         {
           "set": "way_couple",
           "expr": "snow_late ? way_couple : 0"
+        },
+        {
+          "set": "it_bcake",
+          "expr": "snow_late ? it_bcake : min(it_bcake + way_bcake, 2)"
+        },
+        {
+          "set": "way_bcake",
+          "expr": "snow_late ? way_bcake : 0"
         },
         {
           "set": "feed",
@@ -17902,6 +18057,15 @@
         "when": "knocks >= 1"
       },
       {
+        "id": "candle",
+        "name": "촛불 하나",
+        "desc": "생일 케이크로 식구를 축하했다",
+        "icon": "🎂",
+        "tier": "bronze",
+        "group": "식구",
+        "when": "cakes >= 1"
+      },
+      {
         "id": "peace",
         "name": "나란히 앉은 둘",
         "desc": "다툰 두 사람이 화해했다",
@@ -18668,6 +18832,76 @@
         "icon": "🧀"
       },
       {
+        "id": "party_photo",
+        "look": "photo",
+        "when": "party_pic != \"\"",
+        "key": "party_pic",
+        "title": "{party_pic}",
+        "sub": "{year}년 {month}월 {dom}일 · 휴게실",
+        "note": "{party_on == \"매니저\" ? \"몰래 준비한 보람이 있었다\" : \"오늘의 주인공 — \" + party_on}",
+        "photo": {
+          "bg": "bg.lounge",
+          "people": [
+            {
+              "img": "azki.nude.smile.3",
+              "x": 50,
+              "y": 19.2,
+              "when": "a_in",
+              "by": "((a_in and has(party_on, \"아즈키\")) ? 100000 : 0) + a_bond * 1000 + a_int"
+            },
+            {
+              "img": "kanata.nude.smile.3",
+              "x": 52.3,
+              "y": 22.9,
+              "when": "b_in",
+              "by": "((b_in and has(party_on, \"카나타\")) ? 100000 : 0) + b_bond * 1000 + b_int"
+            },
+            {
+              "img": "aqua.nude.smile.3",
+              "x": 49.2,
+              "y": 21,
+              "when": "c_in",
+              "by": "((c_in and has(party_on, \"아쿠아\")) ? 100000 : 0) + c_bond * 1000 + c_int"
+            },
+            {
+              "img": "kangel.nude.smile.3",
+              "x": 50,
+              "y": 24.6,
+              "when": "d_in",
+              "by": "((d_in and has(party_on, \"초텐쨩\")) ? 100000 : 0) + d_bond * 1000 + d_int"
+            },
+            {
+              "img": "syuen.nude.smile.3",
+              "x": 51.5,
+              "y": 22.9,
+              "when": "e_in",
+              "by": "((e_in and has(party_on, \"슈엔\")) ? 100000 : 0) + e_bond * 1000 + e_int"
+            },
+            {
+              "img": "furina.nude.smile.3",
+              "x": 51.5,
+              "y": 22.9,
+              "when": "f_in",
+              "by": "((f_in and has(party_on, \"푸리나\")) ? 100000 : 0) + f_bond * 1000 + f_int"
+            },
+            {
+              "img": "firefly.nude.smile.3",
+              "x": 49.7,
+              "y": 20.8,
+              "when": "g_in",
+              "by": "((g_in and has(party_on, \"반디\")) ? 100000 : 0) + g_bond * 1000 + g_int"
+            },
+            {
+              "img": "camellya.nude.smile.3",
+              "x": 53.2,
+              "y": 23.7,
+              "when": "h_in",
+              "by": "((h_in and has(party_on, \"카멜리아\")) ? 100000 : 0) + h_bond * 1000 + h_int"
+            }
+          ]
+        }
+      },
+      {
         "id": "duel",
         "look": "receipt",
         "after": [
@@ -18933,8 +19167,19 @@
           "tone": "bad"
         },
         {
+          "when": "my_due",
+          "text": "🎂 오늘은 내 생일 — 식구들이 어쩐지 수상하다",
+          "tone": "ok"
+        },
+        {
+          "when": "party_due",
+          "text": "🎂 오늘은 {party_name} — 저녁에 휴게실에서 모인다. {it_bcake > 0 ? \"생일 케이크도 있다\" : \"생일 케이크가 없다. 좋아하는 것이라도 건네 보기\"}",
+          "tab": "mail",
+          "tone": "ok"
+        },
+        {
           "when": "eve_who != \"\"",
-          "text": "🎂 내일은 {day_next} — 좋아하는 것을 준비해 두기",
+          "text": "🎂 내일은 {day_next} — {it_bcake + way_bcake > 0 ? \"케이크는 준비됐다. 좋아하는 것도 챙겨 두기\" : \"오늘 시키면 생일 케이크가 내일 아침에 온다\"}",
           "tab": "mail",
           "tone": "ok"
         },
@@ -20387,6 +20632,19 @@
           }
         },
         "items": [
+          {
+            "var": "way_bcake",
+            "label": "생일 케이크",
+            "icon": "🎂",
+            "group": "🎂 축하 — 생일과 100일의 저녁 파티",
+            "cost": "sale_left > 0 ? 42 : 60",
+            "max": 2,
+            "button": "사기",
+            "tally": "wk_gift",
+            "requires": "cake_soon != \"\" and it_bcake + way_bcake < 2",
+            "requiresLabel": "생일이나 100일을 앞둔 이레 동안만 판다",
+            "note": "파티에서 촛불을 켠다 — 주인공 기분 +18 · 친밀도 +6 · 모두 기분 +6{cake_soon != \"\" ? \" · 곧 축하할 식구: \" + cake_soon : \"\"}{it_bcake > 0 ? \" · 보관 \" + it_bcake : \"\"}{way_bcake > 0 ? \" · \" + way_when + \" \" + way_bcake : \"\"}"
+          },
           {
             "var": "way_jelly",
             "label": "젤리",
@@ -22501,10 +22759,10 @@
         "kind": "birthday",
         "on": "my_birth",
         "note": "식구들이 며칠 전부터 몰래 무언가를 준비한다",
-        "tell": "식구들이 며칠 전부터 몰래 준비한 것을 꺼낸다. 누가 무엇을 준비했는지 그 사람답게 그려라",
+        "tell": "{my_seen != year ? \"저녁까지는 다들 모르는 척한다\" : \"저녁에 식구들이 몰래 준비한 자리를 열어 줬다\"}",
         "perks": [
-          "모두 기분 +8",
-          "식구들이 케이크를 준비한다"
+          "저녁에 휴게실에서 무언가 열린다",
+          "모두 기분 +8"
         ]
       },
       {
@@ -22975,6 +23233,7 @@
         "note": "배양조에서 깨어난 날이 돌아왔다",
         "tell": "아즈키가 배양조에서 깨어난 날이 돌아왔다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -22990,6 +23249,7 @@
         "note": "식구가 된 지 100일",
         "tell": "아즈키가 깨어나 정제소 식구가 된 지 100일이다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -23005,6 +23265,7 @@
         "note": "배양조에서 깨어난 날이 돌아왔다",
         "tell": "카나타가 배양조에서 깨어난 날이 돌아왔다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -23020,6 +23281,7 @@
         "note": "식구가 된 지 100일",
         "tell": "카나타가 깨어나 정제소 식구가 된 지 100일이다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -23035,6 +23297,7 @@
         "note": "배양조에서 깨어난 날이 돌아왔다",
         "tell": "아쿠아가 배양조에서 깨어난 날이 돌아왔다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -23050,6 +23313,7 @@
         "note": "식구가 된 지 100일",
         "tell": "아쿠아가 깨어나 정제소 식구가 된 지 100일이다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -23065,6 +23329,7 @@
         "note": "배양조에서 깨어난 날이 돌아왔다",
         "tell": "초텐쨩이 배양조에서 깨어난 날이 돌아왔다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -23080,6 +23345,7 @@
         "note": "식구가 된 지 100일",
         "tell": "초텐쨩이 깨어나 정제소 식구가 된 지 100일이다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -23095,6 +23361,7 @@
         "note": "배양조에서 깨어난 날이 돌아왔다",
         "tell": "슈엔이 배양조에서 깨어난 날이 돌아왔다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -23110,6 +23377,7 @@
         "note": "식구가 된 지 100일",
         "tell": "슈엔이 깨어나 정제소 식구가 된 지 100일이다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -23125,6 +23393,7 @@
         "note": "배양조에서 깨어난 날이 돌아왔다",
         "tell": "푸리나가 배양조에서 깨어난 날이 돌아왔다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -23140,6 +23409,7 @@
         "note": "식구가 된 지 100일",
         "tell": "푸리나가 깨어나 정제소 식구가 된 지 100일이다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -23155,6 +23425,7 @@
         "note": "배양조에서 깨어난 날이 돌아왔다",
         "tell": "반디가 배양조에서 깨어난 날이 돌아왔다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -23170,6 +23441,7 @@
         "note": "식구가 된 지 100일",
         "tell": "반디가 깨어나 정제소 식구가 된 지 100일이다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -23185,6 +23457,7 @@
         "note": "배양조에서 깨어난 날이 돌아왔다",
         "tell": "카멜리아가 배양조에서 깨어난 날이 돌아왔다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -23200,6 +23473,7 @@
         "note": "식구가 된 지 100일",
         "tell": "카멜리아가 깨어나 정제소 식구가 된 지 100일이다",
         "perks": [
+          "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
         ]
       },
@@ -28285,53 +28559,6 @@
         ]
       },
       {
-        "id": "my_day",
-        "when": "has(day_ids, \"my_day\") and my_seen != year",
-        "effects": [
-          {
-            "set": "my_seen",
-            "expr": "year"
-          },
-          {
-            "set": "a_mood",
-            "expr": "a_in ? clamp(a_mood + 8, 0, 100) : a_mood"
-          },
-          {
-            "set": "b_mood",
-            "expr": "b_in ? clamp(b_mood + 8, 0, 100) : b_mood"
-          },
-          {
-            "set": "c_mood",
-            "expr": "c_in ? clamp(c_mood + 8, 0, 100) : c_mood"
-          },
-          {
-            "set": "d_mood",
-            "expr": "d_in ? clamp(d_mood + 8, 0, 100) : d_mood"
-          },
-          {
-            "set": "e_mood",
-            "expr": "e_in ? clamp(e_mood + 8, 0, 100) : e_mood"
-          },
-          {
-            "set": "f_mood",
-            "expr": "f_in ? clamp(f_mood + 8, 0, 100) : f_mood"
-          },
-          {
-            "set": "g_mood",
-            "expr": "g_in ? clamp(g_mood + 8, 0, 100) : g_mood"
-          },
-          {
-            "set": "h_mood",
-            "expr": "h_in ? clamp(h_mood + 8, 0, 100) : h_mood"
-          },
-          {
-            "set": "it_cake",
-            "expr": "min(it_cake + 1, 9)"
-          }
-        ],
-        "notify": "오늘은 매니저의 생일이다 — 식구들이 아침부터 서로 눈짓을 하더니, 몰래 구운 케이크를 들고 나왔다. 사람마다 그 사람다운 축하를 그려라."
-      },
-      {
         "id": "reply_day",
         "when": "(day_id == \"reply\" and (a_choco or b_choco or c_choco or d_choco or e_choco or f_choco or g_choco or h_choco)) and day_seen != \"\" + year + day_id",
         "effects": [
@@ -28409,6 +28636,377 @@
           }
         ],
         "notify": "지난달 매니저에게 초콜릿을 받은 식구가 저마다 답례를 들고 왔다 — 손수 구운 쿠키다."
+      },
+      {
+        "id": "birth_dawn",
+        "when": "(party_due or my_due) and dawn_day != today_key and hour >= 5 and hour < 17",
+        "effects": [
+          {
+            "set": "dawn_day",
+            "expr": "today_key"
+          }
+        ],
+        "notify": "{party_due ? \"오늘은 \" + party_name + \"이다 — 저녁에 휴게실에 다 같이 모이기로 했다. \" : \"\"}{my_due ? \"오늘은 매니저의 생일이다. 그런데 식구들은 아침부터 서로 눈짓만 하고 아무도 그 말을 꺼내지 않는다 — 저녁에 몰래 여는 자리가 있어서다. 수상한 티는 내되 그때까지는 끝까지 모르는 척한다.\" : \"\"}"
+      },
+      {
+        "id": "my_day",
+        "when": "my_due and (party_call or (hour >= 18 and party_at))",
+        "timeout": 2,
+        "effects": [
+          {
+            "set": "my_seen",
+            "expr": "year"
+          },
+          {
+            "set": "party_on",
+            "expr": "\"매니저\""
+          },
+          {
+            "set": "party_why",
+            "expr": "\"매니저의 생일\""
+          }
+        ],
+        "notify": "휴게실의 불이 꺼져 있는데, 안에서 누가 웃음을 참는 소리가 난다.",
+        "choices": [
+          {
+            "label": "🎉 휴게실 문을 연다 (모두 기분 +8 · 케이크)",
+            "effects": [
+              {
+                "set": "a_mood",
+                "expr": "a_in ? clamp(a_mood + 8, 0, 100) : a_mood"
+              },
+              {
+                "set": "b_mood",
+                "expr": "b_in ? clamp(b_mood + 8, 0, 100) : b_mood"
+              },
+              {
+                "set": "c_mood",
+                "expr": "c_in ? clamp(c_mood + 8, 0, 100) : c_mood"
+              },
+              {
+                "set": "d_mood",
+                "expr": "d_in ? clamp(d_mood + 8, 0, 100) : d_mood"
+              },
+              {
+                "set": "e_mood",
+                "expr": "e_in ? clamp(e_mood + 8, 0, 100) : e_mood"
+              },
+              {
+                "set": "f_mood",
+                "expr": "f_in ? clamp(f_mood + 8, 0, 100) : f_mood"
+              },
+              {
+                "set": "g_mood",
+                "expr": "g_in ? clamp(g_mood + 8, 0, 100) : g_mood"
+              },
+              {
+                "set": "h_mood",
+                "expr": "h_in ? clamp(h_mood + 8, 0, 100) : h_mood"
+              },
+              {
+                "set": "it_cake",
+                "expr": "min(it_cake + 1, 9)"
+              },
+              {
+                "set": "location",
+                "expr": "party_on != \"\" ? \"휴게실\" : location"
+              },
+              {
+                "set": "party_pic",
+                "expr": "party_why"
+              }
+            ],
+            "inject": "[생일 파티] 문을 열자 불이 켜지고 식구들이 매니저를 맞는다 — 몰래 구운 케이크에 촛불이 켜져 있다. 사람마다 그 사람다운 축하를 그려라. 촛불을 끌지, 무엇을 빌지는 유저에게 맡긴다."
+          },
+          {
+            "label": "🤫 못 들은 척 그냥 지나간다 (모두 기분 +8 · 케이크)",
+            "effects": [
+              {
+                "set": "a_mood",
+                "expr": "a_in ? clamp(a_mood + 8, 0, 100) : a_mood"
+              },
+              {
+                "set": "b_mood",
+                "expr": "b_in ? clamp(b_mood + 8, 0, 100) : b_mood"
+              },
+              {
+                "set": "c_mood",
+                "expr": "c_in ? clamp(c_mood + 8, 0, 100) : c_mood"
+              },
+              {
+                "set": "d_mood",
+                "expr": "d_in ? clamp(d_mood + 8, 0, 100) : d_mood"
+              },
+              {
+                "set": "e_mood",
+                "expr": "e_in ? clamp(e_mood + 8, 0, 100) : e_mood"
+              },
+              {
+                "set": "f_mood",
+                "expr": "f_in ? clamp(f_mood + 8, 0, 100) : f_mood"
+              },
+              {
+                "set": "g_mood",
+                "expr": "g_in ? clamp(g_mood + 8, 0, 100) : g_mood"
+              },
+              {
+                "set": "h_mood",
+                "expr": "h_in ? clamp(h_mood + 8, 0, 100) : h_mood"
+              },
+              {
+                "set": "it_cake",
+                "expr": "min(it_cake + 1, 9)"
+              },
+              {
+                "set": "location",
+                "expr": "party_on != \"\" ? \"휴게실\" : location"
+              },
+              {
+                "set": "party_pic",
+                "expr": "party_why"
+              }
+            ],
+            "inject": "[생일 파티] 매니저가 못 들은 척 지나가자, 참다못한 식구들이 휴게실 문을 벌컥 열고 뛰어나와 매니저를 끌고 들어간다 — 몰래 구운 케이크에 촛불이 켜져 있다. 사람마다 그 사람다운 축하를 그려라. 촛불을 끌지, 무엇을 빌지는 유저에게 맡긴다."
+          }
+        ]
+      },
+      {
+        "id": "party",
+        "when": "party_due and not my_due and (party_call or (hour >= 18 and party_at))",
+        "timeout": 3,
+        "effects": [
+          {
+            "set": "party_day",
+            "expr": "today_key"
+          },
+          {
+            "set": "party_on",
+            "expr": "party_star"
+          },
+          {
+            "set": "party_why",
+            "expr": "party_name"
+          }
+        ],
+        "notify": "저녁, 휴게실에 식구들이 모였다. 오늘은 {party_name} — 주인공은 {party_star}.",
+        "choices": [
+          {
+            "label": "🎂 생일 케이크에 촛불을 켠다 (주인공 기분 +18 · 친밀도 +6 · 모두 기분 +6)",
+            "when": "party_on != \"\" and it_bcake > 0",
+            "effects": [
+              {
+                "set": "it_bcake",
+                "expr": "it_bcake - 1"
+              },
+              {
+                "set": "cakes",
+                "expr": "cakes + 1"
+              },
+              {
+                "set": "a_mood",
+                "expr": "a_in ? clamp(a_mood + 6 + ((a_in and has(party_on, \"아즈키\")) ? 12 : 0), 0, 100) : a_mood"
+              },
+              {
+                "set": "a_int",
+                "expr": "(a_in and has(party_on, \"아즈키\")) ? min(a_int + 6, 100) : a_int"
+              },
+              {
+                "set": "b_mood",
+                "expr": "b_in ? clamp(b_mood + 6 + ((b_in and has(party_on, \"카나타\")) ? 12 : 0), 0, 100) : b_mood"
+              },
+              {
+                "set": "b_int",
+                "expr": "(b_in and has(party_on, \"카나타\")) ? min(b_int + 6, 100) : b_int"
+              },
+              {
+                "set": "c_mood",
+                "expr": "c_in ? clamp(c_mood + 6 + ((c_in and has(party_on, \"아쿠아\")) ? 12 : 0), 0, 100) : c_mood"
+              },
+              {
+                "set": "c_int",
+                "expr": "(c_in and has(party_on, \"아쿠아\")) ? min(c_int + 6, 100) : c_int"
+              },
+              {
+                "set": "d_mood",
+                "expr": "d_in ? clamp(d_mood + 6 + ((d_in and has(party_on, \"초텐쨩\")) ? 12 : 0), 0, 100) : d_mood"
+              },
+              {
+                "set": "d_int",
+                "expr": "(d_in and has(party_on, \"초텐쨩\")) ? min(d_int + 6, 100) : d_int"
+              },
+              {
+                "set": "e_mood",
+                "expr": "e_in ? clamp(e_mood + 6 + ((e_in and has(party_on, \"슈엔\")) ? 12 : 0), 0, 100) : e_mood"
+              },
+              {
+                "set": "e_int",
+                "expr": "(e_in and has(party_on, \"슈엔\")) ? min(e_int + 6, 100) : e_int"
+              },
+              {
+                "set": "f_mood",
+                "expr": "f_in ? clamp(f_mood + 6 + ((f_in and has(party_on, \"푸리나\")) ? 12 : 0), 0, 100) : f_mood"
+              },
+              {
+                "set": "f_int",
+                "expr": "(f_in and has(party_on, \"푸리나\")) ? min(f_int + 6, 100) : f_int"
+              },
+              {
+                "set": "g_mood",
+                "expr": "g_in ? clamp(g_mood + 6 + ((g_in and has(party_on, \"반디\")) ? 12 : 0), 0, 100) : g_mood"
+              },
+              {
+                "set": "g_int",
+                "expr": "(g_in and has(party_on, \"반디\")) ? min(g_int + 6, 100) : g_int"
+              },
+              {
+                "set": "h_mood",
+                "expr": "h_in ? clamp(h_mood + 6 + ((h_in and has(party_on, \"카멜리아\")) ? 12 : 0), 0, 100) : h_mood"
+              },
+              {
+                "set": "h_int",
+                "expr": "(h_in and has(party_on, \"카멜리아\")) ? min(h_int + 6, 100) : h_int"
+              },
+              {
+                "set": "location",
+                "expr": "party_on != \"\" ? \"휴게실\" : location"
+              },
+              {
+                "set": "party_pic",
+                "expr": "party_why"
+              }
+            ],
+            "inject": "[생일 파티] 매니저가 주문해 둔 생일 케이크를 내오고, 불을 끄고 촛불을 켰다 — {party_why}이다. 주인공({party_on})이 촛불을 끄는 순간을 그려라. 무엇을 빌었는지는 그 사람답게, 끝내 말해 주지 않아도 된다. 식구들도 한마디씩 한다."
+          },
+          {
+            "label": "🍲 케이크 없이 저녁상을 차린다 (20cr · 주인공 기분 +9 · 친밀도 +3 · 모두 기분 +3)",
+            "when": "party_on != \"\" and credits >= 20",
+            "effects": [
+              {
+                "set": "credits",
+                "expr": "credits - 20"
+              },
+              {
+                "set": "wk_gift",
+                "expr": "wk_gift + 20"
+              },
+              {
+                "set": "a_mood",
+                "expr": "a_in ? clamp(a_mood + 3 + ((a_in and has(party_on, \"아즈키\")) ? 6 : 0), 0, 100) : a_mood"
+              },
+              {
+                "set": "a_int",
+                "expr": "(a_in and has(party_on, \"아즈키\")) ? min(a_int + 3, 100) : a_int"
+              },
+              {
+                "set": "b_mood",
+                "expr": "b_in ? clamp(b_mood + 3 + ((b_in and has(party_on, \"카나타\")) ? 6 : 0), 0, 100) : b_mood"
+              },
+              {
+                "set": "b_int",
+                "expr": "(b_in and has(party_on, \"카나타\")) ? min(b_int + 3, 100) : b_int"
+              },
+              {
+                "set": "c_mood",
+                "expr": "c_in ? clamp(c_mood + 3 + ((c_in and has(party_on, \"아쿠아\")) ? 6 : 0), 0, 100) : c_mood"
+              },
+              {
+                "set": "c_int",
+                "expr": "(c_in and has(party_on, \"아쿠아\")) ? min(c_int + 3, 100) : c_int"
+              },
+              {
+                "set": "d_mood",
+                "expr": "d_in ? clamp(d_mood + 3 + ((d_in and has(party_on, \"초텐쨩\")) ? 6 : 0), 0, 100) : d_mood"
+              },
+              {
+                "set": "d_int",
+                "expr": "(d_in and has(party_on, \"초텐쨩\")) ? min(d_int + 3, 100) : d_int"
+              },
+              {
+                "set": "e_mood",
+                "expr": "e_in ? clamp(e_mood + 3 + ((e_in and has(party_on, \"슈엔\")) ? 6 : 0), 0, 100) : e_mood"
+              },
+              {
+                "set": "e_int",
+                "expr": "(e_in and has(party_on, \"슈엔\")) ? min(e_int + 3, 100) : e_int"
+              },
+              {
+                "set": "f_mood",
+                "expr": "f_in ? clamp(f_mood + 3 + ((f_in and has(party_on, \"푸리나\")) ? 6 : 0), 0, 100) : f_mood"
+              },
+              {
+                "set": "f_int",
+                "expr": "(f_in and has(party_on, \"푸리나\")) ? min(f_int + 3, 100) : f_int"
+              },
+              {
+                "set": "g_mood",
+                "expr": "g_in ? clamp(g_mood + 3 + ((g_in and has(party_on, \"반디\")) ? 6 : 0), 0, 100) : g_mood"
+              },
+              {
+                "set": "g_int",
+                "expr": "(g_in and has(party_on, \"반디\")) ? min(g_int + 3, 100) : g_int"
+              },
+              {
+                "set": "h_mood",
+                "expr": "h_in ? clamp(h_mood + 3 + ((h_in and has(party_on, \"카멜리아\")) ? 6 : 0), 0, 100) : h_mood"
+              },
+              {
+                "set": "h_int",
+                "expr": "(h_in and has(party_on, \"카멜리아\")) ? min(h_int + 3, 100) : h_int"
+              },
+              {
+                "set": "location",
+                "expr": "party_on != \"\" ? \"휴게실\" : location"
+              },
+              {
+                "set": "party_pic",
+                "expr": "party_why"
+              }
+            ],
+            "inject": "[생일 파티] 케이크는 없지만 상을 넉넉히 차렸다 — {party_why}이다. 주인공({party_on})이 좋아하는 것이 상에 오르고, 다 같이 둘러앉아 축하한다."
+          },
+          {
+            "label": "🙂 둘러앉아 말로만 축하한다 (모두 기분 +2)",
+            "effects": [
+              {
+                "set": "a_mood",
+                "expr": "a_in ? clamp(a_mood + (party_on != \"\" ? 2 : 0), 0, 100) : a_mood"
+              },
+              {
+                "set": "b_mood",
+                "expr": "b_in ? clamp(b_mood + (party_on != \"\" ? 2 : 0), 0, 100) : b_mood"
+              },
+              {
+                "set": "c_mood",
+                "expr": "c_in ? clamp(c_mood + (party_on != \"\" ? 2 : 0), 0, 100) : c_mood"
+              },
+              {
+                "set": "d_mood",
+                "expr": "d_in ? clamp(d_mood + (party_on != \"\" ? 2 : 0), 0, 100) : d_mood"
+              },
+              {
+                "set": "e_mood",
+                "expr": "e_in ? clamp(e_mood + (party_on != \"\" ? 2 : 0), 0, 100) : e_mood"
+              },
+              {
+                "set": "f_mood",
+                "expr": "f_in ? clamp(f_mood + (party_on != \"\" ? 2 : 0), 0, 100) : f_mood"
+              },
+              {
+                "set": "g_mood",
+                "expr": "g_in ? clamp(g_mood + (party_on != \"\" ? 2 : 0), 0, 100) : g_mood"
+              },
+              {
+                "set": "h_mood",
+                "expr": "h_in ? clamp(h_mood + (party_on != \"\" ? 2 : 0), 0, 100) : h_mood"
+              },
+              {
+                "set": "location",
+                "expr": "party_on != \"\" ? \"휴게실\" : location"
+              }
+            ],
+            "inject": "[생일 파티] 차린 것은 없어도 다 같이 둘러앉아 축하했다 — {party_why}이다. 조촐한 자리다."
+          }
+        ]
       },
       {
         "id": "wx_rain_in",
@@ -29454,6 +30052,11 @@
       "id": "morn_with",
       "when": "morn_with != \"\"",
       "text": "[같이 맞은 아침] 어젯밤 찾아온 사람이 아직 곁에 있다. {(morn_with == \"아즈키\" ? \"아즈키가 먼저 깨어 장부 대신 매니저의 잠든 얼굴을 보고 있다. 들키자 첫 일정은 삼십 분 뒤로 미뤘다고 말한다.\" : (morn_with == \"카나타\" ? \"카나타가 이불을 둘둘 말고 콧노래를 부르다 들킨다. 일어나자마자 오늘 할 일을 다 말해 버리고 스스로 웃는다.\" : (morn_with == \"아쿠아\" ? \"아쿠아가 매니저의 팔을 베고 아직 잔다. 깨우면 오 분만을 세 번 말하고, 아침은 꼭 같이 먹어야 한다고 우긴다.\" : (morn_with == \"초텐쨩\" ? \"초텐쨩이 이불 속에서 오늘은 둘 다 쉬자고 흥정한다. 안 되는 줄 알면서도 조금만 더 있자며 소매를 쥔다.\" : (morn_with == \"슈엔\" ? \"슈엔이 먼저 일어나 이불을 반듯이 덮어 주고 있다. 눈이 마주치자 늦잠이라고 쏘아붙이면서도 손은 안 뗀다.\" : (morn_with == \"푸리나\" ? \"푸리나가 머리가 엉망인 채 이불을 망토처럼 두른다. 거창한 아침 인사를 하려다 하품에 지고 그냥 잘 잤느냐고 묻는다.\" : (morn_with == \"반디\" ? \"반디가 커튼을 조금만 열고 빛이 드는 자리를 같이 본다. 평범한 아침이라서 기쁘다고 작게 말한다.\" : (morn_with == \"카멜리아\" ? \"카멜리아가 매니저의 어깨에 턱을 괴고 먼저 깨어 있다. 일어나는 건 마음대로지만 보내 줄지는 제 마음이라고 한다.\" : \"\"))))))))} 아침 장면은 그 방에서 시작한다."
+    },
+    {
+      "id": "partying",
+      "when": "party_pic != \"\" and location == \"휴게실\"",
+      "text": "[파티 중] 휴게실에서 다 같이 {party_why}을 축하하고 있다. 언제 끝낼지는 유저가 정한다. 아직 그날 밤이다."
     },
     {
       "id": "kin_news",

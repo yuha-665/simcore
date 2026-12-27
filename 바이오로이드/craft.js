@@ -8,7 +8,7 @@ const T = require('./numbers');
 const Q = JSON.stringify, C = T.craft, NONE = '비움', VATS = C.vats.slice(1).map((_, i) => i + 1);
 const MADE = Object.entries(C.goods).map(([name, x]) => ({ name, ...x, v: `made_${x.v}` }));
 const pick = (x, f, other) => MADE.reduceRight((rest, m) => `(${x} == ${Q(m.name)} ? ${f(m)} : ${rest})`, String(other));
-/** 되는 것만 가운뎃점으로 잇기 — 앞에 하나라도 있으면 점을 찍는다(앞의 글을 다시 적으면 식이 줄마다 두 배로 불어난다) */
+/** 되는 것만 가운뎃점으로 잇기(birth.js도 쓴다) — 앞에 하나라도 있으면 점을 찍는다(앞의 글을 다시 적으면 식이 줄마다 두 배로 불어난다) */
 const join = (list) => list.map(([when, say], i) => `(${when} ? ${i ? `(${list.slice(0, i).map((x) => `(${x[0]})`).join(' or ')} ? " · " : "") + ` : ''}${say} : "")`).join(' + ');
 
 /** @param h { int, enm, Q1, SUN, goods: { 품목: { v, val, unit } }, orderStock(주문 품목 재고 변수) } */
@@ -104,4 +104,4 @@ function buildCraft({ int, enm, Q1, SUN, goods }) {
     line: '{upg_craft > 0 ? " · 가공실 " + craft_now : ""}', stock: '{craft_say != "" ? " / 가공품: " + craft_say : ""}{craft_out != "" ? " / 오늘 아침 가공실에서 나온 것: " + craft_out : ""}' };
 }
 
-module.exports = { buildCraft, MADE, VATS };
+module.exports = { buildCraft, MADE, VATS, join };

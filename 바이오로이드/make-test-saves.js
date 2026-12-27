@@ -96,7 +96,7 @@ const CASES = [
   // 지옥의 마지막 일요일 — 102주째. 빚 4,200cr가 남았고 돈은 있다. [남는 돈 모두 갚기] 한 번이면 증명서가 나오고 지옥 업적이 이어서 뜬다. 업적 앱에서는 난이도 묶음을 본다
   ...(S.vars.some((v) => v.id === 'e_in') ? [{ file: '20-지옥-마지막-빚', day: 713, woke: true, earned: true, vars: { ...LIVING, ...STOCK, ...NEWS, ...TOWN(3), difficulty: '지옥', debt: 4200, interest_paid: true, late: 0, feed: 90, credits: 9600, wk_start: 9600, fame: 260, b_in: true, c_in: true, d_in: true, e_in: true, b_job: '꿀', c_job: '식수', d_job: '연료', a_bond: 3, a_int: 64, b_bond: 2, b_int: 82, c_bond: 2, c_int: 74, d_bond: 1, d_int: 66, e_bond: 2, e_int: 91,
       upg_kitchen: 3, upg_field: 3, upg_ranch: 2, upg_refine: 3, upg_quarters: 2, upg_store: 3, upg_tank: 2, weather: '맑음', temp: 9, calm_days: 61, fine_days: 40, rent_run: 97, trip_days: 60, up_best: 1640, hit_spoil: true, hit_pipe: true, hit_rumor: true, ...sk('a', { milk: 140, honey: 31 }), ...sk('b', { honey: 128 }), ...sk('c', { water: 96 }) },
-    want: (go) => { const p = go.inst(go.state, 'pay_all'), w = engine.earn(S, p, 'panel').map((x) => x.id), V = SC.require('achieve').achView(S, go.state), g = V.items.filter((x) => x.group === '난이도'); return { ok: p.vars.debt === 0 && ['debt_free', 'hell_top', 'hell_years', 'own_feet'].every((x) => w.includes(x)) && w.length === 4 && V.total === 55 && !g.some((x) => x.state === 'got'), say: `${go.look(go.state, 'week')}주차 · 다 갚으면 ${w.join(' · ')} · 업적 ${V.got} / ${V.total}` }; } }] : []),
+    want: (go) => { const p = go.inst(go.state, 'pay_all'), w = engine.earn(S, p, 'panel').map((x) => x.id), V = SC.require('achieve').achView(S, go.state), g = V.items.filter((x) => x.group === '난이도'); return { ok: p.vars.debt === 0 && ['debt_free', 'hell_top', 'hell_years', 'own_feet'].every((x) => w.includes(x)) && w.length === 4 && V.total === 56 && !g.some((x) => x.state === 'got'), say: `${go.look(go.state, 'week')}주차 · 다 갚으면 ${w.join(' · ')} · 업적 ${V.got} / ${V.total}` }; } }] : []),
   // 인연 — 단계가 다른 네 사람. 아즈키는 첫 장면(낯섦 → 친숙), 카나타는 마지막 장면(연모 → 상애)을 바로 할 수 있다. 아쿠아 · 초텐쨩은 차는 중
   ...(S.vars.some((v) => v.id === 'd_in') ? [{ file: '21-인연', day: 43, woke: true, vars: { ...LIVING, ...NEWS, feed: 60, credits: 2400, wk_start: 2400, b_in: true, c_in: true, d_in: true, b_job: '꿀', c_job: '식수', d_job: '연료', weather: '맑음', temp: 21, a_int: 100, b_int: 100, b_bond: 3, c_int: 45, c_bond: 2, d_int: 82, d_bond: 1, a_mood: 78, b_mood: 84, c_mood: 70, d_mood: 66, it_pudding: 2, it_cookie: 1 },
     want: (go) => { const B = SC.require('bond'), run = (id) => { const s = JSON.parse(JSON.stringify(go.state)), r = B.askBond(S, s, id); const m = engine.sendPhase(S, s, { rng: seededRng('save', 3) }).state, o = engine.outputPhase(S, m, {}, {}, { rng: seededRng('save', 4) }).state; return r.armed ? [go.look(o, 'bond_' + id), (o.papers.now || []).some((x) => x.look === 'bond')] : r.blocked; }, a = run('a'), b = run('b'), c = run('c'); return { ok: a[0] === '친숙' && a[1] && b[0] === '상애' && b[1] && typeof c === 'string', say: `아즈키 → ${a[0]} · 카나타 → ${b[0]} · 아쿠아 ${c}` }; } }] : []),
@@ -156,6 +156,18 @@ const CASES = [
         want: (go) => { const a = pick(go, 0), b = pick(go, 1); return { ok: a.v.liquor === 5 && a.v.liquor_val === 210 && b.v.credits === 1880, say: `따면 특급 술 ${a.v.liquor}병 · 팔면 ${b.v.credits}cr` }; } },
     ];
   })() : []),
+  // 생일의 저녁 (birth.js) — 카나타의 100일 전날(상점에서 케이크를 시킬 수 있다)과 내 생일 아침
+  ...(S.vars.some((v) => v.id === 'c_in') ? (() => {
+    const THREE = { ...LIVING, ...NEWS, feed: 60, credits: 900, wk_start: 900, b_in: true, c_in: true, b_job: '꿀', c_job: '식수', order_good: '식수', order_left: 40, order_weeks: 2, interest_paid: true, weather: '맑음', temp: 23, a_bond: 1, a_int: 40, b_bond: 2, b_int: 35, c_int: 60 };
+    const step = (st, id) => { const s = JSON.parse(JSON.stringify(st)); if (id) Object.assign(s, engine.toggleAction(S, s, id).state); const m = engine.sendPhase(S, s, { rng: seededRng('save', 11) }); return { p: m.promptBlock, mid: m.state, st: engine.outputPhase(S, m.state, {}, {}, { rng: seededRng('save', 12) }).state }; };
+    const picked = (st, i) => { const s = JSON.parse(JSON.stringify(st)); s.meta.pendingChoicePick = i; return step(s); }, day = (go, st) => go.look(st, 'month') + '/' + go.look(st, 'dom') + ' ' + go.look(st, 'clock');
+    return [
+      { file: '38-백일-전날', day: 112, woke: true, born: { b: '2187-4-15' }, vars: { ...THREE },
+        want: (go) => { const s = JSON.parse(JSON.stringify(go.state)), buy = applyUpgrade(S, s, 'way_bcake'); Object.assign(s.vars, buy.changes || {}); const a = step(s, 'sleep').st, b = step(a, 'sleep').st, c = picked(b, 0); return { ok: buy.ok && go.look(a, 'party_star') === '카나타' && a.vars.it_bcake === 1 && day(go, b) === day(go, a).replace('07:00', '19:00') && b.meta.pendingChoice?.id === 'party' && c.st.vars.cakes === 1 && c.mid.papers.now.some((x) => x.id === 'party_photo'), say: `케이크 ${buy.changes?.credits}cr → ${day(go, a)} ${go.look(a, 'party_name')} → 마감하면 ${day(go, b)} ${b.vars.location} → 촛불을 켜면 카나타 친밀도 ${b.vars.b_int} → ${c.st.vars.b_int}` }; } },
+      { file: '39-내-생일', day: 116, woke: true, vars: { ...THREE, my_birth: '07-27', a_birth: '2186-1-1' },
+        want: (go) => { const a = step(go.state).st, b = step(a, 'sleep').st, c = picked(b, 0).st; return { ok: go.look(go.state, 'my_due') && a.meta.pendingNotifies.some((x) => x.includes('모르는 척')) && b.meta.pendingChoice?.id === 'my_day' && c.vars.it_cake === 1 && c.vars.location === '휴게실', say: `${day(go, go.state)} → 마감하면 ${day(go, b)} 휴게실 문 앞 → 열면 ${c.vars.party_why}` }; } },
+    ];
+  })() : []),
   // 가공실 (craft.js) — 넣어 보는 일요일, 내일 아침 다 되는 금요일
   ...(S.vars.some((v) => v.id === 'c_in') ? (() => {
     const THREE = { ...LIVING, ...NEWS, feed: 60, credits: 5000, wk_start: 5000, b_in: true, c_in: true, b_job: '꿀', c_job: '술', order_good: '식수', order_left: 40, order_weeks: 2, interest_paid: true, weather: '맑음', temp: 21, upg_craft: 1, upg_store: 1 };
@@ -179,7 +191,7 @@ const CASES = [
 
 const J2 = (x) => JSON.stringify(x || []);
 const known = new Set(S.vars.map((v) => v.id));
-function build({ day, hour = 7, vars, choice, woke, earned }) {
+function build({ day, hour = 7, vars, choice, woke, earned, born = {} }) {
   const st = engine.initState(S);
   st.meta.setupDone = true;
   const lost = Object.keys(vars).filter((k) => !known.has(k));
@@ -188,7 +200,7 @@ function build({ day, hour = 7, vars, choice, woke, earned }) {
   Object.assign(st.vars, { begun: true, debt0: st.vars.debt, a_apt: '없음', a_birth: '2187-4-1', location: '숙소', feed: 10 }, vars);
   if (woke) {   // 벌써 같이 지내던 식구 — 태어난 날을 고르게 나눠 적는다(4월 15일부터)
     const more = S.schedule.crew.map((c) => c.id).filter((id) => id !== 'a' && st.vars[`${id}_in`]), T0 = SC.require('time'), zero = st.vars[EPOCH_KEY];
-    more.forEach((id, i) => { const c = T0.calendarOf(zero + Math.round(14 + (day - 21) * i / more.length) * 1440); st.vars[`${id}_birth`] = `${c.y}-${c.m}-${c.d}`; });
+    more.forEach((id, i) => { const c = T0.calendarOf(zero + Math.round(14 + (day - 21) * i / more.length) * 1440); st.vars[`${id}_birth`] = born[id] || `${c.y}-${c.m}-${c.d}`; });
   }
   st.vars[EPOCH_KEY] += (day + 1) * 1440 + (hour - 8) * 60;   // 시작은 4월 1일 08:00
   if (woke) for (const e of S.rules.events) if (/_wake$/.test(e.id) || (/^(town|rank)_/.test(e.id) && SC.require('expr').evaluate(e.when, engine.makeLookup(S, st.vars), null))) st.meta.firedOnce[e.id] = true;   // 마을이 달라진 소식과 새 등급도 벌써 들은 것으로

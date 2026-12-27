@@ -980,10 +980,45 @@ console.log('━━ 📅 한 해 — 축제 · 휴일 · 생일 ━━');
     const two = (a, b) => a[0] === b[0] * 2 && a[1] === b[1] * 2;
     return [two(birth, plain) && two(bd2, plain) && two(x, plain) && two(mask, plain) && J(mask2) === J(bath) && ch[0] === ch0[0] * 2 && ch[2] === true && !ch0[2] && J(je) === J(plain), J([plain, birth, bd2, x, mask, mask2, bath, ch, ch0, je])];
   });
-  check('답례의 날 — 초콜릿을 받은 사람만 갚는다. 매니저 생일은 그해 한 번, 안 적으면 없다', () => {
-    const r = wake(Q, 2188, 3, 14, { a_choco: true, a_int: 30 }), r0 = wake(Q, 2188, 3, 14, { a_int: 30 }), m = wake(Q, 2187, 8, 9, { my_birth: '08-09', a_mood: 40 }), m2 = turn(Q, m).state, none = wake(Q, 2187, 8, 9, { a_mood: 40 });
-    const g = [r.vars.a_int, r.vars.it_cookie, r.vars.a_choco, said(r, '답례'), r0.vars.a_int, said(r0, '답례'), said(m, '매니저의 생일'), m.vars.it_cake, m2.vars.it_cake, said(none, '생일')];
-    return [J(g) === J([30 + Y.reply, 1, false, true, 30, false, true, 1, 1, false]), J(g)];
+  // ═══ 🎂 생일과 100일의 저녁 — birth.js ═══
+  const old2 = (st) => { st.meta.firedOnce = { ...st.meta.firedOnce, b_wake: true }; return st; };   // 카나타는 벌써 깨어나 있던 식구
+  const BP = Y.party, today = (st) => Math.floor(st.vars.time_epoch / 1440), hundred = (v = {}) => turn(TWO, old2(on(TWO, 2187, 7, 9, { a_mood: 50, b_in: true, b_mood: 50, b_int: 30, b_birth: '2187-4-1', a_birth: '2186-1-1', ...v })), { arm: ['sleep'] }).state, step = (st, opt) => turn(TWO, st, opt), sees = (st) => engine.pendingChoiceEvent(TWO, st)?.id || '';
+  check('생일의 저녁 — 아침에 알리고, 하루 마감을 누르면 그날 저녁 7시 휴게실로 가서 파티부터. 케이크를 켜면 주인공이 더 받고 사진이 나온다. 다시 누르면 잔다', () => {
+    const m = hundred({ it_bcake: 1 }), a = step(m, { arm: ['sleep'] }), n1 = `${PEOPLE[1].name}`, c = pickN(TWO, a.state, 1), v = c.state.vars, z = step(c.state, { arm: ['sleep'] }).state, photo = (c.state.papers.now || []).find((x) => x.id === 'party_photo');
+    const g = [said(m, '식구가 된 지 100일이다 — 저녁에 휴게실'), today(a.state) === today(m), when(TWO, a.state).slice(1), a.state.vars.location, sees(a.state), a.send.promptBlock.includes('[아직 잠들지 않았다]') && a.send.promptBlock.includes(n1), v.it_bcake, v.b_mood - a.state.vars.b_mood, v.b_int - a.state.vars.b_int, v.a_mood - a.state.vars.a_mood, v.cakes, photo?.title, c.send.promptBlock.includes(`주인공(${n1})`) && c.send.promptBlock.includes('[파티 중]'), today(z) - today(m), z.vars.party_on, sees(z), sees(step(z, {}).state)];
+    return [J(g) === J([true, true, '19:00', '휴게실', 'party', true, 0, BP.cake.star.mood + BP.cake.all, BP.cake.star.int, BP.cake.all, 1, iga2(n1) + ' 식구가 된 지 100일', true, 1, '', '', '']), J(g)];
+  });
+  check('생일의 저녁 — 케이크가 없으면 그 줄이 잠기고 저녁상은 돈이 든다. 안 고르면 말로만. 고르기 전에 날이 바뀌면 아무에게도 안 간다', () => {
+    const m = step(hundred(), { arm: ['sleep'] }).state, no = pickN(TWO, m, 1).no, t = pickN(TWO, m, 2).state.vars; let w = m; for (let i = 0; i < 3; i++) w = step(w, {}).state;
+    const late = step(m, { arm: ['sleep'] }).state; let x = late; for (let i = 0; i < 3; i++) x = step(x, {}).state;
+    const g = [!!no, m.vars.credits - t.credits, t.wk_gift - m.vars.wk_gift, t.b_mood - m.vars.b_mood, t.b_int - m.vars.b_int, w.vars.b_mood - m.vars.b_mood, w.vars.b_int - m.vars.b_int, today(late) - today(m), x.vars.a_mood - late.vars.a_mood, x.vars.location === late.vars.location];
+    return [J(g) === J([true, BP.table.cost, BP.table.cost, BP.table.star.mood + BP.table.all, BP.table.star.int, BP.word, 0, 1, 0, true]), J(g)];
+  });
+  check('생일의 저녁 — 저녁이 되면 저절로도 열린다. 밀브룩에 나가 있으면 기다리고, 둘이 같은 날이면 둘 다 주인공. 빨리 가기는 그날 못 건너뛴다', () => {
+    const eve = (v) => step(old2(on(TWO, 2187, 7, 10, { b_in: true, b_birth: '2187-4-1', a_birth: '2186-1-1', dawn_day: '2187-7-10', time_epoch: epoch(2187, 7, 10, 18), location: '부엌', ...v })), {}).state;
+    const both = pickN(TWO, eve({ a_birth: '2187-4-1', it_bcake: 1, a_int: 10, b_int: 10 }), 1).state.vars, m = hundred(), ff = engine.armFastForward(TWO, m, true), run = engine.sendPhase(TWO, engine.armFastForward(TWO, old2(on(TWO, 2187, 7, 9, { b_in: true, feed: 90, b_birth: '2187-4-1', a_birth: '2186-1-1', a_cond: 90, b_cond: 90 })), true).state, { rng: seededRng('ff', 7) }).state;
+    const g = [sees(eve({})), sees(eve({ location: '마을 중심가' })), sees(eve({ time_epoch: epoch(2187, 7, 10, 15) })), both.party_on, both.a_int, both.b_int, ff.armed, String(ff.blocked).includes('생일 파티'), today(run) - dayNo(2187, 7, 9)];
+    return [J(g) === J(['party', '', '', `${PEOPLE[0].name} · ${PEOPLE[1].name}`, 10 + BP.cake.star.int, 10 + BP.cake.star.int, false, true, 1]), J(g)];
+  });
+  check('내 생일 — 아침엔 다들 모르는 척, 저녁에 휴게실 문 앞. 어느 쪽을 골라도 파티가 열리고 그해 한 번이다', () => {
+    const m = wake(Q, 2187, 8, 9, { my_birth: '08-09', a_mood: 40, a_birth: '2186-1-1' }), a = turn(Q, m, { arm: ['sleep'] }), one = pickN(Q, a.state, 1), two = pickN(Q, a.state, 2), z = turn(Q, one.state, { arm: ['sleep'] }).state, none = wake(Q, 2187, 8, 9, { a_mood: 40, a_birth: '2186-1-1' });
+    const g = [said(m, '모르는 척한다'), said(m, '케이크'), a.send.promptBlock.includes('그 문 앞에 서는 데까지만'), a.state.vars.location, engine.pendingChoiceEvent(Q, a.state)?.id, ...[one, two].flatMap((r) => [r.state.vars.a_mood - a.state.vars.a_mood, r.state.vars.it_cake, r.state.vars.location, (r.state.papers.now || []).some((x) => x.id === 'party_photo' && x.title === '매니저의 생일')]), today(z) - today(m), said(none, '생일')];
+    return [J(g) === J([true, false, true, '숙소', 'my_day', Y.mine, 1, '휴게실', true, Y.mine, 1, '휴게실', true, 1, false]), J(g)];
+  });
+  check('생일 케이크 — 이레 앞부터 하루 전까지만 판다. 이튿날 아침에 오고, 건네는 물건에는 없다. 화면이 까닭과 남은 날을 말한다', () => {
+    const P2 = SC.require('party'), at = (m, d, v = {}) => old2(on(TWO, 2187, m, d, { b_in: true, credits: 500, b_birth: '2187-4-1', a_birth: '2186-1-1', ...v })), can = (st) => P2.applyUpgrade(TWO, st, 'way_bcake').ok, C1 = T.shop.cake;
+    const s = at(7, 9), r = P2.applyUpgrade(TWO, s, 'way_bcake'), got = step(withVars(s, r.changes), { arm: ['sleep'] }).state, scr = screen(TWO, s, 'mail'), far = screen(TWO, at(6, 20), 'mail');
+    const g = [can(at(7, 2)), can(at(7, 3)), can(s), can(at(7, 10)), can(at(7, 5, { it_bcake: C1.keep })), 500 - r.changes.credits, got.vars.it_bcake, got.vars.parcel.trim(), scr.includes(`곧 축하할 식구: ${PEOPLE[1].name}`), far.includes('앞둔 이레 동안만 판다'), screen(TWO, s).includes('오늘 시키면 생일 케이크가'), screen(TWO, got).includes('저녁에 휴게실에서 모인다. 생일 케이크도 있다'), ITEMS.some((x) => x.name === C1.name)];
+    return [J(g) === J([false, true, true, false, false, C1.cost, 1, C1.name + ' 1개', true, true, true, true, false]), J(g)];
+  });
+  check('글 — 생일 글에 나이나 아이 이야기가 없다', () => {
+    const t = J([S.rules.events.filter((e) => ['birth_dawn', 'my_day', 'party'].includes(e.id)), S.directives.filter((x) => x.id === 'partying'), S.actions.find((a) => a.id === 'sleep').detours[0]]), hit = ['아이들', '어린이', '돌잔치', '백일잔치', '몇 살', '살이 됐', '한 살', '나이'].filter((w) => t.includes(w));
+    return [!hit.length, hit.join()];
+  });
+  check('답례의 날 — 초콜릿을 받은 사람만 갚는다', () => {
+    const r = wake(Q, 2188, 3, 14, { a_choco: true, a_int: 30 }), r0 = wake(Q, 2188, 3, 14, { a_int: 30 });
+    const g = [r.vars.a_int, r.vars.it_cookie, r.vars.a_choco, said(r, '답례'), r0.vars.a_int, said(r0, '답례')];
+    return [J(g) === J([30 + Y.reply, 1, false, true, 30, false]), J(g)];
   });
   check('메인 AI — 오늘과 이레 안의 일이 현황에 실린다. 합류 전인 사람의 생일은 이름도 안 나간다', () => {
     const line = (st) => (turn(TWO, st).send.promptBlock || '').split('\n').find((l) => l.startsWith('달력:')) || '';
@@ -1002,17 +1037,19 @@ console.log('━━ 📅 한 해 — 축제 · 휴일 · 생일 ━━');
     return [J(g) === J([['morning:온달절'], [], ['morning:수확제'], ['morning:결산의 밤', 'year:섹터 7 정제소'], [], [2187, 9, 13, '목']]), J(g)];
   });
   check('한 해를 통째로 — 366밤을 넘겨도 막히지 않고, 값이 범위 안이고, 휴일이 스무 번 온다', () => {
-    let s = turn(Q, arrive(Q)).state, off = 0, fest = 0; const wrong = [], kinds = {};
+    let s = turn(Q, arrive(Q)).state, off = 0, fest = 0, parties = 0; const wrong = [], kinds = {};
     for (let i = 0; i < 366; i++) {
       s = withVars(s, { feed: 60, credits: Math.max(s.vars.credits, 3000), a_cond: Math.max(s.vars.a_cond, 40) });
       const pick = s.meta.pendingChoice ? pickN(Q, s, 1).state : null; if (pick) s = pick; if (s.vars.fest) fest++;
       const pay = canDo(Q, s, 'pay_interest') ? ['pay_interest', 'sleep'] : ['sleep'];
-      s = turn(Q, s, { arm: pay }).state; if (s.vars.a_did === '휴일') off++; kinds[s.vars.a_did] = (kinds[s.vars.a_did] || 0) + 1;
+      const at0 = today(s); s = turn(Q, s, { arm: pay }).state;
+      if (today(s) === at0) { parties++; s = turn(Q, pickN(Q, s, 2).state, { arm: ['sleep'] }).state; }   // 생일과 100일 — 파티부터
+      if (s.vars.a_did === '휴일') off++; kinds[s.vars.a_did] = (kinds[s.vars.a_did] || 0) + 1;
       for (const v of Q.vars) { const x = s.vars[v.id]; if (v.type === 'int' && (!Number.isFinite(x) || x < v.min || x > v.max)) wrong.push(`${v.id}=${x}`); }
       if ((s.meta.failLines || []).length) wrong.push(J(s.meta.failLines).slice(0, 120));
     }
     const c = dateOf(Math.floor(s.vars.time_epoch / 1440));
-    return [!wrong.length && off === 20 && fest === 8 && c.y === 2188 && c.m === 4 && c.d === 1 && s.vars.day_seen !== '', wrong.slice(0, 4).join(' ') || J([off, fest, [c.y, c.m, c.d], kinds])];
+    return [!wrong.length && off === 20 && fest === 8 && parties === 1 && c.y === 2188 && c.m === 4 && c.d === 1 && s.vars.day_seen !== '', wrong.slice(0, 4).join(' ') || J([off, fest, parties, [c.y, c.m, c.d], kinds])];
   });
   check('글 — 날마다 화면 글과 AI 글이 있고, 나이나 아이 이야기가 없다. 이름표가 안 겹친다', () => {
     const t = J([S.calendar, S.rules.events.filter((e) => /^(fest|big|my|reply)_/.test(e.id))]), hit = ['아이들', '어린이', '돌잔치', '백일잔치', '몇 살', '살이 됐', '@P'].filter((w) => t.includes(w)), miss = YEAR.filter((d) => !d.note || !d.tell || !d.icon).map((d) => d.id), long = YEAR.filter((d) => d.note.length > 60).map((d) => d.id);
@@ -1204,7 +1241,7 @@ console.log('━━ 📋 시세 · 납품 주문 ━━');
     let s = turn(N, fresh(N), {}).state; const wrong = [], months = [], orders = [], feasts = []; let ups = new Set();
     for (let d = 0; d < 420; d++) {
       const was = s, day = look(N, s, 'weekday'), m0 = look(N, s, 'month');
-      s = turn(N, withVars(s, live), { arm: ['sleep'] }).state;
+      s = turn(N, withVars(s, live), { arm: ['sleep'] }).state; if (look(N, s, 'weekday') === day) s = turn(N, s, { arm: ['sleep'] }).state;   // 생일의 저녁 — 다시 눌러야 잔다
       const changed = s.vars.market !== was.vars.market, ordered = s.vars.order_weeks > was.vars.order_weeks;
       if ((changed || ordered) && day !== '일') wrong.push(`${day} 밤에 바뀜`);
       if (was.vars.market_next !== '—') { if (day !== '일' || s.vars.market !== was.vars.market_next) wrong.push('시세 예고와 다름'); months.push(m0); ups.add(s.vars.market); }
@@ -1917,7 +1954,7 @@ console.log('━━ 📡 라이브 방송 ━━');
   const ALL_IN = Object.fromEntries(PEOPLE.map((p) => [`${p.id}_in`, true])), UPG = Object.fromEntries(S.vars.filter((v) => /^upg_/.test(v.id)).map((v) => [v.id, v.max])), A0 = PEOPLE[0].id;
   const FT = require('./feats'), DAY0 = engine.initState(S).vars.time_epoch;   // 4월 1일
   const FEAT_PROBE = {
-    first_sale: { wk_sell: 40 }, first_order: { order_good: '우유', order_left: 0, fame: 10 }, best_grade: { [`${A0}_res`]: '특급' }, full_store: { milk: 80 }, big_week: { wk_sell: 3000 }, rank_union: { fame: 100 }, rank_core: { fame: 400 }, one_max: { upg_boiler: 2 }, all_max: UPG, first_craft: { craft_n: 1 }, all_craft: Object.fromEntries(require('./craft').MADE.map((m) => [`${m.v}_ok`, true])), half_debt: { debt: 15000 }, debt_free: { debt: 0 },
+    first_sale: { wk_sell: 40 }, first_order: { order_good: '우유', order_left: 0, fame: 10 }, best_grade: { [`${A0}_res`]: '특급' }, full_store: { milk: 80 }, big_week: { wk_sell: 3000 }, rank_union: { fame: 100 }, rank_core: { fame: 400 }, one_max: { upg_boiler: 2 }, candle: { cakes: 1 }, all_max: UPG, first_craft: { craft_n: 1 }, all_craft: Object.fromEntries(require('./craft').MADE.map((m) => [`${m.v}_ok`, true])), half_debt: { debt: 15000 }, debt_free: { debt: 0 },
     first_date: { dates: 1 }, knock: { knocks: 1 }, peace: { peaces: 1 }, taster: { cookoffs: 1 }, umpire: { duels: 3 }, promise: { pledges: 1 }, two: { b_in: true }, four: { b_in: true, c_in: true, d_in: true }, everyone: ALL_IN, first_tie: { [`${A0}_bond`]: 1 }, close_one: { [`${A0}_bond`]: 2 }, true_tie: { [`${A0}_bond`]: 4 }, close_all: { ...ALL_IN, ...Object.fromEntries(PEOPLE.map((p) => [`${p.id}_bond`, 2])) }, five_s: Object.fromEntries(['milk', 'honey', 'liquor', 'water', 'fuel'].map((g) => [`${A0}_sk_${g}`, 140])), snacks: { [`${A0}_treat`]: 1 }, calm: { calm_days: 28 },
     first_spade: { town_life: 1 }, festival: { fest: true }, first_snow: { snow_seen: 1 }, dry_quilt: { wx_ready: true, wx_told: 2 }, open_day: { open_trips: 1 }, neighbor: { town_n: 12 }, ratter: { cat: true }, all_trips: Object.fromEntries(S.vars.filter((v) => /^been_/.test(v.id)).map((v) => [v.id, true])), town_full: Object.fromEntries(S.vars.filter((v) => /^town_/.test(v.id)).map((v) => [v.id, v.max])),
     on_air: { cast_on: true }, trio: { cast_on: true, cast_with: '다 같이', b_in: true, c_in: true }, jackpot: { cast_best: 60 }, lounge: { cast_goal: 8 }, home_meal: { dish_days: 1 }, meals: { dish_days: 30 }, turkey: { upg_ranch: 3 }, stars: { went: '천문 관측소' },

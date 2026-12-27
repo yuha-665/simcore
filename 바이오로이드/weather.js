@@ -144,7 +144,7 @@ function buildWeather({ people, int, Q1, SUN, crops }) {
     },
     // 예보 화면 맨 위의 띠 둘 — 철, 큰 날씨
     bands: [
-      `<div class="wx-band {wx_title == "" ? "wx-none" : (wx_on == "" ? "wx-soon" : "")}"><b class="sct-led">{wx_title}</b><p>{(wx_on != "" ? wx_on : wx_soon) == ${Q(RAIN)} ? ${Q('비가 잦고 서늘하다. ')} + ${asText(rainHurt)} + ${byHard((h) => Q(h.wx ? `비 오는 밤마다 모두 기분 −${damp(h)}. ` : ''))} + (wx_ready ? "채비를 해 둬 기분은 안 깎인다. " : "") + "비 오는 날은 수도비가 안 든다" : ${byHard((h) => Q(h.wx ? `수도비 ${1 + W.dry.water * h.wx}배, 토요일 수확이 ${h.wx > 1 ? '거의 없다' : '절반'}. ` : '비가 거의 안 온다. '))} + (wx_wet ? "이번 주는 물을 대 뒀다. " : "") + "식수가 하나에 ${W.dry.price}cr 비싸게 팔린다"}</p></div>`,
+      `<div class="wx-band {wx_title == "" ? "wx-none" : (wx_on == "" ? "wx-soon" : "")}"><b class="sct-led">{wx_title}</b><p>{(wx_on != "" ? wx_on : wx_soon) == ${Q(RAIN)} ? ${Q('비가 잦고 서늘하다. ')} + ${asText(rainHurt)} + (wx_ready ? "채비를 해 둬 비 오는 밤에도 기분은 안 깎인다. " : ${byHard((h) => Q(h.wx ? `비 오는 밤마다 모두 기분 −${damp(h)}. ` : ''))}) + "비 오는 날은 수도비가 안 든다" : ${byHard((h) => Q(h.wx ? `수도비 ${1 + W.dry.water * h.wx}배, 토요일 수확이 ${h.wx > 1 ? '거의 없다' : '절반'}. ` : '비가 거의 안 온다. '))} + (wx_wet ? "이번 주는 물을 대 뒀다. " : "") + "식수가 하나에 ${W.dry.price}cr 비싸게 팔린다"}</p></div>`,
       `<div class="wx-band {wx_day_title == "" ? "wx-none" : (storm_on or snow_on ? "" : "wx-soon")}"><b class="sct-led">{wx_day_title}</b><p>{storm_on or storm_in > 0 ? "야외 나들이와 데이트를 못 간다. " + (${hurts} ? (storm_ready ? "단단히 해 뒀다" : (storm_on ? "" : "전날까지 단단히 해 두면 피해가 없다")) : "") : "길이 막혀 나들이를 못 가고 택배가 쉰다. " + (snow_on ? "" : ${dayName('snow_a')} + "요일 아침 것까지는 온다 — 사료를 넉넉히. ") + "연료가 이번 주 하나에 ${W.snow.price}cr 비싸게 팔린다"}</p></div>`,
     ].join(''),
     note: '<p>철 — 해마다 6월 말쯤 장마, 두 해에 한 번쯤 가뭄. 한 주 전에 알려 준다. 겨울에는 며칠씩 폭설이 온다</p>',

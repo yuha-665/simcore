@@ -73,6 +73,15 @@ const tap = (s, st, id) => E.runInstant(s, st, id).state;
   ck('리롤 — 같은 데서 다시 하면 같은 종이', J(turn(BOT, w).st.papers) === J(n.st.papers), '');
   ck('상태에 남는 크기 — 한 장에 1KB 안쪽', J(n.st.papers).length < 1024, String(J(n.st.papers).length));
 }
+// ── ⑥ 사진 (v1.68.0) ──
+{
+  const S = bot((s) => { s.papers.items.push({ id: 'trip', look: 'photo', after: ['gift'], title: '{gold}번 부두', sub: '벨과', note: '바람이 셌다', photo: { bg: '{gold > 0 ? "room" : ""}', people: [{ img: 'ann.smile.1', x: 50, y: 20, when: 'gold > 999999' }, { img: 'cat.smile.1', x: 48, y: 21 }] } }); }), v = validateSchema(S), w = (f, re, k = 'errors') => validateSchema(bot((s) => { s.papers.items = [f]; }))[k].some((e) => re.test(e.msg));
+  const d = turn(S, boot(S), { arm: ['gift'] }).st.papers.now.find((x) => x.id === 'trip'), html = V.showHtml(d, { pic: (n) => `{{raw::${n}}}` });
+  ck('사진 — 배경은 식으로 고르고, 조건이 맞는 사람만', !v.errors.length && !v.warnings.some((x) => /trip|사진/.test(x.path + x.msg)) && d.photo.bg === 'room' && d.photo.people.length === 1 && d.photo.people[0][0] === 'cat.smile.1' && /번 부두$/.test(d.title), J([v.errors, d]));
+  ck('사진 — 배경 · 얼굴 · 글 셋이 다 실리고 제 소리가 있다', html.includes('{{raw::room}}') && html.includes('{{raw::cat.smile.1}}') && ['번 부두', '벨과', '바람이 셌다'].every((x) => html.includes(x)) && V.framesOf({ cfg: M.paperConfig(S), list: [{ ...d, p: 0 }] }, {})[0].snd === 'snap' && W.render('snap').length > 5000, html.slice(0, 300));
+  ck('사진 — 배경만 있어도 나온다, photo가 없으면 오류', turn(bot((s) => { s.papers.items = [{ id: 'q', look: 'photo', after: ['gift'], title: '빈 방', photo: { bg: 'room', people: [{ img: 'ann.smile.1', when: 'gold > 999999' }] } }]; }), boot(), { arm: ['gift'] }).st.papers.now[0]?.photo?.bg === 'room' && w({ id: 'q', look: 'photo', after: ['gift'], title: '가' }, /photo가 있어야/), '');
+  const all = V.messageRules({}).join(''), lean = V.messageRules({ photo: false }).join(''); ck('사진의 CSS는 사진이 뜰 때만', all.includes('.ppr-pl{') && !/ppr-p(?:l|f|t|d|n|dk)\b|ppr-pv/.test(lean) && lean.includes('.ppr-pho') && lean.length < all.length, String(all.length - lean.length));
+}
 // ── ⑤ 그림 ──
 {
   const pops = (l) => ({ cfg: M.paperConfig(BOT), list: l }), d = tap(BOT, boot(), 'sell').papers.wait[0], c = tap(BOT, boot(BOT, { debt: 1 }), 'pay').papers.wait[0], all = [{ ...d, p: 0 }, { ...c, p: 1 }];

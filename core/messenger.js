@@ -41,7 +41,7 @@ const CAPS = {
   MSGS_PER_ROOM: 60, MSG_LEN: 300, ROOM_NAME: 20,
   IN_PER_TURN: 3, INJECT_N: 10, INJECT_LEN: 120,
   LETTER_LEN: 600, LETTER_INJECT_N: 6, LETTER_INJECT_LEN: 240,   // medium 'letter' — 한 통이 길고 통수는 적다
-  ROOMS: 40, ROOM_PEOPLE: 36, NOTICES: 80, VOICES: 4000, TITLE: 40, KEEP_ROOM: 40, KEEP_NOTICE: 20,   // 정해 둔 방 (v1.41.0)
+  ROOMS: 40, ROOM_PEOPLE: 36, NOTICES: 160, VOICES: 4000, TITLE: 40, KEEP_ROOM: 40, KEEP_NOTICE: 20,   // 정해 둔 방 (v1.41.0)
 };
 const isLetter = (cfg) => cfg?.medium === 'letter';
 /** 한 통 길이 상한 — 문자 300 / 편지 600 */
@@ -72,6 +72,7 @@ function msgrConfig(schema) {
     notesVar: typeof m.notesVar === 'string' && m.notesVar ? m.notesVar : null,
     firstChance: (typeof m.firstChance === 'number' && m.firstChance >= 0 && m.firstChance <= 1)
       ? m.firstChance : DEFAULTS.firstChance,
+    firstGap: Number.isInteger(m.firstGap) && m.firstGap > 0 ? Math.min(60, m.firstGap) : 0,   // 어느 방에서든 톡이 오간 뒤 이만큼은 쉰다 (v1.67.0) — 가까운 사람이 여럿이어도 안 쏟아지게
     cooldown: Number.isInteger(m.cooldown) && m.cooldown >= 0 && m.cooldown <= 20
       ? m.cooldown : DEFAULTS.cooldown,
     medium: m.medium === 'letter' ? 'letter' : 'text',
@@ -116,6 +117,7 @@ function reader(schema, state) {
     yes: (when) => { if (!when) return true; try { return truthy(evaluate(when, look(), null)); } catch { return false; } },
     val: (expr) => { try { return evaluate(String(expr), look(), null); } catch { return null; } },
     say: (tpl) => (typeof tpl === 'string' && tpl ? String(E().renderTemplate(tpl, look())).trim() : ''),
+    tie: (name) => require('./bond').tieOf(schema, state, name, (t) => String(E().renderTemplate(t, look())).trim()),   // 관계 단계 (v1.67.0)
   };
 }
 const appMode = (cfg) => !!cfg && (cfg.rooms.length > 0 || cfg.carry);
@@ -374,14 +376,15 @@ function hash01(...parts) {
 }
 
 /** 이번 턴 선톡이 뜰 방 — 쿨다운 지난 방 중 확률에 든 것 하나 (턴당 최대 1방). null 가능 */
-function firstContactRoom(cfg, state, ok = () => true) {
+function firstContactRoom(cfg, state, ok = () => true, times = () => 1) {
   const msgr = state?.msgr;
   if (!msgr?.rooms?.length || !cfg.firstChance) return null;
   const turn = state?.meta?.turn ?? 0;
+  if (cfg.firstGap && msgr.rooms.some((r) => r.kind !== 'notice' && r.lastIn != null && turn - r.lastIn < cfg.firstGap)) return null;
   const hits = msgr.rooms.filter(ok)
     .filter((r) => r.lastIn == null || (turn - r.lastIn) >= cfg.cooldown)
-    .map((r) => ({ r, h: hash01('first', turn, r.id, r.name) }))
-    .filter((x) => x.h < cfg.firstChance)
+    .map((r) => ({ r, h: hash01('first', turn, r.id, r.name), c: cfg.firstChance * times(r) }))   // times — 가까운 사람일수록 자주 (관계 단계, v1.67.0)
+    .filter((x) => x.h < x.c)
     .sort((a, b) => a.h - b.h);
   return hits.length ? hits[0].r : null;
 }
@@ -394,7 +397,7 @@ function peopleLines(cfg, room, rd, persona = '') {
   const { here, away } = whoIsIn(cfg, room, rd), out = [], long = Math.max(160, Math.min(500, Math.floor(CAPS.VOICES / Math.max(1, here.length))));   // 여덟까지는 500자씩, 더 모이면 나눠 갖는다
   if (cfg.context) out.push(rd.say(cfg.context));
   for (const name of here) {
-    const p = cfg.people[name] || {}, bits = [p.voice && !String(persona).includes(cut(p.voice, 40)) && `말투와 성격: ${cut(p.voice, long)}`, p.now && `지금: ${rd.say(p.now)}`].filter(Boolean);
+    const p = cfg.people[name] || {}, bits = [p.voice && !String(persona).includes(cut(p.voice, 40)) && `말투와 성격: ${cut(p.voice, long)}`, p.now && `지금: ${rd.say(p.now)}`, rd.tie(name) && `유저와의 사이: ${rd.tie(name)}`].filter(Boolean);
     if (bits.length) out.push(`◆ ${name} — ${bits.join(' / ')}`);
   }
   if (away.length) out.push(`지금 답할 수 없는 사람(답장에 넣지 마라): ${away.map((a) => `${a.name} — ${a.say}`).join(', ')}`);
@@ -407,7 +410,7 @@ function auxSpec(schema, state, makeLookup) {
   if (!cfg) return '';
   if (!msgrOpen(cfg, schema, state.vars, makeLookup)) return '';
   const rd = reader(schema, state);
-  const room = firstContactRoom(cfg, state, (r) => !r.hidden && r.kind !== 'notice' && (!appMode(cfg) || whoIsIn(cfg, r, rd).here.length > 0));
+  const room = firstContactRoom(cfg, state, (r) => !r.hidden && r.kind !== 'notice' && (!appMode(cfg) || whoIsIn(cfg, r, rd).here.length > 0), (r) => (r.members?.length === 1 ? require('./bond').firstTimes(schema, state, r.members[0]) : 1));
   if (!room) return '';
   const who = appMode(cfg) ? whoIsIn(cfg, room, rd).here : room.members, about = peopleLines(cfg, room, rd);
   if (isLetter(cfg)) {

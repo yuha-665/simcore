@@ -1,5 +1,5 @@
 'use strict';
-// 랜덤 사건 — 종류 · 나오는 때 · 고르는 사건. 숫자(효과 · 드문 정도)는 numbers.js의 events. schema.js가 부른다.
+// 공장 · 날씨 · 마을의 랜덤 사건 — 종류 · 나오는 때 · 고르는 사건. 숫자(효과 · 드문 정도)는 numbers.js의 events. schema.js가 부른다. 사람 사이의 일은 folk.js가 따로 센다.
 // 사건을 더하려면: numbers.js의 events에 한 줄 → 여기 표에 한 줄 → tycoon-vars.js의 PROBE(그 사건이 나올 수 있는 상태)에 한 줄.
 //
 // - 평균 일주일에 한 번(게이지, schema.js rules). 종류가 늘어도 횟수는 안 는다 — 나올 수 있는 것끼리 weight로 나눈다.
@@ -10,12 +10,11 @@
 const T = require('./numbers'), { onlyIf } = require('./level'), { hit, upSale } = require('./feats');   // 업적의 셈
 const X = T.events, HELL = onlyIf((h) => h.bad > 0);   // 나쁜 일이 더 끼는 난이도(지옥)
 
-/** @param h { people, lead, iga, openAt(장소) → 조건식, goods: { 품목: { v, val } } } */
-function buildEvents({ people, lead, iga, openAt, goods }) {
+/** @param h { people, iga, openAt(장소) → 조건식, goods: { 품목: { v, val } } } */
+function buildEvents({ people, iga, openAt, goods }) {
   const add = (v, n, hi) => `clamp(${v} + ${n}, 0, ${hi})`;
   /** 식구 모두 — 합류 전인 사람은 그대로 */
   const all = (what, n) => people.map((p) => ({ set: `${p.id}_${what}`, expr: `${p.id}_in ? ${add(`${p.id}_${what}`, n, 100)} : ${p.id}_${what}` }));
-  const one = (p, what, n) => ({ set: `${p.id}_${what}`, expr: add(`${p.id}_${what}`, n, 100) });
   const lose = (v, n) => ({ set: v, expr: `max(${v} - ${n}, 0)` });
   /** 돈이 오가면 정산서에도 — 줄 이름은 schema.js의 BOOK */
   const cash = (n, line = 'etc') => [{ set: 'credits', expr: `credits ${n < 0 ? '-' : '+'} ${Math.abs(n)}` }, { set: `wk_${line}`, expr: `wk_${line} + ${line === 'etc' ? `(${n})` : Math.abs(n)}` }];
@@ -31,10 +30,9 @@ function buildEvents({ people, lead, iga, openAt, goods }) {
     ev('blackout', { omen: '형광등이 평소보다 자주 깜빡인다.',
       notify: '배전반 차단기가 내려가 있었다 — 탱크 순환 펌프가 한동안 멈춰 있었다.',
       effects: [lose('power', X.blackout.power)] }),
-    // 첫 사람(start_who)은 늘 식구다. 알림 글에는 자리표시자를 못 써서 사람마다 한 줄
-    ...people.map((p) => ({ ...ev('tank_alert', { when: `start_who == "${p.name}"`, omen: '배양조 모니터의 그래프가 가끔 튄다.',
-      notify: `배양조 모니터에 이상 신호가 떴다 — ${iga(p.name)} 하루 종일 기운이 없었다.`,
-      effects: [lose(`${p.id}_cond`, X.tank_alert.cond)] }), id: p === lead ? 'tank_alert' : `${p.id}_tank_alert` })),
+    // 첫 사람(start_who)은 늘 식구다
+    ev('tank_alert', { omen: '배양조 모니터의 그래프가 가끔 튄다.', notify: '배양조 모니터에 이상 신호가 떴다 — {start_who:이/가} 하루 종일 기운이 없었다.',
+      effects: people.map((p) => ({ set: `${p.id}_cond`, expr: `start_who == "${p.name}" ? max(${p.id}_cond - ${X.tank_alert.cond}, 0) : ${p.id}_cond` })) }),
     ev('mice', { when: `bean + beet + veg >= ${X.mice.from}`, omen: '밤이면 창고 벽 안쪽에서 사각거리는 소리가 난다.',
       notify: '창고에 쥐가 들었다 — 재료 자루마다 귀퉁이가 갉혀 있고, 사료 포대에도 구멍이 났다.',
       effects: [...['bean', 'beet', 'veg'].map((v) => lose(v, X.mice.food)), lose('feed', X.mice.feed)] }),
@@ -78,23 +76,6 @@ function buildEvents({ people, lead, iga, openAt, goods }) {
         { label: `✋ 정중히 거절한다 (모두 기분 +${X.researcher.trust})`, effects: all('mood', X.researcher.trust),
           inject: '[연구원] 측정 제안을 거절했다 — 연구원은 명함만 남기고 돌아갔다. 식구들은 내심 마음을 놓은 눈치다.' },
       ] }),
-    // ── 사람 ── 누구에게나. 그 사람만의 사건은 시트가 온 뒤 lead의 들꽃처럼 따로 더한다
-    ev('azki_gift', { when: `${lead.id}_in and ${lead.id}_int >= 30`,
-      notify: `${iga(lead.name)} 밭 가장자리에서 꺾어 온 들꽃을 관리 사무실 책상에 놓아 두었다.`,
-      effects: [one(lead, 'int', X.azki_gift.int)] }),
-    ...people.flatMap((p) => [
-      { ...ev('nightmare', { when: `${p.id}_in and ${p.id}_mood < ${X.nightmare.under}`,
-        notify: `${iga(p.name)} 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.`,
-        effects: [one(p, 'cond', -X.nightmare.cond), one(p, 'int', X.nightmare.int)] }), id: `${p.id}_nightmare` },
-      { ...ev('catalog', { when: `${p.id}_in and ${p.id}_int >= ${X.catalog.from} and credits >= ${X.catalog.cost}`,
-        notify: `${iga(p.name)} 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.`,
-        effects: [], timeout: TIMEOUT, choices: [
-          { label: `🎁 사 준다 (${X.catalog.cost}cr · ${p.name} 기분 +${X.catalog.mood})`, when: `credits >= ${X.catalog.cost}`, effects: [...cash(-X.catalog.cost, 'gift'), one(p, 'mood', X.catalog.mood)],
-            inject: `[카탈로그] ${iga(p.name)} 접어 둔 물건을 주문해 선물했다. 무엇인지는 ${p.name}에게 어울리는 소박한 것으로 정한다.` },
-          { label: '📖 모른 척 다음으로 미룬다', effects: [],
-            inject: `[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — ${p.name}에게 따로 말하지는 않았다.` },
-        ] }), id: `${p.id}_catalog` },
-    ]),
     // ── 👹 지옥에만 ── 고를 것 없이 당한다. 상하는 것은 창고에서 제일 값나가는 품목 하나
     ...Object.entries(goods).map(([j, g]) => { const worth = Object.values(goods).map((x) => `${x.v}_worth`), X0 = X.hell_spoil; return { ...ev('hell_spoil', { when: `(${HELL}) and ${g.v}_worth >= ${X0.from} and ${g.v}_worth == max(${worth.join(', ')})`, omen: '창고 안쪽 벽에 물기가 번져 있다.',
       notify: `창고 한쪽에 습기가 차 쌓아 둔 ${iga(j)} 상했다 — 못 쓰게 된 것을 골라 내다 버렸다. 셋에 하나꼴이다.`,

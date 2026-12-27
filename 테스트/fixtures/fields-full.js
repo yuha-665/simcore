@@ -20,7 +20,7 @@ const MAIN = {
   actions: [
     { id: 'sell', label: '🥛 팔기', instant: true, when: 'milk > 0', inject: '우유를 팔았다.', effects: [{ set: 'gold', expr: 'gold + milk * price' }, { set: 'milk', expr: '0' }] },
     { id: 'shop_go', label: '🛒 장보기', effects: [{ set: 'gold', expr: 'gold - 10' }] },
-    { id: 'night', label: '🌙 하루 마감', dayClose: true, effects: [{ set: 'skip_min', expr: '1440' }] },
+    { id: 'night', label: '🌙 하루 마감', dayClose: true, effects: [{ set: 'skip_min', expr: '1440' }], detours: [{ when: 'gold < 0', effects: [{ set: 'gold', expr: '0' }], inject: '빚쟁이가 문을 두드렸다. 남은 돈 {gold}원' }] },
     { id: 'live_end', label: '⏹ 방송 끝', instant: true, effects: [{ set: 'live_on', expr: 'false' }] },
     { id: 'easy', label: '🌱 쉬움', instant: true, when: 'not started and elapsed == 0', effects: [{ set: 'gold', expr: '500' }] },
   ],
@@ -31,7 +31,7 @@ const MAIN = {
   schedule: { label: '이번 주', icon: '🗓️', settleDay: '일', restWord: '쉼', off: 'gold > 99999', restDays: { '1일': ['토'], '2일': ['수', '토'] },
     crew: [{ id: 'ann', label: '앤', job: 'job_ann', rest: 'rest_ann', when: 'here', info: '기분 {mood}' }],
     fastForward: { label: '건너뛰기', days: ['월', '화', '수'], confirm: '정말 건너뛸까요?', stopWhen: 'milk > 900', stopLabel: '우유 {milk}', report: ['milk', 'gold'], guide: '짧게 몰아 써라.' } },
-  vn: { on: true, layout: 'center', read: 'click', stagePct: 55, sideW: 30, statusPct: 40, buttonsPct: 12, figPct: 90, names: { ann: '앤', bell: '벨' }, actions: ['night'], css: '.sim-vn-box{color:#fff}',
+  vn: { on: true, layout: 'center', read: 'click', stagePct: 55, sideW: 30, statusPct: 40, buttonsPct: 12, figPct: 90, leave: true, names: { ann: '앤', bell: '벨' }, actions: ['night'], css: '.sim-vn-box{color:#fff}',
     bg: { pattern: 'bg.{place}.{time}.{weather}', placeVar: 'place', places: { 부엌: 'kitchen', 마당: [{ word: 'yard_new', when: 'week > 4' }, { word: 'yard', when: 'true' }] }, times: [{ word: 'night', when: 'hour >= 20 or hour < 5' }, { word: 'day', when: 'true' }],
       weatherVar: 'weather', weather: { 맑음: 'clear', 비: 'rain' }, fallback: { time: ['day'], weather: ['clear'] } },
     fx: { breathe: true, enter: true, drift: true, power: 1.2, mood: { pop: ['surprised'], shake: ['angry'], close: ['smile'], sink: ['sad'] }, sound: { se_pop: ['surprised'] }, sky: [{ fx: 'rain', when: 'weather == "비"' }], indoor: ['부엌'] },
@@ -42,7 +42,7 @@ const MAIN = {
       goal: { label: '새 마이크', have: 'subs', need: '800', unit: '원', end: 'ribbon', effects: [{ set: 'subs', expr: 'subs + 1' }] } },
     gift: { when: 'tip > 0', amount: 'tip', unit: '원', effects: [{ set: 'tip', expr: '0' }] },
     send: { as: 'viewer', name: '새벽반', chat: true, give: { var: 'coin', amounts: [100, 500], unit: '코인', into: 'given', effects: [{ set: 'mood', expr: 'mood + 1' }] } } },
-  messenger: { label: '톡', icon: '💬', firstChance: 0.04, cooldown: 20, when: 'here', medium: 'text', guide: '짧게, 반말로', css: '.scm-x{color:#fff}', context: '지금 {place}', carry: 'day', notesVar: 'friends',
+  messenger: { label: '톡', icon: '💬', firstChance: 0.04, cooldown: 20, firstGap: 5, when: 'here', medium: 'text', guide: '짧게, 반말로', css: '.scm-x{color:#fff}', context: '지금 {place}', carry: 'day', notesVar: 'friends',
     rooms: [{ id: 'ann', label: '앤', icon: '🐄', sub: '{place}', members: [{ name: '앤', when: 'here' }], when: 'here' }, { id: 'news', label: '알림', notice: true }],
     notices: [{ id: 'rent', room: 'news', from: '은행', when: 'due == 1', key: 'week', title: '이자', text: '이자를 낼 날이에요. 지금 {gold}원', go: 'book', quiet: true }],
     people: { 앤: { voice: '느긋한 반말', now: '{place}에 있다', status: '{place}', away: { when: 'live_on', say: '방송 중' }, onTalk: [{ set: 'mood', expr: 'mood + 1' }] } } },
@@ -80,6 +80,12 @@ FEAT.papers = { on: true, maker: '우유 가게', sound: true, items: [
   { id: 'bill', look: 'receipt', after: [ACT], when: 'gold >= 0', title: '정산', sub: '{date}', rows: [{ label: '돈', value: '{was_gold}', when: 'gold > 0' }, { line: true }, { label: '비누', value: '{soap}' }], total: { label: '지금', value: '{gold}' }, bars: [{ label: '전', have: 'was_gold', show: '{was_gold}', when: 'gold > 0' }], stamp: [{ text: '흑자', when: 'gold > was_gold', tone: 'red' }, { text: '적자', tone: 'blue' }], badge: [{ text: '최고', when: 'gold > 9000' }], note: '끝' },
   { id: 'crate', look: 'box', after: [ACT], title: '송장', icon: '🥛', gauge: { have: 'soap', need: '5' } },
   { id: 'deed', look: 'cert', when: 'gold > 99999', title: '증명서', text: '글', amount: '1000', more: '끝', sign: '은행', seal: '말소', stamp: [{ text: '완납' }], old: { title: '차용증', text: '글', amount: '1000', more: '담보', sign: '은행' }, photo: { bg: 'room', note: '우리', max: 3, people: [{ img: 'ann.smile.1', x: 50, y: 20, when: 'soap > 0', by: 'soap' }] } }] };
+// 관계 단계의 칸 전부 (v1.67.0)
+FEAT.vars = [...FEAT.vars, { id: 'ann_love', label: '앤의 마음', type: 'int', init: 0, min: 0, max: 50 }, { id: 'ann_bond', label: '앤 단계', type: 'int', init: 0, min: 0, max: 2, quiet: true }];
+FEAT.bonds = { on: true, label: '인연', icon: '💞', top: 50, perDay: 5, ready: 'gold >= 0', guide: '손님과의 사이다', scene: '{name}이 가게 뒤로 부른다', sound: true, mark: true,
+  stages: [{ name: '낯섦', note: '손님과 주인', manner: '용건만 말한다' }, { name: '친숙', note: '농담한다', opens: '톡이 온다', manner: '먼저 안부를 묻는다 {gold}', first: 2 }, { name: '연모' }],
+  people: [{ id: 'ann', name: '앤', value: 'ann_love', stage: 'ann_bond', when: 'gold >= 0', ready: 'gold >= 0', img: 'ann.smile.1', x: 50, y: 20, manners: ['무뚝뚝하다'], scenes: ['우유 두 잔을 꺼낸다'] }] };
+FEAT.party.tabs.push({ id: 'bonds', label: '인연', icon: '💞', panel: 'bonds' });
 // 일력 · 한 해의 날의 칸 전부 (v1.65.0)
 FEAT.papers.items.push({ id: 'morning', look: 'day', when: 'day_id != ""', key: 'day_id', title: '{day_name}', sub: '{day_note}', icon: '🌾', ink: 'red', fall: 'leaf', lamps: 'day_kind == "festival"' });
 FEAT.vars = [...FEAT.vars, { id: 'my_day', label: '내 생일', type: 'text', init: '04-05', quiet: true }, { id: 'born', label: '태어난 날', type: 'text', init: '2026-03-20', quiet: true }];

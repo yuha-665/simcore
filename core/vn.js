@@ -9,6 +9,7 @@
 
 const { evaluate, truthy } = require('./expr');
 const bgmMod = require('./bgm');   // 배경음악 (v1.46.0)
+const { exitPlan, narration, TURN_RE } = require('./exits');
 const { findAnchor, packChars, resolveInPack, stripImgExt } = require('./assets');
 const { timeConfig, EPOCH_KEY, MIN_PER_DAY } = require('./time');
 
@@ -66,11 +67,15 @@ function vnConfig(schema) {
       ...(isObj(b.fallback) ? { fallback: Object.fromEntries(['time', 'weather'].map((k) => [k, Array.isArray(b.fallback[k]) ? b.fallback[k].filter(filled).map((x) => x.trim()) : []])) } : {}),
     },
     ...(read !== 'scroll' ? { read } : {}), ...(isObj(v.fx) ? { fx: fxConfig(v.fx) } : {}), ...(bgmMod.tuneList(v.bgm).length ? { bgm: bgmMod.tuneList(v.bgm) } : {}),
+    ...(v.leave === false ? { leave: false } : {}),   // 떠난 사람 내려보내기 (v1.69.0) — 기본 켬
     ...(filled(v.css) ? { css: v.css } : {}), ...(isObj(v.names) ? { names: { ...v.names } } : {}),
     ...(Array.isArray(v.actions) ? { actions: v.actions.filter(filled) } : {}),
-    ...(isObj(schema.stream) && schema.stream.on === true ? { cast: true, ...(filled(schema.stream.css) ? { castCss: schema.stream.css } : {}), ...(isObj(schema.stream.fx) ? { castFx: require('./castfx').fxConfig(schema.stream) } : {}) } : {}), ...(require('./achieve').achConfig(schema)?.sound || require('./papers').paperConfig(schema)?.sound ? { achSound: true } : {}),   // 라이브 방송 (v1.42.0) · 업적 소리 (v1.63.0 — 켜고 끄는 단추를 세우려고)
+    ...(isObj(schema.stream) && schema.stream.on === true ? { cast: true, ...(filled(schema.stream.css) ? { castCss: schema.stream.css } : {}), ...(isObj(schema.stream.fx) ? { castFx: require('./castfx').fxConfig(schema.stream) } : {}) } : {}), ...(require('./achieve').achConfig(schema)?.sound || require('./papers').paperConfig(schema)?.sound ? { achSound: true } : {}), ...(require('./bond').bondConfig(schema)?.mark ? { ties: true } : {}), ...(asksOf(schema) ? { ask: true } : {}),   // 라이브 방송 (v1.42.0) · 업적 소리 (v1.63.0 — 켜고 끄는 단추를 세우려고)
   };
 }
+
+/** 갈림길이 있는 봇인가 (v1.71.0) — 없으면 대사창의 선택지 자리도 CSS도 안 싣는다 */
+const asksOf = (schema) => [...(schema.rules?.events || []), ...(schema.rules?.randomEvents?.table || [])].some((e) => Array.isArray(e?.choices) && e.choices.length) || !!require('./choice').liveConfig(schema);
 
 /** 움직임 (v1.37.0, vn.fx) — 켠 것만. 없는 봇은 가만히 선 그림 그대로다 */
 const powerOk = (p) => typeof p === 'number' && p >= VN_POWER[0] && p <= VN_POWER[1];
@@ -135,6 +140,7 @@ function validateVn(schema, { varsById, exprIds, mapNames, hasHour, packCount, e
   }
   if (v.layout != null && !VN_LAYOUTS.includes(v.layout)) err(`${P}.layout`, `배치는 ${VN_LAYOUTS.join(' · ')} 중 하나예요`);
   if (v.read != null && !VN_READS.includes(v.read)) err(`${P}.read`, `읽는 법은 ${VN_READS.join(' · ')} 중 하나예요`);
+  if (v.leave != null && typeof v.leave !== 'boolean') err(`${P}.leave`, 'leave는 true/false — 떠난 사람을 무대에서 내려보내기');
   if (v.css != null && typeof v.css !== 'string') err(`${P}.css`, 'css는 문자열이에요 (.sim-vn-frame 안쪽만 꾸며요)');
   if (v.names != null && (!isObj(v.names) || Object.values(v.names).some((x) => typeof x !== 'string'))) err(`${P}.names`, 'names는 { "그림 이름의 인물 낱말": "보일 이름" }이에요');
   if (v.actions != null) {
@@ -250,12 +256,18 @@ function stateScene(schema, cfg, state, { makeLookup, mapView }) {
 const CUE_RE = /^[ \t]*⟦(?:무대|stage)[ \t]*[:：][ \t]*([^⟦⟧\n]*[^⟦⟧\s])[ \t]*⟧[ \t]*$/i;
 const CUE_HOURS = { 새벽: 6, 아침: 8, 낮: 12, 저녁: 18, 밤: 22 };
 const dropCues = (t) => (typeof t === 'string' && t.includes('⟦') ? t.replace(/^[ \t]*⟦(?:무대|stage)[ \t]*[:：][^⟦⟧\n]*⟧[ \t]*\n?/gim, '').replace(/⟦(?:무대|stage)[ \t]*[:：][^⟦⟧\n]*⟧[ \t]?/gi, '') : t);
+/** 지시에서 퇴장을 떼어 낸다 (v1.69.0) — `초텐쨩 퇴장` · `퇴장 초텐쨩` · `모두 퇴장` → { spec: 나머지, out: [이름…] | null } */
+const OUT_RE = /^(?:퇴장\s*[:：]?\s*(\S.*)|(\S.*?)\s*퇴장)$/;
+function cueOuts(spec) {
+  const parts = String(spec).split('|').map((x) => x.trim()).filter(Boolean), out = parts.map((t) => OUT_RE.exec(t)).filter(Boolean).flatMap((m) => (m[1] || m[2]).split(/[,，·]/)).map((x) => x.trim()).filter(Boolean);
+  return { spec: parts.filter((t) => !OUT_RE.test(t)).join(' | '), out: out.length ? out : null };
+}
 /** 지시 하나를 얹은 상태 (사본) — 칸은 |로 나눈다: 장소 · 날씨 값 · 22시(22:30, 밤) · 변수=값. 안 적은 것은 그대로 */
 function cueState(schema, cfg, state, spec) {
   const vars = { ...state.vars }, byId = new Map((schema.vars || []).map((v) => [v?.id, v]));
   const own = (o, k) => isObj(o) && Object.prototype.hasOwnProperty.call(o, k);
   const wv = byId.get(cfg.bg.weatherVar), pv = byId.get(placeVarOf(schema)), tc = timeConfig(schema);
-  for (const t of String(spec).split('|').map((x) => x.trim()).filter(Boolean)) {
+  for (const t of cueOuts(spec).spec.split('|').map((x) => x.trim()).filter(Boolean)) {
     const set = /^([A-Za-z_]\w*)\s*=\s*(.+)$/.exec(t), clock = /^(\d{1,2})(?::(\d{2})|\s*시)$/.exec(t);
     if (set) {
       const v = byId.get(set[1]), n = Number(set[2]);
@@ -455,6 +467,37 @@ function balanceHtml(text) {
 }
 
 /**
+ * 이 글에서 누가 언제 내려가나 (v1.69.0) → { pics: Map(그림 번호 → 사람들), turns: Map(구분선 · 지시 줄의 자리 → 사람들), move: 장소 이동에서 내려갈 사람들 | null, swap: 새 장소로 바뀌는 구분선의 자리 | null }.
+ * to = 글이 시작하기 전에 이미 옮겨 간 장소(단추로 떠난 턴). 모델은 떠나는 장면부터 쓰곤 한다 — 첫 구분선 앞의 서술에는 그 장소가 없고 바로 뒤에는 있으면, 그 구분선이 도착한 자리다.
+ */
+function exitsOf(text, hits, moveEnd, names, { here = [], live = false, max = 2, to = null }) {
+  let bare = text;   // 그림 태그 자리는 빈칸으로 — 자리는 그대로
+  for (const h of hits) bare = bare.slice(0, h.start) + ' '.repeat(h.end - h.start) + bare.slice(h.end);
+  const people = [...new Set([...here, ...hits.map((h) => h.cut.who)])].map((w) => [w, String(names?.[w] || w)]).filter(([, n]) => n), events = [], at = [];
+  const put = (e, x) => { events.push(e); at.push(x); };
+  let pos = 0, fence = null, k = 0, swap = null, past = false, near = false;   // past = 첫 구분선을 지났다, near = 바로 다음 장면이다
+  for (const line of bare.split('\n')) {
+    const from = pos, end = pos + line.length, f = FENCE_RE.exec(line);
+    pos = end + 1;
+    if (fence || f) { if (!fence) fence = f[1]; else if (f && f[1][0] === fence[0] && f[1].length >= fence.length && line.trim() === f[1]) fence = null; continue; }
+    if (TURN_RE.test(line) || CUE_RE.test(line)) {
+      put({ k: 'turn' }, { line: from });
+      near = !past; past = true;
+      if (swap == null && near && to) swap = { line: from };
+      continue;
+    }
+    const said = narration(line);
+    if (said.trim() || line.trim()) put({ k: 'say', of: people.filter(([, n]) => said.includes(n)).map(([w]) => w) }, {});
+    if (to && said.includes(to)) { if (!past) to = null; else if (near && swap) swap.ok = true; }
+    for (; k < hits.length && hits[k].start <= end; k++) if (hits[k].start >= from) put({ k: 'img', who: hits[k].cut.who }, { pic: k });
+    if (moveEnd > from && moveEnd <= end) put({ k: 'turn' }, { move: true });
+  }
+  const plan = exitPlan(events, { max, here, live }), res = { pics: new Map(), turns: new Map(), move: null, swap: swap?.ok ? swap.line : null };
+  for (const [i, who] of plan) { const x = at[i]; if (x.pic != null) res.pics.set(x.pic, who); else if (x.move) res.move = who; else res.turns.set(x.line, who); }
+  return res;
+}
+
+/**
  * 본문에서 컷을 뽑고 표식 · 감싸개를 넣은 글을 돌려준다. 컷 번호 = 본문에 나온 순서 = 무대 층 번호.
  *   · 태그는 그 줄 앞의 제 블록(<div>)으로 떼어 감싼다. 봇 정규식이 태그를 <div> · <table>로 바꿔도 감싸개 안에 남는다
  *     (<p> 안이면 브라우저가 거기서 문단을 닫아 감싸개 밖으로 나오고, 무대와 글 속에 두 번 보인다).
@@ -464,9 +507,10 @@ function balanceHtml(text) {
  *     층 0은 처음부터 보이므로 그냥 두면 새 장소가 미리 보인다.
  *   · 첫 컷이 움직이거나 소리 나는 표정(wake)이고 앞에 서술이 있으면 여는 층({kind:'lead'}, 표식 없음)을 앞에 둔다 (v1.50.2) — 그림은 서술부터 서 있되,
  *     동작과 소리는 그 대사에 닿았을 때. 층 하나로 두면 스크롤이 대사에 닿아도 '그림이 바뀐 순간'이 없어 조용히 지나간다.
+ *   · 장면이 바뀌는 줄(구분선)에서 내려갈 사람이 있으면 사람만 내려가는 컷({kind:'leave'}, v1.69.0) — 바로 뒤가 그림이면 그 그림과 한 장면. 컷의 out = 그때 내려가는 사람들.
  *   · 실물에 못 맞춘 그림과 상한을 넘은 그림은 컷이 아니다 — 글 속 그림으로 남는다(무대에도 글에도 없는 그림이 안 생기게).
  */
-function extractCuts(text, packs, { anchor, assetSet, names, wake }) {
+function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null }) {
   const byStart = new Map();
   for (const { re, keys, pack } of tagPatterns(packs)) {
     for (const m of text.matchAll(re)) {
@@ -484,21 +528,29 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake }) {
     if (cut && cut.name != null) hits.push({ ...h, cut });
   }
   const at = findAnchor(text, anchor);
-  if (!hits.length && at < 0 && !/⟦(?:무대|stage)/i.test(text)) return { text, cuts: [] };
+  if (!hits.length && at < 0 && !/⟦(?:무대|stage)/i.test(text) && !exits?.here?.length) return { text, cuts: [] };
   let moveEnd = -1;
   if (at >= 0) {
     const gap = /\n[ \t]*\n/.exec(text.slice(at));
     moveEnd = text.slice(0, gap ? at + gap.index : text.length).trimEnd().length;
   }
 
+  const plan = exits ? exitsOf(text, hits, moveEnd, names, exits) : null;   // 떠난 사람 (v1.69.0)
+  hits.forEach((h, k) => { const who = plan?.pics.get(k); if (who) h.cut = { ...h.cut, out: who }; });
+
   const cuts = [], out = [];
+  let turn = null;   // 장면이 바뀌는 줄을 지났다 — 바로 다음이 그림이면 그 그림과, 글이면 사람만 내려가는 컷으로
   let gapDue = false, pos = 0, depth = 0, fence = null, moveDue = false, cue = null;
   const push = (line) => { if (gapDue && line.trim()) out.push(''); gapDue = false; out.push(line); };
   const block = (html) => { if (out.length && out[out.length - 1].trim()) out.push(''); gapDue = false; out.push(html); gapDue = true; };
   const add = (cut) => { cuts.push(cut); return markOf(cuts.length - 1); };
   /** 새 장면이 글 뒤에서 시작하면 그 앞은 시작 층 — 층 0은 처음부터 보이므로 그냥 두면 새 장소가 미리 보인다 */
   const lead = () => { if (!cuts.length && out.some((l) => l.trim())) cuts.push({ kind: 'start' }); };
-  const flushCue = () => { if (cue == null) return; lead(); const c = cue; cue = null; block(cutBlock(add({ kind: 'move', cue: c }))); };
+  const flushCue = () => { if (cue == null) return; lead(); const c = cue; cue = null; block(cutBlock(add({ kind: c.cue == null ? 'leave' : 'move', ...c }))); };
+  const flushTurn = () => { if (!turn) return; lead(); const t = turn; turn = null; block(cutBlock(add({ kind: 'leave', ...t }))); };
+  const whoIs = (n) => (/^(?:모두|전부|다)$/.test(n) ? ['*'] : [n, ...Object.keys(names || {}).filter((k) => names[k] === n)]);
+  const cueOf = (said, from) => { const c = cueOuts(said), who = [...(c.out || []).flatMap(whoIs), ...(plan?.turns.get(from) || [])]; return { ...(!c.out ? { cue: said } : c.spec ? { cue: c.spec } : {}), ...(who.length ? { out: who } : {}) }; };
+  const joined = (cut, x) => ({ ...cut, ...x, ...(cut.out && x.out ? { out: [...cut.out, ...x.out] } : {}) });
   const inline = (h) => `<div class="sim-vn-inline">${text.slice(h.start, h.end)}</div>`;
   for (const line of text.split('\n')) {
     const from = pos, to = pos + line.length;
@@ -506,7 +558,7 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake }) {
     if (moveEnd > from && moveEnd <= to) moveDue = true;
     const f = FENCE_RE.exec(line);
     if (fence || f) {
-      flushCue();
+      flushCue(); flushTurn();
       push(line);
       if (!fence) fence = f[1];
       else if (f && f[1][0] === fence[0] && f[1].length >= fence.length && line.trim() === f[1]) fence = null;
@@ -514,12 +566,16 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake }) {
     } else {
       if (cue != null && !line.trim()) continue;
       const said = depth === 0 && cuts.length < VN_MAX_CUTS - 2 ? CUE_RE.exec(line)?.[1] : null;
-      if (said) { flushCue(); cue = said; continue; }   // 무대 지시 — 다음 줄이 그림이면 그 그림과 한 장면
+      if (said) { flushCue(); flushTurn(); cue = cueOf(said, from); continue; }   // 무대 지시 — 다음 줄이 그림이면 그 그림과 한 장면
       const mine = hits.filter((h) => h.start >= from && h.end <= to);
       const boxed = depth > 0 || SOLID_RE.test(line);
       if (cue != null && line.trim()) {
-        if (mine.length && !boxed && !text.slice(from, mine[0].start).trim()) { lead(); mine[0].cut = { ...mine[0].cut, cue }; cue = null; } else flushCue();
+        if (mine.length && !boxed && !text.slice(from, mine[0].start).trim()) { lead(); mine[0].cut = joined(mine[0].cut, cue); cue = null; } else flushCue();
       }
+      if (turn && line.trim()) {
+        if (mine.length && !boxed && !text.slice(from, mine[0].start).trim()) { lead(); mine[0].cut = joined(mine[0].cut, turn); turn = null; } else flushTurn();
+      }
+      if (depth === 0 && plan && cuts.length < VN_MAX_CUTS - 2 && (plan.turns.has(from) || plan.swap === from)) turn = { ...(plan.turns.has(from) ? { out: plan.turns.get(from) } : {}), ...(plan.swap === from ? { swap: true } : {}) };
       for (const m of line.matchAll(BOX_RE)) depth = Math.max(0, depth + (m[1] ? -1 : 1));
       if (!mine.length) push(line);
       else {
@@ -556,7 +612,7 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake }) {
     if (moveDue) {
       moveDue = false;
       if (!cuts.length) cuts.push({ kind: 'start' });
-      const mark = cutBlock(add({ kind: 'move' }));
+      const mark = cutBlock(add({ kind: 'move', ...(plan?.move ? { out: plan.move } : {}) }));
       if (depth > 0) out[out.length - 1] += mark; else block(mark);
     }
   }
@@ -586,17 +642,19 @@ function vnPick(base, picks, seed, prev) {
  * 인물의 mv = 이 층이 켜질 때의 움직임: 새로 선 사람은 'in'(등장), 있던 사람의 그림이 바뀌면 'nod'(까딱), 그대로면 없음 (v1.37.0).
  * act = 그 그림의 표정 효과(컷의 act, v1.39.0). 튀기 · 흔들기는 그 층에서만, 다가오기 · 가라앉기는 그림이 그대로인 뒤 층에도 자세가 남는다(keep). dim = 화면이 어두워지는 층(가라앉은 사람의 차례).
  * max = 한 번에 서는 사람(라이브 방송이면 3, v1.42.0), stays(who) = 자리를 안 내주는 사람(방송 진행자).
- * prevChars = 앞 VN 메시지의 마지막 인물 이름들. 이 글에 그림 컷이 하나도 없을 때(생성 중 등) 이어 보인다.
+ * prevChars = 앞 VN 메시지의 마지막 인물들(이름, 또는 { who, name }). 이 글에 그림 컷이 하나도 없을 때(생성 중 등) 이어 보인다.
+ * 컷의 out(v1.69.0) = 그 컷에서 내려가는 사람들('*' = 모두). 남은 사람은 제자리를 지킨다 — 오른쪽 사람은 오른쪽(solo: 배치에 따라 가운데로), 그 순간 옮겨 서는 사람이 slip.
  */
 const POSES = ['close', 'sink'];   // 그 표정이 떠 있는 동안 남는 자세
-function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, startSky, endSky, startTune, endTune, prevChars, max = 2, stays = null }) {
+function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, startSky, endSky, startTune, endTune, prevChars, max = 2, stays = null, named = false }) {
   const pick = (i, base, prev) => (base == null ? null : vnPick(base, picks?.get(base), seedOf(n, i, base), prev));
   const start = startBg == null && startPlace == null ? { bg: endBg, place: endPlace, sky: endSky, tune: endTune } : { bg: startBg, place: startPlace, sky: startSky, tune: startTune };
   const under = (x) => ({ ...(x.sky ? { sky: x.sky } : {}), ...(x.tune ? { tune: x.tune } : {}) });
   let scene = { bg: pick(0, start.bg, null), place: start.place ?? null, ...under(start) };
   let bgBase = start.bg;
-  const seats = [];   // 자리 0 = 왼쪽, 1 = 오른쪽, 2 = 가운데(셋일 때) — { who, name, last }
-  if (!cuts.some((c) => c.kind === 'img')) for (const name of (prevChars || []).slice(0, max)) seats.push({ who: null, name, last: -1 });
+  const seats = [];   // { who, name, last, k } — 자리 k: 0 = 왼쪽, 1 = 오른쪽, 2 = 가운데(셋일 때)
+  const free = () => { let k = 0; while (seats.some((s) => s.k === k)) k++; return k; };
+  if (!cuts.some((c) => c.kind === 'img')) for (const p of (prevChars || []).slice(0, max)) seats.push({ who: null, is: p?.who, name: p?.name ?? p, last: -1, k: free() });
   let before = null, dim = false;   // 앞 층의 { 사람: 그림 }
   return (cuts.length ? cuts : [{ kind: 'start' }]).map((c, i) => {
     if (c.kind === 'move' || c.scene) {
@@ -604,16 +662,19 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
       scene = { bg: to.bg === bgBase ? scene.bg : pick(i, to.bg, null), place: to.place ?? null, ...under(to) };
       bgBase = to.bg;
     }
-    if (c.kind === 'lead') seats.push({ who: c.who, name: pick(i, c.name, null), last: i, lead: true });   // 여는 층 — 다음 층과 같은 그림, 아직 가만히 (v1.50.2)
+    let gone = false;
+    for (const s of c.out ? [...seats] : []) if (c.out.includes('*') || c.out.includes(s.who ?? s.is ?? s.name)) { seats.splice(seats.indexOf(s), 1); gone = true; if (s.act === 'sink') dim = false; }
+    if (c.kind === 'lead') seats.push({ who: c.who, name: pick(i, c.name, null), last: i, k: free(), lead: true });   // 여는 층 — 다음 층과 같은 그림, 아직 가만히 (v1.50.2)
     let se = null;   // 이 층이 켜질 때 한 번 나는 표정 소리 (v1.43.0) — 같은 표정이 이어지면 없다
     if (c.kind === 'img' && c.name != null) {
       let seat = seats.find((s) => s.who === c.who);
       if (!seat) {
-        seat = { who: c.who, name: null, last: i };
+        seat = { who: c.who, name: null, last: i, k: free() };
         if (seats.length < max) seats.push(seat);
         else {   // 가장 오래 조용한 사람과 바뀐다
           const go = seats.map((s, k) => k).filter((k) => !stays || !stays(seats[k].who));
-          seats[(go.length ? go : seats.map((s, k) => k)).reduce((a, k) => (seats[k].last < seats[a].last ? k : a))] = seat;
+          const at = (go.length ? go : seats.map((s, k) => k)).reduce((a, k) => (seats[k].last < seats[a].last ? k : a));
+          seat.k = seats[at].k; seats[at] = seat;
         }
       }
       const same = seat.base === c.name && seat.act !== undefined;   // 같은 표정이 이어진다 — 다시 하지 않는다
@@ -623,11 +684,11 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
       dim = seat.act === 'sink';
       if (!same && c.se) se = c.se;
     }
-    const pos = seats.length > 1 ? ['l', 'r', 'c'] : ['c'];
+    const lone = seats.length === 1, pos = (s) => (!lone ? ['l', 'r', 'c'][s.k] : s.k === 1 ? 'r' : 'c');
     const now = new Map(seats.map((s) => [s.who ?? s.name, s.name]));
     const mvOf = (s) => { const had = before?.get(s.who ?? s.name); return !before || had === s.name ? {} : { mv: had === undefined ? 'in' : 'nod' }; };
     const actOf = (s) => (!s.act || (s.at !== i && !POSES.includes(s.act)) ? {} : { act: s.act, ...(s.at !== i ? { keep: true } : {}) });
-    const chars = seats.map((s, k) => ({ name: s.name, pos: pos[k], ...(stays && s.who ? { who: s.who } : {}), ...mvOf(s), ...actOf(s) }));   // who는 방송에서만 — 연출이 누구의 얼굴인지 안다 (v1.62.0)
+    const chars = [...seats].sort((a, b) => a.k - b.k).map((s) => ({ name: s.name, pos: pos(s), ...(lone && s.k === 1 ? { solo: true } : {}), ...(lone && gone && before?.has(s.who ?? s.name) ? { slip: true } : {}), ...((stays || named) && s.who ? { who: s.who } : {}), ...mvOf(s), ...actOf(s) }));   // who는 방송에서만 — 연출이 누구의 얼굴인지 안다 (v1.62.0)
     before = now;
     return { ...scene, chars, ...(dim ? { dim } : {}), ...(se ? { se } : {}) };
   });
@@ -645,7 +706,7 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
 const PAGE_H = 28;  // 클릭으로 읽을 때 대사창 높이(%)
 const TAB_H = 28;   // UI 2에서 기둥 위에 붙는 손잡이 탭 높이(px)
 const NARROW_W = 640, NARROW_TOP = 76;   // 좁은 화면(폰)의 경계와, 맨 위 줄(장소 · 단추 묶음 · 손잡이)이 차지하는 높이(px)
-const SCOPE_RULE = `.sim-vn-frame{timeline-scope:--simvng,${Array.from({ length: VN_MAX_CUTS }, (_, i) => `--simvn${i}`).join(',')}}`;
+const SCOPE_RULE = `.sim-vn-frame{timeline-scope:--simvng,--simvnz,${Array.from({ length: VN_MAX_CUTS }, (_, i) => `--simvn${i}`).join(',')}}`;
 const PILL = 'padding:4px 12px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;line-height:1.5;cursor:pointer;user-select:none';
 const GLASS = 'background:rgba(14,16,24,.86);backdrop-filter:blur(3px)';
 const LINE = '1px solid rgba(255,255,255,.14)';
@@ -665,6 +726,9 @@ const BASE_RULES = [
   `.sim-vn-bg{${FILL};background-size:cover;background-position:center}`,
   `.sim-vn-ch{position:absolute;bottom:0;height:92%;width:auto;max-width:none;margin:0;transform:translateX(-50%);transition:${SLIDE}}`,
   '.sim-vn-ch-c{left:50%}', '.sim-vn-ch-l{left:30%}', '.sim-vn-ch-r{left:70%}',
+  // 옆 사람이 내려가고 혼자 남았다 (v1.69.0) — 그림은 있던 자리에서 떠올라, 옆이 사라진 뒤 가운데로 걸어온다. 처음부터 가운데서 떠오르면 바뀌는 동안 둘로 보인다
+  `.sim-vn-slip{--simvn-slip:calc(1 - var(--simvn-on));transition:left .55s ease .3s,${SLIDE}}`,
+  '.sim-vn-ch-c.sim-vn-slip{left:calc(50% - var(--simvn-slip,0) * 20%)}', '.sim-vn-ch-r.sim-vn-solo{left:calc(50% + var(--simvn-slip,0) * 20%)}',
   '.sim-vn-place{position:absolute;left:10px;top:8px;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.5);color:#fff;font-size:12px}',
   '.sim-vn-m{display:inline-block;width:0;height:1em;vertical-align:top}',
   '.sim-vn-cut{position:relative;margin:0}',   // 높이 0 — 표식은 띄워 두어 문단 사이가 안 벌어진다
@@ -702,6 +766,7 @@ function pagedRules(F, C, W, side) {
     // 새 그림은 앞 그림 위로 떠오르고, 앞 그림은 다 덮인 뒤에 사라진다 — 바뀌는 동안 어두워지지 않게
     `${P} .sim-vn-layer{animation:none;z-index:-1;--simvn-on:0;--simvn-see:hidden}`, `${P} .sim-vn-layer.sim-vn-lon{z-index:0;--simvn-on:1;--simvn-see:visible}`,
     `${P} .sim-vn-layer:not(.sim-vn-lon) .sim-vn-scene{transition:opacity 0s linear .5s,visibility .5s linear}`, `${P} .sim-vn-layer:not(.sim-vn-lon) .sim-vn-ch{transition:left .35s ease,translate 0s linear .5s,transform 0s linear .5s}`,
+    `${P} .sim-vn-layer:not(.sim-vn-lon) .sim-vn-slip{transition:left 0s linear .5s,translate 0s linear .5s,transform 0s linear .5s}`,
     // 글은 전광판처럼 점으로 먼저 켜지고 뒤따라 글자로 찬다 — 점 무늬(가운데 층)는 앞서 가는 빛(셋째 층) 안에서만 보인다
     `${body}{mask-image:linear-gradient(177deg,#000 49%,transparent 51%),radial-gradient(circle,#000 38%,transparent 55%),linear-gradient(177deg,#000 49%,transparent 51%);mask-size:100% calc(260% + 80px),3px 3px,100% calc(260% + 80px);mask-repeat:no-repeat,repeat,no-repeat;mask-composite:add,intersect;animation:simvn-type 400ms linear both}`,
     ...Array.from({ length: VN_TYPE_MAX - 1 }, (_, i) => `${P} .sim-vn-t-${i + 2}.sim-vn-at>:not(.sim-vn-cut):not(.sim-vn-who):not(.sim-vn-inline){animation-duration:${(i + 2) * VN_TYPE_STEP}ms}`),
@@ -711,6 +776,40 @@ function pagedRules(F, C, W, side) {
     `${P} .sim-vn-back{padding:4px 12px;border-radius:7px;background:rgba(255,255,255,.12);cursor:pointer}`,
     `${P} .sim-vn-more{animation:simvn-more .9s ease-in-out infinite alternate}`, `${P}.sim-vn-last .sim-vn-more{visibility:hidden}`,
     `@media (prefers-reduced-motion:reduce){${body}{animation:none!important;mask-image:none!important}${P} .sim-vn-scene{transition:none!important}${P} .sim-vn-more{animation:none}}`,
+  ];
+}
+
+/**
+ * 선택지 (v1.71.0, 유저 요청) — 전체화면에서 글을 끝까지 읽으면 미연시처럼 무대 아래에 뜬다. 상태창 안의 것은 전체화면에서 감춘다(작아서 안 보이고, 다 읽기 전에 먼저 보인다).
+ * 자리가 둘이다: 무대 아래(asks) — 눌러서 읽을 때와 기둥이 오른쪽일 때. 글 끝(askt) — 스크롤로 읽는데 글이 무대를 덮는 배치(가운데 기둥 · 좁은 화면). 거기서는 띄우면 읽던 글을 가린다.
+ * 안 보일 때는 화면 밖으로 치운다 — 투명하기만 하면 자리는 남아서, 어댑터가 좌표로 찾다가 안 보이는 것을 누른다.
+ */
+const ASK_GAP = 14;
+function askRules(cfg) {
+  const F = '.sim-vn-frame.sim-vn-full', C = `${F}.sim-vn-center`, P = `${F}.sim-vn-paged`, L = `${F}.sim-vn-live`, W = cfg.sideW, S = '.sim-vn-asks', T = '.sim-vn-askt', off = '200vh';
+  const over = `calc(var(--simvn-bot) + max(230px,${PAGE_H}%) + ${ASK_GAP}px)`, wide = `max(${W}%,min(92%,620px))`;
+  return [
+    `${S},${T}{display:none;color-scheme:only dark;--simvn-ask:1}`,
+    `${F} ${S}{position:absolute;z-index:4;left:0;bottom:4%;width:${100 - W}%;max-height:72%;box-sizing:border-box;padding:0 4%;display:flex;justify-content:center;pointer-events:none}`, `${L} ${S}{width:100%;bottom:60px}`,
+    `${C} ${S}{left:50%;width:${wide};margin-left:calc(${wide} / -2);padding:0;bottom:${over};max-height:calc(100% - ${over} - 12px)}`,
+    `${S}:empty,${T}:empty,${F}.sim-vn-hidebox ${S},${P}:not(.sim-vn-last) ${S},${C}:not(.sim-vn-paged) ${S}{display:none}`, `${C}:not(.sim-vn-paged) ${T}:not(:empty){display:block;margin-top:18px}`,
+    '.sim-vn-fin{height:1px}',
+    `.sim-vn-aq{pointer-events:auto;box-sizing:border-box;width:100%;max-width:680px;max-height:100%;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:9px;padding:13px 14px;border:${LINE};border-radius:14px;background:rgba(10,12,18,.9);backdrop-filter:blur(5px);box-shadow:0 14px 40px rgba(0,0,0,.45);color:#f2f4fb;font-size:15px;line-height:1.45;text-align:left;user-select:none;cursor:default}`,
+    `${S}>.sim-vn-aq{opacity:var(--simvn-ask);transform:translateY(calc((1 - var(--simvn-ask)) * ${off}));transition:opacity .3s ease}`, `${T}>.sim-vn-aq{max-width:none;background:rgba(255,255,255,.05);backdrop-filter:none;box-shadow:none}`,
+    '.sim-vn-aqh{display:flex;flex-direction:column;gap:3px;padding:0 4px 3px;font-size:13.5px;line-height:1.55;color:#cfd6e8}', '.sim-vn-aqh b{color:#ffdf9e;font-size:13px;letter-spacing:.04em}', '.sim-vn-aqf{padding:1px 4px 0;font-size:12.5px;line-height:1.45;color:#b4bfd8}',
+    '.sim-vn-aqi{position:relative;display:flex;align-items:center;gap:13px;min-height:46px;box-sizing:border-box;padding:8px 16px 8px 12px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(255,255,255,.07);cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}',
+    '.sim-vn-aqi.sim-hit:hover{filter:none;transform:translateX(5px);border-color:#ffdf9e;background:rgba(255,206,107,.16)}',
+    '.sim-vn-aqn{flex:none;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.12);color:#cfd6e8;font-size:12.5px;font-weight:700}',
+    '.sim-vn-aql{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}', '.sim-vn-aql>span{font-weight:700}', '.sim-vn-aql small{font-size:12.5px;line-height:1.45;color:#b4bfd8}', '.sim-vn-aqt{display:inline-block;margin-left:8px;padding:0 7px;border:1px solid rgba(255,255,255,.28);border-radius:8px;font-size:12px;font-style:normal;font-weight:400;white-space:nowrap}',
+    '.sim-vn-aqi.sim-vn-aqon.sim-vn-aqon{cursor:default;border-color:#ffb84d;background:rgba(255,184,77,.2);box-shadow:inset 0 0 0 1px #ffb84d}', '.sim-vn-aqon .sim-vn-aqn{background:#ffb84d;color:#22160a}', '.sim-vn-aqi.sim-vn-aqno{opacity:.45;cursor:default}',
+    // 언제 뜨나 — 눌러서 읽기: 마지막 쪽의 글이 다 켜진 뒤(켜지는 중에 눌러 마저 켜면 바로). 스크롤: 글 끝(fin)이 대사창에 들어오면. 스크롤이 없는 짧은 글은 처음부터
+    `${P} ${S}{animation:simvn-ask .4s cubic-bezier(.2,.8,.3,1) both}`, ...Array.from({ length: VN_TYPE_MAX - 1 }, (_, i) => `${P} .sim-vn-td-${i + 2}{animation-delay:${(i + 2) * VN_TYPE_STEP + 100}ms}`), `${P}:has(.sim-vn-at.sim-vn-done) ${S}{animation-name:simvn-ask2;animation-delay:0s}`,
+    ...['simvn-ask', 'simvn-ask2'].map((k) => `@keyframes ${k}{0%{opacity:0;transform:translateY(${off})}1%{opacity:0;transform:translateY(16px)}100%{opacity:1;transform:none}}`), '@keyframes simvn-askoff{from,to{--simvn-ask:0}}',
+    `@supports (animation-timeline: --x){${F} .sim-status .sim-choices{display:none}.sim-vn-fin{view-timeline-name:--simvnz}${F}:not(.sim-vn-paged) ${S}{animation:simvn-askoff linear backwards;animation-timeline:--simvnz;animation-range:cover 0% cover 1%}}`,
+    `@media (max-width:${NARROW_W}px){${[
+      `${F}${F.slice(13)}:not(.sim-vn-live) ${S}{left:0;width:100%;margin-left:0;padding:0 12px;bottom:${over};max-height:calc(100% - ${over} - ${NARROW_TOP + 6}px)}`,
+      `${F}:not(.sim-vn-paged):not(.sim-vn-live) ${S}{display:none}`, `${F}:not(.sim-vn-paged):not(.sim-vn-live) ${T}:not(:empty){display:block;margin-top:18px}`, '.sim-vn-aq{gap:7px;padding:10px;font-size:14.5px}', '.sim-vn-aqi{padding:7px 10px;gap:10px}'].join('')}}`,
+    '@media (prefers-reduced-motion:reduce){.sim-vn-frame .sim-vn-asks{animation-duration:.01s!important}.sim-vn-frame .sim-vn-aqi{transition:none}}',
   ];
 }
 
@@ -729,6 +828,7 @@ function narrowRules(cfg) {
     `${N}.sim-vn-paged .sim-vn-box{top:${low(230, PAGE_H)}}`,
     `${N} .sim-vn-btns{${wide};padding:8px 10px}`, `${N}.sim-vn-paged .sim-vn-pgbar{right:0}`,
     `${N} .sim-vn-ch-c{left:50%}`, `${N} .sim-vn-ch-l{left:28%}`, `${N} .sim-vn-ch-r{left:72%}`,
+    `${N} .sim-vn-ch-c.sim-vn-slip{left:calc(50% - var(--simvn-slip,0) * 22%)}`, `${N} .sim-vn-ch-r.sim-vn-solo{left:calc(50% + var(--simvn-slip,0) * 22%)}`,
     `${N} .sim-vn-hide,${N}.sim-vn-hidebox .sim-vn-hide{top:36px;right:10px;left:auto;height:32px;box-sizing:border-box;transform:none;writing-mode:horizontal-tb;padding:0 14px;border:${LINE};border-radius:9px}`,
   ].join('')}}`;
 }
@@ -749,8 +849,10 @@ function fullRules(cfg) {
     `${F} .sim-vn-stage{position:absolute;top:0;left:0;right:0;bottom:0;flex:none}`,
     `${F} .sim-vn-ch{${fig};transition:left .35s ease,${SLIDE}}`,
     `${F} .sim-vn-ch-c{left:${at(0.5)}}`, `${F} .sim-vn-ch-l{left:${at(0.28)}}`, `${F} .sim-vn-ch-r{left:${at(0.72)}}`,
-    `${C} .sim-vn-ch-c,${C} .sim-vn-ch-l{left:${side / 2}%}`, `${C} .sim-vn-ch-r{left:${100 - side / 2}%}`,
-    `${F}.sim-vn-hidebox .sim-vn-ch-c{left:50%}`, `${F}.sim-vn-hidebox .sim-vn-ch-l{left:28%}`, `${F}.sim-vn-hidebox .sim-vn-ch-r{left:72%}`,
+    // 혼자 남은 사람 — 가운데 기둥(UI 2)에서는 제 칸에 그대로 선다. 글을 가로질러 건너가지 않게
+    `${F} .sim-vn-slip{transition:left .55s ease .3s,${SLIDE}}`, `${F} .sim-vn-ch-c.sim-vn-slip{left:calc((100% - ${W}%) * (.5 - var(--simvn-slip,0) * .22))}`, `${F} .sim-vn-ch-r.sim-vn-solo{left:calc((100% - ${W}%) * (.5 + var(--simvn-slip,0) * .22))}`,
+    `${C} .sim-vn-ch-c,${C} .sim-vn-ch-l,${C} .sim-vn-ch-c.sim-vn-slip{left:${side / 2}%}`, `${C} .sim-vn-ch-r,${C} .sim-vn-ch-r.sim-vn-solo{left:${100 - side / 2}%}`,
+    `${F}.sim-vn-hidebox .sim-vn-ch-c,${F}.sim-vn-hidebox .sim-vn-ch-c.sim-vn-slip,${F}.sim-vn-hidebox .sim-vn-ch-r.sim-vn-solo{left:50%}`, `${F}.sim-vn-hidebox .sim-vn-ch-l{left:28%}`, `${F}.sim-vn-hidebox .sim-vn-ch-r:not(.sim-vn-solo){left:72%}`,
     // 기둥 셋 — 상태창 칸 · 대사창 · 단추 칸. 상태창 바탕(::after)은 따로 깐다: 테마 바탕이 비쳐서 그림 위에서 글이 안 읽힌다
     `${F} .sim-vn-stage::after{content:"";position:absolute;z-index:1;top:0;right:0;left:auto;width:${W}%;height:var(--simvn-fit,var(--simvn-top));${GLASS};${MOVE}}`,
     `${F} .sim-status{position:absolute;z-index:1;top:0;right:0;left:auto;width:${W}%;height:auto;max-height:var(--simvn-top);max-width:100%;overflow-y:auto;margin:0;border-radius:0;box-sizing:border-box;${MOVE}}`,
@@ -905,6 +1007,8 @@ function vnRules(cfg, nCuts, aired = true) {
     '@keyframes simvn-head{from,to{--simvn-on:0;--simvn-see:hidden}}', '@keyframes simvn-top{from,to{--simvn-see:visible}}',
     ...fxRules(cfg.fx, cfg.figPct), ...(cfg.fx?.sound || cfg.castFx?.sound || cfg.achSound ? soundRules() : []), ...(cfg.bgm ? musicRules() : []),
     ...(cfg.cast && aired ? require('./streamview').castRules(cfg) : []),   // 라이브 방송 (v1.42.0) — 쓰는 봇만
+    ...(cfg.ties ? tieRules(cfg) : []),   // 머리 위 아이콘 (v1.68.0) — 관계 단계를 켠 봇만
+    ...(cfg.ask ? askRules(cfg) : []),   // 선택지 (v1.71.0) — 갈림길이 있는 봇만
     ...(cfg.names ? ['.sim-vn-who{display:inline-block;margin:8px 0 2px;padding:1px 12px;border-radius:12px;background:rgba(255,255,255,.14);font-weight:700;font-size:.92em}'] : []),
   ];
 }
@@ -1053,13 +1157,14 @@ const hueOf = (s) => { let h = 0; for (const ch of String(s ?? '')) h = (h * 31 
 const vnPinStyle = (p) => `position:fixed;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;z-index:40;margin:0;border-radius:0${p.fit > 0 ? `;--simvn-fit:${p.fit}px` : ''}`;
 
 /** 소리 자리 (v1.43.0) — 층의 클래스 sim-vn-rg-k가 k번 소리를 가리킨다. 트는 것도, 튼 뒤 그림을 움직이게 하는 것(sim-vn-go)도 어댑터 몫 */
+const posCls = (c) => `sim-vn-ch-${c.pos}${c.solo ? ' sim-vn-solo' : ''}${c.slip ? ' sim-vn-slip' : ''}`;
 const ringCls = (layer, ses) => (layer.se ? ` sim-vn-rg-${ses.indexOf(layer.se)}` : '');
-function layerHtml(layer, i, on, was, live, ses = [], go = false, gen = '') {
+function layerHtml(layer, i, on, was, live, ses = [], go = false, gen = '', tie = null) {
   const h = hueOf(layer.place);
   const bg = layer.bg ? `url(${assetUrl(layer.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;
-  const chars = layer.chars.map((c) => `<img class="sim-vn-ch sim-vn-ch-${c.pos}${c.mv ? ` sim-vn-${c.mv}` : ''}${c.act ? ` sim-vn-do-${c.act}${c.keep ? ' sim-vn-keep' : ''}` : ''}" src="${assetUrl(c.name)}" alt="">`).join('');
+  const chars = layer.chars.map((c) => `<img class="sim-vn-ch ${posCls(c)}${c.mv ? ` sim-vn-${c.mv}` : ''}${c.act ? ` sim-vn-do-${c.act}${c.keep ? ' sim-vn-keep' : ''}` : ''}" src="${assetUrl(c.name)}" alt="">`).join('');
   const sky = VN_SKIES.includes(layer.sky) ? `<div class="sim-vn-sky sim-vn-sky-${layer.sky}"></div>` : '';
-  return `<div class="${on ? 'sim-vn-lon ' : ''}sim-vn-layer sim-vn-l-${i}${was ? ' sim-vn-was' : ''}${go ? ' sim-vn-go' : ''}${gen}${live && layer.chars.length > 1 ? ` sim-vn-k${layer.chars.length}` : ''}${ringCls(layer, ses)}${layer.song >= 0 ? ` sim-vn-tu-${layer.song}` : ''}"><div class="sim-vn-scene"><div class="sim-vn-bg" style="background-image:${bg}"></div>${chars}${layer.dim ? '<div class="sim-vn-dim"></div>' : ''}${sky}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div></div>`;
+  return `<div class="${on ? 'sim-vn-lon ' : ''}sim-vn-layer sim-vn-l-${i}${was ? ' sim-vn-was' : ''}${go ? ' sim-vn-go' : ''}${gen}${live && layer.chars.length > 1 ? ` sim-vn-k${layer.chars.length}` : ''}${ringCls(layer, ses)}${layer.song >= 0 ? ` sim-vn-tu-${layer.song}` : ''}"><div class="sim-vn-scene"><div class="sim-vn-bg" style="background-image:${bg}"></div>${chars}${layer.dim ? '<div class="sim-vn-dim"></div>' : ''}${sky}${tie ? layer.chars.map(tie).join('') : ''}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div></div>`;
 }
 
 /**
@@ -1074,6 +1179,35 @@ function songs(cfg, cuts, layers, ctx) {
     l.song = l.tune ? (hot && l.tune.hot >= 0 ? l.tune.hot : l.tune.base) : -1;
   });
   return hot;
+}
+
+/**
+ * 머리 위 아이콘 (v1.68.0, bonds) — 할 이야기가 있는 사람 위에. 자리는 그 사람의 그림과 같은 왼쪽 · 같은 높이의 빈 칸이고, 아이콘은 그 칸의 머리 끝에 선다.
+ * marks = bond.bondMarks. 안 켜진 사람 것도 싣는다(켜고 끄는 것은 클래스 — 어댑터가 제자리에서 바꾼다).
+ */
+function tieMark(marks, whoOf) {
+  const of = new Map(marks.people.flatMap((p) => [[p.id, p], [p.name, p]]));   // 그림 태그의 이름표가 표의 이름이나 id와 같으면 그 사람이다
+  return (c) => {
+    const p = of.get(whoOf(c));
+    return p ? `<span class="sim-vn-bm ${posCls(c)} sim-vn-bk-${p.k}${p.on ? ' sim-vn-bon' : ''}${p.set ? ' sim-vn-bset' : ''}"><span class="sim-vn-bi sim-hit sim-hitvn-bond-${p.k}" style="top:${p.head.toFixed(1)}%"><span class="sim-vn-bh">${esc(marks.icon)}</span><span class="sim-vn-bt"><span>${esc(p.name)} · 할 이야기가 있어요</span><span>${esc(p.name)} · 다음 말에 둘만의 장면</span></span></span></span>` : '';
+  };
+}
+/** 머리 위 아이콘의 모양 — 올려 두면 0.6초 동안 분홍이 차오르고, 다 차면 어댑터가 앱을 연다. 물러난 층의 것은 자리도 없앤다(안 그러면 안 보이는 것이 눌린다) */
+function tieRules(cfg) {
+  const F = '.sim-vn-frame.sim-vn-full', box = (h) => (h > 100 ? `height:${h}%;top:2%;bottom:auto` : `height:${h}%`), over = (h) => (h > 95 ? 'translate(-50%,6px)' : 'translate(-50%,-88%)');
+  return [
+    '.sim-vn-bm{position:absolute;bottom:0;height:92%;width:0;z-index:2;transition:left .35s ease}', `${F} .sim-vn-bm{${box(cfg.figPct)}}`,
+    '.sim-vn-bi{display:none;position:absolute;left:0;width:38px;height:38px;align-items:center;justify-content:center;border-radius:50%;transform:translate(-50%,-74%);cursor:pointer;user-select:none;color-scheme:only dark;color:#fff}',
+    `${F} .sim-vn-bi{width:48px;height:48px;transform:${over(cfg.figPct)}}`,
+    '@container style(--simvn-see:visible){.sim-vn-bon>.sim-vn-bi{display:flex}}', '.sim-vn-paged .sim-vn-lon .sim-vn-bon>.sim-vn-bi{display:flex}',
+    '.sim-vn-bh{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;box-sizing:border-box;border:2px solid #ff9cc3;border-radius:50%;background:rgba(34,14,34,.86);box-shadow:0 0 14px rgba(255,120,170,.65);font-size:19px;line-height:1;animation:simvn-tie 1.9s ease-in-out infinite}',
+    `${F} .sim-vn-bh{font-size:24px}`,
+    '.sim-vn-bh::before{content:"";position:absolute;z-index:-1;top:0;left:0;right:0;bottom:0;background:#ff6f9f;transform:translateY(100%);transition:transform .15s ease-out}', '.sim-vn-bh{isolation:isolate}',
+    '.sim-vn-bi:hover .sim-vn-bh{animation-play-state:paused}', '.sim-vn-bi:hover .sim-vn-bh::before{transform:none;transition:transform .6s linear}', '.sim-vn-bset .sim-vn-bh::before{transform:none}', '.sim-vn-bset .sim-vn-bh{border-color:#ffe2a8;animation:none}',
+    '.sim-vn-bt{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);padding:5px 11px;border-radius:8px;background:rgba(34,14,34,.92);color:#ffe3ee;font-size:12.5px;line-height:1.4;white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .15s ease;pointer-events:none}',
+    '.sim-vn-ch-r .sim-vn-bt{left:auto;right:calc(100% + 8px)}', '.sim-vn-bi:hover .sim-vn-bt{opacity:1;visibility:visible}', '.sim-vn-bt>span+span{display:none}', '.sim-vn-bset .sim-vn-bt>span{display:none}', '.sim-vn-bset .sim-vn-bt>span+span{display:inline}',
+    '@keyframes simvn-tie{0%,100%{transform:none}50%{transform:translateY(-5px) scale(1.06)}}', '@media (prefers-reduced-motion:reduce){.sim-vn-frame .sim-vn-bh{animation:none}}',
+  ];
 }
 
 /** 카드의 mp3로 갈아 끼운 연출 소리 (v1.62.0) — [[열쇠, 주소]] */
@@ -1126,15 +1260,22 @@ function renderVnMessage(content, ctx) {
   const loud = !!cfg.fx?.sound?.some((r) => soundFile(r.name, assetSet)) || !!(cast && cfg.castFx?.sound) || !!cfg.achSound;   // 카드에 소리가 하나라도 있나 (v1.43.0). 방송 연출의 소리는 카드에 없어도 난다
   const packOf = (c) => ctx.packs.find((p) => p.id === c.pack), act = (c) => (cfg.fx?.mood ? moodOf(cfg, packOf(c), c.name) : null), se = (c) => (loud ? soundOf(cfg, packOf(c), c.name, assetSet) : null);
   const tagRes = tagPatterns(ctx.packs).map((p) => p.re), note = splitNotes(String(content).replace(/\r\n/g, '\n').trim(), (s) => tagRes.some((re) => s.search(re) >= 0));   // 쪽지 (v1.57.2)
-  const body = extractCuts(balanceHtml(note.text), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names, wake: (c) => !!(act(c) || se(c)) });
+  // 떠난 사람 (v1.69.0) — 방송은 다 같이 앉아 있는 자리라 안 내린다. left = 앞 글이 끝난 장면: 단추로 떠난 턴이면 이 글의 시작과 장소가 다르다
+  const whoIn = (name) => { for (const n of [name, name.replace(/[._-]\d+$/, '')]) { const v = ctx.packs.map((p) => routeTag(p, n)).find(Boolean); if (v) return Object.values(v)[0]; } return name; };
+  const left = ctx.left && ctx.startWords && ctx.left.place && ctx.startPlace && ctx.left.place !== ctx.startPlace ? ctx.left : null;
+  const prevChars = left && cfg.leave !== false ? [] : (ctx.prevChars || []).map((name) => ({ who: whoIn(name), name }));
+  const exits = cast || cfg.leave === false ? null : { here: prevChars.map((p) => p.who), live: !!ctx.more, to: left && !ctx.moveAnchor ? ctx.startPlace : null };
+  const body = extractCuts(balanceHtml(note.text), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names, wake: (c) => !!(act(c) || se(c)), exits });
   body.text = dropCues(body.text);   // 컷이 못 된 지시(줄 가운데 · 상한 뒤)는 글에서 걷는다
   for (const c of body.cuts) if (c.kind === 'img') { if (cfg.fx?.mood) c.act = act(c); if (loud) c.se = se(c); }
   const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words, cfg.bg.fallback), assetSet) : null);
   const cues = body.cuts.filter((c) => c.cue), scenes = cues.length && ctx.cueScenes ? ctx.cueScenes(cues.map((c) => c.cue)) : [];
   cues.forEach((c, i) => { if (scenes[i]) c.scene = { bg: bgOf(scenes[i].words), place: scenes[i].place, sky: scenes[i].sky, tune: scenes[i].tune }; });
+  const swap = body.cuts.find((c) => c.swap), first = swap ? left : { words: ctx.startWords, place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune };
+  if (swap && !swap.scene) swap.scene = { bg: bgOf(ctx.startWords), place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune };
   const layers = stageLayers(body.cuts, {
-    n, picks, startBg: bgOf(ctx.startWords), endBg: bgOf(ctx.endWords),
-    startPlace: ctx.startWords ? ctx.startPlace ?? '' : null, endPlace: ctx.endPlace, startSky: ctx.startSky, endSky: ctx.endSky, startTune: ctx.startTune, endTune: ctx.endTune, prevChars: ctx.prevChars,
+    n, picks, startBg: bgOf(first.words), endBg: bgOf(ctx.endWords),
+    startPlace: first.words ? first.place ?? '' : null, endPlace: ctx.endPlace, startSky: first.sky, endSky: ctx.endSky, startTune: first.tune, endTune: ctx.endTune, prevChars, named: !!ctx.ties,
     ...(cast ? { max: 3, stays: (who) => !!cast.live.host && (who === cast.live.host || cfg.names?.[who] === cast.live.host) } : {}),
   });
   const music = !!cfg.bgm?.some((r) => soundFile(r.name, assetSet)), hot = cfg.bgm ? songs(cfg, body.cuts, layers, ctx) : false;
@@ -1160,6 +1301,8 @@ function renderVnMessage(content, ctx) {
   const gen = seat.gen ? ` sim-vn-g${seat.gen % 10}` : '';
   const pageHtml = groups.map((g, i) => `<div class="sim-vn-pg sim-vn-pg-${i} sim-vn-t-${pages[i].step} sim-vn-pl-${pages[i].layer}${gen}${i === at ? ` sim-vn-at${typed ? ' sim-vn-done' : ''}` : ''}">${gap}\n\n${g.join('\n\n')}\n\n${i < last ? gap : ''}</div>`).join('\n\n');
   const lit = Math.min(pages[at]?.layer ?? 0, VN_MAX_CUTS - 1);
+  const whoOf = (c) => { const who = c.who || whoIn(c.name); return cfg.names?.[who] || who; };
+  const tie = ctx.ties && !cast ? tieMark(ctx.ties, whoOf) : null;
   const air = cast ? require('./streamview').castParts(cast, { tools: cast.tools, post: cast.post, pages: Math.max(1, pages.length), at, fresh, ...(cfg.castFx ? { fx: cfg.castFx, scene: sceneFor(cfg, layers, pages, ctx, assetSet), sounds: castSounds(cfg.castFx, assetSet) } : {}) }) : null;
   // 🧾 결과 종이 (v1.64.0) · 🏅 업적 (v1.63.0) — 마지막 글에만. 번호는 라이브 연출 뒤에 이어 매긴다. 결과가 먼저, 업적이 나중
   const notes = ctx.papers ? require('./paperview').popsHtml(ctx.papers.pops, { pages: Math.max(1, pages.length), at, fresh, from: air?.shows?.length || 0, before: air?.shows || [], done: ctx.papers.done, playing: ctx.papers.playing, pic: (name) => (!assetSet || assetSet.has(name) ? assetUrl(name) : '') }) : null;
@@ -1169,10 +1312,11 @@ function renderVnMessage(content, ctx) {
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
     idle && 'sim-vn-wait', air && 'sim-vn-live', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', fs?.menu && 'sim-vn-menuon', fs?.redo && 'sim-vn-redoon', loud && fs?.mute && 'sim-vn-mute', music && fs?.level && fs.level !== 'mid' && `sim-vn-mu-${fs.level}`, at === last && 'sim-vn-last'].filter(Boolean).join(' ');
   const pin = fs?.pin ? ` style="${vnPinStyle(fs.pin)}"` : '';
+  const asks = cfg.ask && typeof ctx.ask === 'string';   // 선택지 자리 (v1.71.0) — 마지막 글에만. 걸린 것이 없으면 빈 채로 두고, 생기면 어댑터가 제자리에서 채운다
   const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
   const html = [
     note.think,
-    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage"><div class="sim-vn-layers">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit, acting && i === lit && !moving, !!air, ses, i === lit && seat.go === i, gen)).join('')}</div>${air ? air.stage : ''}`
+    `<div class="${cls}"${pin}><div class="sim-vn-screen"><div class="sim-vn-stage"><div class="sim-vn-layers">${layers.slice(0, VN_MAX_CUTS).map((l, i) => layerHtml(l, i, i === lit, acting && i === lit && !moving, !!air, ses, i === lit && seat.go === i, gen, tie)).join('')}</div>${air ? air.stage : ''}`
       + (loud ? `<span class="sim-vn-ses">${ses.map((s, k) => `<audio class="sim-vn-se-${k}" preload="none" src="${assetUrl(s)}"></audio>`).join('')}<span class="sim-vn-ring"></span><span class="sim-vn-hush"></span></span>` : '')
       + `<div class="sim-vn-menu"><div class="sim-vn-mbar"><span class="sim-vn-fs sim-hit sim-hitvn-fs">${twin('⛶ 전체화면', '▭ 최소화')}</span><span class="sim-vn-gear sim-hit sim-hitvn-menu">⚙ 설정 ${twin('▾', '▴')}</span></div>`
       + `<div class="sim-vn-mlist"><span class="sim-vn-swap sim-hit sim-hitvn-swap">⇄ 배치</span><span class="sim-vn-read sim-hit sim-hitvn-read">${twin('👆 눌러서 읽기', '☰ 스크롤로 읽기')}</span>`
@@ -1181,8 +1325,10 @@ function renderVnMessage(content, ctx) {
       + '<span class="sim-vn-redo sim-hit sim-hitvn-redo">↻ 리롤</span></div></div>'
       + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}${' '.repeat((seat.gen || 0) % 10)}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
-      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ day: ctx.papers.pops.list.some((d) => d.look === 'day'),  stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}${/cfx-late/.test((notes?.html || '') + (feats?.html || '')) ? styled(require('./streamview').lateRules()) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
+      + (asks ? `<div class="sim-vn-asks sim-vn-td-${pages[last]?.step ?? 2}">${ctx.ask}</div>` : '')
+      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ day: ctx.papers.pops.list.some((d) => d.look === 'day'), bond: ctx.papers.pops.list.some((d) => d.look === 'bond'), photo: ctx.papers.pops.list.some((d) => d.look === 'photo'), stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}${/cfx-late/.test((notes?.html || '') + (feats?.html || '')) ? styled(require('./streamview').lateRules()) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
     pageHtml,
+    asks && `<div class="sim-vn-fin"></div><div class="sim-vn-askt">${ctx.ask}</div>`,
     '</div></div>',
     ctx.statusHtml,
     `<div class="sim-vn-btns">${air && buttons.length ? air.buttons : ''}${buttons.map((b, k) => `<span class="sim-vn-pb${b.armed ? ' sim-vn-armed' : ''}${b.news ? ' sim-vn-new' : ''} sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
@@ -1191,7 +1337,7 @@ function renderVnMessage(content, ctx) {
 }
 
 module.exports = {
-  VN_LEVELS, dropCues, cueState, VN_DEFAULTS, VN_RANGES, VN_POWER, VN_SKIES, VN_MOODS, moodOf, soundOf, soundFile, skyFx, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
+  askHtml: (...a) => require('./render').askHtml(...a), VN_LEVELS, dropCues, cueState, VN_DEFAULTS, VN_RANGES, VN_POWER, VN_SKIES, VN_MOODS, moodOf, soundOf, soundFile, skyFx, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   placeBgName, vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
   tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
   vnCss, vnStyles, vnPinStyle, renderVnMessage, wrapPages, splitNotes, VN_READS, VN_TYPE_STEP,

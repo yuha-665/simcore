@@ -16,7 +16,7 @@
 
 const OPEN = true;   // 이 절의 다른 칸은 여기서 안 따진다 (다른 표나 검사기가 맡는다)
 const apps = { only: 'apps' };
-const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력']];
+const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력'], ['bonds', '관계']];
 const GRADES = [['bronze', '동'], ['silver', '은'], ['gold', '금'], ['top', '최고 등급']];
 
 const FIELDS = {
@@ -158,6 +158,42 @@ const FIELDS = {
   ] },
   'achievements.sounds': { title: '내 소리', f: [{ k: 'small', kind: 'asset', label: '작은 알림' }, { k: 'big', kind: 'asset', label: '큰 알림' }] },
 
+  // ── 관계 단계 ──
+  bonds: { title: '관계 단계', f: [
+    { k: 'on', kind: 'bool', need: true, label: '관계 단계 켜기' },
+    { k: 'mark', kind: 'bool', def: true, label: '무대의 인물 머리 위에 아이콘', help: 'VN 무대에서, 마음이 가득 찬 사람 위에 떠요. 누르거나 잠깐 올려 두면 관계 앱이 열려요' },
+    { k: 'stages', kind: 'rows', of: 'bonds.stage', need: true, label: '단계', help: '첫 단계부터 차례로 적어요. 나중에 가운데를 빼거나 끼우면 하던 채팅의 단계가 밀려요' },
+    { k: 'people', kind: 'rows', of: 'bonds.person', need: true, label: '사람' },
+    { k: 'label', kind: 'text', def: '관계', label: '부르는 이름', ex: '인연' },
+    { k: 'icon', kind: 'icon', label: '아이콘', ex: '💞' },
+    { k: 'top', kind: 'num', def: 100, label: '단계마다 채울 값' },
+    { k: 'perDay', kind: 'num', label: '대화로 하루에 오르는 만큼', help: '한 사람이 하루에 이만큼까지만 올라요. 선물이나 사건의 효과는 따로예요', ex: 5 },
+    { k: 'ready', kind: 'expr', label: '둘만의 장면을 할 수 있는 때', help: '안 적으면 언제든 돼요', ex: 'not in_battle' },
+    { k: 'scene', kind: 'tpl', label: '둘만의 장면 — 기본 글', help: '사람마다 따로 안 적은 장면에 써요. {name} 사람 · {from} 지금 단계 · {to} 다음 단계', ex: '해가 진 뒤 {name}이 할 말이 있다며 부른다.' },
+    { k: 'guide', kind: 'tpl', label: 'AI에게 갈 머리말', help: '지금 사이를 어떻게 다룰지 적어요. 안 적으면 기본 글이 가요', ex: '지금 주인공과의 사이다. 말투와 거리를 여기에 맞춘다.' },
+    { k: 'sound', kind: 'bool', def: true, label: '카드 소리', help: '카드에 소리를 안 넣어도 나요' },
+  ] },
+  'bonds.stage': { title: '단계', f: [
+    { k: 'name', kind: 'text', need: true, label: '이름', ex: '친숙' },
+    { k: 'note', kind: 'text', label: '앱에 보일 한 줄', ex: '농담하고 먼저 말을 건다' },
+    { k: 'opens', kind: 'text', label: '이 단계에서 열리는 것', help: '앱의 [다음 단계]와 단계가 오른 카드에 보여요. 보여 주기만 하니 실제로 여는 조건은 단계 변수로 적어요', ex: '먼저 오는 톡이 늘어난다' },
+    { k: 'manner', kind: 'tpl', label: 'AI에게 갈 태도', help: '사람마다 따로 안 적었을 때 써요', ex: '말끝이 풀리고 가벼운 농담을 건다' },
+    { k: 'first', kind: 'num', def: 1, label: '먼저 오는 톡', help: '메신저가 있으면 이 단계의 사람이 먼저 보낼 확률이 몇 배가 돼요', ex: 2 },
+  ] },
+  'bonds.person': { title: '사람', f: [
+    { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '영문으로 적어요. {bond_이름}으로 지금 단계를 읽어요', ex: 'ann' },
+    { k: 'name', kind: 'text', need: true, label: '이름', help: '메신저의 사람 이름과 같게 적어요', ex: '앤' },
+    { k: 'value', kind: 'var', of: ['int', 'float'], need: true, label: '친밀도 변수' },
+    { k: 'stage', kind: 'var', of: ['int'], need: true, label: '단계 변수', help: '0이 첫 단계예요. AI에게는 열지 마세요' },
+    { k: 'when', kind: 'expr', label: '함께 있을 조건', ex: 'ann_met' },
+    { k: 'ready', kind: 'expr', label: '만날 수 있는 때', help: '먼 데 있거나 아픈 동안 둘만의 장면을 막아요. 안 적으면 언제든 돼요', ex: 'not ann_away' },
+    { k: 'img', kind: 'asset', label: '얼굴 그림' },
+    { k: 'x', kind: 'num', def: 50, label: '눈 자리 가로 %', help: '두 눈 사이가 그림의 왼쪽에서 몇 %인지' },
+    { k: 'y', kind: 'num', def: 22, label: '눈 자리 세로 %', help: '두 눈 사이가 그림의 위에서 몇 %인지' },
+    { k: 'manners', kind: 'tpls', label: '단계마다의 태도', help: '첫 단계부터 한 줄씩이에요. 비운 줄은 단계의 태도를 써요' },
+    { k: 'scenes', kind: 'tpls', label: '둘만의 장면', help: '첫 줄은 첫 단계에서 둘째 단계로 가는 장면이에요. 무슨 일이 있는지만 적고 대사는 적지 마세요' },
+  ] },
+
   // ── 결과 종이 ──
   papers: { title: '결과 종이', f: [
     { k: 'on', kind: 'bool', need: true, label: '결과 종이 켜기' },
@@ -167,7 +203,7 @@ const FIELDS = {
   ] },
   'papers.item': { title: '종이', f: [
     { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '영문으로 적어요', ex: 'week_receipt' },
-    { k: 'look', kind: 'pick', def: 'receipt', label: '모양', of: [['receipt', '영수증 — 뽑혀 나오고 도장이 찍힌다'], ['box', '상자 — 송장이 붙고 실려 나간다'], ['memo', '쪽지 — 구석에 잠깐'], ['cert', '증명서 — 한 번뿐인 큰 마무리']] },
+    { k: 'look', kind: 'pick', def: 'receipt', label: '모양', of: [['receipt', '영수증 — 뽑혀 나오고 도장이 찍힌다'], ['box', '상자 — 송장이 붙고 실려 나간다'], ['memo', '쪽지 — 구석에 잠깐'], ['cert', '증명서 — 한 번뿐인 큰 마무리'], ['day', '일력 — 특별한 날 아침에 한 장 뜯긴다'], ['photo', '사진 — 찰칵, 한 장이 떨어진다']] },
     { k: 'after', kind: 'actions', label: '이 단추를 누른 뒤', help: '단추가 처리된 바로 뒤에 나와요' },
     { k: 'when', kind: 'expr', label: '나오는 조건', help: '위의 단추를 골랐으면 그때 맞아야 나와요. 안 골랐으면 이 조건이 새로 참이 될 때 나와요', ex: 'debt <= 0' },
     { k: 'key', kind: 'expr', label: '다시 나오는 기준', help: '단추 없이 나오는 종이에서, 이 값이 바뀔 때마다 다시 나와요', ex: 'day_id' },
@@ -187,7 +223,7 @@ const FIELDS = {
     { k: 'sign', kind: 'tpl', label: '증명서 — 서명한 곳', ex: '중앙신용청 출납관' },
     { k: 'seal', kind: 'tpl', label: '증명서 — 봉랍의 글', help: '두 낱말이면 두 줄로 나뉘어요', ex: '채무 말소' },
     { k: 'old', kind: 'obj', of: 'papers.old', label: '증명서 — 먼저 나와 찢기는 종이', help: '도장이 이 종이에 찍힌 뒤 찢겨요' },
-    { k: 'photo', kind: 'obj', of: 'papers.photo', label: '증명서 — 사진' },
+    { k: 'photo', kind: 'obj', of: 'papers.photo', label: '사진', help: '증명서에 붙이거나, 모양이 사진일 때 그 한 장이에요' },
     { k: 'ink', kind: 'tpl', label: '일력 — 글씨 색', help: 'red · blue · pink 중 하나예요. 안 적으면 red예요', ex: '{day_kind == "birthday" ? "pink" : "red"}' },
     { k: 'fall', kind: 'tpl', label: '일력 — 흩날리는 것', help: 'petal 꽃잎 · leaf 낙엽 · snow 눈 · drop 물방울 · spark 색종이 · star 별 중 하나예요', ex: 'leaf' },
     { k: 'lamps', kind: 'expr', label: '일력 — 등불을 거는 조건', ex: 'day_kind == "festival"' },
@@ -301,6 +337,7 @@ const FIELDS = {
     { k: 'notesVar', kind: 'var', of: ['list'], label: '인물 변화 목록' },
     { k: 'firstChance', kind: 'num', def: 0.25, label: '먼저 연락 올 확률', help: '0~1이에요. 잦으면 금방 물려요 — 0.04 안팎이 좋아요' },
     { k: 'cooldown', kind: 'num', def: 3, label: '연락 사이 간격 (입력 수)' },
+    { k: 'firstGap', kind: 'num', def: 0, label: '누구든 톡이 오간 뒤 쉬는 간격 (입력 수)', help: '사람이 많거나 관계 단계로 먼저 오는 톡이 늘 때 쏟아지지 않게 해요' },
     { k: 'when', kind: 'expr', label: '통신 되는 조건' },
     { k: 'medium', kind: 'pick', def: 'text', label: '매체', of: [['text', '문자'], ['letter', '편지']] },
     { k: 'guide', kind: 'area', label: '말투 지침' },
@@ -387,6 +424,7 @@ const FIELDS = {
     { k: 'statusPct', kind: 'num', def: 34, of: [0, 60], label: '상태창 칸 최대 높이 (%)' },
     { k: 'buttonsPct', kind: 'num', def: 15, of: [0, 30], label: '단추 칸 높이 (%)' },
     { k: 'figPct', kind: 'num', def: 100, of: [60, 150], label: '전체화면 인물 크기 (%)' },
+    { k: 'leave', kind: 'bool', def: true, label: '떠난 사람은 내려보내기', help: '장면이 바뀐 뒤 안 나오거나 한참 조용한 사람을 무대에서 내려요. 끄면 자리를 뺏길 때까지 서 있어요' },
     { k: 'names', kind: 'dict', label: '이름표', help: '그림 이름의 첫 낱말마다 화면에 보일 이름을 적어요', ex: { ann: '앤' } },
     { k: 'actions', kind: 'actions', label: '전체화면 단추 칸에 둘 액션', help: '하루 마감처럼 자주 쓰는 것만 둬요' },
     { k: 'bg', kind: 'obj', of: 'vn.bg', label: '배경' },
@@ -568,7 +606,7 @@ const FIELDS = {
 };
 
 /** 최상위 키 → 절. 여기 없는 최상위 키는 이 표가 안 본다 */
-const ROOTS = ['party', 'stream', 'achievements', 'papers', 'messenger', 'schedule', 'calendar', 'vn', 'statusUI', 'time', 'assets'];
+const ROOTS = ['party', 'stream', 'achievements', 'papers', 'bonds', 'messenger', 'schedule', 'calendar', 'vn', 'statusUI', 'time', 'assets'];
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 

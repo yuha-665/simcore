@@ -153,7 +153,7 @@ async function chatRun(schema, text, reply) {
 
     const SAMPLE = { shop: { shop: {} }, shops: { shops: [{ id: 'a' }] }, board: { board: {} }, messenger: { messenger: {} }, questBoard: { questBoard: {} }, map: { map: {} },
       party: { party: {} }, calendar: { calendar: {} }, schedule: { schedule: {} }, scenario: { scenario: { acts: [{ id: 'a' }] } }, secrets: { secrets: [{ id: 's' }] }, fronts: { fronts: [{ id: 'f' }] },
-      checkpoint: { checkpoint: {} }, sheets: { sheets: {} }, liveChoices: { liveChoices: {} }, pools: { pools: [{ id: 'p' }] }, assets: { assets: { packs: [{ id: 'a' }] } }, vn: { vn: { on: true } }, stream: { stream: { on: true } }, achievements: { achievements: { on: true } }, papers: { papers: { on: true } }, suggest: { suggest: {} }, time: { time: {} } };
+      checkpoint: { checkpoint: {} }, sheets: { sheets: {} }, liveChoices: { liveChoices: {} }, pools: { pools: [{ id: 'p' }] }, assets: { assets: { packs: [{ id: 'a' }] } }, vn: { vn: { on: true } }, stream: { stream: { on: true } }, achievements: { achievements: { on: true } }, papers: { papers: { on: true } }, bonds: { bonds: { on: true } }, suggest: { suggest: {} }, time: { time: {} } };
     const noSample = MAP.flatMap((f) => f.keys.filter((k) => !SAMPLE[k]));
     ck('시험 자료가 표의 키를 다 덮는다', !noSample.length, noSample.join(', '));
     const notOn = MAP.flatMap((f) => f.keys.filter((k) => SAMPLE[k] && !f.on(SAMPLE[k])).map((k) => `${f.id}:${k}`));
@@ -248,6 +248,7 @@ async function chatRun(schema, text, reply) {
   console.log('── ④ 빈 작업본');
   {
     const p = await chatPrompt({ simcore: '0.1' }, '상점 있는 봇 만들래');
+    ck('★ 빈 봇의 대화 — 관계 단계 규격은 그 이야기가 나왔을 때만 (v1.67.0)', !p.includes('## 관계 단계 (bonds)') && (await chatPrompt({ simcore: '0.1' }, '친밀도가 단계로 나뉘는 봇 만들래')).includes('## 관계 단계 (bonds)'), '');
     const desc = p.split('## 부록: 검증기 원문')[0];
     ck('★ 설명 구간에 네 기능의 규격 (전엔 검증기 코드에만 있었다)', ['## 상점(shop·shops)', '## 보드(board)', '## 메신저(messenger)', '## 의뢰판(questBoard)'].every((t) => desc.includes(t)) && desc.includes('`currency`(지갑 숫자 변수)'), '');
     ck('★ 최상위 키에 네 기능', /최상위 키:[^\n]*`shop`[^\n]*`board`[^\n]*`messenger`[^\n]*`questBoard`/.test(desc), '');

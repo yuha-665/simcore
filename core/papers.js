@@ -6,9 +6,9 @@
 //
 // 스키마:
 //   papers: { on, maker?, sound?,
-//     items: [{ id, after?: [액션 id], when?(식), key?(식 — 값이 바뀔 때마다 다시), look?: 'receipt' | 'box' | 'memo' | 'cert' | 'day', title?, sub?, icon?, rows?: [{ label, value, when? } | { line: true }], total?: { label, value },
+//     items: [{ id, after?: [액션 id], when?(식), key?(식 — 값이 바뀔 때마다 다시), look?: 'receipt' | 'box' | 'memo' | 'cert' | 'day' | 'photo', title?, sub?, icon?, rows?: [{ label, value, when? } | { line: true }], total?: { label, value },
 //       bars?: [{ label, have(식), show?, when? }], gauge?: { have, need }, stamp?: [{ text, when?, tone?: 'red' | 'blue' }], badge?: [{ text, when? }], note?,
-//       text?, amount?, more?, sign?, seal?, old?: { title, text, amount, more, sign }, photo?: { bg?, note?, max?, people: [{ img, x, y, when?, by? }] },   // 이 줄은 증명서만
+//       text?, amount?, more?, sign?, seal?, old?: { title, text, amount, more, sign }, photo?: { bg?, note?, max?, people: [{ img, x, y, when?, by? }] },   // 이 줄은 증명서만(photo는 사진에서도)
 //       ink?: 'red' | 'blue' | 'pink', fall?: 'petal' | 'leaf' | 'snow' | 'drop' | 'spark' | 'star', lamps?(식) }] }   // 이 줄은 일력만. 날짜는 그날의 것이 저절로
 //   after가 있으면 그 액션이 처리된 뒤(when은 거르는 조건), 없으면 when이 새로 참이 될 때.
 //   after가 있는 종이의 식과 글에서는 was_이름 = 누르기 전의 값.
@@ -17,7 +17,7 @@
 const { evaluate, truthy } = require('./expr');
 const { timeConfig, calendarOf, EPOCH_KEY, MIN_PER_DAY } = require('./time');
 
-const LOOKS = ['receipt', 'box', 'memo', 'cert', 'day'], TONES = ['red', 'blue'], INKS = ['red', 'blue', 'pink'], FALLS = ['petal', 'leaf', 'snow', 'drop', 'spark', 'star'], WAS = 'was_';
+const LOOKS = ['receipt', 'box', 'memo', 'cert', 'day', 'photo'], TONES = ['red', 'blue'], INKS = ['red', 'blue', 'pink'], FALLS = ['petal', 'leaf', 'snow', 'drop', 'spark', 'star'], WAS = 'was_';
 const CAPS = { ITEMS: 40, ROWS: 14, BARS: 4, PEOPLE: 60, SHOWN: 4, NOW: 4, LINE: 60, TEXT: 240 };
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
@@ -29,8 +29,9 @@ const comma = (s) => s.replace(/(?<![\d.])\d{4,}/g, (m) => m.replace(/\B(?=(\d{3
 
 /** 설정 — 꺼져 있거나 쓸 종이가 없으면 null */
 function paperConfig(schema) {
-  const s = schema?.papers;
-  if (!isObj(s) || s.on !== true || !Array.isArray(s.items)) return null;
+  // 관계 단계(bond.js, v1.67.0)의 카드도 이 통로로 나간다 — 종이를 안 켠 봇이면 종이 없이 통로만 연다
+  const tie = isObj(schema?.bonds) && schema.bonds.on === true, s = isObj(schema?.papers) && schema.papers.on === true && Array.isArray(schema.papers.items) ? schema.papers : tie ? { items: [] } : null;
+  if (!s) return null;
   const seen = new Set(), items = [];
   for (const x of s.items) {
     if (!isObj(x) || !filled(x.id) || seen.has(x.id)) continue;
@@ -39,7 +40,7 @@ function paperConfig(schema) {
     seen.add(x.id);
     items.push({ ...x, after, look: LOOKS.includes(x.look) ? x.look : 'receipt' });
   }
-  return items.length ? { maker: filled(s.maker) ? s.maker.trim() : filled(schema.meta?.name) ? schema.meta.name.trim() : '', sound: s.sound !== false, items } : null;
+  return items.length || tie ? { maker: filled(s.maker) ? s.maker.trim() : filled(schema.meta?.name) ? schema.meta.name.trim() : '', sound: s.sound !== false && !(tie && s !== schema.papers && schema.bonds.sound === false), items } : null;
 }
 
 /** 켠 봇에만 자리를 만든다 */
@@ -92,11 +93,13 @@ function fill(cfg, it, look, all = false, days = null) {
     const page = (o) => Object.fromEntries([['title', say(o.title)], ['text', say(o.text, CAPS.TEXT)], ['amount', big(o.amount)], ['more', say(o.more, CAPS.TEXT)], ['sign', say(o.sign)]].filter(([, v]) => v !== ''));
     Object.assign(d, page({ ...it, title: it.title })); put('seal', say(it.seal, 12)); d.title ??= cfg.maker;
     if (isObj(it.old)) d.old = page(it.old);
+  }
+  if (it.look === 'cert' || it.look === 'photo') {   // 사진 (v1.68.0에서 모양 하나로 떼었다) — 증명서에는 붙고, 사진은 그것 한 장이다
     if (isObj(it.photo)) {
       const who = listOf(it.photo.people).filter((p) => isObj(p) && filled(p.img) && yes(p.when)).map((p, i) => [say(p.img, 120), num(p.x ?? 50), num(p.y ?? 22), p.by == null ? 0 : num(p.by), i]);
       const max = Math.max(1, Math.min(CAPS.SHOWN, Math.floor(num(it.photo.max ?? CAPS.SHOWN)) || 1));
       const bg = say(it.photo.bg, 120), note = say(it.photo.note), people = who.sort((a, b) => b[3] - a[3] || a[4] - b[4]).slice(0, max).map(([img, x, y]) => [img, x, y]);
-      if (people.length) d.photo = { ...(bg ? { bg } : {}), ...(note ? { note } : {}), people };
+      if (people.length || (bg && it.look === 'photo')) d.photo = { ...(bg ? { bg } : {}), ...(note ? { note } : {}), people };
     }
   }
   return d;
@@ -203,7 +206,8 @@ function validatePapers(schema, { allIds, err, warn, checkExpr, checkTemplateRef
     if (it.look === 'day' && !timeConfig(schema)) err(`${at}.look`, '일력은 시간 체계(time)가 켜져 있어야 해요');
     for (const [k, l] of [['ink', INKS], ['fall', FALLS]]) if (filled(it[k]) && !it[k].includes('{') && !l.includes(it[k])) err(`${at}.${k}`, `${k}는 ${l.join(' · ')} 중 하나예요`);
     if (it.look !== 'day') for (const k of ['ink', 'fall', 'lamps']) if (it[k] != null) warn(`${at}.${k}`, `${k}는 일력(look: 'day')에서만 보여요`);
-    if (it.look !== 'cert') for (const k of ['old', 'photo', 'seal', 'sign', 'text', 'amount', 'more']) if (it[k] != null) warn(`${at}.${k}`, `${k}는 증명서(look: 'cert')에서만 보여요`);
+    if (it.look === 'photo' && !isObj(it.photo)) err(`${at}.photo`, '사진(look: \'photo\')에는 photo가 있어야 해요 — { bg, people: [{ img, x, y }] }');
+    if (it.look !== 'cert') for (const k of ['old', ...(it.look === 'photo' ? [] : ['photo']), 'seal', 'sign', 'text', 'amount', 'more']) if (it[k] != null) warn(`${at}.${k}`, `${k}는 증명서(look: 'cert')에서만 보여요`);
     if (isObj(it.photo)) { const l = it.photo.people; if (it.photo.max != null && !(it.photo.max >= 1 && it.photo.max <= CAPS.SHOWN)) err(`${at}.photo.max`, `사진에는 1~${CAPS.SHOWN}명이에요`); if (!Array.isArray(l) || !l.length) err(`${at}.photo.people`, '사진에 넣을 사람을 적어요 — [{ img, x, y }]'); else l.forEach((p, j) => { for (const k of ['x', 'y']) if (p?.[k] != null && (typeof p[k] !== 'number' || p[k] < 0 || p[k] > 100)) err(`${at}.photo.people[${j}].${k}`, '두 눈 사이의 자리예요 — 그림의 0~100%'); }); }
   });
 }

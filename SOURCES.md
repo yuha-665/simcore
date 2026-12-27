@@ -48,7 +48,7 @@
 | `secret` | 🔒 비밀 | `docs/design-비밀.md` |
 | `checkpoint` | ⏪ 되감기 | `docs/design-조퇴악녀.md` |
 | `front` | 🎭 무대 뒤 | `docs/design-조퇴악녀.md` |
-| `gauge` | 사건 게이지 · 징조 |  |
+| `gauge` | 사건 게이지 · 징조 · 사건 줄기(v1.70.0) |  |
 | `sample` | 🎲 추첨 | `docs/design-추첨.md` |
 | `schedule` | 📅 주간 일정 · ⏩ 빨리 가기 | `docs/design-바이오로이드-타이쿤.md` |
 | `sheet` | 🪪 동적 시트 | `docs/design-동적-시트.md` |
@@ -68,7 +68,9 @@
 | `calview` | 📅 달력 — 달 · 한 해 화면의 그림 |  |
 | `achview` | 🏅 업적 — 알림과 업적 벽의 그림 |  |
 | `papers` | 🧾 결과 종이 — 규칙 · 찍기 | `docs/plans/2026-12-26-결과-종이.md` |
-| `paperview` | 🧾 결과 종이 — 영수증 · 상자 · 쪽지 · 증명서의 그림 |  |
+| `paperview` | 🧾 결과 종이 — 영수증 · 상자 · 쪽지 · 증명서 · 관계 카드의 그림 |  |
+| `bond` | 💞 관계 단계 — 하루 상한 · 둘만의 장면 · 태도 | `docs/design-바이오로이드-인연.md` |
+| `bondview` | 💞 관계 단계 — 인연 앱의 그림 |  |
 | `shop` | 상점 · 환전 |  |
 | `quest` | 의뢰판 |  |
 | `map` | 🗺️ 지도 | `docs/design-지도.md` · `docs/design-지도-여러장.md` |
@@ -78,6 +80,7 @@
 | **메시지 화면** | | |
 | `vn` | 🎬 VN 무대 — 컷 · 묶음 · 표정 효과 | `docs/design-VN-무대.md` |
 | `bgm` | 🎵 배경음악 고르기 |  |
+| `exits` | 🚪 VN 무대에서 누가 언제 내려가나 (v1.69.0) |  |
 | `start` | 🎮 첫 화면 · 게임 방법 | `docs/design-바이오로이드-첫화면.md` |
 | **만들기 도구** | | |
 | `editor` | 블록 편집기 · AI 어시스턴트 | `docs/design-내장-AI-생성.md` |

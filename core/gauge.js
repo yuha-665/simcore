@@ -24,6 +24,12 @@
 // 스냅샷·체크포인트 되감기가 같이 되감는다): re_gauge (0~100), re_cool (남은 식힘 — 날 또는 턴), re_next (징조가 가리키는 사건 id, 없으면 '').
 // 보조 AI는 못 만진다(allow에 못 올린다). 조건식은 읽는다 — `re_gauge >= 80`으로 전조 지시문을 걸 수 있다.
 // 변화 원장에는 안 남긴다 — 변화 로그·하이라이트·보조 원장 어디에도 게이지가 새지 않는다(보이지 않는 게 요점).
+//
+// **줄기 여럿** (v1.70.0, `rules.randomEvents.streams`) — 게이지 하나로는 종류가 늘수록 서로를 밀어냈다. 바이오로이드에서 사람 사건을 더하면
+// 공장 사건이 그만큼 줄고, 식구가 늘면 사람마다의 사건이 표를 다 차지했다. 줄기마다 제 게이지로 차고 제 표(항목의 stream)에서 뽑는다.
+//   - 안 적은 항목은 본 줄기(위의 gauge)다. 키는 re_gauge_<id> · re_cool_<id> · re_next_<id>.
+//   - 한 턴에는 하나만 터진다 — 겹치면 나중 줄기는 찬 채 기다린다. gap(날)을 주면 줄기가 달라도 그만큼 띄운다.
+//   - ff: false면 ⏩ 빨리 가기로 건너뛴 날은 안 세고, 그 줄기 때문에 멈추지도 않는다 — 곁에 있어야 뜻이 있는 사람 사건용.
 
 const { evaluate } = require('./expr');
 
@@ -39,14 +45,34 @@ const isRate = (x) => typeof x === 'number' || (typeof x === 'string' && x.trim(
 // 부동소수 찌꺼기 정리 — 99.99999999 때문에 100 문턱이 한 턴 늦지 않게
 const tidy = (v) => Math.round(v * 1e6) / 1e6;
 
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const keysOf = (id) => (id ? { G: `${GAUGE_KEY}_${id}`, C: `${COOL_KEY}_${id}`, N: `${NEXT_KEY}_${id}` } : { G: GAUGE_KEY, C: COOL_KEY, N: NEXT_KEY });
+const extrasOf = (schema) => (Array.isArray(schema?.rules?.randomEvents?.streams) ? schema.rules.randomEvents.streams : []).filter((s) => isObj(s) && typeof s.id === 'string' && s.id);
+/** 그 항목의 줄기 id — 안 적었거나 없는 줄기면 본 줄기('') */
+const streamIdOf = (schema, ev) => (ev && typeof ev.stream === 'string' && extrasOf(schema).some((s) => s.id === ev.stream) ? ev.stream : '');
+/** 이 봇이 쓰는 예약 키 전부 — 줄기가 없으면 옛 셋 그대로 */
+const reservedOf = (schema) => [...RESERVED, ...extrasOf(schema).flatMap((s) => Object.values(keysOf(s.id)))];
+
 /** 정규화된 게이지 설정 — 없으면 null (옛 방식 chancePerTurn). 검증은 validate 몫, 여기는 방어 정규화만 */
 function gaugeConfig(schema) {
   const g = schema?.rules?.randomEvents?.gauge;
-  if (!g || typeof g !== 'object' || Array.isArray(g)) return null;
+  return isObj(g) ? normalize(schema, g, '') : null;
+}
+
+/** 줄기 전부 (v1.70.0) — [{ id, keys, cfg, ff }]. 첫째가 본 줄기, 게이지가 꺼져 있으면 빈 배열 */
+function streams(schema) {
+  const main = gaugeConfig(schema);
+  if (!main) return [];
+  return [{ id: '', keys: keysOf(''), cfg: main, ff: true }, ...extrasOf(schema).map((s) => ({ id: s.id, keys: keysOf(s.id), cfg: normalize(schema, s, s.id), ff: s.ff !== false }))];
+}
+/** 줄기가 달라도 사건 사이에 띄우는 날(시간 체계가 없으면 턴) — 줄기가 여럿일 때만 */
+const gapOf = (schema) => { const n = Number(schema?.rules?.randomEvents?.gap); return extrasOf(schema).length && Number.isFinite(n) && n > 0 ? n : 0; };
+
+function normalize(schema, g, id) {
   const j = Number(g.jitter);
   const cd = Number(g.cooldown);
-  // 징조 선 — 명시하면 그 값, 아니면 표에 omen이 하나라도 있을 때 80. 0 또는 false면 끈다
-  const table = Array.isArray(schema.rules.randomEvents.table) ? schema.rules.randomEvents.table : [];
+  // 징조 선 — 명시하면 그 값, 아니면 그 줄기의 표에 omen이 하나라도 있을 때 80. 0 또는 false면 끈다
+  const table = (Array.isArray(schema.rules.randomEvents.table) ? schema.rules.randomEvents.table : []).filter((e) => streamIdOf(schema, e) === id);
   const oa = Number(g.omenAt);
   const omenAt = g.omenAt === false || g.omenAt === 0 ? null
     : (g.omenAt != null && Number.isFinite(oa) ? Math.max(1, Math.min(GAUGE_MAX - 1, oa))
@@ -62,10 +88,11 @@ function gaugeConfig(schema) {
 
 /** 진행 중 세이브에 나중에 켜도 안전하게 — 없는 키만 0으로 */
 function ensureGaugeKeys(schema, vars) {
-  if (!gaugeConfig(schema)) return;
-  if (typeof vars[GAUGE_KEY] !== 'number') vars[GAUGE_KEY] = 0;
-  if (typeof vars[COOL_KEY] !== 'number') vars[COOL_KEY] = 0;
-  if (typeof vars[NEXT_KEY] !== 'string') vars[NEXT_KEY] = '';
+  for (const { keys: { G, C, N } } of streams(schema)) {
+    if (typeof vars[G] !== 'number') vars[G] = 0;
+    if (typeof vars[C] !== 'number') vars[C] = 0;
+    if (typeof vars[N] !== 'string') vars[N] = '';
+  }
 }
 
 /**
@@ -73,16 +100,16 @@ function ensureGaugeKeys(schema, vars) {
  * @param render {변수} 치환기 (엔진이 renderTemplate을 물려 준다)
  */
 function omenInjectionText(schema, vars, render = (x) => x) {
-  if (!gaugeConfig(schema)) return '';
-  const id = typeof vars?.[NEXT_KEY] === 'string' ? vars[NEXT_KEY] : '';
-  if (!id) return '';
-  const ev = (schema.rules.randomEvents.table || []).find((e) => e && e.id === id);
-  const text = ev && typeof ev.omen === 'string' ? ev.omen.trim() : '';
-  if (!text) return '';
+  const texts = streams(schema).map(({ keys: { N } }) => {
+    const id = typeof vars?.[N] === 'string' ? vars[N] : '';
+    const ev = id ? (schema.rules.randomEvents.table || []).find((e) => e && e.id === id) : null;
+    return ev && typeof ev.omen === 'string' ? ev.omen.trim() : '';
+  }).filter(Boolean);
+  if (!texts.length) return '';
   return '[징조 — 곧 무슨 일이 닥친다]\n'
     + '아래는 그 일이 오기 전 주변에 비치는 겉모습이다. 무엇의 징조인지는 너도 모른다 — 이유를 짓거나 설명하지 말고, '
     + '일이 벌어지게 하지도 마라. 풍경·사람들의 행동·소문으로 장면 배경에 스치듯 흘려라. 매번 언급할 필요는 없다.\n'
-    + `- ${render(text)}`;
+    + texts.map((t) => `- ${render(t)}`).join('\n');
 }
 
 const isGaugeEffect = (rule) => !!rule && typeof rule === 'object' && rule.gauge !== undefined;
@@ -93,13 +120,14 @@ const rateOf = (r, lookup) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-/** 효과 `{ gauge: 식 }` — applySets가 부른다. 0~100으로 자른다. 원장엔 안 남긴다(보이지 않는 게 요점) */
+/** 효과 `{ gauge: 식, stream?: 줄기 }` — applySets가 부른다. 0~100으로 자른다. 원장엔 안 남긴다(보이지 않는 게 요점) */
 function applyGaugeEffect(schema, vars, rule, lookup, rng) {
   if (!gaugeConfig(schema)) return;
+  const { G } = keysOf(streamIdOf(schema, rule));
   let d;
   try { d = Number(evaluate(String(rule.gauge), lookup, rng)); } catch { return; }
   if (!Number.isFinite(d) || d === 0) return;
-  vars[GAUGE_KEY] = tidy(Math.max(0, Math.min(GAUGE_MAX, (Number(vars[GAUGE_KEY]) || 0) + d)));
+  vars[G] = tidy(Math.max(0, Math.min(GAUGE_MAX, (Number(vars[G]) || 0) + d)));
 }
 
 /**
@@ -125,5 +153,5 @@ function meanInterval(cfg, lookup = () => 0) {
 
 module.exports = {
   GAUGE_KEY, COOL_KEY, NEXT_KEY, GAUGE_MAX, DEFAULT_JITTER, DEFAULT_OMEN_AT, RESERVED,
-  gaugeConfig, ensureGaugeKeys, isGaugeEffect, applyGaugeEffect, fillAmount, predictFill, meanInterval, omenInjectionText, tidy,
+  gaugeConfig, streams, streamIdOf, reservedOf, gapOf, ensureGaugeKeys, isGaugeEffect, applyGaugeEffect, fillAmount, predictFill, meanInterval, omenInjectionText, tidy,
 };

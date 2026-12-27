@@ -32,14 +32,14 @@ function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers, more = [] }) {
   };
   return {
     label: '메신저', icon: '💬', carry: 'day',   // '톡방'으로 하지 않는다 — 도트 글꼴에서 '독방'으로 읽힌다
-    firstChance: 0.04, cooldown: 20,   // 방마다 따로 굴린다 — 혼자 스물두 입력, 셋이면 아홉, 여섯이면 대여섯 입력에 한 번꼴(재 봄). 전의 0.06 · 10은 여섯이면 서너 입력에 한 번이 됐다
+    firstChance: 0.04, cooldown: 20, firstGap: T.bond.gap,   // 방마다 따로 굴린다 — 혼자 스물두 입력, 셋이면 아홉, 여섯이면 대여섯 입력에 한 번꼴(재 봄). 전의 0.06 · 10은 여섯이면 서너 입력에 한 번이 됐다
    
     guide: '정제소 벽마다 붙은 낡은 단말로 주고받는 톡이다. 한 통에 한두 문장, 그 사람 말투 그대로 — 이모티콘은 그 사람다울 때만. 매니저와 지금 같은 자리에 있는 사람은 먼저 톡을 보내지 않는다. 값 · 수량 · 날짜는 적힌 것만 쓰고, 거래나 약속을 새로 만들지 마라 — 사고파는 일은 톡이 아니라 장터에서 한다.',
     context: '[지금] {date}({weekday}) {tod} · 날씨 {weather} {temp}°C · 매니저는 {location}에 있다',
     people: {
       ...Object.fromEntries(people.map((p) => [p.name, {
         voice: voiceOf(p),
-        now: `오늘 {${p.id}_now} · 컨디션 {${p.id}_cond} · 기분 {${p.id}_mood} · 포만 {${p.id}_sat} · 매니저와의 친밀도 {${p.id}_int} (모두 100 만점) · 오늘 식탁 {dish_today}`,
+        now: `오늘 {${p.id}_now} · 컨디션 {${p.id}_cond} · 기분 {${p.id}_mood} · 포만 {${p.id}_sat} (모두 100 만점) · 오늘 식탁 {dish_today}`,
         status: `{${p.id}_now} · 컨디션 {${p.id}_cond} · 기분 {${p.id}_mood}`,
         away: { when: `${p.id}_tank`, say: '탱크에서 재조정 중' },
         onTalk: [{ set: `${p.id}_care`, expr: `clamp(${p.id}_care + ${T.heart.talk}, -5, ${T.heart.care})` }],

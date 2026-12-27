@@ -7,7 +7,7 @@ const SC = globalThis.__SC, Q = SC.require, S = Q('spec'), { FIELDS } = Q('field
 const R = [], J = JSON.stringify, clone = (o) => JSON.parse(J(o)), isO = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const ck = (n, fn) => { let r; try { r = fn(); } catch (e) { r = [false, '던짐: ' + e.stack.split('\n').slice(0, 3).join(' ')]; } R.push([!!r[0], n, r[1] ?? '']); };
 const lay = (a, b) => { for (const [k, v] of Object.entries(b)) { if (Array.isArray(v) && Array.isArray(a[k])) a[k] = [...a[k], ...clone(v)]; else if (isO(v) && isO(a[k])) lay(a[k], v); else a[k] = clone(v); } return a; };
-const ORDER = ['time', 'schedule', 'close', 'tablet', 'assets', 'vn', 'start', 'rooms', 'achievements', 'papers', 'calendar'];
+const ORDER = ['time', 'schedule', 'close', 'tablet', 'assets', 'vn', 'start', 'rooms', 'achievements', 'papers', 'bonds', 'calendar'];
 const shop = ORDER.reduce((s, id) => lay(s, S.SPEC[id].example), clone(S.BASE));
 const probs = (s) => { const v = validateSchema(clone(s)); return [...v.errors, ...v.warnings].map((e) => `${e.path} ${e.msg}`); };
 
@@ -36,7 +36,7 @@ const OLD = { simcore: '0.1', meta: { name: '옛 절' },
     { id: 'dodge', label: '회피', roll: 'rand(1, 20)', vs: '10', grades: [{ when: 'total >= vs', label: '피함' }, { label: '맞음', effects: [{ set: 'hp', expr: 'hp - 3' }] }] },
     { id: 'hit', label: '공격', roll: 'rand(1, 20)', vs: '10', grades: [{ when: 'total >= vs', label: '명중', gain: 20 }, { label: '빗나감', gain: 0 }], fight: { gauge: '30 + loop * 5', reply: 'dodge', foe: '늑대', win: { effects: [{ set: 'gold', expr: 'gold + 10' }], inject: '늑대가 달아났다' }, lose: { when: 'hp <= 0', inject: '쓰러졌다' } } }],
   rules: { onTurn: [{ list: 'bag', expire: 'elapsed' }],
-    randomEvents: { gauge: { perDay: 7, jitter: 0.5, cooldown: 3, omenAt: 80 }, table: [{ id: 'fair', when: 'gold > 0', weight: 1, cooldown: 10, effects: [{ set: 'gold', expr: 'gold + 5' }], notify: 'A fair opens.', omen: '길에 깃발이 걸린다' }] },
+    randomEvents: { gauge: { perDay: 7, jitter: 0.5, cooldown: 3, omenAt: 80 }, streams: [{ id: 'people', label: '사람', perDay: 6, cooldown: 3, ff: false }], gap: 2, table: [{ id: 'tiff', stream: 'people', weight: 1, effects: [], notify: '{gold:이/가} 화제다.' }, { id: 'fair', when: 'gold > 0', weight: 1, cooldown: 10, effects: [{ set: 'gold', expr: 'gold + 5' }], notify: 'A fair opens.', omen: '길에 깃발이 걸린다' }] },
     events: [{ id: 'wolf', when: 'gold >= 60', once: true, notify: 'A wolf appears.', timeout: 3, strict: 'last', choices: [{ label: '말로 달랜다', when: 'gold > 0', effects: [], check: 'talk' }, { label: '물러난다', effects: [{ list: 'bag', add: ['겁먹은 기억'], remove: ['빵'] }], inject: '물러났다' }] },
       { id: 'dead', when: 'hp <= 0', effects: [{ set: 'loop', expr: 'loop + 1' }, { checkpoint: 'load' }], notify: 'You died.' }, { id: 'pick', when: 'count(crew) == 0', once: true, effects: [{ sample: 'folk', into: 'crew', n: 3 }] }] },
   liveChoices: { label: '선택', icon: '⚡', when: 'curse', chance: 0.1, count: [2, 3], timeout: 2, strict: 'last', shuffle: true, worst: 'bad', tags: [{ id: 'good', desc: '무난한 길', effects: [{ set: 'gold', expr: 'gold + 1' }], check: 'talk' }, { id: 'bad', desc: '나쁜 길', effects: [{ set: 'hp', expr: 'hp - 1' }], inject: '나쁜 길로 갔다' }], guide: '둘 다 그럴듯하게' },

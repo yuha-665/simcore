@@ -15,12 +15,13 @@ global.requestAnimationFrame = (f) => f(); global.confirm = () => true;
 
 const all = (root, pred, out = []) => { for (const c of root.children || []) { if (pred(c)) out.push(c); all(c, pred, out); } return out; };
 const mount = (s, floor, ai) => { const c = document.createElement('div'); const ed = ED.createSchemaEditor(c, clone(s), { onChange: () => {}, floor, ai }); return { c, ed }; };
-const LABEL = { party: '편성표', msgr: '메신저', calendar: '달력', status: '상태창', actions: '액션', vars: '변수', ai: 'AI 설정', time: '시간', rules: '규칙·이벤트', map: '지도', ach: '업적', papers: '결과창' };
+const J2 = JSON.stringify;
+const LABEL = { party: '편성표', msgr: '메신저', calendar: '달력', status: '상태창', actions: '액션', vars: '변수', ai: 'AI 설정', time: '시간', rules: '규칙·이벤트', map: '지도', ach: '업적', papers: '결과창', bonds: '관계' };
 const go = (m, tab) => { if (tab === 'assets') return; const b = all(m.c, (e) => e.tagName === 'BUTTON' && e.className.includes('sce-tab') && e.textContent === LABEL[tab])[0]; if (!b) throw new Error('탭 없음 ' + tab); b.onclick({}); };
 /** 접힌 줄을 전부 편다 — 펴면 또 접힌 줄이 나오므로 더 없을 때까지 */
 const unfold = (m) => { const did = new Set(); for (let i = 0; i < 12; i++) { const d = all(m.c, (e) => e.tagName === 'DETAILS' && e.ontoggle && !did.has(e)); if (!d.length) break; for (const e of d) { did.add(e); e.open = true; e.ontoggle(); } } };
 const view = (s, tab) => { const m = mount(s, tab === 'assets' ? 'assets' : 'deep'); go(m, tab); unfold(m); return m; };
-const TABS = ['party', 'msgr', 'calendar', 'status', 'actions', 'vars', 'ai', 'time', 'assets', 'ach', 'papers'];
+const TABS = ['party', 'msgr', 'calendar', 'status', 'actions', 'vars', 'ai', 'time', 'assets', 'ach', 'papers', 'bonds'];
 
 ck('① 보기만 해서는 한 글자도 안 바뀐다 — 바이오로이드 · 전부 쓴 봇 · 템플릿 · 다른 봇', () => {
   const bots = { 바이오: read('바이오로이드/바이오로이드-스키마.json'), 전부: BOTS.MAIN, 줄임: BOTS.PLAIN, 베리디아: read('베리디아/영지-변수상태창-신안.json'), 아틀리에: read('아틀리에/공방-아틀리에.json'), fleet: TEMPLATES.fleet.schema, rpg: TEMPLATES.rpg.schema }, bad = [];
@@ -58,6 +59,7 @@ let count = 0; for (const t of TABS) count += fuzz(FIX, t); for (const n of [2, 
 count += fuzz(BOTS.LIVE, 'assets');   // 후원을 표에서 뽑는 방송 (v1.62.0)
 count += fuzz(BOTS.FEAT, 'ach');   // 업적 (v1.63.0)
 count += fuzz(BOTS.FEAT, 'papers');   // 결과 종이 (v1.64.0)
+count += fuzz(BOTS.FEAT, 'bonds');   // 관계 단계 (v1.67.0)
 count += fuzz(BOTS.FEAT, 'calendar');   // 한 해의 날 (v1.65.0)
 ck('② 표의 칸은 모두 편집기에서 고칠 수 있다', () => {
   const miss = Object.entries(FIELDS).flatMap(([sec, S]) => S.f.filter((c) => !c.inner).map((c) => `${sec}.${c.k}`)).concat('actions.instant', 'actions.dayClose', 'vars.quiet', 'updater.allow.values').filter((f) => !touched.has(f));
@@ -79,6 +81,7 @@ const ok = (s) => validateSchema(clone(s)).errors.map((e) => `${e.path} ${e.msg}
 
 ck('④ 할 일 · 앱 더하기 — 더하자마자 검사 오류가 안 난다', () => { const m = view(BOTS.MAIN, 'party'); btn(m, '+ 할 일 더하기').onclick({}); btn(m, '+ 앱 추가').onclick({}); const s = m.ed.getSchema(), e = ok(s); return [!e.length && s.party.home.todo.length === 2 && s.party.tabs.length === 7 && !('slots' in s.party.tabs[6]), e.join(' | ')]; });
 ck('④ 액션 — 판정이나 하루 닫기가 있으면 [바로 처리]가 잠기고 까닭이 보인다', () => { const m = view(BOTS.MAIN, 'actions'), box = all(m.c, (e) => e.attrs?.['data-field'] === 'actions.instant'), day = BOTS.MAIN.actions.findIndex((a) => a.dayClose); return [box[day].children[0].disabled === true && !box[0].children[0].disabled && m.c.textContent.includes('하루 닫기와(과)는 같이 못 써요'), '']; });
+ck('④ 액션 — 끼어들기를 더하고 지운다. 즉시 액션에는 칸이 없다 (v1.68.0)', () => { const m = view(BOTS.MAIN, 'actions'), secs = () => all(m.c, (e) => /sce-action-detours/.test(e.className || e.attrs?.class || '')), adds = all(m.c, (e) => e.textContent === '+ 끼어들기 더하기' && e.onclick), day = BOTS.MAIN.actions.findIndex((a) => a.dayClose), n = secs().length; adds[BOTS.MAIN.actions.slice(0, day).filter((a) => a.instant !== true).length].onclick({}); const s = m.ed.getSchema(), e = ok(s); return [!e.length && n === BOTS.MAIN.actions.filter((a) => a.instant !== true).length && m.c.textContent.includes('끼어들기 1') && s.actions[day].detours.length === 2, J2([n, adds.length, s.actions[day].detours, e])]; });
 ck('④ 톡방 만들기 — 방 둘과 태블릿 앱이 같이 생기고 오류가 없다', () => { const s = clone(BOTS.MAIN); delete s.messenger; s.party.tabs = s.party.tabs.filter((t) => t.panel !== 'messenger'); const m = view(s, 'msgr'); btn(m, '톡방 만들기').onclick({}); const g = m.ed.getSchema(), e = ok(g); return [!e.length && g.messenger.rooms.length === 2 && g.party.tabs.some((t) => t.panel === 'messenger'), e.join(' | ')]; });
 ck('④ 방송 켜기 → 켜고 끄는 단추 만들기 — 변수와 즉시 액션 둘이 생기고 오류가 없다', () => { const s = clone(BOTS.MAIN); delete s.stream; s.party.tabs = s.party.tabs.filter((t) => t.panel !== 'stream'); s.actions = s.actions.filter((a) => a.id !== 'live_end'); s.vars = s.vars.filter((v) => v.id !== 'live_on'); s.vn.bgm = [{ name: 'bgm_day' }]; s.messenger.people = {};
   const m = view(s, 'assets'), c = cellOf(m, 'stream.on') || all(m.c, (e) => e.attrs?.['data-field'] === 'stream.on')[0]; c.children[0].checked = true; c.children[0].onchange(); btn(m, '켜고 끄는 단추 만들기').onclick({}); const g = m.ed.getSchema(), e = ok(g); return [!e.length && g.stream.when === 'live_on' && g.actions.filter((a) => /^live_/.test(a.id)).every((a) => a.instant) && J(g.stream.actions) === '["live_end"]', e.join(' | ') + J(g.stream)]; });

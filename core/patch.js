@@ -38,7 +38,7 @@ const UNSUPPORTED_HINT = {
   checkpoint: '[시나리오] 탭 되감기 카드 또는 JSON 관리자', fronts: '[무대 뒤] 탭', assets: '[에셋 관리자]', party: '[편성표] 탭',
   calendar: '[달력] 탭', board: '[보드] 탭', messenger: '[메신저] 탭', shop: '[상점] 탭', shops: '[상점] 탭', questBoard: '[의뢰판] 탭', map: '[지도] 탭',
   liveChoices: '[규칙·이벤트] 탭 보조 갈림길 절', scenario: '[시나리오] 탭', secrets: '[비밀] 탭', rerollStableRng: '[규칙·이벤트] 탭',
-  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭', vn: '[에셋 관리자]', stream: '[에셋 관리자]', achievements: '[업적] 탭', papers: '[결과창] 탭',
+  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭', vn: '[에셋 관리자]', stream: '[에셋 관리자]', achievements: '[업적] 탭', papers: '[결과창] 탭', bonds: '[관계] 탭',
 };
 const UNSUPPORTED = new Set(Object.keys(UNSUPPORTED_HINT));
 
@@ -172,6 +172,7 @@ function normalizeSectionMap(rawOp, opName, err, takeChance) {
       if (re && !Array.isArray(re) && takeChance) takeChance(re.chancePerTurn, `${opName}.rules.randomEvents.chancePerTurn`);
       // 사건 게이지(v1.14.0)는 패치 병합 미지원 — 조용히 버리면 "보냈는데 안 켜졌다"가 된다. 알려서 통 교체·편집기로 보낸다
       if (re && !Array.isArray(re) && re.gauge != null) err(`${opName}.rules.randomEvents.gauge: 사건 게이지는 패치로 못 옮깁니다 — 편집기 [규칙·이벤트] 탭의 발동 방식에서 켜거나 통 교체 경로를 쓰세요`);
+      if (re && !Array.isArray(re) && (re.streams != null || re.gap != null)) err(`${opName}.rules.randomEvents.streams: 사건 줄기는 패치로 못 옮깁니다 — 편집기 [규칙·이벤트] 탭의 [+ 사건 줄기]나 통 교체 경로를 쓰세요`);
       for (const rk of Object.keys(v)) {
         if (rk === 'onTurn') err(`${opName}.rules.onTurn: onTurn은 id가 없어 패치 병합 미지원 — 통 교체 경로를 쓰세요`);
         else if (!['events', 'randomEvents'].includes(rk)) err(`${opName}.rules.${rk}: 알 수 없는 섹션`);
@@ -400,7 +401,15 @@ function renameVarRefsInEntry(section, e, from, to) {
         if (!c || typeof c !== 'object') continue;
         if (typeof c.when === 'string') c.when = renameVar(c.when, from, to);
         renameEffects(c.effects, from, to);
-        if (typeof c.inject === 'string') c.inject = renamePlaceholders(c.inject, from, to);
+        for (const k of ['label', 'inject']) if (typeof c[k] === 'string') c[k] = renamePlaceholders(c[k], from, to);   // 선택지 이름에도 {변수} (v1.70.0)
+      }
+      break;
+    case 'actions':   // 끼어들기 (v1.68.0)
+      for (const d of (Array.isArray(e.detours) ? e.detours : [])) {
+        if (!d || typeof d !== 'object') continue;
+        if (typeof d.when === 'string') d.when = renameVar(d.when, from, to);
+        renameEffects(d.effects, from, to);
+        if (typeof d.inject === 'string') d.inject = renamePlaceholders(d.inject, from, to);
       }
       break;
     case 'checks':
@@ -597,7 +606,7 @@ const DIFF_AREAS = [
   ['meta', (s) => s?.meta, '이름·설명(meta)'], ['promptState', (s) => s?.promptState, '메인 프롬프트(promptState)'],
   ['statusUI', (s) => s?.statusUI, '상태창(statusUI)'], ['onTurn', (s) => s?.rules?.onTurn, '매 턴 정산(onTurn)'],
   ['randomEventsChance', (s) => s?.rules?.randomEvents?.chancePerTurn, '랜덤 이벤트 발동률'],
-  ['randomEventsGauge', (s) => s?.rules?.randomEvents?.gauge, '사건 게이지'],
+  ['randomEventsGauge', (s) => s?.rules?.randomEvents?.gauge, '사건 게이지'], ['randomEventsStreams', (s) => { const r = s?.rules?.randomEvents; return r?.streams == null && r?.gap == null ? undefined : { streams: r.streams, gap: r.gap }; }, '사건 줄기'],
   ['setup', (s) => s?.setup, '새 시작(setup)'], ['updater', (s) => { const u = { ...(s?.updater || {}) }; delete u.allow; return u; }, '보조 AI 설정(updater, allow 제외)'],
   ['time', (s) => s?.time, '시간(time)'], ['calendar', (s) => s?.calendar, '달력'], ['party', (s) => s?.party, '편성표'],
   ['scenario', (s) => s?.scenario, '시나리오'], ['board', (s) => s?.board, '게시판'], ['shop', (s) => s?.shop, '상점'],
@@ -608,7 +617,7 @@ const DIFF_AREAS = [
   ['checkpoint', (s) => s?.checkpoint, '되감기(checkpoint)'],
   ['fronts', (s) => s?.fronts, '무대 뒤(fronts)'],
   ['pools', (s) => s?.pools, '후보 풀(pools)'],
-  ['stream', (s) => s?.stream, '라이브 방송(stream)'], ['achievements', (s) => s?.achievements, '업적(achievements)'], ['papers', (s) => s?.papers, '결과 종이(papers)'],
+  ['stream', (s) => s?.stream, '라이브 방송(stream)'], ['achievements', (s) => s?.achievements, '업적(achievements)'], ['papers', (s) => s?.papers, '결과 종이(papers)'], ['bonds', (s) => s?.bonds, '관계 단계(bonds)'],
   ['schedule', (s) => s?.schedule, '주간 일정(schedule)'], ['vn', (s) => s?.vn, 'VN 무대(vn)'], ['sheets', (s) => s?.sheets, '시트(sheets)'],   // (v1.58.1 — 셋만 바뀐 판이 "같습니다"로 나왔다)
 ];
 const DIFF_TOLD = new Set([...DIFF_AREAS.map(([k]) => k), ...SECTION_KEYS, 'rules', 'simcore']);

@@ -41,7 +41,7 @@ function pickLoseVar(schema) {
 const talkVars = (schema) => Object.values(schema.messenger?.people || {}).flatMap((p) => (Array.isArray(p?.onTalk) ? p.onTalk : []).map((f) => f?.set)).filter(Boolean);
 /** 방송의 후원이 바꾸는 값 — 시청자 후원의 효과 · 내가 낸 후원이 쌓이는 곳과 그 효과 */
 const castVars = (schema) => { const S = require('./stream').streamConfig(schema), g = S?.send?.give; return [...(S?.gift?.effects || []), ...(g?.effects || [])].map((f) => f?.set).concat(g?.into).filter(Boolean); };
-const BY_HAND = ['톡', '방송', '방송에 낸 돈', '지도'];   // 유저가 눌러야 움직인다 — 시뮬은 못 누른다
+const BY_HAND = ['톡', '방송', '방송에 낸 돈', '지도', '관계'];   // 유저가 눌러야 움직인다 — 시뮬은 못 누른다
 
 /** 그 변수를 바꾸는 주체들 (onTurn/이벤트/랜덤/액션/AI/최초설정) */
 function writerMap(schema) {
@@ -53,7 +53,7 @@ function writerMap(schema) {
   for (const r of (schema.rules?.onTurn || [])) { if (r && r.list && r.add == null && r.remove == null) continue; for (const _w of effTargets(r)) add(_w, 'onTurn'); }
   for (const e of (schema.rules?.events || [])) for (const f of (e.effects || [])) for (const _w of effTargets(f)) add(_w, '이벤트');
   for (const e of (schema.rules?.randomEvents?.table || [])) for (const f of (e.effects || [])) for (const _w of effTargets(f)) add(_w, '랜덤');
-  for (const a of (schema.actions || [])) for (const f of (a.effects || [])) for (const _w of effTargets(f)) add(_w, '액션');
+  for (const a of (schema.actions || [])) for (const f of [...(a.effects || []), ...(Array.isArray(a.detours) ? a.detours : []).flatMap((d) => d?.effects || [])]) for (const _w of effTargets(f)) add(_w, '액션');
   for (const c of (schema.checks || [])) for (const g of (c.grades || [])) for (const f of (g.effects || [])) for (const _w of effTargets(f)) add(_w, '판정');
   for (const e of [...(schema.rules?.events || []), ...(schema.rules?.randomEvents?.table || [])])
     for (const c of (e.choices || [])) for (const f of (c.effects || [])) for (const _w of effTargets(f)) add(_w, '선택');
@@ -89,6 +89,7 @@ function writerMap(schema) {
   for (const id of talkVars(schema)) add(id, '톡');
   for (const id of castVars(schema)) add(id, '방송');
   add(require('./stream').streamConfig(schema)?.send?.give?.var, '방송에 낸 돈');
+  for (const p of require('./bond').bondConfig(schema)?.people || []) { add(p.stage, '관계'); add(p.value, '관계'); }   // 둘만의 장면이 단계를 올리고 값을 비운다 (v1.67.0)
   if (schema.map?.addPlace === true) add(schema.map.listVar, '지도');   // 플레이어가 장소를 적는 목록 (v1.59.0)
   // 의뢰판(v1.7.9) — [수락]이 목록에 줄을 넣고, 수락·취소 효과(accept/cancel)가 값을 움직인다. 패널 버튼이라 시뮬은 못 누른다
   // (v1.13.2 — 베리디아 청원함의 pet_n이 "바꾸는 곳: onTurn"만 보여 🟡 안 움직임으로)
@@ -527,7 +528,7 @@ function diagnose(schema, opts = {}) {
     schema.rules?.onTurn || [],
     ...(schema.rules?.events || []).map((e) => e.effects || []),
     ...(schema.rules?.randomEvents?.table || []).map((e) => e.effects || []),
-    ...(schema.actions || []).map((a) => a.effects || []),
+    ...(schema.actions || []).flatMap((a) => [a.effects || [], ...(Array.isArray(a.detours) ? a.detours : []).map((d) => d?.effects || [])]),
   ]) {
     const count = {}, last = {};
     for (const f of g) { if (!f.set) continue; count[f.set] = (count[f.set] || 0) + 1; last[f.set] = f; }
@@ -1542,7 +1543,7 @@ function diagnose(schema, opts = {}) {
   // 렌더러(engine.renderTemplate)와 같은 문법으로 훑고, 그 안의 이름을 전부 노출로 친다.
   const inTmpl = new Set();
   for (const m of tmpl.matchAll(/\{([^{}]+)\}/g)) {
-    const t = m[1].trim().match(/^(.*?):(tags)(?::(.+))?$/);
+    const t = m[1].trim().match(/^(.*?):(tags)(?::(.+))?$/) || m[1].trim().match(/^(.+?)\s*:\s*([가-힣]+\/[가-힣]+)$/);   // {who:이/가} (v1.70.0)
     for (const id of ((t ? t[1] : m[1]).match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [])) inTmpl.add(id);
   }
   // 시간 진행 입구는 엔진이 소비 후 0으로 되돌리는 우편함이라 상태창에 늘 0으로만 뜬다 —

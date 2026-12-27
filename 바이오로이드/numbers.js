@@ -29,7 +29,7 @@ const dish = (list, big) => ({
 const DISHES = Object.fromEntries([...RECIPES.map(([n, ...l]) => [n, dish(l)]), ...RECIPES.filter((r) => r.length === 4).map(([n, ...l]) => [`별미 ${n}`, dish(l, true)])]);
 
 // 보통 난이도의 칸 — levels에 안 적은 것은 이 값이다
-const BASE = { q: 1, cost: 1, grow: 1, order: 1, xp: 1, tired: 1, food: 1, fame: 1, town: 1, live: 1, heat: 0, pace: 15 };
+const BASE = { q: 1, cost: 1, grow: 1, order: 1, xp: 1, tired: 1, food: 1, fame: 1, town: 1, live: 1, heat: 0, pace: 12 };
 
 module.exports = {
   pair: PAIR, fill: FILL,
@@ -111,7 +111,7 @@ module.exports = {
   order: { every: 2 },
   // 정제소 명성 — 주문을 다 채우거나 상급이 나온 날 오르고, 안 내려간다. at 등급마다 드는 명성, bonus 그 등급의 주문 보너스(cr)
   fame: { order: 10, fine: 1, names: ['무명', '동네 납품처', '조합 인증', '섹터 명산지', '코어 납품처'], at: [0, 30, 100, 220, 400], bonus: [150, 250, 400, 600, 1200] },
-  // 랜덤 사건(events.js) — 평균 일주일에 하나. weight 나올 수 있는 것끼리의 비중, rest 같은 사건이 다시 나오기까지 며칠.
+  // 공장 · 날씨 · 마을의 랜덤 사건(events.js) — 한 해에 스물일곱쯤(사람 사건을 folk로 떼어 내며 levels의 pace를 15 → 12로 — 둘을 합쳐 마흔셋, 찾아오기까지 합쳐도 스무 입력에 한 번 안쪽). weight 나올 수 있는 것끼리의 비중, rest 같은 사건이 다시 나오기까지 며칠.
   // 날씨 · 요일에 걸린 것은 weight를 크게 — 게이지 80에서 미리 뽑아 두고 터지는 날 조건이 안 맞으면 거두기 때문에 적은 값 그대로면 거의 안 나온다
   events: {
     boiler_heat: { weight: 2, rest: 18, cost: 15, power: 10 }, blackout: { weight: 2, rest: 18, power: 25 }, tank_alert: { weight: 2, rest: 18, cond: 8 },
@@ -119,9 +119,19 @@ module.exports = {
     storm: { weight: 8, rest: 14, feed: 2 }, sunshine: { weight: 4, rest: 14, feed: 4 }, snowed_in: { weight: 12, rest: 10, cond: 6, mood: 2 }, meteors: { weight: 4, rest: 28, mood: 6 }, first_snow: { mood: 5 },
     merchant: { weight: 2, rest: 14, over: 6 }, market_day: { weight: 2, rest: 14, from: 4, over: 4 }, coop_news: { weight: 2, rest: 14 },
     train_guest: { weight: 3, rest: 14, pay: 80, cond: 6, calm: 3 }, researcher: { weight: 3, rest: 28, pay: 160, cond: 10, mood: 5, trust: 4 },
-    azki_gift: { weight: 1, rest: 14, int: 3 }, nightmare: { weight: 2, rest: 10, under: 40, cond: 5, int: 2 }, catalog: { weight: 2, rest: 21, from: 30, cost: 60, mood: 8 },
     // 👹 지옥에만 — 넷이 합쳐 세 주에 한 번쯤(게이지가 그만큼 더 빨리 찬다, levels의 pace)
     hell_spoil: { weight: 2, rest: 21, part: 0.3, from: 60 }, hell_pipe: { weight: 2, rest: 21, cost: 20, each: 15 }, hell_flu: { weight: 2, rest: 21, cond: 12 }, hell_rumor: { weight: 2, rest: 21, mood: 10 },
+  },
+  // 식구 사이의 사건(folk.js) — 위와 따로 찬다. stream 하루에 차는 양과 터진 뒤 쉬는 날, gap 줄기가 달라도 띄우는 날, from 친숙이 아니어도 이만큼 친하면
+  // jealous from 단계부터 · within 다른 사람과 따로 만난 지 며칠 안에 · vow 두 주 안에 나들이를 약속(지키면 int · keep, 못 지키면 broke, nag일 남으면 톡) / duel point 등급 점수(일한 날의 평균) · cost 이긴 사람의 부탁 셋의 값 / feud leave 둘이 풀게 두면 nights밤 서먹(밤마다 −night)하다가 after / lonely days일 이야기를 못 하면
+  folk: {
+    stream: { perDay: 7, cooldown: 3 }, gap: 2, from: 30,
+    jealous: { weight: 6, rest: 21, from: 3, within: 7, hurt: 4, vow: { mood: 6, days: 14, int: 4, keep: 6, nag: 3, broke: { mood: 12, int: 3 } }, stay: { int: 2, mood: 6, other: 3 }, cold: 4 },
+    duel: { weight: 7, rest: 21, point: { 특급: 100, 상급: 75, 보통: 50, 하급: 25 }, mood: 2, cond: 2, calm: 3, even: 4, win: { int: 3, mood: 8 }, later: 3, cost: [60, 30, 0] },
+    feud: { weight: 4, rest: 14, hurt: 4, listen: { mood: 6, int: 1 }, pudding: { cost: 15, mood: 9 }, leave: { nights: [2, 3], night: 2, after: 14 } },
+    cookoff: { weight: 5, rest: 21, food: 2, sat: 10, mood: 2, win: { int: 2, mood: 8 }, lose: 2, even: 3 },
+    lonely: { weight: 5, rest: 10, days: 7, again: 3, visit: { mood: 8, int: 3 }, text: 3, pass: 4 },
+    catalog: { weight: 3, rest: 21, cost: 60, mood: 8 }, nightmare: { weight: 3, rest: 10, under: 40, cond: 5, int: 2 }, gift: { weight: 2, rest: 14, int: 3 },
   },
   // 한 해의 날(days.js). holiday 휴일 하루의 컨디션 · 기분(쉬는 날과 같다. 더 주면 욕실 · 휴게실 · 차고가 값을 못 한다. 나들이 덤은 따로)과 유급 휴일 수당(등급마다 한 사람에 cr — 이야기의 맛이라 조금만. 휴일은 수당 없이도 기분이 올라 한 해로 보면 본전이다), big 큰 명절에 더, over 특근(평소만큼 만들고 수당이 없다 — 그날 밤 기분 · 헌장의 날에는 더), lead 대목 웃돈(하나에 cr)
   // fest 축제에 간 날(생산이 없다)과 안 간 날, 나머지는 그 축제만의 것. fair.at = 품평회 등수의 문턱(재고 값 ÷ 모두 상급일 때의 값, %)
@@ -135,13 +145,21 @@ module.exports = {
   // 난이도 넷 (유저와 정함 2026-12-26 ~ 27) — 봇과 모의실험이 같이 읽는다. 안 적은 칸은 BASE(보통)와 같다. 까닭과 걸리는 주는 docs/design-바이오로이드-난이도.md §5
   // q 기본 생산량, cost 시설 · 마을 값, grow 배양비, order 주문 보너스, xp 숙련도에 드는 날, tired · food 일한 날 컨디션 · 포만도, interest 주 이자(배열이면 식구 하나 · 둘부터 — 지옥에서 혼자일 때도 다 받으면 대화도 주문도 안 챙기는 판이 영영 못 빠져나온다. 유저 2026-12-27: 다른 벌이 많으니 이자로는 더 안 조인다), swing 시세 폭, down 내리는 품목 수, heat 하루 연료비, fame 명성, town 마을 수입, weekly 시세가 일요일 아침마다, bad 한 주에 나쁜 사건(모의실험. 봇은 events의 hell_*), pace 하루에 차는 사건 게이지, live 방송 후원
   levels: {
-    평화: { cost: 0.8, grow: 0.8, tired: 0.7, food: 0.7, interest: 0, heat: -5, down: 1, pace: 12, defect: [[50, 0], [30, 0.05], [10, 0.20], [0, 0.40]] },
+    평화: { cost: 0.8, grow: 0.8, tired: 0.7, food: 0.7, interest: 0, heat: -5, down: 1, pace: 10, defect: [[50, 0], [30, 0.05], [10, 0.20], [0, 0.40]] },
     보통: {},
     하드코어: { q: 0.9, cost: 1.5, grow: 1.5, order: 0.8, xp: 2, tired: 1.1, food: 1.1 },
-    지옥: { q: 0.9, cost: 2, grow: 2, order: 0.8, xp: 2, tired: 1.1, food: 1.1, interest: [0.0012, 0.002], pace: 20, swing: { 우유: 3, 꿀: 6, 술: 9, 연료: 2 }, fame: 0.7, town: 0.8, live: 0.5, weekly: true, bad: 0.35, grade: [[80, 0.50, 0.40], [60, 0.30, 0.52], [40, 0.12, 0.53], [0, 0.02, 0.35]] },
+    지옥: { q: 0.9, cost: 2, grow: 2, order: 0.8, xp: 2, tired: 1.1, food: 1.1, interest: [0.0012, 0.002], pace: 17, swing: { 우유: 3, 꿀: 6, 술: 9, 연료: 2 }, fame: 0.7, town: 0.8, live: 0.5, weekly: true, bad: 0.35, grade: [[80, 0.50, 0.40], [60, 0.30, 0.52], [40, 0.12, 0.53], [0, 0.02, 0.35]] },
   },
   // 시설 더하기 — 단계 0~3. bath 일한 날 밤 기분, lounge 대화한 날 기분, garage 나들이 기분, made 생산실이 올리는 상급 확률, office 주문 보너스 cr, dock 사료 한 포대 값
   bath: [0, 1, 2, 3], lounge: [0, 1, 2, 3], garage: [0, 2, 3, 4], made: [0, 0.03, 0.06, 0.10], office: [0, 50, 100, 160], dock: [8, 6, 4, 3],
+  // 인연 — 단계마다 top까지 채운다. day 대화로 하루에 오르는 한도, snack · goods 좋아하는 간식 · 용품을 건넸을 때, bday 그 사람을 축하하는 날 건네면 더(좋아하는 것은 두 배), first 단계마다 먼저 오는 톡 몇 배, gap 톡이 오간 뒤 쉬는 입력 수
+  bond: { top: 100, day: 5, snack: 1, goods: 3, bday: 5, first: [1, 2, 2.5, 3, 3], gap: 5 },
+  // 데이트(date.js) — from 단계부터(2 친애). int 친밀도(love 그 사람이 가 보고 싶어 하는 곳이면 더), mood 그날 밤 기분(다 같이 가는 나들이의 덤과 견줘 큰 쪽만), rain 비 오는 날 야외는 이만큼만, until 이 시각 전에 나선다, cost 둘이 쓰는 돈(1cr = 요즘 돈 1,000원)
+  date: { from: 2, int: 5, mood: 8, love: { int: 3, mood: 4 }, rain: 0.5, until: 20,
+    cost: { '언덕 전망대': 0, '호수 공원': 0, '숲속 산책로': 0, 강변: 0, 꽃밭: 20, 해변: 0, 캠핑장: 15, 온천: 24, '천문 관측소': 10, 놀이공원: 70, '마을 중심가': 20, 식당가: 50, 광장: 10, 복합상가: 40, '발전 시설': 0 } },
+  // 찾아오기(date.js) — 밤마다 다음 날 몫을 한 번 굴린다(백에 몇). dayFrom 낮은 친숙부터, nightFrom 밤은 연모부터(hour시에 방문을 두드린다), mornFrom 상애면 아침도 같이. int · mood 낮 · 밤에 오르는 친밀도와 기분
+  // 하루에 여섯 입력쯤이면 낮은 예순 입력, 밤은 일흔다섯 입력에 한 번 — 일주일에 하나인 사건과 합쳐도 스무 입력에 한 번이 안 된다(유저 기준)
+  visit: { day: 10, night: 8, dayFrom: 1, nightFrom: 3, mornFrom: 4, hour: 22, int: [2, 3], mood: [3, 5] },
   // 배양조 — 사람 → 배합 → 투입. nights 걸리는 밤(배양 · 재조정은 배양조 단계마다), need 재료 수, cold 전력이 이 아래인 밤은 안 센다(Lv1부터는 센다)
   // 배합마다 소질이 붙는 품목 — 그 품목의 숙련도가 skill.fast배로 쌓인다. 이름 셋은 처음부터 쓰던 것(하던 판이 이어진다)
   tank: {

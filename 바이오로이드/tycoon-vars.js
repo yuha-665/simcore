@@ -110,8 +110,10 @@ function turn(schema, st, { arm = [], ff = false, changes = {}, dayPassed = fals
 }
 
 // ═══ 시험 ═══
+const ONLY = process.env.TYCOON_ONLY ? new RegExp(process.env.TYCOON_ONLY) : null;   // 시험 몇 개만 — 고치는 동안. 이때는 저장하지 않는다
 /** 시험 한 줄 — fn은 [조건, 보여 줄 값]. 던지면 ❗ */
 function check(name, fn) {
+  if (ONLY && !ONLY.test(name)) return;
   const slow = SLOW.findIndex((x) => name.startsWith(x));
   if (PART == null ? slow >= 0 : slow !== PART) return;   // 오래 걸리는 시험은 따로 띄운 제 몫의 프로세스가 돌린다
   if (PART != null) turnNo = 100000 * (PART + 1);          // 굴림이 앞 시험의 개수에 안 흔들리게
@@ -768,12 +770,15 @@ console.log('━━ 사건 · 난이도 ━━');
   const PROBE = {
     hell_spoil_milk: { ...HELL, milk: 60, milk_val: 500 }, hell_spoil_honey: { ...HELL, honey: 30, honey_val: 500 }, hell_spoil_liquor: { ...HELL, liquor: 20, liquor_val: 480 }, hell_spoil_water: { ...HELL, water: 150, water_val: 500 }, hell_spoil_fuel: { ...HELL, fuel: 90, fuel_val: 500 }, hell_pipe: HELL, hell_flu: HELL, hell_rumor: HELL,
     mice: { bean: 20, beet: 20, veg: 20 }, ducklings: { upg_ranch: 2 }, storm: { fw_2: '비' }, snowed_in: { fw_2: '눈', ft_2: -3, snow_seen: 2, winter: true }, meteors: { town_leisure: 3 },
-    market_day: { town_life: 1, honey: 10, honey_val: 160 }, train_guest: { town_industry: 3, feed: 20 }, researcher: { town_industry: 5 }, nightmare: Object.fromEntries(PEOPLE.map((p) => [`${p.id}_mood`, 25])),
+    market_day: { town_life: 1, honey: 10, honey_val: 160 }, train_guest: { town_industry: 3, feed: 20 }, researcher: { town_industry: 5 },
+    // 식구 사이의 사건 (folk.js) — 화요일 아침에 터진다
+    jealous: { fav_who: PEOPLE[1].name, fav_at: '놀이공원', ...Object.fromEntries(PEOPLE.map((p) => [`${p.id}_bond`, 3])) }, duel: {}, feud: {}, cookoff: { upg_kitchen: 1, bean: 9, beet: 9, veg: 9, egg: 9, meat: 9 }, lonely: Object.fromEntries(PEOPLE.map((p) => [`${p.id}_lone`, 8])),
+    nightmare: Object.fromEntries(PEOPLE.map((p) => [`${p.id}_mood`, 25])), catalog: {}, gift: {},
   };
   /** 그 사건만 든 봇에서 월요일 밤을 넘겨 화요일 아침에 터뜨린다 */
   const only = (schema, id) => { const o = JSON.parse(J(schema)); o.rules.randomEvents.table = o.rules.randomEvents.table.filter((e) => e.id === id); return o; };
   const burst = (schema, id, more = {}) => {
-    const { winter, ...vars } = { liquor: 5, liquor_val: 120, ...Object.fromEntries(PEOPLE.flatMap((p) => [[`${p.id}_int`, 40], [`${p.id}_in`, true]])), re_gauge: 99, start_who: PEOPLE.find((p) => id.startsWith(`${p.id}_`))?.name || PEOPLE[0].name, order_good: '우유', order_left: 45, order_weeks: 2, fw_2: '맑음', ft_2: 20, ...PROBE[id.replace(/^[a-z]_/, '')], ...more };
+    const { winter, ...vars } = { liquor: 5, liquor_val: 120, ...Object.fromEntries(PEOPLE.flatMap((p) => [[`${p.id}_int`, 40], [`${p.id}_in`, true]])), re_gauge: 99, re_gauge_folk: 99, order_good: '우유', order_left: 45, order_weeks: 2, fw_2: '맑음', ft_2: 20, ...PROBE[id], ...more };
     const bot = only(schema, id), v0 = Object.fromEntries(Object.entries(vars).filter(([k]) => k in fresh(bot).vars));
     const s0 = fresh(bot, v0); if (winter) s0.vars[SC.require('time').EPOCH_KEY] += 245 * 1440;   // 12월 3일 월요일
     return { bot, st: turn(bot, s0, { arm: ['sleep'] }).state };
@@ -786,31 +791,30 @@ console.log('━━ 사건 · 난이도 ━━');
     const tip = by((st) => { const s = st({ cast_on: true }), lk = engine.makeLookup(S, s.vars), e = S.stream.gift.effects.find((x) => x.set === 'cast_tip'); return [3, 25, 60].map((gift) => evaluate(e.expr, (k) => (k === 'gift' ? gift : lk(k)), null)); });
     return [J(got) === J([0, 0, 0, 4]) && J(ids) === J(['hell_spoil_honey', 'hell_pipe', 'hell_flu', 'hell_rumor']) && J(spoil) === J([340 - 102, 14]) && J(order) === J([10, 10, 10, 7]) && J(tip) === J([[3, 25, 60], [3, 25, 60], [3, 25, 60], [2, 13, 30]]), J([got, ids, spoil, order, tip])];
   });
-  const BASE_EVENTS = 14 + 8;   // 사람과 상관없는 것(첫눈은 조건 사건이라 따로) + 지옥의 것(상하는 품목마다 하나 · 배관 · 몸살 · 소문). 사람마다 배양조 신호(첫 사람일 때) · 악몽 · 카탈로그 셋
+  const FACTORY = 14 + 8, FOLKS = 8;   // 공장 · 날씨 · 마을(첫눈은 조건 사건이라 따로) + 지옥의 것(상하는 품목마다 하나 · 배관 · 몸살 · 소문), 식구 사이의 일 여덟. 식구가 늘어도 줄 수는 그대로다(v1.70.0 — 사람은 터질 때 뽑는다)
   check('랜덤 사건 — 하나씩 터뜨려도 통지가 오고 값이 범위 안 (한 명 · 두 명)', () => {
     const wrong = [];
     for (const schema of [S, TWO]) for (const ev of schema.rules.randomEvents.table) {
       const { bot, st } = burst(schema, ev.id);
-      if (!notified(st, ev.notify.slice(0, 12))) wrong.push(`${ev.id}:통지 없음`);
+      const said = engine.renderTemplate(ev.notify, engine.makeLookup(bot, st.vars)); if (!notified(st, said) || /[{}]|undefined|\s{2}/.test(said)) wrong.push(`${ev.id}:통지 없음`);
       const ends = [st, ...(ev.choices || []).map((_, i) => { const r = pickN(bot, st, i + 1, { arm: ['sleep'] }); if (r.no) wrong.push(`${ev.id}#${i + 1}:${r.no}`); return r.state; })].filter(Boolean);
       for (const e of ends) for (const v of bot.vars) { const x = e.vars[v.id]; if (v.type === 'int' && (!Number.isFinite(x) || x < v.min || x > v.max)) wrong.push(`${ev.id}:${v.id}=${x}`); }
     }
-    // 배포 봇(S)의 사람 수는 그림이 있는 사람 수(READY)다 — 카나타 그림이 들어오면 S도 둘
     const n = S.rules.randomEvents.table.length, m = TWO.rules.randomEvents.table.length;
-    return [n === BASE_EVENTS + 3 * READY.length && m === BASE_EVENTS + 6 && !wrong.length, wrong.slice(0, 6).join(' ') || `${n}종(${READY.length}명) · 둘이면 ${m}종`];
+    return [n === FACTORY + FOLKS && m === n && !wrong.length, wrong.slice(0, 6).join(' ') || `${n}종 · 둘이어도 ${m}종`];
   });
   check('마을 사건은 그 장소가 열린 뒤에만 · 합류 전인 사람의 사건은 안 나온다', () => {
     const { evaluate, truthy } = SC.require('expr'), open = (st, id) => { const e = TWO.rules.randomEvents.table.find((x) => x.id === id); return !!evaluate(e.when, engine.makeLookup(TWO, st.vars), null); };
     const rich = { honey: 10, feed: 20, b_int: 90, b_mood: 10, credits: 900 }, town = { town_leisure: 5, town_life: 5, town_industry: 5 };
     const ids = ['meteors', 'market_day', 'train_guest', 'researcher'], a = fresh(TWO, rich), b = fresh(TWO, { ...rich, ...town });
-    const g = [ids.map((id) => open(a, id)), ids.map((id) => open(b, id)), ['b_nightmare', 'b_catalog'].map((id) => open(b, id)), open(fresh(TWO, { ...rich, ...town, order_good: '꿀', order_left: 5 }), 'market_day')];
+    const g = [ids.map((id) => open(a, id)), ids.map((id) => open(b, id)), ['nightmare', 'catalog', 'gift', 'lonely', 'jealous', 'duel', 'feud', 'cookoff'].map((id) => open(fresh(TWO, { ...rich, ...town, b_lone: 9, b_bond: 3, fav_who: '아즈키', upg_kitchen: 1, bean: 9, beet: 9, egg: 9, veg: 9, meat: 9 }), id)), open(fresh(TWO, { ...rich, ...town, order_good: '꿀', order_left: 5 }), 'market_day')];
     return [g[0].every((x) => !x) && g[1].every(Boolean) && g[2].every((x) => !x) && !g[3], J(g)];
   });
   check('손님 · 연구원 · 카탈로그 — 적힌 값 그대로, 돈이 모자라면 선물은 잠긴다', () => {
-    const E = T.events, d = (id, n, k, more) => { const { bot, st } = burst(S, id, more), r = pickN(bot, st, n); return r.no ? r.no : k.map((x) => r.state.vars[x] - st.vars[x]); }, k = ['credits', 'a_cond', 'a_mood'], mid = { a_cond: 60, a_mood: 60 };
-    const g = [d('train_guest', 1, k, mid), d('train_guest', 2, k, mid), d('researcher', 1, k, mid), d('researcher', 2, k, mid), d('a_catalog', 1, k, mid), d('a_catalog', 2, k, mid)];
-    const { bot, st } = burst(S, 'a_catalog'); st.vars.credits = 10;
-    const want = [[E.train_guest.pay, -E.train_guest.cond, 0], [0, E.train_guest.calm, 0], [E.researcher.pay, -E.researcher.cond, -E.researcher.mood], [0, 0, E.researcher.trust], [-E.catalog.cost, 0, E.catalog.mood], [0, 0, 0]];
+    const E = T.events, d = (id, n, k, more) => { const { bot, st } = burst(S, id, more), r = pickN(bot, st, n); return r.no ? r.no : k.map((x) => r.state.vars[x] - st.vars[x]); }, k = ['credits', 'a_cond', 'a_mood'], mid = { a_cond: 60, a_mood: 60 }, lone = Object.fromEntries(PEOPLE.slice(1).map((p) => [`${p.id}_int`, 0])), K = T.folk;   // 카탈로그는 첫 사람만 접게
+    const g = [d('train_guest', 1, k, mid), d('train_guest', 2, k, mid), d('researcher', 1, k, mid), d('researcher', 2, k, mid), d('catalog', 1, k, { ...mid, ...lone }), d('catalog', 2, k, { ...mid, ...lone })];
+    const { bot, st } = burst(S, 'catalog'); st.vars.credits = 10;
+    const want = [[E.train_guest.pay, -E.train_guest.cond, 0], [0, E.train_guest.calm, 0], [E.researcher.pay, -E.researcher.cond, -E.researcher.mood], [0, 0, E.researcher.trust], [-K.catalog.cost, 0, K.catalog.mood], [0, 0, 0]];
     return [J(g) === J(want) && engine.pickChoice(bot, st, 0).ok === false, J(g)];
   });
   check('첫눈 — 그해 처음 눈 오는 날 한 번, 이튿날 또 와도 안 온다. 4월이면 다시 센다', () => {
@@ -823,7 +827,7 @@ console.log('━━ 사건 · 난이도 ━━');
     return [J(g) === J([true, 1, false, 2, 2, 0, 0]), J(g)];
   });
   check('사건 글에 숫자가 없다 — 단추의 값만', () => {
-    const t = [...S.rules.randomEvents.table, ...S.rules.events.filter((e) => e.id === 'first_snow')], hit = t.flatMap((e) => [e.notify, e.omen, ...(e.choices || []).map((c) => c.inject)]).filter((x) => /\d/.test(String(x || '').replace('섹터 7', '')));
+    const t = [...S.rules.randomEvents.table, ...S.rules.events.filter((e) => e.id === 'first_snow')], hit = t.flatMap((e) => [e.notify, e.omen, ...(e.choices || []).map((c) => c.inject)]).filter((x) => /\d/.test(String(x || '').replace('섹터 7', '').replace(/\{[^{}]*\}/g, '')));   // {…} 안은 식이다 — 거기 든 글은 아래 식구 사이의 사건 절이 본다
     return [!hit.length, hit[0] || `${t.length}종`];
   });
 }
@@ -1409,7 +1413,8 @@ console.log('━━ 💬 톡방 ━━');
   check('톡방 — 알림마다 나오는 때가 있고, 글에 빈자리나 깨진 이름이 없다', () => {
     const Q2 = calm(TWO), sun = sunday(TWO), base = withVars(sun, { ...LIVE, order_good: '꿀', order_left: 0, order_weeks: 1, order_next: '없음', market_next: '—', interest_paid: true });
     const PROBE = { a_hello: {}, b_hello: { b_in: true }, bram_hello: {}, coop_order: { order_next: '꿀' }, coop_due: { order_left: 9 }, coop_done: {}, bram_order: { order_good: '술', order_left: 15, order_weeks: 2 }, bram_due: { order_good: '술', order_left: 3 }, bram_done: { order_good: '술' },
-      market: { market_next: MARKETS[0].text }, sky: { ft_1: 35, ft_2: 35, ft_3: -20, ft_4: -20 }, rank: { fame: 120 }, relief: { credits: 0, milk: 0, milk_val: 0, honey: 0, honey_val: 0, liquor: 0, liquor_val: 0, water: 0, fuel: 0, feed: 0 }, bill: { owed: 134, due_water: 20, due_power: 42, due_heat: 72 }, relief_sent: { relief_owed: 120 }, rent: { interest_paid: false }, rent_paid: {}, market_week: { difficulty: '지옥', market: MARKETS_BY.지옥[0].text }, rent_up: { difficulty: '지옥', b_in: true }, late: { late: 2 }, debt_clear: { debt: 0 }, a_eve: { b_in: true, b_birth: '2186-4-9' }, b_eve: { b_in: true, a_birth: '2186-4-9' } };
+      market: { market_next: MARKETS[0].text }, sky: { ft_1: 35, ft_2: 35, ft_3: -20, ft_4: -20 }, rank: { fame: 120 }, relief: { credits: 0, milk: 0, milk_val: 0, honey: 0, honey_val: 0, liquor: 0, liquor_val: 0, water: 0, fuel: 0, feed: 0 }, bill: { owed: 134, due_water: 20, due_power: 42, due_heat: 72 }, relief_sent: { relief_owed: 120 }, rent: { interest_paid: false }, rent_paid: {}, market_week: { difficulty: '지옥', market: MARKETS_BY.지옥[0].text }, rent_up: { difficulty: '지옥', b_in: true }, late: { late: 2 }, debt_clear: { debt: 0 }, a_eve: { b_in: true, b_birth: '2186-4-9' }, b_eve: { b_in: true, a_birth: '2186-4-9' }, a_call: { a_int: 100 }, b_call: { b_in: true, b_int: 100, b_bond: 3 },
+      ...Object.fromEntries(['a', 'b'].flatMap((id, i) => [[`${id}_sulk`, { b_in: true, feud_left: 2, feud_a: DUO[0].name, feud_b: DUO[1].name, feud_no: 1 }], [`${id}_vow`, { b_in: true, pledge: DUO[i].name, pledge_left: 2, pledge_no: 1 }]])) };
     const got = Object.fromEntries(TWO.messenger.notices.map((n) => {
       const s = withVars(base, PROBE[n.id] || {}); s.msgr = { seq: 1, active: null, rooms: [] }; const one = { ...Q2, messenger: { ...Q2.messenger, notices: [n] } }; M.syncRooms(one, s); M.runNotices(one, s);
       const m = s.msgr.rooms.flatMap((r) => r.msgs)[0]; return [n.id, m ? `${m.title ? `[${m.title}] ` : ''}${m.body.replace(/\n/g, ' / ')}` : null];
@@ -1433,11 +1438,182 @@ console.log('━━ 💬 톡방 ━━');
     return [!miss.length && p.every((x) => x.includes('[지금] 2187-04-02(월)') && !/undefined|\{\w+\}/.test(x.split('출력 형식')[0])) && p[1].includes('machine-gun') && p[2].includes('무뚝뚝'), miss.join() || p[2].split('\n').slice(1, 5).join(' / ')];
   });
   check('톡방 — 하던 판에 덮으면 지금 일이 한 번 오고, 다음 턴엔 조용하다', () => {
-    const got = fs.readdirSync(__P('점검세이브')).filter((f) => !/^1\d-/.test(f)).map((f) => {
+    const got = fs.readdirSync(__P('점검세이브')).filter((f) => !/^[12]\d-/.test(f)).map((f) => {
       const cur = JSON.parse(fs.readFileSync(__P('점검세이브', f), 'utf8')).current; delete cur.msgr; const Q2 = calm(), count = (s) => s.msgr.rooms.reduce((n, r) => n + r.msgs.length, 0);
       const a = turn(Q2, engine.reconcileState(Q2, cur), {}).state, b = turn(Q2, a, {}).state; return [f.slice(0, 2), count(a), count(b)];
     });
     return [got.length === 9 && got.every(([, a, b]) => a >= 3 && a <= 9 && b === a), J(got)];
+  });
+}
+
+console.log('━━ 💞 인연 ━━');
+{
+  const BM = SC.require('bond'), { evaluate } = SC.require('expr'), SHOP_ITEMS = require('./shop').ITEMS, room = (s, key) => s.msgr.rooms.find((r) => r.key === key), go = (st, id) => { const s = JSON.parse(J(st)), r = BM.askBond(S, s, id); return { ...r, st: s }; }, Q0 = quiet();
+  check('인연 — 사람마다 태도 다섯 · 장면 넷 · 톡 넷. 길이가 맞고, 서로 다르고, 안 쓰기로 한 말이 없다', () => {
+    const bad = PEOPLE.flatMap((p) => { const b = p.bond; if (!b) return [`${p.name}: 없음`]; const all = [...b.manner, ...b.scene, ...b.call];
+      return [b.manner.length !== 5 && '태도 수', b.scene.length !== 4 && '장면 수', b.call.length !== 4 && '톡 수', b.manner.some((x) => x.length > 64) && '태도가 길다', b.scene.some((x) => x.length > 110 || x.length < 40) && '장면 길이', new Set(all).size !== 13 && '겹침', b.scene.some((x) => !x.includes(p.name)) && '장면에 이름', all.some((x) => /[{}]|\d살|아이처럼|어린|소녀|소년|낯섦|친숙|친애|연모|상애/.test(x)) && '안 쓰는 말'].filter(Boolean).map((x) => `${p.name}: ${x}`); });
+    const pics = S.bonds.people.filter((p) => { const [key, , emo, no] = p.img.split('.'); return !PICS[key]?.face?.some((x) => x === `${emo}.${no}` || x === emo); }).map((p) => p.img);
+    return [!bad.length && !pics.length && S.bonds.people.length === READY.length, J([bad, pics])];
+  });
+  check('인연 — 대화로는 하루 다섯까지, 이튿날 다시 오른다', () => {
+    let s = fresh(S, { a_int: 40 }); for (let i = 0; i < 4; i++) s = turn(Q0, s, { changes: { a_int: 3 } }).state; const day1 = s.vars.a_int; s = turn(Q0, s, { arm: ['sleep'] }).state; s = turn(Q0, s, { changes: { a_int: 3 } }).state;
+    return [day1 === 45 && s.vars.a_int === 48, J([day1, s.vars.a_int])];
+  });
+  check('인연 — 가득 차면 톡이 오고, 단추 → 다음 답이 그 사람의 장면 → 단계 +1 · 0부터 · 카드 · 업적', () => {
+    const st = turn(Q0, fresh(S, { a_int: 100 })).state, home = room(st, 'a').msgs.some((m) => m.body === PEOPLE[0].bond.call[0]), a = go(st, 'a'), t = turn(Q0, a.st, {}), p = String(t.send.promptBlock), card = (t.state.papers.now || []).find((x) => x.look === 'bond');
+    return [home && a.armed && p.includes('[둘만의 장면]') && p.includes(PEOPLE[0].bond.scene[0]) && t.state.vars.a_bond === 1 && t.state.vars.a_int === 0 && card?.bond[1] === '친숙' && !!t.state.ach.got.first_tie, J([home, a.blocked, t.state.vars.a_bond, card?.bond])];
+  });
+  check('인연 — 낯섦에서 상애까지 네 장면, 상애 뒤에는 부르지 않는다', () => {
+    let s = fresh(S, { a_int: 100 }); const names = [];
+    for (let i = 0; i < 4; i++) { s = turn(Q0, go(withVars(s, { a_int: 100 }), 'a').st, {}).state; names.push(look(S, s, 'bond_a')); }
+    s = withVars(s, { a_int: 100 }); return [names.join() === '친숙,친애,연모,상애' && !!go(s, 'a').blocked && look(S, s, 'bond_ready') === '' && look(S, s, 'tie_n') === 0 && !!s.ach.got.true_tie, J(names)];
+  });
+  check('인연 — 탱크에 들었거나 쓰러진 사람은 못 만난다', () => { const s = fresh(S, { a_int: 100 }); return [!go(s, 'a').blocked && !!go(withVars(s, { grow_who: '아즈키', grow_left: 3 }), 'a').blocked && !!go(withVars(s, { a_down: 2 }), 'a').blocked, '']; });
+  check('인연 — 메인에게는 식구만, 지금 단계의 태도로. 현황에도 단계 이름이 선다', () => {
+    const p = String(engine.sendPhase(TWO, fresh(TWO, { a_bond: 3, a_int: 20 }), { rng: seededRng('t', 1, 's') }).promptBlock), tie = p.slice(p.indexOf('[사이]')).split('\n');
+    return [tie[1].includes(PEOPLE[0].bond.manner[3]) && !p.includes('카나타') && p.includes('매니저와는 연모(20/100)'), tie.slice(0, 2).join(' / ')];
+  });
+  check('인연 — 좋아하는 간식 +1 · 용품 +3, 축하하는 날은 두 배에 5 더. 안 좋아하는 것은 그대로', () => {
+    const p = PEOPLE[0], give = (what, day = {}) => { const it = SHOP_ITEMS.find((x) => x.name === what); const s = fresh(S, { a_int: 10, gift_who: p.name, gift_what: what, [it.it]: 1, ...day }); return engine.runInstant(S, s, 'give').state.vars.a_int - 10; }, other = SHOP_ITEMS.find((x) => x.kind === '간식' && x.name !== p.snack && !x.all).name;
+    const day = { a_birth: '2186-4-2' }, g = [give(p.snack), give(p.goods), give(other), give(p.snack, day), give(p.goods, day), give(other, day)];
+    return [J(g) === '[1,3,0,7,11,5]', J(g)];
+  });
+  check('인연 — 하던 채팅: 친밀도는 낯섦의 숫자로 이어지고, 이룬 업적은 그대로, 단계가 올라도 카탈로그 사건이 닫히지 않는다', () => {
+    const old = JSON.parse(J(fresh(S, { a_int: 72 }))); for (const v of S.bonds.people) delete old.vars[v.stage]; delete old.bonds; delete old.vars.bond_ask; old.ach = { got: { close_one: { a: '3주차', t: 5 } }, n: {}, on: {}, now: [], wait: [], tell: [] };
+    const s = turn(Q0, engine.reconcileState(S, old), {}).state, cat = S.rules.randomEvents.table.find((e) => e.id === 'catalog').when, open = (o) => !!evaluate(cat, engine.makeLookup(S, withVars(fresh(S), { credits: 900, ...o }).vars), null);
+    return [s.vars.a_int === 72 && s.vars.a_bond === 0 && !!s.ach.got.close_one && open({ a_int: 30 }) && !open({ a_int: 5 }) && open({ a_int: 5, a_bond: 1 }), J([s.vars.a_int, s.vars.a_bond])];
+  });
+  check('인연 — 할 일 줄과 앱', () => { const s = fresh(S, { a_int: 100 }), todo = S.party.home.todo.filter((t) => t.tab === 'bonds' && t.when.includes('bond_')), on = (x) => todo.map((t) => !!evaluate(t.when, engine.makeLookup(S, x.vars), null)); return [J(on(s)) === '[false,true]' && J(on(go(s, 'a').st)) === '[true,false]' && S.party.tabs.some((t) => t.panel === 'bonds'), J([on(s), on(go(s, 'a').st)])]; });
+}
+
+console.log('━━ 💐 데이트와 찾아오기 ━━');
+{
+  const DT = require('./date'), TOWN = require('./village'), { evaluate } = SC.require('expr'), Q0 = quiet(), P = PEOPLE[0], nameOf = (s) => s.vars.location;
+  const LIVE = (() => { const q = JSON.parse(J(S)); delete q.rules.randomEvents; q.rules.events = q.rules.events.filter((e) => /_visit\d$|^tie_seen$|^date_end$/.test(e.id)); return q; })();   // 데이트와 방문의 사건만 켠 봇
+  const MON = (v = {}) => withVars(fresh(LIVE), { interest_paid: true, order_good: '우유', order_left: 0, day_seen: '', weather: '맑음', temp: 20, ...v }), go = (v, more = {}) => turn(LIVE, MON({ a_bond: 2, a_int: 20, credits: 500, date_who: P.name, date_at: '언덕 전망대', ...v }), { arm: ['date_go'], ...more }), say = (t) => String(t.send.promptBlock);
+  const restDay = (st) => { let s = st; for (let i = 0; i < 7 && look(LIVE, s, 'today_a') !== '휴식'; i++) s = turn(LIVE, withVars(s, { visit_kind: 0, visit_who: '' }), { arm: ['sleep'] }).state; return withVars(s, { visit_kind: 0, visit_who: '' }); };
+  check('데이트 — 곳마다 값과 작은 일 셋. 이름이 마을 표와 맞고, 사진 밑에 다 들어가고, 안 겹친다', () => {
+    const names = Object.keys(T.date.cost), tales = Object.values(DT.TALES).flat(), bad = [...names.filter((n) => !TOWN.PLACES[n] || !DT.TALES[n]), ...Object.keys(DT.TALES).filter((n) => !(n in T.date.cost)), ...tales.filter((t) => t.length > 58 || /[{}]|비가|눈이 (?:와|내)|밤하늘|봄|여름|가을|겨울|\d살|아이/.test(t))];
+    return [!bad.length && new Set(tales).size === names.length * 3 && DT.PLACES.length === names.length, J(bad)];
+  });
+  check('사람마다 — 가 보고 싶어 하는 곳 · 데이트 · 낮 둘 · 밤 둘 · 아침. 길이와 이름, 안 쓰는 말', () => {
+    const bad = PEOPLE.flatMap((p) => { const o = p.out; if (!o) return [`${p.name}: 없음`]; const all = [o.date, ...o.day, ...o.night, o.morn]; return [!(o.love in T.date.cost) && '없는 곳', (o.day.length !== 2 || o.night.length !== 2) && '수', all.some((x) => x.length > 84 || x.length < 24) && '길이 ' + all.map((x) => x.length), all.some((x) => !x.includes(p.name)) && '이름', new Set(all).size !== 6 && '겹침', all.some((x) => /[{}]|\d살|아이처럼|어린|소녀|소년|낯섦|친숙|친애|연모|상애/.test(x)) && '안 쓰는 말'].filter(Boolean).map((x) => `${p.name}: ${x}`); });
+    return [!bad.length && new Set(PEOPLE.map((p) => p.out.love)).size >= Math.min(6, PEOPLE.length), J(bad)];
+  });
+  const REST = restDay(MON({ a_bond: 2, a_int: 20, credits: 500 }));
+  check('데이트 — 쉬는 날에 떠난다: 그곳으로 · 돈 · 친밀도, 그날의 일은 첫 장면에서만, 다른 식구는 없다고 알린다', () => {
+    const s0 = withVars(REST, { date_who: P.name, date_at: '마을 중심가' }), t = turn(LIVE, s0, { arm: ['date_go'] }), p = say(t), n = turn(LIVE, t.state, {}), q = String(n.send.promptBlock), tale = look(LIVE, t.state, 'date_tale');
+    return [t.state.vars.location === '마을 중심가' && t.state.vars.credits === s0.vars.credits - 20 && t.state.vars.a_int === s0.vars.a_int + 5 && p.includes('[데이트 중]') && p.includes(tale) && p.includes(P.out.date) && /단둘이 마을 중심가에/.test(p) && p.includes('데이트 — 마을 중심가') && q.includes('[데이트 중]') && !q.includes(tale) && t.state.vars.a_dated && t.state.vars.dates === 1, J([t.state.vars.location, t.state.vars.credits - s0.vars.credits, t.state.vars.a_int - s0.vars.a_int, tale])];
+  });
+  check('데이트 — 가 보고 싶어 하던 곳이면 더 오른다. 정제소로 돌아오면 끝난다', () => {
+    const open = { town_nature: 5, town_leisure: 5, town_life: 5, town_industry: 5, credits: 900 }, s0 = withVars(REST, { date_who: P.name, date_at: P.out.love, ...open }), t = turn(LIVE, s0, { arm: ['date_go'] }), back = turn(LIVE, t.state, { changes: { location: '부엌' } }), n = turn(LIVE, back.state, {});
+    return [t.state.vars.a_int - s0.vars.a_int === 8 && back.state.vars.date_on === '' && back.state.vars.date_day === P.name && !String(n.send.promptBlock).includes('[데이트 중]'), J([t.state.vars.a_int - s0.vars.a_int, back.state.vars.date_on])];
+  });
+  check('데이트 — 하루를 마치면 사진 한 장, 기분은 나들이와 견줘 큰 쪽만, 지난 하루에 적힌다', () => {
+    const at = (v) => turn(LIVE, withVars(REST, { date_who: P.name, date_at: '호수 공원', town_nature: 1, a_mood: 40, trip: '언덕 전망대', ...v }), { arm: ['date_go'] }).state, d = at({}), s = turn(LIVE, d, { arm: ['sleep'] }), plain = turn(LIVE, withVars(d, { date_day: '', date_on: '' }), { arm: ['sleep'] }), photo = s.send.state.papers.now.find((x) => x.id === 'date_photo'), trip = look(LIVE, d, 'trip_mood');
+    return [photo?.look === 'photo' && photo.title === '호수 공원' && /와|과/.test(photo.sub) && photo.photo.bg === 'bg.lake.day.clear' && photo.photo.people.length === 1 && photo.photo.people[0][0].startsWith(P.key) && !!photo.note && s.state.vars.a_mood - plain.state.vars.a_mood === Math.max(0, T.date.mood - trip) && look(LIVE, s.state, 'a_say').includes('호수 공원 데이트') && s.state.vars.location === '숙소' && s.state.vars.date_day === '' && !plain.send.state.papers.now.some((x) => x.id === 'date_photo'), J([photo, s.state.vars.a_mood - plain.state.vars.a_mood, trip, look(LIVE, s.state, 'a_say')])];
+  });
+  check('데이트 — 못 가는 까닭을 말한다', () => {
+    const why = (v) => look(LIVE, withVars(REST, { date_who: P.name, date_at: '언덕 전망대', ...v }), 'date_why'), work = (() => { let s = MON({ a_bond: 2 }); for (let i = 0; i < 6 && ['휴식', ''].includes(look(LIVE, s, 'today_a')); i++) s = turn(LIVE, s, { arm: ['sleep'] }).state; return s; })();
+    const g = [why({}), why({ date_who: '비움' }), why({ a_bond: 1 }), why({ a_dated: true }), why({ date_day: P.name }), why({ date_at: '해변' }), why({ date_at: '놀이공원', town_leisure: 4, credits: 10 }), why({ a_down: 1 }), why({ cast_on: true }), why({ bond_ask: '딴 사람' }), look(LIVE, withVars(work, { date_who: P.name, visit_kind: 0 }), 'date_why')];
+    return [g[0] === '' && ['고른다', '친애부터', '이미', '이미', '열리지', '모자란다', '쉬어야', '방송', '딴 사람의 이야기', '일하는 날'].every((w, i) => g[i + 1].includes(w)), J(g)];
+  });
+  check('데이트 — 한 사람이 한 주에 한 번, 일요일 밤에 다시 열린다', () => { let s = withVars(REST, { a_dated: true }); const seen = []; for (let i = 0; i < 8; i++) { const w = look(LIVE, s, 'weekday'); s = turn(LIVE, withVars(s, { visit_kind: 0, visit_who: '', feed: 90 }), { arm: ['sleep'] }).state; seen.push(w + (s.vars.a_dated ? 1 : 0)); } return [seen.filter((x) => x.endsWith('0'))[0]?.[0] === '일', J(seen)]; });
+  const NIGHTV = { a_bond: 3, a_int: 20, visit_kind: 2, visit_who: P.name, visit_no: 2 };
+  check('밤에 찾아오기 — 하루 마감 대신 노크. 밤 열 시의 숙소, 하루는 아직이고, 다시 누르면 잔다', () => {
+    const s0 = MON(NIGHTV), a = turn(LIVE, s0, { arm: ['sleep'] }), p = say(a), mid = turn(LIVE, a.state, {}), z = turn(LIVE, mid.state, { arm: ['sleep'] });
+    return [look(LIVE, a.state, 'hour') === 22 && a.state.vars.location === '숙소' && look(LIVE, a.state, 'elapsed') === look(LIVE, s0, 'elapsed') && a.state.vars.feed === s0.vars.feed && a.state.vars.a_int === 23 && p.includes('[아직 잠들지 않았다]') && p.includes(P.out.night[1]) && !p.includes('[하루 마감]') && String(mid.send.promptBlock).includes('방에 와 있다') && !String(mid.send.promptBlock).includes(P.out.night[1]) && look(LIVE, z.state, 'elapsed') === look(LIVE, s0, 'elapsed') + 1 && z.state.vars.night_on === '' && !say(z).includes('[같이 맞은 아침]') && a.state.vars.knocks === 1, J([look(LIVE, a.state, 'clock'), a.state.vars.a_int, look(LIVE, z.state, 'elapsed')])];
+  });
+  check('밤에 찾아오기 — 상애면 이튿날 아침을 같이 맞는다(그 답에서만)', () => { const a = turn(LIVE, MON({ ...NIGHTV, a_bond: 4 }), { arm: ['sleep'] }), z = turn(LIVE, a.state, { arm: ['sleep'] }), n = turn(LIVE, withVars(z.state, { visit_kind: 0, visit_who: '' }), {}); return [say(z).includes('[같이 맞은 아침]') && say(z).includes(P.out.morn) && z.state.vars.morn_with === '' && !say(n).includes('[같이 맞은 아침]'), J(z.state.vars.morn_with)]; });
+  check('밤에 찾아오기 — 못 오는 때: 연모 아래 · 쓰러짐 · 다른 사람과 데이트한 날 · 새벽', () => { const got = [{ a_bond: 2 }, { a_down: 2 }, { date_day: '딴 사람' }, { bond_ask: '딴 사람' }].map((v) => turn(LIVE, MON({ ...NIGHTV, ...v }), { arm: ['sleep'] }).state.vars.knocks); return [J(got) === '[0,0,0,0]', J(got)]; });
+  check('낮에 찾아오기 — 정제소에 있는 낮에 한 번, 밀브룩에 나가 있거나 밤이면 안 온다', () => {
+    const at = (hour, v = {}) => { const s = MON({ a_bond: 1, visit_kind: 1, visit_who: P.name, visit_no: 1, location: '관리 사무실', ...v }); s.vars.time_epoch += (hour - look(LIVE, s, 'hour')) * 60; return turn(LIVE, s, {}).state; }, hit = (s) => J(s.meta.pendingNotifies || []).includes(P.out.day[0].slice(0, 20)), a = at(11), again = turn(LIVE, a, {}).state;
+    return [hit(a) && a.vars.visit_kind === 0 && a.vars.a_int === MON().vars.a_int + 2 && !hit(again) && !hit(at(7)) && !hit(at(20)) && !hit(at(11, { location: '광장' })) && !hit(at(11, { date_day: P.name })) && !hit(at(11, { a_down: 1 })), J([a.vars.visit_kind, a.vars.a_int])];
+  });
+  check('찾아오기 — 밤마다 굴린다: 낮 열에 하나 · 밤 열둘에 하나쯤, 될 사람만', () => {
+    const n = SLEEPS(LIVE, MON({ ...Object.fromEntries(PEOPLE.slice(0, 3).map((p, i) => [`${p.id}_in`, true])), a_bond: 3, b_bond: 1 }), 400), day = n.filter((x) => x[0] === 1), nit = n.filter((x) => x[0] === 2 && x[1]), w = new Set(day.map((x) => x[1])), cold = SLEEPS(LIVE, MON({}), 60).filter((x) => x[1]);
+    return [day.length > 20 && day.length < 62 && nit.length > 14 && nit.length < 54 && [...w].every((x) => PEOPLE.slice(0, 2).some((p) => p.name === x)) && w.size === Math.min(2, PEOPLE.length) && nit.every((x) => x[1] === P.name) && !cold.length, J([day.length, nit.length, [...w], cold.length])];
+  });
+  check('빨리 가기 — 건너뛴 날에는 아무도 안 온다', () => { const s0 = MON({ ...NIGHTV, a_bond: 3, feed: 200 }), on = engine.armFastForward(LIVE, s0, true), r = turn(LIVE, on.state, {}); return [on.armed && r.send.state.meta.ffRan?.days >= 1 && r.state.vars.knocks === 0 && !say(r).includes('[한밤의 방문]'), J([on.blocked, r.send.state.meta.ffRan, r.state.vars.knocks])]; });
+  check('나들이 앱 — 둘이서 칸 둘과 떠나기, 친애 아래는 잠겨 있고 지금 단계를 말한다', () => { const V = SC.require('party'), view = V.partyView(S, withVars(REST, { a_bond: 1 }), { actionStates: [] }), t = view.tabs.find((x) => x.id === 'trip'), slot = t.slots.find((x) => x.var === 'date_who'), text = screen(S, withVars(REST, { a_bond: 1 }), 'trip', 'date_who'); return [t.slots.length === 3 && t.actions.some((a) => a.id === 'date_go') && /친애부터 — 지금은 친숙/.test(text) && text.includes('누구와 갈지 고른다'), text.slice(0, 700)]; });
+}
+/** 하루 마감만 거듭 — 밤마다 굴린 [때, 사람] */
+function SLEEPS(bot, st, n) { let s = st; const out = []; for (let i = 0; i < n; i++) { const sleep = bot.actions.find((a) => a.id === 'sleep'), only = { ...bot, actions: [{ ...sleep, detours: undefined, effects: sleep.effects.slice(sleep.effects.findIndex((e) => e.set === 'morn_with')).filter((e) => /^(visit_|morn_with)/.test(e.set)).concat({ set: 'skip_min', expr: '1440' }) }] }; s = engine.sendPhase(only, (() => { const c = JSON.parse(J(s)); c.meta.armed.sleep = true; return c; })(), { rng: seededRng('v', i) }).state; out.push([s.vars.visit_kind, s.vars.visit_who]); } return out; }
+
+console.log('━━ 🫂 식구 사이의 사건 ━━');
+{
+  const FK = require('./folk'), F = T.folk, { evaluate } = SC.require('expr'), [A, B] = PEOPLE, all = Object.fromEntries(PEOPLE.map((p) => [`${p.id}_in`, true]));
+  const still = (id) => { const q = JSON.parse(J(S)); q.rules.randomEvents.table = q.rules.randomEvents.table.filter((e) => e.id === id); q.rules.events = q.rules.events.filter((e) => e.id === 'duel_wish'); return q; };
+  /** 식구 모두 · 사건 하나만 든 봇의 월요일 아침 — 화요일에 터뜨린 것까지. 뽑히는 사람은 only로 좁힌다 */
+  const stage = (id, v = {}) => { const bot = still(id), s0 = fresh(bot, { ...all, interest_paid: true, order_good: '우유', order_left: 0, day_seen: '', credits: 900, feed: 200, power: 100, weather: '맑음', temp: 20, ...MILD, re_gauge_folk: 99, ...v }), st = turn(bot, s0, { arm: ['sleep'] }).state; return { bot, st, ev: engine.pendingChoiceEvent(bot, st) }; };
+  const choose = (bot, st, n, opt = {}) => { const s = JSON.parse(J(st)); if (!engine.pickChoice(bot, s, n - 1).ok) throw new Error('잠김'); s.meta.pendingChoicePick = n - 1; return turn(bot, s, opt); };
+  const idOf = (name) => PEOPLE.find((p) => p.name === name)?.id, diff = (a, b, k) => b.vars[k] - a.vars[k], sleeps = (bot, st, n, see = () => {}) => { let s = st; for (let i = 0; i < n; i++) { const t = turn(bot, s, { arm: ['sleep'] }); s = t.state; see(t, i); } return s; };
+
+  check('사람마다의 글 — 다섯 줄과 톡 둘. 이름이 들고, 길이가 맞고, 숫자와 나이 이야기가 없다', () => {
+    const bad = PEOPLE.flatMap((p) => { const k = p.kin; if (!k) return [`${p.name}: 없음`]; const five = ['envy', 'tiff', 'alone', 'cook', 'gift'].map((x) => k[x]), every = [...five, ...k.talk];
+      return [five.some((x) => !x || x.length < 20 || x.length > 84) && '길이 ' + five.map((x) => x?.length), five.some((x) => !x.includes(p.name)) && '이름', k.talk.length !== 2 && '톡 수', !k.talk[0].includes('{other') && '상대', every.some((x) => /\d|살 |나이|아이들|어린/.test(x)) && '숫자나 나이', new Set(every).size !== 7 && '겹침'].filter(Boolean).map((x) => `${p.name}: ${x}`); });
+    return [!bad.length && ![...FK.CAUSES, ...FK.WISH.flat()].some((x) => /\d/.test(x)), J(bad)];
+  });
+  check('뽑기 — 될 사람 가운데 고루, 둘이면 서로 다른 사람이고, 못 할 사람은 안 나온다', () => {
+    const n = {}, same = []; for (let i = 0; i < 160; i++) { const { st } = stage('feud', { c_down: 3, d_in: false }); n[st.vars.ev_a] = (n[st.vars.ev_a] || 0) + 1; if (!st.vars.ev_a || !st.vars.ev_b || st.vars.ev_a === st.vars.ev_b) same.push(i); }
+    const can = PEOPLE.filter((p) => !['c', 'd'].includes(p.id)).map((p) => p.name); return [!same.length && can.every((x) => n[x] >= 8) && Object.keys(n).length === can.length, J([n, same.length])];
+  });
+  check('질투 — 다른 사람과 따로 만난 이레 안에, 연모부터. 만난 적이 없거나 오래됐거나 약속이 있으면 안 온다', () => {
+    const w = S.rules.randomEvents.table.find((e) => e.id === 'jealous').when, on = (v) => !!evaluate(w, engine.makeLookup(S, fresh(S, { a_in: true, b_in: true, day_seen: '', a_bond: 3, b_bond: 3, fav_who: B.name, fav_day: 1, ...v }).vars), null);
+    const g = [on({}), on({ fav_who: '' }), on({ a_bond: 2 }), on({ pledge: A.name }), on({ fav_who: A.name, b_bond: 2 }), on({ time_epoch: fresh(S).vars.time_epoch + 9 * 1440 })]; return [J(g) === J([true, false, false, false, false, false]), J(g)];
+  });
+  const envy = (v = {}) => stage('jealous', { ...Object.fromEntries(PEOPLE.map((p) => [`${p.id}_bond`, 0])), a_bond: 3, a_int: 20, a_mood: 60, fav_who: B.name, fav_at: '놀이공원', fav_day: 1, ...v });
+  check('질투 — 약속하고 두 주 안에 데이트를 가면 지킨 것이다(친밀도와 기분이 더 오른다)', () => {
+    const { bot, st, ev } = envy(), a = choose(bot, st, 1).state, go = (s, who) => { const t = JSON.parse(J(s)); Object.assign(t.vars, { [`${idOf(who)}_bond`]: 3, [`${idOf(who)}_rest`]: '3일', date_who: who, date_at: '언덕 전망대' }); return turn(bot, t, { arm: ['date_go'] }); };
+    const x = go(a, A.name), y = go(a, B.name), p = String(x.send.promptBlock);
+    const g = [ev.choices[0].label.includes(`${A.name}와 둘이서`), a.vars.pledge, a.vars.pledge_left, x.state.vars.pledges, x.state.vars.pledge, p.includes('[지킨 약속]'), diff(a, x.state, 'a_int') - T.date.int, x.state.vars.fav_who, y.state.vars.pledges, y.state.vars.pledge, String(y.send.promptBlock).includes('[지킨 약속]')];
+    return [J(g) === J([true, A.name, F.jealous.vow.days, 1, '', true, F.jealous.vow.int, A.name, 0, A.name, false]), J(g)];
+  });
+  check('질투 — 두 주가 지나면 약속이 깨지고, 그 아침의 글이 안다. 재촉하는 톡은 사흘 전에', () => {
+    const { bot, st } = envy(); let at = 0, line = ''; delete bot.actions.find((x) => x.id === 'sleep').detours; const a = choose(bot, st, 1).state, nag = S.messenger.notices.find((n) => n.id === 'a_vow').when, tell = [];
+    let m = null; const end = sleeps(bot, a, 15, (t, i) => { const q = String(t.send.promptBlock); if (!at && q.includes('약속을 못 지켰다')) { at = i + 1; line = q; m = t.send.state.vars.a_int; } if (evaluate(nag, engine.makeLookup(bot, t.state.vars), null)) tell.push(t.state.vars.pledge_left); });
+    return [at === F.jealous.vow.days && line.includes('[밤사이 식구 소식]') && end.vars.pledge === '' && end.vars.kin_news === '' && m === a.vars.a_int - F.jealous.vow.broke.int && J(tell) === J([3, 2, 1]), J([at, end.vars.pledge, m, a.vars.a_int, tell])];
+  });
+  check('등급 내기 — 점수는 일한 날의 평균, 토요일 밤에 결판이 나고 종이가 나오고, 일요일에 이긴 쪽이 부탁한다', () => {
+    const { bot, st } = stage('duel', { a_job: '우유', b_job: '꿀', ...Object.fromEntries(PEOPLE.slice(2).map((p) => [`${p.id}_job`, '농장'])), a_rest: '0일', b_rest: '2일' }), a = choose(bot, st, 1).state; Object.assign(a.vars, { duel_a: A.name, duel_b: B.name });
+    const pts = F.duel.point, sum = { a: [], b: [] }, days = []; let paper = null, wish = null, talk = '';
+    let s = a; for (let i = 0; i < 6 && !wish; i++) { const was = look(bot, s, 'weekday'); s = turn(bot, s, { arm: ['sleep'] }); const mid = s.send.state; for (const k of ['a', 'b']) if (mid.vars[`${k}_res`] !== '—' && was !== '일') sum[k].push(pts[mid.vars[`${k}_res`]] || 0); if (mid.papers.now.some((x) => x.id === 'duel')) { paper = mid.papers.now.find((x) => x.id === 'duel'); talk = String(s.send.promptBlock); days.push(was); } s = s.state; if (s.meta.pendingChoice?.id === 'duel_wish') wish = engine.pendingChoiceEvent(bot, s); }
+    const avg = (l) => Math.round(l.reduce((x, y) => x + y, 0) / l.length), pa = avg(sum.a), pb = avg(sum.b), won = pa === pb ? '비김' : (pa > pb ? A.name : B.name);
+    return [J(days) === J(['토']) && J(paper.bars.map((x) => x.slice(0, 2))) === J(pa > pb ? [[B.name, pb], [A.name, pa]] : [[A.name, pa], [B.name, pb]]) && paper.total[1] === won && talk.includes('등급 내기가 끝났다') && (won === '비김' ? !wish : wish?.notify.includes(won)) && s.vars.duels === 1 && !s.vars.duel_on, J([days, paper?.bars, won, wish?.choices.map((c) => c.label)])];
+  });
+  check('등급 내기 — 부탁 셋은 적힌 값 그대로, 돈이 모자라면 잠긴다. 비기면 부탁이 없다. 월 · 화 · 수에만 건다', () => {
+    const bot = still('duel'), at = (no, v = {}) => { const s = fresh(bot, { ...all, credits: 500, duel_ask: A.name, ev_no: no, a_mood: 50, a_int: 20, ...v }); s.meta.pendingChoice = { id: 'duel_wish', turn: s.meta.turn }; return s; };
+    const g = F.duel.cost.map((c, i) => { const s = at(i + 1), r = choose(bot, s, 1).state; return [diff(s, r, 'credits') + c, diff(s, r, 'a_int') - F.duel.win.int, diff(s, r, 'a_mood') - F.duel.win.mood].every((x) => x === 0); }), lock = engine.pickChoice(bot, at(1, { credits: 10 }), 0).ok, free = engine.pickChoice(bot, at(3, { credits: 0 }), 0).ok;
+    const even = turn(bot, fresh(bot, { ...all, duel_won: '비김' })).state.meta.pendingChoice, w = S.rules.randomEvents.table.find((e) => e.id === 'duel').when, day = [0, 1, 2, 3, 4, 5].map((k) => !!evaluate(w, engine.makeLookup(S, fresh(S, { ...all, day_seen: '', time_epoch: fresh(S).vars.time_epoch + k * 1440 }).vars), null));
+    return [g.every(Boolean) && !lock && free && !even && J(day) === J([true, true, true, false, false, false]), J([g, lock, free, even, day])];
+  });
+  check('다툼 — 들어 주거나 푸딩을 건네면 그 자리에서, 두면 이틀이나 사흘 밤 서먹하다가 풀린다', () => {
+    const { bot, st, ev } = stage('feud'), a = idOf(st.vars.ev_a), b = idOf(st.vars.ev_b), one = choose(bot, st, 1).state, two = choose(bot, st, 2).state, U = F.feud;
+    const now = [diff(st, one, `${a}_mood`), diff(st, one, `${b}_int`), one.vars.peaces, diff(st, two, 'credits'), diff(st, two, `${b}_mood`), two.vars.feud_left], left = choose(bot, st, 3).state, seen = [];
+    let end = 0; const s = sleeps(bot, left, 4, (t, i) => { const q = String(t.send.promptBlock); seen.push(q.includes('[서먹한 둘]')); if (q.includes('밤사이 둘이서 풀었다')) end = i + 1; });
+    return [J(now) === J([U.listen.mood, U.listen.int, 1, -U.pudding.cost, U.pudding.mood, 0]) && ev.notify.includes(st.vars.ev_a) && [2, 3].includes(left.vars.feud_left) && end === left.vars.feud_left && J(seen) === J([0, 1, 2, 3].map((i) => i + 1 < end)) && s.vars.peaces === 1, J([now, left.vars.feud_left, end, seen])];
+  });
+  check('요리 대결 — 각자 좋아하는 재료로, 쓴 만큼 빠지고, 고른 사람이 오른다. 재료나 부엌이 없으면 안 온다', () => {
+    const food = { upg_kitchen: 1, bean: 9, beet: 9, veg: 9, egg: 9, meat: 9 }, { bot, st } = stage('cookoff', food), LARD = { 콩: 'bean', 사탕무: 'beet', 채소: 'veg', 계란: 'egg', 고기: 'meat' }, [p, q] = [st.vars.ev_a, st.vars.ev_b].map((n) => PEOPLE.find((x) => x.name === n));
+    const night = turn(still('duel'), fresh(still('duel'), { ...all, ...food, interest_paid: true, order_good: '우유', order_left: 0, day_seen: '', credits: 900, feed: 200, power: 100, weather: '맑음', temp: 20, ...MILD }), { arm: ['sleep'] }).state, used = Object.values(LARD).reduce((n, v) => n + night.vars[v] - st.vars[v], 0);
+    const r = choose(bot, st, 2).state, w = S.rules.randomEvents.table.find((e) => e.id === 'cookoff').when, on = (v) => !!evaluate(w, engine.makeLookup(S, fresh(S, { ...all, ...food, day_seen: '', ...v }).vars), null);
+    return [used === 2 * F.cookoff.food && diff(st, r, `${q.id}_mood`) === F.cookoff.win.mood && diff(st, r, `${p.id}_mood`) === -F.cookoff.lose && diff(st, r, `${q.id}_int`) === F.cookoff.win.int && r.vars.cookoffs === 1 && on({}) && !on({ upg_kitchen: 0 }) && !on({ bean: 0, beet: 0, veg: 0, egg: 3, meat: 0 }), J([p.name, q.name, used])];
+  });
+  check('서운함 — 이야기 못 한 날을 센다. 말을 걸거나 데이트하면 0부터, 이레가 차면 온다', () => {
+    const bot = still('lonely'), s0 = fresh(bot, { ...all, a_bond: 1, interest_paid: true, order_good: '우유', order_left: 0, day_seen: '', credits: 900, feed: 200, power: 100, ...MILD }), a = turn(bot, s0, { arm: ['sleep'], changes: {} }).state, b = turn(bot, withVars(a, { a_care: 2 }), { arm: ['sleep'] }).state, c = turn(bot, withVars(a, { date_day: B.name }), { arm: ['sleep'] }).state;
+    const w = S.rules.randomEvents.table.find((e) => e.id === 'lonely').when, on = (v) => !!evaluate(w, engine.makeLookup(S, fresh(S, { ...all, day_seen: '', ...v }).vars), null), { st, bot: q } = stage('lonely', { b_lone: 8, b_bond: 1 }), r = choose(q, st, 1).state;
+    const g = [a.vars.a_lone, b.vars.a_lone, b.vars.b_lone, c.vars.b_lone, on({ a_lone: 6, a_bond: 1 }), on({ a_lone: 7, a_bond: 1 }), on({ a_lone: 9, a_bond: 0, a_int: 5 }), st.vars.ev_a, r.vars.b_lone, diff(st, r, 'b_int')];
+    return [J(g) === J([1, 0, 2, 0, false, true, false, B.name, 0, F.lonely.visit.int]), J(g)];
+  });
+  check('⏩ — 건너뛴 날에는 안 오고 멈추지도 않는다. 걸어 둔 내기는 그동안에도 겨뤄져 일요일에 결판이 나 있다', () => {
+    const bot = JSON.parse(J(S)); bot.rules.randomEvents.table = bot.rules.randomEvents.table.filter((e) => e.stream); bot.rules.events = bot.rules.events.filter((e) => e.id === 'duel_wish');
+    const s0 = fresh(bot, { ...all, interest_paid: true, order_good: '우유', order_left: 0, day_seen: '', credits: 900, feed: 200, power: 100, ...MILD, re_gauge_folk: 97, duel_on: true, duel_a: A.name, duel_b: B.name, a_job: '우유', b_job: '꿀', ...Object.fromEntries(PEOPLE.map((p) => [`${p.id}_cond`, 90])), bean: 30, beet: 30, veg: 30, egg: 30, meat: 30 }), t = turn(bot, s0, { ff: true }), v = t.send.state.vars;
+    return [t.send.state.meta.ffRan.stop === 'settle' && v.re_gauge_folk === 97 && !v.duel_on && v.duel_won !== '' && String(t.send.promptBlock).includes('등급 내기가 끝났다') && (v.duel_won === '비김' || t.state.meta.pendingChoice?.id === 'duel_wish'), J([t.send.state.meta.ffRan, v.re_gauge_folk, v.duel_won, t.state.meta.pendingChoice])];
+  });
+  check('하던 채팅 — 새 변수는 비어 있고, 걸려 있던 옛 카탈로그 갈림길은 조용히 풀린다', () => {
+    const old = JSON.parse(J(fresh(S, { a_int: 40 }))); for (const k of Object.keys(old.vars)) if (/^(ev_|one_who|kin_|fav_|pledge|duel_|duels|feud_|peaces|cookoffs|re_.*_folk)|_lone$/.test(k)) delete old.vars[k]; old.meta.pendingChoice = { id: 'a_catalog', turn: 3 }; old.meta.eventLastAt = { a_nightmare: 5 };
+    const s = turn(Q0(), engine.reconcileState(S, old), {}).state, p = String(engine.sendPhase(S, s, { rng: seededRng('t', 1, 's') }).promptBlock);
+    return [!s.meta.pendingChoice && s.vars.feud_left === 0 && s.vars.pledge === '' && s.vars.re_gauge_folk === 0 && !/\[(이번 일의 결|서먹|약속|등급 내기|밤사이)/.test(p), J([s.meta.pendingChoice, s.vars.re_gauge_folk])];
   });
 }
 
@@ -1530,14 +1706,14 @@ console.log('━━ 📡 라이브 방송 ━━');
   });
   check('결과 종이 — 하루 마감 · 구매에는 안 나온다. 가장 많이 번 주는 일요일 밤에 적힌다', () => {
     const s = turn(Q0(), SUNDAY({ wk_sell: 5000, credits: 6000, interest_paid: true, owed: 0 }), { arm: ['sleep'] }).state, on = new Set(S.papers.items.flatMap((x) => x.after));
-    return [!s.papers.now.length && s.vars.net_best > 4000 && s.vars.wk_sell === 0 && !on.has('sleep') && ![...on].some((x) => /^(buy|give|grow|tune)/.test(x)), J([s.papers.now, s.vars.net_best, [...on]])];
+    return [!s.papers.now.length && s.vars.net_best > 4000 && s.vars.wk_sell === 0 && S.papers.items.filter((x) => (x.after || []).includes('sleep')).map((x) => x.id).join() === 'duel,date_photo' && ![...on].some((x) => /^(buy|give|grow|tune)/.test(x)), J([s.papers.now, s.vars.net_best, [...on]])];
   });
   // ═══ 🏅 업적 — feats.js ═══ 그 업적을 이루는 상태. 새 업적은 여기에도 한 줄
   const ALL_IN = Object.fromEntries(PEOPLE.map((p) => [`${p.id}_in`, true])), UPG = Object.fromEntries(S.vars.filter((v) => /^upg_/.test(v.id)).map((v) => [v.id, v.max])), A0 = PEOPLE[0].id;
   const FT = require('./feats'), DAY0 = engine.initState(S).vars.time_epoch;   // 4월 1일
   const FEAT_PROBE = {
     first_sale: { wk_sell: 40 }, first_order: { order_good: '우유', order_left: 0, fame: 10 }, best_grade: { [`${A0}_res`]: '특급' }, full_store: { milk: 80 }, big_week: { wk_sell: 3000 }, rank_union: { fame: 100 }, rank_core: { fame: 400 }, one_max: { upg_boiler: 2 }, all_max: UPG, half_debt: { debt: 15000 }, debt_free: { debt: 0 },
-    two: { b_in: true }, four: { b_in: true, c_in: true, d_in: true }, everyone: ALL_IN, close_one: { [`${A0}_int`]: 100 }, close_all: { ...ALL_IN, ...Object.fromEntries(PEOPLE.map((p) => [`${p.id}_int`, 100])) }, five_s: Object.fromEntries(['milk', 'honey', 'liquor', 'water', 'fuel'].map((g) => [`${A0}_sk_${g}`, 140])), snacks: { [`${A0}_treat`]: 1 }, calm: { calm_days: 28 },
+    first_date: { dates: 1 }, knock: { knocks: 1 }, peace: { peaces: 1 }, taster: { cookoffs: 1 }, umpire: { duels: 3 }, promise: { pledges: 1 }, two: { b_in: true }, four: { b_in: true, c_in: true, d_in: true }, everyone: ALL_IN, first_tie: { [`${A0}_bond`]: 1 }, close_one: { [`${A0}_bond`]: 2 }, true_tie: { [`${A0}_bond`]: 4 }, close_all: { ...ALL_IN, ...Object.fromEntries(PEOPLE.map((p) => [`${p.id}_bond`, 2])) }, five_s: Object.fromEntries(['milk', 'honey', 'liquor', 'water', 'fuel'].map((g) => [`${A0}_sk_${g}`, 140])), snacks: { [`${A0}_treat`]: 1 }, calm: { calm_days: 28 },
     first_spade: { town_life: 1 }, festival: { fest: true }, first_snow: { snow_seen: 1 }, all_trips: Object.fromEntries(S.vars.filter((v) => /^been_/.test(v.id)).map((v) => [v.id, true])), town_full: Object.fromEntries(S.vars.filter((v) => /^town_/.test(v.id)).map((v) => [v.id, v.max])),
     on_air: { cast_on: true }, trio: { cast_on: true, cast_with: '다 같이', b_in: true, c_in: true }, jackpot: { cast_best: 60 }, lounge: { cast_goal: 8 }, home_meal: { dish_days: 1 }, meals: { dish_days: 30 }, turkey: { upg_ranch: 3 }, stars: { went: '천문 관측소' },
     penny: { credits: 0 }, snow_bath: { went: '온천', weather: '눈' }, day_off: { b_in: true, a_did: '휴식', b_did: '휴식' }, own_feet: { debt: 0 },
@@ -1747,6 +1923,7 @@ async function finish() {
     if (lines.length !== 1) { console.log(`  ❗ '${SLOW[i]}' 시험이 결과를 안 냈다 (${lines.length}줄)`); bad++; } else if (lines[0].startsWith('  ❗')) bad++;
   });
   if (bad) { console.log(`\n❗ ${bad}건 — 저장하지 않는다`); process.exit(1); }
+  if (process.env.TYCOON_ONLY) { console.log('\n시험 몇 개만 돌렸다 — 저장하지 않는다'); process.exit(0); }
   fs.writeFileSync(__P('바이오로이드-스키마.json'), JSON.stringify(S, null, 2) + '\n');
   console.log(`\n저장: 바이오로이드-스키마.json (${(fs.statSync(__P('바이오로이드-스키마.json')).size / 1024).toFixed(1)}KB) — ${READY.map((p) => p.name).join(' · ')}`);
   const waiting = PEOPLE.filter((p) => !READY.includes(p));

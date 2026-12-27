@@ -182,6 +182,19 @@ const send = (st, seed) => engine.sendPhase(S, st, { rng: seededRng('h', seed, '
   ck('/선택 안내 + 타임아웃 안내', html.includes('/선택 번호') && html.includes('3턴'), html);
   const done = fresh();
   ck('갈림길 없으면 블록 없음', !renderStatusHtml(S, done, null, null, { uid: 'x' }).includes('선택의 순간'));
+  // 고른 표시 (v1.70.1) — 누른 자리에. 지난 글의 창에는 무엇을 골랐는지만, 누르는 자리는 없다
+  const mine = clone(o.state); mine.meta.pendingChoicePick = 2; const hp = renderStatusHtml(S, mine, null, null, { uid: 'x' });
+  ck('★ 고른 항목에 ✅와 표시, 나머지는 그대로 눌린다', hp.includes('sim-picked">✅ 3. ') && !hp.includes('sim-hitchoice-2') && hp.includes('sim-hitchoice-0') && hp.includes('3번을 골랐어요') && !hp.includes('눌러서 고르거나'), hp.slice(hp.indexOf('sim-choices')));
+  const old = [mine, o.state].map((s) => renderStatusHtml(S, s, null, null, { uid: 'x', past: true }));
+  ck('지난 글의 창 — 고른 것만 남고 안 눌린다', old[0].includes('✅ 3. ') && old[0].includes('3번을 골랐어요<') && !old[0].includes('이대로 말을') && !old.some((h) => h.includes('sim-hitchoice') || h.includes('눌러서 고르거나')), old[1].slice(old[1].indexOf('sim-choices')));
+  const poorPick = clone(o.state); poorPick.vars.gold = 0; poorPick.meta.pendingChoicePick = 1;
+  ck('골라 둔 것이 그사이 잠기면 고른 표시를 안 한다', !renderStatusHtml(S, poorPick, null, null, { uid: 'x' }).includes('sim-picked'), '');
+  // VN 대사창의 것 (v1.71.0) — 상태창과 같은 재료, 같은 자리로 눌린다
+  const askHtml = SimCore.require('render').askHtml, ask = (s, st) => askHtml(s, st), a0 = ask(S, o.state), a1 = ask(S, mine), fp = (h) => /sim-vn-aq-\w+/.exec(h)?.[0];
+  ck('대사창 — 걸린 것이 없으면 빈 글', ask(S, done) === '', ''); ck('대사창 — 누르는 자리와 기한이 상태창과 같다', ['sim-hitchoice-0', 'sim-hitchoice-2'].every((x) => a0.includes(x)) && a0.includes('3턴 안에') && ask(S, poor).includes('sim-vn-aqno') && !ask(S, poor).includes('sim-hitchoice-1'), a0);
+  ck('대사창 — 고르면 그 줄에 표시, 지문도 바뀐다', a1.includes('sim-vn-aqon"><span class="sim-vn-aqn">✓') && !a1.includes('sim-hitchoice-2') && a1.includes('이대로 말을 보내면') && !!fp(a0) && fp(a0) !== fp(a1) && fp(a0) === fp(ask(S, o.state)), a1);
+  const S5 = clone(S), e5 = S5.rules.events.find((e) => e.choices); e5.notify = '첫 줄\n\n<b>둘째</b> 줄'; e5.choices[0].label = '빵을 산다 (15cr · 기분 +9)'; const a5 = ask(S5, o.state);
+  ck('대사창 — 끝의 괄호는 아랫줄로, 줄바꿈과 태그는 안전하게', a5.includes('<span>빵을 산다</span><small>15cr · 기분 +9</small>') && !a5.includes('\n') && a5.includes('첫 줄 &lt;b&gt;둘째'), a5);
   const S4 = clone(S); S4.statusUI = { mode: 'template', template: '<div class="cc">{choices}</div>' };
   const h4 = renderStatusHtml(S4, o.state, null, null, { uid: 'x' });
   ck('템플릿 {choices} 자리에 렌더', h4.includes('선택의 순간'), h4);

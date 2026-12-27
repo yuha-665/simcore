@@ -13,7 +13,7 @@
 //   }
 // }
 
-const { evaluate, truthy, itemExpiry, itemValue, referencedVars } = require('./expr');
+const { evaluate, truthy, itemExpiry, itemValue, referencedVars, JOSA_RE } = require('./expr');
 const { mainInjectionText, auxImageSpec, fillInstruction } = require('./assets');
 const { SCN_IDX, SCN_TURNS, scenarioConfig, currentActIndex, scenarioExposedVal, scenarioTransition,
   scenarioInjectionText } = require('./scenario');
@@ -25,6 +25,7 @@ const msgrMod = require('./messenger'); // 메신저 (v1.2.0) — 옵트인
 const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — 옵트인
 const achMod = require('./achieve');   // 업적 (v1.63.0)
 const paperMod = require('./papers');  // 결과 종이 (v1.64.0)
+const bondMod = require('./bond');     // 관계 단계 (v1.67.0)
 const questMod = require('./quest');    // 의뢰판 (v1.7.9) — 옵트인
 const vnMod = require('./vn');          // VN 무대 (v1.29.0) — 장소가 바뀐 자리(move_at)만 엔진 몫, 옵트인
 const mapMod = require('./map');        // 지도 (v1.23.0) — 들른 곳 기록, 옵트인
@@ -94,6 +95,13 @@ const DEFAULT_OFFSTAGE =
 const DEFAULT_DAYCLOSE_NOTIFY =
   '서사가 하루를 넘겼으므로 시스템이 하루 정산을 대신 마쳤다 (날짜·상태는 갱신됨). '
   + '이미 지나간 그 하루를 다시 넘기지 말고, 새 날의 장면을 이어서 써라.';
+
+/** 끼어들기 (v1.68.0) — 걸어 둔 액션 대신 올 일. 위에서부터 조건이 맞는 첫 줄, 없으면 null. 단추로 건 것에만: ⏩ · 서사가 넘긴 하루의 정산에는 안 낀다 */
+function detourOf(schema, state, action) {
+  if (!Array.isArray(action?.detours) || !action.detours.length || (action.mode || 'oneshot') !== 'oneshot') return null;
+  const look = makeLookup(schema, state.vars);
+  return action.detours.find((d) => { try { return !!d && typeof d.when === 'string' && truthy(evaluate(d.when, look, null)); } catch { return false; } }) || null;
+}
 
 function dayCloseAction(schema) {
   return (schema?.actions || []).find((a) => a && a.dayClose === true) || null;
@@ -250,6 +258,7 @@ function reconcileState(schema, state) {
   streamMod.ensureStream(schema, state); // 라이브 방송 (v1.42.0) — 켠 봇만
   achMod.ensureAch(schema, state); // 업적 (v1.63.0) — 켠 봇만
   paperMod.ensurePapers(schema, state); // 결과 종이 (v1.64.0) — 켠 봇만
+  bondMod.ensureBonds(schema, state); // 관계 단계 (v1.67.0) — 켠 봇만
   const m = (state.meta = state.meta || {});
   m.turn = m.turn ?? 0;
   m.setupDone = m.setupDone ?? false;
@@ -449,7 +458,18 @@ function pendingChoiceEvent(schema, state) {
   const pc = state?.meta?.pendingChoice;
   if (!pc) return null;
   if (pc.id === choiceMod.LIVE_ID) return choiceMod.synthEvent(schema, pc);
-  return findChoiceEvent(schema, pc.id);
+  return fillEvent(schema, state, findChoiceEvent(schema, pc.id));
+}
+
+// ── 사건 글의 {변수} (v1.70.0) — 통지 · 선택지 이름 · 고른 뒤의 글 ──
+// 전엔 사건 글에 이름을 못 넣어 식구 여덟이면 같은 사건을 여덟 벌 적었다(둘이 얽힌 사건이면 쉰여섯 벌). 효과가 먼저 돌므로 "누구에게"를 효과로
+// 뽑아 두고 글에서 부르면 된다. 선택지는 걸려 있는 동안 지금 값으로 채운다 — 상태창 · 조작줄 · 본문 고르기 · 집행이 모두 이 한 벌을 본다.
+const fillText = (schema, state, t) => (typeof t === 'string' && t.includes('{') ? renderTemplate(t, makeLookup(schema, state.vars), null, undefined, dueClock(schema, state)) : t);
+function fillEvent(schema, state, ev) {
+  const has = (t) => typeof t === 'string' && t.includes('{');
+  if (!ev || !(has(ev.notify) || ev.choices.some((c) => has(c?.label) || has(c?.inject)))) return ev;
+  const f = (t) => fillText(schema, state, t);
+  return { ...ev, notify: f(ev.notify), choices: ev.choices.map((c) => (has(c?.label) || has(c?.inject) ? { ...c, label: f(c.label), inject: f(c.inject) } : c)) };
 }
 
 /** 선택지가 지금 열려 있나 — when이 없으면 열림, 식이 깨지면 잠김 */
@@ -566,6 +586,7 @@ function makeLookup(schema, vars) {
       if (m) return crewToday(m);
     }
     if (schema.calendar && calendarMod.DAY_NAMES.includes(name) && !derivedOf(name)) { const v = dayVal(name); if (v !== undefined) return v; }
+    if (schema.bonds && typeof name === 'string' && name.startsWith('bond_') && !derivedOf(name)) { const v = bondMod.lookName(schema, vars, lookup, name); if (v !== undefined) return v; }   // 관계 단계 (v1.67.0)
     const d = derivedOf(name);
     if (!d) return undefined;
     if (name in memo) return memo[name];
@@ -1411,6 +1432,15 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
       }
       continue;
     }
+    // 끼어들기 (v1.68.0, actions[].detours) — 하루를 마치려는데 누가 문을 두드린다. 그 일이 대신 오고, 이 액션은 풀린다. 안 한 것이라 쿨다운도 하루 닫기도 안 친다 — 다시 누르면 된다
+    const turn = detourOf(schema, state, action);
+    if (turn) {
+      delete state.meta.armed[action.id];
+      applySets(schema, state, turn.effects, rng, changeLog, `detour:${action.id}`);
+      bankTime(turn.effects);
+      if (turn.inject) injects.push(String(renderTemplate(turn.inject, makeLookup(schema, state.vars))).trim());
+      continue;
+    }
     // 판정 달린 액션: 먼저 굴린다 — 굴림식이 이점(adv) 같은 소모성 변수를 읽기 때문이다.
     // 순서: 굴림+등급 효과 → 액션 자체 효과. "이점 끄기" 같은 정리는 액션 effects에 둔다.
     let checkResult = null;
@@ -1538,6 +1568,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   }
   for (const inj of injects) lines.push(inj);
   if (feat) lines.push(feat);   // 큰일을 이뤘다 — 인물이 알아챈다
+  if (state.bonds && !isSetupPending(schema, state)) for (const l of [state.meta.ffRan?.days > 0 ? '' : bondMod.beginScene(schema, state, rt), bondMod.tieLines(schema, state, rt, lookup)]) if (l) lines.push(l);   // 관계 단계 (v1.67.0) — 둘만의 장면 · 지금 사이. ⏩로 며칠을 넘긴 답에서는 걸어 둔 채 다음 답으로 미룬다
 
   // 3.3 강제 갈림길 안내 (v1.8.0) — 시스템이 대신 정한 턴에만. 유저 원문은 어댑터가 대체문으로 바꾼다
   if (forcedChoice && ps.forcedChoiceGuide !== false) {
@@ -1978,7 +2009,9 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
       const lossCap = allow.maxLoss ?? allow.maxDelta;
       if (delta > 0 && gainCap != null) delta = Math.min(gainCap, delta);
       if (delta < 0 && lossCap != null) delta = Math.max(-lossCap, delta);
+      if (delta > 0 && state.bonds) { delta = Math.min(delta, bondMod.room(schema, state, id)); if (!(delta > 0)) continue; }   // 관계 단계 (v1.67.0) — 하루 상한
       to = coerce(def, from + delta);
+      if (state.bonds && to > from) bondMod.noteGain(schema, state, id, to - from);
     } else if (def.type === 'text') {
       if (typeof proposed === 'object') { rejected.push({ id, why: `글이 아님(${short(proposed)})` }); continue; }
       const cap = allow.maxLength ?? def.maxLength ?? DEFAULT_TEXT_MAXLEN;
@@ -2215,7 +2248,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     let checkResult = null;
     if (ev.check && checkById[ev.check]) checkResult = rollCheck(schema, state, checkById[ev.check], rng, changeLog);
     applySets(schema, state, ev.effects, rng, changeLog, `event:${ev.id}`);
-    if (ev.notify) state.meta.pendingNotifies.push(ev.notify);
+    if (ev.notify) state.meta.pendingNotifies.push(fillText(schema, state, ev.notify));   // {변수}는 효과 뒤의 값으로 (v1.70.0)
     if (checkResult) {
       state.meta.pendingNotifies.push(checkResult.line);
       if (checkResult.inject) state.meta.pendingNotifies.push(checkResult.inject);
@@ -2233,11 +2266,11 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
 
   // 8. 랜덤 이벤트 추첨 — 옛 방식(턴마다 chancePerTurn으로 굴림) 또는 사건 게이지(v1.14.0, 작중 시간으로 차는 숨은 게이지).
   const re = schema.rules?.randomEvents;
-  const gcfg = re ? gaugeMod.gaugeConfig(schema) : null;
-  const tcfgR = gcfg ? timeConfig(schema) : null;
+  const gauges = re ? gaugeMod.streams(schema) : [];   // 줄기 여럿 (v1.70.0) — 첫째가 본 줄기. 하나뿐이면 전과 글자까지 같다
+  const tcfgR = gauges.length ? timeConfig(schema) : null;
   // 게이지 + 시간 체계면 항목 cooldown도 **날**로 잰다 — 턴으로 재면 같은 사건이 채팅 속도만큼 자주 돌아온다
   const nowMin = tcfgR ? Number(state.vars[EPOCH_KEY]) || 0 : null;
-  const eligibleNow = () => randomEligible(schema, state); // 빨리 가기 미리 보기(v1.28.0)와 같은 한 벌
+  const eligibleNow = (stream) => randomEligible(schema, state, stream); // 빨리 가기 미리 보기(v1.28.0)와 같은 한 벌
   // weight 비례로 하나 뽑는다 — 두 방식이 같은 한 벌을 쓴다 (옛 방식의 굴림 순서 그대로: 합계가 0보다 클 때만 rng 한 알)
   const pickOne = (eligible) => {
     const total = eligible.reduce((sum, e) => sum + (e.weight ?? 1), 0);
@@ -2253,7 +2286,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     let checkResult = null;
     if (ev.check && checkById[ev.check]) checkResult = rollCheck(schema, state, checkById[ev.check], rng, changeLog);
     applySets(schema, state, ev.effects, rng, changeLog, `random:${ev.id}`);
-    if (ev.notify) state.meta.pendingNotifies.push(ev.notify);
+    if (ev.notify) state.meta.pendingNotifies.push(fillText(schema, state, ev.notify));
     if (checkResult) {
       state.meta.pendingNotifies.push(checkResult.line);
       if (checkResult.inject) state.meta.pendingNotifies.push(checkResult.inject);
@@ -2267,13 +2300,19 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     if (tcfgR) (state.meta.eventLastAt = state.meta.eventLastAt || {})[ev.id] = nowMin;
     firedEvents.push(ev.id);
   };
-  if (gcfg) {
-    if (rng) {
+  if (gauges.length) {
+    // 한 턴에 하나만 · 줄기가 달라도 gap만큼 띄운다 — 걸리면 찬 채 기다린다 (v1.70.0)
+    const gap = gaugeMod.gapOf(schema), clock = tcfgR ? nowMin / MIN_PER_DAY : state.meta.turn;
+    let busy = gap > 0 && state.meta.reLast != null && clock - state.meta.reLast < gap && clock >= state.meta.reLast;
+    // 방금 터진 줄기가 맨 뒤 — 빨리 차는 줄기가 늘 먼저 터져 나머지가 끝내 못 오는 일을 막는다
+    const order = gauges.length > 1 && state.meta.reLastId != null ? [...gauges].sort((a, b) => (a.id === state.meta.reLastId) - (b.id === state.meta.reLastId)) : gauges;
+    if (rng) for (const { keys: { G: GK, C: CK, N: NK }, cfg: gcfg, id: sid, ff } of order) {
+      if (!ff && state.meta.ffRan?.days > 0) continue;   // ⏩로 건너뛴 날은 안 센다 — 이 줄기는 그대로 멈춰 있는다
       // 사건 게이지 — 식힘(re_cool) 중엔 안 차고, 후보가 하나도 없으면 안 찬다(막힌 동안 채워 두었다가 풀리자마자 터뜨리지 않게).
       // 100이면 하나 터뜨리고 0으로, 식힘을 건다. 원장엔 안 남긴다 — 보이지 않는 게 요점이다.
-      const { GAUGE_KEY: GK, COOL_KEY: CK, NEXT_KEY: NK, GAUGE_MAX: GMAX } = gaugeMod;
+      const { GAUGE_MAX: GMAX } = gaugeMod;
       const days = tcfgR ? (Number(state.vars[TURN_MIN_KEY]) || 0) / MIN_PER_DAY : 1;
-      const eligible = eligibleNow();
+      const eligible = eligibleNow(sid);
       // 식힘이 이번 턴 도중에 끝나면 남은 날만큼은 찬다 — "닷새 뒤" 한 턴이 식힘 사흘에 통째로 먹히지 않게
       let cool = Number(state.vars[CK]) || 0, fillDays = days;
       const cooling = cool > 0;
@@ -2297,7 +2336,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
       // 게이지는 가득 찬 채 기다린다(채움은 상한에서 멈춘다).
       const dropped = !!(next && !nextEv && gcfg.omenAt != null && g >= gcfg.omenAt);
       if (next && (!nextEv || gcfg.omenAt == null || g < gcfg.omenAt)) { state.vars[NK] = ''; next = ''; nextEv = null; }
-      if (!(cool > 0) && eligible.length && g >= GMAX && !dropped) {
+      if (!(cool > 0) && eligible.length && g >= GMAX && !dropped && !busy) {
         // 비우고 나서 터뜨린다 — 터진 사건의 효과가 { gauge: +N }(여진)이면 다음 게이지에 얹혀야 한다
         const ev = nextEv || pickOne(eligible);
         if (ev) {
@@ -2305,6 +2344,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
           state.vars[NK] = '';
           fireEv(ev);
           state.vars[CK] = gcfg.cooldown;
+          if (gauges.length > 1) { busy = true; state.meta.reLast = clock; state.meta.reLastId = sid; }
         }
       } else if (!next && gcfg.omenAt != null && !(cool > 0) && eligible.length && g >= gcfg.omenAt) {
         const ev = pickOne(eligible);
@@ -2398,6 +2438,9 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     const T = state.meta.turn;
     sheetMod.addNotes(state, sheetNotes, T, Object.keys(state.sheets.seen || {}).filter((id) => state.sheets.seen[id] === T));
   }
+
+  // 8.945 관계 단계 (v1.67.0) — 둘만의 장면이 끝났다. 단계를 올리고 카드를 마지막 쪽에. 업적보다 먼저(업적이 새 단계를 읽는다)
+  if (state.bonds && !isSetupPending(schema, state)) { const card = bondMod.endScene(schema, state, changeLog); if (card && state.papers) state.papers.now = [...state.papers.now, { ...card, p: 1 }].slice(-paperMod.CAPS.NOW); }
 
   // 8.946 업적 (v1.63.0) — 되감기보다 먼저. 되감기면 변수가 되돌아가 「처음 쓰러졌다」 같은 것을 못 본다. 이번 글의 마지막 쪽에 뜬다
   for (const a of earn(schema, state, 'out', changeLog)) firedEvents.push(`ach:${a.id}`);
@@ -2611,12 +2654,13 @@ function dayDeltas(schema, changes, report = null, quiet = new Set()) {
  * 랜덤 사건 후보 — 지금 터질 수 있는 표 항목 (응답 단계 8과 빨리 가기 미리 보기가 같은 한 벌을 쓴다, v1.28.0에서 꺼냄).
  * 갈림길이 걸려 있으면 랜덤 갈림길은 빠진다(동시 1개). 게이지 + 시간 체계면 항목 cooldown은 날로 잰다.
  */
-function randomEligible(schema, state) {
+function randomEligible(schema, state, stream = null) {
   const re = schema.rules?.randomEvents;
   if (!re) return [];
   const tcfgR = gaugeMod.gaugeConfig(schema) ? timeConfig(schema) : null;
   const nowMin = tcfgR ? Number(state.vars[EPOCH_KEY]) || 0 : null;
   return (re.table || []).filter((ev) => {
+    if (stream != null && gaugeMod.streamIdOf(schema, ev) !== stream) return false;   // 그 줄기의 표만 (v1.70.0)
     if (Array.isArray(ev.choices) && ev.choices.length && state.meta.pendingChoice) return false;
     if (ev.cooldown != null) {
       if (tcfgR) {
@@ -2654,12 +2698,15 @@ function predictEventDay(schema, state, ctx) {
     if (Array.isArray(ev.choices) && ev.choices.length && state.meta.pendingChoice) continue;
     hit = true;
   }
-  const gcfg = gaugeMod.gaugeConfig(schema);
-  if (!hit && gcfg && randomEligible(schema, state).length) {
-    const days = timeConfig(schema) ? (Number(state.vars[TURN_MIN_KEY]) || 0) / MIN_PER_DAY : 1;
-    const cool = Number(state.vars[gaugeMod.COOL_KEY]) || 0;
-    const g = Number(state.vars[gaugeMod.GAUGE_KEY]) || 0;
-    const add = gaugeMod.predictFill(gcfg, makeLookup(schema, state.vars), Math.max(0, days - cool), !(cool > 0));
+  const timed = timeConfig(schema), gap = gaugeMod.gapOf(schema), clock = timed ? (Number(state.vars[EPOCH_KEY]) || 0) / MIN_PER_DAY : state.meta.turn;
+  const busy = gap > 0 && state.meta.reLast != null && clock - state.meta.reLast < gap && clock >= state.meta.reLast;   // 출력 단계와 같은 셈 — 띄우는 동안에는 안 터진다
+  for (const { id, keys, cfg, ff } of gaugeMod.streams(schema)) {
+    if (hit || busy) break;
+    if (!ff || !randomEligible(schema, state, id).length) continue;   // 건너뛴 날을 안 세는 줄기는 멈추게도 안 한다 (v1.70.0)
+    const days = timed ? (Number(state.vars[TURN_MIN_KEY]) || 0) / MIN_PER_DAY : 1;
+    const cool = Number(state.vars[keys.C]) || 0;
+    const g = Number(state.vars[keys.G]) || 0;
+    const add = gaugeMod.predictFill(cfg, makeLookup(schema, state.vars), Math.max(0, days - cool), !(cool > 0));
     if (g + add >= gaugeMod.GAUGE_MAX) hit = true;
   }
   return hit;
@@ -2867,6 +2914,14 @@ function dueText(item, now) {
 // plain: 일반 값(목록 칩·extras 제외)의 마지막 변환 — 상태창 HTML 렌더는 여기로 큰따옴표를
 // &quot;로 바꾼다 (v1.6.1). 프롬프트 렌더(지시문·상태 블록)는 기본 항등이라 모델은 원문을 본다.
 // dueNow: 목록 id → 그 목록의 기한 시계 (dueClock). 주면 항목의 `@450`이 `(3일)`로 환산된다 (v1.7.1).
+/** 조사 (v1.70.0) — 값의 끝소리에 맞춰 붙인다. 이름이 바뀌는 글에서 "아즈키이(가)"가 안 나오게. 빈 값에는 안 붙인다 */
+function josa(word, pair) {
+  const s = String(word).trimEnd().replace(/["'」』”’)\]]+$/, ''), ch = s.charCodeAt(s.length - 1);
+  if (!s) return '';
+  const tail = ch >= 0xac00 && ch <= 0xd7a3 ? (ch - 0xac00) % 28 : (/\d/.test(s.at(-1)) ? { 0: 21, 1: 8, 3: 16, 6: 1, 7: 8, 8: 8 }[s.at(-1)] || 0 : 0);   // 숫자는 읽는 소리로(영 일 삼 육 칠 팔). 그 밖의 글자는 받침 없음
+  const [a, b] = pair.split('/');
+  return (pair === '으로/로' ? tail > 0 && tail !== 8 : tail > 0) ? a : b;   // ㄹ 받침은 '로'
+}
 function renderTemplate(tpl, lookup, extras = null, plain = (s) => s, dueNow = null) {
   return tpl.replace(/\{([^{}]+)\}/g, (whole, inner, idx, all) => {
     // 리수 CBS({{...}})는 통째로 남긴다 (v0.76). 우리 정규식은 안쪽 한 겹을 무는데,
@@ -2881,6 +2936,7 @@ function renderTemplate(tpl, lookup, extras = null, plain = (s) => s, dueNow = n
       let filter = null, filterArg = null;
       // {inventory:tags} → 칩 목록 HTML. {gates:tags:도심권} → 그 문자열을 품은 항목만 (v0.98
       // — 지도 대장처럼 한 목록을 구역별 칸에 나눠 꽂을 때)
+      const jo = JOSA_RE.exec(expr); if (jo) { const t = evaluate(jo[1].trim(), lookup, null), s = Array.isArray(t) ? t.join(', ') : String(t); return plain(s + josa(s, jo[2])); }   // {who:이/가} (v1.70.0)
       const m = expr.match(/^(.*?):(tags)(?::(.+))?$/);
       if (m) { expr = m[1].trim(); filter = m[2]; filterArg = m[3]?.trim() || null; }
       const v = evaluate(expr, lookup, null);
@@ -3045,7 +3101,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     const cur = JSON.stringify(state.vars[a.id]);
     const desc = v.desc ? ` — ${v.desc}` : '';
     if (v.type === 'int' || v.type === 'float') {
-      const gainCap = a.maxGain ?? a.maxDelta;
+      const today = state.bonds ? bondMod.room(schema, state, a.id) : Infinity;   // 관계 단계 (v1.67.0) — 오늘 남은 몫
+      const gainCap = today === Infinity ? a.maxGain ?? a.maxDelta : Math.min(today, a.maxGain ?? a.maxDelta ?? today);
       const lossCap = a.maxLoss ?? a.maxDelta;
       const capDesc = (gainCap != null || lossCap != null)
         ? `증가 최대 +${gainCap ?? '무제한'}, 감소 최대 -${lossCap ?? '무제한'}`
@@ -3366,7 +3423,7 @@ function isSummedList(schema, id) {
     ...(schema.rules?.onTurn || []).map((r) => r.expr || r.expire),
     ...(schema.rules?.events || []).flatMap((e) => [e.when, ...(e.effects || []).map((f) => f.expr)]),
     ...(schema.directives || []).map((d) => d.when),
-    ...(schema.actions || []).flatMap((a) => [a.when, ...(a.effects || []).map((f) => f.expr)]),
+    ...(schema.actions || []).flatMap((a) => [a.when, ...(a.effects || []).map((f) => f.expr), ...(Array.isArray(a.detours) ? a.detours : []).flatMap((d) => [d?.when, ...(d?.effects || []).map((f) => f.expr)])]),
   ];
   return exprs.some((e) => typeof e === 'string' && re.test(e));
 }
@@ -3671,7 +3728,7 @@ function parseAuxResponse(text) {
 module.exports = {
   initState, clone, reconcileState, makeLookup, applySets, coerce, applyListOps, applyChangesToState, resolveRelativeExpiry, sanitizeSuggestions, sanitizeConflicts, sanitizeDetected, consumeTimeSkips,
   checkpointSlots: cpMod.slotsUsed, // 체크포인트 (v1.11.0) — 편집기 되감기 카드가 쓰는 칸 요약
-  gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, // 사건 게이지 (v1.14.0) — 편집기 미리보기
+  gaugeConfig: gaugeMod.gaugeConfig, gaugeMeanInterval: gaugeMod.meanInterval, gaugeStreams: gaugeMod.streams, // 사건 게이지 (v1.14.0) — 편집기 미리보기
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
   sendPhase, outputPhase, earn, failLine, toggleAction, runInstant, castSend, noteDeed, noteHands, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   dropThoughts, auxFailure, auxMissText,   // 보조가 답하지 못한 응답 (v1.58.0)

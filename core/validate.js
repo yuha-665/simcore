@@ -1,6 +1,6 @@
 // 스키마 검증 — 제작자 경험의 절반. 오류는 위치(path)와 함께 전부 수집해서 돌려준다.
 
-const { compile, referencedVars, ExprError, parse } = require('./expr');
+const { compile, referencedVars, ExprError, parse, JOSA_RE } = require('./expr');
 const fightMod = require('./fight'); // 전투 안무 (v1.6.0) — checks[].fight 검증·예약 이름
 const tabletMod = require('./tablet');
 const msgrMod = require('./messenger');
@@ -8,6 +8,7 @@ const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — stream 
 const calMod = require('./calendar'); // 한 해의 날 (v1.65.0) — calendar의 새 칸
 const achMod = require('./achieve'); // 업적 (v1.63.0) — achievements 절 검증
 const paperMod = require('./papers'); // 결과 종이 (v1.64.0) — papers 절 검증
+const bondMod = require('./bond'); // 관계 단계 (v1.67.0) — bonds 절 검증
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 예약 이름 sec_<id>·종류·단계 검증
 const cpMod = require('./checkpoint'); // 체크포인트 (v1.11.0) — 되감기 효과·칸 짝 검증
 const frontMod = require('./front'); // 무대 뒤 (v1.12.0) — 예약 이름 fr_·frs_·문턱·개입 효과 검증
@@ -39,20 +40,22 @@ const KNOWN_KEYS = {
     ['check', '판정 id'], ['choices', '갈림길 선택지'], ['timeout', '갈림길 자동 결정 턴'], ['strict', '갈림길 엄격'], ['liveChoices', '보조 갈림길'],
     ['keep', '🔒']],
   randomEvents: [['id', ''], ['when', '조건식(선택)'], ['effects', ''], ['notify', ''], ['weight', '가중치'], ['cooldown', '재발동 간격 — 턴, 게이지면 일'],
-    ['omen', '징조 글(게이지)'], ['check', '판정 id'], ['choices', ''], ['timeout', ''], ['strict', ''], ['liveChoices', ''], ['keep', '🔒']],
+    ['omen', '징조 글(게이지)'], ['stream', '사건 줄기 id — 안 적으면 본 줄기'], ['check', '판정 id'], ['choices', ''], ['timeout', ''], ['strict', ''], ['liveChoices', ''], ['keep', '🔒']],
   actions: [['id', ''], ['label', '맨 앞 이모지가 아이콘'], ['mode', 'oneshot|hold'], ['when', '사용 조건'], ['effects', ''], ['cooldown', '턴'],
     ['keywords', '자동 무장 낱말 배열'], ['check', '판정 id'], ['inject', '발동 시 AI에게'], ['offstage', '막간'], ['dayClose', '하루 닫기 정산'],
-    ['fightEnd', '교전 이탈'], ['instant', '즉시 처리'], ['impactExempt', '진단 지적 끄기'], ['keep', '🔒']],
+    ['fightEnd', '교전 이탈'], ['instant', '즉시 처리'], ['detours', '끼어들기 [{when,effects?,inject?}] — 누른 것 대신 오는 일'], ['impactExempt', '진단 지적 끄기'], ['keep', '🔒']],
   checks: [['id', ''], ['label', ''], ['roll', '굴림식, rand 가능'], ['mod', '보정식'], ['vs', '목표치'], ['grades', '[{when?,label,effects,inject?}]'],
     ['fight', '전투 안무'], ['keep', '🔒']],
   directives: [['id', ''], ['when', '조건식'], ['text', '지시문'], ['keep', '🔒']],
   allow: [['id', '변수 id'], ['maxDelta', '증감 한도 양쪽'], ['maxGain', '증가 한도'], ['maxLoss', '감소 한도'], ['maxLength', 'text 글자 상한'],
     ['mentions', '낱말 게이트'], ['whenArmed', '액션 잠금'], ['when', '조건 잠금'], ['values', 'enum 값마다 여는 조건식'], ['keep', '🔒']],
   choices: [['id', '(선택) 표식'], ['label', ''], ['when', '선택지 조건'], ['effects', ''], ['inject', ''], ['check', '판정 id']],
+  detours: [['id', '(선택) 표식'], ['when', '끼어드는 조건'], ['effects', ''], ['inject', '그때 AI에게 — {변수}를 채워 준다']],
   grades: [['id', '(선택) 표식'], ['label', ''], ['when', 'roll·mod·total·vs 식'], ['effects', ''], ['inject', ''], ['gain', '전투 게이지 유효량']],
   // 추첨 후보 풀 (v1.18.0) — 최상위 pools[]. 검증은 sample.validatePools(알 수 없는 키도 거기서), 이 줄은 AI 필드 사전용
   pools: [['id', ''], ['label', '편집기 이름'], ['items', '[{name,weight?,group?}] 또는 이름 문자열'], ['groups', '{ 그룹: { affinity, max } }']],
 };
+const STREAM_KEYS = ['id', 'label', 'perDay', 'perTurn', 'jitter', 'cooldown', 'omenAt', 'ff'];   // rules.randomEvents.streams[] (v1.70.0)
 const KNOWN_SET = Object.fromEntries(Object.entries(KNOWN_KEYS).map(([k, v]) => [k, new Set(v.map(([n]) => n))]));
 // 아는 이름이지만 그 섹션에선 안 읽는 키 (v1.14.5) — 점검에서 드러남: 조건 이벤트에 cooldown을 표에 넣었는데 엔진은
 // 랜덤 표·액션에서만 읽는다(조건 이벤트는 참인 동안 매 턴). 일반 "알 수 없는 키" 대신 왜 안 되는지와 대안을 말한다.
@@ -60,7 +63,7 @@ const KNOWN_BUT_IGNORED = {
   events: { cooldown: '조건 이벤트엔 쿨다운이 없습니다 — 조건이 참인 동안 매 턴 발동합니다. 반복을 막으려면 once(일회성)나 래치 짝(경보 변수)을 쓰세요' },
 };
 const KNOWN_LABEL = { vars: '변수', derived: '파생 변수', events: '이벤트', randomEvents: '랜덤 이벤트', actions: '액션', checks: '판정',
-  directives: '지시문', allow: 'allow 항목', choices: '선택지', grades: '등급', pools: '후보 풀' };
+  directives: '지시문', allow: 'allow 항목', choices: '선택지', grades: '등급', detours: '끼어들기', pools: '후보 풀' };
 const ID_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
 // 숫자 대응표 라벨 감지 — "계절 (0겨울 1봄 2여름 3가을)"처럼 코드북을 라벨에 넣는 AI 상습 실수.
@@ -95,6 +98,7 @@ function activeSections(schema) {
   if (obj(s.stream) && s.stream.on === true) out.push('라이브 방송');
   if (obj(s.achievements) && s.achievements.on === true) out.push('업적');
   if (obj(s.papers) && s.papers.on === true) out.push('결과 종이');
+  if (obj(s.bonds) && s.bonds.on === true) out.push('관계 단계');
   if (s.suggest) out.push('행동 제안');
   if (obj(s.board)) out.push('게시판');
   if (obj(s.messenger)) out.push('메신저');
@@ -251,6 +255,7 @@ function validateSchema(schema) {
     if (Array.isArray(schema.schedule.crew)) for (const m of schema.schedule.crew) if (m && typeof m.id === 'string') allIds.add(`today_${m.id}`);   // 사람별 배정 (v1.30.0)
   }
   if (tcfg && calMod.namesDays(schema)) for (const n of calMod.DAY_NAMES) allIds.add(n);   // 한 해의 날 (v1.65.0) — id가 있는 날이 하나라도 있으면
+  for (const n of bondMod.exposedNames(schema)) allIds.add(n);   // 관계 단계 (v1.67.0) — bond_<id> · bond_ready · bond_ask
   // 시나리오 노출 (v0.90) — scn_act(막 id)·scn_label(라벨)·scn_turns(막 경과 턴).
   // 규칙·파생 검사보다 먼저 등록해야 `scn_act == "act2"` 같은 조건이 통과한다.
   if (schema.scenario != null && typeof schema.scenario === 'object' && !Array.isArray(schema.scenario)) {
@@ -265,10 +270,11 @@ function validateSchema(schema) {
   // 사건 게이지 예약 이름 (v1.14.0) — re_gauge(0~100)·re_cool(남은 식힘). 조건식이 읽는다(`re_gauge >= 80` 전조 지시문).
   // 엔진이 vars에 직접 쓰는 키라 변수/파생이 같은 이름을 쓰면 오류 — 덮어쓰기 사고를 구조로 막는다 (전투 안무와 같은 규약)
   const gaugeOn = !!gaugeMod.gaugeConfig(schema);
+  const streamIds = new Set((Array.isArray(schema.rules?.randomEvents?.streams) ? schema.rules.randomEvents.streams : []).map((s) => s?.id).filter(Boolean));   // 사건 줄기 (v1.70.0)
   const sheetsOn = !!sheetMod.sheetsConfig(schema); // 동적 시트 (v1.27.0) — checkSet의 sheet 분기가 쓴다
   if (gaugeOn) {
     const declared = new Set([...ids, ...derived.map((d) => d && d.id)]);
-    for (const rid of gaugeMod.RESERVED) {
+    for (const rid of gaugeMod.reservedOf(schema)) {
       if (declared.has(rid)) err('$.rules.randomEvents.gauge', `'${rid}'는 사건 게이지 예약 이름입니다 — 변수/파생에 쓸 수 없음`);
       allIds.add(rid);
     }
@@ -484,6 +490,8 @@ function validateSchema(schema) {
     if (e.liveChoices && !liveSets.length) warn(p, 'liveChoices: true인데 최상위 liveChoices 설정이 없습니다 — 트리거가 무시됩니다');
     if (e.liveChoices && Array.isArray(e.choices) && e.choices.length) warn(p, '이 이벤트는 스키마 갈림길(choices)이라 보조 갈림길 트리거는 그 갈림길이 풀린 뒤에야 듣습니다 (동시 1개)');
   };
+  // 사건 글의 {변수} (v1.70.0) — 못 채우는 것은 그대로 나가니 경고만. 전부터 글자로 {…}를 쓰던 봇이 갑자기 안 깔리면 안 된다
+  const softRefs = (text, p) => checkTemplateRefs(text, p, allIds, (at, msg) => warn(at, `${msg} — 못 채우고 그대로 나갑니다`));
   const checkChoices = (e, p) => {
     if (e.choices == null) {
       if (e.timeout != null) warn(p, 'timeout은 choices(갈림길)와 함께 쓰는 값입니다 — choices가 없어 무시됩니다');
@@ -499,6 +507,7 @@ function validateSchema(schema) {
       if (c.when != null) checkExpr(c.when, cp + '.when', allIds, err, { allowRand: false });
       (c.effects || []).forEach((r, j) => checkSet(r, `${cp}.effects[${j}]`));
       if (c.inject != null && typeof c.inject !== 'string') err(cp, 'inject는 문자열');
+      for (const k of ['label', 'inject']) if (typeof c[k] === 'string') softRefs(c[k], `${cp}.${k}`);
       checkRef(c, cp); // 선택지 판정 (v1.8.0) — 고르면 굴린다
     });
     const last = e.choices[e.choices.length - 1];
@@ -564,6 +573,7 @@ function validateSchema(schema) {
         err(p, 'gauge 효과에 set/list/checkpoint/front를 같이 쓸 수 없음 — 효과를 두 줄로 나누세요');
       if (rule.gauge == null || rule.gauge === '') err(p, 'gauge 효과엔 더할 양이 필요함 (음수면 늦춘다)');
       else checkExpr(String(rule.gauge), p + '.gauge', exprIds, err, { allowRand: true });
+      if (rule.stream != null && !streamIds.has(rule.stream)) err(p, `gauge 효과의 줄기 '${rule.stream}'이 rules.randomEvents.streams에 없음`);
       return;
     }
     // 목록 효과 { list, add, remove, expire }
@@ -626,6 +636,7 @@ function validateSchema(schema) {
     checkExpr(e.when, p + '.when', allIds, err, { allowRand: false });
     (e.effects || []).forEach((r, j) => checkSet(r, `${p}.effects[${j}]`));
     if (e.notify != null && typeof e.notify !== 'string') err(p, 'notify는 문자열');
+    else softRefs(e.notify, p + '.notify');
     checkRef(e, p);
     checkChoices(e, p);
     checkLiveTrigger(e, p);
@@ -634,10 +645,7 @@ function validateSchema(schema) {
   if (re) {
     // 사건 게이지 (v1.14.0) — 있으면 chancePerTurn 대신 이것이 빈도를 정한다
     const g = re.gauge;
-    if (g != null) {
-      const gp = '$.rules.randomEvents.gauge';
-      if (typeof g !== 'object' || Array.isArray(g)) err(gp, 'gauge는 객체여야 함 — { perDay, perTurn, jitter, cooldown }');
-      else {
+    const checkGauge = (g, gp, mine) => {   // 줄기마다 같은 검사 (v1.70.0)
         const rateOk = (x, k) => {
           if (x == null) return;
           if (typeof x === 'string') { if (x.trim()) checkExpr(x, `${gp}.${k}`, allIds, err, { allowRand: false }); }
@@ -649,12 +657,43 @@ function validateSchema(schema) {
         const zero = (x) => x == null || x === 0 || (typeof x === 'string' && !x.trim());
         if (zero(g.perDay) && zero(g.perTurn)) warn(gp, '게이지가 영영 안 찹니다 — perDay·perTurn이 둘 다 0이면 gauge 효과로만 찹니다');
         if (!tcfg && !zero(g.perDay)) warn(`${gp}.perDay`, '시간 체계(time)가 없는 봇이라 perDay는 한 턴 = 하루로 찹니다');
-        if (re.chancePerTurn != null && re.chancePerTurn !== 0) warn('$.rules.randomEvents.chancePerTurn', '게이지(gauge)가 켜져 있어 chancePerTurn은 안 쓰입니다');
         // 징조 선 (v1.14.1) — 1~99, 끄려면 0/false. 비우면 표에 omen이 있을 때 80
         if (g.omenAt != null && g.omenAt !== false && (typeof g.omenAt !== 'number' || g.omenAt < 0 || g.omenAt >= 100))
           err(`${gp}.omenAt`, 'omenAt은 1~99 (게이지가 이 선을 넘으면 다음 사건의 징조가 비친다) — 끄려면 0');
-        const omens = (re.table || []).filter((e) => e && typeof e.omen === 'string' && e.omen.trim()).length;
+        const omens = (re.table || []).filter((e) => e && mine(e) && typeof e.omen === 'string' && e.omen.trim()).length;
         if ((g.omenAt === 0 || g.omenAt === false) && omens) warn(`${gp}.omenAt`, `징조가 꺼져 있어 omen ${omens}개가 안 비칩니다`);
+    };
+    // 사건 줄기 (v1.70.0) — 게이지를 켠 봇만. 줄기마다 제 게이지로 차고 제 표에서 뽑는다
+    if (re.streams != null) {
+      const P = '$.rules.randomEvents.streams';
+      if (!Array.isArray(re.streams)) err(P, 'streams는 [{ id, label?, perDay, jitter?, cooldown?, ff? }] 배열이어야 함');
+      else {
+        const seen = new Set();
+        if (re.streams.length && !gaugeOn) err(P, '사건 줄기는 게이지(gauge)를 켠 봇에서만 씁니다 — 본 줄기의 gauge부터 넣으세요');
+        re.streams.forEach((s, i) => {
+          const sp = `${P}[${i}]`;
+          if (!s || typeof s !== 'object' || Array.isArray(s)) { err(sp, '줄기는 객체여야 함 — { id, perDay, … }'); return; }
+          if (typeof s.id !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_]*$/.test(s.id)) err(sp, '줄기 id 필요 — 영문자로 시작, 영문 · 숫자 · _만 (예: people)');
+          else if (seen.has(s.id)) err(sp, `줄기 id '${s.id}'이 두 번 있음`);
+          else seen.add(s.id);
+          for (const k of Object.keys(s)) if (!STREAM_KEYS.includes(k) && !k.startsWith('_')) warn(`${sp}.${k}`, `알 수 없는 칸 '${k}' — 줄기가 읽는 칸은 ${STREAM_KEYS.join(' · ')}`);
+          if (s.label != null && typeof s.label !== 'string') err(`${sp}.label`, 'label은 문자열');
+          if (s.ff != null && typeof s.ff !== 'boolean') err(`${sp}.ff`, 'ff는 true/false — false면 ⏩ 빨리 가기로 건너뛴 날은 안 셉니다');
+          checkGauge(s, sp, (e) => e.stream === s.id);
+          if (typeof s.id === 'string' && !(re.table || []).some((e) => e && e.stream === s.id)) warn(sp, `줄기 '${s.id}'에 든 사건이 없습니다 — 사건 항목에 "stream": "${s.id}"를 적으세요`);
+        });
+      }
+    }
+    if (re.gap != null) {
+      if (typeof re.gap !== 'number' || !Number.isFinite(re.gap) || re.gap < 0) err('$.rules.randomEvents.gap', 'gap은 0 이상 숫자 (줄기가 달라도 사건 사이에 띄우는 날)');
+      else if (re.gap && !streamIds.size) warn('$.rules.randomEvents.gap', 'gap은 사건 줄기(streams)가 있을 때만 씁니다 — 줄기 하나면 gauge.cooldown이 그 몫을 합니다');
+    }
+    if (g != null) {
+      const gp = '$.rules.randomEvents.gauge';
+      if (typeof g !== 'object' || Array.isArray(g)) err(gp, 'gauge는 객체여야 함 — { perDay, perTurn, jitter, cooldown }');
+      else {
+        checkGauge(g, gp, (e) => !streamIds.has(e.stream));
+        if (re.chancePerTurn != null && re.chancePerTurn !== 0) warn('$.rules.randomEvents.chancePerTurn', '게이지(gauge)가 켜져 있어 chancePerTurn은 안 쓰입니다');
       }
     } else if (typeof re.chancePerTurn === 'string') {
       // 숫자 또는 식 (v0.89.1) — 식은 0~1 스케일. 난이도 변수를 읽어 프리셋마다 빈도가 달라진다.
@@ -675,6 +714,8 @@ function validateSchema(schema) {
         if (typeof e.omen !== 'string') err(p + '.omen', 'omen은 문자열 (그 사건이 오기 전 주변에 비치는 겉모습)');
         else if (e.omen.trim() && !gaugeOn) warn(p + '.omen', 'omen(징조)은 사건 게이지(gauge)에서만 비칩니다 — 확률 방식에선 다음 사건을 미리 모른다');
       }
+      if (e.stream != null && !streamIds.has(e.stream)) err(p + '.stream', `줄기 '${e.stream}'이 rules.randomEvents.streams에 없음${streamIds.size ? ` — 있는 것: ${[...streamIds].join(' · ')}` : ''}`);
+      if (typeof e.notify === 'string') softRefs(e.notify, p + '.notify');
       (e.effects || []).forEach((r, j) => checkSet(r, `${p}.effects[${j}]`));
       checkRef(e, p);
       checkChoices(e, p);
@@ -1037,6 +1078,23 @@ function validateSchema(schema) {
     // 즉시 처리 (v1.31.0) — 턴을 안 기다리니 턴에 기대는 것과 같이 못 쓴다
     if (a.instant != null && typeof a.instant !== 'boolean') err(p + '.instant', 'instant는 true/false (누르는 즉시 처리)');
     if (a.instant === true) tabletMod.validateInstant(a, p, err);
+    // 끼어들기 (v1.68.0) — 걸어 둔 액션이 나갈 때 조건이 맞으면 그 일이 대신 온다
+    if (a.detours != null) {
+      if (!Array.isArray(a.detours)) err(p + '.detours', '끼어들기(detours)는 [{ when, effects, inject }] 배열이에요');
+      else {
+        if (a.instant === true || a.mode === 'hold') err(p + '.detours', `끼어들기(detours)는 걸어 두는 1회성 액션에만 달아요 — ${a.instant === true ? '즉시 처리(instant)' : '지속형(hold)'}와는 같이 못 써요`);
+        a.detours.forEach((d, j) => {
+          const dp = `${p}.detours[${j}]`;
+          if (!d || typeof d !== 'object' || Array.isArray(d)) { err(dp, '끼어들기 한 줄은 { when, effects, inject } 객체예요'); return; }
+          if (typeof d.when !== 'string' || !d.when.trim()) err(dp + '.when', '언제 끼어드는지(when) 조건식이 필요해요 — 없으면 원래 액션을 영영 못 해요');
+          else checkExpr(d.when, dp + '.when', allIds, err, { allowRand: false });
+          if (!(Array.isArray(d.effects) && d.effects.length) && !(typeof d.inject === 'string' && d.inject.trim())) err(dp, '할 일이 없어요 — effects나 inject를 적으세요');
+          (Array.isArray(d.effects) ? d.effects : []).forEach((r, k) => checkSet(r, `${dp}.effects[${k}]`));
+          if (d.inject != null && typeof d.inject !== 'string') err(dp + '.inject', '문자열이어야 해요');
+          else if (d.inject) checkTemplateRefs(d.inject, dp + '.inject', allIds, err);
+        });
+      }
+    }
     if (a.cooldown != null && (typeof a.cooldown !== 'number' || a.cooldown < 0)) err(p, 'cooldown은 0 이상');
     // 낱말 자동 무장 (v1.7.7) — 유저 글에 이 낱말이 있으면 버튼 없이 무장
     if (a.keywords != null) {
@@ -1556,6 +1614,7 @@ function validateSchema(schema) {
         if (!nv) err('$.messenger.notesVar', `인물 변화 변수 '${M.notesVar}'가 vars에 없음`);
         else if (nv.type !== 'list') err('$.messenger.notesVar', `'${M.notesVar}'는 list 타입이어야 함 — "이름 — 변화" 꼴 델타 목록`);
       }
+      if (M.firstGap != null && !(Number.isInteger(M.firstGap) && M.firstGap >= 0 && M.firstGap <= 60)) err('$.messenger.firstGap', '먼저 오는 톡의 간격은 0~60 (입력 수)');
       if (M.firstChance != null && (typeof M.firstChance !== 'number' || M.firstChance < 0 || M.firstChance > 1)) {
         err('$.messenger.firstChance', '선톡 확률은 0~1 숫자 (기본 0.25, 0이면 선톡 없음)');
       }
@@ -1828,6 +1887,7 @@ function validateSchema(schema) {
   calMod.validateDays(schema, { varById, allIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr, checkTemplateRefs });   // 한 해의 날 (v1.65.0)
   achMod.validateAch(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, err, warn, checkExpr, checkTemplateRefs });   // 업적 (v1.63.0)
   paperMod.validatePapers(schema, { allIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr, checkTemplateRefs });   // 결과 종이 (v1.64.0)
+  bondMod.validateBonds(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, declared: new Set([...ids, ...derived.map((d) => d && d.id)]), err, warn, checkExpr, checkTemplateRefs });   // 관계 단계 (v1.67.0)
   // ── vn (VN 무대 v1.29.0 — 옵트인) — 검증은 vn.validateVn ──
   vnMod.validateVn(schema, {
     varsById: varById,
@@ -2182,6 +2242,7 @@ function validateSchema(schema) {
         unknownKeys(e, sec, `${base}[${i}]`);
         if ((sec === 'events' || sec === 'randomEvents') && e && Array.isArray(e.choices))
           e.choices.forEach((c, j) => unknownKeys(c, 'choices', `${base}[${i}].choices[${j}]`));
+        if (sec === 'actions' && e && Array.isArray(e.detours)) e.detours.forEach((d, j) => unknownKeys(d, 'detours', `${base}[${i}].detours[${j}]`));
         if (sec === 'checks' && e && Array.isArray(e.grades))
           e.grades.forEach((g, j) => unknownKeys(g, 'grades', `${base}[${i}].grades[${j}]`));
         // 변수 그룹 (v1.9.14) — 변수·파생만. 편집기 묶음 이름이라 짧은 문자열
@@ -2269,7 +2330,7 @@ function checkTemplateRefs(tpl, path, knownIds, err) {
     // 리수 CBS({{...}})는 우리 문법이 아니다 — renderTemplate과 같은 기준으로 건너뛴다 (v0.76).
     // 예전엔 여기서 하드 오류가 나 `{{img::지도}}` 하나만 있어도 설치가 거부됐다 (렌더는 멀쩡했다).
     if (tpl[m.index - 1] === '{' && tpl[m.index + m[0].length] === '}') continue;
-    const inner = m[1].trim().replace(/:tags(?::[^{}]+)?$/, ''); // {id:tags}·{id:tags:필터}(v0.98) 접미사 제거 후 검사
+    const inner = m[1].trim().replace(/:tags(?::[^{}]+)?$/, '').replace(JOSA_RE, '$1'); // {id:tags}·{id:tags:필터}(v0.98) · {id:이/가}(v1.70.0) 접미사 제거 후 검사
     if (RESERVED_SLOTS.has(inner)) continue;
     try {
       compile(inner);
@@ -2451,7 +2512,7 @@ validateSchema.cssChatProblems = cssChatProblems;
 // ── 모양부터 어긋난 스키마 (v1.59.0) ──
 // 목록 자리에 객체 하나가 오면(AI가 effects를 [ ] 없이 보내는 일이 흔하다) 위 검사가 도중에 던졌다. 부르는 쪽은 오류 목록만 보므로 대화가 끝없이 기다리고,
 // [반영]이 안 눌리고, 그런 스키마가 깔린 봇은 패널조차 안 열렸다 → 던졌을 때만 목록 자리를 훑어 어디인지 짚어 준다 (멀쩡한 스키마의 결과는 그대로)
-const EFFECT_OWNERS = ['actions[]', 'rules.events[]', 'rules.events[].choices[]', 'rules.randomEvents.table[]', 'rules.randomEvents.table[].choices[]', 'checks[].grades[]', 'checks[].fight.win'];
+const EFFECT_OWNERS = ['actions[]', 'actions[].detours[]', 'rules.events[]', 'rules.events[].choices[]', 'rules.randomEvents.table[]', 'rules.randomEvents.table[].choices[]', 'checks[].grades[]', 'checks[].fight.win'];
 const LIST_SPOTS = ['vars', 'vars[].enum', 'derived', 'directives', 'actions', 'checks', 'checks[].grades', 'rules.onTurn', 'rules.events', 'rules.events[].choices', 'rules.randomEvents.table', 'rules.randomEvents.table[].choices',
   'updater.allow', 'statusUI.groups', 'statusUI.groups[].items', 'statusUI.templates', 'setup.presets', 'setup.ai.vars', 'scenario.acts', 'scenario.acts[].onEnter', 'assets.packs', 'assets.packs[].slots', 'assets.packs[].slots[].values',
   'shop.grades', 'shops', 'shops[].grades', ...EFFECT_OWNERS.map((o) => o + '.effects')];

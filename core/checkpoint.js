@@ -134,7 +134,7 @@ function allEffectLists(schema) {
     push(e?.effects, `$.rules.randomEvents.table[${i}].effects`);
     (e?.choices || []).forEach((c, j) => push(c?.effects, `$.rules.randomEvents.table[${i}].choices[${j}].effects`));
   });
-  (schema?.actions || []).forEach((a, i) => push(a?.effects, `$.actions[${i}].effects`));
+  (schema?.actions || []).forEach((a, i) => { push(a?.effects, `$.actions[${i}].effects`); (Array.isArray(a?.detours) ? a.detours : []).forEach((d, j) => push(d?.effects, `$.actions[${i}].detours[${j}].effects`)); });
   (schema?.checks || []).forEach((c, i) => {
     (c?.grades || []).forEach((g, j) => push(g?.effects, `$.checks[${i}].grades[${j}].effects`));
     push(c?.fight?.win?.effects, `$.checks[${i}].fight.win.effects`);

@@ -70,9 +70,12 @@ function vnConfig(schema) {
     ...(v.leave === false ? { leave: false } : {}),   // 떠난 사람 내려보내기 (v1.69.0) — 기본 켬
     ...(filled(v.css) ? { css: v.css } : {}), ...(isObj(v.names) ? { names: { ...v.names } } : {}),
     ...(Array.isArray(v.actions) ? { actions: v.actions.filter(filled) } : {}),
-    ...(isObj(schema.stream) && schema.stream.on === true ? { cast: true, ...(filled(schema.stream.css) ? { castCss: schema.stream.css } : {}), ...(isObj(schema.stream.fx) ? { castFx: require('./castfx').fxConfig(schema.stream) } : {}) } : {}), ...(require('./achieve').achConfig(schema)?.sound || require('./papers').paperConfig(schema)?.sound ? { achSound: true } : {}), ...(require('./bond').bondConfig(schema)?.mark ? { ties: true } : {}),   // 라이브 방송 (v1.42.0) · 업적 소리 (v1.63.0 — 켜고 끄는 단추를 세우려고)
+    ...(isObj(schema.stream) && schema.stream.on === true ? { cast: true, ...(filled(schema.stream.css) ? { castCss: schema.stream.css } : {}), ...(isObj(schema.stream.fx) ? { castFx: require('./castfx').fxConfig(schema.stream) } : {}) } : {}), ...(require('./achieve').achConfig(schema)?.sound || require('./papers').paperConfig(schema)?.sound ? { achSound: true } : {}), ...(require('./bond').bondConfig(schema)?.mark ? { ties: true } : {}), ...(asksOf(schema) ? { ask: true } : {}),   // 라이브 방송 (v1.42.0) · 업적 소리 (v1.63.0 — 켜고 끄는 단추를 세우려고)
   };
 }
+
+/** 갈림길이 있는 봇인가 (v1.71.0) — 없으면 대사창의 선택지 자리도 CSS도 안 싣는다 */
+const asksOf = (schema) => [...(schema.rules?.events || []), ...(schema.rules?.randomEvents?.table || [])].some((e) => Array.isArray(e?.choices) && e.choices.length) || !!require('./choice').liveConfig(schema);
 
 /** 움직임 (v1.37.0, vn.fx) — 켠 것만. 없는 봇은 가만히 선 그림 그대로다 */
 const powerOk = (p) => typeof p === 'number' && p >= VN_POWER[0] && p <= VN_POWER[1];
@@ -703,7 +706,7 @@ function stageLayers(cuts, { n, picks, startBg, endBg, startPlace, endPlace, sta
 const PAGE_H = 28;  // 클릭으로 읽을 때 대사창 높이(%)
 const TAB_H = 28;   // UI 2에서 기둥 위에 붙는 손잡이 탭 높이(px)
 const NARROW_W = 640, NARROW_TOP = 76;   // 좁은 화면(폰)의 경계와, 맨 위 줄(장소 · 단추 묶음 · 손잡이)이 차지하는 높이(px)
-const SCOPE_RULE = `.sim-vn-frame{timeline-scope:--simvng,${Array.from({ length: VN_MAX_CUTS }, (_, i) => `--simvn${i}`).join(',')}}`;
+const SCOPE_RULE = `.sim-vn-frame{timeline-scope:--simvng,--simvnz,${Array.from({ length: VN_MAX_CUTS }, (_, i) => `--simvn${i}`).join(',')}}`;
 const PILL = 'padding:4px 12px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;line-height:1.5;cursor:pointer;user-select:none';
 const GLASS = 'background:rgba(14,16,24,.86);backdrop-filter:blur(3px)';
 const LINE = '1px solid rgba(255,255,255,.14)';
@@ -773,6 +776,40 @@ function pagedRules(F, C, W, side) {
     `${P} .sim-vn-back{padding:4px 12px;border-radius:7px;background:rgba(255,255,255,.12);cursor:pointer}`,
     `${P} .sim-vn-more{animation:simvn-more .9s ease-in-out infinite alternate}`, `${P}.sim-vn-last .sim-vn-more{visibility:hidden}`,
     `@media (prefers-reduced-motion:reduce){${body}{animation:none!important;mask-image:none!important}${P} .sim-vn-scene{transition:none!important}${P} .sim-vn-more{animation:none}}`,
+  ];
+}
+
+/**
+ * 선택지 (v1.71.0, 유저 요청) — 전체화면에서 글을 끝까지 읽으면 미연시처럼 무대 아래에 뜬다. 상태창 안의 것은 전체화면에서 감춘다(작아서 안 보이고, 다 읽기 전에 먼저 보인다).
+ * 자리가 둘이다: 무대 아래(asks) — 눌러서 읽을 때와 기둥이 오른쪽일 때. 글 끝(askt) — 스크롤로 읽는데 글이 무대를 덮는 배치(가운데 기둥 · 좁은 화면). 거기서는 띄우면 읽던 글을 가린다.
+ * 안 보일 때는 화면 밖으로 치운다 — 투명하기만 하면 자리는 남아서, 어댑터가 좌표로 찾다가 안 보이는 것을 누른다.
+ */
+const ASK_GAP = 14;
+function askRules(cfg) {
+  const F = '.sim-vn-frame.sim-vn-full', C = `${F}.sim-vn-center`, P = `${F}.sim-vn-paged`, L = `${F}.sim-vn-live`, W = cfg.sideW, S = '.sim-vn-asks', T = '.sim-vn-askt', off = '200vh';
+  const over = `calc(var(--simvn-bot) + max(230px,${PAGE_H}%) + ${ASK_GAP}px)`, wide = `max(${W}%,min(92%,620px))`;
+  return [
+    `${S},${T}{display:none;color-scheme:only dark;--simvn-ask:1}`,
+    `${F} ${S}{position:absolute;z-index:4;left:0;bottom:4%;width:${100 - W}%;max-height:72%;box-sizing:border-box;padding:0 4%;display:flex;justify-content:center;pointer-events:none}`, `${L} ${S}{width:100%;bottom:60px}`,
+    `${C} ${S}{left:50%;width:${wide};margin-left:calc(${wide} / -2);padding:0;bottom:${over};max-height:calc(100% - ${over} - 12px)}`,
+    `${S}:empty,${T}:empty,${F}.sim-vn-hidebox ${S},${P}:not(.sim-vn-last) ${S},${C}:not(.sim-vn-paged) ${S}{display:none}`, `${C}:not(.sim-vn-paged) ${T}:not(:empty){display:block;margin-top:18px}`,
+    '.sim-vn-fin{height:1px}',
+    `.sim-vn-aq{pointer-events:auto;box-sizing:border-box;width:100%;max-width:680px;max-height:100%;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:9px;padding:13px 14px;border:${LINE};border-radius:14px;background:rgba(10,12,18,.9);backdrop-filter:blur(5px);box-shadow:0 14px 40px rgba(0,0,0,.45);color:#f2f4fb;font-size:15px;line-height:1.45;text-align:left;user-select:none;cursor:default}`,
+    `${S}>.sim-vn-aq{opacity:var(--simvn-ask);transform:translateY(calc((1 - var(--simvn-ask)) * ${off}));transition:opacity .3s ease}`, `${T}>.sim-vn-aq{max-width:none;background:rgba(255,255,255,.05);backdrop-filter:none;box-shadow:none}`,
+    '.sim-vn-aqh{display:flex;flex-direction:column;gap:3px;padding:0 4px 3px;font-size:13.5px;line-height:1.55;color:#cfd6e8}', '.sim-vn-aqh b{color:#ffdf9e;font-size:13px;letter-spacing:.04em}', '.sim-vn-aqf{padding:1px 4px 0;font-size:12.5px;line-height:1.45;color:#b4bfd8}',
+    '.sim-vn-aqi{position:relative;display:flex;align-items:center;gap:13px;min-height:46px;box-sizing:border-box;padding:8px 16px 8px 12px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(255,255,255,.07);cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}',
+    '.sim-vn-aqi.sim-hit:hover{filter:none;transform:translateX(5px);border-color:#ffdf9e;background:rgba(255,206,107,.16)}',
+    '.sim-vn-aqn{flex:none;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.12);color:#cfd6e8;font-size:12.5px;font-weight:700}',
+    '.sim-vn-aql{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}', '.sim-vn-aql>span{font-weight:700}', '.sim-vn-aql small{font-size:12.5px;line-height:1.45;color:#b4bfd8}', '.sim-vn-aqt{display:inline-block;margin-left:8px;padding:0 7px;border:1px solid rgba(255,255,255,.28);border-radius:8px;font-size:12px;font-style:normal;font-weight:400;white-space:nowrap}',
+    '.sim-vn-aqi.sim-vn-aqon.sim-vn-aqon{cursor:default;border-color:#ffb84d;background:rgba(255,184,77,.2);box-shadow:inset 0 0 0 1px #ffb84d}', '.sim-vn-aqon .sim-vn-aqn{background:#ffb84d;color:#22160a}', '.sim-vn-aqi.sim-vn-aqno{opacity:.45;cursor:default}',
+    // 언제 뜨나 — 눌러서 읽기: 마지막 쪽의 글이 다 켜진 뒤(켜지는 중에 눌러 마저 켜면 바로). 스크롤: 글 끝(fin)이 대사창에 들어오면. 스크롤이 없는 짧은 글은 처음부터
+    `${P} ${S}{animation:simvn-ask .4s cubic-bezier(.2,.8,.3,1) both}`, ...Array.from({ length: VN_TYPE_MAX - 1 }, (_, i) => `${P} .sim-vn-td-${i + 2}{animation-delay:${(i + 2) * VN_TYPE_STEP + 100}ms}`), `${P}:has(.sim-vn-at.sim-vn-done) ${S}{animation-name:simvn-ask2;animation-delay:0s}`,
+    ...['simvn-ask', 'simvn-ask2'].map((k) => `@keyframes ${k}{0%{opacity:0;transform:translateY(${off})}1%{opacity:0;transform:translateY(16px)}100%{opacity:1;transform:none}}`), '@keyframes simvn-askoff{from,to{--simvn-ask:0}}',
+    `@supports (animation-timeline: --x){${F} .sim-status .sim-choices{display:none}.sim-vn-fin{view-timeline-name:--simvnz}${F}:not(.sim-vn-paged) ${S}{animation:simvn-askoff linear backwards;animation-timeline:--simvnz;animation-range:cover 0% cover 1%}}`,
+    `@media (max-width:${NARROW_W}px){${[
+      `${F}${F.slice(13)}:not(.sim-vn-live) ${S}{left:0;width:100%;margin-left:0;padding:0 12px;bottom:${over};max-height:calc(100% - ${over} - ${NARROW_TOP + 6}px)}`,
+      `${F}:not(.sim-vn-paged):not(.sim-vn-live) ${S}{display:none}`, `${F}:not(.sim-vn-paged):not(.sim-vn-live) ${T}:not(:empty){display:block;margin-top:18px}`, '.sim-vn-aq{gap:7px;padding:10px;font-size:14.5px}', '.sim-vn-aqi{padding:7px 10px;gap:10px}'].join('')}}`,
+    '@media (prefers-reduced-motion:reduce){.sim-vn-frame .sim-vn-asks{animation-duration:.01s!important}.sim-vn-frame .sim-vn-aqi{transition:none}}',
   ];
 }
 
@@ -971,6 +1008,7 @@ function vnRules(cfg, nCuts, aired = true) {
     ...fxRules(cfg.fx, cfg.figPct), ...(cfg.fx?.sound || cfg.castFx?.sound || cfg.achSound ? soundRules() : []), ...(cfg.bgm ? musicRules() : []),
     ...(cfg.cast && aired ? require('./streamview').castRules(cfg) : []),   // 라이브 방송 (v1.42.0) — 쓰는 봇만
     ...(cfg.ties ? tieRules(cfg) : []),   // 머리 위 아이콘 (v1.68.0) — 관계 단계를 켠 봇만
+    ...(cfg.ask ? askRules(cfg) : []),   // 선택지 (v1.71.0) — 갈림길이 있는 봇만
     ...(cfg.names ? ['.sim-vn-who{display:inline-block;margin:8px 0 2px;padding:1px 12px;border-radius:12px;background:rgba(255,255,255,.14);font-weight:700;font-size:.92em}'] : []),
   ];
 }
@@ -1274,6 +1312,7 @@ function renderVnMessage(content, ctx) {
     layers.length > 1 && 'sim-vn-multi', !ctx.statusHtml && 'sim-vn-nost', !buttons.length && 'sim-vn-nobt', ctx.statusTop && 'sim-vn-stop', ctx.fsOk && 'sim-vn-fsok',
     idle && 'sim-vn-wait', air && 'sim-vn-live', fs && 'sim-vn-full', !air && fs?.hidden && 'sim-vn-hidebox', !air && fs?.center && 'sim-vn-center', fs?.paged && 'sim-vn-paged', fs?.menu && 'sim-vn-menuon', fs?.redo && 'sim-vn-redoon', loud && fs?.mute && 'sim-vn-mute', music && fs?.level && fs.level !== 'mid' && `sim-vn-mu-${fs.level}`, at === last && 'sim-vn-last'].filter(Boolean).join(' ');
   const pin = fs?.pin ? ` style="${vnPinStyle(fs.pin)}"` : '';
+  const asks = cfg.ask && typeof ctx.ask === 'string';   // 선택지 자리 (v1.71.0) — 마지막 글에만. 걸린 것이 없으면 빈 채로 두고, 생기면 어댑터가 제자리에서 채운다
   const twin = (on, off) => `<span class="sim-vn-on">${on}</span><span class="sim-vn-off">${off}</span>`;
   const html = [
     note.think,
@@ -1286,8 +1325,10 @@ function renderVnMessage(content, ctx) {
       + '<span class="sim-vn-redo sim-hit sim-hitvn-redo">↻ 리롤</span></div></div>'
       + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}${' '.repeat((seat.gen || 0) % 10)}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
+      + (asks ? `<div class="sim-vn-asks sim-vn-td-${pages[last]?.step ?? 2}">${ctx.ask}</div>` : '')
       + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ day: ctx.papers.pops.list.some((d) => d.look === 'day'), bond: ctx.papers.pops.list.some((d) => d.look === 'bond'), photo: ctx.papers.pops.list.some((d) => d.look === 'photo'), stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}${/cfx-late/.test((notes?.html || '') + (feats?.html || '')) ? styled(require('./streamview').lateRules()) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
     pageHtml,
+    asks && `<div class="sim-vn-fin"></div><div class="sim-vn-askt">${ctx.ask}</div>`,
     '</div></div>',
     ctx.statusHtml,
     `<div class="sim-vn-btns">${air && buttons.length ? air.buttons : ''}${buttons.map((b, k) => `<span class="sim-vn-pb${b.armed ? ' sim-vn-armed' : ''}${b.news ? ' sim-vn-new' : ''} sim-hit sim-hitvn-btn-${k}">${esc(`${b.icon || ''} ${b.label || ''}`.trim())}</span>`).join('')}</div></div>`,
@@ -1296,7 +1337,7 @@ function renderVnMessage(content, ctx) {
 }
 
 module.exports = {
-  VN_LEVELS, dropCues, cueState, VN_DEFAULTS, VN_RANGES, VN_POWER, VN_SKIES, VN_MOODS, moodOf, soundOf, soundFile, skyFx, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
+  askHtml: (...a) => require('./render').askHtml(...a), VN_LEVELS, dropCues, cueState, VN_DEFAULTS, VN_RANGES, VN_POWER, VN_SKIES, VN_MOODS, moodOf, soundOf, soundFile, skyFx, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
   placeBgName, vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
   tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
   vnCss, vnStyles, vnPinStyle, renderVnMessage, wrapPages, splitNotes, VN_READS, VN_TYPE_STEP,

@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.70.1
-//@display-name SimCore (시뮬 엔진) v1.70.1 🫂 사건 줄기
+//@version 1.71.0
+//@display-name SimCore (시뮬 엔진) v1.71.0 💬 대사창 선택지
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -4288,6 +4288,14 @@
     } catch { return null; /* 부팅 중 */ }
   }
 
+  /** 마지막 답의 번호 — liveFrom과 같다(이 구간은 시험이 떼어 돌린다) */
+  const vnLast = () => (session.sent != null ? session.sent + 1 : lastOutIndex >= 0 ? lastOutIndex : (histStates.size ? Math.max(...histStates.keys()) : -1));
+  /** n번 글의 대사창에 띄울 선택지 (v1.71.0) — 마지막 글에만, 답을 기다리는 동안은 없다 */
+  function vnAsk(n) {
+    if (turnBusy || session?.sent != null || !session?.current?.meta?.pendingChoice || vnFs?.guide || n < vnLast()) return '';
+    try { return vnMod.askHtml(schema, session.current); } catch (e) { console.log('[simcore] 대사창 선택지:', e.message); return ''; }
+  }
+
   const vnScene = (sch, cfg, st) => vnMod.stateScene(sch, cfg, st, { makeLookup: engine.makeLookup, mapView: mapMod.mapView });
 
   /** 걸어 둔 액션 id들 — 전체화면 단추에 ✓를 단다 */
@@ -4308,7 +4316,7 @@
       const [{ st: start, left }, assets] = await Promise.all([vnStartState(n), vnAssetIndex()]);
       if (!session || mem.key !== histStates) return null;   // 기다리는 사이 채팅이 바뀌었다
       // '지난 메시지' 판정은 renderFor와 같다 — 앵커보다 작은 번호만
-      const last = session.sent != null ? session.sent + 1 : lastOutIndex >= 0 ? lastOutIndex : (histStates.size ? Math.max(...histStates.keys()) : -1);   // liveFrom과 같다 — 이 구간은 시험이 떼어 돌린다
+      const last = vnLast();
       const snap = last >= 0 && n < last ? histStates.get(n) ?? null : session.current;
       const st = snap || session.current;
       const sch = snap && snap !== session.current ? schemaForState(snap) : schema;
@@ -4344,6 +4352,7 @@
         lean: !!thin && thin(n, schema),   // 같은 CSS가 배경에 실려 있다 (v1.61.0)
         aired: !!onAir || session.current.stream?.seq > 1,   // 방송을 한 적이 없는 채팅에는 방송 CSS를 안 싣는다 (v1.59.0)
         ties: n >= last && session.sent == null && !onAir ? tieMarks(n) : null,   // 머리 위 아이콘 (v1.68.0)
+        ask: n >= last ? vnAsk(n) : null,
         at: (x) => vnSeat(mem, n, last, x), more: turnBusy && n >= last,
         fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged, menu: vnFs.menu, redo: vnFs.redo?.n === n, mute: vnFs.mute, level: vnFs.bgm?.level } : null,
       });
@@ -4392,6 +4401,10 @@
     if (used) used.push(el);
     return el;
   }
+  /** 전체화면을 켜고 끌 때 — 선택지는 대사창이 맡으므로 입력창 위의 것을 떼고 붙인다 (v1.71.0) */
+  const vnStrip = () => { if (session?.current?.meta?.pendingChoice) updateControlStrip().catch(() => {}); };
+  /** 지금 갈림길을 대사창이 보여 주나 */
+  const vnAsks = () => { if (!vnFs?.up || vnFs.guide || !vnMod.vnConfig(schema)?.ask) return false; try { return CSS.supports('animation-timeline: --x'); } catch { return true; } };
   const VN_SHOWN = '[class*="sim-vn-frame"]:not([style*="display:none"]):not([style*="display: none"])';
   /** 화면의 VN 틀들 — [{ el, cls, n }]. shown = 우리가 숨긴 지난 글은 빼고 (v1.59.0) */
   async function vnFrames(used, shown = false) {
@@ -4475,6 +4488,21 @@
     if (r) { try { await r.el.setStyleAttribute(''); } catch { /* 리롤하며 그 글째로 없어졌다 */ } vnFree([r.el]); }
   }
 
+  /**
+   * 대사창의 선택지를 지금 것으로 (v1.71.0) — 골랐거나, 보조의 답이 늦게 와 이제 걸렸거나, 말을 보내 답을 기다리는 중이면 화면의 것과 달라진다. 글을 다시 안 그리고 그 자리만 바꾼다.
+   * 무엇이 그려져 있나는 화면에 묻는다: 리수는 제가 그린 것과 견줘 달라진 데만 고쳐서, 우리가 바꾼 자리가 언제 옛것으로 돌아왔는지 따로 셀 수 없다.
+   */
+  async function vnAskSync(me, top, used) {
+    const want = vnAsk(top.n), id = /sim-vn-aq-\w+/.exec(want)?.[0] || '', key = `${top.n}|${id}`;
+    if (!id && me.ask === key) return;
+    const [seen, ...boxes] = await Promise.all([top.el.querySelector(id ? `.x-risu-${id},.${id}` : '[class*="sim-vn-aq-"]'), ...['sim-vn-asks', 'sim-vn-askt'].map((c) => vnPart(top.el, c, used))]);
+    used.push(seen);
+    if (vnFs !== me) return;
+    me.ask = key;
+    if (!seen === !id) return;
+    await Promise.all(boxes.filter(Boolean).map((el) => el.setInnerHTML(castClasses(want))));
+  }
+
   /** 한 번 맞추기 — 가장 큰 번호의 틀을 칸에 고정하고 나머지는 숨긴다. 200ms마다 돈다(창 크기 · 새 메시지 · 다시 그리기) */
   function vnSync() {
     if (!vnFs || !hitDoc) return Promise.resolve();
@@ -4491,7 +4519,7 @@
         // 틀이 섰나 — 서 있는 동안 리수 화면의 심코어 버튼을 뗀다 (v1.35.1). 다시 그리는 찰나에 잠깐 없는 것은 넘긴다
         me.miss = t && frames.length ? 0 : (me.miss || 0) + 1;
         const up = !me.miss || (!!me.up && me.miss < 5);
-        if (up !== !!me.up) { me.up = up; syncUtilButtons().catch(() => {}); }
+        if (up !== !!me.up) { me.up = up; syncUtilButtons().catch(() => {}); vnStrip(); }
         if (me.miss) { if (me.miss >= 5) bgmWant(me, null); return; }   // 다른 화면으로 갔다 — 음악도 쉰다
         const top = (frames.every(waits) ? frames : frames.filter((f) => !waits(f))).reduce((a, b) => (b.n > a.n ? b : a));   // 아직 생각뿐인 글(wait)은 안 세운다
         if (me.bill != null && me.bill !== top.n) me.bill = null;   // 새 글이 왔다
@@ -4546,6 +4574,7 @@
           }
         }
         if (/sim-vn-menuon/.test(top.cls) !== me.menu && !gone()) await vnSetClass(top.el, 'sim-vn-menuon', me.menu);   // 리롤을 누르면 그 글이 없어지고 앞 글이 선다 — 펼쳐진 채로 (v1.60.0)
+        if (!gone()) await vnAskSync(me, top, used);
         if (!gone()) await vnRedo(me, top);
         const at = vnMem().at.get(top.n), pages = vnMem().pages.get(top.n);
         if (me.paged && at && pages?.length && !gone()) {   // ▼ — 끝까지 읽은 뒤에 뒤가 더 왔으면 다시 보인다 (v1.59.0)
@@ -5081,6 +5110,7 @@
     vnUnend(vnFs);
     const was = vnFs;
     vnFs = null;
+    if (!now) vnStrip();
     if (was.show) { clearTimeout(was.show.timer); if (!now) castStop(was, was.show, true).catch(() => {}); }
     bgmEnd(was, now);
     if (was.close) { try { await was.close(); } catch { /* 이미 없다 */ } }
@@ -5166,14 +5196,18 @@
     const part = async (q) => { const el = await f.el.querySelector(q); used.push(el); return el; };
     const f = await vnFrame(vnFs.n, used);
     if (!f || !(await inside(f.el))) return hitDoc;
-    for (const c of [...(vnFs.bill != null ? ['cfx-end'] : []), 'sim-vn-menu', 'sim-cast-ft', 'sim-vn-pgbar', 'sim-status', 'sim-vn-btns']) {
-      const el = await part(`[class*="${c}"]`);
+    const ask = vnMod.vnConfig(schema)?.ask && session?.current?.meta?.pendingChoice;
+    for (const c of [...(vnFs.bill != null ? ['cfx-end'] : []), 'sim-vn-menu', ...(ask ? ['sim-vn-asks'] : []), 'sim-cast-ft', 'sim-vn-pgbar', 'sim-status', 'sim-vn-btns']) {
+      const el = await part(c === 'sim-vn-asks' ? '[class*="sim-vn-asks"]>[class*="sim-vn-aq"]' : `[class*="${c}"]`);
       if (!(await inside(el))) continue;
       if (c !== 'sim-vn-pgbar') return el;
       const no = await part('[class*="sim-vn-pgno"]'), r = no && await no.getBoundingClientRect();   // 쪽 번호와 ▼는 대사창처럼 다음 쪽으로 — "다음"이라고 깜빡이면서 눌러도 가만히 있었다 (v1.59.0)
       return r && r.width > 0 && x >= r.left - 5 ? null : el;
     }
-    if (await inside(await part('[class*="sim-vn-box"]'))) return null;
+    if (await inside(await part('[class*="sim-vn-box"]'))) {   // 글 끝의 선택지(v1.71.0)는 대사창 안에 있다
+      const el = ask && await part('[class*="sim-vn-askt"]>[class*="sim-vn-aq"]');
+      return (await inside(el)) ? el : null;
+    }
     return part('[class*="sim-vn-stage"]');
   }
 
@@ -8222,7 +8256,7 @@
         hitLastClick.hit = hit;
         if (hit.kind === 'action') await act(() => onActionButton(hit.id));
         else if (hit.kind === 'open') await act(() => onOpenHit(hit.key));
-        else if (hit.kind === 'choice') await act(() => onChoiceClick(hit.idx));
+        else if (hit.kind === 'choice') await act(async () => { if (!(vnFs && await castSkip(vnFs))) await onChoiceClick(hit.idx); });   // 연출이 덮고 있으면 그것부터 끝낸다 (v1.71.0)
         else if (hit.kind === 'suggest') await act(async () => { onSuggestionClick(hit.idx).catch((e) => console.log('[simcore] 제안 칩 오류:', e.message)); });   // 답이 다 올 때까지 기다리지 않는다 (v1.59.0)
         else if (hit.kind === 'start') await act(() => onStartHit(hit.op));   // 첫 화면 (v1.50.0)
         else if (hit.kind === 'aux') redoAux().then(async (r) => { if (!r.ok && !r.told) { try { await Risuai.alert(r.why); } catch { /* 알림 없는 판 */ } } });   // [🔄 다시 반영] (v1.58.0) — 모델을 기다리는 동안 다른 단추를 안 막는다
@@ -8323,6 +8357,7 @@
     const v = engine.pickChoice(schema, session.current, idx);
     if (!v.ok) { try { await Risuai.alert(`선택 — ${v.reason}`); } catch {} return; }
     session.current.meta = { ...session.current.meta, pendingChoicePick: idx };
+    if (vnFs) await vnSync().catch(() => {});   // 대사창의 것 (v1.71.0)
     try { await refreshStatusDom(); } catch {}   // 누른 자리에 고른 표시를 (v1.70.1) — 전엔 조작줄만 바뀌어 안 눌린 줄 알았다
     await persistCurrent();
     console.log('[simcore] 갈림길 클릭 선택:', idx + 1, v.label);
@@ -8352,7 +8387,7 @@
           + (byHand ? '' : hitState === 'on' ? ` <span class="sim-hit sim-hitaux-again" style="${chip};border-color:#d9a14a">🔄 다시 반영</span>`
             : ' <span style="opacity:.8">(⚙ SimCore 패널 [현황]의 [마지막 응답 다시 반영])</span>') + '</div>';
       } else if (auxRedoNote) html += `<div style="opacity:.8;font-size:.85em">${escapeText(auxRedoNote)}</div>`;
-      if (ev) {
+      if (ev && !vnAsks()) {   // VN 전체화면에서는 대사창이 띄운다 (v1.71.0)
         html += `<div><span style="opacity:.65;font-size:.8em">${ev.live ? escapeText(`${ev.icon} ${ev.label}`) : '⌛ 선택'}</span> `;
         ev.choices.forEach((c, i) => {
           const ok = engine.pickChoice(schema, session.current, i).ok;

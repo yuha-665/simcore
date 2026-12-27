@@ -291,45 +291,69 @@ function actionGlyph(label) {
  * (상태창 안 버튼은 리스가 클릭 target을 잘라 구조적으로 못 쓴다 — 그래서 /선택 채팅 명령이 통로다)
  */
 function choicesHtml(schema, state, past = false) {
-  if (!state.meta?.pendingChoice) return '';
-  // 스키마 갈림길·보조가 쓴 갈림길(v1.8.0 liveChoices) 공용 — 출처는 엔진이 가른다
-  const ev = pendingChoiceEvent(schema, state);
-  if (!ev) return '';
-  const lookup = makeLookup(schema, state.vars);
-  const checkById = Object.fromEntries((schema.checks || []).map((k) => [k.id, k]));
+  const m = choiceModel(schema, state);
+  if (!m) return '';
   // 고른 것 (v1.70.1) — 눌러도 이 상자가 그대로라 안 눌린 줄 알았다. past = 지난 글의 창: 그때 무엇을 골랐는지만 보여 준다(누르면 지금 갈림길이 골라졌다)
-  const pick = state.meta.pendingChoicePick ?? null;
-  let on = -1;
-  const title = ev.live ? `${ev.icon} ${ev.label}` : '⌛ 선택의 순간';
-  let out = `<div class="sim-choices${ev.live ? ' sim-choices-live' : ''}"><div class="sim-choices-title">${esc(title)}</div>`;
+  let out = `<div class="sim-choices${m.live ? ' sim-choices-live' : ''}"><div class="sim-choices-title">${esc(m.title)}</div>`;
   // 무엇에 대한 선택인지 — 발동 순간의 notify를 다시 보여준다. 알림은 그 턴에 흘러가 버려서
   // 다음 메시지의 선택 블록만 보면 맥락이 없었다 (실기 제보: 빚 얘긴 줄 알았는데 일감 제안이었다)
-  if (ev.notify) out += `<div class="sim-choices-desc">${esc(String(ev.notify))}</div>`;
-  ev.choices.forEach((c, i) => {
+  if (m.notify) out += `<div class="sim-choices-desc">${esc(m.notify)}</div>`;
+  for (const x of m.items) {
+    // 잠긴 항목에는 히트 클래스를 안 붙인다 — 눌러도 안 되는 걸 버튼처럼 보이게 하지 않는다
+    const hit = x.picked ? ' sim-picked' : x.locked || past ? '' : ` sim-hit sim-hitchoice-${x.i}`;
+    const chk = x.odds ? ` <em class="sim-choice-tag sim-choice-check">${esc(x.odds)}</em>` : '', tag = x.tag ? ` <em class="sim-choice-tag">${esc(x.tag)}</em>` : '';
+    out += `<div class="sim-choice${x.locked ? ' sim-locked' : ''}${hit}">${x.picked ? '✅ ' : ''}${x.i + 1}. ${esc(x.label)}${chk}${tag}${x.locked ? ' 🔒' : ''}</div>`;
+  }
+  if (past || m.on >= 0) return `${out}${m.on < 0 ? '' : `<div class="sim-choices-hint">${m.on + 1}번을 골랐어요${past ? '' : ` — ${PICKED_HINT}`}</div>`}</div>`;
+  out += `<div class="sim-choices-hint">눌러서 고르거나, 채팅에 /선택 번호 (예: /선택 1) — 항목 글을 그대로 보내도 된다${m.tail ? ` · ${m.tail}` : ''}</div></div>`;
+  return out;
+}
+const PICKED_HINT = '이대로 말을 보내면 그렇게 이어져요. 다른 것을 누르면 바뀌어요';
+
+/** 걸려 있는 갈림길에 그릴 것 (v1.71.0) — 상태창(choicesHtml)과 VN 대사창(askHtml)이 같은 것을 본다. 없으면 null */
+function choiceModel(schema, state) {
+  if (!state?.meta?.pendingChoice) return null;
+  // 스키마 갈림길·보조가 쓴 갈림길(v1.8.0 liveChoices) 공용 — 출처는 엔진이 가른다
+  const ev = pendingChoiceEvent(schema, state);
+  if (!ev) return null;
+  const lookup = makeLookup(schema, state.vars);
+  const checkById = Object.fromEntries((schema.checks || []).map((k) => [k.id, k])), pick = state.meta.pendingChoicePick ?? null;
+  const items = ev.choices.map((c, i) => {
     let locked = false;
     if (c.when) { try { locked = !truthy(evaluate(c.when, lookup, null)); } catch { locked = true; } }
-    // 잠긴 항목에는 히트 클래스를 안 붙인다 — 눌러도 안 되는 걸 버튼처럼 보이게 하지 않는다
-    const picked = !locked && pick === i;
-    if (picked) on = i;
-    const hit = picked ? ' sim-picked' : locked || past ? '' : ` sim-hit sim-hitchoice-${i}`;
     // 판정 달린 항목 (v1.13.0) — 무슨 판정이고 지금 몇 %인지. 킹덤컴식: 고르기 전에 무게를 잰다. 이 칩이 있으면 태그 꼬리표는 안 단다
     // (보조 갈림길의 태그가 곧 판정 이름이라 두 번 말하게 된다)
     const odds = c.check ? checkOdds(schema, state, checkById[c.check]) : null;
-    const chk = odds ? ` <em class="sim-choice-tag sim-choice-check">🎲 ${esc(String(odds.label))} ${odds.pct}%</em>` : '';
     // 보조 갈림길의 태그 꼬리표 — 결과(판정·효과)는 태그가 정하니 유저가 무게를 잴 근거다 (showTags로 숨김)
-    const tag = !chk && ev.live && ev.showTags !== false && c.tag ? ` <em class="sim-choice-tag">${esc(String(c.tag))}</em>` : '';
-    out += `<div class="sim-choice${locked ? ' sim-locked' : ''}${hit}">${picked ? '✅ ' : ''}${i + 1}. ${esc(String(c.label ?? ''))}${chk}${tag}${locked ? ' 🔒' : ''}</div>`;
+    return { i, locked, picked: !locked && pick === i, label: String(c.label ?? ''), odds: odds ? `🎲 ${odds.label} ${odds.pct}%` : '', tag: !odds && ev.live && ev.showTags !== false && c.tag ? String(c.tag) : '' };
   });
   // 강제(strict, v1.8.0): 고르지 않고 보내면 그 자리에서 시스템이 정한다 — 타임아웃 안내 대신 이 말이 맞다
   const strict = ev.strict === true || ev.strict === 'last' ? 'last' : ev.strict === 'random' ? 'random' : null;
   // (v1.13.0) 섞는 보조 갈림길(worst 태그)은 떨어질 곳이 "마지막"이 아니다 — 태그를 보이는 벌이면 그 태그로, 숨기는 벌이면 뭉뚱그린다
   const fall = ev.live && ev.worst && ev.shuffle ? (ev.showTags !== false ? `'${ev.worst}' 항목` : '시스템이 정한 항목') : '마지막 항목';
   const tail = strict
-    ? ` · 고르지 않고 보내면 ${strict === 'random' ? '아무 항목' : fall}으로 흘러간다 — 선택지 밖의 행동은 없었던 일이 된다`
-    : (ev.timeout != null ? ` · ${ev.timeout}턴 안에 안 고르면 ${fall}으로 흘러간다` : '');
-  if (past || on >= 0) return `${out}${on < 0 ? '' : `<div class="sim-choices-hint">${on + 1}번을 골랐어요${past ? '' : ' — 이대로 말을 보내면 그렇게 이어져요. 다른 것을 누르면 바뀌어요'}</div>`}</div>`;
-  out += `<div class="sim-choices-hint">눌러서 고르거나, 채팅에 /선택 번호 (예: /선택 1) — 항목 글을 그대로 보내도 된다${tail}</div></div>`;
-  return out;
+    ? `고르지 않고 보내면 ${strict === 'random' ? '아무 항목' : fall}으로 흘러간다 — 선택지 밖의 행동은 없었던 일이 된다`
+    : (ev.timeout != null ? `${ev.timeout}턴 안에 안 고르면 ${fall}으로 흘러간다` : '');
+  return { live: !!ev.live, title: ev.live ? `${ev.icon} ${ev.label}` : '⌛ 선택의 순간', notify: ev.notify ? String(ev.notify) : '', items, on: items.findIndex((x) => x.picked), tail };
+}
+
+/**
+ * VN 대사창의 선택지 (v1.71.0) — 글을 끝까지 읽으면 무대 아래에 뜬다. 없으면 ''. 상태창의 것과 같은 자리(sim-hitchoice-N)로 눌린다.
+ * 이름 끝의 괄호("… (15cr · 기분 +9)")는 무엇이 걸렸는지라 작은 글씨로 아랫줄에. 맨 앞의 지문(sim-vn-aq-…)은 화면에 그려진 것이 지금 것인지 어댑터가 견주는 데 쓴다.
+ */
+function askHtml(schema, state) {
+  const m = choiceModel(schema, state);
+  if (!m) return '';
+  const rows = m.items.map((x) => {
+    const [, main, sub] = /^([\s\S]*\S)\s*[(（]([^()（）]+)[)）]\s*$/.exec(x.label) || [null, x.label, ''], chip = [x.odds, x.tag].filter(Boolean).map((t) => `<em class="sim-vn-aqt">${esc(t)}</em>`).join('');
+    return `<div class="sim-vn-aqi${x.picked ? ' sim-vn-aqon' : x.locked ? ' sim-vn-aqno' : ` sim-hit sim-hitchoice-${x.i}`}"><span class="sim-vn-aqn">${x.picked ? '✓' : x.locked ? '🔒' : x.i + 1}</span><span class="sim-vn-aql"><span>${esc(main)}${chip}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span></div>`;
+  }).join('');
+  const hint = m.on >= 0 ? PICKED_HINT : m.tail;
+  const body = `<div class="sim-vn-aqh"><b>${esc(m.title)}</b>${m.notify ? `<span>${esc(m.notify)}</span>` : ''}</div>${rows}${hint ? `<div class="sim-vn-aqf">${esc(hint)}</div>` : ''}`;
+  let h = 0x811c9dc5;
+  for (const ch of body) h = Math.imul(h ^ ch.codePointAt(0), 0x01000193) >>> 0;
+  // 한 줄로 — 틀의 HTML 줄 안에 들어가서, 빈 줄이 끼면 거기서 마크다운이 끊긴다
+  return `<div class="sim-vn-aq sim-vn-aq-${h.toString(36)}">${body.replace(/\s*\n\s*/g, ' ')}</div>`;
 }
 
 /**
@@ -1060,4 +1084,4 @@ function fmtNum(n) {
 
 module.exports = { hasCssSlot, addCssSlot, dropCssSlot, fillCssSlot, splitCustom, onceStyles, onceSaving, renderStatusHtml, renderPanelTemplate, actionGlyph, scopeCss, buildStatusCss, statusCssParts, extractTemplateParts,
   pickTemplate,
-  layoutGroups, layoutCss, multiPanelTemplate, decodeHitClass, openToken, scenarioChipHtml, BASE_CSS, THEMES };
+  layoutGroups, layoutCss, multiPanelTemplate, askHtml, decodeHitClass, openToken, scenarioChipHtml, BASE_CSS, THEMES };

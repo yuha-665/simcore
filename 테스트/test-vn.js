@@ -312,7 +312,7 @@ if (vn && vn.renderVnMessage) {
   ck('③ CSS: 한 줄 · {자리} 없음 · 따옴표 안 괄호 없음', !css.includes('\n') && !/\{[a-z0-9_]*\}/i.test(css) && !/"[^"]*[{}][^"]*"/.test(css.replace(/"[^"{}]*"/g, '')) && !css.includes('</'), '');
   const scope = (s) => /\.sim-vn-frame\{timeline-scope:([^}]*)\}/.exec(s)[1];
   const other = vn.vnCss(vn.vnConfig({ vn: { on: true, stagePct: 40, layout: 'center' } }), 9);
-  ck('③ CSS: timeline-scope 글자는 늘 같다 (대사창 + 표식 60개)', scope(css) === scope(other) && scope(css) === ['--simvng', ...Array.from({ length: 60 }, (_, i) => `--simvn${i}`)].join(','), scope(css).slice(0, 60));
+  ck('③ CSS: timeline-scope 글자는 늘 같다 (대사창 + 글 끝 + 표식 60개)', scope(css) === scope(other) && scope(css) === ['--simvng', '--simvnz', ...Array.from({ length: 60 }, (_, i) => `--simvn${i}`)].join(','), scope(css).slice(0, 60));
   const layerRules = (s) => s.match(/\.sim-vn-l-\d+\{animation:[^}]*\}/g) || [];
   eq('③ CSS: 층 규칙은 컷마다 하나, 60에서 멈춘다. 컷이 하나면 없다', [layerRules(css).length, layerRules(vn.vnCss(cfg, 1)).length, layerRules(vn.vnCss(cfg, 99)).length], [3, 0, 60]);
   eq('③ CSS: 층 규칙 글자 — 첫 층은 다음 그림이 덮으면 쉬고, 나머지는 켜졌다가 쉰다. 맨 위에서는 첫 그림만', layerRules(css), [

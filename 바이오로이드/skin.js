@@ -109,6 +109,9 @@ const VN = [
   `.sim-vn-frame.sim-vn-full .sim-vn-pb.sim-vn-armed{${ON}}`,
   `.sim-vn-frame.sim-vn-full .sim-vn-btns{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));background:${C.case};border:0;border-top:1px solid ${C.rim}}`,
   `.sim-vn-frame.sim-vn-full .sim-vn-pb{background:${C.btn};border:1px solid ${C.btnLine};color:#c9d4ff;font-weight:600}`,
+  // 선택지 (v1.71.0) — 대사창과 같은 전광판 바탕, 고르는 줄은 단추와 같은 쇠
+  `.sim-vn-aq{border:1px solid #6c9bff;background:radial-gradient(circle,rgba(130,165,255,.1) 0 1px,transparent 1.4px) 0 0/5px 5px,rgba(8,18,46,.94);box-shadow:inset 0 0 26px rgba(80,130,255,.16),0 14px 40px rgba(0,0,0,.5);color:${C.ink}}`,
+  `.sim-vn-askt>.sim-vn-aq{background:rgba(4,10,28,.45);box-shadow:none}`, `.sim-vn-aqi{background:${C.btn};border-color:${C.btnLine}}`, `.sim-vn-aqh b{color:${C.warn}}`,
 ].join('\n');
 
 module.exports = { C, TABLET, MAP, STATUS, VN };

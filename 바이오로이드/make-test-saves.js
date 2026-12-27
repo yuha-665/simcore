@@ -19,6 +19,24 @@ const LIVING = { feed: 30, power: 100, bean: 8, beet: 6, veg: 4, egg: 6 };
 const BILL = { owed: 161, due_water: 28, due_power: 49, due_heat: 84 };   // 혼자 봄 한 주
 const sk = (id, o) => Object.fromEntries(Object.entries(o).map(([k, d]) => [`${id}_sk_${k}`, d * 2]));   // 숙련도 — 만든 날 수로
 
+// 일요일에 모인 식구만 센다. 이후에 추가한 사람은 아직 배양 전이다.
+function crewSunday(count, file) {
+  const crew = S.schedule.crew.slice(0, count);
+  if (crew.length < count) return [];
+  const joined = Object.fromEntries(crew.map(({ id }) => [id + '_in', true]));
+  return [{ file, day: 83, woke: true, vars: {
+    ...LIVING, ...STOCK, ...NEWS, ...joined, feed: count * 10, credits: 5000, wk_start: 5000, fame: 120,
+    upg_kitchen: 2, upg_field: 3, upg_ranch: 2, upg_store: 3, upg_quarters: 2, town_nature: 2, town_leisure: 1, bean: 30, beet: 26, veg: 26, egg: 22, meat: 16, menu_1: '콩 오믈렛', menu_2: '비움', menu_3: '사탕무 파이', menu_4: '비움', menu_5: '고기 구이', menu_6: '비움', a_int: 45, b_int: 35, c_int: 30, d_int: 25, e_int: 20, f_int: 20, g_int: 15, h_int: 15, weather: '맑음', temp: 25,
+  }, want(go) {
+    const M = SC.require('messenger'), n = go.night(go.night(go.state));
+    const view = M.appView(S, engine.outputPhase(S, engine.sendPhase(S, go.state, { rng: seededRng('save', 6) }).state, {}, {}, { rng: seededRng('save', 7) }).state);
+    const did = crew.map(({ id }) => n.vars[id + '_did']);
+    const ok = go.look(go.state, 'heads') === count && view.rooms.length === count + 4 && crew.every((p) => view.rooms.some((r) => r.name === p.label))
+      && n.vars.ate === '콩 오믈렛' && did.every((x) => x && x !== '—' && x !== '정산날') && !J2(n.meta.pendingNotifies).includes('눈을 떴다');
+    return { ok, say: `사람 ${go.look(go.state, 'heads')} · 톡방 ${view.rooms.length}개 · 월요일 ${did.join(' ')} · ${n.vars.ate}` };
+  } }];
+}
+
 /** day = 4월 2일 월요일부터 며칠 뒤 (6 = 첫 일요일) */
 const CASES = [
   { file: '1-일요일-장터', day: 6, vars: { ...STOCK, ...NEWS, ...BILL, credits: 2600, wk_start: 2570, wk_etc: 30, feed: 4, power: 100, weather: '맑음', temp: 20, bean: 6, beet: 4, lw_sell: 410, lw_int: 195, lw_bill: 161, lw_feed: 24, ...sk('a', { milk: 10, water: 4 }) },
@@ -74,12 +92,8 @@ const CASES = [
       const M = SC.require('messenger'), n = go.night(go.state), v = M.appView(S, engine.outputPhase(S, engine.sendPhase(S, go.state, { rng: seededRng('save', 6) }).state, {}, {}, { rng: seededRng('save', 7) }).state), crew = S.schedule.crew.map((c) => c.id).filter((id) => go.state.vars[id + '_in']);   // 봇에는 있지만 아직 안 들인 사람은 뺀다
       return { ok: go.look(go.state, 'heads') === 6 && v.rooms.length === 10 && n.vars.ate === '콩 오믈렛' && crew.every((id) => n.vars[id + '_did'] !== '—') && !J2(n.meta.pendingNotifies).includes('눈을 떴다'), say: `사람 ${go.look(go.state, 'heads')} · 톡방 ${v.rooms.length}개 · 월요일 ${n.vars.ate}` };
     } }] : []),
-  // 여덟 사람 — 다 모인 판의 일요일 아침. 상태창 탭 · 배정 화면 · 메신저 방 열둘을 한 번에 본다. 품목마다 한둘씩 나눠 맡았다
-  ...(S.vars.some((v) => v.id === 'h_in') ? [{ file: '16-여덟-사람', day: 83, woke: true, vars: { ...LIVING, ...STOCK, ...NEWS, feed: 80, credits: 5000, wk_start: 5000, fame: 120, ...Object.fromEntries('bcdefgh'.split('').map((id) => [`${id}_in`, true])), upg_kitchen: 2, upg_field: 3, upg_ranch: 2, upg_store: 3, upg_quarters: 2, town_nature: 2, town_leisure: 1, bean: 30, beet: 26, veg: 26, egg: 22, meat: 16, menu_1: '콩 오믈렛', menu_2: '비움', menu_3: '사탕무 파이', menu_4: '비움', menu_5: '고기 구이', menu_6: '비움', a_int: 45, b_int: 35, c_int: 30, d_int: 25, e_int: 20, f_int: 20, g_int: 15, h_int: 15, weather: '맑음', temp: 25 },
-    want: (go) => {
-      const M = SC.require('messenger'), n = go.night(go.night(go.state)), v = M.appView(S, engine.outputPhase(S, engine.sendPhase(S, go.state, { rng: seededRng('save', 6) }).state, {}, {}, { rng: seededRng('save', 7) }).state), crew = S.schedule.crew.map((c) => c.id), did = crew.map((id) => n.vars[id + '_did']);
-      return { ok: go.look(go.state, 'heads') === 8 && v.rooms.length === 12 && n.vars.ate === '콩 오믈렛' && did.every((x) => x !== '—' && x !== '정산날') && !J2(n.meta.pendingNotifies).includes('눈을 떴다'), say: `사람 ${go.look(go.state, 'heads')} · 톡방 ${v.rooms.length}개 · 월요일 ${did.join(' ')} · ${n.vars.ate}` };
-    } }] : []),
+  ...crewSunday(8, '16-여덟-사람'),
+  ...crewSunday(13, '41-열세-사람'),
   // 달력 — 9월 9일 일요일, 수확제 대목 주문의 마감. 시세는 내려가 있지만 대목이라 평소 값에 보너스가 두 배다. 나흘 뒤가 온달절 연휴, 이어서 수확제
   ...(S.vars.some((v) => v.id === 'c_in') ? [{ file: '17-달력-대목', day: 160, woke: true, vars: { ...LIVING, ...STOCK, ...NEWS, ...BILL, feed: 60, credits: 3200, wk_start: 3200, fame: 60, b_in: true, c_in: true, b_job: '꿀', c_job: '식수', upg_store: 2, upg_field: 2, town_life: 1, weather: '맑음', temp: 24, market: '꿀 +4 · 술 +6 · 우유 −2 · 식수 −1', order_feast: 'harvest', order_next: '꿀' },
     want: (go) => {

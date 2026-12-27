@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.73.0
-//@display-name SimCore (시뮬 엔진) v1.73.0 💌 손편지
+//@version 1.74.0
+//@display-name SimCore (시뮬 엔진) v1.74.0 📰 주간 신문
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -1749,7 +1749,7 @@ SimCore.define("fields", function (require, module, exports) {
 
 const OPEN = true;   // 이 절의 다른 칸은 여기서 안 따진다 (다른 표나 검사기가 맡는다)
 const apps = { only: 'apps' };
-const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력'], ['bonds', '관계'], ['letters', '받은 편지']];
+const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력'], ['bonds', '관계'], ['letters', '받은 편지'], ['gazette', '주간 신문']];
 const GRADES = [['bronze', '동'], ['silver', '은'], ['gold', '금'], ['top', '최고 등급']];
 
 const FIELDS = {
@@ -1927,6 +1927,50 @@ const FIELDS = {
     { k: 'scenes', kind: 'tpls', label: '둘만의 장면', help: '첫 줄은 첫 단계에서 둘째 단계로 가는 장면이에요. 무슨 일이 있는지만 적고 대사는 적지 마세요' },
   ] },
 
+  // ── 주간 신문 ──
+  gazette: { title: '주간 신문', f: [
+    { k: 'on', kind: 'bool', need: true, label: '주간 신문 켜기' },
+    { k: 'name', kind: 'text', label: '제호', def: '주간 신문', ex: '주간 밀브룩' },
+    { k: 'motto', kind: 'tpl', label: '제호 옆 한마디', ex: '작은 일도 큰 소리로 알립니다' },
+    { k: 'by', kind: 'tpl', label: '펴낸 곳', ex: '마을회관 2층' },
+    { k: 'day', kind: 'weekday', label: '나오는 요일', help: '그 요일 아침마다 한 호씩 나와요. 시간 체계가 있어야 해요' },
+    { k: 'key', kind: 'expr', label: '새 호가 나오는 기준', help: '요일이 없는 봇에서 써요. 이 값이 바뀔 때마다 한 호가 나와요', ex: 'chapter' },
+    { k: 'when', kind: 'expr', label: '받아 보는 조건', help: '구독했을 때만 오게 하려면 그 변수를 적어요. 안 적으면 늘 와요', ex: 'news_sub' },
+    { k: 'desk', kind: 'area', label: '편집국 지침', help: '어떤 동네의 어떤 신문인지, 무엇을 다루고 어떤 글투로 쓰는지 적어요', ex: '항구 마을의 작은 신문. 배와 날씨, 이웃의 자랑과 말다툼을 다룬다. 점잖지만 은근히 웃기다.' },
+    { k: 'facts', kind: 'tpls', label: '쓸 수 있는 사실', help: '그 주에 실제로 있었던 일을 {변수}로 적어요. 비는 줄은 저절로 빠져요. 공개해도 되는 것만 적어요', ex: ['{market_up != "" ? "이달에 오른 것: " + market_up : ""}'] },
+    { k: 'topics', kind: 'tpls', label: '다뤄 볼 거리', help: '호마다 둘씩 돌아가며 AI에게 가요. 많이 적을수록 덜 되풀이돼요', ex: ['잃어버린 물건', '오래된 가게'] },
+    { k: 'columns', kind: 'rows', of: 'gazette.column', label: '꼭지', help: '이름이 정해진 작은 칸이에요' },
+    { k: 'boards', kind: 'rows', of: 'gazette.board', label: '표', help: '시세 · 날씨 · 이번 주 일정처럼 시스템이 그날 값으로 찍는 칸이에요' },
+    { k: 'photos', kind: 'rows', of: 'gazette.photo', label: '1면 사진', help: 'AI가 기사에 맞는 이름을 고르면 그 그림이 흑백으로 실려요' },
+    { k: 'briefs', kind: 'num', def: 3, label: '작은 기사 수', help: '0~5' },
+    { k: 'ads', kind: 'num', def: 2, label: '쪽광고 수', help: '0~4' },
+    { k: 'keep', kind: 'num', def: 6, label: '모아 둘 호 수', help: '1~12. 지난 호를 넘겨 볼 수 있어요' },
+    { k: 'tell', kind: 'bool', def: true, label: '이야기 AI에게 1면 알리기', help: '제목과 첫 문장만 가요. 인물들이 신문 이야기를 할 수 있어요' },
+  ] },
+  'gazette.column': { title: '꼭지', f: [
+    { k: 'title', kind: 'tpl', need: true, label: '이름', ex: '독자 편지' },
+    { k: 'ask', kind: 'tpl', need: true, label: '무엇을 쓸지', ex: '이웃 한 사람이 보낸 짧은 편지. 부탁이나 자랑' },
+    { k: 'every', kind: 'bool', label: '늘 싣기', help: '끄면 다른 꼭지와 한 호씩 돌아가며 실려요' },
+  ] },
+  'gazette.board': { title: '표', f: [
+    { k: 'title', kind: 'tpl', label: '이름', ex: '이달의 시세' },
+    { k: 'look', kind: 'pick', def: 'table', label: '모양', of: [['table', '줄마다 하나'], ['strip', '옆으로 늘어선 칸 — 한 주 날씨처럼']] },
+    { k: 'when', kind: 'expr', label: '싣는 조건' },
+    { k: 'rows', kind: 'rows', of: 'gazette.row', need: true, label: '줄' },
+  ] },
+  'gazette.row': { title: '줄', f: [
+    { k: 'label', kind: 'tpl', label: '이름', ex: '우유 1병' },
+    { k: 'value', kind: 'tpl', label: '값', ex: '{milk_price}원' },
+    { k: 'note', kind: 'tpl', label: '덧붙이는 글', ex: '{milk_up > 0 ? "▲" + milk_up : ""}' },
+    { k: 'tone', kind: 'tpl', label: '덧붙이는 글의 색', help: 'up이면 붉은 잉크, down이면 푸른 잉크예요. 식으로 적을 수 있어요', ex: '{milk_up > 0 ? "up" : "down"}' },
+    { k: 'when', kind: 'expr', label: '싣는 조건' },
+  ] },
+  'gazette.photo': { title: '사진', f: [
+    { k: 'name', kind: 'text', need: true, label: '이름', help: 'AI가 보고 고르는 말이에요', ex: '항구' },
+    { k: 'img', kind: 'asset', need: true, label: '그림', ex: 'bg.harbor.day' },
+    { k: 'when', kind: 'expr', label: '쓰는 조건' },
+  ] },
+
   // ── 결과 종이 ──
   papers: { title: '결과 종이', f: [
     { k: 'on', kind: 'bool', need: true, label: '결과 종이 켜기' },
@@ -2000,7 +2044,7 @@ const FIELDS = {
     { k: 'sub', kind: 'tpl', label: '제목 옆 글', ex: '구독 {subs}' },
     { k: 'viewers', kind: 'calc', label: '시청자 수', help: '숫자는 시스템이 정해요. AI에게 맡기지 않아요', ex: 'subs * 0.4' },
     { k: 'lines', kind: 'range', def: [8, 12], label: '한 번에 올라올 채팅 수' },
-    { k: 'guide', kind: 'area', label: '시청자 말투', help: '어떤 사람들이 어떤 말투로 채팅하는지 적어요. 금액과 인원은 적지 마세요' },
+    { k: 'guide', kind: 'area', label: '시청자 말투', help: '어떤 사람들이 어떤 말투로 채팅하는지 적어요. {식}으로 방송마다 다르게 할 수 있어요. 금액과 인원은 적지 마세요' },
     { k: 'actions', kind: 'actions', label: '방송 중에 보일 단추', help: '방송 끝내기 같은 것이에요' },
     { k: 'gift', kind: 'obj', of: 'stream.gift', label: '시청자 후원' },
     { k: 'send', kind: 'obj', of: 'stream.send', label: '내가 보내기' },
@@ -2341,7 +2385,7 @@ const FIELDS = {
 };
 
 /** 최상위 키 → 절. 여기 없는 최상위 키는 이 표가 안 본다 */
-const ROOTS = ['party', 'stream', 'achievements', 'papers', 'bonds', 'messenger', 'schedule', 'calendar', 'vn', 'statusUI', 'time', 'assets'];
+const ROOTS = ['party', 'stream', 'achievements', 'papers', 'bonds', 'gazette', 'messenger', 'schedule', 'calendar', 'vn', 'statusUI', 'time', 'assets'];
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 
@@ -2596,6 +2640,17 @@ const SPEC = {
     ],
     example: { vars: [{ id: 'ann_love', label: '앤의 마음', type: 'int', init: 0, min: 0, max: 100, desc: '다정한 대화 · 도움이면 +1~3, 무시 · 거짓말이면 −1~5' }, { id: 'ann_bond', label: '앤과의 단계', type: 'int', init: 0, min: 0, max: 1, quiet: true }], updater: { allow: [{ id: 'ann_love', maxGain: 3, maxLoss: 5 }] }, bonds: { on: true, label: '인연', icon: '💞', perDay: 5, stages: [{ name: '낯섦', note: '손님과 주인', manner: '용건만 말한다' }, { name: '친숙', note: '농담을 주고받는다', opens: '먼저 오는 톡이 늘어난다', manner: '먼저 안부를 묻는다', first: 2 }], people: [{ id: 'ann', name: '앤', value: 'ann_love', stage: 'ann_bond', scenes: ['가게 문을 닫은 뒤 앤이 우유 두 잔을 꺼내 놓는다. 이 가게를 물려받은 까닭을 처음으로 말한다.'] }] }, party: { tabs: [{ id: 'ties', label: '인연', icon: '💞', panel: 'bonds' }] } },
   },
+  gazette: {
+    title: '주간 신문 (gazette)', roots: ['gazette'],
+    rules: [
+      '- 정한 요일 아침마다 신문이 한 호씩 옵니다. **표는 시스템이, 기사는 보조 AI가** 씁니다(호출 수는 그대로). 태블릿 봇에서만 보이니 `{ "panel": "gazette" }` 앱을 두세요.',
+      '- 언제: `day`(요일). 시간 체계가 없으면 `key` — 값이 바뀔 때마다 새 호. 구독제면 `when`에 그 변수를.',
+      '- `desk`는 어느 동네의 어떤 신문인지와 글투를 두세 문장, `topics`는 열 가지쯤.',
+      '- `facts`에는 실제로 있었던 **공개된** 일만 `{식}`으로, 해당 없으면 빈 글이 되게. 주인공의 속사정은 빼세요.',
+      '- 숫자는 `boards`에. `tone`은 `up`/`down`, 한 주 날씨는 `look: "strip"`. `photos`는 장소 그림만.',
+    ],
+    example: { gazette: { on: true, name: '주간 우유골', day: '월', desk: '골목의 작은 신문. 점잖은 글투로 사소한 일을 크게 적는다.', facts: ['{milk > 20 ? "우유 가게 선반이 꽉 찼다" : ""}'], topics: ['잃어버린 물건'], columns: [{ title: '살림 한마디', ask: '물건값과 날씨를 풀어 쓴다', every: true }, { title: '독자 편지', ask: '이웃이 보낸 짧은 편지' }], boards: [{ title: '이번 주 골목', rows: [{ label: '우유', value: '{milk}병' }] }] }, party: { tabs: [{ id: 'paper', label: '신문', icon: '📰', panel: 'gazette' }] } },
+  },
   calendar: {
     title: '한 해의 날 (calendar.marks의 새 칸)', roots: ['calendar'],
     rules: [
@@ -2679,6 +2734,7 @@ const calMod = require('./calendar'); // 한 해의 날 (v1.65.0) — calendar�
 const achMod = require('./achieve'); // 업적 (v1.63.0) — achievements 절 검증
 const paperMod = require('./papers'); // 결과 종이 (v1.64.0) — papers 절 검증
 const bondMod = require('./bond'); // 관계 단계 (v1.67.0) — bonds 절 검증
+const gazMod = require('./gazette'); // 주간 신문 (v1.74.0) — gazette 절 검증
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 예약 이름 sec_<id>·종류·단계 검증
 const cpMod = require('./checkpoint'); // 체크포인트 (v1.11.0) — 되감기 효과·칸 짝 검증
 const frontMod = require('./front'); // 무대 뒤 (v1.12.0) — 예약 이름 fr_·frs_·문턱·개입 효과 검증
@@ -2769,6 +2825,7 @@ function activeSections(schema) {
   if (obj(s.achievements) && s.achievements.on === true) out.push('업적');
   if (obj(s.papers) && s.papers.on === true) out.push('결과 종이');
   if (obj(s.bonds) && s.bonds.on === true) out.push('관계 단계');
+  if (obj(s.gazette) && s.gazette.on === true) out.push('주간 신문');
   if (s.suggest) out.push('행동 제안');
   if (obj(s.board)) out.push('게시판');
   if (obj(s.messenger)) out.push('메신저');
@@ -4558,6 +4615,7 @@ function validateSchema(schema) {
   achMod.validateAch(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, err, warn, checkExpr, checkTemplateRefs });   // 업적 (v1.63.0)
   paperMod.validatePapers(schema, { allIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr, checkTemplateRefs });   // 결과 종이 (v1.64.0)
   bondMod.validateBonds(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, declared: new Set([...ids, ...derived.map((d) => d && d.id)]), err, warn, checkExpr, checkTemplateRefs });   // 관계 단계 (v1.67.0)
+  gazMod.validateGazette(schema, { allIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr, checkTemplateRefs });   // 주간 신문 (v1.74.0)
   // ── vn (VN 무대 v1.29.0 — 옵트인) — 검증은 vn.validateVn ──
   vnMod.validateVn(schema, {
     varsById: varById,
@@ -7670,9 +7728,10 @@ function partyView(schema, state, opts = {}) {
   // 앱 안의 탭 (v1.48.0) — 큰 앱이 숨으면 같이 숨는다
   if (apps && visible.some((t) => t.under)) { const on = new Set(visible.map((t) => t.id)); visible = visible.filter((t) => !t.under || on.has(t.under)); }
 
+  const news = apps && visible.some((t) => t.panel === 'gazette') ? require('./gazette') : null;   // 📰 신문 앱 (v1.74.0) — 안 적으면 안 읽은 새 호와 1면 제목
   const talk = apps && visible.some((t) => t.panel === 'messenger') ? require('./messenger') : null;   // 💬 톡방 앱 (v1.41.0) — 숫자와 밑글을 안 적으면 안 읽은 수와 마지막 말
   const viewTabs = visible.map((t) => {
-    const isTalk = talk && t.panel === 'messenger';
+    const isTalk = talk && t.panel === 'messenger', isNews = news && t.panel === 'gazette';
     const rosterDef = t.roster ? byId[t.roster] : null;
     const rosterItems = rosterDef ? (state.vars[t.roster] ?? rosterDef.init ?? []) : null;
     const slots = t.slots.filter((s) => s?.showWhen == null || yes(s.showWhen, true)).map((s) => {   // showWhen (v1.40.0) — 못 읽는 조건은 보이는 쪽으로
@@ -7727,7 +7786,7 @@ function partyView(schema, state, opts = {}) {
       slots, actions, items,
       template: t.template, fab: t.fab,   // v0.89 — 렌더(HTML 치환)는 어댑터가 render 모듈로
       ...(apps ? {
-        icon: t.icon, name: t.label, sub: isTalk && t.sub == null ? talk.lastLine(state) : say(t.sub), badge: isTalk && t.badge == null ? talk.unread(state) : t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}), ...(t.actFirst ? { actFirst: true } : {}), ...(t.under ? { under: t.under } : {}), ...(t.page ? { page: t.page } : {}),
+        icon: t.icon, name: t.label, sub: isTalk && t.sub == null ? talk.lastLine(state) : isNews && t.sub == null ? news.lastLine(schema, state) : say(t.sub), badge: isTalk && t.badge == null ? talk.unread(state) : isNews && t.badge == null ? news.unread(state) : t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}), ...(t.actFirst ? { actFirst: true } : {}), ...(t.under ? { under: t.under } : {}), ...(t.page ? { page: t.page } : {}),
         points: pointsDef ? { var: t.points, label: pointsDef.label ?? t.points, value: Number(state.vars[t.points] ?? pointsDef.init ?? 0), unit: String(pointsDef.format ?? '').replace('{v}', '').trim() } : null,
       } : {}),
     };
@@ -8275,10 +8334,10 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   }
   if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
   if (t.panel != null) {
-    if (!['schedule', 'map', 'messenger', 'stream', 'achievements', 'calendar', 'bonds', 'letters'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방) · 'stream'(📡 라이브 방송) · 'achievements'(🏅 업적) · 'calendar'(📅 달력) · 'bonds'(💞 관계) · 'letters'(💌 받은 편지)");
+    if (!['schedule', 'map', 'messenger', 'stream', 'achievements', 'calendar', 'bonds', 'letters', 'gazette'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방) · 'stream'(📡 라이브 방송) · 'achievements'(🏅 업적) · 'calendar'(📅 달력) · 'bonds'(💞 관계) · 'letters'(💌 받은 편지) · 'gazette'(📰 주간 신문)");
     else if (t.panel === 'letters') { if (!require('./papers').hasLetters(schema)) err(`${p}.panel`, "편지함에는 손편지가 필요합니다 — papers.items에 look: 'letter'인 것을 먼저 적으세요"); }
     else if (t.panel === 'messenger') { if (!Array.isArray(schema.messenger?.rooms) || !schema.messenger.rooms.length) err(`${p}.panel`, '톡방 앱에는 정해 둔 방(messenger.rooms)이 필요합니다'); }
-    else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'stream' ? 'stream이 없습니다 — 라이브 방송을 먼저 적으세요' : t.panel === 'achievements' ? 'achievements가 없습니다 — 업적을 먼저 적으세요' : t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : t.panel === 'calendar' ? 'calendar가 없습니다 — 달력을 먼저 적으세요' : t.panel === 'bonds' ? 'bonds가 없습니다 — 관계 단계를 먼저 적으세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
+    else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'stream' ? 'stream이 없습니다 — 라이브 방송을 먼저 적으세요' : t.panel === 'achievements' ? 'achievements가 없습니다 — 업적을 먼저 적으세요' : t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : t.panel === 'calendar' ? 'calendar가 없습니다 — 달력을 먼저 적으세요' : t.panel === 'bonds' ? 'bonds가 없습니다 — 관계 단계를 먼저 적으세요' : t.panel === 'gazette' ? 'gazette가 없습니다 — 주간 신문을 먼저 적으세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
     if (P.nav !== 'apps') warn(`${p}.panel`, "panel은 nav: 'apps'에서만 보입니다");
   }
   (Array.isArray(t.items) ? t.items : []).forEach((it, i) => { if (P.nav === 'apps') tplRef(it?.note, `${p}.items[${i}].note`); tplRef(it?.inject, `${p}.items[${i}].inject`); if (it?.group != null && typeof it.group !== 'string') err(`${p}.items[${i}].group`, 'group은 묶음 제목 글');
@@ -10975,7 +11034,7 @@ function streamConfig(schema) {
   const amounts = give && Array.isArray(give.amounts) ? give.amounts.filter((n) => typeof n === 'number' && n > 0).slice(0, CAPS.AMOUNTS) : [];
   return {
     when: s.when, title: s.title || '', host: s.host || '', with: s.with || '', topic: s.topic || '', sub: s.sub || '', viewers: s.viewers ?? null,
-    lines: linesOf(s.lines), guide: filled(s.guide) ? s.guide.trim() : '',
+    lines: linesOf(s.lines), guide: filled(s.guide) ? s.guide.trim() : '',   // {식}을 쓸 수 있다 (v1.74.0) — 방송 종류마다 분위기를 바꾸게
     gift: g && { ...(tableOf(g).length ? { chance: g.chance ?? 100, table: tableOf(g) } : { when: g.when, amount: g.amount }), unit: g.unit || '', effects: Array.isArray(g.effects) ? g.effects : [] },
     send: {
       as: d.as === 'viewer' ? 'viewer' : 'staff', name: d.name || (d.as === 'viewer' ? '시청자' : '운영자'), chat: d.chat !== false,
@@ -11219,7 +11278,7 @@ function chatRules(cfg, rd, s, { gift, n, goal = null }) {
   const me = meOf(cfg, s, rd), tier = gift && cfg.fx ? fxMod.kindOf(cfg.fx, gift.amount) : '';
   return [
     `- 여러 시청자가 저마다 한 줄씩, ${n[0] === n[1] ? n[0] : `${n[0]}~${n[1]}`}줄. 장면이 흘러가는 차례대로 쓴다. 한 줄은 ${CAPS.TEXT}자까지, 대부분 아주 짧게. 닉네임은 ${CAPS.WHO}자까지, 단골 몇은 다시 나온다.`,
-    cfg.guide ? `- ${cfg.guide}` : null,
+    cfg.guide ? `- ${cfg.guide.includes('{') ? rd.say(cfg.guide, 900) : cfg.guide}` : null,
     '- 시청자는 화면에 나온 것과 들린 말만 안다. 속마음이나 방송 밖의 일을 알아채면 안 된다. 거래나 약속을 만들지 마라.',
     `- "${me}"은(는) 유저다 — 그 이름으로 쓰지 마라. 유저가 방금 쓴 말이 있으면 몇 명은 거기에 반응한다.`,
     gift ? `- 이번에 시청자 한 명이 ${gift.amount}${gift.unit}을(를) 후원했다. 그 한 줄에만 "gift": true를 달고 후원하며 남긴 말을 적는다. 금액은 글에 쓰지 마라.${{ l: ' 큰 금액이라 바로 뒤의 채팅이 들썩인다.', x: ' 좀처럼 없는 큰돈이라 바로 뒤의 채팅이 한꺼번에 터진다.' }[tier] || ''}`
@@ -11301,6 +11360,7 @@ function validateStream(schema, { allIds, varById, err, warn, checkExpr, checkTe
   if (s.on === true && !(isObj(schema.vn) && schema.vn.on === true)) err(P, '라이브 방송은 VN 무대를 켠 봇에서만 돼요 — vn.on을 true로');
   if (!filled(s.when)) err(`${P}.when`, '언제 라이브인지(when) 식이 필요해요 — 보통 켜고 끄는 bool 변수'); else expr(s.when, `${P}.when`);
   for (const k of ['title', 'host', 'with', 'topic', 'sub']) text(s[k], `${P}.${k}`);
+  if (typeof s.guide === 'string') checkTemplateRefs(s.guide, `${P}.guide`, allIds, warn);   // 전부터 {}를 글로 쓰던 봇이 막히지 않게 경고만 (v1.74.0)
   for (const k of ['guide', 'css']) if (s[k] != null && typeof s[k] !== 'string') err(`${P}.${k}`, '문자열이어야 해요');
   if (s.viewers != null) expr(s.viewers, `${P}.viewers`);
   if (s.lines != null && linesOf(s.lines) === DEF_LINES) err(`${P}.lines`, `lines는 ${CAPS.LINES.join('~')} 정수 하나 또는 [적게, 많게]예요`);
@@ -11372,7 +11432,7 @@ function validateFx(x, P, { s, err, warn, expr, text, effects }) {
 function streamRefs(S, { ex, tpl, set }) {
   if (!isObj(S)) return;
   ex(S.when, '켜지는 조건'); ex(S.viewers, '시청자 수');
-  for (const [k, n] of [['title', '제목'], ['host', '진행자'], ['with', '함께 나오는 사람'], ['topic', '자막'], ['sub', '채팅 머리 글']]) tpl(S[k], n);
+  for (const [k, n] of [['title', '제목'], ['host', '진행자'], ['with', '함께 나오는 사람'], ['topic', '자막'], ['sub', '채팅 머리 글'], ['guide', '시청자 말투']]) tpl(S[k], n);
   const fx = (list, at) => { for (const f of Array.isArray(list) ? list : []) if (isObj(f)) { set(f.set, at); ex(f.expr, at); } };
   if (isObj(S.gift)) { ex(S.gift.when, '시청자 후원'); ex(S.gift.amount, '시청자 후원'); ex(S.gift.chance, '시청자 후원'); for (const r of tableOf(S.gift)) ex(r.when, '시청자 후원'); fx(S.gift.effects, '시청자 후원'); }
   if (isObj(S.fx?.goal)) { const g = S.fx.goal; tpl(g.label, '방송 목표'); ex(g.have, '방송 목표'); ex(g.need, '방송 목표'); fx(g.effects, '방송 목표'); }
@@ -12460,6 +12520,338 @@ function messageRules({ stagePct = 60, textPct = 25, day = true, bond = true, ph
 const stripRules = () => [...paperRules(), ...bondTints(), '.ppr-strip>.ppr-bs{padding:10px 14px;border-left:4px solid var(--bc);background:#2a1c33;color:#f6eef8;font-size:14px;line-height:1.5}', '.ppr-strip .ppr-ink-red .ppr-ld,.ppr-strip .ppr-ink-red .ppr-ln{color:#c5173f}', '.ppr-strip .ppr-ink-blue .ppr-ld,.ppr-strip .ppr-ink-blue .ppr-ln{color:#2b57b0}', '.ppr-strip .ppr-ink-pink .ppr-ld,.ppr-strip .ppr-ink-pink .ppr-ln{color:#c23a8d}', '.ppr-strip{--u:5px;display:flex;flex-wrap:wrap;gap:14px;margin:10px 0}', '.ppr-strip>div{width:min(280px,100%);box-shadow:0 4px 14px rgba(0,0,0,.4)}'];
 
 module.exports = { MS, LOCK, framesOf, popsHtml, stripHtml, showHtml, showRules, paperRules, messageRules, stripRules };
+
+});
+
+SimCore.define("gazette", function (require, module, exports) {
+// 📰 주간 신문 (v1.74.0) — 정해 둔 요일마다 한 호씩 나오는 작은 신문. 규칙 · 상태 · 프롬프트. 그림은 gazetteview.js. 설계: docs/plans/2026-12-27-주간-신문.md
+//
+//   · **옵트인** — gazette.on === true일 때만. 안 적은 봇은 상태도 프롬프트도 한 글자도 안 바뀐다.
+//   · 표(시세 · 날씨 · 이번 주)는 시스템이 그날 값으로 찍고, 글만 보조 AI가 쓴다. 호출은 안 는다 — 그 주 첫 답의 보조 호출에 한 번 얹는다.
+//   · 발행(press)과 글(fill)이 따로다. 글이 아직이어도 신문은 와 있고 표는 읽힌다. 못 받았으면 다음 답에서 한 번 더, 그다음은 앱의 [지금 받아 보기].
+//   · 사실(facts)은 발행하는 순간의 값으로 굳는다 — 늦게 써도 그날 신문이다.
+//   · 본편에는 1면 제목과 첫 문장만 간다. 인물들이 신문 이야기를 할 수 있을 만큼만.
+//
+// 스키마:
+//   gazette: { on, name(제호), motto?, by?(발행처), day('월' — 나오는 요일. 시간 체계가 있어야) 또는 key(식 — 값이 바뀔 때마다 새 호), when?(받아 보는가 — 식. 안 적으면 늘),
+//     desk?(편집국 지침 — 말투 · 무엇을 다루나), facts?: [글](이번 호에 쓸 수 있는 사실. 빈 줄은 빠진다), topics?: [글](호마다 둘씩 돌아가며 AI에게),
+//     columns?: [{ title, ask, every? }](every는 늘 실리고, 나머지는 호마다 하나씩 돌아간다), briefs?: 3(작은 기사 수), ads?: 2(쪽광고 수),
+//     photos?: [{ name, img, when? }](1면 사진 후보 — AI는 이름만 고른다), boards?: [{ title, look?: 'strip', when?, rows: [{ label, value, note?, tone?, when? }] }],
+//     keep?: 6(모아 둘 호 수), tell?: true(본편에 1면을 알린다) }
+//   state.gazette = { last(마지막에 낸 호의 열쇠), seen(읽은 호), issues: [{ no, key, date, boards, photo?, lead?, briefs?, cols?, ads?, ask?(글을 받을 때까지), wait?, tries? }] }
+
+const { evaluate, truthy } = require('./expr');
+const { timeConfig, calendarOf, formatDate, startOf, EPOCH_KEY, MIN_PER_DAY, DEFAULT_DATE_FMT } = require('./time');
+
+const CAPS = { KEEP: 6, KEEP_MAX: 12, FACTS: 16, FACT: 160, TOPICS: 2, BRIEFS: 3, ADS: 2, BOARDS: 5, ROWS: 9, PHOTOS: 40, TRIES: 2, HEAD: 40, SUB: 70, BODY: 700, BRIEF: 200, COL: 360, AD: 80, CAPTION: 60 };
+const TONES = ['up', 'down'], DAWN = 5;   // 신문은 새벽에 온다 — 자정을 넘겨 깨어 있어도 아직 어제 신문
+
+const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
+const filled = (x) => typeof x === 'string' && x.trim() !== '';
+const listOf = (x) => (Array.isArray(x) ? x : []);
+const E = () => require('./engine');   // 서로 부르는 사이 — 쓸 때 부른다
+const whole = (n, lo, hi, other) => (Number.isInteger(n) && n >= lo && n <= hi ? n : other);
+
+/** 설정 — 꺼져 있거나 언제 나오는지(day · key)를 모르면 null */
+function gazetteConfig(schema) {
+  const s = schema?.gazette;
+  if (!isObj(s) || s.on !== true) return null;
+  const time = timeConfig(schema), day = filled(s.day) && time ? time.weekdays.indexOf(s.day.trim()) : -1;
+  if (day < 0 && !filled(s.key)) return null;
+  const cols = listOf(s.columns).filter((c) => isObj(c) && filled(c.title) && filled(c.ask));
+  return {
+    name: filled(s.name) ? s.name.trim() : '주간 신문', motto: s.motto || '', by: s.by || '', time, day, key: day < 0 ? s.key : null, when: filled(s.when) ? s.when : null,
+    desk: filled(s.desk) ? s.desk.trim() : '', facts: listOf(s.facts).filter(filled), topics: listOf(s.topics).filter(filled), always: cols.filter((c) => c.every === true), turns: cols.filter((c) => c.every !== true),
+    briefs: whole(s.briefs, 0, 5, CAPS.BRIEFS), ads: whole(s.ads, 0, 4, CAPS.ADS), photos: listOf(s.photos).filter((p) => isObj(p) && filled(p.name) && filled(p.img)),
+    boards: listOf(s.boards).filter((b) => isObj(b) && Array.isArray(b.rows)).slice(0, CAPS.BOARDS), keep: whole(s.keep, 1, CAPS.KEEP_MAX, CAPS.KEEP), tell: s.tell !== false,
+  };
+}
+
+function reader(schema, state) {
+  let lk = null;
+  const look = () => (lk ??= E().makeLookup(schema, state.vars)), cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+  return {
+    yes: (x) => { try { return truthy(evaluate(String(x), look(), null)); } catch (e) { E().failLine(state, '주간 신문', e); return false; } },
+    val: (x) => { try { return String(evaluate(String(x), look(), null)); } catch (e) { E().failLine(state, '주간 신문', e); return ''; } },
+    say: (t, n = 60) => (filled(t) ? cut(String(E().renderTemplate(t, look())).replace(/\s+/g, ' ').trim(), n) : ''),
+  };
+}
+
+/** 켠 봇에만 자리를 만든다 */
+function ensureGazette(schema, state) {
+  const cfg = gazetteConfig(schema);
+  if (!cfg) return null;
+  const G = isObj(state.gazette) ? state.gazette : (state.gazette = { seen: 0, ...(cfg.key ? { last: reader(schema, state).val(cfg.key) } : {}) });   // key로 내는 봇은 켠 순간의 값에서 시작한다
+  if (!Array.isArray(G.issues)) G.issues = [];
+  return G;
+}
+
+/** 지금 나와 있어야 하는 호 — { key, no, date }. 아직 첫 호가 나올 때가 아니면 null */
+function dueOf(cfg, state, rd, G) {
+  if (cfg.key) { const key = rd.val(cfg.key); return key === '' ? null : { key, no: (G.issues.at(-1)?.no || 0) + 1, date: cfg.time ? dateOf(cfg, Number(state.vars[EPOCH_KEY] ?? cfg.time.startEpoch)) : '' }; }
+  const now = Number(state.vars[EPOCH_KEY] ?? cfg.time.startEpoch), cal = calendarOf(now, cfg.time.calendar), dayNo = (e) => Math.floor(e / MIN_PER_DAY);
+  let back = (cal.wd - cfg.day + 7) % 7;
+  if (back === 0 && cal.h < DAWN) back = 7;
+  const at = dayNo(now) - back, from = dayNo(startOf(cfg.time, state.vars));
+  return at > from ? { key: String(at), no: Math.ceil((at - from) / 7), date: dateOf(cfg, at * MIN_PER_DAY) } : null;   // 시작하기 전의 신문은 없다
+}
+function dateOf(cfg, epoch) {
+  const t = cfg.time, cal = calendarOf(epoch, t.calendar), wd = t.weekdays[cal.wd];
+  return `${formatDate(t.dateFmt === DEFAULT_DATE_FMT ? 'YYYY년 M월 D일' : t.dateFmt, cal)} ${wd.length === 1 ? `${wd}요일` : wd}`;
+}
+
+/** 표 — 그 순간의 값으로. 빈 줄은 안 싣는다 */
+function boardsNow(cfg, rd) {
+  return cfg.boards.filter((b) => !filled(b.when) || rd.yes(b.when)).map((b) => ({
+    t: rd.say(b.title, 24), ...(b.look === 'strip' ? { s: 1 } : {}),
+    r: b.rows.filter((r) => isObj(r) && (!filled(r.when) || rd.yes(r.when))).map((r) => { const tone = rd.say(r.tone, 8); return [rd.say(r.label, 40), rd.say(r.value, 60), rd.say(r.note, 40), TONES.includes(tone) ? tone : '']; }).filter((r) => r[0] || r[1]).slice(0, CAPS.ROWS),
+  })).filter((b) => b.r.length);
+}
+/** 돌아가며 고르기 — 굴리지 않는다. 난수를 먹으면 다른 굴림이 밀리고, 차례로 도는 편이 안 겹친다 */
+const turn = (list, no, n = 1) => (list.length <= n ? [...list] : Array.from({ length: n }, (_, i) => list[(no * n + i) % list.length]));
+
+/** 새 호를 낸다 — 전송 · 응답 · 화면 조작의 끝마다 부른다. 반환: 새로 낸 호 또는 null */
+function press(schema, state) {
+  const cfg = gazetteConfig(schema), G = cfg && ensureGazette(schema, state);
+  if (!G) return null;
+  const rd = reader(schema, state), due = dueOf(cfg, state, rd, G);
+  if (!due || due.key === G.last || (cfg.when && !rd.yes(cfg.when))) return null;
+  G.last = due.key;
+  for (const old of G.issues) if (old.wait) { delete old.wait; delete old.ask; delete old.tries; }   // 끝내 못 받은 지난 호는 표만 남는다
+  const cols = [...cfg.always, ...turn(cfg.turns, due.no)];
+  const issue = {
+    no: due.no, key: due.key, date: due.date, boards: boardsNow(cfg, rd), wait: 1, tries: 0,
+    ask: { facts: cfg.facts.map((f) => rd.say(f, CAPS.FACT)).filter(Boolean).slice(0, CAPS.FACTS), topics: turn(cfg.topics, due.no, CAPS.TOPICS).map((t) => rd.say(t, 80)), cols: cols.map((c) => [rd.say(c.title, 20), rd.say(c.ask, 200)]), photos: cfg.photos.filter((p) => !filled(p.when) || rd.yes(p.when)).map((p) => p.name.trim()).slice(0, CAPS.PHOTOS) },
+  };
+  G.issues = [...G.issues.filter((x) => x.no !== issue.no), issue].slice(-cfg.keep);
+  return issue;
+}
+
+const lastOf = (state) => state?.gazette?.issues?.at?.(-1) || null;
+/** 아직 글을 기다리는 호 */
+const waitingOf = (state) => { const it = lastOf(state); return it?.wait ? it : null; };
+
+// ── 글 ──
+const clean = (x, n) => { const s = String(x ?? '').replace(/<[^<>]*>/g, '').replace(/\*{1,3}([^*\n]+)\*{1,3}/g, '$1').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{2,}/g, '\n').trim(); return s.length > n ? `${s.slice(0, n - 1).replace(/[^.!?…"”’]*$/, '') || s.slice(0, n - 1)}`.trim() : s; };
+const piece = (x, n) => { if (!isObj(x)) return null; const t = clean(x.title ?? x.head ?? x.headline, CAPS.HEAD), b = clean(x.body ?? x.text, n); return b || t ? { t, b } : null; };
+
+/** 받은 글을 그 호에 싣는다. 1면이 없으면 안 받은 것으로 친다. 반환: 실었나 */
+function fill(schema, state, raw) {
+  const cfg = gazetteConfig(schema), it = cfg && waitingOf(state), x = isObj(raw?.gazette) ? raw.gazette : raw;
+  if (!it || !isObj(x)) return false;
+  const lead = piece(x.lead ?? x.front, CAPS.BODY);
+  if (!lead?.t || !lead.b) return false;
+  const src = x.lead ?? x.front, sub = clean(src.sub ?? src.subtitle, CAPS.SUB), want = clean(src.photo, 40), photo = (it.ask?.photos || []).includes(want) ? cfg.photos.find((p) => p.name.trim() === want && (!filled(p.when) || reader(schema, state).yes(p.when))) || cfg.photos.find((p) => p.name.trim() === want) : null, cap = clean(src.caption, CAPS.CAPTION);
+  it.lead = { ...lead, ...(sub ? { s: sub } : {}) };
+  if (photo) it.photo = { n: want, i: photo.img.trim(), ...(cap ? { c: cap } : {}) };
+  const briefs = listOf(x.briefs).map((b) => piece(b, CAPS.BRIEF)).filter((b) => b?.b).slice(0, cfg.briefs);
+  if (briefs.length) it.briefs = briefs;
+  const named = listOf(x.columns), cols = (it.ask?.cols || []).map(([k], i) => { const c = piece(named.find((y) => isObj(y) && clean(y.name, 20) === k) ?? named[i], CAPS.COL); return c?.b ? { k, ...c } : null; }).filter(Boolean);
+  if (cols.length) it.cols = cols;
+  const ads = listOf(x.ads).map((a) => clean(isObj(a) ? a.text ?? a.body : a, CAPS.AD)).filter(Boolean).slice(0, cfg.ads);
+  if (ads.length) it.ads = ads;
+  delete it.wait; delete it.ask; delete it.tries;
+  return true;
+}
+/** 응답 단계 — 이번 보조 답에 실려 온 글을 거둔다. 안 왔으면 한 번 샌다 */
+function take(schema, state, raw) {
+  const it = waitingOf(state);
+  if (it && !fill(schema, state, raw)) it.tries = (it.tries || 0) + 1;
+}
+
+// ── 프롬프트 ──
+function rulesOf(cfg, state, it) {
+  const A = it.ask || {}, before = (state.gazette?.issues || []).filter((x) => x.lead && x !== it).slice(-2);
+  return [
+    `- ${cfg.name} ${it.no}호 (${it.date || '이번 호'})의 글을 쓴다. 이야기 속 작은 신문이고, 읽는 사람은 이 세계의 주민이다.`,
+    cfg.desk ? `- 편집국: ${cfg.desk}` : null,
+    A.facts?.length ? '- 이번 호에 쓸 수 있는 사실 (고친 숫자나 다른 결과를 쓰지 마라):' : null, ...(A.facts || []).map((f) => `  · ${f}`),
+    A.topics?.length ? `- 이번 호에 다뤄 볼 거리: ${A.topics.join(' / ')}` : null,
+    ...(before.length ? ['- 지난 호에 실린 것 — 되풀이하지 마라. 하나쯤은 뒷이야기로 이어도 좋다:', ...before.map((x) => `  · ${x.no}호 「${x.lead.t}」${(x.briefs || []).map((b) => ` · 「${b.t}」`).join('')}`)] : []),
+    '- 소소한 일(잃어버린 물건, 말다툼, 자랑, 소문, 오늘의 솜씨)은 지어내도 된다. 큰 사고 · 죽음 · 새 시설 · 새 규칙은 위 사실에 없으면 쓰지 마라. 주인공 쪽의 속사정이나 사생활, 돈 · 재고 · 몸 상태를 바꾸는 일도 쓰지 마라.',
+    it.boards?.length ? '- 아래 표는 신문에 따로 찍힌다. 기사에서는 숫자를 줄줄이 옮기지 말고 뜻을 풀어라. 표에 없는 값은 지어내지 마라:' : null, ...(it.boards || []).map((b) => `  · ${b.t ? `${b.t} — ` : ''}${b.r.map((r) => r.slice(0, 3).filter(Boolean).join(' ')).join(' / ')}`),
+    `- lead = 1면. 한 가지 일만 골라 사람과 장면이 보이게 쓴다 — 위 사실을 한 기사에 몰아넣지 마라. 나머지는 작은 기사에 나눠 싣거나 뺀다. title 22자 안쪽, sub 40자 안쪽 한 줄, body 260~380자를 두세 문단(\\n으로 나눔)으로.${A.photos?.length ? ` photo는 이 가운데 하나를 그대로: ${A.photos.join(' · ')}. caption은 사진 아래 한 줄.` : ''}`,
+    cfg.briefs ? `- briefs = 작은 기사 ${cfg.briefs}개: title 16자 안쪽, body 60~100자. 저마다 다른 일.` : null,
+    A.cols?.length ? `- columns = 꼭지 ${A.cols.length}개, 이 차례대로. name은 꼭지 이름 그대로, title 20자 안쪽, body 120~180자:` : null, ...(A.cols || []).map(([k, ask]) => `  · "${k}" — ${ask}`),
+    cfg.ads ? `- ads = 쪽광고 ${cfg.ads}개: 한 줄에 40자 안쪽. 삽니다 · 팝니다 · 찾습니다 · 알립니다.` : null,
+    '- 문장은 「~다」로 맺는다(편지와 문답의 말은 그 사람 말투대로). 담담하게 쓰되 읽는 맛이 있게 — 누가 무엇을 했는지 하나라도 또렷하게 적고, 덕담이나 다짐으로 맺지 마라. 꾸미는 표시(*, #, 태그)는 쓰지 마라.',
+  ].filter((x) => x != null);
+}
+const FORMAT = (cfg, it) => `"gazette": {"lead": {"title": "", "sub": "", "body": ""${it.ask?.photos?.length ? ', "photo": "", "caption": ""' : ''}}${cfg.briefs ? ', "briefs": [{"title": "", "body": ""}]' : ''}${it.ask?.cols?.length ? ', "columns": [{"name": "", "title": "", "body": ""}]' : ''}${cfg.ads ? ', "ads": [""]' : ''}}`;
+const HEADING = '[주간 신문 원고]';
+
+/** 턴 갱신 — 새 호가 글을 기다리는 답에서만 기존 보조 호출에 얹는다 */
+function auxSpec(schema, state) {
+  const cfg = gazetteConfig(schema), it = cfg && waitingOf(state);
+  if (!it || (it.tries || 0) >= CAPS.TRIES) return '';
+  return ['', `${HEADING} (필수 항목)`, '- 위의 일과 따로, 최상위 "gazette" 필드에 이번 호의 원고를 담아라. 이번 장면을 기사로 쓰지 마라.', ...rulesOf(cfg, state, it), `- 형식: ${FORMAT(cfg, it)}`].join('\n');
+}
+/** [지금 받아 보기] — 원고만 따로 부른다 */
+function askPrompt(schema, state) {
+  const cfg = gazetteConfig(schema), it = cfg && waitingOf(state);
+  return it ? ['너는 이야기 속 작은 신문의 편집국이다. 이번 호의 원고만 JSON으로 출력하라.', '', ...rulesOf(cfg, state, it), '', `출력 형식: {${FORMAT(cfg, it)}}`].join('\n') : null;
+}
+function parseAsk(text, extract) { const o = extract(text, 'gazette') || extract(text, 'lead'); return isObj(o?.gazette) ? o.gazette : isObj(o?.lead) ? o : null; }
+
+/** 본편에 — 이번 주 신문이 온 것과 1면. 지난 신문은 안 싣는다 */
+function mainLine(schema, state) {
+  const cfg = gazetteConfig(schema), it = cfg?.tell ? lastOf(state) : null;
+  if (!it || dueOf(cfg, state, reader(schema, state), state.gazette)?.key !== it.key) return null;
+  if (!it.lead) return it.wait && !it.tries ? `[신문] 오늘 아침 「${cfg.name}」 새 호가 왔다. 아직 아무도 안 펼쳤다 — 기사 내용을 지어내지 마라.` : null;
+  const first = it.lead.b.split('\n')[0], one = (/^.{1,110}?[.!?…](?=\s|$)/.exec(first) || [first.slice(0, 110)])[0];
+  return `[신문] 이번 주 「${cfg.name}」 1면 「${it.lead.t}」 — ${one}${it.briefs?.length ? ` 그 밖에 ${it.briefs.map((b) => `「${b.t}」`).join(' · ')}.` : ''} 다들 읽었다. 말에 섞어도 좋지만 늘 꺼낼 것은 없다.`;
+}
+
+// ── 화면에 줄 값 ──
+/** 안 읽은 새 호가 있나 — 앱의 빨간 숫자 */
+const unread = (state) => { const it = lastOf(state); return it && it.no > (state.gazette.seen || 0) ? 1 : 0; };
+/** 앱 아래의 한 줄 */
+const lastLine = (schema, state) => { const it = lastOf(state), cfg = gazetteConfig(schema); return !cfg ? '' : !it ? cfg.name : `${it.no}호${it.lead ? ` — ${it.lead.t}` : ''}`; };
+/** 펼쳤다 — 글이 실린 호만 읽은 것으로 친다. 반환: 바뀌었나 */
+function markRead(state) { const it = lastOf(state); if (!it?.lead || !unread(state)) return false; state.gazette.seen = it.no; return true; }
+
+/** 앱에 그릴 것. no = 고른 호(없으면 새 호) */
+function gazetteView(schema, state, no = null) {
+  const cfg = gazetteConfig(schema);
+  if (!cfg) return null;
+  const G = state.gazette || { issues: [] }, rd = reader(schema, state), all = G.issues || [], at = all.findIndex((x) => x.no === no), i = at < 0 ? all.length - 1 : at;
+  return { name: cfg.name, motto: rd.say(cfg.motto, 60), by: rd.say(cfg.by, 60), on: !cfg.when || rd.yes(cfg.when), fresh: !!unread(state), issue: all[i] || null, prev: all[i - 1]?.no ?? null, next: all[i + 1]?.no ?? null, last: i === all.length - 1, day: cfg.day >= 0 ? cfg.time.weekdays[cfg.day] : '' };
+}
+
+/** 편집기 미리 보기 — 표와 이름은 처음 값으로, 글은 보기로 */
+function sampleView(schema) {
+  const state = E().initState(schema), cfg = gazetteConfig(schema);
+  if (!cfg) return null;
+  const rd = reader(schema, state), pic = cfg.photos[0], text = '여기에 보조 AI가 쓴 기사가 실려요. 편집국 지침과 이번 호의 사실, 다뤄 볼 거리를 보고 써요.';
+  const col = (c) => ({ k: rd.say(c.title, 20), t: '꼭지의 제목', b: rd.say(c.ask, 200) });
+  const issue = { no: 1, date: cfg.time ? dateOf(cfg, cfg.time.startEpoch) : '', boards: boardsNow(cfg, rd), lead: { t: '1면 기사의 제목이 이렇게 크게 실린다', s: '제목 아래의 한 줄', b: `${text}\n${text}\n${text}` }, ...(pic ? { photo: { n: pic.name, i: pic.img, c: `${pic.name} — 사진 아래의 한 줄` } } : {}),
+    briefs: Array.from({ length: cfg.briefs }, (_, i) => ({ t: `작은 기사 ${i + 1}`, b: '이웃의 소소한 일이 두세 줄로 실려요.' })), cols: [...cfg.always, ...cfg.turns.slice(0, 1)].map(col), ads: Array.from({ length: cfg.ads }, () => '찾습니다 — 쪽광고 한 줄') };
+  return { name: cfg.name, motto: rd.say(cfg.motto, 60), by: rd.say(cfg.by, 60), on: true, issue, prev: null, next: null, last: true, day: cfg.day >= 0 ? cfg.time.weekdays[cfg.day] : '' };
+}
+
+// ── 검증 · 변수 쓰임 ──
+function validateGazette(schema, { allIds, err, warn, checkExpr, checkTemplateRefs }) {
+  const s = schema.gazette, P = '$.gazette';
+  if (s == null) return;
+  if (!isObj(s)) { err(P, '주간 신문(gazette)은 객체여야 해요'); return; }
+  if (typeof s.on !== 'boolean') err(`${P}.on`, 'on은 true/false — true일 때만 켜져요');
+  const expr = (x, at) => { if (x == null) return; if (!filled(x)) err(at, '조건식 글이어야 해요'); else checkExpr(x, at, allIds, err, { allowRand: false }); };
+  const text = (x, at) => { if (x == null) return; if (typeof x !== 'string') err(at, '문자열이어야 해요'); else checkTemplateRefs(x, at, allIds, err); };
+  const rows = (x, at, what, fn) => { if (x == null) return; if (!Array.isArray(x)) err(at, `${what} 배열이어야 해요`); else x.forEach((v, i) => fn(v, `${at}[${i}]`)); };
+  const time = timeConfig(schema);
+  if (s.day != null && s.key != null) warn(`${P}.key`, 'day(요일)를 적으면 key는 안 읽어요');
+  if (s.day != null) { if (!time) err(`${P}.day`, '요일마다 내려면 시간 체계(time)가 있어야 해요 — 없는 봇은 key를 쓰세요'); else if (!time.weekdays.includes(s.day)) err(`${P}.day`, `요일은 ${time.weekdays.join(' · ')} 가운데 하나예요`); }
+  else if (!filled(s.key)) err(P, '언제 나오는지 적어야 해요 — day(요일)나 key(값이 바뀔 때마다)');
+  expr(s.key, `${P}.key`); expr(s.when, `${P}.when`);
+  for (const k of ['name', 'motto', 'by']) text(s[k], `${P}.${k}`);
+  if (s.desk != null && typeof s.desk !== 'string') err(`${P}.desk`, '문자열이어야 해요');
+  rows(s.facts, `${P}.facts`, '글', text); rows(s.topics, `${P}.topics`, '글', text);
+  rows(s.columns, `${P}.columns`, '꼭지', (c, at) => { if (!isObj(c) || !filled(c.title) || !filled(c.ask)) { err(at, '꼭지에는 title(이름)과 ask(무엇을 쓸지)가 있어야 해요'); return; } text(c.title, `${at}.title`); text(c.ask, `${at}.ask`); if (c.every != null && typeof c.every !== 'boolean') err(`${at}.every`, 'every는 true/false예요'); });
+  rows(s.photos, `${P}.photos`, '사진', (p, at) => { if (!isObj(p) || !filled(p.name) || !filled(p.img)) { err(at, '사진에는 name(AI가 고를 이름)과 img(에셋 이름)가 있어야 해요'); return; } expr(p.when, `${at}.when`); });
+  rows(s.boards, `${P}.boards`, '표', (b, at) => {
+    if (!isObj(b)) { err(at, '표는 { title, rows }예요'); return; }
+    text(b.title, `${at}.title`); expr(b.when, `${at}.when`);
+    if (b.look != null && !['table', 'strip'].includes(b.look)) err(`${at}.look`, "look은 'table'(줄마다) · 'strip'(옆으로 늘어선 칸)");
+    if (!Array.isArray(b.rows) || !b.rows.length) err(`${at}.rows`, '표에 줄이 하나는 있어야 해요');
+    else b.rows.forEach((r, j) => { if (!isObj(r)) err(`${at}.rows[${j}]`, '줄은 { label, value }예요'); else { for (const k of ['label', 'value', 'note', 'tone']) text(r[k], `${at}.rows[${j}].${k}`); expr(r.when, `${at}.rows[${j}].when`); } });
+  });
+  for (const [k, lo, hi] of [['briefs', 0, 5], ['ads', 0, 4], ['keep', 1, CAPS.KEEP_MAX]]) if (s[k] != null && whole(s[k], lo, hi, null) == null) err(`${P}.${k}`, `${k}는 ${lo}~${hi}의 정수예요`);
+  if (s.tell != null && typeof s.tell !== 'boolean') err(`${P}.tell`, 'tell은 true/false예요');
+  if (s.on === true && !filled(s.desk)) warn(P, '편집국 지침(desk)이 없어요 — 어떤 동네의 어떤 신문인지 한두 줄 적어 주세요');
+  if (s.on === true && !(schema.party?.nav === 'apps' && listOf(schema.party.tabs).some((t) => t?.panel === 'gazette'))) warn(P, "신문을 펼칠 앱이 없어요 — 태블릿(party.nav: 'apps')의 tabs에 { \"id\": \"paper\", \"label\": \"신문\", \"icon\": \"📰\", \"panel\": \"gazette\" }를 두세요");
+}
+/** 이 절이 읽는 변수들 — 편집기의 쓰임 표시 · 지우기 전 확인 */
+function gazetteRefs(S, { ex, tpl }) {
+  if (!isObj(S)) return;
+  ex(S.when, '받아 보는 조건'); ex(S.key, '새 호가 나오는 기준');
+  for (const k of ['name', 'motto', 'by']) tpl(S[k], '제호');
+  for (const f of listOf(S.facts)) tpl(f, '쓸 수 있는 사실');
+  for (const f of listOf(S.topics)) tpl(f, '다뤄 볼 거리');
+  for (const c of listOf(S.columns)) { tpl(c?.title, '꼭지'); tpl(c?.ask, '꼭지'); }
+  for (const p of listOf(S.photos)) ex(p?.when, '사진');
+  for (const b of listOf(S.boards)) { ex(b?.when, '표'); tpl(b?.title, '표'); for (const r of listOf(b?.rows)) { ex(r?.when, '표'); for (const k of ['label', 'value', 'note', 'tone']) tpl(r?.[k], '표'); } }
+}
+
+module.exports = { CAPS, HEADING, gazetteConfig, ensureGazette, dueOf, press, fill, take, waitingOf, auxSpec, askPrompt, parseAsk, mainLine, unread, lastLine, markRead, gazetteView, sampleView, validateGazette, gazetteRefs };
+
+});
+
+SimCore.define("gazetteview", function (require, module, exports) {
+// 📰 주간 신문 — 그림 (v1.74.0). 규칙은 gazette.js. 태블릿 앱(party.tabs의 panel: 'gazette') 안에 신문 한 장을 편다.
+//
+//   · 종이는 늘 밝은 종이다(color-scheme:only light) — 자동 다크 모드가 뒤집지 않게. 색은 먹 하나에 붉은 잉크와 푸른 잉크뿐이라 이모지도 흑백으로 찍는다.
+//   · 새 호를 처음 펼 때만 빙글 돌며 날아든다. 다시 그려도 이어지게 지난 만큼을 --gz-t로 뺀다. 움직임 줄이기를 켠 사람에게는 안 돈다.
+//   · 칸 나눔은 종이의 너비로 정한다(@container) — 태블릿 폭과 화면 폭이 다르다.
+//   · 사진은 카드의 배경 그림을 흑백 망점으로. 어댑터가 주소를 찾아 data-gz-pic 자리에 끼운다. 못 찾으면 사진 칸째 접힌다.
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const SPIN = 1100;   // 날아드는 시간(ms)
+const SERIF = '"Noto Serif KR","Nanum Myeongjo","나눔명조","KoPubWorldBatang_Pro","Batang","바탕",serif';
+
+const PANEL_CSS = [
+  '.gz{container-type:inline-size;max-width:1180px;margin:0 auto 18px}',
+  '.gz-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin:0 0 12px;color:var(--sct-dim,#9fb0d4)}', '.gz-nav b{min-width:9em;text-align:center;color:var(--sct-ink,#dfe8ff)}', '#sc-game .sct .gz-nav button{padding:6px 14px;border-radius:14px;background:var(--sct-chip,#24314f);color:var(--sct-ink,#eef2fa);font-size:14px}', '#sc-game .sct .gz-nav button[disabled]{opacity:.35;cursor:default}',
+  '.gz-none{padding:46px 14px;text-align:center;color:var(--sct-dim,#9fb0d4);line-height:1.8}', '.gz-none b{display:block;font-size:30px}',
+  // 종이
+  `.gz-p{color-scheme:only light;position:relative;box-sizing:border-box;padding:26px 34px 22px;background:#e9e2d0 radial-gradient(120% 90% at 50% 40%,rgba(255,252,240,.65),rgba(255,252,240,0) 60%,rgba(120,96,50,.16));box-shadow:0 1px 0 #fff8e6 inset,0 14px 38px rgba(0,0,0,.5);color:#221e18;font:400 15.5px/1.72 ${SERIF};word-break:keep-all;overflow-wrap:anywhere;text-align:left}`,
+  '.gz-p::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(80,62,30,.035) 0 1px,transparent 1px 3px),linear-gradient(90deg,transparent 49.8%,rgba(90,70,35,.13) 50%,transparent 50.3%)}',   // 종이 결과 가운데 접은 자리
+  '.gz-p h2,.gz-p h3,.gz-p h4,.gz-p p{margin:0;color:inherit;font-family:inherit}', '.gz-p i.gz-e{font-style:normal;filter:grayscale(1) brightness(.72) contrast(1.35)}',
+  // 제호
+  '.gz-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:20px;padding-bottom:10px}', '.gz-ear{padding:7px 10px;border:1px solid #221e18;outline:1px solid #221e18;outline-offset:2px;font-size:12.5px;line-height:1.5;text-align:center;justify-self:start;max-width:190px}', '.gz-ear+h2+.gz-ear{justify-self:end}', '.gz-ear:empty{visibility:hidden}',
+  '.gz-top h2{font-size:clamp(34px,7.2cqw,70px);font-weight:900;line-height:1.05;letter-spacing:.06em;text-align:center;text-indent:.06em;white-space:nowrap}',
+  '.gz-line{display:flex;justify-content:space-between;gap:12px;padding:5px 2px;border-top:3px double #221e18;border-bottom:1px solid #221e18;font-size:13px;font-weight:700}', '.gz-line span:nth-child(2){flex:1;text-align:center}',
+  // 1면
+  '.gz-main{display:grid;grid-template-columns:minmax(0,2.35fr) minmax(0,1fr);gap:0 26px;padding-top:16px}', '.gz-side{display:flex;flex-direction:column;gap:16px;padding-left:25px;border-left:1px solid #8b8069}',
+  '.gz-lead h3{font-size:clamp(25px,4.1cqw,42px);font-weight:900;line-height:1.22;letter-spacing:-.01em}', '.gz-sub{margin:9px 0 0!important;padding-left:11px;border-left:4px solid #a3271b;font-size:17px;font-weight:700;line-height:1.45}', '.gz-lead .gz-txt{margin-top:14px;column-count:2;column-gap:24px;column-rule:1px solid #b3a88f}',
+  '.gz-txt p{text-align:justify}', '.gz-txt p+p{text-indent:1em}', '.gz-lead .gz-txt p:first-child::first-letter{float:left;padding:5px 7px 0 0;font-size:3.25em;font-weight:900;line-height:.78;color:#a3271b}',
+  '.gz-pic{margin:14px 0 0}', '.gz-pic:not(.gz-on){display:none}', '.gz-pic div{position:relative;aspect-ratio:2.15;overflow:hidden;border:1px solid #221e18;background:#8f8878}', '.gz-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 58%;filter:grayscale(1) contrast(1.32) brightness(1.06)}',
+  '.gz-pic div::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(20,16,10,.5) .7px,transparent 1.15px) 0 0/3.4px 3.4px,linear-gradient(rgba(233,226,208,.2),rgba(233,226,208,.2));mix-blend-mode:multiply}', '.gz-pic figcaption{padding:5px 1px 0;font-size:13px;line-height:1.4;color:#4a4233}', '.gz-pic figcaption::before{content:"▲ ";font-size:.8em}',
+  // 표
+  '.gz-bd h4{padding:3px 0;background:#221e18;color:#efe8d6;font-size:14px;letter-spacing:.12em;text-align:center}', '.gz-r{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline;gap:9px;padding:5px 2px;border-bottom:1px dotted #8b8069;font-size:14.5px;line-height:1.4}', '.gz-r b{font-weight:700;font-variant-numeric:tabular-nums}', '.gz-r small{min-width:2.6em;text-align:right;font-size:12.5px;font-weight:700;color:#5e5443}', '.gz-up{color:#a3271b!important}', '.gz-down{color:#23488c!important}',
+  '.gz-r.gz-t{grid-template-columns:auto minmax(0,1fr)}', '.gz-r.gz-t b{text-align:right}', '.gz-r.gz-w{grid-template-columns:minmax(0,1fr);gap:0}', '.gz-r.gz-w b{font-weight:400}', '.gz-r.gz-w span{font-size:12.5px;font-weight:700;color:#5e5443}',   // 값이 긴 줄(이번 주 일정)은 두 줄로
+  '.gz-st{display:flex;border-bottom:1px solid #8b8069}', '.gz-st div{flex:1;min-width:0;padding:6px 1px;text-align:center;line-height:1.3;border-left:1px dotted #8b8069}', '.gz-st div:first-child{border-left:0}', '.gz-st span,.gz-st small{display:block;font-size:12px}', '.gz-st b{display:block;font-size:19px}', '.gz-st small{font-weight:700;font-variant-numeric:tabular-nums}',
+  // 아래 단
+  '.gz-h{display:flex;align-items:center;gap:12px;margin:20px 0 10px;font-size:15px;font-weight:900;letter-spacing:.2em}', '.gz-h::before,.gz-h::after{content:"";flex:1;border-top:3px double #221e18}',
+  '.gz-bf{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:0 22px}', '.gz-bf article+article{padding-left:21px;border-left:1px solid #b3a88f}', '.gz-bf h4,.gz-c h4{margin-bottom:5px;font-size:18px;font-weight:900;line-height:1.35}', '.gz-bf p,.gz-c p{font-size:14.8px;line-height:1.68;text-align:justify}',
+  '.gz-low{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px 22px;margin-top:20px;padding-top:16px;border-top:1px solid #221e18}', '.gz-c em{display:inline-block;margin-bottom:6px;padding:1px 9px;border:1px solid #221e18;font-size:12.5px;font-style:normal;font-weight:700;letter-spacing:.08em}',
+  '.gz-ads{display:flex;flex-direction:column;gap:9px}', '.gz-ad{padding:9px 12px;border:2px solid #221e18;outline:1px solid #221e18;outline-offset:-5px;font-size:14px;font-weight:700;line-height:1.5;text-align:center}', '.gz-ad:nth-child(even){border-style:dashed;outline:0}',
+  '.gz-foot{margin-top:18px!important;padding-top:7px;border-top:1px solid #221e18;font-size:12.5px;text-align:center;color:#5e5443!important}',
+  // 원고를 기다리는 자리
+  '.gz-wait{display:grid;place-items:center;align-content:center;gap:12px;min-height:290px;padding:20px;border:1px dashed #8b8069;text-align:center;font-weight:700}', '.gz-wait small{font-weight:400;color:#5e5443}', '#sc-game .sct .gz-wait button{padding:9px 20px;border-radius:3px;background:#221e18;color:#efe8d6;font-size:15px;font-weight:700}', '#sc-game .sct .gz-wait button[disabled]{opacity:.55;cursor:default}', '.gz-busy::before{content:"";width:34px;height:34px;border:4px solid #b3a88f;border-top-color:#a3271b;border-radius:50%;animation:gz-roll 1s linear infinite}',
+  `.gz-in .gz-p{animation:gz-spin ${SPIN}ms cubic-bezier(.2,.75,.3,1) var(--gz-t,0ms) both}`, '@keyframes gz-spin{from{opacity:0;transform:scale(.06) rotate(-900deg)}35%{opacity:1}to{transform:none}}', '@keyframes gz-roll{to{transform:rotate(360deg)}}',
+  '@container (max-width:820px){.gz-p{padding:20px 18px 16px}.gz-main{grid-template-columns:minmax(0,1fr);gap:18px 0}.gz-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));padding:14px 0 0;border-left:0;border-top:1px solid #8b8069}}',
+  '@container (max-width:560px){.gz-top{grid-template-columns:minmax(0,1fr)}.gz-ear{display:none}.gz-lead .gz-txt{column-count:1}.gz-bf{grid-template-columns:minmax(0,1fr);gap:14px}.gz-bf article+article{padding:14px 0 0;border-left:0;border-top:1px solid #b3a88f}.gz-line{font-size:12px}.gz-top h2{font-size:12cqw}.gz-pic div{aspect-ratio:1.6}.gz-nav{gap:8px}.gz-nav b{min-width:0;font-size:13px}}',
+  '@media (prefers-reduced-motion:reduce){.gz-in .gz-p,.gz-busy::before{animation:none}}',
+].map((r) => r.replace(/(^|[{}])([^{}@]*?)(?=\{)/g, (m, lead, sel) => (/^\s*(from|to|\d+%)/.test(sel) || !sel.includes('.gz') || sel.includes('#sc-game') ? m : lead + sel.split(',').map((x) => `#sc-game ${x.trim()}`).join(',')))).join('\n');   // 선택자에만 앞머리를 붙인다 — 값 속의 쉼표(rgba)는 안 건드린다
+
+/** 글 속 이모지는 흑백으로 */
+const ink = (s) => esc(s).replace(/(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)+/gu, (m) => (/^[▲▼↑↓©®™]+$/.test(m) ? m : `<i class="gz-e">${m}</i>`));
+const paras = (b) => String(b || '').split('\n').filter((x) => x.trim()).map((x) => `<p>${ink(x)}</p>`).join('');
+function boardHtml(b) {
+  const head = b.t ? `<h4>${ink(b.t)}</h4>` : '';
+  if (b.s) return `<div class="gz-bd">${head}<div class="gz-st">${b.r.map(([l, v, n]) => `<div><span>${ink(l)}</span><b>${ink(v)}</b>${n ? `<small>${ink(n)}</small>` : ''}</div>`).join('')}</div></div>`;
+  return `<div class="gz-bd">${head}${b.r.map(([l, v, n, tone]) => { const wide = !n && (l.length + v.length > 24); return `<div class="gz-r${wide ? ' gz-w' : n ? '' : ' gz-t'}"><span>${ink(l)}</span>${v ? `<b>${ink(v)}</b>` : ''}${n ? `<small${tone ? ` class="gz-${tone}"` : ''}>${ink(n)}</small>` : ''}</div>`; }).join('')}</div>`;
+}
+
+/**
+ * 신문 한 장. v = gazette.gazetteView, ui = { busy: 원고를 받는 중, note: 한 줄 알림, spin: 펼친 지 몇 ms(안 돌면 null), can: 원고를 부를 수 있나 }
+ */
+function paperHtml(v, ui = {}) {
+  const it = v?.issue;
+  if (!it) return `<div class="gz"><div class="gz-none"><b>📰</b>${v?.on ? `아직 나온 신문이 없어요.${v.day ? `<br>첫 호는 다음 ${esc(v.day.length === 1 ? `${v.day}요일` : v.day)} 아침에 와요.` : ''}` : '신문을 받아 보고 있지 않아요.'}</div></div>`;
+  const nav = v.prev != null || v.next != null ? `<div class="gz-nav"><button type="button" data-gz-no="${v.prev ?? ''}"${v.prev == null ? ' disabled' : ''}>‹ 지난 호</button><b>${esc(it.no)}호</b><button type="button" data-gz-no="${v.next ?? ''}"${v.next == null ? ' disabled' : ''}>다음 호 ›</button></div>` : '';
+  const pic = it.photo ? `<figure class="gz-pic" data-gz-pic="${esc(it.photo.i)}"><div><img alt="${esc(it.photo.c || it.photo.n)}"></div><figcaption>${ink(it.photo.c || it.photo.n)}</figcaption></figure>` : '';
+  const lead = it.lead ? `<h3>${ink(it.lead.t)}</h3>${it.lead.s ? `<p class="gz-sub">${ink(it.lead.s)}</p>` : ''}${pic}<div class="gz-txt">${paras(it.lead.b)}</div>`
+    : it.wait ? `<div class="gz-wait${ui.busy ? ' gz-busy' : ''}">${ui.busy ? '편집국이 원고를 넘기는 중이에요' : '아직 원고가 안 들어왔어요'}<small>${esc(ui.note || (ui.busy ? '십여 초쯤 걸려요' : '표는 먼저 찍혀 나왔어요'))}</small>${ui.can === false ? '' : `<button type="button" data-gz-get="1"${ui.busy ? ' disabled' : ''}>📰 지금 받아 보기</button>`}</div>` : '<div class="gz-wait">이번 호는 표만 찍혀 나왔어요</div>';
+  const briefs = it.briefs?.length ? `<div class="gz-h">짧은 소식</div><div class="gz-bf" style="--n:${it.briefs.length}">${it.briefs.map((b) => `<article>${b.t ? `<h4>${ink(b.t)}</h4>` : ''}${paras(b.b)}</article>`).join('')}</div>` : '';
+  const low = it.cols?.length || it.ads?.length ? `<div class="gz-low">${(it.cols || []).map((c) => `<article class="gz-c"><em>${ink(c.k)}</em>${c.t ? `<h4>${ink(c.t)}</h4>` : ''}${paras(c.b)}</article>`).join('')}${it.ads?.length ? `<div class="gz-ads">${it.ads.map((a) => `<div class="gz-ad">${ink(a)}</div>`).join('')}</div>` : ''}</div>` : '';
+  const spin = ui.spin != null && ui.spin < SPIN;
+  return `<div class="gz${spin ? ' gz-in' : ''}"${spin ? ` style="--gz-t:-${Math.max(0, Math.round(ui.spin))}ms"` : ''}>${nav}<div class="gz-p"><header class="gz-top"><div class="gz-ear">${ink(v.motto)}</div><h2>${esc(v.name)}</h2><div class="gz-ear">${v.day ? `주간 · ${esc(v.day.length === 1 ? `${v.day}요일` : v.day)} 발행` : '주간'}</div></header>`
+    + `<div class="gz-line"><span>제 ${esc(it.no)} 호</span><span>${esc(it.date)}</span><span>${esc(v.by)}</span></div>`
+    + `<div class="gz-main"><section class="gz-lead">${lead}</section>${it.boards?.length ? `<aside class="gz-side">${it.boards.map(boardHtml).join('')}</aside>` : ''}</div>${briefs}${low}</div></div>`;
+}
+
+module.exports = { PANEL_CSS, SPIN, paperHtml };
 
 });
 
@@ -16673,7 +17065,7 @@ const UNSUPPORTED_HINT = {
   checkpoint: '[시나리오] 탭 되감기 카드 또는 JSON 관리자', fronts: '[무대 뒤] 탭', assets: '[에셋 관리자]', party: '[편성표] 탭',
   calendar: '[달력] 탭', board: '[보드] 탭', messenger: '[메신저] 탭', shop: '[상점] 탭', shops: '[상점] 탭', questBoard: '[의뢰판] 탭', map: '[지도] 탭',
   liveChoices: '[규칙·이벤트] 탭 보조 갈림길 절', scenario: '[시나리오] 탭', secrets: '[비밀] 탭', rerollStableRng: '[규칙·이벤트] 탭',
-  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭', vn: '[에셋 관리자]', stream: '[에셋 관리자]', achievements: '[업적] 탭', papers: '[결과창] 탭', bonds: '[관계] 탭',
+  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭', vn: '[에셋 관리자]', stream: '[에셋 관리자]', achievements: '[업적] 탭', papers: '[결과창] 탭', bonds: '[관계] 탭', gazette: '[신문] 탭',
 };
 const UNSUPPORTED = new Set(Object.keys(UNSUPPORTED_HINT));
 
@@ -17252,7 +17644,7 @@ const DIFF_AREAS = [
   ['checkpoint', (s) => s?.checkpoint, '되감기(checkpoint)'],
   ['fronts', (s) => s?.fronts, '무대 뒤(fronts)'],
   ['pools', (s) => s?.pools, '후보 풀(pools)'],
-  ['stream', (s) => s?.stream, '라이브 방송(stream)'], ['achievements', (s) => s?.achievements, '업적(achievements)'], ['papers', (s) => s?.papers, '결과 종이(papers)'], ['bonds', (s) => s?.bonds, '관계 단계(bonds)'],
+  ['stream', (s) => s?.stream, '라이브 방송(stream)'], ['achievements', (s) => s?.achievements, '업적(achievements)'], ['papers', (s) => s?.papers, '결과 종이(papers)'], ['bonds', (s) => s?.bonds, '관계 단계(bonds)'], ['gazette', (s) => s?.gazette, '주간 신문(gazette)'],
   ['schedule', (s) => s?.schedule, '주간 일정(schedule)'], ['vn', (s) => s?.vn, 'VN 무대(vn)'], ['sheets', (s) => s?.sheets, '시트(sheets)'],   // (v1.58.1 — 셋만 바뀐 판이 "같습니다"로 나왔다)
 ];
 const DIFF_TOLD = new Set([...DIFF_AREAS.map(([k]) => k), ...SECTION_KEYS, 'rules', 'simcore']);
@@ -17572,7 +17964,7 @@ const AREA = {
   promptState: 'AI 설정', updater: '보조 AI', setup: '새 시작', meta: '제목·메모', time: '시간', calendar: '달력', scenario: '시나리오',
   secrets: '비밀', map: '지도', shop: '상점', shops: '상점', board: '보드', messenger: '메신저', questBoard: '의뢰판', party: '편성표',
   assets: '에셋', fronts: '무대 뒤', liveChoices: '보조 갈림길', checkpoint: '되감기', pools: '후보 풀', suggest: '행동 제안', onTurn: '매 턴 정산',
-  schedule: '주간 일정', vn: 'VN 무대', stream: '라이브 방송', achievements: '업적', papers: '결과 종이', bonds: '관계 단계', sheets: '시트', rerollStableRng: '리롤 안정',
+  schedule: '주간 일정', vn: 'VN 무대', stream: '라이브 방송', achievements: '업적', papers: '결과 종이', bonds: '관계 단계', gazette: '주간 신문', sheets: '시트', rerollStableRng: '리롤 안정',
 };
 
 /** 덧칠이 무엇을 바꾸는지 짧은 줄들 — ['변수 +2 ~1', '상태창', …] */
@@ -17729,7 +18121,7 @@ const PATH_LABELS = [
   ['vars', '변수'], ['derived', '파생'], ['checks', '판정'], ['actions', '액션'], ['directives', '지시문'], ['rules', '규칙'],
   ['statusUI', '상태창'], ['promptState', 'AI 상태 요약'], ['map', '지도'], ['shops', '상점'], ['shop', '상점'], ['board', '보드'], ['messenger', '메신저'],
   ['questBoard', '의뢰판'], ['party', '편성표'], ['calendar', '달력'], ['scenario', '시나리오'], ['secrets', '비밀'], ['fronts', '무대 뒤'],
-  ['time', '시간'], ['liveChoices', '보조 갈림길'], ['assets', '에셋'], ['vn', 'VN 무대'], ['stream', '라이브 방송'], ['achievements', '업적'], ['papers', '결과 종이'], ['bonds', '관계 단계'], ['checkpoint', '되감기'], ['pools', '후보 풀'], ['suggest', '행동 제안'], ['meta', '제목·지침'],
+  ['time', '시간'], ['liveChoices', '보조 갈림길'], ['assets', '에셋'], ['vn', 'VN 무대'], ['stream', '라이브 방송'], ['achievements', '업적'], ['papers', '결과 종이'], ['bonds', '관계 단계'], ['gazette', '주간 신문'], ['checkpoint', '되감기'], ['pools', '후보 풀'], ['suggest', '행동 제안'], ['meta', '제목·지침'],
   ['schedule', '주간 일정'], ['sheets', '시트'], ['rerollStableRng', '리롤 안정'],
 ];
 function schemaLabel(path, id) {
@@ -18465,6 +18857,7 @@ const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — 옵트�
 const achMod = require('./achieve');   // 업적 (v1.63.0)
 const paperMod = require('./papers');  // 결과 종이 (v1.64.0)
 const bondMod = require('./bond');     // 관계 단계 (v1.67.0)
+const gazMod = require('./gazette');   // 주간 신문 (v1.74.0)
 const questMod = require('./quest');    // 의뢰판 (v1.7.9) — 옵트인
 const vnMod = require('./vn');          // VN 무대 (v1.29.0) — 장소가 바뀐 자리(move_at)만 엔진 몫, 옵트인
 const mapMod = require('./map');        // 지도 (v1.23.0) — 들른 곳 기록, 옵트인
@@ -18598,6 +18991,7 @@ function initState(schema, opts = {}) {
   questMod.ensureQuestBoard(schema, st); // 의뢰판 (v1.7.9)
   if (msgrMod.msgrConfig(schema)) { st.msgr = msgrMod.initMsgr(); msgrMod.syncRooms(schema, st); } // 메신저 (v1.2.0) · 정해 둔 방 (v1.41.0)
   streamMod.ensureStream(schema, st); // 라이브 방송 (v1.42.0) — 켠 봇만
+  gazMod.ensureGazette(schema, st);   // 주간 신문 (v1.74.0) — 켠 봇만
   sheetMod.ensureSheets(schema, st); // 동적 시트 (v1.27.0) — 첫 상태부터 빈 칸
   return st;
 }
@@ -18698,6 +19092,7 @@ function reconcileState(schema, state) {
   achMod.ensureAch(schema, state); // 업적 (v1.63.0) — 켠 봇만
   paperMod.ensurePapers(schema, state); // 결과 종이 (v1.64.0) — 켠 봇만
   bondMod.ensureBonds(schema, state); // 관계 단계 (v1.67.0) — 켠 봇만
+  gazMod.ensureGazette(schema, state); // 주간 신문 (v1.74.0) — 켠 봇만
   const m = (state.meta = state.meta || {});
   m.turn = m.turn ?? 0;
   m.setupDone = m.setupDone ?? false;
@@ -19257,6 +19652,7 @@ function applySets(schema, state, rules, rng, changeLog, source, overlay = null)
 /** 업적 (v1.63.0) — 지금 값으로 이룬 것을 기록하고 보상을 낸다. where = 'send' · 'out' · 'panel'(화면에서 조작한 직후 — 어댑터가 부른다). 반환 = 이번에 이룬 것들 */
 function earn(schema, state, where, changeLog = []) {
   if (state.papers && !isSetupPending(schema, state)) paperMod.sweepPapers(schema, state, where);   // 결과 종이 (v1.64.0) — 조건이 새로 참이 된 것
+  if (state.gazette && !isSetupPending(schema, state)) gazMod.press(schema, state);   // 주간 신문 (v1.74.0) — 새 호가 나올 날인가. 전송 단계에서 나오면 이번 답의 보조 호출이 글을 쓴다
   if (!state.ach || isSetupPending(schema, state)) return [];
   const got = achMod.sweep(schema, state, where);
   for (const g of got) applySets(schema, state, g.effects, null, changeLog, `ach:${g.id}`);
@@ -20108,6 +20504,9 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
     state.stream.out = [];
   }
 
+  // 3.921 주간 신문 (v1.74.0) — 이번 주 신문이 왔다는 것과 1면 제목. 글은 안 싣는다
+  if (state.gazette && !isSetupPending(schema, state)) { const gLine = gazMod.mainLine(schema, state); if (gLine) lines.push(gLine); }
+
   // 3.93 교전 중 상시 줄 (v1.6.0) — 교전이 열려 있는데 이번 전송에 라운드가 안 굴려졌으면.
   // 유저가 자기 구도를 쓰는 턴이다: 게이지는 그대로, 모델이 혼자 결착을 내지 못하게 막는다.
   // ⚔ 없이 너무 오래 가면(idleTurns) 정리한다 — 상시 줄이 영영 남아 "교전 중"을 우기는 사고 방지.
@@ -20481,7 +20880,7 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
 }
 
 // ── ② 응답 단계 (afterRequest/output) ────────────────────────
-function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, stream = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null } = {}) {
+function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, stream = null, gazette = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null } = {}) {
   const state = reconcileState(schema, clone(sendState));
   const changeLog = [];
   const firedEvents = [];
@@ -20883,6 +21282,8 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   if (state.bonds && !isSetupPending(schema, state)) { const card = bondMod.endScene(schema, state, changeLog); if (card && state.papers) state.papers.now = [...state.papers.now, { ...card, p: 1 }].slice(-paperMod.CAPS.NOW); }
 
   if (state.papers && !isSetupPending(schema, state)) paperMod.takeLetters(schema, state, pinText);   // 손편지 (v1.73.0) — 이번 답에서 거둔다. 새 부탁(아래 earn)보다 먼저
+
+  if (state.gazette && !isSetupPending(schema, state)) gazMod.take(schema, state, gazette);   // 주간 신문 (v1.74.0) — 이번 보조 답의 원고. 새 호(아래 earn)보다 먼저
 
   // 8.946 업적 (v1.63.0) — 되감기보다 먼저. 되감기면 변수가 되돌아가 「처음 쓰러졌다」 같은 것을 못 본다. 이번 글의 마지막 쪽에 뜬다
   for (const a of earn(schema, state, 'out', changeLog)) firedEvents.push(`ach:${a.id}`);
@@ -21690,6 +22091,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     (!opts.allowAll && state) ? (msgrMod.auxSpec(schema, state, makeLookup) || null) : null,
     // 라이브 방송 (v1.42.0, 옵트인) — 방송 중인 턴만 채팅을 얹는다
     (!opts.allowAll && state) ? (streamMod.auxSpec(schema, state) || null) : null,
+    // 주간 신문 (v1.74.0, 옵트인) — 새 호가 원고를 기다리는 답에만 얹는다
+    (!opts.allowAll && state) ? (gazMod.auxSpec(schema, state) || null) : null,
     // 의뢰판 (v1.7.9, 옵트인) — 첫 게시·보충(minOffers 아래 + refillEvery)만 얹는다
     (!opts.allowAll && state) ? (questMod.auxSpec(schema, state, makeLookup) || null) : null,
     // 보조 갈림길 (v1.8.0, 옵트인) — 전송 단계 추첨·이벤트 트리거로 깃발이 선 턴만 얹는다 (평턴 비용 0)
@@ -21776,6 +22179,7 @@ function auxHasWork(schema, state = null, narrative = null) {
   if (shopMod.shopConfig(schema)) return true;   // 상점 첫 입고가 얹혀 간다 (v0.96)
   if (msgrMod.msgrConfig(schema)) return true;   // 메신저 선톡이 얹혀 간다 (v1.2.0)
   if (streamMod.streamConfig(schema) && (!state || streamMod.isLive(schema, state))) return true;   // 라이브 채팅이 얹혀 간다 (v1.42.0)
+  if (state ? gazMod.auxSpec(schema, state) : gazMod.gazetteConfig(schema)) return true;   // 신문 원고가 얹혀 간다 (v1.74.0)
   if (questMod.questConfig(schema)) return true;  // 의뢰판 게시가 얹혀 간다 (v1.7.9)
   // 동적 시트 일단락 신호 (v1.27.0) — 메모만으론 안 부른다(얹힘 전용). 시트가 실린 턴에만(물을 시트가 없으면 헛호출), 상태를 모르면 있다고 본다
   if (sheetMod.sheetsConfig(schema)?.moment && (!state || sheetMod.auxAsk(schema, state))) return true;
@@ -22125,7 +22529,7 @@ function parseAuxResponse(text) {
   const obj = extractJsonObject(text, 'changes');
   if (!obj) return null;
   // (함수 안에 두는 이유: test-parse가 이 함수를 단독 추출해 평가한다)
-  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at', 'faces'];
+  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'gazette', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at', 'faces'];
   // (v1.14.5) 아는 최상위 키가 하나도 없는 객체({"delta":…})는 형식 위반 — "변화 없음"으로 삼키면 어댑터의 재시도 기회를 잃는다
   if (!KNOWN_AUX_KEYS.some((k) => k in obj)) return null;
   const changes = (obj.changes && typeof obj.changes === 'object' && !Array.isArray(obj.changes)) ? { ...obj.changes } : {};
@@ -22153,6 +22557,7 @@ function parseAuxResponse(text) {
     choices: (obj.choices && typeof obj.choices === 'object') ? obj.choices : null, // 보조 갈림길 (v1.8.0) — 정제는 choice 모듈이
     msgr,  // 메신저 선톡 (v1.2.0) — 정제는 messenger 모듈이
     stream: (obj.stream && typeof obj.stream === 'object') ? obj.stream : null,  // 라이브 채팅 (v1.42.0) — 정제는 stream 모듈이
+    gazette: (obj.gazette && typeof obj.gazette === 'object') ? obj.gazette : null,  // 주간 신문 원고 (v1.74.0) — 정제는 gazette 모듈이
     // 하루 넘김 신고 (v1.7.0) — 참인 값만 받는다. 'true'·1처럼 헐겁게 쓰는 보조 모델이 잦아
     // 세 형태를 다 참으로 친다. 정산은 dayClose 액션의 effects가 (여기선 신고만).
     dayPassed: dayRaw === true || dayRaw === 'true' || dayRaw === 1,
@@ -23506,6 +23911,7 @@ class SimSession {
       quests: parsed.quests ?? null, // 의뢰판 게시 (v1.7.9) — 같은 응답에 실려 온다
       choices: parsed.choices ?? null, // 보조 갈림길 (v1.8.0) — 부탁한 턴에만 실려 온다
       msgr: parsed.msgr ?? null,   // 메신저 선톡 (v1.2.0) — 같은 응답에 실려 온다
+      gazette: parsed.gazette ?? null, // 주간 신문 원고 (v1.74.0) — 새 호가 나온 답에만 실려 온다
       stream: parsed.stream ?? null, // 라이브 채팅 (v1.42.0) — 방송 중인 턴에만 실려 온다
       dayPassed: parsed.dayPassed === true, // 하루 넘김 신고 (v1.7.0) — dayClose 액션을 대신 돌린다
       clock: parsed.clock ?? null,          // 시각 보고 (v1.19.0) — 장면이 끝난 시각. 빼기는 엔진이
@@ -25695,6 +26101,10 @@ const SEEDS = {
   'bonds.stage': () => ({ name: '새 단계' }),
   'bonds.person': (s, l) => ({ id: freeId(l.map((x) => x?.id), 'who'), name: `새 사람 ${l.length + 1}`, value: '', stage: '' }),
   'papers.row': () => ({ label: '항목', value: '0' }),
+  'gazette.column': () => ({ title: '새 꼭지', ask: '무엇을 쓸지 적어요' }),
+  'gazette.board': () => ({ title: '새 표', rows: [{ label: '항목', value: '0' }] }),
+  'gazette.row': () => ({ label: '항목', value: '0' }),
+  'gazette.photo': (s, l) => ({ name: `새 사진 ${l.length + 1}`, img: 'bg' }),
   'papers.bar': () => ({ label: '이번', have: '0' }),
   'papers.word': () => ({ text: '확인' }),
   'papers.face': () => ({ img: '', x: 50, y: 22 }),
@@ -25932,6 +26342,7 @@ const { achRefs } = require('./achieve');   // 업적 (v1.63.0) — 변수 쓰�
 const { calRefs } = require('./calendar');   // 한 해의 날 (v1.65.0) — 변수 쓰임
 const { paperRefs } = require('./papers');   // 결과 종이 (v1.64.0) — 변수 쓰임
 const { bondRefs } = require('./bond');   // 관계 단계 (v1.67.0) — 변수 쓰임
+const { gazetteRefs } = require('./gazette');   // 주간 신문 (v1.74.0) — 변수 쓰임
 const mapMod = require('./map');       // 지도 (v1.23.0) — 미리보기 그림·기본 모양 (패널과 같은 한 벌)
 
 // 편집기 크롬 CSS — v1.7.13: 커뮤니티 UI 개조본(v1.0.7 기준, 그래파이트·얇은 선·파란 강조·반응형)의 CSS 층을 이식.
@@ -30091,7 +30502,7 @@ const FEATURE_MAP = [
     need: '수락한 의뢰가 들어갈 목록(list 변수)', on: (s) => fmObj(s.questBoard),
     words: /의뢰|퀘스트|일감|\bquests?\b/i, rules: SCHEMA_QUEST_RULES },
   { id: 'map', name: '지도', keys: ['map'], where: '[지도] 탭',
-    what: '좌표 위 장소·구역·이정표 지도나 노선도 — 현재 위치, 안개를 켜면 가 본 만큼 채워짐, 여러 장(도시·던전 층…)과 문',
+    what: '좌표 위 장소·구역·이정표 지도나 노선도 — 현재 위치, 안개를 켜면 가 본 만큼 채워짐, 여러 장과 문',
     need: '현재 위치 변수(enum 추천)', on: (s) => fmObj(s.map),
     words: /지도|약도|안개|노선|\bmap\b/i, rules: SCHEMA_MAP_RULES },
   { id: 'party', name: '편성표', keys: ['party'], where: '[편성표] 탭',
@@ -30105,7 +30516,7 @@ const FEATURE_MAP = [
     what: '중심 이야기를 막 단위로 — 조건 해금, 숨은 글은 그 막까지 프롬프트에 안 감',
     on: (s) => fmN(s.scenario?.acts) > 0, words: /시나리오|기승전결|\bscenario\b/i, rules: SCHEMA_SCENARIO_RULES },
   { id: 'sheets', name: '시트', keys: ['sheets'], where: '[시트] 탭',
-    what: '마커(⟦시트:이름⟧)를 단 카드 설명·로어북·페르소나에 채팅마다 "지금 달라진 점" 칸 — 정한 때만 보조가 고치고 원본은 안 바뀐다',
+    what: '마커(⟦시트:이름⟧)를 단 카드 설명·로어북·페르소나에 채팅마다 "지금 달라진 점" 칸 — 원본은 그대로',
     on: (s) => fmObj(s.sheets), words: /캐릭터\s?시트|시트\s?갱신|달라진\s?점|⟦시트|\bsheets?\b/i },
   { id: 'secrets', name: '비밀', keys: ['secrets'], where: '[비밀] 탭',
     what: '밝혀지기 전엔 모델이 몰라야 하는 것 — 조건이 열릴 때까지 프롬프트에서 뺌',
@@ -30127,7 +30538,7 @@ const FEATURE_MAP = [
     on: (s) => fmN(s.pools) > 0 },
   // 라이브 방송(v1.42.0 stream)도 같은 자리라 이 줄에 얹는다 — 지도의 5KB 상한. 규격과 낱말은 방송 것이다
   { id: 'assets', name: '에셋 팩·VN 무대·라이브 방송', keys: ['assets', 'vn', 'stream'], where: '[에셋 관리자]',
-    what: '장면에 맞는 그림 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·.2), 번호 없이 부르면 무작위',
+    what: '장면에 맞는 그림 싣기 — 여러 장이면 이름 끝 번호(이름.1·.2), 번호 없이 부르면 무작위',
     on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) || (fmObj(s.stream) && s.stream.on === true),
     words: /생방송|라이브\s?방송|방송\s?(?:화면|기능|채팅|목표)|스트리밍|도네|슈퍼챗|후원\s?(?:연출|목표|표)|\bstreams?\b/i, rules: SCHEMA_STREAM_RULES },
   { id: 'achievements', name: '업적', keys: ['achievements'], where: '[업적] 탭',
@@ -30139,6 +30550,9 @@ const FEATURE_MAP = [
   { id: 'bonds', name: '관계 단계', keys: ['bonds'], where: '[관계] 탭',
     what: '친밀도를 단계로', on: (s) => fmObj(s.bonds) && s.bonds.on === true,
     words: /친밀도|호감도|관계\s?(단계|도)|애정도|인연|\bbonds?\b|\baffection\b/i, rules: specOf('bonds') },
+  { id: 'gazette', name: '주간 신문', keys: ['gazette'], where: '[신문] 탭',
+    what: '요일마다 오는 신문', on: (s) => fmObj(s.gazette) && s.gazette.on === true,
+    words: /신문|소식지|주간지|\bgazettes?\b|\bnewspapers?\b/i, rules: specOf('gazette') },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
     what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
   { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
@@ -30176,7 +30590,7 @@ function featureMapLines(schema = null) {
 // ── 맡길 일 (v1.57.0) — 패치로 못 고치는 기능은 그 기능의 AI 창구가 만든다. 전엔 답이 "[에셋 관리자]에서 손으로 고쳐 주세요"로 끝나서,
 // 가이드대로 "rose는 로제야"라고 부탁한 사람이 거기서 멈췄다 (2026-12-25 실기). 열쇠는 TAB_SLICES의 것
 const ASK_TABS = { vn: 'VN 무대', stream: '라이브 방송', map: '지도', shop: '상점', board: '보드', msgr: '메신저', quest: '의뢰판', party: '편성표 · 태블릿', calendar: '달력 · 주간 일정',
-  scenario: '시나리오', secrets: '비밀', fronts: '무대 뒤', time: '시간 체계', status: '상태창 항목', start: '시작 화면', ach: '업적', papers: '결과창', bonds: '관계 단계', rules: '매 턴 정산 · 보조 갈림길', presets: '시작 프리셋' };
+  scenario: '시나리오', secrets: '비밀', fronts: '무대 뒤', time: '시간 체계', status: '상태창 항목', start: '시작 화면', ach: '업적', papers: '결과창', bonds: '관계 단계', gazette: '주간 신문', rules: '매 턴 정산 · 보조 갈림길', presets: '시작 프리셋' };
 const askTabList = () => Object.entries(ASK_TABS).map(([k, n]) => `\`${k}\`(${n})`).join(' ');
 /** 맡길 일을 믿지 않는다 — 있는 창구만, 한 창구에 하나, 다섯까지. 모델이 스키마 키(messenger)로 적은 것도 받아 준다 */
 function sanitizeAsks(list) {
@@ -30247,7 +30661,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '',
     '## 출력 형식',
     '- **JSON 하나만** 출력하세요. 코드펜스 바깥에 설명을 덧붙이지 마세요.',
-    '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup` + 필요한 것만 골라서: `time`(날짜 · 시각), `checks`(주사위 판정), `shop`·`shops`(사고팔기), `board`(게시판), `messenger`(문자 · 편지 · 톡방), `questBoard`(의뢰), `map`(지도), `party`(편성표 · **태블릿**), `calendar`(달력), `schedule`(주간 일정 · 빨리 가기), `scenario`(막), `secrets`(비밀), `fronts`(무대 뒤 세력), `assets`(글 속 그림), `vn`(그림 무대), `stream`(라이브 방송), `achievements`(업적), `bonds`(관계 단계), `liveChoices` · `pools` · `checkpoint` · `suggest`',
+    '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup` + 필요한 것만 골라서: `time`(날짜 · 시각), `checks`(주사위 판정), `shop`·`shops`(사고팔기), `board`(게시판), `messenger`(문자 · 편지 · 톡방), `questBoard`(의뢰), `map`(지도), `party`(편성표 · **태블릿**), `calendar`(달력), `schedule`(주간 일정 · 빨리 가기), `scenario`(막), `secrets`(비밀), `fronts`(무대 뒤 세력), `assets`(글 속 그림), `vn`(그림 무대), `stream`(라이브 방송), `achievements`(업적), `bonds`(관계 단계), `gazette`(주간 신문), `liveChoices` · `pools` · `checkpoint` · `suggest`',
     '- 부탁받았지만 넣지 못한 것(그림 이름을 몰라서 뺀 그림 팩 등)이 있으면 최상위 `note`에 한두 문장으로 적으세요 — 사용자에게 그대로 보이고, 설치본에는 안 들어갑니다. 말없이 빼지 마세요.',
     '- **부탁받지 않은 기능은 넣지 마세요.** 있어야 할 것 같으면 만들기 전에 한 줄로 권하세요 — 기능이 많을수록 처음 하는 사람이 헤맵니다.',
     '- 화면에 보이고 AI가 아는 변수는 8~16개가 적당합니다. 너무 많으면 플레이어도 모델도 못 따라갑니다. 장부용(`quiet: true`)과 `skip_min` 같은 입구는 세지 않아도 됩니다.',
@@ -30299,7 +30713,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '',
     ...(validateSchema.spec ? [`> 아래 예제들에 대해: ${validateSchema.spec.EXAMPLE_NOTE}`, ''] : []),
     // 대화에서는 업적 · 결과 종이 · 관계 단계의 규격을 그 이야기가 나왔을 때만 (v1.67.0) — 빈 봇의 대화마다 12KB가 나간다. 만들 때([정리해서 반영] · 복붙)는 늘 다 싣는다
-    ...['close', 'tablet', 'schedule', 'assets', 'vn', 'start', 'achievements', 'papers', 'bonds'].filter((id) => !gen?.chat || !['achievements', 'papers', 'bonds'].includes(id) || FEATURE_MAP.find((f) => f.id === id).words.test(String(gen.talk || ''))).flatMap((id) => [`## ${specTitle(id)} — 이런 화면이 필요한 봇이면 (선택)`, ...specOf(id), '']),
+    ...['close', 'tablet', 'schedule', 'assets', 'vn', 'start', 'achievements', 'papers', 'bonds', 'gazette'].filter((id) => !gen?.chat || !['achievements', 'papers', 'bonds', 'gazette'].includes(id) || FEATURE_MAP.find((f) => f.id === id).words.test(String(gen.talk || ''))).flatMap((id) => [`## ${specTitle(id)} — 이런 화면이 필요한 봇이면 (선택)`, ...specOf(id), '']),
     '## 시나리오(scenario) — 중심 이야기를 막 단위로 끌고 가는 봇이면 (선택)',
     ...SCHEMA_SCENARIO_RULES,
     '',
@@ -30531,6 +30945,7 @@ function featureDigestLines(s) {
   if (fmObj(s.stream) && s.stream.on === true) lines.push(`- **라이브 방송**: ${brief(s.stream)}${held(s.stream.send?.give?.var, s.stream.send?.give?.into)}`);
   if (fmObj(s.papers) && s.papers.on === true) lines.push(`- **결과 종이**: ${brief({ items: fmN(s.papers.items), after: (s.papers.items || []).flatMap((x) => x?.after || []).slice(0, 20).join(',') })} — 종이가 읽는 변수 **remove 금지**`);
   if (fmObj(s.bonds) && s.bonds.on === true) lines.push(`- **관계 단계**: ${brief({ stages: (s.bonds.stages || []).map((x) => x?.name).filter(Boolean).join(','), people: (s.bonds.people || []).map((x) => `${x?.name}(${x?.value} · ${x?.stage})`).slice(0, 20).join(','), perDay: s.bonds.perDay })} — 값과 단계 변수 **remove 금지**`);
+  if (fmObj(s.gazette) && s.gazette.on === true) lines.push(`- **주간 신문**: ${brief({ name: s.gazette.name, day: s.gazette.day, key: s.gazette.key, when: s.gazette.when, columns: (s.gazette.columns || []).map((x) => x?.title).filter(Boolean).join(','), boards: (s.gazette.boards || []).map((x) => x?.title).filter(Boolean).join(',') })} — 표와 사실이 읽는 변수 **remove 금지**`);
   if (fmObj(s.achievements) && s.achievements.on === true) lines.push(`- **업적**: ${brief({ mode: s.achievements.mode, items: fmN(s.achievements.items), names: (s.achievements.items || []).map((x) => x?.name).filter(Boolean).slice(0, 30).join(',') })} — 조건이 읽는 변수 **remove 금지**`);
   if (fmObj(s.questBoard)) lines.push(`- **의뢰판**: ${brief(s.questBoard)}${held(s.questBoard.listVar)}`);
   if (fmObj(s.map)) {
@@ -31297,6 +31712,7 @@ function varReferenceIndex(schema) {
   streamRefs(schema.stream, { ex: (e, what) => ex(e, '라이브 방송', what), tpl: (t, what) => tpl(t, '라이브 방송', what), set: (id, what) => add(id, '라이브 방송', what) });
   paperRefs(schema.papers, { ex: (e, what) => ex(e, '결과 종이', what), tpl: (t, what) => tpl(t, '결과 종이', what) });
   bondRefs(schema.bonds, { ex: (e, what) => ex(e, '관계 단계', what), tpl: (t, what) => tpl(t, '관계 단계', what), set: (id, what) => add(id, '관계 단계', what) });
+  gazetteRefs(schema.gazette, { ex: (e, what) => ex(e, '주간 신문', what), tpl: (t, what) => tpl(t, '주간 신문', what) });
   achRefs(schema.achievements, { ex: (e, what) => ex(e, '업적', what), tpl: (t, what) => tpl(t, '업적', what), set: (id, what) => add(id, '업적', what) });
   if (schema.messenger) {
     add(schema.messenger.contactsVar, '메신저', '연락처 목록');
@@ -31704,6 +32120,11 @@ function planVarPurge(schema0, rootIds) {
     bondRefs(schema.bonds, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
     for (const what of used) block('관계 단계', what);
   }
+  if (schema.gazette && typeof schema.gazette === 'object') {   // 주간 신문 (v1.74.0)
+    const used = new Set();
+    gazetteRefs(schema.gazette, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); } });
+    for (const what of used) block('주간 신문', what);
+  }
   if (schema.achievements && typeof schema.achievements === 'object') {   // 업적 (v1.63.0) — 조건이 빠진 업적은 영영 못 이룬다. 먼저 고치게 막는다
     const used = new Set();
     achRefs(schema.achievements, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
@@ -31860,6 +32281,7 @@ const TAB_SLICES = {
   ach: { keys: ['achievements'], label: '업적' },
   papers: { keys: ['papers'], label: '결과창' },   // 결과 종이 (v1.64.0)
   bonds: { keys: ['bonds'], label: '관계' },   // 관계 단계 (v1.67.0)
+  gazette: { keys: ['gazette'], label: '신문' },   // 주간 신문 (v1.74.0)
   // 시작 화면 (v1.52.0) — statusUI에서 이 네 칸만. one = 배열이 아니라 값 하나, part = [상태창]과 절을 나눠 쥔다(서로의 칸은 안 건드린다)
   start: { keys: ['statusUI'], sub: 'startTemplate', subOpt: ['startText', 'start', 'panels'], one: true, part: true, label: '시작 화면' },
 };
@@ -31889,6 +32311,7 @@ const TAB_WANT_PH = {
   ach: '예: 처음 해 본 일 다섯, 가게 성장 여섯, 숨은 것 셋 — 빚을 다 갚는 것이 최고 등급',
   papers: '예: 일요일 정산 단추를 누르면 영수증 — 수입 · 지출 · 순이익, 흑자면 빨간 도장',
   bonds: '예: 다섯 단계 — 낯섦 · 친숙 · 친애 · 연모 · 상애. 앤은 무뚝뚝하게, 벨은 응석받이로',
+  gazette: '예: 항구 마을의 월요일 신문 — 배와 날씨, 이웃 자랑. 생선값과 한 주 날씨는 표로, 독자 편지 꼭지',
   stream: '예: 앤이 저녁마다 방송 — 시청자는 단골 위주 반말, 나는 운영자로 채팅만',
   start: '예: 난이도 셋과 첫 인물을 고르고 시작 — 따뜻한 나무 간판 느낌',
 };
@@ -31932,6 +32355,7 @@ function tabItemCounts(schema, tabKey) {
   else if (tabKey === 'ach') push('achievements.items', schema.achievements?.items);
   else if (tabKey === 'papers') push('papers.items', schema.papers?.items);
   else if (tabKey === 'bonds') push('bonds.people', schema.bonds?.people);
+  else if (tabKey === 'gazette') { push('gazette.columns', schema.gazette?.columns); push('gazette.boards', schema.gazette?.boards); }
   else if (tabKey === 'start') { if (schema.statusUI?.startTemplate) out.push(['startTemplate', 1]); }
   else if (tabKey === 'scenario') push('scenario.acts', schema.scenario?.acts);
   else if (tabKey === 'secrets') {
@@ -32187,6 +32611,10 @@ function tabItemIds(schema, tabKey) {
   } else if (tabKey === 'bonds') {
     add('단계', schema.bonds?.stages, 'name');
     add('사람', schema.bonds?.people, 'name');
+  } else if (tabKey === 'gazette') {
+    add('꼭지', schema.gazette?.columns, 'title');
+    add('표', schema.gazette?.boards, 'title');
+    add('사진', schema.gazette?.photos, 'name');
   } else if (tabKey === 'ach') {
     add('업적', schema.achievements?.items, 'name');
     if (schema.achievements?.rewards) out.push('등급 보상');
@@ -32676,6 +33104,8 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
     body.push(`## ${specTitle('papers')}`, ...specOf('papers'), '');
   } else if (tabKey === 'bonds') {   // v1.67.0
     body.push(`## ${specTitle('bonds')}`, ...specOf('bonds'), '', '⚠ 이 창구는 bonds만 다룹니다. 사람마다의 친밀도 · 단계 변수와 updater.allow는 [관계] 탭의 [사람 더하기]가 만들어 둔 것을 쓰세요 — 아래의 변수 목록에 없는 이름은 쓰지 마세요.', '');
+  } else if (tabKey === 'gazette') {   // v1.74.0
+    body.push(`## ${specTitle('gazette')}`, ...specOf('gazette'), '');
   } else if (tabKey === 'ach') {   // v1.63.0
     body.push(`## ${specTitle('achievements')}`, ...specOf('achievements'), '', '## ⚠ 이미 있는 업적의 `id`는 그대로 두세요 — 이룬 기록이 그 이름으로 남아 있습니다', '');
   } else if (tabKey === 'vn' || tabKey === 'stream' || tabKey === 'start') {   // v1.52.0 — 전엔 AI 창구가 없던 셋
@@ -33611,7 +34041,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   // 3층(심층 편집)의 탭들 — 진단은 1층(AI에게 맡기기 곁)으로, JSON은 2층(독립 작업대)으로 올라갔다
   const TABS = [
-    ['vars', '변수'], ['commands', '명령'], ['status', '상태창'], ['party', '편성표'], ['calendar', '달력'], ['board', '보드'], ['msgr', '메신저'], ['shop', '상점'], ['quest', '의뢰판'], ['map', '지도'], ['ach', '업적'], ['papers', '결과창'], ['bonds', '관계'], ['rules', '규칙·이벤트'], ['scenario', '시나리오'], ['secrets', '비밀'], ['sheets', '시트'], ['fronts', '무대 뒤'],
+    ['vars', '변수'], ['commands', '명령'], ['status', '상태창'], ['party', '편성표'], ['calendar', '달력'], ['board', '보드'], ['msgr', '메신저'], ['shop', '상점'], ['quest', '의뢰판'], ['map', '지도'], ['ach', '업적'], ['papers', '결과창'], ['bonds', '관계'], ['gazette', '신문'], ['rules', '규칙·이벤트'], ['scenario', '시나리오'], ['secrets', '비밀'], ['sheets', '시트'], ['fronts', '무대 뒤'],
     ['actions', '액션'], ['checks', '판정'], ['time', '시간'], ['setup', '새 시작'], ['ai', 'AI 설정'],
   ];
 
@@ -34267,7 +34697,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // 탭 내비 묶음 (v1.7.13 개조본 이식) — 메신저·의뢰판은 우리 쪽 탭.
   // v1.9.0: 기본 → 진행 → 세계 순. 세계 묶음은 전부 선택 모듈인데 필수 흐름(변수 → 규칙) 한가운데 앉아 있어서
   // 처음 만드는 사람이 [규칙·이벤트]를 못 보고 규칙을 변수 설명에 적었다 (실기 제보 — 얼추 돌다가 정산에서 깨짐).
-  const TAB_GROUPS = [['기본', ['vars', 'commands', 'status']], ['진행', ['rules', 'scenario', 'secrets', 'sheets', 'fronts', 'actions', 'checks', 'time', 'setup']], ['세계', ['party', 'calendar', 'board', 'msgr', 'shop', 'quest', 'map', 'ach', 'papers', 'bonds']], ['자동화', ['ai']]];
+  const TAB_GROUPS = [['기본', ['vars', 'commands', 'status']], ['진행', ['rules', 'scenario', 'secrets', 'sheets', 'fronts', 'actions', 'checks', 'time', 'setup']], ['세계', ['party', 'calendar', 'board', 'msgr', 'shop', 'quest', 'map', 'ach', 'papers', 'bonds', 'gazette']], ['자동화', ['ai']]];
   // 만드는 순서 띠 (v1.9.0) — 3층 머리에. 처음 설치 순서(1층)와 같은 모양으로 "변수 → AI 설정 → 규칙 → 상태창"
   const DEEP_FLOW = [
     ['vars', '① 변수', '추적할 값을 만들어요 — 설명(desc)에는 뜻만, 언제 어떻게 바뀌는지는 ③에'],
@@ -35073,7 +35503,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ['scenario', 'scenario', true], ['checkpoint', 'scenario', true], // 되감기 카드 (v1.11.0)
     ['secrets', 'secrets', true], ['fronts', 'fronts', true], ['sheets', 'sheets'],
     ['party', 'party'], ['calendar', 'calendar'], ['schedule', 'calendar'], ['time', 'time'], ['board', 'board'], ['messenger', 'msgr'],
-    ['shop', 'shop'], ['shops', 'shop'], ['questBoard', 'quest'], ['map', 'map'], ['achievements', 'ach', true], ['papers', 'papers', true], ['bonds', 'bonds', true],
+    ['shop', 'shop'], ['shops', 'shop'], ['questBoard', 'quest'], ['map', 'map'], ['achievements', 'ach', true], ['papers', 'papers', true], ['bonds', 'bonds', true], ['gazette', 'gazette', true],
     // 상태창은 v0.62부터 슬라이스가 생겨 [내보내기]로 다시 만들 수 있다.
     // promptState(AI에게 가는 상태 요약)는 같은 슬라이스가 아니라 따로 안내한다.
     ['statusUI', 'status', true], ['promptState', 'ai'], ['updater', 'ai'], ['suggest', 'ai'],
@@ -37946,6 +38376,45 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       section('3', '둘만의 장면', '가득 찬 사람의 단추를 누르면 다음 입력이 그 장면이 돼요. 답이 끝나면 단계가 오르고 카드가 떠요.', form(['scene', 'ready', 'sound', 'mark']), bondPreview(A)),
       section('4', '이름과 머리말', '앱에 보일 이름과 AI에게 갈 머리말을 정해요.', form(['label', 'icon', 'guide'])), aiFold('AI로 관계 단계 만들기', 'bonds'));
     return wrap;
+  }
+
+  // 📰 주간 신문 (v1.74.0) — 칸은 칸 표(fields.js)가 그리고, 여기는 순서와 미리 보기만
+  function tabGazette() {
+    const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o), A = isObj(schema.gazette) ? schema.gazette : null, on = A?.on === true, wrap = h('div', { class: 'sce-board-editor' });
+    const section = (n, title, copy, ...kids) => h('section', { class: 'sce-board-section' }, h('div', { class: 'sce-board-section-head' }, h('div', { class: 'sce-board-step' }, n), h('div', { class: 'sce-board-section-title' }, title), h('div', { class: 'sce-board-section-copy' }, copy)), h('div', { class: 'sce-board-section-body' }, ...kids));
+    wrap.appendChild(h('header', { class: 'sce-board-head' }, h('div', {}, h('h3', {}, '신문'), h('p', {}, '정해 둔 요일 아침마다 작은 신문이 한 호씩 와요. 시세나 날씨 같은 표는 시스템이 찍고, 기사는 보조 AI가 써요. 부르는 횟수는 늘지 않아요.')),
+      on ? h('div', { class: 'sce-board-summary' }, h('span', {}, `꼭지 ${(A.columns || []).length}개`), h('span', {}, `표 ${(A.boards || []).length}개`)) : null));
+    const time = timeConfig(schema);
+    const check = bindCheck(on, (x) => { if (x) schema.gazette = { ...(A || {}), on: true, ...(A?.day == null && A?.key == null ? (time ? { day: time.weekdays[0] } : { key: '0' }) : {}) }; else if (Object.keys(A || {}).some((k) => !['on', 'day', 'key'].includes(k))) A.on = false; else delete schema.gazette; rerender(); }, '주간 신문 켜기');
+    check.setAttribute('data-field', 'gazette.on');
+    wrap.appendChild(check);
+    if (!on) { wrap.appendChild(aiFold('AI로 신문 만들기', 'gazette')); return wrap; }
+    const cell = forms.root(A), form = (only) => forms.form('gazette', cell, '$.gazette', { only });
+    if (schema.party?.nav !== 'apps') wrap.appendChild(h('p', { class: 'sce-hint' }, '신문은 태블릿 안에서 펼쳐요. [편성표] 탭에서 보기 방식을 태블릿으로 바꿔 주세요.'));
+    else if (!(schema.party.tabs || []).some((t) => t?.panel === 'gazette')) wrap.appendChild(h('div', { class: 'sce-row' }, h('button', { type: 'button', class: 'sce-btn', onclick: () => {
+      const used = new Set((schema.party.tabs || []).map((t) => t?.id)); let id = 'paper', n = 2; while (used.has(id)) id = `paper${n++}`;
+      (schema.party.tabs ??= []).push({ id, label: '신문', icon: '📰', panel: 'gazette' }); rerender();
+    } }, '태블릿에 신문 앱 두기'), h('span', { class: 'sce-hint' }, '아직 신문을 펼칠 앱이 없어요.')));
+    wrap.append(
+      section('1', '제호와 나오는 날', '신문 이름과 언제 오는지를 정해요. 구독했을 때만 오게 하려면 받아 보는 조건에 그 변수를 적어요.', form(['name', 'motto', 'by', 'day', 'key', 'when']), gazettePreview(A)),
+      section('2', '편집국', '어떤 신문인지, 무엇을 다루는지 적어요. 다뤄 볼 거리가 많을수록 덜 되풀이돼요. 쓸 수 있는 사실에는 공개해도 되는 것만 적어요.', form(['desk', 'topics', 'facts'])),
+      section('3', '표와 꼭지', '표는 그날 값으로 찍혀요. 꼭지는 늘 싣거나 한 호씩 돌아가며 실어요.', form(['boards', 'columns'])),
+      section('4', '사진 · 분량 · 보관', '1면 사진 후보와 기사 수, 모아 둘 호 수를 정해요.', form(['photos', 'briefs', 'ads', 'keep', 'tell'])), aiFold('AI로 신문 만들기', 'gazette'));
+    return wrap;
+  }
+  /** ▶ 신문 미리 보기 — 표는 지금 값으로, 글은 보기로 */
+  function gazettePreview(A) {
+    const M = require('./gazette'), V = require('./gazetteview'), stage = h('div', { class: 'sce-ach-stage sce-gz-stage', hidden: '' }), box = h('div', { class: 'sce-fx-try', 'data-field': 'gazette.try' }, h('div', { class: 'sce-label' }, '▶ 신문 미리 보기'));
+    let open = false;
+    box.append(h('div', { class: 'sce-row' }, h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: async () => {
+      open = !open;
+      if (!open) { stage.innerHTML = ''; stage.hidden = true; return; }
+      let html = '';
+      try { html = V.paperHtml(M.sampleView(schema)); } catch (e) { html = `<p>${String(e.message).replace(/</g, '&lt;')}</p>`; }
+      stage.innerHTML = `<style>${V.PANEL_CSS.replaceAll('#sc-game ', '.sce-gz-stage ')}.sce-gz-stage{max-height:70vh;overflow:auto;padding:10px;background:#101828}</style>${html}`; stage.hidden = false; stage.removeAttribute?.('hidden');
+      for (const fig of stage.querySelectorAll?.('[data-gz-pic]') || []) if (typeof opts.assetUrl === 'function') try { const url = String(await opts.assetUrl(fig.getAttribute('data-gz-pic')) || ''); if (url) { fig.querySelector('img').src = url; fig.classList.add('gz-on'); } } catch { /* 사진 없이 */ }
+    } }, '펼치기 · 접기')), stage);
+    return box;
   }
 
   /** ▶ 카드 미리 보기 — 첫 사람으로, 단계마다 */
@@ -44785,7 +45254,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return groups;
   }
 
-  const tabViews = () => ({ vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, ach: tabAch, papers: tabPapers, bonds: tabBonds, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
+  const tabViews = () => ({ vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, ach: tabAch, papers: tabPapers, bonds: tabBonds, gazette: tabGazette, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
       checks: tabChecks, time: tabTime, setup: tabSetup, ai: tabAi });
   // 심층 편집 몸통 — 폭 상한을 **여기 한 곳에서** 건다.
   // 블록마다 숫자를 박던 방식이라 820·960·1040·680이 섞여 한 탭 안에서 오른쪽 끝이
@@ -50135,6 +50604,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
   const achMod = SimCore.require('achieve'), achView = SimCore.require('achview');   // 🏅 업적 (v1.63.0) — 규칙 · 그림
   const letterMod = SimCore.require('letters');   // 💌 손편지 (v1.73.0)
+  const gazMod = SimCore.require('gazette'), gazView = SimCore.require('gazetteview');   // 📰 주간 신문 (v1.74.0) — 규칙 · 그림
   const paperMod = SimCore.require('papers'), paperView = SimCore.require('paperview');   // 🧾 결과 종이 (v1.64.0) — 규칙 · 그림
   const bondMod = SimCore.require('bond'), bondView = SimCore.require('bondview');   // 💞 관계 단계 (v1.67.0) — 규칙 · 그림
   const streamMod = SimCore.require('stream'), castView = SimCore.require('streamview');   // 🔴 라이브 방송 (v1.42.0) — 규칙 · 그림
@@ -51833,6 +52303,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   let questBusy = false;
   let achBorn = null;   // 업적 (v1.63.0): 방금 온 답 { p: 채팅의 저장소, n } — 그 글에서만 뜬다. 채팅을 떠나거나 새로 고치면 지난 것이 또 터지지 않게 비운다. ⚠ 첫 로드가 읽으니 여기 있어야 한다
   let achUi = { group: null, list: false, pick: null, fresh: [] }, achBook = { cha: null, map: {} }, achQueue = [], achRun = null;   // 업적 앱에서 고른 것 · 다른 채팅 기록 · 패널 위에 띄울 차례
+  let gazUi = { s: null, no: null, note: '', opened: null }, gazBusy = false;   // 주간 신문 (v1.74.0): 고른 호 · 한 줄 알림 · 새 호를 처음 편 때 · 원고 받는 중
   let castUi = { body: '', name: null, amount: 0, note: null }, castBusy = false, castSending = false, castDrip = null;   // 라이브 방송 (v1.42.0): 쓰다 만 말 · 채팅 받는 중 · 보내는 중 · 갱신한 채팅을 풀어 놓기 시작한 때 { s: 그 채팅, from, t }
   let msgrBusy = false;                             // 메신저 전용 보조 호출 진행 중
   let msgrBusyRoom = null;                          // 그 답장을 기다리는 방 (v1.41.0)
@@ -53855,6 +54326,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (auxPrompt.includes('주기 기사]')) auxCap += 400;
     if (auxPrompt.includes('최상위(changes 바깥) "faces"')) auxCap += 600;   // 빠진 그림 — 대사 마흔 줄까지 (v1.55.0)
     if (auxPrompt.includes('[생방송 채팅]')) auxCap += 700;        // 라이브 채팅 8~12줄 (v1.42.0)
+    if (auxPrompt.includes(gazMod.HEADING)) auxCap += 1900;       // 신문 한 호의 원고 (v1.74.0) — 1면 · 작은 기사 · 꼭지 · 쪽광고
     if (auxPrompt.includes('먼저 메시지를 보낼')) auxCap += 300;   // 메신저 선톡 (v1.2.0)
     if (auxPrompt.includes('먼저 편지를 보낼')) auxCap += 700;     // 편지 선톡 (v1.13.2 medium 'letter' — 한 통 600자)
     if (auxPrompt.includes('의뢰판 첫 게시]') || auxPrompt.includes('의뢰판 보충 게시]')) auxCap += 900; // 의뢰판 (v1.7.9)
@@ -53952,6 +54424,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     }
     // 라이브 채팅 (v1.42.0) — 후원은 응답 단계가 이미 붙였다
     if (parsed.stream && streamMod.streamConfig(schema)) { streamMod.applyLines(schema, session.current, parsed.stream); if (here) castPaint().catch(() => {}); }
+    if (parsed.gazette && session.current.gazette) gazMod.fill(schema, session.current, parsed.gazette);   // 주간 신문 원고 (v1.74.0)
     // 의뢰판 게시 (v1.7.9) — 지연 경로에서도 적용
     if (parsed.quests && questMod.questConfig(schema)) {
       questMod.applyOffers(schema, session.current, parsed.quests, { now: questMod.nowOf(schema, session.current, engine.makeLookup) });
@@ -54948,7 +55421,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const achWall = (pops) => (pops.cfg.big === 'wall' ? pops.cfg.items.filter((it) => !pops.list.some((x) => x.id === it.id)).map((it) => ({ icon: it.icon, name: it.name, tier: it.tier, got: Object.hasOwn(session.current.ach.got, it.id) })) : []);
   /** 화면에서 조작한 직후 — 이룬 것을 기록하고, 패널을 보고 있으면 거기 띄울 것을 돌려준다. 저장하기 전에 부른다 */
   function achEarn() {
-    if ((!session?.current?.ach && !session?.current?.papers) || turnBusy) return null;
+    if ((!session?.current?.ach && !session?.current?.papers && !session?.current?.gazette) || turnBusy) return null;   // 신문 — 막 구독했으면 이번 주 호가 바로 온다 (v1.74.0)
     const got = engine.earn(schema, session.current, 'panel');
     if (!got.length) return null;
     achUi.fresh = got.map((g) => g.id);
@@ -56003,7 +56476,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${bondView.APP_CSS}\n${letterMod.PANEL_CSS}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${bondView.APP_CSS}\n${letterMod.PANEL_CSS}\n${gazView.PANEL_CSS}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -56465,6 +56938,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (bondAt) bondBody(bondAt);   // 💞 관계 단계 (v1.67.0)
     const mailAt = box.querySelector('[data-sct-mount="letters"]');
     if (mailAt) mailAt.innerHTML = letterMod.boxHtml(session.current.papers?.box);   // 💌 받은 편지 (v1.73.0)
+    const newsAt = box.querySelector('[data-sct-mount="gazette"]');
+    if (newsAt) gazBody(newsAt);   // 📰 주간 신문 (v1.74.0)
     const calAt = box.querySelector('[data-sct-mount="calendar"]'), settleCal = calAt && calBody(calAt, root);   // 📅 달력 (v1.65.0)
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
@@ -56485,6 +56960,43 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (settleCast) settleCast();
     if (settleCal) settleCal();
     ledMod.lightLeds(box, window).catch((e) => console.log('[simcore] 전광판 글자 실패:', e.message));   // 💡 (v1.34.0)
+  }
+
+  // ── 📰 주간 신문 앱 (v1.74.0) — 태블릿 안. 그림은 코어(gazetteview.js), 여기는 호 넘기기 · 원고 받기 · 사진 끼우기 ──
+  function gazBody(mount) {
+    const mine = gazUi.s === session, v = gazMod.gazetteView(schema, session.current, mine ? gazUi.no : null);
+    if (!v) return;
+    if (!mine) gazUi = { s: session, no: null, note: '', opened: null };
+    if (v.last && gazMod.markRead(session.current)) { gazUi.opened = { no: v.issue.no, t: Date.now() }; if (!turnBusy) boardSaveNow('신문 읽음'); }   // 새 호를 처음 폈다 — 턴 중에는 저장하지 않는다(톡방 읽음과 같은 까닭)
+    const o = gazUi.opened, it = v.issue;
+    mount.innerHTML = gazView.paperHtml(v, { busy: gazBusy, note: gazUi.note, spin: o && it && o.no === it.no ? Date.now() - o.t : null });
+    for (const fig of mount.querySelectorAll('[data-gz-pic]')) resolvePortraitUrl(fig.getAttribute('data-gz-pic')).then((url) => { if (url) { fig.querySelector('img').src = url; fig.classList.add('gz-on'); } }).catch(() => { /* 사진 없이 */ });
+    mount.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!b || b.disabled) return;
+      if (b.getAttribute('data-gz-no')) { gazUi.no = Number(b.getAttribute('data-gz-no')); renderGamePanel(); }
+      else if (b.hasAttribute('data-gz-get')) gazGet();
+    });
+  }
+  /** 원고만 따로 받는다 — 그 주 첫 답에서 못 받았을 때. 보조 호출 한 번 */
+  async function gazGet() {
+    if (gazBusy || !session || !schema) return;
+    const sess0 = session, tell = (note) => { if (sess0 !== session) return; gazUi.note = note; if (gameVisible) renderGamePanel(); };
+    if (turnBusy) { tell(TURN_BUSY_MSG); return; }
+    const prompt = gazMod.askPrompt(schema, session.current);
+    if (!prompt) return;
+    gazBusy = true;
+    let note = '';
+    try {
+      tell('');
+      const res = await callAuxLLM(prompt, 2300);
+      if (sess0 !== session || turnBusy) note = '기다리는 사이 이야기가 넘어갔어요 — 다시 눌러 주세요';
+      else if (res && res.blocked) note = '이 환경은 플러그인의 직접 보조 호출이 막혀 있어 원고를 따로 받을 수 없어요';
+      else if (typeof res !== 'string') note = '원고를 못 받았어요 — 보조 모델을 확인해 주세요';
+      else if (gazMod.fill(schema, session.current, gazMod.parseAsk(res, engine.extractJsonObject))) await boardSaveNow('신문 원고');
+      else { note = '원고를 못 알아들었어요 — 다시 눌러 주세요'; console.log('[simcore] 신문 원고 파싱 실패:', res.slice(0, 200)); }
+    } catch (e) { note = `원고를 못 받았어요 — ${e.message}`; }
+    finally { gazBusy = false; tell(note); }
   }
 
   // ── 💬 톡방 앱 (v1.41.0) — 태블릿 안. 그림은 코어(msgrapp.js), 여기는 방 고르기 · 보내기 · 글칸과 스크롤 지키기 ──

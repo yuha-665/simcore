@@ -209,6 +209,17 @@ const SPEC = {
     ],
     example: { vars: [{ id: 'ann_love', label: '앤의 마음', type: 'int', init: 0, min: 0, max: 100, desc: '다정한 대화 · 도움이면 +1~3, 무시 · 거짓말이면 −1~5' }, { id: 'ann_bond', label: '앤과의 단계', type: 'int', init: 0, min: 0, max: 1, quiet: true }], updater: { allow: [{ id: 'ann_love', maxGain: 3, maxLoss: 5 }] }, bonds: { on: true, label: '인연', icon: '💞', perDay: 5, stages: [{ name: '낯섦', note: '손님과 주인', manner: '용건만 말한다' }, { name: '친숙', note: '농담을 주고받는다', opens: '먼저 오는 톡이 늘어난다', manner: '먼저 안부를 묻는다', first: 2 }], people: [{ id: 'ann', name: '앤', value: 'ann_love', stage: 'ann_bond', scenes: ['가게 문을 닫은 뒤 앤이 우유 두 잔을 꺼내 놓는다. 이 가게를 물려받은 까닭을 처음으로 말한다.'] }] }, party: { tabs: [{ id: 'ties', label: '인연', icon: '💞', panel: 'bonds' }] } },
   },
+  gazette: {
+    title: '주간 신문 (gazette)', roots: ['gazette'],
+    rules: [
+      '- 정한 요일 아침마다 신문이 한 호씩 옵니다. **표는 시스템이, 기사는 보조 AI가** 씁니다(호출 수는 그대로). 태블릿 봇에서만 보이니 `{ "panel": "gazette" }` 앱을 두세요.',
+      '- 언제: `day`(요일). 시간 체계가 없으면 `key` — 값이 바뀔 때마다 새 호. 구독제면 `when`에 그 변수를.',
+      '- `desk`는 어느 동네의 어떤 신문인지와 글투를 두세 문장, `topics`는 열 가지쯤.',
+      '- `facts`에는 실제로 있었던 **공개된** 일만 `{식}`으로, 해당 없으면 빈 글이 되게. 주인공의 속사정은 빼세요.',
+      '- 숫자는 `boards`에. `tone`은 `up`/`down`, 한 주 날씨는 `look: "strip"`. `photos`는 장소 그림만.',
+    ],
+    example: { gazette: { on: true, name: '주간 우유골', day: '월', desk: '골목의 작은 신문. 점잖은 글투로 사소한 일을 크게 적는다.', facts: ['{milk > 20 ? "우유 가게 선반이 꽉 찼다" : ""}'], topics: ['잃어버린 물건'], columns: [{ title: '살림 한마디', ask: '물건값과 날씨를 풀어 쓴다', every: true }, { title: '독자 편지', ask: '이웃이 보낸 짧은 편지' }], boards: [{ title: '이번 주 골목', rows: [{ label: '우유', value: '{milk}병' }] }] }, party: { tabs: [{ id: 'paper', label: '신문', icon: '📰', panel: 'gazette' }] } },
+  },
   calendar: {
     title: '한 해의 날 (calendar.marks의 새 칸)', roots: ['calendar'],
     rules: [

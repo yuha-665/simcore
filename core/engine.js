@@ -26,6 +26,7 @@ const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — 옵트�
 const achMod = require('./achieve');   // 업적 (v1.63.0)
 const paperMod = require('./papers');  // 결과 종이 (v1.64.0)
 const bondMod = require('./bond');     // 관계 단계 (v1.67.0)
+const gazMod = require('./gazette');   // 주간 신문 (v1.74.0)
 const questMod = require('./quest');    // 의뢰판 (v1.7.9) — 옵트인
 const vnMod = require('./vn');          // VN 무대 (v1.29.0) — 장소가 바뀐 자리(move_at)만 엔진 몫, 옵트인
 const mapMod = require('./map');        // 지도 (v1.23.0) — 들른 곳 기록, 옵트인
@@ -159,6 +160,7 @@ function initState(schema, opts = {}) {
   questMod.ensureQuestBoard(schema, st); // 의뢰판 (v1.7.9)
   if (msgrMod.msgrConfig(schema)) { st.msgr = msgrMod.initMsgr(); msgrMod.syncRooms(schema, st); } // 메신저 (v1.2.0) · 정해 둔 방 (v1.41.0)
   streamMod.ensureStream(schema, st); // 라이브 방송 (v1.42.0) — 켠 봇만
+  gazMod.ensureGazette(schema, st);   // 주간 신문 (v1.74.0) — 켠 봇만
   sheetMod.ensureSheets(schema, st); // 동적 시트 (v1.27.0) — 첫 상태부터 빈 칸
   return st;
 }
@@ -259,6 +261,7 @@ function reconcileState(schema, state) {
   achMod.ensureAch(schema, state); // 업적 (v1.63.0) — 켠 봇만
   paperMod.ensurePapers(schema, state); // 결과 종이 (v1.64.0) — 켠 봇만
   bondMod.ensureBonds(schema, state); // 관계 단계 (v1.67.0) — 켠 봇만
+  gazMod.ensureGazette(schema, state); // 주간 신문 (v1.74.0) — 켠 봇만
   const m = (state.meta = state.meta || {});
   m.turn = m.turn ?? 0;
   m.setupDone = m.setupDone ?? false;
@@ -818,6 +821,7 @@ function applySets(schema, state, rules, rng, changeLog, source, overlay = null)
 /** 업적 (v1.63.0) — 지금 값으로 이룬 것을 기록하고 보상을 낸다. where = 'send' · 'out' · 'panel'(화면에서 조작한 직후 — 어댑터가 부른다). 반환 = 이번에 이룬 것들 */
 function earn(schema, state, where, changeLog = []) {
   if (state.papers && !isSetupPending(schema, state)) paperMod.sweepPapers(schema, state, where);   // 결과 종이 (v1.64.0) — 조건이 새로 참이 된 것
+  if (state.gazette && !isSetupPending(schema, state)) gazMod.press(schema, state);   // 주간 신문 (v1.74.0) — 새 호가 나올 날인가. 전송 단계에서 나오면 이번 답의 보조 호출이 글을 쓴다
   if (!state.ach || isSetupPending(schema, state)) return [];
   const got = achMod.sweep(schema, state, where);
   for (const g of got) applySets(schema, state, g.effects, null, changeLog, `ach:${g.id}`);
@@ -1669,6 +1673,9 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
     state.stream.out = [];
   }
 
+  // 3.921 주간 신문 (v1.74.0) — 이번 주 신문이 왔다는 것과 1면 제목. 글은 안 싣는다
+  if (state.gazette && !isSetupPending(schema, state)) { const gLine = gazMod.mainLine(schema, state); if (gLine) lines.push(gLine); }
+
   // 3.93 교전 중 상시 줄 (v1.6.0) — 교전이 열려 있는데 이번 전송에 라운드가 안 굴려졌으면.
   // 유저가 자기 구도를 쓰는 턴이다: 게이지는 그대로, 모델이 혼자 결착을 내지 못하게 막는다.
   // ⚔ 없이 너무 오래 가면(idleTurns) 정리한다 — 상시 줄이 영영 남아 "교전 중"을 우기는 사고 방지.
@@ -2042,7 +2049,7 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
 }
 
 // ── ② 응답 단계 (afterRequest/output) ────────────────────────
-function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, stream = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null } = {}) {
+function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, stream = null, gazette = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null } = {}) {
   const state = reconcileState(schema, clone(sendState));
   const changeLog = [];
   const firedEvents = [];
@@ -2444,6 +2451,8 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   if (state.bonds && !isSetupPending(schema, state)) { const card = bondMod.endScene(schema, state, changeLog); if (card && state.papers) state.papers.now = [...state.papers.now, { ...card, p: 1 }].slice(-paperMod.CAPS.NOW); }
 
   if (state.papers && !isSetupPending(schema, state)) paperMod.takeLetters(schema, state, pinText);   // 손편지 (v1.73.0) — 이번 답에서 거둔다. 새 부탁(아래 earn)보다 먼저
+
+  if (state.gazette && !isSetupPending(schema, state)) gazMod.take(schema, state, gazette);   // 주간 신문 (v1.74.0) — 이번 보조 답의 원고. 새 호(아래 earn)보다 먼저
 
   // 8.946 업적 (v1.63.0) — 되감기보다 먼저. 되감기면 변수가 되돌아가 「처음 쓰러졌다」 같은 것을 못 본다. 이번 글의 마지막 쪽에 뜬다
   for (const a of earn(schema, state, 'out', changeLog)) firedEvents.push(`ach:${a.id}`);
@@ -3251,6 +3260,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     (!opts.allowAll && state) ? (msgrMod.auxSpec(schema, state, makeLookup) || null) : null,
     // 라이브 방송 (v1.42.0, 옵트인) — 방송 중인 턴만 채팅을 얹는다
     (!opts.allowAll && state) ? (streamMod.auxSpec(schema, state) || null) : null,
+    // 주간 신문 (v1.74.0, 옵트인) — 새 호가 원고를 기다리는 답에만 얹는다
+    (!opts.allowAll && state) ? (gazMod.auxSpec(schema, state) || null) : null,
     // 의뢰판 (v1.7.9, 옵트인) — 첫 게시·보충(minOffers 아래 + refillEvery)만 얹는다
     (!opts.allowAll && state) ? (questMod.auxSpec(schema, state, makeLookup) || null) : null,
     // 보조 갈림길 (v1.8.0, 옵트인) — 전송 단계 추첨·이벤트 트리거로 깃발이 선 턴만 얹는다 (평턴 비용 0)
@@ -3337,6 +3348,7 @@ function auxHasWork(schema, state = null, narrative = null) {
   if (shopMod.shopConfig(schema)) return true;   // 상점 첫 입고가 얹혀 간다 (v0.96)
   if (msgrMod.msgrConfig(schema)) return true;   // 메신저 선톡이 얹혀 간다 (v1.2.0)
   if (streamMod.streamConfig(schema) && (!state || streamMod.isLive(schema, state))) return true;   // 라이브 채팅이 얹혀 간다 (v1.42.0)
+  if (state ? gazMod.auxSpec(schema, state) : gazMod.gazetteConfig(schema)) return true;   // 신문 원고가 얹혀 간다 (v1.74.0)
   if (questMod.questConfig(schema)) return true;  // 의뢰판 게시가 얹혀 간다 (v1.7.9)
   // 동적 시트 일단락 신호 (v1.27.0) — 메모만으론 안 부른다(얹힘 전용). 시트가 실린 턴에만(물을 시트가 없으면 헛호출), 상태를 모르면 있다고 본다
   if (sheetMod.sheetsConfig(schema)?.moment && (!state || sheetMod.auxAsk(schema, state))) return true;
@@ -3686,7 +3698,7 @@ function parseAuxResponse(text) {
   const obj = extractJsonObject(text, 'changes');
   if (!obj) return null;
   // (함수 안에 두는 이유: test-parse가 이 함수를 단독 추출해 평가한다)
-  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at', 'faces'];
+  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'gazette', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at', 'faces'];
   // (v1.14.5) 아는 최상위 키가 하나도 없는 객체({"delta":…})는 형식 위반 — "변화 없음"으로 삼키면 어댑터의 재시도 기회를 잃는다
   if (!KNOWN_AUX_KEYS.some((k) => k in obj)) return null;
   const changes = (obj.changes && typeof obj.changes === 'object' && !Array.isArray(obj.changes)) ? { ...obj.changes } : {};
@@ -3714,6 +3726,7 @@ function parseAuxResponse(text) {
     choices: (obj.choices && typeof obj.choices === 'object') ? obj.choices : null, // 보조 갈림길 (v1.8.0) — 정제는 choice 모듈이
     msgr,  // 메신저 선톡 (v1.2.0) — 정제는 messenger 모듈이
     stream: (obj.stream && typeof obj.stream === 'object') ? obj.stream : null,  // 라이브 채팅 (v1.42.0) — 정제는 stream 모듈이
+    gazette: (obj.gazette && typeof obj.gazette === 'object') ? obj.gazette : null,  // 주간 신문 원고 (v1.74.0) — 정제는 gazette 모듈이
     // 하루 넘김 신고 (v1.7.0) — 참인 값만 받는다. 'true'·1처럼 헐겁게 쓰는 보조 모델이 잦아
     // 세 형태를 다 참으로 친다. 정산은 dayClose 액션의 effects가 (여기선 신고만).
     dayPassed: dayRaw === true || dayRaw === 'true' || dayRaw === 1,

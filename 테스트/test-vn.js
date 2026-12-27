@@ -331,6 +331,14 @@ if (vn && vn.renderVnMessage) {
     ck('③ 움직임 CSS: 안 적은 봇에는 한 글자도 없다', !/simvn-(breathe|drift|rain|snow|heat)|sim-vn-(in|nod|sky)\b/.test(css), '');
     ck('③ 움직임 CSS: 괄호 짝 · 한 줄 · {자리} 없음', (() => { const n = nest(all); return n.d === 0 && !n.bad && !all.includes('\n') && !/\{[a-z0-9_]*\}/i.test(all); })(), '');
     ck('③ 움직임 CSS: 세기가 들어간다 (숨 1.2% · 배경 6% · 등장 8%의 두 배)', /simvn-breathe\{from\{scale:1 1\}to\{scale:1 1\.024\}\}/.test(all) && /simvn-drift\{from\{scale:1\}to\{scale:1\.12\}\}/.test(all) && /\* -16%/.test(all), '');
+    {   // 폭우 · 눈보라 (v1.72.0)
+      const only = (fx) => vn.vnCss(vn.vnConfig({ vn: { on: true, fx: { sky: [{ fx, when: '1' }] } } }), 3), st = only('storm'), bz = only('blizzard');
+      ck('③ 폭우 · 눈보라: 쓰는 것만 싣는다', st.includes('.sim-vn-sky-storm') && !/sky-(rain|snow|blizzard)/.test(st) && bz.includes('.sim-vn-sky-blizzard') && !/sky-(rain|snow|storm)/.test(bz) && !all.includes('sky-storm'), '');
+      // 번개는 눈부시지 않게 — 여덟 초에 한 번 안쪽, 한 번에 두 번까지만 번쩍이고 반 넘게 밝아지지 않는다(빛에 예민한 사람)
+      const k = /@keyframes simvn-flash\{((?:[^{}]*\{[^}]*\})+)\}/.exec(st), sec = Number(/animation:simvn-flash ([\d.]+)s/.exec(st)?.[1]), op = k ? [...k[1].matchAll(/opacity:([\d.]+)/g)].map((m) => Number(m[1])) : [];
+      const peaks = op.filter((x, i) => x > (op[i - 1] ?? 0) && x >= (op[i + 1] ?? 0)).length;
+      ck('③ 폭우: 번개는 드물고 옅다', sec >= 8 && peaks > 0 && peaks <= 2 && Math.max(...op) <= 0.5, J([sec, op, peaks]));
+    }
     ck('③ 움직임 CSS: 쓰는 날씨만 싣고, 매 프레임 다시 칠하는 background-position은 안 움직인다', all.includes('.sim-vn-sky-rain') && !all.includes('.sim-vn-sky-snow') && !/@keyframes simvn-rain\{[^@]*background/.test(all), '');
     ck('③ 움직임 CSS: 움직임을 줄인 기기에서는 다 멈춘다', /@media \(prefers-reduced-motion:reduce\)\{[^@]*\.sim-vn-ch[^@]*animation:none/.test(all), '');
     const mood = vn.vnCss(vn.vnConfig({ vn: { on: true, fx: { breathe: true, power: 0.5, mood: { pop: ['a'], close: ['b'] } } } }), 3);
@@ -800,7 +808,7 @@ if (SHOW_SRC && FULL_SRC) {
     // 움직임 (v1.37.0)
     e.set('fx-breathe', true); e.set('fx-enter', true); eq('⑧ 움직임: 켠 것만 적는다', e.vn(), { on: true, fx: { breathe: true, enter: true } });
     e.set('fx-power', '1.6'); eq('⑧ 움직임: 세기', e.vn().fx.power, 1.6); e.set('fx-power', '1'); ck('⑧ 움직임: 보통 세기는 안 적는다', !('power' in e.vn().fx), J(e.vn()));
-    e.press('fx-sky-add'); e.set('fx-sky-when', 'weather == "비"'); e.press('fx-sky-add'); e.set('fx-sky-fx', 'snow', 1); e.set('fx-sky-when', 'weather == "눈"', 1);
+    e.press('fx-sky-add'); e.set('fx-sky-when', 'weather == "비"'); e.press('fx-sky-add'); e.set('fx-sky-fx', 'blizzard', 1); e.set('fx-sky-fx', 'snow', 1); e.set('fx-sky-when', 'weather == "눈"', 1);
     eq('⑧ 움직임: 날씨 효과 줄', e.vn().fx.sky, [{ fx: 'rain', when: 'weather == "비"' }, { fx: 'snow', when: 'weather == "눈"' }]);
     e.input('fx-indoor-new').value = '숙소'; e.press('fx-indoor-add'); eq('⑧ 움직임: 실내 장소', e.vn().fx.indoor, ['숙소']);
     eq('⑧ 움직임: 검증을 통과한다', VAL.validateSchema(e.ed.getSchema()).errors, []);

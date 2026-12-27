@@ -132,7 +132,7 @@ async function sweep(pg, k, tag) {
       ck('틈: 눌러서 읽기 · 메시지 안은 그대로', k.over === 0 && m.step.every((x) => x < 100), JSON.stringify([k, m]));
     })());
     // 움직임 (v1.37.0) — 스크롤은 스위치만 넣고 나머지는 시간으로 돈다
-    const FX = vn.vnConfig({ vn: { on: true, fx: { breathe: true, enter: true, drift: true, sky: [{ fx: 'rain', when: '1' }, { fx: 'snow', when: '1' }, { fx: 'heat', when: '1' }] } } });
+    const FX = vn.vnConfig({ vn: { on: true, fx: { breathe: true, enter: true, drift: true, sky: [{ fx: 'rain', when: '1' }, { fx: 'snow', when: '1' }, { fx: 'heat', when: '1' }, { fx: 'storm', when: '1' }, { fx: 'blizzard', when: '1' }] } } });
     const DUO = { ...PACK, slots: [{ id: 'who', values: ['azki', 'mina'] }, { id: 'emo', values: NAMES }] };
     const ACT = [['azki.smile', '하나'], ['azki.sad', '둘'], ['mina.joy', '셋'], ['mina.joy', '넷'], ['azki.cry', '다섯']].map(([n, t]) => `<img="${n}">\n\n"${t}."\n\n${P}`).join('\n\n');
     const LOOK = `window.__look = () => { const f = document.querySelector('.sim-vn-frame'); return [...f.querySelectorAll('.sim-vn-scene')].map((s) => { const c = getComputedStyle(s); return { op: Number(c.opacity), see: c.visibility === 'visible', ch: [...s.querySelectorAll('.sim-vn-ch')].map((x) => getComputedStyle(x).translate) }; }); };
@@ -200,27 +200,27 @@ async function sweep(pg, k, tag) {
       ck(`${tag}: 슬픔 — 가라앉고 화면 가장자리만 어두워진다`, low.y > 1.5 && low.r < -0.5 && low.dim === 1 && low.gap <= 0 && mid[0] < 1 && mid[1] > 60, JSON.stringify([low, mid]));
       await pg.close();
     })());
-    for (const sky of ['rain', 'snow', 'heat']) jobs.push((async () => {
+    for (const sky of ['rain', 'snow', 'heat', 'storm', 'blizzard']) jobs.push((async () => {
       const pg = await stageOf({ endSky: sky });
-      const g = await pg.evaluate((k) => { const e = document.querySelector('.sim-vn-l-0 .sim-vn-sky-' + k), r = e && e.getBoundingClientRect(), st = document.querySelector('.sim-vn-stage').getBoundingClientRect(), kf = e ? [e, '::before', '::after'].flatMap((x) => (typeof x === 'string' ? document.getAnimations().filter((a) => a.effect.target === e && a.effect.pseudoElement === x) : x.getAnimations())) : [];
-        return { fit: !!r && r.width === st.width && r.height === st.height, names: kf.map((a) => a.animationName), props: [...new Set(kf.flatMap((a) => a.effect.getKeyframes().flatMap((q) => Object.keys(q))))].filter((x) => !/offset|easing|composite/i.test(x)), over: document.querySelector('.sim-vn-stage').scrollWidth <= st.width }; }, sky);
-      ck(`움직임: ${sky} — 무대에 꼭 맞고, 다시 칠하지 않는 값만 움직인다`, g.fit && g.names.length > 0 && g.props.every((x) => ['transform', 'translate', 'opacity'].includes(x)), JSON.stringify(g));
+      const g = await pg.evaluate((k) => { const e = document.querySelector('.sim-vn-l-0 .sim-vn-sky-' + k), r = e && e.getBoundingClientRect(), st = document.querySelector('.sim-vn-stage').getBoundingClientRect(), kf = e ? [e, ...e.children, '::before', '::after'].flatMap((x) => (typeof x === 'string' ? document.getAnimations().filter((a) => a.effect.target === e && a.effect.pseudoElement === x) : x.getAnimations())) : [];
+        return { fit: !!r && r.width === st.width && r.height === st.height, kids: e ? e.children.length : -1, names: kf.map((a) => a.animationName), props: [...new Set(kf.flatMap((a) => a.effect.getKeyframes().flatMap((q) => Object.keys(q))))].filter((x) => !/offset|easing|composite/i.test(x)), over: document.querySelector('.sim-vn-stage').scrollWidth <= st.width }; }, sky);
+      ck(`움직임: ${sky} — 무대에 꼭 맞고, 다시 칠하지 않는 값만 움직인다`, g.fit && g.names.length > 0 && g.kids === (['storm', 'blizzard'].includes(sky) ? 1 : 0) && (g.kids === 0 || g.names.length >= 3) && g.props.every((x) => ['transform', 'translate', 'opacity'].includes(x)), JSON.stringify(g));
       await pg.close();
     })());
     jobs.push((async () => {   // 브라우저의 자동 다크 모드 (2026-12-23 실기 — 눈송이가 검게 나왔다). 그릴 때 밝은 배경 무늬를 뒤집으니 색을 어떻게 적어도 소용없고, 그 층을 빼 달라고 해야 한다
       const dark = await launch(pw, ['--blink-settings=forceDarkModeEnabled=true']), pg = await dark.newPage({ viewport: { width: 420, height: 300 } });
       const px = async (sky) => {
-        await pg.setContent(`<!doctype html><style>body{margin:0}${vn.vnCss(FX, 1)}.sim-vn-sky::before,.sim-vn-sky::after{animation:none!important}</style><div style="position:relative;width:420px;height:300px"><img style="position:absolute;width:420px;height:300px" src="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="420" height="300"><rect width="420" height="300" fill="#5a6f8a"/></svg>')}"><div class="sim-vn-sky sim-vn-sky-${sky}"></div></div>`);
+        await pg.setContent(`<!doctype html><style>body{margin:0}${vn.vnCss(FX, 1)}.sim-vn-sky::before,.sim-vn-sky::after,.sim-vn-sky i{animation:none!important}</style><div style="position:relative;width:420px;height:300px"><img style="position:absolute;width:420px;height:300px" src="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="420" height="300"><rect width="420" height="300" fill="#5a6f8a"/></svg>')}"><div class="sim-vn-sky sim-vn-sky-${sky}"></div></div>`);
         const shot = (await pg.screenshot()).toString('base64');
         return pg.evaluate(async (d) => { const i = new Image(); i.src = 'data:image/png;base64,' + d; await i.decode(); const c = new OffscreenCanvas(420, 300).getContext('2d'); c.drawImage(i, 0, 0); const a = c.getImageData(0, 0, 420, 300).data; let hi = 0, lo = 999; for (let j = 0; j < a.length; j += 4) { const s = (a[j] + a[j + 1] + a[j + 2]) / 3; hi = Math.max(hi, s); lo = Math.min(lo, s); } return [Math.round(hi), Math.round(lo)]; }, shot);
       };
-      const snow = await px('snow'), rain = await px('rain');
-      ck('움직임: 자동 다크 모드에서도 눈은 희고 비는 바탕보다 밝다', snow[0] > 200 && snow[1] > 90 && rain[0] > 125, JSON.stringify([snow, rain])); await dark.close();
+      const snow = await px('snow'), rain = await px('rain'), storm = await px('storm'), bliz = await px('blizzard');
+      ck('움직임: 자동 다크 모드에서도 눈은 희고 비는 바탕보다 밝다', snow[0] > 200 && snow[1] > 90 && rain[0] > 125 && storm[0] > 135 && bliz[0] > 200 && bliz[1] > 90, JSON.stringify([snow, rain, storm, bliz])); await dark.close();
     })());
     jobs.push((async () => {
-      const pg = await stageOf({ endSky: 'rain' }); await pg.emulateMedia({ reducedMotion: 'reduce' }); await pg.waitForTimeout(50);
-      const n = await pg.evaluate(() => document.getAnimations().filter((a) => /^simvn-(breathe|drift|rain|snow|sway|heat)/.test(a.animationName || '')).length);
-      ck('움직임: 기기에서 움직임을 줄여 두면 멈춘다', n === 0, String(n)); await pg.close();
+      const n = [];
+      for (const endSky of ['rain', 'storm', 'blizzard']) { const pg = await stageOf({ endSky }); await pg.emulateMedia({ reducedMotion: 'reduce' }); await pg.waitForTimeout(50); n.push(await pg.evaluate(() => document.getAnimations().filter((a) => /^simvn-(breathe|drift|rain|snow|sway|heat|storm|flash|gale|haze)/.test(a.animationName || '')).length)); await pg.close(); }
+      ck('움직임: 기기에서 움직임을 줄여 두면 멈춘다 (폭우의 번개도)', n.every((x) => x === 0), String(n));
     })());
     jobs.push((async () => {   // 맨 위 예외 — 둘째 컷이 처음부터 판정 구간에 있다
       const pg = await open([make(`<img="azki.smile">\n\n짧은 글.\n\n<img="azki.sad">\n\n${P}\n\n${P}\n\n${P}`, 1)], { width: 1280, height: 1100 });

@@ -65,7 +65,7 @@ const skillOf = (days) => { let k = LAST; while (T.skill.at[k] > days) k--; retu
 
 /**
  * 한 판. opt: weeks, care, rest(0~3 | 'adapt'), pick('flex' | 품목 | 'grow' 하나씩 S까지), buy('none' | 'cheap' | 'people' | 'town'), people(시작 인원), farmer(이 인원부터 제일 지친 한 명을 밭에),
- *   town(모두 Lv5로 시작), lv(시작 시설), plain(시세·주문 없이), trip(false면 나들이 없음), who([{ likes }]), plots(고정 작물), feedOnly(사료만), menuFor · plotFor({ 품목: 요리 · 작물 } 봇 시험과 똑같이 먹이고 심을 때), noBig(별미 없이),
+ *   town(모두 Lv5로 시작), lv(시작 시설), plain(시세·주문 없이), trip(false면 나들이 없음), who([{ likes }]), plots(고정 작물 — 구획이 더 많으면 되풀이한다), pens(우리에서 기르는 것 — '반반' · '계란' · '고기', 안 적으면 맡은 일을 보고 고른다), feedOnly(사료만), menuFor · plotFor({ 품목: 요리 · 작물 } 봇 시험과 똑같이 먹이고 심을 때), noBig(별미 없이),
  *   hard(난이도 이름이나 H의 칸을 덮는 값들), pay({ k, n } 빚부터 갚는 쪽 — 값이 k주 벌이를 넘거나 n명이 넘으면 안 사고 빚을 갚는다. 셋째까지는 늘 들인다),
  *   then({ at, ...값 } 그 주부터 운영을 바꾼다 — 막 하던 판을 되살릴 수 있나),
  *   saveFor(다음 사람 값이 몇 주 벌이 안이면 다른 것을 안 사고 모으나 — 5),
@@ -84,7 +84,7 @@ function play(seed, opt) {
   for (let i = 0; i < o.people; i++) join();
   const larder = { ...T.field.start };   // 재료 — 다음 주로 넘어간다
   const put = (k, n) => { larder[k] = Math.min(T.field.max, larder[k] + n); };
-  let plots = [...T.field.plots];
+  let plots = [], sown = T.field.plots;   // sown = 심기로 한 차례, plots = 열린 구획에 심긴 것
   const lv = Object.fromEntries(Object.keys(T.cost).map((k) => [k, 0]));
   lv.사람 = o.people - 1;
   Object.assign(lv, o.lv || {});
@@ -136,7 +136,10 @@ function play(seed, opt) {
     const rests = ps.map((p) => (o.rest === 'adapt' ? (p.c + lv.숙소 * 7 + hard >= 80 ? 1 : p.c + hard >= 45 ? 2 : 3) : o.rest)).map((n) => (plan ? Math.max(0, n - [0, 1, 2, 3, 4, 5].filter((d) => dayAt(w, d)?.kind === 'holiday').length) : n));
     // 다음 주 재료 — 지금 맡은 일에 맞춰 사람 차례로 심는다. 목장 재료를 쓰는 일이면 든든한 콩
     const want = jobs.map((g) => CROP_FOR[g]).filter(Boolean).map((c) => (FIELD.includes(c) ? c : '콩'));
-    if (o.plotFor) plots = plots.map(() => o.plotFor[jobs[0]]); else if (o.plots) plots = o.plots; else if (want.length) plots = plots.map((_, i) => want[i % want.length]);
+    if (o.plotFor) sown = [o.plotFor[jobs[0]]]; else if (o.plots) sown = o.plots; else if (want.length) sown = want;
+    plots = Array.from({ length: T.field.open[lv.밭] }, (_, i) => sown[i % sown.length]);
+    // 우리 — 꿀을 만들면 계란, 연료를 만들면 고기, 둘 다거나 둘 다 아니면 반반
+    const bird = ['꿀', '연료'].map((g) => jobs.includes(g)), pen = o.pens || (bird[0] === bird[1] ? '반반' : bird[0] ? '계란' : '고기');
     const stock = Object.fromEntries(GOODS.map((g) => [g, hold[g] || { n: 0, v: 0 }])); hold = {};
     let paid = 0;
     // 이번 주 나들이 — 일요일에 한 곳을 정해 둔다. 안 가 본 곳의 덤까지 쳐서 제일 나은 곳
@@ -197,7 +200,7 @@ function play(seed, opt) {
         if (off) { p.c = cl(p.c + Y.holiday.cond + bear(X.b.rest)); p.m = cl(p.m + Y.holiday.mood + outing + (today.big ? Y.big : 0)); went = !X.shut; idle(); return; }
         if (fest) { p.c = cl(p.c + Y.fest.cond + bear(X.b.rest) + (today.id === 'water' ? Y.water : today.id === 'snow' ? Y.snow : 0)); p.m = cl(p.m + Y.fest.mood + (today.id === 'harvest' ? Y.harvest : 0)); idle(); return; }
         if (!works[i]) { p.c = cl(p.c + T.body.rest + bear(X.b.rest)); p.m = cl(p.m + T.heart.rest + outing); if (outing) went = true; idle(); return; }
-        if (jobs[i] === '밭일') { for (const k of plots) put(k, T.farm.food); put('계란', T.farm.egg); if (lv.목장) put('고기', T.farm.meat); grown += T.farm.feed + (X.sky === '맑음' && o.sky !== false ? K.sunFeed : 0); p.c = cl(p.c + T.farm.body + bear(X.b.work + X.b.farm)); p.m = cl(p.m + T.farm.heart + T.bath[lv.욕실]); p.s = cl(p.s - T.full.farm); hungry(); return; }
+        if (jobs[i] === '밭일') { plots.forEach((k, at) => { const n = plots.length; if ((((at - (d + 1) * T.farm.walk) % n) + n) % n < T.farm.walk) put(k, T.farm.food); }); put('계란', T.farm.egg); if (lv.목장) put('고기', T.farm.meat); grown += T.farm.feed + (X.sky === '맑음' && o.sky !== false ? K.sunFeed : 0); p.c = cl(p.c + T.farm.body + bear(X.b.work + X.b.farm)); p.m = cl(p.m + T.farm.heart + T.bath[lv.욕실]); p.s = cl(p.s - T.full.farm); hungry(); return; }
         const job = jobs[i], g = T.goods[job], s = stock[job], part = fullness(p.s);
         days++; full += part;
         if (R() < bad) p.m = cl(p.m + T.heart.defect);
@@ -216,12 +219,11 @@ function play(seed, opt) {
       if (went && trip) been.add(trip);
     }
     // 토요일 밤 거두기 — 다음 주 식단의 재료다 (마감일 뒤에 넣어도 일요일엔 요리를 안 해 같다)
-    // 장마는 구획마다 조금 덜, 가뭄은 절반 — 물을 대면 그대로(창고의 식수가 있으면 그것으로, 없으면 급수차)
-    let grew = T.field.grow[lv.밭];
-    if (wx === '장마') grew = Math.max(1, grew - W.rain.soak * H.wx);
+    // 장마는 낮은 앞 구획만 조금 덜, 가뭄은 모두 절반 — 물을 대면 그대로(창고의 식수가 있으면 그것으로, 없으면 급수차)
+    let grew = T.field.grow[lv.밭]; const wet = wx === '장마' ? Math.max(1, grew - W.rain.soak * H.wx) : null;
     if (wx === '가뭄' && H.wx) { const dry = Math.max(1, Math.floor(grew * Math.max(0, 1 - (1 - W.dry.keep) * H.wx))), lost = (grew - dry) * plots.length, s = stock.식수; if (idle) grew = dry; else if (s.n >= lost * W.dry.pour) { s.v -= s.v * lost * W.dry.pour / Math.max(1, s.n); s.n -= lost * W.dry.pour; } else bill += lost * W.dry.truck; }
-    for (const k of plots) put(k, grew);
-    put('계란', T.ranch.egg[lv.목장]); put('고기', T.ranch.meat[lv.목장]);
+    plots.forEach((k, at) => put(k, wet != null && at < T.field.low ? wet : grew));
+    put('계란', T.ranch.hen + lv.목장 * T.ranch.each * (pen === '계란' ? 1 : pen === '고기' ? 0 : 0.5)); put('고기', lv.목장 * T.ranch.each * (pen === '고기' ? 1 : pen === '계란' ? 0 : 0.5));
     // 일요일 정산 — 판매 · 주문 · 마을 → 이자 → 살림(사료 · 공과금) → 투자
     // 대목 — 미리 보는 쪽은 주문이 오기 전부터 그 품목을 주문량만큼 안 팔고 남긴다. 셋이 넘으면 안 남겨도 다 채운다
     const soon = plan && ps.length < 3 && !order?.feast ? [1, 2, 3, 4].map((k) => leadAt(w + k)).find(Boolean) : null;

@@ -32,13 +32,13 @@ function buildWeather({ people, int, Q1, SUN, crops }) {
 
   const inSeason = (day) => `wx_kind != "" and ${day} >= wx_from and ${day} <= wx_to`, on = (kind) => `wx_on == ${Q(kind)}`, snowDay = (k) => `(snow_a > 0 and ${k} >= snow_a and ${k} <= snow_z)`;
   const ICON = { 맑음: '☀️', 흐림: '☁️', 비: '🌧️' }, iconOf = (x) => Object.entries(ICON).reduceRight((rest, [w, i]) => `(${x} == ${Q(w)} ? ${Q(i)} : ${rest})`, Q('❄️'));
-  const WHEN = '(wx_in == 1 ? "내일" : wx_in + "일 뒤")', nth = 'floor((elapsed - wx_from) / 7) + 1', rainHurt = sayHard((h) => (h.wx ? `토요일 수확이 구획마다 ${W.rain.soak * h.wx}개 줄고, ` : '')), damp = (h) => W.rain.damp * h.wx;
+  const WHEN = '(wx_in == 1 ? "내일" : wx_in + "일 뒤")', nth = 'floor((elapsed - wx_from) / 7) + 1', rainHurt = sayHard((h) => (h.wx ? `낮은 1~${T.field.low}구획은 토요일에 ${W.rain.soak * h.wx}개씩 덜 거두고, ` : '')), damp = (h) => W.rain.damp * h.wx;
   const derived = [
     { id: 'wx_on', label: '지금 철', expr: `${inSeason('elapsed')} ? wx_kind : ""` },
     { id: 'wx_in', label: '철까지 남은 날', expr: 'wx_from - elapsed' },
     { id: 'wx_soon', label: '다가오는 철', expr: 'wx_kind != "" and wx_in > 0 and wx_in <= 8 ? wx_kind : ""' },   // 한 주 전 일요일부터
     { id: 'wx_sat', label: '오는 토요일의 철', expr: `${inSeason('elapsed + 6 - dow')} ? wx_kind : ""` },
-    { id: 'plot_got', label: '구획마다 거둘 것', expr: `wx_sat == ${Q(RAIN)} ? ${byHard((h) => `max(1, plot_grow - ${W.rain.soak * h.wx})`)} : (wx_sat == ${Q(DRY)} and not wx_wet ? ${dryGrow} : plot_grow)`, format: '{v}개' },
+    { id: 'plot_got', label: '구획마다 거둘 것(장마에는 낮은 구획만)', expr: `wx_sat == ${Q(RAIN)} ? ${byHard((h) => `max(1, plot_grow - ${W.rain.soak * h.wx})`)} : (wx_sat == ${Q(DRY)} and not wx_wet ? ${dryGrow} : plot_grow)`, format: '{v}개' },
     { id: 'pour_need', label: '밭에 댈 물', expr: `(plot_grow - ${dryGrow}) * (${crops.map((c) => `${c}_plots`).join(' + ')}) * ${W.dry.pour}`, format: '{v}병' },
     { id: 'pour_cost', label: '급수차 값', expr: `(plot_grow - ${dryGrow}) * (${crops.map((c) => `${c}_plots`).join(' + ')}) * ${W.dry.truck}`, format: '{v}cr' },
     { id: 'wx_prep_cost', label: '장마 채비 값', expr: `${W.rain.prep.base} + ${W.rain.prep.each} * joined`, format: '{v}cr' },
@@ -144,7 +144,7 @@ function buildWeather({ people, int, Q1, SUN, crops }) {
     },
     // 예보 화면 맨 위의 띠 둘 — 철, 큰 날씨
     bands: [
-      `<div class="wx-band {wx_title == "" ? "wx-none" : (wx_on == "" ? "wx-soon" : "")}"><b class="sct-led">{wx_title}</b><p>{(wx_on != "" ? wx_on : wx_soon) == ${Q(RAIN)} ? ${Q('비가 잦고 서늘하다. ')} + ${asText(rainHurt)} + (wx_ready ? "채비를 해 둬 비 오는 밤에도 기분은 안 깎인다. " : ${byHard((h) => Q(h.wx ? `비 오는 밤마다 모두 기분 −${damp(h)}. ` : ''))}) + "비 오는 날은 수도비가 안 든다" : ${byHard((h) => Q(h.wx ? `수도비 ${1 + W.dry.water * h.wx}배, 토요일 수확이 ${h.wx > 1 ? '거의 없다' : '절반'}. ` : '비가 거의 안 온다. '))} + (wx_wet ? "이번 주는 물을 대 뒀다. " : "") + "식수가 하나에 ${W.dry.price}cr 비싸게 팔린다"}</p></div>`,
+      `<div class="wx-band {wx_title == "" ? "wx-none" : (wx_on == "" ? "wx-soon" : "")}"><b class="sct-led">{wx_title}</b><p>{(wx_on != "" ? wx_on : wx_soon) == ${Q(RAIN)} ? ${Q('비가 잦고 서늘하다. ')} + ${asText(rainHurt)} + (wx_ready ? "채비를 해 둬 비 오는 밤에도 기분은 안 깎인다. " : ${byHard((h) => Q(h.wx ? `비 오는 밤마다 모두 기분 −${damp(h)}. ` : ''))}) + "비 오는 날은 수도비가 안 든다" : ${byHard((h) => Q(h.wx ? `수도비 ${1 + W.dry.water * h.wx}배, 토요일 수확이 ${h.wx > 1 ? '거의 없다' : '절반쯤'}. ` : '비가 거의 안 온다. '))} + (wx_wet ? "이번 주는 물을 대 뒀다. " : "") + "식수가 하나에 ${W.dry.price}cr 비싸게 팔린다"}</p></div>`,
       `<div class="wx-band {wx_day_title == "" ? "wx-none" : (storm_on or snow_on ? "" : "wx-soon")}"><b class="sct-led">{wx_day_title}</b><p>{storm_on or storm_in > 0 ? "야외 나들이와 데이트를 못 간다. " + (${hurts} ? (storm_ready ? "단단히 해 뒀다" : (storm_on ? "" : "전날까지 단단히 해 두면 피해가 없다")) : "") : "길이 막혀 나들이를 못 가고 택배가 쉰다. " + (snow_on ? "" : ${dayName('snow_a')} + "요일 아침 것까지는 온다 — 사료를 넉넉히. ") + "연료가 이번 주 하나에 ${W.snow.price}cr 비싸게 팔린다"}</p></div>`,
     ].join(''),
     note: '<p>철 — 해마다 6월 말쯤 장마, 두 해에 한 번쯤 가뭄. 한 주 전에 알려 준다. 겨울에는 며칠씩 폭설이 온다</p>',

@@ -18778,7 +18778,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     body.appendChild(h('div', { class: 'sce-board-section-copy' }, '날씨 효과 — 위에서부터 처음 맞는 줄이 무대에 내려요. 아래에 적은 실내 장소에서는 안 내려요.'));
     body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
       ...sky.map((r, i) => h('div', { class: 'sce-row' },
-        mark(bindSelect(r?.fx, [['rain', '비'], ['snow', '눈'], ['heat', '무더위']], (x) => setSky(i, { fx: x })), 'fx-sky-fx'),
+        mark(bindSelect(r?.fx, [['rain', '비'], ['snow', '눈'], ['heat', '무더위'], ['storm', '폭우 — 굵은 비와 옅은 번개'], ['blizzard', '눈보라']], (x) => setSky(i, { fx: x })), 'fx-sky-fx'),
         mark(bindInput(r?.when, (x) => setSky(i, { when: x.trim() }), { cls: 'sce-w-l', ph: '예: weather == "비"' }), 'fx-sky-when'),
         mini('지우기', 'fx-sky-del', () => setFx('sky', sky.filter((_, j) => j !== i))))),
       h('div', { class: 'sce-row' }, mini('줄 더하기', 'fx-sky-add', () => setFx('sky', [...sky, { fx: 'rain', when: 'false' }])))));

@@ -17,7 +17,7 @@ const VN_READS = ['scroll', 'click'];     // 전체화면에서 읽는 법 — �
 const VN_LAYOUTS = ['right', 'center'];   // 전체화면 배치 — UI 1(기둥 오른쪽) · UI 2(기둥 가운데)
 const VN_MAX_CUTS = 60;                   // CSS가 바꾸는 컷 상한 (timeline-scope 글자가 고정이라 끝이 있다)
 const VN_HOLD_PX = 40;                    // 맨 위 예외 — 짧은 글도 이만큼은 내릴 수 있고, 그 반을 내리기 전에는 첫 그림만 보인다
-const VN_SKIES = ['rain', 'snow', 'heat'];   // 날씨 효과 — 비 · 눈 · 무더위 (v1.37.0)
+const VN_SKIES = ['rain', 'snow', 'heat', 'storm', 'blizzard'];   // 날씨 효과 — 비 · 눈 · 무더위 (v1.37.0) · 폭우 · 눈보라 (v1.72.0)
 const VN_DEFAULTS = Object.freeze({
   stagePct: 60, layout: 'right', sideW: 28, statusPct: 34, buttonsPct: 15, figPct: 100,
   bg: Object.freeze({ pattern: 'bg.{place}.{time}.{weather}' }),
@@ -934,10 +934,11 @@ function fxRules(fx, figPct) {
   if (!fx) return [];
   const p = fx.power, num = (x) => String(Math.round(x * 1000) / 1000), away = '(1 - var(--simvn-on))';
   const has = (k) => fx.sky.some((r) => r.fx === k), dots = (list) => list.join(',');
-  const drop = (h, x, y) => `radial-gradient(1px ${h}px at ${x}% ${y}%,currentColor,transparent)`;
+  const drop = (h, x, y, w = 1) => `radial-gradient(${w}px ${h}px at ${x}% ${y}%,currentColor,transparent)`;
   const flake = (r, x, y) => `radial-gradient(circle at ${x}% ${y}%,currentColor ${r}px,transparent ${num(r + 1)}px)`;
   const tile = (sel, w, h, list, op, name, sec) => [`${sel}{background-image:${dots(list)};background-size:${w}px ${h}px;opacity:${op};animation:${name} ${sec}s linear infinite}`];
-  const R = '.sim-vn-sky-rain', S = '.sim-vn-sky-snow';
+  const gust = (r, x, y) => `radial-gradient(${num(r * 2.1)}px ${num(r)}px at ${x}% ${y}%,currentColor 45%,transparent)`;   // 바람에 눌린 눈송이
+  const R = '.sim-vn-sky-rain', S = '.sim-vn-sky-snow', W = '.sim-vn-sky-storm', B = '.sim-vn-sky-blizzard';
   return [
     ...(fx.breathe ? [`.sim-vn-ch{transform-origin:50% 100%;animation:${BREATH}}`, '.sim-vn-ch-r{--simvn-bd:4.2s;--simvn-bl:-1.7s}',
       `@keyframes simvn-breathe{from{scale:1 1}to{scale:1 ${num(1 + 0.012 * p)}}}`] : []),
@@ -954,6 +955,19 @@ function fxRules(fx, figPct) {
       ...tile(`${S}::after`, 310, 390, [flake(1.4, 8, 12), flake(1.1, 29, 33), flake(1.6, 57, 8), flake(1.2, 83, 21), flake(1.5, 44, 52), flake(1.1, 95, 58), flake(1.3, 16, 67), flake(1.6, 68, 74), flake(1.2, 36, 91), flake(1.4, 88, 94)], 0.7, 'simvn-sway 7s ease-in-out infinite alternate-reverse,simvn-snow2', 13),
       '@keyframes simvn-snow{from{transform:translateY(0)}to{transform:translateY(520px)}}', '@keyframes simvn-snow2{from{transform:translateY(0)}to{transform:translateY(390px)}}', '@keyframes simvn-sway{from{translate:-16px 0}to{translate:16px 0}}'] : []),
     ...(has('heat') ? ['.sim-vn-sky-heat{background:radial-gradient(120% 80% at 50% 0%,rgba(255,196,84,.42),rgba(255,140,60,.12) 60%,transparent);animation:simvn-heat 3.2s ease-in-out infinite alternate}', '@keyframes simvn-heat{from{opacity:.55}to{opacity:1}}'] : []),
+    // 폭우 (v1.72.0) — 굵고 비스듬한 비 두 겹과 옅은 번개. 번개는 드물고 옅게(빛에 예민한 사람) — 여섯 판에 한 번쯤, 화면 위쪽만 잠깐 밝아진다
+    ...(has('storm') ? [`${W}{background:rgba(10,20,50,.3);color:#dbe7ff}`, `${W}::before,${W}::after{content:"";position:absolute;top:-40%;left:-30%;right:-30%;bottom:-40%}`,
+      ...tile(`${W}::before`, 130, 260, [drop(74, 12, 20, 1.5), drop(58, 40, 66, 1.5), drop(66, 66, 34, 1.5), drop(52, 90, 82, 1.5)], 0.6, 'simvn-storm', 0.24),
+      ...tile(`${W}::after`, 90, 190, [drop(40, 18, 56), drop(34, 48, 16), drop(44, 74, 84), drop(30, 94, 40)], 0.4, 'simvn-storm2', 0.27),
+      `${W} i{${FILL};background:radial-gradient(90% 70% at 68% -8%,#e4edff,rgba(190,208,255,.5) 38%,transparent 78%);opacity:0;animation:simvn-flash 11s linear infinite}`,
+      '@keyframes simvn-storm{from{transform:rotate(17deg) translateY(-260px)}to{transform:rotate(17deg) translateY(0)}}', '@keyframes simvn-storm2{from{transform:rotate(17deg) translateY(-190px)}to{transform:rotate(17deg) translateY(0)}}',
+      '@keyframes simvn-flash{0%{opacity:0}62%{opacity:0}62.6%{opacity:.46}63.6%{opacity:.1}64.6%{opacity:.3}68%{opacity:0}100%{opacity:0}}'] : []),
+    // 눈보라 (v1.72.0) — 바람에 날리는 눈 두 겹과 뿌연 안개. 무늬 한 칸씩 비스듬히 흘러 이음매가 안 보인다
+    ...(has('blizzard') ? [`${B}{background:rgba(214,226,244,.14);color:#f6f9ff}`, `${B}::before,${B}::after{content:"";position:absolute;top:-330px;left:0;right:-440px;bottom:0}`,
+      ...tile(`${B}::before`, 420, 320, [gust(4, 9, 14), gust(2.8, 27, 44), gust(4.6, 48, 11), gust(3.2, 63, 58), gust(2.6, 81, 27), gust(4.2, 91, 77), gust(3, 17, 84), gust(3.6, 39, 71), gust(2.7, 72, 90), gust(3.1, 55, 33), gust(2.8, 6, 62), gust(3.4, 70, 9)], 0.95, 'simvn-gale', 1.7),
+      ...tile(`${B}::after`, 210, 170, [gust(1.9, 8, 22), gust(1.5, 24, 64), gust(2.1, 41, 13), gust(1.6, 58, 47), gust(2, 76, 80), gust(1.5, 90, 30), gust(1.9, 33, 88), gust(1.6, 66, 9), gust(1.7, 14, 42), gust(1.9, 85, 58)], 0.8, 'simvn-gale2', 1.25),
+      `${B} i{${FILL};background:linear-gradient(100deg,rgba(236,243,255,.34),rgba(236,243,255,.08) 45%,rgba(236,243,255,.3));opacity:.5;animation:simvn-haze 5.5s ease-in-out infinite alternate}`,
+      '@keyframes simvn-gale{from{transform:translate(0,0)}to{transform:translate(-420px,320px)}}', '@keyframes simvn-gale2{from{transform:translate(0,0)}to{transform:translate(-210px,170px)}}', '@keyframes simvn-haze{from{opacity:.4}to{opacity:.95}}'] : []),
     '@media (prefers-reduced-motion:reduce){.sim-vn-frame .sim-vn-ch,.sim-vn-frame .sim-vn-bg{animation:none!important;translate:none!important;transition:none!important}.sim-vn-frame .sim-vn-sky{display:none}}',
   ];
 }
@@ -1163,7 +1177,7 @@ function layerHtml(layer, i, on, was, live, ses = [], go = false, gen = '', tie 
   const h = hueOf(layer.place);
   const bg = layer.bg ? `url(${assetUrl(layer.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;
   const chars = layer.chars.map((c) => `<img class="sim-vn-ch ${posCls(c)}${c.mv ? ` sim-vn-${c.mv}` : ''}${c.act ? ` sim-vn-do-${c.act}${c.keep ? ' sim-vn-keep' : ''}` : ''}" src="${assetUrl(c.name)}" alt="">`).join('');
-  const sky = VN_SKIES.includes(layer.sky) ? `<div class="sim-vn-sky sim-vn-sky-${layer.sky}"></div>` : '';
+  const sky = VN_SKIES.includes(layer.sky) ? `<div class="sim-vn-sky sim-vn-sky-${layer.sky}">${['storm', 'blizzard'].includes(layer.sky) ? '<i></i>' : ''}</div>` : '';   // <i> = 번개 · 안개
   return `<div class="${on ? 'sim-vn-lon ' : ''}sim-vn-layer sim-vn-l-${i}${was ? ' sim-vn-was' : ''}${go ? ' sim-vn-go' : ''}${gen}${live && layer.chars.length > 1 ? ` sim-vn-k${layer.chars.length}` : ''}${ringCls(layer, ses)}${layer.song >= 0 ? ` sim-vn-tu-${layer.song}` : ''}"><div class="sim-vn-scene"><div class="sim-vn-bg" style="background-image:${bg}"></div>${chars}${layer.dim ? '<div class="sim-vn-dim"></div>' : ''}${sky}${tie ? layer.chars.map(tie).join('') : ''}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div></div>`;
 }
 

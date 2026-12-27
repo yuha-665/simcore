@@ -52,10 +52,9 @@ const GO = {
   snow: [`컨디션 +${Y.snow} 더`, (h) => h.all('cond', Y.snow), '화톳불 곁에서 눈 조각을 구경한다'],
 };
 const PLACE = ['', '최우수', '우수', '장려', '참가'];
-const DAY_ICON = { 맑음: '☀️', 흐림: '☁️', 비: '🌧️', 눈: '❄️' };
 
-/** @param h { people, lead, int, Q1, SUN, square(광장이 열렸나 — 식), goods: { 품목: { v, val, unit } } } */
-function buildDays({ people, int, Q1, SUN, square, goods }) {
+/** @param h { people, lead, int, Q1, SUN, square(광장이 열렸나 — 식), goods: { 품목: { v, val, unit } }, counts 달력 위의 셈에 더할 줄(weather.js) } */
+function buildDays({ people, int, Q1, SUN, square, goods, counts = [] }) {
   const add = (v, n, hi) => `clamp(${v} + ${n}, 0, ${hi})`, day = (id) => `day_id == ${Q(id)}`;
   const all = (what, n) => people.map((p) => ({ set: `${p.id}_${what}`, expr: `${p.id}_in ? ${add(`${p.id}_${what}`, n, 100)} : ${p.id}_${what}` }));
   const KEY = '"" + year + day_id', once = (cond) => `(${cond}) and day_seen != ${KEY}`, seen = { set: 'day_seen', expr: KEY };
@@ -81,9 +80,10 @@ function buildDays({ people, int, Q1, SUN, square, goods }) {
       { label: '장터 · 이자와 공과금', icon: '💰', in: 'dow == 0 ? 0 : 7 - dow', every: 7 },
       { label: '납품 마지막 날', icon: '🚚', in: '(dow == 0 ? 0 : 7 - dow) + max(0, order_weeks - 1) * 7', when: 'order_left > 0' },
       { label: '배양조가 끝나는 아침', icon: '🧬', in: 'grow_left', when: 'grow_left > 0 and not tank_cold' },
+      ...counts,
     ],
     // 예보는 이번 주 일요일까지(일요일에는 다음 한 주)
-    peek: { days: 8, icon: `ahead == 0 ? ${pickBy('weather', Object.entries(DAY_ICON).map(([w, i]) => [w, Q(i)]), '""')} : (dow + ahead > 7 ? "" : ${[1, 2, 3, 4, 5, 6, 7].reduceRight((rest, k) => `(dow + ahead == ${k} ? ${pickBy(`fw_${k}`, Object.entries(DAY_ICON).map(([w, i]) => [w, Q(i)]), '""')} : ${rest})`, '""')})` },
+    peek: { days: 8, icon: `ahead == 0 ? sky_icon : (dow + ahead > 7 ? "" : ${[1, 2, 3, 4, 5, 6, 7].reduceRight((rest, k) => `(dow + ahead == ${k} ? sky_i${k} : ${rest})`, '""')})` },
     picks: [
       { var: 'my_birth', label: '내 생일', icon: '🎉' },
       // 하던 판에서 벌써 있던 식구 — 깨어난 날을 모르니 유저가 고른다

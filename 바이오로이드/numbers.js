@@ -29,7 +29,7 @@ const dish = (list, big) => ({
 const DISHES = Object.fromEntries([...RECIPES.map(([n, ...l]) => [n, dish(l)]), ...RECIPES.filter((r) => r.length === 4).map(([n, ...l]) => [`별미 ${n}`, dish(l, true)])]);
 
 // 보통 난이도의 칸 — levels에 안 적은 것은 이 값이다
-const BASE = { q: 1, cost: 1, grow: 1, order: 1, xp: 1, tired: 1, food: 1, fame: 1, town: 1, live: 1, heat: 0, pace: 12 };
+const BASE = { q: 1, cost: 1, grow: 1, order: 1, xp: 1, tired: 1, food: 1, fame: 1, town: 1, live: 1, heat: 0, pace: 8, wx: 1 };
 
 module.exports = {
   pair: PAIR, fill: FILL,
@@ -80,6 +80,17 @@ module.exports = {
     arrive: ['맑음', 18],                    // 4월 1일 일요일
     first: [['맑음', 19], ['맑음', 21], ['흐림', 20], ['맑음', 22], ['비', 18], ['흐림', 19], ['맑음', 20]],   // 첫 주는 정해 둔다 — 새 채팅의 시작 상태는 못 굴린다
   },
+  // 날씨의 철 넷 (weather.js) — 준비하면 거의 본전, 손 놓으면 조금 손해. 손해는 난이도의 wx를 곱한다(평화 0 · 지옥 2)
+  // month · dom 그 달 며칠부터 오는 첫 토요일에 뽑는다 → 아흐레 뒤 월요일 + 0~late주에 시작해 weeks주. sky 그동안의 비 · 흐림 몫(%), temp 기온 +, over 끝난 아침 모두 기분 +
+  wx: {
+    // soak 토요일 수확이 구획마다 −, damp 비 오는 밤 모두 기분 −, prep 채비 값(한 번에 base + 식구마다 each)
+    rain: { month: 6, dom: 10, late: 2, weeks: [2, 3], sky: { wet: 70, cloudy: 20 }, temp: -2, soak: 1, damp: 3, prep: { base: 30, each: 10 }, over: 4 },
+    // p 백에 몇(first 첫해) — 봄 · 늦여름 가운데 하나, 두 해에 한 번꼴. water 수도비가 이만큼 더, keep 남는 수확, price 식수 시세 +, pour 지키는 재료 하나에 드는 식수(병), truck 급수차를 부르면(cr)
+    dry: { spring: { month: 4, dom: 17, p: 25 }, fall: { month: 8, dom: 12, p: 33, first: 50 }, late: 3, weeks: [2, 3], sky: { wet: 3, cloudy: 15 }, temp: 2, water: 1, keep: 0.5, price: 1, pour: 1, truck: 5, over: 4 },
+    storm: { p: [12, 28], feed: 4, power: 15, prep: 15 },   // 4~10월 화~금의 비 오는 날 — 백에 몇([평소, 장마])
+    // 12월 첫 토요일에 그 겨울 것을 뽑는다 — again% 로 한 번 더, gap주 뒤. heat 하루 연료비, price 연료 시세 +, cozy 갇힌 밤 모두 기분 +, dig 길을 내면 모두 컨디션 −
+    snow: { month: 12, late: 5, again: 50, gap: [3, 5], temp: -8, heat: 5, price: 1, cozy: 2, dig: 8 },
+  },
   // 밭 — 구획 셋에 작물 하나씩, 토요일 밤마다 구획당 grow[밭 Lv]개를 거둔다. max 재료 칸마다 쌓아 둘 수 있는 양
   field: { plots: ['콩', '콩', '사탕무'], grow: [2, 4, 5, 7], max: 30, start: { 콩: 4, 사탕무: 2, 채소: 0, 계란: 2, 고기: 0 } },
   // 목장 — 처음부터 암탉 몇 마리(계란 조금). Lv1 닭 · Lv2 오리 · Lv3 칠면조. 매주 계란과 고기, 새가 매주 먹는 사료(포대)
@@ -111,12 +122,12 @@ module.exports = {
   order: { every: 2 },
   // 정제소 명성 — 주문을 다 채우거나 상급이 나온 날 오르고, 안 내려간다. at 등급마다 드는 명성, bonus 그 등급의 주문 보너스(cr)
   fame: { order: 10, fine: 1, names: ['무명', '동네 납품처', '조합 인증', '섹터 명산지', '코어 납품처'], at: [0, 30, 100, 220, 400], bonus: [150, 250, 400, 600, 1200] },
-  // 공장 · 날씨 · 마을의 랜덤 사건(events.js) — 한 해에 스물일곱쯤(사람 사건을 folk로 떼어 내며 levels의 pace를 15 → 12로 — 둘을 합쳐 마흔셋, 찾아오기까지 합쳐도 스무 입력에 한 번 안쪽). weight 나올 수 있는 것끼리의 비중, rest 같은 사건이 다시 나오기까지 며칠.
+  // 공장 · 날씨 · 마을의 랜덤 사건(events.js) — 한 해에 스물하나쯤. 날씨의 철(weather.js)이 여덟아홉, 사람 사건(folk)이 열다섯이라 셋을 합쳐 마흔다섯 — 찾아오기까지 합쳐도 스무 입력에 한 번 안쪽이다. 하나를 늘리면 levels의 pace로 그만큼 늦춘다(15 → 12 folk를 떼며 → 8 날씨를 떼며). weight 나올 수 있는 것끼리의 비중, rest 같은 사건이 다시 나오기까지 며칠.
   // 날씨 · 요일에 걸린 것은 weight를 크게 — 게이지 80에서 미리 뽑아 두고 터지는 날 조건이 안 맞으면 거두기 때문에 적은 값 그대로면 거의 안 나온다
   events: {
     boiler_heat: { weight: 2, rest: 18, cost: 15, power: 10 }, blackout: { weight: 2, rest: 18, power: 25 }, tank_alert: { weight: 2, rest: 18, cond: 8 },
     mice: { weight: 2, rest: 21, from: 12, food: 2, feed: 1 }, ducklings: { weight: 2, rest: 84, mood: 6 },
-    storm: { weight: 8, rest: 14, feed: 2 }, sunshine: { weight: 4, rest: 14, feed: 4 }, snowed_in: { weight: 12, rest: 10, cond: 6, mood: 2 }, meteors: { weight: 4, rest: 28, mood: 6 }, first_snow: { mood: 5 },
+    sunshine: { weight: 4, rest: 14, feed: 4 }, meteors: { weight: 4, rest: 28, mood: 6 }, first_snow: { mood: 5 },
     merchant: { weight: 2, rest: 14, over: 6 }, market_day: { weight: 2, rest: 14, from: 4, over: 4 }, coop_news: { weight: 2, rest: 14 },
     train_guest: { weight: 3, rest: 14, pay: 80, cond: 6, calm: 3 }, researcher: { weight: 3, rest: 28, pay: 160, cond: 10, mood: 5, trust: 4 },
     // 👹 지옥에만 — 넷이 합쳐 세 주에 한 번쯤(게이지가 그만큼 더 빨리 찬다, levels의 pace)
@@ -143,12 +154,12 @@ module.exports = {
     star: 2, reply: 3, year: 6, mine: 8,
   },
   // 난이도 넷 (유저와 정함 2026-12-26 ~ 27) — 봇과 모의실험이 같이 읽는다. 안 적은 칸은 BASE(보통)와 같다. 까닭과 걸리는 주는 docs/design-바이오로이드-난이도.md §5
-  // q 기본 생산량, cost 시설 · 마을 값, grow 배양비, order 주문 보너스, xp 숙련도에 드는 날, tired · food 일한 날 컨디션 · 포만도, interest 주 이자(배열이면 식구 하나 · 둘부터 — 지옥에서 혼자일 때도 다 받으면 대화도 주문도 안 챙기는 판이 영영 못 빠져나온다. 유저 2026-12-27: 다른 벌이 많으니 이자로는 더 안 조인다), swing 시세 폭, down 내리는 품목 수, heat 하루 연료비, fame 명성, town 마을 수입, weekly 시세가 일요일 아침마다, bad 한 주에 나쁜 사건(모의실험. 봇은 events의 hell_*), pace 하루에 차는 사건 게이지, live 방송 후원
+  // q 기본 생산량, cost 시설 · 마을 값, grow 배양비, order 주문 보너스, xp 숙련도에 드는 날, tired · food 일한 날 컨디션 · 포만도, interest 주 이자(배열이면 식구 하나 · 둘부터 — 지옥에서 혼자일 때도 다 받으면 대화도 주문도 안 챙기는 판이 영영 못 빠져나온다. 유저 2026-12-27: 다른 벌이 많으니 이자로는 더 안 조인다), swing 시세 폭, down 내리는 품목 수, heat 하루 연료비, fame 명성, town 마을 수입, weekly 시세가 일요일 아침마다, bad 한 주에 나쁜 사건(모의실험. 봇은 events의 hell_*), pace 하루에 차는 사건 게이지, wx 날씨의 철이 주는 손해의 배수, live 방송 후원
   levels: {
-    평화: { cost: 0.8, grow: 0.8, tired: 0.7, food: 0.7, interest: 0, heat: -5, down: 1, pace: 10, defect: [[50, 0], [30, 0.05], [10, 0.20], [0, 0.40]] },
+    평화: { cost: 0.8, grow: 0.8, tired: 0.7, food: 0.7, interest: 0, heat: -5, down: 1, wx: 0, pace: 7, defect: [[50, 0], [30, 0.05], [10, 0.20], [0, 0.40]] },
     보통: {},
     하드코어: { q: 0.9, cost: 1.5, grow: 1.5, order: 0.8, xp: 2, tired: 1.1, food: 1.1 },
-    지옥: { q: 0.9, cost: 2, grow: 2, order: 0.8, xp: 2, tired: 1.1, food: 1.1, interest: [0.0012, 0.002], pace: 17, swing: { 우유: 3, 꿀: 6, 술: 9, 연료: 2 }, fame: 0.7, town: 0.8, live: 0.5, weekly: true, bad: 0.35, grade: [[80, 0.50, 0.40], [60, 0.30, 0.52], [40, 0.12, 0.53], [0, 0.02, 0.35]] },
+    지옥: { q: 0.9, cost: 2, grow: 2, order: 0.8, xp: 2, tired: 1.1, food: 1.1, interest: [0.0012, 0.002], wx: 2, pace: 13, swing: { 우유: 3, 꿀: 6, 술: 9, 연료: 2 }, fame: 0.7, town: 0.8, live: 0.5, weekly: true, bad: 0.35, grade: [[80, 0.50, 0.40], [60, 0.30, 0.52], [40, 0.12, 0.53], [0, 0.02, 0.35]] },
   },
   // 시설 더하기 — 단계 0~3. bath 일한 날 밤 기분, lounge 대화한 날 기분, garage 나들이 기분, made 생산실이 올리는 상급 확률, office 주문 보너스 cr, dock 사료 한 포대 값
   bath: [0, 1, 2, 3], lounge: [0, 1, 2, 3], garage: [0, 2, 3, 4], made: [0, 0.03, 0.06, 0.10], office: [0, 50, 100, 160], dock: [8, 6, 4, 3],

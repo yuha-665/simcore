@@ -357,6 +357,9 @@ SafeElement에 있는 것(전부 프록시 경유 await): appendChild/remove류,
 **리수바드 1.1.9 실측 (2026-12-23, `stores.svelte` + 저장된 기록)** — 아래의 '이름 기준 키'는 옛 판 이야기다:
 - 열쇠는 **플러그인 글 전체의 해시 + 권한**. 한 글자라도 다른 판을 넣으면 권한마다 다시 묻는다(심코어는 켤 때 `replacer` · `mainDom` 둘, `db`는 쓰는 때). 거부도 그 판에만 남으니 새 판을 넣으면 다시 물어본다.
 - `replacer` · `db` · `provider` · `inlay`는 허락한 지 **3일이 지나면 다시 묻는다**(`_lastGrantTime`). `mainDom` · `sendChat`은 그 판에서 한 번뿐.
+- ★ **리스바드 1.2.0부터 `dbWrite`([데이터베이스 편집])** (2026-12-27 실측): `setCharacter` · `setCharacterToIndex` · `setChatToIndex` · `setDatabase(Lite)` · `patchDatabase`가 이 허락을 거친다. 거부면 앞의 넷은 **던지지도 않고 아무것도 안 쓴다**(patchDatabase만 false).
+  쓰는 단추를 새로 만들면 먼저 어댑터 `canWrite()`를 거치고, 됐다고 말하기 전에 카드를 다시 읽는다. 있는 판인지는 `patchDatabase([])`로 안다(고칠 것 없이 허락만 묻는다. 옛 판은 "not found"로 던진다). `Risuai`는 Proxy라 `typeof`로는 모른다.
+  묻는 창은 이 판에서 패널 위에 뜬다. **창 바깥을 누르면 거부로 저장된다** — 단추를 두 번 누르면 둘째 클릭이 거부가 되니 켤 때 미리 묻는다. 인앱 업데이트는 허락한 것만 이어받고, 거부는 안 이어받는다. 권한은 [설정 → 플러그인 → 방패]에서 하나씩 바꾼다.
 - 같은 판에서 새로고침만 했는데 또 물으면 정상이 아니다. 기록은 서버 저장소의 `cache/plugin-permissions/state.json`(save/kv/manifest.json에서 object를 찾아 읽는다).
 
 `fetchLogs / db / mainDom / replacer / provider / sendChat` 6종. 확인창은 **alertConfirm**이라

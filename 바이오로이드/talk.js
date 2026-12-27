@@ -35,7 +35,7 @@ function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers, more = [] }) {
     firstChance: 0.04, cooldown: 20, firstGap: T.bond.gap,   // 방마다 따로 굴린다 — 혼자 스물두 입력, 셋이면 아홉, 여섯이면 대여섯 입력에 한 번꼴(재 봄). 전의 0.06 · 10은 여섯이면 서너 입력에 한 번이 됐다
    
     guide: '정제소 벽마다 붙은 낡은 단말로 주고받는 톡이다. 한 통에 한두 문장, 그 사람 말투 그대로 — 이모티콘은 그 사람다울 때만. 매니저와 지금 같은 자리에 있는 사람은 먼저 톡을 보내지 않는다. 값 · 수량 · 날짜는 적힌 것만 쓰고, 거래나 약속을 새로 만들지 마라 — 사고파는 일은 톡이 아니라 장터에서 한다.',
-    context: '[지금] {date}({weekday}) {tod} · 날씨 {weather} {temp}°C · 매니저는 {location}에 있다',
+    context: '[지금] {date}({weekday}) {tod} · 날씨 {sky_name} {temp}°C · 매니저는 {location}에 있다',
     people: {
       ...Object.fromEntries(people.map((p) => [p.name, {
         voice: voiceOf(p),

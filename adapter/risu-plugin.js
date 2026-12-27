@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.71.0
-//@display-name SimCore (시뮬 엔진) v1.71.0 💬 대사창 선택지
+//@version 1.72.1
+//@display-name SimCore (시뮬 엔진) v1.72.1 🔑 쓰기 권한
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -241,6 +241,19 @@
   // ── 백업 보관 (v1.59.0) ── 스키마 · 번들 · 프로필 백업이 같이 쓴다. 열쇠 = 머리(종류:캐릭터:) + 때(ms)
   // 봇을 통째로 담아 크다(실측: 설정 파일 27MB 가운데 11MB). 리수는 저장할 때마다 그 파일을 통째로 다시 쓰니 넣을 때 gzip으로 줄인다.
   // 표식이 없는 것은 옛 판이 적은 날것 — 읽는 쪽은 둘 다 받고, 줄일 수 없는 환경이면 날것으로 적는다
+  // ── 쓰기 권한 (v1.72.1) ── 리스바드 1.2.0부터 캐릭터 · 채팅에 쓰려면 [데이터베이스 편집] 허락이 있어야 한다. 거부되어 있으면 setCharacter는 오류도 없이
+  // 아무것도 안 쓴다 — [캐릭터에 적용]이 카드는 그대로인데 "설치 완료"라고 했다. 묻는 창은 바깥을 눌러도 거부로 굳어서, 단추를 두 번 누르면 둘째 클릭이 거부가 된다.
+  // 그래서 켤 때 미리 묻고, 쓰는 단추는 먼저 여기를 거친다
+  const WRITE_OFF_WHY = '리수가 심코어의 [데이터베이스 편집] 권한을 막아 두었어요', WRITE_OFF_HOW = '리수 설정 → 플러그인 → SimCore 줄의 방패 단추에서 [데이터베이스 편집]을 [허용됨]으로 바꿔 주세요';
+  const WRITE_OFF_MSG = `${WRITE_OFF_WHY} — 아무것도 바꾸지 않았어요. ${WRITE_OFF_HOW}. 그다음 다시 누르면 돼요.`;
+  let writeGate = true, writeOff = false;
+  /** 써도 되나. 고칠 것이 없는 patchDatabase가 그 허락만 묻는다 — 같은 판에 같이 들어온 함수라, 없으면(던진다) 그 권한도 없는 리수다. 막혔으면 false를 준다 */
+  async function canWrite() {
+    if (!writeGate) return true;
+    try { writeOff = await Risuai.patchDatabase([]) === false; }
+    catch (e) { writeOff = false; if (e instanceof TypeError || /not found/i.test(e?.message)) writeGate = false; }
+    return !writeOff;
+  }
   const PACK_MARK = 'gz1:';
   /** 줄인 글. 못 줄이거나, 펴 보아 원문과 한 글자라도 다르면 받은 글 그대로 */
   async function packText(text) {
@@ -444,6 +457,7 @@
     try {
       const char = await Risuai.getCharacter();
       if (!char) return { ok: false, html: '<span class="status-bad">캐릭터가 선택되지 않음</span>' };
+      if (!await canWrite()) return { ok: false, html: `<span class="status-bad">${escapeText(WRITE_OFF_MSG)}</span>` };
       let bases = {};
       try { bases = await bundleBases(char); } catch { bases = {}; }
       await bundleBackup(char, bases, `'${data.name || '이름 없는'}' 번들을 넣기 전`);
@@ -516,6 +530,7 @@
         try { await saveBundleBase(char, data, plan.fingerprint); } catch (e) { saved = false; console.log('[simcore] 번들 지문 저장 실패:', e.message); }
         return { ok: true, plan, html: `<span class="status-ok">✓ ${escapeText(bundleMod.summaryText(plan))}${saved ? ` · 설치 기록만 r${plan.rev}로 맞췄어요` : ''}</span>` };
       }
+      if (!await canWrite()) return { ok: false, plan, html: `<span class="status-bad">${escapeText(WRITE_OFF_MSG)}</span>` };
       await bundleBackup(char, bases, `'${plan.name}' 조각(r${plan.rev})을 넣기 전`);
       bundleMod.applyPlanToChar(char, plan);
       await Risuai.setCharacter(char);
@@ -553,6 +568,7 @@
         if (key || !b.undo) { used = k; bk = b; break; }   // 안 골랐으면 되돌리며 남긴 것은 건너뛴다 — 되풀이하면 한 단계씩 옛날로
       }
       if (!bk) return { ok: false, html: '<span class="status-warn">이 캐릭터의 번들 교체 백업이 없음</span>' };
+      if (!await canWrite()) return { ok: false, html: `<span class="status-bad">${escapeText(WRITE_OFF_MSG)}</span>` };
       if (!(await bundleBackup(char, await bundleBases(char), '', true))) return { ok: false, html: '<span class="status-bad">지금 상태를 보관하지 못해 멈췄어요 — 아무것도 바꾸지 않았어요.</span>' };
       char.globalLore = bk.lorebook || [];
       char.customscript = bk.regex || [];
@@ -1748,6 +1764,7 @@
     if (turnLocked()) return { ok: false, msg: TURN_BUSY_MSG };
     const char = await Risuai.getCharacter();
     if (!char) return { ok: false, msg: '캐릭터가 선택되지 않음' };
+    if (!await canWrite()) return { ok: false, msg: WRITE_OFF_MSG };
     const was = String(char.backgroundHTML ?? ''), now = on ? addCssSlot(was) : dropCssSlot(was);
     if (now !== was) { char.backgroundHTML = now; await Risuai.setCharacter(char); }
     let back = null;
@@ -3109,6 +3126,7 @@
     return messages.filter((m) => !(m && typeof m.content === 'string' && !m.content.trim()));
   }
 
+  canWrite().then((ok) => { if (!ok) console.log('[simcore] 쓰기 권한이 막혀 있음 —', WRITE_OFF_HOW); });   // 아래 권한과 한 창에 같이 묻게 기다리지 않는다 (v1.72.1)
   await hook.addRisuReplacer('beforeRequest', async (messages, type) => {
     // 마커 제거만 전 타입 공통 — ⟦simcore:N⟧이 모듈의 줄번호 계산이나 번역문에 새면 안 된다.
     // try 바깥이므로 여기서 던지면 앱의 모든 요청이 죽는다. 타입을 확인하고 만진다.
@@ -8444,7 +8462,7 @@
   async function mirrorVars(chaIdx, chatIdx, sess = session, edit = null) {
     try {
       const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
-      if (!chat || !sess?.current || !isChatOf(sess, chat)) return false;
+      if (!chat || !sess?.current || !isChatOf(sess, chat) || !await canWrite()) return false;
       chat.scriptstate = chat.scriptstate || {};
       for (const [id, val] of Object.entries(sess.current.vars)) {
         chat.scriptstate['$' + id] = String(val); // 채팅 변수는 문자열 규약
@@ -9613,6 +9631,7 @@ count(목록)  has(목록, "항목")</pre>
     document.getElementById('sc-uninstall').onclick = async () => {
       const char = await Risuai.getCharacter();
       if (!char?.globalLore) return;
+      if (!await canWrite()) { document.getElementById('sc-schema-report').innerHTML = `<span class="status-bad">${escapeText(WRITE_OFF_MSG)}</span>`; return; }
       // 제거 전에도 자동 백업 (제거 → 새 설치 흐름에서 이전 스키마가 영영 사라지는 사고 방지)
       const removing = char.globalLore.find((l) => l.comment === SCHEMA_LORE_COMMENT);
       if (removing) {
@@ -9715,6 +9734,7 @@ count(목록)  has(목록, "항목")</pre>
       if (!schema) { rep.innerHTML = '<span class="status-bad">먼저 스키마를 캐릭터에 설치해야 함</span>'; return; }
       const char = await Risuai.getCharacter();
       if (!char) { rep.innerHTML = '<span class="status-bad">캐릭터가 선택되지 않음</span>'; return; }
+      if (!await canWrite()) { rep.innerHTML = `<span class="status-bad">${escapeText(WRITE_OFF_MSG)}</span>`; return; }
       installLuaBridgeOn(char, bridgeSetCurrent()); // 🔀 프로필이 있으면 판마다 (v1.24.0)
       await Risuai.setCharacter(char);
       rep.innerHTML = '<span class="status-ok">✓ 루아 브리지 설치/갱신 완료 — 이제 플러그인 설정에서 aux_model_mode를 lua로 바꾸면 '
@@ -9725,6 +9745,7 @@ count(목록)  has(목록, "항목")</pre>
       const rep = document.getElementById('sc-schema-report');
       const char = await Risuai.getCharacter();
       if (!char) return;
+      if (!await canWrite()) { rep.innerHTML = `<span class="status-bad">${escapeText(WRITE_OFF_MSG)}</span>`; return; }
       char.triggerscript = (char.triggerscript || []).filter((t) => t.comment !== LUA_BRIDGE_COMMENT);
       await Risuai.setCharacter(char);
       rep.innerHTML = '<span class="status-ok">✓ 루아 브리지 제거됨</span>';
@@ -10263,6 +10284,7 @@ count(목록)  has(목록, "항목")</pre>
   async function installSchemaToCurrentChar(parsed, prof = '', meta = null) {
     const char = await Risuai.getCharacter();
     if (!char) return { ok: false, msg: '캐릭터가 선택되지 않음' };
+    if (!await canWrite()) return { ok: false, msg: WRITE_OFF_MSG };
     char.globalLore = char.globalLore || [];
     let backedUp = false;
     if (prof) {
@@ -10319,7 +10341,12 @@ count(목록)  has(목록, "항목")</pre>
       charKey = null;
       await loadForCurrentChar();
     }
-    if (got() !== want) console.log('[simcore] ⚠ 설치 되읽기가 계속 옛 스키마 — 리수 반영 지연');
+    if (got() !== want) {
+      console.log('[simcore] ⚠ 설치 되읽기가 계속 옛 스키마');
+      // 늦는 것인지 안 써진 것인지는 카드의 글이 안다 (v1.72.1) — 우리가 쓴 글이 없으면 됐다고 하지 않는다
+      const mark = prof ? profileMod.profileComment(prof) : SCHEMA_LORE_COMMENT, ours = (c) => c?.globalLore?.find((l) => l.comment === mark)?.content;
+      if (ours(await Risuai.getCharacter()) !== ours(char)) return { ok: false, msg: '리수가 카드에 받아 적지 않았어요 — 카드는 안 바뀌었어요. 리수를 새로고침한 뒤 다시 눌러 주세요.' };
+    }
     return { ok: true, backedUp, brokenProfiles: profileList.filter((p) => !p.ok).map((p) => p.name) };
   }
   /** 🔀 프로필 항목을 바꾸기 전에 남긴다 (v1.24.0) — 캐릭터당 최근 8개, [↶ 프로필 되돌리기]의 목록이 된다. content null = 그때는 없던 프로필 */
@@ -10853,6 +10880,7 @@ count(목록)  has(목록, "항목")</pre>
     if (!char?.globalLore) return { ok: false, msg: '캐릭터가 선택되지 않음' };
     const entry = char.globalLore.find((l) => l.comment === profileMod.profileComment(name));
     if (!entry) return { ok: false, msg: `'${name}' 프로필 항목을 찾지 못했어요` };
+    if (!await canWrite()) return { ok: false, msg: WRITE_OFF_MSG };
     const baseEntry = char.globalLore.find((l) => l.comment === SCHEMA_LORE_COMMENT);
     let base = {};
     try { base = baseEntry ? JSON.parse(baseEntry.content) : {}; } catch { base = {}; }
@@ -10956,6 +10984,7 @@ count(목록)  has(목록, "항목")</pre>
       const last = (await backupKeys(profileBkKeyBase(char))).find((k) => k === key);
       if (!last) { profSay('status-warn', '되돌릴 프로필 변경이 없어요'); return; }
       const bk = JSON.parse(await backupRead(last));
+      if (!await canWrite()) { profSay('status-bad', escapeText(WRITE_OFF_MSG)); return; }
       profSay('status-warn', '되돌리는 중이에요…');
       char.globalLore = char.globalLore || [];
       // 지금 것을 먼저 보관한다 — 이름을 바꾼 것이면 새 이름의 것과(되돌리면 다시 그 이름으로), 옛 이름을 새로 쓰고 있던 것까지
@@ -11076,7 +11105,7 @@ count(목록)  has(목록, "항목")</pre>
         : stateMsg[1] === 'status-bad'
           ? 'bad'
           : 'ok';
-    st.className = `sc-panel-status-${panelTone}`;
+    st.className = `sc-panel-status-${writeOff ? 'bad' : panelTone}`;
     // 오류·경고 목록 — 앞 몇 줄만 펼쳐 두고 나머지는 접는다 (v0.79). 큰 봇에서는 한 종류의
     // 지적이 수십~수백 줄로 쏟아져 정작 급한 오류를 덮는다 (실측: 에셋 팩 겹침 145줄).
     // 검증기 쪽에서도 같은 지적을 묶고 있지만, 화면은 **어떤 검사가 터지든** 안 넘치게 막는다.
@@ -11101,6 +11130,7 @@ count(목록)  has(목록, "항목")</pre>
         + items.map(row).join('') + '</details>';
     };
     st.innerHTML = `<div class="${stateMsg[1]}">${stateMsg[0]}</div>`
+      + (writeOff ? `<div class="report status-bad">🔑 ${escapeText(`${WRITE_OFF_WHY} — 적용 · 번들 넣기 · 채팅 변수가 카드에 안 적혀요. ${WRITE_OFF_HOW}.`)}</div>` : '')
       + (panelStatus.state === 'ok' && profileNote ? `<div class="report status-warn">🔀 ${escapeText(profileNote)}</div>` : '')
       + list(panelStatus.report, 'status-bad', '✗')
       + warnList(panelStatus.warnings);
@@ -11550,6 +11580,7 @@ count(목록)  has(목록, "항목")</pre>
   }
 
   async function openPanel() {
+    if (writeOff) await canWrite();   // 설정에서 풀고 돌아왔을 수 있다 (v1.72.1)
     await loadForCurrentChar();
     syncEditorToChar(); // 캐릭터가 바뀌었으면 편집기를 현재 캐릭터 설치본으로 (오염된 설치 사고 방지)
     // 게임 패널과 같은 컨테이너를 나눠 쓴다 — 떠 있으면 내리고 편집기 루트를 되살린다

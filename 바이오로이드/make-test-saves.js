@@ -119,6 +119,22 @@ const CASES = [
         want: (go) => { const a = picked(go, 0); return { ok: a.st.vars.d_int === 22 && a.p.includes('초텐쨩의 접시를 골랐다'), say: `초텐쨩을 고르면 친밀도 ${a.st.vars.d_int}` }; } },
     ];
   })() : []),
+  // 날씨의 철 셋 (weather.js) — 장마 전날 · 가뭄 둘째 주 · 폭설 전날. 채비 단추를 눌러 보고 하루 마감을 누르면 그날이 온다
+  ...(S.vars.some((v) => v.id === 'd_in') ? (() => {
+    const HOUSE = { ...LIVING, ...NEWS, ...TOWN(3), feed: 60, credits: 1800, wk_start: 1800, interest_paid: true, order_weeks: 2, b_in: true, c_in: true, d_in: true, b_job: '꿀', c_job: '식수', d_job: '연료', upg_field: 1, a_bond: 2, a_int: 30, b_bond: 3, b_int: 40, c_bond: 1, c_int: 30, d_bond: 1, d_int: 20 }, YEAR4 = 2187 * 4;
+    const step = (st, id) => { const s = JSON.parse(JSON.stringify(st)); if (id) Object.assign(s, engine.toggleAction(S, s, id).state); const m = engine.sendPhase(S, s, { rng: seededRng('save', 21) }); return { p: m.promptBlock, st: engine.outputPhase(S, m.state, {}, {}, { rng: seededRng('save', 22) }).state }; }, told = (s, w) => s.meta.pendingNotifies.some((x) => x.includes(w));
+    return [
+      // 7월 1일 일요일 — 내일부터 세 주. 수요일에는 폭우
+      { file: '27-장마-전날', day: 90, woke: true, vars: { ...HOUSE, weather: '흐림', temp: 27, wx_kind: '장마', wx_from: 92, wx_to: 112, wx_step: YEAR4 + 2, wx_storm: 3, ...week([['비', 23], ['흐림', 26], ['비', 22], ['비', 24], ['맑음', 29], ['비', 23], ['흐림', 26]]) },
+        want: (go) => { const r = go.inst(go.inst(go.state, 'wx_prep'), 'storm_prep'), a = step(r, 'sleep'), b = step(a.st, 'sleep'), c = step(b.st, 'sleep'); return { ok: r.vars.credits === 1800 - 70 - 15 && told(a.st, '장마가 시작') && told(c.st, '폭우가 쏟아진다') && c.st.vars.storm_on && c.st.vars.power === 100 && go.look(go.state, 'wx_title').includes('내일부터 장마 — 3주쯤'), say: `${go.look(go.state, 'wx_title')} · 채비 둘 85cr → 월요일 장마 · 수요일 ${go.look(c.st, 'sky_name')}(전력 ${c.st.vars.power})` }; } },
+      // 9월 4일 화요일 — 가뭄 둘째 주. 창고에 식수가 있어 물을 댈 수 있다
+      { file: '28-가뭄', day: 155, woke: true, vars: { ...HOUSE, weather: '맑음', temp: 31, water: 40, water_val: 120, wx_kind: '가뭄', wx_from: 148, wx_to: 168, wx_told: 1, wx_step: YEAR4 + 3, wx_dry: 2187, ...week([['맑음', 30], ['맑음', 31], ['맑음', 32], ['흐림', 29], ['맑음', 31], ['맑음', 30], ['맑음', 29]]) },
+        want: (go) => { const a = go.inst(go.state, 'wx_pour'), b = go.inst(go.state, 'wx_truck'); return { ok: go.look(go.state, 'plot_got') === 2 && go.look(a, 'plot_got') === 4 && a.vars.water === 34 && b.vars.credits === 1770 && go.look(go.state, 'water_adj') === 0 && go.look(go.state, 'wx_title').startsWith('☀️ 가뭄 2주째'), say: `${go.look(go.state, 'wx_title')} · 수확 구획마다 ${go.look(go.state, 'plot_got')} → 물 대면 ${go.look(a, 'plot_got')}개(식수 6병 · 급수차 30cr) · 식수 시세 −1이 0으로` }; } },
+      // 12월 2일 일요일 — 내일부터 목요일까지 폭설. 사료가 모자라니 오늘 시켜야 내일 아침에 온다
+      { file: '29-폭설-전날', day: 244, woke: true, vars: { ...HOUSE, feed: 5, weather: '흐림', temp: -3, snow_seen: 2, snow_w1: 246, snow_mon: 246, snow_kind: 2, wx_step: YEAR4 + 4, trip: '온천', ...week([['눈', -8], ['눈', -10], ['눈', -8], ['눈', -9], ['맑음', -4], ['흐림', -2], ['맑음', -1]]) },
+        want: (go) => { const a = step(go.inst(go.state, 'buy_supply'), 'sleep'), dig = JSON.parse(JSON.stringify(a.st)); dig.meta.pendingChoicePick = 0; const b = step(dig, 'sleep'), c = step(a.st, 'sleep'); return { ok: a.st.vars.way_feed === 0 && a.st.vars.feed > 5 && a.st.meta.pendingChoice?.id === 'wx_snow_day' && go.look(a.st, 'sky_name') === '폭설' && !go.look(b.st, 'snow_shut') && !!go.look(c.st, 'snow_shut'), say: `${go.look(go.state, 'wx_day_title')} · 사료 5 → 월요일 아침 ${a.st.vars.feed} · 길을 내면 화요일에 열린다 / 두면 ${go.look(c.st, 'snow_wait')}일 뒤` }; } },
+    ];
+  })() : []),
   // 통신판매 — 택배가 온 화요일 아침. 물건이 갈래마다 있어 바로 건네 볼 수 있고, 돈이 있어 더 살 수 있다
   { file: '13-통신판매', day: 15, vars: { ...LIVING, ...NEWS, credits: 900, feed: 2, a_mood: 48, a_cond: 45, it_pudding: 2, it_choco: 1, it_cake: 1, it_gel: 1, it_magazine: 1, parcel: '푸딩 2개 초콜릿 1개 케이크 1개 마사지 젤 1개 성인잡지 1개', gift_what: '푸딩', ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true, b_mood: 55, b_cond: 60 } : {}), weather: '맑음', temp: 20 },
     want: (go) => { const s = go.inst(go.state, 'give'), up = applyUpgrade(S, s, 'way_cake'); return { ok: s.vars.a_mood === 55 && s.vars.it_pudding === 1 && up.ok && up.changes.credits === 860, say: `아즈키에게 푸딩 → 기분 ${s.vars.a_mood} · 케이크 주문 → ${up.changes?.credits}cr` }; } },

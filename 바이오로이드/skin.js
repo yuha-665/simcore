@@ -33,6 +33,8 @@ const TABLET = [
   `.sct .wx-day{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 2px 9px;border:1px solid ${C.line};border-bottom:3px solid ${C.line};border-radius:10px;background:#060d20;box-shadow:inset 0 0 22px rgba(80,130,255,.13);text-align:center;color:${C.ice}}`,
   '.sct .wx-day i{font-style:normal;font-size:26px;line-height:1.2}', '.sct .wx-day strong{font-size:18px;font-variant-numeric:tabular-nums}', `.sct .wx-day b,.sct .wx-day small{color:${C.dim};font-weight:600}`,
   '.sct .wx-day.wx-hot{color:#ff8d7d;background:#1f0b14;border-color:#7a3040;border-bottom-color:#ff7a6b}', '.sct .wx-day.wx-warm{color:#ffb25e;border-bottom-color:#ffb25e}', '.sct .wx-day.wx-mild{color:#8fdcd2}', '.sct .wx-day.wx-cool{border-bottom-color:#8fc4ff}', '.sct .wx-day.wx-cold{color:#d8efff;background:#0a1f3f;border-color:#2f6099;border-bottom-color:#d8efff}', '.sct .wx-day.wx-past{opacity:.4}',
+  // 철 · 큰 날씨의 띠 (weather.js) — 다가오는 것은 테두리만, 지금인 것은 바탕까지
+  `.sct .wx-band{padding:10px 14px;border:1px solid #4a7fd6;border-left:5px solid ${C.warn};border-radius:10px;background:#0c1c42;color:${C.ice}}`, `.sct .wx-band b{color:${C.warn};font-size:17px}`, '.sct .wx-band p{margin:4px 0 0}', '.sct .wx-band.wx-soon{background:transparent;border-left-color:#4a7fd6}', '.sct .wx-band.wx-none{display:none}',
   '.sct .wx-n-hot{color:#ff8d7d}', '.sct .wx-n-warm{color:#ffb25e}', '.sct .wx-n-cold{color:#d8efff}', '.sct .wx-t{--c:120px 110px minmax(0,1fr)}',
   '@media (max-width:640px){.sct .wx-week{gap:3px}.sct .wx-day i{font-size:20px}.sct .wx-day strong{font-size:14px}.sct .wx-day small{font-size:11px}.sct .wx-t{--c:62px 74px minmax(0,1fr)}}',
 ].join('\n');

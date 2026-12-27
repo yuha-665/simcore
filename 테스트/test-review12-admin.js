@@ -98,13 +98,16 @@ function mockRisu([chars, kv, args]) {
   const W = window.W = { store, chars, sel: 0, alerts: [], rep: {}, han: {}, btn: [], shown: false, calls: 0, llm: null, failSet: null }, cur = () => W.chars[W.sel];
   const every = window.setInterval; window.setInterval = (f, ms, ...a) => every(f, ms >= 1000 ? ms / 10 : ms, ...a);   // 채팅 전환 감지(1.5초마다)를 기다리느라 시험이 길어지지 않게
   window.addEventListener('unhandledrejection', (e) => { (W.rejected ||= []).push(String(e.reason && e.reason.message)); });
-  window.Risuai = { getCharacter: async () => clone(cur()), setCharacter: async (c) => { W.chars[W.sel] = clone(c); }, getCurrentCharacterIndex: async () => W.sel, getCurrentChatIndex: async () => cur()?.chatPage || 0,
-    getChatFromIndex: async (a, b) => clone(W.chars[a]?.chats?.[b]) ?? null, setChatToIndex: async (a, b, c) => { if (W.chars[a]?.chats[b]) W.chars[a].chats[b] = clone(c); },
+  // 리스바드 1.2.0의 쓰기 권한 (v1.72.1) — W.perm이 있으면 새 리스바드: 처음 쓸 때 묻고, 거부면 오류 없이 아무것도 안 쓴다
+  W.perm = args.perm || null; W.asked = [];
+  const ask = async (k) => { if (!W.perm) return false; if (!(k in W.perm)) { W.asked.push(k); W.perm[k] = args.answer !== false; } return W.perm[k]; }, may = async () => !W.dropSet && (!W.perm || await ask('dbWrite'));
+  window.Risuai = { getCharacter: async () => clone(cur()), setCharacter: async (c) => { if (await may()) W.chars[W.sel] = clone(c); }, getCurrentCharacterIndex: async () => W.sel, getCurrentChatIndex: async () => cur()?.chatPage || 0,
+    getChatFromIndex: async (a, b) => clone(W.chars[a]?.chats?.[b]) ?? null, setChatToIndex: async (a, b, c) => { if (await may() && W.chars[a]?.chats[b]) W.chars[a].chats[b] = clone(c); },
     pluginStorage: { getItem: async (k) => store.get(k) ?? null, setItem: async (k, v) => { if (W.failSet && W.failSet(k)) throw new Error('저장 실패(시험)'); store.set(k, v); }, removeItem: async (k) => { store.delete(k); }, keys: async () => [...store.keys()] },
     addRisuReplacer: async (k, f) => { W.rep[k] = f; }, addRisuScriptHandler: async (k, f) => { W.han[k] = f; }, registerButton: async (o, f) => { W.btn.push([o, f]); }, registerSetting: async (n, f) => { W.open = f; }, unregisterUIPart: nil,
     showContainer: async () => { W.shown = true; }, hideContainer: async () => { W.shown = false; }, alert: async (t) => { W.alerts.push([t, W.shown]); }, getArgument: async (k) => args[k] ?? (k === 'aux_model_mode' ? 'aux' : ''),
     runLLMModel: async (r) => { W.calls++; try { return { type: 'success', result: await (W.llm ? W.llm(r) : '{"changes":{},"reasons":{}}') }; } catch (e) { return { type: 'fail', result: e.message }; } },
-    getRootDocument: nil, requestPluginPermission: async () => false, getDatabase: nil, onUnload: nil, setChatPanel: nil, registerBodyIntercepter: nil, readImage: nil, sendChat: nil, nativeFetch: async () => { throw new Error('없음'); } };
+    getRootDocument: nil, requestPluginPermission: ask, patchDatabase: async () => { if (!W.perm) throw new Error('API method patchDatabase not found'); return ask('dbWrite'); }, getDatabase: nil, onUnload: nil, setChatPanel: nil, registerBodyIntercepter: nil, readImage: nil, sendChat: nil, nativeFetch: async () => { throw new Error('없음'); } };
   W.chat = () => cur().chats[cur().chatPage || 0];
   W.send = async (t) => { const c = W.chat(); if (c.message.at(-1)?.role !== 'user') c.message.push({ role: 'user', data: t }); return (await W.rep.beforeRequest([{ role: 'user', content: t }], 'model')).at(-1).content; };
   W.reply = async (t) => { const o = await W.han.output(t); W.chat().message.push({ role: 'char', data: o }); return o; };
@@ -375,6 +378,23 @@ async function browserPart() {
       ck('★ 교체 되돌리기 — 작업본이 있으면 한 번 더 묻는다', c === '내 봇' && await p.evaluate(() => W.schema().meta.name) === '옛 봇', J([c, await p.evaluate(() => W.schema().meta.name)])); await p.close(); }
     { const p = await mk(); await draft(p); await p.evaluate(() => { W.sel = 1; }); await p.go('work'); await p.click('#sc-install'); await p.nap(200);   // 패널이 뜬 채 캐릭터가 바뀐 경우
       ck('★ 앞 봇의 작업본은 다른 봇에 안 들어간다', await p.evaluate(() => W.schema(1).meta.name) === '나 봇' && /다른 캐릭터/.test(await p.see('#sc-schema-report')), await p.see('#sc-schema-report')); await p.close(); }
+  });
+
+  // 리스바드 1.2.0 — 캐릭터 · 채팅에 쓰려면 허락이 있어야 한다. 거부면 안 써졌는데 "✓ 설치 완료"라고 했다 (2026-12-27 유저: 스키마 적용이 안 된다)
+  part('쓰기 권한', async () => {
+    const mk = (args) => open([char('A', '가', { globalLore: [sim(S('내 봇', [V('hp', 1)]))] })], { args }), rep = (p) => p.see('#sc-schema-report'), vars = (p) => p.evaluate(() => W.schema()?.vars.length ?? 0);
+    const draft = async (p) => { await p.floor('deep'); await p.ed('+ 변수 추가').first().click(); await p.nap(260); await p.go('work'); };
+    { const p = await mk({ perm: {} }); ck('★ 새 리스바드 — 켤 때 미리 묻는다', J(await p.evaluate(() => W.asked)).includes('dbWrite'), J(await p.evaluate(() => W.asked)));
+      await draft(p); await p.click('#sc-install'); await p.nap(300); ck('허락하면 적용된다', await vars(p) === 2 && /✓ 설치 완료/.test(await rep(p)), await rep(p)); await p.close(); }
+    { const p = await mk({ perm: {}, answer: false }); await draft(p); await p.click('#sc-install'); await p.nap(300); const t = await rep(p);
+      ck('★ 거부 — 됐다고 하지 않고 푸는 길을 말한다', await vars(p) === 1 && !/✓/.test(t) && /데이터베이스 편집/.test(t) && /방패/.test(t), t);
+      ck('거부 — 안 바뀐 것의 백업을 쌓지 않는다', !(await p.evaluate(() => W.keys('sim:schema-backup:'))).length); ck('★ 패널 맨 위에 까닭이 늘 보인다', /데이터베이스 편집/.test(await p.see('#sc-status')), await p.see('#sc-status'));
+      await p.click('#sc-uninstall'); await p.nap(200); ck('거부 — [제거]도 안 됐다고 말한다', await vars(p) === 1 && /데이터베이스 편집/.test(await rep(p)), await rep(p));
+      await p.evaluate(() => { W.perm.dbWrite = true; }); await p.click('#sc-install'); await p.nap(300); ck('★ 풀고 다시 누르면 적용되고 알림이 사라진다', await vars(p) === 2 && /✓ 설치 완료/.test(await rep(p)) && !/데이터베이스 편집/.test(await p.see('#sc-status')), J([await rep(p), await p.see('#sc-status')])); await p.close(); }
+    { const p = await mk({}); ck('옛 리수 — 모르는 권한을 묻지 않는다', !(await p.evaluate(() => W.asked)).length); await draft(p); await p.evaluate(() => { W.dropSet = true; }); await p.click('#sc-install'); await p.nap(1700); const t = await rep(p);
+      ck('★ 다른 까닭으로 안 써져도 됐다고 하지 않는다', await vars(p) === 1 && !/✓/.test(t) && /안 바뀌/.test(t), t); await p.evaluate(() => { W.dropSet = false; }); await p.click('#sc-install'); await p.nap(300); ck('옛 리수 — 전처럼 적용된다', await vars(p) === 2 && /✓ 설치 완료/.test(await rep(p)), await rep(p)); await p.close(); }
+    { const p = await mk({ perm: {}, answer: false }); await p.go('save'); const b = { simcoreBundle: 1, name: '새 번들', lorebook: [sim(S('새 봇', [V('mp', 1)]))], regex: [] }; await p.file('#sc-bundle-file', b); await p.nap(150); await p.click('#sc-bundle-apply'); await p.nap(300);
+      const r = await p.see('#sc-bundle-report'); ck('거부 — 번들 넣기도 막힌 까닭을 말한다', /데이터베이스 편집/.test(r) && await p.evaluate(() => W.schema().meta.name) === '내 봇', r); await p.close(); }
   });
 
   await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()(); }));

@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.71.0
-//@display-name SimCore (시뮬 엔진) v1.71.0 💬 대사창 선택지
+//@version 1.72.1
+//@display-name SimCore (시뮬 엔진) v1.72.1 🔑 쓰기 권한
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -6033,7 +6033,7 @@ const VN_READS = ['scroll', 'click'];     // 전체화면에서 읽는 법 — �
 const VN_LAYOUTS = ['right', 'center'];   // 전체화면 배치 — UI 1(기둥 오른쪽) · UI 2(기둥 가운데)
 const VN_MAX_CUTS = 60;                   // CSS가 바꾸는 컷 상한 (timeline-scope 글자가 고정이라 끝이 있다)
 const VN_HOLD_PX = 40;                    // 맨 위 예외 — 짧은 글도 이만큼은 내릴 수 있고, 그 반을 내리기 전에는 첫 그림만 보인다
-const VN_SKIES = ['rain', 'snow', 'heat'];   // 날씨 효과 — 비 · 눈 · 무더위 (v1.37.0)
+const VN_SKIES = ['rain', 'snow', 'heat', 'storm', 'blizzard'];   // 날씨 효과 — 비 · 눈 · 무더위 (v1.37.0) · 폭우 · 눈보라 (v1.72.0)
 const VN_DEFAULTS = Object.freeze({
   stagePct: 60, layout: 'right', sideW: 28, statusPct: 34, buttonsPct: 15, figPct: 100,
   bg: Object.freeze({ pattern: 'bg.{place}.{time}.{weather}' }),
@@ -6950,10 +6950,11 @@ function fxRules(fx, figPct) {
   if (!fx) return [];
   const p = fx.power, num = (x) => String(Math.round(x * 1000) / 1000), away = '(1 - var(--simvn-on))';
   const has = (k) => fx.sky.some((r) => r.fx === k), dots = (list) => list.join(',');
-  const drop = (h, x, y) => `radial-gradient(1px ${h}px at ${x}% ${y}%,currentColor,transparent)`;
+  const drop = (h, x, y, w = 1) => `radial-gradient(${w}px ${h}px at ${x}% ${y}%,currentColor,transparent)`;
   const flake = (r, x, y) => `radial-gradient(circle at ${x}% ${y}%,currentColor ${r}px,transparent ${num(r + 1)}px)`;
   const tile = (sel, w, h, list, op, name, sec) => [`${sel}{background-image:${dots(list)};background-size:${w}px ${h}px;opacity:${op};animation:${name} ${sec}s linear infinite}`];
-  const R = '.sim-vn-sky-rain', S = '.sim-vn-sky-snow';
+  const gust = (r, x, y) => `radial-gradient(${num(r * 2.1)}px ${num(r)}px at ${x}% ${y}%,currentColor 45%,transparent)`;   // 바람에 눌린 눈송이
+  const R = '.sim-vn-sky-rain', S = '.sim-vn-sky-snow', W = '.sim-vn-sky-storm', B = '.sim-vn-sky-blizzard';
   return [
     ...(fx.breathe ? [`.sim-vn-ch{transform-origin:50% 100%;animation:${BREATH}}`, '.sim-vn-ch-r{--simvn-bd:4.2s;--simvn-bl:-1.7s}',
       `@keyframes simvn-breathe{from{scale:1 1}to{scale:1 ${num(1 + 0.012 * p)}}}`] : []),
@@ -6970,6 +6971,19 @@ function fxRules(fx, figPct) {
       ...tile(`${S}::after`, 310, 390, [flake(1.4, 8, 12), flake(1.1, 29, 33), flake(1.6, 57, 8), flake(1.2, 83, 21), flake(1.5, 44, 52), flake(1.1, 95, 58), flake(1.3, 16, 67), flake(1.6, 68, 74), flake(1.2, 36, 91), flake(1.4, 88, 94)], 0.7, 'simvn-sway 7s ease-in-out infinite alternate-reverse,simvn-snow2', 13),
       '@keyframes simvn-snow{from{transform:translateY(0)}to{transform:translateY(520px)}}', '@keyframes simvn-snow2{from{transform:translateY(0)}to{transform:translateY(390px)}}', '@keyframes simvn-sway{from{translate:-16px 0}to{translate:16px 0}}'] : []),
     ...(has('heat') ? ['.sim-vn-sky-heat{background:radial-gradient(120% 80% at 50% 0%,rgba(255,196,84,.42),rgba(255,140,60,.12) 60%,transparent);animation:simvn-heat 3.2s ease-in-out infinite alternate}', '@keyframes simvn-heat{from{opacity:.55}to{opacity:1}}'] : []),
+    // 폭우 (v1.72.0) — 굵고 비스듬한 비 두 겹과 옅은 번개. 번개는 드물고 옅게(빛에 예민한 사람) — 여섯 판에 한 번쯤, 화면 위쪽만 잠깐 밝아진다
+    ...(has('storm') ? [`${W}{background:rgba(10,20,50,.3);color:#dbe7ff}`, `${W}::before,${W}::after{content:"";position:absolute;top:-40%;left:-30%;right:-30%;bottom:-40%}`,
+      ...tile(`${W}::before`, 130, 260, [drop(74, 12, 20, 1.5), drop(58, 40, 66, 1.5), drop(66, 66, 34, 1.5), drop(52, 90, 82, 1.5)], 0.6, 'simvn-storm', 0.24),
+      ...tile(`${W}::after`, 90, 190, [drop(40, 18, 56), drop(34, 48, 16), drop(44, 74, 84), drop(30, 94, 40)], 0.4, 'simvn-storm2', 0.27),
+      `${W} i{${FILL};background:radial-gradient(90% 70% at 68% -8%,#e4edff,rgba(190,208,255,.5) 38%,transparent 78%);opacity:0;animation:simvn-flash 11s linear infinite}`,
+      '@keyframes simvn-storm{from{transform:rotate(17deg) translateY(-260px)}to{transform:rotate(17deg) translateY(0)}}', '@keyframes simvn-storm2{from{transform:rotate(17deg) translateY(-190px)}to{transform:rotate(17deg) translateY(0)}}',
+      '@keyframes simvn-flash{0%{opacity:0}62%{opacity:0}62.6%{opacity:.46}63.6%{opacity:.1}64.6%{opacity:.3}68%{opacity:0}100%{opacity:0}}'] : []),
+    // 눈보라 (v1.72.0) — 바람에 날리는 눈 두 겹과 뿌연 안개. 무늬 한 칸씩 비스듬히 흘러 이음매가 안 보인다
+    ...(has('blizzard') ? [`${B}{background:rgba(214,226,244,.14);color:#f6f9ff}`, `${B}::before,${B}::after{content:"";position:absolute;top:-330px;left:0;right:-440px;bottom:0}`,
+      ...tile(`${B}::before`, 420, 320, [gust(4, 9, 14), gust(2.8, 27, 44), gust(4.6, 48, 11), gust(3.2, 63, 58), gust(2.6, 81, 27), gust(4.2, 91, 77), gust(3, 17, 84), gust(3.6, 39, 71), gust(2.7, 72, 90), gust(3.1, 55, 33), gust(2.8, 6, 62), gust(3.4, 70, 9)], 0.95, 'simvn-gale', 1.7),
+      ...tile(`${B}::after`, 210, 170, [gust(1.9, 8, 22), gust(1.5, 24, 64), gust(2.1, 41, 13), gust(1.6, 58, 47), gust(2, 76, 80), gust(1.5, 90, 30), gust(1.9, 33, 88), gust(1.6, 66, 9), gust(1.7, 14, 42), gust(1.9, 85, 58)], 0.8, 'simvn-gale2', 1.25),
+      `${B} i{${FILL};background:linear-gradient(100deg,rgba(236,243,255,.34),rgba(236,243,255,.08) 45%,rgba(236,243,255,.3));opacity:.5;animation:simvn-haze 5.5s ease-in-out infinite alternate}`,
+      '@keyframes simvn-gale{from{transform:translate(0,0)}to{transform:translate(-420px,320px)}}', '@keyframes simvn-gale2{from{transform:translate(0,0)}to{transform:translate(-210px,170px)}}', '@keyframes simvn-haze{from{opacity:.4}to{opacity:.95}}'] : []),
     '@media (prefers-reduced-motion:reduce){.sim-vn-frame .sim-vn-ch,.sim-vn-frame .sim-vn-bg{animation:none!important;translate:none!important;transition:none!important}.sim-vn-frame .sim-vn-sky{display:none}}',
   ];
 }
@@ -7179,7 +7193,7 @@ function layerHtml(layer, i, on, was, live, ses = [], go = false, gen = '', tie 
   const h = hueOf(layer.place);
   const bg = layer.bg ? `url(${assetUrl(layer.bg)})` : `linear-gradient(160deg,hsl(${h},45%,34%),hsl(${(h + 50) % 360},40%,13%))`;
   const chars = layer.chars.map((c) => `<img class="sim-vn-ch ${posCls(c)}${c.mv ? ` sim-vn-${c.mv}` : ''}${c.act ? ` sim-vn-do-${c.act}${c.keep ? ' sim-vn-keep' : ''}` : ''}" src="${assetUrl(c.name)}" alt="">`).join('');
-  const sky = VN_SKIES.includes(layer.sky) ? `<div class="sim-vn-sky sim-vn-sky-${layer.sky}"></div>` : '';
+  const sky = VN_SKIES.includes(layer.sky) ? `<div class="sim-vn-sky sim-vn-sky-${layer.sky}">${['storm', 'blizzard'].includes(layer.sky) ? '<i></i>' : ''}</div>` : '';   // <i> = 번개 · 안개
   return `<div class="${on ? 'sim-vn-lon ' : ''}sim-vn-layer sim-vn-l-${i}${was ? ' sim-vn-was' : ''}${go ? ' sim-vn-go' : ''}${gen}${live && layer.chars.length > 1 ? ` sim-vn-k${layer.chars.length}` : ''}${ringCls(layer, ses)}${layer.song >= 0 ? ` sim-vn-tu-${layer.song}` : ''}"><div class="sim-vn-scene"><div class="sim-vn-bg" style="background-image:${bg}"></div>${chars}${layer.dim ? '<div class="sim-vn-dim"></div>' : ''}${sky}${tie ? layer.chars.map(tie).join('') : ''}${layer.place ? `<span class="sim-vn-place">${esc(layer.place)}</span>` : ''}</div></div>`;
 }
 
@@ -44523,7 +44537,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     body.appendChild(h('div', { class: 'sce-board-section-copy' }, '날씨 효과 — 위에서부터 처음 맞는 줄이 무대에 내려요. 아래에 적은 실내 장소에서는 안 내려요.'));
     body.appendChild(h('div', { class: 'sce-board-stack sce-board-workgroup' },
       ...sky.map((r, i) => h('div', { class: 'sce-row' },
-        mark(bindSelect(r?.fx, [['rain', '비'], ['snow', '눈'], ['heat', '무더위']], (x) => setSky(i, { fx: x })), 'fx-sky-fx'),
+        mark(bindSelect(r?.fx, [['rain', '비'], ['snow', '눈'], ['heat', '무더위'], ['storm', '폭우 — 굵은 비와 옅은 번개'], ['blizzard', '눈보라']], (x) => setSky(i, { fx: x })), 'fx-sky-fx'),
         mark(bindInput(r?.when, (x) => setSky(i, { when: x.trim() }), { cls: 'sce-w-l', ph: '예: weather == "비"' }), 'fx-sky-when'),
         mini('지우기', 'fx-sky-del', () => setFx('sky', sky.filter((_, j) => j !== i))))),
       h('div', { class: 'sce-row' }, mini('줄 더하기', 'fx-sky-add', () => setFx('sky', [...sky, { fx: 'rain', when: 'false' }])))));
@@ -50189,6 +50203,19 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   // ── 백업 보관 (v1.59.0) ── 스키마 · 번들 · 프로필 백업이 같이 쓴다. 열쇠 = 머리(종류:캐릭터:) + 때(ms)
   // 봇을 통째로 담아 크다(실측: 설정 파일 27MB 가운데 11MB). 리수는 저장할 때마다 그 파일을 통째로 다시 쓰니 넣을 때 gzip으로 줄인다.
   // 표식이 없는 것은 옛 판이 적은 날것 — 읽는 쪽은 둘 다 받고, 줄일 수 없는 환경이면 날것으로 적는다
+  // ── 쓰기 권한 (v1.72.1) ── 리스바드 1.2.0부터 캐릭터 · 채팅에 쓰려면 [데이터베이스 편집] 허락이 있어야 한다. 거부되어 있으면 setCharacter는 오류도 없이
+  // 아무것도 안 쓴다 — [캐릭터에 적용]이 카드는 그대로인데 "설치 완료"라고 했다. 묻는 창은 바깥을 눌러도 거부로 굳어서, 단추를 두 번 누르면 둘째 클릭이 거부가 된다.
+  // 그래서 켤 때 미리 묻고, 쓰는 단추는 먼저 여기를 거친다
+  const WRITE_OFF_WHY = '리수가 심코어의 [데이터베이스 편집] 권한을 막아 두었어요', WRITE_OFF_HOW = '리수 설정 → 플러그인 → SimCore 줄의 방패 단추에서 [데이터베이스 편집]을 [허용됨]으로 바꿔 주세요';
+  const WRITE_OFF_MSG = `${WRITE_OFF_WHY} — 아무것도 바꾸지 않았어요. ${WRITE_OFF_HOW}. 그다음 다시 누르면 돼요.`;
+  let writeGate = true, writeOff = false;
+  /** 써도 되나. 고칠 것이 없는 patchDatabase가 그 허락만 묻는다 — 같은 판에 같이 들어온 함수라, 없으면(던진다) 그 권한도 없는 리수다. 막혔으면 false를 준다 */
+  async function canWrite() {
+    if (!writeGate) return true;
+    try { writeOff = await Risuai.patchDatabase([]) === false; }
+    catch (e) { writeOff = false; if (e instanceof TypeError || /not found/i.test(e?.message)) writeGate = false; }
+    return !writeOff;
+  }
   const PACK_MARK = 'gz1:';
   /** 줄인 글. 못 줄이거나, 펴 보아 원문과 한 글자라도 다르면 받은 글 그대로 */
   async function packText(text) {
@@ -50392,6 +50419,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     try {
       const char = await Risuai.getCharacter();
       if (!char) return { ok: false, html: '<span class="status-bad">캐릭터가 선택되지 않음</span>' };
+      if (!await canWrite()) return { ok: false, html: `<span class="status-bad">${escapeText(WRITE_OFF_MSG)}</span>` };
       let bases = {};
       try { bases = await bundleBases(char); } catch { bases = {}; }
       await bundleBackup(char, bases, `'${data.name || '이름 없는'}' 번들을 넣기 전`);
@@ -50464,6 +50492,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         try { await saveBundleBase(char, data, plan.fingerprint); } catch (e) { saved = false; console.log('[simcore] 번들 지문 저장 실패:', e.message); }
         return { ok: true, plan, html: `<span class="status-ok">✓ ${escapeText(bundleMod.summaryText(plan))}${saved ? ` · 설치 기록만 r${plan.rev}로 맞췄어요` : ''}</span>` };
       }
+      if (!await canWrite()) return { ok: false, plan, html: `<span class="status-bad">${escapeText(WRITE_OFF_MSG)}</span>` };
       await bundleBackup(char, bases, `'${plan.name}' 조각(r${plan.rev})을 넣기 전`);
       bundleMod.applyPlanToChar(char, plan);
       await Risuai.setCharacter(char);
@@ -50501,6 +50530,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         if (key || !b.undo) { used = k; bk = b; break; }   // 안 골랐으면 되돌리며 남긴 것은 건너뛴다 — 되풀이하면 한 단계씩 옛날로
       }
       if (!bk) return { ok: false, html: '<span class="status-warn">이 캐릭터의 번들 교체 백업이 없음</span>' };
+      if (!await canWrite()) return { ok: false, html: `<span class="status-bad">${escapeText(WRITE_OFF_MSG)}</span>` };
       if (!(await bundleBackup(char, await bundleBases(char), '', true))) return { ok: false, html: '<span class="status-bad">지금 상태를 보관하지 못해 멈췄어요 — 아무것도 바꾸지 않았어요.</span>' };
       char.globalLore = bk.lorebook || [];
       char.customscript = bk.regex || [];
@@ -51696,6 +51726,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (turnLocked()) return { ok: false, msg: TURN_BUSY_MSG };
     const char = await Risuai.getCharacter();
     if (!char) return { ok: false, msg: '캐릭터가 선택되지 않음' };
+    if (!await canWrite()) return { ok: false, msg: WRITE_OFF_MSG };
     const was = String(char.backgroundHTML ?? ''), now = on ? addCssSlot(was) : dropCssSlot(was);
     if (now !== was) { char.backgroundHTML = now; await Risuai.setCharacter(char); }
     let back = null;
@@ -53057,6 +53088,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     return messages.filter((m) => !(m && typeof m.content === 'string' && !m.content.trim()));
   }
 
+  canWrite().then((ok) => { if (!ok) console.log('[simcore] 쓰기 권한이 막혀 있음 —', WRITE_OFF_HOW); });   // 아래 권한과 한 창에 같이 묻게 기다리지 않는다 (v1.72.1)
   await hook.addRisuReplacer('beforeRequest', async (messages, type) => {
     // 마커 제거만 전 타입 공통 — ⟦simcore:N⟧이 모듈의 줄번호 계산이나 번역문에 새면 안 된다.
     // try 바깥이므로 여기서 던지면 앱의 모든 요청이 죽는다. 타입을 확인하고 만진다.
@@ -58392,7 +58424,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   async function mirrorVars(chaIdx, chatIdx, sess = session, edit = null) {
     try {
       const chat = await Risuai.getChatFromIndex(chaIdx, chatIdx);
-      if (!chat || !sess?.current || !isChatOf(sess, chat)) return false;
+      if (!chat || !sess?.current || !isChatOf(sess, chat) || !await canWrite()) return false;
       chat.scriptstate = chat.scriptstate || {};
       for (const [id, val] of Object.entries(sess.current.vars)) {
         chat.scriptstate['$' + id] = String(val); // 채팅 변수는 문자열 규약
@@ -59561,6 +59593,7 @@ count(목록)  has(목록, "항목")</pre>
     document.getElementById('sc-uninstall').onclick = async () => {
       const char = await Risuai.getCharacter();
       if (!char?.globalLore) return;
+      if (!await canWrite()) { document.getElementById('sc-schema-report').innerHTML = `<span class="status-bad">${escapeText(WRITE_OFF_MSG)}</span>`; return; }
       // 제거 전에도 자동 백업 (제거 → 새 설치 흐름에서 이전 스키마가 영영 사라지는 사고 방지)
       const removing = char.globalLore.find((l) => l.comment === SCHEMA_LORE_COMMENT);
       if (removing) {
@@ -59663,6 +59696,7 @@ count(목록)  has(목록, "항목")</pre>
       if (!schema) { rep.innerHTML = '<span class="status-bad">먼저 스키마를 캐릭터에 설치해야 함</span>'; return; }
       const char = await Risuai.getCharacter();
       if (!char) { rep.innerHTML = '<span class="status-bad">캐릭터가 선택되지 않음</span>'; return; }
+      if (!await canWrite()) { rep.innerHTML = `<span class="status-bad">${escapeText(WRITE_OFF_MSG)}</span>`; return; }
       installLuaBridgeOn(char, bridgeSetCurrent()); // 🔀 프로필이 있으면 판마다 (v1.24.0)
       await Risuai.setCharacter(char);
       rep.innerHTML = '<span class="status-ok">✓ 루아 브리지 설치/갱신 완료 — 이제 플러그인 설정에서 aux_model_mode를 lua로 바꾸면 '
@@ -59673,6 +59707,7 @@ count(목록)  has(목록, "항목")</pre>
       const rep = document.getElementById('sc-schema-report');
       const char = await Risuai.getCharacter();
       if (!char) return;
+      if (!await canWrite()) { rep.innerHTML = `<span class="status-bad">${escapeText(WRITE_OFF_MSG)}</span>`; return; }
       char.triggerscript = (char.triggerscript || []).filter((t) => t.comment !== LUA_BRIDGE_COMMENT);
       await Risuai.setCharacter(char);
       rep.innerHTML = '<span class="status-ok">✓ 루아 브리지 제거됨</span>';
@@ -60211,6 +60246,7 @@ count(목록)  has(목록, "항목")</pre>
   async function installSchemaToCurrentChar(parsed, prof = '', meta = null) {
     const char = await Risuai.getCharacter();
     if (!char) return { ok: false, msg: '캐릭터가 선택되지 않음' };
+    if (!await canWrite()) return { ok: false, msg: WRITE_OFF_MSG };
     char.globalLore = char.globalLore || [];
     let backedUp = false;
     if (prof) {
@@ -60267,7 +60303,12 @@ count(목록)  has(목록, "항목")</pre>
       charKey = null;
       await loadForCurrentChar();
     }
-    if (got() !== want) console.log('[simcore] ⚠ 설치 되읽기가 계속 옛 스키마 — 리수 반영 지연');
+    if (got() !== want) {
+      console.log('[simcore] ⚠ 설치 되읽기가 계속 옛 스키마');
+      // 늦는 것인지 안 써진 것인지는 카드의 글이 안다 (v1.72.1) — 우리가 쓴 글이 없으면 됐다고 하지 않는다
+      const mark = prof ? profileMod.profileComment(prof) : SCHEMA_LORE_COMMENT, ours = (c) => c?.globalLore?.find((l) => l.comment === mark)?.content;
+      if (ours(await Risuai.getCharacter()) !== ours(char)) return { ok: false, msg: '리수가 카드에 받아 적지 않았어요 — 카드는 안 바뀌었어요. 리수를 새로고침한 뒤 다시 눌러 주세요.' };
+    }
     return { ok: true, backedUp, brokenProfiles: profileList.filter((p) => !p.ok).map((p) => p.name) };
   }
   /** 🔀 프로필 항목을 바꾸기 전에 남긴다 (v1.24.0) — 캐릭터당 최근 8개, [↶ 프로필 되돌리기]의 목록이 된다. content null = 그때는 없던 프로필 */
@@ -60801,6 +60842,7 @@ count(목록)  has(목록, "항목")</pre>
     if (!char?.globalLore) return { ok: false, msg: '캐릭터가 선택되지 않음' };
     const entry = char.globalLore.find((l) => l.comment === profileMod.profileComment(name));
     if (!entry) return { ok: false, msg: `'${name}' 프로필 항목을 찾지 못했어요` };
+    if (!await canWrite()) return { ok: false, msg: WRITE_OFF_MSG };
     const baseEntry = char.globalLore.find((l) => l.comment === SCHEMA_LORE_COMMENT);
     let base = {};
     try { base = baseEntry ? JSON.parse(baseEntry.content) : {}; } catch { base = {}; }
@@ -60904,6 +60946,7 @@ count(목록)  has(목록, "항목")</pre>
       const last = (await backupKeys(profileBkKeyBase(char))).find((k) => k === key);
       if (!last) { profSay('status-warn', '되돌릴 프로필 변경이 없어요'); return; }
       const bk = JSON.parse(await backupRead(last));
+      if (!await canWrite()) { profSay('status-bad', escapeText(WRITE_OFF_MSG)); return; }
       profSay('status-warn', '되돌리는 중이에요…');
       char.globalLore = char.globalLore || [];
       // 지금 것을 먼저 보관한다 — 이름을 바꾼 것이면 새 이름의 것과(되돌리면 다시 그 이름으로), 옛 이름을 새로 쓰고 있던 것까지
@@ -61024,7 +61067,7 @@ count(목록)  has(목록, "항목")</pre>
         : stateMsg[1] === 'status-bad'
           ? 'bad'
           : 'ok';
-    st.className = `sc-panel-status-${panelTone}`;
+    st.className = `sc-panel-status-${writeOff ? 'bad' : panelTone}`;
     // 오류·경고 목록 — 앞 몇 줄만 펼쳐 두고 나머지는 접는다 (v0.79). 큰 봇에서는 한 종류의
     // 지적이 수십~수백 줄로 쏟아져 정작 급한 오류를 덮는다 (실측: 에셋 팩 겹침 145줄).
     // 검증기 쪽에서도 같은 지적을 묶고 있지만, 화면은 **어떤 검사가 터지든** 안 넘치게 막는다.
@@ -61049,6 +61092,7 @@ count(목록)  has(목록, "항목")</pre>
         + items.map(row).join('') + '</details>';
     };
     st.innerHTML = `<div class="${stateMsg[1]}">${stateMsg[0]}</div>`
+      + (writeOff ? `<div class="report status-bad">🔑 ${escapeText(`${WRITE_OFF_WHY} — 적용 · 번들 넣기 · 채팅 변수가 카드에 안 적혀요. ${WRITE_OFF_HOW}.`)}</div>` : '')
       + (panelStatus.state === 'ok' && profileNote ? `<div class="report status-warn">🔀 ${escapeText(profileNote)}</div>` : '')
       + list(panelStatus.report, 'status-bad', '✗')
       + warnList(panelStatus.warnings);
@@ -61498,6 +61542,7 @@ count(목록)  has(목록, "항목")</pre>
   }
 
   async function openPanel() {
+    if (writeOff) await canWrite();   // 설정에서 풀고 돌아왔을 수 있다 (v1.72.1)
     await loadForCurrentChar();
     syncEditorToChar(); // 캐릭터가 바뀌었으면 편집기를 현재 캐릭터 설치본으로 (오염된 설치 사고 방지)
     // 게임 패널과 같은 컨테이너를 나눠 쓴다 — 떠 있으면 내리고 편집기 루트를 되살린다

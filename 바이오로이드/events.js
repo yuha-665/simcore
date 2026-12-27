@@ -39,16 +39,10 @@ function buildEvents({ people, iga, openAt, goods }) {
     ev('ducklings', { when: 'upg_ranch == 2',
       notify: '닭장 구석의 둥지에서 새끼 오리들이 알을 깨고 나왔다 — 노란 솜털 뭉치들이 사람 뒤를 졸졸 따라다닌다.',
       effects: all('mood', X.ducklings.mood) }),
-    // ── 날씨 ──
-    ev('storm', { when: 'weather == "비"', omen: '서쪽 하늘이 낮게 깔리고 바람이 눅눅하다.',
-      notify: '밤새 폭우가 쏟아져 창고 지붕이 샜다 — 사료 몇 포대가 젖어 못 쓰게 됐다.',
-      effects: [lose('feed', X.storm.feed)] }),
-    ev('sunshine', { when: 'weather == "맑음" and (season == "봄" or season == "여름")',
+    // ── 날씨 ── 폭우 · 폭설 · 장마 · 가뭄은 굴리지 않는다 — 예보에 적힌 날에 온다(weather.js)
+    ev('sunshine', { when: 'weather == "맑음" and (season == "봄" or season == "여름") and wx_on == ""',
       notify: '볕 좋은 날이 이어져 밭에서 거둔 것이 넉넉했다 — 사료가 늘었다.',
       effects: [{ set: 'feed', expr: `feed + ${X.sunshine.feed}` }] }),
-    ev('snowed_in', { when: 'weather == "눈" and snow_seen == 2',   // 첫눈 날은 피한다
-      notify: '밤새 내린 눈에 진입로가 파묻혔다 — 아침부터 다 같이 삽을 들고 길을 냈다. 이웃 농가가 트랙터를 몰고 와 거들었다.',
-      effects: [...all('cond', X.snowed_in.cond), ...all('mood', X.snowed_in.mood)] }),
     ev('meteors', { when: `(${openAt('천문 관측소')}) and weather == "맑음"`,
       notify: '천문 관측소에서 오늘 밤 별똥별이 쏟아질 거라고 알려 왔다 — 정제소 마당에서도 보인다고 한다.',
       effects: all('mood', X.meteors.mood) }),
@@ -97,8 +91,8 @@ function buildEvents({ people, iga, openAt, goods }) {
     { set: 'fest', expr: 'false' },
     { set: 'snow_seen', expr: 'month >= 4 and month <= 10 ? 0 : (snow_seen == 1 ? 2 : snow_seen)' },
   ];
-  // 명절 · 축제 · 생일에는 안 온다 — 그날은 그날의 일로 채운다(days.js)
-  for (const e of table) e.when = e.when ? `(${e.when}) and day_id == ""` : 'day_id == ""';
+  // 명절 · 축제 · 생일에는 안 온다 — 그날은 그날의 일로 채운다(days.js). 폭우와 폭설이 오는 날, 장마와 가뭄이 들고 나는 날도(weather.js)
+  for (const e of table) e.when = e.when ? `(${e.when}) and day_id == "" and not wx_big` : 'day_id == "" and not wx_big';
   return { table, events, NIGHT };
 }
 

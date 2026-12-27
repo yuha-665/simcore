@@ -745,6 +745,29 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 
 ---
 
+## gazette — 📰 주간 신문 (v1.74.0, 옵트인)
+
+```jsonc
+"gazette": {
+  "on": true, "name": "주간 밀브룩", "motto": "작은 일도 큰 소리로", "by": "마을회관 2층", "day": "월", "when": "paper_on",
+  "desk": "어느 동네의 어떤 신문인지 · 무엇을 다루나 · 글투", "facts": ["{town_new != \"\" ? \"새로 연 곳: \" + town_new : \"\"}"], "topics": ["잃어버린 물건", "오래된 가게"],
+  "columns": [{ "title": "살림과 시세", "ask": "시세를 풀어 쓴다", "every": true }, { "title": "독자 편지", "ask": "이웃의 짧은 편지" }],
+  "boards": [{ "title": "이달의 시세", "rows": [{ "label": "우유 1병", "value": "{milk_price}cr", "note": "▲3", "tone": "up" }] }, { "title": "이번 주 날씨", "look": "strip", "rows": [{ "label": "월", "value": "☀️", "note": "24°" }] }],
+  "photos": [{ "name": "호수 공원", "img": "bg.lake.day.clear", "when": "town_nature >= 1" }], "briefs": 3, "ads": 2, "keep": 6, "tell": true
+}
+```
+
+- 모듈 `core/gazette.js`(규칙 · `state.gazette` · 검증) · `core/gazetteview.js`(종이 한 장). 판정 `docs/plans/2026-12-27-주간-신문.md`, 본보기 `바이오로이드/paper.js`.
+- **발행과 원고가 따로다.** 새 호는 전송 · 응답 · 화면 조작의 끝마다 살펴서 낸다(`engine.earn` 안). 그때 표와 사실이 **그 순간의 값으로 굳고**, 글은 그 답의 보조 호출에 얹혀 온다(`auxSpec`, 최상위 `gazette`). 못 받으면 다음 답에 한 번 더, 그 뒤로는 앱의 [지금 받아 보기](보조 호출 한 번). 끝내 못 받은 지난 호는 표만 남는다.
+- `day` = 요일(시간 체계의 `weekdays` 가운데 하나). 그날 **새벽 다섯 시**부터 그 호다. 시작한 날보다 뒤의 요일부터 나오고, 번호는 주 수다. 시간 체계가 없으면 `key`(식) — 켠 순간의 값에서 시작해 바뀔 때마다 한 호.
+- `when` = 받아 보는가. 주중에 참이 되면 그 자리에서 이번 주 호가 온다. 구독료는 엔진이 안 받는다 — 하루 닫기의 식으로.
+- `topics`는 호마다 둘, `columns`는 `every: true`인 것 전부와 나머지 하나가 차례로 돈다(굴리지 않는다 — 난수를 안 먹는다).
+- 이야기 AI에게는 `[신문]` 한 줄(온 날은 왔다는 것만, 그 뒤 그 주 동안 1면 제목과 첫 문장). `tell: false`로 끈다.
+- 사진은 AI가 `photos[].name` 가운데서 이름만 고른다. 그림은 흑백 망점으로 찍히고, 에셋이 없으면 사진 칸째 접힌다. 인물 그림은 넣지 않는다.
+- 앱: `party.tabs[].panel: "gazette"`(태블릿에서만). `sub` · `badge`를 안 적으면 1면 제목과 안 읽은 수.
+
+---
+
 ## papers — 🧾 결과 종이 (v1.64.0 · 일력 v1.65.0 · 사진 v1.68.0 · 손편지 v1.73.0, 옵트인)
 
 > 💌 `look: 'letter'`(손편지)만은 화면의 종이가 아니라 **부탁**이다 — 때가 되면 메인 AI가 그 답에서 `<letter from="이름">글</letter>`를 쓰고, `core/letters.js`가 편지지로 바꾼다. 칸은 `from`(쓸 사람들) · `ask`(무엇을) · `title`(편지함에 적힐 까닭). 모은 것은 `state.papers.box`, 다시 읽는 앱은 `party.tabs`의 `panel: 'letters'`. 판정 `docs/plans/2026-12-27-손편지.md`.
@@ -774,7 +797,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 
 ---
 
-## stream — 🔴 라이브 방송 (v1.42.0, 옵트인)
+## stream — 🔴 라이브 방송 (v1.42.0 · `guide`에 {식} v1.74.0, 옵트인)
 
 ```jsonc
 "stream": {

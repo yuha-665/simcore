@@ -14,6 +14,9 @@
    "cast_got": 0,
    "cast_fund": 0,
    "cast_goal": 0,
+   "cast_wk": 0,
+   "cast_lw": 0,
+   "cast_mem": "",
    "calm_days": 0,
    "dish_days": 0,
    "cast_best": 0,
@@ -357,6 +360,11 @@
    "parcel": "",
    "gift_who": "아즈키",
    "gift_what": "젤리",
+   "paper_on": true,
+   "paper_sub": false,
+   "paper_free": 4,
+   "paper_fest": "",
+   "paper_new": "",
    "difficulty": "보통",
    "begun": true,
    "start_who": "아즈키",
@@ -692,6 +700,10 @@
    "chat": [],
    "live": null,
    "out": []
+  },
+  "gazette": {
+   "seen": 0,
+   "issues": []
   }
  },
  "snapshots": {}

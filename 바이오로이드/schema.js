@@ -8,7 +8,7 @@ const SKIN = require('./skin');
 const TOWN = require('./village');
 const { buildEvents } = require('./events');
 const { buildTalk } = require('./talk');
-const { buildLive } = require('./live');
+const { buildLive, NIGHT_SHOW } = require('./live');
 const { buildFeats, VARS: FEAT_VARS, upSale } = require('./feats');
 const { buildPapers } = require('./papers');
 const { buildShop, ITEMS } = require('./shop');
@@ -20,6 +20,7 @@ const { buildDate } = require('./date');
 const { buildFolk } = require('./folk');
 const { buildCraft } = require('./craft');
 const { buildBirth } = require('./birth');
+const { buildPaper } = require('./paper');
 const { buildStart } = require('./start');
 const LV = require('./level'), { byHard, sayHard, onlyIf, rentSay } = LV;   // 난이도 넷
 
@@ -81,6 +82,7 @@ const tunes = (people, pictures, work) => {
   const down = people.map((p) => `(${p.id}_in and ${p.id}_down > 0)`).join(' or ');
   return [
     ...(packs.length ? [{ name: 'bgm_close', when: 'not cast_on', packs, skip: work }] : []),
+    { name: 'bgm_night', when: 'cast_on and cast_show == "ASMR"' }, { name: 'bgm_close', when: `cast_on and cast_show == ${JSON.stringify(NIGHT_SHOW)}` },   // 작은 소리로 하는 방송과 심야 방송은 조용한 곡
     { name: 'bgm_live', when: 'cast_on' },
     { name: 'bgm_start', when: `elapsed == 0 and ${day}` },   // 인수하는 날 — 프롤로그와 게임 방법. 일요일이라 그냥 두면 장터 곡이 나온다
     { name: 'bgm_town', when: `day_kind == "festival" and ${day}` }, { name: 'bgm_trip', when: `day_kind == "holiday" and ${day}` },   // 축제와 휴일의 낮
@@ -199,6 +201,7 @@ function buildSchema(people, pics) {
   const SHOP = buildShop({ cake: BIRTH.shelf, sale: VISIT.sale, tie: BOND.gift, people, lead, int, enm, Q1, SUN, hot: `temp >= ${BAND.더움.lo}`, cold: `temp < ${BAND.선선함.lo}` });   // 🛒 통신판매 — shop.js
   const WX = buildWeather({ people, int, Q1, SUN, crops: Object.values(CROPS) });   // 🌧️ 예보와 철 넷 — weather.js
   const CRAFT = buildCraft({ int, enm, Q1, SUN, goods: GOODS });   // 🧀 가공실 — craft.js
+  const PAPER = buildPaper({ people, int, Q1, SUN, goods: GOODS, icons: GOOD_ICON, openAt: (name) => TOWN.openWhen(TOWN.LIST.find((x) => x.name === name)), plant: `bg.${LOCATION_BG.하역장}.day.clear` });   // 📰 주간 밀브룩 — paper.js
   const DAYS = buildDays({ people, int, Q1, SUN, counts: WX.counts, square: TOWN.openWhen(TOWN.LIST.find((x) => x.name === '광장')), goods: GOODS });   // 📅 한 해의 축제 · 휴일 · 생일 — days.js
   const personVars = (p) => {
     const L = (s) => `${p.name} ${s}`, v = (s) => `${p.id}_${s}`;
@@ -290,7 +293,7 @@ function buildSchema(people, pics) {
     // 정산서 — wk_ 이번 주, lw_ 지난주. 일요일 밤에 넘어간다
     int('net_best', '가장 많이 번 주', 0, 0, 9999999, Q1), int('wk_start', '이번 주 시작 소지금', T.start.credits, 0, 9999999, Q1), int('lw_inv', '지난주 투자', 0, 0, 9999999, Q1),
     ...BOOK.flatMap(([id, label]) => [int(`wk_${id}`, `이번 주 ${label}`, 0, -999999, 9999999, Q1), int(`lw_${id}`, `지난주 ${label}`, 0, -999999, 9999999, Q1)]),
-    ...SHOP.vars,
+    ...SHOP.vars, ...PAPER.vars,
     enm('difficulty', '난이도', [...LV.NAMES, ...Object.keys(LV.OLD)], LV.NORMAL),   // 끝의 옛 이름은 하던 판을 받아 주는 자리 — 첫 턴에 지금 이름이 된다
     ...START.vars,
     int('skip_min', '흐른 분', 0, 0, 1440, { desc: '이번 응답에서 흐른 시간(분) — 대화 몇 분, 일 한두 시간. 자정을 넘겨도 깨어 있으면 아직 그날 밤이다. 잠들어 이튿날이 되거나 밤을 새워 날이 밝으면 여기 적지 말고 day_passed로.' }),
@@ -429,7 +432,7 @@ function buildSchema(people, pics) {
     // 정산서 — 수입 − 지불 = 순수익. 투자는 남은 돈에서 거꾸로 센다(시설 · 마을 · 배양은 엔진이 돈을 바로 뺀다)
     ...['wk', 'lw'].flatMap((w) => [{ id: `${w}_in`, label: '수입', expr: IN.map((k) => `${w}_${k}`).join(' + ') }, { id: `${w}_out`, label: '지불', expr: OUT.map((k) => `${w}_${k}`).join(' + ') }, { id: `${w}_net`, label: '순수익', expr: `${w}_in - ${w}_out` }]),
     { id: 'wk_inv', label: '이번 주 투자', expr: 'max(0, wk_start + wk_net - wk_prin - credits)' },
-    ...SHOP.derived, ...DAYS.derived, ...VISIT.derived, ...CRAFT.derived, ...BIRTH.derived,
+    ...SHOP.derived, ...DAYS.derived, ...VISIT.derived, ...CRAFT.derived, ...BIRTH.derived, ...PAPER.derived,
     { id: 'works_left', label: '더 올릴 시설', expr: S.vars.filter((v) => /^upg_/.test(v.id)).map((v) => `(${v.id} < ${v.max} ? 1 : 0)`).join(' + ') },
     ...people.flatMap((p) => {
       const v = (s) => `${p.id}_${s}`;
@@ -581,7 +584,7 @@ function buildSchema(people, pics) {
     effects: [
       ...COOK,
       ...people.flatMap(produce),
-      ...HARVEST, ...CRAFT.NIGHT,
+      ...HARVEST, ...CRAFT.NIGHT, ...PAPER.NIGHT,
       // 마을 수익 — 토요일 밤에 들어온다. 일요일 아침 장터에서 이자로 쓸 수 있게
       ...['credits', 'wk_etc'].map((id) => ({ set: id, expr: `${id} + (weekday == "토" ? town_income * (fest and day_id == "found" ? 2 : 1) : 0)` })),
       { set: 'went', expr: `(${people.map((p) => `(date_day != ${Q(p.name)} and (${p.id}_did == "휴식" or ${p.id}_did == ${Q(HOLI)}))`).join(' or ')}) and trip_go ? trip : "—"` },
@@ -612,7 +615,7 @@ function buildSchema(people, pics) {
       ...SHOP.NIGHT,
       { set: 'relief_calm', expr: `${SUN} ? max(relief_calm - 1, 0) : relief_calm` }, { set: 'relief_n', expr: 'relief_calm == 0 ? 0 : relief_n' },
       ...NEWS,
-      ...LIVE.night,
+      ...LIVE.night, ...PAPER.PAY,
       // 잠은 숙소에서 — 안 옮기면 이튿날 아침 장면이 어제 있던 곳의 배경으로 시작한다
       { set: 'location', expr: '"숙소"' },
     ],
@@ -706,8 +709,8 @@ function buildSchema(people, pics) {
       effects: pour(byLevel(T.tank.tune, 'upg_tank')),
     })),
   ];
-  S.actions = [...START.actions, DELIVER, ...SHOP_ACTIONS, ...CRAFT.actions, ...SHOP.actions, ...DAYS.actions, ...WX.actions, ...TANK_ACTIONS, ...LIVE.actions, ...DATE.actions, SLEEP];
-  S.bonds = BOND.bonds;
+  S.actions = [...START.actions, DELIVER, ...SHOP_ACTIONS, ...CRAFT.actions, ...SHOP.actions, ...DAYS.actions, ...WX.actions, ...TANK_ACTIONS, ...LIVE.actions, ...DATE.actions, ...PAPER.actions, SLEEP];
+  S.bonds = BOND.bonds; S.gazette = PAPER.gazette;
   S.stream = LIVE.stream; S.achievements = FEATS.achievements;
   S.papers = buildPapers({ people, goods: GOODS, book: BOOK, incomes: IN, outgoes: OUT, buyers: BUYERS, icons: GOOD_ICON, none: NONE, more: [CRAFT.paper, ...BIRTH.papers, FOLK.paper, DATE.paper, ...DAYS.papers] });   // 🧾 결과 종이 — papers.js
 
@@ -860,6 +863,7 @@ function buildSchema(people, pics) {
       { id: 'talk', label: '메신저', icon: '💬', panel: 'messenger' },   // 숫자는 안 읽은 톡, 밑글은 마지막 말 — 엔진이 채운다
       BOND.tab, BIRTH.tab,
       LIVE.tab,
+      PAPER.tab,
       DAYS.tab,
       { id: 'sky', label: '일기예보', icon: '🌤️', sub: `{${SUN} ? "다음 주 " : ""}{sky_week}`, note: '일요일 아침에 다음 한 주가 나온다. 예보는 늘 맞는다 — 쉬는 날과 나들이를 여기에 맞춘다.', actions: WX.tab.actions, actionInfo: WX.tab.actionInfo, template: SKY_TPL },
       {
@@ -949,7 +953,7 @@ function buildSchema(people, pics) {
   S.map = TOWN.buildMap(SKIN.MAP);
 
   // ═══ 💬 톡방 ═══ 식구 · 거래처. 태블릿 앱으로 들어간다. 표는 talk.js
-  S.messenger = buildTalk({ people, SUN, NONE, orderQty, unitOf: (x) => byGood(x, (j, g) => Q(g.unit), '""'), buyers: BUYERS, more: [...DAYS.notices, ...VISIT.notices, ...WX.notices, ...BOND.notices, ...FOLK.notices] });
+  S.messenger = buildTalk({ people, SUN, NONE, orderQty, unitOf: (x) => byGood(x, (j, g) => Q(g.unit), '""'), buyers: BUYERS, more: [...DAYS.notices, ...VISIT.notices, ...WX.notices, ...BOND.notices, ...FOLK.notices, ...PAPER.notices] });
   S.calendar = DAYS.calendar;
 
   // ═══ 사건 · 난이도 ═══
@@ -980,7 +984,7 @@ function buildSchema(people, pics) {
         notify: `섹터 7 협동조합 소식지에 정제소 이야기가 실렸다 — 이제 '${name}'${iga(name).slice(-1) === '이' ? '으로' : '로'} 불린다.` })),
       { id: 'town_mid', when: 'town_stage >= 1', once: true, effects: [], notify: '밀브룩이 달라졌다 — 흙길이 포장되고 새 집과 가게가 늘었다. 저녁이면 길을 따라 가로등이 켜진다.' },
       { id: 'town_late', when: 'town_stage >= 2', once: true, effects: [], notify: '밀브룩이 몰라보게 커졌다 — 언덕 전망대에서 내려다보면 밤에도 불빛이 끊이지 않는다.' },
-      ...cands.map((p) => ({ id: `${p.id}_wake`, when: `${p.id}_in and start_who != ${Q(p.name)}`, once: true, effects: [DAYS.born(p)],   // 첫 사람은 프롤로그가 깨운다. 태어난 날이 달력에 적힌다
+      ...cands.map((p) => ({ id: `${p.id}_wake`, when: `${p.id}_in and start_who != ${Q(p.name)}`, once: true, effects: [DAYS.born(p), PAPER.born(p)],   // 첫 사람은 프롤로그가 깨운다. 태어난 날이 달력에 적힌다
         notify: `배양조의 물이 빠지고 ${iga(p.name)} 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라.` })),
       ...people.map((p) => ({ id: `${p.id}_faint`, when: `${p.id}_down > 0`, effects: [], notify: `${iga(p.name)} 지쳐 쓰러졌다 — 며칠은 일을 못 하고 누워 있어야 한다.` })),
     ],

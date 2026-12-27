@@ -46,7 +46,7 @@ function streamConfig(schema) {
   const amounts = give && Array.isArray(give.amounts) ? give.amounts.filter((n) => typeof n === 'number' && n > 0).slice(0, CAPS.AMOUNTS) : [];
   return {
     when: s.when, title: s.title || '', host: s.host || '', with: s.with || '', topic: s.topic || '', sub: s.sub || '', viewers: s.viewers ?? null,
-    lines: linesOf(s.lines), guide: filled(s.guide) ? s.guide.trim() : '',
+    lines: linesOf(s.lines), guide: filled(s.guide) ? s.guide.trim() : '',   // {식}을 쓸 수 있다 (v1.74.0) — 방송 종류마다 분위기를 바꾸게
     gift: g && { ...(tableOf(g).length ? { chance: g.chance ?? 100, table: tableOf(g) } : { when: g.when, amount: g.amount }), unit: g.unit || '', effects: Array.isArray(g.effects) ? g.effects : [] },
     send: {
       as: d.as === 'viewer' ? 'viewer' : 'staff', name: d.name || (d.as === 'viewer' ? '시청자' : '운영자'), chat: d.chat !== false,
@@ -290,7 +290,7 @@ function chatRules(cfg, rd, s, { gift, n, goal = null }) {
   const me = meOf(cfg, s, rd), tier = gift && cfg.fx ? fxMod.kindOf(cfg.fx, gift.amount) : '';
   return [
     `- 여러 시청자가 저마다 한 줄씩, ${n[0] === n[1] ? n[0] : `${n[0]}~${n[1]}`}줄. 장면이 흘러가는 차례대로 쓴다. 한 줄은 ${CAPS.TEXT}자까지, 대부분 아주 짧게. 닉네임은 ${CAPS.WHO}자까지, 단골 몇은 다시 나온다.`,
-    cfg.guide ? `- ${cfg.guide}` : null,
+    cfg.guide ? `- ${cfg.guide.includes('{') ? rd.say(cfg.guide, 900) : cfg.guide}` : null,
     '- 시청자는 화면에 나온 것과 들린 말만 안다. 속마음이나 방송 밖의 일을 알아채면 안 된다. 거래나 약속을 만들지 마라.',
     `- "${me}"은(는) 유저다 — 그 이름으로 쓰지 마라. 유저가 방금 쓴 말이 있으면 몇 명은 거기에 반응한다.`,
     gift ? `- 이번에 시청자 한 명이 ${gift.amount}${gift.unit}을(를) 후원했다. 그 한 줄에만 "gift": true를 달고 후원하며 남긴 말을 적는다. 금액은 글에 쓰지 마라.${{ l: ' 큰 금액이라 바로 뒤의 채팅이 들썩인다.', x: ' 좀처럼 없는 큰돈이라 바로 뒤의 채팅이 한꺼번에 터진다.' }[tier] || ''}`
@@ -372,6 +372,7 @@ function validateStream(schema, { allIds, varById, err, warn, checkExpr, checkTe
   if (s.on === true && !(isObj(schema.vn) && schema.vn.on === true)) err(P, '라이브 방송은 VN 무대를 켠 봇에서만 돼요 — vn.on을 true로');
   if (!filled(s.when)) err(`${P}.when`, '언제 라이브인지(when) 식이 필요해요 — 보통 켜고 끄는 bool 변수'); else expr(s.when, `${P}.when`);
   for (const k of ['title', 'host', 'with', 'topic', 'sub']) text(s[k], `${P}.${k}`);
+  if (typeof s.guide === 'string') checkTemplateRefs(s.guide, `${P}.guide`, allIds, warn);   // 전부터 {}를 글로 쓰던 봇이 막히지 않게 경고만 (v1.74.0)
   for (const k of ['guide', 'css']) if (s[k] != null && typeof s[k] !== 'string') err(`${P}.${k}`, '문자열이어야 해요');
   if (s.viewers != null) expr(s.viewers, `${P}.viewers`);
   if (s.lines != null && linesOf(s.lines) === DEF_LINES) err(`${P}.lines`, `lines는 ${CAPS.LINES.join('~')} 정수 하나 또는 [적게, 많게]예요`);
@@ -443,7 +444,7 @@ function validateFx(x, P, { s, err, warn, expr, text, effects }) {
 function streamRefs(S, { ex, tpl, set }) {
   if (!isObj(S)) return;
   ex(S.when, '켜지는 조건'); ex(S.viewers, '시청자 수');
-  for (const [k, n] of [['title', '제목'], ['host', '진행자'], ['with', '함께 나오는 사람'], ['topic', '자막'], ['sub', '채팅 머리 글']]) tpl(S[k], n);
+  for (const [k, n] of [['title', '제목'], ['host', '진행자'], ['with', '함께 나오는 사람'], ['topic', '자막'], ['sub', '채팅 머리 글'], ['guide', '시청자 말투']]) tpl(S[k], n);
   const fx = (list, at) => { for (const f of Array.isArray(list) ? list : []) if (isObj(f)) { set(f.set, at); ex(f.expr, at); } };
   if (isObj(S.gift)) { ex(S.gift.when, '시청자 후원'); ex(S.gift.amount, '시청자 후원'); ex(S.gift.chance, '시청자 후원'); for (const r of tableOf(S.gift)) ex(r.when, '시청자 후원'); fx(S.gift.effects, '시청자 후원'); }
   if (isObj(S.fx?.goal)) { const g = S.fx.goal; tpl(g.label, '방송 목표'); ex(g.have, '방송 목표'); ex(g.need, '방송 목표'); fx(g.effects, '방송 목표'); }

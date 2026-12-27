@@ -9,6 +9,7 @@ const calMod = require('./calendar'); // 한 해의 날 (v1.65.0) — calendar�
 const achMod = require('./achieve'); // 업적 (v1.63.0) — achievements 절 검증
 const paperMod = require('./papers'); // 결과 종이 (v1.64.0) — papers 절 검증
 const bondMod = require('./bond'); // 관계 단계 (v1.67.0) — bonds 절 검증
+const gazMod = require('./gazette'); // 주간 신문 (v1.74.0) — gazette 절 검증
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 예약 이름 sec_<id>·종류·단계 검증
 const cpMod = require('./checkpoint'); // 체크포인트 (v1.11.0) — 되감기 효과·칸 짝 검증
 const frontMod = require('./front'); // 무대 뒤 (v1.12.0) — 예약 이름 fr_·frs_·문턱·개입 효과 검증
@@ -99,6 +100,7 @@ function activeSections(schema) {
   if (obj(s.achievements) && s.achievements.on === true) out.push('업적');
   if (obj(s.papers) && s.papers.on === true) out.push('결과 종이');
   if (obj(s.bonds) && s.bonds.on === true) out.push('관계 단계');
+  if (obj(s.gazette) && s.gazette.on === true) out.push('주간 신문');
   if (s.suggest) out.push('행동 제안');
   if (obj(s.board)) out.push('게시판');
   if (obj(s.messenger)) out.push('메신저');
@@ -1888,6 +1890,7 @@ function validateSchema(schema) {
   achMod.validateAch(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, err, warn, checkExpr, checkTemplateRefs });   // 업적 (v1.63.0)
   paperMod.validatePapers(schema, { allIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr, checkTemplateRefs });   // 결과 종이 (v1.64.0)
   bondMod.validateBonds(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, declared: new Set([...ids, ...derived.map((d) => d && d.id)]), err, warn, checkExpr, checkTemplateRefs });   // 관계 단계 (v1.67.0)
+  gazMod.validateGazette(schema, { allIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr, checkTemplateRefs });   // 주간 신문 (v1.74.0)
   // ── vn (VN 무대 v1.29.0 — 옵트인) — 검증은 vn.validateVn ──
   vnMod.validateVn(schema, {
     varsById: varById,

@@ -55,7 +55,11 @@
         "수다",
         "질문 받기",
         "요리",
-        "공장 구경"
+        "공장 구경",
+        "노래",
+        "게임",
+        "ASMR",
+        "18금"
       ],
       "init": "수다",
       "quiet": true
@@ -103,6 +107,32 @@
       "init": 0,
       "min": 0,
       "max": 8,
+      "quiet": true
+    },
+    {
+      "id": "cast_wk",
+      "label": "이번 주 방송 횟수",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
+      "quiet": true
+    },
+    {
+      "id": "cast_lw",
+      "label": "지난주 방송 횟수",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
+      "quiet": true
+    },
+    {
+      "id": "cast_mem",
+      "label": "마지막 방송",
+      "type": "text",
+      "init": "",
+      "maxLength": 40,
       "quiet": true
     },
     {
@@ -3736,6 +3766,45 @@
         "커플 세트"
       ],
       "init": "젤리",
+      "quiet": true
+    },
+    {
+      "id": "paper_on",
+      "label": "신문을 받아 봄",
+      "type": "bool",
+      "init": true,
+      "quiet": true
+    },
+    {
+      "id": "paper_sub",
+      "label": "신문 구독",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "paper_free",
+      "label": "신문을 그냥 받는 주",
+      "type": "int",
+      "init": 4,
+      "min": 0,
+      "max": 99,
+      "quiet": true
+    },
+    {
+      "id": "paper_fest",
+      "label": "지난 토요일의 축제",
+      "type": "text",
+      "init": "",
+      "maxLength": 60,
+      "quiet": true
+    },
+    {
+      "id": "paper_new",
+      "label": "지난주에 깨어난 식구",
+      "type": "text",
+      "init": "",
+      "maxLength": 60,
       "quiet": true
     },
     {
@@ -9217,6 +9286,11 @@
       "expr": "(has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\") ? \"아즈키\" : \"\") + (has(day_soon, \"카나타의 생일\") or has(day_soon, \"카나타가 식구가 된 지 100일\") ? ((has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\")) ? \" · \" : \"\") + \"카나타\" : \"\") + (has(day_soon, \"아쿠아의 생일\") or has(day_soon, \"아쿠아가 식구가 된 지 100일\") ? ((has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\")) or (has(day_soon, \"카나타의 생일\") or has(day_soon, \"카나타가 식구가 된 지 100일\")) ? \" · \" : \"\") + \"아쿠아\" : \"\") + (has(day_soon, \"초텐쨩의 생일\") or has(day_soon, \"초텐쨩이 식구가 된 지 100일\") ? ((has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\")) or (has(day_soon, \"카나타의 생일\") or has(day_soon, \"카나타가 식구가 된 지 100일\")) or (has(day_soon, \"아쿠아의 생일\") or has(day_soon, \"아쿠아가 식구가 된 지 100일\")) ? \" · \" : \"\") + \"초텐쨩\" : \"\") + (has(day_soon, \"슈엔의 생일\") or has(day_soon, \"슈엔이 식구가 된 지 100일\") ? ((has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\")) or (has(day_soon, \"카나타의 생일\") or has(day_soon, \"카나타가 식구가 된 지 100일\")) or (has(day_soon, \"아쿠아의 생일\") or has(day_soon, \"아쿠아가 식구가 된 지 100일\")) or (has(day_soon, \"초텐쨩의 생일\") or has(day_soon, \"초텐쨩이 식구가 된 지 100일\")) ? \" · \" : \"\") + \"슈엔\" : \"\") + (has(day_soon, \"푸리나의 생일\") or has(day_soon, \"푸리나가 식구가 된 지 100일\") ? ((has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\")) or (has(day_soon, \"카나타의 생일\") or has(day_soon, \"카나타가 식구가 된 지 100일\")) or (has(day_soon, \"아쿠아의 생일\") or has(day_soon, \"아쿠아가 식구가 된 지 100일\")) or (has(day_soon, \"초텐쨩의 생일\") or has(day_soon, \"초텐쨩이 식구가 된 지 100일\")) or (has(day_soon, \"슈엔의 생일\") or has(day_soon, \"슈엔이 식구가 된 지 100일\")) ? \" · \" : \"\") + \"푸리나\" : \"\") + (has(day_soon, \"반디의 생일\") or has(day_soon, \"반디가 식구가 된 지 100일\") ? ((has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\")) or (has(day_soon, \"카나타의 생일\") or has(day_soon, \"카나타가 식구가 된 지 100일\")) or (has(day_soon, \"아쿠아의 생일\") or has(day_soon, \"아쿠아가 식구가 된 지 100일\")) or (has(day_soon, \"초텐쨩의 생일\") or has(day_soon, \"초텐쨩이 식구가 된 지 100일\")) or (has(day_soon, \"슈엔의 생일\") or has(day_soon, \"슈엔이 식구가 된 지 100일\")) or (has(day_soon, \"푸리나의 생일\") or has(day_soon, \"푸리나가 식구가 된 지 100일\")) ? \" · \" : \"\") + \"반디\" : \"\") + (has(day_soon, \"카멜리아의 생일\") or has(day_soon, \"카멜리아가 식구가 된 지 100일\") ? ((has(day_soon, \"아즈키의 생일\") or has(day_soon, \"아즈키가 식구가 된 지 100일\")) or (has(day_soon, \"카나타의 생일\") or has(day_soon, \"카나타가 식구가 된 지 100일\")) or (has(day_soon, \"아쿠아의 생일\") or has(day_soon, \"아쿠아가 식구가 된 지 100일\")) or (has(day_soon, \"초텐쨩의 생일\") or has(day_soon, \"초텐쨩이 식구가 된 지 100일\")) or (has(day_soon, \"슈엔의 생일\") or has(day_soon, \"슈엔이 식구가 된 지 100일\")) or (has(day_soon, \"푸리나의 생일\") or has(day_soon, \"푸리나가 식구가 된 지 100일\")) or (has(day_soon, \"반디의 생일\") or has(day_soon, \"반디가 식구가 된 지 100일\")) ? \" · \" : \"\") + \"카멜리아\" : \"\")"
     },
     {
+      "id": "paper_day",
+      "label": "이번 주에 있는 날",
+      "expr": "day_id != \"\" ? \"오늘\" : (day_next_in <= (dow == 0 ? 7 : 7 - dow) ? (((dow + day_next_in) % 7 == 0 ? \"일요일\" : \"\") + ((dow + day_next_in) % 7 == 1 ? \"월요일\" : \"\") + ((dow + day_next_in) % 7 == 2 ? \"화요일\" : \"\") + ((dow + day_next_in) % 7 == 3 ? \"수요일\" : \"\") + ((dow + day_next_in) % 7 == 4 ? \"목요일\" : \"\") + ((dow + day_next_in) % 7 == 5 ? \"금요일\" : \"\") + ((dow + day_next_in) % 7 == 6 ? \"토요일\" : \"\")) : \"\")"
+    },
+    {
       "id": "works_left",
       "label": "더 올릴 시설",
       "expr": "(upg_refine < 3 ? 1 : 0) + (upg_boiler < 2 ? 1 : 0) + (upg_quarters < 3 ? 1 : 0) + (upg_kitchen < 3 ? 1 : 0) + (upg_store < 3 ? 1 : 0) + (upg_craft < 3 ? 1 : 0) + (upg_field < 3 ? 1 : 0) + (upg_ranch < 3 ? 1 : 0) + (upg_tank < 3 ? 1 : 0) + (upg_bath < 3 ? 1 : 0) + (upg_lounge < 3 ? 1 : 0) + (upg_made < 3 ? 1 : 0) + (upg_office < 3 ? 1 : 0) + (upg_garage < 3 ? 1 : 0) + (upg_dock < 3 ? 1 : 0)"
@@ -9932,6 +10006,16 @@
       "id": "h_say",
       "label": "카멜리아 지난 하루",
       "expr": "h_did + (h_dt != \"\" ? \" · 매니저와 \" + h_dt + \" 데이트\" : (h_did == \"휴식\" and went != \"—\" ? \" · \" + went + \" 나들이\" : \"\")) + (h_res == \"불량\" ? \" 불량(전부 버림)\" : (h_got > 0 ? \" \" + h_got + (h_did == \"우유\" ? \"병\" : (h_did == \"꿀\" ? \"병\" : (h_did == \"술\" ? \"병\" : (h_did == \"식수\" ? \"L\" : (h_did == \"연료\" ? \"kg\" : \"\"))))) + \" \" + h_res : \"\"))"
+    },
+    {
+      "id": "cast_at",
+      "label": "방송 시각",
+      "expr": "(cast_show == \"ASMR\" ? 22 : (cast_show == \"18금\" ? 23 : 19))"
+    },
+    {
+      "id": "cast_shy",
+      "label": "내키지 않는 사람",
+      "expr": "((cast_show == \"18금\" and (cast_who == \"아즈키\" or (cast_who != \"아즈키\" and (cast_with == \"아즈키\" or cast_with == \"다 같이\") and (a_in and a_down == 0 and not a_tank))) and a_mood < 50) ? \"아즈키\" : ((cast_show == \"18금\" and (cast_who == \"카나타\" or (cast_who != \"카나타\" and (cast_with == \"카나타\" or cast_with == \"다 같이\") and (b_in and b_down == 0 and not b_tank))) and b_mood < 50) ? \"카나타\" : ((cast_show == \"18금\" and (cast_who == \"아쿠아\" or (cast_who != \"아쿠아\" and (cast_with == \"아쿠아\" or cast_with == \"다 같이\") and (c_in and c_down == 0 and not c_tank))) and c_mood < 50) ? \"아쿠아\" : ((cast_show == \"18금\" and (cast_who == \"초텐쨩\" or (cast_who != \"초텐쨩\" and (cast_with == \"초텐쨩\" or cast_with == \"다 같이\") and (d_in and d_down == 0 and not d_tank))) and d_mood < 50) ? \"초텐쨩\" : ((cast_show == \"18금\" and (cast_who == \"슈엔\" or (cast_who != \"슈엔\" and (cast_with == \"슈엔\" or cast_with == \"다 같이\") and (e_in and e_down == 0 and not e_tank))) and e_mood < 50) ? \"슈엔\" : ((cast_show == \"18금\" and (cast_who == \"푸리나\" or (cast_who != \"푸리나\" and (cast_with == \"푸리나\" or cast_with == \"다 같이\") and (f_in and f_down == 0 and not f_tank))) and f_mood < 50) ? \"푸리나\" : ((cast_show == \"18금\" and (cast_who == \"반디\" or (cast_who != \"반디\" and (cast_with == \"반디\" or cast_with == \"다 같이\") and (g_in and g_down == 0 and not g_tank))) and g_mood < 50) ? \"반디\" : ((cast_show == \"18금\" and (cast_who == \"카멜리아\" or (cast_who != \"카멜리아\" and (cast_with == \"카멜리아\" or cast_with == \"다 같이\") and (h_in and h_down == 0 and not h_tank))) and h_mood < 50) ? \"카멜리아\" : \"\"))))))))"
     },
     {
       "id": "cast_co",
@@ -13949,8 +14033,8 @@
       "label": "📡 방송 보러 가기",
       "mode": "oneshot",
       "instant": true,
-      "when": "not cast_on and ((cast_who == \"아즈키\" and (a_in and a_down == 0 and not a_tank)) or (cast_who == \"카나타\" and (b_in and b_down == 0 and not b_tank)) or (cast_who == \"아쿠아\" and (c_in and c_down == 0 and not c_tank)) or (cast_who == \"초텐쨩\" and (d_in and d_down == 0 and not d_tank)) or (cast_who == \"슈엔\" and (e_in and e_down == 0 and not e_tank)) or (cast_who == \"푸리나\" and (f_in and f_down == 0 and not f_tank)) or (cast_who == \"반디\" and (g_in and g_down == 0 and not g_tank)) or (cast_who == \"카멜리아\" and (h_in and h_down == 0 and not h_tank)))",
-      "inject": "[방송] 저녁, 휴게실의 벽 단말로 정제소 생방송을 켰다 — 누가 나오고 무슨 방송인지는 [생방송 중]에 적힌 대로다. 카메라를 켜고 인사하는 장면부터 쓴다.",
+      "when": "not cast_on and cast_shy == \"\" and ((cast_who == \"아즈키\" and (a_in and a_down == 0 and not a_tank)) or (cast_who == \"카나타\" and (b_in and b_down == 0 and not b_tank)) or (cast_who == \"아쿠아\" and (c_in and c_down == 0 and not c_tank)) or (cast_who == \"초텐쨩\" and (d_in and d_down == 0 and not d_tank)) or (cast_who == \"슈엔\" and (e_in and e_down == 0 and not e_tank)) or (cast_who == \"푸리나\" and (f_in and f_down == 0 and not f_tank)) or (cast_who == \"반디\" and (g_in and g_down == 0 and not g_tank)) or (cast_who == \"카멜리아\" and (h_in and h_down == 0 and not h_tank)))",
+      "inject": "[방송] {cast_at >= 22 ? \"밤\" : \"저녁\"}, {location}의 벽 단말로 정제소 생방송을 켰다 — 누가 나오고 무슨 방송인지는 [생방송 중]에 적힌 대로다. 카메라를 켜고 인사하는 장면부터 쓴다. {(cast_show == \"노래\" ? \"낡은 마이크를 톡톡 두드려 보고 첫 곡을 고른다. 노랫말은 짧게 지어 부르고 실제 있는 노래의 가사는 옮기지 않는다.\" : (cast_show == \"게임\" ? \"옛 지구의 낡은 게임기를 화면에 물리고 한 판을 시작한다. 잘하는지 못하는지는 그 사람답게.\" : (cast_show == \"ASMR\" ? \"불을 낮추고 마이크 가까이에서 속삭인다. 소리(천 스치는 소리, 병 두드리는 소리, 숨소리)를 글로 그린다.\" : (cast_show == \"18금\" ? \"성인 인증을 마친 시청자만 들어오는 심야 방송이다. 나오는 사람이 스스로 고른 방송이고, 어디까지 할지는 그 사람이 정한다 — 싫다고 한 것은 하지 않는다.\" : \"\"))))}",
       "effects": [
         {
           "set": "cast_on",
@@ -13958,11 +14042,19 @@
         },
         {
           "set": "location",
-          "expr": "\"휴게실\""
+          "expr": "(cast_show == \"ASMR\" ? \"숙소\" : (cast_show == \"18금\" ? \"숙소\" : \"휴게실\"))"
+        },
+        {
+          "set": "cast_wk",
+          "expr": "cast_wk + 1"
+        },
+        {
+          "set": "cast_mem",
+          "expr": "cast_who + \"의 \" + (cast_show == \"18금\" ? \"심야\" : cast_show) + \" 방송\""
         },
         {
           "set": "skip_min",
-          "expr": "hour < 19 ? 1140 - hour * 60 - minute : 0"
+          "expr": "hour >= 5 and hour < cast_at ? cast_at * 60 - hour * 60 - minute : 0"
         }
       ]
     },
@@ -14214,6 +14306,46 @@
         {
           "set": "skip_min",
           "expr": "hour < 10 ? 600 - hour * 60 - minute : 30"
+        }
+      ]
+    },
+    {
+      "id": "paper_join",
+      "label": "📰 신문 구독",
+      "mode": "oneshot",
+      "instant": true,
+      "when": "not paper_sub and (paper_on or credits >= 5)",
+      "inject": "[신문] 「주간 밀브룩」을 계속 받아 보기로 했다 — 월요일 아침마다 벽 단말로 온다.",
+      "effects": [
+        {
+          "set": "paper_sub",
+          "expr": "true"
+        },
+        {
+          "set": "credits",
+          "expr": "credits - (paper_on ? 0 : 5)"
+        },
+        {
+          "set": "wk_etc",
+          "expr": "wk_etc - (paper_on ? 0 : 5)"
+        },
+        {
+          "set": "paper_on",
+          "expr": "true"
+        }
+      ]
+    },
+    {
+      "id": "paper_quit",
+      "label": "📰 신문 그만 보기",
+      "mode": "oneshot",
+      "instant": true,
+      "when": "paper_sub",
+      "inject": "[신문] 「주간 밀브룩」 구독을 끊었다.",
+      "effects": [
+        {
+          "set": "paper_sub",
+          "expr": "false"
         }
       ]
     },
@@ -15533,6 +15665,14 @@
         {
           "set": "vat_3_on",
           "expr": "vat_3_left == 0 ? \"비움\" : vat_3_on"
+        },
+        {
+          "set": "paper_fest",
+          "expr": "weekday == \"토\" ? (day_kind == \"festival\" ? day_name + (fest ? \" · 정제소 식구도 다 같이 나왔다\" : \"\") : \"\") : (dow == 1 ? \"\" : paper_fest)"
+        },
+        {
+          "set": "paper_new",
+          "expr": "dow == 1 ? \"\" : paper_new"
         },
         {
           "set": "credits",
@@ -17287,6 +17427,30 @@
           "expr": "0"
         },
         {
+          "set": "cast_lw",
+          "expr": "weekday == \"일\" ? cast_wk : cast_lw"
+        },
+        {
+          "set": "cast_wk",
+          "expr": "weekday == \"일\" ? 0 : cast_wk"
+        },
+        {
+          "set": "paper_on",
+          "expr": "weekday == \"일\" ? paper_free > 0 or (paper_sub and credits >= 5) : paper_on"
+        },
+        {
+          "set": "credits",
+          "expr": "credits - (weekday == \"일\" and paper_on and paper_free == 0 ? 5 : 0)"
+        },
+        {
+          "set": "wk_etc",
+          "expr": "wk_etc - (weekday == \"일\" and paper_on and paper_free == 0 ? 5 : 0)"
+        },
+        {
+          "set": "paper_free",
+          "expr": "weekday == \"일\" ? max(0, paper_free - 1) : paper_free"
+        },
+        {
           "set": "location",
           "expr": "\"숙소\""
         }
@@ -17532,6 +17696,340 @@
       }
     ]
   },
+  "gazette": {
+    "on": true,
+    "name": "주간 밀브룩",
+    "motto": "작은 일도 큰 소리로 알립니다",
+    "by": "{town_life >= 3 ? \"밀브룩 마을회관 2층\" : \"브램 머서네 잡화점 뒷방\"}",
+    "day": "월",
+    "when": "paper_on",
+    "desk": "개척 행성 벨드라 섹터 7의 농촌 마을 밀브룩에서 나오는 네 쪽짜리 주간지다. 농가와 협동조합, 브램 머서의 잡화점, 이장, 우체부, 철 따라 드나드는 장사꾼이 단골로 나온다. 마을 끝에는 바이오로이드 식구들이 우유 · 꿀 · 술 · 식수 · 연료를 만들어 파는 낡은 정제소가 있다. 하늘에는 고리 행성이 떠 있다. 편집장 혼자 쓰고 찍는 신문이라 큰일보다 작은 일을 정성껏 적고, 점잖은 글투 끝에 슬쩍 웃음을 흘린다. 정제소 식구를 다룰 때는 이웃으로 대하고, 아래 사실에 없는 말이나 행동을 지어내지 않는다. 등장하는 사람은 모두 어른이고, 아이나 학생 이야기와 아이 물건은 싣지 않는다.",
+    "facts": [
+      "지금은 {season}, {month}월이다",
+      "마을은 {town_stage == 0 ? \"아직 조용한 시골\" : (town_stage == 1 ? \"집과 가게가 하나둘 느는 중\" : \"불빛이 끊이지 않는 읍내가 다 됐다\")}{town_stage == 2 ? \"\" : \"이다\"}. 지금 있는 곳은 {open_places} — 여기 없는 시설은 아직 안 생겼으니 있는 것처럼 쓰지 않는다",
+      "{town_new != \"\" ? \"이번에 새로 문을 연 곳: \" + town_new + \" — 1면감이다\" : \"\"}",
+      "{paper_fest != \"\" ? \"지난 토요일의 축제: \" + paper_fest : \"\"}",
+      "{paper_fest != \"\" and fair_place > 0 and has(paper_fest, \"품평회\") ? \"품평회에 정제소가 낸 것: \" + fair_say : \"\"}",
+      "{paper_new != \"\" ? \"정제소의 배양조에서 새 식구가 깨어났다: \" + paper_new : \"\"}",
+      "{lw_order > 0 ? \"정제소가 지난주에 납품 주문을 제때 다 채웠다\" : \"\"}",
+      "{cast_lw > 0 ? \"정제소가 지난주에 저녁 방송을 \" + cast_lw + \"번 내보냈다. 마지막은 \" + cast_mem : \"\"}",
+      "{sale_left > 0 ? \"복합상가에 새 가게가 문을 열어 며칠 동안 세일한다\" : \"\"}",
+      "{spark_on ? \"발전 시설이 남는 전기를 이웃에 나눠 준다\" : \"\"}",
+      "{rumor_left > 0 and rumor_by > 0 ? \"소형 우주항에 배가 내려 선원들이 술을 찾는다\" : \"\"}",
+      "{wx_head != \"\" ? \"이번 주 날씨의 큰일: \" + wx_head : \"\"}",
+      "{wx_kind != \"\" and wx_sat != \"\" ? \"요즘은 \" + wx_kind + \"철이다\" : \"\"}",
+      "{paper_day != \"\" ? \"이번 주에 있는 날: \" + paper_day + \" \" + (day_id != \"\" ? day_name : day_next) : \"\"}"
+    ],
+    "topics": [
+      "잃어버린 물건과 뜻밖의 임자",
+      "이웃끼리의 사소한 말다툼과 그 뒤",
+      "밭에서 난 이상하게 생긴 것",
+      "낡은 기계를 고쳐 낸 사람",
+      "먼 항로의 배가 전해 온 소문",
+      "누가 더 잘하나 — 솜씨 겨루기",
+      "밤하늘의 고리 행성",
+      "들짐승과 가축이 벌인 소동",
+      "가게에 새로 들어온 물건과 몇 해째 안 팔리는 물건",
+      "개척 시절의 옛이야기",
+      "이름을 안 밝힌 선행",
+      "통신망이 엉뚱하게 이어진 일",
+      "길과 다리와 물길 손보기",
+      "저녁마다 같은 자리에 앉는 단골",
+      "엉뚱한 집에 간 편지",
+      "새로 이사 온 이웃이 겪은 첫 주"
+    ],
+    "columns": [
+      {
+        "title": "살림과 시세",
+        "ask": "위의 시세표와 이번 주 날씨를 살림하는 눈으로 풀어 쓴다. 오르고 내린 까닭은 마을 사정으로 그럴듯하게. 앞날의 값을 점치지는 않는다",
+        "every": true
+      },
+      {
+        "title": "독자 편지",
+        "ask": "이웃 한 사람이 보낸 짧은 편지. 부탁이나 자랑이나 투덜거림. 끝에 어디 사는 누구인지 애매하게 적는다"
+      },
+      {
+        "title": "이 사람",
+        "ask": "마을 사람 하나와의 짧은 문답. 하는 일과 요즘의 고민, 엉뚱한 버릇 하나"
+      },
+      {
+        "title": "그때 그 시절",
+        "ask": "첫 개척선이 내린 무렵의 이야기 하나. 지금 마을의 무엇이 거기서 왔는지로 맺는다"
+      },
+      {
+        "title": "이번 주 한 그릇",
+        "ask": "지금 철에 나는 것으로 하는 요리 하나. 만드는 법을 서너 줄로, 틀리기 쉬운 데를 꼭 짚는다"
+      },
+      {
+        "title": "고리 별점",
+        "ask": "고리 행성의 기울기로 보는 엉터리 별점. 이번 주에 조심할 것 하나와 해 볼 만한 것 하나를 자신 있게 적는다"
+      }
+    ],
+    "boards": [
+      {
+        "title": "{price_when}의 시세",
+        "rows": [
+          {
+            "label": "🥛 우유 1병",
+            "value": "{8 + milk_adj}cr",
+            "note": "{milk_adj > 0 ? \"▲\" + milk_adj : (milk_adj < 0 ? \"▼\" + abs(milk_adj) : \"―\")}",
+            "tone": "{milk_adj > 0 ? \"up\" : (milk_adj < 0 ? \"down\" : \"\")}"
+          },
+          {
+            "label": "🍯 꿀 1병",
+            "value": "{17 + honey_adj}cr",
+            "note": "{honey_adj > 0 ? \"▲\" + honey_adj : (honey_adj < 0 ? \"▼\" + abs(honey_adj) : \"―\")}",
+            "tone": "{honey_adj > 0 ? \"up\" : (honey_adj < 0 ? \"down\" : \"\")}"
+          },
+          {
+            "label": "🍶 술 1병",
+            "value": "{24 + liquor_adj}cr",
+            "note": "{liquor_adj > 0 ? \"▲\" + liquor_adj : (liquor_adj < 0 ? \"▼\" + abs(liquor_adj) : \"―\")}",
+            "tone": "{liquor_adj > 0 ? \"up\" : (liquor_adj < 0 ? \"down\" : \"\")}"
+          },
+          {
+            "label": "💧 식수 1L",
+            "value": "{3 + water_adj}cr",
+            "note": "{water_adj > 0 ? \"▲\" + water_adj : (water_adj < 0 ? \"▼\" + abs(water_adj) : \"―\")}",
+            "tone": "{water_adj > 0 ? \"up\" : (water_adj < 0 ? \"down\" : \"\")}"
+          },
+          {
+            "label": "🪵 연료 1kg",
+            "value": "{5 + fuel_adj}cr",
+            "note": "{fuel_adj > 0 ? \"▲\" + fuel_adj : (fuel_adj < 0 ? \"▼\" + abs(fuel_adj) : \"―\")}",
+            "tone": "{fuel_adj > 0 ? \"up\" : (fuel_adj < 0 ? \"down\" : \"\")}"
+          }
+        ]
+      },
+      {
+        "title": "{dow == 0 ? \"다음\" : \"이번\"} 주 날씨",
+        "look": "strip",
+        "rows": [
+          {
+            "label": "월",
+            "value": "{sky_i1}",
+            "note": "{ft_1}°"
+          },
+          {
+            "label": "화",
+            "value": "{sky_i2}",
+            "note": "{ft_2}°"
+          },
+          {
+            "label": "수",
+            "value": "{sky_i3}",
+            "note": "{ft_3}°"
+          },
+          {
+            "label": "목",
+            "value": "{sky_i4}",
+            "note": "{ft_4}°"
+          },
+          {
+            "label": "금",
+            "value": "{sky_i5}",
+            "note": "{ft_5}°"
+          },
+          {
+            "label": "토",
+            "value": "{sky_i6}",
+            "note": "{ft_6}°"
+          },
+          {
+            "label": "일",
+            "value": "{sky_i7}",
+            "note": "{ft_7}°"
+          }
+        ]
+      },
+      {
+        "title": "이번 주 밀브룩",
+        "rows": [
+          {
+            "label": "{paper_day}",
+            "value": "{day_id != \"\" ? day_name : day_next}",
+            "when": "paper_day != \"\""
+          },
+          {
+            "label": "새로 연 곳",
+            "value": "{town_new}",
+            "when": "town_new != \"\""
+          },
+          {
+            "label": "세일",
+            "value": "복합상가, {sale_left}일 남음",
+            "when": "sale_left > 0"
+          },
+          {
+            "label": "전기",
+            "value": "이번 주는 무료",
+            "when": "spark_on"
+          },
+          {
+            "label": "일요일",
+            "value": "장터 트럭 오는 날"
+          }
+        ]
+      }
+    ],
+    "photos": [
+      {
+        "name": "정제소",
+        "img": "bg.dock.day.clear"
+      },
+      {
+        "name": "언덕 전망대",
+        "img": "bg.overlook_late.day.clear",
+        "when": "town_stage >= 2"
+      },
+      {
+        "name": "언덕 전망대",
+        "img": "bg.overlook_mid.day.clear",
+        "when": "not (town_stage >= 2) and town_stage >= 1"
+      },
+      {
+        "name": "언덕 전망대",
+        "img": "bg.overlook.day.clear",
+        "when": "not (town_stage >= 2) and not (town_stage >= 1)"
+      },
+      {
+        "name": "호수 공원",
+        "img": "bg.lake.day.clear",
+        "when": "town_nature >= 1"
+      },
+      {
+        "name": "숲속 산책로",
+        "img": "bg.forest_trail.day.clear",
+        "when": "town_nature >= 2"
+      },
+      {
+        "name": "강변",
+        "img": "bg.riverside.day.clear",
+        "when": "town_nature >= 3"
+      },
+      {
+        "name": "꽃밭",
+        "img": "bg.flower_field.day.clear",
+        "when": "town_nature >= 4"
+      },
+      {
+        "name": "해변",
+        "img": "bg.beach.day.clear",
+        "when": "town_nature >= 5"
+      },
+      {
+        "name": "캠핑장",
+        "img": "bg.campsite.day.clear",
+        "when": "town_leisure >= 1"
+      },
+      {
+        "name": "온천",
+        "img": "bg.hot_springs.day.clear",
+        "when": "town_leisure >= 2"
+      },
+      {
+        "name": "천문 관측소",
+        "img": "bg.observatory.day.clear",
+        "when": "town_leisure >= 3"
+      },
+      {
+        "name": "놀이공원",
+        "img": "bg.amusement_park.day.clear",
+        "when": "town_leisure >= 4"
+      },
+      {
+        "name": "마을 중심가",
+        "img": "bg.town_center_late.day.clear",
+        "when": "town_stage >= 2"
+      },
+      {
+        "name": "마을 중심가",
+        "img": "bg.town_center_mid.day.clear",
+        "when": "not (town_stage >= 2) and town_stage >= 1"
+      },
+      {
+        "name": "마을 중심가",
+        "img": "bg.town_center.day.clear",
+        "when": "not (town_stage >= 2) and not (town_stage >= 1)"
+      },
+      {
+        "name": "농산물 시장",
+        "img": "bg.farmers_market.day.clear",
+        "when": "town_life >= 1"
+      },
+      {
+        "name": "광장",
+        "img": "bg.town_square.day.clear",
+        "when": "town_life >= 1"
+      },
+      {
+        "name": "주택가",
+        "img": "bg.residential.day.clear",
+        "when": "town_life >= 2"
+      },
+      {
+        "name": "식당가",
+        "img": "bg.restaurant_row.day.clear",
+        "when": "town_life >= 2"
+      },
+      {
+        "name": "마을회관",
+        "img": "bg.town_hall.day.clear",
+        "when": "town_life >= 3"
+      },
+      {
+        "name": "의료센터",
+        "img": "bg.medical_center.day.clear",
+        "when": "town_life >= 3"
+      },
+      {
+        "name": "교육센터",
+        "img": "bg.education_center.day.clear",
+        "when": "town_life >= 4"
+      },
+      {
+        "name": "복합상가",
+        "img": "bg.shopping_arcade.day.clear",
+        "when": "town_life >= 5"
+      },
+      {
+        "name": "공동 농업단지",
+        "img": "bg.farm_coop.day.clear",
+        "when": "town_industry >= 1"
+      },
+      {
+        "name": "물류 터미널",
+        "img": "bg.freight_terminal.day.clear",
+        "when": "town_industry >= 1"
+      },
+      {
+        "name": "발전 시설",
+        "img": "bg.power_plant.day.clear",
+        "when": "town_industry >= 2"
+      },
+      {
+        "name": "건설단지",
+        "img": "bg.construction_site.day.clear",
+        "when": "town_industry >= 3"
+      },
+      {
+        "name": "철도역",
+        "img": "bg.railway_station.day.clear",
+        "when": "town_industry >= 3"
+      },
+      {
+        "name": "연구센터",
+        "img": "bg.research_center.day.clear",
+        "when": "town_industry >= 4"
+      },
+      {
+        "name": "소형 우주항",
+        "img": "bg.spaceport.day.clear",
+        "when": "town_industry >= 5"
+      }
+    ],
+    "keep": 8
+  },
   "stream": {
     "on": true,
     "when": "cast_on",
@@ -17539,12 +18037,12 @@
     "host": "{cast_who}",
     "with": "{cast_co}",
     "topic": "{cast_show}",
-    "viewers": "14 + round(fame * 0.3)",
+    "viewers": "round((14 + fame * 0.3) * (cast_show == \"노래\" ? 1.2 : (cast_show == \"게임\" ? 1.1 : (cast_show == \"ASMR\" ? 0.8 : (cast_show == \"18금\" ? 1.5 : 1)))))",
     "lines": [
       8,
       12
     ],
-    "guide": "섹터 7과 밀브룩 사람들이다 — 농부, 배달부, 협동조합 사람, 야간 근무자, 심심한 익명. 익명 게시판 같은 짧은 반말에 초성(ㅋㅋ, ㄷㄷ)과 드립을 섞는다. 정제소 물건과 동네 소식에 관심이 많고, 서로 티격태격해도 진행자를 깎아내리지는 않는다.",
+    "guide": "섹터 7과 밀브룩 사람들이다 — 농부, 배달부, 협동조합 사람, 야간 근무자, 심심한 익명. 익명 게시판 같은 짧은 반말에 초성(ㅋㅋ, ㄷㄷ)과 드립을 섞는다. 정제소 물건과 동네 소식에 관심이 많고, 서로 티격태격해도 진행자를 깎아내리지는 않는다. {(cast_show == \"노래\" ? \"노래 방송이다. 신청곡과 앙코르를 외치고, 음이 나가면 놀리다가도 잘 부르면 말이 없어진다.\" : (cast_show == \"게임\" ? \"게임 방송이다. 훈수가 끊이지 않고, 지면 놀리고 이기면 제 일처럼 떠든다.\" : (cast_show == \"ASMR\" ? \"ASMR 방송이다. 다들 누워서 듣느라 채팅이 느리고 짧다. 말끝을 흐리다 하나둘 자러 간다.\" : (cast_show == \"18금\" ? \"성인 인증을 마친 어른들만 있는 심야 방송이다. 들뜨고 낯뜨거운 농담이 오가지만 진행자가 선을 그으면 바로 따른다. 억지로 시키거나 깎아내리는 말은 없다.\" : \"\"))))}",
     "actions": [
       "cast_end"
     ],
@@ -19599,7 +20097,7 @@
         "label": "방송",
         "icon": "📡",
         "panel": "stream",
-        "sub": "{cast_on ? \"방송 중 — \" + cast_who : \"저녁 19시 · \" + cast_who}{cast_co == \"\" ? \"\" : \" · \" + cast_co}{cast_on ? \"\" : \" · \" + cast_show}{cast_tip > 0 ? \" · 오늘 밤 +\" + cast_tip + \"cr\" : \"\"}",
+        "sub": "{cast_on ? \"방송 중 — \" + cast_who : (cast_at >= 22 ? \"밤 \" : \"저녁 \") + (cast_at - 12) + \"시 · \" + cast_who}{cast_co == \"\" ? \"\" : \" · \" + cast_co}{cast_on ? \"\" : \" · \" + cast_show}{cast_tip > 0 ? \" · 오늘 밤 +\" + cast_tip + \"cr\" : \"\"}",
         "slots": [
           {
             "var": "cast_who",
@@ -19656,9 +20154,15 @@
           {
             "var": "cast_show",
             "label": "무슨 방송",
-            "say": "{(cast_show == \"수다\" ? \"하루 이야기를 편하게\" : (cast_show == \"질문 받기\" ? \"올라오는 질문을 골라 답한다\" : (cast_show == \"요리\" ? \"부엌에서 만든 것을 들고 와 맛본다\" : (cast_show == \"공장 구경\" ? \"설비와 창고를 돌며 보여 준다\" : \"\"))))}",
+            "say": "{(cast_show == \"수다\" ? \"하루 이야기를 편하게\" : (cast_show == \"질문 받기\" ? \"올라오는 질문을 골라 답한다\" : (cast_show == \"요리\" ? \"부엌에서 만든 것을 들고 와 맛본다\" : (cast_show == \"공장 구경\" ? \"설비와 창고를 돌며 보여 준다\" : (cast_show == \"노래\" ? \"신청곡을 받아 부른다\" : (cast_show == \"게임\" ? \"옛날 게임기로 한 판\" : (cast_show == \"ASMR\" ? \"밤에 작은 소리로 재워 준다\" : (cast_show == \"18금\" ? \"성인 인증한 사람만 들어온다\" : \"\"))))))))}",
             "keep": true,
-            "showWhen": "not cast_on"
+            "showWhen": "not cast_on",
+            "choices": {
+              "18금": {
+                "when": "not (((cast_who == \"아즈키\" or (cast_who != \"아즈키\" and (cast_with == \"아즈키\" or cast_with == \"다 같이\") and (a_in and a_down == 0 and not a_tank))) and a_mood < 50) or ((cast_who == \"카나타\" or (cast_who != \"카나타\" and (cast_with == \"카나타\" or cast_with == \"다 같이\") and (b_in and b_down == 0 and not b_tank))) and b_mood < 50) or ((cast_who == \"아쿠아\" or (cast_who != \"아쿠아\" and (cast_with == \"아쿠아\" or cast_with == \"다 같이\") and (c_in and c_down == 0 and not c_tank))) and c_mood < 50) or ((cast_who == \"초텐쨩\" or (cast_who != \"초텐쨩\" and (cast_with == \"초텐쨩\" or cast_with == \"다 같이\") and (d_in and d_down == 0 and not d_tank))) and d_mood < 50) or ((cast_who == \"슈엔\" or (cast_who != \"슈엔\" and (cast_with == \"슈엔\" or cast_with == \"다 같이\") and (e_in and e_down == 0 and not e_tank))) and e_mood < 50) or ((cast_who == \"푸리나\" or (cast_who != \"푸리나\" and (cast_with == \"푸리나\" or cast_with == \"다 같이\") and (f_in and f_down == 0 and not f_tank))) and f_mood < 50) or ((cast_who == \"반디\" or (cast_who != \"반디\" and (cast_with == \"반디\" or cast_with == \"다 같이\") and (g_in and g_down == 0 and not g_tank))) and g_mood < 50) or ((cast_who == \"카멜리아\" or (cast_who != \"카멜리아\" and (cast_with == \"카멜리아\" or cast_with == \"다 같이\") and (h_in and h_down == 0 and not h_tank))) and h_mood < 50))",
+                "lock": "나오는 사람의 기분이 50은 되어야 한다"
+              }
+            }
           }
         ],
         "choices": {
@@ -19702,7 +20206,7 @@
         "actionInfo": {
           "cast_go": {
             "title": "오늘 방송",
-            "note": "{hour < 19 ? \"저녁 19시로 넘어가 \" : \"\"}휴게실에서 켠다. {cast_tip > 0 ? \"오늘 후원 \" + cast_tip + \"cr은 밤에 들어온다\" : \"안 봐도 손해는 없다\"}{(difficulty == \"지옥\" ? \". 후원은 통신망이 절반을 떼고 들어온다\" : \"\")}",
+            "note": "{cast_shy != \"\" ? cast_shy + \"의 기분이 50은 되어야 내켜 한다. \" : \"\"}{hour >= 5 and hour < cast_at ? (cast_at >= 22 ? \"밤 \" : \"저녁 \") + (cast_at - 12) + \"시로 넘어가 \" : \"\"}{(cast_show == \"ASMR\" ? \"숙소\" : (cast_show == \"18금\" ? \"숙소\" : \"휴게실\"))}에서 켠다. {cast_tip > 0 ? \"오늘 후원 \" + cast_tip + \"cr은 밤에 들어온다\" : \"안 봐도 손해는 없다\"}{(difficulty == \"지옥\" ? \". 후원은 통신망이 절반을 떼고 들어온다\" : \"\")}",
             "button": "방송 보러 가기",
             "showWhen": "not cast_on"
           },
@@ -19711,6 +20215,30 @@
             "note": "{cast_tip > 0 ? \"오늘 후원 \" + cast_tip + \"cr은 밤에 들어온다\" : \"끝내면 다음 장면부터 보통 화면으로 돌아온다\"}",
             "button": "방송 끝내기",
             "showWhen": "cast_on"
+          }
+        }
+      },
+      {
+        "id": "paper",
+        "label": "신문",
+        "icon": "📰",
+        "panel": "gazette",
+        "actions": [
+          "paper_join",
+          "paper_quit"
+        ],
+        "actionInfo": {
+          "paper_join": {
+            "title": "구독",
+            "note": "{paper_free > 0 ? \"인수를 축하하는 뜻으로 앞으로 \" + paper_free + \"주는 무료로 온다. 미리 구독해 두면 그 뒤에도 이어진다 · 한 주 5cr\" : (paper_on ? \"이번 주 것까지 무료로 왔다. 계속 보려면 구독한다 · 한 주 5cr, 일요일 밤에 나간다\" : \"월요일 아침마다 온다 · 한 주 5cr, 일요일 밤에 나간다. 이번 주 것부터 바로 온다\")}",
+            "button": "구독하기",
+            "showWhen": "not paper_sub"
+          },
+          "paper_quit": {
+            "title": "구독 중",
+            "note": "{paper_free > 0 ? \"앞으로 \" + paper_free + \"주는 무료로 오고, 그 뒤로 한 주 5cr\" : \"한 주 5cr, 일요일 밤에 나간다\"}. 끊어도 온 신문은 남는다",
+            "button": "그만 보기",
+            "showWhen": "paper_sub"
           }
         }
       },
@@ -22661,6 +23189,22 @@
         "key": "pledge_no",
         "go": "trip",
         "text": "둘이서 가기로 했지. 잊어버렸다면 오늘 밤 네 방에서 기다릴 거야."
+      },
+      {
+        "id": "paper_hello",
+        "room": "coop",
+        "when": "elapsed > 0 and paper_free > 0",
+        "go": "paper",
+        "title": "「주간 밀브룩」을 넣어 드립니다",
+        "text": "월요일 아침마다 나오는 마을 신문입니다. 인수를 축하하는 뜻으로 4주 동안 무료로 보내 드립니다. 마을 소식과 시세, 한 주 날씨가 실립니다."
+      },
+      {
+        "id": "paper_last",
+        "room": "coop",
+        "when": "paper_free == 0 and not paper_sub and elapsed > 0",
+        "go": "paper",
+        "title": "무료로 보내 드리는 신문은 이번 주까지입니다",
+        "text": "계속 보시려면 신문 앱에서 구독해 주세요. 한 주 5cr입니다. 그만 보셔도 됩니다."
       },
       {
         "id": "market",
@@ -29914,6 +30458,10 @@
           {
             "set": "a_birth",
             "expr": "year + \"-\" + month + \"-\" + dom"
+          },
+          {
+            "set": "paper_new",
+            "expr": "paper_new + (paper_new == \"\" ? \"\" : \" · \") + \"아즈키\""
           }
         ],
         "notify": "배양조의 물이 빠지고 아즈키가 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
@@ -29926,6 +30474,10 @@
           {
             "set": "b_birth",
             "expr": "year + \"-\" + month + \"-\" + dom"
+          },
+          {
+            "set": "paper_new",
+            "expr": "paper_new + (paper_new == \"\" ? \"\" : \" · \") + \"카나타\""
           }
         ],
         "notify": "배양조의 물이 빠지고 카나타가 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
@@ -29938,6 +30490,10 @@
           {
             "set": "c_birth",
             "expr": "year + \"-\" + month + \"-\" + dom"
+          },
+          {
+            "set": "paper_new",
+            "expr": "paper_new + (paper_new == \"\" ? \"\" : \" · \") + \"아쿠아\""
           }
         ],
         "notify": "배양조의 물이 빠지고 아쿠아가 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
@@ -29950,6 +30506,10 @@
           {
             "set": "d_birth",
             "expr": "year + \"-\" + month + \"-\" + dom"
+          },
+          {
+            "set": "paper_new",
+            "expr": "paper_new + (paper_new == \"\" ? \"\" : \" · \") + \"초텐쨩\""
           }
         ],
         "notify": "배양조의 물이 빠지고 초텐쨩이 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
@@ -29962,6 +30522,10 @@
           {
             "set": "e_birth",
             "expr": "year + \"-\" + month + \"-\" + dom"
+          },
+          {
+            "set": "paper_new",
+            "expr": "paper_new + (paper_new == \"\" ? \"\" : \" · \") + \"슈엔\""
           }
         ],
         "notify": "배양조의 물이 빠지고 슈엔이 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
@@ -29974,6 +30538,10 @@
           {
             "set": "f_birth",
             "expr": "year + \"-\" + month + \"-\" + dom"
+          },
+          {
+            "set": "paper_new",
+            "expr": "paper_new + (paper_new == \"\" ? \"\" : \" · \") + \"푸리나\""
           }
         ],
         "notify": "배양조의 물이 빠지고 푸리나가 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
@@ -29986,6 +30554,10 @@
           {
             "set": "g_birth",
             "expr": "year + \"-\" + month + \"-\" + dom"
+          },
+          {
+            "set": "paper_new",
+            "expr": "paper_new + (paper_new == \"\" ? \"\" : \" · \") + \"반디\""
           }
         ],
         "notify": "배양조의 물이 빠지고 반디가 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
@@ -29998,6 +30570,10 @@
           {
             "set": "h_birth",
             "expr": "year + \"-\" + month + \"-\" + dom"
+          },
+          {
+            "set": "paper_new",
+            "expr": "paper_new + (paper_new == \"\" ? \"\" : \" · \") + \"카멜리아\""
           }
         ],
         "notify": "배양조의 물이 빠지고 카멜리아가 눈을 떴다 — 오늘부터 정제소의 새 식구다. 첫 만남 장면으로 그려라."
@@ -32093,6 +32669,14 @@
           "bowel_movements",
           "alcohol"
         ]
+      },
+      {
+        "name": "bgm_night",
+        "when": "cast_on and cast_show == \"ASMR\""
+      },
+      {
+        "name": "bgm_close",
+        "when": "cast_on and cast_show == \"18금\""
       },
       {
         "name": "bgm_live",

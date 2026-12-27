@@ -16,7 +16,7 @@
 
 const OPEN = true;   // 이 절의 다른 칸은 여기서 안 따진다 (다른 표나 검사기가 맡는다)
 const apps = { only: 'apps' };
-const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력'], ['bonds', '관계'], ['letters', '받은 편지']];
+const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력'], ['bonds', '관계'], ['letters', '받은 편지'], ['gazette', '주간 신문']];
 const GRADES = [['bronze', '동'], ['silver', '은'], ['gold', '금'], ['top', '최고 등급']];
 
 const FIELDS = {
@@ -194,6 +194,50 @@ const FIELDS = {
     { k: 'scenes', kind: 'tpls', label: '둘만의 장면', help: '첫 줄은 첫 단계에서 둘째 단계로 가는 장면이에요. 무슨 일이 있는지만 적고 대사는 적지 마세요' },
   ] },
 
+  // ── 주간 신문 ──
+  gazette: { title: '주간 신문', f: [
+    { k: 'on', kind: 'bool', need: true, label: '주간 신문 켜기' },
+    { k: 'name', kind: 'text', label: '제호', def: '주간 신문', ex: '주간 밀브룩' },
+    { k: 'motto', kind: 'tpl', label: '제호 옆 한마디', ex: '작은 일도 큰 소리로 알립니다' },
+    { k: 'by', kind: 'tpl', label: '펴낸 곳', ex: '마을회관 2층' },
+    { k: 'day', kind: 'weekday', label: '나오는 요일', help: '그 요일 아침마다 한 호씩 나와요. 시간 체계가 있어야 해요' },
+    { k: 'key', kind: 'expr', label: '새 호가 나오는 기준', help: '요일이 없는 봇에서 써요. 이 값이 바뀔 때마다 한 호가 나와요', ex: 'chapter' },
+    { k: 'when', kind: 'expr', label: '받아 보는 조건', help: '구독했을 때만 오게 하려면 그 변수를 적어요. 안 적으면 늘 와요', ex: 'news_sub' },
+    { k: 'desk', kind: 'area', label: '편집국 지침', help: '어떤 동네의 어떤 신문인지, 무엇을 다루고 어떤 글투로 쓰는지 적어요', ex: '항구 마을의 작은 신문. 배와 날씨, 이웃의 자랑과 말다툼을 다룬다. 점잖지만 은근히 웃기다.' },
+    { k: 'facts', kind: 'tpls', label: '쓸 수 있는 사실', help: '그 주에 실제로 있었던 일을 {변수}로 적어요. 비는 줄은 저절로 빠져요. 공개해도 되는 것만 적어요', ex: ['{market_up != "" ? "이달에 오른 것: " + market_up : ""}'] },
+    { k: 'topics', kind: 'tpls', label: '다뤄 볼 거리', help: '호마다 둘씩 돌아가며 AI에게 가요. 많이 적을수록 덜 되풀이돼요', ex: ['잃어버린 물건', '오래된 가게'] },
+    { k: 'columns', kind: 'rows', of: 'gazette.column', label: '꼭지', help: '이름이 정해진 작은 칸이에요' },
+    { k: 'boards', kind: 'rows', of: 'gazette.board', label: '표', help: '시세 · 날씨 · 이번 주 일정처럼 시스템이 그날 값으로 찍는 칸이에요' },
+    { k: 'photos', kind: 'rows', of: 'gazette.photo', label: '1면 사진', help: 'AI가 기사에 맞는 이름을 고르면 그 그림이 흑백으로 실려요' },
+    { k: 'briefs', kind: 'num', def: 3, label: '작은 기사 수', help: '0~5' },
+    { k: 'ads', kind: 'num', def: 2, label: '쪽광고 수', help: '0~4' },
+    { k: 'keep', kind: 'num', def: 6, label: '모아 둘 호 수', help: '1~12. 지난 호를 넘겨 볼 수 있어요' },
+    { k: 'tell', kind: 'bool', def: true, label: '이야기 AI에게 1면 알리기', help: '제목과 첫 문장만 가요. 인물들이 신문 이야기를 할 수 있어요' },
+  ] },
+  'gazette.column': { title: '꼭지', f: [
+    { k: 'title', kind: 'tpl', need: true, label: '이름', ex: '독자 편지' },
+    { k: 'ask', kind: 'tpl', need: true, label: '무엇을 쓸지', ex: '이웃 한 사람이 보낸 짧은 편지. 부탁이나 자랑' },
+    { k: 'every', kind: 'bool', label: '늘 싣기', help: '끄면 다른 꼭지와 한 호씩 돌아가며 실려요' },
+  ] },
+  'gazette.board': { title: '표', f: [
+    { k: 'title', kind: 'tpl', label: '이름', ex: '이달의 시세' },
+    { k: 'look', kind: 'pick', def: 'table', label: '모양', of: [['table', '줄마다 하나'], ['strip', '옆으로 늘어선 칸 — 한 주 날씨처럼']] },
+    { k: 'when', kind: 'expr', label: '싣는 조건' },
+    { k: 'rows', kind: 'rows', of: 'gazette.row', need: true, label: '줄' },
+  ] },
+  'gazette.row': { title: '줄', f: [
+    { k: 'label', kind: 'tpl', label: '이름', ex: '우유 1병' },
+    { k: 'value', kind: 'tpl', label: '값', ex: '{milk_price}원' },
+    { k: 'note', kind: 'tpl', label: '덧붙이는 글', ex: '{milk_up > 0 ? "▲" + milk_up : ""}' },
+    { k: 'tone', kind: 'tpl', label: '덧붙이는 글의 색', help: 'up이면 붉은 잉크, down이면 푸른 잉크예요. 식으로 적을 수 있어요', ex: '{milk_up > 0 ? "up" : "down"}' },
+    { k: 'when', kind: 'expr', label: '싣는 조건' },
+  ] },
+  'gazette.photo': { title: '사진', f: [
+    { k: 'name', kind: 'text', need: true, label: '이름', help: 'AI가 보고 고르는 말이에요', ex: '항구' },
+    { k: 'img', kind: 'asset', need: true, label: '그림', ex: 'bg.harbor.day' },
+    { k: 'when', kind: 'expr', label: '쓰는 조건' },
+  ] },
+
   // ── 결과 종이 ──
   papers: { title: '결과 종이', f: [
     { k: 'on', kind: 'bool', need: true, label: '결과 종이 켜기' },
@@ -267,7 +311,7 @@ const FIELDS = {
     { k: 'sub', kind: 'tpl', label: '제목 옆 글', ex: '구독 {subs}' },
     { k: 'viewers', kind: 'calc', label: '시청자 수', help: '숫자는 시스템이 정해요. AI에게 맡기지 않아요', ex: 'subs * 0.4' },
     { k: 'lines', kind: 'range', def: [8, 12], label: '한 번에 올라올 채팅 수' },
-    { k: 'guide', kind: 'area', label: '시청자 말투', help: '어떤 사람들이 어떤 말투로 채팅하는지 적어요. 금액과 인원은 적지 마세요' },
+    { k: 'guide', kind: 'area', label: '시청자 말투', help: '어떤 사람들이 어떤 말투로 채팅하는지 적어요. {식}으로 방송마다 다르게 할 수 있어요. 금액과 인원은 적지 마세요' },
     { k: 'actions', kind: 'actions', label: '방송 중에 보일 단추', help: '방송 끝내기 같은 것이에요' },
     { k: 'gift', kind: 'obj', of: 'stream.gift', label: '시청자 후원' },
     { k: 'send', kind: 'obj', of: 'stream.send', label: '내가 보내기' },
@@ -608,7 +652,7 @@ const FIELDS = {
 };
 
 /** 최상위 키 → 절. 여기 없는 최상위 키는 이 표가 안 본다 */
-const ROOTS = ['party', 'stream', 'achievements', 'papers', 'bonds', 'messenger', 'schedule', 'calendar', 'vn', 'statusUI', 'time', 'assets'];
+const ROOTS = ['party', 'stream', 'achievements', 'papers', 'bonds', 'gazette', 'messenger', 'schedule', 'calendar', 'vn', 'statusUI', 'time', 'assets'];
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 

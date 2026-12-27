@@ -40,6 +40,7 @@ const { achRefs } = require('./achieve');   // 업적 (v1.63.0) — 변수 쓰�
 const { calRefs } = require('./calendar');   // 한 해의 날 (v1.65.0) — 변수 쓰임
 const { paperRefs } = require('./papers');   // 결과 종이 (v1.64.0) — 변수 쓰임
 const { bondRefs } = require('./bond');   // 관계 단계 (v1.67.0) — 변수 쓰임
+const { gazetteRefs } = require('./gazette');   // 주간 신문 (v1.74.0) — 변수 쓰임
 const mapMod = require('./map');       // 지도 (v1.23.0) — 미리보기 그림·기본 모양 (패널과 같은 한 벌)
 
 // 편집기 크롬 CSS — v1.7.13: 커뮤니티 UI 개조본(v1.0.7 기준, 그래파이트·얇은 선·파란 강조·반응형)의 CSS 층을 이식.
@@ -4199,7 +4200,7 @@ const FEATURE_MAP = [
     need: '수락한 의뢰가 들어갈 목록(list 변수)', on: (s) => fmObj(s.questBoard),
     words: /의뢰|퀘스트|일감|\bquests?\b/i, rules: SCHEMA_QUEST_RULES },
   { id: 'map', name: '지도', keys: ['map'], where: '[지도] 탭',
-    what: '좌표 위 장소·구역·이정표 지도나 노선도 — 현재 위치, 안개를 켜면 가 본 만큼 채워짐, 여러 장(도시·던전 층…)과 문',
+    what: '좌표 위 장소·구역·이정표 지도나 노선도 — 현재 위치, 안개를 켜면 가 본 만큼 채워짐, 여러 장과 문',
     need: '현재 위치 변수(enum 추천)', on: (s) => fmObj(s.map),
     words: /지도|약도|안개|노선|\bmap\b/i, rules: SCHEMA_MAP_RULES },
   { id: 'party', name: '편성표', keys: ['party'], where: '[편성표] 탭',
@@ -4213,7 +4214,7 @@ const FEATURE_MAP = [
     what: '중심 이야기를 막 단위로 — 조건 해금, 숨은 글은 그 막까지 프롬프트에 안 감',
     on: (s) => fmN(s.scenario?.acts) > 0, words: /시나리오|기승전결|\bscenario\b/i, rules: SCHEMA_SCENARIO_RULES },
   { id: 'sheets', name: '시트', keys: ['sheets'], where: '[시트] 탭',
-    what: '마커(⟦시트:이름⟧)를 단 카드 설명·로어북·페르소나에 채팅마다 "지금 달라진 점" 칸 — 정한 때만 보조가 고치고 원본은 안 바뀐다',
+    what: '마커(⟦시트:이름⟧)를 단 카드 설명·로어북·페르소나에 채팅마다 "지금 달라진 점" 칸 — 원본은 그대로',
     on: (s) => fmObj(s.sheets), words: /캐릭터\s?시트|시트\s?갱신|달라진\s?점|⟦시트|\bsheets?\b/i },
   { id: 'secrets', name: '비밀', keys: ['secrets'], where: '[비밀] 탭',
     what: '밝혀지기 전엔 모델이 몰라야 하는 것 — 조건이 열릴 때까지 프롬프트에서 뺌',
@@ -4235,7 +4236,7 @@ const FEATURE_MAP = [
     on: (s) => fmN(s.pools) > 0 },
   // 라이브 방송(v1.42.0 stream)도 같은 자리라 이 줄에 얹는다 — 지도의 5KB 상한. 규격과 낱말은 방송 것이다
   { id: 'assets', name: '에셋 팩·VN 무대·라이브 방송', keys: ['assets', 'vn', 'stream'], where: '[에셋 관리자]',
-    what: '장면에 맞는 그림 싣기 — 같은 그림 여러 장은 이름 끝 번호(이름.1·.2), 번호 없이 부르면 무작위',
+    what: '장면에 맞는 그림 싣기 — 여러 장이면 이름 끝 번호(이름.1·.2), 번호 없이 부르면 무작위',
     on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) || (fmObj(s.stream) && s.stream.on === true),
     words: /생방송|라이브\s?방송|방송\s?(?:화면|기능|채팅|목표)|스트리밍|도네|슈퍼챗|후원\s?(?:연출|목표|표)|\bstreams?\b/i, rules: SCHEMA_STREAM_RULES },
   { id: 'achievements', name: '업적', keys: ['achievements'], where: '[업적] 탭',
@@ -4247,6 +4248,9 @@ const FEATURE_MAP = [
   { id: 'bonds', name: '관계 단계', keys: ['bonds'], where: '[관계] 탭',
     what: '친밀도를 단계로', on: (s) => fmObj(s.bonds) && s.bonds.on === true,
     words: /친밀도|호감도|관계\s?(단계|도)|애정도|인연|\bbonds?\b|\baffection\b/i, rules: specOf('bonds') },
+  { id: 'gazette', name: '주간 신문', keys: ['gazette'], where: '[신문] 탭',
+    what: '요일마다 오는 신문', on: (s) => fmObj(s.gazette) && s.gazette.on === true,
+    words: /신문|소식지|주간지|\bgazettes?\b|\bnewspapers?\b/i, rules: specOf('gazette') },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
     what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
   { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
@@ -4284,7 +4288,7 @@ function featureMapLines(schema = null) {
 // ── 맡길 일 (v1.57.0) — 패치로 못 고치는 기능은 그 기능의 AI 창구가 만든다. 전엔 답이 "[에셋 관리자]에서 손으로 고쳐 주세요"로 끝나서,
 // 가이드대로 "rose는 로제야"라고 부탁한 사람이 거기서 멈췄다 (2026-12-25 실기). 열쇠는 TAB_SLICES의 것
 const ASK_TABS = { vn: 'VN 무대', stream: '라이브 방송', map: '지도', shop: '상점', board: '보드', msgr: '메신저', quest: '의뢰판', party: '편성표 · 태블릿', calendar: '달력 · 주간 일정',
-  scenario: '시나리오', secrets: '비밀', fronts: '무대 뒤', time: '시간 체계', status: '상태창 항목', start: '시작 화면', ach: '업적', papers: '결과창', bonds: '관계 단계', rules: '매 턴 정산 · 보조 갈림길', presets: '시작 프리셋' };
+  scenario: '시나리오', secrets: '비밀', fronts: '무대 뒤', time: '시간 체계', status: '상태창 항목', start: '시작 화면', ach: '업적', papers: '결과창', bonds: '관계 단계', gazette: '주간 신문', rules: '매 턴 정산 · 보조 갈림길', presets: '시작 프리셋' };
 const askTabList = () => Object.entries(ASK_TABS).map(([k, n]) => `\`${k}\`(${n})`).join(' ');
 /** 맡길 일을 믿지 않는다 — 있는 창구만, 한 창구에 하나, 다섯까지. 모델이 스키마 키(messenger)로 적은 것도 받아 준다 */
 function sanitizeAsks(list) {
@@ -4355,7 +4359,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '',
     '## 출력 형식',
     '- **JSON 하나만** 출력하세요. 코드펜스 바깥에 설명을 덧붙이지 마세요.',
-    '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup` + 필요한 것만 골라서: `time`(날짜 · 시각), `checks`(주사위 판정), `shop`·`shops`(사고팔기), `board`(게시판), `messenger`(문자 · 편지 · 톡방), `questBoard`(의뢰), `map`(지도), `party`(편성표 · **태블릿**), `calendar`(달력), `schedule`(주간 일정 · 빨리 가기), `scenario`(막), `secrets`(비밀), `fronts`(무대 뒤 세력), `assets`(글 속 그림), `vn`(그림 무대), `stream`(라이브 방송), `achievements`(업적), `bonds`(관계 단계), `liveChoices` · `pools` · `checkpoint` · `suggest`',
+    '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup` + 필요한 것만 골라서: `time`(날짜 · 시각), `checks`(주사위 판정), `shop`·`shops`(사고팔기), `board`(게시판), `messenger`(문자 · 편지 · 톡방), `questBoard`(의뢰), `map`(지도), `party`(편성표 · **태블릿**), `calendar`(달력), `schedule`(주간 일정 · 빨리 가기), `scenario`(막), `secrets`(비밀), `fronts`(무대 뒤 세력), `assets`(글 속 그림), `vn`(그림 무대), `stream`(라이브 방송), `achievements`(업적), `bonds`(관계 단계), `gazette`(주간 신문), `liveChoices` · `pools` · `checkpoint` · `suggest`',
     '- 부탁받았지만 넣지 못한 것(그림 이름을 몰라서 뺀 그림 팩 등)이 있으면 최상위 `note`에 한두 문장으로 적으세요 — 사용자에게 그대로 보이고, 설치본에는 안 들어갑니다. 말없이 빼지 마세요.',
     '- **부탁받지 않은 기능은 넣지 마세요.** 있어야 할 것 같으면 만들기 전에 한 줄로 권하세요 — 기능이 많을수록 처음 하는 사람이 헤맵니다.',
     '- 화면에 보이고 AI가 아는 변수는 8~16개가 적당합니다. 너무 많으면 플레이어도 모델도 못 따라갑니다. 장부용(`quiet: true`)과 `skip_min` 같은 입구는 세지 않아도 됩니다.',
@@ -4407,7 +4411,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '',
     ...(validateSchema.spec ? [`> 아래 예제들에 대해: ${validateSchema.spec.EXAMPLE_NOTE}`, ''] : []),
     // 대화에서는 업적 · 결과 종이 · 관계 단계의 규격을 그 이야기가 나왔을 때만 (v1.67.0) — 빈 봇의 대화마다 12KB가 나간다. 만들 때([정리해서 반영] · 복붙)는 늘 다 싣는다
-    ...['close', 'tablet', 'schedule', 'assets', 'vn', 'start', 'achievements', 'papers', 'bonds'].filter((id) => !gen?.chat || !['achievements', 'papers', 'bonds'].includes(id) || FEATURE_MAP.find((f) => f.id === id).words.test(String(gen.talk || ''))).flatMap((id) => [`## ${specTitle(id)} — 이런 화면이 필요한 봇이면 (선택)`, ...specOf(id), '']),
+    ...['close', 'tablet', 'schedule', 'assets', 'vn', 'start', 'achievements', 'papers', 'bonds', 'gazette'].filter((id) => !gen?.chat || !['achievements', 'papers', 'bonds', 'gazette'].includes(id) || FEATURE_MAP.find((f) => f.id === id).words.test(String(gen.talk || ''))).flatMap((id) => [`## ${specTitle(id)} — 이런 화면이 필요한 봇이면 (선택)`, ...specOf(id), '']),
     '## 시나리오(scenario) — 중심 이야기를 막 단위로 끌고 가는 봇이면 (선택)',
     ...SCHEMA_SCENARIO_RULES,
     '',
@@ -4639,6 +4643,7 @@ function featureDigestLines(s) {
   if (fmObj(s.stream) && s.stream.on === true) lines.push(`- **라이브 방송**: ${brief(s.stream)}${held(s.stream.send?.give?.var, s.stream.send?.give?.into)}`);
   if (fmObj(s.papers) && s.papers.on === true) lines.push(`- **결과 종이**: ${brief({ items: fmN(s.papers.items), after: (s.papers.items || []).flatMap((x) => x?.after || []).slice(0, 20).join(',') })} — 종이가 읽는 변수 **remove 금지**`);
   if (fmObj(s.bonds) && s.bonds.on === true) lines.push(`- **관계 단계**: ${brief({ stages: (s.bonds.stages || []).map((x) => x?.name).filter(Boolean).join(','), people: (s.bonds.people || []).map((x) => `${x?.name}(${x?.value} · ${x?.stage})`).slice(0, 20).join(','), perDay: s.bonds.perDay })} — 값과 단계 변수 **remove 금지**`);
+  if (fmObj(s.gazette) && s.gazette.on === true) lines.push(`- **주간 신문**: ${brief({ name: s.gazette.name, day: s.gazette.day, key: s.gazette.key, when: s.gazette.when, columns: (s.gazette.columns || []).map((x) => x?.title).filter(Boolean).join(','), boards: (s.gazette.boards || []).map((x) => x?.title).filter(Boolean).join(',') })} — 표와 사실이 읽는 변수 **remove 금지**`);
   if (fmObj(s.achievements) && s.achievements.on === true) lines.push(`- **업적**: ${brief({ mode: s.achievements.mode, items: fmN(s.achievements.items), names: (s.achievements.items || []).map((x) => x?.name).filter(Boolean).slice(0, 30).join(',') })} — 조건이 읽는 변수 **remove 금지**`);
   if (fmObj(s.questBoard)) lines.push(`- **의뢰판**: ${brief(s.questBoard)}${held(s.questBoard.listVar)}`);
   if (fmObj(s.map)) {
@@ -5405,6 +5410,7 @@ function varReferenceIndex(schema) {
   streamRefs(schema.stream, { ex: (e, what) => ex(e, '라이브 방송', what), tpl: (t, what) => tpl(t, '라이브 방송', what), set: (id, what) => add(id, '라이브 방송', what) });
   paperRefs(schema.papers, { ex: (e, what) => ex(e, '결과 종이', what), tpl: (t, what) => tpl(t, '결과 종이', what) });
   bondRefs(schema.bonds, { ex: (e, what) => ex(e, '관계 단계', what), tpl: (t, what) => tpl(t, '관계 단계', what), set: (id, what) => add(id, '관계 단계', what) });
+  gazetteRefs(schema.gazette, { ex: (e, what) => ex(e, '주간 신문', what), tpl: (t, what) => tpl(t, '주간 신문', what) });
   achRefs(schema.achievements, { ex: (e, what) => ex(e, '업적', what), tpl: (t, what) => tpl(t, '업적', what), set: (id, what) => add(id, '업적', what) });
   if (schema.messenger) {
     add(schema.messenger.contactsVar, '메신저', '연락처 목록');
@@ -5812,6 +5818,11 @@ function planVarPurge(schema0, rootIds) {
     bondRefs(schema.bonds, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
     for (const what of used) block('관계 단계', what);
   }
+  if (schema.gazette && typeof schema.gazette === 'object') {   // 주간 신문 (v1.74.0)
+    const used = new Set();
+    gazetteRefs(schema.gazette, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); } });
+    for (const what of used) block('주간 신문', what);
+  }
   if (schema.achievements && typeof schema.achievements === 'object') {   // 업적 (v1.63.0) — 조건이 빠진 업적은 영영 못 이룬다. 먼저 고치게 막는다
     const used = new Set();
     achRefs(schema.achievements, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
@@ -5968,6 +5979,7 @@ const TAB_SLICES = {
   ach: { keys: ['achievements'], label: '업적' },
   papers: { keys: ['papers'], label: '결과창' },   // 결과 종이 (v1.64.0)
   bonds: { keys: ['bonds'], label: '관계' },   // 관계 단계 (v1.67.0)
+  gazette: { keys: ['gazette'], label: '신문' },   // 주간 신문 (v1.74.0)
   // 시작 화면 (v1.52.0) — statusUI에서 이 네 칸만. one = 배열이 아니라 값 하나, part = [상태창]과 절을 나눠 쥔다(서로의 칸은 안 건드린다)
   start: { keys: ['statusUI'], sub: 'startTemplate', subOpt: ['startText', 'start', 'panels'], one: true, part: true, label: '시작 화면' },
 };
@@ -5997,6 +6009,7 @@ const TAB_WANT_PH = {
   ach: '예: 처음 해 본 일 다섯, 가게 성장 여섯, 숨은 것 셋 — 빚을 다 갚는 것이 최고 등급',
   papers: '예: 일요일 정산 단추를 누르면 영수증 — 수입 · 지출 · 순이익, 흑자면 빨간 도장',
   bonds: '예: 다섯 단계 — 낯섦 · 친숙 · 친애 · 연모 · 상애. 앤은 무뚝뚝하게, 벨은 응석받이로',
+  gazette: '예: 항구 마을의 월요일 신문 — 배와 날씨, 이웃 자랑. 생선값과 한 주 날씨는 표로, 독자 편지 꼭지',
   stream: '예: 앤이 저녁마다 방송 — 시청자는 단골 위주 반말, 나는 운영자로 채팅만',
   start: '예: 난이도 셋과 첫 인물을 고르고 시작 — 따뜻한 나무 간판 느낌',
 };
@@ -6040,6 +6053,7 @@ function tabItemCounts(schema, tabKey) {
   else if (tabKey === 'ach') push('achievements.items', schema.achievements?.items);
   else if (tabKey === 'papers') push('papers.items', schema.papers?.items);
   else if (tabKey === 'bonds') push('bonds.people', schema.bonds?.people);
+  else if (tabKey === 'gazette') { push('gazette.columns', schema.gazette?.columns); push('gazette.boards', schema.gazette?.boards); }
   else if (tabKey === 'start') { if (schema.statusUI?.startTemplate) out.push(['startTemplate', 1]); }
   else if (tabKey === 'scenario') push('scenario.acts', schema.scenario?.acts);
   else if (tabKey === 'secrets') {
@@ -6295,6 +6309,10 @@ function tabItemIds(schema, tabKey) {
   } else if (tabKey === 'bonds') {
     add('단계', schema.bonds?.stages, 'name');
     add('사람', schema.bonds?.people, 'name');
+  } else if (tabKey === 'gazette') {
+    add('꼭지', schema.gazette?.columns, 'title');
+    add('표', schema.gazette?.boards, 'title');
+    add('사진', schema.gazette?.photos, 'name');
   } else if (tabKey === 'ach') {
     add('업적', schema.achievements?.items, 'name');
     if (schema.achievements?.rewards) out.push('등급 보상');
@@ -6784,6 +6802,8 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
     body.push(`## ${specTitle('papers')}`, ...specOf('papers'), '');
   } else if (tabKey === 'bonds') {   // v1.67.0
     body.push(`## ${specTitle('bonds')}`, ...specOf('bonds'), '', '⚠ 이 창구는 bonds만 다룹니다. 사람마다의 친밀도 · 단계 변수와 updater.allow는 [관계] 탭의 [사람 더하기]가 만들어 둔 것을 쓰세요 — 아래의 변수 목록에 없는 이름은 쓰지 마세요.', '');
+  } else if (tabKey === 'gazette') {   // v1.74.0
+    body.push(`## ${specTitle('gazette')}`, ...specOf('gazette'), '');
   } else if (tabKey === 'ach') {   // v1.63.0
     body.push(`## ${specTitle('achievements')}`, ...specOf('achievements'), '', '## ⚠ 이미 있는 업적의 `id`는 그대로 두세요 — 이룬 기록이 그 이름으로 남아 있습니다', '');
   } else if (tabKey === 'vn' || tabKey === 'stream' || tabKey === 'start') {   // v1.52.0 — 전엔 AI 창구가 없던 셋
@@ -7719,7 +7739,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   // 3층(심층 편집)의 탭들 — 진단은 1층(AI에게 맡기기 곁)으로, JSON은 2층(독립 작업대)으로 올라갔다
   const TABS = [
-    ['vars', '변수'], ['commands', '명령'], ['status', '상태창'], ['party', '편성표'], ['calendar', '달력'], ['board', '보드'], ['msgr', '메신저'], ['shop', '상점'], ['quest', '의뢰판'], ['map', '지도'], ['ach', '업적'], ['papers', '결과창'], ['bonds', '관계'], ['rules', '규칙·이벤트'], ['scenario', '시나리오'], ['secrets', '비밀'], ['sheets', '시트'], ['fronts', '무대 뒤'],
+    ['vars', '변수'], ['commands', '명령'], ['status', '상태창'], ['party', '편성표'], ['calendar', '달력'], ['board', '보드'], ['msgr', '메신저'], ['shop', '상점'], ['quest', '의뢰판'], ['map', '지도'], ['ach', '업적'], ['papers', '결과창'], ['bonds', '관계'], ['gazette', '신문'], ['rules', '규칙·이벤트'], ['scenario', '시나리오'], ['secrets', '비밀'], ['sheets', '시트'], ['fronts', '무대 뒤'],
     ['actions', '액션'], ['checks', '판정'], ['time', '시간'], ['setup', '새 시작'], ['ai', 'AI 설정'],
   ];
 
@@ -8375,7 +8395,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // 탭 내비 묶음 (v1.7.13 개조본 이식) — 메신저·의뢰판은 우리 쪽 탭.
   // v1.9.0: 기본 → 진행 → 세계 순. 세계 묶음은 전부 선택 모듈인데 필수 흐름(변수 → 규칙) 한가운데 앉아 있어서
   // 처음 만드는 사람이 [규칙·이벤트]를 못 보고 규칙을 변수 설명에 적었다 (실기 제보 — 얼추 돌다가 정산에서 깨짐).
-  const TAB_GROUPS = [['기본', ['vars', 'commands', 'status']], ['진행', ['rules', 'scenario', 'secrets', 'sheets', 'fronts', 'actions', 'checks', 'time', 'setup']], ['세계', ['party', 'calendar', 'board', 'msgr', 'shop', 'quest', 'map', 'ach', 'papers', 'bonds']], ['자동화', ['ai']]];
+  const TAB_GROUPS = [['기본', ['vars', 'commands', 'status']], ['진행', ['rules', 'scenario', 'secrets', 'sheets', 'fronts', 'actions', 'checks', 'time', 'setup']], ['세계', ['party', 'calendar', 'board', 'msgr', 'shop', 'quest', 'map', 'ach', 'papers', 'bonds', 'gazette']], ['자동화', ['ai']]];
   // 만드는 순서 띠 (v1.9.0) — 3층 머리에. 처음 설치 순서(1층)와 같은 모양으로 "변수 → AI 설정 → 규칙 → 상태창"
   const DEEP_FLOW = [
     ['vars', '① 변수', '추적할 값을 만들어요 — 설명(desc)에는 뜻만, 언제 어떻게 바뀌는지는 ③에'],
@@ -9181,7 +9201,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ['scenario', 'scenario', true], ['checkpoint', 'scenario', true], // 되감기 카드 (v1.11.0)
     ['secrets', 'secrets', true], ['fronts', 'fronts', true], ['sheets', 'sheets'],
     ['party', 'party'], ['calendar', 'calendar'], ['schedule', 'calendar'], ['time', 'time'], ['board', 'board'], ['messenger', 'msgr'],
-    ['shop', 'shop'], ['shops', 'shop'], ['questBoard', 'quest'], ['map', 'map'], ['achievements', 'ach', true], ['papers', 'papers', true], ['bonds', 'bonds', true],
+    ['shop', 'shop'], ['shops', 'shop'], ['questBoard', 'quest'], ['map', 'map'], ['achievements', 'ach', true], ['papers', 'papers', true], ['bonds', 'bonds', true], ['gazette', 'gazette', true],
     // 상태창은 v0.62부터 슬라이스가 생겨 [내보내기]로 다시 만들 수 있다.
     // promptState(AI에게 가는 상태 요약)는 같은 슬라이스가 아니라 따로 안내한다.
     ['statusUI', 'status', true], ['promptState', 'ai'], ['updater', 'ai'], ['suggest', 'ai'],
@@ -12054,6 +12074,45 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       section('3', '둘만의 장면', '가득 찬 사람의 단추를 누르면 다음 입력이 그 장면이 돼요. 답이 끝나면 단계가 오르고 카드가 떠요.', form(['scene', 'ready', 'sound', 'mark']), bondPreview(A)),
       section('4', '이름과 머리말', '앱에 보일 이름과 AI에게 갈 머리말을 정해요.', form(['label', 'icon', 'guide'])), aiFold('AI로 관계 단계 만들기', 'bonds'));
     return wrap;
+  }
+
+  // 📰 주간 신문 (v1.74.0) — 칸은 칸 표(fields.js)가 그리고, 여기는 순서와 미리 보기만
+  function tabGazette() {
+    const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o), A = isObj(schema.gazette) ? schema.gazette : null, on = A?.on === true, wrap = h('div', { class: 'sce-board-editor' });
+    const section = (n, title, copy, ...kids) => h('section', { class: 'sce-board-section' }, h('div', { class: 'sce-board-section-head' }, h('div', { class: 'sce-board-step' }, n), h('div', { class: 'sce-board-section-title' }, title), h('div', { class: 'sce-board-section-copy' }, copy)), h('div', { class: 'sce-board-section-body' }, ...kids));
+    wrap.appendChild(h('header', { class: 'sce-board-head' }, h('div', {}, h('h3', {}, '신문'), h('p', {}, '정해 둔 요일 아침마다 작은 신문이 한 호씩 와요. 시세나 날씨 같은 표는 시스템이 찍고, 기사는 보조 AI가 써요. 부르는 횟수는 늘지 않아요.')),
+      on ? h('div', { class: 'sce-board-summary' }, h('span', {}, `꼭지 ${(A.columns || []).length}개`), h('span', {}, `표 ${(A.boards || []).length}개`)) : null));
+    const time = timeConfig(schema);
+    const check = bindCheck(on, (x) => { if (x) schema.gazette = { ...(A || {}), on: true, ...(A?.day == null && A?.key == null ? (time ? { day: time.weekdays[0] } : { key: '0' }) : {}) }; else if (Object.keys(A || {}).some((k) => !['on', 'day', 'key'].includes(k))) A.on = false; else delete schema.gazette; rerender(); }, '주간 신문 켜기');
+    check.setAttribute('data-field', 'gazette.on');
+    wrap.appendChild(check);
+    if (!on) { wrap.appendChild(aiFold('AI로 신문 만들기', 'gazette')); return wrap; }
+    const cell = forms.root(A), form = (only) => forms.form('gazette', cell, '$.gazette', { only });
+    if (schema.party?.nav !== 'apps') wrap.appendChild(h('p', { class: 'sce-hint' }, '신문은 태블릿 안에서 펼쳐요. [편성표] 탭에서 보기 방식을 태블릿으로 바꿔 주세요.'));
+    else if (!(schema.party.tabs || []).some((t) => t?.panel === 'gazette')) wrap.appendChild(h('div', { class: 'sce-row' }, h('button', { type: 'button', class: 'sce-btn', onclick: () => {
+      const used = new Set((schema.party.tabs || []).map((t) => t?.id)); let id = 'paper', n = 2; while (used.has(id)) id = `paper${n++}`;
+      (schema.party.tabs ??= []).push({ id, label: '신문', icon: '📰', panel: 'gazette' }); rerender();
+    } }, '태블릿에 신문 앱 두기'), h('span', { class: 'sce-hint' }, '아직 신문을 펼칠 앱이 없어요.')));
+    wrap.append(
+      section('1', '제호와 나오는 날', '신문 이름과 언제 오는지를 정해요. 구독했을 때만 오게 하려면 받아 보는 조건에 그 변수를 적어요.', form(['name', 'motto', 'by', 'day', 'key', 'when']), gazettePreview(A)),
+      section('2', '편집국', '어떤 신문인지, 무엇을 다루는지 적어요. 다뤄 볼 거리가 많을수록 덜 되풀이돼요. 쓸 수 있는 사실에는 공개해도 되는 것만 적어요.', form(['desk', 'topics', 'facts'])),
+      section('3', '표와 꼭지', '표는 그날 값으로 찍혀요. 꼭지는 늘 싣거나 한 호씩 돌아가며 실어요.', form(['boards', 'columns'])),
+      section('4', '사진 · 분량 · 보관', '1면 사진 후보와 기사 수, 모아 둘 호 수를 정해요.', form(['photos', 'briefs', 'ads', 'keep', 'tell'])), aiFold('AI로 신문 만들기', 'gazette'));
+    return wrap;
+  }
+  /** ▶ 신문 미리 보기 — 표는 지금 값으로, 글은 보기로 */
+  function gazettePreview(A) {
+    const M = require('./gazette'), V = require('./gazetteview'), stage = h('div', { class: 'sce-ach-stage sce-gz-stage', hidden: '' }), box = h('div', { class: 'sce-fx-try', 'data-field': 'gazette.try' }, h('div', { class: 'sce-label' }, '▶ 신문 미리 보기'));
+    let open = false;
+    box.append(h('div', { class: 'sce-row' }, h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: async () => {
+      open = !open;
+      if (!open) { stage.innerHTML = ''; stage.hidden = true; return; }
+      let html = '';
+      try { html = V.paperHtml(M.sampleView(schema)); } catch (e) { html = `<p>${String(e.message).replace(/</g, '&lt;')}</p>`; }
+      stage.innerHTML = `<style>${V.PANEL_CSS.replaceAll('#sc-game ', '.sce-gz-stage ')}.sce-gz-stage{max-height:70vh;overflow:auto;padding:10px;background:#101828}</style>${html}`; stage.hidden = false; stage.removeAttribute?.('hidden');
+      for (const fig of stage.querySelectorAll?.('[data-gz-pic]') || []) if (typeof opts.assetUrl === 'function') try { const url = String(await opts.assetUrl(fig.getAttribute('data-gz-pic')) || ''); if (url) { fig.querySelector('img').src = url; fig.classList.add('gz-on'); } } catch { /* 사진 없이 */ }
+    } }, '펼치기 · 접기')), stage);
+    return box;
   }
 
   /** ▶ 카드 미리 보기 — 첫 사람으로, 단계마다 */
@@ -18893,7 +18952,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return groups;
   }
 
-  const tabViews = () => ({ vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, ach: tabAch, papers: tabPapers, bonds: tabBonds, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
+  const tabViews = () => ({ vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, ach: tabAch, papers: tabPapers, bonds: tabBonds, gazette: tabGazette, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
       checks: tabChecks, time: tabTime, setup: tabSetup, ai: tabAi });
   // 심층 편집 몸통 — 폭 상한을 **여기 한 곳에서** 건다.
   // 블록마다 숫자를 박던 방식이라 820·960·1040·680이 섞여 한 탭 안에서 오른쪽 끝이

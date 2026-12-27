@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.73.0
-//@display-name SimCore (시뮬 엔진) v1.73.0 💌 손편지
+//@version 1.74.0
+//@display-name SimCore (시뮬 엔진) v1.74.0 📰 주간 신문
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -35,6 +35,7 @@
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
   const achMod = SimCore.require('achieve'), achView = SimCore.require('achview');   // 🏅 업적 (v1.63.0) — 규칙 · 그림
   const letterMod = SimCore.require('letters');   // 💌 손편지 (v1.73.0)
+  const gazMod = SimCore.require('gazette'), gazView = SimCore.require('gazetteview');   // 📰 주간 신문 (v1.74.0) — 규칙 · 그림
   const paperMod = SimCore.require('papers'), paperView = SimCore.require('paperview');   // 🧾 결과 종이 (v1.64.0) — 규칙 · 그림
   const bondMod = SimCore.require('bond'), bondView = SimCore.require('bondview');   // 💞 관계 단계 (v1.67.0) — 규칙 · 그림
   const streamMod = SimCore.require('stream'), castView = SimCore.require('streamview');   // 🔴 라이브 방송 (v1.42.0) — 규칙 · 그림
@@ -1733,6 +1734,7 @@
   let questBusy = false;
   let achBorn = null;   // 업적 (v1.63.0): 방금 온 답 { p: 채팅의 저장소, n } — 그 글에서만 뜬다. 채팅을 떠나거나 새로 고치면 지난 것이 또 터지지 않게 비운다. ⚠ 첫 로드가 읽으니 여기 있어야 한다
   let achUi = { group: null, list: false, pick: null, fresh: [] }, achBook = { cha: null, map: {} }, achQueue = [], achRun = null;   // 업적 앱에서 고른 것 · 다른 채팅 기록 · 패널 위에 띄울 차례
+  let gazUi = { s: null, no: null, note: '', opened: null }, gazBusy = false;   // 주간 신문 (v1.74.0): 고른 호 · 한 줄 알림 · 새 호를 처음 편 때 · 원고 받는 중
   let castUi = { body: '', name: null, amount: 0, note: null }, castBusy = false, castSending = false, castDrip = null;   // 라이브 방송 (v1.42.0): 쓰다 만 말 · 채팅 받는 중 · 보내는 중 · 갱신한 채팅을 풀어 놓기 시작한 때 { s: 그 채팅, from, t }
   let msgrBusy = false;                             // 메신저 전용 보조 호출 진행 중
   let msgrBusyRoom = null;                          // 그 답장을 기다리는 방 (v1.41.0)
@@ -3755,6 +3757,7 @@
     if (auxPrompt.includes('주기 기사]')) auxCap += 400;
     if (auxPrompt.includes('최상위(changes 바깥) "faces"')) auxCap += 600;   // 빠진 그림 — 대사 마흔 줄까지 (v1.55.0)
     if (auxPrompt.includes('[생방송 채팅]')) auxCap += 700;        // 라이브 채팅 8~12줄 (v1.42.0)
+    if (auxPrompt.includes(gazMod.HEADING)) auxCap += 1900;       // 신문 한 호의 원고 (v1.74.0) — 1면 · 작은 기사 · 꼭지 · 쪽광고
     if (auxPrompt.includes('먼저 메시지를 보낼')) auxCap += 300;   // 메신저 선톡 (v1.2.0)
     if (auxPrompt.includes('먼저 편지를 보낼')) auxCap += 700;     // 편지 선톡 (v1.13.2 medium 'letter' — 한 통 600자)
     if (auxPrompt.includes('의뢰판 첫 게시]') || auxPrompt.includes('의뢰판 보충 게시]')) auxCap += 900; // 의뢰판 (v1.7.9)
@@ -3852,6 +3855,7 @@
     }
     // 라이브 채팅 (v1.42.0) — 후원은 응답 단계가 이미 붙였다
     if (parsed.stream && streamMod.streamConfig(schema)) { streamMod.applyLines(schema, session.current, parsed.stream); if (here) castPaint().catch(() => {}); }
+    if (parsed.gazette && session.current.gazette) gazMod.fill(schema, session.current, parsed.gazette);   // 주간 신문 원고 (v1.74.0)
     // 의뢰판 게시 (v1.7.9) — 지연 경로에서도 적용
     if (parsed.quests && questMod.questConfig(schema)) {
       questMod.applyOffers(schema, session.current, parsed.quests, { now: questMod.nowOf(schema, session.current, engine.makeLookup) });
@@ -4848,7 +4852,7 @@
   const achWall = (pops) => (pops.cfg.big === 'wall' ? pops.cfg.items.filter((it) => !pops.list.some((x) => x.id === it.id)).map((it) => ({ icon: it.icon, name: it.name, tier: it.tier, got: Object.hasOwn(session.current.ach.got, it.id) })) : []);
   /** 화면에서 조작한 직후 — 이룬 것을 기록하고, 패널을 보고 있으면 거기 띄울 것을 돌려준다. 저장하기 전에 부른다 */
   function achEarn() {
-    if ((!session?.current?.ach && !session?.current?.papers) || turnBusy) return null;
+    if ((!session?.current?.ach && !session?.current?.papers && !session?.current?.gazette) || turnBusy) return null;   // 신문 — 막 구독했으면 이번 주 호가 바로 온다 (v1.74.0)
     const got = engine.earn(schema, session.current, 'panel');
     if (!got.length) return null;
     achUi.fresh = got.map((g) => g.id);
@@ -5903,7 +5907,7 @@
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${bondView.APP_CSS}\n${letterMod.PANEL_CSS}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${bondView.APP_CSS}\n${letterMod.PANEL_CSS}\n${gazView.PANEL_CSS}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -6365,6 +6369,8 @@
     if (bondAt) bondBody(bondAt);   // 💞 관계 단계 (v1.67.0)
     const mailAt = box.querySelector('[data-sct-mount="letters"]');
     if (mailAt) mailAt.innerHTML = letterMod.boxHtml(session.current.papers?.box);   // 💌 받은 편지 (v1.73.0)
+    const newsAt = box.querySelector('[data-sct-mount="gazette"]');
+    if (newsAt) gazBody(newsAt);   // 📰 주간 신문 (v1.74.0)
     const calAt = box.querySelector('[data-sct-mount="calendar"]'), settleCal = calAt && calBody(calAt, root);   // 📅 달력 (v1.65.0)
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
@@ -6385,6 +6391,43 @@
     if (settleCast) settleCast();
     if (settleCal) settleCal();
     ledMod.lightLeds(box, window).catch((e) => console.log('[simcore] 전광판 글자 실패:', e.message));   // 💡 (v1.34.0)
+  }
+
+  // ── 📰 주간 신문 앱 (v1.74.0) — 태블릿 안. 그림은 코어(gazetteview.js), 여기는 호 넘기기 · 원고 받기 · 사진 끼우기 ──
+  function gazBody(mount) {
+    const mine = gazUi.s === session, v = gazMod.gazetteView(schema, session.current, mine ? gazUi.no : null);
+    if (!v) return;
+    if (!mine) gazUi = { s: session, no: null, note: '', opened: null };
+    if (v.last && gazMod.markRead(session.current)) { gazUi.opened = { no: v.issue.no, t: Date.now() }; if (!turnBusy) boardSaveNow('신문 읽음'); }   // 새 호를 처음 폈다 — 턴 중에는 저장하지 않는다(톡방 읽음과 같은 까닭)
+    const o = gazUi.opened, it = v.issue;
+    mount.innerHTML = gazView.paperHtml(v, { busy: gazBusy, note: gazUi.note, spin: o && it && o.no === it.no ? Date.now() - o.t : null });
+    for (const fig of mount.querySelectorAll('[data-gz-pic]')) resolvePortraitUrl(fig.getAttribute('data-gz-pic')).then((url) => { if (url) { fig.querySelector('img').src = url; fig.classList.add('gz-on'); } }).catch(() => { /* 사진 없이 */ });
+    mount.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!b || b.disabled) return;
+      if (b.getAttribute('data-gz-no')) { gazUi.no = Number(b.getAttribute('data-gz-no')); renderGamePanel(); }
+      else if (b.hasAttribute('data-gz-get')) gazGet();
+    });
+  }
+  /** 원고만 따로 받는다 — 그 주 첫 답에서 못 받았을 때. 보조 호출 한 번 */
+  async function gazGet() {
+    if (gazBusy || !session || !schema) return;
+    const sess0 = session, tell = (note) => { if (sess0 !== session) return; gazUi.note = note; if (gameVisible) renderGamePanel(); };
+    if (turnBusy) { tell(TURN_BUSY_MSG); return; }
+    const prompt = gazMod.askPrompt(schema, session.current);
+    if (!prompt) return;
+    gazBusy = true;
+    let note = '';
+    try {
+      tell('');
+      const res = await callAuxLLM(prompt, 2300);
+      if (sess0 !== session || turnBusy) note = '기다리는 사이 이야기가 넘어갔어요 — 다시 눌러 주세요';
+      else if (res && res.blocked) note = '이 환경은 플러그인의 직접 보조 호출이 막혀 있어 원고를 따로 받을 수 없어요';
+      else if (typeof res !== 'string') note = '원고를 못 받았어요 — 보조 모델을 확인해 주세요';
+      else if (gazMod.fill(schema, session.current, gazMod.parseAsk(res, engine.extractJsonObject))) await boardSaveNow('신문 원고');
+      else { note = '원고를 못 알아들었어요 — 다시 눌러 주세요'; console.log('[simcore] 신문 원고 파싱 실패:', res.slice(0, 200)); }
+    } catch (e) { note = `원고를 못 받았어요 — ${e.message}`; }
+    finally { gazBusy = false; tell(note); }
   }
 
   // ── 💬 톡방 앱 (v1.41.0) — 태블릿 안. 그림은 코어(msgrapp.js), 여기는 방 고르기 · 보내기 · 글칸과 스크롤 지키기 ──

@@ -178,6 +178,10 @@ const CASES = [
         want: (go) => { const a = go.night(go.state), b = go.night(a), c = go.inst(b, 'sell_craft').vars; return { ok: go.look(go.state, 'weekday') === '금' && a.vars.craft_out === '치즈 10덩이 · 위스키 6병' && (a.papers.now || []).some((x) => x.id === 'craft_out') && c.wk_craft === 1080, say: `토요일 아침 ${a.vars.craft_out} → 일요일에 팔면 +${c.wk_craft}cr` }; } },
     ];
   })() : []),
+  // 주간 신문 (paper.js) — 두 호가 와 있는 일요일. 글은 작은 모델이 봇의 부탁대로 쓴 것(시험본문/신문-본보기.json). 그냥 오는 것은 다음 월요일이 마지막이다
+  ...(S.gazette ? [{ file: '40-신문', day: 83, woke: true, paper: [{ back: 13, vars: { market: '우유 +3 · 연료 −1' } }, { back: 6, vars: { market: '우유 +3 · 연료 −1', town_life_old: 2, lw_order: 250, cast_lw: 2, cast_mem: '카나타의 노래 방송', paper_fest: '개척 기념일 · 정제소 식구도 다 같이 나왔다' } }],
+    vars: { ...LIVING, ...NEWS, feed: 60, credits: 900, wk_start: 900, b_in: true, c_in: true, b_job: '꿀', c_job: '식수', a_mood: 70, b_mood: 70, c_mood: 45, order_good: '식수', order_left: 40, order_weeks: 2, interest_paid: true, weather: '맑음', temp: 24, town_nature: 2, town_leisure: 1, town_life: 3, town_industry: 1, town_nature_old: 2, town_leisure_old: 1, town_life_old: 3, town_industry_old: 1, paper_free: 1, cast_wk: 1, cast_mem: '아즈키의 게임 방송', ...week([['맑음', 25], ['맑음', 27], ['비', 22], ['비', 21], ['흐림', 23], ['맑음', 28], ['맑음', 29]]) },
+    want: (go) => { const G = SC.require('gazette'), v = G.gazetteView(S, go.state), n = go.night(go.state), i = n.gazette.issues.at(-1), sub = go.inst(n, 'paper_join'), z = v.issue; return { ok: go.look(go.state, 'weekday') === '일' && z.no === 12 && z.lead.t === '의료센터 문이 열렸다' && z.photo.i === 'bg.medical_center.day.clear' && v.prev === 11 && v.fresh && i.no === 13 && i.wait === 1 && !n.vars.paper_free && n.vars.paper_on && sub.vars.credits === n.vars.credits && !!G.auxSpec(S, n), say: `${z.date} ${z.no}호 「${z.lead.t}」 · 앞 호 ${v.prev} · 하루 마감 → ${i.no}호가 원고를 기다린다` }; } }] : []),
   // 통신판매 — 택배가 온 화요일 아침. 물건이 갈래마다 있어 바로 건네 볼 수 있고, 돈이 있어 더 살 수 있다
   { file: '13-통신판매', day: 15, vars: { ...LIVING, ...NEWS, credits: 900, feed: 2, a_mood: 48, a_cond: 45, it_pudding: 2, it_choco: 1, it_cake: 1, it_gel: 1, it_magazine: 1, parcel: '푸딩 2개 초콜릿 1개 케이크 1개 마사지 젤 1개 성인잡지 1개', gift_what: '푸딩', ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true, b_mood: 55, b_cond: 60 } : {}), weather: '맑음', temp: 20 },
     want: (go) => { const s = go.inst(go.state, 'give'), up = applyUpgrade(S, s, 'way_cake'); return { ok: s.vars.a_mood === 55 && s.vars.it_pudding === 1 && up.ok && up.changes.credits === 860, say: `아즈키에게 푸딩 → 기분 ${s.vars.a_mood} · 케이크 주문 → ${up.changes?.credits}cr` }; } },
@@ -191,7 +195,8 @@ const CASES = [
 
 const J2 = (x) => JSON.stringify(x || []);
 const known = new Set(S.vars.map((v) => v.id));
-function build({ day, hour = 7, vars, choice, woke, earned, born = {} }) {
+const PAPERS = JSON.parse(fs.readFileSync(path.join(__dirname, '시험본문', '신문-본보기.json'), 'utf8'));
+function build({ day, hour = 7, vars, choice, woke, earned, born = {}, paper = [] }) {
   const st = engine.initState(S);
   st.meta.setupDone = true;
   const lost = Object.keys(vars).filter((k) => !known.has(k));
@@ -204,6 +209,10 @@ function build({ day, hour = 7, vars, choice, woke, earned, born = {} }) {
   }
   st.vars[EPOCH_KEY] += (day + 1) * 1440 + (hour - 8) * 60;   // 시작은 4월 1일 08:00
   if (woke) for (const e of S.rules.events) if (/_wake$/.test(e.id) || (/^(town|rank)_/.test(e.id) && SC.require('expr').evaluate(e.when, engine.makeLookup(S, st.vars), null))) st.meta.firedOnce[e.id] = true;   // 마을이 달라진 소식과 새 등급도 벌써 들은 것으로
+  // 지난 신문 — 그 월요일로 돌아가 내고, 써 둔 글을 싣는다
+  if (paper.length) st.gazette = { seen: 0, issues: [] };
+  paper.forEach(({ back, vars: then = {} }, i) => { const G = SC.require('gazette'), p = JSON.parse(JSON.stringify(st)); Object.assign(p.vars, then); p.vars[EPOCH_KEY] -= back * 1440; if (!G.press(S, p) || !G.fill(S, p, PAPERS[i])) throw new Error(`신문을 못 실었다: ${back}일 전`); st.gazette = p.gazette; });
+  if (paper.length) st.gazette.seen = st.gazette.issues.at(-2)?.no ?? 0;
   if (choice) {
     const ev = [...S.rules.events, ...S.rules.randomEvents.table].find((e) => e.id === choice);
     const seen = (ev.effects || []).find((e) => e.set === 'day_seen'); if (seen) st.vars.day_seen = String(SC.require('expr').evaluate(seen.expr, engine.makeLookup(S, st.vars), null));

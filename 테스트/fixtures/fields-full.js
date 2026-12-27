@@ -69,6 +69,8 @@ const PLAIN = {
 };
 // MAIN인데 후원을 표에서 뽑는 방송 (v1.62.0) — 조건식 꼴은 MAIN에 있다
 const LIVE = { ...MAIN, meta: { name: '추첨 방송' }, stream: { ...MAIN.stream, gift: { chance: '40 + mood * 0.5', table: [{ amount: 10, weight: 5 }, { amount: 500, weight: 1, when: 'mood >= 40' }], unit: '원', effects: [{ set: 'subs', expr: 'subs + 10' }] } } };
+// 요일 대신 값이 바뀔 때 나오는 신문 (v1.74.0)
+LIVE.gazette = { on: true, name: '호외', key: 'subs', desk: '방송 소식' }; LIVE.party = { ...LIVE.party, tabs: [...LIVE.party.tabs, { id: 'paper', label: '신문', panel: 'gazette' }] };
 // 업적의 칸 전부 (v1.63.0)
 const FEAT = { ...MAIN, meta: { name: '업적' }, party: { ...MAIN.party, tabs: [...MAIN.party.tabs, { id: 'medals', label: '업적', icon: '🏅', panel: 'achievements' }] },
   achievements: { on: true, label: '업적', icon: '🏅', small: 'plate', big: 'press', bigFrom: 'gold', tellFrom: 'gold', names: ['동', '은', '금', '별'], maker: '우유 가게', stamp: '{date}', mode: 'level_pick', keep: true, sound: true, sounds: { small: 'se_small', big: 'se_big' }, rewards: [{ tier: 'gold', effects: [{ set: 'mood', expr: 'min(100, mood + 3)' }] }],
@@ -95,4 +97,8 @@ FEAT.calendar = { label: '달력', icon: '📅', soon: 10, marks: [
   { id: 'my', label: '내 생일', kind: 'birthday', on: 'my_day', called: '손님의 생일' }, { label: '장날', icon: '🧺', weekday: '일', nth: -1, mini: true }, { id: 'born_day', label: '앤 생일', kind: 'birthday', on: 'born', first: '앤 탄생' }, { id: 'hundred', label: '앤 100일', kind: 'birthday', on: 'born', plus: 100, lead: { label: '준비', days: 3 } }],
   counts: [{ label: '임대료', icon: '🧾', in: '3', every: 7, when: 'gold >= 0' }], picks: [{ var: 'my_day', label: '내 생일', icon: '🎂', year: false, when: 'gold >= 0' }], peek: { days: 3, icon: 'ahead == 0 ? "☀️" : ""' } };
 FEAT.party.tabs.push({ id: 'cal', label: '달력', icon: '📅', panel: 'calendar' });
+// 주간 신문의 칸 전부 (v1.74.0)
+FEAT.gazette = { on: true, name: '주간 우유골', motto: '골목 소식 {gold}', by: '이발소 2층', day: '월', when: 'gold >= 0', desk: '골목의 신문', facts: ['돈 {gold}'], topics: ['고양이', '간판', '솜씨'], columns: [{ title: '살림', ask: '값을 풀어 쓴다', every: true }, { title: '편지', ask: '이웃의 편지' }],
+  boards: [{ title: '골목', look: 'strip', when: 'gold >= 0', rows: [{ label: '돈', value: '{gold}', note: '▲', tone: 'up', when: 'gold >= 0' }] }], photos: [{ name: '가게', img: 'bg.shop', when: 'gold >= 0' }], briefs: 2, ads: 1, keep: 4, tell: true };
+FEAT.party.tabs.push({ id: 'paper', label: '신문', icon: '📰', panel: 'gazette' });
 module.exports = { MAIN, PLAIN, LIVE, FEAT };

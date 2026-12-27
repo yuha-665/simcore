@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.70.0
-//@display-name SimCore (시뮬 엔진) v1.70.0 🫂 사건 줄기
+//@version 1.70.1
+//@display-name SimCore (시뮬 엔진) v1.70.1 🫂 사건 줄기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -22146,6 +22146,8 @@ const BASE_CSS = `
 .sim-choices-desc{font-size:.84em;opacity:.75;margin-bottom:5px}
 .sim-choice{padding:2px 0;font-size:.92em}
 .sim-choice.sim-locked{opacity:.45}
+.sim-choice.sim-picked{padding-left:8px;border-radius:7px}
+.sim-status .sim-choice.sim-picked{background:rgba(255,184,77,.18);box-shadow:inset 0 0 0 2px #ffb84d;font-weight:700}
 .sim-choices-hint{margin-top:4px;font-size:.8em;opacity:.6}
 .sim-choice-tag{display:inline-block;white-space:nowrap;font-style:normal;font-size:.78em;opacity:.65;margin-left:4px;padding:0 5px;border:1px solid rgba(128,128,128,.4);border-radius:8px}
 .sim-scn{display:inline-flex;align-items:baseline;gap:6px;padding:2px 10px;border-radius:8px;background:rgba(128,128,128,.16);border:1px solid rgba(128,128,128,.22);font-size:.86em}
@@ -22285,13 +22287,16 @@ function actionGlyph(label) {
  * 조건(when)이 거짓인 항목은 🔒로 잠가 두되 번호는 유지한다 — 번호가 밀리면 지난 메시지와 어긋난다.
  * (상태창 안 버튼은 리스가 클릭 target을 잘라 구조적으로 못 쓴다 — 그래서 /선택 채팅 명령이 통로다)
  */
-function choicesHtml(schema, state) {
+function choicesHtml(schema, state, past = false) {
   if (!state.meta?.pendingChoice) return '';
   // 스키마 갈림길·보조가 쓴 갈림길(v1.8.0 liveChoices) 공용 — 출처는 엔진이 가른다
   const ev = pendingChoiceEvent(schema, state);
   if (!ev) return '';
   const lookup = makeLookup(schema, state.vars);
   const checkById = Object.fromEntries((schema.checks || []).map((k) => [k.id, k]));
+  // 고른 것 (v1.70.1) — 눌러도 이 상자가 그대로라 안 눌린 줄 알았다. past = 지난 글의 창: 그때 무엇을 골랐는지만 보여 준다(누르면 지금 갈림길이 골라졌다)
+  const pick = state.meta.pendingChoicePick ?? null;
+  let on = -1;
   const title = ev.live ? `${ev.icon} ${ev.label}` : '⌛ 선택의 순간';
   let out = `<div class="sim-choices${ev.live ? ' sim-choices-live' : ''}"><div class="sim-choices-title">${esc(title)}</div>`;
   // 무엇에 대한 선택인지 — 발동 순간의 notify를 다시 보여준다. 알림은 그 턴에 흘러가 버려서
@@ -22301,14 +22306,16 @@ function choicesHtml(schema, state) {
     let locked = false;
     if (c.when) { try { locked = !truthy(evaluate(c.when, lookup, null)); } catch { locked = true; } }
     // 잠긴 항목에는 히트 클래스를 안 붙인다 — 눌러도 안 되는 걸 버튼처럼 보이게 하지 않는다
-    const hit = locked ? '' : ` sim-hit sim-hitchoice-${i}`;
+    const picked = !locked && pick === i;
+    if (picked) on = i;
+    const hit = picked ? ' sim-picked' : locked || past ? '' : ` sim-hit sim-hitchoice-${i}`;
     // 판정 달린 항목 (v1.13.0) — 무슨 판정이고 지금 몇 %인지. 킹덤컴식: 고르기 전에 무게를 잰다. 이 칩이 있으면 태그 꼬리표는 안 단다
     // (보조 갈림길의 태그가 곧 판정 이름이라 두 번 말하게 된다)
     const odds = c.check ? checkOdds(schema, state, checkById[c.check]) : null;
     const chk = odds ? ` <em class="sim-choice-tag sim-choice-check">🎲 ${esc(String(odds.label))} ${odds.pct}%</em>` : '';
     // 보조 갈림길의 태그 꼬리표 — 결과(판정·효과)는 태그가 정하니 유저가 무게를 잴 근거다 (showTags로 숨김)
     const tag = !chk && ev.live && ev.showTags !== false && c.tag ? ` <em class="sim-choice-tag">${esc(String(c.tag))}</em>` : '';
-    out += `<div class="sim-choice${locked ? ' sim-locked' : ''}${hit}">${i + 1}. ${esc(String(c.label ?? ''))}${chk}${tag}${locked ? ' 🔒' : ''}</div>`;
+    out += `<div class="sim-choice${locked ? ' sim-locked' : ''}${hit}">${picked ? '✅ ' : ''}${i + 1}. ${esc(String(c.label ?? ''))}${chk}${tag}${locked ? ' 🔒' : ''}</div>`;
   });
   // 강제(strict, v1.8.0): 고르지 않고 보내면 그 자리에서 시스템이 정한다 — 타임아웃 안내 대신 이 말이 맞다
   const strict = ev.strict === true || ev.strict === 'last' ? 'last' : ev.strict === 'random' ? 'random' : null;
@@ -22317,6 +22324,7 @@ function choicesHtml(schema, state) {
   const tail = strict
     ? ` · 고르지 않고 보내면 ${strict === 'random' ? '아무 항목' : fall}으로 흘러간다 — 선택지 밖의 행동은 없었던 일이 된다`
     : (ev.timeout != null ? ` · ${ev.timeout}턴 안에 안 고르면 ${fall}으로 흘러간다` : '');
+  if (past || on >= 0) return `${out}${on < 0 ? '' : `<div class="sim-choices-hint">${on + 1}번을 골랐어요${past ? '' : ' — 이대로 말을 보내면 그렇게 이어져요. 다른 것을 누르면 바뀌어요'}</div>`}</div>`;
   out += `<div class="sim-choices-hint">눌러서 고르거나, 채팅에 /선택 번호 (예: /선택 1) — 항목 글을 그대로 보내도 된다${tail}</div></div>`;
   return out;
 }
@@ -22496,7 +22504,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   const lc = state.meta?.lastCheck;
   const extras = { commands: commandsHtml(schema), uid,
     lastcheck: lc ? esc(`${lc.label}: ${lc.summary}`) : '',
-    choices: choicesHtml(schema, state),
+    choices: choicesHtml(schema, state, opts.past === true),
     scenario: scenarioChipHtml(schema, state.vars),
     secrets: secretChipHtml(schema, state.vars, esc), // {secrets} = 비밀 자물쇠 칩 (v1.10.0, 없으면 빈 문자열)
     fight: fightChipHtml(state.vars, esc) };   // {fight} = 교전 게이지 칩 (교전 없으면 빈 문자열)
@@ -23434,6 +23442,9 @@ class SimSession {
     const sameChat = !!data.chatId && data.chatId === this.chatId;
     const prefix = this.store.p + ':';
     const next = engine.reconcileState(this.schema, JSON.parse(JSON.stringify(data.current)));   // 못 읽는 세이브면 여기서 던진다 — 아직 아무것도 안 바꿨다 (v1.59.0)
+    // 놀던 판을 빈 채팅에 넣었다 (v1.70.1) — 인사말 밑에 '처음 시작' 화면이 아니라 그 판의 상태창을. 전엔 넣고도 1일째 화면이 떠서 안 들어간 줄 알았고, 걸려 있는 선택지도 안 보였다
+    if (anchorIndex < 0 && (next.meta.turn > 0 || next.meta.pendingChoice || next.vars.time_epoch !== engine.initState(this.schema).vars.time_epoch)) next.meta.loaded = true;
+    else delete next.meta.loaded;
     if (sameChat) {
       // 파일이 진실이다 (v1.7.3) — 파일에 없는 스냅샷은 지운다. 병합이면 유저가 파일에서 지운 턴이
       // 저장소에 그대로 남아 채팅이 그 번호에 닿는 순간 되살아난다 (실기 제보: "세이브 내보내서
@@ -52314,7 +52325,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   function startOpts(extra = {}) {
     let clickable = null;
     try { clickable = hitState === 'on' ? true : hitState === 'denied' || hitState === 'error' ? false : null; } catch { /* 부팅 중 — 클릭 조작이 아직 안 섰다 */ }
-    return { includeStyle: true, uid: 'start', start: true, clickable, opens: statusOpens(), ...extra };
+    return { includeStyle: true, uid: 'start', start: !session?.current?.meta?.loaded, clickable, opens: statusOpens(), ...extra };
   }
   // 상한을 둔 기다림 — 넘기면 그냥 그린다 (예전처럼 지금 세션으로. 세션을 다시 세우는 중이면 마커만 숨는다)
   function capWait(p, ms) {
@@ -55231,7 +55242,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           if (cached && idx === lastOutIndex) return asState(cached, () => renderStatusHtml(schema, cached, null, currentActionStates(), { includeStyle: true, uid: idxStr, opens: statusOpens() }));
           if (cached) {
             // 🔀 그 시점의 판으로 (v1.24.0) — 판을 바꾼 채팅의 옛 메시지가 새 판 모양에 옛 값으로 그려지던 것
-            return renderStatusHtml(schemaForState(cached), cached, null, null, { includeStyle: true, uid: idxStr, lean: thin(idx, schemaForState(cached)) });
+            return renderStatusHtml(schemaForState(cached), cached, null, null, { includeStyle: true, uid: idxStr, past: true, lean: thin(idx, schemaForState(cached)) });
           }
           // 스냅샷이 없다 (위에서 기다려 읽었다 — keepN 밖 옛 메시지, 시간선 재정렬로 잃은 자리) — 지금 값으로, 범례 없이.
           // ⚠ v1.5.1 — 캐시가 없어도 '과거'라는 사실은 이미 안다. 예전엔 여기서 아래로 떨어져
@@ -55240,7 +55251,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
           // (실사고: "액션을 눌러도 UI가 1초 만에 사라지고 반응 없는 것처럼 보인다" —
           //  토글은 실제로 됐고 조작줄엔 무장이 떴는데, 누른 자리의 ✅만 증발했다).
           // 값은 현재 것으로 임시로 보여도, 범례·하이라이트는 처음부터 안 그린다.
-          return renderStatusHtml(schema, session.current, null, null, { includeStyle: true, uid: idxStr, lean: thin(idx, schema) });
+          return renderStatusHtml(schema, session.current, null, null, { includeStyle: true, uid: idxStr, past: true, lean: thin(idx, schema) });
         }
         return renderStatusHtml(schema, session.current, lastChangeLog, currentActionStates(),
           { includeStyle: true, uid: idxStr, opens: statusOpens() });
@@ -57849,7 +57860,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         } catch {}
         const old = past(uid) ? histStates.get(Number(uid)) || session.current : null;   // 지난 창 — 단추 없이 그 시점 값으로 (표시 훅과 같다)
         const html = old && Number(uid) === lastOutIndex ? asState(old, () => renderStatusHtml(schema, old, null, currentActionStates(), { includeStyle: css, uid, opens: statusOpens() }))
-          : old ? renderStatusHtml(old === session.current ? schema : schemaForState(old), old, null, null, { includeStyle: css, uid })
+          : old ? renderStatusHtml(old === session.current ? schema : schemaForState(old), old, null, null, { includeStyle: css, uid, past: true })
           : renderStatusHtml(schema, session.current, lastChangeLog, currentActionStates(), uid === 'start' ? startOpts({ includeStyle: false }) : { includeStyle: css, uid, opens: statusOpens() });
         // 루트 껍데기는 이미 DOM에 있다 — 본체만 갈아 끼운다
         let inner = await inlineRaw(chatPrefix(html.replace(/^<div class="sim-status"[^>]*>/, '').replace(/<\/div>$/, '')));
@@ -58195,6 +58206,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const v = engine.pickChoice(schema, session.current, idx);
     if (!v.ok) { try { await Risuai.alert(`선택 — ${v.reason}`); } catch {} return; }
     session.current.meta = { ...session.current.meta, pendingChoicePick: idx };
+    try { await refreshStatusDom(); } catch {}   // 누른 자리에 고른 표시를 (v1.70.1) — 전엔 조작줄만 바뀌어 안 눌린 줄 알았다
     await persistCurrent();
     console.log('[simcore] 갈림길 클릭 선택:', idx + 1, v.label);
     await syncControls();

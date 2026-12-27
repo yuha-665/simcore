@@ -149,6 +149,8 @@ const BASE_CSS = `
 .sim-choices-desc{font-size:.84em;opacity:.75;margin-bottom:5px}
 .sim-choice{padding:2px 0;font-size:.92em}
 .sim-choice.sim-locked{opacity:.45}
+.sim-choice.sim-picked{padding-left:8px;border-radius:7px}
+.sim-status .sim-choice.sim-picked{background:rgba(255,184,77,.18);box-shadow:inset 0 0 0 2px #ffb84d;font-weight:700}
 .sim-choices-hint{margin-top:4px;font-size:.8em;opacity:.6}
 .sim-choice-tag{display:inline-block;white-space:nowrap;font-style:normal;font-size:.78em;opacity:.65;margin-left:4px;padding:0 5px;border:1px solid rgba(128,128,128,.4);border-radius:8px}
 .sim-scn{display:inline-flex;align-items:baseline;gap:6px;padding:2px 10px;border-radius:8px;background:rgba(128,128,128,.16);border:1px solid rgba(128,128,128,.22);font-size:.86em}
@@ -288,13 +290,16 @@ function actionGlyph(label) {
  * 조건(when)이 거짓인 항목은 🔒로 잠가 두되 번호는 유지한다 — 번호가 밀리면 지난 메시지와 어긋난다.
  * (상태창 안 버튼은 리스가 클릭 target을 잘라 구조적으로 못 쓴다 — 그래서 /선택 채팅 명령이 통로다)
  */
-function choicesHtml(schema, state) {
+function choicesHtml(schema, state, past = false) {
   if (!state.meta?.pendingChoice) return '';
   // 스키마 갈림길·보조가 쓴 갈림길(v1.8.0 liveChoices) 공용 — 출처는 엔진이 가른다
   const ev = pendingChoiceEvent(schema, state);
   if (!ev) return '';
   const lookup = makeLookup(schema, state.vars);
   const checkById = Object.fromEntries((schema.checks || []).map((k) => [k.id, k]));
+  // 고른 것 (v1.70.1) — 눌러도 이 상자가 그대로라 안 눌린 줄 알았다. past = 지난 글의 창: 그때 무엇을 골랐는지만 보여 준다(누르면 지금 갈림길이 골라졌다)
+  const pick = state.meta.pendingChoicePick ?? null;
+  let on = -1;
   const title = ev.live ? `${ev.icon} ${ev.label}` : '⌛ 선택의 순간';
   let out = `<div class="sim-choices${ev.live ? ' sim-choices-live' : ''}"><div class="sim-choices-title">${esc(title)}</div>`;
   // 무엇에 대한 선택인지 — 발동 순간의 notify를 다시 보여준다. 알림은 그 턴에 흘러가 버려서
@@ -304,14 +309,16 @@ function choicesHtml(schema, state) {
     let locked = false;
     if (c.when) { try { locked = !truthy(evaluate(c.when, lookup, null)); } catch { locked = true; } }
     // 잠긴 항목에는 히트 클래스를 안 붙인다 — 눌러도 안 되는 걸 버튼처럼 보이게 하지 않는다
-    const hit = locked ? '' : ` sim-hit sim-hitchoice-${i}`;
+    const picked = !locked && pick === i;
+    if (picked) on = i;
+    const hit = picked ? ' sim-picked' : locked || past ? '' : ` sim-hit sim-hitchoice-${i}`;
     // 판정 달린 항목 (v1.13.0) — 무슨 판정이고 지금 몇 %인지. 킹덤컴식: 고르기 전에 무게를 잰다. 이 칩이 있으면 태그 꼬리표는 안 단다
     // (보조 갈림길의 태그가 곧 판정 이름이라 두 번 말하게 된다)
     const odds = c.check ? checkOdds(schema, state, checkById[c.check]) : null;
     const chk = odds ? ` <em class="sim-choice-tag sim-choice-check">🎲 ${esc(String(odds.label))} ${odds.pct}%</em>` : '';
     // 보조 갈림길의 태그 꼬리표 — 결과(판정·효과)는 태그가 정하니 유저가 무게를 잴 근거다 (showTags로 숨김)
     const tag = !chk && ev.live && ev.showTags !== false && c.tag ? ` <em class="sim-choice-tag">${esc(String(c.tag))}</em>` : '';
-    out += `<div class="sim-choice${locked ? ' sim-locked' : ''}${hit}">${i + 1}. ${esc(String(c.label ?? ''))}${chk}${tag}${locked ? ' 🔒' : ''}</div>`;
+    out += `<div class="sim-choice${locked ? ' sim-locked' : ''}${hit}">${picked ? '✅ ' : ''}${i + 1}. ${esc(String(c.label ?? ''))}${chk}${tag}${locked ? ' 🔒' : ''}</div>`;
   });
   // 강제(strict, v1.8.0): 고르지 않고 보내면 그 자리에서 시스템이 정한다 — 타임아웃 안내 대신 이 말이 맞다
   const strict = ev.strict === true || ev.strict === 'last' ? 'last' : ev.strict === 'random' ? 'random' : null;
@@ -320,6 +327,7 @@ function choicesHtml(schema, state) {
   const tail = strict
     ? ` · 고르지 않고 보내면 ${strict === 'random' ? '아무 항목' : fall}으로 흘러간다 — 선택지 밖의 행동은 없었던 일이 된다`
     : (ev.timeout != null ? ` · ${ev.timeout}턴 안에 안 고르면 ${fall}으로 흘러간다` : '');
+  if (past || on >= 0) return `${out}${on < 0 ? '' : `<div class="sim-choices-hint">${on + 1}번을 골랐어요${past ? '' : ' — 이대로 말을 보내면 그렇게 이어져요. 다른 것을 누르면 바뀌어요'}</div>`}</div>`;
   out += `<div class="sim-choices-hint">눌러서 고르거나, 채팅에 /선택 번호 (예: /선택 1) — 항목 글을 그대로 보내도 된다${tail}</div></div>`;
   return out;
 }
@@ -499,7 +507,7 @@ function renderStatusHtml(schema, state, changeLog = null, actionStates = null, 
   const lc = state.meta?.lastCheck;
   const extras = { commands: commandsHtml(schema), uid,
     lastcheck: lc ? esc(`${lc.label}: ${lc.summary}`) : '',
-    choices: choicesHtml(schema, state),
+    choices: choicesHtml(schema, state, opts.past === true),
     scenario: scenarioChipHtml(schema, state.vars),
     secrets: secretChipHtml(schema, state.vars, esc), // {secrets} = 비밀 자물쇠 칩 (v1.10.0, 없으면 빈 문자열)
     fight: fightChipHtml(state.vars, esc) };   // {fight} = 교전 게이지 칩 (교전 없으면 빈 문자열)

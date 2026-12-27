@@ -378,6 +378,9 @@ class SimSession {
     const sameChat = !!data.chatId && data.chatId === this.chatId;
     const prefix = this.store.p + ':';
     const next = engine.reconcileState(this.schema, JSON.parse(JSON.stringify(data.current)));   // 못 읽는 세이브면 여기서 던진다 — 아직 아무것도 안 바꿨다 (v1.59.0)
+    // 놀던 판을 빈 채팅에 넣었다 (v1.70.1) — 인사말 밑에 '처음 시작' 화면이 아니라 그 판의 상태창을. 전엔 넣고도 1일째 화면이 떠서 안 들어간 줄 알았고, 걸려 있는 선택지도 안 보였다
+    if (anchorIndex < 0 && (next.meta.turn > 0 || next.meta.pendingChoice || next.vars.time_epoch !== engine.initState(this.schema).vars.time_epoch)) next.meta.loaded = true;
+    else delete next.meta.loaded;
     if (sameChat) {
       // 파일이 진실이다 (v1.7.3) — 파일에 없는 스냅샷은 지운다. 병합이면 유저가 파일에서 지운 턴이
       // 저장소에 그대로 남아 채팅이 그 번호에 닿는 순간 되살아난다 (실기 제보: "세이브 내보내서

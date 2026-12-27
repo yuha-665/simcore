@@ -6,7 +6,7 @@
 // - 사건은 조건이 참인 동안 매번 나오니 '올해 그날은 봤다'(day_seen)를 적어 한 번만. 휴일과 작은 날은 사건 없이 현황 줄(day_say)로만 알린다 — 빨리 가기를 안 세운다.
 // - 식구 생일은 깨어난 아침에 저절로 적힌다(born). 나이나 돌 이야기는 쓰지 않는다 — 처음부터 성인체다. 아이들이 나오는 말도 쓰지 않는다.
 const T = require('./numbers'), Y = T.year, { byHard, sayHard } = require('./level'), fameOf = (n) => byHard((h) => Math.round(n * h.fame));   // 명성은 난이도만큼
-const Q = JSON.stringify, iga = (name) => name + ((name.charCodeAt(name.length - 1) - 0xac00) % 28 > 0 ? '이' : '가');
+const Q = JSON.stringify, batchim = (name) => (name.charCodeAt(name.length - 1) - 0xac00) % 28 > 0, iga = (name) => name + (batchim(name) ? '이' : '가'), ida = (name) => name + (batchim(name) ? '이다' : '다');
 const GOODS = Object.keys(T.goods);
 
 // kind: festival 축제 · holiday 휴일 · small 작은 날. big = 큰 명절(사건으로 알리고 빨리 가기가 선다). lead = 대목 품목(그 앞 일요일이 마감인 납품 주문이 이 품목으로 온다. 여럿이면 굴린다)
@@ -140,9 +140,9 @@ function buildDays({ people, int, Q1, SUN, square, goods }) {
       const go = { label: `🎪 다 같이 간다 (${base}${more ? ` · ${more}` : ''})`, when: day(d.id), effects: [{ set: 'fest', expr: 'true' }, ...fx({ all })], inject: goText(d) };
       const buy = d.id === 'flower' ? [{ label: `💐 가서 꽃도 산다 (한 사람에 ${Y.flower.cost}cr · 모두 친밀도 +${Y.flower.int})`, when: `${day(d.id)} and credits >= joined * ${Y.flower.cost}`,
         effects: [{ set: 'fest', expr: 'true' }, { set: 'wk_gift', expr: `wk_gift + joined * ${Y.flower.cost}` }, { set: 'credits', expr: `credits - joined * ${Y.flower.cost}` }, ...all('int', Y.flower.int)], inject: `${goText(d)} 매니저가 한 사람마다 어울리는 꽃을 골라 준다.` }] : [];
-      return { id: `fest_${d.id}`, when: once(day(d.id)), effects: [seen], timeout: 3, choices: [go, ...buy, stay], notify: `오늘은 ${d.label}다 — ${d.note}. 아침부터 마을 쪽에서 음악이 들리고, 정제소 식구들도 놀러 오라는 전갈이 왔다.` };
+      return { id: `fest_${d.id}`, when: once(day(d.id)), effects: [seen], timeout: 3, choices: [go, ...buy, stay], notify: `오늘은 ${ida(d.label)} — ${d.note}. 아침부터 마을 쪽에서 음악이 들리고, 정제소 식구들도 놀러 오라는 전갈이 왔다.` };
     }),
-    ...YEAR.filter((d) => d.big && d.kind === 'holiday').map((d) => ({ id: `big_${d.id}`, when: once(day(d.id)), effects: [seen], notify: `오늘은 ${d.label}${d.days > 1 ? `, ${['', '', '이틀', '사흘'][d.days]} 연휴의 첫날이다` : '다'} — ${d.note}.` })),
+    ...YEAR.filter((d) => d.big && d.kind === 'holiday').map((d) => ({ id: `big_${d.id}`, when: once(day(d.id)), effects: [seen], notify: `오늘은 ${d.days > 1 ? `${d.label}, ${['', '', '이틀', '사흘'][d.days]} 연휴의 첫날이다` : ida(d.label)} — ${d.note}.` })),
     // 하던 판 — 첫 사람은 인수하던 날 아침에 깨어났다. 그것만은 저절로 채운다(소식은 없다)
     { id: 'first_birth', when: `begun and (${people.map((p) => `(start_who == ${Q(p.name)} and ${p.id}_birth == "")`).join(' or ')})`, once: true, effects: people.map((p) => ({ set: `${p.id}_birth`, expr: `start_who == ${Q(p.name)} and ${p.id}_birth == "" ? took : ${p.id}_birth` })) },
     { id: 'my_day', when: 'has(day_ids, "my_day") and my_seen != year', effects: [{ set: 'my_seen', expr: 'year' }, ...all('mood', Y.mine), { set: 'it_cake', expr: `min(it_cake + 1, ${T.shop.keep})` }],

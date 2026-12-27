@@ -53,8 +53,9 @@ const PAGE = `
     const LORE = /const SCHEMA_LORE_COMMENT = '([^']+)'/.exec(code)[1];
     W.char = { chaId: 'bio', name: '정제소', firstMessage: ${J(HELLO)}, alternateGreetings: [], globalLore: [{ comment: LORE, content: JSON.stringify(schema) }], triggerscript: [], additionalAssets: assetNames.map((n) => [n, 'path/' + n, 'webp']) };
     document.documentElement.classList.add('plugin-off'); document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '.plugin-off :is(#sc-root,#sc-game){display:none!important}' }));   // 플러그인 칸은 진짜 리수에서는 딴 iframe이라 닫히면 통째로 숨는다 — 남아 있으면 채팅의 단추를 덮는다
+    for (const [k, v] of Object.entries(opt.kept || {})) W.store.set(k, v);   // 이 채팅에 벌써 적혀 있는 것 (v1.70.1)
     window.Risuai = { getCharacter: async () => { await new Promise((r) => setTimeout(r, 40)); return W.char; }, setCharacter: async () => {}, getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => W.at, getChatFromIndex: async (_a, i) => W.chats[i], setChatToIndex: async (_a, i, c) => { W.chats[i] = c; },
-      registerButton: async () => {}, unregisterUIPart: async () => {}, registerSetting: async () => {}, addRisuReplacer: async () => {}, addRisuScriptHandler: async (k, f) => { (W.hook ??= {})[k] = f; }, setChatPanel: async () => {}, getArgument: async () => 'off', onUnload: async (f) => { W.bye = f; },
+      registerButton: async () => {}, unregisterUIPart: async () => {}, registerSetting: async () => {}, addRisuReplacer: async () => {}, addRisuScriptHandler: async (k, f) => { (W.hook ??= {})[k] = f; }, setChatPanel: async (h) => { W.strip = h; }, getArgument: async () => 'off', onUnload: async (f) => { W.bye = f; },
       showContainer: async () => { W.panel = true; document.documentElement.classList.remove('plugin-off'); }, hideContainer: async () => { W.panel = false; document.documentElement.classList.add('plugin-off'); }, alert: async (t) => { W.alerts.push(t); }, runLLMModel: async () => ({ success: false }), getRootDocument: async () => (W.root ? hostDoc() : null),
       readImage: async (p) => { W.reads++; const n = p.slice(5); return W.se?.[n] ? bytes('x,' + W.se[n]) : bytes(png(n)); },
       sendChat: async (t) => { if (W.mode === 'blocked') throw new Error('Sending chat with plugin-based model is currently blocked'); if (W.mode === 'no') return false; W.sent.push(t); W.chats[W.at].message.push({ role: 'user', data: t }); return true; },
@@ -132,6 +133,15 @@ const FRAME = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><style
     await tap(p, 'sim-hitstart-guide', 1500); const g = await guide(p); ck('좁은 화면에서도 게임 방법이 열린다', g?.full && g.who === '아즈키', J(g)); await shot(p, '7-좁은-게임방법');
     await p.evaluate(() => { W.chats.push({ id: 's1', message: [{ role: 'user', data: '안녕' }, { role: 'char', data: '응' }] }); W.at = 1; }); await p.waitForTimeout(2600); ck('다른 채팅으로 옮기면 걷힌다', await p.evaluate(() => document.querySelectorAll('.x-risu-sim-guidebox').length) === 0, '');
     ck('스크립트 오류 없음 (좁은 화면)', !p.errs.length, p.errs.join(' / ')); await p.close();
+  });
+  jobs.push(async () => {   // 놀던 판을 새 채팅에 넣는다 · 선택지를 누른다 (v1.70.1)
+    const save = JSON.parse(fs.readFileSync(__P('../바이오로이드/점검세이브/23-질투.json'), 'utf8')), be = new (__SC.require('store').MapBackend)(), ses = new (__SC.require('session').SimSession)(bio, be, { charId: 'bio', chatId: 's0' });
+    await ses.importData(save, -1); const kept = Object.fromEntries((await be.keys()).map((k) => [`sim:bio:s0:${k.split(':').slice(-2).join(':')}`, be.m.get(k)])), p = await open({ kept });
+    const see = () => p.evaluate(() => { const s = document.querySelector('#simst-start'), q = [...s.querySelectorAll('.x-risu-sim-choice')]; return { first: !!s.querySelector('.x-risu-st-face'), items: q.map((e) => e.textContent.slice(0, 4)), on: q.findIndex((e) => /sim-picked/.test(e.className)), glow: q.map((e) => getComputedStyle(e).boxShadow.includes('255, 184, 77')), hint: s.querySelector('.x-risu-sim-choices-hint')?.textContent ?? '', strip: W.strip ?? '' }; });
+    const a = await see(); ck('★ 놀던 판을 넣은 새 채팅에는 시작 화면이 아니라 그 판의 상태창 — 걸려 있는 선택지도 보인다', !a.first && a.items.length === 3 && a.on === -1 && a.hint.includes('눌러서 고르거나'), J(a)); await shot(p, '8-선택지');
+    await tap(p, 'sim-hitchoice-0'); const c = await see(); ck('★ 선택지를 누르면 누른 자리에 고른 표시가 뜬다', c.on === 0 && J(c.glow) === '[true,false,false]' && c.items[0].startsWith('✅') && c.hint.startsWith('1번을 골랐어요') && c.strip.includes('✅ 1.'), J(c)); await shot(p, '9-고른-선택지');
+    await tap(p, 'sim-hitchoice-2'); const d = await see(); ck('다른 것을 누르면 그리로 옮겨 간다', d.on === 2 && J(d.glow) === '[false,false,true]' && d.hint.startsWith('3번을 골랐어요'), J(d));
+    ck('스크립트 오류 없음 (선택지)', !p.errs.length, p.errs.join(' / ')); await p.close();
   });
   jobs.push(async () => {   // 첫 화면을 안 쓰는 봇
     const s = clone(bio); delete s.statusUI.startTemplate; delete s.statusUI.startText; const p = await open({}, { schema: s }); const t = await p.evaluate(() => { const e = document.querySelector('#simst-start'); return [!!e, e?.querySelectorAll('input[type=radio]').length > 3, !!e?.querySelector('.x-risu-sim-hitopen-party')]; }); ck('첫 화면을 안 적은 봇은 예전처럼 상태창', J(t) === J([true, true, true]), J(t)); await p.close();

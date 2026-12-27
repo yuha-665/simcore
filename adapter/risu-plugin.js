@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.70.0
-//@display-name SimCore (시뮬 엔진) v1.70.0 🫂 사건 줄기
+//@version 1.70.1
+//@display-name SimCore (시뮬 엔진) v1.70.1 🫂 사건 줄기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -2442,7 +2442,7 @@
   function startOpts(extra = {}) {
     let clickable = null;
     try { clickable = hitState === 'on' ? true : hitState === 'denied' || hitState === 'error' ? false : null; } catch { /* 부팅 중 — 클릭 조작이 아직 안 섰다 */ }
-    return { includeStyle: true, uid: 'start', start: true, clickable, opens: statusOpens(), ...extra };
+    return { includeStyle: true, uid: 'start', start: !session?.current?.meta?.loaded, clickable, opens: statusOpens(), ...extra };
   }
   // 상한을 둔 기다림 — 넘기면 그냥 그린다 (예전처럼 지금 세션으로. 세션을 다시 세우는 중이면 마커만 숨는다)
   function capWait(p, ms) {
@@ -5359,7 +5359,7 @@
           if (cached && idx === lastOutIndex) return asState(cached, () => renderStatusHtml(schema, cached, null, currentActionStates(), { includeStyle: true, uid: idxStr, opens: statusOpens() }));
           if (cached) {
             // 🔀 그 시점의 판으로 (v1.24.0) — 판을 바꾼 채팅의 옛 메시지가 새 판 모양에 옛 값으로 그려지던 것
-            return renderStatusHtml(schemaForState(cached), cached, null, null, { includeStyle: true, uid: idxStr, lean: thin(idx, schemaForState(cached)) });
+            return renderStatusHtml(schemaForState(cached), cached, null, null, { includeStyle: true, uid: idxStr, past: true, lean: thin(idx, schemaForState(cached)) });
           }
           // 스냅샷이 없다 (위에서 기다려 읽었다 — keepN 밖 옛 메시지, 시간선 재정렬로 잃은 자리) — 지금 값으로, 범례 없이.
           // ⚠ v1.5.1 — 캐시가 없어도 '과거'라는 사실은 이미 안다. 예전엔 여기서 아래로 떨어져
@@ -5368,7 +5368,7 @@
           // (실사고: "액션을 눌러도 UI가 1초 만에 사라지고 반응 없는 것처럼 보인다" —
           //  토글은 실제로 됐고 조작줄엔 무장이 떴는데, 누른 자리의 ✅만 증발했다).
           // 값은 현재 것으로 임시로 보여도, 범례·하이라이트는 처음부터 안 그린다.
-          return renderStatusHtml(schema, session.current, null, null, { includeStyle: true, uid: idxStr, lean: thin(idx, schema) });
+          return renderStatusHtml(schema, session.current, null, null, { includeStyle: true, uid: idxStr, past: true, lean: thin(idx, schema) });
         }
         return renderStatusHtml(schema, session.current, lastChangeLog, currentActionStates(),
           { includeStyle: true, uid: idxStr, opens: statusOpens() });
@@ -7977,7 +7977,7 @@
         } catch {}
         const old = past(uid) ? histStates.get(Number(uid)) || session.current : null;   // 지난 창 — 단추 없이 그 시점 값으로 (표시 훅과 같다)
         const html = old && Number(uid) === lastOutIndex ? asState(old, () => renderStatusHtml(schema, old, null, currentActionStates(), { includeStyle: css, uid, opens: statusOpens() }))
-          : old ? renderStatusHtml(old === session.current ? schema : schemaForState(old), old, null, null, { includeStyle: css, uid })
+          : old ? renderStatusHtml(old === session.current ? schema : schemaForState(old), old, null, null, { includeStyle: css, uid, past: true })
           : renderStatusHtml(schema, session.current, lastChangeLog, currentActionStates(), uid === 'start' ? startOpts({ includeStyle: false }) : { includeStyle: css, uid, opens: statusOpens() });
         // 루트 껍데기는 이미 DOM에 있다 — 본체만 갈아 끼운다
         let inner = await inlineRaw(chatPrefix(html.replace(/^<div class="sim-status"[^>]*>/, '').replace(/<\/div>$/, '')));
@@ -8323,6 +8323,7 @@
     const v = engine.pickChoice(schema, session.current, idx);
     if (!v.ok) { try { await Risuai.alert(`선택 — ${v.reason}`); } catch {} return; }
     session.current.meta = { ...session.current.meta, pendingChoicePick: idx };
+    try { await refreshStatusDom(); } catch {}   // 누른 자리에 고른 표시를 (v1.70.1) — 전엔 조작줄만 바뀌어 안 눌린 줄 알았다
     await persistCurrent();
     console.log('[simcore] 갈림길 클릭 선택:', idx + 1, v.label);
     await syncControls();

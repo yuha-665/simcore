@@ -182,6 +182,13 @@ const send = (st, seed) => engine.sendPhase(S, st, { rng: seededRng('h', seed, '
   ck('/선택 안내 + 타임아웃 안내', html.includes('/선택 번호') && html.includes('3턴'), html);
   const done = fresh();
   ck('갈림길 없으면 블록 없음', !renderStatusHtml(S, done, null, null, { uid: 'x' }).includes('선택의 순간'));
+  // 고른 표시 (v1.70.1) — 누른 자리에. 지난 글의 창에는 무엇을 골랐는지만, 누르는 자리는 없다
+  const mine = clone(o.state); mine.meta.pendingChoicePick = 2; const hp = renderStatusHtml(S, mine, null, null, { uid: 'x' });
+  ck('★ 고른 항목에 ✅와 표시, 나머지는 그대로 눌린다', hp.includes('sim-picked">✅ 3. ') && !hp.includes('sim-hitchoice-2') && hp.includes('sim-hitchoice-0') && hp.includes('3번을 골랐어요') && !hp.includes('눌러서 고르거나'), hp.slice(hp.indexOf('sim-choices')));
+  const old = [mine, o.state].map((s) => renderStatusHtml(S, s, null, null, { uid: 'x', past: true }));
+  ck('지난 글의 창 — 고른 것만 남고 안 눌린다', old[0].includes('✅ 3. ') && old[0].includes('3번을 골랐어요<') && !old[0].includes('이대로 말을') && !old.some((h) => h.includes('sim-hitchoice') || h.includes('눌러서 고르거나')), old[1].slice(old[1].indexOf('sim-choices')));
+  const poorPick = clone(o.state); poorPick.vars.gold = 0; poorPick.meta.pendingChoicePick = 1;
+  ck('골라 둔 것이 그사이 잠기면 고른 표시를 안 한다', !renderStatusHtml(S, poorPick, null, null, { uid: 'x' }).includes('sim-picked'), '');
   const S4 = clone(S); S4.statusUI = { mode: 'template', template: '<div class="cc">{choices}</div>' };
   const h4 = renderStatusHtml(S4, o.state, null, null, { uid: 'x' });
   ck('템플릿 {choices} 자리에 렌더', h4.includes('선택의 순간'), h4);

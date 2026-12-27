@@ -70,6 +70,10 @@ const check = (n, c, e = '') => results.push([c, n, e]);
   const r2 = await sC.importData(save, 0); // 새 채팅: 마지막 char 메시지 = 0
   check('다른 채팅 → sameChat=false', r2.ok && r2.sameChat === false, JSON.stringify(r2));
   check('다른 채팅 → 값 복원', sC.current.vars.hp === 42 && sC.current.vars.gold === 777);
+  // 인사말만 있는 채팅에 놀던 판을 — 시작 화면 대신 상태창을 보일 표시 (v1.70.1). 시작도 안 한 판이면 시작 화면 그대로
+  const sE = new SimSession(SCHEMA, new MapBackend(), { chatId: 'chat-E', prefix: 'sim:cha:chat-E' }); await sE.init(-1);
+  await sE.importData(save, -1); const played = sE.current.meta.loaded, raw = JSON.parse(JSON.stringify(save)); raw.current = require('../core/engine').initState(SCHEMA); await sE.importData(raw, -1);
+  check('★ 빈 채팅에 놀던 판 = 표시, 시작 전 판 = 표시 없음, 글이 있는 채팅 = 표시 없음', played === true && !('loaded' in sE.current.meta) && !('loaded' in sC.current.meta), JSON.stringify([played, sE.current.meta.loaded, sC.current.meta.loaded]));
   check('다른 채팅 → 앵커 스냅샷 생성', backendC.keys().includes('sim:cha:chat-B:out:0'), backendC.keys().join(','));
   check('다른 채팅 → 남의 인덱스 스냅샷 없음', !backendC.keys().some((k) => k.endsWith(':out:27')), backendC.keys().join(','));
 

@@ -36,8 +36,8 @@ function buildEvents({ people, iga, openAt, goods, town }) {
     ev('mice', { when: `bean + beet + veg >= ${X.mice.from} and not cat`, omen: '밤이면 창고 벽 안쪽에서 사각거리는 소리가 난다.',
       notify: '창고에 쥐가 들었다 — 재료 자루마다 귀퉁이가 갉혀 있고, 사료 포대에도 구멍이 났다.',
       effects: [...['bean', 'beet', 'veg'].map((v) => lose(v, X.mice.food)), lose('feed', X.mice.feed), { set: 'mice_n', expr: 'mice_n + 1' }] }),   // 한 번 들고 나면 고양이가 찾아온다(town.js)
-    ev('ducklings', { when: 'upg_ranch == 2',
-      notify: '닭장 구석의 둥지에서 새끼 오리들이 알을 깨고 나왔다 — 노란 솜털 뭉치들이 사람 뒤를 졸졸 따라다닌다.',
+    ev('ducklings', { when: 'upg_ranch >= 2',
+      notify: '오리 우리 구석의 둥지에서 새끼 오리들이 알을 깨고 나왔다 — 노란 솜털 뭉치들이 사람 뒤를 졸졸 따라다닌다.',
       effects: all('mood', X.ducklings.mood) }),
     // ── 날씨 ── 폭우 · 폭설 · 장마 · 가뭄은 굴리지 않는다 — 예보에 적힌 날에 온다(weather.js)
     ev('sunshine', { when: 'weather == "맑음" and (season == "봄" or season == "여름") and wx_on == ""',

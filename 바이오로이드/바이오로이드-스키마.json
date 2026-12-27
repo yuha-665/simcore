@@ -1034,6 +1034,75 @@
       "init": "사탕무"
     },
     {
+      "id": "plot_4",
+      "label": "밭 4구획",
+      "type": "enum",
+      "enum": [
+        "비움",
+        "콩",
+        "사탕무",
+        "채소"
+      ],
+      "init": "채소"
+    },
+    {
+      "id": "plot_5",
+      "label": "밭 5구획",
+      "type": "enum",
+      "enum": [
+        "비움",
+        "콩",
+        "사탕무",
+        "채소"
+      ],
+      "init": "콩"
+    },
+    {
+      "id": "plot_6",
+      "label": "밭 6구획",
+      "type": "enum",
+      "enum": [
+        "비움",
+        "콩",
+        "사탕무",
+        "채소"
+      ],
+      "init": "사탕무"
+    },
+    {
+      "id": "pen_1",
+      "label": "닭장",
+      "type": "enum",
+      "enum": [
+        "계란",
+        "반반",
+        "고기"
+      ],
+      "init": "반반"
+    },
+    {
+      "id": "pen_2",
+      "label": "오리 우리",
+      "type": "enum",
+      "enum": [
+        "계란",
+        "반반",
+        "고기"
+      ],
+      "init": "반반"
+    },
+    {
+      "id": "pen_3",
+      "label": "칠면조 우리",
+      "type": "enum",
+      "enum": [
+        "계란",
+        "반반",
+        "고기"
+      ],
+      "init": "반반"
+    },
+    {
       "id": "menu_1",
       "label": "월요일 요리",
       "type": "enum",
@@ -7417,37 +7486,87 @@
       "expr": "(weekday == \"월\" ? 1 : (weekday == \"화\" ? 2 : (weekday == \"수\" ? 3 : (weekday == \"목\" ? 4 : (weekday == \"금\" ? 5 : (weekday == \"토\" ? 6 : 0))))))"
     },
     {
+      "id": "plots_open",
+      "label": "열린 구획",
+      "expr": "(upg_field == 1 ? 4 : (upg_field == 2 ? 5 : (upg_field == 3 ? 6 : 3)))"
+    },
+    {
       "id": "bean_plots",
       "label": "콩 심은 구획",
+      "expr": "(plot_1 == \"콩\" ? 1 : 0) + (plot_2 == \"콩\" ? 1 : 0) + (plot_3 == \"콩\" ? 1 : 0) + (plot_4 == \"콩\" and upg_field >= 1 ? 1 : 0) + (plot_5 == \"콩\" and upg_field >= 2 ? 1 : 0) + (plot_6 == \"콩\" and upg_field >= 3 ? 1 : 0)"
+    },
+    {
+      "id": "bean_low",
+      "label": "콩 심은 낮은 구획",
       "expr": "(plot_1 == \"콩\" ? 1 : 0) + (plot_2 == \"콩\" ? 1 : 0) + (plot_3 == \"콩\" ? 1 : 0)"
+    },
+    {
+      "id": "bean_walk",
+      "label": "농장 담당이 거둘 콩",
+      "expr": "(plot_1 == \"콩\" and (0 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_2 == \"콩\" and (1 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_3 == \"콩\" and (2 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_4 == \"콩\" and upg_field >= 1 and (3 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_5 == \"콩\" and upg_field >= 2 and (4 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_6 == \"콩\" and upg_field >= 3 and (5 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0)"
+    },
+    {
+      "id": "bean_got",
+      "label": "토요일에 거둘 콩",
+      "expr": "bean_plots * plot_grow - (wx_sat == \"장마\" ? bean_low : bean_plots) * (plot_grow - plot_got)"
     },
     {
       "id": "beet_plots",
       "label": "사탕무 심은 구획",
+      "expr": "(plot_1 == \"사탕무\" ? 1 : 0) + (plot_2 == \"사탕무\" ? 1 : 0) + (plot_3 == \"사탕무\" ? 1 : 0) + (plot_4 == \"사탕무\" and upg_field >= 1 ? 1 : 0) + (plot_5 == \"사탕무\" and upg_field >= 2 ? 1 : 0) + (plot_6 == \"사탕무\" and upg_field >= 3 ? 1 : 0)"
+    },
+    {
+      "id": "beet_low",
+      "label": "사탕무 심은 낮은 구획",
       "expr": "(plot_1 == \"사탕무\" ? 1 : 0) + (plot_2 == \"사탕무\" ? 1 : 0) + (plot_3 == \"사탕무\" ? 1 : 0)"
+    },
+    {
+      "id": "beet_walk",
+      "label": "농장 담당이 거둘 사탕무",
+      "expr": "(plot_1 == \"사탕무\" and (0 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_2 == \"사탕무\" and (1 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_3 == \"사탕무\" and (2 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_4 == \"사탕무\" and upg_field >= 1 and (3 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_5 == \"사탕무\" and upg_field >= 2 and (4 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_6 == \"사탕무\" and upg_field >= 3 and (5 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0)"
+    },
+    {
+      "id": "beet_got",
+      "label": "토요일에 거둘 사탕무",
+      "expr": "beet_plots * plot_grow - (wx_sat == \"장마\" ? beet_low : beet_plots) * (plot_grow - plot_got)"
     },
     {
       "id": "veg_plots",
       "label": "채소 심은 구획",
+      "expr": "(plot_1 == \"채소\" ? 1 : 0) + (plot_2 == \"채소\" ? 1 : 0) + (plot_3 == \"채소\" ? 1 : 0) + (plot_4 == \"채소\" and upg_field >= 1 ? 1 : 0) + (plot_5 == \"채소\" and upg_field >= 2 ? 1 : 0) + (plot_6 == \"채소\" and upg_field >= 3 ? 1 : 0)"
+    },
+    {
+      "id": "veg_low",
+      "label": "채소 심은 낮은 구획",
       "expr": "(plot_1 == \"채소\" ? 1 : 0) + (plot_2 == \"채소\" ? 1 : 0) + (plot_3 == \"채소\" ? 1 : 0)"
+    },
+    {
+      "id": "veg_walk",
+      "label": "농장 담당이 거둘 채소",
+      "expr": "(plot_1 == \"채소\" and (0 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_2 == \"채소\" and (1 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_3 == \"채소\" and (2 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_4 == \"채소\" and upg_field >= 1 and (3 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_5 == \"채소\" and upg_field >= 2 and (4 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0) + (plot_6 == \"채소\" and upg_field >= 3 and (5 + plots_open * 6 - dow * 3) % plots_open < 3 ? 1 : 0)"
+    },
+    {
+      "id": "veg_got",
+      "label": "토요일에 거둘 채소",
+      "expr": "veg_plots * plot_grow - (wx_sat == \"장마\" ? veg_low : veg_plots) * (plot_grow - plot_got)"
     },
     {
       "id": "plot_grow",
       "label": "구획마다 거둠",
-      "expr": "(upg_field == 1 ? 4 : (upg_field == 2 ? 5 : (upg_field == 3 ? 7 : 2)))",
+      "expr": "(upg_field == 1 ? 3 : (upg_field == 2 ? 3 : (upg_field == 3 ? 4 : 2)))",
       "format": "{v}개"
     },
     {
       "id": "ranch_meat",
       "label": "매주 고기",
-      "expr": "(upg_ranch == 1 ? 2 : (upg_ranch == 2 ? 5 : (upg_ranch == 3 ? 7 : 0)))",
-      "format": "{v}개"
+      "format": "{v}개",
+      "expr": "0 + (upg_ranch >= 1 ? (pen_1 == \"고기\" ? 4 : (pen_1 == \"반반\" ? 2 : 0)) : 0) + (upg_ranch >= 2 ? (pen_2 == \"고기\" ? 4 : (pen_2 == \"반반\" ? 2 : 0)) : 0) + (upg_ranch >= 3 ? (pen_3 == \"고기\" ? 4 : (pen_3 == \"반반\" ? 2 : 0)) : 0)"
     },
     {
       "id": "ranch_egg",
       "label": "매주 계란",
-      "expr": "(upg_ranch == 1 ? 4 : (upg_ranch == 2 ? 5 : (upg_ranch == 3 ? 7 : 2)))",
-      "format": "{v}개"
+      "format": "{v}개",
+      "expr": "2 + (upg_ranch >= 1 ? (pen_1 == \"계란\" ? 4 : (pen_1 == \"반반\" ? 2 : 0)) : 0) + (upg_ranch >= 2 ? (pen_2 == \"계란\" ? 4 : (pen_2 == \"반반\" ? 2 : 0)) : 0) + (upg_ranch >= 3 ? (pen_3 == \"계란\" ? 4 : (pen_3 == \"반반\" ? 2 : 0)) : 0)"
     },
     {
       "id": "ranch_feed",
@@ -7458,7 +7577,7 @@
     {
       "id": "ranch_name",
       "label": "목장",
-      "expr": "(upg_ranch == 1 ? \"닭\" : (upg_ranch == 2 ? \"오리\" : (upg_ranch == 3 ? \"칠면조\" : \"암탉 두 마리\")))"
+      "expr": "(upg_ranch == 1 ? \"닭\" : (upg_ranch == 2 ? \"닭 · 오리\" : (upg_ranch == 3 ? \"닭 · 오리 · 칠면조\" : \"암탉 두 마리\")))"
     },
     {
       "id": "cook_1",
@@ -9093,7 +9212,7 @@
     },
     {
       "id": "plot_got",
-      "label": "구획마다 거둘 것",
+      "label": "구획마다 거둘 것(장마에는 낮은 구획만)",
       "expr": "wx_sat == \"장마\" ? (difficulty == \"평화\" ? max(1, plot_grow - 0) : (difficulty == \"지옥\" ? max(1, plot_grow - 2) : max(1, plot_grow - 1))) : (wx_sat == \"가뭄\" and not wx_wet ? (difficulty == \"평화\" ? max(1, floor(plot_grow * 1)) : (difficulty == \"지옥\" ? max(1, floor(plot_grow * 0)) : max(1, floor(plot_grow * 0.5)))) : plot_grow)",
       "format": "{v}개"
     },
@@ -13264,15 +13383,15 @@
         },
         {
           "set": "bean",
-          "expr": "min(bean + (a_did == \"농장\" ? bean_plots * 1 : 0), 30)"
+          "expr": "min(bean + (a_did == \"농장\" ? bean_walk * 1 : 0), 30)"
         },
         {
           "set": "beet",
-          "expr": "min(beet + (a_did == \"농장\" ? beet_plots * 1 : 0), 30)"
+          "expr": "min(beet + (a_did == \"농장\" ? beet_walk * 1 : 0), 30)"
         },
         {
           "set": "veg",
-          "expr": "min(veg + (a_did == \"농장\" ? veg_plots * 1 : 0), 30)"
+          "expr": "min(veg + (a_did == \"농장\" ? veg_walk * 1 : 0), 30)"
         },
         {
           "set": "egg",
@@ -13384,15 +13503,15 @@
         },
         {
           "set": "bean",
-          "expr": "min(bean + (b_did == \"농장\" ? bean_plots * 1 : 0), 30)"
+          "expr": "min(bean + (b_did == \"농장\" ? bean_walk * 1 : 0), 30)"
         },
         {
           "set": "beet",
-          "expr": "min(beet + (b_did == \"농장\" ? beet_plots * 1 : 0), 30)"
+          "expr": "min(beet + (b_did == \"농장\" ? beet_walk * 1 : 0), 30)"
         },
         {
           "set": "veg",
-          "expr": "min(veg + (b_did == \"농장\" ? veg_plots * 1 : 0), 30)"
+          "expr": "min(veg + (b_did == \"농장\" ? veg_walk * 1 : 0), 30)"
         },
         {
           "set": "egg",
@@ -13504,15 +13623,15 @@
         },
         {
           "set": "bean",
-          "expr": "min(bean + (c_did == \"농장\" ? bean_plots * 1 : 0), 30)"
+          "expr": "min(bean + (c_did == \"농장\" ? bean_walk * 1 : 0), 30)"
         },
         {
           "set": "beet",
-          "expr": "min(beet + (c_did == \"농장\" ? beet_plots * 1 : 0), 30)"
+          "expr": "min(beet + (c_did == \"농장\" ? beet_walk * 1 : 0), 30)"
         },
         {
           "set": "veg",
-          "expr": "min(veg + (c_did == \"농장\" ? veg_plots * 1 : 0), 30)"
+          "expr": "min(veg + (c_did == \"농장\" ? veg_walk * 1 : 0), 30)"
         },
         {
           "set": "egg",
@@ -13624,15 +13743,15 @@
         },
         {
           "set": "bean",
-          "expr": "min(bean + (d_did == \"농장\" ? bean_plots * 1 : 0), 30)"
+          "expr": "min(bean + (d_did == \"농장\" ? bean_walk * 1 : 0), 30)"
         },
         {
           "set": "beet",
-          "expr": "min(beet + (d_did == \"농장\" ? beet_plots * 1 : 0), 30)"
+          "expr": "min(beet + (d_did == \"농장\" ? beet_walk * 1 : 0), 30)"
         },
         {
           "set": "veg",
-          "expr": "min(veg + (d_did == \"농장\" ? veg_plots * 1 : 0), 30)"
+          "expr": "min(veg + (d_did == \"농장\" ? veg_walk * 1 : 0), 30)"
         },
         {
           "set": "egg",
@@ -13744,15 +13863,15 @@
         },
         {
           "set": "bean",
-          "expr": "min(bean + (e_did == \"농장\" ? bean_plots * 1 : 0), 30)"
+          "expr": "min(bean + (e_did == \"농장\" ? bean_walk * 1 : 0), 30)"
         },
         {
           "set": "beet",
-          "expr": "min(beet + (e_did == \"농장\" ? beet_plots * 1 : 0), 30)"
+          "expr": "min(beet + (e_did == \"농장\" ? beet_walk * 1 : 0), 30)"
         },
         {
           "set": "veg",
-          "expr": "min(veg + (e_did == \"농장\" ? veg_plots * 1 : 0), 30)"
+          "expr": "min(veg + (e_did == \"농장\" ? veg_walk * 1 : 0), 30)"
         },
         {
           "set": "egg",
@@ -13864,15 +13983,15 @@
         },
         {
           "set": "bean",
-          "expr": "min(bean + (f_did == \"농장\" ? bean_plots * 1 : 0), 30)"
+          "expr": "min(bean + (f_did == \"농장\" ? bean_walk * 1 : 0), 30)"
         },
         {
           "set": "beet",
-          "expr": "min(beet + (f_did == \"농장\" ? beet_plots * 1 : 0), 30)"
+          "expr": "min(beet + (f_did == \"농장\" ? beet_walk * 1 : 0), 30)"
         },
         {
           "set": "veg",
-          "expr": "min(veg + (f_did == \"농장\" ? veg_plots * 1 : 0), 30)"
+          "expr": "min(veg + (f_did == \"농장\" ? veg_walk * 1 : 0), 30)"
         },
         {
           "set": "egg",
@@ -13984,15 +14103,15 @@
         },
         {
           "set": "bean",
-          "expr": "min(bean + (g_did == \"농장\" ? bean_plots * 1 : 0), 30)"
+          "expr": "min(bean + (g_did == \"농장\" ? bean_walk * 1 : 0), 30)"
         },
         {
           "set": "beet",
-          "expr": "min(beet + (g_did == \"농장\" ? beet_plots * 1 : 0), 30)"
+          "expr": "min(beet + (g_did == \"농장\" ? beet_walk * 1 : 0), 30)"
         },
         {
           "set": "veg",
-          "expr": "min(veg + (g_did == \"농장\" ? veg_plots * 1 : 0), 30)"
+          "expr": "min(veg + (g_did == \"농장\" ? veg_walk * 1 : 0), 30)"
         },
         {
           "set": "egg",
@@ -14104,15 +14223,15 @@
         },
         {
           "set": "bean",
-          "expr": "min(bean + (h_did == \"농장\" ? bean_plots * 1 : 0), 30)"
+          "expr": "min(bean + (h_did == \"농장\" ? bean_walk * 1 : 0), 30)"
         },
         {
           "set": "beet",
-          "expr": "min(beet + (h_did == \"농장\" ? beet_plots * 1 : 0), 30)"
+          "expr": "min(beet + (h_did == \"농장\" ? beet_walk * 1 : 0), 30)"
         },
         {
           "set": "veg",
-          "expr": "min(veg + (h_did == \"농장\" ? veg_plots * 1 : 0), 30)"
+          "expr": "min(veg + (h_did == \"농장\" ? veg_walk * 1 : 0), 30)"
         },
         {
           "set": "egg",
@@ -14124,15 +14243,15 @@
         },
         {
           "set": "bean",
-          "expr": "weekday == \"토\" ? min(bean + bean_plots * plot_got * (fest and day_id == \"seed\" ? 2 : 1) + (bee_on and plot_1 == \"콩\" ? 1 : 0), 30) : bean"
+          "expr": "weekday == \"토\" ? min(bean + bean_got * (fest and day_id == \"seed\" ? 2 : 1) + (bee_on and plot_1 == \"콩\" ? 1 : 0), 30) : bean"
         },
         {
           "set": "beet",
-          "expr": "weekday == \"토\" ? min(beet + beet_plots * plot_got * (fest and day_id == \"seed\" ? 2 : 1) + (bee_on and plot_1 == \"사탕무\" ? 1 : 0), 30) : beet"
+          "expr": "weekday == \"토\" ? min(beet + beet_got * (fest and day_id == \"seed\" ? 2 : 1) + (bee_on and plot_1 == \"사탕무\" ? 1 : 0), 30) : beet"
         },
         {
           "set": "veg",
-          "expr": "weekday == \"토\" ? min(veg + veg_plots * plot_got * (fest and day_id == \"seed\" ? 2 : 1) + (bee_on and plot_1 == \"채소\" ? 1 : 0), 30) : veg"
+          "expr": "weekday == \"토\" ? min(veg + veg_got * (fest and day_id == \"seed\" ? 2 : 1) + (bee_on and plot_1 == \"채소\" ? 1 : 0), 30) : veg"
         },
         {
           "set": "egg",
@@ -17575,7 +17694,7 @@
     "points": "credits",
     "nav": "apps",
     "led": true,
-    "css": ".sct{color-scheme:only dark;--sct-case:linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb);--sct-rim:#7f97c4;--sct-case-ink:#b6c9ff;--sct-screen:linear-gradient(180deg,#10234f,#0b1939);--sct-bar:#0a1531;--sct-card:#152a5c;--sct-line:#2c4988;--sct-ink:#f3f6ff;--sct-dim:#a3b6dd;--sct-accent:#9cc2ff;--sct-btn:linear-gradient(#5c93ff,#2458cc);--sct-btn-ink:#fff;--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#121212,#283445);--sct-ok:#8fdcd2;--sct-warn:#ffdf9e;--sct-bad:#ff9aa8;--sct-bad-card:#33204a}\n.sct::before{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #1e2126,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;top:-6px;margin-left:-6px}\n.sct::after{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #1e2126,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;bottom:-6px;margin-left:-6px}\n.sct-right.sct-led{color:#ffdf9e}\n.sct-hd h2.sct-led{color:#9cc2ff}\n@media (max-width:640px){.sct .bt-price{--c:minmax(0,1.5fr) repeat(4,minmax(0,1fr))!important}}\n.sct .sct-view[data-sct-view=\"mail\"] .sct-grid{grid-template-columns:repeat(4,minmax(0,1fr))}\n@media (max-width:900px){.sct .sct-view[data-sct-view=\"mail\"] .sct-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}\n.sct .sk-off{display:none}\n.sct .bt-dots{flex-wrap:wrap;margin:12px 0 4px}\n.sct .bt-dots i.bt-none{display:none}\n.sct .bt-dots:not(:has(i:not(.bt-none))){display:none}\n.sct-bd .sct-dots~.sct-stats{margin-top:12px}\n.sct .sct-stat:has(small:empty){display:none}\n.sct .wx-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}\n.sct .wx-day{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 2px 9px;border:1px solid #2c4988;border-bottom:3px solid #2c4988;border-radius:10px;background:#060d20;box-shadow:inset 0 0 22px rgba(80,130,255,.13);text-align:center;color:#9cc2ff}\n.sct .wx-day i{font-style:normal;font-size:26px;line-height:1.2}\n.sct .wx-day strong{font-size:18px;font-variant-numeric:tabular-nums}\n.sct .wx-day b,.sct .wx-day small{color:#a3b6dd;font-weight:600}\n.sct .wx-day.wx-hot{color:#ff8d7d;background:#1f0b14;border-color:#7a3040;border-bottom-color:#ff7a6b}\n.sct .wx-day.wx-warm{color:#ffb25e;border-bottom-color:#ffb25e}\n.sct .wx-day.wx-mild{color:#8fdcd2}\n.sct .wx-day.wx-cool{border-bottom-color:#8fc4ff}\n.sct .wx-day.wx-cold{color:#d8efff;background:#0a1f3f;border-color:#2f6099;border-bottom-color:#d8efff}\n.sct .wx-day.wx-past{opacity:.4}\n.sct .wx-band{padding:10px 14px;border:1px solid #4a7fd6;border-left:5px solid #ffdf9e;border-radius:10px;background:#0c1c42;color:#9cc2ff}\n.sct .wx-band b{color:#ffdf9e;font-size:17px}\n.sct .wx-band p{margin:4px 0 0}\n.sct .wx-band.wx-soon{background:transparent;border-left-color:#4a7fd6}\n.sct .wx-band.wx-none{display:none}\n.sct .wx-n-hot{color:#ff8d7d}\n.sct .wx-n-warm{color:#ffb25e}\n.sct .wx-n-cold{color:#d8efff}\n.sct .wx-t{--c:120px 110px minmax(0,1fr)}\n@media (max-width:640px){.sct .wx-week{gap:3px}.sct .wx-day i{font-size:20px}.sct .wx-day strong{font-size:14px}.sct .wx-day small{font-size:11px}.sct .wx-t{--c:62px 74px minmax(0,1fr)}}",
+    "css": ".sct{color-scheme:only dark;--sct-case:linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb);--sct-rim:#7f97c4;--sct-case-ink:#b6c9ff;--sct-screen:linear-gradient(180deg,#10234f,#0b1939);--sct-bar:#0a1531;--sct-card:#152a5c;--sct-line:#2c4988;--sct-ink:#f3f6ff;--sct-dim:#a3b6dd;--sct-accent:#9cc2ff;--sct-btn:linear-gradient(#5c93ff,#2458cc);--sct-btn-ink:#fff;--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#121212,#283445);--sct-ok:#8fdcd2;--sct-warn:#ffdf9e;--sct-bad:#ff9aa8;--sct-bad-card:#33204a}\n.sct::before{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #1e2126,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;top:-6px;margin-left:-6px}\n.sct::after{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #1e2126,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;bottom:-6px;margin-left:-6px}\n.sct-right.sct-led{color:#ffdf9e}\n.sct-hd h2.sct-led{color:#9cc2ff}\n@media (max-width:640px){.sct .bt-price{--c:minmax(0,1.5fr) repeat(4,minmax(0,1fr))!important}}\n.sct .sct-view[data-sct-view=\"mail\"] .sct-grid{grid-template-columns:repeat(4,minmax(0,1fr))}\n@media (max-width:900px){.sct .sct-view[data-sct-view=\"mail\"] .sct-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}\n.sct .sct-view[data-sct-view=\"field\"] .sct-card:has([data-sct-pick^=\"pen_1|\"]){grid-column-start:1}\n.sct .sct-view[data-sct-view=\"field\"] .sct-card:has(.sct-chip[disabled]){border-style:dashed;opacity:.75}\n.sct .sct-view[data-sct-view=\"field\"] .sct-card:has(.sct-chip[disabled]) .sct-chips{display:none}\n.sct .sk-off{display:none}\n.sct .bt-dots{flex-wrap:wrap;margin:12px 0 4px}\n.sct .bt-dots i.bt-none{display:none}\n.sct .bt-dots:not(:has(i:not(.bt-none))){display:none}\n.sct-bd .sct-dots~.sct-stats{margin-top:12px}\n.sct .sct-stat:has(small:empty){display:none}\n.sct .wx-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}\n.sct .wx-day{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 2px 9px;border:1px solid #2c4988;border-bottom:3px solid #2c4988;border-radius:10px;background:#060d20;box-shadow:inset 0 0 22px rgba(80,130,255,.13);text-align:center;color:#9cc2ff}\n.sct .wx-day i{font-style:normal;font-size:26px;line-height:1.2}\n.sct .wx-day strong{font-size:18px;font-variant-numeric:tabular-nums}\n.sct .wx-day b,.sct .wx-day small{color:#a3b6dd;font-weight:600}\n.sct .wx-day.wx-hot{color:#ff8d7d;background:#1f0b14;border-color:#7a3040;border-bottom-color:#ff7a6b}\n.sct .wx-day.wx-warm{color:#ffb25e;border-bottom-color:#ffb25e}\n.sct .wx-day.wx-mild{color:#8fdcd2}\n.sct .wx-day.wx-cool{border-bottom-color:#8fc4ff}\n.sct .wx-day.wx-cold{color:#d8efff;background:#0a1f3f;border-color:#2f6099;border-bottom-color:#d8efff}\n.sct .wx-day.wx-past{opacity:.4}\n.sct .wx-band{padding:10px 14px;border:1px solid #4a7fd6;border-left:5px solid #ffdf9e;border-radius:10px;background:#0c1c42;color:#9cc2ff}\n.sct .wx-band b{color:#ffdf9e;font-size:17px}\n.sct .wx-band p{margin:4px 0 0}\n.sct .wx-band.wx-soon{background:transparent;border-left-color:#4a7fd6}\n.sct .wx-band.wx-none{display:none}\n.sct .wx-n-hot{color:#ff8d7d}\n.sct .wx-n-warm{color:#ffb25e}\n.sct .wx-n-cold{color:#d8efff}\n.sct .wx-t{--c:120px 110px minmax(0,1fr)}\n@media (max-width:640px){.sct .wx-week{gap:3px}.sct .wx-day i{font-size:20px}.sct .wx-day strong{font-size:14px}.sct .wx-day small{font-size:11px}.sct .wx-t{--c:62px 74px minmax(0,1fr)}}",
     "home": {
       "bar": [
         "{month}월 {dom}일 {weekday}",
@@ -18189,7 +18308,7 @@
             "showWhen": "storm_in > 0 and not storm_ready and not (difficulty == \"평화\")"
           }
         },
-        "template": "<div class=\"sct-bds\"><div class=\"wx-band {wx_title == \"\" ? \"wx-none\" : (wx_on == \"\" ? \"wx-soon\" : \"\")}\"><b class=\"sct-led\">{wx_title}</b><p>{(wx_on != \"\" ? wx_on : wx_soon) == \"장마\" ? \"비가 잦고 서늘하다. \" + ((difficulty == \"평화\" ? \"\" : (difficulty == \"지옥\" ? \"토요일 수확이 구획마다 2개 줄고, \" : \"토요일 수확이 구획마다 1개 줄고, \"))) + (wx_ready ? \"채비를 해 둬 비 오는 밤에도 기분은 안 깎인다. \" : (difficulty == \"평화\" ? \"\" : (difficulty == \"지옥\" ? \"비 오는 밤마다 모두 기분 −6. \" : \"비 오는 밤마다 모두 기분 −3. \"))) + \"비 오는 날은 수도비가 안 든다\" : (difficulty == \"평화\" ? \"비가 거의 안 온다. \" : (difficulty == \"지옥\" ? \"수도비 3배, 토요일 수확이 거의 없다. \" : \"수도비 2배, 토요일 수확이 절반. \")) + (wx_wet ? \"이번 주는 물을 대 뒀다. \" : \"\") + \"식수가 하나에 1cr 비싸게 팔린다\"}</p></div><div class=\"wx-band {wx_day_title == \"\" ? \"wx-none\" : (storm_on or snow_on ? \"\" : \"wx-soon\")}\"><b class=\"sct-led\">{wx_day_title}</b><p>{storm_on or storm_in > 0 ? \"야외 나들이와 데이트를 못 간다. \" + (not (difficulty == \"평화\") ? (storm_ready ? \"단단히 해 뒀다\" : (storm_on ? \"\" : \"전날까지 단단히 해 두면 피해가 없다\")) : \"\") : \"길이 막혀 나들이를 못 가고 택배가 쉰다. \" + (snow_on ? \"\" : (snow_a == 1 ? \"월\" : (snow_a == 2 ? \"화\" : (snow_a == 3 ? \"수\" : (snow_a == 4 ? \"목\" : (snow_a == 5 ? \"금\" : (snow_a == 6 ? \"토\" : \"일\")))))) + \"요일 아침 것까지는 온다 — 사료를 넉넉히. \") + \"연료가 이번 주 하나에 1cr 비싸게 팔린다\"}</p></div><div class=\"wx-week\"><div class=\"wx-day wx-{(ft_1 >= 33 ? \"hot\" : (ft_1 >= 28 ? \"warm\" : (ft_1 >= 18 ? \"mild\" : (ft_1 >= 5 ? \"mild\" : (ft_1 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 1 >= dow) ? \"next\" : \"past\"}\"><b>월</b><i class=\"sct-led\">{sky_i1}</i><strong class=\"sct-led sct-led-s\">{ft_1}°</strong><small>{(dow == 0 or 1 >= dow) ? (sky_i1 == \"⛈️\" ? \"폭우\" : (sky_i1 == \"🌨️\" and ft_1 >= -9 ? \"폭설\" : (ft_1 >= 33 ? \"폭염\" : (ft_1 >= 28 ? \"더움\" : (ft_1 >= 18 ? \"포근함\" : (ft_1 >= 5 ? \"선선함\" : (ft_1 >= -9 ? \"추움\" : \"한파\"))))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_2 >= 33 ? \"hot\" : (ft_2 >= 28 ? \"warm\" : (ft_2 >= 18 ? \"mild\" : (ft_2 >= 5 ? \"mild\" : (ft_2 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 2 >= dow) ? \"next\" : \"past\"}\"><b>화</b><i class=\"sct-led\">{sky_i2}</i><strong class=\"sct-led sct-led-s\">{ft_2}°</strong><small>{(dow == 0 or 2 >= dow) ? (sky_i2 == \"⛈️\" ? \"폭우\" : (sky_i2 == \"🌨️\" and ft_2 >= -9 ? \"폭설\" : (ft_2 >= 33 ? \"폭염\" : (ft_2 >= 28 ? \"더움\" : (ft_2 >= 18 ? \"포근함\" : (ft_2 >= 5 ? \"선선함\" : (ft_2 >= -9 ? \"추움\" : \"한파\"))))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_3 >= 33 ? \"hot\" : (ft_3 >= 28 ? \"warm\" : (ft_3 >= 18 ? \"mild\" : (ft_3 >= 5 ? \"mild\" : (ft_3 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 3 >= dow) ? \"next\" : \"past\"}\"><b>수</b><i class=\"sct-led\">{sky_i3}</i><strong class=\"sct-led sct-led-s\">{ft_3}°</strong><small>{(dow == 0 or 3 >= dow) ? (sky_i3 == \"⛈️\" ? \"폭우\" : (sky_i3 == \"🌨️\" and ft_3 >= -9 ? \"폭설\" : (ft_3 >= 33 ? \"폭염\" : (ft_3 >= 28 ? \"더움\" : (ft_3 >= 18 ? \"포근함\" : (ft_3 >= 5 ? \"선선함\" : (ft_3 >= -9 ? \"추움\" : \"한파\"))))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_4 >= 33 ? \"hot\" : (ft_4 >= 28 ? \"warm\" : (ft_4 >= 18 ? \"mild\" : (ft_4 >= 5 ? \"mild\" : (ft_4 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 4 >= dow) ? \"next\" : \"past\"}\"><b>목</b><i class=\"sct-led\">{sky_i4}</i><strong class=\"sct-led sct-led-s\">{ft_4}°</strong><small>{(dow == 0 or 4 >= dow) ? (sky_i4 == \"⛈️\" ? \"폭우\" : (sky_i4 == \"🌨️\" and ft_4 >= -9 ? \"폭설\" : (ft_4 >= 33 ? \"폭염\" : (ft_4 >= 28 ? \"더움\" : (ft_4 >= 18 ? \"포근함\" : (ft_4 >= 5 ? \"선선함\" : (ft_4 >= -9 ? \"추움\" : \"한파\"))))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_5 >= 33 ? \"hot\" : (ft_5 >= 28 ? \"warm\" : (ft_5 >= 18 ? \"mild\" : (ft_5 >= 5 ? \"mild\" : (ft_5 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 5 >= dow) ? \"next\" : \"past\"}\"><b>금</b><i class=\"sct-led\">{sky_i5}</i><strong class=\"sct-led sct-led-s\">{ft_5}°</strong><small>{(dow == 0 or 5 >= dow) ? (sky_i5 == \"⛈️\" ? \"폭우\" : (sky_i5 == \"🌨️\" and ft_5 >= -9 ? \"폭설\" : (ft_5 >= 33 ? \"폭염\" : (ft_5 >= 28 ? \"더움\" : (ft_5 >= 18 ? \"포근함\" : (ft_5 >= 5 ? \"선선함\" : (ft_5 >= -9 ? \"추움\" : \"한파\"))))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_6 >= 33 ? \"hot\" : (ft_6 >= 28 ? \"warm\" : (ft_6 >= 18 ? \"mild\" : (ft_6 >= 5 ? \"mild\" : (ft_6 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 6 >= dow) ? \"next\" : \"past\"}\"><b>토</b><i class=\"sct-led\">{sky_i6}</i><strong class=\"sct-led sct-led-s\">{ft_6}°</strong><small>{(dow == 0 or 6 >= dow) ? (sky_i6 == \"⛈️\" ? \"폭우\" : (sky_i6 == \"🌨️\" and ft_6 >= -9 ? \"폭설\" : (ft_6 >= 33 ? \"폭염\" : (ft_6 >= 28 ? \"더움\" : (ft_6 >= 18 ? \"포근함\" : (ft_6 >= 5 ? \"선선함\" : (ft_6 >= -9 ? \"추움\" : \"한파\"))))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_7 >= 33 ? \"hot\" : (ft_7 >= 28 ? \"warm\" : (ft_7 >= 18 ? \"mild\" : (ft_7 >= 5 ? \"mild\" : (ft_7 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 7 >= dow) ? \"next\" : \"past\"}\"><b>일</b><i class=\"sct-led\">{sky_i7}</i><strong class=\"sct-led sct-led-s\">{ft_7}°</strong><small>{(dow == 0 or 7 >= dow) ? (sky_i7 == \"⛈️\" ? \"폭우\" : (sky_i7 == \"🌨️\" and ft_7 >= -9 ? \"폭설\" : (ft_7 >= 33 ? \"폭염\" : (ft_7 >= 28 ? \"더움\" : (ft_7 >= 18 ? \"포근함\" : (ft_7 >= 5 ? \"선선함\" : (ft_7 >= -9 ? \"추움\" : \"한파\"))))))) : \"지남\"}</small></div></div><div class=\"sct-cols\"><div class=\"sct-bd\"><h4>오늘</h4><b class=\"sct-led sct-c-warn\">{sky_icon} {sky_name} {temp}°</b><p>{temp_band} — {sky_note}</p></div><div class=\"sct-bd\"><h4>알아 둘 것</h4><p>맑은 날 — 농장 담당 사료 +1포대, 나들이 기분 +2</p><p>비 오는 날 — 빗물을 받아 수도비가 안 든다, 야외 나들이는 절반</p><p>철 — 해마다 6월 말쯤 장마, 두 해에 한 번쯤 가뭄. 한 주 전에 알려 준다. 겨울에는 며칠씩 폭설이 온다</p><p>{upg_quarters > 0 ? \"숙소 \" + upg_quarters + \"단계 덕에 더위와 추위로 깎이는 컨디션이 \" + upg_quarters + \"씩 준다\" : \"숙소를 올리면 더위와 추위를 덜 탄다\"}</p></div></div><div class=\"sct-bd\"><div class=\"sct-tr sct-th wx-t\"><span>체감</span><span>기온</span><span>몸에 오는 것</span></div><div class=\"sct-tr wx-t\"><b class=\"sct-led sct-led-s wx-n-hot\">폭염</b><span>33°부터</span><span>컨디션 −4 · 농장은 −6 더 · 수도비 2배</span></div><div class=\"sct-tr wx-t\"><b class=\"sct-led sct-led-s wx-n-warm\">더움</b><span>28°부터</span><span>일하면 컨디션 −2, 쉬면 −1</span></div><div class=\"sct-tr wx-t\"><b class=\"sct-led sct-led-s sct-c-ok\">선선함</b><span>5°부터</span><span>컨디션 +1</span></div><div class=\"sct-tr wx-t\"><b class=\"sct-led sct-led-s sct-c-ice\">추움</b><span>-9°부터</span><span>연료비 하루 +5cr</span></div><div class=\"sct-tr wx-t\"><b class=\"sct-led sct-led-s wx-n-cold\">한파</b><span>-10° 아래</span><span>컨디션 −3 · 농장은 −3 더 · 연료비 하루 +10cr</span></div></div></div>"
+        "template": "<div class=\"sct-bds\"><div class=\"wx-band {wx_title == \"\" ? \"wx-none\" : (wx_on == \"\" ? \"wx-soon\" : \"\")}\"><b class=\"sct-led\">{wx_title}</b><p>{(wx_on != \"\" ? wx_on : wx_soon) == \"장마\" ? \"비가 잦고 서늘하다. \" + ((difficulty == \"평화\" ? \"\" : (difficulty == \"지옥\" ? \"낮은 1~3구획은 토요일에 2개씩 덜 거두고, \" : \"낮은 1~3구획은 토요일에 1개씩 덜 거두고, \"))) + (wx_ready ? \"채비를 해 둬 비 오는 밤에도 기분은 안 깎인다. \" : (difficulty == \"평화\" ? \"\" : (difficulty == \"지옥\" ? \"비 오는 밤마다 모두 기분 −6. \" : \"비 오는 밤마다 모두 기분 −3. \"))) + \"비 오는 날은 수도비가 안 든다\" : (difficulty == \"평화\" ? \"비가 거의 안 온다. \" : (difficulty == \"지옥\" ? \"수도비 3배, 토요일 수확이 거의 없다. \" : \"수도비 2배, 토요일 수확이 절반쯤. \")) + (wx_wet ? \"이번 주는 물을 대 뒀다. \" : \"\") + \"식수가 하나에 1cr 비싸게 팔린다\"}</p></div><div class=\"wx-band {wx_day_title == \"\" ? \"wx-none\" : (storm_on or snow_on ? \"\" : \"wx-soon\")}\"><b class=\"sct-led\">{wx_day_title}</b><p>{storm_on or storm_in > 0 ? \"야외 나들이와 데이트를 못 간다. \" + (not (difficulty == \"평화\") ? (storm_ready ? \"단단히 해 뒀다\" : (storm_on ? \"\" : \"전날까지 단단히 해 두면 피해가 없다\")) : \"\") : \"길이 막혀 나들이를 못 가고 택배가 쉰다. \" + (snow_on ? \"\" : (snow_a == 1 ? \"월\" : (snow_a == 2 ? \"화\" : (snow_a == 3 ? \"수\" : (snow_a == 4 ? \"목\" : (snow_a == 5 ? \"금\" : (snow_a == 6 ? \"토\" : \"일\")))))) + \"요일 아침 것까지는 온다 — 사료를 넉넉히. \") + \"연료가 이번 주 하나에 1cr 비싸게 팔린다\"}</p></div><div class=\"wx-week\"><div class=\"wx-day wx-{(ft_1 >= 33 ? \"hot\" : (ft_1 >= 28 ? \"warm\" : (ft_1 >= 18 ? \"mild\" : (ft_1 >= 5 ? \"mild\" : (ft_1 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 1 >= dow) ? \"next\" : \"past\"}\"><b>월</b><i class=\"sct-led\">{sky_i1}</i><strong class=\"sct-led sct-led-s\">{ft_1}°</strong><small>{(dow == 0 or 1 >= dow) ? (sky_i1 == \"⛈️\" ? \"폭우\" : (sky_i1 == \"🌨️\" and ft_1 >= -9 ? \"폭설\" : (ft_1 >= 33 ? \"폭염\" : (ft_1 >= 28 ? \"더움\" : (ft_1 >= 18 ? \"포근함\" : (ft_1 >= 5 ? \"선선함\" : (ft_1 >= -9 ? \"추움\" : \"한파\"))))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_2 >= 33 ? \"hot\" : (ft_2 >= 28 ? \"warm\" : (ft_2 >= 18 ? \"mild\" : (ft_2 >= 5 ? \"mild\" : (ft_2 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 2 >= dow) ? \"next\" : \"past\"}\"><b>화</b><i class=\"sct-led\">{sky_i2}</i><strong class=\"sct-led sct-led-s\">{ft_2}°</strong><small>{(dow == 0 or 2 >= dow) ? (sky_i2 == \"⛈️\" ? \"폭우\" : (sky_i2 == \"🌨️\" and ft_2 >= -9 ? \"폭설\" : (ft_2 >= 33 ? \"폭염\" : (ft_2 >= 28 ? \"더움\" : (ft_2 >= 18 ? \"포근함\" : (ft_2 >= 5 ? \"선선함\" : (ft_2 >= -9 ? \"추움\" : \"한파\"))))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_3 >= 33 ? \"hot\" : (ft_3 >= 28 ? \"warm\" : (ft_3 >= 18 ? \"mild\" : (ft_3 >= 5 ? \"mild\" : (ft_3 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 3 >= dow) ? \"next\" : \"past\"}\"><b>수</b><i class=\"sct-led\">{sky_i3}</i><strong class=\"sct-led sct-led-s\">{ft_3}°</strong><small>{(dow == 0 or 3 >= dow) ? (sky_i3 == \"⛈️\" ? \"폭우\" : (sky_i3 == \"🌨️\" and ft_3 >= -9 ? \"폭설\" : (ft_3 >= 33 ? \"폭염\" : (ft_3 >= 28 ? \"더움\" : (ft_3 >= 18 ? \"포근함\" : (ft_3 >= 5 ? \"선선함\" : (ft_3 >= -9 ? \"추움\" : \"한파\"))))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_4 >= 33 ? \"hot\" : (ft_4 >= 28 ? \"warm\" : (ft_4 >= 18 ? \"mild\" : (ft_4 >= 5 ? \"mild\" : (ft_4 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 4 >= dow) ? \"next\" : \"past\"}\"><b>목</b><i class=\"sct-led\">{sky_i4}</i><strong class=\"sct-led sct-led-s\">{ft_4}°</strong><small>{(dow == 0 or 4 >= dow) ? (sky_i4 == \"⛈️\" ? \"폭우\" : (sky_i4 == \"🌨️\" and ft_4 >= -9 ? \"폭설\" : (ft_4 >= 33 ? \"폭염\" : (ft_4 >= 28 ? \"더움\" : (ft_4 >= 18 ? \"포근함\" : (ft_4 >= 5 ? \"선선함\" : (ft_4 >= -9 ? \"추움\" : \"한파\"))))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_5 >= 33 ? \"hot\" : (ft_5 >= 28 ? \"warm\" : (ft_5 >= 18 ? \"mild\" : (ft_5 >= 5 ? \"mild\" : (ft_5 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 5 >= dow) ? \"next\" : \"past\"}\"><b>금</b><i class=\"sct-led\">{sky_i5}</i><strong class=\"sct-led sct-led-s\">{ft_5}°</strong><small>{(dow == 0 or 5 >= dow) ? (sky_i5 == \"⛈️\" ? \"폭우\" : (sky_i5 == \"🌨️\" and ft_5 >= -9 ? \"폭설\" : (ft_5 >= 33 ? \"폭염\" : (ft_5 >= 28 ? \"더움\" : (ft_5 >= 18 ? \"포근함\" : (ft_5 >= 5 ? \"선선함\" : (ft_5 >= -9 ? \"추움\" : \"한파\"))))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_6 >= 33 ? \"hot\" : (ft_6 >= 28 ? \"warm\" : (ft_6 >= 18 ? \"mild\" : (ft_6 >= 5 ? \"mild\" : (ft_6 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 6 >= dow) ? \"next\" : \"past\"}\"><b>토</b><i class=\"sct-led\">{sky_i6}</i><strong class=\"sct-led sct-led-s\">{ft_6}°</strong><small>{(dow == 0 or 6 >= dow) ? (sky_i6 == \"⛈️\" ? \"폭우\" : (sky_i6 == \"🌨️\" and ft_6 >= -9 ? \"폭설\" : (ft_6 >= 33 ? \"폭염\" : (ft_6 >= 28 ? \"더움\" : (ft_6 >= 18 ? \"포근함\" : (ft_6 >= 5 ? \"선선함\" : (ft_6 >= -9 ? \"추움\" : \"한파\"))))))) : \"지남\"}</small></div><div class=\"wx-day wx-{(ft_7 >= 33 ? \"hot\" : (ft_7 >= 28 ? \"warm\" : (ft_7 >= 18 ? \"mild\" : (ft_7 >= 5 ? \"mild\" : (ft_7 >= -9 ? \"cool\" : \"cold\")))))} wx-{(dow == 0 or 7 >= dow) ? \"next\" : \"past\"}\"><b>일</b><i class=\"sct-led\">{sky_i7}</i><strong class=\"sct-led sct-led-s\">{ft_7}°</strong><small>{(dow == 0 or 7 >= dow) ? (sky_i7 == \"⛈️\" ? \"폭우\" : (sky_i7 == \"🌨️\" and ft_7 >= -9 ? \"폭설\" : (ft_7 >= 33 ? \"폭염\" : (ft_7 >= 28 ? \"더움\" : (ft_7 >= 18 ? \"포근함\" : (ft_7 >= 5 ? \"선선함\" : (ft_7 >= -9 ? \"추움\" : \"한파\"))))))) : \"지남\"}</small></div></div><div class=\"sct-cols\"><div class=\"sct-bd\"><h4>오늘</h4><b class=\"sct-led sct-c-warn\">{sky_icon} {sky_name} {temp}°</b><p>{temp_band} — {sky_note}</p></div><div class=\"sct-bd\"><h4>알아 둘 것</h4><p>맑은 날 — 농장 담당 사료 +1포대, 나들이 기분 +2</p><p>비 오는 날 — 빗물을 받아 수도비가 안 든다, 야외 나들이는 절반</p><p>철 — 해마다 6월 말쯤 장마, 두 해에 한 번쯤 가뭄. 한 주 전에 알려 준다. 겨울에는 며칠씩 폭설이 온다</p><p>{upg_quarters > 0 ? \"숙소 \" + upg_quarters + \"단계 덕에 더위와 추위로 깎이는 컨디션이 \" + upg_quarters + \"씩 준다\" : \"숙소를 올리면 더위와 추위를 덜 탄다\"}</p></div></div><div class=\"sct-bd\"><div class=\"sct-tr sct-th wx-t\"><span>체감</span><span>기온</span><span>몸에 오는 것</span></div><div class=\"sct-tr wx-t\"><b class=\"sct-led sct-led-s wx-n-hot\">폭염</b><span>33°부터</span><span>컨디션 −4 · 농장은 −6 더 · 수도비 2배</span></div><div class=\"sct-tr wx-t\"><b class=\"sct-led sct-led-s wx-n-warm\">더움</b><span>28°부터</span><span>일하면 컨디션 −2, 쉬면 −1</span></div><div class=\"sct-tr wx-t\"><b class=\"sct-led sct-led-s sct-c-ok\">선선함</b><span>5°부터</span><span>컨디션 +1</span></div><div class=\"sct-tr wx-t\"><b class=\"sct-led sct-led-s sct-c-ice\">추움</b><span>-9°부터</span><span>연료비 하루 +5cr</span></div><div class=\"sct-tr wx-t\"><b class=\"sct-led sct-led-s wx-n-cold\">한파</b><span>-10° 아래</span><span>컨디션 −3 · 농장은 −3 더 · 연료비 하루 +10cr</span></div></div></div>"
       },
       {
         "id": "cook",
@@ -18444,23 +18563,149 @@
         "id": "field",
         "label": "밭·목장",
         "icon": "🌱",
-        "sub": "토요일 밤에 구획마다 {plot_got}개{plot_got < plot_grow ? \" (\" + wx_sat + \")\" : \"\"}",
-        "note": "구획마다 작물 하나. 다음 주 식단을 보고 미리 심는다.",
+        "sub": "토요일 밤에 구획마다 {plot_grow}개{plot_got < plot_grow ? (wx_sat == \"장마\" ? \" · 장마라 1~3구획은 \" : \" → 가뭄이라 \") + plot_got + \"개\" : \"\"}",
+        "note": "구획마다 작물 하나, 우리마다 계란이나 고기. 다음 주 식단을 보고 미리 정한다.",
         "slots": [
           {
             "var": "plot_1",
-            "label": "1구획"
+            "label": "1구획",
+            "say": "{wx_sat == \"장마\" and plot_got < plot_grow ? \"🌧️ 낮은 땅이라 이번 토요일은 \" + plot_got + \"개\" : \"\"}"
           },
           {
             "var": "plot_2",
-            "label": "2구획"
+            "label": "2구획",
+            "say": "{wx_sat == \"장마\" and plot_got < plot_grow ? \"🌧️ 낮은 땅이라 이번 토요일은 \" + plot_got + \"개\" : \"\"}"
           },
           {
             "var": "plot_3",
-            "label": "3구획"
+            "label": "3구획",
+            "say": "{wx_sat == \"장마\" and plot_got < plot_grow ? \"🌧️ 낮은 땅이라 이번 토요일은 \" + plot_got + \"개\" : \"\"}"
+          },
+          {
+            "var": "plot_4",
+            "label": "4구획",
+            "showWhen": "upg_field >= 0",
+            "say": "{upg_field >= 1 ? \"\" : \"🔒 시설에서 밭을 1단계로 올리면 열린다\"}",
+            "choices": {
+              "콩": {
+                "when": "upg_field >= 1",
+                "lock": "밭 1단계부터"
+              },
+              "사탕무": {
+                "when": "upg_field >= 1",
+                "lock": "밭 1단계부터"
+              },
+              "채소": {
+                "when": "upg_field >= 1",
+                "lock": "밭 1단계부터"
+              }
+            }
+          },
+          {
+            "var": "plot_5",
+            "label": "5구획",
+            "showWhen": "upg_field >= 1",
+            "say": "{upg_field >= 2 ? \"\" : \"🔒 시설에서 밭을 2단계로 올리면 열린다\"}",
+            "choices": {
+              "콩": {
+                "when": "upg_field >= 2",
+                "lock": "밭 2단계부터"
+              },
+              "사탕무": {
+                "when": "upg_field >= 2",
+                "lock": "밭 2단계부터"
+              },
+              "채소": {
+                "when": "upg_field >= 2",
+                "lock": "밭 2단계부터"
+              }
+            }
+          },
+          {
+            "var": "plot_6",
+            "label": "6구획",
+            "showWhen": "upg_field >= 2",
+            "say": "{upg_field >= 3 ? \"\" : \"🔒 시설에서 밭을 3단계로 올리면 열린다\"}",
+            "choices": {
+              "콩": {
+                "when": "upg_field >= 3",
+                "lock": "밭 3단계부터"
+              },
+              "사탕무": {
+                "when": "upg_field >= 3",
+                "lock": "밭 3단계부터"
+              },
+              "채소": {
+                "when": "upg_field >= 3",
+                "lock": "밭 3단계부터"
+              }
+            }
+          },
+          {
+            "var": "pen_1",
+            "label": "🐔 닭장",
+            "keep": true,
+            "showWhen": "upg_ranch >= 0",
+            "say": "{upg_ranch >= 1 ? (pen_1 == \"반반\" ? \"매주 계란 2개 · 고기 2개\" : \"매주 \" + pen_1 + \" 4개\") : \"🔒 시설에서 목장을 1단계로 올리면 생긴다\"}",
+            "choices": {
+              "계란": {
+                "when": "upg_ranch >= 1",
+                "lock": "목장 1단계부터"
+              },
+              "반반": {
+                "when": "upg_ranch >= 1",
+                "lock": "목장 1단계부터"
+              },
+              "고기": {
+                "when": "upg_ranch >= 1",
+                "lock": "목장 1단계부터"
+              }
+            }
+          },
+          {
+            "var": "pen_2",
+            "label": "🦆 오리 우리",
+            "keep": true,
+            "showWhen": "upg_ranch >= 1",
+            "say": "{upg_ranch >= 2 ? (pen_2 == \"반반\" ? \"매주 계란 2개 · 고기 2개\" : \"매주 \" + pen_2 + \" 4개\") : \"🔒 시설에서 목장을 2단계로 올리면 생긴다\"}",
+            "choices": {
+              "계란": {
+                "when": "upg_ranch >= 2",
+                "lock": "목장 2단계부터"
+              },
+              "반반": {
+                "when": "upg_ranch >= 2",
+                "lock": "목장 2단계부터"
+              },
+              "고기": {
+                "when": "upg_ranch >= 2",
+                "lock": "목장 2단계부터"
+              }
+            }
+          },
+          {
+            "var": "pen_3",
+            "label": "🦃 칠면조 우리",
+            "keep": true,
+            "showWhen": "upg_ranch >= 2",
+            "say": "{upg_ranch >= 3 ? (pen_3 == \"반반\" ? \"매주 계란 2개 · 고기 2개\" : \"매주 \" + pen_3 + \" 4개\") : \"🔒 시설에서 목장을 3단계로 올리면 생긴다\"}",
+            "choices": {
+              "계란": {
+                "when": "upg_ranch >= 3",
+                "lock": "목장 3단계부터"
+              },
+              "반반": {
+                "when": "upg_ranch >= 3",
+                "lock": "목장 3단계부터"
+              },
+              "고기": {
+                "when": "upg_ranch >= 3",
+                "lock": "목장 3단계부터"
+              }
+            }
           }
         ],
-        "template": "<div class=\"sct-bds\"><div class=\"sct-cols\"><div class=\"sct-bd\"><h4>🧺 다음 토요일 수확</h4><div class=\"sct-stats\"><div class=\"sct-stat\"><small>콩</small><b class=\"sct-led {bean_plots > 0 ? \"sct-c-ok\" : \"sct-c-dim\"}\">{bean_plots > 0 ? \"+\" + (bean_plots * plot_got + (bee_on and plot_1 == \"콩\" ? 1 : 0)) : \"0\"}</b></div><div class=\"sct-stat\"><small>사탕무</small><b class=\"sct-led {beet_plots > 0 ? \"sct-c-ok\" : \"sct-c-dim\"}\">{beet_plots > 0 ? \"+\" + (beet_plots * plot_got + (bee_on and plot_1 == \"사탕무\" ? 1 : 0)) : \"0\"}</b></div><div class=\"sct-stat\"><small>채소</small><b class=\"sct-led {veg_plots > 0 ? \"sct-c-ok\" : \"sct-c-dim\"}\">{veg_plots > 0 ? \"+\" + (veg_plots * plot_got + (bee_on and plot_1 == \"채소\" ? 1 : 0)) : \"0\"}</b></div><div class=\"sct-stat\"><small>계란</small><b class=\"sct-led sct-c-ok\">+{ranch_egg}</b></div><div class=\"sct-stat\"><small>고기</small><b class=\"sct-led {ranch_meat > 0 ? \"sct-c-ok\" : \"sct-c-dim\"}\">{ranch_meat > 0 ? \"+\" + ranch_meat : \"0\"}</b></div></div><p>농장 담당은 하루에 구획마다 하나와 계란 하나를 더 거두고 사료 4포대를 얻는다{bee_on ? \". 🐝 밭가의 벌통 덕에 1구획에서 하나 더 — 10월까지\" : \"\"}</p></div><div class=\"sct-bd\"><h4>🥕 지금 있는 재료</h4><div class=\"sct-stats\"><div class=\"sct-stat\"><small>콩</small><b class=\"sct-led sct-c-ice\">{bean}</b></div><div class=\"sct-stat\"><small>사탕무</small><b class=\"sct-led sct-c-ice\">{beet}</b></div><div class=\"sct-stat\"><small>채소</small><b class=\"sct-led sct-c-ice\">{veg}</b></div><div class=\"sct-stat\"><small>계란</small><b class=\"sct-led sct-c-ice\">{egg}</b></div><div class=\"sct-stat\"><small>고기</small><b class=\"sct-led sct-c-ice\">{meat}</b></div></div><p>칸마다 30개까지, 넘치면 버려진다</p></div><div class=\"sct-bd\"><h4>🐔 목장</h4><b class=\"sct-led sct-c-warn\">{ranch_name}</b><p>매주 계란 {ranch_egg}개{upg_ranch > 0 ? \" · 고기 \" + ranch_meat + \"개 · 먹이 사료 \" + ranch_feed + \"포대. 농장 담당이 있으면 고기도 하루 하나\" : \". 고기는 🔧 시설에서 목장을 올리면 나온다\"}</p></div><div class=\"sct-bd\"><h4>🔗 재료와 생산품</h4><p>콩 → 우유 · 계란 → 꿀 · 사탕무 → 술 · 채소 → 식수 · 고기 → 연료</p><p>한 끼에 차는 포만 — 사료 12 · 채소 16 · 사탕무 18 · 계란 20 · 콩 22 · 고기 28</p></div></div></div>"
+        "template": "<div class=\"sct-bds\"><div class=\"sct-cols\"><div class=\"sct-bd\"><h4>🧺 다음 토요일 수확</h4><div class=\"sct-stats\"><div class=\"sct-stat\"><small>콩</small><b class=\"sct-led {bean_plots > 0 ? \"sct-c-ok\" : \"sct-c-dim\"}\">{bean_plots > 0 ? \"+\" + (bean_got + (bee_on and plot_1 == \"콩\" ? 1 : 0)) : \"0\"}</b></div><div class=\"sct-stat\"><small>사탕무</small><b class=\"sct-led {beet_plots > 0 ? \"sct-c-ok\" : \"sct-c-dim\"}\">{beet_plots > 0 ? \"+\" + (beet_got + (bee_on and plot_1 == \"사탕무\" ? 1 : 0)) : \"0\"}</b></div><div class=\"sct-stat\"><small>채소</small><b class=\"sct-led {veg_plots > 0 ? \"sct-c-ok\" : \"sct-c-dim\"}\">{veg_plots > 0 ? \"+\" + (veg_got + (bee_on and plot_1 == \"채소\" ? 1 : 0)) : \"0\"}</b></div><div class=\"sct-stat\"><small>계란</small><b class=\"sct-led sct-c-ok\">+{ranch_egg}</b></div><div class=\"sct-stat\"><small>고기</small><b class=\"sct-led {ranch_meat > 0 ? \"sct-c-ok\" : \"sct-c-dim\"}\">{ranch_meat > 0 ? \"+\" + ranch_meat : \"0\"}</b></div></div><p>농장 담당은 하루에 구획 셋을 돌며 하나씩, 계란도 하나 더 거두고 사료 4포대를 얻는다{bee_on ? \". 🐝 밭가의 벌통 덕에 1구획에서 하나 더 — 10월까지\" : \"\"}</p></div><div class=\"sct-bd\"><h4>🥕 지금 있는 재료</h4><div class=\"sct-stats\"><div class=\"sct-stat\"><small>콩</small><b class=\"sct-led sct-c-ice\">{bean}</b></div><div class=\"sct-stat\"><small>사탕무</small><b class=\"sct-led sct-c-ice\">{beet}</b></div><div class=\"sct-stat\"><small>채소</small><b class=\"sct-led sct-c-ice\">{veg}</b></div><div class=\"sct-stat\"><small>계란</small><b class=\"sct-led sct-c-ice\">{egg}</b></div><div class=\"sct-stat\"><small>고기</small><b class=\"sct-led sct-c-ice\">{meat}</b></div></div><p>칸마다 30개까지, 넘치면 버려진다</p></div><div class=\"sct-bd\"><h4>🐔 목장</h4><b class=\"sct-led sct-c-warn\">{ranch_name}</b><p>매주 계란 {ranch_egg}개{upg_ranch > 0 ? \" · 고기 \" + ranch_meat + \"개 · 먹이 사료 \" + ranch_feed + \"포대. 농장 담당이 있으면 고기도 하루 하나\" : \". 고기는 🔧 시설에서 목장을 올려 우리를 지으면 나온다\"}</p></div><div class=\"sct-bd\"><h4>🔗 재료와 생산품</h4><p>콩 → 우유 · 계란 → 꿀 · 사탕무 → 술 · 채소 → 식수 · 고기 → 연료</p><p>한 끼에 차는 포만 — 사료 12 · 채소 16 · 사탕무 18 · 계란 20 · 콩 22 · 고기 28</p></div></div></div>"
       },
       {
         "id": "shop",
@@ -19042,9 +19287,9 @@
             "var": "upg_field",
             "label": "밭",
             "icon": "🌱",
-            "note": "구획마다 2/4/5/7개",
+            "note": "구획 3/4/5/6개, 구획마다 2/3/3/4개",
             "group": "일터",
-            "inject": "[시설] 밭을 손봐 넓혔다.",
+            "inject": "[시설] 밭을 넓혀 {(upg_field == 1 ? \"4구획이 됐다 — 새 구획에는 채소를\" : (upg_field == 2 ? \"5구획이 됐다 — 새 구획에는 콩을\" : (upg_field == 3 ? \"6구획이 됐다 — 새 구획에는 사탕무를\" : \"\")))} 심었다.",
             "max": 3,
             "cost": "((difficulty == \"평화\" ? (upg_field == 1 ? 480 : (upg_field == 2 ? 800 : 240)) : (difficulty == \"하드코어\" ? (upg_field == 1 ? 900 : (upg_field == 2 ? 1500 : 450)) : (difficulty == \"지옥\" ? (upg_field == 1 ? 1200 : (upg_field == 2 ? 2000 : 600)) : (upg_field == 1 ? 600 : (upg_field == 2 ? 1000 : 300)))))) - (craft_deal ? min(200, round(((difficulty == \"평화\" ? (upg_field == 1 ? 480 : (upg_field == 2 ? 800 : 240)) : (difficulty == \"하드코어\" ? (upg_field == 1 ? 900 : (upg_field == 2 ? 1500 : 450)) : (difficulty == \"지옥\" ? (upg_field == 1 ? 1200 : (upg_field == 2 ? 2000 : 600)) : (upg_field == 1 ? 600 : (upg_field == 2 ? 1000 : 300)))))) * 0.25)) : 0)",
             "tally": "work_paid",
@@ -19055,9 +19300,9 @@
             "var": "upg_ranch",
             "label": "목장",
             "icon": "🐔",
-            "note": "닭 → 오리 → 칠면조, 매주 계란 2/4/5/7 · 고기 0/2/5/7개",
+            "note": "닭장 → 오리 우리 → 칠면조 우리. 우리마다 매주 4개 — 계란 · 반반 · 고기를 고른다",
             "group": "일터",
-            "inject": "[시설] 목장에 {(upg_ranch == 1 ? \"닭을\" : (upg_ranch == 2 ? \"오리를\" : (upg_ranch == 3 ? \"칠면조를\" : \"암탉 두 마리를\")))} 들였다.",
+            "inject": "[시설] 목장에 {(upg_ranch == 1 ? \"닭장을 새로 짓고 닭을\" : (upg_ranch == 2 ? \"오리 우리를 새로 짓고 오리를\" : (upg_ranch == 3 ? \"칠면조 우리를 새로 짓고 칠면조를\" : \"\")))} 들였다.",
             "max": 3,
             "cost": "((difficulty == \"평화\" ? (upg_ranch == 1 ? 480 : (upg_ranch == 2 ? 800 : 240)) : (difficulty == \"하드코어\" ? (upg_ranch == 1 ? 900 : (upg_ranch == 2 ? 1500 : 450)) : (difficulty == \"지옥\" ? (upg_ranch == 1 ? 1200 : (upg_ranch == 2 ? 2000 : 600)) : (upg_ranch == 1 ? 600 : (upg_ranch == 2 ? 1000 : 300)))))) - (craft_deal ? min(200, round(((difficulty == \"평화\" ? (upg_ranch == 1 ? 480 : (upg_ranch == 2 ? 800 : 240)) : (difficulty == \"하드코어\" ? (upg_ranch == 1 ? 900 : (upg_ranch == 2 ? 1500 : 450)) : (difficulty == \"지옥\" ? (upg_ranch == 1 ? 1200 : (upg_ranch == 2 ? 2000 : 600)) : (upg_ranch == 1 ? 600 : (upg_ranch == 2 ? 1000 : 300)))))) * 0.25)) : 0)",
             "tally": "work_paid",
@@ -19670,13 +19915,13 @@
         "name": "밭",
         "x": 57,
         "y": 24,
-        "desc": "콩 · 사탕무 · 채소를 심는 세 구획."
+        "desc": "콩 · 사탕무 · 채소를 구획마다 심는다. 손볼수록 넓어진다."
       },
       {
         "name": "닭장",
         "x": 67,
         "y": 10,
-        "desc": "돈이 모이면 닭, 오리, 칠면조가 차례로 들어온다."
+        "desc": "암탉 두 마리가 산다. 돈이 모이면 닭, 오리, 칠면조 우리가 차례로 늘어난다."
       },
       {
         "name": "하역장",
@@ -21776,8 +22021,8 @@
           "id": "ducklings",
           "weight": 2,
           "cooldown": 84,
-          "when": "(upg_ranch == 2) and day_id == \"\" and not wx_big",
-          "notify": "닭장 구석의 둥지에서 새끼 오리들이 알을 깨고 나왔다 — 노란 솜털 뭉치들이 사람 뒤를 졸졸 따라다닌다.",
+          "when": "(upg_ranch >= 2) and day_id == \"\" and not wx_big",
+          "notify": "오리 우리 구석의 둥지에서 새끼 오리들이 알을 깨고 나왔다 — 노란 솜털 뭉치들이 사람 뒤를 졸졸 따라다닌다.",
           "effects": [
             {
               "set": "a_mood",
@@ -28456,7 +28701,7 @@
     ]
   },
   "promptState": {
-    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {sky_name} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n몸과 날씨: {sky_note}\n{wx_say != \"\" ? \"철과 큰 날씨: \" + wx_say : \"\"}\n{a_in ? \"아즈키: 오늘 \" + a_now + \" · 컨디션 \" + a_cond + \" · 기분 \" + a_mood + \" · 포만 \" + a_sat + \" · 매니저와는 \" + a_tie + \"(\" + a_int + \"/100) · 담당 숙련도 \" + a_skill + \" · 지난 하루 \" + a_say : \"\"}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 매니저와는 \" + b_tie + \"(\" + b_int + \"/100) · 담당 숙련도 \" + b_skill + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 매니저와는 \" + c_tie + \"(\" + c_int + \"/100) · 담당 숙련도 \" + c_skill + \" · 지난 하루 \" + c_say : \"\"}\n{d_in ? \"초텐쨩: 오늘 \" + d_now + \" · 컨디션 \" + d_cond + \" · 기분 \" + d_mood + \" · 포만 \" + d_sat + \" · 매니저와는 \" + d_tie + \"(\" + d_int + \"/100) · 담당 숙련도 \" + d_skill + \" · 지난 하루 \" + d_say : \"\"}\n{e_in ? \"슈엔: 오늘 \" + e_now + \" · 컨디션 \" + e_cond + \" · 기분 \" + e_mood + \" · 포만 \" + e_sat + \" · 매니저와는 \" + e_tie + \"(\" + e_int + \"/100) · 담당 숙련도 \" + e_skill + \" · 지난 하루 \" + e_say : \"\"}\n{f_in ? \"푸리나: 오늘 \" + f_now + \" · 컨디션 \" + f_cond + \" · 기분 \" + f_mood + \" · 포만 \" + f_sat + \" · 매니저와는 \" + f_tie + \"(\" + f_int + \"/100) · 담당 숙련도 \" + f_skill + \" · 지난 하루 \" + f_say : \"\"}\n{g_in ? \"반디: 오늘 \" + g_now + \" · 컨디션 \" + g_cond + \" · 기분 \" + g_mood + \" · 포만 \" + g_sat + \" · 매니저와는 \" + g_tie + \"(\" + g_int + \"/100) · 담당 숙련도 \" + g_skill + \" · 지난 하루 \" + g_say : \"\"}\n{h_in ? \"카멜리아: 오늘 \" + h_now + \" · 컨디션 \" + h_cond + \" · 기분 \" + h_mood + \" · 포만 \" + h_sat + \" · 매니저와는 \" + h_tie + \"(\" + h_int + \"/100) · 담당 숙련도 \" + h_skill + \" · 지난 하루 \" + h_say : \"\"}\n창고(팔 것): 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg / 먹을 것: 사료 {feed}포대 · 콩 {bean} 사탕무 {beet} 채소 {veg} 계란 {egg} 고기 {meat}{parcel != \"\" ? \" / 오늘 아침 온 택배: \" + parcel : \"\"}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name} · 배양조 {grow_label}\n장부: 소지금 {credits}cr · 빚 {debt_say}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? \" · 공과금 고지서 \" + owed + \"cr\" : \"\"} · 연체 {late}회{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: {price_when} {market}{wx_price}{rumor_say} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n{day_say != \"\" or day_soon != \"\" or fair_say != \"\" ? \"달력: \" + (day_say != \"\" ? \"오늘 \" + day_say : \"\") + (fair_say != \"\" ? \" · 품평회 \" + fair_say : \"\") + (day_say != \"\" and day_soon != \"\" ? \" / \" : \"\") + (day_soon != \"\" ? \"이레 안 \" + day_soon : \"\") : \"\"}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{town_say != \"\" ? \"요즘: \" + town_say : \"\"}\n{news != \"\" ? \"소식: \" + news : \"\"}\n{cast_got > 0 ? \"지난밤 정산: 방송 후원 \" + cast_got + \"cr이 들어왔다\" : \"\"}\n{cast_goal > 0 ? \"휴게실에 시청자들이 보내 준 것: \" + cast_items : \"\"}",
+    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {sky_name} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n몸과 날씨: {sky_note}\n{wx_say != \"\" ? \"철과 큰 날씨: \" + wx_say : \"\"}\n{a_in ? \"아즈키: 오늘 \" + a_now + \" · 컨디션 \" + a_cond + \" · 기분 \" + a_mood + \" · 포만 \" + a_sat + \" · 매니저와는 \" + a_tie + \"(\" + a_int + \"/100) · 담당 숙련도 \" + a_skill + \" · 지난 하루 \" + a_say : \"\"}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 매니저와는 \" + b_tie + \"(\" + b_int + \"/100) · 담당 숙련도 \" + b_skill + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 매니저와는 \" + c_tie + \"(\" + c_int + \"/100) · 담당 숙련도 \" + c_skill + \" · 지난 하루 \" + c_say : \"\"}\n{d_in ? \"초텐쨩: 오늘 \" + d_now + \" · 컨디션 \" + d_cond + \" · 기분 \" + d_mood + \" · 포만 \" + d_sat + \" · 매니저와는 \" + d_tie + \"(\" + d_int + \"/100) · 담당 숙련도 \" + d_skill + \" · 지난 하루 \" + d_say : \"\"}\n{e_in ? \"슈엔: 오늘 \" + e_now + \" · 컨디션 \" + e_cond + \" · 기분 \" + e_mood + \" · 포만 \" + e_sat + \" · 매니저와는 \" + e_tie + \"(\" + e_int + \"/100) · 담당 숙련도 \" + e_skill + \" · 지난 하루 \" + e_say : \"\"}\n{f_in ? \"푸리나: 오늘 \" + f_now + \" · 컨디션 \" + f_cond + \" · 기분 \" + f_mood + \" · 포만 \" + f_sat + \" · 매니저와는 \" + f_tie + \"(\" + f_int + \"/100) · 담당 숙련도 \" + f_skill + \" · 지난 하루 \" + f_say : \"\"}\n{g_in ? \"반디: 오늘 \" + g_now + \" · 컨디션 \" + g_cond + \" · 기분 \" + g_mood + \" · 포만 \" + g_sat + \" · 매니저와는 \" + g_tie + \"(\" + g_int + \"/100) · 담당 숙련도 \" + g_skill + \" · 지난 하루 \" + g_say : \"\"}\n{h_in ? \"카멜리아: 오늘 \" + h_now + \" · 컨디션 \" + h_cond + \" · 기분 \" + h_mood + \" · 포만 \" + h_sat + \" · 매니저와는 \" + h_tie + \"(\" + h_int + \"/100) · 담당 숙련도 \" + h_skill + \" · 지난 하루 \" + h_say : \"\"}\n창고(팔 것): 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg / 먹을 것: 사료 {feed}포대 · 콩 {bean} 사탕무 {beet} 채소 {veg} 계란 {egg} 고기 {meat}{parcel != \"\" ? \" / 오늘 아침 온 택배: \" + parcel : \"\"}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 밭 {plots_open}구획 · 목장 {ranch_name} · 배양조 {grow_label}\n장부: 소지금 {credits}cr · 빚 {debt_say}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? \" · 공과금 고지서 \" + owed + \"cr\" : \"\"} · 연체 {late}회{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: {price_when} {market}{wx_price}{rumor_say} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n{day_say != \"\" or day_soon != \"\" or fair_say != \"\" ? \"달력: \" + (day_say != \"\" ? \"오늘 \" + day_say : \"\") + (fair_say != \"\" ? \" · 품평회 \" + fair_say : \"\") + (day_say != \"\" and day_soon != \"\" ? \" / \" : \"\") + (day_soon != \"\" ? \"이레 안 \" + day_soon : \"\") : \"\"}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{town_say != \"\" ? \"요즘: \" + town_say : \"\"}\n{news != \"\" ? \"소식: \" + news : \"\"}\n{cast_got > 0 ? \"지난밤 정산: 방송 후원 \" + cast_got + \"cr이 들어왔다\" : \"\"}\n{cast_goal > 0 ? \"휴게실에 시청자들이 보내 준 것: \" + cast_items : \"\"}",
     "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 신파는 뺀다. 가까운 사이는 [사이]에 적힌 만큼만, 과장 없이.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[물가] 1cr은 요즘 돈 1,000원쯤이다 — 커피 4 · 식당 한 끼 10 · 잘 차린 저녁 25 · 꽃 한 다발 20 · 온천 12 · 놀이공원 하루 35 · 여관 하룻밤 70 · 작업복 45 · 일꾼 하루 품 90 · 마을 사람 한 달 벌이 2,500 · 중고 트럭 4,000cr. 나들이에서 쓴 잔돈은 말로만 하고 장부의 돈은 그대로 둔다.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[메신저] 정제소 식구와 거래처는 낡은 벽 단말의 메신저로도 연락한다 — 오간 톡은 [메신저]에 적힌 것만 사실이다.\n[달력] 오늘이 무슨 날인지와 이레 안의 일은 현황의 달력 줄에 있는 것만 사실이다. 다가오는 명절과 생일, 약속은 자연스럽게 말에 섞되 날짜를 지어내지 마라.\n[마을] 밀브룩에서 갈 수 있는 곳은 현황에 적힌 곳뿐이다 — 거기 없는 시설은 아직 생기지 않았다. 쉬는 날 나들이는 현황대로 다녀온 것으로 친다.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
   },
   "updater": {

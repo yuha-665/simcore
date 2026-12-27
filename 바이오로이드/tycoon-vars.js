@@ -14,7 +14,7 @@ const assetsMod = SC.require('assets');
 const engine = SC.require('engine');
 const { seededRng } = SC.require('rng');
 const PEOPLE = require('./people');
-const { buildSchema, T, CROPS, LARDER, DISHES, PLAIN, EMPTY, MARKETS, MARKETS_BY, GOODS, JOBS, MIX, ITEMS, LOCATION_BG, WEATHER_BG, INDOOR, ZONES, TRIPS } = require('./schema');
+const { buildSchema, T, CROPS, LARDER, PLOTS, DISHES, PLAIN, EMPTY, MARKETS, MARKETS_BY, GOODS, JOBS, MIX, ITEMS, LOCATION_BG, WEATHER_BG, INDOOR, ZONES, TRIPS } = require('./schema');
 const TOWN = require('./village');
 const LV = require('./level'), RENT = Math.round(T.start.debt * T.interest);   // 난이도 넷 · 첫 주 이자
 
@@ -1064,18 +1064,30 @@ console.log('━━ 🍳 요리 · 🌱 밭 · 🐔 목장 · 🔧 시설 ━━
     }
     return [!wrong.length, wrong[0] || '480일'];
   });
-  check('수확 — 토요일 밤에만, 구획마다 심은 것을 밭 단계대로 (2·4·5·7개) · 칸은 30까지', () => {
-    const run = (vars) => { let s = fresh(Q, { ...menu(), bean: 0, beet: 0, veg: 0, egg: 0, meat: 0, plot_1: '콩', plot_2: '채소', plot_3: '콩', a_job: '우유', feed: 90, ...vars }); const log = []; for (let i = 0; i < 7; i++) { s = turn(Q, s, { arm: ['sleep'] }).state; log.push(J(food(s.vars))); } return log; };
-    const g = [0, 1, 2, 3].map((lv) => run({ upg_field: lv })), max = run({ bean: 28, upg_field: 3, plot_2: EMPTY });
-    return [g.every((l, lv) => l.slice(0, 5).every((x) => x === '[0,0,0,0,0]') && l[5] === J([T.field.grow[lv] * 2, 0, T.field.grow[lv], T.ranch.egg[0], 0]) && l[6] === l[5]) && max[5] === '[30,0,0,2,0]', g.map((l) => l[5]).join(' ') + ' ' + max[5]];
+  check('수확 — 토요일 밤에만, 밭 단계대로 구획 3·4·5·6곳에서 2·3·3·4개씩 · 안 열린 구획은 안 센다 · 칸은 30까지', () => {
+    const run = (vars) => { let s = fresh(Q, { ...menu(), bean: 0, beet: 0, veg: 0, egg: 0, meat: 0, plot_1: '콩', plot_2: '채소', plot_3: '콩', plot_4: '사탕무', plot_5: '콩', plot_6: '채소', a_job: '우유', feed: 90, ...vars }); const log = []; for (let i = 0; i < 7; i++) { s = turn(Q, s, { arm: ['sleep'] }).state; log.push(J(food(s.vars))); } return log; };
+    const g = [0, 1, 2, 3].map((lv) => run({ upg_field: lv })), max = run({ bean: 28, upg_field: 3, plot_2: EMPTY, plot_6: EMPTY });
+    return [g.every((l, lv) => l.slice(0, 5).every((x) => x === '[0,0,0,0,0]') && l[5] === [[4, 0, 2, 2, 0], [6, 3, 3, 2, 0], [9, 3, 3, 2, 0], [12, 4, 8, 2, 0]].map(J)[lv] && l[6] === l[5]) && max[5] === '[30,4,0,2,0]', g.map((l) => l[5]).join(' ') + ' ' + max[5]];
   });
-  check('농장 담당 — 구획마다 하나씩에 계란 하나, 목장을 지었으면 고기도 하나, 사료 4포대', () => {
+  check('농장 담당 — 구획 셋을 돌며 하나씩에 계란 하나, 목장을 지었으면 고기도 하나, 사료 4포대. 밭이 넓어도 하루 셋이고 엿새면 구획마다 고루 간다', () => {
     const v = (vars) => night({ bean: 0, beet: 0, veg: 0, egg: 0, a_job: '농장', feed: 10, weather: '흐림', ...vars }), a = v({}), b = v({ upg_ranch: 1, plot_1: '채소', plot_2: '채소', plot_3: '채소' });
-    return [J([food(a), a.feed, food(b)]) === J([[2, 1, 0, 1, 0], 13, [0, 0, 3, 1, 1]]), J([food(a), a.feed, food(b)])];
+    const six = (n) => { const got = [0, 0, 0], s = fresh(Q, { upg_field: n, plot_1: '콩', plot_2: '콩', plot_3: '사탕무', plot_4: '채소', plot_5: '사탕무', plot_6: '채소' }); for (let d = 1; d <= 6; d++) { ['bean', 'beet', 'veg'].forEach((c, i) => { got[i] += look(Q, s, `${c}_walk`); }); s.vars.time_epoch += 1440; } return got; }, w = [0, 1, 2, 3].map(six);
+    return [J([food(a), a.feed, food(b)]) === J([[2, 1, 0, 1, 0], 13, [0, 0, 3, 1, 1]]) && w.every((x) => x.reduce((p, q) => p + q) === 18) && J(w[0]) === J([12, 6, 0]) && J(w[3]) === J([6, 6, 6]) && w[1][2] >= 4 && w[2][1] >= 6, J([food(a), a.feed, food(b), w])];
   });
-  check('목장 — 매주 계란 2·4·5·7과 고기 0·2·5·7, 일요일 밤 새 먹이, 사료 주문도 먹이를 더 센다', () => {
+  check('목장 — 단계마다 우리 하나(반반이면 계란 2·4·6·8과 고기 0·2·4·6), 일요일 밤 새 먹이, 사료 주문도 먹이를 더 센다', () => {
     const g = [0, 1, 2, 3].map((lv) => { const s = nights(Q, fresh(Q, { ...menu(), upg_ranch: lv, egg: 0, feed: 60 }), 6), z = turn(Q, s, { arm: ['sleep'] }).state; return [s.vars.egg, s.vars.meat, s.vars.feed - z.vars.feed, look(Q, withVars(s, { feed: 0 }), 'lack_feed')]; });
-    return [J(g) === J([[2, 0, 1, 8], [4, 2, 2, 10], [5, 5, 2, 10], [7, 7, 3, 12]]), J(g)];
+    return [J(g) === J([[2, 0, 1, 8], [4, 2, 2, 10], [6, 4, 2, 10], [8, 6, 3, 12]]), J(g)];
+  });
+  check('우리 — 고른 대로 계란과 고기가 갈리고 합은 늘 같다(2 · 6 · 10 · 14). 안 지은 우리는 안 센다. 안 열린 칸은 못 고른다', () => {
+    const at = (v) => { const s = nights(Q, fresh(Q, { ...menu(), egg: 0, meat: 0, feed: 60, ...v }), 6); return [s.vars.egg, s.vars.meat]; }, put = (v, id, to) => party.applyPartyPick(Q, fresh(Q, v), id, to).ok;
+    const g = [at({ upg_ranch: 1, pen_1: '고기', pen_2: '고기' }), at({ upg_ranch: 3, pen_1: '계란', pen_2: '계란', pen_3: '계란' }), at({ upg_ranch: 3, pen_1: '고기', pen_2: '고기', pen_3: '고기' }), at({ upg_ranch: 2, pen_1: '계란', pen_2: '고기' })];
+    const p = [put({}, 'pen_1', '고기'), put({ upg_ranch: 1 }, 'pen_1', '고기'), put({ upg_ranch: 1 }, 'pen_2', '계란'), put({}, 'plot_4', '콩'), put({ upg_field: 1 }, 'plot_4', '콩'), put({ upg_field: 1 }, 'plot_4', EMPTY), put({ upg_field: 1 }, 'plot_5', '콩')];
+    return [J(g) === J([[2, 4], [14, 0], [2, 12], [6, 4]]) && J(p) === J([false, true, false, false, true, true, false]), J([g, p])];
+  });
+  check('밭과 목장을 올리면 — 그 자리에서 구획과 우리가 열리고, 무엇이 생겼는지 이야기에 적힌다', () => {
+    const buy = (id, v) => { const s = sunday(S, { credits: 9000, interest_paid: true, ...v }), r = party.applyUpgrade(S, s, id); Object.assign(s.vars, r.changes); return [look(S, s, 'plots_open'), look(S, s, 'ranch_egg') + look(S, s, 'ranch_meat'), engine.renderTemplate(S.party.tabs.find((t) => t.id === 'works').items.find((x) => x.var === id).inject, engine.makeLookup(S, s.vars))]; };
+    const g = [buy('upg_field', {}), buy('upg_field', { upg_field: 2 }), buy('upg_ranch', {}), buy('upg_ranch', { upg_ranch: 2 })];
+    return [J(g) === J([[4, 2, '[시설] 밭을 넓혀 4구획이 됐다 — 새 구획에는 채소를 심었다.'], [6, 2, '[시설] 밭을 넓혀 6구획이 됐다 — 새 구획에는 사탕무를 심었다.'], [3, 6, '[시설] 목장에 닭장을 새로 짓고 닭을 들였다.'], [3, 14, '[시설] 목장에 칠면조 우리를 새로 짓고 칠면조를 들였다.']]), J(g)];
   });
   check('숙소 · 창고 — 밤마다 컨디션 +단계, 용량이 표대로 넓어진다', () => {
     const bed = [0, 1, 2, 3].map((k) => night({ a_cond: 60, upg_quarters: k }).a_cond), cap = [0, 1, 2, 3].map((k) => night({ milk: 75, upg_store: k, a_mood: 50 }).milk), at = [0, 3].map((k) => look(Q, fresh(Q, { upg_store: k }), 'liquor_cap'));
@@ -1109,7 +1121,7 @@ console.log('━━ 🍳 요리 · 🌱 밭 · 🐔 목장 · 🔧 시설 ━━
   });
   check('태블릿 — 식단 앱(칸마다 되는지 · 잠긴 요리) · 밭 앱 · 현황', () => {
     const s = sunday(S, { bean: 1, beet: 0, veg: 0, egg: 0, meat: 0, ...menu(), menu_1: '콩 스튜', menu_2: '콩 스튜' }), a = screen(Q, s, 'cook', 'menu_2'), b = screen(Q, fresh(Q, { upg_ranch: 2, upg_field: 1 }), 'field'), c = String(engine.sendPhase(Q, fresh(Q), { rng: seededRng('t', 1, 's') }).promptBlock);
-    const miss = [[a, '월요일 콩 스튜 우유 +2 · 포만 +22'], [a, '화요일 콩 스튜 재료가 모자라 사료'], [a, '수요일 비움 사료 · 포만 +12'], [a, '🔒 농장 정식 부엌 Lv2부터'], [a, '재료 한 가지 콩 스튜 ★ 콩 → 우유 +2 · 포만 +22'], [a, '채소 수프 채소 → 식수 +5 · 포만 +16'], [a, '별미 — 안 들어간'], [b, '구획마다 4개'], [b, '수확 콩 +8 사탕무 +4 채소 0 계란 +5 고기 +5'], [b, '목장 오리 매주 계란 5개 · 고기 5개 · 먹이 사료 1포대'], [c, '오늘 식탁 콩 스튜'], [c, '콩 4 사탕무 2 채소 0 계란 2']].filter(([t, w]) => !t.includes(w)).map((x) => x[1]);
+    const miss = [[a, '월요일 콩 스튜 우유 +2 · 포만 +22'], [a, '화요일 콩 스튜 재료가 모자라 사료'], [a, '수요일 비움 사료 · 포만 +12'], [a, '🔒 농장 정식 부엌 Lv2부터'], [a, '재료 한 가지 콩 스튜 ★ 콩 → 우유 +2 · 포만 +22'], [a, '채소 수프 채소 → 식수 +5 · 포만 +16'], [a, '별미 — 안 들어간'], [b, '구획마다 3개'], [b, '4구획 콩 사탕무 채소 비움 5구획'], [b, '시설에서 밭을 2단계로 올리면 열린다 🐔 닭장'], [b, '🦆 오리 우리 계란 반반 고기 매주 계란 2개 · 고기 2개 🦃 칠면조 우리'], [b, '시설에서 목장을 3단계로 올리면 생긴다'], [b, '수확 콩 +6 사탕무 +3 채소 +3 계란 +6 고기 +4'], [b, '목장 닭 · 오리 매주 계란 6개 · 고기 4개 · 먹이 사료 1포대'], [c, '오늘 식탁 콩 스튜'], [c, '콩 4 사탕무 2 채소 0 계란 2'], [c, '밭 3구획 · 목장 암탉 두 마리']].filter(([t, w]) => !t.includes(w)).map((x) => x[1]);
     return [!miss.length && !/undefined|NaN|[{}]/.test(a + b), miss.join(' / ') || a.slice(0, 160)];
   });
   check('보조는 재료 · 식단 · 밭 · 시설을 못 바꾼다', () => {
@@ -1266,7 +1278,7 @@ console.log('━━ 📋 시세 · 납품 주문 ━━');
         const m = MARKETS.find((x) => x.text === market), adj = (j) => (m?.up.includes(j) ? T.goods[j].swing : m?.down.includes(j) ? -T.goods[j].swing : 0);
         const value = (j) => { const G = T.goods[j], x = withVars(st, { a_job: j }), hi = look(N, x, 'a_hi') / 100, mid = look(N, x, 'a_mid') / 100, sp = look(N, x, 'a_skill') === 'S' ? T.skill.best / 100 : 0; return G.q * (hi * (sp * G.best + (1 - sp) * G.price[0]) + mid * G.price[1] + (1 - hi - mid) * G.price[2] + adj(j)) + (j === good && left > 0 ? T.fame.bonus[look(N, st, 'rank')] / T.order.every / 5 : 0); };
         const job = Object.keys(GOODS).sort((a, b) => value(b) - value(a))[0];
-        return withVars(st, { a_job: job, ...menu(menuFor[job]), menu_3: EMPTY, menu_6: EMPTY, ...Object.fromEntries([1, 2, 3].map((k) => [`plot_${k}`, plotFor[job]])) });   // 쉬는 날은 재료를 아낀다
+        return withVars(st, { a_job: job, ...menu(menuFor[job]), menu_3: EMPTY, menu_6: EMPTY, ...Object.fromEntries(PLOTS.map((k) => [k, plotFor[job]])) });   // 쉬는 날은 재료를 아낀다
       };
       s = plan(s, false);
       for (let d = 0; d < weeks * 7; d++) {
@@ -1374,10 +1386,11 @@ console.log('━━ 🌧️ 날씨의 철 — 장마 · 가뭄 · 폭우 · 폭�
     const rains = start.filter((x) => x[0] === '장마');
     return [!wrong.length && rains.length === 3 && new Set(rains.map((x) => x[2])).size === 3 && rains.every((x) => x[1] === 6 || x[1] === 7) && count.폭설 >= 9 && count.폭우 >= 3, wrong.slice(0, 4).join(' ') || J([start.map((x) => x.slice(0, 2).join('')), count])];
   });
-  check('장마 — 비 오는 밤 기분이 깎이고 토요일 수확이 하나 준다. 채비하면 안 깎인다. 평화는 그대로, 지옥은 두 배', () => {
+  check('장마 — 비 오는 밤 기분이 깎이고 낮은 1~3구획의 토요일 수확이 하나씩 준다. 채비하면 안 깎인다. 평화는 그대로, 지옥은 두 배', () => {
     const wet = (difficulty, more = {}) => { const base = night({ difficulty, weather: '비' }).vars.a_mood, v = night({ difficulty, weather: '비', ...RAINY, ...more }).vars; return v.a_mood - base; }, crop = (difficulty, more = {}) => look(Q, st({ difficulty, upg_field: 1, ...RAINY, ...more }), 'plot_got');
     const g = [hards((n) => wet(n)), hards((n) => wet(n, { wx_ready: true })), wet('보통', { weather: '흐림', a_mood: 50 }) >= -1, hards((n) => crop(n)), hards((n) => crop(n, { upg_field: 0 })), night({ ...RAINY, weather: '비' }).vars.acc_water];
-    return [J(g) === J([[0, -3, -3, -6], [0, 0, 0, 0], true, [4, 3, 3, 2], [2, 1, 1, 1], 0]), J(g)];
+    const all = hards((difficulty) => { const z = st({ difficulty, upg_field: 3, plot_1: '콩', plot_2: '콩', plot_3: '콩', plot_4: '채소', plot_5: '채소', plot_6: '채소', ...RAINY }); return [look(Q, z, 'bean_got'), look(Q, z, 'veg_got')]; });
+    return [J(g) === J([[0, -3, -3, -6], [0, 0, 0, 0], true, [3, 2, 2, 1], [2, 1, 1, 1], 0]) && J(all) === J([[12, 12], [9, 12], [9, 12], [6, 12]]), J([g, all])];
   });
   check('장마 채비 — 예고된 일요일부터, 한 철에 한 번, 정산서에 적힌다. 평화에는 없다', () => {
     const soon = { wx_kind: '장마', wx_from: 9, wx_to: 22, b_in: true }, s = st(soon), r = engine.runInstant(Q, s, 'wx_prep'), can = (v) => canDo(Q, st(v), 'wx_prep');
@@ -1388,7 +1401,7 @@ console.log('━━ 🌧️ 날씨의 철 — 장마 · 가뭄 · 폭우 · 폭�
     const bill = hards((difficulty) => night({ difficulty, ...PARCHED }).vars.acc_water / night({ difficulty }).vars.acc_water), crop = hards((difficulty) => look(Q, st({ difficulty, upg_field: 1, ...PARCHED }), 'plot_got'));
     const s = st({ ...PARCHED, upg_field: 1, water: 40, water_val: 120 }), adj = look(Q, s, 'water_adj') - look(Q, st(), 'water_adj'), a = engine.runInstant(Q, s, 'wx_pour').state, b = engine.runInstant(Q, s, 'wx_truck').state, dry = engine.runInstant(Q, withVars(s, { water: 3, water_val: 9 }), 'wx_pour').done;
     const harvest = (x) => { const z = nights(Q, x, 6).vars; return z.bean + z.beet + z.veg; }, calm = harvest(withVars(st({ upg_field: 1 }), {})), g = [[a.vars.water, a.vars.water_val, look(Q, a, 'plot_got')], [s.vars.credits - b.vars.credits, look(Q, b, 'plot_got')], !!dry, calm - harvest(s), calm - harvest(a), nights(Q, a, 6).vars.wx_wet];
-    return [J(bill) === J([1, 2, 2, 3]) && J(crop) === J([4, 2, 2, 1]) && adj === 1 && J(g) === J([[34, 102, 4], [30, 4], false, 6, 0, false]), J([bill, crop, adj, g])];
+    return [J(bill) === J([1, 2, 2, 3]) && J(crop) === J([3, 1, 1, 1]) && adj === 1 && J(g) === J([[32, 96, 3], [40, 3], false, 8, 0, false]), J([bill, crop, adj, g])];
   });
   check('폭우 — 단단히 해 두면 피해가 없다. 야외 나들이와 데이트만 막히고 지붕 있는 곳은 간다', () => {
     const v = { fw_2: '비', ft_2: 15, wx_storm: 2, feed: 20, power: 60 }, hit = (difficulty, more = {}) => { const s = turn(LIVE, live({ ...v, difficulty, ...more }), { arm: ['sleep'] }).state, calm = turn(LIVE, live({ ...v, difficulty, wx_storm: 0 }), { arm: ['sleep'] }).state; return [s.vars.feed - calm.vars.feed, s.vars.power - calm.vars.power]; };

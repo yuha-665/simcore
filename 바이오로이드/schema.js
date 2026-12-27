@@ -33,7 +33,9 @@ const GOOD_ICON = { 우유: '🥛', 꿀: '🍯', 술: '🍶', 식수: '💧', �
 // ── 재료 · 요리 ── 밭 구획에 심는 것 셋 + 목장의 계란과 고기. 짝(재료 → 생산품)과 요리 표는 numbers.js
 const CROPS = { 콩: 'bean', 사탕무: 'beet', 채소: 'veg' }, LARDER = { ...CROPS, 계란: 'egg', 고기: 'meat' };
 const PLAIN = '사료', EMPTY = '비움', DISHES = Object.entries(T.dishes), COOK_DAYS = ['월', '화', '수', '목', '금', '토'];
-const PLOTS = T.field.plots.map((_, i) => `plot_${i + 1}`);
+const PLOTS = T.field.plots.map((_, i) => `plot_${i + 1}`), plotLv = (i) => T.field.open.findIndex((n) => n > i);   // plotLv = 그 구획이 열리는 밭 단계
+// 우리 — 목장 단계마다 하나. 무엇을 많이 거둘지 고른다(처음부터 있는 암탉 두 마리는 우리 밖)
+const PENS = T.ranch.pens.map((_, i) => `pen_${i + 1}`), PEN = ['계란', '반반', '고기'], PEN_ICON = ['🐔', '🦆', '🦃'];
 const JOBS = [...Object.keys(GOODS), '농장'];
 const REST_DAYS = { '0일': [], '1일': ['목'], '2일': ['수', '토'], '3일': ['화', '목', '토'] };
 const RESULTS = ['—', '특급', '상급', '보통', '하급', '불량'];
@@ -259,7 +261,8 @@ function buildSchema(people, pics) {
     enm('tank_pick', '배양조에 넣을 사람', people.map((p) => p.name), lead.name, Q1), enm('mix_pick', '넣을 배합', MIX.map((m) => m.name), MIX[0].name, Q1),
     // 자급 — 재료 칸, 밭 구획마다 작물, 월~토 식단(안 바꾸면 다음 주에도 그대로)
     ...Object.entries(LARDER).map(([k, id]) => int(id, k, T.field.start[k], 0, T.field.max, { format: '{v}개' })),
-    ...PLOTS.map((id, i) => enm(id, `밭 ${i + 1}구획`, [EMPTY, ...Object.keys(CROPS)], T.field.plots[i])),
+    ...PLOTS.map((id, i) => enm(id, `밭 ${i + 1}구획`, [EMPTY, ...Object.keys(CROPS)], T.field.plots[i])),   // 아직 안 열린 구획에도 심겨 있다 — 열리는 날부터 센다
+    ...PENS.map((id, i) => enm(id, T.ranch.pens[i], PEN, '반반')),
     ...COOK_DAYS.map((d, i) => enm(`menu_${i + 1}`, `${d}요일 요리`, [EMPTY, ...DISHES.map((x) => x[0])], ['콩 스튜', '콩 스튜', '사탕무 조림', '콩 스튜', '콩 스튜', '계란찜'][i])),   // 비운 날은 사료
     enm('ate', '지난 요리', ['—', PLAIN, ...DISHES.map((x) => x[0])], '—', Q1), int('meal', '방금 먹은 포만', 0, 0, 100, Q1),
     // 밀브룩 — 구역 단계, 쉬는 날 갈 곳(식단처럼 안 바꾸면 그대로), 가 본 곳('처음' 덤을 한 번만), 지난 나들이
@@ -353,12 +356,19 @@ function buildSchema(people, pics) {
     ...Object.entries(GOODS).map(([job, g]) => ({ id: `${g.v}_cap`, label: `${job} 용량`, expr: byLevel(T.goods[job].store, 'upg_store') })),
     // ── 자급 ── 이번 주 남은 날의 식단을 차례로 따져 재료가 어디서 떨어지는지 미리 본다. 농장 담당이 거둘 몫과 토요일 수확은 안 센다
     { id: 'dow', label: '요일 번호', expr: COOK_DAYS.reduceRight((rest, d, i) => `(weekday == ${Q(d)} ? ${i + 1} : ${rest})`, '0') },
-    ...Object.entries(CROPS).map(([k, id]) => ({ id: `${id}_plots`, label: `${k} 심은 구획`, expr: PLOTS.map((p) => `(${p} == ${Q(k)} ? 1 : 0)`).join(' + ') })),
+    { id: 'plots_open', label: '열린 구획', expr: byLevel(T.field.open, 'upg_field') },
+    // plots 심은 구획 · low 그 가운데 장마에 젖는 낮은 구획 · walk 오늘 농장 담당이 도는 구획(날마다 이어서 돌아 모든 구획에 고루 간다) · got 오는 토요일에 거둘 것
+    ...Object.entries(CROPS).flatMap(([k, id]) => {
+      const count = (list, more) => list.map((p, i) => `(${p} == ${Q(k)}${plotLv(i) ? ` and upg_field >= ${plotLv(i)}` : ''}${more ? ` and ${more(i)}` : ''} ? 1 : 0)`).join(' + ');
+      return [{ id: `${id}_plots`, label: `${k} 심은 구획`, expr: count(PLOTS) }, { id: `${id}_low`, label: `${k} 심은 낮은 구획`, expr: count(PLOTS.slice(0, T.field.low)) },
+        { id: `${id}_walk`, label: `농장 담당이 거둘 ${k}`, expr: count(PLOTS, (i) => `(${i} + plots_open * 6 - dow * ${T.farm.walk}) % plots_open < ${T.farm.walk}`) },
+        { id: `${id}_got`, label: `토요일에 거둘 ${k}`, expr: `${id}_plots * plot_grow - (wx_sat == "장마" ? ${id}_low : ${id}_plots) * (plot_grow - plot_got)` }];
+    }),
     { id: 'plot_grow', label: '구획마다 거둠', expr: byLevel(T.field.grow, 'upg_field'), format: '{v}개' },
-    { id: 'ranch_meat', label: '매주 고기', expr: byLevel(T.ranch.meat, 'upg_ranch'), format: '{v}개' },
-    { id: 'ranch_egg', label: '매주 계란', expr: byLevel(T.ranch.egg, 'upg_ranch'), format: '{v}개' },
+    ...[['meat', '고기', 0], ['egg', '계란', T.ranch.hen]].map(([id, k, base]) => ({ id: `ranch_${id}`, label: `매주 ${k}`, format: '{v}개',
+      expr: [base, ...PENS.map((p, i) => `(upg_ranch >= ${i + 1} ? (${p} == ${Q(k)} ? ${T.ranch.each} : (${p} == "반반" ? ${T.ranch.each / 2} : 0)) : 0)`)].join(' + ') })),
     { id: 'ranch_feed', label: '새 먹이', expr: byLevel(T.ranch.feed, 'upg_ranch'), format: '{v}포대' },
-    { id: 'ranch_name', label: '목장', expr: byLevel(T.ranch.names.map(Q), 'upg_ranch') },
+    { id: 'ranch_name', label: '목장', expr: byLevel(['암탉 두 마리', ...T.ranch.birds.map((_, i) => T.ranch.birds.slice(0, i + 1).join(' · '))].map(Q), 'upg_ranch') },
     ...COOK_DAYS.flatMap((_, i) => {
       const k = i + 1, menu = `menu_${k}`, had = (id) => (i ? `${id}_after_${i}` : id), need = (g) => byDish(menu, (d) => d.need[g] || 0);
       return [
@@ -495,8 +505,8 @@ function buildSchema(people, pics) {
         ];
       }),
       { set: 'feed', expr: `feed + (${did} == "농장" ? ${T.farm.feed} + (weather == "맑음" ? ${SKY.sunFeed} : 0) : 0)` },
-      // 농장 담당 — 구획마다 심은 것을 하나씩, 계란 하나, 목장을 지었으면 고기도
-      ...Object.values(CROPS).map((id) => ({ set: id, expr: `min(${id} + (${did} == "농장" ? ${id}_plots * ${T.farm.food} : 0), ${T.field.max})` })),
+      // 농장 담당 — 구획 셋을 돌며 심은 것을 하나씩, 계란 하나, 목장을 지었으면 고기도
+      ...Object.values(CROPS).map((id) => ({ set: id, expr: `min(${id} + (${did} == "농장" ? ${id}_walk * ${T.farm.food} : 0), ${T.field.max})` })),
       { set: 'egg', expr: `min(egg + (${did} == "농장" ? ${T.farm.egg} : 0), ${T.field.max})` },
       { set: 'meat', expr: `min(meat + (${did} == "농장" and upg_ranch > 0 ? ${T.farm.meat} : 0), ${T.field.max})` },
     ];
@@ -510,7 +520,7 @@ function buildSchema(people, pics) {
   ];
   // 토요일 밤 — 구획마다 거두고 목장에서 계란과 고기가 나온다. 일요일에 다음 주 식단을 짤 재료다
   const HARVEST = [
-    ...Object.values(CROPS).map((id) => ({ set: id, expr: `weekday == "토" ? min(${id} + ${id}_plots * plot_got * (fest and day_id == "seed" ? 2 : 1) + ${VISIT.bee(id)}, ${T.field.max}) : ${id}` })),
+    ...Object.values(CROPS).map((id) => ({ set: id, expr: `weekday == "토" ? min(${id} + ${id}_got * (fest and day_id == "seed" ? 2 : 1) + ${VISIT.bee(id)}, ${T.field.max}) : ${id}` })),
     ...['egg', 'meat'].map((id) => ({ set: id, expr: `weekday == "토" ? min(${id} + ranch_${id}, ${T.field.max}) : ${id}` })),
   ];
   // 뒤 반 — 먹고, 지치고, 마음이 움직인다. 없는 사람은 그대로 둔다
@@ -759,11 +769,13 @@ function buildSchema(people, pics) {
   }), board('', `<p>불량이 안 난 날 하루씩 쌓이고 안 내려간다. 상급 확률 ${SKILL.names.map((n, i) => `${n} +${pct(SKILL.hi[i])}`).join(' · ')}%p</p>`));
   const FIELD_TPL = boards(
     cols(
-      board('🧺 다음 토요일 수확', `<div class="sct-stats">${Object.entries(CROPS).map(([n, v]) => stat(n, `{${v}_plots > 0 ? "+" + (${v}_plots * plot_got + ${VISIT.bee(v)}) : "0"}`, `{${v}_plots > 0 ? "sct-c-ok" : "sct-c-dim"}`)).join('')}${stat('계란', '+{ranch_egg}', 'sct-c-ok')}${stat('고기', '{ranch_meat > 0 ? "+" + ranch_meat : "0"}', '{ranch_meat > 0 ? "sct-c-ok" : "sct-c-dim"}')}</div><p>농장 담당은 하루에 구획마다 하나와 계란 하나를 더 거두고 사료 ${T.farm.feed}포대를 얻는다{bee_on ? ". 🐝 밭가의 벌통 덕에 1구획에서 하나 더 — ${T.events.bees.until}월까지" : ""}</p>`),
+      board('🧺 다음 토요일 수확', `<div class="sct-stats">${Object.entries(CROPS).map(([n, v]) => stat(n, `{${v}_plots > 0 ? "+" + (${v}_got + ${VISIT.bee(v)}) : "0"}`, `{${v}_plots > 0 ? "sct-c-ok" : "sct-c-dim"}`)).join('')}${stat('계란', '+{ranch_egg}', 'sct-c-ok')}${stat('고기', '{ranch_meat > 0 ? "+" + ranch_meat : "0"}', '{ranch_meat > 0 ? "sct-c-ok" : "sct-c-dim"}')}</div><p>농장 담당은 하루에 구획 ${T.farm.walk === 3 ? '셋' : T.farm.walk + '곳'}을 돌며 하나씩, 계란도 하나 더 거두고 사료 ${T.farm.feed}포대를 얻는다{bee_on ? ". 🐝 밭가의 벌통 덕에 1구획에서 하나 더 — ${T.events.bees.until}월까지" : ""}</p>`),
       board('🥕 지금 있는 재료', `<div class="sct-stats">${Object.entries(LARDER).map(([n, v]) => stat(n, `{${v}}`)).join('')}</div><p>칸마다 ${T.field.max}개까지, 넘치면 버려진다</p>`),
-      board('🐔 목장', led('{ranch_name}', 'sct-c-warn') + '<p>매주 계란 {ranch_egg}개{upg_ranch > 0 ? " · 고기 " + ranch_meat + "개 · 먹이 사료 " + ranch_feed + "포대. 농장 담당이 있으면 고기도 하루 하나" : ". 고기는 🔧 시설에서 목장을 올리면 나온다"}</p>'),
+      board('🐔 목장', led('{ranch_name}', 'sct-c-warn') + '<p>매주 계란 {ranch_egg}개{upg_ranch > 0 ? " · 고기 " + ranch_meat + "개 · 먹이 사료 " + ranch_feed + "포대. 농장 담당이 있으면 고기도 하루 하나" : ". 고기는 🔧 시설에서 목장을 올려 우리를 지으면 나온다"}</p>'),
       board('🔗 재료와 생산품', `<p>${Object.entries(T.pair).map(([c, g]) => `${c} → ${g}`).join(' · ')}</p><p>한 끼에 차는 포만 — ${Object.entries(T.fill).map(([c, n]) => `${c} ${n}`).join(' · ')}</p>`)));
   // 📟 태블릿 (v1.31.0 nav: 'apps') — 탭 하나가 앱 하나. 모양은 skin.js
+  /** 시설을 올려야 열리는 칸 — 바로 다음 것만 잠긴 채 보이고, 열리면 say가 나온다 */
+  const grows = (lv, n, name, verb, list, say) => ({ showWhen: `${lv} >= ${n - 1}`, say: `{${lv} >= ${n} ? ${say} : "🔒 시설에서 ${name}을 ${n}단계로 올리면 ${verb}"}`, choices: Object.fromEntries(list.map((k) => [k, { when: `${lv} >= ${n}`, lock: `${name} ${n}단계부터` }])) });
   const info = (title, note, button) => ({ title, note, button });
   const works = [
     // [숫자표 이름, 변수, 아이콘, 설명]
@@ -771,8 +783,8 @@ function buildSchema(people, pics) {
     ['숙소', 'upg_quarters', '🛏️', `밤마다 컨디션 ${T.bed.slice(1).map((x) => '+' + x).join('/')}`],
     ['부엌', 'upg_kitchen', '🍳', '재료 두 가지 요리 → 세 가지 → 별미'],
     ['창고', 'upg_store', '📦', `용량 — ${Object.keys(GOODS).map((j) => `${j} ${T.goods[j].store.join('/')}`).join(' · ')}`],
-    ['밭', 'upg_field', '🌱', `구획마다 ${T.field.grow.join('/')}개`],
-    ['목장', 'upg_ranch', '🐔', `닭 → 오리 → 칠면조, 매주 계란 ${T.ranch.egg.join('/')} · 고기 ${T.ranch.meat.join('/')}개`],
+    ['밭', 'upg_field', '🌱', `구획 ${T.field.open.join('/')}개, 구획마다 ${T.field.grow.join('/')}개`],
+    ['목장', 'upg_ranch', '🐔', `${T.ranch.pens.join(' → ')}. 우리마다 매주 ${T.ranch.each}개 — 계란 · 반반 · 고기를 고른다`],
     ['보일러', 'upg_boiler', '🔥', `공과금의 연료비 하루 ${sayHard((h) => T.bill.heat.map((x) => Math.max(0, x + h.heat)).join(' → '))}cr`],
     ['욕실', 'upg_bath', '🛁', `일한 날 밤 기분 ${T.bath.slice(1).map((x) => '+' + x).join('/')}`],
     ['휴게실', 'upg_lounge', '🛋️', `대화한 날 기분 ${T.lounge.slice(1).map((x) => '+' + x).join('/')} 더`],
@@ -784,7 +796,8 @@ function buildSchema(people, pics) {
   ];
   const HOME = ['숙소', '부엌', '욕실', '휴게실', '차고'], byGroup = [...HOME.map((k) => works.find((w) => w[0] === k)), ...works.filter((w) => !HOME.includes(w[0]))], FULL = { 사무실: '관리 사무실' };   // 묶음 차례 — 생활 먼저
   // 산 것은 다음 입력의 [한 일]로 모델에게 간다 (v1.32.0 items[].inject)
-  const built = { upg_ranch: `목장에 {${byLevel(T.ranch.names.map((n) => Q(eul(n))), 'upg_ranch')}} 들였다`, upg_field: '밭을 손봐 넓혔다', upg_quarters: '숙소를 손봤다', upg_kitchen: '부엌을 손봐 새 요리를 할 수 있게 됐다', upg_store: '창고를 넓혔다', upg_boiler: '보일러를 손봐 연료비가 덜 든다', upg_refine: '정제실 설비를 올렸다',
+  const built = { upg_ranch: `목장에 {${byLevel(['""', ...T.ranch.pens.map((n, i) => Q(`${eul(n)} 새로 짓고 ${eul(T.ranch.birds[i])}`))], 'upg_ranch')}} 들였다`,
+    upg_field: `밭을 넓혀 {${byLevel(['""', ...T.field.open.slice(1).map((n, i) => Q(`${n}구획이 됐다 — 새 구획에는 ${eul(T.field.plots[n - 1])}`))], 'upg_field')}} 심었다`, upg_quarters: '숙소를 손봤다', upg_kitchen: '부엌을 손봐 새 요리를 할 수 있게 됐다', upg_store: '창고를 넓혔다', upg_boiler: '보일러를 손봐 연료비가 덜 든다', upg_refine: '정제실 설비를 올렸다',
     upg_bath: '욕실을 손봤다', upg_lounge: '휴게실을 꾸몄다', upg_garage: '낡은 픽업트럭을 손봤다', upg_made: '생산실의 병입 설비를 손봤다', upg_tank: '배양조를 손봤다', upg_office: '관리 사무실을 정리하고 장부를 새로 맞췄다', upg_dock: '하역장을 넓혀 사료를 싸게 들인다' };
   const zoneNote = (z) => `매주 {${z.v}_pay}cr{${z.v} < ${z.top} ? " → " + ${byHard((h) => byLevel(T.town[z.key].slice(1).concat(0).map((x) => Math.round(x * h.town)), z.v))} + "cr · 다음엔 " + ${byLevel(T.cost[z.key].map((_, i) => Q(opensAt(z.key, i + 1))).concat('""'), z.v)} : " · 다 지었다"}`;
   const tone7 = (k) => byTemp(`ft_${k}`, (b) => Q({ 폭염: 'hot', 더움: 'warm', 한파: 'cold', 추움: 'cool' }[b.name] || 'mild'));
@@ -850,8 +863,11 @@ function buildSchema(people, pics) {
         choices: Object.fromEntries(DISHES.map(([k, d]) => [k, { group: DISH_GROUP[d.lv], note: `{${Object.entries(GOODS).filter(([j]) => !(d.up[j] > 0)).map(([, g]) => `on_${g.v} == 0`).join(' and ')} and on_any > 0 ? "★ " : ""}${dishSay(d)}`, ...(d.lv ? { when: `upg_kitchen >= ${d.lv}`, lock: `부엌 Lv${d.lv}부터` } : {}) }])),
       },
       {
-        id: 'field', label: '밭·목장', icon: '🌱', sub: '토요일 밤에 구획마다 {plot_got}개{plot_got < plot_grow ? " (" + wx_sat + ")" : ""}', note: '구획마다 작물 하나. 다음 주 식단을 보고 미리 심는다.',
-        slots: PLOTS.map((id, i) => ({ var: id, label: `${i + 1}구획` })), template: FIELD_TPL,
+        id: 'field', label: '밭·목장', icon: '🌱', sub: `토요일 밤에 구획마다 {plot_grow}개{plot_got < plot_grow ? (wx_sat == "장마" ? " · 장마라 1~${T.field.low}구획은 " : " → 가뭄이라 ") + plot_got + "개" : ""}`, note: '구획마다 작물 하나, 우리마다 계란이나 고기. 다음 주 식단을 보고 미리 정한다.',
+        // 다음에 열릴 칸까지만 보인다 — 잠긴 칸의 고르는 단추는 skin.js가 감춘다
+        slots: [...PLOTS.map((id, i) => ({ var: id, label: `${i + 1}구획`, ...(plotLv(i) ? grows('upg_field', plotLv(i), '밭', '열린다', Object.keys(CROPS), '""') : { say: `{wx_sat == "장마" and plot_got < plot_grow ? "🌧️ 낮은 땅이라 이번 토요일은 " + plot_got + "개" : ""}` }) })),
+          ...PENS.map((id, i) => ({ var: id, label: `${PEN_ICON[i]} ${T.ranch.pens[i]}`, keep: true, ...grows('upg_ranch', i + 1, '목장', '생긴다', PEN, `(${id} == "반반" ? "매주 계란 ${T.ranch.each / 2}개 · 고기 ${T.ranch.each / 2}개" : "매주 " + ${id} + " ${T.ranch.each}개")`) }))],
+        template: FIELD_TPL,
       },
       {
         id: 'shop', label: '장터', icon: '🚚', badge: `${SUN} ? (order_left > 0 ? 1 : 0) + (dues > 0 ? 1 : 0) : (owed > 0 ? 1 : 0)`, sub: `{${SUN} ? "오늘 트럭이 와 있다" : "트럭은 일요일에 온다"}`,
@@ -990,7 +1006,7 @@ function buildSchema(people, pics) {
       '몸과 날씨: {sky_note}', WX.line,
       ...people.map(lineIf),
       `창고(팔 것): ${Object.entries(GOODS).map(([j, g]) => `${j} {${g.v}}${g.unit}`).join(' · ')} / 먹을 것: 사료 {feed}포대 · ${Object.entries(LARDER).map(([n, v]) => `${n} {${v}}`).join(' ')}{parcel != "" ? " / 오늘 아침 온 택배: " + parcel : ""}`,
-      `공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name} · 배양조 {grow_label}`,
+      `공장: 전력 {power}% · 탱크 {tank_temp}°C · 밭 {plots_open}구획 · 목장 {ranch_name} · 배양조 {grow_label}`,
       '장부: 소지금 {credits}cr · 빚 {debt_say}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? " · 공과금 고지서 " + owed + "cr" : ""} · 연체 {late}회{relief_owed > 0 ? " · 협동조합 외상 " + relief_owed + "cr" : ""}',
       '시세: {price_when} {market}{wx_price}{rumor_say} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}',
       DAYS.line,
@@ -1053,4 +1069,4 @@ function buildSchema(people, pics) {
   return S;
 }
 
-module.exports = { buildSchema, T, CROPS, LARDER, DISHES, PLAIN, EMPTY, MARKETS, MARKETS_BY, GOODS, JOBS, REST_DAYS, SKILL, MIX, ITEMS, BOOK, BILLS, LOCATION_BG, WEATHER_BG, INDOOR, ZONES, TRIPS };
+module.exports = { buildSchema, T, CROPS, LARDER, PLOTS, DISHES, PLAIN, EMPTY, MARKETS, MARKETS_BY, GOODS, JOBS, REST_DAYS, SKILL, MIX, ITEMS, BOOK, BILLS, LOCATION_BG, WEATHER_BG, INDOOR, ZONES, TRIPS };

@@ -48,7 +48,7 @@
 | `secret` | 🔒 비밀 | `docs/design-비밀.md` |
 | `checkpoint` | ⏪ 되감기 | `docs/design-조퇴악녀.md` |
 | `front` | 🎭 무대 뒤 | `docs/design-조퇴악녀.md` |
-| `gauge` | 사건 게이지 · 징조 |  |
+| `gauge` | 사건 게이지 · 징조 · 사건 줄기(v1.70.0) |  |
 | `sample` | 🎲 추첨 | `docs/design-추첨.md` |
 | `schedule` | 📅 주간 일정 · ⏩ 빨리 가기 | `docs/design-바이오로이드-타이쿤.md` |
 | `sheet` | 🪪 동적 시트 | `docs/design-동적-시트.md` |

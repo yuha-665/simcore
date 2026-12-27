@@ -46,7 +46,7 @@ AI 설정 탭은 규격 내보내기도 없어서
 
 ## 7. 엔진 예약 키를 스키마 변수처럼 다루는 것
 
-`time_epoch`·`scn_idx`·`scn_turns`·**`fight_max/gauge/round/foe/idle/check`**·**`sec_<id>`**(v1.10.0, 비밀의 열린 최고 단계)·**`fr_<id>`·`frs_<id>`**(v1.12, 무대 뒤의 시계와 열린 단계)·**`re_gauge`·`re_cool`·`re_next`**(v1.14, 사건 게이지·징조)·**`sim_profile`**(v1.24, 🔀 이 채팅의 판)는
+`time_epoch`·`scn_idx`·`scn_turns`·**`fight_max/gauge/round/foe/idle/check`**·**`sec_<id>`**(v1.10.0, 비밀의 열린 최고 단계)·**`fr_<id>`·`frs_<id>`**(v1.12, 무대 뒤의 시계와 열린 단계)·**`re_gauge`·`re_cool`·`re_next`**(v1.14, 사건 게이지·징조 — 줄기마다 `_<id>`가 붙은 것도, v1.70)·**`sim_profile`**(v1.24, 🔀 이 채팅의 판)는
 엔진이 `state.vars`에 직접 관리하는 키다 — 스키마 vars로 선언하거나 `updater.allow`에 넣으면 안 되고,
 검증이 이름 충돌을 오류로 잡는다. 노출 이름(date/clock/scn_act/scn_label/**fight_on**/deployed)은 makeLookup 위임.
 

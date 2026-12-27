@@ -335,4 +335,7 @@ function renameVar(src, oldId, newId) {
   return out + s.slice(last);
 }
 
-module.exports = { compile, evaluate, referencedVars, renameVar, ExprError, truthy, itemValue, itemExpiry, parse, evalAst }; // parse·evalAst: 진단의 AST 병목 (v1.14.16)
+/** 자리표시자의 조사 꼬리 (v1.70.0) — {who:이/가}. 값의 받침은 engine.josa가 본다 */
+const JOSA_RE = /^(.+?)\s*:\s*(이\/가|은\/는|을\/를|과\/와|으로\/로|아\/야)$/s;
+
+module.exports = { JOSA_RE, compile, evaluate, referencedVars, renameVar, ExprError, truthy, itemValue, itemExpiry, parse, evalAst }; // parse·evalAst: 진단의 AST 병목 (v1.14.16)

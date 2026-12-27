@@ -35,8 +35,8 @@ const PLAIN = {
   day: ['볼일이 있는 척 찾아왔지만 별일은 없다.', '지나가다 들렀다며 간식을 나눠 준다.'], night: ['잠이 안 온다며 방문 앞에 서 있다.', '할 말이 있다고 왔는데 좀처럼 꺼내지 못한다.'], morn: '먼저 깨어 곁에 있다.',
 };
 
-/** @param h { people, int, Q1, SUN, today(사람) → 오늘 일 식 } */
-function buildDate({ people, int, Q1, SUN }) {
+/** @param h { people, int, Q1, SUN, folk 식구 사이의 사건(folk.js) — 누구와 따로 만났는지를 거기서 읽는다 } */
+function buildDate({ people, int, Q1, SUN, folk }) {
   const out = (p) => ({ ...PLAIN, ...(p.out || {}) }), text = (id, label) => ({ id, label, type: 'text', init: '', ...Q1 }), bool = (id, label) => ({ id, label, type: 'bool', init: false, ...Q1 });
   const by = (x, rows, other) => rows.reduceRight((rest, [name, e]) => `(${x} == ${Q(name)} ? ${e} : ${rest})`, String(other)), who = (x, f, other = '""') => by(x, people.map((p) => [p.name, f(p)]), other), at = (x, f, other = '""') => by(x, PLACES.map((p) => [p.name, f(p)]), other);
   const well = (p) => `${p.id}_in and ${p.id}_down == 0 and not ${p.id}_tank`, off = (p) => `(today_${p.id} == "휴식" or holiday or ${SUN})`, close = (p) => `${p.id}_in and ${p.id}_bond >= ${D.from}`;
@@ -67,7 +67,7 @@ function buildDate({ people, int, Q1, SUN }) {
   const go = {
     id: 'date_go', label: '💐 데이트 떠나기', mode: 'oneshot', when: 'date_why == ""', inject: '[데이트] 두 사람이 방금 정제소를 나섰다 — 누구와 어디에 왔는지는 [데이트 중]에 적힌 대로다. 도착하는 장면부터 쓴다.',
     effects: [
-      ...each('int', (p) => `date_who == ${Q(p.name)}`, () => 'date_up'),
+      ...each('int', (p) => `date_who == ${Q(p.name)}`, () => 'date_up'), ...folk.onDate,
       { set: 'credits', expr: 'credits - date_cost' }, { set: 'wk_etc', expr: 'wk_etc - date_cost' },
       { set: 'date_on', expr: 'date_who' }, { set: 'date_day', expr: 'date_who' }, { set: 'date_spot', expr: 'date_at' }, { set: 'date_no', expr: 'rand(1, 3)' }, { set: 'date_new', expr: 'true' }, { set: 'dates', expr: 'dates + 1' },
       ...people.flatMap((p) => [{ set: `${p.id}_dated`, expr: `${p.id}_dated or date_who == ${Q(p.name)}` }, { set: `${p.id}_dates`, expr: `${p.id}_dates + (date_who == ${Q(p.name)} ? 1 : 0)` }]),
@@ -81,7 +81,7 @@ function buildDate({ people, int, Q1, SUN }) {
     when: `visit_kind == 2 and (${comes}) and (date_day == "" or date_day == visit_who) and (bond_ask == "" or bond_ask == visit_who) and hour >= 5`,   // 둘만의 장면을 걸어 뒀으면 다른 사람은 안 온다
     effects: [
       ...each('int', (p) => `visit_who == ${Q(p.name)}`, () => V.int[1]), ...each('mood', (p) => `visit_who == ${Q(p.name)}`, () => V.mood[1]),
-      { set: 'night_on', expr: 'visit_who' }, { set: 'night_no', expr: 'visit_no' }, { set: 'night_new', expr: 'true' }, { set: 'knocks', expr: 'knocks + 1' }, { set: 'visit_kind', expr: '0' }, { set: 'visit_who', expr: '""' }, { set: 'date_on', expr: '""' }, { set: 'cast_on', expr: 'false' },
+      { set: 'night_on', expr: 'visit_who' }, { set: 'night_no', expr: 'visit_no' }, { set: 'night_new', expr: 'true' }, { set: 'knocks', expr: 'knocks + 1' }, ...folk.onNight, { set: 'visit_kind', expr: '0' }, { set: 'visit_who', expr: '""' }, { set: 'date_on', expr: '""' }, { set: 'cast_on', expr: 'false' },
       { set: 'location', expr: '"숙소"' }, { set: 'skip_min', expr: `hour < ${V.hour} ? ${V.hour} * 60 - hour * 60 - minute : 0` },
     ],
     inject: '[아직 잠들지 않았다] 하루를 마치고 불을 끄려던 참에 누가 방문을 두드렸다. 오늘은 아직 안 끝났다 — 아침으로 넘기지 말고, 문을 두드리는 데서 시작해 그 밤의 장면을 쓴다.',

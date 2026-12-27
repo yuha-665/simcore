@@ -123,6 +123,8 @@ const schemaUnit = (path, id, value) => ({ key: schemaKey(path, id), kind: 'sche
 const idList = (x) => Array.isArray(x) && x.length > 0 && P.keyed(x);
 // 스키마에서 늘 id 목록인 자리 — 받는 봇의 그 목록이 비어 있어도 조각이 여기 다른 모양을 못 넣는다
 // map.sheets (v1.26.0) — 지도의 더한 장. 장 하나가 병합 단위 하나라, 제작자가 중층만 고친 다음 판을 내도 받는 사람이 고친 상층은 남는다
+/** 줄기 없이 사건만 옮겨 온 조각 (v1.70.0) — 받는 봇에 그 줄기가 없으면 본 줄기의 사건으로 둔다. 안 그러면 검사에서 막혀 못 넣는다 */
+const dropLostStreams = (s) => { const re = s?.rules?.randomEvents, have = new Set((Array.isArray(re?.streams) ? re.streams : []).map((x) => x?.id)); for (const e of (Array.isArray(re?.table) ? re.table : [])) if (e && e.stream != null && !have.has(e.stream)) delete e.stream; };
 const ID_LIST_PATHS = new Set(['vars', 'derived', 'checks', 'actions', 'directives', 'rules.events', 'rules.randomEvents.table', 'updater.allow', 'map.sheets']);
 
 /**
@@ -474,6 +476,7 @@ function planPiece({ char, data, base = null, choices = {}, fresh = false }) {
     try {
       P.shapeFill(out);
       if (out.rules.randomEvents.chancePerTurn === undefined) out.rules.randomEvents.chancePerTurn = 0; // 표만 남고 확률 잎이 지워진 경우
+      dropLostStreams(out);   // 받는 봇에 없는 줄기의 사건은 본 줄기로 (v1.70.0)
       if (!cSchema && !out.meta.name) out.meta.name = String(data.name || '조각');
       v = validateSchema(out);
     } catch (e) {
@@ -718,6 +721,7 @@ function buildPiece(char, picks, info) {
     filled.meta.name = name;
     // 랜덤 이벤트 항목만 실은 조각 — 발동 확률은 받는 봇의 것이라 안 싣는다. 재는 사본에만 기본값을 둔다
     if (filled.rules.randomEvents.chancePerTurn === undefined) filled.rules.randomEvents.chancePerTurn = 0;
+    dropLostStreams(filled);
     const v = validateSchema(filled);
     if (!v.ok) for (const e of v.errors) errors.push(`${e.path}: ${e.msg}`);
   }

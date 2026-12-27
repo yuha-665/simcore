@@ -1543,7 +1543,7 @@ function diagnose(schema, opts = {}) {
   // 렌더러(engine.renderTemplate)와 같은 문법으로 훑고, 그 안의 이름을 전부 노출로 친다.
   const inTmpl = new Set();
   for (const m of tmpl.matchAll(/\{([^{}]+)\}/g)) {
-    const t = m[1].trim().match(/^(.*?):(tags)(?::(.+))?$/);
+    const t = m[1].trim().match(/^(.*?):(tags)(?::(.+))?$/) || m[1].trim().match(/^(.+?)\s*:\s*([가-힣]+\/[가-힣]+)$/);   // {who:이/가} (v1.70.0)
     for (const id of ((t ? t[1] : m[1]).match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [])) inTmpl.add(id);
   }
   // 시간 진행 입구는 엔진이 소비 후 0으로 되돌리는 우편함이라 상태창에 늘 0으로만 뜬다 —

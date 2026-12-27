@@ -2052,6 +2052,254 @@
       "quiet": true
     },
     {
+      "id": "ev_a",
+      "label": "사건의 사람 1",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "ev_b",
+      "label": "사건의 사람 2",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "one_who",
+      "label": "오늘 일의 사람",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "ev_no",
+      "label": "사건의 갈래",
+      "type": "int",
+      "init": 1,
+      "min": 1,
+      "max": 6,
+      "quiet": true
+    },
+    {
+      "id": "kin_roll",
+      "label": "사람 뽑기",
+      "type": "int",
+      "init": 0,
+      "min": -99,
+      "max": 100,
+      "quiet": true
+    },
+    {
+      "id": "kin_news",
+      "label": "밤사이 식구 소식",
+      "type": "text",
+      "init": "",
+      "quiet": true,
+      "maxLength": 300
+    },
+    {
+      "id": "kin_tone",
+      "label": "사건의 결",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "fav_who",
+      "label": "요즘 따로 만난 사람",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "fav_at",
+      "label": "따로 만난 곳",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "fav_day",
+      "label": "따로 만난 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99999,
+      "quiet": true
+    },
+    {
+      "id": "pledge",
+      "label": "나들이를 약속한 사람",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "pledge_left",
+      "label": "약속이 남은 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
+      "quiet": true
+    },
+    {
+      "id": "pledge_no",
+      "label": "약속한 횟수",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "pledge_day",
+      "label": "약속을 지킨 나들이",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "pledges",
+      "label": "지킨 약속",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "duel_on",
+      "label": "등급 내기 중",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "duel_a",
+      "label": "내기하는 사람 1",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "duel_b",
+      "label": "내기하는 사람 2",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "duel_as",
+      "label": "내기 점수 합 1",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "duel_bs",
+      "label": "내기 점수 합 2",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "duel_ad",
+      "label": "내기한 날 1",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9,
+      "quiet": true
+    },
+    {
+      "id": "duel_bd",
+      "label": "내기한 날 2",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9,
+      "quiet": true
+    },
+    {
+      "id": "duel_won",
+      "label": "내기에서 이긴 사람",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "duel_ask",
+      "label": "부탁하는 사람",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "duels",
+      "label": "끝까지 본 내기",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "feud_a",
+      "label": "다툰 사람 1",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "feud_b",
+      "label": "다툰 사람 2",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "feud_left",
+      "label": "서먹한 밤",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9,
+      "quiet": true
+    },
+    {
+      "id": "feud_no",
+      "label": "다툰 횟수",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "peaces",
+      "label": "화해한 횟수",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "cookoffs",
+      "label": "심판한 요리 대결",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999,
+      "quiet": true
+    },
+    {
       "id": "bought",
       "label": "방금 산 개수",
       "type": "int",
@@ -2784,6 +3032,15 @@
       "quiet": true
     },
     {
+      "id": "a_lone",
+      "label": "아즈키 이야기 못 한 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
+      "quiet": true
+    },
+    {
       "id": "a_care",
       "label": "아즈키 오늘 돌봄",
       "type": "int",
@@ -3079,6 +3336,15 @@
       "init": 0,
       "min": 0,
       "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "b_lone",
+      "label": "카나타 이야기 못 한 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
       "quiet": true
     },
     {
@@ -3380,6 +3646,15 @@
       "quiet": true
     },
     {
+      "id": "c_lone",
+      "label": "아쿠아 이야기 못 한 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
+      "quiet": true
+    },
+    {
       "id": "c_care",
       "label": "아쿠아 오늘 돌봄",
       "type": "int",
@@ -3675,6 +3950,15 @@
       "init": 0,
       "min": 0,
       "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "d_lone",
+      "label": "초텐쨩 이야기 못 한 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
       "quiet": true
     },
     {
@@ -3976,6 +4260,15 @@
       "quiet": true
     },
     {
+      "id": "e_lone",
+      "label": "슈엔 이야기 못 한 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
+      "quiet": true
+    },
+    {
       "id": "e_care",
       "label": "슈엔 오늘 돌봄",
       "type": "int",
@@ -4271,6 +4564,15 @@
       "init": 0,
       "min": 0,
       "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "f_lone",
+      "label": "푸리나 이야기 못 한 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
       "quiet": true
     },
     {
@@ -4572,6 +4874,15 @@
       "quiet": true
     },
     {
+      "id": "g_lone",
+      "label": "반디 이야기 못 한 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
+      "quiet": true
+    },
+    {
       "id": "g_care",
       "label": "반디 오늘 돌봄",
       "type": "int",
@@ -4867,6 +5178,15 @@
       "init": 0,
       "min": 0,
       "max": 9999,
+      "quiet": true
+    },
+    {
+      "id": "h_lone",
+      "label": "카멜리아 이야기 못 한 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
       "quiet": true
     },
     {
@@ -8324,6 +8644,23 @@
       "id": "date_why",
       "label": "데이트를 못 가는 까닭",
       "expr": "date_who == \"비움\" ? \"누구와 갈지 고른다\" : (date_day != \"\" ? \"오늘은 이미 다녀왔다\" : (fest ? \"오늘은 다 같이 축제에 간다\" : (cast_on ? \"방송 중이다\" : (bond_ask != \"\" and bond_ask != date_who ? \"다음 입력은 \" + bond_ask + \"의 이야기다\" : (hour >= 20 or hour < 5 ? \"너무 늦었다 — 20시 전에 나선다\" : ((date_who == \"아즈키\" ? (not (a_in and a_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (a_in and a_down == 0 and not a_tank) ? \"쉬어야 한다\" : (a_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_a == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"카나타\" ? (not (b_in and b_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (b_in and b_down == 0 and not b_tank) ? \"쉬어야 한다\" : (b_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_b == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"아쿠아\" ? (not (c_in and c_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (c_in and c_down == 0 and not c_tank) ? \"쉬어야 한다\" : (c_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_c == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"초텐쨩\" ? (not (d_in and d_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (d_in and d_down == 0 and not d_tank) ? \"쉬어야 한다\" : (d_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_d == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"슈엔\" ? (not (e_in and e_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (e_in and e_down == 0 and not e_tank) ? \"쉬어야 한다\" : (e_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_e == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"푸리나\" ? (not (f_in and f_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (f_in and f_down == 0 and not f_tank) ? \"쉬어야 한다\" : (f_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_f == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"반디\" ? (not (g_in and g_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (g_in and g_down == 0 and not g_tank) ? \"쉬어야 한다\" : (g_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_g == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"카멜리아\" ? (not (h_in and h_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (h_in and h_down == 0 and not h_tank) ? \"쉬어야 한다\" : (h_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_h == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : \"\")))))))) != \"\" ? (date_who == \"아즈키\" ? (not (a_in and a_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (a_in and a_down == 0 and not a_tank) ? \"쉬어야 한다\" : (a_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"카나타\" ? (not (b_in and b_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (b_in and b_down == 0 and not b_tank) ? \"쉬어야 한다\" : (b_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"아쿠아\" ? (not (c_in and c_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (c_in and c_down == 0 and not c_tank) ? \"쉬어야 한다\" : (c_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"초텐쨩\" ? (not (d_in and d_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (d_in and d_down == 0 and not d_tank) ? \"쉬어야 한다\" : (d_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"슈엔\" ? (not (e_in and e_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (e_in and e_down == 0 and not e_tank) ? \"쉬어야 한다\" : (e_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"푸리나\" ? (not (f_in and f_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (f_in and f_down == 0 and not f_tank) ? \"쉬어야 한다\" : (f_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"반디\" ? (not (g_in and g_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (g_in and g_down == 0 and not g_tank) ? \"쉬어야 한다\" : (g_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"카멜리아\" ? (not (h_in and h_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (h_in and h_down == 0 and not h_tank) ? \"쉬어야 한다\" : (h_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : \"\")))))))) : (not date_open ? \"아직 열리지 않은 곳이다\" : (credits < date_cost ? \"돈이 모자란다\" : \"\"))))))))"
+    },
+    {
+      "id": "duel_an",
+      "label": "내기 점수 1",
+      "expr": "duel_ad > 0 ? round(duel_as / duel_ad) : 0",
+      "format": "{v}점"
+    },
+    {
+      "id": "duel_bn",
+      "label": "내기 점수 2",
+      "expr": "duel_bd > 0 ? round(duel_bs / duel_bd) : 0",
+      "format": "{v}점"
+    },
+    {
+      "id": "duel_say",
+      "label": "내기 점수판",
+      "expr": "duel_on ? duel_a + \" \" + (duel_ad > 0 ? duel_an + \"점\" : \"아직\") + \" · \" + duel_b + \" \" + (duel_bd > 0 ? duel_bn + \"점\" : \"아직\") : \"\""
     }
   ],
   "schedule": {
@@ -11749,6 +12086,98 @@
           "expr": "date_who == \"카멜리아\" ? min(100, h_int + date_up) : h_int"
         },
         {
+          "set": "pledge_day",
+          "expr": "pledge != \"\" and pledge == date_who"
+        },
+        {
+          "set": "a_int",
+          "expr": "(pledge_day) and (date_who == \"아즈키\") ? clamp(a_int + (4), 0, 100) : a_int"
+        },
+        {
+          "set": "b_int",
+          "expr": "(pledge_day) and (date_who == \"카나타\") ? clamp(b_int + (4), 0, 100) : b_int"
+        },
+        {
+          "set": "c_int",
+          "expr": "(pledge_day) and (date_who == \"아쿠아\") ? clamp(c_int + (4), 0, 100) : c_int"
+        },
+        {
+          "set": "d_int",
+          "expr": "(pledge_day) and (date_who == \"초텐쨩\") ? clamp(d_int + (4), 0, 100) : d_int"
+        },
+        {
+          "set": "e_int",
+          "expr": "(pledge_day) and (date_who == \"슈엔\") ? clamp(e_int + (4), 0, 100) : e_int"
+        },
+        {
+          "set": "f_int",
+          "expr": "(pledge_day) and (date_who == \"푸리나\") ? clamp(f_int + (4), 0, 100) : f_int"
+        },
+        {
+          "set": "g_int",
+          "expr": "(pledge_day) and (date_who == \"반디\") ? clamp(g_int + (4), 0, 100) : g_int"
+        },
+        {
+          "set": "h_int",
+          "expr": "(pledge_day) and (date_who == \"카멜리아\") ? clamp(h_int + (4), 0, 100) : h_int"
+        },
+        {
+          "set": "a_mood",
+          "expr": "(pledge_day) and (date_who == \"아즈키\") ? clamp(a_mood + (6), 0, 100) : a_mood"
+        },
+        {
+          "set": "b_mood",
+          "expr": "(pledge_day) and (date_who == \"카나타\") ? clamp(b_mood + (6), 0, 100) : b_mood"
+        },
+        {
+          "set": "c_mood",
+          "expr": "(pledge_day) and (date_who == \"아쿠아\") ? clamp(c_mood + (6), 0, 100) : c_mood"
+        },
+        {
+          "set": "d_mood",
+          "expr": "(pledge_day) and (date_who == \"초텐쨩\") ? clamp(d_mood + (6), 0, 100) : d_mood"
+        },
+        {
+          "set": "e_mood",
+          "expr": "(pledge_day) and (date_who == \"슈엔\") ? clamp(e_mood + (6), 0, 100) : e_mood"
+        },
+        {
+          "set": "f_mood",
+          "expr": "(pledge_day) and (date_who == \"푸리나\") ? clamp(f_mood + (6), 0, 100) : f_mood"
+        },
+        {
+          "set": "g_mood",
+          "expr": "(pledge_day) and (date_who == \"반디\") ? clamp(g_mood + (6), 0, 100) : g_mood"
+        },
+        {
+          "set": "h_mood",
+          "expr": "(pledge_day) and (date_who == \"카멜리아\") ? clamp(h_mood + (6), 0, 100) : h_mood"
+        },
+        {
+          "set": "pledges",
+          "expr": "pledges + (pledge_day ? 1 : 0)"
+        },
+        {
+          "set": "pledge",
+          "expr": "pledge_day ? \"\" : pledge"
+        },
+        {
+          "set": "pledge_left",
+          "expr": "pledge == \"\" ? 0 : pledge_left"
+        },
+        {
+          "set": "fav_who",
+          "expr": "date_who"
+        },
+        {
+          "set": "fav_at",
+          "expr": "date_at"
+        },
+        {
+          "set": "fav_day",
+          "expr": "elapsed"
+        },
+        {
           "set": "credits",
           "expr": "credits - date_cost"
         },
@@ -11942,6 +12371,18 @@
             {
               "set": "knocks",
               "expr": "knocks + 1"
+            },
+            {
+              "set": "fav_who",
+              "expr": "visit_who"
+            },
+            {
+              "set": "fav_at",
+              "expr": "\"\""
+            },
+            {
+              "set": "fav_day",
+              "expr": "elapsed"
             },
             {
               "set": "visit_kind",
@@ -13074,6 +13515,118 @@
           "expr": "weekday == \"토\" ? 0 : acc_heat"
         },
         {
+          "set": "a_lone",
+          "expr": "a_in and a_care == 0 and date_day != \"아즈키\" and night_on != \"아즈키\" ? min(99, a_lone + 1) : 0"
+        },
+        {
+          "set": "b_lone",
+          "expr": "b_in and b_care == 0 and date_day != \"카나타\" and night_on != \"카나타\" ? min(99, b_lone + 1) : 0"
+        },
+        {
+          "set": "c_lone",
+          "expr": "c_in and c_care == 0 and date_day != \"아쿠아\" and night_on != \"아쿠아\" ? min(99, c_lone + 1) : 0"
+        },
+        {
+          "set": "d_lone",
+          "expr": "d_in and d_care == 0 and date_day != \"초텐쨩\" and night_on != \"초텐쨩\" ? min(99, d_lone + 1) : 0"
+        },
+        {
+          "set": "e_lone",
+          "expr": "e_in and e_care == 0 and date_day != \"슈엔\" and night_on != \"슈엔\" ? min(99, e_lone + 1) : 0"
+        },
+        {
+          "set": "f_lone",
+          "expr": "f_in and f_care == 0 and date_day != \"푸리나\" and night_on != \"푸리나\" ? min(99, f_lone + 1) : 0"
+        },
+        {
+          "set": "g_lone",
+          "expr": "g_in and g_care == 0 and date_day != \"반디\" and night_on != \"반디\" ? min(99, g_lone + 1) : 0"
+        },
+        {
+          "set": "h_lone",
+          "expr": "h_in and h_care == 0 and date_day != \"카멜리아\" and night_on != \"카멜리아\" ? min(99, h_lone + 1) : 0"
+        },
+        {
+          "set": "duel_as",
+          "expr": "duel_on ? duel_as + (duel_a == \"아즈키\" ? (a_res == \"특급\" ? 100 : (a_res == \"상급\" ? 75 : (a_res == \"보통\" ? 50 : (a_res == \"하급\" ? 25 : 0)))) : (duel_a == \"카나타\" ? (b_res == \"특급\" ? 100 : (b_res == \"상급\" ? 75 : (b_res == \"보통\" ? 50 : (b_res == \"하급\" ? 25 : 0)))) : (duel_a == \"아쿠아\" ? (c_res == \"특급\" ? 100 : (c_res == \"상급\" ? 75 : (c_res == \"보통\" ? 50 : (c_res == \"하급\" ? 25 : 0)))) : (duel_a == \"초텐쨩\" ? (d_res == \"특급\" ? 100 : (d_res == \"상급\" ? 75 : (d_res == \"보통\" ? 50 : (d_res == \"하급\" ? 25 : 0)))) : (duel_a == \"슈엔\" ? (e_res == \"특급\" ? 100 : (e_res == \"상급\" ? 75 : (e_res == \"보통\" ? 50 : (e_res == \"하급\" ? 25 : 0)))) : (duel_a == \"푸리나\" ? (f_res == \"특급\" ? 100 : (f_res == \"상급\" ? 75 : (f_res == \"보통\" ? 50 : (f_res == \"하급\" ? 25 : 0)))) : (duel_a == \"반디\" ? (g_res == \"특급\" ? 100 : (g_res == \"상급\" ? 75 : (g_res == \"보통\" ? 50 : (g_res == \"하급\" ? 25 : 0)))) : (duel_a == \"카멜리아\" ? (h_res == \"특급\" ? 100 : (h_res == \"상급\" ? 75 : (h_res == \"보통\" ? 50 : (h_res == \"하급\" ? 25 : 0)))) : 0)))))))) : duel_as"
+        },
+        {
+          "set": "duel_ad",
+          "expr": "duel_on ? duel_ad + (duel_a == \"아즈키\" ? (a_res != \"—\" ? 1 : 0) : (duel_a == \"카나타\" ? (b_res != \"—\" ? 1 : 0) : (duel_a == \"아쿠아\" ? (c_res != \"—\" ? 1 : 0) : (duel_a == \"초텐쨩\" ? (d_res != \"—\" ? 1 : 0) : (duel_a == \"슈엔\" ? (e_res != \"—\" ? 1 : 0) : (duel_a == \"푸리나\" ? (f_res != \"—\" ? 1 : 0) : (duel_a == \"반디\" ? (g_res != \"—\" ? 1 : 0) : (duel_a == \"카멜리아\" ? (h_res != \"—\" ? 1 : 0) : 0)))))))) : duel_ad"
+        },
+        {
+          "set": "duel_bs",
+          "expr": "duel_on ? duel_bs + (duel_b == \"아즈키\" ? (a_res == \"특급\" ? 100 : (a_res == \"상급\" ? 75 : (a_res == \"보통\" ? 50 : (a_res == \"하급\" ? 25 : 0)))) : (duel_b == \"카나타\" ? (b_res == \"특급\" ? 100 : (b_res == \"상급\" ? 75 : (b_res == \"보통\" ? 50 : (b_res == \"하급\" ? 25 : 0)))) : (duel_b == \"아쿠아\" ? (c_res == \"특급\" ? 100 : (c_res == \"상급\" ? 75 : (c_res == \"보통\" ? 50 : (c_res == \"하급\" ? 25 : 0)))) : (duel_b == \"초텐쨩\" ? (d_res == \"특급\" ? 100 : (d_res == \"상급\" ? 75 : (d_res == \"보통\" ? 50 : (d_res == \"하급\" ? 25 : 0)))) : (duel_b == \"슈엔\" ? (e_res == \"특급\" ? 100 : (e_res == \"상급\" ? 75 : (e_res == \"보통\" ? 50 : (e_res == \"하급\" ? 25 : 0)))) : (duel_b == \"푸리나\" ? (f_res == \"특급\" ? 100 : (f_res == \"상급\" ? 75 : (f_res == \"보통\" ? 50 : (f_res == \"하급\" ? 25 : 0)))) : (duel_b == \"반디\" ? (g_res == \"특급\" ? 100 : (g_res == \"상급\" ? 75 : (g_res == \"보통\" ? 50 : (g_res == \"하급\" ? 25 : 0)))) : (duel_b == \"카멜리아\" ? (h_res == \"특급\" ? 100 : (h_res == \"상급\" ? 75 : (h_res == \"보통\" ? 50 : (h_res == \"하급\" ? 25 : 0)))) : 0)))))))) : duel_bs"
+        },
+        {
+          "set": "duel_bd",
+          "expr": "duel_on ? duel_bd + (duel_b == \"아즈키\" ? (a_res != \"—\" ? 1 : 0) : (duel_b == \"카나타\" ? (b_res != \"—\" ? 1 : 0) : (duel_b == \"아쿠아\" ? (c_res != \"—\" ? 1 : 0) : (duel_b == \"초텐쨩\" ? (d_res != \"—\" ? 1 : 0) : (duel_b == \"슈엔\" ? (e_res != \"—\" ? 1 : 0) : (duel_b == \"푸리나\" ? (f_res != \"—\" ? 1 : 0) : (duel_b == \"반디\" ? (g_res != \"—\" ? 1 : 0) : (duel_b == \"카멜리아\" ? (h_res != \"—\" ? 1 : 0) : 0)))))))) : duel_bd"
+        },
+        {
+          "set": "a_mood",
+          "expr": "duel_on and (duel_a == \"아즈키\" or duel_b == \"아즈키\") and a_res != \"—\" ? min(100, a_mood + 2) : a_mood"
+        },
+        {
+          "set": "a_cond",
+          "expr": "duel_on and (duel_a == \"아즈키\" or duel_b == \"아즈키\") and a_res != \"—\" ? max(1, a_cond - 2) : a_cond"
+        },
+        {
+          "set": "b_mood",
+          "expr": "duel_on and (duel_a == \"카나타\" or duel_b == \"카나타\") and b_res != \"—\" ? min(100, b_mood + 2) : b_mood"
+        },
+        {
+          "set": "b_cond",
+          "expr": "duel_on and (duel_a == \"카나타\" or duel_b == \"카나타\") and b_res != \"—\" ? max(1, b_cond - 2) : b_cond"
+        },
+        {
+          "set": "c_mood",
+          "expr": "duel_on and (duel_a == \"아쿠아\" or duel_b == \"아쿠아\") and c_res != \"—\" ? min(100, c_mood + 2) : c_mood"
+        },
+        {
+          "set": "c_cond",
+          "expr": "duel_on and (duel_a == \"아쿠아\" or duel_b == \"아쿠아\") and c_res != \"—\" ? max(1, c_cond - 2) : c_cond"
+        },
+        {
+          "set": "d_mood",
+          "expr": "duel_on and (duel_a == \"초텐쨩\" or duel_b == \"초텐쨩\") and d_res != \"—\" ? min(100, d_mood + 2) : d_mood"
+        },
+        {
+          "set": "d_cond",
+          "expr": "duel_on and (duel_a == \"초텐쨩\" or duel_b == \"초텐쨩\") and d_res != \"—\" ? max(1, d_cond - 2) : d_cond"
+        },
+        {
+          "set": "e_mood",
+          "expr": "duel_on and (duel_a == \"슈엔\" or duel_b == \"슈엔\") and e_res != \"—\" ? min(100, e_mood + 2) : e_mood"
+        },
+        {
+          "set": "e_cond",
+          "expr": "duel_on and (duel_a == \"슈엔\" or duel_b == \"슈엔\") and e_res != \"—\" ? max(1, e_cond - 2) : e_cond"
+        },
+        {
+          "set": "f_mood",
+          "expr": "duel_on and (duel_a == \"푸리나\" or duel_b == \"푸리나\") and f_res != \"—\" ? min(100, f_mood + 2) : f_mood"
+        },
+        {
+          "set": "f_cond",
+          "expr": "duel_on and (duel_a == \"푸리나\" or duel_b == \"푸리나\") and f_res != \"—\" ? max(1, f_cond - 2) : f_cond"
+        },
+        {
+          "set": "g_mood",
+          "expr": "duel_on and (duel_a == \"반디\" or duel_b == \"반디\") and g_res != \"—\" ? min(100, g_mood + 2) : g_mood"
+        },
+        {
+          "set": "g_cond",
+          "expr": "duel_on and (duel_a == \"반디\" or duel_b == \"반디\") and g_res != \"—\" ? max(1, g_cond - 2) : g_cond"
+        },
+        {
+          "set": "h_mood",
+          "expr": "duel_on and (duel_a == \"카멜리아\" or duel_b == \"카멜리아\") and h_res != \"—\" ? min(100, h_mood + 2) : h_mood"
+        },
+        {
+          "set": "h_cond",
+          "expr": "duel_on and (duel_a == \"카멜리아\" or duel_b == \"카멜리아\") and h_res != \"—\" ? max(1, h_cond - 2) : h_cond"
+        },
+        {
           "set": "a_sat",
           "expr": "a_in ? max(0, a_sat - (a_did == \"우유\" ? (difficulty == \"평화\" ? 18 : (difficulty == \"하드코어\" or difficulty == \"지옥\" ? 28 : 25)) : (a_did == \"꿀\" ? (difficulty == \"평화\" ? 15 : (difficulty == \"하드코어\" or difficulty == \"지옥\" ? 24 : 22)) : (a_did == \"술\" ? (difficulty == \"평화\" ? 18 : (difficulty == \"하드코어\" or difficulty == \"지옥\" ? 28 : 25)) : (a_did == \"식수\" ? (difficulty == \"평화\" ? 12 : (difficulty == \"하드코어\" or difficulty == \"지옥\" ? 19 : 17)) : (a_did == \"연료\" ? (difficulty == \"평화\" ? 20 : (difficulty == \"하드코어\" or difficulty == \"지옥\" ? 31 : 28)) : (a_did == \"농장\" ? 15 : 8))))))) : a_sat"
         },
@@ -13604,6 +14157,186 @@
         {
           "set": "visit_who",
           "expr": "visit_kind > 0 and visit_who == \"\" and visit_roll == 0 and (h_in and h_down == 0 and not h_tank and h_bond >= (visit_kind == 2 ? 3 : 1)) ? \"카멜리아\" : visit_who"
+        },
+        {
+          "set": "kin_news",
+          "expr": "\"\""
+        },
+        {
+          "set": "duel_won",
+          "expr": "\"\""
+        },
+        {
+          "set": "pledge_day",
+          "expr": "false"
+        },
+        {
+          "set": "duel_won",
+          "expr": "duel_on and weekday == \"토\" ? (duel_an == duel_bn ? \"비김\" : (duel_an > duel_bn ? duel_a : duel_b)) : duel_won"
+        },
+        {
+          "set": "duels",
+          "expr": "duels + (duel_on and weekday == \"토\" ? 1 : 0)"
+        },
+        {
+          "set": "a_mood",
+          "expr": "(duel_on and weekday == \"토\" and duel_won == \"비김\") and (duel_a == \"아즈키\" or duel_b == \"아즈키\") ? clamp(a_mood + (4), 0, 100) : a_mood"
+        },
+        {
+          "set": "b_mood",
+          "expr": "(duel_on and weekday == \"토\" and duel_won == \"비김\") and (duel_a == \"카나타\" or duel_b == \"카나타\") ? clamp(b_mood + (4), 0, 100) : b_mood"
+        },
+        {
+          "set": "c_mood",
+          "expr": "(duel_on and weekday == \"토\" and duel_won == \"비김\") and (duel_a == \"아쿠아\" or duel_b == \"아쿠아\") ? clamp(c_mood + (4), 0, 100) : c_mood"
+        },
+        {
+          "set": "d_mood",
+          "expr": "(duel_on and weekday == \"토\" and duel_won == \"비김\") and (duel_a == \"초텐쨩\" or duel_b == \"초텐쨩\") ? clamp(d_mood + (4), 0, 100) : d_mood"
+        },
+        {
+          "set": "e_mood",
+          "expr": "(duel_on and weekday == \"토\" and duel_won == \"비김\") and (duel_a == \"슈엔\" or duel_b == \"슈엔\") ? clamp(e_mood + (4), 0, 100) : e_mood"
+        },
+        {
+          "set": "f_mood",
+          "expr": "(duel_on and weekday == \"토\" and duel_won == \"비김\") and (duel_a == \"푸리나\" or duel_b == \"푸리나\") ? clamp(f_mood + (4), 0, 100) : f_mood"
+        },
+        {
+          "set": "g_mood",
+          "expr": "(duel_on and weekday == \"토\" and duel_won == \"비김\") and (duel_a == \"반디\" or duel_b == \"반디\") ? clamp(g_mood + (4), 0, 100) : g_mood"
+        },
+        {
+          "set": "h_mood",
+          "expr": "(duel_on and weekday == \"토\" and duel_won == \"비김\") and (duel_a == \"카멜리아\" or duel_b == \"카멜리아\") ? clamp(h_mood + (4), 0, 100) : h_mood"
+        },
+        {
+          "set": "kin_news",
+          "expr": "duel_on and weekday == \"토\" ? kin_news + \"등급 내기가 끝났다(만든 것의 등급을 겨뤘다) — \" + duel_a + \" \" + duel_an + \"점, \" + duel_b + \" \" + duel_bn + \"점. \" + (duel_won == \"비김\" ? \"승부가 안 났다. \" : \"이긴 사람은 \" + duel_won + \". \") : kin_news"
+        },
+        {
+          "set": "duel_on",
+          "expr": "duel_on and not (weekday == \"토\")"
+        },
+        {
+          "set": "a_mood",
+          "expr": "(feud_left > 0) and (feud_a == \"아즈키\" or feud_b == \"아즈키\") ? clamp(a_mood + (feud_left == 1 ? 14 : 0 - 2), 0, 100) : a_mood"
+        },
+        {
+          "set": "b_mood",
+          "expr": "(feud_left > 0) and (feud_a == \"카나타\" or feud_b == \"카나타\") ? clamp(b_mood + (feud_left == 1 ? 14 : 0 - 2), 0, 100) : b_mood"
+        },
+        {
+          "set": "c_mood",
+          "expr": "(feud_left > 0) and (feud_a == \"아쿠아\" or feud_b == \"아쿠아\") ? clamp(c_mood + (feud_left == 1 ? 14 : 0 - 2), 0, 100) : c_mood"
+        },
+        {
+          "set": "d_mood",
+          "expr": "(feud_left > 0) and (feud_a == \"초텐쨩\" or feud_b == \"초텐쨩\") ? clamp(d_mood + (feud_left == 1 ? 14 : 0 - 2), 0, 100) : d_mood"
+        },
+        {
+          "set": "e_mood",
+          "expr": "(feud_left > 0) and (feud_a == \"슈엔\" or feud_b == \"슈엔\") ? clamp(e_mood + (feud_left == 1 ? 14 : 0 - 2), 0, 100) : e_mood"
+        },
+        {
+          "set": "f_mood",
+          "expr": "(feud_left > 0) and (feud_a == \"푸리나\" or feud_b == \"푸리나\") ? clamp(f_mood + (feud_left == 1 ? 14 : 0 - 2), 0, 100) : f_mood"
+        },
+        {
+          "set": "g_mood",
+          "expr": "(feud_left > 0) and (feud_a == \"반디\" or feud_b == \"반디\") ? clamp(g_mood + (feud_left == 1 ? 14 : 0 - 2), 0, 100) : g_mood"
+        },
+        {
+          "set": "h_mood",
+          "expr": "(feud_left > 0) and (feud_a == \"카멜리아\" or feud_b == \"카멜리아\") ? clamp(h_mood + (feud_left == 1 ? 14 : 0 - 2), 0, 100) : h_mood"
+        },
+        {
+          "set": "kin_news",
+          "expr": "feud_left == 1 ? kin_news + \"다퉜던 \" + feud_a + \" · \" + feud_b + \" — 밤사이 둘이서 풀었다. \" : kin_news"
+        },
+        {
+          "set": "peaces",
+          "expr": "peaces + (feud_left == 1 ? 1 : 0)"
+        },
+        {
+          "set": "feud_left",
+          "expr": "max(0, feud_left - 1)"
+        },
+        {
+          "set": "pledge_left",
+          "expr": "max(0, pledge_left - 1)"
+        },
+        {
+          "set": "a_mood",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"아즈키\") ? clamp(a_mood + (-12), 0, 100) : a_mood"
+        },
+        {
+          "set": "b_mood",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"카나타\") ? clamp(b_mood + (-12), 0, 100) : b_mood"
+        },
+        {
+          "set": "c_mood",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"아쿠아\") ? clamp(c_mood + (-12), 0, 100) : c_mood"
+        },
+        {
+          "set": "d_mood",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"초텐쨩\") ? clamp(d_mood + (-12), 0, 100) : d_mood"
+        },
+        {
+          "set": "e_mood",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"슈엔\") ? clamp(e_mood + (-12), 0, 100) : e_mood"
+        },
+        {
+          "set": "f_mood",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"푸리나\") ? clamp(f_mood + (-12), 0, 100) : f_mood"
+        },
+        {
+          "set": "g_mood",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"반디\") ? clamp(g_mood + (-12), 0, 100) : g_mood"
+        },
+        {
+          "set": "h_mood",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"카멜리아\") ? clamp(h_mood + (-12), 0, 100) : h_mood"
+        },
+        {
+          "set": "a_int",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"아즈키\") ? clamp(a_int + (-3), 0, 100) : a_int"
+        },
+        {
+          "set": "b_int",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"카나타\") ? clamp(b_int + (-3), 0, 100) : b_int"
+        },
+        {
+          "set": "c_int",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"아쿠아\") ? clamp(c_int + (-3), 0, 100) : c_int"
+        },
+        {
+          "set": "d_int",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"초텐쨩\") ? clamp(d_int + (-3), 0, 100) : d_int"
+        },
+        {
+          "set": "e_int",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"슈엔\") ? clamp(e_int + (-3), 0, 100) : e_int"
+        },
+        {
+          "set": "f_int",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"푸리나\") ? clamp(f_int + (-3), 0, 100) : f_int"
+        },
+        {
+          "set": "g_int",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"반디\") ? clamp(g_int + (-3), 0, 100) : g_int"
+        },
+        {
+          "set": "h_int",
+          "expr": "(pledge != \"\" and pledge_left == 0) and (pledge == \"카멜리아\") ? clamp(h_int + (-3), 0, 100) : h_int"
+        },
+        {
+          "set": "kin_news",
+          "expr": "pledge != \"\" and pledge_left == 0 ? kin_news + \"매니저가 나들이 약속을 못 지켰다 — 기다리던 사람은 \" + pledge + \". \" : kin_news"
+        },
+        {
+          "set": "pledge",
+          "expr": "pledge != \"\" and pledge_left == 0 ? \"\" : pledge"
         },
         {
           "set": "been_overlook",
@@ -14343,7 +15076,7 @@
           "밝게 떠들지만 제 이야기가 나오면 농담으로 넘긴다. 무거운 짐은 끝까지 혼자 든다",
           "속사포로 하루를 보고하고, 놀리면 그 자리에서 조목조목 따진다",
           "콧노래를 들려준다. 혼자 못 하겠는 일은 도와 달라고 말하기 시작한다",
-          "평소처럼 떠들다 매니저가 가까이 오면 말이 뚝 끊긴다. 손에 든 것이 있으면 꼭 하나 부순다",
+          "평소처럼 떠들다 매니저가 가까이 오면 말이 뚝 끊긴다. 손에 힘이 들어가 어쩌다 한 번은 물건을 망가뜨린다",
           "둘만 있으면 목소리가 낮고 또렷하다. 좋아한다는 말을 돌려 하지 않고, 등 뒤는 제가 지킨다고 한다"
         ],
         "scenes": [
@@ -15008,6 +15741,43 @@
         "tier": "silver",
         "group": "식구",
         "when": "knocks >= 1"
+      },
+      {
+        "id": "peace",
+        "name": "나란히 앉은 둘",
+        "desc": "다툰 두 사람이 화해했다",
+        "icon": "🕊️",
+        "tier": "bronze",
+        "group": "식구",
+        "when": "peaces >= 1"
+      },
+      {
+        "id": "taster",
+        "name": "첫 숟가락",
+        "desc": "요리 대결의 심판을 봤다",
+        "icon": "🍽️",
+        "tier": "bronze",
+        "group": "식구",
+        "when": "cookoffs >= 1"
+      },
+      {
+        "id": "umpire",
+        "name": "공정한 심판",
+        "desc": "등급 내기를 세 번 끝까지 지켜봤다",
+        "icon": "⚖️",
+        "tier": "silver",
+        "group": "식구",
+        "have": "duels",
+        "need": "3"
+      },
+      {
+        "id": "promise",
+        "name": "손가락 걸고",
+        "desc": "약속한 나들이를 지켰다",
+        "icon": "🤙",
+        "tier": "silver",
+        "group": "식구",
+        "when": "pledges >= 1"
       },
       {
         "id": "close_one",
@@ -15688,6 +16458,57 @@
         }
       },
       {
+        "id": "duel",
+        "look": "receipt",
+        "after": [
+          "sleep"
+        ],
+        "when": "was_duel_on and not duel_on",
+        "title": "등급 내기",
+        "sub": "{was_month}월 {was_dom}일 마감",
+        "bars": [
+          {
+            "label": "{duel_a}",
+            "have": "duel_an",
+            "show": "{duel_an}점",
+            "when": "duel_an <= duel_bn"
+          },
+          {
+            "label": "{duel_b}",
+            "have": "duel_bn",
+            "show": "{duel_bn}점",
+            "when": "duel_an <= duel_bn"
+          },
+          {
+            "label": "{duel_b}",
+            "have": "duel_bn",
+            "show": "{duel_bn}점",
+            "when": "duel_an > duel_bn"
+          },
+          {
+            "label": "{duel_a}",
+            "have": "duel_an",
+            "show": "{duel_an}점",
+            "when": "duel_an > duel_bn"
+          }
+        ],
+        "total": {
+          "label": "{duel_won == \"비김\" ? \"결과\" : \"이긴 사람\"}",
+          "value": "{duel_won}"
+        },
+        "stamp": [
+          {
+            "when": "duel_won == \"비김\"",
+            "text": "무승부",
+            "tone": "blue"
+          },
+          {
+            "text": "결판"
+          }
+        ],
+        "note": "심판 — 매니저"
+      },
+      {
         "id": "date_photo",
         "look": "photo",
         "after": [
@@ -16002,6 +16823,24 @@
           "text": "💞 {bond_ready} — 할 이야기가 있는 눈치다",
           "tab": "bonds",
           "tone": "ok"
+        },
+        {
+          "when": "pledge != \"\" and date_day == \"\"",
+          "text": "🤙 {pledge:과/와} 약속한 나들이 — {pledge_left}일 남았다",
+          "tab": "trip",
+          "tone": "ok"
+        },
+        {
+          "when": "duel_on",
+          "text": "⚖️ 등급 내기 — {duel_say}, 토요일까지",
+          "tab": "crew",
+          "tone": "ok"
+        },
+        {
+          "when": "feud_left > 0",
+          "text": "🌧️ {feud_a:과/와} {feud_b:이/가} 서먹하다 — 며칠 두면 풀린다",
+          "tab": "bonds",
+          "tone": "warn"
         },
         {
           "when": "date_free != \"\" and date_day == \"\" and hour < 20 and hour >= 5 and not fest",
@@ -18656,6 +19495,126 @@
         "text": "{(h_bond == 0 ? \"심심해. 지금 네 뒤에 있을지도 몰라. …확인하러 와.\" : (h_bond == 1 ? \"볕 좋은 자리 찾았어. 하나 비워 뒀으니까 와서 누워.\" : (h_bond == 2 ? \"오늘은 놀래 주러 안 갈 거야. 네가 와. 이유는 와서 맞혀 봐.\" : \"줄 게 있어. 돌려받진 않을 거야. 그래도 올래?\")))}"
       },
       {
+        "id": "a_sulk",
+        "room": "a",
+        "when": "feud_left > 0 and (feud_a == \"아즈키\" or feud_b == \"아즈키\")",
+        "key": "feud_no",
+        "text": "매니저님, {(feud_a == \"아즈키\" ? feud_b : feud_a)} 씨와는 오늘 업무 이야기만 하겠습니다. …제가 먼저 사과하는 게 맞을까요?"
+      },
+      {
+        "id": "a_vow",
+        "room": "a",
+        "when": "pledge == \"아즈키\" and pledge_left > 0 and pledge_left <= 3",
+        "key": "pledge_no",
+        "go": "trip",
+        "text": "매니저님, 일정표에 같이 가기로 한 날이 아직 비어 있어요. 제가 적어 두어도 될까요?"
+      },
+      {
+        "id": "b_sulk",
+        "room": "b",
+        "when": "feud_left > 0 and (feud_a == \"카나타\" or feud_b == \"카나타\")",
+        "key": "feud_no",
+        "text": "{(feud_a == \"카나타\" ? feud_b : feud_a)} 얘기는 오늘 금지예요! 금지! …근데 지금 뭐 하고 있대요?"
+      },
+      {
+        "id": "b_vow",
+        "room": "b",
+        "when": "pledge == \"카나타\" and pledge_left > 0 and pledge_left <= 3",
+        "key": "pledge_no",
+        "go": "trip",
+        "text": "매니저! 우리 놀러 가기로 한 거, 설마 까먹은 거 아니죠?! 저 벌써 가방 쌌는데!"
+      },
+      {
+        "id": "c_sulk",
+        "room": "c",
+        "when": "feud_left > 0 and (feud_a == \"아쿠아\" or feud_b == \"아쿠아\")",
+        "key": "feud_no",
+        "text": "나 {(feud_a == \"아쿠아\" ? feud_b : feud_a)}하고 말 안 해! 매니저는 내 편이지? 내 편이라고 말해!"
+      },
+      {
+        "id": "c_vow",
+        "room": "c",
+        "when": "pledge == \"아쿠아\" and pledge_left > 0 and pledge_left <= 3",
+        "key": "pledge_no",
+        "go": "trip",
+        "text": "나랑 놀러 간다며! 언제! 오늘? 내일? 답 안 하면 계속 보낼 거야!"
+      },
+      {
+        "id": "d_sulk",
+        "room": "d",
+        "when": "feud_left > 0 and (feud_a == \"초텐쨩\" or feud_b == \"초텐쨩\")",
+        "key": "feud_no",
+        "text": "{(feud_a == \"초텐쨩\" ? feud_b : feud_a):이/가} 먼저 사과하면 받아 줄 건데. …먼저 안 하면 어떡하지. 나 지금 좀 불안해."
+      },
+      {
+        "id": "d_vow",
+        "room": "d",
+        "when": "pledge == \"초텐쨩\" and pledge_left > 0 and pledge_left <= 3",
+        "key": "pledge_no",
+        "go": "trip",
+        "text": "약속했잖아. 둘이 간다고. 나 기다리는 거 진짜 못하는 거 알면서."
+      },
+      {
+        "id": "e_sulk",
+        "room": "e",
+        "when": "feud_left > 0 and (feud_a == \"슈엔\" or feud_b == \"슈엔\")",
+        "key": "feud_no",
+        "text": "{(feud_a == \"슈엔\" ? feud_b : feud_a)} 그게 먼저 시작했어! 내가 틀린 말 했어?! …심하긴 했나."
+      },
+      {
+        "id": "e_vow",
+        "room": "e",
+        "when": "pledge == \"슈엔\" and pledge_left > 0 and pledge_left <= 3",
+        "key": "pledge_no",
+        "go": "trip",
+        "text": "야. 같이 간다던 거, 설비 시찰이니까 일정 잡아. 안 잡으면 내가 잡는다?"
+      },
+      {
+        "id": "f_sulk",
+        "room": "f",
+        "when": "feud_left > 0 and (feud_a == \"푸리나\" or feud_b == \"푸리나\")",
+        "key": "feud_no",
+        "text": "{(feud_a == \"푸리나\" ? feud_b : feud_a):과/와}의 장면은 오늘 휴연이야. 사과 대사를 고치는 중이거든. …벌써 몇 번째인지 몰라."
+      },
+      {
+        "id": "f_vow",
+        "room": "f",
+        "when": "pledge == \"푸리나\" and pledge_left > 0 and pledge_left <= 3",
+        "key": "pledge_no",
+        "go": "trip",
+        "text": "관객석을 비워 둔 지 꽤 됐는데, 우리 둘의 나들이는 언제 막이 오르지?"
+      },
+      {
+        "id": "g_sulk",
+        "room": "g",
+        "when": "feud_left > 0 and (feud_a == \"반디\" or feud_b == \"반디\")",
+        "key": "feud_no",
+        "text": "{(feud_a == \"반디\" ? feud_b : feud_a)}한테 심하게 말했나 봐. 사과하고 싶은데 말이 잘 안 나와."
+      },
+      {
+        "id": "g_vow",
+        "room": "g",
+        "when": "pledge == \"반디\" and pledge_left > 0 and pledge_left <= 3",
+        "key": "pledge_no",
+        "go": "trip",
+        "text": "전에 한 약속, 수첩에 적어 뒀어. 재촉하는 건 아니야. …조금은 맞을지도."
+      },
+      {
+        "id": "h_sulk",
+        "room": "h",
+        "when": "feud_left > 0 and (feud_a == \"카멜리아\" or feud_b == \"카멜리아\")",
+        "key": "feud_no",
+        "text": "{(feud_a == \"카멜리아\" ? feud_b : feud_a)}? 누구더라. 후훗, 농담이야. 반쯤은."
+      },
+      {
+        "id": "h_vow",
+        "room": "h",
+        "when": "pledge == \"카멜리아\" and pledge_left > 0 and pledge_left <= 3",
+        "key": "pledge_no",
+        "go": "trip",
+        "text": "둘이서 가기로 했지. 잊어버렸다면 오늘 밤 네 방에서 기다릴 거야."
+      },
+      {
         "id": "market",
         "room": "coop",
         "when": "market_next != \"—\"",
@@ -19575,14 +20534,33 @@
       {
         "list": "plans",
         "expire": "elapsed"
+      },
+      {
+        "set": "kin_news",
+        "expr": "\"\""
+      },
+      {
+        "set": "kin_tone",
+        "expr": "\"\""
       }
     ],
     "randomEvents": {
       "gauge": {
-        "perDay": "(difficulty == \"평화\" ? 12 : (difficulty == \"지옥\" ? 20 : 15))",
+        "perDay": "(difficulty == \"평화\" ? 10 : (difficulty == \"지옥\" ? 17 : 12))",
         "jitter": 0.5,
         "cooldown": 2
       },
+      "streams": [
+        {
+          "id": "folk",
+          "label": "식구 사이의 일",
+          "perDay": 7,
+          "cooldown": 3,
+          "jitter": 0.5,
+          "ff": false
+        }
+      ],
+      "gap": 2,
       "table": [
         {
           "id": "boiler_heat",
@@ -19620,113 +20598,43 @@
           "id": "tank_alert",
           "weight": 2,
           "cooldown": 18,
-          "when": "(start_who == \"아즈키\") and day_id == \"\"",
           "omen": "배양조 모니터의 그래프가 가끔 튄다.",
-          "notify": "배양조 모니터에 이상 신호가 떴다 — 아즈키가 하루 종일 기운이 없었다.",
+          "notify": "배양조 모니터에 이상 신호가 떴다 — {start_who:이/가} 하루 종일 기운이 없었다.",
           "effects": [
             {
               "set": "a_cond",
-              "expr": "max(a_cond - 8, 0)"
-            }
-          ]
-        },
-        {
-          "id": "b_tank_alert",
-          "weight": 2,
-          "cooldown": 18,
-          "when": "(start_who == \"카나타\") and day_id == \"\"",
-          "omen": "배양조 모니터의 그래프가 가끔 튄다.",
-          "notify": "배양조 모니터에 이상 신호가 떴다 — 카나타가 하루 종일 기운이 없었다.",
-          "effects": [
+              "expr": "start_who == \"아즈키\" ? max(a_cond - 8, 0) : a_cond"
+            },
             {
               "set": "b_cond",
-              "expr": "max(b_cond - 8, 0)"
-            }
-          ]
-        },
-        {
-          "id": "c_tank_alert",
-          "weight": 2,
-          "cooldown": 18,
-          "when": "(start_who == \"아쿠아\") and day_id == \"\"",
-          "omen": "배양조 모니터의 그래프가 가끔 튄다.",
-          "notify": "배양조 모니터에 이상 신호가 떴다 — 아쿠아가 하루 종일 기운이 없었다.",
-          "effects": [
+              "expr": "start_who == \"카나타\" ? max(b_cond - 8, 0) : b_cond"
+            },
             {
               "set": "c_cond",
-              "expr": "max(c_cond - 8, 0)"
-            }
-          ]
-        },
-        {
-          "id": "d_tank_alert",
-          "weight": 2,
-          "cooldown": 18,
-          "when": "(start_who == \"초텐쨩\") and day_id == \"\"",
-          "omen": "배양조 모니터의 그래프가 가끔 튄다.",
-          "notify": "배양조 모니터에 이상 신호가 떴다 — 초텐쨩이 하루 종일 기운이 없었다.",
-          "effects": [
+              "expr": "start_who == \"아쿠아\" ? max(c_cond - 8, 0) : c_cond"
+            },
             {
               "set": "d_cond",
-              "expr": "max(d_cond - 8, 0)"
-            }
-          ]
-        },
-        {
-          "id": "e_tank_alert",
-          "weight": 2,
-          "cooldown": 18,
-          "when": "(start_who == \"슈엔\") and day_id == \"\"",
-          "omen": "배양조 모니터의 그래프가 가끔 튄다.",
-          "notify": "배양조 모니터에 이상 신호가 떴다 — 슈엔이 하루 종일 기운이 없었다.",
-          "effects": [
+              "expr": "start_who == \"초텐쨩\" ? max(d_cond - 8, 0) : d_cond"
+            },
             {
               "set": "e_cond",
-              "expr": "max(e_cond - 8, 0)"
-            }
-          ]
-        },
-        {
-          "id": "f_tank_alert",
-          "weight": 2,
-          "cooldown": 18,
-          "when": "(start_who == \"푸리나\") and day_id == \"\"",
-          "omen": "배양조 모니터의 그래프가 가끔 튄다.",
-          "notify": "배양조 모니터에 이상 신호가 떴다 — 푸리나가 하루 종일 기운이 없었다.",
-          "effects": [
+              "expr": "start_who == \"슈엔\" ? max(e_cond - 8, 0) : e_cond"
+            },
             {
               "set": "f_cond",
-              "expr": "max(f_cond - 8, 0)"
-            }
-          ]
-        },
-        {
-          "id": "g_tank_alert",
-          "weight": 2,
-          "cooldown": 18,
-          "when": "(start_who == \"반디\") and day_id == \"\"",
-          "omen": "배양조 모니터의 그래프가 가끔 튄다.",
-          "notify": "배양조 모니터에 이상 신호가 떴다 — 반디가 하루 종일 기운이 없었다.",
-          "effects": [
+              "expr": "start_who == \"푸리나\" ? max(f_cond - 8, 0) : f_cond"
+            },
             {
               "set": "g_cond",
-              "expr": "max(g_cond - 8, 0)"
-            }
-          ]
-        },
-        {
-          "id": "h_tank_alert",
-          "weight": 2,
-          "cooldown": 18,
-          "when": "(start_who == \"카멜리아\") and day_id == \"\"",
-          "omen": "배양조 모니터의 그래프가 가끔 튄다.",
-          "notify": "배양조 모니터에 이상 신호가 떴다 — 카멜리아가 하루 종일 기운이 없었다.",
-          "effects": [
+              "expr": "start_who == \"반디\" ? max(g_cond - 8, 0) : g_cond"
+            },
             {
               "set": "h_cond",
-              "expr": "max(h_cond - 8, 0)"
+              "expr": "start_who == \"카멜리아\" ? max(h_cond - 8, 0) : h_cond"
             }
-          ]
+          ],
+          "when": "day_id == \"\""
         },
         {
           "id": "mice",
@@ -20249,435 +21157,6 @@
           ]
         },
         {
-          "id": "azki_gift",
-          "weight": 1,
-          "cooldown": 14,
-          "when": "(a_in and (a_bond > 0 or a_int >= 30)) and day_id == \"\"",
-          "notify": "아즈키가 밭 가장자리에서 꺾어 온 들꽃을 관리 사무실 책상에 놓아 두었다.",
-          "effects": [
-            {
-              "set": "a_int",
-              "expr": "clamp(a_int + 3, 0, 100)"
-            }
-          ]
-        },
-        {
-          "id": "a_nightmare",
-          "weight": 2,
-          "cooldown": 10,
-          "when": "(a_in and a_mood < 40) and day_id == \"\"",
-          "notify": "아즈키가 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
-          "effects": [
-            {
-              "set": "a_cond",
-              "expr": "clamp(a_cond + -5, 0, 100)"
-            },
-            {
-              "set": "a_int",
-              "expr": "clamp(a_int + 2, 0, 100)"
-            }
-          ]
-        },
-        {
-          "id": "a_catalog",
-          "weight": 2,
-          "cooldown": 21,
-          "when": "(a_in and (a_bond > 0 or a_int >= 30) and credits >= 60) and day_id == \"\"",
-          "notify": "아즈키가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
-          "effects": [],
-          "timeout": 3,
-          "choices": [
-            {
-              "label": "🎁 사 준다 (60cr · 아즈키 기분 +8)",
-              "when": "credits >= 60",
-              "effects": [
-                {
-                  "set": "credits",
-                  "expr": "credits - 60"
-                },
-                {
-                  "set": "wk_gift",
-                  "expr": "wk_gift + 60"
-                },
-                {
-                  "set": "a_mood",
-                  "expr": "clamp(a_mood + 8, 0, 100)"
-                }
-              ],
-              "inject": "[카탈로그] 아즈키가 접어 둔 물건을 주문해 선물했다. 무엇인지는 아즈키에게 어울리는 소박한 것으로 정한다."
-            },
-            {
-              "label": "📖 모른 척 다음으로 미룬다",
-              "effects": [],
-              "inject": "[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — 아즈키에게 따로 말하지는 않았다."
-            }
-          ]
-        },
-        {
-          "id": "b_nightmare",
-          "weight": 2,
-          "cooldown": 10,
-          "when": "(b_in and b_mood < 40) and day_id == \"\"",
-          "notify": "카나타가 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
-          "effects": [
-            {
-              "set": "b_cond",
-              "expr": "clamp(b_cond + -5, 0, 100)"
-            },
-            {
-              "set": "b_int",
-              "expr": "clamp(b_int + 2, 0, 100)"
-            }
-          ]
-        },
-        {
-          "id": "b_catalog",
-          "weight": 2,
-          "cooldown": 21,
-          "when": "(b_in and (b_bond > 0 or b_int >= 30) and credits >= 60) and day_id == \"\"",
-          "notify": "카나타가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
-          "effects": [],
-          "timeout": 3,
-          "choices": [
-            {
-              "label": "🎁 사 준다 (60cr · 카나타 기분 +8)",
-              "when": "credits >= 60",
-              "effects": [
-                {
-                  "set": "credits",
-                  "expr": "credits - 60"
-                },
-                {
-                  "set": "wk_gift",
-                  "expr": "wk_gift + 60"
-                },
-                {
-                  "set": "b_mood",
-                  "expr": "clamp(b_mood + 8, 0, 100)"
-                }
-              ],
-              "inject": "[카탈로그] 카나타가 접어 둔 물건을 주문해 선물했다. 무엇인지는 카나타에게 어울리는 소박한 것으로 정한다."
-            },
-            {
-              "label": "📖 모른 척 다음으로 미룬다",
-              "effects": [],
-              "inject": "[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — 카나타에게 따로 말하지는 않았다."
-            }
-          ]
-        },
-        {
-          "id": "c_nightmare",
-          "weight": 2,
-          "cooldown": 10,
-          "when": "(c_in and c_mood < 40) and day_id == \"\"",
-          "notify": "아쿠아가 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
-          "effects": [
-            {
-              "set": "c_cond",
-              "expr": "clamp(c_cond + -5, 0, 100)"
-            },
-            {
-              "set": "c_int",
-              "expr": "clamp(c_int + 2, 0, 100)"
-            }
-          ]
-        },
-        {
-          "id": "c_catalog",
-          "weight": 2,
-          "cooldown": 21,
-          "when": "(c_in and (c_bond > 0 or c_int >= 30) and credits >= 60) and day_id == \"\"",
-          "notify": "아쿠아가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
-          "effects": [],
-          "timeout": 3,
-          "choices": [
-            {
-              "label": "🎁 사 준다 (60cr · 아쿠아 기분 +8)",
-              "when": "credits >= 60",
-              "effects": [
-                {
-                  "set": "credits",
-                  "expr": "credits - 60"
-                },
-                {
-                  "set": "wk_gift",
-                  "expr": "wk_gift + 60"
-                },
-                {
-                  "set": "c_mood",
-                  "expr": "clamp(c_mood + 8, 0, 100)"
-                }
-              ],
-              "inject": "[카탈로그] 아쿠아가 접어 둔 물건을 주문해 선물했다. 무엇인지는 아쿠아에게 어울리는 소박한 것으로 정한다."
-            },
-            {
-              "label": "📖 모른 척 다음으로 미룬다",
-              "effects": [],
-              "inject": "[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — 아쿠아에게 따로 말하지는 않았다."
-            }
-          ]
-        },
-        {
-          "id": "d_nightmare",
-          "weight": 2,
-          "cooldown": 10,
-          "when": "(d_in and d_mood < 40) and day_id == \"\"",
-          "notify": "초텐쨩이 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
-          "effects": [
-            {
-              "set": "d_cond",
-              "expr": "clamp(d_cond + -5, 0, 100)"
-            },
-            {
-              "set": "d_int",
-              "expr": "clamp(d_int + 2, 0, 100)"
-            }
-          ]
-        },
-        {
-          "id": "d_catalog",
-          "weight": 2,
-          "cooldown": 21,
-          "when": "(d_in and (d_bond > 0 or d_int >= 30) and credits >= 60) and day_id == \"\"",
-          "notify": "초텐쨩이 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
-          "effects": [],
-          "timeout": 3,
-          "choices": [
-            {
-              "label": "🎁 사 준다 (60cr · 초텐쨩 기분 +8)",
-              "when": "credits >= 60",
-              "effects": [
-                {
-                  "set": "credits",
-                  "expr": "credits - 60"
-                },
-                {
-                  "set": "wk_gift",
-                  "expr": "wk_gift + 60"
-                },
-                {
-                  "set": "d_mood",
-                  "expr": "clamp(d_mood + 8, 0, 100)"
-                }
-              ],
-              "inject": "[카탈로그] 초텐쨩이 접어 둔 물건을 주문해 선물했다. 무엇인지는 초텐쨩에게 어울리는 소박한 것으로 정한다."
-            },
-            {
-              "label": "📖 모른 척 다음으로 미룬다",
-              "effects": [],
-              "inject": "[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — 초텐쨩에게 따로 말하지는 않았다."
-            }
-          ]
-        },
-        {
-          "id": "e_nightmare",
-          "weight": 2,
-          "cooldown": 10,
-          "when": "(e_in and e_mood < 40) and day_id == \"\"",
-          "notify": "슈엔이 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
-          "effects": [
-            {
-              "set": "e_cond",
-              "expr": "clamp(e_cond + -5, 0, 100)"
-            },
-            {
-              "set": "e_int",
-              "expr": "clamp(e_int + 2, 0, 100)"
-            }
-          ]
-        },
-        {
-          "id": "e_catalog",
-          "weight": 2,
-          "cooldown": 21,
-          "when": "(e_in and (e_bond > 0 or e_int >= 30) and credits >= 60) and day_id == \"\"",
-          "notify": "슈엔이 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
-          "effects": [],
-          "timeout": 3,
-          "choices": [
-            {
-              "label": "🎁 사 준다 (60cr · 슈엔 기분 +8)",
-              "when": "credits >= 60",
-              "effects": [
-                {
-                  "set": "credits",
-                  "expr": "credits - 60"
-                },
-                {
-                  "set": "wk_gift",
-                  "expr": "wk_gift + 60"
-                },
-                {
-                  "set": "e_mood",
-                  "expr": "clamp(e_mood + 8, 0, 100)"
-                }
-              ],
-              "inject": "[카탈로그] 슈엔이 접어 둔 물건을 주문해 선물했다. 무엇인지는 슈엔에게 어울리는 소박한 것으로 정한다."
-            },
-            {
-              "label": "📖 모른 척 다음으로 미룬다",
-              "effects": [],
-              "inject": "[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — 슈엔에게 따로 말하지는 않았다."
-            }
-          ]
-        },
-        {
-          "id": "f_nightmare",
-          "weight": 2,
-          "cooldown": 10,
-          "when": "(f_in and f_mood < 40) and day_id == \"\"",
-          "notify": "푸리나가 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
-          "effects": [
-            {
-              "set": "f_cond",
-              "expr": "clamp(f_cond + -5, 0, 100)"
-            },
-            {
-              "set": "f_int",
-              "expr": "clamp(f_int + 2, 0, 100)"
-            }
-          ]
-        },
-        {
-          "id": "f_catalog",
-          "weight": 2,
-          "cooldown": 21,
-          "when": "(f_in and (f_bond > 0 or f_int >= 30) and credits >= 60) and day_id == \"\"",
-          "notify": "푸리나가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
-          "effects": [],
-          "timeout": 3,
-          "choices": [
-            {
-              "label": "🎁 사 준다 (60cr · 푸리나 기분 +8)",
-              "when": "credits >= 60",
-              "effects": [
-                {
-                  "set": "credits",
-                  "expr": "credits - 60"
-                },
-                {
-                  "set": "wk_gift",
-                  "expr": "wk_gift + 60"
-                },
-                {
-                  "set": "f_mood",
-                  "expr": "clamp(f_mood + 8, 0, 100)"
-                }
-              ],
-              "inject": "[카탈로그] 푸리나가 접어 둔 물건을 주문해 선물했다. 무엇인지는 푸리나에게 어울리는 소박한 것으로 정한다."
-            },
-            {
-              "label": "📖 모른 척 다음으로 미룬다",
-              "effects": [],
-              "inject": "[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — 푸리나에게 따로 말하지는 않았다."
-            }
-          ]
-        },
-        {
-          "id": "g_nightmare",
-          "weight": 2,
-          "cooldown": 10,
-          "when": "(g_in and g_mood < 40) and day_id == \"\"",
-          "notify": "반디가 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
-          "effects": [
-            {
-              "set": "g_cond",
-              "expr": "clamp(g_cond + -5, 0, 100)"
-            },
-            {
-              "set": "g_int",
-              "expr": "clamp(g_int + 2, 0, 100)"
-            }
-          ]
-        },
-        {
-          "id": "g_catalog",
-          "weight": 2,
-          "cooldown": 21,
-          "when": "(g_in and (g_bond > 0 or g_int >= 30) and credits >= 60) and day_id == \"\"",
-          "notify": "반디가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
-          "effects": [],
-          "timeout": 3,
-          "choices": [
-            {
-              "label": "🎁 사 준다 (60cr · 반디 기분 +8)",
-              "when": "credits >= 60",
-              "effects": [
-                {
-                  "set": "credits",
-                  "expr": "credits - 60"
-                },
-                {
-                  "set": "wk_gift",
-                  "expr": "wk_gift + 60"
-                },
-                {
-                  "set": "g_mood",
-                  "expr": "clamp(g_mood + 8, 0, 100)"
-                }
-              ],
-              "inject": "[카탈로그] 반디가 접어 둔 물건을 주문해 선물했다. 무엇인지는 반디에게 어울리는 소박한 것으로 정한다."
-            },
-            {
-              "label": "📖 모른 척 다음으로 미룬다",
-              "effects": [],
-              "inject": "[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — 반디에게 따로 말하지는 않았다."
-            }
-          ]
-        },
-        {
-          "id": "h_nightmare",
-          "weight": 2,
-          "cooldown": 10,
-          "when": "(h_in and h_mood < 40) and day_id == \"\"",
-          "notify": "카멜리아가 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.",
-          "effects": [
-            {
-              "set": "h_cond",
-              "expr": "clamp(h_cond + -5, 0, 100)"
-            },
-            {
-              "set": "h_int",
-              "expr": "clamp(h_int + 2, 0, 100)"
-            }
-          ]
-        },
-        {
-          "id": "h_catalog",
-          "weight": 2,
-          "cooldown": 21,
-          "when": "(h_in and (h_bond > 0 or h_int >= 30) and credits >= 60) and day_id == \"\"",
-          "notify": "카멜리아가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
-          "effects": [],
-          "timeout": 3,
-          "choices": [
-            {
-              "label": "🎁 사 준다 (60cr · 카멜리아 기분 +8)",
-              "when": "credits >= 60",
-              "effects": [
-                {
-                  "set": "credits",
-                  "expr": "credits - 60"
-                },
-                {
-                  "set": "wk_gift",
-                  "expr": "wk_gift + 60"
-                },
-                {
-                  "set": "h_mood",
-                  "expr": "clamp(h_mood + 8, 0, 100)"
-                }
-              ],
-              "inject": "[카탈로그] 카멜리아가 접어 둔 물건을 주문해 선물했다. 무엇인지는 카멜리아에게 어울리는 소박한 것으로 정한다."
-            },
-            {
-              "label": "📖 모른 척 다음으로 미룬다",
-              "effects": [],
-              "inject": "[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — 카멜리아에게 따로 말하지는 않았다."
-            }
-          ]
-        },
-        {
           "id": "hell_spoil_milk",
           "weight": 2,
           "cooldown": 21,
@@ -20896,6 +21375,2117 @@
               "expr": "true"
             }
           ]
+        },
+        {
+          "id": "jealous",
+          "stream": "folk",
+          "weight": 6,
+          "cooldown": 21,
+          "timeout": 3,
+          "when": "(fav_who != \"\" and elapsed - fav_day <= 7 and pledge == \"\" and ((a_in and a_down == 0 and not a_tank and a_bond >= 3 and fav_who != \"아즈키\") ? 1 : 0) + ((b_in and b_down == 0 and not b_tank and b_bond >= 3 and fav_who != \"카나타\") ? 1 : 0) + ((c_in and c_down == 0 and not c_tank and c_bond >= 3 and fav_who != \"아쿠아\") ? 1 : 0) + ((d_in and d_down == 0 and not d_tank and d_bond >= 3 and fav_who != \"초텐쨩\") ? 1 : 0) + ((e_in and e_down == 0 and not e_tank and e_bond >= 3 and fav_who != \"슈엔\") ? 1 : 0) + ((f_in and f_down == 0 and not f_tank and f_bond >= 3 and fav_who != \"푸리나\") ? 1 : 0) + ((g_in and g_down == 0 and not g_tank and g_bond >= 3 and fav_who != \"반디\") ? 1 : 0) + ((h_in and h_down == 0 and not h_tank and h_bond >= 3 and fav_who != \"카멜리아\") ? 1 : 0) >= 1) and day_id == \"\" and not cast_on and not in_town and date_day == \"\" and night_on == \"\" and bond_ask == \"\" and (visit_kind != 1 or visit_who == \"\")",
+          "effects": [
+            {
+              "set": "kin_roll",
+              "expr": "rand(1, max(1, ((a_in and a_down == 0 and not a_tank and a_bond >= 3 and fav_who != \"아즈키\") ? 1 : 0) + ((b_in and b_down == 0 and not b_tank and b_bond >= 3 and fav_who != \"카나타\") ? 1 : 0) + ((c_in and c_down == 0 and not c_tank and c_bond >= 3 and fav_who != \"아쿠아\") ? 1 : 0) + ((d_in and d_down == 0 and not d_tank and d_bond >= 3 and fav_who != \"초텐쨩\") ? 1 : 0) + ((e_in and e_down == 0 and not e_tank and e_bond >= 3 and fav_who != \"슈엔\") ? 1 : 0) + ((f_in and f_down == 0 and not f_tank and f_bond >= 3 and fav_who != \"푸리나\") ? 1 : 0) + ((g_in and g_down == 0 and not g_tank and g_bond >= 3 and fav_who != \"반디\") ? 1 : 0) + ((h_in and h_down == 0 and not h_tank and h_bond >= 3 and fav_who != \"카멜리아\") ? 1 : 0)))"
+            },
+            {
+              "set": "ev_a",
+              "expr": "\"\""
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((a_in and a_down == 0 and not a_tank and a_bond >= 3 and fav_who != \"아즈키\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (a_in and a_down == 0 and not a_tank and a_bond >= 3 and fav_who != \"아즈키\") ? \"아즈키\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((b_in and b_down == 0 and not b_tank and b_bond >= 3 and fav_who != \"카나타\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (b_in and b_down == 0 and not b_tank and b_bond >= 3 and fav_who != \"카나타\") ? \"카나타\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((c_in and c_down == 0 and not c_tank and c_bond >= 3 and fav_who != \"아쿠아\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (c_in and c_down == 0 and not c_tank and c_bond >= 3 and fav_who != \"아쿠아\") ? \"아쿠아\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((d_in and d_down == 0 and not d_tank and d_bond >= 3 and fav_who != \"초텐쨩\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (d_in and d_down == 0 and not d_tank and d_bond >= 3 and fav_who != \"초텐쨩\") ? \"초텐쨩\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((e_in and e_down == 0 and not e_tank and e_bond >= 3 and fav_who != \"슈엔\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (e_in and e_down == 0 and not e_tank and e_bond >= 3 and fav_who != \"슈엔\") ? \"슈엔\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((f_in and f_down == 0 and not f_tank and f_bond >= 3 and fav_who != \"푸리나\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (f_in and f_down == 0 and not f_tank and f_bond >= 3 and fav_who != \"푸리나\") ? \"푸리나\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((g_in and g_down == 0 and not g_tank and g_bond >= 3 and fav_who != \"반디\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (g_in and g_down == 0 and not g_tank and g_bond >= 3 and fav_who != \"반디\") ? \"반디\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((h_in and h_down == 0 and not h_tank and h_bond >= 3 and fav_who != \"카멜리아\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (h_in and h_down == 0 and not h_tank and h_bond >= 3 and fav_who != \"카멜리아\") ? \"카멜리아\" : ev_a"
+            },
+            {
+              "set": "ev_b",
+              "expr": "fav_who"
+            },
+            {
+              "set": "a_mood",
+              "expr": "(ev_a == \"아즈키\") ? clamp(a_mood + (-4), 0, 100) : a_mood"
+            },
+            {
+              "set": "b_mood",
+              "expr": "(ev_a == \"카나타\") ? clamp(b_mood + (-4), 0, 100) : b_mood"
+            },
+            {
+              "set": "c_mood",
+              "expr": "(ev_a == \"아쿠아\") ? clamp(c_mood + (-4), 0, 100) : c_mood"
+            },
+            {
+              "set": "d_mood",
+              "expr": "(ev_a == \"초텐쨩\") ? clamp(d_mood + (-4), 0, 100) : d_mood"
+            },
+            {
+              "set": "e_mood",
+              "expr": "(ev_a == \"슈엔\") ? clamp(e_mood + (-4), 0, 100) : e_mood"
+            },
+            {
+              "set": "f_mood",
+              "expr": "(ev_a == \"푸리나\") ? clamp(f_mood + (-4), 0, 100) : f_mood"
+            },
+            {
+              "set": "g_mood",
+              "expr": "(ev_a == \"반디\") ? clamp(g_mood + (-4), 0, 100) : g_mood"
+            },
+            {
+              "set": "h_mood",
+              "expr": "(ev_a == \"카멜리아\") ? clamp(h_mood + (-4), 0, 100) : h_mood"
+            },
+            {
+              "set": "kin_tone",
+              "expr": "\"가벼운 샘으로 그린다. 다툼이나 집착으로 키우지 않는다.\""
+            }
+          ],
+          "notify": "{fav_at != \"\" ? \"매니저와 \" + fav_at + \"에 다녀온 \" + ev_b : \"간밤에 매니저의 방에 다녀간 \" + ev_b}의 표정이 온종일 밝다. {(ev_a == \"아즈키\" ? \"아즈키는 같은 장부를 벌써 몇 번째 펴 들고 있다. 줄은 하나도 늘지 않았다.\" : (ev_a == \"카나타\" ? \"카나타의 콧노래가 뚝 그쳤다. 들고 있던 컵에서 손잡이만 조용히 떨어졌다.\" : (ev_a == \"아쿠아\" ? \"아쿠아가 저도 똑같이 해 달라며 바닥에 드러누웠다. 눈물은 반쯤 진짜다.\" : (ev_a == \"초텐쨩\" ? \"초텐쨩은 잘됐다고 말해 놓고, 매니저의 소매를 쥔 손은 안 놓는다.\" : (ev_a == \"슈엔\" ? \"슈엔은 관심 없다고 거듭 말했다. 물어본 사람은 아무도 없었다.\" : (ev_a == \"푸리나\" ? \"푸리나가 버림받은 주연의 독백을 시작했다. 몇 줄 못 가 목소리에 진심이 섞인다.\" : (ev_a == \"반디\" ? \"반디는 잘됐다고 웃어 주고는, 둘로 나눈 케이크를 둘 다 제 접시에 도로 담았다.\" : (ev_a == \"카멜리아\" ? \"카멜리아는 웃는 얼굴 그대로 두 사람 사이에 끼어 앉아 한참을 안 비킨다.\" : \"\"))))))))}",
+          "choices": [
+            {
+              "label": "🤙 {ev_a:과/와} 둘이서 나들이를 약속한다 (두 주 안에 · {ev_a} 기분 +6)",
+              "effects": [
+                {
+                  "set": "pledge",
+                  "expr": "ev_a"
+                },
+                {
+                  "set": "pledge_left",
+                  "expr": "14"
+                },
+                {
+                  "set": "pledge_no",
+                  "expr": "pledge_no + 1"
+                },
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_a == \"아즈키\") ? clamp(a_mood + (6), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_a == \"카나타\") ? clamp(b_mood + (6), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_a == \"아쿠아\") ? clamp(c_mood + (6), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_a == \"초텐쨩\") ? clamp(d_mood + (6), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_a == \"슈엔\") ? clamp(e_mood + (6), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_a == \"푸리나\") ? clamp(f_mood + (6), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_a == \"반디\") ? clamp(g_mood + (6), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_a == \"카멜리아\") ? clamp(h_mood + (6), 0, 100) : h_mood"
+                }
+              ],
+              "inject": "[약속] 매니저가 방금 이 자리에서 {ev_a}에게 둘만의 나들이를 약속했다 — 그 말을 들은 다음부터 쓴다. 언제 어디로 갈지는 아직 안 정했다."
+            },
+            {
+              "label": "🫂 오늘은 {ev_a} 곁에 있는다 ({ev_a} 친밀도 +2 · 기분 +6 / {ev_b} 기분 −3)",
+              "effects": [
+                {
+                  "set": "a_int",
+                  "expr": "(ev_a == \"아즈키\") ? clamp(a_int + (2), 0, 100) : a_int"
+                },
+                {
+                  "set": "b_int",
+                  "expr": "(ev_a == \"카나타\") ? clamp(b_int + (2), 0, 100) : b_int"
+                },
+                {
+                  "set": "c_int",
+                  "expr": "(ev_a == \"아쿠아\") ? clamp(c_int + (2), 0, 100) : c_int"
+                },
+                {
+                  "set": "d_int",
+                  "expr": "(ev_a == \"초텐쨩\") ? clamp(d_int + (2), 0, 100) : d_int"
+                },
+                {
+                  "set": "e_int",
+                  "expr": "(ev_a == \"슈엔\") ? clamp(e_int + (2), 0, 100) : e_int"
+                },
+                {
+                  "set": "f_int",
+                  "expr": "(ev_a == \"푸리나\") ? clamp(f_int + (2), 0, 100) : f_int"
+                },
+                {
+                  "set": "g_int",
+                  "expr": "(ev_a == \"반디\") ? clamp(g_int + (2), 0, 100) : g_int"
+                },
+                {
+                  "set": "h_int",
+                  "expr": "(ev_a == \"카멜리아\") ? clamp(h_int + (2), 0, 100) : h_int"
+                },
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_a == \"아즈키\") ? clamp(a_mood + (6), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_a == \"카나타\") ? clamp(b_mood + (6), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_a == \"아쿠아\") ? clamp(c_mood + (6), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_a == \"초텐쨩\") ? clamp(d_mood + (6), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_a == \"슈엔\") ? clamp(e_mood + (6), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_a == \"푸리나\") ? clamp(f_mood + (6), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_a == \"반디\") ? clamp(g_mood + (6), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_a == \"카멜리아\") ? clamp(h_mood + (6), 0, 100) : h_mood"
+                },
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_b == \"아즈키\") ? clamp(a_mood + (-3), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_b == \"카나타\") ? clamp(b_mood + (-3), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_b == \"아쿠아\") ? clamp(c_mood + (-3), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_b == \"초텐쨩\") ? clamp(d_mood + (-3), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_b == \"슈엔\") ? clamp(e_mood + (-3), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_b == \"푸리나\") ? clamp(f_mood + (-3), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_b == \"반디\") ? clamp(g_mood + (-3), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_b == \"카멜리아\") ? clamp(h_mood + (-3), 0, 100) : h_mood"
+                }
+              ],
+              "inject": "[곁에] 매니저가 오늘 하루는 {ev_a} 곁에서 보내기로 했다 — {ev_b:은/는} 알면서도 모르는 척해 준다."
+            },
+            {
+              "label": "😶 못 본 척한다 ({ev_a} 기분 −4)",
+              "effects": [
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_a == \"아즈키\") ? clamp(a_mood + (-4), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_a == \"카나타\") ? clamp(b_mood + (-4), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_a == \"아쿠아\") ? clamp(c_mood + (-4), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_a == \"초텐쨩\") ? clamp(d_mood + (-4), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_a == \"슈엔\") ? clamp(e_mood + (-4), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_a == \"푸리나\") ? clamp(f_mood + (-4), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_a == \"반디\") ? clamp(g_mood + (-4), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_a == \"카멜리아\") ? clamp(h_mood + (-4), 0, 100) : h_mood"
+                }
+              ],
+              "inject": "[못 본 척] 매니저는 {ev_a}의 기색을 보고도 말하지 않았다."
+            }
+          ]
+        },
+        {
+          "id": "duel",
+          "stream": "folk",
+          "weight": 7,
+          "cooldown": 21,
+          "timeout": 3,
+          "when": "(not duel_on and duel_won == \"\" and dow >= 1 and dow <= 3 and ((a_in and a_down == 0 and not a_tank and a_job != \"농장\") ? 1 : 0) + ((b_in and b_down == 0 and not b_tank and b_job != \"농장\") ? 1 : 0) + ((c_in and c_down == 0 and not c_tank and c_job != \"농장\") ? 1 : 0) + ((d_in and d_down == 0 and not d_tank and d_job != \"농장\") ? 1 : 0) + ((e_in and e_down == 0 and not e_tank and e_job != \"농장\") ? 1 : 0) + ((f_in and f_down == 0 and not f_tank and f_job != \"농장\") ? 1 : 0) + ((g_in and g_down == 0 and not g_tank and g_job != \"농장\") ? 1 : 0) + ((h_in and h_down == 0 and not h_tank and h_job != \"농장\") ? 1 : 0) >= 2) and day_id == \"\" and not cast_on and not in_town and date_day == \"\" and night_on == \"\" and bond_ask == \"\" and (visit_kind != 1 or visit_who == \"\")",
+          "effects": [
+            {
+              "set": "kin_roll",
+              "expr": "rand(1, max(1, ((a_in and a_down == 0 and not a_tank and a_job != \"농장\") ? 1 : 0) + ((b_in and b_down == 0 and not b_tank and b_job != \"농장\") ? 1 : 0) + ((c_in and c_down == 0 and not c_tank and c_job != \"농장\") ? 1 : 0) + ((d_in and d_down == 0 and not d_tank and d_job != \"농장\") ? 1 : 0) + ((e_in and e_down == 0 and not e_tank and e_job != \"농장\") ? 1 : 0) + ((f_in and f_down == 0 and not f_tank and f_job != \"농장\") ? 1 : 0) + ((g_in and g_down == 0 and not g_tank and g_job != \"농장\") ? 1 : 0) + ((h_in and h_down == 0 and not h_tank and h_job != \"농장\") ? 1 : 0)))"
+            },
+            {
+              "set": "ev_a",
+              "expr": "\"\""
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((a_in and a_down == 0 and not a_tank and a_job != \"농장\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (a_in and a_down == 0 and not a_tank and a_job != \"농장\") ? \"아즈키\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((b_in and b_down == 0 and not b_tank and b_job != \"농장\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (b_in and b_down == 0 and not b_tank and b_job != \"농장\") ? \"카나타\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((c_in and c_down == 0 and not c_tank and c_job != \"농장\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (c_in and c_down == 0 and not c_tank and c_job != \"농장\") ? \"아쿠아\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((d_in and d_down == 0 and not d_tank and d_job != \"농장\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (d_in and d_down == 0 and not d_tank and d_job != \"농장\") ? \"초텐쨩\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((e_in and e_down == 0 and not e_tank and e_job != \"농장\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (e_in and e_down == 0 and not e_tank and e_job != \"농장\") ? \"슈엔\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((f_in and f_down == 0 and not f_tank and f_job != \"농장\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (f_in and f_down == 0 and not f_tank and f_job != \"농장\") ? \"푸리나\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((g_in and g_down == 0 and not g_tank and g_job != \"농장\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (g_in and g_down == 0 and not g_tank and g_job != \"농장\") ? \"반디\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((h_in and h_down == 0 and not h_tank and h_job != \"농장\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (h_in and h_down == 0 and not h_tank and h_job != \"농장\") ? \"카멜리아\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "rand(1, max(1, (((a_in and a_down == 0 and not a_tank and a_job != \"농장\") and ev_a != \"아즈키\") ? 1 : 0) + (((b_in and b_down == 0 and not b_tank and b_job != \"농장\") and ev_a != \"카나타\") ? 1 : 0) + (((c_in and c_down == 0 and not c_tank and c_job != \"농장\") and ev_a != \"아쿠아\") ? 1 : 0) + (((d_in and d_down == 0 and not d_tank and d_job != \"농장\") and ev_a != \"초텐쨩\") ? 1 : 0) + (((e_in and e_down == 0 and not e_tank and e_job != \"농장\") and ev_a != \"슈엔\") ? 1 : 0) + (((f_in and f_down == 0 and not f_tank and f_job != \"농장\") and ev_a != \"푸리나\") ? 1 : 0) + (((g_in and g_down == 0 and not g_tank and g_job != \"농장\") and ev_a != \"반디\") ? 1 : 0) + (((h_in and h_down == 0 and not h_tank and h_job != \"농장\") and ev_a != \"카멜리아\") ? 1 : 0)))"
+            },
+            {
+              "set": "ev_b",
+              "expr": "\"\""
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((a_in and a_down == 0 and not a_tank and a_job != \"농장\") and ev_a != \"아즈키\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((a_in and a_down == 0 and not a_tank and a_job != \"농장\") and ev_a != \"아즈키\") ? \"아즈키\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((b_in and b_down == 0 and not b_tank and b_job != \"농장\") and ev_a != \"카나타\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((b_in and b_down == 0 and not b_tank and b_job != \"농장\") and ev_a != \"카나타\") ? \"카나타\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((c_in and c_down == 0 and not c_tank and c_job != \"농장\") and ev_a != \"아쿠아\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((c_in and c_down == 0 and not c_tank and c_job != \"농장\") and ev_a != \"아쿠아\") ? \"아쿠아\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((d_in and d_down == 0 and not d_tank and d_job != \"농장\") and ev_a != \"초텐쨩\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((d_in and d_down == 0 and not d_tank and d_job != \"농장\") and ev_a != \"초텐쨩\") ? \"초텐쨩\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((e_in and e_down == 0 and not e_tank and e_job != \"농장\") and ev_a != \"슈엔\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((e_in and e_down == 0 and not e_tank and e_job != \"농장\") and ev_a != \"슈엔\") ? \"슈엔\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((f_in and f_down == 0 and not f_tank and f_job != \"농장\") and ev_a != \"푸리나\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((f_in and f_down == 0 and not f_tank and f_job != \"농장\") and ev_a != \"푸리나\") ? \"푸리나\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((g_in and g_down == 0 and not g_tank and g_job != \"농장\") and ev_a != \"반디\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((g_in and g_down == 0 and not g_tank and g_job != \"농장\") and ev_a != \"반디\") ? \"반디\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((h_in and h_down == 0 and not h_tank and h_job != \"농장\") and ev_a != \"카멜리아\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((h_in and h_down == 0 and not h_tank and h_job != \"농장\") and ev_a != \"카멜리아\") ? \"카멜리아\" : ev_b"
+            }
+          ],
+          "notify": "{ev_a:과/와} {ev_b:이/가} 누구 손이 더 좋은지를 두고 내기를 걸었다 — 이번 주 토요일까지 만든 것의 등급으로 겨루고, 이긴 쪽은 매니저에게 부탁 하나를 한다. 심판을 봐 달라고 한다.",
+          "choices": [
+            {
+              "label": "⚖️ 심판을 맡는다 (둘이 토요일까지 겨룬다 — 일한 날 기분 +2 · 컨디션 −2)",
+              "effects": [
+                {
+                  "set": "duel_on",
+                  "expr": "true"
+                },
+                {
+                  "set": "duel_a",
+                  "expr": "ev_a"
+                },
+                {
+                  "set": "duel_b",
+                  "expr": "ev_b"
+                },
+                {
+                  "set": "duel_as",
+                  "expr": "0"
+                },
+                {
+                  "set": "duel_bs",
+                  "expr": "0"
+                },
+                {
+                  "set": "duel_ad",
+                  "expr": "0"
+                },
+                {
+                  "set": "duel_bd",
+                  "expr": "0"
+                }
+              ],
+              "inject": "[내기] 매니저가 심판을 맡았다 — {ev_a:과/와} {ev_b:은/는} 서로를 의식하며 일을 시작한다."
+            },
+            {
+              "label": "🙅 무리하지 말라고 말린다 (둘 다 컨디션 +3)",
+              "effects": [
+                {
+                  "set": "a_cond",
+                  "expr": "(ev_a == \"아즈키\" or ev_b == \"아즈키\") ? clamp(a_cond + (3), 0, 100) : a_cond"
+                },
+                {
+                  "set": "b_cond",
+                  "expr": "(ev_a == \"카나타\" or ev_b == \"카나타\") ? clamp(b_cond + (3), 0, 100) : b_cond"
+                },
+                {
+                  "set": "c_cond",
+                  "expr": "(ev_a == \"아쿠아\" or ev_b == \"아쿠아\") ? clamp(c_cond + (3), 0, 100) : c_cond"
+                },
+                {
+                  "set": "d_cond",
+                  "expr": "(ev_a == \"초텐쨩\" or ev_b == \"초텐쨩\") ? clamp(d_cond + (3), 0, 100) : d_cond"
+                },
+                {
+                  "set": "e_cond",
+                  "expr": "(ev_a == \"슈엔\" or ev_b == \"슈엔\") ? clamp(e_cond + (3), 0, 100) : e_cond"
+                },
+                {
+                  "set": "f_cond",
+                  "expr": "(ev_a == \"푸리나\" or ev_b == \"푸리나\") ? clamp(f_cond + (3), 0, 100) : f_cond"
+                },
+                {
+                  "set": "g_cond",
+                  "expr": "(ev_a == \"반디\" or ev_b == \"반디\") ? clamp(g_cond + (3), 0, 100) : g_cond"
+                },
+                {
+                  "set": "h_cond",
+                  "expr": "(ev_a == \"카멜리아\" or ev_b == \"카멜리아\") ? clamp(h_cond + (3), 0, 100) : h_cond"
+                }
+              ],
+              "inject": "[내기] 매니저가 말렸다 — 내기는 없던 일이 됐다."
+            }
+          ]
+        },
+        {
+          "id": "feud",
+          "stream": "folk",
+          "weight": 4,
+          "cooldown": 14,
+          "timeout": 3,
+          "when": "(feud_left == 0 and not duel_on and ((a_in and a_down == 0 and not a_tank) ? 1 : 0) + ((b_in and b_down == 0 and not b_tank) ? 1 : 0) + ((c_in and c_down == 0 and not c_tank) ? 1 : 0) + ((d_in and d_down == 0 and not d_tank) ? 1 : 0) + ((e_in and e_down == 0 and not e_tank) ? 1 : 0) + ((f_in and f_down == 0 and not f_tank) ? 1 : 0) + ((g_in and g_down == 0 and not g_tank) ? 1 : 0) + ((h_in and h_down == 0 and not h_tank) ? 1 : 0) >= 2) and day_id == \"\" and not cast_on and not in_town and date_day == \"\" and night_on == \"\" and bond_ask == \"\" and (visit_kind != 1 or visit_who == \"\")",
+          "effects": [
+            {
+              "set": "kin_roll",
+              "expr": "rand(1, max(1, ((a_in and a_down == 0 and not a_tank) ? 1 : 0) + ((b_in and b_down == 0 and not b_tank) ? 1 : 0) + ((c_in and c_down == 0 and not c_tank) ? 1 : 0) + ((d_in and d_down == 0 and not d_tank) ? 1 : 0) + ((e_in and e_down == 0 and not e_tank) ? 1 : 0) + ((f_in and f_down == 0 and not f_tank) ? 1 : 0) + ((g_in and g_down == 0 and not g_tank) ? 1 : 0) + ((h_in and h_down == 0 and not h_tank) ? 1 : 0)))"
+            },
+            {
+              "set": "ev_a",
+              "expr": "\"\""
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((a_in and a_down == 0 and not a_tank) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (a_in and a_down == 0 and not a_tank) ? \"아즈키\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((b_in and b_down == 0 and not b_tank) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (b_in and b_down == 0 and not b_tank) ? \"카나타\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((c_in and c_down == 0 and not c_tank) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (c_in and c_down == 0 and not c_tank) ? \"아쿠아\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((d_in and d_down == 0 and not d_tank) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (d_in and d_down == 0 and not d_tank) ? \"초텐쨩\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((e_in and e_down == 0 and not e_tank) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (e_in and e_down == 0 and not e_tank) ? \"슈엔\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((f_in and f_down == 0 and not f_tank) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (f_in and f_down == 0 and not f_tank) ? \"푸리나\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((g_in and g_down == 0 and not g_tank) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (g_in and g_down == 0 and not g_tank) ? \"반디\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((h_in and h_down == 0 and not h_tank) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (h_in and h_down == 0 and not h_tank) ? \"카멜리아\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "rand(1, max(1, (((a_in and a_down == 0 and not a_tank) and ev_a != \"아즈키\") ? 1 : 0) + (((b_in and b_down == 0 and not b_tank) and ev_a != \"카나타\") ? 1 : 0) + (((c_in and c_down == 0 and not c_tank) and ev_a != \"아쿠아\") ? 1 : 0) + (((d_in and d_down == 0 and not d_tank) and ev_a != \"초텐쨩\") ? 1 : 0) + (((e_in and e_down == 0 and not e_tank) and ev_a != \"슈엔\") ? 1 : 0) + (((f_in and f_down == 0 and not f_tank) and ev_a != \"푸리나\") ? 1 : 0) + (((g_in and g_down == 0 and not g_tank) and ev_a != \"반디\") ? 1 : 0) + (((h_in and h_down == 0 and not h_tank) and ev_a != \"카멜리아\") ? 1 : 0)))"
+            },
+            {
+              "set": "ev_b",
+              "expr": "\"\""
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((a_in and a_down == 0 and not a_tank) and ev_a != \"아즈키\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((a_in and a_down == 0 and not a_tank) and ev_a != \"아즈키\") ? \"아즈키\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((b_in and b_down == 0 and not b_tank) and ev_a != \"카나타\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((b_in and b_down == 0 and not b_tank) and ev_a != \"카나타\") ? \"카나타\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((c_in and c_down == 0 and not c_tank) and ev_a != \"아쿠아\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((c_in and c_down == 0 and not c_tank) and ev_a != \"아쿠아\") ? \"아쿠아\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((d_in and d_down == 0 and not d_tank) and ev_a != \"초텐쨩\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((d_in and d_down == 0 and not d_tank) and ev_a != \"초텐쨩\") ? \"초텐쨩\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((e_in and e_down == 0 and not e_tank) and ev_a != \"슈엔\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((e_in and e_down == 0 and not e_tank) and ev_a != \"슈엔\") ? \"슈엔\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((f_in and f_down == 0 and not f_tank) and ev_a != \"푸리나\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((f_in and f_down == 0 and not f_tank) and ev_a != \"푸리나\") ? \"푸리나\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((g_in and g_down == 0 and not g_tank) and ev_a != \"반디\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((g_in and g_down == 0 and not g_tank) and ev_a != \"반디\") ? \"반디\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((h_in and h_down == 0 and not h_tank) and ev_a != \"카멜리아\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((h_in and h_down == 0 and not h_tank) and ev_a != \"카멜리아\") ? \"카멜리아\" : ev_b"
+            },
+            {
+              "set": "ev_no",
+              "expr": "rand(1, 6)"
+            },
+            {
+              "set": "feud_no",
+              "expr": "feud_no + 1"
+            },
+            {
+              "set": "a_mood",
+              "expr": "(ev_a == \"아즈키\" or ev_b == \"아즈키\") ? clamp(a_mood + (-4), 0, 100) : a_mood"
+            },
+            {
+              "set": "b_mood",
+              "expr": "(ev_a == \"카나타\" or ev_b == \"카나타\") ? clamp(b_mood + (-4), 0, 100) : b_mood"
+            },
+            {
+              "set": "c_mood",
+              "expr": "(ev_a == \"아쿠아\" or ev_b == \"아쿠아\") ? clamp(c_mood + (-4), 0, 100) : c_mood"
+            },
+            {
+              "set": "d_mood",
+              "expr": "(ev_a == \"초텐쨩\" or ev_b == \"초텐쨩\") ? clamp(d_mood + (-4), 0, 100) : d_mood"
+            },
+            {
+              "set": "e_mood",
+              "expr": "(ev_a == \"슈엔\" or ev_b == \"슈엔\") ? clamp(e_mood + (-4), 0, 100) : e_mood"
+            },
+            {
+              "set": "f_mood",
+              "expr": "(ev_a == \"푸리나\" or ev_b == \"푸리나\") ? clamp(f_mood + (-4), 0, 100) : f_mood"
+            },
+            {
+              "set": "g_mood",
+              "expr": "(ev_a == \"반디\" or ev_b == \"반디\") ? clamp(g_mood + (-4), 0, 100) : g_mood"
+            },
+            {
+              "set": "h_mood",
+              "expr": "(ev_a == \"카멜리아\" or ev_b == \"카멜리아\") ? clamp(h_mood + (-4), 0, 100) : h_mood"
+            },
+            {
+              "set": "kin_tone",
+              "expr": "\"가벼운 토라짐으로 그린다. 크게 키우지 않는다.\""
+            }
+          ],
+          "notify": "{ev_a:과/와} {ev_b:이/가} {(ev_no == 1 ? \"욕실을 너무 오래 쓴 일로\" : (ev_no == 2 ? \"하나 남은 푸딩이 사라진 일로\" : (ev_no == 3 ? \"빨래가 섞인 일로\" : (ev_no == 4 ? \"밤늦게 튼 음악 때문에\" : (ev_no == 5 ? \"빌려 가서 안 돌려준 빗 때문에\" : \"탱크를 닦을 차례를 두고\")))))} 말다툼을 했다. {(ev_a == \"아즈키\" ? \"아즈키는 꼭 필요한 말만 존댓말로 하고, 그릇 소리를 평소보다 크게 낸다.\" : (ev_a == \"카나타\" ? \"카나타는 조목조목 따지다 제풀에 목이 쉬어, 통로 끝에 등을 돌리고 앉아 있다.\" : (ev_a == \"아쿠아\" ? \"아쿠아는 만나는 사람마다 제 잘못은 하나도 없다고 하소연하다가, 끝에 가서 반쯤 인정한다.\" : (ev_a == \"초텐쨩\" ? \"초텐쨩은 괜찮은 척 웃다가 금세 이불 속으로 들어가 버린다. 이불 밖으로 젤리 봉지만 나와 있다.\" : (ev_a == \"슈엔\" ? \"슈엔은 상대가 만진 설비만 골라 점검하고, 멀쩡한 나사를 전부 다시 조인다.\" : (ev_a == \"푸리나\" ? \"푸리나는 다툰 것도 연극이라고 우기면서, 상대역 쪽은 보지 않는다.\" : (ev_a == \"반디\" ? \"반디는 먼저 미안하다고 하려다 번번이 때를 놓치고, 문 앞에서 돌아선다.\" : (ev_a == \"카멜리아\" ? \"카멜리아는 웃으며 못 들은 척한다. 상대가 지나갈 때마다 뒤에서 한 번씩 놀래 준다.\" : \"\"))))))))} {(ev_b == \"아즈키\" ? \"아즈키는 꼭 필요한 말만 존댓말로 하고, 그릇 소리를 평소보다 크게 낸다.\" : (ev_b == \"카나타\" ? \"카나타는 조목조목 따지다 제풀에 목이 쉬어, 통로 끝에 등을 돌리고 앉아 있다.\" : (ev_b == \"아쿠아\" ? \"아쿠아는 만나는 사람마다 제 잘못은 하나도 없다고 하소연하다가, 끝에 가서 반쯤 인정한다.\" : (ev_b == \"초텐쨩\" ? \"초텐쨩은 괜찮은 척 웃다가 금세 이불 속으로 들어가 버린다. 이불 밖으로 젤리 봉지만 나와 있다.\" : (ev_b == \"슈엔\" ? \"슈엔은 상대가 만진 설비만 골라 점검하고, 멀쩡한 나사를 전부 다시 조인다.\" : (ev_b == \"푸리나\" ? \"푸리나는 다툰 것도 연극이라고 우기면서, 상대역 쪽은 보지 않는다.\" : (ev_b == \"반디\" ? \"반디는 먼저 미안하다고 하려다 번번이 때를 놓치고, 문 앞에서 돌아선다.\" : (ev_b == \"카멜리아\" ? \"카멜리아는 웃으며 못 들은 척한다. 상대가 지나갈 때마다 뒤에서 한 번씩 놀래 준다.\" : \"\"))))))))}",
+          "choices": [
+            {
+              "label": "🕊️ 둘을 앉혀 놓고 이야기를 듣는다 (둘 다 기분 +6 · 친밀도 +1)",
+              "effects": [
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_a == \"아즈키\" or ev_b == \"아즈키\") ? clamp(a_mood + (6), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_a == \"카나타\" or ev_b == \"카나타\") ? clamp(b_mood + (6), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_a == \"아쿠아\" or ev_b == \"아쿠아\") ? clamp(c_mood + (6), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_a == \"초텐쨩\" or ev_b == \"초텐쨩\") ? clamp(d_mood + (6), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_a == \"슈엔\" or ev_b == \"슈엔\") ? clamp(e_mood + (6), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_a == \"푸리나\" or ev_b == \"푸리나\") ? clamp(f_mood + (6), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_a == \"반디\" or ev_b == \"반디\") ? clamp(g_mood + (6), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_a == \"카멜리아\" or ev_b == \"카멜리아\") ? clamp(h_mood + (6), 0, 100) : h_mood"
+                },
+                {
+                  "set": "a_int",
+                  "expr": "(ev_a == \"아즈키\" or ev_b == \"아즈키\") ? clamp(a_int + (1), 0, 100) : a_int"
+                },
+                {
+                  "set": "b_int",
+                  "expr": "(ev_a == \"카나타\" or ev_b == \"카나타\") ? clamp(b_int + (1), 0, 100) : b_int"
+                },
+                {
+                  "set": "c_int",
+                  "expr": "(ev_a == \"아쿠아\" or ev_b == \"아쿠아\") ? clamp(c_int + (1), 0, 100) : c_int"
+                },
+                {
+                  "set": "d_int",
+                  "expr": "(ev_a == \"초텐쨩\" or ev_b == \"초텐쨩\") ? clamp(d_int + (1), 0, 100) : d_int"
+                },
+                {
+                  "set": "e_int",
+                  "expr": "(ev_a == \"슈엔\" or ev_b == \"슈엔\") ? clamp(e_int + (1), 0, 100) : e_int"
+                },
+                {
+                  "set": "f_int",
+                  "expr": "(ev_a == \"푸리나\" or ev_b == \"푸리나\") ? clamp(f_int + (1), 0, 100) : f_int"
+                },
+                {
+                  "set": "g_int",
+                  "expr": "(ev_a == \"반디\" or ev_b == \"반디\") ? clamp(g_int + (1), 0, 100) : g_int"
+                },
+                {
+                  "set": "h_int",
+                  "expr": "(ev_a == \"카멜리아\" or ev_b == \"카멜리아\") ? clamp(h_int + (1), 0, 100) : h_int"
+                },
+                {
+                  "set": "peaces",
+                  "expr": "peaces + 1"
+                }
+              ],
+              "inject": "[화해] 매니저가 {ev_a:과/와} {ev_b:을/를} 나란히 앉혀 놓고 한 사람씩 이야기를 듣기로 했다 — 이야기가 끝나면 둘은 풀린다."
+            },
+            {
+              "label": "🍮 푸딩 하나와 숟가락 두 개를 건넨다 (15cr · 둘 다 기분 +9)",
+              "when": "credits >= 15",
+              "effects": [
+                {
+                  "set": "credits",
+                  "expr": "credits - 15"
+                },
+                {
+                  "set": "wk_gift",
+                  "expr": "wk_gift + 15"
+                },
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_a == \"아즈키\" or ev_b == \"아즈키\") ? clamp(a_mood + (9), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_a == \"카나타\" or ev_b == \"카나타\") ? clamp(b_mood + (9), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_a == \"아쿠아\" or ev_b == \"아쿠아\") ? clamp(c_mood + (9), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_a == \"초텐쨩\" or ev_b == \"초텐쨩\") ? clamp(d_mood + (9), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_a == \"슈엔\" or ev_b == \"슈엔\") ? clamp(e_mood + (9), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_a == \"푸리나\" or ev_b == \"푸리나\") ? clamp(f_mood + (9), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_a == \"반디\" or ev_b == \"반디\") ? clamp(g_mood + (9), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_a == \"카멜리아\" or ev_b == \"카멜리아\") ? clamp(h_mood + (9), 0, 100) : h_mood"
+                },
+                {
+                  "set": "peaces",
+                  "expr": "peaces + 1"
+                }
+              ],
+              "inject": "[화해] 매니저가 {ev_a:과/와} {ev_b}에게 푸딩 하나와 숟가락 두 개를 건넸다 — 나눠 먹다 보면 풀린다."
+            },
+            {
+              "label": "🤐 둘이 풀게 둔다 (며칠 서먹하다가, 풀리면 둘 다 기분 +14)",
+              "effects": [
+                {
+                  "set": "feud_a",
+                  "expr": "ev_a"
+                },
+                {
+                  "set": "feud_b",
+                  "expr": "ev_b"
+                },
+                {
+                  "set": "feud_left",
+                  "expr": "rand(2, 3)"
+                }
+              ],
+              "inject": "[다툼] 매니저는 끼어들지 않기로 했다 — 둘이 알아서 풀 시간을 준다."
+            }
+          ]
+        },
+        {
+          "id": "cookoff",
+          "stream": "folk",
+          "weight": 5,
+          "cooldown": 21,
+          "timeout": 3,
+          "when": "(upg_kitchen >= 1 and ((a_in and a_down == 0 and not a_tank and bean >= 4) ? 1 : 0) + ((b_in and b_down == 0 and not b_tank and beet >= 4) ? 1 : 0) + ((c_in and c_down == 0 and not c_tank and veg >= 4) ? 1 : 0) + ((d_in and d_down == 0 and not d_tank and beet >= 4) ? 1 : 0) + ((e_in and e_down == 0 and not e_tank and meat >= 4) ? 1 : 0) + ((f_in and f_down == 0 and not f_tank and egg >= 4) ? 1 : 0) + ((g_in and g_down == 0 and not g_tank and egg >= 4) ? 1 : 0) + ((h_in and h_down == 0 and not h_tank and veg >= 4) ? 1 : 0) >= 2) and day_id == \"\" and not cast_on and not in_town and date_day == \"\" and night_on == \"\" and bond_ask == \"\" and (visit_kind != 1 or visit_who == \"\")",
+          "effects": [
+            {
+              "set": "kin_roll",
+              "expr": "rand(1, max(1, ((a_in and a_down == 0 and not a_tank and bean >= 4) ? 1 : 0) + ((b_in and b_down == 0 and not b_tank and beet >= 4) ? 1 : 0) + ((c_in and c_down == 0 and not c_tank and veg >= 4) ? 1 : 0) + ((d_in and d_down == 0 and not d_tank and beet >= 4) ? 1 : 0) + ((e_in and e_down == 0 and not e_tank and meat >= 4) ? 1 : 0) + ((f_in and f_down == 0 and not f_tank and egg >= 4) ? 1 : 0) + ((g_in and g_down == 0 and not g_tank and egg >= 4) ? 1 : 0) + ((h_in and h_down == 0 and not h_tank and veg >= 4) ? 1 : 0)))"
+            },
+            {
+              "set": "ev_a",
+              "expr": "\"\""
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((a_in and a_down == 0 and not a_tank and bean >= 4) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (a_in and a_down == 0 and not a_tank and bean >= 4) ? \"아즈키\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((b_in and b_down == 0 and not b_tank and beet >= 4) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (b_in and b_down == 0 and not b_tank and beet >= 4) ? \"카나타\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((c_in and c_down == 0 and not c_tank and veg >= 4) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (c_in and c_down == 0 and not c_tank and veg >= 4) ? \"아쿠아\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((d_in and d_down == 0 and not d_tank and beet >= 4) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (d_in and d_down == 0 and not d_tank and beet >= 4) ? \"초텐쨩\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((e_in and e_down == 0 and not e_tank and meat >= 4) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (e_in and e_down == 0 and not e_tank and meat >= 4) ? \"슈엔\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((f_in and f_down == 0 and not f_tank and egg >= 4) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (f_in and f_down == 0 and not f_tank and egg >= 4) ? \"푸리나\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((g_in and g_down == 0 and not g_tank and egg >= 4) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (g_in and g_down == 0 and not g_tank and egg >= 4) ? \"반디\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((h_in and h_down == 0 and not h_tank and veg >= 4) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (h_in and h_down == 0 and not h_tank and veg >= 4) ? \"카멜리아\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "rand(1, max(1, (((a_in and a_down == 0 and not a_tank and bean >= 4) and ev_a != \"아즈키\") ? 1 : 0) + (((b_in and b_down == 0 and not b_tank and beet >= 4) and ev_a != \"카나타\") ? 1 : 0) + (((c_in and c_down == 0 and not c_tank and veg >= 4) and ev_a != \"아쿠아\") ? 1 : 0) + (((d_in and d_down == 0 and not d_tank and beet >= 4) and ev_a != \"초텐쨩\") ? 1 : 0) + (((e_in and e_down == 0 and not e_tank and meat >= 4) and ev_a != \"슈엔\") ? 1 : 0) + (((f_in and f_down == 0 and not f_tank and egg >= 4) and ev_a != \"푸리나\") ? 1 : 0) + (((g_in and g_down == 0 and not g_tank and egg >= 4) and ev_a != \"반디\") ? 1 : 0) + (((h_in and h_down == 0 and not h_tank and veg >= 4) and ev_a != \"카멜리아\") ? 1 : 0)))"
+            },
+            {
+              "set": "ev_b",
+              "expr": "\"\""
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((a_in and a_down == 0 and not a_tank and bean >= 4) and ev_a != \"아즈키\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((a_in and a_down == 0 and not a_tank and bean >= 4) and ev_a != \"아즈키\") ? \"아즈키\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((b_in and b_down == 0 and not b_tank and beet >= 4) and ev_a != \"카나타\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((b_in and b_down == 0 and not b_tank and beet >= 4) and ev_a != \"카나타\") ? \"카나타\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((c_in and c_down == 0 and not c_tank and veg >= 4) and ev_a != \"아쿠아\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((c_in and c_down == 0 and not c_tank and veg >= 4) and ev_a != \"아쿠아\") ? \"아쿠아\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((d_in and d_down == 0 and not d_tank and beet >= 4) and ev_a != \"초텐쨩\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((d_in and d_down == 0 and not d_tank and beet >= 4) and ev_a != \"초텐쨩\") ? \"초텐쨩\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((e_in and e_down == 0 and not e_tank and meat >= 4) and ev_a != \"슈엔\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((e_in and e_down == 0 and not e_tank and meat >= 4) and ev_a != \"슈엔\") ? \"슈엔\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((f_in and f_down == 0 and not f_tank and egg >= 4) and ev_a != \"푸리나\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((f_in and f_down == 0 and not f_tank and egg >= 4) and ev_a != \"푸리나\") ? \"푸리나\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((g_in and g_down == 0 and not g_tank and egg >= 4) and ev_a != \"반디\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((g_in and g_down == 0 and not g_tank and egg >= 4) and ev_a != \"반디\") ? \"반디\" : ev_b"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - (((h_in and h_down == 0 and not h_tank and veg >= 4) and ev_a != \"카멜리아\") ? 1 : 0)"
+            },
+            {
+              "set": "ev_b",
+              "expr": "ev_b == \"\" and kin_roll == 0 and ((h_in and h_down == 0 and not h_tank and veg >= 4) and ev_a != \"카멜리아\") ? \"카멜리아\" : ev_b"
+            },
+            {
+              "set": "bean",
+              "expr": "max(0, bean - (ev_a == \"아즈키\" or ev_b == \"아즈키\" ? 2 : 0))"
+            },
+            {
+              "set": "beet",
+              "expr": "max(0, beet - (ev_a == \"카나타\" or ev_b == \"카나타\" ? 2 : 0))"
+            },
+            {
+              "set": "veg",
+              "expr": "max(0, veg - (ev_a == \"아쿠아\" or ev_b == \"아쿠아\" ? 2 : 0))"
+            },
+            {
+              "set": "beet",
+              "expr": "max(0, beet - (ev_a == \"초텐쨩\" or ev_b == \"초텐쨩\" ? 2 : 0))"
+            },
+            {
+              "set": "meat",
+              "expr": "max(0, meat - (ev_a == \"슈엔\" or ev_b == \"슈엔\" ? 2 : 0))"
+            },
+            {
+              "set": "egg",
+              "expr": "max(0, egg - (ev_a == \"푸리나\" or ev_b == \"푸리나\" ? 2 : 0))"
+            },
+            {
+              "set": "egg",
+              "expr": "max(0, egg - (ev_a == \"반디\" or ev_b == \"반디\" ? 2 : 0))"
+            },
+            {
+              "set": "veg",
+              "expr": "max(0, veg - (ev_a == \"카멜리아\" or ev_b == \"카멜리아\" ? 2 : 0))"
+            },
+            {
+              "set": "a_sat",
+              "expr": "a_in ? min(100, a_sat + 10) : a_sat"
+            },
+            {
+              "set": "a_mood",
+              "expr": "a_in ? min(100, a_mood + 2) : a_mood"
+            },
+            {
+              "set": "b_sat",
+              "expr": "b_in ? min(100, b_sat + 10) : b_sat"
+            },
+            {
+              "set": "b_mood",
+              "expr": "b_in ? min(100, b_mood + 2) : b_mood"
+            },
+            {
+              "set": "c_sat",
+              "expr": "c_in ? min(100, c_sat + 10) : c_sat"
+            },
+            {
+              "set": "c_mood",
+              "expr": "c_in ? min(100, c_mood + 2) : c_mood"
+            },
+            {
+              "set": "d_sat",
+              "expr": "d_in ? min(100, d_sat + 10) : d_sat"
+            },
+            {
+              "set": "d_mood",
+              "expr": "d_in ? min(100, d_mood + 2) : d_mood"
+            },
+            {
+              "set": "e_sat",
+              "expr": "e_in ? min(100, e_sat + 10) : e_sat"
+            },
+            {
+              "set": "e_mood",
+              "expr": "e_in ? min(100, e_mood + 2) : e_mood"
+            },
+            {
+              "set": "f_sat",
+              "expr": "f_in ? min(100, f_sat + 10) : f_sat"
+            },
+            {
+              "set": "f_mood",
+              "expr": "f_in ? min(100, f_mood + 2) : f_mood"
+            },
+            {
+              "set": "g_sat",
+              "expr": "g_in ? min(100, g_sat + 10) : g_sat"
+            },
+            {
+              "set": "g_mood",
+              "expr": "g_in ? min(100, g_mood + 2) : g_mood"
+            },
+            {
+              "set": "h_sat",
+              "expr": "h_in ? min(100, h_sat + 10) : h_sat"
+            },
+            {
+              "set": "h_mood",
+              "expr": "h_in ? min(100, h_mood + 2) : h_mood"
+            },
+            {
+              "set": "cookoffs",
+              "expr": "cookoffs + 1"
+            }
+          ],
+          "notify": "{ev_a:과/와} {ev_b:이/가} 부엌을 놓고 맞붙었다 — {ev_a:은/는} {(ev_a == \"아즈키\" ? \"콩\" : (ev_a == \"카나타\" ? \"사탕무\" : (ev_a == \"아쿠아\" ? \"채소\" : (ev_a == \"초텐쨩\" ? \"사탕무\" : (ev_a == \"슈엔\" ? \"고기\" : (ev_a == \"푸리나\" ? \"계란\" : (ev_a == \"반디\" ? \"계란\" : (ev_a == \"카멜리아\" ? \"채소\" : \"\"))))))))} 요리, {ev_b:은/는} {(ev_a == \"아즈키\" ? \"콩\" : (ev_a == \"카나타\" ? \"사탕무\" : (ev_a == \"아쿠아\" ? \"채소\" : (ev_a == \"초텐쨩\" ? \"사탕무\" : (ev_a == \"슈엔\" ? \"고기\" : (ev_a == \"푸리나\" ? \"계란\" : (ev_a == \"반디\" ? \"계란\" : (ev_a == \"카멜리아\" ? \"채소\" : \"\")))))))) == (ev_b == \"아즈키\" ? \"콩\" : (ev_b == \"카나타\" ? \"사탕무\" : (ev_b == \"아쿠아\" ? \"채소\" : (ev_b == \"초텐쨩\" ? \"사탕무\" : (ev_b == \"슈엔\" ? \"고기\" : (ev_b == \"푸리나\" ? \"계란\" : (ev_b == \"반디\" ? \"계란\" : (ev_b == \"카멜리아\" ? \"채소\" : \"\")))))))) ? \"똑같이 \" : \"\"}{(ev_b == \"아즈키\" ? \"콩\" : (ev_b == \"카나타\" ? \"사탕무\" : (ev_b == \"아쿠아\" ? \"채소\" : (ev_b == \"초텐쨩\" ? \"사탕무\" : (ev_b == \"슈엔\" ? \"고기\" : (ev_b == \"푸리나\" ? \"계란\" : (ev_b == \"반디\" ? \"계란\" : (ev_b == \"카멜리아\" ? \"채소\" : \"\"))))))))} 요리다. {(ev_a == \"아즈키\" ? \"아즈키는 카탈로그에서 오린 조리법을 벽에 붙이고 한 숟갈까지 재어 넣는다.\" : (ev_a == \"카나타\" ? \"카나타는 반죽을 치대다 도마를 두 쪽 냈다. 맛에는 지장이 없다고 우긴다.\" : (ev_a == \"아쿠아\" ? \"아쿠아는 간을 본다며 냄비의 반을 먹었다. 남은 것은 뜻밖에 맛이 좋다.\" : (ev_a == \"초텐쨩\" ? \"초텐쨩은 접시를 꾸미는 데 시간을 다 썼다. 솔직히 반은 사 온 것이라고 스스로 털어놓는다.\" : (ev_a == \"슈엔\" ? \"슈엔은 고기 온도를 소수점까지 재고, 상대의 냄비에도 몰래 온도계를 꽂아 본다.\" : (ev_a == \"푸리나\" ? \"푸리나는 등장 인사만 되풀이하다 냄비를 태울 뻔했다. 장식만큼은 완벽하다.\" : (ev_a == \"반디\" ? \"반디는 계란을 깰 때마다 숨을 참는다. 모양이 좋은 것은 다른 식구의 접시로 빼 둔다.\" : (ev_a == \"카멜리아\" ? \"카멜리아는 색이 예쁘면 맛있다며 재료를 색깔대로 늘어놓는다. 간은 한 번도 안 본다.\" : \"\"))))))))} {(ev_b == \"아즈키\" ? \"아즈키는 카탈로그에서 오린 조리법을 벽에 붙이고 한 숟갈까지 재어 넣는다.\" : (ev_b == \"카나타\" ? \"카나타는 반죽을 치대다 도마를 두 쪽 냈다. 맛에는 지장이 없다고 우긴다.\" : (ev_b == \"아쿠아\" ? \"아쿠아는 간을 본다며 냄비의 반을 먹었다. 남은 것은 뜻밖에 맛이 좋다.\" : (ev_b == \"초텐쨩\" ? \"초텐쨩은 접시를 꾸미는 데 시간을 다 썼다. 솔직히 반은 사 온 것이라고 스스로 털어놓는다.\" : (ev_b == \"슈엔\" ? \"슈엔은 고기 온도를 소수점까지 재고, 상대의 냄비에도 몰래 온도계를 꽂아 본다.\" : (ev_b == \"푸리나\" ? \"푸리나는 등장 인사만 되풀이하다 냄비를 태울 뻔했다. 장식만큼은 완벽하다.\" : (ev_b == \"반디\" ? \"반디는 계란을 깰 때마다 숨을 참는다. 모양이 좋은 것은 다른 식구의 접시로 빼 둔다.\" : (ev_b == \"카멜리아\" ? \"카멜리아는 색이 예쁘면 맛있다며 재료를 색깔대로 늘어놓는다. 간은 한 번도 안 본다.\" : \"\"))))))))} 식구들이 두 접시를 가운데 놓고 매니저의 한 입을 기다린다.",
+          "choices": [
+            {
+              "label": "🍽️ {ev_a}의 접시를 고른다 ({ev_a} 친밀도 +2 · 기분 +8 / {ev_b} 기분 −2)",
+              "effects": [
+                {
+                  "set": "a_int",
+                  "expr": "(ev_a == \"아즈키\") ? clamp(a_int + (2), 0, 100) : a_int"
+                },
+                {
+                  "set": "b_int",
+                  "expr": "(ev_a == \"카나타\") ? clamp(b_int + (2), 0, 100) : b_int"
+                },
+                {
+                  "set": "c_int",
+                  "expr": "(ev_a == \"아쿠아\") ? clamp(c_int + (2), 0, 100) : c_int"
+                },
+                {
+                  "set": "d_int",
+                  "expr": "(ev_a == \"초텐쨩\") ? clamp(d_int + (2), 0, 100) : d_int"
+                },
+                {
+                  "set": "e_int",
+                  "expr": "(ev_a == \"슈엔\") ? clamp(e_int + (2), 0, 100) : e_int"
+                },
+                {
+                  "set": "f_int",
+                  "expr": "(ev_a == \"푸리나\") ? clamp(f_int + (2), 0, 100) : f_int"
+                },
+                {
+                  "set": "g_int",
+                  "expr": "(ev_a == \"반디\") ? clamp(g_int + (2), 0, 100) : g_int"
+                },
+                {
+                  "set": "h_int",
+                  "expr": "(ev_a == \"카멜리아\") ? clamp(h_int + (2), 0, 100) : h_int"
+                },
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_a == \"아즈키\") ? clamp(a_mood + (8), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_a == \"카나타\") ? clamp(b_mood + (8), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_a == \"아쿠아\") ? clamp(c_mood + (8), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_a == \"초텐쨩\") ? clamp(d_mood + (8), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_a == \"슈엔\") ? clamp(e_mood + (8), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_a == \"푸리나\") ? clamp(f_mood + (8), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_a == \"반디\") ? clamp(g_mood + (8), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_a == \"카멜리아\") ? clamp(h_mood + (8), 0, 100) : h_mood"
+                },
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_b == \"아즈키\") ? clamp(a_mood + (-2), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_b == \"카나타\") ? clamp(b_mood + (-2), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_b == \"아쿠아\") ? clamp(c_mood + (-2), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_b == \"초텐쨩\") ? clamp(d_mood + (-2), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_b == \"슈엔\") ? clamp(e_mood + (-2), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_b == \"푸리나\") ? clamp(f_mood + (-2), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_b == \"반디\") ? clamp(g_mood + (-2), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_b == \"카멜리아\") ? clamp(h_mood + (-2), 0, 100) : h_mood"
+                }
+              ],
+              "inject": "[요리 대결] 매니저가 두 접시를 맛보고 {ev_a}의 접시를 골랐다 — 그 말을 한 다음부터 쓴다."
+            },
+            {
+              "label": "🍽️ {ev_b}의 접시를 고른다 ({ev_b} 친밀도 +2 · 기분 +8 / {ev_a} 기분 −2)",
+              "effects": [
+                {
+                  "set": "a_int",
+                  "expr": "(ev_b == \"아즈키\") ? clamp(a_int + (2), 0, 100) : a_int"
+                },
+                {
+                  "set": "b_int",
+                  "expr": "(ev_b == \"카나타\") ? clamp(b_int + (2), 0, 100) : b_int"
+                },
+                {
+                  "set": "c_int",
+                  "expr": "(ev_b == \"아쿠아\") ? clamp(c_int + (2), 0, 100) : c_int"
+                },
+                {
+                  "set": "d_int",
+                  "expr": "(ev_b == \"초텐쨩\") ? clamp(d_int + (2), 0, 100) : d_int"
+                },
+                {
+                  "set": "e_int",
+                  "expr": "(ev_b == \"슈엔\") ? clamp(e_int + (2), 0, 100) : e_int"
+                },
+                {
+                  "set": "f_int",
+                  "expr": "(ev_b == \"푸리나\") ? clamp(f_int + (2), 0, 100) : f_int"
+                },
+                {
+                  "set": "g_int",
+                  "expr": "(ev_b == \"반디\") ? clamp(g_int + (2), 0, 100) : g_int"
+                },
+                {
+                  "set": "h_int",
+                  "expr": "(ev_b == \"카멜리아\") ? clamp(h_int + (2), 0, 100) : h_int"
+                },
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_b == \"아즈키\") ? clamp(a_mood + (8), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_b == \"카나타\") ? clamp(b_mood + (8), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_b == \"아쿠아\") ? clamp(c_mood + (8), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_b == \"초텐쨩\") ? clamp(d_mood + (8), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_b == \"슈엔\") ? clamp(e_mood + (8), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_b == \"푸리나\") ? clamp(f_mood + (8), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_b == \"반디\") ? clamp(g_mood + (8), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_b == \"카멜리아\") ? clamp(h_mood + (8), 0, 100) : h_mood"
+                },
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_a == \"아즈키\") ? clamp(a_mood + (-2), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_a == \"카나타\") ? clamp(b_mood + (-2), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_a == \"아쿠아\") ? clamp(c_mood + (-2), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_a == \"초텐쨩\") ? clamp(d_mood + (-2), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_a == \"슈엔\") ? clamp(e_mood + (-2), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_a == \"푸리나\") ? clamp(f_mood + (-2), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_a == \"반디\") ? clamp(g_mood + (-2), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_a == \"카멜리아\") ? clamp(h_mood + (-2), 0, 100) : h_mood"
+                }
+              ],
+              "inject": "[요리 대결] 매니저가 두 접시를 맛보고 {ev_b}의 접시를 골랐다 — 그 말을 한 다음부터 쓴다."
+            },
+            {
+              "label": "🤝 비겼다고 한다 (둘 다 기분 +3)",
+              "effects": [
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_a == \"아즈키\" or ev_b == \"아즈키\") ? clamp(a_mood + (3), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_a == \"카나타\" or ev_b == \"카나타\") ? clamp(b_mood + (3), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_a == \"아쿠아\" or ev_b == \"아쿠아\") ? clamp(c_mood + (3), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_a == \"초텐쨩\" or ev_b == \"초텐쨩\") ? clamp(d_mood + (3), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_a == \"슈엔\" or ev_b == \"슈엔\") ? clamp(e_mood + (3), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_a == \"푸리나\" or ev_b == \"푸리나\") ? clamp(f_mood + (3), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_a == \"반디\" or ev_b == \"반디\") ? clamp(g_mood + (3), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_a == \"카멜리아\" or ev_b == \"카멜리아\") ? clamp(h_mood + (3), 0, 100) : h_mood"
+                }
+              ],
+              "inject": "[요리 대결] 매니저가 두 접시를 맛보고 비겼다고 했다 — 그 말을 한 다음부터 쓴다. 봐준 말인 것을 둘 다 눈치챈다."
+            }
+          ]
+        },
+        {
+          "id": "lonely",
+          "stream": "folk",
+          "weight": 5,
+          "cooldown": 10,
+          "timeout": 3,
+          "when": "(((a_in and a_down == 0 and not a_tank and (a_bond > 0 or a_int >= 30) and a_lone >= 7) ? 1 : 0) + ((b_in and b_down == 0 and not b_tank and (b_bond > 0 or b_int >= 30) and b_lone >= 7) ? 1 : 0) + ((c_in and c_down == 0 and not c_tank and (c_bond > 0 or c_int >= 30) and c_lone >= 7) ? 1 : 0) + ((d_in and d_down == 0 and not d_tank and (d_bond > 0 or d_int >= 30) and d_lone >= 7) ? 1 : 0) + ((e_in and e_down == 0 and not e_tank and (e_bond > 0 or e_int >= 30) and e_lone >= 7) ? 1 : 0) + ((f_in and f_down == 0 and not f_tank and (f_bond > 0 or f_int >= 30) and f_lone >= 7) ? 1 : 0) + ((g_in and g_down == 0 and not g_tank and (g_bond > 0 or g_int >= 30) and g_lone >= 7) ? 1 : 0) + ((h_in and h_down == 0 and not h_tank and (h_bond > 0 or h_int >= 30) and h_lone >= 7) ? 1 : 0) >= 1) and day_id == \"\" and not cast_on and not in_town and date_day == \"\" and night_on == \"\" and bond_ask == \"\" and (visit_kind != 1 or visit_who == \"\")",
+          "effects": [
+            {
+              "set": "kin_roll",
+              "expr": "rand(1, max(1, ((a_in and a_down == 0 and not a_tank and (a_bond > 0 or a_int >= 30) and a_lone >= 7) ? 1 : 0) + ((b_in and b_down == 0 and not b_tank and (b_bond > 0 or b_int >= 30) and b_lone >= 7) ? 1 : 0) + ((c_in and c_down == 0 and not c_tank and (c_bond > 0 or c_int >= 30) and c_lone >= 7) ? 1 : 0) + ((d_in and d_down == 0 and not d_tank and (d_bond > 0 or d_int >= 30) and d_lone >= 7) ? 1 : 0) + ((e_in and e_down == 0 and not e_tank and (e_bond > 0 or e_int >= 30) and e_lone >= 7) ? 1 : 0) + ((f_in and f_down == 0 and not f_tank and (f_bond > 0 or f_int >= 30) and f_lone >= 7) ? 1 : 0) + ((g_in and g_down == 0 and not g_tank and (g_bond > 0 or g_int >= 30) and g_lone >= 7) ? 1 : 0) + ((h_in and h_down == 0 and not h_tank and (h_bond > 0 or h_int >= 30) and h_lone >= 7) ? 1 : 0)))"
+            },
+            {
+              "set": "ev_a",
+              "expr": "\"\""
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((a_in and a_down == 0 and not a_tank and (a_bond > 0 or a_int >= 30) and a_lone >= 7) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (a_in and a_down == 0 and not a_tank and (a_bond > 0 or a_int >= 30) and a_lone >= 7) ? \"아즈키\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((b_in and b_down == 0 and not b_tank and (b_bond > 0 or b_int >= 30) and b_lone >= 7) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (b_in and b_down == 0 and not b_tank and (b_bond > 0 or b_int >= 30) and b_lone >= 7) ? \"카나타\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((c_in and c_down == 0 and not c_tank and (c_bond > 0 or c_int >= 30) and c_lone >= 7) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (c_in and c_down == 0 and not c_tank and (c_bond > 0 or c_int >= 30) and c_lone >= 7) ? \"아쿠아\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((d_in and d_down == 0 and not d_tank and (d_bond > 0 or d_int >= 30) and d_lone >= 7) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (d_in and d_down == 0 and not d_tank and (d_bond > 0 or d_int >= 30) and d_lone >= 7) ? \"초텐쨩\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((e_in and e_down == 0 and not e_tank and (e_bond > 0 or e_int >= 30) and e_lone >= 7) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (e_in and e_down == 0 and not e_tank and (e_bond > 0 or e_int >= 30) and e_lone >= 7) ? \"슈엔\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((f_in and f_down == 0 and not f_tank and (f_bond > 0 or f_int >= 30) and f_lone >= 7) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (f_in and f_down == 0 and not f_tank and (f_bond > 0 or f_int >= 30) and f_lone >= 7) ? \"푸리나\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((g_in and g_down == 0 and not g_tank and (g_bond > 0 or g_int >= 30) and g_lone >= 7) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (g_in and g_down == 0 and not g_tank and (g_bond > 0 or g_int >= 30) and g_lone >= 7) ? \"반디\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((h_in and h_down == 0 and not h_tank and (h_bond > 0 or h_int >= 30) and h_lone >= 7) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (h_in and h_down == 0 and not h_tank and (h_bond > 0 or h_int >= 30) and h_lone >= 7) ? \"카멜리아\" : ev_a"
+            }
+          ],
+          "notify": "{(ev_a == \"아즈키\" ? \"아즈키가 매니저의 커피를 내려 놓고 식을 때까지 서 있다가, 말없이 도로 들고 나갔다.\" : (ev_a == \"카나타\" ? \"카나타가 관리 사무실 앞 통로에서 같은 소절만 되풀이해 부른다. 인기척이 나면 조금 커진다.\" : (ev_a == \"아쿠아\" ? \"아쿠아가 조용하다. 휴게실 소파 끝에 빈 병을 세워 놓고 그것과 이야기를 한다.\" : (ev_a == \"초텐쨩\" ? \"초텐쨩이 매니저가 지나는 자리마다 우연인 척 서 있다. 벌써 며칠째다.\" : (ev_a == \"슈엔\" ? \"슈엔이 고장 나지도 않은 단말을 들고 관리 사무실 앞을 몇 번이나 지나갔다.\" : (ev_a == \"푸리나\" ? \"푸리나가 휴게실에 의자 하나를 놓고, 그 빈자리를 향해 작게 인사한다.\" : (ev_a == \"반디\" ? \"반디가 마당에서 혼자 하늘을 보고 있다. 옆자리에 담요 하나가 더 접혀 있다.\" : (ev_a == \"카멜리아\" ? \"카멜리아가 볕 드는 자리에서 종일 안 움직인다. 놀래 주러 오지도 않는다.\" : \"\"))))))))} 매니저와 따로 이야기한 지 한참 됐다.",
+          "choices": [
+            {
+              "label": "🚪 지금 찾아간다 ({ev_a} 기분 +8 · 친밀도 +3)",
+              "effects": [
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_a == \"아즈키\") ? clamp(a_mood + (8), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_a == \"카나타\") ? clamp(b_mood + (8), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_a == \"아쿠아\") ? clamp(c_mood + (8), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_a == \"초텐쨩\") ? clamp(d_mood + (8), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_a == \"슈엔\") ? clamp(e_mood + (8), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_a == \"푸리나\") ? clamp(f_mood + (8), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_a == \"반디\") ? clamp(g_mood + (8), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_a == \"카멜리아\") ? clamp(h_mood + (8), 0, 100) : h_mood"
+                },
+                {
+                  "set": "a_int",
+                  "expr": "(ev_a == \"아즈키\") ? clamp(a_int + (3), 0, 100) : a_int"
+                },
+                {
+                  "set": "b_int",
+                  "expr": "(ev_a == \"카나타\") ? clamp(b_int + (3), 0, 100) : b_int"
+                },
+                {
+                  "set": "c_int",
+                  "expr": "(ev_a == \"아쿠아\") ? clamp(c_int + (3), 0, 100) : c_int"
+                },
+                {
+                  "set": "d_int",
+                  "expr": "(ev_a == \"초텐쨩\") ? clamp(d_int + (3), 0, 100) : d_int"
+                },
+                {
+                  "set": "e_int",
+                  "expr": "(ev_a == \"슈엔\") ? clamp(e_int + (3), 0, 100) : e_int"
+                },
+                {
+                  "set": "f_int",
+                  "expr": "(ev_a == \"푸리나\") ? clamp(f_int + (3), 0, 100) : f_int"
+                },
+                {
+                  "set": "g_int",
+                  "expr": "(ev_a == \"반디\") ? clamp(g_int + (3), 0, 100) : g_int"
+                },
+                {
+                  "set": "h_int",
+                  "expr": "(ev_a == \"카멜리아\") ? clamp(h_int + (3), 0, 100) : h_int"
+                },
+                {
+                  "set": "a_lone",
+                  "expr": "ev_a == \"아즈키\" ? 0 : a_lone"
+                },
+                {
+                  "set": "b_lone",
+                  "expr": "ev_a == \"카나타\" ? 0 : b_lone"
+                },
+                {
+                  "set": "c_lone",
+                  "expr": "ev_a == \"아쿠아\" ? 0 : c_lone"
+                },
+                {
+                  "set": "d_lone",
+                  "expr": "ev_a == \"초텐쨩\" ? 0 : d_lone"
+                },
+                {
+                  "set": "e_lone",
+                  "expr": "ev_a == \"슈엔\" ? 0 : e_lone"
+                },
+                {
+                  "set": "f_lone",
+                  "expr": "ev_a == \"푸리나\" ? 0 : f_lone"
+                },
+                {
+                  "set": "g_lone",
+                  "expr": "ev_a == \"반디\" ? 0 : g_lone"
+                },
+                {
+                  "set": "h_lone",
+                  "expr": "ev_a == \"카멜리아\" ? 0 : h_lone"
+                }
+              ],
+              "inject": "[찾아감] 매니저가 하던 일을 놓고 {ev_a:을/를} 찾아갔다 — 그 자리에서 장면을 시작한다."
+            },
+            {
+              "label": "📱 톡으로 안부를 묻는다 ({ev_a} 기분 +3)",
+              "effects": [
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_a == \"아즈키\") ? clamp(a_mood + (3), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_a == \"카나타\") ? clamp(b_mood + (3), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_a == \"아쿠아\") ? clamp(c_mood + (3), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_a == \"초텐쨩\") ? clamp(d_mood + (3), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_a == \"슈엔\") ? clamp(e_mood + (3), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_a == \"푸리나\") ? clamp(f_mood + (3), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_a == \"반디\") ? clamp(g_mood + (3), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_a == \"카멜리아\") ? clamp(h_mood + (3), 0, 100) : h_mood"
+                },
+                {
+                  "set": "a_lone",
+                  "expr": "ev_a == \"아즈키\" ? 3 : a_lone"
+                },
+                {
+                  "set": "b_lone",
+                  "expr": "ev_a == \"카나타\" ? 3 : b_lone"
+                },
+                {
+                  "set": "c_lone",
+                  "expr": "ev_a == \"아쿠아\" ? 3 : c_lone"
+                },
+                {
+                  "set": "d_lone",
+                  "expr": "ev_a == \"초텐쨩\" ? 3 : d_lone"
+                },
+                {
+                  "set": "e_lone",
+                  "expr": "ev_a == \"슈엔\" ? 3 : e_lone"
+                },
+                {
+                  "set": "f_lone",
+                  "expr": "ev_a == \"푸리나\" ? 3 : f_lone"
+                },
+                {
+                  "set": "g_lone",
+                  "expr": "ev_a == \"반디\" ? 3 : g_lone"
+                },
+                {
+                  "set": "h_lone",
+                  "expr": "ev_a == \"카멜리아\" ? 3 : h_lone"
+                }
+              ],
+              "inject": "[안부] 매니저가 {ev_a}에게 짧은 톡을 보냈다 — 답은 금방 왔다."
+            },
+            {
+              "label": "📋 나중으로 미룬다 ({ev_a} 기분 −4)",
+              "effects": [
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_a == \"아즈키\") ? clamp(a_mood + (-4), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_a == \"카나타\") ? clamp(b_mood + (-4), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_a == \"아쿠아\") ? clamp(c_mood + (-4), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_a == \"초텐쨩\") ? clamp(d_mood + (-4), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_a == \"슈엔\") ? clamp(e_mood + (-4), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_a == \"푸리나\") ? clamp(f_mood + (-4), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_a == \"반디\") ? clamp(g_mood + (-4), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_a == \"카멜리아\") ? clamp(h_mood + (-4), 0, 100) : h_mood"
+                },
+                {
+                  "set": "a_lone",
+                  "expr": "ev_a == \"아즈키\" ? 3 : a_lone"
+                },
+                {
+                  "set": "b_lone",
+                  "expr": "ev_a == \"카나타\" ? 3 : b_lone"
+                },
+                {
+                  "set": "c_lone",
+                  "expr": "ev_a == \"아쿠아\" ? 3 : c_lone"
+                },
+                {
+                  "set": "d_lone",
+                  "expr": "ev_a == \"초텐쨩\" ? 3 : d_lone"
+                },
+                {
+                  "set": "e_lone",
+                  "expr": "ev_a == \"슈엔\" ? 3 : e_lone"
+                },
+                {
+                  "set": "f_lone",
+                  "expr": "ev_a == \"푸리나\" ? 3 : f_lone"
+                },
+                {
+                  "set": "g_lone",
+                  "expr": "ev_a == \"반디\" ? 3 : g_lone"
+                },
+                {
+                  "set": "h_lone",
+                  "expr": "ev_a == \"카멜리아\" ? 3 : h_lone"
+                }
+              ],
+              "inject": "[나중에] 매니저는 바빠서 {ev_a}에게 가 보지 못했다."
+            }
+          ]
+        },
+        {
+          "id": "catalog",
+          "stream": "folk",
+          "weight": 3,
+          "cooldown": 21,
+          "timeout": 3,
+          "when": "(credits >= 60 and ((a_in and (a_bond > 0 or a_int >= 30)) ? 1 : 0) + ((b_in and (b_bond > 0 or b_int >= 30)) ? 1 : 0) + ((c_in and (c_bond > 0 or c_int >= 30)) ? 1 : 0) + ((d_in and (d_bond > 0 or d_int >= 30)) ? 1 : 0) + ((e_in and (e_bond > 0 or e_int >= 30)) ? 1 : 0) + ((f_in and (f_bond > 0 or f_int >= 30)) ? 1 : 0) + ((g_in and (g_bond > 0 or g_int >= 30)) ? 1 : 0) + ((h_in and (h_bond > 0 or h_int >= 30)) ? 1 : 0) >= 1) and day_id == \"\" and not cast_on and not in_town and date_day == \"\" and night_on == \"\" and bond_ask == \"\" and (visit_kind != 1 or visit_who == \"\")",
+          "effects": [
+            {
+              "set": "kin_roll",
+              "expr": "rand(1, max(1, ((a_in and (a_bond > 0 or a_int >= 30)) ? 1 : 0) + ((b_in and (b_bond > 0 or b_int >= 30)) ? 1 : 0) + ((c_in and (c_bond > 0 or c_int >= 30)) ? 1 : 0) + ((d_in and (d_bond > 0 or d_int >= 30)) ? 1 : 0) + ((e_in and (e_bond > 0 or e_int >= 30)) ? 1 : 0) + ((f_in and (f_bond > 0 or f_int >= 30)) ? 1 : 0) + ((g_in and (g_bond > 0 or g_int >= 30)) ? 1 : 0) + ((h_in and (h_bond > 0 or h_int >= 30)) ? 1 : 0)))"
+            },
+            {
+              "set": "ev_a",
+              "expr": "\"\""
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((a_in and (a_bond > 0 or a_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (a_in and (a_bond > 0 or a_int >= 30)) ? \"아즈키\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((b_in and (b_bond > 0 or b_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (b_in and (b_bond > 0 or b_int >= 30)) ? \"카나타\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((c_in and (c_bond > 0 or c_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (c_in and (c_bond > 0 or c_int >= 30)) ? \"아쿠아\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((d_in and (d_bond > 0 or d_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (d_in and (d_bond > 0 or d_int >= 30)) ? \"초텐쨩\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((e_in and (e_bond > 0 or e_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (e_in and (e_bond > 0 or e_int >= 30)) ? \"슈엔\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((f_in and (f_bond > 0 or f_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (f_in and (f_bond > 0 or f_int >= 30)) ? \"푸리나\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((g_in and (g_bond > 0 or g_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (g_in and (g_bond > 0 or g_int >= 30)) ? \"반디\" : ev_a"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((h_in and (h_bond > 0 or h_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "ev_a",
+              "expr": "ev_a == \"\" and kin_roll == 0 and (h_in and (h_bond > 0 or h_int >= 30)) ? \"카멜리아\" : ev_a"
+            }
+          ],
+          "notify": "{ev_a:이/가} 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
+          "choices": [
+            {
+              "label": "🎁 사 준다 (60cr · {ev_a} 기분 +8)",
+              "when": "credits >= 60",
+              "effects": [
+                {
+                  "set": "credits",
+                  "expr": "credits - 60"
+                },
+                {
+                  "set": "wk_gift",
+                  "expr": "wk_gift + 60"
+                },
+                {
+                  "set": "a_mood",
+                  "expr": "(ev_a == \"아즈키\") ? clamp(a_mood + (8), 0, 100) : a_mood"
+                },
+                {
+                  "set": "b_mood",
+                  "expr": "(ev_a == \"카나타\") ? clamp(b_mood + (8), 0, 100) : b_mood"
+                },
+                {
+                  "set": "c_mood",
+                  "expr": "(ev_a == \"아쿠아\") ? clamp(c_mood + (8), 0, 100) : c_mood"
+                },
+                {
+                  "set": "d_mood",
+                  "expr": "(ev_a == \"초텐쨩\") ? clamp(d_mood + (8), 0, 100) : d_mood"
+                },
+                {
+                  "set": "e_mood",
+                  "expr": "(ev_a == \"슈엔\") ? clamp(e_mood + (8), 0, 100) : e_mood"
+                },
+                {
+                  "set": "f_mood",
+                  "expr": "(ev_a == \"푸리나\") ? clamp(f_mood + (8), 0, 100) : f_mood"
+                },
+                {
+                  "set": "g_mood",
+                  "expr": "(ev_a == \"반디\") ? clamp(g_mood + (8), 0, 100) : g_mood"
+                },
+                {
+                  "set": "h_mood",
+                  "expr": "(ev_a == \"카멜리아\") ? clamp(h_mood + (8), 0, 100) : h_mood"
+                }
+              ],
+              "inject": "[카탈로그] {ev_a:이/가} 접어 둔 물건을 주문해 선물했다. 무엇인지는 {ev_a}에게 어울리는 소박한 것으로 정한다."
+            },
+            {
+              "label": "📖 모른 척 다음으로 미룬다",
+              "effects": [],
+              "inject": "[카탈로그] 접힌 쪽을 보았지만 이번에는 넘어갔다 — {ev_a}에게 따로 말하지는 않았다."
+            }
+          ]
+        },
+        {
+          "id": "nightmare",
+          "stream": "folk",
+          "weight": 3,
+          "cooldown": 10,
+          "when": "(((a_in and a_mood < 40) ? 1 : 0) + ((b_in and b_mood < 40) ? 1 : 0) + ((c_in and c_mood < 40) ? 1 : 0) + ((d_in and d_mood < 40) ? 1 : 0) + ((e_in and e_mood < 40) ? 1 : 0) + ((f_in and f_mood < 40) ? 1 : 0) + ((g_in and g_mood < 40) ? 1 : 0) + ((h_in and h_mood < 40) ? 1 : 0) >= 1) and day_id == \"\" and not cast_on and not in_town and date_day == \"\" and night_on == \"\" and bond_ask == \"\" and (visit_kind != 1 or visit_who == \"\")",
+          "effects": [
+            {
+              "set": "kin_roll",
+              "expr": "rand(1, max(1, ((a_in and a_mood < 40) ? 1 : 0) + ((b_in and b_mood < 40) ? 1 : 0) + ((c_in and c_mood < 40) ? 1 : 0) + ((d_in and d_mood < 40) ? 1 : 0) + ((e_in and e_mood < 40) ? 1 : 0) + ((f_in and f_mood < 40) ? 1 : 0) + ((g_in and g_mood < 40) ? 1 : 0) + ((h_in and h_mood < 40) ? 1 : 0)))"
+            },
+            {
+              "set": "one_who",
+              "expr": "\"\""
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((a_in and a_mood < 40) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (a_in and a_mood < 40) ? \"아즈키\" : one_who"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((b_in and b_mood < 40) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (b_in and b_mood < 40) ? \"카나타\" : one_who"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((c_in and c_mood < 40) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (c_in and c_mood < 40) ? \"아쿠아\" : one_who"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((d_in and d_mood < 40) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (d_in and d_mood < 40) ? \"초텐쨩\" : one_who"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((e_in and e_mood < 40) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (e_in and e_mood < 40) ? \"슈엔\" : one_who"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((f_in and f_mood < 40) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (f_in and f_mood < 40) ? \"푸리나\" : one_who"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((g_in and g_mood < 40) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (g_in and g_mood < 40) ? \"반디\" : one_who"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((h_in and h_mood < 40) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (h_in and h_mood < 40) ? \"카멜리아\" : one_who"
+            },
+            {
+              "set": "a_cond",
+              "expr": "(one_who == \"아즈키\") ? clamp(a_cond + (-5), 0, 100) : a_cond"
+            },
+            {
+              "set": "b_cond",
+              "expr": "(one_who == \"카나타\") ? clamp(b_cond + (-5), 0, 100) : b_cond"
+            },
+            {
+              "set": "c_cond",
+              "expr": "(one_who == \"아쿠아\") ? clamp(c_cond + (-5), 0, 100) : c_cond"
+            },
+            {
+              "set": "d_cond",
+              "expr": "(one_who == \"초텐쨩\") ? clamp(d_cond + (-5), 0, 100) : d_cond"
+            },
+            {
+              "set": "e_cond",
+              "expr": "(one_who == \"슈엔\") ? clamp(e_cond + (-5), 0, 100) : e_cond"
+            },
+            {
+              "set": "f_cond",
+              "expr": "(one_who == \"푸리나\") ? clamp(f_cond + (-5), 0, 100) : f_cond"
+            },
+            {
+              "set": "g_cond",
+              "expr": "(one_who == \"반디\") ? clamp(g_cond + (-5), 0, 100) : g_cond"
+            },
+            {
+              "set": "h_cond",
+              "expr": "(one_who == \"카멜리아\") ? clamp(h_cond + (-5), 0, 100) : h_cond"
+            },
+            {
+              "set": "a_int",
+              "expr": "(one_who == \"아즈키\") ? clamp(a_int + (2), 0, 100) : a_int"
+            },
+            {
+              "set": "b_int",
+              "expr": "(one_who == \"카나타\") ? clamp(b_int + (2), 0, 100) : b_int"
+            },
+            {
+              "set": "c_int",
+              "expr": "(one_who == \"아쿠아\") ? clamp(c_int + (2), 0, 100) : c_int"
+            },
+            {
+              "set": "d_int",
+              "expr": "(one_who == \"초텐쨩\") ? clamp(d_int + (2), 0, 100) : d_int"
+            },
+            {
+              "set": "e_int",
+              "expr": "(one_who == \"슈엔\") ? clamp(e_int + (2), 0, 100) : e_int"
+            },
+            {
+              "set": "f_int",
+              "expr": "(one_who == \"푸리나\") ? clamp(f_int + (2), 0, 100) : f_int"
+            },
+            {
+              "set": "g_int",
+              "expr": "(one_who == \"반디\") ? clamp(g_int + (2), 0, 100) : g_int"
+            },
+            {
+              "set": "h_int",
+              "expr": "(one_who == \"카멜리아\") ? clamp(h_int + (2), 0, 100) : h_int"
+            }
+          ],
+          "notify": "{one_who:이/가} 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다."
+        },
+        {
+          "id": "gift",
+          "stream": "folk",
+          "weight": 2,
+          "cooldown": 14,
+          "when": "(((a_in and a_down == 0 and not a_tank and (a_bond > 0 or a_int >= 30)) ? 1 : 0) + ((b_in and b_down == 0 and not b_tank and (b_bond > 0 or b_int >= 30)) ? 1 : 0) + ((c_in and c_down == 0 and not c_tank and (c_bond > 0 or c_int >= 30)) ? 1 : 0) + ((d_in and d_down == 0 and not d_tank and (d_bond > 0 or d_int >= 30)) ? 1 : 0) + ((e_in and e_down == 0 and not e_tank and (e_bond > 0 or e_int >= 30)) ? 1 : 0) + ((f_in and f_down == 0 and not f_tank and (f_bond > 0 or f_int >= 30)) ? 1 : 0) + ((g_in and g_down == 0 and not g_tank and (g_bond > 0 or g_int >= 30)) ? 1 : 0) + ((h_in and h_down == 0 and not h_tank and (h_bond > 0 or h_int >= 30)) ? 1 : 0) >= 1) and day_id == \"\" and not cast_on and not in_town and date_day == \"\" and night_on == \"\" and bond_ask == \"\" and (visit_kind != 1 or visit_who == \"\")",
+          "effects": [
+            {
+              "set": "kin_roll",
+              "expr": "rand(1, max(1, ((a_in and a_down == 0 and not a_tank and (a_bond > 0 or a_int >= 30)) ? 1 : 0) + ((b_in and b_down == 0 and not b_tank and (b_bond > 0 or b_int >= 30)) ? 1 : 0) + ((c_in and c_down == 0 and not c_tank and (c_bond > 0 or c_int >= 30)) ? 1 : 0) + ((d_in and d_down == 0 and not d_tank and (d_bond > 0 or d_int >= 30)) ? 1 : 0) + ((e_in and e_down == 0 and not e_tank and (e_bond > 0 or e_int >= 30)) ? 1 : 0) + ((f_in and f_down == 0 and not f_tank and (f_bond > 0 or f_int >= 30)) ? 1 : 0) + ((g_in and g_down == 0 and not g_tank and (g_bond > 0 or g_int >= 30)) ? 1 : 0) + ((h_in and h_down == 0 and not h_tank and (h_bond > 0 or h_int >= 30)) ? 1 : 0)))"
+            },
+            {
+              "set": "one_who",
+              "expr": "\"\""
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((a_in and a_down == 0 and not a_tank and (a_bond > 0 or a_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (a_in and a_down == 0 and not a_tank and (a_bond > 0 or a_int >= 30)) ? \"아즈키\" : one_who"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((b_in and b_down == 0 and not b_tank and (b_bond > 0 or b_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (b_in and b_down == 0 and not b_tank and (b_bond > 0 or b_int >= 30)) ? \"카나타\" : one_who"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((c_in and c_down == 0 and not c_tank and (c_bond > 0 or c_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (c_in and c_down == 0 and not c_tank and (c_bond > 0 or c_int >= 30)) ? \"아쿠아\" : one_who"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((d_in and d_down == 0 and not d_tank and (d_bond > 0 or d_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (d_in and d_down == 0 and not d_tank and (d_bond > 0 or d_int >= 30)) ? \"초텐쨩\" : one_who"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((e_in and e_down == 0 and not e_tank and (e_bond > 0 or e_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (e_in and e_down == 0 and not e_tank and (e_bond > 0 or e_int >= 30)) ? \"슈엔\" : one_who"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((f_in and f_down == 0 and not f_tank and (f_bond > 0 or f_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (f_in and f_down == 0 and not f_tank and (f_bond > 0 or f_int >= 30)) ? \"푸리나\" : one_who"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((g_in and g_down == 0 and not g_tank and (g_bond > 0 or g_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (g_in and g_down == 0 and not g_tank and (g_bond > 0 or g_int >= 30)) ? \"반디\" : one_who"
+            },
+            {
+              "set": "kin_roll",
+              "expr": "kin_roll - ((h_in and h_down == 0 and not h_tank and (h_bond > 0 or h_int >= 30)) ? 1 : 0)"
+            },
+            {
+              "set": "one_who",
+              "expr": "one_who == \"\" and kin_roll == 0 and (h_in and h_down == 0 and not h_tank and (h_bond > 0 or h_int >= 30)) ? \"카멜리아\" : one_who"
+            },
+            {
+              "set": "a_int",
+              "expr": "(one_who == \"아즈키\") ? clamp(a_int + (3), 0, 100) : a_int"
+            },
+            {
+              "set": "b_int",
+              "expr": "(one_who == \"카나타\") ? clamp(b_int + (3), 0, 100) : b_int"
+            },
+            {
+              "set": "c_int",
+              "expr": "(one_who == \"아쿠아\") ? clamp(c_int + (3), 0, 100) : c_int"
+            },
+            {
+              "set": "d_int",
+              "expr": "(one_who == \"초텐쨩\") ? clamp(d_int + (3), 0, 100) : d_int"
+            },
+            {
+              "set": "e_int",
+              "expr": "(one_who == \"슈엔\") ? clamp(e_int + (3), 0, 100) : e_int"
+            },
+            {
+              "set": "f_int",
+              "expr": "(one_who == \"푸리나\") ? clamp(f_int + (3), 0, 100) : f_int"
+            },
+            {
+              "set": "g_int",
+              "expr": "(one_who == \"반디\") ? clamp(g_int + (3), 0, 100) : g_int"
+            },
+            {
+              "set": "h_int",
+              "expr": "(one_who == \"카멜리아\") ? clamp(h_int + (3), 0, 100) : h_int"
+            }
+          ],
+          "notify": "{(one_who == \"아즈키\" ? \"아즈키가 밭 가장자리에서 꺾어 온 들꽃을 관리 사무실 책상에 놓아 두었다.\" : (one_who == \"카나타\" ? \"카나타가 휘어 버린 숟가락을 구부려 만든 작은 음표를 관리 사무실 책상에 놓아 두었다.\" : (one_who == \"아쿠아\" ? \"아쿠아가 물방울을 얼려 만든 작은 꽃을 접시에 담아 관리 사무실 책상에 놓아 두었다. 벌써 반쯤 녹았다.\" : (one_who == \"초텐쨩\" ? \"초텐쨩이 리본을 묶은 젤리 하나를 관리 사무실 책상에 놓아 두었다. 포장에 작은 하트가 그려져 있다.\" : (one_who == \"슈엔\" ? \"슈엔이 매니저의 고장 난 탁상시계를 고쳐 책상에 놓아 두었다. 쪽지에는 거슬려서 고쳤다고 적혀 있다.\" : (one_who == \"푸리나\" ? \"푸리나가 손으로 쓴 공연 초대장을 관리 사무실 책상에 놓아 두었다. 날짜 칸은 비어 있다.\" : (one_who == \"반디\" ? \"반디가 네잎클로버를 눌러 말린 종이를 관리 사무실 책상에 놓아 두었다.\" : (one_who == \"카멜리아\" ? \"카멜리아가 붉은 꽃잎 한 장을 매니저의 찻잔에 띄워 두었다.\" : \"\"))))))))}"
         }
       ]
     },
@@ -22491,6 +25081,145 @@
         ]
       },
       {
+        "id": "duel_wish",
+        "timeout": 3,
+        "when": "duel_won != \"\" and duel_won != \"비김\"",
+        "effects": [
+          {
+            "set": "duel_ask",
+            "expr": "duel_won"
+          },
+          {
+            "set": "duel_won",
+            "expr": "\"\""
+          },
+          {
+            "set": "ev_no",
+            "expr": "rand(1, 3)"
+          }
+        ],
+        "notify": "{duel_ask:이/가} 내기에서 이긴 값으로 부탁 하나를 들고 왔다 — {(ev_no == 1 ? \"갖고 싶은 물건이 있다고 한다\" : (ev_no == 2 ? \"좋아하는 간식을 질릴 때까지 먹어 보고 싶다고 한다\" : \"오늘 하루 매니저를 독차지하고 싶다고 한다\"))}.",
+        "choices": [
+          {
+            "label": "{(ev_no == 1 ? \"🎁 갖고 싶어 하던 것을 사 준다\" : (ev_no == 2 ? \"🍬 좋아하는 간식을 한 아름 안긴다\" : \"🫂 오늘 하루 곁에 있어 준다\"))} ({(ev_no == 1 ? 60 : (ev_no == 2 ? 30 : 0)) > 0 ? (ev_no == 1 ? 60 : (ev_no == 2 ? 30 : 0)) + \"cr · \" : \"\"}{duel_ask} 친밀도 +3 · 기분 +8)",
+            "when": "credits >= (ev_no == 1 ? 60 : (ev_no == 2 ? 30 : 0))",
+            "effects": [
+              {
+                "set": "credits",
+                "expr": "credits - (ev_no == 1 ? 60 : (ev_no == 2 ? 30 : 0))"
+              },
+              {
+                "set": "wk_gift",
+                "expr": "wk_gift + (ev_no == 1 ? 60 : (ev_no == 2 ? 30 : 0))"
+              },
+              {
+                "set": "a_int",
+                "expr": "(duel_ask == \"아즈키\") ? clamp(a_int + (3), 0, 100) : a_int"
+              },
+              {
+                "set": "b_int",
+                "expr": "(duel_ask == \"카나타\") ? clamp(b_int + (3), 0, 100) : b_int"
+              },
+              {
+                "set": "c_int",
+                "expr": "(duel_ask == \"아쿠아\") ? clamp(c_int + (3), 0, 100) : c_int"
+              },
+              {
+                "set": "d_int",
+                "expr": "(duel_ask == \"초텐쨩\") ? clamp(d_int + (3), 0, 100) : d_int"
+              },
+              {
+                "set": "e_int",
+                "expr": "(duel_ask == \"슈엔\") ? clamp(e_int + (3), 0, 100) : e_int"
+              },
+              {
+                "set": "f_int",
+                "expr": "(duel_ask == \"푸리나\") ? clamp(f_int + (3), 0, 100) : f_int"
+              },
+              {
+                "set": "g_int",
+                "expr": "(duel_ask == \"반디\") ? clamp(g_int + (3), 0, 100) : g_int"
+              },
+              {
+                "set": "h_int",
+                "expr": "(duel_ask == \"카멜리아\") ? clamp(h_int + (3), 0, 100) : h_int"
+              },
+              {
+                "set": "a_mood",
+                "expr": "(duel_ask == \"아즈키\") ? clamp(a_mood + (8), 0, 100) : a_mood"
+              },
+              {
+                "set": "b_mood",
+                "expr": "(duel_ask == \"카나타\") ? clamp(b_mood + (8), 0, 100) : b_mood"
+              },
+              {
+                "set": "c_mood",
+                "expr": "(duel_ask == \"아쿠아\") ? clamp(c_mood + (8), 0, 100) : c_mood"
+              },
+              {
+                "set": "d_mood",
+                "expr": "(duel_ask == \"초텐쨩\") ? clamp(d_mood + (8), 0, 100) : d_mood"
+              },
+              {
+                "set": "e_mood",
+                "expr": "(duel_ask == \"슈엔\") ? clamp(e_mood + (8), 0, 100) : e_mood"
+              },
+              {
+                "set": "f_mood",
+                "expr": "(duel_ask == \"푸리나\") ? clamp(f_mood + (8), 0, 100) : f_mood"
+              },
+              {
+                "set": "g_mood",
+                "expr": "(duel_ask == \"반디\") ? clamp(g_mood + (8), 0, 100) : g_mood"
+              },
+              {
+                "set": "h_mood",
+                "expr": "(duel_ask == \"카멜리아\") ? clamp(h_mood + (8), 0, 100) : h_mood"
+              }
+            ],
+            "inject": "[부탁] 매니저가 {duel_ask}의 부탁을 들어주기로 했다 — {(ev_no == 1 ? \"갖고 싶은 물건이 있다고 한다\" : (ev_no == 2 ? \"좋아하는 간식을 질릴 때까지 먹어 보고 싶다고 한다\" : \"오늘 하루 매니저를 독차지하고 싶다고 한다\"))}."
+          },
+          {
+            "label": "😅 다음에 들어주겠다고 달랜다 ({duel_ask} 기분 −3)",
+            "effects": [
+              {
+                "set": "a_mood",
+                "expr": "(duel_ask == \"아즈키\") ? clamp(a_mood + (-3), 0, 100) : a_mood"
+              },
+              {
+                "set": "b_mood",
+                "expr": "(duel_ask == \"카나타\") ? clamp(b_mood + (-3), 0, 100) : b_mood"
+              },
+              {
+                "set": "c_mood",
+                "expr": "(duel_ask == \"아쿠아\") ? clamp(c_mood + (-3), 0, 100) : c_mood"
+              },
+              {
+                "set": "d_mood",
+                "expr": "(duel_ask == \"초텐쨩\") ? clamp(d_mood + (-3), 0, 100) : d_mood"
+              },
+              {
+                "set": "e_mood",
+                "expr": "(duel_ask == \"슈엔\") ? clamp(e_mood + (-3), 0, 100) : e_mood"
+              },
+              {
+                "set": "f_mood",
+                "expr": "(duel_ask == \"푸리나\") ? clamp(f_mood + (-3), 0, 100) : f_mood"
+              },
+              {
+                "set": "g_mood",
+                "expr": "(duel_ask == \"반디\") ? clamp(g_mood + (-3), 0, 100) : g_mood"
+              },
+              {
+                "set": "h_mood",
+                "expr": "(duel_ask == \"카멜리아\") ? clamp(h_mood + (-3), 0, 100) : h_mood"
+              }
+            ],
+            "inject": "[부탁] 매니저가 {duel_ask:을/를} 달래며 부탁은 다음으로 미뤘다."
+          }
+        ]
+      },
+      {
         "id": "foreclosure_warn",
         "when": "late >= 2",
         "once": true,
@@ -22712,6 +25441,36 @@
       "id": "morn_with",
       "when": "morn_with != \"\"",
       "text": "[같이 맞은 아침] 어젯밤 찾아온 사람이 아직 곁에 있다. {(morn_with == \"아즈키\" ? \"아즈키가 먼저 깨어 장부 대신 매니저의 잠든 얼굴을 보고 있다. 들키자 첫 일정은 삼십 분 뒤로 미뤘다고 말한다.\" : (morn_with == \"카나타\" ? \"카나타가 이불을 둘둘 말고 콧노래를 부르다 들킨다. 일어나자마자 오늘 할 일을 다 말해 버리고 스스로 웃는다.\" : (morn_with == \"아쿠아\" ? \"아쿠아가 매니저의 팔을 베고 아직 잔다. 깨우면 오 분만을 세 번 말하고, 아침은 꼭 같이 먹어야 한다고 우긴다.\" : (morn_with == \"초텐쨩\" ? \"초텐쨩이 이불 속에서 오늘은 둘 다 쉬자고 흥정한다. 안 되는 줄 알면서도 조금만 더 있자며 소매를 쥔다.\" : (morn_with == \"슈엔\" ? \"슈엔이 먼저 일어나 이불을 반듯이 덮어 주고 있다. 눈이 마주치자 늦잠이라고 쏘아붙이면서도 손은 안 뗀다.\" : (morn_with == \"푸리나\" ? \"푸리나가 머리가 엉망인 채 이불을 망토처럼 두른다. 거창한 아침 인사를 하려다 하품에 지고 그냥 잘 잤느냐고 묻는다.\" : (morn_with == \"반디\" ? \"반디가 커튼을 조금만 열고 빛이 드는 자리를 같이 본다. 평범한 아침이라서 기쁘다고 작게 말한다.\" : (morn_with == \"카멜리아\" ? \"카멜리아가 매니저의 어깨에 턱을 괴고 먼저 깨어 있다. 일어나는 건 마음대로지만 보내 줄지는 제 마음이라고 한다.\" : \"\"))))))))} 아침 장면은 그 방에서 시작한다."
+    },
+    {
+      "id": "kin_news",
+      "when": "kin_news != \"\"",
+      "text": "[밤사이 식구 소식] {kin_news}이 아침의 이야기에 자연스럽게 드러난다."
+    },
+    {
+      "id": "kin_tone",
+      "when": "kin_tone != \"\"",
+      "text": "[이번 일의 결] {kin_tone}"
+    },
+    {
+      "id": "duel_on",
+      "when": "duel_on",
+      "text": "[등급 내기] {duel_a:과/와} {duel_b:이/가} 토요일까지 만든 것의 등급으로 겨루는 중이다(백 점 만점의 평균). 지금까지 {duel_say}. 심판은 매니저다. 서로를 의식할 뿐 사이가 나빠진 것은 아니다. 승부는 시스템이 낸다."
+    },
+    {
+      "id": "feud_on",
+      "when": "feud_left > 0",
+      "text": "[서먹한 둘] {feud_a:과/와} {feud_b:이/가} 다툰 뒤로 말을 안 섞는다. {(feud_a == \"아즈키\" ? \"아즈키는 꼭 필요한 말만 존댓말로 하고, 그릇 소리를 평소보다 크게 낸다.\" : (feud_a == \"카나타\" ? \"카나타는 조목조목 따지다 제풀에 목이 쉬어, 통로 끝에 등을 돌리고 앉아 있다.\" : (feud_a == \"아쿠아\" ? \"아쿠아는 만나는 사람마다 제 잘못은 하나도 없다고 하소연하다가, 끝에 가서 반쯤 인정한다.\" : (feud_a == \"초텐쨩\" ? \"초텐쨩은 괜찮은 척 웃다가 금세 이불 속으로 들어가 버린다. 이불 밖으로 젤리 봉지만 나와 있다.\" : (feud_a == \"슈엔\" ? \"슈엔은 상대가 만진 설비만 골라 점검하고, 멀쩡한 나사를 전부 다시 조인다.\" : (feud_a == \"푸리나\" ? \"푸리나는 다툰 것도 연극이라고 우기면서, 상대역 쪽은 보지 않는다.\" : (feud_a == \"반디\" ? \"반디는 먼저 미안하다고 하려다 번번이 때를 놓치고, 문 앞에서 돌아선다.\" : (feud_a == \"카멜리아\" ? \"카멜리아는 웃으며 못 들은 척한다. 상대가 지나갈 때마다 뒤에서 한 번씩 놀래 준다.\" : \"\"))))))))} {(feud_b == \"아즈키\" ? \"아즈키는 꼭 필요한 말만 존댓말로 하고, 그릇 소리를 평소보다 크게 낸다.\" : (feud_b == \"카나타\" ? \"카나타는 조목조목 따지다 제풀에 목이 쉬어, 통로 끝에 등을 돌리고 앉아 있다.\" : (feud_b == \"아쿠아\" ? \"아쿠아는 만나는 사람마다 제 잘못은 하나도 없다고 하소연하다가, 끝에 가서 반쯤 인정한다.\" : (feud_b == \"초텐쨩\" ? \"초텐쨩은 괜찮은 척 웃다가 금세 이불 속으로 들어가 버린다. 이불 밖으로 젤리 봉지만 나와 있다.\" : (feud_b == \"슈엔\" ? \"슈엔은 상대가 만진 설비만 골라 점검하고, 멀쩡한 나사를 전부 다시 조인다.\" : (feud_b == \"푸리나\" ? \"푸리나는 다툰 것도 연극이라고 우기면서, 상대역 쪽은 보지 않는다.\" : (feud_b == \"반디\" ? \"반디는 먼저 미안하다고 하려다 번번이 때를 놓치고, 문 앞에서 돌아선다.\" : (feud_b == \"카멜리아\" ? \"카멜리아는 웃으며 못 들은 척한다. 상대가 지나갈 때마다 뒤에서 한 번씩 놀래 준다.\" : \"\"))))))))} 가벼운 토라짐이니 크게 키우지 않는다. 언제 풀리는지는 시스템이 정한다."
+    },
+    {
+      "id": "pledge_on",
+      "when": "pledge != \"\" and pledge_left < 14 and date_on == \"\"",
+      "text": "[약속] 매니저가 {pledge}에게 둘만의 나들이를 약속해 두었다. {pledge:은/는} 기다리는 중이다 — 답마다 꺼내지는 않는다."
+    },
+    {
+      "id": "pledge_kept",
+      "when": "pledge_day and date_new",
+      "text": "[지킨 약속] 이 나들이는 매니저가 약속했던 것이다. {date_on:은/는} 그것을 알고 있다."
     }
   ],
   "statusUI": {

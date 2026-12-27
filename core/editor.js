@@ -4656,7 +4656,7 @@ function featureDigestLines(s) {
     lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd), ...(Array.isArray(s.schedule.crew) ? s.schedule.crew.flatMap((m) => [m?.job, m?.rest]).filter(Boolean) : []))}`);
   }
   for (const lc of (Array.isArray(s.liveChoices) ? s.liveChoices.filter(fmObj) : fmObj(s.liveChoices) ? [s.liveChoices] : [])) lines.push(`- **보조 갈림길**: ${brief(lc)}`);
-  if (fmObj(s.rules?.randomEvents?.gauge)) lines.push(`- **사건 게이지**: ${brief(s.rules.randomEvents.gauge)}`);
+  if (fmObj(s.rules?.randomEvents?.gauge)) lines.push(`- **사건 게이지**: ${brief(s.rules.randomEvents.gauge)}${fmN(s.rules.randomEvents.streams) ? ` · 줄기 ${s.rules.randomEvents.streams.filter(fmObj).map((x) => `\`${x.id}\`${x.label ? `(${x.label})` : ''}`).join(' · ')}` : ''}`);
   if (fmN(s.pools)) lines.push(`- **후보 풀**: ${s.pools.filter(fmObj).map((p) => `\`${p.id}\`${p.label ? `(${p.label})` : ''} 후보 ${fmN(p.items)}개`).join(' · ')}`);
   if (fmObj(s.vn) && s.vn.on === true) {   // 이름표와 배경 표까지 (v1.56.0) — 못 보면 이어지지 않는 변수를 권한다
     const g = fmObj(s.vn.bg) ? s.vn.bg : {}, pat = g.pattern ?? 'bg.{place}.{time}.{weather}', hour = Array.isArray(s.time?.expose) && s.time.expose.includes('hour');
@@ -5354,8 +5354,8 @@ function varReferenceIndex(schema) {
     }
   });
   const evBlock = (e, where, what) => {
-    ex(e.when, where, what); fx(e.effects, where, what);
-    (Array.isArray(e.choices) ? e.choices : []).forEach((c) => { ex(c.when, where, what); fx(c.effects, where, what); });
+    ex(e.when, where, what); fx(e.effects, where, what); tpl(e.notify, where, what);
+    (Array.isArray(e.choices) ? e.choices : []).forEach((c) => { ex(c.when, where, what); fx(c.effects, where, what); tpl(c.label, where, what); tpl(c.inject, where, what); });   // 사건 글의 {변수} (v1.70.0)
   };
   (schema.derived || []).forEach((d) => ex(d.expr, '파생', d.label ?? d.id));
   fx(schema.rules?.onTurn, '정기 틱', 'onTurn');
@@ -5365,6 +5365,7 @@ function varReferenceIndex(schema) {
   for (const k of ['perDay', 'perTurn']) { // 사건 게이지 (v1.14.0) — 차는 속도 식
     const x = schema.rules?.randomEvents?.gauge?.[k];
     ex(typeof x === 'string' ? x : '', '랜덤 이벤트', `게이지 ${k === 'perDay' ? '하루' : '턴'} 속도식`);
+    for (const s of (Array.isArray(schema.rules?.randomEvents?.streams) ? schema.rules.randomEvents.streams : []).filter(Boolean)) ex(typeof s[k] === 'string' ? s[k] : '', '랜덤 이벤트', `사건 줄기 ${s.label || s.id}의 속도식`);
   }
   (schema.rules?.randomEvents?.table || []).forEach((e) => evBlock(e, '랜덤 이벤트', e.id));
   (schema.directives || []).forEach((d) => { ex(d.when, '지시문', d.id); tpl(d.text, '지시문', d.id); });
@@ -5501,7 +5502,7 @@ function exprHits(expr, doomed) {
  */
 function stripPlaceholders(text, doomed, dropEmpty = false) {
   if (typeof text !== 'string') return { text, hit: false };
-  const PH = /\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g;
+  const PH = /\{([a-zA-Z_][a-zA-Z0-9_]*)(?:\s*:[^{}]*)?\}/g;   // {who:이/가} · {목록:tags}도 (v1.70.0)
   let hit = false;
   const out = [];
   for (const line of text.split('\n')) {
@@ -5587,6 +5588,7 @@ function planVarPurge(schema0, rootIds) {
         if (exprHits(c.when, doomed)) { note(where, `'${e.id}'의 선택지 '${c.label}'`); return false; }
         c.effects = dropEffects(c.effects, `${where} '${e.id}' 선택지`);
         if (deadChecks.has(c.check)) { delete c.check; note(where, `'${e.id}' 선택지 '${c.label}'의 판정 연결`); } // (v1.14.14)
+        for (const k of ['label', 'inject']) { const t = stripPlaceholders(c[k], doomed); if (t.hit) { c[k] = t.text; note(where, `'${e.id}' 선택지 '${c.label}'의 자리표시자`); } }   // (v1.70.0)
         return true;
       });
       if (!e.choices.length) delete e.choices;
@@ -5691,6 +5693,9 @@ function planVarPurge(schema0, rootIds) {
     if (typeof re.chancePerTurn === 'string' && exprHits(re.chancePerTurn, doomed)) { re.chancePerTurn = 0; note('규칙 · 랜덤 이벤트', '발동 확률식이 지울 값을 봄 — 0으로'); }
     if (re.gauge && typeof re.gauge === 'object') for (const k of ['perDay', 'perTurn']) {
       if (typeof re.gauge[k] === 'string' && exprHits(re.gauge[k], doomed)) { delete re.gauge[k]; note('규칙 · 랜덤 이벤트', `게이지 ${k} 속도식이 지울 값을 봄 — 빼냄`); }
+    }
+    for (const s of (Array.isArray(re.streams) ? re.streams : []).filter(Boolean)) for (const k of ['perDay', 'perTurn']) {   // 사건 줄기 (v1.70.0)
+      if (typeof s[k] === 'string' && exprHits(s[k], doomed)) { delete s[k]; note('규칙 · 랜덤 이벤트', `사건 줄기 '${s.id}'의 ${k} 속도식이 지울 값을 봄 — 빼냄`); }
     }
   }
   stripTpl(schema.promptState, 'eventPriority', 'AI 설정', '이벤트 우선순위 글의 자리표시자');
@@ -6460,6 +6465,8 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '- `rules.onTurn` — 매 턴 무조건 실행되는 정산. 순서가 중요합니다(위에서부터, 매번 파생 재계산).',
       '- `rules.randomEvents` — `chancePerTurn`(0~1 숫자 또는 같은 스케일의 식 — 식은 난이도 변수를 읽어 프리셋마다 빈도를 바꾼다) 확률로 `table`에서 `weight` 비례 추첨. 각 항목에 `cooldown`을 꼭 주세요.',
       '  - 시간 체계가 있는 봇은 `gauge`(사건 게이지)를 권장: `{ "perDay": 7, "jitter": 0.5, "cooldown": 3 }` — 보이지 않는 게이지(`re_gauge` 0~100)가 작중 하루에 perDay씩 차고 100이면 후보 하나가 터진 뒤 0으로, cooldown일 동안 쉰다. 턴마다 굴리는 확률과 달리 **채팅 속도와 무관**하다. 게이지가 켜지면 항목 `cooldown`도 날 단위. perDay·perTurn은 식 가능(난이도·위협이 속도를 민다). 효과 `{ "gauge": "30" }`로 서사가 다음 사건을 당기거나(+) 늦춘다(−). 항목에 `omen`(징조 글 — 그 사건이 오기 전 주변의 겉모습, 무엇의 징조인지는 쓰지 않는다)을 주면 게이지가 80(`omenAt`)을 넘을 때 다음 사건을 미리 정하고 그 글을 메인에 이유 없는 징후로 깐다 — 좋은 일에도 달 수 있다.',
+      '  - 결이 다른 사건은 줄기로 나눈다: `"streams": [{ "id": "people", "label": "사람 사이의 일", "perDay": 6, "cooldown": 3, "ff": false }], "gap": 2` + 항목에 `"stream": "people"`. 줄기마다 따로 차고 따로 뽑으며, `ff: false`면 빨리 가기로 건너뛴 날은 안 센다. `gap`은 줄기가 달라도 띄우는 날.',
+      '  - `notify`와 `choices`의 `label` · `inject`에 `{변수}`를 쓸 수 있다(조사는 `{who:이/가}`). 사람이 여럿이면 사람마다 한 벌씩 적지 말고, 효과로 "누구"를 글 변수에 넣고 글에서 부른다.',
       '- `directives` — 조건이 참일 때 **메인 모델에게 가는 서술 지시문**. 수치가 아니라 분위기를 바꿉니다. `when`은 필수 — 항상 켜 둘 지시문은 `"when": "true"`.',
       '  예: `{ "id": "deadly_cold", "when": "indoor < -15", "text": "[상태] 실내조차 {indoor}°C다. 입김과 성에가 장면 전면에 나와야 한다." }`',
       '',
@@ -7333,10 +7340,21 @@ function frontEffectRow(schema, ef, gripEl, rerender, cls = 'sce-row') {
 
 // 사건 게이지 개입 줄 (v1.14.0) { gauge: 식 } — 다음 사건을 당기거나(+) 늦춘다(−). 게이지를 켠 봇만 추가 버튼
 const gaugeOn = (schema) => !!(schema.rules?.randomEvents?.gauge && typeof schema.rules.randomEvents.gauge === 'object');
-function gaugeEffectRow(ef, gripEl, rerender, cls = 'sce-row') {
+/** 사건 줄기 (v1.70.0) — 이름을 바꾸거나 지우면 그것을 가리키던 사건과 효과도 따라간다(to가 비면 본 줄기로) */
+const streamsOf = (schema) => (Array.isArray(schema?.rules?.randomEvents?.streams) ? schema.rules.randomEvents.streams : []).filter((s) => s && typeof s === 'object');
+const streamOpts = (schema) => [['', '본 줄기'], ...streamsOf(schema).filter((s) => s.id).map((s) => [s.id, s.label ? `${s.label} (${s.id})` : s.id])];
+function restream(schema, from, to) {
+  if (!from) return;
+  const swap = (o) => { if (to) o.stream = to; else delete o.stream; };
+  for (const e of (schema.rules?.randomEvents?.table || [])) if (e && e.stream === from) swap(e);
+  const walk = (o) => { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') { if (o.gauge !== undefined && o.stream === from) swap(o); Object.values(o).forEach(walk); } };
+  walk([schema.rules, schema.actions, schema.checks, schema.scenario, schema.liveChoices, schema.fronts, schema.calendar, schema.stream, schema.messenger]);
+}
+function gaugeEffectRow(schema, ef, gripEl, rerender, cls = 'sce-row') {
   return h('div', { class: `${cls} sce-effect-gauge`, title: '보이지 않는 사건 게이지(0~100)에 더한다 — 양수면 다음 랜덤 사건이 빨리 오고, 음수면 늦게 온다' },
     h('span', {}, '⏳'),
     pair('사건 게이지 더하기', bindInput(ef.gauge ?? '', (x) => { ef.gauge = x.trim(); rerender(); }, { cls: 'sce-w-s', ph: '+30' }), '음수면 늦춘다 (0~100으로 잘림)'),
+    streamsOf(schema).length || ef.stream ? pair('줄기', bindSelect(ef.stream ?? '', streamOpts(schema), (v) => { if (v) ef.stream = v; else delete ef.stream; rerender(); })) : null,
     gripEl);
 }
 
@@ -7432,7 +7450,7 @@ function effectRows(schema, effects, rerender) {
   effects.forEach((ef, i) => {
     if (ef.checkpoint !== undefined) { wrap.appendChild(checkpointEffectRow(ef, grip(effects, i, rerender), rerender)); return; }
     if (ef.front !== undefined) { wrap.appendChild(frontEffectRow(schema, ef, grip(effects, i, rerender), rerender)); return; }
-    if (ef.gauge !== undefined) { wrap.appendChild(gaugeEffectRow(ef, grip(effects, i, rerender), rerender)); return; }
+    if (ef.gauge !== undefined) { wrap.appendChild(gaugeEffectRow(schema, ef, grip(effects, i, rerender), rerender)); return; }
     if (ef.sample !== undefined) { wrap.appendChild(sampleEffectRow(schema, ef, grip(effects, i, rerender), rerender)); return; }
     if (ef.list !== undefined) {
       wrap.appendChild(h('div', { class: 'sce-row' },
@@ -9977,7 +9995,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       effects.forEach((ef, i) => {
         if (ef.checkpoint !== undefined) { box.appendChild(checkpointEffectRow(ef, ruleGrip(effects, i), rerender, 'sce-row sce-rules-effect-row')); return; }
         if (ef.front !== undefined) { box.appendChild(frontEffectRow(schema, ef, ruleGrip(effects, i), rerender, 'sce-row sce-rules-effect-row')); return; }
-        if (ef.gauge !== undefined) { box.appendChild(gaugeEffectRow(ef, ruleGrip(effects, i), rerender, 'sce-row sce-rules-effect-row')); return; }
+        if (ef.gauge !== undefined) { box.appendChild(gaugeEffectRow(schema, ef, ruleGrip(effects, i), rerender, 'sce-row sce-rules-effect-row')); return; }
         if (ef.sample !== undefined) { box.appendChild(sampleEffectRow(schema, ef, ruleGrip(effects, i), rerender, 'sce-row sce-rules-effect-row')); return; }
         if (ef.list !== undefined) {
           box.appendChild(h('div', { class: 'sce-row sce-rules-effect-row is-list' },
@@ -10305,11 +10323,15 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         if (!ev.when) return true;
         try { return truthy(evaluate(ev.when, lookup, null)); } catch { return false; }
       });
-      const total = re.table.reduce((s, ev, i) => s + (elig[i] ? (ev.weight ?? 1) : 0), 0);
+      // 줄기마다 따로 뽑는다 (v1.70.0) — 몫도 평균도 그 줄기 안에서
+      const sid = (ev) => (streamsOf(schema).some((s) => s.id && s.id === ev.stream) ? ev.stream : ''), totals = {};
+      re.table.forEach((ev, i) => { const k = sid(ev); totals[k] = (totals[k] || 0) + (elig[i] ? (ev.weight ?? 1) : 0); });
+      const total = totals[''] || 0;
       // 사건 게이지 (v1.14.0) — 확률 대신 "평균 며칠에 한 번" (시작 상태로 속도식을 평가, 후보가 늘 있다고 친 근사)
       const gcfg = engine.gaugeConfig(schema);
       const gauge = gcfg ? engine.gaugeMeanInterval(gcfg, lookup) : null;
-      return { chance: Math.max(0, Math.min(1, isFinite(chance) ? chance : 0)), elig, total, gauge, timed: !!timeConfig(schema) };
+      const byStream = gcfg ? Object.fromEntries(engine.gaugeStreams(schema).map((s) => [s.id, engine.gaugeMeanInterval(s.cfg, lookup)])) : {};
+      return { chance: Math.max(0, Math.min(1, isFinite(chance) ? chance : 0)), elig, total, totals, sid, gauge, byStream, timed: !!timeConfig(schema) };
     })();
     const reProbLine = (ev, i) => {
       if (!reProb) return null;
@@ -10318,11 +10340,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           '시작 상태에선 조건 불충족 — 지금은 후보가 아니며 조건이 참이 되는 판에서만 추첨됩니다.');
       }
       if (reProb.gauge) {
-        const share = reProb.total > 0 ? (ev.weight ?? 1) / reProb.total : 0;
-        const g = reProb.gauge, unit = reProb.timed ? '일' : '턴';
+        const sid = reProb.sid(ev), sum = reProb.totals[sid] || 0, share = sum > 0 ? (ev.weight ?? 1) / sum : 0;
+        const g = reProb.byStream[sid] || reProb.gauge, unit = reProb.timed ? '일' : '턴';
         const every = g.days != null ? `평균 ${g.days.toFixed(1)}${unit}에 한 번` : (g.turns != null ? `평균 ${g.turns.toFixed(1)}턴에 한 번` : '게이지가 안 참 (효과로만)');
         return h('div', { class: 'sce-derived-now' },
-          `시작 상태 기준 사건 ${every} · 그중 이 사건 ${(share * 100).toFixed(0)}% (weight ${ev.weight ?? 1}/${reProb.total}) · 쿨다운 제외`);
+          `시작 상태 기준 ${sid ? '이 줄기의 ' : ''}사건 ${every} · 그중 이 사건 ${(share * 100).toFixed(0)}% (weight ${ev.weight ?? 1}/${sum}) · 쿨다운 제외`);
       }
       const p = reProb.total > 0 ? reProb.chance * ((ev.weight ?? 1) / reProb.total) : 0;
       return h('div', { class: 'sce-derived-now' },
@@ -10375,6 +10397,32 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         ),
         '숫자는 %로 입력해요. 식을 쓰면 0~1 값으로 계산하고, 난이도 같은 변수도 읽을 수 있어요.'),
     ));
+    // 사건 줄기 (v1.70.0) — 게이지를 켠 봇만. 줄기마다 제 속도로 차고 제 사건에서 뽑는다
+    if (gOn) {
+      const S = streamsOf(schema), box = h('div', { class: 'sce-rules-random-config', 'data-field': 'streams' },
+        h('div', { class: 'sce-rules-subtitle' }, '사건 줄기'),
+        h('div', { class: 'sce-rules-empty', style: 'text-align:left' }, S.length ? '줄기마다 제 게이지로 차고, 그 줄기에 넣은 사건에서만 뽑아요. 한 턴에는 하나만 터져요.'
+          : '사건이 많아지면 서로 밀어내요. 이를테면 사람 사이의 일을 따로 떼면, 사람 사건을 아무리 늘려도 마을 사건이 줄지 않아요.'));
+      S.forEach((s, i) => {
+        const rate = (k, ph) => bindInput(s[k] ?? '', (x) => { setOr(s, k, clip(readCalc(x), 0, Infinity)); rerender(); }, { cls: 'sce-w-l', ph });
+        box.appendChild(h('div', { class: 'sce-rules-card', 'data-sce-validation-path': `$.rules.randomEvents.streams[${i}]` },
+          h('div', { class: 'sce-rules-card-head' }, h('div', {}, h('strong', {}, s.label || s.id || `줄기 ${i + 1}`), h('span', {}, `사건 ${re.table.filter((e) => e.stream === s.id).length}개`)),
+            h('div', { class: 'sce-rules-card-actions' }, ruleIconButton('trash', '줄기 삭제 — 든 사건은 본 줄기로 가요', () => { restream(schema, s.id, ''); re.streams = S.filter((x) => x !== s); if (!re.streams.length) { delete re.streams; delete re.gap; } rerender(); }))),
+          h('div', { class: 'sce-rules-card-body' }, h('div', { class: 'sce-rules-field-grid sce-rules-field-grid-random' },
+            field('이름', bindInput(s.label ?? '', (x) => { setOr(s, 'label', x.trim() || null); rerender(); }, { cls: 'sce-w-s', ph: '사람 사이의 일' })),
+            field('하루에 차는 양', rate('perDay', '7')),
+            field(`터진 뒤 쉬는 ${cdUnit === '일' ? '날' : '턴'}`, bindInput(s.cooldown ?? '', (x) => { const n = numOrNull(x); if (n == null || n <= 0) delete s.cooldown; else s.cooldown = n; rerender(); }, { cls: 'sce-w-s', ph: '3' })),
+            field('줄기 ID', bindInput(s.id ?? '', (x) => { const to = x.trim(); restream(schema, s.id, to); s.id = to; rerender(); }, { cls: 'sce-w-s', ph: 'people' }), '영문으로 적어요. 바꾸면 이 줄기의 사건도 따라가요'),
+            field('⏩로 건너뛴 날', bindSelect(s.ff === false ? 'no' : 'yes', [['yes', '센다 — 사건 날이면 멈춘다'], ['no', '안 센다 — 멈추지도 않는다']], (v) => { if (v === 'no') s.ff = false; else delete s.ff; rerender(); }), '곁에 있어야 뜻이 있는 사건이면 안 세는 쪽이 좋아요'),
+            field('턴마다 차는 양', rate('perTurn', '0')),
+            field('흔들림 (%)', bindInput(Math.round((s.jitter ?? 0.5) * 100), (x) => { const n = clip(readNum(x), 0, 100); setOr(s, 'jitter', n === null ? null : n / 100); rerender(); }, { cls: 'sce-w-s', ph: '50' })),
+            field('징조가 비치는 선', bindInput(s.omenAt ?? '', (x) => { setOr(s, 'omenAt', clip(readNum(x), 0, 99)); rerender(); }, { cls: 'sce-w-s', ph: '80' }))))));
+      });
+      if (S.length) box.appendChild(field(`줄기가 달라도 띄우는 ${cdUnit === '일' ? '날' : '턴'}`, bindInput(re.gap ?? '', (x) => { const n = numOrNull(x); if (n == null || n <= 0) delete re.gap; else re.gap = n; rerender(); }, { cls: 'sce-w-s', ph: '1' }), '어제 마을 사건이 났으면 오늘은 사람 사건이 안 오게 — 걸린 사건은 없어지지 않고 기다려요'));
+      const addStream = addBtn('사건 줄기', () => { const used = new Set(S.map((s) => s.id)); let id = 'people', n = 2; while (used.has(id)) id = `stream${n++}`; (re.streams = S).push({ id, perDay: 7, jitter: 0.5, cooldown: 3 }); rerender(); });
+      addStream.setAttribute('data-field', 'streams.add'); box.appendChild(h('div', { class: 'sce-rules-section-actions' }, addStream));
+      randomList.appendChild(box);
+    }
     appendFoldBar(randomList, re.table);
     re.table.forEach((ev, i) => {
       const rnFold = collapsedCards.has(ev);
@@ -10382,7 +10430,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         h('div', { class: 'sce-rules-card-head' },
           h('div', {},
             h('strong', {}, ev.id || `랜덤 이벤트 ${i + 1}`),
-            h('span', {}, `weight ${ev.weight ?? 1}${ev.cooldown ? ` · 쿨다운 ${ev.cooldown}${cdUnit}` : ''}`),
+            h('span', {}, `${ev.stream ? `${streamsOf(schema).find((s) => s.id === ev.stream)?.label || ev.stream} · ` : ''}weight ${ev.weight ?? 1}${ev.cooldown ? ` · 쿨다운 ${ev.cooldown}${cdUnit}` : ''}`),
           ),
           h('div', { class: 'sce-rules-card-actions' }, keepBtn(ev, ev.id || `랜덤 이벤트 ${i + 1}`), foldBtn(ev, ev.id || `랜덤 이벤트 ${i + 1}`), ruleGrip(re.table, i)),
         ),
@@ -10400,6 +10448,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
             field('후보 조건',
               bindInput(ev.when, (x) => { ev.when = x || undefined; rerender(); },
                 { cls: 'sce-w-l', ph: '(비우면 항상 후보) military < 150' })),
+            streamsOf(schema).length || ev.stream ? field('줄기', bindSelect(ev.stream ?? '', streamOpts(schema), (v) => { if (v) ev.stream = v; else delete ev.stream; rerender(); }), '어느 게이지가 찼을 때 나올지') : null,
             // 징조 (v1.14.1) — 게이지 모드에서만 비친다. 이유 없는 겉모습만 (무엇의 징조인지 말하면 스포일러)
             gOn || ev.omen ? field('징조',
               bindInput(ev.omen ?? '', (x) => { const t = String(x).trim(); if (t) ev.omen = t; else delete ev.omen; rerender(); },
@@ -10413,7 +10462,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
           field('AI 통지',
             bindInput(ev.notify, (x) => { ev.notify = x || undefined; rerender(); },
               { cls: 'sce-w-l', ph: '산적이 상단을 습격했다…' }),
-            '사건이 실제로 일어났을 때 다음 장면의 AI에게 알려줄 문장이에요.',
+            '사건이 실제로 일어났을 때 다음 장면의 AI에게 알려줄 문장이에요. {변수}를 쓰면 발동 효과가 끝난 뒤의 값이 들어가고, {who:이/가}처럼 적으면 조사까지 맞춰요.',
             'is-wide'),
           field('판정', bindSelect(ev.check ?? '',
             [['', '(없음)'], ...(schema.checks || []).map((c) => [c.id, `${c.label || c.id} (${c.id})`])],
@@ -15549,7 +15598,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       if (e == null || typeof e !== 'object') return String(e);
       if (e.checkpoint !== undefined) return `${e.checkpoint === 'load' ? '체크포인트 되감기' : '체크포인트 저장'} (${e.slot || 'main'})`;
       if (e.front !== undefined) return `무대 뒤 ${e.front} 시계 ${String(e.add ?? '')}`;
-      if (e.gauge !== undefined) return `사건 게이지 ${String(e.gauge)}`;
+      if (e.gauge !== undefined) return `사건 게이지${e.stream ? `(${e.stream})` : ''} ${String(e.gauge)}`;
       if (e.sample !== undefined) return `추첨 ${e.sample} → ${e.into} ×${String(e.n ?? '')}${e.leader ? ` (대표 ${e.leader})` : ''}${e.append ? ' 덧붙임' : ''}`;
       if (e.set) return `${e.set} ← ${e.expr}`;
       if (e.list) {

@@ -47,6 +47,11 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
     // 데이트와 찾아오기 (v1.68.0) — date.js
     ['식구', 'bronze', 'first_date', '💐', '둘이서', '한 사람과 처음 데이트를 다녀왔다', { when: 'dates >= 1' }],
     ['식구', 'silver', 'knock', '🌙', '한밤의 노크', '밤에 누가 방문을 두드렸다', { when: 'knocks >= 1' }],
+    // 식구 사이의 사건 (v1.70.0) — folk.js
+    ['식구', 'bronze', 'peace', '🕊️', '나란히 앉은 둘', '다툰 두 사람이 화해했다', { when: 'peaces >= 1' }],
+    ['식구', 'bronze', 'taster', '🍽️', '첫 숟가락', '요리 대결의 심판을 봤다', { when: 'cookoffs >= 1' }],
+    ['식구', 'silver', 'umpire', '⚖️', '공정한 심판', '등급 내기를 세 번 끝까지 지켜봤다', { have: 'duels', need: '3' }],
+    ['식구', 'silver', 'promise', '🤙', '손가락 걸고', '약속한 나들이를 지켰다', { when: 'pledges >= 1' }],
     ['식구', 'silver', 'close_one', '💗', '마음을 연 사람', '한 사람과 친애가 됐다', { have: most(people.map((p) => `(${p.id}_in ? ${p.id}_bond : 0)`)), need: '2' }],
     ['식구', 'gold', 'true_tie', '💞', '서로의 대답', '한 사람과 상애가 됐다', { have: most(people.map((p) => `(${p.id}_in ? ${p.id}_bond : 0)`)), need: '4', tell: '매니저와 한 사람이 서로의 마음을 확인했다. 말하지 않아도 식구들이 눈치챈다' }],
     ['식구', 'top', 'close_all', '👪', '모두의 이름', `식구 ${all}과 모두 친애가 됐다`, { have: sum(people.map((p) => `(${p.id}_in and ${p.id}_bond >= 2 ? 1 : 0)`)), need: String(FULL), tell: `식구 ${all}이 매니저에게 마음을 다 열었다` }],

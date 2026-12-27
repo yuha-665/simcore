@@ -35,6 +35,9 @@ module.exports = {
   // talk = 톡 둘: 다툰 날({other} = 다툰 상대, 조사는 {other:이/가}처럼), 약속한 나들이를 재촉할 때. 통째로 안 적으면 folk.js의 PLAIN을 쓴다
   kin: { envy: '', tiff: '', alone: '', cook: '', gift: '', talk: ['', ''] },
 
+  // 날씨(weather.js) — 장마가 시작한 날 · 가뭄이 든 날 · 폭설이 온 날의 모습 한 줄씩. 통째로 안 적으면 weather.js의 PLAIN을 쓴다
+  wx: { rain: '', dry: '', snow: '' },
+
   // 게임 방법 — 장면마다 [표정, 할 말]. 말은 이 사람 말투로, 내용은 guide.js의 plain대로. 한 장면은 세 문장 안쪽
   // {debt_say} · {start_job} · {start_need}는 지금 값으로 채워진다. 쓰는 줄은 백틱으로 감싼다. 아래 것은 난이도에 맞게 저절로 바뀐다:
   //   ${RENT} 한 주 이자 · ${GROW} 둘째 배양비 · ${BONUS} 첫 주문의 웃돈 · ${WHEN} 시세가 바뀌는 때(달마다 · 일요일마다) · ${IF('이자랑 ')} 이자가 없는 난이도에서는 빠지는 말 · ${T.…} 숫자표

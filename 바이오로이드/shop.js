@@ -25,6 +25,7 @@ function buildShop({ people, lead, int, enm, Q1, SUN, hot, cold, tie }) {
   const derived = [
     { id: 'way_n', label: '오는 물건', expr: ITEMS.map((x) => x.way).join(' + ') },
     { id: 'way_say', label: '내일 아침 도착', expr: `(way_n > 0 ? "물건 " + way_n + "개" : "") + (way_n > 0 and way_feed > 0 ? " · " : "") + (way_feed > 0 ? "사료 " + way_feed + "포대" : "")` },
+    { id: 'way_when', label: '도착하는 때', expr: 'snow_late ? "길이 열리면" : "내일"' },
     { id: 'gift_kind', label: '건넬 갈래', expr: pick('gift_what', ITEMS.map((x) => [x.name, Q(x.kind)]), '""') },
     { id: 'gift_all', label: '모두에게', expr: all },
     { id: 'gift_have', label: '가진 수', expr: pick('gift_what', ITEMS.map((x) => [x.name, x.it]), 0) },
@@ -47,7 +48,7 @@ function buildShop({ people, lead, int, enm, Q1, SUN, hot, cold, tie }) {
     {
       // 한 주 치에서 모자란 만큼, 돈이 모자라면 되는 만큼. 산 개수를 먼저 담아 둔다 — 돈을 바꾸면 모자란 양도 따라 바뀐다
       id: 'buy_supply', label: '🌾 사료 채우기', mode: 'oneshot', instant: true, when: 'lack_feed > 0 and credits >= feed_price',
-      inject: '[통신판매] 사료를 주문했다 — 내일 아침에 온다.',
+      inject: '[통신판매] 사료를 주문했다 — {snow_late ? "눈에 막힌 길이 열리면 온다" : "내일 아침에 온다"}.',
       effects: [{ set: 'bought', expr: 'min(lack_feed, floor(credits / feed_price))' }, { set: 'wk_feed', expr: 'wk_feed + bought * feed_price' }, { set: 'credits', expr: 'credits - bought * feed_price' }, { set: 'way_feed', expr: 'way_feed + bought' }],
     },
     {
@@ -68,15 +69,15 @@ function buildShop({ people, lead, int, enm, Q1, SUN, hot, cold, tie }) {
   ];
   const NIGHT = [
     ...people.flatMap((p) => [{ set: `${p.id}_treat`, expr: '0' }, { set: `${p.id}_play`, expr: `${SUN} ? 0 : ${p.id}_play` }]),
-    // 이튿날 아침 도착 — 온 것을 글로 남기고(현황에 하루 뜬다) 보관함에 넣는다
-    { set: 'parcel', expr: `${ITEMS.map((x) => `(${x.way} > 0 ? ${Q(`${x.name} `)} + ${x.way} + "개 " : "")`).join(' + ')} + (way_feed > 0 ? "사료 " + way_feed + "포대" : "")` },
-    ...ITEMS.flatMap((x) => [{ set: x.it, expr: `min(${x.it} + ${x.way}, ${SHOP.keep})` }, { set: x.way, expr: '0' }]),
-    { set: 'feed', expr: 'feed + way_feed' }, { set: 'way_feed', expr: '0' },
+    // 이튿날 아침 도착 — 온 것을 글로 남기고(현황에 하루 뜬다) 보관함에 넣는다. 폭설로 길이 막힌 동안에는 안 오고, 길이 열린 아침에 한꺼번에 온다(snow_late — weather.js)
+    { set: 'parcel', expr: `snow_late ? "" : ${ITEMS.map((x) => `(${x.way} > 0 ? ${Q(`${x.name} `)} + ${x.way} + "개 " : "")`).join(' + ')} + (way_feed > 0 ? "사료 " + way_feed + "포대" : "")` },
+    ...ITEMS.flatMap((x) => [{ set: x.it, expr: `snow_late ? ${x.it} : min(${x.it} + ${x.way}, ${SHOP.keep})` }, { set: x.way, expr: `snow_late ? ${x.way} : 0` }]),
+    { set: 'feed', expr: 'feed + (snow_late ? 0 : way_feed)' }, { set: 'way_feed', expr: 'snow_late ? way_feed : 0' },
   ];
   const GROUP = { 간식: '🍰 간식 — 한 사람이 하루에 하나', 용품: '🔞 성인용품 — 한 사람이 한 주에 하나' };
   const tab = {
     // 이름은 '상점' — 도트 글꼴이 ㅌ을 ㄷ처럼 그려 '통신판매'가 '동신판매'로 읽힌다(톡방 → 메신저와 같은 까닭)
-    id: 'mail', label: '상점', icon: '🛒', view: 'board', actFirst: true, sub: '{way_say != "" ? "내일 도착: " + way_say : "통신판매 — 간식 · 용품 · 사료"}',
+    id: 'mail', label: '상점', icon: '🛒', view: 'board', actFirst: true, sub: '{way_say != "" ? way_when + " 도착: " + way_say : "통신판매 — 간식 · 용품 · 사료"}',
     note: '통신판매. 아무 날이나 주문하면 다음 날 아침에 온다. 간식은 기분, 용품은 컨디션을 올린다. 좋아하는 것을 주면 더 오른다.',
     slots: [{ var: 'gift_who', label: '건넬 사람', say: '{gift_here ? "" : "아직 없는 식구"}', keep: true }, { var: 'gift_what', label: '건넬 물건', say: '가진 것 {gift_have}개', keep: true, bad: 'gift_have <= 0' }],
     choices: {
@@ -84,11 +85,11 @@ function buildShop({ people, lead, int, enm, Q1, SUN, hot, cold, tie }) {
       ...Object.fromEntries(ITEMS.map((x) => [x.name, { group: x.kind === '간식' ? '간식' : '성인용품', note: `${effect(x)} · 가진 것 {${x.it}}개`, when: `${x.it} > 0`, lock: `가진 게 없다 · ${effect(x)}` }])),
     },
     items: ITEMS.map((x) => ({ var: x.way, label: x.name, icon: x.icon, group: GROUP[x.kind], cost: x.cost, max: SHOP.keep, button: '사기', tally: 'wk_gift', requires: `${x.it} + ${x.way} < ${SHOP.keep}`, requiresLabel: '보관함이 찼다',
-      note: `${effect(x)}{${x.it} > 0 ? " · 보관 " + ${x.it} : ""}{${x.way} > 0 ? " · 내일 " + ${x.way} : ""}` })),
+      note: `${effect(x)}{${x.it} > 0 ? " · 보관 " + ${x.it} : ""}{${x.way} > 0 ? " · " + way_when + " " + ${x.way} : ""}` })),
     actions: ['give', 'buy_supply'],
     actionInfo: {
       give: { title: '🎁 {gift_all ? "다 같이" : gift_who + "에게"} {gift_what}', note: '{gift_say}', button: '건네기' },
-      buy_supply: { title: '🌾 사료', note: '한 포대 {feed_price}cr · 지금 {feed}포대{way_feed > 0 ? " · 내일 " + way_feed + "포대 도착" : ""}. 요리를 안 먹는 날 한 사람이 한 포대 — {lack_feed > 0 ? "일요일까지 " + lack_feed + "포대 모자란다" : "일요일까지 넉넉하다"}', button: '{supply_cost}cr 채우기' },
+      buy_supply: { title: '🌾 사료', note: '한 포대 {feed_price}cr · 지금 {feed}포대{way_feed > 0 ? " · " + way_when + " " + way_feed + "포대 도착" : ""}. 요리를 안 먹는 날 한 사람이 한 포대 — {lack_feed > 0 ? "일요일까지 " + lack_feed + "포대 모자란다" : "일요일까지 넉넉하다"}', button: '{supply_cost}cr 채우기' },
     },
   };
   return { vars, personVars, derived, actions, NIGHT, tab };

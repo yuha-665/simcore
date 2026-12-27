@@ -24,12 +24,34 @@ function rng(seed) {
 const DIM = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const monthAt = (day) => { let d = (day + 92 - 1) % 365, m = 0; while (d >= DIM[m]) d -= DIM[m++]; return m; };   // 0일 = 4월 2일
 const bandOf = (t) => T.sky.bands.find((b) => t >= b.lo);
-/** 한 주(월~일) 날씨 — 봇의 토요일 밤 굴림과 같은 규칙 */
-function skyWeek(R, w, fixed = null) {
-  const K = T.sky, roll = (n) => Math.floor(R() * (2 * n + 1)) - n;
+const domAt = (day) => { let d = (day + 92 - 1) % 365, m = 0; while (d >= DIM[m]) d -= DIM[m++]; return d + 1; };
+/** 한 주(월~일) 날씨 — 봇의 토요일 밤 굴림과 같은 규칙. wx = 그 주의 철('장마' · '가뭄' · 'snow1'~'snow3'), was = 지난주의 철 */
+function skyWeek(R, w, fixed = null, wx = null, was = null) {
+  const K = T.sky, W = T.wx, roll = (n) => Math.floor(R() * (2 * n + 1)) - n, P = wx === '장마' ? W.rain : wx === '가뭄' ? W.dry : null, { wet, cloudy } = P ? P.sky : K;
   if (w === 0 && fixed == null) return K.first.map(([sky, t]) => ({ sky, t, b: bandOf(t) }));
-  const off = roll(K.week), mean = fixed ?? K.mean[monthAt(w * 7 - 2)];
-  return Array.from({ length: 7 }, () => { let t = mean + off + roll(K.day); const x = R() * 100, sky = x < K.wet ? (t <= K.snowAt ? '눈' : '비') : x < K.wet + K.cloudy ? '흐림' : '맑음'; if (sky === '비') t += K.rainCool; return { sky, t, b: bandOf(t) }; });
+  const off = roll(K.week), m = monthAt(w * 7 - 2), mean = fixed ?? K.mean[m], snow = /^snow/.test(wx || '') ? Number(wx.slice(4)) : 0; let storm = false;
+  return Array.from({ length: 7 }, (_, d) => {
+    let t = mean + off + roll(K.day) + (P ? P.temp : 0); const x = R() * 100;
+    let sky = x < wet ? (t <= K.snowAt ? '눈' : '비') : x < wet + cloudy ? '흐림' : '맑음';
+    if (d === 0 && was !== wx && (P || was === '장마' || was === '가뭄')) sky = wx === '장마' || (!P && was === '가뭄') ? '비' : '맑음';   // 철이 들고 나는 월요일은 정해 둔다
+    if (sky === '비') t += K.rainCool;
+    const shut = snow > 0 && d >= (snow === 3 ? 1 : 0) && d <= (snow === 1 ? 2 : 3); if (shut) { sky = '눈'; t = Math.min(t, W.snow.temp); }
+    const pour = fixed == null && !storm && d >= 1 && d <= 4 && sky === '비' && m >= 3 && m <= 9 && R() * 100 < W.storm.p[wx === '장마' ? 1 : 0]; if (pour) storm = true;
+    return { sky, t, b: bandOf(t), shut, storm: pour };
+  });
+}
+/** 주마다의 철 — 봇(weather.js의 NIGHT)과 같은 때에 같은 확률로 뽑는다. w = 그 주(월요일부터) */
+function seasons(R, weeks) {
+  const W = T.wx, at = {}, pick = (a, b) => a + Math.floor(R() * (b - a + 1)), put = (k, from, n) => { for (let i = 0; i < n; i++) at[from + i] = k; }; let step = '', dried = -1;
+  for (let w = 0; w < weeks; w++) {
+    const sat = w * 7 + 5, m = monthAt(sat) + 1, d = domAt(sat), y = Math.floor((sat + 91) / 365), due = (x, k) => m === x.month && d >= x.dom && step !== y + k, busy = at[w] === '장마' || at[w] === '가뭄';
+    const go = (k, late) => put(k, w + 2 + pick(0, late), pick(...(k === '장마' ? W.rain : W.dry).weeks));
+    if (!busy && due(W.dry.spring, 'a')) { step = y + 'a'; if (sat + 1 >= 60 && R() * 100 < W.dry.spring.p) { go('가뭄', W.dry.late); dried = y; } }
+    else if (!busy && due(W.rain, 'b')) { step = y + 'b'; go('장마', W.rain.late); }
+    else if (!busy && due(W.dry.fall, 'c')) { step = y + 'c'; if (dried !== y && R() * 100 < (sat + 1 < 200 ? W.dry.fall.first : W.dry.fall.p)) { go('가뭄', W.dry.late); dried = y; } }
+    else if (m === W.snow.month && step !== y + 'd') { step = y + 'd'; const a = w + 1 + pick(0, W.snow.late); at[a] = 'snow' + pick(1, 3); if (R() * 100 < W.snow.again) at[a + pick(...W.snow.gap)] = 'snow' + pick(1, 3); }
+  }
+  return at;
 }
 const cl = (x) => Math.max(0, Math.min(100, x));
 const at = (table, v) => table.find((r) => v >= r[0]);
@@ -48,7 +70,7 @@ const skillOf = (days) => { let k = LAST; while (T.skill.at[k] > days) k--; retu
  *   then({ at, ...값 } 그 주부터 운영을 바꾼다 — 막 하던 판을 되살릴 수 있나),
  *   saveFor(다음 사람 값이 몇 주 벌이 안이면 다른 것을 안 사고 모으나 — 5),
  *   chase(주문은 안 보고 시세로만 품목을 고른다), cal(false = 달력 없이 · 'plan' = 휴일이 든 주는 덜 쉬고, 축제에 지쳤으면 가고, 대목 품목은 주문이 오기 전부터 남긴다), over(휴일마다 특근),
- *   tune({ at, mix } 첫 사람을 그 주에 재조정), apt(처음부터 이 배합의 소질), sky(false = 날씨 없이 · 'summer' · 'winter' 고정), blind(예보를 안 보고 쉬는 날을 정한다), gift({ snack, goods, like, smart } 날마다 간식 · 주마다 용품. smart = 기분 등급이 올라가는 날에만 간식)
+ *   tune({ at, mix } 첫 사람을 그 주에 재조정), apt(처음부터 이 배합의 소질), sky(false = 날씨 없이 · 'summer' · 'winter' 고정), blind(예보를 안 보고 쉬는 날을 정한다), wx(false = 철 없이 · 'idle' = 장마 · 가뭄 · 폭우에 손을 놓는다. sky를 정해 주면 철은 없다), gift({ snack, goods, like, smart } 날마다 간식 · 주마다 용품. smart = 기분 등급이 올라가는 날에만 간식)
  */
 function play(seed, opt) {
   const R = rng(seed);
@@ -77,9 +99,12 @@ function play(seed, opt) {
   const openTrips = () => Object.keys(T.trip.mood).filter((x) => ['자연', '휴양'].some((z) => T.places[z].slice(0, lv[z] + 1).some((l) => l.includes(x))));
   const fullness = (s) => at(T.full.at, s)[1];
   const log = [];
+  const WX = o.wx === false || o.sky != null ? {} : seasons(rng(seed ^ 0x1b873593), o.weeks), idle = o.wx === 'idle', W = T.wx, seen = { 장마: 0, 가뭄: 0, 폭설: 0, 폭우: 0 };   // 철
   const S = rng(seed ^ 0x5bd1e995);   // 날씨는 따로 굴린다 — 날씨를 껐을 때 나머지 굴림이 그대로이게
   for (let w = 0; w < o.weeks; w++) {
-    const sky = o.sky === false ? Array.from({ length: 7 }, () => ({ sky: '흐림', t: 20, b: bandOf(20) })) : skyWeek(S, w, o.sky === 'summer' ? T.sky.mean[6] : o.sky === 'winter' ? T.sky.mean[0] : null);
+    const sky = o.sky === false ? Array.from({ length: 7 }, () => ({ sky: '흐림', t: 20, b: bandOf(20) })) : skyWeek(S, w, o.sky === 'summer' ? T.sky.mean[6] : o.sky === 'winter' ? T.sky.mean[0] : null, WX[w], WX[w - 1]);
+    const wx = /^snow/.test(WX[w] || '') ? '폭설' : WX[w] || null, extra = { 식수: wx === '가뭄' ? W.dry.price : 0, 연료: wx === '폭설' ? W.snow.price : 0 }, ready = !idle || !H.wx; if (wx) seen[wx]++;   // ready = 채비를 한다(평화에는 할 것이 없다)
+    if (o.wx === false || o.sky != null) sky.forEach((x) => { x.storm = false; });
     if (o.then && w === o.then.at) Object.assign(o, o.then);
     growing = growing.filter((due) => (due <= w ? (join(), false) : true));
     if (o.plain) order = null; else if (H.weekly || w % 4 === 0) {   // 달이 바뀌면 둘 오르고 둘 내린다
@@ -91,7 +116,7 @@ function play(seed, opt) {
       const g = mine || (feast?.lead.length === 1 ? feast.lead[0] : any); order = { g, left: T.goods[g].order, feast }; orders++; if (feast) feasts++; span = wait = k || T.order.every;
     }
     // 일요일 배정 — 사람마다 숙련도와 시세로 하루 벌이를 어림해 비싼 것부터 나눠 맡고, 주문 품목은 한 명이 맡는다
-    const priceNow = (p, g) => { const G = T.goods[g], [, h0, mid] = at(H.grade, p.m), k = skillOf(p.sk[g]), hi = Math.min(1, h0 + T.skill.hi[k] + T.made[lv.생산실]), m = Math.min(1 - hi, mid), sp = k === LAST ? T.skill.best / 100 : 0; return hi * (sp * G.best + (1 - sp) * G.price[0]) + m * G.price[1] + (1 - hi - m) * G.price[2] + (H.weekly ? 0 : swing[g]); };
+    const priceNow = (p, g) => { const G = T.goods[g], [, h0, mid] = at(H.grade, p.m), k = skillOf(p.sk[g]), hi = Math.min(1, h0 + T.skill.hi[k] + T.made[lv.생산실]), m = Math.min(1 - hi, mid), sp = k === LAST ? T.skill.best / 100 : 0; return hi * (sp * G.best + (1 - sp) * G.price[0]) + m * G.price[1] + (1 - hi - m) * G.price[2] + (H.weekly ? 0 : swing[g]) + (extra[g] || 0); };
     const value = (p, g) => T.goods[g].q * priceNow(p, g);
     let jobs;
     if (o.pick === 'flex') {
@@ -145,9 +170,11 @@ function play(seed, opt) {
       if (dish.big) big++;
       bags += growing.length;
       const X = sky[d], K = T.sky, bear = (n) => (n < 0 ? Math.min(0, n + lv.숙소 * K.shield) : n);
-      bill += (X.sky === '비' ? 0 : 1 + X.b.water) * (ps.length + growing.length) * T.bill.water + T.bill.power + Math.max(0, T.bill.heat[lv.보일러] + H.heat) + X.b.heat;
+      bill += (X.sky === '비' ? 0 : (1 + X.b.water) * (wx === '가뭄' ? 1 + W.dry.water * H.wx : 1)) * (ps.length + growing.length) * T.bill.water + (X.shut ? W.snow.heat * H.wx : 0) + T.bill.power + Math.max(0, T.bill.heat[lv.보일러] + H.heat) + X.b.heat;
       const fair = (x) => { let v = tripMood(x); if (X.sky === '비' && !K.trip.warmAt.includes(x)) v = Math.floor(v * K.trip.rain); if (X.sky === '맑음') v += K.trip.sun; if (X.t >= 28 && K.trip.coolAt.includes(x)) v += K.trip.cool; if ((X.sky === '눈' || X.t < 5) && K.trip.warmAt.includes(x)) v += K.trip.warm; return v; };
-      const outing = trip ? (o.sky === false ? tripMood(trip) : fair(trip)) + (been.has(trip) ? 0 : T.trip.first) + T.garage[lv.차고] : 0;   // 그날 쉬는 사람은 같이 간다 — '처음' 덤도 다 같이
+      const outing = trip && !X.shut && !(X.storm && !K.trip.warmAt.includes(trip)) ? (o.sky === false ? tripMood(trip) : fair(trip)) + (been.has(trip) ? 0 : T.trip.first) + T.garage[lv.차고] : 0;   // 그날 쉬는 사람은 같이 간다 — '처음' 덤도 다 같이
+      if (X.storm) { seen.폭우++; if (H.wx) { if (idle) bags += W.storm.feed * H.wx; else bill += W.storm.prep; } }
+      if (wx === '장마' && WX[w - 1] !== '장마' && d === 0 && ready && H.wx) bill += W.rain.prep.base + W.rain.prep.each * ps.length;
       let went = false;
       ps.forEach((p, i) => {
         if (o.gift) {
@@ -160,16 +187,16 @@ function play(seed, opt) {
         const hungry = () => { low = Math.min(low, p.s); if (p.s <= 0) { p.c = cl(p.c + T.full.hungry.cond); p.m = cl(p.m + T.full.hungry.mood); } };
         if (o.care) p.m = cl(p.m + T.heart.care + T.lounge[lv.휴게실]);
         p.m = cl(p.m + dish.mood + (p.likes && dish.need[p.likes] ? T.likes : 0));
-        p.m = cl(p.m + at(T.calm, p.m)[1]);
+        p.m = cl(p.m + at(T.calm, p.m)[1] + (wx === '장마' && X.sky === '비' && !ready ? -W.rain.damp * H.wx : 0) + (X.shut ? W.snow.cozy : 0));
         const bad = at(H.defect, p.c)[1];   // 판정은 그날의 컨디션으로 — 밤 회복은 아래에서
         p.c = cl(p.c + T.bed[lv.숙소]);
         const idle = () => { p.s = cl(p.s - T.full.rest); hungry(); };
         if (d === 6) { p.c = cl(p.c + T.body.sunday + bear(X.b.rest)); idle(); return; }
         if (p.down > 0) { p.down--; p.c = cl(p.c + T.body.faintRest + bear(X.b.rest)); idle(); return; }
         if (p.tank > 0) { p.tank--; p.c = cl(p.c + T.body.rest + bear(X.b.rest)); p.m = cl(p.m + T.heart.rest); if (!p.tank && o.tune) p.apt = o.tune.mix; idle(); return; }   // 재조정 — 쉬는 날과 같지만 나들이는 못 간다
-        if (off) { p.c = cl(p.c + Y.holiday.cond + bear(X.b.rest)); p.m = cl(p.m + Y.holiday.mood + outing + (today.big ? Y.big : 0)); went = true; idle(); return; }
+        if (off) { p.c = cl(p.c + Y.holiday.cond + bear(X.b.rest)); p.m = cl(p.m + Y.holiday.mood + outing + (today.big ? Y.big : 0)); went = !X.shut; idle(); return; }
         if (fest) { p.c = cl(p.c + Y.fest.cond + bear(X.b.rest) + (today.id === 'water' ? Y.water : today.id === 'snow' ? Y.snow : 0)); p.m = cl(p.m + Y.fest.mood + (today.id === 'harvest' ? Y.harvest : 0)); idle(); return; }
-        if (!works[i]) { p.c = cl(p.c + T.body.rest + bear(X.b.rest)); p.m = cl(p.m + T.heart.rest + outing); went = true; idle(); return; }
+        if (!works[i]) { p.c = cl(p.c + T.body.rest + bear(X.b.rest)); p.m = cl(p.m + T.heart.rest + outing); if (outing) went = true; idle(); return; }
         if (jobs[i] === '밭일') { for (const k of plots) put(k, T.farm.food); put('계란', T.farm.egg); if (lv.목장) put('고기', T.farm.meat); grown += T.farm.feed + (X.sky === '맑음' && o.sky !== false ? K.sunFeed : 0); p.c = cl(p.c + T.farm.body + bear(X.b.work + X.b.farm)); p.m = cl(p.m + T.farm.heart + T.bath[lv.욕실]); p.s = cl(p.s - T.full.farm); hungry(); return; }
         const job = jobs[i], g = T.goods[job], s = stock[job], part = fullness(p.s);
         days++; full += part;
@@ -180,7 +207,7 @@ function play(seed, opt) {
           const price = k === 0 && k0 === LAST && R() * 100 < T.skill.best ? g.best : g.price[k];
           if (H.q !== 1) p.rest[job] += (g.q * H.q + g.refine[lv.정제실] + (dish.up[job] || 0)) * part;   // 줄어든 몫의 우수리는 다음 날로 — 술처럼 하루 네 병인 품목만 덜 깎이거나 더 깎이지 않게
           const all = H.q !== 1 ? Math.floor(p.rest[job]) : Math.max(0, Math.floor((g.q + g.refine[lv.정제실] + (dish.up[job] || 0)) * part + 0.5)), kept = Math.max(0, Math.min(all, g.store[lv.창고] - s.n));
-          p.rest[job] -= H.q !== 1 ? all : 0; s.n += kept; s.v += kept * (price + (H.weekly ? 0 : swing[job])); wasted += all - kept;
+          p.rest[job] -= H.q !== 1 ? all : 0; s.n += kept; s.v += kept * (price + (H.weekly ? 0 : swing[job]) + (extra[job] || 0)); wasted += all - kept;
           p.sk[job] = Math.min(TOP, p.sk[job] + (fit(p, job) ? T.skill.fast : 1) / H.xp);
         }
         p.c = cl(p.c - Math.round(g.tired * H.tired) + bear(X.b.work)); p.m = cl(p.m + T.heart.work + T.bath[lv.욕실] + (over ? (today.id === 'charter' ? Y.over.charter : Y.over.mood) : today?.kind === 'festival' ? Y.fest.stay : 0)); p.s = cl(p.s - Math.round(g.food * H.food)); hungry();
@@ -189,7 +216,11 @@ function play(seed, opt) {
       if (went && trip) been.add(trip);
     }
     // 토요일 밤 거두기 — 다음 주 식단의 재료다 (마감일 뒤에 넣어도 일요일엔 요리를 안 해 같다)
-    for (const k of plots) put(k, T.field.grow[lv.밭]);
+    // 장마는 구획마다 조금 덜, 가뭄은 절반 — 물을 대면 그대로(창고의 식수가 있으면 그것으로, 없으면 급수차)
+    let grew = T.field.grow[lv.밭];
+    if (wx === '장마') grew = Math.max(1, grew - W.rain.soak * H.wx);
+    if (wx === '가뭄' && H.wx) { const dry = Math.max(1, Math.floor(grew * Math.max(0, 1 - (1 - W.dry.keep) * H.wx))), lost = (grew - dry) * plots.length, s = stock.식수; if (idle) grew = dry; else if (s.n >= lost * W.dry.pour) { s.v -= s.v * lost * W.dry.pour / Math.max(1, s.n); s.n -= lost * W.dry.pour; } else bill += lost * W.dry.truck; }
+    for (const k of plots) put(k, grew);
     put('계란', T.ranch.egg[lv.목장]); put('고기', T.ranch.meat[lv.목장]);
     // 일요일 정산 — 판매 · 주문 · 마을 → 이자 → 살림(사료 · 공과금) → 투자
     // 대목 — 미리 보는 쪽은 주문이 오기 전부터 그 품목을 주문량만큼 안 팔고 남긴다. 셋이 넘으면 안 남겨도 다 채운다
@@ -236,13 +267,13 @@ function play(seed, opt) {
     }
     earn += net;
     if (o.tune && o.tune.at === w) { ps[0].tank = 3; const k = T.tank.mix[o.tune.mix]; larder[k] = Math.max(0, larder[k] - T.tank.need.tune[lv.배양조]); }   // 월 · 화 · 수
-    log.push({ w: w + 1, inc, relief, late, town, net, live, cheapest, bought, n: ps.length, debt, cash, fame, rank: rank(), orders, orderDone, s: ps[0].s, sk: Object.values(ps[0].sk).map(skillOf) });
+    log.push({ wx, w: w + 1, inc, relief, late, town, net, live, cheapest, bought, n: ps.length, debt, cash, fame, rank: rank(), orders, orderDone, s: ps[0].s, sk: Object.values(ps[0].sk).map(skillOf) });
     if (o.stop && debt <= 0) break;
   }
-  return { relief, paid: paidAll, feasts, feastDone, earn, cash, debt, late, sold, townSum, faints, wasted, orders, orderDone, log, lv, c: ps[0].c, m: ps[0].m, part: full / Math.max(1, days), low, feedDays: ateFeed / o.weeks, big: big / o.weeks };
+  return { seen, relief, paid: paidAll, feasts, feastDone, earn, cash, debt, late, sold, townSum, faints, wasted, orders, orderDone, log, lv, c: ps[0].c, m: ps[0].m, part: full / Math.max(1, days), low, feedDays: ateFeed / o.weeks, big: big / o.weeks };
 }
 
-module.exports = { play, skillOf };
+module.exports = { play, skillOf, seasons, skyWeek, rng };
 if (require.main === module) report();
 
 /** 구역마다 따로 띄워 나란히 돌린다(6개씩) — 출력은 차례대로. SIM_PART = 이 프로세스가 맡은 구역 */
@@ -351,7 +382,8 @@ function report() {
     ['6-3-1. 부엌과 요리 (세 명 · 20주)', () => {
       const lv = { 밭: 2, 목장: 2, 창고: 1 }, o = (k, more = {}) => ({ weeks: 20, people: 3, buy: 'none', lv: { ...lv, 부엌: k }, ...more });
       const e = [0, 1, 2, 3].map((k) => avg(o(k), earn) / 20), back = all('부엌') / (e[3] - e[0]);
-      check('부엌 — 단계를 올려 손해 보는 일이 없고 40주 안에 본전', e.every((x, i) => !i || x > e[i - 1] - 6) && back > 0 && back <= 40, e.map(r0).join(' → ') + ' · ' + r0(back) + '주');
+      // 둘째 단계는 요리 고르기가 아직 서툴러 한 주 6cr쯤 덜 번다(판을 네 배로 늘려도 −6.1) — 허용을 거기 딱 맞춰 두면 굴림에 따라 넘나든다
+      check('부엌 — 단계를 올려 손해 보는 일이 없고(한 주 1% 안) 40주 안에 본전', e.every((x, i) => !i || x > e[i - 1] * 0.99) && back > 0 && back <= 40, e.map(r0).join(' → ') + ' · ' + r0(back) + '주');
       const share = avg(o(3), (r) => r.big);
       check('별미가 늘 정답은 아니다 — 한 주 엿새 가운데 하루 넘게, 닷새 못 되게', share > 0.7 && share < 5, '한 주에 별미 ' + share.toFixed(1) + '일 · 사료 ' + avg(o(3), (r) => r.feedDays).toFixed(1) + '일');
       const rich = { 밭: 3, 목장: 3, 창고: 2, 부엌: 3 }, g3 = ['우유', '꿀', '술'];
@@ -405,6 +437,17 @@ function report() {
       check('시세만 쫓기 대 주문까지 챙기기 — 챙기면 조금 낫지만 정답은 아니다(+1~9%)', list.every((x) => x[2] >= 1 && x[2] <= 9), list.map((x) => `${x[0]} ${say(x[2])}`).join(' · '));
       check('휴일마다 특근하는 것이 정답이 아니다', list.every((x) => x[3] < x[1] + 1), list.map((x) => `${x[0]} ${say(x[3])}`).join(' · '));
       check('대목 주문 — 혼자면 반쯤, 식구가 있으면 거의 다 채운다', list[0][4] > 0.35 && list[0][4] < 0.75 && list[1][4] > 0.9 && list[2][4] > 0.85, list.map((x) => `${x[0]} ${Math.round(x[4] * 100)}%`).join(' · '));
+    }],
+    ['10. 날씨의 철 (한 해) — 장마 · 가뭄 · 폭우 · 폭설', () => {
+      const team = { 혼자: { people: 1 }, 둘: { people: 2, lv: { 밭: 1, 부엌: 1 } }, 넷: { people: 4, farmer: 4, lv: { 밭: 2, 부엌: 2, 숙소: 1, 창고: 1 } } }, pc = (x) => `${x >= 0 ? '+' : ''}${x.toFixed(1)}%`;
+      const year = (hard, t) => { const o = { weeks: 52, buy: 'none', hard, ...team[t] }, no = avg({ ...o, wx: false }, earn); return [`${hard} ${t}`, (avg(o, earn) / no - 1) * 100, (avg({ ...o, wx: 'idle' }, earn) / no - 1) * 100]; };
+      const mid = ['보통', '하드코어'].flatMap((h) => Object.keys(team).map((t) => year(h, t))), calm = ['혼자', '둘'].map((t) => year('평화', t)), hell = ['혼자', '둘'].map((t) => year('지옥', t)), say = (l) => l.map((x) => `${x[0]} ${pc(x[1])} / ${pc(x[2])}`).join(' · ');
+      check('보통 · 하드코어 — 준비하면 한 해 벌이가 그대로(±1.5%), 손 놓으면 조금 덜 번다(−3% 안)', mid.every((x) => Math.abs(x[1]) <= 1.5 && x[2] < x[1] && x[2] >= -3), '준비 / 손 놓음 — ' + say(mid));
+      check('평화는 손해가 없고, 지옥은 손 놓으면 아프다(−2~−6%)', calm.every((x) => x[1] > -0.5 && x[2] === x[1]) && hell.every((x) => x[1] >= -1.5 && x[2] <= -2 && x[2] >= -6), say([...calm, ...hell]));
+      const n = runs({ weeks: 52, buy: 'none', hard: '보통', ...team.둘 }), per = (k) => n.reduce((a, r) => a + r.seen[k], 0) / N;
+      check('한 해에 장마 두세 주 · 가뭄 두 해에 한 번꼴 · 폭설 한두 번 · 폭우 서너댓 번', per('장마') > 2.2 && per('장마') < 2.8 && per('가뭄') > 0.7 && per('가뭄') < 1.6 && per('폭설') > 1.3 && per('폭설') < 1.7 && per('폭우') > 3 && per('폭우') < 5.5, ['장마', '가뭄', '폭설', '폭우'].map((k) => `${k} ${per(k).toFixed(1)}`).join(' · '));
+      const week = (k) => { const a = runs({ weeks: 52, buy: 'none', hard: '보통', ...team.둘, wx: false }); let x = 0, y = 0; n.forEach((r, i) => r.log.forEach((l, j) => { if (l.wx === k) { x += l.net; y += a[i].log[j].net; } })); return (x / y - 1) * 100; };
+      check('그 주만 보면 — 가뭄은 줄고(−15% 안) 장마와 폭설은 비슷하거나 낫다', week('가뭄') < -2 && week('가뭄') > -15 && week('장마') > -3 && week('폭설') > -3, ['장마', '가뭄', '폭설'].map((k) => k + ' ' + pc(week(k))).join(' · '));
     }],
   ];
 

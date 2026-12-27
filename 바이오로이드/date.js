@@ -61,7 +61,7 @@ function buildDate({ people, int, Q1, SUN, folk }) {
     { id: 'date_mood', label: '데이트 기분', expr: `(${D.mood} + ${who('date_day', (p) => `(date_spot == ${Q(out(p).love)} ? ${D.love.mood} : 0)`, 0)}) * (weather == "비" and (${PLACES.filter(OPEN_AIR).map((p) => `date_spot == ${Q(p.name)}`).join(' or ')}) ? ${D.rain} : 1)` },
     { id: 'date_tale', label: '데이트에서 있은 일', expr: at('date_spot', (p) => { const [a, b, c] = TALES[p.name].map(Q); return `(date_no == 1 ? ${a} : (date_no == 2 ? ${b} : ${c}))`; }) },
     // 못 떠나는 까닭 — 비어 있으면 떠날 수 있다
-    { id: 'date_why', label: '데이트를 못 가는 까닭', expr: `date_who == ${Q(EMPTY)} ? "누구와 갈지 고른다" : (date_day != "" ? "오늘은 이미 다녀왔다" : (fest ? "오늘은 다 같이 축제에 간다" : (cast_on ? "방송 중이다" : (bond_ask != "" and bond_ask != date_who ? "다음 입력은 " + bond_ask + "의 이야기다" : (hour >= ${D.until} or hour < 5 ? "너무 늦었다 — ${D.until}시 전에 나선다" : (${who('date_who', (p) => `(not (${close(p)}) ? "친애부터 갈 수 있다" : (not (${well(p)}) ? "쉬어야 한다" : (${p.id}_dated ? "이번 주에는 이미 다녀왔다" : (not ${off(p)} ? "오늘은 일하는 날이다" : ""))))`)} != "" ? ${who('date_who', (p) => `(not (${close(p)}) ? "친애부터 갈 수 있다" : (not (${well(p)}) ? "쉬어야 한다" : (${p.id}_dated ? "이번 주에는 이미 다녀왔다" : "오늘은 일하는 날이다")))`)} : (not date_open ? "아직 열리지 않은 곳이다" : (credits < date_cost ? "돈이 모자란다" : ""))))))))` },
+    { id: 'date_why', label: '데이트를 못 가는 까닭', expr: `date_who == ${Q(EMPTY)} ? "누구와 갈지 고른다" : (date_day != "" ? "오늘은 이미 다녀왔다" : (fest ? "오늘은 다 같이 축제에 간다" : (snow_shut ? "눈에 길이 막혔다" : (cast_on ? "방송 중이다" : (bond_ask != "" and bond_ask != date_who ? "다음 입력은 " + bond_ask + "의 이야기다" : (hour >= ${D.until} or hour < 5 ? "너무 늦었다 — ${D.until}시 전에 나선다" : (${who('date_who', (p) => `(not (${close(p)}) ? "친애부터 갈 수 있다" : (not (${well(p)}) ? "쉬어야 한다" : (${p.id}_dated ? "이번 주에는 이미 다녀왔다" : (not ${off(p)} ? "오늘은 일하는 날이다" : ""))))`)} != "" ? ${who('date_who', (p) => `(not (${close(p)}) ? "친애부터 갈 수 있다" : (not (${well(p)}) ? "쉬어야 한다" : (${p.id}_dated ? "이번 주에는 이미 다녀왔다" : "오늘은 일하는 날이다")))`)} : (not date_open ? "아직 열리지 않은 곳이다" : (storm_on and (${PLACES.filter(OPEN_AIR).map((p) => `date_at == ${Q(p.name)}`).join(' or ')}) ? "폭우라 밖에는 못 간다 — 지붕이 있는 곳으로" : (credits < date_cost ? "돈이 모자란다" : ""))))))))))` },
   ];
 
   const go = {
@@ -133,7 +133,7 @@ function buildDate({ people, int, Q1, SUN, folk }) {
     actionInfo: { date_go: { title: `💐 {date_who == ${Q(EMPTY)} ? "둘이서 나들이" : date_who + " · " + date_at}`, note: `{date_why != "" ? date_why : "다음 입력에 떠난다 — 친밀도 +" + date_up + ", 오늘 밤 기분도 오른다" + (date_cost > 0 ? ". 둘이 " + date_cost + "cr" : "")}`, button: '떠나기' } },
     note: `둘이서 가는 데이트는 친애부터다. 그 사람이 쉬는 날 · 휴일 · 일요일에, ${D.until}시 전에 나선다. 한 사람이 한 주에 한 번.`,
   };
-  const todo = [{ when: `date_free != "" and date_day == "" and hour < ${D.until} and hour >= 5 and not fest`, text: '💐 {date_free} — 오늘 둘이서 나들이를 갈 수 있다', tab: 'trip', tone: 'ok' }];
+  const todo = [{ when: `date_free != "" and date_day == "" and hour < ${D.until} and hour >= 5 and not fest and not snow_shut`, text: '💐 {date_free} — 오늘 둘이서 나들이를 갈 수 있다', tab: 'trip', tone: 'ok' }];
 
   return {
     vars, personVars, derived, actions: [go], detours, events, directives, NIGHT, paper, tab, todo,

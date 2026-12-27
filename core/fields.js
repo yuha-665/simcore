@@ -424,6 +424,7 @@ const FIELDS = {
     { k: 'statusPct', kind: 'num', def: 34, of: [0, 60], label: '상태창 칸 최대 높이 (%)' },
     { k: 'buttonsPct', kind: 'num', def: 15, of: [0, 30], label: '단추 칸 높이 (%)' },
     { k: 'figPct', kind: 'num', def: 100, of: [60, 150], label: '전체화면 인물 크기 (%)' },
+    { k: 'leave', kind: 'bool', def: true, label: '떠난 사람은 내려보내기', help: '장면이 바뀐 뒤 안 나오거나 한참 조용한 사람을 무대에서 내려요. 끄면 자리를 뺏길 때까지 서 있어요' },
     { k: 'names', kind: 'dict', label: '이름표', help: '그림 이름의 첫 낱말마다 화면에 보일 이름을 적어요', ex: { ann: '앤' } },
     { k: 'actions', kind: 'actions', label: '전체화면 단추 칸에 둘 액션', help: '하루 마감처럼 자주 쓰는 것만 둬요' },
     { k: 'bg', kind: 'obj', of: 'vn.bg', label: '배경' },

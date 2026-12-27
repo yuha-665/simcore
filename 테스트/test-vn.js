@@ -365,7 +365,7 @@ if (vn && vn.renderVnMessage) {
     ['2', 'background-image:url({{raw::bg.dock.day}})', '<img class="sim-vn-ch sim-vn-ch-c sim-vn-nod" src="{{raw::azki.sad}}" alt=""><span class="sim-vn-place">부두</span>']]);
   {
     const fxCfg = vn.vnConfig({ vn: { on: true, fx: { enter: true, sky: [{ fx: 'rain', when: '1' }] } } });
-    const got = layersOf(vn.renderVnMessage(BODY.replace('azki.sad', 'mina.sad'), ctx({ cfg: fxCfg, startSky: '', endSky: 'rain', moveAnchor: '부두에 닿았다' })).html).map((l) => l[2]);
+    const got = layersOf(vn.renderVnMessage(`${BODY.replace('azki.sad', 'mina.sad')}\n\n<img="azki.smile">`, ctx({ cfg: fxCfg, startSky: '', endSky: 'rain', moveAnchor: '부두에 닿았다' })).html).map((l) => l[2]);
     ck('③ 층: 날씨는 그 장소의 층에만, 인물 앞 · 장소 이름 뒤', !got[0].includes('sim-vn-sky') && got.slice(1).every((x) => /alt=""><div class="sim-vn-sky sim-vn-sky-rain"><\/div><span class="sim-vn-place">/.test(x)), J(got));
     const mo = vn.vnConfig({ vn: { on: true, fx: { mood: { sink: ['sad'], pop: ['smile'] } } } }), mh = (o) => vn.renderVnMessage(BODY, ctx({ cfg: mo, moveAnchor: '부두에 닿았다', ...o })).html, ml = (o) => layersOf(mh(o)).map((l) => l[2]);
     ck('③ 표정 효과: 이름의 표정 칸으로 고른다', / sim-vn-do-pop"/.test(ml()[0]) && !/sim-vn-do/.test(ml()[1]) && /sim-vn-do-sink"/.test(ml()[2]) && ml()[2].includes('<div class="sim-vn-dim"></div>'), J(ml()));
@@ -583,6 +583,18 @@ if (SHOW_SRC && FULL_SRC) {
     ck('⑥ 뒤 메시지의 인물은 안 끌어온다', !(await w.draw('글', 3)).includes('raw::azki'), '');
     w.histStates = new Map();
     ck('⑥ 채팅이 바뀌면(캐시가 새로 서면) 인물도 잊는다', !(await w.draw('글', 5)).includes('raw::azki'), '');
+  });
+  later('⑥ 단추로 떠난 턴 (v1.69.0)', async () => {   // 떠나기를 누르면 답을 쓰기 전에 장소가 바뀐다 — 글은 떠나는 장면부터 시작하곤 한다
+    const w = rig(), sea = w.state({ loc: '부두' }), text = `문 앞.\n\n${T2('smile')}\n\n"다녀와."\n\n***\n\n부두에는 바람이 불었다.\n\n${T2('mina').replace('azki.mina', 'mina.sad')}\n\n"춥다."`;
+    w.histStates.set(1, w.state({ loc: '부두' })); w.store['pre:4'] = w.state(); w.store['send:4'] = sea; w.session.current = sea;   // 메모리에는 더 옛날 글뿐이다(새로 고친 직후) — 저장된 '보내기 직전'을 본다
+    const h = await w.draw(text, 5), who = String(h).split('<div class="sim-vn-scene">').slice(1).map((x) => (/raw::(azki|mina)\./.exec(x) || [])[1] || '-');
+    eq('⑥ 배경은 구분선에서 바뀌고, 배웅한 사람은 거기서 내려간다', [bgsOf(h), who], [['bg.quarters.day.clear', 'bg.dock.day.clear', 'bg.dock.day.clear'], ['azki', '-', 'mina']]);
+    w.histStates.set(3, w.state()); await w.draw(`${T2('smile')}\n\n글`, 3);
+    ck('⑥ 쓰기 시작한 글에 앞 장소의 사람이 안 서 있다', !(await w.draw('쓰는 중', 5)).includes('raw::azki'), '');
+    w.store['send:4'] = w.state(); w.session.current = w.state(); w.api.vnForgetStart(4);
+    ck('⑥ 장소가 그대로면 앞 사람을 잇는다', (await w.draw('쓰는 중', 5)).includes('raw::azki'), '');
+    await w.draw(`${T2('smile')}\n\n"잘 자."\n\n***\n\n아무도 없었다.`, 5); w.lastOutIndex = 7; w.histStates.set(5, w.state());
+    ck('⑥ 다 내려간 글 다음에는 그 앞 글에서 데려오지도 않는다', !(await w.draw('쓰는 중', 7)).includes('raw::azki'), '');
   });
   later('⑥ 번호 그림', async () => {
     const w = rig({ names: ['azki.smile.1', 'azki.smile.2', 'azki.sad'] });

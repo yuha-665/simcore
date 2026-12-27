@@ -31,7 +31,7 @@ const MAIN = {
   schedule: { label: '이번 주', icon: '🗓️', settleDay: '일', restWord: '쉼', off: 'gold > 99999', restDays: { '1일': ['토'], '2일': ['수', '토'] },
     crew: [{ id: 'ann', label: '앤', job: 'job_ann', rest: 'rest_ann', when: 'here', info: '기분 {mood}' }],
     fastForward: { label: '건너뛰기', days: ['월', '화', '수'], confirm: '정말 건너뛸까요?', stopWhen: 'milk > 900', stopLabel: '우유 {milk}', report: ['milk', 'gold'], guide: '짧게 몰아 써라.' } },
-  vn: { on: true, layout: 'center', read: 'click', stagePct: 55, sideW: 30, statusPct: 40, buttonsPct: 12, figPct: 90, names: { ann: '앤', bell: '벨' }, actions: ['night'], css: '.sim-vn-box{color:#fff}',
+  vn: { on: true, layout: 'center', read: 'click', stagePct: 55, sideW: 30, statusPct: 40, buttonsPct: 12, figPct: 90, leave: true, names: { ann: '앤', bell: '벨' }, actions: ['night'], css: '.sim-vn-box{color:#fff}',
     bg: { pattern: 'bg.{place}.{time}.{weather}', placeVar: 'place', places: { 부엌: 'kitchen', 마당: [{ word: 'yard_new', when: 'week > 4' }, { word: 'yard', when: 'true' }] }, times: [{ word: 'night', when: 'hour >= 20 or hour < 5' }, { word: 'day', when: 'true' }],
       weatherVar: 'weather', weather: { 맑음: 'clear', 비: 'rain' }, fallback: { time: ['day'], weather: ['clear'] } },
     fx: { breathe: true, enter: true, drift: true, power: 1.2, mood: { pop: ['surprised'], shake: ['angry'], close: ['smile'], sink: ['sad'] }, sound: { se_pop: ['surprised'] }, sky: [{ fx: 'rain', when: 'weather == "비"' }], indoor: ['부엌'] },

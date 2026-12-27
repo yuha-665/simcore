@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.68.0
-//@display-name SimCore (시뮬 엔진) v1.68.0 💐 머리 위 아이콘
+//@version 1.69.0
+//@display-name SimCore (시뮬 엔진) v1.69.0 🚪 떠난 사람
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -4241,9 +4241,9 @@
       const store = session.store;
       vnKeep(mem.start, at, (async () => {
         try {
-          const st = (await store.load('send', at)) ?? (await store.load('pre', at)) ?? (await store.load('out', at - 1));
-          return st ? engine.reconcileState(schemaForState(st), st) : null;
-        } catch (e) { console.log('[simcore] VN 시작 상태 읽기 실패:', at, e.message); return null; }
+          const fit = (st) => (st ? engine.reconcileState(schemaForState(st), st) : null), sent = await store.load('send', at), before = (await store.load('pre', at)) ?? (await store.load('out', at - 1));
+          return { st: fit(sent ?? before), left: sent ? fit(before) : null };   // left = 보내기 직전, 곧 앞 글이 끝난 때 (v1.69.0) — 단추가 장소를 바꿨는지 견준다
+        } catch (e) { console.log('[simcore] VN 시작 상태 읽기 실패:', at, e.message); return { st: null, left: null }; }
       })());
     }
     return mem.start.get(at);
@@ -4305,7 +4305,7 @@
     try {
       const idxStr = marks[marks.length - 1][1], n = Number(idxStr);
       const mem = vnMem();
-      const [start, assets] = await Promise.all([vnStartState(n), vnAssetIndex()]);
+      const [{ st: start, left }, assets] = await Promise.all([vnStartState(n), vnAssetIndex()]);
       if (!session || mem.key !== histStates) return null;   // 기다리는 사이 채팅이 바뀌었다
       // '지난 메시지' 판정은 renderFor와 같다 — 앵커보다 작은 번호만
       const last = session.sent != null ? session.sent + 1 : lastOutIndex >= 0 ? lastOutIndex : (histStates.size ? Math.max(...histStates.keys()) : -1);   // liveFrom과 같다 — 이 구간은 시험이 떼어 돌린다
@@ -4336,7 +4336,7 @@
         startWords: from && from.words, startPlace: from && from.place, endWords: end.words, endPlace: end.place, startSky: from && from.sky, endSky: end.sky, startTune: from && from.tune, endTune: end.tune, wasHot: !!mem.hot.get(Math.max(-1, ...[...mem.hot.keys()].filter((k) => k < n))),
         cueScenes: (specs) => { let s = st; return specs.map((x) => vnScene(sch, cfg, s = vnMod.cueState(sch, cfg, s, x))); },   // 무대 지시 (v1.38.0) — 앞 지시에 이어 쌓는다
         moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
-        prevChars: prev >= 0 ? mem.chars.get(prev) : [],
+        prevChars: prev >= 0 ? mem.chars.get(prev) : [], left: left && start && snap ? vnScene(schemaForState(left), cfg, left) : null,   // 단추로 떠난 턴은 답을 쓰기 전에 장소가 바뀌어 있다 — 글이 떠나는 장면부터 시작하면 배경이 앞서간다 (v1.69.0)
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
         cast: onAir ? { live: onAir.live, chat: onAir.chat, drip: n >= last && castDrip?.s === session ? castDrip : null, tools: n >= last && clickable, post: streamMod.canPost(schema, session.current).ok, ...(cfg.castFx ? { show: onAir.show, play: !!shown, done: shown && new Set([...shown.done].filter((k) => k !== shown.now())), playing: shown?.now() } : {}) } : null,
         papers: notes && { pops: notes, done: new Set([...shown.done].filter((k) => k !== shown.now())), playing: shown.now() },
@@ -4352,7 +4352,7 @@
       if (shown) shown.list = r.shows || [];
       vnKeep(mem.pages, n, r.pages);
       vnKeep(mem.hot, n, r.hot);
-      if (r.lastChars.length) vnKeep(mem.chars, n, r.lastChars); else mem.chars.delete(n);
+      vnKeep(mem.chars, n, r.lastChars);   // 다 내려간 글도 적는다 (v1.69.0) — 안 적으면 다음 글이 그 앞의 글에서 사람을 데려온다
       vnKeep(mem.btns, n, buttons);
       return r.html;
     } catch (e) { console.log('[simcore] VN 표시 오류 — 지금까지의 모양으로 그린다:', e.message); return null; }

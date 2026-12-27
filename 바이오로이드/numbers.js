@@ -116,8 +116,8 @@ module.exports = {
     산업교통: [[], ['공동 농업단지', '물류 터미널'], ['발전 시설'], ['건설단지', '철도역'], ['연구센터'], ['소형 우주항']],
   },
   stages: { names: ['초기', '중기', '후기'], at: [0, 7, 14] },   // 구역 레벨 합 → 마을 모습
-  // 나들이 — 쉬는 날 그날 쉬는 사람 모두 기분 +. 자연 · 휴양만(수익이 적은 대신). 처음 간 날은 first 더, 휴양 Lv5(야간 개장)면 놀이공원 +night
-  trip: { mood: { '언덕 전망대': 1, '호수 공원': 2, '숲속 산책로': 3, 강변: 4, 꽃밭: 5, 해변: 6, 캠핑장: 3, 온천: 5, '천문 관측소': 7, 놀이공원: 8 }, first: 4, night: 2 },
+  // 나들이 — 쉬는 날 그날 쉬는 사람 모두 기분 +. 자연 · 휴양만(수익이 적은 대신). 처음 간 날은 first 더, 문 연 첫 주(투자한 일요일부터 다음 토요일까지)는 fresh 더, 휴양 Lv5(야간 개장)면 놀이공원 +night
+  trip: { mood: { '언덕 전망대': 1, '호수 공원': 2, '숲속 산책로': 3, 강변: 4, 꽃밭: 5, 해변: 6, 캠핑장: 3, 온천: 5, '천문 관측소': 7, 놀이공원: 8 }, first: 4, night: 2, fresh: 3 },
   market: { up: 2, down: 2 },   // 달마다 오르는 품목 수 · 내리는 품목 수
   order: { every: 2 },
   // 정제소 명성 — 주문을 다 채우거나 상급이 나온 날 오르고, 안 내려간다. at 등급마다 드는 명성, bonus 그 등급의 주문 보너스(cr)
@@ -130,6 +130,15 @@ module.exports = {
     sunshine: { weight: 4, rest: 14, feed: 4 }, meteors: { weight: 4, rest: 28, mood: 6 }, first_snow: { mood: 5 },
     merchant: { weight: 2, rest: 14, over: 6 }, market_day: { weight: 2, rest: 14, from: 4, over: 4 }, coop_news: { weight: 2, rest: 14 },
     train_guest: { weight: 3, rest: 14, pay: 80, cond: 6, calm: 3 }, researcher: { weight: 3, rest: 28, pay: 160, cond: 10, mood: 5, trust: 4 },
+    // 🏘️ 마을에서 온 일(town.js) — 위의 것과 같은 게이지에서 나온다. 한 해에 한 종류가 한 번 나올까 말까라 rest는 연달아 안 오게만
+    // peddler snack 간식 꾸러미(제값 60cr) · food 재료 꾸러미(다섯 가지 each개씩) · tea 차만 / cat feed 매주 먹이 · treat 보낼 때 기분 / bees honey 꿀 · more 토요일마다 밭 1구획에서 더(until월까지) / barrel good 특급 술 병 · laugh 식초일 때 기분 · sell 그냥 팔 때
+    // craftsman off 그 주 일요일 시설 공사 하나에서 깎는 몫(max까지) / spy pay 견학료 · days일 동안 제일 값나가는 재고의 시세 −down · from 재고가 이만큼은 있어야 온다 / fishing 반은 prize / sale off 통신판매를 days일 동안 깎는 몫 / lunch need 밭 재료 → pay / sailors 술 시세 +up
+    peddler: { weight: 2, rest: 60, snack: { cost: 40, items: ['초콜릿', '푸딩', '찐빵', '과자'] }, food: { cost: 30, each: 2 }, tea: 3 },
+    cat: { weight: 5, rest: 28, feed: 1, treat: 2 }, bees: { weight: 3, rest: 90, honey: 4, more: 1, until: 10 }, barrel: { weight: 1, rest: 200, good: 5, laugh: 4, sell: 80 },
+    craftsman: { weight: 2, rest: 60, feed: 2, off: 0.25, max: 200 }, dispute: { weight: 2, rest: 60, fame: 6, tired: 2, booze: 2, mood: 4 }, letters: { weight: 1, rest: 90, mood: 6 },
+    spy: { weight: 2, rest: 90, pay: 150, days: 7, down: 1, mood: 3, from: 60 },
+    fishing: { weight: 2, rest: 90, mood: 6, cond: 4, prize: 80, watch: 3 }, band: { weight: 2, rest: 60, mood: 6 }, checkup: { weight: 2, rest: 60, cond: 12 }, lecture: { weight: 2, rest: 60, pay: 60, fame: 8, cond: 5, calm: 3 },
+    sale: { weight: 2, rest: 60, off: 0.3, days: 3 }, spark: { weight: 2, rest: 60 }, lunch: { weight: 2, rest: 42, need: 6, pay: 120 }, sailors: { weight: 2, rest: 60, days: 7, up: 5 },
     // 👹 지옥에만 — 넷이 합쳐 세 주에 한 번쯤(게이지가 그만큼 더 빨리 찬다, levels의 pace)
     hell_spoil: { weight: 2, rest: 21, part: 0.3, from: 60 }, hell_pipe: { weight: 2, rest: 21, cost: 20, each: 15 }, hell_flu: { weight: 2, rest: 21, cond: 12 }, hell_rumor: { weight: 2, rest: 21, mood: 10 },
   },

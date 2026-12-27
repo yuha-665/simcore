@@ -10,8 +10,8 @@ const ITEMS = ['간식', '용품'].flatMap((kind) => Object.entries(SHOP[kind]).
 const eul = (name) => name + ((name.charCodeAt(name.length - 1) - 0xac00) % 28 > 0 ? '을' : '를');
 const pick = (x, rows, other) => rows.reduceRight((rest, [name, e]) => `(${x} == ${Q(name)} ? ${e} : ${rest})`, String(other));
 
-/** @param h { people, lead, int, enm, Q1, SUN, hot(더운 날 식), cold(추운 날 식), tie(좋아하는 것을 건넸을 때의 친밀도 — bond.js) } */
-function buildShop({ people, lead, int, enm, Q1, SUN, hot, cold, tie }) {
+/** @param h { people, lead, int, enm, Q1, SUN, hot(더운 날 식), cold(추운 날 식), tie(좋아하는 것을 건넸을 때의 친밀도 — bond.js), sale(값 → 세일을 친 값, town.js) } */
+function buildShop({ people, lead, int, enm, Q1, SUN, hot, cold, tie, sale }) {
   const moodOf = (x) => [x.mood || 0, x.cool && `(${hot} ? ${x.cool} : 0)`, x.warm && `(${cold} ? ${x.warm} : 0)`].filter((v) => v !== undefined).join(' + ');
   const effect = (x) => [x.mood && `${x.all ? '모두 ' : ''}기분 +${x.mood}`, x.cool && `더운 날 +${x.cool} 더`, x.warm && `추운 날 +${x.warm} 더`, x.cond && `컨디션 +${x.cond}`, x.fill > 5 && `포만 +${x.fill}`].filter(Boolean).join(' · ');
   const all = ITEMS.filter((x) => x.all).map((x) => `gift_what == ${Q(x.name)}`).join(' or ') || 'false', snack = `gift_kind == "간식"`;
@@ -77,14 +77,14 @@ function buildShop({ people, lead, int, enm, Q1, SUN, hot, cold, tie }) {
   const GROUP = { 간식: '🍰 간식 — 한 사람이 하루에 하나', 용품: '🔞 성인용품 — 한 사람이 한 주에 하나' };
   const tab = {
     // 이름은 '상점' — 도트 글꼴이 ㅌ을 ㄷ처럼 그려 '통신판매'가 '동신판매'로 읽힌다(톡방 → 메신저와 같은 까닭)
-    id: 'mail', label: '상점', icon: '🛒', view: 'board', actFirst: true, sub: '{way_say != "" ? way_when + " 도착: " + way_say : "통신판매 — 간식 · 용품 · 사료"}',
+    id: 'mail', label: '상점', icon: '🛒', view: 'board', actFirst: true, sub: `{sale_left > 0 ? "🛍️ ${Math.round(T.events.sale.off * 10)}할 세일 — " + (sale_left == 1 ? "오늘까지" : sale_left + "일 남음") + (way_say != "" ? " · " : "") : ""}{way_say != "" ? way_when + " 도착: " + way_say : (sale_left > 0 ? "" : "통신판매 — 간식 · 용품 · 사료")}`,
     note: '통신판매. 아무 날이나 주문하면 다음 날 아침에 온다. 간식은 기분, 용품은 컨디션을 올린다. 좋아하는 것을 주면 더 오른다.',
     slots: [{ var: 'gift_who', label: '건넬 사람', say: '{gift_here ? "" : "아직 없는 식구"}', keep: true }, { var: 'gift_what', label: '건넬 물건', say: '가진 것 {gift_have}개', keep: true, bad: 'gift_have <= 0' }],
     choices: {
       ...Object.fromEntries(people.map((p) => [p.name, { note: `기분 {${p.id}_mood} · 컨디션 {${p.id}_cond} · 좋아하는 것 ${p.snack}, ${p.goods}{${p.id}_treat > 0 ? " · 오늘 간식 먹음" : ""}{${p.id}_play > 0 ? " · 이번 주 용품 씀" : ""}`, ...(p.start ? {} : { when: `${p.id}_in`, lock: '아직 없는 식구' }) }])),
       ...Object.fromEntries(ITEMS.map((x) => [x.name, { group: x.kind === '간식' ? '간식' : '성인용품', note: `${effect(x)} · 가진 것 {${x.it}}개`, when: `${x.it} > 0`, lock: `가진 게 없다 · ${effect(x)}` }])),
     },
-    items: ITEMS.map((x) => ({ var: x.way, label: x.name, icon: x.icon, group: GROUP[x.kind], cost: x.cost, max: SHOP.keep, button: '사기', tally: 'wk_gift', requires: `${x.it} + ${x.way} < ${SHOP.keep}`, requiresLabel: '보관함이 찼다',
+    items: ITEMS.map((x) => ({ var: x.way, label: x.name, icon: x.icon, group: GROUP[x.kind], cost: sale(x.cost), max: SHOP.keep, button: '사기', tally: 'wk_gift', requires: `${x.it} + ${x.way} < ${SHOP.keep}`, requiresLabel: '보관함이 찼다',
       note: `${effect(x)}{${x.it} > 0 ? " · 보관 " + ${x.it} : ""}{${x.way} > 0 ? " · " + way_when + " " + ${x.way} : ""}` })),
     actions: ['give', 'buy_supply'],
     actionInfo: {

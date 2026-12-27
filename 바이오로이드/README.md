@@ -173,7 +173,7 @@
 | 숫자(생산·값·확률·비용) | `numbers.js` → `node 바이오로이드/balance-sim.js`로 먼저 확인 |
 | 사람 | `인물/<이름>.js` 하나 — 담당 · 좋아하는 것 · 시트 · 첫 톡 · 게임 방법 대사 · 눈 자리 |
 | 마을 장소·구역·지도 자리·소개 글 | `village.js` (수익·비용·여는 단계·나들이 기분은 `numbers.js`) |
-| 랜덤 사건 | `events.js` (효과·나오는 비중은 `numbers.js`의 `events`) |
+| 랜덤 사건 | 공장은 `events.js`, 마을에서 온 일과 문 여는 날은 `town.js`, 식구 사이의 일은 `folk.js`, 날씨의 철은 `weather.js` (효과·나오는 비중은 `numbers.js`의 `events` · `folk` · `wx`) |
 | 규칙·패널·상태창·VN | `schema.js` |
 | 화면 색·모양 | `skin.js` |
 

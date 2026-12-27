@@ -1,5 +1,5 @@
 'use strict';
-// 공장 · 날씨 · 마을의 랜덤 사건 — 종류 · 나오는 때 · 고르는 사건. 숫자(효과 · 드문 정도)는 numbers.js의 events. schema.js가 부른다. 사람 사이의 일은 folk.js가 따로 센다.
+// 공장의 랜덤 사건과 오래된 마을 사건 — 종류 · 나오는 때 · 고르는 사건. 마을에서 온 일 열여섯은 town.js(같은 게이지). 숫자(효과 · 드문 정도)는 numbers.js의 events. schema.js가 부른다. 사람 사이의 일은 folk.js가 따로 센다.
 // 사건을 더하려면: numbers.js의 events에 한 줄 → 여기 표에 한 줄 → tycoon-vars.js의 PROBE(그 사건이 나올 수 있는 상태)에 한 줄.
 //
 // - 평균 일주일에 한 번(게이지, schema.js rules). 종류가 늘어도 횟수는 안 는다 — 나올 수 있는 것끼리 weight로 나눈다.
@@ -10,8 +10,8 @@
 const T = require('./numbers'), { onlyIf } = require('./level'), { hit, upSale } = require('./feats');   // 업적의 셈
 const X = T.events, HELL = onlyIf((h) => h.bad > 0);   // 나쁜 일이 더 끼는 난이도(지옥)
 
-/** @param h { people, iga, openAt(장소) → 조건식, goods: { 품목: { v, val } } } */
-function buildEvents({ people, iga, openAt, goods }) {
+/** @param h { people, iga, openAt(장소) → 조건식, goods: { 품목: { v, val } }, town: buildTown의 것 } */
+function buildEvents({ people, iga, openAt, goods, town }) {
   const add = (v, n, hi) => `clamp(${v} + ${n}, 0, ${hi})`;
   /** 식구 모두 — 합류 전인 사람은 그대로 */
   const all = (what, n) => people.map((p) => ({ set: `${p.id}_${what}`, expr: `${p.id}_in ? ${add(`${p.id}_${what}`, n, 100)} : ${p.id}_${what}` }));
@@ -33,9 +33,9 @@ function buildEvents({ people, iga, openAt, goods }) {
     // 첫 사람(start_who)은 늘 식구다
     ev('tank_alert', { omen: '배양조 모니터의 그래프가 가끔 튄다.', notify: '배양조 모니터에 이상 신호가 떴다 — {start_who:이/가} 하루 종일 기운이 없었다.',
       effects: people.map((p) => ({ set: `${p.id}_cond`, expr: `start_who == "${p.name}" ? max(${p.id}_cond - ${X.tank_alert.cond}, 0) : ${p.id}_cond` })) }),
-    ev('mice', { when: `bean + beet + veg >= ${X.mice.from}`, omen: '밤이면 창고 벽 안쪽에서 사각거리는 소리가 난다.',
+    ev('mice', { when: `bean + beet + veg >= ${X.mice.from} and not cat`, omen: '밤이면 창고 벽 안쪽에서 사각거리는 소리가 난다.',
       notify: '창고에 쥐가 들었다 — 재료 자루마다 귀퉁이가 갉혀 있고, 사료 포대에도 구멍이 났다.',
-      effects: [...['bean', 'beet', 'veg'].map((v) => lose(v, X.mice.food)), lose('feed', X.mice.feed)] }),
+      effects: [...['bean', 'beet', 'veg'].map((v) => lose(v, X.mice.food)), lose('feed', X.mice.feed), { set: 'mice_n', expr: 'mice_n + 1' }] }),   // 한 번 들고 나면 고양이가 찾아온다(town.js)
     ev('ducklings', { when: 'upg_ranch == 2',
       notify: '닭장 구석의 둥지에서 새끼 오리들이 알을 깨고 나왔다 — 노란 솜털 뭉치들이 사람 뒤를 졸졸 따라다닌다.',
       effects: all('mood', X.ducklings.mood) }),
@@ -47,14 +47,14 @@ function buildEvents({ people, iga, openAt, goods }) {
       notify: '천문 관측소에서 오늘 밤 별똥별이 쏟아질 거라고 알려 왔다 — 정제소 마당에서도 보인다고 한다.',
       effects: all('mood', X.meteors.mood) }),
     // ── 마을 ── 그 장소가 열린 뒤에만
-    ev('merchant', { when: `liquor >= 2 and ${idle('술')}`,
+    ev('merchant', { when: `not snow_shut and liquor >= 2 and ${idle('술')}`,
       notify: '밀브룩 잡화점의 브램 머서가 들러, 술을 웃돈을 얹어 전부 사 갔다.',
       effects: [...upSale('liquor_adj', `liquor_worth + liquor * ${X.merchant.over}`), { set: 'wk_sell', expr: `wk_sell + liquor_worth + liquor * ${X.merchant.over}` }, { set: 'credits', expr: `credits + liquor_worth + liquor * ${X.merchant.over}` }, { set: 'liquor', expr: '0' }, { set: 'liquor_val', expr: '0' }] }),
-    ev('market_day', { when: `(${openAt('농산물 시장')}) and honey >= ${X.market_day.from} and ${idle('꿀')}`,
+    ev('market_day', { when: `not snow_shut and (${openAt('농산물 시장')}) and honey >= ${X.market_day.from} and ${idle('꿀')}`,
       notify: '농산물 시장에 큰 장이 섰다 — 정제소 꿀이 좌판에 오르자마자 웃돈까지 붙어 전부 팔렸다.',
       effects: [...upSale('honey_adj', `honey_worth + honey * ${X.market_day.over}`), { set: 'wk_sell', expr: `wk_sell + honey_worth + honey * ${X.market_day.over}` }, { set: 'credits', expr: `credits + honey_worth + honey * ${X.market_day.over}` }, { set: 'honey', expr: '0' }, { set: 'honey_val', expr: '0' }] }),
     ev('coop_news', { notify: '섹터 7 협동조합 소식지가 우편함에 꽂혀 있었다 — 밀브룩과 이웃 농가의 소식이 실렸다.', effects: [] }),
-    ev('train_guest', { when: `(${openAt('철도역')}) and feed >= heads + 1`,
+    ev('train_guest', { when: `not snow_shut and (${openAt('철도역')}) and feed >= heads + 1`,
       notify: '막차를 놓친 여행객이 정제소 문을 두드렸다 — 하룻밤 재워 주면 숙박비를 치르겠다고 한다.',
       effects: [TODAY], timeout: TIMEOUT, choices: [
         { label: `🛏️ 재워 준다 (숙박비 ${X.train_guest.pay}cr · 모두 컨디션 −${X.train_guest.cond})`, when: sameDay, effects: [...cash(X.train_guest.pay), lose('feed', 1), ...all('cond', -X.train_guest.cond)],
@@ -62,7 +62,7 @@ function buildEvents({ people, iga, openAt, goods }) {
         { label: `🚪 마을 여관을 알려 준다 (모두 푹 쉬어 컨디션 +${X.train_guest.calm})`, effects: all('cond', X.train_guest.calm),
           inject: '[손님] 여행객에게 마을 여관 가는 길을 알려 주고 보냈다 — 정제소는 조용한 밤을 보낸다.' },
       ] }),
-    ev('researcher', { when: `(${openAt('연구센터')}) and weekday != "일"`,
+    ev('researcher', { when: `not snow_shut and (${openAt('연구센터')}) and weekday != "일"`,
       notify: '연구센터에서 연구원이 찾아왔다 — 체내 생산 설비를 하루 동안 재고 기록하게 해 주면 사례금을 내겠다고 한다.',
       effects: [TODAY], timeout: TIMEOUT, choices: [
         { label: `🔬 협조한다 (사례금 ${X.researcher.pay}cr · 모두 컨디션 −${X.researcher.cond} · 기분 −${X.researcher.mood})`, when: sameDay, effects: [...cash(X.researcher.pay), ...all('cond', -X.researcher.cond), ...all('mood', -X.researcher.mood)],
@@ -82,6 +82,8 @@ function buildEvents({ people, iga, openAt, goods }) {
     ev('hell_rumor', { when: HELL, omen: '마을 사람들이 정제소 이야기를 하다 말을 멈춘다.',
       notify: '밀브룩에 정제소를 헐뜯는 소문이 돌았다 — 식구들도 전해 듣고 풀이 죽었다.', effects: [...all('mood', -X.hell_rumor.mood), hit('rumor')] }),
   ];
+  for (const e of table) if (['merchant', 'market_day', 'train_guest', 'researcher'].includes(e.id)) e.effects = [...e.effects, { set: 'town_n', expr: 'town_n + 1' }];
+  table.push(...town.table);
   // 첫눈은 굴리지 않는다 — 그해 처음 눈이 오는 날 늘 온다. snow_seen: 0 아직 · 1 오늘이 첫눈 · 2 그 뒤 (4월에 0으로)
   const events = [
     { id: 'first_snow', when: 'weather == "눈" and snow_seen == 0', notify: '올겨울 첫눈이 내린다 — 정제소 굴뚝과 밀밭이 하얗게 덮였다.',

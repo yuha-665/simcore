@@ -20,7 +20,7 @@ const LV = require('./level'), RENT = Math.round(T.start.debt * T.interest);   /
 
 // 오래 걸리는 시험(이름 앞머리) — 줄마다 따로 띄워 나란히 돌린다(한 줄에 여럿이면 그 프로세스가 차례로). PART = 이 프로세스가 맡은 번호. 무엇이 오래 걸리는지는 TYCOON_TIME=1
 const SLOW = ['시세와 주문을 보고 품목을 바꾸는 12주', '자연 · 휴양을 다 연 10주', '굴림이 숫자표와 맞는다', '10주 판매 수입이 모의실험과', '한여름 여덟 주', '새 시설과 재조정까지 넣은 10주', '하드코어 10주', '지옥 10주', '철 뽑기', '세 해를 살며',
-  '랜덤 사건 — 하나씩', ['특급 — 숙련도', '방송 후원 — 하루', '시설 열넷'], ['60주를 돌려', '한 해를 통째로', '뽑기 — 될 사람', '무너진 판에서']].map((x) => [].concat(x));
+  '랜덤 사건 — 하나씩', ['특급 — 숙련도', '방송 후원 — 하루', '시설 열다섯'], ['60주를 돌려', '한 해를 통째로', '뽑기 — 될 사람', '무너진 판에서']].map((x) => [].concat(x));
 const PART = process.env.TYCOON_PART != null ? Number(process.env.TYCOON_PART) : null;
 const parts = PART != null ? [] : SLOW.map((_, i) => new Promise((done) => {
   require('child_process').execFile(process.execPath, [__filename], { env: { ...process.env, TYCOON_PART: String(i) } }, (e, out) => done(String(out).split(/\r?\n/).filter((l) => /^  [✓❗] /.test(l))));
@@ -729,7 +729,7 @@ console.log('━━ 사건 · 난이도 ━━');
   const by = (f) => LV.NAMES.map((d) => f((vars = {}) => fresh(S, { difficulty: d, ...vars }), d));
   check('난이도 — 이자 · 연료비 · 둘째 배양비 · 정제실 · 주문 보너스 · 마을 수입이 표대로', () => {
     const P = SC.require('party'), got = by((st) => { const s = st(), two = st({ b_in: true }), up = P.applyUpgrade(S, sunday(S, { ...s.vars, credits: 9000, time_epoch: undefined }), 'upg_refine'); return [look(S, s, 'interest'), look(S, two, 'interest'), look(S, s, 'day_heat'), look(S, s, 'grow_cost'), look(S, two, 'grow_cost'), look(S, s, 'order_bonus'), look(S, st({ upg_office: 3, fame: 400 }), 'order_bonus'), look(S, st({ town_nature: 5, town_leisure: 5, town_life: 5, town_industry: 5 }), 'town_income')]; });
-    return [J(got) === J([[0, 0, 7, 1320, 2120, 150, 1360, 565], [200, 200, 12, 1650, 2650, 150, 1360, 565], [200, 200, 12, 2480, 3980, 120, 1088, 565], [120, 200, 12, 3300, 5300, 120, 1088, 452]]), J(got)];
+    return [J(got) === J([[0, 0, 7, 1320, 2120, 150, 1460, 565], [200, 200, 12, 1650, 2650, 150, 1460, 565], [200, 200, 12, 2480, 3980, 120, 1168, 565], [120, 200, 12, 3300, 5300, 120, 1168, 452]]), J(got)];
   });
   check('난이도 — 시설과 마을 값 0.8 · 1 · 1.5 · 2배. 태블릿에 보이는 값과 빠지는 돈이 같다', () => {
     const P = SC.require('party'), wrong = [], shown = by((st, d) => { const k = LV.ALL[d].cost; return ['upg_refine', 'upg_garage', 'town_life'].map((id) => { const name = { upg_refine: '정제실', upg_garage: '차고', town_life: '생활' }[id], s = sunday(S, { difficulty: d, credits: 9000 }), want = T.priced(T.cost[name][0], k), r = P.applyUpgrade(S, s, id), paid = 9000 - r.changes.credits; if (paid !== want || !screen(S, s, id === 'town_life' ? 'town' : 'works').replace(/,/g, '').includes(String(want))) wrong.push(`${d} ${name} ${paid}/${want}`); return paid; }); });
@@ -1104,14 +1104,49 @@ console.log('━━ 🍳 요리 · 🌱 밭 · 🐔 목장 · 🔧 시설 ━━
     const got = { bath, rest, lounge, hi, office, garage, home, dock, buy: [buy.way_feed, buy.credits] };
     return [J(got) === J({ bath: T.bath, rest: T.bath, lounge: LV.map((k) => [T.lounge[k], 0, 0]), hi: LV.map((k) => [20, 5].map((m) => m + Math.round(T.made[k] * 100))), office: T.office.map((x) => 150 + x), garage: T.garage.map((x) => 1 + x), home: 0, dock: T.dock, buy: [8, 1000 - 8 * T.dock[3]] }), J(got)];
   });
-  check('시설 열넷 — 값이 숫자표와 같고 끝 단계에서 멈춘다 · 일요일에만', () => {
-    const ids = { 정제실: 'upg_refine', 숙소: 'upg_quarters', 부엌: 'upg_kitchen', 창고: 'upg_store', 밭: 'upg_field', 목장: 'upg_ranch', 보일러: 'upg_boiler', 배양조: 'upg_tank', 욕실: 'upg_bath', 휴게실: 'upg_lounge', 생산실: 'upg_made', 사무실: 'upg_office', 차고: 'upg_garage', 하역장: 'upg_dock' }, wrong = [];
+  // ═══ 🧀 가공실 — craft.js ═══
+  const { MADE } = require('./craft'), CR = T.craft, STOCKED = { milk: 100, milk_val: 1000, honey: 30, honey_val: 600, liquor: 20, liquor_val: 500, water: 150, water_val: 450, fuel: 90, fuel_val: 450, market: '—' };
+  const vat = (st, n) => pick(Q, st, [`vat_${n}_on`, `vat_${n}_left`, `vat_${n}_val`]);
+  check('가공실 표 — 생산품마다 둘(1단계 · 2단계), 드는 수는 첫 창고에도 들어가고 2단계가 더 남는다. 통은 단계만큼', () => {
+    const wrong = Object.keys(GOODS).filter((j) => { const [a, b] = MADE.filter((m) => m.from === j).sort((x, y) => x.lv - y.lv); return !(a.lv === 1 && b.lv === 2 && b.up > a.up && b.need > a.need && b.need <= T.goods[j].store[0]); });
+    return [!wrong.length && MADE.length === 10 && J(CR.vats) === '[0,1,2,3]' && T.cost.가공실.length === 3 && new Set(MADE.map((m) => m.v)).size === 10, wrong.join() || MADE.map((m) => `${m.from}→${m.name}`).join(' ')];
+  });
+  check('가공통에 넣기 — 재고와 든 값이 몫만큼 빠지고 등급대로 값이 정해진다. 시세는 안 탄다', () => {
+    const a = turn(Q, sunday(S, { ...STOCKED, upg_craft: 1, vat_1: '치즈', market: '우유 −2' }), { arm: ['craft_go'] }), b = turn(Q, sunday(S, { ...STOCKED, upg_craft: 1, vat_1: '치즈', market: '우유 +2' }), { arm: ['craft_go'] });
+    const v = a.state.vars, want = Math.round(400 * 1.25), hi = turn(Q, sunday(S, { ...STOCKED, milk_val: 1500, upg_craft: 1, vat_1: '치즈' }), { arm: ['craft_go'] }).state.vars;
+    return [v.milk === 60 && v.milk_val === 600 && v.vat_1_on === '치즈' && v.vat_1_left === 6 && v.vat_1_val === want && b.state.vars.vat_1_val === want && hi.vat_1_val === 750 && a.send.promptBlock.includes('[가공실] 통에 넣었다 — 우유 40병 → 치즈 10덩이. 엿새 뒤에 꺼낸다.'), J([v.milk, v.milk_val, v.vat_1_val, hi.vat_1_val])];
+  });
+  check('가공통 — 두 통이 같은 재료면 앞 통 몫을 빼고 잰다. 같은 것은 한 통만. 돌아가는 통에는 못 넣는다', () => {
+    const go = (more) => { const s = sunday(S, { ...STOCKED, upg_craft: 3, ...more }), n = look(Q, s, 'craft_can'), r = n ? turn(Q, s, { arm: ['craft_go'] }).state : s; return [n, r.vars.vat_1_on, r.vars.vat_2_on, r.vars.vat_3_on, r.vars.milk, r]; };
+    const two = go({ vat_1: '버터', vat_2: '치즈' }), few = go({ milk: 80, milk_val: 640, vat_1: '버터', vat_2: '치즈' }), same = go({ vat_1: '치즈', vat_2: '치즈', vat_3: '위스키' }), again = canDo(Q, withVars(two[5], { milk: 200, milk_val: 1600 }), 'craft_go');
+    const other = look(Q, withVars(two[5], { milk: 200, milk_val: 1600, vat_3: '치즈' }), 'vat_3_say'), low = go({ upg_craft: 1, vat_1: '버터', vat_2: '치즈' });
+    return [J(two.slice(0, 5)) === '[2,"버터","치즈","비움",10]' && J(few.slice(0, 5)) === '[1,"버터","비움","비움",30]' && J(same.slice(0, 5)) === '[2,"치즈","비움","위스키",60]' && !again && /같은 것은 한 통만/.test(other) && low[0] === 0, J([two.slice(0, 5), few.slice(0, 5), same.slice(0, 5), again, other, low[0]])];
+  });
+  check('가공통 — 일요일에 넣으면 토요일 아침, 월요일에 넣으면 일요일 아침에 나온다. 고른 것은 남고 통은 빈다. 나온 말은 그날만', () => {
+    const put = (st) => turn(Q, st, { arm: ['craft_go'] }).state, sun = put(sunday(S, { ...STOCKED, upg_craft: 2, vat_1: '치즈', vat_2: '위스키' })), five = nights(Q, sun, 5), six = nights(Q, sun, 6), seven = nights(Q, sun, 7), mon = nights(Q, put(nights(Q, sunday(S, { ...STOCKED, upg_craft: 1, vat_1: '치즈' }), 1)), 6);
+    const v = six.vars;
+    return [when(Q, five).startsWith('금') && five.vars.made_cheese === 0 && when(Q, six).startsWith('토') && v.made_cheese === 10 && v.made_whisky === 6 && v.craft_val === sun.vars.vat_1_val + sun.vars.vat_2_val && v.craft_n === 2 && v.made_cheese_ok && !v.made_butter_ok && v.vat_1_on === '비움' && v.vat_1 === '치즈' && v.craft_out === '치즈 10덩이 · 위스키 6병' && seven.vars.craft_out === '' && seven.vars.craft_val === v.craft_val && when(Q, mon).startsWith('일') && mon.vars.made_cheese === 10,
+      J([when(Q, six), v.craft_out, v.craft_val, when(Q, mon), mon.vars.made_cheese])];
+  });
+  check('가공품 출하 — 일요일에만, 시세 없이 그 값 그대로. 정산서에 따로 적히고 재고가 빈다. 살림이 급할 때 팔 것으로도 센다', () => {
+    const s = sunday(S, { upg_craft: 1, made_cheese: 10, craft_val: 500, market: '우유 −2', credits: 100, wk_start: 100 }), r = turn(Q, s, { arm: ['sell_craft'] }), v = r.state.vars, broke = { milk: 0, milk_val: 0, credits: 2, feed: 0, owed: 100, ...menu() };
+    return [v.credits === 600 && v.wk_craft === 500 && look(Q, r.state, 'wk_net') === 500 && look(Q, r.state, 'wk_inv') === 0 && v.made_cheese === 0 && v.craft_val === 0 && !canDo(Q, r.state, 'sell_craft') && !canDo(Q, nights(Q, s, 1), 'sell_craft') && r.send.promptBlock.includes('가공실에서 만든 것을 내다 팔았다 — 치즈 10덩이')
+      && !!look(Q, sunday(S, broke), 'relief_ok') && !look(Q, sunday(S, { ...broke, craft_val: 900 }), 'relief_ok'), J([v.credits, v.wk_craft, look(Q, r.state, 'wk_net'), look(Q, r.state, 'wk_inv'), v.made_cheese, v.craft_val, canDo(Q, r.state, 'sell_craft'), canDo(Q, nights(Q, s, 1), 'sell_craft'), r.send.promptBlock.includes('치즈 10덩이'), look(Q, sunday(S, broke), 'relief_ok'), look(Q, sunday(S, { ...broke, craft_val: 900 }), 'relief_ok')])];
+  });
+  check('가공실 화면 — 짓기 전에는 까닭을, 지으면 재료 · 값 · 모자란 수를. 장터의 가공품 줄과 현황 글은 지은 뒤에만. 빨리 가기에도 통은 돈다', () => {
+    const none = sunday(S, { ...STOCKED }), one = sunday(S, { ...STOCKED, upg_craft: 2, vat_1: '치즈', vat_2: '꿀빵', honey: 10, honey_val: 170, order_good: '우유', order_left: 70, order_weeks: 1 });
+    const a = screen(Q, none, 'craft', 'vat_1'), b = screen(Q, one, 'craft', 'vat_1'), miss = [[a, '시설에서 가공실을 지으면'], [a, '🔒 치즈 가공실 1단계부터'], [b, '우유 40병 → 치즈 10덩이. 그냥 팔면 400cr · 가공하면 500cr'], [b, '🔒 꿀 10/25'], [b, '납품 몫이 모자라진다'], [b, '★'], [b, '1통 넣기'], [b, '3번 통 비움 가공실 3단계에서 놓인다'], [screen(Q, one, 'shop'), '가공품 출하'], [screen(Q, one), '가공통에 넣을 수 있다']].filter(([t, x]) => !t.includes(x)).map((x) => x[1]);
+    const said = turn(Q, none, {}).send.promptBlock, said2 = turn(Q, one, {}).send.promptBlock, ran = turn(Q, turn(Q, nights(Q, one, 1), { arm: ['craft_go'] }).state, { ff: true }).state;
+    return [!miss.length && !screen(Q, none, 'shop').includes('가공품') && !said.includes('가공') && said2.includes('가공실 통이 비어 있다') && ran.vars.vat_1_left < 6, J([miss, ran.vars.vat_1_left, when(Q, ran)])];
+  });
+  check('시설 열다섯 — 값이 숫자표와 같고 끝 단계에서 멈춘다 · 일요일에만', () => {
+    const ids = { 정제실: 'upg_refine', 숙소: 'upg_quarters', 부엌: 'upg_kitchen', 창고: 'upg_store', 밭: 'upg_field', 목장: 'upg_ranch', 보일러: 'upg_boiler', 배양조: 'upg_tank', 욕실: 'upg_bath', 휴게실: 'upg_lounge', 생산실: 'upg_made', 사무실: 'upg_office', 차고: 'upg_garage', 하역장: 'upg_dock', 가공실: 'upg_craft' }, wrong = [];
     for (const [k, id] of Object.entries(ids)) {
       const got = [...T.cost[k], 0].map((_, lv) => { const r = party.applyUpgrade(Q, sunday(S, { credits: 9000, [id]: lv }), id); return r.ok ? 9000 - r.changes.credits : '끝'; });
       if (J(got) !== J([...T.cost[k], '끝'])) wrong.push(k + J(got));
       if (party.applyUpgrade(Q, fresh(Q, { credits: 9000 }), id).ok) wrong.push(k + ' 평일');
     }
-    return [!wrong.length && S.party.tabs.find((t) => t.id === 'works').items.length === 14, wrong.join(' ') || '열네 곳'];
+    return [!wrong.length && S.party.tabs.find((t) => t.id === 'works').items.length === 15, wrong.join(' ') || '열다섯 곳'];
   });
   check('패널에서 같은 요리를 여러 날, 같은 작물을 여러 구획에 놓을 수 있다', () => {
     let s = fresh(Q, { ...menu(), plot_1: '콩', plot_2: EMPTY });
@@ -1882,7 +1917,7 @@ console.log('━━ 📡 라이브 방송 ━━');
   const ALL_IN = Object.fromEntries(PEOPLE.map((p) => [`${p.id}_in`, true])), UPG = Object.fromEntries(S.vars.filter((v) => /^upg_/.test(v.id)).map((v) => [v.id, v.max])), A0 = PEOPLE[0].id;
   const FT = require('./feats'), DAY0 = engine.initState(S).vars.time_epoch;   // 4월 1일
   const FEAT_PROBE = {
-    first_sale: { wk_sell: 40 }, first_order: { order_good: '우유', order_left: 0, fame: 10 }, best_grade: { [`${A0}_res`]: '특급' }, full_store: { milk: 80 }, big_week: { wk_sell: 3000 }, rank_union: { fame: 100 }, rank_core: { fame: 400 }, one_max: { upg_boiler: 2 }, all_max: UPG, half_debt: { debt: 15000 }, debt_free: { debt: 0 },
+    first_sale: { wk_sell: 40 }, first_order: { order_good: '우유', order_left: 0, fame: 10 }, best_grade: { [`${A0}_res`]: '특급' }, full_store: { milk: 80 }, big_week: { wk_sell: 3000 }, rank_union: { fame: 100 }, rank_core: { fame: 400 }, one_max: { upg_boiler: 2 }, all_max: UPG, first_craft: { craft_n: 1 }, all_craft: Object.fromEntries(require('./craft').MADE.map((m) => [`${m.v}_ok`, true])), half_debt: { debt: 15000 }, debt_free: { debt: 0 },
     first_date: { dates: 1 }, knock: { knocks: 1 }, peace: { peaces: 1 }, taster: { cookoffs: 1 }, umpire: { duels: 3 }, promise: { pledges: 1 }, two: { b_in: true }, four: { b_in: true, c_in: true, d_in: true }, everyone: ALL_IN, first_tie: { [`${A0}_bond`]: 1 }, close_one: { [`${A0}_bond`]: 2 }, true_tie: { [`${A0}_bond`]: 4 }, close_all: { ...ALL_IN, ...Object.fromEntries(PEOPLE.map((p) => [`${p.id}_bond`, 2])) }, five_s: Object.fromEntries(['milk', 'honey', 'liquor', 'water', 'fuel'].map((g) => [`${A0}_sk_${g}`, 140])), snacks: { [`${A0}_treat`]: 1 }, calm: { calm_days: 28 },
     first_spade: { town_life: 1 }, festival: { fest: true }, first_snow: { snow_seen: 1 }, dry_quilt: { wx_ready: true, wx_told: 2 }, open_day: { open_trips: 1 }, neighbor: { town_n: 12 }, ratter: { cat: true }, all_trips: Object.fromEntries(S.vars.filter((v) => /^been_/.test(v.id)).map((v) => [v.id, true])), town_full: Object.fromEntries(S.vars.filter((v) => /^town_/.test(v.id)).map((v) => [v.id, v.max])),
     on_air: { cast_on: true }, trio: { cast_on: true, cast_with: '다 같이', b_in: true, c_in: true }, jackpot: { cast_best: 60 }, lounge: { cast_goal: 8 }, home_meal: { dish_days: 1 }, meals: { dish_days: 30 }, turkey: { upg_ranch: 3 }, stars: { went: '천문 관측소' },

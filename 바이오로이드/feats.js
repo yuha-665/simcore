@@ -5,7 +5,7 @@
 //   · 동 = 처음 해 본 일, 은 = 꾸준히, 금 = 한 판의 큰 고비, 사파이어 = 끝에 닿는 둘. 금부터 화면을 덮고 식구들도 알아챈다. 돈은 안 준다(유저 2026-12-26).
 //   · 묶음 「난이도」의 열넷은 그 난이도에서만 이룬다(modes). 기한과 문턱을 어떻게 쟀는지는 docs/design-업적.md §6. 기한은 지금 빚(start.debt)으로 시작한 판만 — 3만으로 하던 판에는 너무 쉽다.
 const T = require('./numbers');
-const { YEAR } = require('./days');
+const { YEAR } = require('./days'), { MADE } = require('./craft');
 const MOOD = { gold: 5, top: 10 }, BIG_WEEK = 3000, CALM = 28, MEALS = 30, SNACKS = 20;
 const TRIPS_N = 10, SMILE = 90, RENTS = 26, CLEAN = 60, UP_WEEK = 2000, WINTER = 90, WEEKS = { 보통: 52, 하드코어: 78, 지옥: 104 };
 const FESTS = YEAR.filter((d) => d.kind === 'festival').map((d) => d.id), HITS = { spoil: '상한 재고', pipe: '터진 배관', flu: '몸살', rumor: '헛소문' };   // HITS — events.js의 hell_*가 hit()으로 적는다
@@ -31,9 +31,12 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
     ['정제소', 'bronze', 'first_order', '📦', '약속을 지켰다', '납품 주문을 처음 다 채웠다', { when: 'order_good != "없음" and order_left == 0 and fame > 0' }],
     ['정제소', 'silver', 'best_grade', '✨', '특급', '특급이 처음 나왔다', { when: any((p) => `${p.id}_res == "특급"`) }],
     ['정제소', 'bronze', 'full_store', '🏚️', '꽉 찬 창고', '창고 한 칸을 끝까지 채웠다', { when: goods.map((g) => `${g.v} >= ${g.v}_cap`).join(' or ') }],
-    ['정제소', 'silver', 'big_week', '💼', '큰손', `한 주에 ${BIG_WEEK.toLocaleString('en-US')}cr어치를 팔았다`, { have: 'wk_sell', need: String(BIG_WEEK) }],
+    ['정제소', 'silver', 'big_week', '💼', '큰손', `한 주에 ${BIG_WEEK.toLocaleString('en-US')}cr어치를 팔았다`, { have: 'wk_sell + wk_craft', need: String(BIG_WEEK) }],
     ['정제소', 'silver', 'rank_union', '📜', T.fame.names[2], `정제소 등급이 ${T.fame.names[2]}이 됐다`, { have: 'fame', need: String(T.fame.at[2]) }],
     ['정제소', 'gold', 'rank_core', '🏛️', '코어까지 간 이름', `정제소 등급이 ${T.fame.names[4]}가 됐다`, { have: 'fame', need: String(T.fame.at[4]) }],
+    // 가공실 (rev 41) — craft.js
+    ['정제소', 'bronze', 'first_craft', '🧀', '첫 가공품', '가공통에서 첫 물건을 꺼냈다', { when: 'craft_n >= 1' }],
+    ['정제소', 'silver', 'all_craft', '🏺', `${NUM[MADE.length] || MADE.length} 가지 솜씨`, `가공품 ${NUM[MADE.length] || MADE.length} 가지를 모두 만들어 봤다`, { have: sum(MADE.map((m) => `(${m.v}_ok ? 1 : 0)`)), need: String(MADE.length) }],
     ['정제소', 'silver', 'one_max', '🔧', '설비의 끝', '시설 하나를 끝 단계까지 올렸다', { when: upg.map((u) => `${u.id} >= ${u.max}`).join(' or ') }],
     ['정제소', 'gold', 'all_max', '🏭', '새 공장', '시설을 모두 끝 단계까지 올렸다', { have: sum(upg.map((u) => u.id)), need: String(upg.reduce((n, u) => n + u.max, 0)) }],
     ['정제소', 'silver', 'half_debt', '⚖️', '절반', '빚을 절반으로 줄였다', { have: 'max(0, debt_from - debt)', need: 'debt_from / 2' }],

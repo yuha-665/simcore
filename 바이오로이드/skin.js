@@ -28,6 +28,17 @@ const TABLET = [
   '.sct .sct-view[data-sct-view="mail"] .sct-grid{grid-template-columns:repeat(4,minmax(0,1fr))}', '@media (max-width:900px){.sct .sct-view[data-sct-view="mail"] .sct-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}',   // 상점 — 일곱 가지가 네 칸 · 세 칸으로
   // 🌱 밭·목장 — 우리는 밭 아래 새 줄부터. 아직 안 열린 칸은 단추 없이 점선 테두리로
   '.sct .sct-view[data-sct-view="field"] .sct-card:has([data-sct-pick^="pen_1|"]){grid-column-start:1}', '.sct .sct-view[data-sct-view="field"] .sct-card:has(.sct-chip[disabled]){border-style:dashed;opacity:.75}', '.sct .sct-view[data-sct-view="field"] .sct-card:has(.sct-chip[disabled]) .sct-chips{display:none}',
+  // 🧀 가공실 — 유리통에 재운 만큼 차오른다. 물빛은 물건마다
+  '.sct .ct-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:4px 0 14px}',
+  `.sct .ct-vat{display:flex;gap:16px;align-items:center;padding:14px 16px;border:1px solid ${C.line};border-radius:12px;background:#060d20;box-shadow:inset 0 0 22px rgba(80,130,255,.13)}`, '.sct .ct-vat.ct-off{border-style:dashed;opacity:.55}',
+  '.sct .ct-jar{position:relative;flex:0 0 74px;height:104px;border:2px solid #7f9fd8;border-top-width:7px;border-radius:9px 9px 20px 20px;background:linear-gradient(90deg,rgba(255,255,255,.10),rgba(255,255,255,.02) 30%,rgba(255,255,255,0) 70%,rgba(255,255,255,.08));overflow:hidden}',
+  '.sct .ct-jar i{position:absolute;left:0;right:0;bottom:0;border-top:2px solid rgba(255,255,255,.55);background:radial-gradient(circle at 26% 82%,rgba(255,255,255,.55) 0 2px,transparent 3px),radial-gradient(circle at 68% 58%,rgba(255,255,255,.45) 0 3px,transparent 4px),radial-gradient(circle at 45% 28%,rgba(255,255,255,.4) 0 2px,transparent 3px),var(--ct,#3b62b8);transition:height .6s}', '.sct .ct-jar i[style*="height:0%"]{border:0}',
+  '.sct .ct-busy .ct-jar i{animation:ct-bub 3.2s ease-in-out infinite}', '@keyframes ct-bub{50%{background-position:3px -7px,-4px -10px,3px -6px,0 0}}', '@media (prefers-reduced-motion:reduce){.sct .ct-busy .ct-jar i{animation:none}}',
+  '.sct .ct-jar b{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}',
+  `.sct .ct-vat>div:last-child{display:flex;flex-direction:column;gap:3px;min-width:0}.sct .ct-vat small{color:${C.dim}}.sct .ct-vat strong{font-size:18px;color:${C.ice}}.sct .ct-vat span{color:${C.ink}}.sct .ct-vat em{font-style:normal;font-weight:700;color:${C.warn}}`,
+  ...Object.entries({ cheese: '#d9a520', butter: '#e8c65a', hcookie: '#b9772f', hbread: '#cf8b3e', brandy: '#8b2c3c', whisky: '#b05f16', soda: '#58b4ea', juice: '#e8743b', charcoal: '#4d4f5c', rocket: '#3fae9f' }).map(([k, c]) => `.sct .ct-jar .ct-${k}{--ct:${c}}`),
+  '.sct .sct-view[data-sct-view="craft"] .sct-board{grid-template-columns:repeat(3,minmax(0,1fr))}', '@media (min-width:900px){.sct .sct-view[data-sct-view="craft"] .sct-picks{grid-template-columns:repeat(5,minmax(0,1fr))}}',
+  '@media (max-width:640px){.sct .ct-row{gap:6px}.sct .ct-vat{flex-direction:column;gap:8px;padding:10px 6px;text-align:center}.sct .ct-jar{flex-basis:auto;width:58px;height:84px}.sct .ct-vat strong{font-size:15px}}',
   '.sct .sk-off{display:none}',   // 숙련도 앱 — 아직 없는 식구의 판
   '.sct .bt-dots{flex-wrap:wrap;margin:12px 0 4px}', '.sct .bt-dots i.bt-none{display:none}', '.sct .bt-dots:not(:has(i:not(.bt-none))){display:none}', '.sct-bd .sct-dots~.sct-stats{margin-top:12px}', '.sct .sct-stat:has(small:empty){display:none}',
   // 🌤️ 일기예보 — 이레를 한 줄에, 더운 날은 붉게 추운 날은 푸르게

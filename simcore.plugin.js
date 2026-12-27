@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.66.0
-//@display-name SimCore (시뮬 엔진) v1.66.0 🏅 난이도별 업적
+//@version 1.67.0
+//@display-name SimCore (시뮬 엔진) v1.67.0 💞 관계 단계
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -1746,7 +1746,7 @@ SimCore.define("fields", function (require, module, exports) {
 
 const OPEN = true;   // 이 절의 다른 칸은 여기서 안 따진다 (다른 표나 검사기가 맡는다)
 const apps = { only: 'apps' };
-const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력']];
+const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력'], ['bonds', '관계']];
 const GRADES = [['bronze', '동'], ['silver', '은'], ['gold', '금'], ['top', '최고 등급']];
 
 const FIELDS = {
@@ -1887,6 +1887,41 @@ const FIELDS = {
     { k: 'effects', kind: 'effects', need: true, label: '효과' },
   ] },
   'achievements.sounds': { title: '내 소리', f: [{ k: 'small', kind: 'asset', label: '작은 알림' }, { k: 'big', kind: 'asset', label: '큰 알림' }] },
+
+  // ── 관계 단계 ──
+  bonds: { title: '관계 단계', f: [
+    { k: 'on', kind: 'bool', need: true, label: '관계 단계 켜기' },
+    { k: 'stages', kind: 'rows', of: 'bonds.stage', need: true, label: '단계', help: '첫 단계부터 차례로 적어요. 나중에 가운데를 빼거나 끼우면 하던 채팅의 단계가 밀려요' },
+    { k: 'people', kind: 'rows', of: 'bonds.person', need: true, label: '사람' },
+    { k: 'label', kind: 'text', def: '관계', label: '부르는 이름', ex: '인연' },
+    { k: 'icon', kind: 'icon', label: '아이콘', ex: '💞' },
+    { k: 'top', kind: 'num', def: 100, label: '단계마다 채울 값' },
+    { k: 'perDay', kind: 'num', label: '대화로 하루에 오르는 만큼', help: '한 사람이 하루에 이만큼까지만 올라요. 선물이나 사건의 효과는 따로예요', ex: 5 },
+    { k: 'ready', kind: 'expr', label: '둘만의 장면을 할 수 있는 때', help: '안 적으면 언제든 돼요', ex: 'not in_battle' },
+    { k: 'scene', kind: 'tpl', label: '둘만의 장면 — 기본 글', help: '사람마다 따로 안 적은 장면에 써요. {name} 사람 · {from} 지금 단계 · {to} 다음 단계', ex: '해가 진 뒤 {name}이 할 말이 있다며 부른다.' },
+    { k: 'guide', kind: 'tpl', label: 'AI에게 갈 머리말', help: '지금 사이를 어떻게 다룰지 적어요. 안 적으면 기본 글이 가요', ex: '지금 주인공과의 사이다. 말투와 거리를 여기에 맞춘다.' },
+    { k: 'sound', kind: 'bool', def: true, label: '카드 소리', help: '카드에 소리를 안 넣어도 나요' },
+  ] },
+  'bonds.stage': { title: '단계', f: [
+    { k: 'name', kind: 'text', need: true, label: '이름', ex: '친숙' },
+    { k: 'note', kind: 'text', label: '앱에 보일 한 줄', ex: '농담하고 먼저 말을 건다' },
+    { k: 'opens', kind: 'text', label: '이 단계에서 열리는 것', help: '앱의 [다음 단계]와 단계가 오른 카드에 보여요. 보여 주기만 하니 실제로 여는 조건은 단계 변수로 적어요', ex: '먼저 오는 톡이 늘어난다' },
+    { k: 'manner', kind: 'tpl', label: 'AI에게 갈 태도', help: '사람마다 따로 안 적었을 때 써요', ex: '말끝이 풀리고 가벼운 농담을 건다' },
+    { k: 'first', kind: 'num', def: 1, label: '먼저 오는 톡', help: '메신저가 있으면 이 단계의 사람이 먼저 보낼 확률이 몇 배가 돼요', ex: 2 },
+  ] },
+  'bonds.person': { title: '사람', f: [
+    { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '영문으로 적어요. {bond_이름}으로 지금 단계를 읽어요', ex: 'ann' },
+    { k: 'name', kind: 'text', need: true, label: '이름', help: '메신저의 사람 이름과 같게 적어요', ex: '앤' },
+    { k: 'value', kind: 'var', of: ['int', 'float'], need: true, label: '친밀도 변수' },
+    { k: 'stage', kind: 'var', of: ['int'], need: true, label: '단계 변수', help: '0이 첫 단계예요. AI에게는 열지 마세요' },
+    { k: 'when', kind: 'expr', label: '함께 있을 조건', ex: 'ann_met' },
+    { k: 'ready', kind: 'expr', label: '만날 수 있는 때', help: '먼 데 있거나 아픈 동안 둘만의 장면을 막아요. 안 적으면 언제든 돼요', ex: 'not ann_away' },
+    { k: 'img', kind: 'asset', label: '얼굴 그림' },
+    { k: 'x', kind: 'num', def: 50, label: '눈 자리 가로 %', help: '두 눈 사이가 그림의 왼쪽에서 몇 %인지' },
+    { k: 'y', kind: 'num', def: 22, label: '눈 자리 세로 %', help: '두 눈 사이가 그림의 위에서 몇 %인지' },
+    { k: 'manners', kind: 'tpls', label: '단계마다의 태도', help: '첫 단계부터 한 줄씩이에요. 비운 줄은 단계의 태도를 써요' },
+    { k: 'scenes', kind: 'tpls', label: '둘만의 장면', help: '첫 줄은 첫 단계에서 둘째 단계로 가는 장면이에요. 무슨 일이 있는지만 적고 대사는 적지 마세요' },
+  ] },
 
   // ── 결과 종이 ──
   papers: { title: '결과 종이', f: [
@@ -2031,6 +2066,7 @@ const FIELDS = {
     { k: 'notesVar', kind: 'var', of: ['list'], label: '인물 변화 목록' },
     { k: 'firstChance', kind: 'num', def: 0.25, label: '먼저 연락 올 확률', help: '0~1이에요. 잦으면 금방 물려요 — 0.04 안팎이 좋아요' },
     { k: 'cooldown', kind: 'num', def: 3, label: '연락 사이 간격 (입력 수)' },
+    { k: 'firstGap', kind: 'num', def: 0, label: '누구든 톡이 오간 뒤 쉬는 간격 (입력 수)', help: '사람이 많거나 관계 단계로 먼저 오는 톡이 늘 때 쏟아지지 않게 해요' },
     { k: 'when', kind: 'expr', label: '통신 되는 조건' },
     { k: 'medium', kind: 'pick', def: 'text', label: '매체', of: [['text', '문자'], ['letter', '편지']] },
     { k: 'guide', kind: 'area', label: '말투 지침' },
@@ -2298,7 +2334,7 @@ const FIELDS = {
 };
 
 /** 최상위 키 → 절. 여기 없는 최상위 키는 이 표가 안 본다 */
-const ROOTS = ['party', 'stream', 'achievements', 'papers', 'messenger', 'schedule', 'calendar', 'vn', 'statusUI', 'time', 'assets'];
+const ROOTS = ['party', 'stream', 'achievements', 'papers', 'bonds', 'messenger', 'schedule', 'calendar', 'vn', 'statusUI', 'time', 'assets'];
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 
@@ -2539,6 +2575,17 @@ const SPEC = {
     ],
     example: { papers: { on: true, items: [{ id: 'day_bill', look: 'receipt', after: ['sell_milk'], title: '우유 가게', sub: '{date}', rows: [{ label: '우유', value: '{was_milk}병' }, { line: true }, { label: '전에 있던 돈', value: '{was_gold}' }], total: { label: '지금', value: '{gold}' }, stamp: [{ when: 'gold > was_gold', text: '흑자' }, { text: '본전', tone: 'blue' }] }] } },
   },
+  bonds: {
+    title: '관계 단계 (bonds)', roots: ['bonds'],
+    rules: [
+      '- 사람마다의 친밀도를 이름 붙은 단계로 나눕니다. 값(`value`)이 `top`까지 차면 유저가 단추를 눌러 **둘만의 장면**을 거치고, 다음 단계(`stage` + 1)에서 0부터 다시 채웁니다.',
+      '- 사람마다 변수 둘: 값(int, 0 ~ `top`)과 단계(int, init 0 · max = 마지막 번호). **값만** `updater.allow`에 `maxGain: 3`쯤으로 열고 `desc`에 무엇이 올리고 내리는지 적으세요. `perDay`는 대화로 하루에 오르는 한도입니다(시간 체계 필요) — 없으면 금방 찹니다.',
+      '- 지금 단계의 태도는 메인 AI에게 저절로 갑니다. `stages[].manner`에 하나씩, 주요 인물은 `people[].manners`에 성격대로 — 말투와 거리만 한 줄.',
+      '- `scenes`는 단계보다 하나 적습니다. **무슨 일이 있는지만** 두 문장으로. 대사 · 유저의 반응 · 시각은 적지 마세요.',
+      '- 단계로 여는 것은 조건식으로: `ann_bond >= 1`(`opens`는 보여 주기만). 읽는 이름: `{bond_<id>}` 지금 단계 · `{bond_ready}` 할 이야기가 있는 사람. 태블릿이면 `{ "panel": "bonds" }` 앱을 두세요.',
+    ],
+    example: { vars: [{ id: 'ann_love', label: '앤의 마음', type: 'int', init: 0, min: 0, max: 100, desc: '다정한 대화 · 도움이면 +1~3, 무시 · 거짓말이면 −1~5' }, { id: 'ann_bond', label: '앤과의 단계', type: 'int', init: 0, min: 0, max: 1, quiet: true }], updater: { allow: [{ id: 'ann_love', maxGain: 3, maxLoss: 5 }] }, bonds: { on: true, label: '인연', icon: '💞', perDay: 5, stages: [{ name: '낯섦', note: '손님과 주인', manner: '용건만 말한다' }, { name: '친숙', note: '농담을 주고받는다', opens: '먼저 오는 톡이 늘어난다', manner: '먼저 안부를 묻는다', first: 2 }], people: [{ id: 'ann', name: '앤', value: 'ann_love', stage: 'ann_bond', scenes: ['가게 문을 닫은 뒤 앤이 우유 두 잔을 꺼내 놓는다. 이 가게를 물려받은 까닭을 처음으로 말한다.'] }] }, party: { tabs: [{ id: 'ties', label: '인연', icon: '💞', panel: 'bonds' }] } },
+  },
   calendar: {
     title: '한 해의 날 (calendar.marks의 새 칸)', roots: ['calendar'],
     rules: [
@@ -2621,6 +2668,7 @@ const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — stream 
 const calMod = require('./calendar'); // 한 해의 날 (v1.65.0) — calendar의 새 칸
 const achMod = require('./achieve'); // 업적 (v1.63.0) — achievements 절 검증
 const paperMod = require('./papers'); // 결과 종이 (v1.64.0) — papers 절 검증
+const bondMod = require('./bond'); // 관계 단계 (v1.67.0) — bonds 절 검증
 const secretMod = require('./secret'); // 비밀 (v1.10.0) — 예약 이름 sec_<id>·종류·단계 검증
 const cpMod = require('./checkpoint'); // 체크포인트 (v1.11.0) — 되감기 효과·칸 짝 검증
 const frontMod = require('./front'); // 무대 뒤 (v1.12.0) — 예약 이름 fr_·frs_·문턱·개입 효과 검증
@@ -2708,6 +2756,7 @@ function activeSections(schema) {
   if (obj(s.stream) && s.stream.on === true) out.push('라이브 방송');
   if (obj(s.achievements) && s.achievements.on === true) out.push('업적');
   if (obj(s.papers) && s.papers.on === true) out.push('결과 종이');
+  if (obj(s.bonds) && s.bonds.on === true) out.push('관계 단계');
   if (s.suggest) out.push('행동 제안');
   if (obj(s.board)) out.push('게시판');
   if (obj(s.messenger)) out.push('메신저');
@@ -2864,6 +2913,7 @@ function validateSchema(schema) {
     if (Array.isArray(schema.schedule.crew)) for (const m of schema.schedule.crew) if (m && typeof m.id === 'string') allIds.add(`today_${m.id}`);   // 사람별 배정 (v1.30.0)
   }
   if (tcfg && calMod.namesDays(schema)) for (const n of calMod.DAY_NAMES) allIds.add(n);   // 한 해의 날 (v1.65.0) — id가 있는 날이 하나라도 있으면
+  for (const n of bondMod.exposedNames(schema)) allIds.add(n);   // 관계 단계 (v1.67.0) — bond_<id> · bond_ready · bond_ask
   // 시나리오 노출 (v0.90) — scn_act(막 id)·scn_label(라벨)·scn_turns(막 경과 턴).
   // 규칙·파생 검사보다 먼저 등록해야 `scn_act == "act2"` 같은 조건이 통과한다.
   if (schema.scenario != null && typeof schema.scenario === 'object' && !Array.isArray(schema.scenario)) {
@@ -4169,6 +4219,7 @@ function validateSchema(schema) {
         if (!nv) err('$.messenger.notesVar', `인물 변화 변수 '${M.notesVar}'가 vars에 없음`);
         else if (nv.type !== 'list') err('$.messenger.notesVar', `'${M.notesVar}'는 list 타입이어야 함 — "이름 — 변화" 꼴 델타 목록`);
       }
+      if (M.firstGap != null && !(Number.isInteger(M.firstGap) && M.firstGap >= 0 && M.firstGap <= 60)) err('$.messenger.firstGap', '먼저 오는 톡의 간격은 0~60 (입력 수)');
       if (M.firstChance != null && (typeof M.firstChance !== 'number' || M.firstChance < 0 || M.firstChance > 1)) {
         err('$.messenger.firstChance', '선톡 확률은 0~1 숫자 (기본 0.25, 0이면 선톡 없음)');
       }
@@ -4441,6 +4492,7 @@ function validateSchema(schema) {
   calMod.validateDays(schema, { varById, allIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr, checkTemplateRefs });   // 한 해의 날 (v1.65.0)
   achMod.validateAch(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, err, warn, checkExpr, checkTemplateRefs });   // 업적 (v1.63.0)
   paperMod.validatePapers(schema, { allIds: new Set([...allIds, ...exposedNames]), err, warn, checkExpr, checkTemplateRefs });   // 결과 종이 (v1.64.0)
+  bondMod.validateBonds(schema, { allIds: new Set([...allIds, ...exposedNames]), varById, declared: new Set([...ids, ...derived.map((d) => d && d.id)]), err, warn, checkExpr, checkTemplateRefs });   // 관계 단계 (v1.67.0)
   // ── vn (VN 무대 v1.29.0 — 옵트인) — 검증은 vn.validateVn ──
   vnMod.validateVn(schema, {
     varsById: varById,
@@ -7029,7 +7081,7 @@ function renderVnMessage(content, ctx) {
       + '<span class="sim-vn-redo sim-hit sim-hitvn-redo">↻ 리롤</span></div></div>'
       + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}${' '.repeat((seat.gen || 0) % 10)}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
-      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ day: ctx.papers.pops.list.some((d) => d.look === 'day'),  stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}${/cfx-late/.test((notes?.html || '') + (feats?.html || '')) ? styled(require('./streamview').lateRules()) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
+      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ day: ctx.papers.pops.list.some((d) => d.look === 'day'), bond: ctx.papers.pops.list.some((d) => d.look === 'bond'),  stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}${/cfx-late/.test((notes?.html || '') + (feats?.html || '')) ? styled(require('./streamview').lateRules()) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
     pageHtml,
     '</div></div>',
     ctx.statusHtml,
@@ -7842,9 +7894,9 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   }
   if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
   if (t.panel != null) {
-    if (!['schedule', 'map', 'messenger', 'stream', 'achievements', 'calendar'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방) · 'stream'(📡 라이브 방송) · 'achievements'(🏅 업적) · 'calendar'(📅 달력)");
+    if (!['schedule', 'map', 'messenger', 'stream', 'achievements', 'calendar', 'bonds'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방) · 'stream'(📡 라이브 방송) · 'achievements'(🏅 업적) · 'calendar'(📅 달력) · 'bonds'(💞 관계)");
     else if (t.panel === 'messenger') { if (!Array.isArray(schema.messenger?.rooms) || !schema.messenger.rooms.length) err(`${p}.panel`, '톡방 앱에는 정해 둔 방(messenger.rooms)이 필요합니다'); }
-    else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'stream' ? 'stream이 없습니다 — 라이브 방송을 먼저 적으세요' : t.panel === 'achievements' ? 'achievements가 없습니다 — 업적을 먼저 적으세요' : t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : t.panel === 'calendar' ? 'calendar가 없습니다 — 달력을 먼저 적으세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
+    else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'stream' ? 'stream이 없습니다 — 라이브 방송을 먼저 적으세요' : t.panel === 'achievements' ? 'achievements가 없습니다 — 업적을 먼저 적으세요' : t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : t.panel === 'calendar' ? 'calendar가 없습니다 — 달력을 먼저 적으세요' : t.panel === 'bonds' ? 'bonds가 없습니다 — 관계 단계를 먼저 적으세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
     if (P.nav !== 'apps') warn(`${p}.panel`, "panel은 nav: 'apps'에서만 보입니다");
   }
   (Array.isArray(t.items) ? t.items : []).forEach((it, i) => { if (P.nav === 'apps') tplRef(it?.note, `${p}.items[${i}].note`); tplRef(it?.inject, `${p}.items[${i}].inject`); if (it?.group != null && typeof it.group !== 'string') err(`${p}.items[${i}].group`, 'group은 묶음 제목 글');
@@ -9387,6 +9439,7 @@ function msgrConfig(schema) {
     notesVar: typeof m.notesVar === 'string' && m.notesVar ? m.notesVar : null,
     firstChance: (typeof m.firstChance === 'number' && m.firstChance >= 0 && m.firstChance <= 1)
       ? m.firstChance : DEFAULTS.firstChance,
+    firstGap: Number.isInteger(m.firstGap) && m.firstGap > 0 ? Math.min(60, m.firstGap) : 0,   // 어느 방에서든 톡이 오간 뒤 이만큼은 쉰다 (v1.67.0) — 가까운 사람이 여럿이어도 안 쏟아지게
     cooldown: Number.isInteger(m.cooldown) && m.cooldown >= 0 && m.cooldown <= 20
       ? m.cooldown : DEFAULTS.cooldown,
     medium: m.medium === 'letter' ? 'letter' : 'text',
@@ -9431,6 +9484,7 @@ function reader(schema, state) {
     yes: (when) => { if (!when) return true; try { return truthy(evaluate(when, look(), null)); } catch { return false; } },
     val: (expr) => { try { return evaluate(String(expr), look(), null); } catch { return null; } },
     say: (tpl) => (typeof tpl === 'string' && tpl ? String(E().renderTemplate(tpl, look())).trim() : ''),
+    tie: (name) => require('./bond').tieOf(schema, state, name, (t) => String(E().renderTemplate(t, look())).trim()),   // 관계 단계 (v1.67.0)
   };
 }
 const appMode = (cfg) => !!cfg && (cfg.rooms.length > 0 || cfg.carry);
@@ -9689,14 +9743,15 @@ function hash01(...parts) {
 }
 
 /** 이번 턴 선톡이 뜰 방 — 쿨다운 지난 방 중 확률에 든 것 하나 (턴당 최대 1방). null 가능 */
-function firstContactRoom(cfg, state, ok = () => true) {
+function firstContactRoom(cfg, state, ok = () => true, times = () => 1) {
   const msgr = state?.msgr;
   if (!msgr?.rooms?.length || !cfg.firstChance) return null;
   const turn = state?.meta?.turn ?? 0;
+  if (cfg.firstGap && msgr.rooms.some((r) => r.kind !== 'notice' && r.lastIn != null && turn - r.lastIn < cfg.firstGap)) return null;
   const hits = msgr.rooms.filter(ok)
     .filter((r) => r.lastIn == null || (turn - r.lastIn) >= cfg.cooldown)
-    .map((r) => ({ r, h: hash01('first', turn, r.id, r.name) }))
-    .filter((x) => x.h < cfg.firstChance)
+    .map((r) => ({ r, h: hash01('first', turn, r.id, r.name), c: cfg.firstChance * times(r) }))   // times — 가까운 사람일수록 자주 (관계 단계, v1.67.0)
+    .filter((x) => x.h < x.c)
     .sort((a, b) => a.h - b.h);
   return hits.length ? hits[0].r : null;
 }
@@ -9709,7 +9764,7 @@ function peopleLines(cfg, room, rd, persona = '') {
   const { here, away } = whoIsIn(cfg, room, rd), out = [], long = Math.max(160, Math.min(500, Math.floor(CAPS.VOICES / Math.max(1, here.length))));   // 여덟까지는 500자씩, 더 모이면 나눠 갖는다
   if (cfg.context) out.push(rd.say(cfg.context));
   for (const name of here) {
-    const p = cfg.people[name] || {}, bits = [p.voice && !String(persona).includes(cut(p.voice, 40)) && `말투와 성격: ${cut(p.voice, long)}`, p.now && `지금: ${rd.say(p.now)}`].filter(Boolean);
+    const p = cfg.people[name] || {}, bits = [p.voice && !String(persona).includes(cut(p.voice, 40)) && `말투와 성격: ${cut(p.voice, long)}`, p.now && `지금: ${rd.say(p.now)}`, rd.tie(name) && `유저와의 사이: ${rd.tie(name)}`].filter(Boolean);
     if (bits.length) out.push(`◆ ${name} — ${bits.join(' / ')}`);
   }
   if (away.length) out.push(`지금 답할 수 없는 사람(답장에 넣지 마라): ${away.map((a) => `${a.name} — ${a.say}`).join(', ')}`);
@@ -9722,7 +9777,7 @@ function auxSpec(schema, state, makeLookup) {
   if (!cfg) return '';
   if (!msgrOpen(cfg, schema, state.vars, makeLookup)) return '';
   const rd = reader(schema, state);
-  const room = firstContactRoom(cfg, state, (r) => !r.hidden && r.kind !== 'notice' && (!appMode(cfg) || whoIsIn(cfg, r, rd).here.length > 0));
+  const room = firstContactRoom(cfg, state, (r) => !r.hidden && r.kind !== 'notice' && (!appMode(cfg) || whoIsIn(cfg, r, rd).here.length > 0), (r) => (r.members?.length === 1 ? require('./bond').firstTimes(schema, state, r.members[0]) : 1));
   if (!room) return '';
   const who = appMode(cfg) ? whoIsIn(cfg, room, rd).here : room.members, about = peopleLines(cfg, room, rd);
   if (isLetter(cfg)) {
@@ -10432,6 +10487,9 @@ Object.assign(SONGS, {
   wall: [4.8, (o, n) => { hiss(o, n, 0.35, 1.2, 260, 900, 0.42, 0.7); thud(o, 2.22, 0.4, 118, 36, 0.4, 0.65); clank(o, n, 2.225, 0.62); ratchet(o, n, 2.5); [659, 880, 1109, 1319].forEach((f, i) => bell(o, f, 2.9 + i * 0.09, 1.3, 0.11)); }],
 });
 
+/** 피아노 비슷한 한 음 — 둥근 바탕에 옥타브와 짧은 두드림 */
+const piano = (out, f, at, len, vol = 0.14) => { tone(out, f, at, len, 'triangle', vol); tone(out, f * 2, at, len * 0.55, 'sine', vol * 0.3); tone(out, f * 4, at, 0.12, 'sine', vol * 0.14); };
+
 // 결과 종이 (v1.64.0) — 때는 paperview.js의 움직임과 맞춘다
 const printing = (o, n) => { for (let i = 0; i < 14; i++) hiss(o, n, 0.35 + i * 0.136, 0.09, 2300 + (i % 3) * 350, 2300 + (i % 3) * 350, 0.62, 2.5); hiss(o, n, 2.3, 0.18, 3200, 1200, 0.4, 0.8); };
 const stamp = (o, n, at, vol = 0.42) => { thud(o, at, vol, 165, 46, 0.22, 0.38); hiss(o, n, at, 0.08, 1200, 700, 0.45); };
@@ -10448,6 +10506,9 @@ Object.assign(SONGS, {
   // 일력 (v1.65.0) — 뜯기고, 이름이 찍히고, 방울. 등불이 걸린 날은 한 가락
   page: [2.9, (o, n) => { hiss(o, n, 0.74, 0.5, 1500, 3600, 0.5, 0.7); hiss(o, n, 1.05, 0.35, 900, 300, 0.22, 0.8); thud(o, 1.52, 0.4, 150, 60, 0.12, 0.2); [784, 1175].forEach((f, i) => bell(o, f, 1.6 + i * 0.13, 1.1, 0.1)); }],
   pagefest: [3.8, (o, n) => { hiss(o, n, 0.74, 0.5, 1500, 3600, 0.5, 0.7); hiss(o, n, 1.05, 0.35, 900, 300, 0.22, 0.8); thud(o, 1.52, 0.4, 150, 60, 0.12, 0.2); [659, 784, 988, 1319, 1175, 1568].forEach((f, i) => bell(o, f, 1.6 + i * 0.15, i === 5 ? 1.3 : 0.8, 0.1)); }],
+  // 관계 단계 (v1.67.0) — 얼굴이 뜰 때 네 음, 새 단계가 켜질 때(1.5초) 화음. 마지막 단계는 가락이 한 번 더 오른다
+  bond: [5, (o) => { [[440, 0.2], [587, 0.5], [740, 0.8], [659, 1.12]].forEach(([f, t]) => piano(o, f, t, 1.5, 0.15)); [147, 294, 587, 740, 880].forEach((f, i) => piano(o, f, 1.5 + i * 0.035, 3.2, 0.13)); piano(o, 1175, 2.2, 2.4, 0.09); }],
+  bondtop: [6.6, (o) => { [[440, 0.2], [587, 0.5], [740, 0.8], [659, 1.12]].forEach(([f, t]) => piano(o, f, t, 1.5, 0.15)); [147, 294, 587, 740, 880].forEach((f, i) => piano(o, f, 1.5 + i * 0.035, 2.6, 0.13)); [[880, 2.3], [988, 2.6], [1109, 2.9], [1175, 3.2]].forEach(([f, t]) => piano(o, f, t, 1.8, 0.12)); [147, 220, 440, 740, 1175, 1480].forEach((f, i) => piano(o, f, 3.55 + i * 0.05, 2.9, 0.11)); }],
   note: [0.5, (o, n) => { hiss(o, n, 0, 0.2, 2400, 1400, 0.45, 0.8); }],
   deed: [7.4, (o, n) => {   // 차용증이 떨어지고 — 도장 — 찢기고 — 서명 — 봉랍 — 사진
     hiss(o, n, 0, 0.3, 900, 400, 0.45, 0.6); stamp(o, n, 1.55, 0.44); hiss(o, n, 2.5, 0.5, 1500, 5200, 0.62, 0.7); [523, 659, 784, 1047].forEach((f, i) => bell(o, f, 2.85 + i * 0.1, 1.4, 0.1));
@@ -11588,8 +11649,9 @@ const comma = (s) => s.replace(/(?<![\d.])\d{4,}/g, (m) => m.replace(/\B(?=(\d{3
 
 /** 설정 — 꺼져 있거나 쓸 종이가 없으면 null */
 function paperConfig(schema) {
-  const s = schema?.papers;
-  if (!isObj(s) || s.on !== true || !Array.isArray(s.items)) return null;
+  // 관계 단계(bond.js, v1.67.0)의 카드도 이 통로로 나간다 — 종이를 안 켠 봇이면 종이 없이 통로만 연다
+  const tie = isObj(schema?.bonds) && schema.bonds.on === true, s = isObj(schema?.papers) && schema.papers.on === true && Array.isArray(schema.papers.items) ? schema.papers : tie ? { items: [] } : null;
+  if (!s) return null;
   const seen = new Set(), items = [];
   for (const x of s.items) {
     if (!isObj(x) || !filled(x.id) || seen.has(x.id)) continue;
@@ -11598,7 +11660,7 @@ function paperConfig(schema) {
     seen.add(x.id);
     items.push({ ...x, after, look: LOOKS.includes(x.look) ? x.look : 'receipt' });
   }
-  return items.length ? { maker: filled(s.maker) ? s.maker.trim() : filled(schema.meta?.name) ? schema.meta.name.trim() : '', sound: s.sound !== false, items } : null;
+  return items.length || tie ? { maker: filled(s.maker) ? s.maker.trim() : filled(schema.meta?.name) ? schema.meta.name.trim() : '', sound: s.sound !== false && !(tie && s !== schema.papers && schema.bonds.sound === false), items } : null;
 }
 
 /** 켠 봇에만 자리를 만든다 */
@@ -11784,10 +11846,11 @@ SimCore.define("paperview", function (require, module, exports) {
 
 const { esc, gateRules } = require('./castfx');
 const { sw, lateOf, lateBox, switchRules, STEPS } = require('./streamview');
+const { TINTS, tint } = require('./bondview');   // 💞 관계 카드의 단계 색 (v1.67.0)
 
-const MS = { receipt: 8200, box: 5300, memo: 3400, cert: 12000, day: 5400 }, LONG = 6500;   // 글 위에서 다 끝나기까지. LONG = 띠가 달린 상자
-const LOCK = { receipt: 7600, box: 4500, memo: 0, cert: 11400, day: 4900 };                 // 이 안에 누르면 걷힌다
-const SOUND = (d) => (d.look === 'box' ? (d.badge ? 'crateup' : 'crate') : d.look === 'memo' ? 'note' : d.look === 'cert' ? 'deed' : d.look === 'day' ? (d.lamps ? 'pagefest' : 'page') : d.stamp?.[1] || !d.stamp ? 'paperlow' : 'paper');
+const MS = { receipt: 8200, box: 5300, memo: 3400, cert: 12000, day: 5400, bond: 6800 }, LONG = 6500;   // 글 위에서 다 끝나기까지. LONG = 띠가 달린 상자
+const LOCK = { receipt: 7600, box: 4500, memo: 0, cert: 11400, day: 4900, bond: 6200 };                 // 이 안에 누르면 걷힌다
+const SOUND = (d) => (d.look === 'bond' ? (d.badge ? 'bondtop' : 'bond') : d.look === 'box' ? (d.badge ? 'crateup' : 'crate') : d.look === 'memo' ? 'note' : d.look === 'cert' ? 'deed' : d.look === 'day' ? (d.lamps ? 'pagefest' : 'page') : d.stamp?.[1] || !d.stamp ? 'paperlow' : 'paper');
 
 const seeded = (s) => () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
 const row = ([a, b]) => `<div class="ppr-li"><span>${esc(a)}</span><b>${esc(b)}</b></div>`;
@@ -11818,6 +11881,13 @@ function certBody(d, pic) {
     + `${d.sign ? `<div class="ppr-sg"><div class="ppr-ink">${'<i></i>'.repeat(8)}</div>${esc(d.sign)}</div>` : ''}${d.seal ? `<div class="ppr-wax">${esc(d.seal).replace(/\s+/, '<br>')}</div>` : ''}</div></div>`;
 }
 
+/** 관계 카드 (v1.67.0) — 얼굴 · 이름 · 앞 단계에서 새 단계로 · 단계 점 · 새로 열린 것. d.bond = [앞 단계, 새 단계, 새 단계의 번호, 단계 수] */
+function bondBody(d, pic) {
+  const [from, to, at, n] = d.bond, [img, x, y] = d.photo?.people?.[0] || [], u = img ? pic(img) : '';
+  return `<div class="ppr-bf">${u ? `<img alt="" src="${u}" style="left:50%;top:44%;transform:translate(-${Number(x).toFixed(1)}%,-${Number(y).toFixed(1)}%)">` : `<span>${esc(d.icon || '💞')}</span>`}</div><div class="ppr-bn">${esc(d.title)}</div>`
+    + `<div class="ppr-bw"><span>${esc(from)}</span><em>→</em><b>${esc(to)}</b></div><div class="ppr-bt">${Array.from({ length: n }, (_, i) => `<i class="${i < at ? 'ppr-b1' : i === at ? 'ppr-b1 ppr-b2' : 'ppr-b0'}"></i>`).join('')}</div>${d.note ? `<div class="ppr-bo">${esc(d.note)}</div>` : ''}`;
+}
+
 /** 일력 한 장. day = [년, 월, 일, 요일] */
 const leafBody = (d, day, cls = '', words = '') => `<div class="ppr-leaf${cls}">${day ? `<div class="ppr-lm"><span>${esc(day[0])}년</span><span>${esc(day[1])}월</span></div><div class="ppr-ld">${esc(day[2])}</div><div class="ppr-lw">${esc(String(day[3]).length > 1 ? day[3] : `${day[3]}요일`)}</div>` : ''}${words}</div>`;
 const dayWords = (d) => `<div class="ppr-ln">${d.icon ? `${esc(d.icon)} ` : ''}${esc(d.title)}</div>${d.sub ? `<div class="ppr-ls">${esc(d.sub)}</div>` : ''}`;
@@ -11826,6 +11896,7 @@ function showHtml(d, { hold = false, pic = () => '' } = {}) {
   const cls = `ppr ppr-l-${d.look}${hold && LOCK[d.look] && d.look !== 'box' ? '' : ' ppr-auto'}${d.badge ? ' ppr-long' : ''}${d.old ? ' ppr-torn' : ''}`, dark = '<div class="ppr-dk"></div>', tip = '<div class="ppr-tip">눌러서 닫기</div>';
   if (d.look === 'day') return `<div class="${cls} ppr-ink-${d.ink || 'red'}"><div class="ppr-dk ppr-dim"></div>${d.fall ? `<div class="ppr-fall ppr-fl-${d.fall}">${'<i></i>'.repeat(FALLN)}</div>` : ''}${d.lamps ? `<div class="ppr-lamps"><svg viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M0 3Q25 19 50 6Q75 19 100 3"/></svg>${'<i></i>'.repeat(LAMPS.length)}</div>` : ''}<div class="ppr-pad"><div class="ppr-clip"></div>${leafBody(d, d.cal?.[1], '', dayWords(d))}${d.cal ? leafBody(d, d.cal[0], ' ppr-was') : ''}</div></div>`;
   if (d.look === 'memo') return `<div class="${cls}">${memoBody(d)}</div>`;
+  if (d.look === 'bond') return `<div class="${cls} ppr-bc${tint(d.bond[2], d.bond[3])}${d.badge ? ' ppr-btop' : ''}"><div class="ppr-dk ppr-bdk"></div>${d.badge ? '<div class="ppr-bray"></div>' : ''}<div class="ppr-bhs">${'<i>♥</i>'.repeat(HEARTS)}</div><div class="ppr-bq">${bondBody(d, pic)}</div></div>`;
   if (d.look === 'box') return `<div class="${cls}">${dark}<div class="ppr-q${d.stamp ? ' ppr-hit' : ''}"><div class="ppr-belt"></div><div class="ppr-box"><div class="ppr-kb"></div><div class="ppr-tape"></div>${d.icon ? `<div class="ppr-mark"><div>${esc(d.icon)}</div>위쪽 ↑<br>취급 주의</div>` : ''}${billBody(d)}</div></div>${d.badge ? `<div class="ppr-rank">${esc(d.badge)}</div>` : ''}</div>`;
   if (d.look === 'cert') {
     const old = d.old ? oldBody(d) : '';
@@ -11848,13 +11919,13 @@ function popsHtml(pops, { pages = 1, at = 0, fresh = false, from = 0, before = [
 }
 /** VN이 아닌 봇 — 상태창 앞에 종이를 그대로 놓는다 */
 function stripHtml(pops) {
-  return `<div class="ppr ppr-strip">${pops.list.map((d) => (d.look === 'day' ? leafBody(d, d.cal?.[1], ` ppr-ink-${d.ink || 'red'}`, dayWords(d)) : d.look === 'memo' ? memoBody(d) : d.look === 'box' ? billBody(d) : d.look === 'receipt' ? receiptBody(d)
+  return `<div class="ppr ppr-strip">${pops.list.map((d) => (d.look === 'day' ? leafBody(d, d.cal?.[1], ` ppr-ink-${d.ink || 'red'}`, dayWords(d)) : d.look === 'bond' ? `<div class="ppr-bs ppr-bc${tint(d.bond[2], d.bond[3])}"><b>${esc(d.icon || '💞')} ${esc(d.title)}</b> ${esc(d.bond[0])} → <b>${esc(d.bond[1])}</b>${d.note ? `<div>${esc(d.note)}</div>` : ''}</div>` : d.look === 'memo' ? memoBody(d) : d.look === 'box' ? billBody(d) : d.look === 'receipt' ? receiptBody(d)
     : `<div class="ppr-rc">${headOf(d)}<div class="ppr-hl"></div><div class="ppr-c">${esc(d.text || '')}</div>${d.amount ? `<div class="ppr-am">${esc(d.amount)}</div>` : ''}<div class="ppr-c">${esc(d.more || '')}</div><div class="ppr-ft">${d.sign ? `<div class="ppr-by">${esc(d.sign)}</div>` : ''}</div>${stampOf(d)}</div>`)).join('')}</div>`;
 }
 
 // ── CSS ─────────────────────────────────────────────────────
 
-const BITS = 30, FALLN = 24, LAMPS = [6, 16, 27, 38, 49, 61, 72, 83, 94], FALL = { petal: ['#ffd3e4', '#ffffff', '#ffe9a8'], leaf: ['#ffb25e', '#e2703a', '#ffd98a'], snow: ['#ffffff', '#dfeaff'], drop: ['#bfe9ff', '#e9fbff'], spark: ['#ff9fdc', '#ffe9a8', '#9cc2ff'], star: ['#fff6cf', '#c9d4ff', '#ffe08a'] };
+const HEARTS = 16, BITS = 30, FALLN = 24, LAMPS = [6, 16, 27, 38, 49, 61, 72, 83, 94], FALL = { petal: ['#ffd3e4', '#ffffff', '#ffe9a8'], leaf: ['#ffb25e', '#e2703a', '#ffd98a'], snow: ['#ffffff', '#dfeaff'], drop: ['#bfe9ff', '#e9fbff'], spark: ['#ff9fdc', '#ffe9a8', '#9cc2ff'], star: ['#fff6cf', '#c9d4ff', '#ffe08a'] };
 const u = (n) => `calc(var(--u)*${n})`, PAPER = 'linear-gradient(92deg,#e9e3d5,#fffdf6 12%,#fbf7ec 88%,#e4dccb)', SLIP = 'linear-gradient(92deg,#f3dd8f,#fff2bd 14% 88%,#eed27c)';
 const BAR = `repeating-linear-gradient(90deg,#2a2430 0 ${u(0.32)},transparent ${u(0.32)} ${u(0.6)},#2a2430 ${u(0.6)} ${u(0.72)},transparent ${u(0.72)} ${u(1.3)},#2a2430 ${u(1.3)} ${u(1.8)},transparent ${u(1.8)} ${u(2.1)})`;
 const TEAR = ['46% 0', '53% 12%', '45% 25%', '54% 39%', '46% 53%', '55% 67%', '47% 82%', '52% 100%'];
@@ -11879,6 +11950,19 @@ const paperRules = () => ['.ppr{--red:#c5173f;--blue:#2b57b0;text-align:left;tex
   `.ppr-leaf{position:relative;box-sizing:border-box;padding:${u(6)} ${u(3)} ${u(3)};background:linear-gradient(180deg,#e9e3d5,#fffdf6 9% 90%,#ece5d5);color:#2a2430;text-align:center}`, `.ppr-lm{display:flex;justify-content:space-between;padding-bottom:${u(0.6)};border-bottom:${u(0.3)} solid #cfc5b4;color:#6d6470;font-size:max(11px,${u(3)});font-weight:700}`, `.ppr-ld{font:italic 400 max(64px,${u(24)})/1.04 Impact,"Arial Black","Malgun Gothic",sans-serif;letter-spacing:-.02em}`, `.ppr-lw{color:#6d6470;font-size:max(12px,${u(3.2)});font-weight:700}`, `.ppr-ln{margin-top:${u(0.8)};font-size:max(17px,${u(4.8)});font-weight:900;line-height:1.25}`, `.ppr-ls{color:#5c5360;font-size:max(11px,${u(2.5)});line-height:1.4}`,
   `.ppr-am{margin:${u(1.6)} 0;padding:${u(1)} 0;border-top:${u(0.25)} solid currentColor;border-bottom:${u(0.25)} solid currentColor;font-size:1.65em;font-weight:700;text-align:center}`,
 ])];
+
+/** 관계 카드의 움직임 (v1.67.0) — 얼굴이 뜨고(0.2초) 새 단계가 켜지며(1.5초) 하트가 떠오른다. 소리는 castsound의 bond와 맞춘다 */
+const bondRules = () => [
+  '.ppr-bdk{background:radial-gradient(70% 80% at 50% 46%,rgba(46,14,40,.72),rgba(6,5,20,.9))}', '.ppr-bray{position:absolute;left:50%;top:44%;width:190cqmax;height:190cqmax;margin:-95cqmax 0 0 -95cqmax;background:repeating-conic-gradient(rgba(255,214,150,.17) 0 5deg,transparent 5deg 15deg);mask-image:radial-gradient(closest-side,#000 6%,rgba(0,0,0,.5) 24%,transparent 50%);animation:ppr-show .9s 1.5s both}',
+  `.ppr-bq{position:absolute;left:50%;top:50%;width:min(${u(96)},92cqw);translate:-50% -50%;color:#fff;font-size:max(13px,${u(3)});line-height:1.45;text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.75)}`,
+  `.ppr-bf{position:relative;width:${u(35)};height:${u(35)};margin:0 auto;overflow:hidden;border-radius:50%;background:#251a38;color:var(--bc);font-size:${u(15)};line-height:${u(35)};box-shadow:0 0 0 ${u(0.7)} var(--bc),0 0 ${u(7)} var(--bg);animation:ppr-bpop .55s cubic-bezier(.3,1.5,.5,1) .15s both}`, `.ppr-bf>img{position:absolute;width:${u(72)};height:auto}`,
+  '.ppr-bn{margin-top:.75em;font-size:1.3em;font-weight:700;animation:ppr-show .4s .5s both}', '.ppr-bw{display:flex;align-items:baseline;justify-content:center;gap:.45em;font-size:1.5em;font-weight:700;line-height:1.35}', '.ppr-bw>span{color:rgba(255,255,255,.72);animation:ppr-show .4s .7s both}', '.ppr-bw>em{color:rgba(255,255,255,.55);animation:ppr-show .3s 1.2s both}', '.ppr-bw>b{color:var(--bc);font-size:2em;font-weight:800;line-height:1.2;text-shadow:0 0 .5em var(--bg),0 2px 10px rgba(0,0,0,.75);animation:ppr-seal .34s cubic-bezier(.4,0,.6,1) 1.42s both}',
+  `.ppr-bt{display:flex;justify-content:center;gap:${u(2.4)};margin:.7em 0 .8em;animation:ppr-show .4s .9s both}`, `.ppr-bt i{width:${u(2)};height:${u(2)};border-radius:50%;background:rgba(255,255,255,.22)}`, '.ppr-bt i.ppr-b1{background:var(--bc)}', `.ppr-bt i.ppr-b2{box-shadow:0 0 0 ${u(0.7)} var(--bg);animation:ppr-bpop .4s cubic-bezier(.3,1.7,.5,1) 1.5s both}`, '.ppr-bo{animation:ppr-show .5s 2.2s both}',
+  `.ppr-bhs i{position:absolute;bottom:${u(-7)};color:var(--bc);font-size:${u(4)};font-style:normal;line-height:1;opacity:0}`,
+  ...Array.from({ length: HEARTS }, (_, i) => `.ppr-bhs i:nth-child(${i + 1}){left:${(i * 61 + 7) % 100}%;font-size:${u((2.2 + (i * 7 % 5) * 0.75).toFixed(2))};animation:ppr-bup${i % 2} ${(3.2 + (i % 4) * 0.45).toFixed(2)}s ease-out ${(1.5 + (i % 6) * 0.24).toFixed(2)}s both}`),
+];
+/** 단계의 색 — 글자와 테두리, 번지는 빛 */
+const bondTints = () => TINTS.map((c, i) => `.ppr-bc${i}{--bc:${c};--bg:${c}80}`);
 
 /** 화면에 뜨는 움직임 */
 function showRules() {
@@ -11911,6 +11995,7 @@ function showRules() {
       ...Array.from({ length: FALLN }, (_, i) => `.ppr-fall i:nth-child(${i + 1}){left:${(i * 37 + 4) % 100}%;width:${u((1.1 + (i % 4) * 0.45).toFixed(2))};height:${u((1.1 + (i % 4) * 0.45).toFixed(2))};animation:ppr-f${i % 3} ${5 + i % 4}s linear ${(1.2 + (i % 8) * 0.35).toFixed(2)}s both}`),
       // 쪽지
       `.ppr-memo{position:absolute;right:${u(4)};top:${u(12)};width:min(${u(46)},92cqw);rotate:1.6deg;box-shadow:0 ${u(1.2)} ${u(2.4)} rgba(0,0,0,.5);animation:ppr-slip .36s cubic-bezier(.2,.9,.3,1.1) both,ppr-back .3s ease-in 2.9s forwards}`,
+      ...bondRules(),
       // 증명서
       '.ppr-glow{position:absolute;inset:0;background:radial-gradient(60% 70% at 50% 50%,rgba(255,214,130,.55),transparent 70%);animation:ppr-show 1s var(--T) both}',
       `.ppr-half{position:absolute;left:50%;top:50%;width:${u(60)};height:${u(82)};margin:${u(-41)} 0 0 ${u(-30)}}`, `.ppr-ha{clip-path:polygon(0 0,${TEAR.join(',')},0 100%);animation:ppr-ta .75s cubic-bezier(.5,0,.9,.6) 2.45s forwards}`, `.ppr-hz{clip-path:polygon(100% 0,${TEAR.join(',')},100% 100%);animation:ppr-tz .75s cubic-bezier(.5,0,.9,.6) 2.45s forwards}`, '.ppr-half>div{height:100%;animation:ppr-drop .5s cubic-bezier(.3,1.2,.5,1) both}',
@@ -11925,7 +12010,7 @@ function showRules() {
       '.ppr-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}', '.ppr-fc{position:relative;flex:1 1 0;overflow:hidden}', `.ppr-fc>img{position:absolute;width:${u(48)};height:auto}`, `.ppr-ph1 .ppr-fc>img{width:${u(62)}}`, `.ppr-ph3 .ppr-fc>img{width:${u(40)}}`, '.ppr-ph4 .ppr-fc{flex:0 0 50%;height:50%}', `.ppr-ph4 .ppr-fc>img{width:${u(36)};top:46%!important}`,
       ...Array.from({ length: BITS }, (_, i) => `.ppr-bits i:nth-child(${i + 1}){left:${(r() * 100).toFixed(1)}%;background:${K[i % 5]};animation:ppr-f${i % 3} ${(2.8 + r() * 1.4).toFixed(2)}s linear calc(var(--T) + ${(2.1 + r() * 1.6).toFixed(2)}s) both}`), `.ppr-bits i{position:absolute;top:${u(-4)};width:${u(1.1)};height:${u(2)}}`,
     ]),
-    '.ppr-l-cert .ppr-q.ppr-hit{animation-delay:1.58s}',
+    '.ppr-l-cert .ppr-q.ppr-hit{animation-delay:1.58s}', ...bondTints(), '.ppr-auto.ppr-l-bond{animation:ppr-gone .4s ease-in 6.35s forwards}', '@keyframes ppr-bpop{from{opacity:0;transform:scale(.3)}}', ...[-5, 6].map((x, i) => `@keyframes ppr-bup${i}{0%{opacity:0;transform:none}18%{opacity:.85}100%{opacity:0;transform:translate(${x}cqw,-78cqh) rotate(${x * 3}deg)}}`),
     // 저절로 걷힌다 — 글 위에서
     '.ppr-ink-red .ppr-ln{color:#c5173f}', '.ppr-ink-blue .ppr-ln{color:#2b57b0}', '.ppr-ink-pink .ppr-ln{color:#c23a8d}', '.ppr-ink-red .ppr-leaf:not(.ppr-was) .ppr-ld{color:#c5173f}', '.ppr-ink-blue .ppr-leaf:not(.ppr-was) .ppr-ld{color:#2b57b0}', '.ppr-ink-pink .ppr-leaf:not(.ppr-was) .ppr-ld{color:#c23a8d}', '.ppr-auto.ppr-l-day{animation:ppr-gone .35s ease-in 5s forwards}',
     '.ppr-auto.ppr-l-receipt{animation:ppr-gone .35s ease-in 7.8s forwards}', '.ppr-auto.ppr-l-cert{animation:ppr-gone .4s ease-in 11.5s forwards}', '.ppr-auto.ppr-l-box{animation:ppr-gone .3s ease-in 5s forwards}', '.ppr-long.ppr-auto.ppr-l-box{animation-delay:6.1s}', '.ppr-long.ppr-l-box .ppr-box{animation-delay:0s,5.7s}',
@@ -11940,16 +12025,320 @@ function showRules() {
   ];
 }
 /** 일력에만 쓰는 규칙인가 — 글에는 뜰 때만 싣는다(10KB) */
+const BOND_ONLY = /\.ppr-(?:b(?:c\d|dk|f|hs|n|o|q|s|t|w|ray|top|[012])|l-bond)\b|@keyframes ppr-(?:bpop|bup)/;   // 관계 카드가 뜰 때만 (v1.67.0)
 const DAY_ONLY = /\.ppr-(?:leaf|l[mdwns]\b|dim|pad|clip|was|lamps|fall|fl-|ink-|l-day)|@keyframes ppr-(?:hang|tear|sway)/;
 /** 글에 싣는 것 — 자리와 스위치까지. 업적의 자리(achview.messageRules)와 같다. day = 이번에 일력이 뜨나 */
-function messageRules({ stagePct = 60, textPct = 25, day = true } = {}) {
+function messageRules({ stagePct = 60, textPct = 25, day = true, bond = true } = {}) {
   const A = '.sim-vn-frame', L = `${A}.sim-vn-live`, F = `${A}.sim-vn-full`;
-  return [...switchRules(A), ...gateRules(), `${A}:not(.sim-vn-full) .sim-vn-screen{position:relative}`, ...(day ? showRules() : showRules().filter((r) => !DAY_ONLY.test(r.split('{')[0]))),
+  return [...switchRules(A), ...gateRules(), `${A}:not(.sim-vn-full) .sim-vn-screen{position:relative}`, ...showRules().filter((r) => { const head = r.split('{')[0]; return (day || !DAY_ONLY.test(head)) && (bond || !BOND_ONLY.test(head)); }),
     `.ppr-fxs{bottom:auto;height:${stagePct}%}`, `${A}:not(.sim-vn-full) .ppr-fxs .ppr-tip{display:none}`, `${L}:not(.sim-vn-full) .ppr-fxs{top:13px;left:13px;right:13px;height:calc(${stagePct}% - 14px)}`, `${F} .ppr-fxs{height:auto;bottom:0}`, `${L}.sim-vn-full .ppr-fxs{top:19px;left:19px;bottom:19px;right:calc(${textPct}% + 19px)}`];
 }
-const stripRules = () => [...paperRules(), '.ppr-strip .ppr-ink-red .ppr-ld,.ppr-strip .ppr-ink-red .ppr-ln{color:#c5173f}', '.ppr-strip .ppr-ink-blue .ppr-ld,.ppr-strip .ppr-ink-blue .ppr-ln{color:#2b57b0}', '.ppr-strip .ppr-ink-pink .ppr-ld,.ppr-strip .ppr-ink-pink .ppr-ln{color:#c23a8d}', '.ppr-strip{--u:5px;display:flex;flex-wrap:wrap;gap:14px;margin:10px 0}', '.ppr-strip>div{width:min(280px,100%);box-shadow:0 4px 14px rgba(0,0,0,.4)}'];
+const stripRules = () => [...paperRules(), ...bondTints(), '.ppr-strip>.ppr-bs{padding:10px 14px;border-left:4px solid var(--bc);background:#2a1c33;color:#f6eef8;font-size:14px;line-height:1.5}', '.ppr-strip .ppr-ink-red .ppr-ld,.ppr-strip .ppr-ink-red .ppr-ln{color:#c5173f}', '.ppr-strip .ppr-ink-blue .ppr-ld,.ppr-strip .ppr-ink-blue .ppr-ln{color:#2b57b0}', '.ppr-strip .ppr-ink-pink .ppr-ld,.ppr-strip .ppr-ink-pink .ppr-ln{color:#c23a8d}', '.ppr-strip{--u:5px;display:flex;flex-wrap:wrap;gap:14px;margin:10px 0}', '.ppr-strip>div{width:min(280px,100%);box-shadow:0 4px 14px rgba(0,0,0,.4)}'];
 
 module.exports = { MS, LOCK, framesOf, popsHtml, stripHtml, showHtml, showRules, paperRules, messageRules, stripRules };
+
+});
+
+SimCore.define("bond", function (require, module, exports) {
+// 💞 관계 단계 (v1.67.0) — 사람마다의 친밀도를 이름 붙은 단계로. 규칙 · 하루 상한 · 둘만의 장면 · 검증. 그림은 bondview.js. 설계: docs/design-바이오로이드-인연.md
+//
+//   · **옵트인** — bonds.on === true이고 단계가 둘 이상, 사람이 하나라도 있을 때만. 안 적은 봇은 상태도 프롬프트도 한 글자도 안 바뀐다.
+//   · 값과 단계는 봇의 변수다. 보조 AI는 값만 올리고(하루 perDay까지), 단계는 시스템만 올린다 — 가득 찬 뒤 유저가 단추를 누르고, 그 장면의 답이 다 왔을 때.
+//   · 단계는 안 내려간다. 값은 그 단계 안에서만 오르내린다.
+//
+// 스키마:
+//   bonds: { on, label?, icon?, top?(100), perDay?, ready?(식), guide?(글 — [사이] 머리말), scene?(글 — 사람이 따로 안 적었을 때), sound?,
+//     stages: [{ name, note?, opens?, manner?, first?(먼저 오는 톡 몇 배) }],
+//     people: [{ id, name, value(변수), stage(변수 — 0부터), when?, ready?(식 — 이 사람을 만날 수 있는 때), img?, x?, y?, manners?: [단계마다의 태도], scenes?: [다음 단계로 가는 장면 — 0번이 첫 단계에서 둘째로] }] }
+//   글에서: {name} 사람 · {from} 지금 단계 · {to} 다음 단계 (scene · scenes만)
+//   읽을 이름: bond_<id> = 지금 단계의 이름 · bond_ready = 할 이야기가 있는 사람들 · bond_ask = 다음 입력에 만날 사람(vars에 산다)
+//   state.bonds = { day: { k: 날, n: { id: 오늘 AI가 올린 합 } }, go?: id(이번 답이 그 장면) }
+
+const { evaluate, truthy } = require('./expr');
+const { timeConfig, EPOCH_KEY, MIN_PER_DAY } = require('./time');
+
+const ASK_KEY = 'bond_ask', READY_KEY = 'bond_ready', TOP = 100;
+const CAPS = { STAGES: 9, PEOPLE: 60, TEXT: 400 };
+const GUIDE = '지금 유저와의 사이다. 말투와 거리를 여기에 맞춘다. 단계 이름과 숫자는 이야기에 쓰지 않는다.';
+const SCENE = '둘만 남은 자리에서, 그동안 못 한 이야기를 꺼낸다.';
+
+const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
+const filled = (x) => typeof x === 'string' && x.trim() !== '';
+const text = (x, d = '') => (filled(x) ? x.trim() : d);
+const posInt = (x, d) => (Number.isInteger(x) && x > 0 ? x : d);
+const E = () => require('./engine');   // 서로 부르는 사이 — 쓸 때 부른다
+
+/** 설정 — 꺼져 있거나 쓸 수 없으면 null */
+function bondConfig(schema) {
+  const s = schema?.bonds;
+  if (!isObj(s) || s.on !== true || !Array.isArray(s.stages) || !Array.isArray(s.people)) return null;
+  const stages = s.stages.filter((x) => isObj(x) && filled(x.name)).map((x) => ({ name: x.name.trim(), note: text(x.note), opens: text(x.opens), manner: text(x.manner), first: typeof x.first === 'number' && x.first >= 0 ? x.first : 1 }));
+  if (stages.length < 2) return null;
+  const seen = new Set(), people = [], list = (l) => (Array.isArray(l) ? l.map((x) => text(x)) : []);
+  for (const p of s.people) {
+    if (!isObj(p) || !filled(p.id) || !filled(p.value) || !filled(p.stage) || seen.has(p.id)) continue;
+    seen.add(p.id);
+    people.push({ id: p.id, name: text(p.name, p.id), value: p.value, stage: p.stage, when: text(p.when, null), ready: text(p.ready, null), img: text(p.img), x: Number(p.x ?? 50), y: Number(p.y ?? 22), manners: list(p.manners), scenes: list(p.scenes) });
+  }
+  if (!people.length) return null;
+  return { label: text(s.label, '관계'), icon: text(s.icon, '💞'), top: posInt(s.top, TOP), perDay: posInt(s.perDay, null), ready: text(s.ready, null), guide: text(s.guide, GUIDE), scene: text(s.scene, SCENE), sound: s.sound !== false, stages, people };
+}
+
+/** 켠 봇에만 자리를 만든다 */
+function ensureBonds(schema, state) {
+  if (!bondConfig(schema)) return;
+  if (typeof state.vars[ASK_KEY] !== 'string') state.vars[ASK_KEY] = '';
+  const B = isObj(state.bonds) ? state.bonds : (state.bonds = {});
+  if (!isObj(B.day) || !isObj(B.day.n)) B.day = { k: null, n: {} };
+}
+
+const yes = (src, look) => { if (!src) return true; try { return truthy(evaluate(src, look, null)); } catch { return false; } };
+const num = (x) => { const n = Number(x); return Number.isFinite(n) ? n : 0; };
+const lastOf = (cfg) => cfg.stages.length - 1;
+const atOf = (cfg, p, vars) => Math.max(0, Math.min(lastOf(cfg), Math.floor(num(vars?.[p.stage]))));
+/** 가득 차서 다음 단계로 갈 수 있나 — 마지막 단계면 더 갈 곳이 없다 */
+const full = (cfg, p, vars) => atOf(cfg, p, vars) < lastOf(cfg) && num(vars?.[p.value]) >= cfg.top;
+/** 지금 그 장면을 할 수 있나 */
+const canGo = (cfg, p, vars, look) => full(cfg, p, vars) && yes(p.when, look) && yes(cfg.ready, look) && yes(p.ready, look);
+
+/** 식과 글에서 읽는 이름 — bond_ask는 vars에 살아 조회기가 먼저 잡는다 */
+const exposedNames = (schema) => { const cfg = bondConfig(schema); return cfg ? [...cfg.people.map((p) => `bond_${p.id}`), READY_KEY, ASK_KEY] : []; };
+function lookName(schema, vars, look, name) {
+  const cfg = bondConfig(schema);
+  if (!cfg) return undefined;
+  if (name === ASK_KEY) return '';   // 아직 자리를 안 만든 새 채팅 — 첫 화면의 태블릿이 읽는다
+  if (name === READY_KEY) return cfg.people.filter((p) => full(cfg, p, vars) && yes(p.when, look)).map((p) => p.name).join(' · ');
+  const p = cfg.people.find((x) => `bond_${x.id}` === name);
+  return p ? cfg.stages[atOf(cfg, p, vars)].name : undefined;
+}
+
+// ── 하루 상한 ── 보조 AI가 올린 것만 센다. 선물 · 사건의 효과는 그대로
+
+const dayKey = (schema, vars) => { const t = timeConfig(schema); return t ? Math.floor((num(vars?.[EPOCH_KEY]) || t.startEpoch) / MIN_PER_DAY) : null; };
+/** 오늘 이 변수를 더 올릴 수 있는 만큼. 이 표의 값이 아니면 Infinity */
+function room(schema, state, varId) {
+  const cfg = state.bonds ? bondConfig(schema) : null, p = cfg?.perDay ? cfg.people.find((x) => x.value === varId) : null;
+  if (!p) return Infinity;
+  const k = dayKey(schema, state.vars), D = state.bonds.day;
+  if (k == null) return Infinity;
+  return Math.max(0, cfg.perDay - (D.k === k ? num(D.n[p.id]) : 0));
+}
+function noteGain(schema, state, varId, by) {
+  const cfg = state.bonds && by > 0 ? bondConfig(schema) : null, p = cfg?.perDay ? cfg.people.find((x) => x.value === varId) : null, k = p ? dayKey(schema, state.vars) : null;
+  if (k == null) return;
+  if (state.bonds.day.k !== k) state.bonds.day = { k, n: {} };
+  state.bonds.day.n[p.id] = num(state.bonds.day.n[p.id]) + by;
+}
+
+// ── 둘만의 장면 ──
+
+/** 걸거나 푼다. 다른 사람을 누르면 그 사람으로 바뀐다 → { armed, blocked?, name } — 상태는 제자리에서 */
+function askBond(schema, state, id) {
+  const cfg = bondConfig(schema), p = cfg?.people.find((x) => x.id === id);
+  if (!p) return { armed: false, blocked: '그 사람이 없어요' };
+  if (state.vars[ASK_KEY] === p.name) { state.vars[ASK_KEY] = ''; return { armed: false, name: p.name }; }
+  if (!canGo(cfg, p, state.vars, E().makeLookup(schema, state.vars))) return { armed: false, name: p.name, blocked: full(cfg, p, state.vars) ? '지금은 만날 수 없어요' : '아직 마음이 다 차지 않았어요' };
+  state.vars[ASK_KEY] = p.name;
+  return { armed: true, name: p.name };
+}
+
+const say = (t, p, from, to, rt) => rt(String(t).replace(/\{(name|from|to)\}/g, (_, k) => ({ name: p.name, from, to }[k]))).slice(0, CAPS.TEXT * 2);
+
+/** 전송 단계 — 걸어 둔 장면을 이번 답의 지시로. 그새 못 하게 됐으면 말없이 푼다. 돌려주는 것 = 메인에게 갈 줄 또는 '' */
+function beginScene(schema, state, rt = (x) => x) {
+  const cfg = state.bonds ? bondConfig(schema) : null;
+  if (!cfg) return '';
+  delete state.bonds.go;
+  const who = state.vars[ASK_KEY];
+  if (!who) return '';
+  state.vars[ASK_KEY] = '';
+  const p = cfg.people.find((x) => x.name === who);
+  if (!p || !canGo(cfg, p, state.vars, E().makeLookup(schema, state.vars))) return '';
+  state.bonds.go = p.id;
+  const at = atOf(cfg, p, state.vars), from = cfg.stages[at].name, to = cfg.stages[at + 1].name;
+  return `[둘만의 장면] 이번 답은 ${p.name}의 이야기다. ${say(p.scenes[at] || cfg.scene, p, from, to, rt)} 유저가 방금 한 말에서 자연스럽게 이어 가고, 장면이 끝날 때 두 사람 사이는 '${from}'에서 '${to}'로 깊어져 있다. 단계 이름은 말하지 않고 말투와 거리로 보여 준다. 유저의 말과 속마음은 대신 쓰지 않는다.`;
+}
+
+/** 응답 단계 — 장면의 답이 다 왔다. 단계를 올리고 카드에 적을 것을 돌려준다(없으면 null) */
+function endScene(schema, state, changeLog = []) {
+  const id = state.bonds?.go, cfg = id ? bondConfig(schema) : null;
+  if (!id) return null;
+  delete state.bonds.go;
+  const p = cfg?.people.find((x) => x.id === id);
+  if (!p) return null;
+  const at = atOf(cfg, p, state.vars);
+  if (at >= lastOf(cfg)) return null;
+  const was = state.vars[p.value];
+  state.vars[p.stage] = at + 1; state.vars[p.value] = 0;
+  changeLog.push({ id: p.stage, from: at, to: at + 1, source: 'bond' }, { id: p.value, from: was, to: 0, source: 'bond' });
+  return cardOf(cfg, p, at + 1);
+}
+/** 카드 한 장 — 결과 종이와 같은 통로로 나간다(paperview.js의 look 'bond') */
+function cardOf(cfg, p, to) {
+  const s = cfg.stages[to], last = to === lastOf(cfg);
+  return { id: `bond_${p.id}`, look: 'bond', icon: cfg.icon, title: p.name, bond: [cfg.stages[to - 1].name, s.name, to, cfg.stages.length], ...(s.opens ? { note: s.opens } : {}), ...(last ? { badge: 1 } : {}), ...(p.img ? { photo: { people: [[p.img, p.x, p.y]] } } : {}) };
+}
+
+/** 메인에게 갈 [사이] 블록 — 함께 있는 사람마다 한 줄 */
+function tieLines(schema, state, rt = (x) => x, look = null) {
+  const cfg = state.bonds ? bondConfig(schema) : null;
+  if (!cfg) return '';
+  const lk = look || E().makeLookup(schema, state.vars), out = [];
+  for (const p of cfg.people) {
+    if (!yes(p.when, lk)) continue;
+    const at = atOf(cfg, p, state.vars), how = p.manners[at] || cfg.stages[at].manner || cfg.stages[at].note;
+    out.push(`- ${p.name}(${cfg.stages[at].name})${how ? `: ${rt(how).replace(/[.。]$/, '')}.` : ''}${full(cfg, p, state.vars) && state.bonds.go !== p.id ? ' 요즘 할 이야기가 있는 듯 말을 꺼내려다 만다.' : ''}`);
+  }
+  return out.length ? `[사이] ${rt(cfg.guide)}\n${out.join('\n')}` : '';
+}
+/** 톡 답장에 붙는 한마디 — 그 이름의 사람이 표에 없으면 '' */
+function tieOf(schema, state, name, rt = (x) => x) {
+  const cfg = state?.bonds ? bondConfig(schema) : null, p = cfg?.people.find((x) => x.name === name);
+  if (!p) return '';
+  const at = atOf(cfg, p, state.vars), how = p.manners[at] || cfg.stages[at].manner || cfg.stages[at].note;
+  return `${cfg.stages[at].name}${how ? ` — ${rt(how)}` : ''}`;
+}
+/** 그 사람이 먼저 톡을 보낼 확률의 배수 */
+function firstTimes(schema, state, name) { const cfg = state?.bonds ? bondConfig(schema) : null, p = cfg?.people.find((x) => x.name === name); return p ? cfg.stages[atOf(cfg, p, state.vars)].first : 1; }
+
+/** 앱에 보일 것 */
+function bondView(schema, state) {
+  const cfg = bondConfig(schema);
+  if (!cfg) return null;
+  const vars = state?.vars || {}, look = E().makeLookup(schema, vars), k = dayKey(schema, vars), D = state?.bonds?.day;
+  const people = cfg.people.filter((p) => yes(p.when, look)).map((p) => {
+    const at = atOf(cfg, p, vars), last = at === lastOf(cfg), v = Math.max(0, Math.min(cfg.top, num(vars[p.value])));
+    return { id: p.id, name: p.name, img: p.img, x: p.x, y: p.y, at, stage: cfg.stages[at], next: last ? null : cfg.stages[at + 1], last, v, full: full(cfg, p, vars), can: canGo(cfg, p, vars, look), asked: vars[ASK_KEY] === p.name, today: cfg.perDay && k != null ? { n: D?.k === k ? num(D.n?.[p.id]) : 0, of: cfg.perDay } : null };
+  });
+  return { cfg, people };
+}
+
+// ── 검증 · 변수 쓰임 ─────────────────────────────────────────
+
+function validateBonds(schema, { allIds, varById, declared, err, warn, checkExpr, checkTemplateRefs }) {
+  const s = schema.bonds, P = '$.bonds';
+  if (s == null) return;
+  if (!isObj(s)) { err(P, '관계 단계(bonds)는 객체여야 해요'); return; }
+  if (typeof s.on !== 'boolean') err(`${P}.on`, 'on은 true/false — true일 때만 켜져요');
+  for (const k of ['label', 'icon']) if (s[k] != null && typeof s[k] !== 'string') err(`${P}.${k}`, '문자열이어야 해요');
+  for (const k of ['top', 'perDay']) if (s[k] != null && !(Number.isInteger(s[k]) && s[k] > 0)) err(`${P}.${k}`, `${k}는 1 이상의 정수예요`);
+  if (s.sound != null && typeof s.sound !== 'boolean') err(`${P}.sound`, 'sound는 true/false예요');
+  const expr = (x, at) => { if (x == null) return; if (!filled(x)) err(at, '표현식 문자열이어야 해요'); else checkExpr(x, at, allIds, err, { allowRand: false }); };
+  const tpl = (x, at, own = false) => { if (x == null) return; if (typeof x !== 'string') err(at, '문자열이어야 해요'); else checkTemplateRefs(own ? x.replace(/\{(name|from|to)\}/g, '') : x, at, allIds, err); };
+  expr(s.ready, `${P}.ready`); tpl(s.guide, `${P}.guide`); tpl(s.scene, `${P}.scene`, true);
+  if (s.perDay != null && !timeConfig(schema)) warn(`${P}.perDay`, '하루 상한(perDay)은 시간 체계(time)가 켜져 있어야 세요 — 지금은 안 막아요');
+  const top = posInt(s.top, TOP), nStage = Array.isArray(s.stages) ? s.stages.length : 0;
+  if (!Array.isArray(s.stages)) err(`${P}.stages`, 'stages는 단계의 배열이에요 — [{ name: "낯섦" }, …]');
+  else {
+    if (s.on === true && nStage < 2) err(`${P}.stages`, '단계는 둘 이상이어야 해요');
+    if (nStage > CAPS.STAGES) err(`${P}.stages`, `단계는 ${CAPS.STAGES}개까지예요`);
+    s.stages.forEach((x, i) => {
+      const at = `${P}.stages[${i}]`;
+      if (!isObj(x)) { err(at, '단계는 { name, note, opens, manner } 객체예요'); return; }
+      if (!filled(x.name)) err(`${at}.name`, '단계마다 이름(name)이 필요해요');
+      for (const k of ['note', 'opens']) if (x[k] != null && typeof x[k] !== 'string') err(`${at}.${k}`, '문자열이어야 해요');
+      tpl(x.manner, `${at}.manner`);
+      if (x.first != null && !(typeof x.first === 'number' && x.first >= 0)) err(`${at}.first`, 'first는 0 이상의 숫자예요 — 먼저 오는 톡이 몇 배로 느는지');
+    });
+  }
+  if (!Array.isArray(s.people)) { err(`${P}.people`, 'people은 사람의 배열이에요'); return; }
+  if (s.on === true && !s.people.length) warn(`${P}.people`, '사람이 하나도 없어요');
+  if (s.people.length > CAPS.PEOPLE) err(`${P}.people`, `사람은 ${CAPS.PEOPLE}명까지예요`);
+  const allow = new Map((schema.updater?.allow || []).filter(isObj).map((a) => [a.id, a])), ids = new Set(), names = new Set();
+  if (s.on === true) for (const n of exposedNames(schema)) if (declared.has(n)) err(P, `'${n}'는 관계 단계가 쓰는 이름이에요 — 변수나 파생의 id를 바꾸세요`);
+  s.people.forEach((p, i) => {
+    const at = `${P}.people[${i}]`;
+    if (!isObj(p)) { err(at, '사람은 { id, name, value, stage } 객체예요'); return; }
+    if (!filled(p.id) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(p.id)) err(`${at}.id`, 'id는 영문 · 숫자 · 밑줄이에요 — {bond_<id>}로 읽어요');
+    else if (['ask', 'ready'].includes(p.id)) err(`${at}.id`, `'${p.id}'는 시스템이 쓰는 이름이에요`);
+    else if (ids.has(p.id)) err(`${at}.id`, `같은 id '${p.id}'가 둘이에요`); else ids.add(p.id);
+    if (!filled(p.name)) err(`${at}.name`, '이름(name)이 필요해요'); else if (names.has(p.name)) err(`${at}.name`, `'${p.name}'이 둘이에요 — 이름으로 알아보니 달라야 해요`); else names.add(p.name);
+    const v = varById[p.value], g = varById[p.stage];
+    if (!v || !['int', 'float'].includes(v.type)) err(`${at}.value`, `value는 숫자 변수여야 해요${p.value ? ` ('${p.value}')` : ''}`);
+    else {
+      if (v.max != null && v.max < top) err(`${at}.value`, `'${p.value}'의 최대(${v.max})가 채울 값(${top})보다 작아요 — 영영 다음 단계로 못 가요`);
+      if (v.min == null || v.min < 0) warn(`${at}.value`, `'${p.value}'에 min: 0을 적어 두세요 — 값은 그 단계 안에서만 줄어요`);
+    }
+    if (!g || g.type !== 'int') err(`${at}.stage`, `stage는 정수 변수여야 해요${p.stage ? ` ('${p.stage}')` : ''} — 0이 첫 단계예요`);
+    else {
+      if (nStage > 1 && g.max != null && g.max < nStage - 1) err(`${at}.stage`, `'${p.stage}'의 최대(${g.max})가 마지막 단계(${nStage - 1})보다 작아요`);
+      if (allow.has(p.stage)) warn(`${at}.stage`, `'${p.stage}'는 updater.allow에서 빼세요 — 단계는 장면을 거쳐 시스템이 올려요`);
+    }
+    if (p.value && p.value === p.stage) err(at, 'value와 stage는 다른 변수여야 해요');
+    expr(p.when, `${at}.when`); expr(p.ready, `${at}.ready`);
+    if (p.img != null && typeof p.img !== 'string') err(`${at}.img`, '그림은 카드에 넣은 이름이에요');
+    for (const k of ['x', 'y']) if (p[k] != null && !(typeof p[k] === 'number' && p[k] >= 0 && p[k] <= 100)) err(`${at}.${k}`, `${k}는 0~100 — 두 눈 사이의 자리예요`);
+    for (const [k, n, own] of [['manners', nStage, false], ['scenes', nStage - 1, true]]) {
+      if (p[k] == null) continue;
+      if (!Array.isArray(p[k])) { err(`${at}.${k}`, `${k}는 글의 배열이에요`); continue; }
+      if (nStage > 1 && p[k].length > n) warn(`${at}.${k}`, `${k}는 ${n}개까지 읽어요 — ${k === 'scenes' ? '다음 단계로 가는 장면이라 단계보다 하나 적어요' : '단계마다 하나예요'}`);
+      p[k].forEach((x, j) => tpl(x, `${at}.${k}[${j}]`, own));
+    }
+  });
+  if (s.on === true && schema.party?.nav === 'apps' && Array.isArray(schema.party.tabs) && !schema.party.tabs.some((t) => t?.panel === 'bonds')) warn(P, "태블릿에 관계 앱이 없어요 — party.tabs에 { id, label, icon, panel: 'bonds' }를 두면 거기로 들어가요. 없으면 단추가 따로 서요");
+}
+
+/** 식 · 글 · 변수를 쓰는 자리를 차례로 부른다 — 편집기의 변수 쓰임 · 삭제 막기 */
+function bondRefs(S, { ex, tpl, set }) {
+  if (!isObj(S)) return;
+  const list = (l, at) => { for (const x of Array.isArray(l) ? l : []) if (typeof x === 'string') tpl(x.replace(/\{(name|from|to)\}/g, ''), at); };
+  ex(S.ready, '장면을 할 수 있는 때'); tpl(S.guide, '머리말'); list([S.scene], '장면');
+  for (const g of Array.isArray(S.stages) ? S.stages : []) if (isObj(g)) tpl(g.manner, g.name || '단계');
+  for (const p of Array.isArray(S.people) ? S.people : []) if (isObj(p)) { const at = p.name || p.id || '사람'; set(p.value, at); set(p.stage, at); ex(p.when, at); ex(p.ready, at); list(p.manners, at); list(p.scenes, at); }
+}
+
+module.exports = { ASK_KEY, READY_KEY, TOP, CAPS, GUIDE, SCENE, bondConfig, ensureBonds, exposedNames, lookName, room, noteGain, askBond, beginScene, endScene, cardOf, tieLines, tieOf, firstTimes, bondView, validateBonds, bondRefs };
+
+});
+
+SimCore.define("bondview", function (require, module, exports) {
+// 💞 관계 단계 — 인연 앱의 그림 (v1.67.0). 규칙은 bond.js, 단계가 오른 카드는 paperview.js(look 'bond'). 설계: docs/design-바이오로이드-인연.md
+//   · 초상은 카드의 그림 한 장을 얼굴만 보이게 놓는다 — 두 눈 사이(x · y %)가 동그라미의 가운데, 위에서 44%에 온다. 그림은 어댑터가 나중에 채운다(data-bnd-img).
+//   · 단계의 색은 몇 단계든 처음에서 끝까지 다섯 빛으로 나눈다(tint).
+
+const TINTS = ['#a9bbdc', '#7fd8bd', '#ffc777', '#ff9cc3', '#ff6f91'];
+/** 몇 번째 빛인가 — 0 첫 단계 … 4 마지막 단계 */
+const tint = (at, n) => Math.max(0, Math.min(TINTS.length - 1, Math.round(at / Math.max(1, n - 1) * (TINTS.length - 1))));
+const H = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pct = (a, b) => Math.max(0, Math.min(100, b > 0 ? a / b * 100 : 0)).toFixed(1);
+
+function personHtml(x, view) {
+  const { stages, top, icon } = view.cfg, n = stages.length;
+  const track = stages.map((s, i) => `<li class="${i < x.at ? 'bnd-past' : i === x.at ? 'bnd-now' : 'bnd-yet'} bnd-c${tint(i, n)}">${H(s.name)}</li>`).join('');
+  const go = x.asked ? `<button type="button" class="bnd-go bnd-set" data-bnd-ask="${H(x.id)}">다음 입력에 시작 · 취소</button>`
+    : x.full ? `<button type="button" class="bnd-go" data-bnd-ask="${H(x.id)}"${x.can ? '' : ' disabled'}>${H(icon)} ${x.can ? '둘이 이야기하기' : '지금은 만날 수 없어요'}</button>` : '';
+  return `<section class="bnd-p bnd-c${tint(x.at, n)}${x.full ? ' bnd-full' : ''}${x.last ? ' bnd-last' : ''}" data-bnd="${H(x.id)}">`
+    + `<div class="bnd-face"><span>${H([...x.name][0] || '')}</span>${x.img ? `<img alt="" data-bnd-img="${H(x.img)}" style="display:none;left:50%;top:44%;transform:translate(-${x.x.toFixed(1)}%,-${x.y.toFixed(1)}%)">` : ''}</div>`
+    + `<div class="bnd-tx"><div class="bnd-h"><b>${H(x.name)}</b><span class="bnd-st">${H(x.stage.name)}</span><em>${x.last ? `${H(icon)} ${x.v}` : `${x.v} / ${top}`}</em></div>`
+    + `<div class="bnd-bar"><i style="width:${pct(x.v, top)}%"></i></div><ol class="bnd-tr">${track}</ol>`
+    + (x.stage.note ? `<div class="bnd-no">${H(x.stage.note)}</div>` : '')
+    + (x.full ? '<div class="bnd-nx">마음이 가득 찼어요. 할 이야기가 있는 눈치예요.</div>' : x.next ? `<div class="bnd-nx">다음 <b>${H(x.next.name)}</b>${x.next.opens ? ` — ${H(x.next.opens)}` : ''}</div>` : '')
+    + (x.today && !x.full && !x.last ? `<div class="bnd-td">${x.today.n ? `오늘 대화로 ${x.today.n} 올랐어요 · 하루 ${x.today.of}까지` : `대화로는 하루 ${x.today.of}까지 올라요`}</div>` : '') + go + '</div></section>';
+}
+
+/** 인연 앱. view = bond.bondView */
+function appHtml(view) {
+  if (!view.people.length) return '<div class="bnd"><p class="bnd-hint">아직 아무도 없어요.</p></div>';
+  return `<div class="bnd"><p class="bnd-hint">마음이 가득 차면 둘만의 장면을 할 수 있어요. 그 장면이 끝나면 다음 단계로 넘어가요. 오른 단계는 내려가지 않아요.</p><div class="bnd-grid">${view.people.map((x) => personHtml(x, view)).join('')}</div></div>`;
+}
+
+const APP_CSS = `
+#sc-game .bnd{--bl:var(--sct-line,#2f3e60);--bd:var(--sct-dim,#a0aec8);color-scheme:only dark;color:var(--sct-ink,#eef2fa);font-size:14px;line-height:1.5;word-break:keep-all}
+${TINTS.map((c, i) => `#sc-game .bnd-c${i}{--bc:${c}}`).join('')}
+#sc-game .bnd-hint{margin:0 0 14px;color:var(--bd)}#sc-game .bnd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:12px}
+#sc-game .bnd-p{display:flex;gap:15px;padding:15px;border:1px solid var(--bl);border-radius:12px;background:linear-gradient(150deg,color-mix(in srgb,var(--bc) 13%,transparent),transparent 58%),var(--sct-board,#0b1326)}
+#sc-game .bnd-p.bnd-full{border-color:var(--bc);box-shadow:0 0 20px color-mix(in srgb,var(--bc) 32%,transparent)}
+#sc-game .bnd-face{position:relative;flex:0 0 84px;width:84px;height:84px;overflow:hidden;border-radius:50%;background:#17213c;box-shadow:0 0 0 3px var(--bc);color:var(--bc);font-size:32px;font-weight:700;line-height:84px;text-align:center}#sc-game .bnd-face img{position:absolute;width:176px;height:auto;max-width:none}
+#sc-game .bnd-tx{flex:1;min-width:0}#sc-game .bnd-h{display:flex;align-items:baseline;gap:9px}#sc-game .bnd-h b{font-size:17px}#sc-game .bnd-st{flex:none;color:var(--bc);font-size:15px;font-weight:700}#sc-game .bnd-h em{flex:none;margin-left:auto;white-space:nowrap;color:var(--bd);font-style:normal;font-variant-numeric:tabular-nums}
+#sc-game .bnd-bar{height:8px;margin:7px 0 9px;overflow:hidden;border-radius:5px;background:rgba(255,255,255,.11)}#sc-game .bnd-bar i{display:block;height:100%;border-radius:5px;background:var(--bc)}
+#sc-game .bnd-tr{display:flex;margin:0 0 9px;padding:0;list-style:none}#sc-game .bnd-tr li{position:relative;flex:1;padding-top:14px;color:var(--bd);font-size:12.5px;text-align:center}#sc-game .bnd-tr li::before{content:"";position:absolute;z-index:1;left:50%;top:0;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:#26345a}#sc-game .bnd-tr li+li::after{content:"";position:absolute;left:-50%;top:3.5px;width:100%;height:2px;background:#26345a}
+#sc-game .bnd-tr :is(.bnd-past,.bnd-now)::before,#sc-game .bnd-tr li+:is(.bnd-past,.bnd-now)::after{background:var(--bc)}#sc-game .bnd-tr .bnd-now{color:var(--bc);font-weight:700}#sc-game .bnd-tr .bnd-now::before{box-shadow:0 0 0 3px color-mix(in srgb,var(--bc) 35%,transparent)}
+#sc-game .bnd-nx{color:var(--bd)}#sc-game .bnd-nx b{color:var(--sct-ink,#eef2fa)}#sc-game .bnd-full .bnd-nx{color:var(--bc)}#sc-game .bnd-td{color:var(--bd);font-size:13px}
+#sc-game .bnd button.bnd-go{display:block;box-sizing:border-box;width:100%;text-align:center;min-height:44px;margin-top:10px;padding:9px 14px;border:1px solid var(--bc);border-radius:9px;background:var(--bc);color:#2a1020;font:inherit;font-size:15px;font-weight:700;cursor:pointer}#sc-game .bnd button.bnd-go.bnd-set{background:transparent;color:var(--bc)}#sc-game .bnd button.bnd-go:disabled{border-color:var(--bl);background:transparent;color:var(--bd);cursor:default}
+@media (max-width:640px){#sc-game .bnd-p{padding:12px;gap:12px}#sc-game .bnd-face{flex-basis:66px;width:66px;height:66px;font-size:26px;line-height:66px}#sc-game .bnd-face img{width:138px}}
+`.trim();
+
+module.exports = { TINTS, tint, appHtml, APP_CSS };
 
 });
 
@@ -15818,7 +16207,7 @@ const UNSUPPORTED_HINT = {
   checkpoint: '[시나리오] 탭 되감기 카드 또는 JSON 관리자', fronts: '[무대 뒤] 탭', assets: '[에셋 관리자]', party: '[편성표] 탭',
   calendar: '[달력] 탭', board: '[보드] 탭', messenger: '[메신저] 탭', shop: '[상점] 탭', shops: '[상점] 탭', questBoard: '[의뢰판] 탭', map: '[지도] 탭',
   liveChoices: '[규칙·이벤트] 탭 보조 갈림길 절', scenario: '[시나리오] 탭', secrets: '[비밀] 탭', rerollStableRng: '[규칙·이벤트] 탭',
-  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭', vn: '[에셋 관리자]', stream: '[에셋 관리자]', achievements: '[업적] 탭', papers: '[결과창] 탭',
+  pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)', sheets: '[시트] 탭', schedule: '[달력] 탭', vn: '[에셋 관리자]', stream: '[에셋 관리자]', achievements: '[업적] 탭', papers: '[결과창] 탭', bonds: '[관계] 탭',
 };
 const UNSUPPORTED = new Set(Object.keys(UNSUPPORTED_HINT));
 
@@ -16388,7 +16777,7 @@ const DIFF_AREAS = [
   ['checkpoint', (s) => s?.checkpoint, '되감기(checkpoint)'],
   ['fronts', (s) => s?.fronts, '무대 뒤(fronts)'],
   ['pools', (s) => s?.pools, '후보 풀(pools)'],
-  ['stream', (s) => s?.stream, '라이브 방송(stream)'], ['achievements', (s) => s?.achievements, '업적(achievements)'], ['papers', (s) => s?.papers, '결과 종이(papers)'],
+  ['stream', (s) => s?.stream, '라이브 방송(stream)'], ['achievements', (s) => s?.achievements, '업적(achievements)'], ['papers', (s) => s?.papers, '결과 종이(papers)'], ['bonds', (s) => s?.bonds, '관계 단계(bonds)'],
   ['schedule', (s) => s?.schedule, '주간 일정(schedule)'], ['vn', (s) => s?.vn, 'VN 무대(vn)'], ['sheets', (s) => s?.sheets, '시트(sheets)'],   // (v1.58.1 — 셋만 바뀐 판이 "같습니다"로 나왔다)
 ];
 const DIFF_TOLD = new Set([...DIFF_AREAS.map(([k]) => k), ...SECTION_KEYS, 'rules', 'simcore']);
@@ -16708,7 +17097,7 @@ const AREA = {
   promptState: 'AI 설정', updater: '보조 AI', setup: '새 시작', meta: '제목·메모', time: '시간', calendar: '달력', scenario: '시나리오',
   secrets: '비밀', map: '지도', shop: '상점', shops: '상점', board: '보드', messenger: '메신저', questBoard: '의뢰판', party: '편성표',
   assets: '에셋', fronts: '무대 뒤', liveChoices: '보조 갈림길', checkpoint: '되감기', pools: '후보 풀', suggest: '행동 제안', onTurn: '매 턴 정산',
-  schedule: '주간 일정', vn: 'VN 무대', stream: '라이브 방송', achievements: '업적', papers: '결과 종이', sheets: '시트', rerollStableRng: '리롤 안정',
+  schedule: '주간 일정', vn: 'VN 무대', stream: '라이브 방송', achievements: '업적', papers: '결과 종이', bonds: '관계 단계', sheets: '시트', rerollStableRng: '리롤 안정',
 };
 
 /** 덧칠이 무엇을 바꾸는지 짧은 줄들 — ['변수 +2 ~1', '상태창', …] */
@@ -16865,7 +17254,7 @@ const PATH_LABELS = [
   ['vars', '변수'], ['derived', '파생'], ['checks', '판정'], ['actions', '액션'], ['directives', '지시문'], ['rules', '규칙'],
   ['statusUI', '상태창'], ['promptState', 'AI 상태 요약'], ['map', '지도'], ['shops', '상점'], ['shop', '상점'], ['board', '보드'], ['messenger', '메신저'],
   ['questBoard', '의뢰판'], ['party', '편성표'], ['calendar', '달력'], ['scenario', '시나리오'], ['secrets', '비밀'], ['fronts', '무대 뒤'],
-  ['time', '시간'], ['liveChoices', '보조 갈림길'], ['assets', '에셋'], ['vn', 'VN 무대'], ['stream', '라이브 방송'], ['achievements', '업적'], ['papers', '결과 종이'], ['checkpoint', '되감기'], ['pools', '후보 풀'], ['suggest', '행동 제안'], ['meta', '제목·지침'],
+  ['time', '시간'], ['liveChoices', '보조 갈림길'], ['assets', '에셋'], ['vn', 'VN 무대'], ['stream', '라이브 방송'], ['achievements', '업적'], ['papers', '결과 종이'], ['bonds', '관계 단계'], ['checkpoint', '되감기'], ['pools', '후보 풀'], ['suggest', '행동 제안'], ['meta', '제목·지침'],
   ['schedule', '주간 일정'], ['sheets', '시트'], ['rerollStableRng', '리롤 안정'],
 ];
 function schemaLabel(path, id) {
@@ -17596,6 +17985,7 @@ const msgrMod = require('./messenger'); // 메신저 (v1.2.0) — 옵트인
 const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — 옵트인
 const achMod = require('./achieve');   // 업적 (v1.63.0)
 const paperMod = require('./papers');  // 결과 종이 (v1.64.0)
+const bondMod = require('./bond');     // 관계 단계 (v1.67.0)
 const questMod = require('./quest');    // 의뢰판 (v1.7.9) — 옵트인
 const vnMod = require('./vn');          // VN 무대 (v1.29.0) — 장소가 바뀐 자리(move_at)만 엔진 몫, 옵트인
 const mapMod = require('./map');        // 지도 (v1.23.0) — 들른 곳 기록, 옵트인
@@ -17821,6 +18211,7 @@ function reconcileState(schema, state) {
   streamMod.ensureStream(schema, state); // 라이브 방송 (v1.42.0) — 켠 봇만
   achMod.ensureAch(schema, state); // 업적 (v1.63.0) — 켠 봇만
   paperMod.ensurePapers(schema, state); // 결과 종이 (v1.64.0) — 켠 봇만
+  bondMod.ensureBonds(schema, state); // 관계 단계 (v1.67.0) — 켠 봇만
   const m = (state.meta = state.meta || {});
   m.turn = m.turn ?? 0;
   m.setupDone = m.setupDone ?? false;
@@ -18137,6 +18528,7 @@ function makeLookup(schema, vars) {
       if (m) return crewToday(m);
     }
     if (schema.calendar && calendarMod.DAY_NAMES.includes(name) && !derivedOf(name)) { const v = dayVal(name); if (v !== undefined) return v; }
+    if (schema.bonds && typeof name === 'string' && name.startsWith('bond_') && !derivedOf(name)) { const v = bondMod.lookName(schema, vars, lookup, name); if (v !== undefined) return v; }   // 관계 단계 (v1.67.0)
     const d = derivedOf(name);
     if (!d) return undefined;
     if (name in memo) return memo[name];
@@ -19109,6 +19501,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   }
   for (const inj of injects) lines.push(inj);
   if (feat) lines.push(feat);   // 큰일을 이뤘다 — 인물이 알아챈다
+  if (state.bonds && !isSetupPending(schema, state)) for (const l of [state.meta.ffRan?.days > 0 ? '' : bondMod.beginScene(schema, state, rt), bondMod.tieLines(schema, state, rt, lookup)]) if (l) lines.push(l);   // 관계 단계 (v1.67.0) — 둘만의 장면 · 지금 사이. ⏩로 며칠을 넘긴 답에서는 걸어 둔 채 다음 답으로 미룬다
 
   // 3.3 강제 갈림길 안내 (v1.8.0) — 시스템이 대신 정한 턴에만. 유저 원문은 어댑터가 대체문으로 바꾼다
   if (forcedChoice && ps.forcedChoiceGuide !== false) {
@@ -19549,7 +19942,9 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
       const lossCap = allow.maxLoss ?? allow.maxDelta;
       if (delta > 0 && gainCap != null) delta = Math.min(gainCap, delta);
       if (delta < 0 && lossCap != null) delta = Math.max(-lossCap, delta);
+      if (delta > 0 && state.bonds) { delta = Math.min(delta, bondMod.room(schema, state, id)); if (!(delta > 0)) continue; }   // 관계 단계 (v1.67.0) — 하루 상한
       to = coerce(def, from + delta);
+      if (state.bonds && to > from) bondMod.noteGain(schema, state, id, to - from);
     } else if (def.type === 'text') {
       if (typeof proposed === 'object') { rejected.push({ id, why: `글이 아님(${short(proposed)})` }); continue; }
       const cap = allow.maxLength ?? def.maxLength ?? DEFAULT_TEXT_MAXLEN;
@@ -19969,6 +20364,9 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     const T = state.meta.turn;
     sheetMod.addNotes(state, sheetNotes, T, Object.keys(state.sheets.seen || {}).filter((id) => state.sheets.seen[id] === T));
   }
+
+  // 8.945 관계 단계 (v1.67.0) — 둘만의 장면이 끝났다. 단계를 올리고 카드를 마지막 쪽에. 업적보다 먼저(업적이 새 단계를 읽는다)
+  if (state.bonds && !isSetupPending(schema, state)) { const card = bondMod.endScene(schema, state, changeLog); if (card && state.papers) state.papers.now = [...state.papers.now, { ...card, p: 1 }].slice(-paperMod.CAPS.NOW); }
 
   // 8.946 업적 (v1.63.0) — 되감기보다 먼저. 되감기면 변수가 되돌아가 「처음 쓰러졌다」 같은 것을 못 본다. 이번 글의 마지막 쪽에 뜬다
   for (const a of earn(schema, state, 'out', changeLog)) firedEvents.push(`ach:${a.id}`);
@@ -20616,7 +21014,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     const cur = JSON.stringify(state.vars[a.id]);
     const desc = v.desc ? ` — ${v.desc}` : '';
     if (v.type === 'int' || v.type === 'float') {
-      const gainCap = a.maxGain ?? a.maxDelta;
+      const today = state.bonds ? bondMod.room(schema, state, a.id) : Infinity;   // 관계 단계 (v1.67.0) — 오늘 남은 몫
+      const gainCap = today === Infinity ? a.maxGain ?? a.maxDelta : Math.min(today, a.maxGain ?? a.maxDelta ?? today);
       const lossCap = a.maxLoss ?? a.maxDelta;
       const capDesc = (gainCap != null || lossCap != null)
         ? `증가 최대 +${gainCap ?? '무제한'}, 감소 최대 -${lossCap ?? '무제한'}`
@@ -22858,7 +23257,7 @@ function pickLoseVar(schema) {
 const talkVars = (schema) => Object.values(schema.messenger?.people || {}).flatMap((p) => (Array.isArray(p?.onTalk) ? p.onTalk : []).map((f) => f?.set)).filter(Boolean);
 /** 방송의 후원이 바꾸는 값 — 시청자 후원의 효과 · 내가 낸 후원이 쌓이는 곳과 그 효과 */
 const castVars = (schema) => { const S = require('./stream').streamConfig(schema), g = S?.send?.give; return [...(S?.gift?.effects || []), ...(g?.effects || [])].map((f) => f?.set).concat(g?.into).filter(Boolean); };
-const BY_HAND = ['톡', '방송', '방송에 낸 돈', '지도'];   // 유저가 눌러야 움직인다 — 시뮬은 못 누른다
+const BY_HAND = ['톡', '방송', '방송에 낸 돈', '지도', '관계'];   // 유저가 눌러야 움직인다 — 시뮬은 못 누른다
 
 /** 그 변수를 바꾸는 주체들 (onTurn/이벤트/랜덤/액션/AI/최초설정) */
 function writerMap(schema) {
@@ -22906,6 +23305,7 @@ function writerMap(schema) {
   for (const id of talkVars(schema)) add(id, '톡');
   for (const id of castVars(schema)) add(id, '방송');
   add(require('./stream').streamConfig(schema)?.send?.give?.var, '방송에 낸 돈');
+  for (const p of require('./bond').bondConfig(schema)?.people || []) { add(p.stage, '관계'); add(p.value, '관계'); }   // 둘만의 장면이 단계를 올리고 값을 비운다 (v1.67.0)
   if (schema.map?.addPlace === true) add(schema.map.listVar, '지도');   // 플레이어가 장소를 적는 목록 (v1.59.0)
   // 의뢰판(v1.7.9) — [수락]이 목록에 줄을 넣고, 수락·취소 효과(accept/cancel)가 값을 움직인다. 패널 버튼이라 시뮬은 못 누른다
   // (v1.13.2 — 베리디아 청원함의 pet_n이 "바꾸는 곳: onTurn"만 보여 🟡 안 움직임으로)
@@ -24728,6 +25128,8 @@ const SEEDS = {
   'achievements.item': (s, l) => ({ id: freeId(l.map((x) => x?.id), 'ach'), name: '새 업적', tier: 'bronze', ...(l.at(-1)?.group ? { group: l.at(-1).group } : {}), when: 'false' }),
   'achievements.reward': () => ({ tier: 'gold', effects: [] }),
   'papers.item': (s, l) => ({ id: freeId(l.map((x) => x?.id), 'paper'), look: 'receipt', title: '새 종이', ...(s.actions?.[0]?.id ? { after: [s.actions[0].id] } : { when: 'false' }) }),
+  'bonds.stage': () => ({ name: '새 단계' }),
+  'bonds.person': (s, l) => ({ id: freeId(l.map((x) => x?.id), 'who'), name: `새 사람 ${l.length + 1}`, value: '', stage: '' }),
   'papers.row': () => ({ label: '항목', value: '0' }),
   'papers.bar': () => ({ label: '이번', have: '0' }),
   'papers.word': () => ({ text: '확인' }),
@@ -24965,6 +25367,7 @@ const { streamRefs } = require('./stream');   // 라이브 방송 (v1.42.0) — 
 const { achRefs } = require('./achieve');   // 업적 (v1.63.0) — 변수 쓰임
 const { calRefs } = require('./calendar');   // 한 해의 날 (v1.65.0) — 변수 쓰임
 const { paperRefs } = require('./papers');   // 결과 종이 (v1.64.0) — 변수 쓰임
+const { bondRefs } = require('./bond');   // 관계 단계 (v1.67.0) — 변수 쓰임
 const mapMod = require('./map');       // 지도 (v1.23.0) — 미리보기 그림·기본 모양 (패널과 같은 한 벌)
 
 // 편집기 크롬 CSS — v1.7.13: 커뮤니티 UI 개조본(v1.0.7 기준, 그래파이트·얇은 선·파란 강조·반응형)의 CSS 층을 이식.
@@ -29113,7 +29516,7 @@ const FEATURE_MAP = [
     need: '지갑(숫자 변수)·구매품 목록(list 변수)', on: (s) => fmObj(s.shop) || fmN(s.shops) > 0,
     words: /상점|가게|구매|판매|매입|사고\s?팔|환전|진열|재고|\bshops?\b|\bstore\b/i, rules: SCHEMA_SHOP_RULES },
   { id: 'board', name: '보드(게시판)', keys: ['board'], where: '[보드] 탭',
-    what: '세계 안 커뮤니티 게시판 — 글·댓글은 보조가 쓰고 메인엔 화제 한 줄만',
+    what: '세계 안 게시판 — 글·댓글은 보조가 쓰고 메인엔 화제 한 줄만',
     on: (s) => fmObj(s.board), words: /보드|게시판|게시글|커뮤니티|여론|\bboard\b/i, rules: SCHEMA_BOARD_RULES },
   { id: 'messenger', name: '메신저', keys: ['messenger'], where: '[메신저] 탭',
     what: '주인공의 문자·편지 패널 — 선톡·답장을 보조 턴에 얹음',
@@ -29153,7 +29556,7 @@ const FEATURE_MAP = [
     what: '선택지를 보조가 즉석에서 쓰고 결과는 태그가 정함 (미리 적는 `choices`는 패치로 됨)',
     on: (s) => fmObj(s.liveChoices) || fmN(s.liveChoices) > 0 },
   { id: 'gauge', name: '사건 게이지', keys: [], where: '[규칙·이벤트] 탭 발동 방식',
-    what: '랜덤 사건을 작중 시간으로 차는 게이지로 — 며칠을 건너뛰어도 사건 수가 맞음',
+    what: '랜덤 사건을 작중 시간으로 차는 게이지로',
     on: (s) => fmObj(s.rules?.randomEvents?.gauge) },
   { id: 'pools', name: '후보 풀·추첨', keys: ['pools'], where: '[변수] 탭 🎲 후보 풀',
     what: '후보에서 N개를 중복 없이 뽑아 목록에 (풀은 탭에서, 효과 `sample`은 패치로 됨)',
@@ -29169,6 +29572,9 @@ const FEATURE_MAP = [
   { id: 'papers', name: '결과 종이', keys: ['papers'], where: '[결과창] 탭',
     what: '누른 결과를 영수증 · 증명서로', on: (s) => fmObj(s.papers) && s.papers.on === true,
     words: /영수증|결과\s?(창|종이|화면)|정산서|송장|증명서|도장|\bpapers?\b|\breceipts?\b/i, rules: specOf('papers') },
+  { id: 'bonds', name: '관계 단계', keys: ['bonds'], where: '[관계] 탭',
+    what: '친밀도를 단계로', on: (s) => fmObj(s.bonds) && s.bonds.on === true,
+    words: /친밀도|호감도|관계\s?(단계|도)|애정도|인연|\bbonds?\b|\baffection\b/i, rules: specOf('bonds') },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
     what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
   { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
@@ -29206,7 +29612,7 @@ function featureMapLines(schema = null) {
 // ── 맡길 일 (v1.57.0) — 패치로 못 고치는 기능은 그 기능의 AI 창구가 만든다. 전엔 답이 "[에셋 관리자]에서 손으로 고쳐 주세요"로 끝나서,
 // 가이드대로 "rose는 로제야"라고 부탁한 사람이 거기서 멈췄다 (2026-12-25 실기). 열쇠는 TAB_SLICES의 것
 const ASK_TABS = { vn: 'VN 무대', stream: '라이브 방송', map: '지도', shop: '상점', board: '보드', msgr: '메신저', quest: '의뢰판', party: '편성표 · 태블릿', calendar: '달력 · 주간 일정',
-  scenario: '시나리오', secrets: '비밀', fronts: '무대 뒤', time: '시간 체계', status: '상태창 항목', start: '시작 화면', ach: '업적', papers: '결과창', rules: '매 턴 정산 · 보조 갈림길', presets: '시작 프리셋' };
+  scenario: '시나리오', secrets: '비밀', fronts: '무대 뒤', time: '시간 체계', status: '상태창 항목', start: '시작 화면', ach: '업적', papers: '결과창', bonds: '관계 단계', rules: '매 턴 정산 · 보조 갈림길', presets: '시작 프리셋' };
 const askTabList = () => Object.entries(ASK_TABS).map(([k, n]) => `\`${k}\`(${n})`).join(' ');
 /** 맡길 일을 믿지 않는다 — 있는 창구만, 한 창구에 하나, 다섯까지. 모델이 스키마 키(messenger)로 적은 것도 받아 준다 */
 function sanitizeAsks(list) {
@@ -29277,7 +29683,7 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '',
     '## 출력 형식',
     '- **JSON 하나만** 출력하세요. 코드펜스 바깥에 설명을 덧붙이지 마세요.',
-    '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup` + 필요한 것만 골라서: `time`(날짜 · 시각), `checks`(주사위 판정), `shop`·`shops`(사고팔기), `board`(게시판), `messenger`(문자 · 편지 · 톡방), `questBoard`(의뢰), `map`(지도), `party`(편성표 · **태블릿**), `calendar`(달력), `schedule`(주간 일정 · 빨리 가기), `scenario`(막), `secrets`(비밀), `fronts`(무대 뒤 세력), `assets`(글 속 그림), `vn`(그림 무대), `stream`(라이브 방송), `achievements`(업적), `liveChoices` · `pools` · `checkpoint` · `suggest`',
+    '- 최상위 키: `simcore`("0.1"), `meta`, `vars`, `derived`, `rules`, `directives`, `actions`, `updater`, `promptState`, `statusUI`, `setup` + 필요한 것만 골라서: `time`(날짜 · 시각), `checks`(주사위 판정), `shop`·`shops`(사고팔기), `board`(게시판), `messenger`(문자 · 편지 · 톡방), `questBoard`(의뢰), `map`(지도), `party`(편성표 · **태블릿**), `calendar`(달력), `schedule`(주간 일정 · 빨리 가기), `scenario`(막), `secrets`(비밀), `fronts`(무대 뒤 세력), `assets`(글 속 그림), `vn`(그림 무대), `stream`(라이브 방송), `achievements`(업적), `bonds`(관계 단계), `liveChoices` · `pools` · `checkpoint` · `suggest`',
     '- 부탁받았지만 넣지 못한 것(그림 이름을 몰라서 뺀 그림 팩 등)이 있으면 최상위 `note`에 한두 문장으로 적으세요 — 사용자에게 그대로 보이고, 설치본에는 안 들어갑니다. 말없이 빼지 마세요.',
     '- **부탁받지 않은 기능은 넣지 마세요.** 있어야 할 것 같으면 만들기 전에 한 줄로 권하세요 — 기능이 많을수록 처음 하는 사람이 헤맵니다.',
     '- 화면에 보이고 AI가 아는 변수는 8~16개가 적당합니다. 너무 많으면 플레이어도 모델도 못 따라갑니다. 장부용(`quiet: true`)과 `skip_min` 같은 입구는 세지 않아도 됩니다.',
@@ -29328,7 +29734,8 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     ...SCHEMA_CALENDAR_RULES, '', `## ${specTitle('calendar')} — 명절 · 축제 · 생일에 무슨 일이 일어나는 봇이면 (선택)`, ...specOf('calendar'),
     '',
     ...(validateSchema.spec ? [`> 아래 예제들에 대해: ${validateSchema.spec.EXAMPLE_NOTE}`, ''] : []),
-    ...['close', 'tablet', 'schedule', 'assets', 'vn', 'start', 'achievements', 'papers'].flatMap((id) => [`## ${specTitle(id)} — 이런 화면이 필요한 봇이면 (선택)`, ...specOf(id), '']),
+    // 대화에서는 업적 · 결과 종이 · 관계 단계의 규격을 그 이야기가 나왔을 때만 (v1.67.0) — 빈 봇의 대화마다 12KB가 나간다. 만들 때([정리해서 반영] · 복붙)는 늘 다 싣는다
+    ...['close', 'tablet', 'schedule', 'assets', 'vn', 'start', 'achievements', 'papers', 'bonds'].filter((id) => !gen?.chat || !['achievements', 'papers', 'bonds'].includes(id) || FEATURE_MAP.find((f) => f.id === id).words.test(String(gen.talk || ''))).flatMap((id) => [`## ${specTitle(id)} — 이런 화면이 필요한 봇이면 (선택)`, ...specOf(id), '']),
     '## 시나리오(scenario) — 중심 이야기를 막 단위로 끌고 가는 봇이면 (선택)',
     ...SCHEMA_SCENARIO_RULES,
     '',
@@ -29559,6 +29966,7 @@ function featureDigestLines(s) {
   if (fmObj(s.messenger)) lines.push(`- **메신저**: ${brief(s.messenger)}${held(s.messenger.contactsVar, s.messenger.notesVar)}`);
   if (fmObj(s.stream) && s.stream.on === true) lines.push(`- **라이브 방송**: ${brief(s.stream)}${held(s.stream.send?.give?.var, s.stream.send?.give?.into)}`);
   if (fmObj(s.papers) && s.papers.on === true) lines.push(`- **결과 종이**: ${brief({ items: fmN(s.papers.items), after: (s.papers.items || []).flatMap((x) => x?.after || []).slice(0, 20).join(',') })} — 종이가 읽는 변수 **remove 금지**`);
+  if (fmObj(s.bonds) && s.bonds.on === true) lines.push(`- **관계 단계**: ${brief({ stages: (s.bonds.stages || []).map((x) => x?.name).filter(Boolean).join(','), people: (s.bonds.people || []).map((x) => `${x?.name}(${x?.value} · ${x?.stage})`).slice(0, 20).join(','), perDay: s.bonds.perDay })} — 값과 단계 변수 **remove 금지**`);
   if (fmObj(s.achievements) && s.achievements.on === true) lines.push(`- **업적**: ${brief({ mode: s.achievements.mode, items: fmN(s.achievements.items), names: (s.achievements.items || []).map((x) => x?.name).filter(Boolean).slice(0, 30).join(',') })} — 조건이 읽는 변수 **remove 금지**`);
   if (fmObj(s.questBoard)) lines.push(`- **의뢰판**: ${brief(s.questBoard)}${held(s.questBoard.listVar)}`);
   if (fmObj(s.map)) {
@@ -29848,7 +30256,7 @@ function notesLines(schema) {
 function buildChatSystemPrompt(schema, botCtxText, workLog = null, talk = '') {
   const blank = schemaIsBlank(schema);
   const spec = blank
-    ? buildSchemaSpecPrompt('business', false, { request: '(대화 이력과 마지막 메시지에 있습니다 — 위 대화 규약을 보세요)', botCtx: botCtxText, chat: true })
+    ? buildSchemaSpecPrompt('business', false, { request: '(대화 이력과 마지막 메시지에 있습니다 — 위 대화 규약을 보세요)', botCtx: botCtxText, chat: true, talk })
     : buildPatchExportPrompt(schema, { request: '(대화 이력과 마지막 메시지에 있습니다 — 위 대화 규약을 보세요)', botCtx: botCtxText, chat: true, notes: false, talk });
   return notesLines(schema).join('\n') + (notesLines(schema).length ? '\n' : '') + chatRules(blank).join('\n') + '\n' + spec + workLogPromptText(workLog);
 }
@@ -30323,6 +30731,7 @@ function varReferenceIndex(schema) {
   tpl(schema.statusUI?.startTemplate, '상태창', '시작 화면'); tpl(schema.statusUI?.startText, '상태창', '시작 화면');
   streamRefs(schema.stream, { ex: (e, what) => ex(e, '라이브 방송', what), tpl: (t, what) => tpl(t, '라이브 방송', what), set: (id, what) => add(id, '라이브 방송', what) });
   paperRefs(schema.papers, { ex: (e, what) => ex(e, '결과 종이', what), tpl: (t, what) => tpl(t, '결과 종이', what) });
+  bondRefs(schema.bonds, { ex: (e, what) => ex(e, '관계 단계', what), tpl: (t, what) => tpl(t, '관계 단계', what), set: (id, what) => add(id, '관계 단계', what) });
   achRefs(schema.achievements, { ex: (e, what) => ex(e, '업적', what), tpl: (t, what) => tpl(t, '업적', what), set: (id, what) => add(id, '업적', what) });
   if (schema.messenger) {
     add(schema.messenger.contactsVar, '메신저', '연락처 목록');
@@ -30712,6 +31121,11 @@ function planVarPurge(schema0, rootIds) {
     paperRefs(schema.papers, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); } });
     for (const what of used) block('결과 종이', what);
   }
+  if (schema.bonds && typeof schema.bonds === 'object') {   // 관계 단계 (v1.67.0) — 값이나 단계가 빠진 사람은 앱에서 사라진다
+    const used = new Set();
+    bondRefs(schema.bonds, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
+    for (const what of used) block('관계 단계', what);
+  }
   if (schema.achievements && typeof schema.achievements === 'object') {   // 업적 (v1.63.0) — 조건이 빠진 업적은 영영 못 이룬다. 먼저 고치게 막는다
     const used = new Set();
     achRefs(schema.achievements, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
@@ -30867,6 +31281,7 @@ const TAB_SLICES = {
   // 업적 (v1.63.0) — achievements 통째. id가 이룬 기록의 열쇠라 요청서가 그대로 두라고 시킨다
   ach: { keys: ['achievements'], label: '업적' },
   papers: { keys: ['papers'], label: '결과창' },   // 결과 종이 (v1.64.0)
+  bonds: { keys: ['bonds'], label: '관계' },   // 관계 단계 (v1.67.0)
   // 시작 화면 (v1.52.0) — statusUI에서 이 네 칸만. one = 배열이 아니라 값 하나, part = [상태창]과 절을 나눠 쥔다(서로의 칸은 안 건드린다)
   start: { keys: ['statusUI'], sub: 'startTemplate', subOpt: ['startText', 'start', 'panels'], one: true, part: true, label: '시작 화면' },
 };
@@ -30895,6 +31310,7 @@ const TAB_WANT_PH = {
   vn: '예: 배경은 bg.home.day · bg.home.night, 인물은 ann · bell — 놀란 표정에 톡 튀기, 비 오면 비',
   ach: '예: 처음 해 본 일 다섯, 가게 성장 여섯, 숨은 것 셋 — 빚을 다 갚는 것이 최고 등급',
   papers: '예: 일요일 정산 단추를 누르면 영수증 — 수입 · 지출 · 순이익, 흑자면 빨간 도장',
+  bonds: '예: 다섯 단계 — 낯섦 · 친숙 · 친애 · 연모 · 상애. 앤은 무뚝뚝하게, 벨은 응석받이로',
   stream: '예: 앤이 저녁마다 방송 — 시청자는 단골 위주 반말, 나는 운영자로 채팅만',
   start: '예: 난이도 셋과 첫 인물을 고르고 시작 — 따뜻한 나무 간판 느낌',
 };
@@ -30937,6 +31353,7 @@ function tabItemCounts(schema, tabKey) {
   else if (tabKey === 'stream') { if (schema.stream) out.push(['stream', 1]); }
   else if (tabKey === 'ach') push('achievements.items', schema.achievements?.items);
   else if (tabKey === 'papers') push('papers.items', schema.papers?.items);
+  else if (tabKey === 'bonds') push('bonds.people', schema.bonds?.people);
   else if (tabKey === 'start') { if (schema.statusUI?.startTemplate) out.push(['startTemplate', 1]); }
   else if (tabKey === 'scenario') push('scenario.acts', schema.scenario?.acts);
   else if (tabKey === 'secrets') {
@@ -31189,6 +31606,9 @@ function tabItemIds(schema, tabKey) {
     for (const [k, n] of [['gift', '시청자 후원'], ['send', '내가 보내기'], ['css', '방송 CSS']]) if (schema.stream?.[k]) out.push(n);
   } else if (tabKey === 'papers') {
     add('종이', schema.papers?.items, 'title');
+  } else if (tabKey === 'bonds') {
+    add('단계', schema.bonds?.stages, 'name');
+    add('사람', schema.bonds?.people, 'name');
   } else if (tabKey === 'ach') {
     add('업적', schema.achievements?.items, 'name');
     if (schema.achievements?.rewards) out.push('등급 보상');
@@ -31674,6 +32094,8 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
       '');
   } else if (tabKey === 'papers') {   // v1.64.0
     body.push(`## ${specTitle('papers')}`, ...specOf('papers'), '');
+  } else if (tabKey === 'bonds') {   // v1.67.0
+    body.push(`## ${specTitle('bonds')}`, ...specOf('bonds'), '', '⚠ 이 창구는 bonds만 다룹니다. 사람마다의 친밀도 · 단계 변수와 updater.allow는 [관계] 탭의 [사람 더하기]가 만들어 둔 것을 쓰세요 — 아래의 변수 목록에 없는 이름은 쓰지 마세요.', '');
   } else if (tabKey === 'ach') {   // v1.63.0
     body.push(`## ${specTitle('achievements')}`, ...specOf('achievements'), '', '## ⚠ 이미 있는 업적의 `id`는 그대로 두세요 — 이룬 기록이 그 이름으로 남아 있습니다', '');
   } else if (tabKey === 'vn' || tabKey === 'stream' || tabKey === 'start') {   // v1.52.0 — 전엔 AI 창구가 없던 셋
@@ -32598,7 +33020,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
 
   // 3층(심층 편집)의 탭들 — 진단은 1층(AI에게 맡기기 곁)으로, JSON은 2층(독립 작업대)으로 올라갔다
   const TABS = [
-    ['vars', '변수'], ['commands', '명령'], ['status', '상태창'], ['party', '편성표'], ['calendar', '달력'], ['board', '보드'], ['msgr', '메신저'], ['shop', '상점'], ['quest', '의뢰판'], ['map', '지도'], ['ach', '업적'], ['papers', '결과창'], ['rules', '규칙·이벤트'], ['scenario', '시나리오'], ['secrets', '비밀'], ['sheets', '시트'], ['fronts', '무대 뒤'],
+    ['vars', '변수'], ['commands', '명령'], ['status', '상태창'], ['party', '편성표'], ['calendar', '달력'], ['board', '보드'], ['msgr', '메신저'], ['shop', '상점'], ['quest', '의뢰판'], ['map', '지도'], ['ach', '업적'], ['papers', '결과창'], ['bonds', '관계'], ['rules', '규칙·이벤트'], ['scenario', '시나리오'], ['secrets', '비밀'], ['sheets', '시트'], ['fronts', '무대 뒤'],
     ['actions', '액션'], ['checks', '판정'], ['time', '시간'], ['setup', '새 시작'], ['ai', 'AI 설정'],
   ];
 
@@ -33254,7 +33676,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // 탭 내비 묶음 (v1.7.13 개조본 이식) — 메신저·의뢰판은 우리 쪽 탭.
   // v1.9.0: 기본 → 진행 → 세계 순. 세계 묶음은 전부 선택 모듈인데 필수 흐름(변수 → 규칙) 한가운데 앉아 있어서
   // 처음 만드는 사람이 [규칙·이벤트]를 못 보고 규칙을 변수 설명에 적었다 (실기 제보 — 얼추 돌다가 정산에서 깨짐).
-  const TAB_GROUPS = [['기본', ['vars', 'commands', 'status']], ['진행', ['rules', 'scenario', 'secrets', 'sheets', 'fronts', 'actions', 'checks', 'time', 'setup']], ['세계', ['party', 'calendar', 'board', 'msgr', 'shop', 'quest', 'map', 'ach', 'papers']], ['자동화', ['ai']]];
+  const TAB_GROUPS = [['기본', ['vars', 'commands', 'status']], ['진행', ['rules', 'scenario', 'secrets', 'sheets', 'fronts', 'actions', 'checks', 'time', 'setup']], ['세계', ['party', 'calendar', 'board', 'msgr', 'shop', 'quest', 'map', 'ach', 'papers', 'bonds']], ['자동화', ['ai']]];
   // 만드는 순서 띠 (v1.9.0) — 3층 머리에. 처음 설치 순서(1층)와 같은 모양으로 "변수 → AI 설정 → 규칙 → 상태창"
   const DEEP_FLOW = [
     ['vars', '① 변수', '추적할 값을 만들어요 — 설명(desc)에는 뜻만, 언제 어떻게 바뀌는지는 ③에'],
@@ -34060,7 +34482,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     ['scenario', 'scenario', true], ['checkpoint', 'scenario', true], // 되감기 카드 (v1.11.0)
     ['secrets', 'secrets', true], ['fronts', 'fronts', true], ['sheets', 'sheets'],
     ['party', 'party'], ['calendar', 'calendar'], ['schedule', 'calendar'], ['time', 'time'], ['board', 'board'], ['messenger', 'msgr'],
-    ['shop', 'shop'], ['shops', 'shop'], ['questBoard', 'quest'], ['map', 'map'], ['achievements', 'ach', true], ['papers', 'papers', true],
+    ['shop', 'shop'], ['shops', 'shop'], ['questBoard', 'quest'], ['map', 'map'], ['achievements', 'ach', true], ['papers', 'papers', true], ['bonds', 'bonds', true],
     // 상태창은 v0.62부터 슬라이스가 생겨 [내보내기]로 다시 만들 수 있다.
     // promptState(AI에게 가는 상태 요약)는 같은 슬라이스가 아니라 따로 안내한다.
     ['statusUI', 'status', true], ['promptState', 'ai'], ['updater', 'ai'], ['suggest', 'ai'],
@@ -36867,6 +37289,65 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return wrap;
   }
 
+  // 💞 관계 단계 (v1.67.0) — 칸은 칸 표(fields.js)가 그리고, 여기는 순서 · 사람 더하기 · 미리 보기만
+  const BOND_START = [{ name: '낯섦', note: '서로 잘 모르는 사이', manner: '예의를 지키고 필요한 말만 한다' }, { name: '친숙', note: '농담하고 먼저 말을 건다', manner: '말끝이 풀리고 먼저 안부를 묻는다' }, { name: '친애', note: '챙겨 주고 기댄다', manner: '사소한 것까지 챙기고 힘든 일을 털어놓는다' },
+    { name: '연모', note: '둘만 있으면 달라진다', manner: '눈을 오래 못 마주치고 곁에 있을 까닭을 찾는다' }, { name: '상애', note: '서로 마음을 안다', manner: '숨기지 않고 다정하다. 함께할 앞날을 이야기한다' }];
+  function tabBonds() {
+    const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o), A = isObj(schema.bonds) ? schema.bonds : null, on = A?.on === true, wrap = h('div', { class: 'sce-board-editor' });
+    const section = (n, title, copy, ...kids) => h('section', { class: 'sce-board-section' }, h('div', { class: 'sce-board-section-head' }, h('div', { class: 'sce-board-step' }, n), h('div', { class: 'sce-board-section-title' }, title), h('div', { class: 'sce-board-section-copy' }, copy)), h('div', { class: 'sce-board-section-body' }, ...kids));
+    wrap.appendChild(h('header', { class: 'sce-board-head' }, h('div', {}, h('h3', {}, '관계'), h('p', {}, '사람마다의 친밀도를 이름 붙은 단계로 나눠요. 단계마다 값을 처음부터 채우고, 가득 차면 둘만의 장면을 거쳐 다음 단계로 가요. 단계에 맞는 태도가 AI에게 저절로 전해져요.')),
+      on ? h('div', { class: 'sce-board-summary' }, h('span', {}, `단계 ${(A.stages || []).length}개`), h('span', {}, `사람 ${(A.people || []).length}명`)) : null));
+    const check = bindCheck(on, (x) => { if (x) schema.bonds = { ...(A || {}), on: true, stages: Array.isArray(A?.stages) && A.stages.length ? A.stages : JSON.parse(JSON.stringify(BOND_START)), people: Array.isArray(A?.people) ? A.people : [], ...(A?.perDay == null && timeConfig(schema) ? { perDay: 5 } : {}) }; else if ((A?.people || []).length || Object.keys(A || {}).some((k) => !['on', 'stages', 'people', 'perDay'].includes(k))) A.on = false; else delete schema.bonds; rerender(); }, '관계 단계 켜기');
+    check.setAttribute('data-field', 'bonds.on');
+    wrap.appendChild(check);
+    if (!on) { wrap.appendChild(aiFold('AI로 관계 단계 만들기', 'bonds')); return wrap; }
+    const cell = forms.root(A), form = (only) => forms.form('bonds', cell, '$.bonds', { only });
+    if (schema.party?.nav === 'apps' && !(schema.party.tabs || []).some((t) => t?.panel === 'bonds')) wrap.appendChild(h('div', { class: 'sce-row' }, h('button', { type: 'button', class: 'sce-btn', onclick: () => {
+      const used = new Set((schema.party.tabs || []).map((t) => t?.id)); let id = 'bonds', n = 2; while (used.has(id)) id = `bonds${n++}`;
+      (schema.party.tabs ??= []).push({ id, label: A.label || '관계', icon: A.icon || '💞', panel: 'bonds' }); rerender();
+    } }, '태블릿에 관계 앱 두기'), h('span', { class: 'sce-hint' }, '지금은 관계 단추가 따로 서요.')));
+    // 사람마다 변수가 둘 든다 — 이름만 적으면 변수와 AI 허용까지 한 번에
+    const name = h('input', { type: 'text', placeholder: '이름', 'aria-label': '더할 사람의 이름', 'data-field': 'bonds.newname' });
+    const add = h('button', { type: 'button', class: 'sce-btn', 'data-field': 'bonds.add', onclick: () => {
+      const n = String(name.value || '').trim();
+      if (!n || (A.people || []).some((p) => p?.name === n)) return;
+      const used = new Set([...(schema.vars || []), ...(schema.derived || [])].map((v) => v?.id)), ids = new Set((A.people || []).map((p) => p?.id));
+      let i = 1; while (ids.has(`p${i}`) || used.has(`p${i}_love`) || used.has(`p${i}_bond`)) i++;
+      const id = `p${i}`, top = Number.isInteger(A.top) && A.top > 0 ? A.top : 100;
+      (schema.vars ??= []).push({ id: `${id}_love`, label: `${n} 친밀도`, type: 'int', init: 0, min: 0, max: top, desc: `유저와 ${n}의 친밀도 — 다정한 대화 · 도움이면 +1~3, 무시 · 거친 대우면 −1~5. 변화가 없으면 적지 마라.` }, { id: `${id}_bond`, label: `${n} 단계`, type: 'int', init: 0, min: 0, max: 8, quiet: true });
+      ((schema.updater ??= {}).allow ??= []).push({ id: `${id}_love`, maxGain: 3, maxLoss: 5 });
+      (A.people ??= []).push({ id, name: n, value: `${id}_love`, stage: `${id}_bond` }); rerender();
+    } }, '사람 더하기');
+    wrap.append(
+      section('1', '단계', '첫 단계부터 차례로 적어요. 태도는 AI가 읽는 글이고, 한 줄이면 돼요.', form(['stages', 'top', 'perDay'])),
+      section('2', '사람', '이름을 적고 [사람 더하기]를 누르면 친밀도와 단계 변수, AI가 고칠 수 있는 목록까지 한 번에 만들어요.', h('div', { class: 'sce-row' }, name, add), form(['people'])),
+      section('3', '둘만의 장면', '가득 찬 사람의 단추를 누르면 다음 입력이 그 장면이 돼요. 답이 끝나면 단계가 오르고 카드가 떠요.', form(['scene', 'ready', 'sound']), bondPreview(A)),
+      section('4', '이름과 머리말', '앱에 보일 이름과 AI에게 갈 머리말을 정해요.', form(['label', 'icon', 'guide'])), aiFold('AI로 관계 단계 만들기', 'bonds'));
+    return wrap;
+  }
+
+  /** ▶ 카드 미리 보기 — 첫 사람으로, 단계마다 */
+  function bondPreview(A) {
+    const M = require('./bond'), V = require('./paperview'), stage = h('div', { class: 'sce-ach-stage sce-paper-stage', hidden: '' }), box = h('div', { class: 'sce-fx-try', 'data-field': 'bonds.try' }, h('div', { class: 'sce-label' }, '▶ 카드 미리 보기'));
+    const people = (Array.isArray(A.people) ? A.people : []).filter((p) => p && p.id), cfg = M.bondConfig({ bonds: { ...A, people: people.length ? people.map((p) => ({ ...p, value: p.value || 'x', stage: p.stage || 'y' })) : [{ id: 'who', name: '이름', value: 'x', stage: 'y' }] } });
+    let run = 0, timer = null;
+    const stop = () => { run++; clearTimeout(timer); stage.innerHTML = ''; stage.hidden = true; try { fxSound?.pause(); } catch { /* 소리 없이 */ } };
+    const play = async (to) => {
+      stop();
+      const no = run, d = M.cardOf(cfg, cfg.people[0], to), img = d.photo?.people?.[0]?.[0];
+      let url = '';
+      if (img && typeof opts.assetUrl === 'function') try { url = String(await opts.assetUrl(img) || ''); } catch { /* 그림 없이 */ }
+      if (no !== run) return;
+      const f = V.framesOf({ cfg, list: [{ ...d, p: 0 }] }, { hold: true, pic: () => url })[0];
+      stage.innerHTML = `<style>${V.showRules().join('')}</style><div class="ppr-fxs">${f.html}</div>`; stage.hidden = false; stage.removeAttribute?.('hidden');
+      if (cfg.sound) { try { fxSound = new Audio(require('./castsound').dataUrl(f.snd)); fxSound.play().catch(() => {}); } catch { /* 소리 없이 */ } }
+      timer = setTimeout(() => { if (no === run) stop(); }, f.ms);
+    };
+    stage.addEventListener?.('click', stop);
+    box.append(cfg ? h('div', { class: 'sce-row' }, ...cfg.stages.slice(1).map((s, i) => h('button', { type: 'button', class: 'sce-btn sce-mini', onclick: () => play(i + 1) }, `${cfg.stages[i].name} → ${s.name}`))) : h('p', { class: 'sce-hint' }, '단계를 둘 이상 적으면 여기서 바로 볼 수 있어요.'), stage);
+    return box;
+  }
+
   // 🧾 결과 종이 (v1.64.0) — 칸은 칸 표(fields.js)가 그리고, 여기는 순서와 미리 보기만
   function tabPapers() {
     const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o), A = isObj(schema.papers) ? schema.papers : null, on = A?.on === true, wrap = h('div', { class: 'sce-board-editor' });
@@ -38167,6 +38648,9 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         field('선톡 쿨다운', bindInput(M.cooldown ?? '', (x) => {
           setOr(M, 'cooldown', clip(whole(x), 0, 20)); rerender();
         }, { cls: 'sce-w-s', ph: '3' }), '같은 방이 다시 선톡하기까지 기다릴 턴 수예요.'),
+        field('누구든 톡이 오간 뒤 쉬는 턴', bindInput(M.firstGap ?? '', (x) => {
+          setOr(M, 'firstGap', clip(whole(x), 0, 60)); rerender();
+        }, { cls: 'sce-w-s', ph: '0' }), '사람이 많거나 관계 단계로 선톡이 늘 때 쏟아지지 않게 해요.'),
         field('통신 조건', bindInput(M.when, (x) => { M.when = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '예: not in_gate (비우면 항상)' }),
           '조건이 거짓이면 새 문자와 발신만 멈추고, 기존 대화는 계속 읽을 수 있어요.', true))));
@@ -43663,7 +44147,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     return groups;
   }
 
-  const tabViews = () => ({ vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, ach: tabAch, papers: tabPapers, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
+  const tabViews = () => ({ vars: tabVars, commands: tabCommands, status: tabStatus, party: tabParty, calendar: tabCalendar, board: tabBoard, msgr: tabMessenger, shop: tabShop, quest: tabQuest, map: tabMap, ach: tabAch, papers: tabPapers, bonds: tabBonds, scenario: tabScenario, secrets: tabSecrets, sheets: tabSheets, fronts: tabFronts, rules: tabRules, actions: tabActions,
       checks: tabChecks, time: tabTime, setup: tabSetup, ai: tabAi });
   // 심층 편집 몸통 — 폭 상한을 **여기 한 곳에서** 건다.
   // 블록마다 숫자를 박던 방식이라 820·960·1040·680이 섞여 한 탭 안에서 오른쪽 끝이
@@ -49013,6 +49497,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
   const achMod = SimCore.require('achieve'), achView = SimCore.require('achview');   // 🏅 업적 (v1.63.0) — 규칙 · 그림
   const paperMod = SimCore.require('papers'), paperView = SimCore.require('paperview');   // 🧾 결과 종이 (v1.64.0) — 규칙 · 그림
+  const bondMod = SimCore.require('bond'), bondView = SimCore.require('bondview');   // 💞 관계 단계 (v1.67.0) — 규칙 · 그림
   const streamMod = SimCore.require('stream'), castView = SimCore.require('streamview');   // 🔴 라이브 방송 (v1.42.0) — 규칙 · 그림
   const talkMod = SimCore.require('msgrapp');      // 💬 톡방 앱 (v1.41.0) — 태블릿 안의 메신저 화면
   const questMod = SimCore.require('quest');       // 의뢰판 (v1.7.9)
@@ -53840,6 +54325,40 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     root.replaceChildren(card);
   }
 
+  // ── 💞 관계 단계 (v1.67.0, bonds) — 그림은 코어(bondview.js), 여기는 끼우기 · 초상 · 누르기만. 단계가 오른 카드는 결과 종이와 같은 길로 나간다 ──
+  function bondBody(mount) {
+    const view = bondMod.bondView(schema, session.current);
+    if (!view) return;
+    mount.innerHTML = bondView.appHtml(view);
+    for (const img of mount.querySelectorAll('[data-bnd-img]')) attachPortrait(img, img.getAttribute('data-bnd-img'));
+    mount.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('[data-bnd-ask]') : null;
+      if (b && !b.disabled) onBondAsk(b.getAttribute('data-bnd-ask'));
+    });
+  }
+  async function onBondAsk(id) {
+    if (!session || !schema) return;
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
+    const r = bondMod.askBond(schema, session.current, id);
+    if (r.blocked) { gameNotice = `⚠ ${r.blocked}`; renderGamePanel(); return; }
+    gameNotice = r.armed ? `✓ 다음 입력을 보내면 둘만의 장면이 시작돼요 — ${r.name}` : '✓ 둘만의 장면을 취소했어요';
+    try { await persistCurrent(); } catch (e) { console.log('[simcore] 둘만의 장면 저장 실패:', e.message); }
+    await syncControls();
+    await refreshStatusDom();
+    renderGamePanel();
+  }
+  function renderBondPanel(root) {
+    const card = document.createElement('div'), title = document.createElement('div'), body = document.createElement('div'), cfg = bondMod.bondConfig(schema);
+    card.className = 'scg-card scb-wide'; title.className = 'scg-title';
+    card.addEventListener('click', (ev) => ev.stopPropagation());
+    title.append(Object.assign(document.createElement('span'), { textContent: `${cfg?.icon ?? '💞'} ${cfg?.label ?? '관계'}` }), Object.assign(document.createElement('button'), { className: 'scg-x', textContent: '✕', title: '닫기', onclick: () => closeGamePanel() }));
+    card.append(title);
+    if (gameNotice) card.append(Object.assign(document.createElement('div'), { className: 'scg-notice', textContent: gameNotice }));
+    card.append(body);
+    bondBody(body);
+    root.replaceChildren(card);
+  }
+
   // ── 배경음악 (v1.46.0, vn.bgm) ──
   // 소리 요소는 메시지 밖(문서 맨 끝의 안 보이는 칸)에 둔다 — 메시지는 다시 그려지거나 새 글에 밀리므로 거기 두면 그때마다 처음부터 난다.
   // 칸이 둘이다: 하나에서 앞 곡의 꼬리가 작아지는 동안 다른 하나에서 새 곡이 커진다. 리수는 소리에 음량을 못 주게 하므로 조각마다 음량을 고친 mp3를 만들어 끼운다(core/bgm.js).
@@ -54378,6 +54897,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       if (mp && !inTablet('map')) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
       const ac = achMod.achConfig(schema);   // 🏅 업적 (v1.63.0)
       if (ac && !inTablet('achievements')) specs.push({ key: 'ach', kind: 'ach', tab: null, label: ac.label, icon: ac.icon });
+      const bc = bondMod.bondConfig(schema);   // 💞 관계 단계 (v1.67.0)
+      if (bc && !inTablet('bonds')) specs.push({ key: 'bond', kind: 'bond', tab: null, label: bc.label, icon: bc.icon });
       const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0)
       if (sc && !inTablet('schedule')) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
       // 메신저 (v1.2.0) — 게임 패널 5호. 열람은 항상이므로 when이 닫혀도 버튼은 둔다 (보드 규약)
@@ -54730,7 +55251,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${bondView.APP_CSS}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -54835,6 +55356,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     else if (gameKind === 'schedule') renderSchedulePanel(root);
     else if (gameKind === 'stream') renderStreamPanel(root);
     else if (gameKind === 'ach') renderAchPanel(root);
+    else if (gameKind === 'bond') renderBondPanel(root);
     backToPlace();
   }
 
@@ -55186,6 +55708,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const castAt = box.querySelector('[data-sct-mount="stream"]'), settleCast = castAt && castBody(castAt, root);   // 🔴 라이브 방송 (v1.42.0)
     const achAt = box.querySelector('[data-sct-mount="achievements"]');
     if (achAt) achBody(achAt, view.led);   // 🏅 업적 (v1.63.0)
+    const bondAt = box.querySelector('[data-sct-mount="bonds"]');
+    if (bondAt) bondBody(bondAt);   // 💞 관계 단계 (v1.67.0)
     const calAt = box.querySelector('[data-sct-mount="calendar"]'), settleCal = calAt && calBody(calAt, root);   // 📅 달력 (v1.65.0)
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;

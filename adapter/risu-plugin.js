@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.66.0
-//@display-name SimCore (시뮬 엔진) v1.66.0 🏅 난이도별 업적
+//@version 1.67.0
+//@display-name SimCore (시뮬 엔진) v1.67.0 💞 관계 단계
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -35,6 +35,7 @@
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
   const achMod = SimCore.require('achieve'), achView = SimCore.require('achview');   // 🏅 업적 (v1.63.0) — 규칙 · 그림
   const paperMod = SimCore.require('papers'), paperView = SimCore.require('paperview');   // 🧾 결과 종이 (v1.64.0) — 규칙 · 그림
+  const bondMod = SimCore.require('bond'), bondView = SimCore.require('bondview');   // 💞 관계 단계 (v1.67.0) — 규칙 · 그림
   const streamMod = SimCore.require('stream'), castView = SimCore.require('streamview');   // 🔴 라이브 방송 (v1.42.0) — 규칙 · 그림
   const talkMod = SimCore.require('msgrapp');      // 💬 톡방 앱 (v1.41.0) — 태블릿 안의 메신저 화면
   const questMod = SimCore.require('quest');       // 의뢰판 (v1.7.9)
@@ -4862,6 +4863,40 @@
     root.replaceChildren(card);
   }
 
+  // ── 💞 관계 단계 (v1.67.0, bonds) — 그림은 코어(bondview.js), 여기는 끼우기 · 초상 · 누르기만. 단계가 오른 카드는 결과 종이와 같은 길로 나간다 ──
+  function bondBody(mount) {
+    const view = bondMod.bondView(schema, session.current);
+    if (!view) return;
+    mount.innerHTML = bondView.appHtml(view);
+    for (const img of mount.querySelectorAll('[data-bnd-img]')) attachPortrait(img, img.getAttribute('data-bnd-img'));
+    mount.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('[data-bnd-ask]') : null;
+      if (b && !b.disabled) onBondAsk(b.getAttribute('data-bnd-ask'));
+    });
+  }
+  async function onBondAsk(id) {
+    if (!session || !schema) return;
+    if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
+    const r = bondMod.askBond(schema, session.current, id);
+    if (r.blocked) { gameNotice = `⚠ ${r.blocked}`; renderGamePanel(); return; }
+    gameNotice = r.armed ? `✓ 다음 입력을 보내면 둘만의 장면이 시작돼요 — ${r.name}` : '✓ 둘만의 장면을 취소했어요';
+    try { await persistCurrent(); } catch (e) { console.log('[simcore] 둘만의 장면 저장 실패:', e.message); }
+    await syncControls();
+    await refreshStatusDom();
+    renderGamePanel();
+  }
+  function renderBondPanel(root) {
+    const card = document.createElement('div'), title = document.createElement('div'), body = document.createElement('div'), cfg = bondMod.bondConfig(schema);
+    card.className = 'scg-card scb-wide'; title.className = 'scg-title';
+    card.addEventListener('click', (ev) => ev.stopPropagation());
+    title.append(Object.assign(document.createElement('span'), { textContent: `${cfg?.icon ?? '💞'} ${cfg?.label ?? '관계'}` }), Object.assign(document.createElement('button'), { className: 'scg-x', textContent: '✕', title: '닫기', onclick: () => closeGamePanel() }));
+    card.append(title);
+    if (gameNotice) card.append(Object.assign(document.createElement('div'), { className: 'scg-notice', textContent: gameNotice }));
+    card.append(body);
+    bondBody(body);
+    root.replaceChildren(card);
+  }
+
   // ── 배경음악 (v1.46.0, vn.bgm) ──
   // 소리 요소는 메시지 밖(문서 맨 끝의 안 보이는 칸)에 둔다 — 메시지는 다시 그려지거나 새 글에 밀리므로 거기 두면 그때마다 처음부터 난다.
   // 칸이 둘이다: 하나에서 앞 곡의 꼬리가 작아지는 동안 다른 하나에서 새 곡이 커진다. 리수는 소리에 음량을 못 주게 하므로 조각마다 음량을 고친 mp3를 만들어 끼운다(core/bgm.js).
@@ -5400,6 +5435,8 @@
       if (mp && !inTablet('map')) specs.push({ key: 'map', kind: 'map', tab: null, label: mp.label, icon: mp.icon });
       const ac = achMod.achConfig(schema);   // 🏅 업적 (v1.63.0)
       if (ac && !inTablet('achievements')) specs.push({ key: 'ach', kind: 'ach', tab: null, label: ac.label, icon: ac.icon });
+      const bc = bondMod.bondConfig(schema);   // 💞 관계 단계 (v1.67.0)
+      if (bc && !inTablet('bonds')) specs.push({ key: 'bond', kind: 'bond', tab: null, label: bc.label, icon: bc.icon });
       const sc = scheduleMod.scheduleButtonSpec(schema);   // 📅 주간 일정 (v1.28.0)
       if (sc && !inTablet('schedule')) specs.push({ key: 'schedule', kind: 'schedule', tab: null, label: sc.label, icon: sc.icon });
       // 메신저 (v1.2.0) — 게임 패널 5호. 열람은 항상이므로 when이 닫혀도 버튼은 둔다 (보드 규약)
@@ -5752,7 +5789,7 @@
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${bondView.APP_CSS}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -5857,6 +5894,7 @@
     else if (gameKind === 'schedule') renderSchedulePanel(root);
     else if (gameKind === 'stream') renderStreamPanel(root);
     else if (gameKind === 'ach') renderAchPanel(root);
+    else if (gameKind === 'bond') renderBondPanel(root);
     backToPlace();
   }
 
@@ -6208,6 +6246,8 @@
     const castAt = box.querySelector('[data-sct-mount="stream"]'), settleCast = castAt && castBody(castAt, root);   // 🔴 라이브 방송 (v1.42.0)
     const achAt = box.querySelector('[data-sct-mount="achievements"]');
     if (achAt) achBody(achAt, view.led);   // 🏅 업적 (v1.63.0)
+    const bondAt = box.querySelector('[data-sct-mount="bonds"]');
+    if (bondAt) bondBody(bondAt);   // 💞 관계 단계 (v1.67.0)
     const calAt = box.querySelector('[data-sct-mount="calendar"]'), settleCal = calAt && calBody(calAt, root);   // 📅 달력 (v1.65.0)
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;

@@ -42,8 +42,11 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
     ['식구', 'bronze', 'two', '🧬', '둘이 되었다', '배양조에서 두 번째 식구가 깨어났다', { when: 'joined >= 2' }],
     ['식구', 'silver', 'four', '🏠', '북적이는 숙소', '식구가 넷이 됐다', { have: 'joined', need: '4' }],
     ['식구', 'gold', 'everyone', '🛏️', '방마다 불빛', `식구가 ${all}이 됐다`, { have: 'joined', need: String(FULL), tell: `배양조에서 또 한 사람이 깨어나 식구가 ${all}이 됐다. 방마다 불이 켜졌다` }],
-    ['식구', 'silver', 'close_one', '💗', '마음을 연 사람', '한 사람과 친밀도 100', { have: most(people.map((p) => `(${p.id}_in ? ${p.id}_int : 0)`)), need: '100' }],
-    ['식구', 'top', 'close_all', '👪', '모두의 이름', `식구 ${all}과 친밀도 100`, { have: sum(people.map((p) => `(${p.id}_in and ${p.id}_int >= 100 ? 1 : 0)`)), need: String(FULL), tell: `식구 ${all}이 매니저에게 마음을 다 열었다` }],
+    // 인연 (v1.67.0) — 전에는 친밀도 100이던 것. 이제 단계마다 0부터라 단계로 센다. 이미 이룬 채팅은 그대로 남는다
+    ['식구', 'bronze', 'first_tie', '🫖', '둘만의 이야기', '한 사람과 둘만의 장면을 처음 보냈다', { when: any((p) => `${p.id}_bond >= 1`) }],
+    ['식구', 'silver', 'close_one', '💗', '마음을 연 사람', '한 사람과 친애가 됐다', { have: most(people.map((p) => `(${p.id}_in ? ${p.id}_bond : 0)`)), need: '2' }],
+    ['식구', 'gold', 'true_tie', '💞', '서로의 대답', '한 사람과 상애가 됐다', { have: most(people.map((p) => `(${p.id}_in ? ${p.id}_bond : 0)`)), need: '4', tell: '매니저와 한 사람이 서로의 마음을 확인했다. 말하지 않아도 식구들이 눈치챈다' }],
+    ['식구', 'top', 'close_all', '👪', '모두의 이름', `식구 ${all}과 모두 친애가 됐다`, { have: sum(people.map((p) => `(${p.id}_in and ${p.id}_bond >= 2 ? 1 : 0)`)), need: String(FULL), tell: `식구 ${all}이 매니저에게 마음을 다 열었다` }],
     ['식구', 'gold', 'five_s', '🎖️', `${NUM[goods.length]} 개의 S`, '한 사람의 숙련도가 모두 S', { have: most(people.map((p) => `(${sum(goods.map((g) => `(${p.id}_lv_${g.v} == ${skillTop} ? 1 : 0)`))})`)), need: String(goods.length), tell: '한 사람이 정제소의 모든 일에 더 오를 데가 없는 솜씨를 갖췄다' }],
     ['식구', 'bronze', 'snacks', '🍮', '간식 담당', `간식을 챙겨 준 날이 ${SNACKS}일`, { count: any((p) => `${p.id}_treat > 0`), need: String(SNACKS) }],
     ['식구', 'silver', 'calm', '🌿', '무탈한 한 달', '네 주 동안 아무도 안 쓰러졌다', { have: 'calm_days', need: String(CALM) }],

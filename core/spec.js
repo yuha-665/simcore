@@ -195,6 +195,17 @@ const SPEC = {
     ],
     example: { papers: { on: true, items: [{ id: 'day_bill', look: 'receipt', after: ['sell_milk'], title: '우유 가게', sub: '{date}', rows: [{ label: '우유', value: '{was_milk}병' }, { line: true }, { label: '전에 있던 돈', value: '{was_gold}' }], total: { label: '지금', value: '{gold}' }, stamp: [{ when: 'gold > was_gold', text: '흑자' }, { text: '본전', tone: 'blue' }] }] } },
   },
+  bonds: {
+    title: '관계 단계 (bonds)', roots: ['bonds'],
+    rules: [
+      '- 사람마다의 친밀도를 이름 붙은 단계로 나눕니다. 값(`value`)이 `top`까지 차면 유저가 단추를 눌러 **둘만의 장면**을 거치고, 다음 단계(`stage` + 1)에서 0부터 다시 채웁니다.',
+      '- 사람마다 변수 둘: 값(int, 0 ~ `top`)과 단계(int, init 0 · max = 마지막 번호). **값만** `updater.allow`에 `maxGain: 3`쯤으로 열고 `desc`에 무엇이 올리고 내리는지 적으세요. `perDay`는 대화로 하루에 오르는 한도입니다(시간 체계 필요) — 없으면 금방 찹니다.',
+      '- 지금 단계의 태도는 메인 AI에게 저절로 갑니다. `stages[].manner`에 하나씩, 주요 인물은 `people[].manners`에 성격대로 — 말투와 거리만 한 줄.',
+      '- `scenes`는 단계보다 하나 적습니다. **무슨 일이 있는지만** 두 문장으로. 대사 · 유저의 반응 · 시각은 적지 마세요.',
+      '- 단계로 여는 것은 조건식으로: `ann_bond >= 1`(`opens`는 보여 주기만). 읽는 이름: `{bond_<id>}` 지금 단계 · `{bond_ready}` 할 이야기가 있는 사람. 태블릿이면 `{ "panel": "bonds" }` 앱을 두세요.',
+    ],
+    example: { vars: [{ id: 'ann_love', label: '앤의 마음', type: 'int', init: 0, min: 0, max: 100, desc: '다정한 대화 · 도움이면 +1~3, 무시 · 거짓말이면 −1~5' }, { id: 'ann_bond', label: '앤과의 단계', type: 'int', init: 0, min: 0, max: 1, quiet: true }], updater: { allow: [{ id: 'ann_love', maxGain: 3, maxLoss: 5 }] }, bonds: { on: true, label: '인연', icon: '💞', perDay: 5, stages: [{ name: '낯섦', note: '손님과 주인', manner: '용건만 말한다' }, { name: '친숙', note: '농담을 주고받는다', opens: '먼저 오는 톡이 늘어난다', manner: '먼저 안부를 묻는다', first: 2 }], people: [{ id: 'ann', name: '앤', value: 'ann_love', stage: 'ann_bond', scenes: ['가게 문을 닫은 뒤 앤이 우유 두 잔을 꺼내 놓는다. 이 가게를 물려받은 까닭을 처음으로 말한다.'] }] }, party: { tabs: [{ id: 'ties', label: '인연', icon: '💞', panel: 'bonds' }] } },
+  },
   calendar: {
     title: '한 해의 날 (calendar.marks의 새 칸)', roots: ['calendar'],
     rules: [

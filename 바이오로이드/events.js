@@ -79,14 +79,14 @@ function buildEvents({ people, lead, iga, openAt, goods }) {
           inject: '[연구원] 측정 제안을 거절했다 — 연구원은 명함만 남기고 돌아갔다. 식구들은 내심 마음을 놓은 눈치다.' },
       ] }),
     // ── 사람 ── 누구에게나. 그 사람만의 사건은 시트가 온 뒤 lead의 들꽃처럼 따로 더한다
-    ev('azki_gift', { when: `${lead.id}_in and ${lead.id}_int >= 30`,
+    ev('azki_gift', { when: `${lead.id}_in and (${lead.id}_bond > 0 or ${lead.id}_int >= 30)`,
       notify: `${iga(lead.name)} 밭 가장자리에서 꺾어 온 들꽃을 관리 사무실 책상에 놓아 두었다.`,
       effects: [one(lead, 'int', X.azki_gift.int)] }),
     ...people.flatMap((p) => [
       { ...ev('nightmare', { when: `${p.id}_in and ${p.id}_mood < ${X.nightmare.under}`,
         notify: `${iga(p.name)} 악몽에 잠을 설쳤다 — 눈가가 붉고, 매니저가 곁에 있는지 자꾸 돌아본다.`,
         effects: [one(p, 'cond', -X.nightmare.cond), one(p, 'int', X.nightmare.int)] }), id: `${p.id}_nightmare` },
-      { ...ev('catalog', { when: `${p.id}_in and ${p.id}_int >= ${X.catalog.from} and credits >= ${X.catalog.cost}`,
+      { ...ev('catalog', { when: `${p.id}_in and (${p.id}_bond > 0 or ${p.id}_int >= ${X.catalog.from}) and credits >= ${X.catalog.cost}`,
         notify: `${iga(p.name)} 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.`,
         effects: [], timeout: TIMEOUT, choices: [
           { label: `🎁 사 준다 (${X.catalog.cost}cr · ${p.name} 기분 +${X.catalog.mood})`, when: `credits >= ${X.catalog.cost}`, effects: [...cash(-X.catalog.cost, 'gift'), one(p, 'mood', X.catalog.mood)],

@@ -35,7 +35,7 @@ function buildPapers({ more = [], people, goods, book, incomes, outgoes, buyers,
         id: 'debt_free', look: 'cert', after: ['pay_principal', 'pay_big', 'pay_all'], when: 'debt <= 0', title: '완납 증명서', sub: `중앙신용청 · ${day}`,
         text: '섹터 7 정제소에 딸려 있던 빚', amount: '{debt_from_say}cr', more: '전액을 마지막 한 푼까지 갚았음을 증명한다.', sign: '중앙신용청 출납관', seal: '채무 말소', stamp: [{ text: '완납' }],
         old: { title: '차용증', text: `섹터 7 정제소를 넘겨받는 이는 아래의 빚을 함께 떠안${rentSay('으며, 다 갚을 때까지 매주 일요일에 이자를 낸다', '는다. 이자는 받지 않는다')}.`, amount: '금 {debt_from_say}cr', more: '담보 — 정제소 건물과 설비 일체', sign: '채권자 중앙신용청' },
-        photo: { note: '이제 여기는 우리 공장', bg: 'bg.lounge', people: people.filter((p) => p.eyes).map((p) => { const [no, [x, y]] = Object.entries(p.eyes).at(-1); return { img: `${p.key}.${p.outfit}.smile.${no}`, x, y, when: `${p.id}_in`, by: `${p.id}_int` }; }) },
+        photo: { note: '이제 여기는 우리 공장', bg: 'bg.lounge', people: people.filter((p) => p.eyes).map((p) => { const [no, [x, y]] = Object.entries(p.eyes).at(-1); return { img: `${p.key}.${p.outfit}.smile.${no}`, x, y, when: `${p.id}_in`, by: `${p.id}_bond * 1000 + ${p.id}_int` }; }) },
       },
       ...more,   // 일력 · 상장 · 한 해 결산 — days.js
     ],

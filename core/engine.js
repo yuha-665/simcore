@@ -25,6 +25,7 @@ const msgrMod = require('./messenger'); // 메신저 (v1.2.0) — 옵트인
 const streamMod = require('./stream'); // 라이브 방송 (v1.42.0) — 옵트인
 const achMod = require('./achieve');   // 업적 (v1.63.0)
 const paperMod = require('./papers');  // 결과 종이 (v1.64.0)
+const bondMod = require('./bond');     // 관계 단계 (v1.67.0)
 const questMod = require('./quest');    // 의뢰판 (v1.7.9) — 옵트인
 const vnMod = require('./vn');          // VN 무대 (v1.29.0) — 장소가 바뀐 자리(move_at)만 엔진 몫, 옵트인
 const mapMod = require('./map');        // 지도 (v1.23.0) — 들른 곳 기록, 옵트인
@@ -250,6 +251,7 @@ function reconcileState(schema, state) {
   streamMod.ensureStream(schema, state); // 라이브 방송 (v1.42.0) — 켠 봇만
   achMod.ensureAch(schema, state); // 업적 (v1.63.0) — 켠 봇만
   paperMod.ensurePapers(schema, state); // 결과 종이 (v1.64.0) — 켠 봇만
+  bondMod.ensureBonds(schema, state); // 관계 단계 (v1.67.0) — 켠 봇만
   const m = (state.meta = state.meta || {});
   m.turn = m.turn ?? 0;
   m.setupDone = m.setupDone ?? false;
@@ -566,6 +568,7 @@ function makeLookup(schema, vars) {
       if (m) return crewToday(m);
     }
     if (schema.calendar && calendarMod.DAY_NAMES.includes(name) && !derivedOf(name)) { const v = dayVal(name); if (v !== undefined) return v; }
+    if (schema.bonds && typeof name === 'string' && name.startsWith('bond_') && !derivedOf(name)) { const v = bondMod.lookName(schema, vars, lookup, name); if (v !== undefined) return v; }   // 관계 단계 (v1.67.0)
     const d = derivedOf(name);
     if (!d) return undefined;
     if (name in memo) return memo[name];
@@ -1538,6 +1541,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   }
   for (const inj of injects) lines.push(inj);
   if (feat) lines.push(feat);   // 큰일을 이뤘다 — 인물이 알아챈다
+  if (state.bonds && !isSetupPending(schema, state)) for (const l of [state.meta.ffRan?.days > 0 ? '' : bondMod.beginScene(schema, state, rt), bondMod.tieLines(schema, state, rt, lookup)]) if (l) lines.push(l);   // 관계 단계 (v1.67.0) — 둘만의 장면 · 지금 사이. ⏩로 며칠을 넘긴 답에서는 걸어 둔 채 다음 답으로 미룬다
 
   // 3.3 강제 갈림길 안내 (v1.8.0) — 시스템이 대신 정한 턴에만. 유저 원문은 어댑터가 대체문으로 바꾼다
   if (forcedChoice && ps.forcedChoiceGuide !== false) {
@@ -1978,7 +1982,9 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
       const lossCap = allow.maxLoss ?? allow.maxDelta;
       if (delta > 0 && gainCap != null) delta = Math.min(gainCap, delta);
       if (delta < 0 && lossCap != null) delta = Math.max(-lossCap, delta);
+      if (delta > 0 && state.bonds) { delta = Math.min(delta, bondMod.room(schema, state, id)); if (!(delta > 0)) continue; }   // 관계 단계 (v1.67.0) — 하루 상한
       to = coerce(def, from + delta);
+      if (state.bonds && to > from) bondMod.noteGain(schema, state, id, to - from);
     } else if (def.type === 'text') {
       if (typeof proposed === 'object') { rejected.push({ id, why: `글이 아님(${short(proposed)})` }); continue; }
       const cap = allow.maxLength ?? def.maxLength ?? DEFAULT_TEXT_MAXLEN;
@@ -2398,6 +2404,9 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
     const T = state.meta.turn;
     sheetMod.addNotes(state, sheetNotes, T, Object.keys(state.sheets.seen || {}).filter((id) => state.sheets.seen[id] === T));
   }
+
+  // 8.945 관계 단계 (v1.67.0) — 둘만의 장면이 끝났다. 단계를 올리고 카드를 마지막 쪽에. 업적보다 먼저(업적이 새 단계를 읽는다)
+  if (state.bonds && !isSetupPending(schema, state)) { const card = bondMod.endScene(schema, state, changeLog); if (card && state.papers) state.papers.now = [...state.papers.now, { ...card, p: 1 }].slice(-paperMod.CAPS.NOW); }
 
   // 8.946 업적 (v1.63.0) — 되감기보다 먼저. 되감기면 변수가 되돌아가 「처음 쓰러졌다」 같은 것을 못 본다. 이번 글의 마지막 쪽에 뜬다
   for (const a of earn(schema, state, 'out', changeLog)) firedEvents.push(`ach:${a.id}`);
@@ -3045,7 +3054,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     const cur = JSON.stringify(state.vars[a.id]);
     const desc = v.desc ? ` — ${v.desc}` : '';
     if (v.type === 'int' || v.type === 'float') {
-      const gainCap = a.maxGain ?? a.maxDelta;
+      const today = state.bonds ? bondMod.room(schema, state, a.id) : Infinity;   // 관계 단계 (v1.67.0) — 오늘 남은 몫
+      const gainCap = today === Infinity ? a.maxGain ?? a.maxDelta : Math.min(today, a.maxGain ?? a.maxDelta ?? today);
       const lossCap = a.maxLoss ?? a.maxDelta;
       const capDesc = (gainCap != null || lossCap != null)
         ? `증가 최대 +${gainCap ?? '무제한'}, 감소 최대 -${lossCap ?? '무제한'}`

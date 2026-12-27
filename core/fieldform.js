@@ -36,6 +36,8 @@ const SEEDS = {
   'achievements.item': (s, l) => ({ id: freeId(l.map((x) => x?.id), 'ach'), name: '새 업적', tier: 'bronze', ...(l.at(-1)?.group ? { group: l.at(-1).group } : {}), when: 'false' }),
   'achievements.reward': () => ({ tier: 'gold', effects: [] }),
   'papers.item': (s, l) => ({ id: freeId(l.map((x) => x?.id), 'paper'), look: 'receipt', title: '새 종이', ...(s.actions?.[0]?.id ? { after: [s.actions[0].id] } : { when: 'false' }) }),
+  'bonds.stage': () => ({ name: '새 단계' }),
+  'bonds.person': (s, l) => ({ id: freeId(l.map((x) => x?.id), 'who'), name: `새 사람 ${l.length + 1}`, value: '', stage: '' }),
   'papers.row': () => ({ label: '항목', value: '0' }),
   'papers.bar': () => ({ label: '이번', have: '0' }),
   'papers.word': () => ({ text: '확인' }),

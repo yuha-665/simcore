@@ -29,8 +29,9 @@ const comma = (s) => s.replace(/(?<![\d.])\d{4,}/g, (m) => m.replace(/\B(?=(\d{3
 
 /** 설정 — 꺼져 있거나 쓸 종이가 없으면 null */
 function paperConfig(schema) {
-  const s = schema?.papers;
-  if (!isObj(s) || s.on !== true || !Array.isArray(s.items)) return null;
+  // 관계 단계(bond.js, v1.67.0)의 카드도 이 통로로 나간다 — 종이를 안 켠 봇이면 종이 없이 통로만 연다
+  const tie = isObj(schema?.bonds) && schema.bonds.on === true, s = isObj(schema?.papers) && schema.papers.on === true && Array.isArray(schema.papers.items) ? schema.papers : tie ? { items: [] } : null;
+  if (!s) return null;
   const seen = new Set(), items = [];
   for (const x of s.items) {
     if (!isObj(x) || !filled(x.id) || seen.has(x.id)) continue;
@@ -39,7 +40,7 @@ function paperConfig(schema) {
     seen.add(x.id);
     items.push({ ...x, after, look: LOOKS.includes(x.look) ? x.look : 'receipt' });
   }
-  return items.length ? { maker: filled(s.maker) ? s.maker.trim() : filled(schema.meta?.name) ? schema.meta.name.trim() : '', sound: s.sound !== false, items } : null;
+  return items.length || tie ? { maker: filled(s.maker) ? s.maker.trim() : filled(schema.meta?.name) ? schema.meta.name.trim() : '', sound: s.sound !== false && !(tie && s !== schema.papers && schema.bonds.sound === false), items } : null;
 }
 
 /** 켠 봇에만 자리를 만든다 */

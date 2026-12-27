@@ -2591,6 +2591,15 @@
       "quiet": "not a_in"
     },
     {
+      "id": "a_bond",
+      "label": "아즈키 단계",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 4,
+      "quiet": true
+    },
+    {
       "id": "a_care",
       "label": "아즈키 오늘 돌봄",
       "type": "int",
@@ -2855,6 +2864,15 @@
       "max": 100,
       "desc": "매니저와 카나타의 친밀도 — 다정한 대화·돌봄·관계 장면이면 +1~3, 무시·거친 대우면 −1~5. 변화가 없으면 적지 마라.",
       "quiet": "not b_in"
+    },
+    {
+      "id": "b_bond",
+      "label": "카나타 단계",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 4,
+      "quiet": true
     },
     {
       "id": "b_care",
@@ -3123,6 +3141,15 @@
       "quiet": "not c_in"
     },
     {
+      "id": "c_bond",
+      "label": "아쿠아 단계",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 4,
+      "quiet": true
+    },
+    {
       "id": "c_care",
       "label": "아쿠아 오늘 돌봄",
       "type": "int",
@@ -3387,6 +3414,15 @@
       "max": 100,
       "desc": "매니저와 초텐쨩의 친밀도 — 다정한 대화·돌봄·관계 장면이면 +1~3, 무시·거친 대우면 −1~5. 변화가 없으면 적지 마라.",
       "quiet": "not d_in"
+    },
+    {
+      "id": "d_bond",
+      "label": "초텐쨩 단계",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 4,
+      "quiet": true
     },
     {
       "id": "d_care",
@@ -3655,6 +3691,15 @@
       "quiet": "not e_in"
     },
     {
+      "id": "e_bond",
+      "label": "슈엔 단계",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 4,
+      "quiet": true
+    },
+    {
       "id": "e_care",
       "label": "슈엔 오늘 돌봄",
       "type": "int",
@@ -3919,6 +3964,15 @@
       "max": 100,
       "desc": "매니저와 푸리나의 친밀도 — 다정한 대화·돌봄·관계 장면이면 +1~3, 무시·거친 대우면 −1~5. 변화가 없으면 적지 마라.",
       "quiet": "not f_in"
+    },
+    {
+      "id": "f_bond",
+      "label": "푸리나 단계",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 4,
+      "quiet": true
     },
     {
       "id": "f_care",
@@ -4187,6 +4241,15 @@
       "quiet": "not g_in"
     },
     {
+      "id": "g_bond",
+      "label": "반디 단계",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 4,
+      "quiet": true
+    },
+    {
       "id": "g_care",
       "label": "반디 오늘 돌봄",
       "type": "int",
@@ -4451,6 +4514,15 @@
       "max": 100,
       "desc": "매니저와 카멜리아의 친밀도 — 다정한 대화·돌봄·관계 장면이면 +1~3, 무시·거친 대우면 −1~5. 변화가 없으면 적지 마라.",
       "quiet": "not h_in"
+    },
+    {
+      "id": "h_bond",
+      "label": "카멜리아 단계",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 4,
+      "quiet": true
     },
     {
       "id": "h_care",
@@ -6962,7 +7034,7 @@
     {
       "id": "gift_say",
       "label": "건네기",
-      "expr": "not gift_here ? \"아직 없는 식구다\" : (gift_have <= 0 ? \"가진 게 없다\" : (gift_done ? (gift_kind == \"간식\" ? (gift_all ? \"오늘 간식을 먹은 사람이 있다\" : \"오늘은 간식을 먹었다\") : \"용품은 한 사람이 한 주에 하나\") : (gift_mood > 0 ? \"기분 +\" + (gift_mood + (gift_like and gift_kind == \"간식\" ? 3 : 0)) * gift_mul : \"\") + (gift_mood > 0 and gift_cond > 0 ? \" · \" : \"\") + (gift_cond > 0 ? \"컨디션 +\" + (gift_cond + (gift_like ? 5 : 0)) * gift_mul : \"\") + (gift_fill > 0 ? \" · 포만 +\" + gift_fill : \"\") + (gift_like ? \" · 좋아하는 것!\" : \"\") + (gift_mul > 1 ? \" · \" + day_name + \"이라 두 배!\" : \"\")))"
+      "expr": "not gift_here ? \"아직 없는 식구다\" : (gift_have <= 0 ? \"가진 게 없다\" : (gift_done ? (gift_kind == \"간식\" ? (gift_all ? \"오늘 간식을 먹은 사람이 있다\" : \"오늘은 간식을 먹었다\") : \"용품은 한 사람이 한 주에 하나\") : (gift_mood > 0 ? \"기분 +\" + (gift_mood + (gift_like and gift_kind == \"간식\" ? 3 : 0)) * gift_mul : \"\") + (gift_mood > 0 and gift_cond > 0 ? \" · \" : \"\") + (gift_cond > 0 ? \"컨디션 +\" + (gift_cond + (gift_like ? 5 : 0)) * gift_mul : \"\") + (gift_fill > 0 ? \" · 포만 +\" + gift_fill : \"\") + (gift_like ? \" · 좋아하는 것! 친밀도도 오른다\" : \"\") + (gift_mul > 1 ? \" · \" + day_name + \"이라 두 배!\" : \"\")))"
     },
     {
       "id": "gift_obj",
@@ -7816,6 +7888,51 @@
       "id": "cast_items",
       "label": "시청자들이 보내 준 것",
       "expr": "(cast_goal > 0 ? \"전기담요\" : \"\") + (cast_goal > 1 ? \" · 보드게임 한 상자\" : \"\") + (cast_goal > 2 ? \" · 낡은 턴테이블\" : \"\") + (cast_goal > 3 ? \" · 창가 화분\" : \"\") + (cast_goal > 4 ? \" · 빈백 소파\" : \"\") + (cast_goal > 5 ? \" · 새 오븐\" : \"\") + (cast_goal > 6 ? \" · 필름 영사기\" : \"\") + (cast_goal > 7 ? \" · 천체 망원경\" : \"\")"
+    },
+    {
+      "id": "a_tie",
+      "label": "아즈키 사이",
+      "expr": "bond_a"
+    },
+    {
+      "id": "b_tie",
+      "label": "카나타 사이",
+      "expr": "bond_b"
+    },
+    {
+      "id": "c_tie",
+      "label": "아쿠아 사이",
+      "expr": "bond_c"
+    },
+    {
+      "id": "d_tie",
+      "label": "초텐쨩 사이",
+      "expr": "bond_d"
+    },
+    {
+      "id": "e_tie",
+      "label": "슈엔 사이",
+      "expr": "bond_e"
+    },
+    {
+      "id": "f_tie",
+      "label": "푸리나 사이",
+      "expr": "bond_f"
+    },
+    {
+      "id": "g_tie",
+      "label": "반디 사이",
+      "expr": "bond_g"
+    },
+    {
+      "id": "h_tie",
+      "label": "카멜리아 사이",
+      "expr": "bond_h"
+    },
+    {
+      "id": "tie_n",
+      "label": "할 이야기가 있는 사람 수",
+      "expr": "(a_in and a_int >= 100 and a_bond < 4 ? 1 : 0) + (b_in and b_int >= 100 and b_bond < 4 ? 1 : 0) + (c_in and c_int >= 100 and c_bond < 4 ? 1 : 0) + (d_in and d_int >= 100 and d_bond < 4 ? 1 : 0) + (e_in and e_int >= 100 and e_bond < 4 ? 1 : 0) + (f_in and f_int >= 100 and f_bond < 4 ? 1 : 0) + (g_in and g_int >= 100 and g_bond < 4 ? 1 : 0) + (h_in and h_int >= 100 and h_bond < 4 ? 1 : 0)"
     }
   ],
   "schedule": {
@@ -10178,6 +10295,10 @@
           "expr": "(a_in and (gift_all or gift_who == \"아즈키\")) ? clamp(a_sat + gift_fill, 0, 100) : a_sat"
         },
         {
+          "set": "a_int",
+          "expr": "(a_in and (gift_all or gift_who == \"아즈키\")) ? min(a_int + ((gift_what == \"푸딩\" ? 1 : 0) + (gift_what == \"마사지 젤\" ? 3 : 0)) * (a_bday ? 2 : 1) + (a_bday ? 5 : 0), 100) : a_int"
+        },
+        {
           "set": "a_choco",
           "expr": "a_choco or (day_id == \"choco\" and gift_what == \"초콜릿\" and (a_in and (gift_all or gift_who == \"아즈키\")))"
         },
@@ -10200,6 +10321,10 @@
         {
           "set": "b_sat",
           "expr": "(b_in and (gift_all or gift_who == \"카나타\")) ? clamp(b_sat + gift_fill, 0, 100) : b_sat"
+        },
+        {
+          "set": "b_int",
+          "expr": "(b_in and (gift_all or gift_who == \"카나타\")) ? min(b_int + ((gift_what == \"과자\" ? 1 : 0) + (gift_what == \"성인잡지\" ? 3 : 0)) * (b_bday ? 2 : 1) + (b_bday ? 5 : 0), 100) : b_int"
         },
         {
           "set": "b_choco",
@@ -10226,6 +10351,10 @@
           "expr": "(c_in and (gift_all or gift_who == \"아쿠아\")) ? clamp(c_sat + gift_fill, 0, 100) : c_sat"
         },
         {
+          "set": "c_int",
+          "expr": "(c_in and (gift_all or gift_who == \"아쿠아\")) ? min(c_int + ((gift_what == \"초콜릿\" ? 1 : 0) + (gift_what == \"1회용 용품\" ? 3 : 0)) * (c_bday ? 2 : 1) + (c_bday ? 5 : 0), 100) : c_int"
+        },
+        {
           "set": "c_choco",
           "expr": "c_choco or (day_id == \"choco\" and gift_what == \"초콜릿\" and (c_in and (gift_all or gift_who == \"아쿠아\")))"
         },
@@ -10248,6 +10377,10 @@
         {
           "set": "d_sat",
           "expr": "(d_in and (gift_all or gift_who == \"초텐쨩\")) ? clamp(d_sat + gift_fill, 0, 100) : d_sat"
+        },
+        {
+          "set": "d_int",
+          "expr": "(d_in and (gift_all or gift_who == \"초텐쨩\")) ? min(d_int + ((gift_what == \"젤리\" ? 1 : 0) + (gift_what == \"커플 세트\" ? 3 : 0)) * (d_bday ? 2 : 1) + (d_bday ? 5 : 0), 100) : d_int"
         },
         {
           "set": "d_choco",
@@ -10274,6 +10407,10 @@
           "expr": "(e_in and (gift_all or gift_who == \"슈엔\")) ? clamp(e_sat + gift_fill, 0, 100) : e_sat"
         },
         {
+          "set": "e_int",
+          "expr": "(e_in and (gift_all or gift_who == \"슈엔\")) ? min(e_int + ((gift_what == \"아이스크림\" ? 1 : 0) + (gift_what == \"성인 비디오\" ? 3 : 0)) * (e_bday ? 2 : 1) + (e_bday ? 5 : 0), 100) : e_int"
+        },
+        {
           "set": "e_choco",
           "expr": "e_choco or (day_id == \"choco\" and gift_what == \"초콜릿\" and (e_in and (gift_all or gift_who == \"슈엔\")))"
         },
@@ -10296,6 +10433,10 @@
         {
           "set": "f_sat",
           "expr": "(f_in and (gift_all or gift_who == \"푸리나\")) ? clamp(f_sat + gift_fill, 0, 100) : f_sat"
+        },
+        {
+          "set": "f_int",
+          "expr": "(f_in and (gift_all or gift_who == \"푸리나\")) ? min(f_int + ((gift_what == \"케이크\" ? 1 : 0) + (gift_what == \"아로마 캔들\" ? 3 : 0)) * (f_bday ? 2 : 1) + (f_bday ? 5 : 0), 100) : f_int"
         },
         {
           "set": "f_choco",
@@ -10322,6 +10463,10 @@
           "expr": "(g_in and (gift_all or gift_who == \"반디\")) ? clamp(g_sat + gift_fill, 0, 100) : g_sat"
         },
         {
+          "set": "g_int",
+          "expr": "(g_in and (gift_all or gift_who == \"반디\")) ? min(g_int + ((gift_what == \"케이크\" ? 1 : 0) + (gift_what == \"거품 입욕제\" ? 3 : 0)) * (g_bday ? 2 : 1) + (g_bday ? 5 : 0), 100) : g_int"
+        },
+        {
           "set": "g_choco",
           "expr": "g_choco or (day_id == \"choco\" and gift_what == \"초콜릿\" and (g_in and (gift_all or gift_who == \"반디\")))"
         },
@@ -10344,6 +10489,10 @@
         {
           "set": "h_sat",
           "expr": "(h_in and (gift_all or gift_who == \"카멜리아\")) ? clamp(h_sat + gift_fill, 0, 100) : h_sat"
+        },
+        {
+          "set": "h_int",
+          "expr": "(h_in and (gift_all or gift_who == \"카멜리아\")) ? min(h_int + ((gift_what == \"젤리\" ? 1 : 0) + (gift_what == \"커플 세트\" ? 3 : 0)) * (h_bday ? 2 : 1) + (h_bday ? 5 : 0), 100) : h_int"
         },
         {
           "set": "h_choco",
@@ -13291,6 +13440,242 @@
       ]
     }
   ],
+  "bonds": {
+    "on": true,
+    "label": "인연",
+    "icon": "💞",
+    "top": 100,
+    "perDay": 5,
+    "guide": "지금 매니저와의 사이다. 말투와 거리를 여기에 맞춘다. 단계 이름과 숫자는 이야기에 쓰지 않고, 아직 먼 사람을 서둘러 가깝게 그리지 않는다.",
+    "scene": "하루 일을 마치고 둘만 남은 자리에서, {name}에게 그동안 못 한 이야기가 있다.",
+    "stages": [
+      {
+        "name": "낯섦",
+        "note": "일로 만난 사이",
+        "manner": "일 이야기가 먼저다. 묻는 말에 답하고 제 이야기는 아낀다",
+        "first": 1
+      },
+      {
+        "name": "친숙",
+        "note": "농담하고 먼저 말을 건다",
+        "opens": "먼저 오는 톡이 늘어난다",
+        "manner": "농담이 섞이고 일이 아닌 이야기를 먼저 꺼낸다",
+        "first": 2
+      },
+      {
+        "name": "친애",
+        "note": "챙겨 주고 응석도 부린다",
+        "manner": "끼니와 잠을 챙기고, 힘든 날에는 힘들다고 말한다",
+        "first": 2.5
+      },
+      {
+        "name": "연모",
+        "note": "둘만 있으면 달라진다",
+        "manner": "눈이 마주치면 말이 늦어지고, 곁에 있을 핑계를 만든다",
+        "first": 3
+      },
+      {
+        "name": "상애",
+        "note": "서로 마음을 안다",
+        "manner": "숨기지 않고 다정하다. 앞날을 함께 이야기한다",
+        "first": 3
+      }
+    ],
+    "people": [
+      {
+        "id": "a",
+        "name": "아즈키",
+        "value": "a_int",
+        "stage": "a_bond",
+        "when": "a_in",
+        "ready": "not a_tank and a_down == 0",
+        "img": "azki.nude.smile.3",
+        "x": 50,
+        "y": 19.2,
+        "manners": [
+          "업무 보고처럼 또박또박한 존댓말. 묻는 말에만 답하고 장부를 사이에 둔다",
+          "존댓말은 그대로지만 카탈로그에서 본 것을 먼저 이야기하고, 가끔 작게 웃는다",
+          "매니저의 끼니와 잠을 장부 적듯 챙긴다. 힘든 날엔 괜찮다는 말 대신 조금 지쳤다고 말한다",
+          "보고를 핑계로 자주 찾아온다. 눈이 마주치면 말이 한 박자 늦고, 매니저가 한 말을 글자까지 기억한다",
+          "존댓말 속에 숨김이 없다. 앞날을 우리라고 말하고 먼저 손을 잡는다"
+        ],
+        "scenes": [
+          "장부 정리를 마친 아즈키가 카탈로그의 접힌 쪽을 펴 보이며, 그림 속 바다가 정말 그렇게 넓은지 묻는다. 일이 아닌 것을 묻기는 처음이다.",
+          "아즈키가 제 실수로 틀린 장부 한 줄을 들고 와 사과한다. 혼나는 대신 같이 고치게 되자, 혼자 다 잘해야 하는 줄 알았다고 털어놓는다.",
+          "아즈키가 장부 맨 뒷장에 적어 둔 것을 들킨다. 숫자가 아니라 매니저가 웃은 날의 날짜들이다. 덮지도 못하고 귀까지 붉어진 채 서 있는다.",
+          "아즈키가 새 장부의 첫 장을 내민다. 이름 칸이 둘이고 하나는 비어 있다. 거기에 매니저의 이름을 적어 달라고, 떨리는 목소리로 끝까지 말한다."
+        ]
+      },
+      {
+        "id": "b",
+        "name": "카나타",
+        "value": "b_int",
+        "stage": "b_bond",
+        "when": "b_in",
+        "ready": "not b_tank and b_down == 0",
+        "img": "kanata.nude.smile.3",
+        "x": 52.3,
+        "y": 22.9,
+        "manners": [
+          "밝게 떠들지만 제 이야기가 나오면 농담으로 넘긴다. 무거운 짐은 끝까지 혼자 든다",
+          "속사포로 하루를 보고하고, 놀리면 그 자리에서 조목조목 따진다",
+          "콧노래를 들려준다. 혼자 못 하겠는 일은 도와 달라고 말하기 시작한다",
+          "평소처럼 떠들다 매니저가 가까이 오면 말이 뚝 끊긴다. 손에 든 것이 있으면 꼭 하나 부순다",
+          "둘만 있으면 목소리가 낮고 또렷하다. 좋아한다는 말을 돌려 하지 않고, 등 뒤는 제가 지킨다고 한다"
+        ],
+        "scenes": [
+          "카나타가 부러뜨린 밸브 손잡이를 등 뒤에 숨기고 온다. 변명을 쏟아 내다 제풀에 웃고, 힘이 세서 사람들이 겁낼까 봐 늘 조심한다고 말한다.",
+          "환풍기 옆 통로에서 혼자 노래를 맞춰 보던 카나타를 매니저가 듣게 된다. 도망가려다 돌아와, 끝까지 들어 달라며 처음부터 다시 부른다.",
+          "무리해서 짐을 나르던 카나타가 주저앉는다. 괜찮다고 세 번 우기다가 네 번째에 목소리가 작아지고, 기대도 되느냐고 묻는다.",
+          "카나타가 매니저를 통로 꼭대기로 데려가 새로 만든 노래를 부른다. 마지막 소절에서 숨을 고르고, 이 노래가 누구 이야기인지 똑바로 보며 말한다."
+        ]
+      },
+      {
+        "id": "c",
+        "name": "아쿠아",
+        "value": "c_int",
+        "stage": "c_bond",
+        "when": "c_in",
+        "ready": "not c_tank and c_down == 0",
+        "img": "aqua.nude.smile.3",
+        "x": 49.2,
+        "y": 21,
+        "manners": [
+          "잘난 척하며 이것저것 시키고, 안 통하면 바로 울먹이며 매달린다",
+          "매니저 옆자리를 제 자리로 정해 놓고 칭찬을 대놓고 조른다",
+          "매니저가 지친 날엔 떼쓰기를 멈추고, 오늘은 그냥 놀아도 된다며 옆에 앉는다",
+          "큰소리가 반쯤에서 작아진다. 매니저가 다른 사람을 칭찬하면 뾰로통해져 소매를 붙든다",
+          "버림받을까 봐 묻지 않는다. 당연하다는 듯 기대고, 매니저를 제일 먼저 웃기려 한다"
+        ],
+        "scenes": [
+          "아쿠아가 용돈을 하루 만에 다 써 버렸다고 실토하러 온다. 큰소리로 시작해 울먹이며 끝나지만, 거짓말은 하나도 안 했다는 것만은 꼭 알아 달라고 한다.",
+          "늘 안고 자던 빈 병이 깨져 아쿠아가 조용하다. 병이 아까운 게 아니라 혼자 자는 게 무서웠다고 처음 말한다.",
+          "빚 걱정으로 지친 매니저에게 아쿠아가 아껴 둔 마지막 술을 나눠 따른다. 내일 일은 아무도 모르니 오늘은 웃으라며, 가장 자신 있는 재주를 보여 준다.",
+          "아쿠아가 제 물건을 전부 매니저의 방 앞에 쌓아 놓고 서 있다. 쫓겨나는 게 아니라 이번엔 제 발로 왔다고, 이제 안 간다고 말한다."
+        ]
+      },
+      {
+        "id": "d",
+        "name": "초텐쨩",
+        "value": "d_int",
+        "stage": "d_bond",
+        "when": "d_in",
+        "ready": "not d_tank and d_down == 0",
+        "img": "kangel.nude.smile.3",
+        "x": 50,
+        "y": 24.6,
+        "manners": [
+          "달콤한 인사와 거창한 선언으로 호감을 사려 하고, 속마음은 농담처럼 흘린다",
+          "꾸민 말과 본심이 반반이다. 간식과 칭찬을 뻔뻔하게 흥정한다",
+          "둘만 있으면 꾸밈이 줄고 게으른 맨얼굴로 뒹군다. 매니저의 반응을 오래 살핀다",
+          "장난처럼 좋아한다고 해 놓고 대답을 기다리는 눈이 진지하다. 답이 늦으면 금세 불안해한다",
+          "꾸미지 않은 말이 먼저 나온다. 불안하면 불안하다고, 곁에 있어 달라고 그대로 말한다"
+        ],
+        "scenes": [
+          "초텐쨩이 준비한 인사말을 하다 막혀 종이를 버린다. 잘 보이려고 연습했는데 매니저는 안 속는 것 같다고, 솔직한 목소리로 말한다.",
+          "초텐쨩이 온종일 방에서 안 나온다. 찾아가 보니 오늘은 반짝이는 척할 힘이 없다며, 이런 꼴이어도 되느냐고 이불 속에서 묻는다.",
+          "매니저의 답이 늦은 날, 초텐쨩이 비꼬다가 스스로 말을 멈춘다. 떠날까 봐 먼저 밀어낸 거라고, 농담으로 덮지 않고 말한다.",
+          "초텐쨩이 리본을 전부 풀고 온다. 초텐쨩이 아닌 그냥 나를 좋아해 줄 수 있느냐고, 덧붙이는 농담 없이 묻는다."
+        ]
+      },
+      {
+        "id": "e",
+        "name": "슈엔",
+        "value": "e_int",
+        "stage": "e_bond",
+        "when": "e_in",
+        "ready": "not e_tank and e_down == 0",
+        "img": "syuen.nude.smile.3",
+        "x": 51.5,
+        "y": 22.9,
+        "manners": [
+          "명령조로 몰아붙이고 매니저의 일 처리를 하나하나 트집 잡는다",
+          "트집 끝에 제대로 된 답을 알려 준다. 설비 이야기가 나오면 눈을 빛내며 길어진다",
+          "고맙다는 말에 말문이 막혀 딴청을 부린다. 매니저 몫의 일을 몰래 끝내 놓는다",
+          "제 것을 건드리지 말라며 매니저 편을 든다. 속마음을 들킬 때마다 목소리만 커진다",
+          "여전히 툴툴대지만 손은 먼저 내민다. 둘만 있을 때는 잘못했다는 말을 할 줄 안다"
+        ],
+        "scenes": [
+          "슈엔이 고장 난 펌프 앞에 매니저를 불러 세우고 한 시간을 설명한다. 다 고친 뒤, 끝까지 들은 사람은 처음이라는 말을 흘린다.",
+          "슈엔이 영웅이 나오는 낡은 영상을 보다 들킨다. 화면 점검이라고 우기다가 마지막 화를 같이 보자고 한다. 결말을 이미 아는 눈치다.",
+          "슈엔의 계산이 틀려 설비가 멈춘다. 남 탓을 하던 말이 도중에 끊기고, 이번엔 자기 잘못이라고 아주 작게 말한다. 가 버리지 말라는 말은 더 작다.",
+          "슈엔이 정제소 배관도를 펼친다. 가장 안쪽 방에 두 사람의 이름이 적혀 있다. 내 설계는 틀린 적이 없다며, 고칠 데가 있으면 지금 말하라고 한다."
+        ]
+      },
+      {
+        "id": "f",
+        "name": "푸리나",
+        "value": "f_int",
+        "stage": "f_bond",
+        "when": "f_in",
+        "ready": "not f_tank and f_down == 0",
+        "img": "furina.nude.smile.3",
+        "x": 51.5,
+        "y": 22.9,
+        "manners": [
+          "늘 무대 위에 있다. 매니저를 관객이라 부르고, 들킨 실수는 대본이라고 우긴다",
+          "연기하는 사이사이 배고프다 같은 솔직한 말이 샌다. 매니저를 상대역으로 끼워 준다",
+          "둘이 있으면 목소리를 낮추고 피곤하다고 말한다. 금세 부끄러워하며 작은 허풍으로 덮는다",
+          "대사가 자꾸 꼬인다. 박수보다 매니저의 표정을 먼저 찾는다",
+          "연기를 내려놓은 말투가 보통이 된다. 기대를 저버릴까 무섭다는 말도 숨기지 않고 곁에서 쉰다"
+        ],
+        "scenes": [
+          "푸리나가 휴게실을 무대 삼아 한 막을 올리다 배에서 소리가 난다. 대본이라고 우기던 끝에 웃음이 터지고, 마카로니를 좋아한다는 소박한 이야기를 한다.",
+          "푸리나가 관객 없는 무대에서 대사를 맞추고 있다. 매니저를 보고 놀라 숨기려다, 혼자 연습하는 모습은 아무에게도 보인 적이 없다고 말한다.",
+          "일이 몰린 날이 지나고, 푸리나가 쓰고 있던 웃음을 천천히 내려놓는다. 모두의 기대가 무거웠다고, 꾸미지 않은 목소리로 오래 이야기한다.",
+          "푸리나가 대본이 없는 막을 올리겠다고 한다. 조명도 관객도 없이 매니저 앞에 서서, 외운 말이 아닌 제 말로 마음을 전한다."
+        ]
+      },
+      {
+        "id": "g",
+        "name": "반디",
+        "value": "g_int",
+        "stage": "g_bond",
+        "when": "g_in",
+        "ready": "not g_tank and g_down == 0",
+        "img": "firefly.nude.smile.3",
+        "x": 49.7,
+        "y": 20.8,
+        "manners": [
+          "조심스럽고 상냥하다. 존댓말과 반말이 섞이고, 폐가 될까 먼저 사과한다",
+          "따뜻한 반말로 하늘과 간식 이야기를 먼저 꺼낸다. 기쁘면 기쁘다고 그대로 말한다",
+          "평범한 하루를 같이 보내자고 청한다. 말 못 할 것이 있으면 숨기지 않고 미안하다고 한다",
+          "칭찬에 오래 붉어진다. 매니저와 한 작은 약속을 빠짐없이 세고 있다",
+          "조용하고 단단하다. 앞으로의 날을 하나씩 함께 고르고, 먼저 곁으로 온다"
+        ],
+        "scenes": [
+          "반디가 롤케이크 한 조각을 반으로 나눠 들고 온다. 존댓말이 어색하게 풀리고, 이런 평범한 시간이 오래 해 보고 싶던 일이라고 말한다.",
+          "반디가 매니저를 마당으로 불러 하늘을 보자고 한다. 별것 아닌 이야기를 하다가, 떨어져 있어도 같은 하늘을 본다고 생각하면 안심이 된다고 한다.",
+          "반디가 하고 싶은 일을 적은 종이를 보여 준다. 산책, 시장, 첫눈. 줄마다 매니저와 함께라고 적혀 있고, 그걸 깜빡했다는 듯 얼굴을 가린다.",
+          "반디가 정해진 대로가 아니라 스스로 고르며 살고 싶다고 말한다. 고른 것이 무엇인지, 물러서지 않는 눈으로 매니저를 보며 말한다."
+        ]
+      },
+      {
+        "id": "h",
+        "name": "카멜리아",
+        "value": "h_int",
+        "stage": "h_bond",
+        "when": "h_in",
+        "ready": "not h_tank and h_down == 0",
+        "img": "camellya.nude.smile.3",
+        "x": 53.2,
+        "y": 23.7,
+        "manners": [
+          "거리낌 없이 다가와 놀리지만 눈은 심심하다. 재미없으면 말없이 가 버린다",
+          "놀래 주러 일부러 찾아온다. 매니저의 솔직한 대답에 소리 내어 웃는다",
+          "매니저가 지치면 장난을 거두고 조용히 옆에 눕는다. 아픈 데를 들키면 웃으며 말을 돌린다",
+          "매니저 주위를 떠나지 않는다. 다른 사람과 오래 있으면 웃는 얼굴로 끼어든다",
+          "나른하고 솔직하다. 네가 내 것이듯 나도 네 것이라고 태연히 말하고, 매니저가 고르는 길은 막지 않는다"
+        ],
+        "scenes": [
+          "카멜리아가 몰래 다가와 놀래 주려다 먼저 들킨다. 처음 있는 일이라며 눈을 빛내고, 질문 하나에 핑계 없이 답해 달라고 한다.",
+          "볕 드는 자리에서 자던 카멜리아가 매니저에게 옆자리를 내준다. 지루한 게 제일 싫은데 너랑 가만히 있는 건 안 지루하다고, 이상하다는 듯 말한다.",
+          "카멜리아가 손을 다친 것을 웃으며 숨기다 들킨다. 말을 돌리던 웃음이 멎고, 약한 데를 보이기 싫었지만 네가 알아챈 건 싫지 않다고 한다.",
+          "카멜리아가 머리의 검은 꽃을 떼어 매니저의 손에 올려놓는다. 놓아줄 생각은 없다고, 대신 어디로 가든 따라가겠다고 속삭이듯 말한다."
+        ]
+      }
+    ]
+  },
   "stream": {
     "on": true,
     "when": "cast_on",
@@ -13775,23 +14160,43 @@
         "tell": "배양조에서 또 한 사람이 깨어나 식구가 여덟이 됐다. 방마다 불이 켜졌다"
       },
       {
+        "id": "first_tie",
+        "name": "둘만의 이야기",
+        "desc": "한 사람과 둘만의 장면을 처음 보냈다",
+        "icon": "🫖",
+        "tier": "bronze",
+        "group": "식구",
+        "when": "(a_in and a_bond >= 1) or (b_in and b_bond >= 1) or (c_in and c_bond >= 1) or (d_in and d_bond >= 1) or (e_in and e_bond >= 1) or (f_in and f_bond >= 1) or (g_in and g_bond >= 1) or (h_in and h_bond >= 1)"
+      },
+      {
         "id": "close_one",
         "name": "마음을 연 사람",
-        "desc": "한 사람과 친밀도 100",
+        "desc": "한 사람과 친애가 됐다",
         "icon": "💗",
         "tier": "silver",
         "group": "식구",
-        "have": "max((a_in ? a_int : 0), (b_in ? b_int : 0), (c_in ? c_int : 0), (d_in ? d_int : 0), (e_in ? e_int : 0), (f_in ? f_int : 0), (g_in ? g_int : 0), (h_in ? h_int : 0))",
-        "need": "100"
+        "have": "max((a_in ? a_bond : 0), (b_in ? b_bond : 0), (c_in ? c_bond : 0), (d_in ? d_bond : 0), (e_in ? e_bond : 0), (f_in ? f_bond : 0), (g_in ? g_bond : 0), (h_in ? h_bond : 0))",
+        "need": "2"
+      },
+      {
+        "id": "true_tie",
+        "name": "서로의 대답",
+        "desc": "한 사람과 상애가 됐다",
+        "icon": "💞",
+        "tier": "gold",
+        "group": "식구",
+        "have": "max((a_in ? a_bond : 0), (b_in ? b_bond : 0), (c_in ? c_bond : 0), (d_in ? d_bond : 0), (e_in ? e_bond : 0), (f_in ? f_bond : 0), (g_in ? g_bond : 0), (h_in ? h_bond : 0))",
+        "need": "4",
+        "tell": "매니저와 한 사람이 서로의 마음을 확인했다. 말하지 않아도 식구들이 눈치챈다"
       },
       {
         "id": "close_all",
         "name": "모두의 이름",
-        "desc": "식구 여덟과 친밀도 100",
+        "desc": "식구 여덟과 모두 친애가 됐다",
         "icon": "👪",
         "tier": "top",
         "group": "식구",
-        "have": "(a_in and a_int >= 100 ? 1 : 0) + (b_in and b_int >= 100 ? 1 : 0) + (c_in and c_int >= 100 ? 1 : 0) + (d_in and d_int >= 100 ? 1 : 0) + (e_in and e_int >= 100 ? 1 : 0) + (f_in and f_int >= 100 ? 1 : 0) + (g_in and g_int >= 100 ? 1 : 0) + (h_in and h_int >= 100 ? 1 : 0)",
+        "have": "(a_in and a_bond >= 2 ? 1 : 0) + (b_in and b_bond >= 2 ? 1 : 0) + (c_in and c_bond >= 2 ? 1 : 0) + (d_in and d_bond >= 2 ? 1 : 0) + (e_in and e_bond >= 2 ? 1 : 0) + (f_in and f_bond >= 2 ? 1 : 0) + (g_in and g_bond >= 2 ? 1 : 0) + (h_in and h_bond >= 2 ? 1 : 0)",
         "need": "8",
         "tell": "식구 여덟이 매니저에게 마음을 다 열었다"
       },
@@ -14387,56 +14792,56 @@
               "x": 50,
               "y": 19.2,
               "when": "a_in",
-              "by": "a_int"
+              "by": "a_bond * 1000 + a_int"
             },
             {
               "img": "kanata.nude.smile.3",
               "x": 52.3,
               "y": 22.9,
               "when": "b_in",
-              "by": "b_int"
+              "by": "b_bond * 1000 + b_int"
             },
             {
               "img": "aqua.nude.smile.3",
               "x": 49.2,
               "y": 21,
               "when": "c_in",
-              "by": "c_int"
+              "by": "c_bond * 1000 + c_int"
             },
             {
               "img": "kangel.nude.smile.3",
               "x": 50,
               "y": 24.6,
               "when": "d_in",
-              "by": "d_int"
+              "by": "d_bond * 1000 + d_int"
             },
             {
               "img": "syuen.nude.smile.3",
               "x": 51.5,
               "y": 22.9,
               "when": "e_in",
-              "by": "e_int"
+              "by": "e_bond * 1000 + e_int"
             },
             {
               "img": "furina.nude.smile.3",
               "x": 51.5,
               "y": 22.9,
               "when": "f_in",
-              "by": "f_int"
+              "by": "f_bond * 1000 + f_int"
             },
             {
               "img": "firefly.nude.smile.3",
               "x": 49.7,
               "y": 20.8,
               "when": "g_in",
-              "by": "g_int"
+              "by": "g_bond * 1000 + g_int"
             },
             {
               "img": "camellya.nude.smile.3",
               "x": 53.2,
               "y": 23.7,
               "when": "h_in",
-              "by": "h_int"
+              "by": "h_bond * 1000 + h_int"
             }
           ]
         }
@@ -14682,6 +15087,18 @@
           "tone": "ok"
         },
         {
+          "when": "bond_ask != \"\"",
+          "text": "💞 다음 입력 — {bond_ask}, 둘만의 장면",
+          "tab": "bonds",
+          "tone": "ok"
+        },
+        {
+          "when": "bond_ready != \"\" and bond_ask == \"\"",
+          "text": "💞 {bond_ready} — 할 이야기가 있는 눈치다",
+          "tab": "bonds",
+          "tone": "ok"
+        },
+        {
           "when": "news != \"\"",
           "text": "📮 {news}",
           "tab": "market",
@@ -14871,6 +15288,14 @@
         "label": "메신저",
         "icon": "💬",
         "panel": "messenger"
+      },
+      {
+        "id": "bonds",
+        "label": "인연",
+        "icon": "💞",
+        "panel": "bonds",
+        "badge": "tie_n",
+        "sub": "{bond_ready != \"\" ? bond_ready + \" — 할 이야기가 있다\" : \"식구마다의 사이\"}"
       },
       {
         "id": "cast",
@@ -16074,7 +16499,7 @@
         "label": "게임 방법",
         "icon": "❓",
         "sub": "처음이면 여기부터",
-        "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><h4>🎯 목표</h4><p>정제소와 함께 떠안은 빚 {debt_from_say}cr를 갚는다. {rent_full == 0 ? \"이자는 없으니 서두르지 않아도 된다. \" : \"이자는 매주 일요일에 내고, 첫 이자는 5월 6일이다. \"}빚을 다 갚으면 정제소는 온전히 매니저의 것이 된다.</p></div><div class=\"sct-bd\"><h4>🌙 하루와 한 주</h4><p>이야기를 나누며 하루를 보내고, 끝낼 때 [🌙 하루 마감]을 누른 뒤 아무 말이나 보낸다. 그날의 생산과 소비가 정산되고 이튿날 아침이 된다. 월요일부터 토요일까지 만들고, 일요일은 팔고 준비하는 날이다.</p></div><div class=\"sct-bd\"><h4>⏩ 빨리 가기</h4><p>태블릿 [주간 배정]의 [빨리 가기]를 누르면 일요일 아침까지 한 번에 넘어간다. 대화가 없는 날은 기분이 안 오른다. 급한 일이 생기면 그날 멈춘다.</p></div><div class=\"sct-bd\"><h4>📊 상태창</h4><p>글 위의 창에 오늘 · 사람 · 창고 · 공장 · 마을 · 장부가 나온다. 컨디션이 60 아래로 내려가면 불량이 나고, 기분이 좋으면 비싼 상급이 잘 나온다. 포만이 60 아래면 덜 만든다.</p></div><div class=\"sct-bd\"><h4>📟 태블릿</h4><p>정제소 일은 모두 [📟 태블릿]에서 정한다. 홈 화면 왼쪽의 [오늘 할 일]을 위에서부터 하나씩 누르면 된다.</p></div><div class=\"sct-bd\"><h4>📅 담당과 쉬는 날</h4><p>[주간 배정]에서 누가 무엇을 만들지, 언제 쉴지 정한다. 일하면 하루에 컨디션이 10쯤 떨어지고 쉬면 20 오른다. 한 사람이면 이틀쯤 쉬는 것이 좋다.</p></div><div class=\"sct-bd\"><h4>🎖️ 생산품과 숙련도</h4><p>우유 · 꿀 · 술 · 식수 · 연료, 다섯 가지를 만든다. 자주 만든 것은 숙련도가 F에서 S까지 올라 비싼 등급이 잘 나온다. 소질이 있는 것은 1.5배 빨리 오른다.</p></div><div class=\"sct-bd\"><h4>🍳 식단과 밭</h4><p>[식단]에서 월요일부터 토요일까지 요리를 고른다. 재료마다 잘되는 일이 있다: 콩 → 우유 · 계란 → 꿀 · 사탕무 → 술 · 채소 → 식수 · 고기 → 연료. 재료는 [밭·목장]에 심은 것을 토요일마다 거둔다. 요리를 안 하는 날은 사료를 먹는다.</p></div><div class=\"sct-bd\"><h4>🚚 장터</h4><p>일요일마다 하역장에 트럭이 온다. [장터]에서 만든 것을 팔고 {rent_full == 0 ? \"\" : \"이자와 \"}공과금을 낸다. 시세는 {(difficulty == \"지옥\" ? \"일요일마다\" : \"달마다\")} 바뀌고, 납품 주문을 기한 안에 채우면 웃돈 {(difficulty == \"하드코어\" or difficulty == \"지옥\" ? \"120cr\" : \"150cr\")}부터 받는다.</p></div><div class=\"sct-bd\"><h4>📮 첫 납품</h4><p>첫 납품 주문은 시작할 때 고른 배합의 품목으로 온다. 4월 15일까지 모아 [장터]에서 [납품하기]를 누르면 값에 웃돈이 붙는다. 평일에도 보낼 수 있다. 그다음부터는 두 주마다 다른 품목을 주문한다.</p></div><div class=\"sct-bd\"><h4>📦 통신판매</h4><p>[상점]에서 사료 · 간식 · 용품을 시키면 이튿날 아침에 온다. 간식은 기분을, 용품은 컨디션을 올린다. 사람마다 좋아하는 물건이 있어 그것을 건네면 더 좋다.</p></div><div class=\"sct-bd\"><h4>💡 공과금</h4><p>수도 · 전기 · 연료비가 토요일 밤에 고지서로 나온다. 밀리면 밤마다 전력이 15씩 떨어지고, 40 아래로 내려가면 탱크가 식는다. 살림을 살 돈마저 없으면 [장터]에서 구제 대출을 받을 수 있다.</p></div><div class=\"sct-bd\"><h4>🧬 새 식구와 투자</h4><p>돈이 모이면 일요일에 투자한다. [배양조]에서 새 바이오로이드를 키우고({(difficulty == \"평화\" ? \"1,320cr\" : (difficulty == \"하드코어\" ? \"2,480cr\" : (difficulty == \"지옥\" ? \"3,300cr\" : \"1,650cr\")))} · 재료 8개 · 두 주), [시설]을 올리고, [밀브룩]에 투자해 매주 수익과 나들이 갈 곳을 늘린다.</p></div><div class=\"sct-bd\"><h4>📆 달력과 명절</h4><p>[달력]에 축제와 명절이 적혀 있다. 휴일은 한 해에 스무 날쯤이고 저절로 다 같이 쉰다. 한 해에 여섯 번, 큰 날 앞 일요일은 대목이다. 두세 주 전에 그날 쓸 품목으로 납품 주문이 오고, 기한까지 다 채우면 보너스가 두 배다. 오르는 시세를 노릴지 대목을 노릴지는 고르기 나름이다. 달력에서 날을 누르면 약속을 적거나 [내 생일]을 정할 수 있다.</p></div><div class=\"sct-bd\"><h4>💬 그 밖의 재미</h4><p>[메신저]로 식구와 거래처에 톡을 보내고, [방송]을 켜면 저녁에 시청자와 이야기한다. 후원은 그날 밤 들어온다. 쉬는 날에는 [나들이]로 밀브룩에 다녀온다. 친해질수록 마음을 연다.</p></div><div class=\"sct-bd\"><h4>🗓️ 첫날에 할 일</h4><p>4월 1일은 일요일이라 생산이 없다. ① [주간 배정]에서 담당과 쉬는 날 ② [식단]에서 요리 ③ [밭·목장]에서 심을 것을 정하고 [🌙 하루 마감]을 누르면 월요일부터 일이 시작된다.</p></div></div>"
+        "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><h4>🎯 목표</h4><p>정제소와 함께 떠안은 빚 {debt_from_say}cr를 갚는다. {rent_full == 0 ? \"이자는 없으니 서두르지 않아도 된다. \" : \"이자는 매주 일요일에 내고, 첫 이자는 5월 6일이다. \"}빚을 다 갚으면 정제소는 온전히 매니저의 것이 된다.</p></div><div class=\"sct-bd\"><h4>🌙 하루와 한 주</h4><p>이야기를 나누며 하루를 보내고, 끝낼 때 [🌙 하루 마감]을 누른 뒤 아무 말이나 보낸다. 그날의 생산과 소비가 정산되고 이튿날 아침이 된다. 월요일부터 토요일까지 만들고, 일요일은 팔고 준비하는 날이다.</p></div><div class=\"sct-bd\"><h4>⏩ 빨리 가기</h4><p>태블릿 [주간 배정]의 [빨리 가기]를 누르면 일요일 아침까지 한 번에 넘어간다. 대화가 없는 날은 기분이 안 오른다. 급한 일이 생기면 그날 멈춘다.</p></div><div class=\"sct-bd\"><h4>📊 상태창</h4><p>글 위의 창에 오늘 · 사람 · 창고 · 공장 · 마을 · 장부가 나온다. 컨디션이 60 아래로 내려가면 불량이 나고, 기분이 좋으면 비싼 상급이 잘 나온다. 포만이 60 아래면 덜 만든다.</p></div><div class=\"sct-bd\"><h4>📟 태블릿</h4><p>정제소 일은 모두 [📟 태블릿]에서 정한다. 홈 화면 왼쪽의 [오늘 할 일]을 위에서부터 하나씩 누르면 된다.</p></div><div class=\"sct-bd\"><h4>📅 담당과 쉬는 날</h4><p>[주간 배정]에서 누가 무엇을 만들지, 언제 쉴지 정한다. 일하면 하루에 컨디션이 10쯤 떨어지고 쉬면 20 오른다. 한 사람이면 이틀쯤 쉬는 것이 좋다.</p></div><div class=\"sct-bd\"><h4>🎖️ 생산품과 숙련도</h4><p>우유 · 꿀 · 술 · 식수 · 연료, 다섯 가지를 만든다. 자주 만든 것은 숙련도가 F에서 S까지 올라 비싼 등급이 잘 나온다. 소질이 있는 것은 1.5배 빨리 오른다.</p></div><div class=\"sct-bd\"><h4>🍳 식단과 밭</h4><p>[식단]에서 월요일부터 토요일까지 요리를 고른다. 재료마다 잘되는 일이 있다: 콩 → 우유 · 계란 → 꿀 · 사탕무 → 술 · 채소 → 식수 · 고기 → 연료. 재료는 [밭·목장]에 심은 것을 토요일마다 거둔다. 요리를 안 하는 날은 사료를 먹는다.</p></div><div class=\"sct-bd\"><h4>🚚 장터</h4><p>일요일마다 하역장에 트럭이 온다. [장터]에서 만든 것을 팔고 {rent_full == 0 ? \"\" : \"이자와 \"}공과금을 낸다. 시세는 {(difficulty == \"지옥\" ? \"일요일마다\" : \"달마다\")} 바뀌고, 납품 주문을 기한 안에 채우면 웃돈 {(difficulty == \"하드코어\" or difficulty == \"지옥\" ? \"120cr\" : \"150cr\")}부터 받는다.</p></div><div class=\"sct-bd\"><h4>📮 첫 납품</h4><p>첫 납품 주문은 시작할 때 고른 배합의 품목으로 온다. 4월 15일까지 모아 [장터]에서 [납품하기]를 누르면 값에 웃돈이 붙는다. 평일에도 보낼 수 있다. 그다음부터는 두 주마다 다른 품목을 주문한다.</p></div><div class=\"sct-bd\"><h4>📦 통신판매</h4><p>[상점]에서 사료 · 간식 · 용품을 시키면 이튿날 아침에 온다. 간식은 기분을, 용품은 컨디션을 올린다. 사람마다 좋아하는 물건이 있어 그것을 건네면 더 좋다.</p></div><div class=\"sct-bd\"><h4>💡 공과금</h4><p>수도 · 전기 · 연료비가 토요일 밤에 고지서로 나온다. 밀리면 밤마다 전력이 15씩 떨어지고, 40 아래로 내려가면 탱크가 식는다. 살림을 살 돈마저 없으면 [장터]에서 구제 대출을 받을 수 있다.</p></div><div class=\"sct-bd\"><h4>🧬 새 식구와 투자</h4><p>돈이 모이면 일요일에 투자한다. [배양조]에서 새 바이오로이드를 키우고({(difficulty == \"평화\" ? \"1,320cr\" : (difficulty == \"하드코어\" ? \"2,480cr\" : (difficulty == \"지옥\" ? \"3,300cr\" : \"1,650cr\")))} · 재료 8개 · 두 주), [시설]을 올리고, [밀브룩]에 투자해 매주 수익과 나들이 갈 곳을 늘린다.</p></div><div class=\"sct-bd\"><h4>📆 달력과 명절</h4><p>[달력]에 축제와 명절이 적혀 있다. 휴일은 한 해에 스무 날쯤이고 저절로 다 같이 쉰다. 한 해에 여섯 번, 큰 날 앞 일요일은 대목이다. 두세 주 전에 그날 쓸 품목으로 납품 주문이 오고, 기한까지 다 채우면 보너스가 두 배다. 오르는 시세를 노릴지 대목을 노릴지는 고르기 나름이다. 달력에서 날을 누르면 약속을 적거나 [내 생일]을 정할 수 있다.</p></div><div class=\"sct-bd\"><h4>💞 인연</h4><p>식구마다의 사이는 낯섦 · 친숙 · 친애 · 연모 · 상애, 다섯 단계다. 다정하게 이야기하고 좋아하는 것을 건네면 마음이 찬다. 대화로는 하루에 5까지 오른다. 가득 차면 그 사람이 톡으로 부른다. [인연]에서 [둘이 이야기하기]를 누르면 다음 입력이 둘만의 장면이 되고, 끝나면 다음 단계로 간다. 오른 단계는 내려가지 않는다.</p></div><div class=\"sct-bd\"><h4>💬 그 밖의 재미</h4><p>[메신저]로 식구와 거래처에 톡을 보내고, [방송]을 켜면 저녁에 시청자와 이야기한다. 후원은 그날 밤 들어온다. 쉬는 날에는 [나들이]로 밀브룩에 다녀온다.</p></div><div class=\"sct-bd\"><h4>🗓️ 첫날에 할 일</h4><p>4월 1일은 일요일이라 생산이 없다. ① [주간 배정]에서 담당과 쉬는 날 ② [식단]에서 요리 ③ [밭·목장]에서 심을 것을 정하고 [🌙 하루 마감]을 누르면 월요일부터 일이 시작된다.</p></div></div>"
       },
       {
         "id": "tank",
@@ -16691,12 +17116,13 @@
     "carry": "day",
     "firstChance": 0.04,
     "cooldown": 20,
+    "firstGap": 5,
     "guide": "정제소 벽마다 붙은 낡은 단말로 주고받는 톡이다. 한 통에 한두 문장, 그 사람 말투 그대로 — 이모티콘은 그 사람다울 때만. 매니저와 지금 같은 자리에 있는 사람은 먼저 톡을 보내지 않는다. 값 · 수량 · 날짜는 적힌 것만 쓰고, 거래나 약속을 새로 만들지 마라 — 사고파는 일은 톡이 아니라 장터에서 한다.",
     "context": "[지금] {date}({weekday}) {tod} · 날씨 {weather} {temp}°C · 매니저는 {location}에 있다",
     "people": {
       "아즈키": {
         "voice": "차분하고 성실하다. 공장 일과 장부를 꼼꼼히 챙기고 매니저에게 존댓말을 쓴다. 바깥세상(밀브룩, 통신판매 카탈로그)에 호기심이 많다.",
-        "now": "오늘 {a_now} · 컨디션 {a_cond} · 기분 {a_mood} · 포만 {a_sat} · 매니저와의 친밀도 {a_int} (모두 100 만점) · 오늘 식탁 {dish_today}",
+        "now": "오늘 {a_now} · 컨디션 {a_cond} · 기분 {a_mood} · 포만 {a_sat} (모두 100 만점) · 오늘 식탁 {dish_today}",
         "status": "{a_now} · 컨디션 {a_cond} · 기분 {a_mood}",
         "away": {
           "when": "a_tank",
@@ -16711,7 +17137,7 @@
       },
       "카나타": {
         "voice": "Bright, crisp boyish-angel tone (\"boku\"-like energy) that explodes into breathless machine-gun talk the second she gets worked up; sharp reflexive pushback (\"No way that makes sense!\", \"That's totally weird!\"); switches cleanly from loud comedic panic to quiet, steady, resonant composure when dead serious",
-        "now": "오늘 {b_now} · 컨디션 {b_cond} · 기분 {b_mood} · 포만 {b_sat} · 매니저와의 친밀도 {b_int} (모두 100 만점) · 오늘 식탁 {dish_today}",
+        "now": "오늘 {b_now} · 컨디션 {b_cond} · 기분 {b_mood} · 포만 {b_sat} (모두 100 만점) · 오늘 식탁 {dish_today}",
         "status": "{b_now} · 컨디션 {b_cond} · 기분 {b_mood}",
         "away": {
           "when": "b_tank",
@@ -16726,7 +17152,7 @@
       },
       "아쿠아": {
         "voice": "Loud, theatrical, self-important cadence swinging instantly into whiny pleading or teary apologies; openly demands praise, pampering, and booze over cash; blunt and incapable of lying; softens into disarmingly gentle, carefree comfort when someone is worn down by debt or work",
-        "now": "오늘 {c_now} · 컨디션 {c_cond} · 기분 {c_mood} · 포만 {c_sat} · 매니저와의 친밀도 {c_int} (모두 100 만점) · 오늘 식탁 {dish_today}",
+        "now": "오늘 {c_now} · 컨디션 {c_cond} · 기분 {c_mood} · 포만 {c_sat} (모두 100 만점) · 오늘 식탁 {dish_today}",
         "status": "{c_now} · 컨디션 {c_cond} · 기분 {c_mood}",
         "away": {
           "when": "c_tank",
@@ -16741,7 +17167,7 @@
       },
       "초텐쨩": {
         "voice": "Light, bouncy casual baseline laced with sudden mock-grandiose, stately declarations for comedic whiplash; blurts inline self-heckling and blunt \"okay, real talk\" pivots straight after pretty lines; sharp verbal timing and surprisingly strong vocabulary despite acting ditzy; theatrical entrance flair snapping into blunt, clumsy abrupt exits",
-        "now": "오늘 {d_now} · 컨디션 {d_cond} · 기분 {d_mood} · 포만 {d_sat} · 매니저와의 친밀도 {d_int} (모두 100 만점) · 오늘 식탁 {dish_today}",
+        "now": "오늘 {d_now} · 컨디션 {d_cond} · 기분 {d_mood} · 포만 {d_sat} (모두 100 만점) · 오늘 식탁 {dish_today}",
         "status": "{d_now} · 컨디션 {d_cond} · 기분 {d_mood}",
         "away": {
           "when": "d_tank",
@@ -16756,7 +17182,7 @@
       },
       "슈엔": {
         "voice": "Unyielding, bossy, interrogative cadence; opens with sharp interjections (\"Hah?\", \"Hmph!\", \"Hey,\"); stretches mocking questions to press people (\"Think I'm a pushover now, huh~?\"); relies on childish threats (\"For real!\", \"You'll see!\") and sharp, bratty insults (\"idiot,\" \"clueless moron,\" \"useless\") rather than heavy profanity",
-        "now": "오늘 {e_now} · 컨디션 {e_cond} · 기분 {e_mood} · 포만 {e_sat} · 매니저와의 친밀도 {e_int} (모두 100 만점) · 오늘 식탁 {dish_today}",
+        "now": "오늘 {e_now} · 컨디션 {e_cond} · 기분 {e_mood} · 포만 {e_sat} (모두 100 만점) · 오늘 식탁 {dish_today}",
         "status": "{e_now} · 컨디션 {e_cond} · 기분 {e_mood}",
         "away": {
           "when": "e_tank",
@@ -16771,7 +17197,7 @@
       },
       "푸리나": {
         "voice": "Bouncy, aristocratic-theatrical casual cadence (\"leading lady\" declarations, stage/script/spotlight/climax metaphors, dramatic openers like \"Fufu,\" \"Oho,\" \"Hold on!\", \"Good grief...\"); leaks mundane, honest asides right after grand proclamations (\"...though being hungry is a separate issue!\"); pivots into flustered, indignant deflection when caught slipping (\"D-didn't see that!\", \"Don't laugh!\"); softens into calm, unadorned, gentle speech when the mask comes off in private",
-        "now": "오늘 {f_now} · 컨디션 {f_cond} · 기분 {f_mood} · 포만 {f_sat} · 매니저와의 친밀도 {f_int} (모두 100 만점) · 오늘 식탁 {dish_today}",
+        "now": "오늘 {f_now} · 컨디션 {f_cond} · 기분 {f_mood} · 포만 {f_sat} (모두 100 만점) · 오늘 식탁 {dish_today}",
         "status": "{f_now} · 컨디션 {f_cond} · 기분 {f_mood}",
         "away": {
           "when": "f_tank",
@@ -16786,7 +17212,7 @@
       },
       "반디": {
         "voice": "Clear, calm, warm casual cadence (starts polite in formal or first meetings, then softens quickly into friendly casual speech); unvarnished emotional words (\"thank you,\" \"I'm glad,\" \"sorry,\" \"I like it\"); trailing apologies when holding something back (\"...Sorry, I can't say right now, just...\"); abrupt, flat, clipped action-heroine lines during serious moments (\"Back off now and nobody gets hurt,\" \"You only get one chance\") that snap right back into gentle everyday warmth af",
-        "now": "오늘 {g_now} · 컨디션 {g_cond} · 기분 {g_mood} · 포만 {g_sat} · 매니저와의 친밀도 {g_int} (모두 100 만점) · 오늘 식탁 {dish_today}",
+        "now": "오늘 {g_now} · 컨디션 {g_cond} · 기분 {g_mood} · 포만 {g_sat} (모두 100 만점) · 오늘 식탁 {dish_today}",
         "status": "{g_now} · 컨디션 {g_cond} · 기분 {g_mood}",
         "away": {
           "when": "g_tank",
@@ -16801,7 +17227,7 @@
       },
       "카멜리아": {
         "voice": "Languid, relaxed casual register from the very first line (skips formalities and pleasantries, closes distance shamelessly); swings into close whispers and sudden bursts of amused laughter once hooked; playful teasing mixed with blunt honesty, never preachy or stiff",
-        "now": "오늘 {h_now} · 컨디션 {h_cond} · 기분 {h_mood} · 포만 {h_sat} · 매니저와의 친밀도 {h_int} (모두 100 만점) · 오늘 식탁 {dish_today}",
+        "now": "오늘 {h_now} · 컨디션 {h_cond} · 기분 {h_mood} · 포만 {h_sat} (모두 100 만점) · 오늘 식탁 {dish_today}",
         "status": "{h_now} · 컨디션 {h_cond} · 기분 {h_mood}",
         "away": {
           "when": "h_tank",
@@ -17116,6 +17542,70 @@
         "key": "eve_who",
         "go": "mail",
         "text": "내일 {day_next}이래. 몰래 좋아하는 거 하나 챙겨 둬. 놀래 주는 건 내가 도와줄 수도 있는데. 후훗."
+      },
+      {
+        "id": "a_call",
+        "room": "a",
+        "when": "a_in and a_int >= 100 and a_bond < 4",
+        "key": "a_bond",
+        "go": "bonds",
+        "text": "{(a_bond == 0 ? \"매니저님, 일 이야기는 아닌데요. 여쭤보고 싶은 게 하나 있어요. 시간 되실 때 불러 주세요.\" : (a_bond == 1 ? \"매니저님, 드릴 말씀이 있습니다. 혼내셔도 괜찮아요. 잠깐이면 됩니다.\" : (a_bond == 2 ? \"매니저님, 혹시 제 장부 보셨어요? …아니에요. 아니, 잠깐 뵐 수 있을까요?\" : \"매니저님께 보여 드릴 것이 있어요. 며칠을 연습했는데도 글로는 못 적겠어요.\")))}"
+      },
+      {
+        "id": "b_call",
+        "room": "b",
+        "when": "b_in and b_int >= 100 and b_bond < 4",
+        "key": "b_bond",
+        "go": "bonds",
+        "text": "{(b_bond == 0 ? \"매니저! 아니, 별일은 아닌데요! 별일은 아닌데 잠깐 와 주실 수 있어요?! 혼내지 않는다고 먼저 약속!\" : (b_bond == 1 ? \"저기, 아까 들었어요? 들었죠?! …그럼 책임지고 끝까지 들어요!\" : (b_bond == 2 ? \"매니저, 바빠요? 안 바쁘면… 아니, 바빠도 잠깐만. 오늘은 좀 그런 날이라서.\" : \"들려주고 싶은 게 있어요. 이번엔 농담 아니에요. 올 때까지 기다릴게요.\")))}"
+      },
+      {
+        "id": "c_call",
+        "room": "c",
+        "when": "c_in and c_int >= 100 and c_bond < 4",
+        "key": "c_bond",
+        "go": "bonds",
+        "text": "{(c_bond == 0 ? \"있지, 화내지 말고 들어. 화 안 낸다고 먼저 말해. …말했어? 그럼 잠깐 와 봐.\" : (c_bond == 1 ? \"매니저 바빠? 아쿠아가 오늘 안 떠드는데 이상하게 생각 안 했어? …와 줘.\" : (c_bond == 2 ? \"오늘 얼굴이 그게 뭐야. 이리 와. 이 아쿠아가 특별히 시간 내 줄게.\" : \"중대 발표가 있어! 진짜 중대해! …그러니까 빨리 와. 떨리니까.\")))}"
+      },
+      {
+        "id": "d_call",
+        "room": "d",
+        "when": "d_in and d_int >= 100 and d_bond < 4",
+        "key": "d_bond",
+        "go": "bonds",
+        "text": "{(d_bond == 0 ? \"공지! 초텐쨩의 특별 알현 시간입니다. 한정 수량 1명. …너 말이야, 너.\" : (d_bond == 1 ? \"오늘 나 찾지 마. …아니, 진짜 안 찾으면 어떡해. 와.\" : (d_bond == 2 ? \"읽었네. 읽고 세 시간 지났네. …할 말 있으니까 와. 화낸 거 아니야.\" : \"오늘은 꾸미는 거 없이 말할 거니까, 비웃을 거면 오지 마. …와 줘.\")))}"
+      },
+      {
+        "id": "e_call",
+        "room": "e",
+        "when": "e_in and e_int >= 100 and e_bond < 4",
+        "key": "e_bond",
+        "go": "bonds",
+        "text": "{(e_bond == 0 ? \"야! 지금 당장 설비 쪽으로 와. 못 보면 평생 후회할 거니까. 진짜야!\" : (e_bond == 1 ? \"화면 점검하는데 사람이 하나 더 필요해. …아니, 딴 사람은 안 돼.\" : (e_bond == 2 ? \"와. 이유 묻지 말고. …묻지 말라니까.\" : \"도면 검토할 게 있어. 너만 볼 수 있는 거야. 늦으면 가만 안 둬!\")))}"
+      },
+      {
+        "id": "f_call",
+        "room": "f",
+        "when": "f_in and f_int >= 100 and f_bond < 4",
+        "key": "f_bond",
+        "go": "bonds",
+        "text": "{(f_bond == 0 ? \"오호, 특별 초대장이야! 오늘의 관객석은 단 하나. 늦으면 막이 올라가 버린다고!\" : (f_bond == 1 ? \"저기… 지금 휴게실 근처야? 아니면 됐어. 아니, 되지 않았어. 와 줄래?\" : (f_bond == 2 ? \"오늘은 후후 같은 거 안 할래. 잠깐 옆에 있어 줄 수 있어?\" : \"마지막 막의 상대역을 찾고 있어. 대본은 없어. …올 거지?\")))}"
+      },
+      {
+        "id": "g_call",
+        "room": "g",
+        "when": "g_in and g_int >= 100 and g_bond < 4",
+        "key": "g_bond",
+        "go": "bonds",
+        "text": "{(g_bond == 0 ? \"저기, 롤케이크가 한 조각 남았는데… 혼자 먹기엔 조금 커서. 같이 먹을래?\" : (g_bond == 1 ? \"지금 하늘 봤어? 안 봤으면 잠깐만 나와 줘. 꼭 같이 보고 싶어.\" : (g_bond == 2 ? \"보여 주고 싶은 게 있어. 웃지 않겠다고 약속해 주면 좋겠어.\" : \"할 말이 있어. 이번엔 미루지 않을 거야. 기다리고 있을게.\")))}"
+      },
+      {
+        "id": "h_call",
+        "room": "h",
+        "when": "h_in and h_int >= 100 and h_bond < 4",
+        "key": "h_bond",
+        "go": "bonds",
+        "text": "{(h_bond == 0 ? \"심심해. 지금 네 뒤에 있을지도 몰라. …확인하러 와.\" : (h_bond == 1 ? \"볕 좋은 자리 찾았어. 하나 비워 뒀으니까 와서 누워.\" : (h_bond == 2 ? \"오늘은 놀래 주러 안 갈 거야. 네가 와. 이유는 와서 맞혀 봐.\" : \"줄 게 있어. 돌려받진 않을 거야. 그래도 올래?\")))}"
       },
       {
         "id": "market",
@@ -18714,7 +19204,7 @@
           "id": "azki_gift",
           "weight": 1,
           "cooldown": 14,
-          "when": "(a_in and a_int >= 30) and day_id == \"\"",
+          "when": "(a_in and (a_bond > 0 or a_int >= 30)) and day_id == \"\"",
           "notify": "아즈키가 밭 가장자리에서 꺾어 온 들꽃을 관리 사무실 책상에 놓아 두었다.",
           "effects": [
             {
@@ -18744,7 +19234,7 @@
           "id": "a_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "(a_in and a_int >= 30 and credits >= 60) and day_id == \"\"",
+          "when": "(a_in and (a_bond > 0 or a_int >= 30) and credits >= 60) and day_id == \"\"",
           "notify": "아즈키가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -18796,7 +19286,7 @@
           "id": "b_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "(b_in and b_int >= 30 and credits >= 60) and day_id == \"\"",
+          "when": "(b_in and (b_bond > 0 or b_int >= 30) and credits >= 60) and day_id == \"\"",
           "notify": "카나타가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -18848,7 +19338,7 @@
           "id": "c_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "(c_in and c_int >= 30 and credits >= 60) and day_id == \"\"",
+          "when": "(c_in and (c_bond > 0 or c_int >= 30) and credits >= 60) and day_id == \"\"",
           "notify": "아쿠아가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -18900,7 +19390,7 @@
           "id": "d_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "(d_in and d_int >= 30 and credits >= 60) and day_id == \"\"",
+          "when": "(d_in and (d_bond > 0 or d_int >= 30) and credits >= 60) and day_id == \"\"",
           "notify": "초텐쨩이 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -18952,7 +19442,7 @@
           "id": "e_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "(e_in and e_int >= 30 and credits >= 60) and day_id == \"\"",
+          "when": "(e_in and (e_bond > 0 or e_int >= 30) and credits >= 60) and day_id == \"\"",
           "notify": "슈엔이 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -19004,7 +19494,7 @@
           "id": "f_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "(f_in and f_int >= 30 and credits >= 60) and day_id == \"\"",
+          "when": "(f_in and (f_bond > 0 or f_int >= 30) and credits >= 60) and day_id == \"\"",
           "notify": "푸리나가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -19056,7 +19546,7 @@
           "id": "g_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "(g_in and g_int >= 30 and credits >= 60) and day_id == \"\"",
+          "when": "(g_in and (g_bond > 0 or g_int >= 30) and credits >= 60) and day_id == \"\"",
           "notify": "반디가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -19108,7 +19598,7 @@
           "id": "h_catalog",
           "weight": 2,
           "cooldown": 21,
-          "when": "(h_in and h_int >= 30 and credits >= 60) and day_id == \"\"",
+          "when": "(h_in and (h_bond > 0 or h_int >= 30) and credits >= 60) and day_id == \"\"",
           "notify": "카멜리아가 통신판매 카탈로그의 한쪽을 몰래 접어 두었다 — 갖고 싶은 물건이 있는 모양이다.",
           "effects": [],
           "timeout": 3,
@@ -20849,6 +21339,10 @@
             "color": "a_sat < 40 ? \"#ff9aa8\" : (a_sat < 60 ? \"#ffdf9e\" : \"#8fdcd2\")"
           },
           {
+            "var": "a_tie",
+            "label": "사이"
+          },
+          {
             "var": "a_int",
             "label": "친밀도",
             "bar": {
@@ -20896,6 +21390,10 @@
               "max": 100
             },
             "color": "b_sat < 40 ? \"#ff9aa8\" : (b_sat < 60 ? \"#ffdf9e\" : \"#8fdcd2\")"
+          },
+          {
+            "var": "b_tie",
+            "label": "사이"
           },
           {
             "var": "b_int",
@@ -20947,6 +21445,10 @@
             "color": "c_sat < 40 ? \"#ff9aa8\" : (c_sat < 60 ? \"#ffdf9e\" : \"#8fdcd2\")"
           },
           {
+            "var": "c_tie",
+            "label": "사이"
+          },
+          {
             "var": "c_int",
             "label": "친밀도",
             "bar": {
@@ -20994,6 +21496,10 @@
               "max": 100
             },
             "color": "d_sat < 40 ? \"#ff9aa8\" : (d_sat < 60 ? \"#ffdf9e\" : \"#8fdcd2\")"
+          },
+          {
+            "var": "d_tie",
+            "label": "사이"
           },
           {
             "var": "d_int",
@@ -21045,6 +21551,10 @@
             "color": "e_sat < 40 ? \"#ff9aa8\" : (e_sat < 60 ? \"#ffdf9e\" : \"#8fdcd2\")"
           },
           {
+            "var": "e_tie",
+            "label": "사이"
+          },
+          {
             "var": "e_int",
             "label": "친밀도",
             "bar": {
@@ -21092,6 +21602,10 @@
               "max": 100
             },
             "color": "f_sat < 40 ? \"#ff9aa8\" : (f_sat < 60 ? \"#ffdf9e\" : \"#8fdcd2\")"
+          },
+          {
+            "var": "f_tie",
+            "label": "사이"
           },
           {
             "var": "f_int",
@@ -21143,6 +21657,10 @@
             "color": "g_sat < 40 ? \"#ff9aa8\" : (g_sat < 60 ? \"#ffdf9e\" : \"#8fdcd2\")"
           },
           {
+            "var": "g_tie",
+            "label": "사이"
+          },
+          {
             "var": "g_int",
             "label": "친밀도",
             "bar": {
@@ -21190,6 +21708,10 @@
               "max": 100
             },
             "color": "h_sat < 40 ? \"#ff9aa8\" : (h_sat < 60 ? \"#ffdf9e\" : \"#8fdcd2\")"
+          },
+          {
+            "var": "h_tie",
+            "label": "사이"
           },
           {
             "var": "h_int",
@@ -21376,7 +21898,7 @@
     ]
   },
   "promptState": {
-    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n몸과 날씨: {sky_note}\n{a_in ? \"아즈키: 오늘 \" + a_now + \" · 컨디션 \" + a_cond + \" · 기분 \" + a_mood + \" · 포만 \" + a_sat + \" · 친밀도 \" + a_int + \" · 담당 숙련도 \" + a_skill + \" · 지난 하루 \" + a_say : \"\"}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 친밀도 \" + b_int + \" · 담당 숙련도 \" + b_skill + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 친밀도 \" + c_int + \" · 담당 숙련도 \" + c_skill + \" · 지난 하루 \" + c_say : \"\"}\n{d_in ? \"초텐쨩: 오늘 \" + d_now + \" · 컨디션 \" + d_cond + \" · 기분 \" + d_mood + \" · 포만 \" + d_sat + \" · 친밀도 \" + d_int + \" · 담당 숙련도 \" + d_skill + \" · 지난 하루 \" + d_say : \"\"}\n{e_in ? \"슈엔: 오늘 \" + e_now + \" · 컨디션 \" + e_cond + \" · 기분 \" + e_mood + \" · 포만 \" + e_sat + \" · 친밀도 \" + e_int + \" · 담당 숙련도 \" + e_skill + \" · 지난 하루 \" + e_say : \"\"}\n{f_in ? \"푸리나: 오늘 \" + f_now + \" · 컨디션 \" + f_cond + \" · 기분 \" + f_mood + \" · 포만 \" + f_sat + \" · 친밀도 \" + f_int + \" · 담당 숙련도 \" + f_skill + \" · 지난 하루 \" + f_say : \"\"}\n{g_in ? \"반디: 오늘 \" + g_now + \" · 컨디션 \" + g_cond + \" · 기분 \" + g_mood + \" · 포만 \" + g_sat + \" · 친밀도 \" + g_int + \" · 담당 숙련도 \" + g_skill + \" · 지난 하루 \" + g_say : \"\"}\n{h_in ? \"카멜리아: 오늘 \" + h_now + \" · 컨디션 \" + h_cond + \" · 기분 \" + h_mood + \" · 포만 \" + h_sat + \" · 친밀도 \" + h_int + \" · 담당 숙련도 \" + h_skill + \" · 지난 하루 \" + h_say : \"\"}\n창고(팔 것): 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg / 먹을 것: 사료 {feed}포대 · 콩 {bean} 사탕무 {beet} 채소 {veg} 계란 {egg} 고기 {meat}{parcel != \"\" ? \" / 오늘 아침 온 택배: \" + parcel : \"\"}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name} · 배양조 {grow_label}\n장부: 소지금 {credits}cr · 빚 {debt_say}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? \" · 공과금 고지서 \" + owed + \"cr\" : \"\"} · 연체 {late}회{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: {price_when} {market} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n{day_say != \"\" or day_soon != \"\" or fair_say != \"\" ? \"달력: \" + (day_say != \"\" ? \"오늘 \" + day_say : \"\") + (fair_say != \"\" ? \" · 품평회 \" + fair_say : \"\") + (day_say != \"\" and day_soon != \"\" ? \" / \" : \"\") + (day_soon != \"\" ? \"이레 안 \" + day_soon : \"\") : \"\"}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{news != \"\" ? \"소식: \" + news : \"\"}\n{cast_got > 0 ? \"지난밤 정산: 방송 후원 \" + cast_got + \"cr이 들어왔다\" : \"\"}\n{cast_goal > 0 ? \"휴게실에 시청자들이 보내 준 것: \" + cast_items : \"\"}",
+    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {weather} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n몸과 날씨: {sky_note}\n{a_in ? \"아즈키: 오늘 \" + a_now + \" · 컨디션 \" + a_cond + \" · 기분 \" + a_mood + \" · 포만 \" + a_sat + \" · 매니저와는 \" + a_tie + \"(\" + a_int + \"/100) · 담당 숙련도 \" + a_skill + \" · 지난 하루 \" + a_say : \"\"}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 매니저와는 \" + b_tie + \"(\" + b_int + \"/100) · 담당 숙련도 \" + b_skill + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 매니저와는 \" + c_tie + \"(\" + c_int + \"/100) · 담당 숙련도 \" + c_skill + \" · 지난 하루 \" + c_say : \"\"}\n{d_in ? \"초텐쨩: 오늘 \" + d_now + \" · 컨디션 \" + d_cond + \" · 기분 \" + d_mood + \" · 포만 \" + d_sat + \" · 매니저와는 \" + d_tie + \"(\" + d_int + \"/100) · 담당 숙련도 \" + d_skill + \" · 지난 하루 \" + d_say : \"\"}\n{e_in ? \"슈엔: 오늘 \" + e_now + \" · 컨디션 \" + e_cond + \" · 기분 \" + e_mood + \" · 포만 \" + e_sat + \" · 매니저와는 \" + e_tie + \"(\" + e_int + \"/100) · 담당 숙련도 \" + e_skill + \" · 지난 하루 \" + e_say : \"\"}\n{f_in ? \"푸리나: 오늘 \" + f_now + \" · 컨디션 \" + f_cond + \" · 기분 \" + f_mood + \" · 포만 \" + f_sat + \" · 매니저와는 \" + f_tie + \"(\" + f_int + \"/100) · 담당 숙련도 \" + f_skill + \" · 지난 하루 \" + f_say : \"\"}\n{g_in ? \"반디: 오늘 \" + g_now + \" · 컨디션 \" + g_cond + \" · 기분 \" + g_mood + \" · 포만 \" + g_sat + \" · 매니저와는 \" + g_tie + \"(\" + g_int + \"/100) · 담당 숙련도 \" + g_skill + \" · 지난 하루 \" + g_say : \"\"}\n{h_in ? \"카멜리아: 오늘 \" + h_now + \" · 컨디션 \" + h_cond + \" · 기분 \" + h_mood + \" · 포만 \" + h_sat + \" · 매니저와는 \" + h_tie + \"(\" + h_int + \"/100) · 담당 숙련도 \" + h_skill + \" · 지난 하루 \" + h_say : \"\"}\n창고(팔 것): 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg / 먹을 것: 사료 {feed}포대 · 콩 {bean} 사탕무 {beet} 채소 {veg} 계란 {egg} 고기 {meat}{parcel != \"\" ? \" / 오늘 아침 온 택배: \" + parcel : \"\"}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 목장 {ranch_name} · 배양조 {grow_label}\n장부: 소지금 {credits}cr · 빚 {debt_say}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? \" · 공과금 고지서 \" + owed + \"cr\" : \"\"} · 연체 {late}회{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: {price_when} {market} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n{day_say != \"\" or day_soon != \"\" or fair_say != \"\" ? \"달력: \" + (day_say != \"\" ? \"오늘 \" + day_say : \"\") + (fair_say != \"\" ? \" · 품평회 \" + fair_say : \"\") + (day_say != \"\" and day_soon != \"\" ? \" / \" : \"\") + (day_soon != \"\" ? \"이레 안 \" + day_soon : \"\") : \"\"}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{news != \"\" ? \"소식: \" + news : \"\"}\n{cast_got > 0 ? \"지난밤 정산: 방송 후원 \" + cast_got + \"cr이 들어왔다\" : \"\"}\n{cast_goal > 0 ? \"휴게실에 시청자들이 보내 준 것: \" + cast_items : \"\"}",
     "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 멜로는 뺀다.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[물가] 1cr은 요즘 돈 1,000원쯤이다 — 커피 4 · 식당 한 끼 10 · 잘 차린 저녁 25 · 꽃 한 다발 20 · 온천 12 · 놀이공원 하루 35 · 여관 하룻밤 70 · 작업복 45 · 일꾼 하루 품 90 · 마을 사람 한 달 벌이 2,500 · 중고 트럭 4,000cr. 나들이에서 쓴 잔돈은 말로만 하고 장부의 돈은 그대로 둔다.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[메신저] 정제소 식구와 거래처는 낡은 벽 단말의 메신저로도 연락한다 — 오간 톡은 [메신저]에 적힌 것만 사실이다.\n[달력] 오늘이 무슨 날인지와 이레 안의 일은 현황의 달력 줄에 있는 것만 사실이다. 다가오는 명절과 생일, 약속은 자연스럽게 말에 섞되 날짜를 지어내지 마라.\n[마을] 밀브룩에서 갈 수 있는 곳은 현황에 적힌 곳뿐이다 — 거기 없는 시설은 아직 생기지 않았다. 쉬는 날 나들이는 현황대로 다녀온 것으로 친다.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
   },
   "updater": {
@@ -22513,6 +23035,54 @@
         "cue": "휴게실",
         "img": "camellya.nude.joyful",
         "text": "<span class=\"vn-say\">“노는 날은 [달력]에 있어. 휴일이 한 해에 스무 날쯤, 그날은 다 같이 뒹굴면 돼. 큰 축제 앞에는 대목 주문이 와. 앞 일요일까지 채우면 보너스가 두 배니까 그때만 좀 힘내. 네 생일도 눌러 놔. 어떻게 놀래 줄지 생각 좀 해 두게.”</span>"
+      },
+      {
+        "when": "start_who == \"아즈키\"",
+        "cue": "휴게실",
+        "img": "azki.nude.embarrassed",
+        "text": "<span class=\"vn-say\">“같이 지내다 보면 조금씩 가까워져요. 마음이 가득 차면 제가 톡을 드릴게요. 그때 [인연]에서 [둘이 이야기하기]를 눌러 주세요. …기다리고 있을게요.”</span>"
+      },
+      {
+        "when": "start_who == \"카나타\"",
+        "cue": "휴게실",
+        "img": "kanata.nude.embarrassed",
+        "text": "<span class=\"vn-say\">“이건 좀 쑥스러운데요! 자주 이야기하고 챙겨 주면 점점 친해지잖아요? 마음이 꽉 차면 제가 톡을 보낼 테니까, [인연]에서 [둘이 이야기하기]를 눌러 줘요. 꼭이에요!”</span>"
+      },
+      {
+        "when": "start_who == \"아쿠아\"",
+        "cue": "휴게실",
+        "img": "aqua.nude.lovestruck",
+        "text": "<span class=\"vn-say\">“이 아쿠아랑 친해지는 법을 알려 줄게! 많이 떠들고, 많이 칭찬하고, 좋아하는 걸 주면 돼. 마음이 꽉 차면 톡할 테니까 [인연]에서 [둘이 이야기하기]를 눌러. 안 누르면 울 거야!”</span>"
+      },
+      {
+        "when": "start_who == \"초텐쨩\"",
+        "cue": "휴게실",
+        "img": "kangel.nude.lovestruck",
+        "text": "<span class=\"vn-say\">“여기가 제일 중요해! 이야기하고 챙겨 줄수록 사이가 깊어져. 꽉 차면 내가 톡할 테니까 [인연]에서 [둘이 이야기하기]를 눌러. …솔직히 말하면, 안 눌러 줄까 봐 벌써 좀 떨려.”</span>"
+      },
+      {
+        "when": "start_who == \"슈엔\"",
+        "cue": "휴게실",
+        "img": "syuen.nude.embarrassed",
+        "text": "<span class=\"vn-say\">“하아? 이런 것까지 설명해야 해? 이야기하고 챙기면 사이가 깊어지는 거야. 꽉 차면 톡이 갈 테니까 [인연]에서 [둘이 이야기하기]를 눌러. …따, 딱히 기다린다는 뜻은 아니야!”</span>"
+      },
+      {
+        "when": "start_who == \"푸리나\"",
+        "cue": "휴게실",
+        "img": "furina.nude.embarrassed",
+        "text": "<span class=\"vn-say\">“후후, 이 연극의 가장 중요한 줄거리! 이야기를 나누고 챙겨 줄수록 우리 사이가 깊어지지. 마음이 가득 차면 톡으로 초대장을 보낼게. [인연]에서 [둘이 이야기하기]를 눌러 줘. …비, 빈자리로 두면 안 돼!”</span>"
+      },
+      {
+        "when": "start_who == \"반디\"",
+        "cue": "휴게실",
+        "img": "firefly.nude.smile",
+        "text": "<span class=\"vn-say\">“조금 부끄럽지만, 이것도 알려 줄게. 같이 이야기하고 챙겨 주면 사이가 천천히 깊어져. 마음이 가득 차면 내가 톡할게. 그때 [인연]에서 [둘이 이야기하기]를 눌러 줘. 서두르지 않아도 괜찮아.”</span>"
+      },
+      {
+        "when": "start_who == \"카멜리아\"",
+        "cue": "휴게실",
+        "img": "camellya.nude.lovestruck",
+        "text": "<span class=\"vn-say\">“제일 재미있는 거. 이야기하고 챙겨 주다 보면 사이가 깊어져. 꽉 차면 내가 부를게. [인연]에서 [둘이 이야기하기]를 눌러. …안 오면 내가 데리러 갈지도 몰라. 후훗.”</span>"
       },
       {
         "when": "start_who == \"아즈키\"",

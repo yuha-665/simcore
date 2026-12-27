@@ -5,10 +5,11 @@
 
 const { esc, gateRules } = require('./castfx');
 const { sw, lateOf, lateBox, switchRules, STEPS } = require('./streamview');
+const { TINTS, tint } = require('./bondview');   // 💞 관계 카드의 단계 색 (v1.67.0)
 
-const MS = { receipt: 8200, box: 5300, memo: 3400, cert: 12000, day: 5400 }, LONG = 6500;   // 글 위에서 다 끝나기까지. LONG = 띠가 달린 상자
-const LOCK = { receipt: 7600, box: 4500, memo: 0, cert: 11400, day: 4900 };                 // 이 안에 누르면 걷힌다
-const SOUND = (d) => (d.look === 'box' ? (d.badge ? 'crateup' : 'crate') : d.look === 'memo' ? 'note' : d.look === 'cert' ? 'deed' : d.look === 'day' ? (d.lamps ? 'pagefest' : 'page') : d.stamp?.[1] || !d.stamp ? 'paperlow' : 'paper');
+const MS = { receipt: 8200, box: 5300, memo: 3400, cert: 12000, day: 5400, bond: 6800 }, LONG = 6500;   // 글 위에서 다 끝나기까지. LONG = 띠가 달린 상자
+const LOCK = { receipt: 7600, box: 4500, memo: 0, cert: 11400, day: 4900, bond: 6200 };                 // 이 안에 누르면 걷힌다
+const SOUND = (d) => (d.look === 'bond' ? (d.badge ? 'bondtop' : 'bond') : d.look === 'box' ? (d.badge ? 'crateup' : 'crate') : d.look === 'memo' ? 'note' : d.look === 'cert' ? 'deed' : d.look === 'day' ? (d.lamps ? 'pagefest' : 'page') : d.stamp?.[1] || !d.stamp ? 'paperlow' : 'paper');
 
 const seeded = (s) => () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
 const row = ([a, b]) => `<div class="ppr-li"><span>${esc(a)}</span><b>${esc(b)}</b></div>`;
@@ -39,6 +40,13 @@ function certBody(d, pic) {
     + `${d.sign ? `<div class="ppr-sg"><div class="ppr-ink">${'<i></i>'.repeat(8)}</div>${esc(d.sign)}</div>` : ''}${d.seal ? `<div class="ppr-wax">${esc(d.seal).replace(/\s+/, '<br>')}</div>` : ''}</div></div>`;
 }
 
+/** 관계 카드 (v1.67.0) — 얼굴 · 이름 · 앞 단계에서 새 단계로 · 단계 점 · 새로 열린 것. d.bond = [앞 단계, 새 단계, 새 단계의 번호, 단계 수] */
+function bondBody(d, pic) {
+  const [from, to, at, n] = d.bond, [img, x, y] = d.photo?.people?.[0] || [], u = img ? pic(img) : '';
+  return `<div class="ppr-bf">${u ? `<img alt="" src="${u}" style="left:50%;top:44%;transform:translate(-${Number(x).toFixed(1)}%,-${Number(y).toFixed(1)}%)">` : `<span>${esc(d.icon || '💞')}</span>`}</div><div class="ppr-bn">${esc(d.title)}</div>`
+    + `<div class="ppr-bw"><span>${esc(from)}</span><em>→</em><b>${esc(to)}</b></div><div class="ppr-bt">${Array.from({ length: n }, (_, i) => `<i class="${i < at ? 'ppr-b1' : i === at ? 'ppr-b1 ppr-b2' : 'ppr-b0'}"></i>`).join('')}</div>${d.note ? `<div class="ppr-bo">${esc(d.note)}</div>` : ''}`;
+}
+
 /** 일력 한 장. day = [년, 월, 일, 요일] */
 const leafBody = (d, day, cls = '', words = '') => `<div class="ppr-leaf${cls}">${day ? `<div class="ppr-lm"><span>${esc(day[0])}년</span><span>${esc(day[1])}월</span></div><div class="ppr-ld">${esc(day[2])}</div><div class="ppr-lw">${esc(String(day[3]).length > 1 ? day[3] : `${day[3]}요일`)}</div>` : ''}${words}</div>`;
 const dayWords = (d) => `<div class="ppr-ln">${d.icon ? `${esc(d.icon)} ` : ''}${esc(d.title)}</div>${d.sub ? `<div class="ppr-ls">${esc(d.sub)}</div>` : ''}`;
@@ -47,6 +55,7 @@ function showHtml(d, { hold = false, pic = () => '' } = {}) {
   const cls = `ppr ppr-l-${d.look}${hold && LOCK[d.look] && d.look !== 'box' ? '' : ' ppr-auto'}${d.badge ? ' ppr-long' : ''}${d.old ? ' ppr-torn' : ''}`, dark = '<div class="ppr-dk"></div>', tip = '<div class="ppr-tip">눌러서 닫기</div>';
   if (d.look === 'day') return `<div class="${cls} ppr-ink-${d.ink || 'red'}"><div class="ppr-dk ppr-dim"></div>${d.fall ? `<div class="ppr-fall ppr-fl-${d.fall}">${'<i></i>'.repeat(FALLN)}</div>` : ''}${d.lamps ? `<div class="ppr-lamps"><svg viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M0 3Q25 19 50 6Q75 19 100 3"/></svg>${'<i></i>'.repeat(LAMPS.length)}</div>` : ''}<div class="ppr-pad"><div class="ppr-clip"></div>${leafBody(d, d.cal?.[1], '', dayWords(d))}${d.cal ? leafBody(d, d.cal[0], ' ppr-was') : ''}</div></div>`;
   if (d.look === 'memo') return `<div class="${cls}">${memoBody(d)}</div>`;
+  if (d.look === 'bond') return `<div class="${cls} ppr-bc${tint(d.bond[2], d.bond[3])}${d.badge ? ' ppr-btop' : ''}"><div class="ppr-dk ppr-bdk"></div>${d.badge ? '<div class="ppr-bray"></div>' : ''}<div class="ppr-bhs">${'<i>♥</i>'.repeat(HEARTS)}</div><div class="ppr-bq">${bondBody(d, pic)}</div></div>`;
   if (d.look === 'box') return `<div class="${cls}">${dark}<div class="ppr-q${d.stamp ? ' ppr-hit' : ''}"><div class="ppr-belt"></div><div class="ppr-box"><div class="ppr-kb"></div><div class="ppr-tape"></div>${d.icon ? `<div class="ppr-mark"><div>${esc(d.icon)}</div>위쪽 ↑<br>취급 주의</div>` : ''}${billBody(d)}</div></div>${d.badge ? `<div class="ppr-rank">${esc(d.badge)}</div>` : ''}</div>`;
   if (d.look === 'cert') {
     const old = d.old ? oldBody(d) : '';
@@ -69,13 +78,13 @@ function popsHtml(pops, { pages = 1, at = 0, fresh = false, from = 0, before = [
 }
 /** VN이 아닌 봇 — 상태창 앞에 종이를 그대로 놓는다 */
 function stripHtml(pops) {
-  return `<div class="ppr ppr-strip">${pops.list.map((d) => (d.look === 'day' ? leafBody(d, d.cal?.[1], ` ppr-ink-${d.ink || 'red'}`, dayWords(d)) : d.look === 'memo' ? memoBody(d) : d.look === 'box' ? billBody(d) : d.look === 'receipt' ? receiptBody(d)
+  return `<div class="ppr ppr-strip">${pops.list.map((d) => (d.look === 'day' ? leafBody(d, d.cal?.[1], ` ppr-ink-${d.ink || 'red'}`, dayWords(d)) : d.look === 'bond' ? `<div class="ppr-bs ppr-bc${tint(d.bond[2], d.bond[3])}"><b>${esc(d.icon || '💞')} ${esc(d.title)}</b> ${esc(d.bond[0])} → <b>${esc(d.bond[1])}</b>${d.note ? `<div>${esc(d.note)}</div>` : ''}</div>` : d.look === 'memo' ? memoBody(d) : d.look === 'box' ? billBody(d) : d.look === 'receipt' ? receiptBody(d)
     : `<div class="ppr-rc">${headOf(d)}<div class="ppr-hl"></div><div class="ppr-c">${esc(d.text || '')}</div>${d.amount ? `<div class="ppr-am">${esc(d.amount)}</div>` : ''}<div class="ppr-c">${esc(d.more || '')}</div><div class="ppr-ft">${d.sign ? `<div class="ppr-by">${esc(d.sign)}</div>` : ''}</div>${stampOf(d)}</div>`)).join('')}</div>`;
 }
 
 // ── CSS ─────────────────────────────────────────────────────
 
-const BITS = 30, FALLN = 24, LAMPS = [6, 16, 27, 38, 49, 61, 72, 83, 94], FALL = { petal: ['#ffd3e4', '#ffffff', '#ffe9a8'], leaf: ['#ffb25e', '#e2703a', '#ffd98a'], snow: ['#ffffff', '#dfeaff'], drop: ['#bfe9ff', '#e9fbff'], spark: ['#ff9fdc', '#ffe9a8', '#9cc2ff'], star: ['#fff6cf', '#c9d4ff', '#ffe08a'] };
+const HEARTS = 16, BITS = 30, FALLN = 24, LAMPS = [6, 16, 27, 38, 49, 61, 72, 83, 94], FALL = { petal: ['#ffd3e4', '#ffffff', '#ffe9a8'], leaf: ['#ffb25e', '#e2703a', '#ffd98a'], snow: ['#ffffff', '#dfeaff'], drop: ['#bfe9ff', '#e9fbff'], spark: ['#ff9fdc', '#ffe9a8', '#9cc2ff'], star: ['#fff6cf', '#c9d4ff', '#ffe08a'] };
 const u = (n) => `calc(var(--u)*${n})`, PAPER = 'linear-gradient(92deg,#e9e3d5,#fffdf6 12%,#fbf7ec 88%,#e4dccb)', SLIP = 'linear-gradient(92deg,#f3dd8f,#fff2bd 14% 88%,#eed27c)';
 const BAR = `repeating-linear-gradient(90deg,#2a2430 0 ${u(0.32)},transparent ${u(0.32)} ${u(0.6)},#2a2430 ${u(0.6)} ${u(0.72)},transparent ${u(0.72)} ${u(1.3)},#2a2430 ${u(1.3)} ${u(1.8)},transparent ${u(1.8)} ${u(2.1)})`;
 const TEAR = ['46% 0', '53% 12%', '45% 25%', '54% 39%', '46% 53%', '55% 67%', '47% 82%', '52% 100%'];
@@ -100,6 +109,19 @@ const paperRules = () => ['.ppr{--red:#c5173f;--blue:#2b57b0;text-align:left;tex
   `.ppr-leaf{position:relative;box-sizing:border-box;padding:${u(6)} ${u(3)} ${u(3)};background:linear-gradient(180deg,#e9e3d5,#fffdf6 9% 90%,#ece5d5);color:#2a2430;text-align:center}`, `.ppr-lm{display:flex;justify-content:space-between;padding-bottom:${u(0.6)};border-bottom:${u(0.3)} solid #cfc5b4;color:#6d6470;font-size:max(11px,${u(3)});font-weight:700}`, `.ppr-ld{font:italic 400 max(64px,${u(24)})/1.04 Impact,"Arial Black","Malgun Gothic",sans-serif;letter-spacing:-.02em}`, `.ppr-lw{color:#6d6470;font-size:max(12px,${u(3.2)});font-weight:700}`, `.ppr-ln{margin-top:${u(0.8)};font-size:max(17px,${u(4.8)});font-weight:900;line-height:1.25}`, `.ppr-ls{color:#5c5360;font-size:max(11px,${u(2.5)});line-height:1.4}`,
   `.ppr-am{margin:${u(1.6)} 0;padding:${u(1)} 0;border-top:${u(0.25)} solid currentColor;border-bottom:${u(0.25)} solid currentColor;font-size:1.65em;font-weight:700;text-align:center}`,
 ])];
+
+/** 관계 카드의 움직임 (v1.67.0) — 얼굴이 뜨고(0.2초) 새 단계가 켜지며(1.5초) 하트가 떠오른다. 소리는 castsound의 bond와 맞춘다 */
+const bondRules = () => [
+  '.ppr-bdk{background:radial-gradient(70% 80% at 50% 46%,rgba(46,14,40,.72),rgba(6,5,20,.9))}', '.ppr-bray{position:absolute;left:50%;top:44%;width:190cqmax;height:190cqmax;margin:-95cqmax 0 0 -95cqmax;background:repeating-conic-gradient(rgba(255,214,150,.17) 0 5deg,transparent 5deg 15deg);mask-image:radial-gradient(closest-side,#000 6%,rgba(0,0,0,.5) 24%,transparent 50%);animation:ppr-show .9s 1.5s both}',
+  `.ppr-bq{position:absolute;left:50%;top:50%;width:min(${u(96)},92cqw);translate:-50% -50%;color:#fff;font-size:max(13px,${u(3)});line-height:1.45;text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.75)}`,
+  `.ppr-bf{position:relative;width:${u(35)};height:${u(35)};margin:0 auto;overflow:hidden;border-radius:50%;background:#251a38;color:var(--bc);font-size:${u(15)};line-height:${u(35)};box-shadow:0 0 0 ${u(0.7)} var(--bc),0 0 ${u(7)} var(--bg);animation:ppr-bpop .55s cubic-bezier(.3,1.5,.5,1) .15s both}`, `.ppr-bf>img{position:absolute;width:${u(72)};height:auto}`,
+  '.ppr-bn{margin-top:.75em;font-size:1.3em;font-weight:700;animation:ppr-show .4s .5s both}', '.ppr-bw{display:flex;align-items:baseline;justify-content:center;gap:.45em;font-size:1.5em;font-weight:700;line-height:1.35}', '.ppr-bw>span{color:rgba(255,255,255,.72);animation:ppr-show .4s .7s both}', '.ppr-bw>em{color:rgba(255,255,255,.55);animation:ppr-show .3s 1.2s both}', '.ppr-bw>b{color:var(--bc);font-size:2em;font-weight:800;line-height:1.2;text-shadow:0 0 .5em var(--bg),0 2px 10px rgba(0,0,0,.75);animation:ppr-seal .34s cubic-bezier(.4,0,.6,1) 1.42s both}',
+  `.ppr-bt{display:flex;justify-content:center;gap:${u(2.4)};margin:.7em 0 .8em;animation:ppr-show .4s .9s both}`, `.ppr-bt i{width:${u(2)};height:${u(2)};border-radius:50%;background:rgba(255,255,255,.22)}`, '.ppr-bt i.ppr-b1{background:var(--bc)}', `.ppr-bt i.ppr-b2{box-shadow:0 0 0 ${u(0.7)} var(--bg);animation:ppr-bpop .4s cubic-bezier(.3,1.7,.5,1) 1.5s both}`, '.ppr-bo{animation:ppr-show .5s 2.2s both}',
+  `.ppr-bhs i{position:absolute;bottom:${u(-7)};color:var(--bc);font-size:${u(4)};font-style:normal;line-height:1;opacity:0}`,
+  ...Array.from({ length: HEARTS }, (_, i) => `.ppr-bhs i:nth-child(${i + 1}){left:${(i * 61 + 7) % 100}%;font-size:${u((2.2 + (i * 7 % 5) * 0.75).toFixed(2))};animation:ppr-bup${i % 2} ${(3.2 + (i % 4) * 0.45).toFixed(2)}s ease-out ${(1.5 + (i % 6) * 0.24).toFixed(2)}s both}`),
+];
+/** 단계의 색 — 글자와 테두리, 번지는 빛 */
+const bondTints = () => TINTS.map((c, i) => `.ppr-bc${i}{--bc:${c};--bg:${c}80}`);
 
 /** 화면에 뜨는 움직임 */
 function showRules() {
@@ -132,6 +154,7 @@ function showRules() {
       ...Array.from({ length: FALLN }, (_, i) => `.ppr-fall i:nth-child(${i + 1}){left:${(i * 37 + 4) % 100}%;width:${u((1.1 + (i % 4) * 0.45).toFixed(2))};height:${u((1.1 + (i % 4) * 0.45).toFixed(2))};animation:ppr-f${i % 3} ${5 + i % 4}s linear ${(1.2 + (i % 8) * 0.35).toFixed(2)}s both}`),
       // 쪽지
       `.ppr-memo{position:absolute;right:${u(4)};top:${u(12)};width:min(${u(46)},92cqw);rotate:1.6deg;box-shadow:0 ${u(1.2)} ${u(2.4)} rgba(0,0,0,.5);animation:ppr-slip .36s cubic-bezier(.2,.9,.3,1.1) both,ppr-back .3s ease-in 2.9s forwards}`,
+      ...bondRules(),
       // 증명서
       '.ppr-glow{position:absolute;inset:0;background:radial-gradient(60% 70% at 50% 50%,rgba(255,214,130,.55),transparent 70%);animation:ppr-show 1s var(--T) both}',
       `.ppr-half{position:absolute;left:50%;top:50%;width:${u(60)};height:${u(82)};margin:${u(-41)} 0 0 ${u(-30)}}`, `.ppr-ha{clip-path:polygon(0 0,${TEAR.join(',')},0 100%);animation:ppr-ta .75s cubic-bezier(.5,0,.9,.6) 2.45s forwards}`, `.ppr-hz{clip-path:polygon(100% 0,${TEAR.join(',')},100% 100%);animation:ppr-tz .75s cubic-bezier(.5,0,.9,.6) 2.45s forwards}`, '.ppr-half>div{height:100%;animation:ppr-drop .5s cubic-bezier(.3,1.2,.5,1) both}',
@@ -146,7 +169,7 @@ function showRules() {
       '.ppr-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}', '.ppr-fc{position:relative;flex:1 1 0;overflow:hidden}', `.ppr-fc>img{position:absolute;width:${u(48)};height:auto}`, `.ppr-ph1 .ppr-fc>img{width:${u(62)}}`, `.ppr-ph3 .ppr-fc>img{width:${u(40)}}`, '.ppr-ph4 .ppr-fc{flex:0 0 50%;height:50%}', `.ppr-ph4 .ppr-fc>img{width:${u(36)};top:46%!important}`,
       ...Array.from({ length: BITS }, (_, i) => `.ppr-bits i:nth-child(${i + 1}){left:${(r() * 100).toFixed(1)}%;background:${K[i % 5]};animation:ppr-f${i % 3} ${(2.8 + r() * 1.4).toFixed(2)}s linear calc(var(--T) + ${(2.1 + r() * 1.6).toFixed(2)}s) both}`), `.ppr-bits i{position:absolute;top:${u(-4)};width:${u(1.1)};height:${u(2)}}`,
     ]),
-    '.ppr-l-cert .ppr-q.ppr-hit{animation-delay:1.58s}',
+    '.ppr-l-cert .ppr-q.ppr-hit{animation-delay:1.58s}', ...bondTints(), '.ppr-auto.ppr-l-bond{animation:ppr-gone .4s ease-in 6.35s forwards}', '@keyframes ppr-bpop{from{opacity:0;transform:scale(.3)}}', ...[-5, 6].map((x, i) => `@keyframes ppr-bup${i}{0%{opacity:0;transform:none}18%{opacity:.85}100%{opacity:0;transform:translate(${x}cqw,-78cqh) rotate(${x * 3}deg)}}`),
     // 저절로 걷힌다 — 글 위에서
     '.ppr-ink-red .ppr-ln{color:#c5173f}', '.ppr-ink-blue .ppr-ln{color:#2b57b0}', '.ppr-ink-pink .ppr-ln{color:#c23a8d}', '.ppr-ink-red .ppr-leaf:not(.ppr-was) .ppr-ld{color:#c5173f}', '.ppr-ink-blue .ppr-leaf:not(.ppr-was) .ppr-ld{color:#2b57b0}', '.ppr-ink-pink .ppr-leaf:not(.ppr-was) .ppr-ld{color:#c23a8d}', '.ppr-auto.ppr-l-day{animation:ppr-gone .35s ease-in 5s forwards}',
     '.ppr-auto.ppr-l-receipt{animation:ppr-gone .35s ease-in 7.8s forwards}', '.ppr-auto.ppr-l-cert{animation:ppr-gone .4s ease-in 11.5s forwards}', '.ppr-auto.ppr-l-box{animation:ppr-gone .3s ease-in 5s forwards}', '.ppr-long.ppr-auto.ppr-l-box{animation-delay:6.1s}', '.ppr-long.ppr-l-box .ppr-box{animation-delay:0s,5.7s}',
@@ -161,13 +184,14 @@ function showRules() {
   ];
 }
 /** 일력에만 쓰는 규칙인가 — 글에는 뜰 때만 싣는다(10KB) */
+const BOND_ONLY = /\.ppr-(?:b(?:c\d|dk|f|hs|n|o|q|s|t|w|ray|top|[012])|l-bond)\b|@keyframes ppr-(?:bpop|bup)/;   // 관계 카드가 뜰 때만 (v1.67.0)
 const DAY_ONLY = /\.ppr-(?:leaf|l[mdwns]\b|dim|pad|clip|was|lamps|fall|fl-|ink-|l-day)|@keyframes ppr-(?:hang|tear|sway)/;
 /** 글에 싣는 것 — 자리와 스위치까지. 업적의 자리(achview.messageRules)와 같다. day = 이번에 일력이 뜨나 */
-function messageRules({ stagePct = 60, textPct = 25, day = true } = {}) {
+function messageRules({ stagePct = 60, textPct = 25, day = true, bond = true } = {}) {
   const A = '.sim-vn-frame', L = `${A}.sim-vn-live`, F = `${A}.sim-vn-full`;
-  return [...switchRules(A), ...gateRules(), `${A}:not(.sim-vn-full) .sim-vn-screen{position:relative}`, ...(day ? showRules() : showRules().filter((r) => !DAY_ONLY.test(r.split('{')[0]))),
+  return [...switchRules(A), ...gateRules(), `${A}:not(.sim-vn-full) .sim-vn-screen{position:relative}`, ...showRules().filter((r) => { const head = r.split('{')[0]; return (day || !DAY_ONLY.test(head)) && (bond || !BOND_ONLY.test(head)); }),
     `.ppr-fxs{bottom:auto;height:${stagePct}%}`, `${A}:not(.sim-vn-full) .ppr-fxs .ppr-tip{display:none}`, `${L}:not(.sim-vn-full) .ppr-fxs{top:13px;left:13px;right:13px;height:calc(${stagePct}% - 14px)}`, `${F} .ppr-fxs{height:auto;bottom:0}`, `${L}.sim-vn-full .ppr-fxs{top:19px;left:19px;bottom:19px;right:calc(${textPct}% + 19px)}`];
 }
-const stripRules = () => [...paperRules(), '.ppr-strip .ppr-ink-red .ppr-ld,.ppr-strip .ppr-ink-red .ppr-ln{color:#c5173f}', '.ppr-strip .ppr-ink-blue .ppr-ld,.ppr-strip .ppr-ink-blue .ppr-ln{color:#2b57b0}', '.ppr-strip .ppr-ink-pink .ppr-ld,.ppr-strip .ppr-ink-pink .ppr-ln{color:#c23a8d}', '.ppr-strip{--u:5px;display:flex;flex-wrap:wrap;gap:14px;margin:10px 0}', '.ppr-strip>div{width:min(280px,100%);box-shadow:0 4px 14px rgba(0,0,0,.4)}'];
+const stripRules = () => [...paperRules(), ...bondTints(), '.ppr-strip>.ppr-bs{padding:10px 14px;border-left:4px solid var(--bc);background:#2a1c33;color:#f6eef8;font-size:14px;line-height:1.5}', '.ppr-strip .ppr-ink-red .ppr-ld,.ppr-strip .ppr-ink-red .ppr-ln{color:#c5173f}', '.ppr-strip .ppr-ink-blue .ppr-ld,.ppr-strip .ppr-ink-blue .ppr-ln{color:#2b57b0}', '.ppr-strip .ppr-ink-pink .ppr-ld,.ppr-strip .ppr-ink-pink .ppr-ln{color:#c23a8d}', '.ppr-strip{--u:5px;display:flex;flex-wrap:wrap;gap:14px;margin:10px 0}', '.ppr-strip>div{width:min(280px,100%);box-shadow:0 4px 14px rgba(0,0,0,.4)}'];
 
 module.exports = { MS, LOCK, framesOf, popsHtml, stripHtml, showHtml, showRules, paperRules, messageRules, stripRules };

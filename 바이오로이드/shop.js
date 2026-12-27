@@ -10,8 +10,8 @@ const ITEMS = ['간식', '용품'].flatMap((kind) => Object.entries(SHOP[kind]).
 const eul = (name) => name + ((name.charCodeAt(name.length - 1) - 0xac00) % 28 > 0 ? '을' : '를');
 const pick = (x, rows, other) => rows.reduceRight((rest, [name, e]) => `(${x} == ${Q(name)} ? ${e} : ${rest})`, String(other));
 
-/** @param h { people, lead, int, enm, Q1, SUN, hot(더운 날 식), cold(추운 날 식) } */
-function buildShop({ people, lead, int, enm, Q1, SUN, hot, cold }) {
+/** @param h { people, lead, int, enm, Q1, SUN, hot(더운 날 식), cold(추운 날 식), tie(좋아하는 것을 건넸을 때의 친밀도 — bond.js) } */
+function buildShop({ people, lead, int, enm, Q1, SUN, hot, cold, tie }) {
   const moodOf = (x) => [x.mood || 0, x.cool && `(${hot} ? ${x.cool} : 0)`, x.warm && `(${cold} ? ${x.warm} : 0)`].filter((v) => v !== undefined).join(' + ');
   const effect = (x) => [x.mood && `${x.all ? '모두 ' : ''}기분 +${x.mood}`, x.cool && `더운 날 +${x.cool} 더`, x.warm && `추운 날 +${x.warm} 더`, x.cond && `컨디션 +${x.cond}`, x.fill > 5 && `포만 +${x.fill}`].filter(Boolean).join(' · ');
   const all = ITEMS.filter((x) => x.all).map((x) => `gift_what == ${Q(x.name)}`).join(' or ') || 'false', snack = `gift_kind == "간식"`;
@@ -39,7 +39,7 @@ function buildShop({ people, lead, int, enm, Q1, SUN, hot, cold }) {
     { id: 'gift_mul', label: '건넬 사람의 배수', expr: pick('gift_who', people.map((p) => [p.name, `(${p.id}_bday ? 2 : gift_x)`]), 'gift_x') },
     { id: 'gift_ok', label: '건넬 수 있음', expr: 'gift_have > 0 and gift_here and not gift_done' },
     { id: 'gift_say', label: '건네기', expr: `not gift_here ? "아직 없는 식구다" : (gift_have <= 0 ? "가진 게 없다" : (gift_done ? (${snack} ? (gift_all ? "오늘 간식을 먹은 사람이 있다" : "오늘은 간식을 먹었다") : "용품은 한 사람이 한 주에 하나") : `
-      + `(gift_mood > 0 ? "기분 +" + (gift_mood + (gift_like and ${snack} ? ${SHOP.like.간식.mood} : 0)) * gift_mul : "") + (gift_mood > 0 and gift_cond > 0 ? " · " : "") + (gift_cond > 0 ? "컨디션 +" + (gift_cond + (gift_like ? ${SHOP.like.용품.cond} : 0)) * gift_mul : "") + (gift_fill > 0 ? " · 포만 +" + gift_fill : "") + (gift_like ? " · 좋아하는 것!" : "") + (gift_mul > 1 ? " · " + day_name + "이라 두 배!" : "")))` },
+      + `(gift_mood > 0 ? "기분 +" + (gift_mood + (gift_like and ${snack} ? ${SHOP.like.간식.mood} : 0)) * gift_mul : "") + (gift_mood > 0 and gift_cond > 0 ? " · " : "") + (gift_cond > 0 ? "컨디션 +" + (gift_cond + (gift_like ? ${SHOP.like.용품.cond} : 0)) * gift_mul : "") + (gift_fill > 0 ? " · 포만 +" + gift_fill : "") + (gift_like ? " · 좋아하는 것! 친밀도도 오른다" : "") + (gift_mul > 1 ? " · " + day_name + "이라 두 배!" : "")))` },
     { id: 'gift_obj', label: '건넨 것', expr: pick('gift_what', ITEMS.map((x) => [x.name, Q(eul(x.name))]), '""') },
   ];
   const like = (p, kind) => `(gift_what == ${Q(kind === '간식' ? p.snack : p.goods)} ? ${kind === '간식' ? SHOP.like.간식.mood : SHOP.like.용품.cond} : 0)`;
@@ -58,6 +58,7 @@ function buildShop({ people, lead, int, enm, Q1, SUN, hot, cold }) {
           { set: `${p.id}_mood`, expr: `${hit(p)} ? clamp(${p.id}_mood + (gift_mood + ${like(p, '간식')}) * (${p.id}_bday ? 2 : gift_x), 0, 100) : ${p.id}_mood` },
           { set: `${p.id}_cond`, expr: `${hit(p)} ? clamp(${p.id}_cond + (gift_cond + ${like(p, '용품')}) * (${p.id}_bday ? 2 : gift_x), 0, 100) : ${p.id}_cond` },
           { set: `${p.id}_sat`, expr: `${hit(p)} ? clamp(${p.id}_sat + gift_fill, 0, 100) : ${p.id}_sat` },
+          { set: `${p.id}_int`, expr: `${hit(p)} ? min(${p.id}_int + ${tie(p, `gift_what == ${Q(p.snack)}`, `gift_what == ${Q(p.goods)}`)}, ${T.bond.top}) : ${p.id}_int` },
           { set: `${p.id}_choco`, expr: `${p.id}_choco or (day_id == "choco" and gift_what == "초콜릿" and ${hit(p)})` },
           { set: `${p.id}_treat`, expr: `${hit(p)} and ${snack} ? 1 : ${p.id}_treat` }, { set: `${p.id}_play`, expr: `${hit(p)} and not (${snack}) ? 1 : ${p.id}_play` },
         ]),

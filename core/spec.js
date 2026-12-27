@@ -193,6 +193,7 @@ const SPEC = {
       '- 도장은 `stamp`에 위에서부터 조건을 적고 맨 아래는 조건 없이 둡니다. 아쉬운 결과는 `tone: "blue"`. `badge`(금딱지)는 신기록처럼 특별할 때만 — `when`을 꼭 적으세요.',
       '- `photo`는 사진 한 장입니다(나들이 · 데이트 · 기념일). `photo: { bg, people: [{ img, x, y, when? }] }`에 배경과 사람을, `title`에 장소를 적습니다. `bg`에는 `{식}`도 됩니다.',
       '- `day`는 일력입니다 — 특별한 날 아침에 어제 장이 뜯기고 그날의 이름이 찍힙니다. `after` 없이 `when`과 `key`로 부르고, 제목에 그날의 이름을 적습니다. 축제에는 `lamps`(등불)와 `fall`(꽃잎 · 낙엽 · 눈)을.',
+      '- `letter`는 손편지입니다 — 화면에 뜨는 종이가 아니라 **부탁**이라, `when`이 새로 참이 되거나 `after`의 단추를 누르면 그 답에서 이야기 AI가 편지를 씁니다. `from`에 쓸 사람들(`로제 · 비올라`), `ask`에 무엇을 쓸지(함께 겪은 일 하나 · 서너 문장), `title`에 편지함에 적힐 까닭. 생일 · 이별 · 답장처럼 드물게만 부르세요. 다시 읽는 곳은 태블릿 앱 `{ "id": "letters", "label": "편지", "panel": "letters" }`.',
       '- 값이 0인 줄은 `when`으로 빼면 종이가 짧아집니다. 나누는 자리에는 `{ "line": true }`.',
     ],
     example: { papers: { on: true, items: [{ id: 'day_bill', look: 'receipt', after: ['sell_milk'], title: '우유 가게', sub: '{date}', rows: [{ label: '우유', value: '{was_milk}병' }, { line: true }, { label: '전에 있던 돈', value: '{was_gold}' }], total: { label: '지금', value: '{gold}' }, stamp: [{ when: 'gold > was_gold', text: '흑자' }, { text: '본전', tone: 'blue' }] }] } },

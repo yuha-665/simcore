@@ -65,14 +65,15 @@ function buildDays({ people, int, Q1, SUN, square, goods, counts = [] }) {
   const calendar = {
     label: '달력', icon: '📅', list: 'plans', soon: 7,
     marks: [
-      { id: 'my_day', icon: '🎉', label: '내 생일', called: '매니저의 생일', kind: 'birthday', on: 'my_birth', note: '식구들이 며칠 전부터 몰래 무언가를 준비한다', tell: '식구들이 며칠 전부터 몰래 준비한 것을 꺼낸다. 누가 무엇을 준비했는지 그 사람답게 그려라', perks: [`모두 기분 +${Y.mine}`, '식구들이 케이크를 준비한다'] },
+      { id: 'my_day', icon: '🎉', label: '내 생일', called: '매니저의 생일', kind: 'birthday', on: 'my_birth',   // tell에서 day_*에 기대는 파생(my_due …)을 부르면 달력을 세는 도중이라 빈 값이 굳는다
+        note: '식구들이 며칠 전부터 몰래 무언가를 준비한다', tell: '{my_seen != year ? "저녁까지는 다들 모르는 척한다" : "저녁에 식구들이 몰래 준비한 자리를 열어 줬다"}', perks: ['저녁에 휴게실에서 무언가 열린다', `모두 기분 +${Y.mine}`] },
       ...YEAR.map(({ lead, big, ...d }) => ({ ...d, ...(d.kind === 'holiday' ? { perks: ['유급 휴일 — 한 사람에 {holiday_pay}cr', ...(d.perks || [])] } : {}), tell: d.tell.replace('@P이', `{${square} ? "광장이" : "마을 중심가가"}`).replace('@P', `{${square} ? "광장" : "마을 중심가"}`), ...(d.kind === 'holiday' ? { skip: '일' } : {}),
         ...(lead ? { lead: { label: `${lead.length > 1 ? d.label : lead[0]} 대목`, icon: '🏮', weekday: '일', count: 1, only: true, short: lead.length > 1 ? '대목' : `${lead[0]} 대목`,
           note: `${lead.length > 1 ? '이날까지 내는 납품 주문은 보너스 두 배. 품목은 두세 주 전에 알린다' : `이날까지 내는 납품 주문이 ${lead[0]}로 온다. 보너스 두 배`}, 시세가 내려도 평소 값` } } : {}) })),
       { id: 'year', icon: '🏭', label: '인수 기념일', kind: 'small', on: 'took', first: '정제소를 맡은 날', note: '정제소를 맡은 지 {n}년이 됐다', tell: '정제소를 맡은 지 {n}년째 되는 날이다. 첫날의 이야기를 꺼내기 좋다', perks: [`모두 기분 +${Y.year}`] },
       ...people.flatMap((p) => [
-        { id: `birth_${p.id}`, icon: '🎂', label: `${p.name} 생일`, called: `${p.name}의 생일`, kind: 'birthday', on: `${p.id}_birth`, first: `${p.name} 탄생`, when: `${p.id}_in`, note: '배양조에서 깨어난 날이 돌아왔다', tell: `${iga(p.name)} 배양조에서 깨어난 날이 돌아왔다`, perks: ['오늘 건네는 물건은 효과가 두 배'] },
-        { id: `d100_${p.id}`, icon: '🎂', label: `${p.name} 100일`, called: `${iga(p.name)} 식구가 된 지 100일`, kind: 'birthday', on: `${p.id}_birth`, plus: 100, when: `${p.id}_in`, note: '식구가 된 지 100일', tell: `${iga(p.name)} 깨어나 정제소 식구가 된 지 100일이다`, perks: ['오늘 건네는 물건은 효과가 두 배'] },
+        { id: `birth_${p.id}`, icon: '🎂', label: `${p.name} 생일`, called: `${p.name}의 생일`, kind: 'birthday', on: `${p.id}_birth`, first: `${p.name} 탄생`, when: `${p.id}_in`, note: '배양조에서 깨어난 날이 돌아왔다', tell: `${iga(p.name)} 배양조에서 깨어난 날이 돌아왔다`, perks: ['저녁에 휴게실에서 파티', '오늘 건네는 물건은 효과가 두 배'] },
+        { id: `d100_${p.id}`, icon: '🎂', label: `${p.name} 100일`, called: `${iga(p.name)} 식구가 된 지 100일`, kind: 'birthday', on: `${p.id}_birth`, plus: 100, when: `${p.id}_in`, note: '식구가 된 지 100일', tell: `${iga(p.name)} 깨어나 정제소 식구가 된 지 100일이다`, perks: ['저녁에 휴게실에서 파티', '오늘 건네는 물건은 효과가 두 배'] },
       ]),
       { icon: '📈', label: '오늘 밤 시세가 바뀐다', weekday: '일', nth: -1, mini: true },
     ],
@@ -94,7 +95,7 @@ function buildDays({ people, int, Q1, SUN, square, goods, counts = [] }) {
   const text = (id, label, init = '', more = {}) => ({ id, label, type: 'text', init, maxLength: 24, ...Q1, ...more });
   const vars = [
     { id: 'plans', label: '약속', type: 'list', init: [], maxItems: 12, itemMaxLength: 40, ...Q1, desc: '이야기에서 **날을 정한** 약속만 "무엇 @+며칠 뒤"로 더한다(예: 온천 가기 @+3). 날을 안 정했거나 이미 있는 약속이면 적지 마라. 지난 것은 시스템이 지운다.' },
-    text('my_birth', '매니저 생일'), text('took', '정제소를 맡은 날', '2187-04-01'), text('day_seen', '알린 날'), int('my_seen', '생일을 챙긴 해', 0, 0, 99999, Q1),
+    text('my_birth', '매니저 생일'), text('took', '정제소를 맡은 날', '2187-04-01'), text('day_seen', '알린 날'), int('my_seen', '생일을 챙긴 해', 0, 0, 99999, Q1),   // 내 생일의 저녁은 birth.js
     { id: 'over', label: '휴일 특근', type: 'bool', init: false, ...Q1 },
     text('order_feast', '주문한 축제'), text('feast_next', '다음 주문의 축제'), int('order_span', '주문 받은 일요일 수', T.order.every, 1, T.order.every + 1, Q1),   // 대목 주문 — schema.js의 NEWS가 굴린다
     text('fair_item', '품평회에 낸 것'), int('fair_place', '품평회 등수', 0, 0, 4, Q1),
@@ -145,8 +146,6 @@ function buildDays({ people, int, Q1, SUN, square, goods, counts = [] }) {
     ...YEAR.filter((d) => d.big && d.kind === 'holiday').map((d) => ({ id: `big_${d.id}`, when: once(day(d.id)), effects: [seen], notify: `오늘은 ${d.days > 1 ? `${d.label}, ${['', '', '이틀', '사흘'][d.days]} 연휴의 첫날이다` : ida(d.label)} — ${d.note}.` })),
     // 하던 판 — 첫 사람은 인수하던 날 아침에 깨어났다. 그것만은 저절로 채운다(소식은 없다)
     { id: 'first_birth', when: `begun and (${people.map((p) => `(start_who == ${Q(p.name)} and ${p.id}_birth == "")`).join(' or ')})`, once: true, effects: people.map((p) => ({ set: `${p.id}_birth`, expr: `start_who == ${Q(p.name)} and ${p.id}_birth == "" ? took : ${p.id}_birth` })) },
-    { id: 'my_day', when: 'has(day_ids, "my_day") and my_seen != year', effects: [{ set: 'my_seen', expr: 'year' }, ...all('mood', Y.mine), { set: 'it_cake', expr: `min(it_cake + 1, ${T.shop.keep})` }],
-      notify: '오늘은 매니저의 생일이다 — 식구들이 아침부터 서로 눈짓을 하더니, 몰래 구운 케이크를 들고 나왔다. 사람마다 그 사람다운 축하를 그려라.' },
     { id: 'reply_day', when: once(`${day('reply')} and (${people.map((p) => `${p.id}_choco`).join(' or ')})`),
       effects: [seen, ...people.map((p) => ({ set: `${p.id}_int`, expr: `${p.id}_choco ? ${add(`${p.id}_int`, Y.reply, 100)} : ${p.id}_int` })), { set: 'it_cookie', expr: `min(it_cookie + ${people.map((p) => `(${p.id}_choco ? 1 : 0)`).join(' + ')}, ${T.shop.keep})` }, ...people.map((p) => ({ set: `${p.id}_choco`, expr: 'false' }))],
       notify: '지난달 매니저에게 초콜릿을 받은 식구가 저마다 답례를 들고 왔다 — 손수 구운 쿠키다.' },

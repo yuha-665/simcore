@@ -88,6 +88,7 @@ FEAT.bonds = { on: true, label: '인연', icon: '💞', top: 50, perDay: 5, read
 FEAT.party.tabs.push({ id: 'bonds', label: '인연', icon: '💞', panel: 'bonds' });
 // 일력 · 한 해의 날의 칸 전부 (v1.65.0)
 FEAT.papers.items.push({ id: 'morning', look: 'day', when: 'day_id != ""', key: 'day_id', title: '{day_name}', sub: '{day_note}', icon: '🌾', ink: 'red', fall: 'leaf', lamps: 'day_kind == "festival"' });
+FEAT.papers.items.push({ id: 'mail', look: 'letter', when: 'day_id != ""', key: 'day_id', title: '{day_name}', from: '벨 · 리나', ask: '함께 겪은 일 하나를 꺼내 서너 문장으로 쓴다.' });
 FEAT.vars = [...FEAT.vars, { id: 'my_day', label: '내 생일', type: 'text', init: '04-05', quiet: true }, { id: 'born', label: '태어난 날', type: 'text', init: '2026-03-20', quiet: true }];
 FEAT.calendar = { label: '달력', icon: '📅', soon: 10, marks: [
   { id: 'milk_day', label: '우유 축제', icon: '🥛', kind: 'festival', month: 4, weekday: '토', nth: 2, days: 2, skip: '일', when: 'gold >= 0', note: '광장', tell: '광장에서 축제', perks: ['우유값이 오른다 {gold}'], lead: { label: '축제 대목', weekday: '일', count: 2, note: '우유에 웃돈', peak: '웃돈', short: '우유', icon: '🏮', only: true } },

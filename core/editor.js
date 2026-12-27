@@ -4243,7 +4243,7 @@ const FEATURE_MAP = [
     words: /업적|도전\s?과제|트로피|\bachievements?\b/i, rules: specOf('achievements') },
   { id: 'papers', name: '결과 종이', keys: ['papers'], where: '[결과창] 탭',
     what: '누른 결과를 영수증 · 증명서로', on: (s) => fmObj(s.papers) && s.papers.on === true,
-    words: /영수증|결과\s?(창|종이|화면)|정산서|송장|증명서|도장|\bpapers?\b|\breceipts?\b/i, rules: specOf('papers') },
+    words: /영수증|손?편지|결과\s?(창|종이|화면)|정산서|송장|증명서|도장|\bpapers?\b|\breceipts?\b/i, rules: specOf('papers') },
   { id: 'bonds', name: '관계 단계', keys: ['bonds'], where: '[관계] 탭',
     what: '친밀도를 단계로', on: (s) => fmObj(s.bonds) && s.bonds.on === true,
     words: /친밀도|호감도|관계\s?(단계|도)|애정도|인연|\bbonds?\b|\baffection\b/i, rules: specOf('bonds') },
@@ -12104,6 +12104,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const play = async (it) => {
       stop();
       const no = run, src = (A.items || []).find((x) => x?.id === it.id) || it;
+      if (it.look === 'letter') {   // 손편지 (v1.73.0) — 글은 AI가 쓰니 보기로
+        const L = require('./letters'), who = String(it.from || '').split('·')[0].replace(/\{[^{}]*\}/g, '').trim() || '보낸 사람', block = L.sheet(who, '여기에 AI가 쓴 편지가 들어가요.\n\n편지마다 봉투가 한 번씩 열리고, 다 읽으면 다음으로 넘어가요.');
+        stage.innerHTML = `<style>${[...L.sheetRules(), ...L.overRules()].join('')}</style><div class="ltr-fxs" style="container-type:size">${L.overlay(block, 0).replace('ltr-o ', 'ltr-o ltr-try ')}</div><style>.ltr-fxs .ltr-try{display:block}</style>`; stage.hidden = false; stage.removeAttribute?.('hidden');
+        return;
+      }
       let d;
       try { const vars = E.initState(schema).vars, far = it.look === 'day' && namesDays(schema) ? Number(E.makeLookup(schema, vars)('day_next_in')) : 0; if (far > 0 && far < 999) vars.time_epoch += far * 1440;   // 일력은 다음 특별한 날로 보여 준다
         d = M.fill(cfg, { ...it, ...src, look: it.look }, M.peek(schema, vars, vars), true, M.leaves(schema, vars)); } catch (e) { note.textContent = `이 종이는 아직 못 그려요 — ${e.message}`; return; }

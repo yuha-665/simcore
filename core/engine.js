@@ -1568,6 +1568,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   }
   for (const inj of injects) lines.push(inj);
   if (feat) lines.push(feat);   // 큰일을 이뤘다 — 인물이 알아챈다
+  if (state.papers?.ask?.length) lines.push(paperMod.askLetters(state));   // 손편지 (v1.73.0) — 이번 답에 쓰게 한다
   if (state.bonds && !isSetupPending(schema, state)) for (const l of [state.meta.ffRan?.days > 0 ? '' : bondMod.beginScene(schema, state, rt), bondMod.tieLines(schema, state, rt, lookup)]) if (l) lines.push(l);   // 관계 단계 (v1.67.0) — 둘만의 장면 · 지금 사이. ⏩로 며칠을 넘긴 답에서는 걸어 둔 채 다음 답으로 미룬다
 
   // 3.3 강제 갈림길 안내 (v1.8.0) — 시스템이 대신 정한 턴에만. 유저 원문은 어댑터가 대체문으로 바꾼다
@@ -2441,6 +2442,8 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
 
   // 8.945 관계 단계 (v1.67.0) — 둘만의 장면이 끝났다. 단계를 올리고 카드를 마지막 쪽에. 업적보다 먼저(업적이 새 단계를 읽는다)
   if (state.bonds && !isSetupPending(schema, state)) { const card = bondMod.endScene(schema, state, changeLog); if (card && state.papers) state.papers.now = [...state.papers.now, { ...card, p: 1 }].slice(-paperMod.CAPS.NOW); }
+
+  if (state.papers && !isSetupPending(schema, state)) paperMod.takeLetters(schema, state, pinText);   // 손편지 (v1.73.0) — 이번 답에서 거둔다. 새 부탁(아래 earn)보다 먼저
 
   // 8.946 업적 (v1.63.0) — 되감기보다 먼저. 되감기면 변수가 되돌아가 「처음 쓰러졌다」 같은 것을 못 본다. 이번 글의 마지막 쪽에 뜬다
   for (const a of earn(schema, state, 'out', changeLog)) firedEvents.push(`ach:${a.id}`);

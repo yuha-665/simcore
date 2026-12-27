@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.72.1
-//@display-name SimCore (시뮬 엔진) v1.72.1 🔑 쓰기 권한
+//@version 1.73.0
+//@display-name SimCore (시뮬 엔진) v1.73.0 💌 손편지
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -1749,7 +1749,7 @@ SimCore.define("fields", function (require, module, exports) {
 
 const OPEN = true;   // 이 절의 다른 칸은 여기서 안 따진다 (다른 표나 검사기가 맡는다)
 const apps = { only: 'apps' };
-const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력'], ['bonds', '관계']];
+const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력'], ['bonds', '관계'], ['letters', '받은 편지']];
 const GRADES = [['bronze', '동'], ['silver', '은'], ['gold', '금'], ['top', '최고 등급']];
 
 const FIELDS = {
@@ -1936,7 +1936,7 @@ const FIELDS = {
   ] },
   'papers.item': { title: '종이', f: [
     { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '영문으로 적어요', ex: 'week_receipt' },
-    { k: 'look', kind: 'pick', def: 'receipt', label: '모양', of: [['receipt', '영수증 — 뽑혀 나오고 도장이 찍힌다'], ['box', '상자 — 송장이 붙고 실려 나간다'], ['memo', '쪽지 — 구석에 잠깐'], ['cert', '증명서 — 한 번뿐인 큰 마무리'], ['day', '일력 — 특별한 날 아침에 한 장 뜯긴다'], ['photo', '사진 — 찰칵, 한 장이 떨어진다']] },
+    { k: 'look', kind: 'pick', def: 'receipt', label: '모양', of: [['receipt', '영수증 — 뽑혀 나오고 도장이 찍힌다'], ['box', '상자 — 송장이 붙고 실려 나간다'], ['memo', '쪽지 — 구석에 잠깐'], ['cert', '증명서 — 한 번뿐인 큰 마무리'], ['day', '일력 — 특별한 날 아침에 한 장 뜯긴다'], ['photo', '사진 — 찰칵, 한 장이 떨어진다'], ['letter', '손편지 — AI가 쓰고, 봉투가 열린다']] },
     { k: 'after', kind: 'actions', label: '이 단추를 누른 뒤', help: '단추가 처리된 바로 뒤에 나와요' },
     { k: 'when', kind: 'expr', label: '나오는 조건', help: '위의 단추를 골랐으면 그때 맞아야 나와요. 안 골랐으면 이 조건이 새로 참이 될 때 나와요', ex: 'debt <= 0' },
     { k: 'key', kind: 'expr', label: '다시 나오는 기준', help: '단추 없이 나오는 종이에서, 이 값이 바뀔 때마다 다시 나와요', ex: 'day_id' },
@@ -1957,6 +1957,8 @@ const FIELDS = {
     { k: 'seal', kind: 'tpl', label: '증명서 — 봉랍의 글', help: '두 낱말이면 두 줄로 나뉘어요', ex: '채무 말소' },
     { k: 'old', kind: 'obj', of: 'papers.old', label: '증명서 — 먼저 나와 찢기는 종이', help: '도장이 이 종이에 찍힌 뒤 찢겨요' },
     { k: 'photo', kind: 'obj', of: 'papers.photo', label: '사진', help: '증명서에 붙이거나, 모양이 사진일 때 그 한 장이에요' },
+    { k: 'from', kind: 'tpl', label: '손편지 — 쓸 사람', help: '이름을 가운뎃점으로 이어 적어요. 한 사람이 한 통씩 써요', ex: '로제 · 비올라' },
+    { k: 'ask', kind: 'tpl', label: '손편지 — 무엇을 쓸지', help: '그때 한 번만 AI에게 가요', ex: '함께 겪은 일 하나를 꺼내 고마운 마음을 적는다. 서너 문장' },
     { k: 'ink', kind: 'tpl', label: '일력 — 글씨 색', help: 'red · blue · pink 중 하나예요. 안 적으면 red예요', ex: '{day_kind == "birthday" ? "pink" : "red"}' },
     { k: 'fall', kind: 'tpl', label: '일력 — 흩날리는 것', help: 'petal 꽃잎 · leaf 낙엽 · snow 눈 · drop 물방울 · spark 색종이 · star 별 중 하나예요', ex: 'leaf' },
     { k: 'lamps', kind: 'expr', label: '일력 — 등불을 거는 조건', ex: 'day_kind == "festival"' },
@@ -2578,6 +2580,7 @@ const SPEC = {
       '- 도장은 `stamp`에 위에서부터 조건을 적고 맨 아래는 조건 없이 둡니다. 아쉬운 결과는 `tone: "blue"`. `badge`(금딱지)는 신기록처럼 특별할 때만 — `when`을 꼭 적으세요.',
       '- `photo`는 사진 한 장입니다(나들이 · 데이트 · 기념일). `photo: { bg, people: [{ img, x, y, when? }] }`에 배경과 사람을, `title`에 장소를 적습니다. `bg`에는 `{식}`도 됩니다.',
       '- `day`는 일력입니다 — 특별한 날 아침에 어제 장이 뜯기고 그날의 이름이 찍힙니다. `after` 없이 `when`과 `key`로 부르고, 제목에 그날의 이름을 적습니다. 축제에는 `lamps`(등불)와 `fall`(꽃잎 · 낙엽 · 눈)을.',
+      '- `letter`는 손편지입니다 — 화면에 뜨는 종이가 아니라 **부탁**이라, `when`이 새로 참이 되거나 `after`의 단추를 누르면 그 답에서 이야기 AI가 편지를 씁니다. `from`에 쓸 사람들(`로제 · 비올라`), `ask`에 무엇을 쓸지(함께 겪은 일 하나 · 서너 문장), `title`에 편지함에 적힐 까닭. 생일 · 이별 · 답장처럼 드물게만 부르세요. 다시 읽는 곳은 태블릿 앱 `{ "id": "letters", "label": "편지", "panel": "letters" }`.',
       '- 값이 0인 줄은 `when`으로 빼면 종이가 짧아집니다. 나누는 자리에는 `{ "line": true }`.',
     ],
     example: { papers: { on: true, items: [{ id: 'day_bill', look: 'receipt', after: ['sell_milk'], title: '우유 가게', sub: '{date}', rows: [{ label: '우유', value: '{was_milk}병' }, { line: true }, { label: '전에 있던 돈', value: '{was_gold}' }], total: { label: '지금', value: '{gold}' }, stamp: [{ when: 'gold > was_gold', text: '흑자' }, { text: '본전', tone: 'blue' }] }] } },
@@ -6013,6 +6016,103 @@ module.exports = { exitPlan, narration, TURN_RE, GAP, AFTER };
 
 });
 
+SimCore.define("letters", function (require, module, exports) {
+// 💌 손편지 (v1.73.0) — 모델이 글 속에 쓴 편지를 봉투와 편지지로 보여 주고, 다시 읽게 모아 둔다. 언제 쓰게 할지는 결과 종이(papers.js)의 look: 'letter'. 설계: docs/plans/2026-12-27-손편지.md
+//
+//   · 모델에게 시키는 꼴은 하나 — <letter from="이름">편지 글</letter>. 원문은 채팅에 그대로 남는다(모델이 무슨 편지를 썼는지 나중에도 안다). 바뀌는 것은 화면뿐.
+//   · VN 전체화면에서 눌러 읽으면 한 통이 한 쪽 — 무대 위에 봉투가 열린다. 스크롤로 읽거나 전체화면이 아니면 글 속에 편지지가 놓인다.
+//   · 여닫는 표식을 조금 틀리게 써도 읽는다(편지 · 작은따옴표 · 안 닫음). 못 읽은 것은 글 그대로 둔다.
+
+const esc = (s) => String(s ?? '').replace(/[&<>"'{}]/g, (c) => `&#${c.charCodeAt(0)};`).replace(/&#60;/g, '&lt;').replace(/&#62;/g, '&gt;').replace(/&#38;/g, '&amp;');
+const filled = (x) => typeof x === 'string' && x.trim() !== '';
+const CAPS = { TEXT: 800, KEEP: 24, WHO: 24 }, TINTS = 6;
+const HEAD = '<\\s*(?:letter|편지)(?=[\\s>])';   // 한글 뒤에는 \b가 안 듣는다
+
+/** 여는 표식의 속성에서 쓴 사람 — from="…" · from='…' · from=… · 보낸이="…" */
+const whoOf = (attrs) => { const m = /(?:from|보낸\s?이|보낸\s?사람|이름)\s*=\s*(?:"([^"]*)"|'([^']*)'|“([^”]*)”|([^\s"'>]+))/i.exec(attrs || ''); return (m ? m[1] ?? m[2] ?? m[3] ?? m[4] : '').trim().slice(0, CAPS.WHO); };
+/** 편지 글 — 그림 태그 · 강조 표시를 걷고 빈 줄을 정리한다 */
+const tidy = (s) => String(s).replace(/<[^<>]*>/g, '').replace(/\*{1,3}([^*\n]+)\*{1,3}/g, '$1').replace(/^[ \t>]+/gm, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+
+/** 글 속의 편지들 → [{ at, end, who, text, open }]. open = 아직 안 닫힌(쓰는 중인) 것 — 다음 편지나 글 끝까지로 본다 */
+function find(src) {
+  const text = String(src ?? ''), out = [];
+  if (!new RegExp(HEAD, 'i').test(text)) return out;
+  const OPEN = new RegExp(`${HEAD}([^<>]*)>`, 'gi');
+  for (let m; (m = OPEN.exec(text));) {
+    const from = m.index + m[0].length, rest = text.slice(from), close = new RegExp(`<\\s*/\\s*(?:letter|편지)\\s*>`, 'i').exec(rest), next = new RegExp(`${HEAD}[^<>]*>`, 'i').exec(rest);
+    const shut = close && (!next || close.index < next.index), mark = rest.search(/\s*⟦simcore:/), len = shut ? close.index : next ? next.index : mark >= 0 ? mark : rest.length;   // 안 닫았으면 상태창 표식 앞까지
+    const body = tidy(rest.slice(0, len));
+    if (body || !shut) out.push({ at: m.index, end: from + len + (shut ? close[0].length : 0), who: whoOf(m[1]), text: body.slice(0, CAPS.TEXT), open: !shut });
+    OPEN.lastIndex = from + len + (shut ? close[0].length : 0);
+  }
+  return out;
+}
+
+const tintOf = (who) => { let h = 7; for (const ch of String(who)) h = (h * 31 + ch.codePointAt(0)) >>> 0; return h % TINTS; };
+const nameOf = (names, who) => (names && typeof names === 'object' ? names[who] || names[Object.keys(names).find((k) => k.toLowerCase() === who.toLowerCase())] : null) || who;
+/** 편지지 한 장. 한 줄짜리 HTML — 빈 줄이 있으면 마크다운이 가른다 */
+const sheet = (who, text, cls = '') => `<div class="ltr ltr-c${tintOf(who)}${cls}"><div class="ltr-p"><div class="ltr-b">${esc(text).split(/\n{2,}/).map((p) => `<div class="ltr-l">${p.replace(/\n/g, '<br>')}</div>`).join('')}</div>${who ? `<div class="ltr-s">${esc(who)}</div>` : ''}</div></div>`;
+
+/** 글 속의 편지를 편지지로 — 앞뒤를 빈 줄로 띄워 한 덩이가 되게 */
+function dress(src, names = null) {
+  const text = String(src ?? ''), list = find(text);
+  if (!list.length) return text;
+  let out = '', at = 0;
+  for (const l of list) { out += `${text.slice(at, l.at).trimEnd()}\n\n${sheet(nameOf(names, l.who), l.text)}\n\n`; at = l.end; }
+  return (out + text.slice(at).replace(/^\s+/, '')).trim();
+}
+const SHEET_RE = /^<div class="ltr ltr-c(\d)">/;
+/** 그 덩이가 편지면 무대에 띄울 봉투와 편지지. k = 쪽 번호 */
+const sizeOf = (block) => { const n = block.replace(/<[^<>]*>/g, '').length; return n > 420 ? ' ltr-x' : n > 230 ? ' ltr-m' : ''; };   // 긴 편지는 글씨를 줄여 한 장에
+const overlay = (block, k) => (SHEET_RE.test(block) ? `<div class="ltr-o ltr-o-${k}${sizeOf(block)}"><div class="ltr-env ltr-c${SHEET_RE.exec(block)[1]}"><i class="ltr-back"></i><i class="ltr-front"></i><i class="ltr-flap"></i><i class="ltr-seal"></i></div>${block}</div>` : '');
+
+// ── CSS ─────────────────────────────────────────────────────
+const PAPER = [['#fff4f6', '#e58aa5'], ['#f2f8ff', '#7aa6dc'], ['#f3fbf4', '#76b78c'], ['#fffaf0', '#d8a45a'], ['#f8f4ff', '#a48bd8'], ['#fff6ef', '#e2936a']];
+const HAND = '"Nanum Pen Script","나눔손글씨 펜","Gaegu","개구","휴먼편지체","HMFMPYUN","Gowun Batang","고운바탕","Batang","바탕",serif';
+const sheetRules = () => [
+  '.ltr{display:block;margin:1em auto;max-width:560px;text-align:left;text-indent:0;color-scheme:only light}',
+  `.ltr .ltr-p{position:relative;box-sizing:border-box;padding:26px 30px 24px 42px;border-radius:3px;background-color:#fffaf0;background-image:linear-gradient(90deg,transparent 29px,rgba(214,96,110,.35) 29px 30px,transparent 30px),repeating-linear-gradient(transparent 0 1.84em,rgba(90,110,160,.2) 1.84em 1.9em);background-position:0 0,0 26px;box-shadow:0 1px 0 #fff inset,0 10px 26px rgba(0,0,0,.35);color:#2b3050;font:400 max(16px,1.08em)/1.9 ${HAND};word-break:keep-all;overflow-wrap:anywhere}`,
+  '.ltr .ltr-l{margin:0;padding:0;color:inherit}', '.ltr .ltr-l+.ltr-l{margin-top:1.9em}', '.ltr .ltr-s{margin-top:.6em;text-align:right;font-size:1.12em;color:#2b3050}', '.ltr .ltr-s::before{content:"— "}',
+  ...PAPER.map(([bg, line], i) => `.ltr-c${i}{--lp:${bg};--ll:${line}}`), '.ltr .ltr-p{background-color:var(--lp,#fffaf0)}',
+];
+/** 무대 위 — 봉투가 내려오고(0.35초) 덮개가 열리고(0.35초) 편지지가 올라온다. 다 되면(sim-vn-done) 멈춘 그림 */
+const overRules = () => {
+  const F = '.sim-vn-frame.sim-vn-full.sim-vn-paged';
+  return [
+    '.ltr-fxs{position:absolute;inset:0;z-index:5;overflow:hidden;container-type:size;pointer-events:none}', '.ltr-fxs .ltr-o{display:none}',
+    '.ltr-fxs .ltr-o{position:absolute;inset:0;background:radial-gradient(75% 80% at 50% 46%,rgba(8,10,26,.5),rgba(4,6,18,.82));animation:ltr-in .3s both}',
+    '.ltr-fxs .ltr{position:absolute;left:50%;top:46%;margin:0;box-sizing:border-box;width:min(600px,90cqw);max-width:none;translate:-50% -50%;animation:ltr-rise .7s cubic-bezier(.25,1.1,.4,1) .85s both}',
+    '.ltr-fxs .ltr .ltr-p{max-height:78cqh;overflow:hidden;font-size:clamp(16px,2.5cqh,23px)}',
+    '.ltr-fxs .ltr-m .ltr{width:min(680px,92cqw)}', '.ltr-fxs .ltr-m .ltr .ltr-p{font-size:clamp(14px,2.05cqh,19px)}', '.ltr-fxs .ltr-x .ltr{width:min(780px,94cqw)}', '.ltr-fxs .ltr-x .ltr .ltr-p{max-height:86cqh;line-height:1.7;background-image:linear-gradient(90deg,transparent 29px,rgba(214,96,110,.35) 29px 30px,transparent 30px),repeating-linear-gradient(transparent 0 1.64em,rgba(90,110,160,.2) 1.64em 1.7em);font-size:clamp(12.5px,1.75cqh,17px)}', '.ltr-fxs .ltr-x .ltr-l+.ltr-l{margin-top:1.7em}',
+    '.ltr-fxs .ltr-env{position:absolute;left:50%;top:50%;width:min(420px,72cqw);aspect-ratio:1.6;translate:-50% -50%;animation:ltr-drop .4s cubic-bezier(.3,1.4,.5,1) both,ltr-away .5s ease-in 1.15s forwards}', '.ltr-fxs .ltr-env i{position:absolute;inset:0;display:block}',
+    '.ltr-env .ltr-back{border-radius:6px;background:#efe3cf;box-shadow:0 18px 44px rgba(0,0,0,.5)}', '.ltr-env .ltr-front{border-radius:6px;background:linear-gradient(160deg,var(--lp),#fff);clip-path:polygon(0 0,50% 56%,100% 0,100% 100%,0 100%);box-shadow:inset 0 0 0 2px var(--ll)}',
+    '.ltr-env .ltr-flap{background:linear-gradient(180deg,var(--ll),var(--lp));clip-path:polygon(0 0,100% 0,50% 62%);transform-origin:50% 0;animation:ltr-flap .4s ease-in .5s both}', '.ltr-fxs .ltr-env .ltr-seal{inset:auto;left:50%;top:50%;width:38px;height:38px;margin:-19px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff9aa8,#c5173f 70%);box-shadow:0 2px 6px rgba(0,0,0,.4);animation:ltr-pop .25s ease-in .4s forwards}',
+    '@keyframes ltr-in{from{opacity:0}}', '@keyframes ltr-drop{from{opacity:0;transform:translateY(-40cqh) rotate(-8deg)}}', '@keyframes ltr-flap{to{transform:rotateX(180deg);opacity:0}}', '@keyframes ltr-pop{to{opacity:0;transform:scale(1.7)}}', '@keyframes ltr-away{to{opacity:0;transform:translateY(16cqh) scale(.94)}}', '@keyframes ltr-rise{from{opacity:0;transform:translateY(22cqh) scale(.9)}}',
+    `${F}:has(.sim-vn-lp.sim-vn-at) .sim-vn-box{opacity:0}`, `${F} .sim-vn-lp .ltr{display:none}`,   // 감춘 글이 대사창보다 길면 눌러도 안 넘어가고 스크롤부터 한다
+    '@media (prefers-reduced-motion:reduce){.ltr-fxs .ltr,.ltr-fxs .ltr-o{animation:none}.ltr-fxs .ltr-env{display:none}}',
+    '@media (max-width:640px){.ltr .ltr-p{padding:20px 18px 18px 30px;background-image:linear-gradient(90deg,transparent 19px,rgba(214,96,110,.35) 19px 20px,transparent 20px),repeating-linear-gradient(transparent 0 1.84em,rgba(90,110,160,.2) 1.84em 1.9em);background-position:0 0,0 20px}.ltr-fxs .ltr-x .ltr .ltr-p{line-height:1.5;font-size:clamp(11.5px,1.6cqh,14px);background-image:none}.ltr-fxs .ltr-x .ltr-l+.ltr-l{margin-top:.7em}}',
+  ];
+};
+/** 쪽마다 켜는 규칙 — 그 쪽을 보고 있을 때만 그 편지 */
+const pageRules = (ks) => ks.flatMap((k) => { const F = `.sim-vn-frame.sim-vn-full.sim-vn-paged:has(.sim-vn-pg-${k}.sim-vn-at)`; return [`${F} .ltr-fxs .ltr-o-${k}{display:block}`, `.sim-vn-frame:has(.sim-vn-pg-${k}.sim-vn-done) .ltr-o-${k},.sim-vn-frame:has(.sim-vn-pg-${k}.sim-vn-done) .ltr-o-${k} .ltr{animation:none}`, `.sim-vn-frame:has(.sim-vn-pg-${k}.sim-vn-done) .ltr-o-${k} .ltr-env{display:none}`]; });
+
+// ── 받은 편지함 — 태블릿 앱 (party.tabs의 panel: 'letters') ──
+const PANEL_CSS = [
+  ...sheetRules().map((r) => r.replace(/(^|,)\.ltr/g, '$1#sc-game .ltr')),
+  '#sc-game .ltr-box{display:flex;flex-direction:column;gap:9px;max-width:760px}', '#sc-game .ltr-none{padding:26px 10px;text-align:center;color:var(--sct-dim,#9fb0d4)}',
+  '#sc-game .ltr-box details{border:1px solid var(--sct-line,#2d4a86);border-radius:11px;background:var(--sct-board,#060d20)}', '#sc-game .ltr-box summary{display:flex;align-items:center;gap:11px;padding:13px 16px;list-style:none;cursor:pointer;color:var(--sct-ink,#dfe8ff)}', '#sc-game .ltr-box summary::-webkit-details-marker{display:none}',
+  '#sc-game .ltr-box summary b{font-size:16px;color:var(--sct-accent,#a9ccff)}', '#sc-game .ltr-box summary small{margin-left:auto;color:var(--sct-dim,#9fb0d4)}', '#sc-game .ltr-box details[open]>summary i{filter:grayscale(1);opacity:.6}', '#sc-game .ltr-box summary i{font-style:normal;font-size:20px}', '#sc-game .ltr-box details .ltr{margin:2px 16px 18px;max-width:none}',
+].join('\n');
+/** 편지함. box = [{ w 쓴 사람, t 글, d 날짜, y 까닭 }] — 새 것부터 */
+const boxHtml = (box) => (box?.length ? `<div class="ltr-box">${[...box].reverse().map((l) => `<details><summary><i>💌</i><b>${esc(l.w || '누군가')}</b>${l.y ? `<span>${esc(l.y)}</span>` : ''}<small>${esc(l.d || '')}</small></summary>${sheet(l.w, l.t)}</details>`).join('')}</div>` : '<div class="ltr-none">아직 받은 편지가 없어요</div>');
+
+/** 모델에게 가는 한 줄. from = 쓸 사람들, ask = 무엇을 쓸지 */
+const askLine = (from, ask) => `[손편지] 이번 글에 손편지를 넣는다${filled(from) ? ` — 쓰는 사람: ${from.trim()}` : ''}. 한 사람에 한 통씩, 건네는 장면 바로 뒤에 줄을 띄우고 이 꼴 그대로 쓴다:\n<letter from="쓴 사람 이름">편지 글</letter>\n편지 안에는 그 사람이 손으로 쓴 글만 넣는다 — 그림 태그 · 서술 · 따옴표 없이. 읽고 난 뒤의 반응은 편지 밖에 쓴다.${filled(ask) ? ` ${ask.trim()}` : ''}`;
+
+module.exports = { CAPS, find, dress, sheet, overlay, sheetRules, overRules, pageRules, boxHtml, askLine, PANEL_CSS, SHEET_RE, nameOf };
+
+});
+
 SimCore.define("vn", function (require, module, exports) {
 // VN 무대 (v1.29.0) — 심코어 마커가 붙은 응답 하나를 VN 화면(무대 + 대사창)으로 그린다.
 //
@@ -6024,6 +6124,7 @@ SimCore.define("vn", function (require, module, exports) {
 // 설계: docs/design-VN-무대.md §9 · 계획: docs/plans/2026-12-22-VN-무대.md
 
 const { evaluate, truthy } = require('./expr');
+const letterMod = require('./letters');   // 💌 손편지 (v1.73.0)
 const bgmMod = require('./bgm');   // 배경음악 (v1.46.0)
 const { exitPlan, narration, TURN_RE } = require('./exits');
 const { findAnchor, packChars, resolveInPack, stripImgExt } = require('./assets');
@@ -6083,6 +6184,7 @@ function vnConfig(schema) {
       ...(isObj(b.fallback) ? { fallback: Object.fromEntries(['time', 'weather'].map((k) => [k, Array.isArray(b.fallback[k]) ? b.fallback[k].filter(filled).map((x) => x.trim()) : []])) } : {}),
     },
     ...(read !== 'scroll' ? { read } : {}), ...(isObj(v.fx) ? { fx: fxConfig(v.fx) } : {}), ...(bgmMod.tuneList(v.bgm).length ? { bgm: bgmMod.tuneList(v.bgm) } : {}),
+    ...(require('./papers').hasLetters(schema) ? { letters: true } : {}),   // 손편지 (v1.73.0)
     ...(v.leave === false ? { leave: false } : {}),   // 떠난 사람 내려보내기 (v1.69.0) — 기본 켬
     ...(filled(v.css) ? { css: v.css } : {}), ...(isObj(v.names) ? { names: { ...v.names } } : {}),
     ...(Array.isArray(v.actions) ? { actions: v.actions.filter(filled) } : {}),
@@ -7289,7 +7391,7 @@ function renderVnMessage(content, ctx) {
   const { cfg, n, assetSet, picks } = ctx, cast = cfg.cast && ctx.cast ? ctx.cast : null;   // cast = 라이브 방송 { live, chat, drip, tools, post } (v1.42.0)
   const loud = !!cfg.fx?.sound?.some((r) => soundFile(r.name, assetSet)) || !!(cast && cfg.castFx?.sound) || !!cfg.achSound;   // 카드에 소리가 하나라도 있나 (v1.43.0). 방송 연출의 소리는 카드에 없어도 난다
   const packOf = (c) => ctx.packs.find((p) => p.id === c.pack), act = (c) => (cfg.fx?.mood ? moodOf(cfg, packOf(c), c.name) : null), se = (c) => (loud ? soundOf(cfg, packOf(c), c.name, assetSet) : null);
-  const tagRes = tagPatterns(ctx.packs).map((p) => p.re), note = splitNotes(String(content).replace(/\r\n/g, '\n').trim(), (s) => tagRes.some((re) => s.search(re) >= 0));   // 쪽지 (v1.57.2)
+  const tagRes = tagPatterns(ctx.packs).map((p) => p.re), note = splitNotes((cfg.letters ? letterMod.dress(String(content).replace(/\r\n/g, '\n'), cfg.names) : String(content).replace(/\r\n/g, '\n')).trim(), (s) => tagRes.some((re) => s.search(re) >= 0));   // 쪽지 (v1.57.2)
   // 떠난 사람 (v1.69.0) — 방송은 다 같이 앉아 있는 자리라 안 내린다. left = 앞 글이 끝난 장면: 단추로 떠난 턴이면 이 글의 시작과 장소가 다르다
   const whoIn = (name) => { for (const n of [name, name.replace(/[._-]\d+$/, '')]) { const v = ctx.packs.map((p) => routeTag(p, n)).find(Boolean); if (v) return Object.values(v)[0]; } return name; };
   const left = ctx.left && ctx.startWords && ctx.left.place && ctx.startPlace && ctx.left.place !== ctx.startPlace ? ctx.left : null;
@@ -7317,6 +7419,9 @@ function renderVnMessage(content, ctx) {
   // 그 묶음의 그림이 켜질 때 하는 것 (v1.59.0) — fx = 동작 · 소리의 이름(없으면 빈 글), se = 소리가 딸렸나
   const fxOf = (k) => { const l = layers[k], act = l ? l.chars.filter((c) => c.act && !c.keep).map((c) => c.name) : []; return { layer: k, se: !!l?.se, fx: l?.se || act.length ? `${k}:${act}:${l.se || ''}` : '' }; };
   pages.forEach((p, i) => Object.assign(p, fxOf(p.layer), i === pages.length - 1 && late !== p.layer ? { late: fxOf(late) } : {}));
+  // 💌 손편지 (v1.73.0) — 한 통이 한 쪽. 눌러 읽는 전체화면에서는 무대 위에 봉투가 열리고, 그 쪽의 글은 감춘다
+  const mail = cfg.letters ? groups.map((g, i) => ({ i, html: g.map((b) => letterMod.overlay(b, i)).join('') })).filter((x) => x.html) : [];
+  for (const m of mail) pages[m.i].step = 9;   // 봉투가 열리고 편지지가 올라오기까지 1.65초 — 그 뒤에는 다시 그려도 멈춘 그림
   const idle = !!note.think && !pages.length, fs = idle ? null : ctx.fs;   // 아직 생각뿐인 글 — 읽을 것이 올 때까지 전체화면의 앞 글을 밀어내지 않는다 (v1.59.0)
   // 자리를 함수로 주면 묶음이 갈린 뒤에 묻는다 (v1.59.0) — { i, age, fresh, moving(동작이 아직 도는 중), go(소리를 튼 층), gen(자리를 처음으로 돌린 횟수) }
   const seat = (typeof ctx.at === 'function' ? ctx.at({ pages, idle, ...pageKeys(groups) }) : ctx.at) || {}, fresh = seat.fresh ?? !!ctx.fresh, moving = seat.moving ?? fresh;
@@ -7329,7 +7434,7 @@ function renderVnMessage(content, ctx) {
   const gap = '<div class="sim-vn-gap"></div>';
   // 자리를 처음으로 돌린 글은 묶음 · 층의 클래스와 쪽수를 전부 새 글자로 (v1.59.0) — 리수는 앞에 그린 HTML과 달라진 것만 옮겨서, 넘기며 화면에서 고친 것이 옛 쪽인 채로 남는다
   const gen = seat.gen ? ` sim-vn-g${seat.gen % 10}` : '';
-  const pageHtml = groups.map((g, i) => `<div class="sim-vn-pg sim-vn-pg-${i} sim-vn-t-${pages[i].step} sim-vn-pl-${pages[i].layer}${gen}${i === at ? ` sim-vn-at${typed ? ' sim-vn-done' : ''}` : ''}">${gap}\n\n${g.join('\n\n')}\n\n${i < last ? gap : ''}</div>`).join('\n\n');
+  const pageHtml = groups.map((g, i) => `<div class="sim-vn-pg sim-vn-pg-${i} sim-vn-t-${pages[i].step} sim-vn-pl-${pages[i].layer}${mail.some((m) => m.i === i) ? ' sim-vn-lp' : ''}${gen}${i === at ? ` sim-vn-at${typed ? ' sim-vn-done' : ''}` : ''}">${gap}\n\n${g.join('\n\n')}\n\n${i < last ? gap : ''}</div>`).join('\n\n');
   const lit = Math.min(pages[at]?.layer ?? 0, VN_MAX_CUTS - 1);
   const whoOf = (c) => { const who = c.who || whoIn(c.name); return cfg.names?.[who] || who; };
   const tie = ctx.ties && !cast ? tieMark(ctx.ties, whoOf) : null;
@@ -7356,7 +7461,7 @@ function renderVnMessage(content, ctx) {
       + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}${' '.repeat((seat.gen || 0) % 10)}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
       + (asks ? `<div class="sim-vn-asks sim-vn-td-${pages[last]?.step ?? 2}">${ctx.ask}</div>` : '')
-      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ day: ctx.papers.pops.list.some((d) => d.look === 'day'), bond: ctx.papers.pops.list.some((d) => d.look === 'bond'), photo: ctx.papers.pops.list.some((d) => d.look === 'photo'), stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}${/cfx-late/.test((notes?.html || '') + (feats?.html || '')) ? styled(require('./streamview').lateRules()) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
+      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ day: ctx.papers.pops.list.some((d) => d.look === 'day'), bond: ctx.papers.pops.list.some((d) => d.look === 'bond'), photo: ctx.papers.pops.list.some((d) => d.look === 'photo'), stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}${/cfx-late/.test((notes?.html || '') + (feats?.html || '')) ? styled(require('./streamview').lateRules()) : ''}${mail.length ? `<div class="ltr-fxs">${mail.map((m) => m.html).join('')}</div>${styled([...letterMod.sheetRules(), ...letterMod.overRules(), ...letterMod.pageRules(mail.map((m) => m.i))])}` : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
     pageHtml,
     asks && `<div class="sim-vn-fin"></div><div class="sim-vn-askt">${ctx.ask}</div>`,
     '</div></div>',
@@ -8170,7 +8275,8 @@ function validateTab(t, p, { schema, slots, acts, varById, allIds, err, warn, ch
   }
   if (t.view != null && t.view !== 'board') err(`${p}.view`, "view는 'board'(칸을 격자로)");
   if (t.panel != null) {
-    if (!['schedule', 'map', 'messenger', 'stream', 'achievements', 'calendar', 'bonds'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방) · 'stream'(📡 라이브 방송) · 'achievements'(🏅 업적) · 'calendar'(📅 달력) · 'bonds'(💞 관계)");
+    if (!['schedule', 'map', 'messenger', 'stream', 'achievements', 'calendar', 'bonds', 'letters'].includes(t.panel)) err(`${p}.panel`, "panel은 'schedule'(📅 주간 일정) · 'map'(🗺️ 지도) · 'messenger'(💬 톡방) · 'stream'(📡 라이브 방송) · 'achievements'(🏅 업적) · 'calendar'(📅 달력) · 'bonds'(💞 관계) · 'letters'(💌 받은 편지)");
+    else if (t.panel === 'letters') { if (!require('./papers').hasLetters(schema)) err(`${p}.panel`, "편지함에는 손편지가 필요합니다 — papers.items에 look: 'letter'인 것을 먼저 적으세요"); }
     else if (t.panel === 'messenger') { if (!Array.isArray(schema.messenger?.rooms) || !schema.messenger.rooms.length) err(`${p}.panel`, '톡방 앱에는 정해 둔 방(messenger.rooms)이 필요합니다'); }
     else if (!schema[t.panel]) err(`${p}.panel`, t.panel === 'stream' ? 'stream이 없습니다 — 라이브 방송을 먼저 적으세요' : t.panel === 'achievements' ? 'achievements가 없습니다 — 업적을 먼저 적으세요' : t.panel === 'map' ? 'map이 없습니다 — 지도를 먼저 만드세요' : t.panel === 'calendar' ? 'calendar가 없습니다 — 달력을 먼저 적으세요' : t.panel === 'bonds' ? 'bonds가 없습니다 — 관계 단계를 먼저 적으세요' : 'schedule이 없습니다 — 주간 일정을 먼저 만드세요');
     if (P.nav !== 'apps') warn(`${p}.panel`, "panel은 nav: 'apps'에서만 보입니다");
@@ -11904,18 +12010,20 @@ SimCore.define("papers", function (require, module, exports) {
 //
 // 스키마:
 //   papers: { on, maker?, sound?,
-//     items: [{ id, after?: [액션 id], when?(식), key?(식 — 값이 바뀔 때마다 다시), look?: 'receipt' | 'box' | 'memo' | 'cert' | 'day' | 'photo', title?, sub?, icon?, rows?: [{ label, value, when? } | { line: true }], total?: { label, value },
+//     items: [{ id, after?: [액션 id], when?(식), key?(식 — 값이 바뀔 때마다 다시), look?: 'receipt' | 'box' | 'memo' | 'cert' | 'day' | 'photo' | 'letter', title?, sub?, icon?, rows?: [{ label, value, when? } | { line: true }], total?: { label, value },
 //       bars?: [{ label, have(식), show?, when? }], gauge?: { have, need }, stamp?: [{ text, when?, tone?: 'red' | 'blue' }], badge?: [{ text, when? }], note?,
 //       text?, amount?, more?, sign?, seal?, old?: { title, text, amount, more, sign }, photo?: { bg?, note?, max?, people: [{ img, x, y, when?, by? }] },   // 이 줄은 증명서만(photo는 사진에서도)
 //       ink?: 'red' | 'blue' | 'pink', fall?: 'petal' | 'leaf' | 'snow' | 'drop' | 'spark' | 'star', lamps?(식) }] }   // 이 줄은 일력만. 날짜는 그날의 것이 저절로
+//   look: 'letter'(손편지, v1.73.0)는 화면에 뜨는 종이가 아니라 부탁이다 — 때가 되면 모델에게 편지를 쓰게 하고(from 쓸 사람들 · ask 무엇을), 답에서 거둬 state.papers.box에 모은다. 그림은 letters.js
 //   after가 있으면 그 액션이 처리된 뒤(when은 거르는 조건), 없으면 when이 새로 참이 될 때.
 //   after가 있는 종이의 식과 글에서는 was_이름 = 누르기 전의 값.
 //   state.papers = { on: { id: 1 }(when이 지금 참), now: [{ …종이, p }](이번 글에 뜰 것 — p 0 첫 쪽 · 1 마지막 쪽), wait: [종이](화면에서 나온 것), first?: 1(아직 지금 값을 안 적었다) }
 
 const { evaluate, truthy } = require('./expr');
 const { timeConfig, calendarOf, EPOCH_KEY, MIN_PER_DAY } = require('./time');
+const letterMod = require('./letters');
 
-const LOOKS = ['receipt', 'box', 'memo', 'cert', 'day', 'photo'], TONES = ['red', 'blue'], INKS = ['red', 'blue', 'pink'], FALLS = ['petal', 'leaf', 'snow', 'drop', 'spark', 'star'], WAS = 'was_';
+const LOOKS = ['receipt', 'box', 'memo', 'cert', 'day', 'photo', 'letter'], TONES = ['red', 'blue'], INKS = ['red', 'blue', 'pink'], FALLS = ['petal', 'leaf', 'snow', 'drop', 'spark', 'star'], WAS = 'was_';
 const CAPS = { ITEMS: 40, ROWS: 14, BARS: 4, PEOPLE: 60, SHOWN: 4, NOW: 4, LINE: 60, TEXT: 240 };
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
@@ -11946,8 +12054,10 @@ function ensurePapers(schema, state) {
   if (!paperConfig(schema)) return;
   const P = isObj(state.papers) ? state.papers : (state.papers = { first: 1 });
   if (!isObj(P.on)) P.on = {};
-  for (const k of ['now', 'wait']) if (!Array.isArray(P[k])) P[k] = [];
+  for (const k of ['now', 'wait', ...(hasLetters(schema) ? ['box'] : [])]) if (!Array.isArray(P[k])) P[k] = [];
 }
+/** 손편지를 쓰는 봇인가 (v1.73.0) */
+const hasLetters = (schema) => !!paperConfig(schema)?.items.some((it) => it.look === 'letter');
 
 /** 지금 값 + was_(누르기 전 값) */
 function peek(schema, vars, before) {
@@ -12005,6 +12115,11 @@ function fill(cfg, it, look, all = false, days = null) {
 
 function add(schema, state, cfg, it, look, where) {
   try {
+    if (it.look === 'letter') {   // 부탁만 적어 둔다 — 이번(전송 단계) 또는 다음 답에서 쓴다
+      const say = (t, n) => (filled(t) ? String(E().renderTemplate(t, look)).trim().slice(0, n) : '');
+      state.papers.ask = [...(state.papers.ask || []).filter((x) => x.id !== it.id), { id: it.id, from: say(it.from, 200), ask: say(it.ask, 600), why: say(it.title, CAPS.LINE) }].slice(-2);
+      return;
+    }
     const d = fill(cfg, it, look, false, it.look === 'day' ? leaves(schema, state.vars) : null), P = state.papers;
     if (where === 'panel') P.wait = [...P.wait.filter((x) => x.id !== it.id), d].slice(-CAPS.NOW);   // 연달아 누르면 마지막 것만
     else P.now = [...P.now, { ...d, p: where === 'send' ? 0 : 1 }].slice(0, CAPS.NOW);
@@ -12054,6 +12169,20 @@ function sweepPapers(schema, state, where) {
   }
 }
 
+/** 편지를 쓰라는 줄 (v1.73.0) — 부탁이 있는 답에만. 없으면 '' */
+const askLetters = (state) => (state.papers?.ask || []).map((x) => letterMod.askLine(x.from, x.ask)).join('\n');
+/** 답에서 편지를 거둔다. 부탁했는데 한 통도 안 왔으면 다음 답에 한 번만 더 부탁한다. names = 표식의 이름 → 보일 이름(vn.names) */
+function takeLetters(schema, state, text) {
+  const P = state.papers;
+  if (!P || !hasLetters(schema)) return 0;
+  const list = letterMod.find(text).filter((l) => l.text), asked = P.ask || [];
+  delete P.ask;
+  if (!list.length) { const again = asked.filter((x) => !x.n).map((x) => ({ ...x, n: 1 })); if (again.length) P.ask = again; return 0; }
+  const t = timeConfig(schema), c = t ? calendarOf(Number(state.vars?.[EPOCH_KEY] ?? t.startEpoch), t.calendar) : null, day = c ? `${c.y}년 ${c.m}월 ${c.d}일` : '', why = asked[0]?.why || '';
+  P.box = [...(P.box || []), ...list.map((l) => ({ w: letterMod.nameOf(schema.vn?.names, l.who), t: l.text, ...(day ? { d: day } : {}), ...(why ? { y: why } : {}) }))].slice(-letterMod.CAPS.KEEP);
+  return list.length;
+}
+
 /** 이번 글에 뜰 것 */
 function papersOf(schema, state) { const cfg = state?.papers?.now?.length ? paperConfig(schema) : null; return cfg ? { cfg, list: state.papers.now } : null; }
 /** 화면에서 나온 것을 거기서 바로 띄우려고 꺼낸다 */
@@ -12065,7 +12194,7 @@ function takePapers(schema, state) { const cfg = state?.papers?.wait?.length ? p
 function walk(it, { ex, tpl }) {
   const ask = (l, k, at) => listOf(l).forEach((x, i) => { if (isObj(x)) { for (const n of k) tpl(x[n], `${at}[${i}].${n}`); ex(x.when, `${at}[${i}].when`); } });
   ex(it.when, 'when'); ex(it.key, 'key'); ex(it.lamps, 'lamps');
-  for (const k of ['title', 'sub', 'icon', 'note', 'text', 'amount', 'more', 'sign', 'seal', 'ink', 'fall']) tpl(it[k], k);
+  for (const k of ['title', 'sub', 'icon', 'note', 'text', 'amount', 'more', 'sign', 'seal', 'ink', 'fall', 'from', 'ask']) tpl(it[k], k);
   ask(it.rows, ['label', 'value'], 'rows'); ask(it.stamp, ['text'], 'stamp'); ask(it.badge, ['text'], 'badge'); ask(it.bars, ['label', 'show'], 'bars');
   listOf(it.bars).forEach((b, i) => ex(b?.have, `bars[${i}].have`));
   if (isObj(it.total)) for (const k of ['label', 'value']) tpl(it.total[k], `total.${k}`);
@@ -12104,6 +12233,7 @@ function validatePapers(schema, { allIds, err, warn, checkExpr, checkTemplateRef
     if (it.look === 'day' && !timeConfig(schema)) err(`${at}.look`, '일력은 시간 체계(time)가 켜져 있어야 해요');
     for (const [k, l] of [['ink', INKS], ['fall', FALLS]]) if (filled(it[k]) && !it[k].includes('{') && !l.includes(it[k])) err(`${at}.${k}`, `${k}는 ${l.join(' · ')} 중 하나예요`);
     if (it.look !== 'day') for (const k of ['ink', 'fall', 'lamps']) if (it[k] != null) warn(`${at}.${k}`, `${k}는 일력(look: 'day')에서만 보여요`);
+    if (it.look === 'letter') { if (!filled(it.ask)) warn(`${at}.ask`, '무엇을 쓰라고 할지(ask)를 적어요 — 안 적으면 편지가 다 비슷해져요'); } else for (const k of ['from', 'ask']) if (it[k] != null) warn(`${at}.${k}`, `${k}은 손편지(look: 'letter')에서만 읽어요`);
     if (it.look === 'photo' && !isObj(it.photo)) err(`${at}.photo`, '사진(look: \'photo\')에는 photo가 있어야 해요 — { bg, people: [{ img, x, y }] }');
     if (it.look !== 'cert') for (const k of ['old', ...(it.look === 'photo' ? [] : ['photo']), 'seal', 'sign', 'text', 'amount', 'more']) if (it[k] != null) warn(`${at}.${k}`, `${k}는 증명서(look: 'cert')에서만 보여요`);
     if (isObj(it.photo)) { const l = it.photo.people; if (it.photo.max != null && !(it.photo.max >= 1 && it.photo.max <= CAPS.SHOWN)) err(`${at}.photo.max`, `사진에는 1~${CAPS.SHOWN}명이에요`); if (!Array.isArray(l) || !l.length) err(`${at}.photo.people`, '사진에 넣을 사람을 적어요 — [{ img, x, y }]'); else l.forEach((p, j) => { for (const k of ['x', 'y']) if (p?.[k] != null && (typeof p[k] !== 'number' || p[k] < 0 || p[k] > 100)) err(`${at}.photo.people[${j}].${k}`, '두 눈 사이의 자리예요 — 그림의 0~100%'); }); }
@@ -12115,7 +12245,7 @@ function paperRefs(S, { ex, tpl }) {
   for (const it of Array.isArray(S?.items) ? S.items : []) if (isObj(it)) { const at = filled(it.title) ? it.title : it.id || '종이', bare = (x) => (typeof x === 'string' ? x.replace(/\bwas_(?=\w)/g, '') : x); walk(it, { ex: (x) => ex(bare(x), at), tpl: (x) => tpl(bare(x), at) }); }
 }
 
-module.exports = { LOOKS, TONES, INKS, FALLS, WAS, leaves, CAPS, paperConfig, ensurePapers, basePapers, beginPapers, wantsPaper, firePapers, sweepPapers, papersOf, takePapers, fill, peek, validatePapers, paperRefs };
+module.exports = { LOOKS, TONES, INKS, FALLS, WAS, leaves, CAPS, paperConfig, ensurePapers, basePapers, beginPapers, wantsPaper, firePapers, sweepPapers, papersOf, takePapers, hasLetters, askLetters, takeLetters, fill, peek, validatePapers, paperRefs };
 
 });
 
@@ -19877,6 +20007,7 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
   }
   for (const inj of injects) lines.push(inj);
   if (feat) lines.push(feat);   // 큰일을 이뤘다 — 인물이 알아챈다
+  if (state.papers?.ask?.length) lines.push(paperMod.askLetters(state));   // 손편지 (v1.73.0) — 이번 답에 쓰게 한다
   if (state.bonds && !isSetupPending(schema, state)) for (const l of [state.meta.ffRan?.days > 0 ? '' : bondMod.beginScene(schema, state, rt), bondMod.tieLines(schema, state, rt, lookup)]) if (l) lines.push(l);   // 관계 단계 (v1.67.0) — 둘만의 장면 · 지금 사이. ⏩로 며칠을 넘긴 답에서는 걸어 둔 채 다음 답으로 미룬다
 
   // 3.3 강제 갈림길 안내 (v1.8.0) — 시스템이 대신 정한 턴에만. 유저 원문은 어댑터가 대체문으로 바꾼다
@@ -20750,6 +20881,8 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
 
   // 8.945 관계 단계 (v1.67.0) — 둘만의 장면이 끝났다. 단계를 올리고 카드를 마지막 쪽에. 업적보다 먼저(업적이 새 단계를 읽는다)
   if (state.bonds && !isSetupPending(schema, state)) { const card = bondMod.endScene(schema, state, changeLog); if (card && state.papers) state.papers.now = [...state.papers.now, { ...card, p: 1 }].slice(-paperMod.CAPS.NOW); }
+
+  if (state.papers && !isSetupPending(schema, state)) paperMod.takeLetters(schema, state, pinText);   // 손편지 (v1.73.0) — 이번 답에서 거둔다. 새 부탁(아래 earn)보다 먼저
 
   // 8.946 업적 (v1.63.0) — 되감기보다 먼저. 되감기면 변수가 되돌아가 「처음 쓰러졌다」 같은 것을 못 본다. 이번 글의 마지막 쪽에 뜬다
   for (const a of earn(schema, state, 'out', changeLog)) firedEvents.push(`ach:${a.id}`);
@@ -30002,7 +30135,7 @@ const FEATURE_MAP = [
     words: /업적|도전\s?과제|트로피|\bachievements?\b/i, rules: specOf('achievements') },
   { id: 'papers', name: '결과 종이', keys: ['papers'], where: '[결과창] 탭',
     what: '누른 결과를 영수증 · 증명서로', on: (s) => fmObj(s.papers) && s.papers.on === true,
-    words: /영수증|결과\s?(창|종이|화면)|정산서|송장|증명서|도장|\bpapers?\b|\breceipts?\b/i, rules: specOf('papers') },
+    words: /영수증|손?편지|결과\s?(창|종이|화면)|정산서|송장|증명서|도장|\bpapers?\b|\breceipts?\b/i, rules: specOf('papers') },
   { id: 'bonds', name: '관계 단계', keys: ['bonds'], where: '[관계] 탭',
     what: '친밀도를 단계로', on: (s) => fmObj(s.bonds) && s.bonds.on === true,
     words: /친밀도|호감도|관계\s?(단계|도)|애정도|인연|\bbonds?\b|\baffection\b/i, rules: specOf('bonds') },
@@ -37863,6 +37996,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     const play = async (it) => {
       stop();
       const no = run, src = (A.items || []).find((x) => x?.id === it.id) || it;
+      if (it.look === 'letter') {   // 손편지 (v1.73.0) — 글은 AI가 쓰니 보기로
+        const L = require('./letters'), who = String(it.from || '').split('·')[0].replace(/\{[^{}]*\}/g, '').trim() || '보낸 사람', block = L.sheet(who, '여기에 AI가 쓴 편지가 들어가요.\n\n편지마다 봉투가 한 번씩 열리고, 다 읽으면 다음으로 넘어가요.');
+        stage.innerHTML = `<style>${[...L.sheetRules(), ...L.overRules()].join('')}</style><div class="ltr-fxs" style="container-type:size">${L.overlay(block, 0).replace('ltr-o ', 'ltr-o ltr-try ')}</div><style>.ltr-fxs .ltr-try{display:block}</style>`; stage.hidden = false; stage.removeAttribute?.('hidden');
+        return;
+      }
       let d;
       try { const vars = E.initState(schema).vars, far = it.look === 'day' && namesDays(schema) ? Number(E.makeLookup(schema, vars)('day_next_in')) : 0; if (far > 0 && far < 999) vars.time_epoch += far * 1440;   // 일력은 다음 특별한 날로 보여 준다
         d = M.fill(cfg, { ...it, ...src, look: it.look }, M.peek(schema, vars, vars), true, M.leaves(schema, vars)); } catch (e) { note.textContent = `이 종이는 아직 못 그려요 — ${e.message}`; return; }
@@ -49996,6 +50134,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const shopMod = SimCore.require('shop');         // 상점 (v0.96)
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
   const achMod = SimCore.require('achieve'), achView = SimCore.require('achview');   // 🏅 업적 (v1.63.0) — 규칙 · 그림
+  const letterMod = SimCore.require('letters');   // 💌 손편지 (v1.73.0)
   const paperMod = SimCore.require('papers'), paperView = SimCore.require('paperview');   // 🧾 결과 종이 (v1.64.0) — 규칙 · 그림
   const bondMod = SimCore.require('bond'), bondView = SimCore.require('bondview');   // 💞 관계 단계 (v1.67.0) — 규칙 · 그림
   const streamMod = SimCore.require('stream'), castView = SimCore.require('streamview');   // 🔴 라이브 방송 (v1.42.0) — 규칙 · 그림
@@ -55395,6 +55534,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const vnHtml = await vnRender(content, renderFor, thin);
     if (vnHtml != null) return vnHtml;
     content = vnMod.dropCues(content);   // 무대 지시는 무대가 있을 때만 뜻이 있다
+    if (paperMod.hasLetters(schema)) { const mail = letterMod.dress(content, schema.vn?.names); if (mail !== content) content = `<div><style>${letterMod.sheetRules().join('')}</style></div>\n\n${mail}`; }   // 손편지 (v1.73.0)
     // 위치 (v1.0.2) — statusUI.position: 'top'이면 상태창을 본문 **앞**에 그린다.
     // 저장되는 마커는 항상 끝 고정 (스트리밍 부분 반환·마커 유실 복구·beforeRequest 제거가
     // 전부 "끝에 있다"를 전제) — 옮기는 건 렌더 시점의 이 분기뿐이다.
@@ -55863,7 +56003,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${bondView.APP_CSS}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${bondView.APP_CSS}\n${letterMod.PANEL_CSS}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -56323,6 +56463,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (achAt) achBody(achAt, view.led);   // 🏅 업적 (v1.63.0)
     const bondAt = box.querySelector('[data-sct-mount="bonds"]');
     if (bondAt) bondBody(bondAt);   // 💞 관계 단계 (v1.67.0)
+    const mailAt = box.querySelector('[data-sct-mount="letters"]');
+    if (mailAt) mailAt.innerHTML = letterMod.boxHtml(session.current.papers?.box);   // 💌 받은 편지 (v1.73.0)
     const calAt = box.querySelector('[data-sct-mount="calendar"]'), settleCal = calAt && calBody(calAt, root);   // 📅 달력 (v1.65.0)
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;

@@ -6,18 +6,20 @@
 //
 // 스키마:
 //   papers: { on, maker?, sound?,
-//     items: [{ id, after?: [액션 id], when?(식), key?(식 — 값이 바뀔 때마다 다시), look?: 'receipt' | 'box' | 'memo' | 'cert' | 'day' | 'photo', title?, sub?, icon?, rows?: [{ label, value, when? } | { line: true }], total?: { label, value },
+//     items: [{ id, after?: [액션 id], when?(식), key?(식 — 값이 바뀔 때마다 다시), look?: 'receipt' | 'box' | 'memo' | 'cert' | 'day' | 'photo' | 'letter', title?, sub?, icon?, rows?: [{ label, value, when? } | { line: true }], total?: { label, value },
 //       bars?: [{ label, have(식), show?, when? }], gauge?: { have, need }, stamp?: [{ text, when?, tone?: 'red' | 'blue' }], badge?: [{ text, when? }], note?,
 //       text?, amount?, more?, sign?, seal?, old?: { title, text, amount, more, sign }, photo?: { bg?, note?, max?, people: [{ img, x, y, when?, by? }] },   // 이 줄은 증명서만(photo는 사진에서도)
 //       ink?: 'red' | 'blue' | 'pink', fall?: 'petal' | 'leaf' | 'snow' | 'drop' | 'spark' | 'star', lamps?(식) }] }   // 이 줄은 일력만. 날짜는 그날의 것이 저절로
+//   look: 'letter'(손편지, v1.73.0)는 화면에 뜨는 종이가 아니라 부탁이다 — 때가 되면 모델에게 편지를 쓰게 하고(from 쓸 사람들 · ask 무엇을), 답에서 거둬 state.papers.box에 모은다. 그림은 letters.js
 //   after가 있으면 그 액션이 처리된 뒤(when은 거르는 조건), 없으면 when이 새로 참이 될 때.
 //   after가 있는 종이의 식과 글에서는 was_이름 = 누르기 전의 값.
 //   state.papers = { on: { id: 1 }(when이 지금 참), now: [{ …종이, p }](이번 글에 뜰 것 — p 0 첫 쪽 · 1 마지막 쪽), wait: [종이](화면에서 나온 것), first?: 1(아직 지금 값을 안 적었다) }
 
 const { evaluate, truthy } = require('./expr');
 const { timeConfig, calendarOf, EPOCH_KEY, MIN_PER_DAY } = require('./time');
+const letterMod = require('./letters');
 
-const LOOKS = ['receipt', 'box', 'memo', 'cert', 'day', 'photo'], TONES = ['red', 'blue'], INKS = ['red', 'blue', 'pink'], FALLS = ['petal', 'leaf', 'snow', 'drop', 'spark', 'star'], WAS = 'was_';
+const LOOKS = ['receipt', 'box', 'memo', 'cert', 'day', 'photo', 'letter'], TONES = ['red', 'blue'], INKS = ['red', 'blue', 'pink'], FALLS = ['petal', 'leaf', 'snow', 'drop', 'spark', 'star'], WAS = 'was_';
 const CAPS = { ITEMS: 40, ROWS: 14, BARS: 4, PEOPLE: 60, SHOWN: 4, NOW: 4, LINE: 60, TEXT: 240 };
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
@@ -48,8 +50,10 @@ function ensurePapers(schema, state) {
   if (!paperConfig(schema)) return;
   const P = isObj(state.papers) ? state.papers : (state.papers = { first: 1 });
   if (!isObj(P.on)) P.on = {};
-  for (const k of ['now', 'wait']) if (!Array.isArray(P[k])) P[k] = [];
+  for (const k of ['now', 'wait', ...(hasLetters(schema) ? ['box'] : [])]) if (!Array.isArray(P[k])) P[k] = [];
 }
+/** 손편지를 쓰는 봇인가 (v1.73.0) */
+const hasLetters = (schema) => !!paperConfig(schema)?.items.some((it) => it.look === 'letter');
 
 /** 지금 값 + was_(누르기 전 값) */
 function peek(schema, vars, before) {
@@ -107,6 +111,11 @@ function fill(cfg, it, look, all = false, days = null) {
 
 function add(schema, state, cfg, it, look, where) {
   try {
+    if (it.look === 'letter') {   // 부탁만 적어 둔다 — 이번(전송 단계) 또는 다음 답에서 쓴다
+      const say = (t, n) => (filled(t) ? String(E().renderTemplate(t, look)).trim().slice(0, n) : '');
+      state.papers.ask = [...(state.papers.ask || []).filter((x) => x.id !== it.id), { id: it.id, from: say(it.from, 200), ask: say(it.ask, 600), why: say(it.title, CAPS.LINE) }].slice(-2);
+      return;
+    }
     const d = fill(cfg, it, look, false, it.look === 'day' ? leaves(schema, state.vars) : null), P = state.papers;
     if (where === 'panel') P.wait = [...P.wait.filter((x) => x.id !== it.id), d].slice(-CAPS.NOW);   // 연달아 누르면 마지막 것만
     else P.now = [...P.now, { ...d, p: where === 'send' ? 0 : 1 }].slice(0, CAPS.NOW);
@@ -156,6 +165,20 @@ function sweepPapers(schema, state, where) {
   }
 }
 
+/** 편지를 쓰라는 줄 (v1.73.0) — 부탁이 있는 답에만. 없으면 '' */
+const askLetters = (state) => (state.papers?.ask || []).map((x) => letterMod.askLine(x.from, x.ask)).join('\n');
+/** 답에서 편지를 거둔다. 부탁했는데 한 통도 안 왔으면 다음 답에 한 번만 더 부탁한다. names = 표식의 이름 → 보일 이름(vn.names) */
+function takeLetters(schema, state, text) {
+  const P = state.papers;
+  if (!P || !hasLetters(schema)) return 0;
+  const list = letterMod.find(text).filter((l) => l.text), asked = P.ask || [];
+  delete P.ask;
+  if (!list.length) { const again = asked.filter((x) => !x.n).map((x) => ({ ...x, n: 1 })); if (again.length) P.ask = again; return 0; }
+  const t = timeConfig(schema), c = t ? calendarOf(Number(state.vars?.[EPOCH_KEY] ?? t.startEpoch), t.calendar) : null, day = c ? `${c.y}년 ${c.m}월 ${c.d}일` : '', why = asked[0]?.why || '';
+  P.box = [...(P.box || []), ...list.map((l) => ({ w: letterMod.nameOf(schema.vn?.names, l.who), t: l.text, ...(day ? { d: day } : {}), ...(why ? { y: why } : {}) }))].slice(-letterMod.CAPS.KEEP);
+  return list.length;
+}
+
 /** 이번 글에 뜰 것 */
 function papersOf(schema, state) { const cfg = state?.papers?.now?.length ? paperConfig(schema) : null; return cfg ? { cfg, list: state.papers.now } : null; }
 /** 화면에서 나온 것을 거기서 바로 띄우려고 꺼낸다 */
@@ -167,7 +190,7 @@ function takePapers(schema, state) { const cfg = state?.papers?.wait?.length ? p
 function walk(it, { ex, tpl }) {
   const ask = (l, k, at) => listOf(l).forEach((x, i) => { if (isObj(x)) { for (const n of k) tpl(x[n], `${at}[${i}].${n}`); ex(x.when, `${at}[${i}].when`); } });
   ex(it.when, 'when'); ex(it.key, 'key'); ex(it.lamps, 'lamps');
-  for (const k of ['title', 'sub', 'icon', 'note', 'text', 'amount', 'more', 'sign', 'seal', 'ink', 'fall']) tpl(it[k], k);
+  for (const k of ['title', 'sub', 'icon', 'note', 'text', 'amount', 'more', 'sign', 'seal', 'ink', 'fall', 'from', 'ask']) tpl(it[k], k);
   ask(it.rows, ['label', 'value'], 'rows'); ask(it.stamp, ['text'], 'stamp'); ask(it.badge, ['text'], 'badge'); ask(it.bars, ['label', 'show'], 'bars');
   listOf(it.bars).forEach((b, i) => ex(b?.have, `bars[${i}].have`));
   if (isObj(it.total)) for (const k of ['label', 'value']) tpl(it.total[k], `total.${k}`);
@@ -206,6 +229,7 @@ function validatePapers(schema, { allIds, err, warn, checkExpr, checkTemplateRef
     if (it.look === 'day' && !timeConfig(schema)) err(`${at}.look`, '일력은 시간 체계(time)가 켜져 있어야 해요');
     for (const [k, l] of [['ink', INKS], ['fall', FALLS]]) if (filled(it[k]) && !it[k].includes('{') && !l.includes(it[k])) err(`${at}.${k}`, `${k}는 ${l.join(' · ')} 중 하나예요`);
     if (it.look !== 'day') for (const k of ['ink', 'fall', 'lamps']) if (it[k] != null) warn(`${at}.${k}`, `${k}는 일력(look: 'day')에서만 보여요`);
+    if (it.look === 'letter') { if (!filled(it.ask)) warn(`${at}.ask`, '무엇을 쓰라고 할지(ask)를 적어요 — 안 적으면 편지가 다 비슷해져요'); } else for (const k of ['from', 'ask']) if (it[k] != null) warn(`${at}.${k}`, `${k}은 손편지(look: 'letter')에서만 읽어요`);
     if (it.look === 'photo' && !isObj(it.photo)) err(`${at}.photo`, '사진(look: \'photo\')에는 photo가 있어야 해요 — { bg, people: [{ img, x, y }] }');
     if (it.look !== 'cert') for (const k of ['old', ...(it.look === 'photo' ? [] : ['photo']), 'seal', 'sign', 'text', 'amount', 'more']) if (it[k] != null) warn(`${at}.${k}`, `${k}는 증명서(look: 'cert')에서만 보여요`);
     if (isObj(it.photo)) { const l = it.photo.people; if (it.photo.max != null && !(it.photo.max >= 1 && it.photo.max <= CAPS.SHOWN)) err(`${at}.photo.max`, `사진에는 1~${CAPS.SHOWN}명이에요`); if (!Array.isArray(l) || !l.length) err(`${at}.photo.people`, '사진에 넣을 사람을 적어요 — [{ img, x, y }]'); else l.forEach((p, j) => { for (const k of ['x', 'y']) if (p?.[k] != null && (typeof p[k] !== 'number' || p[k] < 0 || p[k] > 100)) err(`${at}.photo.people[${j}].${k}`, '두 눈 사이의 자리예요 — 그림의 0~100%'); }); }
@@ -217,4 +241,4 @@ function paperRefs(S, { ex, tpl }) {
   for (const it of Array.isArray(S?.items) ? S.items : []) if (isObj(it)) { const at = filled(it.title) ? it.title : it.id || '종이', bare = (x) => (typeof x === 'string' ? x.replace(/\bwas_(?=\w)/g, '') : x); walk(it, { ex: (x) => ex(bare(x), at), tpl: (x) => tpl(bare(x), at) }); }
 }
 
-module.exports = { LOOKS, TONES, INKS, FALLS, WAS, leaves, CAPS, paperConfig, ensurePapers, basePapers, beginPapers, wantsPaper, firePapers, sweepPapers, papersOf, takePapers, fill, peek, validatePapers, paperRefs };
+module.exports = { LOOKS, TONES, INKS, FALLS, WAS, leaves, CAPS, paperConfig, ensurePapers, basePapers, beginPapers, wantsPaper, firePapers, sweepPapers, papersOf, takePapers, hasLetters, askLetters, takeLetters, fill, peek, validatePapers, paperRefs };

@@ -8,6 +8,7 @@
 // 설계: docs/design-VN-무대.md §9 · 계획: docs/plans/2026-12-22-VN-무대.md
 
 const { evaluate, truthy } = require('./expr');
+const letterMod = require('./letters');   // 💌 손편지 (v1.73.0)
 const bgmMod = require('./bgm');   // 배경음악 (v1.46.0)
 const { exitPlan, narration, TURN_RE } = require('./exits');
 const { findAnchor, packChars, resolveInPack, stripImgExt } = require('./assets');
@@ -67,6 +68,7 @@ function vnConfig(schema) {
       ...(isObj(b.fallback) ? { fallback: Object.fromEntries(['time', 'weather'].map((k) => [k, Array.isArray(b.fallback[k]) ? b.fallback[k].filter(filled).map((x) => x.trim()) : []])) } : {}),
     },
     ...(read !== 'scroll' ? { read } : {}), ...(isObj(v.fx) ? { fx: fxConfig(v.fx) } : {}), ...(bgmMod.tuneList(v.bgm).length ? { bgm: bgmMod.tuneList(v.bgm) } : {}),
+    ...(require('./papers').hasLetters(schema) ? { letters: true } : {}),   // 손편지 (v1.73.0)
     ...(v.leave === false ? { leave: false } : {}),   // 떠난 사람 내려보내기 (v1.69.0) — 기본 켬
     ...(filled(v.css) ? { css: v.css } : {}), ...(isObj(v.names) ? { names: { ...v.names } } : {}),
     ...(Array.isArray(v.actions) ? { actions: v.actions.filter(filled) } : {}),
@@ -1273,7 +1275,7 @@ function renderVnMessage(content, ctx) {
   const { cfg, n, assetSet, picks } = ctx, cast = cfg.cast && ctx.cast ? ctx.cast : null;   // cast = 라이브 방송 { live, chat, drip, tools, post } (v1.42.0)
   const loud = !!cfg.fx?.sound?.some((r) => soundFile(r.name, assetSet)) || !!(cast && cfg.castFx?.sound) || !!cfg.achSound;   // 카드에 소리가 하나라도 있나 (v1.43.0). 방송 연출의 소리는 카드에 없어도 난다
   const packOf = (c) => ctx.packs.find((p) => p.id === c.pack), act = (c) => (cfg.fx?.mood ? moodOf(cfg, packOf(c), c.name) : null), se = (c) => (loud ? soundOf(cfg, packOf(c), c.name, assetSet) : null);
-  const tagRes = tagPatterns(ctx.packs).map((p) => p.re), note = splitNotes(String(content).replace(/\r\n/g, '\n').trim(), (s) => tagRes.some((re) => s.search(re) >= 0));   // 쪽지 (v1.57.2)
+  const tagRes = tagPatterns(ctx.packs).map((p) => p.re), note = splitNotes((cfg.letters ? letterMod.dress(String(content).replace(/\r\n/g, '\n'), cfg.names) : String(content).replace(/\r\n/g, '\n')).trim(), (s) => tagRes.some((re) => s.search(re) >= 0));   // 쪽지 (v1.57.2)
   // 떠난 사람 (v1.69.0) — 방송은 다 같이 앉아 있는 자리라 안 내린다. left = 앞 글이 끝난 장면: 단추로 떠난 턴이면 이 글의 시작과 장소가 다르다
   const whoIn = (name) => { for (const n of [name, name.replace(/[._-]\d+$/, '')]) { const v = ctx.packs.map((p) => routeTag(p, n)).find(Boolean); if (v) return Object.values(v)[0]; } return name; };
   const left = ctx.left && ctx.startWords && ctx.left.place && ctx.startPlace && ctx.left.place !== ctx.startPlace ? ctx.left : null;
@@ -1301,6 +1303,9 @@ function renderVnMessage(content, ctx) {
   // 그 묶음의 그림이 켜질 때 하는 것 (v1.59.0) — fx = 동작 · 소리의 이름(없으면 빈 글), se = 소리가 딸렸나
   const fxOf = (k) => { const l = layers[k], act = l ? l.chars.filter((c) => c.act && !c.keep).map((c) => c.name) : []; return { layer: k, se: !!l?.se, fx: l?.se || act.length ? `${k}:${act}:${l.se || ''}` : '' }; };
   pages.forEach((p, i) => Object.assign(p, fxOf(p.layer), i === pages.length - 1 && late !== p.layer ? { late: fxOf(late) } : {}));
+  // 💌 손편지 (v1.73.0) — 한 통이 한 쪽. 눌러 읽는 전체화면에서는 무대 위에 봉투가 열리고, 그 쪽의 글은 감춘다
+  const mail = cfg.letters ? groups.map((g, i) => ({ i, html: g.map((b) => letterMod.overlay(b, i)).join('') })).filter((x) => x.html) : [];
+  for (const m of mail) pages[m.i].step = 9;   // 봉투가 열리고 편지지가 올라오기까지 1.65초 — 그 뒤에는 다시 그려도 멈춘 그림
   const idle = !!note.think && !pages.length, fs = idle ? null : ctx.fs;   // 아직 생각뿐인 글 — 읽을 것이 올 때까지 전체화면의 앞 글을 밀어내지 않는다 (v1.59.0)
   // 자리를 함수로 주면 묶음이 갈린 뒤에 묻는다 (v1.59.0) — { i, age, fresh, moving(동작이 아직 도는 중), go(소리를 튼 층), gen(자리를 처음으로 돌린 횟수) }
   const seat = (typeof ctx.at === 'function' ? ctx.at({ pages, idle, ...pageKeys(groups) }) : ctx.at) || {}, fresh = seat.fresh ?? !!ctx.fresh, moving = seat.moving ?? fresh;
@@ -1313,7 +1318,7 @@ function renderVnMessage(content, ctx) {
   const gap = '<div class="sim-vn-gap"></div>';
   // 자리를 처음으로 돌린 글은 묶음 · 층의 클래스와 쪽수를 전부 새 글자로 (v1.59.0) — 리수는 앞에 그린 HTML과 달라진 것만 옮겨서, 넘기며 화면에서 고친 것이 옛 쪽인 채로 남는다
   const gen = seat.gen ? ` sim-vn-g${seat.gen % 10}` : '';
-  const pageHtml = groups.map((g, i) => `<div class="sim-vn-pg sim-vn-pg-${i} sim-vn-t-${pages[i].step} sim-vn-pl-${pages[i].layer}${gen}${i === at ? ` sim-vn-at${typed ? ' sim-vn-done' : ''}` : ''}">${gap}\n\n${g.join('\n\n')}\n\n${i < last ? gap : ''}</div>`).join('\n\n');
+  const pageHtml = groups.map((g, i) => `<div class="sim-vn-pg sim-vn-pg-${i} sim-vn-t-${pages[i].step} sim-vn-pl-${pages[i].layer}${mail.some((m) => m.i === i) ? ' sim-vn-lp' : ''}${gen}${i === at ? ` sim-vn-at${typed ? ' sim-vn-done' : ''}` : ''}">${gap}\n\n${g.join('\n\n')}\n\n${i < last ? gap : ''}</div>`).join('\n\n');
   const lit = Math.min(pages[at]?.layer ?? 0, VN_MAX_CUTS - 1);
   const whoOf = (c) => { const who = c.who || whoIn(c.name); return cfg.names?.[who] || who; };
   const tie = ctx.ties && !cast ? tieMark(ctx.ties, whoOf) : null;
@@ -1340,7 +1345,7 @@ function renderVnMessage(content, ctx) {
       + `<div class="sim-vn-pgbar"><span class="sim-vn-back sim-hit sim-hitvn-back">◀</span><span class="sim-vn-pgno">${at + 1} / ${last + 1}${' '.repeat((seat.gen || 0) % 10)}</span><span class="sim-vn-more">▼</span></div>`
       + `<span class="sim-vn-hide sim-hit sim-hitvn-hide">${twin('숨기기', '대화창')}</span>`
       + (asks ? `<div class="sim-vn-asks sim-vn-td-${pages[last]?.step ?? 2}">${ctx.ask}</div>` : '')
-      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ day: ctx.papers.pops.list.some((d) => d.look === 'day'), bond: ctx.papers.pops.list.some((d) => d.look === 'bond'), photo: ctx.papers.pops.list.some((d) => d.look === 'photo'), stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}${/cfx-late/.test((notes?.html || '') + (feats?.html || '')) ? styled(require('./streamview').lateRules()) : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
+      + `</div>${air ? air.chat : ''}${air?.fx || ''}${ctx.lean ? '' : vnStyles(cfg, layers.length, !!cast || ctx.aired !== false)}${air?.shows ? styled(require('./castfx').showRules()) : ''}${notes ? notes.html + styled(require('./paperview').messageRules({ day: ctx.papers.pops.list.some((d) => d.look === 'day'), bond: ctx.papers.pops.list.some((d) => d.look === 'bond'), photo: ctx.papers.pops.list.some((d) => d.look === 'photo'), stagePct: cfg.stagePct })) : ''}${feats ? feats.html + styled(require('./achview').messageRules({ stagePct: cfg.stagePct, sideW: cfg.sideW })) : ''}${/cfx-late/.test((notes?.html || '') + (feats?.html || '')) ? styled(require('./streamview').lateRules()) : ''}${mail.length ? `<div class="ltr-fxs">${mail.map((m) => m.html).join('')}</div>${styled([...letterMod.sheetRules(), ...letterMod.overRules(), ...letterMod.pageRules(mail.map((m) => m.i))])}` : ''}<div class="sim-vn-box"><span class="sim-vn-top"></span>`,
     pageHtml,
     asks && `<div class="sim-vn-fin"></div><div class="sim-vn-askt">${ctx.ask}</div>`,
     '</div></div>',

@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.72.1
-//@display-name SimCore (시뮬 엔진) v1.72.1 🔑 쓰기 권한
+//@version 1.73.0
+//@display-name SimCore (시뮬 엔진) v1.73.0 💌 손편지
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -34,6 +34,7 @@
   const shopMod = SimCore.require('shop');         // 상점 (v0.96)
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
   const achMod = SimCore.require('achieve'), achView = SimCore.require('achview');   // 🏅 업적 (v1.63.0) — 규칙 · 그림
+  const letterMod = SimCore.require('letters');   // 💌 손편지 (v1.73.0)
   const paperMod = SimCore.require('papers'), paperView = SimCore.require('paperview');   // 🧾 결과 종이 (v1.64.0) — 규칙 · 그림
   const bondMod = SimCore.require('bond'), bondView = SimCore.require('bondview');   // 💞 관계 단계 (v1.67.0) — 규칙 · 그림
   const streamMod = SimCore.require('stream'), castView = SimCore.require('streamview');   // 🔴 라이브 방송 (v1.42.0) — 규칙 · 그림
@@ -5433,6 +5434,7 @@
     const vnHtml = await vnRender(content, renderFor, thin);
     if (vnHtml != null) return vnHtml;
     content = vnMod.dropCues(content);   // 무대 지시는 무대가 있을 때만 뜻이 있다
+    if (paperMod.hasLetters(schema)) { const mail = letterMod.dress(content, schema.vn?.names); if (mail !== content) content = `<div><style>${letterMod.sheetRules().join('')}</style></div>\n\n${mail}`; }   // 손편지 (v1.73.0)
     // 위치 (v1.0.2) — statusUI.position: 'top'이면 상태창을 본문 **앞**에 그린다.
     // 저장되는 마커는 항상 끝 고정 (스트리밍 부분 반환·마커 유실 복구·beforeRequest 제거가
     // 전부 "끝에 있다"를 전제) — 옮기는 건 렌더 시점의 이 분기뿐이다.
@@ -5901,7 +5903,7 @@
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${bondView.APP_CSS}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${bondView.APP_CSS}\n${letterMod.PANEL_CSS}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -6361,6 +6363,8 @@
     if (achAt) achBody(achAt, view.led);   // 🏅 업적 (v1.63.0)
     const bondAt = box.querySelector('[data-sct-mount="bonds"]');
     if (bondAt) bondBody(bondAt);   // 💞 관계 단계 (v1.67.0)
+    const mailAt = box.querySelector('[data-sct-mount="letters"]');
+    if (mailAt) mailAt.innerHTML = letterMod.boxHtml(session.current.papers?.box);   // 💌 받은 편지 (v1.73.0)
     const calAt = box.querySelector('[data-sct-mount="calendar"]'), settleCal = calAt && calBody(calAt, root);   // 📅 달력 (v1.65.0)
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;

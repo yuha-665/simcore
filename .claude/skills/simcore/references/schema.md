@@ -745,7 +745,9 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 
 ---
 
-## papers — 🧾 결과 종이 (v1.64.0 · 일력 v1.65.0 · 사진 v1.68.0, 옵트인)
+## papers — 🧾 결과 종이 (v1.64.0 · 일력 v1.65.0 · 사진 v1.68.0 · 손편지 v1.73.0, 옵트인)
+
+> 💌 `look: 'letter'`(손편지)만은 화면의 종이가 아니라 **부탁**이다 — 때가 되면 메인 AI가 그 답에서 `<letter from="이름">글</letter>`를 쓰고, `core/letters.js`가 편지지로 바꾼다. 칸은 `from`(쓸 사람들) · `ask`(무엇을) · `title`(편지함에 적힐 까닭). 모은 것은 `state.papers.box`, 다시 읽는 앱은 `party.tabs`의 `panel: 'letters'`. 판정 `docs/plans/2026-12-27-손편지.md`.
 
 ```jsonc
 "papers": {

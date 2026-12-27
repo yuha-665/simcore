@@ -1002,8 +1002,14 @@ console.log('━━ 📅 한 해 — 축제 · 휴일 · 생일 ━━');
   });
   check('내 생일 — 아침엔 다들 모르는 척, 저녁에 휴게실 문 앞. 어느 쪽을 골라도 파티가 열리고 그해 한 번이다', () => {
     const m = wake(Q, 2187, 8, 9, { my_birth: '08-09', a_mood: 40, a_birth: '2186-1-1' }), a = turn(Q, m, { arm: ['sleep'] }), one = pickN(Q, a.state, 1), two = pickN(Q, a.state, 2), z = turn(Q, one.state, { arm: ['sleep'] }).state, none = wake(Q, 2187, 8, 9, { a_mood: 40, a_birth: '2186-1-1' });
-    const g = [said(m, '모르는 척한다'), said(m, '케이크'), a.send.promptBlock.includes('그 문 앞에 서는 데까지만'), a.state.vars.location, engine.pendingChoiceEvent(Q, a.state)?.id, ...[one, two].flatMap((r) => [r.state.vars.a_mood - a.state.vars.a_mood, r.state.vars.it_cake, r.state.vars.location, (r.state.papers.now || []).some((x) => x.id === 'party_photo' && x.title === '매니저의 생일')]), today(z) - today(m), said(none, '생일')];
-    return [J(g) === J([true, false, true, '숙소', 'my_day', Y.mine, 1, '휴게실', true, Y.mine, 1, '휴게실', true, 1, false]), J(g)];
+    const g = [said(m, '모르는 척한다'), said(m, '케이크'), a.send.promptBlock.includes('그 문 앞에 서는 데까지만'), a.state.vars.location, engine.pendingChoiceEvent(Q, a.state)?.id, ...[one, two].flatMap((r) => [r.state.vars.a_mood - a.state.vars.a_mood, r.state.vars.it_cake, r.state.vars.location, (r.state.papers.now || []).some((x) => x.id === 'party_photo' && x.title === '매니저의 생일'), r.send.promptBlock.includes(`[손편지] 이번 글에 손편지를 넣는다 — 쓰는 사람: ${PEOPLE[0].name}.`)]), today(z) - today(m), said(none, '생일')];
+    return [J(g) === J([true, false, true, '숙소', 'my_day', Y.mine, 1, '휴게실', true, true, Y.mine, 1, '휴게실', true, true, 1, false]), J(g)];
+  });
+  check('손편지 — 내 생일에만, 식구마다 한 통씩 쓰게 하고 편지함에 남는다. 식구 파티에는 없다', () => {
+    const ask = turn(TWO, old2(on(TWO, 2187, 8, 9, { my_birth: '08-09', a_birth: '2186-1-1', b_in: true, b_birth: '2186-1-2', dawn_day: '2187-8-9', party_call: true, time_epoch: epoch(2187, 8, 9, 19) })), {}).state, s = JSON.parse(J(ask)); s.meta.pendingChoicePick = 0;
+    const send = engine.sendPhase(TWO, s, { rng: seededRng('mail', 1) }), st = engine.outputPhase(TWO, send.state, {}, {}, { rng: seededRng('mail', 2), pinText: `<letter from="${PEOPLE[0].name}">가</letter>\n<letter from="${PEOPLE[1].key}">나</letter>` }).state, crew = step(hundred({ it_bcake: 1 }), { arm: ['sleep'] }).state, c = pickN(TWO, crew, 1);
+    const g = [send.promptBlock.includes(`쓰는 사람: ${PEOPLE[0].name} · ${PEOPLE[1].name}`), send.promptBlock.includes('세 문장에서 다섯 문장'), J(st.papers.box.map((x) => [x.w, x.d, x.y])), screen(TWO, st, null).includes('편지함'), c.send.promptBlock.includes('[손편지]')];
+    return [J(g) === J([true, true, J(PEOPLE.slice(0, 2).map((p) => [p.name, '2187년 8월 9일', '매니저의 생일'])), true, false]), J(g)];
   });
   check('생일 케이크 — 이레 앞부터 하루 전까지만 판다. 이튿날 아침에 오고, 건네는 물건에는 없다. 화면이 까닭과 남은 날을 말한다', () => {
     const P2 = SC.require('party'), at = (m, d, v = {}) => old2(on(TWO, 2187, m, d, { b_in: true, credits: 500, b_birth: '2187-4-1', a_birth: '2186-1-1', ...v })), can = (st) => P2.applyUpgrade(TWO, st, 'way_bcake').ok, C1 = T.shop.cake;

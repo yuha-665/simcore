@@ -771,7 +771,7 @@ console.log('━━ 사건 · 난이도 ━━');
   const PROBE = {
     hell_spoil_milk: { ...HELL, milk: 60, milk_val: 500 }, hell_spoil_honey: { ...HELL, honey: 30, honey_val: 500 }, hell_spoil_liquor: { ...HELL, liquor: 20, liquor_val: 480 }, hell_spoil_water: { ...HELL, water: 150, water_val: 500 }, hell_spoil_fuel: { ...HELL, fuel: 90, fuel_val: 500 }, hell_pipe: HELL, hell_flu: HELL, hell_rumor: HELL,
     mice: { bean: 20, beet: 20, veg: 20 }, ducklings: { upg_ranch: 2 }, meteors: { town_leisure: 3 },
-    market_day: { town_life: 1, honey: 10, honey_val: 160 }, train_guest: { town_industry: 3, feed: 20 }, researcher: { town_industry: 5 },
+    market_day: { town_life: 1, honey: 10, honey_val: 160 }, train_guest: { town_industry: 3, feed: READY.length * 2 + 1 }, researcher: { town_industry: 5 },
     // 마을에서 온 일 (town.js)
     peddler: {}, cat: { mice_n: 1 }, bees: { town_nature: 2 }, barrel: { time_epoch: fresh(S).vars[SC.require('time').EPOCH_KEY] + 21 * 1440 }, craftsman: { feed: 20 }, dispute: { town_life: 3 }, letters: { fame: 40 }, spy: { fame: 120 }, fishing: { town_nature: 1 }, band: { town_life: 1 }, checkup: { town_life: 3 }, lecture: { town_life: 4 }, sale: { town_life: 5 }, spark: { town_industry: 2 }, lunch: { town_industry: 3, bean: 9, beet: 9, veg: 9 }, sailors: { town_industry: 5 },
     // 식구 사이의 사건 (folk.js) — 화요일 아침에 터진다
@@ -1990,7 +1990,7 @@ console.log('━━ 📡 라이브 방송 ━━');
   });
   check('결과 종이 — 빚을 다 갚는 마지막 한 번에만 증명서. 사진은 같이 사는 사람만, 친한 순서로, 그 그림이 카드에 있다', () => {
     const not = sunday({ debt: 900, credits: 9000, free_weeks: 0, elapsed: 90 }, 'pay_principal'), all = new Set([...READY.flatMap((p) => NAMES.people[p.key].face), ...BG_NAMES]), late = (v) => { const x = engine.reconcileState(S, JSON.parse(fs.readFileSync(__P('점검세이브/3-다-지은-마을.json'), 'utf8')).current); Object.assign(x.vars, { debt: 380, credits: 9000, ...v }); const r = engine.runInstant(S, x, 'pay_principal'); return { ...r, w: r.state.papers.wait }; };
-    const one = late({}), many = late({ ...Object.fromEntries(READY.map((p, i) => [p.id + '_in', true])), ...Object.fromEntries(READY.map((p, i) => [p.id + '_int', i * 10])) }), who = (r) => r.w[0].photo.people.map((x) => x[0].split('.')[0]), cfg = PM.paperConfig(S).items.find((x) => x.id === 'debt_free');
+    const one = late({}), many = late({ ...Object.fromEntries(READY.map((p, i) => [p.id + '_in', true])), ...Object.fromEntries(READY.map((p, i) => [p.id + '_int', i])) }), who = (r) => r.w[0].photo.people.map((x) => x[0].split('.')[0]), cfg = PM.paperConfig(S).items.find((x) => x.id === 'debt_free');
     return [!not.w.length && one.w[0].look === 'cert' && who(one).length === READY.filter((p) => one.state.vars[p.id + '_in']).length && J(who(many)) === J([...READY].reverse().slice(0, 4).map((p) => p.key)) && cfg.photo.people.length === READY.length && [cfg.photo.bg, ...cfg.photo.people.map((p) => p.img)].every((x) => all.has(x)), J([not.w.length, who(one), who(many), [cfg.photo.bg, ...cfg.photo.people.map((p) => p.img)].filter((x) => !all.has(x))])];
   });
   check('결과 종이 — 하루 마감 · 구매에는 안 나온다. 가장 많이 번 주는 일요일 밤에 적힌다', () => {

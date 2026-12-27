@@ -1,14 +1,15 @@
 'use strict';
 // 💬 톡방 — 방 · 사람 · 알림. schema.js가 부른다. 설계: docs/design-바이오로이드-톡방.md
-// 사람을 더하면(인물/) 그 사람 방과 단체방 자리는 저절로 생긴다. 말투는 그 사람 시트(sheet)의 말투 줄(Speech: 또는 성격:)에서 뽑는다. 첫인사(hello)는 있으면 적고 없어도 된다.
+// 사람을 더하면(인물/) 그 사람 방과 단체방 자리는 저절로 생긴다. 말투는 짧은 톡용 설명(voice)이 없으면 시트의 말투 줄에서 뽑는다. 첫인사(hello)는 있으면 적고 없어도 된다.
 // 알림은 시스템이 쓴다 — 조건이 참이 되거나 key가 바뀌는 순간 한 통. 숫자는 그때 값으로 굳는다. AI는 알림을 못 쓴다.
 const T = require('./numbers'), LORE = require('./lore'), PEOPLE = require('./people'), { onlyIf } = require('./level');
 
 const HELLO = Object.fromEntries(PEOPLE.filter((p) => p.hello).map((p) => [p.id, p.hello]));
 const BRAM = '브램 머서';
 
-/** 시트에서 말투 줄 — 없으면 빈 글 */
+/** 톡용 말투가 있으면 긴 시트의 문장이 중간에서 잘리지 않게 그쪽을 쓴다. */
 function voiceOf(person) {
+  if (person.voice?.trim()) return person.voice.trim();
   const sheet = LORE.find((l) => l.person === person.key)?.content || '';
   const m = /^[-*\s]*(?:Speech|말투)[^:\n]{0,20}:\s*(.+)$/m.exec(sheet) || /^[-*\s]*성격:\s*(.+)$/m.exec(sheet);
   return m ? m[1].trim().slice(0, 480) : '';

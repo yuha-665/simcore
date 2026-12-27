@@ -3,19 +3,29 @@
 // 더하려면 LIST에 한 줄 → tycoon-vars.js의 FEAT_PROBE(그 업적을 이루는 상태)에 한 줄. id는 이룬 기록의 열쇠라 바꾸지 말 것.
 //   · 이뤘는지는 하루 마감 · 액션 · 응답이 끝난 자리의 값으로만 본다. 한순간 지나가는 일은 셈 변수(VARS)를 둔다.
 //   · 동 = 처음 해 본 일, 은 = 꾸준히, 금 = 한 판의 큰 고비, 사파이어 = 끝에 닿는 둘. 금부터 화면을 덮고 식구들도 알아챈다. 돈은 안 준다(유저 2026-12-26).
-//   · 난이도별 업적은 아직 없다. 어느 난이도에서 이뤘는지는 처음부터 적히니(mode), 넣을 때는 줄 끝에 { modes: ['지옥'] }을 붙이면 된다.
+//   · 묶음 「난이도」의 열넷은 그 난이도에서만 이룬다(modes). 기한과 문턱을 어떻게 쟀는지는 docs/design-업적.md §6. 기한은 지금 빚(start.debt)으로 시작한 판만 — 3만으로 하던 판에는 너무 쉽다.
 const T = require('./numbers');
+const { YEAR } = require('./days');
 const MOOD = { gold: 5, top: 10 }, BIG_WEEK = 3000, CALM = 28, MEALS = 30, SNACKS = 20;
+const TRIPS_N = 10, SMILE = 90, RENTS = 26, CLEAN = 60, UP_WEEK = 2000, WINTER = 90, WEEKS = { 보통: 52, 하드코어: 78, 지옥: 104 };
+const FESTS = YEAR.filter((d) => d.kind === 'festival').map((d) => d.id), HITS = { spoil: '상한 재고', pipe: '터진 배관', flu: '몸살', rumor: '헛소문' };   // HITS — events.js의 hell_*가 hit()으로 적는다
 const NUM = { 5: '다섯', 6: '여섯', 7: '일곱', 8: '여덟', 9: '아홉', 10: '열' };
-const int = (id, label, max) => ({ id, label, type: 'int', init: 0, min: 0, max, quiet: true });
+const int = (id, label, max) => ({ id, label, type: 'int', init: 0, min: 0, max, quiet: true }), yes = (id, label) => ({ id, label, type: 'bool', init: false, quiet: true });
 
-const VARS = [int('calm_days', '아무도 안 쓰러진 날', 9999), int('dish_days', '집밥을 먹은 날', 9999), int('cast_best', '가장 큰 방송 후원', 9999), int('relief_used', '구제 대출을 받은 횟수', 99)];
+const VARS = [int('calm_days', '아무도 안 쓰러진 날', 9999), int('dish_days', '집밥을 먹은 날', 9999), int('cast_best', '가장 큰 방송 후원', 9999), int('relief_used', '구제 대출을 받은 횟수', 99),
+  int('trip_days', '나들이한 날', 9999), int('fine_days', '불량이 안 난 날', 9999), int('rent_run', '내리 이자를 낸 주', 9999), int('up_sold', '이번 주 오른 품목 판매', 9999999), int('up_best', '오른 품목을 가장 많이 판 주', 9999999),
+  ...FESTS.map((id) => yes(`saw_${id}`, `가 본 축제 ${YEAR.find((d) => d.id === id).label}`)), ...Object.entries(HITS).map(([k, label]) => yes(`hit_${k}`, `겪은 일 ${label}`))];
+/** 지옥의 나쁜 일을 겪었다고 적는다 — events.js */
+const hit = (k) => { if (!HITS[k]) throw new Error(`모르는 나쁜 일: ${k}`); return { set: `hit_${k}`, expr: 'true' }; };
+/** 값이 오른 품목을 판 돈 — 파는 단추와 사건이 재고를 비우기 전에 넣는다. adj 그 품목의 오르내림, cr 판 값(보너스 말고) */
+const upSale = (adj, cr) => [{ set: 'up_sold', expr: `up_sold + ((${adj}) > 0 ? ${cr} : 0)` }, { set: 'up_best', expr: 'max(up_best, up_sold)' }];
 
 /** @param h { people, goods: [{ v }], upg: [{ id, max }], zones: [{ v, top }], trips: [{ been, name }], skillTop(끝 등급의 번호) } */
 function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
   // 식구가 계속 늘어도(인물/) 업적은 여덟에서 멈춘다 — 새 사람이 들어올 때마다 이루기 어려워지지 않게 (유저 2026-12-26 「꾸준히 추가는 될거라서」)
   const FULL = Math.min(8, people.length);
   const Q = JSON.stringify, any = (f) => people.map((p) => `(${p.id}_in and ${f(p)})`).join(' or '), sum = (l) => l.join(' + '), most = (l) => (l.length > 1 ? `max(${l.join(', ')})` : l[0]), all = NUM[FULL] || String(FULL);
+  const cr = (n) => `${n.toLocaleString('en-US')}cr`, DEBT = T.start.debt, soon = (w) => `debt == 0 and debt_from >= ${DEBT} and week <= ${w}`, only = (m, x) => ({ ...x, modes: [m] });
   const LIST = [
     ['정제소', 'bronze', 'first_sale', '🚚', '첫 출하', '만든 것을 처음 내다 팔았다', { when: 'wk_sell > 0' }],
     ['정제소', 'bronze', 'first_order', '📦', '약속을 지켰다', '납품 주문을 처음 다 채웠다', { when: 'order_good != "없음" and order_left == 0 and fame > 0' }],
@@ -54,6 +64,21 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
     ['살림', 'silver', 'turkey', '🦃', '칠면조', '목장에 칠면조가 왔다', { have: 'upg_ranch', need: '3' }],
     ['살림', 'silver', 'stars', '🔭', '별 보는 밤', '천문 관측소에서 별을 보고 왔다', { when: 'went == "천문 관측소"' }],
 
+    ['난이도', 'bronze', 'peace_trips', '🧺', '바람 쐬는 날', `나들이를 ${NUM[TRIPS_N]} 번 다녀왔다`, only('평화', { have: 'trip_days', need: String(TRIPS_N) })],
+    ['난이도', 'silver', 'peace_smiles', '😊', '모두 웃는 날', `식구 다섯 이상이 모두 기분 ${SMILE} 이상`, only('평화', { when: `joined >= 5 and ${people.map((p) => `(not ${p.id}_in or ${p.id}_mood >= ${SMILE})`).join(' and ')}` })],
+    ['난이도', 'gold', 'peace_fests', '🎏', '축제 개근', `한 해의 축제 ${NUM[FESTS.length]} 가지에 다 가 봤다`, only('평화', { have: sum(FESTS.map((id) => `(saw_${id} ? 1 : 0)`)), need: String(FESTS.length), tell: `밀브룩의 축제 ${NUM[FESTS.length]} 가지에 빠짐없이 다 가 봤다. 이제 마을 사람들이 정제소 식구의 얼굴을 다 안다` })],
+    ['난이도', 'bronze', 'norm_first', '💵', '첫 이자', '첫 이자를 제때 냈다', only('보통', { when: 'interest_paid' })],
+    ['난이도', 'silver', 'norm_credit', '🤝', '밀린 적 없음', `${RENTS}주 내리 이자를 제때 냈다`, only('보통', { have: 'rent_run', need: String(RENTS) })],
+    ['난이도', 'gold', 'norm_year', '🗓️', '한 해 안에', `빚 ${cr(DEBT)}를 ${WEEKS.보통}주 안에 다 갚았다`, only('보통', { when: soon(WEEKS.보통), tell: '정제소를 맡고 한 해가 다 가기 전에 해낸 일이다' })],
+    ['난이도', 'silver', 'hard_hand', '✋', '손에 밴 일', `한 사람이 한 품목에서 숙련도 ${T.skill.names[skillTop]}`, only('하드코어', { have: `floor(${most(people.flatMap((p) => goods.map((g) => `${p.id}_sk_${g.v}`)))} / 2)`, need: `${T.skill.at[skillTop]} * xp_x` })],
+    ['난이도', 'silver', 'hard_clean', '🧼', '버릴 것이 없다', `${CLEAN}일 내리 불량이 안 났다`, only('하드코어', { have: 'fine_days', need: String(CLEAN) })],
+    ['난이도', 'gold', 'hard_year', '🗻', '한 해 반 안에', `빚 ${cr(DEBT)}를 ${WEEKS.하드코어}주 안에 다 갚았다`, only('하드코어', { when: soon(WEEKS.하드코어), tell: '남들은 몇 해가 걸려도 못 할 거라던 일을 한 해 반 만에 해냈다' })],
+    ['난이도', 'silver', 'hell_four', '🌩️', '네 가지 화', `${Object.values(HITS).join(' · ')}을 다 겪었다`, only('지옥', { have: sum(Object.keys(HITS).map((k) => `(hit_${k} ? 1 : 0)`)), need: String(Object.keys(HITS).length) })],
+    ['난이도', 'silver', 'hell_market', '🎢', '뒤집힌 시세', `값이 오른 품목을 한 주에 ${cr(UP_WEEK)}어치 팔았다`, only('지옥', { have: 'up_best', need: String(UP_WEEK) })],
+    ['난이도', 'silver', 'hell_winter', '🧣', '첫 겨울', '12월부터 2월까지 아무도 안 쓰러졌다', only('지옥', { when: `month == 3 and calm_days >= ${WINTER}` })],
+    ['난이도', 'gold', 'hell_years', '⏳', '두 해 안에', `빚 ${cr(DEBT)}를 ${WEEKS.지옥}주 안에 다 갚았다`, only('지옥', { when: soon(WEEKS.지옥), tell: '정제소를 맡고 두 해가 다 가기 전에 해낸 일이다' })],
+    ['난이도', 'top', 'hell_top', '👹', '지옥을 건넌 사람', `지옥에서 빚 ${cr(DEBT)}를 다 갚았다`, only('지옥', { have: `debt_from >= ${DEBT} ? debt_from - debt : 0`, need: String(DEBT), tell: '아무도 못 버틸 거라던 형편에서 식구들과 끝까지 살아남았다' })],
+
     ['숨은 것', 'bronze', 'penny', '🪙', '동전 한 닢', '소지금이 0이 됐다', { hidden: true, hint: '바닥을 봐야 보이는 것도 있다', when: 'credits == 0' }],
     ['숨은 것', 'silver', 'snow_bath', '♨️', '눈 오는 아침의 온천', '온천에 다녀온 이튿날 눈이 내렸다', { hidden: true, hint: '눈이 오는 날이 좋다고 한다', when: 'went == "온천" and weather == "눈"' }],
     ['숨은 것', 'silver', 'day_off', '🛌', '아무것도 안 하는 재주', '둘 넘는 식구가 모두 같은 날 쉬었다', { hidden: true, hint: '아무것도 안 하는 것도 재주다', when: `joined >= 2 and ${people.map((p) => `(not ${p.id}_in or ${p.id}_did == "휴식")`).join(' and ')}` }],
@@ -64,6 +89,12 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
     night: [
       { set: 'calm_days', expr: `(${any((p) => `${p.id}_down > 0`)}) ? 0 : calm_days + 1` },
       { set: 'dish_days', expr: 'dish_days + (ate != "사료" and ate != "—" ? 1 : 0)' },
+      // 난이도 업적의 셈 — 어느 난이도에서나 센다. 축제 표시(fest)와 이자 납입(interest_paid)이 지워지기 전이라야 한다
+      { set: 'trip_days', expr: 'trip_days + (went != "—" ? 1 : 0)' },
+      { set: 'fine_days', expr: `(${any((p) => `${p.id}_res == "불량"`)}) ? 0 : fine_days + 1` },
+      { set: 'rent_run', expr: 'weekday != "일" ? rent_run : (interest_paid ? rent_run + 1 : (interest > 0 ? 0 : rent_run))' },
+      { set: 'up_sold', expr: 'weekday == "일" ? 0 : up_sold' },
+      ...FESTS.map((id) => ({ set: `saw_${id}`, expr: `saw_${id} or (fest and day_id == ${Q(id)})` })),
     ],
     tab: { id: 'medals', label: '업적', icon: '🏅', panel: 'achievements', sub: '이룬 일을 벽에 걸어 둔다' },
     achievements: {
@@ -74,4 +105,4 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
   };
 }
 
-module.exports = { buildFeats, VARS, MOOD };
+module.exports = { buildFeats, VARS, MOOD, FESTS, HITS, WEEKS, hit, upSale };

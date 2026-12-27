@@ -40,7 +40,7 @@ function bigHtml(it, cfg, wall = []) {
 function framesOf(pops, wall = []) {
   const { cfg } = pops, all = [];
   for (const p of [0, 1]) {
-    const mine = pops.list.filter((x) => x.p === p), bigs = mine.filter((x) => x.tier >= cfg.bigFrom).slice(0, BIGS_AT_ONCE), smalls = mine.filter((x) => !bigs.includes(x));
+    const mine = pops.list.filter((x) => x.p === p), top = new Set(mine.filter((x) => x.tier >= cfg.bigFrom).sort((a, b) => b.tier - a.tier).slice(0, BIGS_AT_ONCE)), bigs = mine.filter((x) => top.has(x)), smalls = mine.filter((x) => !bigs.includes(x));
     if (!p && pops.late) all.push({ p, k: 'ach', html: lateHtml(pops.late, cfg), ms: MS.plate, lock: 0, snd: 'plate', own: 'achs' });
     if (smalls.length) all.push({ p, k: 'ach', html: smallHtml(smalls.slice(0, STACK), cfg, smalls.length - Math.min(STACK, smalls.length)), ms: MS[cfg.small], lock: 0, snd: cfg.small, own: 'achs' });
     for (const it of bigs) all.push({ p, k: 'achb', html: bigHtml(it, cfg, wall), ms: MS[cfg.big], lock: LOCK[cfg.big], snd: cfg.big, own: 'achb' });
@@ -178,9 +178,9 @@ function appHtml(view, ui = {}) {
   const x = view.items.find((q) => q.id === ui.pick), past = x ? x.past.filter((m) => m !== x.mode) : [];
   const when = x && (x.state === 'got' ? `${x.at ? `${x.at}에 이뤘어요` : '이뤘어요'}` : x.state === 'away' ? '이 채팅에서는 아직이에요' : x.shut ? '이 난이도에서는 못 이뤄요' : x.bar ? `${money(x.bar.have)} / ${money(x.bar.need)}` : x.veil ? '이루면 이름이 나와요' : view.soon ? '다음 답부터 채워져요' : '아직이에요');
   const sub = x && [x.mode ? `${x.mode} 난이도` : '', past.length ? `다른 채팅: ${past.join(' · ')} 난이도` : ''].filter(Boolean).join(' · ');
-  return `<div class="acv${ui.list ? ' acv-list' : ''}"><div class="acv-sum"><b class="acv-all${ui.led ? ' sct-led sct-led-l' : ''}">${view.got} / ${view.items.length}</b>${view.tiers.map((t, i) => (t.all ? `<span class="acv-tn acv-t${i}">${H(t.name)}<b>${t.n}</b></span>` : '')).join('')}${view.soon ? '<span class="acv-soon">지금까지 이룬 것은 다음 답부터 채워져요</span>' : ''}</div>`
+  return `<div class="acv${ui.list ? ' acv-list' : ''}"><div class="acv-sum"><b class="acv-all${ui.led ? ' sct-led sct-led-l' : ''}">${view.got} / ${view.total}</b>${view.tiers.map((t, i) => (t.all ? `<span class="acv-tn acv-t${i}">${H(t.name)}<b>${t.n}</b></span>` : '')).join('')}${view.soon ? '<span class="acv-soon">지금까지 이룬 것은 다음 답부터 채워져요</span>' : ''}</div>`
     + `<div class="acv-chips">${view.groups.length > 1 ? [null, ...view.groups].map((g) => `<button type="button" class="acv-chip${g === group ? ' acv-on' : ''}" data-acv-group="${H(g ?? '')}">${H(g ?? '전체')}</button>`).join('') : ''}<span class="acv-gap"></span><button type="button" class="acv-chip${ui.list ? ' acv-on' : ''}" data-acv-list>줄로 보기</button></div>`
-    + view.groups.filter((g) => !group || g === group).map((g) => { const m = view.items.filter((q) => q.group === g); return `<div class="acv-gh">${H(g)}<span>${m.filter((q) => q.state === 'got').length} / ${m.length}</span></div><div class="acv-grid">${m.map(item).join('')}</div>`; }).join('')
+    + view.groups.filter((g) => !group || g === group).map((g) => { const all = view.items.filter((q) => q.group === g), off = all.filter((q) => q.shut), m = [...all.filter((q) => !q.shut), ...off]; return `<div class="acv-gh">${H(g)}<span>${m.filter((q) => q.state === 'got').length} / ${m.length - off.length}${off.length ? ` · 다른 난이도 ${off.length}` : ''}</span></div><div class="acv-grid">${m.map(item).join('')}</div>`; }).join('')
     + (x ? `<div class="acv-det acv-t${x.tier}"><span class="acv-md"><span>${H(x.icon)}</span></span><div class="acv-dt"><b>${H(x.name)}<span>${H(cfg.names[x.tier])}</span></b><span class="acv-dd">${H(x.desc)}</span></div><div class="acv-when">${H(when)}${sub ? `<small>${H(sub)}</small>` : ''}</div></div>` : '') + '</div>';
 }
 

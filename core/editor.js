@@ -5368,7 +5368,7 @@ function varReferenceIndex(schema) {
   }
   (schema.rules?.randomEvents?.table || []).forEach((e) => evBlock(e, '랜덤 이벤트', e.id));
   (schema.directives || []).forEach((d) => { ex(d.when, '지시문', d.id); tpl(d.text, '지시문', d.id); });
-  (schema.actions || []).forEach((a) => { ex(a.when, '액션', a.label ?? a.id); fx(a.effects, '액션', a.label ?? a.id); });
+  (schema.actions || []).forEach((a) => { const n = a.label ?? a.id; ex(a.when, '액션', n); fx(a.effects, '액션', n); (Array.isArray(a.detours) ? a.detours : []).forEach((d) => { ex(d?.when, '액션', n); fx(d?.effects, '액션', n); tpl(d?.inject, '액션', n); }); });
   (schema.checks || []).forEach((c) => {
     ex(c.roll, '판정', c.label ?? c.id); ex(c.mod, '판정', c.label ?? c.id); ex(c.vs, '판정', c.label ?? c.id);
     (Array.isArray(c.grades) ? c.grades : []).forEach((g) => fx(g.effects, '판정', c.label ?? c.id));
@@ -5609,6 +5609,15 @@ function planVarPurge(schema0, rootIds) {
   schema.actions = (schema.actions || []).filter((a) => {
     if (exprHits(a.when, doomed)) { note('액션', `'${a.label ?? a.id}' 통째로 — 사용 조건이 지울 값을 봄`); return false; }
     a.effects = dropEffects(a.effects, `액션 '${a.label ?? a.id}'`);
+    if (Array.isArray(a.detours)) {   // 끼어들기 (v1.68.0)
+      a.detours = a.detours.filter((d) => {
+        if (exprHits(d.when, doomed)) { note('액션', `'${a.label ?? a.id}'의 끼어들기 하나 — 조건이 지울 값을 봄`); return false; }
+        if (d.effects) d.effects = dropEffects(d.effects, `액션 '${a.label ?? a.id}' 끼어들기`);
+        const t = stripPlaceholders(d.inject, doomed); if (t.hit) { d.inject = t.text; note('액션', `'${a.label ?? a.id}' 끼어들기의 자리표시자`); }
+        return !!(d.effects?.length || d.inject);
+      });
+      if (!a.detours.length) delete a.detours;
+    }
     if (deadChecks.has(a.check)) { delete a.check; note('액션', `'${a.label ?? a.id}'의 판정 연결`); }
     return true;
   });
@@ -10660,7 +10669,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       ...(rules.events || []).flatMap((e) => [e?.when, ...(e?.effects || []).map((f) => f?.expr)]),
       ...(rules.randomEvents?.table || []).flatMap((e) => [e?.when, ...(e?.effects || []).map((f) => f?.expr)]),
       ...(schema.directives || []).map((d) => d?.when),
-      ...(schema.actions || []).flatMap((a) => [a?.when, ...(a?.effects || []).map((f) => f?.expr)]),
+      ...(schema.actions || []).flatMap((a) => [a?.when, ...(a?.effects || []).map((f) => f?.expr), ...(Array.isArray(a?.detours) ? a.detours : []).flatMap((d) => [d?.when, ...(d?.effects || []).map((f) => f?.expr)])]),
     ];
     return expressions.some((expression) => typeof expression === 'string' && pattern.test(expression));
   }
@@ -11993,7 +12002,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     wrap.append(
       section('1', '단계', '첫 단계부터 차례로 적어요. 태도는 AI가 읽는 글이고, 한 줄이면 돼요.', form(['stages', 'top', 'perDay'])),
       section('2', '사람', '이름을 적고 [사람 더하기]를 누르면 친밀도와 단계 변수, AI가 고칠 수 있는 목록까지 한 번에 만들어요.', h('div', { class: 'sce-row' }, name, add), form(['people'])),
-      section('3', '둘만의 장면', '가득 찬 사람의 단추를 누르면 다음 입력이 그 장면이 돼요. 답이 끝나면 단계가 오르고 카드가 떠요.', form(['scene', 'ready', 'sound']), bondPreview(A)),
+      section('3', '둘만의 장면', '가득 찬 사람의 단추를 누르면 다음 입력이 그 장면이 돼요. 답이 끝나면 단계가 오르고 카드가 떠요.', form(['scene', 'ready', 'sound', 'mark']), bondPreview(A)),
       section('4', '이름과 머리말', '앱에 보일 이름과 AI에게 갈 머리말을 정해요.', form(['label', 'icon', 'guide'])), aiFold('AI로 관계 단계 만들기', 'bonds'));
     return wrap;
   }
@@ -13871,6 +13880,17 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
         field('AI 전달문', bindInput(a.inject, (x) => { a.inject = x || undefined; rerender(); },
           { cls: 'sce-w-l', ph: '[플레이어 액션] 영주는 특별 징세를 단행한다.' }),
           '상태 변화와 별개로 액션 실행 사실을 메인 모델의 서사에 전달하는 문구예요.', true)));
+      if ((a.mode || 'oneshot') === 'oneshot' && a.instant !== true || a.detours?.length) {   // 끼어들기 (v1.68.0) — 하루를 마치려는데 누가 문을 두드린다
+        const list = Array.isArray(a.detours) ? a.detours : [], title = h('div', { class: 'sce-action-group-title' }, '끼어들기');
+        body.appendChild(h('section', { class: 'sce-action-card-section sce-action-detours' }, title,
+          h('div', { class: 'sce-action-group-copy' }, '이 단추를 눌렀는데 다른 일이 먼저 오게 해요. 조건이 맞는 첫 줄이 대신 일어나고, 이 액션은 안 한 것이 돼요. 다시 누르면 할 수 있어요. 끼어든 뒤에는 조건이 거짓이 되게 효과를 적으세요.'),
+          ...list.map((d, k) => h('div', { class: 'sce-block' },
+            h('div', { class: 'sce-row' }, h('strong', {}, `끼어들기 ${k + 1}`), h('button', { type: 'button', class: 'sce-btn sce-del', 'aria-label': `끼어들기 ${k + 1} 지우기`, onclick: () => { list.splice(k, 1); if (!list.length) delete a.detours; rerender(); } }, '지우기')),
+            field('조건식', bindInput(d.when, (x) => { d.when = x; rerender(); }, { cls: 'sce-w-l', ph: 'visitor != ""' }), '참이면 이 일이 대신 와요.', true),
+            fxRows(d),
+            field('AI 전달문', bindInput(d.inject, (x) => { d.inject = x || undefined; rerender(); }, { cls: 'sce-w-l', ph: '[방문] {visitor}이 문을 두드린다.' }), '{변수}는 효과가 난 뒤의 값으로 채워져요.', true))),
+          h('div', { class: 'sce-row' }, addBtn('끼어들기 더하기', () => { (a.detours ??= []).push({ when: 'false', effects: [], inject: '[끼어들기] 그보다 먼저 다른 일이 생겼다.' }); rerender(); }))));
+      }
       body.appendChild(h('section', { class: 'sce-action-card-section sce-action-advanced' },
         h('div', { class: 'sce-action-group-title' }, '고급 동작'),
         h('div', { class: 'sce-action-field-grid is-advanced' },

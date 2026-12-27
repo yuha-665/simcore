@@ -403,6 +403,14 @@ function renameVarRefsInEntry(section, e, from, to) {
         if (typeof c.inject === 'string') c.inject = renamePlaceholders(c.inject, from, to);
       }
       break;
+    case 'actions':   // 끼어들기 (v1.68.0)
+      for (const d of (Array.isArray(e.detours) ? e.detours : [])) {
+        if (!d || typeof d !== 'object') continue;
+        if (typeof d.when === 'string') d.when = renameVar(d.when, from, to);
+        renameEffects(d.effects, from, to);
+        if (typeof d.inject === 'string') d.inject = renamePlaceholders(d.inject, from, to);
+      }
+      break;
     case 'checks':
       if (typeof e.roll === 'string') e.roll = renameVar(e.roll, from, to);
       if (typeof e.mod === 'string') e.mod = renameVar(e.mod, from, to);

@@ -53,7 +53,7 @@ function writerMap(schema) {
   for (const r of (schema.rules?.onTurn || [])) { if (r && r.list && r.add == null && r.remove == null) continue; for (const _w of effTargets(r)) add(_w, 'onTurn'); }
   for (const e of (schema.rules?.events || [])) for (const f of (e.effects || [])) for (const _w of effTargets(f)) add(_w, '이벤트');
   for (const e of (schema.rules?.randomEvents?.table || [])) for (const f of (e.effects || [])) for (const _w of effTargets(f)) add(_w, '랜덤');
-  for (const a of (schema.actions || [])) for (const f of (a.effects || [])) for (const _w of effTargets(f)) add(_w, '액션');
+  for (const a of (schema.actions || [])) for (const f of [...(a.effects || []), ...(Array.isArray(a.detours) ? a.detours : []).flatMap((d) => d?.effects || [])]) for (const _w of effTargets(f)) add(_w, '액션');
   for (const c of (schema.checks || [])) for (const g of (c.grades || [])) for (const f of (g.effects || [])) for (const _w of effTargets(f)) add(_w, '판정');
   for (const e of [...(schema.rules?.events || []), ...(schema.rules?.randomEvents?.table || [])])
     for (const c of (e.choices || [])) for (const f of (c.effects || [])) for (const _w of effTargets(f)) add(_w, '선택');
@@ -528,7 +528,7 @@ function diagnose(schema, opts = {}) {
     schema.rules?.onTurn || [],
     ...(schema.rules?.events || []).map((e) => e.effects || []),
     ...(schema.rules?.randomEvents?.table || []).map((e) => e.effects || []),
-    ...(schema.actions || []).map((a) => a.effects || []),
+    ...(schema.actions || []).flatMap((a) => [a.effects || [], ...(Array.isArray(a.detours) ? a.detours : []).map((d) => d?.effects || [])]),
   ]) {
     const count = {}, last = {};
     for (const f of g) { if (!f.set) continue; count[f.set] = (count[f.set] || 0) + 1; last[f.set] = f; }

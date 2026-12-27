@@ -274,7 +274,7 @@ async function browserPart(out) {
     await go('home'); await p.click('.sct-app[data-sct-go="map"]'); await p.click('[data-scm-sheet="millbrook"]'); const pins = () => p.$$eval('.scm-rn:not(.scm-off)', (l) => l.length), n0 = await pins();
     await go('home'); await p.click('.sct-app[data-sct-go="town"]'); await p.evaluate(() => { window.peek().vars.credits = 9000; }); await p.click('[data-sct-buy="town_nature"]'); await p.click('[data-sct-buy="town_nature"]'); await p.click('[data-sct-buy="town_leisure"]'); await look('town-up');
     const t = await peek();
-    await go('home'); await p.click('.sct-app[data-sct-go="trip"]'); await p.click('[data-sct-pick="trip|숲속 산책로"]'); await look('trip-pick');
+    await go('home'); await p.click('.sct-app[data-sct-go="trip"]'); await p.click('[data-sct-slot="trip"]'); await p.click('[data-sct-pick="trip|숲속 산책로"]'); await look('trip-pick');
     const shut = await p.$eval('[data-sct-pick="trip|해변"]', (x) => x.disabled), trip = (await peek()).vars.trip;
     await go('home'); await p.click('.sct-app[data-sct-go="map"]'); const n1 = await pins(); await p.click('.scm-rn[aria-label="호수 공원"] span'); await look('map-town');
     const card = await p.$eval('.scm-detail', (x) => x.textContent); const seen = await p.evaluate(() => { const d = document.querySelector('.scm-detail').getBoundingClientRect(), v = document.querySelector('.sct-view').getBoundingClientRect(); return d.bottom <= v.bottom + 1 && d.top >= v.top; });

@@ -8,12 +8,12 @@ const tint = (at, n) => Math.max(0, Math.min(TINTS.length - 1, Math.round(at / M
 const H = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pct = (a, b) => Math.max(0, Math.min(100, b > 0 ? a / b * 100 : 0)).toFixed(1);
 
-function personHtml(x, view) {
+function personHtml(x, view, aim) {
   const { stages, top, icon } = view.cfg, n = stages.length;
   const track = stages.map((s, i) => `<li class="${i < x.at ? 'bnd-past' : i === x.at ? 'bnd-now' : 'bnd-yet'} bnd-c${tint(i, n)}">${H(s.name)}</li>`).join('');
   const go = x.asked ? `<button type="button" class="bnd-go bnd-set" data-bnd-ask="${H(x.id)}">다음 입력에 시작 · 취소</button>`
     : x.full ? `<button type="button" class="bnd-go" data-bnd-ask="${H(x.id)}"${x.can ? '' : ' disabled'}>${H(icon)} ${x.can ? '둘이 이야기하기' : '지금은 만날 수 없어요'}</button>` : '';
-  return `<section class="bnd-p bnd-c${tint(x.at, n)}${x.full ? ' bnd-full' : ''}${x.last ? ' bnd-last' : ''}" data-bnd="${H(x.id)}">`
+  return `<section class="bnd-p bnd-c${tint(x.at, n)}${x.full ? ' bnd-full' : ''}${x.last ? ' bnd-last' : ''}${aim === x.id ? ' bnd-aim' : ''}" data-bnd="${H(x.id)}">`
     + `<div class="bnd-face"><span>${H([...x.name][0] || '')}</span>${x.img ? `<img alt="" data-bnd-img="${H(x.img)}" style="display:none;left:50%;top:44%;transform:translate(-${x.x.toFixed(1)}%,-${x.y.toFixed(1)}%)">` : ''}</div>`
     + `<div class="bnd-tx"><div class="bnd-h"><b>${H(x.name)}</b><span class="bnd-st">${H(x.stage.name)}</span><em>${x.last ? `${H(icon)} ${x.v}` : `${x.v} / ${top}`}</em></div>`
     + `<div class="bnd-bar"><i style="width:${pct(x.v, top)}%"></i></div><ol class="bnd-tr">${track}</ol>`
@@ -22,10 +22,10 @@ function personHtml(x, view) {
     + (x.today && !x.full && !x.last ? `<div class="bnd-td">${x.today.n ? `오늘 대화로 ${x.today.n} 올랐어요 · 하루 ${x.today.of}까지` : `대화로는 하루 ${x.today.of}까지 올라요`}</div>` : '') + go + '</div></section>';
 }
 
-/** 인연 앱. view = bond.bondView */
-function appHtml(view) {
+/** 인연 앱. view = bond.bondView, aim = 무대에서 부른 사람의 id (v1.68.0) — 그 칸이 반짝인다 */
+function appHtml(view, aim = null) {
   if (!view.people.length) return '<div class="bnd"><p class="bnd-hint">아직 아무도 없어요.</p></div>';
-  return `<div class="bnd"><p class="bnd-hint">마음이 가득 차면 둘만의 장면을 할 수 있어요. 그 장면이 끝나면 다음 단계로 넘어가요. 오른 단계는 내려가지 않아요.</p><div class="bnd-grid">${view.people.map((x) => personHtml(x, view)).join('')}</div></div>`;
+  return `<div class="bnd"><p class="bnd-hint">마음이 가득 차면 둘만의 장면을 할 수 있어요. 그 장면이 끝나면 다음 단계로 넘어가요. 오른 단계는 내려가지 않아요.</p><div class="bnd-grid">${view.people.map((x) => personHtml(x, view, aim)).join('')}</div></div>`;
 }
 
 const APP_CSS = `
@@ -34,6 +34,7 @@ ${TINTS.map((c, i) => `#sc-game .bnd-c${i}{--bc:${c}}`).join('')}
 #sc-game .bnd-hint{margin:0 0 14px;color:var(--bd)}#sc-game .bnd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:12px}
 #sc-game .bnd-p{display:flex;gap:15px;padding:15px;border:1px solid var(--bl);border-radius:12px;background:linear-gradient(150deg,color-mix(in srgb,var(--bc) 13%,transparent),transparent 58%),var(--sct-board,#0b1326)}
 #sc-game .bnd-p.bnd-full{border-color:var(--bc);box-shadow:0 0 20px color-mix(in srgb,var(--bc) 32%,transparent)}
+#sc-game .bnd-aim{animation:bnd-aim 1.1s ease-out 2}@keyframes bnd-aim{0%,100%{outline:0 solid transparent}35%{outline:4px solid color-mix(in srgb,var(--bc) 70%,transparent)}}
 #sc-game .bnd-face{position:relative;flex:0 0 84px;width:84px;height:84px;overflow:hidden;border-radius:50%;background:#17213c;box-shadow:0 0 0 3px var(--bc);color:var(--bc);font-size:32px;font-weight:700;line-height:84px;text-align:center}#sc-game .bnd-face img{position:absolute;width:176px;height:auto;max-width:none}
 #sc-game .bnd-tx{flex:1;min-width:0}#sc-game .bnd-h{display:flex;align-items:baseline;gap:9px}#sc-game .bnd-h b{font-size:17px}#sc-game .bnd-st{flex:none;color:var(--bc);font-size:15px;font-weight:700}#sc-game .bnd-h em{flex:none;margin-left:auto;white-space:nowrap;color:var(--bd);font-style:normal;font-variant-numeric:tabular-nums}
 #sc-game .bnd-bar{height:8px;margin:7px 0 9px;overflow:hidden;border-radius:5px;background:rgba(255,255,255,.11)}#sc-game .bnd-bar i{display:block;height:100%;border-radius:5px;background:var(--bc)}

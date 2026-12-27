@@ -22,7 +22,7 @@ const tag = (w, t) => `<img="${w}.smile">\n\n"${t}"`, TEXT = [tag('ann', '하나
   if (!b) { console.log('(플레이라이트가 없어 크롬 시험은 건너뜀)'); return; }
   const open = async (w, h, bot = BOT) => {
     const p = await b.newPage({ viewport: { width: w, height: h } }); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message)); p.on('console', (m) => { if (/오류|실패/.test(m.text())) p.errs.push(m.text()); });
-    await p.setContent(HTML); await p.addScriptTag({ content: PAGE2 }); await p.evaluate(([s]) => T.boot(s, {}), [bot]);
+    await p.setContent(HTML); await p.evaluate(() => Object.defineProperty(document, 'hidden', { get: () => false })); await p.addScriptTag({ content: PAGE2 }); await p.evaluate(([s]) => T.boot(s, {}), [bot]);
     await p.evaluate(() => { window.PLAYED = []; HTMLMediaElement.prototype.play = function () { PLAYED.push(this.src.length); return Promise.resolve(); }; });
     return p;
   };
@@ -51,6 +51,32 @@ const tag = (w, t) => `<img="${w}.smile">\n\n"${t}"`, TEXT = [tag('ann', '하나
     ck('카드 — 첫 쪽에서는 아직', !(await rectOf(p, '.x-risu-ppr-bf')), ''); await p.evaluate(async () => { vnMem().at.get(vnFs.n).done = true; await vnTurn(1); }); ck('카드 — 마지막 쪽에서 뜬다', await until(p, async () => !!(await rectOf(p, '.x-risu-ppr-bf'))), ''); ck('카드 — 소리가 난다', await until(p, () => p.evaluate(() => [...document.querySelectorAll('.x-risu-cfx-snd audio')].some((a) => a.src.length > 100000)), 1500), ''); await p.waitForTimeout(2200); await shot(p, '카드');
     const all = await Promise.all(['.x-risu-ppr-bf', '.x-risu-ppr-bw', '.x-risu-ppr-bo'].map((q) => rectOf(p, q))); ck('카드 — 얼굴 · 단계 · 열린 것이 화면 안에 차례로', all.every((r) => inside(r, 1500, 844)) && all[0].b <= all[1].y + 2 && all[1].b <= all[2].y + 2, J(all));
     ck('카드 — 저절로 걷힌다', await until(p, async () => !(await rectOf(p, '.x-risu-ppr-bf')), 7000), ''); await p.evaluate(() => { T.paint(); T.sync(); }); await p.waitForTimeout(500); ck('카드 — 다시 그려져도 또 안 뜬다', !(await rectOf(p, '.x-risu-ppr-bf')), ''); await say(p, 5); await p.waitForTimeout(400); ck('다음 글에는 없다', !(await rectOf(p, '.x-risu-ppr-bf')), ''); ck('오류 없음(카드)', !p.errs.length, J(p.errs)); await p.close();
+  });
+
+  job('머리 위 아이콘', async () => {
+    const p = await open(1500, 844, { ...BOT, vn: { ...BOT.vn, figPct: 90 } }), on = (q) => rectOf(p, `${q} .x-risu-sim-vn-bi`, true), tab = () => p.evaluate(() => gameVisible && !!document.querySelector('#sc-game .bnd')), shut = () => p.evaluate(() => closeGamePanel());
+    await say(p, 1, TEXT); await p.evaluate(() => vnFsOn()); await until(p, async () => (await on('.x-risu-sim-vn-lon')).length === 1); await p.waitForTimeout(800); await shot(p, '아이콘');   // 전체화면으로 펼쳐지며 자리를 옮긴다
+    const [ic] = await on('.x-risu-sim-vn-lon'), man = await rectOf(p, '.x-risu-sim-vn-lon .x-risu-sim-vn-ch', true);
+    ck('아이콘 — 가득 찬 사람(앤)의 머리 위 한가운데, 화면 안', !!ic && inside(ic, 1500, 844) && man.length === 1 && Math.abs(ic.x + ic.w / 2 - man[0].x - man[0].w / 2) < 3 && ic.y < man[0].y && ic.b > man[0].y - 12 && ic.w === 48, J([ic, man]));
+    const mid = [ic.x + ic.w / 2, ic.y + ic.h / 2], page = () => p.evaluate(() => vnMem().at.get(vnFs.n).i);
+    await p.mouse.move(...mid); await p.waitForTimeout(300); ck('아이콘 — 스치는 것으로는 안 열린다', !(await tab()), ''); await shot(p, '아이콘 올림');
+    ck('아이콘 — 올리면 말풍선이 뜬다', (await rectOf(p, '.x-risu-sim-vn-lon .x-risu-sim-vn-bt'))?.w > 60 && await p.evaluate(() => getComputedStyle(document.querySelector('.x-risu-sim-vn-lon .x-risu-sim-vn-bt')).opacity > 0.5), '');
+    ck('아이콘 — 머물면 인연 앱이 열리고 그 사람의 칸이 반짝인다', await until(p, tab, 2500) && await p.evaluate(() => !!document.querySelector('#sc-game .bnd-aim[data-bnd="ann"]')), '');
+    await p.evaluate(() => { document.getElementById('sc-game').style.display = 'none'; }); await shut(); await p.waitForTimeout(1400); ck('아이콘 — 닫은 뒤 마우스가 그대로면 다시 안 열린다', !(await tab()), '');
+    await p.mouse.move(700, 420); await p.waitForTimeout(500); await p.mouse.move(...mid); ck('아이콘 — 벗어났다 오면 다시 열린다', await until(p, tab, 2500), ''); await shut(); await p.mouse.move(700, 420); await p.waitForTimeout(300);
+    const was = await page(); await p.evaluate(([x, y]) => T.click(x, y), mid); ck('아이콘 — 누르면 바로 열린다. 쪽은 안 넘어간다', await until(p, tab, 1500) && (await page()) === was, '');
+    await press(p, 'ann'); await until(p, async () => (await asked(p)) === '앤'); await shut(); ck('아이콘 — 걸고 나오면 모양이 바뀐다(다시 안 그려도)', await until(p, async () => !!(await rectOf(p, '.x-risu-sim-vn-lon .x-risu-sim-vn-bset .x-risu-sim-vn-bi'))), ''); await p.mouse.move(700, 420); await shot(p, '아이콘 걸림');
+    await p.evaluate(async () => { vnMem().at.get(vnFs.n).done = true; await vnTurn(1); }); await p.waitForTimeout(700);
+    const now = await on('.x-risu-sim-vn-lon'), all = await on(''); ck('둘이 선 쪽 — 앤에게만 있다. 물러난 쪽의 것은 자리도 없다', now.length === 1 && all.length === 1, J([now, all]));
+    await p.evaluate(() => { session.current.vars.bea_l = 100; session.current.vars.bond_ask = ''; openGamePanel('party', 'ties'); }); await p.waitForTimeout(200); await shut(); ck('창에서 가득 찬 사람(비)에게도 그 자리에서 켜진다', await until(p, async () => (await on('.x-risu-sim-vn-lon')).length === 2), J(await on('.x-risu-sim-vn-lon')));
+    await p.evaluate(() => { session.current.vars.bea_l = 45; }); await say(p, 3, TEXT); await p.waitForTimeout(700); ck('다음 글 — 앞 글의 것은 사라지고 새 글에만', (await on('')).length === 1 && await p.evaluate(() => vnFs.n === 3), J(await on('')));
+    ck('오류가 없다', !p.errs.length, J(p.errs));
+  });
+
+  job('머리 위 아이콘 — 메시지 안 · 끄기 · 방송', async () => {
+    const p = await open(900, 900); await say(p, 1, TEXT); await p.waitForTimeout(700); const [ic] = await rectOf(p, '.x-risu-sim-vn-bi', true); await shot(p, '아이콘 메시지 안'); ck('전체화면이 아니어도 뜬다 — 작게', !!ic && ic.w === 38, J(ic));
+    await p.mouse.move(ic.x + 19, ic.y + 19); ck('메시지 안에서도 머물면 열린다', await until(p, () => p.evaluate(() => gameVisible), 2500), ''); await p.evaluate(() => closeGamePanel());
+    const q = await open(900, 900, { ...BOT, bonds: { ...BOT.bonds, mark: false } }); await say(q, 1, TEXT); await q.waitForTimeout(300); ck('mark: false — 아이콘도 CSS도 없다', await q.evaluate(() => !document.querySelector('[class*="sim-vn-bm"]') && ![...document.querySelectorAll('style')].some((s) => s.textContent.includes('sim-vn-bm'))), '');
   });
 
   job('태블릿이 아닌 봇', async () => {

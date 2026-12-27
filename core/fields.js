@@ -161,6 +161,7 @@ const FIELDS = {
   // ── 관계 단계 ──
   bonds: { title: '관계 단계', f: [
     { k: 'on', kind: 'bool', need: true, label: '관계 단계 켜기' },
+    { k: 'mark', kind: 'bool', def: true, label: '무대의 인물 머리 위에 아이콘', help: 'VN 무대에서, 마음이 가득 찬 사람 위에 떠요. 누르거나 잠깐 올려 두면 관계 앱이 열려요' },
     { k: 'stages', kind: 'rows', of: 'bonds.stage', need: true, label: '단계', help: '첫 단계부터 차례로 적어요. 나중에 가운데를 빼거나 끼우면 하던 채팅의 단계가 밀려요' },
     { k: 'people', kind: 'rows', of: 'bonds.person', need: true, label: '사람' },
     { k: 'label', kind: 'text', def: '관계', label: '부르는 이름', ex: '인연' },
@@ -202,7 +203,7 @@ const FIELDS = {
   ] },
   'papers.item': { title: '종이', f: [
     { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '영문으로 적어요', ex: 'week_receipt' },
-    { k: 'look', kind: 'pick', def: 'receipt', label: '모양', of: [['receipt', '영수증 — 뽑혀 나오고 도장이 찍힌다'], ['box', '상자 — 송장이 붙고 실려 나간다'], ['memo', '쪽지 — 구석에 잠깐'], ['cert', '증명서 — 한 번뿐인 큰 마무리']] },
+    { k: 'look', kind: 'pick', def: 'receipt', label: '모양', of: [['receipt', '영수증 — 뽑혀 나오고 도장이 찍힌다'], ['box', '상자 — 송장이 붙고 실려 나간다'], ['memo', '쪽지 — 구석에 잠깐'], ['cert', '증명서 — 한 번뿐인 큰 마무리'], ['day', '일력 — 특별한 날 아침에 한 장 뜯긴다'], ['photo', '사진 — 찰칵, 한 장이 떨어진다']] },
     { k: 'after', kind: 'actions', label: '이 단추를 누른 뒤', help: '단추가 처리된 바로 뒤에 나와요' },
     { k: 'when', kind: 'expr', label: '나오는 조건', help: '위의 단추를 골랐으면 그때 맞아야 나와요. 안 골랐으면 이 조건이 새로 참이 될 때 나와요', ex: 'debt <= 0' },
     { k: 'key', kind: 'expr', label: '다시 나오는 기준', help: '단추 없이 나오는 종이에서, 이 값이 바뀔 때마다 다시 나와요', ex: 'day_id' },
@@ -222,7 +223,7 @@ const FIELDS = {
     { k: 'sign', kind: 'tpl', label: '증명서 — 서명한 곳', ex: '중앙신용청 출납관' },
     { k: 'seal', kind: 'tpl', label: '증명서 — 봉랍의 글', help: '두 낱말이면 두 줄로 나뉘어요', ex: '채무 말소' },
     { k: 'old', kind: 'obj', of: 'papers.old', label: '증명서 — 먼저 나와 찢기는 종이', help: '도장이 이 종이에 찍힌 뒤 찢겨요' },
-    { k: 'photo', kind: 'obj', of: 'papers.photo', label: '증명서 — 사진' },
+    { k: 'photo', kind: 'obj', of: 'papers.photo', label: '사진', help: '증명서에 붙이거나, 모양이 사진일 때 그 한 장이에요' },
     { k: 'ink', kind: 'tpl', label: '일력 — 글씨 색', help: 'red · blue · pink 중 하나예요. 안 적으면 red예요', ex: '{day_kind == "birthday" ? "pink" : "red"}' },
     { k: 'fall', kind: 'tpl', label: '일력 — 흩날리는 것', help: 'petal 꽃잎 · leaf 낙엽 · snow 눈 · drop 물방울 · spark 색종이 · star 별 중 하나예요', ex: 'leaf' },
     { k: 'lamps', kind: 'expr', label: '일력 — 등불을 거는 조건', ex: 'day_kind == "festival"' },

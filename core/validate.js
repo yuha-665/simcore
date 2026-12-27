@@ -43,13 +43,14 @@ const KNOWN_KEYS = {
     ['omen', '징조 글(게이지)'], ['check', '판정 id'], ['choices', ''], ['timeout', ''], ['strict', ''], ['liveChoices', ''], ['keep', '🔒']],
   actions: [['id', ''], ['label', '맨 앞 이모지가 아이콘'], ['mode', 'oneshot|hold'], ['when', '사용 조건'], ['effects', ''], ['cooldown', '턴'],
     ['keywords', '자동 무장 낱말 배열'], ['check', '판정 id'], ['inject', '발동 시 AI에게'], ['offstage', '막간'], ['dayClose', '하루 닫기 정산'],
-    ['fightEnd', '교전 이탈'], ['instant', '즉시 처리'], ['impactExempt', '진단 지적 끄기'], ['keep', '🔒']],
+    ['fightEnd', '교전 이탈'], ['instant', '즉시 처리'], ['detours', '끼어들기 [{when,effects?,inject?}] — 누른 것 대신 오는 일'], ['impactExempt', '진단 지적 끄기'], ['keep', '🔒']],
   checks: [['id', ''], ['label', ''], ['roll', '굴림식, rand 가능'], ['mod', '보정식'], ['vs', '목표치'], ['grades', '[{when?,label,effects,inject?}]'],
     ['fight', '전투 안무'], ['keep', '🔒']],
   directives: [['id', ''], ['when', '조건식'], ['text', '지시문'], ['keep', '🔒']],
   allow: [['id', '변수 id'], ['maxDelta', '증감 한도 양쪽'], ['maxGain', '증가 한도'], ['maxLoss', '감소 한도'], ['maxLength', 'text 글자 상한'],
     ['mentions', '낱말 게이트'], ['whenArmed', '액션 잠금'], ['when', '조건 잠금'], ['values', 'enum 값마다 여는 조건식'], ['keep', '🔒']],
   choices: [['id', '(선택) 표식'], ['label', ''], ['when', '선택지 조건'], ['effects', ''], ['inject', ''], ['check', '판정 id']],
+  detours: [['id', '(선택) 표식'], ['when', '끼어드는 조건'], ['effects', ''], ['inject', '그때 AI에게 — {변수}를 채워 준다']],
   grades: [['id', '(선택) 표식'], ['label', ''], ['when', 'roll·mod·total·vs 식'], ['effects', ''], ['inject', ''], ['gain', '전투 게이지 유효량']],
   // 추첨 후보 풀 (v1.18.0) — 최상위 pools[]. 검증은 sample.validatePools(알 수 없는 키도 거기서), 이 줄은 AI 필드 사전용
   pools: [['id', ''], ['label', '편집기 이름'], ['items', '[{name,weight?,group?}] 또는 이름 문자열'], ['groups', '{ 그룹: { affinity, max } }']],
@@ -61,7 +62,7 @@ const KNOWN_BUT_IGNORED = {
   events: { cooldown: '조건 이벤트엔 쿨다운이 없습니다 — 조건이 참인 동안 매 턴 발동합니다. 반복을 막으려면 once(일회성)나 래치 짝(경보 변수)을 쓰세요' },
 };
 const KNOWN_LABEL = { vars: '변수', derived: '파생 변수', events: '이벤트', randomEvents: '랜덤 이벤트', actions: '액션', checks: '판정',
-  directives: '지시문', allow: 'allow 항목', choices: '선택지', grades: '등급', pools: '후보 풀' };
+  directives: '지시문', allow: 'allow 항목', choices: '선택지', grades: '등급', detours: '끼어들기', pools: '후보 풀' };
 const ID_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
 // 숫자 대응표 라벨 감지 — "계절 (0겨울 1봄 2여름 3가을)"처럼 코드북을 라벨에 넣는 AI 상습 실수.
@@ -1040,6 +1041,23 @@ function validateSchema(schema) {
     // 즉시 처리 (v1.31.0) — 턴을 안 기다리니 턴에 기대는 것과 같이 못 쓴다
     if (a.instant != null && typeof a.instant !== 'boolean') err(p + '.instant', 'instant는 true/false (누르는 즉시 처리)');
     if (a.instant === true) tabletMod.validateInstant(a, p, err);
+    // 끼어들기 (v1.68.0) — 걸어 둔 액션이 나갈 때 조건이 맞으면 그 일이 대신 온다
+    if (a.detours != null) {
+      if (!Array.isArray(a.detours)) err(p + '.detours', '끼어들기(detours)는 [{ when, effects, inject }] 배열이에요');
+      else {
+        if (a.instant === true || a.mode === 'hold') err(p + '.detours', `끼어들기(detours)는 걸어 두는 1회성 액션에만 달아요 — ${a.instant === true ? '즉시 처리(instant)' : '지속형(hold)'}와는 같이 못 써요`);
+        a.detours.forEach((d, j) => {
+          const dp = `${p}.detours[${j}]`;
+          if (!d || typeof d !== 'object' || Array.isArray(d)) { err(dp, '끼어들기 한 줄은 { when, effects, inject } 객체예요'); return; }
+          if (typeof d.when !== 'string' || !d.when.trim()) err(dp + '.when', '언제 끼어드는지(when) 조건식이 필요해요 — 없으면 원래 액션을 영영 못 해요');
+          else checkExpr(d.when, dp + '.when', allIds, err, { allowRand: false });
+          if (!(Array.isArray(d.effects) && d.effects.length) && !(typeof d.inject === 'string' && d.inject.trim())) err(dp, '할 일이 없어요 — effects나 inject를 적으세요');
+          (Array.isArray(d.effects) ? d.effects : []).forEach((r, k) => checkSet(r, `${dp}.effects[${k}]`));
+          if (d.inject != null && typeof d.inject !== 'string') err(dp + '.inject', '문자열이어야 해요');
+          else if (d.inject) checkTemplateRefs(d.inject, dp + '.inject', allIds, err);
+        });
+      }
+    }
     if (a.cooldown != null && (typeof a.cooldown !== 'number' || a.cooldown < 0)) err(p, 'cooldown은 0 이상');
     // 낱말 자동 무장 (v1.7.7) — 유저 글에 이 낱말이 있으면 버튼 없이 무장
     if (a.keywords != null) {
@@ -2187,6 +2205,7 @@ function validateSchema(schema) {
         unknownKeys(e, sec, `${base}[${i}]`);
         if ((sec === 'events' || sec === 'randomEvents') && e && Array.isArray(e.choices))
           e.choices.forEach((c, j) => unknownKeys(c, 'choices', `${base}[${i}].choices[${j}]`));
+        if (sec === 'actions' && e && Array.isArray(e.detours)) e.detours.forEach((d, j) => unknownKeys(d, 'detours', `${base}[${i}].detours[${j}]`));
         if (sec === 'checks' && e && Array.isArray(e.grades))
           e.grades.forEach((g, j) => unknownKeys(g, 'grades', `${base}[${i}].grades[${j}]`));
         // 변수 그룹 (v1.9.14) — 변수·파생만. 편집기 묶음 이름이라 짧은 문자열
@@ -2456,7 +2475,7 @@ validateSchema.cssChatProblems = cssChatProblems;
 // ── 모양부터 어긋난 스키마 (v1.59.0) ──
 // 목록 자리에 객체 하나가 오면(AI가 effects를 [ ] 없이 보내는 일이 흔하다) 위 검사가 도중에 던졌다. 부르는 쪽은 오류 목록만 보므로 대화가 끝없이 기다리고,
 // [반영]이 안 눌리고, 그런 스키마가 깔린 봇은 패널조차 안 열렸다 → 던졌을 때만 목록 자리를 훑어 어디인지 짚어 준다 (멀쩡한 스키마의 결과는 그대로)
-const EFFECT_OWNERS = ['actions[]', 'rules.events[]', 'rules.events[].choices[]', 'rules.randomEvents.table[]', 'rules.randomEvents.table[].choices[]', 'checks[].grades[]', 'checks[].fight.win'];
+const EFFECT_OWNERS = ['actions[]', 'actions[].detours[]', 'rules.events[]', 'rules.events[].choices[]', 'rules.randomEvents.table[]', 'rules.randomEvents.table[].choices[]', 'checks[].grades[]', 'checks[].fight.win'];
 const LIST_SPOTS = ['vars', 'vars[].enum', 'derived', 'directives', 'actions', 'checks', 'checks[].grades', 'rules.onTurn', 'rules.events', 'rules.events[].choices', 'rules.randomEvents.table', 'rules.randomEvents.table[].choices',
   'updater.allow', 'statusUI.groups', 'statusUI.groups[].items', 'statusUI.templates', 'setup.presets', 'setup.ai.vars', 'scenario.acts', 'scenario.acts[].onEnter', 'assets.packs', 'assets.packs[].slots', 'assets.packs[].slots[].values',
   'shop.grades', 'shops', 'shops[].grades', ...EFFECT_OWNERS.map((o) => o + '.effects')];

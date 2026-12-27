@@ -20,7 +20,7 @@ const MAIN = {
   actions: [
     { id: 'sell', label: '🥛 팔기', instant: true, when: 'milk > 0', inject: '우유를 팔았다.', effects: [{ set: 'gold', expr: 'gold + milk * price' }, { set: 'milk', expr: '0' }] },
     { id: 'shop_go', label: '🛒 장보기', effects: [{ set: 'gold', expr: 'gold - 10' }] },
-    { id: 'night', label: '🌙 하루 마감', dayClose: true, effects: [{ set: 'skip_min', expr: '1440' }] },
+    { id: 'night', label: '🌙 하루 마감', dayClose: true, effects: [{ set: 'skip_min', expr: '1440' }], detours: [{ when: 'gold < 0', effects: [{ set: 'gold', expr: '0' }], inject: '빚쟁이가 문을 두드렸다. 남은 돈 {gold}원' }] },
     { id: 'live_end', label: '⏹ 방송 끝', instant: true, effects: [{ set: 'live_on', expr: 'false' }] },
     { id: 'easy', label: '🌱 쉬움', instant: true, when: 'not started and elapsed == 0', effects: [{ set: 'gold', expr: '500' }] },
   ],
@@ -82,7 +82,7 @@ FEAT.papers = { on: true, maker: '우유 가게', sound: true, items: [
   { id: 'deed', look: 'cert', when: 'gold > 99999', title: '증명서', text: '글', amount: '1000', more: '끝', sign: '은행', seal: '말소', stamp: [{ text: '완납' }], old: { title: '차용증', text: '글', amount: '1000', more: '담보', sign: '은행' }, photo: { bg: 'room', note: '우리', max: 3, people: [{ img: 'ann.smile.1', x: 50, y: 20, when: 'soap > 0', by: 'soap' }] } }] };
 // 관계 단계의 칸 전부 (v1.67.0)
 FEAT.vars = [...FEAT.vars, { id: 'ann_love', label: '앤의 마음', type: 'int', init: 0, min: 0, max: 50 }, { id: 'ann_bond', label: '앤 단계', type: 'int', init: 0, min: 0, max: 2, quiet: true }];
-FEAT.bonds = { on: true, label: '인연', icon: '💞', top: 50, perDay: 5, ready: 'gold >= 0', guide: '손님과의 사이다', scene: '{name}이 가게 뒤로 부른다', sound: true,
+FEAT.bonds = { on: true, label: '인연', icon: '💞', top: 50, perDay: 5, ready: 'gold >= 0', guide: '손님과의 사이다', scene: '{name}이 가게 뒤로 부른다', sound: true, mark: true,
   stages: [{ name: '낯섦', note: '손님과 주인', manner: '용건만 말한다' }, { name: '친숙', note: '농담한다', opens: '톡이 온다', manner: '먼저 안부를 묻는다 {gold}', first: 2 }, { name: '연모' }],
   people: [{ id: 'ann', name: '앤', value: 'ann_love', stage: 'ann_bond', when: 'gold >= 0', ready: 'gold >= 0', img: 'ann.smile.1', x: 50, y: 20, manners: ['무뚝뚝하다'], scenes: ['우유 두 잔을 꺼낸다'] }] };
 FEAT.party.tabs.push({ id: 'bonds', label: '인연', icon: '💞', panel: 'bonds' });

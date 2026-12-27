@@ -96,6 +96,13 @@ const DEFAULT_DAYCLOSE_NOTIFY =
   '서사가 하루를 넘겼으므로 시스템이 하루 정산을 대신 마쳤다 (날짜·상태는 갱신됨). '
   + '이미 지나간 그 하루를 다시 넘기지 말고, 새 날의 장면을 이어서 써라.';
 
+/** 끼어들기 (v1.68.0) — 걸어 둔 액션 대신 올 일. 위에서부터 조건이 맞는 첫 줄, 없으면 null. 단추로 건 것에만: ⏩ · 서사가 넘긴 하루의 정산에는 안 낀다 */
+function detourOf(schema, state, action) {
+  if (!Array.isArray(action?.detours) || !action.detours.length || (action.mode || 'oneshot') !== 'oneshot') return null;
+  const look = makeLookup(schema, state.vars);
+  return action.detours.find((d) => { try { return !!d && typeof d.when === 'string' && truthy(evaluate(d.when, look, null)); } catch { return false; } }) || null;
+}
+
 function dayCloseAction(schema) {
   return (schema?.actions || []).find((a) => a && a.dayClose === true) || null;
 }
@@ -1412,6 +1419,15 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
         delete state.meta.armed[action.id];
         changeLog.push({ id: '액션', from: null, to: `${action.label || action.id} 취소 — 조건 미충족`, source: `action:${action.id}` });
       }
+      continue;
+    }
+    // 끼어들기 (v1.68.0, actions[].detours) — 하루를 마치려는데 누가 문을 두드린다. 그 일이 대신 오고, 이 액션은 풀린다. 안 한 것이라 쿨다운도 하루 닫기도 안 친다 — 다시 누르면 된다
+    const turn = detourOf(schema, state, action);
+    if (turn) {
+      delete state.meta.armed[action.id];
+      applySets(schema, state, turn.effects, rng, changeLog, `detour:${action.id}`);
+      bankTime(turn.effects);
+      if (turn.inject) injects.push(String(renderTemplate(turn.inject, makeLookup(schema, state.vars))).trim());
       continue;
     }
     // 판정 달린 액션: 먼저 굴린다 — 굴림식이 이점(adv) 같은 소모성 변수를 읽기 때문이다.
@@ -3376,7 +3392,7 @@ function isSummedList(schema, id) {
     ...(schema.rules?.onTurn || []).map((r) => r.expr || r.expire),
     ...(schema.rules?.events || []).flatMap((e) => [e.when, ...(e.effects || []).map((f) => f.expr)]),
     ...(schema.directives || []).map((d) => d.when),
-    ...(schema.actions || []).flatMap((a) => [a.when, ...(a.effects || []).map((f) => f.expr)]),
+    ...(schema.actions || []).flatMap((a) => [a.when, ...(a.effects || []).map((f) => f.expr), ...(Array.isArray(a.detours) ? a.detours : []).flatMap((d) => [d?.when, ...(d?.effects || []).map((f) => f.expr)])]),
   ];
   return exprs.some((e) => typeof e === 'string' && re.test(e));
 }

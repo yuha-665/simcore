@@ -44,6 +44,9 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
     ['식구', 'gold', 'everyone', '🛏️', '방마다 불빛', `식구가 ${all}이 됐다`, { have: 'joined', need: String(FULL), tell: `배양조에서 또 한 사람이 깨어나 식구가 ${all}이 됐다. 방마다 불이 켜졌다` }],
     // 인연 (v1.67.0) — 전에는 친밀도 100이던 것. 이제 단계마다 0부터라 단계로 센다. 이미 이룬 채팅은 그대로 남는다
     ['식구', 'bronze', 'first_tie', '🫖', '둘만의 이야기', '한 사람과 둘만의 장면을 처음 보냈다', { when: any((p) => `${p.id}_bond >= 1`) }],
+    // 데이트와 찾아오기 (v1.68.0) — date.js
+    ['식구', 'bronze', 'first_date', '💐', '둘이서', '한 사람과 처음 데이트를 다녀왔다', { when: 'dates >= 1' }],
+    ['식구', 'silver', 'knock', '🌙', '한밤의 노크', '밤에 누가 방문을 두드렸다', { when: 'knocks >= 1' }],
     ['식구', 'silver', 'close_one', '💗', '마음을 연 사람', '한 사람과 친애가 됐다', { have: most(people.map((p) => `(${p.id}_in ? ${p.id}_bond : 0)`)), need: '2' }],
     ['식구', 'gold', 'true_tie', '💞', '서로의 대답', '한 사람과 상애가 됐다', { have: most(people.map((p) => `(${p.id}_in ? ${p.id}_bond : 0)`)), need: '4', tell: '매니저와 한 사람이 서로의 마음을 확인했다. 말하지 않아도 식구들이 눈치챈다' }],
     ['식구', 'top', 'close_all', '👪', '모두의 이름', `식구 ${all}과 모두 친애가 됐다`, { have: sum(people.map((p) => `(${p.id}_in and ${p.id}_bond >= 2 ? 1 : 0)`)), need: String(FULL), tell: `식구 ${all}이 매니저에게 마음을 다 열었다` }],

@@ -180,6 +180,7 @@ stamina를 회복시킴), 문턱 변수를 올린다(smith noble_offer — 모�
 | `effects[]` | rules와 같은 형식 |
 | `check` | 판정 id — 무장 → 전송 시 굴림, 같은 턴 서사 반영 |
 | `instant` (v1.31.0) | true면 걸지 않고 **누르는 자리에서** 효과를 낸다. 한 일(`inject`)은 다음 전송에 [한 일]로, 바뀐 값은 보조의 "이미 반영된 변화"로 간다(v1.59.0). `whenArmed`와 시간 고정표는 즉시 액션을 못 기다린다(경고) |
+| `detours[]` (v1.68.0) | **끼어들기** `{ when, effects?, inject? }` — 걸어 둔 액션이 나갈 때 위에서부터 조건이 맞는 첫 줄이 **대신** 일어난다. 원래 액션은 풀리고 안 한 것이 된다(효과 · 쿨다운 · `firedThisSend` · 하루 닫기 없음) — 다시 누르면 된다. `inject`는 효과가 난 뒤의 값으로 `{변수}`를 채운다. ⏩와 서사가 넘긴 하루(`day_passed`)에는 안 낀다. `instant` · `hold`와는 같이 못 쓴다. 본보기 = 바이오로이드 `date.js`(하루 마감을 눌렀는데 누가 방문을 두드린다) |
 | `impactExempt` | true면 진단이 "누르면 손해"라고 지적하지 않는다 — 일부러 대가를 치르게 만든 단추에 |
 
 - 막간 판정 기준은 armed가 아니라 **`meta.firedThisSend`** (oneshot도 발동한 그 턴엔 걸려야 하므로).
@@ -710,7 +711,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 
 ```jsonc
 "bonds": {
-  "on": true, "label": "인연", "icon": "💞", "top": 100, "perDay": 5, "ready": "not in_battle", "guide": "지금 매니저와의 사이다. …", "scene": "{name}이 할 말이 있다며 부른다.", "sound": true,
+  "on": true, "label": "인연", "icon": "💞", "top": 100, "perDay": 5, "ready": "not in_battle", "guide": "지금 매니저와의 사이다. …", "scene": "{name}이 할 말이 있다며 부른다.", "sound": true, "mark": true,
   "stages": [{ "name": "낯섦", "note": "일로 만난 사이", "manner": "용건만 말한다" }, { "name": "친숙", "note": "농담한다", "opens": "먼저 톡이 온다", "manner": "먼저 안부를 묻는다", "first": 2 }],
   "people": [{ "id": "ann", "name": "앤", "value": "ann_love", "stage": "ann_bond", "when": "ann_in", "ready": "not ann_away", "img": "ann.smile.1", "x": 50, "y": 21, "manners": ["단계마다 한 줄"], "scenes": ["첫 단계 → 둘째 단계의 장면"] }]
 }
@@ -723,12 +724,14 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 - 카드는 결과 종이의 통로(`state.papers`, look `bond`)로 나간다 — `papers`를 안 켜도 된다.
 - 메인에게 `[사이]` 블록이 저절로 간다: `guide` 한 줄 + 함께 있는 사람(`when`)마다 `manners[단계]` → `stages[].manner` → `note`. 톡 답장 요청에도 그 사람의 사이가 실린다(`messenger`의 이름과 `name`이 같아야).
 - `stages[].first` = 그 단계의 사람이 먼저 톡을 보낼 확률의 배수. 여럿이 가까워지면 쏟아지니 `messenger.firstGap`과 같이.
+- `mark`(v1.68.0, 기본 켬) = VN 무대의 **머리 위 아이콘**. 마지막 글에서, 지금 장면을 할 수 있는 사람의 그림 위에 뜬다(라이브 방송 중에는 없다). 누르면 바로, 0.6초 올려 두면 관계 앱이 그 사람의 칸으로 열린다 — 클릭 조작 권한이 있어야. 그림과 사람은 태그의 첫 칸 값(또는 `vn.names`로 바꾼 이름)이 `people[].name`이나 `id`와 같을 때 이어진다. 높이는 `y`(눈 자리)에서 어림한다. 상태창 CSS와는 상관없다.
+- 단계로 여는 것(데이트 · 찾아오기)은 엔진 기능이 아니라 봇의 액션 · 사건 · 지시문이다. 본보기 `바이오로이드/date.js`: 데이트 = 걸어 두는 액션(장소를 옮기고 값을 치른다) + 그동안 참인 지시문, 낮에 찾아오기 = 하루 닫기에서 굴려 둔 사람 + 조건 사건, 밤에 찾아오기 = 하루 닫기의 `detours`.
 - 읽는 이름: `bond_<id>`(지금 단계의 이름) · `bond_ready`(가득 찬 사람들) · `bond_ask`(다음 입력에 만날 사람). 예약 이름이라 변수로 만들면 오류.
 - 앱: `party.tabs[].panel: "bonds"`. 태블릿이 없으면 게임 패널 단추(`bond`)가 따로 선다. 단계를 나중에 가운데에 끼우거나 빼면 하던 채팅의 단계가 밀린다.
 
 ---
 
-## papers — 🧾 결과 종이 (v1.64.0 · 일력 v1.65.0, 옵트인)
+## papers — 🧾 결과 종이 (v1.64.0 · 일력 v1.65.0 · 사진 v1.68.0, 옵트인)
 
 ```jsonc
 "papers": {
@@ -747,6 +750,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 - `after`가 있는 종이의 식과 글에서는 **`was_이름` = 누르기 전의 값**(파생값도). 처리하면서 바뀌거나 0이 되는 것을 적을 때.
 - 글은 그 자리의 값으로 굳어 상태에 남는다. 리롤 · 삭제에 같이 되돌아간다. 줄의 값 · 큰 숫자 · 금액은 네 자리부터 쉼표가 저절로 붙는다(제목과 `note`는 안 붙인다).
 - 모양: `receipt`는 `bars` · `note`까지, `box`는 `total`이 송장의 큰 글씨 · `gauge` · `icon` · `badge`가 위의 띠, `memo`는 `title` · `sub` · `rows` · `gauge`만, `cert`만 `text` · `amount` · `more` · `sign` · `seal` · `old` · `photo`. `old`가 있으면 도장은 거기 찍히고 찢긴다.
+- `photo`(v1.68.0) = 사진 한 장. 셔터 소리와 함께 인화지가 떨어지고 그림이 천천히 떠오른다. `photo.bg` · `photo.people`이 그림, `title` · `sub` · `note`가 아래의 글. 배경만 있어도 나온다. 나들이처럼 가끔 있는 일에.
 - `day`(v1.65.0) = 일력. 어제 장이 뜯기고 오늘의 날짜와 `title` · `sub` · `icon`이 찍힌다(날짜는 저절로). `ink`(red · blue · pink) · `fall`(petal · leaf · snow · drop · spark · star) · `lamps`(등불을 거는 식). 보통 `"when": "day_id != \"\""`과 `"key": "day_id"`로 부른다.
 - `key`(v1.65.0) = 단추 없이 나오는 종이에서, 조건이 참인 채로 이 값이 바뀌면 다시 나온다.
 - `photo.people`의 `x` · `y` = 그 그림의 두 눈 사이(%). 카드에 없는 그림은 빠지고, 아무도 없으면 사진이 안 나온다. `by`가 큰 사람부터 `max`명.

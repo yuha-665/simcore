@@ -5,7 +5,7 @@
 //   · 단계는 안 내려간다. 값은 그 단계 안에서만 오르내린다.
 //
 // 스키마:
-//   bonds: { on, label?, icon?, top?(100), perDay?, ready?(식), guide?(글 — [사이] 머리말), scene?(글 — 사람이 따로 안 적었을 때), sound?,
+//   bonds: { on, label?, icon?, top?(100), perDay?, ready?(식), guide?(글 — [사이] 머리말), scene?(글 — 사람이 따로 안 적었을 때), sound?, mark?(VN 무대의 머리 위 아이콘, 기본 켬),
 //     stages: [{ name, note?, opens?, manner?, first?(먼저 오는 톡 몇 배) }],
 //     people: [{ id, name, value(변수), stage(변수 — 0부터), when?, ready?(식 — 이 사람을 만날 수 있는 때), img?, x?, y?, manners?: [단계마다의 태도], scenes?: [다음 단계로 가는 장면 — 0번이 첫 단계에서 둘째로] }] }
 //   글에서: {name} 사람 · {from} 지금 단계 · {to} 다음 단계 (scene · scenes만)
@@ -39,7 +39,7 @@ function bondConfig(schema) {
     people.push({ id: p.id, name: text(p.name, p.id), value: p.value, stage: p.stage, when: text(p.when, null), ready: text(p.ready, null), img: text(p.img), x: Number(p.x ?? 50), y: Number(p.y ?? 22), manners: list(p.manners), scenes: list(p.scenes) });
   }
   if (!people.length) return null;
-  return { label: text(s.label, '관계'), icon: text(s.icon, '💞'), top: posInt(s.top, TOP), perDay: posInt(s.perDay, null), ready: text(s.ready, null), guide: text(s.guide, GUIDE), scene: text(s.scene, SCENE), sound: s.sound !== false, stages, people };
+  return { label: text(s.label, '관계'), icon: text(s.icon, '💞'), top: posInt(s.top, TOP), perDay: posInt(s.perDay, null), ready: text(s.ready, null), guide: text(s.guide, GUIDE), scene: text(s.scene, SCENE), sound: s.sound !== false, mark: s.mark !== false, stages, people };
 }
 
 /** 켠 봇에만 자리를 만든다 */
@@ -159,6 +159,18 @@ function tieOf(schema, state, name, rt = (x) => x) {
 /** 그 사람이 먼저 톡을 보낼 확률의 배수 */
 function firstTimes(schema, state, name) { const cfg = state?.bonds ? bondConfig(schema) : null, p = cfg?.people.find((x) => x.name === name); return p ? cfg.stages[atOf(cfg, p, state.vars)].first : 1; }
 
+/**
+ * 무대의 머리 위 아이콘 (v1.68.0) — { icon, people: [{ k(표의 몇째), id, name, head(머리 끝 — 그림의 위에서 %), on(지금 할 이야기가 있다), set(다음 말에 하기로 걸어 뒀다) }] }. 끈 봇이면 null.
+ * 켜지지 않은 사람도 돌려준다 — 태블릿에서 선물로 가득 차면 어댑터가 그 자리에서 켠다. 마지막 단계인 사람은 더 부를 일이 없다.
+ */
+function bondMarks(schema, state) {
+  const cfg = state?.bonds ? bondConfig(schema) : null;
+  if (!cfg?.mark) return null;
+  const vars = state.vars, look = E().makeLookup(schema, vars);
+  const people = cfg.people.map((p, k) => ({ k, id: p.id, name: p.name, head: Math.max(0, Math.min(60, p.y - 20.5)), set: vars[ASK_KEY] === p.name, on: state.bonds.go !== p.id && (vars[ASK_KEY] === p.name || canGo(cfg, p, vars, look)), at: atOf(cfg, p, vars) })).filter((x) => x.at < lastOf(cfg));
+  return people.length ? { icon: cfg.icon, people } : null;
+}
+
 /** 앱에 보일 것 */
 function bondView(schema, state) {
   const cfg = bondConfig(schema);
@@ -179,6 +191,7 @@ function validateBonds(schema, { allIds, varById, declared, err, warn, checkExpr
   if (!isObj(s)) { err(P, '관계 단계(bonds)는 객체여야 해요'); return; }
   if (typeof s.on !== 'boolean') err(`${P}.on`, 'on은 true/false — true일 때만 켜져요');
   for (const k of ['label', 'icon']) if (s[k] != null && typeof s[k] !== 'string') err(`${P}.${k}`, '문자열이어야 해요');
+  if (s.mark != null && typeof s.mark !== 'boolean') err(`${P}.mark`, 'mark는 true/false — VN 무대의 인물 머리 위 아이콘');
   for (const k of ['top', 'perDay']) if (s[k] != null && !(Number.isInteger(s[k]) && s[k] > 0)) err(`${P}.${k}`, `${k}는 1 이상의 정수예요`);
   if (s.sound != null && typeof s.sound !== 'boolean') err(`${P}.sound`, 'sound는 true/false예요');
   const expr = (x, at) => { if (x == null) return; if (!filled(x)) err(at, '표현식 문자열이어야 해요'); else checkExpr(x, at, allIds, err, { allowRand: false }); };
@@ -245,4 +258,4 @@ function bondRefs(S, { ex, tpl, set }) {
   for (const p of Array.isArray(S.people) ? S.people : []) if (isObj(p)) { const at = p.name || p.id || '사람'; set(p.value, at); set(p.stage, at); ex(p.when, at); ex(p.ready, at); list(p.manners, at); list(p.scenes, at); }
 }
 
-module.exports = { ASK_KEY, READY_KEY, TOP, CAPS, GUIDE, SCENE, bondConfig, ensureBonds, exposedNames, lookName, room, noteGain, askBond, beginScene, endScene, cardOf, tieLines, tieOf, firstTimes, bondView, validateBonds, bondRefs };
+module.exports = { ASK_KEY, READY_KEY, TOP, CAPS, GUIDE, SCENE, bondConfig, ensureBonds, exposedNames, lookName, room, noteGain, askBond, beginScene, endScene, cardOf, tieLines, tieOf, firstTimes, bondMarks, bondView, validateBonds, bondRefs };

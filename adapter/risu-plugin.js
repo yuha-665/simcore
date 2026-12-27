@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.67.0
-//@display-name SimCore (시뮬 엔진) v1.67.0 💞 관계 단계
+//@version 1.68.0
+//@display-name SimCore (시뮬 엔진) v1.68.0 💐 머리 위 아이콘
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -4279,6 +4279,15 @@
     return mem.assets;
   }
 
+  /** 머리 위 아이콘에 실을 것 (v1.68.0) — 싣는 글의 번호를 적어 두고, 마우스가 머무는지 보는 순찰을 세운다 */
+  function tieMarks(n) {
+    try {
+      const marks = bondMod.bondMarks(schema, session.current);
+      if (marks) tieWatch(n);
+      return marks;
+    } catch { return null; /* 부팅 중 */ }
+  }
+
   const vnScene = (sch, cfg, st) => vnMod.stateScene(sch, cfg, st, { makeLookup: engine.makeLookup, mapView: mapMod.mapView });
 
   /** 걸어 둔 액션 id들 — 전체화면 단추에 ✓를 단다 */
@@ -4334,6 +4343,7 @@
         ach: feats && { pops: feats, done: new Set([...shown.done].filter((k) => k !== shown.now())), playing: shown.now(), wall: achWall(feats) },
         lean: !!thin && thin(n, schema),   // 같은 CSS가 배경에 실려 있다 (v1.61.0)
         aired: !!onAir || session.current.stream?.seq > 1,   // 방송을 한 적이 없는 채팅에는 방송 CSS를 안 싣는다 (v1.59.0)
+        ties: n >= last && session.sent == null && !onAir ? tieMarks(n) : null,   // 머리 위 아이콘 (v1.68.0)
         at: (x) => vnSeat(mem, n, last, x), more: turnBusy && n >= last,
         fs: vnFs && vnFs.pin && n >= vnFs.n ? { pin: vnFs.pin, hidden: vnFs.hidden, center: vnFs.center, paged: vnFs.paged, menu: vnFs.menu, redo: vnFs.redo?.n === n, mute: vnFs.mute, level: vnFs.bgm?.level } : null,
       });
@@ -4867,12 +4877,61 @@
   function bondBody(mount) {
     const view = bondMod.bondView(schema, session.current);
     if (!view) return;
-    mount.innerHTML = bondView.appHtml(view);
+    const aim = Date.now() - tie.aimAt < 2200 ? tie.aim : null;   // 열면서 두 번 그려질 수 있다
+    mount.innerHTML = bondView.appHtml(view, aim);
+    if (aim) { setTimeout(() => { try { document.querySelector(`#sc-game [data-bnd="${aim}"]`)?.scrollIntoView({ block: 'center' }); } catch { /* 그사이 닫았다 */ } }, 0); }   // 무대에서 부른 사람의 칸으로
     for (const img of mount.querySelectorAll('[data-bnd-img]')) attachPortrait(img, img.getAttribute('data-bnd-img'));
     mount.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('[data-bnd-ask]') : null;
       if (b && !b.disabled) onBondAsk(b.getAttribute('data-bnd-ask'));
     });
+  }
+  // 머리 위 아이콘 (v1.68.0) — 마음이 가득 찬 사람 위에 뜬다. 누르면(클릭 조작) 바로, 올려 두면 0.6초 뒤에 관계 앱이 열린다. 스치기만 해도 열리면 글을 읽다가 자꾸 뜬다.
+  // 마우스가 무엇 위에 있는지는 화면에 물어야 안다(:hover) — 아이콘이 켜져 있는 동안만, 0.2초마다 한 번. 닫은 뒤에는 한 번 벗어나야 다시 열린다.
+  const TIE_STAY = 550, tie = { n: -1, timer: null, busy: false, since: 0, held: false, aim: null, aimAt: 0 };
+  function tieWatch(n) {
+    tie.n = n;
+    if (!tie.timer) tie.timer = setInterval(() => { tieLook().catch(() => {}); }, 200);
+  }
+  function tieUnwatch() { clearInterval(tie.timer); Object.assign(tie, { timer: null, since: 0, held: false }); }
+  async function tieLook() {
+    const marks = session && schema ? bondMod.bondMarks(schema, session.current) : null;
+    if (!marks) { tieUnwatch(); return; }
+    if (tie.busy || hitState !== 'on' || !hitDoc || !marks.people.some((p) => p.on)) return;
+    if (document.hidden) { tie.since = 0; return; }   // 딴 창을 보는 중
+    if (panelVisible) { tie.since = 0; tie.held = true; return; }
+    const used = [];
+    tie.busy = true;
+    try {
+      const el = await vnWithin(hitDoc.querySelector('[class*="sim-vn-bon"]>[class*="sim-vn-bi"]:hover'), 1500, '아이콘');
+      used.push(el);
+      if (!el) { tie.since = 0; tie.held = false; return; }
+      if (tie.held || vnFs?.show) return;
+      if (!tie.since) { tie.since = Date.now(); return; }
+      if (Date.now() - tie.since < TIE_STAY) return;
+      const hit = decodeHitClass(await safeCall(el, 'getClassName', 'className'));
+      if (hit?.op !== 'bond') return;
+      tie.since = 0; tie.held = true;
+      await tieOpen(hit.idx);
+    } finally { tie.busy = false; vnFree(used); }
+  }
+  /** 표의 k번째 사람으로 관계 앱을 연다 — 태블릿에 그 앱이 있으면 거기, 없으면 따로 선 창 */
+  async function tieOpen(k) {
+    const id = bondMod.bondConfig(schema)?.people[k]?.id;
+    if (!id) return;
+    tie.aim = id; tie.aimAt = Date.now();
+    const tab = schema.party?.nav === 'apps' && partyMod.partyTabs(schema).find((t) => t.panel === 'bonds');
+    await (tab ? openGamePanel('party', tab.id) : openGamePanel('bond'));
+  }
+  /** 창에서 바뀐 것을 그려져 있는 글에 — 걸었다 · 풀었다 · 선물로 가득 찼다. 글을 다시 그리지 않고 클래스만 바꾼다 */
+  async function tieSync() {
+    const marks = tie.timer && hitState === 'on' && hitDoc && session && schema ? bondMod.bondMarks(schema, session.current) : null;
+    if (!marks) return;
+    const used = [];
+    try {
+      const f = await vnFrame(tie.n, used);
+      if (f) await Promise.all(marks.people.map(async (p) => Promise.all((await vnList(f.el, `.x-risu-sim-vn-bk-${p.k},.sim-vn-bk-${p.k}`, used)).filter(Boolean).map(async (el) => { await vnSetClass(el, 'sim-vn-bon', p.on); await vnSetClass(el, 'sim-vn-bset', p.set); }))));
+    } catch (e) { console.log('[simcore] 머리 위 아이콘 맞추기 실패:', e.message); } finally { vnFree(used); }
   }
   async function onBondAsk(id) {
     if (!session || !schema) return;
@@ -5047,6 +5106,7 @@
     if (hit.op === 'chat') { await castMore(); return; }   // 라이브 방송 — 메시지 안에서도 눌린다 (v1.42.0)
     if (hit.op === 'say') { await castOpen(); return; }
     if (hit.op === 'bill') { await castBillOff(); return; }   // 영수증 닫기 (v1.62.0)
+    if (hit.op === 'bond') { if (!(vnFs && await castSkip(vnFs))) await tieOpen(hit.idx); return; }   // 머리 위 아이콘 (v1.68.0) — 메시지 안에서도. 연출이 덮고 있으면 그것부터 끝낸다
     if (!vnFs) return;   // 나머지 단추는 전체화면에만 있다
     if (hit.op === 'btn') {
       const sp = vnMem().btns.get(vnFs.n)?.[hit.idx];   // 그 틀을 그릴 때의 목록 — 그사이 상점 문이 닫혀도 번호가 안 밀린다
@@ -5859,6 +5919,7 @@
     const el = document.getElementById('sc-game');
     if (el) el.style.display = 'none';
     achQueue = []; if (achRun) achNext();
+    tieSync().catch(() => {});   // 머리 위 아이콘 (v1.68.0)
     Risuai.hideContainer();
     // 패널이 떠 있어 미뤘던 클릭 초기화를 이제 시도한다 (편집기 닫기와 같은 규약)
     if (hitState === 'pending') setTimeout(() => { initClickControls().catch(() => {}); }, 400);
@@ -11489,6 +11550,7 @@ count(목록)  has(목록, "항목")</pre>
     const vnOff = vnFsOff(true);   // 배경음악은 꼬리 없이 바로. 고정 · 숨김을 걷는다 (v1.29.0) — 여러 왕복이라 끝날 때까지 리수가 기다리게 약속을 돌려준다
     clearInterval(switchTimer);
     clearInterval(panelWatch);
+    tieUnwatch();
     if (luaPollTimer) clearInterval(luaPollTimer);
     if (outSettle) { clearTimeout(outSettle.timer); outSettle = null; }
     clearTimeout(auxRedoTimer);

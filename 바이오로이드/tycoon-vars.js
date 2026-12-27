@@ -18,8 +18,9 @@ const { buildSchema, T, CROPS, LARDER, DISHES, PLAIN, EMPTY, MARKETS, MARKETS_BY
 const TOWN = require('./village');
 const LV = require('./level'), RENT = Math.round(T.start.debt * T.interest);   // 난이도 넷 · 첫 주 이자
 
-// 오래 걸리는 시험(이름 앞머리) — 하나씩 따로 띄워 나란히 돌린다. PART = 이 프로세스가 맡은 번호
-const SLOW = ['시세와 주문을 보고 품목을 바꾸는 12주', '자연 · 휴양을 다 연 10주', '굴림이 숫자표와 맞는다', '10주 판매 수입이 모의실험과', '한여름 여덟 주', '새 시설과 재조정까지 넣은 10주', '하드코어 10주', '지옥 10주', '철 뽑기', '세 해를 살며'];
+// 오래 걸리는 시험(이름 앞머리) — 줄마다 따로 띄워 나란히 돌린다(한 줄에 여럿이면 그 프로세스가 차례로). PART = 이 프로세스가 맡은 번호. 무엇이 오래 걸리는지는 TYCOON_TIME=1
+const SLOW = ['시세와 주문을 보고 품목을 바꾸는 12주', '자연 · 휴양을 다 연 10주', '굴림이 숫자표와 맞는다', '10주 판매 수입이 모의실험과', '한여름 여덟 주', '새 시설과 재조정까지 넣은 10주', '하드코어 10주', '지옥 10주', '철 뽑기', '세 해를 살며',
+  '랜덤 사건 — 하나씩', ['특급 — 숙련도', '방송 후원 — 하루', '시설 열넷'], ['60주를 돌려', '한 해를 통째로', '뽑기 — 될 사람', '무너진 판에서']].map((x) => [].concat(x));
 const PART = process.env.TYCOON_PART != null ? Number(process.env.TYCOON_PART) : null;
 const parts = PART != null ? [] : SLOW.map((_, i) => new Promise((done) => {
   require('child_process').execFile(process.execPath, [__filename], { env: { ...process.env, TYCOON_PART: String(i) } }, (e, out) => done(String(out).split(/\r?\n/).filter((l) => /^  [✓❗] /.test(l))));
@@ -114,7 +115,7 @@ const ONLY = process.env.TYCOON_ONLY ? new RegExp(process.env.TYCOON_ONLY) : nul
 /** 시험 한 줄 — fn은 [조건, 보여 줄 값]. 던지면 ❗ */
 function check(name, fn) {
   if (ONLY && !ONLY.test(name)) return;
-  const slow = SLOW.findIndex((x) => name.startsWith(x));
+  const slow = SLOW.findIndex((l) => l.some((x) => name.startsWith(x)));
   if (PART == null ? slow >= 0 : slow !== PART) return;   // 오래 걸리는 시험은 따로 띄운 제 몫의 프로세스가 돌린다
   if (PART != null) turnNo = 100000 * (PART + 1);          // 굴림이 앞 시험의 개수에 안 흔들리게
   let r; const t0 = Date.now();
@@ -452,7 +453,7 @@ console.log('━━ 두 사람 · 배양 ━━');
   });
   check('보조는 합류 · 배정 · 재고 · 돈을 못 바꾼다', () => {
     const open = TWO.updater.allow.map((a) => a.id), s = turn(quiet(TWO), fresh(TWO), { changes: { b_in: true, a_job: '술', milk: 99, credits: 9999, b_care: 3 } }).state.vars;
-    return [J([...open].sort()) === J(['a_care', 'a_int', 'b_care', 'b_int', 'location', 'plans', 'skip_min']) && s.b_in === false && s.a_job === '우유' && s.milk === 0 && s.credits === 600 && s.b_care === 0, J(open)];
+    return [J([...open].sort()) === J(['a_care', 'a_int', 'b_care', 'b_int', 'cat_name', 'location', 'plans', 'skip_min']) && s.b_in === false && s.a_job === '우유' && s.milk === 0 && s.credits === 600 && s.b_care === 0, J(open)];
   });
 }
 
@@ -771,6 +772,8 @@ console.log('━━ 사건 · 난이도 ━━');
     hell_spoil_milk: { ...HELL, milk: 60, milk_val: 500 }, hell_spoil_honey: { ...HELL, honey: 30, honey_val: 500 }, hell_spoil_liquor: { ...HELL, liquor: 20, liquor_val: 480 }, hell_spoil_water: { ...HELL, water: 150, water_val: 500 }, hell_spoil_fuel: { ...HELL, fuel: 90, fuel_val: 500 }, hell_pipe: HELL, hell_flu: HELL, hell_rumor: HELL,
     mice: { bean: 20, beet: 20, veg: 20 }, ducklings: { upg_ranch: 2 }, meteors: { town_leisure: 3 },
     market_day: { town_life: 1, honey: 10, honey_val: 160 }, train_guest: { town_industry: 3, feed: 20 }, researcher: { town_industry: 5 },
+    // 마을에서 온 일 (town.js)
+    peddler: {}, cat: { mice_n: 1 }, bees: { town_nature: 2 }, barrel: { time_epoch: fresh(S).vars[SC.require('time').EPOCH_KEY] + 21 * 1440 }, craftsman: { feed: 20 }, dispute: { town_life: 3 }, letters: { fame: 40 }, spy: { fame: 120 }, fishing: { town_nature: 1 }, band: { town_life: 1 }, checkup: { town_life: 3 }, lecture: { town_life: 4 }, sale: { town_life: 5 }, spark: { town_industry: 2 }, lunch: { town_industry: 3, bean: 9, beet: 9, veg: 9 }, sailors: { town_industry: 5 },
     // 식구 사이의 사건 (folk.js) — 화요일 아침에 터진다
     jealous: { fav_who: PEOPLE[1].name, fav_at: '놀이공원', ...Object.fromEntries(PEOPLE.map((p) => [`${p.id}_bond`, 3])) }, duel: {}, feud: {}, cookoff: { upg_kitchen: 1, bean: 9, beet: 9, veg: 9, egg: 9, meat: 9 }, lonely: Object.fromEntries(PEOPLE.map((p) => [`${p.id}_lone`, 8])),
     nightmare: Object.fromEntries(PEOPLE.map((p) => [`${p.id}_mood`, 25])), catalog: {}, gift: {},
@@ -781,7 +784,9 @@ console.log('━━ 사건 · 난이도 ━━');
     const { winter, ...vars } = { liquor: 5, liquor_val: 120, ...Object.fromEntries(PEOPLE.flatMap((p) => [[`${p.id}_int`, 40], [`${p.id}_in`, true]])), re_gauge: 99, re_gauge_folk: 99, order_good: '우유', order_left: 45, order_weeks: 2, fw_2: '맑음', ft_2: 20, ...PROBE[id], ...more };
     const bot = only(schema, id), v0 = Object.fromEntries(Object.entries(vars).filter(([k]) => k in fresh(bot).vars));
     const s0 = fresh(bot, v0); if (winter) s0.vars[SC.require('time').EPOCH_KEY] += 245 * 1440;   // 12월 3일 월요일
-    return { bot, st: turn(bot, s0, { arm: ['sleep'] }).state };
+    // 그날 밤 누가 찾아오게 뽑히면 식구 사이의 일이 미뤄진다 — 눈을 바꿔 다시 굴린다
+    let st; for (let i = 0; i < 9 && !st?.meta.eventLastFired[id]; i++) st = turn(bot, s0, { arm: ['sleep'] }).state;
+    return { bot, st };
   };
   const pickN = (bot, st, n, opt = {}) => { const r = engine.pickChoice(bot, st, n - 1); if (!r.ok) return { no: r.reason }; const s = JSON.parse(J(st)); s.meta.pendingChoicePick = n - 1; return turn(bot, s, opt); };
   check('지옥 — 나쁜 일 넷은 지옥에만 나온다. 상하는 것은 제일 값나가는 품목의 3할. 명성은 7할, 방송 후원은 절반', () => {
@@ -791,7 +796,7 @@ console.log('━━ 사건 · 난이도 ━━');
     const tip = by((st) => { const s = st({ cast_on: true }), lk = engine.makeLookup(S, s.vars), e = S.stream.gift.effects.find((x) => x.set === 'cast_tip'); return [3, 25, 60].map((gift) => evaluate(e.expr, (k) => (k === 'gift' ? gift : lk(k)), null)); });
     return [J(got) === J([0, 0, 0, 4]) && J(ids) === J(['hell_spoil_honey', 'hell_pipe', 'hell_flu', 'hell_rumor']) && J(spoil) === J([340 - 102, 14]) && J(order) === J([10, 10, 10, 7]) && J(tip) === J([[3, 25, 60], [3, 25, 60], [3, 25, 60], [2, 13, 30]]), J([got, ids, spoil, order, tip])];
   });
-  const FACTORY = 12 + 8, FOLKS = 8;   // 공장 · 날씨 · 마을(첫눈과 날씨의 철은 조건 사건이라 따로 — weather.js) + 지옥의 것(상하는 품목마다 하나 · 배관 · 몸살 · 소문), 식구 사이의 일 여덟. 식구가 늘어도 줄 수는 그대로다(v1.70.0 — 사람은 터질 때 뽑는다)
+  const FACTORY = 12 + 8 + 16, FOLKS = 8;   // 공장 · 날씨 · 옛 마을 사건 열둘(첫눈과 날씨의 철은 조건 사건이라 따로 — weather.js) + 지옥의 것(상하는 품목마다 하나 · 배관 · 몸살 · 소문) + 마을에서 온 일 열여섯(town.js), 식구 사이의 일 여덟. 식구가 늘어도 줄 수는 그대로다(v1.70.0 — 사람은 터질 때 뽑는다)
   check('랜덤 사건 — 하나씩 터뜨려도 통지가 오고 값이 범위 안 (한 명 · 두 명)', () => {
     const wrong = [];
     for (const schema of [S, TWO]) for (const ev of schema.rules.randomEvents.table) {
@@ -825,6 +830,63 @@ console.log('━━ 사건 · 난이도 ━━');
     const { evaluate } = SC.require('expr'), rule = S.actions.find((x) => x.id === 'sleep').effects.find((e) => e.set === 'snow_seen').expr, at = (month, snow_seen) => evaluate(rule, (k) => ({ month, snow_seen })[k], null);
     const again = turn(Z, a, {}).state, g = [notified(a, '첫눈'), seen, notified(again, '첫눈'), at(12, 1), at(12, 2), at(1, 0), at(4, 2)];
     return [J(g) === J([true, 1, false, 2, 2, 0, 0]), J(g)];
+  });
+  // ═══ 🏘️ 마을에서 온 일 — town.js ═══
+  const V = T.events, WHOLE = Object.fromEntries(PEOPLE.slice(1).map((p) => [`${p.id}_in`, false])), mid = { a_cond: 60, a_mood: 60, credits: 900, wk_etc: 0, wk_gift: 0, fame: 0, ...WHOLE };
+  /** 그 사건을 터뜨려 n번을 골랐을 때 바뀐 값만 — flip은 미리 뽑아 둔 눈 */
+  const deal = (id, n, more = {}, flip) => { const { bot, st } = burst(S, id, { ...mid, ...more }); if (flip) st.vars.ev_no = flip; const r = pickN(bot, st, n); if (r.no) return r.no; return Object.fromEntries(S.vars.filter((v) => J(st.vars[v.id]) !== J(r.state.vars[v.id]) && !['time_epoch', 'town_n'].includes(v.id)).map((v) => [v.id, v.type === 'int' ? r.state.vars[v.id] - st.vars[v.id] : r.state.vars[v.id]])); };
+  const same = (a, b) => J(Object.entries(a).sort()) === J(Object.entries(b).sort());
+  check('마을에서 온 일 — 고르면 단추에 적힌 만큼만 바뀐다', () => {
+    const P = V.peddler, bag = Object.fromEntries(P.snack.items.map((n) => [ITEMS.find((x) => x.name === n).it, 1])), food = Object.fromEntries(['bean', 'beet', 'veg', 'egg', 'meat'].map((k) => [k, P.food.each])), plots = { bean: 4, beet: 9, veg: 9 };
+    const cases = [
+      ['peddler', 1, {}, { credits: -P.snack.cost, wk_gift: P.snack.cost, ...bag }], ['peddler', 2, { bean: 1, beet: 1, veg: 1, egg: 1, meat: 1 }, { credits: -P.food.cost, wk_etc: -P.food.cost, ...food }], ['peddler', 3, {}, { a_mood: P.tea }],
+      ['cat', 1, {}, { cat: true }], ['cat', 2, {}, { feed: -V.cat.feed, a_mood: V.cat.treat }],
+      ['bees', 1, {}, { honey: V.bees.honey, honey_val: V.bees.honey * T.goods.꿀.price[1] }], ['bees', 1, { honey: 39, honey_val: 600 }, { honey: 1, honey_val: 17 }], ['bees', 2, {}, { bee_year: 2187 }],
+      ['barrel', 1, {}, { liquor: V.barrel.good, liquor_val: V.barrel.good * T.goods.술.best }, 1], ['barrel', 1, {}, { a_mood: V.barrel.laugh }, 2], ['barrel', 2, {}, { credits: V.barrel.sell, wk_etc: V.barrel.sell }],
+      ['craftsman', 1, {}, { feed: -V.craftsman.feed, craft_on: true }], ['craftsman', 2, {}, {}],
+      ['dispute', 1, {}, { fame: V.dispute.fame, a_mood: -V.dispute.tired }], ['dispute', 2, { liquor: 5, liquor_val: 120 }, { liquor: -2, liquor_val: -48, fame: V.dispute.fame, a_mood: V.dispute.mood }], ['dispute', 3, {}, {}],
+      ['spy', 1, { fame: 120, milk: 40, milk_val: 320 }, { credits: V.spy.pay, wk_etc: V.spy.pay, rumor_good: '우유', rumor_by: -V.spy.down, rumor_left: V.spy.days }], ['spy', 2, { fame: 120, milk: 40, milk_val: 320 }, { a_mood: V.spy.mood }],
+      ['fishing', 1, {}, { a_mood: V.fishing.mood, a_cond: -V.fishing.cond, credits: V.fishing.prize, wk_etc: V.fishing.prize }, 1], ['fishing', 1, {}, { a_mood: V.fishing.mood, a_cond: -V.fishing.cond }, 2], ['fishing', 2, {}, { a_mood: V.fishing.watch }],
+      ['lecture', 1, {}, { credits: V.lecture.pay, wk_etc: V.lecture.pay, fame: V.lecture.fame, a_cond: -V.lecture.cond }], ['lecture', 2, {}, { a_cond: V.lecture.calm }],
+      ['lunch', 1, plots, { bean: -4, beet: -2, credits: V.lunch.pay, wk_etc: V.lunch.pay }], ['lunch', 2, plots, {}],
+    ];
+    const skip = ['bought', 'deal_n'], wrong = cases.flatMap(([id, n, more, want, flip]) => { const got = deal(id, n, { ...menu(), ...more }, flip); if (typeof got === 'string') return [`${id}#${n} ${got}`]; for (const k of skip) delete got[k]; return same(got, want) ? [] : [`${id}#${n} ${J(got)} ≠ ${J(want)}`]; });
+    return [!wrong.length, wrong.slice(0, 4).join(' / ') || `${cases.length}가지`];
+  });
+  check('마을에서 온 일 — 고를 것 없는 것도 적힌 만큼. 돈이나 술이 모자라면 그 단추만 잠긴다', () => {
+    const run = (id) => { const e = S.rules.randomEvents.table.find((x) => x.id === id), st = fresh(S, { ...mid, acc_power: 21 }), { evaluate } = SC.require('expr'), out = {}; for (const f of e.effects) { const v = evaluate(f.expr, engine.makeLookup(S, st.vars), null); if (v !== st.vars[f.set]) out[f.set] = v; } return out; };
+    const g = [['letters', { a_mood: 60 + V.letters.mood }], ['band', { a_mood: 60 + V.band.mood }], ['checkup', { a_cond: 60 + V.checkup.cond }], ['sale', { sale_left: V.sale.days }], ['spark', { acc_power: 0 }], ['sailors', { rumor_good: '술', rumor_by: V.sailors.up, rumor_left: V.sailors.days }]].filter(([id, want]) => { const got = run(id); delete got.town_n; if (id === 'spark') delete got.spark_on; return !same(got, want); }).map(([id]) => id + J(run(id)));
+    const poor = burst(S, 'peddler', { ...mid, credits: 5 }), dry = burst(S, 'dispute', { ...mid, liquor: 1, liquor_val: 24 }), ok = (x, i) => engine.pickChoice(x.bot, x.st, i).ok, next = (() => { const { bot, st } = burst(S, 'peddler', mid); return turn(bot, st, { arm: ['sleep'] }).state; })();
+    const locks = [ok(poor, 0), ok(poor, 1), ok(poor, 2), ok(dry, 0), ok(dry, 1), ok(dry, 2), engine.pickChoice(S, next, 0).ok, engine.pickChoice(S, next, 2).ok];
+    return [!g.length && J(locks) === J([false, false, true, true, false, true, false, true]), J([g, locks])];
+  });
+  check('마을에서 온 일 — 길이 막힌 날 · 방송 중 · 데이트 날 · 밀브룩에 나와 있을 때는 안 온다. 고양이가 있으면 쥐도 고양이도 안 온다', () => {
+    const { evaluate } = SC.require('expr'), ids = require('./town').IDS, list = S.rules.randomEvents.table.filter((e) => ids.includes(e.id)), rich = { time_epoch: fresh(S).vars[SC.require('time').EPOCH_KEY] + 21 * 1440, town_nature: 5, town_leisure: 5, town_life: 5, town_industry: 5, fame: 500, mice_n: 1, feed: 30, bean: 9, beet: 9, veg: 9, milk: 60, milk_val: 500 };
+    const open = (v) => { const st = fresh(S, { ...rich, ...v }); return S.rules.randomEvents.table.filter((e) => evaluate(e.when, engine.makeLookup(S, st.vars), null)).map((e) => e.id).filter((id) => ids.includes(id) || id === 'mice'); };
+    const e = look(S, fresh(S, rich), 'elapsed'), shut = { snow_mon: e, snow_kind: 2, snow_told: e, weather: '눈', temp: -9 }, g = [open({}).length, open({ ...shut, time_epoch: rich.time_epoch }).length, open({ cast_on: true }).length, open({ date_day: '아즈키' }).length, open({ location: '호수 공원' }).filter((x) => x !== 'mice').length, open({ cat: true }).filter((x) => ['cat', 'mice'].includes(x)).length];
+    const visitors = ['merchant', 'market_day', 'train_guest', 'researcher'], closed = visitors.filter((id) => { const x = S.rules.randomEvents.table.find((y) => y.id === id), st = fresh(S, { ...rich, ...shut, time_epoch: rich.time_epoch + 1440, liquor: 9, liquor_val: 200, honey: 9, honey_val: 150 }); return evaluate(x.when, engine.makeLookup(S, st.vars), null); });
+    return [list.length === 16 && g[0] === 17 && g[1] <= 1 && g.slice(2, 4).every((n) => n <= 1) && g[4] === 0 && g[5] === 0 && !closed.length, J([g, closed])];
+  });
+  check('떠돌이 장인 — 그 주 일요일 시설 하나만 4분의 1 싸다(200cr까지). 밀브룩 투자는 그대로, 일요일이 지나면 떠난다', () => {
+    const P = SC.require('party'), pay = (s, id) => { const r = P.applyUpgrade(S, s, id); return r.ok ? [s.vars.credits - r.changes.credits, withVars(s, r.changes)] : [r.reason, s]; }, base = { credits: 9000, craft_on: true, work_paid: 0 };
+    const s = sunday(S, base), [a, s2] = pay(s, 'upg_store'), [b] = pay(s2, 'upg_field'), [c] = pay(s, 'town_nature'), [d] = pay(sunday(S, { ...base, difficulty: '지옥', upg_refine: 2 }), 'upg_refine'), [e] = pay(sunday(S, { credits: 9000 }), 'upg_store'), gone = turn(quiet(), withVars(s2, { interest_paid: true }), { arm: ['sleep'] }).state.vars;
+    const wait = nights(quiet(), fresh(quiet(), { craft_on: true, work_paid: 0, feed: 90 }), 6).vars;
+    return [J([a, b, c, d, e, gone.craft_on, gone.work_paid, wait.craft_on]) === J([T.cost.창고[0] - Math.round(T.cost.창고[0] * 0.25), T.cost.밭[0], T.cost.자연[0], T.cost.정제실[2] * 2 - 200, T.cost.창고[0], false, 0, true]), J([a, b, c, d, e, gone.craft_on, gone.work_paid, wait.craft_on])];
+  });
+  check('개점 세일 · 남는 전기 · 술값 소문 — 적힌 날만큼만 가고 저절로 끝난다', () => {
+    const P = SC.require('party'), Q = quiet(), price = (s) => { const r = P.applyUpgrade(S, withVars(s, { credits: 500 }), 'way_pudding'); return 500 - r.changes.credits; }, pud = T.shop.간식.푸딩.cost;
+    let s = fresh(Q, { sale_left: V.sale.days, feed: 60 }); const sale = []; for (let i = 0; i < 5; i++) { sale.push(price(s)); s = turn(Q, s, { arm: ['sleep'] }).state; }
+    let p = fresh(Q, { spark_on: true, acc_power: 0, feed: 60 }); const due = []; for (let i = 0; i < 13; i++) { p = turn(Q, p, { arm: ['sleep'] }).state; if (look(Q, p, 'weekday') === '일') due.push(p.vars.due_power); }
+    let r = fresh(Q, { rumor_good: '술', rumor_by: V.sailors.up, rumor_left: V.sailors.days, market: '평소 값', feed: 60 }); const adj = [], sun = []; for (let i = 0; i < 9; i++) { adj.push(look(Q, r, 'liquor_adj')); if (look(Q, r, 'weekday') === '일') sun.push(look(Q, r, 'liquor_adj')); r = turn(Q, r, { arm: ['sleep'] }).state; }
+    const cut = Math.round(pud * (1 - V.sale.off)), other = look(Q, fresh(Q, { rumor_good: '술', rumor_by: 5, rumor_left: 3, market: '평소 값' }), 'milk_adj');
+    return [J(sale) === J([cut, cut, cut, pud, pud]) && J(due) === J([0, 49]) && J(adj) === J([5, 5, 5, 5, 5, 5, 5, 0, 0]) && J(sun) === J([5]) && other === 0, J([sale, due, adj, sun, other])];
+  });
+  check('창고 고양이와 벌통 — 일요일마다 사료 하나, 이름은 고양이가 있을 때만 적힌다. 벌통은 시월까지 토요일마다 1구획에서 하나', () => {
+    const Q = quiet(), sun = sunday(S, { feed: 40, interest_paid: true, upg_ranch: 1 }), eat = (v) => 40 - turn(Q, withVars(sun, v), { arm: ['sleep'] }).state.vars.feed, week = (v) => look(Q, withVars(sun, v), 'feed_week');
+    const name = (v, to) => turn(Q, fresh(Q, v), { changes: { cat_name: to } }).state.vars.cat_name, line = (v) => String(engine.sendPhase(S, fresh(S, v), { rng: seededRng('t', 1, 's') }).promptBlock);
+    const crop = (v) => { const s = withVars(nights(Q, fresh(Q, { ...menu(), feed: 60 }), 5), { bean: 0, beet: 0, veg: 0, ...v }), x = turn(Q, s, { arm: ['sleep'] }).state.vars; return [x.bean, x.beet, x.veg]; }, at = (month) => look(S, { vars: { ...fresh(S).vars, bee_year: 2187, time_epoch: fresh(S).vars[SC.require('time').EPOCH_KEY] + (month - 4) * 30.5 * 1440 | 0 } }, 'bee_on');
+    const g = [eat({ cat: true }) - eat({}), week({ cat: true }) - week({}), name({ cat: true }, '두부'), name({}, '두부'), line({ cat: true, cat_name: '두부' }).includes('고양이가 산다(이름 두부)'), /고양이/.test(line({})), crop({}), crop({ bee_year: 2187 }), crop({ bee_year: 2187, plot_1: '비움' }), crop({ bee_year: 2187, plot_1: '채소' }), !!at(10), !!at(11), !!look(S, fresh(S), 'bee_on')];
+    return [J(g) === J([1, 2, '두부', '', true, false, [4, 2, 0], [5, 2, 0], [2, 2, 0], [2, 2, 3], true, false, false]), J(g)];
   });
   check('사건 글에 숫자가 없다 — 단추의 값만', () => {
     const t = [...S.rules.randomEvents.table, ...S.rules.events.filter((e) => e.id === 'first_snow' || e.id.startsWith('wx_'))], hit = t.flatMap((e) => [e.notify, e.omen, ...(e.choices || []).map((c) => c.inject)]).filter((x) => /\d/.test(String(x || '').replace('섹터 7', '').replace(/\{[^{}]*\}/g, '')));   // {…} 안은 식이다 — 거기 든 글은 아래 식구 사이의 사건 절이 본다
@@ -1394,6 +1456,19 @@ console.log('━━ 🏘️ 밀브룩 ━━');
     const start = fresh(Q, { ...menu(), ...allUp, a_cond: 100 }), a = nights(Q, start, 6).vars, b = turn(Q, start, { ff: true }), line = String(b.send.promptBlock).split('\n').find((l) => l.startsWith('[토]')) || String(b.send.promptBlock);
     return [J([inc(s), inc(fri), inc(sun)]) === J([565, 0, 0]) && a.credits === 1165 && b.state.vars.credits === 1165 && a.a_mood === b.state.vars.a_mood, J([inc(s), inc(fri), inc(sun), a.credits, b.state.vars.credits, a.a_mood, b.state.vars.a_mood])];
   });
+  check('문 여는 날 — 올린 단계마다 그날 여는 곳의 모습이 [한 일]에 실린다. 스물네 곳에 다 있고, 숫자나 식구 이름은 없다', () => {
+    const wrong = [];
+    for (const z of ZONES) for (let lv = 0; lv < z.top; lv++) { const r = party.applyUpgrade(S, sunday(S, { credits: 9000, [z.v]: lv }), z.v), opens = T.places[z.key][lv + 1]; if (!r.ok || !(opens.length ? opens.every((n) => r.deed.includes(`${n} — ${TOWN.PLACES[n].open}`)) : r.deed.includes('놀이공원의 밤')) || /[{}]|undefined/.test(r.deed)) wrong.push(`${z.key} ${lv + 1}`); }
+    const lines = TOWN.LIST.filter((p) => p.lv).map((p) => p.open), junk = lines.filter((t) => !t || t.length > 90 || /[\d"{}\\]|아이들|어린이|소년|소녀/.test(t) || PEOPLE.some((p) => t.includes(p.name))), extra = TOWN.LIST.filter((p) => !p.lv && p.open).map((p) => p.name);
+    return [!wrong.length && lines.length === 24 && new Set(lines).size === 24 && !junk.length && !extra.length, J([wrong, junk, extra])];
+  });
+  check('문 연 첫 주 — 일요일에 연 곳은 다음 토요일까지 나들이 기분 +3. 하던 판에는 다음 토요일 밤부터 센다', () => {
+    const s = sunday(S, { credits: 9000, interest_paid: true, free_weeks: 0, feed: 90, trip: '호수 공원', been_lake: true }), up = withVars(s, party.applyUpgrade(S, s, 'town_nature').changes), L = (st, k) => look(Q, st, k), days = [];
+    let w = up; for (let i = 0; i < 8; i++) { days.push(!!L(w, 'trip_fresh')); w = turn(Q, w, { arm: ['sleep'] }).state; }
+    const calm = { weather: '흐림', temp: 20, trip: '호수 공원', been_lake: true, town_nature: 1 }, mood = (v) => L(fresh(Q, { ...calm, ...v }), 'trip_mood'), start = turn(S, arrive(S), {}).state.vars;
+    const g = [s.vars.town_nature_old, L(up, 'town_new'), days, mood({ town_nature_old: 0 }) - mood({ town_nature_old: 1 }), mood({ town_nature_old: -1 }) - mood({ town_nature_old: 1 }), w.vars.open_trips >= 1, start.town_nature_old, L(fresh(Q, { town_nature: 2, town_nature_old: 1, town_life: 2, town_life_old: 0 }), 'town_new'), L(fresh(Q, { town_nature: 3 }), 'town_new')];
+    return [J(g) === J([0, '호수 공원', [true, true, true, true, true, true, true, false], T.trip.fresh, 0, true, 0, '숲속 산책로 · 농산물 시장 · 광장 · 주택가 · 식당가', '']), J(g)];
+  });
   const restDay = (sch, vars) => withVars(nights(quiet(sch), fresh(quiet(sch), menu()), 2), { ...menu(), a_cond: 100, a_mood: 50, a_care: 0, ...vars });   // 수요일 — 이틀 쉬는 사람은 쉰다
   check('나들이 — 쉬는 사람만 기분이 장소 값만큼 더 오르고, 처음 간 날만 +4 더 · 비우면 0 · 일하면 0', () => {
     const base = tick(Q, restDay(S, { trip: EMPTY })).vars.a_mood, wrong = [], got = (vars) => tick(Q, restDay(S, { ...allUp, ...vars })).vars;
@@ -1495,7 +1570,7 @@ console.log('━━ 💬 톡방 ━━');
   check('톡방 — 알림마다 나오는 때가 있고, 글에 빈자리나 깨진 이름이 없다', () => {
     const Q2 = calm(TWO), sun = sunday(TWO), base = withVars(sun, { ...LIVE, order_good: '꿀', order_left: 0, order_weeks: 1, order_next: '없음', market_next: '—', interest_paid: true });
     const PROBE = { a_hello: {}, b_hello: { b_in: true }, bram_hello: {}, coop_order: { order_next: '꿀' }, coop_due: { order_left: 9 }, coop_done: {}, bram_order: { order_good: '술', order_left: 15, order_weeks: 2 }, bram_due: { order_good: '술', order_left: 3 }, bram_done: { order_good: '술' },
-      market: { market_next: MARKETS[0].text }, sky: { ft_1: 35, ft_2: 35, ft_3: -20, ft_4: -20 }, wx_rain: { wx_kind: '장마', wx_from: 15, wx_to: 28 }, wx_dry: { wx_kind: '가뭄', wx_from: 15, wx_to: 35 }, wx_storm: { wx_storm: 3 }, wx_snow: { snow_mon: 8, snow_kind: 2 }, rank: { fame: 120 }, relief: { credits: 0, milk: 0, milk_val: 0, honey: 0, honey_val: 0, liquor: 0, liquor_val: 0, water: 0, fuel: 0, feed: 0 }, bill: { owed: 134, due_water: 20, due_power: 42, due_heat: 72 }, relief_sent: { relief_owed: 120 }, rent: { interest_paid: false }, rent_paid: {}, market_week: { difficulty: '지옥', market: MARKETS_BY.지옥[0].text }, rent_up: { difficulty: '지옥', b_in: true }, late: { late: 2 }, debt_clear: { debt: 0 }, a_eve: { b_in: true, b_birth: '2186-4-9' }, b_eve: { b_in: true, a_birth: '2186-4-9' }, a_call: { a_int: 100 }, b_call: { b_in: true, b_int: 100, b_bond: 3 },
+      market: { market_next: MARKETS[0].text }, sky: { ft_1: 35, ft_2: 35, ft_3: -20, ft_4: -20 }, wx_rain: { wx_kind: '장마', wx_from: 15, wx_to: 28 }, wx_dry: { wx_kind: '가뭄', wx_from: 15, wx_to: 35 }, wx_storm: { wx_storm: 3 }, wx_snow: { snow_mon: 8, snow_kind: 2 }, town_open: { town_life_old: 1, town_life: 2 }, town_sale: { sale_left: 3 }, town_spark: { spark_on: true }, town_ship: { rumor_good: '술', rumor_by: 5, rumor_left: 7 }, rank: { fame: 120 }, relief: { credits: 0, milk: 0, milk_val: 0, honey: 0, honey_val: 0, liquor: 0, liquor_val: 0, water: 0, fuel: 0, feed: 0 }, bill: { owed: 134, due_water: 20, due_power: 42, due_heat: 72 }, relief_sent: { relief_owed: 120 }, rent: { interest_paid: false }, rent_paid: {}, market_week: { difficulty: '지옥', market: MARKETS_BY.지옥[0].text }, rent_up: { difficulty: '지옥', b_in: true }, late: { late: 2 }, debt_clear: { debt: 0 }, a_eve: { b_in: true, b_birth: '2186-4-9' }, b_eve: { b_in: true, a_birth: '2186-4-9' }, a_call: { a_int: 100 }, b_call: { b_in: true, b_int: 100, b_bond: 3 },
       ...Object.fromEntries(['a', 'b'].flatMap((id, i) => [[`${id}_sulk`, { b_in: true, feud_left: 2, feud_a: DUO[0].name, feud_b: DUO[1].name, feud_no: 1 }], [`${id}_vow`, { b_in: true, pledge: DUO[i].name, pledge_left: 2, pledge_no: 1 }]])) };
     const got = Object.fromEntries(TWO.messenger.notices.map((n) => {
       const s = withVars(base, PROBE[n.id] || {}); s.msgr = { seq: 1, active: null, rooms: [] }; const one = { ...Q2, messenger: { ...Q2.messenger, notices: [n] } }; M.syncRooms(one, s); M.runNotices(one, s);
@@ -1520,7 +1595,7 @@ console.log('━━ 💬 톡방 ━━');
     return [!miss.length && p.every((x) => x.includes('[지금] 2187-04-02(월)') && !/undefined|\{\w+\}/.test(x.split('출력 형식')[0])) && p[1].includes('machine-gun') && p[2].includes('무뚝뚝'), miss.join() || p[2].split('\n').slice(1, 5).join(' / ')];
   });
   check('톡방 — 하던 판에 덮으면 지금 일이 한 번 오고, 다음 턴엔 조용하다', () => {
-    const got = fs.readdirSync(__P('점검세이브')).filter((f) => !/^[12]\d-/.test(f)).map((f) => {
+    const got = fs.readdirSync(__P('점검세이브')).filter((f) => !/^[123]\d-/.test(f)).map((f) => {
       const cur = JSON.parse(fs.readFileSync(__P('점검세이브', f), 'utf8')).current; delete cur.msgr; const Q2 = calm(), count = (s) => s.msgr.rooms.reduce((n, r) => n + r.msgs.length, 0);
       const a = turn(Q2, engine.reconcileState(Q2, cur), {}).state, b = turn(Q2, a, {}).state; return [f.slice(0, 2), count(a), count(b)];
     });
@@ -1796,7 +1871,7 @@ console.log('━━ 📡 라이브 방송 ━━');
   const FEAT_PROBE = {
     first_sale: { wk_sell: 40 }, first_order: { order_good: '우유', order_left: 0, fame: 10 }, best_grade: { [`${A0}_res`]: '특급' }, full_store: { milk: 80 }, big_week: { wk_sell: 3000 }, rank_union: { fame: 100 }, rank_core: { fame: 400 }, one_max: { upg_boiler: 2 }, all_max: UPG, half_debt: { debt: 15000 }, debt_free: { debt: 0 },
     first_date: { dates: 1 }, knock: { knocks: 1 }, peace: { peaces: 1 }, taster: { cookoffs: 1 }, umpire: { duels: 3 }, promise: { pledges: 1 }, two: { b_in: true }, four: { b_in: true, c_in: true, d_in: true }, everyone: ALL_IN, first_tie: { [`${A0}_bond`]: 1 }, close_one: { [`${A0}_bond`]: 2 }, true_tie: { [`${A0}_bond`]: 4 }, close_all: { ...ALL_IN, ...Object.fromEntries(PEOPLE.map((p) => [`${p.id}_bond`, 2])) }, five_s: Object.fromEntries(['milk', 'honey', 'liquor', 'water', 'fuel'].map((g) => [`${A0}_sk_${g}`, 140])), snacks: { [`${A0}_treat`]: 1 }, calm: { calm_days: 28 },
-    first_spade: { town_life: 1 }, festival: { fest: true }, first_snow: { snow_seen: 1 }, all_trips: Object.fromEntries(S.vars.filter((v) => /^been_/.test(v.id)).map((v) => [v.id, true])), town_full: Object.fromEntries(S.vars.filter((v) => /^town_/.test(v.id)).map((v) => [v.id, v.max])),
+    first_spade: { town_life: 1 }, festival: { fest: true }, first_snow: { snow_seen: 1 }, dry_quilt: { wx_ready: true, wx_told: 2 }, open_day: { open_trips: 1 }, neighbor: { town_n: 12 }, ratter: { cat: true }, all_trips: Object.fromEntries(S.vars.filter((v) => /^been_/.test(v.id)).map((v) => [v.id, true])), town_full: Object.fromEntries(S.vars.filter((v) => /^town_/.test(v.id)).map((v) => [v.id, v.max])),
     on_air: { cast_on: true }, trio: { cast_on: true, cast_with: '다 같이', b_in: true, c_in: true }, jackpot: { cast_best: 60 }, lounge: { cast_goal: 8 }, home_meal: { dish_days: 1 }, meals: { dish_days: 30 }, turkey: { upg_ranch: 3 }, stars: { went: '천문 관측소' },
     penny: { credits: 0 }, snow_bath: { went: '온천', weather: '눈' }, day_off: { b_in: true, a_did: '휴식', b_did: '휴식' }, own_feet: { debt: 0 },
     peace_trips: { difficulty: '평화', trip_days: 10 }, peace_smiles: { difficulty: '평화', ...ALL_IN, ...Object.fromEntries(PEOPLE.map((p) => [`${p.id}_mood`, 90])) }, peace_fests: { difficulty: '평화', ...Object.fromEntries(FT.FESTS.map((id) => [`saw_${id}`, true])) },
@@ -2002,7 +2077,7 @@ async function finish() {
   console.log('━━ 따로 돌린 긴 시험 ━━');
   (await Promise.all(parts)).forEach((lines, i) => {
     lines.forEach((l) => console.log(l));
-    if (lines.length !== 1) { console.log(`  ❗ '${SLOW[i]}' 시험이 결과를 안 냈다 (${lines.length}줄)`); bad++; } else if (lines[0].startsWith('  ❗')) bad++;
+    if (lines.length !== SLOW[i].length) { console.log(`  ❗ '${SLOW[i].join(' · ')}' 시험이 결과를 안 냈다 (${lines.length}줄)`); bad++; } else bad += lines.filter((l) => l.startsWith('  ❗')).length;
   });
   if (bad) { console.log(`\n❗ ${bad}건 — 저장하지 않는다`); process.exit(1); }
   if (process.env.TYCOON_ONLY) { console.log('\n시험 몇 개만 돌렸다 — 저장하지 않는다'); process.exit(0); }

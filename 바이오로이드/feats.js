@@ -62,6 +62,10 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
     ['밀브룩', 'bronze', 'first_spade', '🧱', '첫 삽', '마을에 처음 투자했다', { when: `${sum(zones.map((z) => z.v))} >= 1` }],
     ['밀브룩', 'bronze', 'festival', '🎪', '축제의 밤', '밀브룩 축제에 함께 갔다', { when: 'fest' }],
     ['밀브룩', 'bronze', 'first_snow', '❄️', '첫눈', '정제소에서 첫눈을 맞았다', { when: 'snow_seen > 0' }],
+    // 날씨와 마을 (rev 39) — weather.js · town.js
+    ['밀브룩', 'bronze', 'dry_quilt', '☔', '마른 이불', '채비를 해 두고 장마를 다 넘겼다', { when: 'wx_ready and wx_told == 2' }],
+    ['밀브룩', 'bronze', 'open_day', '🎀', '문 여는 날', '새로 연 곳에 첫 주에 놀러 갔다', { when: 'open_trips >= 1' }],
+    ['밀브룩', 'silver', 'neighbor', '🧑‍🌾', '좋은 이웃', '마을에서 온 일을 열두 번 겪었다', { have: 'town_n', need: '12' }],
     ['밀브룩', 'silver', 'all_trips', '🗺️', `${NUM[trips.length] || trips.length} 곳`, '나들이할 곳을 다 가 봤다', { have: sum(trips.map((p) => `(${p.been} ? 1 : 0)`)), need: String(trips.length) }],
     ['밀브룩', 'gold', 'town_full', '🌆', '다시 켜진 마을', '네 구역을 모두 끝까지 키웠다', { have: sum(zones.map((z) => z.v)), need: String(zones.reduce((n, z) => n + z.top, 0)), tell: '밀브룩의 네 구역이 모두 되살아났다. 마을 사람들도 다 안다' }],
 
@@ -72,6 +76,7 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
 
     ['살림', 'bronze', 'home_meal', '🍲', '첫 집밥', '직접 기른 재료로 한 끼를 차렸다', { when: 'dish_days >= 1' }],
     ['살림', 'silver', 'meals', '👩‍🍳', '집밥 서른 끼', '사료 대신 집밥을 먹은 날이 30일', { have: 'dish_days', need: String(MEALS) }],
+    ['살림', 'silver', 'ratter', '🐈', '창고지기', '창고에 고양이가 산다', { when: 'cat' }],
     ['살림', 'silver', 'turkey', '🦃', '칠면조', '목장에 칠면조가 왔다', { have: 'upg_ranch', need: '3' }],
     ['살림', 'silver', 'stars', '🔭', '별 보는 밤', '천문 관측소에서 별을 보고 왔다', { when: 'went == "천문 관측소"' }],
 

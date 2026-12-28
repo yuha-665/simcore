@@ -47,6 +47,17 @@ const tabs = [.../const TABS = \[([\s\S]*?)\n\s*\];/.exec(read('core/editor.js')
 const noTab = tabs.filter(([k, l]) => !new RegExp(`^\\| \`${k}\` \\| ${l.replace(/[·.]/g, '.')}`, 'm').test(editorDoc));
 ck('편집기 탭이 editor.md 표에 다 있다', tabs.length > 15 && !noTab.length, noTab.map(([k]) => k).join());
 
+// ── 탭 AI 창구 · 버튼 글자 (2026-12-28) ── v1.9.28에 화면을 갈아엎은 뒤에도 옛 버튼 이름이 석 달 남아 있었고, 업적부터 신문까지 네 창구가 표에 없었다
+const section = (from) => { const i = editorDoc.indexOf(`\n## ${from}`); return i < 0 ? '' : editorDoc.slice(i + 1, (editorDoc.indexOf('\n## ', i + 4) + 1 || editorDoc.length + 1) - 1); };
+const slices = [.../\nconst TAB_SLICES = \{([\s\S]*?)\n\};/.exec(read('core/editor.js'))[1].matchAll(/^  (\w+): \{ keys:/gm)].map((m) => m[1]);
+const sliceRows = section('AI 내보내기/가져오기').split('\n').filter((l) => l.startsWith('| `')).map((l) => l.split('|')[1]).join(' ');
+const noSlice = slices.filter((k) => !sliceRows.includes(`\`${k}\``));
+ck('탭 AI 창구가 editor.md 표에 다 있다', slices.length > 20 && !noSlice.length, noSlice.join());
+const screen = ['editor', 'fieldform', 'fields', 'diagnose', 'fight'].map((f) => read('core', `${f}.js`)).join('\n').replace(/\\'/g, "'");
+const labels = [...new Set([...section('탭별 주요 필드').matchAll(/`([^`\n]+)`/g)].map((m) => m[1]))].filter((l) => /[가-힣]/.test(l) && !/[|=×]|\.md$/.test(l));   // 형식 설명(이름 | 가중치) · 식 · 문서 이름은 버튼이 아니다
+const gone = labels.filter((l) => l.replace(/^\[(.*)\]$/, '$1').replace(/^\+ /, '').split(/N(?=[가-힣])| — |\//).map((x) => x.trim()).some((x) => x.length > 1 && !screen.includes(x)));
+ck('editor.md 「탭별 주요 필드」의 버튼 글자가 화면에 있다', labels.length > 80 && !gone.length, gone.join(' · '));
+
 // ── 업데이트 기록 ── 지금 판이 맨 위, 번호는 내려가기만, 옛 판이 안 사라졌다
 const ver = /^\/\/@version (\S+)$/m.exec(adapter)[1], vers = [...`${log}\n${read('docs/업데이트-기록-v0.md')}`.matchAll(/^## v([\d.]+)/gm)].map((m) => m[1]);
 const num = (v) => v.split('.').reduce((a, x, i) => a + Number(x) * [1e8, 1e4, 1][i], 0);

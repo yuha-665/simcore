@@ -23,6 +23,7 @@ description: RisuAI · 포켓리스 · 리스바드용 시뮬레이션 엔진 �
 | 엔진 · 편집기 | `core/*.js` — 모듈 지도는 `SOURCES.md` |
 | 리수와 붙는 자리 — 훅 · 패널 · 태블릿 · VN 전체화면 · 소리 | `adapter/risu-plugin.js` (구간마다 `// ── 이름 ──` 머리) |
 | 스키마에 새 칸 | `core/fields.js`(칸 표) 한 줄부터 → 그다음 엔진 (금지 #3) |
+| 새 기능(절) 하나를 통째로 | `references/incidents.md` 끝의 「절을 새로 만들 때 같이 고칠 자리」 표를 옆에 두고 — 자리가 스무 곳쯤이고 대개 조용히 틀린다 |
 | 봇 | 생성기만 고친다: `베리디아/estate-vars.js`(3분) → `make-bundle.js` · `얼헌/hunter-vars.js` → `convert-import.js` → `build-bundle.js` · `아틀리에/atelier-vars.js` · `바이오로이드/README.md` · `설원/README.md` |
 | 이 PC의 Claude Code · Codex 다리 | `tools/cli-bridge/` (금지 #17 · #19 · #20) |
 | 손대지 않는다 | `이전판/`(백업) · `dist/` · `playground.html`(산출물) · `simcore.plugin.js`(번들 — 직접 고친 판이면 `tools/unbundle.js`로 소스에 되돌린다) |
@@ -40,6 +41,8 @@ node tools/check.js vn tablet  # 이름에 든 시험만
 4. 겉을 안 바꾸는 정리는 `test-same`이 `--update` 없이 통과해야 한다. 갈라지면 `node 테스트/test-same.js HEAD`가 어디서인지 보여 준다.
 5. AI에게 가는 글(규격서 · 지시문 · 어시스턴트 규약)을 고쳤으면 **고치기 전 · 뒤를 실제 모델로 견준다.** 글자 검사로는 안 잡힌다(본보기 `docs/plans/2026-12-24-기초공사.md` 2-3). 기본 규격서는 80KB 안(`test-aischema`).
 6. 임포트용 사본도 바꾼다: 리포 옆 `플러그인/simcore.plugin.js`. 그리고 유저에게 **"다시 임포트하세요"**라고 말한다 — 안 하면 리수에서는 옛 판이 돈다. 새 판마다 리수가 권한을 다시 물으니 작은 수정은 한 판에 모은다.
+
+7. **이 스킬도 같은 커밋에서 고친다.** 칸 · 탭 · 버튼 글자는 `test-guide`가 코드와 대 보지만, 동작이 바뀐 것은 못 잡는다 — 바뀐 기능의 이름으로 `references/`를 grep해 틀려진 문장을 고친다(옆에 덧붙이지 않는다). 공지를 게시했거나 배포 방식이 바뀌었으면 `references/publishing.md`의 「지금 상태」.
 
 PowerShell의 `Set-Content` · `-replace`로 한글 파일을 고치지 않는다(인코딩이 깨진다). 커밋 메시지에 `"`를 넣지 않는다. 본문 · 코어에 줄머리 `//@`를 두지 않는다(리수가 머리말로 읽는다).
 
@@ -85,12 +88,12 @@ PowerShell의 `Set-Content` · `-replace`로 한글 파일을 고치지 않는�
 | 언제 | 문서 | 읽는 법 |
 |---|---|---|
 | 스키마의 칸 · 문법 · 검증 규칙 | [references/schema.md](references/schema.md) | 크다. `grep -n "^## "`로 절을 찾아 그 절만 |
-| 봇을 새로 짜거나 크게 고친다 | [references/bot-design.md](references/bot-design.md) | 전부 |
+| 봇을 새로 짜거나 크게 고친다 · 어느 기능으로 만들지 고른다 | [references/bot-design.md](references/bot-design.md) | 전부 |
 | 금지 목록의 까닭 · 엔진 안쪽 사정 | [references/incidents.md](references/incidents.md) | 해당 번호만 |
 | 편집기 화면의 이름과 동작 | [references/editor.md](references/editor.md) | 해당 절만 |
 | 내장 템플릿이 무엇을 열고 닫았나 | [references/templates.md](references/templates.md) | 예시를 고를 때 |
 | 리수가 실제로 하는 일 | [references/risu-facts.md](references/risu-facts.md) | 훅 · 권한 · CSS · 스트리밍을 만지기 전에 해당 절 |
-| 공지 · 가이드를 쓴다 | [references/publishing.md](references/publishing.md) | 앞쪽 규격 |
+| 공지 · 가이드를 쓴다 · 배포한다 | [references/publishing.md](references/publishing.md) | 전부. 지난 공지와 배포는 `docs/배포-기록.md` |
 | 모듈 지도 · 번들 규약 · 빌려 온 것 | `SOURCES.md` | |
 | 왜 이렇게 만들었나 | `docs/design-*.md` · `docs/업데이트-기록.md` | 판 번호나 기능 이름으로 grep |
 | AI가 자주 틀리는 것(규격서의 근거) | `docs/ai-mistakes.md` | |

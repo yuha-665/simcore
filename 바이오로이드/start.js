@@ -21,6 +21,9 @@ const HARD = {
   지옥: ['👹', '나쁜 일이 겹친다', `하드코어에 더해 시설과 배양이 ${times(L.지옥.cost)}, 시세는 일요일마다 예고 없이 크게 흔들린다. 상급이 덜 나오고 나쁜 일이 찾아온다. 두 해는 걸린다.`],
 };
 
+// 스캇 표현 — 연료를 내는 그림이 그렇게 보일 수 있어 싫은 사람은 끈다(유저 2026-12-28). 끄면 schema.js의 SOFT 그림이 대신 나온다. 글에는 손대지 않는다
+const LOOKS = [['ON', '그림 그대로', true], ['OFF', '다른 그림으로', false]];
+
 /** @param h { people, lead, MIX, RAW, Q, enm, Q1, icon(품목 → 그림글자), C(색표), need(품목 → 첫 주문량 글) } */
 function buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon, C, need }) {
   const isWho = (p) => `start_who == ${Q(p.name)}`, jobNow = MIX.reduceRight((rest, m) => `(start_mix == ${Q(m.name)} ? ${Q(m.job)} : ${rest})`, Q(MIX[0].job));
@@ -37,6 +40,7 @@ function buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon, C, need }) {
     hard: Object.entries(HARD).map(([name, [mark, tag]], i) => ({ id: `pick_hard_${i + 1}`, on: `difficulty == ${Q(name)}`, name: `${mark} ${name}`, tag, set: [{ set: 'difficulty', expr: Q(name) }] })),
     mix: MIX.map((m, i) => ({ id: `pick_mix_${i + 1}`, on: `start_mix == ${Q(m.name)}`, name: `${icon[m.job]} ${m.job}`, tag: '', set: [{ set: 'start_mix', expr: Q(m.name) }, ...settle] })),
     from: ORIGINS.map((o, i) => ({ id: `pick_from_${i + 1}`, on: `origin == ${Q(o.name)}`, name: o.name, tag: o.tag, set: [{ set: 'origin', expr: Q(o.name) }] })),
+    look: LOOKS.map(([name, tag, on], i) => ({ id: `pick_look_${i + 1}`, on: on ? 'scat_on' : 'not scat_on', name, tag, set: [{ set: 'scat_on', expr: String(on) }] })),
   };
   const all = Object.values(picks).flat();
   // 난이도마다 한 주에 나가는 돈 — 고른 것을 바로 숫자로 보여 준다
@@ -50,7 +54,7 @@ function buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon, C, need }) {
     `.st-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;padding:10px 14px;border-radius:11px;background:${C.bar};color:${C.warn};box-shadow:inset 0 0 0 1px #3c63b5}`, `.st-top b{font-size:1.15em}`, `.st-top small{color:${C.dim}}`,
     `.st-sec{padding:10px 12px 12px;border-radius:11px;background:${C.screen};box-shadow:inset 0 0 0 1px ${C.line}}`,
     `.st-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-bottom:8px;color:${C.ink}}`, `.st-h small,.st-foot small{color:${C.dim}}`,
-    '.st-row{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}', '.st-five{grid-template-columns:repeat(5,minmax(0,1fr))}', '.st-four{grid-template-columns:repeat(4,minmax(0,1fr))}',
+    '.st-row{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}', '.st-two{grid-template-columns:repeat(2,minmax(0,1fr))}', '.st-five{grid-template-columns:repeat(5,minmax(0,1fr))}', '.st-four{grid-template-columns:repeat(4,minmax(0,1fr))}',
     `.st-pick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;padding:9px 6px;border:2px solid ${C.btnLine};border-radius:10px;background:${C.btn};color:${C.btnInk};text-align:center;line-height:1.35;cursor:pointer;user-select:none;word-break:keep-all;overflow-wrap:anywhere}`,
     `.st-pick small{color:${C.dim};font-size:.84em}`, `.st-pick.st-on{background:#2b2413;border-color:${C.warn};color:${C.warn};box-shadow:0 0 12px rgba(255,217,138,.3)}`, '.st-pick.st-on small{color:#e6cf9a}', '.st-pick.st-on b::before{content:"✓ "}',
     // 얼굴만 — 그림(832×1216)에서 얼굴이 든 정사각형을 잘라 보인다
@@ -67,6 +71,7 @@ function buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon, C, need }) {
     + sec('②', '난이도', weekly, picks.hard, 'st-four', sayHard((h, n) => HARD[n][2]))
     + sec('③', '미리 맡긴 배합', '이 일을 맡고 숙련도가 1.5배 빨리 는다 · 첫 납품도 이 품목', picks.mix, 'st-five')
     + sec('④', '인수한 사연', '첫 이야기가 달라진다. 빚은 같다', picks.from, 'st-three')
+    + sec('⑤', '스캇 표현', '연료를 내는 그림이 그렇게 보일 수 있다. OFF면 그 그림만 바뀐다', picks.look, 'st-two')
     + `<div class="st-foot"><small>${have}</small></div>`
     + '<div class="st-go"><span class="st-main sim-hit sim-hitstart-go">▶ 이대로 시작</span><span class="sim-hit sim-hitstart-guide">🎓 게임 방법</span>{opens}</div>'
     + '<div class="st-foot"><small>처음이면 [🎓 게임 방법]부터 — 고른 바이오로이드가 알려 준다</small></div></div>';
@@ -77,6 +82,7 @@ function buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon, C, need }) {
     vars: [
       { id: 'begun', label: '시작함', type: 'bool', init: false, ...Q1 },
       enm('start_who', '첫 바이오로이드', people.map((p) => p.name), lead.name, Q1), enm('start_mix', '맡긴 배합', MIX.map((m) => m.name), MIX[0].name, Q1), enm('origin', '인수한 사연', ORIGINS.map((o) => o.name), ORIGINS[0].name, Q1),
+      { id: 'scat_on', label: '스캇 표현', type: 'bool', init: true, ...Q1 },
     ],
     derived: [{ id: 'prep', label: '시작 전', expr: 'elapsed == 0 and not begun' }, { id: 'start_job', label: '맡긴 일', expr: jobNow }, { id: 'start_need', label: '첫 주문량', expr: MIX.reduceRight((rest, m) => `(start_mix == ${Q(m.name)} ? ${Q(need(m.job))} : ${rest})`, Q(need(MIX[0].job))) }],
     actions: all.map((x) => act(x.id, x.name, x.set)),
@@ -104,7 +110,7 @@ function buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon, C, need }) {
       id: 'begin', label: '시작 설정', icon: '🎮', when: 'prep', sub: '{start_who} · {difficulty}', note: '첫 말을 보내기 전까지 바꿀 수 있다. 다 골랐으면 창을 닫고 아무 말이나 보내면 시작한다.',
       actions: all.map((x) => x.id),
       actionInfo: Object.fromEntries(Object.entries(picks).flatMap(([k, list]) => list.map((x) => [x.id, {
-        title: `${{ who: '첫 바이오로이드', hard: '난이도', mix: '배합', from: '사연' }[k]} · ${x.name}`, ...(x.tag ? { note: x.tag } : {}), button: `{${x.on} ? "✓ 고름" : "고르기"}` }]))),
+        title: `${{ who: '첫 바이오로이드', hard: '난이도', mix: '배합', from: '사연', look: '스캇 표현' }[k]} · ${x.name}`, ...(x.tag ? { note: x.tag } : {}), button: `{${x.on} ? "✓ 고름" : "고르기"}` }]))),
     },
     helpTab: (board, boards) => ({ id: 'help', label: '게임 방법', icon: '❓', sub: '처음이면 여기부터', template: GUIDE.tpl(board, boards) }),
     guide: GUIDE.pages,

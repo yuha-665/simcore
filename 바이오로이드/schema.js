@@ -77,11 +77,11 @@ const SUN = 'weekday == "일"', NO_RENT = '(prep or free_weeks > 0)';   // NO_RE
 //   낮은 사흘, 밤은 이틀에 한 번씩 돌아간다 — 낮 곡 하나가 응답의 절반을 넘게 차지했다. 날이 바뀔 때만 바뀌니 읽는 도중에는 그대로다(밤은 새벽 다섯 시까지 한 밤)
 //   힘든 날 = 평일에 공과금이 밀려 있거나(이자와 한 단추로 낸다) 누가 쓰러져 있는 낮. 갚거나 일어나면 돌아온다
 //   둘만의 시간 = 행위 그림이 나온 때부터 그 글이 끝날 때까지. 담당 일(채취)의 그림은 일과라 안 바꾼다(PRODUCE)
-const tunes = (people, pictures, work) => {
-  const packs = people.filter((p) => pictures[p.key]?.scene?.length).map((p) => `${p.key}_scene`), day = 'hour >= 5 and hour < 17', at = (list) => `(${list.map((p) => `location == ${JSON.stringify(p.name)}`).join(' or ')})`;
+const tunes = (people, pictures, works) => {
+  const drawn = people.filter((p) => pictures[p.key]?.scene?.length), day = 'hour >= 5 and hour < 17', at = (list) => `(${list.map((p) => `location == ${JSON.stringify(p.name)}`).join(' or ')})`;
   const down = people.map((p) => `(${p.id}_in and ${p.id}_down > 0)`).join(' or ');
   return [
-    ...(packs.length ? [{ name: 'bgm_close', when: 'not cast_on', packs, skip: work }] : []),
+    ...(drawn.length ? works.map(([tail, skip]) => ({ name: 'bgm_close', when: 'not cast_on', packs: drawn.map((p) => p.key + tail), skip })) : []),
     { name: 'bgm_night', when: 'cast_on and cast_show == "ASMR"' }, { name: 'bgm_close', when: `cast_on and cast_show == ${JSON.stringify(NIGHT_SHOW)}` },   // 작은 소리로 하는 방송과 심야 방송은 조용한 곡
     { name: 'bgm_live', when: 'cast_on' },
     { name: 'bgm_start', when: `elapsed == 0 and ${day}` },   // 인수하는 날 — 프롤로그와 게임 방법. 일요일이라 그냥 두면 장터 곡이 나온다
@@ -163,25 +163,30 @@ function buildSchema(people, pics) {
   // ═══ 에셋 팩 ═══ 메인이 글 속에 태그를 쓴다. 메인 방식은 심코어가 이름을 고쳐 주지 않고 값 목록만 준다 —
   // 그래서 장면 값은 행위와 단계를 한 값으로 묶었다(따로 고르게 하면 없는 조합을 쓴다). 식구가 아닌 인물의 팩은 닫혀 있다.
   const PRODUCE = [['우유', ['hand_milking', 'nipples_tweaked.normal']], ['꿀', ['female_ejaculation', 'masturbation.cum']], ['식수', ['pee']], ['연료', ['bowel_movements']], ['술', ['alcohol']]];
+  // 행위 팩은 사람마다 둘 — 첫 화면의 [스캇 표현](start.js의 scat_on)이 한쪽만 연다. 끄면 연료 그림이 목록에서 빠지고 SOFT의 그림이 그 자리에 선다. 바뀌는 것은 그림뿐, 묘사 지시는 안 넣는다(유저 2026-12-28)
+  const SOFT = { bowel_movements: 'anal_beads' }, soften = (vals) => vals.map((v) => SOFT[v] || v);
+  const ACTS = [{ tail: '_scene', open: 'scat_on', list: (l) => l, job: (l) => l }, { tail: '_scene_off', open: 'not scat_on', list: (l) => l.filter((v) => !(v in SOFT)), job: soften }];
   const gate = (p) => ({ when: `${p.id}_in` });
   S.assets = {
     by: 'main',
     packs: people.flatMap((p) => {
       const pic = pics[p.key];
       const base = [{ id: 'who', label: '인물', values: [p.key] }, { id: 'outfit', label: '의상', values: [p.outfit], fallback: p.outfit }];
-      const made = PRODUCE.map(([job, vals]) => [job, vals.filter((v) => pic.scene.includes(v))]).filter((x) => x[1].length).map(([job, vals]) => `${job} ${vals.join('·')}`).join(', ');
       const src = (dir) => `${dir} — 바이오로이드/에셋-이름.json`;
       const packs = [{
         id: `${p.key}_face`, source: src(p.face), sep: '.', format: '<img="{name}">', ...gate(p),
         usage: `${p.name} 등장·대사마다 그 대화문 바로 윗줄에 1장 — 지금 표정으로. 못 고르겠으면 default.`,
         slots: [...base, { id: 'emotion', label: '표정', values: pic.face, fallback: pic.face.includes('default') ? 'default' : pic.face[0] }],
       }];
-      if (pic.scene.length) packs.push({
-        id: `${p.key}_scene`, source: src(p.scene), sep: '.', format: '<img="{name}">', ...gate(p),
-        // 이름은 목록 값 그대로 — 단계 없이 적으면 모델이 없는 이름을 써서 그림이 안 뜬다
-        usage: `생산·관계 장면이면 표정 대신 그 행위 1장, 이름은 목록 그대로. ${made}. 끝말 normal·hard·cum은 강도.`,
-        slots: [...base, { id: 'act', label: '행위', values: pic.scene, fallback: pic.scene.includes('pillow_talking') ? 'pillow_talking' : pic.scene[0] }],
-      });
+      if (pic.scene.length) for (const A of ACTS) {
+        const acts = A.list(pic.scene), made = PRODUCE.map(([job, vals]) => [job, A.job(vals).filter((v) => acts.includes(v))]).filter((x) => x[1].length).map(([job, vals]) => `${job} ${vals.join('·')}`).join(', ');
+        packs.push({
+          id: p.key + A.tail, source: src(p.scene), sep: '.', format: '<img="{name}">', when: `${p.id}_in and ${A.open}`,
+          // 이름은 목록 값 그대로 — 단계 없이 적으면 모델이 없는 이름을 써서 그림이 안 뜬다
+          usage: `생산·관계 장면이면 표정 대신 그 행위 1장, 이름은 목록 그대로. ${made}. 끝말 normal·hard·cum은 강도.`,
+          slots: [...base, { id: 'act', label: '행위', values: acts, fallback: acts.includes('pillow_talking') ? 'pillow_talking' : acts[0] }],
+        });
+      }
       return packs;
     }),
   };
@@ -1076,7 +1081,7 @@ function buildSchema(people, pics) {
       mood: MOOD, sound: SOUND,
     },
     guide: START.guide,   // 게임 방법 — guide.js
-    bgm: tunes(people, pics, PRODUCE.flatMap(([, vals]) => vals)),
+    bgm: tunes(people, pics, ACTS.map((A) => [A.tail, A.job(PRODUCE.flatMap(([, vals]) => vals))])),
   };
   return S;
 }

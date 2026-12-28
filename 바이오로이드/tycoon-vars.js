@@ -167,7 +167,7 @@ console.log('━━ 인물 · 에셋 팩 ━━');
     return [made.length > 0 && !miss.length && !idle.length && !dup.length, `${made.length}종 · 없음 ${miss.slice(0, 3)} · 안 씀 ${idle.slice(0, 3)}`];
   });
   check('팩 쓰임새 — 200자 안, 적힌 이름이 다 실제 값', () => {
-    const wrong = TWO.assets.packs.flatMap((k) => [k.usage.length > 200 ? `${k.id} ${k.usage.length}자` : '', ...(k.id.endsWith('_scene')
+    const wrong = TWO.assets.packs.flatMap((k) => [k.usage.length > 200 ? `${k.id} ${k.usage.length}자` : '', ...(/_scene(_off)?$/.test(k.id)
       ? (k.usage.match(/[a-z][a-z_]*(?:\.[a-z]+)?/g) || []).filter((w) => !['normal', 'hard', 'cum'].includes(w) && !k.slots[2].values.includes(w)) : [])]).filter(Boolean);
     return [!wrong.length, wrong.join(', ') || TWO.assets.packs.map((k) => k.usage.length).join('·') + '자'];
   });
@@ -464,9 +464,9 @@ console.log('━━ 🎮 첫 화면 · 시작 · 게임 방법 ━━');
   const form = (schema, st) => renderStatusHtml(schema, st, null, null, { uid: 'start', start: true, includeStyle: true, opens: [{ key: 'party', label: schema.party.label, icon: schema.party.icon }] });
   const press = (schema, st, ...ids) => ids.reduce((x, id) => { const r = engine.runInstant(schema, x, id); if (!r.done) throw new Error(id + ' 못 누름: ' + r.blocked); return r.state; }, st);
   const picked = (h) => [...h.matchAll(/sim-hitact-(pick_\w+) st-on/g)].map((m) => m[1]);
-  check('첫 화면 — 넷이 하나씩 골라져 있고 [이대로 시작] · [게임 방법] · [태블릿]이 있다. 그림은 다 있는 이름', () => {
+  check('첫 화면 — 다섯이 하나씩 골라져 있고 [이대로 시작] · [게임 방법] · [태블릿]이 있다. 그림은 다 있는 이름', () => {
     const h = form(S, arrive(S)), faces = [...h.matchAll(/raw::([\w.]+)/g)].map((m) => m[1]), lost = faces.filter((x) => !READY.some((p) => NAMES.people[p.key].face.includes(x)));
-    return [J(picked(h)) === J(['pick_who_a', 'pick_hard_2', 'pick_mix_1', 'pick_from_1']) && ['sim-hitstart-go', 'sim-hitstart-guide', 'sim-hitopen-party', '소지금 800cr', '사료 30포대', '공과금 161cr', `이자 ${RENT}cr`, `빚 ${T.start.debt.toLocaleString('en-US')}cr`, '처음이면 여기부터', '한 해쯤에 빚을 다 갚는다'].every((w) => h.includes(w)) && faces.length === READY.length && !lost.length
+    return [J(picked(h)) === J(['pick_who_a', 'pick_hard_2', 'pick_mix_1', 'pick_from_1', 'pick_look_1']) && ['sim-hitstart-go', 'sim-hitstart-guide', 'sim-hitopen-party', '소지금 800cr', '사료 30포대', '공과금 161cr', `이자 ${RENT}cr`, `빚 ${T.start.debt.toLocaleString('en-US')}cr`, '처음이면 여기부터', '한 해쯤에 빚을 다 갚는다'].every((w) => h.includes(w)) && faces.length === READY.length && !lost.length
       && !/undefined|NaN|\{(?!\{)[^{}]*[=?][^{}]*\}/.test(h.replace(/<style>[\s\S]*?<\/style>/g, '')) && !h.includes('<summary'), J([picked(h), lost]) + h.slice(-200)];
   });
   check('4월 1일 일요일 아침 — 1주차, 이자 없음, 진입로. 고른 첫 사람은 맡긴 배합의 소질과 담당을 갖고 있다', () => {
@@ -474,9 +474,25 @@ console.log('━━ 🎮 첫 화면 · 시작 · 게임 방법 ━━');
     return [J(Object.values(g)) === J([4, 1, '일', 1, '아침', 0, 800, 30, '진입로', 1, '단백', '우유', 1, '첫 이자는 5월 6일']) && look(Q, mon, 'week') === 1 && look(Q, sun, 'week') === 1 && look(Q, next, 'week') === 2 && mon.vars.a_did === '정산날' && mon.vars.milk === 0, J([Object.values(g), look(Q, sun, 'week'), look(Q, next, 'week'), mon.vars.a_did])];
   });
   check('첫 화면에서 누르면 바로 바뀐다 — 어떤 차례로 눌러도 같다. 안 고른 사람은 식구가 아니다', () => {
-    const ids = ['pick_who_b', 'pick_hard_3', 'pick_mix_3', 'pick_from_2'], a = press(TWO, arrive(TWO), ...ids), b = press(TWO, arrive(TWO), 'pick_mix_5', 'pick_who_b', ...[...ids].reverse(), 'pick_who_a', 'pick_who_b');
+    const ids = ['pick_who_b', 'pick_hard_3', 'pick_mix_3', 'pick_from_2', 'pick_look_2'], a = press(TWO, arrive(TWO), ...ids), b = press(TWO, arrive(TWO), 'pick_mix_5', 'pick_who_b', ...[...ids].reverse(), 'pick_who_a', 'pick_who_b');
     const g = pick(TWO, a, ['a_in', 'b_in', 'b_apt', 'b_job', 'a_apt', 'a_job', 'difficulty', 'origin', 'gift_who', 'tank_pick', 'credits', 'joined']), h = form(TWO, a);
     return [J(Object.values(g)) === J([false, true, '당분', '술', '없음', A.job, '하드코어', '물려받음', B2.name, B2.name, 800, 1]) && J({ ...a.vars }) === J({ ...b.vars }) && J(picked(h)) === J(ids.map((x) => x)) && ['생산이 10%', '1.5배', '한 해 반은 걸린다'].every((w) => h.includes(w)), J([g, picked(h)])];
+  });
+  const scatTurn = (bot, st) => { const send = engine.sendPhase(bot, st, { rng: seededRng('scat', 1, 's') }); return { send, state: engine.outputPhase(bot, send.state, {}, {}, { rng: seededRng('scat', 1, 'o') }).state }; };   // turn()은 순번을 같이 써서 뒤 시험의 굴림을 민다
+  check('스캇 표현 — 끄면 연료 그림만 목록에서 빠지고 다른 그림이 그 자리에 선다. 다른 그림은 그대로다', () => {
+    const all = Object.fromEntries(READY.map((p) => [p.id + '_in', true])), on = arrive(S, all), off = arrive(S, { ...all, scat_on: false }), lk = (s) => engine.makeLookup(S, s.vars), say = (s) => assetsMod.mainInjectionText(S, lk(s));
+    const acts = (s) => assetsMod.openPacks(S, lk(s)).filter((k) => !k.id.endsWith('_face')).map((k) => [k.slots[0].values[0], k.slots[2].values]), a = acts(on), b = acts(off);
+    const wrong = READY.filter((p, i) => a[i]?.[0] !== p.key || b[i]?.[0] !== p.key || !a[i][1].includes('bowel_movements') || J(a[i][1].filter((v) => v !== 'bowel_movements')) !== J(b[i][1])).map((p) => p.name);
+    return [a.length === READY.length && b.length === READY.length && !wrong.length && say(on).includes('연료 bowel_movements,') && say(off).includes('연료 anal_beads,') && !say(off).includes('bowel_movements'), J([wrong, a.length, b.length, say(off).match(/식수[^.]*\./)?.[0]])];
+  });
+  check('스캇 표현 — 글에는 손대지 않는다. 그림 이름 목록을 빼면 메인과 보조에게 가는 글이 켠 것과 똑같고, 시작하면 잠긴다', () => {
+    const go = (id) => { const st = press(Q2, arrive(Q2), id), { send, state } = scatTurn(Q2, st), list = assetsMod.mainInjectionText(Q2, engine.makeLookup(Q2, send.state.vars)), whole = String(send.promptBlock); return { st, state, p: whole.replace(list, '〔그림 목록〕'), cut: list.length > 100 && whole.includes(list), aux: J(engine.buildAuxPrompt(Q2, send.state, '글', '말', '')) }; };
+    const a = go('pick_look_1'), b = go('pick_look_2'), later = b.state;
+    return [a.st.vars.scat_on === true && b.st.vars.scat_on === false && a.cut && b.cut && a.p.length > 500 && a.p === b.p && a.aux === b.aux && !/스캇|scat/.test(b.p + b.aux) && later.vars.scat_on === false && !engine.runInstant(Q2, later, 'pick_look_1').done, J([a.p.length, a.p === b.p, a.aux === b.aux, later.vars.scat_on])];
+  });
+  check('스캇 표현 — 하던 채팅(그 칸이 없던 판)은 켜진 채로 이어지고 그림도 그대로다', () => {
+    const old = fresh(S); delete old.vars.scat_on; const s = scatTurn(S, old).state, open = assetsMod.openPacks(S, engine.makeLookup(S, s.vars)).map((k) => k.id);
+    return [s.vars.scat_on === true && J(open) === J([PEOPLE[0].key + '_face', PEOPLE[0].key + '_scene']), J([s.vars.scat_on, open])];
   });
   check('첫 화면 — 난이도마다 한 주에 나갈 돈과 설명이 바뀐다. 평화에는 이자라는 말이 없음으로만 나온다', () => {
     const see = LV.NAMES.map((_, i) => form(S, press(S, arrive(S), `pick_hard_${i + 1}`)).replace(/<style>[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ')), want = [['공과금 126cr', '이자 없음', '이자는 끝까지 없다'], ['공과금 161cr', `이자 ${RENT}cr`, '4월은 이자 없음'], [`이자 ${RENT}cr`, '한 해 반'], ['이자 120cr', '예고 없이', '두 해는']];
@@ -519,7 +535,7 @@ console.log('━━ 🎮 첫 화면 · 시작 · 게임 방법 ━━');
   });
   check('태블릿 — 시작 전에는 [시작 설정] 앱이 있고 고른 것에 ✓, 시작하면 사라진다. [게임 방법] 앱은 늘 있다', () => {
     const st = press(S, arrive(S), 'pick_hard_3'), home = screen(S, st), app = screen(S, st, 'begin'), after = screen(S, turn(quiet(), st).state), help = screen(S, fresh(S), 'help');
-    return [home.includes('시작 설정') && home.includes('게임 방법') && app.includes('난이도 · 🔥 하드코어') && (app.match(/✓ 고름/g) || []).length === 4 && screen(S, fresh(S)).indexOf('시작 설정') < 0 && help.includes('빚') && help.includes('5월 6일') && !/undefined|NaN|[{}]/.test(app + help + home), J([(app.match(/✓ 고름/g) || []).length, after.includes('시작 설정')]) + help.slice(0, 160)];
+    return [home.includes('시작 설정') && home.includes('게임 방법') && app.includes('난이도 · 🔥 하드코어') && (app.match(/✓ 고름/g) || []).length === 5 && screen(S, fresh(S)).indexOf('시작 설정') < 0 && help.includes('빚') && help.includes('5월 6일') && !/undefined|NaN|[{}]/.test(app + help + home), J([(app.match(/✓ 고름/g) || []).length, after.includes('시작 설정')]) + help.slice(0, 160)];
   });
   check('식구가 다 모여도 — 한 주가 끝까지 돌고, 저마다 제 일을 하고, 톡방 · 시트의 말투 · 게임 방법 대사 · 첫인사가 사람마다 있다', () => {
     const Q6 = quiet(), in6 = Object.fromEntries(READY.flatMap((p) => [[p.id + '_in', true], [p.id + '_job', p.job], [p.id + '_cond', 90]]));
@@ -1884,6 +1900,10 @@ console.log('━━ 🎵 배경음악 ━━');
   check('배경음악 — 담당 일의 그림은 일과 곡 그대로, 다른 행위 그림에서 바뀐다', () => {
     const packs = TWO.assets.packs, hot = (id, name) => B.isHot(cfg.bgm, id, Object.values(vn.routeTag(packs.find((p) => p.id === id), name) || {})), pic = PICS[DUO[0].key].scene, work = pic.filter((x) => !hot('azki_scene', `azki.nude.${x}`));
     return [work.length >= 5 && work.length <= 9 && work.includes('hand_milking') && !hot('azki_face', 'azki.nude.smile') && hot('azki_scene', `azki.nude.${pic.find((x) => !work.includes(x))}`), `안 바꾸는 그림 ${work.join(' ')} · 바꾸는 그림 ${pic.length - work.length}`];
+  });
+  check('배경음악 — 스캇 표현을 꺼도 연료 담당의 그림은 일과 곡 그대로, 다른 행위 그림에서 바뀐다', () => {
+    const hot = (name) => B.isHot(cfg.bgm, 'azki_scene_off', Object.values(vn.routeTag(TWO.assets.packs.find((p) => p.id === 'azki_scene_off'), name))), pic = TWO.assets.packs.find((p) => p.id === 'azki_scene_off').slots[2].values, work = pic.filter((x) => !hot(`azki.nude.${x}`));
+    return [work.includes('anal_beads') && work.includes('hand_milking') && !work.includes('cowgirl.hard') && work.length === 7, `안 바꾸는 그림 ${work.join(' ')}`];
   });
   check('배경음악 — 곡마다 카드에 넣을 mp3가 있고, 조각으로 읽힌다', () => {
     const names = [...new Set(cfg.bgm.map((r) => r.name))], bad = names.filter((n) => { const f = __P('소리', '배경음악', `${n}.mp3`); return !fs.existsSync(f) || !((B.parse(new Uint8Array(fs.readFileSync(f)))?.n || 0) > 1700); });

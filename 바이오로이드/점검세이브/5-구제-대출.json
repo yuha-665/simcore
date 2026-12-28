@@ -370,6 +370,7 @@
    "start_who": "아즈키",
    "start_mix": "단백",
    "origin": "대출로 낙찰",
+   "scat_on": true,
    "skip_min": 0,
    "a_in": true,
    "a_job": "우유",

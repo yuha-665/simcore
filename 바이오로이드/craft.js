@@ -12,7 +12,7 @@ const pick = (x, f, other) => MADE.reduceRight((rest, m) => `(${x} == ${Q(m.name
 const join = (list) => list.map(([when, say], i) => `(${when} ? ${i ? `(${list.slice(0, i).map((x) => `(${x[0]})`).join(' or ')} ? " · " : "") + ` : ''}${say} : "")`).join(' + ');
 
 /** @param h { int, enm, Q1, SUN, goods: { 품목: { v, val, unit } }, orderStock(주문 품목 재고 변수) } */
-function buildCraft({ int, enm, Q1, SUN, goods }) {
+function buildCraft({ int, enm, Q1, SUN, goods, promoPlus, promoSay }) {
   const text = (id, label) => ({ id, label, type: 'text', init: '', ...Q1 }), open = (n) => `upg_craft >= ${n}`;
   const vars = [
     ...VATS.flatMap((n) => [enm(`vat_${n}`, `${n}번 통에 넣을 것`, [NONE, ...MADE.map((m) => m.name)], NONE, Q1), enm(`vat_${n}_on`, `${n}번 통`, [NONE, ...MADE.map((m) => m.name)], NONE, Q1), int(`vat_${n}_left`, `${n}번 통 남은 밤`, 0, 0, C.nights, Q1), int(`vat_${n}_val`, `${n}번 통의 값`, 0, 0, 999999, Q1)]),
@@ -63,7 +63,7 @@ function buildCraft({ int, enm, Q1, SUN, goods }) {
     {
       id: 'sell_craft', label: '🧀 가공품 출하', mode: 'oneshot', instant: true, when: `${SUN} and craft_val > 0`,
       inject: '[장터] 가공실에서 만든 것을 내다 팔았다 — {craft_did}. 값은 장부에 들어왔다.',
-      effects: [{ set: 'craft_did', expr: 'craft_say' }, { set: 'wk_craft', expr: 'wk_craft + craft_val' }, { set: 'credits', expr: 'credits + craft_val' }, { set: 'craft_val', expr: '0' }, ...MADE.map((m) => ({ set: m.v, expr: '0' }))],
+      effects: [{ set: 'craft_did', expr: 'craft_say' }, ...promoPlus('craft_val'), { set: 'wk_craft', expr: 'wk_craft + craft_val' }, { set: 'credits', expr: 'credits + craft_val + promo_n' }, { set: 'craft_val', expr: '0' }, ...MADE.map((m) => ({ set: m.v, expr: '0' }))],
     },
   ];
 
@@ -90,7 +90,7 @@ function buildCraft({ int, enm, Q1, SUN, goods }) {
     actions: ['craft_go'],
     actionInfo: { craft_go: { title: '🧀 가공실에 넣기', note: '{upg_craft == 0 ? "🔧 시설에서 가공실을 지으면 첫 통이 놓인다" : (craft_can > 0 ? craft_plan + ". 넣으면 못 뺀다" + (craft_short ? " · ⚠ 넣으면 납품 몫이 모자라진다" : "") : (craft_free == 0 ? "통이 모두 돌아가고 있다" : "위에서 통마다 만들 것을 고른다"))}', button: `{craft_can > 0 ? craft_can + "통 넣기" : (upg_craft > 0 and craft_free == 0 ? "돌아가는 중" : "넣을 것 없음")}` } },
   };
-  const sellInfo = { title: '가공품 출하', note: '{craft_val > 0 ? craft_say + " — " + craft_val + "cr. 시세를 안 탄다" : "가공실에서 만든 것이 여기로 온다"}', button: `{craft_val <= 0 ? "재고 없음" : (${SUN} ? "출하하기" : "일요일에 출하")}`, showWhen: 'upg_craft > 0' };
+  const sellInfo = { title: '가공품 출하', note: `{craft_val > 0 ? craft_say + " — " + craft_val + "cr" + ${promoSay('craft_val')} + ". 시세를 안 탄다" : "가공실에서 만든 것이 여기로 온다"}`, button: `{craft_val <= 0 ? "재고 없음" : (${SUN} ? "출하하기" : "일요일에 출하")}`, showWhen: 'upg_craft > 0' };
   const todo = [
     { when: `${SUN} and craft_val > 0`, text: '가공품이 다 됐다 — {craft_say}, {craft_val}cr', tab: 'shop', tone: 'ok' },
     { when: `(${SUN} or weekday == "월") and craft_can > 0`, text: '가공통에 넣을 수 있다 — {craft_plan}', tab: 'craft', tone: 'ok' },

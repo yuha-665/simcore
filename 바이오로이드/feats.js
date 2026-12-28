@@ -76,6 +76,10 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
     ['방송', 'bronze', 'on_air', '📡', '온 에어', '첫 방송을 켰다', { when: 'cast_on' }],
     ['방송', 'bronze', 'trio', '🎙️', '다 같이', '세 사람 넘게 한 방송에 나왔다', { when: 'cast_on and cast_with == "다 같이" and joined >= 3' }],
     ['방송', 'silver', 'jackpot', '💥', '대박', '방송에 대박 후원이 왔다', { when: 'cast_best >= 60' }],
+    // 구독자와 자유 방송 (rev 47) — live.js
+    ['방송', 'bronze', 'subs_first', '🔔', '첫 단골들', `방송 구독자가 ${T.cast.up.at(-2)[0]}명이 됐다`, { have: 'subs', need: String(T.cast.up.at(-2)[0]) }],
+    ['방송', 'silver', 'free_seen', '🎬', '깜짝 손님', '식구가 스스로 켠 방송을 보러 갔다', { when: 'cast_on and free_who != "" and cast_who == free_who' }],
+    ['방송', 'gold', 'subs_top', '📺', '섹터의 얼굴', `방송 구독자가 ${T.cast.up[0][0].toLocaleString('en-US')}명이 됐다`, { have: 'subs', need: String(T.cast.up[0][0]), tell: '정제소 방송을 모르는 집이 섹터 7에 거의 없다. 장터에서도 식구들을 알아보고 인사한다' }],
     ['방송', 'gold', 'lounge', '🛋️', '시청자가 꾸민 방', '방송 목표 여덟 가지를 다 이뤘다', { have: 'cast_goal', need: '8', tell: '시청자들이 보내 준 물건으로 휴게실이 가득 찼다' }],
 
     ['살림', 'bronze', 'home_meal', '🍲', '첫 집밥', '직접 기른 재료로 한 끼를 차렸다', { when: 'dish_days >= 1' }],

@@ -6,7 +6,7 @@
 // - 덤은 조금 — 그날 밤 그 사람의 상급 확률, 농장이면 사료. 안 해도 손해는 없다. 양과 등급은 밤에 시스템이 정한다.
 // - 누구와를 '아무나'로 두면 이야기한 지 가장 오래된 사람이다(folk.js의 lone).
 const T = require('./numbers'), P = T.together, Q = JSON.stringify;
-const ANY = '아무나', FARM = '농장', REST = '휴식', PLACE = { [FARM]: '밭' }, ROOM = '생산실';
+const ANY = '아무나', FARM = '농장', PROMO = '홍보', REST = '휴식', PLACE = { [FARM]: '밭', [PROMO]: '휴게실' }, ROOM = '생산실';
 const wa = (s) => s + ((s.charCodeAt(s.length - 1) - 0xac00) % 28 > 0 ? '과' : '와');
 
 // 일마다 작은 일 셋 — 하나를 굴려 첫 장면에 붙인다. 무슨 일이 있는지만 적고, 날씨 · 계절 · 숫자와 어긋날 말은 적지 않는다
@@ -16,6 +16,7 @@ const TALES = {
   술: ['통 하나가 유난히 세게 끓어 마개가 튀어 오른다.', '첫 잔의 맛을 두고 서로 다른 말을 한다.', '병에 붙일 이름표를 무엇으로 할지 둘이서 정한다.'],
   식수: ['펌프가 쿨럭거려 한 사람이 손으로 꼭 잡고 있어야 한다.', '눈을 감고 어느 통의 물인지 맞히는 내기를 한다.', '거름통을 갈 때가 되어 낡은 배관과 씨름한다.'],
   연료: ['건조기가 덜컹거려 한 사람이 몸으로 눌러야 한다.', '포대 저울이 조금 기울어 몇 번이고 다시 단다.', '잘 마른 것 하나를 난로에 넣어 불이 붙는지 본다.'],
+  홍보: ['찍어 둔 영상에 손가락이 반쯤 들어가 처음부터 다시 찍는다.', '물건을 제일 예쁘게 놓을 자리를 두고 둘의 생각이 갈린다.', '저녁에 읽을 인사말을 몇 번이고 소리 내어 연습한다.'],
   농장: ['암탉 한 마리가 장화 위에 올라앉아 안 내려온다.', '손수레 바퀴가 빠져 둘이서 밀어야 움직인다.', '제일 큰 것을 먼저 찾는 쪽이 이기는 내기를 한다.'],
 };
 
@@ -43,35 +44,35 @@ function buildWork({ people, int, Q1, SUN }) {
       ['cast_on', '"방송 중이다"'], ['date_on != ""', '"데이트 중이다"'], ['in_town', '"정제소로 돌아가야 한다"'], ['bond_ask != ""', '"다음 입력은 " + bond_ask + "의 이야기다"'], [`hour >= ${P.until} or hour < 5`, '"오늘 일은 끝났다. 내일 낮에 갈 수 있다"'],
     ].reduceRight((rest, [when, say]) => `(${when} ? ${say} : ${rest})`, '""') },
   ];
-  const place = `(pair_job == ${Q(FARM)} ? ${Q(PLACE[FARM])} : ${Q(ROOM)})`;
+  const place = Object.entries(PLACE).reduceRight((rest, [j, at]) => `(pair_job == ${Q(j)} ? ${Q(at)} : ${rest})`, Q(ROOM));
   const action = {
     id: 'pair_go', label: '🤝 같이 일하기', mode: 'oneshot', when: 'pair_why == ""', inject: '[같이 일하기] 매니저가 오늘 일을 거들러 왔다 — 누구와 어디서 무슨 일을 하는지는 [같이 일하는 중]에 적힌 대로다. 일을 시작하는 장면부터 쓴다.',
     effects: [set('pair_on', 'pair_to'), set('pair_day', 'pair_on'), set('pair_no', 'rand(1, 3)'), set('pair_new', 'true'), set('pairs', 'pairs + 1'), set('location', place), set('skip_min', `hour < ${P.from} ? ${P.from} * 60 - hour * 60 - minute : 10`)],
   };
-  const here = `(location == ${Q(ROOM)} or location == ${Q(PLACE[FARM])})`;
+  const here = `(location == ${Q(ROOM)} or location == ${Q(PLACE[FARM])} or (pair_job == ${Q(PROMO)} and location == ${Q(PLACE[PROMO])}))`;
   const events = [
     { id: 'pair_seen', when: 'pair_new', effects: [set('pair_new', 'false')] },
     { id: 'pair_end', when: `pair_on != "" and not ${here}`, effects: [set('pair_on', '""')] },
   ];
   const directives = [{
     id: 'pairing', when: `pair_on != "" and ${here}`,
-    text: `[같이 일하는 중] {${who('pair_on', (p) => Q(wa(p.name)))}} 단둘이 {location}에서 오늘 몫의 일을 하고 있다 — {pair_job == ${Q(FARM)} ? "밭과 우리를 돌본다" : pair_job + " 생산이다"}. {pair_new ? "여기서 있는 일: " + pair_tale + " 매니저에게도 거들 만한 일을 하나 건넨다. " : ""}다른 식구는 저마다 제 일을 하느라 이 자리에 없다. 얼마나 나왔는지와 등급은 밤에 시스템이 정하니 말하지 마라. 언제 마칠지는 유저가 정한다.`,
+    text: `[같이 일하는 중] {${who('pair_on', (p) => Q(wa(p.name)))}} 단둘이 {location}에서 오늘 몫의 일을 하고 있다 — {pair_job == ${Q(FARM)} ? "밭과 우리를 돌본다" : (pair_job == ${Q(PROMO)} ? "정제소를 알리는 짧은 영상을 찍고 저녁 방송을 준비한다" : pair_job + " 생산이다")}. {pair_new ? "여기서 있는 일: " + pair_tale + " 매니저에게도 거들 만한 일을 하나 건넨다. " : ""}다른 식구는 저마다 제 일을 하느라 이 자리에 없다. 얼마나 나왔는지와 등급, 구독자 수는 밤에 시스템이 정하니 말하지 마라. 언제 마칠지는 유저가 정한다.`,
   }];
   const NIGHT = [set('pair_on', '""'), set('pair_day', '""'), set('pair_new', 'false')];
-  const perk = `상급 확률 +${P.hi}%p`, perkFarm = `사료 +${P.feed}포대`;
+  const perk = `상급 확률 +${P.hi}%p`, perkFarm = `사료 +${P.feed}포대`, perkPromo = `구독자 +${P.subs}명`;
   const tab = {
     id: 'pair', label: '같이 일하기', icon: '🤝', sub: '{pair_day != "" ? "오늘은 " + pair_day : (pair_n == 0 ? "오늘은 일하는 사람이 없다" : "오늘 일하는 사람 " + pair_n + "명")}',
-    note: `그날 일하는 사람을 거들러 간다. 하루에 한 사람, 오후 ${P.until - 12}시 전에. 그날 밤 그 사람의 ${perk}, 농장이면 ${perkFarm}. 안 가도 손해는 없다.`,
+    note: `그날 일하는 사람을 거들러 간다. 하루에 한 사람, 오후 ${P.until - 12}시 전에. 그날 밤 그 사람의 ${perk}, 농장이면 ${perkFarm}, 홍보면 ${perkPromo}. 안 가도 손해는 없다.`,
     view: 'board', slots: [{ var: 'pair_who', label: '누구와', say: `{pair_who == ${Q(ANY)} ? "이야기한 지 가장 오래된 사람에게 간다" : "쉬는 날이면 일하는 다른 사람에게 간다"}`, keep: true,
       choices: { [ANY]: { note: '이야기한 지 가장 오래된 사람' }, ...Object.fromEntries(people.map((p) => [p.name, { when: `${p.id}_in`, lock: '아직 깨어나지 않았다', note: `{today_${p.id} == "" ? "정산하는 날" : "오늘 " + today_${p.id}} · 컨디션 {${p.id}_cond} · 기분 {${p.id}_mood}{${p.id}_lone > 2 ? " · 이야기한 지 " + ${p.id}_lone + "일" : ""}` }])) } }],
     actions: ['pair_go'],
-    actionInfo: { pair_go: { title: '🤝 {pair_to == "" ? "같이 일하기" : pair_to + " · " + pair_job}', note: `{pair_why != "" ? pair_why : "다음 입력에 " + ${place} + (pair_job == ${Q(FARM)} ? "으로" : "로") + " 간다 — 오늘 밤 " + (pair_job == ${Q(FARM)} ? ${Q(perkFarm)} : ${Q(perk)})}`, button: '같이 일하러 가기' } },
+    actionInfo: { pair_go: { title: '🤝 {pair_to == "" ? "같이 일하기" : pair_to + " · " + pair_job}', note: `{pair_why != "" ? pair_why : "다음 입력에 " + ${place} + (pair_job == ${Q(FARM)} ? "으로" : "로") + " 간다 — 오늘 밤 " + (pair_job == ${Q(FARM)} ? ${Q(perkFarm)} : (pair_job == ${Q(PROMO)} ? ${Q(perkPromo)} : ${Q(perk)}))}`, button: '같이 일하러 가기' } },
   };
   const todo = [{ when: 'pair_why == ""', text: '🤝 오늘 같이 일할 수 있다 — {pair_to}{pair_n > 1 ? " 말고도 " + (pair_n - 1) + "명" : ""}', tab: 'pair', tone: 'ok' }];
   return {
     vars, derived, action, events, directives, NIGHT, tab, todo,
     /** 그날 밤의 덤 — schema.js의 상급 확률과 농장 사료에 더한다 */
-    hi: (p) => `(pair_day == ${Q(p.name)} ? ${P.hi} : 0)`, feed: (p) => `(pair_day == ${Q(p.name)} ? ${P.feed} : 0)`,
+    hi: (p) => `(pair_day == ${Q(p.name)} ? ${P.hi} : 0)`, feed: (p) => `(pair_day == ${Q(p.name)} ? ${P.feed} : 0)`,   // 홍보의 덤은 live.js가 센다
     /** 오늘 일의 글 — 메인이 같이 일한 것을 안다 */
     now: (p, rest) => `(pair_day == ${Q(p.name)} ? today_${p.id} + " · 매니저와 같이" : ${rest})`,
   };

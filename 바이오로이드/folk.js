@@ -48,7 +48,7 @@ function buildFolk({ people, iga, int, Q1, larder }) {
   ];
   const personVars = (p) => [int(`${p.id}_lone`, `${p.name} 이야기 못 한 날`, 0, 0, 99, Q1)];
 
-  const works = (p) => `(${well(p)} and ${p.id}_job != "농장")`, J = F.jealous, L = F.duel, U = F.feud, C = F.cookoff, N = F.lonely;
+  const works = (p) => `(${well(p)} and ${p.id}_job != "농장" and ${p.id}_job != "홍보")`, J = F.jealous, L = F.duel, U = F.feud, C = F.cookoff, N = F.lonely;
   const envious = (p) => `(${well(p)} and ${p.id}_bond >= ${J.from} and fav_who != ${Q(p.name)})`, pantry = (p) => larder[p.likes], cooks = (p) => `(${well(p)} and ${pantry(p)} >= ${2 * C.food})`, missing = (p) => `(${well(p)} and ${close(p)} and ${p.id}_lone >= ${N.days})`, blue = (p) => `(${p.id}_in and ${p.id}_mood < ${F.nightmare.under})`, wants = (p) => `(${p.id}_in and ${close(p)})`, fond = (p) => `(${well(p)} and ${close(p)})`;
   const table = [
     ev('jealous', { ...ASK, when: `fav_who != "" and elapsed - fav_day <= ${J.within} and pledge == "" and ${count(envious)} >= 1`,

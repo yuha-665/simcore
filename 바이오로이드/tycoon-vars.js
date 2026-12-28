@@ -625,11 +625,48 @@ console.log('━━ 🏪 통신판매 · 시설 · 주간 마감 ━━');
     }
     return [out.every(([w, c, h, o]) => w <= 6 && c > 300 && h > 0 && o === 0), '마지막 대출(주) · 14주 뒤 소지금 · 컨디션 · 외상 ' + J(out)];
   });
-  check('이자를 안 내고 일요일 🌙 → 연체 1 · 빚에 얹힘 / 내면 0 · 납입 표시 비움 / 완납이면 이자 없음', () => {
+  // ── 이자가 밀리면 (collect.js) ── 일요일 안내 → 월요일 독촉장 → 다음 일요일 밤 강제 징수
+  const TAKE = (n) => n + Math.round(n * T.collect.fee), LATE = { ...base, ...menu(), late: 1, arrear: RENT, owed: 0 };
+  check('이자를 안 내고 일요일 🌙 → 연체 1 · 밀린 이자로 남는다(빚은 그대로) / 내면 0 · 납입 표시 비움 / 완납이면 이자 없음', () => {
     const z = (vars, arm) => turn(Q, sunday(S, { ...base, ...vars }), { arm }).state.vars;
     const a = z({}, ['sleep']), b = z({}, ['pay_interest', 'sleep']), c = z({ debt: 0, owed: 0 }, ['sleep']);
-    const g = [a.late, a.debt, b.late, b.debt, b.interest_paid, c.late, canDo(Q, sunday(S, { ...base, debt: 0, owed: 0 }), 'pay_interest')];
-    return [J(g) === J([1, T.start.debt + RENT, 0, T.start.debt, false, 0, false]), J(g)];
+    const g = [a.late, a.arrear, a.debt, a.credits, b.late, b.arrear, b.debt, b.interest_paid, c.late, c.arrear, canDo(Q, sunday(S, { ...base, debt: 0, owed: 0 }), 'pay_interest')];
+    return [J(g) === J([1, RENT, T.start.debt, 600, 0, 0, T.start.debt, false, 0, 0, false]), J(g)];
+  });
+  check('강제 징수 — 독촉장을 받고도 다음 일요일 밤을 넘기면 밀린 이자 · 그 주 이자 · 수수료를 소지금에서 뺀다. 모자라면 마이너스가 되고, 그다음 주는 처음부터다', () => {
+    const go = (credits) => turn(Q, sunday(S, { ...LATE, credits, wk_start: credits }), { arm: ['sleep'] }).state, a = go(1000), b = go(300), take = TAKE(2 * RENT), week = nights(Q, withVars(a, { feed: 60 }), 7);
+    const g = [a.vars.credits, a.vars.arrear, a.vars.late, a.vars.debt, a.vars.seize_n, look(Q, a, 'seize_sum'), a.vars.lw_int, a.vars.wk_start, b.vars.credits, b.vars.arrear, week.vars.arrear, week.vars.seize_n];
+    return [J(g) === J([1000 - take, 0, 2, T.start.debt, 1, take, take, 1000 - take, 300 - take, 0, RENT, 1]) && 300 - take < 0, J(g)];
+  });
+  check('밀린 이자 내기 — 평일에는 그것만 따로, 일요일에는 이자 · 공과금과 한 단추. 어느 쪽이든 수수료가 없고 징수도 없다', () => {
+    const mon = fresh(Q, { ...LATE, credits: 500 }), a = turn(Q, mon, { arm: ['pay_arrear'] }).state.vars, sun = sunday(S, { ...LATE, credits: 900, owed: 100 }), b = turn(Q, sun, { arm: ['pay_interest'] }), n = turn(Q, b.state, { arm: ['sleep'] }).state.vars, thin = sunday(S, { ...LATE, credits: RENT + 10 }), c = turn(Q, thin, { arm: ['pay_arrear', 'sleep'] }).state.vars;
+    const g = [a.credits, a.arrear, a.wk_int, canDo(Q, fresh(Q, { ...LATE, credits: RENT - 1 }), 'pay_arrear'), canDo(Q, fresh(Q, base), 'pay_arrear'), look(Q, sun, 'dues'), b.state.vars.credits, b.state.vars.arrear, b.state.vars.wk_int, n.seize_n, n.late, n.arrear, canDo(Q, thin, 'pay_interest'), c.seize_n, c.arrear, c.late];
+    return [J(g) === J([500 - RENT, 0, RENT, false, false, 2 * RENT + 100, 800 - 2 * RENT, 0, 2 * RENT, 0, 1, 0, false, 0, RENT, 2]) && String(b.send.promptBlock).includes('밀린 이자 ' + RENT + 'cr'), J(g)];
+  });
+  check('마이너스 소지금 — 낼 것과 살 것이 모두 잠겨 더 내려가지 않는다. 팔면 메워지고, 굶을 지경이면 구제 대출이 뜬다', () => {
+    const P = SC.require('party'), minus = { ...base, credits: -100, owed: 50, b_in: true, relief_owed: 0, gift_who: '아즈키' }, days = [sunday(TWO, minus), fresh(TWO, minus)], leak = [];
+    for (const [k, st] of days.entries()) {
+      for (const a of TWO.actions.filter((x) => x.instant)) { const r = engine.runInstant(TWO, st, a.id); if (r.done && r.state.vars.credits < -100) leak.push(a.id); }
+      for (const t of TWO.party.tabs) for (const it of t.items || []) { const r = it.var && P.applyUpgrade(TWO, st, it.var); if (r?.ok && (r.changes.credits ?? 0) < -100) leak.push(it.var); }
+      for (const e of [...TWO.rules.events, ...TWO.rules.randomEvents.table]) for (const c of e.choices || []) { const lk = engine.makeLookup(TWO, st.vars); if ((c.effects || []).some((x) => x.set === 'credits' && /credits - /.test(x.expr)) && (!c.when || SC.require('expr').evaluate(c.when, lk, null))) leak.push(`${e.id}:${c.label.slice(0, 14)}`); }
+    }
+    const sold = engine.runInstant(TWO, days[0], 'sell_milk').state.vars.credits, poor = sunday(S, { milk: 0, milk_val: 0, credits: -140, feed: 0, owed: 100, ...menu() }), r = engine.runInstant(Q, poor, 'relief');
+    return [!leak.length && sold === 250 && r.done && r.state.vars.credits === -140 && r.state.vars.feed === 8, J([leak, sold, r.done && r.state.vars.credits])];
+  });
+  check('징수에서 돌아온다 — 마이너스로 떨어져도 하던 대로 일하고 팔면 다섯 주 안에 소지금이 다시 쌓이고 이자를 제때 낸다', () => {
+    const D = quiet(TWO), out = [];
+    for (let r = 0; r < 4; r++) {
+      let s = sunday(TWO, { ...LATE, b_in: true, credits: 0, milk: 0, milk_val: 0, feed: 12, ...menu('콩 스튜'), bean: 10 }), back = 0;
+      s = turn(D, s, { arm: ['sleep'] }).state; const low = s.vars.credits;
+      for (let w = 1; w <= 8; w++) {
+        for (let d = 0; d < 6; d++) s = turn(D, s, { arm: ['sleep'] }).state;
+        for (const id of ['deliver', 'sell_milk', 'sell_honey', 'sell_liquor', 'relief', 'pay_interest', 'pay_bill', 'buy_supply', 'pay_relief']) { const q = engine.runInstant(D, s, id); if (q.done) s = q.state; }
+        if (!back && s.vars.credits > 0 && s.vars.interest_paid) back = w;
+        s = turn(D, s, { arm: ['sleep'] }).state;
+      }
+      out.push([low, back, s.vars.credits, s.vars.seize_n]);
+    }
+    return [out.every(([low, b, c]) => low < 0 && b >= 1 && b <= 5 && c > 0), '떨어진 데 · 돌아온 주 · 8주 뒤 소지금 · 징수 횟수 ' + J(out)];
   });
   check('원금 갚기 — 이자가 없는 4월에는 돈이 있어도 잠기고 까닭을 적는다. 첫 이자가 나오는 5월 6일부터 눌린다', () => {
     const at = (day, vars) => { const s = fresh(S, { credits: 3000, begun: true, ...vars }); s.vars.time_epoch += (day - 1) * 1440; return s; }, can = (s) => engine.runInstant(S, s, 'pay_principal').done === true, says = (s) => screen(S, s, 'shop');
@@ -776,11 +813,22 @@ console.log('━━ 사건 · 난이도 ━━');
     return [J([a.stop, a.to, b.stop]) === J(['crisis', '화', 'event']), J([a, b])];
   });
   const notified = (st, word) => J(st.meta.pendingNotifies || []).includes(word);
-  check('연체 2 → 압류 경고 한 번 · 완납 통지 · 쓰러짐 통지', () => {
-    const s1 = turn(S, sunday(S, { late: 1 }), { arm: ['sleep'] }).state, s2 = turn(S, s1, { arm: ['sleep'] }).state;
+  check('독촉장과 징수 통지 — [이벤트] · 종이 · 톡이 한 번씩. 평일 내내 되풀이되지 않는다. 이미 연체가 쌓인 옛 판에 덮어도 갑자기 안 온다', () => {
+    const Q = Q0(), M = SC.require('messenger'), bank = (st) => (M.appView(Q, st).rooms.find((r) => r.name === '중앙신용청')?.msgs || []).map((m) => m.title || ''), pops = (st) => [...(st.papers.now || []), ...(st.papers.wait || [])].map((x) => x.id);
+    const s0 = turn(Q, sunday(S, { credits: 300, owed: 0 })).state, a = turn(Q, s0, { arm: ['sleep'] }), b = turn(Q, a.state), c = nights(Q, withVars(b.state, { feed: 40 }), 6), sun = turn(Q, c).state, d = turn(Q, withVars(sun, { credits: 300, owed: 0 }), { arm: ['sleep'] }), e = turn(Q, d.state);
+    const block = (t) => String(t.send.promptBlock), told = [a, b, d, e].map((t) => [block(t).includes('독촉장이 끼어'), block(t).includes('강제로 거둬 갔다')]), old = withVars(fresh(S), { late: 3 }); for (const k of ['arrear', 'arrear_paid', 'dun_new', 'seize_n', 'seize_old', 'seize_due', 'seize_fee']) delete old.vars[k]; const o = turn(Q, turn(Q, old).state);
+    const titles = bank(e.state), g = [told.map((x) => x[0]).filter(Boolean).length, told.map((x) => x[1]).filter(Boolean).length, pops(a.state).includes('dun') || pops(b.state).includes('dun'), pops(d.state).includes('seized') || pops(e.state).includes('seized'), titles.filter((x) => x.startsWith('독촉장')).length, titles.filter((x) => x.startsWith('강제 징수')).length, block(o).includes('독촉장'), bank(o.state).some((x) => /독촉|징수/.test(x)), o.state.vars.arrear];
+    return [J(g) === J([1, 1, true, true, 1, 1, false, false, 0]), J(g) + J(titles) + J(told)];
+  });
+  check('독촉 중 화면 — 할 일 · 장터 · 장부 · 현황에 밀린 이자와 걷힐 돈이 보인다. 안 밀렸으면 어디에도 없다', () => {
+    const mon = fresh(S, { late: 1, arrear: RENT, credits: 300 }), sun = sunday(S, { late: 1, arrear: RENT, credits: 300, owed: 0 }), TAKE = (n) => n + Math.round(n * T.collect.fee), red = fresh(S, { credits: -140 }), clean = sunday(S, { credits: 900 }), take = TAKE(2 * RENT), P = (st) => String(turn(Q0(), st).send.promptBlock);
+    const g = [screen(S, mon).includes(`밀린 이자 ${RENT}cr`), screen(S, sun).includes(`${take}cr`), screen(S, sun, 'shop').includes('밀린 것'), screen(S, mon, 'shop').includes(`${RENT}cr 내기`), screen(S, mon, 'store').includes('밀린 이자'), P(mon).includes(`밀린 이자 ${RENT}cr`), screen(S, red).includes('마이너스'), P(red).includes('소지금 -140cr'), /독촉|밀린 이자|마이너스|강제/.test(screen(S, clean) + screen(S, clean, 'store') + P(clean))];
+    return [J(g) === J([...Array(8).fill(true), false]), J(g)];
+  });
+  check('완납 통지 · 쓰러짐 통지', () => {
     const c = turn(S, sunday(S, { debt: 400, credits: 600 }), { arm: ['pay_principal'] }).state, f = turn(S, fresh(S, { a_cond: 5 }), { arm: ['sleep'] }).state;
-    const g = [notified(s1, '압류'), notified(s2, '압류'), notified(c, '완납'), notified(f, '아즈키가 지쳐 쓰러졌다')];
-    return [J(g) === J([true, false, true, true]), J(g)];
+    const g = [notified(c, '완납'), notified(f, '아즈키가 지쳐 쓰러졌다')];
+    return [J(g) === J([true, true]), J(g)];
   });
   // 사건마다 나올 수 있는 상태 하나 — 새 사건을 더하면 여기 한 줄. fw_2 = 월요일 밤이 지난 화요일의 날씨
   const HELL = { difficulty: '지옥' };
@@ -1054,7 +1102,7 @@ console.log('━━ 📅 한 해 — 축제 · 휴일 · 생일 ━━');
   });
   check('일력 — 특별한 날 아침에 한 장. 연휴 둘째 날엔 안 나오고 온달절 뒤의 수확제에는 나온다. 한 해 결산은 섣달그믐에', () => {
     const pops = (st) => (st.papers?.now || []).map((p) => p.id + ':' + p.title), live = (st) => { st.papers = { on: {}, now: [], wait: [] }; return st; };
-    const go = (y, m, d) => { const p = dateOf(dayNo(y, m, d) - 1); return turn(Q, live(on(Q, p.y, p.m, p.d)), { arm: ['sleep'] }).state; }, a = go(2187, 9, 13), b = turn(Q, a, { arm: ['sleep'] }).state, c = turn(Q, b, { arm: ['sleep'] }).state, z = go(2187, 12, 31), n = go(2187, 7, 4);
+    const go = (y, m, d) => { const p = dateOf(dayNo(y, m, d) - 1); return turn(Q, live(on(Q, p.y, p.m, p.d, { interest_paid: true })), { arm: ['sleep'] }).state; }, a = go(2187, 9, 13), b = turn(Q, a, { arm: ['sleep'] }).state, c = turn(Q, b, { arm: ['sleep'] }).state, z = go(2187, 12, 31), n = go(2187, 7, 4);
     const g = [pops(a), pops(b), pops(c), pops(z), pops(n), a.papers.now[0]?.cal?.[1]];
     return [J(g) === J([['morning:온달절'], [], ['morning:수확제'], ['morning:결산의 밤', 'year:섹터 7 정제소'], [], [2187, 9, 13, '목']]), J(g)];
   });
@@ -1659,16 +1707,16 @@ console.log('━━ 💬 톡방 ━━');
     return [!before && names === '브램 머서,섹터 7 협동조합,아즈키,중앙신용청' && M.appView(Q2, s).rooms.length === 6 && titles(s, 'b').length === 1 && room(s, 'home').members.join() === '아즈키,카나타', J([before, names, titles(s, 'b')])];
   });
   const weeks = (step) => {   // 여덟 주를 살며 일요일마다 이자를 내고, 주문은 짝수 번째만 채운다
-    const Q2 = calm(); let s = fresh(Q2, LIVE), bills = 0, starts = 0, last = null; const orders = [];
+    const Q2 = calm(); let s = fresh(Q2, LIVE), bills = 0, starts = 0, last = null; const orders = [], came = new Map(), note = () => ['coop', 'bram', 'bank'].forEach((id) => room(s, id).msgs.forEach((m) => came.set(`${id}|${J(m.time)}|${m.title}|${m.body}`, m)));   // 알림방은 스무 통까지만 남는다 — 올 때마다 적어 둔다
     for (let i = 0; i < 80 && look(Q2, s, 'week') <= 8; i++) {
       s = withVars(s, LIVE);
       if (look(Q2, s, 'weekday') === '일' && !s.vars.interest_paid) { bills++; s = engine.runInstant(Q2, s, 'pay_interest').state; }
       const id = `${s.vars.order_good}|${look(Q2, s, 'week') - (s.vars.order_span - s.vars.order_weeks)}`;
       if (s.vars.order_good !== '없음' && id !== last) { last = id; starts++; orders.push(s.vars.order_good); }
       if (starts % 2 === 0 && s.vars.order_left > 0) { const g = GOODS[s.vars.order_good]; s = withVars(s, { [g.v]: 60, [g.val]: 600 }); s = engine.runInstant(Q2, s, 'deliver').state; }
-      s = turn(Q2, s, step(Q2, s)).state;
+      s = turn(Q2, s, step(Q2, s)).state; note();
     }
-    const all = [...room(s, 'coop').msgs, ...room(s, 'bram').msgs, ...room(s, 'bank').msgs], n = (re) => all.filter((m) => re.test(m.title || '')).length;
+    const all = [...came.values()], n = (re) => all.filter((m) => re.test(m.title || '')).length;
     return { bills, starts, rent: n(/^이번 주 이자/), paid: n(/^납부 확인/), order: n(/^(새 납품|술|대목|대목 술) 주문/), done: n(/^(납품 확인|잘 받았다)/), junk: all.filter((m) => /[{}]|undefined|NaN|null/.test(m.body + (m.title || ''))).length, orders: orders.join('') };
   };
   const fair = (r) => r.bills === 8 && r.rent === 8 && r.paid === 8 && r.starts >= 3 && r.order - r.starts >= 0 && r.order - r.starts <= 1 && !r.junk;   // 대목 주문은 3주짜리도 있다. 마지막 일요일의 예고 한 통은 아직 시작 전일 수 있다
@@ -1677,7 +1725,7 @@ console.log('━━ 💬 톡방 ━━');
   check('톡방 — 알림마다 나오는 때가 있고, 글에 빈자리나 깨진 이름이 없다', () => {
     const Q2 = calm(TWO), sun = sunday(TWO), base = withVars(sun, { ...LIVE, order_good: '꿀', order_left: 0, order_weeks: 1, order_next: '없음', market_next: '—', interest_paid: true });
     const PROBE = { a_hello: {}, b_hello: { b_in: true }, bram_hello: {}, coop_order: { order_next: '꿀' }, coop_due: { order_left: 9 }, coop_done: {}, bram_order: { order_good: '술', order_left: 15, order_weeks: 2 }, bram_due: { order_good: '술', order_left: 3 }, bram_done: { order_good: '술' },
-      market: { market_next: MARKETS[0].text }, sky: { ft_1: 35, ft_2: 35, ft_3: -20, ft_4: -20 }, wx_rain: { wx_kind: '장마', wx_from: 15, wx_to: 28 }, wx_dry: { wx_kind: '가뭄', wx_from: 15, wx_to: 35 }, wx_storm: { wx_storm: 3 }, wx_snow: { snow_mon: 8, snow_kind: 2 }, town_open: { town_life_old: 1, town_life: 2 }, town_sale: { sale_left: 3 }, town_spark: { spark_on: true }, paper_hello: {}, paper_last: { paper_free: 0 }, town_ship: { rumor_good: '술', rumor_by: 5, rumor_left: 7 }, rank: { fame: 120 }, relief: { credits: 0, milk: 0, milk_val: 0, honey: 0, honey_val: 0, liquor: 0, liquor_val: 0, water: 0, fuel: 0, feed: 0 }, bill: { owed: 134, due_water: 20, due_power: 42, due_heat: 72 }, relief_sent: { relief_owed: 120 }, rent: { interest_paid: false }, rent_paid: {}, market_week: { difficulty: '지옥', market: MARKETS_BY.지옥[0].text }, rent_up: { difficulty: '지옥', b_in: true }, late: { late: 2 }, debt_clear: { debt: 0 }, a_eve: { b_in: true, b_birth: '2186-4-9' }, b_eve: { b_in: true, a_birth: '2186-4-9' }, a_call: { a_int: 100 }, b_call: { b_in: true, b_int: 100, b_bond: 3 },
+      market: { market_next: MARKETS[0].text }, sky: { ft_1: 35, ft_2: 35, ft_3: -20, ft_4: -20 }, wx_rain: { wx_kind: '장마', wx_from: 15, wx_to: 28 }, wx_dry: { wx_kind: '가뭄', wx_from: 15, wx_to: 35 }, wx_storm: { wx_storm: 3 }, wx_snow: { snow_mon: 8, snow_kind: 2 }, town_open: { town_life_old: 1, town_life: 2 }, town_sale: { sale_left: 3 }, town_spark: { spark_on: true }, paper_hello: {}, paper_last: { paper_free: 0 }, town_ship: { rumor_good: '술', rumor_by: 5, rumor_left: 7 }, rank: { fame: 120 }, relief: { credits: 0, milk: 0, milk_val: 0, honey: 0, honey_val: 0, liquor: 0, liquor_val: 0, water: 0, fuel: 0, feed: 0 }, bill: { owed: 134, due_water: 20, due_power: 42, due_heat: 72 }, relief_sent: { relief_owed: 120 }, rent: { interest_paid: false }, rent_paid: {}, market_week: { difficulty: '지옥', market: MARKETS_BY.지옥[0].text }, rent_up: { difficulty: '지옥', b_in: true }, dun: { arrear: RENT, late: 1 }, seized: { seize_n: 1, seize_old: RENT, seize_due: RENT, seize_fee: 40, credits: -140 }, debt_clear: { debt: 0 }, a_eve: { b_in: true, b_birth: '2186-4-9' }, b_eve: { b_in: true, a_birth: '2186-4-9' }, a_call: { a_int: 100 }, b_call: { b_in: true, b_int: 100, b_bond: 3 },
       ...Object.fromEntries(['a', 'b'].flatMap((id, i) => [[`${id}_sulk`, { b_in: true, feud_left: 2, feud_a: DUO[0].name, feud_b: DUO[1].name, feud_no: 1 }], [`${id}_vow`, { b_in: true, pledge: DUO[i].name, pledge_left: 2, pledge_no: 1 }]])) };
     const got = Object.fromEntries(TWO.messenger.notices.map((n) => {
       const s = withVars(base, PROBE[n.id] || {}); s.msgr = { seq: 1, active: null, rooms: [] }; const one = { ...Q2, messenger: { ...Q2.messenger, notices: [n] } }; M.syncRooms(one, s); M.runNotices(one, s);
@@ -2094,7 +2142,7 @@ console.log('━━ 📡 라이브 방송 ━━');
     return [last(x).no === PP.FREE && x.gazette.issues.length === PP.FREE && !x.vars.paper_on && x.vars.credits === free.vars.credits && !free.gazette.issues.length, J([x.gazette.issues.map((i) => i.no), x.vars.credits, free.vars.credits])];
   });
   check('신문 — 구독하면 이어진다. 한 주 값은 일요일 밤에 한 번, 장부의 그 밖으로. 주중에 구독하면 이번 주 것이 바로 온다', () => {
-    const six = weeks(HOME, 6), wed = sleep(sleep(six).st).st, r = engine.runInstant(TWO, wed, 'paper_join'), j = r.state; engine.earn(TWO, j, 'panel');
+    const six = weeks({ ...HOME, vars: { ...HOME.vars, free_weeks: 9 } }, 6), wed = sleep(sleep(six).st).st, r = engine.runInstant(TWO, wed, 'paper_join'), j = r.state; engine.earn(TWO, j, 'panel');
     const on = weeks(j, 1), off = weeks(wed, 1), quit = engine.runInstant(TWO, on, 'paper_quit').state, z = weeks(quit, 1), poor = engine.runInstant(TWO, { ...wed, vars: { ...wed.vars, credits: 2 } }, 'paper_join').done;
     return [r.done && wed.vars.credits - j.vars.credits === PP.FEE && last(j).no === 7 && last(on).no === 8 && off.vars.credits - on.vars.credits === PP.FEE * 2 && off.vars.wk_etc - on.vars.wk_etc + off.vars.lw_etc - on.vars.lw_etc === PP.FEE * 2 && last(z).no === 8 && !z.vars.paper_on && !poor, J([last(j).no, last(on).no, off.vars.credits - on.vars.credits, last(z).no, poor])];
   });

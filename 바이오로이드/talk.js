@@ -70,10 +70,9 @@ function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers, more = [] }) {
       { id: 'relief', room: 'coop', when: 'relief_ok', key: 'week', go: 'shop', title: '살림이 어려우시면', text: '한 주 치 사료를 외상으로 실어 보내고 공과금도 대신 내 드립니다. 갚으실 돈은 {relief_cost}cr입니다.' },
       { id: 'bill', room: 'coop', when: `${SUN} and owed > 0`, key: 'week', go: 'shop', title: '공과금 고지서 {owed}cr', text: '{owed_say}\n밀리면 전력이 밤마다 떨어집니다.' },
       { id: 'relief_sent', room: 'coop', when: 'relief_owed > 0', quiet: true, title: '외상으로 보냈습니다', text: '갚으실 돈 {relief_owed}cr' },
-      { id: 'rent', room: 'bank', when: `${SUN} and interest > 0 and not interest_paid`, key: 'week', go: 'shop', title: '이번 주 이자 {interest}cr', text: '오늘 안에 내 주십시오. 넘기면 연체로 적고 이자를 빚에 얹습니다.\n남은 빚 {debt_say}cr' },
+      { id: 'rent', room: 'bank', when: `${SUN} and rent_due > 0`, key: 'week', go: 'shop', title: '이번 주 이자 {rent_due}cr', text: '{arrear > 0 ? "밀린 이자 " + arrear + "cr까지 합친 돈입니다. 오늘 밤을 넘기면 수수료를 얹어 " + seize_next + "cr을 소지금에서 바로 거둡니다." : "오늘 안에 내 주십시오. 넘기면 연체로 적고 독촉장을 보냅니다."}\n남은 빚 {debt_say}cr' },
       { id: 'rent_up', room: 'bank', when: `joined >= 2 and debt > 0 and (${onlyIf((h) => Array.isArray(h.interest))})`, title: '이자 조정 안내', text: '식구가 늘어 정제소 규모를 다시 심사했습니다. 이제 이자는 매주 {rent_full}cr부터 셉니다.' },
       { id: 'rent_paid', room: 'bank', when: `${SUN} and interest_paid and rent_full > 0 and debt > 0`, key: 'week', quiet: true, title: '납부 확인', text: '이번 주 이자를 받았습니다.\n남은 빚 {debt_say}cr' },
-      { id: 'late', room: 'bank', when: 'late > 0', key: 'late', title: '연체 {late}회', text: '밀린 이자를 빚에 얹었습니다. 남은 빚 {debt_say}cr\n{late >= 2 ? "이어지면 설비를 차압할 수 있습니다." : ""}' },
       { id: 'debt_clear', room: 'bank', when: 'debt <= 0', title: '완납 증명', text: '빚을 모두 갚으셨습니다. 정제소는 이제 온전히 매니저님의 것입니다.' },
     ],
   };

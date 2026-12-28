@@ -206,5 +206,22 @@ HTML이 끊겨 `<p>`·`<br>`) ② 엄격한 CSS 해석(하나 틀리면 `<style>
 
 ## 절을 새로 만들 때 같이 고칠 자리
 
+본보기 커밋: 신문 `0fb9315`(가장 새것) · 관계 `c533ca0` · 결과창 `ea1acb6` · 업적 `47ad200`. 막히면 `git show <커밋> -- core adapter`로 그 자리를 본다.
+
+| 자리 | 무엇을 | 빠뜨리면 |
+|---|---|---|
+| `core/fields.js` | 칸 표 — 여기부터(금지 #3) | 모르는 칸 경고 · 편집기 칸 · 규격이 같이 빠진다 |
+| `core/<절>.js` · `core/<절>view.js` | 규칙 · 상태 · 검증 / 그림. `build.js`의 `CORE`와 `SOURCES.md` 모듈 지도에도 | `test-guide`가 잡는다 |
+| `core/validate.js` | 검증 부르기 · `activeSections` | 변수 없는 봇이 "빈 봇"이 된다 |
+| `core/engine.js` · `core/session.js` | 새 상태 채우기(시작 · 이어하기 둘 다) · 전송 · 응답 단계 · 메인에 줄 줄 · 보조에 얹는 것(`KNOWN_AUX_KEYS`까지) | 보조가 준 것이 말없이 버려진다 |
+| `core/spec.js` | AI에게 가는 규격 글과 돌아가는 예제 · `test-spec`의 `ORDER` | AI가 칸을 지어낸다 |
+| `core/patch.js` | `UNSUPPORTED_HINT` — 패치로 못 고치면 어느 탭인지 | 어시스턴트가 막힌 까닭을 못 말한다 |
+| `core/bundle.js` · `core/profile.js` | 절의 사람 이름 | 번들 요약 · 프로필에 영문 키가 그대로 뜬다 |
+| `core/party.js` · `core/tablet.js` | 태블릿 앱이면 `panel` 이름 · 배지 | 앱을 못 단다 |
+| `core/fieldform.js` | 새 줄의 첫 모양 `SEEDS` | 더하자마자 검사 오류 |
+| `core/editor.js` | `FEATURE_MAP`(금지 #18) · `ASK_TABS` · `TABS` · `TAB_GROUPS` · `TAB_SLICES` · `TAB_WANT_PH` · `SPOTS`(보고의 [이동]) · 개수와 이름 세기(`tabItemCounts` · `tabItemIds`) · 요청서(`buildTabExportPrompt`) · 켜진 기능 요약(`featureDigestLines`) · 변수 쓰임(`varReferenceIndex`)과 지우기(`planVarPurge`) | 대개 조용히 틀린다 — 변수를 지워도 새 절이 깨진 줄 모른다 |
+| `adapter/risu-plugin.js` | 앱의 그림과 누르기 · 태블릿 CSS 묶음 · 보조 출력 상한(`auxCap`) · 턴 중이면 막기(금지 #24) | 보조 답이 잘린다 |
+| 시험 · 문서 | `테스트/fixtures/fields-full.js`에 꽉 찬 예 · `references/schema.md` 절 · `references/editor.md` 탭 표와 탭 AI 표 · `docs/업데이트-기록.md` | `test-fields` · `test-guide`가 잡는다 |
+
 - 변수 없이도 도는 절이면 `validate.activeSections`와 편집기 `schemaIsBlank`(시험이 잘라 쓰느라 따로 적혀 있다)에 넣는다. "변수부터 만들어라"는 문구를 되살리지 않는다.
 - 편집기 `normalize`를 고치면 `profile.shapeFill`도 같이 — 어긋나면 편집기가 채운 빈 절이 덧칠에 실려 제작자 업데이트를 덮는다.

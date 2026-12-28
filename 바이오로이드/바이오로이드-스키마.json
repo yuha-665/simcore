@@ -15225,27 +15225,27 @@
     },
     {
       "id": "ye_s_milk",
-      "label": "우유 며칠 치",
+      "label": "우유 견줄 값",
       "expr": "round(ye_q_milk * 100 / 12)"
     },
     {
       "id": "ye_s_honey",
-      "label": "꿀 며칠 치",
+      "label": "꿀 견줄 값",
       "expr": "round(ye_q_honey * 100 / 6)"
     },
     {
       "id": "ye_s_liquor",
-      "label": "술 며칠 치",
+      "label": "술 견줄 값",
       "expr": "round(ye_q_liquor * 100 / 4)"
     },
     {
       "id": "ye_s_water",
-      "label": "식수 며칠 치",
+      "label": "식수 견줄 값",
       "expr": "round(ye_q_water * 100 / 32)"
     },
     {
       "id": "ye_s_fuel",
-      "label": "연료 며칠 치",
+      "label": "연료 견줄 값",
       "expr": "round(ye_q_fuel * 100 / 21)"
     },
     {
@@ -15274,69 +15274,69 @@
       "expr": "(ye_s_milk >= ye_s_fuel ? 1 : 0) + (ye_s_honey >= ye_s_fuel ? 1 : 0) + (ye_s_liquor >= ye_s_fuel ? 1 : 0) + (ye_s_water >= ye_s_fuel ? 1 : 0)"
     },
     {
-      "id": "ye_m_milk",
-      "label": "우유 으뜸의 양",
-      "expr": "max((a_in ? a_y_milk : 0), (b_in ? b_y_milk : 0), (c_in ? c_y_milk : 0), (d_in ? d_y_milk : 0), (e_in ? e_y_milk : 0), (f_in ? f_y_milk : 0), (g_in ? g_y_milk : 0), (h_in ? h_y_milk : 0), (i_in ? i_y_milk : 0), (j_in ? j_y_milk : 0), (k_in ? k_y_milk : 0), (l_in ? l_y_milk : 0), (m_in ? m_y_milk : 0))"
-    },
-    {
-      "id": "ye_m_honey",
-      "label": "꿀 으뜸의 양",
-      "expr": "max((a_in ? a_y_honey : 0), (b_in ? b_y_honey : 0), (c_in ? c_y_honey : 0), (d_in ? d_y_honey : 0), (e_in ? e_y_honey : 0), (f_in ? f_y_honey : 0), (g_in ? g_y_honey : 0), (h_in ? h_y_honey : 0), (i_in ? i_y_honey : 0), (j_in ? j_y_honey : 0), (k_in ? k_y_honey : 0), (l_in ? l_y_honey : 0), (m_in ? m_y_honey : 0))"
-    },
-    {
-      "id": "ye_m_liquor",
-      "label": "술 으뜸의 양",
-      "expr": "max((a_in ? a_y_liquor : 0), (b_in ? b_y_liquor : 0), (c_in ? c_y_liquor : 0), (d_in ? d_y_liquor : 0), (e_in ? e_y_liquor : 0), (f_in ? f_y_liquor : 0), (g_in ? g_y_liquor : 0), (h_in ? h_y_liquor : 0), (i_in ? i_y_liquor : 0), (j_in ? j_y_liquor : 0), (k_in ? k_y_liquor : 0), (l_in ? l_y_liquor : 0), (m_in ? m_y_liquor : 0))"
-    },
-    {
-      "id": "ye_m_water",
-      "label": "식수 으뜸의 양",
-      "expr": "max((a_in ? a_y_water : 0), (b_in ? b_y_water : 0), (c_in ? c_y_water : 0), (d_in ? d_y_water : 0), (e_in ? e_y_water : 0), (f_in ? f_y_water : 0), (g_in ? g_y_water : 0), (h_in ? h_y_water : 0), (i_in ? i_y_water : 0), (j_in ? j_y_water : 0), (k_in ? k_y_water : 0), (l_in ? l_y_water : 0), (m_in ? m_y_water : 0))"
-    },
-    {
-      "id": "ye_m_fuel",
-      "label": "연료 으뜸의 양",
-      "expr": "max((a_in ? a_y_fuel : 0), (b_in ? b_y_fuel : 0), (c_in ? c_y_fuel : 0), (d_in ? d_y_fuel : 0), (e_in ? e_y_fuel : 0), (f_in ? f_y_fuel : 0), (g_in ? g_y_fuel : 0), (h_in ? h_y_fuel : 0), (i_in ? i_y_fuel : 0), (j_in ? j_y_fuel : 0), (k_in ? k_y_fuel : 0), (l_in ? l_y_fuel : 0), (m_in ? m_y_fuel : 0))"
-    },
-    {
-      "id": "ye_w_milk",
-      "label": "우유 으뜸",
-      "expr": "(ye_m_milk > 0 and (a_in ? a_y_milk : 0) == ye_m_milk ? \"아즈키\" : (ye_m_milk > 0 and (b_in ? b_y_milk : 0) == ye_m_milk ? \"카나타\" : (ye_m_milk > 0 and (c_in ? c_y_milk : 0) == ye_m_milk ? \"아쿠아\" : (ye_m_milk > 0 and (d_in ? d_y_milk : 0) == ye_m_milk ? \"초텐쨩\" : (ye_m_milk > 0 and (e_in ? e_y_milk : 0) == ye_m_milk ? \"슈엔\" : (ye_m_milk > 0 and (f_in ? f_y_milk : 0) == ye_m_milk ? \"푸리나\" : (ye_m_milk > 0 and (g_in ? g_y_milk : 0) == ye_m_milk ? \"반디\" : (ye_m_milk > 0 and (h_in ? h_y_milk : 0) == ye_m_milk ? \"카멜리아\" : (ye_m_milk > 0 and (i_in ? i_y_milk : 0) == ye_m_milk ? \"노엘\" : (ye_m_milk > 0 and (j_in ? j_y_milk : 0) == ye_m_milk ? \"리아무\" : (ye_m_milk > 0 and (k_in ? k_y_milk : 0) == ye_m_milk ? \"모야모\" : (ye_m_milk > 0 and (l_in ? l_y_milk : 0) == ye_m_milk ? \"아로나\" : (ye_m_milk > 0 and (m_in ? m_y_milk : 0) == ye_m_milk ? \"치에\" : \"\")))))))))))))"
-    },
-    {
-      "id": "ye_w_honey",
-      "label": "꿀 으뜸",
-      "expr": "(ye_m_honey > 0 and (a_in ? a_y_honey : 0) == ye_m_honey ? \"아즈키\" : (ye_m_honey > 0 and (b_in ? b_y_honey : 0) == ye_m_honey ? \"카나타\" : (ye_m_honey > 0 and (c_in ? c_y_honey : 0) == ye_m_honey ? \"아쿠아\" : (ye_m_honey > 0 and (d_in ? d_y_honey : 0) == ye_m_honey ? \"초텐쨩\" : (ye_m_honey > 0 and (e_in ? e_y_honey : 0) == ye_m_honey ? \"슈엔\" : (ye_m_honey > 0 and (f_in ? f_y_honey : 0) == ye_m_honey ? \"푸리나\" : (ye_m_honey > 0 and (g_in ? g_y_honey : 0) == ye_m_honey ? \"반디\" : (ye_m_honey > 0 and (h_in ? h_y_honey : 0) == ye_m_honey ? \"카멜리아\" : (ye_m_honey > 0 and (i_in ? i_y_honey : 0) == ye_m_honey ? \"노엘\" : (ye_m_honey > 0 and (j_in ? j_y_honey : 0) == ye_m_honey ? \"리아무\" : (ye_m_honey > 0 and (k_in ? k_y_honey : 0) == ye_m_honey ? \"모야모\" : (ye_m_honey > 0 and (l_in ? l_y_honey : 0) == ye_m_honey ? \"아로나\" : (ye_m_honey > 0 and (m_in ? m_y_honey : 0) == ye_m_honey ? \"치에\" : \"\")))))))))))))"
-    },
-    {
-      "id": "ye_w_liquor",
-      "label": "술 으뜸",
-      "expr": "(ye_m_liquor > 0 and (a_in ? a_y_liquor : 0) == ye_m_liquor ? \"아즈키\" : (ye_m_liquor > 0 and (b_in ? b_y_liquor : 0) == ye_m_liquor ? \"카나타\" : (ye_m_liquor > 0 and (c_in ? c_y_liquor : 0) == ye_m_liquor ? \"아쿠아\" : (ye_m_liquor > 0 and (d_in ? d_y_liquor : 0) == ye_m_liquor ? \"초텐쨩\" : (ye_m_liquor > 0 and (e_in ? e_y_liquor : 0) == ye_m_liquor ? \"슈엔\" : (ye_m_liquor > 0 and (f_in ? f_y_liquor : 0) == ye_m_liquor ? \"푸리나\" : (ye_m_liquor > 0 and (g_in ? g_y_liquor : 0) == ye_m_liquor ? \"반디\" : (ye_m_liquor > 0 and (h_in ? h_y_liquor : 0) == ye_m_liquor ? \"카멜리아\" : (ye_m_liquor > 0 and (i_in ? i_y_liquor : 0) == ye_m_liquor ? \"노엘\" : (ye_m_liquor > 0 and (j_in ? j_y_liquor : 0) == ye_m_liquor ? \"리아무\" : (ye_m_liquor > 0 and (k_in ? k_y_liquor : 0) == ye_m_liquor ? \"모야모\" : (ye_m_liquor > 0 and (l_in ? l_y_liquor : 0) == ye_m_liquor ? \"아로나\" : (ye_m_liquor > 0 and (m_in ? m_y_liquor : 0) == ye_m_liquor ? \"치에\" : \"\")))))))))))))"
-    },
-    {
-      "id": "ye_w_water",
-      "label": "식수 으뜸",
-      "expr": "(ye_m_water > 0 and (a_in ? a_y_water : 0) == ye_m_water ? \"아즈키\" : (ye_m_water > 0 and (b_in ? b_y_water : 0) == ye_m_water ? \"카나타\" : (ye_m_water > 0 and (c_in ? c_y_water : 0) == ye_m_water ? \"아쿠아\" : (ye_m_water > 0 and (d_in ? d_y_water : 0) == ye_m_water ? \"초텐쨩\" : (ye_m_water > 0 and (e_in ? e_y_water : 0) == ye_m_water ? \"슈엔\" : (ye_m_water > 0 and (f_in ? f_y_water : 0) == ye_m_water ? \"푸리나\" : (ye_m_water > 0 and (g_in ? g_y_water : 0) == ye_m_water ? \"반디\" : (ye_m_water > 0 and (h_in ? h_y_water : 0) == ye_m_water ? \"카멜리아\" : (ye_m_water > 0 and (i_in ? i_y_water : 0) == ye_m_water ? \"노엘\" : (ye_m_water > 0 and (j_in ? j_y_water : 0) == ye_m_water ? \"리아무\" : (ye_m_water > 0 and (k_in ? k_y_water : 0) == ye_m_water ? \"모야모\" : (ye_m_water > 0 and (l_in ? l_y_water : 0) == ye_m_water ? \"아로나\" : (ye_m_water > 0 and (m_in ? m_y_water : 0) == ye_m_water ? \"치에\" : \"\")))))))))))))"
-    },
-    {
-      "id": "ye_w_fuel",
-      "label": "연료 으뜸",
-      "expr": "(ye_m_fuel > 0 and (a_in ? a_y_fuel : 0) == ye_m_fuel ? \"아즈키\" : (ye_m_fuel > 0 and (b_in ? b_y_fuel : 0) == ye_m_fuel ? \"카나타\" : (ye_m_fuel > 0 and (c_in ? c_y_fuel : 0) == ye_m_fuel ? \"아쿠아\" : (ye_m_fuel > 0 and (d_in ? d_y_fuel : 0) == ye_m_fuel ? \"초텐쨩\" : (ye_m_fuel > 0 and (e_in ? e_y_fuel : 0) == ye_m_fuel ? \"슈엔\" : (ye_m_fuel > 0 and (f_in ? f_y_fuel : 0) == ye_m_fuel ? \"푸리나\" : (ye_m_fuel > 0 and (g_in ? g_y_fuel : 0) == ye_m_fuel ? \"반디\" : (ye_m_fuel > 0 and (h_in ? h_y_fuel : 0) == ye_m_fuel ? \"카멜리아\" : (ye_m_fuel > 0 and (i_in ? i_y_fuel : 0) == ye_m_fuel ? \"노엘\" : (ye_m_fuel > 0 and (j_in ? j_y_fuel : 0) == ye_m_fuel ? \"리아무\" : (ye_m_fuel > 0 and (k_in ? k_y_fuel : 0) == ye_m_fuel ? \"모야모\" : (ye_m_fuel > 0 and (l_in ? l_y_fuel : 0) == ye_m_fuel ? \"아로나\" : (ye_m_fuel > 0 and (m_in ? m_y_fuel : 0) == ye_m_fuel ? \"치에\" : \"\")))))))))))))"
-    },
-    {
       "id": "ye_g1",
       "label": "1째로 많이 만든 품목",
       "expr": "(ye_k_milk == 0 and ye_q_milk > 0 ? \"우유\" : (ye_k_honey == 0 and ye_q_honey > 0 ? \"꿀\" : (ye_k_liquor == 0 and ye_q_liquor > 0 ? \"술\" : (ye_k_water == 0 and ye_q_water > 0 ? \"식수\" : (ye_k_fuel == 0 and ye_q_fuel > 0 ? \"연료\" : \"\")))))"
     },
     {
-      "id": "ye_w1",
-      "label": "1째 상을 받는 사람",
-      "expr": "(ye_g1 == \"우유\" ? ye_w_milk : (ye_g1 == \"꿀\" ? ye_w_honey : (ye_g1 == \"술\" ? ye_w_liquor : (ye_g1 == \"식수\" ? ye_w_water : (ye_g1 == \"연료\" ? ye_w_fuel : \"\")))))"
+      "id": "ye_m1_milk",
+      "label": "우유 1째 상의 양",
+      "expr": "max((a_in ? a_y_milk : 0), (b_in ? b_y_milk : 0), (c_in ? c_y_milk : 0), (d_in ? d_y_milk : 0), (e_in ? e_y_milk : 0), (f_in ? f_y_milk : 0), (g_in ? g_y_milk : 0), (h_in ? h_y_milk : 0), (i_in ? i_y_milk : 0), (j_in ? j_y_milk : 0), (k_in ? k_y_milk : 0), (l_in ? l_y_milk : 0), (m_in ? m_y_milk : 0))"
     },
     {
-      "id": "ye_p1",
-      "label": "1째 상",
-      "expr": "ye_g1 == \"\" ? \"\" : (ye_g1 == \"우유\" ? \"🥛 우유상 — \" + ye_w_milk + \"(우유 \" + (ye_m_milk >= 1000 ? \"\" + floor(ye_m_milk / 1000) + \",\" + (ye_m_milk % 1000 < 10 ? \"00\" : (ye_m_milk % 1000 < 100 ? \"0\" : \"\")) + (ye_m_milk % 1000) : \"\" + ye_m_milk) + \"병)\" : (ye_g1 == \"꿀\" ? \"🍯 꿀상 — \" + ye_w_honey + \"(꿀 \" + (ye_m_honey >= 1000 ? \"\" + floor(ye_m_honey / 1000) + \",\" + (ye_m_honey % 1000 < 10 ? \"00\" : (ye_m_honey % 1000 < 100 ? \"0\" : \"\")) + (ye_m_honey % 1000) : \"\" + ye_m_honey) + \"병)\" : (ye_g1 == \"술\" ? \"🍶 술상 — \" + ye_w_liquor + \"(술 \" + (ye_m_liquor >= 1000 ? \"\" + floor(ye_m_liquor / 1000) + \",\" + (ye_m_liquor % 1000 < 10 ? \"00\" : (ye_m_liquor % 1000 < 100 ? \"0\" : \"\")) + (ye_m_liquor % 1000) : \"\" + ye_m_liquor) + \"병)\" : (ye_g1 == \"식수\" ? \"💧 식수상 — \" + ye_w_water + \"(식수 \" + (ye_m_water >= 1000 ? \"\" + floor(ye_m_water / 1000) + \",\" + (ye_m_water % 1000 < 10 ? \"00\" : (ye_m_water % 1000 < 100 ? \"0\" : \"\")) + (ye_m_water % 1000) : \"\" + ye_m_water) + \"L)\" : (ye_g1 == \"연료\" ? \"🪵 연료상 — \" + ye_w_fuel + \"(연료 \" + (ye_m_fuel >= 1000 ? \"\" + floor(ye_m_fuel / 1000) + \",\" + (ye_m_fuel % 1000 < 10 ? \"00\" : (ye_m_fuel % 1000 < 100 ? \"0\" : \"\")) + (ye_m_fuel % 1000) : \"\" + ye_m_fuel) + \"kg)\" : \"\")))))"
+      "id": "ye_m1_honey",
+      "label": "꿀 1째 상의 양",
+      "expr": "max((a_in ? a_y_honey : 0), (b_in ? b_y_honey : 0), (c_in ? c_y_honey : 0), (d_in ? d_y_honey : 0), (e_in ? e_y_honey : 0), (f_in ? f_y_honey : 0), (g_in ? g_y_honey : 0), (h_in ? h_y_honey : 0), (i_in ? i_y_honey : 0), (j_in ? j_y_honey : 0), (k_in ? k_y_honey : 0), (l_in ? l_y_honey : 0), (m_in ? m_y_honey : 0))"
+    },
+    {
+      "id": "ye_m1_liquor",
+      "label": "술 1째 상의 양",
+      "expr": "max((a_in ? a_y_liquor : 0), (b_in ? b_y_liquor : 0), (c_in ? c_y_liquor : 0), (d_in ? d_y_liquor : 0), (e_in ? e_y_liquor : 0), (f_in ? f_y_liquor : 0), (g_in ? g_y_liquor : 0), (h_in ? h_y_liquor : 0), (i_in ? i_y_liquor : 0), (j_in ? j_y_liquor : 0), (k_in ? k_y_liquor : 0), (l_in ? l_y_liquor : 0), (m_in ? m_y_liquor : 0))"
+    },
+    {
+      "id": "ye_m1_water",
+      "label": "식수 1째 상의 양",
+      "expr": "max((a_in ? a_y_water : 0), (b_in ? b_y_water : 0), (c_in ? c_y_water : 0), (d_in ? d_y_water : 0), (e_in ? e_y_water : 0), (f_in ? f_y_water : 0), (g_in ? g_y_water : 0), (h_in ? h_y_water : 0), (i_in ? i_y_water : 0), (j_in ? j_y_water : 0), (k_in ? k_y_water : 0), (l_in ? l_y_water : 0), (m_in ? m_y_water : 0))"
+    },
+    {
+      "id": "ye_m1_fuel",
+      "label": "연료 1째 상의 양",
+      "expr": "max((a_in ? a_y_fuel : 0), (b_in ? b_y_fuel : 0), (c_in ? c_y_fuel : 0), (d_in ? d_y_fuel : 0), (e_in ? e_y_fuel : 0), (f_in ? f_y_fuel : 0), (g_in ? g_y_fuel : 0), (h_in ? h_y_fuel : 0), (i_in ? i_y_fuel : 0), (j_in ? j_y_fuel : 0), (k_in ? k_y_fuel : 0), (l_in ? l_y_fuel : 0), (m_in ? m_y_fuel : 0))"
+    },
+    {
+      "id": "ye_x1_milk",
+      "label": "우유 1째 상의 사람",
+      "expr": "(ye_m1_milk > 0 and a_in and a_y_milk == ye_m1_milk ? \"아즈키\" : (ye_m1_milk > 0 and b_in and b_y_milk == ye_m1_milk ? \"카나타\" : (ye_m1_milk > 0 and c_in and c_y_milk == ye_m1_milk ? \"아쿠아\" : (ye_m1_milk > 0 and d_in and d_y_milk == ye_m1_milk ? \"초텐쨩\" : (ye_m1_milk > 0 and e_in and e_y_milk == ye_m1_milk ? \"슈엔\" : (ye_m1_milk > 0 and f_in and f_y_milk == ye_m1_milk ? \"푸리나\" : (ye_m1_milk > 0 and g_in and g_y_milk == ye_m1_milk ? \"반디\" : (ye_m1_milk > 0 and h_in and h_y_milk == ye_m1_milk ? \"카멜리아\" : (ye_m1_milk > 0 and i_in and i_y_milk == ye_m1_milk ? \"노엘\" : (ye_m1_milk > 0 and j_in and j_y_milk == ye_m1_milk ? \"리아무\" : (ye_m1_milk > 0 and k_in and k_y_milk == ye_m1_milk ? \"모야모\" : (ye_m1_milk > 0 and l_in and l_y_milk == ye_m1_milk ? \"아로나\" : (ye_m1_milk > 0 and m_in and m_y_milk == ye_m1_milk ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_x1_honey",
+      "label": "꿀 1째 상의 사람",
+      "expr": "(ye_m1_honey > 0 and a_in and a_y_honey == ye_m1_honey ? \"아즈키\" : (ye_m1_honey > 0 and b_in and b_y_honey == ye_m1_honey ? \"카나타\" : (ye_m1_honey > 0 and c_in and c_y_honey == ye_m1_honey ? \"아쿠아\" : (ye_m1_honey > 0 and d_in and d_y_honey == ye_m1_honey ? \"초텐쨩\" : (ye_m1_honey > 0 and e_in and e_y_honey == ye_m1_honey ? \"슈엔\" : (ye_m1_honey > 0 and f_in and f_y_honey == ye_m1_honey ? \"푸리나\" : (ye_m1_honey > 0 and g_in and g_y_honey == ye_m1_honey ? \"반디\" : (ye_m1_honey > 0 and h_in and h_y_honey == ye_m1_honey ? \"카멜리아\" : (ye_m1_honey > 0 and i_in and i_y_honey == ye_m1_honey ? \"노엘\" : (ye_m1_honey > 0 and j_in and j_y_honey == ye_m1_honey ? \"리아무\" : (ye_m1_honey > 0 and k_in and k_y_honey == ye_m1_honey ? \"모야모\" : (ye_m1_honey > 0 and l_in and l_y_honey == ye_m1_honey ? \"아로나\" : (ye_m1_honey > 0 and m_in and m_y_honey == ye_m1_honey ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_x1_liquor",
+      "label": "술 1째 상의 사람",
+      "expr": "(ye_m1_liquor > 0 and a_in and a_y_liquor == ye_m1_liquor ? \"아즈키\" : (ye_m1_liquor > 0 and b_in and b_y_liquor == ye_m1_liquor ? \"카나타\" : (ye_m1_liquor > 0 and c_in and c_y_liquor == ye_m1_liquor ? \"아쿠아\" : (ye_m1_liquor > 0 and d_in and d_y_liquor == ye_m1_liquor ? \"초텐쨩\" : (ye_m1_liquor > 0 and e_in and e_y_liquor == ye_m1_liquor ? \"슈엔\" : (ye_m1_liquor > 0 and f_in and f_y_liquor == ye_m1_liquor ? \"푸리나\" : (ye_m1_liquor > 0 and g_in and g_y_liquor == ye_m1_liquor ? \"반디\" : (ye_m1_liquor > 0 and h_in and h_y_liquor == ye_m1_liquor ? \"카멜리아\" : (ye_m1_liquor > 0 and i_in and i_y_liquor == ye_m1_liquor ? \"노엘\" : (ye_m1_liquor > 0 and j_in and j_y_liquor == ye_m1_liquor ? \"리아무\" : (ye_m1_liquor > 0 and k_in and k_y_liquor == ye_m1_liquor ? \"모야모\" : (ye_m1_liquor > 0 and l_in and l_y_liquor == ye_m1_liquor ? \"아로나\" : (ye_m1_liquor > 0 and m_in and m_y_liquor == ye_m1_liquor ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_x1_water",
+      "label": "식수 1째 상의 사람",
+      "expr": "(ye_m1_water > 0 and a_in and a_y_water == ye_m1_water ? \"아즈키\" : (ye_m1_water > 0 and b_in and b_y_water == ye_m1_water ? \"카나타\" : (ye_m1_water > 0 and c_in and c_y_water == ye_m1_water ? \"아쿠아\" : (ye_m1_water > 0 and d_in and d_y_water == ye_m1_water ? \"초텐쨩\" : (ye_m1_water > 0 and e_in and e_y_water == ye_m1_water ? \"슈엔\" : (ye_m1_water > 0 and f_in and f_y_water == ye_m1_water ? \"푸리나\" : (ye_m1_water > 0 and g_in and g_y_water == ye_m1_water ? \"반디\" : (ye_m1_water > 0 and h_in and h_y_water == ye_m1_water ? \"카멜리아\" : (ye_m1_water > 0 and i_in and i_y_water == ye_m1_water ? \"노엘\" : (ye_m1_water > 0 and j_in and j_y_water == ye_m1_water ? \"리아무\" : (ye_m1_water > 0 and k_in and k_y_water == ye_m1_water ? \"모야모\" : (ye_m1_water > 0 and l_in and l_y_water == ye_m1_water ? \"아로나\" : (ye_m1_water > 0 and m_in and m_y_water == ye_m1_water ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_x1_fuel",
+      "label": "연료 1째 상의 사람",
+      "expr": "(ye_m1_fuel > 0 and a_in and a_y_fuel == ye_m1_fuel ? \"아즈키\" : (ye_m1_fuel > 0 and b_in and b_y_fuel == ye_m1_fuel ? \"카나타\" : (ye_m1_fuel > 0 and c_in and c_y_fuel == ye_m1_fuel ? \"아쿠아\" : (ye_m1_fuel > 0 and d_in and d_y_fuel == ye_m1_fuel ? \"초텐쨩\" : (ye_m1_fuel > 0 and e_in and e_y_fuel == ye_m1_fuel ? \"슈엔\" : (ye_m1_fuel > 0 and f_in and f_y_fuel == ye_m1_fuel ? \"푸리나\" : (ye_m1_fuel > 0 and g_in and g_y_fuel == ye_m1_fuel ? \"반디\" : (ye_m1_fuel > 0 and h_in and h_y_fuel == ye_m1_fuel ? \"카멜리아\" : (ye_m1_fuel > 0 and i_in and i_y_fuel == ye_m1_fuel ? \"노엘\" : (ye_m1_fuel > 0 and j_in and j_y_fuel == ye_m1_fuel ? \"리아무\" : (ye_m1_fuel > 0 and k_in and k_y_fuel == ye_m1_fuel ? \"모야모\" : (ye_m1_fuel > 0 and l_in and l_y_fuel == ye_m1_fuel ? \"아로나\" : (ye_m1_fuel > 0 and m_in and m_y_fuel == ye_m1_fuel ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_w1",
+      "label": "1째 품목의 상을 받는 사람",
+      "expr": "(ye_g1 == \"우유\" ? ye_x1_milk : (ye_g1 == \"꿀\" ? ye_x1_honey : (ye_g1 == \"술\" ? ye_x1_liquor : (ye_g1 == \"식수\" ? ye_x1_water : (ye_g1 == \"연료\" ? ye_x1_fuel : \"\")))))"
+    },
+    {
+      "id": "ye_a1",
+      "label": "1째 품목의 상 — 만든 양",
+      "expr": "(ye_g1 == \"우유\" ? \"우유 \" + (ye_m1_milk >= 1000 ? \"\" + floor(ye_m1_milk / 1000) + \",\" + (ye_m1_milk % 1000 < 10 ? \"00\" : (ye_m1_milk % 1000 < 100 ? \"0\" : \"\")) + (ye_m1_milk % 1000) : \"\" + ye_m1_milk) + \"병\" : (ye_g1 == \"꿀\" ? \"꿀 \" + (ye_m1_honey >= 1000 ? \"\" + floor(ye_m1_honey / 1000) + \",\" + (ye_m1_honey % 1000 < 10 ? \"00\" : (ye_m1_honey % 1000 < 100 ? \"0\" : \"\")) + (ye_m1_honey % 1000) : \"\" + ye_m1_honey) + \"병\" : (ye_g1 == \"술\" ? \"술 \" + (ye_m1_liquor >= 1000 ? \"\" + floor(ye_m1_liquor / 1000) + \",\" + (ye_m1_liquor % 1000 < 10 ? \"00\" : (ye_m1_liquor % 1000 < 100 ? \"0\" : \"\")) + (ye_m1_liquor % 1000) : \"\" + ye_m1_liquor) + \"병\" : (ye_g1 == \"식수\" ? \"식수 \" + (ye_m1_water >= 1000 ? \"\" + floor(ye_m1_water / 1000) + \",\" + (ye_m1_water % 1000 < 10 ? \"00\" : (ye_m1_water % 1000 < 100 ? \"0\" : \"\")) + (ye_m1_water % 1000) : \"\" + ye_m1_water) + \"L\" : (ye_g1 == \"연료\" ? \"연료 \" + (ye_m1_fuel >= 1000 ? \"\" + floor(ye_m1_fuel / 1000) + \",\" + (ye_m1_fuel % 1000 < 10 ? \"00\" : (ye_m1_fuel % 1000 < 100 ? \"0\" : \"\")) + (ye_m1_fuel % 1000) : \"\" + ye_m1_fuel) + \"kg\" : \"\")))))"
     },
     {
       "id": "ye_g2",
@@ -15344,14 +15344,64 @@
       "expr": "(ye_k_milk == 1 and ye_q_milk > 0 ? \"우유\" : (ye_k_honey == 1 and ye_q_honey > 0 ? \"꿀\" : (ye_k_liquor == 1 and ye_q_liquor > 0 ? \"술\" : (ye_k_water == 1 and ye_q_water > 0 ? \"식수\" : (ye_k_fuel == 1 and ye_q_fuel > 0 ? \"연료\" : \"\")))))"
     },
     {
-      "id": "ye_w2",
-      "label": "2째 상을 받는 사람",
-      "expr": "(ye_g2 == \"우유\" ? ye_w_milk : (ye_g2 == \"꿀\" ? ye_w_honey : (ye_g2 == \"술\" ? ye_w_liquor : (ye_g2 == \"식수\" ? ye_w_water : (ye_g2 == \"연료\" ? ye_w_fuel : \"\")))))"
+      "id": "ye_m2_milk",
+      "label": "우유 2째 상의 양",
+      "expr": "max((a_in and ye_w1 != \"아즈키\" ? a_y_milk : 0), (b_in and ye_w1 != \"카나타\" ? b_y_milk : 0), (c_in and ye_w1 != \"아쿠아\" ? c_y_milk : 0), (d_in and ye_w1 != \"초텐쨩\" ? d_y_milk : 0), (e_in and ye_w1 != \"슈엔\" ? e_y_milk : 0), (f_in and ye_w1 != \"푸리나\" ? f_y_milk : 0), (g_in and ye_w1 != \"반디\" ? g_y_milk : 0), (h_in and ye_w1 != \"카멜리아\" ? h_y_milk : 0), (i_in and ye_w1 != \"노엘\" ? i_y_milk : 0), (j_in and ye_w1 != \"리아무\" ? j_y_milk : 0), (k_in and ye_w1 != \"모야모\" ? k_y_milk : 0), (l_in and ye_w1 != \"아로나\" ? l_y_milk : 0), (m_in and ye_w1 != \"치에\" ? m_y_milk : 0))"
     },
     {
-      "id": "ye_p2",
-      "label": "2째 상",
-      "expr": "ye_g2 == \"\" ? \"\" : (ye_g2 == \"우유\" ? \"🥛 우유상 — \" + ye_w_milk + \"(우유 \" + (ye_m_milk >= 1000 ? \"\" + floor(ye_m_milk / 1000) + \",\" + (ye_m_milk % 1000 < 10 ? \"00\" : (ye_m_milk % 1000 < 100 ? \"0\" : \"\")) + (ye_m_milk % 1000) : \"\" + ye_m_milk) + \"병)\" : (ye_g2 == \"꿀\" ? \"🍯 꿀상 — \" + ye_w_honey + \"(꿀 \" + (ye_m_honey >= 1000 ? \"\" + floor(ye_m_honey / 1000) + \",\" + (ye_m_honey % 1000 < 10 ? \"00\" : (ye_m_honey % 1000 < 100 ? \"0\" : \"\")) + (ye_m_honey % 1000) : \"\" + ye_m_honey) + \"병)\" : (ye_g2 == \"술\" ? \"🍶 술상 — \" + ye_w_liquor + \"(술 \" + (ye_m_liquor >= 1000 ? \"\" + floor(ye_m_liquor / 1000) + \",\" + (ye_m_liquor % 1000 < 10 ? \"00\" : (ye_m_liquor % 1000 < 100 ? \"0\" : \"\")) + (ye_m_liquor % 1000) : \"\" + ye_m_liquor) + \"병)\" : (ye_g2 == \"식수\" ? \"💧 식수상 — \" + ye_w_water + \"(식수 \" + (ye_m_water >= 1000 ? \"\" + floor(ye_m_water / 1000) + \",\" + (ye_m_water % 1000 < 10 ? \"00\" : (ye_m_water % 1000 < 100 ? \"0\" : \"\")) + (ye_m_water % 1000) : \"\" + ye_m_water) + \"L)\" : (ye_g2 == \"연료\" ? \"🪵 연료상 — \" + ye_w_fuel + \"(연료 \" + (ye_m_fuel >= 1000 ? \"\" + floor(ye_m_fuel / 1000) + \",\" + (ye_m_fuel % 1000 < 10 ? \"00\" : (ye_m_fuel % 1000 < 100 ? \"0\" : \"\")) + (ye_m_fuel % 1000) : \"\" + ye_m_fuel) + \"kg)\" : \"\")))))"
+      "id": "ye_m2_honey",
+      "label": "꿀 2째 상의 양",
+      "expr": "max((a_in and ye_w1 != \"아즈키\" ? a_y_honey : 0), (b_in and ye_w1 != \"카나타\" ? b_y_honey : 0), (c_in and ye_w1 != \"아쿠아\" ? c_y_honey : 0), (d_in and ye_w1 != \"초텐쨩\" ? d_y_honey : 0), (e_in and ye_w1 != \"슈엔\" ? e_y_honey : 0), (f_in and ye_w1 != \"푸리나\" ? f_y_honey : 0), (g_in and ye_w1 != \"반디\" ? g_y_honey : 0), (h_in and ye_w1 != \"카멜리아\" ? h_y_honey : 0), (i_in and ye_w1 != \"노엘\" ? i_y_honey : 0), (j_in and ye_w1 != \"리아무\" ? j_y_honey : 0), (k_in and ye_w1 != \"모야모\" ? k_y_honey : 0), (l_in and ye_w1 != \"아로나\" ? l_y_honey : 0), (m_in and ye_w1 != \"치에\" ? m_y_honey : 0))"
+    },
+    {
+      "id": "ye_m2_liquor",
+      "label": "술 2째 상의 양",
+      "expr": "max((a_in and ye_w1 != \"아즈키\" ? a_y_liquor : 0), (b_in and ye_w1 != \"카나타\" ? b_y_liquor : 0), (c_in and ye_w1 != \"아쿠아\" ? c_y_liquor : 0), (d_in and ye_w1 != \"초텐쨩\" ? d_y_liquor : 0), (e_in and ye_w1 != \"슈엔\" ? e_y_liquor : 0), (f_in and ye_w1 != \"푸리나\" ? f_y_liquor : 0), (g_in and ye_w1 != \"반디\" ? g_y_liquor : 0), (h_in and ye_w1 != \"카멜리아\" ? h_y_liquor : 0), (i_in and ye_w1 != \"노엘\" ? i_y_liquor : 0), (j_in and ye_w1 != \"리아무\" ? j_y_liquor : 0), (k_in and ye_w1 != \"모야모\" ? k_y_liquor : 0), (l_in and ye_w1 != \"아로나\" ? l_y_liquor : 0), (m_in and ye_w1 != \"치에\" ? m_y_liquor : 0))"
+    },
+    {
+      "id": "ye_m2_water",
+      "label": "식수 2째 상의 양",
+      "expr": "max((a_in and ye_w1 != \"아즈키\" ? a_y_water : 0), (b_in and ye_w1 != \"카나타\" ? b_y_water : 0), (c_in and ye_w1 != \"아쿠아\" ? c_y_water : 0), (d_in and ye_w1 != \"초텐쨩\" ? d_y_water : 0), (e_in and ye_w1 != \"슈엔\" ? e_y_water : 0), (f_in and ye_w1 != \"푸리나\" ? f_y_water : 0), (g_in and ye_w1 != \"반디\" ? g_y_water : 0), (h_in and ye_w1 != \"카멜리아\" ? h_y_water : 0), (i_in and ye_w1 != \"노엘\" ? i_y_water : 0), (j_in and ye_w1 != \"리아무\" ? j_y_water : 0), (k_in and ye_w1 != \"모야모\" ? k_y_water : 0), (l_in and ye_w1 != \"아로나\" ? l_y_water : 0), (m_in and ye_w1 != \"치에\" ? m_y_water : 0))"
+    },
+    {
+      "id": "ye_m2_fuel",
+      "label": "연료 2째 상의 양",
+      "expr": "max((a_in and ye_w1 != \"아즈키\" ? a_y_fuel : 0), (b_in and ye_w1 != \"카나타\" ? b_y_fuel : 0), (c_in and ye_w1 != \"아쿠아\" ? c_y_fuel : 0), (d_in and ye_w1 != \"초텐쨩\" ? d_y_fuel : 0), (e_in and ye_w1 != \"슈엔\" ? e_y_fuel : 0), (f_in and ye_w1 != \"푸리나\" ? f_y_fuel : 0), (g_in and ye_w1 != \"반디\" ? g_y_fuel : 0), (h_in and ye_w1 != \"카멜리아\" ? h_y_fuel : 0), (i_in and ye_w1 != \"노엘\" ? i_y_fuel : 0), (j_in and ye_w1 != \"리아무\" ? j_y_fuel : 0), (k_in and ye_w1 != \"모야모\" ? k_y_fuel : 0), (l_in and ye_w1 != \"아로나\" ? l_y_fuel : 0), (m_in and ye_w1 != \"치에\" ? m_y_fuel : 0))"
+    },
+    {
+      "id": "ye_x2_milk",
+      "label": "우유 2째 상의 사람",
+      "expr": "(ye_m2_milk > 0 and a_in and ye_w1 != \"아즈키\" and a_y_milk == ye_m2_milk ? \"아즈키\" : (ye_m2_milk > 0 and b_in and ye_w1 != \"카나타\" and b_y_milk == ye_m2_milk ? \"카나타\" : (ye_m2_milk > 0 and c_in and ye_w1 != \"아쿠아\" and c_y_milk == ye_m2_milk ? \"아쿠아\" : (ye_m2_milk > 0 and d_in and ye_w1 != \"초텐쨩\" and d_y_milk == ye_m2_milk ? \"초텐쨩\" : (ye_m2_milk > 0 and e_in and ye_w1 != \"슈엔\" and e_y_milk == ye_m2_milk ? \"슈엔\" : (ye_m2_milk > 0 and f_in and ye_w1 != \"푸리나\" and f_y_milk == ye_m2_milk ? \"푸리나\" : (ye_m2_milk > 0 and g_in and ye_w1 != \"반디\" and g_y_milk == ye_m2_milk ? \"반디\" : (ye_m2_milk > 0 and h_in and ye_w1 != \"카멜리아\" and h_y_milk == ye_m2_milk ? \"카멜리아\" : (ye_m2_milk > 0 and i_in and ye_w1 != \"노엘\" and i_y_milk == ye_m2_milk ? \"노엘\" : (ye_m2_milk > 0 and j_in and ye_w1 != \"리아무\" and j_y_milk == ye_m2_milk ? \"리아무\" : (ye_m2_milk > 0 and k_in and ye_w1 != \"모야모\" and k_y_milk == ye_m2_milk ? \"모야모\" : (ye_m2_milk > 0 and l_in and ye_w1 != \"아로나\" and l_y_milk == ye_m2_milk ? \"아로나\" : (ye_m2_milk > 0 and m_in and ye_w1 != \"치에\" and m_y_milk == ye_m2_milk ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_x2_honey",
+      "label": "꿀 2째 상의 사람",
+      "expr": "(ye_m2_honey > 0 and a_in and ye_w1 != \"아즈키\" and a_y_honey == ye_m2_honey ? \"아즈키\" : (ye_m2_honey > 0 and b_in and ye_w1 != \"카나타\" and b_y_honey == ye_m2_honey ? \"카나타\" : (ye_m2_honey > 0 and c_in and ye_w1 != \"아쿠아\" and c_y_honey == ye_m2_honey ? \"아쿠아\" : (ye_m2_honey > 0 and d_in and ye_w1 != \"초텐쨩\" and d_y_honey == ye_m2_honey ? \"초텐쨩\" : (ye_m2_honey > 0 and e_in and ye_w1 != \"슈엔\" and e_y_honey == ye_m2_honey ? \"슈엔\" : (ye_m2_honey > 0 and f_in and ye_w1 != \"푸리나\" and f_y_honey == ye_m2_honey ? \"푸리나\" : (ye_m2_honey > 0 and g_in and ye_w1 != \"반디\" and g_y_honey == ye_m2_honey ? \"반디\" : (ye_m2_honey > 0 and h_in and ye_w1 != \"카멜리아\" and h_y_honey == ye_m2_honey ? \"카멜리아\" : (ye_m2_honey > 0 and i_in and ye_w1 != \"노엘\" and i_y_honey == ye_m2_honey ? \"노엘\" : (ye_m2_honey > 0 and j_in and ye_w1 != \"리아무\" and j_y_honey == ye_m2_honey ? \"리아무\" : (ye_m2_honey > 0 and k_in and ye_w1 != \"모야모\" and k_y_honey == ye_m2_honey ? \"모야모\" : (ye_m2_honey > 0 and l_in and ye_w1 != \"아로나\" and l_y_honey == ye_m2_honey ? \"아로나\" : (ye_m2_honey > 0 and m_in and ye_w1 != \"치에\" and m_y_honey == ye_m2_honey ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_x2_liquor",
+      "label": "술 2째 상의 사람",
+      "expr": "(ye_m2_liquor > 0 and a_in and ye_w1 != \"아즈키\" and a_y_liquor == ye_m2_liquor ? \"아즈키\" : (ye_m2_liquor > 0 and b_in and ye_w1 != \"카나타\" and b_y_liquor == ye_m2_liquor ? \"카나타\" : (ye_m2_liquor > 0 and c_in and ye_w1 != \"아쿠아\" and c_y_liquor == ye_m2_liquor ? \"아쿠아\" : (ye_m2_liquor > 0 and d_in and ye_w1 != \"초텐쨩\" and d_y_liquor == ye_m2_liquor ? \"초텐쨩\" : (ye_m2_liquor > 0 and e_in and ye_w1 != \"슈엔\" and e_y_liquor == ye_m2_liquor ? \"슈엔\" : (ye_m2_liquor > 0 and f_in and ye_w1 != \"푸리나\" and f_y_liquor == ye_m2_liquor ? \"푸리나\" : (ye_m2_liquor > 0 and g_in and ye_w1 != \"반디\" and g_y_liquor == ye_m2_liquor ? \"반디\" : (ye_m2_liquor > 0 and h_in and ye_w1 != \"카멜리아\" and h_y_liquor == ye_m2_liquor ? \"카멜리아\" : (ye_m2_liquor > 0 and i_in and ye_w1 != \"노엘\" and i_y_liquor == ye_m2_liquor ? \"노엘\" : (ye_m2_liquor > 0 and j_in and ye_w1 != \"리아무\" and j_y_liquor == ye_m2_liquor ? \"리아무\" : (ye_m2_liquor > 0 and k_in and ye_w1 != \"모야모\" and k_y_liquor == ye_m2_liquor ? \"모야모\" : (ye_m2_liquor > 0 and l_in and ye_w1 != \"아로나\" and l_y_liquor == ye_m2_liquor ? \"아로나\" : (ye_m2_liquor > 0 and m_in and ye_w1 != \"치에\" and m_y_liquor == ye_m2_liquor ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_x2_water",
+      "label": "식수 2째 상의 사람",
+      "expr": "(ye_m2_water > 0 and a_in and ye_w1 != \"아즈키\" and a_y_water == ye_m2_water ? \"아즈키\" : (ye_m2_water > 0 and b_in and ye_w1 != \"카나타\" and b_y_water == ye_m2_water ? \"카나타\" : (ye_m2_water > 0 and c_in and ye_w1 != \"아쿠아\" and c_y_water == ye_m2_water ? \"아쿠아\" : (ye_m2_water > 0 and d_in and ye_w1 != \"초텐쨩\" and d_y_water == ye_m2_water ? \"초텐쨩\" : (ye_m2_water > 0 and e_in and ye_w1 != \"슈엔\" and e_y_water == ye_m2_water ? \"슈엔\" : (ye_m2_water > 0 and f_in and ye_w1 != \"푸리나\" and f_y_water == ye_m2_water ? \"푸리나\" : (ye_m2_water > 0 and g_in and ye_w1 != \"반디\" and g_y_water == ye_m2_water ? \"반디\" : (ye_m2_water > 0 and h_in and ye_w1 != \"카멜리아\" and h_y_water == ye_m2_water ? \"카멜리아\" : (ye_m2_water > 0 and i_in and ye_w1 != \"노엘\" and i_y_water == ye_m2_water ? \"노엘\" : (ye_m2_water > 0 and j_in and ye_w1 != \"리아무\" and j_y_water == ye_m2_water ? \"리아무\" : (ye_m2_water > 0 and k_in and ye_w1 != \"모야모\" and k_y_water == ye_m2_water ? \"모야모\" : (ye_m2_water > 0 and l_in and ye_w1 != \"아로나\" and l_y_water == ye_m2_water ? \"아로나\" : (ye_m2_water > 0 and m_in and ye_w1 != \"치에\" and m_y_water == ye_m2_water ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_x2_fuel",
+      "label": "연료 2째 상의 사람",
+      "expr": "(ye_m2_fuel > 0 and a_in and ye_w1 != \"아즈키\" and a_y_fuel == ye_m2_fuel ? \"아즈키\" : (ye_m2_fuel > 0 and b_in and ye_w1 != \"카나타\" and b_y_fuel == ye_m2_fuel ? \"카나타\" : (ye_m2_fuel > 0 and c_in and ye_w1 != \"아쿠아\" and c_y_fuel == ye_m2_fuel ? \"아쿠아\" : (ye_m2_fuel > 0 and d_in and ye_w1 != \"초텐쨩\" and d_y_fuel == ye_m2_fuel ? \"초텐쨩\" : (ye_m2_fuel > 0 and e_in and ye_w1 != \"슈엔\" and e_y_fuel == ye_m2_fuel ? \"슈엔\" : (ye_m2_fuel > 0 and f_in and ye_w1 != \"푸리나\" and f_y_fuel == ye_m2_fuel ? \"푸리나\" : (ye_m2_fuel > 0 and g_in and ye_w1 != \"반디\" and g_y_fuel == ye_m2_fuel ? \"반디\" : (ye_m2_fuel > 0 and h_in and ye_w1 != \"카멜리아\" and h_y_fuel == ye_m2_fuel ? \"카멜리아\" : (ye_m2_fuel > 0 and i_in and ye_w1 != \"노엘\" and i_y_fuel == ye_m2_fuel ? \"노엘\" : (ye_m2_fuel > 0 and j_in and ye_w1 != \"리아무\" and j_y_fuel == ye_m2_fuel ? \"리아무\" : (ye_m2_fuel > 0 and k_in and ye_w1 != \"모야모\" and k_y_fuel == ye_m2_fuel ? \"모야모\" : (ye_m2_fuel > 0 and l_in and ye_w1 != \"아로나\" and l_y_fuel == ye_m2_fuel ? \"아로나\" : (ye_m2_fuel > 0 and m_in and ye_w1 != \"치에\" and m_y_fuel == ye_m2_fuel ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_w2",
+      "label": "2째 품목의 상을 받는 사람",
+      "expr": "(ye_g2 == \"우유\" ? ye_x2_milk : (ye_g2 == \"꿀\" ? ye_x2_honey : (ye_g2 == \"술\" ? ye_x2_liquor : (ye_g2 == \"식수\" ? ye_x2_water : (ye_g2 == \"연료\" ? ye_x2_fuel : \"\")))))"
+    },
+    {
+      "id": "ye_a2",
+      "label": "2째 품목의 상 — 만든 양",
+      "expr": "(ye_g2 == \"우유\" ? \"우유 \" + (ye_m2_milk >= 1000 ? \"\" + floor(ye_m2_milk / 1000) + \",\" + (ye_m2_milk % 1000 < 10 ? \"00\" : (ye_m2_milk % 1000 < 100 ? \"0\" : \"\")) + (ye_m2_milk % 1000) : \"\" + ye_m2_milk) + \"병\" : (ye_g2 == \"꿀\" ? \"꿀 \" + (ye_m2_honey >= 1000 ? \"\" + floor(ye_m2_honey / 1000) + \",\" + (ye_m2_honey % 1000 < 10 ? \"00\" : (ye_m2_honey % 1000 < 100 ? \"0\" : \"\")) + (ye_m2_honey % 1000) : \"\" + ye_m2_honey) + \"병\" : (ye_g2 == \"술\" ? \"술 \" + (ye_m2_liquor >= 1000 ? \"\" + floor(ye_m2_liquor / 1000) + \",\" + (ye_m2_liquor % 1000 < 10 ? \"00\" : (ye_m2_liquor % 1000 < 100 ? \"0\" : \"\")) + (ye_m2_liquor % 1000) : \"\" + ye_m2_liquor) + \"병\" : (ye_g2 == \"식수\" ? \"식수 \" + (ye_m2_water >= 1000 ? \"\" + floor(ye_m2_water / 1000) + \",\" + (ye_m2_water % 1000 < 10 ? \"00\" : (ye_m2_water % 1000 < 100 ? \"0\" : \"\")) + (ye_m2_water % 1000) : \"\" + ye_m2_water) + \"L\" : (ye_g2 == \"연료\" ? \"연료 \" + (ye_m2_fuel >= 1000 ? \"\" + floor(ye_m2_fuel / 1000) + \",\" + (ye_m2_fuel % 1000 < 10 ? \"00\" : (ye_m2_fuel % 1000 < 100 ? \"0\" : \"\")) + (ye_m2_fuel % 1000) : \"\" + ye_m2_fuel) + \"kg\" : \"\")))))"
     },
     {
       "id": "ye_g3",
@@ -15359,14 +15409,139 @@
       "expr": "(ye_k_milk == 2 and ye_q_milk > 0 ? \"우유\" : (ye_k_honey == 2 and ye_q_honey > 0 ? \"꿀\" : (ye_k_liquor == 2 and ye_q_liquor > 0 ? \"술\" : (ye_k_water == 2 and ye_q_water > 0 ? \"식수\" : (ye_k_fuel == 2 and ye_q_fuel > 0 ? \"연료\" : \"\")))))"
     },
     {
-      "id": "ye_w3",
-      "label": "3째 상을 받는 사람",
-      "expr": "(ye_g3 == \"우유\" ? ye_w_milk : (ye_g3 == \"꿀\" ? ye_w_honey : (ye_g3 == \"술\" ? ye_w_liquor : (ye_g3 == \"식수\" ? ye_w_water : (ye_g3 == \"연료\" ? ye_w_fuel : \"\")))))"
+      "id": "ye_m3_milk",
+      "label": "우유 3째 상의 양",
+      "expr": "max((a_in and ye_w1 != \"아즈키\" and ye_w2 != \"아즈키\" ? a_y_milk : 0), (b_in and ye_w1 != \"카나타\" and ye_w2 != \"카나타\" ? b_y_milk : 0), (c_in and ye_w1 != \"아쿠아\" and ye_w2 != \"아쿠아\" ? c_y_milk : 0), (d_in and ye_w1 != \"초텐쨩\" and ye_w2 != \"초텐쨩\" ? d_y_milk : 0), (e_in and ye_w1 != \"슈엔\" and ye_w2 != \"슈엔\" ? e_y_milk : 0), (f_in and ye_w1 != \"푸리나\" and ye_w2 != \"푸리나\" ? f_y_milk : 0), (g_in and ye_w1 != \"반디\" and ye_w2 != \"반디\" ? g_y_milk : 0), (h_in and ye_w1 != \"카멜리아\" and ye_w2 != \"카멜리아\" ? h_y_milk : 0), (i_in and ye_w1 != \"노엘\" and ye_w2 != \"노엘\" ? i_y_milk : 0), (j_in and ye_w1 != \"리아무\" and ye_w2 != \"리아무\" ? j_y_milk : 0), (k_in and ye_w1 != \"모야모\" and ye_w2 != \"모야모\" ? k_y_milk : 0), (l_in and ye_w1 != \"아로나\" and ye_w2 != \"아로나\" ? l_y_milk : 0), (m_in and ye_w1 != \"치에\" and ye_w2 != \"치에\" ? m_y_milk : 0))"
     },
     {
-      "id": "ye_p3",
-      "label": "3째 상",
-      "expr": "ye_g3 == \"\" ? \"\" : (ye_g3 == \"우유\" ? \"🥛 우유상 — \" + ye_w_milk + \"(우유 \" + (ye_m_milk >= 1000 ? \"\" + floor(ye_m_milk / 1000) + \",\" + (ye_m_milk % 1000 < 10 ? \"00\" : (ye_m_milk % 1000 < 100 ? \"0\" : \"\")) + (ye_m_milk % 1000) : \"\" + ye_m_milk) + \"병)\" : (ye_g3 == \"꿀\" ? \"🍯 꿀상 — \" + ye_w_honey + \"(꿀 \" + (ye_m_honey >= 1000 ? \"\" + floor(ye_m_honey / 1000) + \",\" + (ye_m_honey % 1000 < 10 ? \"00\" : (ye_m_honey % 1000 < 100 ? \"0\" : \"\")) + (ye_m_honey % 1000) : \"\" + ye_m_honey) + \"병)\" : (ye_g3 == \"술\" ? \"🍶 술상 — \" + ye_w_liquor + \"(술 \" + (ye_m_liquor >= 1000 ? \"\" + floor(ye_m_liquor / 1000) + \",\" + (ye_m_liquor % 1000 < 10 ? \"00\" : (ye_m_liquor % 1000 < 100 ? \"0\" : \"\")) + (ye_m_liquor % 1000) : \"\" + ye_m_liquor) + \"병)\" : (ye_g3 == \"식수\" ? \"💧 식수상 — \" + ye_w_water + \"(식수 \" + (ye_m_water >= 1000 ? \"\" + floor(ye_m_water / 1000) + \",\" + (ye_m_water % 1000 < 10 ? \"00\" : (ye_m_water % 1000 < 100 ? \"0\" : \"\")) + (ye_m_water % 1000) : \"\" + ye_m_water) + \"L)\" : (ye_g3 == \"연료\" ? \"🪵 연료상 — \" + ye_w_fuel + \"(연료 \" + (ye_m_fuel >= 1000 ? \"\" + floor(ye_m_fuel / 1000) + \",\" + (ye_m_fuel % 1000 < 10 ? \"00\" : (ye_m_fuel % 1000 < 100 ? \"0\" : \"\")) + (ye_m_fuel % 1000) : \"\" + ye_m_fuel) + \"kg)\" : \"\")))))"
+      "id": "ye_m3_honey",
+      "label": "꿀 3째 상의 양",
+      "expr": "max((a_in and ye_w1 != \"아즈키\" and ye_w2 != \"아즈키\" ? a_y_honey : 0), (b_in and ye_w1 != \"카나타\" and ye_w2 != \"카나타\" ? b_y_honey : 0), (c_in and ye_w1 != \"아쿠아\" and ye_w2 != \"아쿠아\" ? c_y_honey : 0), (d_in and ye_w1 != \"초텐쨩\" and ye_w2 != \"초텐쨩\" ? d_y_honey : 0), (e_in and ye_w1 != \"슈엔\" and ye_w2 != \"슈엔\" ? e_y_honey : 0), (f_in and ye_w1 != \"푸리나\" and ye_w2 != \"푸리나\" ? f_y_honey : 0), (g_in and ye_w1 != \"반디\" and ye_w2 != \"반디\" ? g_y_honey : 0), (h_in and ye_w1 != \"카멜리아\" and ye_w2 != \"카멜리아\" ? h_y_honey : 0), (i_in and ye_w1 != \"노엘\" and ye_w2 != \"노엘\" ? i_y_honey : 0), (j_in and ye_w1 != \"리아무\" and ye_w2 != \"리아무\" ? j_y_honey : 0), (k_in and ye_w1 != \"모야모\" and ye_w2 != \"모야모\" ? k_y_honey : 0), (l_in and ye_w1 != \"아로나\" and ye_w2 != \"아로나\" ? l_y_honey : 0), (m_in and ye_w1 != \"치에\" and ye_w2 != \"치에\" ? m_y_honey : 0))"
+    },
+    {
+      "id": "ye_m3_liquor",
+      "label": "술 3째 상의 양",
+      "expr": "max((a_in and ye_w1 != \"아즈키\" and ye_w2 != \"아즈키\" ? a_y_liquor : 0), (b_in and ye_w1 != \"카나타\" and ye_w2 != \"카나타\" ? b_y_liquor : 0), (c_in and ye_w1 != \"아쿠아\" and ye_w2 != \"아쿠아\" ? c_y_liquor : 0), (d_in and ye_w1 != \"초텐쨩\" and ye_w2 != \"초텐쨩\" ? d_y_liquor : 0), (e_in and ye_w1 != \"슈엔\" and ye_w2 != \"슈엔\" ? e_y_liquor : 0), (f_in and ye_w1 != \"푸리나\" and ye_w2 != \"푸리나\" ? f_y_liquor : 0), (g_in and ye_w1 != \"반디\" and ye_w2 != \"반디\" ? g_y_liquor : 0), (h_in and ye_w1 != \"카멜리아\" and ye_w2 != \"카멜리아\" ? h_y_liquor : 0), (i_in and ye_w1 != \"노엘\" and ye_w2 != \"노엘\" ? i_y_liquor : 0), (j_in and ye_w1 != \"리아무\" and ye_w2 != \"리아무\" ? j_y_liquor : 0), (k_in and ye_w1 != \"모야모\" and ye_w2 != \"모야모\" ? k_y_liquor : 0), (l_in and ye_w1 != \"아로나\" and ye_w2 != \"아로나\" ? l_y_liquor : 0), (m_in and ye_w1 != \"치에\" and ye_w2 != \"치에\" ? m_y_liquor : 0))"
+    },
+    {
+      "id": "ye_m3_water",
+      "label": "식수 3째 상의 양",
+      "expr": "max((a_in and ye_w1 != \"아즈키\" and ye_w2 != \"아즈키\" ? a_y_water : 0), (b_in and ye_w1 != \"카나타\" and ye_w2 != \"카나타\" ? b_y_water : 0), (c_in and ye_w1 != \"아쿠아\" and ye_w2 != \"아쿠아\" ? c_y_water : 0), (d_in and ye_w1 != \"초텐쨩\" and ye_w2 != \"초텐쨩\" ? d_y_water : 0), (e_in and ye_w1 != \"슈엔\" and ye_w2 != \"슈엔\" ? e_y_water : 0), (f_in and ye_w1 != \"푸리나\" and ye_w2 != \"푸리나\" ? f_y_water : 0), (g_in and ye_w1 != \"반디\" and ye_w2 != \"반디\" ? g_y_water : 0), (h_in and ye_w1 != \"카멜리아\" and ye_w2 != \"카멜리아\" ? h_y_water : 0), (i_in and ye_w1 != \"노엘\" and ye_w2 != \"노엘\" ? i_y_water : 0), (j_in and ye_w1 != \"리아무\" and ye_w2 != \"리아무\" ? j_y_water : 0), (k_in and ye_w1 != \"모야모\" and ye_w2 != \"모야모\" ? k_y_water : 0), (l_in and ye_w1 != \"아로나\" and ye_w2 != \"아로나\" ? l_y_water : 0), (m_in and ye_w1 != \"치에\" and ye_w2 != \"치에\" ? m_y_water : 0))"
+    },
+    {
+      "id": "ye_m3_fuel",
+      "label": "연료 3째 상의 양",
+      "expr": "max((a_in and ye_w1 != \"아즈키\" and ye_w2 != \"아즈키\" ? a_y_fuel : 0), (b_in and ye_w1 != \"카나타\" and ye_w2 != \"카나타\" ? b_y_fuel : 0), (c_in and ye_w1 != \"아쿠아\" and ye_w2 != \"아쿠아\" ? c_y_fuel : 0), (d_in and ye_w1 != \"초텐쨩\" and ye_w2 != \"초텐쨩\" ? d_y_fuel : 0), (e_in and ye_w1 != \"슈엔\" and ye_w2 != \"슈엔\" ? e_y_fuel : 0), (f_in and ye_w1 != \"푸리나\" and ye_w2 != \"푸리나\" ? f_y_fuel : 0), (g_in and ye_w1 != \"반디\" and ye_w2 != \"반디\" ? g_y_fuel : 0), (h_in and ye_w1 != \"카멜리아\" and ye_w2 != \"카멜리아\" ? h_y_fuel : 0), (i_in and ye_w1 != \"노엘\" and ye_w2 != \"노엘\" ? i_y_fuel : 0), (j_in and ye_w1 != \"리아무\" and ye_w2 != \"리아무\" ? j_y_fuel : 0), (k_in and ye_w1 != \"모야모\" and ye_w2 != \"모야모\" ? k_y_fuel : 0), (l_in and ye_w1 != \"아로나\" and ye_w2 != \"아로나\" ? l_y_fuel : 0), (m_in and ye_w1 != \"치에\" and ye_w2 != \"치에\" ? m_y_fuel : 0))"
+    },
+    {
+      "id": "ye_x3_milk",
+      "label": "우유 3째 상의 사람",
+      "expr": "(ye_m3_milk > 0 and a_in and ye_w1 != \"아즈키\" and ye_w2 != \"아즈키\" and a_y_milk == ye_m3_milk ? \"아즈키\" : (ye_m3_milk > 0 and b_in and ye_w1 != \"카나타\" and ye_w2 != \"카나타\" and b_y_milk == ye_m3_milk ? \"카나타\" : (ye_m3_milk > 0 and c_in and ye_w1 != \"아쿠아\" and ye_w2 != \"아쿠아\" and c_y_milk == ye_m3_milk ? \"아쿠아\" : (ye_m3_milk > 0 and d_in and ye_w1 != \"초텐쨩\" and ye_w2 != \"초텐쨩\" and d_y_milk == ye_m3_milk ? \"초텐쨩\" : (ye_m3_milk > 0 and e_in and ye_w1 != \"슈엔\" and ye_w2 != \"슈엔\" and e_y_milk == ye_m3_milk ? \"슈엔\" : (ye_m3_milk > 0 and f_in and ye_w1 != \"푸리나\" and ye_w2 != \"푸리나\" and f_y_milk == ye_m3_milk ? \"푸리나\" : (ye_m3_milk > 0 and g_in and ye_w1 != \"반디\" and ye_w2 != \"반디\" and g_y_milk == ye_m3_milk ? \"반디\" : (ye_m3_milk > 0 and h_in and ye_w1 != \"카멜리아\" and ye_w2 != \"카멜리아\" and h_y_milk == ye_m3_milk ? \"카멜리아\" : (ye_m3_milk > 0 and i_in and ye_w1 != \"노엘\" and ye_w2 != \"노엘\" and i_y_milk == ye_m3_milk ? \"노엘\" : (ye_m3_milk > 0 and j_in and ye_w1 != \"리아무\" and ye_w2 != \"리아무\" and j_y_milk == ye_m3_milk ? \"리아무\" : (ye_m3_milk > 0 and k_in and ye_w1 != \"모야모\" and ye_w2 != \"모야모\" and k_y_milk == ye_m3_milk ? \"모야모\" : (ye_m3_milk > 0 and l_in and ye_w1 != \"아로나\" and ye_w2 != \"아로나\" and l_y_milk == ye_m3_milk ? \"아로나\" : (ye_m3_milk > 0 and m_in and ye_w1 != \"치에\" and ye_w2 != \"치에\" and m_y_milk == ye_m3_milk ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_x3_honey",
+      "label": "꿀 3째 상의 사람",
+      "expr": "(ye_m3_honey > 0 and a_in and ye_w1 != \"아즈키\" and ye_w2 != \"아즈키\" and a_y_honey == ye_m3_honey ? \"아즈키\" : (ye_m3_honey > 0 and b_in and ye_w1 != \"카나타\" and ye_w2 != \"카나타\" and b_y_honey == ye_m3_honey ? \"카나타\" : (ye_m3_honey > 0 and c_in and ye_w1 != \"아쿠아\" and ye_w2 != \"아쿠아\" and c_y_honey == ye_m3_honey ? \"아쿠아\" : (ye_m3_honey > 0 and d_in and ye_w1 != \"초텐쨩\" and ye_w2 != \"초텐쨩\" and d_y_honey == ye_m3_honey ? \"초텐쨩\" : (ye_m3_honey > 0 and e_in and ye_w1 != \"슈엔\" and ye_w2 != \"슈엔\" and e_y_honey == ye_m3_honey ? \"슈엔\" : (ye_m3_honey > 0 and f_in and ye_w1 != \"푸리나\" and ye_w2 != \"푸리나\" and f_y_honey == ye_m3_honey ? \"푸리나\" : (ye_m3_honey > 0 and g_in and ye_w1 != \"반디\" and ye_w2 != \"반디\" and g_y_honey == ye_m3_honey ? \"반디\" : (ye_m3_honey > 0 and h_in and ye_w1 != \"카멜리아\" and ye_w2 != \"카멜리아\" and h_y_honey == ye_m3_honey ? \"카멜리아\" : (ye_m3_honey > 0 and i_in and ye_w1 != \"노엘\" and ye_w2 != \"노엘\" and i_y_honey == ye_m3_honey ? \"노엘\" : (ye_m3_honey > 0 and j_in and ye_w1 != \"리아무\" and ye_w2 != \"리아무\" and j_y_honey == ye_m3_honey ? \"리아무\" : (ye_m3_honey > 0 and k_in and ye_w1 != \"모야모\" and ye_w2 != \"모야모\" and k_y_honey == ye_m3_honey ? \"모야모\" : (ye_m3_honey > 0 and l_in and ye_w1 != \"아로나\" and ye_w2 != \"아로나\" and l_y_honey == ye_m3_honey ? \"아로나\" : (ye_m3_honey > 0 and m_in and ye_w1 != \"치에\" and ye_w2 != \"치에\" and m_y_honey == ye_m3_honey ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_x3_liquor",
+      "label": "술 3째 상의 사람",
+      "expr": "(ye_m3_liquor > 0 and a_in and ye_w1 != \"아즈키\" and ye_w2 != \"아즈키\" and a_y_liquor == ye_m3_liquor ? \"아즈키\" : (ye_m3_liquor > 0 and b_in and ye_w1 != \"카나타\" and ye_w2 != \"카나타\" and b_y_liquor == ye_m3_liquor ? \"카나타\" : (ye_m3_liquor > 0 and c_in and ye_w1 != \"아쿠아\" and ye_w2 != \"아쿠아\" and c_y_liquor == ye_m3_liquor ? \"아쿠아\" : (ye_m3_liquor > 0 and d_in and ye_w1 != \"초텐쨩\" and ye_w2 != \"초텐쨩\" and d_y_liquor == ye_m3_liquor ? \"초텐쨩\" : (ye_m3_liquor > 0 and e_in and ye_w1 != \"슈엔\" and ye_w2 != \"슈엔\" and e_y_liquor == ye_m3_liquor ? \"슈엔\" : (ye_m3_liquor > 0 and f_in and ye_w1 != \"푸리나\" and ye_w2 != \"푸리나\" and f_y_liquor == ye_m3_liquor ? \"푸리나\" : (ye_m3_liquor > 0 and g_in and ye_w1 != \"반디\" and ye_w2 != \"반디\" and g_y_liquor == ye_m3_liquor ? \"반디\" : (ye_m3_liquor > 0 and h_in and ye_w1 != \"카멜리아\" and ye_w2 != \"카멜리아\" and h_y_liquor == ye_m3_liquor ? \"카멜리아\" : (ye_m3_liquor > 0 and i_in and ye_w1 != \"노엘\" and ye_w2 != \"노엘\" and i_y_liquor == ye_m3_liquor ? \"노엘\" : (ye_m3_liquor > 0 and j_in and ye_w1 != \"리아무\" and ye_w2 != \"리아무\" and j_y_liquor == ye_m3_liquor ? \"리아무\" : (ye_m3_liquor > 0 and k_in and ye_w1 != \"모야모\" and ye_w2 != \"모야모\" and k_y_liquor == ye_m3_liquor ? \"모야모\" : (ye_m3_liquor > 0 and l_in and ye_w1 != \"아로나\" and ye_w2 != \"아로나\" and l_y_liquor == ye_m3_liquor ? \"아로나\" : (ye_m3_liquor > 0 and m_in and ye_w1 != \"치에\" and ye_w2 != \"치에\" and m_y_liquor == ye_m3_liquor ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_x3_water",
+      "label": "식수 3째 상의 사람",
+      "expr": "(ye_m3_water > 0 and a_in and ye_w1 != \"아즈키\" and ye_w2 != \"아즈키\" and a_y_water == ye_m3_water ? \"아즈키\" : (ye_m3_water > 0 and b_in and ye_w1 != \"카나타\" and ye_w2 != \"카나타\" and b_y_water == ye_m3_water ? \"카나타\" : (ye_m3_water > 0 and c_in and ye_w1 != \"아쿠아\" and ye_w2 != \"아쿠아\" and c_y_water == ye_m3_water ? \"아쿠아\" : (ye_m3_water > 0 and d_in and ye_w1 != \"초텐쨩\" and ye_w2 != \"초텐쨩\" and d_y_water == ye_m3_water ? \"초텐쨩\" : (ye_m3_water > 0 and e_in and ye_w1 != \"슈엔\" and ye_w2 != \"슈엔\" and e_y_water == ye_m3_water ? \"슈엔\" : (ye_m3_water > 0 and f_in and ye_w1 != \"푸리나\" and ye_w2 != \"푸리나\" and f_y_water == ye_m3_water ? \"푸리나\" : (ye_m3_water > 0 and g_in and ye_w1 != \"반디\" and ye_w2 != \"반디\" and g_y_water == ye_m3_water ? \"반디\" : (ye_m3_water > 0 and h_in and ye_w1 != \"카멜리아\" and ye_w2 != \"카멜리아\" and h_y_water == ye_m3_water ? \"카멜리아\" : (ye_m3_water > 0 and i_in and ye_w1 != \"노엘\" and ye_w2 != \"노엘\" and i_y_water == ye_m3_water ? \"노엘\" : (ye_m3_water > 0 and j_in and ye_w1 != \"리아무\" and ye_w2 != \"리아무\" and j_y_water == ye_m3_water ? \"리아무\" : (ye_m3_water > 0 and k_in and ye_w1 != \"모야모\" and ye_w2 != \"모야모\" and k_y_water == ye_m3_water ? \"모야모\" : (ye_m3_water > 0 and l_in and ye_w1 != \"아로나\" and ye_w2 != \"아로나\" and l_y_water == ye_m3_water ? \"아로나\" : (ye_m3_water > 0 and m_in and ye_w1 != \"치에\" and ye_w2 != \"치에\" and m_y_water == ye_m3_water ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_x3_fuel",
+      "label": "연료 3째 상의 사람",
+      "expr": "(ye_m3_fuel > 0 and a_in and ye_w1 != \"아즈키\" and ye_w2 != \"아즈키\" and a_y_fuel == ye_m3_fuel ? \"아즈키\" : (ye_m3_fuel > 0 and b_in and ye_w1 != \"카나타\" and ye_w2 != \"카나타\" and b_y_fuel == ye_m3_fuel ? \"카나타\" : (ye_m3_fuel > 0 and c_in and ye_w1 != \"아쿠아\" and ye_w2 != \"아쿠아\" and c_y_fuel == ye_m3_fuel ? \"아쿠아\" : (ye_m3_fuel > 0 and d_in and ye_w1 != \"초텐쨩\" and ye_w2 != \"초텐쨩\" and d_y_fuel == ye_m3_fuel ? \"초텐쨩\" : (ye_m3_fuel > 0 and e_in and ye_w1 != \"슈엔\" and ye_w2 != \"슈엔\" and e_y_fuel == ye_m3_fuel ? \"슈엔\" : (ye_m3_fuel > 0 and f_in and ye_w1 != \"푸리나\" and ye_w2 != \"푸리나\" and f_y_fuel == ye_m3_fuel ? \"푸리나\" : (ye_m3_fuel > 0 and g_in and ye_w1 != \"반디\" and ye_w2 != \"반디\" and g_y_fuel == ye_m3_fuel ? \"반디\" : (ye_m3_fuel > 0 and h_in and ye_w1 != \"카멜리아\" and ye_w2 != \"카멜리아\" and h_y_fuel == ye_m3_fuel ? \"카멜리아\" : (ye_m3_fuel > 0 and i_in and ye_w1 != \"노엘\" and ye_w2 != \"노엘\" and i_y_fuel == ye_m3_fuel ? \"노엘\" : (ye_m3_fuel > 0 and j_in and ye_w1 != \"리아무\" and ye_w2 != \"리아무\" and j_y_fuel == ye_m3_fuel ? \"리아무\" : (ye_m3_fuel > 0 and k_in and ye_w1 != \"모야모\" and ye_w2 != \"모야모\" and k_y_fuel == ye_m3_fuel ? \"모야모\" : (ye_m3_fuel > 0 and l_in and ye_w1 != \"아로나\" and ye_w2 != \"아로나\" and l_y_fuel == ye_m3_fuel ? \"아로나\" : (ye_m3_fuel > 0 and m_in and ye_w1 != \"치에\" and ye_w2 != \"치에\" and m_y_fuel == ye_m3_fuel ? \"치에\" : \"\")))))))))))))"
+    },
+    {
+      "id": "ye_w3",
+      "label": "3째 품목의 상을 받는 사람",
+      "expr": "(ye_g3 == \"우유\" ? ye_x3_milk : (ye_g3 == \"꿀\" ? ye_x3_honey : (ye_g3 == \"술\" ? ye_x3_liquor : (ye_g3 == \"식수\" ? ye_x3_water : (ye_g3 == \"연료\" ? ye_x3_fuel : \"\")))))"
+    },
+    {
+      "id": "ye_a3",
+      "label": "3째 품목의 상 — 만든 양",
+      "expr": "(ye_g3 == \"우유\" ? \"우유 \" + (ye_m3_milk >= 1000 ? \"\" + floor(ye_m3_milk / 1000) + \",\" + (ye_m3_milk % 1000 < 10 ? \"00\" : (ye_m3_milk % 1000 < 100 ? \"0\" : \"\")) + (ye_m3_milk % 1000) : \"\" + ye_m3_milk) + \"병\" : (ye_g3 == \"꿀\" ? \"꿀 \" + (ye_m3_honey >= 1000 ? \"\" + floor(ye_m3_honey / 1000) + \",\" + (ye_m3_honey % 1000 < 10 ? \"00\" : (ye_m3_honey % 1000 < 100 ? \"0\" : \"\")) + (ye_m3_honey % 1000) : \"\" + ye_m3_honey) + \"병\" : (ye_g3 == \"술\" ? \"술 \" + (ye_m3_liquor >= 1000 ? \"\" + floor(ye_m3_liquor / 1000) + \",\" + (ye_m3_liquor % 1000 < 10 ? \"00\" : (ye_m3_liquor % 1000 < 100 ? \"0\" : \"\")) + (ye_m3_liquor % 1000) : \"\" + ye_m3_liquor) + \"병\" : (ye_g3 == \"식수\" ? \"식수 \" + (ye_m3_water >= 1000 ? \"\" + floor(ye_m3_water / 1000) + \",\" + (ye_m3_water % 1000 < 10 ? \"00\" : (ye_m3_water % 1000 < 100 ? \"0\" : \"\")) + (ye_m3_water % 1000) : \"\" + ye_m3_water) + \"L\" : (ye_g3 == \"연료\" ? \"연료 \" + (ye_m3_fuel >= 1000 ? \"\" + floor(ye_m3_fuel / 1000) + \",\" + (ye_m3_fuel % 1000 < 10 ? \"00\" : (ye_m3_fuel % 1000 < 100 ? \"0\" : \"\")) + (ye_m3_fuel % 1000) : \"\" + ye_m3_fuel) + \"kg\" : \"\")))))"
+    },
+    {
+      "id": "ye_top",
+      "label": "가장 많이 만든 품목",
+      "expr": "ye_g1 + (ye_g2 != \"\" ? \" · \" + ye_g2 : \"\") + (ye_g3 != \"\" ? \" · \" + ye_g3 : \"\")"
+    },
+    {
+      "id": "ye_o3",
+      "label": "셋째 품목의 상의 등수",
+      "expr": "ye_w2 != \"\" ? 3 : 2"
+    },
+    {
+      "id": "ye_r_a",
+      "label": "아즈키의 등수",
+      "expr": "ye_w1 == \"아즈키\" ? 1 : (ye_w2 == \"아즈키\" ? 2 : (ye_w3 == \"아즈키\" ? ye_o3 : 0))"
+    },
+    {
+      "id": "ye_r_b",
+      "label": "카나타의 등수",
+      "expr": "ye_w1 == \"카나타\" ? 1 : (ye_w2 == \"카나타\" ? 2 : (ye_w3 == \"카나타\" ? ye_o3 : 0))"
+    },
+    {
+      "id": "ye_r_c",
+      "label": "아쿠아의 등수",
+      "expr": "ye_w1 == \"아쿠아\" ? 1 : (ye_w2 == \"아쿠아\" ? 2 : (ye_w3 == \"아쿠아\" ? ye_o3 : 0))"
+    },
+    {
+      "id": "ye_r_d",
+      "label": "초텐쨩의 등수",
+      "expr": "ye_w1 == \"초텐쨩\" ? 1 : (ye_w2 == \"초텐쨩\" ? 2 : (ye_w3 == \"초텐쨩\" ? ye_o3 : 0))"
+    },
+    {
+      "id": "ye_r_e",
+      "label": "슈엔의 등수",
+      "expr": "ye_w1 == \"슈엔\" ? 1 : (ye_w2 == \"슈엔\" ? 2 : (ye_w3 == \"슈엔\" ? ye_o3 : 0))"
+    },
+    {
+      "id": "ye_r_f",
+      "label": "푸리나의 등수",
+      "expr": "ye_w1 == \"푸리나\" ? 1 : (ye_w2 == \"푸리나\" ? 2 : (ye_w3 == \"푸리나\" ? ye_o3 : 0))"
+    },
+    {
+      "id": "ye_r_g",
+      "label": "반디의 등수",
+      "expr": "ye_w1 == \"반디\" ? 1 : (ye_w2 == \"반디\" ? 2 : (ye_w3 == \"반디\" ? ye_o3 : 0))"
+    },
+    {
+      "id": "ye_r_h",
+      "label": "카멜리아의 등수",
+      "expr": "ye_w1 == \"카멜리아\" ? 1 : (ye_w2 == \"카멜리아\" ? 2 : (ye_w3 == \"카멜리아\" ? ye_o3 : 0))"
+    },
+    {
+      "id": "ye_r_i",
+      "label": "노엘의 등수",
+      "expr": "ye_w1 == \"노엘\" ? 1 : (ye_w2 == \"노엘\" ? 2 : (ye_w3 == \"노엘\" ? ye_o3 : 0))"
+    },
+    {
+      "id": "ye_r_j",
+      "label": "리아무의 등수",
+      "expr": "ye_w1 == \"리아무\" ? 1 : (ye_w2 == \"리아무\" ? 2 : (ye_w3 == \"리아무\" ? ye_o3 : 0))"
+    },
+    {
+      "id": "ye_r_k",
+      "label": "모야모의 등수",
+      "expr": "ye_w1 == \"모야모\" ? 1 : (ye_w2 == \"모야모\" ? 2 : (ye_w3 == \"모야모\" ? ye_o3 : 0))"
+    },
+    {
+      "id": "ye_r_l",
+      "label": "아로나의 등수",
+      "expr": "ye_w1 == \"아로나\" ? 1 : (ye_w2 == \"아로나\" ? 2 : (ye_w3 == \"아로나\" ? ye_o3 : 0))"
+    },
+    {
+      "id": "ye_r_m",
+      "label": "치에의 등수",
+      "expr": "ye_w1 == \"치에\" ? 1 : (ye_w2 == \"치에\" ? 2 : (ye_w3 == \"치에\" ? ye_o3 : 0))"
     },
     {
       "id": "ye_fall",
@@ -15379,109 +15554,24 @@
       "expr": "(ye_fall > 0 and (a_in ? a_y_down : 0) == ye_fall ? \"아즈키\" : (ye_fall > 0 and (b_in ? b_y_down : 0) == ye_fall ? \"카나타\" : (ye_fall > 0 and (c_in ? c_y_down : 0) == ye_fall ? \"아쿠아\" : (ye_fall > 0 and (d_in ? d_y_down : 0) == ye_fall ? \"초텐쨩\" : (ye_fall > 0 and (e_in ? e_y_down : 0) == ye_fall ? \"슈엔\" : (ye_fall > 0 and (f_in ? f_y_down : 0) == ye_fall ? \"푸리나\" : (ye_fall > 0 and (g_in ? g_y_down : 0) == ye_fall ? \"반디\" : (ye_fall > 0 and (h_in ? h_y_down : 0) == ye_fall ? \"카멜리아\" : (ye_fall > 0 and (i_in ? i_y_down : 0) == ye_fall ? \"노엘\" : (ye_fall > 0 and (j_in ? j_y_down : 0) == ye_fall ? \"리아무\" : (ye_fall > 0 and (k_in ? k_y_down : 0) == ye_fall ? \"모야모\" : (ye_fall > 0 and (l_in ? l_y_down : 0) == ye_fall ? \"아로나\" : (ye_fall > 0 and (m_in ? m_y_down : 0) == ye_fall ? \"치에\" : \"\")))))))))))))"
     },
     {
-      "id": "ye_pj",
-      "label": "농담 상",
-      "expr": "ye_fw != \"\" ? \"💫 꽈당상 — \" + ye_fw + \"(올해 \" + ye_fall + \"번 쓰러졌다)\" : \"💫 무사고상 — 식구 모두(올해 아무도 쓰러지지 않았다)\""
-    },
-    {
-      "id": "ye_c_a",
-      "label": "아즈키의 품목 상",
-      "expr": "(ye_w1 == \"아즈키\" ? 1 : 0) + (ye_w2 == \"아즈키\" ? 1 : 0) + (ye_w3 == \"아즈키\" ? 1 : 0)"
-    },
-    {
-      "id": "ye_c_b",
-      "label": "카나타의 품목 상",
-      "expr": "(ye_w1 == \"카나타\" ? 1 : 0) + (ye_w2 == \"카나타\" ? 1 : 0) + (ye_w3 == \"카나타\" ? 1 : 0)"
-    },
-    {
-      "id": "ye_c_c",
-      "label": "아쿠아의 품목 상",
-      "expr": "(ye_w1 == \"아쿠아\" ? 1 : 0) + (ye_w2 == \"아쿠아\" ? 1 : 0) + (ye_w3 == \"아쿠아\" ? 1 : 0)"
-    },
-    {
-      "id": "ye_c_d",
-      "label": "초텐쨩의 품목 상",
-      "expr": "(ye_w1 == \"초텐쨩\" ? 1 : 0) + (ye_w2 == \"초텐쨩\" ? 1 : 0) + (ye_w3 == \"초텐쨩\" ? 1 : 0)"
-    },
-    {
-      "id": "ye_c_e",
-      "label": "슈엔의 품목 상",
-      "expr": "(ye_w1 == \"슈엔\" ? 1 : 0) + (ye_w2 == \"슈엔\" ? 1 : 0) + (ye_w3 == \"슈엔\" ? 1 : 0)"
-    },
-    {
-      "id": "ye_c_f",
-      "label": "푸리나의 품목 상",
-      "expr": "(ye_w1 == \"푸리나\" ? 1 : 0) + (ye_w2 == \"푸리나\" ? 1 : 0) + (ye_w3 == \"푸리나\" ? 1 : 0)"
-    },
-    {
-      "id": "ye_c_g",
-      "label": "반디의 품목 상",
-      "expr": "(ye_w1 == \"반디\" ? 1 : 0) + (ye_w2 == \"반디\" ? 1 : 0) + (ye_w3 == \"반디\" ? 1 : 0)"
-    },
-    {
-      "id": "ye_c_h",
-      "label": "카멜리아의 품목 상",
-      "expr": "(ye_w1 == \"카멜리아\" ? 1 : 0) + (ye_w2 == \"카멜리아\" ? 1 : 0) + (ye_w3 == \"카멜리아\" ? 1 : 0)"
-    },
-    {
-      "id": "ye_c_i",
-      "label": "노엘의 품목 상",
-      "expr": "(ye_w1 == \"노엘\" ? 1 : 0) + (ye_w2 == \"노엘\" ? 1 : 0) + (ye_w3 == \"노엘\" ? 1 : 0)"
-    },
-    {
-      "id": "ye_c_j",
-      "label": "리아무의 품목 상",
-      "expr": "(ye_w1 == \"리아무\" ? 1 : 0) + (ye_w2 == \"리아무\" ? 1 : 0) + (ye_w3 == \"리아무\" ? 1 : 0)"
-    },
-    {
-      "id": "ye_c_k",
-      "label": "모야모의 품목 상",
-      "expr": "(ye_w1 == \"모야모\" ? 1 : 0) + (ye_w2 == \"모야모\" ? 1 : 0) + (ye_w3 == \"모야모\" ? 1 : 0)"
-    },
-    {
-      "id": "ye_c_l",
-      "label": "아로나의 품목 상",
-      "expr": "(ye_w1 == \"아로나\" ? 1 : 0) + (ye_w2 == \"아로나\" ? 1 : 0) + (ye_w3 == \"아로나\" ? 1 : 0)"
-    },
-    {
-      "id": "ye_c_m",
-      "label": "치에의 품목 상",
-      "expr": "(ye_w1 == \"치에\" ? 1 : 0) + (ye_w2 == \"치에\" ? 1 : 0) + (ye_w3 == \"치에\" ? 1 : 0)"
-    },
-    {
       "id": "ye_says",
       "label": "올해의 상",
-      "expr": "(ye_g1 != \"\" ? ye_p1 + \" · \" : \"\") + (ye_g2 != \"\" ? ye_p2 + \" · \" : \"\") + (ye_g3 != \"\" ? ye_p3 + \" · \" : \"\") + ye_pj"
-    },
-    {
-      "id": "ye_d1",
-      "label": "1째 상(종이)",
-      "expr": "ye_g1 == \"\" ? \"\" : (ye_g1 == \"우유\" ? \"🥛 우유상 — \" + ye_w_milk + \"(\" + (ye_m_milk >= 1000 ? \"\" + floor(ye_m_milk / 1000) + \",\" + (ye_m_milk % 1000 < 10 ? \"00\" : (ye_m_milk % 1000 < 100 ? \"0\" : \"\")) + (ye_m_milk % 1000) : \"\" + ye_m_milk) + \"병)\" : (ye_g1 == \"꿀\" ? \"🍯 꿀상 — \" + ye_w_honey + \"(\" + (ye_m_honey >= 1000 ? \"\" + floor(ye_m_honey / 1000) + \",\" + (ye_m_honey % 1000 < 10 ? \"00\" : (ye_m_honey % 1000 < 100 ? \"0\" : \"\")) + (ye_m_honey % 1000) : \"\" + ye_m_honey) + \"병)\" : (ye_g1 == \"술\" ? \"🍶 술상 — \" + ye_w_liquor + \"(\" + (ye_m_liquor >= 1000 ? \"\" + floor(ye_m_liquor / 1000) + \",\" + (ye_m_liquor % 1000 < 10 ? \"00\" : (ye_m_liquor % 1000 < 100 ? \"0\" : \"\")) + (ye_m_liquor % 1000) : \"\" + ye_m_liquor) + \"병)\" : (ye_g1 == \"식수\" ? \"💧 식수상 — \" + ye_w_water + \"(\" + (ye_m_water >= 1000 ? \"\" + floor(ye_m_water / 1000) + \",\" + (ye_m_water % 1000 < 10 ? \"00\" : (ye_m_water % 1000 < 100 ? \"0\" : \"\")) + (ye_m_water % 1000) : \"\" + ye_m_water) + \"L)\" : (ye_g1 == \"연료\" ? \"🪵 연료상 — \" + ye_w_fuel + \"(\" + (ye_m_fuel >= 1000 ? \"\" + floor(ye_m_fuel / 1000) + \",\" + (ye_m_fuel % 1000 < 10 ? \"00\" : (ye_m_fuel % 1000 < 100 ? \"0\" : \"\")) + (ye_m_fuel % 1000) : \"\" + ye_m_fuel) + \"kg)\" : \"\")))))"
-    },
-    {
-      "id": "ye_d2",
-      "label": "2째 상(종이)",
-      "expr": "ye_g2 == \"\" ? \"\" : (ye_g2 == \"우유\" ? \"🥛 우유상 — \" + ye_w_milk + \"(\" + (ye_m_milk >= 1000 ? \"\" + floor(ye_m_milk / 1000) + \",\" + (ye_m_milk % 1000 < 10 ? \"00\" : (ye_m_milk % 1000 < 100 ? \"0\" : \"\")) + (ye_m_milk % 1000) : \"\" + ye_m_milk) + \"병)\" : (ye_g2 == \"꿀\" ? \"🍯 꿀상 — \" + ye_w_honey + \"(\" + (ye_m_honey >= 1000 ? \"\" + floor(ye_m_honey / 1000) + \",\" + (ye_m_honey % 1000 < 10 ? \"00\" : (ye_m_honey % 1000 < 100 ? \"0\" : \"\")) + (ye_m_honey % 1000) : \"\" + ye_m_honey) + \"병)\" : (ye_g2 == \"술\" ? \"🍶 술상 — \" + ye_w_liquor + \"(\" + (ye_m_liquor >= 1000 ? \"\" + floor(ye_m_liquor / 1000) + \",\" + (ye_m_liquor % 1000 < 10 ? \"00\" : (ye_m_liquor % 1000 < 100 ? \"0\" : \"\")) + (ye_m_liquor % 1000) : \"\" + ye_m_liquor) + \"병)\" : (ye_g2 == \"식수\" ? \"💧 식수상 — \" + ye_w_water + \"(\" + (ye_m_water >= 1000 ? \"\" + floor(ye_m_water / 1000) + \",\" + (ye_m_water % 1000 < 10 ? \"00\" : (ye_m_water % 1000 < 100 ? \"0\" : \"\")) + (ye_m_water % 1000) : \"\" + ye_m_water) + \"L)\" : (ye_g2 == \"연료\" ? \"🪵 연료상 — \" + ye_w_fuel + \"(\" + (ye_m_fuel >= 1000 ? \"\" + floor(ye_m_fuel / 1000) + \",\" + (ye_m_fuel % 1000 < 10 ? \"00\" : (ye_m_fuel % 1000 < 100 ? \"0\" : \"\")) + (ye_m_fuel % 1000) : \"\" + ye_m_fuel) + \"kg)\" : \"\")))))"
-    },
-    {
-      "id": "ye_d3",
-      "label": "3째 상(종이)",
-      "expr": "ye_g3 == \"\" ? \"\" : (ye_g3 == \"우유\" ? \"🥛 우유상 — \" + ye_w_milk + \"(\" + (ye_m_milk >= 1000 ? \"\" + floor(ye_m_milk / 1000) + \",\" + (ye_m_milk % 1000 < 10 ? \"00\" : (ye_m_milk % 1000 < 100 ? \"0\" : \"\")) + (ye_m_milk % 1000) : \"\" + ye_m_milk) + \"병)\" : (ye_g3 == \"꿀\" ? \"🍯 꿀상 — \" + ye_w_honey + \"(\" + (ye_m_honey >= 1000 ? \"\" + floor(ye_m_honey / 1000) + \",\" + (ye_m_honey % 1000 < 10 ? \"00\" : (ye_m_honey % 1000 < 100 ? \"0\" : \"\")) + (ye_m_honey % 1000) : \"\" + ye_m_honey) + \"병)\" : (ye_g3 == \"술\" ? \"🍶 술상 — \" + ye_w_liquor + \"(\" + (ye_m_liquor >= 1000 ? \"\" + floor(ye_m_liquor / 1000) + \",\" + (ye_m_liquor % 1000 < 10 ? \"00\" : (ye_m_liquor % 1000 < 100 ? \"0\" : \"\")) + (ye_m_liquor % 1000) : \"\" + ye_m_liquor) + \"병)\" : (ye_g3 == \"식수\" ? \"💧 식수상 — \" + ye_w_water + \"(\" + (ye_m_water >= 1000 ? \"\" + floor(ye_m_water / 1000) + \",\" + (ye_m_water % 1000 < 10 ? \"00\" : (ye_m_water % 1000 < 100 ? \"0\" : \"\")) + (ye_m_water % 1000) : \"\" + ye_m_water) + \"L)\" : (ye_g3 == \"연료\" ? \"🪵 연료상 — \" + ye_w_fuel + \"(\" + (ye_m_fuel >= 1000 ? \"\" + floor(ye_m_fuel / 1000) + \",\" + (ye_m_fuel % 1000 < 10 ? \"00\" : (ye_m_fuel % 1000 < 100 ? \"0\" : \"\")) + (ye_m_fuel % 1000) : \"\" + ye_m_fuel) + \"kg)\" : \"\")))))"
+      "expr": "(ye_w1 != \"\" ? \"🥇 1등상 — \" + ye_w1 + \"(\" + ye_a1 + \") · \" : \"\") + (ye_w2 != \"\" ? \"🥈 2등상 — \" + ye_w2 + \"(\" + ye_a2 + \") · \" : \"\") + (ye_w3 != \"\" ? (ye_o3 == 3 ? \"🥉 3등상 — \" : \"🥈 2등상 — \") + ye_w3 + \"(\" + ye_a3 + \") · \" : \"\") + (ye_fw != \"\" ? \"💫 꽈당상 — \" + ye_fw + \"(올해 \" + ye_fall + \"번 쓰러졌다)\" : \"💫 무사고상 — 식구 모두(올해 아무도 쓰러지지 않았다)\")"
     },
     {
       "id": "ye_card",
       "label": "올해의 상(종이)",
-      "expr": "(ye_g1 != \"\" ? ye_d1 + \" · \" : \"\") + (ye_g2 != \"\" ? ye_d2 + \" · \" : \"\") + (ye_g3 != \"\" ? ye_d3 + \" · \" : \"\") + (ye_fw != \"\" ? \"💫 꽈당상 — \" + ye_fw + \"(\" + ye_fall + \"번)\" : \"💫 무사고상 — 식구 모두\")"
+      "expr": "(ye_w1 != \"\" ? \"🥇 1등상 — \" + ye_w1 + \"(\" + ye_a1 + \") · \" : \"\") + (ye_w2 != \"\" ? \"🥈 2등상 — \" + ye_w2 + \"(\" + ye_a2 + \") · \" : \"\") + (ye_w3 != \"\" ? (ye_o3 == 3 ? \"🥉 3등상 — \" : \"🥈 2등상 — \") + ye_w3 + \"(\" + ye_a3 + \") · \" : \"\") + (ye_fw != \"\" ? \"💫 꽈당상 — \" + ye_fw + \"(\" + ye_fall + \"번)\" : \"💫 무사고상 — 식구 모두\")"
     },
     {
       "id": "ye_names",
       "label": "상을 받는 사람",
-      "expr": "((ye_c_a > 0 or ye_fw == \"아즈키\") ? \"아즈키\" : \"\") + ((ye_c_b > 0 or ye_fw == \"카나타\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") ? \" · \" : \"\") + \"카나타\" : \"\") + ((ye_c_c > 0 or ye_fw == \"아쿠아\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") ? \" · \" : \"\") + \"아쿠아\" : \"\") + ((ye_c_d > 0 or ye_fw == \"초텐쨩\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") ? \" · \" : \"\") + \"초텐쨩\" : \"\") + ((ye_c_e > 0 or ye_fw == \"슈엔\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") ? \" · \" : \"\") + \"슈엔\" : \"\") + ((ye_c_f > 0 or ye_fw == \"푸리나\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") ? \" · \" : \"\") + \"푸리나\" : \"\") + ((ye_c_g > 0 or ye_fw == \"반디\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") or (ye_c_f > 0 or ye_fw == \"푸리나\") ? \" · \" : \"\") + \"반디\" : \"\") + ((ye_c_h > 0 or ye_fw == \"카멜리아\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") or (ye_c_f > 0 or ye_fw == \"푸리나\") or (ye_c_g > 0 or ye_fw == \"반디\") ? \" · \" : \"\") + \"카멜리아\" : \"\") + ((ye_c_i > 0 or ye_fw == \"노엘\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") or (ye_c_f > 0 or ye_fw == \"푸리나\") or (ye_c_g > 0 or ye_fw == \"반디\") or (ye_c_h > 0 or ye_fw == \"카멜리아\") ? \" · \" : \"\") + \"노엘\" : \"\") + ((ye_c_j > 0 or ye_fw == \"리아무\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") or (ye_c_f > 0 or ye_fw == \"푸리나\") or (ye_c_g > 0 or ye_fw == \"반디\") or (ye_c_h > 0 or ye_fw == \"카멜리아\") or (ye_c_i > 0 or ye_fw == \"노엘\") ? \" · \" : \"\") + \"리아무\" : \"\") + ((ye_c_k > 0 or ye_fw == \"모야모\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") or (ye_c_f > 0 or ye_fw == \"푸리나\") or (ye_c_g > 0 or ye_fw == \"반디\") or (ye_c_h > 0 or ye_fw == \"카멜리아\") or (ye_c_i > 0 or ye_fw == \"노엘\") or (ye_c_j > 0 or ye_fw == \"리아무\") ? \" · \" : \"\") + \"모야모\" : \"\") + ((ye_c_l > 0 or ye_fw == \"아로나\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") or (ye_c_f > 0 or ye_fw == \"푸리나\") or (ye_c_g > 0 or ye_fw == \"반디\") or (ye_c_h > 0 or ye_fw == \"카멜리아\") or (ye_c_i > 0 or ye_fw == \"노엘\") or (ye_c_j > 0 or ye_fw == \"리아무\") or (ye_c_k > 0 or ye_fw == \"모야모\") ? \" · \" : \"\") + \"아로나\" : \"\") + ((ye_c_m > 0 or ye_fw == \"치에\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") or (ye_c_f > 0 or ye_fw == \"푸리나\") or (ye_c_g > 0 or ye_fw == \"반디\") or (ye_c_h > 0 or ye_fw == \"카멜리아\") or (ye_c_i > 0 or ye_fw == \"노엘\") or (ye_c_j > 0 or ye_fw == \"리아무\") or (ye_c_k > 0 or ye_fw == \"모야모\") or (ye_c_l > 0 or ye_fw == \"아로나\") ? \" · \" : \"\") + \"치에\" : \"\")"
+      "expr": "ye_w1 + (ye_w2 != \"\" ? \" · \" + ye_w2 : \"\") + (ye_w3 != \"\" ? \" · \" + ye_w3 : \"\") + (ye_fw != \"\" and ye_fw != ye_w1 and ye_fw != ye_w2 and ye_fw != ye_w3 ? (ye_w1 != \"\" ? \" · \" : \"\") + ye_fw : \"\")"
     },
     {
       "id": "ye_lines",
       "label": "상을 받는 모습",
-      "expr": "((ye_c_a > 0 or ye_fw == \"아즈키\") ? \"아즈키 — 메달을 받자마자 장부에 날짜와 수량을 적어 넣는다. 구겨질까 봐 책갈피처럼 장부 사이에 끼워 둔다\" : \"\") + ((ye_c_b > 0 or ye_fw == \"카나타\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") ? \" / \" : \"\") + \"카나타 — 번쩍 들어 올리다 메달 끈을 끊어 먹는다. 매듭을 지어 다시 걸고는 멀쩡하다고 우긴다\" : \"\") + ((ye_c_c > 0 or ye_fw == \"아쿠아\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") ? \" / \" : \"\") + \"아쿠아 — 당연하다며 가슴을 내밀다가, 박수가 길어지자 코끝이 빨개져 소매로 얼굴을 가린다\" : \"\") + ((ye_c_d > 0 or ye_fw == \"초텐쨩\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") ? \" / \" : \"\") + \"초텐쨩 — 수상 소감을 방송처럼 늘어놓다가, 솔직히 상금이 없는 것은 아쉽다고 제 입으로 털어놓는다\" : \"\") + ((ye_c_e > 0 or ye_fw == \"슈엔\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") ? \" / \" : \"\") + \"슈엔 — 당연한 결과라며 팔짱을 끼고 있다가, 메달이 비뚤어지지 않게 창유리에 비춰 몰래 고쳐 건다\" : \"\") + ((ye_c_f > 0 or ye_fw == \"푸리나\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") ? \" / \" : \"\") + \"푸리나 — 막이 오른 듯 깊이 절하고 긴 소감을 시작하다가, 배에서 소리가 나자 대본대로라고 얼버무린다\" : \"\") + ((ye_c_g > 0 or ye_fw == \"반디\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") or (ye_c_f > 0 or ye_fw == \"푸리나\") ? \" / \" : \"\") + \"반디 — 두 손으로 받아 한참 들여다보다 고맙다고 말한다. 메달은 수첩 사이에 조심히 끼워 넣는다\" : \"\") + ((ye_c_h > 0 or ye_fw == \"카멜리아\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") or (ye_c_f > 0 or ye_fw == \"푸리나\") or (ye_c_g > 0 or ye_fw == \"반디\") ? \" / \" : \"\") + \"카멜리아 — 나른하게 손만 내밀어 받는다. 어느새 뒤로 돌아가 제 메달을 다음 사람 목에 몰래 걸어 놓는다\" : \"\") + ((ye_c_i > 0 or ye_fw == \"노엘\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") or (ye_c_f > 0 or ye_fw == \"푸리나\") or (ye_c_g > 0 or ye_fw == \"반디\") or (ye_c_h > 0 or ye_fw == \"카멜리아\") ? \" / \" : \"\") + \"노엘 — 메달에 제 별명을 큼직하게 적어 넣고, 다들 봤느냐고 한 사람씩 붙잡고 되묻는다\" : \"\") + ((ye_c_j > 0 or ye_fw == \"리아무\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") or (ye_c_f > 0 or ye_fw == \"푸리나\") or (ye_c_g > 0 or ye_fw == \"반디\") or (ye_c_h > 0 or ye_fw == \"카멜리아\") or (ye_c_i > 0 or ye_fw == \"노엘\") ? \" / \" : \"\") + \"리아무 — 이거 진짜냐고 호들갑을 떨며 사진부터 찍는다. 자랑 글을 쓰다 말고 혼자 훌쩍인다\" : \"\") + ((ye_c_k > 0 or ye_fw == \"모야모\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") or (ye_c_f > 0 or ye_fw == \"푸리나\") or (ye_c_g > 0 or ye_fw == \"반디\") or (ye_c_h > 0 or ye_fw == \"카멜리아\") or (ye_c_i > 0 or ye_fw == \"노엘\") or (ye_c_j > 0 or ye_fw == \"리아무\") ? \" / \" : \"\") + \"모야모 — 여러 나라 말로 감사 인사를 돌리고, 메달을 마이크처럼 쥔 채 앙코르를 받는다\" : \"\") + ((ye_c_l > 0 or ye_fw == \"아로나\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") or (ye_c_f > 0 or ye_fw == \"푸리나\") or (ye_c_g > 0 or ye_fw == \"반디\") or (ye_c_h > 0 or ye_fw == \"카멜리아\") or (ye_c_i > 0 or ye_fw == \"노엘\") or (ye_c_j > 0 or ye_fw == \"리아무\") or (ye_c_k > 0 or ye_fw == \"모야모\") ? \" / \" : \"\") + \"아로나 — 슈퍼 비서의 실력이라며 가슴을 펴다가 메달을 거꾸로 건 것을 알아채고, 볼을 부풀리며 고쳐 건다\" : \"\") + ((ye_c_m > 0 or ye_fw == \"치에\") ? ((ye_c_a > 0 or ye_fw == \"아즈키\") or (ye_c_b > 0 or ye_fw == \"카나타\") or (ye_c_c > 0 or ye_fw == \"아쿠아\") or (ye_c_d > 0 or ye_fw == \"초텐쨩\") or (ye_c_e > 0 or ye_fw == \"슈엔\") or (ye_c_f > 0 or ye_fw == \"푸리나\") or (ye_c_g > 0 or ye_fw == \"반디\") or (ye_c_h > 0 or ye_fw == \"카멜리아\") or (ye_c_i > 0 or ye_fw == \"노엘\") or (ye_c_j > 0 or ye_fw == \"리아무\") or (ye_c_k > 0 or ye_fw == \"모야모\") or (ye_c_l > 0 or ye_fw == \"아로나\") ? \" / \" : \"\") + \"치에 — 머뭇거리며 받아 들고 환히 웃는다. 끈이 헐겁다며 그 자리에서 한 땀 꿰매 고쳐 놓는다\" : \"\")"
+      "expr": "((ye_r_a > 0 or ye_fw == \"아즈키\") ? \"아즈키 — 메달을 받자마자 장부에 날짜와 수량을 적어 넣는다. 구겨질까 봐 책갈피처럼 장부 사이에 끼워 둔다\" : \"\") + ((ye_r_b > 0 or ye_fw == \"카나타\") ? ((ye_r_a > 0 or ye_fw == \"아즈키\") ? \" / \" : \"\") + \"카나타 — 번쩍 들어 올리다 메달 끈을 끊어 먹는다. 매듭을 지어 다시 걸고는 멀쩡하다고 우긴다\" : \"\") + ((ye_r_c > 0 or ye_fw == \"아쿠아\") ? ((ye_r_a > 0 or ye_fw == \"아즈키\") or (ye_r_b > 0 or ye_fw == \"카나타\") ? \" / \" : \"\") + \"아쿠아 — 당연하다며 가슴을 내밀다가, 박수가 길어지자 코끝이 빨개져 소매로 얼굴을 가린다\" : \"\") + ((ye_r_d > 0 or ye_fw == \"초텐쨩\") ? ((ye_r_a > 0 or ye_fw == \"아즈키\") or (ye_r_b > 0 or ye_fw == \"카나타\") or (ye_r_c > 0 or ye_fw == \"아쿠아\") ? \" / \" : \"\") + \"초텐쨩 — 수상 소감을 방송처럼 늘어놓다가, 솔직히 상금이 없는 것은 아쉽다고 제 입으로 털어놓는다\" : \"\") + ((ye_r_e > 0 or ye_fw == \"슈엔\") ? ((ye_r_a > 0 or ye_fw == \"아즈키\") or (ye_r_b > 0 or ye_fw == \"카나타\") or (ye_r_c > 0 or ye_fw == \"아쿠아\") or (ye_r_d > 0 or ye_fw == \"초텐쨩\") ? \" / \" : \"\") + \"슈엔 — 당연한 결과라며 팔짱을 끼고 있다가, 메달이 비뚤어지지 않게 창유리에 비춰 몰래 고쳐 건다\" : \"\") + ((ye_r_f > 0 or ye_fw == \"푸리나\") ? ((ye_r_a > 0 or ye_fw == \"아즈키\") or (ye_r_b > 0 or ye_fw == \"카나타\") or (ye_r_c > 0 or ye_fw == \"아쿠아\") or (ye_r_d > 0 or ye_fw == \"초텐쨩\") or (ye_r_e > 0 or ye_fw == \"슈엔\") ? \" / \" : \"\") + \"푸리나 — 막이 오른 듯 깊이 절하고 긴 소감을 시작하다가, 배에서 소리가 나자 대본대로라고 얼버무린다\" : \"\") + ((ye_r_g > 0 or ye_fw == \"반디\") ? ((ye_r_a > 0 or ye_fw == \"아즈키\") or (ye_r_b > 0 or ye_fw == \"카나타\") or (ye_r_c > 0 or ye_fw == \"아쿠아\") or (ye_r_d > 0 or ye_fw == \"초텐쨩\") or (ye_r_e > 0 or ye_fw == \"슈엔\") or (ye_r_f > 0 or ye_fw == \"푸리나\") ? \" / \" : \"\") + \"반디 — 두 손으로 받아 한참 들여다보다 고맙다고 말한다. 메달은 수첩 사이에 조심히 끼워 넣는다\" : \"\") + ((ye_r_h > 0 or ye_fw == \"카멜리아\") ? ((ye_r_a > 0 or ye_fw == \"아즈키\") or (ye_r_b > 0 or ye_fw == \"카나타\") or (ye_r_c > 0 or ye_fw == \"아쿠아\") or (ye_r_d > 0 or ye_fw == \"초텐쨩\") or (ye_r_e > 0 or ye_fw == \"슈엔\") or (ye_r_f > 0 or ye_fw == \"푸리나\") or (ye_r_g > 0 or ye_fw == \"반디\") ? \" / \" : \"\") + \"카멜리아 — 나른하게 손만 내밀어 받는다. 어느새 뒤로 돌아가 제 메달을 다음 사람 목에 몰래 걸어 놓는다\" : \"\") + ((ye_r_i > 0 or ye_fw == \"노엘\") ? ((ye_r_a > 0 or ye_fw == \"아즈키\") or (ye_r_b > 0 or ye_fw == \"카나타\") or (ye_r_c > 0 or ye_fw == \"아쿠아\") or (ye_r_d > 0 or ye_fw == \"초텐쨩\") or (ye_r_e > 0 or ye_fw == \"슈엔\") or (ye_r_f > 0 or ye_fw == \"푸리나\") or (ye_r_g > 0 or ye_fw == \"반디\") or (ye_r_h > 0 or ye_fw == \"카멜리아\") ? \" / \" : \"\") + \"노엘 — 메달에 제 별명을 큼직하게 적어 넣고, 다들 봤느냐고 한 사람씩 붙잡고 되묻는다\" : \"\") + ((ye_r_j > 0 or ye_fw == \"리아무\") ? ((ye_r_a > 0 or ye_fw == \"아즈키\") or (ye_r_b > 0 or ye_fw == \"카나타\") or (ye_r_c > 0 or ye_fw == \"아쿠아\") or (ye_r_d > 0 or ye_fw == \"초텐쨩\") or (ye_r_e > 0 or ye_fw == \"슈엔\") or (ye_r_f > 0 or ye_fw == \"푸리나\") or (ye_r_g > 0 or ye_fw == \"반디\") or (ye_r_h > 0 or ye_fw == \"카멜리아\") or (ye_r_i > 0 or ye_fw == \"노엘\") ? \" / \" : \"\") + \"리아무 — 이거 진짜냐고 호들갑을 떨며 사진부터 찍는다. 자랑 글을 쓰다 말고 혼자 훌쩍인다\" : \"\") + ((ye_r_k > 0 or ye_fw == \"모야모\") ? ((ye_r_a > 0 or ye_fw == \"아즈키\") or (ye_r_b > 0 or ye_fw == \"카나타\") or (ye_r_c > 0 or ye_fw == \"아쿠아\") or (ye_r_d > 0 or ye_fw == \"초텐쨩\") or (ye_r_e > 0 or ye_fw == \"슈엔\") or (ye_r_f > 0 or ye_fw == \"푸리나\") or (ye_r_g > 0 or ye_fw == \"반디\") or (ye_r_h > 0 or ye_fw == \"카멜리아\") or (ye_r_i > 0 or ye_fw == \"노엘\") or (ye_r_j > 0 or ye_fw == \"리아무\") ? \" / \" : \"\") + \"모야모 — 여러 나라 말로 감사 인사를 돌리고, 메달을 마이크처럼 쥔 채 앙코르를 받는다\" : \"\") + ((ye_r_l > 0 or ye_fw == \"아로나\") ? ((ye_r_a > 0 or ye_fw == \"아즈키\") or (ye_r_b > 0 or ye_fw == \"카나타\") or (ye_r_c > 0 or ye_fw == \"아쿠아\") or (ye_r_d > 0 or ye_fw == \"초텐쨩\") or (ye_r_e > 0 or ye_fw == \"슈엔\") or (ye_r_f > 0 or ye_fw == \"푸리나\") or (ye_r_g > 0 or ye_fw == \"반디\") or (ye_r_h > 0 or ye_fw == \"카멜리아\") or (ye_r_i > 0 or ye_fw == \"노엘\") or (ye_r_j > 0 or ye_fw == \"리아무\") or (ye_r_k > 0 or ye_fw == \"모야모\") ? \" / \" : \"\") + \"아로나 — 슈퍼 비서의 실력이라며 가슴을 펴다가 메달을 거꾸로 건 것을 알아채고, 볼을 부풀리며 고쳐 건다\" : \"\") + ((ye_r_m > 0 or ye_fw == \"치에\") ? ((ye_r_a > 0 or ye_fw == \"아즈키\") or (ye_r_b > 0 or ye_fw == \"카나타\") or (ye_r_c > 0 or ye_fw == \"아쿠아\") or (ye_r_d > 0 or ye_fw == \"초텐쨩\") or (ye_r_e > 0 or ye_fw == \"슈엔\") or (ye_r_f > 0 or ye_fw == \"푸리나\") or (ye_r_g > 0 or ye_fw == \"반디\") or (ye_r_h > 0 or ye_fw == \"카멜리아\") or (ye_r_i > 0 or ye_fw == \"노엘\") or (ye_r_j > 0 or ye_fw == \"리아무\") or (ye_r_k > 0 or ye_fw == \"모야모\") or (ye_r_l > 0 or ye_fw == \"아로나\") ? \" / \" : \"\") + \"치에 — 머뭇거리며 받아 들고 환히 웃는다. 끈이 헐겁다며 그 자리에서 한 땀 꿰매 고쳐 놓는다\" : \"\")"
     },
     {
       "id": "paper_day",
@@ -24022,7 +24112,7 @@
           "effects": [
             {
               "set": "a_mood",
-              "expr": "a_in ? min(100, a_mood + 8 + ye_c_a * 6 + (ye_fw == \"아즈키\" or ye_fall == 0 ? 4 : 0)) : a_mood"
+              "expr": "a_in ? min(100, a_mood + 8 + (ye_r_a == 1 ? 10 : (ye_r_a == 2 ? 7 : (ye_r_a == 3 ? 5 : 0))) + (ye_fw == \"아즈키\" or ye_fall == 0 ? 4 : 0)) : a_mood"
             },
             {
               "set": "a_sat",
@@ -24030,11 +24120,11 @@
             },
             {
               "set": "a_int",
-              "expr": "a_in ? min(100, a_int + 2 + ye_c_a * 3) : a_int"
+              "expr": "a_in ? min(100, a_int + 2 + (ye_r_a == 1 ? 4 : (ye_r_a == 2 ? 3 : (ye_r_a == 3 ? 2 : 0)))) : a_int"
             },
             {
               "set": "b_mood",
-              "expr": "b_in ? min(100, b_mood + 8 + ye_c_b * 6 + (ye_fw == \"카나타\" or ye_fall == 0 ? 4 : 0)) : b_mood"
+              "expr": "b_in ? min(100, b_mood + 8 + (ye_r_b == 1 ? 10 : (ye_r_b == 2 ? 7 : (ye_r_b == 3 ? 5 : 0))) + (ye_fw == \"카나타\" or ye_fall == 0 ? 4 : 0)) : b_mood"
             },
             {
               "set": "b_sat",
@@ -24042,11 +24132,11 @@
             },
             {
               "set": "b_int",
-              "expr": "b_in ? min(100, b_int + 2 + ye_c_b * 3) : b_int"
+              "expr": "b_in ? min(100, b_int + 2 + (ye_r_b == 1 ? 4 : (ye_r_b == 2 ? 3 : (ye_r_b == 3 ? 2 : 0)))) : b_int"
             },
             {
               "set": "c_mood",
-              "expr": "c_in ? min(100, c_mood + 8 + ye_c_c * 6 + (ye_fw == \"아쿠아\" or ye_fall == 0 ? 4 : 0)) : c_mood"
+              "expr": "c_in ? min(100, c_mood + 8 + (ye_r_c == 1 ? 10 : (ye_r_c == 2 ? 7 : (ye_r_c == 3 ? 5 : 0))) + (ye_fw == \"아쿠아\" or ye_fall == 0 ? 4 : 0)) : c_mood"
             },
             {
               "set": "c_sat",
@@ -24054,11 +24144,11 @@
             },
             {
               "set": "c_int",
-              "expr": "c_in ? min(100, c_int + 2 + ye_c_c * 3) : c_int"
+              "expr": "c_in ? min(100, c_int + 2 + (ye_r_c == 1 ? 4 : (ye_r_c == 2 ? 3 : (ye_r_c == 3 ? 2 : 0)))) : c_int"
             },
             {
               "set": "d_mood",
-              "expr": "d_in ? min(100, d_mood + 8 + ye_c_d * 6 + (ye_fw == \"초텐쨩\" or ye_fall == 0 ? 4 : 0)) : d_mood"
+              "expr": "d_in ? min(100, d_mood + 8 + (ye_r_d == 1 ? 10 : (ye_r_d == 2 ? 7 : (ye_r_d == 3 ? 5 : 0))) + (ye_fw == \"초텐쨩\" or ye_fall == 0 ? 4 : 0)) : d_mood"
             },
             {
               "set": "d_sat",
@@ -24066,11 +24156,11 @@
             },
             {
               "set": "d_int",
-              "expr": "d_in ? min(100, d_int + 2 + ye_c_d * 3) : d_int"
+              "expr": "d_in ? min(100, d_int + 2 + (ye_r_d == 1 ? 4 : (ye_r_d == 2 ? 3 : (ye_r_d == 3 ? 2 : 0)))) : d_int"
             },
             {
               "set": "e_mood",
-              "expr": "e_in ? min(100, e_mood + 8 + ye_c_e * 6 + (ye_fw == \"슈엔\" or ye_fall == 0 ? 4 : 0)) : e_mood"
+              "expr": "e_in ? min(100, e_mood + 8 + (ye_r_e == 1 ? 10 : (ye_r_e == 2 ? 7 : (ye_r_e == 3 ? 5 : 0))) + (ye_fw == \"슈엔\" or ye_fall == 0 ? 4 : 0)) : e_mood"
             },
             {
               "set": "e_sat",
@@ -24078,11 +24168,11 @@
             },
             {
               "set": "e_int",
-              "expr": "e_in ? min(100, e_int + 2 + ye_c_e * 3) : e_int"
+              "expr": "e_in ? min(100, e_int + 2 + (ye_r_e == 1 ? 4 : (ye_r_e == 2 ? 3 : (ye_r_e == 3 ? 2 : 0)))) : e_int"
             },
             {
               "set": "f_mood",
-              "expr": "f_in ? min(100, f_mood + 8 + ye_c_f * 6 + (ye_fw == \"푸리나\" or ye_fall == 0 ? 4 : 0)) : f_mood"
+              "expr": "f_in ? min(100, f_mood + 8 + (ye_r_f == 1 ? 10 : (ye_r_f == 2 ? 7 : (ye_r_f == 3 ? 5 : 0))) + (ye_fw == \"푸리나\" or ye_fall == 0 ? 4 : 0)) : f_mood"
             },
             {
               "set": "f_sat",
@@ -24090,11 +24180,11 @@
             },
             {
               "set": "f_int",
-              "expr": "f_in ? min(100, f_int + 2 + ye_c_f * 3) : f_int"
+              "expr": "f_in ? min(100, f_int + 2 + (ye_r_f == 1 ? 4 : (ye_r_f == 2 ? 3 : (ye_r_f == 3 ? 2 : 0)))) : f_int"
             },
             {
               "set": "g_mood",
-              "expr": "g_in ? min(100, g_mood + 8 + ye_c_g * 6 + (ye_fw == \"반디\" or ye_fall == 0 ? 4 : 0)) : g_mood"
+              "expr": "g_in ? min(100, g_mood + 8 + (ye_r_g == 1 ? 10 : (ye_r_g == 2 ? 7 : (ye_r_g == 3 ? 5 : 0))) + (ye_fw == \"반디\" or ye_fall == 0 ? 4 : 0)) : g_mood"
             },
             {
               "set": "g_sat",
@@ -24102,11 +24192,11 @@
             },
             {
               "set": "g_int",
-              "expr": "g_in ? min(100, g_int + 2 + ye_c_g * 3) : g_int"
+              "expr": "g_in ? min(100, g_int + 2 + (ye_r_g == 1 ? 4 : (ye_r_g == 2 ? 3 : (ye_r_g == 3 ? 2 : 0)))) : g_int"
             },
             {
               "set": "h_mood",
-              "expr": "h_in ? min(100, h_mood + 8 + ye_c_h * 6 + (ye_fw == \"카멜리아\" or ye_fall == 0 ? 4 : 0)) : h_mood"
+              "expr": "h_in ? min(100, h_mood + 8 + (ye_r_h == 1 ? 10 : (ye_r_h == 2 ? 7 : (ye_r_h == 3 ? 5 : 0))) + (ye_fw == \"카멜리아\" or ye_fall == 0 ? 4 : 0)) : h_mood"
             },
             {
               "set": "h_sat",
@@ -24114,11 +24204,11 @@
             },
             {
               "set": "h_int",
-              "expr": "h_in ? min(100, h_int + 2 + ye_c_h * 3) : h_int"
+              "expr": "h_in ? min(100, h_int + 2 + (ye_r_h == 1 ? 4 : (ye_r_h == 2 ? 3 : (ye_r_h == 3 ? 2 : 0)))) : h_int"
             },
             {
               "set": "i_mood",
-              "expr": "i_in ? min(100, i_mood + 8 + ye_c_i * 6 + (ye_fw == \"노엘\" or ye_fall == 0 ? 4 : 0)) : i_mood"
+              "expr": "i_in ? min(100, i_mood + 8 + (ye_r_i == 1 ? 10 : (ye_r_i == 2 ? 7 : (ye_r_i == 3 ? 5 : 0))) + (ye_fw == \"노엘\" or ye_fall == 0 ? 4 : 0)) : i_mood"
             },
             {
               "set": "i_sat",
@@ -24126,11 +24216,11 @@
             },
             {
               "set": "i_int",
-              "expr": "i_in ? min(100, i_int + 2 + ye_c_i * 3) : i_int"
+              "expr": "i_in ? min(100, i_int + 2 + (ye_r_i == 1 ? 4 : (ye_r_i == 2 ? 3 : (ye_r_i == 3 ? 2 : 0)))) : i_int"
             },
             {
               "set": "j_mood",
-              "expr": "j_in ? min(100, j_mood + 8 + ye_c_j * 6 + (ye_fw == \"리아무\" or ye_fall == 0 ? 4 : 0)) : j_mood"
+              "expr": "j_in ? min(100, j_mood + 8 + (ye_r_j == 1 ? 10 : (ye_r_j == 2 ? 7 : (ye_r_j == 3 ? 5 : 0))) + (ye_fw == \"리아무\" or ye_fall == 0 ? 4 : 0)) : j_mood"
             },
             {
               "set": "j_sat",
@@ -24138,11 +24228,11 @@
             },
             {
               "set": "j_int",
-              "expr": "j_in ? min(100, j_int + 2 + ye_c_j * 3) : j_int"
+              "expr": "j_in ? min(100, j_int + 2 + (ye_r_j == 1 ? 4 : (ye_r_j == 2 ? 3 : (ye_r_j == 3 ? 2 : 0)))) : j_int"
             },
             {
               "set": "k_mood",
-              "expr": "k_in ? min(100, k_mood + 8 + ye_c_k * 6 + (ye_fw == \"모야모\" or ye_fall == 0 ? 4 : 0)) : k_mood"
+              "expr": "k_in ? min(100, k_mood + 8 + (ye_r_k == 1 ? 10 : (ye_r_k == 2 ? 7 : (ye_r_k == 3 ? 5 : 0))) + (ye_fw == \"모야모\" or ye_fall == 0 ? 4 : 0)) : k_mood"
             },
             {
               "set": "k_sat",
@@ -24150,11 +24240,11 @@
             },
             {
               "set": "k_int",
-              "expr": "k_in ? min(100, k_int + 2 + ye_c_k * 3) : k_int"
+              "expr": "k_in ? min(100, k_int + 2 + (ye_r_k == 1 ? 4 : (ye_r_k == 2 ? 3 : (ye_r_k == 3 ? 2 : 0)))) : k_int"
             },
             {
               "set": "l_mood",
-              "expr": "l_in ? min(100, l_mood + 8 + ye_c_l * 6 + (ye_fw == \"아로나\" or ye_fall == 0 ? 4 : 0)) : l_mood"
+              "expr": "l_in ? min(100, l_mood + 8 + (ye_r_l == 1 ? 10 : (ye_r_l == 2 ? 7 : (ye_r_l == 3 ? 5 : 0))) + (ye_fw == \"아로나\" or ye_fall == 0 ? 4 : 0)) : l_mood"
             },
             {
               "set": "l_sat",
@@ -24162,11 +24252,11 @@
             },
             {
               "set": "l_int",
-              "expr": "l_in ? min(100, l_int + 2 + ye_c_l * 3) : l_int"
+              "expr": "l_in ? min(100, l_int + 2 + (ye_r_l == 1 ? 4 : (ye_r_l == 2 ? 3 : (ye_r_l == 3 ? 2 : 0)))) : l_int"
             },
             {
               "set": "m_mood",
-              "expr": "m_in ? min(100, m_mood + 8 + ye_c_m * 6 + (ye_fw == \"치에\" or ye_fall == 0 ? 4 : 0)) : m_mood"
+              "expr": "m_in ? min(100, m_mood + 8 + (ye_r_m == 1 ? 10 : (ye_r_m == 2 ? 7 : (ye_r_m == 3 ? 5 : 0))) + (ye_fw == \"치에\" or ye_fall == 0 ? 4 : 0)) : m_mood"
             },
             {
               "set": "m_sat",
@@ -24174,7 +24264,7 @@
             },
             {
               "set": "m_int",
-              "expr": "m_in ? min(100, m_int + 2 + ye_c_m * 3) : m_int"
+              "expr": "m_in ? min(100, m_int + 2 + (ye_r_m == 1 ? 4 : (ye_r_m == 2 ? 3 : (ye_r_m == 3 ? 2 : 0)))) : m_int"
             },
             {
               "set": "ye_day",
@@ -31820,7 +31910,7 @@
         "key": "ye_day",
         "title": "송년회 시상",
         "sub": "{ye_year}년 · 섹터 7 정제소",
-        "text": "올해 가장 많이 만든 세 가지와 한 해의 웃음",
+        "text": "{ye_top != \"\" ? \"가장 많이 만든 것 — \" + ye_top : \"한 해의 웃음\"}",
         "amount": "{ye_names != \"\" ? ye_names : \"식구 모두\"}",
         "more": "{ye_card}",
         "sign": "정제소 식구 일동",
@@ -31834,91 +31924,91 @@
               "x": 50,
               "y": 19.2,
               "when": "a_in",
-              "by": "((ye_c_a > 0 or ye_fw == \"아즈키\") ? 100000 : 0) + a_bond * 1000 + a_int"
+              "by": "((ye_r_a > 0 or ye_fw == \"아즈키\") ? 100000 : 0) + a_bond * 1000 + a_int"
             },
             {
               "img": "kanata.nude.smile.3",
               "x": 52.3,
               "y": 22.9,
               "when": "b_in",
-              "by": "((ye_c_b > 0 or ye_fw == \"카나타\") ? 100000 : 0) + b_bond * 1000 + b_int"
+              "by": "((ye_r_b > 0 or ye_fw == \"카나타\") ? 100000 : 0) + b_bond * 1000 + b_int"
             },
             {
               "img": "aqua.nude.smile.3",
               "x": 49.2,
               "y": 21,
               "when": "c_in",
-              "by": "((ye_c_c > 0 or ye_fw == \"아쿠아\") ? 100000 : 0) + c_bond * 1000 + c_int"
+              "by": "((ye_r_c > 0 or ye_fw == \"아쿠아\") ? 100000 : 0) + c_bond * 1000 + c_int"
             },
             {
               "img": "kangel.nude.smile.3",
               "x": 50,
               "y": 24.6,
               "when": "d_in",
-              "by": "((ye_c_d > 0 or ye_fw == \"초텐쨩\") ? 100000 : 0) + d_bond * 1000 + d_int"
+              "by": "((ye_r_d > 0 or ye_fw == \"초텐쨩\") ? 100000 : 0) + d_bond * 1000 + d_int"
             },
             {
               "img": "syuen.nude.smile.3",
               "x": 51.5,
               "y": 22.9,
               "when": "e_in",
-              "by": "((ye_c_e > 0 or ye_fw == \"슈엔\") ? 100000 : 0) + e_bond * 1000 + e_int"
+              "by": "((ye_r_e > 0 or ye_fw == \"슈엔\") ? 100000 : 0) + e_bond * 1000 + e_int"
             },
             {
               "img": "furina.nude.smile.3",
               "x": 51.5,
               "y": 22.9,
               "when": "f_in",
-              "by": "((ye_c_f > 0 or ye_fw == \"푸리나\") ? 100000 : 0) + f_bond * 1000 + f_int"
+              "by": "((ye_r_f > 0 or ye_fw == \"푸리나\") ? 100000 : 0) + f_bond * 1000 + f_int"
             },
             {
               "img": "firefly.nude.smile.3",
               "x": 49.7,
               "y": 20.8,
               "when": "g_in",
-              "by": "((ye_c_g > 0 or ye_fw == \"반디\") ? 100000 : 0) + g_bond * 1000 + g_int"
+              "by": "((ye_r_g > 0 or ye_fw == \"반디\") ? 100000 : 0) + g_bond * 1000 + g_int"
             },
             {
               "img": "camellya.nude.smile.3",
               "x": 53.2,
               "y": 23.7,
               "when": "h_in",
-              "by": "((ye_c_h > 0 or ye_fw == \"카멜리아\") ? 100000 : 0) + h_bond * 1000 + h_int"
+              "by": "((ye_r_h > 0 or ye_fw == \"카멜리아\") ? 100000 : 0) + h_bond * 1000 + h_int"
             },
             {
               "img": "noel.nude.smile.3",
               "x": 50,
               "y": 21,
               "when": "i_in",
-              "by": "((ye_c_i > 0 or ye_fw == \"노엘\") ? 100000 : 0) + i_bond * 1000 + i_int"
+              "by": "((ye_r_i > 0 or ye_fw == \"노엘\") ? 100000 : 0) + i_bond * 1000 + i_int"
             },
             {
               "img": "riamu.nude.smile.3",
               "x": 50,
               "y": 21,
               "when": "j_in",
-              "by": "((ye_c_j > 0 or ye_fw == \"리아무\") ? 100000 : 0) + j_bond * 1000 + j_int"
+              "by": "((ye_r_j > 0 or ye_fw == \"리아무\") ? 100000 : 0) + j_bond * 1000 + j_int"
             },
             {
               "img": "iono.nude.smile.3",
               "x": 50,
               "y": 21,
               "when": "k_in",
-              "by": "((ye_c_k > 0 or ye_fw == \"모야모\") ? 100000 : 0) + k_bond * 1000 + k_int"
+              "by": "((ye_r_k > 0 or ye_fw == \"모야모\") ? 100000 : 0) + k_bond * 1000 + k_int"
             },
             {
               "img": "arona.nude.smile.3",
               "x": 50,
               "y": 21,
               "when": "l_in",
-              "by": "((ye_c_l > 0 or ye_fw == \"아로나\") ? 100000 : 0) + l_bond * 1000 + l_int"
+              "by": "((ye_r_l > 0 or ye_fw == \"아로나\") ? 100000 : 0) + l_bond * 1000 + l_int"
             },
             {
               "img": "chie.nude.smile.3",
               "x": 50,
               "y": 21,
               "when": "m_in",
-              "by": "((ye_c_m > 0 or ye_fw == \"치에\") ? 100000 : 0) + m_bond * 1000 + m_int"
+              "by": "((ye_r_m > 0 or ye_fw == \"치에\") ? 100000 : 0) + m_bond * 1000 + m_int"
             }
           ]
         }
@@ -37341,7 +37431,7 @@
         "tell": "{ye_seen != year ? \"한 해의 장부를 덮는 밤. 저녁에 휴게실에서 송년회가 열린다 — 식구들이 낮부터 틈틈이 상을 준비한다. 시상은 [송년회] 줄이 온 답에서만 그리고, 그 전에는 준비하는 모습까지만 쓴다\" : \"한 해의 장부를 덮는 밤. 휴게실의 송년회 자리에서 올해 있었던 일을 하나씩 꺼낸다\"}",
         "perks": [
           "한 해의 영수증이 나온다",
-          "저녁에 휴게실에서 송년회 — 가장 많이 만든 품목 셋의 상과 농담 상 하나",
+          "저녁에 휴게실에서 송년회 — 가장 많이 만든 품목 셋의 1 · 2 · 3등상과 농담 상 하나",
           "모두 기분 +8 · 포만도 +20 · 친밀도 +2, 상을 받은 사람은 더"
         ]
       },
@@ -45963,7 +46053,7 @@
         "effects": [
           {
             "set": "a_mood",
-            "expr": "a_in ? min(100, a_mood + 8 + ye_c_a * 6 + (ye_fw == \"아즈키\" or ye_fall == 0 ? 4 : 0)) : a_mood"
+            "expr": "a_in ? min(100, a_mood + 8 + (ye_r_a == 1 ? 10 : (ye_r_a == 2 ? 7 : (ye_r_a == 3 ? 5 : 0))) + (ye_fw == \"아즈키\" or ye_fall == 0 ? 4 : 0)) : a_mood"
           },
           {
             "set": "a_sat",
@@ -45971,11 +46061,11 @@
           },
           {
             "set": "a_int",
-            "expr": "a_in ? min(100, a_int + 2 + ye_c_a * 3) : a_int"
+            "expr": "a_in ? min(100, a_int + 2 + (ye_r_a == 1 ? 4 : (ye_r_a == 2 ? 3 : (ye_r_a == 3 ? 2 : 0)))) : a_int"
           },
           {
             "set": "b_mood",
-            "expr": "b_in ? min(100, b_mood + 8 + ye_c_b * 6 + (ye_fw == \"카나타\" or ye_fall == 0 ? 4 : 0)) : b_mood"
+            "expr": "b_in ? min(100, b_mood + 8 + (ye_r_b == 1 ? 10 : (ye_r_b == 2 ? 7 : (ye_r_b == 3 ? 5 : 0))) + (ye_fw == \"카나타\" or ye_fall == 0 ? 4 : 0)) : b_mood"
           },
           {
             "set": "b_sat",
@@ -45983,11 +46073,11 @@
           },
           {
             "set": "b_int",
-            "expr": "b_in ? min(100, b_int + 2 + ye_c_b * 3) : b_int"
+            "expr": "b_in ? min(100, b_int + 2 + (ye_r_b == 1 ? 4 : (ye_r_b == 2 ? 3 : (ye_r_b == 3 ? 2 : 0)))) : b_int"
           },
           {
             "set": "c_mood",
-            "expr": "c_in ? min(100, c_mood + 8 + ye_c_c * 6 + (ye_fw == \"아쿠아\" or ye_fall == 0 ? 4 : 0)) : c_mood"
+            "expr": "c_in ? min(100, c_mood + 8 + (ye_r_c == 1 ? 10 : (ye_r_c == 2 ? 7 : (ye_r_c == 3 ? 5 : 0))) + (ye_fw == \"아쿠아\" or ye_fall == 0 ? 4 : 0)) : c_mood"
           },
           {
             "set": "c_sat",
@@ -45995,11 +46085,11 @@
           },
           {
             "set": "c_int",
-            "expr": "c_in ? min(100, c_int + 2 + ye_c_c * 3) : c_int"
+            "expr": "c_in ? min(100, c_int + 2 + (ye_r_c == 1 ? 4 : (ye_r_c == 2 ? 3 : (ye_r_c == 3 ? 2 : 0)))) : c_int"
           },
           {
             "set": "d_mood",
-            "expr": "d_in ? min(100, d_mood + 8 + ye_c_d * 6 + (ye_fw == \"초텐쨩\" or ye_fall == 0 ? 4 : 0)) : d_mood"
+            "expr": "d_in ? min(100, d_mood + 8 + (ye_r_d == 1 ? 10 : (ye_r_d == 2 ? 7 : (ye_r_d == 3 ? 5 : 0))) + (ye_fw == \"초텐쨩\" or ye_fall == 0 ? 4 : 0)) : d_mood"
           },
           {
             "set": "d_sat",
@@ -46007,11 +46097,11 @@
           },
           {
             "set": "d_int",
-            "expr": "d_in ? min(100, d_int + 2 + ye_c_d * 3) : d_int"
+            "expr": "d_in ? min(100, d_int + 2 + (ye_r_d == 1 ? 4 : (ye_r_d == 2 ? 3 : (ye_r_d == 3 ? 2 : 0)))) : d_int"
           },
           {
             "set": "e_mood",
-            "expr": "e_in ? min(100, e_mood + 8 + ye_c_e * 6 + (ye_fw == \"슈엔\" or ye_fall == 0 ? 4 : 0)) : e_mood"
+            "expr": "e_in ? min(100, e_mood + 8 + (ye_r_e == 1 ? 10 : (ye_r_e == 2 ? 7 : (ye_r_e == 3 ? 5 : 0))) + (ye_fw == \"슈엔\" or ye_fall == 0 ? 4 : 0)) : e_mood"
           },
           {
             "set": "e_sat",
@@ -46019,11 +46109,11 @@
           },
           {
             "set": "e_int",
-            "expr": "e_in ? min(100, e_int + 2 + ye_c_e * 3) : e_int"
+            "expr": "e_in ? min(100, e_int + 2 + (ye_r_e == 1 ? 4 : (ye_r_e == 2 ? 3 : (ye_r_e == 3 ? 2 : 0)))) : e_int"
           },
           {
             "set": "f_mood",
-            "expr": "f_in ? min(100, f_mood + 8 + ye_c_f * 6 + (ye_fw == \"푸리나\" or ye_fall == 0 ? 4 : 0)) : f_mood"
+            "expr": "f_in ? min(100, f_mood + 8 + (ye_r_f == 1 ? 10 : (ye_r_f == 2 ? 7 : (ye_r_f == 3 ? 5 : 0))) + (ye_fw == \"푸리나\" or ye_fall == 0 ? 4 : 0)) : f_mood"
           },
           {
             "set": "f_sat",
@@ -46031,11 +46121,11 @@
           },
           {
             "set": "f_int",
-            "expr": "f_in ? min(100, f_int + 2 + ye_c_f * 3) : f_int"
+            "expr": "f_in ? min(100, f_int + 2 + (ye_r_f == 1 ? 4 : (ye_r_f == 2 ? 3 : (ye_r_f == 3 ? 2 : 0)))) : f_int"
           },
           {
             "set": "g_mood",
-            "expr": "g_in ? min(100, g_mood + 8 + ye_c_g * 6 + (ye_fw == \"반디\" or ye_fall == 0 ? 4 : 0)) : g_mood"
+            "expr": "g_in ? min(100, g_mood + 8 + (ye_r_g == 1 ? 10 : (ye_r_g == 2 ? 7 : (ye_r_g == 3 ? 5 : 0))) + (ye_fw == \"반디\" or ye_fall == 0 ? 4 : 0)) : g_mood"
           },
           {
             "set": "g_sat",
@@ -46043,11 +46133,11 @@
           },
           {
             "set": "g_int",
-            "expr": "g_in ? min(100, g_int + 2 + ye_c_g * 3) : g_int"
+            "expr": "g_in ? min(100, g_int + 2 + (ye_r_g == 1 ? 4 : (ye_r_g == 2 ? 3 : (ye_r_g == 3 ? 2 : 0)))) : g_int"
           },
           {
             "set": "h_mood",
-            "expr": "h_in ? min(100, h_mood + 8 + ye_c_h * 6 + (ye_fw == \"카멜리아\" or ye_fall == 0 ? 4 : 0)) : h_mood"
+            "expr": "h_in ? min(100, h_mood + 8 + (ye_r_h == 1 ? 10 : (ye_r_h == 2 ? 7 : (ye_r_h == 3 ? 5 : 0))) + (ye_fw == \"카멜리아\" or ye_fall == 0 ? 4 : 0)) : h_mood"
           },
           {
             "set": "h_sat",
@@ -46055,11 +46145,11 @@
           },
           {
             "set": "h_int",
-            "expr": "h_in ? min(100, h_int + 2 + ye_c_h * 3) : h_int"
+            "expr": "h_in ? min(100, h_int + 2 + (ye_r_h == 1 ? 4 : (ye_r_h == 2 ? 3 : (ye_r_h == 3 ? 2 : 0)))) : h_int"
           },
           {
             "set": "i_mood",
-            "expr": "i_in ? min(100, i_mood + 8 + ye_c_i * 6 + (ye_fw == \"노엘\" or ye_fall == 0 ? 4 : 0)) : i_mood"
+            "expr": "i_in ? min(100, i_mood + 8 + (ye_r_i == 1 ? 10 : (ye_r_i == 2 ? 7 : (ye_r_i == 3 ? 5 : 0))) + (ye_fw == \"노엘\" or ye_fall == 0 ? 4 : 0)) : i_mood"
           },
           {
             "set": "i_sat",
@@ -46067,11 +46157,11 @@
           },
           {
             "set": "i_int",
-            "expr": "i_in ? min(100, i_int + 2 + ye_c_i * 3) : i_int"
+            "expr": "i_in ? min(100, i_int + 2 + (ye_r_i == 1 ? 4 : (ye_r_i == 2 ? 3 : (ye_r_i == 3 ? 2 : 0)))) : i_int"
           },
           {
             "set": "j_mood",
-            "expr": "j_in ? min(100, j_mood + 8 + ye_c_j * 6 + (ye_fw == \"리아무\" or ye_fall == 0 ? 4 : 0)) : j_mood"
+            "expr": "j_in ? min(100, j_mood + 8 + (ye_r_j == 1 ? 10 : (ye_r_j == 2 ? 7 : (ye_r_j == 3 ? 5 : 0))) + (ye_fw == \"리아무\" or ye_fall == 0 ? 4 : 0)) : j_mood"
           },
           {
             "set": "j_sat",
@@ -46079,11 +46169,11 @@
           },
           {
             "set": "j_int",
-            "expr": "j_in ? min(100, j_int + 2 + ye_c_j * 3) : j_int"
+            "expr": "j_in ? min(100, j_int + 2 + (ye_r_j == 1 ? 4 : (ye_r_j == 2 ? 3 : (ye_r_j == 3 ? 2 : 0)))) : j_int"
           },
           {
             "set": "k_mood",
-            "expr": "k_in ? min(100, k_mood + 8 + ye_c_k * 6 + (ye_fw == \"모야모\" or ye_fall == 0 ? 4 : 0)) : k_mood"
+            "expr": "k_in ? min(100, k_mood + 8 + (ye_r_k == 1 ? 10 : (ye_r_k == 2 ? 7 : (ye_r_k == 3 ? 5 : 0))) + (ye_fw == \"모야모\" or ye_fall == 0 ? 4 : 0)) : k_mood"
           },
           {
             "set": "k_sat",
@@ -46091,11 +46181,11 @@
           },
           {
             "set": "k_int",
-            "expr": "k_in ? min(100, k_int + 2 + ye_c_k * 3) : k_int"
+            "expr": "k_in ? min(100, k_int + 2 + (ye_r_k == 1 ? 4 : (ye_r_k == 2 ? 3 : (ye_r_k == 3 ? 2 : 0)))) : k_int"
           },
           {
             "set": "l_mood",
-            "expr": "l_in ? min(100, l_mood + 8 + ye_c_l * 6 + (ye_fw == \"아로나\" or ye_fall == 0 ? 4 : 0)) : l_mood"
+            "expr": "l_in ? min(100, l_mood + 8 + (ye_r_l == 1 ? 10 : (ye_r_l == 2 ? 7 : (ye_r_l == 3 ? 5 : 0))) + (ye_fw == \"아로나\" or ye_fall == 0 ? 4 : 0)) : l_mood"
           },
           {
             "set": "l_sat",
@@ -46103,11 +46193,11 @@
           },
           {
             "set": "l_int",
-            "expr": "l_in ? min(100, l_int + 2 + ye_c_l * 3) : l_int"
+            "expr": "l_in ? min(100, l_int + 2 + (ye_r_l == 1 ? 4 : (ye_r_l == 2 ? 3 : (ye_r_l == 3 ? 2 : 0)))) : l_int"
           },
           {
             "set": "m_mood",
-            "expr": "m_in ? min(100, m_mood + 8 + ye_c_m * 6 + (ye_fw == \"치에\" or ye_fall == 0 ? 4 : 0)) : m_mood"
+            "expr": "m_in ? min(100, m_mood + 8 + (ye_r_m == 1 ? 10 : (ye_r_m == 2 ? 7 : (ye_r_m == 3 ? 5 : 0))) + (ye_fw == \"치에\" or ye_fall == 0 ? 4 : 0)) : m_mood"
           },
           {
             "set": "m_sat",
@@ -46115,7 +46205,7 @@
           },
           {
             "set": "m_int",
-            "expr": "m_in ? min(100, m_int + 2 + ye_c_m * 3) : m_int"
+            "expr": "m_in ? min(100, m_int + 2 + (ye_r_m == 1 ? 4 : (ye_r_m == 2 ? 3 : (ye_r_m == 3 ? 2 : 0)))) : m_int"
           },
           {
             "set": "ye_day",
@@ -47809,7 +47899,7 @@
     {
       "id": "yearend",
       "when": "ye_day == today_key",
-      "text": "{ye_new ? \"[송년회] \" + (ye_late ? \"새해 첫날 저녁, 어제 못 연 송년회를 하루 늦게 연다. \" : \"한 해의 마지막 저녁이다. \") + \"휴게실에 식구가 다 모여 상을 차렸다 — 한 해를 닫는 송년회다. 올해의 상이 있다. 누가 받는지는 한 해의 장부로 이미 정해져 있다(바꾸지 않는다): \" + ye_says + \". 식구 하나가 장부를 들고 차례로 부르고, 종이로 접은 메달을 매니저가 목에 걸어 준다 — 건네는 말은 유저에게 맡기고 매니저의 말과 속마음은 대신 쓰지 않는다.\" + (joined == 1 ? \" 식구가 하나뿐이라 부르는 사람도 받는 사람도 같다 — 그것부터가 웃음거리다.\" : \"\") + (ye_lines != \"\" ? \" 상을 받는 모습: \" + ye_lines + \".\" : \"\") + \" 상품은 없다 — 박수와 한마디가 전부다. 못 받은 식구도 한마디씩 거든다.\" + (ye_fw != \"\" ? \" 꽈당상은 내년에는 쉬어 가며 하자는 뜻으로 준다.\" : \"\") + \" 놀리더라도 다정하게, 어둡게 가지 않는다.\" : \"[송년회의 밤] 오늘 저녁 휴게실에서 송년회를 열고 올해의 상을 나눴다 — \" + ye_says + \". 아직 그날 밤이다. 언제 자리를 접을지는 유저가 정한다.\"}"
+      "text": "{ye_new ? \"[송년회] \" + (ye_late ? \"새해 첫날 저녁, 어제 못 연 송년회를 하루 늦게 연다. \" : \"한 해의 마지막 저녁이다. \") + \"휴게실에 식구가 다 모여 상을 차렸다 — 한 해를 닫는 송년회다. \" + (ye_top != \"\" ? \"올해 가장 많이 만든 품목(차례대로): \" + ye_top + \". 첫째 품목을 가장 많이 만든 사람이 1등상, 그다음 품목은 앞서 상을 받은 사람을 빼고 가장 많이 만든 사람이 차례로 2등상 · 3등상을 받는다. \" : \"올해는 만들어 낸 것이 없어 등수 상은 없다. \") + \"누가 받는지는 한 해의 장부로 이미 정해져 있다(바꾸지 않는다): \" + ye_says + \". 식구 하나가 장부를 들고 차례로 부르고, 종이로 접은 메달을 매니저가 목에 걸어 준다 — 건네는 말은 유저에게 맡기고 매니저의 말과 속마음은 대신 쓰지 않는다.\" + (joined == 1 ? \" 식구가 하나뿐이라 부르는 사람도 받는 사람도 같다 — 그것부터가 웃음거리다.\" : \"\") + (ye_lines != \"\" ? \" 상을 받는 모습: \" + ye_lines + \".\" : \"\") + \" 상품은 없다 — 박수와 한마디가 전부다. 못 받은 식구도 한마디씩 거든다.\" + (ye_fw != \"\" ? \" 꽈당상은 내년에는 쉬어 가며 하자는 뜻으로 준다.\" : \"\") + \" 놀리더라도 다정하게, 어둡게 가지 않는다.\" : \"[송년회의 밤] 오늘 저녁 휴게실에서 송년회를 열고 올해의 상을 나눴다 — \" + ye_says + \". 아직 그날 밤이다. 언제 자리를 접을지는 유저가 정한다.\"}"
     },
     {
       "id": "kin_news",

@@ -41,6 +41,21 @@ const TEXT = `<img="ann.smile">\n\n"생일 축하해요!"\n\n로제가 등 뒤�
     const p = await open(w, h), long = '가나다라 마바사 아자차카 타파하 '.repeat(60).slice(0, 790).replace(/(.{200})/g, '$1\n\n'); await say(p, 1, '시작'); await p.evaluate(() => vnFsOn()); await p.waitForTimeout(300); await say(p, 3, `첫 줄.\n\n<letter from="ann">${long}</letter>\n\n끝.`, { due: true }); await p.evaluate(() => T.sync()); await p.waitForTimeout(400); await flip(p); await p.waitForTimeout(2300); await shot(p, `긴 편지 ${name}`);
     const l = (await seen(p, '.x-risu-ltr-fxs .x-risu-ltr-p'))[0]; ck(`긴 편지 ${name} — 안 잘리고 화면 안에`, l && l.y >= -1 && l.b <= h + 1 && l.x >= -1 && l.r <= w + 1 && await p.evaluate(() => [...document.querySelectorAll('.x-risu-ltr-fxs .x-risu-ltr-p')].filter((e) => e.getBoundingClientRect().width).every((e) => e.scrollHeight <= e.clientHeight + 2)), J([l, await p.evaluate(() => [...document.querySelectorAll('.x-risu-ltr-fxs .x-risu-ltr-p')].map((e) => [e.scrollHeight, e.clientHeight]))])); await p.close();
   });
+  // 글이 많거나 줄이 많아도 편지지가 화면 안에서 끝난다 (v1.74.1) — 글씨체는 받는 PC에 있는 것이라 넓은 것(바탕)과 좁은 것(손글씨 흉내) 둘 다로 잰다
+  const four = '가나다라 마바사 아자차카 타파하 ', MANY = { '짧은 글': '생일 축하해요, 매니저.\n\n올해도 같이 있어 줘서 고마워요.', '보통 글': LONG, '줄이 많은 글': Array.from({ length: 14 }, (_, i) => `${i + 1}. 오늘도 고마웠어요`).join('\n'), '문단이 많은 글': Array.from({ length: 9 }, () => '요즘은 아침에 부엌에서 물 끓이는 소리가 나면 매니저가 일어났구나 해요.').join('\n\n'), '끝까지 긴 글': four.repeat(60).slice(0, 800), '띄어쓰기 없는 글': '가나다라마바사'.repeat(120).slice(0, 800), '영어 긴 글': 'Happy birthday, manager. I still remember the rain on that day, wonderful. '.repeat(12).slice(0, 800) };
+  for (const [font, face] of [['바탕', null], ['좁은 글씨', '"FakePen"']]) job(`크기 ${font}`, async () => {
+    const L = require('../core/letters'), css = [...L.sheetRules(), ...L.overRules()].join('\n').replace(/"Nanum Pen Script"[^;}]*serif/g, (m) => face || m), p = await b.newPage(), bad = [], small = [];
+    for (const [w, h] of [[1920, 1080], [1500, 844], [1280, 640], [844, 390], [768, 1024], [430, 932], [390, 800], [390, 664], [360, 640]]) {
+      await p.setViewportSize({ width: w, height: h });
+      for (const [name, text] of Object.entries(MANY)) {
+        await p.setContent(`<!doctype html><style>@font-face{font-family:FakePen;src:local("Batang"),local("바탕"),local("Malgun Gothic");size-adjust:78%}body{margin:0}${css}.ltr-fxs .ltr-o{display:block}.ltr-fxs *{animation:none!important}</style><div class="ltr-fxs">${L.overlay(L.sheet('비올라', text), 0)}</div>`);
+        const r = await p.evaluate(() => { const e = document.querySelector('.ltr-fxs .ltr-p'), a = e.getBoundingClientRect(); return { top: a.top, bottom: a.bottom, left: a.left, right: a.right, cut: Math.max(e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth), px: parseFloat(getComputedStyle(e).fontSize) }; });
+        if (r.top < -0.5 || r.bottom > h - 30 || r.left < 0 || r.right > w || r.cut > 2) bad.push([`${w}x${h}`, name, r]);
+        if (r.px < 10 || (name === '짧은 글' && r.px < 15.9)) small.push([`${w}x${h}`, name, r.px]);
+      }
+    }
+    ck(`${font} — 어느 화면에서도 편지가 안 잘린다`, !bad.length, `${bad.length}곳 ${J(bad.slice(0, 4))}`); ck(`${font} — 글씨가 못 읽게 작아지지 않는다 · 짧은 편지는 그대로 크다`, !small.length, J(small)); await p.close();
+  });
   job('채팅 안', async () => { const p = await open(760, 1300); await say(p, 1, TEXT, { due: true }); await p.waitForTimeout(400); await shot(p, '채팅 안'); const l = await seen(p, '.x-risu-sim-vn-box .x-risu-ltr-p'); ck('채팅 안 — 글 속에 편지지 두 장, 봉투는 없다', l.length === 2 && l[0].t.includes('우산') && !(await seen(p, '.x-risu-ltr-env')).length, J(l.map((x) => x.t.slice(0, 20)))); ck('채팅 안 — 오류 없음', !p.errs.length, J(p.errs)); await p.close(); });
   job('편지함', async () => {
     const p = await open(1100, 800); await p.evaluate(() => openGamePanel('party', 'mail')); await p.waitForTimeout(200); ck('편지함 — 비었으면 그렇다고', (await seen(p, '#sc-game .ltr-none')).length === 1, ''); await p.evaluate(() => closeGamePanel());

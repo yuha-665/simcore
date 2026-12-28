@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.74.0
-//@display-name SimCore (시뮬 엔진) v1.74.0 📰 주간 신문
+//@version 1.74.1
+//@display-name SimCore (시뮬 엔진) v1.74.1 💌 편지지 크기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -6121,15 +6121,37 @@ function dress(src, names = null) {
 }
 const SHEET_RE = /^<div class="ltr ltr-c(\d)">/;
 /** 그 덩이가 편지면 무대에 띄울 봉투와 편지지. k = 쪽 번호 */
-const sizeOf = (block) => { const n = block.replace(/<[^<>]*>/g, '').length; return n > 420 ? ' ltr-x' : n > 230 ? ' ltr-m' : ''; };   // 긴 편지는 글씨를 줄여 한 장에
-const overlay = (block, k) => (SHEET_RE.test(block) ? `<div class="ltr-o ltr-o-${k}${sizeOf(block)}"><div class="ltr-env ltr-c${SHEET_RE.exec(block)[1]}"><i class="ltr-back"></i><i class="ltr-front"></i><i class="ltr-flap"></i><i class="ltr-seal"></i></div>${block}</div>` : '');
+// 크기 (v1.74.1) — 편지지는 글만큼 길어지고, 화면에 다 안 들어갈 때만 글씨가 작아진다. 넘친 높이를 잴 길이 없어(SafeElement에 scrollHeight가 없다) 글자 폭을 어림해 푼다.
+const wide = (c) => (c >= '\u1100' ? 1 : c === ' ' ? 0.4 : /[A-Z@%&]/.test(c) ? 0.8 : 0.56);   // 글씨 크기에 대한 폭. 글씨체는 받는 PC에 있는 것이라 넓은 쪽(바탕)으로 — 좁은 손글씨면 자리가 남을 뿐이다
+/** 편지지 덩이 → { n 글자 수, paras 문단들, rows 줄마다 { w 폭, word 낱말 하나의 폭 } } */
+const measure = (block) => {
+  const plain = (h) => h.replace(/<[^<>]*>/g, '').replace(/&[#\w]+;/g, 'x'), paras = block.split('<div class="ltr-l">').slice(1).map((p) => p.split('</div>')[0]);
+  const rows = paras.flatMap((p) => p.split('<br>')).map((l) => { const t = plain(l), w = [...t].reduce((a, c) => a + wide(c), 0); return { w, word: w / (t.split(' ').length || 1) }; });
+  return { n: plain(block).length, paras, rows };
+};
+const RAYS = [0.25, 0.5, 1, 2, 4];   // 편지지 안쪽의 가로 ÷ 세로
+/** 딱 들어가는 글씨 크기를 안쪽 가로(--pw)와 세로(--ph)의 식으로. line 줄 높이 · gap 문단 사이(em).
+ *  크기는 가로세로를 같이 n배 하면 n배가 되고 위로 볼록하다 → 몇 군데에서 푼 값을 직선으로 이으면(min) 넘치지 않는 근사가 된다 */
+const fit = ({ paras, rows }, line, gap) => {
+  const tall = (cols) => rows.reduce((a, { w, word }) => { const x = w / (cols - (word > cols ? 1 : Math.min(word / 2, cols / 4))); return a + Math.max(1, x + 0.7 * Math.min(1, x)); }, 0) * line + (paras.length - 1) * gap + 0.7 + 1.12 * line;   // 낱말을 안 쪼개니 줄끝이 반 낱말쯤 비고(한 줄보다 긴 낱말은 쪼개져 꽉 찬다), 문단 끝 줄은 덜 찬다(0.7 — 길이가 같은 문단이 여럿이면 다 같이 한 줄 넘는다). 끝은 쓴 사람 줄
+  const size = (r) => { let lo = 0, hi = 1; for (let i = 0; i < 30; i++) { const f = (lo + hi) / 2; if (f * tall(r / f) > 1) hi = f; else lo = f; } return lo; }, at = RAYS.map(size);
+  return `min(${RAYS.slice(1).map((r, i) => { const a = (at[i + 1] - at[i]) / (r - RAYS[i]); return `calc(var(--pw)*${a.toFixed(5)} + var(--ph)*${(at[i] - a * RAYS[i]).toFixed(5)})`; }).join(',')})`;
+};
+/** 무대의 편지 한 통에 붙는 것 — 넓이(ltr-m · ltr-x)는 글자 수로, 줄 간격(ltr-t · 줄이 아주 많으면 ltr-d)은 줄 수까지 보고. --fw 넓은 화면의 글씨 · --fn 좁은 화면의 글씨 */
+const sizeOf = (block) => {
+  const m = measure(block), lines = m.rows.length + m.paras.length - 1, tight = m.n + 20 * lines > 420, dense = tight && lines > 15;   // lines = 빈 줄까지 센 줄
+  return { cls: `${m.n > 420 ? ' ltr-x' : m.n > 230 ? ' ltr-m' : ''}${tight ? ' ltr-t' : ''}${dense ? ' ltr-d' : ''}`, css: `--fw:${dense ? fit(m, 1.5, 0.7) : tight ? fit(m, 1.7, 1.7) : fit(m, 1.9, 1.9)};--fn:${tight ? fit(m, 1.5, 0.7) : fit(m, 1.9, 1.9)}` };
+};
+const overlay = (block, k) => { if (!SHEET_RE.test(block)) return ''; const { cls, css } = sizeOf(block); return `<div class="ltr-o ltr-o-${k}${cls}" style="${css}"><div class="ltr-env ltr-c${SHEET_RE.exec(block)[1]}"><i class="ltr-back"></i><i class="ltr-front"></i><i class="ltr-flap"></i><i class="ltr-seal"></i></div>${block}</div>`; };
 
 // ── CSS ─────────────────────────────────────────────────────
 const PAPER = [['#fff4f6', '#e58aa5'], ['#f2f8ff', '#7aa6dc'], ['#f3fbf4', '#76b78c'], ['#fffaf0', '#d8a45a'], ['#f8f4ff', '#a48bd8'], ['#fff6ef', '#e2936a']];
 const HAND = '"Nanum Pen Script","나눔손글씨 펜","Gaegu","개구","휴먼편지체","HMFMPYUN","Gowun Batang","고운바탕","Batang","바탕",serif';
+/** 편지지의 줄 — 왼쪽 빨간 줄의 자리(px)와 줄 높이(em) */
+const ruled = (x, em) => `background-image:linear-gradient(90deg,transparent ${x}px,rgba(214,96,110,.35) ${x}px ${x + 1}px,transparent ${x + 1}px),repeating-linear-gradient(transparent 0 ${(em - 0.06).toFixed(2)}em,rgba(90,110,160,.2) ${(em - 0.06).toFixed(2)}em ${em}em)`;
 const sheetRules = () => [
   '.ltr{display:block;margin:1em auto;max-width:560px;text-align:left;text-indent:0;color-scheme:only light}',
-  `.ltr .ltr-p{position:relative;box-sizing:border-box;padding:26px 30px 24px 42px;border-radius:3px;background-color:#fffaf0;background-image:linear-gradient(90deg,transparent 29px,rgba(214,96,110,.35) 29px 30px,transparent 30px),repeating-linear-gradient(transparent 0 1.84em,rgba(90,110,160,.2) 1.84em 1.9em);background-position:0 0,0 26px;box-shadow:0 1px 0 #fff inset,0 10px 26px rgba(0,0,0,.35);color:#2b3050;font:400 max(16px,1.08em)/1.9 ${HAND};word-break:keep-all;overflow-wrap:anywhere}`,
+  `.ltr .ltr-p{position:relative;box-sizing:border-box;padding:26px 30px 24px 42px;border-radius:3px;background-color:#fffaf0;${ruled(29, 1.9)};background-position:0 0,0 26px;box-shadow:0 1px 0 #fff inset,0 10px 26px rgba(0,0,0,.35);color:#2b3050;font:400 max(16px,1.08em)/1.9 ${HAND};word-break:keep-all;overflow-wrap:anywhere}`,
   '.ltr .ltr-l{margin:0;padding:0;color:inherit}', '.ltr .ltr-l+.ltr-l{margin-top:1.9em}', '.ltr .ltr-s{margin-top:.6em;text-align:right;font-size:1.12em;color:#2b3050}', '.ltr .ltr-s::before{content:"— "}',
   ...PAPER.map(([bg, line], i) => `.ltr-c${i}{--lp:${bg};--ll:${line}}`), '.ltr .ltr-p{background-color:var(--lp,#fffaf0)}',
 ];
@@ -6139,16 +6161,19 @@ const overRules = () => {
   return [
     '.ltr-fxs{position:absolute;inset:0;z-index:5;overflow:hidden;container-type:size;pointer-events:none}', '.ltr-fxs .ltr-o{display:none}',
     '.ltr-fxs .ltr-o{position:absolute;inset:0;background:radial-gradient(75% 80% at 50% 46%,rgba(8,10,26,.5),rgba(4,6,18,.82));animation:ltr-in .3s both}',
-    '.ltr-fxs .ltr{position:absolute;left:50%;top:46%;margin:0;box-sizing:border-box;width:min(600px,90cqw);max-width:none;translate:-50% -50%;animation:ltr-rise .7s cubic-bezier(.25,1.1,.4,1) .85s both}',
-    '.ltr-fxs .ltr .ltr-p{max-height:78cqh;overflow:hidden;font-size:clamp(16px,2.5cqh,23px)}',
-    '.ltr-fxs .ltr-m .ltr{width:min(680px,92cqw)}', '.ltr-fxs .ltr-m .ltr .ltr-p{font-size:clamp(14px,2.05cqh,19px)}', '.ltr-fxs .ltr-x .ltr{width:min(780px,94cqw)}', '.ltr-fxs .ltr-x .ltr .ltr-p{max-height:86cqh;line-height:1.7;background-image:linear-gradient(90deg,transparent 29px,rgba(214,96,110,.35) 29px 30px,transparent 30px),repeating-linear-gradient(transparent 0 1.64em,rgba(90,110,160,.2) 1.64em 1.7em);font-size:clamp(12.5px,1.75cqh,17px)}', '.ltr-fxs .ltr-x .ltr-l+.ltr-l{margin-top:1.7em}',
+    '.ltr-fxs .ltr{position:absolute;left:50%;top:46%;margin:0;box-sizing:border-box;width:var(--w);max-width:none;translate:-50% -50%;animation:ltr-rise .7s cubic-bezier(.25,1.1,.4,1) .85s both}',
+    '.ltr-fxs .ltr-o{--w:min(600px,90cqw);--pw:calc(var(--w) - 72px);--ph:calc(88cqh - 50px)}', '.ltr-fxs .ltr-m{--w:min(680px,92cqw)}', '.ltr-fxs .ltr-x{--w:min(780px,94cqw)}',   // 편지지의 안쪽 = 넓이와 높이에서 여백(padding)을 뺀 것. 여백을 고치면 같이
+    '.ltr-fxs .ltr .ltr-p{font-size:min(clamp(16px,2.5cqh,23px),var(--fw))}',
+    `.ltr-fxs .ltr-t .ltr .ltr-p{line-height:1.7;${ruled(29, 1.7)}}`, '.ltr-fxs .ltr-t .ltr-l+.ltr-l{margin-top:1.7em}', '.ltr-fxs .ltr-t .ltr{top:48%}',   // 어림이 빗나가 조금 길어도(96%까지) 위아래가 화면 안에
+    '.ltr-fxs .ltr-d .ltr .ltr-p{line-height:1.5;background-image:none}', '.ltr-fxs .ltr-d .ltr-l+.ltr-l{margin-top:.7em}',
     '.ltr-fxs .ltr-env{position:absolute;left:50%;top:50%;width:min(420px,72cqw);aspect-ratio:1.6;translate:-50% -50%;animation:ltr-drop .4s cubic-bezier(.3,1.4,.5,1) both,ltr-away .5s ease-in 1.15s forwards}', '.ltr-fxs .ltr-env i{position:absolute;inset:0;display:block}',
     '.ltr-env .ltr-back{border-radius:6px;background:#efe3cf;box-shadow:0 18px 44px rgba(0,0,0,.5)}', '.ltr-env .ltr-front{border-radius:6px;background:linear-gradient(160deg,var(--lp),#fff);clip-path:polygon(0 0,50% 56%,100% 0,100% 100%,0 100%);box-shadow:inset 0 0 0 2px var(--ll)}',
     '.ltr-env .ltr-flap{background:linear-gradient(180deg,var(--ll),var(--lp));clip-path:polygon(0 0,100% 0,50% 62%);transform-origin:50% 0;animation:ltr-flap .4s ease-in .5s both}', '.ltr-fxs .ltr-env .ltr-seal{inset:auto;left:50%;top:50%;width:38px;height:38px;margin:-19px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff9aa8,#c5173f 70%);box-shadow:0 2px 6px rgba(0,0,0,.4);animation:ltr-pop .25s ease-in .4s forwards}',
     '@keyframes ltr-in{from{opacity:0}}', '@keyframes ltr-drop{from{opacity:0;transform:translateY(-40cqh) rotate(-8deg)}}', '@keyframes ltr-flap{to{transform:rotateX(180deg);opacity:0}}', '@keyframes ltr-pop{to{opacity:0;transform:scale(1.7)}}', '@keyframes ltr-away{to{opacity:0;transform:translateY(16cqh) scale(.94)}}', '@keyframes ltr-rise{from{opacity:0;transform:translateY(22cqh) scale(.9)}}',
     `${F}:has(.sim-vn-lp.sim-vn-at) .sim-vn-box{opacity:0}`, `${F} .sim-vn-lp .ltr{display:none}`,   // 감춘 글이 대사창보다 길면 눌러도 안 넘어가고 스크롤부터 한다
     '@media (prefers-reduced-motion:reduce){.ltr-fxs .ltr,.ltr-fxs .ltr-o{animation:none}.ltr-fxs .ltr-env{display:none}}',
-    '@media (max-width:640px){.ltr .ltr-p{padding:20px 18px 18px 30px;background-image:linear-gradient(90deg,transparent 19px,rgba(214,96,110,.35) 19px 20px,transparent 20px),repeating-linear-gradient(transparent 0 1.84em,rgba(90,110,160,.2) 1.84em 1.9em);background-position:0 0,0 20px}.ltr-fxs .ltr-x .ltr .ltr-p{line-height:1.5;font-size:clamp(11.5px,1.6cqh,14px);background-image:none}.ltr-fxs .ltr-x .ltr-l+.ltr-l{margin-top:.7em}}',
+    `@media (max-width:640px){.ltr .ltr-p{padding:20px 18px 18px 30px;${ruled(19, 1.9)};background-position:0 0,0 20px}}`,
+    `@media (max-width:640px),(max-height:520px){.ltr-fxs .ltr-o{--pw:calc(var(--w) - 48px);--ph:calc(88cqh - 38px)}.ltr-fxs .ltr .ltr-p{padding:20px 18px 18px 30px;${ruled(19, 1.9)};background-position:0 0,0 20px;font-size:min(clamp(16px,2.5cqh,23px),var(--fn))}.ltr-fxs .ltr-t .ltr .ltr-p{line-height:1.5;background-image:none}.ltr-fxs .ltr-t .ltr-l+.ltr-l{margin-top:.7em}}`,
   ];
 };
 /** 쪽마다 켜는 규칙 — 그 쪽을 보고 있을 때만 그 편지 */

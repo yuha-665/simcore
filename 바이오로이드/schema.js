@@ -17,6 +17,7 @@ const { buildWeather } = require('./weather');
 const { buildTown } = require('./town');
 const { buildBond } = require('./bond');
 const { buildDate } = require('./date');
+const { buildVow } = require('./vow');
 const { buildStory, ALWAYS } = require('./story'), { buildWork } = require('./work'), { buildCollect } = require('./collect'), { buildYearbook } = require('./yearbook');
 const { buildFolk } = require('./folk');
 const { buildCraft } = require('./craft');
@@ -199,7 +200,8 @@ function buildSchema(people, pics) {
   const Q1 = { quiet: true };   // 장부용 — 굴림·값 누계처럼 변화 카드에 뜨면 소음인 것
   const LIVE = buildLive(people, { int, Q1 });   // 📡 라이브 방송 · 구독자 · 홍보 담당 — live.js
   const START = buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon: GOOD_ICON, C: SKIN.C, need: (j) => `${T.goods[j].order}${GOODS[j].unit}` });   // 🎮 첫 화면 · 게임 방법 — start.js · guide.js
-  const BOND = buildBond({ people, iga });   // 💞 인연 — bond.js
+  const VOW = buildVow({ people, int, Q1, SUN, places: LOCATION_BG });   // 💍 서약 — vow.js
+  const BOND = buildBond({ people, iga, tie: VOW.tie });   // 💞 인연 — bond.js
   const FOLK = buildFolk({ people, iga, int, Q1, larder: LARDER });   // 🫂 식구 사이의 사건 — folk.js
   const DATE = buildDate({ people, int, Q1, SUN, folk: FOLK });   // 💐 데이트와 찾아오기 — date.js
   const VISIT = buildTown({ people, int, Q1, SUN, goods: GOODS, larder: LARDER, crops: Object.values(CROPS), items: ITEMS, trips: TRIPS });   // 🏘️ 마을에서 온 일 · 문 여는 날 — town.js
@@ -208,11 +210,11 @@ function buildSchema(people, pics) {
   const DUN = buildCollect({ int, Q1, SUN });   // 📮 독촉장과 강제 징수 — collect.js
   const YEAR = buildYearbook({ people, int, Q1, jobs: JOBS, aired: LIVE.aired });   // 📇 사람마다의 한 해 기록 — yearbook.js
   const BIRTH = buildBirth({ people, int, Q1 });   // 🎂 생일과 100일의 저녁 — birth.js
-  const SHOP = buildShop({ cake: BIRTH.shelf, sale: VISIT.sale, tie: BOND.gift, people, lead, int, enm, Q1, SUN, hot: `temp >= ${BAND.더움.lo}`, cold: `temp < ${BAND.선선함.lo}` });   // 🛒 통신판매 — shop.js
+  const SHOP = buildShop({ cake: BIRTH.shelf, more: [VOW.shelf], sale: VISIT.sale, tie: BOND.gift, people, lead, int, enm, Q1, SUN, hot: `temp >= ${BAND.더움.lo}`, cold: `temp < ${BAND.선선함.lo}` });   // 🛒 통신판매 — shop.js
   const WX = buildWeather({ people, int, Q1, SUN, crops: Object.values(CROPS) });   // 🌧️ 예보와 철 넷 — weather.js
   const CRAFT = buildCraft({ int, enm, Q1, SUN, goods: GOODS, promoPlus, promoSay });   // 🧀 가공실 — craft.js
   const PAPER = buildPaper({ people, int, Q1, SUN, goods: GOODS, icons: GOOD_ICON, openAt: (name) => TOWN.openWhen(TOWN.LIST.find((x) => x.name === name)), plant: `bg.${LOCATION_BG.하역장}.day.clear` });   // 📰 주간 밀브룩 — paper.js
-  const DAYS = buildDays({ people, int, Q1, SUN, counts: WX.counts, square: TOWN.openWhen(TOWN.LIST.find((x) => x.name === '광장')), goods: GOODS });   // 📅 한 해의 축제 · 휴일 · 생일 — days.js
+  const DAYS = buildDays({ people, int, Q1, SUN, counts: WX.counts, marks: VOW.marks, square: TOWN.openWhen(TOWN.LIST.find((x) => x.name === '광장')), goods: GOODS });   // 📅 한 해의 축제 · 휴일 · 생일 — days.js
   const personVars = (p) => {
     const L = (s) => `${p.name} ${s}`, v = (s) => `${p.id}_${s}`;
     // 합류 전인 사람의 변수는 통째로 숨긴다 — 보조 요청에 이름이 새지 않게
@@ -224,7 +226,7 @@ function buildSchema(people, pics) {
       int(v('cond'), L('컨디션'), T.start.condition, 0, 100),
       int(v('sat'), L('포만'), T.full.start, 0, 100),
       int(v('mood'), L('기분'), T.start.mood, 0, 100),
-      int(v('int'), L('친밀도'), 10, 0, 100, { desc: `매니저와 ${p.name}의 친밀도 — 다정한 대화·돌봄·관계 장면이면 +1~3, 무시·거친 대우면 −1~5. 변화가 없으면 적지 마라.` }), ...BOND.vars(p), ...DATE.personVars(p), ...FOLK.personVars(p),
+      int(v('int'), L('친밀도'), 10, 0, 100, { desc: `매니저와 ${p.name}의 친밀도 — 다정한 대화·돌봄·관계 장면이면 +1~3, 무시·거친 대우면 −1~5. 변화가 없으면 적지 마라.` }), ...BOND.vars(p), ...VOW.personVars(p), ...DATE.personVars(p), ...FOLK.personVars(p),
       int(v('care'), L('오늘 돌봄'), 0, -5, T.heart.care, { ...Q1, desc: `오늘 하루 ${p.name}의 기분에 닿은 일 — 다정한 대화·칭찬·함께 보낸 시간이면 +1~3, 다툼·무시면 −1~5. 먹은 음식은 세지 마라(시스템 몫). 없으면 적지 마라.` }),
       int(v('down'), L('쓰러진 날'), 0, 0, T.body.faintDays, Q1),
       enm(v('did'), L('지난 하루'), ['—', '쓰러짐', '정산날', '휴식', FEST, TUNE, HOLI, ...JOBS], '—', Q1),
@@ -296,7 +298,7 @@ function buildSchema(people, pics) {
     int('wx_roll', '날씨 굴림', 0, -100, 100, Q1), int('wx_week', '그 주 기온 치우침', 0, -20, 20, Q1),
     // 일주일 예보 — 월~일. 토요일 밤에 한꺼번에 굴리고 밤마다 하나씩 오늘이 된다(늘 맞는다)
     ...SKY.first.flatMap(([w, t], i) => [enm(`fw_${i + 1}`, `${WEEK[i]}요일 날씨`, Object.keys(WEATHER_BG), w, Q1), int(`ft_${i + 1}`, `${WEEK[i]}요일 기온`, t, -60, 60, Q1)]),
-    ...DAYS.vars, ...BIRTH.vars, ...DATE.vars, ...FOLK.vars, ...WX.vars, ...VISIT.vars, ...STORY.vars, ...WORK.vars,
+    ...DAYS.vars, ...BIRTH.vars, ...DATE.vars, ...VOW.vars, ...FOLK.vars, ...WX.vars, ...VISIT.vars, ...STORY.vars, ...WORK.vars,
     int('bought', '방금 산 개수', 0, 0, 9999, Q1),
     // 공과금 — acc_ 이번 주에 쌓인 것, due_ 지난 고지서의 내역
     ...BILLS.flatMap(([id, label]) => [int(`acc_${id}`, `${label}(쌓인 것)`, 0, 0, 99999, Q1), int(`due_${id}`, `${label}(고지서)`, 0, 0, 99999, Q1)]),
@@ -462,14 +464,14 @@ function buildSchema(people, pics) {
         { id: v('part'), label: `${p.name} 오늘 만드는 양`, expr: steps(T.full.at, v('fed'), 1, pct), format: '{v}%' },
         // 배정 화면에 보이는 확률 — 정산도 이 값으로 굴린다
         { id: v('bad'), label: `${p.name} 불량 확률`, expr: byHard((h) => steps(h.defect, v('cond'), 1, pct)), format: '{v}%' },
-        { id: v('hi'), label: `${p.name} 상급 확률`, expr: `min(100, ${byHard((h) => steps(h.grade, v('mood'), 1, pct))} + ${byLevel(SKILL.hi.map(pct), v('lv'))} + ${byLevel(T.made.map(pct), 'upg_made')} + ${WORK.hi(p)})`, format: '{v}%' },
+        { id: v('hi'), label: `${p.name} 상급 확률`, expr: `min(100, ${byHard((h) => steps(h.grade, v('mood'), 1, pct))} + ${byLevel(SKILL.hi.map(pct), v('lv'))} + ${byLevel(T.made.map(pct), 'upg_made')} + ${WORK.hi(p)} + ${VOW.hi(p)})`, format: '{v}%' },
         { id: v('mid'), label: `${p.name} 보통 확률`, expr: `min(${byHard((h) => steps(h.grade, v('mood'), 2, pct))}, 100 - ${v('hi')})`, format: '{v}%' },
         { id: v('now'), label: `${p.name} 오늘 일`, expr: `${v('down')} > 0 ? "쓰러져 쉼" : (${v('tank')} ? "탱크에서 재조정" : ${DATE.now(p, `(fest ? "축제" : today_${p.id} == "" ? "정산날" : holiday ? "휴일 · " + (trip_go ? trip + " 나들이" : "다 같이 쉼") : (today_${p.id} == "휴식" and trip_go ? "휴식 · " + trip + " 나들이" : ${WORK.now(p, `today_${p.id}`)}))`)})` },
         { id: v('say'), label: `${p.name} 지난 하루`,
           expr: `${v('did')} == ${Q(PROMO)} ? "홍보 — 구독자 +" + ${v('got')} : ${v('did')} + ${DATE.said(p, `(${v('did')} == "휴식" and went != "—" ? " · " + went + " 나들이" : "")`)} + (${v('res')} == "불량" ? " 불량(전부 버림)" : (${v('got')} > 0 ? " " + ${v('got')} + ${unit}${` + " " + ${v('res')}`} : ""))` },
       ];
     }),
-    ...LIVE.derived, ...BOND.derived, ...DATE.derived, ...FOLK.derived, ...WX.derived, ...STORY.derived, ...WORK.derived,
+    ...LIVE.derived, ...BOND.derived, ...DATE.derived, ...VOW.derived, ...FOLK.derived, ...WX.derived, ...STORY.derived, ...WORK.derived,
   ];
 
   // ═══ 📅 배정 · ⏩ ═══
@@ -604,7 +606,7 @@ function buildSchema(people, pics) {
       ...BILLS.map(([id]) => ({ set: `acc_${id}`, expr: `acc_${id} + day_${id}` })),
       { set: 'owed', expr: 'owed + (weekday == "토" ? bill_acc : 0)' },
       ...BILLS.flatMap(([id]) => [{ set: `due_${id}`, expr: `weekday == "토" ? acc_${id} : due_${id}` }, { set: `acc_${id}`, expr: `weekday == "토" ? 0 : acc_${id}` }]),
-      ...FOLK.DUSK, ...LIVE.DUSK, ...YEAR.DUSK, ...people.flatMap(settle), ...YEAR.NIGHT, ...FEATS.night, ...DAYS.NIGHT, ...BIRTH.NIGHT,
+      ...FOLK.DUSK, ...LIVE.DUSK, ...YEAR.DUSK, ...people.flatMap(settle), ...YEAR.NIGHT, ...FEATS.night, ...DAYS.NIGHT, ...BIRTH.NIGHT, ...VOW.NIGHT,
       ...HAPPEN.NIGHT, ...VISIT.NIGHT, ...DATE.NIGHT, ...FOLK.NIGHT, ...WORK.NIGHT,
       ...TRIPS.map((p) => ({ set: p.been, expr: `${p.been} or went == ${Q(p.name)}` })),   // 다 같이 '처음'을 누린 뒤에 적는다
       { set: 'feed', expr: `max(feed - (${SUN} ? mouths : 0), 0)` },
@@ -720,11 +722,11 @@ function buildSchema(people, pics) {
       effects: pour(byLevel(T.tank.tune, 'upg_tank')),
     })),
   ];
-  S.actions = [...START.actions, DELIVER, ...SHOP_ACTIONS, ...CRAFT.actions, ...SHOP.actions, ...DAYS.actions, ...WX.actions, ...TANK_ACTIONS, ...LIVE.actions, WORK.action, ...DATE.actions, ...PAPER.actions, SLEEP];
+  S.actions = [...START.actions, DELIVER, ...SHOP_ACTIONS, ...CRAFT.actions, ...SHOP.actions, ...DAYS.actions, ...WX.actions, ...TANK_ACTIONS, ...LIVE.actions, WORK.action, ...DATE.actions, ...VOW.actions, ...PAPER.actions, SLEEP];
   S.scenario = STORY.scenario;
   S.bonds = BOND.bonds; S.gazette = PAPER.gazette;
   S.stream = LIVE.stream; S.achievements = FEATS.achievements;
-  S.papers = buildPapers({ people, goods: GOODS, book: BOOK, incomes: IN, outgoes: OUT, buyers: BUYERS, icons: GOOD_ICON, none: NONE, more: [CRAFT.paper, ...BIRTH.papers, FOLK.paper, ...DUN.papers, DATE.paper, ...DAYS.papers] });   // 🧾 결과 종이 — papers.js
+  S.papers = buildPapers({ people, goods: GOODS, book: BOOK, incomes: IN, outgoes: OUT, buyers: BUYERS, icons: GOOD_ICON, none: NONE, more: [CRAFT.paper, ...BIRTH.papers, FOLK.paper, ...DUN.papers, DATE.paper, VOW.paper, ...DAYS.papers] });   // 🧾 결과 종이 — papers.js
 
   // ═══ 🏭 공장 패널 ═══ 자리표시자는 식 값 그대로 들어간다(변수 format 안 탐) — 단위를 여기 쓴다
   // 💡 화면은 엔진의 전광판 조각으로 짠다 (v1.36.0, core/tablet.js): sct-bds > sct-bd(판) · sct-tr(표) · sct-stat(이름 + 숫자) · sct-gauge(눈금).
@@ -858,7 +860,7 @@ function buildSchema(people, pics) {
         // 첫 납품 — 첫 두 주의 목표. 인수한 날(일요일)에는 재고가 있을 리 없으니 빨간 줄 대신 이것만
         { when: `begun and elapsed < 14 and (elapsed == 0 or not (${SUN})) and order_left > 0 and order_good == start_job and order_stock < order_left`, text: '첫 납품 — {order_good} {order_stock}/{order_left}{order_unit}, {order_due}. 다 채우면 +{order_bonus}cr', tab: 'market', tone: 'ok' },
         { when: `not (${SUN}) and order_left > 0 and order_stock >= order_left`, text: '납품할 몫이 다 모였다 — {order_good} {order_left}{order_unit}. 장터에서 납품하면 +{order_bonus}cr', tab: 'shop', tone: 'ok' },
-        ...WORK.todo, ...LIVE.todo, ...CRAFT.todo, ...VISIT.todo, ...WX.todo, ...BOND.todo, ...FOLK.todo, ...DATE.todo,
+        ...WORK.todo, ...LIVE.todo, ...CRAFT.todo, ...VISIT.todo, ...WX.todo, ...BOND.todo, ...VOW.todo, ...FOLK.todo, ...DATE.todo,
         { when: 'news != ""', text: '📮 {news}', tab: 'market', tone: 'ok' },
         { when: `${SUN} and elapsed > 0 and (${WEEKLY})`, text: '📈 시세가 새로 바뀌었다 — {market}', tab: 'market', tone: 'ok' },
         { when: `${SUN} and hot_days >= 2`, text: '다음 주 폭염 {hot_days}일 — 쉬는 날을 늘릴지 보기', tab: 'crew', tone: 'warn' },
@@ -874,7 +876,7 @@ function buildSchema(people, pics) {
       { id: 'crew', label: '주간 배정', icon: '📅', sub: '{sky_week}', panel: 'schedule' },
       WORK.tab,
       { id: 'talk', label: '메신저', icon: '💬', panel: 'messenger' },   // 숫자는 안 읽은 톡, 밑글은 마지막 말 — 엔진이 채운다
-      BOND.tab, BIRTH.tab,
+      BOND.tab, VOW.tab, BIRTH.tab,
       LIVE.tab,
       PAPER.tab,
       DAYS.tab,
@@ -990,7 +992,7 @@ function buildSchema(people, pics) {
           { set: 'order_weeks', expr: `${SUN} ? ${T.order.every + 1} : ${T.order.every}` }, { set: 'order_span', expr: 'order_weeks' }, { set: 'order_feast', expr: '""' }, { set: 'feast_next', expr: '""' },   // 일요일에 들어오면 그날은 안 센다
           { set: 'order_next', expr: Q(NONE) },   // 첫 턴부터 ⏩로 와서 토요일에 굴린 예고가 있으면 비운다 — 방금 온 주문을 그날 밤에 덮지 않게
         ] },
-      ...HAPPEN.events, ...WORK.events, ...DATE.events, ...FOLK.events, ...STORY.events,
+      ...HAPPEN.events, ...WORK.events, ...DATE.events, ...VOW.events, ...FOLK.events, ...STORY.events,
       ...DUN.events,
       { id: 'debt_clear', when: 'debt <= 0', once: true, effects: [], notify: '중앙신용청에서 완납 증명서가 왔다 — 정제소의 빚이 모두 청산됐다.' },
       ...T.fame.names.slice(1).map((name, i) => ({ id: `rank_${i + 1}`, when: `rank >= ${i + 1}`, once: true, effects: [],
@@ -1003,7 +1005,7 @@ function buildSchema(people, pics) {
     ],
   };
   // 새 시작 프리셋은 없다 — 난이도까지 첫 화면에서 고른다(start.js). 난이도 = numbers.js의 levels(값 · 생산량 · 이자 · 품질 · 시세 · 사건 속도). 지옥에만 있는 사건은 events.js의 hell_*
-  S.directives = [...START.directives, ...WORK.directives, ...DATE.directives, ...BIRTH.directives, ...FOLK.directives, ...WX.directives];
+  S.directives = [...START.directives, ...WORK.directives, ...DATE.directives, ...VOW.directives, ...BIRTH.directives, ...FOLK.directives, ...WX.directives];
 
   // ═══ 상태창 · 현황 · 지시문 · 보조 ═══
   // 상태창은 화면용, 메인이 값을 받는 통로는 promptState.template뿐(금지 #9). 자리표시자는 식 값 그대로라 단위를 직접 쓴다.

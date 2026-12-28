@@ -10,11 +10,11 @@ const ITEMS = ['간식', '용품'].flatMap((kind) => Object.entries(SHOP[kind]).
 const eul = (name) => name + ((name.charCodeAt(name.length - 1) - 0xac00) % 28 > 0 ? '을' : '를');
 const pick = (x, rows, other) => rows.reduceRight((rest, [name, e]) => `(${x} == ${Q(name)} ? ${e} : ${rest})`, String(other));
 
-/** @param h { cake(파티 케이크 한 줄 — birth.js), people, lead, int, enm, Q1, SUN, hot(더운 날 식), cold(추운 날 식), tie(좋아하는 것을 건넸을 때의 친밀도 — bond.js), sale(값 → 세일을 친 값, town.js) } */
-function buildShop({ cake, people, lead, int, enm, Q1, SUN, hot, cold, tie, sale }) {
+/** @param h { cake(파티 케이크 한 줄 — birth.js), more(택배로 오지만 다른 앱에서 파는 것 — 서약 반지 vow.js), people, lead, int, enm, Q1, SUN, hot(더운 날 식), cold(추운 날 식), tie(좋아하는 것을 건넸을 때의 친밀도 — bond.js), sale(값 → 세일을 친 값, town.js) } */
+function buildShop({ cake, more = [], people, lead, int, enm, Q1, SUN, hot, cold, tie, sale }) {
   const moodOf = (x) => [x.mood || 0, x.cool && `(${hot} ? ${x.cool} : 0)`, x.warm && `(${cold} ? ${x.warm} : 0)`].filter((v) => v !== undefined).join(' + ');
   const effect = (x) => [x.mood && `${x.all ? '모두 ' : ''}기분 +${x.mood}`, x.cool && `더운 날 +${x.cool} 더`, x.warm && `추운 날 +${x.warm} 더`, x.cond && `컨디션 +${x.cond}`, x.fill > 5 && `포만 +${x.fill}`].filter(Boolean).join(' · ');
-  const COMING = [...ITEMS, cake];   // 택배로 오는 것 — 파티 케이크는 건네는 물건이 아니라 따로다
+  const COMING = [...ITEMS, cake, ...more];   // 택배로 오는 것 — 파티 케이크와 서약 반지는 건네는 물건이 아니라 따로다
   const all = ITEMS.filter((x) => x.all).map((x) => `gift_what == ${Q(x.name)}`).join(' or ') || 'false', snack = `gift_kind == "간식"`;
   const hit = (p) => `(${p.id}_in and (gift_all or gift_who == ${Q(p.name)}))`;
   const vars = [

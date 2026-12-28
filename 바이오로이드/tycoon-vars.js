@@ -1966,6 +1966,74 @@ console.log('━━ 💐 데이트와 찾아오기 ━━');
 /** 하루 마감만 거듭 — 밤마다 굴린 [때, 사람] */
 function SLEEPS(bot, st, n) { let s = st; const out = []; for (let i = 0; i < n; i++) { const sleep = bot.actions.find((a) => a.id === 'sleep'), only = { ...bot, actions: [{ ...sleep, detours: undefined, effects: sleep.effects.slice(sleep.effects.findIndex((e) => e.set === 'morn_with')).filter((e) => /^(visit_|morn_with)/.test(e.set)).concat({ set: 'skip_min', expr: '1440' }) }] }; s = engine.sendPhase(only, (() => { const c = JSON.parse(J(s)); c.meta.armed.sleep = true; return c; })(), { rng: seededRng('v', i) }).state; out.push([s.vars.visit_kind, s.vars.visit_who]); } return out; }
 
+console.log('━━ 💍 서약 ━━');
+{
+  const VW = require('./vow'), V = T.vow, party = SC.require('party'), P = PEOPLE[0], B2 = PEOPLE[1], say = (t) => String(t.send.promptBlock), keep = turnNo;   // 끝에서 turnNo를 되돌린다 — 뒤 시험의 굴림을 안 민다
+  const LIVE = (() => { const q = JSON.parse(J(S)); delete q.rules.randomEvents; q.rules.events = q.rules.events.filter((e) => /^vow_seen$|^tie_seen$|^date_end$/.test(e.id)); return q; })();   // 서약 · 데이트 · 방문의 사건만 켠 봇
+  // 상애를 가득 채웠고 반지가 하나 있는 월요일 아침, 관리 사무실
+  const HAVE = { a_bond: 4, a_int: 100, it_ring: 1, vow_who: P.name, interest_paid: true, order_good: '우유', order_left: 0, day_seen: '', weather: '맑음', temp: 20, location: '관리 사무실', visit_kind: 0, visit_who: '' };
+  const MON = (v = {}) => withVars(fresh(LIVE), { ...HAVE, ...v }), why = (v) => look(LIVE, MON(v), 'vow_why'), vow = (v = {}) => turn(LIVE, MON(v), { arm: ['vow_go'] });
+  check('서약 — 사람마다 반지를 받는 모습 하나 · 낀 뒤의 버릇 하나. 길이가 맞고, 서로 다르고, 안 쓰기로 한 말이 없다', () => {
+    const bad = PEOPLE.flatMap((p) => { const v = p.vow; if (!v) return [`${p.name}: 없음`];
+      return [(v.scene.length > 110 || v.scene.length < 40) && '장면 길이 ' + v.scene.length, !v.scene.includes(p.name) && '장면에 이름', (v.wear.length > 64 || v.wear.length < 20) && '버릇 길이 ' + v.wear.length, v.wear.includes(p.name) && '버릇에 이름', /[.。]$/.test(v.wear) && '버릇 끝의 마침표', [v.scene, v.wear].some((x) => /[{}"“”]|\d살|아이처럼|어린|소녀|소년|낯섦|친숙|친애|연모|상애/.test(x)) && '안 쓰는 말'].filter(Boolean).map((x) => `${p.name}: ${x}`); });
+    const all = PEOPLE.flatMap((p) => [p.vow?.scene, p.vow?.wear]);
+    return [!bad.length && new Set(all).size === PEOPLE.length * 2 && VW.PLAIN({ name: '아즈키' }).scene.startsWith('아즈키는') && VW.PLAIN({ name: '슈엔' }).scene.startsWith('슈엔은'), J(bad)];
+  });
+  check('서약 — 못 건네는 까닭을 말한다: 고르기 · 없는 식구 · 상애 아래 · 덜 찬 마음 · 쉬어야 · 반지 · 방송 · 둘만의 장면 · 다른 사람과 있는 자리 · 이미', () => {
+    const g = [why(), why({ vow_who: '비움' }), why({ vow_who: B2.name }), why({ a_bond: 3 }), why({ a_int: 99 }), why({ a_down: 2 }), why({ it_ring: 0 }), why({ it_ring: 0, way_ring: 1 }), why({ cast_on: true }), why({ bond_ask: '딴 사람' }), why({ date_on: '딴 사람' }), why({ night_on: '딴 사람' }), why({ pair_on: '딴 사람' }), why({ a_vow: true }), why({ vow_on: P.name })];
+    const want = ['고른다', '없는 식구', '상애부터 건넬 수 있다 — 지금은 연모', '99 / 100', '쉬어야', '반지가 없다', '오는 중', '방송', '딴 사람의 이야기', '데이트', '방에', '일하는', '이미 반지를', '오늘은 이미'];
+    return [g[0] === '' && want.every((w, i) => g[i + 1].includes(w)) && why({ date_on: P.name, date_day: P.name }) === '' && why({ pair_on: P.name }) === '' && !canDo(LIVE, MON({ it_ring: 0 }), 'vow_go') && canDo(LIVE, MON(), 'vow_go'), J(g)];
+  });
+  check('서약 — 반지는 상애가 된 사람 수만큼만 맞춘다. 값은 간식 · 용품 줄에 적히고, 이튿날 아침 택배로 온다', () => {
+    const buy = (st) => { const r = party.applyUpgrade(LIVE, st, 'way_ring'); return r.ok ? withVars(st, r.changes) : null; }, rich = { credits: 5000, it_ring: 0, wk_gift: 0 };
+    const none = buy(MON({ ...rich, a_bond: 3 })), poor = buy(MON({ ...rich, credits: V.ring - 1 })), one = buy(MON(rich)), again = one && buy(one), early = buy(MON({ ...rich, a_int: 5 })), both = buy(buy(MON({ ...rich, b_in: true, b_bond: 4 }))), third = both && buy(both);
+    const n = turn(LIVE, one, { arm: ['sleep'] }).state.vars, home = say(turn(LIVE, turn(LIVE, one, { arm: ['sleep'] }).state, {}));
+    return [!none && !poor && one.vars.credits === 5000 - V.ring && one.vars.wk_gift === V.ring && one.vars.way_ring === 1 && !again && !!early && both?.vars.way_ring === 2 && !third && n.it_ring === 1 && n.way_ring === 0 && n.parcel.includes('서약 반지 1개') && home.includes('오늘 아침 온 택배: 서약 반지 1개'), J([!!none, !!poor, one?.vars.credits, !!again, !!early, both?.vars.way_ring, !!third, n.it_ring, n.parcel])];
+  });
+  check('서약 — 건네면 반지가 하나 줄고 서약한 사이가 된다. 그 사람 기분이 오르고, 그 답이 서약의 자리다(그 사람의 글은 첫 장면에만)', () => {
+    const t = vow({ a_mood: 50 }), p = say(t), q = say(turn(LIVE, t.state, {})), v = t.state.vars;
+    return [v.it_ring === 0 && v.a_vow === true && v.a_vday === '2187-4-2' && v.a_mood === 50 + V.mood && v.a_int === 100 && v.a_bond === 4 && v.vow_on === P.name && v.vow_who === '비움' && v.vow_new === false && p.includes('작은 상자를 꺼냈다') && p.includes('[서약의 자리] 매니저가 아즈키에게') && p.includes(P.vow.scene) && p.includes('유저가 정한다') && p.includes('매니저와는 서약(100/100)')
+      && q.includes('[서약한 날] 오늘 매니저와 아즈키가') && !q.includes('[서약의 자리]') && !q.includes(P.vow.scene) && !q.includes('[서약] 매니저와') && look(LIVE, t.state, 'vow_why').includes('오늘은 이미') && look(LIVE, t.state, 'a_tie') === '서약' && look(LIVE, t.state, 'vow_n') === 1, J([v.it_ring, v.a_vow, v.a_vday, v.a_mood, v.vow_on]) + p.slice(p.indexOf('[서약의 자리]'), p.indexOf('[서약의 자리]') + 300)];
+  });
+  check('서약 — 증서 한 장: 날짜와 자리 · 그 사람의 이름과 사진. 어디서 건네든 사진의 배경 그림이 있다', () => {
+    const cert = (v) => vow(v).send.state.papers.now.find((x) => x.id === 'vow_cert'), c = cert(), out = cert({ location: '놀이공원', date_on: P.name, date_day: P.name, town_leisure: 5 });
+    const have = new Set([...BG_NAMES, ...TOWN_BG]), miss = S.vars.find((x) => x.id === 'location').enum.map((at) => look(LIVE, MON({ vow_at: at }), 'vow_bg')).filter((n) => !have.has(n));
+    return [c?.look === 'cert' && c.title === '서약 증서' && c.sub.includes('4월 2일') && c.sub.includes('관리 사무실') && c.amount === P.name && c.seal === '서약' && c.photo.bg === 'bg.office.day.clear' && c.photo.people.length === 1 && c.photo.people[0][0].startsWith(P.key) && out.photo.bg === 'bg.amusement_park.day.clear' && out.sub.includes('놀이공원')
+      && !miss.length && J([...VW.ONE].sort()) === J([...BG_ONE].sort()) && S.papers.items.length <= 40, J([c, miss])];
+  });
+  check('서약 — 그날 밤 하루 마감을 누르면 그 사람이 방문을 두드리고 아침을 같이 맞는다. 자고 나면 [서약] 한 줄이 남는다', () => {
+    const t = vow(), a = turn(LIVE, t.state, { arm: ['sleep'] }), z = turn(LIVE, a.state, { arm: ['sleep'] }), n = turn(LIVE, withVars(z.state, { visit_kind: 0, visit_who: '' }), {}), p = say(n);
+    return [t.state.vars.visit_kind === 2 && t.state.vars.visit_who === P.name && say(a).includes('[아직 잠들지 않았다]') && say(a).includes('[서약한 날] 오늘') && a.state.vars.night_on === P.name && say(z).includes('[같이 맞은 아침]') && z.state.vars.vow_on === '' && z.state.vars.a_vow === true
+      && p.includes('[서약] 매니저와 반지를 나눈 사람이다') && p.includes(`${P.name} — ${P.vow.wear}`) && !p.includes('[서약의 자리]') && !p.includes('[서약한 날]') && p.includes('매니저와는 서약('), J([t.state.vars.visit_kind, a.state.vars.night_on, z.state.vars.vow_on]) + p.slice(p.indexOf('[서약]'), p.indexOf('[서약]') + 160)];
+  });
+  check('서약 — 벌써 방에 와 있는 밤에 건네면 다시 두드리지 않는다. 하루 마감을 누르면 그대로 자고 아침을 같이 맞는다', () => {
+    const t = vow({ night_on: P.name, location: '숙소', time_epoch: fresh(LIVE).vars.time_epoch + 15 * 60 }), z = turn(LIVE, t.state, { arm: ['sleep'] });
+    return [t.state.vars.a_vow && t.state.vars.visit_kind === 0 && t.state.vars.visit_who === '' && !say(z).includes('[아직 잠들지 않았다]') && say(z).includes('[같이 맞은 아침]') && look(LIVE, z.state, 'elapsed') === look(LIVE, t.state, 'elapsed') + 1, J([t.state.vars.visit_kind, look(LIVE, t.state, 'clock'), look(LIVE, z.state, 'clock')])];
+  });
+  check('서약 — 금 업적은 건넨 그 답이 아니라 그 장면이 끝난 뒤에 이뤄진다. 식구들이 알아채는 한 줄은 다음 답에 실린다', () => {
+    const s0 = MON(); delete s0.ach.got.vowed; const t = turn(LIVE, s0, { arm: ['vow_go'] }), n = turn(LIVE, t.state, {});
+    return [!say(t).includes('[큰일]') && !t.send.state.ach.got.vowed && !!t.state.ach.got.vowed && say(n).includes('[큰일] 매니저가 한 사람에게 반지를 건네고 서약했다') && !say(turn(LIVE, n.state, {})).includes('[큰일]'), J([!!t.send.state.ach.got.vowed, !!t.state.ach.got.vowed])];
+  });
+  check('서약 — 서약한 사람이 만드는 날의 상급 확률만 4%p 오른다', () => { const s = MON({ b_in: true }), w = withVars(s, { a_vow: true }), up = look(LIVE, w, 'a_hi') - look(LIVE, s, 'a_hi'), other = look(LIVE, w, 'b_hi') - look(LIVE, s, 'b_hi'); return [up === V.hi && other === 0, J([up, other])]; });
+  check('서약 — 서약한 날이 달력에 적히고, 100일과 해마다 돌아오는 날 밤에 그 사람 기분이 오른다', () => {
+    const base = { a_vow: true, a_mood: 50, b_in: true, b_mood: 50 }, ids = (v) => J(look(LIVE, MON({ ...base, ...v }), 'day_ids')), night = (v) => turn(LIVE, MON({ ...base, ...v }), { arm: ['sleep'] }).state.vars;
+    const plain = night({ a_vday: '2187-1-1' }), d100 = night({ a_vday: '2186-12-23' }), year = night({ a_vday: '2186-4-2' }), marks = S.calendar.marks.filter((m) => /^(vow|v100)_/.test(m.id || '')), line = say(turn(LIVE, MON({ ...base, a_vday: '2186-4-2' }), {}));
+    return [ids({ a_vday: '2186-12-23' }).includes('v100_a') && ids({ a_vday: '2186-4-2' }).includes('vow_a') && !ids({ a_vday: '2186-4-2', a_vow: false }).includes('vow_a') && !ids({ a_vday: '2187-4-2' }).includes('vow_a') && d100.a_mood - plain.a_mood === V.day && year.a_mood - plain.a_mood === V.day && d100.b_mood === plain.b_mood
+      && marks.length === READY.length * 2 && marks[0].first === '아즈키와 서약' && line.includes('아즈키와 서약한 날') && S.calendar.marks.length <= 160, J([ids({ a_vday: '2186-12-23' }), ids({ a_vday: '2186-4-2' }), d100.a_mood - plain.a_mood, year.a_mood - plain.a_mood, marks.length]) + line.slice(line.indexOf('달력:'), line.indexOf('달력:') + 90)];
+  });
+  check('서약 — 인연 앱 안의 탭: 건넬 사람 · 반지 맞추기 · 건네기. 잠긴 사람은 까닭이 보이고, 홈의 할 일에 뜬다', () => {
+    const s = MON({ b_in: true, b_bond: 2, credits: 3000 }), app = screen(LIVE, s, 'vow', 'vow_who'), bonds = screen(LIVE, s, 'bonds'), home = screen(LIVE, s), hint = screen(S, sunday(S, { a_bond: 4, a_int: 100 })), week = screen(LIVE, MON({ it_ring: 0 })), done = screen(LIVE, vow().state, 'vow', 'vow_who'), tab = S.party.tabs.find((x) => x.id === 'vow');
+    return [app.includes('반지를 건넬 사람') && app.includes('서약 반지') && app.includes('맞추기') && app.includes('반지 건네기') && app.includes('🔒 카나타') && app.includes('상애부터 — 지금은 친애') && app.includes('아직 없는 식구') && app.includes('아직 없다') && app.includes('다음 입력에 반지를 건넨다 — 관리 사무실에서') && bonds.includes('서약')
+      && home.includes('💍 반지가 있다 — 아즈키에게') && hint.includes('상애의 마음이 가득 찼다') && !week.includes('상애의 마음이 가득 찼다') && done.includes('💍 반지를 나눈 사이') && done.includes('오늘은 이미 서약했다') && tab.under === 'bonds' && !/undefined|NaN|[{}]/.test(app + done + home + hint), app.slice(0, 600)];
+  });
+  check('서약 — 하던 판에 덮으면: 상애를 가득 채워 둔 사람에게 바로 건넬 수 있고, 인연 앱은 전처럼 그 사람을 부르지 않는다', () => {
+    const old = JSON.parse(J(fresh(S, { a_bond: 4, a_int: 100 }))); for (const k of Object.keys(old.vars)) if (/vow|_vday$|_ring$/.test(k)) delete old.vars[k];
+    const s = turn(LIVE, engine.reconcileState(S, old), {}).state, tie = String(engine.sendPhase(LIVE, s, { rng: seededRng('t', 1, 's') }).promptBlock);
+    return [s.vars.a_vow === false && s.vars.it_ring === 0 && look(S, s, 'vow_full') === P.name && look(S, s, 'bond_ready') === '' && look(S, s, 'vow_n') === 0 && look(S, s, 'a_tie') === '상애' && !tie.includes('할 이야기가 있는 듯') && !tie.includes('[서약]'), J([s.vars.a_vow, look(S, s, 'vow_full'), look(S, s, 'a_tie')])];
+  });
+  turnNo = keep;
+}
+
 console.log('━━ 🫂 식구 사이의 사건 ━━');
 {
   const FK = require('./folk'), F = T.folk, { evaluate } = SC.require('expr'), [A, B] = PEOPLE, all = Object.fromEntries(PEOPLE.map((p) => [`${p.id}_in`, true]));
@@ -2242,7 +2310,7 @@ console.log('━━ 📡 라이브 방송 ━━');
   const FT = require('./feats'), DAY0 = engine.initState(S).vars.time_epoch;   // 4월 1일
   const FEAT_PROBE = {
     first_sale: { wk_sell: 40 }, first_order: { order_good: '우유', order_left: 0, fame: 10 }, best_grade: { [`${A0}_res`]: '특급' }, full_store: { milk: 80 }, big_week: { wk_sell: 3000 }, rank_union: { fame: 100 }, rank_core: { fame: 400 }, one_max: { upg_boiler: 2 }, candle: { cakes: 1 }, all_max: UPG, first_craft: { craft_n: 1 }, all_craft: Object.fromEntries(require('./craft').MADE.map((m) => [`${m.v}_ok`, true])), half_debt: { debt: 15000 }, debt_free: { debt: 0 },
-    first_date: { dates: 1 }, knock: { knocks: 1 }, peace: { peaces: 1 }, taster: { cookoffs: 1 }, umpire: { duels: 3 }, promise: { pledges: 1 }, two: { b_in: true }, four: { b_in: true, c_in: true, d_in: true }, everyone: ALL_IN, first_tie: { [`${A0}_bond`]: 1 }, close_one: { [`${A0}_bond`]: 2 }, true_tie: { [`${A0}_bond`]: 4 }, close_all: { ...ALL_IN, ...Object.fromEntries(PEOPLE.map((p) => [`${p.id}_bond`, 2])) }, five_s: Object.fromEntries(['milk', 'honey', 'liquor', 'water', 'fuel'].map((g) => [`${A0}_sk_${g}`, 140])), snacks: { [`${A0}_treat`]: 1 }, calm: { calm_days: 28 },
+    first_date: { dates: 1 }, knock: { knocks: 1 }, peace: { peaces: 1 }, taster: { cookoffs: 1 }, umpire: { duels: 3 }, promise: { pledges: 1 }, two: { b_in: true }, four: { b_in: true, c_in: true, d_in: true }, everyone: ALL_IN, first_tie: { [`${A0}_bond`]: 1 }, close_one: { [`${A0}_bond`]: 2 }, true_tie: { [`${A0}_bond`]: 4 }, vowed: { [`${A0}_vow`]: true }, two_rings: { a_vow: true, b_vow: true }, close_all: { ...ALL_IN, ...Object.fromEntries(PEOPLE.map((p) => [`${p.id}_bond`, 2])) }, five_s: Object.fromEntries(['milk', 'honey', 'liquor', 'water', 'fuel'].map((g) => [`${A0}_sk_${g}`, 140])), snacks: { [`${A0}_treat`]: 1 }, calm: { calm_days: 28 },
     first_spade: { town_life: 1 }, festival: { fest: true }, first_snow: { snow_seen: 1 }, dry_quilt: { wx_ready: true, wx_told: 2 }, open_day: { open_trips: 1 }, neighbor: { town_n: 12 }, ratter: { cat: true }, all_trips: Object.fromEntries(S.vars.filter((v) => /^been_/.test(v.id)).map((v) => [v.id, true])), town_full: Object.fromEntries(S.vars.filter((v) => /^town_/.test(v.id)).map((v) => [v.id, v.max])),
     on_air: { cast_on: true }, trio: { cast_on: true, cast_with: '다 같이', b_in: true, c_in: true }, jackpot: { cast_best: 60 }, lounge: { cast_goal: 8 }, subs_first: { subs: 80 }, subs_top: { subs: 1600 }, free_seen: { cast_on: true, free_who: PEOPLE[0].name, cast_who: PEOPLE[0].name }, home_meal: { dish_days: 1 }, meals: { dish_days: 30 }, turkey: { upg_ranch: 3 }, stars: { went: '천문 관측소' },
     penny: { credits: 0 }, snow_bath: { went: '온천', weather: '눈' }, day_off: { b_in: true, a_did: '휴식', b_did: '휴식' }, own_feet: { debt: 0 },

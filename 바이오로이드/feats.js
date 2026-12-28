@@ -58,6 +58,8 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
     ['식구', 'silver', 'promise', '🤙', '손가락 걸고', '약속한 나들이를 지켰다', { when: 'pledges >= 1' }],
     ['식구', 'silver', 'close_one', '💗', '마음을 연 사람', '한 사람과 친애가 됐다', { have: most(people.map((p) => `(${p.id}_in ? ${p.id}_bond : 0)`)), need: '2' }],
     ['식구', 'gold', 'true_tie', '💞', '서로의 대답', '한 사람과 상애가 됐다', { have: most(people.map((p) => `(${p.id}_in ? ${p.id}_bond : 0)`)), need: '4', tell: '매니저와 한 사람이 서로의 마음을 확인했다. 말하지 않아도 식구들이 눈치챈다' }],
+    // 서약 (rev 48) — vow.js. 건넨 그 답이 아니라 그 장면이 끝난 뒤에 이룬다(not vow_new) — 금 업적은 식구들이 알아채는 한 줄을 싣는데, 그것이 둘만의 자리에 끼어들면 안 된다
+    ['식구', 'gold', 'vowed', '💍', '반지의 약속', '한 사람과 서약했다', { when: 'vow_n >= 1 and not vow_new', tell: '매니저가 한 사람에게 반지를 건네고 서약했다. 식구들이 반지를 먼저 알아보고 한마디씩 축하한다' }],
     ['식구', 'top', 'close_all', '👪', '모두의 이름', `식구 ${all}과 모두 친애가 됐다`, { have: sum(people.map((p) => `(${p.id}_in and ${p.id}_bond >= 2 ? 1 : 0)`)), need: String(FULL), tell: `식구 ${all}이 매니저에게 마음을 다 열었다` }],
     ['식구', 'gold', 'five_s', '🎖️', `${NUM[goods.length]} 개의 S`, '한 사람의 숙련도가 모두 S', { have: most(people.map((p) => `(${sum(goods.map((g) => `(${p.id}_lv_${g.v} == ${skillTop} ? 1 : 0)`))})`)), need: String(goods.length), tell: '한 사람이 정제소의 모든 일에 더 오를 데가 없는 솜씨를 갖췄다' }],
     ['식구', 'bronze', 'snacks', '🍮', '간식 담당', `간식을 챙겨 준 날이 ${SNACKS}일`, { count: any((p) => `${p.id}_treat > 0`), need: String(SNACKS) }],
@@ -106,6 +108,7 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
     ['숨은 것', 'bronze', 'penny', '🪙', '동전 한 닢', '소지금이 0이 됐다', { hidden: true, hint: '바닥을 봐야 보이는 것도 있다', when: 'credits == 0' }],
     ['숨은 것', 'silver', 'snow_bath', '♨️', '눈 오는 아침의 온천', '온천에 다녀온 이튿날 눈이 내렸다', { hidden: true, hint: '눈이 오는 날이 좋다고 한다', when: 'went == "온천" and weather == "눈"' }],
     ['숨은 것', 'silver', 'day_off', '🛌', '아무것도 안 하는 재주', '둘 넘는 식구가 모두 같은 날 쉬었다', { hidden: true, hint: '아무것도 안 하는 것도 재주다', when: `joined >= 2 and ${people.map((p) => `(not ${p.id}_in or ${p.id}_did == "휴식")`).join(' and ')}` }],
+    ['숨은 것', 'silver', 'two_rings', '💍', '두 번째 반지', '두 사람과 서약했다', { hidden: true, hint: '반지는 하나만 팔지 않는다', when: 'vow_n >= 2 and not vow_new' }],
     ['숨은 것', 'gold', 'own_feet', '👢', '제 발로', '구제 대출 없이 빚을 다 갚았다', { hidden: true, hint: '은행의 도움은 받지 않겠다', when: 'debt == 0 and relief_owed == 0 and relief_used == 0' }],
   ];
   return {

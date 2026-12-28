@@ -2802,6 +2802,69 @@
       "quiet": true
     },
     {
+      "id": "it_ring",
+      "label": "서약 반지",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 2,
+      "format": "{v}개",
+      "quiet": true
+    },
+    {
+      "id": "way_ring",
+      "label": "서약 반지(오는 중)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 2,
+      "quiet": true
+    },
+    {
+      "id": "vow_who",
+      "label": "반지를 건넬 사람",
+      "type": "enum",
+      "enum": [
+        "비움",
+        "아즈키",
+        "카나타",
+        "아쿠아",
+        "초텐쨩",
+        "슈엔",
+        "푸리나",
+        "반디",
+        "카멜리아",
+        "노엘",
+        "리아무",
+        "모야모",
+        "아로나",
+        "치에"
+      ],
+      "init": "비움",
+      "quiet": true
+    },
+    {
+      "id": "vow_on",
+      "label": "오늘 서약한 사람",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "vow_at",
+      "label": "서약한 곳",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "vow_new",
+      "label": "서약의 첫 장면",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
       "id": "ev_a",
       "label": "사건의 사람 1",
       "type": "text",
@@ -4254,6 +4317,20 @@
       "quiet": true
     },
     {
+      "id": "a_vow",
+      "label": "아즈키 서약",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "a_vday",
+      "label": "아즈키 서약한 날",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
       "id": "a_dated",
       "label": "아즈키 이번 주 데이트",
       "type": "bool",
@@ -4632,6 +4709,20 @@
       "init": 0,
       "min": 0,
       "max": 4,
+      "quiet": true
+    },
+    {
+      "id": "b_vow",
+      "label": "카나타 서약",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "b_vday",
+      "label": "카나타 서약한 날",
+      "type": "text",
+      "init": "",
       "quiet": true
     },
     {
@@ -5016,6 +5107,20 @@
       "quiet": true
     },
     {
+      "id": "c_vow",
+      "label": "아쿠아 서약",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "c_vday",
+      "label": "아쿠아 서약한 날",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
       "id": "c_dated",
       "label": "아쿠아 이번 주 데이트",
       "type": "bool",
@@ -5394,6 +5499,20 @@
       "init": 0,
       "min": 0,
       "max": 4,
+      "quiet": true
+    },
+    {
+      "id": "d_vow",
+      "label": "초텐쨩 서약",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "d_vday",
+      "label": "초텐쨩 서약한 날",
+      "type": "text",
+      "init": "",
       "quiet": true
     },
     {
@@ -5778,6 +5897,20 @@
       "quiet": true
     },
     {
+      "id": "e_vow",
+      "label": "슈엔 서약",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "e_vday",
+      "label": "슈엔 서약한 날",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
       "id": "e_dated",
       "label": "슈엔 이번 주 데이트",
       "type": "bool",
@@ -6156,6 +6289,20 @@
       "init": 0,
       "min": 0,
       "max": 4,
+      "quiet": true
+    },
+    {
+      "id": "f_vow",
+      "label": "푸리나 서약",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "f_vday",
+      "label": "푸리나 서약한 날",
+      "type": "text",
+      "init": "",
       "quiet": true
     },
     {
@@ -6540,6 +6687,20 @@
       "quiet": true
     },
     {
+      "id": "g_vow",
+      "label": "반디 서약",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "g_vday",
+      "label": "반디 서약한 날",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
       "id": "g_dated",
       "label": "반디 이번 주 데이트",
       "type": "bool",
@@ -6918,6 +7079,20 @@
       "init": 0,
       "min": 0,
       "max": 4,
+      "quiet": true
+    },
+    {
+      "id": "h_vow",
+      "label": "카멜리아 서약",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "h_vday",
+      "label": "카멜리아 서약한 날",
+      "type": "text",
+      "init": "",
       "quiet": true
     },
     {
@@ -7302,6 +7477,20 @@
       "quiet": true
     },
     {
+      "id": "i_vow",
+      "label": "노엘 서약",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "i_vday",
+      "label": "노엘 서약한 날",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
       "id": "i_dated",
       "label": "노엘 이번 주 데이트",
       "type": "bool",
@@ -7680,6 +7869,20 @@
       "init": 0,
       "min": 0,
       "max": 4,
+      "quiet": true
+    },
+    {
+      "id": "j_vow",
+      "label": "리아무 서약",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "j_vday",
+      "label": "리아무 서약한 날",
+      "type": "text",
+      "init": "",
       "quiet": true
     },
     {
@@ -8064,6 +8267,20 @@
       "quiet": true
     },
     {
+      "id": "k_vow",
+      "label": "모야모 서약",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "k_vday",
+      "label": "모야모 서약한 날",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
       "id": "k_dated",
       "label": "모야모 이번 주 데이트",
       "type": "bool",
@@ -8445,6 +8662,20 @@
       "quiet": true
     },
     {
+      "id": "l_vow",
+      "label": "아로나 서약",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "l_vday",
+      "label": "아로나 서약한 날",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
       "id": "l_dated",
       "label": "아로나 이번 주 데이트",
       "type": "bool",
@@ -8823,6 +9054,20 @@
       "init": 0,
       "min": 0,
       "max": 4,
+      "quiet": true
+    },
+    {
+      "id": "m_vow",
+      "label": "치에 서약",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "m_vday",
+      "label": "치에 서약한 날",
+      "type": "text",
+      "init": "",
       "quiet": true
     },
     {
@@ -13635,7 +13880,7 @@
     {
       "id": "way_n",
       "label": "오는 물건",
-      "expr": "way_jelly + way_cookie + way_pudding + way_bun + way_icecream + way_choco + way_cake + way_magazine + way_video + way_bathbomb + way_candle + way_gel + way_toy + way_couple + way_bcake"
+      "expr": "way_jelly + way_cookie + way_pudding + way_bun + way_icecream + way_choco + way_cake + way_magazine + way_video + way_bathbomb + way_candle + way_gel + way_toy + way_couple + way_bcake + way_ring"
     },
     {
       "id": "way_say",
@@ -14394,7 +14639,7 @@
     {
       "id": "a_hi",
       "label": "아즈키 상급 확률",
-      "expr": "min(100, (difficulty == \"지옥\" ? (a_mood >= 80 ? 50 : (a_mood >= 60 ? 30 : (a_mood >= 40 ? 12 : 2))) : (a_mood >= 80 ? 60 : (a_mood >= 60 ? 40 : (a_mood >= 40 ? 20 : 5)))) + (a_lv == 1 ? 4 : (a_lv == 2 ? 8 : (a_lv == 3 ? 13 : (a_lv == 4 ? 18 : (a_lv == 5 ? 24 : (a_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"아즈키\" ? 5 : 0))",
+      "expr": "min(100, (difficulty == \"지옥\" ? (a_mood >= 80 ? 50 : (a_mood >= 60 ? 30 : (a_mood >= 40 ? 12 : 2))) : (a_mood >= 80 ? 60 : (a_mood >= 60 ? 40 : (a_mood >= 40 ? 20 : 5)))) + (a_lv == 1 ? 4 : (a_lv == 2 ? 8 : (a_lv == 3 ? 13 : (a_lv == 4 ? 18 : (a_lv == 5 ? 24 : (a_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"아즈키\" ? 5 : 0) + (a_vow ? 4 : 0))",
       "format": "{v}%"
     },
     {
@@ -14483,7 +14728,7 @@
     {
       "id": "b_hi",
       "label": "카나타 상급 확률",
-      "expr": "min(100, (difficulty == \"지옥\" ? (b_mood >= 80 ? 50 : (b_mood >= 60 ? 30 : (b_mood >= 40 ? 12 : 2))) : (b_mood >= 80 ? 60 : (b_mood >= 60 ? 40 : (b_mood >= 40 ? 20 : 5)))) + (b_lv == 1 ? 4 : (b_lv == 2 ? 8 : (b_lv == 3 ? 13 : (b_lv == 4 ? 18 : (b_lv == 5 ? 24 : (b_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"카나타\" ? 5 : 0))",
+      "expr": "min(100, (difficulty == \"지옥\" ? (b_mood >= 80 ? 50 : (b_mood >= 60 ? 30 : (b_mood >= 40 ? 12 : 2))) : (b_mood >= 80 ? 60 : (b_mood >= 60 ? 40 : (b_mood >= 40 ? 20 : 5)))) + (b_lv == 1 ? 4 : (b_lv == 2 ? 8 : (b_lv == 3 ? 13 : (b_lv == 4 ? 18 : (b_lv == 5 ? 24 : (b_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"카나타\" ? 5 : 0) + (b_vow ? 4 : 0))",
       "format": "{v}%"
     },
     {
@@ -14572,7 +14817,7 @@
     {
       "id": "c_hi",
       "label": "아쿠아 상급 확률",
-      "expr": "min(100, (difficulty == \"지옥\" ? (c_mood >= 80 ? 50 : (c_mood >= 60 ? 30 : (c_mood >= 40 ? 12 : 2))) : (c_mood >= 80 ? 60 : (c_mood >= 60 ? 40 : (c_mood >= 40 ? 20 : 5)))) + (c_lv == 1 ? 4 : (c_lv == 2 ? 8 : (c_lv == 3 ? 13 : (c_lv == 4 ? 18 : (c_lv == 5 ? 24 : (c_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"아쿠아\" ? 5 : 0))",
+      "expr": "min(100, (difficulty == \"지옥\" ? (c_mood >= 80 ? 50 : (c_mood >= 60 ? 30 : (c_mood >= 40 ? 12 : 2))) : (c_mood >= 80 ? 60 : (c_mood >= 60 ? 40 : (c_mood >= 40 ? 20 : 5)))) + (c_lv == 1 ? 4 : (c_lv == 2 ? 8 : (c_lv == 3 ? 13 : (c_lv == 4 ? 18 : (c_lv == 5 ? 24 : (c_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"아쿠아\" ? 5 : 0) + (c_vow ? 4 : 0))",
       "format": "{v}%"
     },
     {
@@ -14661,7 +14906,7 @@
     {
       "id": "d_hi",
       "label": "초텐쨩 상급 확률",
-      "expr": "min(100, (difficulty == \"지옥\" ? (d_mood >= 80 ? 50 : (d_mood >= 60 ? 30 : (d_mood >= 40 ? 12 : 2))) : (d_mood >= 80 ? 60 : (d_mood >= 60 ? 40 : (d_mood >= 40 ? 20 : 5)))) + (d_lv == 1 ? 4 : (d_lv == 2 ? 8 : (d_lv == 3 ? 13 : (d_lv == 4 ? 18 : (d_lv == 5 ? 24 : (d_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"초텐쨩\" ? 5 : 0))",
+      "expr": "min(100, (difficulty == \"지옥\" ? (d_mood >= 80 ? 50 : (d_mood >= 60 ? 30 : (d_mood >= 40 ? 12 : 2))) : (d_mood >= 80 ? 60 : (d_mood >= 60 ? 40 : (d_mood >= 40 ? 20 : 5)))) + (d_lv == 1 ? 4 : (d_lv == 2 ? 8 : (d_lv == 3 ? 13 : (d_lv == 4 ? 18 : (d_lv == 5 ? 24 : (d_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"초텐쨩\" ? 5 : 0) + (d_vow ? 4 : 0))",
       "format": "{v}%"
     },
     {
@@ -14750,7 +14995,7 @@
     {
       "id": "e_hi",
       "label": "슈엔 상급 확률",
-      "expr": "min(100, (difficulty == \"지옥\" ? (e_mood >= 80 ? 50 : (e_mood >= 60 ? 30 : (e_mood >= 40 ? 12 : 2))) : (e_mood >= 80 ? 60 : (e_mood >= 60 ? 40 : (e_mood >= 40 ? 20 : 5)))) + (e_lv == 1 ? 4 : (e_lv == 2 ? 8 : (e_lv == 3 ? 13 : (e_lv == 4 ? 18 : (e_lv == 5 ? 24 : (e_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"슈엔\" ? 5 : 0))",
+      "expr": "min(100, (difficulty == \"지옥\" ? (e_mood >= 80 ? 50 : (e_mood >= 60 ? 30 : (e_mood >= 40 ? 12 : 2))) : (e_mood >= 80 ? 60 : (e_mood >= 60 ? 40 : (e_mood >= 40 ? 20 : 5)))) + (e_lv == 1 ? 4 : (e_lv == 2 ? 8 : (e_lv == 3 ? 13 : (e_lv == 4 ? 18 : (e_lv == 5 ? 24 : (e_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"슈엔\" ? 5 : 0) + (e_vow ? 4 : 0))",
       "format": "{v}%"
     },
     {
@@ -14839,7 +15084,7 @@
     {
       "id": "f_hi",
       "label": "푸리나 상급 확률",
-      "expr": "min(100, (difficulty == \"지옥\" ? (f_mood >= 80 ? 50 : (f_mood >= 60 ? 30 : (f_mood >= 40 ? 12 : 2))) : (f_mood >= 80 ? 60 : (f_mood >= 60 ? 40 : (f_mood >= 40 ? 20 : 5)))) + (f_lv == 1 ? 4 : (f_lv == 2 ? 8 : (f_lv == 3 ? 13 : (f_lv == 4 ? 18 : (f_lv == 5 ? 24 : (f_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"푸리나\" ? 5 : 0))",
+      "expr": "min(100, (difficulty == \"지옥\" ? (f_mood >= 80 ? 50 : (f_mood >= 60 ? 30 : (f_mood >= 40 ? 12 : 2))) : (f_mood >= 80 ? 60 : (f_mood >= 60 ? 40 : (f_mood >= 40 ? 20 : 5)))) + (f_lv == 1 ? 4 : (f_lv == 2 ? 8 : (f_lv == 3 ? 13 : (f_lv == 4 ? 18 : (f_lv == 5 ? 24 : (f_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"푸리나\" ? 5 : 0) + (f_vow ? 4 : 0))",
       "format": "{v}%"
     },
     {
@@ -14928,7 +15173,7 @@
     {
       "id": "g_hi",
       "label": "반디 상급 확률",
-      "expr": "min(100, (difficulty == \"지옥\" ? (g_mood >= 80 ? 50 : (g_mood >= 60 ? 30 : (g_mood >= 40 ? 12 : 2))) : (g_mood >= 80 ? 60 : (g_mood >= 60 ? 40 : (g_mood >= 40 ? 20 : 5)))) + (g_lv == 1 ? 4 : (g_lv == 2 ? 8 : (g_lv == 3 ? 13 : (g_lv == 4 ? 18 : (g_lv == 5 ? 24 : (g_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"반디\" ? 5 : 0))",
+      "expr": "min(100, (difficulty == \"지옥\" ? (g_mood >= 80 ? 50 : (g_mood >= 60 ? 30 : (g_mood >= 40 ? 12 : 2))) : (g_mood >= 80 ? 60 : (g_mood >= 60 ? 40 : (g_mood >= 40 ? 20 : 5)))) + (g_lv == 1 ? 4 : (g_lv == 2 ? 8 : (g_lv == 3 ? 13 : (g_lv == 4 ? 18 : (g_lv == 5 ? 24 : (g_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"반디\" ? 5 : 0) + (g_vow ? 4 : 0))",
       "format": "{v}%"
     },
     {
@@ -15017,7 +15262,7 @@
     {
       "id": "h_hi",
       "label": "카멜리아 상급 확률",
-      "expr": "min(100, (difficulty == \"지옥\" ? (h_mood >= 80 ? 50 : (h_mood >= 60 ? 30 : (h_mood >= 40 ? 12 : 2))) : (h_mood >= 80 ? 60 : (h_mood >= 60 ? 40 : (h_mood >= 40 ? 20 : 5)))) + (h_lv == 1 ? 4 : (h_lv == 2 ? 8 : (h_lv == 3 ? 13 : (h_lv == 4 ? 18 : (h_lv == 5 ? 24 : (h_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"카멜리아\" ? 5 : 0))",
+      "expr": "min(100, (difficulty == \"지옥\" ? (h_mood >= 80 ? 50 : (h_mood >= 60 ? 30 : (h_mood >= 40 ? 12 : 2))) : (h_mood >= 80 ? 60 : (h_mood >= 60 ? 40 : (h_mood >= 40 ? 20 : 5)))) + (h_lv == 1 ? 4 : (h_lv == 2 ? 8 : (h_lv == 3 ? 13 : (h_lv == 4 ? 18 : (h_lv == 5 ? 24 : (h_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"카멜리아\" ? 5 : 0) + (h_vow ? 4 : 0))",
       "format": "{v}%"
     },
     {
@@ -15106,7 +15351,7 @@
     {
       "id": "i_hi",
       "label": "노엘 상급 확률",
-      "expr": "min(100, (difficulty == \"지옥\" ? (i_mood >= 80 ? 50 : (i_mood >= 60 ? 30 : (i_mood >= 40 ? 12 : 2))) : (i_mood >= 80 ? 60 : (i_mood >= 60 ? 40 : (i_mood >= 40 ? 20 : 5)))) + (i_lv == 1 ? 4 : (i_lv == 2 ? 8 : (i_lv == 3 ? 13 : (i_lv == 4 ? 18 : (i_lv == 5 ? 24 : (i_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"노엘\" ? 5 : 0))",
+      "expr": "min(100, (difficulty == \"지옥\" ? (i_mood >= 80 ? 50 : (i_mood >= 60 ? 30 : (i_mood >= 40 ? 12 : 2))) : (i_mood >= 80 ? 60 : (i_mood >= 60 ? 40 : (i_mood >= 40 ? 20 : 5)))) + (i_lv == 1 ? 4 : (i_lv == 2 ? 8 : (i_lv == 3 ? 13 : (i_lv == 4 ? 18 : (i_lv == 5 ? 24 : (i_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"노엘\" ? 5 : 0) + (i_vow ? 4 : 0))",
       "format": "{v}%"
     },
     {
@@ -15195,7 +15440,7 @@
     {
       "id": "j_hi",
       "label": "리아무 상급 확률",
-      "expr": "min(100, (difficulty == \"지옥\" ? (j_mood >= 80 ? 50 : (j_mood >= 60 ? 30 : (j_mood >= 40 ? 12 : 2))) : (j_mood >= 80 ? 60 : (j_mood >= 60 ? 40 : (j_mood >= 40 ? 20 : 5)))) + (j_lv == 1 ? 4 : (j_lv == 2 ? 8 : (j_lv == 3 ? 13 : (j_lv == 4 ? 18 : (j_lv == 5 ? 24 : (j_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"리아무\" ? 5 : 0))",
+      "expr": "min(100, (difficulty == \"지옥\" ? (j_mood >= 80 ? 50 : (j_mood >= 60 ? 30 : (j_mood >= 40 ? 12 : 2))) : (j_mood >= 80 ? 60 : (j_mood >= 60 ? 40 : (j_mood >= 40 ? 20 : 5)))) + (j_lv == 1 ? 4 : (j_lv == 2 ? 8 : (j_lv == 3 ? 13 : (j_lv == 4 ? 18 : (j_lv == 5 ? 24 : (j_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"리아무\" ? 5 : 0) + (j_vow ? 4 : 0))",
       "format": "{v}%"
     },
     {
@@ -15284,7 +15529,7 @@
     {
       "id": "k_hi",
       "label": "모야모 상급 확률",
-      "expr": "min(100, (difficulty == \"지옥\" ? (k_mood >= 80 ? 50 : (k_mood >= 60 ? 30 : (k_mood >= 40 ? 12 : 2))) : (k_mood >= 80 ? 60 : (k_mood >= 60 ? 40 : (k_mood >= 40 ? 20 : 5)))) + (k_lv == 1 ? 4 : (k_lv == 2 ? 8 : (k_lv == 3 ? 13 : (k_lv == 4 ? 18 : (k_lv == 5 ? 24 : (k_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"모야모\" ? 5 : 0))",
+      "expr": "min(100, (difficulty == \"지옥\" ? (k_mood >= 80 ? 50 : (k_mood >= 60 ? 30 : (k_mood >= 40 ? 12 : 2))) : (k_mood >= 80 ? 60 : (k_mood >= 60 ? 40 : (k_mood >= 40 ? 20 : 5)))) + (k_lv == 1 ? 4 : (k_lv == 2 ? 8 : (k_lv == 3 ? 13 : (k_lv == 4 ? 18 : (k_lv == 5 ? 24 : (k_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"모야모\" ? 5 : 0) + (k_vow ? 4 : 0))",
       "format": "{v}%"
     },
     {
@@ -15373,7 +15618,7 @@
     {
       "id": "l_hi",
       "label": "아로나 상급 확률",
-      "expr": "min(100, (difficulty == \"지옥\" ? (l_mood >= 80 ? 50 : (l_mood >= 60 ? 30 : (l_mood >= 40 ? 12 : 2))) : (l_mood >= 80 ? 60 : (l_mood >= 60 ? 40 : (l_mood >= 40 ? 20 : 5)))) + (l_lv == 1 ? 4 : (l_lv == 2 ? 8 : (l_lv == 3 ? 13 : (l_lv == 4 ? 18 : (l_lv == 5 ? 24 : (l_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"아로나\" ? 5 : 0))",
+      "expr": "min(100, (difficulty == \"지옥\" ? (l_mood >= 80 ? 50 : (l_mood >= 60 ? 30 : (l_mood >= 40 ? 12 : 2))) : (l_mood >= 80 ? 60 : (l_mood >= 60 ? 40 : (l_mood >= 40 ? 20 : 5)))) + (l_lv == 1 ? 4 : (l_lv == 2 ? 8 : (l_lv == 3 ? 13 : (l_lv == 4 ? 18 : (l_lv == 5 ? 24 : (l_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"아로나\" ? 5 : 0) + (l_vow ? 4 : 0))",
       "format": "{v}%"
     },
     {
@@ -15462,7 +15707,7 @@
     {
       "id": "m_hi",
       "label": "치에 상급 확률",
-      "expr": "min(100, (difficulty == \"지옥\" ? (m_mood >= 80 ? 50 : (m_mood >= 60 ? 30 : (m_mood >= 40 ? 12 : 2))) : (m_mood >= 80 ? 60 : (m_mood >= 60 ? 40 : (m_mood >= 40 ? 20 : 5)))) + (m_lv == 1 ? 4 : (m_lv == 2 ? 8 : (m_lv == 3 ? 13 : (m_lv == 4 ? 18 : (m_lv == 5 ? 24 : (m_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"치에\" ? 5 : 0))",
+      "expr": "min(100, (difficulty == \"지옥\" ? (m_mood >= 80 ? 50 : (m_mood >= 60 ? 30 : (m_mood >= 40 ? 12 : 2))) : (m_mood >= 80 ? 60 : (m_mood >= 60 ? 40 : (m_mood >= 40 ? 20 : 5)))) + (m_lv == 1 ? 4 : (m_lv == 2 ? 8 : (m_lv == 3 ? 13 : (m_lv == 4 ? 18 : (m_lv == 5 ? 24 : (m_lv == 6 ? 30 : 0)))))) + (upg_made == 1 ? 3 : (upg_made == 2 ? 6 : (upg_made == 3 ? 10 : 0))) + (pair_day == \"치에\" ? 5 : 0) + (m_vow ? 4 : 0))",
       "format": "{v}%"
     },
     {
@@ -15633,67 +15878,67 @@
     {
       "id": "a_tie",
       "label": "아즈키 사이",
-      "expr": "bond_a"
+      "expr": "(a_vow ? \"서약\" : bond_a)"
     },
     {
       "id": "b_tie",
       "label": "카나타 사이",
-      "expr": "bond_b"
+      "expr": "(b_vow ? \"서약\" : bond_b)"
     },
     {
       "id": "c_tie",
       "label": "아쿠아 사이",
-      "expr": "bond_c"
+      "expr": "(c_vow ? \"서약\" : bond_c)"
     },
     {
       "id": "d_tie",
       "label": "초텐쨩 사이",
-      "expr": "bond_d"
+      "expr": "(d_vow ? \"서약\" : bond_d)"
     },
     {
       "id": "e_tie",
       "label": "슈엔 사이",
-      "expr": "bond_e"
+      "expr": "(e_vow ? \"서약\" : bond_e)"
     },
     {
       "id": "f_tie",
       "label": "푸리나 사이",
-      "expr": "bond_f"
+      "expr": "(f_vow ? \"서약\" : bond_f)"
     },
     {
       "id": "g_tie",
       "label": "반디 사이",
-      "expr": "bond_g"
+      "expr": "(g_vow ? \"서약\" : bond_g)"
     },
     {
       "id": "h_tie",
       "label": "카멜리아 사이",
-      "expr": "bond_h"
+      "expr": "(h_vow ? \"서약\" : bond_h)"
     },
     {
       "id": "i_tie",
       "label": "노엘 사이",
-      "expr": "bond_i"
+      "expr": "(i_vow ? \"서약\" : bond_i)"
     },
     {
       "id": "j_tie",
       "label": "리아무 사이",
-      "expr": "bond_j"
+      "expr": "(j_vow ? \"서약\" : bond_j)"
     },
     {
       "id": "k_tie",
       "label": "모야모 사이",
-      "expr": "bond_k"
+      "expr": "(k_vow ? \"서약\" : bond_k)"
     },
     {
       "id": "l_tie",
       "label": "아로나 사이",
-      "expr": "bond_l"
+      "expr": "(l_vow ? \"서약\" : bond_l)"
     },
     {
       "id": "m_tie",
       "label": "치에 사이",
-      "expr": "bond_m"
+      "expr": "(m_vow ? \"서약\" : bond_m)"
     },
     {
       "id": "tie_n",
@@ -15745,6 +15990,47 @@
       "id": "date_why",
       "label": "데이트를 못 가는 까닭",
       "expr": "date_who == \"비움\" ? \"누구와 갈지 고른다\" : (date_day != \"\" ? \"오늘은 이미 다녀왔다\" : (fest ? \"오늘은 다 같이 축제에 간다\" : (snow_shut ? \"눈에 길이 막혔다\" : (cast_on ? \"방송 중이다\" : (bond_ask != \"\" and bond_ask != date_who ? \"다음 입력은 \" + bond_ask + \"의 이야기다\" : (hour >= 20 or hour < 5 ? \"너무 늦었다 — 20시 전에 나선다\" : ((date_who == \"아즈키\" ? (not (a_in and a_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (a_in and a_down == 0 and not a_tank) ? \"쉬어야 한다\" : (a_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_a == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"카나타\" ? (not (b_in and b_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (b_in and b_down == 0 and not b_tank) ? \"쉬어야 한다\" : (b_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_b == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"아쿠아\" ? (not (c_in and c_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (c_in and c_down == 0 and not c_tank) ? \"쉬어야 한다\" : (c_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_c == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"초텐쨩\" ? (not (d_in and d_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (d_in and d_down == 0 and not d_tank) ? \"쉬어야 한다\" : (d_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_d == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"슈엔\" ? (not (e_in and e_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (e_in and e_down == 0 and not e_tank) ? \"쉬어야 한다\" : (e_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_e == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"푸리나\" ? (not (f_in and f_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (f_in and f_down == 0 and not f_tank) ? \"쉬어야 한다\" : (f_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_f == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"반디\" ? (not (g_in and g_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (g_in and g_down == 0 and not g_tank) ? \"쉬어야 한다\" : (g_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_g == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"카멜리아\" ? (not (h_in and h_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (h_in and h_down == 0 and not h_tank) ? \"쉬어야 한다\" : (h_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_h == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"노엘\" ? (not (i_in and i_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (i_in and i_down == 0 and not i_tank) ? \"쉬어야 한다\" : (i_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_i == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"리아무\" ? (not (j_in and j_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (j_in and j_down == 0 and not j_tank) ? \"쉬어야 한다\" : (j_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_j == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"모야모\" ? (not (k_in and k_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (k_in and k_down == 0 and not k_tank) ? \"쉬어야 한다\" : (k_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_k == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"아로나\" ? (not (l_in and l_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (l_in and l_down == 0 and not l_tank) ? \"쉬어야 한다\" : (l_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_l == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : (date_who == \"치에\" ? (not (m_in and m_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (m_in and m_down == 0 and not m_tank) ? \"쉬어야 한다\" : (m_dated ? \"이번 주에는 이미 다녀왔다\" : (not (today_m == \"휴식\" or holiday or weekday == \"일\") ? \"오늘은 일하는 날이다\" : \"\")))) : \"\"))))))))))))) != \"\" ? (date_who == \"아즈키\" ? (not (a_in and a_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (a_in and a_down == 0 and not a_tank) ? \"쉬어야 한다\" : (a_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"카나타\" ? (not (b_in and b_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (b_in and b_down == 0 and not b_tank) ? \"쉬어야 한다\" : (b_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"아쿠아\" ? (not (c_in and c_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (c_in and c_down == 0 and not c_tank) ? \"쉬어야 한다\" : (c_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"초텐쨩\" ? (not (d_in and d_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (d_in and d_down == 0 and not d_tank) ? \"쉬어야 한다\" : (d_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"슈엔\" ? (not (e_in and e_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (e_in and e_down == 0 and not e_tank) ? \"쉬어야 한다\" : (e_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"푸리나\" ? (not (f_in and f_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (f_in and f_down == 0 and not f_tank) ? \"쉬어야 한다\" : (f_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"반디\" ? (not (g_in and g_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (g_in and g_down == 0 and not g_tank) ? \"쉬어야 한다\" : (g_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"카멜리아\" ? (not (h_in and h_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (h_in and h_down == 0 and not h_tank) ? \"쉬어야 한다\" : (h_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"노엘\" ? (not (i_in and i_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (i_in and i_down == 0 and not i_tank) ? \"쉬어야 한다\" : (i_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"리아무\" ? (not (j_in and j_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (j_in and j_down == 0 and not j_tank) ? \"쉬어야 한다\" : (j_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"모야모\" ? (not (k_in and k_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (k_in and k_down == 0 and not k_tank) ? \"쉬어야 한다\" : (k_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"아로나\" ? (not (l_in and l_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (l_in and l_down == 0 and not l_tank) ? \"쉬어야 한다\" : (l_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : (date_who == \"치에\" ? (not (m_in and m_bond >= 2) ? \"친애부터 갈 수 있다\" : (not (m_in and m_down == 0 and not m_tank) ? \"쉬어야 한다\" : (m_dated ? \"이번 주에는 이미 다녀왔다\" : \"오늘은 일하는 날이다\"))) : \"\"))))))))))))) : (not date_open ? \"아직 열리지 않은 곳이다\" : (storm_on and (date_at == \"언덕 전망대\" or date_at == \"호수 공원\" or date_at == \"숲속 산책로\" or date_at == \"강변\" or date_at == \"꽃밭\" or date_at == \"해변\" or date_at == \"캠핑장\" or date_at == \"놀이공원\" or date_at == \"마을 중심가\" or date_at == \"광장\" or date_at == \"발전 시설\") ? \"폭우라 밖에는 못 간다 — 지붕이 있는 곳으로\" : (credits < date_cost ? \"돈이 모자란다\" : \"\"))))))))))"
+    },
+    {
+      "id": "vow_n",
+      "label": "서약한 사람 수",
+      "expr": "(a_vow ? 1 : 0) + (b_vow ? 1 : 0) + (c_vow ? 1 : 0) + (d_vow ? 1 : 0) + (e_vow ? 1 : 0) + (f_vow ? 1 : 0) + (g_vow ? 1 : 0) + (h_vow ? 1 : 0) + (i_vow ? 1 : 0) + (j_vow ? 1 : 0) + (k_vow ? 1 : 0) + (l_vow ? 1 : 0) + (m_vow ? 1 : 0)",
+      "format": "{v}명"
+    },
+    {
+      "id": "vow_cand",
+      "label": "상애이고 아직 서약하지 않은 사람 수",
+      "expr": "((a_in and a_bond >= 4 and not a_vow) ? 1 : 0) + ((b_in and b_bond >= 4 and not b_vow) ? 1 : 0) + ((c_in and c_bond >= 4 and not c_vow) ? 1 : 0) + ((d_in and d_bond >= 4 and not d_vow) ? 1 : 0) + ((e_in and e_bond >= 4 and not e_vow) ? 1 : 0) + ((f_in and f_bond >= 4 and not f_vow) ? 1 : 0) + ((g_in and g_bond >= 4 and not g_vow) ? 1 : 0) + ((h_in and h_bond >= 4 and not h_vow) ? 1 : 0) + ((i_in and i_bond >= 4 and not i_vow) ? 1 : 0) + ((j_in and j_bond >= 4 and not j_vow) ? 1 : 0) + ((k_in and k_bond >= 4 and not k_vow) ? 1 : 0) + ((l_in and l_bond >= 4 and not l_vow) ? 1 : 0) + ((m_in and m_bond >= 4 and not m_vow) ? 1 : 0)"
+    },
+    {
+      "id": "vow_full",
+      "label": "반지를 건넬 수 있는 사람",
+      "expr": "(((a_in and a_bond >= 4 and not a_vow) and a_int >= 100) ? \"아즈키\" : \"\") + (((b_in and b_bond >= 4 and not b_vow) and b_int >= 100) ? (((a_in and a_bond >= 4 and not a_vow) and a_int >= 100) ? \" · \" : \"\") + \"카나타\" : \"\") + (((c_in and c_bond >= 4 and not c_vow) and c_int >= 100) ? (((a_in and a_bond >= 4 and not a_vow) and a_int >= 100) or ((b_in and b_bond >= 4 and not b_vow) and b_int >= 100) ? \" · \" : \"\") + \"아쿠아\" : \"\") + (((d_in and d_bond >= 4 and not d_vow) and d_int >= 100) ? (((a_in and a_bond >= 4 and not a_vow) and a_int >= 100) or ((b_in and b_bond >= 4 and not b_vow) and b_int >= 100) or ((c_in and c_bond >= 4 and not c_vow) and c_int >= 100) ? \" · \" : \"\") + \"초텐쨩\" : \"\") + (((e_in and e_bond >= 4 and not e_vow) and e_int >= 100) ? (((a_in and a_bond >= 4 and not a_vow) and a_int >= 100) or ((b_in and b_bond >= 4 and not b_vow) and b_int >= 100) or ((c_in and c_bond >= 4 and not c_vow) and c_int >= 100) or ((d_in and d_bond >= 4 and not d_vow) and d_int >= 100) ? \" · \" : \"\") + \"슈엔\" : \"\") + (((f_in and f_bond >= 4 and not f_vow) and f_int >= 100) ? (((a_in and a_bond >= 4 and not a_vow) and a_int >= 100) or ((b_in and b_bond >= 4 and not b_vow) and b_int >= 100) or ((c_in and c_bond >= 4 and not c_vow) and c_int >= 100) or ((d_in and d_bond >= 4 and not d_vow) and d_int >= 100) or ((e_in and e_bond >= 4 and not e_vow) and e_int >= 100) ? \" · \" : \"\") + \"푸리나\" : \"\") + (((g_in and g_bond >= 4 and not g_vow) and g_int >= 100) ? (((a_in and a_bond >= 4 and not a_vow) and a_int >= 100) or ((b_in and b_bond >= 4 and not b_vow) and b_int >= 100) or ((c_in and c_bond >= 4 and not c_vow) and c_int >= 100) or ((d_in and d_bond >= 4 and not d_vow) and d_int >= 100) or ((e_in and e_bond >= 4 and not e_vow) and e_int >= 100) or ((f_in and f_bond >= 4 and not f_vow) and f_int >= 100) ? \" · \" : \"\") + \"반디\" : \"\") + (((h_in and h_bond >= 4 and not h_vow) and h_int >= 100) ? (((a_in and a_bond >= 4 and not a_vow) and a_int >= 100) or ((b_in and b_bond >= 4 and not b_vow) and b_int >= 100) or ((c_in and c_bond >= 4 and not c_vow) and c_int >= 100) or ((d_in and d_bond >= 4 and not d_vow) and d_int >= 100) or ((e_in and e_bond >= 4 and not e_vow) and e_int >= 100) or ((f_in and f_bond >= 4 and not f_vow) and f_int >= 100) or ((g_in and g_bond >= 4 and not g_vow) and g_int >= 100) ? \" · \" : \"\") + \"카멜리아\" : \"\") + (((i_in and i_bond >= 4 and not i_vow) and i_int >= 100) ? (((a_in and a_bond >= 4 and not a_vow) and a_int >= 100) or ((b_in and b_bond >= 4 and not b_vow) and b_int >= 100) or ((c_in and c_bond >= 4 and not c_vow) and c_int >= 100) or ((d_in and d_bond >= 4 and not d_vow) and d_int >= 100) or ((e_in and e_bond >= 4 and not e_vow) and e_int >= 100) or ((f_in and f_bond >= 4 and not f_vow) and f_int >= 100) or ((g_in and g_bond >= 4 and not g_vow) and g_int >= 100) or ((h_in and h_bond >= 4 and not h_vow) and h_int >= 100) ? \" · \" : \"\") + \"노엘\" : \"\") + (((j_in and j_bond >= 4 and not j_vow) and j_int >= 100) ? (((a_in and a_bond >= 4 and not a_vow) and a_int >= 100) or ((b_in and b_bond >= 4 and not b_vow) and b_int >= 100) or ((c_in and c_bond >= 4 and not c_vow) and c_int >= 100) or ((d_in and d_bond >= 4 and not d_vow) and d_int >= 100) or ((e_in and e_bond >= 4 and not e_vow) and e_int >= 100) or ((f_in and f_bond >= 4 and not f_vow) and f_int >= 100) or ((g_in and g_bond >= 4 and not g_vow) and g_int >= 100) or ((h_in and h_bond >= 4 and not h_vow) and h_int >= 100) or ((i_in and i_bond >= 4 and not i_vow) and i_int >= 100) ? \" · \" : \"\") + \"리아무\" : \"\") + (((k_in and k_bond >= 4 and not k_vow) and k_int >= 100) ? (((a_in and a_bond >= 4 and not a_vow) and a_int >= 100) or ((b_in and b_bond >= 4 and not b_vow) and b_int >= 100) or ((c_in and c_bond >= 4 and not c_vow) and c_int >= 100) or ((d_in and d_bond >= 4 and not d_vow) and d_int >= 100) or ((e_in and e_bond >= 4 and not e_vow) and e_int >= 100) or ((f_in and f_bond >= 4 and not f_vow) and f_int >= 100) or ((g_in and g_bond >= 4 and not g_vow) and g_int >= 100) or ((h_in and h_bond >= 4 and not h_vow) and h_int >= 100) or ((i_in and i_bond >= 4 and not i_vow) and i_int >= 100) or ((j_in and j_bond >= 4 and not j_vow) and j_int >= 100) ? \" · \" : \"\") + \"모야모\" : \"\") + (((l_in and l_bond >= 4 and not l_vow) and l_int >= 100) ? (((a_in and a_bond >= 4 and not a_vow) and a_int >= 100) or ((b_in and b_bond >= 4 and not b_vow) and b_int >= 100) or ((c_in and c_bond >= 4 and not c_vow) and c_int >= 100) or ((d_in and d_bond >= 4 and not d_vow) and d_int >= 100) or ((e_in and e_bond >= 4 and not e_vow) and e_int >= 100) or ((f_in and f_bond >= 4 and not f_vow) and f_int >= 100) or ((g_in and g_bond >= 4 and not g_vow) and g_int >= 100) or ((h_in and h_bond >= 4 and not h_vow) and h_int >= 100) or ((i_in and i_bond >= 4 and not i_vow) and i_int >= 100) or ((j_in and j_bond >= 4 and not j_vow) and j_int >= 100) or ((k_in and k_bond >= 4 and not k_vow) and k_int >= 100) ? \" · \" : \"\") + \"아로나\" : \"\") + (((m_in and m_bond >= 4 and not m_vow) and m_int >= 100) ? (((a_in and a_bond >= 4 and not a_vow) and a_int >= 100) or ((b_in and b_bond >= 4 and not b_vow) and b_int >= 100) or ((c_in and c_bond >= 4 and not c_vow) and c_int >= 100) or ((d_in and d_bond >= 4 and not d_vow) and d_int >= 100) or ((e_in and e_bond >= 4 and not e_vow) and e_int >= 100) or ((f_in and f_bond >= 4 and not f_vow) and f_int >= 100) or ((g_in and g_bond >= 4 and not g_vow) and g_int >= 100) or ((h_in and h_bond >= 4 and not h_vow) and h_int >= 100) or ((i_in and i_bond >= 4 and not i_vow) and i_int >= 100) or ((j_in and j_bond >= 4 and not j_vow) and j_int >= 100) or ((k_in and k_bond >= 4 and not k_vow) and k_int >= 100) or ((l_in and l_bond >= 4 and not l_vow) and l_int >= 100) ? \" · \" : \"\") + \"치에\" : \"\")"
+    },
+    {
+      "id": "vow_names",
+      "label": "반지를 나눈 사람",
+      "expr": "((a_in and a_vow) ? \"아즈키\" : \"\") + ((b_in and b_vow) ? ((a_in and a_vow) ? \" · \" : \"\") + \"카나타\" : \"\") + ((c_in and c_vow) ? ((a_in and a_vow) or (b_in and b_vow) ? \" · \" : \"\") + \"아쿠아\" : \"\") + ((d_in and d_vow) ? ((a_in and a_vow) or (b_in and b_vow) or (c_in and c_vow) ? \" · \" : \"\") + \"초텐쨩\" : \"\") + ((e_in and e_vow) ? ((a_in and a_vow) or (b_in and b_vow) or (c_in and c_vow) or (d_in and d_vow) ? \" · \" : \"\") + \"슈엔\" : \"\") + ((f_in and f_vow) ? ((a_in and a_vow) or (b_in and b_vow) or (c_in and c_vow) or (d_in and d_vow) or (e_in and e_vow) ? \" · \" : \"\") + \"푸리나\" : \"\") + ((g_in and g_vow) ? ((a_in and a_vow) or (b_in and b_vow) or (c_in and c_vow) or (d_in and d_vow) or (e_in and e_vow) or (f_in and f_vow) ? \" · \" : \"\") + \"반디\" : \"\") + ((h_in and h_vow) ? ((a_in and a_vow) or (b_in and b_vow) or (c_in and c_vow) or (d_in and d_vow) or (e_in and e_vow) or (f_in and f_vow) or (g_in and g_vow) ? \" · \" : \"\") + \"카멜리아\" : \"\") + ((i_in and i_vow) ? ((a_in and a_vow) or (b_in and b_vow) or (c_in and c_vow) or (d_in and d_vow) or (e_in and e_vow) or (f_in and f_vow) or (g_in and g_vow) or (h_in and h_vow) ? \" · \" : \"\") + \"노엘\" : \"\") + ((j_in and j_vow) ? ((a_in and a_vow) or (b_in and b_vow) or (c_in and c_vow) or (d_in and d_vow) or (e_in and e_vow) or (f_in and f_vow) or (g_in and g_vow) or (h_in and h_vow) or (i_in and i_vow) ? \" · \" : \"\") + \"리아무\" : \"\") + ((k_in and k_vow) ? ((a_in and a_vow) or (b_in and b_vow) or (c_in and c_vow) or (d_in and d_vow) or (e_in and e_vow) or (f_in and f_vow) or (g_in and g_vow) or (h_in and h_vow) or (i_in and i_vow) or (j_in and j_vow) ? \" · \" : \"\") + \"모야모\" : \"\") + ((l_in and l_vow) ? ((a_in and a_vow) or (b_in and b_vow) or (c_in and c_vow) or (d_in and d_vow) or (e_in and e_vow) or (f_in and f_vow) or (g_in and g_vow) or (h_in and h_vow) or (i_in and i_vow) or (j_in and j_vow) or (k_in and k_vow) ? \" · \" : \"\") + \"아로나\" : \"\") + ((m_in and m_vow) ? ((a_in and a_vow) or (b_in and b_vow) or (c_in and c_vow) or (d_in and d_vow) or (e_in and e_vow) or (f_in and f_vow) or (g_in and g_vow) or (h_in and h_vow) or (i_in and i_vow) or (j_in and j_vow) or (k_in and k_vow) or (l_in and l_vow) ? \" · \" : \"\") + \"치에\" : \"\")"
+    },
+    {
+      "id": "vow_lines",
+      "label": "반지를 낀 뒤의 모습",
+      "expr": "((a_in and a_vow and vow_on != \"아즈키\") ? \"아즈키 — 장부를 넘기다 반지에서 손이 멈춘다. 서명할 때는 제 이름을 매니저의 이름 옆에 붙여 쓴다\" : \"\") + ((b_in and b_vow and vow_on != \"카나타\") ? ((a_in and a_vow and vow_on != \"아즈키\") ? \" / \" : \"\") + \"카나타 — 힘쓰는 일 앞에서는 반지를 빼 목줄에 걸어 둔다. 콧노래의 끝이 늘 같은 소절로 돌아온다\" : \"\") + ((c_in and c_vow and vow_on != \"아쿠아\") ? ((a_in and a_vow and vow_on != \"아즈키\") or (b_in and b_vow and vow_on != \"카나타\") ? \" / \" : \"\") + \"아쿠아 — 만나는 사람마다 왼손부터 내민다. 잘 때도 안 빼고, 손을 씻을 때만 입에 물고 있다\" : \"\") + ((d_in and d_vow and vow_on != \"초텐쨩\") ? ((a_in and a_vow and vow_on != \"아즈키\") or (b_in and b_vow and vow_on != \"카나타\") or (c_in and c_vow and vow_on != \"아쿠아\") ? \" / \" : \"\") + \"초텐쨩 — 방송에서는 왼손을 화면 밖에 둔다. 카메라가 꺼지면 제일 먼저 반지가 있는지 본다\" : \"\") + ((e_in and e_vow and vow_on != \"슈엔\") ? ((a_in and a_vow and vow_on != \"아즈키\") or (b_in and b_vow and vow_on != \"카나타\") or (c_in and c_vow and vow_on != \"아쿠아\") or (d_in and d_vow and vow_on != \"초텐쨩\") ? \" / \" : \"\") + \"슈엔 — 일에 걸리적거린다고 투덜대면서 한 번도 빼지 않는다. 장갑은 한 치수 큰 것으로 바꿨다\" : \"\") + ((f_in and f_vow and vow_on != \"푸리나\") ? ((a_in and a_vow and vow_on != \"아즈키\") or (b_in and b_vow and vow_on != \"카나타\") or (c_in and c_vow and vow_on != \"아쿠아\") or (d_in and d_vow and vow_on != \"초텐쨩\") or (e_in and e_vow and vow_on != \"슈엔\") ? \" / \" : \"\") + \"푸리나 — 거창한 선언에 우리라는 말이 섞인다. 찻잔은 반지가 보이도록 꼭 왼손으로 든다\" : \"\") + ((g_in and g_vow and vow_on != \"반디\") ? ((a_in and a_vow and vow_on != \"아즈키\") or (b_in and b_vow and vow_on != \"카나타\") or (c_in and c_vow and vow_on != \"아쿠아\") or (d_in and d_vow and vow_on != \"초텐쨩\") or (e_in and e_vow and vow_on != \"슈엔\") or (f_in and f_vow and vow_on != \"푸리나\") ? \" / \" : \"\") + \"반디 — 수첩의 약속 목록 첫 줄에 반지를 그려 넣었다. 나란히 걸을 때는 왼손을 먼저 내민다\" : \"\") + ((h_in and h_vow and vow_on != \"카멜리아\") ? ((a_in and a_vow and vow_on != \"아즈키\") or (b_in and b_vow and vow_on != \"카나타\") or (c_in and c_vow and vow_on != \"아쿠아\") or (d_in and d_vow and vow_on != \"초텐쨩\") or (e_in and e_vow and vow_on != \"슈엔\") or (f_in and f_vow and vow_on != \"푸리나\") or (g_in and g_vow and vow_on != \"반디\") ? \" / \" : \"\") + \"카멜리아 — 낮잠을 잘 때 반지 낀 손을 매니저의 옷자락에 걸어 둔다. 놀래 주는 버릇은 그대로다\" : \"\") + ((i_in and i_vow and vow_on != \"노엘\") ? ((a_in and a_vow and vow_on != \"아즈키\") or (b_in and b_vow and vow_on != \"카나타\") or (c_in and c_vow and vow_on != \"아쿠아\") or (d_in and d_vow and vow_on != \"초텐쨩\") or (e_in and e_vow and vow_on != \"슈엔\") or (f_in and f_vow and vow_on != \"푸리나\") or (g_in and g_vow and vow_on != \"반디\") or (h_in and h_vow and vow_on != \"카멜리아\") ? \" / \" : \"\") + \"노엘 — 새로 붙이는 별명마다 끝에 내 것이라는 말이 붙는다. 달력의 빈칸을 제 이름으로 먼저 채운다\" : \"\") + ((j_in and j_vow and vow_on != \"리아무\") ? ((a_in and a_vow and vow_on != \"아즈키\") or (b_in and b_vow and vow_on != \"카나타\") or (c_in and c_vow and vow_on != \"아쿠아\") or (d_in and d_vow and vow_on != \"초텐쨩\") or (e_in and e_vow and vow_on != \"슈엔\") or (f_in and f_vow and vow_on != \"푸리나\") or (g_in and g_vow and vow_on != \"반디\") or (h_in and h_vow and vow_on != \"카멜리아\") or (i_in and i_vow and vow_on != \"노엘\") ? \" / \" : \"\") + \"리아무 — 투덜거리다가도 반지가 눈에 들어오면 말끝이 흐려진다. 새벽에 쓴 글을 지우지 않고 보여 준다\" : \"\") + ((k_in and k_vow and vow_on != \"모야모\") ? ((a_in and a_vow and vow_on != \"아즈키\") or (b_in and b_vow and vow_on != \"카나타\") or (c_in and c_vow and vow_on != \"아쿠아\") or (d_in and d_vow and vow_on != \"초텐쨩\") or (e_in and e_vow and vow_on != \"슈엔\") or (f_in and f_vow and vow_on != \"푸리나\") or (g_in and g_vow and vow_on != \"반디\") or (h_in and h_vow and vow_on != \"카멜리아\") or (i_in and i_vow and vow_on != \"노엘\") or (j_in and j_vow and vow_on != \"리아무\") ? \" / \" : \"\") + \"모야모 — 방송에서 인사할 때 왼손을 흔든다. 둘이 쉴 때는 말없이 반지만 빙글빙글 돌린다\" : \"\") + ((l_in and l_vow and vow_on != \"아로나\") ? ((a_in and a_vow and vow_on != \"아즈키\") or (b_in and b_vow and vow_on != \"카나타\") or (c_in and c_vow and vow_on != \"아쿠아\") or (d_in and d_vow and vow_on != \"초텐쨩\") or (e_in and e_vow and vow_on != \"슈엔\") or (f_in and f_vow and vow_on != \"푸리나\") or (g_in and g_vow and vow_on != \"반디\") or (h_in and h_vow and vow_on != \"카멜리아\") or (i_in and i_vow and vow_on != \"노엘\") or (j_in and j_vow and vow_on != \"리아무\") or (k_in and k_vow and vow_on != \"모야모\") ? \" / \" : \"\") + \"아로나 — 아침 보고의 첫 칸이 매니저의 컨디션이 됐다. 졸 때도 반지 낀 손은 책상 위에 올려 둔다\" : \"\") + ((m_in and m_vow and vow_on != \"치에\") ? ((a_in and a_vow and vow_on != \"아즈키\") or (b_in and b_vow and vow_on != \"카나타\") or (c_in and c_vow and vow_on != \"아쿠아\") or (d_in and d_vow and vow_on != \"초텐쨩\") or (e_in and e_vow and vow_on != \"슈엔\") or (f_in and f_vow and vow_on != \"푸리나\") or (g_in and g_vow and vow_on != \"반디\") or (h_in and h_vow and vow_on != \"카멜리아\") or (i_in and i_vow and vow_on != \"노엘\") or (j_in and j_vow and vow_on != \"리아무\") or (k_in and k_vow and vow_on != \"모야모\") or (l_in and l_vow and vow_on != \"아로나\") ? \" / \" : \"\") + \"치에 — 바느질할 때는 반지를 골무 옆에 가지런히 놓는다. 둘이 쓸 것을 뜰 때는 낀 채로 뜬다\" : \"\")"
+    },
+    {
+      "id": "vow_bg",
+      "label": "서약한 곳의 그림",
+      "expr": "(vow_at == \"배양조 구역\" ? \"bg.tanks.day.clear\" : (vow_at == \"정제 설비\" ? \"bg.refinery.day.clear\" : (vow_at == \"생산실\" ? \"bg.production\" : (vow_at == \"보일러실\" ? \"bg.boiler\" : (vow_at == \"창고\" ? \"bg.warehouse\" : (vow_at == \"관리 사무실\" ? \"bg.office.day.clear\" : (vow_at == \"숙소\" ? \"bg.quarters.day.clear\" : (vow_at == \"부엌\" ? \"bg.kitchen\" : (vow_at == \"밭\" ? \"bg.farm.day.clear\" : (vow_at == \"닭장\" ? \"bg.coop\" : (vow_at == \"차고\" ? \"bg.garage\" : (vow_at == \"하역장\" ? \"bg.dock.day.clear\" : (vow_at == \"진입로\" ? \"bg.road.day.clear\" : (vow_at == \"밀브룩\" ? \"bg.millbrook.day.clear\" : (vow_at == \"욕실\" ? \"bg.bath\" : (vow_at == \"휴게실\" ? \"bg.lounge\" : (vow_at == \"언덕 전망대\" ? \"bg.overlook.day.clear\" : (vow_at == \"호수 공원\" ? \"bg.lake.day.clear\" : (vow_at == \"숲속 산책로\" ? \"bg.forest_trail.day.clear\" : (vow_at == \"강변\" ? \"bg.riverside.day.clear\" : (vow_at == \"꽃밭\" ? \"bg.flower_field.day.clear\" : (vow_at == \"해변\" ? \"bg.beach.day.clear\" : (vow_at == \"캠핑장\" ? \"bg.campsite.day.clear\" : (vow_at == \"온천\" ? \"bg.hot_springs.day.clear\" : (vow_at == \"천문 관측소\" ? \"bg.observatory.day.clear\" : (vow_at == \"놀이공원\" ? \"bg.amusement_park.day.clear\" : (vow_at == \"마을 중심가\" ? \"bg.town_center.day.clear\" : (vow_at == \"농산물 시장\" ? \"bg.farmers_market.day.clear\" : (vow_at == \"광장\" ? \"bg.town_square.day.clear\" : (vow_at == \"주택가\" ? \"bg.residential.day.clear\" : (vow_at == \"식당가\" ? \"bg.restaurant_row.day.clear\" : (vow_at == \"마을회관\" ? \"bg.town_hall.day.clear\" : (vow_at == \"의료센터\" ? \"bg.medical_center.day.clear\" : (vow_at == \"교육센터\" ? \"bg.education_center.day.clear\" : (vow_at == \"복합상가\" ? \"bg.shopping_arcade.day.clear\" : (vow_at == \"공동 농업단지\" ? \"bg.farm_coop.day.clear\" : (vow_at == \"물류 터미널\" ? \"bg.freight_terminal.day.clear\" : (vow_at == \"발전 시설\" ? \"bg.power_plant.day.clear\" : (vow_at == \"건설단지\" ? \"bg.construction_site.day.clear\" : (vow_at == \"철도역\" ? \"bg.railway_station.day.clear\" : (vow_at == \"연구센터\" ? \"bg.research_center.day.clear\" : (vow_at == \"소형 우주항\" ? \"bg.spaceport.day.clear\" : \"bg.lounge\"))))))))))))))))))))))))))))))))))))))))))"
+    },
+    {
+      "id": "vow_block",
+      "label": "그 사람에게 못 건네는 까닭",
+      "expr": "(vow_who == \"아즈키\" ? (not a_in ? \"아직 없는 식구다\" : (a_vow ? \"이미 반지를 나눈 사이다\" : (a_bond < 4 ? \"상애부터 건넬 수 있다 — 지금은 \" + bond_a : (a_int < 100 ? \"마음이 아직 다 차지 않았다 — \" + a_int + \" / 100\" : (not (a_down == 0 and not a_tank) ? \"쉬어야 한다\" : \"\"))))) : (vow_who == \"카나타\" ? (not b_in ? \"아직 없는 식구다\" : (b_vow ? \"이미 반지를 나눈 사이다\" : (b_bond < 4 ? \"상애부터 건넬 수 있다 — 지금은 \" + bond_b : (b_int < 100 ? \"마음이 아직 다 차지 않았다 — \" + b_int + \" / 100\" : (not (b_down == 0 and not b_tank) ? \"쉬어야 한다\" : \"\"))))) : (vow_who == \"아쿠아\" ? (not c_in ? \"아직 없는 식구다\" : (c_vow ? \"이미 반지를 나눈 사이다\" : (c_bond < 4 ? \"상애부터 건넬 수 있다 — 지금은 \" + bond_c : (c_int < 100 ? \"마음이 아직 다 차지 않았다 — \" + c_int + \" / 100\" : (not (c_down == 0 and not c_tank) ? \"쉬어야 한다\" : \"\"))))) : (vow_who == \"초텐쨩\" ? (not d_in ? \"아직 없는 식구다\" : (d_vow ? \"이미 반지를 나눈 사이다\" : (d_bond < 4 ? \"상애부터 건넬 수 있다 — 지금은 \" + bond_d : (d_int < 100 ? \"마음이 아직 다 차지 않았다 — \" + d_int + \" / 100\" : (not (d_down == 0 and not d_tank) ? \"쉬어야 한다\" : \"\"))))) : (vow_who == \"슈엔\" ? (not e_in ? \"아직 없는 식구다\" : (e_vow ? \"이미 반지를 나눈 사이다\" : (e_bond < 4 ? \"상애부터 건넬 수 있다 — 지금은 \" + bond_e : (e_int < 100 ? \"마음이 아직 다 차지 않았다 — \" + e_int + \" / 100\" : (not (e_down == 0 and not e_tank) ? \"쉬어야 한다\" : \"\"))))) : (vow_who == \"푸리나\" ? (not f_in ? \"아직 없는 식구다\" : (f_vow ? \"이미 반지를 나눈 사이다\" : (f_bond < 4 ? \"상애부터 건넬 수 있다 — 지금은 \" + bond_f : (f_int < 100 ? \"마음이 아직 다 차지 않았다 — \" + f_int + \" / 100\" : (not (f_down == 0 and not f_tank) ? \"쉬어야 한다\" : \"\"))))) : (vow_who == \"반디\" ? (not g_in ? \"아직 없는 식구다\" : (g_vow ? \"이미 반지를 나눈 사이다\" : (g_bond < 4 ? \"상애부터 건넬 수 있다 — 지금은 \" + bond_g : (g_int < 100 ? \"마음이 아직 다 차지 않았다 — \" + g_int + \" / 100\" : (not (g_down == 0 and not g_tank) ? \"쉬어야 한다\" : \"\"))))) : (vow_who == \"카멜리아\" ? (not h_in ? \"아직 없는 식구다\" : (h_vow ? \"이미 반지를 나눈 사이다\" : (h_bond < 4 ? \"상애부터 건넬 수 있다 — 지금은 \" + bond_h : (h_int < 100 ? \"마음이 아직 다 차지 않았다 — \" + h_int + \" / 100\" : (not (h_down == 0 and not h_tank) ? \"쉬어야 한다\" : \"\"))))) : (vow_who == \"노엘\" ? (not i_in ? \"아직 없는 식구다\" : (i_vow ? \"이미 반지를 나눈 사이다\" : (i_bond < 4 ? \"상애부터 건넬 수 있다 — 지금은 \" + bond_i : (i_int < 100 ? \"마음이 아직 다 차지 않았다 — \" + i_int + \" / 100\" : (not (i_down == 0 and not i_tank) ? \"쉬어야 한다\" : \"\"))))) : (vow_who == \"리아무\" ? (not j_in ? \"아직 없는 식구다\" : (j_vow ? \"이미 반지를 나눈 사이다\" : (j_bond < 4 ? \"상애부터 건넬 수 있다 — 지금은 \" + bond_j : (j_int < 100 ? \"마음이 아직 다 차지 않았다 — \" + j_int + \" / 100\" : (not (j_down == 0 and not j_tank) ? \"쉬어야 한다\" : \"\"))))) : (vow_who == \"모야모\" ? (not k_in ? \"아직 없는 식구다\" : (k_vow ? \"이미 반지를 나눈 사이다\" : (k_bond < 4 ? \"상애부터 건넬 수 있다 — 지금은 \" + bond_k : (k_int < 100 ? \"마음이 아직 다 차지 않았다 — \" + k_int + \" / 100\" : (not (k_down == 0 and not k_tank) ? \"쉬어야 한다\" : \"\"))))) : (vow_who == \"아로나\" ? (not l_in ? \"아직 없는 식구다\" : (l_vow ? \"이미 반지를 나눈 사이다\" : (l_bond < 4 ? \"상애부터 건넬 수 있다 — 지금은 \" + bond_l : (l_int < 100 ? \"마음이 아직 다 차지 않았다 — \" + l_int + \" / 100\" : (not (l_down == 0 and not l_tank) ? \"쉬어야 한다\" : \"\"))))) : (vow_who == \"치에\" ? (not m_in ? \"아직 없는 식구다\" : (m_vow ? \"이미 반지를 나눈 사이다\" : (m_bond < 4 ? \"상애부터 건넬 수 있다 — 지금은 \" + bond_m : (m_int < 100 ? \"마음이 아직 다 차지 않았다 — \" + m_int + \" / 100\" : (not (m_down == 0 and not m_tank) ? \"쉬어야 한다\" : \"\"))))) : \"\")))))))))))))"
+    },
+    {
+      "id": "vow_why",
+      "label": "반지를 못 건네는 까닭",
+      "expr": "(vow_on != \"\" ? \"오늘은 이미 서약했다\" : (vow_who == \"비움\" ? \"누구에게 건넬지 고른다\" : (vow_block != \"\" ? vow_block : (it_ring <= 0 ? (way_ring > 0 ? (snow_late ? \"반지가 오는 중이다 — 눈에 막힌 길이 열리면 온다\" : \"반지가 오는 중이다 — 내일 아침에 온다\") : \"반지가 없다 — 먼저 서약 반지를 맞춘다\") : (cast_on ? \"방송 중이다\" : (bond_ask != \"\" ? \"다음 입력은 \" + bond_ask + \"의 이야기다\" : (date_on != \"\" and date_on != vow_who ? \"다른 사람과 데이트 중이다\" : (night_on != \"\" and night_on != vow_who ? \"방에 다른 사람이 와 있다\" : (pair_on != \"\" and pair_on != vow_who ? \"다른 사람과 일하는 중이다\" : (party_pic != \"\" and location == \"휴게실\" ? \"파티 중이다\" : \"\"))))))))))"
     },
     {
       "id": "duel_an",
@@ -22539,6 +22825,203 @@
       ]
     },
     {
+      "id": "vow_go",
+      "label": "💍 반지 건네기",
+      "mode": "oneshot",
+      "when": "vow_why == \"\"",
+      "inject": "[서약] 매니저가 품에 넣어 온 작은 상자를 꺼냈다 — 누구에게 건네는지와 그 사람이 어떻게 받는지는 [서약의 자리]에 적힌 대로다. 상자를 꺼내는 데서 시작한다.",
+      "effects": [
+        {
+          "set": "it_ring",
+          "expr": "it_ring - 1"
+        },
+        {
+          "set": "a_vow",
+          "expr": "a_vow or vow_who == \"아즈키\""
+        },
+        {
+          "set": "a_vday",
+          "expr": "vow_who == \"아즈키\" ? year + \"-\" + month + \"-\" + dom : a_vday"
+        },
+        {
+          "set": "a_mood",
+          "expr": "vow_who == \"아즈키\" ? min(100, a_mood + 15) : a_mood"
+        },
+        {
+          "set": "b_vow",
+          "expr": "b_vow or vow_who == \"카나타\""
+        },
+        {
+          "set": "b_vday",
+          "expr": "vow_who == \"카나타\" ? year + \"-\" + month + \"-\" + dom : b_vday"
+        },
+        {
+          "set": "b_mood",
+          "expr": "vow_who == \"카나타\" ? min(100, b_mood + 15) : b_mood"
+        },
+        {
+          "set": "c_vow",
+          "expr": "c_vow or vow_who == \"아쿠아\""
+        },
+        {
+          "set": "c_vday",
+          "expr": "vow_who == \"아쿠아\" ? year + \"-\" + month + \"-\" + dom : c_vday"
+        },
+        {
+          "set": "c_mood",
+          "expr": "vow_who == \"아쿠아\" ? min(100, c_mood + 15) : c_mood"
+        },
+        {
+          "set": "d_vow",
+          "expr": "d_vow or vow_who == \"초텐쨩\""
+        },
+        {
+          "set": "d_vday",
+          "expr": "vow_who == \"초텐쨩\" ? year + \"-\" + month + \"-\" + dom : d_vday"
+        },
+        {
+          "set": "d_mood",
+          "expr": "vow_who == \"초텐쨩\" ? min(100, d_mood + 15) : d_mood"
+        },
+        {
+          "set": "e_vow",
+          "expr": "e_vow or vow_who == \"슈엔\""
+        },
+        {
+          "set": "e_vday",
+          "expr": "vow_who == \"슈엔\" ? year + \"-\" + month + \"-\" + dom : e_vday"
+        },
+        {
+          "set": "e_mood",
+          "expr": "vow_who == \"슈엔\" ? min(100, e_mood + 15) : e_mood"
+        },
+        {
+          "set": "f_vow",
+          "expr": "f_vow or vow_who == \"푸리나\""
+        },
+        {
+          "set": "f_vday",
+          "expr": "vow_who == \"푸리나\" ? year + \"-\" + month + \"-\" + dom : f_vday"
+        },
+        {
+          "set": "f_mood",
+          "expr": "vow_who == \"푸리나\" ? min(100, f_mood + 15) : f_mood"
+        },
+        {
+          "set": "g_vow",
+          "expr": "g_vow or vow_who == \"반디\""
+        },
+        {
+          "set": "g_vday",
+          "expr": "vow_who == \"반디\" ? year + \"-\" + month + \"-\" + dom : g_vday"
+        },
+        {
+          "set": "g_mood",
+          "expr": "vow_who == \"반디\" ? min(100, g_mood + 15) : g_mood"
+        },
+        {
+          "set": "h_vow",
+          "expr": "h_vow or vow_who == \"카멜리아\""
+        },
+        {
+          "set": "h_vday",
+          "expr": "vow_who == \"카멜리아\" ? year + \"-\" + month + \"-\" + dom : h_vday"
+        },
+        {
+          "set": "h_mood",
+          "expr": "vow_who == \"카멜리아\" ? min(100, h_mood + 15) : h_mood"
+        },
+        {
+          "set": "i_vow",
+          "expr": "i_vow or vow_who == \"노엘\""
+        },
+        {
+          "set": "i_vday",
+          "expr": "vow_who == \"노엘\" ? year + \"-\" + month + \"-\" + dom : i_vday"
+        },
+        {
+          "set": "i_mood",
+          "expr": "vow_who == \"노엘\" ? min(100, i_mood + 15) : i_mood"
+        },
+        {
+          "set": "j_vow",
+          "expr": "j_vow or vow_who == \"리아무\""
+        },
+        {
+          "set": "j_vday",
+          "expr": "vow_who == \"리아무\" ? year + \"-\" + month + \"-\" + dom : j_vday"
+        },
+        {
+          "set": "j_mood",
+          "expr": "vow_who == \"리아무\" ? min(100, j_mood + 15) : j_mood"
+        },
+        {
+          "set": "k_vow",
+          "expr": "k_vow or vow_who == \"모야모\""
+        },
+        {
+          "set": "k_vday",
+          "expr": "vow_who == \"모야모\" ? year + \"-\" + month + \"-\" + dom : k_vday"
+        },
+        {
+          "set": "k_mood",
+          "expr": "vow_who == \"모야모\" ? min(100, k_mood + 15) : k_mood"
+        },
+        {
+          "set": "l_vow",
+          "expr": "l_vow or vow_who == \"아로나\""
+        },
+        {
+          "set": "l_vday",
+          "expr": "vow_who == \"아로나\" ? year + \"-\" + month + \"-\" + dom : l_vday"
+        },
+        {
+          "set": "l_mood",
+          "expr": "vow_who == \"아로나\" ? min(100, l_mood + 15) : l_mood"
+        },
+        {
+          "set": "m_vow",
+          "expr": "m_vow or vow_who == \"치에\""
+        },
+        {
+          "set": "m_vday",
+          "expr": "vow_who == \"치에\" ? year + \"-\" + month + \"-\" + dom : m_vday"
+        },
+        {
+          "set": "m_mood",
+          "expr": "vow_who == \"치에\" ? min(100, m_mood + 15) : m_mood"
+        },
+        {
+          "set": "vow_on",
+          "expr": "vow_who"
+        },
+        {
+          "set": "vow_at",
+          "expr": "location"
+        },
+        {
+          "set": "vow_new",
+          "expr": "true"
+        },
+        {
+          "set": "visit_kind",
+          "expr": "night_on == \"\" ? 2 : 0"
+        },
+        {
+          "set": "visit_who",
+          "expr": "night_on == \"\" ? vow_who : \"\""
+        },
+        {
+          "set": "visit_no",
+          "expr": "rand(1, 2)"
+        },
+        {
+          "set": "vow_who",
+          "expr": "\"비움\""
+        }
+      ]
+    },
+    {
       "id": "paper_join",
       "label": "📰 신문 구독",
       "mode": "oneshot",
@@ -25804,6 +26287,70 @@
           "expr": "\"\""
         },
         {
+          "set": "a_mood",
+          "expr": "a_in and a_vow and (has(day_ids, \"vow_a\") or has(day_ids, \"v100_a\")) ? min(100, a_mood + 6) : a_mood"
+        },
+        {
+          "set": "b_mood",
+          "expr": "b_in and b_vow and (has(day_ids, \"vow_b\") or has(day_ids, \"v100_b\")) ? min(100, b_mood + 6) : b_mood"
+        },
+        {
+          "set": "c_mood",
+          "expr": "c_in and c_vow and (has(day_ids, \"vow_c\") or has(day_ids, \"v100_c\")) ? min(100, c_mood + 6) : c_mood"
+        },
+        {
+          "set": "d_mood",
+          "expr": "d_in and d_vow and (has(day_ids, \"vow_d\") or has(day_ids, \"v100_d\")) ? min(100, d_mood + 6) : d_mood"
+        },
+        {
+          "set": "e_mood",
+          "expr": "e_in and e_vow and (has(day_ids, \"vow_e\") or has(day_ids, \"v100_e\")) ? min(100, e_mood + 6) : e_mood"
+        },
+        {
+          "set": "f_mood",
+          "expr": "f_in and f_vow and (has(day_ids, \"vow_f\") or has(day_ids, \"v100_f\")) ? min(100, f_mood + 6) : f_mood"
+        },
+        {
+          "set": "g_mood",
+          "expr": "g_in and g_vow and (has(day_ids, \"vow_g\") or has(day_ids, \"v100_g\")) ? min(100, g_mood + 6) : g_mood"
+        },
+        {
+          "set": "h_mood",
+          "expr": "h_in and h_vow and (has(day_ids, \"vow_h\") or has(day_ids, \"v100_h\")) ? min(100, h_mood + 6) : h_mood"
+        },
+        {
+          "set": "i_mood",
+          "expr": "i_in and i_vow and (has(day_ids, \"vow_i\") or has(day_ids, \"v100_i\")) ? min(100, i_mood + 6) : i_mood"
+        },
+        {
+          "set": "j_mood",
+          "expr": "j_in and j_vow and (has(day_ids, \"vow_j\") or has(day_ids, \"v100_j\")) ? min(100, j_mood + 6) : j_mood"
+        },
+        {
+          "set": "k_mood",
+          "expr": "k_in and k_vow and (has(day_ids, \"vow_k\") or has(day_ids, \"v100_k\")) ? min(100, k_mood + 6) : k_mood"
+        },
+        {
+          "set": "l_mood",
+          "expr": "l_in and l_vow and (has(day_ids, \"vow_l\") or has(day_ids, \"v100_l\")) ? min(100, l_mood + 6) : l_mood"
+        },
+        {
+          "set": "m_mood",
+          "expr": "m_in and m_vow and (has(day_ids, \"vow_m\") or has(day_ids, \"v100_m\")) ? min(100, m_mood + 6) : m_mood"
+        },
+        {
+          "set": "vow_on",
+          "expr": "\"\""
+        },
+        {
+          "set": "vow_at",
+          "expr": "\"\""
+        },
+        {
+          "set": "vow_new",
+          "expr": "false"
+        },
+        {
           "set": "fest",
           "expr": "false"
         },
@@ -27085,7 +27632,7 @@
         },
         {
           "set": "parcel",
-          "expr": "snow_late ? \"\" : (way_jelly > 0 ? \"젤리 \" + way_jelly + \"개 \" : \"\") + (way_cookie > 0 ? \"과자 \" + way_cookie + \"개 \" : \"\") + (way_pudding > 0 ? \"푸딩 \" + way_pudding + \"개 \" : \"\") + (way_bun > 0 ? \"찐빵 \" + way_bun + \"개 \" : \"\") + (way_icecream > 0 ? \"아이스크림 \" + way_icecream + \"개 \" : \"\") + (way_choco > 0 ? \"초콜릿 \" + way_choco + \"개 \" : \"\") + (way_cake > 0 ? \"케이크 \" + way_cake + \"개 \" : \"\") + (way_magazine > 0 ? \"성인잡지 \" + way_magazine + \"개 \" : \"\") + (way_video > 0 ? \"성인 비디오 \" + way_video + \"개 \" : \"\") + (way_bathbomb > 0 ? \"거품 입욕제 \" + way_bathbomb + \"개 \" : \"\") + (way_candle > 0 ? \"아로마 캔들 \" + way_candle + \"개 \" : \"\") + (way_gel > 0 ? \"마사지 젤 \" + way_gel + \"개 \" : \"\") + (way_toy > 0 ? \"1회용 용품 \" + way_toy + \"개 \" : \"\") + (way_couple > 0 ? \"커플 세트 \" + way_couple + \"개 \" : \"\") + (way_bcake > 0 ? \"생일 케이크 \" + way_bcake + \"개 \" : \"\") + (way_feed > 0 ? \"사료 \" + way_feed + \"포대\" : \"\")"
+          "expr": "snow_late ? \"\" : (way_jelly > 0 ? \"젤리 \" + way_jelly + \"개 \" : \"\") + (way_cookie > 0 ? \"과자 \" + way_cookie + \"개 \" : \"\") + (way_pudding > 0 ? \"푸딩 \" + way_pudding + \"개 \" : \"\") + (way_bun > 0 ? \"찐빵 \" + way_bun + \"개 \" : \"\") + (way_icecream > 0 ? \"아이스크림 \" + way_icecream + \"개 \" : \"\") + (way_choco > 0 ? \"초콜릿 \" + way_choco + \"개 \" : \"\") + (way_cake > 0 ? \"케이크 \" + way_cake + \"개 \" : \"\") + (way_magazine > 0 ? \"성인잡지 \" + way_magazine + \"개 \" : \"\") + (way_video > 0 ? \"성인 비디오 \" + way_video + \"개 \" : \"\") + (way_bathbomb > 0 ? \"거품 입욕제 \" + way_bathbomb + \"개 \" : \"\") + (way_candle > 0 ? \"아로마 캔들 \" + way_candle + \"개 \" : \"\") + (way_gel > 0 ? \"마사지 젤 \" + way_gel + \"개 \" : \"\") + (way_toy > 0 ? \"1회용 용품 \" + way_toy + \"개 \" : \"\") + (way_couple > 0 ? \"커플 세트 \" + way_couple + \"개 \" : \"\") + (way_bcake > 0 ? \"생일 케이크 \" + way_bcake + \"개 \" : \"\") + (way_ring > 0 ? \"서약 반지 \" + way_ring + \"개 \" : \"\") + (way_feed > 0 ? \"사료 \" + way_feed + \"포대\" : \"\")"
         },
         {
           "set": "it_jelly",
@@ -27206,6 +27753,14 @@
         {
           "set": "way_bcake",
           "expr": "snow_late ? way_bcake : 0"
+        },
+        {
+          "set": "it_ring",
+          "expr": "snow_late ? it_ring : min(it_ring + way_ring, 2)"
+        },
+        {
+          "set": "way_ring",
+          "expr": "snow_late ? way_ring : 0"
         },
         {
           "set": "feed",
@@ -27534,7 +28089,7 @@
       },
       {
         "name": "상애",
-        "note": "서로 마음을 안다",
+        "note": "서로 마음을 안다 — 반지와 서약은 위의 [서약] 탭에서",
         "opens": "찾아온 밤에는 아침도 같이 맞는다",
         "manner": "숨기지 않고 다정하다. 앞날을 함께 이야기한다",
         "first": 3
@@ -28921,6 +29476,16 @@
         "tell": "매니저와 한 사람이 서로의 마음을 확인했다. 말하지 않아도 식구들이 눈치챈다"
       },
       {
+        "id": "vowed",
+        "name": "반지의 약속",
+        "desc": "한 사람과 서약했다",
+        "icon": "💍",
+        "tier": "gold",
+        "group": "식구",
+        "when": "vow_n >= 1 and not vow_new",
+        "tell": "매니저가 한 사람에게 반지를 건네고 서약했다. 식구들이 반지를 먼저 알아보고 한마디씩 축하한다"
+      },
+      {
         "id": "close_all",
         "name": "모두의 이름",
         "desc": "식구 여덟과 모두 친애가 됐다",
@@ -29366,6 +29931,17 @@
         "hidden": true,
         "hint": "아무것도 안 하는 것도 재주다",
         "when": "joined >= 2 and (not a_in or a_did == \"휴식\") and (not b_in or b_did == \"휴식\") and (not c_in or c_did == \"휴식\") and (not d_in or d_did == \"휴식\") and (not e_in or e_did == \"휴식\") and (not f_in or f_did == \"휴식\") and (not g_in or g_did == \"휴식\") and (not h_in or h_did == \"휴식\") and (not i_in or i_did == \"휴식\") and (not j_in or j_did == \"휴식\") and (not k_in or k_did == \"휴식\") and (not l_in or l_did == \"휴식\") and (not m_in or m_did == \"휴식\")"
+      },
+      {
+        "id": "two_rings",
+        "name": "두 번째 반지",
+        "desc": "두 사람과 서약했다",
+        "icon": "💍",
+        "tier": "silver",
+        "group": "숨은 것",
+        "hidden": true,
+        "hint": "반지는 하나만 팔지 않는다",
+        "when": "vow_n >= 2 and not vow_new"
       },
       {
         "id": "own_feet",
@@ -30036,6 +30612,109 @@
         }
       },
       {
+        "id": "vow_cert",
+        "look": "cert",
+        "after": [
+          "vow_go"
+        ],
+        "title": "서약 증서",
+        "sub": "{year}년 {month}월 {dom}일 · {vow_at}",
+        "text": "섹터 7 정제소의 매니저와",
+        "amount": "{vow_on}",
+        "more": "두 사람은 오늘 반지를 나누고, 좋은 날에도 고된 날에도 서로의 곁에 있기로 서약한다.",
+        "sign": "증인 · 정제소 식구 일동",
+        "seal": "서약",
+        "stamp": [
+          {
+            "text": "서약"
+          }
+        ],
+        "photo": {
+          "bg": "{vow_bg}",
+          "note": "반지를 나눈 날",
+          "people": [
+            {
+              "img": "azki.nude.smile.3",
+              "x": 50,
+              "y": 19.2,
+              "when": "vow_on == \"아즈키\""
+            },
+            {
+              "img": "kanata.nude.smile.3",
+              "x": 52.3,
+              "y": 22.9,
+              "when": "vow_on == \"카나타\""
+            },
+            {
+              "img": "aqua.nude.smile.3",
+              "x": 49.2,
+              "y": 21,
+              "when": "vow_on == \"아쿠아\""
+            },
+            {
+              "img": "kangel.nude.smile.3",
+              "x": 50,
+              "y": 24.6,
+              "when": "vow_on == \"초텐쨩\""
+            },
+            {
+              "img": "syuen.nude.smile.3",
+              "x": 51.5,
+              "y": 22.9,
+              "when": "vow_on == \"슈엔\""
+            },
+            {
+              "img": "furina.nude.smile.3",
+              "x": 51.5,
+              "y": 22.9,
+              "when": "vow_on == \"푸리나\""
+            },
+            {
+              "img": "firefly.nude.smile.3",
+              "x": 49.7,
+              "y": 20.8,
+              "when": "vow_on == \"반디\""
+            },
+            {
+              "img": "camellya.nude.smile.3",
+              "x": 53.2,
+              "y": 23.7,
+              "when": "vow_on == \"카멜리아\""
+            },
+            {
+              "img": "noel.nude.smile.3",
+              "x": 50,
+              "y": 21,
+              "when": "vow_on == \"노엘\""
+            },
+            {
+              "img": "riamu.nude.smile.3",
+              "x": 50,
+              "y": 21,
+              "when": "vow_on == \"리아무\""
+            },
+            {
+              "img": "iono.nude.smile.3",
+              "x": 50,
+              "y": 21,
+              "when": "vow_on == \"모야모\""
+            },
+            {
+              "img": "arona.nude.smile.3",
+              "x": 50,
+              "y": 21,
+              "when": "vow_on == \"아로나\""
+            },
+            {
+              "img": "chie.nude.smile.3",
+              "x": 50,
+              "y": 21,
+              "when": "vow_on == \"치에\""
+            }
+          ]
+        }
+      },
+      {
         "id": "morning",
         "look": "day",
         "when": "day_id != \"\"",
@@ -30431,6 +31110,18 @@
           "tone": "ok"
         },
         {
+          "when": "vow_full != \"\" and it_ring > 0 and vow_on == \"\"",
+          "text": "💍 반지가 있다 — {vow_full}에게 건넬 수 있다",
+          "tab": "vow",
+          "tone": "ok"
+        },
+        {
+          "when": "weekday == \"일\" and vow_full != \"\" and it_ring + way_ring == 0",
+          "text": "💍 {vow_full} — 상애의 마음이 가득 찼다. 반지를 건네면 서약한다",
+          "tab": "vow",
+          "tone": "ok"
+        },
+        {
           "when": "pledge != \"\" and date_day == \"\"",
           "text": "🤙 {pledge:과/와} 약속한 나들이 — {pledge_left}일 남았다",
           "tab": "trip",
@@ -30772,6 +31463,116 @@
         "panel": "bonds",
         "badge": "tie_n",
         "sub": "{bond_ready != \"\" ? bond_ready + \" — 할 이야기가 있다\" : \"식구마다의 사이\"}"
+      },
+      {
+        "id": "vow",
+        "under": "bonds",
+        "label": "서약",
+        "icon": "💍",
+        "view": "board",
+        "badge": "vow_full != \"\" and it_ring > 0 and vow_on == \"\" ? 1 : 0",
+        "note": "상애의 마음을 다시 가득 채운 사람에게 반지를 건네면 서약한다. 한 사람에 반지 하나. 서약한 사람은 만드는 일을 맡은 날 상급 확률이 4%p 오르고, 서약한 날 밤에는 방문을 두드린다. 둘이서 나들이하는 중에 건네면 그곳이 서약의 자리가 된다.",
+        "slots": [
+          {
+            "var": "vow_who",
+            "label": "반지를 건넬 사람",
+            "keep": true,
+            "bad": "vow_who != \"비움\" and vow_block != \"\"",
+            "say": "{vow_who == \"비움\" ? (vow_full != \"\" ? \"마음이 가득 찬 사람 · \" + vow_full : \"상애를 가득 채운 사람에게\") : (vow_block != \"\" ? vow_block : \"마음이 가득 찼다\")}",
+            "choices": {
+              "아즈키": {
+                "note": "상애 · 친밀도 {a_int} / 100{a_int >= 100 ? \" · 💗 마음이 가득 찼다\" : \"\"}",
+                "when": "(a_in and a_bond >= 4 and not a_vow)",
+                "lock": "{not a_in ? \"아직 없는 식구\" : (a_vow ? \"💍 반지를 나눈 사이\" : \"상애부터 — 지금은 \" + bond_a)}"
+              },
+              "카나타": {
+                "note": "상애 · 친밀도 {b_int} / 100{b_int >= 100 ? \" · 💗 마음이 가득 찼다\" : \"\"}",
+                "when": "(b_in and b_bond >= 4 and not b_vow)",
+                "lock": "{not b_in ? \"아직 없는 식구\" : (b_vow ? \"💍 반지를 나눈 사이\" : \"상애부터 — 지금은 \" + bond_b)}"
+              },
+              "아쿠아": {
+                "note": "상애 · 친밀도 {c_int} / 100{c_int >= 100 ? \" · 💗 마음이 가득 찼다\" : \"\"}",
+                "when": "(c_in and c_bond >= 4 and not c_vow)",
+                "lock": "{not c_in ? \"아직 없는 식구\" : (c_vow ? \"💍 반지를 나눈 사이\" : \"상애부터 — 지금은 \" + bond_c)}"
+              },
+              "초텐쨩": {
+                "note": "상애 · 친밀도 {d_int} / 100{d_int >= 100 ? \" · 💗 마음이 가득 찼다\" : \"\"}",
+                "when": "(d_in and d_bond >= 4 and not d_vow)",
+                "lock": "{not d_in ? \"아직 없는 식구\" : (d_vow ? \"💍 반지를 나눈 사이\" : \"상애부터 — 지금은 \" + bond_d)}"
+              },
+              "슈엔": {
+                "note": "상애 · 친밀도 {e_int} / 100{e_int >= 100 ? \" · 💗 마음이 가득 찼다\" : \"\"}",
+                "when": "(e_in and e_bond >= 4 and not e_vow)",
+                "lock": "{not e_in ? \"아직 없는 식구\" : (e_vow ? \"💍 반지를 나눈 사이\" : \"상애부터 — 지금은 \" + bond_e)}"
+              },
+              "푸리나": {
+                "note": "상애 · 친밀도 {f_int} / 100{f_int >= 100 ? \" · 💗 마음이 가득 찼다\" : \"\"}",
+                "when": "(f_in and f_bond >= 4 and not f_vow)",
+                "lock": "{not f_in ? \"아직 없는 식구\" : (f_vow ? \"💍 반지를 나눈 사이\" : \"상애부터 — 지금은 \" + bond_f)}"
+              },
+              "반디": {
+                "note": "상애 · 친밀도 {g_int} / 100{g_int >= 100 ? \" · 💗 마음이 가득 찼다\" : \"\"}",
+                "when": "(g_in and g_bond >= 4 and not g_vow)",
+                "lock": "{not g_in ? \"아직 없는 식구\" : (g_vow ? \"💍 반지를 나눈 사이\" : \"상애부터 — 지금은 \" + bond_g)}"
+              },
+              "카멜리아": {
+                "note": "상애 · 친밀도 {h_int} / 100{h_int >= 100 ? \" · 💗 마음이 가득 찼다\" : \"\"}",
+                "when": "(h_in and h_bond >= 4 and not h_vow)",
+                "lock": "{not h_in ? \"아직 없는 식구\" : (h_vow ? \"💍 반지를 나눈 사이\" : \"상애부터 — 지금은 \" + bond_h)}"
+              },
+              "노엘": {
+                "note": "상애 · 친밀도 {i_int} / 100{i_int >= 100 ? \" · 💗 마음이 가득 찼다\" : \"\"}",
+                "when": "(i_in and i_bond >= 4 and not i_vow)",
+                "lock": "{not i_in ? \"아직 없는 식구\" : (i_vow ? \"💍 반지를 나눈 사이\" : \"상애부터 — 지금은 \" + bond_i)}"
+              },
+              "리아무": {
+                "note": "상애 · 친밀도 {j_int} / 100{j_int >= 100 ? \" · 💗 마음이 가득 찼다\" : \"\"}",
+                "when": "(j_in and j_bond >= 4 and not j_vow)",
+                "lock": "{not j_in ? \"아직 없는 식구\" : (j_vow ? \"💍 반지를 나눈 사이\" : \"상애부터 — 지금은 \" + bond_j)}"
+              },
+              "모야모": {
+                "note": "상애 · 친밀도 {k_int} / 100{k_int >= 100 ? \" · 💗 마음이 가득 찼다\" : \"\"}",
+                "when": "(k_in and k_bond >= 4 and not k_vow)",
+                "lock": "{not k_in ? \"아직 없는 식구\" : (k_vow ? \"💍 반지를 나눈 사이\" : \"상애부터 — 지금은 \" + bond_k)}"
+              },
+              "아로나": {
+                "note": "상애 · 친밀도 {l_int} / 100{l_int >= 100 ? \" · 💗 마음이 가득 찼다\" : \"\"}",
+                "when": "(l_in and l_bond >= 4 and not l_vow)",
+                "lock": "{not l_in ? \"아직 없는 식구\" : (l_vow ? \"💍 반지를 나눈 사이\" : \"상애부터 — 지금은 \" + bond_l)}"
+              },
+              "치에": {
+                "note": "상애 · 친밀도 {m_int} / 100{m_int >= 100 ? \" · 💗 마음이 가득 찼다\" : \"\"}",
+                "when": "(m_in and m_bond >= 4 and not m_vow)",
+                "lock": "{not m_in ? \"아직 없는 식구\" : (m_vow ? \"💍 반지를 나눈 사이\" : \"상애부터 — 지금은 \" + bond_m)}"
+              }
+            }
+          }
+        ],
+        "items": [
+          {
+            "var": "way_ring",
+            "label": "서약 반지",
+            "icon": "💍",
+            "cost": 1500,
+            "max": 2,
+            "button": "맞추기",
+            "tally": "wk_gift",
+            "requires": "vow_cand > it_ring + way_ring and it_ring + way_ring < 2",
+            "requiresLabel": "상애가 된 식구 한 사람에 하나씩만 맞춘다",
+            "note": "치수를 적어 주문한다. 이튿날 아침 택배로 온다{it_ring > 0 ? \" · 가진 것 \" + it_ring + \"개\" : \"\"}{way_ring > 0 ? \" · 오는 중 \" + way_ring + \"개\" : \"\"}"
+          }
+        ],
+        "actions": [
+          "vow_go"
+        ],
+        "actionInfo": {
+          "vow_go": {
+            "title": "💍 {vow_who == \"비움\" ? \"반지 건네기\" : vow_who + \"에게\"}",
+            "button": "반지 건네기",
+            "note": "{vow_why != \"\" ? vow_why : \"다음 입력에 반지를 건넨다 — \" + location + \"에서. 건넨 반지는 물릴 수 없다\"}"
+          }
+        },
+        "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><h4>💍 반지를 나눈 사이</h4><b class=\"sct-led {vow_n > 0 ? \"sct-c-warn\" : \"sct-c-dim\"}\">{vow_n > 0 ? vow_names : \"아직 없다\"}</b><p>서약한 날은 달력에 적힌다. 100일째와 해마다 돌아오는 그날 밤에는 그 사람의 기분이 6 오른다.</p></div></div>"
       },
       {
         "id": "letters",
@@ -35530,6 +36331,396 @@
         "perks": [
           "저녁에 휴게실에서 파티",
           "오늘 건네는 물건은 효과가 두 배"
+        ]
+      },
+      {
+        "id": "vow_a",
+        "icon": "💍",
+        "label": "아즈키 서약 기념일",
+        "called": "아즈키와 서약한 날",
+        "kind": "small",
+        "on": "a_vday",
+        "first": "아즈키와 서약",
+        "when": "a_in and a_vow",
+        "note": "반지를 나눈 지 {n}년",
+        "tell": "아즈키와 반지를 나눈 지 {n}년째 되는 날이다",
+        "perks": [
+          "그날 밤 아즈키 기분 +6"
+        ]
+      },
+      {
+        "id": "v100_a",
+        "icon": "💍",
+        "label": "아즈키 서약 100일",
+        "called": "아즈키와 서약한 지 100일",
+        "kind": "small",
+        "on": "a_vday",
+        "plus": 100,
+        "when": "a_in and a_vow",
+        "note": "반지를 나눈 지 100일",
+        "tell": "아즈키와 반지를 나눈 지 100일이다",
+        "perks": [
+          "그날 밤 아즈키 기분 +6"
+        ]
+      },
+      {
+        "id": "vow_b",
+        "icon": "💍",
+        "label": "카나타 서약 기념일",
+        "called": "카나타와 서약한 날",
+        "kind": "small",
+        "on": "b_vday",
+        "first": "카나타와 서약",
+        "when": "b_in and b_vow",
+        "note": "반지를 나눈 지 {n}년",
+        "tell": "카나타와 반지를 나눈 지 {n}년째 되는 날이다",
+        "perks": [
+          "그날 밤 카나타 기분 +6"
+        ]
+      },
+      {
+        "id": "v100_b",
+        "icon": "💍",
+        "label": "카나타 서약 100일",
+        "called": "카나타와 서약한 지 100일",
+        "kind": "small",
+        "on": "b_vday",
+        "plus": 100,
+        "when": "b_in and b_vow",
+        "note": "반지를 나눈 지 100일",
+        "tell": "카나타와 반지를 나눈 지 100일이다",
+        "perks": [
+          "그날 밤 카나타 기분 +6"
+        ]
+      },
+      {
+        "id": "vow_c",
+        "icon": "💍",
+        "label": "아쿠아 서약 기념일",
+        "called": "아쿠아와 서약한 날",
+        "kind": "small",
+        "on": "c_vday",
+        "first": "아쿠아와 서약",
+        "when": "c_in and c_vow",
+        "note": "반지를 나눈 지 {n}년",
+        "tell": "아쿠아와 반지를 나눈 지 {n}년째 되는 날이다",
+        "perks": [
+          "그날 밤 아쿠아 기분 +6"
+        ]
+      },
+      {
+        "id": "v100_c",
+        "icon": "💍",
+        "label": "아쿠아 서약 100일",
+        "called": "아쿠아와 서약한 지 100일",
+        "kind": "small",
+        "on": "c_vday",
+        "plus": 100,
+        "when": "c_in and c_vow",
+        "note": "반지를 나눈 지 100일",
+        "tell": "아쿠아와 반지를 나눈 지 100일이다",
+        "perks": [
+          "그날 밤 아쿠아 기분 +6"
+        ]
+      },
+      {
+        "id": "vow_d",
+        "icon": "💍",
+        "label": "초텐쨩 서약 기념일",
+        "called": "초텐쨩과 서약한 날",
+        "kind": "small",
+        "on": "d_vday",
+        "first": "초텐쨩과 서약",
+        "when": "d_in and d_vow",
+        "note": "반지를 나눈 지 {n}년",
+        "tell": "초텐쨩과 반지를 나눈 지 {n}년째 되는 날이다",
+        "perks": [
+          "그날 밤 초텐쨩 기분 +6"
+        ]
+      },
+      {
+        "id": "v100_d",
+        "icon": "💍",
+        "label": "초텐쨩 서약 100일",
+        "called": "초텐쨩과 서약한 지 100일",
+        "kind": "small",
+        "on": "d_vday",
+        "plus": 100,
+        "when": "d_in and d_vow",
+        "note": "반지를 나눈 지 100일",
+        "tell": "초텐쨩과 반지를 나눈 지 100일이다",
+        "perks": [
+          "그날 밤 초텐쨩 기분 +6"
+        ]
+      },
+      {
+        "id": "vow_e",
+        "icon": "💍",
+        "label": "슈엔 서약 기념일",
+        "called": "슈엔과 서약한 날",
+        "kind": "small",
+        "on": "e_vday",
+        "first": "슈엔과 서약",
+        "when": "e_in and e_vow",
+        "note": "반지를 나눈 지 {n}년",
+        "tell": "슈엔과 반지를 나눈 지 {n}년째 되는 날이다",
+        "perks": [
+          "그날 밤 슈엔 기분 +6"
+        ]
+      },
+      {
+        "id": "v100_e",
+        "icon": "💍",
+        "label": "슈엔 서약 100일",
+        "called": "슈엔과 서약한 지 100일",
+        "kind": "small",
+        "on": "e_vday",
+        "plus": 100,
+        "when": "e_in and e_vow",
+        "note": "반지를 나눈 지 100일",
+        "tell": "슈엔과 반지를 나눈 지 100일이다",
+        "perks": [
+          "그날 밤 슈엔 기분 +6"
+        ]
+      },
+      {
+        "id": "vow_f",
+        "icon": "💍",
+        "label": "푸리나 서약 기념일",
+        "called": "푸리나와 서약한 날",
+        "kind": "small",
+        "on": "f_vday",
+        "first": "푸리나와 서약",
+        "when": "f_in and f_vow",
+        "note": "반지를 나눈 지 {n}년",
+        "tell": "푸리나와 반지를 나눈 지 {n}년째 되는 날이다",
+        "perks": [
+          "그날 밤 푸리나 기분 +6"
+        ]
+      },
+      {
+        "id": "v100_f",
+        "icon": "💍",
+        "label": "푸리나 서약 100일",
+        "called": "푸리나와 서약한 지 100일",
+        "kind": "small",
+        "on": "f_vday",
+        "plus": 100,
+        "when": "f_in and f_vow",
+        "note": "반지를 나눈 지 100일",
+        "tell": "푸리나와 반지를 나눈 지 100일이다",
+        "perks": [
+          "그날 밤 푸리나 기분 +6"
+        ]
+      },
+      {
+        "id": "vow_g",
+        "icon": "💍",
+        "label": "반디 서약 기념일",
+        "called": "반디와 서약한 날",
+        "kind": "small",
+        "on": "g_vday",
+        "first": "반디와 서약",
+        "when": "g_in and g_vow",
+        "note": "반지를 나눈 지 {n}년",
+        "tell": "반디와 반지를 나눈 지 {n}년째 되는 날이다",
+        "perks": [
+          "그날 밤 반디 기분 +6"
+        ]
+      },
+      {
+        "id": "v100_g",
+        "icon": "💍",
+        "label": "반디 서약 100일",
+        "called": "반디와 서약한 지 100일",
+        "kind": "small",
+        "on": "g_vday",
+        "plus": 100,
+        "when": "g_in and g_vow",
+        "note": "반지를 나눈 지 100일",
+        "tell": "반디와 반지를 나눈 지 100일이다",
+        "perks": [
+          "그날 밤 반디 기분 +6"
+        ]
+      },
+      {
+        "id": "vow_h",
+        "icon": "💍",
+        "label": "카멜리아 서약 기념일",
+        "called": "카멜리아와 서약한 날",
+        "kind": "small",
+        "on": "h_vday",
+        "first": "카멜리아와 서약",
+        "when": "h_in and h_vow",
+        "note": "반지를 나눈 지 {n}년",
+        "tell": "카멜리아와 반지를 나눈 지 {n}년째 되는 날이다",
+        "perks": [
+          "그날 밤 카멜리아 기분 +6"
+        ]
+      },
+      {
+        "id": "v100_h",
+        "icon": "💍",
+        "label": "카멜리아 서약 100일",
+        "called": "카멜리아와 서약한 지 100일",
+        "kind": "small",
+        "on": "h_vday",
+        "plus": 100,
+        "when": "h_in and h_vow",
+        "note": "반지를 나눈 지 100일",
+        "tell": "카멜리아와 반지를 나눈 지 100일이다",
+        "perks": [
+          "그날 밤 카멜리아 기분 +6"
+        ]
+      },
+      {
+        "id": "vow_i",
+        "icon": "💍",
+        "label": "노엘 서약 기념일",
+        "called": "노엘과 서약한 날",
+        "kind": "small",
+        "on": "i_vday",
+        "first": "노엘과 서약",
+        "when": "i_in and i_vow",
+        "note": "반지를 나눈 지 {n}년",
+        "tell": "노엘과 반지를 나눈 지 {n}년째 되는 날이다",
+        "perks": [
+          "그날 밤 노엘 기분 +6"
+        ]
+      },
+      {
+        "id": "v100_i",
+        "icon": "💍",
+        "label": "노엘 서약 100일",
+        "called": "노엘과 서약한 지 100일",
+        "kind": "small",
+        "on": "i_vday",
+        "plus": 100,
+        "when": "i_in and i_vow",
+        "note": "반지를 나눈 지 100일",
+        "tell": "노엘과 반지를 나눈 지 100일이다",
+        "perks": [
+          "그날 밤 노엘 기분 +6"
+        ]
+      },
+      {
+        "id": "vow_j",
+        "icon": "💍",
+        "label": "리아무 서약 기념일",
+        "called": "리아무와 서약한 날",
+        "kind": "small",
+        "on": "j_vday",
+        "first": "리아무와 서약",
+        "when": "j_in and j_vow",
+        "note": "반지를 나눈 지 {n}년",
+        "tell": "리아무와 반지를 나눈 지 {n}년째 되는 날이다",
+        "perks": [
+          "그날 밤 리아무 기분 +6"
+        ]
+      },
+      {
+        "id": "v100_j",
+        "icon": "💍",
+        "label": "리아무 서약 100일",
+        "called": "리아무와 서약한 지 100일",
+        "kind": "small",
+        "on": "j_vday",
+        "plus": 100,
+        "when": "j_in and j_vow",
+        "note": "반지를 나눈 지 100일",
+        "tell": "리아무와 반지를 나눈 지 100일이다",
+        "perks": [
+          "그날 밤 리아무 기분 +6"
+        ]
+      },
+      {
+        "id": "vow_k",
+        "icon": "💍",
+        "label": "모야모 서약 기념일",
+        "called": "모야모와 서약한 날",
+        "kind": "small",
+        "on": "k_vday",
+        "first": "모야모와 서약",
+        "when": "k_in and k_vow",
+        "note": "반지를 나눈 지 {n}년",
+        "tell": "모야모와 반지를 나눈 지 {n}년째 되는 날이다",
+        "perks": [
+          "그날 밤 모야모 기분 +6"
+        ]
+      },
+      {
+        "id": "v100_k",
+        "icon": "💍",
+        "label": "모야모 서약 100일",
+        "called": "모야모와 서약한 지 100일",
+        "kind": "small",
+        "on": "k_vday",
+        "plus": 100,
+        "when": "k_in and k_vow",
+        "note": "반지를 나눈 지 100일",
+        "tell": "모야모와 반지를 나눈 지 100일이다",
+        "perks": [
+          "그날 밤 모야모 기분 +6"
+        ]
+      },
+      {
+        "id": "vow_l",
+        "icon": "💍",
+        "label": "아로나 서약 기념일",
+        "called": "아로나와 서약한 날",
+        "kind": "small",
+        "on": "l_vday",
+        "first": "아로나와 서약",
+        "when": "l_in and l_vow",
+        "note": "반지를 나눈 지 {n}년",
+        "tell": "아로나와 반지를 나눈 지 {n}년째 되는 날이다",
+        "perks": [
+          "그날 밤 아로나 기분 +6"
+        ]
+      },
+      {
+        "id": "v100_l",
+        "icon": "💍",
+        "label": "아로나 서약 100일",
+        "called": "아로나와 서약한 지 100일",
+        "kind": "small",
+        "on": "l_vday",
+        "plus": 100,
+        "when": "l_in and l_vow",
+        "note": "반지를 나눈 지 100일",
+        "tell": "아로나와 반지를 나눈 지 100일이다",
+        "perks": [
+          "그날 밤 아로나 기분 +6"
+        ]
+      },
+      {
+        "id": "vow_m",
+        "icon": "💍",
+        "label": "치에 서약 기념일",
+        "called": "치에와 서약한 날",
+        "kind": "small",
+        "on": "m_vday",
+        "first": "치에와 서약",
+        "when": "m_in and m_vow",
+        "note": "반지를 나눈 지 {n}년",
+        "tell": "치에와 반지를 나눈 지 {n}년째 되는 날이다",
+        "perks": [
+          "그날 밤 치에 기분 +6"
+        ]
+      },
+      {
+        "id": "v100_m",
+        "icon": "💍",
+        "label": "치에 서약 100일",
+        "called": "치에와 서약한 지 100일",
+        "kind": "small",
+        "on": "m_vday",
+        "plus": 100,
+        "when": "m_in and m_vow",
+        "note": "반지를 나눈 지 100일",
+        "tell": "치에와 반지를 나눈 지 100일이다",
+        "perks": [
+          "그날 밤 치에 기분 +6"
         ]
       },
       {
@@ -44232,6 +45423,16 @@
         ]
       },
       {
+        "id": "vow_seen",
+        "when": "vow_new",
+        "effects": [
+          {
+            "set": "vow_new",
+            "expr": "false"
+          }
+        ]
+      },
+      {
         "id": "duel_wish",
         "timeout": 3,
         "when": "duel_won != \"\" and duel_won != \"비김\"",
@@ -44858,6 +46059,16 @@
       "id": "morn_with",
       "when": "morn_with != \"\"",
       "text": "[같이 맞은 아침] 어젯밤 찾아온 사람이 아직 곁에 있다. {(morn_with == \"아즈키\" ? \"아즈키가 먼저 깨어 장부 대신 매니저의 잠든 얼굴을 보고 있다. 들키자 첫 일정은 삼십 분 뒤로 미뤘다고 말한다.\" : (morn_with == \"카나타\" ? \"카나타가 이불을 둘둘 말고 콧노래를 부르다 들킨다. 일어나자마자 오늘 할 일을 다 말해 버리고 스스로 웃는다.\" : (morn_with == \"아쿠아\" ? \"아쿠아가 매니저의 팔을 베고 아직 잔다. 깨우면 오 분만을 세 번 말하고, 아침은 꼭 같이 먹어야 한다고 우긴다.\" : (morn_with == \"초텐쨩\" ? \"초텐쨩이 이불 속에서 오늘은 둘 다 쉬자고 흥정한다. 안 되는 줄 알면서도 조금만 더 있자며 소매를 쥔다.\" : (morn_with == \"슈엔\" ? \"슈엔이 먼저 일어나 이불을 반듯이 덮어 주고 있다. 눈이 마주치자 늦잠이라고 쏘아붙이면서도 손은 안 뗀다.\" : (morn_with == \"푸리나\" ? \"푸리나가 머리가 엉망인 채 이불을 망토처럼 두른다. 거창한 아침 인사를 하려다 하품에 지고 그냥 잘 잤느냐고 묻는다.\" : (morn_with == \"반디\" ? \"반디가 커튼을 조금만 열고 빛이 드는 자리를 같이 본다. 평범한 아침이라서 기쁘다고 작게 말한다.\" : (morn_with == \"카멜리아\" ? \"카멜리아가 매니저의 어깨에 턱을 괴고 먼저 깨어 있다. 일어나는 건 마음대로지만 보내 줄지는 제 마음이라고 한다.\" : (morn_with == \"노엘\" ? \"노엘은 누가 먼저 일어났나 한참 따지다가 살그머니 이불 끝을 다시 끌어당긴다.\" : (morn_with == \"리아무\" ? \"리아무는 눈 뜨자마자 태블릿을 더듬다가 바로 옆을 보고는 알림을 꺼 둔다.\" : (morn_with == \"모야모\" ? \"모야모가 입 모양만으로 요란한 아침 인사를 마치고 평범한 목소리로 잘 잤느냐고 묻는다.\" : (morn_with == \"아로나\" ? \"아로나는 눈을 감은 채 아침 보고를 시작하다가 딸기우유 이야기가 나오자 눈을 번쩍 뜬다.\" : (morn_with == \"치에\" ? \"치에는 햇빛이 드는 쪽으로 이불을 가지런히 펴다가 조금 더 누워 있어도 좋겠다며 웃는다.\" : \"\")))))))))))))} 아침 장면은 그 방에서 시작한다."
+    },
+    {
+      "id": "vowing",
+      "when": "vow_on != \"\"",
+      "text": "{vow_new ? (vow_on == \"아즈키\" ? \"[서약의 자리] 매니저가 아즈키에게 서약 반지를 건넨다 — 앞으로의 날을 곁에서 함께 보내자는 약속이다. 아즈키는 상자를 두 손으로 받고도 한참 뚜껑을 열지 못한다. 장부 맨 뒷장에 오늘 날짜를 적은 뒤에야 왼손을 내민다. 손끝이 떨린다. 반지는 아즈키의 왼손 약지에 끼워진다. 서약의 말은 유저가 정한다 — 매니저의 말과 속마음은 대신 쓰지 않는다. 다른 식구가 곁에 있었다면 둘만 남은 뒤의 일이다.\" : (vow_on == \"카나타\" ? \"[서약의 자리] 매니저가 카나타에게 서약 반지를 건넨다 — 앞으로의 날을 곁에서 함께 보내자는 약속이다. 카나타는 반지를 부술까 봐 손을 못 내밀고 주먹만 쥔다. 손가락에 끼워지는 동안 숨을 참고 있다가, 다 끼워지자 참았던 말이 한꺼번에 쏟아진다. 반지는 카나타의 왼손 약지에 끼워진다. 서약의 말은 유저가 정한다 — 매니저의 말과 속마음은 대신 쓰지 않는다. 다른 식구가 곁에 있었다면 둘만 남은 뒤의 일이다.\" : (vow_on == \"아쿠아\" ? \"[서약의 자리] 매니저가 아쿠아에게 서약 반지를 건넨다 — 앞으로의 날을 곁에서 함께 보내자는 약속이다. 아쿠아는 반지를 보자마자 울음을 터뜨린다. 진짜냐고 세 번을 묻고, 반지 낀 손을 불빛에 비춰 보다가 또 운다. 이번에는 웃으면서다. 반지는 아쿠아의 왼손 약지에 끼워진다. 서약의 말은 유저가 정한다 — 매니저의 말과 속마음은 대신 쓰지 않는다. 다른 식구가 곁에 있었다면 둘만 남은 뒤의 일이다.\" : (vow_on == \"초텐쨩\" ? \"[서약의 자리] 매니저가 초텐쨩에게 서약 반지를 건넨다 — 앞으로의 날을 곁에서 함께 보내자는 약속이다. 초텐쨩은 이거 방송에 나가도 되느냐고 농담부터 던진다. 웃음이 금세 멎고, 리본도 꾸밈도 없는 얼굴로 손을 내민 채 반지에서 눈을 못 뗀다. 반지는 초텐쨩의 왼손 약지에 끼워진다. 서약의 말은 유저가 정한다 — 매니저의 말과 속마음은 대신 쓰지 않는다. 다른 식구가 곁에 있었다면 둘만 남은 뒤의 일이다.\" : (vow_on == \"슈엔\" ? \"[서약의 자리] 매니저가 슈엔에게 서약 반지를 건넨다 — 앞으로의 날을 곁에서 함께 보내자는 약속이다. 슈엔은 치수가 맞기는 하냐며 트집부터 잡는다. 반지가 손가락에 꼭 맞자 말문이 막히고, 등을 돌린 채 귀까지 붉어져 한참을 서 있는다. 반지는 슈엔의 왼손 약지에 끼워진다. 서약의 말은 유저가 정한다 — 매니저의 말과 속마음은 대신 쓰지 않는다. 다른 식구가 곁에 있었다면 둘만 남은 뒤의 일이다.\" : (vow_on == \"푸리나\" ? \"[서약의 자리] 매니저가 푸리나에게 서약 반지를 건넨다 — 앞으로의 날을 곁에서 함께 보내자는 약속이다. 푸리나는 주연답게 받으려고 자세를 잡다가 첫마디에서 목이 멘다. 대본에 없는 장면이라며 웃으려다 그만두고, 반지 낀 손을 다른 손으로 감싼다. 반지는 푸리나의 왼손 약지에 끼워진다. 서약의 말은 유저가 정한다 — 매니저의 말과 속마음은 대신 쓰지 않는다. 다른 식구가 곁에 있었다면 둘만 남은 뒤의 일이다.\" : (vow_on == \"반디\" ? \"[서약의 자리] 매니저가 반디에게 서약 반지를 건넨다 — 앞으로의 날을 곁에서 함께 보내자는 약속이다. 반디는 반지를 한참 들여다보다가, 이건 정해진 것이 아니라 제가 고른 것이라고 또박또박 말한다. 그러고는 스스로 왼손을 내민다. 물러서지 않는 눈이다. 반지는 반디의 왼손 약지에 끼워진다. 서약의 말은 유저가 정한다 — 매니저의 말과 속마음은 대신 쓰지 않는다. 다른 식구가 곁에 있었다면 둘만 남은 뒤의 일이다.\" : (vow_on == \"카멜리아\" ? \"[서약의 자리] 매니저가 카멜리아에게 서약 반지를 건넨다 — 앞으로의 날을 곁에서 함께 보내자는 약속이다. 카멜리아는 반지를 볕에 비춰 보며 느긋하게 웃는다. 이제 정말 못 도망간다고 속삭이고, 제 머리의 검은 꽃 한 송이를 매니저의 옷깃에 꽂아 준다. 반지는 카멜리아의 왼손 약지에 끼워진다. 서약의 말은 유저가 정한다 — 매니저의 말과 속마음은 대신 쓰지 않는다. 다른 식구가 곁에 있었다면 둘만 남은 뒤의 일이다.\" : (vow_on == \"노엘\" ? \"[서약의 자리] 매니저가 노엘에게 서약 반지를 건넨다 — 앞으로의 날을 곁에서 함께 보내자는 약속이다. 노엘은 장난이면 지금 말하라며 세 번을 되묻는다. 장난이 아닌 것을 알고는 놀릴 말을 하나도 못 찾고, 반지 낀 손을 등 뒤로 감췄다 꺼냈다 한다. 반지는 노엘의 왼손 약지에 끼워진다. 서약의 말은 유저가 정한다 — 매니저의 말과 속마음은 대신 쓰지 않는다. 다른 식구가 곁에 있었다면 둘만 남은 뒤의 일이다.\" : (vow_on == \"리아무\" ? \"[서약의 자리] 매니저가 리아무에게 서약 반지를 건넨다 — 앞으로의 날을 곁에서 함께 보내자는 약속이다. 리아무는 이거 꿈이냐며 제 볼부터 꼬집는다. 극존칭이 튀어나오다 말고 말이 뚝 끊기고, 이번에는 취소하지 않겠다며 반지 낀 손을 꼭 쥔다. 반지는 리아무의 왼손 약지에 끼워진다. 서약의 말은 유저가 정한다 — 매니저의 말과 속마음은 대신 쓰지 않는다. 다른 식구가 곁에 있었다면 둘만 남은 뒤의 일이다.\" : (vow_on == \"모야모\" ? \"[서약의 자리] 매니저가 모야모에게 서약 반지를 건넨다 — 앞으로의 날을 곁에서 함께 보내자는 약속이다. 모야모는 준비해 둔 인사말을 하나도 못 꺼낸다. 니시시 하고 웃으려다 눈가가 젖고, 둘만 아는 신호를 반지 낀 손으로 아주 작게 다시 건넨다. 반지는 모야모의 왼손 약지에 끼워진다. 서약의 말은 유저가 정한다 — 매니저의 말과 속마음은 대신 쓰지 않는다. 다른 식구가 곁에 있었다면 둘만 남은 뒤의 일이다.\" : (vow_on == \"아로나\" ? \"[서약의 자리] 매니저가 아로나에게 서약 반지를 건넨다 — 앞으로의 날을 곁에서 함께 보내자는 약속이다. 아로나는 점검표에 없는 일이라며 허둥대다가 볼을 부풀린다. 그러고는 슈퍼 아로나가 평생 곁을 지키겠다고 보고하듯 또박또박 말하며 왼손을 내민다. 반지는 아로나의 왼손 약지에 끼워진다. 서약의 말은 유저가 정한다 — 매니저의 말과 속마음은 대신 쓰지 않는다. 다른 식구가 곁에 있었다면 둘만 남은 뒤의 일이다.\" : (vow_on == \"치에\" ? \"[서약의 자리] 매니저가 치에에게 서약 반지를 건넨다 — 앞으로의 날을 곁에서 함께 보내자는 약속이다. 치에는 반지를 받아 들고 치수를 재듯 손끝으로 한 바퀴 쓸어 본다. 꼭 맞는다고 작게 말하고, 고개를 든 얼굴이 숨기지 못하고 환하게 웃는다. 반지는 치에의 왼손 약지에 끼워진다. 서약의 말은 유저가 정한다 — 매니저의 말과 속마음은 대신 쓰지 않는다. 다른 식구가 곁에 있었다면 둘만 남은 뒤의 일이다.\" : \"\"))))))))))))) : (vow_on == \"아즈키\" ? \"[서약한 날] 오늘 매니저와 아즈키가 반지를 나누고 서약했다. 아즈키의 왼손 약지에 그 반지가 있다. 아직 그날이다.\" : (vow_on == \"카나타\" ? \"[서약한 날] 오늘 매니저와 카나타가 반지를 나누고 서약했다. 카나타의 왼손 약지에 그 반지가 있다. 아직 그날이다.\" : (vow_on == \"아쿠아\" ? \"[서약한 날] 오늘 매니저와 아쿠아가 반지를 나누고 서약했다. 아쿠아의 왼손 약지에 그 반지가 있다. 아직 그날이다.\" : (vow_on == \"초텐쨩\" ? \"[서약한 날] 오늘 매니저와 초텐쨩이 반지를 나누고 서약했다. 초텐쨩의 왼손 약지에 그 반지가 있다. 아직 그날이다.\" : (vow_on == \"슈엔\" ? \"[서약한 날] 오늘 매니저와 슈엔이 반지를 나누고 서약했다. 슈엔의 왼손 약지에 그 반지가 있다. 아직 그날이다.\" : (vow_on == \"푸리나\" ? \"[서약한 날] 오늘 매니저와 푸리나가 반지를 나누고 서약했다. 푸리나의 왼손 약지에 그 반지가 있다. 아직 그날이다.\" : (vow_on == \"반디\" ? \"[서약한 날] 오늘 매니저와 반디가 반지를 나누고 서약했다. 반디의 왼손 약지에 그 반지가 있다. 아직 그날이다.\" : (vow_on == \"카멜리아\" ? \"[서약한 날] 오늘 매니저와 카멜리아가 반지를 나누고 서약했다. 카멜리아의 왼손 약지에 그 반지가 있다. 아직 그날이다.\" : (vow_on == \"노엘\" ? \"[서약한 날] 오늘 매니저와 노엘이 반지를 나누고 서약했다. 노엘의 왼손 약지에 그 반지가 있다. 아직 그날이다.\" : (vow_on == \"리아무\" ? \"[서약한 날] 오늘 매니저와 리아무가 반지를 나누고 서약했다. 리아무의 왼손 약지에 그 반지가 있다. 아직 그날이다.\" : (vow_on == \"모야모\" ? \"[서약한 날] 오늘 매니저와 모야모가 반지를 나누고 서약했다. 모야모의 왼손 약지에 그 반지가 있다. 아직 그날이다.\" : (vow_on == \"아로나\" ? \"[서약한 날] 오늘 매니저와 아로나가 반지를 나누고 서약했다. 아로나의 왼손 약지에 그 반지가 있다. 아직 그날이다.\" : (vow_on == \"치에\" ? \"[서약한 날] 오늘 매니저와 치에가 반지를 나누고 서약했다. 치에의 왼손 약지에 그 반지가 있다. 아직 그날이다.\" : \"\")))))))))))))}"
+    },
+    {
+      "id": "vowed",
+      "when": "vow_lines != \"\"",
+      "text": "[서약] 매니저와 반지를 나눈 사람이다 — 왼손 약지에 그 반지가 있다. 가끔 보이는 버릇(답마다 쓰지 않는다): {vow_lines}"
     },
     {
       "id": "partying",

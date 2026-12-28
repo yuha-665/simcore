@@ -53,8 +53,8 @@ const GO = {
 };
 const PLACE = ['', '최우수', '우수', '장려', '참가'];
 
-/** @param h { people, lead, int, Q1, SUN, square(광장이 열렸나 — 식), goods: { 품목: { v, val, unit } }, counts 달력 위의 셈에 더할 줄(weather.js) } */
-function buildDays({ people, int, Q1, SUN, square, goods, counts = [] }) {
+/** @param h { people, lead, int, Q1, SUN, square(광장이 열렸나 — 식), goods: { 품목: { v, val, unit } }, counts 달력 위의 셈에 더할 줄(weather.js), marks 더 적을 날(서약한 날 — vow.js) } */
+function buildDays({ people, int, Q1, SUN, square, goods, counts = [], marks = [] }) {
   const add = (v, n, hi) => `clamp(${v} + ${n}, 0, ${hi})`, day = (id) => `day_id == ${Q(id)}`;
   const all = (what, n) => people.map((p) => ({ set: `${p.id}_${what}`, expr: `${p.id}_in ? ${add(`${p.id}_${what}`, n, 100)} : ${p.id}_${what}` }));
   const KEY = '"" + year + day_id', once = (cond) => `(${cond}) and day_seen != ${KEY}`, seen = { set: 'day_seen', expr: KEY };
@@ -75,6 +75,7 @@ function buildDays({ people, int, Q1, SUN, square, goods, counts = [] }) {
         { id: `birth_${p.id}`, icon: '🎂', label: `${p.name} 생일`, called: `${p.name}의 생일`, kind: 'birthday', on: `${p.id}_birth`, first: `${p.name} 탄생`, when: `${p.id}_in`, note: '배양조에서 깨어난 날이 돌아왔다', tell: `${iga(p.name)} 배양조에서 깨어난 날이 돌아왔다`, perks: ['저녁에 휴게실에서 파티', '오늘 건네는 물건은 효과가 두 배'] },
         { id: `d100_${p.id}`, icon: '🎂', label: `${p.name} 100일`, called: `${iga(p.name)} 식구가 된 지 100일`, kind: 'birthday', on: `${p.id}_birth`, plus: 100, when: `${p.id}_in`, note: '식구가 된 지 100일', tell: `${iga(p.name)} 깨어나 정제소 식구가 된 지 100일이다`, perks: ['저녁에 휴게실에서 파티', '오늘 건네는 물건은 효과가 두 배'] },
       ]),
+      ...marks,
       { icon: '📈', label: '오늘 밤 시세가 바뀐다', weekday: '일', nth: -1, mini: true },
     ],
     counts: [

@@ -63,7 +63,7 @@ function buildPaper({ people, int, Q1, SUN, goods, icons, openAt, plant }) {
       '{paper_fest != "" ? "지난 토요일의 축제: " + paper_fest : ""}', '{paper_fest != "" and fair_place > 0 and has(paper_fest, "품평회") ? "품평회에 정제소가 낸 것: " + fair_say : ""}',
       '{paper_new != "" ? "정제소의 배양조에서 새 식구가 깨어났다: " + paper_new : ""}',
       '{lw_order > 0 ? "정제소가 지난주에 납품 주문을 제때 다 채웠다" : ""}',
-      '{cast_lw > 0 ? "정제소가 지난주에 저녁 방송을 " + cast_lw + "번 내보냈다. 마지막은 " + cast_mem : ""}',
+      '{cast_lw > 0 ? "정제소가 지난주에 저녁 방송을 " + cast_lw + "번 내보냈다. 마지막은 " + cast_mem + (subs >= 80 ? ". 구독자는 " + subs + "명이다" : "") : ""}',
       '{sale_left > 0 ? "복합상가에 새 가게가 문을 열어 며칠 동안 세일한다" : ""}', '{spark_on ? "발전 시설이 남는 전기를 이웃에 나눠 준다" : ""}', '{rumor_left > 0 and rumor_by > 0 ? "소형 우주항에 배가 내려 선원들이 술을 찾는다" : ""}',
       '{wx_head != "" ? "이번 주 날씨의 큰일: " + wx_head : ""}', '{wx_kind != "" and wx_sat != "" ? "요즘은 " + wx_kind + "철이다" : ""}',
       '{paper_day != "" ? "이번 주에 있는 날: " + paper_day + " " + (day_id != "" ? day_name : day_next) : ""}',

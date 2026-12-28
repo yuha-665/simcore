@@ -29,6 +29,9 @@ module.exports = {
   // 통째로 안 적으면 bond.js의 기본 글을 쓴다
   bond: { manner: ['', '', '', '', ''], scene: ['', '', '', ''], call: ['', '', '', ''] },
 
+  // 스스로 켜는 방송(live.js) — 한 주에 하루, 기분이 좋으면 제 방송을 켠다. shows 하고 싶은 것 둘(live.js의 SHOWS에 있는 이름, 심야 방송은 빼고), say 그날 아침에 보내는 톡 둘(shows와 같은 차례. 저녁 7시, ASMR이면 밤 10시). 통째로 안 적으면 live.js의 AIR_PLAIN을 쓴다
+  air: { shows: ['', ''], say: ['', ''] },
+
   // 데이트와 찾아오기(date.js) — love 가 보고 싶어 하는 곳(numbers.js date.cost에 있는 이름), date 둘이 다닐 때의 모습 한 줄, day 낮에 찾아오는 까닭 둘, night 밤에 방으로 오는 까닭 둘, morn 같이 맞는 아침. 무슨 일이 있는지만 — 매니저의 반응은 적지 않는다. 통째로 안 적으면 date.js의 PLAIN을 쓴다
   out: { love: '', date: '', day: ['', ''], night: ['', ''], morn: '' },
 

@@ -39,6 +39,7 @@ const TABLET = [
   ...Object.entries({ cheese: '#d9a520', butter: '#e8c65a', hcookie: '#b9772f', hbread: '#cf8b3e', brandy: '#8b2c3c', whisky: '#b05f16', soda: '#58b4ea', juice: '#e8743b', charcoal: '#4d4f5c', rocket: '#3fae9f' }).map(([k, c]) => `.sct .ct-jar .ct-${k}{--ct:${c}}`),
   '.sct .sct-view[data-sct-view="craft"] .sct-board{grid-template-columns:repeat(3,minmax(0,1fr))}', '@media (min-width:900px){.sct .sct-view[data-sct-view="craft"] .sct-picks{grid-template-columns:repeat(5,minmax(0,1fr))}}',
   '@media (max-width:640px){.sct .ct-row{gap:6px}.sct .ct-vat{flex-direction:column;gap:8px;padding:10px 6px;text-align:center}.sct .ct-jar{flex-basis:auto;width:58px;height:84px}.sct .ct-vat strong{font-size:15px}}',
+  '.sct .cs-hide{display:none}', '.sct .sct-view[data-sct-view="cast"] .sct-grid{order:2;margin-top:4px}',   // 방송 앱 — 방송 중에는 구독자 판을 접는다 · 보러 가는 단추를 고르는 칸(식구가 늘수록 길다) 위로
   '.sct .sk-off{display:none}',   // 숙련도 앱 — 아직 없는 식구의 판
   '.sct .bt-dots{flex-wrap:wrap;margin:12px 0 4px}', '.sct .bt-dots i.bt-none{display:none}', '.sct .bt-dots:not(:has(i:not(.bt-none))){display:none}', '.sct-bd .sct-dots~.sct-stats{margin-top:12px}', '.sct .sct-stat:has(small:empty){display:none}',
   // 🌤️ 일기예보 — 이레를 한 줄에, 더운 날은 붉게 추운 날은 푸르게

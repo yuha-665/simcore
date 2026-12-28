@@ -60,6 +60,8 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
     ['식구', 'gold', 'true_tie', '💞', '서로의 대답', '한 사람과 상애가 됐다', { have: most(people.map((p) => `(${p.id}_in ? ${p.id}_bond : 0)`)), need: '4', tell: '매니저와 한 사람이 서로의 마음을 확인했다. 말하지 않아도 식구들이 눈치챈다' }],
     // 서약 (rev 48) — vow.js. 건넨 그 답이 아니라 그 장면이 끝난 뒤에 이룬다(not vow_new) — 금 업적은 식구들이 알아채는 한 줄을 싣는데, 그것이 둘만의 자리에 끼어들면 안 된다
     ['식구', 'gold', 'vowed', '💍', '반지의 약속', '한 사람과 서약했다', { when: 'vow_n >= 1 and not vow_new', tell: '매니저가 한 사람에게 반지를 건네고 서약했다. 식구들이 반지를 먼저 알아보고 한마디씩 축하한다' }],
+    // 송년회 (rev 49) — yearend.js. 시상의 첫 답이 끝난 자리에서 이룬다
+    ['식구', 'silver', 'yearend', '🎊', '한 해의 끝', '식구들과 송년회를 치렀다', { when: 'ye_n >= 1 and not ye_new' }],
     ['식구', 'top', 'close_all', '👪', '모두의 이름', `식구 ${all}과 모두 친애가 됐다`, { have: sum(people.map((p) => `(${p.id}_in and ${p.id}_bond >= 2 ? 1 : 0)`)), need: String(FULL), tell: `식구 ${all}이 매니저에게 마음을 다 열었다` }],
     ['식구', 'gold', 'five_s', '🎖️', `${NUM[goods.length]} 개의 S`, '한 사람의 숙련도가 모두 S', { have: most(people.map((p) => `(${sum(goods.map((g) => `(${p.id}_lv_${g.v} == ${skillTop} ? 1 : 0)`))})`)), need: String(goods.length), tell: '한 사람이 정제소의 모든 일에 더 오를 데가 없는 솜씨를 갖췄다' }],
     ['식구', 'bronze', 'snacks', '🍮', '간식 담당', `간식을 챙겨 준 날이 ${SNACKS}일`, { count: any((p) => `${p.id}_treat > 0`), need: String(SNACKS) }],

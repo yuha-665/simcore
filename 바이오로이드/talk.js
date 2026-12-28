@@ -47,7 +47,7 @@ function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers, more = [] }) {
       }])),
       [BRAM]: {
         voice: '말이 짧고 무뚝뚝한 반말. 잡화점을 하며 픽업트럭을 모는 장사꾼이다. 술 이야기면 반색하고, 가끔 마을 소문을 한마디 흘린다.',
-        now: `정제소에 넣은 술 주문 — {${oneOf('order_good', bramGoods)} and order_left > 0 ? order_left + "병 남음, " + order_due : "지금은 없다"} · {price_when} 술값은 {liquor_adj > 0 ? "올랐다" : (liquor_adj < 0 ? "내렸다" : "평소와 같다")}`,
+        now: `정제소에 넣은 술 주문 — {${oneOf('order_good', bramGoods)} and order_left > 0 ? order_left + "병 남음, " + order_due : "지금은 없다"} · {price_when} 술값은 {liquor_adj > 0 ? "올랐다" : (liquor_adj < 0 ? "내렸다" : "평소와 같다")} · 정제소의 전 주인(매니저의 먼 친척) 이야기 — {story_told ? "오랜 친구였다고 매니저에게 다 털어놓은 뒤다. 물으면 짧게 답한다" : "물으면 다음에 하자며 얼버무린다"}`,
       },
     },
     rooms: [
@@ -59,7 +59,7 @@ function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers, more = [] }) {
     ],
     notices: [
       ...people.filter((p) => HELLO[p.id]).map((p) => ({ id: `${p.id}_hello`, room: p.id, when: 'true', text: HELLO[p.id] })),
-      { id: 'bram_hello', room: 'bram', when: 'true', text: '정제소 새 매니저지. 잡화점 브램이다. 술 남으면 딴 데 넘기지 말고 나한테 먼저 보여 줘.' },
+      { id: 'bram_hello', room: 'bram', when: 'true', text: '정제소 새 매니저지. 이번에도 안 올 줄 알았는데. 잡화점 브램이다. 술 남으면 딴 데 넘기지 말고 나한테 먼저 보여 줘.' },
       ...orders('coop', 'coop', coopGoods, { title: '{feast_name != "" ? "대목 주문" : "새 납품 주문"}', first: '"인수를 축하드립니다. " + order_good + " 소질로 배양을 맡기셨다기에 첫 주문은 " + order_good + "로 넣었습니다. "', order: '{feast_name != "" ? feast_name + "에 쓸 몫이라 웃돈이 두 배입니다. 시세가 내려도 평소 값은 쳐 드립니다. " : ""}다 채우시면 웃돈 {order_ask}cr를 드립니다.', dueTitle: '납품 마지막 날', due: '아직 남았습니다. 오늘 밤에 마감합니다.', doneTitle: '납품 확인', done: '{order_good} 주문을 모두 받았습니다. 웃돈까지 장부에 넣었습니다.' }),
       ...orders('bram', 'bram', bramGoods, { title: '{feast_name != "" ? "대목 술 주문" : "술 주문"}', first: '"술 소질로 배양을 맡겨 뒀다며. 그래서 첫 주문은 술이다. "', order: '{feast_name != "" ? feast_name + "에 풀 술이다. 웃돈은 두 배, 술값이 내려도 평소 값은 쳐 준다. " : ""}다 채우면 {order_ask}cr 더 얹어 준다.', dueTitle: '오늘까지다', due: '아직 안 왔어. 문 닫기 전에 보내.', doneTitle: '잘 받았다', done: '약속한 웃돈도 넣었다. 다음에도 부탁해.' }),
       ...more,

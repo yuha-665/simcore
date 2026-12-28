@@ -8,7 +8,7 @@ const src = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8');
 (0, eval)(src.slice(src.indexOf('const SimCore = (() => {'), src.indexOf('(async () => {')) + '\n;globalThis.__SC = SimCore;');
 const SC = globalThis.__SC, engine = SC.require('engine'), { SimSession } = SC.require('session'), { EPOCH_KEY } = SC.require('time');
 const { seededRng } = SC.require('rng'), { applyUpgrade } = SC.require('party'), assetsMod = SC.require('assets');
-const S = JSON.parse(fs.readFileSync(__P('바이오로이드-스키마.json'), 'utf8'));
+const T = require('./numbers'), S = JSON.parse(fs.readFileSync(__P('바이오로이드-스키마.json'), 'utf8'));
 const OUT = __P('점검세이브');
 
 const week = (days) => Object.fromEntries(days.flatMap(([w, t], i) => [[`fw_${i + 1}`, w], [`ft_${i + 1}`, t]]));
@@ -196,6 +196,11 @@ const CASES = [
   ...(S.gazette ? [{ file: '40-신문', day: 83, woke: true, paper: [{ back: 13, vars: { market: '우유 +3 · 연료 −1' } }, { back: 6, vars: { market: '우유 +3 · 연료 −1', town_life_old: 2, lw_order: 250, cast_lw: 2, cast_mem: '카나타의 노래 방송', paper_fest: '개척 기념일 · 정제소 식구도 다 같이 나왔다' } }],
     vars: { ...LIVING, ...NEWS, feed: 60, credits: 900, wk_start: 900, b_in: true, c_in: true, b_job: '꿀', c_job: '식수', a_mood: 70, b_mood: 70, c_mood: 45, order_good: '식수', order_left: 40, order_weeks: 2, interest_paid: true, weather: '맑음', temp: 24, town_nature: 2, town_leisure: 1, town_life: 3, town_industry: 1, town_nature_old: 2, town_leisure_old: 1, town_life_old: 3, town_industry_old: 1, paper_free: 1, cast_wk: 1, cast_mem: '아즈키의 게임 방송', ...week([['맑음', 25], ['맑음', 27], ['비', 22], ['비', 21], ['흐림', 23], ['맑음', 28], ['맑음', 29]]) },
     want: (go) => { const G = SC.require('gazette'), v = G.gazetteView(S, go.state), n = go.night(go.state), i = n.gazette.issues.at(-1), sub = go.inst(n, 'paper_join'), z = v.issue; return { ok: go.look(go.state, 'weekday') === '일' && z.no === 12 && z.lead.t === '의료센터 문이 열렸다' && z.photo.i === 'bg.medical_center.day.clear' && v.prev === 11 && v.fresh && i.no === 13 && i.wait === 1 && !n.vars.paper_free && n.vars.paper_on && sub.vars.credits === n.vars.credits && !!G.auxSpec(S, n), say: `${z.date} ${z.no}호 「${z.lead.t}」 · 앞 호 ${v.prev} · 하루 마감 → ${i.no}호가 원고를 기다린다` }; } }] : []),
+  // 물려받은 정제소(story.js) — 첫 답이 끝나면 막이 열리는 4월의 월요일 · 회사의 편지가 오는 8월의 화요일. story = { idx 지금 막, day 그 막이 열린 날 }
+  { file: '42-서랍-속-열쇠', day: 14, story: { idx: 0, day: 0 }, vars: { ...LIVING, ...NEWS, credits: 900, order_weeks: 2, weather: '맑음', temp: 17 },
+    want: (go) => { const n = go.reply(go.state); return { ok: go.look(go.state, 'scn_act') === 'heir' && go.look(n, 'scn_act') === 'key' && J2(n.meta.pendingNotifies).includes('다음 사람에게'), say: `첫 답 뒤에 「${go.look(n, 'scn_label')}」` }; } },
+  { file: '43-회사의-편지', day: 127, story: { idx: 4, day: 123 }, vars: { ...LIVING, ...STOCK, ...NEWS, feed: 60, credits: 2600, wk_start: 2600, order_weeks: 2, fame: 60, a_bond: 1, a_int: 60, weather: '맑음', temp: 27, upg_quarters: 1 },
+    want: (go) => { const c = go.reply(go.state).meta.pendingChoice, ev = S.rules.events.find((e) => e.id === 'story_letter'); return { ok: c?.id === ev.id && ev.choices.length === 3, say: `첫 답 뒤에 편지 — 고를 것 ${ev.choices.length}가지` }; } },
   // 통신판매 — 택배가 온 화요일 아침. 물건이 갈래마다 있어 바로 건네 볼 수 있고, 돈이 있어 더 살 수 있다
   { file: '13-통신판매', day: 15, vars: { ...LIVING, ...NEWS, credits: 900, feed: 2, a_mood: 48, a_cond: 45, it_pudding: 2, it_choco: 1, it_cake: 1, it_gel: 1, it_magazine: 1, parcel: '푸딩 2개 초콜릿 1개 케이크 1개 마사지 젤 1개 성인잡지 1개', gift_what: '푸딩', ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true, b_mood: 55, b_cond: 60 } : {}), weather: '맑음', temp: 20 },
     want: (go) => { const s = go.inst(go.state, 'give'), up = applyUpgrade(S, s, 'way_cake'); return { ok: s.vars.a_mood === 55 && s.vars.it_pudding === 1 && up.ok && up.changes.credits === 860, say: `아즈키에게 푸딩 → 기분 ${s.vars.a_mood} · 케이크 주문 → ${up.changes?.credits}cr` }; } },
@@ -210,13 +215,15 @@ const CASES = [
 const J2 = (x) => JSON.stringify(x || []);
 const known = new Set(S.vars.map((v) => v.id));
 const PAPERS = JSON.parse(fs.readFileSync(path.join(__dirname, '시험본문', '신문-본보기.json'), 'utf8'));
-function build({ day, hour = 7, vars, choice, woke, earned, born = {}, paper = [] }) {
+function build({ day, hour = 7, vars, choice, woke, earned, born = {}, paper = [], story }) {
   const st = engine.initState(S);
   st.meta.setupDone = true;
   const lost = Object.keys(vars).filter((k) => !known.has(k));
   if (lost.length) throw new Error(`봇에 없는 변수: ${lost.join(', ')}`);
   // 첫 화면은 지났고 이자 유예도 없는 판 — 점검은 규칙이 다 도는 자리에서
   Object.assign(st.vars, { begun: true, debt0: st.vars.debt, a_apt: '없음', a_birth: '2187-4-1', location: '숙소', feed: 10 }, vars);
+  // 뒷이야기 — 다른 것을 보는 세이브에 끼어들지 않게, 열쇠까지 나온 판으로 두고 다음 막은 두 주 뒤로 민다
+  const tale = story || (day + 1 >= T.story.key ? { idx: 1, day: day + 1 } : null); if (tale) Object.assign(st.vars, { scn_idx: tale.idx, scn_turns: 5, story_day: tale.day });
   if (woke) {   // 벌써 같이 지내던 식구 — 태어난 날을 고르게 나눠 적는다(4월 15일부터)
     const more = S.schedule.crew.map((c) => c.id).filter((id) => id !== 'a' && st.vars[`${id}_in`]), T0 = SC.require('time'), zero = st.vars[EPOCH_KEY];
     more.forEach((id, i) => { const c = T0.calendarOf(zero + Math.round(14 + (day - 21) * i / more.length) * 1440); st.vars[`${id}_birth`] = born[id] || `${c.y}-${c.m}-${c.d}`; });
@@ -253,6 +260,7 @@ class Mem { constructor() { this.m = new Map(); } async get(k) { return this.m.g
       state, look: (s, k) => engine.makeLookup(S, s.vars)(k),
       inst: (s, id) => { const r = engine.runInstant(S, s, id); if (!r.done) throw new Error(`${id} 못 함: ${r.blocked}`); return r.state; },
       night: (s) => { const o = engine.sendPhase(S, engine.toggleAction(S, s, 'sleep').state, { rng: seededRng('save', 9) }).state; delete o.meta.firedThisSend; return o; },
+      reply: (s) => engine.outputPhase(S, engine.sendPhase(S, s, { rng: seededRng('save', 2) }).state, {}, {}, { rng: seededRng('save', 3) }).state,
       pick: (s, i) => { const t = JSON.parse(JSON.stringify(s)); t.meta.pendingChoicePick = i; return engine.sendPhase(S, engine.toggleAction(S, t, 'sleep').state, { rng: seededRng('save', 1) }).state; },
     };
     let r; try { r = c.want(go); } catch (e) { r = { ok: false, say: e.message }; }

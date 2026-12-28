@@ -194,6 +194,10 @@ module.exports = {
   // 데이트(date.js) — from 단계부터(2 친애). int 친밀도(love 그 사람이 가 보고 싶어 하는 곳이면 더), mood 그날 밤 기분(다 같이 가는 나들이의 덤과 견줘 큰 쪽만), rain 비 오는 날 야외는 이만큼만, until 이 시각 전에 나선다, cost 둘이 쓰는 돈(1cr = 요즘 돈 1,000원)
   date: { from: 2, int: 5, mood: 8, love: { int: 3, mood: 4 }, rain: 0.5, until: 20,
     cost: { '언덕 전망대': 0, '호수 공원': 0, '숲속 산책로': 0, 강변: 0, 꽃밭: 20, 해변: 0, 캠핑장: 15, 온천: 24, '천문 관측소': 10, 놀이공원: 70, '마을 중심가': 20, 식당가: 50, 광장: 10, 복합상가: 40, '발전 시설': 0 } },
+  // 같이 일하기(work.js) — 하루 한 사람. from 시에 시작하고 until 시 전에 나선다. hi 그날 밤 그 사람의 상급 확률(%p), feed 농장 담당이면 사료
+  together: { from: 9, until: 17, hi: 5, feed: 1 },
+  // 물려받은 정제소(story.js) — 막이 열리는 날(4월 1일부터 며칠). key 4월 14일 · tab 5월 7일(첫 이자 이튿날, 이자를 못 내면 tabLate) · bram 6월 1일(이름이 안 알려지면 bramLate) · unsold 8월 1일. gap 막 사이 적어도 며칠, letter 마지막 막에서 편지까지
+  story: { key: 13, tab: 36, tabLate: 56, bram: 61, bramLate: 105, unsold: 122, gap: 14, letter: 4 },
   // 찾아오기(date.js) — 밤마다 다음 날 몫을 한 번 굴린다(백에 몇). dayFrom 낮은 친숙부터, nightFrom 밤은 연모부터(hour시에 방문을 두드린다), mornFrom 상애면 아침도 같이. int · mood 낮 · 밤에 오르는 친밀도와 기분
   // 하루에 여섯 입력쯤이면 낮은 예순 입력, 밤은 일흔다섯 입력에 한 번 — 일주일에 하나인 사건과 합쳐도 스무 입력에 한 번이 안 된다(유저 기준)
   visit: { day: 10, night: 8, dayFrom: 1, nightFrom: 3, mornFrom: 4, hour: 22, int: [2, 3], mood: [3, 5] },

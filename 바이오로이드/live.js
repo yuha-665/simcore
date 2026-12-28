@@ -29,7 +29,7 @@ const CAKE = ['다 같이 먹을 케이크', 120], GOAL_MOOD = 6;
 
 const info = (title, note, button) => ({ title, note, button });
 
-const { byHard, sayHard } = require('./level');
+const { byHard, sayHard } = require('./level'), YB = require('./yearbook');
 /** @param people 봇에 들어가는 사람(그림이 있는 사람) */
 function buildLive(people) {
   const Q = JSON.stringify, names = people.map((p) => p.name), free = (p) => `(${p.id}_in and ${p.id}_down == 0 and not ${p.id}_tank)`;
@@ -70,6 +70,7 @@ function buildLive(people) {
         id: 'cast_go', label: '📡 방송 보러 가기', mode: 'oneshot', instant: true, when: `not cast_on and cast_shy == "" and (${can})`,
         inject: `[방송] {cast_at >= 22 ? "밤" : "저녁"}, {location}의 벽 단말로 정제소 생방송을 켰다 — 누가 나오고 무슨 방송인지는 [생방송 중]에 적힌 대로다. 카메라를 켜고 인사하는 장면부터 쓴다. {${byShow((s) => s.open, '')}}`,
         effects: [{ set: 'cast_on', expr: 'true' }, { set: 'location', expr: byShow((s) => s.place, '휴게실') }, { set: 'cast_wk', expr: 'cast_wk + 1' }, { set: 'cast_mem', expr: `cast_who + "의 " + (cast_show == ${Q(NIGHT_SHOW)} ? "심야" : cast_show) + " 방송"` },
+          ...people.map((p) => ({ set: YB.id(p, 'cast'), expr: `${YB.id(p, 'cast')} + ((cast_who == ${Q(p.name)} and ${free(p)}) or ${joins(p)} ? 1 : 0)` })),   // 한 해 기록 — 나온 사람 모두
           { set: 'skip_min', expr: 'hour >= 5 and hour < cast_at ? cast_at * 60 - hour * 60 - minute : 0' }],   // 자정을 넘긴 밤이면 그 자리에서
       },
       { id: 'cast_end', label: '⏹ 방송 끝내기', mode: 'oneshot', instant: true, when: 'cast_on', inject: '[방송] 방송을 마치고 카메라를 껐다 — 그 뒤의 장면으로 이어 쓴다.', effects: [{ set: 'cast_on', expr: 'false' }] },

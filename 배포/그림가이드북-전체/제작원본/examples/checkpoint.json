@@ -1,0 +1,197 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "그림가이드 · 회귀"
+  },
+  "time": {
+    "start": "2026-04-01 08:00",
+    "advance": "explicit",
+    "expose": [
+      "date",
+      "clock",
+      "elapsed"
+    ]
+  },
+  "vars": [
+    {
+      "id": "hp",
+      "label": "체력",
+      "type": "int",
+      "init": 10,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "id": "rep",
+      "label": "평판",
+      "type": "int",
+      "init": 0,
+      "min": -100,
+      "max": 100,
+      "desc": "사교계 평판"
+    },
+    {
+      "id": "dead",
+      "label": "사망",
+      "type": "bool",
+      "init": false,
+      "desc": "주인공이 서사에서 죽었으면 true"
+    },
+    {
+      "id": "loop",
+      "label": "회귀",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 999
+    },
+    {
+      "id": "memories",
+      "label": "기억",
+      "type": "list",
+      "init": []
+    },
+    {
+      "id": "cleared",
+      "label": "결판",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 5,
+      "desc": "챕터 결판 수"
+    },
+    {
+      "id": "skip_day",
+      "label": "일 진행",
+      "type": "int",
+      "init": 0,
+      "min": 0
+    },
+    {
+      "id": "skip_min",
+      "label": "분 진행",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1440
+    }
+  ],
+  "updater": {
+    "allow": [
+      {
+        "id": "rep",
+        "maxDelta": 200
+      },
+      {
+        "id": "dead"
+      },
+      {
+        "id": "cleared",
+        "maxDelta": 5
+      },
+      {
+        "id": "hp",
+        "maxDelta": 10
+      },
+      {
+        "id": "skip_day",
+        "maxDelta": 3650
+      },
+      {
+        "id": "skip_min",
+        "maxDelta": 1440
+      }
+    ]
+  },
+  "scenario": {
+    "label": "회귀",
+    "acts": [
+      {
+        "id": "pro",
+        "label": "서장",
+        "intensity": "잠복"
+      },
+      {
+        "id": "ch1",
+        "label": "1장",
+        "unlock": "cleared >= 1",
+        "intensity": "전개",
+        "onEnter": [
+          {
+            "checkpoint": "save"
+          }
+        ]
+      }
+    ]
+  },
+  "rules": {
+    "events": [
+      {
+        "id": "ambush",
+        "when": "scn_act == \"ch1\" and rep >= 10",
+        "once": true,
+        "effects": [
+          {
+            "set": "hp",
+            "expr": "hp - 3"
+          }
+        ],
+        "notify": "매복"
+      },
+      {
+        "id": "gameover",
+        "when": "dead",
+        "effects": [
+          {
+            "set": "loop",
+            "expr": "loop + 1"
+          },
+          {
+            "checkpoint": "load"
+          }
+        ],
+        "notify": "당신은 죽었다."
+      }
+    ]
+  },
+  "checkpoint": {
+    "keep": [
+      "loop",
+      "memories"
+    ],
+    "notify": "[회귀 {loop}회차] 다시 그 아침."
+  },
+  "secrets": [
+    {
+      "id": "s1",
+      "kind": "person",
+      "about": "안나",
+      "label": "안나의 비밀",
+      "tiers": [
+        {
+          "text": "기침 소리에 시선을 피한다."
+        },
+        {
+          "when": "rep >= 50",
+          "text": "가루를 알고 있다."
+        }
+      ]
+    }
+  ],
+  "statusUI": {
+    "mode": "auto",
+    "groups": [
+      {
+        "label": "상태",
+        "items": [
+          {
+            "var": "hp"
+          }
+        ]
+      }
+    ]
+  },
+  "promptState": {
+    "template": "지금: {date} {clock}"
+  }
+}

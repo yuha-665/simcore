@@ -1,0 +1,46 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "새 시뮬레이션"
+  },
+  "vars": [
+    {
+      "id": "hp",
+      "label": "체력",
+      "type": "int",
+      "init": 100,
+      "min": 0,
+      "max": 100
+    }
+  ],
+  "statusUI": {
+    "mode": "auto",
+    "groups": [
+      {
+        "label": "상태",
+        "items": [
+          {
+            "var": "hp",
+            "bar": {
+              "max": 100
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "promptState": {
+    "position": "history_end",
+    "template": "[상태] 체력 {hp}/100",
+    "includeEvents": true
+  },
+  "updater": {
+    "model": "aux",
+    "allow": [
+      {
+        "id": "hp",
+        "maxDelta": 30
+      }
+    ]
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "그림가이드 · 갈림길"
+  },
+  "vars": [
+    {
+      "id": "gold",
+      "label": "금화",
+      "type": "int",
+      "init": 200,
+      "min": 0,
+      "cmd": "금"
+    },
+    {
+      "id": "military",
+      "label": "병력",
+      "type": "int",
+      "init": 50,
+      "min": 0
+    },
+    {
+      "id": "mood",
+      "label": "기분",
+      "type": "int",
+      "init": 50,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "raided",
+      "label": "습격 겪음",
+      "type": "bool",
+      "init": false
+    }
+  ],
+  "derived": [],
+  "rules": {
+    "onTurn": [],
+    "events": [
+      {
+        "id": "raid",
+        "when": "not raided",
+        "timeout": 3,
+        "notify": "산적이 마을 어귀에 나타났다.",
+        "effects": [
+          {
+            "set": "raided",
+            "expr": "1"
+          }
+        ],
+        "choices": [
+          {
+            "label": "토벌대를 보낸다",
+            "effects": [
+              {
+                "set": "military",
+                "expr": "military - 20"
+              }
+            ]
+          },
+          {
+            "label": "금화로 무마한다",
+            "when": "gold >= 100",
+            "effects": [
+              {
+                "set": "gold",
+                "expr": "gold - 100"
+              }
+            ],
+            "inject": "값비싼 평화를 샀다."
+          },
+          {
+            "label": "외면한다",
+            "effects": [
+              {
+                "set": "mood",
+                "expr": "mood - 10"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "randomEvents": {
+      "chancePerTurn": 0,
+      "table": []
+    }
+  },
+  "actions": [],
+  "updater": {
+    "model": "aux",
+    "allow": [
+      {
+        "id": "gold",
+        "maxDelta": 50
+      },
+      {
+        "id": "military",
+        "maxDelta": 10
+      },
+      {
+        "id": "mood",
+        "maxDelta": 10
+      }
+    ]
+  },
+  "promptState": {
+    "includeEvents": true
+  },
+  "statusUI": {
+    "mode": "auto",
+    "groups": [
+      {
+        "label": "상태",
+        "items": [
+          {
+            "var": "gold"
+          },
+          {
+            "var": "military"
+          },
+          {
+            "var": "mood"
+          }
+        ]
+      }
+    ]
+  }
+}

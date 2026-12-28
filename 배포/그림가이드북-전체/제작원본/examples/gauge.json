@@ -1,0 +1,122 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "그림가이드 · 사건 게이지"
+  },
+  "time": {
+    "start": "2026-04-01 08:00",
+    "advance": "explicit",
+    "expose": [
+      "date",
+      "elapsed"
+    ]
+  },
+  "vars": [
+    {
+      "id": "gold",
+      "label": "금",
+      "type": "int",
+      "init": 0,
+      "min": 0
+    },
+    {
+      "id": "calm",
+      "label": "잠잠함",
+      "type": "bool",
+      "init": true
+    },
+    {
+      "id": "skip_day",
+      "label": "일 진행",
+      "type": "int",
+      "init": 0,
+      "min": 0
+    }
+  ],
+  "updater": {
+    "allow": [
+      {
+        "id": "calm"
+      },
+      {
+        "id": "skip_day",
+        "maxDelta": 3650
+      }
+    ]
+  },
+  "rules": {
+    "randomEvents": {
+      "gauge": {
+        "perDay": 10,
+        "jitter": 0,
+        "cooldown": 3
+      },
+      "table": [
+        {
+          "id": "rain",
+          "weight": 1,
+          "when": "calm",
+          "effects": [
+            {
+              "set": "gold",
+              "expr": "gold + 1"
+            }
+          ],
+          "notify": "비가 왔다."
+        },
+        {
+          "id": "wind",
+          "weight": 1,
+          "when": "calm",
+          "notify": "바람이 불었다."
+        }
+      ]
+    }
+  },
+  "actions": [
+    {
+      "id": "provoke",
+      "label": "🔥 도발",
+      "mode": "oneshot",
+      "effects": [
+        {
+          "gauge": "60"
+        }
+      ]
+    },
+    {
+      "id": "soothe",
+      "label": "🕊 달램",
+      "mode": "oneshot",
+      "effects": [
+        {
+          "gauge": "-500"
+        }
+      ]
+    }
+  ],
+  "directives": [
+    {
+      "id": "omen",
+      "when": "re_gauge >= 80",
+      "text": "공기가 무겁다 — 무슨 일이 곧 터질 것 같다."
+    }
+  ],
+  "statusUI": {
+    "mode": "auto",
+    "changeLog": "open",
+    "groups": [
+      {
+        "label": "상태",
+        "items": [
+          {
+            "var": "gold"
+          }
+        ]
+      }
+    ]
+  },
+  "promptState": {
+    "template": "지금: {date} · 금 {gold}"
+  }
+}

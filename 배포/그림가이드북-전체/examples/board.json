@@ -1,0 +1,63 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "그림가이드 · 마을 게시판"
+  },
+  "time": {
+    "start": "2026-03-02 08:00",
+    "advance": "explicit",
+    "expose": [
+      "date",
+      "elapsed"
+    ]
+  },
+  "vars": [
+    {
+      "id": "skip_day",
+      "label": "흐른 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 14
+    },
+    {
+      "id": "in_gate",
+      "label": "게이트 안",
+      "type": "bool",
+      "init": false
+    },
+    {
+      "id": "fame",
+      "label": "명성",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 100
+    }
+  ],
+  "derived": [],
+  "updater": {
+    "allow": [
+      {
+        "id": "fame",
+        "maxDelta": 10
+      },
+      {
+        "id": "skip_day",
+        "maxGain": 14
+      },
+      {
+        "id": "in_gate"
+      }
+    ]
+  },
+  "board": {
+    "label": "헌터넷",
+    "icon": "🌐",
+    "topics": "게이트 소식, 헌터 소문",
+    "guide": "익명 말투",
+    "postsPerTurn": 2,
+    "maxPosts": 6,
+    "when": "not in_gate"
+  }
+}

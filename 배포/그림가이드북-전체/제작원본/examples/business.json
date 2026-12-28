@@ -1,0 +1,488 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "경영 — 가게 운영",
+    "author": "SimCore 템플릿"
+  },
+  "vars": [
+    {
+      "id": "month",
+      "label": "경과",
+      "type": "int",
+      "init": 1,
+      "min": 1,
+      "format": "{v}개월차"
+    },
+    {
+      "id": "cash",
+      "label": "자금",
+      "type": "int",
+      "init": 3000,
+      "format": "{v}만원"
+    },
+    {
+      "id": "staff",
+      "label": "직원",
+      "type": "int",
+      "init": 2,
+      "min": 0,
+      "max": 20,
+      "format": "{v}명"
+    },
+    {
+      "id": "reputation",
+      "label": "평판",
+      "type": "int",
+      "init": 40,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "stock",
+      "label": "재고",
+      "type": "int",
+      "init": 80,
+      "min": 0
+    },
+    {
+      "id": "price",
+      "label": "판매가",
+      "type": "int",
+      "init": 12,
+      "min": 1,
+      "max": 100,
+      "format": "{v}천원",
+      "desc": "올리면 마진이 늘지만 수요가 준다."
+    },
+    {
+      "id": "quality",
+      "label": "품질",
+      "type": "int",
+      "init": 55,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "district",
+      "label": "상권",
+      "type": "enum",
+      "init": "변두리",
+      "enum": [
+        "변두리",
+        "번화가",
+        "역세권"
+      ],
+      "desc": "유동인구와 임대료를 동시에 결정한다."
+    },
+    {
+      "id": "signature",
+      "label": "대표 상품",
+      "type": "text",
+      "init": "",
+      "maxLength": 40
+    },
+    {
+      "id": "crisis",
+      "label": "자금난",
+      "type": "bool",
+      "init": false
+    }
+  ],
+  "derived": [
+    {
+      "id": "foot_traffic",
+      "label": "유동인구",
+      "expr": "district == \"역세권\" ? 60 : (district == \"번화가\" ? 40 : 15)"
+    },
+    {
+      "id": "rent",
+      "label": "월 임대료",
+      "expr": "district == \"역세권\" ? 900 : (district == \"번화가\" ? 600 : 300)"
+    },
+    {
+      "id": "demand",
+      "label": "월 수요",
+      "expr": "clamp(round(reputation * 1.5 + quality * 0.5 + foot_traffic - (price - 10) * 4), 0, 250)"
+    },
+    {
+      "id": "sold",
+      "label": "판매량",
+      "expr": "min(demand, stock)"
+    },
+    {
+      "id": "revenue",
+      "label": "매출",
+      "expr": "sold * price"
+    },
+    {
+      "id": "wages",
+      "label": "인건비",
+      "expr": "staff * 220"
+    },
+    {
+      "id": "profit",
+      "label": "월 순익",
+      "expr": "revenue - wages - rent"
+    }
+  ],
+  "rules": {
+    "onTurn": [
+      {
+        "set": "cash",
+        "expr": "cash + profit"
+      },
+      {
+        "set": "stock",
+        "expr": "stock - sold"
+      },
+      {
+        "set": "reputation",
+        "expr": "clamp(reputation + (quality >= 65 ? 3 : (quality <= 35 ? -4 : 0)), 0, 100)"
+      },
+      {
+        "set": "month",
+        "expr": "month + 1"
+      }
+    ],
+    "events": [
+      {
+        "id": "stockout",
+        "when": "stock <= 0",
+        "effects": [
+          {
+            "set": "reputation",
+            "expr": "reputation - 3"
+          }
+        ],
+        "notify": "재고가 바닥났다. 헛걸음한 손님들이 발길을 돌린다."
+      },
+      {
+        "id": "deficit",
+        "when": "cash < 0 and not crisis",
+        "effects": [
+          {
+            "set": "crisis",
+            "expr": "1"
+          }
+        ],
+        "notify": "통장이 마이너스로 돌아섰다. 자금난이 시작됐다."
+      },
+      {
+        "id": "recovered",
+        "when": "cash >= 1000 and crisis",
+        "effects": [
+          {
+            "set": "crisis",
+            "expr": "0"
+          }
+        ],
+        "notify": "자금 사정이 안정을 되찾았다."
+      },
+      {
+        "id": "famous",
+        "once": true,
+        "when": "reputation >= 85",
+        "notify": "가게가 지역 명소로 자리 잡았다. 줄이 늘어서기 시작한다."
+      }
+    ],
+    "randomEvents": {
+      "chancePerTurn": 0.3,
+      "table": [
+        {
+          "id": "influencer",
+          "weight": 3,
+          "when": "quality >= 60",
+          "cooldown": 5,
+          "effects": [
+            {
+              "set": "reputation",
+              "expr": "reputation + 12"
+            }
+          ],
+          "notify": "인플루언서가 다녀간 뒤 후기가 퍼졌다."
+        },
+        {
+          "id": "inspection",
+          "weight": 2,
+          "when": "quality < 50",
+          "cooldown": 6,
+          "effects": [
+            {
+              "set": "cash",
+              "expr": "cash - 300"
+            },
+            {
+              "set": "reputation",
+              "expr": "reputation - 8"
+            }
+          ],
+          "notify": "위생 점검에서 지적을 받아 과태료를 물었다."
+        },
+        {
+          "id": "rush",
+          "weight": 3,
+          "cooldown": 3,
+          "effects": [
+            {
+              "set": "cash",
+              "expr": "cash + round(price * 8)"
+            },
+            {
+              "set": "stock",
+              "expr": "stock - 8"
+            }
+          ],
+          "notify": "단체 손님이 몰려 잠깐 정신없이 바빴다."
+        },
+        {
+          "id": "quit",
+          "weight": 2,
+          "when": "staff >= 2",
+          "cooldown": 6,
+          "effects": [
+            {
+              "set": "staff",
+              "expr": "staff - 1"
+            }
+          ],
+          "notify": "직원 하나가 그만두겠다는 말을 남겼다."
+        }
+      ]
+    }
+  },
+  "directives": [
+    {
+      "id": "crisis_mood",
+      "when": "crisis",
+      "text": "[상태] 자금난이다 (잔고 {cash}만원). 결제 압박, 미뤄둔 대금, 초조함이 장면에 드러나야 한다."
+    },
+    {
+      "id": "empty_shelf",
+      "when": "stock <= 0",
+      "text": "[상태] 팔 물건이 없다. 빈 진열대와 돌아서는 손님을 묘사하라."
+    },
+    {
+      "id": "busy",
+      "when": "reputation >= 75",
+      "text": "[상태] 평판이 높아 손님이 붐빈다 (월 수요 {demand}). 활기와 바쁨이 배경에 깔려야 한다."
+    }
+  ],
+  "actions": [
+    {
+      "id": "restock",
+      "label": "📦 발주",
+      "mode": "oneshot",
+      "cooldown": 1,
+      "inject": "[경영 결정] 재고를 채워 넣는다.",
+      "effects": [
+        {
+          "set": "stock",
+          "expr": "stock + 60"
+        },
+        {
+          "set": "cash",
+          "expr": "cash - 360"
+        }
+      ]
+    },
+    {
+      "id": "promote",
+      "label": "📣 홍보",
+      "mode": "oneshot",
+      "cooldown": 3,
+      "inject": "[경영 결정] 홍보에 예산을 쓴다.",
+      "effects": [
+        {
+          "set": "cash",
+          "expr": "cash - 400"
+        },
+        {
+          "set": "reputation",
+          "expr": "reputation + 6"
+        }
+      ]
+    },
+    {
+      "id": "hire",
+      "label": "🧑‍🍳 채용",
+      "mode": "oneshot",
+      "when": "cash >= 500",
+      "cooldown": 4,
+      "inject": "[경영 결정] 사람을 새로 뽑는다.",
+      "effects": [
+        {
+          "set": "staff",
+          "expr": "staff + 1"
+        },
+        {
+          "set": "cash",
+          "expr": "cash - 500"
+        }
+      ]
+    },
+    {
+      "id": "improve",
+      "label": "⭐ 품질 개선",
+      "mode": "oneshot",
+      "cooldown": 2,
+      "inject": "[경영 결정] 재료와 공정에 더 신경을 쓴다.",
+      "effects": [
+        {
+          "set": "quality",
+          "expr": "quality + 8"
+        },
+        {
+          "set": "cash",
+          "expr": "cash - 300"
+        }
+      ]
+    }
+  ],
+  "updater": {
+    "allow": [
+      {
+        "id": "cash",
+        "maxDelta": 500
+      },
+      {
+        "id": "reputation",
+        "maxDelta": 12
+      },
+      {
+        "id": "stock",
+        "maxDelta": 50
+      },
+      {
+        "id": "quality",
+        "maxDelta": 10
+      },
+      {
+        "id": "staff",
+        "maxDelta": 2
+      },
+      {
+        "id": "signature",
+        "maxLength": 40
+      }
+    ],
+    "guide": "월 정산(매출·인건비·임대료)은 시스템이 자동 계산하니 중복 반영하지 마라. 서사에 나온 돌발 수입·지출만 반영하라."
+  },
+  "promptState": {
+    "template": "[가게 현황 — {month}개월차 · {district}]\n자금 {cash}만원 (월 순익 {profit}) | 재고 {stock} | 판매가 {price}천원 | 품질 {quality} | 평판 {reputation}/100 | 직원 {staff}명\n이번 달 예상: 수요 {demand} → 판매 {sold} → 매출 {revenue} (인건비 {wages}, 임대료 {rent})\n대표 상품: {signature}{crisis ? \" | ⚠ 자금난\" : \"\"}",
+    "includeEvents": true
+  },
+  "statusUI": {
+    "mode": "auto",
+    "collapsible": true,
+    "groups": [
+      {
+        "label": "재무",
+        "items": [
+          {
+            "var": "month"
+          },
+          {
+            "var": "cash"
+          },
+          {
+            "var": "profit"
+          },
+          {
+            "var": "crisis",
+            "showWhen": "crisis"
+          }
+        ]
+      },
+      {
+        "label": "영업",
+        "items": [
+          {
+            "var": "stock"
+          },
+          {
+            "var": "price"
+          },
+          {
+            "var": "demand"
+          },
+          {
+            "var": "quality",
+            "bar": {
+              "max": 100
+            }
+          },
+          {
+            "var": "reputation",
+            "bar": {
+              "max": 100
+            },
+            "color": "reputation < 30 ? \"#c0392b\" : \"#27ae60\""
+          }
+        ]
+      },
+      {
+        "label": "가게",
+        "items": [
+          {
+            "var": "district"
+          },
+          {
+            "var": "staff"
+          },
+          {
+            "var": "signature"
+          }
+        ]
+      }
+    ],
+    "customCSS": ".sim-status { background:#f4f6ef; border:1px solid #b9c4ac; border-radius:3px; color:#26301f; }\n.sim-status summary { color:#2f6b3a; letter-spacing:.05em; }\n.sim-group { border-bottom:1px solid #d8e0cf; padding-bottom:6px; }\n.sim-group-label { color:#2f6b3a; font-size:.82em; letter-spacing:.1em; }\n.sim-label { color:#5d6b53; opacity:1; }\n.sim-value { color:#16210f; font-weight:700; }\n.sim-badge, .sim-tag { background:#e4ebd9; color:#3a5c2e; border:1px solid #b9c4ac; border-radius:2px; }\n.sim-bar { background:#e0e6d6; height:8px; border-radius:2px; }\n.sim-action { border-color:#8fa683; color:#2f6b3a; border-radius:3px; background:#eaf0e2; }\n.sim-action.sim-armed { border-color:#2f6b3a; background:#dce9d3; }\n.sim-log { color:#6a7860; }"
+  },
+  "setup": {
+    "presets": [
+      {
+        "id": "small",
+        "label": "변두리 소자본",
+        "set": {
+          "cash": 3000,
+          "staff": 1,
+          "district": "변두리",
+          "quality": 50
+        }
+      },
+      {
+        "id": "mid",
+        "label": "번화가 진입",
+        "set": {
+          "cash": 6000,
+          "staff": 3,
+          "district": "번화가",
+          "reputation": 50
+        }
+      },
+      {
+        "id": "allin",
+        "label": "역세권 올인",
+        "set": {
+          "cash": 9000,
+          "staff": 4,
+          "district": "역세권",
+          "quality": 70,
+          "reputation": 30
+        }
+      }
+    ],
+    "ai": {
+      "enabled": true,
+      "vars": [
+        "cash",
+        "staff",
+        "district",
+        "signature",
+        "quality",
+        "price"
+      ],
+      "instruction": "[최초 설정] 아직 개업 전이다. 유저와 함께 업종, 상권, 대표 상품, 초기 자본을 정하는 대화를 하라. 정해지면 개업 직전 상황을 정리해 서술하라.",
+      "guide": "유저가 말한 업종과 컨셉에 맞게 값을 정하라."
+    }
+  }
+}

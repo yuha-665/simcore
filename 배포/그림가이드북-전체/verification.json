@@ -1,0 +1,107 @@
+{
+  "checkedAt": "2026-11-24T02:16:38.809Z",
+  "source": "v1.26.5 / 5349da7",
+  "chapters": [
+    {
+      "chapter": "01",
+      "sections": 4,
+      "images": 6,
+      "widths": [
+        1040,
+        390,
+        320
+      ],
+      "loaded": true
+    },
+    {
+      "chapter": "02",
+      "sections": 8,
+      "images": 15,
+      "widths": [
+        1040,
+        390,
+        320
+      ],
+      "loaded": true
+    },
+    {
+      "chapter": "03",
+      "sections": 6,
+      "images": 12,
+      "widths": [
+        1040,
+        390,
+        320
+      ],
+      "loaded": true
+    },
+    {
+      "chapter": "04",
+      "sections": 7,
+      "images": 13,
+      "widths": [
+        1040,
+        390,
+        320
+      ],
+      "loaded": true
+    },
+    {
+      "chapter": "05",
+      "sections": 5,
+      "images": 15,
+      "widths": [
+        1040,
+        390,
+        320
+      ],
+      "loaded": true
+    },
+    {
+      "chapter": "06",
+      "sections": 5,
+      "images": 12,
+      "widths": [
+        1040,
+        390,
+        320
+      ],
+      "loaded": true
+    },
+    {
+      "chapter": "07",
+      "sections": 4,
+      "images": 8,
+      "widths": [
+        1040,
+        390,
+        320
+      ],
+      "loaded": true
+    },
+    {
+      "chapter": "08",
+      "sections": 9,
+      "images": 12,
+      "widths": [
+        1040,
+        390,
+        320
+      ],
+      "loaded": true
+    }
+  ],
+  "featureSearch": true,
+  "deepLinksOpenSection": true,
+  "publishingHelper": {
+    "allEightChapters": true,
+    "uploadOrder": true,
+    "filenameMapping": true,
+    "foldedAndUnfolded": true,
+    "invalidUrlsRejected": true,
+    "indexGeneration": true
+  },
+  "errors": [],
+  "arcaServerSave": "not tested",
+  "liveRisuAndAICalls": "not tested; source-rendered fixture environment"
+}

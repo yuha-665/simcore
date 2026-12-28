@@ -1,0 +1,1907 @@
+{
+  "variables": {
+    "fixture": "variables",
+    "before": {
+      "vars": {
+        "hp": 100,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": [],
+        "rested": false,
+        "memo": "여관에서 출발"
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "hp": 75,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": [],
+        "rested": false,
+        "memo": "여관에서 출발"
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [
+          "- 체력 100 → 75 (-25) — 전투 피해 예시"
+        ]
+      }
+    },
+    "changeLog": [
+      {
+        "id": "hp",
+        "from": 100,
+        "to": 75,
+        "source": "llm",
+        "reason": "전투 피해 예시"
+      }
+    ],
+    "check": "체력 100 → 75"
+  },
+  "derived": {
+    "fixture": "variables",
+    "before": {
+      "vars": {
+        "hp": 100,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": [],
+        "rested": false,
+        "memo": "여관에서 출발"
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "hp": 75,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": [],
+        "rested": false,
+        "memo": "여관에서 출발"
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [
+          "- 체력 100 → 75 (-25) — 전투 피해 예시"
+        ]
+      }
+    },
+    "check": "파생 체력 비율 100% → 75%"
+  },
+  "lists": {
+    "fixture": "ai",
+    "before": {
+      "vars": {
+        "hp": 100,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": []
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "hp": 100,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": [
+          "지도",
+          "밧줄"
+        ]
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [
+          "- 가방 +지도, +밧줄"
+        ]
+      }
+    },
+    "changeLog": [
+      {
+        "id": "bag",
+        "from": [],
+        "to": [
+          "지도",
+          "밧줄"
+        ],
+        "source": "llm"
+      }
+    ],
+    "check": "가방에 지도와 밧줄 추가"
+  },
+  "actions": {
+    "fixture": "actions",
+    "before": {
+      "vars": {
+        "hp": 50,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": []
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "hp": 70,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": []
+      },
+      "meta": {
+        "turn": 1,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {
+          "rest": 0
+        },
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "firedThisSend": {
+          "rest": true
+        },
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [],
+        "timePin": null,
+        "auxOpen": [
+          "hp",
+          "location"
+        ]
+      }
+    },
+    "changeLog": [
+      {
+        "id": "hp",
+        "from": 50,
+        "to": 70,
+        "source": "action:rest"
+      }
+    ],
+    "check": "휴식 무장 후 전송 처리: 체력 50 → 70"
+  },
+  "pool": {
+    "fixture": "pool",
+    "before": {
+      "vars": {
+        "hp": 100,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": [],
+        "residents": []
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "hp": 100,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": [],
+        "residents": [
+          "단",
+          "세실",
+          "엘라"
+        ]
+      },
+      "meta": {
+        "turn": 1,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {
+          "visit": 0
+        },
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "firedThisSend": {
+          "visit": true
+        },
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [],
+        "timePin": null,
+        "auxOpen": [
+          "hp",
+          "location"
+        ]
+      }
+    },
+    "check": "5명 후보에서 중복 없이 3명",
+    "changeLog": [
+      {
+        "id": "residents",
+        "from": [],
+        "to": [
+          "단",
+          "세실",
+          "엘라"
+        ],
+        "source": "action:visit"
+      }
+    ]
+  },
+  "commands": {
+    "fixture": "commands",
+    "before": {
+      "vars": {
+        "hp": 100,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": []
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "hp": 100,
+        "gold": 130,
+        "location": "시작 마을",
+        "bag": []
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "check": "/금 +30 → 130 G",
+    "changeLog": [
+      {
+        "id": "gold",
+        "from": 100,
+        "to": 130,
+        "how": "조정"
+      }
+    ]
+  },
+  "checks": {
+    "fixture": "checks",
+    "before": {
+      "vars": {
+        "hp": 100,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": []
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "hp": 100,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": []
+      },
+      "meta": {
+        "turn": 1,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {
+          "try": 0
+        },
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "firedThisSend": {
+          "try": true
+        },
+        "lastCheck": {
+          "id": "explore",
+          "label": "탐사 판정",
+          "roll": 15,
+          "mod": 2,
+          "total": 17,
+          "vs": 12,
+          "grade": "성공",
+          "summary": "15 + 2 = 17 vs 12 → 성공",
+          "turn": 0
+        },
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [],
+        "timePin": null,
+        "auxOpen": [
+          "hp",
+          "location"
+        ]
+      }
+    },
+    "check": "판정 실행",
+    "changeLog": [
+      {
+        "id": "탐사 판정",
+        "from": null,
+        "to": "15 + 2 = 17 vs 12 → 성공",
+        "source": "check:explore"
+      }
+    ],
+    "prompt": "[현재 상태] 체력 100/100 · 소지금 100 G · 위치 시작 마을 · 가방 (없음)\n[판정] 탐사 판정: 15 + 2 = 17 vs 12 → 성공\n※ 위 [판정]은 시스템이 주사위로 확정한 결과다. 성공을 실패로, 실패를 성공으로 뒤집어 서술하지 마라. 수치를 본문에 나열하지 말고 그 결과의 무게를 장면으로 그려라.\n수치·상태는 시스템이 관리한다. 본문에 상태창이나 수치 표를 직접 쓰지 말고 서사에만 집중하라."
+  },
+  "fight": {
+    "fixture": "fight",
+    "before": {
+      "vars": {
+        "hp": 100,
+        "foe": "C",
+        "fame": 0
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "hp": 100,
+        "foe": "C",
+        "fame": 0,
+        "fight_max": 80,
+        "fight_gauge": 25,
+        "fight_round": 1,
+        "fight_idle": 0,
+        "fight_edge": 0,
+        "fight_guard": 0,
+        "fight_foe": "C급 상대",
+        "fight_check": "clash"
+      },
+      "meta": {
+        "turn": 1,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {
+          "atk": 0
+        },
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "firedThisSend": {
+          "atk": true
+        },
+        "lastCheck": {
+          "id": "clash",
+          "label": "전투 판정",
+          "roll": 15,
+          "mod": 2,
+          "total": 17,
+          "vs": 16,
+          "grade": "우세",
+          "summary": "15 + 2 = 17 vs 16 → 우세",
+          "turn": 0,
+          "fight": {
+            "round": 1,
+            "gauge": 25,
+            "max": 80,
+            "foe": "C급 상대",
+            "gain": 25,
+            "move": "attack",
+            "foeMove": "probe",
+            "reply": null,
+            "won": false,
+            "lost": false
+          }
+        },
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [],
+        "timePin": null,
+        "auxOpen": [
+          "hp",
+          "foe"
+        ]
+      }
+    },
+    "check": "첫 라운드: 누적 게이지 증가",
+    "changeLog": [
+      {
+        "id": "교전",
+        "from": null,
+        "to": "개전 — C급 상대 (게이지 80)",
+        "source": "fight:clash"
+      },
+      {
+        "id": "전투 판정",
+        "from": null,
+        "to": "15 + 2 = 17 vs 16 → 우세",
+        "source": "check:clash"
+      }
+    ],
+    "prompt": "[전투 안무 — 1라운드 · 상대: C급 상대 · 누적 0→25/80 → 아직 선다]\n시스템이 굴린 결과다. 비트의 결과(먹힘·막힘·피함·빗나감·공방 없음)는 바꾸거나 건너뛰지 마라 — 그 결과에 어떻게 이르는지는 네가 쓴다, 비트마다 한 문단 이상. 공방을 꼭 번갈아 주고받을 필요는 없다: 시트에 없는 공격·피해를 보태지 마라. 번호·기호·표는 본문에 쓰지 마라. 기술·무기는 실명으로 써라.\n① 개시 — 한순간의 정적 — 서로를 재는 호흡, 그 뒤에야 움직임\n② 주인공 — 공격: 우세 (15 + 2 = 17 vs 16) · 상대 누적 +25\n③ 상대 — 탐색: 거리를 재며 틈을 본다 (이번 라운드 공방 없음)\n④ 라운드 끝 — 상대는 아직 쓰러지지 않는다. 다음 수는 유저가 정한다. 여기서 멈춰라.\n교전 지시문 C급 상대 25/80\n수치·상태는 시스템이 관리한다. 본문에 상태창이나 수치 표를 직접 쓰지 말고 서사에만 집중하라."
+  },
+  "rules": {
+    "fixture": "rules",
+    "before": {
+      "vars": {
+        "hp": 100,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": [],
+        "gifted": false
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "hp": 100,
+        "gold": 135,
+        "location": "시작 마을",
+        "bag": [],
+        "gifted": true
+      },
+      "meta": {
+        "turn": 1,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {
+          "welcome": 0
+        },
+        "firedOnce": {
+          "welcome": true
+        },
+        "pendingNotifies": [
+          "첫 모험 지원금 30 G를 받았다."
+        ],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [
+          "- 소지금 105 → 135 (+30)",
+          "- 지원금 받음 false → true"
+        ],
+        "timePin": null,
+        "auxOpen": [
+          "hp",
+          "location"
+        ]
+      }
+    },
+    "check": "매 턴 5 + 1회 지원금 30 = 135 G",
+    "changeLog": [
+      {
+        "id": "gold",
+        "from": 100,
+        "to": 105,
+        "source": "onTurn"
+      },
+      {
+        "id": "gold",
+        "from": 105,
+        "to": 135,
+        "source": "event:welcome"
+      },
+      {
+        "id": "gifted",
+        "from": false,
+        "to": true,
+        "source": "event:welcome"
+      }
+    ]
+  },
+  "choices": {
+    "fixture": "choices",
+    "before": {
+      "vars": {
+        "gold": 200,
+        "military": 50,
+        "mood": 50,
+        "raided": true
+      },
+      "meta": {
+        "turn": 1,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {
+          "raid": 0
+        },
+        "firedOnce": {},
+        "pendingNotifies": [
+          "산적이 마을 어귀에 나타났다."
+        ],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": {
+          "id": "raid",
+          "turn": 0
+        },
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [
+          "- 습격 겪음 false → true"
+        ],
+        "timePin": null,
+        "auxOpen": [
+          "gold",
+          "military",
+          "mood"
+        ]
+      }
+    },
+    "after": {
+      "vars": {
+        "gold": 100,
+        "military": 50,
+        "mood": 50,
+        "raided": true
+      },
+      "meta": {
+        "turn": 2,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {
+          "raid": 0
+        },
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [],
+        "timePin": null,
+        "auxOpen": [
+          "gold",
+          "military",
+          "mood"
+        ]
+      }
+    },
+    "check": "금화로 무마 선택: 200 → 100",
+    "changeLog": [
+      {
+        "id": "gold",
+        "from": 200,
+        "to": 100,
+        "source": "choice:raid"
+      }
+    ]
+  },
+  "live": {
+    "fixture": "live",
+    "before": {
+      "vars": {
+        "hp": 100,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": []
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "liveAsk": false,
+        "pendingChoice": {
+          "id": "@live",
+          "turn": 0,
+          "live": {
+            "cfg": "main",
+            "desc": "마을 어귀에서 길을 고른다.",
+            "items": [
+              {
+                "label": "숲 입구로 출발한다",
+                "tag": "탐사"
+              },
+              {
+                "label": "여관에서 쉬어 간다",
+                "tag": "휴식"
+              },
+              {
+                "label": "잠시 기다린다",
+                "tag": "대기"
+              }
+            ]
+          }
+        },
+        "pendingChoicePick": null
+      }
+    },
+    "after": {
+      "vars": {
+        "hp": 100,
+        "gold": 100,
+        "location": "숲 입구",
+        "bag": []
+      },
+      "meta": {
+        "turn": 1,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "liveAsk": true,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "firedThisSend": {},
+        "lastCheck": null,
+        "suggestions": [],
+        "lastChanges": [],
+        "timePin": null,
+        "auxOpen": [
+          "hp",
+          "location"
+        ]
+      }
+    },
+    "check": "예시 선택지의 탐사 태그 → 숲 입구",
+    "changeLog": [
+      {
+        "id": "location",
+        "from": "시작 마을",
+        "to": "숲 입구",
+        "source": "choice:@live"
+      }
+    ]
+  },
+  "time": {
+    "fixture": "daily",
+    "before": {
+      "vars": {
+        "weather": "맑음",
+        "place": "집",
+        "money": 50000,
+        "bag": [
+          "지갑",
+          "휴대폰",
+          "열쇠"
+        ],
+        "skip_min": 0,
+        "day_break": false,
+        "wake_at": "미정",
+        "time_epoch": 29651520
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "weather": "맑음",
+        "place": "집",
+        "money": 50000,
+        "bag": [
+          "지갑",
+          "휴대폰",
+          "열쇠"
+        ],
+        "skip_min": 0,
+        "day_break": false,
+        "wake_at": "미정",
+        "time_epoch": 29651610,
+        "turn_min": 0
+      },
+      "meta": {
+        "turn": 1,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [
+          "- 시각 5월 18일 08:00 → 5월 18일 09:30 (90분 진행)"
+        ],
+        "timePin": null,
+        "auxOpen": [
+          "skip_min",
+          "wake_at",
+          "weather",
+          "place",
+          "money",
+          "bag"
+        ]
+      }
+    },
+    "check": "90분 경과 → 08:00에서 09:30",
+    "changeLog": [
+      {
+        "id": "skip_min",
+        "from": 0,
+        "to": 90,
+        "source": "llm"
+      },
+      {
+        "id": "time_epoch",
+        "from": 29651520,
+        "to": 29651610,
+        "source": "time"
+      }
+    ]
+  },
+  "calendar": {
+    "fixture": "calendar",
+    "before": {
+      "vars": {
+        "hp": 100,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": [],
+        "schedule": [],
+        "skip_day": 0,
+        "time_epoch": 29651520
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "hp": 100,
+        "gold": 100,
+        "location": "시작 마을",
+        "bag": [],
+        "schedule": [
+          "숲 입구 조사 @2"
+        ],
+        "skip_day": 0,
+        "time_epoch": 29651520,
+        "turn_min": 0
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [
+          "- 일정 +숲 입구 조사 @2"
+        ]
+      }
+    },
+    "check": "5월 20일 조사 일정 등록",
+    "changeLog": [
+      {
+        "id": "schedule",
+        "from": [],
+        "to": [
+          "숲 입구 조사 @2"
+        ],
+        "source": "llm"
+      }
+    ]
+  },
+  "gauge": {
+    "fixture": "gauge",
+    "before": {
+      "vars": {
+        "gold": 0,
+        "calm": true,
+        "skip_day": 0,
+        "time_epoch": 29583840,
+        "re_gauge": 0,
+        "re_cool": 0,
+        "re_next": ""
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "gold": 0,
+        "calm": true,
+        "skip_day": 0,
+        "time_epoch": 29595360,
+        "re_gauge": 80,
+        "re_cool": 0,
+        "re_next": "",
+        "turn_min": 0
+      },
+      "meta": {
+        "turn": 1,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [
+          "- 시각 2026-04-01 08:00 → 2026-04-09 08:00 (11520분 진행)"
+        ],
+        "timePin": null,
+        "auxOpen": [
+          "calm",
+          "skip_day"
+        ]
+      }
+    },
+    "check": "8일 × 하루 10 = 사건 게이지 80",
+    "prompt": "지금: 2026-04-09 · 금 0\n공기가 무겁다 — 무슨 일이 곧 터질 것 같다.\n수치·상태는 시스템이 관리한다. 본문에 상태창이나 수치 표를 직접 쓰지 말고 서사에만 집중하라."
+  },
+  "setup": {
+    "fixture": "rpg",
+    "before": {
+      "vars": {
+        "level": 1,
+        "exp": 0,
+        "hp": 100,
+        "mp": 50,
+        "gold": 50,
+        "weapon": "낡은 단검",
+        "armor": "여행자 옷",
+        "inventory": [
+          "빵",
+          "물통"
+        ],
+        "location": "시작 마을",
+        "condition": "건강함",
+        "allies": [
+          "아린"
+        ],
+        "front": "없음",
+        "rear": "없음",
+        "sp": 1,
+        "skill_sword": 0,
+        "skill_heal": 0,
+        "scn_idx": 0,
+        "scn_turns": 0,
+        "sec_arin": 0
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "level": 5,
+        "exp": 0,
+        "hp": 100,
+        "mp": 50,
+        "gold": 500,
+        "weapon": "강철 장검",
+        "armor": "사슬 갑옷",
+        "inventory": [
+          "회복약",
+          "회복약",
+          "낡은 지도"
+        ],
+        "location": "시작 마을",
+        "condition": "건강함",
+        "allies": [
+          "아린"
+        ],
+        "front": "없음",
+        "rear": "없음",
+        "sp": 1,
+        "skill_sword": 0,
+        "skill_heal": 0,
+        "scn_idx": 0,
+        "scn_turns": 0,
+        "sec_arin": 0
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": []
+      }
+    },
+    "check": "베테랑 프리셋: 레벨 5, 골드 500"
+  },
+  "board": {
+    "fixture": "board",
+    "before": {
+      "vars": {
+        "skip_day": 0,
+        "in_gate": false,
+        "fame": 0,
+        "time_epoch": 29540640
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      },
+      "board": {
+        "seq": 1,
+        "posts": []
+      }
+    },
+    "after": {
+      "vars": {
+        "skip_day": 0,
+        "in_gate": false,
+        "fame": 0,
+        "time_epoch": 29540640
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      },
+      "board": {
+        "seq": 3,
+        "posts": [
+          {
+            "id": 2,
+            "title": "숲 입구 길 정리됐음",
+            "author": "경비병",
+            "time": "2026-03-02",
+            "views": 36,
+            "up": 2,
+            "body": "아침에 쓰러진 나무를 치웠다. 저녁에는 둘씩 다니자.",
+            "re": [
+              {
+                "author": "여관주인",
+                "body": "돌아오면 따뜻한 차 준비해 둘게."
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "title": "장날 물약 할인 안내",
+            "author": "잡화상",
+            "time": "2026-03-02",
+            "views": 35,
+            "up": 2,
+            "body": "금요일에는 기본 물약을 싸게 판다.",
+            "re": []
+          }
+        ]
+      }
+    },
+    "check": "고정 예시 글 2건과 댓글을 소스 규격으로 반영"
+  },
+  "messenger": {
+    "fixture": "messenger",
+    "before": {
+      "vars": {
+        "allies": [
+          "김민수",
+          "서지한",
+          "이하늘",
+          "정예린",
+          "박도윤",
+          "최강토",
+          "한서라"
+        ],
+        "npc_notes": [],
+        "in_gate": false,
+        "fame": 0
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      },
+      "msgr": {
+        "seq": 1,
+        "active": null,
+        "rooms": []
+      }
+    },
+    "after": {
+      "vars": {
+        "allies": [
+          "김민수",
+          "서지한",
+          "이하늘",
+          "정예린",
+          "박도윤",
+          "최강토",
+          "한서라"
+        ],
+        "npc_notes": [],
+        "in_gate": false,
+        "fame": 0
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      },
+      "msgr": {
+        "seq": 2,
+        "active": 1,
+        "rooms": [
+          {
+            "id": 1,
+            "kind": "dm",
+            "name": "김민수",
+            "members": [
+              "김민수"
+            ],
+            "msgs": [
+              {
+                "from": "me",
+                "body": "숲 입구에서 만날까?",
+                "time": "T1"
+              },
+              {
+                "from": "김민수",
+                "body": "좋아. 밧줄 챙겨서 갈게.",
+                "time": "T1"
+              }
+            ],
+            "unread": 0,
+            "lastIn": 0
+          }
+        ]
+      }
+    },
+    "check": "연락처에서 방 생성 → 고정 발신·답장 예시"
+  },
+  "quest": {
+    "fixture": "quest",
+    "before": {
+      "vars": {
+        "renown": 30,
+        "stamina": 100,
+        "quests": [],
+        "in_town": true,
+        "skip_day": 0,
+        "time_epoch": -299660640
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      },
+      "questBoard": {
+        "seq": 2,
+        "offers": [
+          {
+            "id": 1,
+            "client": "약사",
+            "title": "숲 입구 약초 수집",
+            "grade": "심부름",
+            "pay": 120,
+            "days": 3,
+            "note": "약초 세 묶음을 부탁한다.",
+            "until": 5
+          }
+        ],
+        "log": [],
+        "stocked": true,
+        "lastFill": 0
+      }
+    },
+    "after": {
+      "vars": {
+        "renown": 30,
+        "stamina": 99,
+        "quests": [
+          "약사 · 숲 입구 약초 수집 (심부름) @3 +120"
+        ],
+        "in_town": true,
+        "skip_day": 0,
+        "time_epoch": -299660640
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [
+          "[별의 고치 의뢰판] 「약사 · 숲 입구 약초 수집」 의뢰 수락 (보수 120콜 · 기한 3일 · 심부름). 의뢰 내용: 약초 세 묶음을 부탁한다. 이번 서사에 자연스럽게 반영하라 — 의뢰인·수첩 기록은 이미 끝났으니 다시 적지 마라."
+        ],
+        "lastChanges": [
+          "별의 고치 의뢰판: 「약사 · 숲 입구 약초 수집」 의뢰 수락 (보수 120콜 · 기한 3일 · 심부름)."
+        ]
+      },
+      "questBoard": {
+        "seq": 2,
+        "offers": [],
+        "log": [
+          "「약사 · 숲 입구 약초 수집」 의뢰 수락 (보수 120콜 · 기한 3일 · 심부름)."
+        ],
+        "stocked": true,
+        "lastFill": 0
+      }
+    },
+    "check": "수락 → 수주 목록 1개, 체력 100 → 99"
+  },
+  "party": {
+    "fixture": "rpg",
+    "before": {
+      "vars": {
+        "level": 1,
+        "exp": 0,
+        "hp": 100,
+        "mp": 50,
+        "gold": 50,
+        "weapon": "낡은 단검",
+        "armor": "여행자 옷",
+        "inventory": [
+          "빵",
+          "물통"
+        ],
+        "location": "시작 마을",
+        "condition": "건강함",
+        "allies": [
+          "아린"
+        ],
+        "front": "없음",
+        "rear": "없음",
+        "sp": 1,
+        "skill_sword": 0,
+        "skill_heal": 0,
+        "scn_idx": 0,
+        "scn_turns": 0,
+        "sec_arin": 0
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "level": 1,
+        "exp": 0,
+        "hp": 100,
+        "mp": 50,
+        "gold": 50,
+        "weapon": "낡은 단검",
+        "armor": "여행자 옷",
+        "inventory": [
+          "빵",
+          "물통"
+        ],
+        "location": "시작 마을",
+        "condition": "건강함",
+        "allies": [
+          "아린"
+        ],
+        "front": "아린",
+        "rear": "없음",
+        "sp": 1,
+        "skill_sword": 0,
+        "skill_heal": 0,
+        "scn_idx": 0,
+        "scn_turns": 0,
+        "sec_arin": 0
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "check": "동료 아린을 전위에 배치",
+    "operation": {
+      "ok": true,
+      "changes": {
+        "front": "아린"
+      }
+    }
+  },
+  "upgrade": {
+    "fixture": "rpg",
+    "before": {
+      "vars": {
+        "level": 1,
+        "exp": 0,
+        "hp": 100,
+        "mp": 50,
+        "gold": 50,
+        "weapon": "낡은 단검",
+        "armor": "여행자 옷",
+        "inventory": [
+          "빵",
+          "물통"
+        ],
+        "location": "시작 마을",
+        "condition": "건강함",
+        "allies": [
+          "아린"
+        ],
+        "front": "없음",
+        "rear": "없음",
+        "sp": 1,
+        "skill_sword": 0,
+        "skill_heal": 0,
+        "scn_idx": 0,
+        "scn_turns": 0,
+        "sec_arin": 0
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "level": 1,
+        "exp": 0,
+        "hp": 100,
+        "mp": 50,
+        "gold": 50,
+        "weapon": "낡은 단검",
+        "armor": "여행자 옷",
+        "inventory": [
+          "빵",
+          "물통"
+        ],
+        "location": "시작 마을",
+        "condition": "건강함",
+        "allies": [
+          "아린"
+        ],
+        "front": "없음",
+        "rear": "없음",
+        "sp": 0,
+        "skill_sword": 1,
+        "skill_heal": 0,
+        "scn_idx": 0,
+        "scn_turns": 0,
+        "sec_arin": 0
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "check": "수련 포인트 1로 검술 1단계",
+    "operation": {
+      "ok": true,
+      "changes": {
+        "skill_sword": 1,
+        "sp": 0
+      },
+      "level": 1
+    }
+  },
+  "scenario": {
+    "fixture": "rpg",
+    "before": {
+      "vars": {
+        "level": 1,
+        "exp": 0,
+        "hp": 100,
+        "mp": 50,
+        "gold": 50,
+        "weapon": "낡은 단검",
+        "armor": "여행자 옷",
+        "inventory": [
+          "빵",
+          "물통"
+        ],
+        "location": "시작 마을",
+        "condition": "건강함",
+        "allies": [
+          "아린"
+        ],
+        "front": "없음",
+        "rear": "없음",
+        "sp": 1,
+        "skill_sword": 0,
+        "skill_heal": 0,
+        "scn_idx": 0,
+        "scn_turns": 0,
+        "sec_arin": 0
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "level": 1,
+        "exp": 0,
+        "hp": 100,
+        "mp": 50,
+        "gold": 50,
+        "weapon": "낡은 단검",
+        "armor": "여행자 옷",
+        "inventory": [
+          "빵",
+          "물통",
+          "금이 간 인장"
+        ],
+        "location": "시작 마을",
+        "condition": "건강함",
+        "allies": [
+          "아린"
+        ],
+        "front": "없음",
+        "rear": "없음",
+        "sp": 1,
+        "skill_sword": 0,
+        "skill_heal": 0,
+        "scn_idx": 1,
+        "scn_turns": 0,
+        "sec_arin": 1
+      },
+      "meta": {
+        "turn": 8,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [
+          "쓰러진 마물의 품에서 금이 간 인장이 나왔다. 봉인과 관련된 물건이다.",
+          "[비밀] 아린이 자신이 감시탑 출신임을 털어놓았다."
+        ],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [
+          "- 무너진 봉인 여로의 시작 → 그림자의 조짐",
+          "- 소지품 +금이 간 인장",
+          "- 아린의 과거 1단계 → 2/3단계"
+        ],
+        "timePin": null,
+        "auxOpen": [
+          "hp",
+          "mp",
+          "exp",
+          "gold",
+          "weapon",
+          "armor",
+          "inventory",
+          "location",
+          "condition",
+          "allies"
+        ]
+      }
+    },
+    "check": "8턴 경과 → 그림자의 조짐",
+    "prompt": "[모험 기록 — Lv.1 · 시작 마을]\nHP 100/100 | MP 50/50 | EXP 0/100 | 50G\n장비: 낡은 단검 / 여행자 옷\n소지품: 빵, 물통, 금이 간 인장\n동료: 아린 | 편성: 전위 없음 / 후위 없음\n수련: 검술 0 · 치유술 0 (SP 1)\n상태: 건강함\n[이벤트] 쓰러진 마물의 품에서 금이 간 인장이 나왔다. 봉인과 관련된 물건이다.\n[이벤트] [비밀] 아린이 자신이 감시탑 출신임을 털어놓았다.\n※ 위 [이벤트]는 시스템이 이미 확정해 수치까지 반영한 사실이다. 일어나지 않은 것처럼 쓰거나 미루지 말고 이번 서사에 반드시 드러내라. 유저의 행동과 양립하지 않으면, 유저의 행동은 그대로 \"시도\"하게 두되 그 결과를 이 사건이 바꾸도록 전개하라 (유저의 행동 자체를 없던 일로 만들지는 마라).\n[이야기 지침] 무너진 봉인 · 그림자의 조짐 (2/3막)\n중심 사건이 모습을 드러내기 시작한다. 단서와 조짐을 장면에 실어 나르되, 전모는 아직 감춰라. 인물들이 각자의 해석과 의심을 말하는 것은 자유다.\n마물의 흔적이 눈에 띄게 늘었다. 단서와 조짐을 장면에 실어 나르되, 배후는 아직 감춰라.\n[밝혀진 내막] 아래는 이야기 안에서 이미 성립한 진실이다. 여기 없는 내막은 거짓이 아니라 아직 밝혀지지 않은 것이다 — 빈칸을 창작으로 메우지 말고, 아직 밝혀지지 않은 결말을 안다고 서술하지 마라.\n- 변경의 마물 준동은 우연이 아니다 — 옛 봉인이 안쪽에서부터 삭고 있다.\n- 봉인을 삭게 만든 것은 밖의 마물이 아니라, 봉인을 지켜야 할 감시탑 쪽이다.\n[비밀 — 밝혀진 만큼만] 아래에 없는 것은 거짓이 아니라 아직 밝혀지지 않은 것이다. 빈칸을 창작으로 메우지 말고, 밝혀지지 않은 것을 안다고 서술하지 마라.\n- 아린 (털어놓은 것 · 드러난 것 — 전부는 아니다):\n  · 아린은 감시탑 문장을 보면 시선을 피한다. 봉인 이야기가 나오면 화제를 돌린다.\n  · 아린은 감시탑 출신이다. 탑을 떠난 이유는 아직 말하지 않는다.\n수치·상태는 시스템이 관리한다. 본문에 상태창이나 수치 표를 직접 쓰지 말고 서사에만 집중하라."
+  },
+  "secrets": {
+    "fixture": "rpg",
+    "before": {
+      "vars": {
+        "level": 1,
+        "exp": 0,
+        "hp": 100,
+        "mp": 50,
+        "gold": 50,
+        "weapon": "낡은 단검",
+        "armor": "여행자 옷",
+        "inventory": [
+          "빵",
+          "물통"
+        ],
+        "location": "시작 마을",
+        "condition": "건강함",
+        "allies": [
+          "아린"
+        ],
+        "front": "없음",
+        "rear": "없음",
+        "sp": 1,
+        "skill_sword": 0,
+        "skill_heal": 0,
+        "scn_idx": 0,
+        "scn_turns": 0,
+        "sec_arin": 0
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "level": 1,
+        "exp": 0,
+        "hp": 100,
+        "mp": 50,
+        "gold": 50,
+        "weapon": "낡은 단검",
+        "armor": "여행자 옷",
+        "inventory": [
+          "빵",
+          "물통",
+          "금이 간 인장"
+        ],
+        "location": "시작 마을",
+        "condition": "건강함",
+        "allies": [
+          "아린"
+        ],
+        "front": "없음",
+        "rear": "없음",
+        "sp": 1,
+        "skill_sword": 0,
+        "skill_heal": 0,
+        "scn_idx": 1,
+        "scn_turns": 0,
+        "sec_arin": 1
+      },
+      "meta": {
+        "turn": 8,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [
+          "쓰러진 마물의 품에서 금이 간 인장이 나왔다. 봉인과 관련된 물건이다.",
+          "[비밀] 아린이 자신이 감시탑 출신임을 털어놓았다."
+        ],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [
+          "- 무너진 봉인 여로의 시작 → 그림자의 조짐",
+          "- 소지품 +금이 간 인장",
+          "- 아린의 과거 1단계 → 2/3단계"
+        ],
+        "timePin": null,
+        "auxOpen": [
+          "hp",
+          "mp",
+          "exp",
+          "gold",
+          "weapon",
+          "armor",
+          "inventory",
+          "location",
+          "condition",
+          "allies"
+        ]
+      }
+    },
+    "check": "현재 막에 따라 아린의 비밀 공개 범위 증가",
+    "beforeText": "[비밀 — 밝혀진 만큼만] 아래에 없는 것은 거짓이 아니라 아직 밝혀지지 않은 것이다. 빈칸을 창작으로 메우지 말고, 밝혀지지 않은 것을 안다고 서술하지 마라.\n- 아린 (털어놓은 것 · 드러난 것 — 전부는 아니다):\n  · 아린은 감시탑 문장을 보면 시선을 피한다. 봉인 이야기가 나오면 화제를 돌린다.",
+    "afterText": "[비밀 — 밝혀진 만큼만] 아래에 없는 것은 거짓이 아니라 아직 밝혀지지 않은 것이다. 빈칸을 창작으로 메우지 말고, 밝혀지지 않은 것을 안다고 서술하지 마라.\n- 아린 (털어놓은 것 · 드러난 것 — 전부는 아니다):\n  · 아린은 감시탑 문장을 보면 시선을 피한다. 봉인 이야기가 나오면 화제를 돌린다.\n  · 아린은 감시탑 출신이다. 탑을 떠난 이유는 아직 말하지 않는다."
+  },
+  "front": {
+    "fixture": "front",
+    "before": {
+      "vars": {
+        "awake": true,
+        "exiled": false,
+        "rep": 0,
+        "dead": false,
+        "loop": 0,
+        "skip_day": 0,
+        "skip_min": 0,
+        "time_epoch": 29583840,
+        "sec_dianne": 0,
+        "fr_temple": 0,
+        "frs_temple": -1
+      },
+      "meta": {
+        "turn": 0,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": []
+      }
+    },
+    "after": {
+      "vars": {
+        "awake": true,
+        "exiled": true,
+        "rep": 0,
+        "dead": false,
+        "loop": 0,
+        "skip_day": 0,
+        "skip_min": 0,
+        "time_epoch": 29619840,
+        "sec_dianne": 1,
+        "fr_temple": 50,
+        "frs_temple": 2,
+        "turn_min": 0
+      },
+      "meta": {
+        "turn": 1,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [
+          "성녀를 이단 심문에 회부한다는 공고가 대신전 앞에 붙었다."
+        ],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [
+          "- 시각 2026-04-01 08:00 → 2026-04-26 08:00 (36000분 진행)",
+          "- 디안느 1단계 → 2/2단계"
+        ],
+        "timePin": null,
+        "auxOpen": [
+          "rep",
+          "dead",
+          "skip_day",
+          "skip_min"
+        ]
+      }
+    },
+    "check": "25일 × 2 = 50 문턱, 성녀 축출 표면화",
+    "beforeText": "",
+    "afterText": "[무대 뒤 — 세상은 유저와 상관없이 움직인다]\n드러난 일 — 무대 뒤에서 벌어졌고 이제 표면에 나온 일이다. 세상 사람들은 이를 알거나 알아 가는 중이며, 앞으로의 장면은 이 사실과 어긋나지 않아야 한다.\n- 대신전:\n  · 대신관이 구호 자금을 빼돌려 추기경단을 매수했다.\n  · 심문의 증거는 대신관이 꾸민 것이다."
+  },
+  "checkpoint": {
+    "fixture": "checkpoint",
+    "before": {
+      "vars": {
+        "hp": 5,
+        "rep": 0,
+        "dead": false,
+        "loop": 0,
+        "memories": [],
+        "cleared": 1,
+        "skip_day": 0,
+        "skip_min": 0,
+        "time_epoch": 29586720,
+        "scn_idx": 1,
+        "scn_turns": 1,
+        "sec_s1": 0,
+        "turn_min": 0
+      },
+      "meta": {
+        "turn": 2,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [
+          "- 체력 10 → 5 (-5)",
+          "- 시각 2026-04-01 08:00 → 2026-04-03 08:00 (2880분 진행)"
+        ],
+        "timePin": null,
+        "cpQueue": [],
+        "auxOpen": [
+          "rep",
+          "dead",
+          "cleared",
+          "hp",
+          "skip_day",
+          "skip_min"
+        ]
+      },
+      "checkpoints": {
+        "main": {
+          "vars": {
+            "hp": 10,
+            "rep": 0,
+            "dead": false,
+            "loop": 0,
+            "memories": [],
+            "cleared": 1,
+            "skip_day": 0,
+            "skip_min": 0,
+            "time_epoch": 29583840,
+            "scn_idx": 1,
+            "scn_turns": 0,
+            "sec_s1": 0,
+            "turn_min": 0
+          },
+          "firedOnce": {},
+          "eventLastFired": {},
+          "turn": 0
+        }
+      }
+    },
+    "after": {
+      "vars": {
+        "hp": 10,
+        "rep": 0,
+        "dead": false,
+        "loop": 1,
+        "memories": [],
+        "cleared": 1,
+        "skip_day": 0,
+        "skip_min": 0,
+        "time_epoch": 29583840,
+        "scn_idx": 1,
+        "scn_turns": 0,
+        "sec_s1": 0,
+        "turn_min": 0
+      },
+      "meta": {
+        "turn": 3,
+        "setupDone": true,
+        "armed": {},
+        "actionLastUsed": {},
+        "eventLastFired": {},
+        "firedOnce": {},
+        "pendingNotifies": [
+          "당신은 죽었다.",
+          "[회귀 1회차] 다시 그 아침."
+        ],
+        "firedThisSend": {},
+        "lastCheck": null,
+        "pendingChoice": null,
+        "pendingChoicePick": null,
+        "liveAsk": false,
+        "suggestions": [],
+        "lastChanges": [
+          "- 사망 false → true",
+          "- 회귀 0 → 1 (+1)",
+          "- 체크포인트: 되감기 (main) — 2턴 전으로"
+        ],
+        "timePin": null,
+        "cpQueue": [],
+        "auxOpen": [
+          "rep",
+          "dead",
+          "cleared",
+          "hp",
+          "skip_day",
+          "skip_min"
+        ]
+      },
+      "checkpoints": {
+        "main": {
+          "vars": {
+            "hp": 10,
+            "rep": 0,
+            "dead": false,
+            "loop": 0,
+            "memories": [],
+            "cleared": 1,
+            "skip_day": 0,
+            "skip_min": 0,
+            "time_epoch": 29583840,
+            "scn_idx": 1,
+            "scn_turns": 0,
+            "sec_s1": 0,
+            "turn_min": 0
+          },
+          "firedOnce": {},
+          "eventLastFired": {},
+          "turn": 0
+        }
+      }
+    },
+    "check": "날짜·체력은 저장 시점, 회귀 횟수는 1로 유지"
+  }
+}

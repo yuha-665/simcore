@@ -1,0 +1,173 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "그림가이드 · 라운드 전투"
+  },
+  "vars": [
+    {
+      "id": "hp",
+      "label": "HP",
+      "type": "int",
+      "init": 100,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "foe",
+      "label": "상대",
+      "type": "enum",
+      "init": "없음",
+      "enum": [
+        "없음",
+        "C",
+        "S"
+      ]
+    },
+    {
+      "id": "fame",
+      "label": "명성",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 100
+    }
+  ],
+  "derived": [
+    {
+      "id": "foe_n",
+      "label": "상대 수치",
+      "expr": "foe == \"S\" ? 6 : (foe == \"C\" ? 3 : 1)"
+    }
+  ],
+  "statusUI": {
+    "mode": "auto",
+    "groups": [
+      {
+        "label": "상태",
+        "items": [
+          {
+            "var": "hp"
+          },
+          {
+            "var": "foe"
+          }
+        ]
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "atk",
+      "label": "⚔ 교전",
+      "mode": "oneshot",
+      "check": "clash"
+    },
+    {
+      "id": "run",
+      "label": "🏃 이탈",
+      "mode": "oneshot",
+      "when": "fight_on",
+      "check": "dodge",
+      "fightEnd": true
+    }
+  ],
+  "directives": [
+    {
+      "id": "d_fight",
+      "when": "fight_on",
+      "text": "교전 지시문 {fight_foe} {fight_gauge}/{fight_max}"
+    }
+  ],
+  "rules": {
+    "events": [
+      {
+        "id": "ev_clash",
+        "when": "foe == \"S\"",
+        "check": "clash",
+        "notify": "이벤트 굴림"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "id": "clash",
+      "label": "전투 판정",
+      "roll": "rand(1, 20)",
+      "mod": "2",
+      "vs": "10 + foe_n * 2",
+      "fight": {
+        "gauge": "20 + foe_n * 20",
+        "reply": "dodge",
+        "foe": "{foe}급 상대",
+        "win": {
+          "effects": [
+            {
+              "set": "fame",
+              "expr": "fame + 5"
+            },
+            {
+              "set": "foe",
+              "expr": "\"없음\""
+            }
+          ],
+          "inject": "승리 연출."
+        },
+        "lose": {
+          "when": "hp <= 0",
+          "inject": "패배 연출."
+        },
+        "idleTurns": 3
+      },
+      "grades": [
+        {
+          "when": "total >= vs + 7",
+          "label": "압도",
+          "gain": 50,
+          "inject": "압도 연출"
+        },
+        {
+          "when": "total >= vs",
+          "label": "우세",
+          "gain": 25
+        },
+        {
+          "label": "고전",
+          "gain": 10
+        }
+      ]
+    },
+    {
+      "id": "dodge",
+      "label": "회피 판정",
+      "roll": "rand(1, 20)",
+      "vs": "12",
+      "grades": [
+        {
+          "when": "total >= vs",
+          "label": "회피"
+        },
+        {
+          "label": "피격",
+          "effects": [
+            {
+              "set": "hp",
+              "expr": "max(hp - 30, 0)"
+            }
+          ],
+          "inject": "맞았다."
+        }
+      ]
+    }
+  ],
+  "updater": {
+    "allow": [
+      {
+        "id": "hp",
+        "maxDelta": 30
+      },
+      {
+        "id": "foe"
+      }
+    ]
+  }
+}

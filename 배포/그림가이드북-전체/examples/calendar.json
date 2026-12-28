@@ -1,0 +1,140 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "작은 모험 기록"
+  },
+  "vars": [
+    {
+      "id": "hp",
+      "label": "체력",
+      "type": "int",
+      "init": 100,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "gold",
+      "label": "소지금",
+      "type": "int",
+      "init": 100,
+      "min": 0,
+      "format": "{v} G"
+    },
+    {
+      "id": "location",
+      "label": "현재 위치",
+      "type": "enum",
+      "init": "시작 마을",
+      "enum": [
+        "시작 마을",
+        "숲 입구",
+        "오래된 탑"
+      ]
+    },
+    {
+      "id": "bag",
+      "label": "가방",
+      "type": "list",
+      "init": [],
+      "maxItems": 20,
+      "itemMaxLength": 40
+    },
+    {
+      "id": "schedule",
+      "label": "일정",
+      "type": "list",
+      "init": [],
+      "maxItems": 20,
+      "itemMaxLength": 80
+    },
+    {
+      "id": "skip_day",
+      "label": "흐른 날",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 3650
+    }
+  ],
+  "statusUI": {
+    "mode": "auto",
+    "layout": "stack",
+    "groups": [
+      {
+        "label": "모험가",
+        "items": [
+          {
+            "var": "hp",
+            "bar": {
+              "max": 100
+            }
+          },
+          {
+            "var": "gold"
+          },
+          {
+            "var": "location"
+          },
+          {
+            "var": "bag"
+          }
+        ]
+      }
+    ]
+  },
+  "promptState": {
+    "position": "history_end",
+    "template": "[현재 상태] 체력 {hp}/100 · 소지금 {gold} G · 위치 {location} · 가방 {bag} · {date} {clock} · 일정 {schedule}",
+    "includeEvents": true
+  },
+  "updater": {
+    "model": "aux",
+    "allow": [
+      {
+        "id": "hp",
+        "maxDelta": 30
+      },
+      {
+        "id": "location"
+      },
+      {
+        "id": "schedule"
+      },
+      {
+        "id": "skip_day",
+        "maxGain": 3650
+      }
+    ]
+  },
+  "time": {
+    "start": "2026-05-18 08:00",
+    "advance": "explicit",
+    "expose": [
+      "date",
+      "clock",
+      "elapsed"
+    ]
+  },
+  "calendar": {
+    "label": "모험 일정",
+    "list": "schedule",
+    "marks": [
+      {
+        "label": "장날",
+        "weekday": "금"
+      },
+      {
+        "label": "월말 정산",
+        "dom": 28
+      }
+    ]
+  },
+  "rules": {
+    "onTurn": [
+      {
+        "list": "schedule",
+        "expire": "elapsed"
+      }
+    ]
+  }
+}

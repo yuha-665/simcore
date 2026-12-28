@@ -1,0 +1,12 @@
+01	01-08-map-bindings.png
+02	02-09-map-preview.png
+03	03-10-map-places.png
+04	04-11-map-result.png
+05	05-06-sheets.png
+06	06-06-sheets-result.png
+07	07-06-party.png
+08	08-06-party-result.png
+09	09-06-upgrade.png
+10	10-06-upgrade-result.png
+11	11-06-scenario.png
+12	12-06-scenario-result.png

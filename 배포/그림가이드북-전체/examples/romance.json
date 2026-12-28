@@ -1,0 +1,621 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "연애 — 관계 시뮬",
+    "author": "SimCore 템플릿"
+  },
+  "time": {
+    "start": "2026-03-02 08:30",
+    "advance": "explicit",
+    "format": {
+      "date": "M월 D일",
+      "clock": "HH:mm"
+    }
+  },
+  "calendar": {
+    "label": "달력",
+    "icon": "📅",
+    "list": "plans",
+    "note": "날짜를 누르면 약속을 등록할 수 있다.",
+    "marks": [
+      {
+        "label": "상대 생일",
+        "month": 5,
+        "dom": 14,
+        "note": "잊으면 큰일 난다."
+      },
+      {
+        "label": "도서부 모임",
+        "weekday": "수"
+      }
+    ]
+  },
+  "vars": [
+    {
+      "id": "affection",
+      "label": "호감도",
+      "type": "int",
+      "init": 10,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "tension",
+      "label": "설렘",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 100,
+      "desc": "순간적인 두근거림. 시간이 지나면 가라앉는다."
+    },
+    {
+      "id": "jealousy",
+      "label": "질투",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "stage",
+      "label": "관계",
+      "type": "enum",
+      "init": "타인",
+      "enum": [
+        "타인",
+        "지인",
+        "친구",
+        "썸",
+        "연인"
+      ]
+    },
+    {
+      "id": "mood",
+      "label": "상대 기분",
+      "type": "enum",
+      "init": "보통",
+      "enum": [
+        "가라앉음",
+        "보통",
+        "밝음"
+      ]
+    },
+    {
+      "id": "place",
+      "label": "장소",
+      "type": "text",
+      "init": "학교 복도",
+      "maxLength": 40
+    },
+    {
+      "id": "memories",
+      "label": "함께한 기억",
+      "type": "list",
+      "init": [],
+      "maxItems": 15,
+      "itemMaxLength": 40,
+      "desc": "둘 사이에 실제로 있었던 일. 나중에 대화에서 다시 꺼내 쓴다."
+    },
+    {
+      "id": "confessed",
+      "label": "고백함",
+      "type": "bool",
+      "init": false
+    },
+    {
+      "id": "plans",
+      "label": "약속",
+      "type": "list",
+      "init": [],
+      "maxItems": 10,
+      "itemMaxLength": 30,
+      "desc": "앞으로 잡힌 약속. 서사에서 새 약속이 잡히면 \"내용 @+N\"(N일 뒤)으로 추가하라. 날짜가 지나면 자동으로 지워진다."
+    },
+    {
+      "id": "skip_day",
+      "label": "건너뛴 일수",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 3650,
+      "desc": "며칠 통째로 지났나. 같은 날 안이면 0. 자고 일어나 이튿날이면 1. 2 이상은 \"며칠 뒤\"처럼 명시적으로 건너뛴 만큼만 — \"한 달 뒤\"면 30, \"1년 뒤\"면 365, 깎지 말고 그대로."
+    },
+    {
+      "id": "skip_min",
+      "label": "흐른 시간(분)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1440,
+      "desc": "이번 장면에서 흐른 시간(분). 대화 한 토막이면 5~20, 데이트·수업이면 60~180. 날짜가 넘어가면 skip_day를 올리고 여기엔 그날 안에서 흐른 분만."
+    },
+    {
+      "id": "day_break",
+      "label": "(내부) 다음날 예약",
+      "type": "bool",
+      "init": false
+    },
+    {
+      "id": "wake_at",
+      "label": "(내부) 다음 장면 시간대",
+      "type": "enum",
+      "init": "미정",
+      "enum": [
+        "미정",
+        "새벽",
+        "아침",
+        "정오",
+        "오후",
+        "저녁",
+        "밤",
+        "심야"
+      ],
+      "desc": "day_break가 true일 때, 또는 이번 턴에 하루가 넘어갔다고 신고할 때만: 하루를 마친 뒤 새로 시작된 장면이 실제로 잡은 때를 장면에서 읽어 적어라 (새벽/아침/정오/오후/저녁/밤/심야 — 심야는 자정 넘김). 아침이라 단정하지 마라. 시계는 시스템이 '다음으로 돌아오는 그 시간대'로 맞춘다."
+    }
+  ],
+  "derived": [
+    {
+      "id": "closeness",
+      "label": "친밀도",
+      "expr": "clamp(round(affection * 0.7 + count(memories) * 3), 0, 100)"
+    }
+  ],
+  "rules": {
+    "onTurn": [
+      {
+        "set": "tension",
+        "expr": "max(tension - 3, 0)"
+      },
+      {
+        "set": "jealousy",
+        "expr": "max(jealousy - 2, 0)"
+      },
+      {
+        "list": "plans",
+        "expire": "elapsed"
+      }
+    ],
+    "events": [
+      {
+        "id": "to_acq",
+        "when": "affection >= 15 and stage == \"타인\"",
+        "effects": [
+          {
+            "set": "stage",
+            "expr": "\"지인\""
+          }
+        ],
+        "notify": "이제 서로 얼굴과 이름을 아는 사이가 되었다."
+      },
+      {
+        "id": "to_friend",
+        "when": "affection >= 35 and stage == \"지인\"",
+        "effects": [
+          {
+            "set": "stage",
+            "expr": "\"친구\""
+          }
+        ],
+        "notify": "스스럼없이 말을 걸 수 있는 사이가 되었다."
+      },
+      {
+        "id": "to_crush",
+        "when": "affection >= 60 and stage == \"친구\"",
+        "effects": [
+          {
+            "set": "stage",
+            "expr": "\"썸\""
+          }
+        ],
+        "notify": "친구라 부르기엔 애매한 공기가 흐르기 시작했다."
+      },
+      {
+        "id": "ready",
+        "once": true,
+        "when": "affection >= 75 and not confessed",
+        "notify": "마음을 전해도 좋을 만큼 분위기가 무르익었다."
+      },
+      {
+        "id": "to_lover",
+        "when": "confessed and stage != \"연인\"",
+        "effects": [
+          {
+            "set": "stage",
+            "expr": "\"연인\""
+          }
+        ],
+        "notify": "두 사람은 마침내 연인이 되었다."
+      },
+      {
+        "id": "drift",
+        "when": "affection <= 5 and stage != \"타인\"",
+        "effects": [
+          {
+            "set": "stage",
+            "expr": "\"지인\""
+          },
+          {
+            "set": "mood",
+            "expr": "\"가라앉음\""
+          }
+        ],
+        "notify": "사이가 눈에 띄게 서먹해졌다."
+      },
+      {
+        "id": "day_break_sync",
+        "when": "day_break and wake_at != '미정'",
+        "effects": [
+          {
+            "set": "skip_min",
+            "expr": "(((wake_at == '새벽' ? 5 : (wake_at == '아침' ? 8 : (wake_at == '정오' ? 12 : (wake_at == '오후' ? 15 : (wake_at == '저녁' ? 19 : (wake_at == '밤' ? 22 : 1)))))) * 60 - (hour * 60 + minute)) + 1439) % 1440 + 1"
+          },
+          {
+            "set": "day_break",
+            "expr": "false"
+          },
+          {
+            "set": "wake_at",
+            "expr": "'미정'"
+          }
+        ]
+      }
+    ],
+    "randomEvents": {
+      "chancePerTurn": 0.35,
+      "table": [
+        {
+          "id": "rain",
+          "weight": 2,
+          "cooldown": 5,
+          "effects": [
+            {
+              "set": "tension",
+              "expr": "tension + 15"
+            }
+          ],
+          "notify": "갑작스러운 비로 좁은 처마 밑에 둘만 남았다."
+        },
+        {
+          "id": "interrupt",
+          "weight": 2,
+          "when": "tension >= 30",
+          "cooldown": 4,
+          "effects": [
+            {
+              "set": "tension",
+              "expr": "tension - 15"
+            }
+          ],
+          "notify": "결정적인 순간에 친구가 끼어들어 분위기가 흩어졌다."
+        },
+        {
+          "id": "gift_recv",
+          "weight": 2,
+          "when": "stage != \"타인\"",
+          "cooldown": 6,
+          "effects": [
+            {
+              "set": "affection",
+              "expr": "affection + 5"
+            },
+            {
+              "set": "mood",
+              "expr": "\"밝음\""
+            }
+          ],
+          "notify": "상대가 작은 선물을 건넸다."
+        },
+        {
+          "id": "rival",
+          "weight": 1,
+          "when": "affection >= 40",
+          "cooldown": 8,
+          "effects": [
+            {
+              "set": "jealousy",
+              "expr": "jealousy + 25"
+            }
+          ],
+          "notify": "상대의 곁에 낯선 사람이 보였다."
+        }
+      ]
+    }
+  },
+  "directives": [
+    {
+      "id": "stage_stranger",
+      "when": "stage == \"타인\" or stage == \"지인\"",
+      "text": "[관계 지시] 아직 가까운 사이가 아니다. 존댓말 혹은 서먹한 말투, 조심스러운 거리감을 유지하라. 스킨십·애칭 금지."
+    },
+    {
+      "id": "stage_crush",
+      "when": "stage == \"썸\"",
+      "text": "[관계 지시] 연인은 아니다. 확신 대신 망설임, 우연을 가장한 접근, 말끝을 흐리는 여운으로 그려라."
+    },
+    {
+      "id": "stage_lover",
+      "when": "stage == \"연인\"",
+      "text": "[관계 지시] 연인 사이다. 호칭과 말투에 편안함과 애정이 묻어나야 한다."
+    },
+    {
+      "id": "high_tension",
+      "when": "tension >= 60",
+      "text": "[분위기] 설렘 {tension}/100. 시선이 오래 머물고 말이 자꾸 끊기는, 공기가 달아오른 장면으로."
+    },
+    {
+      "id": "jealous",
+      "when": "jealousy >= 50",
+      "text": "[감정] 질투가 짙다. 티내지 않으려다 새어 나오는 가시 돋친 말투를 섞어라."
+    },
+    {
+      "id": "recall",
+      "when": "count(memories) >= 3",
+      "text": "[연속성] 함께한 기억({memories:tags})을 대화에서 자연스럽게 다시 꺼내 쓰라."
+    },
+    {
+      "id": "day_break_pending",
+      "when": "day_break",
+      "text": "[시간] 다음 장면은 하루를 마치고 난 뒤다 — 대개 다음 날이지만, 새벽에 잠들었다면 같은 날 아침일 수 있다. 시각은 문맥이 정한다 — 새벽 등교, 늦잠, 점심 약속, 저녁 재회 모두 가능하다. 아침으로 단정하지 마라. 장면의 시각이 자연스럽게 드러나게 하라."
+    }
+  ],
+  "actions": [
+    {
+      "id": "talk",
+      "label": "💬 말 걸기",
+      "mode": "oneshot",
+      "cooldown": 1,
+      "inject": "[플레이어 행동] 먼저 말을 건넨다.",
+      "effects": [
+        {
+          "set": "tension",
+          "expr": "tension + 3"
+        }
+      ]
+    },
+    {
+      "id": "give_gift",
+      "label": "🎁 선물",
+      "mode": "oneshot",
+      "cooldown": 3,
+      "inject": "[플레이어 행동] 준비해 온 선물을 건넨다.",
+      "effects": [
+        {
+          "set": "affection",
+          "expr": "affection + 5"
+        },
+        {
+          "set": "mood",
+          "expr": "\"밝음\""
+        }
+      ]
+    },
+    {
+      "id": "confess",
+      "label": "💗 고백",
+      "mode": "oneshot",
+      "when": "affection >= 70 and not confessed",
+      "inject": "[플레이어 행동] 용기를 내어 마음을 고백한다.",
+      "effects": [
+        {
+          "set": "confessed",
+          "expr": "1"
+        },
+        {
+          "set": "tension",
+          "expr": "100"
+        }
+      ]
+    },
+    {
+      "id": "end_day",
+      "label": "🌙 하루를 마친다",
+      "mode": "oneshot",
+      "cooldown": 1,
+      "dayClose": true,
+      "inject": "[시간] 오늘은 여기까지다. 다음 장면은 하루를 마치고 난 뒤 — 시각은 문맥이 정한다.",
+      "effects": [
+        {
+          "set": "day_break",
+          "expr": "true"
+        }
+      ]
+    }
+  ],
+  "updater": {
+    "allow": [
+      {
+        "id": "affection",
+        "maxGain": 8,
+        "maxLoss": 15
+      },
+      {
+        "id": "tension",
+        "maxDelta": 20
+      },
+      {
+        "id": "jealousy",
+        "maxDelta": 20
+      },
+      {
+        "id": "memories"
+      },
+      {
+        "id": "mood"
+      },
+      {
+        "id": "place",
+        "maxLength": 40
+      },
+      {
+        "id": "plans"
+      },
+      {
+        "id": "skip_day",
+        "maxGain": 3650
+      },
+      {
+        "id": "skip_min",
+        "maxGain": 720
+      },
+      {
+        "id": "wake_at"
+      }
+    ],
+    "guide": "기억(memories)에는 실제로 있었던 사건만 한 줄로 add하라. 호감도는 상대의 반응이 뚜렷할 때만 움직여라."
+  },
+  "promptState": {
+    "template": "[관계 현황 — {date} ({weekday}) {clock} · {stage}]\n장소 {place} | 호감 {affection}/100 | 설렘 {tension} | 친밀 {closeness} | 상대 기분 {mood}{jealousy >= 30 ? \" | 질투 \" + jealousy : \"\"}\n함께한 기억: {memories:tags}",
+    "includeEvents": true
+  },
+  "statusUI": {
+    "mode": "auto",
+    "collapsible": true,
+    "groups": [
+      {
+        "label": "관계",
+        "items": [
+          {
+            "var": "date"
+          },
+          {
+            "var": "clock"
+          },
+          {
+            "var": "stage"
+          },
+          {
+            "var": "affection",
+            "bar": {
+              "max": 100
+            },
+            "color": "affection >= 60 ? \"#e0559b\" : \"#5b8def\""
+          },
+          {
+            "var": "closeness",
+            "bar": {
+              "max": 100
+            }
+          }
+        ]
+      },
+      {
+        "label": "감정",
+        "items": [
+          {
+            "var": "tension",
+            "bar": {
+              "max": 100
+            }
+          },
+          {
+            "var": "jealousy",
+            "bar": {
+              "max": 100
+            },
+            "showWhen": "jealousy > 0"
+          },
+          {
+            "var": "mood"
+          }
+        ]
+      },
+      {
+        "label": "기록",
+        "items": [
+          {
+            "var": "place"
+          },
+          {
+            "var": "memories"
+          }
+        ]
+      }
+    ],
+    "customCSS": ".sim-status { background:linear-gradient(180deg,#fff6f3,#fdeae6); border:1px solid #f0c4bb; border-radius:14px; color:#5a3b3a; box-shadow:0 3px 10px rgba(214,146,140,.18); }\n.sim-status summary { color:#d0687a; letter-spacing:.04em; }\n.sim-group { background:rgba(255,255,255,.55); border-radius:10px; padding:7px 9px; }\n.sim-group-label { color:#c2596c; font-size:.83em; letter-spacing:.08em; }\n.sim-label { color:#8a6b6b; opacity:1; }\n.sim-value { color:#4a2c2c; font-weight:700; }\n.sim-badge, .sim-tag { background:#fce0e4; color:#b04b60; border:1px solid #f2c3cb; }\n.sim-bar { background:#f7dcdc; height:9px; }\n.sim-bar-fill { background:linear-gradient(90deg,#f4a6b8,#e0559b); }\n.sim-action { border-color:#eeb6bd; color:#c2596c; background:#fff2f3; }\n.sim-action.sim-armed { border-color:#e0559b; background:#fbdde5; }\n.sim-log { color:#9b7d7d; }"
+  },
+  "assets": {
+    "packs": [
+      {
+        "id": "partner",
+        "source": "이 봇 자체",
+        "enabled": false,
+        "sep": "_",
+        "format": "<img=\"{name}\">",
+        "slots": [
+          {
+            "id": "who",
+            "label": "인물",
+            "values": [
+              "Hana"
+            ]
+          },
+          {
+            "id": "emo",
+            "label": "감정",
+            "fallback": "normal",
+            "values": [
+              "normal",
+              "smile",
+              "shy",
+              "angry",
+              "sad",
+              "surprised"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "setup": {
+    "presets": [
+      {
+        "id": "classmate",
+        "label": "같은 반 친구",
+        "set": {
+          "stage": "지인",
+          "affection": 20,
+          "place": "교실"
+        }
+      },
+      {
+        "id": "firstmeet",
+        "label": "초면",
+        "set": {
+          "stage": "타인",
+          "affection": 5,
+          "place": "거리"
+        }
+      },
+      {
+        "id": "reunion",
+        "label": "재회",
+        "set": {
+          "stage": "친구",
+          "affection": 40,
+          "place": "오랜만의 약속 장소"
+        }
+      },
+      {
+        "id": "autumn",
+        "label": "2학기 — 가을부터",
+        "set": {
+          "stage": "지인",
+          "affection": 25,
+          "place": "교실"
+        },
+        "startAt": "2026-10-05 08:30"
+      }
+    ],
+    "ai": {
+      "enabled": true,
+      "vars": [
+        "place",
+        "affection",
+        "stage",
+        "mood"
+      ],
+      "instruction": "[최초 설정] 아직 이야기가 시작되지 않았다. 유저와 함께 상대 인물과 두 사람의 관계, 첫 장면의 배경을 정하는 대화를 하라. 정해지면 첫 만남 직전 상황을 정리해 서술하라.",
+      "guide": "유저가 정한 관계 설정에 맞는 단계와 호감도로 시작하라."
+    }
+  }
+}

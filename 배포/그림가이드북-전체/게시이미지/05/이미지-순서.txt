@@ -1,0 +1,15 @@
+01	01-04-shop-bindings.png
+02	02-05-shop-prices.png
+03	03-06-shop-stock.png
+04	04-07-shop-result.png
+05	05-05-shop-sell.png
+06	06-05-shop-more.png
+07	07-05-board.png
+08	08-05-board-control.png
+09	09-05-board-result.png
+10	10-05-messenger.png
+11	11-05-messenger-control.png
+12	12-05-messenger-result.png
+13	13-05-quest.png
+14	14-05-quest-reward.png
+15	15-05-quest-result.png

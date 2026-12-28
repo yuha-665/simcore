@@ -1,0 +1,126 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "작은 모험 기록"
+  },
+  "vars": [
+    {
+      "id": "hp",
+      "label": "체력",
+      "type": "int",
+      "init": 100,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "gold",
+      "label": "소지금",
+      "type": "int",
+      "init": 100,
+      "min": 0,
+      "format": "{v} G"
+    },
+    {
+      "id": "location",
+      "label": "현재 위치",
+      "type": "enum",
+      "init": "시작 마을",
+      "enum": [
+        "시작 마을",
+        "숲 입구",
+        "오래된 탑"
+      ]
+    },
+    {
+      "id": "bag",
+      "label": "가방",
+      "type": "list",
+      "init": [],
+      "maxItems": 20,
+      "itemMaxLength": 40
+    }
+  ],
+  "statusUI": {
+    "mode": "auto",
+    "layout": "stack",
+    "groups": [
+      {
+        "label": "모험가",
+        "items": [
+          {
+            "var": "hp",
+            "bar": {
+              "max": 100
+            }
+          },
+          {
+            "var": "gold"
+          },
+          {
+            "var": "location"
+          },
+          {
+            "var": "bag"
+          }
+        ]
+      }
+    ]
+  },
+  "promptState": {
+    "position": "history_end",
+    "template": "[현재 상태] 체력 {hp}/100 · 소지금 {gold} G · 위치 {location} · 가방 {bag}",
+    "includeEvents": true
+  },
+  "updater": {
+    "model": "aux",
+    "allow": [
+      {
+        "id": "hp",
+        "maxDelta": 30
+      },
+      {
+        "id": "location"
+      }
+    ]
+  },
+  "liveChoices": {
+    "label": "다음 길",
+    "when": "true",
+    "chance": 1,
+    "count": [
+      2,
+      3
+    ],
+    "strict": "last",
+    "worst": "대기",
+    "timeout": 2,
+    "tags": [
+      {
+        "id": "탐사",
+        "desc": "숲 입구로 나아가기",
+        "effects": [
+          {
+            "set": "location",
+            "expr": "'숲 입구'"
+          }
+        ]
+      },
+      {
+        "id": "휴식",
+        "desc": "안전한 곳에서 회복",
+        "effects": [
+          {
+            "set": "hp",
+            "expr": "min(hp + 10, 100)"
+          }
+        ]
+      },
+      {
+        "id": "대기",
+        "desc": "아무 선택도 하지 않고 기다리기"
+      }
+    ],
+    "guide": "마을을 떠날지 쉬어 갈지 선택하게 한다. 위험한 행동을 강요하지 않는다.",
+    "desc": "어느 길로 갈까?"
+  }
+}

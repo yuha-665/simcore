@@ -1,0 +1,8 @@
+01	01-07-secrets.png
+02	02-07-secrets-result.png
+03	03-07-front.png
+04	04-07-front-result.png
+05	05-07-checkpoint.png
+06	06-07-checkpoint-result.png
+07	07-07-assets.png
+08	08-07-assets-slots.png

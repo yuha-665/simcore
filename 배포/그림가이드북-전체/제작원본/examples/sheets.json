@@ -1,0 +1,167 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "그림가이드 · 여러 장 지도"
+  },
+  "vars": [
+    {
+      "id": "location",
+      "label": "위치",
+      "type": "enum",
+      "enum": [
+        "어소",
+        "기온",
+        "시마바라",
+        "가모가와 동안",
+        "에도",
+        "수문",
+        "망루 밑"
+      ],
+      "init": "어소"
+    },
+    {
+      "id": "visited",
+      "label": "발자취",
+      "type": "list",
+      "init": [],
+      "maxItems": 20
+    },
+    {
+      "id": "rumors",
+      "label": "소문",
+      "type": "list",
+      "init": []
+    },
+    {
+      "id": "finds",
+      "label": "찾아낸 곳",
+      "type": "list",
+      "init": []
+    }
+  ],
+  "map": {
+    "label": "교토 전도",
+    "ratio": 1.1,
+    "locVar": "location",
+    "seenVar": "visited",
+    "listVar": "finds",
+    "categories": [
+      {
+        "label": "권력",
+        "color": "#b3392f"
+      },
+      {
+        "label": "유흥"
+      }
+    ],
+    "zones": [
+      {
+        "label": "가모가와 동안",
+        "x": 60,
+        "y": 5,
+        "w": 35,
+        "h": 80,
+        "desc": "강 건너"
+      },
+      {
+        "label": "서쪽 들판",
+        "x": 0,
+        "y": 60,
+        "w": 30,
+        "h": 40,
+        "match": [
+          "들판"
+        ]
+      }
+    ],
+    "places": [
+      {
+        "name": "어소",
+        "sub": "御所",
+        "cat": "권력",
+        "x": 40,
+        "y": 20,
+        "desc": "천황의 거처",
+        "known": true,
+        "to": "under"
+      },
+      {
+        "name": "기온",
+        "cat": "유흥",
+        "x": 75,
+        "y": 45,
+        "desc": "등불 거리",
+        "rumor": "밤새 불이 안 꺼진다는",
+        "known": "has(rumors, \"기온\")"
+      },
+      {
+        "name": "시마바라",
+        "cat": "유흥",
+        "x": 15,
+        "y": 70,
+        "desc": "유곽",
+        "alias": [
+          "島原"
+        ]
+      }
+    ],
+    "exits": [
+      {
+        "label": "에도",
+        "dir": "e",
+        "to": "under"
+      },
+      {
+        "label": "도카이도",
+        "dir": "e"
+      },
+      {
+        "label": "오사카",
+        "dir": "sw"
+      },
+      {
+        "label": "구라마",
+        "dir": "n"
+      }
+    ],
+    "sheets": [
+      {
+        "id": "under",
+        "label": "지하 수로",
+        "fog": true,
+        "ratio": 0.8,
+        "note": "물소리가 난다",
+        "zones": [
+          {
+            "label": "북쪽 수로",
+            "x": 5,
+            "y": 5,
+            "w": 40,
+            "h": 40
+          }
+        ],
+        "places": [
+          {
+            "name": "수문",
+            "x": 20,
+            "y": 20,
+            "desc": "녹슨 문"
+          },
+          {
+            "name": "망루 밑",
+            "x": 60,
+            "y": 60,
+            "known": true
+          }
+        ],
+        "exits": [
+          {
+            "label": "지상으로",
+            "dir": "n",
+            "to": "main"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,529 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "TRPG — 주사위 판정",
+    "author": "SimCore 템플릿"
+  },
+  "vars": [
+    {
+      "id": "str",
+      "label": "근력",
+      "type": "int",
+      "init": 14,
+      "min": 3,
+      "max": 20
+    },
+    {
+      "id": "dex",
+      "label": "민첩",
+      "type": "int",
+      "init": 12,
+      "min": 3,
+      "max": 20
+    },
+    {
+      "id": "wit",
+      "label": "지력",
+      "type": "int",
+      "init": 10,
+      "min": 3,
+      "max": 20
+    },
+    {
+      "id": "cha",
+      "label": "매력",
+      "type": "int",
+      "init": 10,
+      "min": 3,
+      "max": 20
+    },
+    {
+      "id": "hp",
+      "label": "HP",
+      "type": "int",
+      "init": 20,
+      "min": 0,
+      "max": 40
+    },
+    {
+      "id": "stamina",
+      "label": "기력",
+      "type": "int",
+      "init": 6,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "id": "dc",
+      "label": "난이도",
+      "type": "int",
+      "init": 13,
+      "min": 5,
+      "max": 30,
+      "desc": "이번 상황의 판정 난이도. 쉬우면 10, 보통 13, 어려우면 17, 지극히 어려우면 20."
+    },
+    {
+      "id": "dmg",
+      "label": "피해량",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
+      "desc": "이번 공격이 입힌 피해. 판정이 정하고, 다음 턴에 0으로 돌아간다."
+    },
+    {
+      "id": "adv",
+      "label": "이점 대기",
+      "type": "bool",
+      "init": false,
+      "desc": "켜져 있으면 다음 판정을 두 번 굴려 높은 눈을 쓴다. 쓰면 꺼진다."
+    },
+    {
+      "id": "check_stat",
+      "label": "판정 능력",
+      "type": "enum",
+      "init": "근력",
+      "enum": [
+        "근력",
+        "민첩",
+        "지력",
+        "매력"
+      ],
+      "cmd": "능력",
+      "desc": "상시 판정이 어느 능력으로 구르는지. 지금 장면의 시도에 맞는 능력으로 유지하라 — 힘쓰기는 근력, 재빠른 움직임은 민첩, 추리·지식은 지력, 설득·언변은 매력."
+    },
+    {
+      "id": "need_roll",
+      "label": "판정 요청",
+      "type": "bool",
+      "init": false,
+      "desc": "서사상 판정이 필요한데 유저가 버튼을 누르지 않았을 때 켠다. 시스템이 대신 굴린다."
+    },
+    {
+      "id": "conditions",
+      "label": "상태",
+      "type": "list",
+      "init": [],
+      "maxItems": 6,
+      "itemMaxLength": 20
+    }
+  ],
+  "derived": [
+    {
+      "id": "str_mod",
+      "label": "근력 보정",
+      "expr": "floor((str - 10) / 2)"
+    },
+    {
+      "id": "dex_mod",
+      "label": "민첩 보정",
+      "expr": "floor((dex - 10) / 2)"
+    },
+    {
+      "id": "wit_mod",
+      "label": "지력 보정",
+      "expr": "floor((wit - 10) / 2)"
+    },
+    {
+      "id": "cha_mod",
+      "label": "매력 보정",
+      "expr": "floor((cha - 10) / 2)"
+    }
+  ],
+  "checks": [
+    {
+      "id": "ck_free",
+      "label": "판정",
+      "roll": "adv ? max(rand(1, 20), rand(1, 20)) : rand(1, 20)",
+      "mod": "check_stat == \"근력\" ? str_mod : (check_stat == \"민첩\" ? dex_mod : (check_stat == \"지력\" ? wit_mod : cha_mod))",
+      "vs": "dc",
+      "grades": [
+        {
+          "when": "roll == 20",
+          "label": "대성공",
+          "inject": "기대 이상의 성과다 — 극적으로 그려라."
+        },
+        {
+          "when": "roll == 1",
+          "label": "대실패",
+          "inject": "단순한 실패가 아니라 상황을 악화시키는 대실패로 그려라."
+        },
+        {
+          "when": "total >= vs",
+          "label": "성공"
+        },
+        {
+          "label": "실패"
+        }
+      ]
+    },
+    {
+      "id": "ck_attack",
+      "label": "공격 판정",
+      "roll": "adv ? max(rand(1, 20), rand(1, 20)) : rand(1, 20)",
+      "mod": "str_mod",
+      "vs": "dc",
+      "grades": [
+        {
+          "when": "roll == 20",
+          "label": "대성공",
+          "inject": "압도적인 일격이다 — 극적으로 그려라.",
+          "effects": [
+            {
+              "set": "dmg",
+              "expr": "rand(1, 8) + rand(1, 8) + str_mod"
+            }
+          ]
+        },
+        {
+          "when": "roll == 1",
+          "label": "대실패",
+          "inject": "빈틈을 내주고 반격까지 허용한 대실패로 그려라.",
+          "effects": [
+            {
+              "set": "hp",
+              "expr": "hp - rand(1, 4)"
+            }
+          ]
+        },
+        {
+          "when": "total >= vs",
+          "label": "성공",
+          "effects": [
+            {
+              "set": "dmg",
+              "expr": "rand(1, 8) + str_mod"
+            }
+          ]
+        },
+        {
+          "label": "실패"
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "onTurn": [
+      {
+        "set": "dmg",
+        "expr": "0"
+      },
+      {
+        "set": "stamina",
+        "expr": "min(stamina + 1, 10)"
+      }
+    ],
+    "events": [
+      {
+        "id": "do_roll",
+        "when": "need_roll",
+        "check": "ck_free",
+        "effects": [
+          {
+            "set": "adv",
+            "expr": "0"
+          },
+          {
+            "set": "need_roll",
+            "expr": "0"
+          }
+        ],
+        "notify": "판정이 필요한 상황이라 주사위를 굴렸다."
+      },
+      {
+        "id": "downed",
+        "when": "hp <= 0",
+        "effects": [
+          {
+            "list": "conditions",
+            "add": [
+              "빈사"
+            ]
+          },
+          {
+            "set": "hp",
+            "expr": "1"
+          }
+        ],
+        "notify": "치명상을 입고 쓰러졌다. 간신히 숨만 붙어 있다."
+      },
+      {
+        "id": "exhausted",
+        "when": "stamina <= 0",
+        "effects": [
+          {
+            "list": "conditions",
+            "add": [
+              "탈진"
+            ]
+          }
+        ],
+        "notify": "기력이 바닥났다. 몸이 말을 듣지 않는다."
+      }
+    ],
+    "randomEvents": {
+      "chancePerTurn": 0.22,
+      "table": [
+        {
+          "id": "ambush",
+          "weight": 3,
+          "cooldown": 4,
+          "effects": [
+            {
+              "set": "hp",
+              "expr": "hp - rand(1, 6)"
+            }
+          ],
+          "notify": "기습을 당했다. 미처 피하지 못하고 한 대 맞았다."
+        },
+        {
+          "id": "find",
+          "weight": 2,
+          "cooldown": 5,
+          "effects": [
+            {
+              "set": "stamina",
+              "expr": "min(stamina + 3, 10)"
+            }
+          ],
+          "notify": "쉴 만한 자리를 찾아 잠시 숨을 돌렸다."
+        },
+        {
+          "id": "omen",
+          "weight": 1,
+          "cooldown": 8,
+          "effects": [
+            {
+              "set": "adv",
+              "expr": "1"
+            }
+          ],
+          "notify": "기묘한 행운의 조짐이 스쳤다. 다음 시도가 유리하게 풀릴 것 같다."
+        }
+      ]
+    }
+  },
+  "directives": [
+    {
+      "id": "dmg_note",
+      "when": "dmg > 0",
+      "text": "[피해] 이번 공격으로 {dmg}의 피해를 입혔다. 수치를 본문에 적지 말고 타격의 무게로 묘사하라."
+    },
+    {
+      "id": "hurt",
+      "when": "hp <= 6",
+      "text": "[상태] HP {hp}/40. 숨이 가쁘고 시야가 흐려지는, 한 대만 더 맞으면 무너질 몸 상태를 묘사하라."
+    },
+    {
+      "id": "ask_roll",
+      "when": "not need_roll",
+      "text": "[판정 안내] 성패가 갈릴 행동인데 [판정] 결과가 함께 제시되지 않았다면, 결과를 임의로 정하지 말고 판정이 필요하다는 것만 드러내라. 수치 판정은 시스템이 처리한다."
+    }
+  ],
+  "actions": [
+    {
+      "id": "auto_roll",
+      "label": "🎲 상시 판정",
+      "mode": "hold",
+      "check": "ck_free",
+      "inject": "[행동] 이번 시도를 판정에 부친다.",
+      "effects": [
+        {
+          "set": "adv",
+          "expr": "0"
+        }
+      ]
+    },
+    {
+      "id": "attack",
+      "label": "⚔ 공격",
+      "mode": "oneshot",
+      "when": "stamina >= 1",
+      "check": "ck_attack",
+      "inject": "[행동] 무기를 들어 공격한다.",
+      "effects": [
+        {
+          "set": "stamina",
+          "expr": "stamina - 1"
+        },
+        {
+          "set": "adv",
+          "expr": "0"
+        }
+      ]
+    },
+    {
+      "id": "focus",
+      "label": "✨ 집중 (다음 판정 이점)",
+      "mode": "oneshot",
+      "when": "not adv",
+      "cooldown": 4,
+      "inject": "[행동] 호흡을 가다듬고 다음 순간에 집중한다.",
+      "effects": [
+        {
+          "set": "adv",
+          "expr": "1"
+        },
+        {
+          "set": "stamina",
+          "expr": "stamina - 1"
+        }
+      ]
+    }
+  ],
+  "updater": {
+    "allow": [
+      {
+        "id": "dc",
+        "maxDelta": 8
+      },
+      {
+        "id": "need_roll"
+      },
+      {
+        "id": "check_stat"
+      },
+      {
+        "id": "hp",
+        "maxDelta": 10
+      },
+      {
+        "id": "stamina",
+        "maxDelta": 3
+      },
+      {
+        "id": "conditions"
+      }
+    ],
+    "guide": "주사위 판정은 시스템이 굴린다 — 결과를 절대 정하지 마라. 판정 능력(check_stat)은 지금 장면의 시도에 맞게 유지하라 (힘쓰기 근력 / 몸놀림 민첩 / 추리 지력 / 언변 매력). 서사에 성패가 갈릴 시도가 나왔는데 아직 판정이 없으면 need_roll을 true로, dc는 상황 난이도에 맞게 정하라."
+  },
+  "promptState": {
+    "template": "[캐릭터] HP {hp}/40 | 기력 {stamina}/10 | 근력 {str}({str_mod}) 민첩 {dex}({dex_mod}) 지력 {wit}({wit_mod}) 매력 {cha}({cha_mod})\n상태: {conditions:tags}{adv ? \" | ✨이점 대기\" : \"\"} | 난이도 {dc}",
+    "includeEvents": true
+  },
+  "statusUI": {
+    "mode": "auto",
+    "collapsible": true,
+    "groups": [
+      {
+        "label": "판정",
+        "items": [
+          {
+            "var": "check_stat"
+          },
+          {
+            "var": "dc"
+          },
+          {
+            "var": "adv",
+            "showWhen": "adv"
+          }
+        ]
+      },
+      {
+        "label": "상태",
+        "items": [
+          {
+            "var": "hp",
+            "bar": {
+              "max": 40
+            },
+            "color": "hp <= 8 ? \"#c0392b\" : \"#27ae60\""
+          },
+          {
+            "var": "stamina",
+            "bar": {
+              "max": 10
+            }
+          },
+          {
+            "var": "conditions"
+          }
+        ]
+      },
+      {
+        "label": "능력치",
+        "visibility": "collapsed",
+        "items": [
+          {
+            "var": "str"
+          },
+          {
+            "var": "dex"
+          },
+          {
+            "var": "wit"
+          },
+          {
+            "var": "cha"
+          }
+        ]
+      }
+    ],
+    "customCSS": ".sim-status { background:#15121f; border:1px solid #3d3357; border-radius:5px; color:#d6d0e6; }\n.sim-status summary { color:#c9a84c; letter-spacing:.08em; }\n.sim-group { border-left:2px solid #3d3357; padding-left:9px; }\n.sim-group-label { color:#a08ad0; font-size:.8em; letter-spacing:.13em; }\n.sim-label { color:#8b83a6; opacity:1; }\n.sim-value { color:#f2ecff; font-weight:700; }\n.sim-badge, .sim-tag { background:#221c33; color:#c9a84c; border:1px solid #3d3357; border-radius:3px; }\n.sim-bar { background:#100d18; height:9px; border:1px solid #2a2340; border-radius:2px; }\n.sim-action { border-color:#4a3f6b; color:#bda6f0; border-radius:3px; background:#1d1830; }\n.sim-action.sim-armed { border-color:#c9a84c; background:#2a2136; color:#e8cf86; }\n.sim-log { color:#7a7291; }"
+  },
+  "setup": {
+    "presets": [
+      {
+        "id": "fighter",
+        "label": "전사 (근력형)",
+        "set": {
+          "str": 16,
+          "dex": 12,
+          "wit": 9,
+          "cha": 10,
+          "hp": 26,
+          "stamina": 8
+        }
+      },
+      {
+        "id": "rogue",
+        "label": "도적 (민첩형)",
+        "set": {
+          "str": 10,
+          "dex": 16,
+          "wit": 13,
+          "cha": 12,
+          "hp": 18,
+          "stamina": 7
+        }
+      },
+      {
+        "id": "mage",
+        "label": "학자 (지력형)",
+        "set": {
+          "str": 8,
+          "dex": 11,
+          "wit": 17,
+          "cha": 13,
+          "hp": 14,
+          "stamina": 5
+        }
+      },
+      {
+        "id": "bard",
+        "label": "유랑객 (매력형)",
+        "set": {
+          "str": 10,
+          "dex": 13,
+          "wit": 12,
+          "cha": 16,
+          "hp": 16,
+          "stamina": 6
+        }
+      }
+    ],
+    "ai": {
+      "enabled": true,
+      "vars": [
+        "str",
+        "dex",
+        "wit",
+        "cha",
+        "hp"
+      ],
+      "instruction": "[최초 설정] 아직 모험이 시작되지 않았다. 유저와 함께 캐릭터(직업, 성격, 특기)와 첫 장면을 정하는 대화를 하라. 정해지면 능력치를 배분하고 상황을 정리해 서술하라.",
+      "guide": "능력치 합이 대략 46~50이 되게 배분하라. 주력 능력은 16 이상, 약점은 10 이하로 뚜렷하게 만들어라."
+    }
+  }
+}

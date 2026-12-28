@@ -1,0 +1,452 @@
+{
+  "sourceVersion": "1.26.5",
+  "sourceCommit": "5349da7",
+  "builtForDate": "2026-11-24",
+  "chapters": [
+    {
+      "id": "01",
+      "title": "처음 설치하고 내 봇 만들기",
+      "images": 6,
+      "sections": [
+        {
+          "id": "start",
+          "title": "설치와 적용 — 편집한 내용을 채팅에 쓰기",
+          "summary": "플러그인 준비 → 작업본 열기 → 캐릭터에 적용"
+        },
+        {
+          "id": "templates",
+          "title": "템플릿 — 작동하는 작은 예제에서 시작하기",
+          "summary": "16종 내장 예제를 골라 구조를 익히기"
+        },
+        {
+          "id": "assistant",
+          "title": "AI 어시스턴트 — 원하는 기능을 말로 정리하기",
+          "summary": "창작·상담·변경 계획 확인을 구분해서 쓰기"
+        },
+        {
+          "id": "bible",
+          "title": "봇 제작 — 설정집·로어북·캐릭터 시트 만들기",
+          "summary": "세계관을 정리하고 시뮬레이션 설정으로 넘기기"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "title": "상태를 저장하고 보여주기",
+      "images": 15,
+      "sections": [
+        {
+          "id": "variables",
+          "title": "변수 — 체력·돈·위치 만들기",
+          "summary": "값 형식·시작값·범위를 정하기"
+        },
+        {
+          "id": "derived",
+          "title": "파생값 — 저장하지 않고 계산해서 보여주기",
+          "summary": "현재 변수에서 비율·등급·합계를 계산"
+        },
+        {
+          "id": "lists",
+          "title": "목록 — 가방·연락처·일정 담기",
+          "summary": "여러 항목을 한 변수에 저장하고 기능에 연결"
+        },
+        {
+          "id": "pool",
+          "title": "후보 풀·추첨 — 중복 없이 인물 뽑기",
+          "summary": "후보 목록 → 추첨 효과 → 결과 목록"
+        },
+        {
+          "id": "status",
+          "title": "상태창 — 체력·돈·위치를 보여주기",
+          "summary": "항목 고르기 → 게이지 → 동작 전후"
+        },
+        {
+          "id": "design",
+          "title": "상태창 꾸미기 — 내용과 디자인을 따로 다듬기",
+          "summary": "그룹·탭·접기·팝업과 디자인 요청"
+        },
+        {
+          "id": "ai-state",
+          "title": "AI 설정 — 읽을 상태와 바꿀 값을 연결하기",
+          "summary": "상태 요약·허용 목록·증감 한도·등장 낱말"
+        },
+        {
+          "id": "suggest",
+          "title": "행동 제안 — 다음 입력 후보 보여주기",
+          "summary": "상황에 맞는 제안 칩과 강제 선택지 구분"
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "title": "버튼·판정·선택지로 플레이 만들기",
+      "images": 12,
+      "sections": [
+        {
+          "id": "actions",
+          "title": "액션 — 휴식 버튼으로 체력 회복하기",
+          "summary": "준비 → 다음 전송 → 효과·판정·연출 지시"
+        },
+        {
+          "id": "commands",
+          "title": "명령 — 채팅에서 값 보정하기",
+          "summary": "변수에 짧은 명령 이름을 붙이기"
+        },
+        {
+          "id": "checks",
+          "title": "판정 — 굴림과 성공·실패 정하기",
+          "summary": "굴림식 + 보정 → 목표치 → 결과 등급"
+        },
+        {
+          "id": "fight",
+          "title": "전투 안무 — 여러 라운드에 걸쳐 결착내기",
+          "summary": "공격 판정·반격·누적 게이지로 전투 진행"
+        },
+        {
+          "id": "choices",
+          "title": "고정 갈림길 — 비용과 결과가 정해진 선택",
+          "summary": "이벤트로 띄우고 선택 결과를 다음 전송에 처리"
+        },
+        {
+          "id": "livechoices",
+          "title": "보조 갈림길 — 문구는 AI, 결과는 태그로",
+          "summary": "장면에 맞춘 선택지와 정해진 효과 연결"
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "title": "시간·일정·자동 규칙 만들기",
+      "images": 13,
+      "sections": [
+        {
+          "id": "time",
+          "title": "시간 — 대화 속 날짜와 시각 맞추기",
+          "summary": "시작 시점·진행 방식·시간 보고·표시 형식"
+        },
+        {
+          "id": "calendar",
+          "title": "달력 — 날짜를 눌러 일정 남기기",
+          "summary": "일정 목록·기념일·만료 처리 연결"
+        },
+        {
+          "id": "onturn",
+          "title": "매 턴 자동 처리 — 수입·소비·회복 계산하기",
+          "summary": "전송·출력 순서에 맞춰 반복 효과 실행"
+        },
+        {
+          "id": "directives",
+          "title": "상태 지시문 — 조건이 유지되는 동안 연출 바꾸기",
+          "summary": "수치 변화와 분위기 지시 분리"
+        },
+        {
+          "id": "events",
+          "title": "조건 이벤트 — 문턱을 넘었을 때 한 번 실행하기",
+          "summary": "조건·효과·통지·재발동 방지"
+        },
+        {
+          "id": "gauge",
+          "title": "랜덤 사건·사건 게이지 — 시간에 맞춰 사건 띄우기",
+          "summary": "턴당 확률 또는 작중 시간 누적으로 발동"
+        },
+        {
+          "id": "setup",
+          "title": "새 시작 — 시작값·난이도·첫 장면 정하기",
+          "summary": "프리셋과 AI 최초설정 사용"
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "title": "상점·게시판·메신저·의뢰판",
+      "images": 15,
+      "sections": [
+        {
+          "id": "shop",
+          "title": "상점 — 물약을 사고 돈이 빠지게 하기",
+          "summary": "지갑·가방·가격·상시 재고 → 실제 구매"
+        },
+        {
+          "id": "shop-advanced",
+          "title": "판매·환전·여러 상점 — 경제 기능 늘리기",
+          "summary": "매입 목록·환율·표기 단위·상점별 조건"
+        },
+        {
+          "id": "board",
+          "title": "보드 — 세계 안의 게시판 만들기",
+          "summary": "주제·말투·글 수 → 글과 댓글 패널"
+        },
+        {
+          "id": "messenger",
+          "title": "메신저 — 연락처와 문자·편지 주고받기",
+          "summary": "연락처 목록 → 대화방 → 선톡·발신·답장"
+        },
+        {
+          "id": "quest",
+          "title": "의뢰판 — 의뢰를 게시하고 수락하기",
+          "summary": "등급·보수·기한 → 수락 목록과 효과"
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "title": "지도·편성·성장·시나리오",
+      "images": 12,
+      "sections": [
+        {
+          "id": "map",
+          "title": "지도 — 가 본 곳이 남게 하기",
+          "summary": "위치·발자취·공개 조건 → 방문과 안개"
+        },
+        {
+          "id": "map-sheets",
+          "title": "여러 장 지도 — 도시·던전 층을 나누기",
+          "summary": "지도 장·문·이정표·발견 위치 연결"
+        },
+        {
+          "id": "party",
+          "title": "편성표 — 보유 동료를 자리에 배치하기",
+          "summary": "후보·보유 목록·저장 변수 → 전위·후위"
+        },
+        {
+          "id": "upgrade",
+          "title": "업그레이드·스킬트리 — 포인트로 성장하기",
+          "summary": "포인트·비용·최대치·선행 조건"
+        },
+        {
+          "id": "scenario",
+          "title": "시나리오 — 이야기를 막 단위로 진행하기",
+          "summary": "해금 조건·최소 체류·전환 통지·비공개 내막"
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "title": "비밀·무대 뒤·되감기·이미지",
+      "images": 8,
+      "sections": [
+        {
+          "id": "secrets",
+          "title": "비밀 — 조건이 열릴 때만 내막 전달하기",
+          "summary": "낌새 → 부분 공개 → 전모"
+        },
+        {
+          "id": "fronts",
+          "title": "무대 뒤 — 보지 않는 세력도 움직이게 하기",
+          "summary": "숨은 시계·징후·밑작업·표면화"
+        },
+        {
+          "id": "checkpoint",
+          "title": "되감기 — 세계는 돌아가고 기억은 남기기",
+          "summary": "저장 효과·되감기 효과·유지할 변수"
+        },
+        {
+          "id": "assets",
+          "title": "에셋 팩 — 상황에 맞는 이미지 이름 고르기",
+          "summary": "실물 이미지 → 인물·감정 칸 → 출력 태그"
+        }
+      ]
+    },
+    {
+      "id": "08",
+      "title": "점검·프로필·저장·배포 관리",
+      "images": 12,
+      "sections": [
+        {
+          "id": "profiles",
+          "title": "프로필 — 한 봇에 규칙이 다른 판 여러 벌",
+          "summary": "기본 판과 다른 부분 저장 → 채팅마다 선택"
+        },
+        {
+          "id": "save",
+          "title": "세이브 — 진행 상태를 파일로 보존하기",
+          "summary": "현재값·스냅샷·스키마 내보내기와 복원"
+        },
+        {
+          "id": "bundle",
+          "title": "번들·조각 — 만든 기능을 다른 사람에게 전달하기",
+          "summary": "전체 개조판 또는 필요한 조각만 내보내기"
+        },
+        {
+          "id": "json",
+          "title": "JSON·부분 패치 — 외부 AI 결과 안전하게 넣기",
+          "summary": "규격 복사 → 검사 → 변경 계획 → 적용"
+        },
+        {
+          "id": "protect",
+          "title": "보호·작업본 비교 — AI 수정에서 지킬 것 정하기",
+          "summary": "항목 보호·작업 지침·변경 계획·되돌리기"
+        },
+        {
+          "id": "diagnose",
+          "title": "진단·턴 시험 — 실제로 굴러가는지 확인하기",
+          "summary": "형식 검사 → 구조 진단 → 여러 턴 시험 → 실제 채팅"
+        },
+        {
+          "id": "module-packs",
+          "title": "모듈 팩 — 이미지 애드온을 붙이기",
+          "summary": "모듈의 팩 선언 읽기와 실물 이미지 점검"
+        },
+        {
+          "id": "aux-connection",
+          "title": "보조 모델·Lua 브리지 — 값 갱신 연결 확인하기",
+          "summary": "현황에서 테스트하고 막힌 호출 경로 점검"
+        },
+        {
+          "id": "cli",
+          "title": "이 PC의 Claude Code·Codex로 제작하기",
+          "summary": "제작용 생성 모델을 로컬 다리에 연결"
+        }
+      ]
+    }
+  ],
+  "featureMap": [
+    {
+      "id": "shop",
+      "covered": true
+    },
+    {
+      "id": "board",
+      "covered": true
+    },
+    {
+      "id": "messenger",
+      "covered": true
+    },
+    {
+      "id": "quest",
+      "covered": true
+    },
+    {
+      "id": "map",
+      "covered": true
+    },
+    {
+      "id": "party",
+      "covered": true
+    },
+    {
+      "id": "calendar",
+      "covered": true
+    },
+    {
+      "id": "scenario",
+      "covered": true
+    },
+    {
+      "id": "secrets",
+      "covered": true
+    },
+    {
+      "id": "fronts",
+      "covered": true
+    },
+    {
+      "id": "checkpoint",
+      "covered": true
+    },
+    {
+      "id": "liveChoices",
+      "covered": true
+    },
+    {
+      "id": "gauge",
+      "covered": true
+    },
+    {
+      "id": "pools",
+      "covered": true
+    },
+    {
+      "id": "assets",
+      "covered": true
+    },
+    {
+      "id": "suggest",
+      "covered": true
+    },
+    {
+      "id": "time",
+      "covered": true
+    },
+    {
+      "id": "fight",
+      "covered": true
+    }
+  ],
+  "tabs": {
+    "변수": [
+      "variables",
+      "derived",
+      "lists",
+      "pool"
+    ],
+    "명령": [
+      "commands"
+    ],
+    "상태창": [
+      "status",
+      "design"
+    ],
+    "편성표": [
+      "party",
+      "upgrade"
+    ],
+    "달력": [
+      "calendar"
+    ],
+    "보드": [
+      "board"
+    ],
+    "메신저": [
+      "messenger"
+    ],
+    "상점": [
+      "shop",
+      "shop-advanced"
+    ],
+    "의뢰판": [
+      "quest"
+    ],
+    "지도": [
+      "map",
+      "map-sheets"
+    ],
+    "규칙·이벤트": [
+      "onturn",
+      "directives",
+      "events",
+      "gauge",
+      "choices",
+      "livechoices"
+    ],
+    "시나리오": [
+      "scenario",
+      "checkpoint"
+    ],
+    "비밀": [
+      "secrets"
+    ],
+    "무대 뒤": [
+      "fronts"
+    ],
+    "액션": [
+      "actions"
+    ],
+    "판정": [
+      "checks",
+      "fight"
+    ],
+    "시간": [
+      "time"
+    ],
+    "새 시작": [
+      "setup"
+    ],
+    "AI 설정": [
+      "ai-state",
+      "suggest"
+    ]
+  },
+  "imageCount": 93
+}

@@ -1,0 +1,63 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "그림가이드 · 연락처와 문자"
+  },
+  "vars": [
+    {
+      "id": "allies",
+      "label": "동료",
+      "type": "list",
+      "init": [
+        "김민수",
+        "서지한",
+        "이하늘",
+        "정예린",
+        "박도윤",
+        "최강토",
+        "한서라"
+      ],
+      "maxItems": 12
+    },
+    {
+      "id": "npc_notes",
+      "label": "인물 변화",
+      "type": "list",
+      "init": [],
+      "maxItems": 12
+    },
+    {
+      "id": "in_gate",
+      "label": "게이트 안",
+      "type": "bool",
+      "init": false
+    },
+    {
+      "id": "fame",
+      "label": "명성",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 100
+    }
+  ],
+  "derived": [],
+  "updater": {
+    "allow": [
+      {
+        "id": "fame",
+        "maxDelta": 10
+      }
+    ]
+  },
+  "messenger": {
+    "label": "단말기",
+    "icon": "📱",
+    "contactsVar": "allies",
+    "notesVar": "npc_notes",
+    "firstChance": 0.25,
+    "cooldown": 3,
+    "guide": "짧은 문자 말투",
+    "when": "not in_gate"
+  }
+}

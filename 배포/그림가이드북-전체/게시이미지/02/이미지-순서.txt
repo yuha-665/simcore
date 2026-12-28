@@ -1,0 +1,15 @@
+01	01-02-variables.png
+02	02-02-variables-result.png
+03	03-02-derived.png
+04	04-02-derived-result.png
+05	05-02-lists.png
+06	06-02-lists-result.png
+07	07-02-pool.png
+08	08-02-pool-result.png
+09	09-01-status-settings.png
+10	10-02-status-items.png
+11	11-03-status-result.png
+12	12-02-design.png
+13	13-02-ai-summary.png
+14	14-02-ai-allow.png
+15	15-02-ai-suggest.png

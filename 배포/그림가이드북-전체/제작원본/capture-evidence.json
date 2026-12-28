@@ -1,0 +1,594 @@
+{
+  "sourceVersion": "1.26.5",
+  "sourceCommit": "5349da7",
+  "fixtures": {
+    "base": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "blank": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "daily": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "rpg": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "trpg": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "business": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "romance": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "smith": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "fleet": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "idol": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "board": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "messenger": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "quest": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "fight": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "front": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "checkpoint": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "choices": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "gauge": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "sheets": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "shop": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "map": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "variables": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "actions": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "commands": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "rules": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "pool": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "live": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "ai": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "protected": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "calendar": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "checks": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "assets": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    "exchange": {
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "images": [
+    {
+      "id": "01-install",
+      "file": "01-install.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 @work 화면"
+    },
+    {
+      "id": "01-templates",
+      "file": "01-templates.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 @work 화면"
+    },
+    {
+      "id": "01-apply",
+      "file": "01-apply.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 @work 화면"
+    },
+    {
+      "id": "01-create",
+      "file": "01-create.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 top 화면"
+    },
+    {
+      "id": "01-chat",
+      "file": "01-chat.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 top 화면"
+    },
+    {
+      "id": "01-bible",
+      "file": "01-bible.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 bible 화면"
+    },
+    {
+      "id": "01-bible-export",
+      "file": "01-bible-export.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 bible 화면"
+    },
+    {
+      "id": "02-variables",
+      "file": "02-variables.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 변수 화면"
+    },
+    {
+      "id": "02-derived",
+      "file": "02-derived.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 변수 화면"
+    },
+    {
+      "id": "02-lists",
+      "file": "02-lists.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 변수 화면"
+    },
+    {
+      "id": "02-pool",
+      "file": "02-pool.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 변수 화면"
+    },
+    {
+      "id": "02-design",
+      "file": "02-design.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 top 화면"
+    },
+    {
+      "id": "02-ai-summary",
+      "file": "02-ai-summary.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 AI 설정 화면"
+    },
+    {
+      "id": "02-ai-allow",
+      "file": "02-ai-allow.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 AI 설정 화면"
+    },
+    {
+      "id": "02-ai-suggest",
+      "file": "02-ai-suggest.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 AI 설정 화면"
+    },
+    {
+      "id": "03-actions",
+      "file": "03-actions.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 액션 화면"
+    },
+    {
+      "id": "03-commands",
+      "file": "03-commands.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 명령 화면"
+    },
+    {
+      "id": "03-checks",
+      "file": "03-checks.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 판정 화면"
+    },
+    {
+      "id": "03-fight",
+      "file": "03-fight.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 판정 화면"
+    },
+    {
+      "id": "03-choices",
+      "file": "03-choices.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 규칙·이벤트 화면"
+    },
+    {
+      "id": "03-live",
+      "file": "03-live.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 규칙·이벤트 화면"
+    },
+    {
+      "id": "04-time",
+      "file": "04-time.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 시간 화면"
+    },
+    {
+      "id": "04-time-report",
+      "file": "04-time-report.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 시간 화면"
+    },
+    {
+      "id": "04-calendar",
+      "file": "04-calendar.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 달력 화면"
+    },
+    {
+      "id": "04-onturn",
+      "file": "04-onturn.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 규칙·이벤트 화면"
+    },
+    {
+      "id": "04-directives",
+      "file": "04-directives.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 규칙·이벤트 화면"
+    },
+    {
+      "id": "04-events",
+      "file": "04-events.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 규칙·이벤트 화면"
+    },
+    {
+      "id": "04-gauge",
+      "file": "04-gauge.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 규칙·이벤트 화면"
+    },
+    {
+      "id": "04-setup",
+      "file": "04-setup.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 새 시작 화면"
+    },
+    {
+      "id": "04-setup-ai",
+      "file": "04-setup-ai.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 새 시작 화면"
+    },
+    {
+      "id": "05-shop-more",
+      "file": "05-shop-more.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 상점 화면"
+    },
+    {
+      "id": "05-board",
+      "file": "05-board.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 보드 화면"
+    },
+    {
+      "id": "05-board-control",
+      "file": "05-board-control.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 보드 화면"
+    },
+    {
+      "id": "05-messenger",
+      "file": "05-messenger.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 메신저 화면"
+    },
+    {
+      "id": "05-messenger-control",
+      "file": "05-messenger-control.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 메신저 화면"
+    },
+    {
+      "id": "05-quest",
+      "file": "05-quest.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 의뢰판 화면"
+    },
+    {
+      "id": "05-quest-reward",
+      "file": "05-quest-reward.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 의뢰판 화면"
+    },
+    {
+      "id": "06-sheets",
+      "file": "06-sheets.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 지도 화면"
+    },
+    {
+      "id": "06-party",
+      "file": "06-party.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 편성표 화면"
+    },
+    {
+      "id": "06-upgrade",
+      "file": "06-upgrade.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 편성표 화면"
+    },
+    {
+      "id": "06-scenario",
+      "file": "06-scenario.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 시나리오 화면"
+    },
+    {
+      "id": "07-secrets",
+      "file": "07-secrets.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 비밀 화면"
+    },
+    {
+      "id": "07-front",
+      "file": "07-front.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 무대 뒤 화면"
+    },
+    {
+      "id": "07-checkpoint",
+      "file": "07-checkpoint.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 시나리오 화면"
+    },
+    {
+      "id": "07-assets",
+      "file": "07-assets.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 assets 화면"
+    },
+    {
+      "id": "07-assets-slots",
+      "file": "07-assets-slots.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 assets 화면"
+    },
+    {
+      "id": "08-profiles",
+      "file": "08-profiles.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 @work 화면"
+    },
+    {
+      "id": "08-save",
+      "file": "08-save.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 @save 화면"
+    },
+    {
+      "id": "08-save-options",
+      "file": "08-save-options.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 @save 화면"
+    },
+    {
+      "id": "08-bundle",
+      "file": "08-bundle.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 @save 화면"
+    },
+    {
+      "id": "08-json",
+      "file": "08-json.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 json 화면"
+    },
+    {
+      "id": "08-protect",
+      "file": "08-protect.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 변수 화면"
+    },
+    {
+      "id": "08-module",
+      "file": "08-module.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 assets 화면"
+    },
+    {
+      "id": "08-diagnose",
+      "file": "08-diagnose.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 top 화면"
+    },
+    {
+      "id": "08-trial",
+      "file": "08-trial.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 액션 화면"
+    },
+    {
+      "id": "08-lua",
+      "file": "08-lua.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 @work 화면"
+    },
+    {
+      "id": "08-connection",
+      "file": "08-connection.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 @play 화면"
+    },
+    {
+      "id": "08-cli",
+      "file": "08-cli.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 top 화면"
+    },
+    {
+      "id": "02-variables-result",
+      "file": "02-variables-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "02-derived-result",
+      "file": "02-derived-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "02-lists-result",
+      "file": "02-lists-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "02-pool-result",
+      "file": "02-pool-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "03-actions-result",
+      "file": "03-actions-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "03-commands-result",
+      "file": "03-commands-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "03-checks-result",
+      "file": "03-checks-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "03-fight-result",
+      "file": "03-fight-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "03-choices-result",
+      "file": "03-choices-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "03-live-result",
+      "file": "03-live-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "04-time-result",
+      "file": "04-time-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "04-onturn-result",
+      "file": "04-onturn-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "04-setup-result",
+      "file": "04-setup-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "06-scenario-result",
+      "file": "06-scenario-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "07-checkpoint-result",
+      "file": "07-checkpoint-result.png",
+      "source": "core/engine.js 실제 실행 결과 + core/render.js (표시할 항목만 예제에 맞춰 선택)"
+    },
+    {
+      "id": "04-calendar-result",
+      "file": "04-calendar-result.png",
+      "source": "실제 calendar 패널 + 검증된 예제 상태"
+    },
+    {
+      "id": "05-board-result",
+      "file": "05-board-result.png",
+      "source": "실제 board 패널 + 검증된 예제 상태"
+    },
+    {
+      "id": "05-messenger-result",
+      "file": "05-messenger-result.png",
+      "source": "실제 msgr 패널 + 검증된 예제 상태"
+    },
+    {
+      "id": "05-quest-result",
+      "file": "05-quest-result.png",
+      "source": "실제 quest 패널 + 검증된 예제 상태"
+    },
+    {
+      "id": "06-party-result",
+      "file": "06-party-result.png",
+      "source": "실제 party 패널 + 검증된 예제 상태"
+    },
+    {
+      "id": "06-upgrade-result",
+      "file": "06-upgrade-result.png",
+      "source": "실제 party 패널 + 검증된 예제 상태"
+    },
+    {
+      "id": "06-sheets-result",
+      "file": "06-sheets-result.png",
+      "source": "core/map.js + renderMapPanel: 지하 수로를 구경하는 화면 (현재 위치 어소 유지 검증)"
+    },
+    {
+      "id": "07-secrets-result",
+      "file": "07-secrets-result.png",
+      "source": "core/secret.js / front.js / engine.sendPhase 실제 반환문을 해설용으로 조판"
+    },
+    {
+      "id": "07-front-result",
+      "file": "07-front-result.png",
+      "source": "core/secret.js / front.js / engine.sendPhase 실제 반환문을 해설용으로 조판"
+    },
+    {
+      "id": "04-gauge-result",
+      "file": "04-gauge-result.png",
+      "source": "core/secret.js / front.js / engine.sendPhase 실제 반환문을 해설용으로 조판"
+    },
+    {
+      "id": "05-shop-sell",
+      "file": "05-shop-sell.png",
+      "source": "core/editor.js 또는 adapter/risu-plugin.js 실제 상점 화면"
+    }
+  ],
+  "errors": []
+}

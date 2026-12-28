@@ -1,0 +1,184 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "그림가이드 · 무대 뒤"
+  },
+  "time": {
+    "start": "2026-04-01 08:00",
+    "advance": "explicit",
+    "expose": [
+      "date",
+      "clock",
+      "elapsed"
+    ]
+  },
+  "vars": [
+    {
+      "id": "awake",
+      "label": "각성",
+      "type": "bool",
+      "init": true
+    },
+    {
+      "id": "exiled",
+      "label": "성녀 축출",
+      "type": "bool",
+      "init": false
+    },
+    {
+      "id": "rep",
+      "label": "평판",
+      "type": "int",
+      "init": 0,
+      "min": -100,
+      "max": 100
+    },
+    {
+      "id": "dead",
+      "label": "사망",
+      "type": "bool",
+      "init": false
+    },
+    {
+      "id": "loop",
+      "label": "회귀",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99
+    },
+    {
+      "id": "skip_day",
+      "label": "일 진행",
+      "type": "int",
+      "init": 0,
+      "min": 0
+    },
+    {
+      "id": "skip_min",
+      "label": "분 진행",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1440
+    }
+  ],
+  "updater": {
+    "allow": [
+      {
+        "id": "rep",
+        "maxDelta": 100
+      },
+      {
+        "id": "dead"
+      },
+      {
+        "id": "skip_day",
+        "maxDelta": 3650
+      },
+      {
+        "id": "skip_min",
+        "maxDelta": 1440
+      }
+    ]
+  },
+  "fronts": [
+    {
+      "id": "temple",
+      "about": "대신전",
+      "label": "신전의 암투",
+      "when": "awake",
+      "rate": 2,
+      "stages": [
+        {
+          "at": 10,
+          "hint": "신전 앞 구호소가 요즘 자주 문을 닫는다."
+        },
+        {
+          "at": 30,
+          "backstage": "대신관이 구호 자금을 빼돌려 추기경단을 매수했다."
+        },
+        {
+          "at": 50,
+          "surface": "성녀를 이단 심문에 회부한다는 공고가 대신전 앞에 붙었다.",
+          "backstage": "심문의 증거는 대신관이 꾸민 것이다.",
+          "effects": [
+            {
+              "set": "exiled",
+              "expr": "true"
+            }
+          ]
+        },
+        {
+          "at": 70,
+          "hint": "성기사들이 밤마다 대신전을 드나든다."
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "events": [
+      {
+        "id": "gameover",
+        "when": "dead",
+        "effects": [
+          {
+            "set": "loop",
+            "expr": "loop + 1"
+          },
+          {
+            "checkpoint": "load"
+          }
+        ]
+      },
+      {
+        "id": "bookmark",
+        "when": "rep == 1",
+        "once": true,
+        "effects": [
+          {
+            "checkpoint": "save"
+          }
+        ]
+      }
+    ]
+  },
+  "checkpoint": {
+    "keep": [
+      "loop"
+    ]
+  },
+  "secrets": [
+    {
+      "id": "dianne",
+      "kind": "person",
+      "about": "디안느",
+      "tiers": [
+        {
+          "text": "대신관 이야기에 입술을 깨문다."
+        },
+        {
+          "when": "frs_temple >= 2",
+          "text": "대신관을 끌어내릴 증거를 모으고 있었다."
+        }
+      ]
+    }
+  ],
+  "statusUI": {
+    "mode": "auto",
+    "changeLog": "open",
+    "groups": [
+      {
+        "label": "상태",
+        "items": [
+          {
+            "var": "rep"
+          }
+        ]
+      }
+    ]
+  },
+  "promptState": {
+    "template": "지금: {date}"
+  }
+}

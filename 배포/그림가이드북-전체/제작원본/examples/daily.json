@@ -1,0 +1,419 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "일상 — 하루의 기록",
+    "author": "SimCore 템플릿"
+  },
+  "time": {
+    "start": "2026-05-18 08:00",
+    "advance": "explicit",
+    "format": {
+      "date": "M월 D일",
+      "clock": "HH:mm"
+    }
+  },
+  "vars": [
+    {
+      "id": "weather",
+      "label": "날씨",
+      "type": "enum",
+      "init": "맑음",
+      "enum": [
+        "맑음",
+        "흐림",
+        "비",
+        "눈",
+        "바람"
+      ]
+    },
+    {
+      "id": "place",
+      "label": "위치",
+      "type": "text",
+      "init": "집",
+      "maxLength": 40
+    },
+    {
+      "id": "money",
+      "label": "소지금",
+      "type": "int",
+      "init": 50000,
+      "min": 0,
+      "format": "{v}원"
+    },
+    {
+      "id": "bag",
+      "label": "소지품",
+      "type": "list",
+      "init": [
+        "지갑",
+        "휴대폰",
+        "열쇠"
+      ],
+      "maxItems": 15,
+      "itemMaxLength": 30
+    },
+    {
+      "id": "skip_min",
+      "label": "흐른 시간(분)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1440,
+      "desc": "이번 장면에서 실제로 흐른 시간(분). 대화 한 토막이면 5~20, 식사·이동이면 30~90, 반나절을 보냈으면 240까지. 아무 일도 없었으면 0. 하루를 넘기지는 마라 — 그건 [💤] 버튼의 몫이다."
+    },
+    {
+      "id": "day_break",
+      "label": "(내부) 다음날 예약",
+      "type": "bool",
+      "init": false
+    },
+    {
+      "id": "wake_at",
+      "label": "(내부) 다음 장면 시간대",
+      "type": "enum",
+      "init": "미정",
+      "enum": [
+        "미정",
+        "새벽",
+        "아침",
+        "정오",
+        "오후",
+        "저녁",
+        "밤",
+        "심야"
+      ],
+      "desc": "day_break가 true일 때, 또는 이번 턴에 하루가 넘어갔다고 신고할 때만: 하루를 마친 뒤 새로 시작된 장면이 실제로 잡은 때를 장면에서 읽어 적어라 (새벽/아침/정오/오후/저녁/밤/심야 — 심야는 자정 넘김). 아침이라 단정하지 마라. 시계는 시스템이 '다음으로 돌아오는 그 시간대'로 맞춘다."
+    }
+  ],
+  "derived": [
+    {
+      "id": "tod",
+      "label": "때",
+      "expr": "hour < 5 ? \"새벽\" : (hour < 11 ? \"아침\" : (hour < 17 ? \"낮\" : (hour < 21 ? \"저녁\" : \"밤\")))"
+    }
+  ],
+  "rules": {
+    "onTurn": [],
+    "events": [
+      {
+        "id": "day_break_sync",
+        "when": "day_break and wake_at != '미정'",
+        "effects": [
+          {
+            "set": "skip_min",
+            "expr": "(((wake_at == '새벽' ? 5 : (wake_at == '아침' ? 8 : (wake_at == '정오' ? 12 : (wake_at == '오후' ? 15 : (wake_at == '저녁' ? 19 : (wake_at == '밤' ? 22 : 1)))))) * 60 - (hour * 60 + minute)) + 1439) % 1440 + 1"
+          },
+          {
+            "set": "day_break",
+            "expr": "false"
+          },
+          {
+            "set": "wake_at",
+            "expr": "'미정'"
+          }
+        ]
+      }
+    ],
+    "randomEvents": {
+      "chancePerTurn": 0.3,
+      "table": [
+        {
+          "id": "meet_known",
+          "weight": 3,
+          "cooldown": 3,
+          "notify": "아는 얼굴과 마주쳤다. 반가운 쪽일 수도, 피하고 싶은 쪽일 수도 있다."
+        },
+        {
+          "id": "meet_stranger",
+          "weight": 2,
+          "cooldown": 4,
+          "notify": "낯선 사람이 말을 걸어온다. 길을 묻는 것일 수도, 다른 용건일 수도 있다."
+        },
+        {
+          "id": "someone_calls",
+          "weight": 2,
+          "cooldown": 4,
+          "notify": "연락이 왔다. 누구에게서 온 것인지는 이 장면의 흐름에 맞게 정하라."
+        },
+        {
+          "id": "small_trouble",
+          "weight": 2,
+          "cooldown": 3,
+          "notify": "사소한 소동이 벌어졌다. 크게 위험하지는 않지만 그냥 지나치기도 애매하다."
+        },
+        {
+          "id": "small_find",
+          "weight": 2,
+          "cooldown": 4,
+          "notify": "뭔가를 얻게 되었다. 주웠거나, 받았거나, 사게 되었다 — 소지품에 남을 만한 것."
+        },
+        {
+          "id": "small_spend",
+          "weight": 2,
+          "cooldown": 3,
+          "when": "money >= 5000",
+          "effects": [
+            {
+              "set": "money",
+              "expr": "max(money - rand(1000, 9000), 0)"
+            }
+          ],
+          "notify": "예상 못 한 지출이 생겼다. 얼마가 나갔는지는 상태창에 이미 반영되어 있다."
+        },
+        {
+          "id": "small_gain",
+          "weight": 1,
+          "cooldown": 6,
+          "effects": [
+            {
+              "set": "money",
+              "expr": "money + rand(3000, 15000)"
+            }
+          ],
+          "notify": "돈이 조금 생겼다. 받은 것인지 찾은 것인지는 장면에 맞게 정하라."
+        },
+        {
+          "id": "stray_cat",
+          "weight": 1,
+          "cooldown": 8,
+          "timeout": 2,
+          "notify": "골목에서 야윈 길고양이가 따라온다. 어떻게 할지 정할 때까지 계속 곁을 맴돈다.",
+          "choices": [
+            {
+              "label": "쓰다듬어 준다",
+              "inject": "손끝에 닿은 고양이가 낯을 가리면서도 떠나지 않는다."
+            },
+            {
+              "label": "먹이를 사서 준다",
+              "when": "money >= 3000",
+              "effects": [
+                {
+                  "set": "money",
+                  "expr": "money - 3000"
+                }
+              ]
+            },
+            {
+              "label": "모른 척 지나친다"
+            }
+          ]
+        },
+        {
+          "id": "sky_rain",
+          "weight": 2,
+          "cooldown": 5,
+          "when": "weather != \"비\" and weather != \"눈\"",
+          "effects": [
+            {
+              "set": "weather",
+              "expr": "\"비\""
+            }
+          ],
+          "notify": "빗방울이 떨어지기 시작했다."
+        },
+        {
+          "id": "sky_clear",
+          "weight": 3,
+          "cooldown": 4,
+          "when": "weather != \"맑음\"",
+          "effects": [
+            {
+              "set": "weather",
+              "expr": "\"맑음\""
+            }
+          ],
+          "notify": "구름이 걷히고 볕이 든다."
+        },
+        {
+          "id": "sky_cloud",
+          "weight": 2,
+          "cooldown": 4,
+          "when": "weather != \"흐림\"",
+          "effects": [
+            {
+              "set": "weather",
+              "expr": "\"흐림\""
+            }
+          ],
+          "notify": "하늘이 무겁게 흐려졌다."
+        },
+        {
+          "id": "sky_wind",
+          "weight": 1,
+          "cooldown": 6,
+          "when": "weather != \"바람\"",
+          "effects": [
+            {
+              "set": "weather",
+              "expr": "\"바람\""
+            }
+          ],
+          "notify": "바람이 세게 불기 시작했다."
+        }
+      ]
+    }
+  },
+  "directives": [
+    {
+      "id": "bad_weather",
+      "when": "weather == \"비\" or weather == \"눈\"",
+      "text": "[상태] 궂은 날씨({weather})다. 젖은 옷, 우산, 실내로 피하는 선택 같은 것이 묘사에 배어나야 한다."
+    },
+    {
+      "id": "late_hour",
+      "when": "hour >= 21 or hour < 5",
+      "text": "[상태] 늦은 시각({clock}, {tod})이다. 문을 닫은 가게, 인적이 드문 거리, 피로 같은 것을 고려하라."
+    },
+    {
+      "id": "broke",
+      "when": "money < 5000",
+      "text": "[상태] 수중에 {money}원밖에 없다. 돈이 드는 선택은 부담스럽게 다뤄라."
+    },
+    {
+      "id": "day_break_pending",
+      "when": "day_break",
+      "text": "[시간] 다음 장면은 하루를 마치고 난 뒤다 — 대개 다음 날이지만, 새벽에 잠들었다면 같은 날 아침일 수 있다. 시각은 문맥이 정한다 — 새벽 출근, 늦잠, 점심부터 시작, 밤샘 뒤 그대로 낮 모두 가능하다. 아침으로 단정하지 마라. 장면의 시각이 자연스럽게 드러나게 하라."
+    }
+  ],
+  "actions": [
+    {
+      "id": "pass_time",
+      "label": "🕐 시간을 보낸다",
+      "mode": "oneshot",
+      "inject": "[플레이어 액션] 두어 시간이 흘렀다. 그 사이에 있었던 일부터 이어서 그려라.",
+      "effects": [
+        {
+          "set": "skip_min",
+          "expr": "120"
+        }
+      ]
+    },
+    {
+      "id": "end_day",
+      "label": "💤 하루를 마친다",
+      "mode": "oneshot",
+      "dayClose": true,
+      "inject": "[플레이어 액션] 하루를 마치고 잠자리에 든다. 다음 장면은 자고 일어난 뒤 — 시각은 문맥이 정한다.",
+      "effects": [
+        {
+          "set": "day_break",
+          "expr": "true"
+        }
+      ]
+    }
+  ],
+  "updater": {
+    "model": "aux",
+    "allow": [
+      {
+        "id": "skip_min",
+        "maxGain": 240
+      },
+      {
+        "id": "wake_at"
+      },
+      {
+        "id": "weather"
+      },
+      {
+        "id": "place",
+        "maxLength": 40
+      },
+      {
+        "id": "money",
+        "maxGain": 50000,
+        "maxLoss": 50000
+      },
+      {
+        "id": "bag"
+      }
+    ],
+    "guide": "서사에 실제로 나온 변화만 반영하라. 흐른 시간은 장면이 실제로 소비한 만큼만 보고하고, \"조금 뒤\" 정도면 10~20분이다. 소지품은 손에 넣거나 잃은 것이 서술됐을 때만 add/remove 하라."
+  },
+  "promptState": {
+    "template": "[{date}({weekday}) {clock} · {tod} · {weather}]\n위치 {place} | 소지금 {money}원\n소지품: {bag:tags}",
+    "includeEvents": true
+  },
+  "statusUI": {
+    "mode": "auto",
+    "collapsible": true,
+    "groups": [
+      {
+        "label": "지금",
+        "items": [
+          {
+            "var": "date"
+          },
+          {
+            "var": "weekday"
+          },
+          {
+            "var": "clock"
+          },
+          {
+            "var": "tod"
+          },
+          {
+            "var": "weather"
+          },
+          {
+            "var": "place"
+          }
+        ]
+      },
+      {
+        "label": "소지",
+        "items": [
+          {
+            "var": "money"
+          },
+          {
+            "var": "bag"
+          }
+        ]
+      }
+    ],
+    "customCSS": ".sim-status { background:#fbfaf6; border:1px solid #ddd8c8; border-radius:6px; color:#4a4740;\n  background-image:linear-gradient(#eae5d6 1px,transparent 1px); background-size:100% 1.9em; }\n.sim-status summary { color:#8a7f66; letter-spacing:.06em; }\n.sim-group-label { color:#9a8f76; font-size:.82em; letter-spacing:.1em; }\n.sim-label { color:#6b665a; }\n.sim-value { color:#3d3a33; }\n.sim-badge { background:#ece7d8; color:#5c5749; }\n.sim-tag { background:#f3efe2; border-color:#ddd8c8; color:#5c5749; }"
+  },
+  "setup": {
+    "presets": [
+      {
+        "id": "plain",
+        "label": "평범한 하루",
+        "set": {}
+      },
+      {
+        "id": "weekend",
+        "label": "여유로운 주말",
+        "startAt": "2026-05-16 13:00",
+        "set": {
+          "place": "단골 카페",
+          "money": 120000,
+          "weather": "맑음"
+        }
+      },
+      {
+        "id": "tight",
+        "label": "빠듯한 월말",
+        "startAt": "2026-05-29 08:00",
+        "set": {
+          "money": 7000,
+          "weather": "비",
+          "place": "자취방"
+        }
+      }
+    ],
+    "ai": {
+      "enabled": true,
+      "vars": [
+        "weather",
+        "place",
+        "money",
+        "bag"
+      ],
+      "instruction": "[최초 설정 진행 중] 유저와 짧게 대화하며 오늘이 어떤 날인지 정하라. 어디서 시작하는지, 주머니 사정은 어떤지 정도면 충분하다. 길게 끌지 마라. 시각은 시스템이 관리하니 정하려 들지 마라 — 시작 시각은 [새 시작] 프리셋이 정한다.",
+      "guide": "유저가 말한 것은 그대로 반영하고, 말하지 않은 것은 그 장면에 자연스러운 값으로 정하라. 소지품은 그 사람이 당연히 들고 다닐 만한 것 서너 개면 된다."
+    }
+  }
+}

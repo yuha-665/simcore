@@ -1,0 +1,13 @@
+01	01-04-time.png
+02	02-04-time-result.png
+03	03-04-calendar.png
+04	04-04-calendar-result.png
+05	05-04-onturn.png
+06	06-04-onturn-result.png
+07	07-04-directives.png
+08	08-04-events.png
+09	09-04-gauge.png
+10	10-04-gauge-result.png
+11	11-04-setup.png
+12	12-04-setup-result.png
+13	13-04-setup-ai.png

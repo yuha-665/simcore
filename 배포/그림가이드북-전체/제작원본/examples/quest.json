@@ -1,0 +1,129 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "그림가이드 · 의뢰판"
+  },
+  "time": {
+    "start": "1400-04-01 08:00",
+    "advance": "explicit"
+  },
+  "vars": [
+    {
+      "id": "renown",
+      "label": "평판",
+      "type": "int",
+      "init": 30,
+      "min": 0,
+      "max": 1000
+    },
+    {
+      "id": "stamina",
+      "label": "체력",
+      "type": "int",
+      "init": 100,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "quests",
+      "label": "수주 의뢰",
+      "type": "list",
+      "init": [],
+      "maxItems": 3,
+      "itemMaxLength": 80
+    },
+    {
+      "id": "in_town",
+      "label": "도시",
+      "type": "bool",
+      "init": true
+    },
+    {
+      "id": "skip_day",
+      "label": "날 넘김",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 3650
+    }
+  ],
+  "derived": [],
+  "rules": {
+    "onTurn": [
+      {
+        "list": "quests",
+        "expire": "elapsed"
+      }
+    ]
+  },
+  "updater": {
+    "allow": [
+      {
+        "id": "renown",
+        "maxGain": 20
+      },
+      {
+        "id": "quests"
+      },
+      {
+        "id": "skip_day",
+        "maxGain": 3650
+      }
+    ]
+  },
+  "questBoard": {
+    "label": "별의 고치 의뢰판",
+    "icon": "📜",
+    "listVar": "quests",
+    "unit": "콜",
+    "grades": [
+      "심부름",
+      "기초",
+      "필드",
+      "위험"
+    ],
+    "bands": {
+      "심부름": [
+        50,
+        200
+      ],
+      "기초": [
+        150,
+        500
+      ],
+      "필드": [
+        500,
+        1500
+      ],
+      "위험": [
+        1500,
+        5000
+      ]
+    },
+    "days": [
+      2,
+      14
+    ],
+    "postDays": [
+      3,
+      5
+    ],
+    "maxOffers": 6,
+    "minOffers": 2,
+    "refillEvery": 3,
+    "accept": [
+      {
+        "set": "stamina",
+        "expr": "stamina - 1"
+      }
+    ],
+    "cancel": [
+      {
+        "set": "renown",
+        "expr": "max(renown - (grade == '위험' ? 6 : 3) - floor(pay / 1000), 0)"
+      }
+    ],
+    "when": "in_town",
+    "guide": "카페 벽에 붙는 부탁 — 감기약·벌레·잃은 물건."
+  }
+}

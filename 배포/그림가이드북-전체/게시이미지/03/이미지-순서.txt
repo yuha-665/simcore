@@ -1,0 +1,12 @@
+01	01-03-actions.png
+02	02-03-actions-result.png
+03	03-03-commands.png
+04	04-03-commands-result.png
+05	05-03-checks.png
+06	06-03-checks-result.png
+07	07-03-fight.png
+08	08-03-fight-result.png
+09	09-03-choices.png
+10	10-03-choices-result.png
+11	11-03-live.png
+12	12-03-live-result.png

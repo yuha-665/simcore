@@ -1,0 +1,614 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "RPG 모험 기록"
+  },
+  "vars": [
+    {
+      "id": "level",
+      "label": "레벨",
+      "type": "int",
+      "init": 1,
+      "min": 1,
+      "format": "Lv.{v}"
+    },
+    {
+      "id": "exp",
+      "label": "경험치",
+      "type": "int",
+      "init": 0,
+      "min": 0
+    },
+    {
+      "id": "hp",
+      "label": "HP",
+      "type": "int",
+      "init": 100,
+      "min": 0
+    },
+    {
+      "id": "mp",
+      "label": "MP",
+      "type": "int",
+      "init": 50,
+      "min": 0
+    },
+    {
+      "id": "gold",
+      "label": "골드",
+      "type": "int",
+      "init": 50,
+      "min": 0,
+      "format": "{v}G"
+    },
+    {
+      "id": "weapon",
+      "label": "무기",
+      "type": "text",
+      "init": "낡은 단검",
+      "maxLength": 30
+    },
+    {
+      "id": "armor",
+      "label": "방어구",
+      "type": "text",
+      "init": "여행자 옷",
+      "maxLength": 30
+    },
+    {
+      "id": "inventory",
+      "label": "소지품",
+      "type": "list",
+      "init": [
+        "빵",
+        "물통"
+      ],
+      "maxItems": 15,
+      "itemMaxLength": 30
+    },
+    {
+      "id": "location",
+      "label": "위치",
+      "type": "text",
+      "init": "시작 마을",
+      "maxLength": 50
+    },
+    {
+      "id": "condition",
+      "label": "상태",
+      "type": "text",
+      "init": "건강함",
+      "maxLength": 40
+    },
+    {
+      "id": "allies",
+      "label": "동료",
+      "type": "list",
+      "init": [
+        "아린"
+      ],
+      "maxItems": 6,
+      "itemMaxLength": 12,
+      "desc": "동행 중인 동료 이름 목록. 서사에서 동료를 영입하면 추가, 떠나면 제거."
+    },
+    {
+      "id": "front",
+      "label": "전위",
+      "type": "enum",
+      "init": "없음",
+      "enum": [
+        "없음",
+        "아린",
+        "바크",
+        "셀레네"
+      ]
+    },
+    {
+      "id": "rear",
+      "label": "후위",
+      "type": "enum",
+      "init": "없음",
+      "enum": [
+        "없음",
+        "아린",
+        "바크",
+        "셀레네"
+      ]
+    },
+    {
+      "id": "sp",
+      "label": "수련 포인트",
+      "type": "int",
+      "init": 1,
+      "min": 0,
+      "max": 99,
+      "desc": "레벨 업 때마다 1씩 쌓인다. 수련 탭에서 스킬을 찍는 데 쓴다."
+    },
+    {
+      "id": "skill_sword",
+      "label": "검술",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 5
+    },
+    {
+      "id": "skill_heal",
+      "label": "치유술",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 3
+    }
+  ],
+  "derived": [
+    {
+      "id": "max_hp",
+      "label": "최대 HP",
+      "expr": "80 + level * 20"
+    },
+    {
+      "id": "max_mp",
+      "label": "최대 MP",
+      "expr": "40 + level * 10"
+    },
+    {
+      "id": "exp_need",
+      "label": "필요 경험치",
+      "expr": "level * 100"
+    }
+  ],
+  "rules": {
+    "onTurn": [],
+    "events": [
+      {
+        "id": "levelup",
+        "when": "exp >= exp_need",
+        "effects": [
+          {
+            "set": "exp",
+            "expr": "exp - exp_need"
+          },
+          {
+            "set": "level",
+            "expr": "level + 1"
+          },
+          {
+            "set": "hp",
+            "expr": "max_hp"
+          },
+          {
+            "set": "mp",
+            "expr": "max_mp"
+          },
+          {
+            "set": "sp",
+            "expr": "min(sp + 1, 99)"
+          }
+        ],
+        "notify": "레벨 업! 몸에 힘이 차오르며 상처가 아문다. 수련 포인트를 1 얻었다."
+      },
+      {
+        "id": "hp_cap",
+        "when": "hp > max_hp",
+        "effects": [
+          {
+            "set": "hp",
+            "expr": "max_hp"
+          }
+        ]
+      },
+      {
+        "id": "mp_cap",
+        "when": "mp > max_mp",
+        "effects": [
+          {
+            "set": "mp",
+            "expr": "max_mp"
+          }
+        ]
+      },
+      {
+        "id": "downed",
+        "when": "hp <= 0",
+        "effects": [
+          {
+            "set": "condition",
+            "expr": "'빈사 — 즉시 치료가 필요하다'"
+          }
+        ],
+        "notify": "치명상을 입고 쓰러졌다. 이대로면 위험하다."
+      }
+    ],
+    "randomEvents": {
+      "chancePerTurn": 0.15,
+      "table": [
+        {
+          "id": "find_item",
+          "weight": 2,
+          "cooldown": 4,
+          "effects": [
+            {
+              "list": "inventory",
+              "add": [
+                "반짝이는 돌"
+              ]
+            }
+          ],
+          "notify": "길가에서 무언가 반짝이는 것을 주웠다."
+        },
+        {
+          "id": "wanderer",
+          "weight": 2,
+          "cooldown": 5,
+          "notify": "수상한 방랑 상인이 말을 걸어온다."
+        },
+        {
+          "id": "ambush",
+          "weight": 1,
+          "cooldown": 6,
+          "notify": "적의 기습이다! 전투를 피할 수 없다."
+        }
+      ]
+    }
+  },
+  "directives": [
+    {
+      "id": "badly_hurt",
+      "when": "hp <= max_hp * 0.25",
+      "text": "[상태] 심각한 부상 상태다 (HP {hp}/{max_hp}). 모든 행동과 대사에 고통과 쇠약함이 묻어나야 한다."
+    },
+    {
+      "id": "broke",
+      "when": "gold <= 10",
+      "text": "[상태] 수중에 돈이 거의 없다 ({gold}G). 궁핍함이 선택지에 영향을 줘야 한다."
+    },
+    {
+      "id": "arin_in_party",
+      "when": "has(deployed, '아린')",
+      "text": "[편성] 아린이 전열(전위/후위)에 편성돼 있다. 이동·전투·야영 장면에서 아린이 곁에 있음이 서사에 드러나야 한다."
+    }
+  ],
+  "scenario": {
+    "label": "무너진 봉인",
+    "acts": [
+      {
+        "id": "road",
+        "label": "여로의 시작",
+        "intensity": "잠복",
+        "direct": "마물의 준동은 아직 변경의 소문 수준이다. 여행의 일상과 동료와의 관계를 중심에 둬라.",
+        "secret": "변경의 마물 준동은 우연이 아니다 — 옛 봉인이 안쪽에서부터 삭고 있다."
+      },
+      {
+        "id": "shadow",
+        "label": "그림자의 조짐",
+        "unlock": "level >= 3 or scn_turns >= 8",
+        "minTurns": 5,
+        "intensity": "전개",
+        "direct": "마물의 흔적이 눈에 띄게 늘었다. 단서와 조짐을 장면에 실어 나르되, 배후는 아직 감춰라.",
+        "secret": "봉인을 삭게 만든 것은 밖의 마물이 아니라, 봉인을 지켜야 할 감시탑 쪽이다.",
+        "onEnter": [
+          {
+            "list": "inventory",
+            "add": [
+              "금이 간 인장"
+            ]
+          }
+        ],
+        "notify": "쓰러진 마물의 품에서 금이 간 인장이 나왔다. 봉인과 관련된 물건이다."
+      },
+      {
+        "id": "clash",
+        "label": "결전",
+        "unlock": "level >= 5 or scn_turns >= 10",
+        "minTurns": 6,
+        "intensity": "절정",
+        "direct": "봉인의 심장부가 눈앞이다. 더 미루지 마라 — 장면의 중심에 결전을 세워라.",
+        "notify": "봉인의 심장부에 도착했다. 되돌아갈 길은 없다."
+      }
+    ]
+  },
+  "secrets": [
+    {
+      "id": "arin",
+      "kind": "person",
+      "about": "아린",
+      "label": "아린의 과거",
+      "tiers": [
+        {
+          "text": "아린은 감시탑 문장을 보면 시선을 피한다. 봉인 이야기가 나오면 화제를 돌린다."
+        },
+        {
+          "when": "scn_act == \"shadow\"",
+          "text": "아린은 감시탑 출신이다. 탑을 떠난 이유는 아직 말하지 않는다.",
+          "notify": "[비밀] 아린이 자신이 감시탑 출신임을 털어놓았다."
+        },
+        {
+          "when": "scn_act == \"clash\"",
+          "text": "봉인을 삭게 만든 배신의 한복판에 아린의 스승이 있었다. 아린은 그것을 막지 못했고, 그 죄책감으로 탑을 떠났다.",
+          "notify": "[비밀] 아린이 스승의 배신과 자신의 죄책감을 고백했다."
+        }
+      ]
+    }
+  ],
+  "updater": {
+    "model": "aux",
+    "allow": [
+      {
+        "id": "hp",
+        "maxDelta": 60
+      },
+      {
+        "id": "mp",
+        "maxDelta": 40
+      },
+      {
+        "id": "exp",
+        "maxDelta": 80
+      },
+      {
+        "id": "gold",
+        "maxDelta": 300
+      },
+      {
+        "id": "weapon",
+        "maxLength": 30
+      },
+      {
+        "id": "armor",
+        "maxLength": 30
+      },
+      {
+        "id": "inventory"
+      },
+      {
+        "id": "location",
+        "maxLength": 50
+      },
+      {
+        "id": "condition",
+        "maxLength": 40
+      },
+      {
+        "id": "allies"
+      }
+    ],
+    "guide": "전투·획득·상실이 서사에 명시된 경우만 반영. 경험치는 전투/성취의 규모에 비례하게. 동료(allies)는 서사에서 정식으로 합류/이탈했을 때만 움직여라 — 편성(전위/후위)은 유저가 정한다."
+  },
+  "promptState": {
+    "position": "history_end",
+    "template": "[모험 기록 — Lv.{level} · {location}]\nHP {hp}/{max_hp} | MP {mp}/{max_mp} | EXP {exp}/{exp_need} | {gold}G\n장비: {weapon} / {armor}\n소지품: {inventory}\n동료: {allies} | 편성: 전위 {front} / 후위 {rear}\n수련: 검술 {skill_sword} · 치유술 {skill_heal} (SP {sp})\n상태: {condition}",
+    "includeEvents": true
+  },
+  "statusUI": {
+    "mode": "auto",
+    "theme": "card",
+    "collapsible": true,
+    "groups": [
+      {
+        "label": "전투",
+        "items": [
+          {
+            "var": "hp",
+            "bar": {
+              "max": "max_hp"
+            },
+            "color": "hp < max_hp * 0.3 ? '#c0392b' : '#e74c3c'"
+          },
+          {
+            "var": "mp",
+            "bar": {
+              "max": "max_mp"
+            },
+            "color": "'#5b8def'"
+          },
+          {
+            "var": "condition"
+          }
+        ]
+      },
+      {
+        "label": "성장",
+        "items": [
+          {
+            "var": "level"
+          },
+          {
+            "var": "exp",
+            "bar": {
+              "max": "exp_need"
+            },
+            "color": "'#8b5bef'"
+          }
+        ]
+      },
+      {
+        "label": "소지",
+        "items": [
+          {
+            "var": "gold"
+          },
+          {
+            "var": "weapon"
+          },
+          {
+            "var": "armor"
+          },
+          {
+            "var": "inventory"
+          }
+        ]
+      },
+      {
+        "label": "편성",
+        "items": [
+          {
+            "var": "front",
+            "showWhen": "front != \"없음\""
+          },
+          {
+            "var": "rear",
+            "showWhen": "rear != \"없음\""
+          },
+          {
+            "var": "allies"
+          }
+        ]
+      },
+      {
+        "label": "수련",
+        "items": [
+          {
+            "var": "skill_sword",
+            "showWhen": "skill_sword > 0",
+            "bar": {
+              "max": 5
+            }
+          },
+          {
+            "var": "skill_heal",
+            "showWhen": "skill_heal > 0",
+            "bar": {
+              "max": 3
+            }
+          },
+          {
+            "var": "sp",
+            "showWhen": "sp > 0"
+          }
+        ]
+      },
+      {
+        "label": "위치",
+        "items": [
+          {
+            "var": "location"
+          }
+        ]
+      }
+    ],
+    "customCSS": ".sim-status { background:linear-gradient(180deg,#241a12,#1a120c); border:1px solid #6b4f2a; border-radius:6px; color:#e3d5bd; font-family:Georgia,'Nanum Myeongjo',serif; box-shadow:inset 0 0 24px rgba(0,0,0,.5); }\n.sim-status summary { color:#d9a441; letter-spacing:.05em; }\n.sim-group { background:transparent; border-top:1px solid #3b2b19; padding:6px 0 0; border-radius:0; }\n.sim-group-label { color:#c08b3e; letter-spacing:.1em; }\n.sim-label { color:#a08c6c; opacity:1; }\n.sim-value { color:#f3e6cc; font-weight:700; }\n.sim-badge, .sim-tag { background:#332415; color:#e0b76a; border:1px solid #6b4f2a; border-radius:3px; }\n.sim-bar { background:#150e08; border:1px solid #3b2b19; height:10px; border-radius:2px; }\n.sim-action { border-color:#6b4f2a; color:#e0b76a; border-radius:3px; background:#2a1d11; }\n.sim-action.sim-armed { border-color:#d9a441; background:#3b2b19; }\n.sim-log { color:#8a7657; }"
+  },
+  "party": {
+    "label": "편성",
+    "icon": "⚔️",
+    "empty": "없음",
+    "roster": "allies",
+    "note": "동료를 영입하면(동료 목록) 편성할 수 있다.",
+    "tabs": [
+      {
+        "id": "main",
+        "label": "편성",
+        "slots": [
+          {
+            "var": "front",
+            "label": "전위"
+          },
+          {
+            "var": "rear",
+            "label": "후위"
+          }
+        ],
+        "actions": [
+          "rest"
+        ]
+      },
+      {
+        "id": "train",
+        "label": "수련",
+        "points": "sp",
+        "items": [
+          {
+            "var": "skill_sword",
+            "cost": 1,
+            "note": "검을 다루는 기술 — 레벨업으로 얻은 포인트로 찍는다."
+          },
+          {
+            "var": "skill_heal",
+            "cost": 1,
+            "requires": "skill_sword >= 2",
+            "requiresLabel": "검술 2 필요",
+            "note": "몸을 다스리는 법은 검을 다룬 뒤에야 보인다."
+          }
+        ],
+        "note": "레벨 업으로 얻은 수련 포인트를 쓴다. 한 번 찍으면 되돌릴 수 없다."
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "rest",
+      "label": "🏕 휴식",
+      "mode": "oneshot",
+      "cooldown": 2,
+      "inject": "[플레이어 액션] 모닥불을 피우고 휴식을 취한다.",
+      "effects": [
+        {
+          "set": "hp",
+          "expr": "min(hp + round(max_hp * 0.5), max_hp)"
+        },
+        {
+          "set": "mp",
+          "expr": "min(mp + round(max_mp * 0.5), max_mp)"
+        }
+      ]
+    },
+    {
+      "id": "potion",
+      "label": "🧪 회복약 사용",
+      "mode": "oneshot",
+      "when": "has(inventory, '회복약')",
+      "inject": "[플레이어 액션] 회복약을 마신다.",
+      "effects": [
+        {
+          "list": "inventory",
+          "remove": [
+            "회복약"
+          ]
+        },
+        {
+          "set": "hp",
+          "expr": "min(hp + 50, max_hp)"
+        }
+      ]
+    }
+  ],
+  "setup": {
+    "presets": [
+      {
+        "id": "novice",
+        "label": "신참 모험가",
+        "set": {}
+      },
+      {
+        "id": "veteran",
+        "label": "베테랑 용병",
+        "set": {
+          "level": 5,
+          "gold": 500,
+          "weapon": "강철 장검",
+          "armor": "사슬 갑옷",
+          "inventory": [
+            "회복약",
+            "회복약",
+            "낡은 지도"
+          ]
+        }
+      }
+    ],
+    "ai": {
+      "enabled": true,
+      "vars": [
+        "level",
+        "gold",
+        "weapon",
+        "armor",
+        "inventory",
+        "location",
+        "condition"
+      ],
+      "instruction": "[최초 설정 진행 중] 아직 모험이 시작되지 않았다. 유저와 함께 캐릭터의 배경(출신, 직업, 장비, 시작 장소 등)을 정하는 대화를 하라. 충분히 정해지면 시작 장면을 서술하라.",
+      "guide": "유저가 명시한 설정은 그대로, 나머지는 배경에 어울리게. 시작 소지품은 3~6개가 적당."
+    }
+  }
+}

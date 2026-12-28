@@ -1,0 +1,120 @@
+{
+  "simcore": "0.1",
+  "meta": {
+    "name": "마을 잡화점 예제"
+  },
+  "vars": [
+    {
+      "id": "hp",
+      "label": "체력",
+      "type": "int",
+      "init": 100,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "gold",
+      "label": "소지금",
+      "type": "int",
+      "init": 100,
+      "min": 0,
+      "format": "{v} G"
+    },
+    {
+      "id": "location",
+      "label": "현재 위치",
+      "type": "enum",
+      "init": "시작 마을",
+      "enum": [
+        "시작 마을",
+        "숲 입구",
+        "오래된 탑"
+      ]
+    },
+    {
+      "id": "bag",
+      "label": "가방",
+      "type": "list",
+      "init": [],
+      "maxItems": 20,
+      "itemMaxLength": 40
+    }
+  ],
+  "statusUI": {
+    "mode": "auto",
+    "layout": "stack",
+    "groups": [
+      {
+        "label": "모험가",
+        "items": [
+          {
+            "var": "hp",
+            "bar": {
+              "max": 100
+            }
+          },
+          {
+            "var": "gold"
+          },
+          {
+            "var": "location"
+          },
+          {
+            "var": "bag"
+          }
+        ]
+      }
+    ]
+  },
+  "promptState": {
+    "position": "history_end",
+    "template": "[현재 상태] 체력 {hp}/100 · 소지금 {gold} G · 위치 {location} · 가방 {bag}",
+    "includeEvents": true
+  },
+  "updater": {
+    "model": "aux",
+    "allow": [
+      {
+        "id": "hp",
+        "maxDelta": 30
+      },
+      {
+        "id": "location"
+      }
+    ]
+  },
+  "shop": {
+    "label": "마을 잡화점",
+    "icon": "🛒",
+    "currency": "gold",
+    "buyTo": "bag",
+    "categories": [
+      "소모품"
+    ],
+    "grades": [
+      "일반"
+    ],
+    "bands": {
+      "일반": [
+        1,
+        60
+      ]
+    },
+    "units": [
+      {
+        "label": "G",
+        "ratio": 1
+      }
+    ],
+    "staples": [
+      {
+        "name": "물약",
+        "cat": "소모품",
+        "grade": "일반",
+        "price": 30,
+        "note": "상시 재고 예제"
+      }
+    ],
+    "guide": "작은 마을의 잡화점. 일반 소모품만 취급한다. 물약은 상시 재고이므로 변동 진열에 중복으로 넣지 않는다."
+  }
+}

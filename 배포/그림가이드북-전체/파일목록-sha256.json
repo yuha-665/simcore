@@ -1,0 +1,1987 @@
+[
+  {
+    "file": "capture-evidence.json",
+    "bytes": 16747,
+    "sha256": "56c1dbc3ff9ba9c7d330b25f0e1b83e4c09011b33c0ec7a4ce624d7e79aa3e8b"
+  },
+  {
+    "file": "examples/actions.json",
+    "bytes": 1768,
+    "sha256": "ff328726a951fe57a4b6e744ded344872d9e1a34f0132233652abef5acfdd876"
+  },
+  {
+    "file": "examples/ai.json",
+    "bytes": 1802,
+    "sha256": "c3113069ef06eea848a3a4270aa2fad5dd280c5931440f14673cd2b3c9afbb8b"
+  },
+  {
+    "file": "examples/assets.json",
+    "bytes": 2155,
+    "sha256": "60ba97ad4dce8e9111d68f468b00d6fba6bd0e76712b18a63e26f95f8290a9b0"
+  },
+  {
+    "file": "examples/base.json",
+    "bytes": 1502,
+    "sha256": "1d0717b21d217e8d47fc994fab8fedfabcf69c6ab8ea5a8ef1855d428dfdb8ca"
+  },
+  {
+    "file": "examples/blank.json",
+    "bytes": 708,
+    "sha256": "f7a30d304372365a1825663ae1fc7bb2957385a0ccc89c04f5ca039fc0589691"
+  },
+  {
+    "file": "examples/board.json",
+    "bytes": 1046,
+    "sha256": "af0ba929a7a8471599b0b70969ba45b4e24ccd1054beef9ceb16cde99b63307c"
+  },
+  {
+    "file": "examples/business.json",
+    "bytes": 11873,
+    "sha256": "c2981ecc765d88ee72deac4fe51b8507d79d0bdaf8525aa3862b8735b0025d97"
+  },
+  {
+    "file": "examples/calendar.json",
+    "bytes": 2427,
+    "sha256": "24bdf22c19e27548c762d0c26236ff09229ea8bf0fd9c14f762799fc0091fa97"
+  },
+  {
+    "file": "examples/checkpoint.json",
+    "bytes": 3404,
+    "sha256": "25da9cbddef76ebf2e6373ee9fe7d1875356a7decaee84112309cd25f15077f3"
+  },
+  {
+    "file": "examples/checks.json",
+    "bytes": 2019,
+    "sha256": "18994f8271524dfea7c0df41c8bc30eebb7626d18775bdd55493a7961a8d3d9a"
+  },
+  {
+    "file": "examples/choices.json",
+    "bytes": 2351,
+    "sha256": "3a2ecf7be86fac0df4a07b51df49066d8761ddea1840c5112d2da6067c5675d3"
+  },
+  {
+    "file": "examples/commands.json",
+    "bytes": 1543,
+    "sha256": "a9eeef8527c11d43559023101bc1109694ba432a90cccabb7b952178760c27d8"
+  },
+  {
+    "file": "examples/daily.json",
+    "bytes": 12344,
+    "sha256": "18524f803713d5d305fabd287d20bde568cb600693ca5f6b40324dd55abbb17e"
+  },
+  {
+    "file": "examples/exchange.json",
+    "bytes": 2465,
+    "sha256": "800aee2cfda39ded26fd090b4613ac42dcabf06ab5e6439283f06d046a7e5953"
+  },
+  {
+    "file": "examples/fight.json",
+    "bytes": 3126,
+    "sha256": "5d9cc15c97d8af12638507cc14fe38614e9b771d96b5110297a62c15a59fba3f"
+  },
+  {
+    "file": "examples/fleet.json",
+    "bytes": 10087,
+    "sha256": "d317efbf53391802567ca35813dcfb702271f14fe30e5fa995792f3c997d7da0"
+  },
+  {
+    "file": "examples/front.json",
+    "bytes": 3369,
+    "sha256": "35db36f6112fdfc8b17a2e5cb880ab1635f4a7796762903c92c05f75dfcdfd82"
+  },
+  {
+    "file": "examples/gauge.json",
+    "bytes": 2054,
+    "sha256": "0663b47c39a9fd2b7fdd9f2bee93edf737718d2df1cd7a9bd2b89bfffc232237"
+  },
+  {
+    "file": "examples/idol.json",
+    "bytes": 240910,
+    "sha256": "862e9b675256d80d07ba876ae6ac13dba68c9f18fcaba701cc8c0176b4327b3a"
+  },
+  {
+    "file": "examples/live.json",
+    "bytes": 2381,
+    "sha256": "3679ac0f738121fd55b66a76099345ea32bbbfdad9860b5d9cfc4838366ef5b8"
+  },
+  {
+    "file": "examples/map.json",
+    "bytes": 2619,
+    "sha256": "d0cdfb35a93efcb234cb0be228af8fb5b5d262ea2a14d510b36e103b9bd6cce1"
+  },
+  {
+    "file": "examples/messenger.json",
+    "bytes": 1105,
+    "sha256": "3a6222bcf4719027af43060e199e9c17a20e85dc6eb81fcb2f98a33a722b0700"
+  },
+  {
+    "file": "examples/pool.json",
+    "bytes": 1899,
+    "sha256": "884c076723e67dd4e338c687a043e07a38adc5c741d4bd1b3a3b38f65e5b431a"
+  },
+  {
+    "file": "examples/protected.json",
+    "bytes": 1622,
+    "sha256": "2a8205fde497a8431ec7384e64d6189218c4ad1d3b462ee56fba424b11ebf6ab"
+  },
+  {
+    "file": "examples/quest.json",
+    "bytes": 2112,
+    "sha256": "031e4717bf4cee6a8263eae1016c3bb52adb3f8c317588991cde25c6d14bf586"
+  },
+  {
+    "file": "examples/romance.json",
+    "bytes": 16618,
+    "sha256": "b6dce77a9bad3078415b4f17dcee16274808f42947f67d31c28798ec5d7c8db8"
+  },
+  {
+    "file": "examples/rpg.json",
+    "bytes": 15613,
+    "sha256": "10563730227ebb09f884e4e4ebc38c677a492b43c4a4dc7097ed6680f67f96a3"
+  },
+  {
+    "file": "examples/rules.json",
+    "bytes": 2280,
+    "sha256": "8c59261d04253206c08b55fcf38265c5d2ab596e442444e049ec0345811f3b52"
+  },
+  {
+    "file": "examples/sheets.json",
+    "bytes": 3062,
+    "sha256": "d274d42109a1739da565ccd51271e4cc7acdd1c89b6af2d4742a9c5e783e777a"
+  },
+  {
+    "file": "examples/shop.json",
+    "bytes": 2190,
+    "sha256": "b2981a3a28af4f3f44bc775afe95e0b2a0cd894fdf6788ea0d55b25901d76fa8"
+  },
+  {
+    "file": "examples/smith.json",
+    "bytes": 17101,
+    "sha256": "0bbdbb6bc3eaa40c530b73ebc56978432d58cd3e66d78ff8131be0d9dd1f6eb3"
+  },
+  {
+    "file": "examples/trpg.json",
+    "bytes": 13328,
+    "sha256": "1ec37445a93ab4d7f2ad05a7dff8d279116b28e3002ad6af4583e9cd16c58721"
+  },
+  {
+    "file": "examples/variables.json",
+    "bytes": 1949,
+    "sha256": "56314272cb40996e572b3cdc83195693122ffeadade97cf26559330944f9282b"
+  },
+  {
+    "file": "images/01-bible-export.png",
+    "bytes": 61766,
+    "sha256": "238c1dba965e41b4611862b8f1477b4513c83644535f650167d9e6340ae45bea"
+  },
+  {
+    "file": "images/01-bible.png",
+    "bytes": 31545,
+    "sha256": "9ae02e2fda68dea72ca0b3f9678135fcd73348d2545639d0b01213de921defa9"
+  },
+  {
+    "file": "images/01-chat.png",
+    "bytes": 113571,
+    "sha256": "8b28dd47deff1bb38f795f06171c97b6bfb5a8325a5d1aadb6138d4a2605c201"
+  },
+  {
+    "file": "images/01-create.png",
+    "bytes": 191721,
+    "sha256": "83370f9f415a03434ca92e7bb6ebf9fcf6f43ea1f119057d299dc26cd60a18f5"
+  },
+  {
+    "file": "images/01-install.png",
+    "bytes": 29118,
+    "sha256": "ef818dbb1d0d1d6c086e52a3bf12e07804a2f6092ac1213e1547ffc3885b8569"
+  },
+  {
+    "file": "images/01-status-settings.png",
+    "bytes": 80966,
+    "sha256": "756fa552f9922fe6400e6b68ba366bb43956d8c2607ce8e23810775555d64bc8"
+  },
+  {
+    "file": "images/01-templates.png",
+    "bytes": 20971,
+    "sha256": "67bc2e95f37f8dbcd06aee7c00d622d83cefb19d0569a694ace446a55cd054dd"
+  },
+  {
+    "file": "images/02-ai-allow.png",
+    "bytes": 137074,
+    "sha256": "03010747e495fc675414ec5a9090e692e3246ecb48ccc86b3033057e83322e3b"
+  },
+  {
+    "file": "images/02-ai-suggest.png",
+    "bytes": 30455,
+    "sha256": "3a07fbabe7f32ce60ec6bf899fbd8d3e205fc9869711e2b945cf12654ef9a62d"
+  },
+  {
+    "file": "images/02-ai-summary.png",
+    "bytes": 87827,
+    "sha256": "2ccfae319c8054ca54c4d96dcdb86ef0f51fbc5daa9044cc603222d107a9a2f6"
+  },
+  {
+    "file": "images/02-derived-result.png",
+    "bytes": 24277,
+    "sha256": "386dfcd4586e96bb4de15b6eacc89802be2dc5e9f4b71eaf33dc748c716430dc"
+  },
+  {
+    "file": "images/02-derived.png",
+    "bytes": 35990,
+    "sha256": "7762b1427220a000786e1f5ba5047bcfb76585c6cd61304ab8a9d48002376efe"
+  },
+  {
+    "file": "images/02-design.png",
+    "bytes": 166302,
+    "sha256": "12cdecc913961847f5b8bc7c61379d6e71497d561e6d900b87a89249efeac301"
+  },
+  {
+    "file": "images/02-lists-result.png",
+    "bytes": 27379,
+    "sha256": "1903a5acdcb5ef34b5df8a2f225a83208ea38c715c078e15076d8293da6b4a55"
+  },
+  {
+    "file": "images/02-lists.png",
+    "bytes": 80932,
+    "sha256": "53dbfb7730b667184257404077a8520e4c28aa3692cc4d34be664268e79532ff"
+  },
+  {
+    "file": "images/02-pool-result.png",
+    "bytes": 30631,
+    "sha256": "87901cdfa001d1002b7c5f9769983746cc52933939fdd130a379da17088f63bb"
+  },
+  {
+    "file": "images/02-pool.png",
+    "bytes": 87868,
+    "sha256": "456c84ed53985b7209559ae06a09100369af9effbe804dd24474a52706eb76b9"
+  },
+  {
+    "file": "images/02-status-items.png",
+    "bytes": 105990,
+    "sha256": "c4b5f1fa07b67c3a0d2bbc6d22f483f80a806677fdb31907430e30242e5ccf9e"
+  },
+  {
+    "file": "images/02-variables-result.png",
+    "bytes": 35999,
+    "sha256": "9ca8dc16ac402416a29b098d913e2b8287ded9f385ec2587aea71c6ae8a387cc"
+  },
+  {
+    "file": "images/02-variables.png",
+    "bytes": 74869,
+    "sha256": "4838fbdcfb13c6d7f46c8a8c9cf9268b19cdce4043250cfc1ebf03ef1fafe778"
+  },
+  {
+    "file": "images/03-actions-result.png",
+    "bytes": 27186,
+    "sha256": "b9746bb4d9a541a61fb1cd39782155a8d3d01cb657846f83fcfa4ccc6d64ffb2"
+  },
+  {
+    "file": "images/03-actions.png",
+    "bytes": 135016,
+    "sha256": "3926c7b479ed67a49071cfcd6081e064b50acd3519e12797f4546c2907aa85dd"
+  },
+  {
+    "file": "images/03-checks-result.png",
+    "bytes": 33060,
+    "sha256": "1938b76d9f556081f4dc74c810a7b14dfd67e57d9373bb2a39a1426f0e6ec188"
+  },
+  {
+    "file": "images/03-checks.png",
+    "bytes": 144286,
+    "sha256": "abc482fc7c0b188b3f812eb80c169d53d553bd2fc40207d16de8d29c1072afca"
+  },
+  {
+    "file": "images/03-choices-result.png",
+    "bytes": 58316,
+    "sha256": "1e10c4487c7911836e556c099c8a5578490b7ad377fed64d4ae6ecbefc64d329"
+  },
+  {
+    "file": "images/03-choices.png",
+    "bytes": 200658,
+    "sha256": "ef37cca40f1532f3f69c474dd9588aa76d781096c721c6b3dd8ed387c71278d1"
+  },
+  {
+    "file": "images/03-commands-result.png",
+    "bytes": 26787,
+    "sha256": "4c98c2415252aeabf4e14d75afdb9fe93e53b30cb61919620e231fef32b02079"
+  },
+  {
+    "file": "images/03-commands.png",
+    "bytes": 46496,
+    "sha256": "34ac7c214679219c4812521a757fa9b79bb03270c261b31e6afa464642b51610"
+  },
+  {
+    "file": "images/03-fight-result.png",
+    "bytes": 42824,
+    "sha256": "d7dfb4875bcf482ce8c7c6dff88c0abf76d9b2941c17cd75ecd329173fe6a36f"
+  },
+  {
+    "file": "images/03-fight.png",
+    "bytes": 213469,
+    "sha256": "97d139894f415b9ced1d82c833ab9a587773311f0829934b171118f6fd5dd1eb"
+  },
+  {
+    "file": "images/03-live-result.png",
+    "bytes": 57854,
+    "sha256": "21d17f890ac4496b647ce226dbf9909cec85c98411a2239cda3640e42587cf0e"
+  },
+  {
+    "file": "images/03-live.png",
+    "bytes": 179622,
+    "sha256": "4281c416b7c48fb31fd85597a8bb93bec5f75b30b128fbd7332073fd541be552"
+  },
+  {
+    "file": "images/03-status-result.png",
+    "bytes": 34618,
+    "sha256": "3b148fc7312186bc2f2df2b86bfa139c3c63a213d7deb8120cbececc1acba6f4"
+  },
+  {
+    "file": "images/04-calendar-result.png",
+    "bytes": 41466,
+    "sha256": "66132898c11b0497b4768fa192030677ff15f086a2361052383a30ffa31c4186"
+  },
+  {
+    "file": "images/04-calendar.png",
+    "bytes": 37128,
+    "sha256": "deed653f3b63011538ef518e6ffda95789f6fbcf4ce6ee99131b64d210f5ba09"
+  },
+  {
+    "file": "images/04-directives.png",
+    "bytes": 81173,
+    "sha256": "6e5879b688c9a1848404b452f5fcd9db9dc4c618be1701ae63333ae09825c3a7"
+  },
+  {
+    "file": "images/04-events.png",
+    "bytes": 138973,
+    "sha256": "9315289466651e50c07d322010ad872270a8b84f4a6bad37d3420353a3a41239"
+  },
+  {
+    "file": "images/04-gauge-result.png",
+    "bytes": 34512,
+    "sha256": "1842e46570d7b69a9105eb7fa918ce28977308c1693da3c8aa6f2df4e44599af"
+  },
+  {
+    "file": "images/04-gauge.png",
+    "bytes": 152980,
+    "sha256": "e84ca925080919ee2420d9f9cbb72a7f9afe5392e54a5c856817db1ab8a2c9cf"
+  },
+  {
+    "file": "images/04-onturn-result.png",
+    "bytes": 36793,
+    "sha256": "e247079a6fc1b93c427b50db3abebb5deac199ceeef745f5e71cfbe7b205149c"
+  },
+  {
+    "file": "images/04-onturn.png",
+    "bytes": 92356,
+    "sha256": "fe7e579ad077d40284116932b0b70342c5c1221cd4727d4064536639eac5cd79"
+  },
+  {
+    "file": "images/04-setup-ai.png",
+    "bytes": 65068,
+    "sha256": "6979de3a6531de65f351501a95f10afae2fdb73faf0bd87fe70ba1e45ea0a2e1"
+  },
+  {
+    "file": "images/04-setup-result.png",
+    "bytes": 54887,
+    "sha256": "8d97719461334da7660b4a3511e3302d106af4f0158ede195a372d9f922cb694"
+  },
+  {
+    "file": "images/04-setup.png",
+    "bytes": 72514,
+    "sha256": "e8bb3a6174bcb2e727f5ab3803a0eec91a8807819cf4e62abd17841d4ecf1b99"
+  },
+  {
+    "file": "images/04-shop-bindings.png",
+    "bytes": 62357,
+    "sha256": "4e4807000079232011d08651fe368a45b8a54af65ac6724ba02680a28e1d5d6e"
+  },
+  {
+    "file": "images/04-time-result.png",
+    "bytes": 59201,
+    "sha256": "e5621fb3dadc84c2d052b992acd0181c914845c3935d6c046ad281ab804efd1d"
+  },
+  {
+    "file": "images/04-time.png",
+    "bytes": 34292,
+    "sha256": "e11ba2181eb6c3006d13a27e54732e467507632344d8c35254bf77099266f97f"
+  },
+  {
+    "file": "images/05-board-control.png",
+    "bytes": 58264,
+    "sha256": "6e8b917849ce72b56baf34722c459333f3302d115f73059e8686a5b9b82dd8cc"
+  },
+  {
+    "file": "images/05-board-result.png",
+    "bytes": 22385,
+    "sha256": "bf0bb431236785a829fe413b312080cdb4916c8e118c32f2369190552288e67d"
+  },
+  {
+    "file": "images/05-board.png",
+    "bytes": 51697,
+    "sha256": "c98d50d834200ef159e51e412188f8ab209da8aca1c22cf5c555526164a954ea"
+  },
+  {
+    "file": "images/05-messenger-control.png",
+    "bytes": 41821,
+    "sha256": "51ece813ee8c4025444bdfed7f22fb1056149134f8672e033f9d5a4f015136df"
+  },
+  {
+    "file": "images/05-messenger-result.png",
+    "bytes": 31718,
+    "sha256": "0a13f4aad79fead357548b9e78f847060d58962628d519dfdb2326663ecbe7ac"
+  },
+  {
+    "file": "images/05-messenger.png",
+    "bytes": 47736,
+    "sha256": "ca5fef1f1263ec9b139f3b354c20c8143558712207ae17dc7d631fe50e00e31c"
+  },
+  {
+    "file": "images/05-quest-result.png",
+    "bytes": 36472,
+    "sha256": "e7dbc40b1e268692599449ac77abcbe934f91acdf1c7688d5e1a127bb4a385b3"
+  },
+  {
+    "file": "images/05-quest-reward.png",
+    "bytes": 59396,
+    "sha256": "1ec59920626b640c903e32c2327b5748c95316ddc8280a0de254d197d5620043"
+  },
+  {
+    "file": "images/05-quest.png",
+    "bytes": 46138,
+    "sha256": "90b945bccc514684c8a31c30b31c047e29c6f8a723a07886fff14aab9e967863"
+  },
+  {
+    "file": "images/05-shop-more.png",
+    "bytes": 61316,
+    "sha256": "3ecf461236d7aa4fbe6cbe9b1a56a4414d8a276f60b9b01fc4747cb45f6d6720"
+  },
+  {
+    "file": "images/05-shop-prices.png",
+    "bytes": 44886,
+    "sha256": "974231fed12f54675089974bc9f1e9bf026d951f92534ae5c86eb0eead6a8123"
+  },
+  {
+    "file": "images/05-shop-sell.png",
+    "bytes": 30751,
+    "sha256": "8fc4137bcfb032f90bb10b7dc1a2129e50d8ad63c68c2b19db55565f1d099b90"
+  },
+  {
+    "file": "images/06-party-result.png",
+    "bytes": 20370,
+    "sha256": "44164cda4bcec909fe94de77642eafff1e0b9dd00f248d44421f1b107f38ef2c"
+  },
+  {
+    "file": "images/06-party.png",
+    "bytes": 130783,
+    "sha256": "1e7b51104d6bcf34c3941d0fc228873eaffe1178cf203ca8a7cbcd4452f05b0b"
+  },
+  {
+    "file": "images/06-scenario-result.png",
+    "bytes": 41544,
+    "sha256": "2a6220db1c0a956e2868366adcd48010093f20d9d3dc9c51c12134d2af53edea"
+  },
+  {
+    "file": "images/06-scenario.png",
+    "bytes": 137857,
+    "sha256": "9e5515b6448b84be8760f01649c6c806ca6ae3eb97266006a4614412d71b6b2a"
+  },
+  {
+    "file": "images/06-sheets-result.png",
+    "bytes": 496423,
+    "sha256": "54066e4ccd12f458a3aa9198db92404a9b3dc22e9c59e5c8cd452da52be9488c"
+  },
+  {
+    "file": "images/06-sheets.png",
+    "bytes": 101124,
+    "sha256": "4aa74f029027a48f85589b9d8593bdf62d7edd0d1208bbabb10e2aa34ca69994"
+  },
+  {
+    "file": "images/06-shop-stock.png",
+    "bytes": 5023,
+    "sha256": "3b05a6c496ffb2c17ab3faae744b1dcdd445db663fe08f5889484a9efb700517"
+  },
+  {
+    "file": "images/06-upgrade-result.png",
+    "bytes": 36274,
+    "sha256": "3ca2e0422a2f35842d82e748581fffdc53212857287a354d6fe1f3881474a478"
+  },
+  {
+    "file": "images/06-upgrade.png",
+    "bytes": 60877,
+    "sha256": "b28e58ed63aeb52631f2c2fdc8cfe8defa7ea90d5938dd8ce25c7f02d12bc23b"
+  },
+  {
+    "file": "images/07-assets-slots.png",
+    "bytes": 26157,
+    "sha256": "a242936c0e39576663668b413bc91f4975c67b55cd8e5959aa60960884989b87"
+  },
+  {
+    "file": "images/07-assets.png",
+    "bytes": 121490,
+    "sha256": "465fc1449fa5e56d77fbfc1c8e4cc7d6459d6bc18c6af04c4a241a39df71bbb7"
+  },
+  {
+    "file": "images/07-checkpoint-result.png",
+    "bytes": 46586,
+    "sha256": "6c69e65d80e0ac8312a1d3c88003a1dced6ae2d085c012af186663b0adc7827e"
+  },
+  {
+    "file": "images/07-checkpoint.png",
+    "bytes": 80754,
+    "sha256": "ce49b63b27c1ed691d565782de643beeed4fa35b5d6ac9613e5fe5274108eb03"
+  },
+  {
+    "file": "images/07-front-result.png",
+    "bytes": 48399,
+    "sha256": "2aabf9a3c6cde61d34413132d6777a00d60f6162c0626377fa8ca873c821eabf"
+  },
+  {
+    "file": "images/07-front.png",
+    "bytes": 90162,
+    "sha256": "018e931267b03d21431e1a463ea1d047ff54f3b321a954b7bad98d9182df3e42"
+  },
+  {
+    "file": "images/07-secrets-result.png",
+    "bytes": 72169,
+    "sha256": "f6d3caa3f67f90b63c2715de48762e7367e3237973afde8cd1bb037b020ff356"
+  },
+  {
+    "file": "images/07-secrets.png",
+    "bytes": 119992,
+    "sha256": "cb396383cc18199a7bb534f03874810be597222ef12873adb8a292b9af7f9693"
+  },
+  {
+    "file": "images/07-shop-result.png",
+    "bytes": 82842,
+    "sha256": "24091a25d755f07d6df8645a651a5594b4c5d2de5902f8d68bb9fd6a5b2696e5"
+  },
+  {
+    "file": "images/08-bundle.png",
+    "bytes": 62577,
+    "sha256": "77256a272deb4a5a1b5179176fc7aa1c55c19f8139f3b38f92aa82d30d0f784f"
+  },
+  {
+    "file": "images/08-cli.png",
+    "bytes": 49675,
+    "sha256": "a0c0ce46762c17b78f01f49897233c9fb59bb6fe133e9d2011d19e2d4dfa179c"
+  },
+  {
+    "file": "images/08-connection.png",
+    "bytes": 20977,
+    "sha256": "cf41f0092284ab0876fa52a94c93076ca39e29397d93e08f1c9a7310c010cfcc"
+  },
+  {
+    "file": "images/08-diagnose.png",
+    "bytes": 53457,
+    "sha256": "30887477f3b0d59ca8f0ec399124a72a16b64d916117be35e32eeec028d61e52"
+  },
+  {
+    "file": "images/08-json.png",
+    "bytes": 30277,
+    "sha256": "aab60846458790c8ed1e6a30f51d54aa133de5c45c389d0311acc2771062a849"
+  },
+  {
+    "file": "images/08-lua.png",
+    "bytes": 25100,
+    "sha256": "cb2aaf795565c7565948771437f4a668e004941026650f54f178c385b45a0e64"
+  },
+  {
+    "file": "images/08-map-bindings.png",
+    "bytes": 124908,
+    "sha256": "e97f75d178fac461ec36e48949112328e1c0fb0a78ee9642ca1d1ef40537f716"
+  },
+  {
+    "file": "images/08-module.png",
+    "bytes": 45446,
+    "sha256": "eb0bb4a6fe02451ef84e1fc5eb2579201362a440dab277deed548e634e87d0fd"
+  },
+  {
+    "file": "images/08-profiles.png",
+    "bytes": 77275,
+    "sha256": "dabae888199389fb652884946fc9f95883ce4e941aa86ab53de23ee1d6f1f1d6"
+  },
+  {
+    "file": "images/08-protect.png",
+    "bytes": 76106,
+    "sha256": "c195c1e0cfdbda754302a99205a21d1f8c942acb8b309a3e2dbe625305cf889d"
+  },
+  {
+    "file": "images/08-save-options.png",
+    "bytes": 27555,
+    "sha256": "eefe67ea45103df1ba41b6688c3b1b2a5c446c5f771bef08d895594a0835877c"
+  },
+  {
+    "file": "images/08-save.png",
+    "bytes": 45879,
+    "sha256": "f1a7299764b2b3cd28a91bec25fb4d36a15020586b2a86ef9287d2939a156f84"
+  },
+  {
+    "file": "images/08-trial.png",
+    "bytes": 90950,
+    "sha256": "465cc99203376eb2bb137de5deeeeddbd0bb9edb5c10a54daf458c4c50da96f9"
+  },
+  {
+    "file": "images/09-map-preview.png",
+    "bytes": 341768,
+    "sha256": "cf9246de2f94f87ebe1f63862a92efe9abfa5ec77186b6e5b2a95adf8d4a2be2"
+  },
+  {
+    "file": "images/10-map-places.png",
+    "bytes": 57321,
+    "sha256": "f74816e6b22ba51d5ad0e417de401670343ce14a9a66a605efe94c529caa1c5d"
+  },
+  {
+    "file": "images/11-map-result.png",
+    "bytes": 717616,
+    "sha256": "9cd65dd196176a812f74266024adc67c77ff2f04f195a86ebec8ccbd4c63e0ae"
+  },
+  {
+    "file": "index.html",
+    "bytes": 45701,
+    "sha256": "45a9218569e72e42f094dae3a8a52c078d7864c40c4cedf5dcbd6dc7bcfcd15c"
+  },
+  {
+    "file": "posts/01.html",
+    "bytes": 15101,
+    "sha256": "36ee9204b9a150b996be52dba578f2f1e0aa0d32513858bc3da35156605c6149"
+  },
+  {
+    "file": "posts/02.html",
+    "bytes": 26232,
+    "sha256": "ef81003fda7df023578c39199382b194adb352e04094f50cf27d78bc88d48121"
+  },
+  {
+    "file": "posts/03.html",
+    "bytes": 19506,
+    "sha256": "a0a4dfe3ae0020708ec430cc19b4700527f8700dda40b9126e80b0a084f284b6"
+  },
+  {
+    "file": "posts/04.html",
+    "bytes": 22005,
+    "sha256": "9de1a079ce24616089c13b5abd6d3bfc2f2b7b760e1bbc49e5509a6ed4a5d24c"
+  },
+  {
+    "file": "posts/05.html",
+    "bytes": 22209,
+    "sha256": "7e29c50da5033660a11c4cae8b302b407eb06df7f275391ee2c76526887c91ee"
+  },
+  {
+    "file": "posts/06.html",
+    "bytes": 19169,
+    "sha256": "7a77271c96fcfde73a9801f45b15d92b9efbb13e7ddb19d249dce833083040f2"
+  },
+  {
+    "file": "posts/07.html",
+    "bytes": 14134,
+    "sha256": "46b816e13ac20a14d827cddf5a05ba37ceea7d4607497d2fd083c8b9a61d0543"
+  },
+  {
+    "file": "posts/08.html",
+    "bytes": 26944,
+    "sha256": "284db17fa64c8b54a322b85aea1cc8c3a0974a2e68f68494118800cf850ce3ba"
+  },
+  {
+    "file": "scenario-evidence.json",
+    "bytes": 48504,
+    "sha256": "3b2b24a885be3d1b5e8e140f2bd34e189d5120f048471394ac3584ab12bf4fff"
+  },
+  {
+    "file": "verification.json",
+    "bytes": 1796,
+    "sha256": "46bd1d42b9e2b6a9ac71ea81f4f68dcb23566eb792025db04347c71b44ce1205"
+  },
+  {
+    "file": "게시이미지/01/01-01-install.png",
+    "bytes": 29118,
+    "sha256": "ef818dbb1d0d1d6c086e52a3bf12e07804a2f6092ac1213e1547ffc3885b8569"
+  },
+  {
+    "file": "게시이미지/01/02-01-templates.png",
+    "bytes": 20971,
+    "sha256": "67bc2e95f37f8dbcd06aee7c00d622d83cefb19d0569a694ace446a55cd054dd"
+  },
+  {
+    "file": "게시이미지/01/03-01-create.png",
+    "bytes": 191721,
+    "sha256": "83370f9f415a03434ca92e7bb6ebf9fcf6f43ea1f119057d299dc26cd60a18f5"
+  },
+  {
+    "file": "게시이미지/01/04-01-chat.png",
+    "bytes": 113571,
+    "sha256": "8b28dd47deff1bb38f795f06171c97b6bfb5a8325a5d1aadb6138d4a2605c201"
+  },
+  {
+    "file": "게시이미지/01/05-01-bible.png",
+    "bytes": 31545,
+    "sha256": "9ae02e2fda68dea72ca0b3f9678135fcd73348d2545639d0b01213de921defa9"
+  },
+  {
+    "file": "게시이미지/01/06-01-bible-export.png",
+    "bytes": 61766,
+    "sha256": "238c1dba965e41b4611862b8f1477b4513c83644535f650167d9e6340ae45bea"
+  },
+  {
+    "file": "게시이미지/01/이미지-순서.txt",
+    "bytes": 127,
+    "sha256": "65c8e78fe91156738575abdc546f0a5b4889961aee892c79f5a8e35cd7db2a37"
+  },
+  {
+    "file": "게시이미지/02/01-02-variables.png",
+    "bytes": 74869,
+    "sha256": "4838fbdcfb13c6d7f46c8a8c9cf9268b19cdce4043250cfc1ebf03ef1fafe778"
+  },
+  {
+    "file": "게시이미지/02/02-02-variables-result.png",
+    "bytes": 35999,
+    "sha256": "9ca8dc16ac402416a29b098d913e2b8287ded9f385ec2587aea71c6ae8a387cc"
+  },
+  {
+    "file": "게시이미지/02/03-02-derived.png",
+    "bytes": 35990,
+    "sha256": "7762b1427220a000786e1f5ba5047bcfb76585c6cd61304ab8a9d48002376efe"
+  },
+  {
+    "file": "게시이미지/02/04-02-derived-result.png",
+    "bytes": 24277,
+    "sha256": "386dfcd4586e96bb4de15b6eacc89802be2dc5e9f4b71eaf33dc748c716430dc"
+  },
+  {
+    "file": "게시이미지/02/05-02-lists.png",
+    "bytes": 80932,
+    "sha256": "53dbfb7730b667184257404077a8520e4c28aa3692cc4d34be664268e79532ff"
+  },
+  {
+    "file": "게시이미지/02/06-02-lists-result.png",
+    "bytes": 27379,
+    "sha256": "1903a5acdcb5ef34b5df8a2f225a83208ea38c715c078e15076d8293da6b4a55"
+  },
+  {
+    "file": "게시이미지/02/07-02-pool.png",
+    "bytes": 87868,
+    "sha256": "456c84ed53985b7209559ae06a09100369af9effbe804dd24474a52706eb76b9"
+  },
+  {
+    "file": "게시이미지/02/08-02-pool-result.png",
+    "bytes": 30631,
+    "sha256": "87901cdfa001d1002b7c5f9769983746cc52933939fdd130a379da17088f63bb"
+  },
+  {
+    "file": "게시이미지/02/09-01-status-settings.png",
+    "bytes": 80966,
+    "sha256": "756fa552f9922fe6400e6b68ba366bb43956d8c2607ce8e23810775555d64bc8"
+  },
+  {
+    "file": "게시이미지/02/10-02-status-items.png",
+    "bytes": 105990,
+    "sha256": "c4b5f1fa07b67c3a0d2bbc6d22f483f80a806677fdb31907430e30242e5ccf9e"
+  },
+  {
+    "file": "게시이미지/02/11-03-status-result.png",
+    "bytes": 34618,
+    "sha256": "3b148fc7312186bc2f2df2b86bfa139c3c63a213d7deb8120cbececc1acba6f4"
+  },
+  {
+    "file": "게시이미지/02/12-02-design.png",
+    "bytes": 166302,
+    "sha256": "12cdecc913961847f5b8bc7c61379d6e71497d561e6d900b87a89249efeac301"
+  },
+  {
+    "file": "게시이미지/02/13-02-ai-summary.png",
+    "bytes": 87827,
+    "sha256": "2ccfae319c8054ca54c4d96dcdb86ef0f51fbc5daa9044cc603222d107a9a2f6"
+  },
+  {
+    "file": "게시이미지/02/14-02-ai-allow.png",
+    "bytes": 137074,
+    "sha256": "03010747e495fc675414ec5a9090e692e3246ecb48ccc86b3033057e83322e3b"
+  },
+  {
+    "file": "게시이미지/02/15-02-ai-suggest.png",
+    "bytes": 30455,
+    "sha256": "3a07fbabe7f32ce60ec6bf899fbd8d3e205fc9869711e2b945cf12654ef9a62d"
+  },
+  {
+    "file": "게시이미지/02/이미지-순서.txt",
+    "bytes": 362,
+    "sha256": "e0fb1e500411c5bb419b074800e211bfe64780e78c52d9f92f321bccea31f73c"
+  },
+  {
+    "file": "게시이미지/03/01-03-actions.png",
+    "bytes": 135016,
+    "sha256": "3926c7b479ed67a49071cfcd6081e064b50acd3519e12797f4546c2907aa85dd"
+  },
+  {
+    "file": "게시이미지/03/02-03-actions-result.png",
+    "bytes": 27186,
+    "sha256": "b9746bb4d9a541a61fb1cd39782155a8d3d01cb657846f83fcfa4ccc6d64ffb2"
+  },
+  {
+    "file": "게시이미지/03/03-03-commands.png",
+    "bytes": 46496,
+    "sha256": "34ac7c214679219c4812521a757fa9b79bb03270c261b31e6afa464642b51610"
+  },
+  {
+    "file": "게시이미지/03/04-03-commands-result.png",
+    "bytes": 26787,
+    "sha256": "4c98c2415252aeabf4e14d75afdb9fe93e53b30cb61919620e231fef32b02079"
+  },
+  {
+    "file": "게시이미지/03/05-03-checks.png",
+    "bytes": 144286,
+    "sha256": "abc482fc7c0b188b3f812eb80c169d53d553bd2fc40207d16de8d29c1072afca"
+  },
+  {
+    "file": "게시이미지/03/06-03-checks-result.png",
+    "bytes": 33060,
+    "sha256": "1938b76d9f556081f4dc74c810a7b14dfd67e57d9373bb2a39a1426f0e6ec188"
+  },
+  {
+    "file": "게시이미지/03/07-03-fight.png",
+    "bytes": 213469,
+    "sha256": "97d139894f415b9ced1d82c833ab9a587773311f0829934b171118f6fd5dd1eb"
+  },
+  {
+    "file": "게시이미지/03/08-03-fight-result.png",
+    "bytes": 42824,
+    "sha256": "d7dfb4875bcf482ce8c7c6dff88c0abf76d9b2941c17cd75ecd329173fe6a36f"
+  },
+  {
+    "file": "게시이미지/03/09-03-choices.png",
+    "bytes": 200658,
+    "sha256": "ef37cca40f1532f3f69c474dd9588aa76d781096c721c6b3dd8ed387c71278d1"
+  },
+  {
+    "file": "게시이미지/03/10-03-choices-result.png",
+    "bytes": 58316,
+    "sha256": "1e10c4487c7911836e556c099c8a5578490b7ad377fed64d4ae6ecbefc64d329"
+  },
+  {
+    "file": "게시이미지/03/11-03-live.png",
+    "bytes": 179622,
+    "sha256": "4281c416b7c48fb31fd85597a8bb93bec5f75b30b128fbd7332073fd541be552"
+  },
+  {
+    "file": "게시이미지/03/12-03-live-result.png",
+    "bytes": 57854,
+    "sha256": "21d17f890ac4496b647ce226dbf9909cec85c98411a2239cda3640e42587cf0e"
+  },
+  {
+    "file": "게시이미지/03/이미지-순서.txt",
+    "bytes": 284,
+    "sha256": "8c74e555c7fd8495d13b3f5c541d3a456025508ef25b448f4eed311e3fd8052e"
+  },
+  {
+    "file": "게시이미지/04/01-04-time.png",
+    "bytes": 34292,
+    "sha256": "e11ba2181eb6c3006d13a27e54732e467507632344d8c35254bf77099266f97f"
+  },
+  {
+    "file": "게시이미지/04/02-04-time-result.png",
+    "bytes": 59201,
+    "sha256": "e5621fb3dadc84c2d052b992acd0181c914845c3935d6c046ad281ab804efd1d"
+  },
+  {
+    "file": "게시이미지/04/03-04-calendar.png",
+    "bytes": 37128,
+    "sha256": "deed653f3b63011538ef518e6ffda95789f6fbcf4ce6ee99131b64d210f5ba09"
+  },
+  {
+    "file": "게시이미지/04/04-04-calendar-result.png",
+    "bytes": 41466,
+    "sha256": "66132898c11b0497b4768fa192030677ff15f086a2361052383a30ffa31c4186"
+  },
+  {
+    "file": "게시이미지/04/05-04-onturn.png",
+    "bytes": 92356,
+    "sha256": "fe7e579ad077d40284116932b0b70342c5c1221cd4727d4064536639eac5cd79"
+  },
+  {
+    "file": "게시이미지/04/06-04-onturn-result.png",
+    "bytes": 36793,
+    "sha256": "e247079a6fc1b93c427b50db3abebb5deac199ceeef745f5e71cfbe7b205149c"
+  },
+  {
+    "file": "게시이미지/04/07-04-directives.png",
+    "bytes": 81173,
+    "sha256": "6e5879b688c9a1848404b452f5fcd9db9dc4c618be1701ae63333ae09825c3a7"
+  },
+  {
+    "file": "게시이미지/04/08-04-events.png",
+    "bytes": 138973,
+    "sha256": "9315289466651e50c07d322010ad872270a8b84f4a6bad37d3420353a3a41239"
+  },
+  {
+    "file": "게시이미지/04/09-04-gauge.png",
+    "bytes": 152980,
+    "sha256": "e84ca925080919ee2420d9f9cbb72a7f9afe5392e54a5c856817db1ab8a2c9cf"
+  },
+  {
+    "file": "게시이미지/04/10-04-gauge-result.png",
+    "bytes": 34512,
+    "sha256": "1842e46570d7b69a9105eb7fa918ce28977308c1693da3c8aa6f2df4e44599af"
+  },
+  {
+    "file": "게시이미지/04/11-04-setup.png",
+    "bytes": 72514,
+    "sha256": "e8bb3a6174bcb2e727f5ab3803a0eec91a8807819cf4e62abd17841d4ecf1b99"
+  },
+  {
+    "file": "게시이미지/04/12-04-setup-result.png",
+    "bytes": 54887,
+    "sha256": "8d97719461334da7660b4a3511e3302d106af4f0158ede195a372d9f922cb694"
+  },
+  {
+    "file": "게시이미지/04/13-04-setup-ai.png",
+    "bytes": 65068,
+    "sha256": "6979de3a6531de65f351501a95f10afae2fdb73faf0bd87fe70ba1e45ea0a2e1"
+  },
+  {
+    "file": "게시이미지/04/이미지-순서.txt",
+    "bytes": 297,
+    "sha256": "32d0f5467ab3b52db67ddabc576e42e2f51fa5a5088e8005899f906a6e64e618"
+  },
+  {
+    "file": "게시이미지/05/01-04-shop-bindings.png",
+    "bytes": 62357,
+    "sha256": "4e4807000079232011d08651fe368a45b8a54af65ac6724ba02680a28e1d5d6e"
+  },
+  {
+    "file": "게시이미지/05/02-05-shop-prices.png",
+    "bytes": 44886,
+    "sha256": "974231fed12f54675089974bc9f1e9bf026d951f92534ae5c86eb0eead6a8123"
+  },
+  {
+    "file": "게시이미지/05/03-06-shop-stock.png",
+    "bytes": 5023,
+    "sha256": "3b05a6c496ffb2c17ab3faae744b1dcdd445db663fe08f5889484a9efb700517"
+  },
+  {
+    "file": "게시이미지/05/04-07-shop-result.png",
+    "bytes": 82842,
+    "sha256": "24091a25d755f07d6df8645a651a5594b4c5d2de5902f8d68bb9fd6a5b2696e5"
+  },
+  {
+    "file": "게시이미지/05/05-05-shop-sell.png",
+    "bytes": 30751,
+    "sha256": "8fc4137bcfb032f90bb10b7dc1a2129e50d8ad63c68c2b19db55565f1d099b90"
+  },
+  {
+    "file": "게시이미지/05/06-05-shop-more.png",
+    "bytes": 61316,
+    "sha256": "3ecf461236d7aa4fbe6cbe9b1a56a4414d8a276f60b9b01fc4747cb45f6d6720"
+  },
+  {
+    "file": "게시이미지/05/07-05-board.png",
+    "bytes": 51697,
+    "sha256": "c98d50d834200ef159e51e412188f8ab209da8aca1c22cf5c555526164a954ea"
+  },
+  {
+    "file": "게시이미지/05/08-05-board-control.png",
+    "bytes": 58264,
+    "sha256": "6e8b917849ce72b56baf34722c459333f3302d115f73059e8686a5b9b82dd8cc"
+  },
+  {
+    "file": "게시이미지/05/09-05-board-result.png",
+    "bytes": 22385,
+    "sha256": "bf0bb431236785a829fe413b312080cdb4916c8e118c32f2369190552288e67d"
+  },
+  {
+    "file": "게시이미지/05/10-05-messenger.png",
+    "bytes": 47736,
+    "sha256": "ca5fef1f1263ec9b139f3b354c20c8143558712207ae17dc7d631fe50e00e31c"
+  },
+  {
+    "file": "게시이미지/05/11-05-messenger-control.png",
+    "bytes": 41821,
+    "sha256": "51ece813ee8c4025444bdfed7f22fb1056149134f8672e033f9d5a4f015136df"
+  },
+  {
+    "file": "게시이미지/05/12-05-messenger-result.png",
+    "bytes": 31718,
+    "sha256": "0a13f4aad79fead357548b9e78f847060d58962628d519dfdb2326663ecbe7ac"
+  },
+  {
+    "file": "게시이미지/05/13-05-quest.png",
+    "bytes": 46138,
+    "sha256": "90b945bccc514684c8a31c30b31c047e29c6f8a723a07886fff14aab9e967863"
+  },
+  {
+    "file": "게시이미지/05/14-05-quest-reward.png",
+    "bytes": 59396,
+    "sha256": "1ec59920626b640c903e32c2327b5748c95316ddc8280a0de254d197d5620043"
+  },
+  {
+    "file": "게시이미지/05/15-05-quest-result.png",
+    "bytes": 36472,
+    "sha256": "e7dbc40b1e268692599449ac77abcbe934f91acdf1c7688d5e1a127bb4a385b3"
+  },
+  {
+    "file": "게시이미지/05/이미지-순서.txt",
+    "bytes": 374,
+    "sha256": "f580f2a4bdfac125b742c72f27386b50492972865c5e88466ad351e3b5e18fd7"
+  },
+  {
+    "file": "게시이미지/06/01-08-map-bindings.png",
+    "bytes": 124908,
+    "sha256": "e97f75d178fac461ec36e48949112328e1c0fb0a78ee9642ca1d1ef40537f716"
+  },
+  {
+    "file": "게시이미지/06/02-09-map-preview.png",
+    "bytes": 341768,
+    "sha256": "cf9246de2f94f87ebe1f63862a92efe9abfa5ec77186b6e5b2a95adf8d4a2be2"
+  },
+  {
+    "file": "게시이미지/06/03-10-map-places.png",
+    "bytes": 57321,
+    "sha256": "f74816e6b22ba51d5ad0e417de401670343ce14a9a66a605efe94c529caa1c5d"
+  },
+  {
+    "file": "게시이미지/06/04-11-map-result.png",
+    "bytes": 717616,
+    "sha256": "9cd65dd196176a812f74266024adc67c77ff2f04f195a86ebec8ccbd4c63e0ae"
+  },
+  {
+    "file": "게시이미지/06/05-06-sheets.png",
+    "bytes": 101124,
+    "sha256": "4aa74f029027a48f85589b9d8593bdf62d7edd0d1208bbabb10e2aa34ca69994"
+  },
+  {
+    "file": "게시이미지/06/06-06-sheets-result.png",
+    "bytes": 496423,
+    "sha256": "54066e4ccd12f458a3aa9198db92404a9b3dc22e9c59e5c8cd452da52be9488c"
+  },
+  {
+    "file": "게시이미지/06/07-06-party.png",
+    "bytes": 130783,
+    "sha256": "1e7b51104d6bcf34c3941d0fc228873eaffe1178cf203ca8a7cbcd4452f05b0b"
+  },
+  {
+    "file": "게시이미지/06/08-06-party-result.png",
+    "bytes": 20370,
+    "sha256": "44164cda4bcec909fe94de77642eafff1e0b9dd00f248d44421f1b107f38ef2c"
+  },
+  {
+    "file": "게시이미지/06/09-06-upgrade.png",
+    "bytes": 60877,
+    "sha256": "b28e58ed63aeb52631f2c2fdc8cfe8defa7ea90d5938dd8ce25c7f02d12bc23b"
+  },
+  {
+    "file": "게시이미지/06/10-06-upgrade-result.png",
+    "bytes": 36274,
+    "sha256": "3ca2e0422a2f35842d82e748581fffdc53212857287a354d6fe1f3881474a478"
+  },
+  {
+    "file": "게시이미지/06/11-06-scenario.png",
+    "bytes": 137857,
+    "sha256": "9e5515b6448b84be8760f01649c6c806ca6ae3eb97266006a4614412d71b6b2a"
+  },
+  {
+    "file": "게시이미지/06/12-06-scenario-result.png",
+    "bytes": 41544,
+    "sha256": "2a6220db1c0a956e2868366adcd48010093f20d9d3dc9c51c12134d2af53edea"
+  },
+  {
+    "file": "게시이미지/06/이미지-순서.txt",
+    "bytes": 291,
+    "sha256": "2599b0494969308facb33c914320be49f1b84499053c246eec74d7838a4497b9"
+  },
+  {
+    "file": "게시이미지/07/01-07-secrets.png",
+    "bytes": 119992,
+    "sha256": "cb396383cc18199a7bb534f03874810be597222ef12873adb8a292b9af7f9693"
+  },
+  {
+    "file": "게시이미지/07/02-07-secrets-result.png",
+    "bytes": 72169,
+    "sha256": "f6d3caa3f67f90b63c2715de48762e7367e3237973afde8cd1bb037b020ff356"
+  },
+  {
+    "file": "게시이미지/07/03-07-front.png",
+    "bytes": 90162,
+    "sha256": "018e931267b03d21431e1a463ea1d047ff54f3b321a954b7bad98d9182df3e42"
+  },
+  {
+    "file": "게시이미지/07/04-07-front-result.png",
+    "bytes": 48399,
+    "sha256": "2aabf9a3c6cde61d34413132d6777a00d60f6162c0626377fa8ca873c821eabf"
+  },
+  {
+    "file": "게시이미지/07/05-07-checkpoint.png",
+    "bytes": 80754,
+    "sha256": "ce49b63b27c1ed691d565782de643beeed4fa35b5d6ac9613e5fe5274108eb03"
+  },
+  {
+    "file": "게시이미지/07/06-07-checkpoint-result.png",
+    "bytes": 46586,
+    "sha256": "6c69e65d80e0ac8312a1d3c88003a1dced6ae2d085c012af186663b0adc7827e"
+  },
+  {
+    "file": "게시이미지/07/07-07-assets.png",
+    "bytes": 121490,
+    "sha256": "465fc1449fa5e56d77fbfc1c8e4cc7d6459d6bc18c6af04c4a241a39df71bbb7"
+  },
+  {
+    "file": "게시이미지/07/08-07-assets-slots.png",
+    "bytes": 26157,
+    "sha256": "a242936c0e39576663668b413bc91f4975c67b55cd8e5959aa60960884989b87"
+  },
+  {
+    "file": "게시이미지/07/이미지-순서.txt",
+    "bytes": 195,
+    "sha256": "d43e1a72733316387a5487fd765c95c8863e78bc06889f8cec4a2315bc8201b6"
+  },
+  {
+    "file": "게시이미지/08/01-08-profiles.png",
+    "bytes": 77275,
+    "sha256": "dabae888199389fb652884946fc9f95883ce4e941aa86ab53de23ee1d6f1f1d6"
+  },
+  {
+    "file": "게시이미지/08/02-08-save.png",
+    "bytes": 45879,
+    "sha256": "f1a7299764b2b3cd28a91bec25fb4d36a15020586b2a86ef9287d2939a156f84"
+  },
+  {
+    "file": "게시이미지/08/03-08-save-options.png",
+    "bytes": 27555,
+    "sha256": "eefe67ea45103df1ba41b6688c3b1b2a5c446c5f771bef08d895594a0835877c"
+  },
+  {
+    "file": "게시이미지/08/04-08-bundle.png",
+    "bytes": 62577,
+    "sha256": "77256a272deb4a5a1b5179176fc7aa1c55c19f8139f3b38f92aa82d30d0f784f"
+  },
+  {
+    "file": "게시이미지/08/05-08-json.png",
+    "bytes": 30277,
+    "sha256": "aab60846458790c8ed1e6a30f51d54aa133de5c45c389d0311acc2771062a849"
+  },
+  {
+    "file": "게시이미지/08/06-08-protect.png",
+    "bytes": 76106,
+    "sha256": "c195c1e0cfdbda754302a99205a21d1f8c942acb8b309a3e2dbe625305cf889d"
+  },
+  {
+    "file": "게시이미지/08/07-08-diagnose.png",
+    "bytes": 53457,
+    "sha256": "30887477f3b0d59ca8f0ec399124a72a16b64d916117be35e32eeec028d61e52"
+  },
+  {
+    "file": "게시이미지/08/08-08-trial.png",
+    "bytes": 90950,
+    "sha256": "465cc99203376eb2bb137de5deeeeddbd0bb9edb5c10a54daf458c4c50da96f9"
+  },
+  {
+    "file": "게시이미지/08/09-08-module.png",
+    "bytes": 45446,
+    "sha256": "eb0bb4a6fe02451ef84e1fc5eb2579201362a440dab277deed548e634e87d0fd"
+  },
+  {
+    "file": "게시이미지/08/10-08-connection.png",
+    "bytes": 20977,
+    "sha256": "cf41f0092284ab0876fa52a94c93076ca39e29397d93e08f1c9a7310c010cfcc"
+  },
+  {
+    "file": "게시이미지/08/11-08-lua.png",
+    "bytes": 25100,
+    "sha256": "cb2aaf795565c7565948771437f4a668e004941026650f54f178c385b45a0e64"
+  },
+  {
+    "file": "게시이미지/08/12-08-cli.png",
+    "bytes": 49675,
+    "sha256": "a0c0ce46762c17b78f01f49897233c9fb59bb6fe133e9d2011d19e2d4dfa179c"
+  },
+  {
+    "file": "게시이미지/08/이미지-순서.txt",
+    "bytes": 244,
+    "sha256": "e6ce16fcb437c87ef43e2a22fb50938606e78186266fe8849c7692598d829043"
+  },
+  {
+    "file": "게시준비.html",
+    "bytes": 192612,
+    "sha256": "86774c0da491a97a1bd680f21bca7f24c8ed56efc0a2f54c235df352ff90d30d"
+  },
+  {
+    "file": "기능-수록표.json",
+    "bytes": 13012,
+    "sha256": "afd0a175c36ea361ee63fd3ae8596f5429ce6faa2dea0bfaf273e9b63ce1bcd0"
+  },
+  {
+    "file": "미리보기-모바일.png",
+    "bytes": 146869,
+    "sha256": "b7ac3b1e1674eb85443c86d1d4e58199c085fbd128c5b7b898ee4c5c9fbb0e0b"
+  },
+  {
+    "file": "미리보기-목차.png",
+    "bytes": 215421,
+    "sha256": "fdf204df02ed520fbc95cbb54bcd2da3e142574ed5e74c20aa9ba5592882f559"
+  },
+  {
+    "file": "사용안내.txt",
+    "bytes": 2385,
+    "sha256": "38812b2c54f7ec044959916d770f3101d3232e4433e03c6386e51398e0f0a7b4"
+  },
+  {
+    "file": "아카라이브/01-처음 설치하고 내 봇 만들기.html",
+    "bytes": 13959,
+    "sha256": "edd866fb88434696bb0cdb035823df1a567e554562ace9b8ddef748422accda5"
+  },
+  {
+    "file": "아카라이브/02-상태를 저장하고 보여주기.html",
+    "bytes": 24874,
+    "sha256": "eca3698c09abe61904823a3c573398fb067d0e4d828cc317e2939f3c4dc84b12"
+  },
+  {
+    "file": "아카라이브/03-버튼·판정·선택지로 플레이 만들기.html",
+    "bytes": 18207,
+    "sha256": "32dd5f21cba10ecd67825a714e37a7707a17a21aed57c3acedfbdea11f94a91f"
+  },
+  {
+    "file": "아카라이브/04-시간·일정·자동 규칙 만들기.html",
+    "bytes": 20717,
+    "sha256": "b1eebd44813970d2303b9db12daf51b09b942e33ccc4363405e8b7ecc246107e"
+  },
+  {
+    "file": "아카라이브/05-상점·게시판·메신저·의뢰판.html",
+    "bytes": 20823,
+    "sha256": "fbd02fe3f060e23dcb4c14fbac742057823b81f512934eb049bfba843e317695"
+  },
+  {
+    "file": "아카라이브/06-지도·편성·성장·시나리오.html",
+    "bytes": 17868,
+    "sha256": "432cec0f2dd197c57f534101b0be82c5ba3afcfe05484bfeea41e957a10c3323"
+  },
+  {
+    "file": "아카라이브/07-비밀·무대 뒤·되감기·이미지.html",
+    "bytes": 12909,
+    "sha256": "c48497a7ef52a8397129ba3ca1f35708833f01548352568e1e2c03ad71e61a01"
+  },
+  {
+    "file": "아카라이브/08-점검·프로필·저장·배포 관리.html",
+    "bytes": 25733,
+    "sha256": "6661c0cf196eed634465799617feada7792a355c557bc8647b4400b1d3b9d1c1"
+  },
+  {
+    "file": "전체보기.html",
+    "bytes": 157305,
+    "sha256": "d92368441b1cd43d48568eac149188aa02a4d4c79f9b68cd1335deaddbfcd610"
+  },
+  {
+    "file": "접기-확인용.html",
+    "bytes": 119,
+    "sha256": "1129be0ec5d5a1ef0eeab0a2f8398bf3abc40fb21b70450082174c8df411ca9b"
+  },
+  {
+    "file": "제작원본/accepted-sample/article.html",
+    "bytes": 14713,
+    "sha256": "088807121ff1ba2dc663985af7da794d9700bd52e6f574e7af8e4c56b5317265"
+  },
+  {
+    "file": "제작원본/accepted-sample/examples/map.json",
+    "bytes": 2619,
+    "sha256": "d0cdfb35a93efcb234cb0be228af8fb5b5d262ea2a14d510b36e103b9bd6cce1"
+  },
+  {
+    "file": "제작원본/accepted-sample/examples/shop.json",
+    "bytes": 2190,
+    "sha256": "b2981a3a28af4f3f44bc775afe95e0b2a0cd894fdf6788ea0d55b25901d76fa8"
+  },
+  {
+    "file": "제작원본/accepted-sample/examples/status.json",
+    "bytes": 1502,
+    "sha256": "1d0717b21d217e8d47fc994fab8fedfabcf69c6ab8ea5a8ef1855d428dfdb8ca"
+  },
+  {
+    "file": "제작원본/accepted-sample/images/01-status-settings.png",
+    "bytes": 80966,
+    "sha256": "756fa552f9922fe6400e6b68ba366bb43956d8c2607ce8e23810775555d64bc8"
+  },
+  {
+    "file": "제작원본/accepted-sample/images/02-status-items.png",
+    "bytes": 105990,
+    "sha256": "c4b5f1fa07b67c3a0d2bbc6d22f483f80a806677fdb31907430e30242e5ccf9e"
+  },
+  {
+    "file": "제작원본/accepted-sample/images/03-status-result.png",
+    "bytes": 34618,
+    "sha256": "3b148fc7312186bc2f2df2b86bfa139c3c63a213d7deb8120cbececc1acba6f4"
+  },
+  {
+    "file": "제작원본/accepted-sample/images/04-shop-bindings.png",
+    "bytes": 62357,
+    "sha256": "4e4807000079232011d08651fe368a45b8a54af65ac6724ba02680a28e1d5d6e"
+  },
+  {
+    "file": "제작원본/accepted-sample/images/05-shop-prices.png",
+    "bytes": 44886,
+    "sha256": "974231fed12f54675089974bc9f1e9bf026d951f92534ae5c86eb0eead6a8123"
+  },
+  {
+    "file": "제작원본/accepted-sample/images/06-shop-stock.png",
+    "bytes": 5023,
+    "sha256": "3b05a6c496ffb2c17ab3faae744b1dcdd445db663fe08f5889484a9efb700517"
+  },
+  {
+    "file": "제작원본/accepted-sample/images/07-shop-result.png",
+    "bytes": 82842,
+    "sha256": "24091a25d755f07d6df8645a651a5594b4c5d2de5902f8d68bb9fd6a5b2696e5"
+  },
+  {
+    "file": "제작원본/accepted-sample/images/08-map-bindings.png",
+    "bytes": 124908,
+    "sha256": "e97f75d178fac461ec36e48949112328e1c0fb0a78ee9642ca1d1ef40537f716"
+  },
+  {
+    "file": "제작원본/accepted-sample/images/09-map-preview.png",
+    "bytes": 341768,
+    "sha256": "cf9246de2f94f87ebe1f63862a92efe9abfa5ec77186b6e5b2a95adf8d4a2be2"
+  },
+  {
+    "file": "제작원본/accepted-sample/images/10-map-places.png",
+    "bytes": 57321,
+    "sha256": "f74816e6b22ba51d5ad0e417de401670343ce14a9a66a605efe94c529caa1c5d"
+  },
+  {
+    "file": "제작원본/accepted-sample/images/11-map-result.png",
+    "bytes": 717616,
+    "sha256": "9cd65dd196176a812f74266024adc67c77ff2f04f195a86ebec8ccbd4c63e0ae"
+  },
+  {
+    "file": "제작원본/book-01-04.cjs",
+    "bytes": 31571,
+    "sha256": "77492d72b5e94fe5ca323217852bf5782da23a76a606e4ca97ae4b43bc8b6d24"
+  },
+  {
+    "file": "제작원본/book-05-08.cjs",
+    "bytes": 29880,
+    "sha256": "e9557fae7cad15a1015db06050d0705726fd65b046f9f9d2e131079b885d7eeb"
+  },
+  {
+    "file": "제작원본/build.cjs",
+    "bytes": 17123,
+    "sha256": "03bff72255987c952911e3613300f9d1dcb673f7269b192f1731e1280a8eaee1"
+  },
+  {
+    "file": "제작원본/capture-evidence.json",
+    "bytes": 16747,
+    "sha256": "56c1dbc3ff9ba9c7d330b25f0e1b83e4c09011b33c0ec7a4ce624d7e79aa3e8b"
+  },
+  {
+    "file": "제작원본/capture.cjs",
+    "bytes": 12683,
+    "sha256": "b8220c6b7936d71c0e3178bf19e0c0ab100c0d57678200c89c10a78e0b344e62"
+  },
+  {
+    "file": "제작원본/examples/actions.json",
+    "bytes": 1768,
+    "sha256": "ff328726a951fe57a4b6e744ded344872d9e1a34f0132233652abef5acfdd876"
+  },
+  {
+    "file": "제작원본/examples/ai.json",
+    "bytes": 1802,
+    "sha256": "c3113069ef06eea848a3a4270aa2fad5dd280c5931440f14673cd2b3c9afbb8b"
+  },
+  {
+    "file": "제작원본/examples/assets.json",
+    "bytes": 2155,
+    "sha256": "60ba97ad4dce8e9111d68f468b00d6fba6bd0e76712b18a63e26f95f8290a9b0"
+  },
+  {
+    "file": "제작원본/examples/base.json",
+    "bytes": 1502,
+    "sha256": "1d0717b21d217e8d47fc994fab8fedfabcf69c6ab8ea5a8ef1855d428dfdb8ca"
+  },
+  {
+    "file": "제작원본/examples/blank.json",
+    "bytes": 708,
+    "sha256": "f7a30d304372365a1825663ae1fc7bb2957385a0ccc89c04f5ca039fc0589691"
+  },
+  {
+    "file": "제작원본/examples/board.json",
+    "bytes": 1046,
+    "sha256": "af0ba929a7a8471599b0b70969ba45b4e24ccd1054beef9ceb16cde99b63307c"
+  },
+  {
+    "file": "제작원본/examples/business.json",
+    "bytes": 11873,
+    "sha256": "c2981ecc765d88ee72deac4fe51b8507d79d0bdaf8525aa3862b8735b0025d97"
+  },
+  {
+    "file": "제작원본/examples/calendar.json",
+    "bytes": 2427,
+    "sha256": "24bdf22c19e27548c762d0c26236ff09229ea8bf0fd9c14f762799fc0091fa97"
+  },
+  {
+    "file": "제작원본/examples/checkpoint.json",
+    "bytes": 3404,
+    "sha256": "25da9cbddef76ebf2e6373ee9fe7d1875356a7decaee84112309cd25f15077f3"
+  },
+  {
+    "file": "제작원본/examples/checks.json",
+    "bytes": 2019,
+    "sha256": "18994f8271524dfea7c0df41c8bc30eebb7626d18775bdd55493a7961a8d3d9a"
+  },
+  {
+    "file": "제작원본/examples/choices.json",
+    "bytes": 2351,
+    "sha256": "3a2ecf7be86fac0df4a07b51df49066d8761ddea1840c5112d2da6067c5675d3"
+  },
+  {
+    "file": "제작원본/examples/commands.json",
+    "bytes": 1543,
+    "sha256": "a9eeef8527c11d43559023101bc1109694ba432a90cccabb7b952178760c27d8"
+  },
+  {
+    "file": "제작원본/examples/daily.json",
+    "bytes": 12344,
+    "sha256": "18524f803713d5d305fabd287d20bde568cb600693ca5f6b40324dd55abbb17e"
+  },
+  {
+    "file": "제작원본/examples/exchange.json",
+    "bytes": 2465,
+    "sha256": "800aee2cfda39ded26fd090b4613ac42dcabf06ab5e6439283f06d046a7e5953"
+  },
+  {
+    "file": "제작원본/examples/fight.json",
+    "bytes": 3126,
+    "sha256": "5d9cc15c97d8af12638507cc14fe38614e9b771d96b5110297a62c15a59fba3f"
+  },
+  {
+    "file": "제작원본/examples/fleet.json",
+    "bytes": 10087,
+    "sha256": "d317efbf53391802567ca35813dcfb702271f14fe30e5fa995792f3c997d7da0"
+  },
+  {
+    "file": "제작원본/examples/front.json",
+    "bytes": 3369,
+    "sha256": "35db36f6112fdfc8b17a2e5cb880ab1635f4a7796762903c92c05f75dfcdfd82"
+  },
+  {
+    "file": "제작원본/examples/gauge.json",
+    "bytes": 2054,
+    "sha256": "0663b47c39a9fd2b7fdd9f2bee93edf737718d2df1cd7a9bd2b89bfffc232237"
+  },
+  {
+    "file": "제작원본/examples/idol.json",
+    "bytes": 240910,
+    "sha256": "862e9b675256d80d07ba876ae6ac13dba68c9f18fcaba701cc8c0176b4327b3a"
+  },
+  {
+    "file": "제작원본/examples/live.json",
+    "bytes": 2381,
+    "sha256": "3679ac0f738121fd55b66a76099345ea32bbbfdad9860b5d9cfc4838366ef5b8"
+  },
+  {
+    "file": "제작원본/examples/map.json",
+    "bytes": 2619,
+    "sha256": "d0cdfb35a93efcb234cb0be228af8fb5b5d262ea2a14d510b36e103b9bd6cce1"
+  },
+  {
+    "file": "제작원본/examples/messenger.json",
+    "bytes": 1105,
+    "sha256": "3a6222bcf4719027af43060e199e9c17a20e85dc6eb81fcb2f98a33a722b0700"
+  },
+  {
+    "file": "제작원본/examples/pool.json",
+    "bytes": 1899,
+    "sha256": "884c076723e67dd4e338c687a043e07a38adc5c741d4bd1b3a3b38f65e5b431a"
+  },
+  {
+    "file": "제작원본/examples/protected.json",
+    "bytes": 1622,
+    "sha256": "2a8205fde497a8431ec7384e64d6189218c4ad1d3b462ee56fba424b11ebf6ab"
+  },
+  {
+    "file": "제작원본/examples/quest.json",
+    "bytes": 2112,
+    "sha256": "031e4717bf4cee6a8263eae1016c3bb52adb3f8c317588991cde25c6d14bf586"
+  },
+  {
+    "file": "제작원본/examples/romance.json",
+    "bytes": 16618,
+    "sha256": "b6dce77a9bad3078415b4f17dcee16274808f42947f67d31c28798ec5d7c8db8"
+  },
+  {
+    "file": "제작원본/examples/rpg.json",
+    "bytes": 15613,
+    "sha256": "10563730227ebb09f884e4e4ebc38c677a492b43c4a4dc7097ed6680f67f96a3"
+  },
+  {
+    "file": "제작원본/examples/rules.json",
+    "bytes": 2280,
+    "sha256": "8c59261d04253206c08b55fcf38265c5d2ab596e442444e049ec0345811f3b52"
+  },
+  {
+    "file": "제작원본/examples/sheets.json",
+    "bytes": 3062,
+    "sha256": "d274d42109a1739da565ccd51271e4cc7acdd1c89b6af2d4742a9c5e783e777a"
+  },
+  {
+    "file": "제작원본/examples/shop.json",
+    "bytes": 2190,
+    "sha256": "b2981a3a28af4f3f44bc775afe95e0b2a0cd894fdf6788ea0d55b25901d76fa8"
+  },
+  {
+    "file": "제작원본/examples/smith.json",
+    "bytes": 17101,
+    "sha256": "0bbdbb6bc3eaa40c530b73ebc56978432d58cd3e66d78ff8131be0d9dd1f6eb3"
+  },
+  {
+    "file": "제작원본/examples/trpg.json",
+    "bytes": 13328,
+    "sha256": "1ec37445a93ab4d7f2ad05a7dff8d279116b28e3002ad6af4583e9cd16c58721"
+  },
+  {
+    "file": "제작원본/examples/variables.json",
+    "bytes": 1949,
+    "sha256": "56314272cb40996e572b3cdc83195693122ffeadade97cf26559330944f9282b"
+  },
+  {
+    "file": "제작원본/fixtures.cjs",
+    "bytes": 9140,
+    "sha256": "b459338b69d0554d9ef8563e656d6e8a386be169ebba30b89de391f4d13ca8b8"
+  },
+  {
+    "file": "제작원본/images/01-bible-export.png",
+    "bytes": 61766,
+    "sha256": "238c1dba965e41b4611862b8f1477b4513c83644535f650167d9e6340ae45bea"
+  },
+  {
+    "file": "제작원본/images/01-bible.png",
+    "bytes": 31545,
+    "sha256": "9ae02e2fda68dea72ca0b3f9678135fcd73348d2545639d0b01213de921defa9"
+  },
+  {
+    "file": "제작원본/images/01-chat.png",
+    "bytes": 113571,
+    "sha256": "8b28dd47deff1bb38f795f06171c97b6bfb5a8325a5d1aadb6138d4a2605c201"
+  },
+  {
+    "file": "제작원본/images/01-create.png",
+    "bytes": 191721,
+    "sha256": "83370f9f415a03434ca92e7bb6ebf9fcf6f43ea1f119057d299dc26cd60a18f5"
+  },
+  {
+    "file": "제작원본/images/01-install.png",
+    "bytes": 29118,
+    "sha256": "ef818dbb1d0d1d6c086e52a3bf12e07804a2f6092ac1213e1547ffc3885b8569"
+  },
+  {
+    "file": "제작원본/images/01-templates.png",
+    "bytes": 20971,
+    "sha256": "67bc2e95f37f8dbcd06aee7c00d622d83cefb19d0569a694ace446a55cd054dd"
+  },
+  {
+    "file": "제작원본/images/02-ai-allow.png",
+    "bytes": 137074,
+    "sha256": "03010747e495fc675414ec5a9090e692e3246ecb48ccc86b3033057e83322e3b"
+  },
+  {
+    "file": "제작원본/images/02-ai-suggest.png",
+    "bytes": 30455,
+    "sha256": "3a07fbabe7f32ce60ec6bf899fbd8d3e205fc9869711e2b945cf12654ef9a62d"
+  },
+  {
+    "file": "제작원본/images/02-ai-summary.png",
+    "bytes": 87827,
+    "sha256": "2ccfae319c8054ca54c4d96dcdb86ef0f51fbc5daa9044cc603222d107a9a2f6"
+  },
+  {
+    "file": "제작원본/images/02-derived-result.png",
+    "bytes": 24277,
+    "sha256": "386dfcd4586e96bb4de15b6eacc89802be2dc5e9f4b71eaf33dc748c716430dc"
+  },
+  {
+    "file": "제작원본/images/02-derived.png",
+    "bytes": 35990,
+    "sha256": "7762b1427220a000786e1f5ba5047bcfb76585c6cd61304ab8a9d48002376efe"
+  },
+  {
+    "file": "제작원본/images/02-design.png",
+    "bytes": 166302,
+    "sha256": "12cdecc913961847f5b8bc7c61379d6e71497d561e6d900b87a89249efeac301"
+  },
+  {
+    "file": "제작원본/images/02-lists-result.png",
+    "bytes": 27379,
+    "sha256": "1903a5acdcb5ef34b5df8a2f225a83208ea38c715c078e15076d8293da6b4a55"
+  },
+  {
+    "file": "제작원본/images/02-lists.png",
+    "bytes": 80932,
+    "sha256": "53dbfb7730b667184257404077a8520e4c28aa3692cc4d34be664268e79532ff"
+  },
+  {
+    "file": "제작원본/images/02-pool-result.png",
+    "bytes": 30631,
+    "sha256": "87901cdfa001d1002b7c5f9769983746cc52933939fdd130a379da17088f63bb"
+  },
+  {
+    "file": "제작원본/images/02-pool.png",
+    "bytes": 87868,
+    "sha256": "456c84ed53985b7209559ae06a09100369af9effbe804dd24474a52706eb76b9"
+  },
+  {
+    "file": "제작원본/images/02-variables-result.png",
+    "bytes": 35999,
+    "sha256": "9ca8dc16ac402416a29b098d913e2b8287ded9f385ec2587aea71c6ae8a387cc"
+  },
+  {
+    "file": "제작원본/images/02-variables.png",
+    "bytes": 74869,
+    "sha256": "4838fbdcfb13c6d7f46c8a8c9cf9268b19cdce4043250cfc1ebf03ef1fafe778"
+  },
+  {
+    "file": "제작원본/images/03-actions-result.png",
+    "bytes": 27186,
+    "sha256": "b9746bb4d9a541a61fb1cd39782155a8d3d01cb657846f83fcfa4ccc6d64ffb2"
+  },
+  {
+    "file": "제작원본/images/03-actions.png",
+    "bytes": 135016,
+    "sha256": "3926c7b479ed67a49071cfcd6081e064b50acd3519e12797f4546c2907aa85dd"
+  },
+  {
+    "file": "제작원본/images/03-checks-result.png",
+    "bytes": 33060,
+    "sha256": "1938b76d9f556081f4dc74c810a7b14dfd67e57d9373bb2a39a1426f0e6ec188"
+  },
+  {
+    "file": "제작원본/images/03-checks.png",
+    "bytes": 144286,
+    "sha256": "abc482fc7c0b188b3f812eb80c169d53d553bd2fc40207d16de8d29c1072afca"
+  },
+  {
+    "file": "제작원본/images/03-choices-result.png",
+    "bytes": 58316,
+    "sha256": "1e10c4487c7911836e556c099c8a5578490b7ad377fed64d4ae6ecbefc64d329"
+  },
+  {
+    "file": "제작원본/images/03-choices.png",
+    "bytes": 200658,
+    "sha256": "ef37cca40f1532f3f69c474dd9588aa76d781096c721c6b3dd8ed387c71278d1"
+  },
+  {
+    "file": "제작원본/images/03-commands-result.png",
+    "bytes": 26787,
+    "sha256": "4c98c2415252aeabf4e14d75afdb9fe93e53b30cb61919620e231fef32b02079"
+  },
+  {
+    "file": "제작원본/images/03-commands.png",
+    "bytes": 46496,
+    "sha256": "34ac7c214679219c4812521a757fa9b79bb03270c261b31e6afa464642b51610"
+  },
+  {
+    "file": "제작원본/images/03-fight-result.png",
+    "bytes": 42824,
+    "sha256": "d7dfb4875bcf482ce8c7c6dff88c0abf76d9b2941c17cd75ecd329173fe6a36f"
+  },
+  {
+    "file": "제작원본/images/03-fight.png",
+    "bytes": 213469,
+    "sha256": "97d139894f415b9ced1d82c833ab9a587773311f0829934b171118f6fd5dd1eb"
+  },
+  {
+    "file": "제작원본/images/03-live-result.png",
+    "bytes": 57854,
+    "sha256": "21d17f890ac4496b647ce226dbf9909cec85c98411a2239cda3640e42587cf0e"
+  },
+  {
+    "file": "제작원본/images/03-live.png",
+    "bytes": 179622,
+    "sha256": "4281c416b7c48fb31fd85597a8bb93bec5f75b30b128fbd7332073fd541be552"
+  },
+  {
+    "file": "제작원본/images/04-calendar-result.png",
+    "bytes": 41466,
+    "sha256": "66132898c11b0497b4768fa192030677ff15f086a2361052383a30ffa31c4186"
+  },
+  {
+    "file": "제작원본/images/04-calendar.png",
+    "bytes": 37128,
+    "sha256": "deed653f3b63011538ef518e6ffda95789f6fbcf4ce6ee99131b64d210f5ba09"
+  },
+  {
+    "file": "제작원본/images/04-directives.png",
+    "bytes": 81173,
+    "sha256": "6e5879b688c9a1848404b452f5fcd9db9dc4c618be1701ae63333ae09825c3a7"
+  },
+  {
+    "file": "제작원본/images/04-events.png",
+    "bytes": 138973,
+    "sha256": "9315289466651e50c07d322010ad872270a8b84f4a6bad37d3420353a3a41239"
+  },
+  {
+    "file": "제작원본/images/04-gauge-result.png",
+    "bytes": 34512,
+    "sha256": "1842e46570d7b69a9105eb7fa918ce28977308c1693da3c8aa6f2df4e44599af"
+  },
+  {
+    "file": "제작원본/images/04-gauge.png",
+    "bytes": 152980,
+    "sha256": "e84ca925080919ee2420d9f9cbb72a7f9afe5392e54a5c856817db1ab8a2c9cf"
+  },
+  {
+    "file": "제작원본/images/04-onturn-result.png",
+    "bytes": 36793,
+    "sha256": "e247079a6fc1b93c427b50db3abebb5deac199ceeef745f5e71cfbe7b205149c"
+  },
+  {
+    "file": "제작원본/images/04-onturn.png",
+    "bytes": 92356,
+    "sha256": "fe7e579ad077d40284116932b0b70342c5c1221cd4727d4064536639eac5cd79"
+  },
+  {
+    "file": "제작원본/images/04-setup-ai.png",
+    "bytes": 65068,
+    "sha256": "6979de3a6531de65f351501a95f10afae2fdb73faf0bd87fe70ba1e45ea0a2e1"
+  },
+  {
+    "file": "제작원본/images/04-setup-result.png",
+    "bytes": 54887,
+    "sha256": "8d97719461334da7660b4a3511e3302d106af4f0158ede195a372d9f922cb694"
+  },
+  {
+    "file": "제작원본/images/04-setup.png",
+    "bytes": 72514,
+    "sha256": "e8bb3a6174bcb2e727f5ab3803a0eec91a8807819cf4e62abd17841d4ecf1b99"
+  },
+  {
+    "file": "제작원본/images/04-time-result.png",
+    "bytes": 59201,
+    "sha256": "e5621fb3dadc84c2d052b992acd0181c914845c3935d6c046ad281ab804efd1d"
+  },
+  {
+    "file": "제작원본/images/04-time.png",
+    "bytes": 34292,
+    "sha256": "e11ba2181eb6c3006d13a27e54732e467507632344d8c35254bf77099266f97f"
+  },
+  {
+    "file": "제작원본/images/05-board-control.png",
+    "bytes": 58264,
+    "sha256": "6e8b917849ce72b56baf34722c459333f3302d115f73059e8686a5b9b82dd8cc"
+  },
+  {
+    "file": "제작원본/images/05-board-result.png",
+    "bytes": 22385,
+    "sha256": "bf0bb431236785a829fe413b312080cdb4916c8e118c32f2369190552288e67d"
+  },
+  {
+    "file": "제작원본/images/05-board.png",
+    "bytes": 51697,
+    "sha256": "c98d50d834200ef159e51e412188f8ab209da8aca1c22cf5c555526164a954ea"
+  },
+  {
+    "file": "제작원본/images/05-messenger-control.png",
+    "bytes": 41821,
+    "sha256": "51ece813ee8c4025444bdfed7f22fb1056149134f8672e033f9d5a4f015136df"
+  },
+  {
+    "file": "제작원본/images/05-messenger-result.png",
+    "bytes": 31718,
+    "sha256": "0a13f4aad79fead357548b9e78f847060d58962628d519dfdb2326663ecbe7ac"
+  },
+  {
+    "file": "제작원본/images/05-messenger.png",
+    "bytes": 47736,
+    "sha256": "ca5fef1f1263ec9b139f3b354c20c8143558712207ae17dc7d631fe50e00e31c"
+  },
+  {
+    "file": "제작원본/images/05-quest-result.png",
+    "bytes": 36472,
+    "sha256": "e7dbc40b1e268692599449ac77abcbe934f91acdf1c7688d5e1a127bb4a385b3"
+  },
+  {
+    "file": "제작원본/images/05-quest-reward.png",
+    "bytes": 59396,
+    "sha256": "1ec59920626b640c903e32c2327b5748c95316ddc8280a0de254d197d5620043"
+  },
+  {
+    "file": "제작원본/images/05-quest.png",
+    "bytes": 46138,
+    "sha256": "90b945bccc514684c8a31c30b31c047e29c6f8a723a07886fff14aab9e967863"
+  },
+  {
+    "file": "제작원본/images/05-shop-more.png",
+    "bytes": 61316,
+    "sha256": "3ecf461236d7aa4fbe6cbe9b1a56a4414d8a276f60b9b01fc4747cb45f6d6720"
+  },
+  {
+    "file": "제작원본/images/05-shop-sell.png",
+    "bytes": 30751,
+    "sha256": "8fc4137bcfb032f90bb10b7dc1a2129e50d8ad63c68c2b19db55565f1d099b90"
+  },
+  {
+    "file": "제작원본/images/06-party-result.png",
+    "bytes": 20370,
+    "sha256": "44164cda4bcec909fe94de77642eafff1e0b9dd00f248d44421f1b107f38ef2c"
+  },
+  {
+    "file": "제작원본/images/06-party.png",
+    "bytes": 130783,
+    "sha256": "1e7b51104d6bcf34c3941d0fc228873eaffe1178cf203ca8a7cbcd4452f05b0b"
+  },
+  {
+    "file": "제작원본/images/06-scenario-result.png",
+    "bytes": 41544,
+    "sha256": "2a6220db1c0a956e2868366adcd48010093f20d9d3dc9c51c12134d2af53edea"
+  },
+  {
+    "file": "제작원본/images/06-scenario.png",
+    "bytes": 137857,
+    "sha256": "9e5515b6448b84be8760f01649c6c806ca6ae3eb97266006a4614412d71b6b2a"
+  },
+  {
+    "file": "제작원본/images/06-sheets-result.png",
+    "bytes": 496423,
+    "sha256": "54066e4ccd12f458a3aa9198db92404a9b3dc22e9c59e5c8cd452da52be9488c"
+  },
+  {
+    "file": "제작원본/images/06-sheets.png",
+    "bytes": 101124,
+    "sha256": "4aa74f029027a48f85589b9d8593bdf62d7edd0d1208bbabb10e2aa34ca69994"
+  },
+  {
+    "file": "제작원본/images/06-upgrade-result.png",
+    "bytes": 36274,
+    "sha256": "3ca2e0422a2f35842d82e748581fffdc53212857287a354d6fe1f3881474a478"
+  },
+  {
+    "file": "제작원본/images/06-upgrade.png",
+    "bytes": 60877,
+    "sha256": "b28e58ed63aeb52631f2c2fdc8cfe8defa7ea90d5938dd8ce25c7f02d12bc23b"
+  },
+  {
+    "file": "제작원본/images/07-assets-slots.png",
+    "bytes": 26157,
+    "sha256": "a242936c0e39576663668b413bc91f4975c67b55cd8e5959aa60960884989b87"
+  },
+  {
+    "file": "제작원본/images/07-assets.png",
+    "bytes": 121490,
+    "sha256": "465fc1449fa5e56d77fbfc1c8e4cc7d6459d6bc18c6af04c4a241a39df71bbb7"
+  },
+  {
+    "file": "제작원본/images/07-checkpoint-result.png",
+    "bytes": 46586,
+    "sha256": "6c69e65d80e0ac8312a1d3c88003a1dced6ae2d085c012af186663b0adc7827e"
+  },
+  {
+    "file": "제작원본/images/07-checkpoint.png",
+    "bytes": 80754,
+    "sha256": "ce49b63b27c1ed691d565782de643beeed4fa35b5d6ac9613e5fe5274108eb03"
+  },
+  {
+    "file": "제작원본/images/07-front-result.png",
+    "bytes": 48399,
+    "sha256": "2aabf9a3c6cde61d34413132d6777a00d60f6162c0626377fa8ca873c821eabf"
+  },
+  {
+    "file": "제작원본/images/07-front.png",
+    "bytes": 90162,
+    "sha256": "018e931267b03d21431e1a463ea1d047ff54f3b321a954b7bad98d9182df3e42"
+  },
+  {
+    "file": "제작원본/images/07-secrets-result.png",
+    "bytes": 72169,
+    "sha256": "f6d3caa3f67f90b63c2715de48762e7367e3237973afde8cd1bb037b020ff356"
+  },
+  {
+    "file": "제작원본/images/07-secrets.png",
+    "bytes": 119992,
+    "sha256": "cb396383cc18199a7bb534f03874810be597222ef12873adb8a292b9af7f9693"
+  },
+  {
+    "file": "제작원본/images/08-bundle.png",
+    "bytes": 62577,
+    "sha256": "77256a272deb4a5a1b5179176fc7aa1c55c19f8139f3b38f92aa82d30d0f784f"
+  },
+  {
+    "file": "제작원본/images/08-cli.png",
+    "bytes": 49675,
+    "sha256": "a0c0ce46762c17b78f01f49897233c9fb59bb6fe133e9d2011d19e2d4dfa179c"
+  },
+  {
+    "file": "제작원본/images/08-connection.png",
+    "bytes": 20977,
+    "sha256": "cf41f0092284ab0876fa52a94c93076ca39e29397d93e08f1c9a7310c010cfcc"
+  },
+  {
+    "file": "제작원본/images/08-diagnose.png",
+    "bytes": 53457,
+    "sha256": "30887477f3b0d59ca8f0ec399124a72a16b64d916117be35e32eeec028d61e52"
+  },
+  {
+    "file": "제작원본/images/08-json.png",
+    "bytes": 30277,
+    "sha256": "aab60846458790c8ed1e6a30f51d54aa133de5c45c389d0311acc2771062a849"
+  },
+  {
+    "file": "제작원본/images/08-lua.png",
+    "bytes": 25100,
+    "sha256": "cb2aaf795565c7565948771437f4a668e004941026650f54f178c385b45a0e64"
+  },
+  {
+    "file": "제작원본/images/08-module.png",
+    "bytes": 45446,
+    "sha256": "eb0bb4a6fe02451ef84e1fc5eb2579201362a440dab277deed548e634e87d0fd"
+  },
+  {
+    "file": "제작원본/images/08-profiles.png",
+    "bytes": 77275,
+    "sha256": "dabae888199389fb652884946fc9f95883ce4e941aa86ab53de23ee1d6f1f1d6"
+  },
+  {
+    "file": "제작원본/images/08-protect.png",
+    "bytes": 76106,
+    "sha256": "c195c1e0cfdbda754302a99205a21d1f8c942acb8b309a3e2dbe625305cf889d"
+  },
+  {
+    "file": "제작원본/images/08-save-options.png",
+    "bytes": 27555,
+    "sha256": "eefe67ea45103df1ba41b6688c3b1b2a5c446c5f771bef08d895594a0835877c"
+  },
+  {
+    "file": "제작원본/images/08-save.png",
+    "bytes": 45879,
+    "sha256": "f1a7299764b2b3cd28a91bec25fb4d36a15020586b2a86ef9287d2939a156f84"
+  },
+  {
+    "file": "제작원본/images/08-trial.png",
+    "bytes": 90950,
+    "sha256": "465cc99203376eb2bb137de5deeeeddbd0bb9edb5c10a54daf458c4c50da96f9"
+  },
+  {
+    "file": "제작원본/package.cjs",
+    "bytes": 4729,
+    "sha256": "6424e81fb942c719cd091dfd64b18e669d7af04dad7408bc7569150514ca1efa"
+  },
+  {
+    "file": "제작원본/publisher.template.html",
+    "bytes": 10042,
+    "sha256": "2ab2563557e6be51901cf89f6e298bd23174b2de2e5e6d451a0469cf8525f243"
+  },
+  {
+    "file": "제작원본/runtime.cjs",
+    "bytes": 7653,
+    "sha256": "c593e117cd6302031800d8837adb3a0571a4c6f9a1b834cd5122725c73808c26"
+  },
+  {
+    "file": "제작원본/scenario-evidence.json",
+    "bytes": 48504,
+    "sha256": "3b2b24a885be3d1b5e8e140f2bd34e189d5120f048471394ac3584ab12bf4fff"
+  },
+  {
+    "file": "제작원본/scenarios.cjs",
+    "bytes": 8253,
+    "sha256": "1bfe5a6e0078638e4b877f6cb1798a2601f21f094653401f1968767aaa1f6327"
+  },
+  {
+    "file": "제작원본/verify.cjs",
+    "bytes": 6389,
+    "sha256": "04a9274ed8bed2151e64d3b30a3440e8a033e7058ea9f34694944861b71881f1"
+  },
+  {
+    "file": "제작원본/수정-재생성-안내.txt",
+    "bytes": 2175,
+    "sha256": "87a7042157e3d2d41587f7620241d72d7f6b7ef58693efda4e4d23bc72d1bf14"
+  }
+]

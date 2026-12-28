@@ -88,7 +88,7 @@ function buildDate({ people, int, Q1, SUN, folk }) {
   }];
 
   // 낮에 찾아오기 — 매니저가 정제소에 있는 낮에 한 번. 명절과 데이트, 방송에는 안 온다
-  const calm = `hour >= 9 and hour < 18 and not in_town and date_day == "" and not cast_on and day_id == "" and location != "진입로"`;
+  const calm = `hour >= 9 and hour < 18 and not in_town and date_day == "" and pair_on == "" and not cast_on and day_id == "" and location != "진입로"`;   // 같이 일하는 중에도 안 온다(work.js)
   const events = [
     ...people.flatMap((p) => out(p).day.map((t, i) => ({
       id: `${p.id}_visit${i + 1}`, when: `visit_kind == 1 and visit_who == ${Q(p.name)} and visit_no == ${i + 1} and ${calm} and ${well(p)}`, notify: `${t} 매니저가 있는 곳으로 찾아온 것이다.`,

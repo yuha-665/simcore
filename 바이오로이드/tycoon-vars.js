@@ -464,9 +464,9 @@ console.log('━━ 🎮 첫 화면 · 시작 · 게임 방법 ━━');
   const form = (schema, st) => renderStatusHtml(schema, st, null, null, { uid: 'start', start: true, includeStyle: true, opens: [{ key: 'party', label: schema.party.label, icon: schema.party.icon }] });
   const press = (schema, st, ...ids) => ids.reduce((x, id) => { const r = engine.runInstant(schema, x, id); if (!r.done) throw new Error(id + ' 못 누름: ' + r.blocked); return r.state; }, st);
   const picked = (h) => [...h.matchAll(/sim-hitact-(pick_\w+) st-on/g)].map((m) => m[1]);
-  check('첫 화면 — 다섯이 하나씩 골라져 있고 [이대로 시작] · [게임 방법] · [태블릿]이 있다. 그림은 다 있는 이름', () => {
+  check('첫 화면 — 넷이 하나씩 골라져 있고 [이대로 시작] · [게임 방법] · [태블릿]이 있다. 그림은 다 있는 이름', () => {
     const h = form(S, arrive(S)), faces = [...h.matchAll(/raw::([\w.]+)/g)].map((m) => m[1]), lost = faces.filter((x) => !READY.some((p) => NAMES.people[p.key].face.includes(x)));
-    return [J(picked(h)) === J(['pick_who_a', 'pick_hard_2', 'pick_mix_1', 'pick_from_1', 'pick_look_1']) && ['sim-hitstart-go', 'sim-hitstart-guide', 'sim-hitopen-party', '소지금 800cr', '사료 30포대', '공과금 161cr', `이자 ${RENT}cr`, `빚 ${T.start.debt.toLocaleString('en-US')}cr`, '처음이면 여기부터', '한 해쯤에 빚을 다 갚는다'].every((w) => h.includes(w)) && faces.length === READY.length && !lost.length
+    return [J(picked(h)) === J(['pick_who_a', 'pick_hard_2', 'pick_mix_1', 'pick_look_1']) && !h.includes('인수한 사연') && ['sim-hitstart-go', 'sim-hitstart-guide', 'sim-hitopen-party', '소지금 800cr', '사료 30포대', '공과금 161cr', `이자 ${RENT}cr`, `빚 ${T.start.debt.toLocaleString('en-US')}cr`, '처음이면 여기부터', '한 해쯤에 빚을 다 갚는다'].every((w) => h.includes(w)) && faces.length === READY.length && !lost.length
       && !/undefined|NaN|\{(?!\{)[^{}]*[=?][^{}]*\}/.test(h.replace(/<style>[\s\S]*?<\/style>/g, '')) && !h.includes('<summary'), J([picked(h), lost]) + h.slice(-200)];
   });
   check('4월 1일 일요일 아침 — 1주차, 이자 없음, 진입로. 고른 첫 사람은 맡긴 배합의 소질과 담당을 갖고 있다', () => {
@@ -474,9 +474,9 @@ console.log('━━ 🎮 첫 화면 · 시작 · 게임 방법 ━━');
     return [J(Object.values(g)) === J([4, 1, '일', 1, '아침', 0, 800, 30, '진입로', 1, '단백', '우유', 1, '첫 이자는 5월 6일']) && look(Q, mon, 'week') === 1 && look(Q, sun, 'week') === 1 && look(Q, next, 'week') === 2 && mon.vars.a_did === '정산날' && mon.vars.milk === 0, J([Object.values(g), look(Q, sun, 'week'), look(Q, next, 'week'), mon.vars.a_did])];
   });
   check('첫 화면에서 누르면 바로 바뀐다 — 어떤 차례로 눌러도 같다. 안 고른 사람은 식구가 아니다', () => {
-    const ids = ['pick_who_b', 'pick_hard_3', 'pick_mix_3', 'pick_from_2', 'pick_look_2'], a = press(TWO, arrive(TWO), ...ids), b = press(TWO, arrive(TWO), 'pick_mix_5', 'pick_who_b', ...[...ids].reverse(), 'pick_who_a', 'pick_who_b');
-    const g = pick(TWO, a, ['a_in', 'b_in', 'b_apt', 'b_job', 'a_apt', 'a_job', 'difficulty', 'origin', 'gift_who', 'tank_pick', 'credits', 'joined']), h = form(TWO, a);
-    return [J(Object.values(g)) === J([false, true, '당분', '술', '없음', A.job, '하드코어', '물려받음', B2.name, B2.name, 800, 1]) && J({ ...a.vars }) === J({ ...b.vars }) && J(picked(h)) === J(ids.map((x) => x)) && ['생산이 10%', '1.5배', '한 해 반은 걸린다'].every((w) => h.includes(w)), J([g, picked(h)])];
+    const ids = ['pick_who_b', 'pick_hard_3', 'pick_mix_3', 'pick_look_2'], a = press(TWO, arrive(TWO), ...ids), b = press(TWO, arrive(TWO), 'pick_mix_5', 'pick_who_b', ...[...ids].reverse(), 'pick_who_a', 'pick_who_b');
+    const g = pick(TWO, a, ['a_in', 'b_in', 'b_apt', 'b_job', 'a_apt', 'a_job', 'difficulty', 'gift_who', 'tank_pick', 'credits', 'joined']), h = form(TWO, a);
+    return [J(Object.values(g)) === J([false, true, '당분', '술', '없음', A.job, '하드코어', B2.name, B2.name, 800, 1]) && J({ ...a.vars }) === J({ ...b.vars }) && J(picked(h)) === J(ids.map((x) => x)) && ['생산이 10%', '1.5배', '한 해 반은 걸린다'].every((w) => h.includes(w)), J([g, picked(h)])];
   });
   const scatTurn = (bot, st) => { const send = engine.sendPhase(bot, st, { rng: seededRng('scat', 1, 's') }); return { send, state: engine.outputPhase(bot, send.state, {}, {}, { rng: seededRng('scat', 1, 'o') }).state }; };   // turn()은 순번을 같이 써서 뒤 시험의 굴림을 민다
   check('스캇 표현 — 끄면 연료 그림만 목록에서 빠지고 다른 그림이 그 자리에 선다. 다른 그림은 그대로다', () => {
@@ -499,9 +499,9 @@ console.log('━━ 🎮 첫 화면 · 시작 · 게임 방법 ━━');
     const p = LV.NAMES.map((_, i) => String(turn(Q2, press(Q2, arrive(Q2), `pick_hard_${i + 1}`)).send.promptBlock)), miss = want.flatMap((l, i) => l.filter((w) => !see[i].includes(w)).map((w) => `${LV.NAMES[i]} ${w}`));
     return [!miss.length && p[0].includes('이자는 받지 않는 빚') && !p[0].includes('첫 이자') && p[1].includes(`매주 ${RENT}cr`) && p[3].includes('매주 120cr') && see.every((h) => !/undefined|NaN|\{[^{}]*[=?][^{}]*\}/.test(h)), J(miss) + see[3].slice(0, 200)];
   });
-  check('프롤로그 — 첫 말에만 실린다. 고른 사람 · 사연 · 빚이 있고 안 고른 사람의 이름은 없다. 첫 응답 뒤에는 단추가 잠긴다', () => {
-    const st = press(Q2, arrive(Q2), 'pick_who_b', 'pick_from_2'), one = turn(Q2, st), p = String(one.send.promptBlock), two = String(turn(Q2, one.state).send.promptBlock), aux = J(engine.buildAuxPrompt(Q2, one.send.state, '글', '말', ''));
-    const need = ['[프롤로그]', B2.name + '(우유 소질)', '먼 친척', `빚 ${T.start.debt.toLocaleString('en-US')}cr`, '첫 이자는 5월 6일', B2.intro.slice(0, 12)], miss = need.filter((w) => !p.includes(w));
+  check('프롤로그 — 첫 말에만 실린다. 고른 사람 · 물려받은 까닭 · 빚이 있고 안 고른 사람의 이름은 없다. 첫 응답 뒤에는 단추가 잠긴다', () => {
+    const st = press(Q2, arrive(Q2), 'pick_who_b'), one = turn(Q2, st), p = String(one.send.promptBlock), two = String(turn(Q2, one.state).send.promptBlock), aux = J(engine.buildAuxPrompt(Q2, one.send.state, '글', '말', ''));
+    const need = ['[프롤로그]', B2.name + '(우유 소질)', '먼 친척', '줄줄이 포기', '그냥 받기로', '유저가 말할 몫', `빚 ${T.start.debt.toLocaleString('en-US')}cr`, '첫 이자는 5월 6일', B2.intro.slice(0, 12)], miss = need.filter((w) => !p.includes(w));
     return [!miss.length && !p.includes(A.name) && !aux.includes(A.name) && !two.includes('[프롤로그]') && one.state.vars.begun === true && one.state.vars.free_weeks === T.start.free + 1 && !engine.runInstant(Q2, one.state, 'pick_who_a').done && !p.includes('배양조의 물이 빠지고 ' + iga2(B2.name) + ' 눈을 떴다'), J([miss, p.includes(A.name), aux.includes(A.name), one.state.vars.free_weeks]) + (p.match(/.{40}아즈키.{40}/) || [''])[0]];
   });
   check('한 달 — 한 푼도 못 벌어도 네 난이도 모두 4월의 공과금을 다 내고 사료가 안 떨어진다. 이자는 5월 6일부터', () => {
@@ -535,7 +535,7 @@ console.log('━━ 🎮 첫 화면 · 시작 · 게임 방법 ━━');
   });
   check('태블릿 — 시작 전에는 [시작 설정] 앱이 있고 고른 것에 ✓, 시작하면 사라진다. [게임 방법] 앱은 늘 있다', () => {
     const st = press(S, arrive(S), 'pick_hard_3'), home = screen(S, st), app = screen(S, st, 'begin'), after = screen(S, turn(quiet(), st).state), help = screen(S, fresh(S), 'help');
-    return [home.includes('시작 설정') && home.includes('게임 방법') && app.includes('난이도 · 🔥 하드코어') && (app.match(/✓ 고름/g) || []).length === 5 && screen(S, fresh(S)).indexOf('시작 설정') < 0 && help.includes('빚') && help.includes('5월 6일') && !/undefined|NaN|[{}]/.test(app + help + home), J([(app.match(/✓ 고름/g) || []).length, after.includes('시작 설정')]) + help.slice(0, 160)];
+    return [home.includes('시작 설정') && home.includes('게임 방법') && app.includes('난이도 · 🔥 하드코어') && (app.match(/✓ 고름/g) || []).length === 4 && screen(S, fresh(S)).indexOf('시작 설정') < 0 && help.includes('빚') && help.includes('5월 6일') && !/undefined|NaN|[{}]/.test(app + help + home), J([(app.match(/✓ 고름/g) || []).length, after.includes('시작 설정')]) + help.slice(0, 160)];
   });
   check('식구가 다 모여도 — 한 주가 끝까지 돌고, 저마다 제 일을 하고, 톡방 · 시트의 말투 · 게임 방법 대사 · 첫인사가 사람마다 있다', () => {
     const Q6 = quiet(), in6 = Object.fromEntries(READY.flatMap((p) => [[p.id + '_in', true], [p.id + '_job', p.job], [p.id + '_cond', 90]]));
@@ -1750,6 +1750,117 @@ console.log('━━ 💞 인연 ━━');
   check('인연 — 할 일 줄과 앱', () => { const s = fresh(S, { a_int: 100 }), todo = S.party.home.todo.filter((t) => t.tab === 'bonds' && t.when.includes('bond_')), on = (x) => todo.map((t) => !!evaluate(t.when, engine.makeLookup(S, x.vars), null)); return [J(on(s)) === '[false,true]' && J(on(go(s, 'a').st)) === '[true,false]' && S.party.tabs.some((t) => t.panel === 'bonds'), J([on(s), on(go(s, 'a').st)])]; });
 }
 
+console.log('━━ 📜 물려받은 정제소 · 🤝 같이 일하기 · 한 해 기록 ━━');
+{
+  const keep = turnNo, { evaluate } = SC.require('expr'), { EPOCH_KEY } = SC.require('time'), W = require('./work'), Y = require('./yearbook'), ST = require('./story'), [A, B2] = DUO, prompt = (t) => String(t.send.promptBlock);   // 끝에서 turnNo를 되돌린다 — 뒤 시험의 굴림을 안 민다
+  const bot = (schema, re) => { const q = JSON.parse(J(schema)); delete q.rules.randomEvents; q.rules.events = q.rules.events.filter((e) => re.test(e.id)); return q; };
+  const TALE = bot(TWO, /^story_/), RICH = { interest_paid: true, owed: 0, credits: 5000, feed: 90, order_good: '우유', order_left: 0, market_next: '—', visit_kind: 0, visit_who: '' }, act = (st) => look(TALE, st, 'scn_act');
+  const later = (s, min) => { const x = JSON.parse(J(s)); x.vars[EPOCH_KEY] += min; return x; };
+  /** 하루씩 살며 막이 열린 날과 그다음 답에 실린 글을 적는다 */
+  const live = (st, days, vars = () => ({})) => {
+    let s = st, was = act(st), told = null; const got = [];
+    for (let i = 0; i < days; i++) {
+      const t = turn(TALE, withVars(s, { ...RICH, ...vars(s) }), { arm: ['sleep'] }); if (told) { told.p = prompt(t); told = null; }
+      s = t.state; if (act(s) !== was) { was = act(s); told = { act: was, day: look(TALE, s, 'elapsed'), wd: look(TALE, s, 'weekday'), id: look(TALE, s, 'day_id') }; got.push(told); }
+    }
+    return { s, got };
+  };
+  const known = (from) => (s) => ({ fame: look(TALE, s, 'elapsed') >= from ? 40 : 0 }), opening = (id) => ST.ACTS.find((a) => a.id === id).notify, CO = ST.COMPANY;
+
+  check('이야기 — 다섯 막. 처음엔 친척의 사정을 아무도 말하지 않고, 앞질러 지어내지 말라고 이른다. 안 열린 내막은 어디에도 없다', () => {
+    const p = prompt(turn(TALE, fresh(TALE))), aux = J(engine.buildAuxPrompt(TALE, fresh(TALE), '글', '말', ''));
+    return [J(S.scenario.acts.map((a) => a.id)) === J(['heir', 'key', 'tab', 'bram', 'unsold']) && p.includes('[이야기 지침]') && p.includes('먼 친척의 유산') && p.includes('지어내지') && ![CO, '외상', '열쇠', '흉년'].some((w) => p.includes(w) || aux.includes(w)), p.slice(p.indexOf('[이야기 지침]'), p.indexOf('[이야기 지침]') + 300)];
+  });
+  let long = null; const five = () => (long = long || live(fresh(TALE), 150, known(70)));   // 다섯 달 — 한 번만 산다
+  check('이야기 — 다섯 달을 살면 차례로 열린다: 4월 중순 · 첫 이자 뒤 · 이름이 알려진 뒤 · 8월. 평일의 보통 날에만, 두 주는 띄운다', () => {
+    const g = five().got, d = g.map((x) => x.day), N = T.story;
+    return [J(g.map((x) => x.act)) === J(['key', 'tab', 'bram', 'unsold']) && d[0] >= N.key && d[0] <= N.key + 4 && d[1] >= N.tab && d[1] <= N.tab + 5 && d[2] >= 70 && d[2] <= 76 && d[3] >= N.unsold && d[3] <= N.unsold + 5 && g.every((x) => x.wd !== '일' && x.id === '') && d.slice(1).every((x, i) => x - d[i] >= N.gap), J(g.map((x) => [x.act, x.day, x.wd, x.id]))];
+  });
+  check('이야기 — 막이 열린 다음 답에 그 장면이 한 번만 실리고, 그 뒤에는 밝혀진 내막만 조용히 남는다', () => {
+    const { s, got } = five(), p = prompt(turn(TALE, s)), bad = got.filter((x) => !x.p?.includes(opening(x.act)) || !x.p.includes('이번 글의 장면')).map((x) => x.act), again = ST.ACTS.filter((a) => a.notify && p.includes(a.notify)).map((a) => a.id), lost = ST.ACTS.filter((a) => a.secret && !p.includes(a.secret)).map((a) => a.id);
+    return [got.length === 4 && !bad.length && !again.length && !lost.length && p.includes('평소의 하루가 먼저') && !p.includes('이번 글의 장면') && !/undefined|NaN/.test(p.slice(p.indexOf('[이야기 지침]'))), J([bad, again, lost])];
+  });
+  check('이야기 — 방송 · 데이트 · 같이 일하는 중 · 일요일 · 폭설 · 저녁 · 외출에는 안 열린다', () => {
+    const key = S.scenario.acts[1].unlock, base = withVars(fresh(S), { day_seen: '' }), at = (d, h, v = {}) => !!evaluate(key, engine.makeLookup(S, later(withVars(base, v), d * 1440 + (h - 7) * 60).vars), null);   // d = 4월 2일 월요일부터
+    const g = [at(14, 9), at(4, 9), at(14, 19), at(13, 9), at(14, 9, { cast_on: true }), at(14, 9, { date_day: A.name }), at(14, 9, { pair_on: A.name }), at(14, 9, { bond_ask: A.name }), at(14, 9, { location: '호수 공원' }), at(14, 9, { snow_mon: 15, snow_kind: 1 })];
+    return [J(g) === J([true, ...Array(9).fill(false)]), J(g)];
+  });
+  check('이야기 — 이자가 없는 평화에서도, 이자를 못 내는 판에서도 외상 장부가 열린다. 이름이 안 알려져도 브램은 온다', () => {
+    const open = (id, vars, d) => !!evaluate(S.scenario.acts.find((a) => a.id === id).unlock, engine.makeLookup(S, later(withVars(fresh(S), { story_day: 14, ...vars }), d * 1440 + 120).vars), null);
+    const g = [open('tab', { difficulty: '평화' }, 36), open('tab', { rent_run: 0 }, 36), open('tab', { rent_run: 1 }, 36), open('tab', { rent_run: 0 }, 59), open('bram', { story_day: 40 }, 65), open('bram', { story_day: 40, fame: 40 }, 65), open('bram', { story_day: 40 }, 106), open('bram', { story_day: 100, fame: 40 }, 106)];
+    return [J(g) === J([true, false, true, true, false, true, true, false]), J(g)];
+  });
+  check('이야기 — 하던 판에 덮어도 첫 막부터, 두 주 넘게 띄워 하나씩 열린다', () => {
+    const old = later(fresh(TALE), 160 * 1440); for (const k of ['scn_idx', 'scn_turns', 'story_day', 'story_reply', 'story_sent']) delete old.vars[k]; old.vars.origin = '대출로 낙찰';
+    const r = live(old, 75, () => ({ fame: 300, rent_run: 9 })), d = r.got.map((x) => x.day);
+    return [J(r.got.map((x) => x.act)) === J(['key', 'tab', 'bram', 'unsold']) && d.slice(1).every((x, i) => x - d[i] >= T.story.gap), J(r.got.map((x) => [x.act, x.day]))];
+  });
+  check('이야기 — 마지막 막 뒤에 매니저 앞으로 편지가 한 번 온다. 고른 답이 남고, 안 고르면 서랍에 넣어 둔 것이 된다', () => {
+    const ev = TALE.rules.events.find((e) => e.id === 'story_letter'), s0 = withVars(later(fresh(TALE), 127 * 1440), { scn_idx: 4, scn_turns: 9, story_day: 123, ...RICH });
+    const early = turn(TALE, withVars(s0, { story_day: 126 })).state, s1 = turn(TALE, s0).state, two = turn(TALE, s1), on = prompt(two);
+    const picks = ev.choices.map((c) => { const v = JSON.parse(J(s1.vars)); for (const e of c.effects) v[e.set] = evaluate(e.expr, engine.makeLookup(TALE, v), null); return v.story_reply; });
+    let idle = two.state; for (let i = 0; i < 4 && idle.meta.pendingChoice; i++) idle = turn(TALE, idle).state; const p = prompt(turn(TALE, idle)), rest = live(idle, 12).s;
+    return [!early.meta.pendingChoice && !!s1.meta.pendingChoice && on.includes(CO) && on.includes(ev.notify) && new Set(picks).size === 3 && !picks.includes('—') && idle.vars.story_reply === picks[2] && /서랍에 넣어/.test(p) && !rest.meta.pendingChoice, J([!!early.meta.pendingChoice, !!s1.meta.pendingChoice, picks, idle.vars.story_reply])];
+  });
+  check('이야기 — 브램의 메신저는 술 한 병 전에는 얼버무리고, 뒤에는 이야기해 준다. 첫 톡에 놀란 기색이 있다', () => {
+    const a = engine.renderTemplate(TWO.messenger.people['브램 머서'].now, engine.makeLookup(TWO, fresh(TWO).vars)), b = engine.renderTemplate(TWO.messenger.people['브램 머서'].now, engine.makeLookup(TWO, fresh(TWO, { scn_idx: 3 }).vars));
+    return [a.includes('얼버무') && !b.includes('얼버무') && b.includes('다 털어놓') && !a.includes('외상') && /안 올 줄/.test(TWO.messenger.notices.find((n) => n.id === 'bram_hello').text), J([a, b])];
+  });
+  check('이야기 — 글마다 길이가 알맞고, 회사 이름은 한 곳에서 온다. 식구의 이름은 없다', () => {
+    const all = ST.ACTS.flatMap((a) => [a.notify, a.secret].filter(Boolean)), text = fs.readFileSync(__P('story.js'), 'utf8');
+    return [all.every((t) => t.length <= 330 && !/undefined/.test(t)) && ST.ACTS.filter((a) => a.secret).every((a) => a.secret.length <= 230) && text.split(CO).length === 2 && !READY.some((p) => all.join().includes(p.name)), J(all.map((t) => t.length))];
+  });
+
+  // ── 같이 일하기 ──
+  const WORK = bot(TWO, /^pair_|_visit\d$|^tie_seen$/), mon = (v = {}) => withVars(fresh(WORK), { ...RICH, day_seen: '', weather: '맑음', temp: 20, a_cond: 100, b_cond: 100, ...v }), why = (s) => look(WORK, s, 'pair_why'), pair = (s, more = {}) => turn(WORK, s, { arm: ['pair_go'], ...more });
+  check('같이 일하기 — 누르면 아홉 시 생산실로 가서 그날 담당의 일을 한다. 작은 일은 첫 장면에만, 다른 식구는 없다고 알린다', () => {
+    const t = pair(mon({ b_in: true, pair_who: A.name })), p = prompt(t), q = prompt(turn(WORK, t.state)), tale = look(WORK, t.send.state, 'pair_tale');
+    return [t.send.state.vars.location === '생산실' && look(WORK, t.send.state, 'hour') === 9 && p.includes('[같이 일하는 중] 아즈키와') && tale.length > 8 && p.includes(tale) && p.includes('거들 만한 일') && q.includes('[같이 일하는 중]') && !q.includes(tale) && p.includes('우유 · 매니저와 같이') && t.state.vars.pairs === 1, J([t.send.state.vars.location, look(WORK, t.send.state, 'clock'), tale]) + p.slice(p.indexOf('[같이 일하는 중]'), p.indexOf('[같이 일하는 중]') + 260)];
+  });
+  check('같이 일하기 — 그날 밤 그 사람의 상급 확률만 5%p 오르고, 이튿날이면 다시 고를 수 있다. 농장이면 밭으로 가고 사료가 하나 더', () => {
+    const plain = mon({ b_in: true }), s = pair(mon({ b_in: true, pair_who: A.name })).state, up = look(WORK, s, 'a_hi') - look(WORK, plain, 'a_hi'), other = look(WORK, s, 'b_hi') - look(WORK, plain, 'b_hi'), n = turn(WORK, s, { arm: ['sleep'] }).state;
+    const f0 = mon({ a_job: '농장', feed: 40 }), f = pair(f0), a = turn(WORK, f.state, { arm: ['sleep'] }).state, b = turn(WORK, f0, { arm: ['sleep'] }).state;
+    return [up === T.together.hi && other === 0 && n.vars.pair_day === '' && n.vars.pair_on === '' && why(n) === '' && f.send.state.vars.location === '밭' && prompt(f).includes('밭과 우리') && a.vars.feed - b.vars.feed === T.together.feed, J([up, other, why(n), a.vars.feed, b.vars.feed])];
+  });
+  check('같이 일하기 — 못 하는 까닭을 말한다: 일요일 · 저녁 · 오늘 이미 · 방송 · 데이트 · 외출 · 쓰러짐 · 축제 · 둘만의 장면', () => {
+    const sun = withVars(nights(quiet(TWO), fresh(quiet(TWO)), 6), RICH), g = [why(mon()), look(WORK, sun, 'pair_why'), why(later(mon(), 11 * 60)), why(mon({ pair_day: A.name })), why(mon({ cast_on: true })), why(mon({ date_on: A.name, date_day: A.name })), why(mon({ location: '호수 공원' })), why(mon({ a_down: 2 })), why(mon({ fest: true })), why(mon({ bond_ask: A.name }))];
+    return [g[0] === '' && g.slice(1).every((x) => typeof x === 'string' && x.length > 5) && new Set(g.slice(1)).size >= 7 && !canDo(WORK, mon({ cast_on: true }), 'pair_go'), J(g)];
+  });
+  check('같이 일하기 — 아무나면 이야기한 지 가장 오래된 사람. 고른 사람이 못 하는 날이면 일하는 사람에게 간다', () => {
+    const to = (v) => look(WORK, mon({ b_in: true, ...v }), 'pair_to'), g = [to({}), to({ b_lone: 4, a_lone: 1 }), to({ b_lone: 4, pair_who: A.name }), to({ pair_who: B2.name, b_down: 2 }), look(WORK, mon({ b_lone: 9 }), 'pair_to')];
+    return [J(g) === J([A.name, B2.name, A.name, A.name, A.name]), J(g)];
+  });
+  check('같이 일하기 — 다른 데로 옮기면 끝난다. 일하는 동안에는 아무도 안 찾아온다', () => {
+    const s = pair(mon({ b_in: true, pair_who: A.name, b_bond: 2, visit_kind: 1, visit_who: B2.name, visit_no: 1 })), out = turn(WORK, withVars(s.state, { visit_kind: 0 }), { changes: { location: '부엌' } }).state, q = prompt(turn(WORK, out));
+    return [s.state.vars.visit_kind === 1 && !J(s.state.meta.pendingNotifies).includes('찾아온') && s.state.vars.pair_on === A.name && out.vars.pair_on === '' && out.vars.pair_day === A.name && !q.includes('[같이 일하는 중]'), J([s.state.vars.visit_kind, out.vars.pair_on])];
+  });
+  check('같이 일하기 — 일마다 작은 일 셋. 안 겹치고, 계절과 날씨와 숫자를 말하지 않는다', () => {
+    const all = Object.values(W.TALES).flat(), odd = all.filter((t) => t.length > 60 || /[{}]|비가|눈이 (?:와|내)|봄|여름|가을|겨울|\d|등급|상급/.test(t));
+    return [J(Object.keys(W.TALES).sort()) === J([...JOBS].sort()) && Object.values(W.TALES).every((l) => l.length === 3) && new Set(all).size === all.length && !odd.length, J(odd)];
+  });
+  check('같이 일하기 — 홈의 할 일 · 앱 · 전체화면 단추에 있다. 아직 없는 사람은 잠겨 있다', () => {
+    const s = mon({ b_in: true }), home = screen(WORK, s), app = screen(WORK, s, 'pair'), none = screen(WORK, mon(), 'pair'), done = screen(WORK, pair(s).state);
+    return [home.includes('🤝 오늘 같이 일할 수 있다') && app.includes('같이 일하러 가기') && app.includes('아무나') && none.includes('🔒 카나타') && !done.includes('🤝 오늘 같이') && J(S.vn.actions) === J(['pair_go', 'sleep']) && !/undefined|NaN|[{}]/.test(app + none), app.slice(0, 400)];
+  });
+
+  // ── 한 해 기록 ──
+  const rec = (s, id = 'a') => Object.fromEntries(Y.KEYS.map(([k]) => [k, s.vars[`${id}_y_${k}`]])), Q2 = quiet(TWO), sleep = (s) => turn(Q2, s, { arm: ['sleep'] }).state;
+  check('한 해 기록 — 일한 날 · 상급 · 이야기 · 같이 일한 날 · 데이트 · 쓰러짐을 밤마다 센다. 쉰 날과 없는 사람은 안 센다', () => {
+    const base = withVars(fresh(Q2), { ...RICH, a_cond: 100, a_mood: 100, upg_made: 3 }), a = sleep(withVars(base, { a_care: 2, pair_day: A.name })), fine = ['상급', '특급'].includes(a.vars.a_res) ? 1 : 0, b = sleep(withVars(a, { a_care: 0, a_down: 1 })), c = sleep(withVars(base, { date_day: A.name, a_care: -2 })), d = sleep(withVars(base, { a_cond: 1 })), d2 = sleep(d);
+    return [J(rec(a)) === J({ work: 1, fine, talk: 1, pair: 1, cast: 0, date: 0, down: 0 }) && J(rec(b)) === J(rec(a)) && rec(c).date === 1 && rec(c).talk === 0 && rec(d).down === 1 && rec(d2).down === 1 && Object.values(rec(a, 'b')).every((x) => x === 0), J([rec(a), rec(b), rec(c), rec(d), rec(d2)])];
+  });
+  check('한 해 기록 — 방송은 켤 때마다, 진행자와 같이 나온 사람 모두', () => {
+    const go = (v) => { const r = engine.runInstant(TWO, withVars(fresh(TWO), { b_in: true, ...v }), 'cast_go'); if (!r.done) throw new Error(r.blocked); return [rec(r.state).cast, rec(r.state, 'b').cast]; }, g = [go({ cast_who: A.name, cast_with: B2.name }), go({ cast_who: B2.name })];
+    return [J(g) === '[[1,1],[0,1]]', J(g)];
+  });
+  check('한 해 기록 — 12월 31일까지 쌓이고 새해 첫날 밤에 0부터. 그날이 누구의 생일이어도 그렇다', () => {
+    const s0 = later(withVars(fresh(Q2), { ...RICH, a_y_work: 200, a_y_talk: 90, a_y_down: 2, my_birth: '1-1' }), 273 * 1440), eve = [look(Q2, s0, 'month'), look(Q2, s0, 'dom')], a = sleep(s0), b = sleep(sleep(withVars(a, RICH)));   // 생일 파티가 하루 마감에 한 번 끼어든다
+    return [J(eve) === '[12,31]' && a.vars.a_y_work >= 200 && a.vars.a_y_talk === 90 && a.vars.a_y_down === 2 && Object.values(rec(b)).every((x) => x === 0), J([eve, rec(a), rec(b)])];
+  });
+  check('한 해 기록 — 화면과 AI에게 안 보인다', () => { const s = fresh(S, { a_y_work: 77, a_y_fine: 66 }), p = String(engine.sendPhase(S, s, { rng: seededRng('t', 1, 's') }).promptBlock), aux = J(engine.buildAuxPrompt(S, s, '글', '말', '')), ys = S.vars.filter((v) => /_y_/.test(v.id)); return [!/일한 날|a_y_/.test(p + aux) && ys.length === READY.length * Y.KEYS.length && ys.every((v) => v.quiet), J([ys.length, p.match(/.{10}일한 날.{10}/)?.[0]])]; });
+  turnNo = keep;
+}
+
 console.log('━━ 💐 데이트와 찾아오기 ━━');
 {
   const DT = require('./date'), TOWN = require('./village'), { evaluate } = SC.require('expr'), Q0 = quiet(), P = PEOPLE[0], nameOf = (s) => s.vars.location;
@@ -1935,9 +2046,9 @@ console.log('━━ 📡 라이브 방송 ━━');
     return [!end.stream.live && !z.vars.cast_on && !z.stream.live && look(TWO, z, 'hour') === 7 && z.vars.location === '숙소', J([end.stream.live, z.vars.cast_on, look(TWO, z, 'hour')])];
   });
   check('방송 — ⏩를 켜도 꺼지고, 켰다 끈 날과 안 켠 날의 정산이 같다(안 봐도 손해가 없다)', () => {
-    const KEY = (v) => J(Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('cast_')))), day1 = (st) => turn(TWO, st, { arm: ['sleep'] }).state.vars;
+    const KEY = (v) => J(Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('cast_') && !k.endsWith('_y_cast')))), day1 = (st) => turn(TWO, st, { arm: ['sleep'] }).state.vars;
     const base = fresh(TWO), n0 = turnNo, a = day1(base); turnNo = n0; const b = day1(engine.runInstant(TWO, base, 'cast_go').state), f = turn(TWO, engine.runInstant(TWO, base, 'cast_go').state, { ff: true }).state;
-    return [KEY(a) === KEY(b) && !f.vars.cast_on && !f.stream.live, KEY(a) === KEY(b) ? J(f.vars.cast_on) : Object.keys(a).filter((k) => !k.startsWith('cast_') && J(a[k]) !== J(b[k])).map((k) => `${k} ${a[k]}→${b[k]}`).join(' · ')];
+    return [KEY(a) === KEY(b) && !f.vars.cast_on && !f.stream.live, KEY(a) === KEY(b) ? J(f.vars.cast_on) : Object.keys(a).filter((k) => !k.startsWith('cast_') && !k.endsWith('_y_cast') && J(a[k]) !== J(b[k])).map((k) => `${k} ${a[k]}→${b[k]}`).join(' · ')];
   });
   check('방송 — 매니저 채팅만 된다. 후원 칸은 없다', () => { const st = air(TWO, go(TWO).state).st, r = engine.castSend(TWO, st, { name: '사칭', body: '질문은 하나씩' }); return [r.ok && r.state.stream.chat.at(-1).w === '매니저' && !engine.castSend(TWO, st, { body: 'x', amount: 100 }).ok && C.panelView(TWO, st).give === null, J(r.state.stream.chat.at(-1))]; });
   // 후원 · 목표 (v1.62.0)

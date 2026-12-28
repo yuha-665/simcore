@@ -1,0 +1,26 @@
+'use strict';
+// 📇 사람마다의 한 해 기록 — 밤마다 센다. schema.js가 부른다. 설계: docs/design-바이오로이드-물려받은-정제소.md §4
+//
+// - 아직 읽는 곳은 없다. 12월 31일의 시상식과 방송 2단계가 읽는다. 나중에 세기 시작하면 앞부분이 비어서 먼저 센다(유저 2026-12-28).
+// - 화면에도 AI에게도 안 보인다. 새해 첫날 밤에 0부터 — 정제소의 한 해 장부(days.js의 yr_*)와 같은 때다. 날짜로 본다: 1월 1일이 누구의 생일이면 day_id가 새해가 아니다.
+// - 방송(cast)만 켜는 순간에 센다(live.js의 cast_go) — 밤에는 누가 나왔는지가 이미 바뀌어 있을 수 있다.
+const T = require('./numbers');
+const KEYS = [['work', '일한 날'], ['fine', '상급과 특급이 난 날'], ['talk', '이야기한 날'], ['pair', '같이 일한 날'], ['cast', '방송에 나온 횟수'], ['date', '데이트한 날'], ['down', '쓰러진 횟수']];
+const Q = JSON.stringify, id = (p, k) => `${p.id}_y_${k}`, FRESH = '(month == 1 and dom == 1)';
+
+/** @param h { people, int, Q1, jobs } */
+function buildYearbook({ people, int, Q1, jobs }) {
+  const count = (p, k, when) => ({ set: id(p, k), expr: `${FRESH} ? 0 : ${id(p, k)} + (${p.id}_in and (${when}) ? 1 : 0)` });
+  return {
+    personVars: (p) => KEYS.map(([k, label]) => int(id(p, k), `${p.name} 올해 ${label}`, 0, 0, 9999, Q1)),
+    /** 하루 마감 — 한 일과 품질이 정해진 뒤, 오늘 돌봄과 데이트가 지워지기 전 */
+    DUSK: people.flatMap((p) => [
+      count(p, 'work', jobs.map((j) => `${p.id}_did == ${Q(j)}`).join(' or ')), count(p, 'fine', `${p.id}_res == "상급" or ${p.id}_res == "특급"`), count(p, 'talk', `${p.id}_care > 0`),
+      count(p, 'pair', `pair_day == ${Q(p.name)}`), count(p, 'date', `date_day == ${Q(p.name)}`), { set: id(p, 'cast'), expr: `${FRESH} ? 0 : ${id(p, 'cast')}` },
+    ]),
+    /** 지치고 쓰러지는 것까지 정해진 뒤 — 쓰러진 첫날만 꼬박 남아 있다 */
+    NIGHT: people.map((p) => count(p, 'down', `${p.id}_down == ${T.body.faintDays}`)),
+  };
+}
+
+module.exports = { buildYearbook, KEYS, id };

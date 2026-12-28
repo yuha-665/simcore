@@ -79,7 +79,7 @@ function buildTown({ people, int, Q1, SUN, goods, larder, crops, items, trips })
         { label: `🐈 창고에 들인다 (매주 사료 ${X.cat.feed}포대 · 다시는 쥐가 안 든다)`, effects: [set('cat', 'true'), set('cat_name', '""')], inject: '[고양이] 창고에 고양이를 들이기로 했다 — 이름은 아직 없다. 식구들이 저마다 이름을 하나씩 대 본다. 이름은 매니저가 정한다.' },
         { label: `🥣 먹이만 주고 보낸다 (사료 ${X.cat.feed}포대 · 모두 기분 +${X.cat.treat})`, effects: [feed(X.cat.feed), ...all('mood', X.cat.treat)], inject: '[고양이] 한 그릇 배불리 먹여 보냈다 — 고양이는 담장 위에서 한 번 돌아보고 사라졌다.' },
       ] }),
-    ev('barrel', { when: 'barrel_year != year and elapsed >= 14', effects: [set('barrel_year', 'year'), flip], notify: '헛간을 치우다 짚 더미 밑에서 옛 주인이 묻어 둔 술통이 나왔다 — 마개에 찍힌 해가 까마득하다. 잘 익었는지 식초가 됐는지는 따 봐야 안다.',
+    ev('barrel', { when: 'barrel_year != year and elapsed >= 14', effects: [set('barrel_year', 'year'), flip], notify: '헛간을 치우다 짚 더미 밑에서 전 주인이던 친척이 묻어 둔 술통이 나왔다 — 마개에 찍힌 해가 까마득하다. 잘 익었는지 식초가 됐는지는 따 봐야 안다.',
       choices: [
         { label: `🍶 따 본다 (반은 특급 술 ${X.barrel.good}병, 반은 식초와 웃음 — 모두 기분 +${X.barrel.laugh})`, effects: [...stock('술', `(ev_no == 1 ? ${X.barrel.good} : 0)`, T.goods.술.best), ...all('mood', X.barrel.laugh, 'ev_no == 2')],
           inject: '[옛 술통] 마개를 땄다 — {ev_no == 1 ? "잘 익은 향이 헛간에 가득 퍼졌다. 어디에 내놔도 특급이다. 병에 나눠 창고에 넣었다." : "시큼한 냄새가 코를 찔렀다. 식초다. 먼저 맛본 사람의 얼굴을 보고 다들 한참을 웃었다."}' },

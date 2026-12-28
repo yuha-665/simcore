@@ -47,6 +47,7 @@ module.exports = {
     '읽는 법': ['smile', ''],
     '목표': ['determined', `{debt_say}cr · ${RENT}`, '{debt_say}cr'],
     '하루와 한 주': ['smile', ''],
+    '같이 일하기': ['smile', ''],
     '빨리 가기': ['curious', ''],
     '상태창': ['smile', ''],
     '태블릿': ['proud', ''],

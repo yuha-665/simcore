@@ -46,7 +46,7 @@ const S = buildSchema(READY, PICS);
 const DUO = PEOPLE.slice(0, 2);
 const TWO = buildSchema(DUO, Object.fromEntries(DUO.map((p) => [p.key, PICS[p.key] || PICS[PEOPLE[0].key]])));
 
-// ── VN 배경 그림 이름 — 그림 폴더가 없는 PC에서도 시험하게 표로 짓는다(VN무대시험/README.md "배경 그림 넣기"의 표) ──
+// ── VN 배경 그림 이름 — 그림 폴더가 없는 PC에서도 시험하게 여기 표로 짓는다 (이름 규칙은 docs/design-VN-무대.md "배경 이름 =") ──
 const BG_FULL = ['dock', 'farm', 'millbrook', 'office', 'quarters', 'refinery', 'road', 'tanks'];   // 시간 셋 × 날씨 넷
 const BG_ONE = ['bath', 'boiler', 'coop', 'garage', 'kitchen', 'lounge', 'production', 'warehouse'];   // 실내 한 장짜리
 const BG_WAIT = {};   // 그림을 기다리는 실내 { 장소: 낱말 } — 오면 BG_ONE으로 옮긴다. 그때까지 무늬 바탕이 맞다

@@ -116,11 +116,11 @@ node estate-vars.js        # → 영지-변수상태창-신안.json 재생성 + 
 ## 테스트
 
 ```bash
-node build.js && cmp dist/simcore.plugin.js simcore.plugin.js   # 소스↔번들 바이트 일치
-node test/run-tests.js                                          # 코어 단위 (통과 85)
-cd 테스트
-for f in test-*.js; do node "$f"; done      # 113개 파일 (test-clibridge.js는 가짜 claude·codex로 다리를 띄운다 — 구독 할당량 0)
-node npc-check.js                            # 배역·고용 흐름 눈으로 확인
+node tools/check.js               # 빌드 → 번들 넣기 → 코어 시험 → 전체 시험
+node tools/check.js vn tablet     # 이름에 vn · tablet이 든 시험만 (빌드와 코어 시험은 그대로)
+node tools/check.js --no-build    # 지금 번들 그대로 시험만
+node 테스트/npc-check.js          # 베리디아의 배역·고용 흐름을 눈으로 확인
 ```
 
-플러그인을 고쳤으면 반드시 전부 돌린다. 각 파일 끝에 `N passed, 0 failed`가 찍혀야 한다.
+플러그인을 고쳤으면 반드시 전부 돌린다. 끝에 실패한 시험과 건너뛴 시험만 나온다 —
+크롬으로 눌러 보는 시험은 플레이라이트가 없으면 건너뛰므로, 건너뛴 것이 있으면 통과로 치지 않는다.

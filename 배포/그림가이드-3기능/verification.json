@@ -1,0 +1,33 @@
+{
+  "checkedAt": "2026-11-24T01:37:28.387Z",
+  "article": {
+    "sections": 3,
+    "images": 11,
+    "initiallyClosed": true,
+    "independentFolding": true,
+    "keyboardToggle": true,
+    "layouts": [
+      {
+        "width": 1000,
+        "noHorizontalOverflow": true
+      },
+      {
+        "width": 390,
+        "noHorizontalOverflow": true
+      },
+      {
+        "width": 320,
+        "noHorizontalOverflow": true
+      }
+    ]
+  },
+  "publishingHelper": {
+    "nameMapping": true,
+    "escapedImageUrls": true,
+    "foldedExport": true,
+    "unfoldedExport": true,
+    "invalidInputRejected": true
+  },
+  "pageErrors": [],
+  "arcaServerSave": "not tested"
+}

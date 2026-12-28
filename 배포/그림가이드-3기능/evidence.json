@@ -1,0 +1,101 @@
+{
+  "sourceVersion": "1.26.5",
+  "fixtures": {
+    "status": {
+      "valid": true,
+      "warnings": []
+    },
+    "shop": {
+      "valid": true,
+      "warnings": []
+    },
+    "map": {
+      "valid": true,
+      "warnings": []
+    }
+  },
+  "screenshots": [
+    {
+      "file": "01-status-settings.png",
+      "source": "core/editor.js:8476 / 실제 상태창 설정 영역"
+    },
+    {
+      "file": "02-status-items.png",
+      "source": "core/editor.js:8712 / 실제 그룹과 항목 영역"
+    },
+    {
+      "file": "03-status-result.png",
+      "source": "core/engine.js applyChangesToState + core/render.js renderStatusHtml"
+    },
+    {
+      "file": "04-shop-bindings.png",
+      "source": "core/editor.js shopFieldBlock / 기본 설정"
+    },
+    {
+      "file": "05-shop-prices.png",
+      "source": "core/editor.js shopFieldBlock / 상품 분류·등급·가격 입력칸 발췌"
+    },
+    {
+      "file": "06-shop-stock.png",
+      "source": "core/editor.js 상시 재고 textarea / 입력 예시"
+    },
+    {
+      "file": "08-map-bindings.png",
+      "source": "core/editor.js tabMap / 위치와 채워지는 지도"
+    },
+    {
+      "file": "09-map-preview.png",
+      "source": "core/editor.js tabMap / 미리보기와 장소 찍기"
+    },
+    {
+      "file": "10-map-places.png",
+      "source": "core/editor.js tabMap / 장소 이름·공개 방식"
+    },
+    {
+      "file": "07-shop-result.png",
+      "source": "adapter/risu-plugin.js renderShopPanel + core/shop.js buy"
+    },
+    {
+      "file": "11-map-result.png",
+      "source": "adapter/risu-plugin.js renderMapPanel + core/map.js recordVisit"
+    }
+  ],
+  "purchase": {
+    "result": {
+      "ok": true,
+      "line": "「물약 (일반)」 구매 (-30G)."
+    },
+    "vars": {
+      "hp": 100,
+      "gold": 70,
+      "location": "시작 마을",
+      "bag": [
+        "물약 (일반)"
+      ]
+    }
+  },
+  "travel": {
+    "hp": 100,
+    "gold": 100,
+    "location": "숲 입구",
+    "bag": [],
+    "visited": [
+      "시작 마을",
+      "숲 입구"
+    ]
+  },
+  "statusUpdate": {
+    "hp": 75,
+    "changeLog": [
+      {
+        "id": "hp",
+        "from": 100,
+        "to": 75,
+        "source": "llm",
+        "reason": "예시: 전투에서 입은 피해"
+      }
+    ],
+    "rejected": []
+  },
+  "pageErrors": []
+}

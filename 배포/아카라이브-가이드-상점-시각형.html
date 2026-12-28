@@ -1,0 +1,102 @@
+<div style="max-width:760px;margin:0 auto;padding:24px 18px;background:#f7f5ef;color:#273a31;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Malgun Gothic',sans-serif;font-size:15px;line-height:1.85;word-break:keep-all;overflow-wrap:break-word;">
+
+  <div style="border-bottom:2px solid #416e53;padding-bottom:20px;margin-bottom:24px;">
+    <p style="margin:0 0 8px;color:#627367;font-size:12px;letter-spacing:0.08em;">SIMCORE GUIDE &middot; 플레이 패널</p>
+    <p style="margin:0 0 10px;font-size:29px;line-height:1.4;font-weight:700;">내 봇에 상점 붙이기</p>
+    <p style="margin:0;">물건을 사면 돈이 빠지고, 산 물건은 가방에 남게 만들기.</p>
+  </div>
+
+  <div style="background:#e9eee4;padding:16px 18px;border-radius:6px;margin-bottom:26px;">
+    <p style="margin:0 0 6px;"><strong>이 글에서 만드는 것</strong></p>
+    <p style="margin:0;">소지금 100 G로 물약 한 개를 30 G에 사는 작은 상점.</p>
+    <p style="margin:10px 0 0;color:#526458;font-size:13px;"><strong>여는 곳</strong> &nbsp;세부 편집기 &rarr; [상점]<br><strong>준비물</strong> &nbsp;돈을 담을 숫자 변수 + 물건을 담을 목록 변수</p>
+  </div>
+
+  <p style="margin:0 0 12px;font-size:22px;line-height:1.5;font-weight:700;">01. 구매하면 뭐가 바뀌나</p>
+  <p style="margin:0 0 16px;">물약 가격이 30 G라면, 구매할 때 지갑에서 30 G를 빼고 구매품 목록에 물약을 넣음. 이 거래 계산은 시스템이 처리함.</p>
+
+  <div style="padding:17px 18px;border:1px solid #d5ddd0;border-radius:6px;background:#fffefa;">
+    <p style="margin:0 0 8px;font-size:12px;color:#627367;letter-spacing:0.06em;">구매 전</p>
+    <p style="margin:0;font-size:20px;line-height:1.6;"><strong>지갑 100 G</strong><br>가방에 물약 없음</p>
+  </div>
+  <p style="margin:10px 0;text-align:center;font-size:14px;color:#416e53;"><strong>&darr; &nbsp;물약 1개 구매 &middot; 30 G&nbsp; &darr;</strong></p>
+  <div style="padding:17px 18px;border:1px solid #a5b9a3;border-radius:6px;background:#e9eee4;">
+    <p style="margin:0 0 8px;font-size:12px;color:#526458;letter-spacing:0.06em;">구매 후</p>
+    <p style="margin:0;font-size:20px;line-height:1.6;"><strong>지갑 70 G</strong><br>가방에 물약 1개 추가</p>
+  </div>
+  <p style="margin:9px 0 28px;font-size:12px;color:#627367;">동작 설명용 그림임. 실제 상점 화면과 가방의 표시 형식은 봇 설정에 따라 달라짐.</p>
+
+  <p style="margin:0 0 14px;font-size:22px;line-height:1.5;font-weight:700;">02. 처음에는 이것만 설정하면 됨</p>
+
+  <div style="padding:0 0 17px;margin-bottom:18px;border-bottom:1px solid #d5ddd0;">
+    <p style="margin:0 0 6px;"><strong>① [변수] 탭에서 돈과 가방 준비</strong></p>
+    <p style="margin:0;">돈은 숫자 변수, 가방은 목록 변수로 만듦. 이미 소지금과 소지품 변수가 있으면 그걸 쓰면 됨.</p>
+    <div style="margin-top:10px;padding:11px 14px;background:#fffefa;border-left:3px solid #a5b9a3;">
+      <p style="margin:0;font-size:14px;">소지금 &rarr; 정수 &middot; 시작값 100<br>가방 &rarr; 목록 &middot; 시작할 때는 비워 두기</p>
+    </div>
+  </div>
+
+  <div style="padding:0 0 17px;margin-bottom:18px;border-bottom:1px solid #d5ddd0;">
+    <p style="margin:0 0 6px;"><strong>② [상점] 탭에서 [상점 만들기]</strong></p>
+    <p style="margin:0;">만든 뒤 <strong>[기본 설정]</strong>에서 아래 셋을 확인함. 변수가 여러 개면 원하는 것이 연결됐는지 봐야 함.</p>
+    <div style="margin-top:10px;padding:11px 14px;background:#fffefa;border-left:3px solid #a5b9a3;">
+      <p style="margin:0;font-size:14px;">상점 이름 &rarr; 마을 잡화점<br>지갑 &rarr; 소지금<br>구매품 목록 &rarr; 가방</p>
+    </div>
+  </div>
+
+  <div style="padding:0 0 17px;margin-bottom:18px;border-bottom:1px solid #d5ddd0;">
+    <p style="margin:0 0 6px;"><strong>③ [상품 분류와 가격 규칙] 채우기</strong></p>
+    <p style="margin:0;">이번 예제는 소모품을 파는 가게임. 카테고리와 사용할 등급을 정하고, 그 등급의 가격 범위를 적으면 됨.</p>
+    <div style="margin-top:10px;padding:11px 14px;background:#fffefa;border-left:3px solid #a5b9a3;">
+      <p style="margin:0;font-size:14px;">카테고리 &rarr; 소모품<br>등급 어휘 &rarr; 일반<br>가격 밴드 &rarr; 일반 1~60</p>
+    </div>
+    <p style="margin:10px 0 0;color:#526458;font-size:13px;">가격 밴드는 등급별 가격 범위임. 이 예제에서는 일반 상품 가격의 기준을 1~60으로 잡은 것.</p>
+  </div>
+
+  <div style="padding:0 0 17px;margin-bottom:18px;border-bottom:1px solid #d5ddd0;">
+    <p style="margin:0 0 6px;"><strong>④ [상시 재고]에 물약 넣기</strong></p>
+    <p style="margin:0;">항상 팔 물건은 <strong>상시 재고</strong>에 적음. 아래 한 줄을 넣으면 물약을 30에 파는 예제가 됨.</p>
+    <pre style="margin:10px 0;padding:12px 14px;background:#fffefa;color:#273a31;border-left:3px solid #416e53;font-family:ui-monospace,Consolas,monospace;font-size:14px;line-height:1.8;white-space:pre-wrap;word-break:break-all;">물약 | 소모품 | 일반 | 30</pre>
+    <p style="margin:0;color:#526458;font-size:13px;">순서는 이름 | 카테고리 | 등급 | 가격. 줄을 나누면 물건을 더 적을 수 있음. 예제에서는 시세 배율과 환전 설정을 비워 둠.</p>
+  </div>
+
+  <div style="padding:0 0 4px;margin-bottom:27px;">
+    <p style="margin:0 0 6px;"><strong>⑤ 적용하고 한 번 구매해 보기</strong></p>
+    <p style="margin:0;">편집기에서 <strong>[캐릭터에 적용]</strong>한 뒤 채팅 화면의 상점 버튼을 열면 됨. 물약을 하나 사서 <strong>돈이 30 줄었는지, 가방에 물약이 들어왔는지</strong> 같이 확인함.</p>
+    <p style="margin:10px 0 0;color:#526458;font-size:13px;">시작값 100은 새로 시작할 때의 값임. 이미 진행 중인 채팅은 현재 잔액을 기준으로 확인하면 됨.</p>
+  </div>
+
+  <div style="background:#e9eee4;padding:17px 18px;border-radius:6px;margin-bottom:28px;">
+    <p style="margin:0 0 7px;font-size:17px;"><strong>AI한테 설정을 맡기려면</strong></p>
+    <p style="margin:0 0 10px;">돈과 가방 변수를 준비한 뒤, <strong>[상점] 탭의 [AI로 상점 만들기]</strong>에서 원하는 설정을 말로 요청해도 됨.</p>
+    <blockquote style="margin:0;padding:10px 14px;border-left:3px solid #416e53;background:#fffefa;color:#273a31;">
+      <p style="margin:0;">기존 소지금과 가방을 쓰는 마을 잡화점을 만들어줘. 일반 소모품을 팔고 가격은 1~60. 물약은 30에 항상 살 수 있게 해줘.</p>
+    </blockquote>
+    <p style="margin:10px 0 0;color:#526458;font-size:13px;">생성된 설정에서도 지갑과 구매품 목록이 맞게 연결됐는지 확인하고 적용하면 됨.</p>
+  </div>
+
+  <p style="margin:0 0 14px;font-size:22px;line-height:1.5;font-weight:700;">03. 막혔을 때 볼 곳</p>
+  <div style="padding-bottom:13px;margin-bottom:13px;border-bottom:1px solid #d5ddd0;">
+    <p style="margin:0 0 5px;"><strong>상점을 만들 수 없다고 뜸</strong></p>
+    <p style="margin:0;">숫자 변수와 목록 변수가 둘 다 있는지 확인. 상점 탭에 나오는 [변수 탭으로 이동]으로 준비할 수 있음.</p>
+  </div>
+  <div style="padding-bottom:13px;margin-bottom:13px;border-bottom:1px solid #d5ddd0;">
+    <p style="margin:0 0 5px;"><strong>채팅 화면에서 상점 버튼이 안 보임</strong></p>
+    <p style="margin:0;">설정을 적용했는지, 상점의 [노출 조건]이 걸려 있는지 확인. 이번 예제는 노출 조건을 비워 두면 됨.</p>
+  </div>
+  <div style="margin-bottom:28px;">
+    <p style="margin:0 0 5px;"><strong>물약을 샀는데 예상한 가방에 안 보임</strong></p>
+    <p style="margin:0;">[기본 설정]의 [구매품 목록]이 어느 변수에 연결돼 있는지 확인. 상태창 표시와 별개로 실제 연결된 목록의 값부터 보면 됨.</p>
+  </div>
+
+  <p style="margin:0 0 12px;font-size:22px;line-height:1.5;font-weight:700;">04. 여기서 더 붙일 수 있는 것</p>
+  <p style="margin:0 0 9px;"><strong>매입</strong> &mdash; 가지고 있는 물건을 상점에 팔기.</p>
+  <p style="margin:0 0 9px;"><strong>환전</strong> &mdash; 다른 지갑의 돈과 바꾸기.</p>
+  <p style="margin:0 0 9px;"><strong>여러 상점</strong> &mdash; 잡화점, 무기점, 암시장처럼 가게 나누기.</p>
+  <p style="margin:0 0 9px;"><strong>입고 지침</strong> &mdash; AI가 채울 상품의 종류와 가격 감각 정하기.</p>
+  <p style="margin:0;color:#526458;font-size:13px;">처음에는 위의 물약 구매까지 확인하고, 필요한 기능부터 하나씩 붙이면 됨.</p>
+
+  <div style="margin-top:28px;padding-top:14px;border-top:1px solid #d5ddd0;">
+    <p style="margin:0;color:#627367;font-size:12px;">SimCore 사용가이드 &middot; 상점 &middot; v1.26.5 기준</p>
+  </div>
+</div>

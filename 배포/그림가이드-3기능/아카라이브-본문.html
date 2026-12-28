@@ -1,0 +1,82 @@
+<div style="max-width:860px;margin:0 auto;padding:24px 18px;background:#f6f4ee;color:#283b32;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Malgun Gothic',sans-serif;font-size:15px;line-height:1.85;word-break:keep-all;overflow-wrap:break-word;">
+  <p style="margin:0 0 8px;color:#5d7365;font-size:12px;letter-spacing:0.1em;">SIMCORE &middot; 그림으로 보는 사용가이드</p>
+  <p style="margin:0 0 12px;font-size:28px;line-height:1.4;"><strong>설정부터 결과까지, 필요한 것만 펼쳐보기</strong></p>
+  <p style="margin:0 0 18px;">상태창, 상점, 지도를 작은 예제로 만들어 봄. <strong>아래 기능 이름을 누르면 설정 화면과 동작 전후가 펼쳐짐.</strong> 이미지는 누르면 원본 크기로 볼 수 있음.</p>
+  <div style="padding:13px 16px;background:#e8ede3;border-radius:5px;margin-bottom:24px;">
+    <p style="margin:0;font-size:13px;color:#526658;">화면은 <strong>v1.26.5의 실제 편집기·패널 소스에 예시 데이터를 넣어 렌더링</strong>한 것임. 설명에 필요한 부분을 발췌하고 일부 입력칸에 번호를 붙였음. 실제 리수 앱에서 촬영한 플레이 화면은 아님.</p>
+  </div>
+
+  <details style="background:#fffefa;border:1px solid #ced9ca;border-radius:6px;margin-bottom:14px;">
+    <summary style="padding:17px 18px;cursor:pointer;color:#28553b;font-size:19px;line-height:1.6;"><strong>상태창 &mdash; 체력·돈·위치를 보여주기</strong><span style="display:block;margin-top:3px;font-size:13px;color:#637367;font-weight:400;">표시할 항목 고르기 &rarr; 체력 게이지 만들기 &rarr; 값이 바뀐 결과 보기</span></summary>
+    <div style="padding:2px 18px 23px;">
+      <p style="margin:10px 0 16px;">상태창은 봇에 저장된 값을 채팅 화면에 보여주는 곳임. 이번 예제는 <strong>체력 100, 소지금 100 G, 현재 위치, 가방</strong> 네 항목을 표시함.</p>
+      <div style="padding:12px 14px;background:#edf1e8;margin-bottom:20px;border-left:3px solid #4a7855;"><p style="margin:0;font-size:14px;"><strong>먼저 준비할 것</strong><br>[변수] 탭에 체력(정수), 소지금(정수), 현재 위치(선택지), 가방(목록)을 만듦. 이미 있는 값을 보여줄 거면 그 변수를 그대로 고르면 됨.</p></div>
+      <p style="margin:0 0 8px;font-size:19px;"><strong>1. [상태창] 탭에서 기본 모양 고르기</strong></p>
+      <p style="margin:0 0 12px;">처음에는 <strong>구성 방식 = 그룹으로 구성</strong>, <strong>그룹 표시 방식 = 차례로 쌓기</strong>로 두면 됨. 나머지 표시 옵션은 기본값으로 시작해도 됨.</p>
+      <a href="__ARCA_IMAGE_01__" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img src="__ARCA_IMAGE_01__" alt="실제 상태창 기본 설정: 그룹으로 구성과 차례로 쌓기" style="display:block;width:100%;height:auto;border-radius:4px;"></a>
+      <p style="margin:7px 0 23px;color:#637367;font-size:12px;">그룹이 여러 개가 되면 같은 자리에서 탭·접기·팝업으로 표시 방식을 바꿀 수 있음.</p>
+      <p style="margin:0 0 8px;font-size:19px;"><strong>2. 그룹 안에 보여줄 항목 넣기</strong></p>
+      <p style="margin:0 0 12px;"><strong>[그룹 추가]</strong>로 묶음을 만들고 <strong>[항목 추가]</strong>에서 변수를 고름. 체력 항목은 <strong>[게이지 사용]</strong>을 켜고 최대값을 100으로 둠. 소지금·위치·가방은 글자로 표시함.</p>
+      <a href="__ARCA_IMAGE_02__" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img src="__ARCA_IMAGE_02__" alt="실제 상태창 그룹 편집: 모험가 그룹과 체력 게이지 최대값 100" style="display:block;width:100%;height:auto;border-radius:4px;"></a>
+      <p style="margin:7px 0 23px;color:#637367;font-size:12px;">이 화면에서 항목을 고르는 건 표시할 내용을 정하는 작업임. 변수의 값이나 계산 규칙이 바뀌지는 않음.</p>
+      <p style="margin:0 0 8px;font-size:19px;"><strong>3. 적용하면 이렇게 보임</strong></p>
+      <p style="margin:0 0 12px;"><strong>[캐릭터에 적용]</strong>한 뒤 채팅에서 확인하면 됨. 아래는 처음 상태와, 체력이 25 줄어든 상태를 같은 렌더러로 그린 결과임.</p>
+      <a href="__ARCA_IMAGE_03__" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img src="__ARCA_IMAGE_03__" alt="상태창 동작 전후: 체력 100에서 75로 줄고 게이지와 변화 기록이 갱신됨" style="display:block;width:100%;height:auto;border-radius:4px;"></a>
+      <p style="margin:7px 0 18px;color:#637367;font-size:12px;">결과 예시에서는 보조 갱신값으로 체력 -25를 엔진에 넣었음. AI 호출은 하지 않았음.</p>
+      <div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;"><p style="margin:0;font-size:14px;"><strong>값이 계속 그대로라면</strong><br>상태창에 넣었다고 자동으로 변하는 건 아님. 이야기로 변할 값은 [AI 설정]의 갱신 허용을, 시스템이 계산할 값은 규칙·액션 연결을 확인하면 됨. 화면에 값이 보여도 모델에게 전달할 상태 요약은 별도로 확인해야 함.</p></div>
+    </div>
+  </details>
+
+  <details style="background:#fffefa;border:1px solid #ced9ca;border-radius:6px;margin-bottom:14px;">
+    <summary style="padding:17px 18px;cursor:pointer;color:#28553b;font-size:19px;line-height:1.6;"><strong>상점 &mdash; 물약을 사고 돈이 빠지게 하기</strong><span style="display:block;margin-top:3px;font-size:13px;color:#637367;font-weight:400;">지갑·가방 연결 &rarr; 가격과 상시 재고 설정 &rarr; 실제 구매 결과 확인</span></summary>
+    <div style="padding:2px 18px 23px;">
+      <p style="margin:10px 0 16px;">소지금 100 G로 물약 한 개를 30 G에 사는 예제임. 구매하면 엔진이 돈을 빼고 구매품 목록에 물약을 넣음.</p>
+      <div style="padding:12px 14px;background:#edf1e8;margin-bottom:20px;border-left:3px solid #4a7855;"><p style="margin:0;font-size:14px;"><strong>먼저 준비할 것</strong><br>소지금 = 숫자 변수, 가방 = 목록 변수. [상점] 탭에서 [상점 만들기]를 누름. 두 종류의 변수가 없으면 먼저 만들라는 안내가 나옴.</p></div>
+      <p style="margin:0 0 8px;font-size:19px;"><strong>1. 돈과 물건이 오갈 곳 연결하기</strong></p>
+      <p style="margin:0 0 12px;">① <strong>[지갑]</strong>은 소지금, ② <strong>[구매품 목록]</strong>은 가방으로 고름. 변수가 여러 개라면 자동으로 골라진 항목이 맞는지 확인함.</p>
+      <a href="__ARCA_IMAGE_04__" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img src="__ARCA_IMAGE_04__" alt="실제 상점 기본 설정: 지갑에 소지금, 구매품 목록에 가방 연결" style="display:block;width:100%;height:auto;border-radius:4px;"></a>
+      <p style="margin:7px 0 23px;color:#637367;font-size:12px;">이번 예제의 노출 조건은 비워 둠. 조건을 넣으면 그 조건이 참일 때만 상점 버튼이 보임.</p>
+      <p style="margin:0 0 8px;font-size:19px;"><strong>2. 상품 분류와 가격 범위 정하기</strong></p>
+      <p style="margin:0 0 12px;">카테고리는 <strong>소모품</strong>, 등급 어휘는 <strong>일반</strong>, 가격 밴드는 <strong>일반 1~60</strong>으로 둠. 캡처는 이번 예제에 쓰는 입력칸만 발췌한 것임.</p>
+      <a href="__ARCA_IMAGE_05__" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img src="__ARCA_IMAGE_05__" alt="실제 상점 가격 입력칸: 소모품, 일반, 일반 1~60" style="display:block;width:100%;height:auto;border-radius:4px;"></a>
+      <p style="margin:7px 0 23px;color:#637367;font-size:12px;">표기 단위를 G로 맞추려면 같은 구역의 [표기 단위]에 G=1을 적음. 시세 배율은 이번 예제에서 비워 둠.</p>
+      <p style="margin:0 0 8px;font-size:19px;"><strong>3. 항상 살 수 있는 물약 넣기</strong></p>
+      <p style="margin:0 0 12px;">아래쪽 <strong>[상시 재고]</strong>에 한 줄로 적으면 됨. 이름 | 카테고리 | 등급 | 가격 | 메모 순서임.</p>
+      <pre style="padding:11px 13px;margin:0 0 10px;background:#edf1e8;color:#283b32;font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-all;">물약 | 소모품 | 일반 | 30 | 상시 재고 예제</pre>
+      <a href="__ARCA_IMAGE_06__" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img src="__ARCA_IMAGE_06__" alt="실제 상시 재고 입력칸에 물약 가격 30을 적은 모습" style="display:block;width:100%;height:auto;border-radius:4px;"></a>
+      <p style="margin:7px 0 23px;color:#637367;font-size:12px;">상시 재고는 패널의 ‘늘 있는 것’에 나옴. AI가 채우는 ‘오늘의 물건’과 별개임.</p>
+      <p style="margin:0 0 8px;font-size:19px;"><strong>4. 적용하고 [구매] 눌러보기</strong></p>
+      <p style="margin:0 0 12px;"><strong>[캐릭터에 적용]</strong>한 뒤 채팅 화면의 상점 버튼을 엶. 아래는 엔진으로 물약 구매를 실행한 전후임. <strong>100 G가 70 G로 줄고 거래 기록이 남음.</strong> 가방에도 ‘물약 (일반)’이 추가됨.</p>
+      <a href="__ARCA_IMAGE_07__" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img src="__ARCA_IMAGE_07__" alt="실제 상점 패널의 구매 전후: 100G에서 70G, 물약 구매 거래 기록" style="display:block;width:100%;height:auto;border-radius:4px;"></a>
+      <p style="margin:7px 0 18px;color:#637367;font-size:12px;">‘첫 입고 대기 중’은 오늘의 물건이 아직 채워지지 않았다는 안내임. 상시 재고 물약은 그 상태에서도 구매할 수 있음.</p>
+      <div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;"><p style="margin:0;font-size:14px;"><strong>구매가 안 되거나 엉뚱한 곳에 들어가면</strong><br>현재 잔액, 가방의 남은 공간, [지갑]·[구매품 목록] 연결을 확인함. 이미 진행 중인 채팅은 시작값이 아니라 현재 잔액으로 거래함.</p></div>
+    </div>
+  </details>
+
+  <details style="background:#fffefa;border:1px solid #ced9ca;border-radius:6px;margin-bottom:14px;">
+    <summary style="padding:17px 18px;cursor:pointer;color:#28553b;font-size:19px;line-height:1.6;"><strong>지도 &mdash; 가 본 곳이 남게 하기</strong><span style="display:block;margin-top:3px;font-size:13px;color:#637367;font-weight:400;">위치·발자취 연결 &rarr; 장소와 공개 조건 설정 &rarr; 방문 후 안개 변화 확인</span></summary>
+    <div style="padding:2px 18px 23px;">
+      <p style="margin:10px 0 16px;">처음에는 시작 마을만 보이고, 숲 입구에 도착하면 그곳이 지도에 남는 예제임. 배경 그림은 비워 두어 기본 종이 지도 바탕을 사용함.</p>
+      <div style="padding:12px 14px;background:#edf1e8;margin-bottom:20px;border-left:3px solid #4a7855;"><p style="margin:0;font-size:14px;"><strong>먼저 준비할 것</strong><br>현재 위치 = 선택지 변수(시작 마을 / 숲 입구 / 오래된 탑). 시작값은 시작 마을.<br>발자취 = 목록 변수. 처음에는 비워 두고, 최대 항목 수는 예제에서 20으로 둠.</p></div>
+      <p style="margin:0 0 8px;font-size:19px;"><strong>1. [지도] 탭에서 위치와 발자취 연결</strong></p>
+      <p style="margin:0 0 12px;">① <strong>[현재 위치 변수]</strong>에 현재 위치, ② <strong>[발자취 목록]</strong>에 발자취를 고름. <strong>[안개 — 가 본 만큼 채워지는 지도]</strong>를 켬. 찾아낸 곳 목록은 이번 예제에서 쓰지 않음.</p>
+      <a href="__ARCA_IMAGE_08__" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img src="__ARCA_IMAGE_08__" alt="실제 지도 설정: 현재 위치와 발자취 목록 연결, 안개 사용" style="display:block;width:100%;height:auto;border-radius:4px;"></a>
+      <p style="margin:7px 0 23px;color:#637367;font-size:12px;">발자취는 시스템이 기록함. 보조 AI에게 따로 작성시키는 목록으로 만들 필요가 없음.</p>
+      <p style="margin:0 0 8px;font-size:19px;"><strong>2. 미리보기에서 장소 찍기</strong></p>
+      <p style="margin:0 0 12px;"><strong>[＋ 장소 찍어 넣기]</strong>로 위치를 찍고 이름을 붙임. 예제는 마을 들판과 동쪽 숲 두 구역, 시작 마을·숲 입구·오래된 탑 세 장소임.</p>
+      <a href="__ARCA_IMAGE_09__" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img src="__ARCA_IMAGE_09__" alt="실제 지도 미리보기: 장소 찍기 버튼과 세 장소의 배치" style="display:block;width:100%;height:auto;border-radius:4px;"></a>
+      <p style="margin:7px 0 23px;color:#637367;font-size:12px;">[안개 걷은 모습]은 편집 중 배치를 확인하는 옵션임. 플레이어가 처음 보는 모습을 확인하려면 이 체크를 끄면 됨.</p>
+      <p style="margin:0 0 8px;font-size:19px;"><strong>3. 장소 이름과 공개 방식 맞추기</strong></p>
+      <p style="margin:0 0 12px;">장소 이름을 <strong>현재 위치 변수의 선택지와 똑같이</strong> 적음. 시작 마을은 ‘처음부터 보임’, 숲 입구와 오래된 탑은 ‘가 봐야 보임’으로 설정함.</p>
+      <a href="__ARCA_IMAGE_10__" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img src="__ARCA_IMAGE_10__" alt="실제 지도 장소 설정: 시작 마을은 처음부터, 숲 입구와 탑은 가 봐야 보임" style="display:block;width:100%;height:auto;border-radius:4px;"></a>
+      <p style="margin:7px 0 23px;color:#637367;font-size:12px;">좌표는 [찍기]로 고칠 수 있음. 이번 예제는 선택지 변수 기준이며, 자유 글 위치는 이름을 포함하는 방식으로도 찾을 수 있음.</p>
+      <p style="margin:0 0 8px;font-size:19px;"><strong>4. 이동하면 현재 위치와 안개가 바뀜</strong></p>
+      <p style="margin:0 0 12px;">아래는 현재 위치를 <strong>시작 마을 &rarr; 숲 입구</strong>로 바꾸고 엔진의 방문 기록 처리를 실행한 결과임. 숲 입구와 동쪽 숲은 보이게 되고, 아직 안 간 오래된 탑은 계속 숨겨져 있음.</p>
+      <a href="__ARCA_IMAGE_11__" target="_blank" rel="noopener noreferrer" title="이미지 원본 보기"><img src="__ARCA_IMAGE_11__" alt="실제 지도 패널 전후: 마을만 보이는 상태에서 숲 입구를 방문해 동쪽 숲의 안개가 걷힘" style="display:block;width:100%;height:auto;border-radius:4px;"></a>
+      <p style="margin:7px 0 18px;color:#637367;font-size:12px;">예제의 발자취 목록에는 ‘시작 마을’, ‘숲 입구’가 순서대로 기록됨.</p>
+      <div style="padding:12px 14px;background:#edf1e8;border-left:3px solid #4a7855;"><p style="margin:0;font-size:14px;"><strong>지도를 눌렀는데 이동하지 않는다면</strong><br>지도에서 장소를 누르는 건 그곳의 정보를 보는 동작임. 실제 이동은 현재 위치 변수의 변화로 정해짐. 이야기 속 이동을 반영하려면 그 위치 변수가 보조 갱신에 열려 있는지 확인하면 됨.</p></div>
+    </div>
+  </details>
+
+  <p style="margin:23px 0 0;padding-top:12px;border-top:1px solid #ced9ca;color:#637367;font-size:12px;">설정 화면 8장 + 동작 전후 3장 &middot; SimCore v1.26.5 기준. 예시의 구매·체력 갱신·방문 기록은 실제 엔진 함수로 확인함.</p>
+</div>

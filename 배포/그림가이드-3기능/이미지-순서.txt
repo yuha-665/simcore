@@ -1,0 +1,11 @@
+01	01-status-settings.png
+02	02-status-items.png
+03	03-status-result.png
+04	04-shop-bindings.png
+05	05-shop-prices.png
+06	06-shop-stock.png
+07	07-shop-result.png
+08	08-map-bindings.png
+09	09-map-preview.png
+10	10-map-places.png
+11	11-map-result.png

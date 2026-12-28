@@ -35,6 +35,9 @@ module.exports = {
   // 데이트와 찾아오기(date.js) — love 가 보고 싶어 하는 곳(numbers.js date.cost에 있는 이름), date 둘이 다닐 때의 모습 한 줄, day 낮에 찾아오는 까닭 둘, night 밤에 방으로 오는 까닭 둘, morn 같이 맞는 아침. 무슨 일이 있는지만 — 매니저의 반응은 적지 않는다. 통째로 안 적으면 date.js의 PLAIN을 쓴다
   out: { love: '', date: '', day: ['', ''], night: ['', ''], morn: '' },
 
+  // 서약(vow.js) — scene 반지를 받는 모습(무슨 일이 있는지만 두세 문장, 이름을 넣는다), wear 반지를 낀 뒤에 생긴 버릇 한 줄(이름은 안 넣는다). 대사와 매니저의 반응은 적지 않는다. 통째로 안 적으면 vow.js의 PLAIN을 쓴다
+  vow: { scene: '', wear: '' },
+
   // 식구 사이의 사건(folk.js) — envy 매니저가 다른 사람과 가까워진 것을 봤을 때, tiff 다른 식구와 다툰 뒤, alone 매니저와 오래 이야기를 못 했을 때, cook 요리 대결에서, gift 책상에 놓아 두는 작은 것. 겉으로 보이는 모습 한두 문장씩(대사와 매니저의 반응은 적지 않는다. 가볍게 — 무섭거나 어둡게 가지 않는다).
   // talk = 톡 둘: 다툰 날({other} = 다툰 상대, 조사는 {other:이/가}처럼), 약속한 나들이를 재촉할 때. 통째로 안 적으면 folk.js의 PLAIN을 쓴다
   kin: { envy: '', tiff: '', alone: '', cook: '', gift: '', talk: ['', ''] },

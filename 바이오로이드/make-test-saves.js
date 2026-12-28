@@ -199,6 +199,11 @@ const CASES = [
   // 물려받은 정제소(story.js) — 첫 답이 끝나면 막이 열리는 4월의 월요일 · 회사의 편지가 오는 8월의 화요일. story = { idx 지금 막, day 그 막이 열린 날 }
   { file: '42-서랍-속-열쇠', day: 14, story: { idx: 0, day: 0 }, vars: { ...LIVING, ...NEWS, credits: 900, order_weeks: 2, weather: '맑음', temp: 17 },
     want: (go) => { const n = go.reply(go.state); return { ok: go.look(go.state, 'scn_act') === 'heir' && go.look(n, 'scn_act') === 'key' && J2(n.meta.pendingNotifies).includes('다음 사람에게'), say: `첫 답 뒤에 「${go.look(n, 'scn_label')}」` }; } },
+  // 이자가 밀리는 차례 (collect.js) — 안 내고 🌙를 누른다
+  { file: '44-이자를-안-낸-일요일', day: 41, hour: 20, vars: { ...LIVING, ...STOCK, ...NEWS, credits: 150, wk_start: 150, order_weeks: 2, weather: '맑음', temp: 21 },
+    want: (go) => { const a = go.night(go.state), b = go.reply(a); return { ok: a.vars.arrear === 200 && a.vars.late === 1 && a.vars.credits === 150 && [...(b.papers.now || []), ...(b.papers.wait || [])].some((x) => x.id === 'dun') | [...(a.papers.now || []), ...(a.papers.wait || [])].some((x) => x.id === 'dun'), say: `🌙 → 밀린 이자 ${a.vars.arrear} · 연체 ${a.vars.late} · 독촉장` }; } },
+  { file: '45-독촉장의-일요일', day: 48, hour: 20, vars: { ...LIVING, ...STOCK, ...NEWS, credits: 300, wk_start: 300, late: 1, arrear: 200, order_weeks: 2, weather: '맑음', temp: 22 },
+    want: (go) => { const a = go.night(go.state), sold = go.inst(go.state, 'sell_milk'), paid = go.inst(sold, 'pay_interest'); return { ok: a.vars.credits === -140 && a.vars.arrear === 0 && a.vars.seize_n === 1 && paid.vars.arrear === 0 && paid.vars.credits === sold.vars.credits - 400, say: `🌙 → 소지금 ${a.vars.credits} / 우유를 팔고 내면 ${sold.vars.credits} → ${paid.vars.credits}` }; } },
   { file: '43-회사의-편지', day: 127, story: { idx: 4, day: 123 }, vars: { ...LIVING, ...STOCK, ...NEWS, feed: 60, credits: 2600, wk_start: 2600, order_weeks: 2, fame: 60, a_bond: 1, a_int: 60, weather: '맑음', temp: 27, upg_quarters: 1 },
     want: (go) => { const c = go.reply(go.state).meta.pendingChoice, ev = S.rules.events.find((e) => e.id === 'story_letter'); return { ok: c?.id === ev.id && ev.choices.length === 3, say: `첫 답 뒤에 편지 — 고를 것 ${ev.choices.length}가지` }; } },
   // 통신판매 — 택배가 온 화요일 아침. 물건이 갈래마다 있어 바로 건네 볼 수 있고, 돈이 있어 더 살 수 있다

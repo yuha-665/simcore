@@ -79,6 +79,7 @@ function play(seed, opt) {
   //   interest 주 이자(배열이면 식구 하나 · 둘부터), swing 품목마다 시세 폭, up · down 오르고 내리는 품목 수, weekly 시세가 일요일마다 바뀐다, grade · defect 품질 표, bad 한 주에 나쁜 사건이 올 확률
   const H = { ...T.level(typeof o.hard === 'string' ? o.hard : '보통'), ...(typeof o.hard === 'object' ? o.hard : {}) }, price = (k, i) => T.priced(T.cost[k][i], k === '사람' ? H.grow : H.cost), ill = rng(seed ^ 0x2545f491), wide = (g) => H.swing?.[g] ?? T.goods[g].swing, rate = () => (Array.isArray(H.interest) ? H.interest[Math.min(ps.length, H.interest.length) - 1] : H.interest);
   let owe = 0, relief = 0;   // 구제 대출 — 난이도를 줄 때만 센다
+  let arrear = 0, seized = 0;   // 밀린 이자 · 강제 징수(collect.js)
   const ps = [];
   const join = () => ps.push({ c: T.start.condition, m: T.start.mood, s: T.full.start, down: 0, apt: o.apt || null, rest: Object.fromEntries(GOODS.map((g) => [g, 0])), sk: Object.fromEntries(GOODS.map((g) => [g, 0])), ...((o.who || [])[ps.length] || {}) });
   for (let i = 0; i < o.people; i++) join();
@@ -252,10 +253,12 @@ function play(seed, opt) {
     const live = Math.max(0, bags + T.ranch.feed[lv.목장] - grown) * T.dock[lv.하역장] + bill;   // 농장에서 거둔 사료는 먹는 만큼만 값을 한다
     const due = w < T.start.free ? 0 : Math.round(debt * rate());   // 첫 달은 이자가 없다
     sold += inc; townSum += town; cash += inc + town + paid; paidAll += paid;
-    if (cash >= due) cash -= due; else { late++; debt += due; }
-    if (o.hard && cash < live) { relief++; owe += Math.round((live - cash) * 1.5); }   // 살림을 못 사는 주 — 외상으로 받고 얹어 갚는다. 갚기 전에는 투자를 못 한다
-    cash = Math.max(0, cash - live - gifts);
-    if (owe > 0) { const x = Math.min(owe, cash); owe -= x; cash -= x; }
+    if (cash >= due + arrear) { cash -= due + arrear; arrear = 0; }
+    else if (arrear) { const all = due + arrear; cash -= all + Math.round(all * T.collect.fee); arrear = 0; late++; seized++; }   // 두 주째 — 수수료를 얹어 거둬 간다. 모자라면 마이너스
+    else { arrear = due; late++; }
+    if (o.hard && cash < live) { relief++; owe += Math.round((live - Math.max(cash, 0)) * 1.5); }   // 살림을 못 사는 주 — 외상으로 받고 얹어 갚는다. 갚기 전에는 투자를 못 한다
+    cash = Math.min(cash, Math.max(0, cash - live - gifts));   // 살림은 있는 돈까지만 — 마이너스는 팔아서 메울 때까지 남는다
+    if (owe > 0 && cash > 0) { const x = Math.min(owe, cash); owe -= x; cash -= x; }
     const next = Object.keys(T.cost).filter((k) => lv[k] < T.cost[k].length).map((k) => [k, price(k, lv[k])]);
     const keep = live + due, bought = [];
     const net = inc + town + paid - due - live - gifts;
@@ -285,7 +288,7 @@ function play(seed, opt) {
     log.push({ wx, w: w + 1, inc, relief, late, town, net, live, cheapest, bought, n: ps.length, debt, cash, fame, rank: rank(), orders, orderDone, s: ps[0].s, sk: Object.values(ps[0].sk).map(skillOf) });
     if (o.stop && debt <= 0) break;
   }
-  return { seen, craftSum, craftN, relief, paid: paidAll, feasts, feastDone, earn, cash, debt, late, sold, townSum, faints, wasted, orders, orderDone, log, lv, c: ps[0].c, m: ps[0].m, part: full / Math.max(1, days), low, feedDays: ateFeed / o.weeks, big: big / o.weeks };
+  return { seen, craftSum, craftN, relief, seized, paid: paidAll, feasts, feastDone, earn, cash, debt, late, sold, townSum, faints, wasted, orders, orderDone, log, lv, c: ps[0].c, m: ps[0].m, part: full / Math.max(1, days), low, feedDays: ateFeed / o.weeks, big: big / o.weeks };
 }
 
 module.exports = { play, skillOf, seasons, skyWeek, rng };

@@ -1,7 +1,7 @@
 // 💌 손편지 (v1.73.0) — 모델이 글 속에 쓴 편지를 봉투와 편지지로 보여 주고, 다시 읽게 모아 둔다. 언제 쓰게 할지는 결과 종이(papers.js)의 look: 'letter'. 설계: docs/plans/2026-12-27-손편지.md
 //
 //   · 모델에게 시키는 꼴은 하나 — <letter from="이름">편지 글</letter>. 원문은 채팅에 그대로 남는다(모델이 무슨 편지를 썼는지 나중에도 안다). 바뀌는 것은 화면뿐.
-//   · VN 전체화면에서 눌러 읽으면 한 통이 한 쪽 — 무대 위에 봉투가 열린다. 스크롤로 읽거나 전체화면이 아니면 글 속에 편지지가 놓인다.
+//   · VN 전체화면에서 눌러 읽으면 한 통이 한 쪽 — 무대 위에 봉투가 열린다. 스크롤로 읽으면 글 속의 봉투가 거기까지 내렸을 때 제자리에서 열린다(v1.74.2). 전체화면이 아니면 글 속에 편지지가 놓인다.
 //   · 여닫는 표식을 조금 틀리게 써도 읽는다(편지 · 작은따옴표 · 안 닫음). 못 읽은 것은 글 그대로 둔다.
 
 const esc = (s) => String(s ?? '').replace(/[&<>"'{}]/g, (c) => `&#${c.charCodeAt(0)};`).replace(/&#60;/g, '&lt;').replace(/&#62;/g, '&gt;').replace(/&#38;/g, '&amp;');
@@ -67,6 +67,9 @@ const sizeOf = (block) => {
 };
 const overlay = (block, k) => { if (!SHEET_RE.test(block)) return ''; const { cls, css } = sizeOf(block); return `<div class="ltr-o ltr-o-${k}${cls}" style="${css}"><div class="ltr-env ltr-c${SHEET_RE.exec(block)[1]}"><i class="ltr-back"></i><i class="ltr-front"></i><i class="ltr-flap"></i><i class="ltr-seal"></i></div>${block}</div>`; };
 
+/** 글 속의 편지지에 봉투를 덮는다 (v1.74.2) — 스크롤로 읽는 전체화면에서만 보인다 */
+const sealed = (block) => (SHEET_RE.test(block) ? block.replace(/<\/div>\s*$/, '<div class="ltr-sl ltr-env"><i class="ltr-back"></i><i class="ltr-front"></i><i class="ltr-flap"></i><i class="ltr-seal"></i></div></div>') : block);
+
 // ── CSS ─────────────────────────────────────────────────────
 const PAPER = [['#fff4f6', '#e58aa5'], ['#f2f8ff', '#7aa6dc'], ['#f3fbf4', '#76b78c'], ['#fffaf0', '#d8a45a'], ['#f8f4ff', '#a48bd8'], ['#fff6ef', '#e2936a']];
 const HAND = '"Nanum Pen Script","나눔손글씨 펜","Gaegu","개구","휴먼편지체","HMFMPYUN","Gowun Batang","고운바탕","Batang","바탕",serif';
@@ -99,6 +102,23 @@ const overRules = () => {
     `@media (max-width:640px),(max-height:520px){.ltr-fxs .ltr-o{--pw:calc(var(--w) - 48px);--ph:calc(88cqh - 38px)}.ltr-fxs .ltr .ltr-p{padding:20px 18px 18px 30px;${ruled(19, 1.9)};background-position:0 0,0 20px;font-size:min(clamp(16px,2.5cqh,23px),var(--fn))}.ltr-fxs .ltr-t .ltr .ltr-p{line-height:1.5;background-image:none}.ltr-fxs .ltr-t .ltr-l+.ltr-l{margin-top:.7em}}`,
   ];
 };
+/**
+ * 스크롤로 읽을 때 (v1.74.2) — 편지의 윗부분이 대사창에 들어올 때까지 봉투(--shut:1)이다가, 들어오면 열린다. 스크롤은 때만 정하고 여는 것은 시간으로 돈다.
+ * 편지지의 자리는 처음부터 비워 둬서 열려도 글이 안 밀린다. 바탕값이 "열림"이라 이 CSS를 모르는 브라우저 · 내릴 것이 없는 글 · 다시 그린 글에서는 편지지가 그대로 보인다.
+ * 닫힐 때만 1초 뒤에 — 위아래로 조금 굴릴 때 깜빡이지 않게. transition-delay를 calc(var(--shut)…)로 적으면 크롬(159)이 닫는 전환을 통째로 건너뛴다 → 컨테이너 물음으로
+ */
+const scrollRules = () => {
+  const B = '.sim-vn-frame.sim-vn-full:not(.sim-vn-paged) .sim-vn-box', E = `${B} .ltr-sl`, S = 'var(--shut)', go = (props, sec, wait) => `transition:${props.map((p) => `${p} ${sec}s ease ${wait}s`).join(',')}`;
+  return ['.ltr-sl{display:none}', '@keyframes ltr-shut{from,to{--shut:1}}', '@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:--x){' + [
+    `${B} .ltr{--shut:0;position:relative;view-timeline:--ltrv block;animation:ltr-shut linear backwards;animation-timeline:--ltrv;animation-range:entry 0% entry min(220px,60%)}`,
+    `${B} .ltr-p{opacity:calc(1 - ${S});transform:translateY(calc(${S}*46px)) scale(calc(1 - ${S}*.05));${go(['opacity', 'transform'], 0.45, 0.6)}}`,
+    `${E}{display:block;position:absolute;left:0;right:0;top:12px;margin:0 auto;height:min(176px,calc(100% - 16px));aspect-ratio:1.6;max-width:86%;opacity:${S};transform:translateY(calc((1 - ${S})*40px)) scale(calc(1 - (1 - ${S})*.06));pointer-events:none;${go(['opacity', 'transform'], 0.4, 0.6)}}`,
+    `${E} i{position:absolute;inset:0;display:block}`,
+    `${E} .ltr-flap{animation:none;opacity:${S};transform:rotateX(calc((1 - ${S})*180deg));${go(['opacity', 'transform'], 0.4, 0.2)}}`,
+    `${E} .ltr-seal{inset:auto;left:50%;top:50%;width:30px;height:30px;margin:-15px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff9aa8,#c5173f 70%);box-shadow:0 2px 6px rgba(0,0,0,.4);opacity:${S};transform:scale(calc(1 + (1 - ${S})*.7));${go(['opacity', 'transform'], 0.25, 0.1)}}`,
+    `@container style(--shut:1){${B} .ltr-p,${E},${E} .ltr-flap,${E} .ltr-seal{transition-delay:1s}}`,
+  ].join('') + '}}'];
+};
 /** 쪽마다 켜는 규칙 — 그 쪽을 보고 있을 때만 그 편지 */
 const pageRules = (ks) => ks.flatMap((k) => { const F = `.sim-vn-frame.sim-vn-full.sim-vn-paged:has(.sim-vn-pg-${k}.sim-vn-at)`; return [`${F} .ltr-fxs .ltr-o-${k}{display:block}`, `.sim-vn-frame:has(.sim-vn-pg-${k}.sim-vn-done) .ltr-o-${k},.sim-vn-frame:has(.sim-vn-pg-${k}.sim-vn-done) .ltr-o-${k} .ltr{animation:none}`, `.sim-vn-frame:has(.sim-vn-pg-${k}.sim-vn-done) .ltr-o-${k} .ltr-env{display:none}`]; });
 
@@ -115,4 +135,4 @@ const boxHtml = (box) => (box?.length ? `<div class="ltr-box">${[...box].reverse
 /** 모델에게 가는 한 줄. from = 쓸 사람들, ask = 무엇을 쓸지 */
 const askLine = (from, ask) => `[손편지] 이번 글에 손편지를 넣는다${filled(from) ? ` — 쓰는 사람: ${from.trim()}` : ''}. 한 사람에 한 통씩, 건네는 장면 바로 뒤에 줄을 띄우고 이 꼴 그대로 쓴다:\n<letter from="쓴 사람 이름">편지 글</letter>\n편지 안에는 그 사람이 손으로 쓴 글만 넣는다 — 그림 태그 · 서술 · 따옴표 없이. 읽고 난 뒤의 반응은 편지 밖에 쓴다.${filled(ask) ? ` ${ask.trim()}` : ''}`;
 
-module.exports = { CAPS, find, dress, sheet, overlay, sheetRules, overRules, pageRules, boxHtml, askLine, PANEL_CSS, SHEET_RE, nameOf };
+module.exports = { CAPS, find, dress, sheet, overlay, sheetRules, overRules, scrollRules, sealed, pageRules, boxHtml, askLine, PANEL_CSS, SHEET_RE, nameOf };

@@ -2407,8 +2407,9 @@ console.log('━━ 🫂 식구 사이의 사건 ━━');
     return [!bad.length && ![...FK.CAUSES, ...FK.WISH.flat()].some((x) => /\d/.test(x)), J(bad)];
   });
   check('뽑기 — 될 사람 가운데 고루, 둘이면 서로 다른 사람이고, 못 할 사람은 안 나온다', () => {
-    const n = {}, same = []; for (let i = 0; i < 160; i++) { const { st } = stage('feud', { c_down: 3, d_in: false }); n[st.vars.ev_a] = (n[st.vars.ev_a] || 0) + 1; if (!st.vars.ev_a || !st.vars.ev_b || st.vars.ev_a === st.vars.ev_b) same.push(i); }
-    const can = PEOPLE.filter((p) => !['c', 'd'].includes(p.id)).map((p) => p.name); return [!same.length && can.every((x) => n[x] >= 8) && Object.keys(n).length === can.length, J([n, same.length])];
+    const can = PEOPLE.filter((p) => !['c', 'd'].includes(p.id)).map((p) => p.name), N = Math.max(160, can.length * 16), n = {}, same = [];   // 한 사람에 열여섯 번꼴 — 사람이 늘어도 「여덟 번은 넘게」가 같은 뜻이게
+    for (let i = 0; i < N; i++) { const { st } = stage('feud', { c_down: 3, d_in: false }); n[st.vars.ev_a] = (n[st.vars.ev_a] || 0) + 1; if (!st.vars.ev_a || !st.vars.ev_b || st.vars.ev_a === st.vars.ev_b) same.push(i); }
+    return [!same.length && can.every((x) => n[x] >= 8) && Object.keys(n).length === can.length, J([n, same.length])];
   });
   check('질투 — 다른 사람과 따로 만난 이레 안에, 연모부터. 만난 적이 없거나 오래됐거나 약속이 있으면 안 온다', () => {
     const w = S.rules.randomEvents.table.find((e) => e.id === 'jealous').when, on = (v) => !!evaluate(w, engine.makeLookup(S, fresh(S, { a_in: true, b_in: true, day_seen: '', a_bond: 3, b_bond: 3, fav_who: B.name, fav_day: 1, ...v }).vars), null);
@@ -2453,7 +2454,7 @@ console.log('━━ 🫂 식구 사이의 사건 ━━');
   });
   check('서운함 — 이야기 못 한 날을 센다. 말을 걸거나 데이트하면 0부터, 이레가 차면 온다', () => {
     const bot = still('lonely'), s0 = fresh(bot, { ...all, a_bond: 1, interest_paid: true, order_good: '우유', order_left: 0, day_seen: '', credits: 900, feed: 200, power: 100, ...MILD }), a = turn(bot, s0, { arm: ['sleep'], changes: {} }).state, b = turn(bot, withVars(a, { a_care: 2 }), { arm: ['sleep'] }).state, c = turn(bot, withVars(a, { date_day: B.name }), { arm: ['sleep'] }).state;
-    const w = S.rules.randomEvents.table.find((e) => e.id === 'lonely').when, on = (v) => !!evaluate(w, engine.makeLookup(S, fresh(S, { ...all, day_seen: '', ...v }).vars), null), { st, bot: q } = stage('lonely', { b_lone: 8, b_bond: 1 }), r = choose(q, st, 1).state;
+    const w = S.rules.randomEvents.table.find((e) => e.id === 'lonely').when, on = (v) => !!evaluate(w, engine.makeLookup(S, fresh(S, { ...all, day_seen: '', ...v }).vars), null), { st, bot: q } = stage('lonely', { b_lone: 8, b_bond: 0, b_int: 30 }), r = choose(q, st, 1).state;   // 단계 0 · 친밀도 30 = 서운해할 만큼은 가깝고 낮에 찾아오지는 못하는 사이. 단계 1로 두면 열에 한 번 굴려지는 「찾아오기」에 걸린 판에서 이 사건이 안 온다(사람 수가 바뀌면 굴림이 바뀐다 — rev 57에서 걸림)
     const g = [a.vars.a_lone, b.vars.a_lone, b.vars.b_lone, c.vars.b_lone, on({ a_lone: 6, a_bond: 1 }), on({ a_lone: 7, a_bond: 1 }), on({ a_lone: 9, a_bond: 0, a_int: 5 }), st.vars.ev_a, r.vars.b_lone, diff(st, r, 'b_int')];
     return [J(g) === J([1, 0, 2, 0, false, true, false, B.name, 0, F.lonely.visit.int]), J(g)];
   });

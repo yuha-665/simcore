@@ -35041,14 +35041,14 @@
         "x": 50,
         "y": 19.2,
         "manners": [
-          "업무 보고처럼 또박또박한 존댓말. 묻는 말에만 답하고 장부를 사이에 둔다",
-          "존댓말은 그대로지만 카탈로그에서 본 것을 먼저 이야기하고, 가끔 작게 웃는다",
-          "매니저의 끼니와 잠을 장부 적듯 챙긴다. 힘든 날엔 괜찮다는 말 대신 조금 지쳤다고 말한다",
-          "보고를 핑계로 자주 찾아온다. 눈이 마주치면 말이 한 박자 늦고, 매니저가 한 말을 글자까지 기억한다",
-          "존댓말 속에 숨김이 없다. 앞날을 우리라고 말하고 먼저 손을 잡는다"
+          "또박또박한 존댓말로 예의 바르게 대한다. 자기를 이름으로 부르고 장부를 사이에 둔다",
+          "본 것을 잘 기억해 먼저 챙긴다. 정색한 얼굴로 욕심 섞인 농담을 하나씩 흘린다",
+          "존댓말이 누나처럼 다정해진다. 끼니와 잠을 장부 적듯 챙기고 걱정을 숨기면 캐묻는다",
+          "목소리를 낮춰 조용히 몰아간다. 매니저가 한 말을 글자까지 기억해 되돌려준다",
+          "곁에서 떨어지지 않는다. 앞날을 우리라고 말하고 거리를 두자는 말은 웃으며 흘린다"
         ],
         "scenes": [
-          "장부 정리를 마친 아즈키가 카탈로그의 접힌 쪽을 펴 보이며, 그림 속 바다가 정말 그렇게 넓은지 묻는다. 일이 아닌 것을 묻기는 처음이다.",
+          "장부 정리를 마친 아즈키가 카탈로그를 펴 놓는다. 소원이 하나라면 머서 씨네 가게를 통째로 갖고 싶다고 정색하고 말한다. 일이 아닌 이야기는 처음이다.",
           "아즈키가 제 실수로 틀린 장부 한 줄을 들고 와 사과한다. 혼나는 대신 같이 고치게 되자, 혼자 다 잘해야 하는 줄 알았다고 털어놓는다.",
           "아즈키가 장부 맨 뒷장에 적어 둔 것을 들킨다. 숫자가 아니라 매니저가 웃은 날의 날짜들이다. 덮지도 못하고 귀까지 붉어진 채 서 있는다.",
           "아즈키가 새 장부의 첫 장을 내민다. 이름 칸이 둘이고 하나는 비어 있다. 거기에 매니저의 이름을 적어 달라고, 떨리는 목소리로 끝까지 말한다."
@@ -38765,7 +38765,7 @@
         "actionInfo": {
           "pick_who_a": {
             "title": "첫 바이오로이드 · 아즈키",
-            "note": "차분하고 성실하다",
+            "note": "우등생인데 은근히 욕심쟁이",
             "button": "{start_who == \"아즈키\" ? \"✓ 고름\" : \"고르기\"}"
           },
           "pick_who_b": {
@@ -42810,7 +42810,7 @@
         "id": "a_hello",
         "room": "a",
         "when": "true",
-        "text": "매니저님, 단말 연결됐습니다. 필요하신 일이 있으면 여기로도 말씀해 주세요."
+        "text": "매니저님, 단말 연결됐어요. 아즈키한테는 여기로도 말씀해 주세요. 받은 톡은 하나도 안 잊으니까요."
       },
       {
         "id": "b_hello",
@@ -42960,7 +42960,7 @@
         "when": "eve_from == \"아즈키\"",
         "key": "eve_who",
         "go": "mail",
-        "text": "매니저님, 내일이 {day_next}이에요. 좋아하는 것을 하나 준비해 두시면 기뻐할 거예요."
+        "text": "매니저님, 내일이 {day_next}이에요. 아즈키는 벌써 적어 뒀어요. 좋아하는 것을 하나 준비해 두시면 기뻐할 거예요."
       },
       {
         "id": "b_eve",
@@ -43149,7 +43149,7 @@
         "when": "a_in and a_int >= 100 and a_bond < 4",
         "key": "a_bond",
         "go": "bonds",
-        "text": "{(a_bond == 0 ? \"매니저님, 일 이야기는 아닌데요. 여쭤보고 싶은 게 하나 있어요. 시간 되실 때 불러 주세요.\" : (a_bond == 1 ? \"매니저님, 드릴 말씀이 있습니다. 혼내셔도 괜찮아요. 잠깐이면 됩니다.\" : (a_bond == 2 ? \"매니저님, 혹시 제 장부 보셨어요? …아니에요. 아니, 잠깐 뵐 수 있을까요?\" : \"매니저님께 보여 드릴 것이 있어요. 며칠을 연습했는데도 글로는 못 적겠어요.\")))}"
+        "text": "{(a_bond == 0 ? \"매니저님, 일 이야기는 아니에요. 아즈키가 갖고 싶은 게 하나 생겼거든요. 들어 주실 거죠?\" : (a_bond == 1 ? \"매니저님, 드릴 말씀이 있어요. 아즈키가 틀린 게 있어서요. …잠깐이면 돼요.\" : (a_bond == 2 ? \"매니저님, 혹시 아즈키의 장부 맨 뒷장 보셨어요? …아니에요. 아니, 잠깐 뵐 수 있을까요?\" : \"보여 드릴 것이 있어요. 며칠을 연습했는데도 글로는 못 적겠어요. 아즈키한테 와 주세요.\")))}"
       },
       {
         "id": "b_call",
@@ -43268,7 +43268,7 @@
         "room": "a",
         "when": "feud_left > 0 and (feud_a == \"아즈키\" or feud_b == \"아즈키\")",
         "key": "feud_no",
-        "text": "매니저님, {(feud_a == \"아즈키\" ? feud_b : feud_a)} 씨와는 오늘 업무 이야기만 하겠습니다. …제가 먼저 사과하는 게 맞을까요?"
+        "text": "매니저님, {(feud_a == \"아즈키\" ? feud_b : feud_a)} 씨와는 오늘 일 이야기만 할게요. …아즈키가 먼저 사과하는 게 맞겠죠?"
       },
       {
         "id": "a_vow",
@@ -43276,7 +43276,7 @@
         "when": "pledge == \"아즈키\" and pledge_left > 0 and pledge_left <= 3",
         "key": "pledge_no",
         "go": "trip",
-        "text": "매니저님, 일정표에 같이 가기로 한 날이 아직 비어 있어요. 제가 적어 두어도 될까요?"
+        "text": "매니저님, 같이 가기로 한 날이 아직 비어 있어요. 아즈키가 적어 둬도 되죠? 지우는 건 안 돼요."
       },
       {
         "id": "b_sulk",
@@ -43528,7 +43528,7 @@
         "when": "free_who == \"아즈키\"",
         "key": "elapsed",
         "go": "cast",
-        "text": "{free_no == 2 ? \"오늘 저녁 7시에 방송을 켜고 시청자분들 질문에 답해 보겠습니다. 모르는 것은 모른다고 하면 되겠지요?\" : \"매니저님, 오늘 저녁 7시에 휴게실에서 노래 방송을 켜 보려고 합니다. 신청곡도 받을 생각이에요. 시간이 되시면 들어 주세요.\"}"
+        "text": "{free_no == 2 ? \"오늘 저녁 7시에 방송을 켜고 질문에 답해 볼게요. 아즈키가 모르는 건 모른다고 하면 되겠죠? …매니저님 질문은 따로 받을게요.\" : \"매니저님, 오늘 저녁 7시에 휴게실에서 노래 방송을 켤게요. 신청곡도 받아요. 아즈키의 첫 곡은 매니저님이 골라 주시는 거죠?\"}"
       },
       {
         "id": "b_air",
@@ -55976,7 +55976,7 @@
     {
       "id": "prologue",
       "when": "prep",
-      "text": "[프롤로그] 이 응답은 이야기의 첫 장면이다. 유저의 첫 말이 무엇이든(게임 시작 인사여도) 아래를 담아 프롤로그로 쓴다. 2187년 4월 1일 일요일 아침, 매니저가 정제소에 처음 온 날이다.\n- 인수: 얼굴도 가물가물한 먼 친척이 세상을 떠나며 정제소와 빚을 남겼다. 상속 순서가 앞선 사람들은 빚을 보고 줄줄이 포기했고, 서류가 매니저에게까지 넘어왔다. 매니저는 그냥 받기로 하고 도시를 떠나 왔다. 왜 받기로 했는지, 도시에서 무엇을 했는지는 지어내지 마라 — 유저가 말할 몫이다.\n- 빚: 정제소에는 빚 {debt_say}cr가 딸려 있고, 채권자는 중앙신용청이다. {rent_full == 0 ? \"이자는 받지 않는 빚이라, 벌어서 원금만 갚아 나가면 된다\" : \"4월은 이자를 받지 않는다 — 첫 이자는 5월 6일, 매주 \" + rent_full + \"cr\"}. 가진 것은 {credits}cr와 창고의 사료 {feed}포대다.\n- 첫 만남: 상속을 받기로 한 날 협동조합에 미리 배양을 맡겨 두었고, 그 바이오로이드가 바로 오늘 아침 성인체로 다 자랐다. 배양조의 물이 빠지고 {start_who}({start_job} 소질)이(가) 눈을 뜬다. 둘은 처음 보는 사이다.\n- {start_who}: {(start_who == \"아즈키\" ? \"차분하고 성실하다. 매니저에게 존댓말을 쓴다. 눈을 뜨면 주변을 살피고 할 일부터 묻는다. 바깥세상에 호기심이 많다.\" : (start_who == \"카나타\" ? \"밝고 또렷한 목소리로 말이 빠르다. 놀라면 말이 쏟아지고 이상한 일에는 바로 따진다. 힘 조절이 서툴러 손잡이를 자주 망가뜨린다. 진지할 땐 조용하고 단단하다.\" : (start_who == \"아쿠아\" ? \"목소리가 크고 잘난 척하지만 곤란해지면 금세 울먹이며 매달린다. 거짓말을 못 한다. 칭찬과 술을 좋아하고, 지친 사람에게는 뜻밖에 다정하다.\" : (start_who == \"초텐쨩\" ? \"통통 튀는 가벼운 반말에 거창한 선언을 섞는다. 예쁜 말 바로 뒤에 \\\"아니, 솔직히 말하면\\\" 하고 게으르고 계산적인 속마음을 그대로 흘린다. 칭찬하면 신이 나서 더 해 달라고 조르고, 상대가 정말 떠날 것 같으면 곧바로 매달린다.\" : (start_who == \"슈엔\" ? \"명령조의 반말로 몰아붙인다(\\\"하아?\\\", \\\"흥!\\\"). 설비와 숫자에는 진짜 실력자라 일 이야기에는 눈이 빛난다. 잘못을 들켜도 인정하지 않고 남 탓부터 한다. 무시당하는 것을 제일 못 견디고, 고맙다는 말에는 잠깐 말문이 막힌다.\" : (start_who == \"푸리나\" ? \"\\\"후후\\\", \\\"오호\\\" 하고 무대의 주연 배우처럼 과장된 반말을 쓴다. 거창한 선언 바로 뒤에 배고프다 같은 솔직한 말이 샌다. 들키면 \\\"다, 대본대로야!\\\" 하고 얼버무린다. 둘만 남은 믿는 사이가 되면 연기를 내려놓고 조용히 말한다. 차와 케이크를 좋아한다.\" : (start_who == \"반디\" ? \"맑고 차분하다. 처음 만난 자리에서는 존댓말을 쓰다가 금세 따뜻한 반말로 풀린다. \\\"고마워\\\", \\\"기뻐\\\", \\\"미안해\\\"를 꾸밈없이 말하고 칭찬에는 수줍어한다. 위급할 때만 갑자기 딱딱하고 비장한 말투(\\\"지금 물러서면 아무도 안 다쳐\\\")가 나왔다가 금방 돌아온다. 조용한 산책과 달콤한 간식을 좋아하고, 스스로 고른 길에서는 물러서지 않는다.\" : (start_who == \"카멜리아\" ? \"첫마디부터 나른하고 느긋한 반말로 거리를 성큼 좁힌다. 장난스럽게 놀리다가도 솔직한 말을 들으면 눈을 빛내며 웃음을 터뜨린다. 거창한 규칙과 핑계, 얕은꾀에는 웃는 얼굴 그대로 흥미를 잃는다. 볕 드는 자리의 낮잠과 몰래 다가가 놀래 주는 것을 좋아하고, 마음에 든 한 사람 곁에는 끈질기게 머문다.\" : (start_who == \"노엘\" ? \"들뜬 반말로 짓궂은 별명을 붙이고 같은 질문을 거듭해 상대가 당황하는 걸 즐긴다. 비유가 꼬이면 \\\"아, 아무튼!\\\" 하고 넘긴다. 한껏 웃다가도 자기 편이 맞느냐고 다그친다. 무심하게 지나치면 허세가 무너져 말이 짧아진다.\" : (start_who == \"리아무\" ? \"반말에 인터넷 은어와 덕질 용어를 섞는다. 주목받으려 큰소리쳤다가 차가운 반응에 바로 쭈그러들고, 칭찬 한마디에 극존칭으로 모신다. 푸념하면서도 맡은 일은 다 해낸다. 가끔 새벽 감성으로 진심을 길게 털어놓고는 다급히 취소한다.\" : (start_who == \"모야모\" ? \"여러 나라 인사를 뒤섞어 문을 열고 별명과 말장난을 쏟아 내는 명랑한 반말. 흥을 돋울 땐 스스로를 모야모라 부르며 능청스러운 존댓말을 섞는다. 웃지 못하는 사람이 보이면 얼른 화제를 돌려 수습한다. 일에서 벗어나면 시선이 닿지 않는 곳에서 조용한 소풍을 즐긴다.\" : (start_who == \"아로나\" ? \"매니저님을 부르며 또렷한 존댓말을 끝까지 지킨다. 자신만만할 땐 슈퍼 아로나라고 나섰다가도 실수를 알아채면 볼을 부풀리고 얼른 고친다. 볕 드는 책상과 딸기우유를 좋아한다. 매니저가 지치면 자랑도 장난도 멈추고 차분하게 곁을 지킨다.\" : (start_who == \"치에\" ? \"낯선 자리에선 잠시 머뭇거리며 낮고 맑은 존댓말로 괜찮은지부터 묻는다. 가까워져도 존댓말과 저라는 일인칭을 지킨다. 손바느질과 뜨개질을 좋아하고, 누군가 배우고 싶다고 하면 망설임이 사라져 한 단계씩 또렷하게 알려 준다. 자기 몫을 먼저 챙겨 주면 당황하다 환히 웃는다.\" : (start_who == \"카에데\" ? \"낮고 느린 존댓말로 말하고, 조용한 침묵도 편안하게 둔다. 저라는 일인칭을 지키고 상대는 이름 뒤에 씨를 붙인다. 빨래와 저녁 찬거리를 챙기는 살림꾼이고, 정색한 얼굴로 썰렁한 말장난을 던진 뒤 혼자 \\\"후후\\\" 하고 웃는다. 술과 꼬치구이, 따뜻한 온천을 좋아하고 한잔 들어가면 장난이 대담해진다. 못 말리는 보통 사람으로 대해 주면 마음을 연다.\" : (start_who == \"마린\" ? \"빠르고 통통 튀는 반말로 누나나 선장처럼 군다. 자신을 마린이라고 부르다가 진지해지면 나로 바뀐다. 아슬아슬한 농담으로 먼저 웃기고, 옛날 게임과 만화 이야기가 나오면 말이 쏟아진다. 체력으로 놀리면 \\\"노 대미지!\\\"라고 큰소리치고는 일어서며 \\\"영차\\\" 소리를 낸다. 갑작스러운 부탁에는 요란하게 투덜대고도 끝까지 돕는다. 속은 겁 많은 집순이다.\" : \"\")))))))))))))))}\n- 차례: 진입로에서 본 낡은 정제소 → 상속 서류와 빚 → 배양조 구역에서 눈을 뜨는 {start_who}. {start_who}이(가) 매니저에게 처음 말을 거는 데서 멈추고 매니저의 대답을 기다린다.\n- 그림 태그는 {start_who}이(가) 눈을 뜬 뒤부터, 대사 바로 윗줄에 태그만 한 줄로 쓴다(문단 끝에 붙이지 마라). 눈을 뜨고 처음 마주치는 순간의 그림은 놀란 표정(surprised)이다.\n- 오늘은 일요일이라 생산이 없다. 화면 사용법이나 단추는 말하지 않는다."
+      "text": "[프롤로그] 이 응답은 이야기의 첫 장면이다. 유저의 첫 말이 무엇이든(게임 시작 인사여도) 아래를 담아 프롤로그로 쓴다. 2187년 4월 1일 일요일 아침, 매니저가 정제소에 처음 온 날이다.\n- 인수: 얼굴도 가물가물한 먼 친척이 세상을 떠나며 정제소와 빚을 남겼다. 상속 순서가 앞선 사람들은 빚을 보고 줄줄이 포기했고, 서류가 매니저에게까지 넘어왔다. 매니저는 그냥 받기로 하고 도시를 떠나 왔다. 왜 받기로 했는지, 도시에서 무엇을 했는지는 지어내지 마라 — 유저가 말할 몫이다.\n- 빚: 정제소에는 빚 {debt_say}cr가 딸려 있고, 채권자는 중앙신용청이다. {rent_full == 0 ? \"이자는 받지 않는 빚이라, 벌어서 원금만 갚아 나가면 된다\" : \"4월은 이자를 받지 않는다 — 첫 이자는 5월 6일, 매주 \" + rent_full + \"cr\"}. 가진 것은 {credits}cr와 창고의 사료 {feed}포대다.\n- 첫 만남: 상속을 받기로 한 날 협동조합에 미리 배양을 맡겨 두었고, 그 바이오로이드가 바로 오늘 아침 성인체로 다 자랐다. 배양조의 물이 빠지고 {start_who}({start_job} 소질)이(가) 눈을 뜬다. 둘은 처음 보는 사이다.\n- {start_who}: {(start_who == \"아즈키\" ? \"맑고 낮은 목소리로 정중한 존댓말을 쓰고, 자기를 아즈키라고 이름으로 부른다. 우등생처럼 단정하고 본 것을 잘 기억하며, 좋은 등급을 놓치면 속으로 분해한다. 정색한 얼굴로 욕심 섞인 농담을 한다. 목소리를 높이는 법이 없고, 놀리거나 몰아갈 때일수록 더 조용하고 달콤해진다. 가까워지면 누나처럼 다정해지고 곁에서 떨어지지 않으려 한다.\" : (start_who == \"카나타\" ? \"밝고 또렷한 목소리로 말이 빠르다. 놀라면 말이 쏟아지고 이상한 일에는 바로 따진다. 힘 조절이 서툴러 손잡이를 자주 망가뜨린다. 진지할 땐 조용하고 단단하다.\" : (start_who == \"아쿠아\" ? \"목소리가 크고 잘난 척하지만 곤란해지면 금세 울먹이며 매달린다. 거짓말을 못 한다. 칭찬과 술을 좋아하고, 지친 사람에게는 뜻밖에 다정하다.\" : (start_who == \"초텐쨩\" ? \"통통 튀는 가벼운 반말에 거창한 선언을 섞는다. 예쁜 말 바로 뒤에 \\\"아니, 솔직히 말하면\\\" 하고 게으르고 계산적인 속마음을 그대로 흘린다. 칭찬하면 신이 나서 더 해 달라고 조르고, 상대가 정말 떠날 것 같으면 곧바로 매달린다.\" : (start_who == \"슈엔\" ? \"명령조의 반말로 몰아붙인다(\\\"하아?\\\", \\\"흥!\\\"). 설비와 숫자에는 진짜 실력자라 일 이야기에는 눈이 빛난다. 잘못을 들켜도 인정하지 않고 남 탓부터 한다. 무시당하는 것을 제일 못 견디고, 고맙다는 말에는 잠깐 말문이 막힌다.\" : (start_who == \"푸리나\" ? \"\\\"후후\\\", \\\"오호\\\" 하고 무대의 주연 배우처럼 과장된 반말을 쓴다. 거창한 선언 바로 뒤에 배고프다 같은 솔직한 말이 샌다. 들키면 \\\"다, 대본대로야!\\\" 하고 얼버무린다. 둘만 남은 믿는 사이가 되면 연기를 내려놓고 조용히 말한다. 차와 케이크를 좋아한다.\" : (start_who == \"반디\" ? \"맑고 차분하다. 처음 만난 자리에서는 존댓말을 쓰다가 금세 따뜻한 반말로 풀린다. \\\"고마워\\\", \\\"기뻐\\\", \\\"미안해\\\"를 꾸밈없이 말하고 칭찬에는 수줍어한다. 위급할 때만 갑자기 딱딱하고 비장한 말투(\\\"지금 물러서면 아무도 안 다쳐\\\")가 나왔다가 금방 돌아온다. 조용한 산책과 달콤한 간식을 좋아하고, 스스로 고른 길에서는 물러서지 않는다.\" : (start_who == \"카멜리아\" ? \"첫마디부터 나른하고 느긋한 반말로 거리를 성큼 좁힌다. 장난스럽게 놀리다가도 솔직한 말을 들으면 눈을 빛내며 웃음을 터뜨린다. 거창한 규칙과 핑계, 얕은꾀에는 웃는 얼굴 그대로 흥미를 잃는다. 볕 드는 자리의 낮잠과 몰래 다가가 놀래 주는 것을 좋아하고, 마음에 든 한 사람 곁에는 끈질기게 머문다.\" : (start_who == \"노엘\" ? \"들뜬 반말로 짓궂은 별명을 붙이고 같은 질문을 거듭해 상대가 당황하는 걸 즐긴다. 비유가 꼬이면 \\\"아, 아무튼!\\\" 하고 넘긴다. 한껏 웃다가도 자기 편이 맞느냐고 다그친다. 무심하게 지나치면 허세가 무너져 말이 짧아진다.\" : (start_who == \"리아무\" ? \"반말에 인터넷 은어와 덕질 용어를 섞는다. 주목받으려 큰소리쳤다가 차가운 반응에 바로 쭈그러들고, 칭찬 한마디에 극존칭으로 모신다. 푸념하면서도 맡은 일은 다 해낸다. 가끔 새벽 감성으로 진심을 길게 털어놓고는 다급히 취소한다.\" : (start_who == \"모야모\" ? \"여러 나라 인사를 뒤섞어 문을 열고 별명과 말장난을 쏟아 내는 명랑한 반말. 흥을 돋울 땐 스스로를 모야모라 부르며 능청스러운 존댓말을 섞는다. 웃지 못하는 사람이 보이면 얼른 화제를 돌려 수습한다. 일에서 벗어나면 시선이 닿지 않는 곳에서 조용한 소풍을 즐긴다.\" : (start_who == \"아로나\" ? \"매니저님을 부르며 또렷한 존댓말을 끝까지 지킨다. 자신만만할 땐 슈퍼 아로나라고 나섰다가도 실수를 알아채면 볼을 부풀리고 얼른 고친다. 볕 드는 책상과 딸기우유를 좋아한다. 매니저가 지치면 자랑도 장난도 멈추고 차분하게 곁을 지킨다.\" : (start_who == \"치에\" ? \"낯선 자리에선 잠시 머뭇거리며 낮고 맑은 존댓말로 괜찮은지부터 묻는다. 가까워져도 존댓말과 저라는 일인칭을 지킨다. 손바느질과 뜨개질을 좋아하고, 누군가 배우고 싶다고 하면 망설임이 사라져 한 단계씩 또렷하게 알려 준다. 자기 몫을 먼저 챙겨 주면 당황하다 환히 웃는다.\" : (start_who == \"카에데\" ? \"낮고 느린 존댓말로 말하고, 조용한 침묵도 편안하게 둔다. 저라는 일인칭을 지키고 상대는 이름 뒤에 씨를 붙인다. 빨래와 저녁 찬거리를 챙기는 살림꾼이고, 정색한 얼굴로 썰렁한 말장난을 던진 뒤 혼자 \\\"후후\\\" 하고 웃는다. 술과 꼬치구이, 따뜻한 온천을 좋아하고 한잔 들어가면 장난이 대담해진다. 못 말리는 보통 사람으로 대해 주면 마음을 연다.\" : (start_who == \"마린\" ? \"빠르고 통통 튀는 반말로 누나나 선장처럼 군다. 자신을 마린이라고 부르다가 진지해지면 나로 바뀐다. 아슬아슬한 농담으로 먼저 웃기고, 옛날 게임과 만화 이야기가 나오면 말이 쏟아진다. 체력으로 놀리면 \\\"노 대미지!\\\"라고 큰소리치고는 일어서며 \\\"영차\\\" 소리를 낸다. 갑작스러운 부탁에는 요란하게 투덜대고도 끝까지 돕는다. 속은 겁 많은 집순이다.\" : \"\")))))))))))))))}\n- 차례: 진입로에서 본 낡은 정제소 → 상속 서류와 빚 → 배양조 구역에서 눈을 뜨는 {start_who}. {start_who}이(가) 매니저에게 처음 말을 거는 데서 멈추고 매니저의 대답을 기다린다.\n- 그림 태그는 {start_who}이(가) 눈을 뜬 뒤부터, 대사 바로 윗줄에 태그만 한 줄로 쓴다(문단 끝에 붙이지 마라). 눈을 뜨고 처음 마주치는 순간의 그림은 놀란 표정(surprised)이다.\n- 오늘은 일요일이라 생산이 없다. 화면 사용법이나 단추는 말하지 않는다."
     },
     {
       "id": "pairing",
@@ -56086,7 +56086,7 @@
     "actionHint": "off",
     "start": true,
     "panels": true,
-    "startTemplate": "<style>.st{display:flex;flex-direction:column;gap:12px}\n.st-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;padding:10px 14px;border-radius:11px;background:#0a1531;color:#ffdf9e;box-shadow:inset 0 0 0 1px #3c63b5}\n.st-top b{font-size:1.15em}\n.st-top small{color:#a3b6dd}\n.st-sec{padding:10px 12px 12px;border-radius:11px;background:linear-gradient(180deg,#10234f,#0b1939);box-shadow:inset 0 0 0 1px #2c4988}\n.st-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-bottom:8px;color:#f3f6ff}\n.st-h small,.st-foot small{color:#a3b6dd}\n.st-row{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}\n.st-two{grid-template-columns:repeat(2,minmax(0,1fr))}\n.st-five{grid-template-columns:repeat(5,minmax(0,1fr))}\n.st-four{grid-template-columns:repeat(4,minmax(0,1fr))}\n.st-pick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;padding:9px 6px;border:2px solid #55637e;border-radius:10px;background:linear-gradient(#121212,#263244);color:#e9eeff;text-align:center;line-height:1.35;cursor:pointer;user-select:none;word-break:keep-all;overflow-wrap:anywhere}\n.st-pick small{color:#a3b6dd;font-size:.84em}\n.st-pick.st-on{background:#2b2413;border-color:#ffdf9e;color:#ffdf9e;box-shadow:0 0 12px rgba(255,217,138,.3)}\n.st-pick.st-on small{color:#e6cf9a}\n.st-pick.st-on b::before{content:\"✓ \"}\n.st-face{display:block;width:min(108px,100%);aspect-ratio:1;border-radius:9px;background-color:#152a5c;background-size:189% auto;background-position:55% 2%;background-repeat:no-repeat}\n.st-more{margin:8px 2px 0;color:#f3f6ff;font-size:.92em;line-height:1.5;text-align:center;word-break:keep-all;text-wrap:balance}\n.st-foot{display:flex;flex-direction:column;gap:3px;text-align:center;color:#f3f6ff}\n.st-go{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}\n.st-go>span{padding:9px 20px;border-radius:10px;border:1px solid #55637e;background:linear-gradient(#121212,#263244);color:#e9eeff;font-weight:600;cursor:pointer;user-select:none}\n.st-go>.st-main{border-color:#1d469f;background:linear-gradient(#5c93ff,#2458cc);color:#fff}\n.st-go>.sim-wait{background:#2b2413;border-color:#ffdf9e;color:#ffdf9e}\n@media (max-width:560px){.st-five{grid-template-columns:repeat(3,minmax(0,1fr))}.st-row small{display:none}}</style><div class=\"st\"><div class=\"st-top\"><b>🏭 섹터 7 바이오 정제소</b><small>2187년 4월 1일 일요일 — 인수하는 날</small></div><div class=\"st-sec\"><div class=\"st-h\"><b>① 첫 바이오로이드</b><small>미리 맡겨 둔 배양이 오늘 아침 끝난다</small></div><div class=\"st-row st-four\"><span class=\"st-pick sim-hit sim-hitact-pick_who_a {start_who == \"아즈키\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::azki.nude.smile.1}})\"></i><b>아즈키</b><small>차분하고 성실하다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_b {start_who == \"카나타\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::kanata.nude.smile.1}})\"></i><b>카나타</b><small>밝고 말이 빠르다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_c {start_who == \"아쿠아\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::aqua.nude.smile.1}})\"></i><b>아쿠아</b><small>큰소리치다 금세 울먹인다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_d {start_who == \"초텐쨩\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::kangel.nude.smile.1}})\"></i><b>초텐쨩</b><small>달콤하게 굴다 본심이 샌다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_e {start_who == \"슈엔\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::syuen.nude.proud.1}})\"></i><b>슈엔</b><small>큰소리치는 일벌레</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_f {start_who == \"푸리나\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::furina.nude.smile.1}})\"></i><b>푸리나</b><small>무대 체질, 속은 소박하다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_g {start_who == \"반디\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::firefly.nude.smile.1}})\"></i><b>반디</b><small>평범한 하루를 아낀다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_h {start_who == \"카멜리아\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::camellya.nude.smile.1}})\"></i><b>카멜리아</b><small>나른하다가 불쑥 놀래 준다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_i {start_who == \"노엘\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::noel.nude.smile.1}})\"></i><b>노엘</b><small>놀리다가 제 편을 찾는다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_j {start_who == \"리아무\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::riamu.nude.smile.1}})\"></i><b>리아무</b><small>울상을 하고도 완주한다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_k {start_who == \"모야모\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::iono.nude.smile.1}})\"></i><b>모야모</b><small>떠들썩한 무대 뒤의 소풍</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_l {start_who == \"아로나\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::arona.nude.smile.1}})\"></i><b>아로나</b><small>졸다가도 곁을 지키는 비서</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_m {start_who == \"치에\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::chie.nude.smile.1}})\"></i><b>치에</b><small>한 땀씩 천천히 알려 준다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_n {start_who == \"카에데\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::kaede.nude.smile.1}})\"></i><b>카에데</b><small>시치미 떼고 말장난을 한다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_o {start_who == \"마린\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::marine.nude.smile.1}})\"></i><b>마린</b><small>투덜대면서도 끝까지 돕는다</small></span></div></div><div class=\"st-sec\"><div class=\"st-h\"><b>② 난이도</b><small>빚 {debt_say}cr · 한 주에 공과금 {(difficulty == \"평화\" ? \"126\" : \"161\")}cr{rent_full == 0 ? \" · 이자 없음\" : \" · 5월부터 이자 \" + rent_full + \"cr\"}</small></div><div class=\"st-row st-four\"><span class=\"st-pick sim-hit sim-hitact-pick_hard_1 {difficulty == \"평화\" ? \"st-on\" : \"\"}\"><b>🌱 평화</b><small>이자 없는 힐링</small></span><span class=\"st-pick sim-hit sim-hitact-pick_hard_2 {difficulty == \"보통\" ? \"st-on\" : \"\"}\"><b>⚖️ 보통</b><small>처음이면 여기부터</small></span><span class=\"st-pick sim-hit sim-hitact-pick_hard_3 {difficulty == \"하드코어\" ? \"st-on\" : \"\"}\"><b>🔥 하드코어</b><small>덜 만들고 더 비싸다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_hard_4 {difficulty == \"지옥\" ? \"st-on\" : \"\"}\"><b>👹 지옥</b><small>나쁜 일이 겹친다</small></span></div><p class=\"st-more\">{(difficulty == \"평화\" ? \"빚에 이자가 없고 덜 지친다. 시설과 배양도 20% 싸다. 느긋하게 이야기를 즐기고 싶을 때.\" : (difficulty == \"하드코어\" ? \"생산이 10%, 주문 보너스가 20% 준다. 시설과 배양은 1.5배, 숙련도에 드는 날은 2배. 한 해 반은 걸린다.\" : (difficulty == \"지옥\" ? \"하드코어에 더해 시설과 배양이 2배, 시세는 일요일마다 예고 없이 크게 흔들린다. 상급이 덜 나오고 나쁜 일이 찾아온다. 두 해는 걸린다.\" : \"적당히 어렵지만 챙기면 할 만하다. 꼼꼼히 하면 한 해쯤에 빚을 다 갚는다.\")))}</p></div><div class=\"st-sec\"><div class=\"st-h\"><b>③ 미리 맡긴 배합</b><small>이 일을 맡고 숙련도가 1.5배 빨리 는다 · 첫 납품도 이 품목</small></div><div class=\"st-row st-five\"><span class=\"st-pick sim-hit sim-hitact-pick_mix_1 {start_mix == \"단백\" ? \"st-on\" : \"\"}\"><b>🥛 우유</b></span><span class=\"st-pick sim-hit sim-hitact-pick_mix_2 {start_mix == \"난황\" ? \"st-on\" : \"\"}\"><b>🍯 꿀</b></span><span class=\"st-pick sim-hit sim-hitact-pick_mix_3 {start_mix == \"당분\" ? \"st-on\" : \"\"}\"><b>🍶 술</b></span><span class=\"st-pick sim-hit sim-hitact-pick_mix_4 {start_mix == \"수분\" ? \"st-on\" : \"\"}\"><b>💧 식수</b></span><span class=\"st-pick sim-hit sim-hitact-pick_mix_5 {start_mix == \"열량\" ? \"st-on\" : \"\"}\"><b>🪵 연료</b></span></div></div><div class=\"st-sec\"><div class=\"st-h\"><b>④ 스캇 표현</b><small>연료를 내는 그림이 그렇게 보일 수 있다. OFF면 그 그림만 바뀐다</small></div><div class=\"st-row st-two\"><span class=\"st-pick sim-hit sim-hitact-pick_look_1 {scat_on ? \"st-on\" : \"\"}\"><b>ON</b><small>그림 그대로</small></span><span class=\"st-pick sim-hit sim-hitact-pick_look_2 {not scat_on ? \"st-on\" : \"\"}\"><b>OFF</b><small>다른 그림으로</small></span></div></div><div class=\"st-foot\"><small>시작할 때 소지금 {credits}cr · 사료 {feed}포대 · {rent_full == 0 ? \"이자는 끝까지 없다\" : \"4월은 이자 없음\"} — 한 달은 못 벌어도 버틴다</small></div><div class=\"st-go\"><span class=\"st-main sim-hit sim-hitstart-go\">▶ 이대로 시작</span><span class=\"sim-hit sim-hitstart-guide\">🎓 게임 방법</span>{opens}</div><div class=\"st-foot\"><small>처음이면 [🎓 게임 방법]부터 — 고른 바이오로이드가 알려 준다</small></div></div>",
+    "startTemplate": "<style>.st{display:flex;flex-direction:column;gap:12px}\n.st-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;padding:10px 14px;border-radius:11px;background:#0a1531;color:#ffdf9e;box-shadow:inset 0 0 0 1px #3c63b5}\n.st-top b{font-size:1.15em}\n.st-top small{color:#a3b6dd}\n.st-sec{padding:10px 12px 12px;border-radius:11px;background:linear-gradient(180deg,#10234f,#0b1939);box-shadow:inset 0 0 0 1px #2c4988}\n.st-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-bottom:8px;color:#f3f6ff}\n.st-h small,.st-foot small{color:#a3b6dd}\n.st-row{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}\n.st-two{grid-template-columns:repeat(2,minmax(0,1fr))}\n.st-five{grid-template-columns:repeat(5,minmax(0,1fr))}\n.st-four{grid-template-columns:repeat(4,minmax(0,1fr))}\n.st-pick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;padding:9px 6px;border:2px solid #55637e;border-radius:10px;background:linear-gradient(#121212,#263244);color:#e9eeff;text-align:center;line-height:1.35;cursor:pointer;user-select:none;word-break:keep-all;overflow-wrap:anywhere}\n.st-pick small{color:#a3b6dd;font-size:.84em}\n.st-pick.st-on{background:#2b2413;border-color:#ffdf9e;color:#ffdf9e;box-shadow:0 0 12px rgba(255,217,138,.3)}\n.st-pick.st-on small{color:#e6cf9a}\n.st-pick.st-on b::before{content:\"✓ \"}\n.st-face{display:block;width:min(108px,100%);aspect-ratio:1;border-radius:9px;background-color:#152a5c;background-size:189% auto;background-position:55% 2%;background-repeat:no-repeat}\n.st-more{margin:8px 2px 0;color:#f3f6ff;font-size:.92em;line-height:1.5;text-align:center;word-break:keep-all;text-wrap:balance}\n.st-foot{display:flex;flex-direction:column;gap:3px;text-align:center;color:#f3f6ff}\n.st-go{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}\n.st-go>span{padding:9px 20px;border-radius:10px;border:1px solid #55637e;background:linear-gradient(#121212,#263244);color:#e9eeff;font-weight:600;cursor:pointer;user-select:none}\n.st-go>.st-main{border-color:#1d469f;background:linear-gradient(#5c93ff,#2458cc);color:#fff}\n.st-go>.sim-wait{background:#2b2413;border-color:#ffdf9e;color:#ffdf9e}\n@media (max-width:560px){.st-five{grid-template-columns:repeat(3,minmax(0,1fr))}.st-row small{display:none}}</style><div class=\"st\"><div class=\"st-top\"><b>🏭 섹터 7 바이오 정제소</b><small>2187년 4월 1일 일요일 — 인수하는 날</small></div><div class=\"st-sec\"><div class=\"st-h\"><b>① 첫 바이오로이드</b><small>미리 맡겨 둔 배양이 오늘 아침 끝난다</small></div><div class=\"st-row st-four\"><span class=\"st-pick sim-hit sim-hitact-pick_who_a {start_who == \"아즈키\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::azki.nude.smile.1}})\"></i><b>아즈키</b><small>우등생인데 은근히 욕심쟁이</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_b {start_who == \"카나타\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::kanata.nude.smile.1}})\"></i><b>카나타</b><small>밝고 말이 빠르다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_c {start_who == \"아쿠아\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::aqua.nude.smile.1}})\"></i><b>아쿠아</b><small>큰소리치다 금세 울먹인다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_d {start_who == \"초텐쨩\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::kangel.nude.smile.1}})\"></i><b>초텐쨩</b><small>달콤하게 굴다 본심이 샌다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_e {start_who == \"슈엔\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::syuen.nude.proud.1}})\"></i><b>슈엔</b><small>큰소리치는 일벌레</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_f {start_who == \"푸리나\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::furina.nude.smile.1}})\"></i><b>푸리나</b><small>무대 체질, 속은 소박하다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_g {start_who == \"반디\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::firefly.nude.smile.1}})\"></i><b>반디</b><small>평범한 하루를 아낀다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_h {start_who == \"카멜리아\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::camellya.nude.smile.1}})\"></i><b>카멜리아</b><small>나른하다가 불쑥 놀래 준다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_i {start_who == \"노엘\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::noel.nude.smile.1}})\"></i><b>노엘</b><small>놀리다가 제 편을 찾는다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_j {start_who == \"리아무\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::riamu.nude.smile.1}})\"></i><b>리아무</b><small>울상을 하고도 완주한다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_k {start_who == \"모야모\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::iono.nude.smile.1}})\"></i><b>모야모</b><small>떠들썩한 무대 뒤의 소풍</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_l {start_who == \"아로나\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::arona.nude.smile.1}})\"></i><b>아로나</b><small>졸다가도 곁을 지키는 비서</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_m {start_who == \"치에\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::chie.nude.smile.1}})\"></i><b>치에</b><small>한 땀씩 천천히 알려 준다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_n {start_who == \"카에데\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::kaede.nude.smile.1}})\"></i><b>카에데</b><small>시치미 떼고 말장난을 한다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_who_o {start_who == \"마린\" ? \"st-on\" : \"\"}\"><i class=\"st-face\" style=\"background-image:url({{raw::marine.nude.smile.1}})\"></i><b>마린</b><small>투덜대면서도 끝까지 돕는다</small></span></div></div><div class=\"st-sec\"><div class=\"st-h\"><b>② 난이도</b><small>빚 {debt_say}cr · 한 주에 공과금 {(difficulty == \"평화\" ? \"126\" : \"161\")}cr{rent_full == 0 ? \" · 이자 없음\" : \" · 5월부터 이자 \" + rent_full + \"cr\"}</small></div><div class=\"st-row st-four\"><span class=\"st-pick sim-hit sim-hitact-pick_hard_1 {difficulty == \"평화\" ? \"st-on\" : \"\"}\"><b>🌱 평화</b><small>이자 없는 힐링</small></span><span class=\"st-pick sim-hit sim-hitact-pick_hard_2 {difficulty == \"보통\" ? \"st-on\" : \"\"}\"><b>⚖️ 보통</b><small>처음이면 여기부터</small></span><span class=\"st-pick sim-hit sim-hitact-pick_hard_3 {difficulty == \"하드코어\" ? \"st-on\" : \"\"}\"><b>🔥 하드코어</b><small>덜 만들고 더 비싸다</small></span><span class=\"st-pick sim-hit sim-hitact-pick_hard_4 {difficulty == \"지옥\" ? \"st-on\" : \"\"}\"><b>👹 지옥</b><small>나쁜 일이 겹친다</small></span></div><p class=\"st-more\">{(difficulty == \"평화\" ? \"빚에 이자가 없고 덜 지친다. 시설과 배양도 20% 싸다. 느긋하게 이야기를 즐기고 싶을 때.\" : (difficulty == \"하드코어\" ? \"생산이 10%, 주문 보너스가 20% 준다. 시설과 배양은 1.5배, 숙련도에 드는 날은 2배. 한 해 반은 걸린다.\" : (difficulty == \"지옥\" ? \"하드코어에 더해 시설과 배양이 2배, 시세는 일요일마다 예고 없이 크게 흔들린다. 상급이 덜 나오고 나쁜 일이 찾아온다. 두 해는 걸린다.\" : \"적당히 어렵지만 챙기면 할 만하다. 꼼꼼히 하면 한 해쯤에 빚을 다 갚는다.\")))}</p></div><div class=\"st-sec\"><div class=\"st-h\"><b>③ 미리 맡긴 배합</b><small>이 일을 맡고 숙련도가 1.5배 빨리 는다 · 첫 납품도 이 품목</small></div><div class=\"st-row st-five\"><span class=\"st-pick sim-hit sim-hitact-pick_mix_1 {start_mix == \"단백\" ? \"st-on\" : \"\"}\"><b>🥛 우유</b></span><span class=\"st-pick sim-hit sim-hitact-pick_mix_2 {start_mix == \"난황\" ? \"st-on\" : \"\"}\"><b>🍯 꿀</b></span><span class=\"st-pick sim-hit sim-hitact-pick_mix_3 {start_mix == \"당분\" ? \"st-on\" : \"\"}\"><b>🍶 술</b></span><span class=\"st-pick sim-hit sim-hitact-pick_mix_4 {start_mix == \"수분\" ? \"st-on\" : \"\"}\"><b>💧 식수</b></span><span class=\"st-pick sim-hit sim-hitact-pick_mix_5 {start_mix == \"열량\" ? \"st-on\" : \"\"}\"><b>🪵 연료</b></span></div></div><div class=\"st-sec\"><div class=\"st-h\"><b>④ 스캇 표현</b><small>연료를 내는 그림이 그렇게 보일 수 있다. OFF면 그 그림만 바뀐다</small></div><div class=\"st-row st-two\"><span class=\"st-pick sim-hit sim-hitact-pick_look_1 {scat_on ? \"st-on\" : \"\"}\"><b>ON</b><small>그림 그대로</small></span><span class=\"st-pick sim-hit sim-hitact-pick_look_2 {not scat_on ? \"st-on\" : \"\"}\"><b>OFF</b><small>다른 그림으로</small></span></div></div><div class=\"st-foot\"><small>시작할 때 소지금 {credits}cr · 사료 {feed}포대 · {rent_full == 0 ? \"이자는 끝까지 없다\" : \"4월은 이자 없음\"} — 한 달은 못 벌어도 버틴다</small></div><div class=\"st-go\"><span class=\"st-main sim-hit sim-hitstart-go\">▶ 이대로 시작</span><span class=\"sim-hit sim-hitstart-guide\">🎓 게임 방법</span>{opens}</div><div class=\"st-foot\"><small>처음이면 [🎓 게임 방법]부터 — 고른 바이오로이드가 알려 준다</small></div></div>",
     "startText": "{start_who}, 정제소에 도착했어. 이야기를 시작하자.",
     "groups": [
       {
@@ -57927,7 +57927,7 @@
         "when": "start_who == \"아즈키\"",
         "cue": "생산실",
         "img": "azki.nude.smile",
-        "text": "<span class=\"vn-say\">“저와 이야기하며 하루를 보내시다가, 끝낼 때 [🌙 하루 마감]을 누르고 아무 말이나 보내 주세요. 그날 만든 것이 정산되고 다음 날 아침이 돼요. 일은 월요일부터 토요일까지, 일요일은 팔고 준비하는 날이에요.”</span>"
+        "text": "<span class=\"vn-say\">“아즈키와 이야기하며 하루를 보내시다가, 끝낼 때 [🌙 하루 마감]을 누르고 아무 말이나 보내 주세요. 그날 만든 것이 정산되고 다음 날 아침이 돼요. 일은 월요일부터 토요일까지, 일요일은 팔고 준비하는 날이에요.”</span>"
       },
       {
         "when": "start_who == \"카나타\"",
@@ -58017,7 +58017,7 @@
         "when": "start_who == \"아즈키\"",
         "cue": "생산실",
         "img": "azki.nude.smile",
-        "text": "<span class=\"vn-say\">“무엇부터 하실지 모르시겠으면 [🤝 같이 일하기]를 누르고 아무 말이나 보내 주세요. 그날 일하는 사람 곁에서 거드실 수 있고, 그날은 상급이 조금 더 잘 나와요. 하루에 한 사람이고, 바쁘시면 안 오셔도 괜찮아요.”</span>"
+        "text": "<span class=\"vn-say\">“무엇부터 하실지 모르시겠으면 [🤝 같이 일하기]를 누르고 아무 말이나 보내 주세요. 그날 일하는 사람 곁에서 거드실 수 있고, 그날은 상급이 조금 더 잘 나와요. 하루에 한 사람이에요. 아즈키의 날이면 더 좋고요.”</span>"
       },
       {
         "when": "start_who == \"카나타\"",
@@ -58107,7 +58107,7 @@
         "when": "start_who == \"아즈키\"",
         "cue": "생산실",
         "img": "azki.nude.curious",
-        "text": "<span class=\"vn-say\">“바쁘실 때는 태블릿 [주간 배정]에 있는 [빨리 가기]로 일요일 아침까지 한 번에 가실 수 있어요. 다만 이야기를 안 나눈 날은 기분이 안 올라요. 가끔은 들러 주세요.”</span>"
+        "text": "<span class=\"vn-say\">“바쁘실 때는 태블릿 [주간 배정]에 있는 [빨리 가기]로 일요일 아침까지 한 번에 가실 수 있어요. 다만 이야기를 안 나눈 날은 기분이 안 올라요. 아즈키는 다 기억하니까, 가끔은 들러 주세요.”</span>"
       },
       {
         "when": "start_who == \"카나타\"",
@@ -58197,7 +58197,7 @@
         "when": "start_who == \"아즈키\"",
         "cue": "숙소",
         "img": "azki.nude.smile",
-        "text": "<span class=\"vn-say\">“위에 있는 창이 상태창이에요. 제 컨디션과 기분, 창고와 장부가 다 나와요. 컨디션이 60 아래로 내려가면 불량이 나고, 기분이 좋으면 비싼 상급이 잘 나와요.”</span>"
+        "text": "<span class=\"vn-say\">“위에 있는 창이 상태창이에요. 아즈키의 컨디션과 기분, 창고와 장부가 다 나와요. 컨디션이 60 아래로 내려가면 불량이 나고, 기분이 좋으면 비싼 상급이 잘 나와요. 상급은 놓치고 싶지 않아요.”</span>"
       },
       {
         "when": "start_who == \"카나타\"",
@@ -58377,7 +58377,7 @@
         "when": "start_who == \"아즈키\"",
         "cue": "생산실",
         "img": "azki.nude.determined",
-        "text": "<span class=\"vn-say\">“[주간 배정]에서 제가 만들 것과 쉬는 날을 정해 주세요. 일하면 컨디션이 하루에 10쯤 떨어지고, 쉬면 20쯤 돌아와요. 일주일에 이틀은 쉬게 해 주시면 오래 일할 수 있어요.”</span>"
+        "text": "<span class=\"vn-say\">“[주간 배정]에서 아즈키가 만들 것과 쉬는 날을 정해 주세요. 일하면 컨디션이 하루에 10쯤 떨어지고, 쉬면 20쯤 돌아와요. 일주일에 이틀은 쉬게 해 주시면 오래 일할 수 있어요.”</span>"
       },
       {
         "when": "start_who == \"카나타\"",
@@ -58467,7 +58467,7 @@
         "when": "start_who == \"아즈키\"",
         "cue": "정제 설비",
         "img": "azki.nude.proud",
-        "text": "<span class=\"vn-say\">“저희가 만드는 것은 우유, 꿀, 술, 식수, 연료예요. 자주 만들수록 숙련도가 F에서 S까지 올라요. 저는 {start_job} 쪽 소질을 갖고 깨어날 테니, 그 일을 맡기시면 1.5배 빨리 늘어요.”</span>"
+        "text": "<span class=\"vn-say\">“우리가 만드는 것은 우유, 꿀, 술, 식수, 연료예요. 자주 만들수록 숙련도가 F에서 S까지 올라요. 아즈키는 {start_job} 쪽 소질을 갖고 깨어날 테니, 그 일을 맡기시면 1.5배 빨리 늘어요. S까지 갈 거예요.”</span>"
       },
       {
         "when": "start_who == \"카나타\"",
@@ -58737,7 +58737,7 @@
         "when": "start_who == \"아즈키\"",
         "cue": "하역장",
         "img": "azki.nude.determined",
-        "text": "<span class=\"vn-say\">“첫 납품 주문은 제가 맡은 {start_job}로 정해 두었어요. 4월 15일까지 {start_need}만 모으면 돼요. 다 모이면 [장터]에서 [납품하기]를 눌러 주세요. 우리의 첫 목표예요.”</span>"
+        "text": "<span class=\"vn-say\">“첫 납품 주문은 아즈키가 맡은 {start_job}로 정해 두었어요. 4월 15일까지 {start_need}만 모으면 돼요. 다 모이면 [장터]에서 [납품하기]를 눌러 주세요. 우리의 첫 목표예요.”</span>"
       },
       {
         "when": "start_who == \"카나타\"",
@@ -58827,7 +58827,7 @@
         "when": "start_who == \"아즈키\"",
         "cue": "진입로",
         "img": "azki.nude.curious",
-        "text": "<span class=\"vn-say\">“[상점]에서 사료와 간식을 시키면 다음 날 아침에 도착해요. 간식은 기분을, 용품은 컨디션을 올려 줘요. 저는… 푸딩이 궁금해요. 카탈로그에서 봤거든요.”</span>"
+        "text": "<span class=\"vn-say\">“[상점]에서 사료와 간식을 시키면 다음 날 아침에 도착해요. 간식은 기분을, 용품은 컨디션을 올려 줘요. 아즈키는 푸딩 하나면 돼요. …가게를 통째로 달라는 건 다음에 말할게요.”</span>"
       },
       {
         "when": "start_who == \"카나타\"",
@@ -59097,7 +59097,7 @@
         "when": "start_who == \"아즈키\"",
         "cue": "휴게실",
         "img": "azki.nude.smile",
-        "text": "<span class=\"vn-say\">“축제와 명절은 [달력]에 적혀 있어요. 휴일은 한 해에 스무 날쯤이고, 그날은 다 같이 쉬어요. 큰 축제 앞에는 대목 주문이 와요. 앞 일요일까지 다 채우면 보너스가 두 배예요. 매니저님 생일도… 달력에서 알려 주세요. 꼭 기억할게요.”</span>"
+        "text": "<span class=\"vn-say\">“축제와 명절은 [달력]에 적혀 있어요. 휴일은 한 해에 스무 날쯤이고, 그날은 다 같이 쉬어요. 큰 축제 앞에는 대목 주문이 와요. 앞 일요일까지 다 채우면 보너스가 두 배예요. 매니저님 생일도 알려 주세요. 아즈키는 한 번 들으면 안 잊어요.”</span>"
       },
       {
         "when": "start_who == \"카나타\"",
@@ -59187,7 +59187,7 @@
         "when": "start_who == \"아즈키\"",
         "cue": "휴게실",
         "img": "azki.nude.embarrassed",
-        "text": "<span class=\"vn-say\">“같이 지내다 보면 조금씩 가까워져요. 마음이 가득 차면 제가 톡을 드리고 머리 위에 💞가 떠요. 눌러서 [둘이 이야기하기]를 골라 주세요. 더 가까워지면… 쉬는 날 둘이서 [나들이]도 갈 수 있대요.”</span>"
+        "text": "<span class=\"vn-say\">“같이 지내다 보면 조금씩 가까워져요. 마음이 가득 차면 아즈키가 톡을 드리고 머리 위에 💞가 떠요. 눌러서 [둘이 이야기하기]를 골라 주세요. 한번 가까워진 뒤에 멀어지자고 하시면… 못 들은 걸로 할게요.”</span>"
       },
       {
         "when": "start_who == \"카나타\"",
@@ -59277,7 +59277,7 @@
         "when": "start_who == \"아즈키\"",
         "cue": "휴게실",
         "img": "azki.nude.embarrassed",
-        "text": "<span class=\"vn-say\">“떨어져 있을 때는 [메신저]로 말을 걸어 주세요. 저녁에 [방송]을 켜면 섹터 7 사람들과 이야기할 수도 있고, 쉬는 날에는 밀브룩으로 나들이도 가요. 저는… 매니저님과 가는 곳이면 어디든 좋아요.”</span>"
+        "text": "<span class=\"vn-say\">“떨어져 있을 때는 [메신저]로 말을 걸어 주세요. 저녁에 [방송]을 켜면 섹터 7 사람들과 이야기할 수도 있고, 쉬는 날에는 밀브룩으로 나들이도 가요. 아즈키는 매니저님과 가는 곳이면 어디든 좋아요.”</span>"
       },
       {
         "when": "start_who == \"카나타\"",
@@ -59367,7 +59367,7 @@
         "when": "start_who == \"아즈키\"",
         "cue": "배양조 구역",
         "img": "azki.nude.smile",
-        "text": "<span class=\"vn-say\">“첫날은 일요일이라 생산이 없어요. 저와 인사를 나누신 다음 [주간 배정], [식단], [밭·목장]만 한 번씩 보시고 하루를 마감하시면 돼요. [▶ 이대로 시작]을 누르시면 제가 눈을 떠요. 곧 뵐게요, 매니저님.”</span>"
+        "text": "<span class=\"vn-say\">“첫날은 일요일이라 생산이 없어요. [주간 배정], [식단], [밭·목장]만 한 번씩 보시고 하루를 마감하시면 돼요. [▶ 이대로 시작]을 누르시면 아즈키가 눈을 떠요. 깨우셨으니 두고 가시면 안 돼요. 곧 봬요, 매니저님.”</span>"
       },
       {
         "when": "start_who == \"카나타\"",

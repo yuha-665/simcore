@@ -3860,6 +3860,52 @@
       "quiet": true
     },
     {
+      "id": "vy_who2",
+      "label": "여행 — 또 누구와",
+      "type": "enum",
+      "enum": [
+        "비움",
+        "아즈키",
+        "카나타",
+        "아쿠아",
+        "초텐쨩",
+        "슈엔",
+        "푸리나",
+        "반디",
+        "카멜리아",
+        "노엘",
+        "리아무",
+        "모야모",
+        "아로나",
+        "치에"
+      ],
+      "init": "비움",
+      "quiet": true
+    },
+    {
+      "id": "vy_who3",
+      "label": "여행 — 한 사람 더",
+      "type": "enum",
+      "enum": [
+        "비움",
+        "아즈키",
+        "카나타",
+        "아쿠아",
+        "초텐쨩",
+        "슈엔",
+        "푸리나",
+        "반디",
+        "카멜리아",
+        "노엘",
+        "리아무",
+        "모야모",
+        "아로나",
+        "치에"
+      ],
+      "init": "비움",
+      "quiet": true
+    },
+    {
       "id": "vy_to",
       "label": "여행 — 어디로",
       "type": "enum",
@@ -3903,6 +3949,31 @@
       "type": "text",
       "init": "",
       "maxLength": 80,
+      "quiet": true
+    },
+    {
+      "id": "vy_with2",
+      "label": "여행을 같이 간 둘째",
+      "type": "text",
+      "init": "",
+      "maxLength": 80,
+      "quiet": true
+    },
+    {
+      "id": "vy_with3",
+      "label": "여행을 같이 간 셋째",
+      "type": "text",
+      "init": "",
+      "maxLength": 80,
+      "quiet": true
+    },
+    {
+      "id": "vy_num",
+      "label": "여행에 데려간 식구 수",
+      "type": "int",
+      "init": 1,
+      "min": 0,
+      "max": 99,
       "quiet": true
     },
     {
@@ -16156,7 +16227,7 @@
     {
       "id": "a_now",
       "label": "아즈키 오늘 일",
-      "expr": "a_down > 0 ? \"쓰러져 쉼\" : (a_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\") and a_down == 0 and not a_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"아즈키\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_a == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_a == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"아즈키\" ? today_a + \" · 매니저와 같이\" : today_a))))))"
+      "expr": "a_down > 0 ? \"쓰러져 쉼\" : (a_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\" or vy_with2 == \"아즈키\" or vy_with3 == \"아즈키\") and a_down == 0 and not a_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"아즈키\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_a == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_a == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"아즈키\" ? today_a + \" · 매니저와 같이\" : today_a))))))"
     },
     {
       "id": "a_say",
@@ -16245,7 +16316,7 @@
     {
       "id": "b_now",
       "label": "카나타 오늘 일",
-      "expr": "b_down > 0 ? \"쓰러져 쉼\" : (b_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\") and b_down == 0 and not b_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"카나타\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_b == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_b == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"카나타\" ? today_b + \" · 매니저와 같이\" : today_b))))))"
+      "expr": "b_down > 0 ? \"쓰러져 쉼\" : (b_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\" or vy_with2 == \"카나타\" or vy_with3 == \"카나타\") and b_down == 0 and not b_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"카나타\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_b == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_b == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"카나타\" ? today_b + \" · 매니저와 같이\" : today_b))))))"
     },
     {
       "id": "b_say",
@@ -16334,7 +16405,7 @@
     {
       "id": "c_now",
       "label": "아쿠아 오늘 일",
-      "expr": "c_down > 0 ? \"쓰러져 쉼\" : (c_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\") and c_down == 0 and not c_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"아쿠아\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_c == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_c == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"아쿠아\" ? today_c + \" · 매니저와 같이\" : today_c))))))"
+      "expr": "c_down > 0 ? \"쓰러져 쉼\" : (c_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\" or vy_with2 == \"아쿠아\" or vy_with3 == \"아쿠아\") and c_down == 0 and not c_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"아쿠아\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_c == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_c == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"아쿠아\" ? today_c + \" · 매니저와 같이\" : today_c))))))"
     },
     {
       "id": "c_say",
@@ -16423,7 +16494,7 @@
     {
       "id": "d_now",
       "label": "초텐쨩 오늘 일",
-      "expr": "d_down > 0 ? \"쓰러져 쉼\" : (d_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\") and d_down == 0 and not d_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"초텐쨩\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_d == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_d == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"초텐쨩\" ? today_d + \" · 매니저와 같이\" : today_d))))))"
+      "expr": "d_down > 0 ? \"쓰러져 쉼\" : (d_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\" or vy_with2 == \"초텐쨩\" or vy_with3 == \"초텐쨩\") and d_down == 0 and not d_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"초텐쨩\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_d == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_d == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"초텐쨩\" ? today_d + \" · 매니저와 같이\" : today_d))))))"
     },
     {
       "id": "d_say",
@@ -16512,7 +16583,7 @@
     {
       "id": "e_now",
       "label": "슈엔 오늘 일",
-      "expr": "e_down > 0 ? \"쓰러져 쉼\" : (e_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\") and e_down == 0 and not e_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"슈엔\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_e == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_e == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"슈엔\" ? today_e + \" · 매니저와 같이\" : today_e))))))"
+      "expr": "e_down > 0 ? \"쓰러져 쉼\" : (e_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\" or vy_with2 == \"슈엔\" or vy_with3 == \"슈엔\") and e_down == 0 and not e_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"슈엔\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_e == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_e == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"슈엔\" ? today_e + \" · 매니저와 같이\" : today_e))))))"
     },
     {
       "id": "e_say",
@@ -16601,7 +16672,7 @@
     {
       "id": "f_now",
       "label": "푸리나 오늘 일",
-      "expr": "f_down > 0 ? \"쓰러져 쉼\" : (f_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\") and f_down == 0 and not f_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"푸리나\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_f == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_f == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"푸리나\" ? today_f + \" · 매니저와 같이\" : today_f))))))"
+      "expr": "f_down > 0 ? \"쓰러져 쉼\" : (f_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\" or vy_with2 == \"푸리나\" or vy_with3 == \"푸리나\") and f_down == 0 and not f_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"푸리나\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_f == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_f == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"푸리나\" ? today_f + \" · 매니저와 같이\" : today_f))))))"
     },
     {
       "id": "f_say",
@@ -16690,7 +16761,7 @@
     {
       "id": "g_now",
       "label": "반디 오늘 일",
-      "expr": "g_down > 0 ? \"쓰러져 쉼\" : (g_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\") and g_down == 0 and not g_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"반디\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_g == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_g == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"반디\" ? today_g + \" · 매니저와 같이\" : today_g))))))"
+      "expr": "g_down > 0 ? \"쓰러져 쉼\" : (g_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\" or vy_with2 == \"반디\" or vy_with3 == \"반디\") and g_down == 0 and not g_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"반디\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_g == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_g == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"반디\" ? today_g + \" · 매니저와 같이\" : today_g))))))"
     },
     {
       "id": "g_say",
@@ -16779,7 +16850,7 @@
     {
       "id": "h_now",
       "label": "카멜리아 오늘 일",
-      "expr": "h_down > 0 ? \"쓰러져 쉼\" : (h_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\") and h_down == 0 and not h_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"카멜리아\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_h == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_h == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"카멜리아\" ? today_h + \" · 매니저와 같이\" : today_h))))))"
+      "expr": "h_down > 0 ? \"쓰러져 쉼\" : (h_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\" or vy_with2 == \"카멜리아\" or vy_with3 == \"카멜리아\") and h_down == 0 and not h_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"카멜리아\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_h == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_h == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"카멜리아\" ? today_h + \" · 매니저와 같이\" : today_h))))))"
     },
     {
       "id": "h_say",
@@ -16868,7 +16939,7 @@
     {
       "id": "i_now",
       "label": "노엘 오늘 일",
-      "expr": "i_down > 0 ? \"쓰러져 쉼\" : (i_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\") and i_down == 0 and not i_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"노엘\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_i == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_i == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"노엘\" ? today_i + \" · 매니저와 같이\" : today_i))))))"
+      "expr": "i_down > 0 ? \"쓰러져 쉼\" : (i_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\" or vy_with2 == \"노엘\" or vy_with3 == \"노엘\") and i_down == 0 and not i_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"노엘\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_i == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_i == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"노엘\" ? today_i + \" · 매니저와 같이\" : today_i))))))"
     },
     {
       "id": "i_say",
@@ -16957,7 +17028,7 @@
     {
       "id": "j_now",
       "label": "리아무 오늘 일",
-      "expr": "j_down > 0 ? \"쓰러져 쉼\" : (j_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\") and j_down == 0 and not j_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"리아무\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_j == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_j == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"리아무\" ? today_j + \" · 매니저와 같이\" : today_j))))))"
+      "expr": "j_down > 0 ? \"쓰러져 쉼\" : (j_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\" or vy_with2 == \"리아무\" or vy_with3 == \"리아무\") and j_down == 0 and not j_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"리아무\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_j == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_j == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"리아무\" ? today_j + \" · 매니저와 같이\" : today_j))))))"
     },
     {
       "id": "j_say",
@@ -17046,7 +17117,7 @@
     {
       "id": "k_now",
       "label": "모야모 오늘 일",
-      "expr": "k_down > 0 ? \"쓰러져 쉼\" : (k_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\") and k_down == 0 and not k_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"모야모\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_k == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_k == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"모야모\" ? today_k + \" · 매니저와 같이\" : today_k))))))"
+      "expr": "k_down > 0 ? \"쓰러져 쉼\" : (k_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\" or vy_with2 == \"모야모\" or vy_with3 == \"모야모\") and k_down == 0 and not k_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"모야모\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_k == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_k == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"모야모\" ? today_k + \" · 매니저와 같이\" : today_k))))))"
     },
     {
       "id": "k_say",
@@ -17135,7 +17206,7 @@
     {
       "id": "l_now",
       "label": "아로나 오늘 일",
-      "expr": "l_down > 0 ? \"쓰러져 쉼\" : (l_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\") and l_down == 0 and not l_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"아로나\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_l == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_l == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"아로나\" ? today_l + \" · 매니저와 같이\" : today_l))))))"
+      "expr": "l_down > 0 ? \"쓰러져 쉼\" : (l_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\" or vy_with2 == \"아로나\" or vy_with3 == \"아로나\") and l_down == 0 and not l_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"아로나\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_l == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_l == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"아로나\" ? today_l + \" · 매니저와 같이\" : today_l))))))"
     },
     {
       "id": "l_say",
@@ -17224,7 +17295,7 @@
     {
       "id": "m_now",
       "label": "치에 오늘 일",
-      "expr": "m_down > 0 ? \"쓰러져 쉼\" : (m_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\") and m_down == 0 and not m_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"치에\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_m == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_m == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"치에\" ? today_m + \" · 매니저와 같이\" : today_m))))))"
+      "expr": "m_down > 0 ? \"쓰러져 쉼\" : (m_tank ? \"탱크에서 재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\" or vy_with2 == \"치에\" or vy_with3 == \"치에\") and m_down == 0 and not m_tank) ? (vy_on != \"\" ? \"여행 중 — \" : \"여행을 다녀옴 — \") + vy_day : (date_day == \"치에\" ? \"데이트 — \" + date_spot : (fest ? \"축제\" : today_m == \"\" ? \"정산날\" : holiday ? \"휴일 · \" + (trip_go ? trip + \" 나들이\" : \"다 같이 쉼\") : (today_m == \"휴식\" and trip_go ? \"휴식 · \" + trip + \" 나들이\" : (pair_day == \"치에\" ? today_m + \" · 매니저와 같이\" : today_m))))))"
     },
     {
       "id": "m_say",
@@ -17535,7 +17606,7 @@
     {
       "id": "vow_why",
       "label": "반지를 못 건네는 까닭",
-      "expr": "(vow_on != \"\" ? \"오늘은 이미 서약했다\" : (vow_who == \"비움\" ? \"누구에게 건넬지 고른다\" : (vow_block != \"\" ? vow_block : (it_ring <= 0 ? (way_ring > 0 ? (snow_late ? \"반지가 오는 중이다 — 눈에 막힌 길이 열리면 온다\" : \"반지가 오는 중이다 — 내일 아침에 온다\") : \"반지가 없다 — 먼저 서약 반지를 맞춘다\") : (cast_on ? \"방송 중이다\" : (bond_ask != \"\" ? \"다음 입력은 \" + bond_ask + \"의 이야기다\" : (date_on != \"\" and date_on != vow_who ? \"다른 사람과 데이트 중이다\" : (vy_on != \"\" and vy_with != \"다 같이\" and vy_with != vow_who ? \"다른 사람과 여행 중이다\" : (night_on != \"\" and night_on != vow_who ? \"방에 다른 사람이 와 있다\" : (pair_on != \"\" and pair_on != vow_who ? \"다른 사람과 일하는 중이다\" : (party_pic != \"\" and location == \"휴게실\" ? \"파티 중이다\" : \"\")))))))))))"
+      "expr": "(vow_on != \"\" ? \"오늘은 이미 서약했다\" : (vow_who == \"비움\" ? \"누구에게 건넬지 고른다\" : (vow_block != \"\" ? vow_block : (it_ring <= 0 ? (way_ring > 0 ? (snow_late ? \"반지가 오는 중이다 — 눈에 막힌 길이 열리면 온다\" : \"반지가 오는 중이다 — 내일 아침에 온다\") : \"반지가 없다 — 먼저 서약 반지를 맞춘다\") : (cast_on ? \"방송 중이다\" : (bond_ask != \"\" ? \"다음 입력은 \" + bond_ask + \"의 이야기다\" : (date_on != \"\" and date_on != vow_who ? \"다른 사람과 데이트 중이다\" : (vy_on != \"\" and not (vy_with == \"다 같이\" or vy_with == vow_who or vy_with2 == vow_who or vy_with3 == vow_who) ? \"다른 사람과 여행 중이다\" : (night_on != \"\" and night_on != vow_who ? \"방에 다른 사람이 와 있다\" : (pair_on != \"\" and pair_on != vow_who ? \"다른 사람과 일하는 중이다\" : (party_pic != \"\" and location == \"휴게실\" ? \"파티 중이다\" : \"\")))))))))))"
     },
     {
       "id": "duel_an",
@@ -17754,17 +17825,17 @@
     {
       "id": "pair_n",
       "label": "오늘 일하는 사람 수",
-      "expr": "((a_in and a_down == 0 and not a_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\") and a_down == 0 and not a_tank) and today_a != \"\" and today_a != \"휴식\") ? 1 : 0) + ((b_in and b_down == 0 and not b_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\") and b_down == 0 and not b_tank) and today_b != \"\" and today_b != \"휴식\") ? 1 : 0) + ((c_in and c_down == 0 and not c_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\") and c_down == 0 and not c_tank) and today_c != \"\" and today_c != \"휴식\") ? 1 : 0) + ((d_in and d_down == 0 and not d_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\") and d_down == 0 and not d_tank) and today_d != \"\" and today_d != \"휴식\") ? 1 : 0) + ((e_in and e_down == 0 and not e_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\") and e_down == 0 and not e_tank) and today_e != \"\" and today_e != \"휴식\") ? 1 : 0) + ((f_in and f_down == 0 and not f_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\") and f_down == 0 and not f_tank) and today_f != \"\" and today_f != \"휴식\") ? 1 : 0) + ((g_in and g_down == 0 and not g_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\") and g_down == 0 and not g_tank) and today_g != \"\" and today_g != \"휴식\") ? 1 : 0) + ((h_in and h_down == 0 and not h_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\") and h_down == 0 and not h_tank) and today_h != \"\" and today_h != \"휴식\") ? 1 : 0) + ((i_in and i_down == 0 and not i_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\") and i_down == 0 and not i_tank) and today_i != \"\" and today_i != \"휴식\") ? 1 : 0) + ((j_in and j_down == 0 and not j_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\") and j_down == 0 and not j_tank) and today_j != \"\" and today_j != \"휴식\") ? 1 : 0) + ((k_in and k_down == 0 and not k_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\") and k_down == 0 and not k_tank) and today_k != \"\" and today_k != \"휴식\") ? 1 : 0) + ((l_in and l_down == 0 and not l_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\") and l_down == 0 and not l_tank) and today_l != \"\" and today_l != \"휴식\") ? 1 : 0) + ((m_in and m_down == 0 and not m_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\") and m_down == 0 and not m_tank) and today_m != \"\" and today_m != \"휴식\") ? 1 : 0)"
+      "expr": "((a_in and a_down == 0 and not a_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\" or vy_with2 == \"아즈키\" or vy_with3 == \"아즈키\") and a_down == 0 and not a_tank) and today_a != \"\" and today_a != \"휴식\") ? 1 : 0) + ((b_in and b_down == 0 and not b_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\" or vy_with2 == \"카나타\" or vy_with3 == \"카나타\") and b_down == 0 and not b_tank) and today_b != \"\" and today_b != \"휴식\") ? 1 : 0) + ((c_in and c_down == 0 and not c_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\" or vy_with2 == \"아쿠아\" or vy_with3 == \"아쿠아\") and c_down == 0 and not c_tank) and today_c != \"\" and today_c != \"휴식\") ? 1 : 0) + ((d_in and d_down == 0 and not d_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\" or vy_with2 == \"초텐쨩\" or vy_with3 == \"초텐쨩\") and d_down == 0 and not d_tank) and today_d != \"\" and today_d != \"휴식\") ? 1 : 0) + ((e_in and e_down == 0 and not e_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\" or vy_with2 == \"슈엔\" or vy_with3 == \"슈엔\") and e_down == 0 and not e_tank) and today_e != \"\" and today_e != \"휴식\") ? 1 : 0) + ((f_in and f_down == 0 and not f_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\" or vy_with2 == \"푸리나\" or vy_with3 == \"푸리나\") and f_down == 0 and not f_tank) and today_f != \"\" and today_f != \"휴식\") ? 1 : 0) + ((g_in and g_down == 0 and not g_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\" or vy_with2 == \"반디\" or vy_with3 == \"반디\") and g_down == 0 and not g_tank) and today_g != \"\" and today_g != \"휴식\") ? 1 : 0) + ((h_in and h_down == 0 and not h_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\" or vy_with2 == \"카멜리아\" or vy_with3 == \"카멜리아\") and h_down == 0 and not h_tank) and today_h != \"\" and today_h != \"휴식\") ? 1 : 0) + ((i_in and i_down == 0 and not i_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\" or vy_with2 == \"노엘\" or vy_with3 == \"노엘\") and i_down == 0 and not i_tank) and today_i != \"\" and today_i != \"휴식\") ? 1 : 0) + ((j_in and j_down == 0 and not j_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\" or vy_with2 == \"리아무\" or vy_with3 == \"리아무\") and j_down == 0 and not j_tank) and today_j != \"\" and today_j != \"휴식\") ? 1 : 0) + ((k_in and k_down == 0 and not k_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\" or vy_with2 == \"모야모\" or vy_with3 == \"모야모\") and k_down == 0 and not k_tank) and today_k != \"\" and today_k != \"휴식\") ? 1 : 0) + ((l_in and l_down == 0 and not l_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\" or vy_with2 == \"아로나\" or vy_with3 == \"아로나\") and l_down == 0 and not l_tank) and today_l != \"\" and today_l != \"휴식\") ? 1 : 0) + ((m_in and m_down == 0 and not m_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\" or vy_with2 == \"치에\" or vy_with3 == \"치에\") and m_down == 0 and not m_tank) and today_m != \"\" and today_m != \"휴식\") ? 1 : 0)"
     },
     {
       "id": "pair_top",
       "label": "이야기 못 한 날 — 가장 긴 것",
-      "expr": "max(0, ((a_in and a_down == 0 and not a_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\") and a_down == 0 and not a_tank) and today_a != \"\" and today_a != \"휴식\") ? a_lone + 1 : 0), ((b_in and b_down == 0 and not b_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\") and b_down == 0 and not b_tank) and today_b != \"\" and today_b != \"휴식\") ? b_lone + 1 : 0), ((c_in and c_down == 0 and not c_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\") and c_down == 0 and not c_tank) and today_c != \"\" and today_c != \"휴식\") ? c_lone + 1 : 0), ((d_in and d_down == 0 and not d_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\") and d_down == 0 and not d_tank) and today_d != \"\" and today_d != \"휴식\") ? d_lone + 1 : 0), ((e_in and e_down == 0 and not e_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\") and e_down == 0 and not e_tank) and today_e != \"\" and today_e != \"휴식\") ? e_lone + 1 : 0), ((f_in and f_down == 0 and not f_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\") and f_down == 0 and not f_tank) and today_f != \"\" and today_f != \"휴식\") ? f_lone + 1 : 0), ((g_in and g_down == 0 and not g_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\") and g_down == 0 and not g_tank) and today_g != \"\" and today_g != \"휴식\") ? g_lone + 1 : 0), ((h_in and h_down == 0 and not h_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\") and h_down == 0 and not h_tank) and today_h != \"\" and today_h != \"휴식\") ? h_lone + 1 : 0), ((i_in and i_down == 0 and not i_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\") and i_down == 0 and not i_tank) and today_i != \"\" and today_i != \"휴식\") ? i_lone + 1 : 0), ((j_in and j_down == 0 and not j_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\") and j_down == 0 and not j_tank) and today_j != \"\" and today_j != \"휴식\") ? j_lone + 1 : 0), ((k_in and k_down == 0 and not k_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\") and k_down == 0 and not k_tank) and today_k != \"\" and today_k != \"휴식\") ? k_lone + 1 : 0), ((l_in and l_down == 0 and not l_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\") and l_down == 0 and not l_tank) and today_l != \"\" and today_l != \"휴식\") ? l_lone + 1 : 0), ((m_in and m_down == 0 and not m_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\") and m_down == 0 and not m_tank) and today_m != \"\" and today_m != \"휴식\") ? m_lone + 1 : 0))"
+      "expr": "max(0, ((a_in and a_down == 0 and not a_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\" or vy_with2 == \"아즈키\" or vy_with3 == \"아즈키\") and a_down == 0 and not a_tank) and today_a != \"\" and today_a != \"휴식\") ? a_lone + 1 : 0), ((b_in and b_down == 0 and not b_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\" or vy_with2 == \"카나타\" or vy_with3 == \"카나타\") and b_down == 0 and not b_tank) and today_b != \"\" and today_b != \"휴식\") ? b_lone + 1 : 0), ((c_in and c_down == 0 and not c_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\" or vy_with2 == \"아쿠아\" or vy_with3 == \"아쿠아\") and c_down == 0 and not c_tank) and today_c != \"\" and today_c != \"휴식\") ? c_lone + 1 : 0), ((d_in and d_down == 0 and not d_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\" or vy_with2 == \"초텐쨩\" or vy_with3 == \"초텐쨩\") and d_down == 0 and not d_tank) and today_d != \"\" and today_d != \"휴식\") ? d_lone + 1 : 0), ((e_in and e_down == 0 and not e_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\" or vy_with2 == \"슈엔\" or vy_with3 == \"슈엔\") and e_down == 0 and not e_tank) and today_e != \"\" and today_e != \"휴식\") ? e_lone + 1 : 0), ((f_in and f_down == 0 and not f_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\" or vy_with2 == \"푸리나\" or vy_with3 == \"푸리나\") and f_down == 0 and not f_tank) and today_f != \"\" and today_f != \"휴식\") ? f_lone + 1 : 0), ((g_in and g_down == 0 and not g_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\" or vy_with2 == \"반디\" or vy_with3 == \"반디\") and g_down == 0 and not g_tank) and today_g != \"\" and today_g != \"휴식\") ? g_lone + 1 : 0), ((h_in and h_down == 0 and not h_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\" or vy_with2 == \"카멜리아\" or vy_with3 == \"카멜리아\") and h_down == 0 and not h_tank) and today_h != \"\" and today_h != \"휴식\") ? h_lone + 1 : 0), ((i_in and i_down == 0 and not i_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\" or vy_with2 == \"노엘\" or vy_with3 == \"노엘\") and i_down == 0 and not i_tank) and today_i != \"\" and today_i != \"휴식\") ? i_lone + 1 : 0), ((j_in and j_down == 0 and not j_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\" or vy_with2 == \"리아무\" or vy_with3 == \"리아무\") and j_down == 0 and not j_tank) and today_j != \"\" and today_j != \"휴식\") ? j_lone + 1 : 0), ((k_in and k_down == 0 and not k_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\" or vy_with2 == \"모야모\" or vy_with3 == \"모야모\") and k_down == 0 and not k_tank) and today_k != \"\" and today_k != \"휴식\") ? k_lone + 1 : 0), ((l_in and l_down == 0 and not l_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\" or vy_with2 == \"아로나\" or vy_with3 == \"아로나\") and l_down == 0 and not l_tank) and today_l != \"\" and today_l != \"휴식\") ? l_lone + 1 : 0), ((m_in and m_down == 0 and not m_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\" or vy_with2 == \"치에\" or vy_with3 == \"치에\") and m_down == 0 and not m_tank) and today_m != \"\" and today_m != \"휴식\") ? m_lone + 1 : 0))"
     },
     {
       "id": "pair_to",
       "label": "오늘 같이 일할 사람",
-      "expr": "(pair_who == \"아즈키\" and (a_in and a_down == 0 and not a_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\") and a_down == 0 and not a_tank) and today_a != \"\" and today_a != \"휴식\") ? \"아즈키\" : (pair_who == \"카나타\" and (b_in and b_down == 0 and not b_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\") and b_down == 0 and not b_tank) and today_b != \"\" and today_b != \"휴식\") ? \"카나타\" : (pair_who == \"아쿠아\" and (c_in and c_down == 0 and not c_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\") and c_down == 0 and not c_tank) and today_c != \"\" and today_c != \"휴식\") ? \"아쿠아\" : (pair_who == \"초텐쨩\" and (d_in and d_down == 0 and not d_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\") and d_down == 0 and not d_tank) and today_d != \"\" and today_d != \"휴식\") ? \"초텐쨩\" : (pair_who == \"슈엔\" and (e_in and e_down == 0 and not e_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\") and e_down == 0 and not e_tank) and today_e != \"\" and today_e != \"휴식\") ? \"슈엔\" : (pair_who == \"푸리나\" and (f_in and f_down == 0 and not f_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\") and f_down == 0 and not f_tank) and today_f != \"\" and today_f != \"휴식\") ? \"푸리나\" : (pair_who == \"반디\" and (g_in and g_down == 0 and not g_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\") and g_down == 0 and not g_tank) and today_g != \"\" and today_g != \"휴식\") ? \"반디\" : (pair_who == \"카멜리아\" and (h_in and h_down == 0 and not h_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\") and h_down == 0 and not h_tank) and today_h != \"\" and today_h != \"휴식\") ? \"카멜리아\" : (pair_who == \"노엘\" and (i_in and i_down == 0 and not i_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\") and i_down == 0 and not i_tank) and today_i != \"\" and today_i != \"휴식\") ? \"노엘\" : (pair_who == \"리아무\" and (j_in and j_down == 0 and not j_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\") and j_down == 0 and not j_tank) and today_j != \"\" and today_j != \"휴식\") ? \"리아무\" : (pair_who == \"모야모\" and (k_in and k_down == 0 and not k_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\") and k_down == 0 and not k_tank) and today_k != \"\" and today_k != \"휴식\") ? \"모야모\" : (pair_who == \"아로나\" and (l_in and l_down == 0 and not l_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\") and l_down == 0 and not l_tank) and today_l != \"\" and today_l != \"휴식\") ? \"아로나\" : (pair_who == \"치에\" and (m_in and m_down == 0 and not m_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\") and m_down == 0 and not m_tank) and today_m != \"\" and today_m != \"휴식\") ? \"치에\" : ((a_in and a_down == 0 and not a_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\") and a_down == 0 and not a_tank) and today_a != \"\" and today_a != \"휴식\") and a_lone + 1 == pair_top ? \"아즈키\" : ((b_in and b_down == 0 and not b_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\") and b_down == 0 and not b_tank) and today_b != \"\" and today_b != \"휴식\") and b_lone + 1 == pair_top ? \"카나타\" : ((c_in and c_down == 0 and not c_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\") and c_down == 0 and not c_tank) and today_c != \"\" and today_c != \"휴식\") and c_lone + 1 == pair_top ? \"아쿠아\" : ((d_in and d_down == 0 and not d_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\") and d_down == 0 and not d_tank) and today_d != \"\" and today_d != \"휴식\") and d_lone + 1 == pair_top ? \"초텐쨩\" : ((e_in and e_down == 0 and not e_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\") and e_down == 0 and not e_tank) and today_e != \"\" and today_e != \"휴식\") and e_lone + 1 == pair_top ? \"슈엔\" : ((f_in and f_down == 0 and not f_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\") and f_down == 0 and not f_tank) and today_f != \"\" and today_f != \"휴식\") and f_lone + 1 == pair_top ? \"푸리나\" : ((g_in and g_down == 0 and not g_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\") and g_down == 0 and not g_tank) and today_g != \"\" and today_g != \"휴식\") and g_lone + 1 == pair_top ? \"반디\" : ((h_in and h_down == 0 and not h_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\") and h_down == 0 and not h_tank) and today_h != \"\" and today_h != \"휴식\") and h_lone + 1 == pair_top ? \"카멜리아\" : ((i_in and i_down == 0 and not i_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\") and i_down == 0 and not i_tank) and today_i != \"\" and today_i != \"휴식\") and i_lone + 1 == pair_top ? \"노엘\" : ((j_in and j_down == 0 and not j_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\") and j_down == 0 and not j_tank) and today_j != \"\" and today_j != \"휴식\") and j_lone + 1 == pair_top ? \"리아무\" : ((k_in and k_down == 0 and not k_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\") and k_down == 0 and not k_tank) and today_k != \"\" and today_k != \"휴식\") and k_lone + 1 == pair_top ? \"모야모\" : ((l_in and l_down == 0 and not l_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\") and l_down == 0 and not l_tank) and today_l != \"\" and today_l != \"휴식\") and l_lone + 1 == pair_top ? \"아로나\" : ((m_in and m_down == 0 and not m_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\") and m_down == 0 and not m_tank) and today_m != \"\" and today_m != \"휴식\") and m_lone + 1 == pair_top ? \"치에\" : \"\"))))))))))))))))))))))))))"
+      "expr": "(pair_who == \"아즈키\" and (a_in and a_down == 0 and not a_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\" or vy_with2 == \"아즈키\" or vy_with3 == \"아즈키\") and a_down == 0 and not a_tank) and today_a != \"\" and today_a != \"휴식\") ? \"아즈키\" : (pair_who == \"카나타\" and (b_in and b_down == 0 and not b_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\" or vy_with2 == \"카나타\" or vy_with3 == \"카나타\") and b_down == 0 and not b_tank) and today_b != \"\" and today_b != \"휴식\") ? \"카나타\" : (pair_who == \"아쿠아\" and (c_in and c_down == 0 and not c_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\" or vy_with2 == \"아쿠아\" or vy_with3 == \"아쿠아\") and c_down == 0 and not c_tank) and today_c != \"\" and today_c != \"휴식\") ? \"아쿠아\" : (pair_who == \"초텐쨩\" and (d_in and d_down == 0 and not d_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\" or vy_with2 == \"초텐쨩\" or vy_with3 == \"초텐쨩\") and d_down == 0 and not d_tank) and today_d != \"\" and today_d != \"휴식\") ? \"초텐쨩\" : (pair_who == \"슈엔\" and (e_in and e_down == 0 and not e_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\" or vy_with2 == \"슈엔\" or vy_with3 == \"슈엔\") and e_down == 0 and not e_tank) and today_e != \"\" and today_e != \"휴식\") ? \"슈엔\" : (pair_who == \"푸리나\" and (f_in and f_down == 0 and not f_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\" or vy_with2 == \"푸리나\" or vy_with3 == \"푸리나\") and f_down == 0 and not f_tank) and today_f != \"\" and today_f != \"휴식\") ? \"푸리나\" : (pair_who == \"반디\" and (g_in and g_down == 0 and not g_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\" or vy_with2 == \"반디\" or vy_with3 == \"반디\") and g_down == 0 and not g_tank) and today_g != \"\" and today_g != \"휴식\") ? \"반디\" : (pair_who == \"카멜리아\" and (h_in and h_down == 0 and not h_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\" or vy_with2 == \"카멜리아\" or vy_with3 == \"카멜리아\") and h_down == 0 and not h_tank) and today_h != \"\" and today_h != \"휴식\") ? \"카멜리아\" : (pair_who == \"노엘\" and (i_in and i_down == 0 and not i_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\" or vy_with2 == \"노엘\" or vy_with3 == \"노엘\") and i_down == 0 and not i_tank) and today_i != \"\" and today_i != \"휴식\") ? \"노엘\" : (pair_who == \"리아무\" and (j_in and j_down == 0 and not j_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\" or vy_with2 == \"리아무\" or vy_with3 == \"리아무\") and j_down == 0 and not j_tank) and today_j != \"\" and today_j != \"휴식\") ? \"리아무\" : (pair_who == \"모야모\" and (k_in and k_down == 0 and not k_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\" or vy_with2 == \"모야모\" or vy_with3 == \"모야모\") and k_down == 0 and not k_tank) and today_k != \"\" and today_k != \"휴식\") ? \"모야모\" : (pair_who == \"아로나\" and (l_in and l_down == 0 and not l_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\" or vy_with2 == \"아로나\" or vy_with3 == \"아로나\") and l_down == 0 and not l_tank) and today_l != \"\" and today_l != \"휴식\") ? \"아로나\" : (pair_who == \"치에\" and (m_in and m_down == 0 and not m_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\" or vy_with2 == \"치에\" or vy_with3 == \"치에\") and m_down == 0 and not m_tank) and today_m != \"\" and today_m != \"휴식\") ? \"치에\" : ((a_in and a_down == 0 and not a_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\" or vy_with2 == \"아즈키\" or vy_with3 == \"아즈키\") and a_down == 0 and not a_tank) and today_a != \"\" and today_a != \"휴식\") and a_lone + 1 == pair_top ? \"아즈키\" : ((b_in and b_down == 0 and not b_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\" or vy_with2 == \"카나타\" or vy_with3 == \"카나타\") and b_down == 0 and not b_tank) and today_b != \"\" and today_b != \"휴식\") and b_lone + 1 == pair_top ? \"카나타\" : ((c_in and c_down == 0 and not c_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\" or vy_with2 == \"아쿠아\" or vy_with3 == \"아쿠아\") and c_down == 0 and not c_tank) and today_c != \"\" and today_c != \"휴식\") and c_lone + 1 == pair_top ? \"아쿠아\" : ((d_in and d_down == 0 and not d_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\" or vy_with2 == \"초텐쨩\" or vy_with3 == \"초텐쨩\") and d_down == 0 and not d_tank) and today_d != \"\" and today_d != \"휴식\") and d_lone + 1 == pair_top ? \"초텐쨩\" : ((e_in and e_down == 0 and not e_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\" or vy_with2 == \"슈엔\" or vy_with3 == \"슈엔\") and e_down == 0 and not e_tank) and today_e != \"\" and today_e != \"휴식\") and e_lone + 1 == pair_top ? \"슈엔\" : ((f_in and f_down == 0 and not f_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\" or vy_with2 == \"푸리나\" or vy_with3 == \"푸리나\") and f_down == 0 and not f_tank) and today_f != \"\" and today_f != \"휴식\") and f_lone + 1 == pair_top ? \"푸리나\" : ((g_in and g_down == 0 and not g_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\" or vy_with2 == \"반디\" or vy_with3 == \"반디\") and g_down == 0 and not g_tank) and today_g != \"\" and today_g != \"휴식\") and g_lone + 1 == pair_top ? \"반디\" : ((h_in and h_down == 0 and not h_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\" or vy_with2 == \"카멜리아\" or vy_with3 == \"카멜리아\") and h_down == 0 and not h_tank) and today_h != \"\" and today_h != \"휴식\") and h_lone + 1 == pair_top ? \"카멜리아\" : ((i_in and i_down == 0 and not i_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\" or vy_with2 == \"노엘\" or vy_with3 == \"노엘\") and i_down == 0 and not i_tank) and today_i != \"\" and today_i != \"휴식\") and i_lone + 1 == pair_top ? \"노엘\" : ((j_in and j_down == 0 and not j_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\" or vy_with2 == \"리아무\" or vy_with3 == \"리아무\") and j_down == 0 and not j_tank) and today_j != \"\" and today_j != \"휴식\") and j_lone + 1 == pair_top ? \"리아무\" : ((k_in and k_down == 0 and not k_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\" or vy_with2 == \"모야모\" or vy_with3 == \"모야모\") and k_down == 0 and not k_tank) and today_k != \"\" and today_k != \"휴식\") and k_lone + 1 == pair_top ? \"모야모\" : ((l_in and l_down == 0 and not l_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\" or vy_with2 == \"아로나\" or vy_with3 == \"아로나\") and l_down == 0 and not l_tank) and today_l != \"\" and today_l != \"휴식\") and l_lone + 1 == pair_top ? \"아로나\" : ((m_in and m_down == 0 and not m_tank and not holiday and not fest and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\" or vy_with2 == \"치에\" or vy_with3 == \"치에\") and m_down == 0 and not m_tank) and today_m != \"\" and today_m != \"휴식\") and m_lone + 1 == pair_top ? \"치에\" : \"\"))))))))))))))))))))))))))"
     },
     {
       "id": "pair_job",
@@ -17884,10 +17955,46 @@
       "format": "{v}명"
     },
     {
+      "id": "vy_p2",
+      "label": "여행을 갈 둘째",
+      "expr": "(vy_who != \"비움\" and vy_who != \"다 같이\") and vy_who2 != \"비움\" ? vy_who2 : \"\""
+    },
+    {
+      "id": "vy_p3",
+      "label": "여행을 갈 셋째",
+      "expr": "vy_p2 != \"\" and vy_who3 != \"비움\" ? vy_who3 : \"\""
+    },
+    {
+      "id": "vy_count",
+      "label": "여행을 갈 식구 수",
+      "expr": "(((a_in and a_down == 0 and not a_tank) and (vy_who == \"다 같이\" or (vy_who == \"아즈키\" or vy_p2 == \"아즈키\" or vy_p3 == \"아즈키\"))) ? 1 : 0) + (((b_in and b_down == 0 and not b_tank) and (vy_who == \"다 같이\" or (vy_who == \"카나타\" or vy_p2 == \"카나타\" or vy_p3 == \"카나타\"))) ? 1 : 0) + (((c_in and c_down == 0 and not c_tank) and (vy_who == \"다 같이\" or (vy_who == \"아쿠아\" or vy_p2 == \"아쿠아\" or vy_p3 == \"아쿠아\"))) ? 1 : 0) + (((d_in and d_down == 0 and not d_tank) and (vy_who == \"다 같이\" or (vy_who == \"초텐쨩\" or vy_p2 == \"초텐쨩\" or vy_p3 == \"초텐쨩\"))) ? 1 : 0) + (((e_in and e_down == 0 and not e_tank) and (vy_who == \"다 같이\" or (vy_who == \"슈엔\" or vy_p2 == \"슈엔\" or vy_p3 == \"슈엔\"))) ? 1 : 0) + (((f_in and f_down == 0 and not f_tank) and (vy_who == \"다 같이\" or (vy_who == \"푸리나\" or vy_p2 == \"푸리나\" or vy_p3 == \"푸리나\"))) ? 1 : 0) + (((g_in and g_down == 0 and not g_tank) and (vy_who == \"다 같이\" or (vy_who == \"반디\" or vy_p2 == \"반디\" or vy_p3 == \"반디\"))) ? 1 : 0) + (((h_in and h_down == 0 and not h_tank) and (vy_who == \"다 같이\" or (vy_who == \"카멜리아\" or vy_p2 == \"카멜리아\" or vy_p3 == \"카멜리아\"))) ? 1 : 0) + (((i_in and i_down == 0 and not i_tank) and (vy_who == \"다 같이\" or (vy_who == \"노엘\" or vy_p2 == \"노엘\" or vy_p3 == \"노엘\"))) ? 1 : 0) + (((j_in and j_down == 0 and not j_tank) and (vy_who == \"다 같이\" or (vy_who == \"리아무\" or vy_p2 == \"리아무\" or vy_p3 == \"리아무\"))) ? 1 : 0) + (((k_in and k_down == 0 and not k_tank) and (vy_who == \"다 같이\" or (vy_who == \"모야모\" or vy_p2 == \"모야모\" or vy_p3 == \"모야모\"))) ? 1 : 0) + (((l_in and l_down == 0 and not l_tank) and (vy_who == \"다 같이\" or (vy_who == \"아로나\" or vy_p2 == \"아로나\" or vy_p3 == \"아로나\"))) ? 1 : 0) + (((m_in and m_down == 0 and not m_tank) and (vy_who == \"다 같이\" or (vy_who == \"치에\" or vy_p2 == \"치에\" or vy_p3 == \"치에\"))) ? 1 : 0)",
+      "format": "{v}명"
+    },
+    {
+      "id": "vy_pick",
+      "label": "여행을 갈 사람",
+      "expr": "vy_who == \"비움\" ? \"\" : vy_who + (vy_p2 != \"\" ? \" · \" + vy_p2 : \"\") + (vy_p3 != \"\" ? \" · \" + vy_p3 : \"\")"
+    },
+    {
+      "id": "vy_gain",
+      "label": "여행에서 오르는 것",
+      "expr": "(vy_count <= 1 ? \"기분 +12 · 친밀도 +6, 그곳의 밤까지\" : (vy_count <= 3 ? \"모두 기분 +11 · 친밀도 +4, 그곳의 밤까지\" : \"모두 기분 +10 · 친밀도 +2\"))"
+    },
+    {
       "id": "vy_cost",
       "label": "뱃삯",
-      "expr": "(vy_to == \"벨드라 전역\" ? 500 : (vy_to == \"고리 정거장\" ? 1500 : (vy_to == \"토르바 광산 위성\" ? 2000 : (vy_to == \"휴양 행성 리네아\" ? 3500 : (vy_to == \"코어 월드\" ? 7000 : 0))))) * (1 + (vy_who == \"다 같이\" ? vy_n : 1))",
+      "expr": "(vy_to == \"벨드라 전역\" ? 500 : (vy_to == \"고리 정거장\" ? 1500 : (vy_to == \"토르바 광산 위성\" ? 2000 : (vy_to == \"휴양 행성 리네아\" ? 3500 : (vy_to == \"코어 월드\" ? 7000 : 0))))) * (1 + max(1, vy_count))",
       "format": "{v}cr"
+    },
+    {
+      "id": "vy_names",
+      "label": "여행을 같이 간 사람들",
+      "expr": "vy_with == \"다 같이\" ? \"다 같이\" : vy_with + (vy_with2 != \"\" ? \" · \" + vy_with2 : \"\") + (vy_with3 != \"\" ? \" · \" + vy_with3 : \"\") + ((vy_with3 != \"\" ? vy_with3 : (vy_with2 != \"\" ? vy_with2 : vy_with)) == \"아즈키\" ? \"와\" : ((vy_with3 != \"\" ? vy_with3 : (vy_with2 != \"\" ? vy_with2 : vy_with)) == \"카나타\" ? \"와\" : ((vy_with3 != \"\" ? vy_with3 : (vy_with2 != \"\" ? vy_with2 : vy_with)) == \"아쿠아\" ? \"와\" : ((vy_with3 != \"\" ? vy_with3 : (vy_with2 != \"\" ? vy_with2 : vy_with)) == \"초텐쨩\" ? \"과\" : ((vy_with3 != \"\" ? vy_with3 : (vy_with2 != \"\" ? vy_with2 : vy_with)) == \"슈엔\" ? \"과\" : ((vy_with3 != \"\" ? vy_with3 : (vy_with2 != \"\" ? vy_with2 : vy_with)) == \"푸리나\" ? \"와\" : ((vy_with3 != \"\" ? vy_with3 : (vy_with2 != \"\" ? vy_with2 : vy_with)) == \"반디\" ? \"와\" : ((vy_with3 != \"\" ? vy_with3 : (vy_with2 != \"\" ? vy_with2 : vy_with)) == \"카멜리아\" ? \"와\" : ((vy_with3 != \"\" ? vy_with3 : (vy_with2 != \"\" ? vy_with2 : vy_with)) == \"노엘\" ? \"과\" : ((vy_with3 != \"\" ? vy_with3 : (vy_with2 != \"\" ? vy_with2 : vy_with)) == \"리아무\" ? \"와\" : ((vy_with3 != \"\" ? vy_with3 : (vy_with2 != \"\" ? vy_with2 : vy_with)) == \"모야모\" ? \"와\" : ((vy_with3 != \"\" ? vy_with3 : (vy_with2 != \"\" ? vy_with2 : vy_with)) == \"아로나\" ? \"와\" : ((vy_with3 != \"\" ? vy_with3 : (vy_with2 != \"\" ? vy_with2 : vy_with)) == \"치에\" ? \"와\" : \"\")))))))))))))"
+    },
+    {
+      "id": "vy_along",
+      "label": "누구와 온 여행인가",
+      "expr": "vy_with == \"다 같이\" ? \"정제소 식구들과 다 같이\" : vy_names + (vy_num <= 1 ? \" 단둘이\" : (vy_num == 2 ? \" 셋이서\" : \" 넷이서\"))"
     },
     {
       "id": "vy_been",
@@ -17907,7 +18014,7 @@
     {
       "id": "vy_mood",
       "label": "여행 기분",
-      "expr": "(vy_with == \"다 같이\" ? 10 : 12) + (vy_first ? 4 : 0)"
+      "expr": "(vy_num <= 1 ? 12 : (vy_num <= 3 ? 11 : 10)) + (vy_first ? 4 : 0)"
     },
     {
       "id": "vy_tale",
@@ -17917,7 +18024,7 @@
     {
       "id": "vy_why",
       "label": "여행을 못 가는 까닭",
-      "expr": "(vy_on != \"\" ? \"지금 \" + vy_on + \"에 와 있다\" : (vy_day != \"\" or vy_week ? \"이번 주에는 이미 다녀왔다. 배편은 한 주에 한 번이다\" : (weekday == \"일\" ? \"일요일은 장이 서는 날이라 자리를 못 비운다\" : (fest or day_kind == \"festival\" ? \"오늘은 밀브룩에 축제가 있다\" : (party_due or ye_due ? \"오늘 저녁에는 휴게실에 다 같이 모이기로 했다\" : (my_due ? \"오늘은 어쩐지 식구들이 못 가게 붙잡는다\" : (snow_shut ? \"눈에 길이 막혔다\" : (storm_on ? \"폭우라 배가 안 뜬다\" : (cast_on ? \"방송 중이다\" : (date_day != \"\" ? \"오늘은 데이트를 다녀왔다\" : (pair_day != \"\" ? \"오늘 일을 벌써 시작했다\" : (away ? \"정제소로 돌아가야 한다\" : (hour >= 12 or hour < 5 ? \"너무 늦었다. 배는 정오 전에 뜬다\" : (relief_owed > 0 ? \"협동조합에 진 외상부터 갚는다\" : (vy_who == \"비움\" ? \"누구와 갈지 고른다\" : (bond_ask != \"\" and bond_ask != vy_who ? \"다음 입력은 \" + bond_ask + \"의 이야기다\" : (not (vy_to == \"벨드라 전역\" ? (sh_veldra >= 40) : (vy_to == \"고리 정거장\" ? (sh_ring >= 40) : (vy_to == \"토르바 광산 위성\" ? (sh_torva >= 40) : (vy_to == \"휴양 행성 리네아\" ? (sh_linea >= 40) : (vy_to == \"코어 월드\" ? (sh_core >= 40) : false))))) ? \"점유율 20%를 채운 곳부터 갈 수 있다\" : (vy_who == \"다 같이\" and vy_n < 2 ? \"갈 수 있는 식구가 둘은 되어야 다 같이 간다\" : ((vy_who == \"아즈키\" and not (a_in and a_down == 0 and not a_tank)) or (vy_who == \"카나타\" and not (b_in and b_down == 0 and not b_tank)) or (vy_who == \"아쿠아\" and not (c_in and c_down == 0 and not c_tank)) or (vy_who == \"초텐쨩\" and not (d_in and d_down == 0 and not d_tank)) or (vy_who == \"슈엔\" and not (e_in and e_down == 0 and not e_tank)) or (vy_who == \"푸리나\" and not (f_in and f_down == 0 and not f_tank)) or (vy_who == \"반디\" and not (g_in and g_down == 0 and not g_tank)) or (vy_who == \"카멜리아\" and not (h_in and h_down == 0 and not h_tank)) or (vy_who == \"노엘\" and not (i_in and i_down == 0 and not i_tank)) or (vy_who == \"리아무\" and not (j_in and j_down == 0 and not j_tank)) or (vy_who == \"모야모\" and not (k_in and k_down == 0 and not k_tank)) or (vy_who == \"아로나\" and not (l_in and l_down == 0 and not l_tank)) or (vy_who == \"치에\" and not (m_in and m_down == 0 and not m_tank)) ? \"쉬어야 한다\" : (credits < vy_cost ? \"뱃삯이 모자란다\" : \"\"))))))))))))))))))))"
+      "expr": "(vy_on != \"\" ? \"지금 \" + vy_on + \"에 와 있다\" : (vy_day != \"\" or vy_week ? \"이번 주에는 이미 다녀왔다. 배편은 한 주에 한 번이다\" : (weekday == \"일\" ? \"일요일은 장이 서는 날이라 자리를 못 비운다\" : (fest or day_kind == \"festival\" ? \"오늘은 밀브룩에 축제가 있다\" : (party_due or ye_due ? \"오늘 저녁에는 휴게실에 다 같이 모이기로 했다\" : (my_due ? \"오늘은 어쩐지 식구들이 못 가게 붙잡는다\" : (snow_shut ? \"눈에 길이 막혔다\" : (storm_on ? \"폭우라 배가 안 뜬다\" : (cast_on ? \"방송 중이다\" : (date_day != \"\" ? \"오늘은 데이트를 다녀왔다\" : (pair_day != \"\" ? \"오늘 일을 벌써 시작했다\" : (away ? \"정제소로 돌아가야 한다\" : (hour >= 12 or hour < 5 ? \"너무 늦었다. 배는 정오 전에 뜬다\" : (relief_owed > 0 ? \"협동조합에 진 외상부터 갚는다\" : (vy_who == \"비움\" ? \"누구와 갈지 고른다\" : (vy_p2 != \"\" and (vy_p2 == vy_who or vy_p2 == vy_p3 or vy_p3 == vy_who) ? \"같은 사람을 두 번 골랐다\" : (bond_ask != \"\" and (vy_count > 1 or bond_ask != vy_who) ? \"다음 입력은 \" + bond_ask + \"의 이야기다\" : (not (vy_to == \"벨드라 전역\" ? (sh_veldra >= 40) : (vy_to == \"고리 정거장\" ? (sh_ring >= 40) : (vy_to == \"토르바 광산 위성\" ? (sh_torva >= 40) : (vy_to == \"휴양 행성 리네아\" ? (sh_linea >= 40) : (vy_to == \"코어 월드\" ? (sh_core >= 40) : false))))) ? \"점유율 20%를 채운 곳부터 갈 수 있다\" : (vy_who == \"다 같이\" and vy_n < 2 ? \"갈 수 있는 식구가 둘은 되어야 다 같이 간다\" : (((vy_who == \"아즈키\" or vy_p2 == \"아즈키\" or vy_p3 == \"아즈키\") and not (a_in and a_down == 0 and not a_tank)) or ((vy_who == \"카나타\" or vy_p2 == \"카나타\" or vy_p3 == \"카나타\") and not (b_in and b_down == 0 and not b_tank)) or ((vy_who == \"아쿠아\" or vy_p2 == \"아쿠아\" or vy_p3 == \"아쿠아\") and not (c_in and c_down == 0 and not c_tank)) or ((vy_who == \"초텐쨩\" or vy_p2 == \"초텐쨩\" or vy_p3 == \"초텐쨩\") and not (d_in and d_down == 0 and not d_tank)) or ((vy_who == \"슈엔\" or vy_p2 == \"슈엔\" or vy_p3 == \"슈엔\") and not (e_in and e_down == 0 and not e_tank)) or ((vy_who == \"푸리나\" or vy_p2 == \"푸리나\" or vy_p3 == \"푸리나\") and not (f_in and f_down == 0 and not f_tank)) or ((vy_who == \"반디\" or vy_p2 == \"반디\" or vy_p3 == \"반디\") and not (g_in and g_down == 0 and not g_tank)) or ((vy_who == \"카멜리아\" or vy_p2 == \"카멜리아\" or vy_p3 == \"카멜리아\") and not (h_in and h_down == 0 and not h_tank)) or ((vy_who == \"노엘\" or vy_p2 == \"노엘\" or vy_p3 == \"노엘\") and not (i_in and i_down == 0 and not i_tank)) or ((vy_who == \"리아무\" or vy_p2 == \"리아무\" or vy_p3 == \"리아무\") and not (j_in and j_down == 0 and not j_tank)) or ((vy_who == \"모야모\" or vy_p2 == \"모야모\" or vy_p3 == \"모야모\") and not (k_in and k_down == 0 and not k_tank)) or ((vy_who == \"아로나\" or vy_p2 == \"아로나\" or vy_p3 == \"아로나\") and not (l_in and l_down == 0 and not l_tank)) or ((vy_who == \"치에\" or vy_p2 == \"치에\" or vy_p3 == \"치에\") and not (m_in and m_down == 0 and not m_tank)) ? ((vy_who == \"아즈키\" or vy_p2 == \"아즈키\" or vy_p3 == \"아즈키\") and not (a_in and a_down == 0 and not a_tank) ? \"아즈키는 쉬어야 한다\" : ((vy_who == \"카나타\" or vy_p2 == \"카나타\" or vy_p3 == \"카나타\") and not (b_in and b_down == 0 and not b_tank) ? \"카나타는 쉬어야 한다\" : ((vy_who == \"아쿠아\" or vy_p2 == \"아쿠아\" or vy_p3 == \"아쿠아\") and not (c_in and c_down == 0 and not c_tank) ? \"아쿠아는 쉬어야 한다\" : ((vy_who == \"초텐쨩\" or vy_p2 == \"초텐쨩\" or vy_p3 == \"초텐쨩\") and not (d_in and d_down == 0 and not d_tank) ? \"초텐쨩은 쉬어야 한다\" : ((vy_who == \"슈엔\" or vy_p2 == \"슈엔\" or vy_p3 == \"슈엔\") and not (e_in and e_down == 0 and not e_tank) ? \"슈엔은 쉬어야 한다\" : ((vy_who == \"푸리나\" or vy_p2 == \"푸리나\" or vy_p3 == \"푸리나\") and not (f_in and f_down == 0 and not f_tank) ? \"푸리나는 쉬어야 한다\" : ((vy_who == \"반디\" or vy_p2 == \"반디\" or vy_p3 == \"반디\") and not (g_in and g_down == 0 and not g_tank) ? \"반디는 쉬어야 한다\" : ((vy_who == \"카멜리아\" or vy_p2 == \"카멜리아\" or vy_p3 == \"카멜리아\") and not (h_in and h_down == 0 and not h_tank) ? \"카멜리아는 쉬어야 한다\" : ((vy_who == \"노엘\" or vy_p2 == \"노엘\" or vy_p3 == \"노엘\") and not (i_in and i_down == 0 and not i_tank) ? \"노엘은 쉬어야 한다\" : ((vy_who == \"리아무\" or vy_p2 == \"리아무\" or vy_p3 == \"리아무\") and not (j_in and j_down == 0 and not j_tank) ? \"리아무는 쉬어야 한다\" : ((vy_who == \"모야모\" or vy_p2 == \"모야모\" or vy_p3 == \"모야모\") and not (k_in and k_down == 0 and not k_tank) ? \"모야모는 쉬어야 한다\" : ((vy_who == \"아로나\" or vy_p2 == \"아로나\" or vy_p3 == \"아로나\") and not (l_in and l_down == 0 and not l_tank) ? \"아로나는 쉬어야 한다\" : ((vy_who == \"치에\" or vy_p2 == \"치에\" or vy_p3 == \"치에\") and not (m_in and m_down == 0 and not m_tank) ? \"치에는 쉬어야 한다\" : \"\"))))))))))))) : (credits < vy_cost ? \"뱃삯이 모자란다\" : \"\")))))))))))))))))))))"
     }
   ],
   "schedule": {
@@ -24516,163 +24623,163 @@
       "effects": [
         {
           "set": "a_int",
-          "expr": "((a_in and a_down == 0 and not a_tank) and (vy_who == \"다 같이\" or vy_who == \"아즈키\")) ? min(100, a_int + (vy_who == \"다 같이\" ? 2 : 6)) : a_int"
+          "expr": "((a_in and a_down == 0 and not a_tank) and (vy_who == \"다 같이\" or (vy_who == \"아즈키\" or vy_p2 == \"아즈키\" or vy_p3 == \"아즈키\"))) ? min(100, a_int + (vy_count <= 1 ? 6 : (vy_count <= 3 ? 4 : 2))) : a_int"
         },
         {
           "set": "b_int",
-          "expr": "((b_in and b_down == 0 and not b_tank) and (vy_who == \"다 같이\" or vy_who == \"카나타\")) ? min(100, b_int + (vy_who == \"다 같이\" ? 2 : 6)) : b_int"
+          "expr": "((b_in and b_down == 0 and not b_tank) and (vy_who == \"다 같이\" or (vy_who == \"카나타\" or vy_p2 == \"카나타\" or vy_p3 == \"카나타\"))) ? min(100, b_int + (vy_count <= 1 ? 6 : (vy_count <= 3 ? 4 : 2))) : b_int"
         },
         {
           "set": "c_int",
-          "expr": "((c_in and c_down == 0 and not c_tank) and (vy_who == \"다 같이\" or vy_who == \"아쿠아\")) ? min(100, c_int + (vy_who == \"다 같이\" ? 2 : 6)) : c_int"
+          "expr": "((c_in and c_down == 0 and not c_tank) and (vy_who == \"다 같이\" or (vy_who == \"아쿠아\" or vy_p2 == \"아쿠아\" or vy_p3 == \"아쿠아\"))) ? min(100, c_int + (vy_count <= 1 ? 6 : (vy_count <= 3 ? 4 : 2))) : c_int"
         },
         {
           "set": "d_int",
-          "expr": "((d_in and d_down == 0 and not d_tank) and (vy_who == \"다 같이\" or vy_who == \"초텐쨩\")) ? min(100, d_int + (vy_who == \"다 같이\" ? 2 : 6)) : d_int"
+          "expr": "((d_in and d_down == 0 and not d_tank) and (vy_who == \"다 같이\" or (vy_who == \"초텐쨩\" or vy_p2 == \"초텐쨩\" or vy_p3 == \"초텐쨩\"))) ? min(100, d_int + (vy_count <= 1 ? 6 : (vy_count <= 3 ? 4 : 2))) : d_int"
         },
         {
           "set": "e_int",
-          "expr": "((e_in and e_down == 0 and not e_tank) and (vy_who == \"다 같이\" or vy_who == \"슈엔\")) ? min(100, e_int + (vy_who == \"다 같이\" ? 2 : 6)) : e_int"
+          "expr": "((e_in and e_down == 0 and not e_tank) and (vy_who == \"다 같이\" or (vy_who == \"슈엔\" or vy_p2 == \"슈엔\" or vy_p3 == \"슈엔\"))) ? min(100, e_int + (vy_count <= 1 ? 6 : (vy_count <= 3 ? 4 : 2))) : e_int"
         },
         {
           "set": "f_int",
-          "expr": "((f_in and f_down == 0 and not f_tank) and (vy_who == \"다 같이\" or vy_who == \"푸리나\")) ? min(100, f_int + (vy_who == \"다 같이\" ? 2 : 6)) : f_int"
+          "expr": "((f_in and f_down == 0 and not f_tank) and (vy_who == \"다 같이\" or (vy_who == \"푸리나\" or vy_p2 == \"푸리나\" or vy_p3 == \"푸리나\"))) ? min(100, f_int + (vy_count <= 1 ? 6 : (vy_count <= 3 ? 4 : 2))) : f_int"
         },
         {
           "set": "g_int",
-          "expr": "((g_in and g_down == 0 and not g_tank) and (vy_who == \"다 같이\" or vy_who == \"반디\")) ? min(100, g_int + (vy_who == \"다 같이\" ? 2 : 6)) : g_int"
+          "expr": "((g_in and g_down == 0 and not g_tank) and (vy_who == \"다 같이\" or (vy_who == \"반디\" or vy_p2 == \"반디\" or vy_p3 == \"반디\"))) ? min(100, g_int + (vy_count <= 1 ? 6 : (vy_count <= 3 ? 4 : 2))) : g_int"
         },
         {
           "set": "h_int",
-          "expr": "((h_in and h_down == 0 and not h_tank) and (vy_who == \"다 같이\" or vy_who == \"카멜리아\")) ? min(100, h_int + (vy_who == \"다 같이\" ? 2 : 6)) : h_int"
+          "expr": "((h_in and h_down == 0 and not h_tank) and (vy_who == \"다 같이\" or (vy_who == \"카멜리아\" or vy_p2 == \"카멜리아\" or vy_p3 == \"카멜리아\"))) ? min(100, h_int + (vy_count <= 1 ? 6 : (vy_count <= 3 ? 4 : 2))) : h_int"
         },
         {
           "set": "i_int",
-          "expr": "((i_in and i_down == 0 and not i_tank) and (vy_who == \"다 같이\" or vy_who == \"노엘\")) ? min(100, i_int + (vy_who == \"다 같이\" ? 2 : 6)) : i_int"
+          "expr": "((i_in and i_down == 0 and not i_tank) and (vy_who == \"다 같이\" or (vy_who == \"노엘\" or vy_p2 == \"노엘\" or vy_p3 == \"노엘\"))) ? min(100, i_int + (vy_count <= 1 ? 6 : (vy_count <= 3 ? 4 : 2))) : i_int"
         },
         {
           "set": "j_int",
-          "expr": "((j_in and j_down == 0 and not j_tank) and (vy_who == \"다 같이\" or vy_who == \"리아무\")) ? min(100, j_int + (vy_who == \"다 같이\" ? 2 : 6)) : j_int"
+          "expr": "((j_in and j_down == 0 and not j_tank) and (vy_who == \"다 같이\" or (vy_who == \"리아무\" or vy_p2 == \"리아무\" or vy_p3 == \"리아무\"))) ? min(100, j_int + (vy_count <= 1 ? 6 : (vy_count <= 3 ? 4 : 2))) : j_int"
         },
         {
           "set": "k_int",
-          "expr": "((k_in and k_down == 0 and not k_tank) and (vy_who == \"다 같이\" or vy_who == \"모야모\")) ? min(100, k_int + (vy_who == \"다 같이\" ? 2 : 6)) : k_int"
+          "expr": "((k_in and k_down == 0 and not k_tank) and (vy_who == \"다 같이\" or (vy_who == \"모야모\" or vy_p2 == \"모야모\" or vy_p3 == \"모야모\"))) ? min(100, k_int + (vy_count <= 1 ? 6 : (vy_count <= 3 ? 4 : 2))) : k_int"
         },
         {
           "set": "l_int",
-          "expr": "((l_in and l_down == 0 and not l_tank) and (vy_who == \"다 같이\" or vy_who == \"아로나\")) ? min(100, l_int + (vy_who == \"다 같이\" ? 2 : 6)) : l_int"
+          "expr": "((l_in and l_down == 0 and not l_tank) and (vy_who == \"다 같이\" or (vy_who == \"아로나\" or vy_p2 == \"아로나\" or vy_p3 == \"아로나\"))) ? min(100, l_int + (vy_count <= 1 ? 6 : (vy_count <= 3 ? 4 : 2))) : l_int"
         },
         {
           "set": "m_int",
-          "expr": "((m_in and m_down == 0 and not m_tank) and (vy_who == \"다 같이\" or vy_who == \"치에\")) ? min(100, m_int + (vy_who == \"다 같이\" ? 2 : 6)) : m_int"
+          "expr": "((m_in and m_down == 0 and not m_tank) and (vy_who == \"다 같이\" or (vy_who == \"치에\" or vy_p2 == \"치에\" or vy_p3 == \"치에\"))) ? min(100, m_int + (vy_count <= 1 ? 6 : (vy_count <= 3 ? 4 : 2))) : m_int"
         },
         {
           "set": "pledge_day",
-          "expr": "pledge != \"\" and pledge == vy_who"
+          "expr": "pledge != \"\" and pledge == (vy_count == 1 ? vy_who : \"\")"
         },
         {
           "set": "a_int",
-          "expr": "(pledge_day) and (vy_who == \"아즈키\") ? clamp(a_int + (4), 0, 100) : a_int"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"아즈키\") ? clamp(a_int + (4), 0, 100) : a_int"
         },
         {
           "set": "b_int",
-          "expr": "(pledge_day) and (vy_who == \"카나타\") ? clamp(b_int + (4), 0, 100) : b_int"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"카나타\") ? clamp(b_int + (4), 0, 100) : b_int"
         },
         {
           "set": "c_int",
-          "expr": "(pledge_day) and (vy_who == \"아쿠아\") ? clamp(c_int + (4), 0, 100) : c_int"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"아쿠아\") ? clamp(c_int + (4), 0, 100) : c_int"
         },
         {
           "set": "d_int",
-          "expr": "(pledge_day) and (vy_who == \"초텐쨩\") ? clamp(d_int + (4), 0, 100) : d_int"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"초텐쨩\") ? clamp(d_int + (4), 0, 100) : d_int"
         },
         {
           "set": "e_int",
-          "expr": "(pledge_day) and (vy_who == \"슈엔\") ? clamp(e_int + (4), 0, 100) : e_int"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"슈엔\") ? clamp(e_int + (4), 0, 100) : e_int"
         },
         {
           "set": "f_int",
-          "expr": "(pledge_day) and (vy_who == \"푸리나\") ? clamp(f_int + (4), 0, 100) : f_int"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"푸리나\") ? clamp(f_int + (4), 0, 100) : f_int"
         },
         {
           "set": "g_int",
-          "expr": "(pledge_day) and (vy_who == \"반디\") ? clamp(g_int + (4), 0, 100) : g_int"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"반디\") ? clamp(g_int + (4), 0, 100) : g_int"
         },
         {
           "set": "h_int",
-          "expr": "(pledge_day) and (vy_who == \"카멜리아\") ? clamp(h_int + (4), 0, 100) : h_int"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"카멜리아\") ? clamp(h_int + (4), 0, 100) : h_int"
         },
         {
           "set": "i_int",
-          "expr": "(pledge_day) and (vy_who == \"노엘\") ? clamp(i_int + (4), 0, 100) : i_int"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"노엘\") ? clamp(i_int + (4), 0, 100) : i_int"
         },
         {
           "set": "j_int",
-          "expr": "(pledge_day) and (vy_who == \"리아무\") ? clamp(j_int + (4), 0, 100) : j_int"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"리아무\") ? clamp(j_int + (4), 0, 100) : j_int"
         },
         {
           "set": "k_int",
-          "expr": "(pledge_day) and (vy_who == \"모야모\") ? clamp(k_int + (4), 0, 100) : k_int"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"모야모\") ? clamp(k_int + (4), 0, 100) : k_int"
         },
         {
           "set": "l_int",
-          "expr": "(pledge_day) and (vy_who == \"아로나\") ? clamp(l_int + (4), 0, 100) : l_int"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"아로나\") ? clamp(l_int + (4), 0, 100) : l_int"
         },
         {
           "set": "m_int",
-          "expr": "(pledge_day) and (vy_who == \"치에\") ? clamp(m_int + (4), 0, 100) : m_int"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"치에\") ? clamp(m_int + (4), 0, 100) : m_int"
         },
         {
           "set": "a_mood",
-          "expr": "(pledge_day) and (vy_who == \"아즈키\") ? clamp(a_mood + (6), 0, 100) : a_mood"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"아즈키\") ? clamp(a_mood + (6), 0, 100) : a_mood"
         },
         {
           "set": "b_mood",
-          "expr": "(pledge_day) and (vy_who == \"카나타\") ? clamp(b_mood + (6), 0, 100) : b_mood"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"카나타\") ? clamp(b_mood + (6), 0, 100) : b_mood"
         },
         {
           "set": "c_mood",
-          "expr": "(pledge_day) and (vy_who == \"아쿠아\") ? clamp(c_mood + (6), 0, 100) : c_mood"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"아쿠아\") ? clamp(c_mood + (6), 0, 100) : c_mood"
         },
         {
           "set": "d_mood",
-          "expr": "(pledge_day) and (vy_who == \"초텐쨩\") ? clamp(d_mood + (6), 0, 100) : d_mood"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"초텐쨩\") ? clamp(d_mood + (6), 0, 100) : d_mood"
         },
         {
           "set": "e_mood",
-          "expr": "(pledge_day) and (vy_who == \"슈엔\") ? clamp(e_mood + (6), 0, 100) : e_mood"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"슈엔\") ? clamp(e_mood + (6), 0, 100) : e_mood"
         },
         {
           "set": "f_mood",
-          "expr": "(pledge_day) and (vy_who == \"푸리나\") ? clamp(f_mood + (6), 0, 100) : f_mood"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"푸리나\") ? clamp(f_mood + (6), 0, 100) : f_mood"
         },
         {
           "set": "g_mood",
-          "expr": "(pledge_day) and (vy_who == \"반디\") ? clamp(g_mood + (6), 0, 100) : g_mood"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"반디\") ? clamp(g_mood + (6), 0, 100) : g_mood"
         },
         {
           "set": "h_mood",
-          "expr": "(pledge_day) and (vy_who == \"카멜리아\") ? clamp(h_mood + (6), 0, 100) : h_mood"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"카멜리아\") ? clamp(h_mood + (6), 0, 100) : h_mood"
         },
         {
           "set": "i_mood",
-          "expr": "(pledge_day) and (vy_who == \"노엘\") ? clamp(i_mood + (6), 0, 100) : i_mood"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"노엘\") ? clamp(i_mood + (6), 0, 100) : i_mood"
         },
         {
           "set": "j_mood",
-          "expr": "(pledge_day) and (vy_who == \"리아무\") ? clamp(j_mood + (6), 0, 100) : j_mood"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"리아무\") ? clamp(j_mood + (6), 0, 100) : j_mood"
         },
         {
           "set": "k_mood",
-          "expr": "(pledge_day) and (vy_who == \"모야모\") ? clamp(k_mood + (6), 0, 100) : k_mood"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"모야모\") ? clamp(k_mood + (6), 0, 100) : k_mood"
         },
         {
           "set": "l_mood",
-          "expr": "(pledge_day) and (vy_who == \"아로나\") ? clamp(l_mood + (6), 0, 100) : l_mood"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"아로나\") ? clamp(l_mood + (6), 0, 100) : l_mood"
         },
         {
           "set": "m_mood",
-          "expr": "(pledge_day) and (vy_who == \"치에\") ? clamp(m_mood + (6), 0, 100) : m_mood"
+          "expr": "(pledge_day) and ((vy_count == 1 ? vy_who : \"\") == \"치에\") ? clamp(m_mood + (6), 0, 100) : m_mood"
         },
         {
           "set": "pledges",
@@ -24688,15 +24795,15 @@
         },
         {
           "set": "fav_who",
-          "expr": "vy_who != \"다 같이\" ? vy_who : fav_who"
+          "expr": "vy_count == 1 ? (vy_count == 1 ? vy_who : \"\") : fav_who"
         },
         {
           "set": "fav_at",
-          "expr": "vy_who != \"다 같이\" ? vy_to : fav_at"
+          "expr": "vy_count == 1 ? vy_to : fav_at"
         },
         {
           "set": "fav_day",
-          "expr": "vy_who != \"다 같이\" ? elapsed : fav_day"
+          "expr": "vy_count == 1 ? elapsed : fav_day"
         },
         {
           "set": "credits",
@@ -24712,7 +24819,7 @@
         },
         {
           "set": "vd_veldra",
-          "expr": "vy_to == \"벨드라 전역\" and vs_veldra == 0 ? year + \"년 \" + month + \"월 \" + dom + \"일 · \" + vy_who : vd_veldra"
+          "expr": "vy_to == \"벨드라 전역\" and vs_veldra == 0 ? year + \"년 \" + month + \"월 \" + dom + \"일 · \" + vy_pick : vd_veldra"
         },
         {
           "set": "vs_veldra",
@@ -24720,7 +24827,7 @@
         },
         {
           "set": "vd_ring",
-          "expr": "vy_to == \"고리 정거장\" and vs_ring == 0 ? year + \"년 \" + month + \"월 \" + dom + \"일 · \" + vy_who : vd_ring"
+          "expr": "vy_to == \"고리 정거장\" and vs_ring == 0 ? year + \"년 \" + month + \"월 \" + dom + \"일 · \" + vy_pick : vd_ring"
         },
         {
           "set": "vs_ring",
@@ -24728,7 +24835,7 @@
         },
         {
           "set": "vd_torva",
-          "expr": "vy_to == \"토르바 광산 위성\" and vs_torva == 0 ? year + \"년 \" + month + \"월 \" + dom + \"일 · \" + vy_who : vd_torva"
+          "expr": "vy_to == \"토르바 광산 위성\" and vs_torva == 0 ? year + \"년 \" + month + \"월 \" + dom + \"일 · \" + vy_pick : vd_torva"
         },
         {
           "set": "vs_torva",
@@ -24736,7 +24843,7 @@
         },
         {
           "set": "vd_linea",
-          "expr": "vy_to == \"휴양 행성 리네아\" and vs_linea == 0 ? year + \"년 \" + month + \"월 \" + dom + \"일 · \" + vy_who : vd_linea"
+          "expr": "vy_to == \"휴양 행성 리네아\" and vs_linea == 0 ? year + \"년 \" + month + \"월 \" + dom + \"일 · \" + vy_pick : vd_linea"
         },
         {
           "set": "vs_linea",
@@ -24744,7 +24851,7 @@
         },
         {
           "set": "vd_core",
-          "expr": "vy_to == \"코어 월드\" and vs_core == 0 ? year + \"년 \" + month + \"월 \" + dom + \"일 · \" + vy_who : vd_core"
+          "expr": "vy_to == \"코어 월드\" and vs_core == 0 ? year + \"년 \" + month + \"월 \" + dom + \"일 · \" + vy_pick : vd_core"
         },
         {
           "set": "vs_core",
@@ -24772,7 +24879,19 @@
         },
         {
           "set": "free_who",
-          "expr": "vy_who == \"다 같이\" or free_who == vy_who ? \"\" : free_who"
+          "expr": "free_who != \"\" and (vy_who == \"다 같이\" or (vy_who == free_who or vy_p2 == free_who or vy_p3 == free_who)) ? \"\" : free_who"
+        },
+        {
+          "set": "vy_num",
+          "expr": "vy_count"
+        },
+        {
+          "set": "vy_with2",
+          "expr": "vy_p2"
+        },
+        {
+          "set": "vy_with3",
+          "expr": "vy_p3"
         },
         {
           "set": "vy_with",
@@ -24796,6 +24915,14 @@
         },
         {
           "set": "vy_who",
+          "expr": "\"비움\""
+        },
+        {
+          "set": "vy_who2",
+          "expr": "\"비움\""
+        },
+        {
+          "set": "vy_who3",
           "expr": "\"비움\""
         }
       ]
@@ -25315,7 +25442,7 @@
           "inject": "[아직 잠들지 않았다] 휴게실에서 송년회가 막 시작된 참이다 — 자러 가기에는 이르다. 무엇을 하는지는 [송년회]에 적힌 대로다. 아침으로 넘기지 마라."
         },
         {
-          "when": "vy_on != \"\" and vy_with != \"다 같이\" and not vy_dark and hour >= 5 and hour < 22",
+          "when": "vy_on != \"\" and vy_num <= 3 and not vy_dark and hour >= 5 and hour < 22",
           "effects": [
             {
               "set": "vy_dark",
@@ -25326,7 +25453,7 @@
               "expr": "22 * 60 - hour * 60 - minute"
             }
           ],
-          "inject": "[여행지의 밤] 밤배가 뜨기까지 아직 시간이 남았다. 낮에 온 그곳이 밤이 됐다 — 어떤 밤인지는 [여행 중]에 적힌 대로다. 둘이 그 밤을 보내는 장면을 쓴다. 배에 오르거나 아침으로 넘기지 마라."
+          "inject": "[여행지의 밤] 밤배가 뜨기까지 아직 시간이 남았다. 낮에 온 그곳이 밤이 됐다 — 어떤 밤인지는 [여행 중]에 적힌 대로다. {vy_num <= 1 ? \"둘이\" : \"같이 온 사람들과\"} 그 밤을 보내는 장면을 쓴다. 배에 오르거나 아침으로 넘기지 마라."
         },
         {
           "when": "visit_kind == 2 and ((visit_who == \"아즈키\" and a_in and a_down == 0 and not a_tank and a_bond >= 3) or (visit_who == \"카나타\" and b_in and b_down == 0 and not b_tank and b_bond >= 3) or (visit_who == \"아쿠아\" and c_in and c_down == 0 and not c_tank and c_bond >= 3) or (visit_who == \"초텐쨩\" and d_in and d_down == 0 and not d_tank and d_bond >= 3) or (visit_who == \"슈엔\" and e_in and e_down == 0 and not e_tank and e_bond >= 3) or (visit_who == \"푸리나\" and f_in and f_down == 0 and not f_tank and f_bond >= 3) or (visit_who == \"반디\" and g_in and g_down == 0 and not g_tank and g_bond >= 3) or (visit_who == \"카멜리아\" and h_in and h_down == 0 and not h_tank and h_bond >= 3) or (visit_who == \"노엘\" and i_in and i_down == 0 and not i_tank and i_bond >= 3) or (visit_who == \"리아무\" and j_in and j_down == 0 and not j_tank and j_bond >= 3) or (visit_who == \"모야모\" and k_in and k_down == 0 and not k_tank and k_bond >= 3) or (visit_who == \"아로나\" and l_in and l_down == 0 and not l_tank and l_bond >= 3) or (visit_who == \"치에\" and m_in and m_down == 0 and not m_tank and m_bond >= 3)) and (date_day == \"\" or date_day == visit_who) and (bond_ask == \"\" or bond_ask == visit_who) and hour >= 5 and vy_on == \"\"",
@@ -25579,7 +25706,7 @@
         },
         {
           "set": "a_did",
-          "expr": "not a_in ? \"—\" : (a_down > 0 ? \"쓰러짐\" : (a_tank and today_a != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\") and a_down == 0 and not a_tank) ? \"여행\" : (fest ? \"축제\" : (today_a == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_a))))))"
+          "expr": "not a_in ? \"—\" : (a_down > 0 ? \"쓰러짐\" : (a_tank and today_a != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\" or vy_with2 == \"아즈키\" or vy_with3 == \"아즈키\") and a_down == 0 and not a_tank) ? \"여행\" : (fest ? \"축제\" : (today_a == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_a))))))"
         },
         {
           "set": "a_r1",
@@ -25699,7 +25826,7 @@
         },
         {
           "set": "b_did",
-          "expr": "not b_in ? \"—\" : (b_down > 0 ? \"쓰러짐\" : (b_tank and today_b != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\") and b_down == 0 and not b_tank) ? \"여행\" : (fest ? \"축제\" : (today_b == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_b))))))"
+          "expr": "not b_in ? \"—\" : (b_down > 0 ? \"쓰러짐\" : (b_tank and today_b != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\" or vy_with2 == \"카나타\" or vy_with3 == \"카나타\") and b_down == 0 and not b_tank) ? \"여행\" : (fest ? \"축제\" : (today_b == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_b))))))"
         },
         {
           "set": "b_r1",
@@ -25819,7 +25946,7 @@
         },
         {
           "set": "c_did",
-          "expr": "not c_in ? \"—\" : (c_down > 0 ? \"쓰러짐\" : (c_tank and today_c != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\") and c_down == 0 and not c_tank) ? \"여행\" : (fest ? \"축제\" : (today_c == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_c))))))"
+          "expr": "not c_in ? \"—\" : (c_down > 0 ? \"쓰러짐\" : (c_tank and today_c != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\" or vy_with2 == \"아쿠아\" or vy_with3 == \"아쿠아\") and c_down == 0 and not c_tank) ? \"여행\" : (fest ? \"축제\" : (today_c == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_c))))))"
         },
         {
           "set": "c_r1",
@@ -25939,7 +26066,7 @@
         },
         {
           "set": "d_did",
-          "expr": "not d_in ? \"—\" : (d_down > 0 ? \"쓰러짐\" : (d_tank and today_d != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\") and d_down == 0 and not d_tank) ? \"여행\" : (fest ? \"축제\" : (today_d == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_d))))))"
+          "expr": "not d_in ? \"—\" : (d_down > 0 ? \"쓰러짐\" : (d_tank and today_d != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\" or vy_with2 == \"초텐쨩\" or vy_with3 == \"초텐쨩\") and d_down == 0 and not d_tank) ? \"여행\" : (fest ? \"축제\" : (today_d == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_d))))))"
         },
         {
           "set": "d_r1",
@@ -26059,7 +26186,7 @@
         },
         {
           "set": "e_did",
-          "expr": "not e_in ? \"—\" : (e_down > 0 ? \"쓰러짐\" : (e_tank and today_e != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\") and e_down == 0 and not e_tank) ? \"여행\" : (fest ? \"축제\" : (today_e == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_e))))))"
+          "expr": "not e_in ? \"—\" : (e_down > 0 ? \"쓰러짐\" : (e_tank and today_e != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\" or vy_with2 == \"슈엔\" or vy_with3 == \"슈엔\") and e_down == 0 and not e_tank) ? \"여행\" : (fest ? \"축제\" : (today_e == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_e))))))"
         },
         {
           "set": "e_r1",
@@ -26179,7 +26306,7 @@
         },
         {
           "set": "f_did",
-          "expr": "not f_in ? \"—\" : (f_down > 0 ? \"쓰러짐\" : (f_tank and today_f != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\") and f_down == 0 and not f_tank) ? \"여행\" : (fest ? \"축제\" : (today_f == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_f))))))"
+          "expr": "not f_in ? \"—\" : (f_down > 0 ? \"쓰러짐\" : (f_tank and today_f != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\" or vy_with2 == \"푸리나\" or vy_with3 == \"푸리나\") and f_down == 0 and not f_tank) ? \"여행\" : (fest ? \"축제\" : (today_f == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_f))))))"
         },
         {
           "set": "f_r1",
@@ -26299,7 +26426,7 @@
         },
         {
           "set": "g_did",
-          "expr": "not g_in ? \"—\" : (g_down > 0 ? \"쓰러짐\" : (g_tank and today_g != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\") and g_down == 0 and not g_tank) ? \"여행\" : (fest ? \"축제\" : (today_g == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_g))))))"
+          "expr": "not g_in ? \"—\" : (g_down > 0 ? \"쓰러짐\" : (g_tank and today_g != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\" or vy_with2 == \"반디\" or vy_with3 == \"반디\") and g_down == 0 and not g_tank) ? \"여행\" : (fest ? \"축제\" : (today_g == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_g))))))"
         },
         {
           "set": "g_r1",
@@ -26419,7 +26546,7 @@
         },
         {
           "set": "h_did",
-          "expr": "not h_in ? \"—\" : (h_down > 0 ? \"쓰러짐\" : (h_tank and today_h != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\") and h_down == 0 and not h_tank) ? \"여행\" : (fest ? \"축제\" : (today_h == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_h))))))"
+          "expr": "not h_in ? \"—\" : (h_down > 0 ? \"쓰러짐\" : (h_tank and today_h != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\" or vy_with2 == \"카멜리아\" or vy_with3 == \"카멜리아\") and h_down == 0 and not h_tank) ? \"여행\" : (fest ? \"축제\" : (today_h == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_h))))))"
         },
         {
           "set": "h_r1",
@@ -26539,7 +26666,7 @@
         },
         {
           "set": "i_did",
-          "expr": "not i_in ? \"—\" : (i_down > 0 ? \"쓰러짐\" : (i_tank and today_i != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\") and i_down == 0 and not i_tank) ? \"여행\" : (fest ? \"축제\" : (today_i == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_i))))))"
+          "expr": "not i_in ? \"—\" : (i_down > 0 ? \"쓰러짐\" : (i_tank and today_i != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\" or vy_with2 == \"노엘\" or vy_with3 == \"노엘\") and i_down == 0 and not i_tank) ? \"여행\" : (fest ? \"축제\" : (today_i == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_i))))))"
         },
         {
           "set": "i_r1",
@@ -26659,7 +26786,7 @@
         },
         {
           "set": "j_did",
-          "expr": "not j_in ? \"—\" : (j_down > 0 ? \"쓰러짐\" : (j_tank and today_j != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\") and j_down == 0 and not j_tank) ? \"여행\" : (fest ? \"축제\" : (today_j == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_j))))))"
+          "expr": "not j_in ? \"—\" : (j_down > 0 ? \"쓰러짐\" : (j_tank and today_j != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\" or vy_with2 == \"리아무\" or vy_with3 == \"리아무\") and j_down == 0 and not j_tank) ? \"여행\" : (fest ? \"축제\" : (today_j == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_j))))))"
         },
         {
           "set": "j_r1",
@@ -26779,7 +26906,7 @@
         },
         {
           "set": "k_did",
-          "expr": "not k_in ? \"—\" : (k_down > 0 ? \"쓰러짐\" : (k_tank and today_k != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\") and k_down == 0 and not k_tank) ? \"여행\" : (fest ? \"축제\" : (today_k == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_k))))))"
+          "expr": "not k_in ? \"—\" : (k_down > 0 ? \"쓰러짐\" : (k_tank and today_k != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\" or vy_with2 == \"모야모\" or vy_with3 == \"모야모\") and k_down == 0 and not k_tank) ? \"여행\" : (fest ? \"축제\" : (today_k == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_k))))))"
         },
         {
           "set": "k_r1",
@@ -26899,7 +27026,7 @@
         },
         {
           "set": "l_did",
-          "expr": "not l_in ? \"—\" : (l_down > 0 ? \"쓰러짐\" : (l_tank and today_l != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\") and l_down == 0 and not l_tank) ? \"여행\" : (fest ? \"축제\" : (today_l == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_l))))))"
+          "expr": "not l_in ? \"—\" : (l_down > 0 ? \"쓰러짐\" : (l_tank and today_l != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\" or vy_with2 == \"아로나\" or vy_with3 == \"아로나\") and l_down == 0 and not l_tank) ? \"여행\" : (fest ? \"축제\" : (today_l == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_l))))))"
         },
         {
           "set": "l_r1",
@@ -27019,7 +27146,7 @@
         },
         {
           "set": "m_did",
-          "expr": "not m_in ? \"—\" : (m_down > 0 ? \"쓰러짐\" : (m_tank and today_m != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\") and m_down == 0 and not m_tank) ? \"여행\" : (fest ? \"축제\" : (today_m == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_m))))))"
+          "expr": "not m_in ? \"—\" : (m_down > 0 ? \"쓰러짐\" : (m_tank and today_m != \"\" ? \"재조정\" : ((vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\" or vy_with2 == \"치에\" or vy_with3 == \"치에\") and m_down == 0 and not m_tank) ? \"여행\" : (fest ? \"축제\" : (today_m == \"\" ? \"정산날\" : (holiday ? \"휴일\" : today_m))))))"
         },
         {
           "set": "m_r1",
@@ -27339,55 +27466,55 @@
         },
         {
           "set": "a_lone",
-          "expr": "a_in and a_care == 0 and date_day != \"아즈키\" and night_on != \"아즈키\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\") and a_down == 0 and not a_tank) ? min(99, a_lone + 1) : 0"
+          "expr": "a_in and a_care == 0 and date_day != \"아즈키\" and night_on != \"아즈키\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\" or vy_with2 == \"아즈키\" or vy_with3 == \"아즈키\") and a_down == 0 and not a_tank) ? min(99, a_lone + 1) : 0"
         },
         {
           "set": "b_lone",
-          "expr": "b_in and b_care == 0 and date_day != \"카나타\" and night_on != \"카나타\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\") and b_down == 0 and not b_tank) ? min(99, b_lone + 1) : 0"
+          "expr": "b_in and b_care == 0 and date_day != \"카나타\" and night_on != \"카나타\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\" or vy_with2 == \"카나타\" or vy_with3 == \"카나타\") and b_down == 0 and not b_tank) ? min(99, b_lone + 1) : 0"
         },
         {
           "set": "c_lone",
-          "expr": "c_in and c_care == 0 and date_day != \"아쿠아\" and night_on != \"아쿠아\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\") and c_down == 0 and not c_tank) ? min(99, c_lone + 1) : 0"
+          "expr": "c_in and c_care == 0 and date_day != \"아쿠아\" and night_on != \"아쿠아\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\" or vy_with2 == \"아쿠아\" or vy_with3 == \"아쿠아\") and c_down == 0 and not c_tank) ? min(99, c_lone + 1) : 0"
         },
         {
           "set": "d_lone",
-          "expr": "d_in and d_care == 0 and date_day != \"초텐쨩\" and night_on != \"초텐쨩\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\") and d_down == 0 and not d_tank) ? min(99, d_lone + 1) : 0"
+          "expr": "d_in and d_care == 0 and date_day != \"초텐쨩\" and night_on != \"초텐쨩\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\" or vy_with2 == \"초텐쨩\" or vy_with3 == \"초텐쨩\") and d_down == 0 and not d_tank) ? min(99, d_lone + 1) : 0"
         },
         {
           "set": "e_lone",
-          "expr": "e_in and e_care == 0 and date_day != \"슈엔\" and night_on != \"슈엔\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\") and e_down == 0 and not e_tank) ? min(99, e_lone + 1) : 0"
+          "expr": "e_in and e_care == 0 and date_day != \"슈엔\" and night_on != \"슈엔\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\" or vy_with2 == \"슈엔\" or vy_with3 == \"슈엔\") and e_down == 0 and not e_tank) ? min(99, e_lone + 1) : 0"
         },
         {
           "set": "f_lone",
-          "expr": "f_in and f_care == 0 and date_day != \"푸리나\" and night_on != \"푸리나\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\") and f_down == 0 and not f_tank) ? min(99, f_lone + 1) : 0"
+          "expr": "f_in and f_care == 0 and date_day != \"푸리나\" and night_on != \"푸리나\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\" or vy_with2 == \"푸리나\" or vy_with3 == \"푸리나\") and f_down == 0 and not f_tank) ? min(99, f_lone + 1) : 0"
         },
         {
           "set": "g_lone",
-          "expr": "g_in and g_care == 0 and date_day != \"반디\" and night_on != \"반디\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\") and g_down == 0 and not g_tank) ? min(99, g_lone + 1) : 0"
+          "expr": "g_in and g_care == 0 and date_day != \"반디\" and night_on != \"반디\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\" or vy_with2 == \"반디\" or vy_with3 == \"반디\") and g_down == 0 and not g_tank) ? min(99, g_lone + 1) : 0"
         },
         {
           "set": "h_lone",
-          "expr": "h_in and h_care == 0 and date_day != \"카멜리아\" and night_on != \"카멜리아\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\") and h_down == 0 and not h_tank) ? min(99, h_lone + 1) : 0"
+          "expr": "h_in and h_care == 0 and date_day != \"카멜리아\" and night_on != \"카멜리아\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\" or vy_with2 == \"카멜리아\" or vy_with3 == \"카멜리아\") and h_down == 0 and not h_tank) ? min(99, h_lone + 1) : 0"
         },
         {
           "set": "i_lone",
-          "expr": "i_in and i_care == 0 and date_day != \"노엘\" and night_on != \"노엘\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\") and i_down == 0 and not i_tank) ? min(99, i_lone + 1) : 0"
+          "expr": "i_in and i_care == 0 and date_day != \"노엘\" and night_on != \"노엘\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\" or vy_with2 == \"노엘\" or vy_with3 == \"노엘\") and i_down == 0 and not i_tank) ? min(99, i_lone + 1) : 0"
         },
         {
           "set": "j_lone",
-          "expr": "j_in and j_care == 0 and date_day != \"리아무\" and night_on != \"리아무\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\") and j_down == 0 and not j_tank) ? min(99, j_lone + 1) : 0"
+          "expr": "j_in and j_care == 0 and date_day != \"리아무\" and night_on != \"리아무\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\" or vy_with2 == \"리아무\" or vy_with3 == \"리아무\") and j_down == 0 and not j_tank) ? min(99, j_lone + 1) : 0"
         },
         {
           "set": "k_lone",
-          "expr": "k_in and k_care == 0 and date_day != \"모야모\" and night_on != \"모야모\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\") and k_down == 0 and not k_tank) ? min(99, k_lone + 1) : 0"
+          "expr": "k_in and k_care == 0 and date_day != \"모야모\" and night_on != \"모야모\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\" or vy_with2 == \"모야모\" or vy_with3 == \"모야모\") and k_down == 0 and not k_tank) ? min(99, k_lone + 1) : 0"
         },
         {
           "set": "l_lone",
-          "expr": "l_in and l_care == 0 and date_day != \"아로나\" and night_on != \"아로나\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\") and l_down == 0 and not l_tank) ? min(99, l_lone + 1) : 0"
+          "expr": "l_in and l_care == 0 and date_day != \"아로나\" and night_on != \"아로나\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\" or vy_with2 == \"아로나\" or vy_with3 == \"아로나\") and l_down == 0 and not l_tank) ? min(99, l_lone + 1) : 0"
         },
         {
           "set": "m_lone",
-          "expr": "m_in and m_care == 0 and date_day != \"치에\" and night_on != \"치에\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\") and m_down == 0 and not m_tank) ? min(99, m_lone + 1) : 0"
+          "expr": "m_in and m_care == 0 and date_day != \"치에\" and night_on != \"치에\" and not (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\" or vy_with2 == \"치에\" or vy_with3 == \"치에\") and m_down == 0 and not m_tank) ? min(99, m_lone + 1) : 0"
         },
         {
           "set": "duel_as",
@@ -30826,7 +30953,7 @@
         "value": "a_int",
         "stage": "a_bond",
         "when": "a_in",
-        "ready": "not a_tank and a_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\") and a_down == 0 and not a_tank))",
+        "ready": "not a_tank and a_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아즈키\" or vy_with2 == \"아즈키\" or vy_with3 == \"아즈키\") and a_down == 0 and not a_tank))",
         "img": "azki.nude.smile.3",
         "x": 50,
         "y": 19.2,
@@ -30850,7 +30977,7 @@
         "value": "b_int",
         "stage": "b_bond",
         "when": "b_in",
-        "ready": "not b_tank and b_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\") and b_down == 0 and not b_tank))",
+        "ready": "not b_tank and b_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카나타\" or vy_with2 == \"카나타\" or vy_with3 == \"카나타\") and b_down == 0 and not b_tank))",
         "img": "kanata.nude.smile.3",
         "x": 52.3,
         "y": 22.9,
@@ -30874,7 +31001,7 @@
         "value": "c_int",
         "stage": "c_bond",
         "when": "c_in",
-        "ready": "not c_tank and c_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\") and c_down == 0 and not c_tank))",
+        "ready": "not c_tank and c_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아쿠아\" or vy_with2 == \"아쿠아\" or vy_with3 == \"아쿠아\") and c_down == 0 and not c_tank))",
         "img": "aqua.nude.smile.3",
         "x": 49.2,
         "y": 21,
@@ -30898,7 +31025,7 @@
         "value": "d_int",
         "stage": "d_bond",
         "when": "d_in",
-        "ready": "not d_tank and d_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\") and d_down == 0 and not d_tank))",
+        "ready": "not d_tank and d_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"초텐쨩\" or vy_with2 == \"초텐쨩\" or vy_with3 == \"초텐쨩\") and d_down == 0 and not d_tank))",
         "img": "kangel.nude.smile.3",
         "x": 50,
         "y": 24.6,
@@ -30922,7 +31049,7 @@
         "value": "e_int",
         "stage": "e_bond",
         "when": "e_in",
-        "ready": "not e_tank and e_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\") and e_down == 0 and not e_tank))",
+        "ready": "not e_tank and e_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"슈엔\" or vy_with2 == \"슈엔\" or vy_with3 == \"슈엔\") and e_down == 0 and not e_tank))",
         "img": "syuen.nude.smile.3",
         "x": 51.5,
         "y": 22.9,
@@ -30946,7 +31073,7 @@
         "value": "f_int",
         "stage": "f_bond",
         "when": "f_in",
-        "ready": "not f_tank and f_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\") and f_down == 0 and not f_tank))",
+        "ready": "not f_tank and f_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"푸리나\" or vy_with2 == \"푸리나\" or vy_with3 == \"푸리나\") and f_down == 0 and not f_tank))",
         "img": "furina.nude.smile.3",
         "x": 51.5,
         "y": 22.9,
@@ -30970,7 +31097,7 @@
         "value": "g_int",
         "stage": "g_bond",
         "when": "g_in",
-        "ready": "not g_tank and g_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\") and g_down == 0 and not g_tank))",
+        "ready": "not g_tank and g_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"반디\" or vy_with2 == \"반디\" or vy_with3 == \"반디\") and g_down == 0 and not g_tank))",
         "img": "firefly.nude.smile.3",
         "x": 49.7,
         "y": 20.8,
@@ -30994,7 +31121,7 @@
         "value": "h_int",
         "stage": "h_bond",
         "when": "h_in",
-        "ready": "not h_tank and h_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\") and h_down == 0 and not h_tank))",
+        "ready": "not h_tank and h_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"카멜리아\" or vy_with2 == \"카멜리아\" or vy_with3 == \"카멜리아\") and h_down == 0 and not h_tank))",
         "img": "camellya.nude.smile.3",
         "x": 53.2,
         "y": 23.7,
@@ -31018,7 +31145,7 @@
         "value": "i_int",
         "stage": "i_bond",
         "when": "i_in",
-        "ready": "not i_tank and i_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\") and i_down == 0 and not i_tank))",
+        "ready": "not i_tank and i_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"노엘\" or vy_with2 == \"노엘\" or vy_with3 == \"노엘\") and i_down == 0 and not i_tank))",
         "img": "noel.nude.smile.3",
         "x": 50,
         "y": 21,
@@ -31042,7 +31169,7 @@
         "value": "j_int",
         "stage": "j_bond",
         "when": "j_in",
-        "ready": "not j_tank and j_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\") and j_down == 0 and not j_tank))",
+        "ready": "not j_tank and j_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"리아무\" or vy_with2 == \"리아무\" or vy_with3 == \"리아무\") and j_down == 0 and not j_tank))",
         "img": "riamu.nude.smile.3",
         "x": 50,
         "y": 21,
@@ -31066,7 +31193,7 @@
         "value": "k_int",
         "stage": "k_bond",
         "when": "k_in",
-        "ready": "not k_tank and k_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\") and k_down == 0 and not k_tank))",
+        "ready": "not k_tank and k_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"모야모\" or vy_with2 == \"모야모\" or vy_with3 == \"모야모\") and k_down == 0 and not k_tank))",
         "img": "iono.nude.smile.3",
         "x": 50,
         "y": 21,
@@ -31090,7 +31217,7 @@
         "value": "l_int",
         "stage": "l_bond",
         "when": "l_in",
-        "ready": "not l_tank and l_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\") and l_down == 0 and not l_tank))",
+        "ready": "not l_tank and l_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"아로나\" or vy_with2 == \"아로나\" or vy_with3 == \"아로나\") and l_down == 0 and not l_tank))",
         "img": "arona.nude.smile.3",
         "x": 50,
         "y": 21,
@@ -31114,7 +31241,7 @@
         "value": "m_int",
         "stage": "m_bond",
         "when": "m_in",
-        "ready": "not m_tank and m_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\") and m_down == 0 and not m_tank))",
+        "ready": "not m_tank and m_down == 0 and (vy_on == \"\" or (vy_day != \"\" and (vy_with == \"다 같이\" or vy_with == \"치에\" or vy_with2 == \"치에\" or vy_with3 == \"치에\") and m_down == 0 and not m_tank))",
         "img": "chie.nude.smile.3",
         "x": 50,
         "y": 21,
@@ -33516,7 +33643,7 @@
         ],
         "when": "was_vy_day != \"\"",
         "title": "{was_vy_day}",
-        "sub": "{was_month}월 {was_dom}일 · {vy_with == \"다 같이\" ? \"다 같이\" : (vy_with == \"아즈키\" ? \"아즈키와\" : (vy_with == \"카나타\" ? \"카나타와\" : (vy_with == \"아쿠아\" ? \"아쿠아와\" : (vy_with == \"초텐쨩\" ? \"초텐쨩과\" : (vy_with == \"슈엔\" ? \"슈엔과\" : (vy_with == \"푸리나\" ? \"푸리나와\" : (vy_with == \"반디\" ? \"반디와\" : (vy_with == \"카멜리아\" ? \"카멜리아와\" : (vy_with == \"노엘\" ? \"노엘과\" : (vy_with == \"리아무\" ? \"리아무와\" : (vy_with == \"모야모\" ? \"모야모와\" : (vy_with == \"아로나\" ? \"아로나와\" : (vy_with == \"치에\" ? \"치에와\" : \"\")))))))))))))}",
+        "sub": "{was_month}월 {was_dom}일 · {vy_names}",
         "note": "{was_vy_tale}",
         "photo": {
           "bg": "{was_vy_dark ? (was_vy_day == \"벨드라 전역\" ? \"bg.veldra_south.night.clear\" : (was_vy_day == \"고리 정거장\" ? \"bg.ring_station.night.clear\" : (was_vy_day == \"토르바 광산 위성\" ? \"bg.torva.night.clear\" : (was_vy_day == \"휴양 행성 리네아\" ? \"bg.linea.night.clear\" : (was_vy_day == \"코어 월드\" ? \"bg.core_world.night.clear\" : \"\"))))) : (was_vy_day == \"벨드라 전역\" ? \"bg.veldra_south.day.clear\" : (was_vy_day == \"고리 정거장\" ? \"bg.ring_station.day.clear\" : (was_vy_day == \"토르바 광산 위성\" ? \"bg.torva.day.clear\" : (was_vy_day == \"휴양 행성 리네아\" ? \"bg.linea.day.clear\" : (was_vy_day == \"코어 월드\" ? \"bg.core_world.day.clear\" : \"\")))))}",
@@ -34233,7 +34360,7 @@
         },
         {
           "when": "vy_on != \"\"",
-          "text": "🚀 {vy_on}에 와 있다 — 하루를 마치면 {vy_with != \"다 같이\" and not vy_dark and hour < 22 ? \"그곳의 밤부터 보낸다\" : \"밤배로 돌아온다\"}",
+          "text": "🚀 {vy_on}에 와 있다 — 하루를 마치면 {vy_num <= 3 and not vy_dark and hour < 22 ? \"그곳의 밤부터 보낸다\" : \"밤배로 돌아온다\"}",
           "tab": "voyage",
           "tone": "ok"
         },
@@ -36670,7 +36797,7 @@
         "when": "pl_on",
         "view": "board",
         "top": true,
-        "note": "점유율 20%를 채운 곳이면 갈 수 있다. 월~토 정오 전에, 한 주에 한 번. 간 사람은 그날 일을 쉰다. 둘이 간 날에는 그곳에서 밤까지 보내고 밤배로 돌아온다. 안 가도 손해는 없다.",
+        "note": "점유율 20%를 채운 곳이면 갈 수 있다. 월~토 정오 전에, 한 주에 한 번. 간 사람은 그날 일을 쉰다. 데려간 식구가 셋까지면 그곳에서 밤까지 보내고 밤배로 돌아온다. 안 가도 손해는 없다.",
         "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><h4>🎫 여행 수첩 — {vy_stamps} / 5</h4><div class=\"vy-book\"><div class=\"vy-s vy-veldra {vs_veldra > 0 ? \"vy-on\" : (sh_veldra >= 40 ? \"\" : \"vy-off\")}\"><i>🌾</i><b>벨드라 전역</b><small>{vs_veldra > 0 ? vd_veldra + (vs_veldra > 1 ? \" · \" + vs_veldra + \"번\" : \"\") : (sh_veldra >= 40 ? \"아직 안 가 봤다\" : \"🔒 점유율 20%부터\")}</small></div><div class=\"vy-s vy-ring {vs_ring > 0 ? \"vy-on\" : (sh_ring >= 40 ? \"\" : \"vy-off\")}\"><i>🛰️</i><b>고리 정거장</b><small>{vs_ring > 0 ? vd_ring + (vs_ring > 1 ? \" · \" + vs_ring + \"번\" : \"\") : (sh_ring >= 40 ? \"아직 안 가 봤다\" : \"🔒 점유율 20%부터\")}</small></div><div class=\"vy-s vy-torva {vs_torva > 0 ? \"vy-on\" : (sh_torva >= 40 ? \"\" : \"vy-off\")}\"><i>⛏️</i><b>토르바 광산 위성</b><small>{vs_torva > 0 ? vd_torva + (vs_torva > 1 ? \" · \" + vs_torva + \"번\" : \"\") : (sh_torva >= 40 ? \"아직 안 가 봤다\" : \"🔒 점유율 20%부터\")}</small></div><div class=\"vy-s vy-linea {vs_linea > 0 ? \"vy-on\" : (sh_linea >= 40 ? \"\" : \"vy-off\")}\"><i>🏝️</i><b>휴양 행성 리네아</b><small>{vs_linea > 0 ? vd_linea + (vs_linea > 1 ? \" · \" + vs_linea + \"번\" : \"\") : (sh_linea >= 40 ? \"아직 안 가 봤다\" : \"🔒 점유율 20%부터\")}</small></div><div class=\"vy-s vy-core {vs_core > 0 ? \"vy-on\" : (sh_core >= 40 ? \"\" : \"vy-off\")}\"><i>🏙️</i><b>코어 월드</b><small>{vs_core > 0 ? vd_core + (vs_core > 1 ? \" · \" + vs_core + \"번\" : \"\") : (sh_core >= 40 ? \"아직 안 가 봤다\" : \"🔒 점유율 20%부터\")}</small></div></div></div></div>",
         "slots": [
           {
@@ -36678,7 +36805,7 @@
             "label": "누구와",
             "keep": true,
             "showWhen": "vy_on == \"\"",
-            "say": "{vy_who == \"비움\" ? \"한 사람과 둘이서, 또는 다 같이\" : (vy_who == \"다 같이\" ? \"모두 기분 +10 · 친밀도 +2\" : \"기분 +12 · 친밀도 +6, 그곳의 밤까지\")}",
+            "say": "{vy_who == \"비움\" ? \"한 사람에서 세 사람까지 골라서, 또는 다 같이\" : vy_gain}",
             "choices": {
               "다 같이": {
                 "note": "갈 수 있는 식구 {vy_n}명 — 모두 오늘 일을 쉰다",
@@ -36687,68 +36814,214 @@
               },
               "아즈키": {
                 "note": "{today_a == \"\" ? \"\" : \"오늘 \" + today_a + \" · \"}기분 {a_mood}",
-                "when": "(a_in and a_down == 0 and not a_tank)",
-                "lock": "{a_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+                "when": "(a_in and a_down == 0 and not a_tank) and not (vy_p2 == \"아즈키\" or vy_p3 == \"아즈키\")",
+                "lock": "{not a_in ? \"아직 깨어나지 않았다\" : (vy_p2 == \"아즈키\" or vy_p3 == \"아즈키\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
               },
               "카나타": {
                 "note": "{today_b == \"\" ? \"\" : \"오늘 \" + today_b + \" · \"}기분 {b_mood}",
-                "when": "(b_in and b_down == 0 and not b_tank)",
-                "lock": "{b_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+                "when": "(b_in and b_down == 0 and not b_tank) and not (vy_p2 == \"카나타\" or vy_p3 == \"카나타\")",
+                "lock": "{not b_in ? \"아직 깨어나지 않았다\" : (vy_p2 == \"카나타\" or vy_p3 == \"카나타\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
               },
               "아쿠아": {
                 "note": "{today_c == \"\" ? \"\" : \"오늘 \" + today_c + \" · \"}기분 {c_mood}",
-                "when": "(c_in and c_down == 0 and not c_tank)",
-                "lock": "{c_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+                "when": "(c_in and c_down == 0 and not c_tank) and not (vy_p2 == \"아쿠아\" or vy_p3 == \"아쿠아\")",
+                "lock": "{not c_in ? \"아직 깨어나지 않았다\" : (vy_p2 == \"아쿠아\" or vy_p3 == \"아쿠아\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
               },
               "초텐쨩": {
                 "note": "{today_d == \"\" ? \"\" : \"오늘 \" + today_d + \" · \"}기분 {d_mood}",
-                "when": "(d_in and d_down == 0 and not d_tank)",
-                "lock": "{d_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+                "when": "(d_in and d_down == 0 and not d_tank) and not (vy_p2 == \"초텐쨩\" or vy_p3 == \"초텐쨩\")",
+                "lock": "{not d_in ? \"아직 깨어나지 않았다\" : (vy_p2 == \"초텐쨩\" or vy_p3 == \"초텐쨩\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
               },
               "슈엔": {
                 "note": "{today_e == \"\" ? \"\" : \"오늘 \" + today_e + \" · \"}기분 {e_mood}",
-                "when": "(e_in and e_down == 0 and not e_tank)",
-                "lock": "{e_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+                "when": "(e_in and e_down == 0 and not e_tank) and not (vy_p2 == \"슈엔\" or vy_p3 == \"슈엔\")",
+                "lock": "{not e_in ? \"아직 깨어나지 않았다\" : (vy_p2 == \"슈엔\" or vy_p3 == \"슈엔\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
               },
               "푸리나": {
                 "note": "{today_f == \"\" ? \"\" : \"오늘 \" + today_f + \" · \"}기분 {f_mood}",
-                "when": "(f_in and f_down == 0 and not f_tank)",
-                "lock": "{f_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+                "when": "(f_in and f_down == 0 and not f_tank) and not (vy_p2 == \"푸리나\" or vy_p3 == \"푸리나\")",
+                "lock": "{not f_in ? \"아직 깨어나지 않았다\" : (vy_p2 == \"푸리나\" or vy_p3 == \"푸리나\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
               },
               "반디": {
                 "note": "{today_g == \"\" ? \"\" : \"오늘 \" + today_g + \" · \"}기분 {g_mood}",
-                "when": "(g_in and g_down == 0 and not g_tank)",
-                "lock": "{g_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+                "when": "(g_in and g_down == 0 and not g_tank) and not (vy_p2 == \"반디\" or vy_p3 == \"반디\")",
+                "lock": "{not g_in ? \"아직 깨어나지 않았다\" : (vy_p2 == \"반디\" or vy_p3 == \"반디\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
               },
               "카멜리아": {
                 "note": "{today_h == \"\" ? \"\" : \"오늘 \" + today_h + \" · \"}기분 {h_mood}",
-                "when": "(h_in and h_down == 0 and not h_tank)",
-                "lock": "{h_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+                "when": "(h_in and h_down == 0 and not h_tank) and not (vy_p2 == \"카멜리아\" or vy_p3 == \"카멜리아\")",
+                "lock": "{not h_in ? \"아직 깨어나지 않았다\" : (vy_p2 == \"카멜리아\" or vy_p3 == \"카멜리아\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
               },
               "노엘": {
                 "note": "{today_i == \"\" ? \"\" : \"오늘 \" + today_i + \" · \"}기분 {i_mood}",
-                "when": "(i_in and i_down == 0 and not i_tank)",
-                "lock": "{i_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+                "when": "(i_in and i_down == 0 and not i_tank) and not (vy_p2 == \"노엘\" or vy_p3 == \"노엘\")",
+                "lock": "{not i_in ? \"아직 깨어나지 않았다\" : (vy_p2 == \"노엘\" or vy_p3 == \"노엘\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
               },
               "리아무": {
                 "note": "{today_j == \"\" ? \"\" : \"오늘 \" + today_j + \" · \"}기분 {j_mood}",
-                "when": "(j_in and j_down == 0 and not j_tank)",
-                "lock": "{j_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+                "when": "(j_in and j_down == 0 and not j_tank) and not (vy_p2 == \"리아무\" or vy_p3 == \"리아무\")",
+                "lock": "{not j_in ? \"아직 깨어나지 않았다\" : (vy_p2 == \"리아무\" or vy_p3 == \"리아무\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
               },
               "모야모": {
                 "note": "{today_k == \"\" ? \"\" : \"오늘 \" + today_k + \" · \"}기분 {k_mood}",
-                "when": "(k_in and k_down == 0 and not k_tank)",
-                "lock": "{k_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+                "when": "(k_in and k_down == 0 and not k_tank) and not (vy_p2 == \"모야모\" or vy_p3 == \"모야모\")",
+                "lock": "{not k_in ? \"아직 깨어나지 않았다\" : (vy_p2 == \"모야모\" or vy_p3 == \"모야모\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
               },
               "아로나": {
                 "note": "{today_l == \"\" ? \"\" : \"오늘 \" + today_l + \" · \"}기분 {l_mood}",
-                "when": "(l_in and l_down == 0 and not l_tank)",
-                "lock": "{l_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+                "when": "(l_in and l_down == 0 and not l_tank) and not (vy_p2 == \"아로나\" or vy_p3 == \"아로나\")",
+                "lock": "{not l_in ? \"아직 깨어나지 않았다\" : (vy_p2 == \"아로나\" or vy_p3 == \"아로나\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
               },
               "치에": {
                 "note": "{today_m == \"\" ? \"\" : \"오늘 \" + today_m + \" · \"}기분 {m_mood}",
-                "when": "(m_in and m_down == 0 and not m_tank)",
-                "lock": "{m_in ? \"쉬어야 한다\" : \"아직 깨어나지 않았다\"}"
+                "when": "(m_in and m_down == 0 and not m_tank) and not (vy_p2 == \"치에\" or vy_p3 == \"치에\")",
+                "lock": "{not m_in ? \"아직 깨어나지 않았다\" : (vy_p2 == \"치에\" or vy_p3 == \"치에\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              }
+            }
+          },
+          {
+            "var": "vy_who2",
+            "label": "또 누구와",
+            "showWhen": "vy_on == \"\" and (vy_who != \"비움\" and vy_who != \"다 같이\") and (vy_n >= 2 or vy_p2 != \"\")",
+            "say": "{vy_p2 == \"\" ? \"비워 두면 둘이서 간다\" : (vy_p3 == \"\" ? \"셋이서 간다\" : \"넷이서 간다\")}",
+            "choices": {
+              "아즈키": {
+                "note": "{today_a == \"\" ? \"\" : \"오늘 \" + today_a + \" · \"}기분 {a_mood}",
+                "when": "(a_in and a_down == 0 and not a_tank) and not (vy_who == \"아즈키\" or vy_p3 == \"아즈키\")",
+                "lock": "{not a_in ? \"아직 깨어나지 않았다\" : (vy_who == \"아즈키\" or vy_p3 == \"아즈키\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "카나타": {
+                "note": "{today_b == \"\" ? \"\" : \"오늘 \" + today_b + \" · \"}기분 {b_mood}",
+                "when": "(b_in and b_down == 0 and not b_tank) and not (vy_who == \"카나타\" or vy_p3 == \"카나타\")",
+                "lock": "{not b_in ? \"아직 깨어나지 않았다\" : (vy_who == \"카나타\" or vy_p3 == \"카나타\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "아쿠아": {
+                "note": "{today_c == \"\" ? \"\" : \"오늘 \" + today_c + \" · \"}기분 {c_mood}",
+                "when": "(c_in and c_down == 0 and not c_tank) and not (vy_who == \"아쿠아\" or vy_p3 == \"아쿠아\")",
+                "lock": "{not c_in ? \"아직 깨어나지 않았다\" : (vy_who == \"아쿠아\" or vy_p3 == \"아쿠아\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "초텐쨩": {
+                "note": "{today_d == \"\" ? \"\" : \"오늘 \" + today_d + \" · \"}기분 {d_mood}",
+                "when": "(d_in and d_down == 0 and not d_tank) and not (vy_who == \"초텐쨩\" or vy_p3 == \"초텐쨩\")",
+                "lock": "{not d_in ? \"아직 깨어나지 않았다\" : (vy_who == \"초텐쨩\" or vy_p3 == \"초텐쨩\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "슈엔": {
+                "note": "{today_e == \"\" ? \"\" : \"오늘 \" + today_e + \" · \"}기분 {e_mood}",
+                "when": "(e_in and e_down == 0 and not e_tank) and not (vy_who == \"슈엔\" or vy_p3 == \"슈엔\")",
+                "lock": "{not e_in ? \"아직 깨어나지 않았다\" : (vy_who == \"슈엔\" or vy_p3 == \"슈엔\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "푸리나": {
+                "note": "{today_f == \"\" ? \"\" : \"오늘 \" + today_f + \" · \"}기분 {f_mood}",
+                "when": "(f_in and f_down == 0 and not f_tank) and not (vy_who == \"푸리나\" or vy_p3 == \"푸리나\")",
+                "lock": "{not f_in ? \"아직 깨어나지 않았다\" : (vy_who == \"푸리나\" or vy_p3 == \"푸리나\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "반디": {
+                "note": "{today_g == \"\" ? \"\" : \"오늘 \" + today_g + \" · \"}기분 {g_mood}",
+                "when": "(g_in and g_down == 0 and not g_tank) and not (vy_who == \"반디\" or vy_p3 == \"반디\")",
+                "lock": "{not g_in ? \"아직 깨어나지 않았다\" : (vy_who == \"반디\" or vy_p3 == \"반디\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "카멜리아": {
+                "note": "{today_h == \"\" ? \"\" : \"오늘 \" + today_h + \" · \"}기분 {h_mood}",
+                "when": "(h_in and h_down == 0 and not h_tank) and not (vy_who == \"카멜리아\" or vy_p3 == \"카멜리아\")",
+                "lock": "{not h_in ? \"아직 깨어나지 않았다\" : (vy_who == \"카멜리아\" or vy_p3 == \"카멜리아\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "노엘": {
+                "note": "{today_i == \"\" ? \"\" : \"오늘 \" + today_i + \" · \"}기분 {i_mood}",
+                "when": "(i_in and i_down == 0 and not i_tank) and not (vy_who == \"노엘\" or vy_p3 == \"노엘\")",
+                "lock": "{not i_in ? \"아직 깨어나지 않았다\" : (vy_who == \"노엘\" or vy_p3 == \"노엘\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "리아무": {
+                "note": "{today_j == \"\" ? \"\" : \"오늘 \" + today_j + \" · \"}기분 {j_mood}",
+                "when": "(j_in and j_down == 0 and not j_tank) and not (vy_who == \"리아무\" or vy_p3 == \"리아무\")",
+                "lock": "{not j_in ? \"아직 깨어나지 않았다\" : (vy_who == \"리아무\" or vy_p3 == \"리아무\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "모야모": {
+                "note": "{today_k == \"\" ? \"\" : \"오늘 \" + today_k + \" · \"}기분 {k_mood}",
+                "when": "(k_in and k_down == 0 and not k_tank) and not (vy_who == \"모야모\" or vy_p3 == \"모야모\")",
+                "lock": "{not k_in ? \"아직 깨어나지 않았다\" : (vy_who == \"모야모\" or vy_p3 == \"모야모\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "아로나": {
+                "note": "{today_l == \"\" ? \"\" : \"오늘 \" + today_l + \" · \"}기분 {l_mood}",
+                "when": "(l_in and l_down == 0 and not l_tank) and not (vy_who == \"아로나\" or vy_p3 == \"아로나\")",
+                "lock": "{not l_in ? \"아직 깨어나지 않았다\" : (vy_who == \"아로나\" or vy_p3 == \"아로나\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "치에": {
+                "note": "{today_m == \"\" ? \"\" : \"오늘 \" + today_m + \" · \"}기분 {m_mood}",
+                "when": "(m_in and m_down == 0 and not m_tank) and not (vy_who == \"치에\" or vy_p3 == \"치에\")",
+                "lock": "{not m_in ? \"아직 깨어나지 않았다\" : (vy_who == \"치에\" or vy_p3 == \"치에\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              }
+            }
+          },
+          {
+            "var": "vy_who3",
+            "label": "한 사람 더",
+            "showWhen": "vy_on == \"\" and vy_p2 != \"\" and (vy_n >= 3 or vy_p3 != \"\")",
+            "say": "{vy_p3 == \"\" ? \"비워 두면 셋이서 간다\" : \"넷이서 간다\"}",
+            "choices": {
+              "아즈키": {
+                "note": "{today_a == \"\" ? \"\" : \"오늘 \" + today_a + \" · \"}기분 {a_mood}",
+                "when": "(a_in and a_down == 0 and not a_tank) and not (vy_who == \"아즈키\" or vy_p2 == \"아즈키\")",
+                "lock": "{not a_in ? \"아직 깨어나지 않았다\" : (vy_who == \"아즈키\" or vy_p2 == \"아즈키\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "카나타": {
+                "note": "{today_b == \"\" ? \"\" : \"오늘 \" + today_b + \" · \"}기분 {b_mood}",
+                "when": "(b_in and b_down == 0 and not b_tank) and not (vy_who == \"카나타\" or vy_p2 == \"카나타\")",
+                "lock": "{not b_in ? \"아직 깨어나지 않았다\" : (vy_who == \"카나타\" or vy_p2 == \"카나타\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "아쿠아": {
+                "note": "{today_c == \"\" ? \"\" : \"오늘 \" + today_c + \" · \"}기분 {c_mood}",
+                "when": "(c_in and c_down == 0 and not c_tank) and not (vy_who == \"아쿠아\" or vy_p2 == \"아쿠아\")",
+                "lock": "{not c_in ? \"아직 깨어나지 않았다\" : (vy_who == \"아쿠아\" or vy_p2 == \"아쿠아\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "초텐쨩": {
+                "note": "{today_d == \"\" ? \"\" : \"오늘 \" + today_d + \" · \"}기분 {d_mood}",
+                "when": "(d_in and d_down == 0 and not d_tank) and not (vy_who == \"초텐쨩\" or vy_p2 == \"초텐쨩\")",
+                "lock": "{not d_in ? \"아직 깨어나지 않았다\" : (vy_who == \"초텐쨩\" or vy_p2 == \"초텐쨩\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "슈엔": {
+                "note": "{today_e == \"\" ? \"\" : \"오늘 \" + today_e + \" · \"}기분 {e_mood}",
+                "when": "(e_in and e_down == 0 and not e_tank) and not (vy_who == \"슈엔\" or vy_p2 == \"슈엔\")",
+                "lock": "{not e_in ? \"아직 깨어나지 않았다\" : (vy_who == \"슈엔\" or vy_p2 == \"슈엔\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "푸리나": {
+                "note": "{today_f == \"\" ? \"\" : \"오늘 \" + today_f + \" · \"}기분 {f_mood}",
+                "when": "(f_in and f_down == 0 and not f_tank) and not (vy_who == \"푸리나\" or vy_p2 == \"푸리나\")",
+                "lock": "{not f_in ? \"아직 깨어나지 않았다\" : (vy_who == \"푸리나\" or vy_p2 == \"푸리나\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "반디": {
+                "note": "{today_g == \"\" ? \"\" : \"오늘 \" + today_g + \" · \"}기분 {g_mood}",
+                "when": "(g_in and g_down == 0 and not g_tank) and not (vy_who == \"반디\" or vy_p2 == \"반디\")",
+                "lock": "{not g_in ? \"아직 깨어나지 않았다\" : (vy_who == \"반디\" or vy_p2 == \"반디\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "카멜리아": {
+                "note": "{today_h == \"\" ? \"\" : \"오늘 \" + today_h + \" · \"}기분 {h_mood}",
+                "when": "(h_in and h_down == 0 and not h_tank) and not (vy_who == \"카멜리아\" or vy_p2 == \"카멜리아\")",
+                "lock": "{not h_in ? \"아직 깨어나지 않았다\" : (vy_who == \"카멜리아\" or vy_p2 == \"카멜리아\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "노엘": {
+                "note": "{today_i == \"\" ? \"\" : \"오늘 \" + today_i + \" · \"}기분 {i_mood}",
+                "when": "(i_in and i_down == 0 and not i_tank) and not (vy_who == \"노엘\" or vy_p2 == \"노엘\")",
+                "lock": "{not i_in ? \"아직 깨어나지 않았다\" : (vy_who == \"노엘\" or vy_p2 == \"노엘\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "리아무": {
+                "note": "{today_j == \"\" ? \"\" : \"오늘 \" + today_j + \" · \"}기분 {j_mood}",
+                "when": "(j_in and j_down == 0 and not j_tank) and not (vy_who == \"리아무\" or vy_p2 == \"리아무\")",
+                "lock": "{not j_in ? \"아직 깨어나지 않았다\" : (vy_who == \"리아무\" or vy_p2 == \"리아무\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "모야모": {
+                "note": "{today_k == \"\" ? \"\" : \"오늘 \" + today_k + \" · \"}기분 {k_mood}",
+                "when": "(k_in and k_down == 0 and not k_tank) and not (vy_who == \"모야모\" or vy_p2 == \"모야모\")",
+                "lock": "{not k_in ? \"아직 깨어나지 않았다\" : (vy_who == \"모야모\" or vy_p2 == \"모야모\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "아로나": {
+                "note": "{today_l == \"\" ? \"\" : \"오늘 \" + today_l + \" · \"}기분 {l_mood}",
+                "when": "(l_in and l_down == 0 and not l_tank) and not (vy_who == \"아로나\" or vy_p2 == \"아로나\")",
+                "lock": "{not l_in ? \"아직 깨어나지 않았다\" : (vy_who == \"아로나\" or vy_p2 == \"아로나\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
+              },
+              "치에": {
+                "note": "{today_m == \"\" ? \"\" : \"오늘 \" + today_m + \" · \"}기분 {m_mood}",
+                "when": "(m_in and m_down == 0 and not m_tank) and not (vy_who == \"치에\" or vy_p2 == \"치에\")",
+                "lock": "{not m_in ? \"아직 깨어나지 않았다\" : (vy_who == \"치에\" or vy_p2 == \"치에\" ? \"이미 골랐다\" : \"쉬어야 한다\")}"
               }
             }
           },
@@ -36793,7 +37066,7 @@
         ],
         "actionInfo": {
           "vy_go": {
-            "title": "🚀 {vy_who == \"비움\" ? \"행성 여행\" : vy_who + \" · \" + vy_to}",
+            "title": "🚀 {vy_who == \"비움\" ? \"행성 여행\" : vy_pick + \" → \" + vy_to}",
             "note": "{vy_why != \"\" ? vy_why : \"다음 입력에 떠난다. 매니저까지 \" + ((vy_cost) >= 1000 ? floor((vy_cost) / 1000) + \",\" + ((vy_cost) % 1000 < 10 ? \"00\" : ((vy_cost) % 1000 < 100 ? \"0\" : \"\")) + (vy_cost) % 1000 : \"\" + (vy_cost)) + \"cr\" + (spare_cash < vy_cost ? \" · ⚠ 다녀오면 이번 주 낼 돈이 모자란다\" : \"\")}",
             "button": "{vy_why != \"\" ? \"떠나기\" : ((vy_cost) >= 1000 ? floor((vy_cost) / 1000) + \",\" + ((vy_cost) % 1000 < 10 ? \"00\" : ((vy_cost) % 1000 < 100 ? \"0\" : \"\")) + (vy_cost) % 1000 : \"\" + (vy_cost)) + \"cr에 떠나기\"}",
             "showWhen": "vy_on == \"\""
@@ -49794,12 +50067,12 @@
     {
       "id": "voyaging",
       "when": "vy_on != \"\"",
-      "text": "[여행 중] 매니저는 {(vy_with == \"다 같이\" ? \"정제소 식구들과 다 같이\" : (vy_with == \"아즈키\" ? \"아즈키와 단둘이\" : (vy_with == \"카나타\" ? \"카나타와 단둘이\" : (vy_with == \"아쿠아\" ? \"아쿠아와 단둘이\" : (vy_with == \"초텐쨩\" ? \"초텐쨩과 단둘이\" : (vy_with == \"슈엔\" ? \"슈엔과 단둘이\" : (vy_with == \"푸리나\" ? \"푸리나와 단둘이\" : (vy_with == \"반디\" ? \"반디와 단둘이\" : (vy_with == \"카멜리아\" ? \"카멜리아와 단둘이\" : (vy_with == \"노엘\" ? \"노엘과 단둘이\" : (vy_with == \"리아무\" ? \"리아무와 단둘이\" : (vy_with == \"모야모\" ? \"모야모와 단둘이\" : (vy_with == \"아로나\" ? \"아로나와 단둘이\" : (vy_with == \"치에\" ? \"치에와 단둘이\" : \"\"))))))))))))))} {vy_on}에 와 있다. 지금 있는 곳은 {location} — {(vy_on == \"벨드라 전역\" ? \"벨드라 남쪽의 큰 교역소 앞마당이다. 나무로 짠 곡물 저장고가 줄지어 서 있고, 그 뒤로 밀밭이 지평선까지 이어진다. 밀브룩보다 넓고 휑하다.\" : (vy_on == \"고리 정거장\" ? \"고리 행성 곁에 떠 있는 낡은 정거장의 긴 전망 복도다. 한쪽 벽이 통째로 창이라 고리 행성과 부두에 묶인 화물선이 보이고, 긴 의자에서 뱃사람들이 배를 기다린다.\" : (vy_on == \"토르바 광산 위성\" ? \"광산 위성의 유리 돔 안에 있는 마을 광장이다. 붉은 벽돌집이 다닥다닥 붙어 있고, 큰 바퀴가 달린 승강기 탑이 그 위로 솟았다. 돔 밖은 붉은 벼랑과 검은 하늘이다.\" : (vy_on == \"휴양 행성 리네아\" ? \"바다뿐인 휴양 행성의 물가 산책로다. 물 위에 둥근 지붕의 손님 집들이 떠 있고, 얕은 물은 바닥의 모래가 비칠 만큼 맑다.\" : (vy_on == \"코어 월드\" ? \"도시가 행성을 통째로 덮은 곳의 상점 거리다. 유리 탑 사이로 구름다리가 겹겹이 걸려 있고, 길 건너에는 아스테르 합성의 푸른 본사가 서 있다.\" : \"\")))))} {vy_new ? \"여기서 있는 일: \" + vy_tale + \" \" : \"\"}{hour >= 20 or hour < 5 ? (vy_on == \"벨드라 전역\" ? \"마당의 등 몇 개와 창고의 창 하나에만 불이 들어오고, 고리 행성이 밀밭 위로 크게 떠 있다. \" : (vy_on == \"고리 정거장\" ? \"천장의 등이 꺼지고 바닥의 작은 등만 남는다. 창밖의 고리 행성이 복도를 희미하게 비춘다. \" : (vy_on == \"토르바 광산 위성\" ? \"돔의 조명이 꺼지고 집집의 창과 줄에 매단 작은 등에 불이 들어온다. 유리 너머로 별이 또렷하다. \" : (vy_on == \"휴양 행성 리네아\" ? \"달 둘이 잔잔한 바다에 뜨고 산책로를 따라 등이 켜진다. 물 위의 집마다 불빛이 번진다. \" : (vy_on == \"코어 월드\" ? \"가게마다 금빛 불이 켜지고, 까마득한 위로 작은 배들의 불빛이 줄지어 흐른다. \" : \"\"))))) : \"\"}정제소의 지점도 이곳에 있다({(vy_on == \"벨드라 전역\" ? (br_veldra <= 1 ? \"남쪽 섹터 교역소 한쪽에 판매대를 하나 얻었다\" : (br_veldra <= 2 ? \"교역소 옆의 빈 곡물 창고를 가게로 고쳤다\" : \"교역소 정문 앞에 정제소 이름을 건 본점을 열었다\")) : (vy_on == \"고리 정거장\" ? (br_ring <= 1 ? \"화물 부두에 자판기 한 대를 들였다\" : (br_ring <= 2 ? \"전망 복도 끝의 닫혀 있던 음료 판매대를 이어받았다\" : \"도착 홀 정면에 가게를 냈다\")) : (vy_on == \"토르바 광산 위성\" ? (br_torva <= 1 ? \"승강기 입구에 교대 시간마다 서는 손수레를 냈다\" : (br_torva <= 2 ? \"광장 모퉁이의 빈집을 가게로 고쳤다\" : \"광부 식당과 벽을 튼 큰 가게를 열었다\")) : (vy_on == \"휴양 행성 리네아\" ? (br_linea <= 1 ? \"물 위 숙소의 아침 식탁에 작은 병으로 올리기로 했다\" : (br_linea <= 2 ? \"산책로에 차양을 친 가게를 냈다\" : \"선착장 앞에 통유리 가게를 열었다\")) : (vy_on == \"코어 월드\" ? (br_core <= 1 ? \"아스테르 합성 맞은편의 좁은 가게를 얻었다\" : (br_core <= 2 ? \"옆 가게까지 터서 두 배로 넓혔다\" : \"건물 한 층을 빌려 본점으로 꾸몄다\")) : \"\")))))}). {vy_with != \"다 같이\" ? \"다른 식구는 정제소에서 평소대로 일하고 있어 이 자리에 없다.\" : \"같이 온 사람은 현황에 여행 중이라고 적힌 식구뿐이다.\"} 뱃삯은 장부에서 이미 빠졌다. 현황의 날씨는 밀브룩의 것이니 여기서는 쓰지 않는다. 돌아가는 배는 밤에 뜬다. 언제 돌아갈지는 유저가 정하니 그때까지 이곳의 장면에 머문다."
+      "text": "[여행 중] 매니저는 {vy_along} {vy_on}에 와 있다. 지금 있는 곳은 {location} — {(vy_on == \"벨드라 전역\" ? \"벨드라 남쪽의 큰 교역소 앞마당이다. 나무로 짠 곡물 저장고가 줄지어 서 있고, 그 뒤로 밀밭이 지평선까지 이어진다. 밀브룩보다 넓고 휑하다.\" : (vy_on == \"고리 정거장\" ? \"고리 행성 곁에 떠 있는 낡은 정거장의 긴 전망 복도다. 한쪽 벽이 통째로 창이라 고리 행성과 부두에 묶인 화물선이 보이고, 긴 의자에서 뱃사람들이 배를 기다린다.\" : (vy_on == \"토르바 광산 위성\" ? \"광산 위성의 유리 돔 안에 있는 마을 광장이다. 붉은 벽돌집이 다닥다닥 붙어 있고, 큰 바퀴가 달린 승강기 탑이 그 위로 솟았다. 돔 밖은 붉은 벼랑과 검은 하늘이다.\" : (vy_on == \"휴양 행성 리네아\" ? \"바다뿐인 휴양 행성의 물가 산책로다. 물 위에 둥근 지붕의 손님 집들이 떠 있고, 얕은 물은 바닥의 모래가 비칠 만큼 맑다.\" : (vy_on == \"코어 월드\" ? \"도시가 행성을 통째로 덮은 곳의 상점 거리다. 유리 탑 사이로 구름다리가 겹겹이 걸려 있고, 길 건너에는 아스테르 합성의 푸른 본사가 서 있다.\" : \"\")))))} {vy_new ? \"여기서 있는 일: \" + vy_tale + \" \" : \"\"}{hour >= 20 or hour < 5 ? (vy_on == \"벨드라 전역\" ? \"마당의 등 몇 개와 창고의 창 하나에만 불이 들어오고, 고리 행성이 밀밭 위로 크게 떠 있다. \" : (vy_on == \"고리 정거장\" ? \"천장의 등이 꺼지고 바닥의 작은 등만 남는다. 창밖의 고리 행성이 복도를 희미하게 비춘다. \" : (vy_on == \"토르바 광산 위성\" ? \"돔의 조명이 꺼지고 집집의 창과 줄에 매단 작은 등에 불이 들어온다. 유리 너머로 별이 또렷하다. \" : (vy_on == \"휴양 행성 리네아\" ? \"달 둘이 잔잔한 바다에 뜨고 산책로를 따라 등이 켜진다. 물 위의 집마다 불빛이 번진다. \" : (vy_on == \"코어 월드\" ? \"가게마다 금빛 불이 켜지고, 까마득한 위로 작은 배들의 불빛이 줄지어 흐른다. \" : \"\"))))) : \"\"}정제소의 지점도 이곳에 있다({(vy_on == \"벨드라 전역\" ? (br_veldra <= 1 ? \"남쪽 섹터 교역소 한쪽에 판매대를 하나 얻었다\" : (br_veldra <= 2 ? \"교역소 옆의 빈 곡물 창고를 가게로 고쳤다\" : \"교역소 정문 앞에 정제소 이름을 건 본점을 열었다\")) : (vy_on == \"고리 정거장\" ? (br_ring <= 1 ? \"화물 부두에 자판기 한 대를 들였다\" : (br_ring <= 2 ? \"전망 복도 끝의 닫혀 있던 음료 판매대를 이어받았다\" : \"도착 홀 정면에 가게를 냈다\")) : (vy_on == \"토르바 광산 위성\" ? (br_torva <= 1 ? \"승강기 입구에 교대 시간마다 서는 손수레를 냈다\" : (br_torva <= 2 ? \"광장 모퉁이의 빈집을 가게로 고쳤다\" : \"광부 식당과 벽을 튼 큰 가게를 열었다\")) : (vy_on == \"휴양 행성 리네아\" ? (br_linea <= 1 ? \"물 위 숙소의 아침 식탁에 작은 병으로 올리기로 했다\" : (br_linea <= 2 ? \"산책로에 차양을 친 가게를 냈다\" : \"선착장 앞에 통유리 가게를 열었다\")) : (vy_on == \"코어 월드\" ? (br_core <= 1 ? \"아스테르 합성 맞은편의 좁은 가게를 얻었다\" : (br_core <= 2 ? \"옆 가게까지 터서 두 배로 넓혔다\" : \"건물 한 층을 빌려 본점으로 꾸몄다\")) : \"\")))))}). {vy_with != \"다 같이\" and vy_num < joined ? \"다른 식구는 정제소에서 평소대로 일하고 있어 이 자리에 없다.\" : \"같이 온 사람은 현황에 여행 중이라고 적힌 식구뿐이다.\"} 뱃삯은 장부에서 이미 빠졌다. 현황의 날씨는 밀브룩의 것이니 여기서는 쓰지 않는다. 돌아가는 배는 밤에 뜬다. 언제 돌아갈지는 유저가 정하니 그때까지 이곳의 장면에 머문다."
     },
     {
       "id": "voyage_back",
       "when": "vy_back",
-      "text": "[돌아온 아침] 어젯밤 {vy_went}에서 밤배를 타고 돌아와, 잠든 사이에 정제소에 닿았다. 어제는 {(vy_with == \"다 같이\" ? \"정제소 식구들과 다 같이\" : (vy_with == \"아즈키\" ? \"아즈키와 단둘이\" : (vy_with == \"카나타\" ? \"카나타와 단둘이\" : (vy_with == \"아쿠아\" ? \"아쿠아와 단둘이\" : (vy_with == \"초텐쨩\" ? \"초텐쨩과 단둘이\" : (vy_with == \"슈엔\" ? \"슈엔과 단둘이\" : (vy_with == \"푸리나\" ? \"푸리나와 단둘이\" : (vy_with == \"반디\" ? \"반디와 단둘이\" : (vy_with == \"카멜리아\" ? \"카멜리아와 단둘이\" : (vy_with == \"노엘\" ? \"노엘과 단둘이\" : (vy_with == \"리아무\" ? \"리아무와 단둘이\" : (vy_with == \"모야모\" ? \"모야모와 단둘이\" : (vy_with == \"아로나\" ? \"아로나와 단둘이\" : (vy_with == \"치에\" ? \"치에와 단둘이\" : \"\"))))))))))))))} 다녀온 여행이었다.{vy_with != \"다 같이\" ? \" 남아 있던 식구들은 어땠는지 듣고 싶어 한다.\" : \"\"} 아침 장면은 숙소에서 시작한다."
+      "text": "[돌아온 아침] 어젯밤 {vy_went}에서 밤배를 타고 돌아와, 잠든 사이에 정제소에 닿았다. 어제는 {vy_along} 다녀온 여행이었다.{vy_with != \"다 같이\" and vy_num < joined ? \" 남아 있던 식구들은 어땠는지 듣고 싶어 한다.\" : \"\"} 아침 장면은 숙소에서 시작한다."
     }
   ],
   "statusUI": {

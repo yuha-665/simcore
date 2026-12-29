@@ -1,8 +1,9 @@
 'use strict';
 // 🚀 행성 여행 — 2부의 둘째 단계. 다섯 곳 · 뱃삯 · 그곳의 밤 · 여행 수첩. schema.js가 부른다. 설계: docs/design-바이오로이드-행성-시장.md §5, 숫자는 numbers.js의 voyage
 //
-// - 점유율의 첫 목표를 채운 지역에 간다. 월~토 정오 전에, 한 주에 한 번. 한 사람과 둘이서 또는 다 같이. 간 사람은 그날 일을 쉰다(지난 하루 '여행').
-// - 둘이 간 날은 하루 마감을 누르면 그곳의 밤이 먼저 온다(끼어들기). 한 번 더 누르면 밤배로 돌아와 이튿날 아침 숙소에서 깬다. 다 같이 간 날은 한 번에 돌아온다.
+// - 점유율의 첫 목표를 채운 지역에 간다. 월~토 정오 전에, 한 주에 한 번. 한 사람에서 세 사람까지 골라서, 또는 다 같이. 간 사람은 그날 일을 쉰다(지난 하루 '여행').
+// - 데려간 식구가 셋까지면 하루 마감을 누를 때 그곳의 밤이 먼저 온다(끼어들기). 한 번 더 누르면 밤배로 돌아와 이튿날 아침 숙소에서 깬다. 그보다 많으면 한 번에 돌아온다.
+// - 오르는 것과 밤은 고른 방법이 아니라 간 사람 수(vy_num)로 정한다 — 식구가 둘셋인 판에서 '다 같이'가 골라 간 것보다 못하지 않게. 둘만의 일(약속 · 질투)은 한 사람만 데려갔을 때다.
 // - 다른 행성은 여행 단추로만 열린다. 여행 중에는 장소를 아무도 못 옮긴다(schema.js의 updater) — 그곳에도 광장과 숙소와 창고가 있어 정제소의 것과 헷갈린다. 먼저 돌아오는 것도 단추로 한다.
 // - 안 가도 손해는 없다. 글은 무슨 일이 있었는지만 적는다 — 대사와 매니저의 반응은 이야기의 몫이다(date.js와 같다).
 // - 지역과 회사의 이름은 planet.js의 REGIONS, 여기는 그 지역에서 내리는 곳. at은 장소 변수의 값이라 하던 판이 있으면 바꾸지 않는다.
@@ -31,8 +32,10 @@ const SPOTS = {
 };
 const PLACES = REGIONS.map((r) => ({ ...r, ...SPOTS[r.id], fare: V.fare[r.id], n: `vs_${r.id}`, memo: `vd_${r.id}`, can: `${r.sh} >= ${STEP}` }));
 
+/** 여행 온 사람들 가운데 있는가 — x는 이름이 나오는 식 */
+const aboard = (x) => `(vy_with == ${Q(ALL)} or vy_with == ${x} or vy_with2 == ${x} or vy_with3 == ${x})`;
 /** 오늘 여행을 간 사람인가 — 하루 마감과 다른 모듈(folk · bond · work)이 읽는다 */
-const gone = (p) => `(vy_day != "" and (vy_with == ${Q(ALL)} or vy_with == ${Q(p.name)}) and ${p.id}_down == 0 and not ${p.id}_tank)`;
+const gone = (p) => `(vy_day != "" and ${aboard(Q(p.name))} and ${p.id}_down == 0 and not ${p.id}_tank)`;
 /** 지금 매니저와 같은 곳에 있을 수 있는 사람 — 여행 중이면 같이 간 사람뿐 */
 const near = (p) => `(vy_on == "" or ${gone(p)})`;
 
@@ -40,25 +43,35 @@ const near = (p) => `(vy_on == "" or ${gone(p)})`;
 function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
   const { board, boards } = lit, set = (id, expr) => ({ set: id, expr: String(expr) }), text = (id, label) => ({ id, label, type: 'text', init: '', maxLength: 80, ...Q1 }), bool = (id, label) => ({ id, label, type: 'bool', init: false, ...Q1 });
   const by = (x, rows, other) => rows.reduceRight((rest, [name, e]) => `(${x} == ${Q(name)} ? ${e} : ${rest})`, String(other)), at = (x, f, other = '""') => by(x, PLACES.map((p) => [p.name, f(p)]), other);
-  const well = (p) => `(${p.id}_in and ${p.id}_down == 0 and not ${p.id}_tank)`, goes = (p) => `(${well(p)} and (vy_who == ${Q(ALL)} or vy_who == ${Q(p.name)}))`, sum = (l) => l.map((x) => `(${x} ? 1 : 0)`).join(' + ');
-  const mate = by('vy_with', [[ALL, Q('정제소 식구들과 다 같이')], ...people.map((p) => [p.name, Q(`${wa(p.name)} 단둘이`)])], '""'), two = `vy_with != ${Q(ALL)}`;
+  const well = (p) => `(${p.id}_in and ${p.id}_down == 0 and not ${p.id}_tank)`, picked = (x) => `(vy_who == ${x} or vy_p2 == ${x} or vy_p3 == ${x})`, goes = (p) => `(${well(p)} and (vy_who == ${Q(ALL)} or ${picked(Q(p.name))}))`, sum = (l) => l.map((x) => `(${x} ? 1 : 0)`).join(' + ');
+  // 골라 가서 남은 식구가 있나(셋뿐인 판에서 셋을 다 고르면 없다), 그곳의 밤을 보내나. tier 사람 수로 정하는 것 셋 — 한 사람 · 셋까지 · 그보다 많이
+  const chose = `vy_with != ${Q(ALL)} and vy_num < joined`, late = `vy_num <= ${V.few.upto}`, solo = `(vy_who != ${Q(EMPTY)} and vy_who != ${Q(ALL)})`, tier = (n, [a, b, c]) => `(${n} <= 1 ? ${a} : (${n} <= ${V.few.upto} ? ${b} : ${c}))`, TIERS = [V.two, V.few, V.all];
+  const list = (a, b, c) => `${a} + (${b} != "" ? " · " + ${b} : "") + (${c} != "" ? " · " + ${c} : "")`, last = `(vy_with3 != "" ? vy_with3 : (vy_with2 != "" ? vy_with2 : vy_with))`;
   const minutes = (h) => `${h} * 60 - hour * 60 - minute`, names = (f) => PLACES.map((p, i) => `(${f(p)} ? ${i ? `(${PLACES.slice(0, i).map(f).join(' or ')} ? " · " : "") + ` : ''}${Q(p.name)} : "")`).join(' + ');
 
   const vars = [
-    { id: 'vy_who', label: '여행 — 누구와', type: 'enum', enum: [EMPTY, ALL, ...people.map((p) => p.name)], init: EMPTY, ...Q1 }, { id: 'vy_to', label: '여행 — 어디로', type: 'enum', enum: PLACES.map((p) => p.name), init: PLACES[0].name, ...Q1 },
-    // vy_on 지금 와 있는 지역, vy_day 오늘 간 지역(먼저 돌아와도 그날은 남는다), vy_went 어제 간 지역
-    text('vy_on', '여행 중인 지역'), text('vy_day', '오늘 여행한 지역'), text('vy_went', '어제 여행한 지역'), text('vy_with', '여행을 같이 간 사람'),
+    { id: 'vy_who', label: '여행 — 누구와', type: 'enum', enum: [EMPTY, ALL, ...people.map((p) => p.name)], init: EMPTY, ...Q1 },
+    ...[['vy_who2', '또 누구와'], ['vy_who3', '한 사람 더']].map(([id, label]) => ({ id, label: `여행 — ${label}`, type: 'enum', enum: [EMPTY, ...people.map((p) => p.name)], init: EMPTY, ...Q1 })),
+    { id: 'vy_to', label: '여행 — 어디로', type: 'enum', enum: PLACES.map((p) => p.name), init: PLACES[0].name, ...Q1 },
+    // vy_on 지금 와 있는 지역, vy_day 오늘 간 지역(먼저 돌아와도 그날은 남는다), vy_went 어제 간 지역. vy_with '다 같이'이거나 데려간 사람, 더 있으면 with2 · with3, vy_num 데려간 사람 수
+    text('vy_on', '여행 중인 지역'), text('vy_day', '오늘 여행한 지역'), text('vy_went', '어제 여행한 지역'), text('vy_with', '여행을 같이 간 사람'), text('vy_with2', '여행을 같이 간 둘째'), text('vy_with3', '여행을 같이 간 셋째'), int('vy_num', '여행에 데려간 식구 수', 1, 0, 99, Q1),
     bool('vy_new', '여행의 첫 장면'), bool('vy_dark', '그곳의 밤을 맞음'), bool('vy_first', '처음 가는 지역'), bool('vy_week', '이번 주에 여행함'), bool('vy_back', '여행에서 돌아온 아침'), int('vy_no', '여행에서 있는 일', 1, 1, 3, Q1), int('voyages', '여행한 날', 0, 0, 9999, Q1),
     ...PLACES.flatMap((p) => [int(p.n, `${p.name}에 간 횟수`, 0, 0, 999, Q1), text(p.memo, `${p.name} 도장`)]),
   ];
 
   const derived = [
     { id: 'vy_n', label: '여행을 갈 수 있는 식구 수', expr: sum(people.map(well)), format: '{v}명' },
-    { id: 'vy_cost', label: '뱃삯', expr: `${at('vy_to', (p) => p.fare, 0)} * (1 + (vy_who == ${Q(ALL)} ? vy_n : 1))`, format: '{v}cr' },
+    // 고른 둘째와 셋째 — 앞 칸이 비었거나 다 같이면 뒤 칸은 안 센다(칸도 안 보인다)
+    { id: 'vy_p2', label: '여행을 갈 둘째', expr: `${solo} and vy_who2 != ${Q(EMPTY)} ? vy_who2 : ""` }, { id: 'vy_p3', label: '여행을 갈 셋째', expr: `vy_p2 != "" and vy_who3 != ${Q(EMPTY)} ? vy_who3 : ""` },
+    { id: 'vy_count', label: '여행을 갈 식구 수', expr: sum(people.map(goes)), format: '{v}명' }, { id: 'vy_pick', label: '여행을 갈 사람', expr: `vy_who == ${Q(EMPTY)} ? "" : ${list('vy_who', 'vy_p2', 'vy_p3')}` },
+    { id: 'vy_gain', label: '여행에서 오르는 것', expr: tier('vy_count', TIERS.map((t, i) => Q(`${i ? '모두 ' : ''}기분 +${t.mood} · 친밀도 +${t.int}${i < 2 ? ', 그곳의 밤까지' : ''}`))) },
+    { id: 'vy_cost', label: '뱃삯', expr: `${at('vy_to', (p) => p.fare, 0)} * (1 + max(1, vy_count))`, format: '{v}cr' },
+    { id: 'vy_names', label: '여행을 같이 간 사람들', expr: `vy_with == ${Q(ALL)} ? ${Q(ALL)} : ${list('vy_with', 'vy_with2', 'vy_with3')} + ${by(last, people.map((p) => [p.name, Q(wa(p.name).slice(-1))]), '""')}` },
+    { id: 'vy_along', label: '누구와 온 여행인가', expr: `vy_with == ${Q(ALL)} ? "정제소 식구들과 다 같이" : vy_names + (vy_num <= 1 ? " 단둘이" : (vy_num == 2 ? " 셋이서" : " 넷이서"))` },
     { id: 'vy_been', label: '다녀온 지역', expr: names((p) => `${p.n} > 0`) },
     { id: 'vy_stamps', label: '여행 수첩의 도장', expr: sum(PLACES.map((p) => `${p.n} > 0`)) },
     { id: 'vy_next', label: '갈 수 있는데 아직 안 가 본 지역', expr: PLACES.reduceRight((rest, p) => `(${p.can} and ${p.n} == 0 ? ${Q(p.name)} : ${rest})`, '""') },
-    { id: 'vy_mood', label: '여행 기분', expr: `(vy_with == ${Q(ALL)} ? ${V.all.mood} : ${V.two.mood}) + (vy_first ? ${V.first} : 0)` },
+    { id: 'vy_mood', label: '여행 기분', expr: `${tier('vy_num', TIERS.map((t) => t.mood))} + (vy_first ? ${V.first} : 0)` },
     { id: 'vy_tale', label: '여행에서 있은 일', expr: at('vy_day', (p) => { const [a, b, c] = p.tales.map(Q); return `(vy_no == 1 ? ${a} : (vy_no == 2 ? ${b} : ${c}))`; }) },
     // 못 떠나는 까닭 — 비어 있으면 떠날 수 있다. 앞의 것은 오늘의 사정, 뒤의 것은 고른 것의 사정
     { id: 'vy_why', label: '여행을 못 가는 까닭', expr: [
@@ -66,22 +79,22 @@ function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
       ['fest or day_kind == "festival"', '"오늘은 밀브룩에 축제가 있다"'], ['party_due or ye_due', '"오늘 저녁에는 휴게실에 다 같이 모이기로 했다"'], ['my_due', '"오늘은 어쩐지 식구들이 못 가게 붙잡는다"'],
       ['snow_shut', '"눈에 길이 막혔다"'], ['storm_on', '"폭우라 배가 안 뜬다"'], ['cast_on', '"방송 중이다"'], ['date_day != ""', '"오늘은 데이트를 다녀왔다"'], ['pair_day != ""', '"오늘 일을 벌써 시작했다"'], ['away', '"정제소로 돌아가야 한다"'],
       [`hour >= ${V.until} or hour < 5`, `"너무 늦었다. 배는 정오 전에 뜬다"`], ['relief_owed > 0', '"협동조합에 진 외상부터 갚는다"'],
-      [`vy_who == ${Q(EMPTY)}`, '"누구와 갈지 고른다"'], [`bond_ask != "" and bond_ask != vy_who`, '"다음 입력은 " + bond_ask + "의 이야기다"'], [`not ${at('vy_to', (p) => `(${p.can})`, 'false')}`, `"점유율 ${STEP / HALF}%를 채운 곳부터 갈 수 있다"`],
-      [`vy_who == ${Q(ALL)} and vy_n < 2`, '"갈 수 있는 식구가 둘은 되어야 다 같이 간다"'], [people.map((p) => `(vy_who == ${Q(p.name)} and not ${well(p)})`).join(' or '), '"쉬어야 한다"'], ['credits < vy_cost', '"뱃삯이 모자란다"'],
+      [`vy_who == ${Q(EMPTY)}`, '"누구와 갈지 고른다"'], ['vy_p2 != "" and (vy_p2 == vy_who or vy_p2 == vy_p3 or vy_p3 == vy_who)', '"같은 사람을 두 번 골랐다"'], ['bond_ask != "" and (vy_count > 1 or bond_ask != vy_who)', '"다음 입력은 " + bond_ask + "의 이야기다"'], [`not ${at('vy_to', (p) => `(${p.can})`, 'false')}`, `"점유율 ${STEP / HALF}%를 채운 곳부터 갈 수 있다"`],
+      [`vy_who == ${Q(ALL)} and vy_n < 2`, '"갈 수 있는 식구가 둘은 되어야 다 같이 간다"'], [people.map((p) => `(${picked(Q(p.name))} and not ${well(p)})`).join(' or '), people.reduceRight((rest, p) => `(${picked(Q(p.name))} and not ${well(p)} ? ${Q(`${p.name}${batchim(p.name) ? '은' : '는'} 쉬어야 한다`)} : ${rest})`, '""')], ['credits < vy_cost', '"뱃삯이 모자란다"'],
     ].reduceRight((rest, [when, say]) => `(${when} ? ${say} : ${rest})`, '""') },
   ];
 
   const actions = [{
     id: 'vy_go', label: '🚀 여행 떠나기', mode: 'oneshot', when: 'vy_why == ""', inject: '[여행] 협동조합의 화물선을 얻어 타고 정제소를 떠났다 — 누구와 어디에 닿았는지는 [여행 중]에 적힌 대로다. 배에서 내려 그곳을 처음 둘러보는 장면부터 쓴다.',
     effects: [
-      ...people.map((p) => set(`${p.id}_int`, `${goes(p)} ? min(${T.bond.top}, ${p.id}_int + (vy_who == ${Q(ALL)} ? ${V.all.int} : ${V.two.int})) : ${p.id}_int`)),
-      ...folk.out('vy_who', 'vy_to', `vy_who != ${Q(ALL)}`),
+      ...people.map((p) => set(`${p.id}_int`, `${goes(p)} ? min(${T.bond.top}, ${p.id}_int + ${tier('vy_count', TIERS.map((t) => t.int))}) : ${p.id}_int`)),
+      ...folk.out('(vy_count == 1 ? vy_who : "")', 'vy_to', 'vy_count == 1'),   // 약속과 질투는 단둘이 간 것만
       set('credits', 'credits - vy_cost'), set('wk_etc', 'wk_etc - vy_cost'),
       set('vy_first', at('vy_to', (p) => `(${p.n} == 0)`, 'false')),
-      ...PLACES.flatMap((p) => [set(p.memo, `vy_to == ${Q(p.name)} and ${p.n} == 0 ? year + "년 " + month + "월 " + dom + "일 · " + vy_who : ${p.memo}`), set(p.n, `${p.n} + (vy_to == ${Q(p.name)} ? 1 : 0)`)]),
+      ...PLACES.flatMap((p) => [set(p.memo, `vy_to == ${Q(p.name)} and ${p.n} == 0 ? year + "년 " + month + "월 " + dom + "일 · " + vy_pick : ${p.memo}`), set(p.n, `${p.n} + (vy_to == ${Q(p.name)} ? 1 : 0)`)]),
       set('voyages', 'voyages + 1'), set('vy_no', 'rand(1, 3)'), set('vy_new', 'true'), set('vy_dark', 'false'), set('vy_week', 'true'),
-      set('free_who', `vy_who == ${Q(ALL)} or free_who == vy_who ? "" : free_who`),   // 오늘 스스로 방송을 켜겠다던 사람이 같이 가면 방송은 없다
-      set('vy_with', 'vy_who'), set('vy_day', 'vy_to'), set('vy_on', 'vy_to'), set('location', at('vy_to', (p) => Q(p.at), 'location')), set('skip_min', `max(0, ${minutes(V.arrive)})`), set('vy_who', Q(EMPTY)),   // 다음에 또 고른다 — 큰돈이 드는 단추라 눌러 둔 채로 두지 않는다
+      set('free_who', `free_who != "" and (vy_who == ${Q(ALL)} or ${picked('free_who')}) ? "" : free_who`),   // 오늘 스스로 방송을 켜겠다던 사람이 같이 가면 방송은 없다
+      set('vy_num', 'vy_count'), set('vy_with2', 'vy_p2'), set('vy_with3', 'vy_p3'), set('vy_with', 'vy_who'), set('vy_day', 'vy_to'), set('vy_on', 'vy_to'), set('location', at('vy_to', (p) => Q(p.at), 'location')), set('skip_min', `max(0, ${minutes(V.arrive)})`), ...['vy_who', 'vy_who2', 'vy_who3'].map((id) => set(id, Q(EMPTY))),   // 다음에 또 고른다 — 큰돈이 드는 단추라 눌러 둔 채로 두지 않는다
     ],
   }, {
     // 장소를 못 옮기는 동안 유저가 먼저 돌아가고 싶을 때
@@ -89,10 +102,10 @@ function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
     effects: [set('vy_on', '""'), set('vy_dark', 'false'), set('location', '"진입로"'), set('skip_min', `hour >= 5 and hour < ${V.home} ? ${minutes(V.home)} : 0`)],
   }];
 
-  // 하루 마감에 끼어든다 — 둘이 간 날, 아직 밤이 안 깊었으면 그곳의 밤부터. 한 번만
+  // 하루 마감에 끼어든다 — 데려간 사람이 셋까지고, 아직 밤이 안 깊었으면 그곳의 밤부터. 한 번만
   const detours = [{
-    when: `vy_on != "" and ${two} and not vy_dark and hour >= 5 and hour < ${V.night}`, effects: [set('vy_dark', 'true'), set('skip_min', minutes(V.night))],
-    inject: '[여행지의 밤] 밤배가 뜨기까지 아직 시간이 남았다. 낮에 온 그곳이 밤이 됐다 — 어떤 밤인지는 [여행 중]에 적힌 대로다. 둘이 그 밤을 보내는 장면을 쓴다. 배에 오르거나 아침으로 넘기지 마라.',
+    when: `vy_on != "" and ${late} and not vy_dark and hour >= 5 and hour < ${V.night}`, effects: [set('vy_dark', 'true'), set('skip_min', minutes(V.night))],
+    inject: '[여행지의 밤] 밤배가 뜨기까지 아직 시간이 남았다. 낮에 온 그곳이 밤이 됐다 — 어떤 밤인지는 [여행 중]에 적힌 대로다. {vy_num <= 1 ? "둘이" : "같이 온 사람들과"} 그 밤을 보내는 장면을 쓴다. 배에 오르거나 아침으로 넘기지 마라.',
   }];
 
   // 첫 장면에서만 하는 말을 거둔다. 사건으로 만들지 않는다 — 빨리 가기가 돌아온 아침에서 멈춘다(folk.js의 kin_news와 같다)
@@ -103,8 +116,8 @@ function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
 
   const spot = (p) => p.spots.slice(0, -1).reduceRight((rest, s, i) => `(${p.br} <= ${i + 1} ? ${Q(s)} : ${rest})`, Q(p.spots.at(-1)));
   const directives = [
-    { id: 'voyaging', when: 'vy_on != ""', text: `[여행 중] 매니저는 {${mate}} {vy_on}에 와 있다. 지금 있는 곳은 {location} — {${at('vy_on', (p) => Q(p.see))}} {vy_new ? "여기서 있는 일: " + vy_tale + " " : ""}{hour >= 20 or hour < 5 ? ${at('vy_on', (p) => Q(`${p.dusk} `))} : ""}정제소의 지점도 이곳에 있다({${at('vy_on', spot)}}). {${two} ? "다른 식구는 정제소에서 평소대로 일하고 있어 이 자리에 없다." : "같이 온 사람은 현황에 여행 중이라고 적힌 식구뿐이다."} 뱃삯은 장부에서 이미 빠졌다. 현황의 날씨는 밀브룩의 것이니 여기서는 쓰지 않는다. 돌아가는 배는 밤에 뜬다. 언제 돌아갈지는 유저가 정하니 그때까지 이곳의 장면에 머문다.` },
-    { id: 'voyage_back', when: 'vy_back', text: `[돌아온 아침] 어젯밤 {vy_went}에서 밤배를 타고 돌아와, 잠든 사이에 정제소에 닿았다. 어제는 {${mate}} 다녀온 여행이었다.{${two} ? " 남아 있던 식구들은 어땠는지 듣고 싶어 한다." : ""} 아침 장면은 숙소에서 시작한다.` },
+    { id: 'voyaging', when: 'vy_on != ""', text: `[여행 중] 매니저는 {vy_along} {vy_on}에 와 있다. 지금 있는 곳은 {location} — {${at('vy_on', (p) => Q(p.see))}} {vy_new ? "여기서 있는 일: " + vy_tale + " " : ""}{hour >= 20 or hour < 5 ? ${at('vy_on', (p) => Q(`${p.dusk} `))} : ""}정제소의 지점도 이곳에 있다({${at('vy_on', spot)}}). {${chose} ? "다른 식구는 정제소에서 평소대로 일하고 있어 이 자리에 없다." : "같이 온 사람은 현황에 여행 중이라고 적힌 식구뿐이다."} 뱃삯은 장부에서 이미 빠졌다. 현황의 날씨는 밀브룩의 것이니 여기서는 쓰지 않는다. 돌아가는 배는 밤에 뜬다. 언제 돌아갈지는 유저가 정하니 그때까지 이곳의 장면에 머문다.` },
+    { id: 'voyage_back', when: 'vy_back', text: `[돌아온 아침] 어젯밤 {vy_went}에서 밤배를 타고 돌아와, 잠든 사이에 정제소에 닿았다. 어제는 {vy_along} 다녀온 여행이었다.{${chose} ? " 남아 있던 식구들은 어땠는지 듣고 싶어 한다." : ""} 아침 장면은 숙소에서 시작한다.` },
   ];
 
   /** 하루 마감의 끝 — 밤배로 돌아온다 */
@@ -112,25 +125,29 @@ function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
 
   // 📷 이튿날 아침의 사진 한 장 — 밤을 맞았으면 밤 그림. 같이 간 사람이 선다
   const paper = {
-    id: 'voyage_photo', look: 'photo', after: ['sleep'], when: 'was_vy_day != ""', title: '{was_vy_day}', sub: `{was_month}월 {was_dom}일 · {vy_with == ${Q(ALL)} ? "다 같이" : ${by('vy_with', people.map((p) => [p.name, Q(wa(p.name))]), '""')}}`, note: '{was_vy_tale}',
+    id: 'voyage_photo', look: 'photo', after: ['sleep'], when: 'was_vy_day != ""', title: '{was_vy_day}', sub: `{was_month}월 {was_dom}일 · {vy_names}`, note: '{was_vy_tale}',
     photo: { bg: `{was_vy_dark ? ${at('was_vy_day', (p) => Q(`bg.${p.w}.night.clear`))} : ${at('was_vy_day', (p) => Q(`bg.${p.w}.day.clear`))}}`, people: people.filter((p) => p.eyes).map((p) => { const [no, [x, y]] = Object.entries(p.eyes).at(-1); return { img: `${p.key}.${p.outfit}.smile.${no}`, x, y, when: `${p.id}_did == ${Q(TRIP)}`, by: `${p.id}_bond * 1000 + ${p.id}_int` }; }) },
   };
 
   // ── 태블릿 ── 여행 수첩(도장 다섯) → 누구와 · 어디로 → 떠나기
   const stamp = (p) => `<div class="vy-s vy-${p.id} {${p.n} > 0 ? "vy-on" : (${p.can} ? "" : "vy-off")}"><i>${p.icon}</i><b>${p.name}</b><small>{${p.n} > 0 ? ${p.memo} + (${p.n} > 1 ? " · " + ${p.n} + "번" : "") : (${p.can} ? "아직 안 가 봤다" : ${Q(`🔒 점유율 ${STEP / HALF}%부터`)})}</small></div>`;
+  // 칸마다 고를 수 있는 식구 — others는 다른 칸(거기 이미 앉은 사람은 잠근다)
+  const mates = (others) => Object.fromEntries(people.map((p) => { const used = others.map((v) => `${v} == ${Q(p.name)}`).join(' or '); return [p.name, { note: `{today_${p.id} == "" ? "" : "오늘 " + today_${p.id} + " · "}기분 {${p.id}_mood}`, when: `${well(p)} and not (${used})`, lock: `{not ${p.id}_in ? "아직 깨어나지 않았다" : (${used} ? "이미 골랐다" : "쉬어야 한다")}` }]; }));
   const tab = {
     id: 'voyage', under: 'planet', label: '여행', icon: '🚀', when: 'pl_on', view: 'board', top: true,
-    note: `점유율 ${STEP / HALF}%를 채운 곳이면 갈 수 있다. 월~토 정오 전에, 한 주에 한 번. 간 사람은 그날 일을 쉰다. 둘이 간 날에는 그곳에서 밤까지 보내고 밤배로 돌아온다. 안 가도 손해는 없다.`,
+    note: `점유율 ${STEP / HALF}%를 채운 곳이면 갈 수 있다. 월~토 정오 전에, 한 주에 한 번. 간 사람은 그날 일을 쉰다. 데려간 식구가 셋까지면 그곳에서 밤까지 보내고 밤배로 돌아온다. 안 가도 손해는 없다.`,
     template: boards(board('🎫 여행 수첩 — {vy_stamps} / ' + PLACES.length, `<div class="vy-book">${PLACES.map(stamp).join('')}</div>`)),
     slots: [
-      { var: 'vy_who', label: '누구와', keep: true, showWhen: 'vy_on == ""', say: `{vy_who == ${Q(EMPTY)} ? "한 사람과 둘이서, 또는 다 같이" : (vy_who == ${Q(ALL)} ? "모두 기분 +${V.all.mood} · 친밀도 +${V.all.int}" : "기분 +${V.two.mood} · 친밀도 +${V.two.int}, 그곳의 밤까지")}`,
-        choices: { [ALL]: { note: '갈 수 있는 식구 {vy_n}명 — 모두 오늘 일을 쉰다', when: 'vy_n >= 2', lock: '갈 수 있는 식구가 둘은 되어야 한다' }, ...Object.fromEntries(people.map((p) => [p.name, { note: `{today_${p.id} == "" ? "" : "오늘 " + today_${p.id} + " · "}기분 {${p.id}_mood}`, when: well(p), lock: `{${p.id}_in ? "쉬어야 한다" : "아직 깨어나지 않았다"}` }])) } },
+      { var: 'vy_who', label: '누구와', keep: true, showWhen: 'vy_on == ""', say: `{vy_who == ${Q(EMPTY)} ? "한 사람에서 세 사람까지 골라서, 또는 다 같이" : vy_gain}`,
+        choices: { [ALL]: { note: '갈 수 있는 식구 {vy_n}명 — 모두 오늘 일을 쉰다', when: 'vy_n >= 2', lock: '갈 수 있는 식구가 둘은 되어야 한다' }, ...mates(['vy_p2', 'vy_p3']) } },
+      { var: 'vy_who2', label: '또 누구와', showWhen: `vy_on == "" and ${solo} and (vy_n >= 2 or vy_p2 != "")`, say: '{vy_p2 == "" ? "비워 두면 둘이서 간다" : (vy_p3 == "" ? "셋이서 간다" : "넷이서 간다")}', choices: mates(['vy_who', 'vy_p3']) },
+      { var: 'vy_who3', label: '한 사람 더', showWhen: 'vy_on == "" and vy_p2 != "" and (vy_n >= 3 or vy_p3 != "")', say: '{vy_p3 == "" ? "비워 두면 셋이서 간다" : "넷이서 간다"}', choices: mates(['vy_who', 'vy_p2']) },
       { var: 'vy_to', label: '어디로', keep: true, showWhen: 'vy_on == ""', say: `한 사람 왕복 {${won3(at('vy_to', (p) => p.fare, 0))}}cr{${at('vy_to', (p) => `(${p.n} == 0)`, 'false')} ? " · 처음이라 기분 +${V.first} 더" : ""}`,
         choices: Object.fromEntries(PLACES.map((p) => [p.name, { note: `${p.at} · 한 사람 왕복 ${won(p.fare)}cr{${p.n} == 0 ? " · 처음이면 기분 +${V.first} 더" : " · " + ${p.n} + "번 다녀왔다"}`, when: p.can, lock: `점유율 ${STEP / HALF}%부터` }])) },
     ],
     actions: actions.map((a) => a.id),
     actionInfo: {
-      vy_go: { title: `🚀 {vy_who == ${Q(EMPTY)} ? "행성 여행" : vy_who + " · " + vy_to}`, note: `{vy_why != "" ? vy_why : "다음 입력에 떠난다. 매니저까지 " + ${won3('vy_cost')} + "cr" + (spare_cash < vy_cost ? " · ⚠ 다녀오면 이번 주 낼 돈이 모자란다" : "")}`, button: '{vy_why != "" ? "떠나기" : ' + won3('vy_cost') + ' + "cr에 떠나기"}', showWhen: 'vy_on == ""' },
+      vy_go: { title: `🚀 {vy_who == ${Q(EMPTY)} ? "행성 여행" : vy_pick + " → " + vy_to}`, note: `{vy_why != "" ? vy_why : "다음 입력에 떠난다. 매니저까지 " + ${won3('vy_cost')} + "cr" + (spare_cash < vy_cost ? " · ⚠ 다녀오면 이번 주 낼 돈이 모자란다" : "")}`, button: '{vy_why != "" ? "떠나기" : ' + won3('vy_cost') + ' + "cr에 떠나기"}', showWhen: 'vy_on == ""' },
       vy_home: { title: '🛬 {vy_on}', note: '하루 마감을 누르면 밤배로 돌아온다. 그 전에 돌아오고 싶으면 여기서 — 다음 입력에 정제소의 저녁으로 온다. 뱃삯은 안 돌려준다', button: '먼저 돌아오기', showWhen: 'vy_on != ""' },
     },
   };
@@ -146,7 +163,7 @@ function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
   return {
     vars, derived, actions, detours, onTurn, events, directives, NIGHT, paper, tab, map,
     todo: [
-      { when: 'vy_on != ""', text: `🚀 {vy_on}에 와 있다 — 하루를 마치면 {${two} and not vy_dark and hour < ${V.night} ? "그곳의 밤부터 보낸다" : "밤배로 돌아온다"}`, tab: 'voyage', tone: 'ok' },
+      { when: 'vy_on != ""', text: `🚀 {vy_on}에 와 있다 — 하루를 마치면 {${late} and not vy_dark and hour < ${V.night} ? "그곳의 밤부터 보낸다" : "밤배로 돌아온다"}`, tab: 'voyage', tone: 'ok' },
       { when: `weekday == "월" and hour >= 5 and hour < ${V.until} and vy_next != "" and vy_day == "" and spare_cash >= 2 * ${at('vy_next', (p) => p.fare, 0)}`, text: `🚀 {vy_next}에 아직 안 가 봤다 — 둘이 {${won3(`2 * ${at('vy_next', (p) => p.fare, 0)}`)}}cr`, tab: 'voyage', tone: 'ok' },   // 월요일에만 — 날마다 조르지 않는다
     ],
     notices: [{ id: 'vy_open', room: 'coop', when: PLACES.map((p) => `(${p.can})`).join(' or '), go: 'voyage', title: '빈자리가 있습니다', text: `물건을 싣고 가는 배에 사람도 탈 수 있습니다. 정제소 물건이 자리를 잡은 곳이면 어디든 모셔다드립니다. 벨드라 안이면 한 사람 왕복 ${won(PLACES[0].fare)}cr입니다.` }],
@@ -156,4 +173,4 @@ function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
   };
 }
 
-module.exports = { buildVoyage, PLACES, SPOTS, ALL, EMPTY, TRIP, gone, near };
+module.exports = { buildVoyage, PLACES, SPOTS, ALL, EMPTY, TRIP, aboard, gone, near };

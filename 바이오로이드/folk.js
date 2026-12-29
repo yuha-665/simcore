@@ -111,7 +111,7 @@ function buildFolk({ people, iga, int, Q1, larder }) {
     ],
   }];
 
-  // 둘이서 나갈 때(date.js의 데이트 · voyage.js의 여행) — 약속한 사람이면 지킨 것이다. 누구와 갔는지도 적어 둔다(질투가 읽는다). alone이 거짓이면 둘만의 일이 아니다(다 같이 간 여행)
+  // 둘이서 나갈 때(date.js의 데이트 · voyage.js의 여행) — 약속한 사람이면 지킨 것이다. 누구와 갔는지도 적어 둔다(질투가 읽는다). alone이 거짓이면 둘만의 일이 아니다(여럿이 간 여행)
   const met = (name, at, alone = 'true') => [['fav_who', name], ['fav_at', at], ['fav_day', 'elapsed']].map(([id, x]) => set(id, alone === 'true' ? x : `${alone} ? ${x} : ${id}`));
   const out = (who, at, alone = 'true') => [set('pledge_day', `pledge != "" and pledge == ${who}`), ...give(who, 'int', J.vow.int, 'pledge_day'), ...give(who, 'mood', J.vow.keep, 'pledge_day'), set('pledges', 'pledges + (pledge_day ? 1 : 0)'), set('pledge', 'pledge_day ? "" : pledge'), set('pledge_left', 'pledge == "" ? 0 : pledge_left'), ...met(who, at, alone)];
   const onNight = met('visit_who', '""');

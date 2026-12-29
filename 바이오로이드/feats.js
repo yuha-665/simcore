@@ -2,7 +2,7 @@
 // 🏅 업적 — 명판 목록 · 필요한 셈 · 등급 보상. schema.js가 부른다. 설계: docs/design-업적.md, 모양: 시안/업적-시안.html
 // 더하려면 LIST에 한 줄 → tycoon-vars.js의 FEAT_PROBE(그 업적을 이루는 상태)에 한 줄. id는 이룬 기록의 열쇠라 바꾸지 말 것.
 //   · 이뤘는지는 하루 마감 · 액션 · 응답이 끝난 자리의 값으로만 본다. 한순간 지나가는 일은 셈 변수(VARS)를 둔다.
-//   · 동 = 처음 해 본 일, 은 = 꾸준히, 금 = 한 판의 큰 고비, 사파이어 = 끝에 닿는 둘. 금부터 화면을 덮고 식구들도 알아챈다. 돈은 안 준다(유저 2026-12-26).
+//   · 동 = 처음 해 본 일, 은 = 꾸준히, 금 = 한 판의 큰 고비, 사파이어 = 끝에 닿는 셋. 금부터 화면을 덮고 식구들도 알아챈다. 돈은 안 준다(유저 2026-12-26).
 //   · 묶음 「난이도」의 열넷은 그 난이도에서만 이룬다(modes). 기한과 문턱을 어떻게 쟀는지는 docs/design-업적.md §6. 기한은 지금 빚(start.debt)으로 시작한 판만 — 3만으로 하던 판에는 너무 쉽다.
 const T = require('./numbers');
 const { YEAR } = require('./days'), { MADE } = require('./craft');
@@ -20,8 +20,8 @@ const hit = (k) => { if (!HITS[k]) throw new Error(`모르는 나쁜 일: ${k}`)
 /** 값이 오른 품목을 판 돈 — 파는 단추와 사건이 재고를 비우기 전에 넣는다. adj 그 품목의 오르내림, cr 판 값(보너스 말고) */
 const upSale = (adj, cr) => [{ set: 'up_sold', expr: `up_sold + ((${adj}) > 0 ? ${cr} : 0)` }, { set: 'up_best', expr: 'max(up_best, up_sold)' }];
 
-/** @param h { people, goods: [{ v }], upg: [{ id, max }], zones: [{ v, top }], trips: [{ been, name }], skillTop(끝 등급의 번호) } */
-function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
+/** @param h { planet { most, opened, core } 행성 시장의 셈(planet.js), voyage { trips, stamps, all, fests, signs } 여행과 축제의 셈(voyage.js), people, goods: [{ v }], upg: [{ id, max }], zones: [{ v, top }], trips: [{ been, name }], skillTop(끝 등급의 번호) } */
+function buildFeats({ planet, voyage, people, goods, upg, zones, trips, skillTop }) {
   // 식구가 계속 늘어도(인물/) 업적은 여덟에서 멈춘다 — 새 사람이 들어올 때마다 이루기 어려워지지 않게 (유저 2026-12-26 「꾸준히 추가는 될거라서」)
   const FULL = Math.min(8, people.length);
   const Q = JSON.stringify, any = (f) => people.map((p) => `(${p.id}_in and ${f(p)})`).join(' or '), sum = (l) => l.join(' + '), most = (l) => (l.length > 1 ? `max(${l.join(', ')})` : l[0]), all = NUM[FULL] || String(FULL);
@@ -41,6 +41,18 @@ function buildFeats({ people, goods, upg, zones, trips, skillTop }) {
     ['정제소', 'gold', 'all_max', '🏭', '새 공장', '시설을 모두 끝 단계까지 올렸다', { have: sum(upg.map((u) => u.id)), need: String(upg.reduce((n, u) => n + u.max, 0)) }],
     ['정제소', 'silver', 'half_debt', '⚖️', '절반', '빚을 절반으로 줄였다', { have: 'max(0, debt_from - debt)', need: 'debt_from / 2' }],
     ['정제소', 'top', 'debt_free', '🔑', '우리 공장', '빚을 다 갚았다', { have: 'max(0, debt_from - debt)', need: 'debt_from', tell: '정제소에 딸려 있던 빚을 마지막 한 푼까지 다 갚았다. 이제 여기는 온전히 우리 공장이다' }],
+    // 행성 시장 (rev 50) — planet.js. 완납 뒤의 2부
+    ['정제소', 'silver', 'planet_first', '🪐', '별 너머의 단골', `한 지역에서 점유율 ${T.planet.open}%를 채웠다`, { have: planet.most, need: String(T.planet.open) }],
+    ['정제소', 'gold', 'planet_five', '🛰️', `${NUM[5]} 곳의 간판`, `${NUM[5]} 지역 모두에서 점유율 ${T.planet.open}%를 채웠다`, { have: planet.opened, need: '5', tell: '정제소의 물건이 벨드라에서 코어 월드까지 다섯 지역 어디서나 팔리게 됐다' }],
+    ['정제소', 'gold', 'planet_core', '🏙️', '맞은편 가게', `코어 월드에서 점유율 ${T.planet.step * 3}%를 채웠다`, { have: planet.core, need: String(T.planet.step * 3), tell: '코어 월드에서 정제소의 물건을 찾는 손님이 맞은편의 큰 회사보다 많아졌다' }],
+    // 행성 여행 (rev 51) — voyage.js. 그곳의 첫 장면이 끝난 뒤에 이룬다
+    ['정제소', 'bronze', 'voyage_first', '🚀', '첫 뱃고동', '다른 지역으로 여행을 떠났다', { when: `${voyage.trips} >= 1 and not vy_new` }],
+    ['정제소', 'gold', 'voyage_five', '🎫', `도장 ${NUM[voyage.all]} 개`, `${NUM[voyage.all]} 지역에 모두 다녀왔다`, { have: voyage.stamps, need: String(voyage.all), tell: '매니저가 벨드라에서 코어 월드까지 다섯 지역을 모두 직접 다녀왔다. 여행 수첩에 도장이 다 찼다' }],
+    // 행성 축제 (rev 54)
+    ['정제소', 'bronze', 'fest_first', '🏮', '먼 곳의 축제', '다른 지역의 축제에 다녀왔다', { when: `${voyage.fests} >= 1 and not vy_new` }],
+    ['정제소', 'top', 'fest_five', '🌠', '일주', `${NUM[voyage.all]} 지역의 축제를 모두 보았다`, { have: voyage.fests, need: String(voyage.all), tell: '매니저가 다섯 지역의 축제를 모두 보고 왔다. 벨드라의 들판에서 코어 월드의 박람회까지, 항로를 한 바퀴 돈 셈이다' }],
+    ['정제소', 'silver', 'sign_first', '🪧', '우리 간판', '행성 축제의 제일 큰 간판을 걸었다', { when: `${voyage.signs} >= 1` }],
+    ['정제소', 'gold', 'sign_five', '🎆', `${NUM[voyage.all]} 하늘의 간판`, `${NUM[voyage.all]} 축제에 모두 정제소의 간판을 걸어 봤다`, { have: voyage.signs, need: String(voyage.all), tell: '벨드라에서 코어 월드까지, 다섯 축제의 제일 큰 간판을 정제소가 모두 한 번씩 걸었다' }],
 
     ['식구', 'bronze', 'two', '🧬', '둘이 되었다', '배양조에서 두 번째 식구가 깨어났다', { when: 'joined >= 2' }],
     ['식구', 'silver', 'four', '🏠', '북적이는 숙소', '식구가 넷이 됐다', { have: 'joined', need: '4' }],

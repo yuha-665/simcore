@@ -252,6 +252,7 @@ function play(seed, opt) {
     }
     // 일요일 시세(지옥) — 그날 아침에야 안다. 내렸으면 창고가 6할 차기 전에는 안 팔고 둔다
     if (H.weekly) for (const g of GOODS) { const s = stock[g], keepIt = swing[g] < 0 && s.n > 0 && s.n < T.goods[g].store[lv.창고] * 0.6 && !(order && order.g === g && order.left > 0) && cash > 300; if (keepIt) { hold[g] = { n: s.n, v: s.v }; s.n = 0; s.v = 0; } else s.v += s.n * swing[g]; }
+    const mix = Object.fromEntries(GOODS.map((g) => [g, Math.max(0, stock[g].v)]));   // 품목마다 판 값 — 행성 시장이 견준다
     let inc = GOODS.reduce((a, g) => a + stock[g].v, 0) + crafted;
     if (o.promo || o.watch) { const more = Math.max(0, inc) * upOf(); inc += more; promoSum += more; subs += (o.watch || 0) * 2 * C.fun; subs -= Math.round(subs * C.fade); }
     if (order && order.left > 0) { if (order.feast) inc += Math.min(order.left, stock[order.g].n) * Math.max(0, -swing[order.g]); order.left -= stock[order.g].n; if (order.left <= 0) { inc += bonus() * timesOf(order.feast); fame += T.fame.order * H.fame; orderDone++; if (order.feast) feastDone++; } }
@@ -294,13 +295,37 @@ function play(seed, opt) {
     }
     earn += net;
     if (o.tune && o.tune.at === w) { ps[0].tank = 3; const k = T.tank.mix[o.tune.mix]; larder[k] = Math.max(0, larder[k] - T.tank.need.tune[lv.배양조]); }   // 월 · 화 · 수
-    log.push({ wx, w: w + 1, inc, relief, late, town, net, live, cheapest, bought, n: ps.length, debt, cash, fame, rank: rank(), orders, orderDone, s: ps[0].s, sk: Object.values(ps[0].sk).map(skillOf) });
+    log.push({ mix, wx, w: w + 1, inc, relief, late, town, net, live, cheapest, bought, n: ps.length, debt, cash, fame, rank: rank(), orders, orderDone, s: ps[0].s, sk: Object.values(ps[0].sk).map(skillOf) });
     if (o.stop && debt <= 0) break;
   }
   return { subs, promoSum, seen, craftSum, craftN, relief, seized, paid: paidAll, feasts, feastDone, earn, cash, debt, late, sold, townSum, faints, wasted, orders, orderDone, log, lv, c: ps[0].c, m: ps[0].m, part: full / Math.max(1, days), low, feedDays: ateFeed / o.weeks, big: big / o.weeks };
 }
 
-module.exports = { play, skillOf, seasons, skyWeek, rng };
+/**
+ * 🪐 완납한 뒤의 행성 시장(planet.js) — play가 남긴 주마다의 판매와 소지금에 지점 · 판촉 · 보너스를 얹는다. c = 완납한 주의 자리, n = 식구 수.
+ * style: promo(판촉), travel(축제마다 다 같이 · 틈틈이 둘이서), sign(축제 간판까지). 뱃삯과 간판 값은 numbers.js의 voyage 그대로다. 지점은 앞의 지역부터, 상한에 닿으면 올린다.
+ */
+const NEXT = { fare: Object.values(T.voyage.fare), sign: Object.keys(T.voyage.fare).map((k) => T.voyage.fest.sign[k]), up: T.voyage.fest.up, fest: [[9, 0], [14, 1], [20, 3], [34, 4], [46, 2]] };   // fest [3월 말부터 센 주, 지역]
+function planet(log, c, n, style, seed) {
+  const P = T.planet, L = require('./planet').REGIONS, R = rng(seed), sh = L.map(() => 0), lv = L.map(() => 0), seals = L.map(() => 0), spent = { branch: 0, promo: 0, trip: 0, sign: 0 }, seen = new Set(), at = {}, r = { first: 999, done: 999, tour: 999 };
+  let cash = log[c].cash, low = Infinity; const pay = (k, x) => { cash -= x; spent[k] += x; }, open = (i) => i === 0 || sh[i - 1] >= P.open, goal = (i) => Math.floor(sh[i] / P.step);
+  for (let k = P.wait / 7; log[c + k]; k++) {
+    cash += log[c + k].cash - log[c + k - 1].cash;
+    for (let i = 0; i < 5; i++) if (open(i) && lv[i] < 3 && sh[i] >= lv[i] * P.step && cash - L[i].cost[lv[i]] >= 3000) { pay('branch', L[i].cost[lv[i]]); lv[i]++; }
+    const mix = log[c + k].mix, all = GOODS.reduce((a, g) => a + mix[g], 0), room = (i) => lv[i] * P.step - sh[i], f = L.findIndex((_, i) => open(i) && room(i) > 0), [fee, more] = P.promo[style.promo || '없음'];
+    L.forEach((x, i) => { const mine = x.goods.reduce((a, g) => a + mix[g], 0); if (!open(i) || room(i) <= 0 || mine <= 0) return; const part = mine / all; let up = part > P.gain[0][0] ? P.gain[0][1] : part >= P.gain[1][0] ? P.gain[1][1] : P.gain[2][1]; if (i === f) { up *= P.focus; if (fee && cash > fee + 1000) { pay('promo', fee); up += more; } } sh[i] = Math.min(lv[i] * P.step, sh[i] + up); });
+    const prey = L.map((_, i) => i).filter((i) => sh[i] > goal(i) * P.step); if (prey.length && R() < 1 / P.rival.every) { const i = prey[Math.floor(R() * prey.length)]; sh[i] = Math.max(goal(i) * P.step, sh[i] - P.rival.down); }
+    L.forEach((x, i) => { if (goal(i)) cash += x.pay[goal(i) - 1]; });
+    const fest = NEXT.fest.find(([w]) => w === k % 52);
+    if (style.travel && fest) { const i = fest[1], cost = NEXT.fare[i] * (n + 1), sign = Math.round(NEXT.sign[i] * NEXT.up ** seals[i]); if (sh[i] >= P.open && cash > cost + 2000) { pay('trip', cost); seen.add(i); if (style.sign && cash > sign + 5000) { pay('sign', sign); seals[i]++; sh[i] = Math.min(lv[i] * P.step, sh[i] + T.voyage.fest.share); } } }
+    else if (style.travel && k % 52 % style.travel === 3) { const i = [4, 3, 2, 1, 0].find((x) => sh[x] >= P.open && cash > NEXT.fare[x] * 2 + 2000); if (i != null) pay('trip', NEXT.fare[i] * 2); }
+    if (r.first > k && sh[0] >= P.open) r.first = k; if (r.done > k && sh.every((x) => x >= P.step * 3)) r.done = k; if (r.tour > k && seen.size === 5) r.tour = k;
+    low = Math.min(low, cash); if (k % 52 === 0) at[k / 52] = { cash, ...spent };
+  }
+  return { ...r, low, at };
+}
+
+module.exports = { play, planet, skillOf, seasons, skyWeek, rng };
 if (require.main === module) report();
 
 /** 구역마다 따로 띄워 나란히 돌린다(6개씩) — 출력은 차례대로. SIM_PART = 이 프로세스가 맡은 구역 */
@@ -494,6 +519,19 @@ function report() {
       check('홍보 없이 방송만 봐도 손해는 없고, 한 주에 한 번이면 +3% 안, 네 번이면 +9% 안', see.every(([, a, b]) => a >= 0 && a < 3 && b > a && b < 9), see.map(([n, a, b]) => `${n}명 ${say(a)} · ${say(b)}`).join(' / '));
       const clear = ['보통', '지옥'].map((hard) => [hard, ...[{}, { promo: 'four', promoFrom: 3 }, { promo: 'four', promoFrom: 3, watch: 2 }].map((more) => med({ weeks: 120, buy: 'people', hard, pay: { k: 12, n: 8 }, stop: true, ...more }, (r) => first(r, (l) => l.debt <= 0)).mid)]);
       check('빚을 다 갚는 때를 다섯 주 넘게 당기지 않는다 (업적의 기한이 그대로 어렵게)', clear.every(([, a, b, c]) => b <= a && c <= b && c >= a - 5), clear.map(([h, a, b, c]) => `${h} ${a}주 → 홍보 ${b}주 → 보기까지 ${c}주`).join(' · '));
+    }],
+    ['12. 행성 시장 (완납한 뒤 세 해, 보통) — 다섯 곳을 다 채우는 때와 남는 돈', () => {
+      const STYLES = { 시장만: {}, '시장 + 판촉': { promo: '보통' }, '여행까지': { promo: '보통', travel: 8 }, '간판까지': { promo: '크게', travel: 6, sign: true } }, M = 60, mid = (l) => l.slice().sort((x, y) => x - y)[l.length >> 1], k1 = (x) => Math.round(x / 1000);
+      const t = [5, 8, 13].map((n) => {
+        const logs = Array.from({ length: M }, (_, i) => play(i * 7919 + 13, { weeks: 225, hard: '보통', buy: 'people', ...(n === 13 ? {} : { pay: { k: 5, n } }) }).log).map((l) => [l, l.findIndex((x) => x.debt <= 0)]).filter(([l, c]) => c >= 0 && l[c + 156]);
+        const none = [1, 2, 3].map((y) => k1(mid(logs.map(([l, c]) => l[c + 52 * y].cash))));
+        return { n, none, by: Object.fromEntries(Object.entries(STYLES).map(([name, s]) => { const g = logs.map(([l, c], i) => planet(l, c, n, s, i + 7)), m = (f) => mid(g.map(f)); return [name, { first: m((x) => x.first), done: m((x) => x.done), tour: m((x) => x.tour), low: m((x) => x.low), left: [1, 2, 3].map((y) => k1(m((x) => x.at[y].cash))), branch: k1(m((x) => x.at[3].branch)) }]; })) };
+      });
+      for (const x of t) { console.log(`    ${x.n}명 · 2부가 없으면 남는 돈 ${x.none.join(' / ')}천cr`); for (const [k, v] of Object.entries(x.by)) console.log(`      ${k.padEnd(7)} 첫 목표 ${v.first}주 · 다 채움 ${v.done}주 · 일주 ${v.tour === 999 ? '—' : v.tour + '주'} · 남는 돈 ${v.left.join(' / ')}천cr`); }
+      const every = t.flatMap((x) => Object.values(x.by));
+      check('첫 목표는 석 달 안(여는 데 드는 두 주까지), 다섯 곳을 다 채우는 데는 한 해에서 두 해', every.every((v) => v.first <= 11 && v.done >= 45 && v.done <= 110), t.map((x) => x.n + '명 ' + Object.values(x.by).map((v) => v.done).join(' · ')).join(' / '));
+      check('지점만으로도 첫 두 해의 남는 돈이 뚜렷하게 준다(2부가 없을 때의 3분의 2 아래)', t.every((x) => x.by.시장만.left[1] < x.none[1] * 0.67 || x.n === 13), t.map((x) => `${x.n}명 ${x.by.시장만.left[1]} 대 ${x.none[1]}`).join(' · '));
+      check('크게 쓰면 첫해에 번 돈을 거의 다 쓴다(다섯 · 여덟이면 1할 아래). 그래도 바닥나지 않는다', t.slice(0, 2).every((x) => x.by.간판까지.left[0] < x.none[0] * 0.1) && every.every((v) => v.low > 0), t.map((x) => `${x.n}명 ${x.by.간판까지.left[0]} 대 ${x.none[0]}`).join(' · '));
     }],
   ];
 

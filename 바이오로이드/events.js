@@ -93,8 +93,8 @@ function buildEvents({ people, iga, openAt, goods, town }) {
     { set: 'fest', expr: 'false' },
     { set: 'snow_seen', expr: 'month >= 4 and month <= 10 ? 0 : (snow_seen == 1 ? 2 : snow_seen)' },
   ];
-  // 명절 · 축제 · 생일에는 안 온다 — 그날은 그날의 일로 채운다(days.js). 폭우와 폭설이 오는 날, 장마와 가뭄이 들고 나는 날도(weather.js)
-  for (const e of table) e.when = e.when ? `(${e.when}) and day_id == "" and not wx_big` : 'day_id == "" and not wx_big';
+  // 명절 · 축제 · 생일에는 안 온다 — 그날은 그날의 일로 채운다(days.js). 폭우와 폭설이 오는 날, 장마와 가뭄이 들고 나는 날도(weather.js). 다른 행성에 가 있는 동안에도(voyage.js)
+  for (const e of table) e.when = e.when ? `(${e.when}) and day_id == "" and not wx_big and vy_on == ""` : 'day_id == "" and not wx_big and vy_on == ""';
   return { table, events, NIGHT };
 }
 

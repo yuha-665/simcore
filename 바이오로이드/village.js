@@ -97,17 +97,18 @@ const TOWN_ROUTES = [
   line('산업교통', ['광장'], ['공동 농업단지', '물류 터미널', '발전 시설', '건설단지', '철도역', '연구센터', '소형 우주항']),
   { color: '#dfe7f5', path: ['정제소', '마을 중심가'] },
 ];
-function buildMap(css) {
+/** @param more 다른 모듈이 보태는 이정표 · 길 · 장 { exits, routes, sheets }(voyage.js의 여행 지도) */
+function buildMap(css, more = {}) {
   return {
     label: '정제소', icon: '🗺️', ratio: 0.44, locVar: 'location', placeBg: true, css,
     places: [...PLANT.map(([name, x, y, desc]) => ({ name, x, y, desc })), { name: '밀브룩', x: 26, y: 76, desc: '흙길 끝의 조용한 농촌 마을. 여기는 마을 어귀다.', to: 'millbrook' }],
-    routes: PLANT_ROUTES,
+    ...(more.exits ? { exits: more.exits } : {}), routes: [...PLANT_ROUTES, ...(more.routes || [])],
     sheets: [{
       id: 'millbrook', label: '밀브룩', ratio: 0.44, note: '구역에 투자할수록 줄 끝으로 불이 켜진다.',
       places: LIST.map((p) => ({ name: p.name, x: p.at[0], y: p.at[1], desc: p.d, ...(p.lv ? { known: openWhen(p) } : {}) })),
       exits: [{ label: '정제소', dir: 'w', at: 52, to: 'main' }],
       routes: TOWN_ROUTES,
-    }],
+    }, ...(more.sheets || [])],
   };
 }
 

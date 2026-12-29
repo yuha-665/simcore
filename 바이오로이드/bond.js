@@ -15,8 +15,8 @@ const STAGES = [
 ];
 const LAST = STAGES.length - 1;
 
-/** @param h { people, iga, tie(「사이」에 적을 말을 바꾼다 — 서약한 사람, vow.js) } */
-function buildBond({ people, iga, tie = (p, rest) => rest }) {
+/** @param h { people, iga, near(그 사람이 매니저와 같은 곳에 있을 수 있나 — 여행 중이면 같이 간 사람뿐, voyage.js), tie(「사이」에 적을 말을 바꾼다 — 서약한 사람, vow.js) } */
+function buildBond({ people, iga, near, tie = (p, rest) => rest }) {
   const vars = (p) => [{ id: `${p.id}_bond`, label: `${p.name} 단계`, type: 'int', init: 0, min: 0, max: LAST, quiet: true }];
   const full = (p) => `${p.id}_in and ${p.id}_int >= ${B.top} and ${p.id}_bond < ${LAST}`;
   const byStage = (p, list) => list.reduceRight((rest, x, i) => (i === list.length - 1 ? Q(x) : `(${p.id}_bond == ${i} ? ${Q(x)} : ${rest})`), '""');
@@ -27,7 +27,7 @@ function buildBond({ people, iga, tie = (p, rest) => rest }) {
       guide: '지금 매니저와의 사이다. 말투와 거리를 여기에 맞춘다. 단계 이름과 숫자는 이야기에 쓰지 않고, 아직 먼 사람을 서둘러 가깝게 그리지 않는다.',
       scene: '하루 일을 마치고 둘만 남은 자리에서, {name}에게 그동안 못 한 이야기가 있다.',
       stages: STAGES.map((s, i) => ({ ...s, first: B.first[i] })),
-      people: people.map((p) => { const e = p.eyes ? Object.entries(p.eyes).at(-1) : null; return { id: p.id, name: p.name, value: `${p.id}_int`, stage: `${p.id}_bond`, when: `${p.id}_in`, ready: `not ${p.id}_tank and ${p.id}_down == 0`, ...(e ? { img: `${p.key}.${p.outfit}.smile.${e[0]}`, x: e[1][0], y: e[1][1] } : {}), ...(p.bond ? { manners: p.bond.manner, scenes: p.bond.scene } : {}) }; }),
+      people: people.map((p) => { const e = p.eyes ? Object.entries(p.eyes).at(-1) : null; return { id: p.id, name: p.name, value: `${p.id}_int`, stage: `${p.id}_bond`, when: `${p.id}_in`, ready: `not ${p.id}_tank and ${p.id}_down == 0 and ${near(p)}`, ...(e ? { img: `${p.key}.${p.outfit}.smile.${e[0]}`, x: e[1][0], y: e[1][1] } : {}), ...(p.bond ? { manners: p.bond.manner, scenes: p.bond.scene } : {}) }; }),
     },
     derived: [
       ...people.map((p) => ({ id: `${p.id}_tie`, label: `${p.name} 사이`, expr: tie(p, `bond_${p.id}`) })),

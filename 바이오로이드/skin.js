@@ -17,11 +17,16 @@ const GEM = 'content:"";position:absolute;width:13px;height:13px;transform:rotat
 // 눌러서 켜 둔 단추 — 고른 칸의 램프와 같은 호박색 (유저 2026-12-24: 눌렀으면 색이 바뀌어 알려 줄 것)
 const ON = `background:#2b2413;border-color:${C.warn};color:${C.warn};box-shadow:0 0 12px rgba(255,217,138,.3)`;
 
+const HOME_COLS = 5, HOME_ROWS = 5;   // 태블릿 홈 — 넓은 화면에서 한 줄에 몇 개, 스크롤 없이 몇 줄 (크롬에서 잰 값. 아래 TABLET의 홈 줄)
+
 const TABLET = [
   `.sct{${DARK};--sct-case:${C.case};--sct-rim:${C.rim};--sct-case-ink:${C.caseInk};--sct-screen:${C.screen};--sct-bar:${C.bar};--sct-card:${C.card};--sct-line:${C.line};--sct-ink:${C.ink};--sct-dim:${C.dim};--sct-accent:${C.ice};--sct-btn:${C.blue};--sct-btn-ink:#fff;--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#121212,#283445);--sct-ok:${C.ok};--sct-warn:${C.warn};--sct-bad:${C.bad};--sct-bad-card:${C.badCard}}`,
   `.sct::before{${GEM};left:50%;top:-6px;margin-left:-6px}`,
   `.sct::after{${GEM};left:50%;bottom:-6px;margin-left:-6px}`,
   `.sct-right.sct-led{color:${C.warn}}`, `.sct-hd h2.sct-led{color:${C.ice}}`,
+  // 홈의 앱 — 넓은 화면에서는 한 줄에 다섯(엔진 기본은 넷). 앱이 스물다섯이 되자 일곱 줄이 되어 홈을 굴려야 했다 (유저 2026-12-29).
+  //   다섯 줄까지가 1920×950에서 스크롤 없이 들어온다 — HOME_COLS × HOME_ROWS를 넘기면 자체 시험이 알린다. 1200px보다 좁으면 칸이 좁아 아래 글이 세 줄로 접히니 넷 그대로
+  `@media (min-width:1200px){.sct .sct-apps{grid-template-columns:repeat(${HOME_COLS},minmax(0,1fr))}}`,
   // 판 · 표 · 눈금은 엔진의 전광판 조각(core/tablet.js sct-bd …)을 쓴다. 여기는 이 봇만의 것
   '@media (max-width:640px){.sct .bt-price{--c:minmax(0,1.5fr) repeat(4,minmax(0,1fr))!important}}',
   // 🧬 배양조 — 점 하나가 하룻밤, 넘치는 점은 숨긴다
@@ -39,6 +44,26 @@ const TABLET = [
   ...Object.entries({ cheese: '#d9a520', butter: '#e8c65a', hcookie: '#b9772f', hbread: '#cf8b3e', brandy: '#8b2c3c', whisky: '#b05f16', soda: '#58b4ea', juice: '#e8743b', charcoal: '#4d4f5c', rocket: '#3fae9f' }).map(([k, c]) => `.sct .ct-jar .ct-${k}{--ct:${c}}`),
   '.sct .sct-view[data-sct-view="craft"] .sct-board{grid-template-columns:repeat(3,minmax(0,1fr))}', '@media (min-width:900px){.sct .sct-view[data-sct-view="craft"] .sct-picks{grid-template-columns:repeat(5,minmax(0,1fr))}}',
   '@media (max-width:640px){.sct .ct-row{gap:6px}.sct .ct-vat{flex-direction:column;gap:8px;padding:10px 6px;text-align:center}.sct .ct-jar{flex-basis:auto;width:58px;height:84px}.sct .ct-vat strong{font-size:15px}}',
+  // 🪐 행성 시장 — 별 지도. 행성을 두른 고리가 점유율이다(한 바퀴 = 60%). 그 아래 지역마다 한 장
+  `.sct .pm{position:relative;height:250px;margin:0 0 12px;border:1px solid ${C.line};border-radius:14px;overflow:hidden;background:radial-gradient(circle at 18% 24%,rgba(255,255,255,.95) 0 1px,transparent 1.6px) 0 0/97px 83px,radial-gradient(circle at 70% 62%,rgba(255,255,255,.7) 0 1px,transparent 1.5px) 0 0/61px 71px,radial-gradient(circle at 44% 81%,rgba(255,255,255,.55) 0 1.4px,transparent 2px) 0 0/173px 139px,radial-gradient(ellipse at 32% 30%,rgba(120,88,214,.38),transparent 46%),radial-gradient(ellipse at 78% 74%,rgba(40,140,160,.34),transparent 48%),#050a1c}`,
+  '.sct .pm-n{position:absolute;transform:translate(-50%,-36px);width:136px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}',
+  `.sct .pm-n u{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;text-decoration:none;background:conic-gradient(#e0a93f calc(var(--v)*1%),#22366a 0)}`,
+  '.sct .pm-n i{width:58px;height:58px;border-radius:50%;box-shadow:inset -9px -9px 16px rgba(0,0,0,.55),0 0 0 3px #050a1c}',
+  `.sct .pm-n b{white-space:nowrap;word-break:keep-all;text-shadow:0 0 6px #050a1c,0 0 3px #050a1c}`, `.sct .pm-n small{color:${C.warn};font-weight:700}`,
+  '.sct .pm-focus u{box-shadow:0 0 18px rgba(255,217,138,.75)}', `.sct .pm-off{opacity:.45}.sct .pm-off small{color:${C.dim}}`,
+  ...Object.entries({ veldra: '#c3d277,#6fa84a 55%,#2f5b34', ring: '#d8c5a2,#b39c76 55%,#6f5d42', torva: '#f0a184,#a9452f 55%,#58211a', linea: '#8fe6dc,#3fb8c4 55%,#17637f', core: '#e6c766,#b98a3a 45%,#3b3f74' }).map(([k, c]) => `.sct .pm-${k} i{background:radial-gradient(circle at 34% 30%,${c})}`),
+  '.sct .pm-ring u{position:relative}.sct .pm-ring u::after{content:"";position:absolute;left:-12px;right:-12px;top:30px;height:12px;border:3px solid rgba(236,220,188,.8);border-radius:50%;transform:rotate(-14deg)}',
+  '.sct .pm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}', '.sct .pm-lock{opacity:.55}.sct .pm-hide{display:none}',
+  '.sct .pm-bar{display:flex;height:12px;margin:8px 0;border-radius:4px;overflow:hidden;background:#3a4a72}', `.sct .pm-bar .pm-us{background:#e0a93f}.sct .pm-bar .pm-co{background:#a04e6c}`,
+  // 🎫 여행 수첩 — 도장 다섯. 다녀온 곳만 도장이 찍힌다
+  '.sct .vy-book{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}', `.sct .vy-s{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border:1px dashed ${C.line};border-radius:12px;text-align:center}`,
+  '.sct .vy-s i{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;border:2px dashed #3a5590;font-style:normal;font-size:26px;filter:grayscale(1);opacity:.45}', `.sct .vy-s b{color:${C.ink};font-size:13.5px;line-height:1.3;word-break:keep-all}`, `.sct .vy-s small{color:${C.dim};line-height:1.35;word-break:keep-all}`,
+  `.sct .vy-on{border-style:solid;background:#0c1734}.sct .vy-on i{filter:none;opacity:1;border:3px double ${C.warn};box-shadow:0 0 14px rgba(255,217,138,.3);transform:rotate(-8deg)}.sct .vy-on small{color:${C.warn}}`, '.sct .vy-off{opacity:.55}',
+  // 축제 줄 — 다녀오면 색이 들어오고, 간판을 걸었던 축제를 다녀오면 금빛, 지금 열려 있으면 테두리가 밝다
+  `.sct .vy-f{align-self:stretch;margin-top:auto;padding:7px 6px;border:1px dashed ${C.line};border-radius:9px;font-style:normal}.sct .vy-f b{display:block;color:${C.dim};font-size:12.5px}.sct .vy-f small{font-size:11.5px}.sct .vy-seen{border-style:solid;background:#13204a}.sct .vy-seen b{color:${C.ink}}`,
+  `.sct .vy-gold{border-color:${C.warn};background:linear-gradient(160deg,#3a2c10,#171d3c)}.sct .vy-gold b{color:${C.warn}}.sct .vy-live{border:1px solid #ffb35c;box-shadow:0 0 12px rgba(255,179,92,.28)}.sct .vy-live b,.sct .vy-live small{color:#ffcf96}`,
+  '@media (max-width:640px){.sct .vy-book{grid-template-columns:minmax(0,1fr);gap:6px}.sct .vy-s{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto auto;gap:0 10px;align-items:center;padding:7px 10px;text-align:left}.sct .vy-s i{grid-row:1 / 3;width:40px;height:40px;font-size:19px}.sct .vy-f{grid-column:1 / 3;margin-top:6px;padding:5px 9px;display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}}',
+  '@media (max-width:640px){.sct .pm{height:230px}.sct .pm-n{width:78px;transform:translate(-50%,-26px)}.sct .pm-n u{width:50px;height:50px}.sct .pm-n i{width:40px;height:40px}.sct .pm-n b{white-space:normal;font-size:11px;line-height:1.2}.sct .pm-ring u::after{left:-9px;right:-9px;top:20px;height:9px}}',
   '.sct .cs-hide{display:none}', '.sct .sct-view[data-sct-view="cast"] .sct-grid{order:2;margin-top:4px}',   // 방송 앱 — 방송 중에는 구독자 판을 접는다 · 보러 가는 단추를 고르는 칸(식구가 늘수록 길다) 위로
   '.sct .sk-off{display:none}',   // 숙련도 앱 — 아직 없는 식구의 판
   '.sct .bt-dots{flex-wrap:wrap;margin:12px 0 4px}', '.sct .bt-dots i.bt-none{display:none}', '.sct .bt-dots:not(:has(i:not(.bt-none))){display:none}', '.sct-bd .sct-dots~.sct-stats{margin-top:12px}', '.sct .sct-stat:has(small:empty){display:none}',
@@ -95,7 +120,12 @@ const MAP = [
   `.scm-hereline{border-color:${C.line};background:#060d20}`,
   `.scm-rn:not(.scm-sel):not(.scm-off) i{background:#121212}`, `.scm-rn.scm-sel span{background:#121212;color:${C.btnInk}}`,   // 엔진 기본은 흰 점 · 흰 이름표
   `.scm-rgate{background:${C.blue};color:#fff}`,
-  `.scm-detail{border-color:#6c9bff}`, `.scm-dt-title{color:${C.warn}}`,
+  `.scm-detail{border-color:#6c9bff;background:rgba(6,13,34,.92);color:${C.ink}}`, `.scm-dt-title{color:${C.warn}}`,
+  // 여행 지도 — 구역 칸을 쓰는 장은 여기뿐이다. 행성을 두르는 고리와 그 아래의 이름표
+  '.scm-zone{padding:0;border:2px solid rgba(255,223,158,.55);border-radius:50%;background:none}', `.scm-zone:hover,.scm-zone:focus-visible{border-color:${C.warn};box-shadow:0 0 18px rgba(255,217,138,.45)}`, `.scm-zone.scm-sel{outline:none;border-color:${C.warn};box-shadow:0 0 0 2px ${C.warn},0 0 22px rgba(255,217,138,.5)}`,
+  `.scm-zone.scm-here{border-color:${C.ok};box-shadow:0 0 0 2px ${C.ok},0 0 22px rgba(143,220,210,.55)}`, '.scm-zone.scm-fog{border:2px dashed rgba(180,196,234,.4);background:rgba(5,10,28,.62)}',
+  `.scm-zone .scm-zl{left:50%;top:calc(100% + 5px);transform:translateX(-50%);max-width:none;overflow:visible;padding:2px 8px;border-radius:7px;background:rgba(6,13,34,.86);color:${C.ink};font-size:clamp(9.5px,1.2cqw,14px);line-height:1.35}`, '.scm-zone.scm-fog .scm-zl{top:50%;color:#b4c4ea;font-size:20px}', `.scm-zhere{display:block;margin:0;color:${C.ok}}`,
+  `.scm-exit{padding:4px 12px;border-color:#6c9bff;border-radius:8px;background:${C.blue};color:#fff;font-size:12.5px}`, '.scm-exit.scm-door{text-decoration:none}', `.scm-exit.scm-door:hover,.scm-exit.scm-door:focus-visible{background:#3f78ea}`,
   `.scm-dt-go{background:${C.blue};border-color:#6c9bff;color:#fff;padding:8px 16px;font-size:14px}`,
 ].join('\n');
 
@@ -130,4 +160,4 @@ const VN = [
   `.sim-vn-askt>.sim-vn-aq{background:rgba(4,10,28,.45);box-shadow:none}`, `.sim-vn-aqi{background:${C.btn};border-color:${C.btnLine}}`, `.sim-vn-aqh b{color:${C.warn}}`,
 ].join('\n');
 
-module.exports = { C, TABLET, MAP, STATUS, VN };
+module.exports = { C, TABLET, MAP, STATUS, VN, HOME_COLS, HOME_ROWS };

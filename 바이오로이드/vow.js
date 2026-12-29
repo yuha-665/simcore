@@ -6,7 +6,7 @@
 // - 자리는 지금 있는 곳이다. 그 사람과 데이트하는 중에 건네면 그곳이 서약의 자리가 된다.
 // - 서약한 날 밤에는 그 사람이 방문을 두드린다 — date.js의 끼어들기를 그대로 쓴다(굴리는 대신 정해 둔다). 상애라 아침도 같이 맞는다.
 // - 사람마다의 글은 인물/<이름>.js의 vow. 안 적은 사람은 아래 PLAIN을 쓴다. 무슨 일이 있는지만 적는다 — 대사와 매니저의 반응은 적지 않는다.
-const T = require('./numbers'), TOWN = require('./village'), { LAST } = require('./bond');
+const T = require('./numbers'), TOWN = require('./village'), { LAST } = require('./bond'), { aboard } = require('./voyage');
 const V = T.vow, B = T.bond, Q = JSON.stringify, EMPTY = '비움', NAME = '서약';
 const batchim = (s) => (s.charCodeAt(s.length - 1) - 0xac00) % 28 > 0, wa = (s) => s + (batchim(s) ? '과' : '와'), iga = (s) => s + (batchim(s) ? '이' : '가'), eun = (s) => s + (batchim(s) ? '은' : '는');
 const RING = { v: 'ring', icon: '💍', name: '서약 반지', cost: V.ring, keep: V.keep, it: 'it_ring', way: 'way_ring' };
@@ -14,8 +14,8 @@ const RING = { v: 'ring', icon: '💍', name: '서약 반지', cost: V.ring, kee
 const ONE = ['bath', 'boiler', 'coop', 'garage', 'kitchen', 'lounge', 'production', 'warehouse'];
 const PLAIN = (p) => ({ scene: `${eun(p.name)} 상자 속의 반지를 한참 내려다본다. 말을 고르다 그만두고 왼손을 내민다. 반지가 끼워지는 동안 눈을 떼지 못한다.`, wear: '손이 빌 때마다 반지를 만지작거린다' });
 
-/** @param h { people, int, Q1, SUN, places 정제소 장소 → 배경 낱말(schema.js의 LOCATION_BG) } */
-function buildVow({ people, int, Q1, SUN, places }) {
+/** @param h { people, int, Q1, SUN, places 정제소 장소 → 배경 낱말(schema.js의 LOCATION_BG), shown 장소 → [때, 그때의 그림](행성 축제) } */
+function buildVow({ people, int, Q1, SUN, places, shown = {} }) {
   const text = (id, label) => ({ id, label, type: 'text', init: '', ...Q1 }), bool = (id, label) => ({ id, label, type: 'bool', init: false, ...Q1 }), set = (id, expr) => ({ set: id, expr: String(expr) });
   const by = (x, rows, other) => rows.reduceRight((rest, [name, e]) => `(${x} == ${Q(name)} ? ${e} : ${rest})`, String(other)), who = (x, f, other = '""') => by(x, people.map((p) => [p.name, f(p)]), other);
   const of = (p) => ({ ...PLAIN(p), ...(p.vow || {}) });
@@ -37,13 +37,13 @@ function buildVow({ people, int, Q1, SUN, places }) {
     { id: 'vow_full', label: '반지를 건넬 수 있는 사람', expr: list(full) },
     { id: 'vow_names', label: '반지를 나눈 사람', expr: list((p) => `(${p.id}_in and ${p.id}_vow)`) },
     { id: 'vow_lines', label: '반지를 낀 뒤의 모습', expr: list(worn, (p) => Q(`${p.name} — ${of(p).wear}`), ' / ') },
-    { id: 'vow_bg', label: '서약한 곳의 그림', expr: by('vow_at', [...Object.entries(places).map(([name, w]) => [name, Q(ONE.includes(w) ? `bg.${w}` : `bg.${w}.day.clear`)]), ...TOWN.LIST.map((p) => [p.name, Q(`bg.${p.w}.day.clear`)])], Q('bg.lounge')) },
+    { id: 'vow_bg', label: '서약한 곳의 그림', expr: by('vow_at', [...Object.entries(places).map(([name, w]) => { const day = Q(ONE.includes(w) ? `bg.${w}` : `bg.${w}.day.clear`); return [name, shown[name] ? `(${shown[name][0]} ? ${Q(shown[name][1])} : ${day})` : day]; }), ...TOWN.LIST.map((p) => [p.name, Q(`bg.${p.w}.day.clear`)])], Q('bg.lounge')) },
     // 못 건네는 까닭 — 비어 있으면 건넬 수 있다. 앞의 것은 고른 사람의 사정, 뒤의 것은 지금 자리의 사정
     { id: 'vow_block', label: '그 사람에게 못 건네는 까닭', expr: who('vow_who', (p) => `(not ${p.id}_in ? "아직 없는 식구다" : (${p.id}_vow ? "이미 반지를 나눈 사이다" : (${p.id}_bond < ${LAST} ? "상애부터 건넬 수 있다 — 지금은 " + bond_${p.id} : (${p.id}_int < ${B.top} ? "마음이 아직 다 차지 않았다 — " + ${p.id}_int + " / ${B.top}" : (not (${well(p)}) ? "쉬어야 한다" : "")))))`) },
     { id: 'vow_why', label: '반지를 못 건네는 까닭', expr: [
       ['vow_on != ""', '"오늘은 이미 서약했다"'], [`vow_who == ${Q(EMPTY)}`, '"누구에게 건넬지 고른다"'], ['vow_block != ""', 'vow_block'],
       [`${RING.it} <= 0`, `(${RING.way} > 0 ? (snow_late ? "반지가 오는 중이다 — 눈에 막힌 길이 열리면 온다" : "반지가 오는 중이다 — 내일 아침에 온다") : "반지가 없다 — 먼저 서약 반지를 맞춘다")`],
-      ['cast_on', '"방송 중이다"'], ['bond_ask != ""', '"다음 입력은 " + bond_ask + "의 이야기다"'], ['date_on != "" and date_on != vow_who', '"다른 사람과 데이트 중이다"'],
+      ['cast_on', '"방송 중이다"'], ['bond_ask != ""', '"다음 입력은 " + bond_ask + "의 이야기다"'], ['date_on != "" and date_on != vow_who', '"다른 사람과 데이트 중이다"'], [`vy_on != "" and not ${aboard('vow_who')}`, '"다른 사람과 여행 중이다"'],
       ['night_on != "" and night_on != vow_who', '"방에 다른 사람이 와 있다"'], ['pair_on != "" and pair_on != vow_who', '"다른 사람과 일하는 중이다"'], ['party_pic != "" and location == "휴게실"', '"파티 중이다"'],
     ].reduceRight((rest, [when, say]) => `(${when} ? ${say} : ${rest})`, '""') },
   ];

@@ -5,7 +5,7 @@
 // - notify는 엔진이 글 그대로 싣는다({…}가 안 풀린다). direct와 secret은 풀린다.
 // - 외상은 옛일이다 — 장부의 돈과 빚을 안 바꾼다. 효과도 없다. 안 봐도 손해가 없다.
 // - 매니저가 왜 받기로 했는지, 도시에서 무엇을 했는지는 비워 둔다 — 페르소나마다 다르다(유저 2026-12-28).
-// - 새 사람은 안 만든다. 회사는 이름뿐이다. 2부(빚을 다 갚은 뒤)는 이 ACTS 뒤에 이어 붙이고, 편지에 고른 답(story_reply)을 읽는다.
+// - 새 사람은 안 만든다. 회사는 이름뿐이다. 2부(빚을 다 갚은 뒤)의 막은 planet.js에 있고 buildStory가 이 ACTS 뒤에 잇는다(more). 편지에 고른 답(story_reply)을 읽는다.
 const T = require('./numbers'), N = T.story, Q = JSON.stringify;
 const COMPANY = '아스테르 합성', END = (COMPANY.charCodeAt(COMPANY.length - 1) - 0xac00) % 28 > 0, CO_IGA = COMPANY + (END ? '이' : '가'), CO_EUN = COMPANY + (END ? '은' : '는');   // 이름을 바꾸면 조사도 따라온다
 
@@ -33,7 +33,7 @@ const ACTS = [
     unlock: `elapsed >= ${N.bram} and (rank >= 1 or elapsed >= ${N.bramLate})`,
     notify: '브램 머서의 픽업트럭이 정제소 앞에 섰는데, 장사하러 온 것이 아니다. 조수석에서 라벨도 없는 술 한 병을 꺼내 온다. 친척이 마지막으로 잡화점에 들렀을 때 맡긴 병이고, 정제소에 누가 오면 같이 따라고 했단다. 브램도 마을 사람들도 이번 상속인 역시 포기할 줄 알았다. 그래서 정말로 사람이 왔다는 말에 마을이 제일 먼저 한 일이 첫 주문을 넣는 것이었다. 브램은 친척 이야기를 제 식으로 짧게 꺼낸다.',
     secret: '브램 머서는 친척의 오랜 친구다. 마을은 이번 상속인도 포기할 줄 알았고, 첫 납품 주문은 정말로 온 사람에게 건넨 인사였다. 친척은 정제소에 누가 오면 같이 따라며 브램에게 술 한 병을 맡겨 두었다.' },
-  { id: 'unsold', label: '팔지 않은 이유', now: `${CO_EUN} 아직 편지로만 있다. 사람을 보내거나 해코지하지 않는다.`,
+  { id: 'unsold', label: '팔지 않은 이유', said: true, now: `${CO_EUN} 아직 편지로만 있다. 사람을 보내거나 해코지하지 않는다.`,
     unlock: `elapsed >= ${N.unsold}`,
     notify: `외상 장부의 뒤표지가 유난히 두꺼웠다 — 풀로 붙인 종이를 뜯자 편지 묶음이 나왔다. 코어 월드의 화학 회사 ${CO_IGA} 몇 해에 걸쳐 정제소를 팔라고 보낸 편지들이고, 갈수록 값이 내려간다. 마지막 편지는 “상속인이 모두 포기하면 경매에서 뵙겠습니다”로 끝난다. 그 밑에 친척의 글씨가 한 줄 있다. “다들 포기할 거다. 그래도 받는 사람이 있으면 그 사람 거다.”`,
     secret: `코어 월드의 화학 회사 ${CO_IGA} 오래전부터 이 정제소를 사려 했고 친척은 끝까지 팔지 않았다. 회사는 상속인이 모두 포기해 경매에 나오기를 기다렸지만 매니저가 받는 바람에 틀어졌다. 친척은 “그래도 받는 사람이 있으면 그 사람 거다”라고 적어 두었다.` },
@@ -47,8 +47,9 @@ const REPLIES = [
 ];
 const NONE = '—';
 
-/** @param h { int, enm, Q1 } */
-function buildStory({ int, enm, Q1 }) {
+/** @param h { int, enm, Q1, more 2부의 막(planet.js) — said면 편지의 답을 지침에 잇고, first는 막이 열린 답에만 [고른 답, 회사 편지의 첫 줄], enter는 열릴 때의 효과 } */
+function buildStory({ int, enm, Q1, more = [] }) {
+  const all = [...ACTS, ...more], letterOf = (a) => (a.first ? ` + " 편지의 첫 줄: " + ${a.first.reduceRight((rest, [v, t]) => `(story_reply == ${Q(v)} ? ${Q(`“${t}”`)} : ${rest})`, '"“안녕하십니까.”"')}` : '');
   const said = REPLIES.reduceRight((rest, [, v, , after]) => `(story_reply == ${Q(v)} ? ${Q(after + ' ')} : ${rest})`, '""');
   return {
     vars: [
@@ -57,14 +58,14 @@ function buildStory({ int, enm, Q1 }) {
     derived: [
       // 평일 낮의 보통 날 — 명절 · 축제 · 데이트 · 방송 · 외출 · 폭설 · 둘만의 장면과 안 겹친다
       { id: 'story_calm', label: '이야기가 열릴 만한 때', expr: 'dow != 0 and day_id == "" and hour >= 7 and hour < 18 and not cast_on and not in_town and not snow_shut and date_day == "" and night_on == "" and pair_on == "" and bond_ask == "" and party_on == ""' },
-      { id: 'story_told', label: '브램이 털어놓음', expr: 'scn_act == "bram" or scn_act == "unsold"' },
+      { id: 'story_told', label: '브램이 털어놓음', expr: 'scn_act != "heir" and scn_act != "key" and scn_act != "tab"' },   // 술 한 병부터 뒤로는 쭉
     ],
     scenario: {
       label: '물려받은 정제소',
-      acts: ACTS.map((a, i) => ({
+      acts: all.map((a, i) => ({
         id: a.id, label: a.label,
-        ...(a.unlock ? { unlock: `story_calm and ${a.unlock}${i > 1 ? ` and elapsed >= story_day + ${N.gap}` : ''}`, minTurns: 3, onEnter: [{ set: 'story_day', expr: 'elapsed' }], notify: a.notify, secret: a.secret } : {}),
-        direct: a.unlock ? `{scn_turns < 1 ? ${Q(NOW)} : ${Q(`${a.now} `)} + ${i === ACTS.length - 1 ? `${said} + ` : ''}${Q(QUIET)}}` : `${a.now} ${QUIET}`,
+        ...(a.unlock ? { unlock: `story_calm and ${a.unlock}${i > 1 ? ` and elapsed >= story_day + ${N.gap}` : ''}`, minTurns: 3, onEnter: [{ set: 'story_day', expr: 'elapsed' }, ...(a.enter || [])], notify: a.notify, secret: a.secret } : {}),
+        direct: a.unlock ? `{scn_turns < 1 ? ${Q(NOW)}${letterOf(a)} : ${Q(`${a.now} `)} + ${a.said ? `${said} + ` : ''}${Q(QUIET)}}` : `${a.now} ${QUIET}`,
       })),
     },
     events: [{

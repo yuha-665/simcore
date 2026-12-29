@@ -22,8 +22,8 @@ const COLUMNS = [
   { title: '고리 별점', ask: '고리 행성의 기울기로 보는 엉터리 별점. 이번 주에 조심할 것 하나와 해 볼 만한 것 하나를 자신 있게 적는다' },
 ];
 
-/** @param h { people, int, Q1, SUN, goods: { 품목: { v, unit } }, icons, openAt(장소) → 식, plant(정제소 사진 이름) } */
-function buildPaper({ people, int, Q1, SUN, goods, icons, openAt, plant }) {
+/** @param h { people, int, Q1, SUN, goods: { 품목: { v, unit } }, icons, openAt(장소) → 식, plant(정제소 사진 이름), more 다른 모듈이 보태는 사실(planet.js) } */
+function buildPaper({ people, int, Q1, SUN, goods, icons, openAt, plant, more = [] }) {
   const bool = (id, label, init) => ({ id, label, type: 'bool', init, ...Q1 }), text = (id, label) => ({ id, label, type: 'text', init: '', maxLength: 60, ...Q1 }), set = (id, expr) => ({ set: id, expr: String(expr) });
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const vars = [bool('paper_on', '신문을 받아 봄', true), bool('paper_sub', '신문 구독', false), int('paper_free', '신문을 그냥 받는 주', FREE, 0, 99, Q1), text('paper_fest', '지난 토요일의 축제'), text('paper_new', '지난주에 깨어난 식구')];
@@ -66,7 +66,7 @@ function buildPaper({ people, int, Q1, SUN, goods, icons, openAt, plant }) {
       '{cast_lw > 0 ? "정제소가 지난주에 저녁 방송을 " + cast_lw + "번 내보냈다. 마지막은 " + cast_mem + (subs >= 80 ? ". 구독자는 " + subs + "명이다" : "") : ""}',
       '{sale_left > 0 ? "복합상가에 새 가게가 문을 열어 며칠 동안 세일한다" : ""}', '{spark_on ? "발전 시설이 남는 전기를 이웃에 나눠 준다" : ""}', '{rumor_left > 0 and rumor_by > 0 ? "소형 우주항에 배가 내려 선원들이 술을 찾는다" : ""}',
       '{wx_head != "" ? "이번 주 날씨의 큰일: " + wx_head : ""}', '{wx_kind != "" and wx_sat != "" ? "요즘은 " + wx_kind + "철이다" : ""}',
-      '{paper_day != "" ? "이번 주에 있는 날: " + paper_day + " " + (day_id != "" ? day_name : day_next) : ""}',
+      '{paper_day != "" ? "이번 주에 있는 날: " + paper_day + " " + (day_id != "" ? day_name : day_next) : ""}', ...more,
     ],
     topics: TOPICS, columns: COLUMNS,
     boards: [

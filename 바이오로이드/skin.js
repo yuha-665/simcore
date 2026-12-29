@@ -39,6 +39,18 @@ const TABLET = [
   ...Object.entries({ cheese: '#d9a520', butter: '#e8c65a', hcookie: '#b9772f', hbread: '#cf8b3e', brandy: '#8b2c3c', whisky: '#b05f16', soda: '#58b4ea', juice: '#e8743b', charcoal: '#4d4f5c', rocket: '#3fae9f' }).map(([k, c]) => `.sct .ct-jar .ct-${k}{--ct:${c}}`),
   '.sct .sct-view[data-sct-view="craft"] .sct-board{grid-template-columns:repeat(3,minmax(0,1fr))}', '@media (min-width:900px){.sct .sct-view[data-sct-view="craft"] .sct-picks{grid-template-columns:repeat(5,minmax(0,1fr))}}',
   '@media (max-width:640px){.sct .ct-row{gap:6px}.sct .ct-vat{flex-direction:column;gap:8px;padding:10px 6px;text-align:center}.sct .ct-jar{flex-basis:auto;width:58px;height:84px}.sct .ct-vat strong{font-size:15px}}',
+  // 🪐 행성 시장 — 별 지도. 행성을 두른 고리가 점유율이다(한 바퀴 = 60%). 그 아래 지역마다 한 장
+  `.sct .pm{position:relative;height:250px;margin:0 0 12px;border:1px solid ${C.line};border-radius:14px;overflow:hidden;background:radial-gradient(circle at 18% 24%,rgba(255,255,255,.95) 0 1px,transparent 1.6px) 0 0/97px 83px,radial-gradient(circle at 70% 62%,rgba(255,255,255,.7) 0 1px,transparent 1.5px) 0 0/61px 71px,radial-gradient(circle at 44% 81%,rgba(255,255,255,.55) 0 1.4px,transparent 2px) 0 0/173px 139px,radial-gradient(ellipse at 32% 30%,rgba(120,88,214,.38),transparent 46%),radial-gradient(ellipse at 78% 74%,rgba(40,140,160,.34),transparent 48%),#050a1c}`,
+  '.sct .pm-n{position:absolute;transform:translate(-50%,-36px);width:136px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}',
+  `.sct .pm-n u{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;text-decoration:none;background:conic-gradient(#e0a93f calc(var(--v)*1%),#22366a 0)}`,
+  '.sct .pm-n i{width:58px;height:58px;border-radius:50%;box-shadow:inset -9px -9px 16px rgba(0,0,0,.55),0 0 0 3px #050a1c}',
+  `.sct .pm-n b{white-space:nowrap;word-break:keep-all;text-shadow:0 0 6px #050a1c,0 0 3px #050a1c}`, `.sct .pm-n small{color:${C.warn};font-weight:700}`,
+  '.sct .pm-focus u{box-shadow:0 0 18px rgba(255,217,138,.75)}', `.sct .pm-off{opacity:.45}.sct .pm-off small{color:${C.dim}}`,
+  ...Object.entries({ veldra: '#c3d277,#6fa84a 55%,#2f5b34', ring: '#d8c5a2,#b39c76 55%,#6f5d42', torva: '#f0a184,#a9452f 55%,#58211a', linea: '#8fe6dc,#3fb8c4 55%,#17637f', core: '#e6c766,#b98a3a 45%,#3b3f74' }).map(([k, c]) => `.sct .pm-${k} i{background:radial-gradient(circle at 34% 30%,${c})}`),
+  '.sct .pm-ring u{position:relative}.sct .pm-ring u::after{content:"";position:absolute;left:-12px;right:-12px;top:30px;height:12px;border:3px solid rgba(236,220,188,.8);border-radius:50%;transform:rotate(-14deg)}',
+  '.sct .pm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}', '.sct .pm-lock{opacity:.55}.sct .pm-hide{display:none}',
+  '.sct .pm-bar{display:flex;height:12px;margin:8px 0;border-radius:4px;overflow:hidden;background:#3a4a72}', `.sct .pm-bar .pm-us{background:#e0a93f}.sct .pm-bar .pm-co{background:#a04e6c}`,
+  '@media (max-width:640px){.sct .pm{height:230px}.sct .pm-n{width:78px;transform:translate(-50%,-26px)}.sct .pm-n u{width:50px;height:50px}.sct .pm-n i{width:40px;height:40px}.sct .pm-n b{white-space:normal;font-size:11px;line-height:1.2}.sct .pm-ring u::after{left:-9px;right:-9px;top:20px;height:9px}}',
   '.sct .cs-hide{display:none}', '.sct .sct-view[data-sct-view="cast"] .sct-grid{order:2;margin-top:4px}',   // 방송 앱 — 방송 중에는 구독자 판을 접는다 · 보러 가는 단추를 고르는 칸(식구가 늘수록 길다) 위로
   '.sct .sk-off{display:none}',   // 숙련도 앱 — 아직 없는 식구의 판
   '.sct .bt-dots{flex-wrap:wrap;margin:12px 0 4px}', '.sct .bt-dots i.bt-none{display:none}', '.sct .bt-dots:not(:has(i:not(.bt-none))){display:none}', '.sct-bd .sct-dots~.sct-stats{margin-top:12px}', '.sct .sct-stat:has(small:empty){display:none}',

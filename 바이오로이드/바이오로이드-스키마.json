@@ -3566,6 +3566,271 @@
       "quiet": true
     },
     {
+      "id": "pl_on",
+      "label": "행성 시장이 열림",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "pl_wait",
+      "label": "빚을 다 갚고 지난 밤",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99,
+      "quiet": true
+    },
+    {
+      "id": "pl_focus",
+      "label": "집중 지역",
+      "type": "enum",
+      "enum": [
+        "벨드라 전역",
+        "고리 정거장",
+        "토르바 광산 위성",
+        "휴양 행성 리네아",
+        "코어 월드"
+      ],
+      "init": "벨드라 전역",
+      "quiet": true
+    },
+    {
+      "id": "pl_promo",
+      "label": "판촉",
+      "type": "enum",
+      "enum": [
+        "없음",
+        "보통",
+        "크게"
+      ],
+      "init": "없음",
+      "quiet": true
+    },
+    {
+      "id": "sh_veldra",
+      "label": "벨드라 전역 점유율(두 배)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 120,
+      "quiet": true
+    },
+    {
+      "id": "br_veldra",
+      "label": "벨드라 전역 지점",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 3,
+      "quiet": true
+    },
+    {
+      "id": "gn_veldra",
+      "label": "벨드라 전역 지난주에 오른 점유율(두 배)",
+      "type": "int",
+      "init": 0,
+      "min": -40,
+      "max": 40,
+      "quiet": true
+    },
+    {
+      "id": "sh_ring",
+      "label": "고리 정거장 점유율(두 배)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 120,
+      "quiet": true
+    },
+    {
+      "id": "br_ring",
+      "label": "고리 정거장 지점",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 3,
+      "quiet": true
+    },
+    {
+      "id": "gn_ring",
+      "label": "고리 정거장 지난주에 오른 점유율(두 배)",
+      "type": "int",
+      "init": 0,
+      "min": -40,
+      "max": 40,
+      "quiet": true
+    },
+    {
+      "id": "sh_torva",
+      "label": "토르바 광산 위성 점유율(두 배)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 120,
+      "quiet": true
+    },
+    {
+      "id": "br_torva",
+      "label": "토르바 광산 위성 지점",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 3,
+      "quiet": true
+    },
+    {
+      "id": "gn_torva",
+      "label": "토르바 광산 위성 지난주에 오른 점유율(두 배)",
+      "type": "int",
+      "init": 0,
+      "min": -40,
+      "max": 40,
+      "quiet": true
+    },
+    {
+      "id": "sh_linea",
+      "label": "휴양 행성 리네아 점유율(두 배)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 120,
+      "quiet": true
+    },
+    {
+      "id": "br_linea",
+      "label": "휴양 행성 리네아 지점",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 3,
+      "quiet": true
+    },
+    {
+      "id": "gn_linea",
+      "label": "휴양 행성 리네아 지난주에 오른 점유율(두 배)",
+      "type": "int",
+      "init": 0,
+      "min": -40,
+      "max": 40,
+      "quiet": true
+    },
+    {
+      "id": "sh_core",
+      "label": "코어 월드 점유율(두 배)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 120,
+      "quiet": true
+    },
+    {
+      "id": "br_core",
+      "label": "코어 월드 지점",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 3,
+      "quiet": true
+    },
+    {
+      "id": "gn_core",
+      "label": "코어 월드 지난주에 오른 점유율(두 배)",
+      "type": "int",
+      "init": 0,
+      "min": -40,
+      "max": 40,
+      "quiet": true
+    },
+    {
+      "id": "sw_milk",
+      "label": "이번 주에 판 우유",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999999,
+      "quiet": true
+    },
+    {
+      "id": "sw_honey",
+      "label": "이번 주에 판 꿀",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999999,
+      "quiet": true
+    },
+    {
+      "id": "sw_liquor",
+      "label": "이번 주에 판 술",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999999,
+      "quiet": true
+    },
+    {
+      "id": "sw_water",
+      "label": "이번 주에 판 식수",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999999,
+      "quiet": true
+    },
+    {
+      "id": "sw_fuel",
+      "label": "이번 주에 판 연료",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 9999999,
+      "quiet": true
+    },
+    {
+      "id": "pl_ad",
+      "label": "지난주에 쓴 판촉비",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99999,
+      "quiet": true
+    },
+    {
+      "id": "pl_got",
+      "label": "지난주에 받은 행성 보너스",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99999,
+      "quiet": true
+    },
+    {
+      "id": "pl_hit",
+      "label": "지난주에 목표를 채운 지역",
+      "type": "text",
+      "init": "",
+      "maxLength": 80,
+      "quiet": true
+    },
+    {
+      "id": "rv_roll",
+      "label": "경쟁 회사 굴림",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 999,
+      "quiet": true
+    },
+    {
+      "id": "rv_at",
+      "label": "지난주에 경쟁 회사가 할인한 지역",
+      "type": "text",
+      "init": "",
+      "maxLength": 80,
+      "quiet": true
+    },
+    {
       "id": "bought",
       "label": "방금 산 개수",
       "type": "int",
@@ -17258,7 +17523,7 @@
     {
       "id": "story_told",
       "label": "브램이 털어놓음",
-      "expr": "scn_act == \"bram\" or scn_act == \"unsold\""
+      "expr": "scn_act != \"heir\" and scn_act != \"key\" and scn_act != \"tab\""
     },
     {
       "id": "pair_n",
@@ -17289,6 +17554,102 @@
       "id": "pair_why",
       "label": "같이 일하러 못 가는 까닭",
       "expr": "(pair_day != \"\" ? \"오늘은 이미 \" + (pair_day == \"아즈키\" ? \"아즈키와\" : (pair_day == \"카나타\" ? \"카나타와\" : (pair_day == \"아쿠아\" ? \"아쿠아와\" : (pair_day == \"초텐쨩\" ? \"초텐쨩과\" : (pair_day == \"슈엔\" ? \"슈엔과\" : (pair_day == \"푸리나\" ? \"푸리나와\" : (pair_day == \"반디\" ? \"반디와\" : (pair_day == \"카멜리아\" ? \"카멜리아와\" : (pair_day == \"노엘\" ? \"노엘과\" : (pair_day == \"리아무\" ? \"리아무와\" : (pair_day == \"모야모\" ? \"모야모와\" : (pair_day == \"아로나\" ? \"아로나와\" : (pair_day == \"치에\" ? \"치에와\" : \"\"))))))))))))) + \" 일했다\" : (weekday == \"일\" ? \"일요일은 정산하는 날이라 일이 없다\" : (fest ? \"오늘은 다 같이 축제에 간다\" : (holiday ? \"오늘은 다 같이 쉬는 날이다\" : (pair_n == 0 ? \"오늘은 일하는 사람이 없다\" : (cast_on ? \"방송 중이다\" : (date_on != \"\" ? \"데이트 중이다\" : (in_town ? \"정제소로 돌아가야 한다\" : (bond_ask != \"\" ? \"다음 입력은 \" + bond_ask + \"의 이야기다\" : (hour >= 17 or hour < 5 ? \"오늘 일은 끝났다. 내일 낮에 갈 수 있다\" : \"\"))))))))))"
+    },
+    {
+      "id": "pl_veldra",
+      "label": "벨드라 전역 열림",
+      "expr": "pl_on"
+    },
+    {
+      "id": "pl_ring",
+      "label": "고리 정거장 열림",
+      "expr": "pl_on and sh_veldra >= 40"
+    },
+    {
+      "id": "pl_torva",
+      "label": "토르바 광산 위성 열림",
+      "expr": "pl_on and sh_ring >= 40"
+    },
+    {
+      "id": "pl_linea",
+      "label": "휴양 행성 리네아 열림",
+      "expr": "pl_on and sh_torva >= 40"
+    },
+    {
+      "id": "pl_core",
+      "label": "코어 월드 열림",
+      "expr": "pl_on and sh_linea >= 40"
+    },
+    {
+      "id": "sw_sum",
+      "label": "이번 주 출하값",
+      "expr": "sw_milk + sw_honey + sw_liquor + sw_water + sw_fuel"
+    },
+    {
+      "id": "pl_fee",
+      "label": "오늘 밤 나갈 판촉비",
+      "expr": "(pl_focus == \"벨드라 전역\" ? (pl_veldra and (br_veldra * 40 - sh_veldra) > 0 and (sw_milk + sw_water) > 0) : (pl_focus == \"고리 정거장\" ? (pl_ring and (br_ring * 40 - sh_ring) > 0 and (sw_liquor + sw_fuel) > 0) : (pl_focus == \"토르바 광산 위성\" ? (pl_torva and (br_torva * 40 - sh_torva) > 0 and (sw_water + sw_fuel) > 0) : (pl_focus == \"휴양 행성 리네아\" ? (pl_linea and (br_linea * 40 - sh_linea) > 0 and (sw_honey + sw_milk) > 0) : (pl_focus == \"코어 월드\" ? (pl_core and (br_core * 40 - sh_core) > 0 and (sw_honey + sw_liquor) > 0) : false))))) and spare_cash >= (pl_promo == \"보통\" ? 1000 : (pl_promo == \"크게\" ? 3000 : 0)) ? (pl_promo == \"보통\" ? 1000 : (pl_promo == \"크게\" ? 3000 : 0)) : 0"
+    },
+    {
+      "id": "gp_veldra",
+      "label": "벨드라 전역 오늘 밤 오를 점유율(두 배)",
+      "expr": "(pl_veldra and (br_veldra * 40 - sh_veldra) > 0 and (sw_milk + sw_water) > 0) ? min((br_veldra * 40 - sh_veldra), ((sw_milk + sw_water) > sw_sum * 0.5 ? 4 : ((sw_milk + sw_water) >= sw_sum * 0.25 ? 3 : 2)) * (pl_focus == \"벨드라 전역\" ? 2 : 1) + (pl_focus == \"벨드라 전역\" and pl_fee > 0 ? (pl_promo == \"보통\" ? 2 : (pl_promo == \"크게\" ? 4 : 0)) : 0)) : 0"
+    },
+    {
+      "id": "gp_ring",
+      "label": "고리 정거장 오늘 밤 오를 점유율(두 배)",
+      "expr": "(pl_ring and (br_ring * 40 - sh_ring) > 0 and (sw_liquor + sw_fuel) > 0) ? min((br_ring * 40 - sh_ring), ((sw_liquor + sw_fuel) > sw_sum * 0.5 ? 4 : ((sw_liquor + sw_fuel) >= sw_sum * 0.25 ? 3 : 2)) * (pl_focus == \"고리 정거장\" ? 2 : 1) + (pl_focus == \"고리 정거장\" and pl_fee > 0 ? (pl_promo == \"보통\" ? 2 : (pl_promo == \"크게\" ? 4 : 0)) : 0)) : 0"
+    },
+    {
+      "id": "gp_torva",
+      "label": "토르바 광산 위성 오늘 밤 오를 점유율(두 배)",
+      "expr": "(pl_torva and (br_torva * 40 - sh_torva) > 0 and (sw_water + sw_fuel) > 0) ? min((br_torva * 40 - sh_torva), ((sw_water + sw_fuel) > sw_sum * 0.5 ? 4 : ((sw_water + sw_fuel) >= sw_sum * 0.25 ? 3 : 2)) * (pl_focus == \"토르바 광산 위성\" ? 2 : 1) + (pl_focus == \"토르바 광산 위성\" and pl_fee > 0 ? (pl_promo == \"보통\" ? 2 : (pl_promo == \"크게\" ? 4 : 0)) : 0)) : 0"
+    },
+    {
+      "id": "gp_linea",
+      "label": "휴양 행성 리네아 오늘 밤 오를 점유율(두 배)",
+      "expr": "(pl_linea and (br_linea * 40 - sh_linea) > 0 and (sw_honey + sw_milk) > 0) ? min((br_linea * 40 - sh_linea), ((sw_honey + sw_milk) > sw_sum * 0.5 ? 4 : ((sw_honey + sw_milk) >= sw_sum * 0.25 ? 3 : 2)) * (pl_focus == \"휴양 행성 리네아\" ? 2 : 1) + (pl_focus == \"휴양 행성 리네아\" and pl_fee > 0 ? (pl_promo == \"보통\" ? 2 : (pl_promo == \"크게\" ? 4 : 0)) : 0)) : 0"
+    },
+    {
+      "id": "gp_core",
+      "label": "코어 월드 오늘 밤 오를 점유율(두 배)",
+      "expr": "(pl_core and (br_core * 40 - sh_core) > 0 and (sw_honey + sw_liquor) > 0) ? min((br_core * 40 - sh_core), ((sw_honey + sw_liquor) > sw_sum * 0.5 ? 4 : ((sw_honey + sw_liquor) >= sw_sum * 0.25 ? 3 : 2)) * (pl_focus == \"코어 월드\" ? 2 : 1) + (pl_focus == \"코어 월드\" and pl_fee > 0 ? (pl_promo == \"보통\" ? 2 : (pl_promo == \"크게\" ? 4 : 0)) : 0)) : 0"
+    },
+    {
+      "id": "pl_pay",
+      "label": "행성 보너스",
+      "expr": "(floor(sh_veldra / 40) == 1 ? 40 : (floor(sh_veldra / 40) == 2 ? 90 : (floor(sh_veldra / 40) == 3 ? 150 : 0))) + (floor(sh_ring / 40) == 1 ? 60 : (floor(sh_ring / 40) == 2 ? 130 : (floor(sh_ring / 40) == 3 ? 210 : 0))) + (floor(sh_torva / 40) == 1 ? 60 : (floor(sh_torva / 40) == 2 ? 130 : (floor(sh_torva / 40) == 3 ? 210 : 0))) + (floor(sh_linea / 40) == 1 ? 80 : (floor(sh_linea / 40) == 2 ? 170 : (floor(sh_linea / 40) == 3 ? 270 : 0))) + (floor(sh_core / 40) == 1 ? 110 : (floor(sh_core / 40) == 2 ? 230 : (floor(sh_core / 40) == 3 ? 380 : 0)))",
+      "format": "매주 {v}cr"
+    },
+    {
+      "id": "pl_goals",
+      "label": "채운 목표",
+      "expr": "floor(sh_veldra / 40) + floor(sh_ring / 40) + floor(sh_torva / 40) + floor(sh_linea / 40) + floor(sh_core / 40)"
+    },
+    {
+      "id": "pl_prey",
+      "label": "경쟁 회사가 노릴 만한 지역 수",
+      "expr": "((pl_veldra and sh_veldra > floor(sh_veldra / 40) * 40) ? 1 : 0) + ((pl_ring and sh_ring > floor(sh_ring / 40) * 40) ? 1 : 0) + ((pl_torva and sh_torva > floor(sh_torva / 40) * 40) ? 1 : 0) + ((pl_linea and sh_linea > floor(sh_linea / 40) * 40) ? 1 : 0) + ((pl_core and sh_core > floor(sh_core / 40) * 40) ? 1 : 0)"
+    },
+    {
+      "id": "pl_full",
+      "label": "집중 지역이 상한에 닿음",
+      "expr": "pl_on and (pl_focus == \"벨드라 전역\" ? (br_veldra * 40 - sh_veldra) <= 0 : (pl_focus == \"고리 정거장\" ? (br_ring * 40 - sh_ring) <= 0 : (pl_focus == \"토르바 광산 위성\" ? (br_torva * 40 - sh_torva) <= 0 : (pl_focus == \"휴양 행성 리네아\" ? (br_linea * 40 - sh_linea) <= 0 : (pl_focus == \"코어 월드\" ? (br_core * 40 - sh_core) <= 0 : false)))))"
+    },
+    {
+      "id": "pl_idle",
+      "label": "집중 지역이 찾는 것을 맡은 사람이 없음",
+      "expr": "pl_on and (pl_focus == \"벨드라 전역\" ? (pl_veldra and (br_veldra * 40 - sh_veldra) > 0 and (sw_milk + sw_water) == 0 and on_milk + on_water == 0) : (pl_focus == \"고리 정거장\" ? (pl_ring and (br_ring * 40 - sh_ring) > 0 and (sw_liquor + sw_fuel) == 0 and on_liquor + on_fuel == 0) : (pl_focus == \"토르바 광산 위성\" ? (pl_torva and (br_torva * 40 - sh_torva) > 0 and (sw_water + sw_fuel) == 0 and on_water + on_fuel == 0) : (pl_focus == \"휴양 행성 리네아\" ? (pl_linea and (br_linea * 40 - sh_linea) > 0 and (sw_honey + sw_milk) == 0 and on_honey + on_milk == 0) : (pl_focus == \"코어 월드\" ? (pl_core and (br_core * 40 - sh_core) > 0 and (sw_honey + sw_liquor) == 0 and on_honey + on_liquor == 0) : false)))))"
+    },
+    {
+      "id": "pl_need",
+      "label": "지점을 올릴 만한 지역",
+      "expr": "pl_on ? (pl_veldra and br_veldra < 3 and (br_veldra * 40 - sh_veldra) <= 0 ? \"벨드라 전역\" : (pl_ring and br_ring < 3 and (br_ring * 40 - sh_ring) <= 0 ? \"고리 정거장\" : (pl_torva and br_torva < 3 and (br_torva * 40 - sh_torva) <= 0 ? \"토르바 광산 위성\" : (pl_linea and br_linea < 3 and (br_linea * 40 - sh_linea) <= 0 ? \"휴양 행성 리네아\" : (pl_core and br_core < 3 and (br_core * 40 - sh_core) <= 0 ? \"코어 월드\" : \"\"))))) : \"\""
+    },
+    {
+      "id": "pl_need_cost",
+      "label": "그 지점의 값",
+      "expr": "(pl_need == \"벨드라 전역\" ? (br_veldra == 1 ? 10000 : (br_veldra == 2 ? 18000 : (br_veldra == 3 ? 0 : 5000))) : (pl_need == \"고리 정거장\" ? (br_ring == 1 ? 16000 : (br_ring == 2 ? 28000 : (br_ring == 3 ? 0 : 8000))) : (pl_need == \"토르바 광산 위성\" ? (br_torva == 1 ? 16000 : (br_torva == 2 ? 28000 : (br_torva == 3 ? 0 : 8000))) : (pl_need == \"휴양 행성 리네아\" ? (br_linea == 1 ? 28000 : (br_linea == 2 ? 48000 : (br_linea == 3 ? 0 : 14000))) : (pl_need == \"코어 월드\" ? (br_core == 1 ? 50000 : (br_core == 2 ? 90000 : (br_core == 3 ? 0 : 25000))) : 0)))))"
     }
   ],
   "schedule": {
@@ -20853,6 +21214,26 @@
           "expr": "max(up_best, up_sold)"
         },
         {
+          "set": "sw_milk",
+          "expr": "sw_milk + (order_good == \"우유\" ? max(0, deal_val + deal_n * milk_adj) : 0)"
+        },
+        {
+          "set": "sw_honey",
+          "expr": "sw_honey + (order_good == \"꿀\" ? max(0, deal_val + deal_n * honey_adj) : 0)"
+        },
+        {
+          "set": "sw_liquor",
+          "expr": "sw_liquor + (order_good == \"술\" ? max(0, deal_val + deal_n * liquor_adj) : 0)"
+        },
+        {
+          "set": "sw_water",
+          "expr": "sw_water + (order_good == \"식수\" ? max(0, deal_val + deal_n * water_adj) : 0)"
+        },
+        {
+          "set": "sw_fuel",
+          "expr": "sw_fuel + (order_good == \"연료\" ? max(0, deal_val + deal_n * fuel_adj) : 0)"
+        },
+        {
           "set": "milk_val",
           "expr": "max(0, milk_val - (order_good == \"우유\" ? deal_val : 0))"
         },
@@ -20935,6 +21316,10 @@
           "expr": "max(up_best, up_sold)"
         },
         {
+          "set": "sw_milk",
+          "expr": "sw_milk + milk_worth"
+        },
+        {
           "set": "credits",
           "expr": "credits + milk_worth + deal_n * order_floor + promo_n + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
@@ -20991,6 +21376,10 @@
         {
           "set": "up_best",
           "expr": "max(up_best, up_sold)"
+        },
+        {
+          "set": "sw_honey",
+          "expr": "sw_honey + honey_worth"
         },
         {
           "set": "credits",
@@ -21051,6 +21440,10 @@
           "expr": "max(up_best, up_sold)"
         },
         {
+          "set": "sw_liquor",
+          "expr": "sw_liquor + liquor_worth"
+        },
+        {
           "set": "credits",
           "expr": "credits + liquor_worth + deal_n * order_floor + promo_n + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
@@ -21109,6 +21502,10 @@
           "expr": "max(up_best, up_sold)"
         },
         {
+          "set": "sw_water",
+          "expr": "sw_water + water_worth"
+        },
+        {
           "set": "credits",
           "expr": "credits + water_worth + deal_n * order_floor + promo_n + (deal_n > 0 and deal_n >= order_left ? order_bonus : 0)"
         },
@@ -21165,6 +21562,10 @@
         {
           "set": "up_best",
           "expr": "max(up_best, up_sold)"
+        },
+        {
+          "set": "sw_fuel",
+          "expr": "sw_fuel + fuel_worth"
         },
         {
           "set": "credits",
@@ -28893,6 +29294,146 @@
           "expr": "((1859 - hour * 60 - minute) % 1440) + 1"
         },
         {
+          "set": "pl_wait",
+          "expr": "debt <= 0 ? min(99, pl_wait + 1) : 0"
+        },
+        {
+          "set": "gn_veldra",
+          "expr": "weekday == \"일\" ? gp_veldra : gn_veldra"
+        },
+        {
+          "set": "gn_ring",
+          "expr": "weekday == \"일\" ? gp_ring : gn_ring"
+        },
+        {
+          "set": "gn_torva",
+          "expr": "weekday == \"일\" ? gp_torva : gn_torva"
+        },
+        {
+          "set": "gn_linea",
+          "expr": "weekday == \"일\" ? gp_linea : gn_linea"
+        },
+        {
+          "set": "gn_core",
+          "expr": "weekday == \"일\" ? gp_core : gn_core"
+        },
+        {
+          "set": "pl_ad",
+          "expr": "weekday == \"일\" ? pl_fee : pl_ad"
+        },
+        {
+          "set": "credits",
+          "expr": "weekday == \"일\" ? credits - pl_ad : credits"
+        },
+        {
+          "set": "wk_etc",
+          "expr": "weekday == \"일\" ? wk_etc - pl_ad : wk_etc"
+        },
+        {
+          "set": "pl_hit",
+          "expr": "weekday == \"일\" ? (floor((sh_veldra + gn_veldra) / 40) > floor(sh_veldra / 40) ? \"벨드라 전역\" : \"\") + (floor((sh_ring + gn_ring) / 40) > floor(sh_ring / 40) ? (floor((sh_veldra + gn_veldra) / 40) > floor(sh_veldra / 40) ? \" · \" : \"\") + \"고리 정거장\" : \"\") + (floor((sh_torva + gn_torva) / 40) > floor(sh_torva / 40) ? (floor((sh_veldra + gn_veldra) / 40) > floor(sh_veldra / 40) or floor((sh_ring + gn_ring) / 40) > floor(sh_ring / 40) ? \" · \" : \"\") + \"토르바 광산 위성\" : \"\") + (floor((sh_linea + gn_linea) / 40) > floor(sh_linea / 40) ? (floor((sh_veldra + gn_veldra) / 40) > floor(sh_veldra / 40) or floor((sh_ring + gn_ring) / 40) > floor(sh_ring / 40) or floor((sh_torva + gn_torva) / 40) > floor(sh_torva / 40) ? \" · \" : \"\") + \"휴양 행성 리네아\" : \"\") + (floor((sh_core + gn_core) / 40) > floor(sh_core / 40) ? (floor((sh_veldra + gn_veldra) / 40) > floor(sh_veldra / 40) or floor((sh_ring + gn_ring) / 40) > floor(sh_ring / 40) or floor((sh_torva + gn_torva) / 40) > floor(sh_torva / 40) or floor((sh_linea + gn_linea) / 40) > floor(sh_linea / 40) ? \" · \" : \"\") + \"코어 월드\" : \"\") : pl_hit"
+        },
+        {
+          "set": "sh_veldra",
+          "expr": "weekday == \"일\" ? sh_veldra + gn_veldra : sh_veldra"
+        },
+        {
+          "set": "sh_ring",
+          "expr": "weekday == \"일\" ? sh_ring + gn_ring : sh_ring"
+        },
+        {
+          "set": "sh_torva",
+          "expr": "weekday == \"일\" ? sh_torva + gn_torva : sh_torva"
+        },
+        {
+          "set": "sh_linea",
+          "expr": "weekday == \"일\" ? sh_linea + gn_linea : sh_linea"
+        },
+        {
+          "set": "sh_core",
+          "expr": "weekday == \"일\" ? sh_core + gn_core : sh_core"
+        },
+        {
+          "set": "rv_roll",
+          "expr": "weekday == \"일\" ? rand(0, 999) : rv_roll"
+        },
+        {
+          "set": "rv_at",
+          "expr": "weekday == \"일\" ? (rv_roll % 5 == 0 and pl_prey > 0 ? ((pl_veldra and sh_veldra > floor(sh_veldra / 40) * 40) and floor(rv_roll / 5) % pl_prey == 0 ? \"벨드라 전역\" : ((pl_ring and sh_ring > floor(sh_ring / 40) * 40) and floor(rv_roll / 5) % pl_prey == ((pl_veldra and sh_veldra > floor(sh_veldra / 40) * 40) ? 1 : 0) ? \"고리 정거장\" : ((pl_torva and sh_torva > floor(sh_torva / 40) * 40) and floor(rv_roll / 5) % pl_prey == ((pl_veldra and sh_veldra > floor(sh_veldra / 40) * 40) ? 1 : 0) + ((pl_ring and sh_ring > floor(sh_ring / 40) * 40) ? 1 : 0) ? \"토르바 광산 위성\" : ((pl_linea and sh_linea > floor(sh_linea / 40) * 40) and floor(rv_roll / 5) % pl_prey == ((pl_veldra and sh_veldra > floor(sh_veldra / 40) * 40) ? 1 : 0) + ((pl_ring and sh_ring > floor(sh_ring / 40) * 40) ? 1 : 0) + ((pl_torva and sh_torva > floor(sh_torva / 40) * 40) ? 1 : 0) ? \"휴양 행성 리네아\" : ((pl_core and sh_core > floor(sh_core / 40) * 40) and floor(rv_roll / 5) % pl_prey == ((pl_veldra and sh_veldra > floor(sh_veldra / 40) * 40) ? 1 : 0) + ((pl_ring and sh_ring > floor(sh_ring / 40) * 40) ? 1 : 0) + ((pl_torva and sh_torva > floor(sh_torva / 40) * 40) ? 1 : 0) + ((pl_linea and sh_linea > floor(sh_linea / 40) * 40) ? 1 : 0) ? \"코어 월드\" : \"\"))))) : \"\") : rv_at"
+        },
+        {
+          "set": "gn_veldra",
+          "expr": "weekday == \"일\" ? gn_veldra - (rv_at == \"벨드라 전역\" ? min(4, sh_veldra - floor(sh_veldra / 40) * 40) : 0) : gn_veldra"
+        },
+        {
+          "set": "sh_veldra",
+          "expr": "weekday == \"일\" ? sh_veldra - (rv_at == \"벨드라 전역\" ? min(4, sh_veldra - floor(sh_veldra / 40) * 40) : 0) : sh_veldra"
+        },
+        {
+          "set": "gn_ring",
+          "expr": "weekday == \"일\" ? gn_ring - (rv_at == \"고리 정거장\" ? min(4, sh_ring - floor(sh_ring / 40) * 40) : 0) : gn_ring"
+        },
+        {
+          "set": "sh_ring",
+          "expr": "weekday == \"일\" ? sh_ring - (rv_at == \"고리 정거장\" ? min(4, sh_ring - floor(sh_ring / 40) * 40) : 0) : sh_ring"
+        },
+        {
+          "set": "gn_torva",
+          "expr": "weekday == \"일\" ? gn_torva - (rv_at == \"토르바 광산 위성\" ? min(4, sh_torva - floor(sh_torva / 40) * 40) : 0) : gn_torva"
+        },
+        {
+          "set": "sh_torva",
+          "expr": "weekday == \"일\" ? sh_torva - (rv_at == \"토르바 광산 위성\" ? min(4, sh_torva - floor(sh_torva / 40) * 40) : 0) : sh_torva"
+        },
+        {
+          "set": "gn_linea",
+          "expr": "weekday == \"일\" ? gn_linea - (rv_at == \"휴양 행성 리네아\" ? min(4, sh_linea - floor(sh_linea / 40) * 40) : 0) : gn_linea"
+        },
+        {
+          "set": "sh_linea",
+          "expr": "weekday == \"일\" ? sh_linea - (rv_at == \"휴양 행성 리네아\" ? min(4, sh_linea - floor(sh_linea / 40) * 40) : 0) : sh_linea"
+        },
+        {
+          "set": "gn_core",
+          "expr": "weekday == \"일\" ? gn_core - (rv_at == \"코어 월드\" ? min(4, sh_core - floor(sh_core / 40) * 40) : 0) : gn_core"
+        },
+        {
+          "set": "sh_core",
+          "expr": "weekday == \"일\" ? sh_core - (rv_at == \"코어 월드\" ? min(4, sh_core - floor(sh_core / 40) * 40) : 0) : sh_core"
+        },
+        {
+          "set": "pl_got",
+          "expr": "weekday == \"일\" ? pl_pay : pl_got"
+        },
+        {
+          "set": "credits",
+          "expr": "weekday == \"일\" ? credits + pl_got : credits"
+        },
+        {
+          "set": "wk_etc",
+          "expr": "weekday == \"일\" ? wk_etc + pl_got : wk_etc"
+        },
+        {
+          "set": "sw_milk",
+          "expr": "weekday == \"일\" ? 0 : sw_milk"
+        },
+        {
+          "set": "sw_honey",
+          "expr": "weekday == \"일\" ? 0 : sw_honey"
+        },
+        {
+          "set": "sw_liquor",
+          "expr": "weekday == \"일\" ? 0 : sw_liquor"
+        },
+        {
+          "set": "sw_water",
+          "expr": "weekday == \"일\" ? 0 : sw_water"
+        },
+        {
+          "set": "sw_fuel",
+          "expr": "weekday == \"일\" ? 0 : sw_fuel"
+        },
+        {
           "set": "dun_new",
           "expr": "weekday == \"일\" ? (arrear > 0 ? 2 : (rent_due > 0 ? 1 : 0)) : dun_new"
         },
@@ -29550,6 +30091,55 @@
         "notify": "외상 장부의 뒤표지가 유난히 두꺼웠다 — 풀로 붙인 종이를 뜯자 편지 묶음이 나왔다. 코어 월드의 화학 회사 아스테르 합성이 몇 해에 걸쳐 정제소를 팔라고 보낸 편지들이고, 갈수록 값이 내려간다. 마지막 편지는 “상속인이 모두 포기하면 경매에서 뵙겠습니다”로 끝난다. 그 밑에 친척의 글씨가 한 줄 있다. “다들 포기할 거다. 그래도 받는 사람이 있으면 그 사람 거다.”",
         "secret": "코어 월드의 화학 회사 아스테르 합성이 오래전부터 이 정제소를 사려 했고 친척은 끝까지 팔지 않았다. 회사는 상속인이 모두 포기해 경매에 나오기를 기다렸지만 매니저가 받는 바람에 틀어졌다. 친척은 “그래도 받는 사람이 있으면 그 사람 거다”라고 적어 두었다.",
         "direct": "{scn_turns < 1 ? \"방금 새로 드러난 일이 있다 — [이벤트]에 적힌 것을 이번 글의 장면으로 그린다. 거기 적힌 데까지만 보여 주고, 매니저가 어떻게 받아들이는지는 유저에게 맡긴다.\" : \"아스테르 합성은 아직 편지로만 있다. 사람을 보내거나 해코지하지 않는다. \" + (story_reply == \"거절\" ? \"매니저는 팔지 않겠다고 답장을 보냈다. 회사의 답은 아직 없다. \" : (story_reply == \"태움\" ? \"매니저는 회사의 편지를 태웠다. 회사는 아직 답을 기다린다. \" : (story_reply == \"보관\" ? \"매니저는 회사의 편지를 서랍에 넣어 두었다. 회사는 아직 답을 기다린다. \" : \"\"))) + \"이 이야기는 지금 뒤에 있다. 평소의 하루가 먼저고, 유저가 꺼내면 밝혀진 만큼만 답한다. 그 너머는 인물들도 아직 모른다.\"}"
+      },
+      {
+        "id": "beyond",
+        "label": "섹터 7 밖으로",
+        "unlock": "story_calm and debt <= 0 and pl_wait >= 14 and story_reply != \"—\" and elapsed >= story_day + 14",
+        "minTurns": 3,
+        "onEnter": [
+          {
+            "set": "story_day",
+            "expr": "elapsed"
+          },
+          {
+            "set": "pl_on",
+            "expr": "true"
+          }
+        ],
+        "notify": "협동조합에서 두툼한 봉투가 왔다. 빚을 다 갚은 것을 축하한다는 말 뒤에 본론이 있다 — 정제소 물건을 섹터 7 밖에도 내 보자는 것이다. 벨드라의 다른 섹터부터 시작해 고리 정거장으로, 더 멀리까지. 배편과 자리는 협동조합이 알아볼 테니 어디에 힘을 실을지만 정하면 된다고 한다. 봉투 안쪽에는 접힌 옛 종이가 한 장 더 있었다. 친척이 오래전에 같은 일을 하려고 쓴 신청서다. 날짜만 있고 도장이 없다.",
+        "secret": "친척도 한 번 정제소 물건을 섹터 7 밖에 내 보려 했다. 신청서까지 썼지만 그해 흉년이 들었고, 내다 팔 물건을 마을에 외상으로 내주느라 그만두었다.",
+        "direct": "{scn_turns < 1 ? \"방금 새로 드러난 일이 있다 — [이벤트]에 적힌 것을 이번 글의 장면으로 그린다. 거기 적힌 데까지만 보여 주고, 매니저가 어떻게 받아들이는지는 유저에게 맡긴다.\" : \"정제소 물건이 섹터 7 밖에도 나간다. 매니저와 식구들은 여전히 정제소에서 살고, 바깥 소식은 협동조합의 편지와 신문으로 온다. \" + (story_reply == \"거절\" ? \"매니저는 팔지 않겠다고 답장을 보냈다. 회사의 답은 아직 없다. \" : (story_reply == \"태움\" ? \"매니저는 회사의 편지를 태웠다. 회사는 아직 답을 기다린다. \" : (story_reply == \"보관\" ? \"매니저는 회사의 편지를 서랍에 넣어 두었다. 회사는 아직 답을 기다린다. \" : \"\"))) + \"이 이야기는 지금 뒤에 있다. 평소의 하루가 먼저고, 유저가 꺼내면 밝혀진 만큼만 답한다. 그 너머는 인물들도 아직 모른다.\"}"
+      },
+      {
+        "id": "across",
+        "label": "맞은편 가게",
+        "unlock": "story_calm and pl_core and elapsed >= story_day + 14",
+        "minTurns": 3,
+        "onEnter": [
+          {
+            "set": "story_day",
+            "expr": "elapsed"
+          }
+        ],
+        "notify": "코어 월드에도 지점을 낼 수 있게 됐다는 소식과 함께 협동조합이 자리 사진을 보내왔다. 큰길가의 좁은 가게다. 가만히 들여다보면 빈 가게의 유리창에 길 건너 건물이 비친다 — 아스테르 합성의 본사다. 편지 끝에 한 줄이 덧붙어 있다. “맞은편에서 벌써 그 가게가 누구 것이 되는지 물어 왔습니다.”",
+        "secret": "코어 월드에서 정제소가 알아본 가게는 아스테르 합성의 본사 맞은편이다. 회사는 그 가게가 누구 것이 되는지 먼저 물어 왔다.",
+        "direct": "{scn_turns < 1 ? \"방금 새로 드러난 일이 있다 — [이벤트]에 적힌 것을 이번 글의 장면으로 그린다. 거기 적힌 데까지만 보여 주고, 매니저가 어떻게 받아들이는지는 유저에게 맡긴다.\" : \"아스테르 합성이 길 건너의 경쟁 상대가 됐다. 장사로만 맞선다 — 사람을 보내거나 해코지하지 않는다. \" + (story_reply == \"거절\" ? \"매니저는 팔지 않겠다고 답장을 보냈다. 회사의 답은 아직 없다. \" : (story_reply == \"태움\" ? \"매니저는 회사의 편지를 태웠다. 회사는 아직 답을 기다린다. \" : (story_reply == \"보관\" ? \"매니저는 회사의 편지를 서랍에 넣어 두었다. 회사는 아직 답을 기다린다. \" : \"\"))) + \"이 이야기는 지금 뒤에 있다. 평소의 하루가 먼저고, 유저가 꺼내면 밝혀진 만큼만 답한다. 그 너머는 인물들도 아직 모른다.\"}"
+      },
+      {
+        "id": "noauction",
+        "label": "경매는 없다",
+        "unlock": "story_calm and sh_core >= 120 and elapsed >= story_day + 14",
+        "minTurns": 3,
+        "onEnter": [
+          {
+            "set": "story_day",
+            "expr": "elapsed"
+          }
+        ],
+        "notify": "아스테르 합성에서 두꺼운 종이에 찍은 편지가 왔다. 인수하겠다는 말은 어디에도 없다. 코어 월드에서 정제소 물건을 찾는 손님이 회사 손님보다 많아졌으니, 회사의 식당과 매점에도 꿀과 우유를 대 줄 수 있겠느냐는 주문서다. 맨 아래에 누가 손으로 한 줄을 적어 두었다. “경매에서 뵐 일은 없겠습니다.”",
+        "secret": "아스테르 합성은 정제소를 사려던 일을 접고 손님이 됐다. 코어 월드에서 정제소의 몫이 회사보다 커졌고, 회사가 먼저 물건을 대 달라고 청했다.",
+        "direct": "{scn_turns < 1 ? \"방금 새로 드러난 일이 있다 — [이벤트]에 적힌 것을 이번 글의 장면으로 그린다. 거기 적힌 데까지만 보여 주고, 매니저가 어떻게 받아들이는지는 유저에게 맡긴다.\" + \" 편지의 첫 줄: \" + (story_reply == \"거절\" ? \"“지난번에 보내 주신 답장은 아직 가지고 있습니다.”\" : (story_reply == \"태움\" ? \"“지난번 편지에는 답을 받지 못했습니다. 그것도 답이었겠지요.”\" : (story_reply == \"보관\" ? \"“지난번 편지를 아직 가지고 계시다면 이제 버리셔도 됩니다.”\" : \"“안녕하십니까.”\"))) : \"오래 끌던 일이 끝났다. 회사는 이제 거래처다. \" + \"이 이야기는 지금 뒤에 있다. 평소의 하루가 먼저고, 유저가 꺼내면 밝혀진 만큼만 답한다. 그 너머는 인물들도 아직 모른다.\"}"
       }
     ]
   },
@@ -29934,7 +30524,9 @@
       "{rumor_left > 0 and rumor_by > 0 ? \"소형 우주항에 배가 내려 선원들이 술을 찾는다\" : \"\"}",
       "{wx_head != \"\" ? \"이번 주 날씨의 큰일: \" + wx_head : \"\"}",
       "{wx_kind != \"\" and wx_sat != \"\" ? \"요즘은 \" + wx_kind + \"철이다\" : \"\"}",
-      "{paper_day != \"\" ? \"이번 주에 있는 날: \" + paper_day + \" \" + (day_id != \"\" ? day_name : day_next) : \"\"}"
+      "{paper_day != \"\" ? \"이번 주에 있는 날: \" + paper_day + \" \" + (day_id != \"\" ? day_name : day_next) : \"\"}",
+      "{pl_hit != \"\" ? \"섹터 7 정제소의 물건이 \" + pl_hit + \"에서 부쩍 잘 팔린다는 소식이 왔다 — 마을의 자랑거리다\" : \"\"}",
+      "{(rv_at == \"벨드라 전역\" ? \"벨드라 전역에서 벨드라 낙농연합이 값을 크게 내려, 섹터 7 정제소의 물건이 조금 덜 나갔다\" : (rv_at == \"고리 정거장\" ? \"고리 정거장에서 오르빗 보급이 값을 크게 내려, 섹터 7 정제소의 물건이 조금 덜 나갔다\" : (rv_at == \"토르바 광산 위성\" ? \"토르바 광산 위성에서 토르바 자원이 값을 크게 내려, 섹터 7 정제소의 물건이 조금 덜 나갔다\" : (rv_at == \"휴양 행성 리네아\" ? \"휴양 행성 리네아에서 리네아 식품이 값을 크게 내려, 섹터 7 정제소의 물건이 조금 덜 나갔다\" : (rv_at == \"코어 월드\" ? \"코어 월드에서 아스테르 합성이 값을 크게 내려, 섹터 7 정제소의 물건이 조금 덜 나갔다\" : \"\")))))}"
     ],
     "topics": [
       "잃어버린 물건과 뜻밖의 임자",
@@ -30852,6 +31444,38 @@
         "have": "max(0, debt_from - debt)",
         "need": "debt_from",
         "tell": "정제소에 딸려 있던 빚을 마지막 한 푼까지 다 갚았다. 이제 여기는 온전히 우리 공장이다"
+      },
+      {
+        "id": "planet_first",
+        "name": "별 너머의 단골",
+        "desc": "한 지역에서 점유율 20%를 채웠다",
+        "icon": "🪐",
+        "tier": "silver",
+        "group": "정제소",
+        "have": "max(sh_veldra, sh_ring, sh_torva, sh_linea, sh_core) / 2",
+        "need": "20"
+      },
+      {
+        "id": "planet_five",
+        "name": "다섯 곳의 간판",
+        "desc": "다섯 지역 모두에서 점유율 20%를 채웠다",
+        "icon": "🛰️",
+        "tier": "gold",
+        "group": "정제소",
+        "have": "(sh_veldra >= 40 ? 1 : 0) + (sh_ring >= 40 ? 1 : 0) + (sh_torva >= 40 ? 1 : 0) + (sh_linea >= 40 ? 1 : 0) + (sh_core >= 40 ? 1 : 0)",
+        "need": "5",
+        "tell": "정제소의 물건이 벨드라에서 코어 월드까지 다섯 지역 어디서나 팔리게 됐다"
+      },
+      {
+        "id": "planet_core",
+        "name": "맞은편 가게",
+        "desc": "코어 월드에서 점유율 60%를 채웠다",
+        "icon": "🏙️",
+        "tier": "gold",
+        "group": "정제소",
+        "have": "sh_core / 2",
+        "need": "60",
+        "tell": "코어 월드에서 정제소의 물건을 찾는 손님이 맞은편의 큰 회사보다 많아졌다"
       },
       {
         "id": "two",
@@ -32336,6 +32960,23 @@
         }
       },
       {
+        "id": "planet_deal",
+        "look": "cert",
+        "when": "scn_act == \"noauction\" and scn_turns >= 1",
+        "title": "납품 계약서",
+        "sub": "코어 월드 · {year}년 {month}월 {dom}일",
+        "text": "아스테르 합성의 식당과 매점에",
+        "amount": "꿀 · 우유",
+        "more": "섹터 7 바이오 정제소가 물건을 댄다. 값은 정제소가 정한다.",
+        "sign": "아스테르 합성 구매부",
+        "seal": "계약",
+        "stamp": [
+          {
+            "text": "체결"
+          }
+        ]
+      },
+      {
         "id": "morning",
         "look": "day",
         "when": "day_id != \"\"",
@@ -32425,7 +33066,7 @@
     "points": "credits",
     "nav": "apps",
     "led": true,
-    "css": ".sct{color-scheme:only dark;--sct-case:linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb);--sct-rim:#7f97c4;--sct-case-ink:#b6c9ff;--sct-screen:linear-gradient(180deg,#10234f,#0b1939);--sct-bar:#0a1531;--sct-card:#152a5c;--sct-line:#2c4988;--sct-ink:#f3f6ff;--sct-dim:#a3b6dd;--sct-accent:#9cc2ff;--sct-btn:linear-gradient(#5c93ff,#2458cc);--sct-btn-ink:#fff;--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#121212,#283445);--sct-ok:#8fdcd2;--sct-warn:#ffdf9e;--sct-bad:#ff9aa8;--sct-bad-card:#33204a}\n.sct::before{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #1e2126,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;top:-6px;margin-left:-6px}\n.sct::after{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #1e2126,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;bottom:-6px;margin-left:-6px}\n.sct-right.sct-led{color:#ffdf9e}\n.sct-hd h2.sct-led{color:#9cc2ff}\n@media (max-width:640px){.sct .bt-price{--c:minmax(0,1.5fr) repeat(4,minmax(0,1fr))!important}}\n.sct .sct-view[data-sct-view=\"mail\"] .sct-grid{grid-template-columns:repeat(4,minmax(0,1fr))}\n@media (max-width:900px){.sct .sct-view[data-sct-view=\"mail\"] .sct-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}\n.sct .sct-view[data-sct-view=\"field\"] .sct-card:has([data-sct-pick^=\"pen_1|\"]){grid-column-start:1}\n.sct .sct-view[data-sct-view=\"field\"] .sct-card:has(.sct-chip[disabled]){border-style:dashed;opacity:.75}\n.sct .sct-view[data-sct-view=\"field\"] .sct-card:has(.sct-chip[disabled]) .sct-chips{display:none}\n.sct .ct-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:4px 0 14px}\n.sct .ct-vat{display:flex;gap:16px;align-items:center;padding:14px 16px;border:1px solid #2c4988;border-radius:12px;background:#060d20;box-shadow:inset 0 0 22px rgba(80,130,255,.13)}\n.sct .ct-vat.ct-off{border-style:dashed;opacity:.55}\n.sct .ct-jar{position:relative;flex:0 0 74px;height:104px;border:2px solid #7f9fd8;border-top-width:7px;border-radius:9px 9px 20px 20px;background:linear-gradient(90deg,rgba(255,255,255,.10),rgba(255,255,255,.02) 30%,rgba(255,255,255,0) 70%,rgba(255,255,255,.08));overflow:hidden}\n.sct .ct-jar i{position:absolute;left:0;right:0;bottom:0;border-top:2px solid rgba(255,255,255,.55);background:radial-gradient(circle at 26% 82%,rgba(255,255,255,.55) 0 2px,transparent 3px),radial-gradient(circle at 68% 58%,rgba(255,255,255,.45) 0 3px,transparent 4px),radial-gradient(circle at 45% 28%,rgba(255,255,255,.4) 0 2px,transparent 3px),var(--ct,#3b62b8);transition:height .6s}\n.sct .ct-jar i[style*=\"height:0%\"]{border:0}\n.sct .ct-busy .ct-jar i{animation:ct-bub 3.2s ease-in-out infinite}\n@keyframes ct-bub{50%{background-position:3px -7px,-4px -10px,3px -6px,0 0}}\n@media (prefers-reduced-motion:reduce){.sct .ct-busy .ct-jar i{animation:none}}\n.sct .ct-jar b{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}\n.sct .ct-vat>div:last-child{display:flex;flex-direction:column;gap:3px;min-width:0}.sct .ct-vat small{color:#a3b6dd}.sct .ct-vat strong{font-size:18px;color:#9cc2ff}.sct .ct-vat span{color:#f3f6ff}.sct .ct-vat em{font-style:normal;font-weight:700;color:#ffdf9e}\n.sct .ct-jar .ct-cheese{--ct:#d9a520}\n.sct .ct-jar .ct-butter{--ct:#e8c65a}\n.sct .ct-jar .ct-hcookie{--ct:#b9772f}\n.sct .ct-jar .ct-hbread{--ct:#cf8b3e}\n.sct .ct-jar .ct-brandy{--ct:#8b2c3c}\n.sct .ct-jar .ct-whisky{--ct:#b05f16}\n.sct .ct-jar .ct-soda{--ct:#58b4ea}\n.sct .ct-jar .ct-juice{--ct:#e8743b}\n.sct .ct-jar .ct-charcoal{--ct:#4d4f5c}\n.sct .ct-jar .ct-rocket{--ct:#3fae9f}\n.sct .sct-view[data-sct-view=\"craft\"] .sct-board{grid-template-columns:repeat(3,minmax(0,1fr))}\n@media (min-width:900px){.sct .sct-view[data-sct-view=\"craft\"] .sct-picks{grid-template-columns:repeat(5,minmax(0,1fr))}}\n@media (max-width:640px){.sct .ct-row{gap:6px}.sct .ct-vat{flex-direction:column;gap:8px;padding:10px 6px;text-align:center}.sct .ct-jar{flex-basis:auto;width:58px;height:84px}.sct .ct-vat strong{font-size:15px}}\n.sct .cs-hide{display:none}\n.sct .sct-view[data-sct-view=\"cast\"] .sct-grid{order:2;margin-top:4px}\n.sct .sk-off{display:none}\n.sct .bt-dots{flex-wrap:wrap;margin:12px 0 4px}\n.sct .bt-dots i.bt-none{display:none}\n.sct .bt-dots:not(:has(i:not(.bt-none))){display:none}\n.sct-bd .sct-dots~.sct-stats{margin-top:12px}\n.sct .sct-stat:has(small:empty){display:none}\n.sct .wx-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}\n.sct .wx-day{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 2px 9px;border:1px solid #2c4988;border-bottom:3px solid #2c4988;border-radius:10px;background:#060d20;box-shadow:inset 0 0 22px rgba(80,130,255,.13);text-align:center;color:#9cc2ff}\n.sct .wx-day i{font-style:normal;font-size:26px;line-height:1.2}\n.sct .wx-day strong{font-size:18px;font-variant-numeric:tabular-nums}\n.sct .wx-day b,.sct .wx-day small{color:#a3b6dd;font-weight:600}\n.sct .wx-day.wx-hot{color:#ff8d7d;background:#1f0b14;border-color:#7a3040;border-bottom-color:#ff7a6b}\n.sct .wx-day.wx-warm{color:#ffb25e;border-bottom-color:#ffb25e}\n.sct .wx-day.wx-mild{color:#8fdcd2}\n.sct .wx-day.wx-cool{border-bottom-color:#8fc4ff}\n.sct .wx-day.wx-cold{color:#d8efff;background:#0a1f3f;border-color:#2f6099;border-bottom-color:#d8efff}\n.sct .wx-day.wx-past{opacity:.4}\n.sct .wx-band{padding:10px 14px;border:1px solid #4a7fd6;border-left:5px solid #ffdf9e;border-radius:10px;background:#0c1c42;color:#9cc2ff}\n.sct .wx-band b{color:#ffdf9e;font-size:17px}\n.sct .wx-band p{margin:4px 0 0}\n.sct .wx-band.wx-soon{background:transparent;border-left-color:#4a7fd6}\n.sct .wx-band.wx-none{display:none}\n.sct .wx-n-hot{color:#ff8d7d}\n.sct .wx-n-warm{color:#ffb25e}\n.sct .wx-n-cold{color:#d8efff}\n.sct .wx-t{--c:120px 110px minmax(0,1fr)}\n@media (max-width:640px){.sct .wx-week{gap:3px}.sct .wx-day i{font-size:20px}.sct .wx-day strong{font-size:14px}.sct .wx-day small{font-size:11px}.sct .wx-t{--c:62px 74px minmax(0,1fr)}}",
+    "css": ".sct{color-scheme:only dark;--sct-case:linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb);--sct-rim:#7f97c4;--sct-case-ink:#b6c9ff;--sct-screen:linear-gradient(180deg,#10234f,#0b1939);--sct-bar:#0a1531;--sct-card:#152a5c;--sct-line:#2c4988;--sct-ink:#f3f6ff;--sct-dim:#a3b6dd;--sct-accent:#9cc2ff;--sct-btn:linear-gradient(#5c93ff,#2458cc);--sct-btn-ink:#fff;--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#121212,#283445);--sct-ok:#8fdcd2;--sct-warn:#ffdf9e;--sct-bad:#ff9aa8;--sct-bad-card:#33204a}\n.sct::before{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #1e2126,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;top:-6px;margin-left:-6px}\n.sct::after{content:\"\";position:absolute;width:13px;height:13px;transform:rotate(45deg);background:linear-gradient(135deg,#a9ccff,#2a62d8 45%,#0f2f86);box-shadow:0 0 0 2px #1e2126,0 0 10px rgba(79,134,247,.65);z-index:2;pointer-events:none;left:50%;bottom:-6px;margin-left:-6px}\n.sct-right.sct-led{color:#ffdf9e}\n.sct-hd h2.sct-led{color:#9cc2ff}\n@media (max-width:640px){.sct .bt-price{--c:minmax(0,1.5fr) repeat(4,minmax(0,1fr))!important}}\n.sct .sct-view[data-sct-view=\"mail\"] .sct-grid{grid-template-columns:repeat(4,minmax(0,1fr))}\n@media (max-width:900px){.sct .sct-view[data-sct-view=\"mail\"] .sct-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}\n.sct .sct-view[data-sct-view=\"field\"] .sct-card:has([data-sct-pick^=\"pen_1|\"]){grid-column-start:1}\n.sct .sct-view[data-sct-view=\"field\"] .sct-card:has(.sct-chip[disabled]){border-style:dashed;opacity:.75}\n.sct .sct-view[data-sct-view=\"field\"] .sct-card:has(.sct-chip[disabled]) .sct-chips{display:none}\n.sct .ct-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:4px 0 14px}\n.sct .ct-vat{display:flex;gap:16px;align-items:center;padding:14px 16px;border:1px solid #2c4988;border-radius:12px;background:#060d20;box-shadow:inset 0 0 22px rgba(80,130,255,.13)}\n.sct .ct-vat.ct-off{border-style:dashed;opacity:.55}\n.sct .ct-jar{position:relative;flex:0 0 74px;height:104px;border:2px solid #7f9fd8;border-top-width:7px;border-radius:9px 9px 20px 20px;background:linear-gradient(90deg,rgba(255,255,255,.10),rgba(255,255,255,.02) 30%,rgba(255,255,255,0) 70%,rgba(255,255,255,.08));overflow:hidden}\n.sct .ct-jar i{position:absolute;left:0;right:0;bottom:0;border-top:2px solid rgba(255,255,255,.55);background:radial-gradient(circle at 26% 82%,rgba(255,255,255,.55) 0 2px,transparent 3px),radial-gradient(circle at 68% 58%,rgba(255,255,255,.45) 0 3px,transparent 4px),radial-gradient(circle at 45% 28%,rgba(255,255,255,.4) 0 2px,transparent 3px),var(--ct,#3b62b8);transition:height .6s}\n.sct .ct-jar i[style*=\"height:0%\"]{border:0}\n.sct .ct-busy .ct-jar i{animation:ct-bub 3.2s ease-in-out infinite}\n@keyframes ct-bub{50%{background-position:3px -7px,-4px -10px,3px -6px,0 0}}\n@media (prefers-reduced-motion:reduce){.sct .ct-busy .ct-jar i{animation:none}}\n.sct .ct-jar b{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}\n.sct .ct-vat>div:last-child{display:flex;flex-direction:column;gap:3px;min-width:0}.sct .ct-vat small{color:#a3b6dd}.sct .ct-vat strong{font-size:18px;color:#9cc2ff}.sct .ct-vat span{color:#f3f6ff}.sct .ct-vat em{font-style:normal;font-weight:700;color:#ffdf9e}\n.sct .ct-jar .ct-cheese{--ct:#d9a520}\n.sct .ct-jar .ct-butter{--ct:#e8c65a}\n.sct .ct-jar .ct-hcookie{--ct:#b9772f}\n.sct .ct-jar .ct-hbread{--ct:#cf8b3e}\n.sct .ct-jar .ct-brandy{--ct:#8b2c3c}\n.sct .ct-jar .ct-whisky{--ct:#b05f16}\n.sct .ct-jar .ct-soda{--ct:#58b4ea}\n.sct .ct-jar .ct-juice{--ct:#e8743b}\n.sct .ct-jar .ct-charcoal{--ct:#4d4f5c}\n.sct .ct-jar .ct-rocket{--ct:#3fae9f}\n.sct .sct-view[data-sct-view=\"craft\"] .sct-board{grid-template-columns:repeat(3,minmax(0,1fr))}\n@media (min-width:900px){.sct .sct-view[data-sct-view=\"craft\"] .sct-picks{grid-template-columns:repeat(5,minmax(0,1fr))}}\n@media (max-width:640px){.sct .ct-row{gap:6px}.sct .ct-vat{flex-direction:column;gap:8px;padding:10px 6px;text-align:center}.sct .ct-jar{flex-basis:auto;width:58px;height:84px}.sct .ct-vat strong{font-size:15px}}\n.sct .pm{position:relative;height:250px;margin:0 0 12px;border:1px solid #2c4988;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 18% 24%,rgba(255,255,255,.95) 0 1px,transparent 1.6px) 0 0/97px 83px,radial-gradient(circle at 70% 62%,rgba(255,255,255,.7) 0 1px,transparent 1.5px) 0 0/61px 71px,radial-gradient(circle at 44% 81%,rgba(255,255,255,.55) 0 1.4px,transparent 2px) 0 0/173px 139px,radial-gradient(ellipse at 32% 30%,rgba(120,88,214,.38),transparent 46%),radial-gradient(ellipse at 78% 74%,rgba(40,140,160,.34),transparent 48%),#050a1c}\n.sct .pm-n{position:absolute;transform:translate(-50%,-36px);width:136px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}\n.sct .pm-n u{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;text-decoration:none;background:conic-gradient(#e0a93f calc(var(--v)*1%),#22366a 0)}\n.sct .pm-n i{width:58px;height:58px;border-radius:50%;box-shadow:inset -9px -9px 16px rgba(0,0,0,.55),0 0 0 3px #050a1c}\n.sct .pm-n b{white-space:nowrap;word-break:keep-all;text-shadow:0 0 6px #050a1c,0 0 3px #050a1c}\n.sct .pm-n small{color:#ffdf9e;font-weight:700}\n.sct .pm-focus u{box-shadow:0 0 18px rgba(255,217,138,.75)}\n.sct .pm-off{opacity:.45}.sct .pm-off small{color:#a3b6dd}\n.sct .pm-veldra i{background:radial-gradient(circle at 34% 30%,#c3d277,#6fa84a 55%,#2f5b34)}\n.sct .pm-ring i{background:radial-gradient(circle at 34% 30%,#d8c5a2,#b39c76 55%,#6f5d42)}\n.sct .pm-torva i{background:radial-gradient(circle at 34% 30%,#f0a184,#a9452f 55%,#58211a)}\n.sct .pm-linea i{background:radial-gradient(circle at 34% 30%,#8fe6dc,#3fb8c4 55%,#17637f)}\n.sct .pm-core i{background:radial-gradient(circle at 34% 30%,#e6c766,#b98a3a 45%,#3b3f74)}\n.sct .pm-ring u{position:relative}.sct .pm-ring u::after{content:\"\";position:absolute;left:-12px;right:-12px;top:30px;height:12px;border:3px solid rgba(236,220,188,.8);border-radius:50%;transform:rotate(-14deg)}\n.sct .pm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}\n.sct .pm-lock{opacity:.55}.sct .pm-hide{display:none}\n.sct .pm-bar{display:flex;height:12px;margin:8px 0;border-radius:4px;overflow:hidden;background:#3a4a72}\n.sct .pm-bar .pm-us{background:#e0a93f}.sct .pm-bar .pm-co{background:#a04e6c}\n@media (max-width:640px){.sct .pm{height:230px}.sct .pm-n{width:78px;transform:translate(-50%,-26px)}.sct .pm-n u{width:50px;height:50px}.sct .pm-n i{width:40px;height:40px}.sct .pm-n b{white-space:normal;font-size:11px;line-height:1.2}.sct .pm-ring u::after{left:-9px;right:-9px;top:20px;height:9px}}\n.sct .cs-hide{display:none}\n.sct .sct-view[data-sct-view=\"cast\"] .sct-grid{order:2;margin-top:4px}\n.sct .sk-off{display:none}\n.sct .bt-dots{flex-wrap:wrap;margin:12px 0 4px}\n.sct .bt-dots i.bt-none{display:none}\n.sct .bt-dots:not(:has(i:not(.bt-none))){display:none}\n.sct-bd .sct-dots~.sct-stats{margin-top:12px}\n.sct .sct-stat:has(small:empty){display:none}\n.sct .wx-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}\n.sct .wx-day{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 2px 9px;border:1px solid #2c4988;border-bottom:3px solid #2c4988;border-radius:10px;background:#060d20;box-shadow:inset 0 0 22px rgba(80,130,255,.13);text-align:center;color:#9cc2ff}\n.sct .wx-day i{font-style:normal;font-size:26px;line-height:1.2}\n.sct .wx-day strong{font-size:18px;font-variant-numeric:tabular-nums}\n.sct .wx-day b,.sct .wx-day small{color:#a3b6dd;font-weight:600}\n.sct .wx-day.wx-hot{color:#ff8d7d;background:#1f0b14;border-color:#7a3040;border-bottom-color:#ff7a6b}\n.sct .wx-day.wx-warm{color:#ffb25e;border-bottom-color:#ffb25e}\n.sct .wx-day.wx-mild{color:#8fdcd2}\n.sct .wx-day.wx-cool{border-bottom-color:#8fc4ff}\n.sct .wx-day.wx-cold{color:#d8efff;background:#0a1f3f;border-color:#2f6099;border-bottom-color:#d8efff}\n.sct .wx-day.wx-past{opacity:.4}\n.sct .wx-band{padding:10px 14px;border:1px solid #4a7fd6;border-left:5px solid #ffdf9e;border-radius:10px;background:#0c1c42;color:#9cc2ff}\n.sct .wx-band b{color:#ffdf9e;font-size:17px}\n.sct .wx-band p{margin:4px 0 0}\n.sct .wx-band.wx-soon{background:transparent;border-left-color:#4a7fd6}\n.sct .wx-band.wx-none{display:none}\n.sct .wx-n-hot{color:#ff8d7d}\n.sct .wx-n-warm{color:#ffb25e}\n.sct .wx-n-cold{color:#d8efff}\n.sct .wx-t{--c:120px 110px minmax(0,1fr)}\n@media (max-width:640px){.sct .wx-week{gap:3px}.sct .wx-day i{font-size:20px}.sct .wx-day strong{font-size:14px}.sct .wx-day small{font-size:11px}.sct .wx-t{--c:62px 74px minmax(0,1fr)}}",
     "home": {
       "bar": [
         "{month}월 {dom}일 {weekday}",
@@ -32812,6 +33453,24 @@
           "text": "안 가 본 나들이 장소가 {trip_left}곳 있다",
           "tab": "trip",
           "tone": "ok"
+        },
+        {
+          "when": "weekday == \"일\" and pl_need != \"\" and relief_owed == 0 and spare_cash >= pl_need_cost",
+          "text": "{pl_need}의 지점을 올릴 수 있다 — {((pl_need_cost) >= 1000 ? floor((pl_need_cost) / 1000) + \",\" + ((pl_need_cost) % 1000 < 10 ? \"00\" : ((pl_need_cost) % 1000 < 100 ? \"0\" : \"\")) + (pl_need_cost) % 1000 : \"\" + (pl_need_cost))}cr",
+          "tab": "branch",
+          "tone": "ok"
+        },
+        {
+          "when": "weekday == \"일\" and pl_full and ((pl_veldra and (br_veldra * 40 - sh_veldra) > 0) or (pl_ring and (br_ring * 40 - sh_ring) > 0) or (pl_torva and (br_torva * 40 - sh_torva) > 0) or (pl_linea and (br_linea * 40 - sh_linea) > 0) or (pl_core and (br_core * 40 - sh_core) > 0))",
+          "text": "집중 지역이 상한에 닿았다 — 다른 곳에 힘을 싣거나 지점을 올린다",
+          "tab": "planet",
+          "tone": "warn"
+        },
+        {
+          "when": "weekday == \"일\" and pl_idle",
+          "text": "행성 — 집중 지역이 찾는 {(pl_focus == \"벨드라 전역\" ? \"우유나 식수\" : (pl_focus == \"고리 정거장\" ? \"술이나 연료\" : (pl_focus == \"토르바 광산 위성\" ? \"식수나 연료\" : (pl_focus == \"휴양 행성 리네아\" ? \"꿀이나 우유\" : (pl_focus == \"코어 월드\" ? \"꿀이나 술\" : \"\")))))} 담당이 없다",
+          "tab": "crew",
+          "tone": "warn"
         },
         {
           "when": "weekday == \"일\" and relief_owed == 0 and spare_cash >= town_min",
@@ -35104,6 +35763,135 @@
         }
       },
       {
+        "id": "planet",
+        "label": "행성",
+        "icon": "🪐",
+        "when": "pl_on",
+        "page": "시장",
+        "view": "board",
+        "top": true,
+        "badge": "weekday == \"일\" and pl_need != \"\" and relief_owed == 0 and spare_cash >= pl_need_cost ? 1 : 0",
+        "sub": "매주 {pl_pay}cr · 목표 {pl_goals}/15",
+        "note": "일요일 장터와 납품에서 판 것을 지역마다 견줘, 일요일 밤에 점유율이 오른다. 파는 값은 그대로다. 안 바꾸면 다음 주에도 그대로 간다.",
+        "template": "<div class=\"pm\"><div class=\"pm-n pm-veldra {pl_veldra ? \"\" : \"pm-off\"} {pl_veldra and pl_focus == \"벨드라 전역\" ? \"pm-focus\" : \"\"}\" style=\"left:13%;top:60%;--v:{round(100 * sh_veldra / 120)}\"><u><i></i></u><b class=\"sct-led sct-led-s\">벨드라 전역</b><small>{pl_veldra ? (floor((sh_veldra) / 2) + ((sh_veldra) % 2 == 1 ? \".5\" : \"\")) + \"%\" : \"🔒\"}</small></div><div class=\"pm-n pm-ring {pl_ring ? \"\" : \"pm-off\"} {pl_ring and pl_focus == \"고리 정거장\" ? \"pm-focus\" : \"\"}\" style=\"left:29%;top:30%;--v:{round(100 * sh_ring / 120)}\"><u><i></i></u><b class=\"sct-led sct-led-s\">고리 정거장</b><small>{pl_ring ? (floor((sh_ring) / 2) + ((sh_ring) % 2 == 1 ? \".5\" : \"\")) + \"%\" : \"🔒\"}</small></div><div class=\"pm-n pm-torva {pl_torva ? \"\" : \"pm-off\"} {pl_torva and pl_focus == \"토르바 광산 위성\" ? \"pm-focus\" : \"\"}\" style=\"left:47%;top:64%;--v:{round(100 * sh_torva / 120)}\"><u><i></i></u><b class=\"sct-led sct-led-s\">토르바 광산 위성</b><small>{pl_torva ? (floor((sh_torva) / 2) + ((sh_torva) % 2 == 1 ? \".5\" : \"\")) + \"%\" : \"🔒\"}</small></div><div class=\"pm-n pm-linea {pl_linea ? \"\" : \"pm-off\"} {pl_linea and pl_focus == \"휴양 행성 리네아\" ? \"pm-focus\" : \"\"}\" style=\"left:64%;top:28%;--v:{round(100 * sh_linea / 120)}\"><u><i></i></u><b class=\"sct-led sct-led-s\">휴양 행성 리네아</b><small>{pl_linea ? (floor((sh_linea) / 2) + ((sh_linea) % 2 == 1 ? \".5\" : \"\")) + \"%\" : \"🔒\"}</small></div><div class=\"pm-n pm-core {pl_core ? \"\" : \"pm-off\"} {pl_core and pl_focus == \"코어 월드\" ? \"pm-focus\" : \"\"}\" style=\"left:86%;top:60%;--v:{round(100 * sh_core / 120)}\"><u><i></i></u><b class=\"sct-led sct-led-s\">코어 월드</b><small>{pl_core ? (floor((sh_core) / 2) + ((sh_core) % 2 == 1 ? \".5\" : \"\")) + \"%\" : \"🔒\"}</small></div></div><div class=\"sct-bds\"><div class=\"sct-cols\"><div class=\"sct-bd\"><h4>💰 행성 보너스</h4><b class=\"sct-led sct-led-l {pl_pay > 0 ? \"sct-c-warn\" : \"sct-c-dim\"}\">매주 {pl_pay}cr</b><p>목표 {pl_goals} / 15 — 일요일 밤에 들어온다. 정산서에는 '마을 · 그 밖'으로 적힌다</p></div><div class=\"sct-bd\"><h4>📣 판촉</h4><b class=\"sct-led sct-led-l {pl_promo == \"없음\" ? \"sct-c-dim\" : \"sct-c-ok\"}\">{pl_promo == \"없음\" ? \"안 함\" : pl_promo}</b><p>{pl_promo == \"없음\" ? \"돈을 쓰면 집중 지역이 더 빨리 오른다\" : (pl_fee > 0 ? \"일요일 밤에 \" + ((pl_fee) >= 1000 ? floor((pl_fee) / 1000) + \",\" + ((pl_fee) % 1000 < 10 ? \"00\" : ((pl_fee) % 1000 < 100 ? \"0\" : \"\")) + (pl_fee) % 1000 : \"\" + (pl_fee)) + \"cr이 나간다\" : ((pl_focus == \"벨드라 전역\" ? (br_veldra * 40 - sh_veldra) <= 0 : (pl_focus == \"고리 정거장\" ? (br_ring * 40 - sh_ring) <= 0 : (pl_focus == \"토르바 광산 위성\" ? (br_torva * 40 - sh_torva) <= 0 : (pl_focus == \"휴양 행성 리네아\" ? (br_linea * 40 - sh_linea) <= 0 : (pl_focus == \"코어 월드\" ? (br_core * 40 - sh_core) <= 0 : false))))) ? \"집중 지역이 상한이라 이번 주는 돈이 안 나간다\" : ((pl_focus == \"벨드라 전역\" ? (sw_milk + sw_water) > 0 : (pl_focus == \"고리 정거장\" ? (sw_liquor + sw_fuel) > 0 : (pl_focus == \"토르바 광산 위성\" ? (sw_water + sw_fuel) > 0 : (pl_focus == \"휴양 행성 리네아\" ? (sw_honey + sw_milk) > 0 : (pl_focus == \"코어 월드\" ? (sw_honey + sw_liquor) > 0 : false))))) ? \"낼 것을 빼면 모자라 이번 주는 쉰다\" : \"집중 지역이 찾는 것을 팔아야 나간다\")))}</p></div><div class=\"sct-bd\"><h4>🏷️ 오르는 법</h4><p>그 주에 판 것 가운데 그 지역이 찾는 품목이 절반을 넘으면 +2%p, 4분의 1이 넘으면 +1.5%p, 조금이라도 팔면 +1%p. 집중 지역은 2배. 가끔 경쟁 회사가 할인을 걸면 2%p까지 깎이지만, 한 번 채운 목표 아래로는 안 내려간다</p></div></div><div class=\"pm-cards\"><div class=\"sct-bd pm-card {pl_veldra ? \"\" : \"pm-lock\"}\"><h4>🌾 벨드라 전역</h4><b class=\"sct-led sct-led-l {sh_veldra >= 120 ? \"sct-c-ok\" : \"sct-c-warn\"}\">{pl_veldra ? (floor((sh_veldra) / 2) + ((sh_veldra) % 2 == 1 ? \".5\" : \"\")) + \"%\" : \"🔒\"}</b><div class=\"pm-bar\"><i class=\"pm-us\" style=\"width:{sh_veldra / 2}%\"></i><i class=\"pm-co\" style=\"width:{75 - sh_veldra / 2}%\"></i></div><p>{pl_veldra ? \"벨드라 낙농연합 \" + (floor((150 - sh_veldra) / 2) + ((150 - sh_veldra) % 2 == 1 ? \".5\" : \"\")) + \"% · 그 밖 25%\" : \"\"}</p><p>찾는 것 — 🥛 우유 · 💧 식수</p><p>{not pl_veldra ? \"\" : (sh_veldra >= 120 ? \"목표를 다 채웠다 — 매주 150cr\" : ((br_veldra * 40 - sh_veldra) <= 0 ? (br_veldra == 0 ? \"지점을 내면 오르기 시작한다\" : \"지점의 상한에 닿았다 — 지점을 올리면 더 오른다\") : (floor(sh_veldra / 40) == 1 ? \"목표 40%를 채우면 매주 90cr\" : (floor(sh_veldra / 40) == 2 ? \"목표 60%를 채우면 매주 150cr\" : \"목표 20%를 채우면 매주 40cr\"))))}</p><p>{gp_veldra > 0 ? \"오늘까지 판 것으로 일요일 밤 +\" + (floor((gp_veldra) / 2) + ((gp_veldra) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : (gn_veldra > 0 ? \"지난주 +\" + (floor((gn_veldra) / 2) + ((gn_veldra) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : (gn_veldra < 0 ? \"지난주 −\" + (floor((0 - gn_veldra) / 2) + ((0 - gn_veldra) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : ((pl_veldra and (br_veldra * 40 - sh_veldra) > 0 and (sw_milk + sw_water) == 0 and on_milk + on_water == 0) ? \"우유나 식수를 맡은 사람이 없다 — 주간 배정에서 맡겨야 오른다\" : \"\")))}{rv_at == \"벨드라 전역\" ? (gp_veldra > 0 ? \" · 지난주에 \" : \" · \") + \"벨드라 낙농연합이 할인을 걸었다\" : \"\"}</p></div><div class=\"sct-bd pm-card {pl_ring ? \"\" : (pl_veldra ? \"pm-lock\" : \"pm-hide\")}\"><h4>🛰️ 고리 정거장</h4><b class=\"sct-led sct-led-l {sh_ring >= 120 ? \"sct-c-ok\" : \"sct-c-warn\"}\">{pl_ring ? (floor((sh_ring) / 2) + ((sh_ring) % 2 == 1 ? \".5\" : \"\")) + \"%\" : \"🔒\"}</b><div class=\"pm-bar\"><i class=\"pm-us\" style=\"width:{sh_ring / 2}%\"></i><i class=\"pm-co\" style=\"width:{80 - sh_ring / 2}%\"></i></div><p>{pl_ring ? \"오르빗 보급 \" + (floor((160 - sh_ring) / 2) + ((160 - sh_ring) % 2 == 1 ? \".5\" : \"\")) + \"% · 그 밖 20%\" : \"벨드라 전역이 20%를 채우면 열린다\"}</p><p>찾는 것 — 🍶 술 · 🪵 연료</p><p>{not pl_ring ? \"\" : (sh_ring >= 120 ? \"목표를 다 채웠다 — 매주 210cr\" : ((br_ring * 40 - sh_ring) <= 0 ? (br_ring == 0 ? \"지점을 내면 오르기 시작한다\" : \"지점의 상한에 닿았다 — 지점을 올리면 더 오른다\") : (floor(sh_ring / 40) == 1 ? \"목표 40%를 채우면 매주 130cr\" : (floor(sh_ring / 40) == 2 ? \"목표 60%를 채우면 매주 210cr\" : \"목표 20%를 채우면 매주 60cr\"))))}</p><p>{gp_ring > 0 ? \"오늘까지 판 것으로 일요일 밤 +\" + (floor((gp_ring) / 2) + ((gp_ring) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : (gn_ring > 0 ? \"지난주 +\" + (floor((gn_ring) / 2) + ((gn_ring) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : (gn_ring < 0 ? \"지난주 −\" + (floor((0 - gn_ring) / 2) + ((0 - gn_ring) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : ((pl_ring and (br_ring * 40 - sh_ring) > 0 and (sw_liquor + sw_fuel) == 0 and on_liquor + on_fuel == 0) ? \"술이나 연료를 맡은 사람이 없다 — 주간 배정에서 맡겨야 오른다\" : \"\")))}{rv_at == \"고리 정거장\" ? (gp_ring > 0 ? \" · 지난주에 \" : \" · \") + \"오르빗 보급이 할인을 걸었다\" : \"\"}</p></div><div class=\"sct-bd pm-card {pl_torva ? \"\" : (pl_ring ? \"pm-lock\" : \"pm-hide\")}\"><h4>⛏️ 토르바 광산 위성</h4><b class=\"sct-led sct-led-l {sh_torva >= 120 ? \"sct-c-ok\" : \"sct-c-warn\"}\">{pl_torva ? (floor((sh_torva) / 2) + ((sh_torva) % 2 == 1 ? \".5\" : \"\")) + \"%\" : \"🔒\"}</b><div class=\"pm-bar\"><i class=\"pm-us\" style=\"width:{sh_torva / 2}%\"></i><i class=\"pm-co\" style=\"width:{90 - sh_torva / 2}%\"></i></div><p>{pl_torva ? \"토르바 자원 \" + (floor((180 - sh_torva) / 2) + ((180 - sh_torva) % 2 == 1 ? \".5\" : \"\")) + \"% · 그 밖 10%\" : \"고리 정거장이 20%를 채우면 열린다\"}</p><p>찾는 것 — 💧 식수 · 🪵 연료</p><p>{not pl_torva ? \"\" : (sh_torva >= 120 ? \"목표를 다 채웠다 — 매주 210cr\" : ((br_torva * 40 - sh_torva) <= 0 ? (br_torva == 0 ? \"지점을 내면 오르기 시작한다\" : \"지점의 상한에 닿았다 — 지점을 올리면 더 오른다\") : (floor(sh_torva / 40) == 1 ? \"목표 40%를 채우면 매주 130cr\" : (floor(sh_torva / 40) == 2 ? \"목표 60%를 채우면 매주 210cr\" : \"목표 20%를 채우면 매주 60cr\"))))}</p><p>{gp_torva > 0 ? \"오늘까지 판 것으로 일요일 밤 +\" + (floor((gp_torva) / 2) + ((gp_torva) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : (gn_torva > 0 ? \"지난주 +\" + (floor((gn_torva) / 2) + ((gn_torva) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : (gn_torva < 0 ? \"지난주 −\" + (floor((0 - gn_torva) / 2) + ((0 - gn_torva) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : ((pl_torva and (br_torva * 40 - sh_torva) > 0 and (sw_water + sw_fuel) == 0 and on_water + on_fuel == 0) ? \"식수나 연료를 맡은 사람이 없다 — 주간 배정에서 맡겨야 오른다\" : \"\")))}{rv_at == \"토르바 광산 위성\" ? (gp_torva > 0 ? \" · 지난주에 \" : \" · \") + \"토르바 자원이 할인을 걸었다\" : \"\"}</p></div><div class=\"sct-bd pm-card {pl_linea ? \"\" : (pl_torva ? \"pm-lock\" : \"pm-hide\")}\"><h4>🏝️ 휴양 행성 리네아</h4><b class=\"sct-led sct-led-l {sh_linea >= 120 ? \"sct-c-ok\" : \"sct-c-warn\"}\">{pl_linea ? (floor((sh_linea) / 2) + ((sh_linea) % 2 == 1 ? \".5\" : \"\")) + \"%\" : \"🔒\"}</b><div class=\"pm-bar\"><i class=\"pm-us\" style=\"width:{sh_linea / 2}%\"></i><i class=\"pm-co\" style=\"width:{75 - sh_linea / 2}%\"></i></div><p>{pl_linea ? \"리네아 식품 \" + (floor((150 - sh_linea) / 2) + ((150 - sh_linea) % 2 == 1 ? \".5\" : \"\")) + \"% · 그 밖 25%\" : \"토르바 광산 위성이 20%를 채우면 열린다\"}</p><p>찾는 것 — 🍯 꿀 · 🥛 우유</p><p>{not pl_linea ? \"\" : (sh_linea >= 120 ? \"목표를 다 채웠다 — 매주 270cr\" : ((br_linea * 40 - sh_linea) <= 0 ? (br_linea == 0 ? \"지점을 내면 오르기 시작한다\" : \"지점의 상한에 닿았다 — 지점을 올리면 더 오른다\") : (floor(sh_linea / 40) == 1 ? \"목표 40%를 채우면 매주 170cr\" : (floor(sh_linea / 40) == 2 ? \"목표 60%를 채우면 매주 270cr\" : \"목표 20%를 채우면 매주 80cr\"))))}</p><p>{gp_linea > 0 ? \"오늘까지 판 것으로 일요일 밤 +\" + (floor((gp_linea) / 2) + ((gp_linea) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : (gn_linea > 0 ? \"지난주 +\" + (floor((gn_linea) / 2) + ((gn_linea) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : (gn_linea < 0 ? \"지난주 −\" + (floor((0 - gn_linea) / 2) + ((0 - gn_linea) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : ((pl_linea and (br_linea * 40 - sh_linea) > 0 and (sw_honey + sw_milk) == 0 and on_honey + on_milk == 0) ? \"꿀이나 우유를 맡은 사람이 없다 — 주간 배정에서 맡겨야 오른다\" : \"\")))}{rv_at == \"휴양 행성 리네아\" ? (gp_linea > 0 ? \" · 지난주에 \" : \" · \") + \"리네아 식품이 할인을 걸었다\" : \"\"}</p></div><div class=\"sct-bd pm-card {pl_core ? \"\" : (pl_linea ? \"pm-lock\" : \"pm-hide\")}\"><h4>🏙️ 코어 월드</h4><b class=\"sct-led sct-led-l {sh_core >= 120 ? \"sct-c-ok\" : \"sct-c-warn\"}\">{pl_core ? (floor((sh_core) / 2) + ((sh_core) % 2 == 1 ? \".5\" : \"\")) + \"%\" : \"🔒\"}</b><div class=\"pm-bar\"><i class=\"pm-us\" style=\"width:{sh_core / 2}%\"></i><i class=\"pm-co\" style=\"width:{80 - sh_core / 2}%\"></i></div><p>{pl_core ? \"아스테르 합성 \" + (floor((160 - sh_core) / 2) + ((160 - sh_core) % 2 == 1 ? \".5\" : \"\")) + \"% · 그 밖 20%\" : \"휴양 행성 리네아가 20%를 채우면 열린다\"}</p><p>찾는 것 — 🍯 꿀 · 🍶 술</p><p>{not pl_core ? \"\" : (sh_core >= 120 ? \"목표를 다 채웠다 — 매주 380cr\" : ((br_core * 40 - sh_core) <= 0 ? (br_core == 0 ? \"지점을 내면 오르기 시작한다\" : \"지점의 상한에 닿았다 — 지점을 올리면 더 오른다\") : (floor(sh_core / 40) == 1 ? \"목표 40%를 채우면 매주 230cr\" : (floor(sh_core / 40) == 2 ? \"목표 60%를 채우면 매주 380cr\" : \"목표 20%를 채우면 매주 110cr\"))))}</p><p>{gp_core > 0 ? \"오늘까지 판 것으로 일요일 밤 +\" + (floor((gp_core) / 2) + ((gp_core) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : (gn_core > 0 ? \"지난주 +\" + (floor((gn_core) / 2) + ((gn_core) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : (gn_core < 0 ? \"지난주 −\" + (floor((0 - gn_core) / 2) + ((0 - gn_core) % 2 == 1 ? \".5\" : \"\")) + \"%p\" : ((pl_core and (br_core * 40 - sh_core) > 0 and (sw_honey + sw_liquor) == 0 and on_honey + on_liquor == 0) ? \"꿀이나 술을 맡은 사람이 없다 — 주간 배정에서 맡겨야 오른다\" : \"\")))}{rv_at == \"코어 월드\" ? (gp_core > 0 ? \" · 지난주에 \" : \" · \") + \"아스테르 합성이 할인을 걸었다\" : \"\"}</p></div></div></div>",
+        "slots": [
+          {
+            "var": "pl_focus",
+            "label": "집중 지역",
+            "keep": true,
+            "bad": "pl_full or pl_idle",
+            "say": "{pl_full ? \"상한에 닿았다\" : (pl_idle ? \"찾는 것을 만드는 사람이 없다\" : \"2배로 오른다\")}",
+            "choices": {
+              "벨드라 전역": {
+                "note": "우유 · 식수 · 지금 {(floor((sh_veldra) / 2) + ((sh_veldra) % 2 == 1 ? \".5\" : \"\"))}%{sh_veldra >= 120 ? \" · 다 채웠다\" : ((br_veldra * 40 - sh_veldra) <= 0 ? \" · 지점부터\" : \"\")}"
+              },
+              "고리 정거장": {
+                "note": "술 · 연료 · 지금 {(floor((sh_ring) / 2) + ((sh_ring) % 2 == 1 ? \".5\" : \"\"))}%{sh_ring >= 120 ? \" · 다 채웠다\" : ((br_ring * 40 - sh_ring) <= 0 ? \" · 지점부터\" : \"\")}",
+                "when": "pl_ring",
+                "lock": "벨드라 전역이 20%를 채우면 열린다"
+              },
+              "토르바 광산 위성": {
+                "note": "식수 · 연료 · 지금 {(floor((sh_torva) / 2) + ((sh_torva) % 2 == 1 ? \".5\" : \"\"))}%{sh_torva >= 120 ? \" · 다 채웠다\" : ((br_torva * 40 - sh_torva) <= 0 ? \" · 지점부터\" : \"\")}",
+                "when": "pl_torva",
+                "lock": "고리 정거장이 20%를 채우면 열린다"
+              },
+              "휴양 행성 리네아": {
+                "note": "꿀 · 우유 · 지금 {(floor((sh_linea) / 2) + ((sh_linea) % 2 == 1 ? \".5\" : \"\"))}%{sh_linea >= 120 ? \" · 다 채웠다\" : ((br_linea * 40 - sh_linea) <= 0 ? \" · 지점부터\" : \"\")}",
+                "when": "pl_linea",
+                "lock": "토르바 광산 위성이 20%를 채우면 열린다"
+              },
+              "코어 월드": {
+                "note": "꿀 · 술 · 지금 {(floor((sh_core) / 2) + ((sh_core) % 2 == 1 ? \".5\" : \"\"))}%{sh_core >= 120 ? \" · 다 채웠다\" : ((br_core * 40 - sh_core) <= 0 ? \" · 지점부터\" : \"\")}",
+                "when": "pl_core",
+                "lock": "휴양 행성 리네아가 20%를 채우면 열린다"
+              }
+            }
+          },
+          {
+            "var": "pl_promo",
+            "label": "판촉",
+            "keep": true,
+            "say": "{pl_promo == \"없음\" ? \"돈을 안 쓴다\" : \"매주 저절로 나간다\"}",
+            "choices": {
+              "없음": {
+                "note": "돈을 안 쓴다"
+              },
+              "보통": {
+                "note": "한 주 1,000cr · 집중 지역 +1%p 더"
+              },
+              "크게": {
+                "note": "한 주 3,000cr · 집중 지역 +2%p 더"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "branch",
+        "under": "planet",
+        "label": "지점",
+        "icon": "🏢",
+        "when": "pl_on",
+        "note": "지점 한 단계가 점유율 20%까지 연다. 목표를 채우면 매주 보너스가 들어온다. 일요일에만 올린다.",
+        "items": [
+          {
+            "var": "br_veldra",
+            "label": "벨드라 전역",
+            "icon": "🌾",
+            "max": 3,
+            "cost": "(br_veldra == 1 ? 10000 : (br_veldra == 2 ? 18000 : (br_veldra == 3 ? 0 : 5000)))",
+            "requires": "weekday == \"일\" and relief_owed == 0 and pl_veldra",
+            "requiresLabel": "일요일에만 · 구제 대출이 있으면 갚은 뒤에",
+            "note": "지금 {(floor((sh_veldra) / 2) + ((sh_veldra) % 2 == 1 ? \".5\" : \"\"))}% · 상한 {br_veldra * 20}%{br_veldra < 3 ? \" → \" + (br_veldra + 1) * 20 + \"%\" : \"\"}. 목표마다 매주 40 → 90 → 150cr. 상대는 벨드라 낙농연합 — 섹터마다 창고를 둔 큰 조합. 느긋하고 텃세가 세다",
+            "inject": "[행성 시장] 벨드라 전역 — {(br_veldra == 1 ? \"남쪽 섹터 교역소 한쪽에 판매대를 하나 얻었다\" : (br_veldra == 2 ? \"교역소 옆의 빈 곡물 창고를 가게로 고쳤다\" : (br_veldra == 3 ? \"교역소 정문 앞에 정제소 이름을 건 본점을 열었다\" : \"\")))}. 협동조합이 사진을 보내왔다. 매니저가 그곳에 간 것은 아니다."
+          },
+          {
+            "var": "br_ring",
+            "label": "고리 정거장",
+            "icon": "🛰️",
+            "max": 3,
+            "cost": "(br_ring == 1 ? 16000 : (br_ring == 2 ? 28000 : (br_ring == 3 ? 0 : 8000)))",
+            "requires": "weekday == \"일\" and relief_owed == 0 and pl_ring",
+            "requiresLabel": "일요일에만 · 벨드라 전역이 20%를 채우면 열린다",
+            "note": "지금 {(floor((sh_ring) / 2) + ((sh_ring) % 2 == 1 ? \".5\" : \"\"))}% · 상한 {br_ring * 20}%{br_ring < 3 ? \" → \" + (br_ring + 1) * 20 + \"%\" : \"\"}. 목표마다 매주 60 → 130 → 210cr. 상대는 오르빗 보급 — 배가 닿는 곳이면 어디든 있는 보급 회사. 싸고 맛이 없다",
+            "inject": "[행성 시장] 고리 정거장 — {(br_ring == 1 ? \"화물 부두에 자판기 한 대를 들였다\" : (br_ring == 2 ? \"전망 복도 끝의 닫혀 있던 음료 판매대를 이어받았다\" : (br_ring == 3 ? \"도착 홀 정면에 가게를 냈다\" : \"\")))}. 협동조합이 사진을 보내왔다. 매니저가 그곳에 간 것은 아니다."
+          },
+          {
+            "var": "br_torva",
+            "label": "토르바 광산 위성",
+            "icon": "⛏️",
+            "max": 3,
+            "cost": "(br_torva == 1 ? 16000 : (br_torva == 2 ? 28000 : (br_torva == 3 ? 0 : 8000)))",
+            "requires": "weekday == \"일\" and relief_owed == 0 and pl_torva",
+            "requiresLabel": "일요일에만 · 고리 정거장이 20%를 채우면 열린다",
+            "note": "지금 {(floor((sh_torva) / 2) + ((sh_torva) % 2 == 1 ? \".5\" : \"\"))}% · 상한 {br_torva * 20}%{br_torva < 3 ? \" → \" + (br_torva + 1) * 20 + \"%\" : \"\"}. 목표마다 매주 60 → 130 → 210cr. 상대는 토르바 자원 — 광부의 월급도 식권도 물도 이 회사 것이다",
+            "inject": "[행성 시장] 토르바 광산 위성 — {(br_torva == 1 ? \"승강기 입구에 교대 시간마다 서는 손수레를 냈다\" : (br_torva == 2 ? \"광장 모퉁이의 빈집을 가게로 고쳤다\" : (br_torva == 3 ? \"광부 식당과 벽을 튼 큰 가게를 열었다\" : \"\")))}. 협동조합이 사진을 보내왔다. 매니저가 그곳에 간 것은 아니다."
+          },
+          {
+            "var": "br_linea",
+            "label": "휴양 행성 리네아",
+            "icon": "🏝️",
+            "max": 3,
+            "cost": "(br_linea == 1 ? 28000 : (br_linea == 2 ? 48000 : (br_linea == 3 ? 0 : 14000)))",
+            "requires": "weekday == \"일\" and relief_owed == 0 and pl_linea",
+            "requiresLabel": "일요일에만 · 토르바 광산 위성이 20%를 채우면 열린다",
+            "note": "지금 {(floor((sh_linea) / 2) + ((sh_linea) % 2 == 1 ? \".5\" : \"\"))}% · 상한 {br_linea * 20}%{br_linea < 3 ? \" → \" + (br_linea + 1) * 20 + \"%\" : \"\"}. 목표마다 매주 80 → 170 → 270cr. 상대는 리네아 식품 — 포장이 물건보다 비싸다",
+            "inject": "[행성 시장] 휴양 행성 리네아 — {(br_linea == 1 ? \"물 위 숙소의 아침 식탁에 작은 병으로 올리기로 했다\" : (br_linea == 2 ? \"산책로에 차양을 친 가게를 냈다\" : (br_linea == 3 ? \"선착장 앞에 통유리 가게를 열었다\" : \"\")))}. 협동조합이 사진을 보내왔다. 매니저가 그곳에 간 것은 아니다."
+          },
+          {
+            "var": "br_core",
+            "label": "코어 월드",
+            "icon": "🏙️",
+            "max": 3,
+            "cost": "(br_core == 1 ? 50000 : (br_core == 2 ? 90000 : (br_core == 3 ? 0 : 25000)))",
+            "requires": "weekday == \"일\" and relief_owed == 0 and pl_core",
+            "requiresLabel": "일요일에만 · 휴양 행성 리네아가 20%를 채우면 열린다",
+            "note": "지금 {(floor((sh_core) / 2) + ((sh_core) % 2 == 1 ? \".5\" : \"\"))}% · 상한 {br_core * 20}%{br_core < 3 ? \" → \" + (br_core + 1) * 20 + \"%\" : \"\"}. 목표마다 매주 110 → 230 → 380cr. 상대는 아스테르 합성 — 정제소를 사려던 화학 회사",
+            "inject": "[행성 시장] 코어 월드 — {(br_core == 1 ? \"아스테르 합성 맞은편의 좁은 가게를 얻었다\" : (br_core == 2 ? \"옆 가게까지 터서 두 배로 넓혔다\" : (br_core == 3 ? \"건물 한 층을 빌려 본점으로 꾸몄다\" : \"\")))}. 협동조합이 사진을 보내왔다. 매니저가 그곳에 간 것은 아니다."
+          }
+        ]
+      },
+      {
         "id": "map",
         "label": "지도",
         "icon": "🗺️",
@@ -36971,6 +37759,33 @@
         "go": "cast",
         "title": "방송으로 알려 보시면 어떨까요",
         "text": "식구가 많이 느셨다지요. 요즘은 방송을 보고 물건을 고르는 집이 많습니다. 가끔 한 사람에게 [주간 배정]에서 홍보를 맡겨 보세요. 구독자가 늘면 파시는 값도 오릅니다."
+      },
+      {
+        "id": "pl_open",
+        "room": "coop",
+        "when": "pl_on",
+        "go": "planet",
+        "title": "섹터 7 밖에 내 보시겠습니까",
+        "text": "벨드라의 다른 섹터부터 자리를 알아 두었습니다. 태블릿의 행성 앱에서 지점을 내고, 힘을 실을 곳만 정해 주세요. 나머지는 저희가 합니다."
+      },
+      {
+        "id": "pl_hit",
+        "room": "coop",
+        "when": "pl_hit != \"\"",
+        "key": "week",
+        "go": "planet",
+        "title": "목표를 채웠습니다",
+        "text": "{pl_hit}에서 정제소 물건을 찾는 집이 부쩍 늘었습니다. 이제 매주 {pl_pay}cr이 더 들어갑니다."
+      },
+      {
+        "id": "pl_rival",
+        "room": "coop",
+        "when": "rv_at != \"\"",
+        "key": "week",
+        "go": "planet",
+        "quiet": true,
+        "title": "맞은편의 할인",
+        "text": "{(rv_at == \"벨드라 전역\" ? \"벨드라 전역에서 벨드라 낙농연합이 값을 크게 내렸습니다.\" : (rv_at == \"고리 정거장\" ? \"고리 정거장에서 오르빗 보급이 값을 크게 내렸습니다.\" : (rv_at == \"토르바 광산 위성\" ? \"토르바 광산 위성에서 토르바 자원이 값을 크게 내렸습니다.\" : (rv_at == \"휴양 행성 리네아\" ? \"휴양 행성 리네아에서 리네아 식품이 값을 크게 내렸습니다.\" : (rv_at == \"코어 월드\" ? \"코어 월드에서 아스테르 합성이 값을 크게 내렸습니다.\" : \"\")))))} 손님이 조금 빠졌지만 단골은 남았습니다."
       },
       {
         "id": "market",
@@ -47945,6 +48760,11 @@
       "id": "wx_snow_day",
       "when": "snow_on and dow == snow_a",
       "text": "[폭설 첫날] 식구들의 모습 — 자리에 있는 사람만, 한 번씩 가볍게: {a_in ? \"아즈키는 눈 치우는 차례를 적은 표를 벌써 벽에 붙여 두었다. 첫 줄에는 제 이름이 있다. \" : \"\"}{b_in ? \"카나타는 눈을 보자마자 맨발로 뛰어나갔다. 눈사람이 벌써 정제소 문보다 크다. \" : \"\"}{c_in ? \"아쿠아는 눈을 뭉쳐 시럽을 뿌려 먹자고 조르다가, 한 입에 머리가 띵하다며 주저앉는다. \" : \"\"}{d_in ? \"초텐쨩은 밖에 안 나가도 되는 완벽한 핑계라며 기뻐하다가, 택배가 안 온다는 말에 이불을 뒤집어쓴다. \" : \"\"}{e_in ? \"슈엔은 보일러를 뜯어 놓고 다들 물러나라고 소리친다. 이런 날 꺼지면 곤란하니 봐 두는 것뿐이란다. \" : \"\"}{f_in ? \"푸리나는 눈에 갇힌 성의 주인 역을 맡았다. 성주는 벌써 간식 창고를 몇 번이나 시찰했다. \" : \"\"}{g_in ? \"반디는 창가를 떠나지 않는다. 눈이 쌓이는 소리가 들리는 것 같다며 목소리를 낮춘다. \" : \"\"}{h_in ? \"카멜리아는 눈 덮인 마당을 창가에서 오래 내다본다. 흰 바탕에 붉은 것이 하나쯤 있으면 좋겠단다. \" : \"\"}{i_in ? \"노엘이 눈 위에 거대한 발자국을 찍다가 뒤로 넘어져 제 모양을 남겼다. \" : \"\"}{j_in ? \"리아무가 발자국 없는 눈을 찍어 톡방에 올리고 반응이 올 때까지 창가를 서성인다. \" : \"\"}{k_in ? \"모야모가 눈밭에서 중계를 시작하다가 사방이 조용한 게 좋아서 그대로 귀를 기울인다. \" : \"\"}{l_in ? \"아로나가 눈 치울 순서를 종이에 그렸다. 현관까지 길을 내는 일에 자기 이름을 먼저 썼다. \" : \"\"}{m_in ? \"치에가 눈을 털고 들어오는 식구들 손에 따뜻한 주머니를 쥐여 준다. \" : \"\"}"
+    },
+    {
+      "id": "planet_market",
+      "when": "pl_on",
+      "text": "[행성 시장] 정제소 물건은 협동조합을 거쳐 다른 지역에도 나간다. 지역마다 버티고 있는 회사가 있다 — 벨드라 전역: 벨드라 낙농연합, 고리 정거장: 오르빗 보급, 토르바 광산 위성: 토르바 자원, 휴양 행성 리네아: 리네아 식품, 코어 월드: 아스테르 합성. 회사는 장사 상대일 뿐 악당이 아니다. 매니저와 식구들은 아직 그곳에 가 본 적이 없고, 소식은 편지 · 신문 · 메신저로만 온다. 점유율과 지점은 현황의 숫자대로만 말하고, 평소의 하루가 먼저다."
     }
   ],
   "statusUI": {
@@ -48865,13 +49685,17 @@
           {
             "var": "subs",
             "showWhen": "subs > 0"
+          },
+          {
+            "var": "pl_pay",
+            "showWhen": "pl_on"
           }
         ]
       }
     ]
   },
   "promptState": {
-    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {sky_name} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n몸과 날씨: {sky_note}\n{wx_say != \"\" ? \"철과 큰 날씨: \" + wx_say : \"\"}\n{a_in ? \"아즈키: 오늘 \" + a_now + \" · 컨디션 \" + a_cond + \" · 기분 \" + a_mood + \" · 포만 \" + a_sat + \" · 매니저와는 \" + a_tie + \"(\" + a_int + \"/100) · 담당 숙련도 \" + a_skill + \" · 지난 하루 \" + a_say : \"\"}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 매니저와는 \" + b_tie + \"(\" + b_int + \"/100) · 담당 숙련도 \" + b_skill + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 매니저와는 \" + c_tie + \"(\" + c_int + \"/100) · 담당 숙련도 \" + c_skill + \" · 지난 하루 \" + c_say : \"\"}\n{d_in ? \"초텐쨩: 오늘 \" + d_now + \" · 컨디션 \" + d_cond + \" · 기분 \" + d_mood + \" · 포만 \" + d_sat + \" · 매니저와는 \" + d_tie + \"(\" + d_int + \"/100) · 담당 숙련도 \" + d_skill + \" · 지난 하루 \" + d_say : \"\"}\n{e_in ? \"슈엔: 오늘 \" + e_now + \" · 컨디션 \" + e_cond + \" · 기분 \" + e_mood + \" · 포만 \" + e_sat + \" · 매니저와는 \" + e_tie + \"(\" + e_int + \"/100) · 담당 숙련도 \" + e_skill + \" · 지난 하루 \" + e_say : \"\"}\n{f_in ? \"푸리나: 오늘 \" + f_now + \" · 컨디션 \" + f_cond + \" · 기분 \" + f_mood + \" · 포만 \" + f_sat + \" · 매니저와는 \" + f_tie + \"(\" + f_int + \"/100) · 담당 숙련도 \" + f_skill + \" · 지난 하루 \" + f_say : \"\"}\n{g_in ? \"반디: 오늘 \" + g_now + \" · 컨디션 \" + g_cond + \" · 기분 \" + g_mood + \" · 포만 \" + g_sat + \" · 매니저와는 \" + g_tie + \"(\" + g_int + \"/100) · 담당 숙련도 \" + g_skill + \" · 지난 하루 \" + g_say : \"\"}\n{h_in ? \"카멜리아: 오늘 \" + h_now + \" · 컨디션 \" + h_cond + \" · 기분 \" + h_mood + \" · 포만 \" + h_sat + \" · 매니저와는 \" + h_tie + \"(\" + h_int + \"/100) · 담당 숙련도 \" + h_skill + \" · 지난 하루 \" + h_say : \"\"}\n{i_in ? \"노엘: 오늘 \" + i_now + \" · 컨디션 \" + i_cond + \" · 기분 \" + i_mood + \" · 포만 \" + i_sat + \" · 매니저와는 \" + i_tie + \"(\" + i_int + \"/100) · 담당 숙련도 \" + i_skill + \" · 지난 하루 \" + i_say : \"\"}\n{j_in ? \"리아무: 오늘 \" + j_now + \" · 컨디션 \" + j_cond + \" · 기분 \" + j_mood + \" · 포만 \" + j_sat + \" · 매니저와는 \" + j_tie + \"(\" + j_int + \"/100) · 담당 숙련도 \" + j_skill + \" · 지난 하루 \" + j_say : \"\"}\n{k_in ? \"모야모: 오늘 \" + k_now + \" · 컨디션 \" + k_cond + \" · 기분 \" + k_mood + \" · 포만 \" + k_sat + \" · 매니저와는 \" + k_tie + \"(\" + k_int + \"/100) · 담당 숙련도 \" + k_skill + \" · 지난 하루 \" + k_say : \"\"}\n{l_in ? \"아로나: 오늘 \" + l_now + \" · 컨디션 \" + l_cond + \" · 기분 \" + l_mood + \" · 포만 \" + l_sat + \" · 매니저와는 \" + l_tie + \"(\" + l_int + \"/100) · 담당 숙련도 \" + l_skill + \" · 지난 하루 \" + l_say : \"\"}\n{m_in ? \"치에: 오늘 \" + m_now + \" · 컨디션 \" + m_cond + \" · 기분 \" + m_mood + \" · 포만 \" + m_sat + \" · 매니저와는 \" + m_tie + \"(\" + m_int + \"/100) · 담당 숙련도 \" + m_skill + \" · 지난 하루 \" + m_say : \"\"}\n창고(팔 것): 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg{craft_say != \"\" ? \" / 가공품: \" + craft_say : \"\"}{craft_out != \"\" ? \" / 오늘 아침 가공실에서 나온 것: \" + craft_out : \"\"} / 먹을 것: 사료 {feed}포대 · 콩 {bean} 사탕무 {beet} 채소 {veg} 계란 {egg} 고기 {meat}{parcel != \"\" ? \" / 오늘 아침 온 택배: \" + parcel : \"\"}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 밭 {plots_open}구획 · 목장 {ranch_name}{upg_craft > 0 ? \" · 가공실 \" + craft_now : \"\"} · 배양조 {grow_label}\n장부: 소지금 {credits}cr{credits < 0 ? \"(마이너스 — 강제 징수로 모자란 돈, 팔아서 메우기 전에는 아무것도 못 산다)\" : \"\"} · 빚 {debt_say}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? \" · 공과금 고지서 \" + owed + \"cr\" : \"\"} · 연체 {late}회{arrear > 0 ? \" · 밀린 이자 \" + arrear + \"cr(독촉장이 와 있다 — 일요일 밤을 넘기면 강제 징수)\" : \"\"}{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: {price_when} {market}{wx_price}{rumor_say} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n{day_say != \"\" or day_soon != \"\" or fair_say != \"\" ? \"달력: \" + (day_say != \"\" ? \"오늘 \" + day_say : \"\") + (fair_say != \"\" ? \" · 품평회 \" + fair_say : \"\") + (day_say != \"\" and day_soon != \"\" ? \" / \" : \"\") + (day_soon != \"\" ? \"이레 안 \" + day_soon : \"\") : \"\"}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{town_say != \"\" ? \"요즘: \" + town_say : \"\"}\n{news != \"\" ? \"소식: \" + news : \"\"}\n{subs > 0 or promo_who != \"\" ? \"정제소 방송: 구독자 \" + subs + \"명\" + (cast_new > 0 ? \"(어제 +\" + cast_new + \")\" : \"\") + (promo_who != \"\" ? \" · 홍보 담당 \" + promo_who + \" — 낮에는 정제소를 알리는 짧은 영상을 찍고 저녁이면 휴게실에서 방송을 켠다\" : \"\") : \"\"}\n{free_who != \"\" ? \"오늘 \" + free_who + \"의 자유 방송 — \" + (free_show == \"ASMR\" ? \"밤 10시에 \" : \"저녁 7시에 \") + free_show + \" 방송. 매니저가 시킨 것이 아니라 스스로 켜기로 했다\" : \"\"}\n{cast_got > 0 ? \"지난밤 정산: 방송 후원 \" + cast_got + \"cr이 들어왔다\" : \"\"}\n{cast_goal > 0 ? \"휴게실에 시청자들이 보내 준 것: \" + cast_items : \"\"}",
+    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · 날씨 {sky_name} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n몸과 날씨: {sky_note}\n{wx_say != \"\" ? \"철과 큰 날씨: \" + wx_say : \"\"}\n{a_in ? \"아즈키: 오늘 \" + a_now + \" · 컨디션 \" + a_cond + \" · 기분 \" + a_mood + \" · 포만 \" + a_sat + \" · 매니저와는 \" + a_tie + \"(\" + a_int + \"/100) · 담당 숙련도 \" + a_skill + \" · 지난 하루 \" + a_say : \"\"}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 매니저와는 \" + b_tie + \"(\" + b_int + \"/100) · 담당 숙련도 \" + b_skill + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 매니저와는 \" + c_tie + \"(\" + c_int + \"/100) · 담당 숙련도 \" + c_skill + \" · 지난 하루 \" + c_say : \"\"}\n{d_in ? \"초텐쨩: 오늘 \" + d_now + \" · 컨디션 \" + d_cond + \" · 기분 \" + d_mood + \" · 포만 \" + d_sat + \" · 매니저와는 \" + d_tie + \"(\" + d_int + \"/100) · 담당 숙련도 \" + d_skill + \" · 지난 하루 \" + d_say : \"\"}\n{e_in ? \"슈엔: 오늘 \" + e_now + \" · 컨디션 \" + e_cond + \" · 기분 \" + e_mood + \" · 포만 \" + e_sat + \" · 매니저와는 \" + e_tie + \"(\" + e_int + \"/100) · 담당 숙련도 \" + e_skill + \" · 지난 하루 \" + e_say : \"\"}\n{f_in ? \"푸리나: 오늘 \" + f_now + \" · 컨디션 \" + f_cond + \" · 기분 \" + f_mood + \" · 포만 \" + f_sat + \" · 매니저와는 \" + f_tie + \"(\" + f_int + \"/100) · 담당 숙련도 \" + f_skill + \" · 지난 하루 \" + f_say : \"\"}\n{g_in ? \"반디: 오늘 \" + g_now + \" · 컨디션 \" + g_cond + \" · 기분 \" + g_mood + \" · 포만 \" + g_sat + \" · 매니저와는 \" + g_tie + \"(\" + g_int + \"/100) · 담당 숙련도 \" + g_skill + \" · 지난 하루 \" + g_say : \"\"}\n{h_in ? \"카멜리아: 오늘 \" + h_now + \" · 컨디션 \" + h_cond + \" · 기분 \" + h_mood + \" · 포만 \" + h_sat + \" · 매니저와는 \" + h_tie + \"(\" + h_int + \"/100) · 담당 숙련도 \" + h_skill + \" · 지난 하루 \" + h_say : \"\"}\n{i_in ? \"노엘: 오늘 \" + i_now + \" · 컨디션 \" + i_cond + \" · 기분 \" + i_mood + \" · 포만 \" + i_sat + \" · 매니저와는 \" + i_tie + \"(\" + i_int + \"/100) · 담당 숙련도 \" + i_skill + \" · 지난 하루 \" + i_say : \"\"}\n{j_in ? \"리아무: 오늘 \" + j_now + \" · 컨디션 \" + j_cond + \" · 기분 \" + j_mood + \" · 포만 \" + j_sat + \" · 매니저와는 \" + j_tie + \"(\" + j_int + \"/100) · 담당 숙련도 \" + j_skill + \" · 지난 하루 \" + j_say : \"\"}\n{k_in ? \"모야모: 오늘 \" + k_now + \" · 컨디션 \" + k_cond + \" · 기분 \" + k_mood + \" · 포만 \" + k_sat + \" · 매니저와는 \" + k_tie + \"(\" + k_int + \"/100) · 담당 숙련도 \" + k_skill + \" · 지난 하루 \" + k_say : \"\"}\n{l_in ? \"아로나: 오늘 \" + l_now + \" · 컨디션 \" + l_cond + \" · 기분 \" + l_mood + \" · 포만 \" + l_sat + \" · 매니저와는 \" + l_tie + \"(\" + l_int + \"/100) · 담당 숙련도 \" + l_skill + \" · 지난 하루 \" + l_say : \"\"}\n{m_in ? \"치에: 오늘 \" + m_now + \" · 컨디션 \" + m_cond + \" · 기분 \" + m_mood + \" · 포만 \" + m_sat + \" · 매니저와는 \" + m_tie + \"(\" + m_int + \"/100) · 담당 숙련도 \" + m_skill + \" · 지난 하루 \" + m_say : \"\"}\n창고(팔 것): 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg{craft_say != \"\" ? \" / 가공품: \" + craft_say : \"\"}{craft_out != \"\" ? \" / 오늘 아침 가공실에서 나온 것: \" + craft_out : \"\"} / 먹을 것: 사료 {feed}포대 · 콩 {bean} 사탕무 {beet} 채소 {veg} 계란 {egg} 고기 {meat}{parcel != \"\" ? \" / 오늘 아침 온 택배: \" + parcel : \"\"}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 밭 {plots_open}구획 · 목장 {ranch_name}{upg_craft > 0 ? \" · 가공실 \" + craft_now : \"\"} · 배양조 {grow_label}\n장부: 소지금 {credits}cr{credits < 0 ? \"(마이너스 — 강제 징수로 모자란 돈, 팔아서 메우기 전에는 아무것도 못 산다)\" : \"\"} · 빚 {debt_say}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? \" · 공과금 고지서 \" + owed + \"cr\" : \"\"} · 연체 {late}회{arrear > 0 ? \" · 밀린 이자 \" + arrear + \"cr(독촉장이 와 있다 — 일요일 밤을 넘기면 강제 징수)\" : \"\"}{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: {price_when} {market}{wx_price}{rumor_say} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n{day_say != \"\" or day_soon != \"\" or fair_say != \"\" ? \"달력: \" + (day_say != \"\" ? \"오늘 \" + day_say : \"\") + (fair_say != \"\" ? \" · 품평회 \" + fair_say : \"\") + (day_say != \"\" and day_soon != \"\" ? \" / \" : \"\") + (day_soon != \"\" ? \"이레 안 \" + day_soon : \"\") : \"\"}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{town_say != \"\" ? \"요즘: \" + town_say : \"\"}\n{news != \"\" ? \"소식: \" + news : \"\"}\n{subs > 0 or promo_who != \"\" ? \"정제소 방송: 구독자 \" + subs + \"명\" + (cast_new > 0 ? \"(어제 +\" + cast_new + \")\" : \"\") + (promo_who != \"\" ? \" · 홍보 담당 \" + promo_who + \" — 낮에는 정제소를 알리는 짧은 영상을 찍고 저녁이면 휴게실에서 방송을 켠다\" : \"\") : \"\"}\n{free_who != \"\" ? \"오늘 \" + free_who + \"의 자유 방송 — \" + (free_show == \"ASMR\" ? \"밤 10시에 \" : \"저녁 7시에 \") + free_show + \" 방송. 매니저가 시킨 것이 아니라 스스로 켜기로 했다\" : \"\"}\n{cast_got > 0 ? \"지난밤 정산: 방송 후원 \" + cast_got + \"cr이 들어왔다\" : \"\"}\n{cast_goal > 0 ? \"휴게실에 시청자들이 보내 준 것: \" + cast_items : \"\"}\n{pl_on ? \"행성 시장(점유율): \" + (pl_veldra ? \"벨드라 전역 \" + (floor((sh_veldra) / 2) + ((sh_veldra) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_veldra == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_ring ? \" · 고리 정거장 \" + (floor((sh_ring) / 2) + ((sh_ring) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_ring == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_torva ? \" · 토르바 광산 위성 \" + (floor((sh_torva) / 2) + ((sh_torva) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_torva == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_linea ? \" · 휴양 행성 리네아 \" + (floor((sh_linea) / 2) + ((sh_linea) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_linea == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_core ? \" · 코어 월드 \" + (floor((sh_core) / 2) + ((sh_core) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_core == 0 ? \"(지점 없음)\" : \"\") : \"\") + \" · 힘 싣는 곳 \" + pl_focus : \"\"}",
     "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 신파는 뺀다. 가까운 사이는 [사이]에 적힌 만큼만, 과장 없이.\n[인수] 정제소는 매니저의 먼 친척의 유산이다. 앞순위 상속인들이 빚 때문에 모두 포기해 매니저에게까지 왔고, 매니저는 받기로 하고 도시를 떠나 2187년 4월 1일에 왔다. 왜 받았는지와 도시에서의 일은 유저가 말하기 전에는 지어내지 마라.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[물가] 1cr은 요즘 돈 1,000원쯤이다 — 커피 4 · 식당 한 끼 10 · 잘 차린 저녁 25 · 꽃 한 다발 20 · 온천 12 · 놀이공원 하루 35 · 여관 하룻밤 70 · 작업복 45 · 일꾼 하루 품 90 · 마을 사람 한 달 벌이 2,500 · 중고 트럭 4,000cr. 나들이에서 쓴 잔돈은 말로만 하고 장부의 돈은 그대로 둔다.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[메신저] 정제소 식구와 거래처는 낡은 벽 단말의 메신저로도 연락한다 — 오간 톡은 [메신저]에 적힌 것만 사실이다.\n[달력] 오늘이 무슨 날인지와 이레 안의 일은 현황의 달력 줄에 있는 것만 사실이다. 다가오는 명절과 생일, 약속은 자연스럽게 말에 섞되 날짜를 지어내지 마라.\n[마을] 밀브룩에서 갈 수 있는 곳은 현황에 적힌 곳뿐이다 — 거기 없는 시설은 아직 생기지 않았다. 쉬는 날 나들이는 현황대로 다녀온 것으로 친다.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
   },
   "updater": {

@@ -94,6 +94,7 @@ const CASES = [
     } }] : []),
   ...crewSunday(8, '16-여덟-사람'),
   ...crewSunday(13, '41-열세-사람'),
+  ...crewSunday(15, '60-열다섯-사람'),   // 카에데 · 마린까지(rev 57)
   // 달력 — 9월 9일 일요일, 수확제 대목 주문의 마감. 시세는 내려가 있지만 대목이라 평소 값에 보너스가 두 배다. 나흘 뒤가 온달절 연휴, 이어서 수확제
   ...(S.vars.some((v) => v.id === 'c_in') ? [{ file: '17-달력-대목', day: 160, woke: true, vars: { ...LIVING, ...STOCK, ...NEWS, ...BILL, feed: 60, credits: 3200, wk_start: 3200, fame: 60, b_in: true, c_in: true, b_job: '꿀', c_job: '식수', upg_store: 2, upg_field: 2, town_life: 1, weather: '맑음', temp: 24, market: '꿀 +4 · 술 +6 · 우유 −2 · 식수 −1', order_feast: 'harvest', order_next: '꿀' },
     want: (go) => {

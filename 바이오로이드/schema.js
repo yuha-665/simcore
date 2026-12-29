@@ -22,7 +22,7 @@ const { buildStory, ALWAYS } = require('./story'), { buildWork } = require('./wo
 const { buildFolk } = require('./folk');
 const { buildCraft } = require('./craft');
 const { buildBirth } = require('./birth'), { buildYearend } = require('./yearend');
-const { buildPaper } = require('./paper'), { buildPlanet, sold: planetSold } = require('./planet'), { buildVoyage, PLACES: STARS, TRIP, gone, near } = require('./voyage');
+const { buildPaper } = require('./paper'), { buildPlanet, sold: planetSold } = require('./planet'), { buildVoyage, PLACES: STARS, MARKS: STAR_DAYS, TRIP, gone, near } = require('./voyage');
 const { buildStart } = require('./start');
 const LV = require('./level'), { byHard, sayHard, onlyIf, rentSay } = LV;   // 난이도 넷
 
@@ -61,6 +61,7 @@ const LOCATION_BG = {
   '욕실': 'bath', '휴게실': 'lounge',
 };
 const STAR_BG = Object.fromEntries(STARS.map((p) => [p.at, p.w]));   // 다른 행성 다섯 곳 — 낮과 밤, 맑은 그림만 있다(저녁은 낮 그림)
+const STAR_FEST = Object.fromEntries(STARS.map((p) => [p.at, [{ word: `${p.w}_fest`, when: p.shown }, { word: p.w, when: 'true' }]]));   // 축제에 간 날은 축제 그림 한 장(시간과 날씨가 없는 이름)
 const WEATHER_BG = { 맑음: 'clear', 흐림: 'cloudy', 비: 'rain', 눈: 'snow' };
 // 그림이 실내인 곳 — 무대에 비와 눈이 안 내린다. 이름이 아니라 그림을 보고 정했다(닭장 · 차고는 실내, 정제 설비는 건물 밖). 밀브룩 쪽은 village.js의 in
 const INDOOR = ['배양조 구역', '생산실', '보일러실', '창고', '관리 사무실', '숙소', '부엌', '닭장', '차고', '욕실', '휴게실', ...TOWN.LIST.filter((p) => p.in).map((p) => p.name), ...STARS.map((p) => p.at)];   // 다른 행성(voyage.js)에는 밀브룩의 비와 눈이 안 내린다
@@ -90,6 +91,7 @@ const tunes = (people, pictures, works) => {
     { name: 'bgm_live', when: 'cast_on' },
     { name: 'bgm_start', when: `elapsed == 0 and ${day}` },   // 인수하는 날 — 프롤로그와 게임 방법. 일요일이라 그냥 두면 장터 곡이 나온다
     { name: 'bgm_town', when: `day_kind == "festival" and ${day}` }, { name: 'bgm_trip', when: `day_kind == "holiday" and ${day}` },   // 축제와 휴일의 낮
+    ...STARS.map((p) => ({ name: p.fest.tune, when: `vy_on == ${JSON.stringify(p.name)} and ${p.shown}` })),   // 행성 축제 — 축제 그림이 걸려 있는 동안
     { name: 'bgm_trip', when: `${far} and hour >= 5 and hour < 20` }, { name: 'bgm_night', when: far },   // 다른 행성 — 밀브룩의 날씨와 상관없다
     { name: 'bgm_rain', when: 'weather == "비"' },
     { name: 'bgm_night2', when: `not (${day}) and (hour < 5 ? elapsed + 1 : elapsed) % 2 == 1` },
@@ -209,7 +211,7 @@ function buildSchema(people, pics) {
   const Q1 = { quiet: true };   // 장부용 — 굴림·값 누계처럼 변화 카드에 뜨면 소음인 것
   const LIVE = buildLive(people, { int, Q1 });   // 📡 라이브 방송 · 구독자 · 홍보 담당 — live.js
   const START = buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon: GOOD_ICON, C: SKIN.C, need: (j) => `${T.goods[j].order}${GOODS[j].unit}` });   // 🎮 첫 화면 · 게임 방법 — start.js · guide.js
-  const VOW = buildVow({ people, int, Q1, SUN, places: { ...LOCATION_BG, ...STAR_BG } });   // 💍 서약 — vow.js
+  const VOW = buildVow({ people, int, Q1, SUN, places: { ...LOCATION_BG, ...STAR_BG }, shown: Object.fromEntries(STARS.map((p) => [p.at, [p.shown, `bg.${p.w}_fest`]])) });   // 💍 서약 — vow.js
   const BOND = buildBond({ people, iga, near, tie: VOW.tie });   // 💞 인연 — bond.js
   const FOLK = buildFolk({ people, iga, int, Q1, larder: LARDER });   // 🫂 식구 사이의 사건 — folk.js
   const DATE = buildDate({ people, int, Q1, SUN, folk: FOLK, outside: [...TOWN.LIST.map((p) => p.name), ...STARS.map((p) => p.at)] });   // 💐 데이트와 찾아오기 — date.js
@@ -225,8 +227,8 @@ function buildSchema(people, pics) {
   const SHOP = buildShop({ cake: BIRTH.shelf, more: [VOW.shelf], sale: VISIT.sale, tie: BOND.gift, people, lead, int, enm, Q1, SUN, hot: `temp >= ${BAND.더움.lo}`, cold: `temp < ${BAND.선선함.lo}` });   // 🛒 통신판매 — shop.js
   const WX = buildWeather({ people, int, Q1, SUN, crops: Object.values(CROPS) });   // 🌧️ 예보와 철 넷 — weather.js
   const CRAFT = buildCraft({ int, enm, Q1, SUN, goods: GOODS, promoPlus, promoSay });   // 🧀 가공실 — craft.js
-  const PAPER = buildPaper({ people, int, Q1, SUN, goods: GOODS, icons: GOOD_ICON, openAt: (name) => TOWN.openWhen(TOWN.LIST.find((x) => x.name === name)), plant: `bg.${LOCATION_BG.하역장}.day.clear`, more: PLANET.facts });   // 📰 주간 밀브룩 — paper.js
-  const DAYS = buildDays({ people, int, Q1, SUN, counts: WX.counts, marks: VOW.marks, square: TOWN.openWhen(TOWN.LIST.find((x) => x.name === '광장')), goods: GOODS });   // 📅 한 해의 축제 · 휴일 · 생일 — days.js
+  const PAPER = buildPaper({ people, int, Q1, SUN, goods: GOODS, icons: GOOD_ICON, openAt: (name) => TOWN.openWhen(TOWN.LIST.find((x) => x.name === name)), plant: `bg.${LOCATION_BG.하역장}.day.clear`, more: [...PLANET.facts, ...VOYAGE.facts] });   // 📰 주간 밀브룩 — paper.js
+  const DAYS = buildDays({ people, int, Q1, SUN, counts: WX.counts, marks: [...VOW.marks, ...STAR_DAYS], square: TOWN.openWhen(TOWN.LIST.find((x) => x.name === '광장')), goods: GOODS });   // 📅 한 해의 축제 · 휴일 · 생일 — days.js
   const personVars = (p) => {
     const L = (s) => `${p.name} ${s}`, v = (s) => `${p.id}_${s}`;
     // 합류 전인 사람의 변수는 통째로 숨긴다 — 보조 요청에 이름이 새지 않게
@@ -740,7 +742,7 @@ function buildSchema(people, pics) {
   S.scenario = STORY.scenario;
   S.bonds = BOND.bonds; S.gazette = PAPER.gazette;
   S.stream = LIVE.stream; S.achievements = FEATS.achievements;
-  S.papers = buildPapers({ people, goods: GOODS, book: BOOK, incomes: IN, outgoes: OUT, buyers: BUYERS, icons: GOOD_ICON, none: NONE, more: [CRAFT.paper, ...BIRTH.papers, YE.paper, FOLK.paper, ...DUN.papers, DATE.paper, VOYAGE.paper, VOW.paper, PLANET.paper, ...DAYS.papers] });   // 🧾 결과 종이 — papers.js
+  S.papers = buildPapers({ people, goods: GOODS, book: BOOK, incomes: IN, outgoes: OUT, buyers: BUYERS, icons: GOOD_ICON, none: NONE, more: [CRAFT.paper, ...BIRTH.papers, YE.paper, FOLK.paper, ...DUN.papers, DATE.paper, ...VOYAGE.papers, VOW.paper, PLANET.paper, ...DAYS.papers] });   // 🧾 결과 종이 — papers.js
 
   // ═══ 🏭 공장 패널 ═══ 자리표시자는 식 값 그대로 들어간다(변수 format 안 탐) — 단위를 여기 쓴다
   // 💡 화면은 엔진의 전광판 조각으로 짠다 (v1.36.0, core/tablet.js): sct-bds > sct-bd(판) · sct-tr(표) · sct-stat(이름 + 숫자) · sct-gauge(눈금).
@@ -1050,7 +1052,7 @@ function buildSchema(people, pics) {
       '시세: {price_when} {market}{wx_price}{rumor_say} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}',
       DAYS.line,
       '밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}', VISIT.line,
-      '{news != "" ? "소식: " + news : ""}', ...LIVE.lines, PLANET.line,
+      '{news != "" ? "소식: " + news : ""}', ...LIVE.lines, PLANET.line, VOYAGE.line,
     ].join('\n'),
     systemGuide: [
       '[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 신파는 뺀다. 가까운 사이는 [사이]에 적힌 만큼만, 과장 없이.',
@@ -1086,7 +1088,7 @@ function buildSchema(people, pics) {
     statusPct: 52, buttonsPct: 10,   // 상태창은 내용만큼만 서고 여기까지 자란다 — 1920×950에서 탭 한 장이 스크롤 없이
     actions: ['pair_go', 'sleep'], css: SKIN.VN, names: Object.fromEntries(people.map((p) => [p.key, p.name])),
     bg: {
-      pattern: 'bg.{place}.{time}.{weather}', placeVar: 'location', places: { ...LOCATION_BG, ...Object.fromEntries(TOWN.LIST.map((p) => [p.name, TOWN.bgWord(p)])), ...STAR_BG },
+      pattern: 'bg.{place}.{time}.{weather}', placeVar: 'location', places: { ...LOCATION_BG, ...Object.fromEntries(TOWN.LIST.map((p) => [p.name, TOWN.bgWord(p)])), ...STAR_FEST },
       fallback: { time: ['day'], weather: ['clear'] },   // 마을 그림은 맑은 날부터 차례로 만드는 중 — 없으면 맑은 그림, 그것도 없으면 낮
       times: [
         { word: 'night', when: 'day_id == "eclipse" and hour >= 9 and hour < 17 and vy_on == ""' },   // 대일식 — 한낮이 밤이 된다

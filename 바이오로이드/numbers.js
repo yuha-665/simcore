@@ -219,7 +219,10 @@ module.exports = {
     } },
   // 행성 여행(voyage.js) — fare 한 사람 왕복(매니저까지 사람 수대로), until 이 시각 전에 나선다, arrive 닿는 시각, night 그곳의 밤, home 먼저 돌아온 시각. two 한 사람 · few 둘에서 upto명까지(여기까지는 그곳의 밤을 보낸다) · all 그보다 많이 데려갔을 때 간 사람의 그날 밤 기분과 친밀도, first 처음 가는 곳이면 기분 더
   // 여덟 식구가 다 같이 가면 4,500 ~ 63,000cr — 지점을 다 산 뒤에도 되풀이해 쓰는 데다. 오르는 것은 데이트보다 조금 크고 한 주에 한 번이라, 돈으로 마음을 다 채우지는 못한다
-  voyage: { until: 12, arrive: 13, night: 22, home: 19, two: { mood: 12, int: 6 }, few: { mood: 11, int: 4, upto: 3 }, all: { mood: 10, int: 2 }, first: 4, fare: { veldra: 500, ring: 1500, torva: 2000, linea: 3500, core: 7000 } },
+  voyage: { until: 12, arrive: 13, night: 22, home: 19, two: { mood: 12, int: 6 }, few: { mood: 11, int: 4, upto: 3 }, all: { mood: 10, int: 2 }, first: 4, fare: { veldra: 500, ring: 1500, torva: 2000, linea: 3500, core: 7000 },
+    // 행성 축제 — days 며칠 동안, soon 며칠 앞에 알리고 간판 자리를 내놓는다, mood 축제에 간 날 기분 더. sign 축제의 큰 간판 값, up 한 번 걸 때마다 그곳의 다음 값이 이만큼 곱절(상대도 값을 올린다), share 간판을 건 주 일요일 밤에 오르는 점유율(%p, 지점의 상한 안에서)
+    // 간판 다섯이면 115,000cr — 지점(392,000)을 다 산 뒤에도 해마다 남는 하나뿐인 큰 쓸 데다. 돈은 안 돌아온다
+    fest: { days: 14, soon: 7, mood: 4, sign: { veldra: 10000, ring: 15000, torva: 15000, linea: 25000, core: 50000 }, up: 1.25, share: 3 } },
   // 배양조 — 사람 → 배합 → 투입. nights 걸리는 밤(배양 · 재조정은 배양조 단계마다), need 재료 수, cold 전력이 이 아래인 밤은 안 센다(Lv1부터는 센다)
   // 배합마다 소질이 붙는 품목 — 그 품목의 숙련도가 skill.fast배로 쌓인다. 이름 셋은 처음부터 쓰던 것(하던 판이 이어진다)
   tank: {

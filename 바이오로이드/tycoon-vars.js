@@ -541,6 +541,11 @@ console.log('━━ 🎮 첫 화면 · 시작 · 게임 방법 ━━');
     const st = press(S, arrive(S), 'pick_hard_3'), home = screen(S, st), app = screen(S, st, 'begin'), after = screen(S, turn(quiet(), st).state), help = screen(S, fresh(S), 'help');
     return [home.includes('시작 설정') && home.includes('게임 방법') && app.includes('난이도 · 🔥 하드코어') && (app.match(/✓ 고름/g) || []).length === 4 && screen(S, fresh(S)).indexOf('시작 설정') < 0 && help.includes('빚') && help.includes('5월 6일') && !/undefined|NaN|[{}]/.test(app + help + home), J([(app.match(/✓ 고름/g) || []).length, after.includes('시작 설정')]) + help.slice(0, 160)];
   });
+  check('태블릿 — 홈의 앱은 넓은 화면에서 한 줄에 다섯이고, 다 열린 판에서도 다섯 줄 안이다(넘기면 홈에 스크롤이 생긴다 — skin.js의 HOME_COLS · HOME_ROWS)', () => {
+    const { HOME_COLS, HOME_ROWS } = require('./skin'), home = S.party.tabs.filter((t) => !t.under), play = home.filter((t) => t.when !== 'prep');   // 시작 설정은 시작하면 사라진다
+    const rule = S.party.css.includes(`@media (min-width:1200px){.sct .sct-apps{grid-template-columns:repeat(${HOME_COLS},minmax(0,1fr))}}`);
+    return [rule && home.length - play.length === 1 && play.length <= HOME_COLS * HOME_ROWS, `앱 ${play.length}개 · 자리 ${HOME_COLS * HOME_ROWS}칸`];
+  });
   check('식구가 다 모여도 — 한 주가 끝까지 돌고, 저마다 제 일을 하고, 톡방 · 시트의 말투 · 게임 방법 대사 · 첫인사가 사람마다 있다', () => {
     const Q6 = quiet(), in6 = Object.fromEntries(READY.flatMap((p) => [[p.id + '_in', true], [p.id + '_job', p.job], [p.id + '_cond', 90]]));
     const s = nights(Q6, fresh(Q6, { ...in6, feed: 200, credits: 5000, upg_store: 3 }), 7), did = READY.map((p) => GOODS_OF(s, p)), v = SC.require('messenger').appView(Q6, turn(Q6, s).state), talk = require('./talk'), G = require('./guide').PAGES;

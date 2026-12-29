@@ -17,11 +17,16 @@ const GEM = 'content:"";position:absolute;width:13px;height:13px;transform:rotat
 // 눌러서 켜 둔 단추 — 고른 칸의 램프와 같은 호박색 (유저 2026-12-24: 눌렀으면 색이 바뀌어 알려 줄 것)
 const ON = `background:#2b2413;border-color:${C.warn};color:${C.warn};box-shadow:0 0 12px rgba(255,217,138,.3)`;
 
+const HOME_COLS = 5, HOME_ROWS = 5;   // 태블릿 홈 — 넓은 화면에서 한 줄에 몇 개, 스크롤 없이 몇 줄 (크롬에서 잰 값. 아래 TABLET의 홈 줄)
+
 const TABLET = [
   `.sct{${DARK};--sct-case:${C.case};--sct-rim:${C.rim};--sct-case-ink:${C.caseInk};--sct-screen:${C.screen};--sct-bar:${C.bar};--sct-card:${C.card};--sct-line:${C.line};--sct-ink:${C.ink};--sct-dim:${C.dim};--sct-accent:${C.ice};--sct-btn:${C.blue};--sct-btn-ink:#fff;--sct-chip:#1d3874;--sct-tile:linear-gradient(160deg,#121212,#283445);--sct-ok:${C.ok};--sct-warn:${C.warn};--sct-bad:${C.bad};--sct-bad-card:${C.badCard}}`,
   `.sct::before{${GEM};left:50%;top:-6px;margin-left:-6px}`,
   `.sct::after{${GEM};left:50%;bottom:-6px;margin-left:-6px}`,
   `.sct-right.sct-led{color:${C.warn}}`, `.sct-hd h2.sct-led{color:${C.ice}}`,
+  // 홈의 앱 — 넓은 화면에서는 한 줄에 다섯(엔진 기본은 넷). 앱이 스물다섯이 되자 일곱 줄이 되어 홈을 굴려야 했다 (유저 2026-12-29).
+  //   다섯 줄까지가 1920×950에서 스크롤 없이 들어온다 — HOME_COLS × HOME_ROWS를 넘기면 자체 시험이 알린다. 1200px보다 좁으면 칸이 좁아 아래 글이 세 줄로 접히니 넷 그대로
+  `@media (min-width:1200px){.sct .sct-apps{grid-template-columns:repeat(${HOME_COLS},minmax(0,1fr))}}`,
   // 판 · 표 · 눈금은 엔진의 전광판 조각(core/tablet.js sct-bd …)을 쓴다. 여기는 이 봇만의 것
   '@media (max-width:640px){.sct .bt-price{--c:minmax(0,1.5fr) repeat(4,minmax(0,1fr))!important}}',
   // 🧬 배양조 — 점 하나가 하룻밤, 넘치는 점은 숨긴다
@@ -155,4 +160,4 @@ const VN = [
   `.sim-vn-askt>.sim-vn-aq{background:rgba(4,10,28,.45);box-shadow:none}`, `.sim-vn-aqi{background:${C.btn};border-color:${C.btnLine}}`, `.sim-vn-aqh b{color:${C.warn}}`,
 ].join('\n');
 
-module.exports = { C, TABLET, MAP, STATUS, VN };
+module.exports = { C, TABLET, MAP, STATUS, VN, HOME_COLS, HOME_ROWS };

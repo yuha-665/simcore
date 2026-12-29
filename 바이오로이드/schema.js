@@ -92,7 +92,7 @@ const tunes = (people, pictures, works) => {
     { name: 'bgm_start', when: `elapsed == 0 and ${day}` },   // 인수하는 날 — 프롤로그와 게임 방법. 일요일이라 그냥 두면 장터 곡이 나온다
     { name: 'bgm_town', when: `day_kind == "festival" and ${day}` }, { name: 'bgm_trip', when: `day_kind == "holiday" and ${day}` },   // 축제와 휴일의 낮
     ...STARS.map((p) => ({ name: p.fest.tune, when: `vy_on == ${JSON.stringify(p.name)} and ${p.shown}` })),   // 행성 축제 — 축제 그림이 걸려 있는 동안
-    { name: 'bgm_trip', when: `${far} and hour >= 5 and hour < 20` }, { name: 'bgm_night', when: far },   // 다른 행성 — 밀브룩의 날씨와 상관없다
+    ...STARS.map((p) => ({ name: p.tune, when: `vy_on == ${JSON.stringify(p.name)} and hour >= 5 and hour < 20` })), { name: 'bgm_night', when: far },   // 다른 행성 — 낮과 저녁은 그곳의 곡, 밤은 밤 곡. 밀브룩의 날씨와 상관없다
     { name: 'bgm_rain', when: 'weather == "비"' },
     { name: 'bgm_night2', when: `not (${day}) and (hour < 5 ? elapsed + 1 : elapsed) % 2 == 1` },
     { name: 'bgm_night', when: `not (${day})` },

@@ -42365,7 +42365,7 @@
     "context": "[지금] {date}({weekday}) {tod} · 날씨 {sky_name} {temp}°C · 매니저는 {location}에 있다",
     "people": {
       "아즈키": {
-        "voice": "차분하고 성실하다. 공장 일과 장부를 꼼꼼히 챙기고 매니저에게 존댓말을 쓴다. 바깥세상(밀브룩, 통신판매 카탈로그)에 호기심이 많다.",
+        "voice": "Clear, breathy mid-tone; polite respectful baseline softening into cozy older-sister warmth when close; refers to herself in the third person as \"AZKi\" mixed naturally with gentle direct address (\"Manager\"); never raises her voice drops into sweeter, quieter cadences when cornering someone, teasing, or slipping in deadpan puns",
         "now": "오늘 {a_now} · 컨디션 {a_cond} · 기분 {a_mood} · 포만 {a_sat} (모두 100 만점) · 오늘 식탁 {dish_today}",
         "status": "{a_now} · 컨디션 {a_cond} · 기분 {a_mood}",
         "away": {
@@ -42395,7 +42395,7 @@
         ]
       },
       "아쿠아": {
-        "voice": "Loud, theatrical, self-important cadence swinging instantly into whiny pleading or teary apologies; openly demands praise, pampering, and booze over cash; blunt and incapable of lying; softens into disarmingly gentle, carefree comfort when someone is worn down by debt or work",
+        "voice": "Uses informal language, Loud, theatrical, self-important cadence swinging instantly into whiny pleading or teary apologies; openly demands praise, pampering, and booze over cash; blunt and incapable of lying; softens into disarmingly gentle, carefree comfort when someone is worn down by debt or work",
         "now": "오늘 {c_now} · 컨디션 {c_cond} · 기분 {c_mood} · 포만 {c_sat} (모두 100 만점) · 오늘 식탁 {dish_today}",
         "status": "{c_now} · 컨디션 {c_cond} · 기분 {c_mood}",
         "away": {

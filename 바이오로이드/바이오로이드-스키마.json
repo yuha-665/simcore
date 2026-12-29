@@ -54022,28 +54022,44 @@
         "when": "day_kind == \"holiday\" and hour >= 5 and hour < 17"
       },
       {
-        "name": "bgm_town",
+        "name": "bgm_fest",
         "when": "vy_on == \"벨드라 전역\" and (vy_fest and hour >= 5 and hour < 20)"
       },
       {
-        "name": "bgm_night",
+        "name": "bgm_fest_calm",
         "when": "vy_on == \"고리 정거장\" and (vy_fest)"
       },
       {
-        "name": "bgm_town",
+        "name": "bgm_fest",
         "when": "vy_on == \"토르바 광산 위성\" and (vy_fest)"
       },
       {
-        "name": "bgm_trip",
+        "name": "bgm_fest_calm",
         "when": "vy_on == \"휴양 행성 리네아\" and (vy_fest)"
       },
       {
-        "name": "bgm_town",
+        "name": "bgm_fest",
         "when": "vy_on == \"코어 월드\" and (vy_fest and hour >= 5 and hour < 20)"
       },
       {
-        "name": "bgm_trip",
-        "when": "vy_on != \"\" and hour >= 5 and hour < 20"
+        "name": "bgm_veldra",
+        "when": "vy_on == \"벨드라 전역\" and hour >= 5 and hour < 20"
+      },
+      {
+        "name": "bgm_ring",
+        "when": "vy_on == \"고리 정거장\" and hour >= 5 and hour < 20"
+      },
+      {
+        "name": "bgm_torva",
+        "when": "vy_on == \"토르바 광산 위성\" and hour >= 5 and hour < 20"
+      },
+      {
+        "name": "bgm_linea",
+        "when": "vy_on == \"휴양 행성 리네아\" and hour >= 5 and hour < 20"
+      },
+      {
+        "name": "bgm_core",
+        "when": "vy_on == \"코어 월드\" and hour >= 5 and hour < 20"
       },
       {
         "name": "bgm_night",

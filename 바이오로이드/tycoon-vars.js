@@ -2084,10 +2084,10 @@ console.log('━━ 🚀 행성 여행 ━━');
     const on = st.zones.filter((z) => z.open).map((z) => z.label), g = [door(shut), shut.strip.map((s) => s.label), door(open), on, st.bg, !!st.veiled, here.sheet, here.here?.name, here.strip.map((s) => s.label)];
     return [J(g) === J([[], ['정제소', '밀브룩'], ['다른 행성'], [VD.at, RG.at, TV.at], 'map_planets', false, 'planets', VD.at, ['정제소', '밀브룩', '행성']]) && S.map.sheets[1].zones.every((z) => z.x >= 0 && z.y >= 0 && z.x + z.w <= 100 && z.y + z.h <= 92), J(g)];
   });
-  check('여행지의 그림 — 낮과 저녁은 낮 그림, 밤은 밤 그림. 밀브룩에 비가 와도 그대로고, 곡도 밀브룩의 날씨를 안 따른다', () => {
+  check('여행지의 그림 — 낮과 저녁은 낮 그림, 밤은 밤 그림. 밀브룩에 비가 와도 그대로고, 곡도 밀브룩의 날씨를 안 따른다(낮과 저녁은 그곳의 곡, 밤은 밤 곡)', () => {
     const cfg = vn.vnConfig(S), names = assetsMod.assetNameSet([...BG_NAMES, ...STAR_NAMES]), bg = (st) => vn.pickBg(vn.bgCandidates(cfg.bg.pattern, vn.stateScene(S, cfg, st, { makeLookup: engine.makeLookup, mapView }).words, cfg.bg.fallback), names), bad = [];
-    for (const p of P) for (const weather of ['맑음', '비', '눈', '흐림']) for (const [h, w] of [[13, 'day'], [18, 'day'], [22, 'night']]) { const s = later(withVars(fresh(S), { ...OPEN, location: p.at, vy_on: p.name, vy_day: p.name, vy_with: A.name, weather }), (h - 7) * 60), got = bg(s), tune = cfg.bgm.filter((x) => !x.packs?.length).find((x) => !x.when || evaluate(x.when, engine.makeLookup(S, s.vars), null))?.name; if (got !== `bg.${p.w}.${w}.clear` || tune !== (h < 20 ? 'bgm_trip' : 'bgm_night')) bad.push([p.at, weather, h, got, tune]); }
-    return [!bad.length && STAR_NAMES.length === 15, J(bad.slice(0, 3))];
+    for (const p of P) for (const weather of ['맑음', '비', '눈', '흐림']) for (const [h, w] of [[13, 'day'], [18, 'day'], [22, 'night']]) { const s = later(withVars(fresh(S), { ...OPEN, location: p.at, vy_on: p.name, vy_day: p.name, vy_with: A.name, weather }), (h - 7) * 60), got = bg(s), tune = cfg.bgm.filter((x) => !x.packs?.length).find((x) => !x.when || evaluate(x.when, engine.makeLookup(S, s.vars), null))?.name; if (got !== `bg.${p.w}.${w}.clear` || tune !== (h < 20 ? p.tune : 'bgm_night')) bad.push([p.at, weather, h, got, tune]); }
+    return [!bad.length && STAR_NAMES.length === 15 && new Set(P.map((p) => p.tune)).size === P.length && P.every((p) => /^bgm_[a-z]+$/.test(p.tune) && ['bgm_fest', 'bgm_fest_calm'].includes(p.fest.tune)), J(bad.slice(0, 3)) + P.map((p) => `${p.tune}/${p.fest.tune}`).join(' ')];
   });
 
   console.log('━━ 🏮 행성 축제와 간판 ━━');
@@ -2495,7 +2495,7 @@ console.log('━━ 🎵 배경음악 ━━');
   });
   check('배경음악 — 곡마다 카드에 넣을 mp3가 있고, 조각으로 읽힌다', () => {
     const names = [...new Set(cfg.bgm.map((r) => r.name))], bad = names.filter((n) => { const f = __P('소리', '배경음악', `${n}.mp3`); return !fs.existsSync(f) || !((B.parse(new Uint8Array(fs.readFileSync(f)))?.n || 0) > 1700); });
-    return [names.length === 13 && !bad.length, `${names.length}곡 · 문제 ${bad.join(' ') || '없음'}`];
+    return [names.length === 20 && !bad.length, `${names.length}곡 · 문제 ${bad.join(' ') || '없음'}`];
   });
 }
 

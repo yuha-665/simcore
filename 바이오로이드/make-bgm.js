@@ -21,6 +21,14 @@ const TRACKS = [   // 유저가 고른 것 (2026-12-24)
   ['bgm_night2', 'Nocturnal Bloom', '저녁과 밤', '1 서양 판타지/플레이 - 필드 BGM/마을 - 시골/Nocturnal_Bloom_loop.ogg'],
   ['bgm_trip', 'Breeze4', '나들이', '1 서양 판타지/플레이 - 필드 BGM/자연 - 평야/Breeze4_loop.ogg'],
   ['bgm_hard', 'Entangle', '힘든 날', '1 서양 판타지/스토리 - 이벤트 BGM/감성적임 - 슬픔, 진지함/Entangle_loop.ogg'],
+  // 행성과 축제 — 유저가 고른 것 (2026-12-29, 시안/배경음악-행성-고르기.html). 다섯 행성의 낮과 저녁, 들뜬 축제(벨드라 · 토르바 · 코어 월드), 고요한 축제(정거장 · 리네아)
+  ['bgm_veldra', 'Harvest2', '벨드라의 낮', '1 서양 판타지/플레이 - 필드 BGM/마을 - 시골/Harvest2_loop.ogg'],
+  ['bgm_ring', 'Whisper', '정거장의 낮', '1 서양 판타지/플레이 - 필드 BGM/공간 - 신비함/Whisper_loop.ogg'],
+  ['bgm_torva', 'Alleyway', '토르바의 낮', '1 서양 판타지/스토리 - 이벤트 BGM/감성적임 - 진지함, 후련함/Alleyway_loop.ogg'],
+  ['bgm_linea', 'Beach2', '리네아의 낮', '2 현대/플레이 - 필드 BGM/자연 - 바다/Beach2_loop.ogg'],
+  ['bgm_core', 'Pop Motivation', '코어 월드의 낮', '2 현대/플레이 - 필드 BGM/도시 - 번화가/Pop_Motivation.ogg', [0.2, 167.9]],   // 되풀이용이 아니다 — Daybreak처럼 앞뒤의 빈 소리만 잘랐다(소리는 0.28초에 시작해 167.4초에 잦아든다)
+  ['bgm_fest', 'Zephyr Fields', '들뜬 축제', '1 서양 판타지/스토리 - 이벤트 BGM/감성적임 - 밝음, 축제/Zephyr_Fields_loop.ogg'],
+  ['bgm_fest_calm', 'Gentle Theme2 (MusicBox)', '고요한 축제', '1 서양 판타지/스토리 - 이벤트 BGM/감성적임 - 그리움, 따뜻함/Gentle Theme2_MusicBox_loop.ogg'],
 ];
 if (!FF || !fs.existsSync(FF)) { console.log('FFMPEG에 ffmpeg.exe 경로를 적어 주세요'); process.exit(1); }
 const run = (args, input) => execFileSync(FF, ['-v', 'error', ...args], { input, maxBuffer: 1 << 30 });

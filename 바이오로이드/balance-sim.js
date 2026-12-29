@@ -303,9 +303,9 @@ function play(seed, opt) {
 
 /**
  * 🪐 완납한 뒤의 행성 시장(planet.js) — play가 남긴 주마다의 판매와 소지금에 지점 · 판촉 · 보너스를 얹는다. c = 완납한 주의 자리, n = 식구 수.
- * style: promo(판촉), travel(축제마다 다 같이 · 틈틈이 둘이서), sign(축제 간판까지). 여행과 간판은 아직 봇에 없다 — 다음 차례(설계 §5 · §6)의 값으로 미리 재 본다. 지점은 앞의 지역부터, 상한에 닿으면 올린다.
+ * style: promo(판촉), travel(축제마다 다 같이 · 틈틈이 둘이서), sign(축제 간판까지). 여행의 뱃삯은 numbers.js의 voyage 그대로고, 축제와 간판은 아직 봇에 없어 설계 §6의 값으로 미리 재 본다. 지점은 앞의 지역부터, 상한에 닿으면 올린다.
  */
-const NEXT = { fare: [500, 1500, 2000, 3500, 7000], sign: [10000, 15000, 15000, 25000, 50000], up: 1.25, fest: [[9, 0], [14, 1], [20, 3], [34, 4], [46, 2]] };   // fest [3월 말부터 센 주, 지역]
+const NEXT = { fare: Object.values(T.voyage.fare), sign: [10000, 15000, 15000, 25000, 50000], up: 1.25, fest: [[9, 0], [14, 1], [20, 3], [34, 4], [46, 2]] };   // fest [3월 말부터 센 주, 지역]
 function planet(log, c, n, style, seed) {
   const P = T.planet, L = require('./planet').REGIONS, R = rng(seed), sh = L.map(() => 0), lv = L.map(() => 0), seals = L.map(() => 0), spent = { branch: 0, promo: 0, trip: 0, sign: 0 }, seen = new Set(), at = {}, r = { first: 999, done: 999, tour: 999 };
   let cash = log[c].cash, low = Infinity; const pay = (k, x) => { cash -= x; spent[k] += x; }, open = (i) => i === 0 || sh[i - 1] >= P.open, goal = (i) => Math.floor(sh[i] / P.step);

@@ -61,7 +61,7 @@ function buildTown({ people, int, Q1, SUN, goods, larder, crops, items, trips })
   const packed = X.peddler.snack.items.map((n) => items.find((i) => i.name === n));
   if (packed.some((x) => !x)) throw new Error('봇짐장수의 간식이 통신판매에 없다');
   // 사람이 오가는 일이다 — 길이 막힌 날, 방송 중, 데이트를 나온 날, 밤에 누가 찾아온 때에는 안 온다
-  const free = 'not snow_shut and not cast_on and not in_town and date_day == "" and night_on == ""';
+  const free = 'not snow_shut and not cast_on and not away and date_day == "" and night_on == ""';
   const ev = (id, body) => ({ id, weight: X[id].weight, cooldown: X[id].rest, ...body, when: body.when ? `(${body.when}) and ${free}` : free, effects: [...(body.effects || []), set('town_n', 'town_n + 1')], ...(body.choices ? { timeout: TIMEOUT } : {}) });
 
   const table = [

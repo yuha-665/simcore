@@ -57,7 +57,7 @@ function buildStory({ int, enm, Q1, more = [] }) {
     ],
     derived: [
       // 평일 낮의 보통 날 — 명절 · 축제 · 데이트 · 방송 · 외출 · 폭설 · 둘만의 장면과 안 겹친다
-      { id: 'story_calm', label: '이야기가 열릴 만한 때', expr: 'dow != 0 and day_id == "" and hour >= 7 and hour < 18 and not cast_on and not in_town and not snow_shut and date_day == "" and night_on == "" and pair_on == "" and bond_ask == "" and party_on == ""' },
+      { id: 'story_calm', label: '이야기가 열릴 만한 때', expr: 'dow != 0 and day_id == "" and hour >= 7 and hour < 18 and not cast_on and not away and not snow_shut and date_day == "" and night_on == "" and pair_on == "" and bond_ask == "" and party_on == ""' },
       { id: 'story_told', label: '브램이 털어놓음', expr: 'scn_act != "heir" and scn_act != "key" and scn_act != "tab"' },   // 술 한 병부터 뒤로는 쭉
     ],
     scenario: {

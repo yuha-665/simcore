@@ -24,7 +24,7 @@ function buildBirth({ people, int, Q1 }) {
     { id: 'party_star', label: '오늘의 주인공', expr: join(people.map((p) => [`${p.id}_bday`, Q(p.name)])) },
     { id: 'party_due', label: '열 파티가 있음', expr: 'party_star != "" and party_day != today_key' },
     { id: 'my_due', label: '내 생일 파티가 남음', expr: 'has(day_ids, "my_day") and my_seen != year' },
-    { id: 'party_at', label: '정제소에 있음', expr: 'not in_town and not cast_on and date_on == "" and location != "진입로"' },
+    { id: 'party_at', label: '정제소에 있음', expr: 'not away and not cast_on and date_on == "" and location != "진입로"' },
     { id: 'cake_soon', label: '이레 안에 축하할 식구', expr: join(people.map((p) => [`has(day_soon, ${Q(birth(p))}) or has(day_soon, ${Q(hundred(p))})`, Q(p.name)])) },
   ];
   const star = (p) => `(${p.id}_in and has(party_on, ${Q(p.name)}))`, add = (v, n) => `clamp(${v} + ${n}, 0, 100)`;

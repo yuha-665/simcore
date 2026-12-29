@@ -121,13 +121,13 @@ function buildLive(people, { int, Q1 }) {
     lines: [`{subs > 0 or promo_who != "" ? "정제소 방송: 구독자 " + subs + "명" + (cast_new > 0 ? "(어제 +" + cast_new + ")" : "") + (promo_who != "" ? " · 홍보 담당 " + promo_who + " — 낮에는 정제소를 알리는 짧은 영상을 찍고 저녁이면 휴게실에서 방송을 켠다" : "") : ""}`, '{free_who != "" ? "오늘 " + free_who + "의 자유 방송 — " + (free_show == "ASMR" ? "밤 10시에 " : "저녁 7시에 ") + free_show + " 방송. 매니저가 시킨 것이 아니라 스스로 켜기로 했다" : ""}', '{cast_got > 0 ? "지난밤 정산: 방송 후원 " + cast_got + "cr이 들어왔다" : ""}', '{cast_goal > 0 ? "휴게실에 시청자들이 보내 준 것: " + cast_items : ""}'],
     actions: [
       {
-        id: 'cast_go', label: '📡 방송 보러 가기', mode: 'oneshot', instant: true, when: `not cast_on and cast_shy == "" and (${can})`,
+        id: 'cast_go', label: '📡 방송 보러 가기', mode: 'oneshot', instant: true, when: `not cast_on and vy_on == "" and cast_shy == "" and (${can})`,
         inject: `[방송] {cast_at >= 22 ? "밤" : "저녁"}, {location}의 벽 단말로 정제소 생방송을 켰다 — 누가 나오고 무슨 방송인지는 [생방송 중]에 적힌 대로다. 카메라를 켜고 인사하는 장면부터 쓴다. {${byShow((s) => s.open, '')}}`,
         effects: START,
       },
       {
         // 오늘 스스로 켜겠다고 한 사람의 방송 — 누르면 고르는 칸이 그 사람 것으로 바뀐다
-        id: 'cast_free', label: '📡 스스로 켠 방송 보러 가기', mode: 'oneshot', instant: true, when: 'not cast_on and free_ok',
+        id: 'cast_free', label: '📡 스스로 켠 방송 보러 가기', mode: 'oneshot', instant: true, when: 'not cast_on and vy_on == "" and free_ok',
         inject: `[방송] {cast_at >= 22 ? "밤" : "저녁"}, {location}의 벽 단말로 정제소 생방송이 켜졌다 — 오늘은 {cast_who:이/가} 제가 하고 싶어서 스스로 켠 방송이다. 무슨 방송인지는 [생방송 중]에 적힌 대로다. 매니저는 보러 온 사람이다. 카메라를 켜고 인사하는 장면부터 쓴다. {${byShow((s) => s.open, '')}}`,
         effects: [{ set: 'cast_show', expr: 'free_show' }, { set: 'cast_who', expr: 'free_who' }, { set: 'cast_with', expr: Q(SOLO) }, ...START],
       },
@@ -143,7 +143,7 @@ function buildLive(people, { int, Q1 }) {
       actions: ['cast_free', 'cast_go', 'cast_end'],
       actionInfo: {
         cast_free: { ...info('🎬 {free_who} · {free_show}', '{free_who:이/가} 스스로 켜는 방송이다. {free_show == "ASMR" ? "밤 10시 숙소" : "저녁 7시 휴게실"}에서 한다. 안 가도 저 혼자 잘 마친다', '보러 가기'), showWhen: 'free_ok and not cast_on' },
-        cast_go: { ...info('오늘 방송', `{cast_shy != "" ? cast_shy + "의 기분이 ${NEED}은 되어야 내켜 한다. " : ""}{hour >= 5 and hour < cast_at ? (cast_at >= 22 ? "밤 " : "저녁 ") + (cast_at - 12) + "시로 넘어가 " : ""}{${byShow((s) => s.place, '휴게실')}}에서 켠다. {${tonight}"켜서 보면 반응에 따라 구독자가 하루 ${C.fun * 3}명까지 더 는다. 안 봐도 손해는 없다"}${sayHard((h) => (h.live < 1 ? '. 후원은 통신망이 절반을 떼고 들어온다' : ''))}`, '방송 보러 가기'), showWhen: 'not cast_on' },
+        cast_go: { ...info('오늘 방송', `{vy_on != "" ? "여행 중이다. 정제소로 돌아가야 켤 수 있다. " : ""}{cast_shy != "" ? cast_shy + "의 기분이 ${NEED}은 되어야 내켜 한다. " : ""}{hour >= 5 and hour < cast_at ? (cast_at >= 22 ? "밤 " : "저녁 ") + (cast_at - 12) + "시로 넘어가 " : ""}{${byShow((s) => s.place, '휴게실')}}에서 켠다. {${tonight}"켜서 보면 반응에 따라 구독자가 하루 ${C.fun * 3}명까지 더 는다. 안 봐도 손해는 없다"}${sayHard((h) => (h.live < 1 ? '. 후원은 통신망이 절반을 떼고 들어온다' : ''))}`, '방송 보러 가기'), showWhen: 'not cast_on' },
         cast_end: { ...info('방송 중', `{${tonight}"끝내면 다음 장면부터 보통 화면으로 돌아온다"}`, '방송 끝내기'), showWhen: 'cast_on' },
       },
     },

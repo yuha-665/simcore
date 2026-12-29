@@ -6,7 +6,7 @@
 // - 자리는 지금 있는 곳이다. 그 사람과 데이트하는 중에 건네면 그곳이 서약의 자리가 된다.
 // - 서약한 날 밤에는 그 사람이 방문을 두드린다 — date.js의 끼어들기를 그대로 쓴다(굴리는 대신 정해 둔다). 상애라 아침도 같이 맞는다.
 // - 사람마다의 글은 인물/<이름>.js의 vow. 안 적은 사람은 아래 PLAIN을 쓴다. 무슨 일이 있는지만 적는다 — 대사와 매니저의 반응은 적지 않는다.
-const T = require('./numbers'), TOWN = require('./village'), { LAST } = require('./bond');
+const T = require('./numbers'), TOWN = require('./village'), { LAST } = require('./bond'), { ALL } = require('./voyage');
 const V = T.vow, B = T.bond, Q = JSON.stringify, EMPTY = '비움', NAME = '서약';
 const batchim = (s) => (s.charCodeAt(s.length - 1) - 0xac00) % 28 > 0, wa = (s) => s + (batchim(s) ? '과' : '와'), iga = (s) => s + (batchim(s) ? '이' : '가'), eun = (s) => s + (batchim(s) ? '은' : '는');
 const RING = { v: 'ring', icon: '💍', name: '서약 반지', cost: V.ring, keep: V.keep, it: 'it_ring', way: 'way_ring' };
@@ -43,7 +43,7 @@ function buildVow({ people, int, Q1, SUN, places }) {
     { id: 'vow_why', label: '반지를 못 건네는 까닭', expr: [
       ['vow_on != ""', '"오늘은 이미 서약했다"'], [`vow_who == ${Q(EMPTY)}`, '"누구에게 건넬지 고른다"'], ['vow_block != ""', 'vow_block'],
       [`${RING.it} <= 0`, `(${RING.way} > 0 ? (snow_late ? "반지가 오는 중이다 — 눈에 막힌 길이 열리면 온다" : "반지가 오는 중이다 — 내일 아침에 온다") : "반지가 없다 — 먼저 서약 반지를 맞춘다")`],
-      ['cast_on', '"방송 중이다"'], ['bond_ask != ""', '"다음 입력은 " + bond_ask + "의 이야기다"'], ['date_on != "" and date_on != vow_who', '"다른 사람과 데이트 중이다"'],
+      ['cast_on', '"방송 중이다"'], ['bond_ask != ""', '"다음 입력은 " + bond_ask + "의 이야기다"'], ['date_on != "" and date_on != vow_who', '"다른 사람과 데이트 중이다"'], [`vy_on != "" and vy_with != ${Q(ALL)} and vy_with != vow_who`, '"다른 사람과 여행 중이다"'],
       ['night_on != "" and night_on != vow_who', '"방에 다른 사람이 와 있다"'], ['pair_on != "" and pair_on != vow_who', '"다른 사람과 일하는 중이다"'], ['party_pic != "" and location == "휴게실"', '"파티 중이다"'],
     ].reduceRight((rest, [when, say]) => `(${when} ? ${say} : ${rest})`, '""') },
   ];

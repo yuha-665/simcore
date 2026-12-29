@@ -50,6 +50,11 @@ const TABLET = [
   '.sct .pm-ring u{position:relative}.sct .pm-ring u::after{content:"";position:absolute;left:-12px;right:-12px;top:30px;height:12px;border:3px solid rgba(236,220,188,.8);border-radius:50%;transform:rotate(-14deg)}',
   '.sct .pm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}', '.sct .pm-lock{opacity:.55}.sct .pm-hide{display:none}',
   '.sct .pm-bar{display:flex;height:12px;margin:8px 0;border-radius:4px;overflow:hidden;background:#3a4a72}', `.sct .pm-bar .pm-us{background:#e0a93f}.sct .pm-bar .pm-co{background:#a04e6c}`,
+  // 🎫 여행 수첩 — 도장 다섯. 다녀온 곳만 도장이 찍힌다
+  '.sct .vy-book{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}', `.sct .vy-s{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border:1px dashed ${C.line};border-radius:12px;text-align:center}`,
+  '.sct .vy-s i{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;border:2px dashed #3a5590;font-style:normal;font-size:26px;filter:grayscale(1);opacity:.45}', `.sct .vy-s b{color:${C.ink};font-size:13.5px;line-height:1.3;word-break:keep-all}`, `.sct .vy-s small{color:${C.dim};line-height:1.35;word-break:keep-all}`,
+  `.sct .vy-on{border-style:solid;background:#0c1734}.sct .vy-on i{filter:none;opacity:1;border:3px double ${C.warn};box-shadow:0 0 14px rgba(255,217,138,.3);transform:rotate(-8deg)}.sct .vy-on small{color:${C.warn}}`, '.sct .vy-off{opacity:.55}',
+  '@media (max-width:640px){.sct .vy-book{grid-template-columns:minmax(0,1fr);gap:6px}.sct .vy-s{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto auto;gap:0 10px;align-items:center;padding:7px 10px;text-align:left}.sct .vy-s i{grid-row:1 / 3;width:40px;height:40px;font-size:19px}}',
   '@media (max-width:640px){.sct .pm{height:230px}.sct .pm-n{width:78px;transform:translate(-50%,-26px)}.sct .pm-n u{width:50px;height:50px}.sct .pm-n i{width:40px;height:40px}.sct .pm-n b{white-space:normal;font-size:11px;line-height:1.2}.sct .pm-ring u::after{left:-9px;right:-9px;top:20px;height:9px}}',
   '.sct .cs-hide{display:none}', '.sct .sct-view[data-sct-view="cast"] .sct-grid{order:2;margin-top:4px}',   // 방송 앱 — 방송 중에는 구독자 판을 접는다 · 보러 가는 단추를 고르는 칸(식구가 늘수록 길다) 위로
   '.sct .sk-off{display:none}',   // 숙련도 앱 — 아직 없는 식구의 판
@@ -107,7 +112,12 @@ const MAP = [
   `.scm-hereline{border-color:${C.line};background:#060d20}`,
   `.scm-rn:not(.scm-sel):not(.scm-off) i{background:#121212}`, `.scm-rn.scm-sel span{background:#121212;color:${C.btnInk}}`,   // 엔진 기본은 흰 점 · 흰 이름표
   `.scm-rgate{background:${C.blue};color:#fff}`,
-  `.scm-detail{border-color:#6c9bff}`, `.scm-dt-title{color:${C.warn}}`,
+  `.scm-detail{border-color:#6c9bff;background:rgba(6,13,34,.92);color:${C.ink}}`, `.scm-dt-title{color:${C.warn}}`,
+  // 여행 지도 — 구역 칸을 쓰는 장은 여기뿐이다. 행성을 두르는 고리와 그 아래의 이름표
+  '.scm-zone{padding:0;border:2px solid rgba(255,223,158,.55);border-radius:50%;background:none}', `.scm-zone:hover,.scm-zone:focus-visible{border-color:${C.warn};box-shadow:0 0 18px rgba(255,217,138,.45)}`, `.scm-zone.scm-sel{outline:none;border-color:${C.warn};box-shadow:0 0 0 2px ${C.warn},0 0 22px rgba(255,217,138,.5)}`,
+  `.scm-zone.scm-here{border-color:${C.ok};box-shadow:0 0 0 2px ${C.ok},0 0 22px rgba(143,220,210,.55)}`, '.scm-zone.scm-fog{border:2px dashed rgba(180,196,234,.4);background:rgba(5,10,28,.62)}',
+  `.scm-zone .scm-zl{left:50%;top:calc(100% + 5px);transform:translateX(-50%);max-width:none;overflow:visible;padding:2px 8px;border-radius:7px;background:rgba(6,13,34,.86);color:${C.ink};font-size:clamp(9.5px,1.2cqw,14px);line-height:1.35}`, '.scm-zone.scm-fog .scm-zl{top:50%;color:#b4c4ea;font-size:20px}', `.scm-zhere{display:block;margin:0;color:${C.ok}}`,
+  `.scm-exit{padding:4px 12px;border-color:#6c9bff;border-radius:8px;background:${C.blue};color:#fff;font-size:12.5px}`, '.scm-exit.scm-door{text-decoration:none}', `.scm-exit.scm-door:hover,.scm-exit.scm-door:focus-visible{background:#3f78ea}`,
   `.scm-dt-go{background:${C.blue};border-color:#6c9bff;color:#fff;padding:8px 16px;font-size:14px}`,
 ].join('\n');
 

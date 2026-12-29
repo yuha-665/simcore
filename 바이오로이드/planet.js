@@ -6,10 +6,12 @@
 // - 오늘 밤 얼마나 오를지(gp_)를 파생으로 한 번만 셈한다 — 화면의 미리보기와 밤의 정산이 같은 값을 쓴다.
 // - 한 번 채운 목표 아래로는 안 내려간다. 낮다고 받는 벌은 없다. 안 봐도 손해가 없다.
 // - 이름(지역 · 회사)은 REGIONS 한 곳. 아스테르 합성만 1부에서 왔다(story.js의 COMPANY). id는 변수 이름이라 바꾸지 않는다.
-// - 매니저는 아직 그곳에 못 간다 — 소식은 협동조합의 편지와 신문으로 온다. 여행은 다음 차례다(설계 §12).
+// - 소식은 협동조합의 편지와 신문으로 온다. 그곳에 직접 가는 것은 여행이다(voyage.js).
 const T = require('./numbers'), { COMPANY } = require('./story'), N = T.planet, Q = JSON.stringify;
 const HALF = 2, STEP = N.step * HALF, TOP = 3, NONE = '없음';
 const batchim = (s) => (s.charCodeAt(s.length - 1) - 0xac00) % 28 > 0, iga = (s) => s + (batchim(s) ? '이' : '가'), eun = (s) => s + (batchim(s) ? '은' : '는'), eul = (s) => s + (batchim(s) ? '을' : '를'), won = (n) => n.toLocaleString('en-US');
+/** 세 자리마다 쉼표 — 식을 받아 글을 내는 식으로 */
+const won3 = (x) => `((${x}) >= 1000 ? floor((${x}) / 1000) + "," + ((${x}) % 1000 < 10 ? "00" : ((${x}) % 1000 < 100 ? "0" : "")) + (${x}) % 1000 : "" + (${x}))`;
 
 // rest 우리도 경쟁 회사도 아닌 몫(%, 화면에만), at 별 지도의 자리(%) — 그림-주문-행성.md의 ①과 같은 자리, who 회사 한 줄, spots 지점 1 · 2 · 3단계의 모습
 const REGIONS = [
@@ -50,7 +52,7 @@ const sold = (v, cr) => ({ set: `sw_${v}`, expr: `sw_${v} + ${cr}` });
 function buildPlanet({ int, enm, Q1, SUN, goods, icons, lit }) {
   const { led, board, boards, cols } = lit, R = REGIONS, text = (id, label) => ({ id, label, type: 'text', init: '', maxLength: 80, ...Q1 }), bool = (id, label) => ({ id, label, type: 'bool', init: false, ...Q1 });
   const byLevel = (list, x) => list.slice(1).reduceRight((rest, v, i) => `(${x} == ${i + 1} ? ${v} : ${rest})`, String(list[0])), at = (x, f, other) => R.reduceRight((rest, r) => `(${x} == ${Q(r.name)} ? ${f(r)} : ${rest})`, String(other));
-  const half = (x) => `(floor((${x}) / ${HALF}) + ((${x}) % ${HALF} == 1 ? ".5" : ""))`, won3 = (x) => `((${x}) >= 1000 ? floor((${x}) / 1000) + "," + ((${x}) % 1000 < 10 ? "00" : ((${x}) % 1000 < 100 ? "0" : "")) + (${x}) % 1000 : "" + (${x}))`;
+  const half = (x) => `(floor((${x}) / ${HALF}) + ((${x}) % ${HALF} == 1 ? ".5" : ""))`;
   const wants = (r) => `(${r.goods.map((j) => `sw_${goods[j].v}`).join(' + ')})`, room = (r) => `(${r.br} * ${STEP} - ${r.sh})`, floorOf = (r) => `floor(${r.sh} / ${STEP}) * ${STEP}`, focused = (r) => `pl_focus == ${Q(r.name)}`;
   const names = (f, sep = ' · ') => R.map((r, i) => `(${f(r)} ? ${i ? `(${R.slice(0, i).map(f).join(' or ')} ? ${Q(sep)} : "") + ` : ''}${Q(r.name)} : "")`).join(' + ');
   const P = Object.entries(N.promo), promo = (i) => P.slice(1).reduceRight((rest, [k, x]) => `(pl_promo == ${Q(k)} ? ${x[i] * (i ? HALF : 1)} : ${rest})`, '0');
@@ -141,10 +143,10 @@ function buildPlanet({ int, enm, Q1, SUN, goods, icons, lit }) {
     // 신문이 아는 것 — 공개된 일만(paper.js)
     facts: [`{pl_hit != "" ? "섹터 7 정제소의 물건이 " + pl_hit + "에서 부쩍 잘 팔린다는 소식이 왔다 — 마을의 자랑거리다" : ""}`, `{${at('rv_at', (r) => Q(`${r.name}에서 ${iga(r.rival)} 값을 크게 내려, 섹터 7 정제소의 물건이 조금 덜 나갔다`), '""')}}`],
     line: `{pl_on ? "행성 시장(점유율): " + ${R.map((r, i) => `(${r.on} ? ${Q(`${i ? ' · ' : ''}${r.name} `)} + ${half(r.sh)} + "%" + (${r.br} == 0 ? "(지점 없음)" : "") : "")`).join(' + ')} + " · 힘 싣는 곳 " + pl_focus : ""}`,
-    directives: [{ id: 'planet_market', when: 'pl_on', text: `[행성 시장] 정제소 물건은 협동조합을 거쳐 다른 지역에도 나간다. 지역마다 버티고 있는 회사가 있다 — ${R.map((r) => `${r.name}: ${r.rival}`).join(', ')}. 회사는 장사 상대일 뿐 악당이 아니다. 매니저와 식구들은 아직 그곳에 가 본 적이 없고, 소식은 편지 · 신문 · 메신저로만 온다. 점유율과 지점은 현황의 숫자대로만 말하고, 평소의 하루가 먼저다.` }],
+    directives: [{ id: 'planet_market', when: 'pl_on', text: `[행성 시장] 정제소 물건은 협동조합을 거쳐 다른 지역에도 나간다. 지역마다 버티고 있는 회사가 있다 — ${R.map((r) => `${r.name}: ${r.rival}`).join(', ')}. 회사는 장사 상대일 뿐 악당이 아니다. {vy_been != "" ? "매니저가 직접 가 본 곳: " + vy_been + ". 나머지는 아직 가 본 적이 없다." : "매니저와 식구들은 아직 그곳에 가 본 적이 없다."} 소식은 편지 · 신문 · 메신저로 온다. 그곳에 가는 것은 유저가 여행을 걸었을 때뿐이니 이야기에서 저절로 떠나지 않는다. 점유율과 지점은 현황의 숫자대로만 말하고, 평소의 하루가 먼저다.` }],
     paper: { id: 'planet_deal', look: 'cert', when: 'scn_act == "noauction" and scn_turns >= 1', title: '납품 계약서', sub: '코어 월드 · {year}년 {month}월 {dom}일', text: `${COMPANY}의 식당과 매점에`, amount: '꿀 · 우유', more: '섹터 7 바이오 정제소가 물건을 댄다. 값은 정제소가 정한다.', sign: `${COMPANY} 구매부`, seal: '계약', stamp: [{ text: '체결' }] },
     feats: { most: `max(${R.map((r) => r.sh).join(', ')}) / ${HALF}`, opened: R.map((r) => `(${r.sh} >= ${STEP} ? 1 : 0)`).join(' + '), core: `${LAST.sh} / ${HALF}` },
   };
 }
 
-module.exports = { buildPlanet, sold, REGIONS, ACTS, HALF, STEP, TOP };
+module.exports = { buildPlanet, sold, won3, REGIONS, ACTS, HALF, STEP, TOP };

@@ -5,7 +5,7 @@
 // - 데이트(date.js)와 같은 틀이다: 태블릿에서 걸고 → 다음 입력에 그 자리로 간다. 다른 데로 옮기거나 하루를 마치면 끝난다. 하루 한 사람.
 // - 덤은 조금 — 그날 밤 그 사람의 상급 확률, 농장이면 사료. 안 해도 손해는 없다. 양과 등급은 밤에 시스템이 정한다.
 // - 누구와를 '아무나'로 두면 이야기한 지 가장 오래된 사람이다(folk.js의 lone).
-const T = require('./numbers'), P = T.together, Q = JSON.stringify;
+const T = require('./numbers'), { gone } = require('./voyage'), P = T.together, Q = JSON.stringify;
 const ANY = '아무나', FARM = '농장', PROMO = '홍보', REST = '휴식', PLACE = { [FARM]: '밭', [PROMO]: '휴게실' }, ROOM = '생산실';
 const wa = (s) => s + ((s.charCodeAt(s.length - 1) - 0xac00) % 28 > 0 ? '과' : '와');
 
@@ -24,7 +24,7 @@ const TALES = {
 function buildWork({ people, int, Q1, SUN }) {
   const bool = (id, label) => ({ id, label, type: 'bool', init: false, ...Q1 }), text = (id, label) => ({ id, label, type: 'text', init: '', ...Q1 }), set = (id, expr) => ({ set: id, expr: String(expr) });
   const who = (x, f, other = '""') => people.reduceRight((rest, p) => `(${x} == ${Q(p.name)} ? ${f(p)} : ${rest})`, other);
-  const able = (p) => `(${p.id}_in and ${p.id}_down == 0 and not ${p.id}_tank and not holiday and not fest and today_${p.id} != "" and today_${p.id} != ${Q(REST)})`;
+  const able = (p) => `(${p.id}_in and ${p.id}_down == 0 and not ${p.id}_tank and not holiday and not fest and not ${gone(p)} and today_${p.id} != "" and today_${p.id} != ${Q(REST)})`;
   const byJob = (x, f) => { const l = Object.keys(TALES); return l.slice(0, -1).reduceRight((rest, j) => `(${x} == ${Q(j)} ? ${f(j)} : ${rest})`, f(l.at(-1))); };
 
   const vars = [
@@ -41,7 +41,7 @@ function buildWork({ people, int, Q1, SUN }) {
     // 못 하는 까닭 — 비어 있으면 갈 수 있다
     { id: 'pair_why', label: '같이 일하러 못 가는 까닭', expr: [
       ['pair_day != ""', '"오늘은 이미 " + ' + who('pair_day', (p) => Q(wa(p.name))) + ' + " 일했다"'], [SUN, '"일요일은 정산하는 날이라 일이 없다"'], ['fest', '"오늘은 다 같이 축제에 간다"'], ['holiday', '"오늘은 다 같이 쉬는 날이다"'], ['pair_n == 0', '"오늘은 일하는 사람이 없다"'],
-      ['cast_on', '"방송 중이다"'], ['date_on != ""', '"데이트 중이다"'], ['in_town', '"정제소로 돌아가야 한다"'], ['bond_ask != ""', '"다음 입력은 " + bond_ask + "의 이야기다"'], [`hour >= ${P.until} or hour < 5`, '"오늘 일은 끝났다. 내일 낮에 갈 수 있다"'],
+      ['cast_on', '"방송 중이다"'], ['date_on != ""', '"데이트 중이다"'], ['away', '"정제소로 돌아가야 한다"'], ['bond_ask != ""', '"다음 입력은 " + bond_ask + "의 이야기다"'], [`hour >= ${P.until} or hour < 5`, '"오늘 일은 끝났다. 내일 낮에 갈 수 있다"'],
     ].reduceRight((rest, [when, say]) => `(${when} ? ${say} : ${rest})`, '""') },
   ];
   const place = Object.entries(PLACE).reduceRight((rest, [j, at]) => `(pair_job == ${Q(j)} ? ${Q(at)} : ${rest})`, Q(ROOM));

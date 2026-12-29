@@ -7,7 +7,7 @@
 // - 사람마다의 모습은 인물/<이름>.js의 kin. 안 적은 사람은 아래 plain을 쓴다.
 // - 밤사이 정해진 일(내기 결과 · 화해 · 못 지킨 약속)은 kin_news 한 줄로 이튿날 첫 글에만 실린다. 사건으로 만들지 않는다 — ⏩가 거기서 멈춘다.
 // - 가볍게. 무섭거나 어둡게 가지 않는다(유저 2026-12-27).
-const T = require('./numbers'), F = T.folk;
+const T = require('./numbers'), { gone } = require('./voyage'), F = T.folk;
 const Q = JSON.stringify, EVEN = '비김', KIND = 'folk';
 const CAUSES = ['욕실을 너무 오래 쓴 일로', '하나 남은 푸딩이 사라진 일로', '빨래가 섞인 일로', '밤늦게 튼 음악 때문에', '빌려 가서 안 돌려준 빗 때문에', '탱크를 닦을 차례를 두고'];
 const WISH = [
@@ -36,7 +36,7 @@ function buildFolk({ people, iga, int, Q1, larder }) {
   const give = (xs, what, n, only = '') => people.map((p) => ({ set: `${p.id}_${what}`, expr: `${only ? `(${only}) and ` : ''}(${is(p, xs)}) ? clamp(${p.id}_${what} + ${typeof n === 'number' ? `(${n})` : n}, 0, 100) : ${p.id}_${what}` }));
   const pay = (n) => [{ set: 'credits', expr: `credits - ${n}` }, { set: 'wk_gift', expr: `wk_gift + ${n}` }], set = (id, expr) => ({ set: id, expr: String(expr) }), up = (id) => set(id, `${id} + 1`);
   const tone = (t) => set('kin_tone', Q(t));   // 그 사건을 전하는 답에만 가는 결 — 통지는 단추 위에도 보이는 글이라 거기 안 적는다
-  const home = `day_id == "" and not cast_on and not in_town and date_day == "" and night_on == "" and bond_ask == "" and (visit_kind != 1 or visit_who == "")`;   // 명절 · 축제 · 방송 · 데이트 · 찾아오는 날과 안 겹치게
+  const home = `day_id == "" and not cast_on and not away and date_day == "" and night_on == "" and bond_ask == "" and (visit_kind != 1 or visit_who == "")`;   // 명절 · 축제 · 방송 · 데이트 · 찾아오는 날과 안 겹치게
   const ev = (id, body) => ({ id, stream: KIND, weight: F[id].weight, cooldown: F[id].rest, ...body, when: `(${body.when}) and ${home}` }), ASK = { timeout: 3 };
 
   const vars = [
@@ -111,9 +111,9 @@ function buildFolk({ people, iga, int, Q1, larder }) {
     ],
   }];
 
-  // 데이트를 떠날 때(date.js의 date_go) — 약속한 사람이면 지킨 것이다. 누구와 갔는지도 적어 둔다(질투가 읽는다)
-  const met = (name, at) => [set('fav_who', name), set('fav_at', at), set('fav_day', 'elapsed')];
-  const onDate = [set('pledge_day', 'pledge != "" and pledge == date_who'), ...give('date_who', 'int', J.vow.int, 'pledge_day'), ...give('date_who', 'mood', J.vow.keep, 'pledge_day'), set('pledges', 'pledges + (pledge_day ? 1 : 0)'), set('pledge', 'pledge_day ? "" : pledge'), set('pledge_left', 'pledge == "" ? 0 : pledge_left'), ...met('date_who', 'date_at')];
+  // 둘이서 나갈 때(date.js의 데이트 · voyage.js의 여행) — 약속한 사람이면 지킨 것이다. 누구와 갔는지도 적어 둔다(질투가 읽는다). alone이 거짓이면 둘만의 일이 아니다(다 같이 간 여행)
+  const met = (name, at, alone = 'true') => [['fav_who', name], ['fav_at', at], ['fav_day', 'elapsed']].map(([id, x]) => set(id, alone === 'true' ? x : `${alone} ? ${x} : ${id}`));
+  const out = (who, at, alone = 'true') => [set('pledge_day', `pledge != "" and pledge == ${who}`), ...give(who, 'int', J.vow.int, 'pledge_day'), ...give(who, 'mood', J.vow.keep, 'pledge_day'), set('pledges', 'pledges + (pledge_day ? 1 : 0)'), set('pledge', 'pledge_day ? "" : pledge'), set('pledge_left', 'pledge == "" ? 0 : pledge_left'), ...met(who, at, alone)];
   const onNight = met('visit_who', '""');
 
   // 하루 마감 — 돌봄이 지워지기 전에. 내기 점수와 이야기 못 한 날
@@ -122,7 +122,7 @@ function buildFolk({ people, iga, int, Q1, larder }) {
   const say = (k) => `duel_${k} + " " + (duel_${k}d > 0 ? duel_${k}n + "점" : "아직")`;
   const derived = [...[['a', 1], ['b', 2]].map(([k, n]) => ({ id: `duel_${k}n`, label: `내기 점수 ${n}`, expr: `duel_${k}d > 0 ? round(duel_${k}s / duel_${k}d) : 0`, format: '{v}점' })), { id: 'duel_say', label: '내기 점수판', expr: `duel_on ? ${say('a')} + " · " + ${say('b')} : ""` }];
   const DUSK = [
-    ...people.map((p) => set(`${p.id}_lone`, `${p.id}_in and ${p.id}_care == 0 and date_day != ${Q(p.name)} and night_on != ${Q(p.name)} ? min(99, ${p.id}_lone + 1) : 0`)),
+    ...people.map((p) => set(`${p.id}_lone`, `${p.id}_in and ${p.id}_care == 0 and date_day != ${Q(p.name)} and night_on != ${Q(p.name)} and not ${gone(p)} ? min(99, ${p.id}_lone + 1) : 0`)),
     ...['a', 'b'].flatMap((k) => [set(`duel_${k}s`, `duel_on ? duel_${k}s + ${who(`duel_${k}`, point, 0)} : duel_${k}s`), set(`duel_${k}d`, `duel_on ? duel_${k}d + ${who(`duel_${k}`, made, 0)} : duel_${k}d`)]),
     ...people.flatMap((p) => { const on = `duel_on and (${is(p, ['duel_a', 'duel_b'])}) and ${p.id}_res != "—"`; return [set(`${p.id}_mood`, `${on} ? min(100, ${p.id}_mood + ${L.mood}) : ${p.id}_mood`), set(`${p.id}_cond`, `${on} ? max(1, ${p.id}_cond - ${L.cond}) : ${p.id}_cond`)]; }),
   ];
@@ -144,7 +144,7 @@ function buildFolk({ people, iga, int, Q1, larder }) {
     { id: 'duel_on', when: 'duel_on', text: '[등급 내기] {duel_a:과/와} {duel_b:이/가} 토요일까지 만든 것의 등급으로 겨루는 중이다(백 점 만점의 평균). 지금까지 {duel_say}. 심판은 매니저다. 서로를 의식할 뿐 사이가 나빠진 것은 아니다. 승부는 시스템이 낸다.' },
     { id: 'feud_on', when: 'feud_left > 0', text: `[서먹한 둘] {feud_a:과/와} {feud_b:이/가} 다툰 뒤로 말을 안 섞는다. ${line('feud_a', 'tiff')} ${line('feud_b', 'tiff')} 가벼운 토라짐이니 크게 키우지 않는다. 언제 풀리는지는 시스템이 정한다.` },
     { id: 'pledge_on', when: `pledge != "" and pledge_left < ${J.vow.days} and date_on == ""`, text: '[약속] 매니저가 {pledge}에게 둘만의 나들이를 약속해 두었다. {pledge:은/는} 기다리는 중이다 — 답마다 꺼내지는 않는다.' },
-    { id: 'pledge_kept', when: 'pledge_day and date_new', text: '[지킨 약속] 이 나들이는 매니저가 약속했던 것이다. {date_on:은/는} 그것을 알고 있다.' },
+    { id: 'pledge_kept', when: 'pledge_day and (date_new or vy_new)', text: '[지킨 약속] 이 나들이는 매니저가 약속했던 것이다. {(vy_new ? vy_with : date_on):은/는} 그것을 알고 있다.' },
   ];
   const todo = [
     { when: 'pledge != "" and date_day == ""', text: '🤙 {pledge:과/와} 약속한 나들이 — {pledge_left}일 남았다', tab: 'trip', tone: 'ok' },
@@ -160,7 +160,7 @@ function buildFolk({ people, iga, int, Q1, larder }) {
     id: 'duel', look: 'receipt', after: ['sleep'], when: 'was_duel_on and not duel_on', title: '등급 내기', sub: '{was_month}월 {was_dom}일 마감', bars: [['a', 'b', 'duel_an <= duel_bn'], ['b', 'a', 'duel_an > duel_bn']].flatMap(([x, y, when]) => [x, y].map((k) => ({ label: `{duel_${k}}`, have: `duel_${k}n`, show: `{duel_${k}n}점`, when }))),   // 아래 막대가 붉다 — 이긴 사람을 아래에
     total: { label: `{${tie[0]} ? "결과" : "이긴 사람"}`, value: '{duel_won}' }, stamp: [{ when: tie[0], text: '무승부', tone: 'blue' }, { text: '결판' }], note: '심판 — 매니저',
   };
-  return { stream: { id: KIND, label: '식구 사이의 일', ...F.stream, jitter: 0.5, ff: false }, gap: F.gap, vars, personVars, derived, table, events, onDate, onNight, DUSK, NIGHT, onTurn: [set('kin_news', '""'), set('kin_tone', '""')], directives, todo, notices, paper, plain };
+  return { stream: { id: KIND, label: '식구 사이의 일', ...F.stream, jitter: 0.5, ff: false }, gap: F.gap, vars, personVars, derived, table, events, out, onNight, DUSK, NIGHT, onTurn: [set('kin_news', '""'), set('kin_tone', '""')], directives, todo, notices, paper, plain };
 }
 
 module.exports = { buildFolk, CAUSES, WISH, EVEN, KIND };

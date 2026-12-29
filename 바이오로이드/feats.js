@@ -20,8 +20,8 @@ const hit = (k) => { if (!HITS[k]) throw new Error(`모르는 나쁜 일: ${k}`)
 /** 값이 오른 품목을 판 돈 — 파는 단추와 사건이 재고를 비우기 전에 넣는다. adj 그 품목의 오르내림, cr 판 값(보너스 말고) */
 const upSale = (adj, cr) => [{ set: 'up_sold', expr: `up_sold + ((${adj}) > 0 ? ${cr} : 0)` }, { set: 'up_best', expr: 'max(up_best, up_sold)' }];
 
-/** @param h { planet { most, opened, core } 행성 시장의 셈(planet.js), people, goods: [{ v }], upg: [{ id, max }], zones: [{ v, top }], trips: [{ been, name }], skillTop(끝 등급의 번호) } */
-function buildFeats({ planet, people, goods, upg, zones, trips, skillTop }) {
+/** @param h { planet { most, opened, core } 행성 시장의 셈(planet.js), voyage { trips, stamps, all } 여행의 셈(voyage.js), people, goods: [{ v }], upg: [{ id, max }], zones: [{ v, top }], trips: [{ been, name }], skillTop(끝 등급의 번호) } */
+function buildFeats({ planet, voyage, people, goods, upg, zones, trips, skillTop }) {
   // 식구가 계속 늘어도(인물/) 업적은 여덟에서 멈춘다 — 새 사람이 들어올 때마다 이루기 어려워지지 않게 (유저 2026-12-26 「꾸준히 추가는 될거라서」)
   const FULL = Math.min(8, people.length);
   const Q = JSON.stringify, any = (f) => people.map((p) => `(${p.id}_in and ${f(p)})`).join(' or '), sum = (l) => l.join(' + '), most = (l) => (l.length > 1 ? `max(${l.join(', ')})` : l[0]), all = NUM[FULL] || String(FULL);
@@ -45,6 +45,9 @@ function buildFeats({ planet, people, goods, upg, zones, trips, skillTop }) {
     ['정제소', 'silver', 'planet_first', '🪐', '별 너머의 단골', `한 지역에서 점유율 ${T.planet.open}%를 채웠다`, { have: planet.most, need: String(T.planet.open) }],
     ['정제소', 'gold', 'planet_five', '🛰️', `${NUM[5]} 곳의 간판`, `${NUM[5]} 지역 모두에서 점유율 ${T.planet.open}%를 채웠다`, { have: planet.opened, need: '5', tell: '정제소의 물건이 벨드라에서 코어 월드까지 다섯 지역 어디서나 팔리게 됐다' }],
     ['정제소', 'gold', 'planet_core', '🏙️', '맞은편 가게', `코어 월드에서 점유율 ${T.planet.step * 3}%를 채웠다`, { have: planet.core, need: String(T.planet.step * 3), tell: '코어 월드에서 정제소의 물건을 찾는 손님이 맞은편의 큰 회사보다 많아졌다' }],
+    // 행성 여행 (rev 51) — voyage.js. 그곳의 첫 장면이 끝난 뒤에 이룬다
+    ['정제소', 'bronze', 'voyage_first', '🚀', '첫 뱃고동', '다른 지역으로 여행을 떠났다', { when: `${voyage.trips} >= 1 and not vy_new` }],
+    ['정제소', 'gold', 'voyage_five', '🎫', `도장 ${NUM[voyage.all]} 개`, `${NUM[voyage.all]} 지역에 모두 다녀왔다`, { have: voyage.stamps, need: String(voyage.all), tell: '매니저가 벨드라에서 코어 월드까지 다섯 지역을 모두 직접 다녀왔다. 여행 수첩에 도장이 다 찼다' }],
 
     ['식구', 'bronze', 'two', '🧬', '둘이 되었다', '배양조에서 두 번째 식구가 깨어났다', { when: 'joined >= 2' }],
     ['식구', 'silver', 'four', '🏠', '북적이는 숙소', '식구가 넷이 됐다', { have: 'joined', need: '4' }],

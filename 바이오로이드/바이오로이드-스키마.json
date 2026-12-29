@@ -2632,6 +2632,20 @@
       "quiet": true
     },
     {
+      "id": "party_over",
+      "label": "파티에서 고르기가 끝남",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "party_fresh",
+      "label": "파티의 글이 아직임",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
       "id": "cakes",
       "label": "촛불을 켠 생일",
       "type": "int",
@@ -18164,8 +18178,8 @@
         "금"
       ],
       "confirm": "이번 주 남은 날을 건너뜁니다 — 다음 입력에 일요일 아침까지 날마다 배정대로 정산해요. 대화가 없는 날은 기분이 안 올라요.",
-      "stopWhen": "feed < feed_need or owed > 0 and power < 40 or party_due or my_due or ye_due or (ye_new and ye_day == today_key) or (a_in and a_cond < 25) or (b_in and b_cond < 25) or (c_in and c_cond < 25) or (d_in and d_cond < 25) or (e_in and e_cond < 25) or (f_in and f_cond < 25) or (g_in and g_cond < 25) or (h_in and h_cond < 25) or (i_in and i_cond < 25) or (j_in and j_cond < 25) or (k_in and k_cond < 25) or (l_in and l_cond < 25) or (m_in and m_cond < 25) or (a_in and a_fed < 30) or (b_in and b_fed < 30) or (c_in and c_fed < 30) or (d_in and d_fed < 30) or (e_in and e_fed < 30) or (f_in and f_fed < 30) or (g_in and g_fed < 30) or (h_in and h_fed < 30) or (i_in and i_fed < 30) or (j_in and j_fed < 30) or (k_in and k_fed < 30) or (l_in and l_fed < 30) or (m_in and m_fed < 30)",
-      "stopLabel": "{(feed < feed_need ? \"오늘 먹을 사료가 모자란다\" : (owed > 0 and power < 40 ? \"공과금이 밀려 전력이 끊기게 생겼다\" : (party_due or my_due ? \"오늘 저녁에 생일 파티가 있다\" : (ye_due or (ye_new and ye_day == today_key) ? \"오늘 저녁에 송년회가 있다\" : ((a_in and a_cond < 25) or (b_in and b_cond < 25) or (c_in and c_cond < 25) or (d_in and d_cond < 25) or (e_in and e_cond < 25) or (f_in and f_cond < 25) or (g_in and g_cond < 25) or (h_in and h_cond < 25) or (i_in and i_cond < 25) or (j_in and j_cond < 25) or (k_in and k_cond < 25) or (l_in and l_cond < 25) or (m_in and m_cond < 25) ? (a_in and a_cond < 25 ? \"아즈키가 지쳤다\" : (b_in and b_cond < 25 ? \"카나타가 지쳤다\" : (c_in and c_cond < 25 ? \"아쿠아가 지쳤다\" : (d_in and d_cond < 25 ? \"초텐쨩이 지쳤다\" : (e_in and e_cond < 25 ? \"슈엔이 지쳤다\" : (f_in and f_cond < 25 ? \"푸리나가 지쳤다\" : (g_in and g_cond < 25 ? \"반디가 지쳤다\" : (h_in and h_cond < 25 ? \"카멜리아가 지쳤다\" : (i_in and i_cond < 25 ? \"노엘이 지쳤다\" : (j_in and j_cond < 25 ? \"리아무가 지쳤다\" : (k_in and k_cond < 25 ? \"모야모가 지쳤다\" : (l_in and l_cond < 25 ? \"아로나가 지쳤다\" : (m_in and m_cond < 25 ? \"치에가 지쳤다\" : \"\"))))))))))))) : (a_in and a_fed < 30 ? \"아즈키가 굶주렸다\" : (b_in and b_fed < 30 ? \"카나타가 굶주렸다\" : (c_in and c_fed < 30 ? \"아쿠아가 굶주렸다\" : (d_in and d_fed < 30 ? \"초텐쨩이 굶주렸다\" : (e_in and e_fed < 30 ? \"슈엔이 굶주렸다\" : (f_in and f_fed < 30 ? \"푸리나가 굶주렸다\" : (g_in and g_fed < 30 ? \"반디가 굶주렸다\" : (h_in and h_fed < 30 ? \"카멜리아가 굶주렸다\" : (i_in and i_fed < 30 ? \"노엘이 굶주렸다\" : (j_in and j_fed < 30 ? \"리아무가 굶주렸다\" : (k_in and k_fed < 30 ? \"모야모가 굶주렸다\" : (l_in and l_fed < 30 ? \"아로나가 굶주렸다\" : (m_in and m_fed < 30 ? \"치에가 굶주렸다\" : \"\"))))))))))))))))))}",
+      "stopWhen": "feed < feed_need or owed > 0 and power < 40 or party_due or my_due or party_fresh or ye_due or (ye_new and ye_day == today_key) or (a_in and a_cond < 25) or (b_in and b_cond < 25) or (c_in and c_cond < 25) or (d_in and d_cond < 25) or (e_in and e_cond < 25) or (f_in and f_cond < 25) or (g_in and g_cond < 25) or (h_in and h_cond < 25) or (i_in and i_cond < 25) or (j_in and j_cond < 25) or (k_in and k_cond < 25) or (l_in and l_cond < 25) or (m_in and m_cond < 25) or (a_in and a_fed < 30) or (b_in and b_fed < 30) or (c_in and c_fed < 30) or (d_in and d_fed < 30) or (e_in and e_fed < 30) or (f_in and f_fed < 30) or (g_in and g_fed < 30) or (h_in and h_fed < 30) or (i_in and i_fed < 30) or (j_in and j_fed < 30) or (k_in and k_fed < 30) or (l_in and l_fed < 30) or (m_in and m_fed < 30)",
+      "stopLabel": "{(feed < feed_need ? \"오늘 먹을 사료가 모자란다\" : (owed > 0 and power < 40 ? \"공과금이 밀려 전력이 끊기게 생겼다\" : (party_due or my_due or party_fresh ? \"오늘 저녁에 생일 파티가 있다\" : (ye_due or (ye_new and ye_day == today_key) ? \"오늘 저녁에 송년회가 있다\" : ((a_in and a_cond < 25) or (b_in and b_cond < 25) or (c_in and c_cond < 25) or (d_in and d_cond < 25) or (e_in and e_cond < 25) or (f_in and f_cond < 25) or (g_in and g_cond < 25) or (h_in and h_cond < 25) or (i_in and i_cond < 25) or (j_in and j_cond < 25) or (k_in and k_cond < 25) or (l_in and l_cond < 25) or (m_in and m_cond < 25) ? (a_in and a_cond < 25 ? \"아즈키가 지쳤다\" : (b_in and b_cond < 25 ? \"카나타가 지쳤다\" : (c_in and c_cond < 25 ? \"아쿠아가 지쳤다\" : (d_in and d_cond < 25 ? \"초텐쨩이 지쳤다\" : (e_in and e_cond < 25 ? \"슈엔이 지쳤다\" : (f_in and f_cond < 25 ? \"푸리나가 지쳤다\" : (g_in and g_cond < 25 ? \"반디가 지쳤다\" : (h_in and h_cond < 25 ? \"카멜리아가 지쳤다\" : (i_in and i_cond < 25 ? \"노엘이 지쳤다\" : (j_in and j_cond < 25 ? \"리아무가 지쳤다\" : (k_in and k_cond < 25 ? \"모야모가 지쳤다\" : (l_in and l_cond < 25 ? \"아로나가 지쳤다\" : (m_in and m_cond < 25 ? \"치에가 지쳤다\" : \"\"))))))))))))) : (a_in and a_fed < 30 ? \"아즈키가 굶주렸다\" : (b_in and b_fed < 30 ? \"카나타가 굶주렸다\" : (c_in and c_fed < 30 ? \"아쿠아가 굶주렸다\" : (d_in and d_fed < 30 ? \"초텐쨩이 굶주렸다\" : (e_in and e_fed < 30 ? \"슈엔이 굶주렸다\" : (f_in and f_fed < 30 ? \"푸리나가 굶주렸다\" : (g_in and g_fed < 30 ? \"반디가 굶주렸다\" : (h_in and h_fed < 30 ? \"카멜리아가 굶주렸다\" : (i_in and i_fed < 30 ? \"노엘이 굶주렸다\" : (j_in and j_fed < 30 ? \"리아무가 굶주렸다\" : (k_in and k_fed < 30 ? \"모야모가 굶주렸다\" : (l_in and l_fed < 30 ? \"아로나가 굶주렸다\" : (m_in and m_fed < 30 ? \"치에가 굶주렸다\" : \"\"))))))))))))))))))}",
       "report": [
         "credits",
         "milk",
@@ -25196,6 +25210,110 @@
       "dayClose": true,
       "detours": [
         {
+          "when": "party_fresh",
+          "effects": [
+            {
+              "set": "party_fresh",
+              "expr": "false"
+            },
+            {
+              "set": "cast_on",
+              "expr": "false"
+            },
+            {
+              "set": "date_on",
+              "expr": "\"\""
+            }
+          ],
+          "inject": "[아직 잠들지 않았다] 휴게실의 축하가 이제 막 시작된 참이다 — 자러 가기에는 이르다. 아침으로 넘기지 마라."
+        },
+        {
+          "when": "(party_on != \"\" and not party_over) and party_on == \"매니저\"",
+          "effects": [
+            {
+              "set": "a_mood",
+              "expr": "a_in ? clamp(a_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : a_mood"
+            },
+            {
+              "set": "b_mood",
+              "expr": "b_in ? clamp(b_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : b_mood"
+            },
+            {
+              "set": "c_mood",
+              "expr": "c_in ? clamp(c_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : c_mood"
+            },
+            {
+              "set": "d_mood",
+              "expr": "d_in ? clamp(d_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : d_mood"
+            },
+            {
+              "set": "e_mood",
+              "expr": "e_in ? clamp(e_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : e_mood"
+            },
+            {
+              "set": "f_mood",
+              "expr": "f_in ? clamp(f_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : f_mood"
+            },
+            {
+              "set": "g_mood",
+              "expr": "g_in ? clamp(g_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : g_mood"
+            },
+            {
+              "set": "h_mood",
+              "expr": "h_in ? clamp(h_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : h_mood"
+            },
+            {
+              "set": "i_mood",
+              "expr": "i_in ? clamp(i_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : i_mood"
+            },
+            {
+              "set": "j_mood",
+              "expr": "j_in ? clamp(j_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : j_mood"
+            },
+            {
+              "set": "k_mood",
+              "expr": "k_in ? clamp(k_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : k_mood"
+            },
+            {
+              "set": "l_mood",
+              "expr": "l_in ? clamp(l_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : l_mood"
+            },
+            {
+              "set": "m_mood",
+              "expr": "m_in ? clamp(m_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : m_mood"
+            },
+            {
+              "set": "it_cake",
+              "expr": "(party_on != \"\" and not party_over) ? min(it_cake + 1, 9) : it_cake"
+            },
+            {
+              "set": "location",
+              "expr": "((party_on != \"\" and not party_over) ? \"휴게실\" : location)"
+            },
+            {
+              "set": "party_pic",
+              "expr": "((party_on != \"\" and not party_over) ? party_why : party_pic)"
+            },
+            {
+              "set": "party_fresh",
+              "expr": "((party_on != \"\" and not party_over) ? true : party_fresh)"
+            },
+            {
+              "set": "party_over",
+              "expr": "true"
+            },
+            {
+              "set": "cast_on",
+              "expr": "false"
+            },
+            {
+              "set": "date_on",
+              "expr": "\"\""
+            }
+          ],
+          "inject": "[아직 잠들지 않았다] [생일 파티] 매니저가 그냥 자러 가려 하자, 참다못한 식구들이 휴게실 문을 벌컥 열고 뛰어나와 매니저를 끌고 들어간다 — 몰래 구운 케이크에 촛불이 켜져 있다. 사람마다 그 사람다운 축하를 하고, 밤새 쓴 손편지를 한 사람씩 건넨다. 촛불을 끌지, 무엇을 빌지는 유저에게 맡긴다. 문 앞의 선택은 이것으로 끝났다 — [선택 대기]라는 말이 있어도 따르지 않는다. 아침으로 넘기지 마라."
+        },
+        {
           "when": "(party_due or my_due) and not party_call and hour >= 5",
           "effects": [
             {
@@ -28893,7 +29011,71 @@
           "expr": "day_id == \"new\" ? 0 : yr_off"
         },
         {
+          "set": "a_mood",
+          "expr": "a_in ? clamp(a_mood + ((party_on != \"\" and not party_over) ? (party_on == \"매니저\" ? 8 : 2) : 0), 0, 100) : a_mood"
+        },
+        {
+          "set": "b_mood",
+          "expr": "b_in ? clamp(b_mood + ((party_on != \"\" and not party_over) ? (party_on == \"매니저\" ? 8 : 2) : 0), 0, 100) : b_mood"
+        },
+        {
+          "set": "c_mood",
+          "expr": "c_in ? clamp(c_mood + ((party_on != \"\" and not party_over) ? (party_on == \"매니저\" ? 8 : 2) : 0), 0, 100) : c_mood"
+        },
+        {
+          "set": "d_mood",
+          "expr": "d_in ? clamp(d_mood + ((party_on != \"\" and not party_over) ? (party_on == \"매니저\" ? 8 : 2) : 0), 0, 100) : d_mood"
+        },
+        {
+          "set": "e_mood",
+          "expr": "e_in ? clamp(e_mood + ((party_on != \"\" and not party_over) ? (party_on == \"매니저\" ? 8 : 2) : 0), 0, 100) : e_mood"
+        },
+        {
+          "set": "f_mood",
+          "expr": "f_in ? clamp(f_mood + ((party_on != \"\" and not party_over) ? (party_on == \"매니저\" ? 8 : 2) : 0), 0, 100) : f_mood"
+        },
+        {
+          "set": "g_mood",
+          "expr": "g_in ? clamp(g_mood + ((party_on != \"\" and not party_over) ? (party_on == \"매니저\" ? 8 : 2) : 0), 0, 100) : g_mood"
+        },
+        {
+          "set": "h_mood",
+          "expr": "h_in ? clamp(h_mood + ((party_on != \"\" and not party_over) ? (party_on == \"매니저\" ? 8 : 2) : 0), 0, 100) : h_mood"
+        },
+        {
+          "set": "i_mood",
+          "expr": "i_in ? clamp(i_mood + ((party_on != \"\" and not party_over) ? (party_on == \"매니저\" ? 8 : 2) : 0), 0, 100) : i_mood"
+        },
+        {
+          "set": "j_mood",
+          "expr": "j_in ? clamp(j_mood + ((party_on != \"\" and not party_over) ? (party_on == \"매니저\" ? 8 : 2) : 0), 0, 100) : j_mood"
+        },
+        {
+          "set": "k_mood",
+          "expr": "k_in ? clamp(k_mood + ((party_on != \"\" and not party_over) ? (party_on == \"매니저\" ? 8 : 2) : 0), 0, 100) : k_mood"
+        },
+        {
+          "set": "l_mood",
+          "expr": "l_in ? clamp(l_mood + ((party_on != \"\" and not party_over) ? (party_on == \"매니저\" ? 8 : 2) : 0), 0, 100) : l_mood"
+        },
+        {
+          "set": "m_mood",
+          "expr": "m_in ? clamp(m_mood + ((party_on != \"\" and not party_over) ? (party_on == \"매니저\" ? 8 : 2) : 0), 0, 100) : m_mood"
+        },
+        {
+          "set": "it_cake",
+          "expr": "(party_on != \"\" and not party_over) and party_on == \"매니저\" ? min(it_cake + 1, 9) : it_cake"
+        },
+        {
           "set": "party_call",
+          "expr": "false"
+        },
+        {
+          "set": "party_over",
+          "expr": "false"
+        },
+        {
+          "set": "party_fresh",
           "expr": "false"
         },
         {
@@ -40604,6 +40786,10 @@
         "expire": "elapsed"
       },
       {
+        "set": "party_fresh",
+        "expr": "false"
+      },
+      {
         "set": "kin_news",
         "expr": "\"\""
       },
@@ -47652,149 +47838,170 @@
           {
             "set": "party_why",
             "expr": "\"매니저의 생일\""
+          },
+          {
+            "set": "party_over",
+            "expr": "false"
           }
         ],
         "notify": "휴게실의 불이 꺼져 있는데, 안에서 누가 웃음을 참는 소리가 난다.",
         "choices": [
           {
             "label": "🎉 휴게실 문을 연다 (모두 기분 +8 · 케이크)",
+            "when": "(party_on != \"\" and not party_over)",
             "effects": [
               {
                 "set": "a_mood",
-                "expr": "a_in ? clamp(a_mood + 8, 0, 100) : a_mood"
+                "expr": "a_in ? clamp(a_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : a_mood"
               },
               {
                 "set": "b_mood",
-                "expr": "b_in ? clamp(b_mood + 8, 0, 100) : b_mood"
+                "expr": "b_in ? clamp(b_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : b_mood"
               },
               {
                 "set": "c_mood",
-                "expr": "c_in ? clamp(c_mood + 8, 0, 100) : c_mood"
+                "expr": "c_in ? clamp(c_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : c_mood"
               },
               {
                 "set": "d_mood",
-                "expr": "d_in ? clamp(d_mood + 8, 0, 100) : d_mood"
+                "expr": "d_in ? clamp(d_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : d_mood"
               },
               {
                 "set": "e_mood",
-                "expr": "e_in ? clamp(e_mood + 8, 0, 100) : e_mood"
+                "expr": "e_in ? clamp(e_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : e_mood"
               },
               {
                 "set": "f_mood",
-                "expr": "f_in ? clamp(f_mood + 8, 0, 100) : f_mood"
+                "expr": "f_in ? clamp(f_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : f_mood"
               },
               {
                 "set": "g_mood",
-                "expr": "g_in ? clamp(g_mood + 8, 0, 100) : g_mood"
+                "expr": "g_in ? clamp(g_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : g_mood"
               },
               {
                 "set": "h_mood",
-                "expr": "h_in ? clamp(h_mood + 8, 0, 100) : h_mood"
+                "expr": "h_in ? clamp(h_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : h_mood"
               },
               {
                 "set": "i_mood",
-                "expr": "i_in ? clamp(i_mood + 8, 0, 100) : i_mood"
+                "expr": "i_in ? clamp(i_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : i_mood"
               },
               {
                 "set": "j_mood",
-                "expr": "j_in ? clamp(j_mood + 8, 0, 100) : j_mood"
+                "expr": "j_in ? clamp(j_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : j_mood"
               },
               {
                 "set": "k_mood",
-                "expr": "k_in ? clamp(k_mood + 8, 0, 100) : k_mood"
+                "expr": "k_in ? clamp(k_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : k_mood"
               },
               {
                 "set": "l_mood",
-                "expr": "l_in ? clamp(l_mood + 8, 0, 100) : l_mood"
+                "expr": "l_in ? clamp(l_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : l_mood"
               },
               {
                 "set": "m_mood",
-                "expr": "m_in ? clamp(m_mood + 8, 0, 100) : m_mood"
+                "expr": "m_in ? clamp(m_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : m_mood"
               },
               {
                 "set": "it_cake",
-                "expr": "min(it_cake + 1, 9)"
+                "expr": "(party_on != \"\" and not party_over) ? min(it_cake + 1, 9) : it_cake"
               },
               {
                 "set": "location",
-                "expr": "party_on != \"\" ? \"휴게실\" : location"
+                "expr": "((party_on != \"\" and not party_over) ? \"휴게실\" : location)"
               },
               {
                 "set": "party_pic",
-                "expr": "party_why"
+                "expr": "((party_on != \"\" and not party_over) ? party_why : party_pic)"
+              },
+              {
+                "set": "party_fresh",
+                "expr": "((party_on != \"\" and not party_over) ? true : party_fresh)"
+              },
+              {
+                "set": "party_over",
+                "expr": "true"
               }
             ],
             "inject": "[생일 파티] 문을 열자 불이 켜지고 식구들이 매니저를 맞는다 — 몰래 구운 케이크에 촛불이 켜져 있다. 사람마다 그 사람다운 축하를 하고, 밤새 쓴 손편지를 한 사람씩 건넨다. 촛불을 끌지, 무엇을 빌지는 유저에게 맡긴다."
           },
           {
-            "label": "🤫 못 들은 척 그냥 지나간다 (모두 기분 +8 · 케이크)",
+            "label": "{((party_on != \"\" and not party_over) ? \"🤫 못 들은 척 그냥 지나간다 (모두 기분 +8 · 케이크)\" : \"🎂 내 생일 파티는 벌써 열렸다\")}",
             "effects": [
               {
                 "set": "a_mood",
-                "expr": "a_in ? clamp(a_mood + 8, 0, 100) : a_mood"
+                "expr": "a_in ? clamp(a_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : a_mood"
               },
               {
                 "set": "b_mood",
-                "expr": "b_in ? clamp(b_mood + 8, 0, 100) : b_mood"
+                "expr": "b_in ? clamp(b_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : b_mood"
               },
               {
                 "set": "c_mood",
-                "expr": "c_in ? clamp(c_mood + 8, 0, 100) : c_mood"
+                "expr": "c_in ? clamp(c_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : c_mood"
               },
               {
                 "set": "d_mood",
-                "expr": "d_in ? clamp(d_mood + 8, 0, 100) : d_mood"
+                "expr": "d_in ? clamp(d_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : d_mood"
               },
               {
                 "set": "e_mood",
-                "expr": "e_in ? clamp(e_mood + 8, 0, 100) : e_mood"
+                "expr": "e_in ? clamp(e_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : e_mood"
               },
               {
                 "set": "f_mood",
-                "expr": "f_in ? clamp(f_mood + 8, 0, 100) : f_mood"
+                "expr": "f_in ? clamp(f_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : f_mood"
               },
               {
                 "set": "g_mood",
-                "expr": "g_in ? clamp(g_mood + 8, 0, 100) : g_mood"
+                "expr": "g_in ? clamp(g_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : g_mood"
               },
               {
                 "set": "h_mood",
-                "expr": "h_in ? clamp(h_mood + 8, 0, 100) : h_mood"
+                "expr": "h_in ? clamp(h_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : h_mood"
               },
               {
                 "set": "i_mood",
-                "expr": "i_in ? clamp(i_mood + 8, 0, 100) : i_mood"
+                "expr": "i_in ? clamp(i_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : i_mood"
               },
               {
                 "set": "j_mood",
-                "expr": "j_in ? clamp(j_mood + 8, 0, 100) : j_mood"
+                "expr": "j_in ? clamp(j_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : j_mood"
               },
               {
                 "set": "k_mood",
-                "expr": "k_in ? clamp(k_mood + 8, 0, 100) : k_mood"
+                "expr": "k_in ? clamp(k_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : k_mood"
               },
               {
                 "set": "l_mood",
-                "expr": "l_in ? clamp(l_mood + 8, 0, 100) : l_mood"
+                "expr": "l_in ? clamp(l_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : l_mood"
               },
               {
                 "set": "m_mood",
-                "expr": "m_in ? clamp(m_mood + 8, 0, 100) : m_mood"
+                "expr": "m_in ? clamp(m_mood + ((party_on != \"\" and not party_over) ? 8 : 0), 0, 100) : m_mood"
               },
               {
                 "set": "it_cake",
-                "expr": "min(it_cake + 1, 9)"
+                "expr": "(party_on != \"\" and not party_over) ? min(it_cake + 1, 9) : it_cake"
               },
               {
                 "set": "location",
-                "expr": "party_on != \"\" ? \"휴게실\" : location"
+                "expr": "((party_on != \"\" and not party_over) ? \"휴게실\" : location)"
               },
               {
                 "set": "party_pic",
-                "expr": "party_why"
+                "expr": "((party_on != \"\" and not party_over) ? party_why : party_pic)"
+              },
+              {
+                "set": "party_fresh",
+                "expr": "((party_on != \"\" and not party_over) ? true : party_fresh)"
+              },
+              {
+                "set": "party_over",
+                "expr": "true"
               }
             ],
-            "inject": "[생일 파티] 매니저가 못 들은 척 지나가자, 참다못한 식구들이 휴게실 문을 벌컥 열고 뛰어나와 매니저를 끌고 들어간다 — 몰래 구운 케이크에 촛불이 켜져 있다. 사람마다 그 사람다운 축하를 하고, 밤새 쓴 손편지를 한 사람씩 건넨다. 촛불을 끌지, 무엇을 빌지는 유저에게 맡긴다."
+            "inject": "{((party_on != \"\" and not party_over) ? \"[생일 파티] 매니저가 못 들은 척 지나가자, 참다못한 식구들이 휴게실 문을 벌컥 열고 뛰어나와 매니저를 끌고 들어간다 — 몰래 구운 케이크에 촛불이 켜져 있다. 사람마다 그 사람다운 축하를 하고, 밤새 쓴 손편지를 한 사람씩 건넨다. 촛불을 끌지, 무엇을 빌지는 유저에게 맡긴다.\" : \"\")}"
           }
         ]
       },
@@ -47814,13 +48021,17 @@
           {
             "set": "party_why",
             "expr": "party_name"
+          },
+          {
+            "set": "party_over",
+            "expr": "false"
           }
         ],
         "notify": "저녁, 휴게실에 식구들이 모였다. 오늘은 {party_name} — 주인공은 {party_star}.",
         "choices": [
           {
             "label": "🎂 생일 케이크에 촛불을 켠다 (주인공 기분 +18 · 친밀도 +6 · 모두 기분 +6)",
-            "when": "party_on != \"\" and it_bcake > 0",
+            "when": "(party_on != \"\" and not party_over) and it_bcake > 0",
             "effects": [
               {
                 "set": "it_bcake",
@@ -47936,18 +48147,26 @@
               },
               {
                 "set": "location",
-                "expr": "party_on != \"\" ? \"휴게실\" : location"
+                "expr": "((party_on != \"\" and not party_over) ? \"휴게실\" : location)"
               },
               {
                 "set": "party_pic",
-                "expr": "party_why"
+                "expr": "((party_on != \"\" and not party_over) ? party_why : party_pic)"
+              },
+              {
+                "set": "party_fresh",
+                "expr": "((party_on != \"\" and not party_over) ? true : party_fresh)"
+              },
+              {
+                "set": "party_over",
+                "expr": "true"
               }
             ],
             "inject": "[생일 파티] 매니저가 주문해 둔 생일 케이크를 내오고, 불을 끄고 촛불을 켰다 — {party_why}이다. 주인공({party_on})이 촛불을 끄는 순간을 그려라. 무엇을 빌었는지는 그 사람답게, 끝내 말해 주지 않아도 된다. 식구들도 한마디씩 한다."
           },
           {
             "label": "🍲 케이크 없이 저녁상을 차린다 (20cr · 주인공 기분 +9 · 친밀도 +3 · 모두 기분 +3)",
-            "when": "party_on != \"\" and credits >= 20",
+            "when": "(party_on != \"\" and not party_over) and credits >= 20",
             "effects": [
               {
                 "set": "credits",
@@ -48063,76 +48282,92 @@
               },
               {
                 "set": "location",
-                "expr": "party_on != \"\" ? \"휴게실\" : location"
+                "expr": "((party_on != \"\" and not party_over) ? \"휴게실\" : location)"
               },
               {
                 "set": "party_pic",
-                "expr": "party_why"
+                "expr": "((party_on != \"\" and not party_over) ? party_why : party_pic)"
+              },
+              {
+                "set": "party_fresh",
+                "expr": "((party_on != \"\" and not party_over) ? true : party_fresh)"
+              },
+              {
+                "set": "party_over",
+                "expr": "true"
               }
             ],
             "inject": "[생일 파티] 케이크는 없지만 상을 넉넉히 차렸다 — {party_why}이다. 주인공({party_on})이 좋아하는 것이 상에 오르고, 다 같이 둘러앉아 축하한다."
           },
           {
-            "label": "🙂 둘러앉아 말로만 축하한다 (모두 기분 +2)",
+            "label": "{((party_on != \"\" and not party_over) ? \"🙂 둘러앉아 말로만 축하한다 (모두 기분 +2)\" : \"🙂 그날 저녁은 말로만 축하하고 지나갔다\")}",
             "effects": [
               {
                 "set": "a_mood",
-                "expr": "a_in ? clamp(a_mood + (party_on != \"\" ? 2 : 0), 0, 100) : a_mood"
+                "expr": "a_in ? clamp(a_mood + ((party_on != \"\" and not party_over) ? 2 : 0), 0, 100) : a_mood"
               },
               {
                 "set": "b_mood",
-                "expr": "b_in ? clamp(b_mood + (party_on != \"\" ? 2 : 0), 0, 100) : b_mood"
+                "expr": "b_in ? clamp(b_mood + ((party_on != \"\" and not party_over) ? 2 : 0), 0, 100) : b_mood"
               },
               {
                 "set": "c_mood",
-                "expr": "c_in ? clamp(c_mood + (party_on != \"\" ? 2 : 0), 0, 100) : c_mood"
+                "expr": "c_in ? clamp(c_mood + ((party_on != \"\" and not party_over) ? 2 : 0), 0, 100) : c_mood"
               },
               {
                 "set": "d_mood",
-                "expr": "d_in ? clamp(d_mood + (party_on != \"\" ? 2 : 0), 0, 100) : d_mood"
+                "expr": "d_in ? clamp(d_mood + ((party_on != \"\" and not party_over) ? 2 : 0), 0, 100) : d_mood"
               },
               {
                 "set": "e_mood",
-                "expr": "e_in ? clamp(e_mood + (party_on != \"\" ? 2 : 0), 0, 100) : e_mood"
+                "expr": "e_in ? clamp(e_mood + ((party_on != \"\" and not party_over) ? 2 : 0), 0, 100) : e_mood"
               },
               {
                 "set": "f_mood",
-                "expr": "f_in ? clamp(f_mood + (party_on != \"\" ? 2 : 0), 0, 100) : f_mood"
+                "expr": "f_in ? clamp(f_mood + ((party_on != \"\" and not party_over) ? 2 : 0), 0, 100) : f_mood"
               },
               {
                 "set": "g_mood",
-                "expr": "g_in ? clamp(g_mood + (party_on != \"\" ? 2 : 0), 0, 100) : g_mood"
+                "expr": "g_in ? clamp(g_mood + ((party_on != \"\" and not party_over) ? 2 : 0), 0, 100) : g_mood"
               },
               {
                 "set": "h_mood",
-                "expr": "h_in ? clamp(h_mood + (party_on != \"\" ? 2 : 0), 0, 100) : h_mood"
+                "expr": "h_in ? clamp(h_mood + ((party_on != \"\" and not party_over) ? 2 : 0), 0, 100) : h_mood"
               },
               {
                 "set": "i_mood",
-                "expr": "i_in ? clamp(i_mood + (party_on != \"\" ? 2 : 0), 0, 100) : i_mood"
+                "expr": "i_in ? clamp(i_mood + ((party_on != \"\" and not party_over) ? 2 : 0), 0, 100) : i_mood"
               },
               {
                 "set": "j_mood",
-                "expr": "j_in ? clamp(j_mood + (party_on != \"\" ? 2 : 0), 0, 100) : j_mood"
+                "expr": "j_in ? clamp(j_mood + ((party_on != \"\" and not party_over) ? 2 : 0), 0, 100) : j_mood"
               },
               {
                 "set": "k_mood",
-                "expr": "k_in ? clamp(k_mood + (party_on != \"\" ? 2 : 0), 0, 100) : k_mood"
+                "expr": "k_in ? clamp(k_mood + ((party_on != \"\" and not party_over) ? 2 : 0), 0, 100) : k_mood"
               },
               {
                 "set": "l_mood",
-                "expr": "l_in ? clamp(l_mood + (party_on != \"\" ? 2 : 0), 0, 100) : l_mood"
+                "expr": "l_in ? clamp(l_mood + ((party_on != \"\" and not party_over) ? 2 : 0), 0, 100) : l_mood"
               },
               {
                 "set": "m_mood",
-                "expr": "m_in ? clamp(m_mood + (party_on != \"\" ? 2 : 0), 0, 100) : m_mood"
+                "expr": "m_in ? clamp(m_mood + ((party_on != \"\" and not party_over) ? 2 : 0), 0, 100) : m_mood"
               },
               {
                 "set": "location",
-                "expr": "party_on != \"\" ? \"휴게실\" : location"
+                "expr": "((party_on != \"\" and not party_over) ? \"휴게실\" : location)"
+              },
+              {
+                "set": "party_fresh",
+                "expr": "((party_on != \"\" and not party_over) ? true : party_fresh)"
+              },
+              {
+                "set": "party_over",
+                "expr": "true"
               }
             ],
-            "inject": "[생일 파티] 차린 것은 없어도 다 같이 둘러앉아 축하했다 — {party_why}이다. 조촐한 자리다."
+            "inject": "{((party_on != \"\" and not party_over) ? \"[생일 파티] 차린 것은 없어도 다 같이 둘러앉아 축하했다 — \" + party_why + \"이다. 조촐한 자리다.\" : \"\")}"
           }
         ]
       },

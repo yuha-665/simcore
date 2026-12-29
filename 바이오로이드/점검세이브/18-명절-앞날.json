@@ -230,6 +230,8 @@
    "party_on": "",
    "party_why": "",
    "party_pic": "",
+   "party_over": false,
+   "party_fresh": false,
    "cakes": 0,
    "ye_seen": 0,
    "ye_n": 0,

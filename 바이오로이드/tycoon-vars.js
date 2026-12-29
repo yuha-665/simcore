@@ -1056,11 +1056,17 @@ console.log('━━ 📅 한 해 — 축제 · 휴일 · 생일 ━━');
     const g = [said(m, '식구가 된 지 100일이다 — 저녁에 휴게실'), today(a.state) === today(m), when(TWO, a.state).slice(1), a.state.vars.location, sees(a.state), a.send.promptBlock.includes('[아직 잠들지 않았다]') && a.send.promptBlock.includes(n1), v.it_bcake, v.b_mood - a.state.vars.b_mood, v.b_int - a.state.vars.b_int, v.a_mood - a.state.vars.a_mood, v.cakes, photo?.title, c.send.promptBlock.includes(`주인공(${n1})`) && c.send.promptBlock.includes('[파티 중]'), today(z) - today(m), z.vars.party_on, sees(z), sees(step(z, {}).state)];
     return [J(g) === J([true, true, '19:00', '휴게실', 'party', true, 0, BP.cake.star.mood + BP.cake.all, BP.cake.star.int, BP.cake.all, 1, iga2(n1) + ' 식구가 된 지 100일', true, 1, '', '', '']), J(g)];
   });
-  check('생일의 저녁 — 케이크가 없으면 그 줄이 잠기고 저녁상은 돈이 든다. 안 고르면 말로만. 고르기 전에 날이 바뀌면 아무에게도 안 간다', () => {
+  check('생일의 저녁 — 케이크가 없으면 그 줄이 잠기고 저녁상은 돈이 든다. 안 고르면 말로만. 고르기 전에 날이 바뀌면 딴 날에는 아무에게도 안 간다', () => {
     const m = step(hundred(), { arm: ['sleep'] }).state, no = pickN(TWO, m, 1).no, t = pickN(TWO, m, 2).state.vars; let w = m; for (let i = 0; i < 3; i++) w = step(w, {}).state;
     const late = step(m, { arm: ['sleep'] }).state; let x = late; for (let i = 0; i < 3; i++) x = step(x, {}).state;
     const g = [!!no, m.vars.credits - t.credits, t.wk_gift - m.vars.wk_gift, t.b_mood - m.vars.b_mood, t.b_int - m.vars.b_int, w.vars.b_mood - m.vars.b_mood, w.vars.b_int - m.vars.b_int, today(late) - today(m), x.vars.a_mood - late.vars.a_mood, x.vars.location === late.vars.location];
     return [J(g) === J([true, BP.table.cost, BP.table.cost, BP.table.star.mood + BP.table.all, BP.table.star.int, BP.word, 0, 1, 0, true]), J(g)];
+  });
+  check('생일의 저녁 — 고르지 않고 자 버리면 그날 밤 말로만 축하한 것이 된다. 이튿날 이름 빠진 글이 안 오고, 남은 카드는 지나갔다고 말한다', () => {
+    const m = step(hundred({ it_bcake: 1 }), { arm: ['sleep'] }).state, late = step(m, { arm: ['sleep'] }), base = step(withVars(m, { party_on: '' }), { arm: ['sleep'] }).state.vars, card = engine.pendingChoiceEvent(TWO, late.state), open = card.choices.map((c, i) => engine.pickChoice(TWO, late.state, i).ok); let x = late, said3 = ''; for (let i = 0; i < 4; i++) { x = step(x.state, {}); said3 += x.send.promptBlock; }
+    const word = pickN(TWO, m, 3), slept = step(word.state, { arm: ['sleep'] }).state.vars, base2 = step(withVars(word.state, { party_on: '' }), { arm: ['sleep'] }).state.vars, day = turn(TWO, m, { dayPassed: true }).state.vars, dayBase = turn(TWO, withVars(m, { party_on: '' }), { dayPassed: true }).state.vars;
+    const g = [late.state.vars.a_mood - base.a_mood, late.state.vars.b_mood - base.b_mood, J(open), card.choices[2].label.includes('지나갔다'), said3.includes('[생일 파티]'), said3.includes('— 이다'), said3.includes('말로만 축하하고 지나갔다'), sees(x.state), slept.a_mood - base2.a_mood, word.send.promptBlock.includes(`축하했다 — ${iga2(PEOPLE[1].name)} 식구가 된 지 100일이다.`), day.a_mood - dayBase.a_mood];
+    return [J(g) === J([BP.word, BP.word, '[false,false,true]', true, false, false, true, '', 0, true, BP.word]), J(g)];
   });
   check('생일의 저녁 — 저녁이 되면 저절로도 열린다. 밀브룩에 나가 있으면 기다리고, 둘이 같은 날이면 둘 다 주인공. 빨리 가기는 그날 못 건너뛴다', () => {
     const eve = (v) => step(old2(on(TWO, 2187, 7, 10, { b_in: true, b_birth: '2187-4-1', a_birth: '2186-1-1', dawn_day: '2187-7-10', time_epoch: epoch(2187, 7, 10, 18), location: '부엌', ...v })), {}).state;
@@ -1072,6 +1078,17 @@ console.log('━━ 📅 한 해 — 축제 · 휴일 · 생일 ━━');
     const m = wake(Q, 2187, 8, 9, { my_birth: '08-09', a_mood: 40, a_birth: '2186-1-1' }), a = turn(Q, m, { arm: ['sleep'] }), one = pickN(Q, a.state, 1), two = pickN(Q, a.state, 2), z = turn(Q, one.state, { arm: ['sleep'] }).state, none = wake(Q, 2187, 8, 9, { a_mood: 40, a_birth: '2186-1-1' });
     const g = [said(m, '모르는 척한다'), said(m, '케이크'), a.send.promptBlock.includes('그 문 앞에 서는 데까지만'), a.state.vars.location, engine.pendingChoiceEvent(Q, a.state)?.id, ...[one, two].flatMap((r) => [r.state.vars.a_mood - a.state.vars.a_mood, r.state.vars.it_cake, r.state.vars.location, (r.state.papers.now || []).some((x) => x.id === 'party_photo' && x.title === '매니저의 생일'), r.send.promptBlock.includes(`[손편지] 이번 글에 손편지를 넣는다 — 쓰는 사람: ${PEOPLE[0].name}.`)]), today(z) - today(m), said(none, '생일')];
     return [J(g) === J([true, false, true, '숙소', 'my_day', Y.mine, 1, '휴게실', true, true, Y.mine, 1, '휴게실', true, true, 1, false]), J(g)];
+  });
+  check('내 생일 — 문 앞에서 고르지 않고 또 하루 마감을 누르면 식구들이 끌고 들어간다. 그날 저녁에 사진과 손편지까지 다 있고, 두 번 열리지 않는다. 다시 누르면 잔다', () => {
+    const m = wake(Q, 2187, 8, 9, { my_birth: '08-09', a_mood: 40, a_birth: '2186-1-1' }), a = turn(Q, m, { arm: ['sleep'] }), b = turn(Q, a.state, { arm: ['sleep'] }), v = b.state.vars, p = b.send.promptBlock, c = turn(Q, b.state, {}), d = turn(Q, c.state, {}), z = turn(Q, b.state, { arm: ['sleep'] }), rest = [turn(Q, z.state, {})]; rest.push(turn(Q, rest[0].state, {})); const later3 = [c, d].map((t) => t.send.promptBlock).join(), next = [z, ...rest].map((t) => t.send.promptBlock).join();
+    const day = turn(Q, a.state, { dayPassed: true }).state.vars, dayBase = turn(Q, withVars(a.state, { party_on: '' }), { dayPassed: true }).state.vars;
+    const g = [today(b.state) - today(m), v.location, v.a_mood - a.state.vars.a_mood, v.it_cake, (b.state.papers.now || []).some((x) => x.id === 'party_photo' && x.title === '매니저의 생일'), p.includes('[손편지] 이번 글에'), p.includes('끌고 들어간다'), p.includes('[하루 마감]'), d.state.vars.a_mood - v.a_mood, d.state.vars.it_cake, later3.includes('[생일 파티]'), engine.pendingChoiceEvent(Q, d.state)?.id || '', today(z.state) - today(m), next.includes('[생일 파티]'), day.a_mood - dayBase.a_mood, day.it_cake];
+    return [J(g) === J([0, '휴게실', Y.mine, 1, true, true, true, false, 0, 1, false, '', 1, false, Y.mine, 1]), J(g)];
+  });
+  check('생일의 저녁 — 안 골라 저절로 흘러간 파티는 그 글이 나온 뒤에 잔다. 바로 하루 마감을 눌러도 파티의 답이 먼저다', () => {
+    const flow = (bot, st, n) => { let s = st; for (let i = 0; i < n; i++) s = turn(bot, s, {}).state; const a = turn(bot, s, { arm: ['sleep'] }), b = turn(bot, a.state, { arm: ['sleep'] }); return [a.send.promptBlock.includes('[생일 파티]'), a.send.promptBlock.includes('[하루 마감]'), a.send.promptBlock.includes('[손편지]'), today(a.state) - today(st), b.send.promptBlock.includes('[하루 마감]'), today(b.state) - today(st)]; };
+    const crew = step(hundred(), { arm: ['sleep'] }).state, mine = turn(Q, wake(Q, 2187, 8, 9, { my_birth: '08-09', a_birth: '2186-1-1' }), { arm: ['sleep'] }).state, g = [flow(TWO, crew, 3), flow(Q, mine, 2)], ate = step(pickN(TWO, crew, 2).state, { arm: ['sleep'] });
+    return [J(g) === J([[true, false, false, 0, true, 1], [true, false, true, 0, true, 1]]) && today(ate.state) - today(crew) === 1, J(g)];
   });
   check('손편지 — 내 생일에만, 식구마다 한 통씩 쓰게 하고 편지함에 남는다. 식구 파티에는 없다', () => {
     const ask = turn(TWO, old2(on(TWO, 2187, 8, 9, { my_birth: '08-09', a_birth: '2186-1-1', b_in: true, b_birth: '2186-1-2', dawn_day: '2187-8-9', party_call: true, time_epoch: epoch(2187, 8, 9, 19) })), {}).state, s = JSON.parse(J(ask)); s.meta.pendingChoicePick = 0;

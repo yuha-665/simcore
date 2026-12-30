@@ -34,7 +34,7 @@ const SCENES = [
   },
   {
     title: '📟 태블릿', cue: '관리 사무실',
-    plain: '정제소 일은 모두 [📟 태블릿]에서 정한다. 홈 화면 왼쪽의 [오늘 할 일]을 위에서부터 하나씩 누르면 된다.',
+    plain: '정제소 일은 모두 [📟 태블릿]에서 정한다. 홈 화면 왼쪽의 [오늘 할 일]을 위에서부터 하나씩 누르면 된다. 앱은 처음에 꼭 쓰는 것만 있고, 때가 되거나 갖추면 하나씩 열린다 — 아래 설명에 나오는 앱이 아직 없으면 맨 위 판을 본다.',
   },
   {
     title: '📅 담당과 쉬는 날', cue: '생산실',
@@ -78,7 +78,7 @@ const SCENES = [
   },
   {
     title: '💬 그 밖의 재미', cue: '휴게실',
-    plain: '[메신저]로 식구와 거래처에 톡을 보내고, [방송]을 켜면 저녁에 시청자와 이야기한다. 후원은 그날 밤 들어온다. 식구가 넷쯤 되면 [주간 배정]에서 가끔 한 사람에게 홍보를 맡긴다. 만드는 대신 구독자를 모으고, 구독자가 많을수록 파는 값이 조금 오른다. 쉬는 날에는 [나들이]로 밀브룩에 다녀온다.',
+    plain: '[메신저]로 식구와 거래처에 톡을 보낸다. [상점]에서 방송 세트를 들이면 [방송]이 열려, 켜면 저녁에 시청자와 이야기한다. 후원은 그날 밤 들어온다. 식구가 넷쯤 되면 [주간 배정]에서 가끔 한 사람에게 홍보를 맡긴다. 만드는 대신 구독자를 모으고, 구독자가 많을수록 파는 값이 조금 오른다. 쉬는 날에는 [나들이]로 밀브룩에 다녀온다.',
   },
   {
     title: '🗓️ 첫날에 할 일', cue: '배양조 구역',
@@ -100,8 +100,8 @@ function buildGuide(people) {
       const page = (say, more = '') => ({ when: `start_who == ${Q(p.name)}${more}`, cue: g.cue, img: `${p.key}.${p.outfit}.${g.face[p.id] || 'smile'}`, text: say ? `<span class="vn-say">“${say}”</span>` : g.plain });
       return g.calm[p.id] ? [page(g.say[p.id], ' and rent_full > 0'), page(g.calm[p.id], ' and rent_full == 0')] : [page(g.say[p.id])];
     })),
-    /** 태블릿 앱 — 읽는 법은 뺀다(무대에서만 쓰는 말) */
-    tpl: (board, boards) => boards(...PAGES.slice(1).map((g) => board(g.title, `<p>${g.plain}</p>`))),
+    /** 태블릿 앱 — 읽는 법은 뺀다(무대에서만 쓰는 말). first = 맨 위에 얹을 판(차례로 열리는 앱 — unlock.js) */
+    tpl: (board, boards, first = []) => boards(...first, ...PAGES.slice(1).map((g) => board(g.title, `<p>${g.plain}</p>`))),
   };
 }
 

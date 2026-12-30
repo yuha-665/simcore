@@ -8,11 +8,12 @@
 // - 축제는 행성마다 한 해에 두 주(SPOTS의 fest). 그 사이에 가면 저절로 축제날이다(vy_fest) — 그림 · 닿는 시각 · 있는 일이 바뀌고 도장이 하나 더 찍힌다. 밀브룩의 축제(days.js의 fest)와는 다른 일이다.
 // - 달력에는 id 없이 적는다. id가 있으면 day_id가 두 주 내내 차서 랜덤 사건과 찾아오기와 1부의 막이 다 멈춘다. 열려 있는지는 달과 날로 따로 센다(vf_now).
 // - 축제마다 큰 간판 하나. 두면 그곳의 경쟁 회사 것이고, 사면 올해는 정제소의 것이다. 안 가고도 살 수 있다.
+// - 밀브룩에 소형 우주항이 서 있으면(vy_port) 거기서 떠나고 뱃삯이 V.port%만큼 싸다(rev 60). 없으면 이웃 섹터의 이착륙장까지 나가서 탄다.
 // - 안 가도 손해는 없다. 글은 무슨 일이 있었는지만 적는다 — 대사와 매니저의 반응은 이야기의 몫이다(date.js와 같다).
 // - 지역과 회사의 이름은 planet.js의 REGIONS, 여기는 그 지역에서 내리는 곳. at은 장소 변수의 값이라 하던 판이 있으면 바꾸지 않는다.
-const T = require('./numbers'), { COMPANY } = require('./story'), { REGIONS, STEP, HALF, won3 } = require('./planet'), V = T.voyage, Q = JSON.stringify;
+const T = require('./numbers'), TOWN = require('./village'), { COMPANY } = require('./story'), { REGIONS, STEP, HALF, won3 } = require('./planet'), V = T.voyage, Q = JSON.stringify;
 const EMPTY = '비움', ALL = '다 같이', TRIP = '여행';
-const batchim = (s) => (s.charCodeAt(s.length - 1) - 0xac00) % 28 > 0, wa = (s) => s + (batchim(s) ? '과' : '와'), won = (n) => n.toLocaleString('en-US');
+const batchim = (s) => (s.charCodeAt(s.length - 1) - 0xac00) % 28 > 0, wa = (s) => s + (batchim(s) ? '과' : '와'), won = (n) => n.toLocaleString('en-US'), PORT = '소형 우주항';
 
 // at 내리는 곳, w 배경 그림 낱말(bg.<w>.<시간>.clear), tune 그곳의 낮과 저녁에 흐르는 곡(밤은 밤 곡 그대로 — 유저가 고름 2026-12-29, 소리/배경음악-주문서.md), map 여행 지도에서 그 행성의 가운데와 반지름(%) — 그림 map_planets를 재서 적었다
 // fest 축제 — from [달, 날]부터 두 주, spot 열리는 자리, hour 닿는 시각(그림에 맞춘다), all 그림을 밤까지 쓴다(아니면 저녁 여덟 시부터 그곳의 밤 그림), tune 곡(들뜬 축제 bgm_fest · 고요한 축제 bgm_fest_calm), board 큰 간판이 걸리는 데, see 어떤 축제인가, late 축제가 끝난 뒤, tales 거기서 있는 일 셋
@@ -55,7 +56,7 @@ const during = (from, off, n) => { const [a, b] = dayAt(from, off), [c, d] = day
 // vq 그 축제를 마지막으로 본 해, vp 처음 본 날(축제 도장), vg 간판을 건 횟수. shown 축제 그림을 쓰는 때
 const F = V.fest, PLACES = REGIONS.map((r) => {
   const x = SPOTS[r.id], f = x.fest, fest = { ...f, when: during(f.from, 0, F.days), soon: during(f.from, -F.soon, F.days + F.soon), start: dayText(f.from), end: dayText(dayAt(f.from, F.days - 1)), sign: F.sign[r.id] };
-  return { ...r, ...x, fest, fare: V.fare[r.id], n: `vs_${r.id}`, memo: `vd_${r.id}`, vq: `vq_${r.id}`, vp: `vp_${r.id}`, vg: `vg_${r.id}`, can: `${r.sh} >= ${STEP}`, shown: `(vy_fest${f.all ? '' : ' and hour >= 5 and hour < 20'})` };
+  return { ...r, ...x, fest, fare: V.fare[r.id], low: Math.round(V.fare[r.id] * (100 - V.port) / 100), n: `vs_${r.id}`, memo: `vd_${r.id}`, vq: `vq_${r.id}`, vp: `vp_${r.id}`, vg: `vg_${r.id}`, can: `${r.sh} >= ${STEP}`, shown: `(vy_fest${f.all ? '' : ' and hour >= 5 and hour < 20'})` };
 });
 /** 달력에 적을 날 — 첫날 한 칸에 이름, 열려 있는 두 주는 칸 구석의 그림으로. id를 안 적는 까닭은 위에 */
 const MARKS = PLACES.flatMap((p) => [
@@ -78,6 +79,8 @@ function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
   // 골라 가서 남은 식구가 있나(셋뿐인 판에서 셋을 다 고르면 없다), 그곳의 밤을 보내나. tier 사람 수로 정하는 것 셋 — 한 사람 · 셋까지 · 그보다 많이
   const chose = `vy_with != ${Q(ALL)} and vy_num < joined`, late = `vy_num <= ${V.few.upto}`, solo = `(vy_who != ${Q(EMPTY)} and vy_who != ${Q(ALL)})`, tier = (n, [a, b, c]) => `(${n} <= 1 ? ${a} : (${n} <= ${V.few.upto} ? ${b} : ${c}))`, TIERS = [V.two, V.few, V.all];
   const list = (a, b, c) => `${a} + (${b} != "" ? " · " + ${b} : "") + (${c} != "" ? " · " + ${c} : "")`, last = `(vy_with3 != "" ? vy_with3 : (vy_with2 != "" ? vy_with2 : vy_with))`;
+  /** 한 사람 왕복 뱃삯 — 우주항이 서 있으면 싼 값 */
+  const fare = (x) => `(vy_port ? ${at(x, (p) => p.low, 0)} : ${at(x, (p) => p.fare, 0)})`;
   const minutes = (h) => `${h} * 60 - hour * 60 - minute`, names = (f) => PLACES.map((p, i) => `(${f(p)} ? ${i ? `(${PLACES.slice(0, i).map(f).join(' or ')} ? " · " : "") + ` : ''}${Q(p.name)} : "")`).join(' + ');
 
   const vars = [
@@ -99,7 +102,8 @@ function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
     { id: 'vy_p2', label: '여행을 갈 둘째', expr: `${solo} and vy_who2 != ${Q(EMPTY)} ? vy_who2 : ""` }, { id: 'vy_p3', label: '여행을 갈 셋째', expr: `vy_p2 != "" and vy_who3 != ${Q(EMPTY)} ? vy_who3 : ""` },
     { id: 'vy_count', label: '여행을 갈 식구 수', expr: sum(people.map(goes)), format: '{v}명' }, { id: 'vy_pick', label: '여행을 갈 사람', expr: `vy_who == ${Q(EMPTY)} ? "" : ${list('vy_who', 'vy_p2', 'vy_p3')}` },
     { id: 'vy_gain', label: '여행에서 오르는 것', expr: tier('vy_count', TIERS.map((t, i) => Q(`${i ? '모두 ' : ''}기분 +${t.mood} · 친밀도 +${t.int}${i < 2 ? ', 그곳의 밤까지' : ''}`))) },
-    { id: 'vy_cost', label: '뱃삯', expr: `${at('vy_to', (p) => p.fare, 0)} * (1 + max(1, vy_count))`, format: '{v}cr' },
+    { id: 'vy_port', label: '밀브룩의 우주항에서 떠남', expr: TOWN.openWhen(TOWN.LIST.find((p) => p.name === PORT)) },
+    { id: 'vy_cost', label: '뱃삯', expr: `${fare('vy_to')} * (1 + max(1, vy_count))`, format: '{v}cr' },
     { id: 'vy_names', label: '여행을 같이 간 사람들', expr: `vy_with == ${Q(ALL)} ? ${Q(ALL)} : ${list('vy_with', 'vy_with2', 'vy_with3')} + ${by(last, people.map((p) => [p.name, Q(wa(p.name).slice(-1))]), '""')}` },
     { id: 'vy_along', label: '누구와 온 여행인가', expr: `vy_with == ${Q(ALL)} ? "정제소 식구들과 다 같이" : vy_names + (vy_num <= 1 ? " 단둘이" : (vy_num == 2 ? " 셋이서" : " 넷이서"))` },
     { id: 'vy_been', label: '다녀온 지역', expr: names((p) => `${p.n} > 0`) },
@@ -112,7 +116,7 @@ function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
     { id: 'vf_sale', label: '간판 자리가 나온 지역', expr: `pl_on ? ${PLACES.reduceRight((rest, p) => `(${p.fest.soon} and ${p.can} ? ${Q(p.name)} : ${rest})`, '""')} : ""` },
     { id: 'vf_key', label: '간판 자리(표)', expr: '"" + year + vf_sale' },
     { id: 'vf_seen', label: '올해 그 축제에 다녀옴', expr: at('vf_go', (p) => `${p.vq} == year`, 'false') },
-    { id: 'vf_cost', label: '간판 값', expr: at('vf_sale', (p) => { const l = Array.from({ length: 13 }, (_, n) => Math.round(p.fest.sign * F.up ** n / 50) * 50); return l.slice(0, -1).reduceRight((rest, x, n) => `(${p.vg} == ${n} ? ${x} : ${rest})`, String(l.at(-1))); }, 0), format: '{v}cr' },
+    { id: 'vf_cost', label: '간판 값', expr: at('vf_sale', (p) => { const l = Array.from({ length: 13 }, (_, n) => Math.round(p.fest.sign * F.up ** n / 50) * 50); return `round(${l.slice(0, -1).reduceRight((rest, x, n) => `(${p.vg} == ${n} ? ${x} : ${rest})`, String(l.at(-1)))} * (100 - fame_off) / 5000) * 50`; }, 0), format: '{v}cr' },   // 명성의 뒤 등급이면 이름값만큼 싸다(planet.js의 fame_off) — 50cr 단위로
     { id: 'vf_room', label: '간판이 올릴 점유율(두 배)', expr: at('vf_sale', (p) => `max(0, min(${F.share * HALF}, ${p.br} * ${STEP} - ${p.sh}))`, 0) },
     { id: 'vf_stamps', label: '여행 수첩의 축제 도장', expr: sum(PLACES.map((p) => `${p.vp} != ""`)) },
     { id: 'vf_signs', label: '간판을 걸어 본 축제', expr: sum(PLACES.map((p) => `${p.vg} > 0`)) },
@@ -172,7 +176,7 @@ function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
 
   const spot = (p) => p.spots.slice(0, -1).reduceRight((rest, s, i) => `(${p.br} <= ${i + 1} ? ${Q(s)} : ${rest})`, Q(p.spots.at(-1)));
   const directives = [
-    { id: 'voyaging', when: 'vy_on != ""', text: `[여행 중] 매니저는 {vy_along} {vy_on}에 와 있다. {vy_fest ? ${at('vy_on', (p) => Q(`오늘은 이곳의 축제날이다 — 「${p.fest.name}」. 지금 있는 곳은 ${p.fest.spot}. ${p.fest.see}`))} : "지금 있는 곳은 " + location + " — " + ${at('vy_on', (p) => Q(p.see))}} {vy_new ? "여기서 있는 일: " + vy_tale + " " : ""}{vy_fest ? ${at('vy_on', (p) => `(hour >= ${p.fest.all ? V.night : 20} or hour < 5 ? ${Q(`${p.fest.late} `)} : "")`)} : (hour >= 20 or hour < 5 ? ${at('vy_on', (p) => Q(`${p.dusk} `))} : "")}{vy_fest ? ${at('vy_on', (p) => `${Q(`축제의 제일 큰 간판(${p.fest.board})은 올해 `)} + (vf_sign == ${Q(p.name)} ? "정제소의 것이다 — 우리 병 그림이 걸려 있고, 지나가던 사람들이 올려다본다. " : ${Q(`${p.rival}의 것이다. `)})`)} : ""}정제소의 지점도 이곳에 있다({${at('vy_on', spot)}}). {${chose} ? "다른 식구는 정제소에서 평소대로 일하고 있어 이 자리에 없다." : "같이 온 사람은 현황에 여행 중이라고 적힌 식구뿐이다."} 뱃삯은 장부에서 이미 빠졌다. 현황의 날씨는 밀브룩의 것이니 여기서는 쓰지 않는다. 돌아가는 배는 밤에 뜬다. 언제 돌아갈지는 유저가 정하니 그때까지 이곳의 장면에 머문다.` },
+    { id: 'voyaging', when: 'vy_on != ""', text: `[여행 중] 매니저는 {vy_along} {vy_on}에 와 있다. {vy_new ? (vy_port ? "밀브룩의 소형 우주항에서 화물선에 올라 왔다 — 집 앞에서 뜨는 배다. " : "협동조합 트럭으로 이웃 섹터의 이착륙장까지 나가 화물선을 얻어 타고 왔다. ") : ""}{vy_fest ? ${at('vy_on', (p) => Q(`오늘은 이곳의 축제날이다 — 「${p.fest.name}」. 지금 있는 곳은 ${p.fest.spot}. ${p.fest.see}`))} : "지금 있는 곳은 " + location + " — " + ${at('vy_on', (p) => Q(p.see))}} {vy_new ? "여기서 있는 일: " + vy_tale + " " : ""}{vy_fest ? ${at('vy_on', (p) => `(hour >= ${p.fest.all ? V.night : 20} or hour < 5 ? ${Q(`${p.fest.late} `)} : "")`)} : (hour >= 20 or hour < 5 ? ${at('vy_on', (p) => Q(`${p.dusk} `))} : "")}{vy_fest ? ${at('vy_on', (p) => `${Q(`축제의 제일 큰 간판(${p.fest.board})은 올해 `)} + (vf_sign == ${Q(p.name)} ? "정제소의 것이다 — 우리 병 그림이 걸려 있고, 지나가던 사람들이 올려다본다. " : ${Q(`${p.rival}의 것이다. `)})`)} : ""}정제소의 지점도 이곳에 있다({${at('vy_on', spot)}}). {${chose} ? "다른 식구는 정제소에서 평소대로 일하고 있어 이 자리에 없다." : "같이 온 사람은 현황에 여행 중이라고 적힌 식구뿐이다."} 뱃삯은 장부에서 이미 빠졌다. 현황의 날씨는 밀브룩의 것이니 여기서는 쓰지 않는다. 돌아가는 배는 밤에 뜬다. 언제 돌아갈지는 유저가 정하니 그때까지 이곳의 장면에 머문다.` },
     { id: 'voyage_back', when: 'vy_back', text: `[돌아온 아침] 어젯밤 {vy_went}에서 밤배를 타고 돌아와, 잠든 사이에 정제소에 닿았다. 어제는 {vy_along} 다녀온 여행이었다.{vf_saw != "" ? " 그곳에서는 축제가 열렸다 — 「" + vf_saw + "」." : ""}{${chose} ? " 남아 있던 식구들은 어땠는지 듣고 싶어 한다." : ""} 아침 장면은 숙소에서 시작한다.` },
   ];
 
@@ -205,22 +209,22 @@ function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
         choices: { [ALL]: { note: '갈 수 있는 식구 {vy_n}명 — 모두 오늘 일을 쉰다', when: 'vy_n >= 2', lock: '갈 수 있는 식구가 둘은 되어야 한다' }, ...mates(['vy_p2', 'vy_p3']) } },
       { var: 'vy_who2', label: '또 누구와', showWhen: `vy_on == "" and ${solo} and (vy_n >= 2 or vy_p2 != "")`, say: '{vy_p2 == "" ? "비워 두면 둘이서 간다" : (vy_p3 == "" ? "셋이서 간다" : "넷이서 간다")}', choices: mates(['vy_who', 'vy_p3']) },
       { var: 'vy_who3', label: '한 사람 더', showWhen: 'vy_on == "" and vy_p2 != "" and (vy_n >= 3 or vy_p3 != "")', say: '{vy_p3 == "" ? "비워 두면 셋이서 간다" : "넷이서 간다"}', choices: mates(['vy_who', 'vy_p2']) },
-      { var: 'vy_to', label: '어디로', keep: true, showWhen: 'vy_on == ""', say: `한 사람 왕복 {${won3(at('vy_to', (p) => p.fare, 0))}}cr{${at('vy_to', (p) => `(${p.n} == 0)`, 'false')} ? " · 처음이라 기분 +${V.first} 더" : ""}{vf_now != "" and vf_now == vy_to ? " · 축제날이라 기분 +${F.mood} 더" : ""}`,
-        choices: Object.fromEntries(PLACES.map((p) => [p.name, { note: `${p.at} · 한 사람 왕복 ${won(p.fare)}cr{${p.n} == 0 ? " · 처음이면 기분 +${V.first} 더" : " · " + ${p.n} + "번 다녀왔다"}{vf_now == ${Q(p.name)} ? ${Q(` · ${p.fest.icon} 지금 ${p.fest.name} — ${p.fest.end}까지`)} : ""}`, when: p.can, lock: `점유율 ${STEP / HALF}%부터` }])) },
+      { var: 'vy_to', label: '어디로', keep: true, showWhen: 'vy_on == ""', say: `한 사람 왕복 {${won3(fare('vy_to'))}}cr{vy_port ? " · 밀브룩 우주항에서 떠나 ${V.port}% 싸다" : ""}{${at('vy_to', (p) => `(${p.n} == 0)`, 'false')} ? " · 처음이라 기분 +${V.first} 더" : ""}{vf_now != "" and vf_now == vy_to ? " · 축제날이라 기분 +${F.mood} 더" : ""}`,
+        choices: Object.fromEntries(PLACES.map((p) => [p.name, { note: `${p.at} · 한 사람 왕복 {vy_port ? ${Q(won(p.low))} : ${Q(won(p.fare))}}cr{${p.n} == 0 ? " · 처음이면 기분 +${V.first} 더" : " · " + ${p.n} + "번 다녀왔다"}{vf_now == ${Q(p.name)} ? ${Q(` · ${p.fest.icon} 지금 ${p.fest.name} — ${p.fest.end}까지`)} : ""}`, when: p.can, lock: `점유율 ${STEP / HALF}%부터` }])) },
     ],
     actions: actions.map((a) => a.id),
     actionInfo: {
       vy_go: { title: `🚀 {vy_who == ${Q(EMPTY)} ? "행성 여행" : vy_pick + " → " + vy_to}`, note: `{vy_why != "" ? vy_why : "다음 입력에 떠난다. 매니저까지 " + ${won3('vy_cost')} + "cr" + (spare_cash < vy_cost ? " · ⚠ 다녀오면 이번 주 낼 돈이 모자란다" : "")}`, button: '{vy_why != "" ? "떠나기" : ' + won3('vy_cost') + ' + "cr에 떠나기"}', showWhen: 'vy_on == ""' },
       vy_home: { title: '🛬 {vy_on}', note: '하루 마감을 누르면 밤배로 돌아온다. 그 전에 돌아오고 싶으면 여기서 — 다음 입력에 정제소의 저녁으로 온다. 뱃삯은 안 돌려준다', button: '먼저 돌아오기', showWhen: 'vy_on != ""' },
       vf_buy: { title: `🪧 {${at('vf_sale', (p) => Q(`${p.fest.name}의 큰 간판`))}}`, showWhen: 'vf_sale != ""', button: `{vf_sign == vf_sale ? "걸었다" : ${won3('vf_cost')} + "cr에 걸기"}`,
-        note: `{vf_sign == vf_sale ? ${at('vf_sale', (p) => Q(`올해는 ${p.fest.board}에 정제소의 이름이 걸린다 — ${p.fest.end}까지.`))} : ${at('vf_sale', (p) => Q(`${p.fest.end}까지. ${p.fest.board} — 두면 ${p.rival}의 것이 걸린다. `))} + (vf_room > 0 ? "일요일 밤 그곳 점유율 +" + floor(vf_room / ${HALF}) + (vf_room % ${HALF} == 1 ? ".5" : "") + "%p" : "지점의 상한이라 점유율은 안 오른다") + ". 안 가도 살 수 있고, 걸 때마다 다음 해 값이 오른다" + (relief_owed > 0 or credits < vf_cost ? " · " + vf_why : (spare_cash < vf_cost ? " · ⚠ 걸면 이번 주 낼 돈이 모자란다" : ""))}` },
+        note: `{vf_sign == vf_sale ? ${at('vf_sale', (p) => Q(`올해는 ${p.fest.board}에 정제소의 이름이 걸린다 — ${p.fest.end}까지.`))} : ${at('vf_sale', (p) => Q(`${p.fest.end}까지. ${p.fest.board} — 두면 ${p.rival}의 것이 걸린다. `))} + (vf_room > 0 ? "일요일 밤 그곳 점유율 +" + floor(vf_room / ${HALF}) + (vf_room % ${HALF} == 1 ? ".5" : "") + "%p" : "지점의 상한이라 점유율은 안 오른다") + ". 안 가도 살 수 있고, 걸 때마다 다음 해 값이 오른다" + (fame_off > 0 ? " · 이름값으로 " + fame_off + "% 싸다" : "") + (relief_owed > 0 or credits < vf_cost ? " · " + vf_why : (spare_cash < vf_cost ? " · ⚠ 걸면 이번 주 낼 돈이 모자란다" : ""))}` },
     },
   };
 
   // 🗺️ 여행 지도 — 지도의 셋째 장. 그림이 뒤에 깔리고 행성마다 둥근 칸이 앉는다. 장소가 아니라 구역(zones)으로 적는 것은, 장소는 고를 때마다 그곳의 배경 그림이 지도를 덮기 때문이다(map.placeBg)
   const sheet = {
     id: 'planets', label: '행성', ratio: 0.563, bg: 'map_planets', fog: true, bgAlways: true, note: '정제소 물건이 닿는 곳. 여행은 행성 앱에서 떠난다.',
-    zones: PLACES.map((p) => { const [x, y, rx, ry] = p.map, m = 0.8; return { label: p.at, x: Math.round((x - rx - m) * 10) / 10, y: Math.round((y - ry - m * 1.78) * 10) / 10, w: Math.round((rx + m) * 20) / 10, h: Math.round((ry + m * 1.78) * 20) / 10, known: p.on, desc: `${p.name}. ${p.see} 한 사람 왕복 ${won(p.fare)}cr. 해마다 ${p.fest.start}부터 두 주 동안 ${p.fest.name}.` }; }),
+    zones: PLACES.map((p) => { const [x, y, rx, ry] = p.map, m = 0.8; return { label: p.at, x: Math.round((x - rx - m) * 10) / 10, y: Math.round((y - ry - m * 1.78) * 10) / 10, w: Math.round((rx + m) * 20) / 10, h: Math.round((ry + m * 1.78) * 20) / 10, known: p.on, desc: `${p.name}. ${p.see} 한 사람 왕복 ${won(p.fare)}cr(밀브룩에 소형 우주항이 서면 ${won(p.low)}cr). 해마다 ${p.fest.start}부터 두 주 동안 ${p.fest.name}.` }; }),
     exits: [{ label: '정제소', dir: 'w', at: 14, to: 'main' }],
   };
   const map = { exits: [{ label: '다른 행성', dir: 'e', at: 76, known: 'pl_on', to: sheet.id }], routes: [{ color: '#c58af0', path: ['하역장', '다른 행성'] }], sheets: [sheet] };
@@ -229,11 +233,12 @@ function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
     vars, derived, actions, detours, onTurn, events, directives, NIGHT, papers: [paper, tour], tab, map,
     todo: [
       { when: 'vy_on != ""', text: `🚀 {vy_on}에 와 있다 — 하루를 마치면 {${late} and not vy_dark and hour < ${V.night} ? "그곳의 밤부터 보낸다" : "밤배로 돌아온다"}`, tab: 'voyage', tone: 'ok' },
-      { when: `weekday == "월" and hour >= 5 and hour < ${V.until} and vy_next != "" and not (vf_go != "" and not vf_seen) and vy_day == "" and spare_cash >= 2 * ${at('vy_next', (p) => p.fare, 0)}`, text: `🚀 {vy_next}에 아직 안 가 봤다 — 둘이 {${won3(`2 * ${at('vy_next', (p) => p.fare, 0)}`)}}cr`, tab: 'voyage', tone: 'ok' },   // 월요일에만 — 날마다 조르지 않는다
-      { when: `weekday == "월" and hour >= 5 and hour < ${V.until} and vf_go != "" and not vf_seen and vy_day == "" and spare_cash >= 2 * ${at('vf_go', (p) => p.fare, 0)}`, text: `{${at('vf_go', (p) => Q(`${p.fest.icon} ${p.name}에서 ${p.fest.name} — ${p.fest.end}까지`))}}`, tab: 'voyage', tone: 'ok' },
+      { when: `weekday == "월" and hour >= 5 and hour < ${V.until} and vy_next != "" and not (vf_go != "" and not vf_seen) and vy_day == "" and spare_cash >= 2 * ${fare('vy_next')}`, text: `🚀 {vy_next}에 아직 안 가 봤다 — 둘이 {${won3(`2 * ${fare('vy_next')}`)}}cr`, tab: 'voyage', tone: 'ok' },   // 월요일에만 — 날마다 조르지 않는다
+      { when: `weekday == "월" and hour >= 5 and hour < ${V.until} and vf_go != "" and not vf_seen and vy_day == "" and spare_cash >= 2 * ${fare('vf_go')}`, text: `{${at('vf_go', (p) => Q(`${p.fest.icon} ${p.name}에서 ${p.fest.name} — ${p.fest.end}까지`))}}`, tab: 'voyage', tone: 'ok' },
       { when: `weekday == "월" and hour >= 5 and hour < ${V.until} and vf_sale != "" and vf_now == "" and vf_sign != vf_sale and relief_owed == 0 and spare_cash >= vf_cost`, text: `🪧 {${at('vf_sale', (p) => Q(`${p.name}의 ${p.fest.name}`))}} — 큰 간판 자리가 나왔다. {${won3('vf_cost')}}cr`, tab: 'voyage', tone: 'ok' },
     ],
-    notices: [{ id: 'vy_open', room: 'coop', when: PLACES.map((p) => `(${p.can})`).join(' or '), go: 'voyage', title: '빈자리가 있습니다', text: `물건을 싣고 가는 배에 사람도 탈 수 있습니다. 정제소 물건이 자리를 잡은 곳이면 어디든 모셔다드립니다. 벨드라 안이면 한 사람 왕복 ${won(PLACES[0].fare)}cr입니다.` },
+    notices: [{ id: 'vy_open', room: 'coop', when: PLACES.map((p) => `(${p.can})`).join(' or '), go: 'voyage', title: '빈자리가 있습니다', text: `물건을 싣고 가는 배에 사람도 탈 수 있습니다. 정제소 물건이 자리를 잡은 곳이면 어디든 모셔다드립니다. 벨드라 안이면 한 사람 왕복 {vy_port ? ${Q(won(PLACES[0].low))} : ${Q(won(PLACES[0].fare))}}cr입니다.` },
+      { id: 'vy_low', room: 'coop', when: `vy_port and (${PLACES.map((p) => `(${p.can})`).join(' or ')})`, go: 'voyage', title: '밀브룩에서 바로 뜹니다', text: `소형 우주항이 문을 열어, 여행 배편이 이제 밀브룩에서 바로 뜹니다. 이웃 섹터의 이착륙장까지 나가는 길이 줄어든 만큼 뱃삯을 ${V.port}% 내렸습니다. 벨드라 안이면 한 사람 왕복 ${won(PLACES[0].low)}cr입니다.` },
       // 한 해에 한 통 — 열리기 한 주 앞에. 그 뒤에야 갈 수 있게 됐으면 그때
       { id: 'vf_soon', room: 'coop', when: 'vf_sale != ""', key: 'vf_key', go: 'voyage', title: '{vf_now == "" ? "축제 배편 안내" : "지금 축제가 열리고 있습니다"}', text: `{${at('vf_sale', (p) => `${Q(`${p.name}의 ${p.fest.name} — `)} + (vf_now == "" ? ${Q(`${p.fest.start}부터 ${p.fest.end}까지입니다. `)} : ${Q(`${p.fest.end}까지입니다. `)})`)}}배편과 뱃삯은 평소와 같습니다. 축제에서 제일 큰 간판 자리도 나와 있습니다. {${won3('vf_cost')}}cr이고, 가지 않으셔도 걸어 드립니다.` }],
     // 신문이 아는 것(paper.js) · 현황의 한 줄

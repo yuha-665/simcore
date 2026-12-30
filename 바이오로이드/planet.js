@@ -7,9 +7,12 @@
 // - 축제의 간판(voyage.js)이 올려 줄 몫은 vb_에 적혀 온다 — 여기서는 일요일 밤에 같이 더할 뿐이다.
 // - 한 번 채운 목표 아래로는 안 내려간다. 낮다고 받는 벌은 없다. 안 봐도 손해가 없다.
 // - 이름(지역 · 회사)은 REGIONS 한 곳. 아스테르 합성만 1부에서 왔다(story.js의 COMPANY). id는 변수 이름이라 바꾸지 않는다.
+// - 명성의 뒤 등급(numbers.js의 fame.far, rev 61)이 여기에 닿는다: 지점 값이 싸지고(fame_off), 집중 지역이 일요일 밤마다 조금 더 오른다(fame_pull). 축제 간판 값은 voyage.js가 같은 값으로 깎는다.
 // - 소식은 협동조합의 편지와 신문으로 온다. 그곳에 직접 가는 것은 여행이다(voyage.js).
 const T = require('./numbers'), { COMPANY } = require('./story'), N = T.planet, Q = JSON.stringify;
-const HALF = 2, STEP = N.step * HALF, TOP = 3, NONE = '없음';
+const HALF = 2, STEP = N.step * HALF, TOP = 3, NONE = '없음', FAR = T.fame.far;
+/** 등급마다의 값 — 뒤 등급(FAR.from부터)만 list의 값, 앞은 0 */
+const byFar = (list) => T.fame.names.map((_, k) => (k >= FAR.from ? list[k - FAR.from] : 0));
 const batchim = (s) => (s.charCodeAt(s.length - 1) - 0xac00) % 28 > 0, iga = (s) => s + (batchim(s) ? '이' : '가'), eun = (s) => s + (batchim(s) ? '은' : '는'), eul = (s) => s + (batchim(s) ? '을' : '를'), won = (n) => n.toLocaleString('en-US');
 /** 세 자리마다 쉼표 — 식을 받아 글을 내는 식으로 */
 const won3 = (x) => `((${x}) >= 1000 ? floor((${x}) / 1000) + "," + ((${x}) % 1000 < 10 ? "00" : ((${x}) % 1000 < 100 ? "0" : "")) + (${x}) % 1000 : "" + (${x}))`;
@@ -71,19 +74,23 @@ function buildPlanet({ int, enm, Q1, SUN, goods, icons, lit }) {
     ...Object.entries(goods).map(([j, g]) => int(`sw_${g.v}`, `이번 주에 판 ${j}`, 0, 0, 9999999, Q1)),
     int('pl_ad', '지난주에 쓴 판촉비', 0, 0, 99999, Q1), int('pl_got', '지난주에 받은 행성 보너스', 0, 0, 99999, Q1), text('pl_hit', '지난주에 목표를 채운 지역'), int('rv_roll', '경쟁 회사 굴림', 0, 0, 999, Q1), text('rv_at', '지난주에 경쟁 회사가 할인한 지역'),
   ];
+  /** 지점 한 단계의 값 — 이름값만큼 싸다 */
+  const cost = (r) => `round(${byLevel([...r.cost, 0], r.br)} * (100 - fame_off) / 100)`;
   const derived = [
+    { id: 'fame_off', label: '이름값 — 지점과 간판 값 할인', expr: byLevel(byFar(FAR.off), 'rank'), format: '{v}%' },
+    { id: 'fame_pull', label: '이름값 — 집중 지역에 더 오르는 점유율(두 배)', expr: byLevel(byFar(FAR.pull.map((x) => x * HALF)), 'rank') },
     ...R.map((r) => ({ id: r.on, label: `${r.name} 열림`, expr: r.prev ? `pl_on and ${r.prev.sh} >= ${N.open * HALF}` : 'pl_on' })),
     { id: 'sw_sum', label: '이번 주 출하값', expr: Object.values(goods).map((g) => `sw_${g.v}`).join(' + ') },
     // 낼 것과 사료값을 빼고 남는 돈으로만 — 판촉 때문에 굶지 않게
     { id: 'pl_fee', label: '오늘 밤 나갈 판촉비', expr: `${at('pl_focus', ready, 'false')} and spare_cash >= ${promo(0)} ? ${promo(0)} : 0` },
-    ...R.map((r) => ({ id: r.gp, label: `${r.name} 오늘 밤 오를 점유율(두 배)`, expr: `${r.on} and ${room(r)} > 0 ? min(${room(r)}, (${ready(r)} ? ${base(r)} * (${focused(r)} ? ${N.focus} : 1) + (${focused(r)} and pl_fee > 0 ? ${promo(1)} : 0) : 0) + ${r.vb}) : 0` })),
+    ...R.map((r) => ({ id: r.gp, label: `${r.name} 오늘 밤 오를 점유율(두 배)`, expr: `${r.on} and ${room(r)} > 0 ? min(${room(r)}, (${ready(r)} ? ${base(r)} * (${focused(r)} ? ${N.focus} : 1) + (${focused(r)} and pl_fee > 0 ? ${promo(1)} : 0) + (${focused(r)} ? fame_pull : 0) : 0) + ${r.vb}) : 0` })),
     { id: 'pl_pay', label: '행성 보너스', expr: R.map((r) => byLevel([0, ...r.pay], `floor(${r.sh} / ${STEP})`)).join(' + '), format: '매주 {v}cr' },
     { id: 'pl_goals', label: '채운 목표', expr: R.map((r) => `floor(${r.sh} / ${STEP})`).join(' + ') },
     { id: 'pl_prey', label: '경쟁 회사가 노릴 만한 지역 수', expr: R.map((r) => `(${prey(r)} ? 1 : 0)`).join(' + ') },
     { id: 'pl_full', label: '집중 지역이 상한에 닿음', expr: `pl_on and ${at('pl_focus', (r) => `${room(r)} <= 0`, 'false')}` },
     { id: 'pl_idle', label: '집중 지역이 찾는 것을 맡은 사람이 없음', expr: `pl_on and ${at('pl_focus', nobody, 'false')}` },
     { id: 'pl_need', label: '지점을 올릴 만한 지역', expr: `pl_on ? ${R.reduceRight((rest, r) => `(${r.on} and ${r.br} < ${TOP} and ${room(r)} <= 0 ? ${Q(r.name)} : ${rest})`, '""')} : ""` },
-    { id: 'pl_need_cost', label: '그 지점의 값', expr: at('pl_need', (r) => byLevel([...r.cost, 0], r.br), 0) },
+    { id: 'pl_need_cost', label: '그 지점의 값', expr: at('pl_need', cost, 0) },
   ];
 
   // 일요일 밤 — 이자와 정산서 넘기기보다 먼저(schema.js). 판촉비와 보너스는 정산서의 '마을 · 그 밖'으로 간다
@@ -112,20 +119,20 @@ function buildPlanet({ int, enm, Q1, SUN, goods, icons, lit }) {
   const TPL = `<div class="pm">${R.map(star).join('')}</div>` + boards(cols(
     board('💰 행성 보너스', led(`매주 {pl_pay}cr`, 'sct-led-l {pl_pay > 0 ? "sct-c-warn" : "sct-c-dim"}') + `<p>목표 {pl_goals} / ${R.length * TOP} — 일요일 밤에 들어온다. 정산서에는 '마을 · 그 밖'으로 적힌다</p>`),
     board('📣 판촉', led('{pl_promo == "없음" ? "안 함" : pl_promo}', 'sct-led-l {pl_promo == "없음" ? "sct-c-dim" : "sct-c-ok"}') + `<p>{pl_promo == "없음" ? "돈을 쓰면 집중 지역이 더 빨리 오른다" : (pl_fee > 0 ? "일요일 밤에 " + ${won3('pl_fee')} + "cr이 나간다" : (${at('pl_focus', (r) => `${room(r)} <= 0`, 'false')} ? "집중 지역이 상한이라 이번 주는 돈이 안 나간다" : (${at('pl_focus', (r) => `${wants(r)} > 0`, 'false')} ? "낼 것을 빼면 모자라 이번 주는 쉰다" : "집중 지역이 찾는 것을 팔아야 나간다")))}</p>`),
-    board('🏷️ 오르는 법', `<p>그 주에 판 것 가운데 그 지역이 찾는 품목이 절반을 넘으면 +${N.gain[0][1]}%p, 4분의 1이 넘으면 +${N.gain[1][1]}%p, 조금이라도 팔면 +${N.gain[2][1]}%p. 집중 지역은 ${N.focus}배. 가끔 경쟁 회사가 할인을 걸면 ${N.rival.down}%p까지 깎이지만, 한 번 채운 목표 아래로는 안 내려간다</p>`)), `<div class="pm-cards">${R.map(card).join('')}</div>`);
+    board('🏷️ 오르는 법', `<p>그 주에 판 것 가운데 그 지역이 찾는 품목이 절반을 넘으면 +${N.gain[0][1]}%p, 4분의 1이 넘으면 +${N.gain[1][1]}%p, 조금이라도 팔면 +${N.gain[2][1]}%p. 집중 지역은 ${N.focus}배{fame_pull > 0 ? ", 거기에 이름값 +" + floor(fame_pull / ${HALF}) + (fame_pull % ${HALF} == 1 ? ".5" : "") + "%p" : ""}. 정제소 등급이 「${T.fame.names[FAR.from]}」부터면 이름값이 붙는다 — 집중 지역 +${FAR.pull.join(' → ')}%p, 지점과 축제 간판 값 −${FAR.off.join(' → ')}%. 가끔 경쟁 회사가 할인을 걸면 ${N.rival.down}%p까지 깎이지만, 한 번 채운 목표 아래로는 안 내려간다</p>`)), `<div class="pm-cards">${R.map(card).join('')}</div>`);
   const tabs = [
     {
       id: 'planet', label: '행성', icon: '🪐', when: 'pl_on', page: '시장', view: 'board', top: true, badge: `${SUN} and pl_need != "" and relief_owed == 0 and spare_cash >= pl_need_cost ? 1 : 0`, sub: '매주 {pl_pay}cr · 목표 {pl_goals}/' + R.length * TOP,
       note: '일요일 장터와 납품에서 판 것을 지역마다 견줘, 일요일 밤에 점유율이 오른다. 파는 값은 그대로다. 안 바꾸면 다음 주에도 그대로 간다.', template: TPL,
       slots: [
-        { var: 'pl_focus', label: '집중 지역', keep: true, bad: 'pl_full or pl_idle', say: `{pl_full ? "상한에 닿았다" : (pl_idle ? "찾는 것을 만드는 사람이 없다" : "${N.focus}배로 오른다")}`, choices: Object.fromEntries(R.map((r) => [r.name, { note: `${r.goods.join(' · ')} · 지금 {${half(r.sh)}}%{${r.sh} >= ${STEP * TOP} ? " · 다 채웠다" : (${room(r)} <= 0 ? " · 지점부터" : "")}`, ...(r.prev ? { when: r.on, lock: waits(r) } : {}) }])) },
+        { var: 'pl_focus', label: '집중 지역', keep: true, bad: 'pl_full or pl_idle', say: `{pl_full ? "상한에 닿았다" : (pl_idle ? "찾는 것을 만드는 사람이 없다" : "${N.focus}배로 오른다" + (fame_pull > 0 ? " · 이름값 +" + floor(fame_pull / ${HALF}) + (fame_pull % ${HALF} == 1 ? ".5" : "") + "%p" : ""))}`, choices: Object.fromEntries(R.map((r) => [r.name, { note: `${r.goods.join(' · ')} · 지금 {${half(r.sh)}}%{${r.sh} >= ${STEP * TOP} ? " · 다 채웠다" : (${room(r)} <= 0 ? " · 지점부터" : "")}`, ...(r.prev ? { when: r.on, lock: waits(r) } : {}) }])) },
         { var: 'pl_promo', label: '판촉', keep: true, say: '{pl_promo == "없음" ? "돈을 안 쓴다" : "매주 저절로 나간다"}', choices: Object.fromEntries(P.map(([k, [cost, up]]) => [k, { note: cost ? `한 주 ${won(cost)}cr · 집중 지역 +${up}%p 더` : '돈을 안 쓴다' }])) },
       ],
     },
     {
-      id: 'branch', under: 'planet', label: '지점', icon: '🏢', when: 'pl_on', note: `지점 한 단계가 점유율 ${N.step}%까지 연다. 목표를 채우면 매주 보너스가 들어온다. 일요일에만 올린다.`,
-      items: R.map((r) => ({ var: r.br, label: r.name, icon: r.icon, max: TOP, cost: byLevel([...r.cost, 0], r.br), requires: `${SUN} and relief_owed == 0 and ${r.on}`, requiresLabel: r.prev ? `일요일에만 · ${waits(r)}` : '일요일에만 · 구제 대출이 있으면 갚은 뒤에',
-        note: `지금 {${half(r.sh)}}% · 상한 {${r.br} * ${N.step}}%{${r.br} < ${TOP} ? " → " + (${r.br} + 1) * ${N.step} + "%" : ""}. 목표마다 매주 ${r.pay.join(' → ')}cr. 상대는 ${r.rival} — ${r.who}`,
+      id: 'branch', under: 'planet', label: '지점', icon: '🏢', when: 'pl_on', note: `지점 한 단계가 점유율 ${N.step}%까지 연다. 목표를 채우면 매주 보너스가 들어온다. 일요일에만 올린다. 정제소 등급이 「${T.fame.names[FAR.from]}」부터면 이름값으로 값이 ${FAR.off.join(' → ')}% 싸진다.`,   // 탭의 note는 틀을 안 푼다 — 지금 할인은 줄마다의 note에 적는다
+      items: R.map((r) => ({ var: r.br, label: r.name, icon: r.icon, max: TOP, cost: cost(r), requires: `${SUN} and relief_owed == 0 and ${r.on}`, requiresLabel: r.prev ? `일요일에만 · ${waits(r)}` : '일요일에만 · 구제 대출이 있으면 갚은 뒤에',
+        note: `지금 {${half(r.sh)}}% · 상한 {${r.br} * ${N.step}}%{${r.br} < ${TOP} ? " → " + (${r.br} + 1) * ${N.step} + "%" : ""}. 목표마다 매주 ${r.pay.join(' → ')}cr{fame_off > 0 ? " · 이름값으로 " + fame_off + "% 싸다" : ""}. 상대는 ${r.rival} — ${r.who}`,
         inject: `[행성 시장] ${r.name} — {${byLevel(['""', ...r.spots.map(Q)], r.br)}}. 협동조합이 사진을 보내왔다. 매니저가 그곳에 간 것은 아니다.` })),
     },
   ];

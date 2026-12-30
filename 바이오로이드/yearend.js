@@ -10,7 +10,7 @@
 // - 고르는 것이 없다. 누가 받는지는 한 해 기록이 정한다. 상품도 없다(유저) — 기분 · 포만도 · 친밀도만 오른다.
 // - 식구의 생일이나 100일과 겹친 날은 저녁에 저절로 안 열린다. 생일 파티를 마치고 하루 마감을 누르면 그때 온다(끼어들기의 차례 — schema.js).
 // - 사람마다 상을 받는 모습은 인물/<이름>.js의 prize 한 줄. 안 적은 사람은 아래 PLAIN을 쓴다.
-const T = require('./numbers'), { id: rec } = require('./yearbook');
+const T = require('./numbers'), { id: rec } = require('./yearbook'), { told } = require('./paper');
 const Q = JSON.stringify, NAME = '송년회', JOKE = '꽈당상', SAFE = '무사고상', STAR = '💫', NBSP = '\u00a0';
 const PLACES = [['🥇', '1등상'], ['🥈', '2등상'], ['🥉', '3등상']];
 const PLAIN = '메달을 받아 들고 한참 들여다보다가 목에 건 채로 자리로 돌아간다';
@@ -28,6 +28,9 @@ function buildYearend({ people, int, Q1, goods }) {
   const list = (f, say = (p) => Q(p.name), sep = ' · ') => people.map((p, i) => `(${f(p)} ? ${i ? `(${people.slice(0, i).map(f).join(' or ')} ? ${Q(sep)} : "") + ` : ''}${say(p)} : "")`).join(' + ');
   /** n째 상을 받을 수 있는 사람 — 있는 식구이고, 앞의 상을 안 받았다 */
   const free = (p, n) => [`${p.id}_in`, ...RANKS.filter((k) => k < n).map((k) => `ye_w${k} != ${Q(p.name)}`)].join(' and ');
+  /** 되는 것만 가운뎃점으로 잇는다 — [[조건, 글]] */
+  const chain = (items) => `(${items.map(([when, say], i) => `(${when} ? ${i ? `(${items.slice(0, i).map((x) => x[0]).join(' or ')} ? " · " : "") + ` : ''}${say} : "")`).join(' + ')})`;
+  const BOOK = [['work', '일한 날'], ['fine', '상급을 낸 날'], ['talk', '매니저와 이야기한 날'], ['pair', '매니저가 일을 거든 날'], ['cast', '방송에 나온 날'], ['date', '데이트한 날']];
   const won = (p) => `(ye_r_${p.id} > 0 or ye_fw == ${Q(p.name)})`, byPlace = (r, l) => l.reduceRight((rest, x, i) => `(${r} == ${i + 1} ? ${x} : ${rest})`, '0');
 
   const vars = [int('ye_seen', '송년회를 치른 해', 0, 0, 99999, Q1), int('ye_n', '치른 송년회', 0, 0, 999, Q1), text('ye_day', '송년회를 연 날'), { id: 'ye_new', label: '송년회의 첫 장면', type: 'bool', init: false, ...Q1 }, { id: 'ye_hold', label: '시상의 답으로 끼어듦', type: 'bool', init: false, ...Q1 }];
@@ -64,6 +67,8 @@ function buildYearend({ people, int, Q1, goods }) {
     // 등수 차례로 — 농담 상만 받은 사람은 끝에
     { id: 'ye_names', label: '상을 받는 사람', expr: 'ye_w1 + (ye_w2 != "" ? " · " + ye_w2 : "") + (ye_w3 != "" ? " · " + ye_w3 : "") + (ye_fw != "" and ye_fw != ye_w1 and ye_fw != ye_w2 and ye_fw != ye_w3 ? (ye_w1 != "" ? " · " : "") + ye_fw : "")' },
     { id: 'ye_lines', label: '상을 받는 모습', expr: list(won, (p) => Q(`${p.name} — ${p.prize || PLAIN}`), ' / ') },
+    // 한 해의 기록(yearbook.js) — 상은 품목과 쓰러진 횟수로만 정하고, 나머지 여섯 칸은 시상 사이의 이야깃거리로 건넨다(rev 60). 0인 칸과 아무것도 없는 사람은 뺀다
+    { id: 'ye_book', label: '한 해의 기록', expr: list((p) => `(${p.id}_in and ${BOOK.map(([k]) => rec(p, k)).join(' + ')} > 0)`, (p) => `${Q(`${p.name} — `)} + ${chain(BOOK.map(([k, say]) => [`${rec(p, k)} > 0`, `${Q(`${say} `)} + ${rec(p, k)}`]))}`, ' / ') },
   ];
 
   // 여는 순간 — 모두의 기분 · 포만도 · 친밀도, 받는 사람은 등수만큼 더. 고르는 것이 없어 저녁의 사건과 끼어들기가 같은 것을 쓴다
@@ -74,6 +79,7 @@ function buildYearend({ people, int, Q1, goods }) {
       set(`${p.id}_sat`, `${p.id}_in ? ${add(`${p.id}_sat`, E.all.sat)} : ${p.id}_sat`),
       set(`${p.id}_int`, `${p.id}_in ? ${add(`${p.id}_int`, `${E.all.int} + ${byPlace(`ye_r_${p.id}`, E.prize.int)}`, T.bond.top)} : ${p.id}_int`),
     ]),
+    told('ye', 'ye_says'),   // 다음 월요일 신문에 실린다(paper.js) — 한 해의 기록은 새해 첫날 밤에 지워지므로 지금 적는다
     set('ye_day', 'today_key'), set('ye_new', 'true'), set('ye_n', 'ye_n + 1'), set('location', '"휴게실"'), set('ye_seen', 'ye_year'),   // ye_seen이 마지막 — 그 뒤로는 열 송년회가 없다
   ];
   const events = [
@@ -98,7 +104,7 @@ function buildYearend({ people, int, Q1, goods }) {
   const rule = `(ye_top != "" ? "올해 가장 많이 만든 품목(차례대로): " + ye_top + ". 첫째 품목을 가장 많이 만든 사람이 1등상, 그다음 품목은 앞서 상을 받은 사람을 빼고 가장 많이 만든 사람이 차례로 2등상 · 3등상을 받는다. " : "올해는 만들어 낸 것이 없어 등수 상은 없다. ")`;
   const directives = [{
     id: 'yearend', when: 'ye_day == today_key',
-    text: `{ye_new ? "[${NAME}] " + ${open} + "휴게실에 식구가 다 모여 상을 차렸다 — 한 해를 닫는 송년회다. " + ${rule} + "누가 받는지는 한 해의 장부로 이미 정해져 있다(바꾸지 않는다): " + ye_says + ". 식구 하나가 장부를 들고 차례로 부르고, 종이로 접은 메달을 매니저가 목에 걸어 준다 — 건네는 말은 유저에게 맡기고 매니저의 말과 속마음은 대신 쓰지 않는다." + (joined == 1 ? " 식구가 하나뿐이라 부르는 사람도 받는 사람도 같다 — 그것부터가 웃음거리다." : "") + (ye_lines != "" ? " 상을 받는 모습: " + ye_lines + "." : "") + " 상품은 없다 — 박수와 한마디가 전부다. 못 받은 식구도 한마디씩 거든다." + (ye_fw != "" ? " ${JOKE}은 내년에는 쉬어 가며 하자는 뜻으로 준다." : "") + " 놀리더라도 다정하게, 어둡게 가지 않는다." : "[${NAME}의 밤] 오늘 저녁 휴게실에서 송년회를 열고 올해의 상을 나눴다 — " + ye_says + ". 아직 그날 밤이다. 언제 자리를 접을지는 유저가 정한다."}`,
+    text: `{ye_new ? "[${NAME}] " + ${open} + "휴게실에 식구가 다 모여 상을 차렸다 — 한 해를 닫는 송년회다. " + ${rule} + "누가 받는지는 한 해의 장부로 이미 정해져 있다(바꾸지 않는다): " + ye_says + ". 식구 하나가 장부를 들고 차례로 부르고, 종이로 접은 메달을 매니저가 목에 걸어 준다 — 건네는 말은 유저에게 맡기고 매니저의 말과 속마음은 대신 쓰지 않는다." + (joined == 1 ? " 식구가 하나뿐이라 부르는 사람도 받는 사람도 같다 — 그것부터가 웃음거리다." : "") + (ye_lines != "" ? " 상을 받는 모습: " + ye_lines + "." : "") + (ye_book != "" ? " 한 해의 기록(날 수): " + ye_book + ". 상을 부르는 사이사이 한두 마디 거리로만 꺼낸다 — 숫자를 줄줄이 읽지 않고, 상을 못 받은 식구에게도 이 가운데 하나는 짚어 준다." : "") + " 상품은 없다 — 박수와 한마디가 전부다. 못 받은 식구도 한마디씩 거든다." + (ye_fw != "" ? " ${JOKE}은 내년에는 쉬어 가며 하자는 뜻으로 준다." : "") + " 놀리더라도 다정하게, 어둡게 가지 않는다." : "[${NAME}의 밤] 오늘 저녁 휴게실에서 송년회를 열고 올해의 상을 나눴다 — " + ye_says + ". 아직 그날 밤이다. 언제 자리를 접을지는 유저가 정한다."}`,
   }];
 
   /** 하루 마감 — 첫 장면을 접는다. 연 날(ye_day)은 날짜가 바뀌면 저절로 안 맞는다 */

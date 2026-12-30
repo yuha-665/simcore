@@ -6,7 +6,7 @@
 // - 자리는 지금 있는 곳이다. 그 사람과 데이트하는 중에 건네면 그곳이 서약의 자리가 된다.
 // - 서약한 날 밤에는 그 사람이 방문을 두드린다 — date.js의 끼어들기를 그대로 쓴다(굴리는 대신 정해 둔다). 상애라 아침도 같이 맞는다.
 // - 사람마다의 글은 인물/<이름>.js의 vow. 안 적은 사람은 아래 PLAIN을 쓴다. 무슨 일이 있는지만 적는다 — 대사와 매니저의 반응은 적지 않는다.
-const T = require('./numbers'), TOWN = require('./village'), { LAST } = require('./bond'), { aboard } = require('./voyage');
+const T = require('./numbers'), TOWN = require('./village'), { LAST } = require('./bond'), { aboard } = require('./voyage'), { told } = require('./paper');
 const V = T.vow, B = T.bond, Q = JSON.stringify, EMPTY = '비움', NAME = '서약';
 const batchim = (s) => (s.charCodeAt(s.length - 1) - 0xac00) % 28 > 0, wa = (s) => s + (batchim(s) ? '과' : '와'), iga = (s) => s + (batchim(s) ? '이' : '가'), eun = (s) => s + (batchim(s) ? '은' : '는');
 const RING = { v: 'ring', icon: '💍', name: '서약 반지', cost: V.ring, keep: V.keep, it: 'it_ring', way: 'way_ring' };
@@ -54,7 +54,7 @@ function buildVow({ people, int, Q1, SUN, places, shown = {} }) {
     effects: [
       set(RING.it, `${RING.it} - 1`),
       ...people.flatMap((p) => { const me = `vow_who == ${Q(p.name)}`; return [set(`${p.id}_vow`, `${p.id}_vow or ${me}`), set(`${p.id}_vday`, `${me} ? year + "-" + month + "-" + dom : ${p.id}_vday`), set(`${p.id}_mood`, `${me} ? min(100, ${p.id}_mood + ${V.mood}) : ${p.id}_mood`)]; }),
-      set('vow_on', 'vow_who'), set('vow_at', 'location'), set('vow_new', 'true'),
+      set('vow_on', 'vow_who'), set('vow_at', 'location'), set('vow_new', 'true'), told('vow', 'vow_who'),   // 다음 월요일 신문에 실린다(paper.js)
       // 그날 밤 — 그 사람이 방문을 두드린다(date.js의 끼어들기가 읽는다). 벌써 방에 와 있는 밤이면 다시 두드리지 않는다
       set('visit_kind', 'night_on == "" ? 2 : 0'), set('visit_who', 'night_on == "" ? vow_who : ""'), set('visit_no', 'rand(1, 2)'),
       set('vow_who', Q(EMPTY)),

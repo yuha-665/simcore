@@ -309,15 +309,16 @@ const NEXT = { fare: Object.values(T.voyage.fare), sign: Object.keys(T.voyage.fa
 function planet(log, c, n, style, seed) {
   const P = T.planet, L = require('./planet').REGIONS, R = rng(seed), sh = L.map(() => 0), lv = L.map(() => 0), seals = L.map(() => 0), spent = { branch: 0, promo: 0, trip: 0, sign: 0 }, seen = new Set(), at = {}, r = { first: 999, done: 999, tour: 999 };
   let cash = log[c].cash, low = Infinity; const pay = (k, x) => { cash -= x; spent[k] += x; }, open = (i) => i === 0 || sh[i - 1] >= P.open, goal = (i) => Math.floor(sh[i] / P.step);
+  const FAR = T.fame.far, farOf = (w) => (style.plain ? 0 : Math.max(0, T.fame.at.filter((x) => log[w].fame >= x).length - FAR.from)), cut = (x, w) => Math.round(x * (100 - (farOf(w) ? FAR.off[farOf(w) - 1] : 0)) / 100);   // plain — 이름값 없이(견줄 때)
   for (let k = P.wait / 7; log[c + k]; k++) {
     cash += log[c + k].cash - log[c + k - 1].cash;
-    for (let i = 0; i < 5; i++) if (open(i) && lv[i] < 3 && sh[i] >= lv[i] * P.step && cash - L[i].cost[lv[i]] >= 3000) { pay('branch', L[i].cost[lv[i]]); lv[i]++; }
+    for (let i = 0; i < 5; i++) if (open(i) && lv[i] < 3 && sh[i] >= lv[i] * P.step && cash - cut(L[i].cost[lv[i]], c + k) >= 3000) { pay('branch', cut(L[i].cost[lv[i]], c + k)); lv[i]++; }
     const mix = log[c + k].mix, all = GOODS.reduce((a, g) => a + mix[g], 0), room = (i) => lv[i] * P.step - sh[i], f = L.findIndex((_, i) => open(i) && room(i) > 0), [fee, more] = P.promo[style.promo || '없음'];
-    L.forEach((x, i) => { const mine = x.goods.reduce((a, g) => a + mix[g], 0); if (!open(i) || room(i) <= 0 || mine <= 0) return; const part = mine / all; let up = part > P.gain[0][0] ? P.gain[0][1] : part >= P.gain[1][0] ? P.gain[1][1] : P.gain[2][1]; if (i === f) { up *= P.focus; if (fee && cash > fee + 1000) { pay('promo', fee); up += more; } } sh[i] = Math.min(lv[i] * P.step, sh[i] + up); });
+    L.forEach((x, i) => { const mine = x.goods.reduce((a, g) => a + mix[g], 0); if (!open(i) || room(i) <= 0 || mine <= 0) return; const part = mine / all; let up = part > P.gain[0][0] ? P.gain[0][1] : part >= P.gain[1][0] ? P.gain[1][1] : P.gain[2][1]; if (i === f) { up *= P.focus; if (fee && cash > fee + 1000) { pay('promo', fee); up += more; } if (farOf(c + k)) up += FAR.pull[farOf(c + k) - 1]; } sh[i] = Math.min(lv[i] * P.step, sh[i] + up); });
     const prey = L.map((_, i) => i).filter((i) => sh[i] > goal(i) * P.step); if (prey.length && R() < 1 / P.rival.every) { const i = prey[Math.floor(R() * prey.length)]; sh[i] = Math.max(goal(i) * P.step, sh[i] - P.rival.down); }
     L.forEach((x, i) => { if (goal(i)) cash += x.pay[goal(i) - 1]; });
     const fest = NEXT.fest.find(([w]) => w === k % 52);
-    if (style.travel && fest) { const i = fest[1], cost = NEXT.fare[i] * (n + 1), sign = Math.round(NEXT.sign[i] * NEXT.up ** seals[i]); if (sh[i] >= P.open && cash > cost + 2000) { pay('trip', cost); seen.add(i); if (style.sign && cash > sign + 5000) { pay('sign', sign); seals[i]++; sh[i] = Math.min(lv[i] * P.step, sh[i] + T.voyage.fest.share); } } }
+    if (style.travel && fest) { const i = fest[1], cost = NEXT.fare[i] * (n + 1), sign = cut(Math.round(NEXT.sign[i] * NEXT.up ** seals[i]), c + k); if (sh[i] >= P.open && cash > cost + 2000) { pay('trip', cost); seen.add(i); if (style.sign && cash > sign + 5000) { pay('sign', sign); seals[i]++; sh[i] = Math.min(lv[i] * P.step, sh[i] + T.voyage.fest.share); } } }
     else if (style.travel && k % 52 % style.travel === 3) { const i = [4, 3, 2, 1, 0].find((x) => sh[x] >= P.open && cash > NEXT.fare[x] * 2 + 2000); if (i != null) pay('trip', NEXT.fare[i] * 2); }
     if (r.first > k && sh[0] >= P.open) r.first = k; if (r.done > k && sh.every((x) => x >= P.step * 3)) r.done = k; if (r.tour > k && seen.size === 5) r.tour = k;
     low = Math.min(low, cash); if (k % 52 === 0) at[k / 52] = { cash, ...spent };
@@ -397,11 +398,14 @@ function report() {
       check('두 명이면 주문을 셋에 하나 넘게 채운다', d > 0.35 && d < 0.98, r0(d * 100) + '%');
     }],
     ['6-0. 명성과 등급 (사람 먼저 모으는 운영)', () => {
-      const last = T.fame.at.length - 1, when = (k, opt = {}) => med({ weeks: 60, ...opt }, (r) => first(r, (l) => l.rank >= k));
-      const at = T.fame.at.slice(1).map((_, i) => when(i + 1)), slow = when(1, { care: false });
-      check('둘째 등급은 10주 안, 끝 등급은 30~45주', at[0].mid <= 10 && slow.mid <= 13 && at[last - 1].mid >= 30 && at[last - 1].mid <= 45, at.map((x, i) => T.fame.names[i + 1] + ' ' + x.mid + '주').join(' · ') + ' (대화 없이 첫 승급 ' + slow.mid + '주)');
+      const last = T.fame.far.from - 1, LONG = 200, when = (k, opt = {}) => med({ weeks: 60, ...opt }, (r) => first(r, (l) => l.rank >= k));
+      const at = T.fame.at.slice(1, last + 1).map((_, i) => when(i + 1)), slow = when(1, { care: false });
+      check('둘째 등급은 10주 안, 1부의 끝 등급은 30~45주', at[0].mid <= 10 && slow.mid <= 13 && at[last - 1].mid >= 30 && at[last - 1].mid <= 45, at.map((x, i) => T.fame.names[i + 1] + ' ' + x.mid + '주').join(' · ') + ' (대화 없이 첫 승급 ' + slow.mid + '주)');
+      // 뒤의 세 등급(rev 61) — 갈수록 멀다. 첫째는 완납 앞뒤, 마지막은 2부의 한가운데
+      const far = T.fame.at.slice(last + 1).map((_, i) => med({ weeks: LONG }, (r) => first(r, (l) => l.rank >= last + 1 + i))), gap = [far[0].mid - at[last - 1].mid, far[1].mid - far[0].mid, far[2].mid - far[1].mid];
+      check('뒤의 세 등급은 갈수록 멀다 — 40~55주 · 60~90주 · 95~150주', far[0].mid >= 40 && far[0].mid <= 55 && far[1].mid >= 60 && far[1].mid <= 90 && far[2].mid >= 95 && far[2].mid <= 150 && gap[0] < gap[1] && gap[1] < gap[2], far.map((x, i) => T.fame.names[last + 1 + i] + ' ' + x.mid + '주').join(' · '));
       // 등급마다 그 등급에 머문 주의 판매 수입 대비 — 보너스는 두 주에 한 번이라 반으로 센다
-      const share = T.fame.bonus.map((b, k) => { let inc = 0, n = 0; for (const r of runs({ weeks: 60 })) for (const l of r.log) if (l.rank === k) { inc += l.inc; n++; } return b / T.order.every / (inc / n); });
+      const share = T.fame.bonus.map((b, k) => { let inc = 0, n = 0; for (const r of runs({ weeks: LONG })) for (const l of r.log) if (l.rank === k) { inc += l.inc; n++; } return b / T.order.every / (inc / n); });
       check('주문 보너스가 어느 등급에서나 주 벌이의 8~18% — 갈수록 묻히지 않는다', share.every((x) => x > 0.08 && x < 0.18), share.map((x) => r0(x * 100) + '%').join(' · '));
     }],
     ['6-1. 숙련도', () => {
@@ -530,7 +534,8 @@ function report() {
       for (const x of t) { console.log(`    ${x.n}명 · 2부가 없으면 남는 돈 ${x.none.join(' / ')}천cr`); for (const [k, v] of Object.entries(x.by)) console.log(`      ${k.padEnd(7)} 첫 목표 ${v.first}주 · 다 채움 ${v.done}주 · 일주 ${v.tour === 999 ? '—' : v.tour + '주'} · 남는 돈 ${v.left.join(' / ')}천cr`); }
       const every = t.flatMap((x) => Object.values(x.by));
       check('첫 목표는 석 달 안(여는 데 드는 두 주까지), 다섯 곳을 다 채우는 데는 한 해에서 두 해', every.every((v) => v.first <= 11 && v.done >= 45 && v.done <= 110), t.map((x) => x.n + '명 ' + Object.values(x.by).map((v) => v.done).join(' · ')).join(' / '));
-      check('지점만으로도 첫 두 해의 남는 돈이 뚜렷하게 준다(2부가 없을 때의 3분의 2 아래)', t.every((x) => x.by.시장만.left[1] < x.none[1] * 0.67 || x.n === 13), t.map((x) => `${x.n}명 ${x.by.시장만.left[1]} 대 ${x.none[1]}`).join(' · '));
+      // rev 61 — 명성의 뒤 등급이 주문 보너스를 올려(1,300 → 2,000 ~ 3,000cr) 완납 뒤에 남는 돈이 두 해에 7%쯤 늘었고, 이름값이 지점 값도 깎는다. 3분의 2였던 문턱을 4분의 3으로 — 여덟이면 72%(전에는 66%)
+      check('지점만으로도 첫 두 해의 남는 돈이 뚜렷하게 준다(2부가 없을 때의 4분의 3 아래)', t.every((x) => x.by.시장만.left[1] < x.none[1] * 0.75 || x.n === 13), t.map((x) => `${x.n}명 ${x.by.시장만.left[1]} 대 ${x.none[1]}`).join(' · '));
       check('크게 쓰면 첫해에 번 돈을 거의 다 쓴다(다섯 · 여덟이면 1할 아래). 그래도 바닥나지 않는다', t.slice(0, 2).every((x) => x.by.간판까지.left[0] < x.none[0] * 0.1) && every.every((v) => v.low > 0), t.map((x) => `${x.n}명 ${x.by.간판까지.left[0]} 대 ${x.none[0]}`).join(' · '));
     }],
   ];

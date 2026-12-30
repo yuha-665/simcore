@@ -116,7 +116,7 @@ function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
     { id: 'vf_sale', label: '간판 자리가 나온 지역', expr: `pl_on ? ${PLACES.reduceRight((rest, p) => `(${p.fest.soon} and ${p.can} ? ${Q(p.name)} : ${rest})`, '""')} : ""` },
     { id: 'vf_key', label: '간판 자리(표)', expr: '"" + year + vf_sale' },
     { id: 'vf_seen', label: '올해 그 축제에 다녀옴', expr: at('vf_go', (p) => `${p.vq} == year`, 'false') },
-    { id: 'vf_cost', label: '간판 값', expr: at('vf_sale', (p) => { const l = Array.from({ length: 13 }, (_, n) => Math.round(p.fest.sign * F.up ** n / 50) * 50); return l.slice(0, -1).reduceRight((rest, x, n) => `(${p.vg} == ${n} ? ${x} : ${rest})`, String(l.at(-1))); }, 0), format: '{v}cr' },
+    { id: 'vf_cost', label: '간판 값', expr: at('vf_sale', (p) => { const l = Array.from({ length: 13 }, (_, n) => Math.round(p.fest.sign * F.up ** n / 50) * 50); return `round(${l.slice(0, -1).reduceRight((rest, x, n) => `(${p.vg} == ${n} ? ${x} : ${rest})`, String(l.at(-1)))} * (100 - fame_off) / 5000) * 50`; }, 0), format: '{v}cr' },   // 명성의 뒤 등급이면 이름값만큼 싸다(planet.js의 fame_off) — 50cr 단위로
     { id: 'vf_room', label: '간판이 올릴 점유율(두 배)', expr: at('vf_sale', (p) => `max(0, min(${F.share * HALF}, ${p.br} * ${STEP} - ${p.sh}))`, 0) },
     { id: 'vf_stamps', label: '여행 수첩의 축제 도장', expr: sum(PLACES.map((p) => `${p.vp} != ""`)) },
     { id: 'vf_signs', label: '간판을 걸어 본 축제', expr: sum(PLACES.map((p) => `${p.vg} > 0`)) },
@@ -217,7 +217,7 @@ function buildVoyage({ people, int, Q1, SUN, folk, lit }) {
       vy_go: { title: `🚀 {vy_who == ${Q(EMPTY)} ? "행성 여행" : vy_pick + " → " + vy_to}`, note: `{vy_why != "" ? vy_why : "다음 입력에 떠난다. 매니저까지 " + ${won3('vy_cost')} + "cr" + (spare_cash < vy_cost ? " · ⚠ 다녀오면 이번 주 낼 돈이 모자란다" : "")}`, button: '{vy_why != "" ? "떠나기" : ' + won3('vy_cost') + ' + "cr에 떠나기"}', showWhen: 'vy_on == ""' },
       vy_home: { title: '🛬 {vy_on}', note: '하루 마감을 누르면 밤배로 돌아온다. 그 전에 돌아오고 싶으면 여기서 — 다음 입력에 정제소의 저녁으로 온다. 뱃삯은 안 돌려준다', button: '먼저 돌아오기', showWhen: 'vy_on != ""' },
       vf_buy: { title: `🪧 {${at('vf_sale', (p) => Q(`${p.fest.name}의 큰 간판`))}}`, showWhen: 'vf_sale != ""', button: `{vf_sign == vf_sale ? "걸었다" : ${won3('vf_cost')} + "cr에 걸기"}`,
-        note: `{vf_sign == vf_sale ? ${at('vf_sale', (p) => Q(`올해는 ${p.fest.board}에 정제소의 이름이 걸린다 — ${p.fest.end}까지.`))} : ${at('vf_sale', (p) => Q(`${p.fest.end}까지. ${p.fest.board} — 두면 ${p.rival}의 것이 걸린다. `))} + (vf_room > 0 ? "일요일 밤 그곳 점유율 +" + floor(vf_room / ${HALF}) + (vf_room % ${HALF} == 1 ? ".5" : "") + "%p" : "지점의 상한이라 점유율은 안 오른다") + ". 안 가도 살 수 있고, 걸 때마다 다음 해 값이 오른다" + (relief_owed > 0 or credits < vf_cost ? " · " + vf_why : (spare_cash < vf_cost ? " · ⚠ 걸면 이번 주 낼 돈이 모자란다" : ""))}` },
+        note: `{vf_sign == vf_sale ? ${at('vf_sale', (p) => Q(`올해는 ${p.fest.board}에 정제소의 이름이 걸린다 — ${p.fest.end}까지.`))} : ${at('vf_sale', (p) => Q(`${p.fest.end}까지. ${p.fest.board} — 두면 ${p.rival}의 것이 걸린다. `))} + (vf_room > 0 ? "일요일 밤 그곳 점유율 +" + floor(vf_room / ${HALF}) + (vf_room % ${HALF} == 1 ? ".5" : "") + "%p" : "지점의 상한이라 점유율은 안 오른다") + ". 안 가도 살 수 있고, 걸 때마다 다음 해 값이 오른다" + (fame_off > 0 ? " · 이름값으로 " + fame_off + "% 싸다" : "") + (relief_owed > 0 or credits < vf_cost ? " · " + vf_why : (spare_cash < vf_cost ? " · ⚠ 걸면 이번 주 낼 돈이 모자란다" : ""))}` },
     },
   };
 

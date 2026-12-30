@@ -781,7 +781,7 @@ function buildSchema(people, pics) {
         led(`{${g.v}_adj > 0 ? "▲" + ${g.v}_adj : (${g.v}_adj < 0 ? "▼" + abs(${g.v}_adj) : "―")}`, `{${g.v}_adj > 0 ? "sct-c-ok" : (${g.v}_adj < 0 ? "sct-c-bad" : "sct-c-dim")}`)])).join('')),
     cols(
       board('🚚 납품 주문', led(`{order_good == ${Q(NONE)} ? "없음" : order_good + " " + (${ORDER_QTY} - order_left) + "/" + ${ORDER_QTY}}`, 'sct-led-l sct-c-warn') + gauge(`order_good == ${Q(NONE)} ? 0 : ${ORDER_QTY} - order_left`, ORDER_QTY) + '<p>{order_label}</p>'),
-      board('🏅 정제소 등급', led('{rank_name}', 'sct-led-l sct-c-ok') + `<p>명성 {fame}{rank_next > 0 ? " · 다음 등급까지 " + rank_next : " · 끝 등급"}</p><p>주문을 다 채우면 명성 ${sayHard((h) => `+${Math.round(T.fame.order * h.fame)}`)}, 상급이나 특급이 나온 날 한 사람마다 ${sayHard((h) => (h.fame === 1 ? '' : `열에 ${Math.round(h.fame * 10)}번은 `))}+${T.fame.fine}. 등급이 오르면 주문 보너스가 ${sayHard((h) => T.fame.bonus.map((b) => Math.round(b * h.order)).join(' → '))}cr로 커진다.</p>`)),
+      board('🏅 정제소 등급', led('{rank_name}', 'sct-led-l sct-c-ok') + `<p>명성 {fame}{rank_next > 0 ? " · 다음 등급까지 " + rank_next : " · 끝 등급"}</p><p>주문을 다 채우면 명성 ${sayHard((h) => `+${Math.round(T.fame.order * h.fame)}`)}, 상급이나 특급이 나온 날 한 사람마다 ${sayHard((h) => (h.fame === 1 ? '' : `열에 ${Math.round(h.fame * 10)}번은 `))}+${T.fame.fine}. 등급이 오르면 주문 보너스가 ${sayHard((h) => T.fame.bonus.map((b) => Math.round(b * h.order)).join(' → '))}cr로 커진다.</p><p>등급은 ${T.fame.names.map((n, k) => `${n}${k ? `(${T.fame.at[k].toLocaleString('en-US')})` : ''}`).join(' → ')}. 「${T.fame.names[T.fame.far.from]}」부터는 빚을 다 갚은 뒤의 행성 시장에 이름값이 붙는다 — 지점과 축제 간판 값 −${T.fame.far.off.join(' → ')}%, 집중 지역의 점유율이 일요일 밤마다 +${T.fame.far.pull.join(' → ')}%p 더.</p>`)),
     `<p>특급은 숙련도 ${SKILL.names[SKILL_LAST]}인 품목에서 상급 대신 가끔 나온다. ${sayHard((h) => (h.weekly ? '시세는 일요일 아침마다 예고 없이 바뀌어 한 주를 간다. 내렸으면 창고에 두고 기다려도 된다. 주문은 2주마다 바뀌고, 일요일 아침에 미리 알린다.' : '시세는 달마다, 주문은 2주마다 바뀐다. 일요일 아침에 미리 알리고 그날 밤부터 적용된다.'))} 축제 앞에는 그 축제에 쓸 대목 주문이 온다 — 보너스가 두 배고, 시세가 내려도 평소 값을 쳐준다.</p>`);
   const levelCost = (list, v) => byHard((h) => byLevel(list.map((x) => T.priced(x, h.cost)), v));   // 시설은 여기에 장인이 깎아 주는 몫(VISIT.deal)
   const onSunday = (more, label) => ({ requires: `${SUN} and relief_owed == 0${more ? ` and ${more}` : ''}`, ...(label ? { requiresLabel: `${label} · 구제 대출이 있으면 갚은 뒤에` } : {}) });
@@ -1013,7 +1013,7 @@ function buildSchema(people, pics) {
       ...DUN.events,
       { id: 'debt_clear', when: 'debt <= 0', once: true, effects: [], notify: '중앙신용청에서 완납 증명서가 왔다 — 정제소의 빚이 모두 청산됐다.' },
       ...T.fame.names.slice(1).map((name, i) => ({ id: `rank_${i + 1}`, when: `rank >= ${i + 1}`, once: true, effects: [],
-        notify: `섹터 7 협동조합 소식지에 정제소 이야기가 실렸다 — 이제 '${name}'${iga(name).slice(-1) === '이' ? '으로' : '로'} 불린다.` })),
+        notify: `섹터 7 협동조합 소식지에 정제소 이야기가 실렸다 — 이제 '${name}'${iga(name).slice(-1) === '이' ? '으로' : '로'} 불린다.${i + 1 >= T.fame.far.from ? ' 섹터 7 밖에서도 이름이 먼저 가 있다 — 다른 지역에 지점과 축제 간판을 낼 때 전보다 싸게 자리를 얻는다.' : ''}` })),
       { id: 'town_mid', when: 'town_stage >= 1', once: true, effects: [], notify: '밀브룩이 달라졌다 — 흙길이 포장되고 새 집과 가게가 늘었다. 저녁이면 길을 따라 가로등이 켜진다.' },
       { id: 'town_late', when: 'town_stage >= 2', once: true, effects: [], notify: '밀브룩이 몰라보게 커졌다 — 언덕 전망대에서 내려다보면 밤에도 불빛이 끊이지 않는다.' },
       ...cands.map((p) => ({ id: `${p.id}_wake`, when: `${p.id}_in and start_who != ${Q(p.name)}`, once: true, effects: [DAYS.born(p), PAPER.born(p)],   // 첫 사람은 프롤로그가 깨운다. 태어난 날이 달력에 적힌다

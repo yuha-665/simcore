@@ -1921,6 +1921,22 @@ console.log('━━ 🪐 행성 시장 ━━');
     const count = Object.keys(GOODS).map((j) => R.filter((r) => r.goods.includes(j)).length), u = (f) => new Set(R.map(f)).size === R.length, src = fs.readFileSync(__P('planet.js'), 'utf8');
     return [R.length === 5 && count.every((n) => n === 2) && u((r) => r.rival) && u((r) => r.name) && u((r) => J(r.at)) && CR.rival === ST.COMPANY && !src.includes(ST.COMPANY + "'") && R.every((r) => r.cost.length === 3 && r.pay.length === 3 && r.spots.length === 3 && r.rest + N.step * 3 < 100), J(count)];
   });
+  // ═══ 🏅 명성의 뒤 등급 (rev 61) — numbers.js의 fame.far ═══
+  check('명성 — 등급 여덟. 이름 · 문턱 · 보너스 · 휴일 수당의 줄 수가 같고, 문턱은 갈수록 멀고 보너스는 커진다. 이름 끝이 ㄹ받침이 아니다(「…로 불린다」)', () => {
+    const F = T.fame, n = F.names.length, gaps = F.at.slice(1).map((x, i) => x - F.at[i]), lk = (fame, k, more = {}) => look(Z, sun({ fame, ...more }), k), top = F.at[n - 1];
+    const ranks = [F.at[F.far.from] - 1, F.at[F.far.from], F.at[F.far.from + 1], top].map((f) => lk(f, 'rank'));
+    return [n === 8 && F.at.length === n && F.bonus.length === n && T.year.holiday.pay.length === n && F.far.off.length === n - F.far.from && F.far.pull.length === n - F.far.from && gaps.every((g, i) => !i || g > gaps[i - 1]) && F.bonus.every((b, i) => !i || b > F.bonus[i - 1]) && F.names.every((x) => (x.charCodeAt(x.length - 1) - 0xac00) % 28 !== 8) && new Set(F.names).size === n
+      && J(ranks) === J([F.far.from - 1, F.far.from, F.far.from + 1, n - 1]) && lk(top, 'rank_name') === F.names[n - 1] && lk(top, 'rank_next') === 0 && lk(F.at[F.far.from], 'rank_next') === F.at[F.far.from + 1] - F.at[F.far.from] && lk(top, 'order_base', { upg_office: 0 }) === F.bonus[n - 1] && lk(top, 'holiday_pay') === T.year.holiday.pay[n - 1]
+      && TWO.rules.events.filter((e) => /^rank_\d$/.test(e.id)).length === n - 1 && TWO.rules.events.find((e) => e.id === `rank_${F.far.from}`).notify.includes('싸게 자리를 얻는다') && !TWO.rules.events.find((e) => e.id === `rank_${F.far.from - 1}`).notify.includes('싸게'), J([ranks, gaps])];
+  });
+  check('명성 — 뒤 등급의 이름값: 지점 값이 5 · 10 · 15% 싸지고, 집중 지역만 일요일 밤에 0.5 · 1 · 1.5%p 더 오른다. 앞 등급에는 없고, 지점의 상한은 안 넘는다', () => {
+    const F = T.fame, at = (k) => F.at[F.far.from + k], lk = (v, k) => look(Z, sun(v), k), off = [F.at[F.far.from] - 1, at(0), at(1), at(2)].map((fame) => lk({ fame }, 'fame_off')), pull = [F.at[F.far.from] - 1, at(0), at(1), at(2)].map((fame) => lk({ fame }, 'fame_pull'));
+    const buy = (fame) => { const r = applyUpgrade(Z, sun({ fame, sh_veldra: 40 }), 'br_veldra'); return r.ok ? SUN0.vars.credits - r.changes.credits : r; }, sold = { sw_milk: 100, pl_focus: V.name }, gp = (fame, more = {}) => lk({ fame, ...sold, ...more }, 'gp_veldra');
+    const n0 = still(sun({ fame: at(0) - 1, ...sold, ...OFF })).vars.sh_veldra, n2 = still(sun({ fame: at(2), ...sold, ...OFF })).vars.sh_veldra, app = screen(Z, sun({ fame: at(1) }), 'planet');
+    return [J(off) === J([0, ...F.far.off]) && J(pull) === J([0, ...F.far.pull.map((x) => x * 2)]) && buy(at(0) - 1) === V.cost[1] && J([0, 1, 2].map((k) => buy(at(k)))) === J(F.far.off.map((o) => Math.round(V.cost[1] * (100 - o) / 100)))
+      && gp(at(0) - 1) === 8 && gp(at(0)) === 9 && gp(at(2)) === 11 && gp(at(2), { pl_focus: RG.name }) === 4 && gp(at(2), { sh_veldra: 38 }) === 2 && gp(at(2), { sw_milk: 0 }) === 0 && n2 - n0 === 3
+      && lk({ fame: at(0) - 1, sh_veldra: 40 }, 'pl_need_cost') === V.cost[1] && lk({ fame: at(1), sh_veldra: 40 }, 'pl_need_cost') === Math.round(V.cost[1] * 0.9) && app.includes('이름값') && !/undefined|NaN/.test(app), J([off, pull, buy(at(0) - 1), [0, 1, 2].map((k) => buy(at(k))), gp(at(0) - 1), gp(at(2)), n2 - n0])];
+  });
   check('행성 — 세 막의 글은 길이가 알맞고, 식구의 이름이 없다. 지점의 글에는 매니저가 갔다는 말이 없다', () => {
     const all = PL.ACTS.flatMap((a) => [a.notify, a.secret]), say = R.flatMap((r) => r.spots);
     return [PL.ACTS.every((a) => a.notify.length <= 330 && a.secret.length <= 230) && ![...all, ...say].some((x) => /undefined|\{/.test(x) || READY.some((p) => x.includes(p.name))) && !say.some((x) => /매니저/.test(x)), J(all.map((x) => x.length))];
@@ -2143,6 +2159,10 @@ console.log('━━ 🚀 행성 여행 ━━');
     const buy = (st) => engine.runInstant(Z, st, 'vf_buy'), pre = monday(LN, {}, 1), b = buy(pre), v = b.state.vars, again = buy(b.state), said = prompt(turn(Z, b.state)), early = buy(monday(LN, {}, 2)), go2 = turn(Z, withVars(later(b.state, 7 * 1440), { vy_who: A.name, vy_to: LN.name }), { arm: ['vy_go'] });
     const sat = later(b.state, 6 * 1440), sunday2 = withVars(sat, { sw_milk: 0 }), night = turn(Z, sunday2, { arm: ['sleep'] }).state.vars, cap = turn(Z, withVars(sunday2, { br_linea: 1, sh_linea: 38 }), { arm: ['sleep'] }).state.vars, full = withVars(pre, { br_linea: 2, sh_linea: 80 });
     return [look(Z, pre, 'vf_sale') === LN.name && b.done && 400000 - v.credits === F.sign.linea && v.wk_etc === -F.sign.linea && v.vf_sign === LN.name && v.vb_linea === F.share * 2 && v.vg_linea === 1 && !again.done && !early.done && said.includes('[축제 간판]') && said.includes(LN.fest.board) && said.includes('그곳에 간 것은 아니다') && prompt(go2).includes('정제소의 것이다') && !prompt(go2).includes(`${LN.rival}의 것이다`) && look(Z, sunday2, 'weekday') === '일' && night.sh_linea === 44 + F.share * 2 && night.gn_linea === F.share * 2 && night.vb_linea === 0 && cap.sh_linea === 40 && cap.pl_hit.includes(LN.name) && look(Z, full, 'vf_room') === 0 && buy(full).done, J([400000 - v.credits, night.sh_linea, night.gn_linea, cap.sh_linea, cap.pl_hit])];
+  });
+  check('축제 간판 — 명성의 뒤 등급이면 이름값만큼 싸다(rev 61). 50cr 단위이고, 산 값과 단추의 값이 같다', () => {
+    const F = T.fame, cost = (fame, more = {}) => look(Z, monday(LN, { fame, ...more }, 1), 'vf_cost'), base = cost(F.at[F.far.from] - 1), far = [0, 1, 2].map((k) => cost(F.at[F.far.from + k])), pre = monday(LN, { fame: F.at[F.far.from + 1] }, 1), b = engine.runInstant(Z, pre, 'vf_buy');
+    return [base === LN.fest.sign && J(far) === J(F.far.off.map((o) => Math.round(LN.fest.sign * (100 - o) / 5000) * 50)) && far.every((x) => x % 50 === 0 && x < base) && b.done && pre.vars.credits - b.state.vars.credits === far[1] && cost(F.at[F.far.from + 1], { vg_linea: 1 }) < Math.round(LN.fest.sign * T.voyage.fest.up / 50) * 50, J([base, far])];
   });
   check('축제 간판 — 축제가 끝나면 내려가고, 다음 해 그곳의 값만 4분의 1 오른다. 외상이 있거나 돈이 모자라거나 20%를 못 채웠으면 못 산다', () => {
     let s = engine.runInstant(Z, on(8, 31), 'vf_buy').state; const last = s.vars.vf_sign; s = turn(Z, s, { arm: ['sleep'] }).state; const kept = s.vars.vf_sign; s = turn(Z, s, { arm: ['sleep'] }).state;

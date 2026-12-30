@@ -10,8 +10,8 @@ const ITEMS = ['간식', '용품'].flatMap((kind) => Object.entries(SHOP[kind]).
 const eul = (name) => name + ((name.charCodeAt(name.length - 1) - 0xac00) % 28 > 0 ? '을' : '를');
 const pick = (x, rows, other) => rows.reduceRight((rest, [name, e]) => `(${x} == ${Q(name)} ? ${e} : ${rest})`, String(other));
 
-/** @param h { cake(파티 케이크 한 줄 — birth.js), more(택배로 오지만 다른 앱에서 파는 것 — 서약 반지 vow.js), people, lead, int, enm, Q1, SUN, hot(더운 날 식), cold(추운 날 식), tie(좋아하는 것을 건넸을 때의 친밀도 — bond.js), sale(값 → 세일을 친 값, town.js) } */
-function buildShop({ cake, more = [], people, lead, int, enm, Q1, SUN, hot, cold, tie, sale }) {
+/** @param h { cake(파티 케이크 한 줄 — birth.js), more(택배로 오지만 건네는 물건이 아닌 것 — 서약 반지 vow.js · 방송 세트 unlock.js), gear(이 앱에서 파는 그런 물건의 줄 — 방송 세트), people, lead, int, enm, Q1, SUN, hot(더운 날 식), cold(추운 날 식), tie(좋아하는 것을 건넸을 때의 친밀도 — bond.js), sale(값 → 세일을 친 값, town.js) } */
+function buildShop({ cake, more = [], gear = [], people, lead, int, enm, Q1, SUN, hot, cold, tie, sale }) {
   const moodOf = (x) => [x.mood || 0, x.cool && `(${hot} ? ${x.cool} : 0)`, x.warm && `(${cold} ? ${x.warm} : 0)`].filter((v) => v !== undefined).join(' + ');
   const effect = (x) => [x.mood && `${x.all ? '모두 ' : ''}기분 +${x.mood}`, x.cool && `더운 날 +${x.cool} 더`, x.warm && `추운 날 +${x.warm} 더`, x.cond && `컨디션 +${x.cond}`, x.fill > 5 && `포만 +${x.fill}`].filter(Boolean).join(' · ');
   const COMING = [...ITEMS, cake, ...more];   // 택배로 오는 것 — 파티 케이크와 서약 반지는 건네는 물건이 아니라 따로다
@@ -87,7 +87,7 @@ function buildShop({ cake, more = [], people, lead, int, enm, Q1, SUN, hot, cold
     },
     items: [{ var: cake.way, label: cake.name, icon: cake.icon, group: '🎂 축하 — 생일과 100일의 저녁 파티', cost: sale(cake.cost), max: cake.keep, button: '사기', tally: 'wk_gift', requires: `${cake.requires} and ${cake.it} + ${cake.way} < ${cake.keep}`, requiresLabel: cake.requiresLabel, note: `${cake.note}{${cake.it} > 0 ? " · 보관 " + ${cake.it} : ""}{${cake.way} > 0 ? " · " + way_when + " " + ${cake.way} : ""}` },
       ...ITEMS.map((x) => ({ var: x.way, label: x.name, icon: x.icon, group: GROUP[x.kind], cost: sale(x.cost), max: SHOP.keep, button: '사기', tally: 'wk_gift', requires: `${x.it} + ${x.way} < ${SHOP.keep}`, requiresLabel: '보관함이 찼다',
-      note: `${effect(x)}{${x.it} > 0 ? " · 보관 " + ${x.it} : ""}{${x.way} > 0 ? " · " + way_when + " " + ${x.way} : ""}` }))],
+      note: `${effect(x)}{${x.it} > 0 ? " · 보관 " + ${x.it} : ""}{${x.way} > 0 ? " · " + way_when + " " + ${x.way} : ""}` })), ...gear],
     actions: ['give', 'buy_supply'],
     actionInfo: {
       give: { title: '🎁 {gift_all ? "다 같이" : gift_who + "에게"} {gift_what}', note: '{gift_say}', button: '건네기' },

@@ -96,6 +96,8 @@ function play(seed, opt) {
   const fit = (p, job) => !!p.apt && T.pair[T.tank.mix[p.apt]] === job, bonus = () => Math.round((T.fame.bonus[rank()] + T.office[lv.사무실]) * H.order);
   const been = new Set(), Y = T.year, plan = o.cal === 'plan', dayAt = (w, d) => (o.cal === false ? null : CAL.get(w * 7 + d) || null), leadAt = (w) => (o.cal === false ? null : LEAD.get(w) || null), timesOf = (d) => (d ? Y.feast : 1);
   let subs = 0, promoSum = 0; const C = T.cast, upOf = () => at(C.up, subs)[1] / 100;   // 구독자 · 파는 값 덤
+  // 🔓 차례로 열리는 것(unlock.js) — 방송 세트를 들여야 홍보와 방송이 돌고, 등급이 올라 제안이 와야 밀브룩에 투자한다. o.open이면 하던 판처럼 처음부터 다 열려 있다
+  const KIT = T.priced(T.unlock.kit, H.cost), townOpen = () => !!o.open || rank() >= T.unlock.town; let kit = !!o.open;
   let vats = [], craftSum = 0, craftN = 0;   // 가공통 — 다음 일요일에 나올 값
   let span = 0, wait = 0;   // 이번 주문이 받은 주 수 · 남은 주 수
   let hold = {}, paidAll = 0, feasts = 0, feastDone = 0;   // hold = 대목 주문을 기다리는 재고
@@ -134,8 +136,9 @@ function play(seed, opt) {
     } else jobs = ps.map((_, i) => (Array.isArray(o.pick) ? o.pick[i % o.pick.length] : o.pick));
     const far = ps.length >= o.farmer ? ps.reduce((a, p, i) => (p.c < ps[a].c ? i : a), 0) : -1;
     if (far >= 0) jobs[far] = '밭일';
-    // 홍보 — 늘 맡기면 끝에 들어온 사람이 전담, 가끔이면 제일 덜 버는 사람이
-    if (o.promo && ps.length >= (o.promoFrom || 1) && (o.promo === 'always' || o.promo === 'pair' || w % (o.promo === 'four' ? 4 : 2) === 1)) {
+    // 홍보 — 늘 맡기면 끝에 들어온 사람이 전담, 가끔이면 제일 덜 버는 사람이. 방송 세트는 처음 쓸 주에 들인다
+    if ((o.watch || (o.promo && ps.length >= (o.promoFrom || 1))) && !kit && cash >= KIT) { cash -= KIT; kit = true; }
+    if (kit && o.promo && ps.length >= (o.promoFrom || 1) && (o.promo === 'always' || o.promo === 'pair' || w % (o.promo === 'four' ? 4 : 2) === 1)) {
       const free = ps.map((_, i) => i).filter((i) => i !== far), worth1 = (i) => (T.goods[jobs[i]] ? value(ps[i], jobs[i]) : 0);
       const list = ['always', 'pair'].includes(o.promo) ? free.reverse() : free.sort((a, b) => worth1(a) - worth1(b)); list.slice(0, o.promo === 'pair' ? 2 : 1).forEach((i) => { jobs[i] = '홍보'; });
     }
@@ -254,7 +257,7 @@ function play(seed, opt) {
     if (H.weekly) for (const g of GOODS) { const s = stock[g], keepIt = swing[g] < 0 && s.n > 0 && s.n < T.goods[g].store[lv.창고] * 0.6 && !(order && order.g === g && order.left > 0) && cash > 300; if (keepIt) { hold[g] = { n: s.n, v: s.v }; s.n = 0; s.v = 0; } else s.v += s.n * swing[g]; }
     const mix = Object.fromEntries(GOODS.map((g) => [g, Math.max(0, stock[g].v)]));   // 품목마다 판 값 — 행성 시장이 견준다
     let inc = GOODS.reduce((a, g) => a + stock[g].v, 0) + crafted;
-    if (o.promo || o.watch) { const more = Math.max(0, inc) * upOf(); inc += more; promoSum += more; subs += (o.watch || 0) * 2 * C.fun; subs -= Math.round(subs * C.fade); }
+    if (kit && (o.promo || o.watch)) { const more = Math.max(0, inc) * upOf(); inc += more; promoSum += more; subs += (o.watch || 0) * 2 * C.fun; subs -= Math.round(subs * C.fade); }
     if (order && order.left > 0) { if (order.feast) inc += Math.min(order.left, stock[order.g].n) * Math.max(0, -swing[order.g]); order.left -= stock[order.g].n; if (order.left <= 0) { inc += bonus() * timesOf(order.feast); fame += T.fame.order * H.fame; orderDone++; if (order.feast) feastDone++; } }
     wait--;
     const town = Math.round(ZONES.reduce((a, z) => a + T.town[z][o.town ? 5 : lv[z]], 0) * H.town);
@@ -269,7 +272,7 @@ function play(seed, opt) {
     if (o.hard && cash < live) { relief++; owe += Math.round((live - Math.max(cash, 0)) * 1.5); }   // 살림을 못 사는 주 — 외상으로 받고 얹어 갚는다. 갚기 전에는 투자를 못 한다
     cash = Math.min(cash, Math.max(0, cash - live - gifts));   // 살림은 있는 돈까지만 — 마이너스는 팔아서 메울 때까지 남는다
     if (owe > 0 && cash > 0) { const x = Math.min(owe, cash); owe -= x; cash -= x; }
-    const next = Object.keys(T.cost).filter((k) => lv[k] < T.cost[k].length).map((k) => [k, price(k, lv[k])]);
+    const next = Object.keys(T.cost).filter((k) => lv[k] < T.cost[k].length && (townOpen() || !ZONES.includes(k))).map((k) => [k, price(k, lv[k])]);
     const keep = live + due, bought = [];
     const net = inc + town + paid - due - live - gifts;
     // 다음 사람 몫의 재료 — 두 주 안에 살 수 있겠으면 제일 많은 재료를 먼저 떼어 둔다(요리에 덜 쓴다)
@@ -283,6 +286,7 @@ function play(seed, opt) {
         saving = c.length > 0;
         const ready = jar >= need && !growing.length;   // 재료가 모이고 탱크가 비어야 사람을 들인다
         if (o.buy === 'town') c = c.filter((x) => ZONES.includes(x[0]));
+        if (!townOpen()) c = c.filter((x) => !ZONES.includes(x[0]));   // 투자 제안이 오기 전
         // 사람 먼저 — 다음 사람 값이 네 주 벌이 안이면 모은다
         if (o.buy === 'people') { const p = c.find((x) => x[0] === '사람'); if (p && p[1] <= Math.max(price('사람', 0), (o.saveFor ?? 5) * net)) { c = [p]; if (!ready) break; } }   // 돈이 닿으면 재료가 모일 때까지 기다린다
         if (!ready) c = c.filter((x) => x[0] !== '사람');

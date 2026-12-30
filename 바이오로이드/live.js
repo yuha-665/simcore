@@ -42,7 +42,7 @@ const promoPlus = (cr) => [{ set: 'promo_n', expr: `round((${cr}) * cast_up / 10
 const promoSay = (cr) => `(cast_up > 0 ? " · 방송 덤 +" + round((${cr}) * cast_up / 100) + "cr" : "")`;
 
 /** @param people 봇에 들어가는 사람(그림이 있는 사람)  @param h { int, Q1 } */
-function buildLive(people, { int, Q1 }) {
+function buildLive(people, { int, Q1, ready = 'true' }) {
   const Q = JSON.stringify, names = people.map((p) => p.name), free = (p) => `(${p.id}_in and ${p.id}_down == 0 and not ${p.id}_tank)`;
   const can = people.map((p) => `(cast_who == ${Q(p.name)} and ${free(p)})`).join(' or ');
   // 함께 나오는 사람 — 고른 뒤에 진행자를 바꾸거나 그 사람이 쓰러져도 안 어긋나게 늘 지금 상태로 센다
@@ -52,8 +52,9 @@ function buildLive(people, { int, Q1 }) {
   const byGoal = (f, last) => GOALS.reduceRight((rest, g, i) => `(cast_goal == ${i} ? ${f(g)} : ${rest})`, last);
   const n = (id, label, max) => ({ id, label, type: 'int', init: 0, min: 0, max, quiet: true }), text = (id, label, maxLength = 40) => ({ id, label, type: 'text', init: '', maxLength, quiet: true });
   const airOf = (p) => ({ ...AIR_PLAIN, ...(p.air || {}) }), who = (x, f, other = '""') => people.reduceRight((rest, p) => `(${x} == ${Q(p.name)} ? ${f(p)} : ${rest})`, other), listed = (f) => people.map((p, i) => `(${f(p)} ? ${i ? `(${people.slice(0, i).map(f).join(' or ')} ? " · " : "") + ` : ''}${Q(p.name)} : "")`).join(' + ');
-  const onDuty = (p) => `${p.id}_did == ${Q(PROMO)}`, aired = (p) => `(${onDuty(p)} or has(cast_in, ${Q(p.name)}) or free_who == ${Q(p.name)})`, duty = (p) => `(${p.id}_in and ${p.id}_job == ${Q(PROMO)})`;
-  const willing = (p) => `(${free(p)} and ${p.id}_mood >= ${C.free.from} and ${p.id}_job != ${Q(PROMO)})`;   // 스스로 켤 만한 사람 — 홍보 담당은 어차피 날마다 한다
+  // ready = 방송 장비가 있다(unlock.js의 방송 세트 — 하던 판은 늘 참). 없으면 홍보를 맡겨도 방송을 못 하고, 아무도 스스로 켜지 않는다
+  const onDuty = (p) => `(${ready} and ${p.id}_did == ${Q(PROMO)})`, aired = (p) => `(${onDuty(p)} or has(cast_in, ${Q(p.name)}) or free_who == ${Q(p.name)})`, duty = (p) => `(${ready} and ${p.id}_in and ${p.id}_job == ${Q(PROMO)})`;
+  const willing = (p) => `(${ready} and ${free(p)} and ${p.id}_mood >= ${C.free.from} and ${p.id}_job != ${Q(PROMO)})`;   // 스스로 켤 만한 사람 — 홍보 담당은 어차피 날마다 한다
   // 켜는 일 — 두 단추가 같이 쓴다. 나온 사람은 켤 때 적어 둔다(밤에는 고르는 칸이 바뀌어 있을 수 있다)
   const START = [{ set: 'cast_on', expr: 'true' }, { set: 'location', expr: byShow((s) => s.place, '휴게실') }, { set: 'cast_mem', expr: `cast_who + "의 " + (cast_show == ${Q(NIGHT_SHOW)} ? "심야" : cast_show) + " 방송"` },
     { set: 'cast_in', expr: people.map((p) => `(has(cast_in, ${Q(p.name)}) or (cast_who == ${Q(p.name)} and ${free(p)}) or ${joins(p)} ? ${Q(`${p.name} `)} : "")`).join(' + ') },
@@ -84,7 +85,7 @@ function buildLive(people, { int, Q1 }) {
     personVars: (p) => [int(`${p.id}_air`, `${p.name} 방송한 날`, 0, 0, 9999, Q1)],   // 해가 바뀌어도 남는다 — 단골 팬
     derived: [
       { id: 'cast_up', label: '방송 덤', expr: steps(C.up, 'subs'), format: '+{v}%' }, { id: 'cast_next', label: '다음 덤까지 구독자', expr: C.up.slice(0, -1).reduce((rest, [lo]) => `(subs < ${lo} ? ${lo} : ${rest})`, '0') }, { id: 'cast_then', label: '다음 방송 덤', expr: steps(C.up, 'cast_next') },
-      ...people.map((p) => ({ id: `${p.id}_draw`, label: `${p.name} 하루 홍보`, expr: `${steps(C.gain, `${p.id}_mood`)} + ${steps(C.fans, `${p.id}_air`)}`, format: '구독자 +{v}명' })),
+      ...people.map((p) => ({ id: `${p.id}_draw`, label: `${p.name} 하루 홍보`, expr: `${ready} ? ${steps(C.gain, `${p.id}_mood`)} + ${steps(C.fans, `${p.id}_air`)} : 0`, format: '구독자 +{v}명' })),
       { id: 'promo_who', label: '홍보 담당', expr: listed(duty) },
       { id: 'free_n', label: '스스로 방송할 만한 사람 수', expr: people.map((p) => `(${willing(p)} ? 1 : 0)`).join(' + ') }, { id: 'free_k', label: '그 가운데 몇째', expr: 'free_n > 0 ? free_roll % free_n : 0' },
       { id: 'free_show', label: '오늘 스스로 하는 방송', expr: who('free_who', (p) => { const [a, b] = airOf(p).shows; return `(free_no == 2 ? ${Q(b)} : ${Q(a)})`; }) }, { id: 'free_ok', label: '스스로 하는 방송을 볼 수 있음', expr: `${who('free_who', free, 'false')} and not has(cast_in, free_who)` },
@@ -121,7 +122,7 @@ function buildLive(people, { int, Q1 }) {
     lines: [`{subs > 0 or promo_who != "" ? "정제소 방송: 구독자 " + subs + "명" + (cast_new > 0 ? "(어제 +" + cast_new + ")" : "") + (promo_who != "" ? " · 홍보 담당 " + promo_who + " — 낮에는 정제소를 알리는 짧은 영상을 찍고 저녁이면 휴게실에서 방송을 켠다" : "") : ""}`, '{free_who != "" ? "오늘 " + free_who + "의 자유 방송 — " + (free_show == "ASMR" ? "밤 10시에 " : "저녁 7시에 ") + free_show + " 방송. 매니저가 시킨 것이 아니라 스스로 켜기로 했다" : ""}', '{cast_got > 0 ? "지난밤 정산: 방송 후원 " + cast_got + "cr이 들어왔다" : ""}', '{cast_goal > 0 ? "휴게실에 시청자들이 보내 준 것: " + cast_items : ""}'],
     actions: [
       {
-        id: 'cast_go', label: '📡 방송 보러 가기', mode: 'oneshot', instant: true, when: `not cast_on and vy_on == "" and cast_shy == "" and (${can})`,
+        id: 'cast_go', label: '📡 방송 보러 가기', mode: 'oneshot', instant: true, when: `${ready} and not cast_on and vy_on == "" and cast_shy == "" and (${can})`,
         inject: `[방송] {cast_at >= 22 ? "밤" : "저녁"}, {location}의 벽 단말로 정제소 생방송을 켰다 — 누가 나오고 무슨 방송인지는 [생방송 중]에 적힌 대로다. 카메라를 켜고 인사하는 장면부터 쓴다. {${byShow((s) => s.open, '')}}`,
         effects: START,
       },
@@ -162,7 +163,7 @@ function buildLive(people, { int, Q1 }) {
     notices: [
       ...people.map((p) => ({ id: `${p.id}_air`, room: p.id, when: `free_who == ${Q(p.name)}`, key: 'elapsed', go: 'cast', text: `{free_no == 2 ? ${Q(airOf(p).say[1])} : ${Q(airOf(p).say[0])}}` })),
       { id: 'subs_up', room: 'coop', when: 'cast_top > 0', key: 'cast_top', go: 'cast', title: '방송 구독자 {subs}명', text: '방송을 보고 정제소 물건을 찾는 집이 늘었습니다. 이제 파시는 값에 {cast_up}%를 더 쳐 드립니다. 납품 웃돈은 그대로입니다.' },
-      { id: 'promo_hint', room: 'coop', when: `joined >= ${Math.min(4, people.length)} and subs == 0 and cast_top == 0 and promo_who == ""`, go: 'cast', title: '방송으로 알려 보시면 어떨까요', text: '식구가 많이 느셨다지요. 요즘은 방송을 보고 물건을 고르는 집이 많습니다. 가끔 한 사람에게 [주간 배정]에서 홍보를 맡겨 보세요. 구독자가 늘면 파시는 값도 오릅니다.' },
+      { id: 'promo_hint', room: 'coop', when: `${ready} and joined >= ${Math.min(4, people.length)} and subs == 0 and cast_top == 0 and promo_who == ""`, go: 'cast', title: '방송으로 알려 보시면 어떨까요', text: '식구가 많이 느셨다지요. 요즘은 방송을 보고 물건을 고르는 집이 많습니다. 가끔 한 사람에게 [주간 배정]에서 홍보를 맡겨 보세요. 구독자가 늘면 파시는 값도 오릅니다.' },
     ],
     todo: [{ when: 'free_ok and not cast_on', text: '📡 오늘 {free_who:이/가} 스스로 방송을 켠다 — {free_show}, {free_show == "ASMR" ? "밤 10시" : "저녁 7시"}', tab: 'cast', tone: 'ok' }],
     allow: [{ id: 'cast_fun', maxGain: 2, when: 'cast_on' }],

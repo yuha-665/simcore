@@ -38,6 +38,10 @@ function crewSunday(count, file) {
 }
 
 /** day = 4월 2일 월요일부터 며칠 뒤 (6 = 첫 일요일) */
+// 🔓 차례로 여는 판 — seen = 어젯밤에 이미 열려 있던 앱(오늘 🆕가 안 붙는다). 첫 주의 것은 WEEK1
+const UN = require('./unlock'), WEEK1 = [...UN.APPS.filter((a) => a.at !== undefined).map((a) => a.id), 'skill'];
+const OPENED = (ids) => ({ seq_on: true, ...Object.fromEntries(ids.map((id) => ['seen_' + id, true])) });
+const HOME = new Set(S.party.tabs.filter((t) => !t.under).map((t) => t.id)), shown = (st) => SC.require('party').partyView(S, st, { actionStates: [] }).tabs.map((t) => t.id).filter((id) => HOME.has(id));
 const CASES = [
   { file: '1-일요일-장터', day: 6, vars: { ...STOCK, ...NEWS, ...BILL, credits: 2600, wk_start: 2570, wk_etc: 30, feed: 4, power: 100, weather: '맑음', temp: 20, bean: 6, beet: 4, lw_sell: 410, lw_int: 195, lw_bill: 161, lw_feed: 24, ...sk('a', { milk: 10, water: 4 }) },
     want: (go) => {
@@ -295,6 +299,21 @@ const CASES = [
   })() : []),
   { file: '43-회사의-편지', day: 127, story: { idx: 4, day: 123 }, vars: { ...LIVING, ...STOCK, ...NEWS, feed: 60, credits: 2600, wk_start: 2600, order_weeks: 2, fame: 60, a_bond: 1, a_int: 60, weather: '맑음', temp: 27, upg_quarters: 1 },
     want: (go) => { const c = go.reply(go.state).meta.pendingChoice, ev = S.rules.events.find((e) => e.id === 'story_letter'); return { ok: c?.id === ev.id && ev.choices.length === 3, say: `첫 답 뒤에 편지 — 고를 것 ${ev.choices.length}가지` }; } },
+  // 🔓 차례로 열리는 앱 (rev 62) — 새로 시작한 판(seq_on). 나머지 세이브는 하던 판이라 앱이 다 열려 있다
+  { file: '63-차례로-첫-월요일', day: 0, vars: { ...LIVING, ...NEWS, ...OPENED([]), order_weeks: 2, credits: 800, weather: '맑음', temp: 14 },
+    want: (go) => { const tabs = shown(go.state), n = go.night(go.state); return { ok: go.look(go.state, 'weekday') === '월' && tabs.length === 13 && go.look(go.state, 'apps_new') === '같이 일하기 · 인연 · 신문 · 업적' && !tabs.includes('works') && !tabs.includes('cast') && go.look(n, 'apps_new') === '나들이 · 지도',
+      say: '홈의 앱 ' + tabs.length + '개 · 오늘 열린 것 ' + go.look(go.state, 'apps_new') + ' · 하루 마감 → ' + go.look(n, 'apps_new') }; } },
+  { file: '64-차례로-첫-장터-날', day: 6, vars: { ...STOCK, ...NEWS, ...BILL, ...OPENED(['pair', 'bonds', 'paper', 'medals', 'trip', 'map', 'skill']), credits: 1400, wk_start: 1400, feed: 6, power: 100, weather: '맑음', temp: 16, bean: 6, beet: 4, ...sk('a', { milk: 10 }) },
+    want: (go) => { const tabs = shown(go.state), up = applyUpgrade(S, go.state, 'upg_made'), town = shown({ ...go.state, vars: { ...go.state.vars, fame: 40 } }); return { ok: go.look(go.state, 'weekday') === '일' && tabs.length === 20 && go.look(go.state, 'apps_new') === '시설 · 배양조 · 일기예보 · 달력' && up.ok && !tabs.includes('town') && town.includes('town'),
+      say: '홈의 앱 ' + tabs.length + '개 · 오늘 열린 것 ' + go.look(go.state, 'apps_new') + ' · 생산실 공사 ' + (up.ok ? '됨' : '안 됨') + ' · 밀브룩은 아직 닫힘' }; } },
+  { file: '65-투자-제안이-오는-날', day: 33, vars: { ...LIVING, ...STOCK, ...NEWS, ...OPENED(WEEK1), milk: 50, milk_val: 420, order_left: 45, order_weeks: 1, fame: 28, credits: 1900, wk_start: 1900, weather: '맑음', temp: 19, ...sk('a', { milk: 24 }) },
+    want: (go) => { const a = go.reply(go.state), b = go.inst(a, 'deliver'), c = go.reply(b), papers = [...(c.papers.now || []), ...(c.papers.wait || [])].map((x) => x.id), talk = c.msgr.rooms.find((r) => r.key === 'coop').msgs.map((m) => m.title);
+      return { ok: !shown(go.state).includes('town') && go.look(b, 'rank') === 1 && shown(b).includes('town') && papers.includes('town_offer') && talk.includes('밀브룩의 투자 제안') && go.look(c, 'apps_new').includes('밀브룩'),
+        say: '납품 전 명성 28 · 밀브룩 닫힘 → 납품 → ' + go.look(b, 'rank_name') + ' · 밀브룩 열림 · 제안서 ' + (papers.includes('town_offer') ? '한 장' : '없음') + ' · 톡 ' + (talk.includes('밀브룩의 투자 제안') ? '옴' : '안 옴') }; } },
+  { file: '66-방송-세트를-사는-날', day: 15, vars: { ...LIVING, ...NEWS, ...OPENED(WEEK1), credits: 1200, wk_start: 1200, a_mood: 70, a_cond: 70, weather: '맑음', temp: 18, ...sk('a', { milk: 14 }) },
+    want: (go) => { const up = applyUpgrade(S, go.state, 'way_kit'), s = { ...go.state, vars: { ...go.state.vars, ...up.changes } }, n = go.night(s);
+      return { ok: up.ok && !shown(go.state).includes('cast') && s.vars.credits === 1200 - T.unlock.kit && n.vars.it_kit === 1 && shown(n).includes('cast') && go.look(n, 'apps_new') === '방송' && String(n.vars.parcel).includes('방송 세트'),
+        say: '방송 앱 닫힘 · 방송 세트 ' + (1200 - s.vars.credits) + 'cr → 하루 마감 → 택배 ' + n.vars.parcel.trim() + ' · 방송 앱 열림' }; } },
   // 통신판매 — 택배가 온 화요일 아침. 물건이 갈래마다 있어 바로 건네 볼 수 있고, 돈이 있어 더 살 수 있다
   { file: '13-통신판매', day: 15, vars: { ...LIVING, ...NEWS, credits: 900, feed: 2, a_mood: 48, a_cond: 45, it_pudding: 2, it_choco: 1, it_cake: 1, it_gel: 1, it_magazine: 1, parcel: '푸딩 2개 초콜릿 1개 케이크 1개 마사지 젤 1개 성인잡지 1개', gift_what: '푸딩', ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true, b_mood: 55, b_cond: 60 } : {}), weather: '맑음', temp: 20 },
     want: (go) => { const s = go.inst(go.state, 'give'), up = applyUpgrade(S, s, 'way_cake'); return { ok: s.vars.a_mood === 55 && s.vars.it_pudding === 1 && up.ok && up.changes.credits === 860, say: `아즈키에게 푸딩 → 기분 ${s.vars.a_mood} · 케이크 주문 → ${up.changes?.credits}cr` }; } },

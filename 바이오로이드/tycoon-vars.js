@@ -1833,6 +1833,7 @@ console.log('━━ 💬 톡방 ━━');
     const PROBE = { a_hello: {}, b_hello: { b_in: true }, bram_hello: {}, coop_order: { order_next: '꿀' }, coop_due: { order_left: 9 }, coop_done: {}, bram_order: { order_good: '술', order_left: 15, order_weeks: 2 }, bram_due: { order_good: '술', order_left: 3 }, bram_done: { order_good: '술' },
       market: { market_next: MARKETS[0].text }, sky: { ft_1: 35, ft_2: 35, ft_3: -20, ft_4: -20 }, wx_rain: { wx_kind: '장마', wx_from: 15, wx_to: 28 }, wx_dry: { wx_kind: '가뭄', wx_from: 15, wx_to: 35 }, wx_storm: { wx_storm: 3 }, wx_snow: { snow_mon: 8, snow_kind: 2 }, town_open: { town_life_old: 1, town_life: 2 }, town_sale: { sale_left: 3 }, town_spark: { spark_on: true }, paper_hello: {}, paper_last: { paper_free: 0 }, town_ship: { rumor_good: '술', rumor_by: 5, rumor_left: 7 }, rank: { fame: 120 }, relief: { credits: 0, milk: 0, milk_val: 0, honey: 0, honey_val: 0, liquor: 0, liquor_val: 0, water: 0, fuel: 0, feed: 0 }, bill: { owed: 134, due_water: 20, due_power: 42, due_heat: 72 }, relief_sent: { relief_owed: 120 }, rent: { interest_paid: false }, rent_paid: {}, market_week: { difficulty: '지옥', market: MARKETS_BY.지옥[0].text }, rent_up: { difficulty: '지옥', b_in: true }, dun: { arrear: RENT, late: 1 }, seized: { seize_n: 1, seize_old: RENT, seize_due: RENT, seize_fee: 40, credits: -140 }, debt_clear: { debt: 0 }, a_eve: { b_in: true, b_birth: '2186-4-9' }, b_eve: { b_in: true, a_birth: '2186-4-9' }, a_call: { a_int: 100 }, b_call: { b_in: true, b_int: 100, b_bond: 3 },
       pl_open: { pl_on: true }, pl_hit: { pl_on: true, pl_hit: '벨드라 전역', sh_veldra: 40 }, pl_rival: { pl_on: true, rv_at: '고리 정거장' }, vy_open: { pl_on: true, sh_veldra: 40 }, vy_low: { pl_on: true, sh_veldra: 40, town_industry: 5 }, vf_soon: { pl_on: true, sh_veldra: 40, time_epoch: sun.vars.time_epoch + 50 * 1440 }, subs_up: { subs: 210, cast_top: 6 }, promo_hint: { b_in: true },
+      open_first: { seq_on: true }, open_out: { seq_on: true }, open_market: { seq_on: true }, kit_hint: { seq_on: true, time_epoch: sun.vars.time_epoch + 7 * 1440 }, town_offer: { seq_on: true, fame: T.fame.at[T.unlock.town] },
       ...Object.fromEntries(['a', 'b'].flatMap((id, i) => [[`${id}_air`, { b_in: true, free_who: DUO[i].name, free_no: i + 1 }], [`${id}_sulk`, { b_in: true, feud_left: 2, feud_a: DUO[0].name, feud_b: DUO[1].name, feud_no: 1 }], [`${id}_vow`, { b_in: true, pledge: DUO[i].name, pledge_left: 2, pledge_no: 1 }]])) };
     const got = Object.fromEntries(TWO.messenger.notices.map((n) => {
       const s = withVars(base, PROBE[n.id] || {}); s.msgr = { seq: 1, active: null, rooms: [] }; const one = { ...Q2, messenger: { ...Q2.messenger, notices: [n] } }; M.syncRooms(one, s); M.runNotices(one, s);
@@ -2016,6 +2017,61 @@ console.log('━━ 🧩 맞물림 (rev 60) ━━');
   check('송년회 — 한 해의 기록 여섯 칸이 시상의 첫 장면에 간다. 0인 칸과 기록이 없는 사람은 빠진다', () => {
     const st = fresh(Z, { [`${A.id}_in`]: true, [`${B2.id}_in`]: true, [`${A.id}_y_work`]: 200, [`${A.id}_y_talk`]: 50, [`${A.id}_y_date`]: 3 }), book = look(Z, st, 'ye_book'), both = look(Z, withVars(st, { [`${B2.id}_y_cast`]: 7 }), 'ye_book'), d = Z.directives.find((x) => x.id === 'yearend').text;
     return [book === `${A.name} — 일한 날 200 · 매니저와 이야기한 날 50 · 데이트한 날 3` && both === `${book} / ${B2.name} — 방송에 나온 날 7` && look(Z, fresh(Z), 'ye_book') === '' && d.includes('ye_book') && d.indexOf('ye_book') < d.indexOf('송년회의 밤'), J([book, both])];
+  });
+  turnNo = keep;
+}
+
+console.log('━━ 🔓 차례로 열리는 앱 (rev 62) ━━');
+{
+  const keep = turnNo, UN = require('./unlock'), U = T.unlock, Z = Q0(), V = SC.require('party'), party = SC.require('party'), A = PEOPLE[0];
+  const TOP = new Set(Z.party.tabs.filter((t) => !t.under).map((t) => t.id)), BASE = ['crew', 'talk', 'cook', 'field', 'shop', 'mail', 'market', 'store', 'help'];
+  const apps = (st) => V.partyView(Z, st, { actionStates: [] }).tabs.map((t) => t.id).filter((id) => TOP.has(id));
+  const same = (a, b) => J([...a].sort()) === J([...b].sort()), names = (list) => list.map((a) => a.label).join(' · '), at = (n) => names(UN.APPS.filter((a) => a.at === n));
+  const first = () => turn(Z, arrive(Z)).state;   // 첫 응답이 끝난 4월 1일 — 여기서 seq_on이 켜진다
+  const coop = (st) => st.msgr.rooms.find((r) => r.key === 'coop').msgs.map((m) => m.title || '');
+  const NEW = (v = {}) => withVars(fresh(Z), { seq_on: true, ...v });   // 차례로 여는 판의 첫 월요일
+
+  check('차례로 — 첫 화면에는 시작 설정과 꼭 쓰는 아홉 개만 있다. 첫 응답 뒤에도 그 아홉이고, 하던 판은 다 열려 있다', () => {
+    const a = apps(arrive(Z)), b = apps(first()), old = apps(fresh(Z)), shut = UN.APPS.filter((x) => TOP.has(x.id)).map((x) => x.id);
+    return [same(a, ['begin', ...BASE]) && same(b, BASE) && shut.every((id) => old.includes(id)) && old.length === BASE.length + shut.length && !!look(Z, first(), 'seq') && !look(Z, fresh(Z), 'seq') && !look(Z, fresh(Z), 'apps_new'), J([a, b, old.length])];
+  });
+  check('차례로 — 첫 월요일에 넷, 화요일에 둘, 첫 장터 날에 넷이 열린다. 그날 하루만 🆕가 뜨고 협동조합이 톡으로 알린다', () => {
+    let st = first(); const sts = [st];
+    for (let i = 0; i < 8; i++) { st = turn(Z, st, { arm: ['sleep'] }).state; sts.push(st); }
+    const days = sts.map((x) => look(Z, x, 'apps_new')), all = days.flatMap((d) => (d ? d.split(' · ') : [])), mon = screen(Z, sts[U.first]), sun = apps(sts[U.market]), titles = coop(st);
+    return [days[0] === '' && days[U.first] === at(U.first) && days[U.out] === at(U.out) && days[U.market].includes(at(U.market)) && new Set(all).size === all.length
+      && mon.includes('🆕 새 앱이 열렸다 — ' + at(U.first)) && screen(Z, sts[0]).includes('🔓 다른 앱은 때가 되면 열린다') && !mon.includes('🔓 다른 앱은') && !screen(Z, sts[U.first + 2]).includes(at(U.first)) && ['works', 'tank', 'sky', 'cal'].every((id) => sun.includes(id) && !apps(sts[U.market - 1]).includes(id))
+      && titles.filter((t) => /^현장 단말 · 앱 \d개 추가$/.test(t)).length === 2 && titles.includes('첫 장터 날 · 앱 4개 추가') && !/[{}]|undefined/.test(days.join()), J([days, titles])];
+  });
+  check('차례로 — 닫힌 앱으로 가는 할 일은 안 뜨고, 열린 뒤에 뜬다. 게임 방법 맨 위 판에 여는 법이 다 적혀 있다', () => {
+    const rich = { credits: 9000, wk_start: 9000 }, shut = screen(Z, withVars(first(), rich)), open = screen(Z, sunday(Z, { ...rich, seq_on: true, fame: 40 })), help = screen(Z, first(), 'help'), old = screen(Z, fresh(Z), 'help');
+    return [!shut.includes('밀브룩에 투자할 수 있다') && !shut.includes('새 식구를 키울 돈') && open.includes('밀브룩에 투자할 수 있다') && open.includes('새 식구를 키울 돈')
+      && help.includes('차례로 열리는 앱') && UN.APPS.every((a) => help.includes(a.label)) && help.includes('🔒 [상점]에서 방송 세트를 들이면') && help.includes('🔒 4월 2일 월요일 아침') && help.includes('🔒 4월 8일 일요일 아침') && help.includes('「' + T.fame.names[U.town] + '」에 올라')
+      && help.includes('🔒 빚을 다 갚고') && old.includes('이 판은 앱이 모두 열려 있다') && !/[{}]|undefined|NaN/.test(help + old), J([(help.match(/차례로 열리는 앱.{0,160}/) || [''])[0]])];
+  });
+  check('방송 세트 — 사면 이튿날 아침 택배로 오고 방송 앱이 열린다. 값은 시설처럼 난이도를 탄다. 한 번만 산다', () => {
+    const before = NEW({ credits: 1000 }), buy = party.applyUpgrade(Z, before, 'way_kit'), bought = withVars(before, buy.changes), again = party.applyUpgrade(Z, bought, 'way_kit'), next = turn(Z, bought, { arm: ['sleep'] }), v = next.state.vars;
+    const cost = (d) => 1000 - party.applyUpgrade(Z, NEW({ credits: 1000, difficulty: d }), 'way_kit').changes.credits, oldBuy = party.applyUpgrade(Z, fresh(Z, { credits: 1000 }), 'way_kit'), day3 = turn(Z, next.state, { arm: ['sleep'] }).state;
+    return [buy.ok && bought.vars.credits === 1000 - U.kit && !again.ok && !apps(bought).includes('cast') && v.it_kit === 1 && v.way_kit === 0 && String(v.parcel).includes('방송 세트') && apps(next.state).includes('cast')
+      && look(Z, next.state, 'apps_new').includes('방송') && !look(Z, day3, 'apps_new').includes('방송') && cost('평화') === T.priced(U.kit, 0.8) && cost('지옥') === U.kit * 2 && !oldBuy.ok, J([buy.changes, v.parcel, cost('평화'), cost('지옥'), again.reason || again.blocked])];
+  });
+  check('방송 세트 — 없으면 홍보를 맡겨도 구독자가 안 늘고 빨간 줄로 알린다. 스스로 켜는 방송도 없고, 현황에 장비가 없다고 간다', () => {
+    const job = { [A.id + '_job']: '홍보', [A.id + '_rest']: '0일', [A.id + '_mood']: 90 }, none = NEW(job), have = NEW({ ...job, it_kit: 1 }), n1 = turn(Z, none, { arm: ['sleep'] }), n2 = turn(Z, have, { arm: ['sleep'] });
+    const free = (v) => { let s = NEW({ [A.id + '_mood']: 95, ...v }), hit = 0; for (let i = 0; i < 14; i++) { s = turn(Z, s, { arm: ['sleep'] }).state; if (s.vars.free_who) hit++; s = withVars(s, { [A.id + '_mood']: 95, [A.id + '_cond']: 90, feed: 50 }); } return hit; };
+    const block = String(turn(Z, none).send.promptBlock), block2 = String(turn(Z, have).send.promptBlock), home = screen(Z, none), crew = screen(Z, none, 'crew');
+    return [n1.state.vars.subs === 0 && n2.state.vars.subs > 0 && look(Z, none, 'promo_idle') === A.name && look(Z, have, 'promo_idle') === '' && home.includes('홍보 담당인데 방송 세트가 없다') && !screen(Z, have).includes('홍보 담당인데')
+      && free({}) === 0 && free({ it_kit: 1 }) > 0 && block.includes('방송 장비가 아직 없다') && !block2.includes('방송 장비가 아직 없다') && !block.includes('홍보 담당 ' + A.name) && !String(turn(Z, fresh(Z)).send.promptBlock).includes('방송 장비가 아직 없다'), J([n1.state.vars.subs, n2.state.vars.subs, free({}), free({ it_kit: 1 })])];
+  });
+  check('밀브룩 — 등급이 오르면 투자 제안이 온다: 톡 한 통 · 제안서 한 장 · AI에게 한 줄. 그때부터 밀브룩 앱이 열린다', () => {
+    const need = T.fame.at[U.town], low = turn(Z, NEW({ fame: need - 1 })).state, t = turn(Z, withVars(low, { fame: need })), st = t.state, next = turn(Z, st, { arm: ['sleep'] }), papers = [...(st.papers.now || []), ...(st.papers.wait || [])].map((x) => x.id);
+    const said = String(next.send.promptBlock), can = (s) => party.applyUpgrade(Z, withVars(sunday(Z, { seq_on: true, credits: 9000, wk_start: 9000 }), s), 'town_nature').ok;
+    return [!apps(low).includes('town') && apps(st).includes('town') && coop(st).includes('밀브룩의 투자 제안') && papers.includes('town_offer') && said.includes('투자 제안서를 보내왔다') && String(turn(Z, low).send.promptBlock).includes('밀브룩 투자: 아직 제안이 없다')
+      && !said.includes('밀브룩 투자: 아직 제안이 없다') && can({ fame: need }) && look(Z, st, 'apps_new').includes('밀브룩') && !coop(turn(Z, fresh(Z, { fame: need })).state).includes('밀브룩의 투자 제안'), J([coop(st), papers])];
+  });
+  check('차례로 — 가공실은 지으면, 숙련도는 처음 오르면, 서약 탭은 상애가 되면, 편지함은 내 생일의 편지를 받으면 열린다', () => {
+    const ids = (st) => V.partyView(Z, st, { actionStates: [] }).tabs.map((t) => t.id), sk = A.id + '_sk_' + Object.values(GOODS)[0].v, base = NEW({ time_epoch: fresh(Z).vars.time_epoch + 7 * 1440 });
+    const flip = (id, v) => !ids(base).includes(id) && ids(withVars(base, v)).includes(id);
+    return [flip('craft', { upg_craft: 1 }) && flip('skill', { [sk]: 999 }) && flip('vow', { [A.id + '_bond']: 4 }) && flip('letters', { my_seen: 2187 }), J([look(Z, withVars(base, { [sk]: 999 }), A.id + '_ranks'), look(Z, withVars(base, { [A.id + '_bond']: 4 }), 'vow_cand')])];
   });
   turnNo = keep;
 }

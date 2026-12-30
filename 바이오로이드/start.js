@@ -104,7 +104,7 @@ function buildStart({ people, lead, MIX, RAW, Q, enm, Q1, icon, C, need }) {
       actionInfo: Object.fromEntries(Object.entries(picks).flatMap(([k, list]) => list.map((x) => [x.id, {
         title: `${{ who: '첫 바이오로이드', hard: '난이도', mix: '배합', look: '스캇 표현' }[k]} · ${x.name}`, ...(x.tag ? { note: x.tag } : {}), button: `{${x.on} ? "✓ 고름" : "고르기"}` }]))),
     },
-    helpTab: (board, boards) => ({ id: 'help', label: '게임 방법', icon: '❓', sub: '처음이면 여기부터', template: GUIDE.tpl(board, boards) }),
+    helpTab: (board, boards, first) => ({ id: 'help', label: '게임 방법', icon: '❓', sub: '처음이면 여기부터', template: GUIDE.tpl(board, boards, first) }),
     guide: GUIDE.pages,
   };
 }

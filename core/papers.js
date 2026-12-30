@@ -237,8 +237,6 @@ function validatePapers(schema, { allIds, err, warn, checkExpr, checkTemplateRef
 }
 
 /** 식 · 글 · 액션을 쓰는 자리를 차례로 부른다 — 편집기의 변수 쓰임 · 삭제 막기 */
-function paperRefs(S, { ex, tpl }) {
-  for (const it of Array.isArray(S?.items) ? S.items : []) if (isObj(it)) { const at = filled(it.title) ? it.title : it.id || '종이', bare = (x) => (typeof x === 'string' ? x.replace(/\bwas_(?=\w)/g, '') : x); walk(it, { ex: (x) => ex(bare(x), at), tpl: (x) => tpl(bare(x), at) }); }
-}
+function paperRefs(value, callbacks) { require('./refs').sectionRefs('papers', value, callbacks); }
 
 module.exports = { LOOKS, TONES, INKS, FALLS, WAS, leaves, CAPS, paperConfig, ensurePapers, basePapers, beginPapers, wantsPaper, firePapers, sweepPapers, papersOf, takePapers, hasLetters, askLetters, takeLetters, fill, peek, validatePapers, paperRefs };

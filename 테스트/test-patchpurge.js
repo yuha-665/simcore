@@ -23,8 +23,8 @@ const ck = (name, ok, got) => { console.log((ok ? 'PASS' : 'FAIL'), name, ok ? '
 
 // 편집기의 정리 계층만 뽑아 쓴다 (test-purge와 같은 추출) — 편집기가 applyPatch에 넘기는 것과 같은 모양으로 감싼다
 const purgeSeg = src.slice(src.indexOf('function exprHits'), src.indexOf('/** AI에게'));
-const PV = new Function('validateSchema', 'referencedVars',
-  purgeSeg + '\nreturn { planVarPurge };')(validateSchema, referencedVars);
+const PV = new Function('refs', 'validateSchema', 'referencedVars',
+  purgeSeg + '\nreturn { planVarPurge };')(SC.require('refs'), validateSchema, referencedVars);
 const OPTS = { purge: (s, ids) => { const p = PV.planVarPurge(s, ids); return { schema: p.schema, notes: p.notes, blockers: p.blockers }; } };
 
 const clone = (x) => JSON.parse(JSON.stringify(x));

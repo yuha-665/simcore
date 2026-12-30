@@ -41,6 +41,8 @@ const SET = new Set(Object.keys(WHO).flatMap((w) => [...EMO, ...ACT].map((e) => 
 
 // ── ③ 보조에게 가는 글
 { const p = E.buildAuxPrompt(S, st0(), BARE, '가자'), t2 = E.buildAuxPrompt(S, st0(), '눈이 온다.', '가자');
+  const extra = text => E.auxRequest(S, st0(), text, '가자').cap - Math.max(400, E.auxOutputBudget(S, st0(), text + '\n가자'));
+  ck('③ 빠진 표정을 요청할 때만 600 가산', extra(BARE) === 600 && extra('눈이 온다.') === 0);
   ck('③ 대사 번호 · 인물 이름 · 표정 목록을 준다', /"faces"/.test(p) && /1\. "막힌 곳은/.test(p) && /4\. "맞는 말이긴/.test(p) && /azki = 아즈키/.test(p) && p.split(EMO.join(', ')).length === 2, p.slice(-1500));
   ck('③ 유저 말과 모르는 말은 빼라고 한다', /빼라/.test(p.slice(p.indexOf('"faces"')))); ck('③ 빠진 게 없으면 한 글자도 안 는다', !/faces/.test(t2));
   const none = clone(S); none.updater.allow = []; ck('③ 갱신할 변수가 없는 봇도 빠진 응답이면 보조를 부른다', E.auxHasWork(none, st0(), BARE) && !E.auxHasWork(none, st0(), '눈이 온다.') && !E.auxHasWork(none, st0()));

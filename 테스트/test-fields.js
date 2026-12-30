@@ -7,6 +7,7 @@ const src = fs.readFileSync(__P('../simcore.plugin.js'), 'utf8');
 const CORE = src.slice(src.indexOf('const SimCore = (() => {'), src.indexOf('(async () => {')), ADAPTER = fs.readFileSync(__P('../adapter/risu-plugin.js'), 'utf8');
 (0, eval)(CORE + '\n;globalThis.__SC = SimCore;');
 const SC = globalThis.__SC, Q = SC.require, F = Q('fields'), { FIELDS, ROOTS } = F, E = Q('engine'), { validateSchema } = Q('validate'), { TEMPLATES } = Q('templates');
+const catalog = Object.values(require('./fixtures/catalog-full.js'));
 const BOTS = require('./fixtures/fields-full.js');
 const R = [], J = JSON.stringify, clone = (o) => JSON.parse(J(o));
 const ck = (n, fn) => { let r; try { r = fn(); } catch (e) { r = [false, '던짐: ' + e.stack.split('\n').slice(0, 3).join(' ')]; } R.push([!!r[0], n, r[1] ?? '']); };
@@ -26,11 +27,11 @@ const spy = (o, sec) => (o == null || typeof o !== 'object' || Array.isArray(o) 
 } }));
 const inside = (v, c) => {
   if (v == null || typeof v !== 'object') return v;
-  if (c.kind === 'obj') return spy(v, c.of);
+  if (c.kind === 'obj' || (c.single && !Array.isArray(v))) return spy(v, c.of);
   if (Array.isArray(v)) return v.map((x) => spy(x, c.of));
   return Object.fromEntries(Object.entries(v).map(([n, x]) => [n, c.kind === 'words' ? (Array.isArray(x) ? x.map((y) => spy(y, c.of)) : x) : spy(x, c.of)]));
 };
-const spied = (s) => { const w = { ...clone(s) }; for (const r of ROOTS) if (w[r]) w[r] = spy(w[r], r); return w; };
+const spied = (s) => { const w = { ...clone(s) }; for (const r of ROOTS) if (w[r]) w[r] = Array.isArray(w[r]) ? w[r].map(x => spy(x, r)) : spy(w[r], r); return w; };
 
 // 검사기와 화면을 한 바퀴 — 한 곳이 던져도 나머지는 돈다(던진 것은 따로 본다)
 const thrown = [];
@@ -45,10 +46,10 @@ function tour(bot) {
   const lk = E.makeLookup(s, st.vars), A = Q('assets'), acts = (s.actions || []).map((a) => ({ id: a.id, label: a.label }));
   go('편성표', () => { const P = Q('party'); P.partyButtonSpec(s); P.partyFabSpecs(s); const v = P.partyView(s, st, { actionStates: acts }); if (v?.home) for (const t of [null, ...v.tabs]) Q('tablet').renderTabletHtml(v, { tab: t?.id }); });
   go('올리기', () => { for (const it of Q('party').allItems(s)) Q('party').applyUpgrade(s, clone(st), it.var); });
-  go('일정', () => { const S = Q('schedule'); S.scheduleButtonSpec(s); E.crewPanel(s, st); S.panelModel(S.scheduleConfig(s), {}, st.vars, '월', ['월', '화', '수', '목', '금', '토', '일'], false); });
+  go('일정', () => { const S = Q('schedule'); S.scheduleButtonSpec(s); E.crewPanel(s, st); const cfg = S.scheduleConfig(s); if (cfg) S.panelModel(cfg, {}, st.vars, '월', ['월', '화', '수', '목', '금', '토', '일'], false); });
   go('무대', () => { const V = Q('vn'), c = V.vnConfig(s); if (!c) return; V.vnCss(c, 3); const w = V.stateScene(s, c, st, { makeLookup: E.makeLookup, mapView: Q('map').mapView }); V.bgCandidates(c.bg.pattern, w.words, c.bg.fallback); Q('bgm').tuneOf(c.bgm, lk); });
   go('게임 방법', () => Q('start').guideText(s, lk, (t) => String(E.renderTemplate(t, lk))));
-  go('상태창', () => { const D = Q('render'); D.renderStatusHtml(s, st, null, acts, { start: true, opens: [] }); D.renderStatusHtml(s, st, null, acts, {}); });
+  go('상태창', () => { const D = Q('render'); D.statusCssParts(s); D.renderStatusHtml(s, st, null, acts, { start: true, opens: [] }); D.renderStatusHtml(s, st, null, acts, {}); });
   go('방송', () => { const M = Q('stream'); M.auxSpec(s, st); M.refreshPrompt(s, st, {}); M.mainLine(s, st); M.panelView(s, st); });
   go('톡방', () => { const M = Q('messenger'); M.appView(s, st); M.auxSpec(s, st, () => 0); M.mainLine(s, st); for (const r of st.msgr?.rooms || []) M.interactionPrompt(s, st, r.id, '안녕', {}); });
   go('에셋', () => { A.mainInjectionText(s, lk); A.auxImageSpec(s, lk); A.resolveImage(s, { who: 'ann', face: 'sad' }, new Set(['ann.sad']), lk); });
@@ -56,7 +57,7 @@ function tour(bot) {
   go('시간', () => Q('time').timeConfig(s));
 }
 log = new Set();
-for (const b of [BOTS.MAIN, BOTS.PLAIN, BOTS.LIVE, BOTS.FEAT, MINE.바이오로이드]) tour(b);
+for (const b of [BOTS.MAIN, BOTS.PLAIN, BOTS.LIVE, BOTS.FEAT, ...Object.values(MINE), ...catalog]) tour(b);
 for (const by of ['aux', 'aux_flow']) { const s = clone(BOTS.MAIN); s.assets.by = by; s.messenger.medium = 'letter'; tour(s); }
 const seen = log; log = null;
 
@@ -72,7 +73,7 @@ ck('③ 표의 칸은 모두 누군가 읽는다', () => {
   return [!dead.length, dead.join(' ')];
 });
 ck('④ 표의 칸은 모두 전부 쓴 봇에 있다', () => {
-  const used = new Set(); for (const b of Object.values(BOTS)) F.walk(b, (sec, o) => Object.keys(o).forEach((k) => used.add(`${sec}.${k}`)));
+  const used = new Set(); for (const b of [...Object.values(BOTS), ...Object.values(MINE), ...catalog]) F.walk(b, (sec, o) => Object.keys(o).forEach((k) => used.add(`${sec}.${k}`)));
   const miss = Object.entries(FIELDS).flatMap(([sec, S]) => S.f.filter((c) => !c.inner && !used.has(`${sec}.${c.k}`)).map((c) => `${sec}.${c.k}`)); return [!miss.length, miss.join(' ')];
 });
 ck('② 우리 봇 다섯과 내장 템플릿 — 모르는 칸 0', () => {
@@ -82,7 +83,7 @@ ck('② 우리 봇 다섯과 내장 템플릿 — 모르는 칸 0', () => {
 ck('엔진을 도는 동안 던진 곳이 없다', () => [!thrown.length, [...new Set(thrown)].join(' | ')]);
 
 ck('표의 모양 — 이름이 겹치지 않고, 딸린 절이 있고, 화면 이름이 있다', () => {
-  const KINDS = 'text tpl area html css icon num bool expr calc pick var action tab room asset weekday names tpls vars actions weekdays range nums obj rows map dict dictNames members words effects'.split(' '), bad = [];
+  const KINDS = 'json text tpl area html css icon num bool expr calc pick var action tab room asset weekday names tpls vars actions weekdays range nums obj rows map dict dictNames members words effects'.split(' '), bad = [];
   for (const [sec, S] of Object.entries(FIELDS)) { const ks = S.f.map((c) => c.k); if (new Set(ks).size !== ks.length) bad.push(sec + ' 겹침'); if (!S.title) bad.push(sec + ' 제목');
     for (const c of S.f) { const at = `${sec}.${c.k}`; if (!KINDS.includes(c.kind)) bad.push(`${at} ${c.kind}`); if (!c.label) bad.push(`${at} 이름`); if (NEST[c.kind] && !FIELDS[c.of]) bad.push(`${at} → ${c.of}`); if (c.kind === 'pick' && !(Array.isArray(c.of) && c.of.every((x) => x.length === 2))) bad.push(`${at} 고를 것`); if (c.kind === 'var' && !Array.isArray(c.of)) bad.push(`${at} 변수 형`); } }
   const used = new Set([...ROOTS, ...Object.values(FIELDS).flatMap((S) => S.f.filter((c) => NEST[c.kind]).map((c) => c.of))]);

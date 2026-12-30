@@ -177,6 +177,7 @@ console.log('━━ 턴 피기백 · 마감 ━━');
   let st = engine.initState(S);
   const spec0 = quest.auxSpec(S, st, engine.makeLookup);
   ck('첫 게시는 즉시 요청', spec0.includes('의뢰판 첫 게시]') && spec0.includes('"quests"'), spec0.slice(0, 80));
+  ck('첫 게시 +900', engine.auxRequest(S, st, '서사', null).cap === Math.max(400, engine.auxOutputBudget(S, st, '서사')) + 900, '');
   ck('요청에 등급·밴드·기한 범위', spec0.includes('심부름 | 기초') && spec0.includes('심부름 50~200') && spec0.includes('2~14일'), '');
   ck('보조 프롬프트에 얹힌다', engine.buildAuxPrompt(S, st, '', {}).includes('의뢰판 첫 게시]'), '');
   ck('auxHasWork', engine.auxHasWork({ ...S, updater: { allow: [] } }, st), '');
@@ -199,6 +200,7 @@ console.log('━━ 턴 피기백 · 마감 ━━');
   st.meta.turn = st.questBoard.lastFill + 3;
   const spec1 = quest.auxSpec(S, st, engine.makeLookup);
   ck('refillEvery가 지나면 보충 요청 (1~5개)', spec1.includes('의뢰판 보충 게시]') && spec1.includes('1~5개'), spec1.slice(0, 60));
+  ck('보충 +900', engine.auxRequest(S, st, '서사', null).cap === Math.max(400, engine.auxOutputBudget(S, st, '서사')) + 900, '');
 
   // 마감 — 경과일이 until에 닿으면 시스템이 걷는다 (postDays 3~5)
   const before = st.questBoard.offers.length;
@@ -228,7 +230,6 @@ console.log('━━ 어댑터 · 편집기 정적 ━━');
   ck('버튼 사양 (kind quest, when 게이트)', src.includes("specs.push({ key: 'quest', kind: 'quest', tab: null, label: qb.label, icon: qb.icon });"), '');
   ck('렌더 분기', src.includes("else if (gameKind === 'quest') renderQuestPanel(root);"), '');
   ck('지연 경로 적용', src.includes('questMod.applyOffers(schema, session.current, parsed.quests'), '');
-  ck('보조 출력 상한 가산 (첫 게시·보충 +900)', src.includes("auxPrompt.includes('의뢰판 첫 게시]') || auxPrompt.includes('의뢰판 보충 게시]')) auxCap += 900"), '');
   ck('취소는 두 번 누르기 (alertConfirm 금지 규약)', src.includes("questView.confirm !== itemText"), '');
   ck('수락 뒤 commitPanelChanges (저장·미러·상태창 갱신)', src.includes("await commitPanelChanges(r.changes, '의뢰 수락')"), '');
   ck('편집기 탭', src.includes("['quest', '의뢰판']") && src.includes('quest: tabQuest'), '');

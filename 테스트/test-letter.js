@@ -56,7 +56,7 @@ const withRoom = (S) => {
   ck('★ 편지 선톡 — 단말기·문자 말이 없다', !/단말기|문자 말투/.test(specL), specL);
   ck('★ 편지 선톡 — 편지 말', specL.includes('먼저 편지를 보낼') && specL.includes('격식과 서명'), specL);
   ck('★ 문자(기본)는 옛 문장 그대로', specT.includes('주인공의 단말기') && specT.includes('문자 말투로 짧게') && specT.includes('먼저 메시지를 보낼'), specT);
-  ck('어댑터가 편지 선톡에 출력 상한 가산', src.includes("auxPrompt.includes('먼저 편지를 보낼')"), '');
+  ck('편지 선톡 +700', engine.auxRequest(L, a.st, '서사', null).cap === Math.max(400, engine.auxOutputBudget(L, a.st, '서사')) + 700, '');
 }
 
 // ── 답장 프롬프트 ──

@@ -283,7 +283,7 @@ function digest(state, n = 8) {
 }
 
 /** 턴 갱신 요청 — 기존 보조 호출에 얹는 지시 (추가 호출 0) */
-function auxSpec(schema, state, makeLookup) {
+function auxSpec(schema, state, makeLookup, addBudget) {
   const cfg = boardConfig(schema);
   if (!cfg) return '';
   if (!boardOpen(cfg, schema, state.vars, makeLookup)) return '';
@@ -304,6 +304,7 @@ function auxSpec(schema, state, makeLookup) {
       `  주인공 일행과 무관한 세계의 뜨거운 감자로.${cfg.hot.guide ? ` ${cfg.hot.guide}` : ''}${state?.board?.hot?.title ? ` 직전 기사("${cut(state.board.hot.title, 40)}")와 다른 주제로.` : ''}`,
     ]
     : [];
+  addBudget?.((autonomous ? 800 : 0) + (hotSpec.length ? 400 : 0));
   return [
     '',
     `[${cfg.label} — 세계 안의 커뮤니티 게시판] (${autonomous ? '필수' : '선택'} 항목)`,

@@ -35,12 +35,7 @@ const { makeRedraw } = require('./redraw');   // 누르는 중 · 조합 중에�
 const { Unread, unread, readNum, readRate, readCalc, readRange, readBands, readUnits, readSets } = require('./typed');   // 칸에 적은 수 · 범위 · 표 읽기 (v1.59.0)
 const tabletMod = require('./tablet');   // 태블릿 미리보기 — 화면과 같은 그림
 const { partyView } = require('./party');
-const { streamRefs } = require('./stream');   // 라이브 방송 (v1.42.0) — 변수 쓰임
-const { achRefs } = require('./achieve');   // 업적 (v1.63.0) — 변수 쓰임
-const { calRefs } = require('./calendar');   // 한 해의 날 (v1.65.0) — 변수 쓰임
-const { paperRefs } = require('./papers');   // 결과 종이 (v1.64.0) — 변수 쓰임
-const { bondRefs } = require('./bond');   // 관계 단계 (v1.67.0) — 변수 쓰임
-const { gazetteRefs } = require('./gazette');   // 주간 신문 (v1.74.0) — 변수 쓰임
+const refs = require('./refs');
 const mapMod = require('./map');       // 지도 (v1.23.0) — 미리보기 그림·기본 모양 (패널과 같은 한 벌)
 
 // 편집기 크롬 CSS — v1.7.13: 커뮤니티 UI 개조본(v1.0.7 기준, 그래파이트·얇은 선·파란 강조·반응형)의 CSS 층을 이식.
@@ -4429,10 +4424,11 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '',
     '## 필드 사전 — 변수 · 규칙 · 액션마다 쓸 수 있는 칸 (여기 없는 이름은 엔진이 읽지 않습니다)',
     ...fieldDictLines(),
+    ...(!gen?.chat && validateSchema.spec ? validateSchema.spec.catalogLines() : []),
     '',
     `## 예제 — "${ex.label}". 이 구조를 그대로 따라가세요`,
     '```json',
-    JSON.stringify(ex.schema, null, 2),
+    JSON.stringify(ex.schema),   // 전체 예제는 들여쓰기 없이 담아 칸 사전과 함께 80KB 안에 둔다
     '```',
   ];
   if (includeValidator) {
@@ -5339,123 +5335,7 @@ function varReferenceIndex(schema) {
     if (!map.has(id)) map.set(id, []);
     map.get(id).push({ where, what });
   };
-  const ex = (e, where, what) => {
-    if (typeof e !== 'string' || !e.trim()) return;
-    try { for (const id of referencedVars(e)) add(id, where, what); } catch { /* 검증 몫 */ }
-  };
-  const tpl = (t, where, what) => {
-    if (typeof t !== 'string') return;
-    for (const m of t.matchAll(/\{([a-zA-Z_][a-zA-Z0-9_]*)(?::[^{}]*)?\}/g)) add(m[1], where, what);
-  };
-  const fx = (arr, where, what) => (Array.isArray(arr) ? arr : []).forEach((f) => {
-    if (!f || typeof f !== 'object') return;
-    add(f.set, where, what); add(f.list, where, what);
-    ex(f.expr, where, what); ex(f.expire, where, what);
-    if (f.gauge !== undefined) ex(String(f.gauge), where, what); // 사건 게이지 개입 (v1.14.0)
-    if (f.sample !== undefined) {   // 추첨 (v1.18.0) — sample은 풀 id일 수 있어 변수일 때만
-      if ((schema.vars || []).some((v) => v && v.id === f.sample)) add(f.sample, where, what);
-      add(f.into, where, what); add(f.leader, where, what); add(f.exclude, where, what);
-      if (typeof f.n === 'string') ex(f.n, where, what);
-    }
-  });
-  const evBlock = (e, where, what) => {
-    ex(e.when, where, what); fx(e.effects, where, what); tpl(e.notify, where, what);
-    (Array.isArray(e.choices) ? e.choices : []).forEach((c) => { ex(c.when, where, what); fx(c.effects, where, what); tpl(c.label, where, what); tpl(c.inject, where, what); });   // 사건 글의 {변수} (v1.70.0)
-  };
-  (schema.derived || []).forEach((d) => ex(d.expr, '파생', d.label ?? d.id));
-  fx(schema.rules?.onTurn, '정기 틱', 'onTurn');
-  (schema.rules?.events || []).forEach((e) => evBlock(e, '조건 이벤트', e.id));
-  ex(typeof schema.rules?.randomEvents?.chancePerTurn === 'string' ? schema.rules.randomEvents.chancePerTurn : '',
-    '랜덤 이벤트', '발동 확률식');
-  for (const k of ['perDay', 'perTurn']) { // 사건 게이지 (v1.14.0) — 차는 속도 식
-    const x = schema.rules?.randomEvents?.gauge?.[k];
-    ex(typeof x === 'string' ? x : '', '랜덤 이벤트', `게이지 ${k === 'perDay' ? '하루' : '턴'} 속도식`);
-    for (const s of (Array.isArray(schema.rules?.randomEvents?.streams) ? schema.rules.randomEvents.streams : []).filter(Boolean)) ex(typeof s[k] === 'string' ? s[k] : '', '랜덤 이벤트', `사건 줄기 ${s.label || s.id}의 속도식`);
-  }
-  (schema.rules?.randomEvents?.table || []).forEach((e) => evBlock(e, '랜덤 이벤트', e.id));
-  (schema.directives || []).forEach((d) => { ex(d.when, '지시문', d.id); tpl(d.text, '지시문', d.id); });
-  (schema.actions || []).forEach((a) => { const n = a.label ?? a.id; ex(a.when, '액션', n); fx(a.effects, '액션', n); (Array.isArray(a.detours) ? a.detours : []).forEach((d) => { ex(d?.when, '액션', n); fx(d?.effects, '액션', n); tpl(d?.inject, '액션', n); }); });
-  (schema.checks || []).forEach((c) => {
-    ex(c.roll, '판정', c.label ?? c.id); ex(c.mod, '판정', c.label ?? c.id); ex(c.vs, '판정', c.label ?? c.id);
-    (Array.isArray(c.grades) ? c.grades : []).forEach((g) => fx(g.effects, '판정', c.label ?? c.id));
-  });
-  (schema.updater?.allow || []).forEach((a) => { add(a?.id, 'AI 계약표', 'allow'); ex(a?.when, 'AI 계약표 조건 잠금', a?.id); });
-  tpl(schema.promptState?.template, 'AI 상태요약', 'template');
-  (schema.statusUI?.groups || []).forEach((g) => (g.items || []).forEach((it) => {
-    if (!it || typeof it !== 'object') return;
-    add(it.var, '상태창', g.label ?? '그룹');
-    ex(it.showWhen, '상태창', g.label ?? '그룹'); ex(it.color, '상태창', g.label ?? '그룹');
-    if (it.bar && typeof it.bar.max === 'string') ex(it.bar.max, '상태창', g.label ?? '그룹');
-  }));
-  tpl(schema.statusUI?.template, '상태창', '커스텀 템플릿');
-  (schema.setup?.presets || []).forEach((p) => Object.keys(p?.set || {}).forEach((id) => add(id, '시작 프리셋', p.label ?? p.id)));
-  const pt = schema.party;
-  if (pt) {
-    add(pt.roster, '편성표', '보유 목록'); add(pt.points, '편성표', '포인트');
-    const tabs = Array.isArray(pt.tabs) && pt.tabs.length ? pt.tabs : [pt];
-    tabs.forEach((t) => {
-      add(t.roster, '편성표', t.label ?? '탭'); add(t.points, '편성표', t.label ?? '탭');
-      ex(t.when, '편성표', t.label ?? '탭');
-      (t.slots || []).forEach((s) => add(s?.var, '편성표', t.label ?? '슬롯'));
-      (t.items || []).forEach((it) => { add(it?.var, '편성표', t.label ?? '업그레이드'); ex(it?.cost, '편성표', t.label ?? '업그레이드'); ex(it?.when, '편성표', t.label ?? '업그레이드'); });
-      tpl(t.template, '편성표', t.label ?? '대장 템플릿');
-    });
-  }
-  calRefs(schema.calendar, { ex: (e, what) => ex(e, '달력', what), tpl: (t, what) => tpl(t, '달력', what), id: (id, what) => add(id, '달력', what) });
-  ex(schema.board?.when, '보드', 'when');
-  ex(schema.messenger?.when, '메신저', 'when');
-  for (const r of Array.isArray(schema.vn?.bgm) ? schema.vn.bgm : []) ex(r?.when, 'VN 무대', '배경음악');   // v1.46.0
-  for (const g of Array.isArray(schema.vn?.guide) ? schema.vn.guide : []) { ex(g?.when, 'VN 무대', '게임 방법'); for (const k of ['text', 'img', 'cue']) tpl(g?.[k], 'VN 무대', '게임 방법'); }   // v1.50.0
-  tpl(schema.statusUI?.startTemplate, '상태창', '시작 화면'); tpl(schema.statusUI?.startText, '상태창', '시작 화면');
-  streamRefs(schema.stream, { ex: (e, what) => ex(e, '라이브 방송', what), tpl: (t, what) => tpl(t, '라이브 방송', what), set: (id, what) => add(id, '라이브 방송', what) });
-  paperRefs(schema.papers, { ex: (e, what) => ex(e, '결과 종이', what), tpl: (t, what) => tpl(t, '결과 종이', what) });
-  bondRefs(schema.bonds, { ex: (e, what) => ex(e, '관계 단계', what), tpl: (t, what) => tpl(t, '관계 단계', what), set: (id, what) => add(id, '관계 단계', what) });
-  gazetteRefs(schema.gazette, { ex: (e, what) => ex(e, '주간 신문', what), tpl: (t, what) => tpl(t, '주간 신문', what) });
-  achRefs(schema.achievements, { ex: (e, what) => ex(e, '업적', what), tpl: (t, what) => tpl(t, '업적', what), set: (id, what) => add(id, '업적', what) });
-  if (schema.messenger) {
-    add(schema.messenger.contactsVar, '메신저', '연락처 목록');
-    add(schema.messenger.notesVar, '메신저', '인물 변화 목록');
-    msgrRefs(schema.messenger, { ex: (e, what) => ex(e, '메신저', what), tpl: (t, what) => tpl(t, '메신저', what), set: (id, what) => add(id, '메신저', what) });
-  }
-  if (schema.shop) {
-    add(schema.shop.currency, '상점', '지갑'); add(schema.shop.buyTo, '상점', '구매 목록');
-    add(schema.shop.sellFrom, '상점', '매입 목록');
-    const shopEx = Array.isArray(schema.shop.exchange) ? schema.shop.exchange : schema.shop.exchange ? [schema.shop.exchange] : [];
-    for (const e of shopEx) add(e?.var, '상점', '환전 지갑');
-    ex(schema.shop.when, '상점', 'when');
-  }
-  if (Array.isArray(schema.shops)) for (const s of schema.shops) {
-    if (!s || typeof s !== 'object') continue;
-    const tag = `상점(${s.id ?? '?'})`;
-    add(s.currency, tag, '지갑'); add(s.buyTo, tag, '구매 목록'); add(s.sellFrom, tag, '매입 목록');
-    const sx = Array.isArray(s.exchange) ? s.exchange : s.exchange ? [s.exchange] : [];
-    for (const e of sx) add(e?.var, tag, '환전 지갑');
-    ex(s.when, tag, 'when');
-  }
-  if (schema.questBoard) {
-    add(schema.questBoard.listVar, '의뢰판', '수락 목록');
-    for (const k of ['accept', 'cancel']) for (const e of (Array.isArray(schema.questBoard[k]) ? schema.questBoard[k] : [])) add(e?.set, '의뢰판', `${k} 효과`);
-    ex(schema.questBoard.when, '의뢰판', 'when');
-  }
-  if (schema.map && typeof schema.map === 'object') { // 지도 (v1.23.0)
-    add(schema.map.locVar, '지도', '현재 위치'); add(schema.map.seenVar, '지도', '발자취'); add(schema.map.listVar, '지도', '찾아낸 곳');
-    for (const id of (Array.isArray(schema.map.moreLists) ? schema.map.moreLists : [])) add(id, '지도', '함께 읽는 목록');
-    // 더한 장(sheets, v1.26.0)의 것도 같이 걷는다
-    for (const S of [schema.map, ...(Array.isArray(schema.map.sheets) ? schema.map.sheets : [])]) {
-      if (!S || typeof S !== 'object') continue;
-      for (const k of ['zones', 'places', 'exits']) for (const e of (Array.isArray(S[k]) ? S[k] : [])) if (typeof e?.known === 'string') ex(e.known, '지도', `${e.name ?? e.label ?? '?'} 공개 조건`);
-    }
-  }
-  for (const L of (Array.isArray(schema.liveChoices) ? schema.liveChoices : schema.liveChoices ? [schema.liveChoices] : [])) { // 보조 갈림길 (v1.8.0, 여러 벌 v1.13.0)
-    if (!L || typeof L !== 'object') continue;
-    ex(L.when, '보조 갈림길', 'when');
-    if (typeof L.chance === 'string') ex(L.chance, '보조 갈림길', 'chance');
-    for (const t of (Array.isArray(L.tags) ? L.tags : [])) fx(t?.effects, '보조 갈림길', `태그 ${t?.id ?? '?'}`);
-  }
-  (schema.scenario?.acts || []).forEach((a) => {
-    ex(a?.unlock, '시나리오', a?.id ?? '막'); tpl(a?.direct, '시나리오', a?.id ?? '막');
-    fx(a?.onEnter, '시나리오', a?.id ?? '막');
-  });
+  refs.eachUse(schema, add);
   // 분류를 놓친 참조 — 원문 정규식이 잡은 것만 '기타'로 (과소보고 방지)
   for (const id of idsUsedElsewhere(schema)) {
     if (!map.has(id)) add(id, '기타', '스키마 어딘가 (분류 밖)');
@@ -5487,15 +5367,6 @@ function idsUsedElsewhere(schema) {
 // 검증을 통과할 때만 적용한다.
 
 /** 식이 지울 id를 건드리나 (토큰 기반 — 문자열 리터럴 안의 같은 낱말에 안 속는다) */
-/** 정해 둔 방(messenger.rooms · notices · people)이 식 · 글 · 효과로 쓰는 자리를 차례로 부른다 (v1.41.0) */
-function msgrRefs(M, { ex, tpl, set }) {
-  const list = (x) => (Array.isArray(x) ? x : []).filter((o) => o && typeof o === 'object');
-  tpl(M.context, '답장 요청에 붙는 지금');
-  for (const r of list(M.rooms)) { const at = `방 '${r.label || r.id}'`; ex(r.when, at); tpl(r.sub, at); for (const m of list(r.members)) ex(m.when, at); }
-  for (const n of list(M.notices)) { const at = `알림 '${n.id}'`; ex(n.when, at); ex(n.key, at); tpl(n.title, at); tpl(n.text, at); }
-  for (const [name, p] of Object.entries(M.people && typeof M.people === 'object' ? M.people : {})) { const at = `'${name}'의 답장 설정`; tpl(p?.now, at); tpl(p?.status, at); ex(p?.away?.when, at); tpl(p?.away?.say, at); for (const f of list(p?.onTalk)) { set(f.set, at); ex(f.expr, at); } }
-}
-
 function exprHits(expr, doomed) {
   if (typeof expr !== 'string' || !expr.trim()) return false;
   try { return referencedVars(expr).some((id) => doomed.has(id)); } catch { return false; }
@@ -5709,7 +5580,6 @@ function planVarPurge(schema0, rootIds) {
   for (const a of (Array.isArray(schema.scenario?.acts) ? schema.scenario.acts : [])) {
     if (!a || typeof a !== 'object') continue;
     const tag = `'${a.id ?? '막'}' 막`;
-    if (exprHits(a.unlock, doomed)) block('시나리오', `${tag}의 해금 조건(unlock)이 지울 값을 봄`);
     if (Array.isArray(a.onEnter)) a.onEnter = dropEffects(a.onEnter, `시나리오 ${tag} 진입 효과`);
     stripTpl(a, 'direct', '시나리오', `${tag} 연출 지시의 자리표시자`, true);
     stripTpl(a, 'secret', '시나리오', `${tag} 숨은 글의 자리표시자`, true);
@@ -5798,35 +5668,6 @@ function planVarPurge(schema0, rootIds) {
   if (schema.messenger && typeof schema.messenger === 'object') {
     dropWhen(schema.messenger, 'when', '메신저', '여는 조건');
     for (const [k, nm] of [['contactsVar', '연락처 목록'], ['notesVar', '인물 변화 목록']]) if (doomed.has(schema.messenger[k])) block('메신저', `${nm} 변수 '${schema.messenger[k]}'`);
-    // 정해 둔 방 (v1.41.0) — 방 · 알림 · 사람이 쓰는 변수는 빼낼 자리가 없다. 먼저 고치게 막는다
-    const used = new Set();
-    msgrRefs(schema.messenger, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
-    for (const what of used) block('메신저', what);
-  }
-  if (schema.stream && typeof schema.stream === 'object') {   // 라이브 방송 (v1.42.0) — 조건 · 돈이 빠지면 방송이 안 선다. 먼저 고치게 막는다
-    const used = new Set();
-    streamRefs(schema.stream, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
-    for (const what of used) block('라이브 방송', what);
-  }
-  if (schema.papers && typeof schema.papers === 'object') {   // 결과 종이 (v1.64.0) — 지운 변수를 읽는 종이는 안 나온다
-    const used = new Set();
-    paperRefs(schema.papers, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); } });
-    for (const what of used) block('결과 종이', what);
-  }
-  if (schema.bonds && typeof schema.bonds === 'object') {   // 관계 단계 (v1.67.0) — 값이나 단계가 빠진 사람은 앱에서 사라진다
-    const used = new Set();
-    bondRefs(schema.bonds, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
-    for (const what of used) block('관계 단계', what);
-  }
-  if (schema.gazette && typeof schema.gazette === 'object') {   // 주간 신문 (v1.74.0)
-    const used = new Set();
-    gazetteRefs(schema.gazette, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); } });
-    for (const what of used) block('주간 신문', what);
-  }
-  if (schema.achievements && typeof schema.achievements === 'object') {   // 업적 (v1.63.0) — 조건이 빠진 업적은 영영 못 이룬다. 먼저 고치게 막는다
-    const used = new Set();
-    achRefs(schema.achievements, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
-    for (const what of used) block('업적', what);
   }
   if (schema.questBoard && typeof schema.questBoard === 'object') {
     const Q = schema.questBoard;
@@ -5848,12 +5689,18 @@ function planVarPurge(schema0, rootIds) {
       for (const k of ['zones', 'places', 'exits']) for (const e of (Array.isArray(S[k]) ? S[k] : [])) dropWhen(e, 'known', '지도', `'${e?.name ?? e?.label ?? '?'}'의 공개 조건 — 빼냄`);
     }
   }
-  if (schema.calendar && typeof schema.calendar === 'object') {   // 일정 목록 · 날짜를 담은 변수 · 날의 조건 — 먼저 고치게 막는다
-    const used = new Set();
-    calRefs(schema.calendar, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, id: (id, what) => { if (doomed.has(id)) used.add(id === schema.calendar.list ? `일정 목록 변수 '${id}'` : what); } });
-    for (const what of used) block('달력', what);
-  }
   for (const pk of (Array.isArray(schema.assets?.packs) ? schema.assets.packs : [])) dropWhen(pk, 'when', '에셋', `팩 '${pk?.id ?? ''}'의 여는 조건`);
+
+  // 자동으로 정리할 수 없는 참조만 위치를 안내한다. 정리 전의 사용처와 같은 표를 쓴다.
+  const left = new Set();
+  refs.eachUse(schema, (id, where, what) => {
+    if (!doomed.has(id)) return;
+    const key = where + ':' + what + ':' + id;
+    if (!left.has(key) && !blockers.some(b => b.startsWith(where + ':') && b.includes("'" + id + "'"))) {
+      left.add(key);
+      block(where, what + "에서 '" + id + "' 사용");
+    }
+  });
 
   // 새 오류만 (v1.14.9) — 작성 중인 다른 항목의 오류가 아무 데도 안 쓰는 변수 삭제까지 막았다
   const before = new Set(validateSchema(schema0).errors.map((e) => e.path + '|' + e.msg));
@@ -6465,6 +6312,10 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
   }
 
   const body = [];
+  if (validateSchema.spec && tabKey !== 'calendar') {
+    const lines = validateSchema.spec.catalogLines(tabKey);
+    if (lines.length) body.push('## 이 탭의 칸 이름과 형식', ...lines, '');
+  }
   if (tabKey === 'vars') {
     body.push('## 변수는 이 9가지 역할 중 하나입니다',
       '`vars`는 세계의 현재 상태, `derived`는 그것들로 자동 계산되는 값입니다.',
@@ -13712,13 +13563,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     marks.forEach((mk, i) => {
       const repeatMode = mk.on != null ? 'on' : mk.nth != null ? 'nth' : mk.year != null ? 'once' : mk.month != null ? 'yearly'
         : mk.dom != null ? 'monthly' : mk.weekday ? 'weekly' : 'yearly';
-      // 편집기에서는 한 방식만 저장한다. 예전 혼합 조합도 현재 선택 방식에 맞춰 정리한다.
-      if (repeatMode === 'on') for (const k of ['year', 'month', 'dom', 'weekday', 'nth']) delete mk[k];
-      else if (repeatMode === 'nth') { delete mk.year; delete mk.dom; }
-      else if (repeatMode === 'once') delete mk.weekday;
-      else if (repeatMode === 'yearly') { delete mk.year; delete mk.weekday; }
-      else if (repeatMode === 'monthly') { delete mk.year; delete mk.month; delete mk.weekday; }
-      else { delete mk.year; delete mk.month; delete mk.dom; }
+      // 날짜와 요일이 같이 있으면 두 조건이 모두 맞는 날이다. 직접 방식을 바꿀 때만 아래에서 정리한다.
       const repeat = repeatMode === 'once' ? `${mk.year ?? 1}년 ${mk.month ?? 1}월 ${mk.dom ?? 1}일 · 1회`
         : repeatMode === 'on' ? '변수에 담긴 날'
         : repeatMode === 'nth' ? `${mk.month ? `매년 ${mk.month}월` : '매달'} ${mk.nth === -1 ? '마지막' : `${['첫', '둘', '셋', '넷', '다섯'][mk.nth - 1] ?? mk.nth}째`} ${mk.weekday ?? ''}요일`
@@ -18959,7 +18804,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // 네 군데로 갈라져 있었다 (실측 제보). 새 블록이 늘어도 이 상자를 못 넘어간다.
   function deepBody() {
     const body = drawn(activeTab, tabViews()[activeTab]);
-    return h('div', { class: 'sce-deep-body' }, deepFlowStrip(), body);
+    return h('div', { class: 'sce-deep-body' }, deepFlowStrip(), body, ...forms.catalog(activeTab));
   }
 
   // 라이브 검증 리포트 — 오류는 항상 보이고, 경고는 둘 이상이면 접는다 (수백 줄이 오류를 가리는 것 방지).

@@ -1,8 +1,8 @@
-// 🧱 칸 표 (v1.52.0) — 신기능의 칸을 한 자리에 적는다. 설계: docs/design-기초공사.md §4
+// 🧱 칸 표 (v1.52.0) — 설정의 칸을 한 자리에 적는다. 설계: docs/design-기초공사.md §4
 //
-// 여기 한 줄이 세 곳으로 나간다: ① 검사기의 '모르는 칸' 경고(unknownFields) ② AI 규격서의 칸 목록 ③ 편집기 칸.
+// 칸마다 검사기의 모르는 칸 경고, AI 규격서, 편집기 입력칸, 변수와 효과의 사용처가 같이 정해진다.
 // 엔진에 칸을 새로 넣으면 여기 한 줄을 적는다 — 잊으면 테스트/test-fields.js가 잡는다(엔진이 읽는 칸을 받아 적어 대조한다).
-// 변수 · 이벤트 · 액션 · 판정 같은 옛 절은 validate.js의 KNOWN_KEYS가 맡는다. 상점 · 보드 · 의뢰판 · 지도는 아직 옮기지 않았다.
+// 변수 · 이벤트 · 액션 · 판정 같은 옛 절은 validate.js의 KNOWN_KEYS가 맡는다.
 // 순수 모듈 — 아무것도 require하지 않는다.
 //
 // 칸 = { k 이름, kind 형, label 화면 이름, help 설명, ex 예, need 꼭 필요, def 안 적었을 때, of 딸린 절 · 고를 것, only 'apps' = 태블릿에서만, short = 탭 하나짜리 줄임꼴, inner = 제작자가 적는 칸이 아님, edit = 편집기에만 보이는 이름 }
@@ -14,14 +14,100 @@
 //   obj 딸린 절 하나 · rows 딸린 절의 줄들 · map 이름 → 딸린 절 · dict 이름 → 글 · dictNames 이름 → 글 배열
 //   members 사람들(이름 또는 { name, when }) · words 이름 → 낱말(또는 [{ word, when }]) · effects 효과 [{ set, expr }]
 
-const OPEN = true;   // 이 절의 다른 칸은 여기서 안 따진다 (다른 표나 검사기가 맡는다)
+//   json 복합 형식(shape 설명) · single 한 객체도 허용 · shorthand 글로 줄여 쓸 때의 칸
+//   ref 참조 형식 · writer 바꾸는 기능 · checkpoints 저장/되감기도 되는 효과 목록
+//   requiresChange 목표 달성에 먼저 필요한 값 · locals 템플릿 안에서만 쓰는 이름
 const apps = { only: 'apps' };
 const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력'], ['bonds', '관계'], ['letters', '받은 편지'], ['gazette', '주간 신문']];
 const GRADES = [['bronze', '동'], ['silver', '은'], ['gold', '금'], ['top', '최고 등급']];
 
+// 오래된 절은 이미 전용 편집기가 있다. tab은 그 편집기에서 표의 칸을 펼칠 곳.
+// 편집용 줄임꼴과 입력 형식이 여럿인 칸은 표를 읽는 것만으로 바뀌면 안 된다.
+const field = (k, label, kind = 'text', more = {}) => ({ k, label, kind, ...more });
+const variable = (k, label, of, writer) => field(k, label, 'var', { of, writer });
+const child = (k, label, of, kind = 'rows', extra) => field(k, label, kind, { of, ...extra });
+const effects = (k, label, writer, checkpoints = true) => field(k, label, 'effects', { writer, checkpoints });
+const section = (title, f, tab, shape) => ({ title, f, tab, shape });
+const name = field('label', '이름'), icon = field('icon', '아이콘', 'icon'), id = field('id', '내부 ID');
+const css = field('css', '스타일', 'css'), guide = field('guide', 'AI 지침', 'area'), when = field('when', '조건', 'expr');
+const note = field('note', '메모', 'area'), desc = field('desc', '설명', 'area');
+const mainInject = field('mainInject', '본문에 전달', 'bool', { def: true });
+const amounts = ['int', 'float'], list = ['list'];
+const quote = field('bands', '등급별 범위', 'json', { shape: '{등급:[최소,최대]}' });
+const shopFields = [
+  name, icon, when, variable('currency', '지갑', amounts, '상점'), variable('buyTo', '구매 목록', list, '상점'),
+  variable('sellFrom', '매입 목록', list, '상점'), field('categories', '분류', 'names'), field('grades', '등급', 'names'), quote,
+  field('sellRate', '매입 비율', 'num'), field('maxStock', '재고 상한', 'num'), field('perCat', '분류별 입고', 'range'),
+  field('priceMul', '시세 배율', 'json', { shape: '수·식·분류별 표', ref: 'calc' }),
+  child('exchange', '환전', 'shop.exchange', 'rows', { single: true }), child('units', '화폐 단위', 'shop.unit'),
+  child('staples', '상시 재고', 'shop.staple'), guide, css,
+];
+const geography = [
+  name, field('ratio', '세로÷가로', 'num'), field('bg', '배경', 'asset'), note, field('fog', '안개', 'bool', { inherit: true }),
+  child('zones', '구역', 'map.zone'), child('places', '장소', 'map.place'), child('exits', '출구', 'map.exit'), child('routes', '노선', 'map.route'),
+];
+const xy = [field('x', '가로 위치', 'num'), field('y', '세로 위치', 'num')];
+const cat = field('cat', '분류'), known = field('known', '공개 조건', 'json', { shape: '참거짓·식', ref: 'expr' }), to = field('to', '연결할 장');
+const slots = child('slots', '시트 칸', 'sheets.slot');
+const showWhen = field('showWhen', '표시 조건', 'expr'), template = field('template', '템플릿', 'html');
+const CATALOG = {
+  shop: section('상점', shopFields, 'shop'),
+  shops: section('상점', [id, ...shopFields], 'shop', 'rows'),
+  'shop.exchange': section('환전', [variable('var', '환전 지갑', amounts, '상점'), field('rate', '환율', 'num'), field('spread', '수수료율', 'num'), name]),
+  'shop.unit': section('단위', [name, field('ratio', '환산 비율', 'num')]),
+  'shop.staple': section('상시 재고', [field('name', '품명'), cat, field('grade', '등급'), field('price', '가격', 'num'), note]),
+  board: section('보드', [name, icon, when, field('topics', '화제', 'area'), guide, field('categories', '분류', 'names'),
+    field('postsPerTurn', '한 턴의 게시 수', 'json', { shape: '수·[최소,최대]' }), field('maxPosts', '보관 수', 'num'),
+    child('hot', '주기 기사', 'board.hot', 'obj'), mainInject, field('echo', '내 글 전달', 'bool', { def: true }), css], 'board'),
+  'board.hot': section('주기 기사', [name, field('every', '발행 간격', 'num'), guide]),
+  questBoard: section('의뢰판', [name, icon, when, variable('listVar', '수락 목록', list, '의뢰판'),
+    field('format', '기록 형식'), field('grades', '등급', 'names'), quote, field('unit', '단위'),
+    field('days', '기한', 'range'), field('postDays', '게시 기간', 'range'), field('maxOffers', '게시 상한', 'num'),
+    field('minOffers', '보충 기준', 'num'), field('refillEvery', '보충 간격', 'num'),
+    effects('accept', '수락 효과', '의뢰판', false), effects('cancel', '취소 효과', '의뢰판', false), guide, mainInject, css], 'quest'),
+  map: section('지도', [icon, ...geography, variable('locVar', '현재 위치', ['enum','text']), variable('seenVar', '발자취', list, '지도'),
+    variable('listVar', '찾아낸 곳', list, o => o.addPlace === true ? '지도' : null), field('moreLists', '함께 읽는 목록', 'vars'), field('addPlace', '직접 추가', 'bool'),
+    field('placeBg', '장소 배경', 'bool'), child('categories', '분류', 'map.category', 'rows', { shorthand: 'label' }),
+    child('sheets', '추가 장', 'map.sheet'), css], 'map'),
+  'map.sheet': section('추가 장', [id, ...geography, field('bgAlways', '배경 항상 표시', 'bool')]),
+  'map.category': section('분류', [name, field('color', '색')]),
+  'map.zone': section('구역', [name, ...xy, field('w', '너비', 'num'), field('h', '높이', 'num'), cat, field('color', '색'), desc, known, field('match', '일치하는 말', 'names')]),
+  'map.place': section('장소', [field('name', '이름'), ...xy, field('alias', '별칭', 'names'), cat, field('sub', '부제'), desc, field('rumor', '소문'), known, to]),
+  'map.exit': section('출구', [name, field('dir', '방향'), field('at', '위치', 'num'), known, to]),
+  'map.route': section('노선', [name, field('color', '색'), field('path', '경로', 'json', { shape: '경유지 배열' })]),
+  scenario: section('시나리오', [name, child('acts', '막', 'scenario.act')], 'scenario'),
+  'scenario.act': section('막', [id, name, field('unlock', '해금 조건(unlock)', 'expr'), field('minTurns', '최소 턴', 'num'),
+    field('direct', '연출', 'tpl'), field('secret', '숨은 글', 'tpl'), field('intensity', '강도'),
+    effects('onEnter', '진입 효과', '시나리오'), field('notify', '알림', 'tpl')]),
+  secrets: section('비밀', [id, name, field('kind', '종류'), field('about', '대상'), field('tell', '존재 알림'), child('tiers', '단계', 'secrets.tier')], 'secrets', 'rows'),
+  'secrets.tier': section('공개 단계', [when, field('text', '내용', 'tpl'), field('notify', '알림', 'tpl')]),
+  fronts: section('무대 뒤', [id, name, field('about', '대상'), when, field('max', '상한', 'num'), field('init', '시작값', 'num'),
+    field('rate', '진행 속도', 'calc'), child('stages', '단계', 'fronts.stage')], 'fronts', 'rows'),
+  'fronts.stage': section('문턱', [field('at', '문턱 값', 'num'), field('hint', '단서', 'tpl'), field('backstage', '이후 지시', 'tpl'),
+    field('surface', '표면화', 'tpl'), effects('effects', '문턱 효과', '무대 뒤')]),
+  checkpoint: section('되감기', [field('keep', '남길 변수', 'vars'), field('keepSecrets', '비밀 유지', 'bool', { def: true }), field('notify', '안내', 'tpl')], 'scenario'),
+  liveChoices: section('보조 갈림길', [id, name, icon, when, desc, field('chance', '확률', 'calc'), field('count', '개수', 'range'),
+    field('strict', '선택 강제', 'json', { shape: '참거짓·last·random' }), field('timeout', '제한 턴', 'num'), field('shuffle', '섞기', 'bool'),
+    field('showTags', '태그 표시', 'bool', { def: true }), field('worst', '최악 태그'), child('tags', '태그', 'liveChoices.tag'), guide], 'rules', 'both'),
+  'liveChoices.tag': section('갈림길 태그', [id, desc, field('check', '판정'), field('inject', '연출', 'tpl'), effects('effects', '태그 효과', '보조선택')]),
+  pools: section('후보 풀', [id, name, child('items', '후보', 'pools.item', 'rows', { shorthand: 'name' }), child('groups', '그룹', 'pools.group', 'map')], 'vars', 'rows'),
+  'pools.item': section('후보', [field('name', '이름'), field('weight', '가중치', 'num'), field('group', '그룹')]),
+  'pools.group': section('그룹', [field('affinity', '친화도', 'num'), field('max', '상한', 'num')]),
+  sheets: section('동적 시트', [slots, child('items', '시트별 설정', 'sheets.item'), guide, field('every', '갱신 간격', 'num'),
+    field('minGap', '최소 간격', 'num'), field('command', '명령 사용', 'bool', { def: true }), field('moment', '일단락 감지', 'bool'),
+    field('notes', '메모', 'bool', { def: true })], 'sheets'),
+  'sheets.item': section('시트별 설정', [id, slots, field('keepOnRewind', '되감기 때 유지', 'bool')]),
+  'sheets.slot': section('시트 칸', [id, desc, field('max', '최대 길이', 'num')]),
+  'statusUI.group': section('그룹', [name, field('visibility', '표시 방법'), field('tab', '장 이름'), showWhen, child('items', '항목', 'statusUI.item')]),
+  'statusUI.item': section('표시 항목', [field('var', '표시 대상', 'text', { ref: 'var' }), name, showWhen, field('color', '색상 식', 'expr'), child('bar', '막대', 'statusUI.bar', 'obj')]),
+  'statusUI.bar': section('막대', [field('max', '최댓값', 'calc')]),
+  'statusUI.template': section('조건부 템플릿', [id, when, template]),
+};
+
 const FIELDS = {
+  ...CATALOG,
   // ── 편성표 · 태블릿 ──
-  party: { title: '편성표 · 태블릿', f: [
+  party: { area: '편성표', title: '편성표 · 태블릿', f: [
     { k: 'label', kind: 'text', label: '버튼 이름', ex: '태블릿' },
     { k: 'icon', kind: 'icon', label: '아이콘', ex: '📟' },
     { k: 'note', kind: 'text', label: '설명', help: '패널 맨 위에 보이는 한 줄이에요' },
@@ -81,7 +167,7 @@ const FIELDS = {
     { k: 'fab', kind: 'icon', label: '바로 가기 단추', help: '적으면 화면 오른쪽 위에 이 탭 단추가 따로 생겨요' },
   ] },
   'party.slot': { title: '자리', f: [
-    { k: 'var', kind: 'var', of: ['enum'], need: true, label: '저장할 변수', help: '이 변수의 고를 값이 곧 후보예요' },
+    { k: 'var', writer: '편성', kind: 'var', of: ['enum'], need: true, label: '저장할 변수', help: '이 변수의 고를 값이 곧 후보예요' },
     { k: 'label', kind: 'text', label: '이름' },
     { k: 'say', kind: 'tpl', ...apps, label: '밑글', help: '자리 아래에 한 줄로 보여요' },
     { k: 'bad', kind: 'expr', ...apps, label: '빨갛게 할 조건', ex: 'fuel < 5' },
@@ -102,7 +188,7 @@ const FIELDS = {
     { k: 'showWhen', kind: 'expr', label: '보일 조건' },
   ] },
   'party.item': { title: '물건 · 업그레이드', f: [
-    { k: 'var', kind: 'var', of: ['int'], need: true, label: '올라갈 변수', help: '누를 때마다 1씩 올라요' },
+    { k: 'var', writer: '편성', kind: 'var', of: ['int'], need: true, label: '올라갈 변수', help: '누를 때마다 1씩 올라요' },
     { k: 'label', kind: 'text', label: '이름' },
     { k: 'icon', kind: 'icon', ...apps, label: '아이콘' },
     { k: 'group', kind: 'text', ...apps, label: '묶음 제목', help: '앞 물건과 달라질 때 한 번 보여요' },
@@ -112,7 +198,7 @@ const FIELDS = {
     { k: 'requires', kind: 'expr', label: '살 수 있는 조건' },
     { k: 'requiresLabel', kind: 'text', label: '못 살 때의 까닭', ex: '창고 2단계부터' },
     { k: 'button', kind: 'text', ...apps, label: '단추 글', help: '"사기"처럼 적으면 단계 표시가 빠지고 사는 물건이 돼요', def: '올리기' },
-    { k: 'tally', kind: 'var', of: ['int'], label: '쓴 돈을 모을 변수', help: '정산서에 쓸 돈을 더해 둬요' },
+    { k: 'tally', writer: '편성', kind: 'var', of: ['int'], label: '쓴 돈을 모을 변수', help: '정산서에 쓸 돈을 더해 둬요' },
     { k: 'inject', kind: 'tpl', label: '이야기에 전할 글', help: '다음 말을 보낼 때 AI에게 한 줄로 가요', ex: '부엌을 {kitchen}단계로 넓혔다.' },
   ] },
 
@@ -149,12 +235,12 @@ const FIELDS = {
     { k: 'modes', kind: 'names', label: '이룰 수 있는 난이도', help: '비우면 어느 난이도에서나 돼요. 난이도 변수의 값 그대로 적어요', ex: ['어려움'] },
     { k: 'hidden', kind: 'bool', label: '숨은 업적', help: '이루기 전에는 이름 대신 힌트만 보여요' },
     { k: 'hint', kind: 'text', label: '힌트', ex: '눈이 오는 날이 좋다고 한다' },
-    { k: 'effects', kind: 'effects', label: '이뤘을 때의 효과' },
+    { k: 'effects', writer: '업적', kind: 'effects', label: '이뤘을 때의 효과' },
     { k: 'tell', kind: 'tpl', label: '인물에게 알릴 글', help: '안 적으면 설명을 써요', ex: '오늘 공장의 빚을 다 갚았다' },
   ] },
   'achievements.reward': { title: '등급 보상', f: [
     { k: 'tier', kind: 'pick', need: true, label: '등급', of: GRADES },
-    { k: 'effects', kind: 'effects', need: true, label: '효과' },
+    { k: 'effects', writer: '업적', kind: 'effects', need: true, label: '효과' },
   ] },
   'achievements.sounds': { title: '내 소리', f: [{ k: 'small', kind: 'asset', label: '작은 알림' }, { k: 'big', kind: 'asset', label: '큰 알림' }] },
 
@@ -169,7 +255,7 @@ const FIELDS = {
     { k: 'top', kind: 'num', def: 100, label: '단계마다 채울 값' },
     { k: 'perDay', kind: 'num', label: '대화로 하루에 오르는 만큼', help: '한 사람이 하루에 이만큼까지만 올라요. 선물이나 사건의 효과는 따로예요', ex: 5 },
     { k: 'ready', kind: 'expr', label: '둘만의 장면을 할 수 있는 때', help: '안 적으면 언제든 돼요', ex: 'not in_battle' },
-    { k: 'scene', kind: 'tpl', label: '둘만의 장면 — 기본 글', help: '사람마다 따로 안 적은 장면에 써요. {name} 사람 · {from} 지금 단계 · {to} 다음 단계', ex: '해가 진 뒤 {name}이 할 말이 있다며 부른다.' },
+    { k: 'scene', locals: ['name', 'from', 'to'], kind: 'tpl', label: '둘만의 장면 — 기본 글', help: '사람마다 따로 안 적은 장면에 써요. {name} 사람 · {from} 지금 단계 · {to} 다음 단계', ex: '해가 진 뒤 {name}이 할 말이 있다며 부른다.' },
     { k: 'guide', kind: 'tpl', label: 'AI에게 갈 머리말', help: '지금 사이를 어떻게 다룰지 적어요. 안 적으면 기본 글이 가요', ex: '지금 주인공과의 사이다. 말투와 거리를 여기에 맞춘다.' },
     { k: 'sound', kind: 'bool', def: true, label: '카드 소리', help: '카드에 소리를 안 넣어도 나요' },
   ] },
@@ -183,21 +269,21 @@ const FIELDS = {
   'bonds.person': { title: '사람', f: [
     { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '영문으로 적어요. {bond_이름}으로 지금 단계를 읽어요', ex: 'ann' },
     { k: 'name', kind: 'text', need: true, label: '이름', help: '메신저의 사람 이름과 같게 적어요', ex: '앤' },
-    { k: 'value', kind: 'var', of: ['int', 'float'], need: true, label: '친밀도 변수' },
-    { k: 'stage', kind: 'var', of: ['int'], need: true, label: '단계 변수', help: '0이 첫 단계예요. AI에게는 열지 마세요' },
+    { k: 'value', writer: '관계', kind: 'var', of: ['int', 'float'], need: true, label: '친밀도 변수' },
+    { k: 'stage', writer: '관계', kind: 'var', of: ['int'], need: true, label: '단계 변수', help: '0이 첫 단계예요. AI에게는 열지 마세요' },
     { k: 'when', kind: 'expr', label: '함께 있을 조건', ex: 'ann_met' },
     { k: 'ready', kind: 'expr', label: '만날 수 있는 때', help: '먼 데 있거나 아픈 동안 둘만의 장면을 막아요. 안 적으면 언제든 돼요', ex: 'not ann_away' },
     { k: 'img', kind: 'asset', label: '얼굴 그림' },
     { k: 'x', kind: 'num', def: 50, label: '눈 자리 가로 %', help: '두 눈 사이가 그림의 왼쪽에서 몇 %인지' },
     { k: 'y', kind: 'num', def: 22, label: '눈 자리 세로 %', help: '두 눈 사이가 그림의 위에서 몇 %인지' },
-    { k: 'manners', kind: 'tpls', label: '단계마다의 태도', help: '첫 단계부터 한 줄씩이에요. 비운 줄은 단계의 태도를 써요' },
-    { k: 'scenes', kind: 'tpls', label: '둘만의 장면', help: '첫 줄은 첫 단계에서 둘째 단계로 가는 장면이에요. 무슨 일이 있는지만 적고 대사는 적지 마세요' },
+    { k: 'manners', locals: ['name', 'from', 'to'], kind: 'tpls', label: '단계마다의 태도', help: '첫 단계부터 한 줄씩이에요. 비운 줄은 단계의 태도를 써요' },
+    { k: 'scenes', locals: ['name', 'from', 'to'], kind: 'tpls', label: '둘만의 장면', help: '첫 줄은 첫 단계에서 둘째 단계로 가는 장면이에요. 무슨 일이 있는지만 적고 대사는 적지 마세요' },
   ] },
 
   // ── 주간 신문 ──
   gazette: { title: '주간 신문', f: [
     { k: 'on', kind: 'bool', need: true, label: '주간 신문 켜기' },
-    { k: 'name', kind: 'text', label: '제호', def: '주간 신문', ex: '주간 밀브룩' },
+    { k: 'name', kind: 'text', ref: 'tpl', label: '제호', def: '주간 신문', ex: '주간 밀브룩' },
     { k: 'motto', kind: 'tpl', label: '제호 옆 한마디', ex: '작은 일도 큰 소리로 알립니다' },
     { k: 'by', kind: 'tpl', label: '펴낸 곳', ex: '마을회관 2층' },
     { k: 'day', kind: 'weekday', label: '나오는 요일', help: '그 요일 아침마다 한 호씩 나와요. 시간 체계가 있어야 해요' },
@@ -239,7 +325,7 @@ const FIELDS = {
   ] },
 
   // ── 결과 종이 ──
-  papers: { title: '결과 종이', f: [
+  papers: { title: '결과 종이', prefix: 'was_', f: [
     { k: 'on', kind: 'bool', need: true, label: '결과 종이 켜기' },
     { k: 'items', kind: 'rows', of: 'papers.item', need: true, label: '종이 목록' },
     { k: 'maker', kind: 'text', label: '맨 위 이름', help: '제목을 안 적은 종이에 들어가요. 안 적으면 봇 이름이에요', ex: '섹터 7 정제소' },
@@ -303,7 +389,7 @@ const FIELDS = {
   // ── 라이브 방송 ──
   stream: { title: '라이브 방송', f: [
     { k: 'on', kind: 'bool', need: true, label: '방송 켜기', help: 'VN 무대를 켠 봇에서만 돼요' },
-    { k: 'when', kind: 'expr', need: true, label: '방송 중인 조건', help: '켜고 끄는 단추가 바꾸는 변수를 적어요', ex: 'live_on' },
+    { k: 'when', usage: '켜지는 조건', kind: 'expr', need: true, label: '방송 중인 조건', help: '켜고 끄는 단추가 바꾸는 변수를 적어요', ex: 'live_on' },
     { k: 'title', kind: 'tpl', label: '방송 제목', ex: '저녁 방송' },
     { k: 'host', kind: 'tpl', label: '진행하는 사람', help: 'VN 무대의 이름표와 같은 이름이어야 해요', ex: '{live_host}' },
     { k: 'with', kind: 'tpl', label: '함께 나오는 사람' },
@@ -311,20 +397,20 @@ const FIELDS = {
     { k: 'sub', kind: 'tpl', label: '제목 옆 글', ex: '구독 {subs}' },
     { k: 'viewers', kind: 'calc', label: '시청자 수', help: '숫자는 시스템이 정해요. AI에게 맡기지 않아요', ex: 'subs * 0.4' },
     { k: 'lines', kind: 'range', def: [8, 12], label: '한 번에 올라올 채팅 수' },
-    { k: 'guide', kind: 'area', label: '시청자 말투', help: '어떤 사람들이 어떤 말투로 채팅하는지 적어요. {식}으로 방송마다 다르게 할 수 있어요. 금액과 인원은 적지 마세요' },
+    { k: 'guide', ref: 'tpl', kind: 'area', label: '시청자 말투', help: '어떤 사람들이 어떤 말투로 채팅하는지 적어요. {식}으로 방송마다 다르게 할 수 있어요. 금액과 인원은 적지 마세요' },
     { k: 'actions', kind: 'actions', label: '방송 중에 보일 단추', help: '방송 끝내기 같은 것이에요' },
     { k: 'gift', kind: 'obj', of: 'stream.gift', label: '시청자 후원' },
     { k: 'send', kind: 'obj', of: 'stream.send', label: '내가 보내기' },
     { k: 'fx', kind: 'obj', of: 'stream.fx', label: '후원 연출 · 목표 · 채팅 모양', help: '켜면 후원이 금액에 따라 카드 · 띠 · 컷인으로 뜨고, 방송이 끝나면 영수증이 나와요' },
     { k: 'css', kind: 'css', label: '방송 CSS' },
   ] },
-  'stream.gift': { title: '시청자 후원', f: [
+  'stream.gift': { title: '시청자 후원', usage: '시청자 후원', f: [
     { k: 'chance', kind: 'calc', def: 100, label: '올 확률 (%)', help: '아래 표에서 뽑을 때 써요. 방송을 켠 첫 답에는 안 와요', ex: '50 + fame * 0.2' },
     { k: 'table', kind: 'rows', of: 'stream.row', label: '금액 표', help: '답마다 확률로 한 줄이 뽑혀요. 이 표를 쓰면 아래의 조건과 금액은 안 적어요' },
     { k: 'when', kind: 'expr', label: '후원이 오는 조건', help: '표 없이 직접 정할 때', ex: 'tip > 0' },
     { k: 'amount', kind: 'calc', label: '금액', help: '표 없이 직접 정할 때', ex: 'tip' },
     { k: 'unit', kind: 'text', label: '단위', ex: '원' },
-    { k: 'effects', kind: 'effects', label: '효과', help: '식에서 gift가 이번 금액이에요. 조건으로 정하는 후원은 여기서 조건을 꺼야 한 번만 와요', ex: 'fund + gift' },
+    { k: 'effects', writer: '방송', usage: '시청자 후원', kind: 'effects', label: '효과', help: '식에서 gift가 이번 금액이에요. 조건으로 정하는 후원은 여기서 조건을 꺼야 한 번만 와요', ex: 'fund + gift' },
   ] },
   'stream.row': { title: '금액 한 줄', f: [
     { k: 'amount', kind: 'num', need: true, label: '금액', ex: 50 },
@@ -349,13 +435,13 @@ const FIELDS = {
     { k: 'x', kind: 'num', need: true, label: '가로 (%)', help: '두 눈 사이가 그림 왼쪽에서 얼마나 떨어졌나', ex: 50 },
     { k: 'y', kind: 'num', need: true, label: '세로 (%)', help: '그림 위에서 얼마나 내려왔나', ex: 22 },
   ] },
-  'stream.goal': { title: '오늘의 목표', f: [
+  'stream.goal': { title: '오늘의 목표', usage: '방송 목표', f: [
     { k: 'label', kind: 'tpl', need: true, label: '이름', ex: '휴게실 새 오븐' },
     { k: 'have', kind: 'calc', need: true, label: '모은 만큼', help: '후원의 효과가 더하는 변수예요', ex: 'fund' },
     { k: 'need', kind: 'calc', need: true, label: '채울 만큼', ex: '800' },
     { k: 'unit', kind: 'text', label: '단위', ex: '원' },
     { k: 'end', kind: 'pick', def: 'film', label: '채웠을 때', of: [['film', '엔딩 컷신 (12초)'], ['ribbon', '띠 하나 (5초)']] },
-    { k: 'effects', kind: 'effects', label: '채웠을 때의 효과', help: '모은 것을 비우고 다음 목표로 넘기는 자리예요' },
+    { k: 'effects', writer: '방송', requiresChange: 'have', kind: 'effects', label: '채웠을 때의 효과', help: '모은 것을 비우고 다음 목표로 넘기는 자리예요' },
   ] },
   'stream.sounds': { title: '내 소리', f: [
     { k: 'small', kind: 'asset', label: '작은 후원' }, { k: 'mid', kind: 'asset', label: '중간 후원' }, { k: 'big', kind: 'asset', label: '큰 후원' }, { k: 'jackpot', kind: 'asset', label: '대박' },
@@ -368,11 +454,11 @@ const FIELDS = {
     { k: 'give', kind: 'obj', of: 'stream.give', label: '후원 보내기' },
   ] },
   'stream.give': { title: '후원 보내기', f: [
-    { k: 'var', kind: 'var', of: ['int', 'float'], need: true, label: '돈이 빠질 변수' },
+    { k: 'var', writer: '방송에 낸 돈', usage: '후원할 돈', kind: 'var', of: ['int', 'float'], need: true, label: '돈이 빠질 변수' },
     { k: 'amounts', kind: 'nums', need: true, label: '고를 금액', ex: [100, 500, 1000] },
     { k: 'unit', kind: 'text', label: '단위', ex: '코인' },
-    { k: 'into', kind: 'var', of: ['int', 'float'], label: '합계를 모을 변수' },
-    { k: 'effects', kind: 'effects', label: '한 번마다의 효과', help: '식에서 gift가 보낸 금액이에요' },
+    { k: 'into', writer: '방송', kind: 'var', of: ['int', 'float'], label: '합계를 모을 변수' },
+    { k: 'effects', writer: '방송', kind: 'effects', label: '한 번마다의 효과', help: '식에서 gift가 보낸 금액이에요' },
   ] },
 
   // ── 메신저 · 정해 둔 톡방 ──
@@ -423,7 +509,7 @@ const FIELDS = {
     { k: 'now', kind: 'tpl', label: '지금 하는 일', help: 'AI가 답을 쓸 때 봐요' },
     { k: 'status', kind: 'tpl', label: '이름 밑의 상태' },
     { k: 'away', kind: 'obj', of: 'messenger.away', label: '자리 비움' },
-    { k: 'onTalk', kind: 'effects', label: '그날 첫 답장의 효과', ex: [{ set: 'mood', expr: 'mood + 1' }] },
+    { k: 'onTalk', writer: '톡', kind: 'effects', label: '그날 첫 답장의 효과', ex: [{ set: 'mood', expr: 'mood + 1' }] },
   ] },
   'messenger.away': { title: '자리 비움', f: [
     { k: 'when', kind: 'expr', need: true, label: '조건', help: '참이면 AI를 부르지 않고, 보낸 톡만 남아요' },
@@ -434,7 +520,7 @@ const FIELDS = {
   schedule: { title: '주간 일정', f: [
     { k: 'label', kind: 'text', def: '이번 주 일정', label: '버튼 이름' },
     { k: 'icon', kind: 'icon', def: '📅', label: '아이콘' },
-    { k: 'days', kind: 'dict', label: '요일 칸', help: '요일마다 enum 변수 하나예요. 사람별 배정과 같이 못 써요', ex: { 월: 'job_mon' } },
+    { k: 'days', ref: 'vars', writer: '일정', kind: 'dict', label: '요일 칸', help: '요일마다 enum 변수 하나예요. 사람별 배정과 같이 못 써요', ex: { 월: 'job_mon' } },
     { k: 'crew', kind: 'rows', of: 'schedule.crew', label: '사람별 배정', help: '사람마다 담당 하나와 쉬는 날을 골라요. 요일 칸과 같이 못 써요' },
     { k: 'restDays', kind: 'dictNames', label: '쉬는 요일', help: '쉬는 날 변수의 값마다 어느 요일에 쉬는지 적어요', ex: { '2일': ['수', '토'] } },
     { k: 'restWord', kind: 'text', def: '휴식', label: '쉬는 날의 글' },
@@ -445,8 +531,8 @@ const FIELDS = {
   'schedule.crew': { title: '사람별 배정', f: [
     { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '조건식에서 today_ID로 그 사람의 오늘 일을 읽어요' },
     { k: 'label', kind: 'text', need: true, label: '이름' },
-    { k: 'job', kind: 'var', of: ['enum'], need: true, label: '담당 변수' },
-    { k: 'rest', kind: 'var', of: ['enum'], label: '쉬는 날 변수' },
+    { k: 'job', writer: '일정', kind: 'var', of: ['enum'], need: true, label: '담당 변수' },
+    { k: 'rest', writer: '일정', kind: 'var', of: ['enum'], label: '쉬는 날 변수' },
     { k: 'when', kind: 'expr', label: '있는 조건', help: '아직 안 온 사람은 거짓이에요' },
     { k: 'info', kind: 'tpl', label: '상태 글', ex: '컨디션 {condition}' },
   ] },
@@ -518,7 +604,7 @@ const FIELDS = {
   ] },
   'vn.bgm': { title: '배경음악', f: [
     { k: 'name', kind: 'asset', need: true, label: '곡 이름', help: '카드에 넣은 mp3 이름이에요' },
-    { k: 'when', kind: 'expr', label: '조건' },
+    { k: 'when', usage: '배경음악', kind: 'expr', label: '조건' },
     { k: 'packs', kind: 'names', label: '그림 팩', help: '그 팩의 그림이 나온 때부터 그 글이 끝날 때까지 흘러요' },
     { k: 'skip', kind: 'names', label: '뺄 그림' },
   ] },
@@ -529,8 +615,11 @@ const FIELDS = {
     { k: 'when', kind: 'expr', label: '조건' },
   ] },
 
-  // ── 시작 화면 — statusUI의 나머지 칸은 [상태창] 탭과 검사기가 맡는다 ──
-  statusUI: { title: '첫 화면', open: OPEN, f: [
+  statusUI: { area: '상태창', title: '상태창', tab: 'status', f: [
+    field('mode', '표시 방식'), field('layout', '배치'), field('theme', '테마'), field('customCSS', '사용자 스타일', 'css'),
+    field('collapsible', '접기 가능', 'bool', { def: true }), template, child('templates', '조건부 템플릿', 'statusUI.template'),
+    child('groups', '그룹', 'statusUI.group'), field('actionHint', '행동 힌트'), field('highlights', '강조'),
+    field('changeLog', '변화 기록'), field('position', '표시 위치'),
     { k: 'start', kind: 'bool', label: '인사말 밑에도 상태창' },
     { k: 'panels', kind: 'bool', label: '상태창에 패널 단추' },
     { k: 'hidePanelActions', kind: 'bool', label: '태블릿에 있는 단추는 상태창에서 빼기', help: '걸어 둔 것은 취소할 수 있게 남아요' },
@@ -538,15 +627,16 @@ const FIELDS = {
     { k: 'startText', kind: 'tpl', label: '[시작]이 보낼 말', ex: '시작' },
   ] },
 
-  // ── 달력 — 이름 · 아이콘 · 일정 목록 · 옛 날짜 칸은 [달력] 탭과 검사기가 맡는다 ──
-  calendar: { title: '달력', open: OPEN, f: [
+  calendar: { title: '달력', tab: 'calendar', f: [
+    name, icon, note, css, variable('list', '일정 목록', list, '달력'),
     { k: 'soon', kind: 'num', def: 7, label: '며칠 앞까지 AI에게 알릴까', help: '이만큼 안에 오는 날과 약속이 day_soon에 담겨요. 0이면 안 담아요' },
     { k: 'marks', kind: 'rows', of: 'calendar.mark', label: '날' },
     { k: 'counts', kind: 'rows', of: 'calendar.count', label: '계산으로 나오는 날', help: '납품 마지막 날처럼 며칠 뒤인지 식으로 정하는 날이에요' },
     { k: 'picks', kind: 'rows', of: 'calendar.pick', label: '유저가 정하는 날', help: '달력에서 날을 누르면 이 단추가 나와요. 내 생일에 쓰면 좋아요' },
     { k: 'peek', kind: 'obj', of: 'calendar.peek', label: '앞날 칸의 작은 그림', help: '일기예보를 넣기 좋아요' },
   ] },
-  'calendar.mark': { title: '날', open: OPEN, f: [
+  'calendar.mark': { title: '날', f: [
+    name, field('month', '월', 'num'), field('dom', '일', 'num'), field('year', '연도', 'num'), field('weekday', '요일', 'weekday'), note,
     { k: 'id', kind: 'text', label: '내부 ID', help: '영문으로 적어요. 적으면 조건식이 day_id로 읽고 메인 AI도 그날을 알아요', ex: 'harvest' },
     { k: 'icon', kind: 'icon', label: '아이콘', ex: '🌾' },
     { k: 'kind', kind: 'pick', label: '종류', of: [['festival', '축제'], ['holiday', '휴일'], ['birthday', '생일'], ['small', '기념일']] },
@@ -584,7 +674,7 @@ const FIELDS = {
   'calendar.pick': { title: '유저가 정하는 날', f: [
     { k: 'label', kind: 'text', need: true, label: '이름', ex: '내 생일' },
     { k: 'icon', kind: 'icon', label: '아이콘', ex: '🎂' },
-    { k: 'var', kind: 'var', of: ['text'], need: true, label: '날짜를 담을 변수' },
+    { k: 'var', writer: '달력', kind: 'var', of: ['text'], need: true, label: '날짜를 담을 변수' },
     { k: 'year', kind: 'bool', label: '해까지 적기', help: '100일이나 몇 주년을 셀 날이면 켜요' },
     { k: 'when', kind: 'expr', label: '단추가 보이는 조건' },
   ] },
@@ -652,7 +742,8 @@ const FIELDS = {
 };
 
 /** 최상위 키 → 절. 여기 없는 최상위 키는 이 표가 안 본다 */
-const ROOTS = ['party', 'stream', 'achievements', 'papers', 'bonds', 'gazette', 'messenger', 'schedule', 'calendar', 'vn', 'statusUI', 'time', 'assets'];
+const ROOTS = ['party', 'stream', 'achievements', 'papers', 'bonds', 'gazette', 'messenger', 'schedule', 'vn', 'time', 'assets',
+  ...Object.keys(FIELDS).filter(k => FIELDS[k].tab)];
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 
@@ -663,15 +754,20 @@ function walk(schema, fn) {
     if (!S || !isObj(o)) return;
     fn(sec, o, path);
     for (const c of S.f) {
+      if (typeof c.of !== 'string') continue;
       const v = o[c.k], at = `${path}.${c.k}`;
-      if (v == null || typeof c.of !== 'string') continue;
-      if (c.kind === 'obj') go(c.of, v, at);
+      if (v == null) continue;
+      if (c.kind === 'obj' || (c.single && isObj(v))) go(c.of, v, at);
       else if (c.kind === 'rows' || c.kind === 'members') { if (Array.isArray(v)) v.forEach((x, i) => go(c.of, x, `${at}[${i}]`)); }
       else if (c.kind === 'map') { if (isObj(v)) for (const [n, x] of Object.entries(v)) go(c.of, x, `${at}.${n}`); }
       else if (c.kind === 'words') { if (isObj(v)) for (const [n, l] of Object.entries(v)) if (Array.isArray(l)) l.forEach((x, i) => go(c.of, x, `${at}.${n}[${i}]`)); }
     }
   };
-  for (const r of ROOTS) go(r, schema?.[r], `$.${r}`);
+  for (const r of ROOTS) {
+    const v = schema?.[r], shape = FIELDS[r].shape;
+    if (shape && Array.isArray(v)) v.forEach((x, i) => go(r, x, '$.' + r + '[' + i + ']'));
+    else if (shape !== 'rows') go(r, v, '$.' + r);
+  }
 }
 
 const NAMES = Object.fromEntries(Object.entries(FIELDS).map(([s, S]) => [s, new Set(S.f.map((c) => c.k))]));
@@ -680,7 +776,6 @@ const NAMES = Object.fromEntries(Object.entries(FIELDS).map(([s, S]) => [s, new 
 function unknownFields(schema) {
   const out = [];
   walk(schema, (sec, o, path) => {
-    if (FIELDS[sec].open) return;
     for (const k of Object.keys(o)) if (!NAMES[sec].has(k) && !k.startsWith('_')) out.push({ path, key: k, sec, title: FIELDS[sec].title, known: [...NAMES[sec]] });
   });
   return out;
@@ -688,7 +783,15 @@ function unknownFields(schema) {
 
 /** 검사기가 부른다 — 글을 여기 두는 까닭: AI 규격서가 validateSchema의 원문을 싣는다 */
 function warnUnknown(schema, warn) {
-  for (const u of module.exports.unknownFields(schema)) warn(u.path, `알 수 없는 칸 '${u.key}' — 엔진이 읽지 않아요 (${u.title}에서 쓰는 칸: ${u.known.join(', ')})`);
+  for (const u of module.exports.unknownFields(schema)) {
+    // 후보 풀의 검사기는 독립 호출도 받는다. 표시 조건 오타에는 전용 안내를 쓴다.
+    if (u.sec === 'pools' || u.sec.startsWith('pools.')) continue;
+    if (u.key === 'when' && (u.sec === 'statusUI.group' || u.sec === 'statusUI.item')) {
+      warn(u.path + '.when', '상태창의 표시 조건은 showWhen에 적습니다 — when은 읽지 않아서 늘 보입니다');
+      continue;
+    }
+    warn(u.path, `알 수 없는 칸 '${u.key}' — 엔진이 읽지 않아요 (${u.title}에서 쓰는 칸: ${u.known.join(', ')})`);
+  }
 }
 
 module.exports = { FIELDS, ROOTS, walk, unknownFields, warnUnknown };

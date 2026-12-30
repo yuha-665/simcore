@@ -351,7 +351,7 @@ function offerSpecBody(cfg, n) {
 }
 
 /** 턴 피기백 — 첫 게시는 즉시, 그 뒤엔 게시가 minOffers 아래이고 refillEvery턴이 지났을 때만 */
-function auxSpec(schema, state, makeLookup) {
+function auxSpec(schema, state, makeLookup, addBudget) {
   const cfg = questConfig(schema);
   if (!cfg) return '';
   const qb = state.questBoard;   // 읽기 전용 (초기화는 엔진 몫)
@@ -363,6 +363,7 @@ function auxSpec(schema, state, makeLookup) {
     if (turn - (qb.lastFill ?? -1) < cfg.refillEvery) return '';
   }
   const want = qb?.stocked ? [1, Math.max(1, cfg.maxOffers - live)] : [Math.min(3, cfg.maxOffers), cfg.maxOffers];
+  addBudget?.(900);
   const head = qb?.stocked ? '보충 게시' : '첫 게시';
   return ['', `[${cfg.label} — 의뢰판 ${head}] (필수 항목)`, ...offerSpecBody(cfg, want)].join('\n');
 }

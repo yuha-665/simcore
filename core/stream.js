@@ -302,9 +302,10 @@ const sceneLine = (v) => `- 방송: "${v.title}"${v.topic ? ` — ${v.topic}` : 
 const FORMAT = '"stream": [{"who":"닉네임","text":"채팅"}, …]';
 
 /** 턴 갱신 — 라이브인 턴만 기존 보조 호출에 얹는다 */
-function auxSpec(schema, state) {
+function auxSpec(schema, state, addBudget) {
   const cfg = streamConfig(schema);
   if (!cfg || !isLive(schema, state)) return '';
+  addBudget?.(700);
   const rd = reader(schema, state), s = state.stream || initStream(), tail = s.live || s.chat.some((c) => c.n) ? s.chat.slice(-8) : [];
   return [
     '',
@@ -441,15 +442,7 @@ function validateFx(x, P, { s, err, warn, expr, text, effects }) {
 }
 
 /** 식 · 글 · 변수를 쓰는 자리를 차례로 부른다 — 편집기의 변수 쓰임 · 삭제 막기 */
-function streamRefs(S, { ex, tpl, set }) {
-  if (!isObj(S)) return;
-  ex(S.when, '켜지는 조건'); ex(S.viewers, '시청자 수');
-  for (const [k, n] of [['title', '제목'], ['host', '진행자'], ['with', '함께 나오는 사람'], ['topic', '자막'], ['sub', '채팅 머리 글'], ['guide', '시청자 말투']]) tpl(S[k], n);
-  const fx = (list, at) => { for (const f of Array.isArray(list) ? list : []) if (isObj(f)) { set(f.set, at); ex(f.expr, at); } };
-  if (isObj(S.gift)) { ex(S.gift.when, '시청자 후원'); ex(S.gift.amount, '시청자 후원'); ex(S.gift.chance, '시청자 후원'); for (const r of tableOf(S.gift)) ex(r.when, '시청자 후원'); fx(S.gift.effects, '시청자 후원'); }
-  if (isObj(S.fx?.goal)) { const g = S.fx.goal; tpl(g.label, '방송 목표'); ex(g.have, '방송 목표'); ex(g.need, '방송 목표'); fx(g.effects, '방송 목표'); }
-  if (isObj(S.send)) { tpl(S.send.name, '보내는 이름'); const g = S.send.give; if (isObj(g)) { set(g.var, '후원할 돈'); if (g.into) set(g.into, '후원 합계'); fx(g.effects, '후원 효과'); } }
-}
+function streamRefs(value, callbacks) { require('./refs').sectionRefs('stream', value, callbacks); }
 
 module.exports = {
   roll, settle, reportOf, donorsOf,

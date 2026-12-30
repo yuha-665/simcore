@@ -405,13 +405,14 @@ function peopleLines(cfg, room, rd, persona = '') {
 }
 
 /** 턴 갱신 요청 — 선톡이 뜬 턴만 기존 보조 호출에 얹는다 (평턴 비용 0) */
-function auxSpec(schema, state, makeLookup) {
+function auxSpec(schema, state, makeLookup, addBudget) {
   const cfg = msgrConfig(schema);
   if (!cfg) return '';
   if (!msgrOpen(cfg, schema, state.vars, makeLookup)) return '';
   const rd = reader(schema, state);
   const room = firstContactRoom(cfg, state, (r) => !r.hidden && r.kind !== 'notice' && (!appMode(cfg) || whoIsIn(cfg, r, rd).here.length > 0), (r) => (r.members?.length === 1 ? require('./bond').firstTimes(schema, state, r.members[0]) : 1));
   if (!room) return '';
+  addBudget?.(isLetter(cfg) ? 700 : 300);
   const who = appMode(cfg) ? whoIsIn(cfg, room, rd).here : room.members, about = peopleLines(cfg, room, rd);
   if (isLetter(cfg)) {
     return [

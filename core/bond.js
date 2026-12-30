@@ -250,12 +250,6 @@ function validateBonds(schema, { allIds, varById, declared, err, warn, checkExpr
 }
 
 /** 식 · 글 · 변수를 쓰는 자리를 차례로 부른다 — 편집기의 변수 쓰임 · 삭제 막기 */
-function bondRefs(S, { ex, tpl, set }) {
-  if (!isObj(S)) return;
-  const list = (l, at) => { for (const x of Array.isArray(l) ? l : []) if (typeof x === 'string') tpl(x.replace(/\{(name|from|to)\}/g, ''), at); };
-  ex(S.ready, '장면을 할 수 있는 때'); tpl(S.guide, '머리말'); list([S.scene], '장면');
-  for (const g of Array.isArray(S.stages) ? S.stages : []) if (isObj(g)) tpl(g.manner, g.name || '단계');
-  for (const p of Array.isArray(S.people) ? S.people : []) if (isObj(p)) { const at = p.name || p.id || '사람'; set(p.value, at); set(p.stage, at); ex(p.when, at); ex(p.ready, at); list(p.manners, at); list(p.scenes, at); }
-}
+function bondRefs(value, callbacks) { require('./refs').sectionRefs('bonds', value, callbacks); }
 
 module.exports = { ASK_KEY, READY_KEY, TOP, CAPS, GUIDE, SCENE, bondConfig, ensureBonds, exposedNames, lookName, room, noteGain, askBond, beginScene, endScene, cardOf, tieLines, tieOf, firstTimes, bondMarks, bondView, validateBonds, bondRefs };

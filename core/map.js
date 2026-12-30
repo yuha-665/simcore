@@ -619,13 +619,13 @@ function validateMap(schema, { vars, exprIds, allIds, err, warn, checkExpr }) {
           const nm = k === 'places' ? e.name : e.label;
           if (typeof nm !== 'string' || !nm.trim()) err(`${ep}.${k === 'places' ? 'name' : 'label'}`, `${what} 이름 필요`);
           else if (k !== 'exits') {
-            for (const n of [nm, ...(Array.isArray(e.alias) ? e.alias : []), ...(Array.isArray(e.match) ? e.match : [])]) {
+            for (const n of [nm, ...('alias' in e && Array.isArray(e.alias) ? e.alias : []), ...('match' in e && Array.isArray(e.match) ? e.match : [])]) {
               if (typeof n !== 'string') { err(ep, '별칭·match는 문자열 배열'); continue; }
               if (names.has(n.trim())) err(ep, `이름 '${n}'이 다른 장소·구역과 겹칩니다 — 위치 값이 어디를 가리키는지 모호해집니다`);
               names.add(n.trim());
             }
           }
-          for (const t of ['desc', 'rumor', 'sub', 'color']) if (e[t] != null && typeof e[t] !== 'string') err(`${ep}.${t}`, `${t}는 문자열`);
+          for (const t of ['desc', 'rumor', 'sub', 'color']) if (t in e && e[t] != null && typeof e[t] !== 'string') err(`${ep}.${t}`, `${t}는 문자열`);
           knownChk(e.known, `${ep}.known`);
           // 문 — 장소·이정표를 누르면 펼칠 장
           if (k === 'zones' && M.addPlace === true && typeof nm === 'string' && TAG_BREAKERS.test(nm)) warn(ep, `구역 이름 '${nm}'에 괄호·@가 있어 이 구역에는 플레이어가 장소를 적어 넣을 수 없습니다 (항목 "이름 (구역)"에서 구역을 못 가릅니다)`);

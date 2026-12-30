@@ -424,13 +424,6 @@ function validateDays(schema, { varById, allIds, err, warn, checkExpr, checkTemp
   if (namesDays(schema)) for (const n of DAY_NAMES) if (varById[n] || (schema.derived || []).some((d) => d?.id === n)) warn(P, `'${n}'라는 변수가 이미 있어서 달력의 값이 가려져요 — 다른 id를 권해요`);
 }
 /** 식 · 글 · 변수를 쓰는 자리를 차례로 부른다 — 편집기의 변수 쓰임 · 삭제 막기 */
-function calRefs(c, { ex, tpl, id }) {
-  if (!isObj(c)) return;
-  if (c.list) id(c.list, '일정 목록');
-  for (const m of Array.isArray(c.marks) ? c.marks : []) if (isObj(m)) { const at = m.label || '날'; ex(m.when, at); tpl(m.tell, at); for (const t of Array.isArray(m.perks) ? m.perks : []) tpl(t, at); if (m.on) id(m.on, at); }
-  for (const k of Array.isArray(c.counts) ? c.counts : []) if (isObj(k)) { ex(k.in, k.label || '계산한 날'); ex(k.when, k.label || '계산한 날'); }
-  for (const p of Array.isArray(c.picks) ? c.picks : []) if (isObj(p)) { id(p.var, p.label || '날 정하기'); ex(p.when, p.label || '날 정하기'); }
-  if (isObj(c.peek)) ex(c.peek.icon, '앞날 그림');
-}
+function calRefs(value, callbacks) { require('./refs').sectionRefs('calendar', value, callbacks); }
 
 module.exports = { KINDS, DAY_NAMES, CAPS, NONE_AHEAD, calendarConfig, calendarButtonSpec, richCalendar, namesDays, parseDay, dayText, daysIn, dayValues, monthView, yearView, calView, picksFor, pickDay, addPlan, removePlan, planLabel, validateDays, calRefs };

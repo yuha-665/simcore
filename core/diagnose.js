@@ -37,75 +37,26 @@ function pickLoseVar(schema) {
   return b ? b.id : null;
 }
 
-/** 톡의 첫 답장(people{}.onTalk)이 바꾸는 값 */
-const talkVars = (schema) => Object.values(schema.messenger?.people || {}).flatMap((p) => (Array.isArray(p?.onTalk) ? p.onTalk : []).map((f) => f?.set)).filter(Boolean);
-/** 방송의 후원이 바꾸는 값 — 시청자 후원의 효과 · 내가 낸 후원이 쌓이는 곳과 그 효과 */
-const castVars = (schema) => { const S = require('./stream').streamConfig(schema), g = S?.send?.give; return [...(S?.gift?.effects || []), ...(g?.effects || [])].map((f) => f?.set).concat(g?.into).filter(Boolean); };
 const BY_HAND = ['톡', '방송', '방송에 낸 돈', '지도', '관계'];   // 유저가 눌러야 움직인다 — 시뮬은 못 누른다
+
+const WRITER_ORDER = ['onTurn', '이벤트', '랜덤', '액션', '판정', '선택', '보조선택', 'AI', '명령', '최초설정', '새 시작',
+  '편성', '달력', '일정', '시나리오', '톡', '방송', '방송에 낸 돈', '관계', '의뢰판', '지도', '무대 뒤', '상점', '업적'];
 
 /** 그 변수를 바꾸는 주체들 (onTurn/이벤트/랜덤/액션/AI/최초설정) */
 function writerMap(schema) {
-  const w = {};
-  const add = (id, who) => { if (id) (w[id] = w[id] || new Set()).add(who); };
-  // 효과 한 줄의 쓰기 대상 — set/list + 추첨(into·leader, v1.18.0)
-  const effTargets = (f) => (f && typeof f === 'object' ? [f.set ?? f.list, ...require('./sample').effectTargets(f)].filter(Boolean) : []);
-  // expire만 있는 정리 규칙은 쓰기 자리가 아니다 (v1.14.11 — 빼기만 하고 keepOverdue면 아무것도 안 바꾼다)
-  for (const r of (schema.rules?.onTurn || [])) { if (r && r.list && r.add == null && r.remove == null) continue; for (const _w of effTargets(r)) add(_w, 'onTurn'); }
-  for (const e of (schema.rules?.events || [])) for (const f of (e.effects || [])) for (const _w of effTargets(f)) add(_w, '이벤트');
-  for (const e of (schema.rules?.randomEvents?.table || [])) for (const f of (e.effects || [])) for (const _w of effTargets(f)) add(_w, '랜덤');
-  for (const a of (schema.actions || [])) for (const f of [...(a.effects || []), ...(Array.isArray(a.detours) ? a.detours : []).flatMap((d) => d?.effects || [])]) for (const _w of effTargets(f)) add(_w, '액션');
-  for (const c of (schema.checks || [])) for (const g of (c.grades || [])) for (const f of (g.effects || [])) for (const _w of effTargets(f)) add(_w, '판정');
-  for (const e of [...(schema.rules?.events || []), ...(schema.rules?.randomEvents?.table || [])])
-    for (const c of (e.choices || [])) for (const f of (c.effects || [])) for (const _w of effTargets(f)) add(_w, '선택');
-  // 보조 갈림길(v1.8.0) — 태그의 효과가 곧 선택지의 효과다
-  // 보조 갈림길은 보조 AI가 항목을 써야만 걸린다 — 시뮬 밖 (v1.14.11, 전엔 '선택'으로 섞여 '안 움직임' 오탐)
-  for (const t of liveTags(schema)) for (const f of (t?.effects || [])) for (const _w of effTargets(f)) add(_w, '보조선택');
-  for (const a of (schema.updater?.allow || [])) add(a.id, 'AI');
-  // 채팅 명령(v.cmd) — 유저가 /수위 0 처럼 직접 바꾼다. 시뮬은 못 움직이지만 "바꾸는 곳이 없다"는 거짓이다
-  // (v1.13.1 — 베리디아 nsfw_on이 🔴 고정 변수로 오탐. 편성표·달력과 같은 이유로 쓰기 경로에 넣는다)
-  for (const v of (schema.vars || [])) if (v && v.cmd) add(v.id, '명령');
-  // 최초설정 범위 (v1.14.11): 목록이 없으면 엔진은 **모든 변수**를 허용한다 (engine setupPhase)
-  if (schema.setup?.ai?.enabled && !Array.isArray(schema.setup.ai.vars)) for (const v of (schema.vars || [])) add(v.id, '최초설정');
-  for (const id of (schema.setup?.ai?.vars || [])) add(id, '최초설정');
-  for (const p of (schema.setup?.presets || [])) for (const id of Object.keys(p.set || {})) add(id, '새 시작');
-  // 편성표(v0.55) — 슬롯 변수는 유저가 팝업에서 바꾼다. 시뮬은 못 움직이지만
-  // "바꾸는 곳이 없다"는 말은 거짓이므로 고정 변수·안 움직임 오탐에서 뺀다.
-  // (v0.56부터 탭 구조 — 평면 목록은 party 모듈이 한 곳에서 정의한다)
-  for (const s of require('./party').allSlots(schema)) add(s.var, '편성');
-  // 달력(v0.61) — 일정 목록은 유저가 팝업에서 등록한다. 시뮬은 못 움직이지만 죽은 변수가 아니다
-  if (schema.calendar?.list) add(schema.calendar.list, '달력');
-  // 주간 일정(v1.28.0) — 요일 칸은 유저가 📅 패널에서 고른다 (v1.29.1, 전엔 여섯 칸이 🔴 고정 변수로)
-  const sched = require('./schedule').scheduleConfig(schema);
-  for (const id of [...Object.values(sched?.days || {}), ...(sched?.crew || []).flatMap((m) => [m.job, m.rest])]) if (id) add(id, '일정');
-  // 시나리오(v0.92) — 막 전환의 onEnter도 어엿한 쓰기 경로다. 빠지면 전환 효과만 받는
-  // 변수가 "고정 변수"로 오탐된다
-  for (const a of (scenarioConfig(schema)?.acts || []))
-    for (const f of (a.onEnter || [])) for (const _w of effTargets(f)) add(_w, '시나리오');
-  // 업그레이드(v0.58) — 항목 레벨과 포인트 소비도 팝업 몫이다
-  for (const t of require('./party').partyTabs(schema)) {
-    for (const it of t.items) { add(it.var, '편성'); if (t.points) add(t.points, '편성'); add(it.tally, '편성'); }
-  }
-  // 톡의 첫 답장 · 방송 후원 (v1.58.1) — 유저가 말을 걸고 후원해야 움직인다. 빠져 있어 '고정 변수'라고 했다
-  for (const id of talkVars(schema)) add(id, '톡');
-  for (const id of castVars(schema)) add(id, '방송');
-  add(require('./stream').streamConfig(schema)?.send?.give?.var, '방송에 낸 돈');
-  for (const p of require('./bond').bondConfig(schema)?.people || []) { add(p.stage, '관계'); add(p.value, '관계'); }   // 둘만의 장면이 단계를 올리고 값을 비운다 (v1.67.0)
-  if (schema.map?.addPlace === true) add(schema.map.listVar, '지도');   // 플레이어가 장소를 적는 목록 (v1.59.0)
-  // 의뢰판(v1.7.9) — [수락]이 목록에 줄을 넣고, 수락·취소 효과(accept/cancel)가 값을 움직인다. 패널 버튼이라 시뮬은 못 누른다
-  // (v1.13.2 — 베리디아 청원함의 pet_n이 "바꾸는 곳: onTurn"만 보여 🟡 안 움직임으로)
-  const qb = schema.questBoard;
-  if (qb && typeof qb === 'object' && !Array.isArray(qb)) {
-    if (qb.listVar) add(qb.listVar, '의뢰판');
-    for (const f of [...(Array.isArray(qb.accept) ? qb.accept : []), ...(Array.isArray(qb.cancel) ? qb.cancel : [])]) add(f?.set, '의뢰판');
-  }
-  // 지도 발자취(v1.23.0) — 정산이 위치 변수를 보고 들른 곳 이름을 적는다
-  if (schema.map && typeof schema.map === 'object' && schema.map.seenVar) add(schema.map.seenVar, '지도');
-  // 무대 뒤 단계 효과·전투 결착 효과·상점 거래 (v1.14.11 — 빠져 있어 '고정 변수' 오탐)
-  for (const f of (require('./front').frontsConfig(schema) || [])) for (const st of (f.stages || [])) for (const e of (st.effects || [])) for (const _w of effTargets(e)) add(_w, '무대 뒤');
-  for (const c of (schema.checks || [])) for (const e of (c.fight?.win?.effects || [])) for (const _w of effTargets(e)) add(_w, '판정');
-  for (const sh of require('./shop').shopConfigs(schema)) {
-    add(sh.currency, '상점'); add(sh.buyTo, '상점'); add(sh.sellFrom, '상점');
-    for (const ex of (Array.isArray(sh.exchange) ? sh.exchange : [])) add(ex?.var, '상점');
+  const w = Object.create(null);
+  const write = (id, who) => { if (id) (w[id] = w[id] || new Set()).add(who); };
+  // 꺼 둔 기능은 편집기에서는 찾아 주되, 실행 중 값을 바꿀 수는 없다.
+  const active = { ...schema, stream: require('./stream').streamConfig(schema),
+    bonds: require('./bond').bondConfig(schema),
+    // 등급 보상은 실행할 때 번호별 표가 된다. 칸 표는 저장된 줄 배열을 읽는다.
+    achievements: require('./achieve').achConfig(schema) ? schema.achievements : null };
+  require('./refs').walkRefs(active, { write });
+  // 탭이 공통 지갑을 물려받으면 탭 자신의 칸이 없어도 쓴다.
+  for (const t of require('./party').partyTabs(schema)) if (t.items.length) write(t.points, '편성');
+  // 진단 문구에서 보이는 순서는 순회 순서와 무관하게 유지한다.
+  for (const id of Object.keys(w)) if (w[id].size > 1) {
+    w[id] = new Set([...w[id]].sort((a, b) => WRITER_ORDER.indexOf(a) - WRITER_ORDER.indexOf(b)));
   }
   return w;
 }

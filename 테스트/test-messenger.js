@@ -42,7 +42,6 @@ const S = {
   ck('패널 배선 — renderMsgrPanel + gameKind msgr', src.includes('renderMsgrPanel(root)')
     && src.includes("gameKind === 'msgr'"), '');
   ck('유틸 버튼 — msgrConfig가 있는 봇만', src.includes("specs.push({ key: 'msgr'"), '');
-  ck('선톡 턴 출력 상한 가산', src.includes("auxPrompt.includes('먼저 메시지를 보낼')"), '');
   ck('지연 경로에서도 msgr 적용', src.includes('parsed.msgr && msgrMod.msgrConfig(schema)'), '');
   ck('로어북 persona 발췌 (품질 리스크 대응)', src.includes('buildMsgrPersona'), '');
   ck('나가기 두 번 누르기 (규칙 #6)', src.includes('confirmLeave'), '');
@@ -139,10 +138,12 @@ const fresh = () => { const t = engine.initState(S); t.meta.setupDone = true; re
   ck('★ 선톡 발동 + 재현 (같은 턴 = 같은 방)', hit?.id === r1.id
     && msgr.firstContactRoom(cfg, t)?.id === r1.id, J(hit));
   const aux = engine.buildAuxPrompt(S, t, '거리', null);
+  ck('선톡 +300', engine.auxRequest(S, t, '거리', null).cap === Math.max(400, engine.auxOutputBudget(S, t, '거리')) + 300, '');
   ck('★ 선톡 요청 — 그 턴만 얹힘', aux.includes('[단말기 — 주인공의 단말기]')
     && aux.includes('첫 연락이다') && aux.includes(`"id":${r1.id}`), '');
   t.meta.turn = 2;
   ck('안 뜨는 턴 — 요청 없음 (평턴 비용 0)', !engine.buildAuxPrompt(S, t, '거리', null).includes('[단말기'), '');
+  ck('평턴', engine.auxRequest(S, t, '거리', null).cap === Math.max(400, engine.auxOutputBudget(S, t, '거리')) + 0, '');
   t.meta.turn = 3;
   t.msgr.rooms[0].lastIn = 2;   // 방금 수신 — 쿨다운 3턴
   ck('★ 쿨다운 — 최근 수신 방은 선톡 제외', msgr.firstContactRoom(cfg, t)?.id !== r1.id, '');

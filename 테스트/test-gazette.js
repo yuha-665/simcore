@@ -27,6 +27,8 @@ const last = (st) => st.gazette.issues.at(-1);
   ck('시작한 일요일에는 아무것도 없다 — 상태 · 본편 · 보조', !a.st.gazette.issues.length && !a.p.includes('신문') && !a.aux.includes(G.HEADING), J(a.st.gazette));
   ck('월요일 답에서 1호 — 그 답의 보조 호출이 글을 쓴다', b.aux.includes(G.HEADING) && b.aux.includes('주간 시험 1호 (2187년 4월 2일 월요일)') && i.no === 1 && i.date === '2187년 4월 2일 월요일', J([i, b.aux.slice(-900)]));
   ck('요청 — 편집국 · 사실(빈 줄은 빠짐) · 거리 둘 · 꼭지 · 쓸 수 있는 사진만 · 형식', b.aux.includes('- 편집국: 작은 마을의 신문') && b.aux.includes('· 우유 한 병에 12원') && !b.aux.split(G.HEADING)[1].includes('세일') && /다뤄 볼 거리: . \/ .\n/.test(b.aux) && b.aux.includes('"살림" — 값을 풀어 쓴다') && b.aux.includes('하나를 그대로: 호수.') && !b.aux.includes('· 역') && b.aux.includes('"gazette": {"lead"') && b.aux.includes('· 시세 — 우유 12원 ▲3\n') && b.aux.includes('· 날씨 — 월 ☀️ 20°'), b.aux);
+  const cap = st => E.auxRequest(s, st, '장면', '', '').cap - Math.max(400, E.auxOutputBudget(s, st, '장면'));
+  ck('원고를 요청한 턴만 1900 가산', cap(b.sent) === 1900 && cap(c.sent) === 0, '');
   ck('실린 것 — 1면 · 사진 · 기사 셋까지 · 꼭지 둘 · 광고 둘까지. 기다리는 표시는 없어진다', i.lead.t === '벤치의 주인' && i.lead.s === '셋이나 나타났다' && i.lead.b.split('\n').length === 2 && J(i.photo) === J({ n: '호수', i: 'bg.lake', c: '말썽이 난 물가' }) && i.briefs.length === 3 && i.cols.length === 2 && i.cols[0].k === '살림' && i.ads.length === 2 && !i.wait && !i.ask && !('tries' in i), J(i));
   ck('표는 시스템이 — 조건이 안 맞는 줄과 표는 빠지고 색이 붙는다', J(i.boards) === J([{ t: '시세', r: [['우유', '12원', '▲3', 'up']] }, { t: '날씨', s: 1, r: [['월', '☀️', '20°', '']] }]), J(i.boards));
   ck('다음 답부터는 안 부탁한다. 같은 주에 또 안 나온다', !c.aux.includes(G.HEADING) && c.st.gazette.issues.length === 1, '');

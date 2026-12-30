@@ -155,9 +155,10 @@ const FORMAT = (cfg, it) => `"gazette": {"lead": {"title": "", "sub": "", "body"
 const HEADING = '[주간 신문 원고]';
 
 /** 턴 갱신 — 새 호가 글을 기다리는 답에서만 기존 보조 호출에 얹는다 */
-function auxSpec(schema, state) {
+function auxSpec(schema, state, addBudget) {
   const cfg = gazetteConfig(schema), it = cfg && waitingOf(state);
   if (!it || (it.tries || 0) >= CAPS.TRIES) return '';
+  addBudget?.(1900);
   return ['', `${HEADING} (필수 항목)`, '- 위의 일과 따로, 최상위 "gazette" 필드에 이번 호의 원고를 담아라. 이번 장면을 기사로 쓰지 마라.', ...rulesOf(cfg, state, it), `- 형식: ${FORMAT(cfg, it)}`].join('\n');
 }
 /** [지금 받아 보기] — 원고만 따로 부른다 */
@@ -235,15 +236,6 @@ function validateGazette(schema, { allIds, err, warn, checkExpr, checkTemplateRe
   if (s.on === true && !(schema.party?.nav === 'apps' && listOf(schema.party.tabs).some((t) => t?.panel === 'gazette'))) warn(P, "신문을 펼칠 앱이 없어요 — 태블릿(party.nav: 'apps')의 tabs에 { \"id\": \"paper\", \"label\": \"신문\", \"icon\": \"📰\", \"panel\": \"gazette\" }를 두세요");
 }
 /** 이 절이 읽는 변수들 — 편집기의 쓰임 표시 · 지우기 전 확인 */
-function gazetteRefs(S, { ex, tpl }) {
-  if (!isObj(S)) return;
-  ex(S.when, '받아 보는 조건'); ex(S.key, '새 호가 나오는 기준');
-  for (const k of ['name', 'motto', 'by']) tpl(S[k], '제호');
-  for (const f of listOf(S.facts)) tpl(f, '쓸 수 있는 사실');
-  for (const f of listOf(S.topics)) tpl(f, '다뤄 볼 거리');
-  for (const c of listOf(S.columns)) { tpl(c?.title, '꼭지'); tpl(c?.ask, '꼭지'); }
-  for (const p of listOf(S.photos)) ex(p?.when, '사진');
-  for (const b of listOf(S.boards)) { ex(b?.when, '표'); tpl(b?.title, '표'); for (const r of listOf(b?.rows)) { ex(r?.when, '표'); for (const k of ['label', 'value', 'note', 'tone']) tpl(r?.[k], '표'); } }
-}
+function gazetteRefs(value, callbacks) { require('./refs').sectionRefs('gazette', value, callbacks); }
 
 module.exports = { CAPS, HEADING, gazetteConfig, ensureGazette, dueOf, press, fill, take, waitingOf, auxSpec, askPrompt, parseAsk, mainLine, unread, lastLine, markRead, gazetteView, sampleView, validateGazette, gazetteRefs };

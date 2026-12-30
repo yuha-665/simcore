@@ -34,6 +34,7 @@
 | `render` | 상태창 HTML · CSS 가두기 | `docs/design-UI-크롬.md` |
 | **스키마를 아는 자리** | | |
 | `fields` | 🧱 칸 표 — 새 칸은 여기 한 줄이 경고 · AI 규격 · 편집기 칸이 된다 | `docs/design-기초공사.md` |
+| `refs` | 변수 참조·쓰기와 효과 목록 — 편집기·패치·진단·되감기 공용 | |
 | `spec` | 신기능 규격 글과 예제(AI가 읽는다) | `docs/design-기초공사.md` |
 | `validate` | 검증 · 아는 키 표 · 켜진 절 목록 |  |
 | `diagnose` | N턴 굴려 보고 죽은 콘텐츠 찾기 |  |

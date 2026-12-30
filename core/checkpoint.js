@@ -123,27 +123,7 @@ function flush(schema, state, isSecretKey) {
 /** 스키마 안의 모든 효과 목록 — 검증(저장 없는 되감기)과 편집기 요약이 같이 쓴다 */
 function allEffectLists(schema) {
   const out = [];
-  const push = (arr, path) => { if (Array.isArray(arr)) out.push({ path, effects: arr }); };
-  const r = schema?.rules || {};
-  push(r.onTurn, '$.rules.onTurn');
-  (r.events || []).forEach((e, i) => {
-    push(e?.effects, `$.rules.events[${i}].effects`);
-    (e?.choices || []).forEach((c, j) => push(c?.effects, `$.rules.events[${i}].choices[${j}].effects`));
-  });
-  (r.randomEvents?.table || []).forEach((e, i) => {
-    push(e?.effects, `$.rules.randomEvents.table[${i}].effects`);
-    (e?.choices || []).forEach((c, j) => push(c?.effects, `$.rules.randomEvents.table[${i}].choices[${j}].effects`));
-  });
-  (schema?.actions || []).forEach((a, i) => { push(a?.effects, `$.actions[${i}].effects`); (Array.isArray(a?.detours) ? a.detours : []).forEach((d, j) => push(d?.effects, `$.actions[${i}].detours[${j}].effects`)); });
-  (schema?.checks || []).forEach((c, i) => {
-    (c?.grades || []).forEach((g, j) => push(g?.effects, `$.checks[${i}].grades[${j}].effects`));
-    push(c?.fight?.win?.effects, `$.checks[${i}].fight.win.effects`);
-  });
-  (schema?.scenario?.acts || []).forEach((a, i) => push(a?.onEnter, `$.scenario.acts[${i}].onEnter`));
-  // 전투 승리 · 여러 벌 갈림길(배열) · 무대 뒤 단계 (v1.58.1) — 엔진은 여기서도 저장하는데 빠져 있어 "저장하는 효과가 없습니다"가 떴다
-  const live = schema?.liveChoices, sets = Array.isArray(live) ? live : [live];
-  sets.forEach((L, k) => (L?.tags || []).forEach((t, i) => push(t?.effects, `$.liveChoices${Array.isArray(live) ? `[${k}]` : ''}.tags[${i}].effects`)));
-  (Array.isArray(schema?.fronts) ? schema.fronts : []).forEach((f, i) => (f?.stages || []).forEach((st, j) => push(st?.effects, `$.fronts[${i}].stages[${j}].effects`)));
+  require('./refs').walkRefs(schema || {}, { effects(list, path) { out.push({ path, effects: list }); } });
   return out;
 }
 

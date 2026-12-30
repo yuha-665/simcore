@@ -22,8 +22,17 @@ const R = []; const ck = (n, c, x = '') => R.push([c, n, x]);
   ck('★ 필드 사전 — effects 설명·pools 행', src.includes('{sample,into,n,leader?,exclude?,stable?,append?}') && src.includes("pools: [['id', '']"), '');
   ck('★ 편집기 — 🎲 줄 두 편집기 + [+ 🎲 추첨] ×2 + [변수] 탭 후보 풀 접기', (src.match(/appendChild\(sampleEffectRow\(schema, ef, /g) || []).length === 2 && (src.match(/'\+ 🎲 추첨'/g) || []).length === 2 && src.includes('function poolsSection(schema, rerender)') && src.includes('wrap.appendChild(poolsSection(schema, rerender));'), String((src.match(/'\+ 🎲 추첨'/g) || []).length));
   ck('★ 편집기 — 난수 셋 중 하나(전역 따름/고정/새로)', src.includes("['', '난수: 전역 따름'], ['true', '고정 — 리롤해도 같은 명단'], ['false', '리롤마다 새로']"), '');
-  ck('★ 진단 writerMap — 추첨 대상(into·leader)이 쓰기 경로', src.includes("require('./sample').effectTargets(f)") && (src.match(/for \(const _w of effTargets\(/g) || []).length >= 10, String((src.match(/for \(const _w of effTargets\(/g) || []).length));
-  ck('★ 패치 — pools 힌트·비교 영역·변수 이름 바꾸기', src.includes("pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)'") && src.includes("['pools', (s) => s?.pools, '후보 풀(pools)']") && src.includes("for (const k of ['sample', 'into', 'leader', 'exclude']) if (r[k] === from) r[k] = to;"), '');
+  const draw = { sample:'crew', into:'team', leader:'chief', exclude:'omit', n:'size + 1' };
+  const effects = [draw], entries = { actions:[{ id:'draw', effects }] };
+  const { writerMap } = SC.require('diagnose'), { renameInPatch } = SC.require('patch');
+  for (const [who, s] of [['액션', entries], ['판정',{ checks:[{ fight:{ win:{ effects } } }] }],
+    ['무대 뒤', { fronts:[{ stages:[{ effects }] }] }], ['시나리오',{ scenario:{ acts:[{ onEnter:effects }] } }]]) {
+    const w = writerMap(s);
+    ck('추첨 대상만 쓰기 경로 — ' + who, w.team?.has(who) && w.chief?.has(who) && !w.crew && !w.omit, '');
+  }
+  for (const id of ['crew', 'team', 'chief', 'omit', 'size']) renameInPatch({ add:entries }, 'vars', id, id + '_new');
+  ck('★ 패치 — pools 힌트·비교 영역·변수 이름 바꾸기', src.includes("pools: '[변수] 탭 🎲 후보 풀 (v1.18.0)'") && src.includes("['pools', (s) => s?.pools, '후보 풀(pools)']") &&
+    JSON.stringify(draw) === JSON.stringify({ sample:'crew_new', into:'team_new', leader:'chief_new', exclude:'omit_new', n:'size_new + 1' }), JSON.stringify(draw));
   ck('★ AI 규격서 — 추첨 효과·후보 풀 설명', src.includes('목록을 **무작위로 채우려면** 추첨 효과'), '');
   ck('★ 버전 1.18.x + display-name', /\/\/@version 1\.(1[8-9]|[2-9][0-9])\./.test(src) && /\/\/@display-name .*v1\.(1[8-9]|[2-9][0-9])\./.test(src), '');
 }

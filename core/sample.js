@@ -21,9 +21,9 @@ const { evaluate } = require('./expr');
 
 const ID_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 const EFFECT_KEYS = ['sample', 'into', 'n', 'leader', 'exclude', 'stable', 'append'];
-const POOL_KEYS = ['id', 'label', 'items', 'groups'];
-const ITEM_KEYS = ['name', 'weight', 'group'];
-const GROUP_KEYS = ['affinity', 'max'];
+const { FIELDS } = require('./fields');
+const keys = sec => FIELDS[sec].f.map(c => c.k);
+const POOL_KEYS = keys('pools'), ITEM_KEYS = keys('pools.item'), GROUP_KEYS = keys('pools.group');
 const LIMITS = { pools: 40, items: 400, nameChars: 60 };
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);

@@ -20,7 +20,7 @@ const { buildDate } = require('./date');
 const { buildVow } = require('./vow');
 const { buildStory, ALWAYS } = require('./story'), { buildWork } = require('./work'), { buildCollect } = require('./collect'), { buildYearbook } = require('./yearbook');
 const { buildFolk } = require('./folk');
-const { buildCraft } = require('./craft');
+const { buildCraft, join: dots } = require('./craft');
 const { buildBirth } = require('./birth'), { buildYearend } = require('./yearend');
 const { buildPaper } = require('./paper'), { buildPlanet, sold: planetSold } = require('./planet'), { buildVoyage, PLACES: STARS, MARKS: STAR_DAYS, TRIP, gone, near } = require('./voyage');
 const { buildStart } = require('./start');
@@ -77,6 +77,7 @@ const SOUND = {
   se_sparkle: ['lovestruck', 'acting_coy'], se_droop: ['depressed', 'guilty'], se_sigh: ['exhausted'], se_tear: ['sad', 'crying_with_eyes_open'],
 };
 
+const WORKS_SHOWN = ['upg_field', 'upg_ranch', 'upg_craft', 'upg_tank'];   // 현황의 [공장] 줄에 이미 있는 시설
 const SUN = 'weekday == "일"', NO_RENT = '(prep or free_weeks > 0)';   // NO_RENT = 이자가 없는 때(인수하고 첫 4월)
 // 배경음악 (v1.46.0) — 소리/배경음악/의 mp3. 위에서부터 처음 맞는 곡. 곡은 유저가 골랐다(2026-12-24, 모두 PeriTune · 출처.txt)
 //   낮은 사흘, 밤은 이틀에 한 번씩 돌아간다 — 낮 곡 하나가 응답의 절반을 넘게 차지했다. 날이 바뀔 때만 바뀌니 읽는 도중에는 그대로다(밤은 새벽 다섯 시까지 한 밤)
@@ -461,6 +462,8 @@ function buildSchema(people, pics) {
     { id: 'wk_inv', label: '이번 주 투자', expr: 'max(0, wk_start + wk_net - wk_prin - credits)' },
     ...SHOP.derived, ...DAYS.derived, ...VISIT.derived, ...CRAFT.derived, ...BIRTH.derived, ...YE.derived, ...PAPER.derived,
     { id: 'works_left', label: '더 올릴 시설', expr: S.vars.filter((v) => /^upg_/.test(v.id)).map((v) => `(${v.id} < ${v.max} ? 1 : 0)`).join(' + ') },
+    // 손본 시설 — 현황에 따로 줄이 없는 열한 곳(밭 · 목장 · 가공실 · 배양조는 [공장] 줄에 있다). 산 턴에만 한 줄 가던 것을 늘 알린다(rev 60) — 안 그러면 올린 욕실을 이튿날 낡은 욕실로 그린다
+    { id: 'works_say', label: '손본 시설', expr: dots(S.vars.filter((v) => /^upg_/.test(v.id) && !WORKS_SHOWN.includes(v.id)).map((v) => [`${v.id} > 0`, `${Q(`${v.label.replace(/ 단계$/, '')} `)} + ${v.id}`])) },
     ...people.flatMap((p) => {
       const v = (s) => `${p.id}_${s}`;
       const unit = Object.entries(GOODS).reduceRight((rest, [job, g]) => `(${v('did')} == ${Q(job)} ? ${Q(g.unit)} : ${rest})`, '""');
@@ -1048,6 +1051,7 @@ function buildSchema(people, pics) {
       ...people.map(lineIf),
       `창고(팔 것): ${Object.entries(GOODS).map(([j, g]) => `${j} {${g.v}}${g.unit}`).join(' · ')}${CRAFT.stock} / 먹을 것: 사료 {feed}포대 · ${Object.entries(LARDER).map(([n, v]) => `${n} {${v}}`).join(' ')}{parcel != "" ? " / 오늘 아침 온 택배: " + parcel : ""}`,
       `공장: 전력 {power}% · 탱크 {tank_temp}°C · 밭 {plots_open}구획 · 목장 {ranch_name}${CRAFT.line} · 배양조 {grow_label}`,
+      '{works_say != "" ? "손본 시설(숫자는 단계 — 클수록 새것이다): " + works_say + ". 여기 없는 시설은 물려받은 낡은 그대로다" : ""}',
       `장부: 소지금 {credits}cr${DUN.minus} · 빚 {debt_say}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? " · 공과금 고지서 " + owed + "cr" : ""} · 연체 {late}회${DUN.line}{relief_owed > 0 ? " · 협동조합 외상 " + relief_owed + "cr" : ""}`,
       '시세: {price_when} {market}{wx_price}{rumor_say} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}',
       DAYS.line,

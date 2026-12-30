@@ -61,7 +61,7 @@ const PLACES = {
     open: '첫 열차가 연기도 없이 미끄러져 들어온다. 내리는 사람은 셋뿐인데 마중 나온 사람은 서른이 넘는다.' },
   연구센터: { in: 1, w: 'research_center', at: [83, 74], d: '농업단지를 내다보며 작물과 바이오 설비를 연구한다.',
     open: '하얀 가운을 입은 사람들이 현관에서 흙 묻은 장화와 섞여 선다. 첫 연구 과제는 이 마을의 사탕무다.' },
-  '소형 우주항': { w: 'spaceport', at: [93, 74], d: '궤도 화물선이 드나드는 작은 이착륙장.',
+  '소형 우주항': { w: 'spaceport', at: [93, 74], d: '궤도 화물선이 드나드는 작은 이착륙장.', perk: `행성 여행을 여기서 떠나 뱃삯이 ${T.voyage.port}% 싸다.`,   // perk — 지도의 소개에만 붙는다(로어북의 글 d는 그대로)
     open: '첫 화물선이 땅을 울리며 내려앉는다. 먼지가 가라앉자 선원이 고개를 내밀고 여기가 어디냐고 묻는다.' },
 };
 /** 장소마다 구역과 여는 단계를 붙인 목록 — 여는 차례대로 */
@@ -105,7 +105,7 @@ function buildMap(css, more = {}) {
     ...(more.exits ? { exits: more.exits } : {}), routes: [...PLANT_ROUTES, ...(more.routes || [])],
     sheets: [{
       id: 'millbrook', label: '밀브룩', ratio: 0.44, note: '구역에 투자할수록 줄 끝으로 불이 켜진다.',
-      places: LIST.map((p) => ({ name: p.name, x: p.at[0], y: p.at[1], desc: p.d, ...(p.lv ? { known: openWhen(p) } : {}) })),
+      places: LIST.map((p) => ({ name: p.name, x: p.at[0], y: p.at[1], desc: p.perk ? `${p.d} ${p.perk}` : p.d, ...(p.lv ? { known: openWhen(p) } : {}) })),
       exits: [{ label: '정제소', dir: 'w', at: 52, to: 'main' }],
       routes: TOWN_ROUTES,
     }, ...(more.sheets || [])],

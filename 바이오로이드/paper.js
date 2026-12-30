@@ -4,9 +4,15 @@
 // - 시세 · 날씨 · 이번 주 일정은 시스템이 찍고, 기사는 보조 AI가 쓴다. 다루는 것은 마을의 소소한 일이고, 효과는 없다 — 안 봐도 손해가 없다.
 // - 고쳐 쓰는 자리: DESK(편집국 지침) · TOPICS(호마다 둘씩 돈다) · COLUMNS(하나씩 돈다) · facts(그 주에 정말 있었던 공개된 일). 장소를 더하면(village.js) 사진 후보에 저절로 들어간다.
 // - 신문이 알 리 없는 것(장부 · 빚 · 식구의 마음 · 몸)은 facts에 넣지 않는다. 사진은 장소 그림만 — 식구 그림은 안 싣는다.
+// - 정제소의 큰일 넷은 싣는다(rev 60) — 등급이 오름 · 완납 증명서 · 반지를 나눔 · 송년회의 상. 마을이 다 아는 일이고 숫자는 안 적는다(빚이 얼마 남았는지는 여전히 모른다).
+//   등급과 완납은 일요일 밤에 지난 일요일과 견준다(…_seen, -1 = 하던 판에 처음 덮은 주라 견줄 것이 없다 — 그 주는 안 싣는다).
+//   서약과 송년회는 그 자리에서 적어 두고(…_wk, 아래 told) 일요일 밤에 지난주 것으로 넘긴다. 월요일 신문은 지난주 것만 읽는다.
 // - 인수 축하로 넉 주는 그냥 온다. 그 뒤는 [구독하기]를 누른 사람에게만 한 주 FEE — 말없이 돈을 빼지 않는다.
 const T = require('./numbers'), TOWN = require('./village');
 const { fee: FEE, free: FREE } = T.paper, NAME = '주간 밀브룩', Q = JSON.stringify;
+const KEPT = { vow: '반지를 나눈 사람', ye: '나눈 송년회의 상' };
+/** 그 자리에서 적어 두는 큰일 — k는 vow(서약한 사람의 이름) · ye(송년회의 상). 한 주에 여럿이면 가운뎃점으로 잇는다. vow.js · yearend.js가 부른다 */
+const told = (k, expr) => { if (!KEPT[k]) throw new Error(`신문이 모르는 큰일: ${k}`); return { set: `paper_${k}_wk`, expr: `paper_${k}_wk + (paper_${k}_wk == "" ? "" : " · ") + (${expr})` }; };
 
 const DESK = '개척 행성 벨드라 섹터 7의 농촌 마을 밀브룩에서 나오는 네 쪽짜리 주간지다. 농가와 협동조합, 브램 머서의 잡화점, 이장, 우체부, 철 따라 드나드는 장사꾼이 단골로 나온다. 마을 끝에는 바이오로이드 식구들이 우유 · 꿀 · 술 · 식수 · 연료를 만들어 파는 낡은 정제소가 있다. 하늘에는 고리 행성이 떠 있다. 편집장 혼자 쓰고 찍는 신문이라 큰일보다 작은 일을 정성껏 적고, 점잖은 글투 끝에 슬쩍 웃음을 흘린다. 정제소 식구를 다룰 때는 이웃으로 대하고, 아래 사실에 없는 말이나 행동을 지어내지 않는다. 등장하는 사람은 모두 어른이고, 아이나 학생 이야기와 아이 물건은 싣지 않는다.';
 const TOPICS = [
@@ -26,7 +32,10 @@ const COLUMNS = [
 function buildPaper({ people, int, Q1, SUN, goods, icons, openAt, plant, more = [] }) {
   const bool = (id, label, init) => ({ id, label, type: 'bool', init, ...Q1 }), text = (id, label) => ({ id, label, type: 'text', init: '', maxLength: 60, ...Q1 }), set = (id, expr) => ({ set: id, expr: String(expr) });
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
-  const vars = [bool('paper_on', '신문을 받아 봄', true), bool('paper_sub', '신문 구독', false), int('paper_free', '신문을 그냥 받는 주', FREE, 0, 99, Q1), text('paper_fest', '지난 토요일의 축제'), text('paper_new', '지난주에 깨어난 식구')];
+  const wide = (id, label) => ({ id, label, type: 'text', init: '', maxLength: 240, ...Q1 });
+  const BIG = [text('paper_rank', '지난주에 오른 등급'), int('rank_seen', '지난 일요일의 등급', -1, -1, 9, Q1), bool('paper_debt', '지난주에 빚을 다 갚음', false), int('debt_seen', '지난 일요일에 빚을 다 갚았나', -1, -1, 1, Q1),
+    ...Object.entries(KEPT).flatMap(([k, label]) => [wide(`paper_${k}_wk`, `이번 주에 ${label}`), wide(`paper_${k}`, `지난주에 ${label}`)])];
+  const vars = [...BIG, bool('paper_on', '신문을 받아 봄', true), bool('paper_sub', '신문 구독', false), int('paper_free', '신문을 그냥 받는 주', FREE, 0, 99, Q1), text('paper_fest', '지난 토요일의 축제'), text('paper_new', '지난주에 깨어난 식구')];
   const derived = [
     { id: 'paper_day', label: '이번 주에 있는 날', expr: `day_id != "" ? "오늘" : (day_next_in <= (dow == 0 ? 7 : 7 - dow) ? (${DAYS.map((d, i) => `((dow + day_next_in) % 7 == ${i} ? ${Q(`${d}요일`)} : "")`).join(' + ')}) : "")` },
   ];
@@ -34,7 +43,14 @@ function buildPaper({ people, int, Q1, SUN, goods, icons, openAt, plant, more = 
   const NIGHT = [
     set('paper_fest', `weekday == "토" ? (day_kind == "festival" ? day_name + (fest ? " · 정제소 식구도 다 같이 나왔다" : "") : "") : (dow == 1 ? "" : paper_fest)`), set('paper_new', 'dow == 1 ? "" : paper_new'),
   ];
+  // 일요일 밤 — 지난주의 큰일을 신문 몫으로 넘긴다. 등급과 완납은 견주는 값(…_seen)을 그 뒤에 고친다
+  const ROLL = [
+    set('paper_rank', `${SUN} ? (rank_seen >= 0 and rank > rank_seen ? rank_name : "") : paper_rank`), set('rank_seen', `${SUN} ? rank : rank_seen`),
+    set('paper_debt', `${SUN} ? (debt_seen == 0 and debt <= 0) : paper_debt`), set('debt_seen', `${SUN} ? (debt <= 0 ? 1 : 0) : debt_seen`),
+    ...Object.keys(KEPT).flatMap((k) => [set(`paper_${k}`, `${SUN} ? paper_${k}_wk : paper_${k}`), set(`paper_${k}_wk`, `${SUN} ? "" : paper_${k}_wk`)]),
+  ];
   const PAY = [
+    ...ROLL,
     set('paper_on', `${SUN} ? paper_free > 0 or (paper_sub and credits >= ${FEE}) : paper_on`),
     ...['credits', 'wk_etc'].map((id) => set(id, `${id} - (${SUN} and paper_on and paper_free == 0 ? ${FEE} : 0)`)), set('paper_free', `${SUN} ? max(0, paper_free - 1) : paper_free`),
   ];
@@ -63,6 +79,10 @@ function buildPaper({ people, int, Q1, SUN, goods, icons, openAt, plant, more = 
       '{paper_fest != "" ? "지난 토요일의 축제: " + paper_fest : ""}', '{paper_fest != "" and fair_place > 0 and has(paper_fest, "품평회") ? "품평회에 정제소가 낸 것: " + fair_say : ""}',
       '{paper_new != "" ? "정제소의 배양조에서 새 식구가 깨어났다: " + paper_new : ""}',
       '{lw_order > 0 ? "정제소가 지난주에 납품 주문을 제때 다 채웠다" : ""}',
+      '{paper_rank != "" ? "정제소가 지난주에 협동조합 등급이 올라 이제 「" + paper_rank + "」로 불린다 — 마을의 자랑이라 1면감이다" : ""}',
+      '{paper_debt ? "정제소가 지난주에 중앙신용청의 완납 증명서를 받았다 — 물려받은 짐을 다 벗은 것이라 마을 사람들이 제 일처럼 반긴다. 1면감이다. 액수는 적지 않는다" : ""}',
+      '{paper_vow != "" ? "정제소에서 지난주에 매니저와 반지를 나눈 식구: " + paper_vow + " — 축하 인사를 짧게 싣는다. 사연은 지어내지 않는다" : ""}',
+      '{paper_ye != "" ? "정제소가 송년회에서 한 해의 상을 나눴다: " + paper_ye : ""}',
       '{cast_lw > 0 ? "정제소가 지난주에 저녁 방송을 " + cast_lw + "번 내보냈다. 마지막은 " + cast_mem + (subs >= 80 ? ". 구독자는 " + subs + "명이다" : "") : ""}',
       '{sale_left > 0 ? "복합상가에 새 가게가 문을 열어 며칠 동안 세일한다" : ""}', '{spark_on ? "발전 시설이 남는 전기를 이웃에 나눠 준다" : ""}', '{rumor_left > 0 and rumor_by > 0 ? "소형 우주항에 배가 내려 선원들이 술을 찾는다" : ""}',
       '{wx_head != "" ? "이번 주 날씨의 큰일: " + wx_head : ""}', '{wx_kind != "" and wx_sat != "" ? "요즘은 " + wx_kind + "철이다" : ""}',
@@ -89,4 +109,4 @@ function buildPaper({ people, int, Q1, SUN, goods, icons, openAt, plant, more = 
   return { vars, derived, NIGHT, PAY, actions, tab, notices, gazette, born };
 }
 
-module.exports = { buildPaper, NAME, FEE, FREE, TOPICS, COLUMNS, DESK };
+module.exports = { buildPaper, told, NAME, FEE, FREE, TOPICS, COLUMNS, DESK };

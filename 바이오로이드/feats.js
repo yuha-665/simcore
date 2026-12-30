@@ -63,6 +63,8 @@ function buildFeats({ planet, voyage, people, goods, upg, zones, trips, skillTop
     ['식구', 'bronze', 'first_date', '💐', '둘이서', '한 사람과 처음 데이트를 다녀왔다', { when: 'dates >= 1' }],
     ['식구', 'silver', 'knock', '🌙', '한밤의 노크', '밤에 누가 방문을 두드렸다', { when: 'knocks >= 1' }],
     ['식구', 'bronze', 'candle', '🎂', '촛불 하나', '생일 케이크로 식구를 축하했다', { when: 'cakes >= 1' }],
+    // 같이 일하기 (rev 60) — work.js. 세기만 하고 읽는 곳이 없던 pairs
+    ['식구', 'bronze', 'helper', '🤝', '거드는 손', '일하는 식구를 처음 거들었다', { when: 'pairs >= 1' }],
     // 식구 사이의 사건 (v1.70.0) — folk.js
     ['식구', 'bronze', 'peace', '🕊️', '나란히 앉은 둘', '다툰 두 사람이 화해했다', { when: 'peaces >= 1' }],
     ['식구', 'bronze', 'taster', '🍽️', '첫 숟가락', '요리 대결의 심판을 봤다', { when: 'cookoffs >= 1' }],

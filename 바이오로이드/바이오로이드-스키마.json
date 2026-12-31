@@ -5025,6 +5025,205 @@
       "quiet": true
     },
     {
+      "id": "it_cards",
+      "label": "트럼프",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "way_cards",
+      "label": "트럼프(오는 중)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "it_chess",
+      "label": "체스·오목 세트",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "way_chess",
+      "label": "체스·오목 세트(오는 중)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "it_board",
+      "label": "보드게임",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "way_board",
+      "label": "보드게임(오는 중)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "it_darts",
+      "label": "다트판",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "way_darts",
+      "label": "다트판(오는 중)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "it_console",
+      "label": "2인용 게임기",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "way_console",
+      "label": "2인용 게임기(오는 중)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "it_karaoke",
+      "label": "노래방 기기",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "way_karaoke",
+      "label": "노래방 기기(오는 중)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "it_pool",
+      "label": "당구대",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "way_pool",
+      "label": "당구대(오는 중)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "it_vr",
+      "label": "VR 헤드셋",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "way_vr",
+      "label": "VR 헤드셋(오는 중)",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 1,
+      "quiet": true
+    },
+    {
+      "id": "game_day",
+      "label": "휴게실 추첨일",
+      "type": "int",
+      "init": -1,
+      "min": -1,
+      "max": 999999,
+      "quiet": true
+    },
+    {
+      "id": "game_roll",
+      "label": "휴게실 추첨",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 100,
+      "quiet": true
+    },
+    {
+      "id": "game_item",
+      "label": "함께 노는 물건",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "game_a",
+      "label": "놀이 참여자 1",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "game_b",
+      "label": "놀이 참여자 2",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "game_scene",
+      "label": "놀이 장면",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 3,
+      "quiet": true
+    },
+    {
+      "id": "game_invite",
+      "label": "매니저 초대",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
       "id": "paper_rank",
       "label": "지난주에 오른 등급",
       "type": "text",
@@ -20586,7 +20785,7 @@
     {
       "id": "way_n",
       "label": "오는 물건",
-      "expr": "way_jelly + way_cookie + way_pudding + way_bun + way_icecream + way_choco + way_cake + way_magazine + way_video + way_bathbomb + way_candle + way_gel + way_toy + way_couple + way_bcake + way_ring + way_kit"
+      "expr": "way_jelly + way_cookie + way_pudding + way_bun + way_icecream + way_choco + way_cake + way_magazine + way_video + way_bathbomb + way_candle + way_gel + way_toy + way_couple + way_bcake + way_ring + way_kit + way_cards + way_chess + way_board + way_darts + way_console + way_karaoke + way_pool + way_vr"
     },
     {
       "id": "way_say",
@@ -20667,6 +20866,26 @@
       "id": "gift_obj",
       "label": "건넨 것",
       "expr": "(gift_what == \"젤리\" ? \"젤리를\" : (gift_what == \"과자\" ? \"과자를\" : (gift_what == \"푸딩\" ? \"푸딩을\" : (gift_what == \"찐빵\" ? \"찐빵을\" : (gift_what == \"아이스크림\" ? \"아이스크림을\" : (gift_what == \"초콜릿\" ? \"초콜릿을\" : (gift_what == \"케이크\" ? \"케이크를\" : (gift_what == \"성인잡지\" ? \"성인잡지를\" : (gift_what == \"성인 비디오\" ? \"성인 비디오를\" : (gift_what == \"거품 입욕제\" ? \"거품 입욕제를\" : (gift_what == \"아로마 캔들\" ? \"아로마 캔들을\" : (gift_what == \"마사지 젤\" ? \"마사지 젤을\" : (gift_what == \"1회용 용품\" ? \"1회용 용품을\" : (gift_what == \"커플 세트\" ? \"커플 세트를\" : \"\"))))))))))))))"
+    },
+    {
+      "id": "game_list",
+      "label": "휴게실 오락용품",
+      "expr": "(it_cards > 0 ? \"트럼프\" : \"\") + (it_chess > 0 ? ((it_cards > 0) ? \" · \" : \"\") + \"체스·오목 세트\" : \"\") + ((it_board > 0 or cast_goal > 1) ? ((it_cards > 0) or (it_chess > 0) ? \" · \" : \"\") + \"보드게임\" : \"\") + (it_darts > 0 ? ((it_cards > 0) or (it_chess > 0) or ((it_board > 0 or cast_goal > 1)) ? \" · \" : \"\") + \"다트판\" : \"\") + (it_console > 0 ? ((it_cards > 0) or (it_chess > 0) or ((it_board > 0 or cast_goal > 1)) or (it_darts > 0) ? \" · \" : \"\") + \"2인용 게임기\" : \"\") + (it_karaoke > 0 ? ((it_cards > 0) or (it_chess > 0) or ((it_board > 0 or cast_goal > 1)) or (it_darts > 0) or (it_console > 0) ? \" · \" : \"\") + \"노래방 기기\" : \"\") + (it_pool > 0 ? ((it_cards > 0) or (it_chess > 0) or ((it_board > 0 or cast_goal > 1)) or (it_darts > 0) or (it_console > 0) or (it_karaoke > 0) ? \" · \" : \"\") + \"당구대\" : \"\") + (it_vr > 0 ? ((it_cards > 0) or (it_chess > 0) or ((it_board > 0 or cast_goal > 1)) or (it_darts > 0) or (it_console > 0) or (it_karaoke > 0) or (it_pool > 0) ? \" · \" : \"\") + \"VR 헤드셋\" : \"\")"
+    },
+    {
+      "id": "game_cond",
+      "label": "한 판 컨디션",
+      "expr": "(upg_lounge == 1 ? 2 : (upg_lounge == 2 ? 3 : (upg_lounge == 3 ? 3 : 2)))"
+    },
+    {
+      "id": "game_mood",
+      "label": "한 판 기분",
+      "expr": "(upg_lounge == 1 ? 5 : (upg_lounge == 2 ? 5 : (upg_lounge == 3 ? 6 : 4)))"
+    },
+    {
+      "id": "game_story",
+      "label": "놀이 한 장면",
+      "expr": "(game_item == \"트럼프\" ? (game_scene == 1 ? \"도둑잡기에서 조커만 모서리가 살짝 접혀 있다. 모르는 척 카드를 섞는다.\" : (game_scene == 2 ? \"카드 탑 맨 위에 마지막 두 장을 얹으려는데 선풍기가 이쪽으로 고개를 돌린다.\" : \"화려하게 카드를 섞어 보려다 소파 밑으로 하트 킹 한 장이 쏙 들어간다.\")) : (game_item == \"체스·오목 세트\" ? (game_scene == 1 ? \"오목판 한쪽에 바짝 몰아 둔 돌이 다섯 개인지 넷인지 손끝으로 짚어 본다.\" : (game_scene == 2 ? \"체스 말 하나가 모자라 병뚜껑을 나이트로 쓴다. 자꾸 직선으로 밀고 싶어진다.\" : \"지난번에 두다 만 판을 기억대로 복원해 보니 퀸이 셋이다.\")) : (game_item == \"보드게임\" ? (game_scene == 1 ? \"주사위가 말판 모서리에 비스듬히 걸렸다. 다시 던질지 규칙책을 뒤진다.\" : (game_scene == 2 ? \"가상 정제소를 운영하는 게임이다. 첫 칸부터 공과금 고지서가 나온다.\" : \"말을 고르는데 유독 작은 트럭 하나만 페인트가 다 벗겨져 있다.\")) : (game_item == \"다트판\" ? (game_scene == 1 ? \"한가운데보다 맞히기 어려운 가장 바깥의 가느다란 칸을 노린다.\" : (game_scene == 2 ? \"던지기 전에 꼭 하는 준비 동작이 갈수록 길고 거창해진다.\" : \"다트판에 꽂힌 세 발이 꼭 웃는 얼굴이다. 다음 한 발로 눈썹을 그려 본다.\")) : (game_item == \"2인용 게임기\" ? (game_scene == 1 ? \"협동 요리 게임에서 주문이 밀리는데 가상 주방 바닥에는 양파만 잔뜩 쌓였다.\" : (game_scene == 2 ? \"레이싱 게임의 지름길을 찾았다. 결승선이 보이는데 화면에는 역주행 표시가 뜬다.\" : \"캐릭터 선택 화면에서 작업복과 똑같이 생긴 의상을 발견했다.\")) : (game_item == \"노래방 기기\" ? (game_scene == 1 ? \"무작위 선곡을 눌렀더니 밀브룩에서 매일 듣는 가게 광고가 전주로 흐른다.\" : (game_scene == 2 ? \"마이크 시험 삼아 한 기침에 기계가 벌써 박수를 쳐 준다.\" : \"듀엣곡을 골랐는데 반주보다 두 번째 마이크를 누구에게 건넬지 고르는 시간이 더 길다.\")) : (game_item == \"당구대\" ? (game_scene == 1 ? \"쉬운 공을 놔두고 벽을 세 번 맞히는 길을 큐 끝으로 그려 본다.\" : (game_scene == 2 ? \"공이 주머니 끝에 딱 걸렸다. 숨을 죽이고 굴러 떨어지길 기다린다.\" : \"새로 칠한 초크가 코끝에 파랗게 묻었다. 본인만 아직 모른다.\")) : (game_item == \"VR 헤드셋\" ? (game_scene == 1 ? \"가상 절벽 위에 놓인 널빤지를 건너려는데 발끝에는 휴게실 러그가 닿는다.\" : (game_scene == 2 ? \"가상 낚시에서 월척을 낚았다. 허공에 뜬 물고기의 크기를 두 팔로 재 본다.\" : \"가상 바닷가에서 파도에 발이 젖을까 봐 자기도 모르게 바짓단을 걷어 올린다.\")) : \"\"))))))))"
     },
     {
       "id": "seq",
@@ -44064,7 +44283,7 @@
         },
         {
           "set": "parcel",
-          "expr": "snow_late ? \"\" : (way_jelly > 0 ? \"젤리 \" + way_jelly + \"개 \" : \"\") + (way_cookie > 0 ? \"과자 \" + way_cookie + \"개 \" : \"\") + (way_pudding > 0 ? \"푸딩 \" + way_pudding + \"개 \" : \"\") + (way_bun > 0 ? \"찐빵 \" + way_bun + \"개 \" : \"\") + (way_icecream > 0 ? \"아이스크림 \" + way_icecream + \"개 \" : \"\") + (way_choco > 0 ? \"초콜릿 \" + way_choco + \"개 \" : \"\") + (way_cake > 0 ? \"케이크 \" + way_cake + \"개 \" : \"\") + (way_magazine > 0 ? \"성인잡지 \" + way_magazine + \"개 \" : \"\") + (way_video > 0 ? \"성인 비디오 \" + way_video + \"개 \" : \"\") + (way_bathbomb > 0 ? \"거품 입욕제 \" + way_bathbomb + \"개 \" : \"\") + (way_candle > 0 ? \"아로마 캔들 \" + way_candle + \"개 \" : \"\") + (way_gel > 0 ? \"마사지 젤 \" + way_gel + \"개 \" : \"\") + (way_toy > 0 ? \"1회용 용품 \" + way_toy + \"개 \" : \"\") + (way_couple > 0 ? \"커플 세트 \" + way_couple + \"개 \" : \"\") + (way_bcake > 0 ? \"생일 케이크 \" + way_bcake + \"개 \" : \"\") + (way_ring > 0 ? \"서약 반지 \" + way_ring + \"개 \" : \"\") + (way_kit > 0 ? \"방송 세트 \" + way_kit + \"개 \" : \"\") + (way_feed > 0 ? \"사료 \" + way_feed + \"포대\" : \"\")"
+          "expr": "snow_late ? \"\" : (way_jelly > 0 ? \"젤리 \" + way_jelly + \"개 \" : \"\") + (way_cookie > 0 ? \"과자 \" + way_cookie + \"개 \" : \"\") + (way_pudding > 0 ? \"푸딩 \" + way_pudding + \"개 \" : \"\") + (way_bun > 0 ? \"찐빵 \" + way_bun + \"개 \" : \"\") + (way_icecream > 0 ? \"아이스크림 \" + way_icecream + \"개 \" : \"\") + (way_choco > 0 ? \"초콜릿 \" + way_choco + \"개 \" : \"\") + (way_cake > 0 ? \"케이크 \" + way_cake + \"개 \" : \"\") + (way_magazine > 0 ? \"성인잡지 \" + way_magazine + \"개 \" : \"\") + (way_video > 0 ? \"성인 비디오 \" + way_video + \"개 \" : \"\") + (way_bathbomb > 0 ? \"거품 입욕제 \" + way_bathbomb + \"개 \" : \"\") + (way_candle > 0 ? \"아로마 캔들 \" + way_candle + \"개 \" : \"\") + (way_gel > 0 ? \"마사지 젤 \" + way_gel + \"개 \" : \"\") + (way_toy > 0 ? \"1회용 용품 \" + way_toy + \"개 \" : \"\") + (way_couple > 0 ? \"커플 세트 \" + way_couple + \"개 \" : \"\") + (way_bcake > 0 ? \"생일 케이크 \" + way_bcake + \"개 \" : \"\") + (way_ring > 0 ? \"서약 반지 \" + way_ring + \"개 \" : \"\") + (way_kit > 0 ? \"방송 세트 \" + way_kit + \"개 \" : \"\") + (way_cards > 0 ? \"트럼프 \" + way_cards + \"개 \" : \"\") + (way_chess > 0 ? \"체스·오목 세트 \" + way_chess + \"개 \" : \"\") + (way_board > 0 ? \"보드게임 \" + way_board + \"개 \" : \"\") + (way_darts > 0 ? \"다트판 \" + way_darts + \"개 \" : \"\") + (way_console > 0 ? \"2인용 게임기 \" + way_console + \"개 \" : \"\") + (way_karaoke > 0 ? \"노래방 기기 \" + way_karaoke + \"개 \" : \"\") + (way_pool > 0 ? \"당구대 \" + way_pool + \"개 \" : \"\") + (way_vr > 0 ? \"VR 헤드셋 \" + way_vr + \"개 \" : \"\") + (way_feed > 0 ? \"사료 \" + way_feed + \"포대\" : \"\")"
         },
         {
           "set": "it_jelly",
@@ -44201,6 +44420,70 @@
         {
           "set": "way_kit",
           "expr": "snow_late ? way_kit : 0"
+        },
+        {
+          "set": "it_cards",
+          "expr": "snow_late ? it_cards : min(it_cards + way_cards, 1)"
+        },
+        {
+          "set": "way_cards",
+          "expr": "snow_late ? way_cards : 0"
+        },
+        {
+          "set": "it_chess",
+          "expr": "snow_late ? it_chess : min(it_chess + way_chess, 1)"
+        },
+        {
+          "set": "way_chess",
+          "expr": "snow_late ? way_chess : 0"
+        },
+        {
+          "set": "it_board",
+          "expr": "snow_late ? it_board : min(it_board + way_board, 1)"
+        },
+        {
+          "set": "way_board",
+          "expr": "snow_late ? way_board : 0"
+        },
+        {
+          "set": "it_darts",
+          "expr": "snow_late ? it_darts : min(it_darts + way_darts, 1)"
+        },
+        {
+          "set": "way_darts",
+          "expr": "snow_late ? way_darts : 0"
+        },
+        {
+          "set": "it_console",
+          "expr": "snow_late ? it_console : min(it_console + way_console, 1)"
+        },
+        {
+          "set": "way_console",
+          "expr": "snow_late ? way_console : 0"
+        },
+        {
+          "set": "it_karaoke",
+          "expr": "snow_late ? it_karaoke : min(it_karaoke + way_karaoke, 1)"
+        },
+        {
+          "set": "way_karaoke",
+          "expr": "snow_late ? way_karaoke : 0"
+        },
+        {
+          "set": "it_pool",
+          "expr": "snow_late ? it_pool : min(it_pool + way_pool, 1)"
+        },
+        {
+          "set": "way_pool",
+          "expr": "snow_late ? way_pool : 0"
+        },
+        {
+          "set": "it_vr",
+          "expr": "snow_late ? it_vr : min(it_vr + way_vr, 1)"
+        },
+        {
+          "set": "way_vr",
+          "expr": "snow_late ? way_vr : 0"
         },
         {
           "set": "feed",
@@ -48784,6 +49067,12 @@
           "tone": "ok"
         },
         {
+          "when": "game_day == elapsed and game_item != \"\"",
+          "text": "🎲 {game_a}{game_b != \"\" ? \" · \" + game_b : \"\"} — {game_item} 한 판",
+          "tab": "mail",
+          "tone": "ok"
+        },
+        {
           "when": "news != \"\"",
           "text": "📮 {news}",
           "tab": "market",
@@ -50441,8 +50730,8 @@
         "icon": "🛒",
         "view": "board",
         "actFirst": true,
-        "sub": "{sale_left > 0 ? \"🛍️ 3할 세일 — \" + (sale_left == 1 ? \"오늘까지\" : sale_left + \"일 남음\") + (way_say != \"\" ? \" · \" : \"\") : \"\"}{way_say != \"\" ? way_when + \" 도착: \" + way_say : (sale_left > 0 ? \"\" : \"통신판매 — 간식 · 용품 · 사료\")}",
-        "note": "통신판매. 아무 날이나 주문하면 다음 날 아침에 온다. 간식은 기분, 용품은 컨디션을 올린다. 좋아하는 것을 주면 더 오른다.",
+        "sub": "{sale_left > 0 ? \"🛍️ 3할 세일 — \" + (sale_left == 1 ? \"오늘까지\" : sale_left + \"일 남음\") + (way_say != \"\" ? \" · \" : \"\") : \"\"}{way_say != \"\" ? way_when + \" 도착: \" + way_say : (sale_left > 0 ? \"\" : \"통신판매 — 간식 · 용품 · 사료 · 오락\")}",
+        "note": "통신판매. 아무 날이나 주문하면 다음 날 아침에 온다. 간식은 기분, 용품은 컨디션을 올린다. 좋아하는 것을 주면 더 오른다. 오락용품은 휴게실에 둔다. 한 판에 참여자만 회복한다.",
         "slots": [
           {
             "var": "gift_who",
@@ -50849,6 +51138,110 @@
             "requires": "seq and it_kit + way_kit < 1",
             "requiresLabel": "이미 갖췄다",
             "note": "카메라 · 마이크 · 조명. 들이면 [방송] 앱이 열린다 — 저녁 방송과 홍보 담당{way_kit > 0 ? \" · \" + way_when + \" 도착\" : \"\"}"
+          },
+          {
+            "var": "way_cards",
+            "label": "트럼프",
+            "icon": "🃏",
+            "group": "🎲 휴게실 오락용품 — 일요일·쉬는 공휴일에 하루 한 판 (60%)",
+            "cost": "sale_left > 0 ? 21 : 30",
+            "max": 1,
+            "button": "사기",
+            "tally": "wk_gift",
+            "requires": "upg_lounge >= 0 and not (it_cards > 0) and way_cards == 0",
+            "requiresLabel": "",
+            "note": "{it_cards > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_cards > 0 ? way_when + \" 도착\" : (upg_lounge < 0 ? \"휴게실 0단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+          },
+          {
+            "var": "way_chess",
+            "label": "체스·오목 세트",
+            "icon": "♟️",
+            "group": "🎲 휴게실 오락용품 — 일요일·쉬는 공휴일에 하루 한 판 (60%)",
+            "cost": "sale_left > 0 ? 35 : 50",
+            "max": 1,
+            "button": "사기",
+            "tally": "wk_gift",
+            "requires": "upg_lounge >= 0 and not (it_chess > 0) and way_chess == 0",
+            "requiresLabel": "",
+            "note": "{it_chess > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_chess > 0 ? way_when + \" 도착\" : (upg_lounge < 0 ? \"휴게실 0단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+          },
+          {
+            "var": "way_board",
+            "label": "보드게임",
+            "icon": "🎲",
+            "group": "🎲 휴게실 오락용품 — 일요일·쉬는 공휴일에 하루 한 판 (60%)",
+            "cost": "sale_left > 0 ? 84 : 120",
+            "max": 1,
+            "button": "사기",
+            "tally": "wk_gift",
+            "requires": "upg_lounge >= 1 and not ((it_board > 0 or cast_goal > 1)) and way_board == 0",
+            "requiresLabel": "",
+            "note": "{(it_board > 0 or cast_goal > 1) ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_board > 0 ? way_when + \" 도착\" : (upg_lounge < 1 ? \"휴게실 1단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+          },
+          {
+            "var": "way_darts",
+            "label": "다트판",
+            "icon": "🎯",
+            "group": "🎲 휴게실 오락용품 — 일요일·쉬는 공휴일에 하루 한 판 (60%)",
+            "cost": "sale_left > 0 ? 105 : 150",
+            "max": 1,
+            "button": "사기",
+            "tally": "wk_gift",
+            "requires": "upg_lounge >= 1 and not (it_darts > 0) and way_darts == 0",
+            "requiresLabel": "",
+            "note": "{it_darts > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_darts > 0 ? way_when + \" 도착\" : (upg_lounge < 1 ? \"휴게실 1단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+          },
+          {
+            "var": "way_console",
+            "label": "2인용 게임기",
+            "icon": "🎮",
+            "group": "🎲 휴게실 오락용품 — 일요일·쉬는 공휴일에 하루 한 판 (60%)",
+            "cost": "sale_left > 0 ? 245 : 350",
+            "max": 1,
+            "button": "사기",
+            "tally": "wk_gift",
+            "requires": "upg_lounge >= 2 and not (it_console > 0) and way_console == 0",
+            "requiresLabel": "",
+            "note": "{it_console > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_console > 0 ? way_when + \" 도착\" : (upg_lounge < 2 ? \"휴게실 2단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+          },
+          {
+            "var": "way_karaoke",
+            "label": "노래방 기기",
+            "icon": "🎤",
+            "group": "🎲 휴게실 오락용품 — 일요일·쉬는 공휴일에 하루 한 판 (60%)",
+            "cost": "sale_left > 0 ? 350 : 500",
+            "max": 1,
+            "button": "사기",
+            "tally": "wk_gift",
+            "requires": "upg_lounge >= 2 and not (it_karaoke > 0) and way_karaoke == 0",
+            "requiresLabel": "",
+            "note": "{it_karaoke > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_karaoke > 0 ? way_when + \" 도착\" : (upg_lounge < 2 ? \"휴게실 2단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+          },
+          {
+            "var": "way_pool",
+            "label": "당구대",
+            "icon": "🎱",
+            "group": "🎲 휴게실 오락용품 — 일요일·쉬는 공휴일에 하루 한 판 (60%)",
+            "cost": "sale_left > 0 ? 560 : 800",
+            "max": 1,
+            "button": "사기",
+            "tally": "wk_gift",
+            "requires": "upg_lounge >= 3 and not (it_pool > 0) and way_pool == 0",
+            "requiresLabel": "",
+            "note": "{it_pool > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_pool > 0 ? way_when + \" 도착\" : (upg_lounge < 3 ? \"휴게실 3단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+          },
+          {
+            "var": "way_vr",
+            "label": "VR 헤드셋",
+            "icon": "🥽",
+            "group": "🎲 휴게실 오락용품 — 일요일·쉬는 공휴일에 하루 한 판 (60%)",
+            "cost": "sale_left > 0 ? 840 : 1200",
+            "max": 1,
+            "button": "사기",
+            "tally": "wk_gift",
+            "requires": "upg_lounge >= 3 and not (it_vr > 0) and way_vr == 0",
+            "requiresLabel": "",
+            "note": "{it_vr > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_vr > 0 ? way_when + \" 도착\" : (upg_lounge < 3 ? \"휴게실 3단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
           }
         ],
         "actions": [
@@ -50948,7 +51341,7 @@
             "var": "upg_lounge",
             "label": "휴게실",
             "icon": "🛋️",
-            "note": "대화한 날 기분 +1/+2/+3 더",
+            "note": "대화한 날 기분 +1/+2/+3 더 · [상점] 오락용품 두 종류씩 해금, 놀이 회복량 증가",
             "group": "생활",
             "inject": "[시설] 휴게실을 꾸몄다.",
             "max": 3,
@@ -56739,6 +57132,10 @@
       {
         "set": "vy_back",
         "expr": "false"
+      },
+      {
+        "set": "game_scene",
+        "expr": "0"
       }
     ],
     "randomEvents": {
@@ -69398,6 +69795,610 @@
         "notify": "밀브룩 이장이 협동조합을 거쳐 투자 제안서를 보내왔다 — 정제소가 이름이 나자 마을이 먼저 손을 내밀었다. 마을 구역에 돈을 대면 매주 몫이 돌아오고 새 장소가 생긴다고 한다. 받을지 말지와 얼마를 댈지는 매니저가 정한다."
       },
       {
+        "id": "game_draw",
+        "when": "begun and game_day != elapsed and ((weekday == \"일\" or holiday) and not fest and not away and vy_on == \"\" and not cast_on and date_on == \"\" and night_on == \"\") and game_list != \"\" and ((a_in and a_down == 0 and not a_tank and date_day != \"아즈키\") or (b_in and b_down == 0 and not b_tank and date_day != \"카나타\") or (c_in and c_down == 0 and not c_tank and date_day != \"아쿠아\") or (d_in and d_down == 0 and not d_tank and date_day != \"초텐쨩\") or (e_in and e_down == 0 and not e_tank and date_day != \"슈엔\") or (f_in and f_down == 0 and not f_tank and date_day != \"푸리나\") or (g_in and g_down == 0 and not g_tank and date_day != \"반디\") or (h_in and h_down == 0 and not h_tank and date_day != \"카멜리아\") or (i_in and i_down == 0 and not i_tank and date_day != \"노엘\") or (j_in and j_down == 0 and not j_tank and date_day != \"리아무\") or (k_in and k_down == 0 and not k_tank and date_day != \"모야모\") or (l_in and l_down == 0 and not l_tank and date_day != \"아로나\") or (m_in and m_down == 0 and not m_tank and date_day != \"치에\") or (n_in and n_down == 0 and not n_tank and date_day != \"카에데\") or (o_in and o_down == 0 and not o_tank and date_day != \"마린\") or (p_in and p_down == 0 and not p_tank and date_day != \"쿄우카\") or (q_in and q_down == 0 and not q_tank and date_day != \"모모카\") or (r_in and r_down == 0 and not r_tank and date_day != \"미카\") or (s_in and s_down == 0 and not s_tank and date_day != \"이리야\") or (t_in and t_down == 0 and not t_tank and date_day != \"헤스티아\"))",
+        "effects": [
+          {
+            "set": "game_day",
+            "expr": "elapsed"
+          },
+          {
+            "set": "game_item",
+            "expr": "\"\""
+          },
+          {
+            "set": "game_roll",
+            "expr": "rand(1, 100)"
+          }
+        ]
+      },
+      {
+        "id": "game_play",
+        "when": "game_roll > 0 and game_roll <= 60",
+        "effects": [
+          {
+            "set": "game_roll",
+            "expr": "0"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "rand(1, max(1, (it_cards > 0 ? 1 : 0) + (it_chess > 0 ? 1 : 0) + ((it_board > 0 or cast_goal > 1) ? 1 : 0) + (it_darts > 0 ? 1 : 0) + (it_console > 0 ? 1 : 0) + (it_karaoke > 0 ? 1 : 0) + (it_pool > 0 ? 1 : 0) + (it_vr > 0 ? 1 : 0)))"
+          },
+          {
+            "set": "game_item",
+            "expr": "\"\""
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - (it_cards > 0 ? 1 : 0)"
+          },
+          {
+            "set": "game_item",
+            "expr": "game_item == \"\" and kin_roll == 0 and it_cards > 0 ? \"트럼프\" : game_item"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - (it_chess > 0 ? 1 : 0)"
+          },
+          {
+            "set": "game_item",
+            "expr": "game_item == \"\" and kin_roll == 0 and it_chess > 0 ? \"체스·오목 세트\" : game_item"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((it_board > 0 or cast_goal > 1) ? 1 : 0)"
+          },
+          {
+            "set": "game_item",
+            "expr": "game_item == \"\" and kin_roll == 0 and (it_board > 0 or cast_goal > 1) ? \"보드게임\" : game_item"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - (it_darts > 0 ? 1 : 0)"
+          },
+          {
+            "set": "game_item",
+            "expr": "game_item == \"\" and kin_roll == 0 and it_darts > 0 ? \"다트판\" : game_item"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - (it_console > 0 ? 1 : 0)"
+          },
+          {
+            "set": "game_item",
+            "expr": "game_item == \"\" and kin_roll == 0 and it_console > 0 ? \"2인용 게임기\" : game_item"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - (it_karaoke > 0 ? 1 : 0)"
+          },
+          {
+            "set": "game_item",
+            "expr": "game_item == \"\" and kin_roll == 0 and it_karaoke > 0 ? \"노래방 기기\" : game_item"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - (it_pool > 0 ? 1 : 0)"
+          },
+          {
+            "set": "game_item",
+            "expr": "game_item == \"\" and kin_roll == 0 and it_pool > 0 ? \"당구대\" : game_item"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - (it_vr > 0 ? 1 : 0)"
+          },
+          {
+            "set": "game_item",
+            "expr": "game_item == \"\" and kin_roll == 0 and it_vr > 0 ? \"VR 헤드셋\" : game_item"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "rand(1, max(1, ((a_in and a_down == 0 and not a_tank and date_day != \"아즈키\") ? 1 : 0) + ((b_in and b_down == 0 and not b_tank and date_day != \"카나타\") ? 1 : 0) + ((c_in and c_down == 0 and not c_tank and date_day != \"아쿠아\") ? 1 : 0) + ((d_in and d_down == 0 and not d_tank and date_day != \"초텐쨩\") ? 1 : 0) + ((e_in and e_down == 0 and not e_tank and date_day != \"슈엔\") ? 1 : 0) + ((f_in and f_down == 0 and not f_tank and date_day != \"푸리나\") ? 1 : 0) + ((g_in and g_down == 0 and not g_tank and date_day != \"반디\") ? 1 : 0) + ((h_in and h_down == 0 and not h_tank and date_day != \"카멜리아\") ? 1 : 0) + ((i_in and i_down == 0 and not i_tank and date_day != \"노엘\") ? 1 : 0) + ((j_in and j_down == 0 and not j_tank and date_day != \"리아무\") ? 1 : 0) + ((k_in and k_down == 0 and not k_tank and date_day != \"모야모\") ? 1 : 0) + ((l_in and l_down == 0 and not l_tank and date_day != \"아로나\") ? 1 : 0) + ((m_in and m_down == 0 and not m_tank and date_day != \"치에\") ? 1 : 0) + ((n_in and n_down == 0 and not n_tank and date_day != \"카에데\") ? 1 : 0) + ((o_in and o_down == 0 and not o_tank and date_day != \"마린\") ? 1 : 0) + ((p_in and p_down == 0 and not p_tank and date_day != \"쿄우카\") ? 1 : 0) + ((q_in and q_down == 0 and not q_tank and date_day != \"모모카\") ? 1 : 0) + ((r_in and r_down == 0 and not r_tank and date_day != \"미카\") ? 1 : 0) + ((s_in and s_down == 0 and not s_tank and date_day != \"이리야\") ? 1 : 0) + ((t_in and t_down == 0 and not t_tank and date_day != \"헤스티아\") ? 1 : 0)))"
+          },
+          {
+            "set": "game_a",
+            "expr": "\"\""
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((a_in and a_down == 0 and not a_tank and date_day != \"아즈키\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (a_in and a_down == 0 and not a_tank and date_day != \"아즈키\") ? \"아즈키\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((b_in and b_down == 0 and not b_tank and date_day != \"카나타\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (b_in and b_down == 0 and not b_tank and date_day != \"카나타\") ? \"카나타\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((c_in and c_down == 0 and not c_tank and date_day != \"아쿠아\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (c_in and c_down == 0 and not c_tank and date_day != \"아쿠아\") ? \"아쿠아\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((d_in and d_down == 0 and not d_tank and date_day != \"초텐쨩\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (d_in and d_down == 0 and not d_tank and date_day != \"초텐쨩\") ? \"초텐쨩\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((e_in and e_down == 0 and not e_tank and date_day != \"슈엔\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (e_in and e_down == 0 and not e_tank and date_day != \"슈엔\") ? \"슈엔\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((f_in and f_down == 0 and not f_tank and date_day != \"푸리나\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (f_in and f_down == 0 and not f_tank and date_day != \"푸리나\") ? \"푸리나\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((g_in and g_down == 0 and not g_tank and date_day != \"반디\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (g_in and g_down == 0 and not g_tank and date_day != \"반디\") ? \"반디\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((h_in and h_down == 0 and not h_tank and date_day != \"카멜리아\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (h_in and h_down == 0 and not h_tank and date_day != \"카멜리아\") ? \"카멜리아\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((i_in and i_down == 0 and not i_tank and date_day != \"노엘\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (i_in and i_down == 0 and not i_tank and date_day != \"노엘\") ? \"노엘\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((j_in and j_down == 0 and not j_tank and date_day != \"리아무\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (j_in and j_down == 0 and not j_tank and date_day != \"리아무\") ? \"리아무\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((k_in and k_down == 0 and not k_tank and date_day != \"모야모\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (k_in and k_down == 0 and not k_tank and date_day != \"모야모\") ? \"모야모\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((l_in and l_down == 0 and not l_tank and date_day != \"아로나\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (l_in and l_down == 0 and not l_tank and date_day != \"아로나\") ? \"아로나\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((m_in and m_down == 0 and not m_tank and date_day != \"치에\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (m_in and m_down == 0 and not m_tank and date_day != \"치에\") ? \"치에\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((n_in and n_down == 0 and not n_tank and date_day != \"카에데\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (n_in and n_down == 0 and not n_tank and date_day != \"카에데\") ? \"카에데\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((o_in and o_down == 0 and not o_tank and date_day != \"마린\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (o_in and o_down == 0 and not o_tank and date_day != \"마린\") ? \"마린\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((p_in and p_down == 0 and not p_tank and date_day != \"쿄우카\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (p_in and p_down == 0 and not p_tank and date_day != \"쿄우카\") ? \"쿄우카\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((q_in and q_down == 0 and not q_tank and date_day != \"모모카\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (q_in and q_down == 0 and not q_tank and date_day != \"모모카\") ? \"모모카\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((r_in and r_down == 0 and not r_tank and date_day != \"미카\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (r_in and r_down == 0 and not r_tank and date_day != \"미카\") ? \"미카\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((s_in and s_down == 0 and not s_tank and date_day != \"이리야\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (s_in and s_down == 0 and not s_tank and date_day != \"이리야\") ? \"이리야\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((t_in and t_down == 0 and not t_tank and date_day != \"헤스티아\") ? 1 : 0)"
+          },
+          {
+            "set": "game_a",
+            "expr": "game_a == \"\" and kin_roll == 0 and (t_in and t_down == 0 and not t_tank and date_day != \"헤스티아\") ? \"헤스티아\" : game_a"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "rand(1, max(1, ((a_in and a_down == 0 and not a_tank and date_day != \"아즈키\") and game_a != \"아즈키\" ? 1 : 0) + ((b_in and b_down == 0 and not b_tank and date_day != \"카나타\") and game_a != \"카나타\" ? 1 : 0) + ((c_in and c_down == 0 and not c_tank and date_day != \"아쿠아\") and game_a != \"아쿠아\" ? 1 : 0) + ((d_in and d_down == 0 and not d_tank and date_day != \"초텐쨩\") and game_a != \"초텐쨩\" ? 1 : 0) + ((e_in and e_down == 0 and not e_tank and date_day != \"슈엔\") and game_a != \"슈엔\" ? 1 : 0) + ((f_in and f_down == 0 and not f_tank and date_day != \"푸리나\") and game_a != \"푸리나\" ? 1 : 0) + ((g_in and g_down == 0 and not g_tank and date_day != \"반디\") and game_a != \"반디\" ? 1 : 0) + ((h_in and h_down == 0 and not h_tank and date_day != \"카멜리아\") and game_a != \"카멜리아\" ? 1 : 0) + ((i_in and i_down == 0 and not i_tank and date_day != \"노엘\") and game_a != \"노엘\" ? 1 : 0) + ((j_in and j_down == 0 and not j_tank and date_day != \"리아무\") and game_a != \"리아무\" ? 1 : 0) + ((k_in and k_down == 0 and not k_tank and date_day != \"모야모\") and game_a != \"모야모\" ? 1 : 0) + ((l_in and l_down == 0 and not l_tank and date_day != \"아로나\") and game_a != \"아로나\" ? 1 : 0) + ((m_in and m_down == 0 and not m_tank and date_day != \"치에\") and game_a != \"치에\" ? 1 : 0) + ((n_in and n_down == 0 and not n_tank and date_day != \"카에데\") and game_a != \"카에데\" ? 1 : 0) + ((o_in and o_down == 0 and not o_tank and date_day != \"마린\") and game_a != \"마린\" ? 1 : 0) + ((p_in and p_down == 0 and not p_tank and date_day != \"쿄우카\") and game_a != \"쿄우카\" ? 1 : 0) + ((q_in and q_down == 0 and not q_tank and date_day != \"모모카\") and game_a != \"모모카\" ? 1 : 0) + ((r_in and r_down == 0 and not r_tank and date_day != \"미카\") and game_a != \"미카\" ? 1 : 0) + ((s_in and s_down == 0 and not s_tank and date_day != \"이리야\") and game_a != \"이리야\" ? 1 : 0) + ((t_in and t_down == 0 and not t_tank and date_day != \"헤스티아\") and game_a != \"헤스티아\" ? 1 : 0)))"
+          },
+          {
+            "set": "game_b",
+            "expr": "\"\""
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((a_in and a_down == 0 and not a_tank and date_day != \"아즈키\") and game_a != \"아즈키\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (a_in and a_down == 0 and not a_tank and date_day != \"아즈키\") and game_a != \"아즈키\" ? \"아즈키\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((b_in and b_down == 0 and not b_tank and date_day != \"카나타\") and game_a != \"카나타\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (b_in and b_down == 0 and not b_tank and date_day != \"카나타\") and game_a != \"카나타\" ? \"카나타\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((c_in and c_down == 0 and not c_tank and date_day != \"아쿠아\") and game_a != \"아쿠아\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (c_in and c_down == 0 and not c_tank and date_day != \"아쿠아\") and game_a != \"아쿠아\" ? \"아쿠아\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((d_in and d_down == 0 and not d_tank and date_day != \"초텐쨩\") and game_a != \"초텐쨩\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (d_in and d_down == 0 and not d_tank and date_day != \"초텐쨩\") and game_a != \"초텐쨩\" ? \"초텐쨩\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((e_in and e_down == 0 and not e_tank and date_day != \"슈엔\") and game_a != \"슈엔\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (e_in and e_down == 0 and not e_tank and date_day != \"슈엔\") and game_a != \"슈엔\" ? \"슈엔\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((f_in and f_down == 0 and not f_tank and date_day != \"푸리나\") and game_a != \"푸리나\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (f_in and f_down == 0 and not f_tank and date_day != \"푸리나\") and game_a != \"푸리나\" ? \"푸리나\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((g_in and g_down == 0 and not g_tank and date_day != \"반디\") and game_a != \"반디\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (g_in and g_down == 0 and not g_tank and date_day != \"반디\") and game_a != \"반디\" ? \"반디\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((h_in and h_down == 0 and not h_tank and date_day != \"카멜리아\") and game_a != \"카멜리아\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (h_in and h_down == 0 and not h_tank and date_day != \"카멜리아\") and game_a != \"카멜리아\" ? \"카멜리아\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((i_in and i_down == 0 and not i_tank and date_day != \"노엘\") and game_a != \"노엘\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (i_in and i_down == 0 and not i_tank and date_day != \"노엘\") and game_a != \"노엘\" ? \"노엘\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((j_in and j_down == 0 and not j_tank and date_day != \"리아무\") and game_a != \"리아무\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (j_in and j_down == 0 and not j_tank and date_day != \"리아무\") and game_a != \"리아무\" ? \"리아무\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((k_in and k_down == 0 and not k_tank and date_day != \"모야모\") and game_a != \"모야모\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (k_in and k_down == 0 and not k_tank and date_day != \"모야모\") and game_a != \"모야모\" ? \"모야모\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((l_in and l_down == 0 and not l_tank and date_day != \"아로나\") and game_a != \"아로나\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (l_in and l_down == 0 and not l_tank and date_day != \"아로나\") and game_a != \"아로나\" ? \"아로나\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((m_in and m_down == 0 and not m_tank and date_day != \"치에\") and game_a != \"치에\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (m_in and m_down == 0 and not m_tank and date_day != \"치에\") and game_a != \"치에\" ? \"치에\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((n_in and n_down == 0 and not n_tank and date_day != \"카에데\") and game_a != \"카에데\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (n_in and n_down == 0 and not n_tank and date_day != \"카에데\") and game_a != \"카에데\" ? \"카에데\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((o_in and o_down == 0 and not o_tank and date_day != \"마린\") and game_a != \"마린\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (o_in and o_down == 0 and not o_tank and date_day != \"마린\") and game_a != \"마린\" ? \"마린\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((p_in and p_down == 0 and not p_tank and date_day != \"쿄우카\") and game_a != \"쿄우카\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (p_in and p_down == 0 and not p_tank and date_day != \"쿄우카\") and game_a != \"쿄우카\" ? \"쿄우카\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((q_in and q_down == 0 and not q_tank and date_day != \"모모카\") and game_a != \"모모카\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (q_in and q_down == 0 and not q_tank and date_day != \"모모카\") and game_a != \"모모카\" ? \"모모카\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((r_in and r_down == 0 and not r_tank and date_day != \"미카\") and game_a != \"미카\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (r_in and r_down == 0 and not r_tank and date_day != \"미카\") and game_a != \"미카\" ? \"미카\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((s_in and s_down == 0 and not s_tank and date_day != \"이리야\") and game_a != \"이리야\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (s_in and s_down == 0 and not s_tank and date_day != \"이리야\") and game_a != \"이리야\" ? \"이리야\" : game_b"
+          },
+          {
+            "set": "kin_roll",
+            "expr": "kin_roll - ((t_in and t_down == 0 and not t_tank and date_day != \"헤스티아\") and game_a != \"헤스티아\" ? 1 : 0)"
+          },
+          {
+            "set": "game_b",
+            "expr": "game_b == \"\" and kin_roll == 0 and (t_in and t_down == 0 and not t_tank and date_day != \"헤스티아\") and game_a != \"헤스티아\" ? \"헤스티아\" : game_b"
+          },
+          {
+            "set": "game_scene",
+            "expr": "rand(1, 3)"
+          },
+          {
+            "set": "game_invite",
+            "expr": "game_b == \"\" or rand(1, 2) == 1"
+          },
+          {
+            "set": "a_cond",
+            "expr": "(game_a == \"아즈키\" or game_b == \"아즈키\") ? clamp(a_cond + game_cond, 0, 100) : a_cond"
+          },
+          {
+            "set": "b_cond",
+            "expr": "(game_a == \"카나타\" or game_b == \"카나타\") ? clamp(b_cond + game_cond, 0, 100) : b_cond"
+          },
+          {
+            "set": "c_cond",
+            "expr": "(game_a == \"아쿠아\" or game_b == \"아쿠아\") ? clamp(c_cond + game_cond, 0, 100) : c_cond"
+          },
+          {
+            "set": "d_cond",
+            "expr": "(game_a == \"초텐쨩\" or game_b == \"초텐쨩\") ? clamp(d_cond + game_cond, 0, 100) : d_cond"
+          },
+          {
+            "set": "e_cond",
+            "expr": "(game_a == \"슈엔\" or game_b == \"슈엔\") ? clamp(e_cond + game_cond, 0, 100) : e_cond"
+          },
+          {
+            "set": "f_cond",
+            "expr": "(game_a == \"푸리나\" or game_b == \"푸리나\") ? clamp(f_cond + game_cond, 0, 100) : f_cond"
+          },
+          {
+            "set": "g_cond",
+            "expr": "(game_a == \"반디\" or game_b == \"반디\") ? clamp(g_cond + game_cond, 0, 100) : g_cond"
+          },
+          {
+            "set": "h_cond",
+            "expr": "(game_a == \"카멜리아\" or game_b == \"카멜리아\") ? clamp(h_cond + game_cond, 0, 100) : h_cond"
+          },
+          {
+            "set": "i_cond",
+            "expr": "(game_a == \"노엘\" or game_b == \"노엘\") ? clamp(i_cond + game_cond, 0, 100) : i_cond"
+          },
+          {
+            "set": "j_cond",
+            "expr": "(game_a == \"리아무\" or game_b == \"리아무\") ? clamp(j_cond + game_cond, 0, 100) : j_cond"
+          },
+          {
+            "set": "k_cond",
+            "expr": "(game_a == \"모야모\" or game_b == \"모야모\") ? clamp(k_cond + game_cond, 0, 100) : k_cond"
+          },
+          {
+            "set": "l_cond",
+            "expr": "(game_a == \"아로나\" or game_b == \"아로나\") ? clamp(l_cond + game_cond, 0, 100) : l_cond"
+          },
+          {
+            "set": "m_cond",
+            "expr": "(game_a == \"치에\" or game_b == \"치에\") ? clamp(m_cond + game_cond, 0, 100) : m_cond"
+          },
+          {
+            "set": "n_cond",
+            "expr": "(game_a == \"카에데\" or game_b == \"카에데\") ? clamp(n_cond + game_cond, 0, 100) : n_cond"
+          },
+          {
+            "set": "o_cond",
+            "expr": "(game_a == \"마린\" or game_b == \"마린\") ? clamp(o_cond + game_cond, 0, 100) : o_cond"
+          },
+          {
+            "set": "p_cond",
+            "expr": "(game_a == \"쿄우카\" or game_b == \"쿄우카\") ? clamp(p_cond + game_cond, 0, 100) : p_cond"
+          },
+          {
+            "set": "q_cond",
+            "expr": "(game_a == \"모모카\" or game_b == \"모모카\") ? clamp(q_cond + game_cond, 0, 100) : q_cond"
+          },
+          {
+            "set": "r_cond",
+            "expr": "(game_a == \"미카\" or game_b == \"미카\") ? clamp(r_cond + game_cond, 0, 100) : r_cond"
+          },
+          {
+            "set": "s_cond",
+            "expr": "(game_a == \"이리야\" or game_b == \"이리야\") ? clamp(s_cond + game_cond, 0, 100) : s_cond"
+          },
+          {
+            "set": "t_cond",
+            "expr": "(game_a == \"헤스티아\" or game_b == \"헤스티아\") ? clamp(t_cond + game_cond, 0, 100) : t_cond"
+          },
+          {
+            "set": "a_mood",
+            "expr": "(game_a == \"아즈키\" or game_b == \"아즈키\") ? clamp(a_mood + game_mood, 0, 100) : a_mood"
+          },
+          {
+            "set": "b_mood",
+            "expr": "(game_a == \"카나타\" or game_b == \"카나타\") ? clamp(b_mood + game_mood, 0, 100) : b_mood"
+          },
+          {
+            "set": "c_mood",
+            "expr": "(game_a == \"아쿠아\" or game_b == \"아쿠아\") ? clamp(c_mood + game_mood, 0, 100) : c_mood"
+          },
+          {
+            "set": "d_mood",
+            "expr": "(game_a == \"초텐쨩\" or game_b == \"초텐쨩\") ? clamp(d_mood + game_mood, 0, 100) : d_mood"
+          },
+          {
+            "set": "e_mood",
+            "expr": "(game_a == \"슈엔\" or game_b == \"슈엔\") ? clamp(e_mood + game_mood, 0, 100) : e_mood"
+          },
+          {
+            "set": "f_mood",
+            "expr": "(game_a == \"푸리나\" or game_b == \"푸리나\") ? clamp(f_mood + game_mood, 0, 100) : f_mood"
+          },
+          {
+            "set": "g_mood",
+            "expr": "(game_a == \"반디\" or game_b == \"반디\") ? clamp(g_mood + game_mood, 0, 100) : g_mood"
+          },
+          {
+            "set": "h_mood",
+            "expr": "(game_a == \"카멜리아\" or game_b == \"카멜리아\") ? clamp(h_mood + game_mood, 0, 100) : h_mood"
+          },
+          {
+            "set": "i_mood",
+            "expr": "(game_a == \"노엘\" or game_b == \"노엘\") ? clamp(i_mood + game_mood, 0, 100) : i_mood"
+          },
+          {
+            "set": "j_mood",
+            "expr": "(game_a == \"리아무\" or game_b == \"리아무\") ? clamp(j_mood + game_mood, 0, 100) : j_mood"
+          },
+          {
+            "set": "k_mood",
+            "expr": "(game_a == \"모야모\" or game_b == \"모야모\") ? clamp(k_mood + game_mood, 0, 100) : k_mood"
+          },
+          {
+            "set": "l_mood",
+            "expr": "(game_a == \"아로나\" or game_b == \"아로나\") ? clamp(l_mood + game_mood, 0, 100) : l_mood"
+          },
+          {
+            "set": "m_mood",
+            "expr": "(game_a == \"치에\" or game_b == \"치에\") ? clamp(m_mood + game_mood, 0, 100) : m_mood"
+          },
+          {
+            "set": "n_mood",
+            "expr": "(game_a == \"카에데\" or game_b == \"카에데\") ? clamp(n_mood + game_mood, 0, 100) : n_mood"
+          },
+          {
+            "set": "o_mood",
+            "expr": "(game_a == \"마린\" or game_b == \"마린\") ? clamp(o_mood + game_mood, 0, 100) : o_mood"
+          },
+          {
+            "set": "p_mood",
+            "expr": "(game_a == \"쿄우카\" or game_b == \"쿄우카\") ? clamp(p_mood + game_mood, 0, 100) : p_mood"
+          },
+          {
+            "set": "q_mood",
+            "expr": "(game_a == \"모모카\" or game_b == \"모모카\") ? clamp(q_mood + game_mood, 0, 100) : q_mood"
+          },
+          {
+            "set": "r_mood",
+            "expr": "(game_a == \"미카\" or game_b == \"미카\") ? clamp(r_mood + game_mood, 0, 100) : r_mood"
+          },
+          {
+            "set": "s_mood",
+            "expr": "(game_a == \"이리야\" or game_b == \"이리야\") ? clamp(s_mood + game_mood, 0, 100) : s_mood"
+          },
+          {
+            "set": "t_mood",
+            "expr": "(game_a == \"헤스티아\" or game_b == \"헤스티아\") ? clamp(t_mood + game_mood, 0, 100) : t_mood"
+          }
+        ]
+      },
+      {
         "id": "debt_clear",
         "when": "debt <= 0",
         "once": true,
@@ -70014,6 +71015,11 @@
       "id": "voyage_back",
       "when": "vy_back",
       "text": "[돌아온 아침] 어젯밤 {vy_went}에서 밤배를 타고 돌아와, 잠든 사이에 정제소에 닿았다. 어제는 {vy_along} 다녀온 여행이었다.{vf_saw != \"\" ? \" 그곳에서는 축제가 열렸다 — 「\" + vf_saw + \"」.\" : \"\"}{vy_with != \"다 같이\" and vy_num < joined ? \" 남아 있던 식구들은 어땠는지 듣고 싶어 한다.\" : \"\"} 아침 장면은 숙소에서 시작한다."
+    },
+    {
+      "id": "game_play",
+      "when": "game_scene > 0 and game_day == elapsed and ((weekday == \"일\" or holiday) and not fest and not away and vy_on == \"\" and not cast_on and date_on == \"\" and night_on == \"\")",
+      "text": "[휴게실 놀이] {game_a}{game_b != \"\" ? \" · \" + game_b : \"\"} — {game_item}. {game_story} {game_invite ? \"매니저에게도 같이 놀자고 손짓한다. 응할지는 매니저에게 맡긴다.\" : \"둘이서 한 판 노는 모습이 보인다.\"} 승패와 반응은 성격에 맞게 그린다. 회복은 이미 반영됐다."
     }
   ],
   "statusUI": {
@@ -71315,7 +72321,7 @@
     ]
   },
   "promptState": {
-    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · {vy_on != \"\" ? \"밀브룩 \" : \"\"}날씨 {sky_name} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n{vy_on != \"\" ? \"\" : \"몸과 날씨: \" + sky_note}\n{wx_say != \"\" ? \"철과 큰 날씨: \" + wx_say : \"\"}\n{a_in ? \"아즈키: 오늘 \" + a_now + \" · 컨디션 \" + a_cond + \" · 기분 \" + a_mood + \" · 포만 \" + a_sat + \" · 매니저와는 \" + a_tie + \"(\" + a_int + \"/100) · 담당 숙련도 \" + a_skill + \" · 지난 하루 \" + a_say : \"\"}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 매니저와는 \" + b_tie + \"(\" + b_int + \"/100) · 담당 숙련도 \" + b_skill + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 매니저와는 \" + c_tie + \"(\" + c_int + \"/100) · 담당 숙련도 \" + c_skill + \" · 지난 하루 \" + c_say : \"\"}\n{d_in ? \"초텐쨩: 오늘 \" + d_now + \" · 컨디션 \" + d_cond + \" · 기분 \" + d_mood + \" · 포만 \" + d_sat + \" · 매니저와는 \" + d_tie + \"(\" + d_int + \"/100) · 담당 숙련도 \" + d_skill + \" · 지난 하루 \" + d_say : \"\"}\n{e_in ? \"슈엔: 오늘 \" + e_now + \" · 컨디션 \" + e_cond + \" · 기분 \" + e_mood + \" · 포만 \" + e_sat + \" · 매니저와는 \" + e_tie + \"(\" + e_int + \"/100) · 담당 숙련도 \" + e_skill + \" · 지난 하루 \" + e_say : \"\"}\n{f_in ? \"푸리나: 오늘 \" + f_now + \" · 컨디션 \" + f_cond + \" · 기분 \" + f_mood + \" · 포만 \" + f_sat + \" · 매니저와는 \" + f_tie + \"(\" + f_int + \"/100) · 담당 숙련도 \" + f_skill + \" · 지난 하루 \" + f_say : \"\"}\n{g_in ? \"반디: 오늘 \" + g_now + \" · 컨디션 \" + g_cond + \" · 기분 \" + g_mood + \" · 포만 \" + g_sat + \" · 매니저와는 \" + g_tie + \"(\" + g_int + \"/100) · 담당 숙련도 \" + g_skill + \" · 지난 하루 \" + g_say : \"\"}\n{h_in ? \"카멜리아: 오늘 \" + h_now + \" · 컨디션 \" + h_cond + \" · 기분 \" + h_mood + \" · 포만 \" + h_sat + \" · 매니저와는 \" + h_tie + \"(\" + h_int + \"/100) · 담당 숙련도 \" + h_skill + \" · 지난 하루 \" + h_say : \"\"}\n{i_in ? \"노엘: 오늘 \" + i_now + \" · 컨디션 \" + i_cond + \" · 기분 \" + i_mood + \" · 포만 \" + i_sat + \" · 매니저와는 \" + i_tie + \"(\" + i_int + \"/100) · 담당 숙련도 \" + i_skill + \" · 지난 하루 \" + i_say : \"\"}\n{j_in ? \"리아무: 오늘 \" + j_now + \" · 컨디션 \" + j_cond + \" · 기분 \" + j_mood + \" · 포만 \" + j_sat + \" · 매니저와는 \" + j_tie + \"(\" + j_int + \"/100) · 담당 숙련도 \" + j_skill + \" · 지난 하루 \" + j_say : \"\"}\n{k_in ? \"모야모: 오늘 \" + k_now + \" · 컨디션 \" + k_cond + \" · 기분 \" + k_mood + \" · 포만 \" + k_sat + \" · 매니저와는 \" + k_tie + \"(\" + k_int + \"/100) · 담당 숙련도 \" + k_skill + \" · 지난 하루 \" + k_say : \"\"}\n{l_in ? \"아로나: 오늘 \" + l_now + \" · 컨디션 \" + l_cond + \" · 기분 \" + l_mood + \" · 포만 \" + l_sat + \" · 매니저와는 \" + l_tie + \"(\" + l_int + \"/100) · 담당 숙련도 \" + l_skill + \" · 지난 하루 \" + l_say : \"\"}\n{m_in ? \"치에: 오늘 \" + m_now + \" · 컨디션 \" + m_cond + \" · 기분 \" + m_mood + \" · 포만 \" + m_sat + \" · 매니저와는 \" + m_tie + \"(\" + m_int + \"/100) · 담당 숙련도 \" + m_skill + \" · 지난 하루 \" + m_say : \"\"}\n{n_in ? \"카에데: 오늘 \" + n_now + \" · 컨디션 \" + n_cond + \" · 기분 \" + n_mood + \" · 포만 \" + n_sat + \" · 매니저와는 \" + n_tie + \"(\" + n_int + \"/100) · 담당 숙련도 \" + n_skill + \" · 지난 하루 \" + n_say : \"\"}\n{o_in ? \"마린: 오늘 \" + o_now + \" · 컨디션 \" + o_cond + \" · 기분 \" + o_mood + \" · 포만 \" + o_sat + \" · 매니저와는 \" + o_tie + \"(\" + o_int + \"/100) · 담당 숙련도 \" + o_skill + \" · 지난 하루 \" + o_say : \"\"}\n{p_in ? \"쿄우카: 오늘 \" + p_now + \" · 컨디션 \" + p_cond + \" · 기분 \" + p_mood + \" · 포만 \" + p_sat + \" · 매니저와는 \" + p_tie + \"(\" + p_int + \"/100) · 담당 숙련도 \" + p_skill + \" · 지난 하루 \" + p_say : \"\"}\n{q_in ? \"모모카: 오늘 \" + q_now + \" · 컨디션 \" + q_cond + \" · 기분 \" + q_mood + \" · 포만 \" + q_sat + \" · 매니저와는 \" + q_tie + \"(\" + q_int + \"/100) · 담당 숙련도 \" + q_skill + \" · 지난 하루 \" + q_say : \"\"}\n{r_in ? \"미카: 오늘 \" + r_now + \" · 컨디션 \" + r_cond + \" · 기분 \" + r_mood + \" · 포만 \" + r_sat + \" · 매니저와는 \" + r_tie + \"(\" + r_int + \"/100) · 담당 숙련도 \" + r_skill + \" · 지난 하루 \" + r_say : \"\"}\n{s_in ? \"이리야: 오늘 \" + s_now + \" · 컨디션 \" + s_cond + \" · 기분 \" + s_mood + \" · 포만 \" + s_sat + \" · 매니저와는 \" + s_tie + \"(\" + s_int + \"/100) · 담당 숙련도 \" + s_skill + \" · 지난 하루 \" + s_say : \"\"}\n{t_in ? \"헤스티아: 오늘 \" + t_now + \" · 컨디션 \" + t_cond + \" · 기분 \" + t_mood + \" · 포만 \" + t_sat + \" · 매니저와는 \" + t_tie + \"(\" + t_int + \"/100) · 담당 숙련도 \" + t_skill + \" · 지난 하루 \" + t_say : \"\"}\n창고(팔 것): 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg{craft_say != \"\" ? \" / 가공품: \" + craft_say : \"\"}{craft_out != \"\" ? \" / 오늘 아침 가공실에서 나온 것: \" + craft_out : \"\"} / 먹을 것: 사료 {feed}포대 · 콩 {bean} 사탕무 {beet} 채소 {veg} 계란 {egg} 고기 {meat}{parcel != \"\" ? \" / 오늘 아침 온 택배: \" + parcel : \"\"}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 밭 {plots_open}구획 · 목장 {ranch_name}{upg_craft > 0 ? \" · 가공실 \" + craft_now : \"\"} · 배양조 {grow_label}\n{works_say != \"\" ? \"손본 시설(숫자는 단계 — 클수록 새것이다): \" + works_say + \". 여기 없는 시설은 물려받은 낡은 그대로다\" : \"\"}\n장부: 소지금 {credits}cr{credits < 0 ? \"(마이너스 — 강제 징수로 모자란 돈, 팔아서 메우기 전에는 아무것도 못 산다)\" : \"\"} · 빚 {debt_say}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? \" · 공과금 고지서 \" + owed + \"cr\" : \"\"} · 연체 {late}회{arrear > 0 ? \" · 밀린 이자 \" + arrear + \"cr(독촉장이 와 있다 — 일요일 밤을 넘기면 강제 징수)\" : \"\"}{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: {price_when} {market}{wx_price}{rumor_say} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n{day_say != \"\" or day_soon != \"\" or fair_say != \"\" ? \"달력: \" + (day_say != \"\" ? \"오늘 \" + day_say : \"\") + (fair_say != \"\" ? \" · 품평회 \" + fair_say : \"\") + (day_say != \"\" and day_soon != \"\" ? \" / \" : \"\") + (day_soon != \"\" ? \"이레 안 \" + day_soon : \"\") : \"\"}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{town_say != \"\" ? \"요즘: \" + town_say : \"\"}\n{news != \"\" ? \"소식: \" + news : \"\"}\n{subs > 0 or promo_who != \"\" ? \"정제소 방송: 구독자 \" + subs + \"명\" + (cast_new > 0 ? \"(어제 +\" + cast_new + \")\" : \"\") + (promo_who != \"\" ? \" · 홍보 담당 \" + promo_who + \" — 낮에는 정제소를 알리는 짧은 영상을 찍고 저녁이면 휴게실에서 방송을 켠다\" : \"\") : \"\"}\n{free_who != \"\" ? \"오늘 \" + free_who + \"의 자유 방송 — \" + (free_show == \"ASMR\" ? \"밤 10시에 \" : \"저녁 7시에 \") + free_show + \" 방송. 매니저가 시킨 것이 아니라 스스로 켜기로 했다\" : \"\"}\n{cast_got > 0 ? \"지난밤 정산: 방송 후원 \" + cast_got + \"cr이 들어왔다\" : \"\"}\n{cast_goal > 0 ? \"휴게실에 시청자들이 보내 준 것: \" + cast_items : \"\"}\n{seq and not un_cast ? \"방송: 정제소에 방송 장비가 아직 없다 — 방송을 켜거나 구독자 이야기를 꺼내지 않는다\" : \"\"}\n{seq and not un_town ? \"밀브룩 투자: 아직 제안이 없다 — 마을은 정제소를 낯선 새 주인으로 본다. 매니저가 마을에 돈을 대는 이야기는 꺼내지 않는다\" : \"\"}\n{pl_on ? \"행성 시장(점유율): \" + (pl_veldra ? \"벨드라 전역 \" + (floor((sh_veldra) / 2) + ((sh_veldra) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_veldra == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_ring ? \" · 고리 정거장 \" + (floor((sh_ring) / 2) + ((sh_ring) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_ring == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_torva ? \" · 토르바 광산 위성 \" + (floor((sh_torva) / 2) + ((sh_torva) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_torva == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_linea ? \" · 휴양 행성 리네아 \" + (floor((sh_linea) / 2) + ((sh_linea) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_linea == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_core ? \" · 코어 월드 \" + (floor((sh_core) / 2) + ((sh_core) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_core == 0 ? \"(지점 없음)\" : \"\") : \"\") + \" · 힘 싣는 곳 \" + pl_focus : \"\"}\n{vf_go != \"\" and vy_on == \"\" ? (vf_go == \"벨드라 전역\" ? \"먼 곳의 축제: 벨드라 전역에서 바람개비 들판제 — 6월 14일까지\" : (vf_go == \"고리 정거장\" ? \"먼 곳의 축제: 고리 정거장에서 고리 건너기 — 7월 19일까지\" : (vf_go == \"토르바 광산 위성\" ? \"먼 곳의 축제: 토르바 광산 위성에서 첫 쇳물 축제 — 2월 28일까지\" : (vf_go == \"휴양 행성 리네아\" ? \"먼 곳의 축제: 휴양 행성 리네아에서 등불 밀물 — 8월 31일까지\" : (vf_go == \"코어 월드\" ? \"먼 곳의 축제: 코어 월드에서 만물 박람회 — 12월 7일까지\" : \"\"))))) + (vf_seen ? \" · 올해는 다녀왔다\" : \"\") : \"\"}",
+    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · {vy_on != \"\" ? \"밀브룩 \" : \"\"}날씨 {sky_name} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n{vy_on != \"\" ? \"\" : \"몸과 날씨: \" + sky_note}\n{wx_say != \"\" ? \"철과 큰 날씨: \" + wx_say : \"\"}\n{a_in ? \"아즈키: 오늘 \" + a_now + \" · 컨디션 \" + a_cond + \" · 기분 \" + a_mood + \" · 포만 \" + a_sat + \" · 매니저와는 \" + a_tie + \"(\" + a_int + \"/100) · 담당 숙련도 \" + a_skill + \" · 지난 하루 \" + a_say : \"\"}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 매니저와는 \" + b_tie + \"(\" + b_int + \"/100) · 담당 숙련도 \" + b_skill + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 매니저와는 \" + c_tie + \"(\" + c_int + \"/100) · 담당 숙련도 \" + c_skill + \" · 지난 하루 \" + c_say : \"\"}\n{d_in ? \"초텐쨩: 오늘 \" + d_now + \" · 컨디션 \" + d_cond + \" · 기분 \" + d_mood + \" · 포만 \" + d_sat + \" · 매니저와는 \" + d_tie + \"(\" + d_int + \"/100) · 담당 숙련도 \" + d_skill + \" · 지난 하루 \" + d_say : \"\"}\n{e_in ? \"슈엔: 오늘 \" + e_now + \" · 컨디션 \" + e_cond + \" · 기분 \" + e_mood + \" · 포만 \" + e_sat + \" · 매니저와는 \" + e_tie + \"(\" + e_int + \"/100) · 담당 숙련도 \" + e_skill + \" · 지난 하루 \" + e_say : \"\"}\n{f_in ? \"푸리나: 오늘 \" + f_now + \" · 컨디션 \" + f_cond + \" · 기분 \" + f_mood + \" · 포만 \" + f_sat + \" · 매니저와는 \" + f_tie + \"(\" + f_int + \"/100) · 담당 숙련도 \" + f_skill + \" · 지난 하루 \" + f_say : \"\"}\n{g_in ? \"반디: 오늘 \" + g_now + \" · 컨디션 \" + g_cond + \" · 기분 \" + g_mood + \" · 포만 \" + g_sat + \" · 매니저와는 \" + g_tie + \"(\" + g_int + \"/100) · 담당 숙련도 \" + g_skill + \" · 지난 하루 \" + g_say : \"\"}\n{h_in ? \"카멜리아: 오늘 \" + h_now + \" · 컨디션 \" + h_cond + \" · 기분 \" + h_mood + \" · 포만 \" + h_sat + \" · 매니저와는 \" + h_tie + \"(\" + h_int + \"/100) · 담당 숙련도 \" + h_skill + \" · 지난 하루 \" + h_say : \"\"}\n{i_in ? \"노엘: 오늘 \" + i_now + \" · 컨디션 \" + i_cond + \" · 기분 \" + i_mood + \" · 포만 \" + i_sat + \" · 매니저와는 \" + i_tie + \"(\" + i_int + \"/100) · 담당 숙련도 \" + i_skill + \" · 지난 하루 \" + i_say : \"\"}\n{j_in ? \"리아무: 오늘 \" + j_now + \" · 컨디션 \" + j_cond + \" · 기분 \" + j_mood + \" · 포만 \" + j_sat + \" · 매니저와는 \" + j_tie + \"(\" + j_int + \"/100) · 담당 숙련도 \" + j_skill + \" · 지난 하루 \" + j_say : \"\"}\n{k_in ? \"모야모: 오늘 \" + k_now + \" · 컨디션 \" + k_cond + \" · 기분 \" + k_mood + \" · 포만 \" + k_sat + \" · 매니저와는 \" + k_tie + \"(\" + k_int + \"/100) · 담당 숙련도 \" + k_skill + \" · 지난 하루 \" + k_say : \"\"}\n{l_in ? \"아로나: 오늘 \" + l_now + \" · 컨디션 \" + l_cond + \" · 기분 \" + l_mood + \" · 포만 \" + l_sat + \" · 매니저와는 \" + l_tie + \"(\" + l_int + \"/100) · 담당 숙련도 \" + l_skill + \" · 지난 하루 \" + l_say : \"\"}\n{m_in ? \"치에: 오늘 \" + m_now + \" · 컨디션 \" + m_cond + \" · 기분 \" + m_mood + \" · 포만 \" + m_sat + \" · 매니저와는 \" + m_tie + \"(\" + m_int + \"/100) · 담당 숙련도 \" + m_skill + \" · 지난 하루 \" + m_say : \"\"}\n{n_in ? \"카에데: 오늘 \" + n_now + \" · 컨디션 \" + n_cond + \" · 기분 \" + n_mood + \" · 포만 \" + n_sat + \" · 매니저와는 \" + n_tie + \"(\" + n_int + \"/100) · 담당 숙련도 \" + n_skill + \" · 지난 하루 \" + n_say : \"\"}\n{o_in ? \"마린: 오늘 \" + o_now + \" · 컨디션 \" + o_cond + \" · 기분 \" + o_mood + \" · 포만 \" + o_sat + \" · 매니저와는 \" + o_tie + \"(\" + o_int + \"/100) · 담당 숙련도 \" + o_skill + \" · 지난 하루 \" + o_say : \"\"}\n{p_in ? \"쿄우카: 오늘 \" + p_now + \" · 컨디션 \" + p_cond + \" · 기분 \" + p_mood + \" · 포만 \" + p_sat + \" · 매니저와는 \" + p_tie + \"(\" + p_int + \"/100) · 담당 숙련도 \" + p_skill + \" · 지난 하루 \" + p_say : \"\"}\n{q_in ? \"모모카: 오늘 \" + q_now + \" · 컨디션 \" + q_cond + \" · 기분 \" + q_mood + \" · 포만 \" + q_sat + \" · 매니저와는 \" + q_tie + \"(\" + q_int + \"/100) · 담당 숙련도 \" + q_skill + \" · 지난 하루 \" + q_say : \"\"}\n{r_in ? \"미카: 오늘 \" + r_now + \" · 컨디션 \" + r_cond + \" · 기분 \" + r_mood + \" · 포만 \" + r_sat + \" · 매니저와는 \" + r_tie + \"(\" + r_int + \"/100) · 담당 숙련도 \" + r_skill + \" · 지난 하루 \" + r_say : \"\"}\n{s_in ? \"이리야: 오늘 \" + s_now + \" · 컨디션 \" + s_cond + \" · 기분 \" + s_mood + \" · 포만 \" + s_sat + \" · 매니저와는 \" + s_tie + \"(\" + s_int + \"/100) · 담당 숙련도 \" + s_skill + \" · 지난 하루 \" + s_say : \"\"}\n{t_in ? \"헤스티아: 오늘 \" + t_now + \" · 컨디션 \" + t_cond + \" · 기분 \" + t_mood + \" · 포만 \" + t_sat + \" · 매니저와는 \" + t_tie + \"(\" + t_int + \"/100) · 담당 숙련도 \" + t_skill + \" · 지난 하루 \" + t_say : \"\"}\n창고(팔 것): 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg{craft_say != \"\" ? \" / 가공품: \" + craft_say : \"\"}{craft_out != \"\" ? \" / 오늘 아침 가공실에서 나온 것: \" + craft_out : \"\"} / 먹을 것: 사료 {feed}포대 · 콩 {bean} 사탕무 {beet} 채소 {veg} 계란 {egg} 고기 {meat}{parcel != \"\" ? \" / 오늘 아침 온 택배: \" + parcel : \"\"}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 밭 {plots_open}구획 · 목장 {ranch_name}{upg_craft > 0 ? \" · 가공실 \" + craft_now : \"\"} · 배양조 {grow_label}\n{works_say != \"\" ? \"손본 시설(숫자는 단계 — 클수록 새것이다): \" + works_say + \". 여기 없는 시설은 물려받은 낡은 그대로다\" : \"\"}\n장부: 소지금 {credits}cr{credits < 0 ? \"(마이너스 — 강제 징수로 모자란 돈, 팔아서 메우기 전에는 아무것도 못 산다)\" : \"\"} · 빚 {debt_say}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? \" · 공과금 고지서 \" + owed + \"cr\" : \"\"} · 연체 {late}회{arrear > 0 ? \" · 밀린 이자 \" + arrear + \"cr(독촉장이 와 있다 — 일요일 밤을 넘기면 강제 징수)\" : \"\"}{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: {price_when} {market}{wx_price}{rumor_say} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n{day_say != \"\" or day_soon != \"\" or fair_say != \"\" ? \"달력: \" + (day_say != \"\" ? \"오늘 \" + day_say : \"\") + (fair_say != \"\" ? \" · 품평회 \" + fair_say : \"\") + (day_say != \"\" and day_soon != \"\" ? \" / \" : \"\") + (day_soon != \"\" ? \"이레 안 \" + day_soon : \"\") : \"\"}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{town_say != \"\" ? \"요즘: \" + town_say : \"\"}\n{news != \"\" ? \"소식: \" + news : \"\"}\n{subs > 0 or promo_who != \"\" ? \"정제소 방송: 구독자 \" + subs + \"명\" + (cast_new > 0 ? \"(어제 +\" + cast_new + \")\" : \"\") + (promo_who != \"\" ? \" · 홍보 담당 \" + promo_who + \" — 낮에는 정제소를 알리는 짧은 영상을 찍고 저녁이면 휴게실에서 방송을 켠다\" : \"\") : \"\"}\n{free_who != \"\" ? \"오늘 \" + free_who + \"의 자유 방송 — \" + (free_show == \"ASMR\" ? \"밤 10시에 \" : \"저녁 7시에 \") + free_show + \" 방송. 매니저가 시킨 것이 아니라 스스로 켜기로 했다\" : \"\"}\n{cast_got > 0 ? \"지난밤 정산: 방송 후원 \" + cast_got + \"cr이 들어왔다\" : \"\"}\n{cast_goal > 0 ? \"휴게실에 시청자들이 보내 준 것: \" + cast_items : \"\"}\n{game_list != \"\" ? \"휴게실 오락용품: \" + game_list : \"\"}\n{seq and not un_cast ? \"방송: 정제소에 방송 장비가 아직 없다 — 방송을 켜거나 구독자 이야기를 꺼내지 않는다\" : \"\"}\n{seq and not un_town ? \"밀브룩 투자: 아직 제안이 없다 — 마을은 정제소를 낯선 새 주인으로 본다. 매니저가 마을에 돈을 대는 이야기는 꺼내지 않는다\" : \"\"}\n{pl_on ? \"행성 시장(점유율): \" + (pl_veldra ? \"벨드라 전역 \" + (floor((sh_veldra) / 2) + ((sh_veldra) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_veldra == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_ring ? \" · 고리 정거장 \" + (floor((sh_ring) / 2) + ((sh_ring) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_ring == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_torva ? \" · 토르바 광산 위성 \" + (floor((sh_torva) / 2) + ((sh_torva) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_torva == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_linea ? \" · 휴양 행성 리네아 \" + (floor((sh_linea) / 2) + ((sh_linea) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_linea == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_core ? \" · 코어 월드 \" + (floor((sh_core) / 2) + ((sh_core) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_core == 0 ? \"(지점 없음)\" : \"\") : \"\") + \" · 힘 싣는 곳 \" + pl_focus : \"\"}\n{vf_go != \"\" and vy_on == \"\" ? (vf_go == \"벨드라 전역\" ? \"먼 곳의 축제: 벨드라 전역에서 바람개비 들판제 — 6월 14일까지\" : (vf_go == \"고리 정거장\" ? \"먼 곳의 축제: 고리 정거장에서 고리 건너기 — 7월 19일까지\" : (vf_go == \"토르바 광산 위성\" ? \"먼 곳의 축제: 토르바 광산 위성에서 첫 쇳물 축제 — 2월 28일까지\" : (vf_go == \"휴양 행성 리네아\" ? \"먼 곳의 축제: 휴양 행성 리네아에서 등불 밀물 — 8월 31일까지\" : (vf_go == \"코어 월드\" ? \"먼 곳의 축제: 코어 월드에서 만물 박람회 — 12월 7일까지\" : \"\"))))) + (vf_seen ? \" · 올해는 다녀왔다\" : \"\") : \"\"}",
     "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 신파는 뺀다. 가까운 사이는 [사이]에 적힌 만큼만, 과장 없이.\n[인수] 정제소는 매니저의 먼 친척의 유산이다. 앞순위 상속인들이 빚 때문에 모두 포기해 매니저에게까지 왔고, 매니저는 받기로 하고 도시를 떠나 2187년 4월 1일에 왔다. 왜 받았는지와 도시에서의 일은 유저가 말하기 전에는 지어내지 마라.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[물가] 1cr은 요즘 돈 1,000원쯤이다 — 커피 4 · 식당 한 끼 10 · 잘 차린 저녁 25 · 꽃 한 다발 20 · 온천 12 · 놀이공원 하루 35 · 여관 하룻밤 70 · 작업복 45 · 일꾼 하루 품 90 · 마을 사람 한 달 벌이 2,500 · 중고 트럭 4,000cr. 나들이에서 쓴 잔돈은 말로만 하고 장부의 돈은 그대로 둔다.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[메신저] 정제소 식구와 거래처는 낡은 벽 단말의 메신저로도 연락한다 — 오간 톡은 [메신저]에 적힌 것만 사실이다.\n[달력] 오늘이 무슨 날인지와 이레 안의 일은 현황의 달력 줄에 있는 것만 사실이다. 다가오는 명절과 생일, 약속은 자연스럽게 말에 섞되 날짜를 지어내지 마라.\n[마을] 밀브룩에서 갈 수 있는 곳은 현황에 적힌 곳뿐이다 — 거기 없는 시설은 아직 생기지 않았다. 쉬는 날 나들이는 현황대로 다녀온 것으로 친다.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
   },
   "updater": {

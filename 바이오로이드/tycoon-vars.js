@@ -2982,6 +2982,62 @@ console.log('━━ 🎬 VN 무대 ━━');
   });
 }
 
+console.log('━━ 🎲 휴게실 오락 ━━');
+{
+  const P = SC.require('party'), TIME = SC.require('time');
+  const at = (sch, m, d, vars = {}) => fresh(sch, { time_epoch: TIME.epochFrom({ y: 2187, m, d, h: 10, mi: 0 }), order_good: '우유', order_left: 45, order_weeks: 2, a_cond: 50, a_mood: 50, ...vars });
+  const day = (vars) => at(D, 4, 8, vars), D = JSON.parse(J(TWO));
+  delete D.rules.randomEvents;
+  const roll = (sch, st, r = 0) => engine.outputPhase(sch, st, {}, {}, { rng: () => r }).state;
+  const say = (st) => String(engine.sendPhase(D, st, { rng: () => 0 }).promptBlock);
+  check('휴게실 오락 — 상점 8종의 단계·가격·장부·배송과 중복 구매 방지', () => {
+    const wrong = [], names = ['cards', 'chess', 'board', 'darts', 'console', 'karaoke', 'pool', 'vr'];
+    for (const [i, id] of names.entries()) {
+      const lv = Math.floor(i / 2), cost = [30, 50, 120, 150, 350, 500, 800, 1200][i], way = 'way_' + id, it = 'it_' + id;
+      const st = fresh(D, { credits: 2000, upg_lounge: lv }), buy = (s) => P.applyUpgrade(D, s, way), r = buy(st);
+      if (!r.ok || (lv && buy(withVars(st, { upg_lounge: lv - 1 })).ok) || buy(withVars(st, { credits: cost - 1 })).ok) { wrong.push(id); continue; }
+      const paid = withVars(st, r.changes), next = turn(D, paid, { arm: ['sleep'] }).state;
+      if (paid.vars.wk_gift !== cost || paid.vars.credits !== 2000 - cost || paid.vars[it] || buy(paid).ok || next.vars[way] || next.vars[it] !== 1 || buy(next).ok) wrong.push(id);
+    }
+    const shop = screen(D, day({ it_cards: 1 }), 'mail');
+    return [!wrong.length && shop.includes('트럼프') && shop.includes('보유') && shop.includes('60%') && !/[{}]/.test(shop), J(wrong)];
+  });
+  check('휴게실 오락 — 일요일·쉬는 공휴일, 60과 61의 경계, 성공·실패 모두 하루 한 번', () => {
+    const v = { it_cards: 1 }, hit = roll(D, day(v), 0.599), miss = roll(D, day(v), 0.60);
+    const no = [day(), day({ way_cards: 1 }), fresh(D, v), at(D, 5, 1, { ...v, over: true }), day({ ...v, a_down: 1 }), day({ ...v, grow_who: '아즈키', grow_left: 3 }), day({ ...v, location: '언덕 전망대' }), day({ ...v, cast_on: true })];
+    const n = [hit, roll(D, hit), miss, roll(D, miss), roll(D, at(D, 5, 1, v))].map((s) => s.vars.a_mood);
+    const bad = no.map((st) => roll(D, st).vars.game_item);
+    return [J(n) === J([54, 54, 50, 50, 54]) && bad.every((x) => x === '') && say(hit).includes('[휴게실 놀이]') && say(hit).includes('매니저') && !say(roll(D, hit)).includes('[휴게실 놀이]'), J([n, bad])];
+  });
+  check('휴게실 오락 — 단계별 회복, 두 사람만, 100 상한, 후원 보드게임도 한 종류', () => {
+    const rows = [0, 1, 2, 3].map((lv) => {
+      const st = day({ upg_lounge: lv, b_in: true, b_cond: 99, b_mood: 99, it_cards: 1, it_chess: 1 });
+      const s = roll(D, st), v = s.vars;
+      return [v.a_cond, v.a_mood, v.b_cond, v.b_mood, v.game_a !== v.game_b && !!v.game_b];
+    });
+    const gift = day({ cast_goal: 2 }), g = roll(D, gift);
+    const many = at(S, 4, 8, { it_cards: 1, ...Object.fromEntries(READY.flatMap((p) => [[p.id + '_in', true], [p.id + '_mood', 50]])) });
+    const team = roll(S, many, 0.35), changed = READY.filter((p) => team.vars[p.id + '_mood'] !== 50).map((p) => p.name);
+    return [J(rows) === J([[52,54,100,100,true], [52,55,100,100,true], [53,55,100,100,true], [53,56,100,100,true]]) &&
+      g.vars.game_item === '보드게임' && !P.applyUpgrade(D, withVars(gift, { upg_lounge: 1 }), 'way_board').ok && changed.length === 2 && changed.every((x) => [team.vars.game_a, team.vars.game_b].includes(x)), J([rows, g.vars.game_item, changed])];
+  });
+  check('휴게실 오락 — 여덟 물건의 24개 장면, 다음 날로 초대가 넘어가지 않고 다음 주에는 다시 뽑는다', () => {
+    const q = { ...D, rules: { events: D.rules.events.filter((e) => e.id.startsWith('game_')), onTurn: D.rules.onTurn } };
+    const lines = new Set(), wrong = [], all = Object.fromEntries(T.games.items.map((x) => ['it_' + x.v, 1]));
+    for (const [i, x] of T.games.items.entries()) for (let j = 0; j < 3; j++) {
+      // 발동 → 물건 → 첫 사람 → 둘째 사람 → 장면
+      const dice = [0, (i + 0.5) / T.games.items.length, 0, 0, (j + 0.5) / 3];
+      const st = engine.outputPhase(q, day({ ...all, upg_lounge: 3 }), {}, {}, { rng: () => dice.shift() ?? 0 }).state;
+      const story = look(q, st, 'game_story'), prompt = say(st);
+      lines.add(story);
+      if (st.vars.game_item !== x.name || !story || !prompt.includes(story) || st.vars.a_mood !== 56) wrong.push([x.name, j]);
+    }
+    const s = roll(D, day({ it_cards: 1 })), morning = turn(D, s, { arm: ['sleep'] }).send;
+    const next = roll(D, withVars(s, { time_epoch: s.vars.time_epoch + 7 * 1440 }));
+    return [!wrong.length && lines.size === 24 && !String(morning.promptBlock).includes('[휴게실 놀이]') && next.vars.a_mood === 58, J([wrong, lines.size, next.vars.a_mood])];
+  });
+}
+
 /** 따로 돌린 시험을 모으고, ❗가 하나도 없을 때만 저장한다 */
 async function finish() {
   if (PART != null) return;

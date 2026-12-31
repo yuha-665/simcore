@@ -470,24 +470,42 @@ function balanceHtml(text) {
   return out + fence + (open.length ? '\n\n' + open.reverse().map((t) => `</${t}>`).join('') : '');
 }
 
-// 도착 인용을 앞에서부터 한 번씩 찾는다. 저장된 원문은 건드리지 않고 그릴 때만 줄 앞에 컷을 놓는다.
-// 직접 쓴 무대 지시가 있거나 편집으로 경로가 끊어졌으면 일부만 그리다 중간 장소에 멈추지 않는다.
+// 저장된 인용은 차례대로 한 번씩만 쓴다. 한 줄에 도착지가 여럿이면 그릴 글에서만 줄을 나눈다.
+// 그림 · 퇴장 · 클릭 읽기가 모두 이 글의 같은 위치를 쓴다. 직접 넣은 무대 지시가 우선이다.
 function moveLines(text, moves) {
   if (!Array.isArray(moves) || !moves.length || moves.length > 8 || /⟦(?:무대|stage)[ \t]*[:：]/i.test(text)) return null;
-  const lines = new Map();
-  let cursor = 0;
+  const lines = new Map(), parts = [];
+  let cursor = 0, last = 0;
   for (const row of moves) {
     if (typeof row?.anchor !== 'string' || !row.anchor.trim() || typeof row.place !== 'string') return null;
-    const offset = findAnchor(text.slice(cursor), row.anchor);
-    if (offset < 0) return null;
-    const pos = cursor + offset, start = text.lastIndexOf('\n', pos - 1) + 1;
-    // findAnchor의 앞 12자 추측만으로는 다른 장면을 열지 않는다.
-    if (!text.slice(pos).replace(/\s+/g, ' ').startsWith(row.anchor.replace(/\s+/g, ' '))) return null;
-    lines.set(start, row.place);
-    const end = text.indexOf('\n', pos);
-    cursor = end < 0 ? text.length : end + 1;
+    // 공백 차이만 허용하고, 이전 인용의 끝에서 검색을 재개한다. 앞부분만 맞거나 겹치는 인용은 쓰지 않는다.
+    const re = new RegExp(escRe(row.anchor.trim()).replace(/\s+/g, '\\s+'), 'g');
+    re.lastIndex = cursor;
+    const hit = re.exec(text);
+    if (!hit) return null;
+    const pos = hit.index, start = text.lastIndexOf('\n', pos - 1) + 1;
+    const before = text.slice(start, pos);
+    if (/<[^<>]*$/.test(before)) return null;   // 태그 속성은 본문이 아니다
+    // 직전 문장은 이전 배경에 남긴다. 한 문장에서 또 이동하면 다음 도착 구절 앞을 쓴다.
+    let cut = start;
+    for (const m of before.matchAll(/[.!?…。！？]["'”’」』)）]*[ \t]+/g)) cut = start + m.index + m[0].length;
+    if (cut < cursor) cut = pos;
+    if (cut > start) {
+      const prefix = text.slice(start, cut);
+      // 그림 태그는 통째로 남긴다. 서식이나 코드 안에 블록을 끼워 넣지 않는다.
+      const plain = prefix.replace(/<m?img\b[^<>]*>|(\*{1,3}|_{1,3}|~~|\x60{1,2})[^*_\x60~]+?\1/gi, '');
+      if (SOLID_RE.test(prefix) || /[<>\x60*_\[\]~]/.test(plain)) {
+        if (start < cursor) return null;
+        cut = start;   // 첫 이동이면 기존처럼 줄 앞에 둔다
+      } else {
+        parts.push(text.slice(last, cut));
+        last = cut;
+      }
+    }
+    lines.set(cut + parts.length, row.place);
+    cursor = re.lastIndex;
   }
-  return lines;
+  return { lines, text: parts.length ? [...parts, text.slice(last)].join('\n') : text };
 }
 
 /**
@@ -535,7 +553,8 @@ function exitsOf(text, hits, moveEnd, names, { here = [], live = false, max = 2,
  *   · 장면이 바뀌는 줄(구분선)에서 내려갈 사람이 있으면 사람만 내려가는 컷({kind:'leave'}, v1.69.0) — 바로 뒤가 그림이면 그 그림과 한 장면. 컷의 out = 그때 내려가는 사람들.
  *   · 실물에 못 맞춘 그림과 상한을 넘은 그림은 컷이 아니다 — 글 속 그림으로 남는다(무대에도 글에도 없는 그림이 안 생기게).
  */
-function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null, sceneMoves = null }) {
+function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = null, sceneMoves = null }) {
+  const route = moveLines(source, sceneMoves), text = route?.text ?? source, moves = route?.lines;
   const byStart = new Map();
   for (const { re, keys, pack } of tagPatterns(packs)) {
     for (const m of text.matchAll(re)) {
@@ -552,7 +571,6 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null,
     const cut = cutOf(h.cands, assetSet);
     if (cut && cut.name != null) hits.push({ ...h, cut });
   }
-  const moves = moveLines(text, sceneMoves);
   const at = moves ? -1 : findAnchor(text, anchor);
   if (!moves && !hits.length && at < 0 && !/⟦(?:무대|stage)/i.test(text) && !exits?.here?.length) return { text, cuts: [] };
   let moveEnd = -1;
@@ -585,7 +603,7 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null,
     const f = FENCE_RE.exec(line);
     const arrived = moves?.has(from);
     if (arrived && (fence || f || depth || SOLID_RE.test(line) || cuts.length >= VN_MAX_CUTS - 2)) {
-      return extractCuts(text, packs, { anchor, assetSet, names, wake, exits });
+      return extractCuts(source, packs, { anchor, assetSet, names, wake, exits });
     }
     if (fence || f) {
       flushCue(); flushTurn();
@@ -651,7 +669,7 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null,
     }
   }
   flushCue();
-  if (moves && cuts.length > VN_MAX_CUTS) return extractCuts(text, packs, { anchor, assetSet, names, wake, exits });
+  if (moves && cuts.length > VN_MAX_CUTS) return extractCuts(source, packs, { anchor, assetSet, names, wake, exits });
   return { text: out.join('\n'), cuts };
 }
 

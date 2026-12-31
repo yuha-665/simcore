@@ -162,6 +162,38 @@ if (vn && vn.extractCuts) {
   const names = (r) => r.cuts.map((c) => (c.kind === 'img' ? c.name : c.kind));
   const T = (n) => `<img="${n}">`;
 
+  // 한 응답의 동선은 문장에 맞춰 나눈다. 원문 · 그림 순서와 클릭해서 읽을 때의 층도 함께 본다.
+  {
+    const sceneMoves = [
+      { place: '부두', anchor: '부두에 도착했다' }, { place: '창고', anchor: '창고에서 짐을 찾고' },
+      { place: '숙소', anchor: '숙소로 돌아왔다' },
+    ];
+    const prose = '문을 열었다. 한참 걸어 부두에 도착했다. 창고에서  짐을 찾고 숙소로 돌아왔다.';
+    const r = cut(prose, [], { sceneMoves });
+    eq('② 하루 마감 한 줄의 세 장소와 출발지', r.cuts.map((c) => c.atPlace || c.kind), ['start', '부두', '창고', '숙소']);
+    const pages = vn.wrapPages(r.text);
+    eq('② 클릭 읽기도 도착 문장과 같은 문장 안의 다음 이동을 구분', pages.pages.map((p) => p.layer), [0, 1, 2, 3]);
+    eq('② 각 장면의 글자가 남고 첫 도착은 문장 시작부터', pages.groups.map((g) => g.at(-1).trim()),
+      ['문을 열었다.', '한참 걸어 부두에 도착했다.', '창고에서  짐을 찾고', '숙소로 돌아왔다.']);
+    const pic = T('azki.coat.smile');
+    const withPic = cut(pic + ' 부두에 도착했다. 창고에서 짐을 찾고 숙소로 돌아왔다.', [AZ], { sceneMoves, exits: {} });
+    eq('② 첫 그림과 같은 줄에 이동이 이어져도 컷 순서 유지', withPic.cuts.map((c) => [c.kind, c.atPlace]), [['img', '부두'], ['move', '창고'], ['move', '숙소']]);
+    eq('② 그림은 한 번만 남는다', withPic.text.split(pic).length, 2);
+    const marked = '**일지**를 덮고 ' + prose;
+    eq('② 닫힌 강조 표시 뒤의 이동도 유지', cut(marked, [], { sceneMoves }).cuts.map((c) => c.atPlace || c.kind), ['start', '부두', '창고', '숙소']);
+    const separate = '*비가 온다. 부두에 도착했다.*\n\n창고에서 짐을 찾고\n\n숙소로 돌아왔다.';
+    eq('② 강조 안에서 자를 수 없으면 기존 줄 단위 이동 유지', cut(separate, [], { sceneMoves }).cuts.map((c) => c.atPlace), ['부두', '창고', '숙소']);
+    const broken = prose.replace('숙소로 돌아왔다.', '\n~~~\n숙소로 돌아왔다.\n~~~');
+    eq('② 앞 문장을 나눈 뒤 뒷부분이 코드면 가상 줄바꿈도 취소', cut(broken, [], { sceneMoves }), { text: broken, cuts: [] });
+    const again = [sceneMoves[0], sceneMoves[2], sceneMoves[0]];
+    eq('② 같은 인용으로 다시 방문해도 한 번씩만 읽는다', cut('부두에 도착했다. 숙소로 돌아왔다. 부두에 도착했다.', [], { sceneMoves: again }).cuts.map((c) => c.atPlace), ['부두', '숙소', '부두']);
+    for (const [name, src] of [['인용 누락', prose.replace('짐을', '옷을')], ['표 안', '<table><tr><td>' + prose + '</td></tr></table>'],
+      ['코드 울타리', '~~~\n' + prose + '\n~~~'], ['태그 속성', '부두에 도착했다. <span title="창고에서 짐을 찾고">숙소로 돌아왔다.</span>']]) {
+      eq('② 동선 전체를 안전하게 그릴 수 없으면 원문 보존 · ' + name, cut(src, [], { sceneMoves }), { text: src, cuts: [] });
+    }
+    eq('② 한 인용의 꼬리를 다음 인용의 머리로 재사용하지 않는다', cut(prose, [], { sceneMoves: [sceneMoves[0], { place: '창고', anchor: '도착했다. 창고에서' }] }).cuts, []);
+  }
+
   // 이름 → 칸
   eq('② routeTag: 칸 순서대로', vn.routeTag(AZ, 'azki.nude.acting_coy'), { who: 'azki', wear: 'nude', emo: 'acting_coy' });
   eq('② routeTag: 구분자가 값 안에도 있는 팩 (긴 값 먼저)', [vn.routeTag(SP, 'Lim Seol-hee underwear joy'), vn.routeTag(SP, 'Lim joy')],
@@ -545,6 +577,7 @@ if (SHOW_SRC && FULL_SRC) {
     w.session.current = after;
     const q = 'bg.quarters.day.clear', d = 'bg.dock.day.clear';
     eq('왕복 동선은 숙소 → 부두 → 숙소', bgsOf(await w.draw(text, 5)), [q, d, q]);
+    eq('하루 마감처럼 한 줄에 압축한 왕복도 저장된 동선으로 표시', bgsOf(await w.draw(text.replace(/\n+/g, ' '), 5)), [q, d, q]);
     eq('인용이 사라진 글은 엉뚱한 장소에서 끝나지 않는다', bgsOf(await w.draw(text.replace('숙소로 돌아와 짐을 풀었다', '끝.'), 5)), [q]);
     eq('직접 쓴 무대 지시 우선', bgsOf(await w.draw('⟦무대: 부두⟧\n' + text, 5)), [d]);
     eq('생성 중인 새 답에 지난 경로를 붙이지 않는다', bgsOf(await w.draw(text, 7)), [q]);

@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.75.0
-//@display-name SimCore (시뮬 엔진) v1.75.0 🧩 변수 사용처와 칸별 편집
+//@version 1.75.1
+//@display-name SimCore (시뮬 엔진) v1.75.1 🖥️ 전체화면 상태창 탭 수정
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -6574,6 +6574,8 @@ function vnConfig(schema) {
   return {
     stagePct: out.stagePct, layout: out.layout, sideW: out.sideW,
     statusPct: out.statusPct, buttonsPct: out.buttonsPct, figPct: out.figPct,
+    // render.layoutCss와 같은 상한을 쓴다. 조건으로 숨거나 한 탭에 묶이는 그룹까지 세야 공용 CSS가 모든 턴을 덮는다.
+    ...(schema.statusUI?.layout === 'tabs' && Array.isArray(schema.statusUI.groups) ? { statusTabs: schema.statusUI.groups.length } : {}),
     bg: {
       pattern: patternOk(b.pattern) ? b.pattern.trim() : VN_DEFAULTS.bg.pattern,
       places: isObj(b.places) ? { ...b.places } : {},
@@ -7376,7 +7378,7 @@ function fullRules(cfg) {
     `${F} .sim-status{position:absolute;z-index:1;top:0;right:0;left:auto;width:${W}%;height:auto;max-height:var(--simvn-top);max-width:100%;overflow-y:auto;margin:0;border-radius:0;box-sizing:border-box;${MOVE}}`,
     // 상태창 칸은 내용만큼만 (v1.35.0) — 탭을 바꿀 때 대사창이 오르내리지 않게 모든 탭을 겹쳐 두고 가장 긴 탭의 높이로 선다. 대사창 자리(--simvn-fit)는 어댑터가 잰다
     `${F} .sim-panels{display:grid}`, `${F} .sim-panels>.sim-panel{display:block;grid-area:1/1;visibility:hidden}`,
-    ...Array.from({ length: 16 }, (_, i) => `${F} .sim-tabin-${i}:checked~.sim-panels>.sim-panel-${i}{visibility:visible}`),
+    ...Array.from({ length: cfg.statusTabs || 0 }, (_, i) => `${F} .sim-tabin-${i}:checked~.sim-panels>.sim-panel-${i}{visibility:visible}`),
     ...ownActions(F, cfg.actions),
     ...(cfg.statusPct ? [] : [`${F} .sim-status{display:none}`]),
     `${F} .sim-vn-box{position:absolute;top:var(--simvn-fit,var(--simvn-top));bottom:var(--simvn-bot);right:0;left:auto;width:${W}%;margin:0;flex:none;box-sizing:border-box;padding:14px 22px 16px;background:rgba(10,12,18,.78);backdrop-filter:blur(3px);border:0;border-left:${LINE};${MOVE}}`,

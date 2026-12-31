@@ -99,6 +99,7 @@ const CASES = [
   ...crewSunday(8, '16-여덟-사람'),
   ...crewSunday(13, '41-열세-사람'),
   ...crewSunday(15, '60-열다섯-사람'),   // 카에데 · 마린까지(rev 57)
+  ...crewSunday(20, '67-스무-사람'),   // 쿄우카부터 헤스티아까지(rev 63)
   // 달력 — 9월 9일 일요일, 수확제 대목 주문의 마감. 시세는 내려가 있지만 대목이라 평소 값에 보너스가 두 배다. 나흘 뒤가 온달절 연휴, 이어서 수확제
   ...(S.vars.some((v) => v.id === 'c_in') ? [{ file: '17-달력-대목', day: 160, woke: true, vars: { ...LIVING, ...STOCK, ...NEWS, ...BILL, feed: 60, credits: 3200, wk_start: 3200, fame: 60, b_in: true, c_in: true, b_job: '꿀', c_job: '식수', upg_store: 2, upg_field: 2, town_life: 1, weather: '맑음', temp: 24, market: '꿀 +4 · 술 +6 · 우유 −2 · 식수 −1', order_feast: 'harvest', order_next: '꿀' },
     want: (go) => {
@@ -111,7 +112,19 @@ const CASES = [
     want: (go) => { const a = go.night(go.state), b = go.night(a), c = go.night(b); return { ok: go.look(a, 'day_id') === 'moon' && a.papers?.now?.[0]?.id === 'morning' && !b.papers?.now?.length && go.look(c, 'day_id') === 'harvest' && b.vars.a_did === '휴일', say: `이튿날 ${go.look(a, 'day_name')}(일력 ${a.papers?.now?.[0]?.title}) → ${go.look(b, 'day_name')} 둘째 날 → ${go.look(c, 'day_name')}` }; } }] : []),
   // 난이도 지옥 — 둘이서 버티는 일요일 아침. 시세가 예고 없이 바뀌어 있고, 이자는 식구가 둘이라 200cr다. 원금 단추 셋도 여기서 본다
   ...(S.vars.some((v) => v.id === 'b_in') ? [{ file: '19-지옥-일요일', day: 48, woke: true, vars: { ...LIVING, ...STOCK, ...BILL, difficulty: '지옥', feed: 40, credits: 7400, wk_start: 7400, fame: 40, b_in: true, b_job: '꿀', upg_store: 1, upg_field: 1, weather: '맑음', temp: 22, market: '술 +9 · 연료 +2 · 우유 −3 · 꿀 −6', order_good: '꿀', order_left: 22, order_weeks: 2 },
-    want: (go) => { const n = go.night(go.night(go.state)), m = (s) => s.vars.market, big = go.inst(go.state, 'pay_big'); let s = go.state; for (let i = 0; i < 7; i++) s = go.night(s); return { ok: go.look(go.state, 'interest') === 200 && m(n) === m(go.state) && m(s) !== m(go.state) && s.vars.market_next === '—' && big.vars.debt === 95000 && go.look(go.state, 'grow_cost') === 5300, say: `이자 ${go.look(go.state, 'interest')} · 셋째 ${go.look(go.state, 'grow_cost')}cr · 다음 일요일 시세 ${m(s)} · 5,000 갚으면 빚 ${big.vars.debt}` }; } }] : []),
+    want: (go) => {
+      const prices = require('./schema').MARKETS_BY.지옥.map((m) => m.text), start = go.state, big = go.inst(start, 'pay_big');
+      let sat = start;
+      for (let i = 0; i < 6; i++) sat = go.night(sat);
+      // 같은 시세가 다시 뽑힐 수도 있다. 토요일 시세만 다르게 놓고 같은 난수로 두 번 넘겨도 일요일 값이 같아야 한다.
+      const other = JSON.parse(JSON.stringify(sat));
+      other.vars.market = prices.find((x) => x !== sat.vars.market);
+      const sun = go.night(sat), again = go.night(other);
+      const rolled = go.look(sat, 'weekday') === '토' && go.look(sun, 'weekday') === '일' && sat.vars.market === start.vars.market
+        && sun.vars.market === again.vars.market && prices.includes(sun.vars.market) && sun.vars.market_next === '—';
+      return { ok: rolled && go.look(start, 'interest') === 200 && big.vars.debt === 95000 && go.look(start, 'grow_cost') === 5300,
+        say: `이자 ${go.look(start, 'interest')} · 셋째 ${go.look(start, 'grow_cost')}cr · 다음 일요일 시세 ${sun.vars.market} · 5,000 갚으면 빚 ${big.vars.debt}` };
+    } }] : []),
   // 지옥의 마지막 일요일 — 102주째. 빚 4,200cr가 남았고 돈은 있다. [남는 돈 모두 갚기] 한 번이면 증명서가 나오고 지옥 업적이 이어서 뜬다. 업적 앱에서는 난이도 묶음을 본다
   ...(S.vars.some((v) => v.id === 'e_in') ? [{ file: '20-지옥-마지막-빚', day: 713, woke: true, earned: true, vars: { ...LIVING, ...STOCK, ...NEWS, ...TOWN(3), difficulty: '지옥', debt: 4200, interest_paid: true, late: 0, feed: 90, credits: 9600, wk_start: 9600, fame: 260, b_in: true, c_in: true, d_in: true, e_in: true, b_job: '꿀', c_job: '식수', d_job: '연료', a_bond: 3, a_int: 64, b_bond: 2, b_int: 82, c_bond: 2, c_int: 74, d_bond: 1, d_int: 66, e_bond: 2, e_int: 91,
       upg_kitchen: 3, upg_field: 3, upg_ranch: 2, upg_refine: 3, upg_quarters: 2, upg_store: 3, upg_tank: 2, weather: '맑음', temp: 9, calm_days: 61, fine_days: 40, rent_run: 97, trip_days: 60, up_best: 1640, hit_spoil: true, hit_pipe: true, hit_rumor: true, ...sk('a', { milk: 140, honey: 31 }), ...sk('b', { honey: 128 }), ...sk('c', { water: 96 }) },

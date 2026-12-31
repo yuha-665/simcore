@@ -846,7 +846,7 @@ console.log('━━ 사건 · 난이도 ━━');
     mice: { bean: 20, beet: 20, veg: 20 }, ducklings: { upg_ranch: 2 }, meteors: { town_leisure: 3 },
     market_day: { town_life: 1, honey: 10, honey_val: 160 }, train_guest: { town_industry: 3, feed: READY.length * 2 + 1 }, researcher: { town_industry: 5 },
     // 마을에서 온 일 (town.js)
-    peddler: {}, cat: { mice_n: 1 }, bees: { town_nature: 2 }, barrel: { time_epoch: fresh(S).vars[SC.require('time').EPOCH_KEY] + 21 * 1440 }, craftsman: { feed: 20 }, dispute: { town_life: 3 }, letters: { fame: 40 }, spy: { fame: 120 }, fishing: { town_nature: 1 }, band: { town_life: 1 }, checkup: { town_life: 3 }, lecture: { town_life: 4 }, sale: { town_life: 5 }, spark: { town_industry: 2 }, lunch: { town_industry: 3, bean: 9, beet: 9, veg: 9 }, sailors: { town_industry: 5 },
+    peddler: {}, cat: { mice_n: 1 }, bees: { town_nature: 2 }, barrel: { time_epoch: fresh(S).vars[SC.require('time').EPOCH_KEY] + 21 * 1440 }, craftsman: { feed: READY.length + T.events.craftsman.feed }, dispute: { town_life: 3 }, letters: { fame: 40 }, spy: { fame: 120 }, fishing: { town_nature: 1 }, band: { town_life: 1 }, checkup: { town_life: 3 }, lecture: { town_life: 4 }, sale: { town_life: 5 }, spark: { town_industry: 2 }, lunch: { town_industry: 3, bean: 9, beet: 9, veg: 9 }, sailors: { town_industry: 5 },
     // 식구 사이의 사건 (folk.js) — 화요일 아침에 터진다
     jealous: { fav_who: PEOPLE[1].name, fav_at: '놀이공원', ...Object.fromEntries(PEOPLE.map((p) => [`${p.id}_bond`, 3])) }, duel: {}, feud: {}, cookoff: { upg_kitchen: 1, bean: 9, beet: 9, veg: 9, egg: 9, meat: 9 }, lonely: Object.fromEntries(PEOPLE.map((p) => [`${p.id}_lone`, 8])),
     nightmare: Object.fromEntries(PEOPLE.map((p) => [`${p.id}_mood`, 25])), catalog: {}, gift: {},
@@ -870,7 +870,7 @@ console.log('━━ 사건 · 난이도 ━━');
     return [J(got) === J([0, 0, 0, 4]) && J(ids) === J(['hell_spoil_honey', 'hell_pipe', 'hell_flu', 'hell_rumor']) && J(spoil) === J([340 - 102, 14]) && J(order) === J([10, 10, 10, 7]) && J(tip) === J([[3, 25, 60], [3, 25, 60], [3, 25, 60], [2, 13, 30]]), J([got, ids, spoil, order, tip])];
   });
   const FACTORY = 12 + 8 + 16, FOLKS = 8;   // 공장 · 날씨 · 옛 마을 사건 열둘(첫눈과 날씨의 철은 조건 사건이라 따로 — weather.js) + 지옥의 것(상하는 품목마다 하나 · 배관 · 몸살 · 소문) + 마을에서 온 일 열여섯(town.js), 식구 사이의 일 여덟. 식구가 늘어도 줄 수는 그대로다(v1.70.0 — 사람은 터질 때 뽑는다)
-  check('랜덤 사건 — 하나씩 터뜨려도 통지가 오고 값이 범위 안 (한 명 · 두 명)', () => {
+  check('랜덤 사건 — 하나씩 터뜨려도 통지가 오고 값이 범위 안 (전원 · 두 명)', () => {
     const wrong = [];
     for (const schema of [S, TWO]) for (const ev of schema.rules.randomEvents.table) {
       const { bot, st } = burst(schema, ev.id);
@@ -1835,9 +1835,15 @@ console.log('━━ 💬 톡방 ━━');
       pl_open: { pl_on: true }, pl_hit: { pl_on: true, pl_hit: '벨드라 전역', sh_veldra: 40 }, pl_rival: { pl_on: true, rv_at: '고리 정거장' }, vy_open: { pl_on: true, sh_veldra: 40 }, vy_low: { pl_on: true, sh_veldra: 40, town_industry: 5 }, vf_soon: { pl_on: true, sh_veldra: 40, time_epoch: sun.vars.time_epoch + 50 * 1440 }, subs_up: { subs: 210, cast_top: 6 }, promo_hint: { b_in: true },
       open_first: { seq_on: true }, open_out: { seq_on: true }, open_market: { seq_on: true }, kit_hint: { seq_on: true, time_epoch: sun.vars.time_epoch + 7 * 1440 }, town_offer: { seq_on: true, fame: T.fame.at[T.unlock.town] },
       ...Object.fromEntries(['a', 'b'].flatMap((id, i) => [[`${id}_air`, { b_in: true, free_who: DUO[i].name, free_no: i + 1 }], [`${id}_sulk`, { b_in: true, feud_left: 2, feud_a: DUO[0].name, feud_b: DUO[1].name, feud_no: 1 }], [`${id}_vow`, { b_in: true, pledge: DUO[i].name, pledge_left: 2, pledge_no: 1 }]])) };
-    const got = Object.fromEntries(TWO.messenger.notices.map((n) => {
-      const s = withVars(base, PROBE[n.id] || {}); s.msgr = { seq: 1, active: null, rooms: [] }; const one = { ...Q2, messenger: { ...Q2.messenger, notices: [n] } }; M.syncRooms(one, s); M.runNotices(one, s);
-      const m = s.msgr.rooms.flatMap((r) => r.msgs)[0]; return [n.id, m ? `${m.title ? `[${m.title}] ` : ''}${m.body.replace(/\n/g, ' / ')}` : null];
+    // 같은 방의 서로 배타적인 알림은 한 규칙에서 갈라진다. 양쪽 문구와 링크를 모두 확인한다.
+    const variants = { market_week: 'market', wx_dry: 'wx_rain', promo_hint: 'subs_up' };
+    const pairs = { market: ['다음 달 시세표', 'market'], market_week: ['이번 주 시세표', 'market'], wx_rain: ['장마 예보', 'sky'], wx_dry: ['가뭄 예보', 'sky'], promo_hint: ['방송으로 알려 보시면 어떨까요', 'cast'], subs_up: ['방송 구독자 210명', 'cast'] };
+    const notices = TWO.messenger.notices, cases = [...notices.map((n) => [n.id, n]), ...Object.entries(variants).map(([id, k]) => [id, notices.find((n) => n.id === k)])];
+    const got = Object.fromEntries(cases.map(([id, n]) => {
+      const s = withVars(base, PROBE[id] || {}); s.msgr = { seq: 1, active: null, rooms: [] }; const one = { ...Q2, messenger: { ...Q2.messenger, notices: [n] } }; M.syncRooms(one, s); M.runNotices(one, s);
+      const m = s.msgr.rooms.flatMap((r) => r.msgs)[0];
+      if (pairs[id] && (m?.title !== pairs[id][0] || m?.go !== pairs[id][1])) return [id, null];
+      return [id, m ? `${m.title ? `[${m.title}] ` : ''}${m.body.replace(/\n/g, ' / ')}` : null];
     }));
     const wrong = Object.entries(got).filter(([id, t]) => !PROBE[id] || !t || /[{}]|undefined|NaN|null|\s{2}/.test(t));
     if (process.env.TALK_SHOW) console.log(Object.entries(got).map(([k, v]) => `      ${k}: ${v}`).join('\n'));

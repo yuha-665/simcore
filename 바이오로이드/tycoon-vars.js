@@ -3000,7 +3000,7 @@ console.log('━━ 🎲 휴게실 오락 ━━');
       if (paid.vars.wk_gift !== cost || paid.vars.credits !== 2000 - cost || paid.vars[it] || buy(paid).ok || next.vars[way] || next.vars[it] !== 1 || buy(next).ok) wrong.push(id);
     }
     const shop = screen(D, day({ it_cards: 1 }), 'mail');
-    return [!wrong.length && shop.includes('트럼프') && shop.includes('보유') && shop.includes('60%') && !/[{}]/.test(shop), J(wrong)];
+    return [!wrong.length && shop.includes('트럼프') && shop.includes('보유') && shop.includes('휴게실 3단계부터 · 한 번만 구매') && shop.includes('60%') && !/[{}]/.test(shop), J(wrong)];
   });
   check('휴게실 오락 — 일요일·쉬는 공휴일, 60과 61의 경계, 성공·실패 모두 하루 한 번', () => {
     const v = { it_cards: 1 }, hit = roll(D, day(v), 0.599), miss = roll(D, day(v), 0.60);

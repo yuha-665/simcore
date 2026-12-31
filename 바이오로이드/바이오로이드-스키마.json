@@ -51149,8 +51149,8 @@
             "button": "사기",
             "tally": "wk_gift",
             "requires": "upg_lounge >= 0 and not (it_cards > 0) and way_cards == 0",
-            "requiresLabel": "",
-            "note": "{it_cards > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_cards > 0 ? way_when + \" 도착\" : (upg_lounge < 0 ? \"휴게실 0단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+            "requiresLabel": "한 번만 구매",
+            "note": "{it_cards > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_cards > 0 ? way_when + \" 도착\" : (upg_lounge < 0 ? \"\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
           },
           {
             "var": "way_chess",
@@ -51162,8 +51162,8 @@
             "button": "사기",
             "tally": "wk_gift",
             "requires": "upg_lounge >= 0 and not (it_chess > 0) and way_chess == 0",
-            "requiresLabel": "",
-            "note": "{it_chess > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_chess > 0 ? way_when + \" 도착\" : (upg_lounge < 0 ? \"휴게실 0단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+            "requiresLabel": "한 번만 구매",
+            "note": "{it_chess > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_chess > 0 ? way_when + \" 도착\" : (upg_lounge < 0 ? \"\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
           },
           {
             "var": "way_board",
@@ -51175,8 +51175,8 @@
             "button": "사기",
             "tally": "wk_gift",
             "requires": "upg_lounge >= 1 and not ((it_board > 0 or cast_goal > 1)) and way_board == 0",
-            "requiresLabel": "",
-            "note": "{(it_board > 0 or cast_goal > 1) ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_board > 0 ? way_when + \" 도착\" : (upg_lounge < 1 ? \"휴게실 1단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+            "requiresLabel": "휴게실 1단계부터 · 한 번만 구매",
+            "note": "{(it_board > 0 or cast_goal > 1) ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_board > 0 ? way_when + \" 도착\" : (upg_lounge < 1 ? \"\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
           },
           {
             "var": "way_darts",
@@ -51188,8 +51188,8 @@
             "button": "사기",
             "tally": "wk_gift",
             "requires": "upg_lounge >= 1 and not (it_darts > 0) and way_darts == 0",
-            "requiresLabel": "",
-            "note": "{it_darts > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_darts > 0 ? way_when + \" 도착\" : (upg_lounge < 1 ? \"휴게실 1단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+            "requiresLabel": "휴게실 1단계부터 · 한 번만 구매",
+            "note": "{it_darts > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_darts > 0 ? way_when + \" 도착\" : (upg_lounge < 1 ? \"\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
           },
           {
             "var": "way_console",
@@ -51201,8 +51201,8 @@
             "button": "사기",
             "tally": "wk_gift",
             "requires": "upg_lounge >= 2 and not (it_console > 0) and way_console == 0",
-            "requiresLabel": "",
-            "note": "{it_console > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_console > 0 ? way_when + \" 도착\" : (upg_lounge < 2 ? \"휴게실 2단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+            "requiresLabel": "휴게실 2단계부터 · 한 번만 구매",
+            "note": "{it_console > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_console > 0 ? way_when + \" 도착\" : (upg_lounge < 2 ? \"\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
           },
           {
             "var": "way_karaoke",
@@ -51214,8 +51214,8 @@
             "button": "사기",
             "tally": "wk_gift",
             "requires": "upg_lounge >= 2 and not (it_karaoke > 0) and way_karaoke == 0",
-            "requiresLabel": "",
-            "note": "{it_karaoke > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_karaoke > 0 ? way_when + \" 도착\" : (upg_lounge < 2 ? \"휴게실 2단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+            "requiresLabel": "휴게실 2단계부터 · 한 번만 구매",
+            "note": "{it_karaoke > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_karaoke > 0 ? way_when + \" 도착\" : (upg_lounge < 2 ? \"\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
           },
           {
             "var": "way_pool",
@@ -51227,8 +51227,8 @@
             "button": "사기",
             "tally": "wk_gift",
             "requires": "upg_lounge >= 3 and not (it_pool > 0) and way_pool == 0",
-            "requiresLabel": "",
-            "note": "{it_pool > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_pool > 0 ? way_when + \" 도착\" : (upg_lounge < 3 ? \"휴게실 3단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+            "requiresLabel": "휴게실 3단계부터 · 한 번만 구매",
+            "note": "{it_pool > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_pool > 0 ? way_when + \" 도착\" : (upg_lounge < 3 ? \"\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
           },
           {
             "var": "way_vr",
@@ -51240,8 +51240,8 @@
             "button": "사기",
             "tally": "wk_gift",
             "requires": "upg_lounge >= 3 and not (it_vr > 0) and way_vr == 0",
-            "requiresLabel": "",
-            "note": "{it_vr > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_vr > 0 ? way_when + \" 도착\" : (upg_lounge < 3 ? \"휴게실 3단계부터\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
+            "requiresLabel": "휴게실 3단계부터 · 한 번만 구매",
+            "note": "{it_vr > 0 ? \"보유 중 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood : (way_vr > 0 ? way_when + \" 도착\" : (upg_lounge < 3 ? \"\" : \"영구 · 컨디션 +\" + game_cond + \" · 기분 +\" + game_mood))}"
           }
         ],
         "actions": [

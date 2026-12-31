@@ -66,12 +66,11 @@ function buildGames({ people, int, Q1, SUN, folk, sale, byLevel, byRoll }) {
     { id: 'game_mood', label: '한 판 기분', expr: byLevel(G.mood, 'upg_lounge') },
     { id: 'game_story', label: '놀이 한 장면', expr: shelf.reduceRight((rest, x) => `(game_item == ${Q(x.name)} ? ${byRoll(SCENES[x.v], 'game_scene')} : ${rest})`, '""') },
   ];
-  // 재고·배송·잠금 사유는 단계에 따라 바뀌므로 고정 문구 대신 note에 한 번만 쓴다.
   const items = shelf.map((x) => ({
     var: x.way, label: x.name, icon: x.icon, group: `🎲 휴게실 오락용품 — 일요일·쉬는 공휴일에 하루 한 판 (${G.chance}%)`,
     cost: sale(x.cost), max: x.keep, button: '사기', tally: 'wk_gift',
-    requires: `upg_lounge >= ${x.level} and not (${owns(x)}) and ${x.way} == 0`, requiresLabel: '',
-    note: `{${owns(x)} ? "보유 중 · 컨디션 +" + game_cond + " · 기분 +" + game_mood : (${x.way} > 0 ? way_when + " 도착" : (upg_lounge < ${x.level} ? "휴게실 ${x.level}단계부터" : "영구 · 컨디션 +" + game_cond + " · 기분 +" + game_mood))}`,
+    requires: `upg_lounge >= ${x.level} and not (${owns(x)}) and ${x.way} == 0`, requiresLabel: x.level ? `휴게실 ${x.level}단계부터 · 한 번만 구매` : '한 번만 구매',
+    note: `{${owns(x)} ? "보유 중 · 컨디션 +" + game_cond + " · 기분 +" + game_mood : (${x.way} > 0 ? way_when + " 도착" : (upg_lounge < ${x.level} ? "" : "영구 · 컨디션 +" + game_cond + " · 기분 +" + game_mood))}`,
   }));
   // 추첨일은 실패해도 기록한다. 보유품이 없을 땐 난수를 쓰지 않으며 기존 사건 게이지와 무관하다.
   const events = [

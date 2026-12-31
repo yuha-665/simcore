@@ -528,6 +528,56 @@ const bgsOf = (html) => [...html.matchAll(/class="sim-vn-bg" style="background-i
 const T2 = (n) => `<img="azki.${n}">`;
 
 if (SHOW_SRC && FULL_SRC) {
+  later('⑥ 왕복 동선', async () => {
+    const w = rig(), E = SC.require('engine'), s = w.schema, st = w.state();
+    const text = '숙소에서 준비했다.\n\n부두에 내려 화물을 받았다.\n\n숙소로 돌아와 짐을 풀었다.';
+    const moves = [{ place: '부두', anchor: '부두에 내려 화물을 받았다' }, { place: '숙소', anchor: '숙소로 돌아와 짐을 풀었다' }];
+    const raw = J({ changes: {}, scene_moves: moves }), parsed = E.parseAuxResponse(raw);
+    const run = (q, p, x = st) => E.outputPhase(q, x, p.changes, {}, { rng: () => 0.5, sceneMoves: p.sceneMoves, moveAt: p.moveAt }).state;
+    ck('왕복도 같은 보조 호출에 묻는다', E.buildAuxPrompt(s, st, text).includes('scene_moves'));
+    eq('왕복 경로 읽기', parsed.sceneMoves, moves);
+    const after = run(s, parsed);
+    eq('왕복은 상태 그대로, 이동은 보존', [after.vars.loc, after.meta.vnMove?.moves], ['숙소', moves]);
+    const late = E.applyChangesToState(s, run(s, { changes: {} }), {}, {}, text, null, null, null, { sceneMoves: moves }).state;
+    eq('지연 응답도 왕복 보존', late.meta.vnMove?.moves, moves);
+    eq('다음 응답에는 지난 동선이 없다', run(s, { changes: {} }, after).meta.vnMove, null);
+    w.store['send:4'] = st;
+    w.session.current = after;
+    const q = 'bg.quarters.day.clear', d = 'bg.dock.day.clear';
+    eq('왕복 동선은 숙소 → 부두 → 숙소', bgsOf(await w.draw(text, 5)), [q, d, q]);
+    eq('인용이 사라진 글은 엉뚱한 장소에서 끝나지 않는다', bgsOf(await w.draw(text.replace('숙소로 돌아와 짐을 풀었다', '끝.'), 5)), [q]);
+    eq('직접 쓴 무대 지시 우선', bgsOf(await w.draw('⟦무대: 부두⟧\n' + text, 5)), [d]);
+    eq('생성 중인 새 답에 지난 경로를 붙이지 않는다', bgsOf(await w.draw(text, 7)), [q]);
+    const locked = cloneJ(s); locked.updater.allow[0].values = { 부두: 'false' };
+    eq('닫힌 장소는 배경으로도 안 보인다', run(locked, parsed).meta.vnMove, null);
+    locked.updater.allow[0] = { id: 'loc', when: 'false' };
+    eq('잠긴 장소 변수는 동선도 닫힌다', run(locked, parsed).meta.vnMove, null);
+    const bad = E.parseAuxResponse(J({ changes: {}, scene_moves: [{ place: 'hp=1', anchor: '부두에 내려' }, null, moves[1]] }));
+    eq('장소에 변수 명령을 넣어도 무시', run(s, bad).meta.vnMove, null);
+    eq('경로만으로 최종 장소를 덮지 않는다', run(s, { changes: {}, sceneMoves: moves.slice(0, 1) }).vars.loc, '숙소');
+  });
+  later('⑥ 단추가 먼저 옮긴 응답', async () => {
+    const E = SC.require('engine'), w = rig();
+    w.schema.vars[0].enum.push('부엌');
+    w.schema.map.places.push({ name: '부엌', x: 10, y: 50 });
+    w.schema.vn.bg.places.부엌 = 'kitchen';
+    w.names.push('bg.kitchen.day.clear');
+    w.store['pre:4'] = w.state();
+    const sent = w.store['send:4'] = w.state({ loc: '부두' });
+    const text = '숙소 문을 나섰다.\n\n부엌으로 가 아침을 먹었다.\n\n부두에 도착해 짐을 실었다.';
+    const moves = [{ place: '부엌', anchor: '부엌으로 가 아침을 먹었다' }, { place: '부두', anchor: '부두에 도착해 짐을 실었다' }];
+    const after = (changes, opts) => E.outputPhase(w.schema, sent, changes, {}, { rng: () => 0.5, ...opts }).state;
+    w.session.current = after({}, { sceneMoves: moves });
+    const q = 'bg.quarters.day.clear', d = 'bg.dock.day.clear', k = 'bg.kitchen.day.clear';
+    eq('단추로 출발한 턴도 서사에 남은 출발지부터 표시', bgsOf(await w.draw(text, 5)), [q, k, d]);
+    eq('이전 장소를 대사로만 언급하면 출발지를 되돌리지 않는다', bgsOf(await w.draw(text.replace('숙소 문을 나섰다.', '“숙소는 어때?”'), 5)), [d, k, d]);
+    eq('동선을 changes 안에 넣은 보조도 받는다', after({ scene_moves: moves }).meta.vnMove?.moves, moves);
+    const final = { place: '숙소', anchor: '숙소로 돌아가 쉬었다' };
+    w.session.current = after({ loc: '숙소' }, { sceneMoves: [moves[0], final], moveAt: final.anchor });
+    eq('편도 다중 이동은 단일 이동을 중복하지 않는다', bgsOf(await w.draw('하역을 마쳤다.\n\n부엌으로 가 아침을 먹었다.\n\n숙소로 돌아가 쉬었다.', 5)), [d, k, q]);
+    eq('중간 인용이 없으면 단일 이동으로 표시', bgsOf(await w.draw('하역을 마쳤다.\n\n숙소로 돌아가 쉬었다.\n\n잘 시간이다.', 5)), [d, q]);
+    eq('역순 인용은 엉뚱한 곳을 열지 않는다', bgsOf(await w.draw('숙소로 돌아가 쉬었다.\n\n부엌으로 가 아침을 먹었다.', 5)), [d, q]);
+  });
   later('⑥ 마지막 메시지', async () => {
     const w = rig(); w.store['send:4'] = w.state();
     const h = await w.draw(T2('smile') + '\n\n안녕.', 5);

@@ -28,7 +28,7 @@ const paperMod = require('./papers');  // 결과 종이 (v1.64.0)
 const bondMod = require('./bond');     // 관계 단계 (v1.67.0)
 const gazMod = require('./gazette');   // 주간 신문 (v1.74.0)
 const questMod = require('./quest');    // 의뢰판 (v1.7.9) — 옵트인
-const vnMod = require('./vn');          // VN 무대 (v1.29.0) — 장소가 바뀐 자리(move_at)만 엔진 몫, 옵트인
+const vnMod = require('./vn');          // VN 무대 — 장소 이동 인용과 한 응답 안의 동선
 const mapMod = require('./map');        // 지도 (v1.23.0) — 들른 곳 기록, 옵트인
 const choiceMod = require('./choice');  // 보조가 쓰는 갈림길 (v1.8.0) — 옵트인
 const fightMod = require('./fight');    // 전투 안무 (v1.6.0) — checks[].fight, 옵트인
@@ -1895,27 +1895,53 @@ function parseSetupResponse(text) {
 
 /** 보조 모델 델타만 적용 (캡·검증) — outputPhase 내부와 지연 소급 적용에서 공용 */
 /** changes 안에 넣어 온 move_at을 끌어올린다 — VN 봇이고 그 이름의 변수가 없을 때만 (liftClock과 같은 관대함) */
-function liftMove(schema, changes, moveAt) {
-  const v = changes?.move_at;
-  if (v === undefined || !vnMod.vnConfig(schema) || (schema.vars || []).some((x) => x.id === 'move_at')) return { changes, moveAt };
-  const { move_at: _, ...rest } = changes;
-  return { changes: rest, moveAt: moveAt ?? (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : null) };
+function liftMove(schema, changes, moveAt, sceneMoves) {
+  const v = changes?.move_at, rows = changes?.scene_moves;
+  if ((v === undefined && rows === undefined) || !vnMod.vnConfig(schema)) return { changes, moveAt, sceneMoves };
+  const rest = { ...changes };
+  if (v !== undefined && !(schema.vars || []).some((x) => x.id === 'move_at')) {
+    delete rest.move_at;
+    if (typeof v === 'string' && v.trim()) moveAt ??= v.trim().slice(0, 80);
+  }
+  if (rows !== undefined && !(schema.vars || []).some((x) => x.id === 'scene_moves')) {
+    delete rest.scene_moves;
+    if (Array.isArray(rows)) sceneMoves ??= rows;
+  }
+  return { changes: rest, moveAt, sceneMoves };
 }
 
-/** 장소가 정말 바뀌었을 때만 { anchor: 인용 } (VN 무대 v1.29.0) */
-function vnMoveOf(schema, before, after, moveAt) {
+// 동선은 표시용이다. 최종 장소는 기존 changes 검증을 거친 상태만 믿는다.
+// 왕복은 장소 델타가 비어도 된다. 이동 하나가 깨지면 엉뚱한 곳에 멈추지 않도록 종전의 단일 이동으로 돌아간다.
+function vnMoveOf(schema, before, after, moveAt, sceneMoves) {
   const pv = vnMod.placeVarOf(schema);
-  if (!pv || !moveAt) return null;
+  if (!pv || (!moveAt && !sceneMoves)) return null;
   const at = (s) => String(makeLookup(schema, s.vars)(pv) ?? '');
-  return at(before) !== at(after) ? { anchor: moveAt } : null;
+  const from = at(before), to = at(after);
+  const single = from !== to && moveAt ? { anchor: moveAt } : null;
+  if (!Array.isArray(sceneMoves) || !sceneMoves.length || sceneMoves.length > 8 || !after.meta.auxOpen?.includes(pv)) return single;
+  const allow = schema.updater?.allow?.find((a) => a.id === pv);
+  const def = schema.vars.find((v) => v.id === pv);
+  const bg = vnMod.vnConfig(schema).bg;
+  if (!allow || !def || !bg.pattern.includes('{place}')) return single;
+  const moves = [];
+  for (const row of sceneMoves) {
+    const place = typeof row?.place === 'string' ? row.place.trim() : '';
+    const anchor = typeof row?.anchor === 'string' ? row.anchor.trim() : '';
+    if (!place || place.length > 100 || anchor.length < 4 || anchor.length > 80) return single;
+    const known = def.type === 'enum' ? def.enum.includes(place) : Object.prototype.hasOwnProperty.call(bg.places, place);
+    if (!known || (place !== from && !valueOpen(schema, before, allow, place))) return single;
+    if (place !== (moves[moves.length - 1]?.place ?? from)) moves.push({ place, anchor });
+  }
+  if (!moves.length || moves[moves.length - 1].place !== to) return single;
+  return { ...single, moves };
 }
 
-function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false, moveAt = null } = {}) {
+function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false, moveAt = null, sceneMoves = null } = {}) {
   const state = reconcileState(schema, clone(prevState));
   delete state.meta.auxMiss;   // 늦게라도 받았다 (v1.58.0)
   const changeLog = [];
   const openIds = Array.isArray(prevState?.meta?.auxOpen) ? new Set(prevState.meta.auxOpen) : null; // 프롬프트가 연 집합 (v1.14.6)
-  ({ changes, moveAt } = liftMove(schema, changes, moveAt));
+  ({ changes, moveAt, sceneMoves } = liftMove(schema, changes, moveAt, sceneMoves));
   ({ changes, clock } = liftClock(schema, changes, clock));
   // 그 턴의 시간 규칙은 이미 돌았다 (v1.59.0): 고정표가 정한 턴이면 보조의 분을 버리고, 사건이 굳혀 둔 몫(쓰러져 여덟 시간)이 있으면 시각 보고가
   // 그것을 덮지 않게 비킨다 — 처음부터 온 답과 같은 결과가 되도록
@@ -1943,7 +1969,7 @@ function applyChangesToState(schema, prevState, changes, reasons, seenText = nul
     const det = sanitizeDetected(schema, detected);
     if (det.length) state.meta.wordUnlock = { ...(state.meta.wordUnlock || {}), ...Object.fromEntries(det.map((id) => [id, true])) };
   }
-  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, prevState, state, moveAt) ?? state.meta.vnMove ?? null;
+  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, prevState, state, moveAt, sceneMoves) ?? state.meta.vnMove ?? null;
   // 지연·브리지 소급 경로 — outputPhase가 이미 자기 몫을 쓴 뒤라 이어 붙인다
   recordChangeMemo(schema, state, changeLog, true);
   return { state, changeLog, rejected };
@@ -2049,12 +2075,12 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
 }
 
 // ── ② 응답 단계 (afterRequest/output) ────────────────────────
-function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, stream = null, gazette = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null } = {}) {
+function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, stream = null, gazette = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null, sceneMoves = null } = {}) {
   const state = reconcileState(schema, clone(sendState));
   const changeLog = [];
   const firedEvents = [];
   const cast = streamMod.begin(schema, state);   // 라이브 방송 (v1.42.0) — 요청을 보낸 그 상태로 이 응답이 라이브인지 찍는다. 델타보다 먼저
-  ({ changes, moveAt } = liftMove(schema, changes, moveAt));
+  ({ changes, moveAt, sceneMoves } = liftMove(schema, changes, moveAt, sceneMoves));
   ({ changes, clock } = liftClock(schema, changes, clock));   // 시각 보고 (v1.19.0) — changes 안에 넣어 온 것도
 
   // 5. 보조 모델 델타 적용 — 지난 턴 신고(wordUnlock)가 있으면 여기서 소비된다
@@ -2466,7 +2492,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   sheetMod.resolveDue(schema, state, { moment: sheetMoment === true });
 
   // 8.98 VN 무대 (v1.29.0) — 이번 응답에서 장소가 바뀐 자리. 켠 봇만 자리를 만들고, 매 턴 새로 쓴다(지난 인용이 남지 않게)
-  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, sendState, state, moveAt);
+  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, sendState, state, moveAt, sceneMoves);
 
   // 8.99 톡방 알림 (v1.41.0) — 이번 턴이 다 끝난 상태로 조건을 본다. 숫자는 이때 값으로 굳는다
   if (msgrMod.msgrConfig(schema)) noteTalk(schema, changeLog, msgrMod.runNotices(schema, state));
@@ -3158,6 +3184,7 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   // 시킨 일이 없는 지시서가 된다 — 모델이 image·suggest까지 같이 흘려버린다.
   // JSON 겉껍데기(changes/reasons)는 그대로 둔다: 파서·적용 경로가 한 갈래로 유지된다.
   if (faceAsk) opts.addBudget?.(600);
+  if (movePlace) opts.addBudget?.(400);
   const noVars = !specs;
   const sheetAsk = (!opts.allowAll && state) ? sheetMod.auxAsk(schema, state) : null; // 동적 시트 (v1.27.0) — 이번 턴에 실린 시트만
 
@@ -3300,6 +3327,7 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     imgSpec || null,
     movePlace ? '' : null,
     movePlace ? `If the scene moves to another place in this reply (you change "${movePlace}"), also include "move_at": a short quote (10-25 chars) copied EXACTLY from the paragraph where the new place begins.` : null,
+    movePlace ? `- 이번 서사에서 실제로 여러 번 이동하면 출발지로 돌아온 경우에도 최상위 "scene_moves"에 도착 순서대로 모두 적어라(복귀 포함, 최대 8개). 예: [{"place":"도착지 이름","anchor":"도착 문단에서 그대로 딴 10~25자"},{"place":"돌아온 장소 이름","anchor":"복귀 문단의 고유한 인용"}]. place는 위 ${movePlace}의 허용 장소만. 언급·계획·회상은 제외한다. changes.${movePlace}에는 최종 장소가 달라질 때만 그 장소 하나를 적어라.` : null,
   ].filter((x) => x !== null).join('\n');
 }
 
@@ -3707,7 +3735,7 @@ function parseAuxResponse(text) {
   const obj = extractJsonObject(text, 'changes');
   if (!obj) return null;
   // (함수 안에 두는 이유: test-parse가 이 함수를 단독 추출해 평가한다)
-  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'gazette', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at', 'faces'];
+  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'gazette', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at', 'scene_moves', 'faces'];
   // (v1.14.5) 아는 최상위 키가 하나도 없는 객체({"delta":…})는 형식 위반 — "변화 없음"으로 삼키면 어댑터의 재시도 기회를 잃는다
   if (!KNOWN_AUX_KEYS.some((k) => k in obj)) return null;
   const changes = (obj.changes && typeof obj.changes === 'object' && !Array.isArray(obj.changes)) ? { ...obj.changes } : {};
@@ -3746,6 +3774,7 @@ function parseAuxResponse(text) {
     sheetNotes: (sheetNotesRaw && typeof sheetNotesRaw === 'object' && !Array.isArray(sheetNotesRaw)) ? sheetNotesRaw : null,
     sheetMoment: sheetMomentRaw === true || sheetMomentRaw === 'true' || sheetMomentRaw === 1,
     // VN 무대 (v1.29.0) — 새 장소가 시작되는 문단의 인용. 장소가 정말 바뀌었는지는 엔진 outputPhase가 본다
+    sceneMoves: Array.isArray(obj.scene_moves) ? obj.scene_moves : null,
     moveAt: (typeof obj.move_at === 'string' && obj.move_at.trim()) ? obj.move_at.trim().slice(0, 80) : null,
     truncated: obj.__truncated === true };  // 잘린 응답을 구제한 것 (v1.9.8) — 어댑터가 상태줄·콘솔에 알린다
 }

@@ -470,11 +470,31 @@ function balanceHtml(text) {
   return out + fence + (open.length ? '\n\n' + open.reverse().map((t) => `</${t}>`).join('') : '');
 }
 
+// 도착 인용을 앞에서부터 한 번씩 찾는다. 저장된 원문은 건드리지 않고 그릴 때만 줄 앞에 컷을 놓는다.
+// 직접 쓴 무대 지시가 있거나 편집으로 경로가 끊어졌으면 일부만 그리다 중간 장소에 멈추지 않는다.
+function moveLines(text, moves) {
+  if (!Array.isArray(moves) || !moves.length || moves.length > 8 || /⟦(?:무대|stage)[ \t]*[:：]/i.test(text)) return null;
+  const lines = new Map();
+  let cursor = 0;
+  for (const row of moves) {
+    if (typeof row?.anchor !== 'string' || !row.anchor.trim() || typeof row.place !== 'string') return null;
+    const offset = findAnchor(text.slice(cursor), row.anchor);
+    if (offset < 0) return null;
+    const pos = cursor + offset, start = text.lastIndexOf('\n', pos - 1) + 1;
+    // findAnchor의 앞 12자 추측만으로는 다른 장면을 열지 않는다.
+    if (!text.slice(pos).replace(/\s+/g, ' ').startsWith(row.anchor.replace(/\s+/g, ' '))) return null;
+    lines.set(start, row.place);
+    const end = text.indexOf('\n', pos);
+    cursor = end < 0 ? text.length : end + 1;
+  }
+  return lines;
+}
+
 /**
  * 이 글에서 누가 언제 내려가나 (v1.69.0) → { pics: Map(그림 번호 → 사람들), turns: Map(구분선 · 지시 줄의 자리 → 사람들), move: 장소 이동에서 내려갈 사람들 | null, swap: 새 장소로 바뀌는 구분선의 자리 | null }.
  * to = 글이 시작하기 전에 이미 옮겨 간 장소(단추로 떠난 턴). 모델은 떠나는 장면부터 쓰곤 한다 — 첫 구분선 앞의 서술에는 그 장소가 없고 바로 뒤에는 있으면, 그 구분선이 도착한 자리다.
  */
-function exitsOf(text, hits, moveEnd, names, { here = [], live = false, max = 2, to = null }) {
+function exitsOf(text, hits, moveEnd, names, { here = [], live = false, max = 2, to = null }, moves) {
   let bare = text;   // 그림 태그 자리는 빈칸으로 — 자리는 그대로
   for (const h of hits) bare = bare.slice(0, h.start) + ' '.repeat(h.end - h.start) + bare.slice(h.end);
   const people = [...new Set([...here, ...hits.map((h) => h.cut.who)])].map((w) => [w, String(names?.[w] || w)]).filter(([, n]) => n), events = [], at = [];
@@ -490,6 +510,7 @@ function exitsOf(text, hits, moveEnd, names, { here = [], live = false, max = 2,
       if (swap == null && near && to) swap = { line: from };
       continue;
     }
+    if (moves?.has(from)) put({ k: 'turn' }, { line: from });
     const said = narration(line);
     if (said.trim() || line.trim()) put({ k: 'say', of: people.filter(([, n]) => said.includes(n)).map(([w]) => w) }, {});
     if (to && said.includes(to)) { if (!past) to = null; else if (near && swap) swap.ok = true; }
@@ -514,7 +535,7 @@ function exitsOf(text, hits, moveEnd, names, { here = [], live = false, max = 2,
  *   · 장면이 바뀌는 줄(구분선)에서 내려갈 사람이 있으면 사람만 내려가는 컷({kind:'leave'}, v1.69.0) — 바로 뒤가 그림이면 그 그림과 한 장면. 컷의 out = 그때 내려가는 사람들.
  *   · 실물에 못 맞춘 그림과 상한을 넘은 그림은 컷이 아니다 — 글 속 그림으로 남는다(무대에도 글에도 없는 그림이 안 생기게).
  */
-function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null }) {
+function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null, sceneMoves = null }) {
   const byStart = new Map();
   for (const { re, keys, pack } of tagPatterns(packs)) {
     for (const m of text.matchAll(re)) {
@@ -531,15 +552,16 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null 
     const cut = cutOf(h.cands, assetSet);
     if (cut && cut.name != null) hits.push({ ...h, cut });
   }
-  const at = findAnchor(text, anchor);
-  if (!hits.length && at < 0 && !/⟦(?:무대|stage)/i.test(text) && !exits?.here?.length) return { text, cuts: [] };
+  const moves = moveLines(text, sceneMoves);
+  const at = moves ? -1 : findAnchor(text, anchor);
+  if (!moves && !hits.length && at < 0 && !/⟦(?:무대|stage)/i.test(text) && !exits?.here?.length) return { text, cuts: [] };
   let moveEnd = -1;
   if (at >= 0) {
     const gap = /\n[ \t]*\n/.exec(text.slice(at));
     moveEnd = text.slice(0, gap ? at + gap.index : text.length).trimEnd().length;
   }
 
-  const plan = exits ? exitsOf(text, hits, moveEnd, names, exits) : null;   // 떠난 사람 (v1.69.0)
+  const plan = exits ? exitsOf(text, hits, moveEnd, names, exits, moves) : null;   // 떠난 사람 (v1.69.0)
   hits.forEach((h, k) => { const who = plan?.pics.get(k); if (who) h.cut = { ...h.cut, out: who }; });
 
   const cuts = [], out = [];
@@ -550,7 +572,7 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null 
   const add = (cut) => { cuts.push(cut); return markOf(cuts.length - 1); };
   /** 새 장면이 글 뒤에서 시작하면 그 앞은 시작 층 — 층 0은 처음부터 보이므로 그냥 두면 새 장소가 미리 보인다 */
   const lead = () => { if (!cuts.length && out.some((l) => l.trim())) cuts.push({ kind: 'start' }); };
-  const flushCue = () => { if (cue == null) return; lead(); const c = cue; cue = null; block(cutBlock(add({ kind: c.cue == null ? 'leave' : 'move', ...c }))); };
+  const flushCue = () => { if (cue == null) return; lead(); const c = cue; cue = null; block(cutBlock(add({ kind: c.cue == null && !c.atPlace ? 'leave' : 'move', ...c }))); };
   const flushTurn = () => { if (!turn) return; lead(); const t = turn; turn = null; block(cutBlock(add({ kind: 'leave', ...t }))); };
   const whoIs = (n) => (/^(?:모두|전부|다)$/.test(n) ? ['*'] : [n, ...Object.keys(names || {}).filter((k) => names[k] === n)]);
   const cueOf = (said, from) => { const c = cueOuts(said), who = [...(c.out || []).flatMap(whoIs), ...(plan?.turns.get(from) || [])]; return { ...(!c.out ? { cue: said } : c.spec ? { cue: c.spec } : {}), ...(who.length ? { out: who } : {}) }; };
@@ -561,6 +583,10 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null 
     pos = to + 1;
     if (moveEnd > from && moveEnd <= to) moveDue = true;
     const f = FENCE_RE.exec(line);
+    const arrived = moves?.has(from);
+    if (arrived && (fence || f || depth || SOLID_RE.test(line) || cuts.length >= VN_MAX_CUTS - 2)) {
+      return extractCuts(text, packs, { anchor, assetSet, names, wake, exits });
+    }
     if (fence || f) {
       flushCue(); flushTurn();
       push(line);
@@ -568,6 +594,10 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null 
       else if (f && f[1][0] === fence[0] && f[1].length >= fence.length && line.trim() === f[1]) fence = null;
       if (fence) continue;
     } else {
+      if (arrived) {
+        flushTurn();
+        cue = { atPlace: moves.get(from), out: plan?.turns.get(from) };
+      }
       if (cue != null && !line.trim()) continue;
       const said = depth === 0 && cuts.length < VN_MAX_CUTS - 2 ? CUE_RE.exec(line)?.[1] : null;
       if (said) { flushCue(); flushTurn(); cue = cueOf(said, from); continue; }   // 무대 지시 — 다음 줄이 그림이면 그 그림과 한 장면
@@ -579,7 +609,7 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null 
       if (turn && line.trim()) {
         if (mine.length && !boxed && !text.slice(from, mine[0].start).trim()) { lead(); mine[0].cut = joined(mine[0].cut, turn); turn = null; } else flushTurn();
       }
-      if (depth === 0 && plan && cuts.length < VN_MAX_CUTS - 2 && (plan.turns.has(from) || plan.swap === from)) turn = { ...(plan.turns.has(from) ? { out: plan.turns.get(from) } : {}), ...(plan.swap === from ? { swap: true } : {}) };
+      if (!arrived && depth === 0 && plan && cuts.length < VN_MAX_CUTS - 2 && (plan.turns.has(from) || plan.swap === from)) turn = { ...(plan.turns.has(from) ? { out: plan.turns.get(from) } : {}), ...(plan.swap === from ? { swap: true } : {}) };
       for (const m of line.matchAll(BOX_RE)) depth = Math.max(0, depth + (m[1] ? -1 : 1));
       if (!mine.length) push(line);
       else {
@@ -621,6 +651,7 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null 
     }
   }
   flushCue();
+  if (moves && cuts.length > VN_MAX_CUTS) return extractCuts(text, packs, { anchor, assetSet, names, wake, exits });
   return { text: out.join('\n'), cuts };
 }
 
@@ -1282,14 +1313,24 @@ function renderVnMessage(content, ctx) {
   const whoIn = (name) => { for (const n of [name, name.replace(/[._-]\d+$/, '')]) { const v = ctx.packs.map((p) => routeTag(p, n)).find(Boolean); if (v) return Object.values(v)[0]; } return name; };
   const left = ctx.left && ctx.startWords && ctx.left.place && ctx.startPlace && ctx.left.place !== ctx.startPlace ? ctx.left : null;
   const prevChars = left && cfg.leave !== false ? [] : (ctx.prevChars || []).map((name) => ({ who: whoIn(name), name }));
-  const exits = cast || cfg.leave === false ? null : { here: prevChars.map((p) => p.who), live: !!ctx.more, to: left && !ctx.moveAnchor ? ctx.startPlace : null };
-  const body = extractCuts(balanceHtml(note.text), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names, wake: (c) => !!(act(c) || se(c)), exits });
+  const exits = cast || cfg.leave === false ? null : { here: prevChars.map((p) => p.who), live: !!ctx.more, to: left && !ctx.moveAnchor && !ctx.sceneMoves?.length ? ctx.startPlace : null };
+  const body = extractCuts(balanceHtml(note.text), ctx.packs, { anchor: ctx.moveAnchor, sceneMoves: ctx.placeScene ? ctx.sceneMoves : null, assetSet, names: cfg.names, wake: (c) => !!(act(c) || se(c)), exits });
   body.text = dropCues(body.text);   // 컷이 못 된 지시(줄 가운데 · 상한 뒤)는 글에서 걷는다
   for (const c of body.cuts) if (c.kind === 'img') { if (cfg.fx?.mood) c.act = act(c); if (loud) c.se = se(c); }
   const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words, cfg.bg.fallback), assetSet) : null);
   const cues = body.cuts.filter((c) => c.cue), scenes = cues.length && ctx.cueScenes ? ctx.cueScenes(cues.map((c) => c.cue)) : [];
   cues.forEach((c, i) => { if (scenes[i]) c.scene = { bg: bgOf(scenes[i].words), place: scenes[i].place, sky: scenes[i].sky, tune: scenes[i].tune }; });
-  const swap = body.cuts.find((c) => c.swap), first = swap ? left : { words: ctx.startWords, place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune };
+  // AI가 보낸 이름은 무대 지시문으로 해석하지 않는다. 장소만 바꾼 사본을 조회하고 마지막 컷은 실제 정산 상태를 쓴다.
+  const arrivals = body.cuts.filter((c) => c.atPlace);
+  arrivals.forEach((c, i) => {
+    const sc = i === arrivals.length - 1 ? { words: ctx.endWords, place: ctx.endPlace, sky: ctx.endSky, tune: ctx.endTune } : ctx.placeScene(c.atPlace);
+    c.scene = { bg: bgOf(sc.words), place: sc.place, sky: sc.sky, tune: sc.tune };
+  });
+  const swap = body.cuts.find((c) => c.swap);
+  // [같이 일하기]처럼 버튼이 먼저 옮긴 턴. 첫 도착 전 서술이 출발지를 가리키면 거기서 시작한다.
+  const intro = left && arrivals.length ? narration(note.text.slice(0, Math.max(0, findAnchor(note.text, ctx.sceneMoves[0].anchor)))) : '';
+  const fromLeft = left && intro.includes(left.place) && !intro.includes(ctx.startPlace);
+  const first = swap || fromLeft ? left : { words: ctx.startWords, place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune };
   if (swap && !swap.scene) swap.scene = { bg: bgOf(ctx.startWords), place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune };
   const layers = stageLayers(body.cuts, {
     n, picks, startBg: bgOf(first.words), endBg: bgOf(ctx.endWords),

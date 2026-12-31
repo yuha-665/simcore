@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.75.1
-//@display-name SimCore (시뮬 엔진) v1.75.1 🖥️ 전체화면 상태창 탭 수정
+//@version 1.76.0
+//@display-name SimCore (시뮬 엔진) v1.76.0 🎬 한 응답 안에서 여러 번 배경 전환
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -6986,11 +6986,31 @@ function balanceHtml(text) {
   return out + fence + (open.length ? '\n\n' + open.reverse().map((t) => `</${t}>`).join('') : '');
 }
 
+// 도착 인용을 앞에서부터 한 번씩 찾는다. 저장된 원문은 건드리지 않고 그릴 때만 줄 앞에 컷을 놓는다.
+// 직접 쓴 무대 지시가 있거나 편집으로 경로가 끊어졌으면 일부만 그리다 중간 장소에 멈추지 않는다.
+function moveLines(text, moves) {
+  if (!Array.isArray(moves) || !moves.length || moves.length > 8 || /⟦(?:무대|stage)[ \t]*[:：]/i.test(text)) return null;
+  const lines = new Map();
+  let cursor = 0;
+  for (const row of moves) {
+    if (typeof row?.anchor !== 'string' || !row.anchor.trim() || typeof row.place !== 'string') return null;
+    const offset = findAnchor(text.slice(cursor), row.anchor);
+    if (offset < 0) return null;
+    const pos = cursor + offset, start = text.lastIndexOf('\n', pos - 1) + 1;
+    // findAnchor의 앞 12자 추측만으로는 다른 장면을 열지 않는다.
+    if (!text.slice(pos).replace(/\s+/g, ' ').startsWith(row.anchor.replace(/\s+/g, ' '))) return null;
+    lines.set(start, row.place);
+    const end = text.indexOf('\n', pos);
+    cursor = end < 0 ? text.length : end + 1;
+  }
+  return lines;
+}
+
 /**
  * 이 글에서 누가 언제 내려가나 (v1.69.0) → { pics: Map(그림 번호 → 사람들), turns: Map(구분선 · 지시 줄의 자리 → 사람들), move: 장소 이동에서 내려갈 사람들 | null, swap: 새 장소로 바뀌는 구분선의 자리 | null }.
  * to = 글이 시작하기 전에 이미 옮겨 간 장소(단추로 떠난 턴). 모델은 떠나는 장면부터 쓰곤 한다 — 첫 구분선 앞의 서술에는 그 장소가 없고 바로 뒤에는 있으면, 그 구분선이 도착한 자리다.
  */
-function exitsOf(text, hits, moveEnd, names, { here = [], live = false, max = 2, to = null }) {
+function exitsOf(text, hits, moveEnd, names, { here = [], live = false, max = 2, to = null }, moves) {
   let bare = text;   // 그림 태그 자리는 빈칸으로 — 자리는 그대로
   for (const h of hits) bare = bare.slice(0, h.start) + ' '.repeat(h.end - h.start) + bare.slice(h.end);
   const people = [...new Set([...here, ...hits.map((h) => h.cut.who)])].map((w) => [w, String(names?.[w] || w)]).filter(([, n]) => n), events = [], at = [];
@@ -7006,6 +7026,7 @@ function exitsOf(text, hits, moveEnd, names, { here = [], live = false, max = 2,
       if (swap == null && near && to) swap = { line: from };
       continue;
     }
+    if (moves?.has(from)) put({ k: 'turn' }, { line: from });
     const said = narration(line);
     if (said.trim() || line.trim()) put({ k: 'say', of: people.filter(([, n]) => said.includes(n)).map(([w]) => w) }, {});
     if (to && said.includes(to)) { if (!past) to = null; else if (near && swap) swap.ok = true; }
@@ -7030,7 +7051,7 @@ function exitsOf(text, hits, moveEnd, names, { here = [], live = false, max = 2,
  *   · 장면이 바뀌는 줄(구분선)에서 내려갈 사람이 있으면 사람만 내려가는 컷({kind:'leave'}, v1.69.0) — 바로 뒤가 그림이면 그 그림과 한 장면. 컷의 out = 그때 내려가는 사람들.
  *   · 실물에 못 맞춘 그림과 상한을 넘은 그림은 컷이 아니다 — 글 속 그림으로 남는다(무대에도 글에도 없는 그림이 안 생기게).
  */
-function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null }) {
+function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null, sceneMoves = null }) {
   const byStart = new Map();
   for (const { re, keys, pack } of tagPatterns(packs)) {
     for (const m of text.matchAll(re)) {
@@ -7047,15 +7068,16 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null 
     const cut = cutOf(h.cands, assetSet);
     if (cut && cut.name != null) hits.push({ ...h, cut });
   }
-  const at = findAnchor(text, anchor);
-  if (!hits.length && at < 0 && !/⟦(?:무대|stage)/i.test(text) && !exits?.here?.length) return { text, cuts: [] };
+  const moves = moveLines(text, sceneMoves);
+  const at = moves ? -1 : findAnchor(text, anchor);
+  if (!moves && !hits.length && at < 0 && !/⟦(?:무대|stage)/i.test(text) && !exits?.here?.length) return { text, cuts: [] };
   let moveEnd = -1;
   if (at >= 0) {
     const gap = /\n[ \t]*\n/.exec(text.slice(at));
     moveEnd = text.slice(0, gap ? at + gap.index : text.length).trimEnd().length;
   }
 
-  const plan = exits ? exitsOf(text, hits, moveEnd, names, exits) : null;   // 떠난 사람 (v1.69.0)
+  const plan = exits ? exitsOf(text, hits, moveEnd, names, exits, moves) : null;   // 떠난 사람 (v1.69.0)
   hits.forEach((h, k) => { const who = plan?.pics.get(k); if (who) h.cut = { ...h.cut, out: who }; });
 
   const cuts = [], out = [];
@@ -7066,7 +7088,7 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null 
   const add = (cut) => { cuts.push(cut); return markOf(cuts.length - 1); };
   /** 새 장면이 글 뒤에서 시작하면 그 앞은 시작 층 — 층 0은 처음부터 보이므로 그냥 두면 새 장소가 미리 보인다 */
   const lead = () => { if (!cuts.length && out.some((l) => l.trim())) cuts.push({ kind: 'start' }); };
-  const flushCue = () => { if (cue == null) return; lead(); const c = cue; cue = null; block(cutBlock(add({ kind: c.cue == null ? 'leave' : 'move', ...c }))); };
+  const flushCue = () => { if (cue == null) return; lead(); const c = cue; cue = null; block(cutBlock(add({ kind: c.cue == null && !c.atPlace ? 'leave' : 'move', ...c }))); };
   const flushTurn = () => { if (!turn) return; lead(); const t = turn; turn = null; block(cutBlock(add({ kind: 'leave', ...t }))); };
   const whoIs = (n) => (/^(?:모두|전부|다)$/.test(n) ? ['*'] : [n, ...Object.keys(names || {}).filter((k) => names[k] === n)]);
   const cueOf = (said, from) => { const c = cueOuts(said), who = [...(c.out || []).flatMap(whoIs), ...(plan?.turns.get(from) || [])]; return { ...(!c.out ? { cue: said } : c.spec ? { cue: c.spec } : {}), ...(who.length ? { out: who } : {}) }; };
@@ -7077,6 +7099,10 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null 
     pos = to + 1;
     if (moveEnd > from && moveEnd <= to) moveDue = true;
     const f = FENCE_RE.exec(line);
+    const arrived = moves?.has(from);
+    if (arrived && (fence || f || depth || SOLID_RE.test(line) || cuts.length >= VN_MAX_CUTS - 2)) {
+      return extractCuts(text, packs, { anchor, assetSet, names, wake, exits });
+    }
     if (fence || f) {
       flushCue(); flushTurn();
       push(line);
@@ -7084,6 +7110,10 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null 
       else if (f && f[1][0] === fence[0] && f[1].length >= fence.length && line.trim() === f[1]) fence = null;
       if (fence) continue;
     } else {
+      if (arrived) {
+        flushTurn();
+        cue = { atPlace: moves.get(from), out: plan?.turns.get(from) };
+      }
       if (cue != null && !line.trim()) continue;
       const said = depth === 0 && cuts.length < VN_MAX_CUTS - 2 ? CUE_RE.exec(line)?.[1] : null;
       if (said) { flushCue(); flushTurn(); cue = cueOf(said, from); continue; }   // 무대 지시 — 다음 줄이 그림이면 그 그림과 한 장면
@@ -7095,7 +7125,7 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null 
       if (turn && line.trim()) {
         if (mine.length && !boxed && !text.slice(from, mine[0].start).trim()) { lead(); mine[0].cut = joined(mine[0].cut, turn); turn = null; } else flushTurn();
       }
-      if (depth === 0 && plan && cuts.length < VN_MAX_CUTS - 2 && (plan.turns.has(from) || plan.swap === from)) turn = { ...(plan.turns.has(from) ? { out: plan.turns.get(from) } : {}), ...(plan.swap === from ? { swap: true } : {}) };
+      if (!arrived && depth === 0 && plan && cuts.length < VN_MAX_CUTS - 2 && (plan.turns.has(from) || plan.swap === from)) turn = { ...(plan.turns.has(from) ? { out: plan.turns.get(from) } : {}), ...(plan.swap === from ? { swap: true } : {}) };
       for (const m of line.matchAll(BOX_RE)) depth = Math.max(0, depth + (m[1] ? -1 : 1));
       if (!mine.length) push(line);
       else {
@@ -7137,6 +7167,7 @@ function extractCuts(text, packs, { anchor, assetSet, names, wake, exits = null 
     }
   }
   flushCue();
+  if (moves && cuts.length > VN_MAX_CUTS) return extractCuts(text, packs, { anchor, assetSet, names, wake, exits });
   return { text: out.join('\n'), cuts };
 }
 
@@ -7798,14 +7829,24 @@ function renderVnMessage(content, ctx) {
   const whoIn = (name) => { for (const n of [name, name.replace(/[._-]\d+$/, '')]) { const v = ctx.packs.map((p) => routeTag(p, n)).find(Boolean); if (v) return Object.values(v)[0]; } return name; };
   const left = ctx.left && ctx.startWords && ctx.left.place && ctx.startPlace && ctx.left.place !== ctx.startPlace ? ctx.left : null;
   const prevChars = left && cfg.leave !== false ? [] : (ctx.prevChars || []).map((name) => ({ who: whoIn(name), name }));
-  const exits = cast || cfg.leave === false ? null : { here: prevChars.map((p) => p.who), live: !!ctx.more, to: left && !ctx.moveAnchor ? ctx.startPlace : null };
-  const body = extractCuts(balanceHtml(note.text), ctx.packs, { anchor: ctx.moveAnchor, assetSet, names: cfg.names, wake: (c) => !!(act(c) || se(c)), exits });
+  const exits = cast || cfg.leave === false ? null : { here: prevChars.map((p) => p.who), live: !!ctx.more, to: left && !ctx.moveAnchor && !ctx.sceneMoves?.length ? ctx.startPlace : null };
+  const body = extractCuts(balanceHtml(note.text), ctx.packs, { anchor: ctx.moveAnchor, sceneMoves: ctx.placeScene ? ctx.sceneMoves : null, assetSet, names: cfg.names, wake: (c) => !!(act(c) || se(c)), exits });
   body.text = dropCues(body.text);   // 컷이 못 된 지시(줄 가운데 · 상한 뒤)는 글에서 걷는다
   for (const c of body.cuts) if (c.kind === 'img') { if (cfg.fx?.mood) c.act = act(c); if (loud) c.se = se(c); }
   const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words, cfg.bg.fallback), assetSet) : null);
   const cues = body.cuts.filter((c) => c.cue), scenes = cues.length && ctx.cueScenes ? ctx.cueScenes(cues.map((c) => c.cue)) : [];
   cues.forEach((c, i) => { if (scenes[i]) c.scene = { bg: bgOf(scenes[i].words), place: scenes[i].place, sky: scenes[i].sky, tune: scenes[i].tune }; });
-  const swap = body.cuts.find((c) => c.swap), first = swap ? left : { words: ctx.startWords, place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune };
+  // AI가 보낸 이름은 무대 지시문으로 해석하지 않는다. 장소만 바꾼 사본을 조회하고 마지막 컷은 실제 정산 상태를 쓴다.
+  const arrivals = body.cuts.filter((c) => c.atPlace);
+  arrivals.forEach((c, i) => {
+    const sc = i === arrivals.length - 1 ? { words: ctx.endWords, place: ctx.endPlace, sky: ctx.endSky, tune: ctx.endTune } : ctx.placeScene(c.atPlace);
+    c.scene = { bg: bgOf(sc.words), place: sc.place, sky: sc.sky, tune: sc.tune };
+  });
+  const swap = body.cuts.find((c) => c.swap);
+  // [같이 일하기]처럼 버튼이 먼저 옮긴 턴. 첫 도착 전 서술이 출발지를 가리키면 거기서 시작한다.
+  const intro = left && arrivals.length ? narration(note.text.slice(0, Math.max(0, findAnchor(note.text, ctx.sceneMoves[0].anchor)))) : '';
+  const fromLeft = left && intro.includes(left.place) && !intro.includes(ctx.startPlace);
+  const first = swap || fromLeft ? left : { words: ctx.startWords, place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune };
   if (swap && !swap.scene) swap.scene = { bg: bgOf(ctx.startWords), place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune };
   const layers = stageLayers(body.cuts, {
     n, picks, startBg: bgOf(first.words), endBg: bgOf(ctx.endWords),
@@ -19074,7 +19115,7 @@ const paperMod = require('./papers');  // 결과 종이 (v1.64.0)
 const bondMod = require('./bond');     // 관계 단계 (v1.67.0)
 const gazMod = require('./gazette');   // 주간 신문 (v1.74.0)
 const questMod = require('./quest');    // 의뢰판 (v1.7.9) — 옵트인
-const vnMod = require('./vn');          // VN 무대 (v1.29.0) — 장소가 바뀐 자리(move_at)만 엔진 몫, 옵트인
+const vnMod = require('./vn');          // VN 무대 — 장소 이동 인용과 한 응답 안의 동선
 const mapMod = require('./map');        // 지도 (v1.23.0) — 들른 곳 기록, 옵트인
 const choiceMod = require('./choice');  // 보조가 쓰는 갈림길 (v1.8.0) — 옵트인
 const fightMod = require('./fight');    // 전투 안무 (v1.6.0) — checks[].fight, 옵트인
@@ -20941,27 +20982,53 @@ function parseSetupResponse(text) {
 
 /** 보조 모델 델타만 적용 (캡·검증) — outputPhase 내부와 지연 소급 적용에서 공용 */
 /** changes 안에 넣어 온 move_at을 끌어올린다 — VN 봇이고 그 이름의 변수가 없을 때만 (liftClock과 같은 관대함) */
-function liftMove(schema, changes, moveAt) {
-  const v = changes?.move_at;
-  if (v === undefined || !vnMod.vnConfig(schema) || (schema.vars || []).some((x) => x.id === 'move_at')) return { changes, moveAt };
-  const { move_at: _, ...rest } = changes;
-  return { changes: rest, moveAt: moveAt ?? (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : null) };
+function liftMove(schema, changes, moveAt, sceneMoves) {
+  const v = changes?.move_at, rows = changes?.scene_moves;
+  if ((v === undefined && rows === undefined) || !vnMod.vnConfig(schema)) return { changes, moveAt, sceneMoves };
+  const rest = { ...changes };
+  if (v !== undefined && !(schema.vars || []).some((x) => x.id === 'move_at')) {
+    delete rest.move_at;
+    if (typeof v === 'string' && v.trim()) moveAt ??= v.trim().slice(0, 80);
+  }
+  if (rows !== undefined && !(schema.vars || []).some((x) => x.id === 'scene_moves')) {
+    delete rest.scene_moves;
+    if (Array.isArray(rows)) sceneMoves ??= rows;
+  }
+  return { changes: rest, moveAt, sceneMoves };
 }
 
-/** 장소가 정말 바뀌었을 때만 { anchor: 인용 } (VN 무대 v1.29.0) */
-function vnMoveOf(schema, before, after, moveAt) {
+// 동선은 표시용이다. 최종 장소는 기존 changes 검증을 거친 상태만 믿는다.
+// 왕복은 장소 델타가 비어도 된다. 이동 하나가 깨지면 엉뚱한 곳에 멈추지 않도록 종전의 단일 이동으로 돌아간다.
+function vnMoveOf(schema, before, after, moveAt, sceneMoves) {
   const pv = vnMod.placeVarOf(schema);
-  if (!pv || !moveAt) return null;
+  if (!pv || (!moveAt && !sceneMoves)) return null;
   const at = (s) => String(makeLookup(schema, s.vars)(pv) ?? '');
-  return at(before) !== at(after) ? { anchor: moveAt } : null;
+  const from = at(before), to = at(after);
+  const single = from !== to && moveAt ? { anchor: moveAt } : null;
+  if (!Array.isArray(sceneMoves) || !sceneMoves.length || sceneMoves.length > 8 || !after.meta.auxOpen?.includes(pv)) return single;
+  const allow = schema.updater?.allow?.find((a) => a.id === pv);
+  const def = schema.vars.find((v) => v.id === pv);
+  const bg = vnMod.vnConfig(schema).bg;
+  if (!allow || !def || !bg.pattern.includes('{place}')) return single;
+  const moves = [];
+  for (const row of sceneMoves) {
+    const place = typeof row?.place === 'string' ? row.place.trim() : '';
+    const anchor = typeof row?.anchor === 'string' ? row.anchor.trim() : '';
+    if (!place || place.length > 100 || anchor.length < 4 || anchor.length > 80) return single;
+    const known = def.type === 'enum' ? def.enum.includes(place) : Object.prototype.hasOwnProperty.call(bg.places, place);
+    if (!known || (place !== from && !valueOpen(schema, before, allow, place))) return single;
+    if (place !== (moves[moves.length - 1]?.place ?? from)) moves.push({ place, anchor });
+  }
+  if (!moves.length || moves[moves.length - 1].place !== to) return single;
+  return { ...single, moves };
 }
 
-function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false, moveAt = null } = {}) {
+function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false, moveAt = null, sceneMoves = null } = {}) {
   const state = reconcileState(schema, clone(prevState));
   delete state.meta.auxMiss;   // 늦게라도 받았다 (v1.58.0)
   const changeLog = [];
   const openIds = Array.isArray(prevState?.meta?.auxOpen) ? new Set(prevState.meta.auxOpen) : null; // 프롬프트가 연 집합 (v1.14.6)
-  ({ changes, moveAt } = liftMove(schema, changes, moveAt));
+  ({ changes, moveAt, sceneMoves } = liftMove(schema, changes, moveAt, sceneMoves));
   ({ changes, clock } = liftClock(schema, changes, clock));
   // 그 턴의 시간 규칙은 이미 돌았다 (v1.59.0): 고정표가 정한 턴이면 보조의 분을 버리고, 사건이 굳혀 둔 몫(쓰러져 여덟 시간)이 있으면 시각 보고가
   // 그것을 덮지 않게 비킨다 — 처음부터 온 답과 같은 결과가 되도록
@@ -20989,7 +21056,7 @@ function applyChangesToState(schema, prevState, changes, reasons, seenText = nul
     const det = sanitizeDetected(schema, detected);
     if (det.length) state.meta.wordUnlock = { ...(state.meta.wordUnlock || {}), ...Object.fromEntries(det.map((id) => [id, true])) };
   }
-  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, prevState, state, moveAt) ?? state.meta.vnMove ?? null;
+  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, prevState, state, moveAt, sceneMoves) ?? state.meta.vnMove ?? null;
   // 지연·브리지 소급 경로 — outputPhase가 이미 자기 몫을 쓴 뒤라 이어 붙인다
   recordChangeMemo(schema, state, changeLog, true);
   return { state, changeLog, rejected };
@@ -21095,12 +21162,12 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
 }
 
 // ── ② 응답 단계 (afterRequest/output) ────────────────────────
-function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, stream = null, gazette = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null } = {}) {
+function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, stream = null, gazette = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null, sceneMoves = null } = {}) {
   const state = reconcileState(schema, clone(sendState));
   const changeLog = [];
   const firedEvents = [];
   const cast = streamMod.begin(schema, state);   // 라이브 방송 (v1.42.0) — 요청을 보낸 그 상태로 이 응답이 라이브인지 찍는다. 델타보다 먼저
-  ({ changes, moveAt } = liftMove(schema, changes, moveAt));
+  ({ changes, moveAt, sceneMoves } = liftMove(schema, changes, moveAt, sceneMoves));
   ({ changes, clock } = liftClock(schema, changes, clock));   // 시각 보고 (v1.19.0) — changes 안에 넣어 온 것도
 
   // 5. 보조 모델 델타 적용 — 지난 턴 신고(wordUnlock)가 있으면 여기서 소비된다
@@ -21512,7 +21579,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   sheetMod.resolveDue(schema, state, { moment: sheetMoment === true });
 
   // 8.98 VN 무대 (v1.29.0) — 이번 응답에서 장소가 바뀐 자리. 켠 봇만 자리를 만들고, 매 턴 새로 쓴다(지난 인용이 남지 않게)
-  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, sendState, state, moveAt);
+  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, sendState, state, moveAt, sceneMoves);
 
   // 8.99 톡방 알림 (v1.41.0) — 이번 턴이 다 끝난 상태로 조건을 본다. 숫자는 이때 값으로 굳는다
   if (msgrMod.msgrConfig(schema)) noteTalk(schema, changeLog, msgrMod.runNotices(schema, state));
@@ -22204,6 +22271,7 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   // 시킨 일이 없는 지시서가 된다 — 모델이 image·suggest까지 같이 흘려버린다.
   // JSON 겉껍데기(changes/reasons)는 그대로 둔다: 파서·적용 경로가 한 갈래로 유지된다.
   if (faceAsk) opts.addBudget?.(600);
+  if (movePlace) opts.addBudget?.(400);
   const noVars = !specs;
   const sheetAsk = (!opts.allowAll && state) ? sheetMod.auxAsk(schema, state) : null; // 동적 시트 (v1.27.0) — 이번 턴에 실린 시트만
 
@@ -22346,6 +22414,7 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     imgSpec || null,
     movePlace ? '' : null,
     movePlace ? `If the scene moves to another place in this reply (you change "${movePlace}"), also include "move_at": a short quote (10-25 chars) copied EXACTLY from the paragraph where the new place begins.` : null,
+    movePlace ? `- 이번 서사에서 실제로 여러 번 이동하면 출발지로 돌아온 경우에도 최상위 "scene_moves"에 도착 순서대로 모두 적어라(복귀 포함, 최대 8개). 예: [{"place":"도착지 이름","anchor":"도착 문단에서 그대로 딴 10~25자"},{"place":"돌아온 장소 이름","anchor":"복귀 문단의 고유한 인용"}]. place는 위 ${movePlace}의 허용 장소만. 언급·계획·회상은 제외한다. changes.${movePlace}에는 최종 장소가 달라질 때만 그 장소 하나를 적어라.` : null,
   ].filter((x) => x !== null).join('\n');
 }
 
@@ -22753,7 +22822,7 @@ function parseAuxResponse(text) {
   const obj = extractJsonObject(text, 'changes');
   if (!obj) return null;
   // (함수 안에 두는 이유: test-parse가 이 함수를 단독 추출해 평가한다)
-  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'gazette', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at', 'faces'];
+  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'gazette', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at', 'scene_moves', 'faces'];
   // (v1.14.5) 아는 최상위 키가 하나도 없는 객체({"delta":…})는 형식 위반 — "변화 없음"으로 삼키면 어댑터의 재시도 기회를 잃는다
   if (!KNOWN_AUX_KEYS.some((k) => k in obj)) return null;
   const changes = (obj.changes && typeof obj.changes === 'object' && !Array.isArray(obj.changes)) ? { ...obj.changes } : {};
@@ -22792,6 +22861,7 @@ function parseAuxResponse(text) {
     sheetNotes: (sheetNotesRaw && typeof sheetNotesRaw === 'object' && !Array.isArray(sheetNotesRaw)) ? sheetNotesRaw : null,
     sheetMoment: sheetMomentRaw === true || sheetMomentRaw === 'true' || sheetMomentRaw === 1,
     // VN 무대 (v1.29.0) — 새 장소가 시작되는 문단의 인용. 장소가 정말 바뀌었는지는 엔진 outputPhase가 본다
+    sceneMoves: Array.isArray(obj.scene_moves) ? obj.scene_moves : null,
     moveAt: (typeof obj.move_at === 'string' && obj.move_at.trim()) ? obj.move_at.trim().slice(0, 80) : null,
     truncated: obj.__truncated === true };  // 잘린 응답을 구제한 것 (v1.9.8) — 어댑터가 상태줄·콘솔에 알린다
 }
@@ -24141,6 +24211,7 @@ class SimSession {
       clock: parsed.clock ?? null,          // 시각 보고 (v1.19.0) — 장면이 끝난 시각. 빼기는 엔진이
       sheetNotes: parsed.sheetNotes ?? null, // 동적 시트 메모 (v1.27.0) — 같은 응답에 얹혀 온다
       sheetMoment: parsed.sheetMoment === true, // 동적 시트 일단락 신호 (v1.27.0)
+      sceneMoves: parsed.sceneMoves ?? null,
       moveAt: parsed.moveAt ?? null,         // VN 무대 (v1.29.0) — 장소가 바뀐 문단의 인용
     });
     // 동적 시트 (v1.27.0) — 되감기가 돈 턴이면 다음 갱신 대화를 그 뒤부터. 응답 단계 되감기는 이 응답까지 지워진 시간선(cut = outIndex),
@@ -54447,7 +54518,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (!parsed) { console.log('[simcore] 지연 응답 JSON 파싱 실패:', text.slice(0, 150)); return null; }
     if (parsed.truncated) console.log('[simcore] 지연 응답 잘림 — 완성된 항목만 반영');
     const amended = engine.applyChangesToState(schema, session.current, parsed.changes, parsed.reasons, seenText, parsed.suggest, parsed.conflicts, parsed.detected,
-      { clock: parsed.clock, dayPassed: parsed.dayPassed, moveAt: parsed.moveAt }); // 지연 경로도 시각 보고 프롬프트로 물었다 — 안 넘기면 시간이 멈춘다 (v1.19.0)
+      { sceneMoves: parsed.sceneMoves, clock: parsed.clock, dayPassed: parsed.dayPassed, moveAt: parsed.moveAt }); // 지연 경로도 시각 보고 프롬프트로 물었다 — 안 넘기면 시간이 멈춘다 (v1.19.0)
     session.current = amended.state;
     // 보드 델타 (v0.95) — 지연 경로에서도 적용. 표류 rng는 비시드(소급이라 리롤 정합 무관)
     if (parsed.board && boardMod.boardConfig(schema)) {
@@ -54581,7 +54652,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     const base = clean ? engine.reconcileState(schema, send) : sess.current;
     const narr = engine.dropThoughts(stripMarkers(String(msgs[n].data ?? ''))), setup = await sess.isSetupTurn(n);
     if (!setup && !engine.auxHasWork(schema, base, narr)) return no('이 봇은 보조 모델에게 시킬 일이 없어요.');
-    const vnCfg = vnMod.vnConfig(schema), scene = () => (vnCfg ? JSON.stringify(vnScene(schema, vnCfg, sess.current)) : ''), was = scene();
+    const vnCfg = vnMod.vnConfig(schema), scene = () => (vnCfg ? JSON.stringify([vnScene(schema, vnCfg, sess.current), sess.current.meta.vnMove]) : ''), was = scene();
     if (sess !== session || taken()) return no(TURN_BUSY_MSG);   // 읽는 사이 말을 보냈다
     let release = null;
     auxRedo = { n, sess }; auxRedoNote = null; clearTimeout(auxRedoTimer);
@@ -54752,6 +54823,9 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
             const sess = await landOn(t, outIndex);
             if (!sess) { console.log('[simcore] 지연 결과 폐기 — 다음 턴이 진행됨 (out', outIndex, '/ 지금', lastOutIndex + ')'); lastAux.status = `${lastAux.status || ''} · 지연 결과가 늦게 와서 버림`; return; }
             await applyLate(text, { t, sess, outIndex, seenText });
+            if (sess.current.meta.vnMove?.moves && viewing(t) && lastOutIndex === outIndex && !turnBusy) {
+              await redrawMessage(t.chaIdx, t.chatIdx, outIndex);
+            }
           }, '델타', () => blockedMiss(t, outIndex));
         } else miss = a.miss;
         if (!auxText) console.log('[simcore] 즉시 경로 변화 없음 (지연 적용 대기 중이거나 응답 없음)');
@@ -54974,6 +55048,11 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         packs: [...open, ...packs.filter((p) => !open.includes(p))],   // 닫힌 팩도 뒤에 — 이미 쓴 태그는 조건이 닫힌 뒤에도 그림이다
         startWords: from && from.words, startPlace: from && from.place, endWords: end.words, endPlace: end.place, startSky: from && from.sky, endSky: end.sky, startTune: from && from.tune, endTune: end.tune, wasHot: !!mem.hot.get(Math.max(-1, ...[...mem.hot.keys()].filter((k) => k < n))),
         cueScenes: (specs) => { let s = st; return specs.map((x) => vnScene(sch, cfg, s = vnMod.cueState(sch, cfg, s, x))); },   // 무대 지시 (v1.38.0) — 앞 지시에 이어 쌓는다
+        sceneMoves: n <= last ? snap?.meta?.vnMove?.moves : null,
+        placeScene: (place) => {
+          const baseState = start || st;
+          return vnScene(sch, cfg, { ...baseState, vars: { ...baseState.vars, [vnMod.placeVarOf(sch)]: place } });
+        },
         moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
         prevChars: prev >= 0 ? mem.chars.get(prev) : [], left: left && start && snap ? vnScene(schemaForState(left), cfg, left) : null,   // 단추로 떠난 턴은 답을 쓰기 전에 장소가 바뀌어 있다 — 글이 떠나는 장면부터 시작하면 배경이 앞서간다 (v1.69.0)
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,

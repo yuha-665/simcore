@@ -5224,6 +5224,201 @@
       "quiet": true
     },
     {
+      "id": "side_stage",
+      "label": "개인 의뢰",
+      "type": "enum",
+      "enum": [
+        "없음",
+        "제안",
+        "수락",
+        "거절",
+        "완료",
+        "만료"
+      ],
+      "init": "없음",
+      "quiet": true
+    },
+    {
+      "id": "side_buyer",
+      "label": "의뢰인",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "side_title",
+      "label": "부탁한 일",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "side_from",
+      "label": "의뢰가 온 곳",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
+      "id": "side_good",
+      "label": "의뢰 품목",
+      "type": "enum",
+      "enum": [
+        "없음",
+        "우유",
+        "꿀",
+        "술",
+        "식수",
+        "연료"
+      ],
+      "init": "없음",
+      "quiet": true
+    },
+    {
+      "id": "side_qty",
+      "label": "의뢰 수량",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 120,
+      "quiet": true
+    },
+    {
+      "id": "side_left",
+      "label": "더 보낼 수량",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 120,
+      "quiet": true
+    },
+    {
+      "id": "side_add",
+      "label": "단위당 웃돈",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99999,
+      "quiet": true
+    },
+    {
+      "id": "side_paid",
+      "label": "받은 의뢰 대금",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99999999,
+      "quiet": true
+    },
+    {
+      "id": "side_no",
+      "label": "의뢰 번호",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 999999,
+      "quiet": true
+    },
+    {
+      "id": "side_due",
+      "label": "의뢰 마감일",
+      "type": "int",
+      "init": 0,
+      "min": -1,
+      "max": 999999,
+      "quiet": true
+    },
+    {
+      "id": "side_end",
+      "label": "의뢰가 끝난 날",
+      "type": "int",
+      "init": -1,
+      "min": -1,
+      "max": 999999,
+      "quiet": true
+    },
+    {
+      "id": "side_next",
+      "label": "다음 마을 의뢰",
+      "type": "int",
+      "init": 0,
+      "min": -1,
+      "max": 999999,
+      "quiet": true
+    },
+    {
+      "id": "side_check",
+      "label": "의뢰 확인일",
+      "type": "int",
+      "init": -1,
+      "min": -1,
+      "max": 999999,
+      "quiet": true
+    },
+    {
+      "id": "ask_buyer",
+      "label": "의뢰인 후보",
+      "type": "text",
+      "init": "",
+      "quiet": true,
+      "maxLength": 24,
+      "desc": "이번 장면에서 외부 NPC가 정제소 물건을 따로 사거나 공급해 달라고 구체적으로 요청할 때만 앞뒤 공백 없이 이름을 적고 ask_good, ask_qty, ask_when도 함께 보고. 정기 주문·소문·단순 관심·이미 처리한 부탁은 제외. 거래 일정은 plans에 중복 기록하지 않는다."
+    },
+    {
+      "id": "ask_good",
+      "label": "개인 의뢰 품목 후보",
+      "type": "enum",
+      "enum": [
+        "없음",
+        "우유",
+        "꿀",
+        "술",
+        "식수",
+        "연료"
+      ],
+      "init": "없음",
+      "quiet": true
+    },
+    {
+      "id": "ask_qty",
+      "label": "요청한 수량",
+      "type": "float",
+      "init": 0,
+      "min": -1,
+      "max": 121,
+      "desc": "요청한 수량을 양의 정수로(병·L·kg). 수량을 맡기면 0. 금액은 적지 않는다.",
+      "quiet": true
+    },
+    {
+      "id": "ask_when",
+      "label": "개인 의뢰 기한",
+      "type": "enum",
+      "enum": [
+        "미정",
+        "오늘",
+        "내일",
+        "모레",
+        "3일 뒤",
+        "4일 뒤",
+        "5일 뒤",
+        "6일 뒤",
+        "7일 뒤",
+        "조건 협의"
+      ],
+      "init": "미정",
+      "quiet": true,
+      "desc": "기한은 오늘 기준. 실제 구매 부탁이 있으나 조건을 맡기면 조건 협의. 단순 문의나 이레를 넘는 기한은 네 칸 모두 생략."
+    },
+    {
+      "id": "side_last",
+      "label": "이번 의뢰 수입",
+      "type": "int",
+      "init": 0,
+      "min": 0,
+      "max": 99999999,
+      "quiet": true
+    },
+    {
       "id": "paper_rank",
       "label": "지난주에 오른 등급",
       "type": "text",
@@ -5298,6 +5493,13 @@
     {
       "id": "paper_sub",
       "label": "신문 구독",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "paper_intro",
+      "label": "첫 신문 안내",
       "type": "bool",
       "init": false,
       "quiet": true
@@ -20888,6 +21090,106 @@
       "expr": "(game_item == \"트럼프\" ? (game_scene == 1 ? \"도둑잡기에서 조커만 모서리가 살짝 접혀 있다. 모르는 척 카드를 섞는다.\" : (game_scene == 2 ? \"카드 탑 맨 위에 마지막 두 장을 얹으려는데 선풍기가 이쪽으로 고개를 돌린다.\" : \"화려하게 카드를 섞어 보려다 소파 밑으로 하트 킹 한 장이 쏙 들어간다.\")) : (game_item == \"체스·오목 세트\" ? (game_scene == 1 ? \"오목판 한쪽에 바짝 몰아 둔 돌이 다섯 개인지 넷인지 손끝으로 짚어 본다.\" : (game_scene == 2 ? \"체스 말 하나가 모자라 병뚜껑을 나이트로 쓴다. 자꾸 직선으로 밀고 싶어진다.\" : \"지난번에 두다 만 판을 기억대로 복원해 보니 퀸이 셋이다.\")) : (game_item == \"보드게임\" ? (game_scene == 1 ? \"주사위가 말판 모서리에 비스듬히 걸렸다. 다시 던질지 규칙책을 뒤진다.\" : (game_scene == 2 ? \"가상 정제소를 운영하는 게임이다. 첫 칸부터 공과금 고지서가 나온다.\" : \"말을 고르는데 유독 작은 트럭 하나만 페인트가 다 벗겨져 있다.\")) : (game_item == \"다트판\" ? (game_scene == 1 ? \"한가운데보다 맞히기 어려운 가장 바깥의 가느다란 칸을 노린다.\" : (game_scene == 2 ? \"던지기 전에 꼭 하는 준비 동작이 갈수록 길고 거창해진다.\" : \"다트판에 꽂힌 세 발이 꼭 웃는 얼굴이다. 다음 한 발로 눈썹을 그려 본다.\")) : (game_item == \"2인용 게임기\" ? (game_scene == 1 ? \"협동 요리 게임에서 주문이 밀리는데 가상 주방 바닥에는 양파만 잔뜩 쌓였다.\" : (game_scene == 2 ? \"레이싱 게임의 지름길을 찾았다. 결승선이 보이는데 화면에는 역주행 표시가 뜬다.\" : \"캐릭터 선택 화면에서 작업복과 똑같이 생긴 의상을 발견했다.\")) : (game_item == \"노래방 기기\" ? (game_scene == 1 ? \"무작위 선곡을 눌렀더니 밀브룩에서 매일 듣는 가게 광고가 전주로 흐른다.\" : (game_scene == 2 ? \"마이크 시험 삼아 한 기침에 기계가 벌써 박수를 쳐 준다.\" : \"듀엣곡을 골랐는데 반주보다 두 번째 마이크를 누구에게 건넬지 고르는 시간이 더 길다.\")) : (game_item == \"당구대\" ? (game_scene == 1 ? \"쉬운 공을 놔두고 벽을 세 번 맞히는 길을 큐 끝으로 그려 본다.\" : (game_scene == 2 ? \"공이 주머니 끝에 딱 걸렸다. 숨을 죽이고 굴러 떨어지길 기다린다.\" : \"새로 칠한 초크가 코끝에 파랗게 묻었다. 본인만 아직 모른다.\")) : (game_item == \"VR 헤드셋\" ? (game_scene == 1 ? \"가상 절벽 위에 놓인 널빤지를 건너려는데 발끝에는 휴게실 러그가 닿는다.\" : (game_scene == 2 ? \"가상 낚시에서 월척을 낚았다. 허공에 뜬 물고기의 크기를 두 팔로 재 본다.\" : \"가상 바닷가에서 파도에 발이 젖을까 봐 자기도 모르게 바짓단을 걷어 올린다.\")) : \"\"))))))))"
     },
     {
+      "id": "side_old_today",
+      "label": "오늘 술 감정 약속",
+      "expr": "side_stage == \"없음\" and count(plans) > 0 ? (has(plans, \"브램에게 술 1병 감정·판매 @\" + (elapsed + 0)) ? 1 : (has(plans, \"브램에게 술 2병 감정·판매 @\" + (elapsed + 0)) ? 2 : (has(plans, \"브램에게 술 3병 감정·판매 @\" + (elapsed + 0)) ? 3 : (has(plans, \"브램에게 술 4병 감정·판매 @\" + (elapsed + 0)) ? 4 : (has(plans, \"브램에게 술 5병 감정·판매 @\" + (elapsed + 0)) ? 5 : (has(plans, \"브램에게 술 6병 감정·판매 @\" + (elapsed + 0)) ? 6 : (has(plans, \"브램에게 술 7병 감정·판매 @\" + (elapsed + 0)) ? 7 : (has(plans, \"브램에게 술 8병 감정·판매 @\" + (elapsed + 0)) ? 8 : (has(plans, \"브램에게 술 9병 감정·판매 @\" + (elapsed + 0)) ? 9 : (has(plans, \"브램에게 술 10병 감정·판매 @\" + (elapsed + 0)) ? 10 : (has(plans, \"브램에게 술 11병 감정·판매 @\" + (elapsed + 0)) ? 11 : (has(plans, \"브램에게 술 12병 감정·판매 @\" + (elapsed + 0)) ? 12 : (has(plans, \"브램에게 술 13병 감정·판매 @\" + (elapsed + 0)) ? 13 : (has(plans, \"브램에게 술 14병 감정·판매 @\" + (elapsed + 0)) ? 14 : (has(plans, \"브램에게 술 15병 감정·판매 @\" + (elapsed + 0)) ? 15 : 0))))))))))))))) : 0"
+    },
+    {
+      "id": "side_old_next",
+      "label": "내일 술 감정 약속",
+      "expr": "side_stage == \"없음\" and count(plans) > 0 ? (has(plans, \"브램에게 술 1병 감정·판매 @\" + (elapsed + 1)) ? 1 : (has(plans, \"브램에게 술 2병 감정·판매 @\" + (elapsed + 1)) ? 2 : (has(plans, \"브램에게 술 3병 감정·판매 @\" + (elapsed + 1)) ? 3 : (has(plans, \"브램에게 술 4병 감정·판매 @\" + (elapsed + 1)) ? 4 : (has(plans, \"브램에게 술 5병 감정·판매 @\" + (elapsed + 1)) ? 5 : (has(plans, \"브램에게 술 6병 감정·판매 @\" + (elapsed + 1)) ? 6 : (has(plans, \"브램에게 술 7병 감정·판매 @\" + (elapsed + 1)) ? 7 : (has(plans, \"브램에게 술 8병 감정·판매 @\" + (elapsed + 1)) ? 8 : (has(plans, \"브램에게 술 9병 감정·판매 @\" + (elapsed + 1)) ? 9 : (has(plans, \"브램에게 술 10병 감정·판매 @\" + (elapsed + 1)) ? 10 : (has(plans, \"브램에게 술 11병 감정·판매 @\" + (elapsed + 1)) ? 11 : (has(plans, \"브램에게 술 12병 감정·판매 @\" + (elapsed + 1)) ? 12 : (has(plans, \"브램에게 술 13병 감정·판매 @\" + (elapsed + 1)) ? 13 : (has(plans, \"브램에게 술 14병 감정·판매 @\" + (elapsed + 1)) ? 14 : (has(plans, \"브램에게 술 15병 감정·판매 @\" + (elapsed + 1)) ? 15 : 0))))))))))))))) : 0"
+    },
+    {
+      "id": "side_plan_qty",
+      "label": "달력의 감정 수량",
+      "expr": "side_old_today > 0 ? side_old_today : side_old_next"
+    },
+    {
+      "id": "side_live",
+      "label": "진행 중인 의뢰",
+      "expr": "(side_stage == \"제안\" or side_stage == \"수락\") and elapsed <= side_due"
+    },
+    {
+      "id": "side_days",
+      "label": "의뢰 남은 날",
+      "expr": "side_due - elapsed"
+    },
+    {
+      "id": "side_deadline",
+      "label": "개인 의뢰 기한",
+      "expr": "side_days < 0 ? \"기한 지남\" : (side_days == 0 ? \"오늘\" : (side_days == 1 ? \"내일\" : side_days + \"일 뒤\")) + \"(\" + ((dow + side_days) % 7 == 0 ? \"일\" : ((dow + side_days) % 7 == 1 ? \"월\" : ((dow + side_days) % 7 == 2 ? \"화\" : ((dow + side_days) % 7 == 3 ? \"수\" : ((dow + side_days) % 7 == 4 ? \"목\" : ((dow + side_days) % 7 == 5 ? \"금\" : \"토\")))))) + \")까지\""
+    },
+    {
+      "id": "side_unit",
+      "label": "개인 의뢰 단위",
+      "expr": "(side_good == \"우유\" ? \"병\" : (side_good == \"꿀\" ? \"병\" : (side_good == \"술\" ? \"병\" : (side_good == \"식수\" ? \"L\" : (side_good == \"연료\" ? \"kg\" : \"\")))))"
+    },
+    {
+      "id": "side_stock",
+      "label": "개인 의뢰 재고",
+      "expr": "(side_good == \"우유\" ? milk : (side_good == \"꿀\" ? honey : (side_good == \"술\" ? liquor : (side_good == \"식수\" ? water : (side_good == \"연료\" ? fuel : 0)))))"
+    },
+    {
+      "id": "side_n",
+      "label": "이번에 넘길 수량",
+      "expr": "min(side_left, side_stock)"
+    },
+    {
+      "id": "side_base",
+      "label": "이번에 넘길 물건의 원래 값",
+      "expr": "(side_good == \"우유\" ? round((milk_val > 0 ? milk_val : milk * 8) * side_n / max(1, milk)) : (side_good == \"꿀\" ? round((honey_val > 0 ? honey_val : honey * 17) * side_n / max(1, honey)) : (side_good == \"술\" ? round((liquor_val > 0 ? liquor_val : liquor * 24) * side_n / max(1, liquor)) : (side_good == \"식수\" ? round((water_val > 0 ? water_val : water * 3) * side_n / max(1, water)) : (side_good == \"연료\" ? round((fuel_val > 0 ? fuel_val : fuel * 5) * side_n / max(1, fuel)) : 0)))))"
+    },
+    {
+      "id": "side_cash",
+      "label": "이번 납품 대금",
+      "expr": "side_base + side_n * side_add"
+    },
+    {
+      "id": "side_est",
+      "label": "남은 의뢰 예상액",
+      "expr": "side_cash + (side_left - side_n) * (side_add + (side_good == \"우유\" ? 8 : (side_good == \"꿀\" ? 17 : (side_good == \"술\" ? 24 : (side_good == \"식수\" ? 3 : (side_good == \"연료\" ? 5 : 0))))))"
+    },
+    {
+      "id": "side_terms",
+      "label": "개인 의뢰서",
+      "expr": "side_buyer + \" · \" + side_good + \" \" + side_qty + side_unit + \" · \" + side_deadline"
+    },
+    {
+      "id": "side_progress",
+      "label": "개인 의뢰 진행",
+      "expr": "side_good + \" \" + (side_qty - side_left) + \"/\" + side_qty + side_unit + \" · 받은 돈 \" + side_paid + \"cr\""
+    },
+    {
+      "id": "side_can_milk",
+      "label": "우유 의뢰 가능",
+      "expr": "milk > 0 or on_milk > 0"
+    },
+    {
+      "id": "side_can_honey",
+      "label": "꿀 의뢰 가능",
+      "expr": "honey > 0 or on_honey > 0"
+    },
+    {
+      "id": "side_can_liquor",
+      "label": "술 의뢰 가능",
+      "expr": "liquor > 0 or on_liquor > 0"
+    },
+    {
+      "id": "side_can_water",
+      "label": "식수 의뢰 가능",
+      "expr": "water > 0 or on_water > 0"
+    },
+    {
+      "id": "side_can_fuel",
+      "label": "연료 의뢰 가능",
+      "expr": "fuel > 0 or on_fuel > 0"
+    },
+    {
+      "id": "side_pick",
+      "label": "필요한 물건",
+      "expr": "(day_next_in == 1 and day_next_kind == \"festival\" and side_can_liquor ? \"술\" : (temp >= 32 and side_can_water ? \"식수\" : (temp <= 0 and side_can_fuel ? \"연료\" : (week % 5 == 0 and side_can_liquor ? \"술\" : (week % 5 == 1 and side_can_milk ? \"우유\" : (week % 5 == 2 and side_can_honey ? \"꿀\" : (week % 5 == 3 and side_can_water ? \"식수\" : (week % 5 == 4 and side_can_fuel ? \"연료\" : (side_can_liquor ? \"술\" : (side_can_milk ? \"우유\" : (side_can_honey ? \"꿀\" : (side_can_water ? \"식수\" : (side_can_fuel ? \"연료\" : \"\")))))))))))))"
+    },
+    {
       "id": "seq",
       "label": "앱이 차례로 열리는 판",
       "expr": "seq_on or prep"
@@ -24986,8 +25288,8 @@
         "금"
       ],
       "confirm": "이번 주 남은 날을 건너뜁니다 — 다음 입력에 일요일 아침까지 날마다 배정대로 정산해요. 대화가 없는 날은 기분이 안 올라요.",
-      "stopWhen": "feed < feed_need or owed > 0 and power < 40 or party_due or my_due or party_fresh or ye_due or (ye_new and ye_day == today_key) or (a_in and a_cond < 25) or (b_in and b_cond < 25) or (c_in and c_cond < 25) or (d_in and d_cond < 25) or (e_in and e_cond < 25) or (f_in and f_cond < 25) or (g_in and g_cond < 25) or (h_in and h_cond < 25) or (i_in and i_cond < 25) or (j_in and j_cond < 25) or (k_in and k_cond < 25) or (l_in and l_cond < 25) or (m_in and m_cond < 25) or (n_in and n_cond < 25) or (o_in and o_cond < 25) or (p_in and p_cond < 25) or (q_in and q_cond < 25) or (r_in and r_cond < 25) or (s_in and s_cond < 25) or (t_in and t_cond < 25) or (a_in and a_fed < 30) or (b_in and b_fed < 30) or (c_in and c_fed < 30) or (d_in and d_fed < 30) or (e_in and e_fed < 30) or (f_in and f_fed < 30) or (g_in and g_fed < 30) or (h_in and h_fed < 30) or (i_in and i_fed < 30) or (j_in and j_fed < 30) or (k_in and k_fed < 30) or (l_in and l_fed < 30) or (m_in and m_fed < 30) or (n_in and n_fed < 30) or (o_in and o_fed < 30) or (p_in and p_fed < 30) or (q_in and q_fed < 30) or (r_in and r_fed < 30) or (s_in and s_fed < 30) or (t_in and t_fed < 30)",
-      "stopLabel": "{(feed < feed_need ? \"오늘 먹을 사료가 모자란다\" : (owed > 0 and power < 40 ? \"공과금이 밀려 전력이 끊기게 생겼다\" : (party_due or my_due or party_fresh ? \"오늘 저녁에 생일 파티가 있다\" : (ye_due or (ye_new and ye_day == today_key) ? \"오늘 저녁에 송년회가 있다\" : ((a_in and a_cond < 25) or (b_in and b_cond < 25) or (c_in and c_cond < 25) or (d_in and d_cond < 25) or (e_in and e_cond < 25) or (f_in and f_cond < 25) or (g_in and g_cond < 25) or (h_in and h_cond < 25) or (i_in and i_cond < 25) or (j_in and j_cond < 25) or (k_in and k_cond < 25) or (l_in and l_cond < 25) or (m_in and m_cond < 25) or (n_in and n_cond < 25) or (o_in and o_cond < 25) or (p_in and p_cond < 25) or (q_in and q_cond < 25) or (r_in and r_cond < 25) or (s_in and s_cond < 25) or (t_in and t_cond < 25) ? (a_in and a_cond < 25 ? \"아즈키가 지쳤다\" : (b_in and b_cond < 25 ? \"카나타가 지쳤다\" : (c_in and c_cond < 25 ? \"아쿠아가 지쳤다\" : (d_in and d_cond < 25 ? \"초텐쨩이 지쳤다\" : (e_in and e_cond < 25 ? \"슈엔이 지쳤다\" : (f_in and f_cond < 25 ? \"푸리나가 지쳤다\" : (g_in and g_cond < 25 ? \"반디가 지쳤다\" : (h_in and h_cond < 25 ? \"카멜리아가 지쳤다\" : (i_in and i_cond < 25 ? \"노엘이 지쳤다\" : (j_in and j_cond < 25 ? \"리아무가 지쳤다\" : (k_in and k_cond < 25 ? \"모야모가 지쳤다\" : (l_in and l_cond < 25 ? \"아로나가 지쳤다\" : (m_in and m_cond < 25 ? \"치에가 지쳤다\" : (n_in and n_cond < 25 ? \"카에데가 지쳤다\" : (o_in and o_cond < 25 ? \"마린이 지쳤다\" : (p_in and p_cond < 25 ? \"쿄우카가 지쳤다\" : (q_in and q_cond < 25 ? \"모모카가 지쳤다\" : (r_in and r_cond < 25 ? \"미카가 지쳤다\" : (s_in and s_cond < 25 ? \"이리야가 지쳤다\" : (t_in and t_cond < 25 ? \"헤스티아가 지쳤다\" : \"\")))))))))))))))))))) : (a_in and a_fed < 30 ? \"아즈키가 굶주렸다\" : (b_in and b_fed < 30 ? \"카나타가 굶주렸다\" : (c_in and c_fed < 30 ? \"아쿠아가 굶주렸다\" : (d_in and d_fed < 30 ? \"초텐쨩이 굶주렸다\" : (e_in and e_fed < 30 ? \"슈엔이 굶주렸다\" : (f_in and f_fed < 30 ? \"푸리나가 굶주렸다\" : (g_in and g_fed < 30 ? \"반디가 굶주렸다\" : (h_in and h_fed < 30 ? \"카멜리아가 굶주렸다\" : (i_in and i_fed < 30 ? \"노엘이 굶주렸다\" : (j_in and j_fed < 30 ? \"리아무가 굶주렸다\" : (k_in and k_fed < 30 ? \"모야모가 굶주렸다\" : (l_in and l_fed < 30 ? \"아로나가 굶주렸다\" : (m_in and m_fed < 30 ? \"치에가 굶주렸다\" : (n_in and n_fed < 30 ? \"카에데가 굶주렸다\" : (o_in and o_fed < 30 ? \"마린이 굶주렸다\" : (p_in and p_fed < 30 ? \"쿄우카가 굶주렸다\" : (q_in and q_fed < 30 ? \"모모카가 굶주렸다\" : (r_in and r_fed < 30 ? \"미카가 굶주렸다\" : (s_in and s_fed < 30 ? \"이리야가 굶주렸다\" : (t_in and t_fed < 30 ? \"헤스티아가 굶주렸다\" : \"\")))))))))))))))))))))))))}",
+      "stopWhen": "feed < feed_need or owed > 0 and power < 40 or party_due or my_due or party_fresh or ye_due or (ye_new and ye_day == today_key) or (side_live and side_stage == \"수락\" and side_days == 0) or side_plan_qty > 0 or (a_in and a_cond < 25) or (b_in and b_cond < 25) or (c_in and c_cond < 25) or (d_in and d_cond < 25) or (e_in and e_cond < 25) or (f_in and f_cond < 25) or (g_in and g_cond < 25) or (h_in and h_cond < 25) or (i_in and i_cond < 25) or (j_in and j_cond < 25) or (k_in and k_cond < 25) or (l_in and l_cond < 25) or (m_in and m_cond < 25) or (n_in and n_cond < 25) or (o_in and o_cond < 25) or (p_in and p_cond < 25) or (q_in and q_cond < 25) or (r_in and r_cond < 25) or (s_in and s_cond < 25) or (t_in and t_cond < 25) or (a_in and a_fed < 30) or (b_in and b_fed < 30) or (c_in and c_fed < 30) or (d_in and d_fed < 30) or (e_in and e_fed < 30) or (f_in and f_fed < 30) or (g_in and g_fed < 30) or (h_in and h_fed < 30) or (i_in and i_fed < 30) or (j_in and j_fed < 30) or (k_in and k_fed < 30) or (l_in and l_fed < 30) or (m_in and m_fed < 30) or (n_in and n_fed < 30) or (o_in and o_fed < 30) or (p_in and p_fed < 30) or (q_in and q_fed < 30) or (r_in and r_fed < 30) or (s_in and s_fed < 30) or (t_in and t_fed < 30)",
+      "stopLabel": "{(feed < feed_need ? \"오늘 먹을 사료가 모자란다\" : (owed > 0 and power < 40 ? \"공과금이 밀려 전력이 끊기게 생겼다\" : (party_due or my_due or party_fresh ? \"오늘 저녁에 생일 파티가 있다\" : (ye_due or (ye_new and ye_day == today_key) ? \"오늘 저녁에 송년회가 있다\" : ((side_live and side_stage == \"수락\" and side_days == 0) or side_plan_qty > 0 ? \"개인 의뢰 기한과 달력의 약속을 확인할 때다\" : ((a_in and a_cond < 25) or (b_in and b_cond < 25) or (c_in and c_cond < 25) or (d_in and d_cond < 25) or (e_in and e_cond < 25) or (f_in and f_cond < 25) or (g_in and g_cond < 25) or (h_in and h_cond < 25) or (i_in and i_cond < 25) or (j_in and j_cond < 25) or (k_in and k_cond < 25) or (l_in and l_cond < 25) or (m_in and m_cond < 25) or (n_in and n_cond < 25) or (o_in and o_cond < 25) or (p_in and p_cond < 25) or (q_in and q_cond < 25) or (r_in and r_cond < 25) or (s_in and s_cond < 25) or (t_in and t_cond < 25) ? (a_in and a_cond < 25 ? \"아즈키가 지쳤다\" : (b_in and b_cond < 25 ? \"카나타가 지쳤다\" : (c_in and c_cond < 25 ? \"아쿠아가 지쳤다\" : (d_in and d_cond < 25 ? \"초텐쨩이 지쳤다\" : (e_in and e_cond < 25 ? \"슈엔이 지쳤다\" : (f_in and f_cond < 25 ? \"푸리나가 지쳤다\" : (g_in and g_cond < 25 ? \"반디가 지쳤다\" : (h_in and h_cond < 25 ? \"카멜리아가 지쳤다\" : (i_in and i_cond < 25 ? \"노엘이 지쳤다\" : (j_in and j_cond < 25 ? \"리아무가 지쳤다\" : (k_in and k_cond < 25 ? \"모야모가 지쳤다\" : (l_in and l_cond < 25 ? \"아로나가 지쳤다\" : (m_in and m_cond < 25 ? \"치에가 지쳤다\" : (n_in and n_cond < 25 ? \"카에데가 지쳤다\" : (o_in and o_cond < 25 ? \"마린이 지쳤다\" : (p_in and p_cond < 25 ? \"쿄우카가 지쳤다\" : (q_in and q_cond < 25 ? \"모모카가 지쳤다\" : (r_in and r_cond < 25 ? \"미카가 지쳤다\" : (s_in and s_cond < 25 ? \"이리야가 지쳤다\" : (t_in and t_cond < 25 ? \"헤스티아가 지쳤다\" : \"\")))))))))))))))))))) : (a_in and a_fed < 30 ? \"아즈키가 굶주렸다\" : (b_in and b_fed < 30 ? \"카나타가 굶주렸다\" : (c_in and c_fed < 30 ? \"아쿠아가 굶주렸다\" : (d_in and d_fed < 30 ? \"초텐쨩이 굶주렸다\" : (e_in and e_fed < 30 ? \"슈엔이 굶주렸다\" : (f_in and f_fed < 30 ? \"푸리나가 굶주렸다\" : (g_in and g_fed < 30 ? \"반디가 굶주렸다\" : (h_in and h_fed < 30 ? \"카멜리아가 굶주렸다\" : (i_in and i_fed < 30 ? \"노엘이 굶주렸다\" : (j_in and j_fed < 30 ? \"리아무가 굶주렸다\" : (k_in and k_fed < 30 ? \"모야모가 굶주렸다\" : (l_in and l_fed < 30 ? \"아로나가 굶주렸다\" : (m_in and m_fed < 30 ? \"치에가 굶주렸다\" : (n_in and n_fed < 30 ? \"카에데가 굶주렸다\" : (o_in and o_fed < 30 ? \"마린이 굶주렸다\" : (p_in and p_fed < 30 ? \"쿄우카가 굶주렸다\" : (q_in and q_fed < 30 ? \"모모카가 굶주렸다\" : (r_in and r_fed < 30 ? \"미카가 굶주렸다\" : (s_in and s_fed < 30 ? \"이리야가 굶주렸다\" : (t_in and t_fed < 30 ? \"헤스티아가 굶주렸다\" : \"\"))))))))))))))))))))))))))}",
       "report": [
         "credits",
         "milk",
@@ -31856,6 +32158,210 @@
           "expr": "order_left - deal_n"
         }
       ]
+    },
+    {
+      "id": "side_open",
+      "label": "달력의 의뢰 보기",
+      "mode": "oneshot",
+      "instant": true,
+      "when": "side_plan_qty > 0",
+      "effects": [
+        {
+          "set": "side_buyer",
+          "expr": "\"브램 머서\""
+        },
+        {
+          "set": "side_title",
+          "expr": "\"잡화점 술 감정\""
+        },
+        {
+          "set": "side_from",
+          "expr": "\"달력\""
+        },
+        {
+          "set": "side_good",
+          "expr": "\"술\""
+        },
+        {
+          "set": "side_qty",
+          "expr": "side_plan_qty"
+        },
+        {
+          "set": "side_left",
+          "expr": "side_qty"
+        },
+        {
+          "set": "side_due",
+          "expr": "elapsed + (side_old_today > 0 ? 0 : 1)"
+        },
+        {
+          "set": "side_add",
+          "expr": "max(0, (side_good == \"우유\" ? milk_adj : (side_good == \"꿀\" ? honey_adj : (side_good == \"술\" ? liquor_adj : (side_good == \"식수\" ? water_adj : (side_good == \"연료\" ? fuel_adj : 0))))))"
+        },
+        {
+          "set": "side_paid",
+          "expr": "0"
+        },
+        {
+          "set": "side_no",
+          "expr": "side_no + 1"
+        },
+        {
+          "set": "side_next",
+          "expr": "elapsed + 7"
+        },
+        {
+          "set": "side_stage",
+          "expr": "\"제안\""
+        }
+      ],
+      "inject": "[개인 의뢰] 달력에 적어 둔 브램의 술 감정 부탁을 확인했다. 아직 수락하지 않았다."
+    },
+    {
+      "id": "side_accept",
+      "label": "의뢰 수락",
+      "mode": "oneshot",
+      "instant": true,
+      "when": "side_live and side_stage == \"제안\"",
+      "effects": [
+        {
+          "set": "side_stage",
+          "expr": "\"수락\""
+        }
+      ],
+      "inject": "[개인 의뢰 수락] {side_terms}. 장터에서 직접 납품할 예정이다. 아직 건넨 물건이나 받은 돈은 없다."
+    },
+    {
+      "id": "side_decline",
+      "label": "의뢰 거절",
+      "mode": "oneshot",
+      "instant": true,
+      "when": "side_live and side_stage == \"제안\"",
+      "effects": [
+        {
+          "set": "side_stage",
+          "expr": "\"거절\""
+        },
+        {
+          "set": "side_end",
+          "expr": "elapsed"
+        }
+      ],
+      "inject": "[개인 의뢰 거절] {side_buyer}의 {side_good} 부탁을 정중히 거절했다. 같은 약속이 달력에 남아 있어도 이 거래는 취소됐다."
+    },
+    {
+      "id": "side_deliver",
+      "label": "개인 의뢰 납품",
+      "mode": "oneshot",
+      "instant": true,
+      "when": "side_live and side_stage == \"수락\" and side_n > 0",
+      "effects": [
+        {
+          "set": "deal_n",
+          "expr": "side_n"
+        },
+        {
+          "set": "deal_val",
+          "expr": "side_base"
+        },
+        {
+          "set": "side_last",
+          "expr": "side_cash"
+        },
+        {
+          "set": "credits",
+          "expr": "credits + side_last"
+        },
+        {
+          "set": "wk_sell",
+          "expr": "wk_sell + side_last"
+        },
+        {
+          "set": "side_paid",
+          "expr": "side_paid + side_last"
+        },
+        {
+          "set": "up_sold",
+          "expr": "up_sold + ((side_add) > 0 ? side_last : 0)"
+        },
+        {
+          "set": "up_best",
+          "expr": "max(up_best, up_sold)"
+        },
+        {
+          "set": "sw_milk",
+          "expr": "sw_milk + (side_good == \"우유\" ? side_last : 0)"
+        },
+        {
+          "set": "milk_val",
+          "expr": "side_good == \"우유\" ? max(0, milk_val - deal_val) : milk_val"
+        },
+        {
+          "set": "milk",
+          "expr": "side_good == \"우유\" ? milk - deal_n : milk"
+        },
+        {
+          "set": "sw_honey",
+          "expr": "sw_honey + (side_good == \"꿀\" ? side_last : 0)"
+        },
+        {
+          "set": "honey_val",
+          "expr": "side_good == \"꿀\" ? max(0, honey_val - deal_val) : honey_val"
+        },
+        {
+          "set": "honey",
+          "expr": "side_good == \"꿀\" ? honey - deal_n : honey"
+        },
+        {
+          "set": "sw_liquor",
+          "expr": "sw_liquor + (side_good == \"술\" ? side_last : 0)"
+        },
+        {
+          "set": "liquor_val",
+          "expr": "side_good == \"술\" ? max(0, liquor_val - deal_val) : liquor_val"
+        },
+        {
+          "set": "liquor",
+          "expr": "side_good == \"술\" ? liquor - deal_n : liquor"
+        },
+        {
+          "set": "sw_water",
+          "expr": "sw_water + (side_good == \"식수\" ? side_last : 0)"
+        },
+        {
+          "set": "water_val",
+          "expr": "side_good == \"식수\" ? max(0, water_val - deal_val) : water_val"
+        },
+        {
+          "set": "water",
+          "expr": "side_good == \"식수\" ? water - deal_n : water"
+        },
+        {
+          "set": "sw_fuel",
+          "expr": "sw_fuel + (side_good == \"연료\" ? side_last : 0)"
+        },
+        {
+          "set": "fuel_val",
+          "expr": "side_good == \"연료\" ? max(0, fuel_val - deal_val) : fuel_val"
+        },
+        {
+          "set": "fuel",
+          "expr": "side_good == \"연료\" ? fuel - deal_n : fuel"
+        },
+        {
+          "set": "side_left",
+          "expr": "side_left - deal_n"
+        },
+        {
+          "set": "side_end",
+          "expr": "side_left == 0 ? elapsed : side_end"
+        },
+        {
+          "set": "side_stage",
+          "expr": "side_left == 0 ? \"완료\" : \"수락\""
+        }
+      ],
+      "inject": "[개인 의뢰 납품] {side_buyer}에게 {side_good} {deal_n}{side_unit} 납품, {side_last}cr 입금. {side_left == 0 ? \"완료. 총 \" + side_paid + \"cr을 받았다.\" : side_left + side_unit + \" 남았다.\"} 정기 주문과는 별개다."
     },
     {
       "id": "sell_milk",
@@ -44742,6 +45248,10 @@
           "expr": "weekday == \"일\" ? \"\" : paper_ye_wk"
         },
         {
+          "set": "paper_intro",
+          "expr": "elapsed == 0"
+        },
+        {
           "set": "paper_on",
           "expr": "weekday == \"일\" ? paper_free > 0 or (paper_sub and credits >= 5) : paper_on"
         },
@@ -48721,6 +49231,24 @@
           "tone": "bad"
         },
         {
+          "when": "side_plan_qty > 0",
+          "text": "📦 브램의 술 감정 약속 — 의뢰 보기",
+          "tab": "orders",
+          "tone": "warn"
+        },
+        {
+          "when": "side_live and side_stage == \"제안\"",
+          "text": "📦 새 의뢰 — {side_terms} · 수락 / 거절",
+          "tab": "orders",
+          "tone": "warn"
+        },
+        {
+          "when": "side_live and side_stage == \"수락\"",
+          "text": "📦 {side_buyer} — {side_good} {side_left}{side_unit} 남음 · {side_deadline}",
+          "tab": "orders",
+          "tone": "warn"
+        },
+        {
           "when": "relief_ok",
           "text": "살림을 살 돈이 없다 — 구제 대출을 받을 수 있다",
           "tab": "shop",
@@ -50486,6 +51014,48 @@
             "note": "이번 주 낼 돈과 모자란 사료값만 남긴다. 지금이면 {max(0, min(spare_cash, debt))}cr",
             "button": "{not (weekday == \"일\") ? \"일요일에 갚기\" : (spare_cash <= 0 ? \"남는 돈 없음\" : min(spare_cash, debt) + \"cr 갚기\")}",
             "showWhen": "not (prep or free_weeks > 0) and debt > 0"
+          }
+        }
+      },
+      {
+        "id": "orders",
+        "under": "shop",
+        "label": "개인 의뢰",
+        "top": true,
+        "icon": "📦",
+        "badge": "side_live or side_plan_qty > 0 ? 1 : 0",
+        "note": "정기 주문과 별도로 한 건씩 받는다. 요일에 관계없이 가진 만큼 나눠 보낼 수 있다. 기한이 지나도 벌금은 없다.",
+        "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><h4>📦 {side_stage == \"없음\" ? \"개인 의뢰\" : side_title + \" · \" + side_stage}</h4><p><b class=\"sct-led\">{side_live ? side_terms : (side_stage == \"없음\" ? (side_plan_qty > 0 ? \"달력에 남은 부탁이 있다\" : \"지금은 들어온 부탁이 없다\") : side_buyer + \" · \" + side_progress)}</b></p><p>{side_live ? \"창고 \" + side_stock + side_unit + \" · \" + side_progress : \"\"}</p><p>{side_live ? \"남은 물량 예상 \" + side_est + \"cr · \" + (side_add > 0 ? \"1\" + side_unit + \"당 웃돈 +\" + side_add + \"cr\" : \"시세 하락분 보전\") : \"\"}</p><p>{side_live ? \"실제 등급으로 정산한다. 모자란 수량은 보통 등급으로 예상했다.\" : \"\"}</p></div></div>",
+        "actions": [
+          "side_open",
+          "side_accept",
+          "side_decline",
+          "side_deliver"
+        ],
+        "actionInfo": {
+          "side_open": {
+            "title": "브램 머서 · 술 {side_plan_qty}병",
+            "note": "달력에서 확인한 약속. 의뢰 내용을 먼저 본다.",
+            "button": "의뢰 보기",
+            "showWhen": "side_plan_qty > 0"
+          },
+          "side_accept": {
+            "title": "의뢰 수락",
+            "note": "수락한 뒤 직접 납품한다. 재고는 따로 빼 두지 않는다.",
+            "button": "수락하기",
+            "showWhen": "side_live and side_stage == \"제안\""
+          },
+          "side_decline": {
+            "title": "의뢰 거절",
+            "note": "거절해도 불이익은 없다.",
+            "button": "거절하기",
+            "showWhen": "side_live and side_stage == \"제안\""
+          },
+          "side_deliver": {
+            "title": "{side_buyer}에게 납품",
+            "note": "{side_n > 0 ? \"\" + side_n + side_unit + \" · \" + side_cash + \"cr 입금\" : side_good + \" 재고가 없다\"}",
+            "button": "{side_n > 0 ? \"납품하기\" : \"재고 없음\"}",
+            "showWhen": "side_live and side_stage == \"수락\""
           }
         }
       },
@@ -53261,7 +53831,7 @@
     "firstChance": 0.04,
     "cooldown": 20,
     "firstGap": 5,
-    "guide": "정제소 벽마다 붙은 낡은 단말로 주고받는 톡이다. 한 통에 한두 문장, 그 사람 말투 그대로 — 이모티콘은 그 사람다울 때만. 매니저와 지금 같은 자리에 있는 사람은 먼저 톡을 보내지 않는다. 값 · 수량 · 날짜는 적힌 것만 쓰고, 거래나 약속을 새로 만들지 마라 — 사고파는 일은 톡이 아니라 장터에서 한다.",
+    "guide": "정제소 벽마다 붙은 낡은 단말로 주고받는 톡이다. 한 통에 한두 문장, 그 사람 말투 그대로 — 이모티콘은 그 사람다울 때만. 매니저와 지금 같은 자리에 있는 사람은 먼저 톡을 보내지 않는다. 값 · 수량 · 날짜는 적힌 것만 쓰고, 거래나 약속을 새로 만들지 마라. 의뢰 제안은 아직 수락 전이다. 수락·거절과 납품은 장터에서 처리한 결과만 따른다.",
     "context": "[지금] {date}({weekday}) {tod} · 날씨 {sky_name} {temp}°C · 매니저는 {location}에 있다",
     "people": {
       "아즈키": {
@@ -53566,7 +54136,7 @@
       },
       "브램 머서": {
         "voice": "말이 짧고 무뚝뚝한 반말. 잡화점을 하며 픽업트럭을 모는 장사꾼이다. 술 이야기면 반색하고, 가끔 마을 소문을 한마디 흘린다.",
-        "now": "정제소에 넣은 술 주문 — {(order_good == \"술\") and order_left > 0 ? order_left + \"병 남음, \" + order_due : \"지금은 없다\"} · {price_when} 술값은 {liquor_adj > 0 ? \"올랐다\" : (liquor_adj < 0 ? \"내렸다\" : \"평소와 같다\")} · 정제소의 전 주인(매니저의 먼 친척) 이야기 — {story_told ? \"오랜 친구였다고 매니저에게 다 털어놓은 뒤다. 물으면 짧게 답한다\" : \"물으면 다음에 하자며 얼버무린다\"}"
+        "now": "정제소에 넣은 정기 술 주문 — {(order_good == \"술\") and order_left > 0 ? order_left + \"병 남음, \" + order_due : \"지금은 없다\"}{side_buyer == \"브램 머서\" and side_no > 0 ? \" · 별도 의뢰 \" + side_stage + \" — \" + side_title + \" · \" + side_good + \" \" + side_qty + side_unit + (side_stage == \"제안\" ? \", \" + side_deadline : (side_stage == \"수락\" ? \" 중 \" + side_left + side_unit + \" 남음, \" + side_deadline : \"\")) : \"\"} · {price_when} 술값은 {liquor_adj > 0 ? \"올랐다\" : (liquor_adj < 0 ? \"내렸다\" : \"평소와 같다\")} · 정제소의 전 주인(매니저의 먼 친척) 이야기 — {story_told ? \"오랜 친구였다고 매니저에게 다 털어놓은 뒤다. 물으면 짧게 답한다\" : \"물으면 다음에 하자며 얼버무린다\"}"
       }
     },
     "rooms": [
@@ -53964,8 +54534,20 @@
       {
         "id": "bram_hello",
         "room": "bram",
-        "when": "true",
-        "text": "정제소 새 매니저지. 이번에도 안 올 줄 알았는데. 잡화점 브램이다. 술 남으면 딴 데 넘기지 말고 나한테 먼저 보여 줘."
+        "go": "orders",
+        "when": "side_no == 0 or (side_buyer == \"브램 머서\" and side_no > 0 and ((side_stage == \"제안\" and elapsed <= side_due) or side_stage == \"완료\"))",
+        "key": "side_no == 0 ? 1 : side_no * 2 + (side_stage == \"완료\" ? 1 : 0)",
+        "title": "{side_no == 0 ? \"\" : (side_stage == \"제안\" ? \"납품 의뢰\" : \"의뢰한 물건 잘 받았다\")}",
+        "text": "{side_no == 0 ? \"정제소 새 매니저지. 이번에도 안 올 줄 알았는데. 잡화점 브램이다. 술 남으면 딴 데 넘기지 말고 나한테 먼저 보여 줘.\" : (side_stage == \"제안\" ? side_title + \" — \" + side_deadline + \" \" + side_good + \" \" + side_qty + side_unit + \" 부탁할 수 있겠나? 되면 의뢰를 받아 줘.\" : side_good + \" \" + side_qty + side_unit + \" 다 왔다. 총 \" + side_paid + \"cr 보냈어. 덕분에 한시름 놨다.\")}"
+      },
+      {
+        "id": "coop_side",
+        "room": "coop",
+        "go": "orders",
+        "when": "side_buyer != \"\" and side_buyer != \"브램 머서\" and side_no > 0 and ((side_stage == \"제안\" and elapsed <= side_due) or side_stage == \"완료\")",
+        "key": "side_no * 2 + (side_stage == \"완료\" ? 1 : 0)",
+        "title": "{side_stage == \"제안\" ? \"납품 의뢰\" : \"의뢰 완료\"} · {side_buyer}",
+        "text": "{side_stage == \"제안\" ? side_title + \" — \" + side_deadline + \" \" + side_good + \" \" + side_qty + side_unit + \" 부탁드립니다. 의뢰를 확인하고 수락하거나 거절해 주세요.\" : side_good + \" \" + side_qty + side_unit + \" 모두 받았습니다. 총 \" + side_paid + \"cr 지급했습니다. 제때 보내 주셔서 감사합니다.\"}"
       },
       {
         "id": "coop_order",
@@ -54740,20 +55322,13 @@
         "text": "매니저군! 나들이 약속 기억하지? 내가 먼저 신발을 다 꺼내 놨는데 언제 가는 거야?"
       },
       {
-        "id": "paper_hello",
-        "room": "coop",
-        "when": "elapsed > 0 and paper_free > 0",
-        "go": "paper",
-        "title": "「주간 밀브룩」을 넣어 드립니다",
-        "text": "월요일 아침마다 나오는 마을 신문입니다. 인수를 축하하는 뜻으로 4주 동안 무료로 보내 드립니다. 마을 소식과 시세, 한 주 날씨가 실립니다."
-      },
-      {
         "id": "paper_last",
         "room": "coop",
-        "when": "paper_free == 0 and not paper_sub and elapsed > 0",
+        "when": "elapsed > 0 and (paper_intro and paper_free > 0 or paper_free == 0 and not paper_sub)",
+        "key": "paper_free > 0 ? 2 : 1",
         "go": "paper",
-        "title": "무료로 보내 드리는 신문은 이번 주까지입니다",
-        "text": "계속 보시려면 신문 앱에서 구독해 주세요. 한 주 5cr입니다. 그만 보셔도 됩니다."
+        "title": "{paper_free > 0 ? \"「주간 밀브룩」을 넣어 드립니다\" : \"무료로 보내 드리는 신문은 이번 주까지입니다\"}",
+        "text": "{paper_free > 0 ? \"월요일 아침마다 나오는 마을 신문입니다. 인수를 축하하는 뜻으로 4주 동안 무료로 보내 드립니다. 마을 소식과 시세, 한 주 날씨가 실립니다.\" : \"계속 보시려면 신문 앱에서 구독해 주세요. 한 주 5cr입니다. 그만 보셔도 됩니다.\"}"
       },
       {
         "id": "dun",
@@ -56953,6 +57528,12 @@
         "icon": "☀️",
         "in": "wx_to - elapsed",
         "when": "wx_on == \"가뭄\""
+      },
+      {
+        "label": "개인 의뢰 마감",
+        "icon": "📦",
+        "in": "side_days",
+        "when": "side_live and side_stage == \"수락\""
       }
     ],
     "peek": {
@@ -57136,6 +57717,10 @@
       {
         "set": "game_scene",
         "expr": "0"
+      },
+      {
+        "set": "side_check",
+        "expr": "elapsed"
       }
     ],
     "randomEvents": {
@@ -57503,7 +58088,7 @@
           "id": "merchant",
           "weight": 2,
           "cooldown": 14,
-          "when": "(not snow_shut and liquor >= 2 and not (order_good == \"술\" and order_left > 0)) and day_id == \"\" and not wx_big and vy_on == \"\"",
+          "when": "(not snow_shut and liquor >= 2 and not (order_good == \"술\" and order_left > 0) and not (side_live and side_good == \"술\") and side_plan_qty == 0) and day_id == \"\" and not wx_big and vy_on == \"\"",
           "notify": "밀브룩 잡화점의 브램 머서가 들러, 술을 웃돈을 얹어 전부 사 갔다.",
           "effects": [
             {
@@ -57540,7 +58125,7 @@
           "id": "market_day",
           "weight": 2,
           "cooldown": 14,
-          "when": "(not snow_shut and (town_life >= 1) and honey >= 4 and not (order_good == \"꿀\" and order_left > 0)) and day_id == \"\" and not wx_big and vy_on == \"\"",
+          "when": "(not snow_shut and (town_life >= 1) and honey >= 4 and not (order_good == \"꿀\" and order_left > 0) and not (side_live and side_good == \"꿀\")) and day_id == \"\" and not wx_big and vy_on == \"\"",
           "notify": "농산물 시장에 큰 장이 섰다 — 정제소 꿀이 좌판에 오르자마자 웃돈까지 붙어 전부 팔렸다.",
           "effects": [
             {
@@ -70399,6 +70984,205 @@
         ]
       },
       {
+        "id": "side_expire",
+        "when": "side_check == elapsed and (side_stage == \"수락\" or side_stage == \"제안\") and elapsed > side_due",
+        "effects": [
+          {
+            "set": "side_stage",
+            "expr": "\"만료\""
+          },
+          {
+            "set": "side_end",
+            "expr": "elapsed"
+          }
+        ],
+        "notify": "[개인 의뢰 만료] {side_buyer}의 부탁은 기한이 지났다. 이미 납품한 대금은 그대로이고 위약금은 없다."
+      },
+      {
+        "id": "side_saved",
+        "when": "side_plan_qty > 0",
+        "effects": [
+          {
+            "set": "side_buyer",
+            "expr": "\"브램 머서\""
+          },
+          {
+            "set": "side_title",
+            "expr": "\"잡화점 술 감정\""
+          },
+          {
+            "set": "side_from",
+            "expr": "\"달력\""
+          },
+          {
+            "set": "side_good",
+            "expr": "\"술\""
+          },
+          {
+            "set": "side_qty",
+            "expr": "side_plan_qty"
+          },
+          {
+            "set": "side_left",
+            "expr": "side_qty"
+          },
+          {
+            "set": "side_due",
+            "expr": "elapsed + (side_old_today > 0 ? 0 : 1)"
+          },
+          {
+            "set": "side_add",
+            "expr": "max(0, (side_good == \"우유\" ? milk_adj : (side_good == \"꿀\" ? honey_adj : (side_good == \"술\" ? liquor_adj : (side_good == \"식수\" ? water_adj : (side_good == \"연료\" ? fuel_adj : 0))))))"
+          },
+          {
+            "set": "side_paid",
+            "expr": "0"
+          },
+          {
+            "set": "side_no",
+            "expr": "side_no + 1"
+          },
+          {
+            "set": "side_next",
+            "expr": "elapsed + 7"
+          },
+          {
+            "set": "side_stage",
+            "expr": "\"제안\""
+          }
+        ]
+      },
+      {
+        "id": "side_request",
+        "when": "begun and elapsed > 0 and not side_live and elapsed > side_end and side_plan_qty == 0 and count(ask_buyer) >= 1 and count(ask_buyer) <= 20 and not has(\" \" + ask_buyer + \" \", \"  \") and ask_buyer != \"매니저\" and ask_buyer != \"매니져\" and ask_buyer != \"없음\" and ask_buyer != \"NPC\" and ask_buyer != \"아즈키\" and ask_buyer != \"카나타\" and ask_buyer != \"아쿠아\" and ask_buyer != \"초텐쨩\" and ask_buyer != \"슈엔\" and ask_buyer != \"푸리나\" and ask_buyer != \"반디\" and ask_buyer != \"카멜리아\" and ask_buyer != \"노엘\" and ask_buyer != \"리아무\" and ask_buyer != \"모야모\" and ask_buyer != \"아로나\" and ask_buyer != \"치에\" and ask_buyer != \"카에데\" and ask_buyer != \"마린\" and ask_buyer != \"쿄우카\" and ask_buyer != \"모모카\" and ask_buyer != \"미카\" and ask_buyer != \"이리야\" and ask_buyer != \"헤스티아\" and not has(ask_buyer, \"<\") and not has(ask_buyer, \">\") and not has(ask_buyer, \"[\") and not has(ask_buyer, \"]\") and not has(ask_buyer, \"{\") and not has(ask_buyer, \"}\") and not has(ask_buyer, \"\n\") and not has(ask_buyer, \"\r\") and not has(ask_buyer, \"\t\") and not has(ask_buyer, \" \") and not has(ask_buyer, \"　\") and not has(ask_buyer, \"​\") and not has(ask_buyer, \"@\") and ask_good != \"없음\" and (ask_qty > 0 or (ask_qty == 0 and ask_when == \"조건 협의\")) and ask_qty == floor(ask_qty) and ask_qty <= (ask_good == \"우유\" ? 45 : (ask_good == \"꿀\" ? 22 : (ask_good == \"술\" ? 15 : (ask_good == \"식수\" ? 120 : (ask_good == \"연료\" ? 78 : 0))))) and ask_when != \"미정\" and not ((ask_buyer == side_buyer or (ask_buyer == \"브램\" and side_buyer == \"브램 머서\")) and ask_good == side_good and elapsed <= side_due)",
+        "effects": [
+          {
+            "set": "side_buyer",
+            "expr": "ask_buyer == \"브램\" ? \"브램 머서\" : ask_buyer"
+          },
+          {
+            "set": "side_title",
+            "expr": "ask_good + \" 납품 부탁\""
+          },
+          {
+            "set": "side_from",
+            "expr": "\"대화\""
+          },
+          {
+            "set": "side_good",
+            "expr": "ask_good"
+          },
+          {
+            "set": "side_qty",
+            "expr": "ask_qty > 0 ? ask_qty : (ask_good == \"우유\" ? 12 : (ask_good == \"꿀\" ? 6 : (ask_good == \"술\" ? 8 : (ask_good == \"식수\" ? 30 : (ask_good == \"연료\" ? 20 : 0)))))"
+          },
+          {
+            "set": "side_left",
+            "expr": "side_qty"
+          },
+          {
+            "set": "side_due",
+            "expr": "elapsed + ((ask_when == \"오늘\" ? 0 : (ask_when == \"내일\" ? 1 : (ask_when == \"모레\" ? 2 : (ask_when == \"3일 뒤\" ? 3 : (ask_when == \"4일 뒤\" ? 4 : (ask_when == \"5일 뒤\" ? 5 : (ask_when == \"6일 뒤\" ? 6 : (ask_when == \"7일 뒤\" ? 7 : 3)))))))))"
+          },
+          {
+            "set": "side_add",
+            "expr": "max(0, (side_good == \"우유\" ? milk_adj : (side_good == \"꿀\" ? honey_adj : (side_good == \"술\" ? liquor_adj : (side_good == \"식수\" ? water_adj : (side_good == \"연료\" ? fuel_adj : 0))))))"
+          },
+          {
+            "set": "side_paid",
+            "expr": "0"
+          },
+          {
+            "set": "side_no",
+            "expr": "side_no + 1"
+          },
+          {
+            "set": "side_next",
+            "expr": "elapsed + 7"
+          },
+          {
+            "set": "side_stage",
+            "expr": "\"제안\""
+          }
+        ]
+      },
+      {
+        "id": "side_clear",
+        "when": "ask_buyer != \"\" or ask_good != \"없음\" or ask_qty != 0 or ask_when != \"미정\"",
+        "effects": [
+          {
+            "set": "ask_buyer",
+            "expr": "\"\""
+          },
+          {
+            "set": "ask_good",
+            "expr": "\"없음\""
+          },
+          {
+            "set": "ask_qty",
+            "expr": "0"
+          },
+          {
+            "set": "ask_when",
+            "expr": "\"미정\""
+          }
+        ]
+      },
+      {
+        "id": "side_town",
+        "when": "side_check == elapsed and begun and elapsed > 0 and not side_live and elapsed > side_end and side_plan_qty == 0 and elapsed >= 7 and elapsed >= side_next and vy_on == \"\" and not snow_shut and (dow == 2 or (day_next_in == 1 and day_next_kind == \"festival\") or (temp >= 32 and side_can_water) or (temp <= 0 and side_can_fuel)) and side_pick != \"\"",
+        "effects": [
+          {
+            "set": "side_buyer",
+            "expr": "(side_pick == \"우유\" ? \"밀브룩 제과점\" : (side_pick == \"꿀\" ? \"외지 수집가\" : (side_pick == \"술\" ? \"브램 머서\" : (side_pick == \"식수\" ? \"밀브룩 진료소\" : (side_pick == \"연료\" ? \"마을 정비소\" : \"\")))))"
+          },
+          {
+            "set": "side_title",
+            "expr": "day_next_in == 1 and day_next_kind == \"festival\" and side_pick == \"술\" ? \"축제 전날 술집 주문\" : ((side_pick == \"우유\" ? \"주말에 구울 크림빵\" : (side_pick == \"꿀\" ? \"밀브룩의 햇꿀\" : (side_pick == \"술\" ? \"마을 술집에 보낼 술\" : (side_pick == \"식수\" ? \"진료소 식수 비축\" : (side_pick == \"연료\" ? \"작업장 난로에 쓸 연료\" : \"\"))))))"
+          },
+          {
+            "set": "side_from",
+            "expr": "\"마을\""
+          },
+          {
+            "set": "side_good",
+            "expr": "side_pick"
+          },
+          {
+            "set": "side_qty",
+            "expr": "(side_pick == \"우유\" ? 12 : (side_pick == \"꿀\" ? 6 : (side_pick == \"술\" ? 8 : (side_pick == \"식수\" ? 30 : (side_pick == \"연료\" ? 20 : 0)))))"
+          },
+          {
+            "set": "side_left",
+            "expr": "side_qty"
+          },
+          {
+            "set": "side_due",
+            "expr": "elapsed + (day_next_in == 1 and day_next_kind == \"festival\" ? 1 : 3)"
+          },
+          {
+            "set": "side_add",
+            "expr": "max(0, (side_good == \"우유\" ? milk_adj : (side_good == \"꿀\" ? honey_adj : (side_good == \"술\" ? liquor_adj : (side_good == \"식수\" ? water_adj : (side_good == \"연료\" ? fuel_adj : 0))))))"
+          },
+          {
+            "set": "side_paid",
+            "expr": "0"
+          },
+          {
+            "set": "side_no",
+            "expr": "side_no + 1"
+          },
+          {
+            "set": "side_next",
+            "expr": "elapsed + 7"
+          },
+          {
+            "set": "side_stage",
+            "expr": "\"제안\""
+          }
+        ]
+      },
+      {
         "id": "debt_clear",
         "when": "debt <= 0",
         "once": true,
@@ -72321,8 +73105,8 @@
     ]
   },
   "promptState": {
-    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · {vy_on != \"\" ? \"밀브룩 \" : \"\"}날씨 {sky_name} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n{vy_on != \"\" ? \"\" : \"몸과 날씨: \" + sky_note}\n{wx_say != \"\" ? \"철과 큰 날씨: \" + wx_say : \"\"}\n{a_in ? \"아즈키: 오늘 \" + a_now + \" · 컨디션 \" + a_cond + \" · 기분 \" + a_mood + \" · 포만 \" + a_sat + \" · 매니저와는 \" + a_tie + \"(\" + a_int + \"/100) · 담당 숙련도 \" + a_skill + \" · 지난 하루 \" + a_say : \"\"}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 매니저와는 \" + b_tie + \"(\" + b_int + \"/100) · 담당 숙련도 \" + b_skill + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 매니저와는 \" + c_tie + \"(\" + c_int + \"/100) · 담당 숙련도 \" + c_skill + \" · 지난 하루 \" + c_say : \"\"}\n{d_in ? \"초텐쨩: 오늘 \" + d_now + \" · 컨디션 \" + d_cond + \" · 기분 \" + d_mood + \" · 포만 \" + d_sat + \" · 매니저와는 \" + d_tie + \"(\" + d_int + \"/100) · 담당 숙련도 \" + d_skill + \" · 지난 하루 \" + d_say : \"\"}\n{e_in ? \"슈엔: 오늘 \" + e_now + \" · 컨디션 \" + e_cond + \" · 기분 \" + e_mood + \" · 포만 \" + e_sat + \" · 매니저와는 \" + e_tie + \"(\" + e_int + \"/100) · 담당 숙련도 \" + e_skill + \" · 지난 하루 \" + e_say : \"\"}\n{f_in ? \"푸리나: 오늘 \" + f_now + \" · 컨디션 \" + f_cond + \" · 기분 \" + f_mood + \" · 포만 \" + f_sat + \" · 매니저와는 \" + f_tie + \"(\" + f_int + \"/100) · 담당 숙련도 \" + f_skill + \" · 지난 하루 \" + f_say : \"\"}\n{g_in ? \"반디: 오늘 \" + g_now + \" · 컨디션 \" + g_cond + \" · 기분 \" + g_mood + \" · 포만 \" + g_sat + \" · 매니저와는 \" + g_tie + \"(\" + g_int + \"/100) · 담당 숙련도 \" + g_skill + \" · 지난 하루 \" + g_say : \"\"}\n{h_in ? \"카멜리아: 오늘 \" + h_now + \" · 컨디션 \" + h_cond + \" · 기분 \" + h_mood + \" · 포만 \" + h_sat + \" · 매니저와는 \" + h_tie + \"(\" + h_int + \"/100) · 담당 숙련도 \" + h_skill + \" · 지난 하루 \" + h_say : \"\"}\n{i_in ? \"노엘: 오늘 \" + i_now + \" · 컨디션 \" + i_cond + \" · 기분 \" + i_mood + \" · 포만 \" + i_sat + \" · 매니저와는 \" + i_tie + \"(\" + i_int + \"/100) · 담당 숙련도 \" + i_skill + \" · 지난 하루 \" + i_say : \"\"}\n{j_in ? \"리아무: 오늘 \" + j_now + \" · 컨디션 \" + j_cond + \" · 기분 \" + j_mood + \" · 포만 \" + j_sat + \" · 매니저와는 \" + j_tie + \"(\" + j_int + \"/100) · 담당 숙련도 \" + j_skill + \" · 지난 하루 \" + j_say : \"\"}\n{k_in ? \"모야모: 오늘 \" + k_now + \" · 컨디션 \" + k_cond + \" · 기분 \" + k_mood + \" · 포만 \" + k_sat + \" · 매니저와는 \" + k_tie + \"(\" + k_int + \"/100) · 담당 숙련도 \" + k_skill + \" · 지난 하루 \" + k_say : \"\"}\n{l_in ? \"아로나: 오늘 \" + l_now + \" · 컨디션 \" + l_cond + \" · 기분 \" + l_mood + \" · 포만 \" + l_sat + \" · 매니저와는 \" + l_tie + \"(\" + l_int + \"/100) · 담당 숙련도 \" + l_skill + \" · 지난 하루 \" + l_say : \"\"}\n{m_in ? \"치에: 오늘 \" + m_now + \" · 컨디션 \" + m_cond + \" · 기분 \" + m_mood + \" · 포만 \" + m_sat + \" · 매니저와는 \" + m_tie + \"(\" + m_int + \"/100) · 담당 숙련도 \" + m_skill + \" · 지난 하루 \" + m_say : \"\"}\n{n_in ? \"카에데: 오늘 \" + n_now + \" · 컨디션 \" + n_cond + \" · 기분 \" + n_mood + \" · 포만 \" + n_sat + \" · 매니저와는 \" + n_tie + \"(\" + n_int + \"/100) · 담당 숙련도 \" + n_skill + \" · 지난 하루 \" + n_say : \"\"}\n{o_in ? \"마린: 오늘 \" + o_now + \" · 컨디션 \" + o_cond + \" · 기분 \" + o_mood + \" · 포만 \" + o_sat + \" · 매니저와는 \" + o_tie + \"(\" + o_int + \"/100) · 담당 숙련도 \" + o_skill + \" · 지난 하루 \" + o_say : \"\"}\n{p_in ? \"쿄우카: 오늘 \" + p_now + \" · 컨디션 \" + p_cond + \" · 기분 \" + p_mood + \" · 포만 \" + p_sat + \" · 매니저와는 \" + p_tie + \"(\" + p_int + \"/100) · 담당 숙련도 \" + p_skill + \" · 지난 하루 \" + p_say : \"\"}\n{q_in ? \"모모카: 오늘 \" + q_now + \" · 컨디션 \" + q_cond + \" · 기분 \" + q_mood + \" · 포만 \" + q_sat + \" · 매니저와는 \" + q_tie + \"(\" + q_int + \"/100) · 담당 숙련도 \" + q_skill + \" · 지난 하루 \" + q_say : \"\"}\n{r_in ? \"미카: 오늘 \" + r_now + \" · 컨디션 \" + r_cond + \" · 기분 \" + r_mood + \" · 포만 \" + r_sat + \" · 매니저와는 \" + r_tie + \"(\" + r_int + \"/100) · 담당 숙련도 \" + r_skill + \" · 지난 하루 \" + r_say : \"\"}\n{s_in ? \"이리야: 오늘 \" + s_now + \" · 컨디션 \" + s_cond + \" · 기분 \" + s_mood + \" · 포만 \" + s_sat + \" · 매니저와는 \" + s_tie + \"(\" + s_int + \"/100) · 담당 숙련도 \" + s_skill + \" · 지난 하루 \" + s_say : \"\"}\n{t_in ? \"헤스티아: 오늘 \" + t_now + \" · 컨디션 \" + t_cond + \" · 기분 \" + t_mood + \" · 포만 \" + t_sat + \" · 매니저와는 \" + t_tie + \"(\" + t_int + \"/100) · 담당 숙련도 \" + t_skill + \" · 지난 하루 \" + t_say : \"\"}\n창고(팔 것): 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg{craft_say != \"\" ? \" / 가공품: \" + craft_say : \"\"}{craft_out != \"\" ? \" / 오늘 아침 가공실에서 나온 것: \" + craft_out : \"\"} / 먹을 것: 사료 {feed}포대 · 콩 {bean} 사탕무 {beet} 채소 {veg} 계란 {egg} 고기 {meat}{parcel != \"\" ? \" / 오늘 아침 온 택배: \" + parcel : \"\"}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 밭 {plots_open}구획 · 목장 {ranch_name}{upg_craft > 0 ? \" · 가공실 \" + craft_now : \"\"} · 배양조 {grow_label}\n{works_say != \"\" ? \"손본 시설(숫자는 단계 — 클수록 새것이다): \" + works_say + \". 여기 없는 시설은 물려받은 낡은 그대로다\" : \"\"}\n장부: 소지금 {credits}cr{credits < 0 ? \"(마이너스 — 강제 징수로 모자란 돈, 팔아서 메우기 전에는 아무것도 못 산다)\" : \"\"} · 빚 {debt_say}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? \" · 공과금 고지서 \" + owed + \"cr\" : \"\"} · 연체 {late}회{arrear > 0 ? \" · 밀린 이자 \" + arrear + \"cr(독촉장이 와 있다 — 일요일 밤을 넘기면 강제 징수)\" : \"\"}{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: {price_when} {market}{wx_price}{rumor_say} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n{day_say != \"\" or day_soon != \"\" or fair_say != \"\" ? \"달력: \" + (day_say != \"\" ? \"오늘 \" + day_say : \"\") + (fair_say != \"\" ? \" · 품평회 \" + fair_say : \"\") + (day_say != \"\" and day_soon != \"\" ? \" / \" : \"\") + (day_soon != \"\" ? \"이레 안 \" + day_soon : \"\") : \"\"}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{town_say != \"\" ? \"요즘: \" + town_say : \"\"}\n{news != \"\" ? \"소식: \" + news : \"\"}\n{subs > 0 or promo_who != \"\" ? \"정제소 방송: 구독자 \" + subs + \"명\" + (cast_new > 0 ? \"(어제 +\" + cast_new + \")\" : \"\") + (promo_who != \"\" ? \" · 홍보 담당 \" + promo_who + \" — 낮에는 정제소를 알리는 짧은 영상을 찍고 저녁이면 휴게실에서 방송을 켠다\" : \"\") : \"\"}\n{free_who != \"\" ? \"오늘 \" + free_who + \"의 자유 방송 — \" + (free_show == \"ASMR\" ? \"밤 10시에 \" : \"저녁 7시에 \") + free_show + \" 방송. 매니저가 시킨 것이 아니라 스스로 켜기로 했다\" : \"\"}\n{cast_got > 0 ? \"지난밤 정산: 방송 후원 \" + cast_got + \"cr이 들어왔다\" : \"\"}\n{cast_goal > 0 ? \"휴게실에 시청자들이 보내 준 것: \" + cast_items : \"\"}\n{game_list != \"\" ? \"휴게실 오락용품: \" + game_list : \"\"}\n{seq and not un_cast ? \"방송: 정제소에 방송 장비가 아직 없다 — 방송을 켜거나 구독자 이야기를 꺼내지 않는다\" : \"\"}\n{seq and not un_town ? \"밀브룩 투자: 아직 제안이 없다 — 마을은 정제소를 낯선 새 주인으로 본다. 매니저가 마을에 돈을 대는 이야기는 꺼내지 않는다\" : \"\"}\n{pl_on ? \"행성 시장(점유율): \" + (pl_veldra ? \"벨드라 전역 \" + (floor((sh_veldra) / 2) + ((sh_veldra) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_veldra == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_ring ? \" · 고리 정거장 \" + (floor((sh_ring) / 2) + ((sh_ring) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_ring == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_torva ? \" · 토르바 광산 위성 \" + (floor((sh_torva) / 2) + ((sh_torva) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_torva == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_linea ? \" · 휴양 행성 리네아 \" + (floor((sh_linea) / 2) + ((sh_linea) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_linea == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_core ? \" · 코어 월드 \" + (floor((sh_core) / 2) + ((sh_core) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_core == 0 ? \"(지점 없음)\" : \"\") : \"\") + \" · 힘 싣는 곳 \" + pl_focus : \"\"}\n{vf_go != \"\" and vy_on == \"\" ? (vf_go == \"벨드라 전역\" ? \"먼 곳의 축제: 벨드라 전역에서 바람개비 들판제 — 6월 14일까지\" : (vf_go == \"고리 정거장\" ? \"먼 곳의 축제: 고리 정거장에서 고리 건너기 — 7월 19일까지\" : (vf_go == \"토르바 광산 위성\" ? \"먼 곳의 축제: 토르바 광산 위성에서 첫 쇳물 축제 — 2월 28일까지\" : (vf_go == \"휴양 행성 리네아\" ? \"먼 곳의 축제: 휴양 행성 리네아에서 등불 밀물 — 8월 31일까지\" : (vf_go == \"코어 월드\" ? \"먼 곳의 축제: 코어 월드에서 만물 박람회 — 12월 7일까지\" : \"\"))))) + (vf_seen ? \" · 올해는 다녀왔다\" : \"\") : \"\"}",
-    "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 신파는 뺀다. 가까운 사이는 [사이]에 적힌 만큼만, 과장 없이.\n[인수] 정제소는 매니저의 먼 친척의 유산이다. 앞순위 상속인들이 빚 때문에 모두 포기해 매니저에게까지 왔고, 매니저는 받기로 하고 도시를 떠나 2187년 4월 1일에 왔다. 왜 받았는지와 도시에서의 일은 유저가 말하기 전에는 지어내지 마라.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[물가] 1cr은 요즘 돈 1,000원쯤이다 — 커피 4 · 식당 한 끼 10 · 잘 차린 저녁 25 · 꽃 한 다발 20 · 온천 12 · 놀이공원 하루 35 · 여관 하룻밤 70 · 작업복 45 · 일꾼 하루 품 90 · 마을 사람 한 달 벌이 2,500 · 중고 트럭 4,000cr. 나들이에서 쓴 잔돈은 말로만 하고 장부의 돈은 그대로 둔다.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[메신저] 정제소 식구와 거래처는 낡은 벽 단말의 메신저로도 연락한다 — 오간 톡은 [메신저]에 적힌 것만 사실이다.\n[달력] 오늘이 무슨 날인지와 이레 안의 일은 현황의 달력 줄에 있는 것만 사실이다. 다가오는 명절과 생일, 약속은 자연스럽게 말에 섞되 날짜를 지어내지 마라.\n[마을] 밀브룩에서 갈 수 있는 곳은 현황에 적힌 곳뿐이다 — 거기 없는 시설은 아직 생기지 않았다. 쉬는 날 나들이는 현황대로 다녀온 것으로 친다.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
+    "template": "[현황] {date}({weekday}) {tod} · {week}주차 · 장소 {location} · {vy_on != \"\" ? \"밀브룩 \" : \"\"}날씨 {sky_name} {temp}°C({temp_band}) · 오늘 식탁 {dish_today}\n{vy_on != \"\" ? \"\" : \"몸과 날씨: \" + sky_note}\n{wx_say != \"\" ? \"철과 큰 날씨: \" + wx_say : \"\"}\n{a_in ? \"아즈키: 오늘 \" + a_now + \" · 컨디션 \" + a_cond + \" · 기분 \" + a_mood + \" · 포만 \" + a_sat + \" · 매니저와는 \" + a_tie + \"(\" + a_int + \"/100) · 담당 숙련도 \" + a_skill + \" · 지난 하루 \" + a_say : \"\"}\n{b_in ? \"카나타: 오늘 \" + b_now + \" · 컨디션 \" + b_cond + \" · 기분 \" + b_mood + \" · 포만 \" + b_sat + \" · 매니저와는 \" + b_tie + \"(\" + b_int + \"/100) · 담당 숙련도 \" + b_skill + \" · 지난 하루 \" + b_say : \"\"}\n{c_in ? \"아쿠아: 오늘 \" + c_now + \" · 컨디션 \" + c_cond + \" · 기분 \" + c_mood + \" · 포만 \" + c_sat + \" · 매니저와는 \" + c_tie + \"(\" + c_int + \"/100) · 담당 숙련도 \" + c_skill + \" · 지난 하루 \" + c_say : \"\"}\n{d_in ? \"초텐쨩: 오늘 \" + d_now + \" · 컨디션 \" + d_cond + \" · 기분 \" + d_mood + \" · 포만 \" + d_sat + \" · 매니저와는 \" + d_tie + \"(\" + d_int + \"/100) · 담당 숙련도 \" + d_skill + \" · 지난 하루 \" + d_say : \"\"}\n{e_in ? \"슈엔: 오늘 \" + e_now + \" · 컨디션 \" + e_cond + \" · 기분 \" + e_mood + \" · 포만 \" + e_sat + \" · 매니저와는 \" + e_tie + \"(\" + e_int + \"/100) · 담당 숙련도 \" + e_skill + \" · 지난 하루 \" + e_say : \"\"}\n{f_in ? \"푸리나: 오늘 \" + f_now + \" · 컨디션 \" + f_cond + \" · 기분 \" + f_mood + \" · 포만 \" + f_sat + \" · 매니저와는 \" + f_tie + \"(\" + f_int + \"/100) · 담당 숙련도 \" + f_skill + \" · 지난 하루 \" + f_say : \"\"}\n{g_in ? \"반디: 오늘 \" + g_now + \" · 컨디션 \" + g_cond + \" · 기분 \" + g_mood + \" · 포만 \" + g_sat + \" · 매니저와는 \" + g_tie + \"(\" + g_int + \"/100) · 담당 숙련도 \" + g_skill + \" · 지난 하루 \" + g_say : \"\"}\n{h_in ? \"카멜리아: 오늘 \" + h_now + \" · 컨디션 \" + h_cond + \" · 기분 \" + h_mood + \" · 포만 \" + h_sat + \" · 매니저와는 \" + h_tie + \"(\" + h_int + \"/100) · 담당 숙련도 \" + h_skill + \" · 지난 하루 \" + h_say : \"\"}\n{i_in ? \"노엘: 오늘 \" + i_now + \" · 컨디션 \" + i_cond + \" · 기분 \" + i_mood + \" · 포만 \" + i_sat + \" · 매니저와는 \" + i_tie + \"(\" + i_int + \"/100) · 담당 숙련도 \" + i_skill + \" · 지난 하루 \" + i_say : \"\"}\n{j_in ? \"리아무: 오늘 \" + j_now + \" · 컨디션 \" + j_cond + \" · 기분 \" + j_mood + \" · 포만 \" + j_sat + \" · 매니저와는 \" + j_tie + \"(\" + j_int + \"/100) · 담당 숙련도 \" + j_skill + \" · 지난 하루 \" + j_say : \"\"}\n{k_in ? \"모야모: 오늘 \" + k_now + \" · 컨디션 \" + k_cond + \" · 기분 \" + k_mood + \" · 포만 \" + k_sat + \" · 매니저와는 \" + k_tie + \"(\" + k_int + \"/100) · 담당 숙련도 \" + k_skill + \" · 지난 하루 \" + k_say : \"\"}\n{l_in ? \"아로나: 오늘 \" + l_now + \" · 컨디션 \" + l_cond + \" · 기분 \" + l_mood + \" · 포만 \" + l_sat + \" · 매니저와는 \" + l_tie + \"(\" + l_int + \"/100) · 담당 숙련도 \" + l_skill + \" · 지난 하루 \" + l_say : \"\"}\n{m_in ? \"치에: 오늘 \" + m_now + \" · 컨디션 \" + m_cond + \" · 기분 \" + m_mood + \" · 포만 \" + m_sat + \" · 매니저와는 \" + m_tie + \"(\" + m_int + \"/100) · 담당 숙련도 \" + m_skill + \" · 지난 하루 \" + m_say : \"\"}\n{n_in ? \"카에데: 오늘 \" + n_now + \" · 컨디션 \" + n_cond + \" · 기분 \" + n_mood + \" · 포만 \" + n_sat + \" · 매니저와는 \" + n_tie + \"(\" + n_int + \"/100) · 담당 숙련도 \" + n_skill + \" · 지난 하루 \" + n_say : \"\"}\n{o_in ? \"마린: 오늘 \" + o_now + \" · 컨디션 \" + o_cond + \" · 기분 \" + o_mood + \" · 포만 \" + o_sat + \" · 매니저와는 \" + o_tie + \"(\" + o_int + \"/100) · 담당 숙련도 \" + o_skill + \" · 지난 하루 \" + o_say : \"\"}\n{p_in ? \"쿄우카: 오늘 \" + p_now + \" · 컨디션 \" + p_cond + \" · 기분 \" + p_mood + \" · 포만 \" + p_sat + \" · 매니저와는 \" + p_tie + \"(\" + p_int + \"/100) · 담당 숙련도 \" + p_skill + \" · 지난 하루 \" + p_say : \"\"}\n{q_in ? \"모모카: 오늘 \" + q_now + \" · 컨디션 \" + q_cond + \" · 기분 \" + q_mood + \" · 포만 \" + q_sat + \" · 매니저와는 \" + q_tie + \"(\" + q_int + \"/100) · 담당 숙련도 \" + q_skill + \" · 지난 하루 \" + q_say : \"\"}\n{r_in ? \"미카: 오늘 \" + r_now + \" · 컨디션 \" + r_cond + \" · 기분 \" + r_mood + \" · 포만 \" + r_sat + \" · 매니저와는 \" + r_tie + \"(\" + r_int + \"/100) · 담당 숙련도 \" + r_skill + \" · 지난 하루 \" + r_say : \"\"}\n{s_in ? \"이리야: 오늘 \" + s_now + \" · 컨디션 \" + s_cond + \" · 기분 \" + s_mood + \" · 포만 \" + s_sat + \" · 매니저와는 \" + s_tie + \"(\" + s_int + \"/100) · 담당 숙련도 \" + s_skill + \" · 지난 하루 \" + s_say : \"\"}\n{t_in ? \"헤스티아: 오늘 \" + t_now + \" · 컨디션 \" + t_cond + \" · 기분 \" + t_mood + \" · 포만 \" + t_sat + \" · 매니저와는 \" + t_tie + \"(\" + t_int + \"/100) · 담당 숙련도 \" + t_skill + \" · 지난 하루 \" + t_say : \"\"}\n창고(팔 것): 우유 {milk}병 · 꿀 {honey}병 · 술 {liquor}병 · 식수 {water}L · 연료 {fuel}kg{craft_say != \"\" ? \" / 가공품: \" + craft_say : \"\"}{craft_out != \"\" ? \" / 오늘 아침 가공실에서 나온 것: \" + craft_out : \"\"} / 먹을 것: 사료 {feed}포대 · 콩 {bean} 사탕무 {beet} 채소 {veg} 계란 {egg} 고기 {meat}{parcel != \"\" ? \" / 오늘 아침 온 택배: \" + parcel : \"\"}\n공장: 전력 {power}% · 탱크 {tank_temp}°C · 밭 {plots_open}구획 · 목장 {ranch_name}{upg_craft > 0 ? \" · 가공실 \" + craft_now : \"\"} · 배양조 {grow_label}\n{works_say != \"\" ? \"손본 시설(숫자는 단계 — 클수록 새것이다): \" + works_say + \". 여기 없는 시설은 물려받은 낡은 그대로다\" : \"\"}\n장부: 소지금 {credits}cr{credits < 0 ? \"(마이너스 — 강제 징수로 모자란 돈, 팔아서 메우기 전에는 아무것도 못 산다)\" : \"\"} · 빚 {debt_say}cr · 이번 주 이자 {interest}cr({paid_label}){owed > 0 ? \" · 공과금 고지서 \" + owed + \"cr\" : \"\"} · 연체 {late}회{arrear > 0 ? \" · 밀린 이자 \" + arrear + \"cr(독촉장이 와 있다 — 일요일 밤을 넘기면 강제 징수)\" : \"\"}{relief_owed > 0 ? \" · 협동조합 외상 \" + relief_owed + \"cr\" : \"\"}\n시세: {price_when} {market}{wx_price}{rumor_say} (하나에 cr) · 납품 주문: {order_label} · 정제소 등급 {rank_name}\n{day_say != \"\" or day_soon != \"\" or fair_say != \"\" ? \"달력: \" + (day_say != \"\" ? \"오늘 \" + day_say : \"\") + (fair_say != \"\" ? \" · 품평회 \" + fair_say : \"\") + (day_say != \"\" and day_soon != \"\" ? \" / \" : \"\") + (day_soon != \"\" ? \"이레 안 \" + day_soon : \"\") : \"\"}\n밀브룩: {town_name} · 갈 수 있는 곳 {open_places} · 쉬는 날 {trip_label}\n{town_say != \"\" ? \"요즘: \" + town_say : \"\"}\n{news != \"\" ? \"소식: \" + news : \"\"}\n{subs > 0 or promo_who != \"\" ? \"정제소 방송: 구독자 \" + subs + \"명\" + (cast_new > 0 ? \"(어제 +\" + cast_new + \")\" : \"\") + (promo_who != \"\" ? \" · 홍보 담당 \" + promo_who + \" — 낮에는 정제소를 알리는 짧은 영상을 찍고 저녁이면 휴게실에서 방송을 켠다\" : \"\") : \"\"}\n{free_who != \"\" ? \"오늘 \" + free_who + \"의 자유 방송 — \" + (free_show == \"ASMR\" ? \"밤 10시에 \" : \"저녁 7시에 \") + free_show + \" 방송. 매니저가 시킨 것이 아니라 스스로 켜기로 했다\" : \"\"}\n{cast_got > 0 ? \"지난밤 정산: 방송 후원 \" + cast_got + \"cr이 들어왔다\" : \"\"}\n{cast_goal > 0 ? \"휴게실에 시청자들이 보내 준 것: \" + cast_items : \"\"}\n{game_list != \"\" ? \"휴게실 오락용품: \" + game_list : \"\"}\n{side_live ? \"개인 의뢰(\" + side_stage + \") \" + side_terms + \" · \" + side_progress + (side_stage == \"제안\" ? \" — 매니저의 수락을 기다린다.\" : \" — 남은 \" + side_left + side_unit + \"은 장터에서 납품한다.\") : (side_plan_qty > 0 ? \"달력의 술 감정 약속은 아직 제안이다.\" : (side_end == elapsed or (side_end >= 0 and elapsed <= side_due) ? \"개인 의뢰 \" + side_stage + \" — \" + side_buyer + \" · \" + side_progress : \"\"))}\n{seq and not un_cast ? \"방송: 정제소에 방송 장비가 아직 없다 — 방송을 켜거나 구독자 이야기를 꺼내지 않는다\" : \"\"}\n{seq and not un_town ? \"밀브룩 투자: 아직 제안이 없다 — 마을은 정제소를 낯선 새 주인으로 본다. 매니저가 마을에 돈을 대는 이야기는 꺼내지 않는다\" : \"\"}\n{pl_on ? \"행성 시장(점유율): \" + (pl_veldra ? \"벨드라 전역 \" + (floor((sh_veldra) / 2) + ((sh_veldra) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_veldra == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_ring ? \" · 고리 정거장 \" + (floor((sh_ring) / 2) + ((sh_ring) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_ring == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_torva ? \" · 토르바 광산 위성 \" + (floor((sh_torva) / 2) + ((sh_torva) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_torva == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_linea ? \" · 휴양 행성 리네아 \" + (floor((sh_linea) / 2) + ((sh_linea) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_linea == 0 ? \"(지점 없음)\" : \"\") : \"\") + (pl_core ? \" · 코어 월드 \" + (floor((sh_core) / 2) + ((sh_core) % 2 == 1 ? \".5\" : \"\")) + \"%\" + (br_core == 0 ? \"(지점 없음)\" : \"\") : \"\") + \" · 힘 싣는 곳 \" + pl_focus : \"\"}\n{vf_go != \"\" and vy_on == \"\" ? (vf_go == \"벨드라 전역\" ? \"먼 곳의 축제: 벨드라 전역에서 바람개비 들판제 — 6월 14일까지\" : (vf_go == \"고리 정거장\" ? \"먼 곳의 축제: 고리 정거장에서 고리 건너기 — 7월 19일까지\" : (vf_go == \"토르바 광산 위성\" ? \"먼 곳의 축제: 토르바 광산 위성에서 첫 쇳물 축제 — 2월 28일까지\" : (vf_go == \"휴양 행성 리네아\" ? \"먼 곳의 축제: 휴양 행성 리네아에서 등불 밀물 — 8월 31일까지\" : (vf_go == \"코어 월드\" ? \"먼 곳의 축제: 코어 월드에서 만물 박람회 — 12월 7일까지\" : \"\"))))) + (vf_seen ? \" · 올해는 다녀왔다\" : \"\") : \"\"}",
+    "systemGuide": "[결] 담백한 시골 공장 경영 — 청구서·사료·전기세·배치 등급·상환일처럼 손에 잡히는 것을 쓴다. SF 스펙터클과 신파는 뺀다. 가까운 사이는 [사이]에 적힌 만큼만, 과장 없이.\n[인수] 정제소는 매니저의 먼 친척의 유산이다. 앞순위 상속인들이 빚 때문에 모두 포기해 매니저에게까지 왔고, 매니저는 받기로 하고 도시를 떠나 2187년 4월 1일에 왔다. 왜 받았는지와 도시에서의 일은 유저가 말하기 전에는 지어내지 마라.\n[숫자] 생산량·품질·재고·돈·시세·주문·등급은 시스템이 정한다 — 현황의 숫자와 등급을 그대로 쓰고 지어내지 마라.\n[물가] 1cr은 요즘 돈 1,000원쯤이다 — 커피 4 · 식당 한 끼 10 · 잘 차린 저녁 25 · 꽃 한 다발 20 · 온천 12 · 놀이공원 하루 35 · 여관 하룻밤 70 · 작업복 45 · 일꾼 하루 품 90 · 마을 사람 한 달 벌이 2,500 · 중고 트럭 4,000cr. 나들이에서 쓴 잔돈은 말로만 하고 장부의 돈은 그대로 둔다.\n[사람] 정제소의 바이오로이드는 현황에 줄이 있는 사람뿐이다 — 새 바이오로이드를 지어내거나 합류시키지 마라.\n[개인 의뢰] 외부에서 정제소 물건을 따로 구할 때는 품목과 수량, 기한을 구체적으로 제안할 수 있다. 매니저의 대답은 사용자에게 맡긴다. 수락·거절·납품·입금은 현황과 장터 처리 기록에 찍힌 만큼만 묘사한다.\n[메신저] 정제소 식구와 거래처는 낡은 벽 단말의 메신저로도 연락한다 — 오간 톡은 [메신저]에 적힌 것만 사실이다.\n[달력] 오늘이 무슨 날인지와 이레 안의 일은 현황의 달력 줄에 있는 것만 사실이다. 다가오는 명절과 생일, 약속은 자연스럽게 말에 섞되 날짜를 지어내지 마라.\n[마을] 밀브룩에서 갈 수 있는 곳은 현황에 적힌 곳뿐이다 — 거기 없는 시설은 아직 생기지 않았다. 쉬는 날 나들이는 현황대로 다녀온 것으로 친다.\n[장면] 지금 이 자리에서 벌어지는 일을 끝까지 그리고 거기서 멈춰라. 하루나 장면을 넘길지는 유저가 정한다. 밤이 깊어도 현황이 밤이면 아직 그날 밤이다."
   },
   "updater": {
     "allow": [
@@ -72332,6 +73116,22 @@
       },
       {
         "id": "plans"
+      },
+      {
+        "id": "ask_buyer",
+        "when": "begun and elapsed > 0 and not side_live and elapsed > side_end and side_plan_qty == 0 and not (ask_buyer != \"\" or ask_good != \"없음\" or ask_qty != 0 or ask_when != \"미정\")"
+      },
+      {
+        "id": "ask_good",
+        "when": "begun and elapsed > 0 and not side_live and elapsed > side_end and side_plan_qty == 0 and not (ask_buyer != \"\" or ask_good != \"없음\" or ask_qty != 0 or ask_when != \"미정\")"
+      },
+      {
+        "id": "ask_qty",
+        "when": "begun and elapsed > 0 and not side_live and elapsed > side_end and side_plan_qty == 0 and not (ask_buyer != \"\" or ask_good != \"없음\" or ask_qty != 0 or ask_when != \"미정\")"
+      },
+      {
+        "id": "ask_when",
+        "when": "begun and elapsed > 0 and not side_live and elapsed > side_end and side_plan_qty == 0 and not (ask_buyer != \"\" or ask_good != \"없음\" or ask_qty != 0 or ask_when != \"미정\")"
       },
       {
         "id": "cat_name",

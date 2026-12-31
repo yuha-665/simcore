@@ -1317,6 +1317,23 @@ function smileOf(packs, name, shown, fx, have, picks, n = 0) {
   return null;
 }
 
+/** 단추가 먼저 옮긴 턴. 줄여 쓴 지명은 첫 서술에서 직전 장소를 지목할 때만 출발지로 인정한다. */
+function opensAtDeparture(intro, previous, current, places) {
+  if (!intro || intro.includes(current)) return false;
+  if (intro.includes(previous)) return true;
+  const words = previous.split(/\s+/), names = Object.keys(places);
+  if (words.length < 2 || !names.includes(previous)) return false;
+  // ‘언덕 아래’ · ‘전망대에서’처럼 위치를 나타내는 말만. ‘언덕이 보였다’ · ‘전망대로 가자’는 제외한다.
+  const first = intro.split('\n').find((line) => /[가-힣]/.test(line));
+  if (!first) return false;
+  for (const word of words) {
+    if (!/^[가-힣]{2,}$/.test(word) || names.some((name) => name !== previous && name.includes(word))) continue;
+    const at = new RegExp('(?:^|[^가-힣\\w])' + word + '(?:에(?:서)?|[ \\t]+(?:위|아래|밑|앞|뒤|옆|안|밖)(?:에(?:서)?|으로|로)?)(?=$|[^가-힣\\w])');
+    if (at.test(first)) return true;
+  }
+  return false;
+}
+
 /**
  * 마커를 뗀 본문 → VN 틀 HTML. ctx 항목은 계획 "정한 것 — renderVnMessage".
  * 틀은 빈 줄로 뗀 블록들이다: 여는 부분 · 본문 · 대사창 닫기 · 상태창 · 단추 칸. 본문과 상태창은 지금 채팅에서처럼 마크다운을 탄다
@@ -1347,7 +1364,7 @@ function renderVnMessage(content, ctx) {
   const swap = body.cuts.find((c) => c.swap);
   // [같이 일하기]처럼 버튼이 먼저 옮긴 턴. 첫 도착 전 서술이 출발지를 가리키면 거기서 시작한다.
   const intro = left && arrivals.length ? narration(note.text.slice(0, Math.max(0, findAnchor(note.text, ctx.sceneMoves[0].anchor)))) : '';
-  const fromLeft = left && intro.includes(left.place) && !intro.includes(ctx.startPlace);
+  const fromLeft = left && opensAtDeparture(intro, left.place, ctx.startPlace, cfg.bg.places);
   const first = swap || fromLeft ? left : { words: ctx.startWords, place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune };
   if (swap && !swap.scene) swap.scene = { bg: bgOf(ctx.startWords), place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune };
   const layers = stageLayers(body.cuts, {

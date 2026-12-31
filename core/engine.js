@@ -3088,6 +3088,14 @@ function auxAllowList(schema, text, state = null) {
   return allow.filter((a) => !a.mentions || unlocked[a.id] || keysOf(a).some(reallyIn));
 }
 
+// 실제로 질문을 넣는 자리에서만 예산을 올린다. 사용자 발화나 지침 문구는 상한과 무관하다.
+function auxRequest(schema, state, narrative, userText, historyText) {
+  const seenText = [narrative, userText, historyText].filter(Boolean).join('\n');
+  let cap = Math.max(400, auxOutputBudget(schema, state, seenText));
+  const prompt = buildAuxPrompt(schema, state, narrative, userText, historyText, { addBudget(n) { cap += n; } });
+  return { prompt, cap, seenText };
+}
+
 /**
  * @param historyText formatHistory()의 결과 (선택). 이번 턴 판단의 배경 맥락으로만 쓴다
  * @param opts.allowAll mentions 필터를 끈다. 루아 브리지는 서사 자리에 자리표시자를 박아
@@ -3149,6 +3157,7 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   // 전부 닫힌 경우다. 그때 "상태 변수의 변화만 출력하라 / [조정 가능 변수] (빈칸)"을 그대로 보내면
   // 시킨 일이 없는 지시서가 된다 — 모델이 image·suggest까지 같이 흘려버린다.
   // JSON 겉껍데기(changes/reasons)는 그대로 둔다: 파서·적용 경로가 한 갈래로 유지된다.
+  if (faceAsk) opts.addBudget?.(600);
   const noVars = !specs;
   const sheetAsk = (!opts.allowAll && state) ? sheetMod.auxAsk(schema, state) : null; // 동적 시트 (v1.27.0) — 이번 턴에 실린 시트만
 
@@ -3253,17 +3262,17 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     noVars || !schema.updater?.guide ? null : `- ${schema.updater.guide}`,
     // 커뮤니티 보드 턴 갱신 (v0.95, 옵트인) — 같은 호출에 얹는다 (추가 호출 0).
     // 브리지 굽기(allowAll)에는 안 싣는다 — 브리지는 changes/reasons만 회수한다.
-    (!opts.allowAll && state) ? (boardMod.auxSpec(schema, state, makeLookup) || null) : null,
+    (!opts.allowAll && state) ? (boardMod.auxSpec(schema, state, makeLookup, opts.addBudget) || null) : null,
     // 상점 첫 입고 (v0.96, 옵트인) — 재고가 빈 동안만 얹는다. 물갈이는 패널 버튼 전용.
-    (!opts.allowAll && state) ? (shopMod.auxSpec(schema, state, makeLookup) || null) : null,
+    (!opts.allowAll && state) ? (shopMod.auxSpec(schema, state, makeLookup, opts.addBudget) || null) : null,
     // 메신저 선톡 (v1.2.0, 옵트인) — 확률+쿨다운에 든 턴만 얹는다 (평턴 비용 0)
-    (!opts.allowAll && state) ? (msgrMod.auxSpec(schema, state, makeLookup) || null) : null,
+    (!opts.allowAll && state) ? (msgrMod.auxSpec(schema, state, makeLookup, opts.addBudget) || null) : null,
     // 라이브 방송 (v1.42.0, 옵트인) — 방송 중인 턴만 채팅을 얹는다
-    (!opts.allowAll && state) ? (streamMod.auxSpec(schema, state) || null) : null,
+    (!opts.allowAll && state) ? (streamMod.auxSpec(schema, state, opts.addBudget) || null) : null,
     // 주간 신문 (v1.74.0, 옵트인) — 새 호가 원고를 기다리는 답에만 얹는다
-    (!opts.allowAll && state) ? (gazMod.auxSpec(schema, state) || null) : null,
+    (!opts.allowAll && state) ? (gazMod.auxSpec(schema, state, opts.addBudget) || null) : null,
     // 의뢰판 (v1.7.9, 옵트인) — 첫 게시·보충(minOffers 아래 + refillEvery)만 얹는다
-    (!opts.allowAll && state) ? (questMod.auxSpec(schema, state, makeLookup) || null) : null,
+    (!opts.allowAll && state) ? (questMod.auxSpec(schema, state, makeLookup, opts.addBudget) || null) : null,
     // 보조 갈림길 (v1.8.0, 옵트인) — 전송 단계 추첨·이벤트 트리거로 깃발이 선 턴만 얹는다 (평턴 비용 0)
     (!opts.allowAll && state) ? (choiceMod.auxSpec(schema, state, makeLookup) || null) : null,
     // 다음 행동 제안 (v0.43, 옵트인) — 같은 호출에 얹어 추가 비용 없이 받는다
@@ -3748,7 +3757,7 @@ module.exports = {
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
   sendPhase, outputPhase, earn, failLine, toggleAction, runInstant, castSend, noteDeed, noteHands, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   dropThoughts, auxFailure, auxMissText,   // 보조가 답하지 못한 응답 (v1.58.0)
-  renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
+  auxRequest, renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)
   DEFAULT_TEXT_MAXLEN, DEFAULT_LIST_MAX_ITEMS, DEFAULT_LIST_ITEM_MAXLEN,

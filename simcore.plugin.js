@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.74.2
-//@display-name SimCore (시뮬 엔진) v1.74.2 💌 스크롤로 읽어도 봉투
+//@version 1.75.1
+//@display-name SimCore (시뮬 엔진) v1.75.1 🖥️ 전체화면 상태창 탭 수정
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -1731,11 +1731,11 @@ module.exports = {
 });
 
 SimCore.define("fields", function (require, module, exports) {
-// 🧱 칸 표 (v1.52.0) — 신기능의 칸을 한 자리에 적는다. 설계: docs/design-기초공사.md §4
+// 🧱 칸 표 (v1.52.0) — 설정의 칸을 한 자리에 적는다. 설계: docs/design-기초공사.md §4
 //
-// 여기 한 줄이 세 곳으로 나간다: ① 검사기의 '모르는 칸' 경고(unknownFields) ② AI 규격서의 칸 목록 ③ 편집기 칸.
+// 칸마다 검사기의 모르는 칸 경고, AI 규격서, 편집기 입력칸, 변수와 효과의 사용처가 같이 정해진다.
 // 엔진에 칸을 새로 넣으면 여기 한 줄을 적는다 — 잊으면 테스트/test-fields.js가 잡는다(엔진이 읽는 칸을 받아 적어 대조한다).
-// 변수 · 이벤트 · 액션 · 판정 같은 옛 절은 validate.js의 KNOWN_KEYS가 맡는다. 상점 · 보드 · 의뢰판 · 지도는 아직 옮기지 않았다.
+// 변수 · 이벤트 · 액션 · 판정 같은 옛 절은 validate.js의 KNOWN_KEYS가 맡는다.
 // 순수 모듈 — 아무것도 require하지 않는다.
 //
 // 칸 = { k 이름, kind 형, label 화면 이름, help 설명, ex 예, need 꼭 필요, def 안 적었을 때, of 딸린 절 · 고를 것, only 'apps' = 태블릿에서만, short = 탭 하나짜리 줄임꼴, inner = 제작자가 적는 칸이 아님, edit = 편집기에만 보이는 이름 }
@@ -1747,14 +1747,100 @@ SimCore.define("fields", function (require, module, exports) {
 //   obj 딸린 절 하나 · rows 딸린 절의 줄들 · map 이름 → 딸린 절 · dict 이름 → 글 · dictNames 이름 → 글 배열
 //   members 사람들(이름 또는 { name, when }) · words 이름 → 낱말(또는 [{ word, when }]) · effects 효과 [{ set, expr }]
 
-const OPEN = true;   // 이 절의 다른 칸은 여기서 안 따진다 (다른 표나 검사기가 맡는다)
+//   json 복합 형식(shape 설명) · single 한 객체도 허용 · shorthand 글로 줄여 쓸 때의 칸
+//   ref 참조 형식 · writer 바꾸는 기능 · checkpoints 저장/되감기도 되는 효과 목록
+//   requiresChange 목표 달성에 먼저 필요한 값 · locals 템플릿 안에서만 쓰는 이름
 const apps = { only: 'apps' };
 const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력'], ['bonds', '관계'], ['letters', '받은 편지'], ['gazette', '주간 신문']];
 const GRADES = [['bronze', '동'], ['silver', '은'], ['gold', '금'], ['top', '최고 등급']];
 
+// 오래된 절은 이미 전용 편집기가 있다. tab은 그 편집기에서 표의 칸을 펼칠 곳.
+// 편집용 줄임꼴과 입력 형식이 여럿인 칸은 표를 읽는 것만으로 바뀌면 안 된다.
+const field = (k, label, kind = 'text', more = {}) => ({ k, label, kind, ...more });
+const variable = (k, label, of, writer) => field(k, label, 'var', { of, writer });
+const child = (k, label, of, kind = 'rows', extra) => field(k, label, kind, { of, ...extra });
+const effects = (k, label, writer, checkpoints = true) => field(k, label, 'effects', { writer, checkpoints });
+const section = (title, f, tab, shape) => ({ title, f, tab, shape });
+const name = field('label', '이름'), icon = field('icon', '아이콘', 'icon'), id = field('id', '내부 ID');
+const css = field('css', '스타일', 'css'), guide = field('guide', 'AI 지침', 'area'), when = field('when', '조건', 'expr');
+const note = field('note', '메모', 'area'), desc = field('desc', '설명', 'area');
+const mainInject = field('mainInject', '본문에 전달', 'bool', { def: true });
+const amounts = ['int', 'float'], list = ['list'];
+const quote = field('bands', '등급별 범위', 'json', { shape: '{등급:[최소,최대]}' });
+const shopFields = [
+  name, icon, when, variable('currency', '지갑', amounts, '상점'), variable('buyTo', '구매 목록', list, '상점'),
+  variable('sellFrom', '매입 목록', list, '상점'), field('categories', '분류', 'names'), field('grades', '등급', 'names'), quote,
+  field('sellRate', '매입 비율', 'num'), field('maxStock', '재고 상한', 'num'), field('perCat', '분류별 입고', 'range'),
+  field('priceMul', '시세 배율', 'json', { shape: '수·식·분류별 표', ref: 'calc' }),
+  child('exchange', '환전', 'shop.exchange', 'rows', { single: true }), child('units', '화폐 단위', 'shop.unit'),
+  child('staples', '상시 재고', 'shop.staple'), guide, css,
+];
+const geography = [
+  name, field('ratio', '세로÷가로', 'num'), field('bg', '배경', 'asset'), note, field('fog', '안개', 'bool', { inherit: true }),
+  child('zones', '구역', 'map.zone'), child('places', '장소', 'map.place'), child('exits', '출구', 'map.exit'), child('routes', '노선', 'map.route'),
+];
+const xy = [field('x', '가로 위치', 'num'), field('y', '세로 위치', 'num')];
+const cat = field('cat', '분류'), known = field('known', '공개 조건', 'json', { shape: '참거짓·식', ref: 'expr' }), to = field('to', '연결할 장');
+const slots = child('slots', '시트 칸', 'sheets.slot');
+const showWhen = field('showWhen', '표시 조건', 'expr'), template = field('template', '템플릿', 'html');
+const CATALOG = {
+  shop: section('상점', shopFields, 'shop'),
+  shops: section('상점', [id, ...shopFields], 'shop', 'rows'),
+  'shop.exchange': section('환전', [variable('var', '환전 지갑', amounts, '상점'), field('rate', '환율', 'num'), field('spread', '수수료율', 'num'), name]),
+  'shop.unit': section('단위', [name, field('ratio', '환산 비율', 'num')]),
+  'shop.staple': section('상시 재고', [field('name', '품명'), cat, field('grade', '등급'), field('price', '가격', 'num'), note]),
+  board: section('보드', [name, icon, when, field('topics', '화제', 'area'), guide, field('categories', '분류', 'names'),
+    field('postsPerTurn', '한 턴의 게시 수', 'json', { shape: '수·[최소,최대]' }), field('maxPosts', '보관 수', 'num'),
+    child('hot', '주기 기사', 'board.hot', 'obj'), mainInject, field('echo', '내 글 전달', 'bool', { def: true }), css], 'board'),
+  'board.hot': section('주기 기사', [name, field('every', '발행 간격', 'num'), guide]),
+  questBoard: section('의뢰판', [name, icon, when, variable('listVar', '수락 목록', list, '의뢰판'),
+    field('format', '기록 형식'), field('grades', '등급', 'names'), quote, field('unit', '단위'),
+    field('days', '기한', 'range'), field('postDays', '게시 기간', 'range'), field('maxOffers', '게시 상한', 'num'),
+    field('minOffers', '보충 기준', 'num'), field('refillEvery', '보충 간격', 'num'),
+    effects('accept', '수락 효과', '의뢰판', false), effects('cancel', '취소 효과', '의뢰판', false), guide, mainInject, css], 'quest'),
+  map: section('지도', [icon, ...geography, variable('locVar', '현재 위치', ['enum','text']), variable('seenVar', '발자취', list, '지도'),
+    variable('listVar', '찾아낸 곳', list, o => o.addPlace === true ? '지도' : null), field('moreLists', '함께 읽는 목록', 'vars'), field('addPlace', '직접 추가', 'bool'),
+    field('placeBg', '장소 배경', 'bool'), child('categories', '분류', 'map.category', 'rows', { shorthand: 'label' }),
+    child('sheets', '추가 장', 'map.sheet'), css], 'map'),
+  'map.sheet': section('추가 장', [id, ...geography, field('bgAlways', '배경 항상 표시', 'bool')]),
+  'map.category': section('분류', [name, field('color', '색')]),
+  'map.zone': section('구역', [name, ...xy, field('w', '너비', 'num'), field('h', '높이', 'num'), cat, field('color', '색'), desc, known, field('match', '일치하는 말', 'names')]),
+  'map.place': section('장소', [field('name', '이름'), ...xy, field('alias', '별칭', 'names'), cat, field('sub', '부제'), desc, field('rumor', '소문'), known, to]),
+  'map.exit': section('출구', [name, field('dir', '방향'), field('at', '위치', 'num'), known, to]),
+  'map.route': section('노선', [name, field('color', '색'), field('path', '경로', 'json', { shape: '경유지 배열' })]),
+  scenario: section('시나리오', [name, child('acts', '막', 'scenario.act')], 'scenario'),
+  'scenario.act': section('막', [id, name, field('unlock', '해금 조건(unlock)', 'expr'), field('minTurns', '최소 턴', 'num'),
+    field('direct', '연출', 'tpl'), field('secret', '숨은 글', 'tpl'), field('intensity', '강도'),
+    effects('onEnter', '진입 효과', '시나리오'), field('notify', '알림', 'tpl')]),
+  secrets: section('비밀', [id, name, field('kind', '종류'), field('about', '대상'), field('tell', '존재 알림'), child('tiers', '단계', 'secrets.tier')], 'secrets', 'rows'),
+  'secrets.tier': section('공개 단계', [when, field('text', '내용', 'tpl'), field('notify', '알림', 'tpl')]),
+  fronts: section('무대 뒤', [id, name, field('about', '대상'), when, field('max', '상한', 'num'), field('init', '시작값', 'num'),
+    field('rate', '진행 속도', 'calc'), child('stages', '단계', 'fronts.stage')], 'fronts', 'rows'),
+  'fronts.stage': section('문턱', [field('at', '문턱 값', 'num'), field('hint', '단서', 'tpl'), field('backstage', '이후 지시', 'tpl'),
+    field('surface', '표면화', 'tpl'), effects('effects', '문턱 효과', '무대 뒤')]),
+  checkpoint: section('되감기', [field('keep', '남길 변수', 'vars'), field('keepSecrets', '비밀 유지', 'bool', { def: true }), field('notify', '안내', 'tpl')], 'scenario'),
+  liveChoices: section('보조 갈림길', [id, name, icon, when, desc, field('chance', '확률', 'calc'), field('count', '개수', 'range'),
+    field('strict', '선택 강제', 'json', { shape: '참거짓·last·random' }), field('timeout', '제한 턴', 'num'), field('shuffle', '섞기', 'bool'),
+    field('showTags', '태그 표시', 'bool', { def: true }), field('worst', '최악 태그'), child('tags', '태그', 'liveChoices.tag'), guide], 'rules', 'both'),
+  'liveChoices.tag': section('갈림길 태그', [id, desc, field('check', '판정'), field('inject', '연출', 'tpl'), effects('effects', '태그 효과', '보조선택')]),
+  pools: section('후보 풀', [id, name, child('items', '후보', 'pools.item', 'rows', { shorthand: 'name' }), child('groups', '그룹', 'pools.group', 'map')], 'vars', 'rows'),
+  'pools.item': section('후보', [field('name', '이름'), field('weight', '가중치', 'num'), field('group', '그룹')]),
+  'pools.group': section('그룹', [field('affinity', '친화도', 'num'), field('max', '상한', 'num')]),
+  sheets: section('동적 시트', [slots, child('items', '시트별 설정', 'sheets.item'), guide, field('every', '갱신 간격', 'num'),
+    field('minGap', '최소 간격', 'num'), field('command', '명령 사용', 'bool', { def: true }), field('moment', '일단락 감지', 'bool'),
+    field('notes', '메모', 'bool', { def: true })], 'sheets'),
+  'sheets.item': section('시트별 설정', [id, slots, field('keepOnRewind', '되감기 때 유지', 'bool')]),
+  'sheets.slot': section('시트 칸', [id, desc, field('max', '최대 길이', 'num')]),
+  'statusUI.group': section('그룹', [name, field('visibility', '표시 방법'), field('tab', '장 이름'), showWhen, child('items', '항목', 'statusUI.item')]),
+  'statusUI.item': section('표시 항목', [field('var', '표시 대상', 'text', { ref: 'var' }), name, showWhen, field('color', '색상 식', 'expr'), child('bar', '막대', 'statusUI.bar', 'obj')]),
+  'statusUI.bar': section('막대', [field('max', '최댓값', 'calc')]),
+  'statusUI.template': section('조건부 템플릿', [id, when, template]),
+};
+
 const FIELDS = {
+  ...CATALOG,
   // ── 편성표 · 태블릿 ──
-  party: { title: '편성표 · 태블릿', f: [
+  party: { area: '편성표', title: '편성표 · 태블릿', f: [
     { k: 'label', kind: 'text', label: '버튼 이름', ex: '태블릿' },
     { k: 'icon', kind: 'icon', label: '아이콘', ex: '📟' },
     { k: 'note', kind: 'text', label: '설명', help: '패널 맨 위에 보이는 한 줄이에요' },
@@ -1814,7 +1900,7 @@ const FIELDS = {
     { k: 'fab', kind: 'icon', label: '바로 가기 단추', help: '적으면 화면 오른쪽 위에 이 탭 단추가 따로 생겨요' },
   ] },
   'party.slot': { title: '자리', f: [
-    { k: 'var', kind: 'var', of: ['enum'], need: true, label: '저장할 변수', help: '이 변수의 고를 값이 곧 후보예요' },
+    { k: 'var', writer: '편성', kind: 'var', of: ['enum'], need: true, label: '저장할 변수', help: '이 변수의 고를 값이 곧 후보예요' },
     { k: 'label', kind: 'text', label: '이름' },
     { k: 'say', kind: 'tpl', ...apps, label: '밑글', help: '자리 아래에 한 줄로 보여요' },
     { k: 'bad', kind: 'expr', ...apps, label: '빨갛게 할 조건', ex: 'fuel < 5' },
@@ -1835,7 +1921,7 @@ const FIELDS = {
     { k: 'showWhen', kind: 'expr', label: '보일 조건' },
   ] },
   'party.item': { title: '물건 · 업그레이드', f: [
-    { k: 'var', kind: 'var', of: ['int'], need: true, label: '올라갈 변수', help: '누를 때마다 1씩 올라요' },
+    { k: 'var', writer: '편성', kind: 'var', of: ['int'], need: true, label: '올라갈 변수', help: '누를 때마다 1씩 올라요' },
     { k: 'label', kind: 'text', label: '이름' },
     { k: 'icon', kind: 'icon', ...apps, label: '아이콘' },
     { k: 'group', kind: 'text', ...apps, label: '묶음 제목', help: '앞 물건과 달라질 때 한 번 보여요' },
@@ -1845,7 +1931,7 @@ const FIELDS = {
     { k: 'requires', kind: 'expr', label: '살 수 있는 조건' },
     { k: 'requiresLabel', kind: 'text', label: '못 살 때의 까닭', ex: '창고 2단계부터' },
     { k: 'button', kind: 'text', ...apps, label: '단추 글', help: '"사기"처럼 적으면 단계 표시가 빠지고 사는 물건이 돼요', def: '올리기' },
-    { k: 'tally', kind: 'var', of: ['int'], label: '쓴 돈을 모을 변수', help: '정산서에 쓸 돈을 더해 둬요' },
+    { k: 'tally', writer: '편성', kind: 'var', of: ['int'], label: '쓴 돈을 모을 변수', help: '정산서에 쓸 돈을 더해 둬요' },
     { k: 'inject', kind: 'tpl', label: '이야기에 전할 글', help: '다음 말을 보낼 때 AI에게 한 줄로 가요', ex: '부엌을 {kitchen}단계로 넓혔다.' },
   ] },
 
@@ -1882,12 +1968,12 @@ const FIELDS = {
     { k: 'modes', kind: 'names', label: '이룰 수 있는 난이도', help: '비우면 어느 난이도에서나 돼요. 난이도 변수의 값 그대로 적어요', ex: ['어려움'] },
     { k: 'hidden', kind: 'bool', label: '숨은 업적', help: '이루기 전에는 이름 대신 힌트만 보여요' },
     { k: 'hint', kind: 'text', label: '힌트', ex: '눈이 오는 날이 좋다고 한다' },
-    { k: 'effects', kind: 'effects', label: '이뤘을 때의 효과' },
+    { k: 'effects', writer: '업적', kind: 'effects', label: '이뤘을 때의 효과' },
     { k: 'tell', kind: 'tpl', label: '인물에게 알릴 글', help: '안 적으면 설명을 써요', ex: '오늘 공장의 빚을 다 갚았다' },
   ] },
   'achievements.reward': { title: '등급 보상', f: [
     { k: 'tier', kind: 'pick', need: true, label: '등급', of: GRADES },
-    { k: 'effects', kind: 'effects', need: true, label: '효과' },
+    { k: 'effects', writer: '업적', kind: 'effects', need: true, label: '효과' },
   ] },
   'achievements.sounds': { title: '내 소리', f: [{ k: 'small', kind: 'asset', label: '작은 알림' }, { k: 'big', kind: 'asset', label: '큰 알림' }] },
 
@@ -1902,7 +1988,7 @@ const FIELDS = {
     { k: 'top', kind: 'num', def: 100, label: '단계마다 채울 값' },
     { k: 'perDay', kind: 'num', label: '대화로 하루에 오르는 만큼', help: '한 사람이 하루에 이만큼까지만 올라요. 선물이나 사건의 효과는 따로예요', ex: 5 },
     { k: 'ready', kind: 'expr', label: '둘만의 장면을 할 수 있는 때', help: '안 적으면 언제든 돼요', ex: 'not in_battle' },
-    { k: 'scene', kind: 'tpl', label: '둘만의 장면 — 기본 글', help: '사람마다 따로 안 적은 장면에 써요. {name} 사람 · {from} 지금 단계 · {to} 다음 단계', ex: '해가 진 뒤 {name}이 할 말이 있다며 부른다.' },
+    { k: 'scene', locals: ['name', 'from', 'to'], kind: 'tpl', label: '둘만의 장면 — 기본 글', help: '사람마다 따로 안 적은 장면에 써요. {name} 사람 · {from} 지금 단계 · {to} 다음 단계', ex: '해가 진 뒤 {name}이 할 말이 있다며 부른다.' },
     { k: 'guide', kind: 'tpl', label: 'AI에게 갈 머리말', help: '지금 사이를 어떻게 다룰지 적어요. 안 적으면 기본 글이 가요', ex: '지금 주인공과의 사이다. 말투와 거리를 여기에 맞춘다.' },
     { k: 'sound', kind: 'bool', def: true, label: '카드 소리', help: '카드에 소리를 안 넣어도 나요' },
   ] },
@@ -1916,21 +2002,21 @@ const FIELDS = {
   'bonds.person': { title: '사람', f: [
     { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '영문으로 적어요. {bond_이름}으로 지금 단계를 읽어요', ex: 'ann' },
     { k: 'name', kind: 'text', need: true, label: '이름', help: '메신저의 사람 이름과 같게 적어요', ex: '앤' },
-    { k: 'value', kind: 'var', of: ['int', 'float'], need: true, label: '친밀도 변수' },
-    { k: 'stage', kind: 'var', of: ['int'], need: true, label: '단계 변수', help: '0이 첫 단계예요. AI에게는 열지 마세요' },
+    { k: 'value', writer: '관계', kind: 'var', of: ['int', 'float'], need: true, label: '친밀도 변수' },
+    { k: 'stage', writer: '관계', kind: 'var', of: ['int'], need: true, label: '단계 변수', help: '0이 첫 단계예요. AI에게는 열지 마세요' },
     { k: 'when', kind: 'expr', label: '함께 있을 조건', ex: 'ann_met' },
     { k: 'ready', kind: 'expr', label: '만날 수 있는 때', help: '먼 데 있거나 아픈 동안 둘만의 장면을 막아요. 안 적으면 언제든 돼요', ex: 'not ann_away' },
     { k: 'img', kind: 'asset', label: '얼굴 그림' },
     { k: 'x', kind: 'num', def: 50, label: '눈 자리 가로 %', help: '두 눈 사이가 그림의 왼쪽에서 몇 %인지' },
     { k: 'y', kind: 'num', def: 22, label: '눈 자리 세로 %', help: '두 눈 사이가 그림의 위에서 몇 %인지' },
-    { k: 'manners', kind: 'tpls', label: '단계마다의 태도', help: '첫 단계부터 한 줄씩이에요. 비운 줄은 단계의 태도를 써요' },
-    { k: 'scenes', kind: 'tpls', label: '둘만의 장면', help: '첫 줄은 첫 단계에서 둘째 단계로 가는 장면이에요. 무슨 일이 있는지만 적고 대사는 적지 마세요' },
+    { k: 'manners', locals: ['name', 'from', 'to'], kind: 'tpls', label: '단계마다의 태도', help: '첫 단계부터 한 줄씩이에요. 비운 줄은 단계의 태도를 써요' },
+    { k: 'scenes', locals: ['name', 'from', 'to'], kind: 'tpls', label: '둘만의 장면', help: '첫 줄은 첫 단계에서 둘째 단계로 가는 장면이에요. 무슨 일이 있는지만 적고 대사는 적지 마세요' },
   ] },
 
   // ── 주간 신문 ──
   gazette: { title: '주간 신문', f: [
     { k: 'on', kind: 'bool', need: true, label: '주간 신문 켜기' },
-    { k: 'name', kind: 'text', label: '제호', def: '주간 신문', ex: '주간 밀브룩' },
+    { k: 'name', kind: 'text', ref: 'tpl', label: '제호', def: '주간 신문', ex: '주간 밀브룩' },
     { k: 'motto', kind: 'tpl', label: '제호 옆 한마디', ex: '작은 일도 큰 소리로 알립니다' },
     { k: 'by', kind: 'tpl', label: '펴낸 곳', ex: '마을회관 2층' },
     { k: 'day', kind: 'weekday', label: '나오는 요일', help: '그 요일 아침마다 한 호씩 나와요. 시간 체계가 있어야 해요' },
@@ -1972,7 +2058,7 @@ const FIELDS = {
   ] },
 
   // ── 결과 종이 ──
-  papers: { title: '결과 종이', f: [
+  papers: { title: '결과 종이', prefix: 'was_', f: [
     { k: 'on', kind: 'bool', need: true, label: '결과 종이 켜기' },
     { k: 'items', kind: 'rows', of: 'papers.item', need: true, label: '종이 목록' },
     { k: 'maker', kind: 'text', label: '맨 위 이름', help: '제목을 안 적은 종이에 들어가요. 안 적으면 봇 이름이에요', ex: '섹터 7 정제소' },
@@ -2036,7 +2122,7 @@ const FIELDS = {
   // ── 라이브 방송 ──
   stream: { title: '라이브 방송', f: [
     { k: 'on', kind: 'bool', need: true, label: '방송 켜기', help: 'VN 무대를 켠 봇에서만 돼요' },
-    { k: 'when', kind: 'expr', need: true, label: '방송 중인 조건', help: '켜고 끄는 단추가 바꾸는 변수를 적어요', ex: 'live_on' },
+    { k: 'when', usage: '켜지는 조건', kind: 'expr', need: true, label: '방송 중인 조건', help: '켜고 끄는 단추가 바꾸는 변수를 적어요', ex: 'live_on' },
     { k: 'title', kind: 'tpl', label: '방송 제목', ex: '저녁 방송' },
     { k: 'host', kind: 'tpl', label: '진행하는 사람', help: 'VN 무대의 이름표와 같은 이름이어야 해요', ex: '{live_host}' },
     { k: 'with', kind: 'tpl', label: '함께 나오는 사람' },
@@ -2044,20 +2130,20 @@ const FIELDS = {
     { k: 'sub', kind: 'tpl', label: '제목 옆 글', ex: '구독 {subs}' },
     { k: 'viewers', kind: 'calc', label: '시청자 수', help: '숫자는 시스템이 정해요. AI에게 맡기지 않아요', ex: 'subs * 0.4' },
     { k: 'lines', kind: 'range', def: [8, 12], label: '한 번에 올라올 채팅 수' },
-    { k: 'guide', kind: 'area', label: '시청자 말투', help: '어떤 사람들이 어떤 말투로 채팅하는지 적어요. {식}으로 방송마다 다르게 할 수 있어요. 금액과 인원은 적지 마세요' },
+    { k: 'guide', ref: 'tpl', kind: 'area', label: '시청자 말투', help: '어떤 사람들이 어떤 말투로 채팅하는지 적어요. {식}으로 방송마다 다르게 할 수 있어요. 금액과 인원은 적지 마세요' },
     { k: 'actions', kind: 'actions', label: '방송 중에 보일 단추', help: '방송 끝내기 같은 것이에요' },
     { k: 'gift', kind: 'obj', of: 'stream.gift', label: '시청자 후원' },
     { k: 'send', kind: 'obj', of: 'stream.send', label: '내가 보내기' },
     { k: 'fx', kind: 'obj', of: 'stream.fx', label: '후원 연출 · 목표 · 채팅 모양', help: '켜면 후원이 금액에 따라 카드 · 띠 · 컷인으로 뜨고, 방송이 끝나면 영수증이 나와요' },
     { k: 'css', kind: 'css', label: '방송 CSS' },
   ] },
-  'stream.gift': { title: '시청자 후원', f: [
+  'stream.gift': { title: '시청자 후원', usage: '시청자 후원', f: [
     { k: 'chance', kind: 'calc', def: 100, label: '올 확률 (%)', help: '아래 표에서 뽑을 때 써요. 방송을 켠 첫 답에는 안 와요', ex: '50 + fame * 0.2' },
     { k: 'table', kind: 'rows', of: 'stream.row', label: '금액 표', help: '답마다 확률로 한 줄이 뽑혀요. 이 표를 쓰면 아래의 조건과 금액은 안 적어요' },
     { k: 'when', kind: 'expr', label: '후원이 오는 조건', help: '표 없이 직접 정할 때', ex: 'tip > 0' },
     { k: 'amount', kind: 'calc', label: '금액', help: '표 없이 직접 정할 때', ex: 'tip' },
     { k: 'unit', kind: 'text', label: '단위', ex: '원' },
-    { k: 'effects', kind: 'effects', label: '효과', help: '식에서 gift가 이번 금액이에요. 조건으로 정하는 후원은 여기서 조건을 꺼야 한 번만 와요', ex: 'fund + gift' },
+    { k: 'effects', writer: '방송', usage: '시청자 후원', kind: 'effects', label: '효과', help: '식에서 gift가 이번 금액이에요. 조건으로 정하는 후원은 여기서 조건을 꺼야 한 번만 와요', ex: 'fund + gift' },
   ] },
   'stream.row': { title: '금액 한 줄', f: [
     { k: 'amount', kind: 'num', need: true, label: '금액', ex: 50 },
@@ -2082,13 +2168,13 @@ const FIELDS = {
     { k: 'x', kind: 'num', need: true, label: '가로 (%)', help: '두 눈 사이가 그림 왼쪽에서 얼마나 떨어졌나', ex: 50 },
     { k: 'y', kind: 'num', need: true, label: '세로 (%)', help: '그림 위에서 얼마나 내려왔나', ex: 22 },
   ] },
-  'stream.goal': { title: '오늘의 목표', f: [
+  'stream.goal': { title: '오늘의 목표', usage: '방송 목표', f: [
     { k: 'label', kind: 'tpl', need: true, label: '이름', ex: '휴게실 새 오븐' },
     { k: 'have', kind: 'calc', need: true, label: '모은 만큼', help: '후원의 효과가 더하는 변수예요', ex: 'fund' },
     { k: 'need', kind: 'calc', need: true, label: '채울 만큼', ex: '800' },
     { k: 'unit', kind: 'text', label: '단위', ex: '원' },
     { k: 'end', kind: 'pick', def: 'film', label: '채웠을 때', of: [['film', '엔딩 컷신 (12초)'], ['ribbon', '띠 하나 (5초)']] },
-    { k: 'effects', kind: 'effects', label: '채웠을 때의 효과', help: '모은 것을 비우고 다음 목표로 넘기는 자리예요' },
+    { k: 'effects', writer: '방송', requiresChange: 'have', kind: 'effects', label: '채웠을 때의 효과', help: '모은 것을 비우고 다음 목표로 넘기는 자리예요' },
   ] },
   'stream.sounds': { title: '내 소리', f: [
     { k: 'small', kind: 'asset', label: '작은 후원' }, { k: 'mid', kind: 'asset', label: '중간 후원' }, { k: 'big', kind: 'asset', label: '큰 후원' }, { k: 'jackpot', kind: 'asset', label: '대박' },
@@ -2101,11 +2187,11 @@ const FIELDS = {
     { k: 'give', kind: 'obj', of: 'stream.give', label: '후원 보내기' },
   ] },
   'stream.give': { title: '후원 보내기', f: [
-    { k: 'var', kind: 'var', of: ['int', 'float'], need: true, label: '돈이 빠질 변수' },
+    { k: 'var', writer: '방송에 낸 돈', usage: '후원할 돈', kind: 'var', of: ['int', 'float'], need: true, label: '돈이 빠질 변수' },
     { k: 'amounts', kind: 'nums', need: true, label: '고를 금액', ex: [100, 500, 1000] },
     { k: 'unit', kind: 'text', label: '단위', ex: '코인' },
-    { k: 'into', kind: 'var', of: ['int', 'float'], label: '합계를 모을 변수' },
-    { k: 'effects', kind: 'effects', label: '한 번마다의 효과', help: '식에서 gift가 보낸 금액이에요' },
+    { k: 'into', writer: '방송', kind: 'var', of: ['int', 'float'], label: '합계를 모을 변수' },
+    { k: 'effects', writer: '방송', kind: 'effects', label: '한 번마다의 효과', help: '식에서 gift가 보낸 금액이에요' },
   ] },
 
   // ── 메신저 · 정해 둔 톡방 ──
@@ -2156,7 +2242,7 @@ const FIELDS = {
     { k: 'now', kind: 'tpl', label: '지금 하는 일', help: 'AI가 답을 쓸 때 봐요' },
     { k: 'status', kind: 'tpl', label: '이름 밑의 상태' },
     { k: 'away', kind: 'obj', of: 'messenger.away', label: '자리 비움' },
-    { k: 'onTalk', kind: 'effects', label: '그날 첫 답장의 효과', ex: [{ set: 'mood', expr: 'mood + 1' }] },
+    { k: 'onTalk', writer: '톡', kind: 'effects', label: '그날 첫 답장의 효과', ex: [{ set: 'mood', expr: 'mood + 1' }] },
   ] },
   'messenger.away': { title: '자리 비움', f: [
     { k: 'when', kind: 'expr', need: true, label: '조건', help: '참이면 AI를 부르지 않고, 보낸 톡만 남아요' },
@@ -2167,7 +2253,7 @@ const FIELDS = {
   schedule: { title: '주간 일정', f: [
     { k: 'label', kind: 'text', def: '이번 주 일정', label: '버튼 이름' },
     { k: 'icon', kind: 'icon', def: '📅', label: '아이콘' },
-    { k: 'days', kind: 'dict', label: '요일 칸', help: '요일마다 enum 변수 하나예요. 사람별 배정과 같이 못 써요', ex: { 월: 'job_mon' } },
+    { k: 'days', ref: 'vars', writer: '일정', kind: 'dict', label: '요일 칸', help: '요일마다 enum 변수 하나예요. 사람별 배정과 같이 못 써요', ex: { 월: 'job_mon' } },
     { k: 'crew', kind: 'rows', of: 'schedule.crew', label: '사람별 배정', help: '사람마다 담당 하나와 쉬는 날을 골라요. 요일 칸과 같이 못 써요' },
     { k: 'restDays', kind: 'dictNames', label: '쉬는 요일', help: '쉬는 날 변수의 값마다 어느 요일에 쉬는지 적어요', ex: { '2일': ['수', '토'] } },
     { k: 'restWord', kind: 'text', def: '휴식', label: '쉬는 날의 글' },
@@ -2178,8 +2264,8 @@ const FIELDS = {
   'schedule.crew': { title: '사람별 배정', f: [
     { k: 'id', kind: 'text', need: true, label: '내부 ID', help: '조건식에서 today_ID로 그 사람의 오늘 일을 읽어요' },
     { k: 'label', kind: 'text', need: true, label: '이름' },
-    { k: 'job', kind: 'var', of: ['enum'], need: true, label: '담당 변수' },
-    { k: 'rest', kind: 'var', of: ['enum'], label: '쉬는 날 변수' },
+    { k: 'job', writer: '일정', kind: 'var', of: ['enum'], need: true, label: '담당 변수' },
+    { k: 'rest', writer: '일정', kind: 'var', of: ['enum'], label: '쉬는 날 변수' },
     { k: 'when', kind: 'expr', label: '있는 조건', help: '아직 안 온 사람은 거짓이에요' },
     { k: 'info', kind: 'tpl', label: '상태 글', ex: '컨디션 {condition}' },
   ] },
@@ -2251,7 +2337,7 @@ const FIELDS = {
   ] },
   'vn.bgm': { title: '배경음악', f: [
     { k: 'name', kind: 'asset', need: true, label: '곡 이름', help: '카드에 넣은 mp3 이름이에요' },
-    { k: 'when', kind: 'expr', label: '조건' },
+    { k: 'when', usage: '배경음악', kind: 'expr', label: '조건' },
     { k: 'packs', kind: 'names', label: '그림 팩', help: '그 팩의 그림이 나온 때부터 그 글이 끝날 때까지 흘러요' },
     { k: 'skip', kind: 'names', label: '뺄 그림' },
   ] },
@@ -2262,8 +2348,11 @@ const FIELDS = {
     { k: 'when', kind: 'expr', label: '조건' },
   ] },
 
-  // ── 시작 화면 — statusUI의 나머지 칸은 [상태창] 탭과 검사기가 맡는다 ──
-  statusUI: { title: '첫 화면', open: OPEN, f: [
+  statusUI: { area: '상태창', title: '상태창', tab: 'status', f: [
+    field('mode', '표시 방식'), field('layout', '배치'), field('theme', '테마'), field('customCSS', '사용자 스타일', 'css'),
+    field('collapsible', '접기 가능', 'bool', { def: true }), template, child('templates', '조건부 템플릿', 'statusUI.template'),
+    child('groups', '그룹', 'statusUI.group'), field('actionHint', '행동 힌트'), field('highlights', '강조'),
+    field('changeLog', '변화 기록'), field('position', '표시 위치'),
     { k: 'start', kind: 'bool', label: '인사말 밑에도 상태창' },
     { k: 'panels', kind: 'bool', label: '상태창에 패널 단추' },
     { k: 'hidePanelActions', kind: 'bool', label: '태블릿에 있는 단추는 상태창에서 빼기', help: '걸어 둔 것은 취소할 수 있게 남아요' },
@@ -2271,15 +2360,16 @@ const FIELDS = {
     { k: 'startText', kind: 'tpl', label: '[시작]이 보낼 말', ex: '시작' },
   ] },
 
-  // ── 달력 — 이름 · 아이콘 · 일정 목록 · 옛 날짜 칸은 [달력] 탭과 검사기가 맡는다 ──
-  calendar: { title: '달력', open: OPEN, f: [
+  calendar: { title: '달력', tab: 'calendar', f: [
+    name, icon, note, css, variable('list', '일정 목록', list, '달력'),
     { k: 'soon', kind: 'num', def: 7, label: '며칠 앞까지 AI에게 알릴까', help: '이만큼 안에 오는 날과 약속이 day_soon에 담겨요. 0이면 안 담아요' },
     { k: 'marks', kind: 'rows', of: 'calendar.mark', label: '날' },
     { k: 'counts', kind: 'rows', of: 'calendar.count', label: '계산으로 나오는 날', help: '납품 마지막 날처럼 며칠 뒤인지 식으로 정하는 날이에요' },
     { k: 'picks', kind: 'rows', of: 'calendar.pick', label: '유저가 정하는 날', help: '달력에서 날을 누르면 이 단추가 나와요. 내 생일에 쓰면 좋아요' },
     { k: 'peek', kind: 'obj', of: 'calendar.peek', label: '앞날 칸의 작은 그림', help: '일기예보를 넣기 좋아요' },
   ] },
-  'calendar.mark': { title: '날', open: OPEN, f: [
+  'calendar.mark': { title: '날', f: [
+    name, field('month', '월', 'num'), field('dom', '일', 'num'), field('year', '연도', 'num'), field('weekday', '요일', 'weekday'), note,
     { k: 'id', kind: 'text', label: '내부 ID', help: '영문으로 적어요. 적으면 조건식이 day_id로 읽고 메인 AI도 그날을 알아요', ex: 'harvest' },
     { k: 'icon', kind: 'icon', label: '아이콘', ex: '🌾' },
     { k: 'kind', kind: 'pick', label: '종류', of: [['festival', '축제'], ['holiday', '휴일'], ['birthday', '생일'], ['small', '기념일']] },
@@ -2317,7 +2407,7 @@ const FIELDS = {
   'calendar.pick': { title: '유저가 정하는 날', f: [
     { k: 'label', kind: 'text', need: true, label: '이름', ex: '내 생일' },
     { k: 'icon', kind: 'icon', label: '아이콘', ex: '🎂' },
-    { k: 'var', kind: 'var', of: ['text'], need: true, label: '날짜를 담을 변수' },
+    { k: 'var', writer: '달력', kind: 'var', of: ['text'], need: true, label: '날짜를 담을 변수' },
     { k: 'year', kind: 'bool', label: '해까지 적기', help: '100일이나 몇 주년을 셀 날이면 켜요' },
     { k: 'when', kind: 'expr', label: '단추가 보이는 조건' },
   ] },
@@ -2385,7 +2475,8 @@ const FIELDS = {
 };
 
 /** 최상위 키 → 절. 여기 없는 최상위 키는 이 표가 안 본다 */
-const ROOTS = ['party', 'stream', 'achievements', 'papers', 'bonds', 'gazette', 'messenger', 'schedule', 'calendar', 'vn', 'statusUI', 'time', 'assets'];
+const ROOTS = ['party', 'stream', 'achievements', 'papers', 'bonds', 'gazette', 'messenger', 'schedule', 'vn', 'time', 'assets',
+  ...Object.keys(FIELDS).filter(k => FIELDS[k].tab)];
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 
@@ -2396,15 +2487,20 @@ function walk(schema, fn) {
     if (!S || !isObj(o)) return;
     fn(sec, o, path);
     for (const c of S.f) {
+      if (typeof c.of !== 'string') continue;
       const v = o[c.k], at = `${path}.${c.k}`;
-      if (v == null || typeof c.of !== 'string') continue;
-      if (c.kind === 'obj') go(c.of, v, at);
+      if (v == null) continue;
+      if (c.kind === 'obj' || (c.single && isObj(v))) go(c.of, v, at);
       else if (c.kind === 'rows' || c.kind === 'members') { if (Array.isArray(v)) v.forEach((x, i) => go(c.of, x, `${at}[${i}]`)); }
       else if (c.kind === 'map') { if (isObj(v)) for (const [n, x] of Object.entries(v)) go(c.of, x, `${at}.${n}`); }
       else if (c.kind === 'words') { if (isObj(v)) for (const [n, l] of Object.entries(v)) if (Array.isArray(l)) l.forEach((x, i) => go(c.of, x, `${at}.${n}[${i}]`)); }
     }
   };
-  for (const r of ROOTS) go(r, schema?.[r], `$.${r}`);
+  for (const r of ROOTS) {
+    const v = schema?.[r], shape = FIELDS[r].shape;
+    if (shape && Array.isArray(v)) v.forEach((x, i) => go(r, x, '$.' + r + '[' + i + ']'));
+    else if (shape !== 'rows') go(r, v, '$.' + r);
+  }
 }
 
 const NAMES = Object.fromEntries(Object.entries(FIELDS).map(([s, S]) => [s, new Set(S.f.map((c) => c.k))]));
@@ -2413,7 +2509,6 @@ const NAMES = Object.fromEntries(Object.entries(FIELDS).map(([s, S]) => [s, new 
 function unknownFields(schema) {
   const out = [];
   walk(schema, (sec, o, path) => {
-    if (FIELDS[sec].open) return;
     for (const k of Object.keys(o)) if (!NAMES[sec].has(k) && !k.startsWith('_')) out.push({ path, key: k, sec, title: FIELDS[sec].title, known: [...NAMES[sec]] });
   });
   return out;
@@ -2421,10 +2516,204 @@ function unknownFields(schema) {
 
 /** 검사기가 부른다 — 글을 여기 두는 까닭: AI 규격서가 validateSchema의 원문을 싣는다 */
 function warnUnknown(schema, warn) {
-  for (const u of module.exports.unknownFields(schema)) warn(u.path, `알 수 없는 칸 '${u.key}' — 엔진이 읽지 않아요 (${u.title}에서 쓰는 칸: ${u.known.join(', ')})`);
+  for (const u of module.exports.unknownFields(schema)) {
+    // 후보 풀의 검사기는 독립 호출도 받는다. 표시 조건 오타에는 전용 안내를 쓴다.
+    if (u.sec === 'pools' || u.sec.startsWith('pools.')) continue;
+    if (u.key === 'when' && (u.sec === 'statusUI.group' || u.sec === 'statusUI.item')) {
+      warn(u.path + '.when', '상태창의 표시 조건은 showWhen에 적습니다 — when은 읽지 않아서 늘 보입니다');
+      continue;
+    }
+    warn(u.path, `알 수 없는 칸 '${u.key}' — 엔진이 읽지 않아요 (${u.title}에서 쓰는 칸: ${u.known.join(', ')})`);
+  }
 }
 
 module.exports = { FIELDS, ROOTS, walk, unknownFields, warnUnknown };
+
+});
+
+SimCore.define("refs", function (require, module, exports) {
+// 변수와 효과가 있는 자리. 실행 순서와 분리해 편집기·개명·진단·되감기가 같이 걷는다.
+// 필드 표 바깥의 기본 문법(패치 8절 등)은 여기서, 기능별 문법은 fields.js에서 기술한다.
+const { referencedVars, renameVar, JOSA_RE } = require('./expr');
+const { FIELDS, walk } = require('./fields');
+const rows = a => Array.isArray(a) ? a : [];
+const keys = o => o && typeof o === 'object' ? Object.keys(o) : [];
+
+// renderTemplate과 같은 경계. CBS, 태그의 필터 인수, 조사, 따옴표 속 단어는 개명하지 않는다.
+function mapTemplate(text, visit) {
+  return text.replace(/\{([^{}]+)\}/g, (whole, inside, i) => {
+    if (text[i - 1] === '{' && text[i + whole.length] === '}') return whole;
+    const e = (JOSA_RE.exec(inside) || /^(.*?):tags(?::.+)?$/.exec(inside) || /^([\w]+):[^{}]*$/.exec(inside))?.[1] ?? inside;
+    const out = visit(e);
+    return out === undefined || out === e ? whole : '{' + out + inside.slice(e.length) + '}';
+  });
+}
+
+function walkRefs(s, { field, effects, write, constants = false } = {}) {
+  const at = (o, k, kind, where, what, writer, spec, prefix) => {
+    const v = o?.[k];
+    if (constants && kind === 'expr' && typeof v === 'number') return field(o, k, kind, where, what);
+    if (typeof v !== 'string' || !v) return;
+    if (writer && write) write(v, writer);
+    if (field) field(o, k, kind, where, what, spec, prefix);
+  };
+  const cells = (o, kind, names, where, what) => {
+    if (field) for (const k of names) at(o, k, kind, where, what);
+  };
+  const fx = (list, path, writer, where, what, full = true, requiresChange) => {
+    if (!Array.isArray(list)) return;
+    // 패널 전용 효과(set/expr)에는 체크포인트 명령이 없다.
+    if (full && effects) effects(list, path);
+    if (!field && !write) return;
+    for (const f of list) {
+      if (!f || typeof f !== 'object') continue;
+      // 목표에 도달하고 나서야 생기는 보상은 그 목표를 처음 채우는 경로가 아니다.
+      at(f, 'set', 'var', where, what, f.set === requiresChange ? null : writer);
+      const expiryOnly = writer === 'onTurn' && f.add == null && f.remove == null;
+      at(f, 'list', 'var', where, what, expiryOnly ? null : writer);
+      cells(f, 'expr', ['expr', 'expire', 'gauge'], where, what);
+      if (f.front != null) at(f, 'add', 'expr', where, what);
+      if (f.sample != null) {
+        cells(f, 'var', ['sample', 'exclude'], where, what);
+        for (const k of ['into', 'leader']) at(f, k, 'var', where, what, writer);
+        at(f, 'n', 'expr', where, what);
+      }
+    }
+  };
+  for (const v of rows(s.vars)) {
+    at(v, 'quiet', 'expr', '변수', v?.id);
+    if (write && v?.cmd) write(v.id, '명령');
+  }
+  for (const d of rows(s.derived)) at(d, 'expr', 'expr', '파생', d?.label ?? d?.id);
+  const re = s.rules?.randomEvents;
+  fx(s.rules?.onTurn, '$.rules.onTurn', 'onTurn', '정기 틱', 'onTurn');
+  at(re, 'chancePerTurn', 'expr', '랜덤 이벤트', '발동 확률식');
+  for (const g of [re?.gauge, ...rows(re?.streams)]) cells(g, 'expr', ['perDay','perTurn'], '랜덤 이벤트', g?.label || g?.id || '게이지 속도식');
+  for (const [arr, path, writer, where] of [[s.rules?.events, '$.rules.events', '이벤트', '조건 이벤트'], [re?.table, '$.rules.randomEvents.table', '랜덤', '랜덤 이벤트']]) {
+    rows(arr).forEach((e, i) => {
+      const name = e?.id;
+      cells(e, 'expr', ['when','weight'], where, name);
+      cells(e, 'tpl', ['notify','omen','inject'], where, name);
+      at(e, 'check', 'check', where, name);
+      fx(e?.effects, path + '[' + i + '].effects', writer, where, name);
+      rows(e?.choices).forEach((c, j) => {
+        at(c, 'when', 'expr', where, name);
+        at(c, 'check', 'check', where, name);
+        cells(c, 'tpl', ['label','inject'], where, name);
+        fx(c?.effects, path + '[' + i + '].choices[' + j + '].effects', '선택', where, name);
+      });
+    });
+  }
+  for (const d of rows(s.directives)) {
+    at(d, 'when', 'expr', '지시문', d?.id);
+    at(d, 'text', 'tpl', '지시문', d?.id);
+  }
+  rows(s.actions).forEach((a, i) => {
+    const name = a?.label ?? a?.id;
+    const action = (o, path) => {
+      at(o, 'when', 'expr', '액션', name);
+      at(o, 'check', 'check', '액션', name);
+      cells(o, 'tpl', ['inject','notify'], '액션', name);
+      fx(o?.effects, path + '.effects', '액션', '액션', name);
+    };
+    action(a, '$.actions[' + i + ']');
+    rows(a?.detours).forEach((d, j) => action(d, '$.actions[' + i + '].detours[' + j + ']'));
+  });
+  rows(s.checks).forEach((c, i) => {
+    const name = c?.label ?? c?.id, f = c?.fight, path = '$.checks[' + i + ']';
+    cells(c, 'expr', ['roll','mod','vs'], '판정', name);
+    rows(c?.grades).forEach((g, j) => {
+      cells(g, 'expr', ['when','gain'], '판정', name);
+      at(g, 'inject', 'tpl', '판정', name);
+      fx(g?.effects, path + '.grades[' + j + '].effects', '판정', '판정', name);
+    });
+    if (!f) return;
+    at(f, 'gauge', 'expr', '판정', name);
+    at(f, 'reply', 'check', '판정', name);
+    at(f, 'foe', 'tpl', '판정', name);
+    at(f.lose, 'when', 'expr', '판정', name);
+    for (const o of [f.win, f.lose]) at(o, 'inject', 'tpl', '판정', name);
+    fx(f.win?.effects, path + '.fight.win.effects', '판정', '판정', name);
+  });
+  for (const a of rows(s.updater?.allow)) {
+    at(a, 'id', 'var', 'AI 계약표', 'allow', 'AI');
+    at(a, 'when', 'expr', 'AI 계약표 조건 잠금', a?.id);
+    cells(a?.values, 'expr', keys(a?.values), 'AI 계약표 값 조건', a?.id);
+    if (Array.isArray(a?.whenArmed)) cells(a.whenArmed, 'action', keys(a.whenArmed), 'AI 계약표', a.id);
+    else at(a, 'whenArmed', 'action', 'AI 계약표', a?.id);
+  }
+  cells(s.promptState, 'tpl', ['template','eventPriority','checkGuide'], 'AI 상태요약', '상태 요약');
+  for (const p of rows(s.setup?.presets)) for (const id of keys(p?.set)) {
+    if (field) field([id], 0, 'var', '시작 프리셋', p.label ?? p.id);
+    if (write) write(id, '새 시작');
+  }
+  const setup = s.setup?.ai;
+  if (write && setup?.enabled && !Array.isArray(setup.vars)) for (const v of rows(s.vars)) if (v) write(v.id, '최초설정');
+  for (const k of keys(setup?.vars)) at(setup.vars, k, 'var', '최초설정', 'AI', '최초설정');
+
+  walk(s, (sec, o, path) => {
+    const root = sec.split('.')[0], domain = FIELDS[root];
+    const where = domain.area || domain.title;
+    for (const c of FIELDS[sec].f) {
+      if (!field && !(write && c.writer) && !(effects && c.checkpoints)) continue;
+      const k = c.k, v = o[k];
+      if (v == null) continue;
+      const kind = c.ref || c.kind, writer = typeof c.writer === 'function' ? c.writer(o) : c.writer;
+      const name = field && (o.name || o.label || o.title || o.id);
+      const label = name && o.id && o.id !== name ? name + ' (' + o.id + ')' : name;
+      const what = c.usage || FIELDS[sec].usage || (sec === root ? c.label : (label || FIELDS[sec].title) + ' · ' + c.label);
+      if (kind === 'effects') fx(v, path + '.' + k, writer, where, what, !!c.checkpoints, c.requiresChange && o[c.requiresChange]);
+      else if (kind === 'var') at(o, k, kind, where, what, writer);
+      else if (kind === 'vars') for (const n of keys(v)) at(v, n, 'var', where, what, writer);
+      else if (field && (kind === 'expr' || kind === 'calc')) {
+        if (typeof v === 'object') cells(v, 'expr', keys(v), where, what);
+        else at(o, k, 'expr', where, what, null, c, domain.prefix);
+      } else if (field && (kind === 'tpl' || kind === 'html')) at(o, k, 'tpl', where, what, null, c, domain.prefix);
+      else if (field && kind === 'tpls') for (const n of keys(v)) at(v, n, 'tpl', where, what, null, c, domain.prefix);
+    }
+  });
+}
+
+function eachUse(s, add) {
+  walkRefs(s, { field(o, k, kind, where, what, spec, prefix) {
+    const report = id => {
+      if (spec?.locals?.includes(id)) return;
+      add(prefix && id.startsWith(prefix) ? id.slice(prefix.length) : id, where, what);
+    };
+    const expr = e => {
+      let ids;
+      try { ids = referencedVars(e); } catch { return; } // 잘못된 식은 검사기 몫
+      ids.forEach(report);
+    };
+    if (kind === 'var') report(o[k]);
+    if (kind === 'expr') expr(o[k]);
+    if (kind === 'tpl') mapTemplate(o[k], expr);
+  } });
+}
+
+function rename(s, namespace, from, to) {
+  const change = e => renameVar(e, from, to);
+  walkRefs(s, { field(o, k, kind) {
+    if (kind === namespace && o[k] === from) o[k] = to;
+    if (namespace !== 'var') return;
+    if (kind === 'expr') o[k] = change(o[k]);
+    if (kind === 'tpl') o[k] = mapTemplate(o[k], change);
+  } });
+}
+
+// 예전 섹션별 헬퍼를 직접 부르는 쪽도 같은 칸 표를 쓴다.
+function sectionRefs(root, value, { ex, tpl, set, id }) {
+  walkRefs({ [root]: value }, { constants: true, field(o, k, kind, where, what, spec) {
+    let v = o[k];
+    if (kind === 'var') return (id || set)?.(v, what);
+    if (spec?.locals) v = v.replace(/\{(\w+)\}/g, (m, word) => spec.locals.includes(word) ? '' : m);
+    if (FIELDS[root].prefix && typeof v === 'string') v = v.replace(/\bwas_(?=\w)/g, '');
+    if (kind === 'expr') ex?.(v, what);
+    if (kind === 'tpl') tpl?.(v, what);
+  } });
+}
+
+module.exports = { walkRefs, eachUse, rename, sectionRefs };
 
 });
 
@@ -2443,6 +2732,10 @@ const KIND = {
   actions: '액션 id 배열', weekdays: '요일 배열', range: '[최소, 최대]', nums: '숫자 배열', dict: '{ 이름: 글 }', dictNames: '{ 이름: [글] }', effects: '[{ set, expr }]',
 };
 const kindText = (c) => {
+  if (c.kind === 'json') return c.shape;
+  if (c.checkpoints) return '효과 배열';
+  if (c.single) return c.of + ' 하나 또는 배열';
+  if (c.shorthand) return '[' + c.of + ' 또는 글]';
   if (c.kind === 'pick') return c.of.map(([v]) => `"${v}"`).join('|');
   if (c.kind === 'var') return `변수 id(${c.of.join('·')})`;
   if (c.kind === 'num' && Array.isArray(c.of)) return `${c.of[0]}~${c.of[1]}`;
@@ -2451,12 +2744,15 @@ const kindText = (c) => {
 };
 
 /** 표 → AI용 칸 목록. 절 하나가 한 줄이고, 딸린 절도 따라온다. skip = 이미 적은 절 */
-function fieldLines(roots, skip = new Set()) {
+function fieldLines(roots, skip = new Set(), compact = false) {
   const out = [], go = (sec) => {
     if (skip.has(sec) || !FIELDS[sec]) return;
     skip.add(sec);
     const f = FIELDS[sec].f.filter((c) => !c.inner && !c.edit && !c.short);
-    out.push(`- \`${sec}\` ${FIELDS[sec].title}: ${f.map((c) => `\`${c.k}\`${c.need ? '*' : ''} ${kindText(c)}(${c.label})`).join(' · ')}`);
+    const cell = c => `\`${c.k}\`${c.need ? '*' : ''}` + (compact ? '' : ` ${kindText(c)}(${c.label})`);
+    const shape = FIELDS[sec].shape;
+    const title = FIELDS[sec].title + (shape === 'rows' ? ' 배열' : shape === 'both' ? ' 하나 또는 배열' : '');
+    out.push(`- \`${sec}\` ${title}: ${f.map(cell).join(compact ? ' ' : ' · ')}`);
     for (const c of f) if (typeof c.of === 'string') go(c.of);
   };
   roots.forEach(go);
@@ -2718,7 +3014,12 @@ function specLines(id, { fields = true, example = true, skip } = {}) {
   return out;
 }
 
-module.exports = { SPEC, BASE, REST, EXAMPLE_NOTE, FIELD_LEGEND, fieldLines, specLines };
+// 전체 규격서에는 이미 작성법과 예제가 있다. 개별 탭에서만 형과 이름을 전부 붙인다.
+function catalogLines(tab) {
+  const roots = Object.keys(FIELDS).filter(k => FIELDS[k].tab && (tab ? FIELDS[k].tab === tab : !['calendar','statusUI'].includes(k)));
+  return fieldLines(roots, new Set(), !tab);
+}
+module.exports = { catalogLines, SPEC, BASE, REST, EXAMPLE_NOTE, FIELD_LEGEND, fieldLines, specLines };
 
 });
 
@@ -3712,10 +4013,7 @@ function validateSchema(schema) {
   // 변화 로그 표시 (v0.72) — 값이 틀리면 조용히 기본값(collapsed)으로 그려지므로 알려 준다
   if (ui.changeLog != null && !['open', 'collapsed', 'off'].includes(ui.changeLog))
     err('$.statusUI.changeLog', `changeLog는 open|collapsed|off (현재: '${ui.changeLog}')`);
-  // 다른 곳의 조건은 다 when이라 여기도 그렇게 적기 쉽다 — 읽지 않으니 조용히 늘 보인다 (v1.58.1, 아틀리에의 '세금 체납 0')
-  const notWhen = (o, p) => { if (o.when != null && o.showWhen == null) warn(`${p}.when`, '상태창의 표시 조건은 showWhen에 적습니다 — when은 읽지 않아서 늘 보입니다'); };
   (ui.groups || []).forEach((g, i) => {
-    notWhen(g, `$.statusUI.groups[${i}]`);
     if (g.visibility != null && !['show', 'collapsed', 'hidden'].includes(g.visibility))
       err(`$.statusUI.groups[${i}]`, `visibility는 show|collapsed|hidden (현재: '${g.visibility}')`);
     if (g.showWhen != null) checkExpr(g.showWhen, `$.statusUI.groups[${i}].showWhen`, allIds, err, { allowRand: false });
@@ -3723,7 +4021,6 @@ function validateSchema(schema) {
     (g.items || []).forEach((it, j) => {
       const p = `$.statusUI.groups[${i}].items[${j}]`;
       if (!allIds.has(it.var)) err(p, `표시 대상 '${it.var}'이 정의되지 않음`);
-      notWhen(it, p);
       if (it.showWhen != null) checkExpr(it.showWhen, p + '.showWhen', allIds, err, { allowRand: false });
       if (it.bar?.max != null) checkExpr(String(it.bar.max), p + '.bar.max', allIds, err, { allowRand: false });
       if (it.color != null) checkExpr(it.color, p + '.color', allIds, err, { allowRand: false });
@@ -4219,7 +4516,7 @@ function validateSchema(schema) {
       if (!ct) {
         err('$.calendar', '달력 패널은 시간 체계(time)가 켜져 있어야 합니다 — 시계 없는 달력은 그릴 날짜가 없습니다. [시간] 탭에서 먼저 켜세요');
       }
-      for (const [k, name] of [['label', '이름'], ['icon', '아이콘'], ['css', 'CSS']]) {
+      for (const [k, name] of [['label', '이름'], ['icon', '아이콘'], ['css', 'CSS'], ['note', '팝업 설명']]) {
         if (C[k] != null && typeof C[k] !== 'string') err(`$.calendar.${k}`, `${name}(${k})은 문자열이어야 함`);
       }
       if (C.list != null) {
@@ -6277,6 +6574,8 @@ function vnConfig(schema) {
   return {
     stagePct: out.stagePct, layout: out.layout, sideW: out.sideW,
     statusPct: out.statusPct, buttonsPct: out.buttonsPct, figPct: out.figPct,
+    // render.layoutCss와 같은 상한을 쓴다. 조건으로 숨거나 한 탭에 묶이는 그룹까지 세야 공용 CSS가 모든 턴을 덮는다.
+    ...(schema.statusUI?.layout === 'tabs' && Array.isArray(schema.statusUI.groups) ? { statusTabs: schema.statusUI.groups.length } : {}),
     bg: {
       pattern: patternOk(b.pattern) ? b.pattern.trim() : VN_DEFAULTS.bg.pattern,
       places: isObj(b.places) ? { ...b.places } : {},
@@ -7079,7 +7378,7 @@ function fullRules(cfg) {
     `${F} .sim-status{position:absolute;z-index:1;top:0;right:0;left:auto;width:${W}%;height:auto;max-height:var(--simvn-top);max-width:100%;overflow-y:auto;margin:0;border-radius:0;box-sizing:border-box;${MOVE}}`,
     // 상태창 칸은 내용만큼만 (v1.35.0) — 탭을 바꿀 때 대사창이 오르내리지 않게 모든 탭을 겹쳐 두고 가장 긴 탭의 높이로 선다. 대사창 자리(--simvn-fit)는 어댑터가 잰다
     `${F} .sim-panels{display:grid}`, `${F} .sim-panels>.sim-panel{display:block;grid-area:1/1;visibility:hidden}`,
-    ...Array.from({ length: 16 }, (_, i) => `${F} .sim-tabin-${i}:checked~.sim-panels>.sim-panel-${i}{visibility:visible}`),
+    ...Array.from({ length: cfg.statusTabs || 0 }, (_, i) => `${F} .sim-tabin-${i}:checked~.sim-panels>.sim-panel-${i}{visibility:visible}`),
     ...ownActions(F, cfg.actions),
     ...(cfg.statusPct ? [] : [`${F} .sim-status{display:none}`]),
     `${F} .sim-vn-box{position:absolute;top:var(--simvn-fit,var(--simvn-top));bottom:var(--simvn-bot);right:0;left:auto;width:${W}%;margin:0;flex:none;box-sizing:border-box;padding:14px 22px 16px;background:rgba(10,12,18,.78);backdrop-filter:blur(3px);border:0;border-left:${LINE};${MOVE}}`,
@@ -8874,14 +9173,7 @@ function validateDays(schema, { varById, allIds, err, warn, checkExpr, checkTemp
   if (namesDays(schema)) for (const n of DAY_NAMES) if (varById[n] || (schema.derived || []).some((d) => d?.id === n)) warn(P, `'${n}'라는 변수가 이미 있어서 달력의 값이 가려져요 — 다른 id를 권해요`);
 }
 /** 식 · 글 · 변수를 쓰는 자리를 차례로 부른다 — 편집기의 변수 쓰임 · 삭제 막기 */
-function calRefs(c, { ex, tpl, id }) {
-  if (!isObj(c)) return;
-  if (c.list) id(c.list, '일정 목록');
-  for (const m of Array.isArray(c.marks) ? c.marks : []) if (isObj(m)) { const at = m.label || '날'; ex(m.when, at); tpl(m.tell, at); for (const t of Array.isArray(m.perks) ? m.perks : []) tpl(t, at); if (m.on) id(m.on, at); }
-  for (const k of Array.isArray(c.counts) ? c.counts : []) if (isObj(k)) { ex(k.in, k.label || '계산한 날'); ex(k.when, k.label || '계산한 날'); }
-  for (const p of Array.isArray(c.picks) ? c.picks : []) if (isObj(p)) { id(p.var, p.label || '날 정하기'); ex(p.when, p.label || '날 정하기'); }
-  if (isObj(c.peek)) ex(c.peek.icon, '앞날 그림');
-}
+function calRefs(value, callbacks) { require('./refs').sectionRefs('calendar', value, callbacks); }
 
 module.exports = { KINDS, DAY_NAMES, CAPS, NONE_AHEAD, calendarConfig, calendarButtonSpec, richCalendar, namesDays, parseDay, dayText, daysIn, dayValues, monthView, yearView, calView, picksFor, pickDay, addPlan, removePlan, planLabel, validateDays, calRefs };
 
@@ -9713,7 +10005,7 @@ function digest(state, n = 8) {
 }
 
 /** 턴 갱신 요청 — 기존 보조 호출에 얹는 지시 (추가 호출 0) */
-function auxSpec(schema, state, makeLookup) {
+function auxSpec(schema, state, makeLookup, addBudget) {
   const cfg = boardConfig(schema);
   if (!cfg) return '';
   if (!boardOpen(cfg, schema, state.vars, makeLookup)) return '';
@@ -9734,6 +10026,7 @@ function auxSpec(schema, state, makeLookup) {
       `  주인공 일행과 무관한 세계의 뜨거운 감자로.${cfg.hot.guide ? ` ${cfg.hot.guide}` : ''}${state?.board?.hot?.title ? ` 직전 기사("${cut(state.board.hot.title, 40)}")와 다른 주제로.` : ''}`,
     ]
     : [];
+  addBudget?.((autonomous ? 800 : 0) + (hotSpec.length ? 400 : 0));
   return [
     '',
     `[${cfg.label} — 세계 안의 커뮤니티 게시판] (${autonomous ? '필수' : '선택'} 항목)`,
@@ -10258,13 +10551,14 @@ function peopleLines(cfg, room, rd, persona = '') {
 }
 
 /** 턴 갱신 요청 — 선톡이 뜬 턴만 기존 보조 호출에 얹는다 (평턴 비용 0) */
-function auxSpec(schema, state, makeLookup) {
+function auxSpec(schema, state, makeLookup, addBudget) {
   const cfg = msgrConfig(schema);
   if (!cfg) return '';
   if (!msgrOpen(cfg, schema, state.vars, makeLookup)) return '';
   const rd = reader(schema, state);
   const room = firstContactRoom(cfg, state, (r) => !r.hidden && r.kind !== 'notice' && (!appMode(cfg) || whoIsIn(cfg, r, rd).here.length > 0), (r) => (r.members?.length === 1 ? require('./bond').firstTimes(schema, state, r.members[0]) : 1));
   if (!room) return '';
+  addBudget?.(isLetter(cfg) ? 700 : 300);
   const who = appMode(cfg) ? whoIsIn(cfg, room, rd).here : room.members, about = peopleLines(cfg, room, rd);
   if (isLetter(cfg)) {
     return [
@@ -11335,9 +11629,10 @@ const sceneLine = (v) => `- 방송: "${v.title}"${v.topic ? ` — ${v.topic}` : 
 const FORMAT = '"stream": [{"who":"닉네임","text":"채팅"}, …]';
 
 /** 턴 갱신 — 라이브인 턴만 기존 보조 호출에 얹는다 */
-function auxSpec(schema, state) {
+function auxSpec(schema, state, addBudget) {
   const cfg = streamConfig(schema);
   if (!cfg || !isLive(schema, state)) return '';
+  addBudget?.(700);
   const rd = reader(schema, state), s = state.stream || initStream(), tail = s.live || s.chat.some((c) => c.n) ? s.chat.slice(-8) : [];
   return [
     '',
@@ -11474,15 +11769,7 @@ function validateFx(x, P, { s, err, warn, expr, text, effects }) {
 }
 
 /** 식 · 글 · 변수를 쓰는 자리를 차례로 부른다 — 편집기의 변수 쓰임 · 삭제 막기 */
-function streamRefs(S, { ex, tpl, set }) {
-  if (!isObj(S)) return;
-  ex(S.when, '켜지는 조건'); ex(S.viewers, '시청자 수');
-  for (const [k, n] of [['title', '제목'], ['host', '진행자'], ['with', '함께 나오는 사람'], ['topic', '자막'], ['sub', '채팅 머리 글'], ['guide', '시청자 말투']]) tpl(S[k], n);
-  const fx = (list, at) => { for (const f of Array.isArray(list) ? list : []) if (isObj(f)) { set(f.set, at); ex(f.expr, at); } };
-  if (isObj(S.gift)) { ex(S.gift.when, '시청자 후원'); ex(S.gift.amount, '시청자 후원'); ex(S.gift.chance, '시청자 후원'); for (const r of tableOf(S.gift)) ex(r.when, '시청자 후원'); fx(S.gift.effects, '시청자 후원'); }
-  if (isObj(S.fx?.goal)) { const g = S.fx.goal; tpl(g.label, '방송 목표'); ex(g.have, '방송 목표'); ex(g.need, '방송 목표'); fx(g.effects, '방송 목표'); }
-  if (isObj(S.send)) { tpl(S.send.name, '보내는 이름'); const g = S.send.give; if (isObj(g)) { set(g.var, '후원할 돈'); if (g.into) set(g.into, '후원 합계'); fx(g.effects, '후원 효과'); } }
-}
+function streamRefs(value, callbacks) { require('./refs').sectionRefs('stream', value, callbacks); }
 
 module.exports = {
   roll, settle, reportOf, donorsOf,
@@ -11903,13 +12190,7 @@ function validateAch(schema, { allIds, varById, err, warn, checkExpr, checkTempl
 }
 
 /** 식 · 글 · 변수를 쓰는 자리를 차례로 부른다 — 편집기의 변수 쓰임 · 삭제 막기 */
-function achRefs(S, { ex, tpl, set }) {
-  if (!isObj(S)) return;
-  ex(S.mode, '난이도'); tpl(S.stamp, '이룬 때');
-  const fx = (list, at) => { for (const f of Array.isArray(list) ? list : []) if (isObj(f)) { set(f.set, at); ex(f.expr, at); } };
-  for (const r of Array.isArray(S.rewards) ? S.rewards : []) if (isObj(r)) fx(r.effects, '등급 보상');
-  for (const it of Array.isArray(S.items) ? S.items : []) if (isObj(it)) { const at = it.name || it.id || '업적'; for (const k of ['when', 'have', 'need', 'count']) ex(it[k], at); tpl(it.tell, at); fx(it.effects, at); }
-}
+function achRefs(value, callbacks) { require('./refs').sectionRefs('achievements', value, callbacks); }
 
 module.exports = { TIERS, NAMES, SMALLS, BIGS, CAPS, achConfig, ensureAch, beginAch, sweep, takeTell, popsOf, takeWait, noteBook, achView, validateAch, achRefs };
 
@@ -12346,9 +12627,7 @@ function validatePapers(schema, { allIds, err, warn, checkExpr, checkTemplateRef
 }
 
 /** 식 · 글 · 액션을 쓰는 자리를 차례로 부른다 — 편집기의 변수 쓰임 · 삭제 막기 */
-function paperRefs(S, { ex, tpl }) {
-  for (const it of Array.isArray(S?.items) ? S.items : []) if (isObj(it)) { const at = filled(it.title) ? it.title : it.id || '종이', bare = (x) => (typeof x === 'string' ? x.replace(/\bwas_(?=\w)/g, '') : x); walk(it, { ex: (x) => ex(bare(x), at), tpl: (x) => tpl(bare(x), at) }); }
-}
+function paperRefs(value, callbacks) { require('./refs').sectionRefs('papers', value, callbacks); }
 
 module.exports = { LOOKS, TONES, INKS, FALLS, WAS, leaves, CAPS, paperConfig, ensurePapers, basePapers, beginPapers, wantsPaper, firePapers, sweepPapers, papersOf, takePapers, hasLetters, askLetters, takeLetters, fill, peek, validatePapers, paperRefs };
 
@@ -12726,9 +13005,10 @@ const FORMAT = (cfg, it) => `"gazette": {"lead": {"title": "", "sub": "", "body"
 const HEADING = '[주간 신문 원고]';
 
 /** 턴 갱신 — 새 호가 글을 기다리는 답에서만 기존 보조 호출에 얹는다 */
-function auxSpec(schema, state) {
+function auxSpec(schema, state, addBudget) {
   const cfg = gazetteConfig(schema), it = cfg && waitingOf(state);
   if (!it || (it.tries || 0) >= CAPS.TRIES) return '';
+  addBudget?.(1900);
   return ['', `${HEADING} (필수 항목)`, '- 위의 일과 따로, 최상위 "gazette" 필드에 이번 호의 원고를 담아라. 이번 장면을 기사로 쓰지 마라.', ...rulesOf(cfg, state, it), `- 형식: ${FORMAT(cfg, it)}`].join('\n');
 }
 /** [지금 받아 보기] — 원고만 따로 부른다 */
@@ -12806,16 +13086,7 @@ function validateGazette(schema, { allIds, err, warn, checkExpr, checkTemplateRe
   if (s.on === true && !(schema.party?.nav === 'apps' && listOf(schema.party.tabs).some((t) => t?.panel === 'gazette'))) warn(P, "신문을 펼칠 앱이 없어요 — 태블릿(party.nav: 'apps')의 tabs에 { \"id\": \"paper\", \"label\": \"신문\", \"icon\": \"📰\", \"panel\": \"gazette\" }를 두세요");
 }
 /** 이 절이 읽는 변수들 — 편집기의 쓰임 표시 · 지우기 전 확인 */
-function gazetteRefs(S, { ex, tpl }) {
-  if (!isObj(S)) return;
-  ex(S.when, '받아 보는 조건'); ex(S.key, '새 호가 나오는 기준');
-  for (const k of ['name', 'motto', 'by']) tpl(S[k], '제호');
-  for (const f of listOf(S.facts)) tpl(f, '쓸 수 있는 사실');
-  for (const f of listOf(S.topics)) tpl(f, '다뤄 볼 거리');
-  for (const c of listOf(S.columns)) { tpl(c?.title, '꼭지'); tpl(c?.ask, '꼭지'); }
-  for (const p of listOf(S.photos)) ex(p?.when, '사진');
-  for (const b of listOf(S.boards)) { ex(b?.when, '표'); tpl(b?.title, '표'); for (const r of listOf(b?.rows)) { ex(r?.when, '표'); for (const k of ['label', 'value', 'note', 'tone']) tpl(r?.[k], '표'); } }
-}
+function gazetteRefs(value, callbacks) { require('./refs').sectionRefs('gazette', value, callbacks); }
 
 module.exports = { CAPS, HEADING, gazetteConfig, ensureGazette, dueOf, press, fill, take, waitingOf, auxSpec, askPrompt, parseAsk, mainLine, unread, lastLine, markRead, gazetteView, sampleView, validateGazette, gazetteRefs };
 
@@ -13153,13 +13424,7 @@ function validateBonds(schema, { allIds, varById, declared, err, warn, checkExpr
 }
 
 /** 식 · 글 · 변수를 쓰는 자리를 차례로 부른다 — 편집기의 변수 쓰임 · 삭제 막기 */
-function bondRefs(S, { ex, tpl, set }) {
-  if (!isObj(S)) return;
-  const list = (l, at) => { for (const x of Array.isArray(l) ? l : []) if (typeof x === 'string') tpl(x.replace(/\{(name|from|to)\}/g, ''), at); };
-  ex(S.ready, '장면을 할 수 있는 때'); tpl(S.guide, '머리말'); list([S.scene], '장면');
-  for (const g of Array.isArray(S.stages) ? S.stages : []) if (isObj(g)) tpl(g.manner, g.name || '단계');
-  for (const p of Array.isArray(S.people) ? S.people : []) if (isObj(p)) { const at = p.name || p.id || '사람'; set(p.value, at); set(p.stage, at); ex(p.when, at); ex(p.ready, at); list(p.manners, at); list(p.scenes, at); }
-}
+function bondRefs(value, callbacks) { require('./refs').sectionRefs('bonds', value, callbacks); }
 
 module.exports = { ASK_KEY, READY_KEY, TOP, CAPS, GUIDE, SCENE, bondConfig, ensureBonds, exposedNames, lookName, room, noteGain, askBond, beginScene, endScene, cardOf, tieLines, tieOf, firstTimes, bondMarks, bondView, validateBonds, bondRefs };
 
@@ -13721,12 +13986,13 @@ function stockSpecBody(cfg) {
 
 /** 턴 피기백 — 재고가 빈 동안만 (첫 입고). 이후 물갈이는 패널 버튼으로만.
  *  다상점은 턴당 한 곳(재고 빈 첫 상점부터 차례로 — 프롬프트 비대 방지) + id 에코 요구 */
-function auxSpec(schema, state, makeLookup) {
+function auxSpec(schema, state, makeLookup, addBudget) {
   const list = shopConfigs(schema);
   for (const cfg of list) {
     const shop = cfg.id == null ? state.shop : state.shops?.[cfg.id];   // 읽기 전용 (초기화는 엔진 몫)
     if (shop?.stocked || shop?.stock?.length) continue;
     if (!shopOpen(cfg, schema, state.vars, makeLookup)) continue;
+    addBudget?.(2400);
     const idLine = list.length > 1
       ? [`- "shop" 객체에 "id": "${cfg.id}"를 그대로 포함하라 — 이번 입고는 ${cfg.label} 하나만이다.`] : [];
     return ['', `[${cfg.label} — 시스템 상점 첫 입고] (필수 항목)`, ...idLine, ...stockSpecBody(cfg)].join('\n');
@@ -14133,7 +14399,7 @@ function offerSpecBody(cfg, n) {
 }
 
 /** 턴 피기백 — 첫 게시는 즉시, 그 뒤엔 게시가 minOffers 아래이고 refillEvery턴이 지났을 때만 */
-function auxSpec(schema, state, makeLookup) {
+function auxSpec(schema, state, makeLookup, addBudget) {
   const cfg = questConfig(schema);
   if (!cfg) return '';
   const qb = state.questBoard;   // 읽기 전용 (초기화는 엔진 몫)
@@ -14145,6 +14411,7 @@ function auxSpec(schema, state, makeLookup) {
     if (turn - (qb.lastFill ?? -1) < cfg.refillEvery) return '';
   }
   const want = qb?.stocked ? [1, Math.max(1, cfg.maxOffers - live)] : [Math.min(3, cfg.maxOffers), cfg.maxOffers];
+  addBudget?.(900);
   const head = qb?.stocked ? '보충 게시' : '첫 게시';
   return ['', `[${cfg.label} — 의뢰판 ${head}] (필수 항목)`, ...offerSpecBody(cfg, want)].join('\n');
 }
@@ -14971,13 +15238,13 @@ function validateMap(schema, { vars, exprIds, allIds, err, warn, checkExpr }) {
           const nm = k === 'places' ? e.name : e.label;
           if (typeof nm !== 'string' || !nm.trim()) err(`${ep}.${k === 'places' ? 'name' : 'label'}`, `${what} 이름 필요`);
           else if (k !== 'exits') {
-            for (const n of [nm, ...(Array.isArray(e.alias) ? e.alias : []), ...(Array.isArray(e.match) ? e.match : [])]) {
+            for (const n of [nm, ...('alias' in e && Array.isArray(e.alias) ? e.alias : []), ...('match' in e && Array.isArray(e.match) ? e.match : [])]) {
               if (typeof n !== 'string') { err(ep, '별칭·match는 문자열 배열'); continue; }
               if (names.has(n.trim())) err(ep, `이름 '${n}'이 다른 장소·구역과 겹칩니다 — 위치 값이 어디를 가리키는지 모호해집니다`);
               names.add(n.trim());
             }
           }
-          for (const t of ['desc', 'rumor', 'sub', 'color']) if (e[t] != null && typeof e[t] !== 'string') err(`${ep}.${t}`, `${t}는 문자열`);
+          for (const t of ['desc', 'rumor', 'sub', 'color']) if (t in e && e[t] != null && typeof e[t] !== 'string') err(`${ep}.${t}`, `${t}는 문자열`);
           knownChk(e.known, `${ep}.known`);
           // 문 — 장소·이정표를 누르면 펼칠 장
           if (k === 'zones' && M.addPlace === true && typeof nm === 'string' && TAG_BREAKERS.test(nm)) warn(ep, `구역 이름 '${nm}'에 괄호·@가 있어 이 구역에는 플레이어가 장소를 적어 넣을 수 없습니다 (항목 "이름 (구역)"에서 구역을 못 가릅니다)`);
@@ -15950,27 +16217,7 @@ function flush(schema, state, isSecretKey) {
 /** 스키마 안의 모든 효과 목록 — 검증(저장 없는 되감기)과 편집기 요약이 같이 쓴다 */
 function allEffectLists(schema) {
   const out = [];
-  const push = (arr, path) => { if (Array.isArray(arr)) out.push({ path, effects: arr }); };
-  const r = schema?.rules || {};
-  push(r.onTurn, '$.rules.onTurn');
-  (r.events || []).forEach((e, i) => {
-    push(e?.effects, `$.rules.events[${i}].effects`);
-    (e?.choices || []).forEach((c, j) => push(c?.effects, `$.rules.events[${i}].choices[${j}].effects`));
-  });
-  (r.randomEvents?.table || []).forEach((e, i) => {
-    push(e?.effects, `$.rules.randomEvents.table[${i}].effects`);
-    (e?.choices || []).forEach((c, j) => push(c?.effects, `$.rules.randomEvents.table[${i}].choices[${j}].effects`));
-  });
-  (schema?.actions || []).forEach((a, i) => { push(a?.effects, `$.actions[${i}].effects`); (Array.isArray(a?.detours) ? a.detours : []).forEach((d, j) => push(d?.effects, `$.actions[${i}].detours[${j}].effects`)); });
-  (schema?.checks || []).forEach((c, i) => {
-    (c?.grades || []).forEach((g, j) => push(g?.effects, `$.checks[${i}].grades[${j}].effects`));
-    push(c?.fight?.win?.effects, `$.checks[${i}].fight.win.effects`);
-  });
-  (schema?.scenario?.acts || []).forEach((a, i) => push(a?.onEnter, `$.scenario.acts[${i}].onEnter`));
-  // 전투 승리 · 여러 벌 갈림길(배열) · 무대 뒤 단계 (v1.58.1) — 엔진은 여기서도 저장하는데 빠져 있어 "저장하는 효과가 없습니다"가 떴다
-  const live = schema?.liveChoices, sets = Array.isArray(live) ? live : [live];
-  sets.forEach((L, k) => (L?.tags || []).forEach((t, i) => push(t?.effects, `$.liveChoices${Array.isArray(live) ? `[${k}]` : ''}.tags[${i}].effects`)));
-  (Array.isArray(schema?.fronts) ? schema.fronts : []).forEach((f, i) => (f?.stages || []).forEach((st, j) => push(st?.effects, `$.fronts[${i}].stages[${j}].effects`)));
+  require('./refs').walkRefs(schema || {}, { effects(list, path) { out.push({ path, effects: list }); } });
   return out;
 }
 
@@ -16382,9 +16629,9 @@ const { evaluate } = require('./expr');
 
 const ID_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 const EFFECT_KEYS = ['sample', 'into', 'n', 'leader', 'exclude', 'stable', 'append'];
-const POOL_KEYS = ['id', 'label', 'items', 'groups'];
-const ITEM_KEYS = ['name', 'weight', 'group'];
-const GROUP_KEYS = ['affinity', 'max'];
+const { FIELDS } = require('./fields');
+const keys = sec => FIELDS[sec].f.map(c => c.k);
+const POOL_KEYS = keys('pools'), ITEM_KEYS = keys('pools.item'), GROUP_KEYS = keys('pools.group');
 const LIMITS = { pools: 40, items: 400, nameChars: 60 };
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -17083,7 +17330,7 @@ SimCore.define("patch", function (require, module, exports) {
 // - 개명은 패치 전체에 파급 — add 항목을 개명하면 그 id를 참조하는 패치 안의 다른
 //   식·효과 대상·지시문 자리표시자도 함께 바뀐다. 안 그러면 개명이 곧 참조 파손이다.
 
-const { renameVar } = require('./expr');
+const refs = require('./refs');
 const { validateSchema } = require('./validate');
 
 const ID_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
@@ -17435,100 +17682,23 @@ function planPatch(schema, patch) {
 
 // ── 3. 개명 파급 (패치 내부) ────────────────────────────────
 
-// 섹션별 식(expr) 필드 자리 — 검증기가 아는 자리와 같은 목록.
-// 새 필드가 생기면 여기도 늘려야 한다 (안 늘리면 개명이 그 자리만 빼먹는다).
-/** {id}·{id:형식} 자리표시자 개명 — 정확 일치 (v1.14.14: 전엔 지시문의 {id}만 봐서 {id:fmt}·통지문·inject가 빠졌다) */
-function renamePlaceholders(text, from, to) {
-  if (typeof text !== 'string') return text;
-  return text.replace(new RegExp('\\{' + from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[:}])', 'g'), '{' + to);
-}
-
-function renameEffects(effects, from, to) {
-  for (const r of (effects || [])) {
-    if (!r || typeof r !== 'object') continue;
-    if (r.set === from) r.set = to;
-    if (r.list === from) r.list = to;
-    if (typeof r.expr === 'string') r.expr = renameVar(r.expr, from, to);
-    if (typeof r.expire === 'string') r.expire = renameVar(r.expire, from, to);
-    if (r.front !== undefined && typeof r.add === 'string') r.add = renameVar(r.add, from, to); // 무대 뒤 개입 { front, add: 식 } (v1.14.14)
-    if (typeof r.gauge === 'string') r.gauge = renameVar(r.gauge, from, to);                     // 사건 게이지 개입 { gauge: 식 }
-    if (r.sample !== undefined) {   // 추첨 (v1.18.0) — 목록 변수 참조 셋 + n 식 (sample이 풀 id면 변수 이름과 안 겹친다 — 검증이 막는다)
-      for (const k of ['sample', 'into', 'leader', 'exclude']) if (r[k] === from) r[k] = to;
-      if (typeof r.n === 'string') r.n = renameVar(r.n, from, to);
-    }
-  }
-}
-
-function renameVarRefsInEntry(section, e, from, to) {
-  if (typeof e.when === 'string') e.when = renameVar(e.when, from, to);
-  renameEffects(e.effects, from, to);
-  // 산문 자리표시자 — 통지문·inject·징조·지시문 본문 (v1.14.14: 지시문 밖에도 {id}가 산다)
-  for (const k of ['notify', 'inject', 'omen', 'text']) if (typeof e[k] === 'string') e[k] = renamePlaceholders(e[k], from, to);
-  switch (section) {
-    case 'derived':
-      if (typeof e.expr === 'string') e.expr = renameVar(e.expr, from, to);
-      break;
-    case 'events': case 'randomEvents':
-      for (const c of (e.choices || [])) {
-        if (!c || typeof c !== 'object') continue;
-        if (typeof c.when === 'string') c.when = renameVar(c.when, from, to);
-        renameEffects(c.effects, from, to);
-        for (const k of ['label', 'inject']) if (typeof c[k] === 'string') c[k] = renamePlaceholders(c[k], from, to);   // 선택지 이름에도 {변수} (v1.70.0)
-      }
-      break;
-    case 'actions':   // 끼어들기 (v1.68.0)
-      for (const d of (Array.isArray(e.detours) ? e.detours : [])) {
-        if (!d || typeof d !== 'object') continue;
-        if (typeof d.when === 'string') d.when = renameVar(d.when, from, to);
-        renameEffects(d.effects, from, to);
-        if (typeof d.inject === 'string') d.inject = renamePlaceholders(d.inject, from, to);
-      }
-      break;
-    case 'checks':
-      if (typeof e.roll === 'string') e.roll = renameVar(e.roll, from, to);
-      if (typeof e.mod === 'string') e.mod = renameVar(e.mod, from, to);
-      if (typeof e.vs === 'string') e.vs = renameVar(e.vs, from, to);
-      for (const g of (e.grades || [])) {
-        if (!g || typeof g !== 'object') continue;
-        if (typeof g.when === 'string') g.when = renameVar(g.when, from, to);
-        renameEffects(g.effects, from, to);
-        if (typeof g.inject === 'string') g.inject = renamePlaceholders(g.inject, from, to);
-      }
-      // 전투 안무 (v1.14.14) — 게이지 식·상대 글·승리 효과·패배 조건
-      if (e.fight && typeof e.fight === 'object') {
-        const f = e.fight;
-        if (typeof f.gauge === 'string') f.gauge = renameVar(f.gauge, from, to);
-        if (typeof f.foe === 'string') f.foe = renamePlaceholders(f.foe, from, to);
-        if (f.win && typeof f.win === 'object') { renameEffects(f.win.effects, from, to); if (typeof f.win.inject === 'string') f.win.inject = renamePlaceholders(f.win.inject, from, to); }
-        if (f.lose && typeof f.lose === 'object') { if (typeof f.lose.when === 'string') f.lose.when = renameVar(f.lose.when, from, to); if (typeof f.lose.inject === 'string') f.lose.inject = renamePlaceholders(f.lose.inject, from, to); }
-      }
-      break;
-  }
-}
-
 /** 패치 안에서 id 개명 — 항목 자신 + 종류에 맞는 참조 자리 전부. 패치를 직접 바꾼다. */
 function renameInPatch(patch, section, from, to) {
   const kind = SECTIONS[section].ns;
+  if (kind === 'idspace' && section !== 'checks' && typeof patch.randomEventsChance === 'string') {
+    const randomEvents = { chancePerTurn: patch.randomEventsChance };
+    refs.rename({ rules: { randomEvents } }, 'var', from, to);
+    patch.randomEventsChance = randomEvents.chancePerTurn;
+  }
   for (const op of ['add', 'update']) {
-    for (const [key, entries] of Object.entries(patch[op] || {})) {
-      for (const e of entries) {
-        if (key === section && e.id === from) e.id = to;
-        if (kind === 'idspace' && section !== 'checks') {
-          // 변수/파생 개명 → 모든 식·효과 대상·자리표시자에 파급
-          renameVarRefsInEntry(key, e, from, to);
-          if (key === 'allow' && e.id === from) e.id = to;
-        } else if (section === 'checks') {
-          // 판정 개명 → 이벤트·액션의 check + 갈림길 선택지의 check + 전투 안무의 반격 판정(fight.reply) (v1.14.14)
-          if (e.check === from) e.check = to;
-          for (const c of (Array.isArray(e.choices) ? e.choices : [])) if (c && c.check === from) c.check = to;
-          if (e.fight && typeof e.fight === 'object' && e.fight.reply === from) e.fight.reply = to;
-        } else if (section === 'actions') {
-          // 액션 개명 → AI 허용 변수의 액션 잠금(whenArmed) (v1.14.14). 시간 고정표(time.pins[].action)는 패치 밖 — 검증이 잡는다
-          if (key === 'allow' && e.whenArmed === from) e.whenArmed = to;
-        }
-        // 이벤트·지시문 id는 다른 항목이 참조하지 않는다
-      }
-    }
+    const entries = patch[op];
+    if (!entries) continue;
+    const part = {};
+    for (const [key, list] of Object.entries(entries)) setList(part, key, list);
+    for (const e of entries[section] || []) if (e.id === from) e.id = to;
+    if (section === 'actions') refs.rename(part, 'action', from, to);
+    else if (section === 'checks') refs.rename(part, 'check', from, to);
+    else if (kind === 'idspace') refs.rename(part, 'var', from, to);
   }
   for (const [key, ids] of Object.entries(patch.remove || {})) {
     if (key === section) patch.remove[key] = ids.map((id) => (id === from ? to : id));
@@ -21964,6 +22134,14 @@ function auxAllowList(schema, text, state = null) {
   return allow.filter((a) => !a.mentions || unlocked[a.id] || keysOf(a).some(reallyIn));
 }
 
+// 실제로 질문을 넣는 자리에서만 예산을 올린다. 사용자 발화나 지침 문구는 상한과 무관하다.
+function auxRequest(schema, state, narrative, userText, historyText) {
+  const seenText = [narrative, userText, historyText].filter(Boolean).join('\n');
+  let cap = Math.max(400, auxOutputBudget(schema, state, seenText));
+  const prompt = buildAuxPrompt(schema, state, narrative, userText, historyText, { addBudget(n) { cap += n; } });
+  return { prompt, cap, seenText };
+}
+
 /**
  * @param historyText formatHistory()의 결과 (선택). 이번 턴 판단의 배경 맥락으로만 쓴다
  * @param opts.allowAll mentions 필터를 끈다. 루아 브리지는 서사 자리에 자리표시자를 박아
@@ -22025,6 +22203,7 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   // 전부 닫힌 경우다. 그때 "상태 변수의 변화만 출력하라 / [조정 가능 변수] (빈칸)"을 그대로 보내면
   // 시킨 일이 없는 지시서가 된다 — 모델이 image·suggest까지 같이 흘려버린다.
   // JSON 겉껍데기(changes/reasons)는 그대로 둔다: 파서·적용 경로가 한 갈래로 유지된다.
+  if (faceAsk) opts.addBudget?.(600);
   const noVars = !specs;
   const sheetAsk = (!opts.allowAll && state) ? sheetMod.auxAsk(schema, state) : null; // 동적 시트 (v1.27.0) — 이번 턴에 실린 시트만
 
@@ -22129,17 +22308,17 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     noVars || !schema.updater?.guide ? null : `- ${schema.updater.guide}`,
     // 커뮤니티 보드 턴 갱신 (v0.95, 옵트인) — 같은 호출에 얹는다 (추가 호출 0).
     // 브리지 굽기(allowAll)에는 안 싣는다 — 브리지는 changes/reasons만 회수한다.
-    (!opts.allowAll && state) ? (boardMod.auxSpec(schema, state, makeLookup) || null) : null,
+    (!opts.allowAll && state) ? (boardMod.auxSpec(schema, state, makeLookup, opts.addBudget) || null) : null,
     // 상점 첫 입고 (v0.96, 옵트인) — 재고가 빈 동안만 얹는다. 물갈이는 패널 버튼 전용.
-    (!opts.allowAll && state) ? (shopMod.auxSpec(schema, state, makeLookup) || null) : null,
+    (!opts.allowAll && state) ? (shopMod.auxSpec(schema, state, makeLookup, opts.addBudget) || null) : null,
     // 메신저 선톡 (v1.2.0, 옵트인) — 확률+쿨다운에 든 턴만 얹는다 (평턴 비용 0)
-    (!opts.allowAll && state) ? (msgrMod.auxSpec(schema, state, makeLookup) || null) : null,
+    (!opts.allowAll && state) ? (msgrMod.auxSpec(schema, state, makeLookup, opts.addBudget) || null) : null,
     // 라이브 방송 (v1.42.0, 옵트인) — 방송 중인 턴만 채팅을 얹는다
-    (!opts.allowAll && state) ? (streamMod.auxSpec(schema, state) || null) : null,
+    (!opts.allowAll && state) ? (streamMod.auxSpec(schema, state, opts.addBudget) || null) : null,
     // 주간 신문 (v1.74.0, 옵트인) — 새 호가 원고를 기다리는 답에만 얹는다
-    (!opts.allowAll && state) ? (gazMod.auxSpec(schema, state) || null) : null,
+    (!opts.allowAll && state) ? (gazMod.auxSpec(schema, state, opts.addBudget) || null) : null,
     // 의뢰판 (v1.7.9, 옵트인) — 첫 게시·보충(minOffers 아래 + refillEvery)만 얹는다
-    (!opts.allowAll && state) ? (questMod.auxSpec(schema, state, makeLookup) || null) : null,
+    (!opts.allowAll && state) ? (questMod.auxSpec(schema, state, makeLookup, opts.addBudget) || null) : null,
     // 보조 갈림길 (v1.8.0, 옵트인) — 전송 단계 추첨·이벤트 트리거로 깃발이 선 턴만 얹는다 (평턴 비용 0)
     (!opts.allowAll && state) ? (choiceMod.auxSpec(schema, state, makeLookup) || null) : null,
     // 다음 행동 제안 (v0.43, 옵트인) — 같은 호출에 얹어 추가 비용 없이 받는다
@@ -22624,7 +22803,7 @@ module.exports = {
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
   sendPhase, outputPhase, earn, failLine, toggleAction, runInstant, castSend, noteDeed, noteHands, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   dropThoughts, auxFailure, auxMissText,   // 보조가 답하지 못한 응답 (v1.58.0)
-  renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
+  auxRequest, renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)
   DEFAULT_TEXT_MAXLEN, DEFAULT_LIST_MAX_ITEMS, DEFAULT_LIST_ITEM_MAXLEN,
@@ -24268,75 +24447,26 @@ function pickLoseVar(schema) {
   return b ? b.id : null;
 }
 
-/** 톡의 첫 답장(people{}.onTalk)이 바꾸는 값 */
-const talkVars = (schema) => Object.values(schema.messenger?.people || {}).flatMap((p) => (Array.isArray(p?.onTalk) ? p.onTalk : []).map((f) => f?.set)).filter(Boolean);
-/** 방송의 후원이 바꾸는 값 — 시청자 후원의 효과 · 내가 낸 후원이 쌓이는 곳과 그 효과 */
-const castVars = (schema) => { const S = require('./stream').streamConfig(schema), g = S?.send?.give; return [...(S?.gift?.effects || []), ...(g?.effects || [])].map((f) => f?.set).concat(g?.into).filter(Boolean); };
 const BY_HAND = ['톡', '방송', '방송에 낸 돈', '지도', '관계'];   // 유저가 눌러야 움직인다 — 시뮬은 못 누른다
+
+const WRITER_ORDER = ['onTurn', '이벤트', '랜덤', '액션', '판정', '선택', '보조선택', 'AI', '명령', '최초설정', '새 시작',
+  '편성', '달력', '일정', '시나리오', '톡', '방송', '방송에 낸 돈', '관계', '의뢰판', '지도', '무대 뒤', '상점', '업적'];
 
 /** 그 변수를 바꾸는 주체들 (onTurn/이벤트/랜덤/액션/AI/최초설정) */
 function writerMap(schema) {
-  const w = {};
-  const add = (id, who) => { if (id) (w[id] = w[id] || new Set()).add(who); };
-  // 효과 한 줄의 쓰기 대상 — set/list + 추첨(into·leader, v1.18.0)
-  const effTargets = (f) => (f && typeof f === 'object' ? [f.set ?? f.list, ...require('./sample').effectTargets(f)].filter(Boolean) : []);
-  // expire만 있는 정리 규칙은 쓰기 자리가 아니다 (v1.14.11 — 빼기만 하고 keepOverdue면 아무것도 안 바꾼다)
-  for (const r of (schema.rules?.onTurn || [])) { if (r && r.list && r.add == null && r.remove == null) continue; for (const _w of effTargets(r)) add(_w, 'onTurn'); }
-  for (const e of (schema.rules?.events || [])) for (const f of (e.effects || [])) for (const _w of effTargets(f)) add(_w, '이벤트');
-  for (const e of (schema.rules?.randomEvents?.table || [])) for (const f of (e.effects || [])) for (const _w of effTargets(f)) add(_w, '랜덤');
-  for (const a of (schema.actions || [])) for (const f of [...(a.effects || []), ...(Array.isArray(a.detours) ? a.detours : []).flatMap((d) => d?.effects || [])]) for (const _w of effTargets(f)) add(_w, '액션');
-  for (const c of (schema.checks || [])) for (const g of (c.grades || [])) for (const f of (g.effects || [])) for (const _w of effTargets(f)) add(_w, '판정');
-  for (const e of [...(schema.rules?.events || []), ...(schema.rules?.randomEvents?.table || [])])
-    for (const c of (e.choices || [])) for (const f of (c.effects || [])) for (const _w of effTargets(f)) add(_w, '선택');
-  // 보조 갈림길(v1.8.0) — 태그의 효과가 곧 선택지의 효과다
-  // 보조 갈림길은 보조 AI가 항목을 써야만 걸린다 — 시뮬 밖 (v1.14.11, 전엔 '선택'으로 섞여 '안 움직임' 오탐)
-  for (const t of liveTags(schema)) for (const f of (t?.effects || [])) for (const _w of effTargets(f)) add(_w, '보조선택');
-  for (const a of (schema.updater?.allow || [])) add(a.id, 'AI');
-  // 채팅 명령(v.cmd) — 유저가 /수위 0 처럼 직접 바꾼다. 시뮬은 못 움직이지만 "바꾸는 곳이 없다"는 거짓이다
-  // (v1.13.1 — 베리디아 nsfw_on이 🔴 고정 변수로 오탐. 편성표·달력과 같은 이유로 쓰기 경로에 넣는다)
-  for (const v of (schema.vars || [])) if (v && v.cmd) add(v.id, '명령');
-  // 최초설정 범위 (v1.14.11): 목록이 없으면 엔진은 **모든 변수**를 허용한다 (engine setupPhase)
-  if (schema.setup?.ai?.enabled && !Array.isArray(schema.setup.ai.vars)) for (const v of (schema.vars || [])) add(v.id, '최초설정');
-  for (const id of (schema.setup?.ai?.vars || [])) add(id, '최초설정');
-  for (const p of (schema.setup?.presets || [])) for (const id of Object.keys(p.set || {})) add(id, '새 시작');
-  // 편성표(v0.55) — 슬롯 변수는 유저가 팝업에서 바꾼다. 시뮬은 못 움직이지만
-  // "바꾸는 곳이 없다"는 말은 거짓이므로 고정 변수·안 움직임 오탐에서 뺀다.
-  // (v0.56부터 탭 구조 — 평면 목록은 party 모듈이 한 곳에서 정의한다)
-  for (const s of require('./party').allSlots(schema)) add(s.var, '편성');
-  // 달력(v0.61) — 일정 목록은 유저가 팝업에서 등록한다. 시뮬은 못 움직이지만 죽은 변수가 아니다
-  if (schema.calendar?.list) add(schema.calendar.list, '달력');
-  // 주간 일정(v1.28.0) — 요일 칸은 유저가 📅 패널에서 고른다 (v1.29.1, 전엔 여섯 칸이 🔴 고정 변수로)
-  const sched = require('./schedule').scheduleConfig(schema);
-  for (const id of [...Object.values(sched?.days || {}), ...(sched?.crew || []).flatMap((m) => [m.job, m.rest])]) if (id) add(id, '일정');
-  // 시나리오(v0.92) — 막 전환의 onEnter도 어엿한 쓰기 경로다. 빠지면 전환 효과만 받는
-  // 변수가 "고정 변수"로 오탐된다
-  for (const a of (scenarioConfig(schema)?.acts || []))
-    for (const f of (a.onEnter || [])) for (const _w of effTargets(f)) add(_w, '시나리오');
-  // 업그레이드(v0.58) — 항목 레벨과 포인트 소비도 팝업 몫이다
-  for (const t of require('./party').partyTabs(schema)) {
-    for (const it of t.items) { add(it.var, '편성'); if (t.points) add(t.points, '편성'); add(it.tally, '편성'); }
-  }
-  // 톡의 첫 답장 · 방송 후원 (v1.58.1) — 유저가 말을 걸고 후원해야 움직인다. 빠져 있어 '고정 변수'라고 했다
-  for (const id of talkVars(schema)) add(id, '톡');
-  for (const id of castVars(schema)) add(id, '방송');
-  add(require('./stream').streamConfig(schema)?.send?.give?.var, '방송에 낸 돈');
-  for (const p of require('./bond').bondConfig(schema)?.people || []) { add(p.stage, '관계'); add(p.value, '관계'); }   // 둘만의 장면이 단계를 올리고 값을 비운다 (v1.67.0)
-  if (schema.map?.addPlace === true) add(schema.map.listVar, '지도');   // 플레이어가 장소를 적는 목록 (v1.59.0)
-  // 의뢰판(v1.7.9) — [수락]이 목록에 줄을 넣고, 수락·취소 효과(accept/cancel)가 값을 움직인다. 패널 버튼이라 시뮬은 못 누른다
-  // (v1.13.2 — 베리디아 청원함의 pet_n이 "바꾸는 곳: onTurn"만 보여 🟡 안 움직임으로)
-  const qb = schema.questBoard;
-  if (qb && typeof qb === 'object' && !Array.isArray(qb)) {
-    if (qb.listVar) add(qb.listVar, '의뢰판');
-    for (const f of [...(Array.isArray(qb.accept) ? qb.accept : []), ...(Array.isArray(qb.cancel) ? qb.cancel : [])]) add(f?.set, '의뢰판');
-  }
-  // 지도 발자취(v1.23.0) — 정산이 위치 변수를 보고 들른 곳 이름을 적는다
-  if (schema.map && typeof schema.map === 'object' && schema.map.seenVar) add(schema.map.seenVar, '지도');
-  // 무대 뒤 단계 효과·전투 결착 효과·상점 거래 (v1.14.11 — 빠져 있어 '고정 변수' 오탐)
-  for (const f of (require('./front').frontsConfig(schema) || [])) for (const st of (f.stages || [])) for (const e of (st.effects || [])) for (const _w of effTargets(e)) add(_w, '무대 뒤');
-  for (const c of (schema.checks || [])) for (const e of (c.fight?.win?.effects || [])) for (const _w of effTargets(e)) add(_w, '판정');
-  for (const sh of require('./shop').shopConfigs(schema)) {
-    add(sh.currency, '상점'); add(sh.buyTo, '상점'); add(sh.sellFrom, '상점');
-    for (const ex of (Array.isArray(sh.exchange) ? sh.exchange : [])) add(ex?.var, '상점');
+  const w = Object.create(null);
+  const write = (id, who) => { if (id) (w[id] = w[id] || new Set()).add(who); };
+  // 꺼 둔 기능은 편집기에서는 찾아 주되, 실행 중 값을 바꿀 수는 없다.
+  const active = { ...schema, stream: require('./stream').streamConfig(schema),
+    bonds: require('./bond').bondConfig(schema),
+    // 등급 보상은 실행할 때 번호별 표가 된다. 칸 표는 저장된 줄 배열을 읽는다.
+    achievements: require('./achieve').achConfig(schema) ? schema.achievements : null };
+  require('./refs').walkRefs(active, { write });
+  // 탭이 공통 지갑을 물려받으면 탭 자신의 칸이 없어도 쓴다.
+  for (const t of require('./party').partyTabs(schema)) if (t.items.length) write(t.points, '편성');
+  // 진단 문구에서 보이는 순서는 순회 순서와 무관하게 유지한다.
+  for (const id of Object.keys(w)) if (w[id].size > 1) {
+    w[id] = new Set([...w[id]].sort((a, b) => WRITER_ORDER.indexOf(a) - WRITER_ORDER.indexOf(b)));
   }
   return w;
 }
@@ -26113,12 +26243,12 @@ SimCore.define("fieldform", function (require, module, exports) {
 //   칸마다 data-field="절.칸"과 data-sce-validation-path를 단다 — 앞은 시험이, 뒤는 검증 보고의 [이동]이 쓴다.
 
 const { FIELDS } = require('./fields');
-const { readNum, readNums, readCalc } = require('./typed');
+const { unread, readNum, readNums, readCalc } = require('./typed');
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 const empty = (v) => v == null || v === '' || (Array.isArray(v) && !v.length) || (isObj(v) && !Object.keys(v).length);
 const split = (x) => [...new Set(String(x).split(/[,，\n]/).map((w) => w.trim()).filter(Boolean))];
-const WIDE = new Set(['area', 'html', 'css', 'tpls', 'dict', 'dictNames', 'words', 'members', 'effects', 'obj', 'rows', 'map', 'vars', 'actions', 'weekdays']);
+const WIDE = new Set(['json', 'area', 'html', 'css', 'tpls', 'dict', 'dictNames', 'words', 'members', 'effects', 'obj', 'rows', 'map', 'vars', 'actions', 'weekdays']);
 
 /** 값이 사는 자리 — root는 있는 객체, sub는 그 안의 절(없으면 처음 적을 때 만든다) */
 const root = (o) => ({ get: () => o, make: () => o, prune() {} });
@@ -26216,11 +26346,16 @@ function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, s
   const exOf = (c) => (typeof c.ex === 'string' ? `예: ${c.ex}` : c.def != null && typeof c.def !== 'boolean' && !Array.isArray(c.def) ? `기본: ${c.def}` : '');
 
   /** 줄 목록 하나 — list는 진짜 배열, attach는 빈 목록이 처음 생길 때 스키마에 붙이는 일 */
-  function rowsBox(sec, list, path, { attach = () => {}, detach = () => {}, label = '줄' } = {}) {
+  function rowsBox(sec, list, path, { attach = () => {}, detach = () => {}, label = '줄', shorthand } = {}) {
     const box = h('div', { class: 'sce-ff-rows' });
     list.forEach((x, i) => {
       const at = `${path}[${i}]`, move = (d) => { const j = i + d; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; forget(`${path}[`); opened.add(`${path}[${j}]`); rerender(); };
       const tools = [mini('▲ 위로', () => move(-1)), mini('▼ 아래로', () => move(1)), drop(() => { list.splice(i, 1); forget(`${path}[`); if (!list.length) detach(); rerender(); }, '이 줄 지우기')];
+      if (shorthand && typeof x === 'string') {
+        // 글 한 줄짜리 후보와 지도 분류는 손보기 전후 모두 줄임꼴로 남긴다.
+        box.appendChild(h('div', { class: 'sce-row' }, bindInput(x, value => { list[i] = value; rerender(); }, { cls: 'sce-w-m' }), ...tools));
+        return;
+      }
       box.appendChild(isObj(x) ? fold(at, `${i + 1}. ${titleOf(x)}`, x.when ? `조건: ${x.when}` : '', () => form(sec, root(x), at), tools)
         : h('div', { class: 'sce-row' }, h('span', { class: 'sce-hint' }, `${i + 1}번째 줄의 모양이 달라요 — JSON 관리자에서 고쳐 주세요.`), tools[2]));
     });
@@ -26242,13 +26377,29 @@ function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, s
     const o = cell.get(), v = o?.[c.k], set = (x) => put(cell, c.k, x), ph = exOf(c);
     const listOf = () => (Array.isArray(v) ? v : []);
     const own = (list) => ({ attach: () => { cell.make()[c.k] = list; }, detach: () => { const p = cell.get(); if (p) { delete p[c.k]; cell.prune(); } } });
+    if (c.kind === 'json' || c.checkpoints) {
+      // 분류별 시세처럼 형이 여럿이거나 다양한 효과를 섞는 목록은 원형을 보존한다.
+      const el = bindArea(v == null ? '' : JSON.stringify(v, null, 2), x => {
+        if (!x.trim()) return set(null);
+        let next;
+        try { next = JSON.parse(x); } catch { unread(x, 'JSON 형식을 확인해 주세요.'); }
+        if (c.checkpoints && !Array.isArray(next)) unread(x, '효과를 배열로 적어 주세요.');
+        set(next);
+      }, 'JSON · ' + (c.shape || '효과 배열'));
+      el.setAttribute('data-json', 'true');
+      return el;
+    }
     switch (c.kind) {
       case 'tpl': return bindLines(typeof v === 'string' || typeof v === 'number' ? String(v) : '', (x) => set(x.trim() ? x.replace(/[\r\n]+$/, '') : null), { cls: 'sce-w-l', ph });   // 화면에 나가는 글은 줄을 바꿀 수 있다 — 한 줄 칸에 담으면 줄이 사라졌다 (v1.59.0). 끝의 빈 줄은 엔터로 굳히던 버릇이라 뗀다
       case 'text': case 'icon': case 'asset': case 'expr':
         return bindInput(typeof v === 'string' || typeof v === 'number' ? String(v) : '', (x) => set(x.trim() ? (c.kind === 'expr' ? x.trim() : x) : null), { cls: c.kind === 'icon' ? 'sce-w-s' : 'sce-w-l', ph });
       case 'calc': return bindInput(v ?? '', (x) => set(readCalc(x)), { cls: 'sce-w-l', ph });
       case 'num': return bindInput(v ?? '', (x) => { const n = readNum(x); if (n === null) return set(null); const [lo, hi] = Array.isArray(c.of) ? c.of : [-Infinity, Infinity]; set(Math.max(lo, Math.min(hi, n))); }, { type: 'number', cls: 'sce-w-s', ph });
-      case 'bool': return bindCheck(c.def === true ? v !== false : v === true, (x) => set(c.def === true ? (x ? null : false) : x ? true : null), c.label);
+      case 'bool': {
+        if (c.inherit && sec === 'map.sheet') return bindSelect(v == null ? '' : String(v),
+          [['', '첫 장과 같게'], ['true', '켜기'], ['false', '끄기']], x => set(x === '' ? null : x === 'true'));
+        return bindCheck(c.def === true ? v !== false : v === true, (x) => set(c.def === true ? (x ? null : false) : x ? true : null), c.label);
+      }
       case 'pick': return bindSelect(v ?? (c.def ?? ''), [...(c.def == null ? [['', '(안 씀)']] : []), ...c.of, ...(v != null && !c.of.some(([x]) => x === v) ? [[v, `${v} (모르는 값)`]] : [])], (x) => set(x === '' || x === c.def ? null : x));
       case 'var': case 'action': case 'tab': case 'room': case 'weekday': {
         const list = optsFor(c, o);
@@ -26285,7 +26436,11 @@ function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, s
         mini('+ 사람', () => set([...list, '이름'])));
       }
       case 'effects': { const list = listOf(); return effectsBox(list, own(list)); }
-      case 'rows': { const list = listOf(); return rowsBox(c.of, list, path, { ...own(list), label: c.label }); }
+      case 'rows': {
+        if (c.single && isObj(v)) return form(c.of, sub(cell, c.k), path);
+        const list = listOf();
+        return rowsBox(c.of, list, path, { ...own(list), label: c.label, shorthand: c.shorthand });
+      }
       case 'map': {
         const m = isObj(v) ? v : {}, names = namesFor(sec, c.k, o), nameOf = (n) => (c.k === 'actionInfo' ? (S().actions || []).find((a) => a.id === n)?.label || n : n);
         return h('div', { class: 'sce-ff-rows' }, ...Object.entries(m).map(([n, x]) => fold(`${path}.${n}`, nameOf(n) + (names && !names.includes(n) ? ' (지금은 없는 이름)' : ''), titleOf({ text: x?.note || x?.title || x?.voice || '' }).replace('(빈 줄)', ''), () => form(c.of, { get: () => cell.get()?.[c.k]?.[n], make: () => { const p = cell.make(); if (!isObj(p[c.k])) p[c.k] = {}; if (!isObj(p[c.k][n])) p[c.k][n] = {}; return p[c.k][n]; }, prune() {} }, `${path}.${n}`),   // 칸을 다 비워도 이름은 남는다 — 지우기는 ✕로
@@ -26312,14 +26467,27 @@ function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, s
     let grid = null;
     for (const c of FIELDS[sec].f) {
       if (c.inner || c.short || (only && !only.includes(c.k)) || (skip && skip.includes(c.k)) || (c.only === 'apps' && !apps)) continue;
-      const at = `${path}.${c.k}`, el = control(sec, c, cell, at), self = c.kind === 'obj' || c.kind === 'bool';
+      const at = `${path}.${c.k}`, el = control(sec, c, cell, at), self = c.kind === 'obj' || (c.kind === 'bool' && !(c.inherit && sec === 'map.sheet'));
       const wrap = h(['obj', 'rows', 'map', 'dict', 'dictNames', 'words', 'members', 'effects', 'vars', 'actions', 'weekdays', 'bool', 'range'].includes(c.kind) ? 'div' : 'label',
         { class: `sce-board-field sce-ff-cell${WIDE.has(c.kind) ? ' is-wide' : ''}${self ? ' is-self' : ''}`, 'data-field': `${sec}.${c.k}`, 'data-sce-validation-path': at }, self ? null : h('span', {}, c.need ? `${c.label} *` : c.label), el, pathHint(c));
       if (WIDE.has(c.kind)) { grid = null; box.appendChild(wrap); } else { if (!grid) box.appendChild(grid = h('div', { class: 'sce-board-field-grid' })); grid.appendChild(wrap); }
     }
     return box;
   }
-  return { form, root, sub, fold, wordFold, open: (k) => opened.add(k) };
+  // 전용 편집기 밑에서 쓰는 전체 칸 목록. 꺼 둔 기능은 만들지 않고 펼칠 때만 그린다.
+  function catalog(tab) {
+    const s = S(), out = [];
+    for (const [sec, spec] of Object.entries(FIELDS)) {
+      if (spec.tab !== tab) continue;
+      const v = s[sec], path = '$.' + sec;
+      if (Array.isArray(v) ? !spec.shape || !v.length : !isObj(v) || spec.shape === 'rows') continue;
+      out.push(fold(path, spec.title + ' · 칸별 편집', sec, () => Array.isArray(v)
+        ? rowsBox(sec, v, path, { label: spec.title, detach: () => { delete s[sec]; } })
+        : form(sec, root(v), path)));
+    }
+    return out;
+  }
+  return { form, catalog, root, sub, fold, wordFold, open: (k) => opened.add(k) };
 }
 
 const FORM_CSS = `
@@ -26382,12 +26550,7 @@ const { makeRedraw } = require('./redraw');   // 누르는 중 · 조합 중에�
 const { Unread, unread, readNum, readRate, readCalc, readRange, readBands, readUnits, readSets } = require('./typed');   // 칸에 적은 수 · 범위 · 표 읽기 (v1.59.0)
 const tabletMod = require('./tablet');   // 태블릿 미리보기 — 화면과 같은 그림
 const { partyView } = require('./party');
-const { streamRefs } = require('./stream');   // 라이브 방송 (v1.42.0) — 변수 쓰임
-const { achRefs } = require('./achieve');   // 업적 (v1.63.0) — 변수 쓰임
-const { calRefs } = require('./calendar');   // 한 해의 날 (v1.65.0) — 변수 쓰임
-const { paperRefs } = require('./papers');   // 결과 종이 (v1.64.0) — 변수 쓰임
-const { bondRefs } = require('./bond');   // 관계 단계 (v1.67.0) — 변수 쓰임
-const { gazetteRefs } = require('./gazette');   // 주간 신문 (v1.74.0) — 변수 쓰임
+const refs = require('./refs');
 const mapMod = require('./map');       // 지도 (v1.23.0) — 미리보기 그림·기본 모양 (패널과 같은 한 벌)
 
 // 편집기 크롬 CSS — v1.7.13: 커뮤니티 UI 개조본(v1.0.7 기준, 그래파이트·얇은 선·파란 강조·반응형)의 CSS 층을 이식.
@@ -30776,10 +30939,11 @@ function buildSchemaSpecPrompt(exampleKey, includeValidator, gen = null) {
     '',
     '## 필드 사전 — 변수 · 규칙 · 액션마다 쓸 수 있는 칸 (여기 없는 이름은 엔진이 읽지 않습니다)',
     ...fieldDictLines(),
+    ...(!gen?.chat && validateSchema.spec ? validateSchema.spec.catalogLines() : []),
     '',
     `## 예제 — "${ex.label}". 이 구조를 그대로 따라가세요`,
     '```json',
-    JSON.stringify(ex.schema, null, 2),
+    JSON.stringify(ex.schema),   // 전체 예제는 들여쓰기 없이 담아 칸 사전과 함께 80KB 안에 둔다
     '```',
   ];
   if (includeValidator) {
@@ -31686,123 +31850,7 @@ function varReferenceIndex(schema) {
     if (!map.has(id)) map.set(id, []);
     map.get(id).push({ where, what });
   };
-  const ex = (e, where, what) => {
-    if (typeof e !== 'string' || !e.trim()) return;
-    try { for (const id of referencedVars(e)) add(id, where, what); } catch { /* 검증 몫 */ }
-  };
-  const tpl = (t, where, what) => {
-    if (typeof t !== 'string') return;
-    for (const m of t.matchAll(/\{([a-zA-Z_][a-zA-Z0-9_]*)(?::[^{}]*)?\}/g)) add(m[1], where, what);
-  };
-  const fx = (arr, where, what) => (Array.isArray(arr) ? arr : []).forEach((f) => {
-    if (!f || typeof f !== 'object') return;
-    add(f.set, where, what); add(f.list, where, what);
-    ex(f.expr, where, what); ex(f.expire, where, what);
-    if (f.gauge !== undefined) ex(String(f.gauge), where, what); // 사건 게이지 개입 (v1.14.0)
-    if (f.sample !== undefined) {   // 추첨 (v1.18.0) — sample은 풀 id일 수 있어 변수일 때만
-      if ((schema.vars || []).some((v) => v && v.id === f.sample)) add(f.sample, where, what);
-      add(f.into, where, what); add(f.leader, where, what); add(f.exclude, where, what);
-      if (typeof f.n === 'string') ex(f.n, where, what);
-    }
-  });
-  const evBlock = (e, where, what) => {
-    ex(e.when, where, what); fx(e.effects, where, what); tpl(e.notify, where, what);
-    (Array.isArray(e.choices) ? e.choices : []).forEach((c) => { ex(c.when, where, what); fx(c.effects, where, what); tpl(c.label, where, what); tpl(c.inject, where, what); });   // 사건 글의 {변수} (v1.70.0)
-  };
-  (schema.derived || []).forEach((d) => ex(d.expr, '파생', d.label ?? d.id));
-  fx(schema.rules?.onTurn, '정기 틱', 'onTurn');
-  (schema.rules?.events || []).forEach((e) => evBlock(e, '조건 이벤트', e.id));
-  ex(typeof schema.rules?.randomEvents?.chancePerTurn === 'string' ? schema.rules.randomEvents.chancePerTurn : '',
-    '랜덤 이벤트', '발동 확률식');
-  for (const k of ['perDay', 'perTurn']) { // 사건 게이지 (v1.14.0) — 차는 속도 식
-    const x = schema.rules?.randomEvents?.gauge?.[k];
-    ex(typeof x === 'string' ? x : '', '랜덤 이벤트', `게이지 ${k === 'perDay' ? '하루' : '턴'} 속도식`);
-    for (const s of (Array.isArray(schema.rules?.randomEvents?.streams) ? schema.rules.randomEvents.streams : []).filter(Boolean)) ex(typeof s[k] === 'string' ? s[k] : '', '랜덤 이벤트', `사건 줄기 ${s.label || s.id}의 속도식`);
-  }
-  (schema.rules?.randomEvents?.table || []).forEach((e) => evBlock(e, '랜덤 이벤트', e.id));
-  (schema.directives || []).forEach((d) => { ex(d.when, '지시문', d.id); tpl(d.text, '지시문', d.id); });
-  (schema.actions || []).forEach((a) => { const n = a.label ?? a.id; ex(a.when, '액션', n); fx(a.effects, '액션', n); (Array.isArray(a.detours) ? a.detours : []).forEach((d) => { ex(d?.when, '액션', n); fx(d?.effects, '액션', n); tpl(d?.inject, '액션', n); }); });
-  (schema.checks || []).forEach((c) => {
-    ex(c.roll, '판정', c.label ?? c.id); ex(c.mod, '판정', c.label ?? c.id); ex(c.vs, '판정', c.label ?? c.id);
-    (Array.isArray(c.grades) ? c.grades : []).forEach((g) => fx(g.effects, '판정', c.label ?? c.id));
-  });
-  (schema.updater?.allow || []).forEach((a) => { add(a?.id, 'AI 계약표', 'allow'); ex(a?.when, 'AI 계약표 조건 잠금', a?.id); });
-  tpl(schema.promptState?.template, 'AI 상태요약', 'template');
-  (schema.statusUI?.groups || []).forEach((g) => (g.items || []).forEach((it) => {
-    if (!it || typeof it !== 'object') return;
-    add(it.var, '상태창', g.label ?? '그룹');
-    ex(it.showWhen, '상태창', g.label ?? '그룹'); ex(it.color, '상태창', g.label ?? '그룹');
-    if (it.bar && typeof it.bar.max === 'string') ex(it.bar.max, '상태창', g.label ?? '그룹');
-  }));
-  tpl(schema.statusUI?.template, '상태창', '커스텀 템플릿');
-  (schema.setup?.presets || []).forEach((p) => Object.keys(p?.set || {}).forEach((id) => add(id, '시작 프리셋', p.label ?? p.id)));
-  const pt = schema.party;
-  if (pt) {
-    add(pt.roster, '편성표', '보유 목록'); add(pt.points, '편성표', '포인트');
-    const tabs = Array.isArray(pt.tabs) && pt.tabs.length ? pt.tabs : [pt];
-    tabs.forEach((t) => {
-      add(t.roster, '편성표', t.label ?? '탭'); add(t.points, '편성표', t.label ?? '탭');
-      ex(t.when, '편성표', t.label ?? '탭');
-      (t.slots || []).forEach((s) => add(s?.var, '편성표', t.label ?? '슬롯'));
-      (t.items || []).forEach((it) => { add(it?.var, '편성표', t.label ?? '업그레이드'); ex(it?.cost, '편성표', t.label ?? '업그레이드'); ex(it?.when, '편성표', t.label ?? '업그레이드'); });
-      tpl(t.template, '편성표', t.label ?? '대장 템플릿');
-    });
-  }
-  calRefs(schema.calendar, { ex: (e, what) => ex(e, '달력', what), tpl: (t, what) => tpl(t, '달력', what), id: (id, what) => add(id, '달력', what) });
-  ex(schema.board?.when, '보드', 'when');
-  ex(schema.messenger?.when, '메신저', 'when');
-  for (const r of Array.isArray(schema.vn?.bgm) ? schema.vn.bgm : []) ex(r?.when, 'VN 무대', '배경음악');   // v1.46.0
-  for (const g of Array.isArray(schema.vn?.guide) ? schema.vn.guide : []) { ex(g?.when, 'VN 무대', '게임 방법'); for (const k of ['text', 'img', 'cue']) tpl(g?.[k], 'VN 무대', '게임 방법'); }   // v1.50.0
-  tpl(schema.statusUI?.startTemplate, '상태창', '시작 화면'); tpl(schema.statusUI?.startText, '상태창', '시작 화면');
-  streamRefs(schema.stream, { ex: (e, what) => ex(e, '라이브 방송', what), tpl: (t, what) => tpl(t, '라이브 방송', what), set: (id, what) => add(id, '라이브 방송', what) });
-  paperRefs(schema.papers, { ex: (e, what) => ex(e, '결과 종이', what), tpl: (t, what) => tpl(t, '결과 종이', what) });
-  bondRefs(schema.bonds, { ex: (e, what) => ex(e, '관계 단계', what), tpl: (t, what) => tpl(t, '관계 단계', what), set: (id, what) => add(id, '관계 단계', what) });
-  gazetteRefs(schema.gazette, { ex: (e, what) => ex(e, '주간 신문', what), tpl: (t, what) => tpl(t, '주간 신문', what) });
-  achRefs(schema.achievements, { ex: (e, what) => ex(e, '업적', what), tpl: (t, what) => tpl(t, '업적', what), set: (id, what) => add(id, '업적', what) });
-  if (schema.messenger) {
-    add(schema.messenger.contactsVar, '메신저', '연락처 목록');
-    add(schema.messenger.notesVar, '메신저', '인물 변화 목록');
-    msgrRefs(schema.messenger, { ex: (e, what) => ex(e, '메신저', what), tpl: (t, what) => tpl(t, '메신저', what), set: (id, what) => add(id, '메신저', what) });
-  }
-  if (schema.shop) {
-    add(schema.shop.currency, '상점', '지갑'); add(schema.shop.buyTo, '상점', '구매 목록');
-    add(schema.shop.sellFrom, '상점', '매입 목록');
-    const shopEx = Array.isArray(schema.shop.exchange) ? schema.shop.exchange : schema.shop.exchange ? [schema.shop.exchange] : [];
-    for (const e of shopEx) add(e?.var, '상점', '환전 지갑');
-    ex(schema.shop.when, '상점', 'when');
-  }
-  if (Array.isArray(schema.shops)) for (const s of schema.shops) {
-    if (!s || typeof s !== 'object') continue;
-    const tag = `상점(${s.id ?? '?'})`;
-    add(s.currency, tag, '지갑'); add(s.buyTo, tag, '구매 목록'); add(s.sellFrom, tag, '매입 목록');
-    const sx = Array.isArray(s.exchange) ? s.exchange : s.exchange ? [s.exchange] : [];
-    for (const e of sx) add(e?.var, tag, '환전 지갑');
-    ex(s.when, tag, 'when');
-  }
-  if (schema.questBoard) {
-    add(schema.questBoard.listVar, '의뢰판', '수락 목록');
-    for (const k of ['accept', 'cancel']) for (const e of (Array.isArray(schema.questBoard[k]) ? schema.questBoard[k] : [])) add(e?.set, '의뢰판', `${k} 효과`);
-    ex(schema.questBoard.when, '의뢰판', 'when');
-  }
-  if (schema.map && typeof schema.map === 'object') { // 지도 (v1.23.0)
-    add(schema.map.locVar, '지도', '현재 위치'); add(schema.map.seenVar, '지도', '발자취'); add(schema.map.listVar, '지도', '찾아낸 곳');
-    for (const id of (Array.isArray(schema.map.moreLists) ? schema.map.moreLists : [])) add(id, '지도', '함께 읽는 목록');
-    // 더한 장(sheets, v1.26.0)의 것도 같이 걷는다
-    for (const S of [schema.map, ...(Array.isArray(schema.map.sheets) ? schema.map.sheets : [])]) {
-      if (!S || typeof S !== 'object') continue;
-      for (const k of ['zones', 'places', 'exits']) for (const e of (Array.isArray(S[k]) ? S[k] : [])) if (typeof e?.known === 'string') ex(e.known, '지도', `${e.name ?? e.label ?? '?'} 공개 조건`);
-    }
-  }
-  for (const L of (Array.isArray(schema.liveChoices) ? schema.liveChoices : schema.liveChoices ? [schema.liveChoices] : [])) { // 보조 갈림길 (v1.8.0, 여러 벌 v1.13.0)
-    if (!L || typeof L !== 'object') continue;
-    ex(L.when, '보조 갈림길', 'when');
-    if (typeof L.chance === 'string') ex(L.chance, '보조 갈림길', 'chance');
-    for (const t of (Array.isArray(L.tags) ? L.tags : [])) fx(t?.effects, '보조 갈림길', `태그 ${t?.id ?? '?'}`);
-  }
-  (schema.scenario?.acts || []).forEach((a) => {
-    ex(a?.unlock, '시나리오', a?.id ?? '막'); tpl(a?.direct, '시나리오', a?.id ?? '막');
-    fx(a?.onEnter, '시나리오', a?.id ?? '막');
-  });
+  refs.eachUse(schema, add);
   // 분류를 놓친 참조 — 원문 정규식이 잡은 것만 '기타'로 (과소보고 방지)
   for (const id of idsUsedElsewhere(schema)) {
     if (!map.has(id)) add(id, '기타', '스키마 어딘가 (분류 밖)');
@@ -31834,15 +31882,6 @@ function idsUsedElsewhere(schema) {
 // 검증을 통과할 때만 적용한다.
 
 /** 식이 지울 id를 건드리나 (토큰 기반 — 문자열 리터럴 안의 같은 낱말에 안 속는다) */
-/** 정해 둔 방(messenger.rooms · notices · people)이 식 · 글 · 효과로 쓰는 자리를 차례로 부른다 (v1.41.0) */
-function msgrRefs(M, { ex, tpl, set }) {
-  const list = (x) => (Array.isArray(x) ? x : []).filter((o) => o && typeof o === 'object');
-  tpl(M.context, '답장 요청에 붙는 지금');
-  for (const r of list(M.rooms)) { const at = `방 '${r.label || r.id}'`; ex(r.when, at); tpl(r.sub, at); for (const m of list(r.members)) ex(m.when, at); }
-  for (const n of list(M.notices)) { const at = `알림 '${n.id}'`; ex(n.when, at); ex(n.key, at); tpl(n.title, at); tpl(n.text, at); }
-  for (const [name, p] of Object.entries(M.people && typeof M.people === 'object' ? M.people : {})) { const at = `'${name}'의 답장 설정`; tpl(p?.now, at); tpl(p?.status, at); ex(p?.away?.when, at); tpl(p?.away?.say, at); for (const f of list(p?.onTalk)) { set(f.set, at); ex(f.expr, at); } }
-}
-
 function exprHits(expr, doomed) {
   if (typeof expr !== 'string' || !expr.trim()) return false;
   try { return referencedVars(expr).some((id) => doomed.has(id)); } catch { return false; }
@@ -32056,7 +32095,6 @@ function planVarPurge(schema0, rootIds) {
   for (const a of (Array.isArray(schema.scenario?.acts) ? schema.scenario.acts : [])) {
     if (!a || typeof a !== 'object') continue;
     const tag = `'${a.id ?? '막'}' 막`;
-    if (exprHits(a.unlock, doomed)) block('시나리오', `${tag}의 해금 조건(unlock)이 지울 값을 봄`);
     if (Array.isArray(a.onEnter)) a.onEnter = dropEffects(a.onEnter, `시나리오 ${tag} 진입 효과`);
     stripTpl(a, 'direct', '시나리오', `${tag} 연출 지시의 자리표시자`, true);
     stripTpl(a, 'secret', '시나리오', `${tag} 숨은 글의 자리표시자`, true);
@@ -32145,35 +32183,6 @@ function planVarPurge(schema0, rootIds) {
   if (schema.messenger && typeof schema.messenger === 'object') {
     dropWhen(schema.messenger, 'when', '메신저', '여는 조건');
     for (const [k, nm] of [['contactsVar', '연락처 목록'], ['notesVar', '인물 변화 목록']]) if (doomed.has(schema.messenger[k])) block('메신저', `${nm} 변수 '${schema.messenger[k]}'`);
-    // 정해 둔 방 (v1.41.0) — 방 · 알림 · 사람이 쓰는 변수는 빼낼 자리가 없다. 먼저 고치게 막는다
-    const used = new Set();
-    msgrRefs(schema.messenger, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
-    for (const what of used) block('메신저', what);
-  }
-  if (schema.stream && typeof schema.stream === 'object') {   // 라이브 방송 (v1.42.0) — 조건 · 돈이 빠지면 방송이 안 선다. 먼저 고치게 막는다
-    const used = new Set();
-    streamRefs(schema.stream, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
-    for (const what of used) block('라이브 방송', what);
-  }
-  if (schema.papers && typeof schema.papers === 'object') {   // 결과 종이 (v1.64.0) — 지운 변수를 읽는 종이는 안 나온다
-    const used = new Set();
-    paperRefs(schema.papers, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); } });
-    for (const what of used) block('결과 종이', what);
-  }
-  if (schema.bonds && typeof schema.bonds === 'object') {   // 관계 단계 (v1.67.0) — 값이나 단계가 빠진 사람은 앱에서 사라진다
-    const used = new Set();
-    bondRefs(schema.bonds, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
-    for (const what of used) block('관계 단계', what);
-  }
-  if (schema.gazette && typeof schema.gazette === 'object') {   // 주간 신문 (v1.74.0)
-    const used = new Set();
-    gazetteRefs(schema.gazette, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); } });
-    for (const what of used) block('주간 신문', what);
-  }
-  if (schema.achievements && typeof schema.achievements === 'object') {   // 업적 (v1.63.0) — 조건이 빠진 업적은 영영 못 이룬다. 먼저 고치게 막는다
-    const used = new Set();
-    achRefs(schema.achievements, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, set: (id, what) => { if (doomed.has(id)) used.add(what); } });
-    for (const what of used) block('업적', what);
   }
   if (schema.questBoard && typeof schema.questBoard === 'object') {
     const Q = schema.questBoard;
@@ -32195,12 +32204,18 @@ function planVarPurge(schema0, rootIds) {
       for (const k of ['zones', 'places', 'exits']) for (const e of (Array.isArray(S[k]) ? S[k] : [])) dropWhen(e, 'known', '지도', `'${e?.name ?? e?.label ?? '?'}'의 공개 조건 — 빼냄`);
     }
   }
-  if (schema.calendar && typeof schema.calendar === 'object') {   // 일정 목록 · 날짜를 담은 변수 · 날의 조건 — 먼저 고치게 막는다
-    const used = new Set();
-    calRefs(schema.calendar, { ex: (e, what) => { if (exprHits(e, doomed)) used.add(what); }, tpl: (t, what) => { if (typeof t === 'string' && [...t.matchAll(/\{([^{}]*)\}/g)].some((m) => doomed.has(m[1].split(':')[0].trim()) || exprHits(m[1], doomed))) used.add(what); }, id: (id, what) => { if (doomed.has(id)) used.add(id === schema.calendar.list ? `일정 목록 변수 '${id}'` : what); } });
-    for (const what of used) block('달력', what);
-  }
   for (const pk of (Array.isArray(schema.assets?.packs) ? schema.assets.packs : [])) dropWhen(pk, 'when', '에셋', `팩 '${pk?.id ?? ''}'의 여는 조건`);
+
+  // 자동으로 정리할 수 없는 참조만 위치를 안내한다. 정리 전의 사용처와 같은 표를 쓴다.
+  const left = new Set();
+  refs.eachUse(schema, (id, where, what) => {
+    if (!doomed.has(id)) return;
+    const key = where + ':' + what + ':' + id;
+    if (!left.has(key) && !blockers.some(b => b.startsWith(where + ':') && b.includes("'" + id + "'"))) {
+      left.add(key);
+      block(where, what + "에서 '" + id + "' 사용");
+    }
+  });
 
   // 새 오류만 (v1.14.9) — 작성 중인 다른 항목의 오류가 아무 데도 안 쓰는 변수 삭제까지 막았다
   const before = new Set(validateSchema(schema0).errors.map((e) => e.path + '|' + e.msg));
@@ -32812,6 +32827,10 @@ function buildTabExportPrompt(schema, tabKey, opts = {}) {
   }
 
   const body = [];
+  if (validateSchema.spec && tabKey !== 'calendar') {
+    const lines = validateSchema.spec.catalogLines(tabKey);
+    if (lines.length) body.push('## 이 탭의 칸 이름과 형식', ...lines, '');
+  }
   if (tabKey === 'vars') {
     body.push('## 변수는 이 9가지 역할 중 하나입니다',
       '`vars`는 세계의 현재 상태, `derived`는 그것들로 자동 계산되는 값입니다.',
@@ -40059,13 +40078,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
     marks.forEach((mk, i) => {
       const repeatMode = mk.on != null ? 'on' : mk.nth != null ? 'nth' : mk.year != null ? 'once' : mk.month != null ? 'yearly'
         : mk.dom != null ? 'monthly' : mk.weekday ? 'weekly' : 'yearly';
-      // 편집기에서는 한 방식만 저장한다. 예전 혼합 조합도 현재 선택 방식에 맞춰 정리한다.
-      if (repeatMode === 'on') for (const k of ['year', 'month', 'dom', 'weekday', 'nth']) delete mk[k];
-      else if (repeatMode === 'nth') { delete mk.year; delete mk.dom; }
-      else if (repeatMode === 'once') delete mk.weekday;
-      else if (repeatMode === 'yearly') { delete mk.year; delete mk.weekday; }
-      else if (repeatMode === 'monthly') { delete mk.year; delete mk.month; delete mk.weekday; }
-      else { delete mk.year; delete mk.month; delete mk.dom; }
+      // 날짜와 요일이 같이 있으면 두 조건이 모두 맞는 날이다. 직접 방식을 바꿀 때만 아래에서 정리한다.
       const repeat = repeatMode === 'once' ? `${mk.year ?? 1}년 ${mk.month ?? 1}월 ${mk.dom ?? 1}일 · 1회`
         : repeatMode === 'on' ? '변수에 담긴 날'
         : repeatMode === 'nth' ? `${mk.month ? `매년 ${mk.month}월` : '매달'} ${mk.nth === -1 ? '마지막' : `${['첫', '둘', '셋', '넷', '다섯'][mk.nth - 1] ?? mk.nth}째`} ${mk.weekday ?? ''}요일`
@@ -45306,7 +45319,7 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
   // 네 군데로 갈라져 있었다 (실측 제보). 새 블록이 늘어도 이 상자를 못 넘어간다.
   function deepBody() {
     const body = drawn(activeTab, tabViews()[activeTab]);
-    return h('div', { class: 'sce-deep-body' }, deepFlowStrip(), body);
+    return h('div', { class: 'sce-deep-body' }, deepFlowStrip(), body, ...forms.catalog(activeTab));
   }
 
   // 라이브 검증 리포트 — 오류는 항상 보이고, 경고는 둘 이상이면 접는다 (수백 줄이 오류를 가리는 것 방지).
@@ -54356,26 +54369,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         msgs.slice(Math.max(0, lastUserIdx - back), lastUserIdx)
           .map((m) => ({ role: m.role, text: engine.dropThoughts(stripMarkers(vnMod.dropCues(String(m.data ?? '')))).replace(/<m?img="[^"]*">/g, '') }))); // 마커·이미지 태그 · 생각은 보조에게 안 샌다 (v1.14.6 · v1.58.0, 브리지와 같은 규약)
     }
-    // 프롬프트를 만들 때 본 글과 델타를 받을 때 보는 글이 같아야 한다 (mentions 필터 기준)
-    const seenText = [narr, lastUserText, historyText].filter(Boolean).join('\n');
-    const auxPrompt = engine.buildAuxPrompt(schema, state, narr, lastUserText, historyText);
-    // 출력 상한 — 이번 턴 요청에 실린 항목만큼 가산 (v1.1.0에서 가산식으로 재편).
-    // 바닥은 400(클램프 후 1000토큰)과 **열린 변수 예산**(v1.9.8 auxOutputBudget) 중 큰 쪽 — 변수 51개짜리
-    // 봇의 경기 턴이 400 고정에 잘려 통째로 버려진 실사고. 얹히는 항목:
-    // · 상점 첫 입고(재고 빈 동안만): +2400 — perCat 최대 36개 JSON (v1.0.8~9 실사고)
-    // · 자율형 게시판(매턴 min~max개, v1.1.0): +800 — 4~5글이 400엔 안 담긴다
-    // · 현재 화제 기사(N턴마다, v1.1.0): +400 — 기사 한 편
-    let auxCap = Math.max(400, engine.auxOutputBudget(schema, state, seenText));
-    if (auxPrompt.includes('시스템 상점 첫 입고')) auxCap += 2400;
-    if (auxPrompt.includes('게시판은 세계와 함께 굴러간다')) auxCap += 800;
-    if (auxPrompt.includes('주기 기사]')) auxCap += 400;
-    if (auxPrompt.includes('최상위(changes 바깥) "faces"')) auxCap += 600;   // 빠진 그림 — 대사 마흔 줄까지 (v1.55.0)
-    if (auxPrompt.includes('[생방송 채팅]')) auxCap += 700;        // 라이브 채팅 8~12줄 (v1.42.0)
-    if (auxPrompt.includes(gazMod.HEADING)) auxCap += 1900;       // 신문 한 호의 원고 (v1.74.0) — 1면 · 작은 기사 · 꼭지 · 쪽광고
-    if (auxPrompt.includes('먼저 메시지를 보낼')) auxCap += 300;   // 메신저 선톡 (v1.2.0)
-    if (auxPrompt.includes('먼저 편지를 보낼')) auxCap += 700;     // 편지 선톡 (v1.13.2 medium 'letter' — 한 통 600자)
-    if (auxPrompt.includes('의뢰판 첫 게시]') || auxPrompt.includes('의뢰판 보충 게시]')) auxCap += 900; // 의뢰판 (v1.7.9)
-    return { prompt: auxPrompt, cap: auxCap, seenText };
+    return engine.auxRequest(schema, state, narr, lastUserText, historyText);
   }
 
   /**

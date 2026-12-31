@@ -50,6 +50,8 @@ const one = turn(on, say('왔다', '왔다', '일찍 켰네', '', '화면 좋다
   const p = J(one.send), st = one.out.state.stream;
   ck('켠 다음 전송 — 메인이 방송 중인 것 · 제목 · 진행 · 시청자 수 · 세 명까지를 안다', ['저녁 방송', '진행 앤', '시청자 136명', '3명까지', '방송을 막 켰다'].every((x) => p.includes(x)), '');
   const aux = engine.buildAuxPrompt(BOT, one.send.state, '글', '글');
+  const extra = st => engine.auxRequest(BOT, st, '거리', '').cap - Math.max(400, engine.auxOutputBudget(BOT, st, '거리'));
+  ck('생방송 채팅을 요청할 때만 700 가산', extra(on) === 700 && extra(start()) === 0);
   ck('보조에게 채팅 3~5줄과 말투를 시키고, 후원이 없다고 못 박는다', ['[생방송 채팅]', '3~5줄', '동네 사람들, 짧은 반말.', '후원이 없다', '"stream"'].every((x) => aux.includes(x)), aux.slice(-300));
   ck('응답에 머리가 찍힌다 — 제목 · 자막 · 시청자 수는 그때 값', J([st.live.title, st.live.host, st.live.topic, st.live.sub, st.live.viewers]) === J(['저녁 방송', '앤', '구독자 340명 기념', '구독 340', 136]), J(st.live));
   ck('같은 글과 빈 줄은 버리고 붙인다', J(st.chat.map((c) => c.b)) === J(['왔다', '일찍 켰네', '화면 좋다']) && st.chat.every((c) => c.k === 'c'), J(st.chat));

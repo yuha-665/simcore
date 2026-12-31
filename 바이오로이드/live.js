@@ -162,8 +162,10 @@ function buildLive(people, { int, Q1, ready = 'true' }) {
     // 톡 — 스스로 켜는 날 아침, 덤이 새로 올랐을 때, 식구가 넷이 되면 한 번 권한다
     notices: [
       ...people.map((p) => ({ id: `${p.id}_air`, room: p.id, when: `free_who == ${Q(p.name)}`, key: 'elapsed', go: 'cast', text: `{free_no == 2 ? ${Q(airOf(p).say[1])} : ${Q(airOf(p).say[0])}}` })),
-      { id: 'subs_up', room: 'coop', when: 'cast_top > 0', key: 'cast_top', go: 'cast', title: '방송 구독자 {subs}명', text: '방송을 보고 정제소 물건을 찾는 집이 늘었습니다. 이제 파시는 값에 {cast_up}%를 더 쳐 드립니다. 납품 웃돈은 그대로입니다.' },
-      { id: 'promo_hint', room: 'coop', when: `${ready} and joined >= ${Math.min(4, people.length)} and subs == 0 and cast_top == 0 and promo_who == ""`, go: 'cast', title: '방송으로 알려 보시면 어떨까요', text: '식구가 많이 느셨다지요. 요즘은 방송을 보고 물건을 고르는 집이 많습니다. 가끔 한 사람에게 [주간 배정]에서 홍보를 맡겨 보세요. 구독자가 늘면 파시는 값도 오릅니다.' },
+      // 홍보 권유는 덤이 한 번도 없을 때뿐이다. 첫 덤이 붙으면 cast_top이 0에서 바뀌어 새 톡이 온다.
+      { id: 'subs_up', room: 'coop', when: `cast_top > 0 or (${ready} and joined >= ${Math.min(4, people.length)} and subs == 0 and promo_who == "")`, key: 'cast_top', go: 'cast',
+        title: '{cast_top > 0 ? "방송 구독자 " + subs + "명" : "방송으로 알려 보시면 어떨까요"}',
+        text: '{cast_top > 0 ? "방송을 보고 정제소 물건을 찾는 집이 늘었습니다. 이제 파시는 값에 " + cast_up + "%를 더 쳐 드립니다. 납품 웃돈은 그대로입니다." : "식구가 많이 느셨다지요. 요즘은 방송을 보고 물건을 고르는 집이 많습니다. 가끔 한 사람에게 [주간 배정]에서 홍보를 맡겨 보세요. 구독자가 늘면 파시는 값도 오릅니다."}' },
     ],
     todo: [{ when: 'free_ok and not cast_on', text: '📡 오늘 {free_who:이/가} 스스로 방송을 켠다 — {free_show}, {free_show == "ASMR" ? "밤 10시" : "저녁 7시"}', tab: 'cast', tone: 'ok' }],
     allow: [{ id: 'cast_fun', maxGain: 2, when: 'cast_on' }],

@@ -11,7 +11,7 @@
 // - 개명은 패치 전체에 파급 — add 항목을 개명하면 그 id를 참조하는 패치 안의 다른
 //   식·효과 대상·지시문 자리표시자도 함께 바뀐다. 안 그러면 개명이 곧 참조 파손이다.
 
-const { renameVar } = require('./expr');
+const refs = require('./refs');
 const { validateSchema } = require('./validate');
 
 const ID_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
@@ -363,100 +363,23 @@ function planPatch(schema, patch) {
 
 // ── 3. 개명 파급 (패치 내부) ────────────────────────────────
 
-// 섹션별 식(expr) 필드 자리 — 검증기가 아는 자리와 같은 목록.
-// 새 필드가 생기면 여기도 늘려야 한다 (안 늘리면 개명이 그 자리만 빼먹는다).
-/** {id}·{id:형식} 자리표시자 개명 — 정확 일치 (v1.14.14: 전엔 지시문의 {id}만 봐서 {id:fmt}·통지문·inject가 빠졌다) */
-function renamePlaceholders(text, from, to) {
-  if (typeof text !== 'string') return text;
-  return text.replace(new RegExp('\\{' + from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[:}])', 'g'), '{' + to);
-}
-
-function renameEffects(effects, from, to) {
-  for (const r of (effects || [])) {
-    if (!r || typeof r !== 'object') continue;
-    if (r.set === from) r.set = to;
-    if (r.list === from) r.list = to;
-    if (typeof r.expr === 'string') r.expr = renameVar(r.expr, from, to);
-    if (typeof r.expire === 'string') r.expire = renameVar(r.expire, from, to);
-    if (r.front !== undefined && typeof r.add === 'string') r.add = renameVar(r.add, from, to); // 무대 뒤 개입 { front, add: 식 } (v1.14.14)
-    if (typeof r.gauge === 'string') r.gauge = renameVar(r.gauge, from, to);                     // 사건 게이지 개입 { gauge: 식 }
-    if (r.sample !== undefined) {   // 추첨 (v1.18.0) — 목록 변수 참조 셋 + n 식 (sample이 풀 id면 변수 이름과 안 겹친다 — 검증이 막는다)
-      for (const k of ['sample', 'into', 'leader', 'exclude']) if (r[k] === from) r[k] = to;
-      if (typeof r.n === 'string') r.n = renameVar(r.n, from, to);
-    }
-  }
-}
-
-function renameVarRefsInEntry(section, e, from, to) {
-  if (typeof e.when === 'string') e.when = renameVar(e.when, from, to);
-  renameEffects(e.effects, from, to);
-  // 산문 자리표시자 — 통지문·inject·징조·지시문 본문 (v1.14.14: 지시문 밖에도 {id}가 산다)
-  for (const k of ['notify', 'inject', 'omen', 'text']) if (typeof e[k] === 'string') e[k] = renamePlaceholders(e[k], from, to);
-  switch (section) {
-    case 'derived':
-      if (typeof e.expr === 'string') e.expr = renameVar(e.expr, from, to);
-      break;
-    case 'events': case 'randomEvents':
-      for (const c of (e.choices || [])) {
-        if (!c || typeof c !== 'object') continue;
-        if (typeof c.when === 'string') c.when = renameVar(c.when, from, to);
-        renameEffects(c.effects, from, to);
-        for (const k of ['label', 'inject']) if (typeof c[k] === 'string') c[k] = renamePlaceholders(c[k], from, to);   // 선택지 이름에도 {변수} (v1.70.0)
-      }
-      break;
-    case 'actions':   // 끼어들기 (v1.68.0)
-      for (const d of (Array.isArray(e.detours) ? e.detours : [])) {
-        if (!d || typeof d !== 'object') continue;
-        if (typeof d.when === 'string') d.when = renameVar(d.when, from, to);
-        renameEffects(d.effects, from, to);
-        if (typeof d.inject === 'string') d.inject = renamePlaceholders(d.inject, from, to);
-      }
-      break;
-    case 'checks':
-      if (typeof e.roll === 'string') e.roll = renameVar(e.roll, from, to);
-      if (typeof e.mod === 'string') e.mod = renameVar(e.mod, from, to);
-      if (typeof e.vs === 'string') e.vs = renameVar(e.vs, from, to);
-      for (const g of (e.grades || [])) {
-        if (!g || typeof g !== 'object') continue;
-        if (typeof g.when === 'string') g.when = renameVar(g.when, from, to);
-        renameEffects(g.effects, from, to);
-        if (typeof g.inject === 'string') g.inject = renamePlaceholders(g.inject, from, to);
-      }
-      // 전투 안무 (v1.14.14) — 게이지 식·상대 글·승리 효과·패배 조건
-      if (e.fight && typeof e.fight === 'object') {
-        const f = e.fight;
-        if (typeof f.gauge === 'string') f.gauge = renameVar(f.gauge, from, to);
-        if (typeof f.foe === 'string') f.foe = renamePlaceholders(f.foe, from, to);
-        if (f.win && typeof f.win === 'object') { renameEffects(f.win.effects, from, to); if (typeof f.win.inject === 'string') f.win.inject = renamePlaceholders(f.win.inject, from, to); }
-        if (f.lose && typeof f.lose === 'object') { if (typeof f.lose.when === 'string') f.lose.when = renameVar(f.lose.when, from, to); if (typeof f.lose.inject === 'string') f.lose.inject = renamePlaceholders(f.lose.inject, from, to); }
-      }
-      break;
-  }
-}
-
 /** 패치 안에서 id 개명 — 항목 자신 + 종류에 맞는 참조 자리 전부. 패치를 직접 바꾼다. */
 function renameInPatch(patch, section, from, to) {
   const kind = SECTIONS[section].ns;
+  if (kind === 'idspace' && section !== 'checks' && typeof patch.randomEventsChance === 'string') {
+    const randomEvents = { chancePerTurn: patch.randomEventsChance };
+    refs.rename({ rules: { randomEvents } }, 'var', from, to);
+    patch.randomEventsChance = randomEvents.chancePerTurn;
+  }
   for (const op of ['add', 'update']) {
-    for (const [key, entries] of Object.entries(patch[op] || {})) {
-      for (const e of entries) {
-        if (key === section && e.id === from) e.id = to;
-        if (kind === 'idspace' && section !== 'checks') {
-          // 변수/파생 개명 → 모든 식·효과 대상·자리표시자에 파급
-          renameVarRefsInEntry(key, e, from, to);
-          if (key === 'allow' && e.id === from) e.id = to;
-        } else if (section === 'checks') {
-          // 판정 개명 → 이벤트·액션의 check + 갈림길 선택지의 check + 전투 안무의 반격 판정(fight.reply) (v1.14.14)
-          if (e.check === from) e.check = to;
-          for (const c of (Array.isArray(e.choices) ? e.choices : [])) if (c && c.check === from) c.check = to;
-          if (e.fight && typeof e.fight === 'object' && e.fight.reply === from) e.fight.reply = to;
-        } else if (section === 'actions') {
-          // 액션 개명 → AI 허용 변수의 액션 잠금(whenArmed) (v1.14.14). 시간 고정표(time.pins[].action)는 패치 밖 — 검증이 잡는다
-          if (key === 'allow' && e.whenArmed === from) e.whenArmed = to;
-        }
-        // 이벤트·지시문 id는 다른 항목이 참조하지 않는다
-      }
-    }
+    const entries = patch[op];
+    if (!entries) continue;
+    const part = {};
+    for (const [key, list] of Object.entries(entries)) setList(part, key, list);
+    for (const e of entries[section] || []) if (e.id === from) e.id = to;
+    if (section === 'actions') refs.rename(part, 'action', from, to);
+    else if (section === 'checks') refs.rename(part, 'check', from, to);
+    else if (kind === 'idspace') refs.rename(part, 'var', from, to);
   }
   for (const [key, ids] of Object.entries(patch.remove || {})) {
     if (key === section) patch.remove[key] = ids.map((id) => (id === from ? to : id));

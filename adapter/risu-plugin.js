@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.74.2
-//@display-name SimCore (시뮬 엔진) v1.74.2 💌 스크롤로 읽어도 봉투
+//@version 1.75.1
+//@display-name SimCore (시뮬 엔진) v1.75.1 🖥️ 전체화면 상태창 탭 수정
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -3742,26 +3742,7 @@
         msgs.slice(Math.max(0, lastUserIdx - back), lastUserIdx)
           .map((m) => ({ role: m.role, text: engine.dropThoughts(stripMarkers(vnMod.dropCues(String(m.data ?? '')))).replace(/<m?img="[^"]*">/g, '') }))); // 마커·이미지 태그 · 생각은 보조에게 안 샌다 (v1.14.6 · v1.58.0, 브리지와 같은 규약)
     }
-    // 프롬프트를 만들 때 본 글과 델타를 받을 때 보는 글이 같아야 한다 (mentions 필터 기준)
-    const seenText = [narr, lastUserText, historyText].filter(Boolean).join('\n');
-    const auxPrompt = engine.buildAuxPrompt(schema, state, narr, lastUserText, historyText);
-    // 출력 상한 — 이번 턴 요청에 실린 항목만큼 가산 (v1.1.0에서 가산식으로 재편).
-    // 바닥은 400(클램프 후 1000토큰)과 **열린 변수 예산**(v1.9.8 auxOutputBudget) 중 큰 쪽 — 변수 51개짜리
-    // 봇의 경기 턴이 400 고정에 잘려 통째로 버려진 실사고. 얹히는 항목:
-    // · 상점 첫 입고(재고 빈 동안만): +2400 — perCat 최대 36개 JSON (v1.0.8~9 실사고)
-    // · 자율형 게시판(매턴 min~max개, v1.1.0): +800 — 4~5글이 400엔 안 담긴다
-    // · 현재 화제 기사(N턴마다, v1.1.0): +400 — 기사 한 편
-    let auxCap = Math.max(400, engine.auxOutputBudget(schema, state, seenText));
-    if (auxPrompt.includes('시스템 상점 첫 입고')) auxCap += 2400;
-    if (auxPrompt.includes('게시판은 세계와 함께 굴러간다')) auxCap += 800;
-    if (auxPrompt.includes('주기 기사]')) auxCap += 400;
-    if (auxPrompt.includes('최상위(changes 바깥) "faces"')) auxCap += 600;   // 빠진 그림 — 대사 마흔 줄까지 (v1.55.0)
-    if (auxPrompt.includes('[생방송 채팅]')) auxCap += 700;        // 라이브 채팅 8~12줄 (v1.42.0)
-    if (auxPrompt.includes(gazMod.HEADING)) auxCap += 1900;       // 신문 한 호의 원고 (v1.74.0) — 1면 · 작은 기사 · 꼭지 · 쪽광고
-    if (auxPrompt.includes('먼저 메시지를 보낼')) auxCap += 300;   // 메신저 선톡 (v1.2.0)
-    if (auxPrompt.includes('먼저 편지를 보낼')) auxCap += 700;     // 편지 선톡 (v1.13.2 medium 'letter' — 한 통 600자)
-    if (auxPrompt.includes('의뢰판 첫 게시]') || auxPrompt.includes('의뢰판 보충 게시]')) auxCap += 900; // 의뢰판 (v1.7.9)
-    return { prompt: auxPrompt, cap: auxCap, seenText };
+    return engine.auxRequest(schema, state, narr, lastUserText, historyText);
   }
 
   /**

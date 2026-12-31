@@ -501,12 +501,13 @@ function stockSpecBody(cfg) {
 
 /** 턴 피기백 — 재고가 빈 동안만 (첫 입고). 이후 물갈이는 패널 버튼으로만.
  *  다상점은 턴당 한 곳(재고 빈 첫 상점부터 차례로 — 프롬프트 비대 방지) + id 에코 요구 */
-function auxSpec(schema, state, makeLookup) {
+function auxSpec(schema, state, makeLookup, addBudget) {
   const list = shopConfigs(schema);
   for (const cfg of list) {
     const shop = cfg.id == null ? state.shop : state.shops?.[cfg.id];   // 읽기 전용 (초기화는 엔진 몫)
     if (shop?.stocked || shop?.stock?.length) continue;
     if (!shopOpen(cfg, schema, state.vars, makeLookup)) continue;
+    addBudget?.(2400);
     const idLine = list.length > 1
       ? [`- "shop" 객체에 "id": "${cfg.id}"를 그대로 포함하라 — 이번 입고는 ${cfg.label} 하나만이다.`] : [];
     return ['', `[${cfg.label} — 시스템 상점 첫 입고] (필수 항목)`, ...idLine, ...stockSpecBody(cfg)].join('\n');

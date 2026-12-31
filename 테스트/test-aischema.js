@@ -58,7 +58,7 @@ const kb = (s) => (s.length / 1024).toFixed(1) + 'KB';
   ck('파생 사슬 권장', p.includes('계산 사슬'), '');
 
   // 예제 + 검증기 원문
-  ck('예제 템플릿이 통째로 실림', p.includes('"simcore": "0.1"') && p.includes('foot_traffic'), '');
+  ck('예제 템플릿이 통째로 실림', p.includes(JSON.stringify(TEMPLATES.business.schema)) && p.includes('foot_traffic'), '');
   ck('예제가 JSON 코드펜스 안에', p.includes('```json'), '');
   ck('★ 검증기 원문 첨부됨', p.includes('function validateSchema') && p.includes('```js'), '');
   ck('검증기가 정답이라고 못박음', p.includes('이 코드가 정답'), '');

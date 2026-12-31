@@ -12,6 +12,10 @@ const KIND = {
   actions: '액션 id 배열', weekdays: '요일 배열', range: '[최소, 최대]', nums: '숫자 배열', dict: '{ 이름: 글 }', dictNames: '{ 이름: [글] }', effects: '[{ set, expr }]',
 };
 const kindText = (c) => {
+  if (c.kind === 'json') return c.shape;
+  if (c.checkpoints) return '효과 배열';
+  if (c.single) return c.of + ' 하나 또는 배열';
+  if (c.shorthand) return '[' + c.of + ' 또는 글]';
   if (c.kind === 'pick') return c.of.map(([v]) => `"${v}"`).join('|');
   if (c.kind === 'var') return `변수 id(${c.of.join('·')})`;
   if (c.kind === 'num' && Array.isArray(c.of)) return `${c.of[0]}~${c.of[1]}`;
@@ -20,12 +24,15 @@ const kindText = (c) => {
 };
 
 /** 표 → AI용 칸 목록. 절 하나가 한 줄이고, 딸린 절도 따라온다. skip = 이미 적은 절 */
-function fieldLines(roots, skip = new Set()) {
+function fieldLines(roots, skip = new Set(), compact = false) {
   const out = [], go = (sec) => {
     if (skip.has(sec) || !FIELDS[sec]) return;
     skip.add(sec);
     const f = FIELDS[sec].f.filter((c) => !c.inner && !c.edit && !c.short);
-    out.push(`- \`${sec}\` ${FIELDS[sec].title}: ${f.map((c) => `\`${c.k}\`${c.need ? '*' : ''} ${kindText(c)}(${c.label})`).join(' · ')}`);
+    const cell = c => `\`${c.k}\`${c.need ? '*' : ''}` + (compact ? '' : ` ${kindText(c)}(${c.label})`);
+    const shape = FIELDS[sec].shape;
+    const title = FIELDS[sec].title + (shape === 'rows' ? ' 배열' : shape === 'both' ? ' 하나 또는 배열' : '');
+    out.push(`- \`${sec}\` ${title}: ${f.map(cell).join(compact ? ' ' : ' · ')}`);
     for (const c of f) if (typeof c.of === 'string') go(c.of);
   };
   roots.forEach(go);
@@ -287,4 +294,9 @@ function specLines(id, { fields = true, example = true, skip } = {}) {
   return out;
 }
 
-module.exports = { SPEC, BASE, REST, EXAMPLE_NOTE, FIELD_LEGEND, fieldLines, specLines };
+// 전체 규격서에는 이미 작성법과 예제가 있다. 개별 탭에서만 형과 이름을 전부 붙인다.
+function catalogLines(tab) {
+  const roots = Object.keys(FIELDS).filter(k => FIELDS[k].tab && (tab ? FIELDS[k].tab === tab : !['calendar','statusUI'].includes(k)));
+  return fieldLines(roots, new Set(), !tab);
+}
+module.exports = { catalogLines, SPEC, BASE, REST, EXAMPLE_NOTE, FIELD_LEGEND, fieldLines, specLines };

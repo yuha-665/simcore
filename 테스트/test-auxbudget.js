@@ -94,8 +94,9 @@ console.log('── 잘린 JSON 구제');
 
 console.log('── 어댑터 배선');
 {
-  ck('상한 = max(400, auxOutputBudget)', src.includes('let auxCap = Math.max(400, engine.auxOutputBudget(schema, state, seenText));'), '');
-  ck('얹힘(상점 첫 입고 등)은 그 위에 더한다', src.includes("if (auxPrompt.includes('시스템 상점 첫 입고')) auxCap += 2400;"), '');
+  ck('서사에 같은 글이 있어도 영향이 없다', engine.auxRequest(big, engine.initState(big), '시스템 상점 첫 입고 의뢰판 보충 게시]', null).cap === Math.max(400, engine.auxOutputBudget(big, engine.initState(big), '시스템 상점 첫 입고 의뢰판 보충 게시]')) + 0, '');
+  const withBoard = { ...big, board: { postsPerTurn: [2, 3], hot: { every: 5 } } };
+  ck('자율 게시판 +800과 기사 +400', engine.auxRequest(withBoard, engine.initState(withBoard), '서사', null).cap === Math.max(400, engine.auxOutputBudget(withBoard, engine.initState(withBoard), '서사')) + 1200, '');
   ck('잘린 응답은 상태줄·콘솔에 ⚠', src.includes('r.auxParsed?.truncated') && src.includes('보조 응답이 출력 상한에 잘려 완성된 항목만 반영'), '');
   ck('파싱 실패 재시도는 긴 원문이면 상한 곱절', src.includes('const retryCap = text.length > 200 ? cap * 2 : cap;'), '');
   ck('지연 경로도 잘림을 알린다', src.includes("if (parsed.truncated) console.log('[simcore] 지연 응답 잘림"), '');

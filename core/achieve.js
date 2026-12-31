@@ -215,12 +215,6 @@ function validateAch(schema, { allIds, varById, err, warn, checkExpr, checkTempl
 }
 
 /** 식 · 글 · 변수를 쓰는 자리를 차례로 부른다 — 편집기의 변수 쓰임 · 삭제 막기 */
-function achRefs(S, { ex, tpl, set }) {
-  if (!isObj(S)) return;
-  ex(S.mode, '난이도'); tpl(S.stamp, '이룬 때');
-  const fx = (list, at) => { for (const f of Array.isArray(list) ? list : []) if (isObj(f)) { set(f.set, at); ex(f.expr, at); } };
-  for (const r of Array.isArray(S.rewards) ? S.rewards : []) if (isObj(r)) fx(r.effects, '등급 보상');
-  for (const it of Array.isArray(S.items) ? S.items : []) if (isObj(it)) { const at = it.name || it.id || '업적'; for (const k of ['when', 'have', 'need', 'count']) ex(it[k], at); tpl(it.tell, at); fx(it.effects, at); }
-}
+function achRefs(value, callbacks) { require('./refs').sectionRefs('achievements', value, callbacks); }
 
 module.exports = { TIERS, NAMES, SMALLS, BIGS, CAPS, achConfig, ensureAch, beginAch, sweep, takeTell, popsOf, takeWait, noteBook, achView, validateAch, achRefs };

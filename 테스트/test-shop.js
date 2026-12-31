@@ -22,9 +22,6 @@ const J = JSON.stringify;
 // 재고 8~18개 JSON이 안 담겨 2~3개만 진열됐다 ("얼터 스토어에 2~3개뿐" 실사고)
 // v1.0.9 — perCat(카테고리마다 4~6개, 최대 36개)에 맞춰 상한 동반 상향.
 // v1.1.0 — 가산식 재편: 바닥 400 + 실린 항목만큼 (첫 입고 +2400, 자율형 게시판 +800, 기사 +400)
-ck('출력 상한 바닥 400 + 첫 입고 가산 2400',
-  src.includes('let auxCap = Math.max(400, engine.auxOutputBudget(schema, state, seenText));')
-  && src.includes("if (auxPrompt.includes('시스템 상점 첫 입고')) auxCap += 2400;"), '');
 ck('새로고침(물갈이)도 2400', src.includes('const res = await callAuxLLM(prompt, 2400);'), '');
 
 const S = {
@@ -88,9 +85,11 @@ const fresh = () => { const t = engine.initState(S); t.meta.setupDone = true; re
   const t = fresh();
   const aux1 = engine.buildAuxPrompt(S, t, '서사', null);
   ck('★ 빈 재고 — 입고 요청 실림', aux1.includes('첫 입고') && aux1.includes('"shop"'), '');
+  ck('빈 재고면 2400 가산', engine.auxRequest(S, t, '서사', null).cap === Math.max(400, engine.auxOutputBudget(S, t, '서사')) + 2400, '');
   shop.applyStock(S, t, { stock: [{ cat: '추천', name: '포션', grade: '일반', price: 10 }] });
   const aux2 = engine.buildAuxPrompt(S, t, '서사', null);
   ck('★ 입고 후 — 요청 안 실림 (매턴 비용 0)', !aux2.includes('첫 입고'), '');
+  ck('입고 뒤에는 가산 없음', engine.auxRequest(S, t, '서사', null).cap === Math.max(400, engine.auxOutputBudget(S, t, '서사')) + 0, '');
   t.vars.store_on = false;
   const t2 = fresh(); t2.vars.store_on = false;
   ck('when 닫힘 — 입고 요청 없음', !engine.buildAuxPrompt(S, t2, '서사', null).includes('첫 입고'), '');

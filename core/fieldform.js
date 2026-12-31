@@ -6,12 +6,12 @@
 //   칸마다 data-field="절.칸"과 data-sce-validation-path를 단다 — 앞은 시험이, 뒤는 검증 보고의 [이동]이 쓴다.
 
 const { FIELDS } = require('./fields');
-const { readNum, readNums, readCalc } = require('./typed');
+const { unread, readNum, readNums, readCalc } = require('./typed');
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 const empty = (v) => v == null || v === '' || (Array.isArray(v) && !v.length) || (isObj(v) && !Object.keys(v).length);
 const split = (x) => [...new Set(String(x).split(/[,，\n]/).map((w) => w.trim()).filter(Boolean))];
-const WIDE = new Set(['area', 'html', 'css', 'tpls', 'dict', 'dictNames', 'words', 'members', 'effects', 'obj', 'rows', 'map', 'vars', 'actions', 'weekdays']);
+const WIDE = new Set(['json', 'area', 'html', 'css', 'tpls', 'dict', 'dictNames', 'words', 'members', 'effects', 'obj', 'rows', 'map', 'vars', 'actions', 'weekdays']);
 
 /** 값이 사는 자리 — root는 있는 객체, sub는 그 안의 절(없으면 처음 적을 때 만든다) */
 const root = (o) => ({ get: () => o, make: () => o, prune() {} });
@@ -109,11 +109,16 @@ function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, s
   const exOf = (c) => (typeof c.ex === 'string' ? `예: ${c.ex}` : c.def != null && typeof c.def !== 'boolean' && !Array.isArray(c.def) ? `기본: ${c.def}` : '');
 
   /** 줄 목록 하나 — list는 진짜 배열, attach는 빈 목록이 처음 생길 때 스키마에 붙이는 일 */
-  function rowsBox(sec, list, path, { attach = () => {}, detach = () => {}, label = '줄' } = {}) {
+  function rowsBox(sec, list, path, { attach = () => {}, detach = () => {}, label = '줄', shorthand } = {}) {
     const box = h('div', { class: 'sce-ff-rows' });
     list.forEach((x, i) => {
       const at = `${path}[${i}]`, move = (d) => { const j = i + d; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; forget(`${path}[`); opened.add(`${path}[${j}]`); rerender(); };
       const tools = [mini('▲ 위로', () => move(-1)), mini('▼ 아래로', () => move(1)), drop(() => { list.splice(i, 1); forget(`${path}[`); if (!list.length) detach(); rerender(); }, '이 줄 지우기')];
+      if (shorthand && typeof x === 'string') {
+        // 글 한 줄짜리 후보와 지도 분류는 손보기 전후 모두 줄임꼴로 남긴다.
+        box.appendChild(h('div', { class: 'sce-row' }, bindInput(x, value => { list[i] = value; rerender(); }, { cls: 'sce-w-m' }), ...tools));
+        return;
+      }
       box.appendChild(isObj(x) ? fold(at, `${i + 1}. ${titleOf(x)}`, x.when ? `조건: ${x.when}` : '', () => form(sec, root(x), at), tools)
         : h('div', { class: 'sce-row' }, h('span', { class: 'sce-hint' }, `${i + 1}번째 줄의 모양이 달라요 — JSON 관리자에서 고쳐 주세요.`), tools[2]));
     });
@@ -135,13 +140,29 @@ function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, s
     const o = cell.get(), v = o?.[c.k], set = (x) => put(cell, c.k, x), ph = exOf(c);
     const listOf = () => (Array.isArray(v) ? v : []);
     const own = (list) => ({ attach: () => { cell.make()[c.k] = list; }, detach: () => { const p = cell.get(); if (p) { delete p[c.k]; cell.prune(); } } });
+    if (c.kind === 'json' || c.checkpoints) {
+      // 분류별 시세처럼 형이 여럿이거나 다양한 효과를 섞는 목록은 원형을 보존한다.
+      const el = bindArea(v == null ? '' : JSON.stringify(v, null, 2), x => {
+        if (!x.trim()) return set(null);
+        let next;
+        try { next = JSON.parse(x); } catch { unread(x, 'JSON 형식을 확인해 주세요.'); }
+        if (c.checkpoints && !Array.isArray(next)) unread(x, '효과를 배열로 적어 주세요.');
+        set(next);
+      }, 'JSON · ' + (c.shape || '효과 배열'));
+      el.setAttribute('data-json', 'true');
+      return el;
+    }
     switch (c.kind) {
       case 'tpl': return bindLines(typeof v === 'string' || typeof v === 'number' ? String(v) : '', (x) => set(x.trim() ? x.replace(/[\r\n]+$/, '') : null), { cls: 'sce-w-l', ph });   // 화면에 나가는 글은 줄을 바꿀 수 있다 — 한 줄 칸에 담으면 줄이 사라졌다 (v1.59.0). 끝의 빈 줄은 엔터로 굳히던 버릇이라 뗀다
       case 'text': case 'icon': case 'asset': case 'expr':
         return bindInput(typeof v === 'string' || typeof v === 'number' ? String(v) : '', (x) => set(x.trim() ? (c.kind === 'expr' ? x.trim() : x) : null), { cls: c.kind === 'icon' ? 'sce-w-s' : 'sce-w-l', ph });
       case 'calc': return bindInput(v ?? '', (x) => set(readCalc(x)), { cls: 'sce-w-l', ph });
       case 'num': return bindInput(v ?? '', (x) => { const n = readNum(x); if (n === null) return set(null); const [lo, hi] = Array.isArray(c.of) ? c.of : [-Infinity, Infinity]; set(Math.max(lo, Math.min(hi, n))); }, { type: 'number', cls: 'sce-w-s', ph });
-      case 'bool': return bindCheck(c.def === true ? v !== false : v === true, (x) => set(c.def === true ? (x ? null : false) : x ? true : null), c.label);
+      case 'bool': {
+        if (c.inherit && sec === 'map.sheet') return bindSelect(v == null ? '' : String(v),
+          [['', '첫 장과 같게'], ['true', '켜기'], ['false', '끄기']], x => set(x === '' ? null : x === 'true'));
+        return bindCheck(c.def === true ? v !== false : v === true, (x) => set(c.def === true ? (x ? null : false) : x ? true : null), c.label);
+      }
       case 'pick': return bindSelect(v ?? (c.def ?? ''), [...(c.def == null ? [['', '(안 씀)']] : []), ...c.of, ...(v != null && !c.of.some(([x]) => x === v) ? [[v, `${v} (모르는 값)`]] : [])], (x) => set(x === '' || x === c.def ? null : x));
       case 'var': case 'action': case 'tab': case 'room': case 'weekday': {
         const list = optsFor(c, o);
@@ -178,7 +199,11 @@ function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, s
         mini('+ 사람', () => set([...list, '이름'])));
       }
       case 'effects': { const list = listOf(); return effectsBox(list, own(list)); }
-      case 'rows': { const list = listOf(); return rowsBox(c.of, list, path, { ...own(list), label: c.label }); }
+      case 'rows': {
+        if (c.single && isObj(v)) return form(c.of, sub(cell, c.k), path);
+        const list = listOf();
+        return rowsBox(c.of, list, path, { ...own(list), label: c.label, shorthand: c.shorthand });
+      }
       case 'map': {
         const m = isObj(v) ? v : {}, names = namesFor(sec, c.k, o), nameOf = (n) => (c.k === 'actionInfo' ? (S().actions || []).find((a) => a.id === n)?.label || n : n);
         return h('div', { class: 'sce-ff-rows' }, ...Object.entries(m).map(([n, x]) => fold(`${path}.${n}`, nameOf(n) + (names && !names.includes(n) ? ' (지금은 없는 이름)' : ''), titleOf({ text: x?.note || x?.title || x?.voice || '' }).replace('(빈 줄)', ''), () => form(c.of, { get: () => cell.get()?.[c.k]?.[n], make: () => { const p = cell.make(); if (!isObj(p[c.k])) p[c.k] = {}; if (!isObj(p[c.k][n])) p[c.k][n] = {}; return p[c.k][n]; }, prune() {} }, `${path}.${n}`),   // 칸을 다 비워도 이름은 남는다 — 지우기는 ✕로
@@ -205,14 +230,27 @@ function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, s
     let grid = null;
     for (const c of FIELDS[sec].f) {
       if (c.inner || c.short || (only && !only.includes(c.k)) || (skip && skip.includes(c.k)) || (c.only === 'apps' && !apps)) continue;
-      const at = `${path}.${c.k}`, el = control(sec, c, cell, at), self = c.kind === 'obj' || c.kind === 'bool';
+      const at = `${path}.${c.k}`, el = control(sec, c, cell, at), self = c.kind === 'obj' || (c.kind === 'bool' && !(c.inherit && sec === 'map.sheet'));
       const wrap = h(['obj', 'rows', 'map', 'dict', 'dictNames', 'words', 'members', 'effects', 'vars', 'actions', 'weekdays', 'bool', 'range'].includes(c.kind) ? 'div' : 'label',
         { class: `sce-board-field sce-ff-cell${WIDE.has(c.kind) ? ' is-wide' : ''}${self ? ' is-self' : ''}`, 'data-field': `${sec}.${c.k}`, 'data-sce-validation-path': at }, self ? null : h('span', {}, c.need ? `${c.label} *` : c.label), el, pathHint(c));
       if (WIDE.has(c.kind)) { grid = null; box.appendChild(wrap); } else { if (!grid) box.appendChild(grid = h('div', { class: 'sce-board-field-grid' })); grid.appendChild(wrap); }
     }
     return box;
   }
-  return { form, root, sub, fold, wordFold, open: (k) => opened.add(k) };
+  // 전용 편집기 밑에서 쓰는 전체 칸 목록. 꺼 둔 기능은 만들지 않고 펼칠 때만 그린다.
+  function catalog(tab) {
+    const s = S(), out = [];
+    for (const [sec, spec] of Object.entries(FIELDS)) {
+      if (spec.tab !== tab) continue;
+      const v = s[sec], path = '$.' + sec;
+      if (Array.isArray(v) ? !spec.shape || !v.length : !isObj(v) || spec.shape === 'rows') continue;
+      out.push(fold(path, spec.title + ' · 칸별 편집', sec, () => Array.isArray(v)
+        ? rowsBox(sec, v, path, { label: spec.title, detach: () => { delete s[sec]; } })
+        : form(sec, root(v), path)));
+    }
+    return out;
+  }
+  return { form, catalog, root, sub, fold, wordFold, open: (k) => opened.add(k) };
 }
 
 const FORM_CSS = `

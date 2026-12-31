@@ -157,8 +157,11 @@ function buildWeather({ people, int, Q1, SUN, crops }) {
     { when: 'snow_a > dow', text: `🌨️ {${dayName('snow_a')}}요일부터 폭설 — 택배가 며칠 쉰다. {lack_feed > 0 ? "사료 " + lack_feed + "포대가 모자란다" : "사료는 넉넉하다"}`, tab: 'mail', tone: 'warn' },
   ];
   const notices = [
-    { id: 'wx_rain', room: 'coop', when: `wx_soon == ${Q(RAIN)}`, key: 'wx_from', go: 'sky', title: '장마 예보', text: `{${WHEN}}부터 {(wx_to - wx_from + 1) / 7}주쯤 비가 잦겠습니다.\n{${hurts} ? "이불과 빨래를 미리 말리고 습기 막을 것을 챙겨 두세요." : "우산만 챙겨 두시면 됩니다."} 비 오는 날은 빗물을 받아 수도비가 안 나옵니다.` },
-    { id: 'wx_dry', room: 'coop', when: `wx_soon == ${Q(DRY)}`, key: 'wx_from', go: 'sky', title: '가뭄 예보', text: `{${WHEN}}부터 {(wx_to - wx_from + 1) / 7}주쯤 비 소식이 없습니다.\n{${hurts} ? "물값이 오르고 밭이 마릅니다. 창고에 식수를 남겨 두면 밭에 댈 수 있습니다." : "밭은 저희 저수지 물로 버틸 수 있습니다."} 식수는 평소보다 비싸게 사겠습니다.` },
+    // 장마와 가뭄은 wx_soon 한 칸을 같이 쓴다. 알림도 한 철에 한 통, 시작일이 바뀌면 다시 보낸다.
+    { id: 'wx_rain', room: 'coop', when: 'wx_soon != ""', key: 'wx_from', go: 'sky', title: '{wx_soon} 예보',
+      text: `{${WHEN}}부터 {(wx_to - wx_from + 1) / 7}주쯤 {wx_soon == ${Q(RAIN)} ? "비가 잦겠습니다." : "비 소식이 없습니다."}\n`
+        + `{wx_soon == ${Q(RAIN)} ? (${hurts} ? "이불과 빨래를 미리 말리고 습기 막을 것을 챙겨 두세요." : "우산만 챙겨 두시면 됩니다.") + " 비 오는 날은 빗물을 받아 수도비가 안 나옵니다."`
+        + ` : (${hurts} ? "물값이 오르고 밭이 마릅니다. 창고에 식수를 남겨 두면 밭에 댈 수 있습니다." : "밭은 저희 저수지 물로 버틸 수 있습니다.") + " 식수는 평소보다 비싸게 사겠습니다."}` },
     { id: 'wx_storm', room: 'coop', when: `${SUN} and wx_storm > 0`, key: 'week', go: 'sky', title: '{storm_day}요일 폭우', text: `바깥일과 나들이는 다른 날로 미루세요.{${hurts} ? " 창고 지붕과 배전반을 미리 단단히 해 두시면 피해가 없습니다." : ""}` },
     { id: 'wx_snow', room: 'coop', when: `${SUN} and snow_a > 0`, key: 'week', go: 'mail', title: '폭설 예보', text: `{${dayName('snow_a')}}요일부터 {${dayName('snow_z')}}요일까지 큰눈이 옵니다.\n배송은 {${dayName('snow_a')}}요일 아침까지만 나갑니다. 사료를 넉넉히 들여 두세요. 이번 주 연료는 비싸게 사겠습니다.` },
   ];

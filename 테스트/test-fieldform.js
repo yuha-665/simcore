@@ -16,7 +16,7 @@ global.requestAnimationFrame = (f) => f(); global.confirm = () => true;
 const all = (root, pred, out = []) => { for (const c of root.children || []) { if (pred(c)) out.push(c); all(c, pred, out); } return out; };
 const mount = (s, floor, ai) => { const c = document.createElement('div'); const ed = ED.createSchemaEditor(c, clone(s), { onChange: () => {}, floor, ai }); return { c, ed }; };
 const J2 = JSON.stringify;
-const LABEL = { party: '편성표', msgr: '메신저', calendar: '달력', status: '상태창', actions: '액션', vars: '변수', ai: 'AI 설정', time: '시간', rules: '규칙·이벤트', map: '지도', ach: '업적', papers: '결과창', bonds: '관계', gazette: '신문' };
+const LABEL = { shop:'상점', board:'보드', quest:'의뢰판', scenario:'시나리오', secrets:'비밀', fronts:'무대 뒤', sheets:'시트', party: '편성표', msgr: '메신저', calendar: '달력', status: '상태창', actions: '액션', vars: '변수', ai: 'AI 설정', time: '시간', rules: '규칙·이벤트', map: '지도', ach: '업적', papers: '결과창', bonds: '관계', gazette: '신문' };
 const go = (m, tab) => { if (tab === 'assets') return; const b = all(m.c, (e) => e.tagName === 'BUTTON' && e.className.includes('sce-tab') && e.textContent === LABEL[tab])[0]; if (!b) throw new Error('탭 없음 ' + tab); b.onclick({}); };
 /** 접힌 줄을 전부 편다 — 펴면 또 접힌 줄이 나오므로 더 없을 때까지 */
 const unfold = (m) => { const did = new Set(); for (let i = 0; i < 12; i++) { const d = all(m.c, (e) => e.tagName === 'DETAILS' && e.ontoggle && !did.has(e)); if (!d.length) break; for (const e of d) { did.add(e); e.open = true; e.ontoggle(); } } };
@@ -45,6 +45,7 @@ function fuzz(bot, tab, nth = 0) {   // nth — 편성표 탭에서 몇 번째 �
     try {
       if (el.tagName === 'BUTTON') { el.onclick({}); } else if (el.attrs?.type === 'checkbox') { if (el.disabled) continue; el.checked = !el.checked; }
       else if (el.tagName === 'SELECT') { const o = all(el, (x) => x.tagName === 'OPTION').map((x) => x.attrs.value ?? x.value).filter((x) => x !== el.value); if (!o.length) continue; el.value = o.find((x) => x !== '') ?? o[0]; }
+      else if (el.attrs?.['data-json']) el.value = J([{ set: 'coin', expr: '7' }]);
       else if (el.tagName !== 'BUTTON') el.value = el.attrs?.type === 'number' ? String((Number(el.value) || 0) + 1) : `${el.value || ''}7`;
       el.onchange?.();
     } catch (e) { thrown.push(`${tab}#${i} ${e.message}`); }
@@ -56,6 +57,13 @@ function fuzz(bot, tab, nth = 0) {   // nth — 편성표 탭에서 몇 번째 �
 const FIX = clone(BOTS.MAIN); FIX.vars.find((v) => v.id === 'spent').quiet = true; FIX.updater.allow.push({ id: 'place', values: { 마당: 'week > 1' } });
 FIX.party.tabs[2].slots[0].keep = false; FIX.party.tabs[2].slots[0].choices = { 정식: { note: '배부르다', when: 'week > 1', lock: '아직', group: '밖' } };
 let count = 0; for (const t of TABS) count += fuzz(FIX, t); for (const n of [2, 3]) count += fuzz(FIX, 'party', n); for (const t of ['party', 'msgr', 'calendar']) count += fuzz(BOTS.PLAIN, t);
+const catalog = require('./fixtures/catalog-full.js');
+ck('달력의 날짜와 요일을 함께 쓴 경우에도 열어 보기만 하면 둘 다 남는다', () => {
+  const m = view(catalog.many, 'calendar'), marks = m.ed.getSchema().calendar.marks;
+  return [J(marks) === J(catalog.many.calendar.marks), J(marks)];
+});
+for (const tab of new Set(Object.values(FIELDS).map(x => x.tab).filter(Boolean))) count += fuzz(catalog.many, tab);
+for (const tab of ['shop', 'status']) count += fuzz(catalog.single, tab);
 count += fuzz(BOTS.LIVE, 'assets');   // 후원을 표에서 뽑는 방송 (v1.62.0)
 count += fuzz(BOTS.FEAT, 'ach');   // 업적 (v1.63.0)
 count += fuzz(BOTS.FEAT, 'papers');   // 결과 종이 (v1.64.0)
@@ -71,6 +79,16 @@ ck('② 건드리는 동안 던진 곳이 없다', () => [!thrown.length, thrown
 // ③ 비우기
 const cellOf = (m, f, n = 0) => all(m.c, (e) => e.attrs?.['data-field'] === f)[n], inputOf = (el) => all(el, (x) => ['INPUT', 'SELECT', 'TEXTAREA'].includes(x.tagName))[0];
 const type = (m, f, v, n) => { const el = inputOf(cellOf(m, f, n)); if (el.attrs?.type === 'checkbox') el.checked = v; else el.value = v; el.onchange(); };
+ck('③ 환전을 한 객체로 편집해도 배열로 바뀌지 않고, 시세 JSON을 잘못 쓰면 전 값을 지킨다', () => {
+  const m = view(catalog.single, 'shop');
+  type(m, 'shop.exchange.rate', '42');
+  // 간이 DOM은 parentNode만 채운다. 실제 브라우저처럼 경고를 붙일 부모를 연결한다.
+  const price = inputOf(cellOf(m, 'shop.priceMul'));
+  price.parentElement = price.parentNode;
+  type(m, 'shop.priceMul', '{');
+  const shop = m.ed.getSchema().shop;
+  return [price.attrs['aria-invalid'] === 'true' && shop.exchange.rate === 42 && shop.exchange.var === 'coin' && J(shop.priceMul) === J(catalog.single.shop.priceMul), J(shop)];
+});
 ck('③ 비우면 칸째 빠지고, 다 비운 절은 절째 빠진다', () => {
   const s = clone(BOTS.MAIN); s.party.home = { right: '{gold}원' }; s.vn.bg = { fallback: { time: ['day'] }, placeVar: 'place' }; let m = view(s, 'party'); type(m, 'party.home.right', '');
   const a = 'home' in m.ed.getSchema().party; m = view(s, 'assets'); type(m, 'vn.fallback.time', ''); const b = J(m.ed.getSchema().vn.bg);

@@ -611,6 +611,32 @@ if (SHOW_SRC && FULL_SRC) {
     eq('중간 인용이 없으면 단일 이동으로 표시', bgsOf(await w.draw('하역을 마쳤다.\n\n숙소로 돌아가 쉬었다.\n\n잘 시간이다.', 5)), [d, q]);
     eq('역순 인용은 엉뚱한 곳을 열지 않는다', bgsOf(await w.draw('숙소로 돌아가 쉬었다.\n\n부엌으로 가 아침을 먹었다.', 5)), [d, q]);
   });
+  later('⑥ 나들이 뒤 하루 마감의 첫 장면', async () => {
+    const w = rig(), E = SC.require('engine');
+    const place = '언덕 전망대';
+    w.schema.vars[0].enum.push(place);
+    w.schema.map.places.push({ name: place, x: 70, y: 20 });
+    w.schema.vn.bg.places[place] = 'overlook';
+    const hill = 'bg.overlook.day.rain', home = 'bg.quarters.day.clear', dock = 'bg.dock.day.clear';
+    w.names.push(hill);
+    w.store['pre:4'] = w.state({ loc: place, weather: '비' });
+    const sent = w.store['send:4'] = w.state({ loc: '숙소' });
+    const moves = [{ place: '부두', anchor: '부두에 차를 세웠다' }, { place: '숙소', anchor: '숙소로 돌아왔다' }];
+    w.session.current = E.outputPhase(w.schema, sent, {}, {}, { rng: () => 0.5, sceneMoves: moves }).state;
+    const draw = async (lead) => bgsOf(await w.draw(lead + '\n\n부두에 차를 세웠다.\n\n숙소로 돌아왔다.', 5));
+    const away = [hill, dock, home], here = [home, dock, home];
+    eq('하루 마감 전 언덕의 하늘로 시작해 첫 도착부터 기존 동선', await draw('난간 너머 언덕 아래 마을이 보였다.'), away);
+    eq('전망대라는 뒷말만 있어도 직전 장소에서 출발', await draw('“이제 갈까?”\n\n전망대에서 내려왔다.'), away);
+    eq('제 이름으로 시작해도 종전과 같다', await draw('언덕 전망대에 바람이 불었다.'), away);
+    eq('멀리 보이는 곳이나 갈 곳은 출발지가 아니다', await draw('언덕이 보였다. 전망대로 가 볼까 생각했다.'), here);
+    eq('대사 속 줄임말만으로 장소를 되돌리지 않는다', await draw('“언덕 아래 마을을 봤어?”'), here);
+    eq('다른 단어에 든 이름은 무시', await draw('모래언덕 아래에 발자국이 남았다.'), here);
+    eq('이미 숙소에 있는 도입은 유지', await draw('숙소에서 언덕 아래 경치를 떠올렸다.'), here);
+    eq('뒤늦은 언급만으로 첫 장면을 되돌리지 않는다', await draw('식탁에 앉았다.\n\n전망대에서 찍은 사진을 봤다.'), here);
+    w.schema.vn.bg.places['언덕 공원'] = 'park';
+    eq('두 곳이 공유하는 이름은 추측하지 않는다', await draw('언덕 아래로 내려갔다.'), here);
+    eq('첫 배경을 고를 때 전송과 정산 장소를 바꾸지 않는다', [sent.vars.loc, w.session.current.vars.loc], ['숙소', '숙소']);
+  });
   later('⑥ 마지막 메시지', async () => {
     const w = rig(); w.store['send:4'] = w.state();
     const h = await w.draw(T2('smile') + '\n\n안녕.', 5);

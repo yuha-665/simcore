@@ -96,7 +96,10 @@ function buildGames({ people, int, Q1, SUN, folk, sale, byLevel, byRoll, faces =
   ];
   const players = '{game_a}{game_b != "" ? " · " + game_b : ""}', today = 'game_day == elapsed and game_item != ""';
   // 얼굴 그림 — 웃는 그림의 눈 자리를 그대로 쓴다(인연과 같은 셈). 같은 번호의 그림이 없는 표정은 그 표정의 첫 그림(번호가 01 꼴이거나 없는 것도 있다)
-  const faceOf = (p) => { const e = p.eyes ? Object.entries(p.eyes).at(-1) : null; if (!e) return {}; const pic = (emo) => { const b = `${p.key}.${p.outfit}.${emo}`, all = faces ? [...faces].filter((a) => a === b || a.startsWith(b + '.')) : []; return all.find((a) => Number(a.slice(b.length + 1)) === Number(e[0])) || all[0] || `${b}.${e[0]}`; }; return { faces: Object.fromEntries(Object.entries(FACES).map(([k, emo]) => [k, pic(emo)])), x: e[1][0], y: e[1][1] }; };
+  // 눈 자리가 적힌 번호 가운데, 평온 말고 모든 표정에 그 번호의 그림이 있는 마지막 것을 쓴다 — 공개 카드의 라이트판은 표정을 두 장까지만 담아서,
+  // 3번을 부르면 표정 다섯이 그림 대신 이모지로 나온다(make-bundle17이 두 카드에 다 있는 이름만 faces로 넘긴다). 그런 번호가 없으면 전처럼 마지막 번호
+  const faceOf = (p) => { const eyes = p.eyes ? Object.entries(p.eyes) : [], held = (emo, no) => { const b = `${p.key}.${p.outfit}.${emo}.`; return !!faces && [...faces].some((a) => a.startsWith(b) && Number(a.slice(b.length)) === Number(no)); };
+    const e = [...eyes].reverse().find(([no]) => Object.entries(FACES).every(([k, emo]) => k === 'calm' || held(emo, no))) || eyes.at(-1); if (!e) return {}; const pic = (emo) => { const b = `${p.key}.${p.outfit}.${emo}`, all = faces ? [...faces].filter((a) => a === b || a.startsWith(b + '.')) : []; return all.find((a) => Number(a.slice(b.length + 1)) === Number(e[0])) || all[0] || `${b}.${e[0]}`; }; return { faces: Object.fromEntries(Object.entries(FACES).map(([k, emo]) => [k, pic(emo)])), x: e[1][0], y: e[1][1] }; };
   const arcade = {
     on: true, label: '휴게실', when: today, key: 'elapsed', item: '{game_item}', seats: ['{game_a}', '{game_b}'], invite: 'game_invite', me: '매니저', stand: G.play.stand, table: G.play.table, result: 'game_result',
     closed: `{game_list == "" ? "오락용품이 아직 없어요 — [상점]에서 들이면 쉬는 날에 식구들이 꺼내 놀아요" : (game_day == elapsed ? "오늘은 다들 놀이판을 안 꺼냈어요" : ((${SUN}) or holiday ? "아직 아무도 놀이판을 안 꺼냈어요" : "식구들이 노는 날에 열려요 — 일요일과 쉬는 공휴일"))}`,

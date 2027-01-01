@@ -170,8 +170,9 @@ const byRoll = (list, x) => list.slice(0, -1).reduceRight((rest, v, i) => `(${x}
 /**
  * @param people 인물표에서 그림이 있는 사람만 (첫 사람은 start)
  * @param pics { [key]: { face: [값…], scene: [값…] } } — 번호와 앞 두 칸(인물·의상)을 뗀 값
+ * @param more { faces: Set } — 놀이판이 번호로 부를 수 있는 얼굴 그림 이름(안 주면 에셋-이름.json 전부). 공개용 17인판이 두 카드에 다 있는 것만 넘긴다
  */
-function buildSchema(people, pics) {
+function buildSchema(people, pics, more = {}) {
   const lead = people.find((p) => p.start) || people[0], cands = people;   // 첫 사람은 첫 화면에서 고른다(start_who) — lead는 처음 골라져 있는 사람일 뿐이고, 안 고른 사람은 누구든 배양할 수 있다
   const S = { simcore: '0.1', meta: { name: '바이오로이드 타이쿤' }, vars: [] };
 
@@ -228,7 +229,7 @@ function buildSchema(people, pics) {
   const YEAR = buildYearbook({ people, int, Q1, jobs: JOBS, goods: GOODS, aired: LIVE.aired });   // 📇 사람마다의 한 해 기록 — yearbook.js
   const YE = buildYearend({ people, int, Q1, goods: GOODS, icons: GOOD_ICON });   // 🎊 송년회 — yearend.js
   const BIRTH = buildBirth({ people, int, Q1 });   // 🎂 생일과 100일의 저녁 — birth.js
-  const GAMES = buildGames({ people, int, Q1, SUN, folk: FOLK, sale: VISIT.sale, byLevel, byRoll });
+  const GAMES = buildGames({ people, int, Q1, SUN, folk: FOLK, sale: VISIT.sale, byLevel, byRoll, ...(more.faces ? { faces: more.faces } : {}) });
   const SHOP = buildShop({ cake: BIRTH.shelf, more: [VOW.shelf, UNLOCK.shelf, ...GAMES.shelf], gear: [UNLOCK.item, ...GAMES.items], sale: VISIT.sale, tie: BOND.gift, people, lead, int, enm, Q1, SUN, hot: `temp >= ${BAND.더움.lo}`, cold: `temp < ${BAND.선선함.lo}` });   // 🛒 통신판매 — shop.js
   const WX = buildWeather({ people, int, Q1, SUN, crops: Object.values(CROPS) });   // 🌧️ 예보와 철 넷 — weather.js
   const CRAFT = buildCraft({ int, enm, Q1, SUN, goods: GOODS, promoPlus, promoSay });   // 🧀 가공실 — craft.js

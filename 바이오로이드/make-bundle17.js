@@ -12,7 +12,12 @@ const all = require('./people'), people = all.filter((p) => old.schedule.crew.so
 if (people.length !== old.schedule.crew.length) throw new Error(`지난 번들의 사람 ${old.schedule.crew.length}명 가운데 ${people.length}명만 소스에 있다`);
 // 그림 이름은 지난 공개본의 것 — 이미 나간 카드에 들어 있는 그림만 부른다
 const pics = (p, kind) => old.assets.packs.find((k) => k.id === `${p.key}_${kind}`).slots[2].values;
-const S = require('./schema').buildSchema(people, Object.fromEntries(people.map((p) => [p.key, { face: pics(p, 'face'), scene: pics(p, 'scene') }])));
+// 놀이판이 번호로 부르는 얼굴도 이미 나간 카드 둘(일반판 · 라이트판)에 다 있는 것만 — 라이트판은 표정을 두 장(1 · 2)까지만 담았고,
+// 지난 공개본이 번호로 부르던 그림(인연의 웃는 얼굴)만 더 남겼다(배포 폴더 모바일-라이트의 조립 안내). 올리기 전에 진짜 카드의 그림 이름과 한 번 대 본다
+const faces = new Set(Object.values(require('./에셋-이름.json').people).flatMap((p) => p.face).filter((a) => { const n = a.match(/\.(\d+)$/); return !n || Number(n[1]) <= 2 || entry.content.includes(`"${a}"`); }));
+const S = require('./schema').buildSchema(people, Object.fromEntries(people.map((p) => [p.key, { face: pics(p, 'face'), scene: pics(p, 'scene') }])), { faces });
+const stray = (S.arcade?.people || []).flatMap((w) => Object.values(w.faces || {})).filter((a) => !faces.has(a));
+if (stray.length) throw new Error(`놀이판이 공개 카드에 없는 얼굴 그림을 부른다: ${[...new Set(stray)].slice(0, 5).join(', ')}`);
 S.checks = old.checks; S.setup = old.setup;   // 카드가 내보낸 스키마에만 있는 빈 칸 — 없으면 차례가 달라진다
 const text = JSON.stringify(S), gone = all.filter((p) => !people.includes(p) && (text.includes(p.name) || new RegExp(`\\b${p.key}`, 'i').test(text)));
 if (gone.length) throw new Error(`안 실은 사람이 남았다: ${gone.map((p) => p.name).join(', ')}`);

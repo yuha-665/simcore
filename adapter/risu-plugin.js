@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.76.2
-//@display-name SimCore (시뮬 엔진) v1.76.2 🎬 하루 마감 후 첫 배경 수정
+//@version 1.76.3
+//@display-name SimCore (시뮬 엔진) v1.76.3 🎬 하루 마감 뒤의 배경과 시간
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -3820,7 +3820,7 @@
     if (!parsed) { console.log('[simcore] 지연 응답 JSON 파싱 실패:', text.slice(0, 150)); return null; }
     if (parsed.truncated) console.log('[simcore] 지연 응답 잘림 — 완성된 항목만 반영');
     const amended = engine.applyChangesToState(schema, session.current, parsed.changes, parsed.reasons, seenText, parsed.suggest, parsed.conflicts, parsed.detected,
-      { sceneMoves: parsed.sceneMoves, clock: parsed.clock, dayPassed: parsed.dayPassed, moveAt: parsed.moveAt }); // 지연 경로도 시각 보고 프롬프트로 물었다 — 안 넘기면 시간이 멈춘다 (v1.19.0)
+      { sceneMoves: parsed.sceneMoves, clock: parsed.clock, dayPassed: parsed.dayPassed, moveAt: parsed.moveAt, sceneStart: parsed.sceneStart }); // 지연 경로도 시각 보고 프롬프트로 물었다 — 안 넘기면 시간이 멈춘다 (v1.19.0)
     session.current = amended.state;
     // 보드 델타 (v0.95) — 지연 경로에서도 적용. 표류 rng는 비시드(소급이라 리롤 정합 무관)
     if (parsed.board && boardMod.boardConfig(schema)) {
@@ -4125,7 +4125,7 @@
             const sess = await landOn(t, outIndex);
             if (!sess) { console.log('[simcore] 지연 결과 폐기 — 다음 턴이 진행됨 (out', outIndex, '/ 지금', lastOutIndex + ')'); lastAux.status = `${lastAux.status || ''} · 지연 결과가 늦게 와서 버림`; return; }
             await applyLate(text, { t, sess, outIndex, seenText });
-            if (sess.current.meta.vnMove?.moves && viewing(t) && lastOutIndex === outIndex && !turnBusy) {
+            if ((sess.current.meta.vnMove?.moves || sess.current.meta.vnMove?.start) && viewing(t) && lastOutIndex === outIndex && !turnBusy) {
               await redrawMessage(t.chaIdx, t.chatIdx, outIndex);
             }
           }, '델타', () => blockedMiss(t, outIndex));
@@ -4351,10 +4351,8 @@
         startWords: from && from.words, startPlace: from && from.place, endWords: end.words, endPlace: end.place, startSky: from && from.sky, endSky: end.sky, startTune: from && from.tune, endTune: end.tune, wasHot: !!mem.hot.get(Math.max(-1, ...[...mem.hot.keys()].filter((k) => k < n))),
         cueScenes: (specs) => { let s = st; return specs.map((x) => vnScene(sch, cfg, s = vnMod.cueState(sch, cfg, s, x))); },   // 무대 지시 (v1.38.0) — 앞 지시에 이어 쌓는다
         sceneMoves: n <= last ? snap?.meta?.vnMove?.moves : null,
-        placeScene: (place) => {
-          const baseState = start || st;
-          return vnScene(sch, cfg, { ...baseState, vars: { ...baseState.vars, [vnMod.placeVarOf(sch)]: place } });
-        },
+        placeScene: (place, at = null) => (at != null && left ? vnScene(schemaForState(left), cfg, vnMod.stateAt(schemaForState(left), left, place, at)) : vnScene(sch, cfg, vnMod.stateAt(sch, start || st, place))),   // at = 단추를 누르기 전 날의 시계 (v1.76.3)
+        sceneStart: n <= last ? snap?.meta?.vnMove?.start ?? null : null, ...vnMod.leftClock(left, start),
         moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
         prevChars: prev >= 0 ? mem.chars.get(prev) : [], left: left && start && snap ? vnScene(schemaForState(left), cfg, left) : null,   // 단추로 떠난 턴은 답을 쓰기 전에 장소가 바뀌어 있다 — 글이 떠나는 장면부터 시작하면 배경이 앞서간다 (v1.69.0)
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,

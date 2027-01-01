@@ -26,6 +26,7 @@ const VN_DEFAULTS = Object.freeze({
 const VN_MOODS = ['pop', 'shake', 'close', 'sink'];   // 표정 효과 — 톡 튀기 · 흔들기 · 다가오기 · 가라앉기 (v1.39.0)
 const VN_POWER = [0.3, 2];                 // 움직임 세기 (vn.fx.power)
 const VN_RANGES = { stagePct: [25, 85], sideW: [18, 50], statusPct: [0, 60], buttonsPct: [0, 30], figPct: [60, 150] };
+const VN_MAX_MOVES = 12;                  // 한 글의 동선 — 하루를 넘긴 글은 저녁부터 이튿날 아침까지 여덟 곳을 다 채우곤 했다 (v1.76.3)
 const STEP_RE = /\{(place|time|weather)\}/g;
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
@@ -255,6 +256,66 @@ function stateScene(schema, cfg, state, { makeLookup, mapView }) {
   return { place, words: bgWords(cfg, { placeName: place, lookup, weatherValue: read(cfg.bg.weatherVar) }), ...(cfg.fx ? { sky: skyFx(cfg, place, lookup) } : {}), ...(cfg.bgm ? { tune: bgmMod.tuneOf(cfg.bgm, lookup) } : {}) };
 }
 
+// ── 단추가 먼저 옮긴 턴 (v1.76.3) ── [하루 마감] 같은 단추는 답을 쓰기 전에 장소와 시계를 옮긴다. 글은 대개 옮기기 전의 장면에서 시작하니,
+// 전송 단계가 그 앞을 적어 두고(meta.vnFrom) 보조에게 시작 장소를 묻는다. 하루를 넘긴 글은 이튿날 아침이 오기 전까지 전날의 시간과 날씨로 그린다.
+const DAWN = 300, NIGHT = 22 * 60;   // 하루가 바뀌는 때(새벽 5시) · 잠드는 때(밤 10시)
+const dayOf = (e) => Math.floor((e - DAWN) / MIN_PER_DAY) * MIN_PER_DAY + DAWN;
+/** 새벽을 지나며 세 시간 넘게 건너뛰었나 — 자정을 몇 분 넘긴 대화나 낮에 몇 시간 일한 것은 아니다 */
+const sleptOver = (a, b) => typeof a === 'number' && typeof b === 'number' && b - a >= 180 && dayOf(b) > dayOf(a);
+/** 전송 전 → 후 — 장소가 바뀌었거나 하루를 넘겼으면 { place, slept?: 그때 시계 }, 아니면 null */
+function leftBehind(schema, before, after, makeLookup) {
+  const pv = vnConfig(schema) && placeVarOf(schema);
+  if (!pv || after.meta?.ffRan?.days > 0) return null;   // ⏩ 빨리 가기는 도착한 날부터 쓴다
+  const at = (s) => { try { return String(makeLookup(schema, s.vars)(pv) ?? ''); } catch { return ''; } }, place = at(before), slept = sleptOver(before.vars[EPOCH_KEY], after.vars[EPOCH_KEY]);
+  return place && (slept || place !== at(after)) ? { place, ...(slept ? { slept: before.vars[EPOCH_KEY] } : {}) } : null;
+}
+/** 그릴 때 쓰는 같은 것 → { leftAt: 누르기 전 시계, slept: 하루를 넘겼으면 그 시계, skipped: ⏩로 건너뛰었나 } */
+function leftClock(left, sent) {
+  const at = left?.vars[EPOCH_KEY] ?? null, skipped = sent?.meta?.ffRan?.days > 0;
+  return { leftAt: at, skipped, slept: !skipped && sleptOver(at, sent?.vars[EPOCH_KEY]) ? at : null };
+}
+/** 장소와 시계만 바꾼 사본 — 이름을 무대 지시로 풀지 않는다 */
+const stateAt = (schema, state, place, epoch = null) => ({ ...state, vars: { ...state.vars, [placeVarOf(schema)]: place, ...(epoch != null ? { [EPOCH_KEY]: epoch } : {}) } });
+
+/** 동선 줄마다 전날의 시계 { at } — 시각이 아침으로 되돌아간 줄부터 { over }, 시각이 없으면 {} */
+function eveTimes(rows, left) {
+  let t = left, over = false;
+  return rows.map((r) => {
+    if (over) return { over };
+    if (!r?.time) return {};
+    const [h, m] = r.time.split(':').map(Number), at = dayOf(left) + ((h * 60 + m - DAWN + MIN_PER_DAY) % MIN_PER_DAY);
+    if (at >= t - 30) return { at: (t = Math.max(t, at)) };
+    return (over = h < 12) ? { over } : {};
+  });
+}
+
+const DATE_RE = /^[\s#*_>~\[(《【-]*(?:이튿날|다음\s?날|날이\s?(?:밝|새)|(?:\d{1,4}년\s*)?\d{1,2}월\s*\d{1,2}일[^.!?\n]{0,12}(?:아침|새벽|오전)|(?:the\s+)?next\s+(?:day|morning))/i;
+const WAKE_RE = /이튿날|다음\s?날|(?<!내일\s?|다음\s?날\s?)(?:아침|새벽)|동이\s?트|날이\s?(?:밝|새)|눈을\s?(?:떴|뜨)|잠에서\s?깨|morning|woke/i;
+/**
+ * 하루를 넘긴 글에서 이튿날이 시작되는 줄의 자리 — 글이 처음부터 이튿날이면 -1, 모르면 null.
+ * 구분선 바로 뒤의 글이 아침을 말하거나, 문단이 날짜와 아침으로 시작하면 거기다. 둘 다 없으면 동선의 시각이 되돌아가는 사이의 구분선.
+ */
+function dawnLine(text, lines, left) {
+  if (/⟦(?:무대|stage)[ \t]*[:：]/i.test(text)) return null;   // 직접 쓴 무대 지시가 우선이다
+  let pos = 0, fence = null, told = false, turn = null, near = 0, opens = false, strong = null, weak = null;   // opens = 첫 줄이 날짜와 아침이다 — 뒤에 또 나오면 첫 줄은 전날의 날짜였다
+  const turns = [];
+  for (const line of text.split('\n')) {
+    const from = pos, f = FENCE_RE.exec(line);
+    pos += line.length + 1;
+    if (fence || f) { if (!fence) fence = f[1]; else if (f && f[1][0] === fence[0] && f[1].length >= fence.length && line.trim() === f[1]) fence = null; continue; }
+    if (TURN_RE.test(line)) { if (told) { turn = from; near = 3; turns.push(from); } continue; }
+    const said = narration(line).trim();
+    if (!/[가-힣A-Za-z]/.test(line.replace(/<[^<>]*>/g, ''))) continue;
+    if (strong == null && DATE_RE.test(said)) { if (told) strong = near ? turn : from; else opens = true; }
+    else if (weak == null && near && WAKE_RE.test(said.slice(0, 80))) weak = turn;
+    told = true;
+    if (near) near--;
+  }
+  if (strong != null || opens || weak != null) return strong ?? (opens ? -1 : weak);
+  const at = [...(lines || [])].sort((a, b) => a[0] - b[0]), k = eveTimes(at.map((x) => x[1]), left).findIndex((x) => x.over);
+  return k < 0 ? null : turns.filter((x) => x < at[k][0] && (!k || x > at[k - 1][0])).pop() ?? null;
+}
+
 // ── 무대 지시 (v1.38.0) ── 글에 적은 한 줄 `⟦무대: 호수 공원 | 눈 | 22시⟧`부터 무대가 그 장면이 된다. **화면에만 듣는다** — 상태는 안 바꾸고,
 // 모델에게 보낼 때는 뺀다(dropCues). 배경 · 날씨를 진행 없이 구경할 때, 정해 둔 장면을 쓸 때. 모델에게 가르치지 않는다 — 장소는 상태가 정한다.
 const CUE_RE = /^[ \t]*⟦(?:무대|stage)[ \t]*[:：][ \t]*([^⟦⟧\n]*[^⟦⟧\s])[ \t]*⟧[ \t]*$/i;
@@ -473,7 +534,7 @@ function balanceHtml(text) {
 // 저장된 인용은 차례대로 한 번씩만 쓴다. 한 줄에 도착지가 여럿이면 그릴 글에서만 줄을 나눈다.
 // 그림 · 퇴장 · 클릭 읽기가 모두 이 글의 같은 위치를 쓴다. 직접 넣은 무대 지시가 우선이다.
 function moveLines(text, moves) {
-  if (!Array.isArray(moves) || !moves.length || moves.length > 8 || /⟦(?:무대|stage)[ \t]*[:：]/i.test(text)) return null;
+  if (!Array.isArray(moves) || !moves.length || moves.length > VN_MAX_MOVES || /⟦(?:무대|stage)[ \t]*[:：]/i.test(text)) return null;
   const lines = new Map(), parts = [];
   let cursor = 0, last = 0;
   for (const row of moves) {
@@ -502,7 +563,7 @@ function moveLines(text, moves) {
         last = cut;
       }
     }
-    lines.set(cut + parts.length, row.place);
+    lines.set(cut + parts.length, row);
     cursor = re.lastIndex;
   }
   return { lines, text: parts.length ? [...parts, text.slice(last)].join('\n') : text };
@@ -552,9 +613,12 @@ function exitsOf(text, hits, moveEnd, names, { here = [], live = false, max = 2,
  *     동작과 소리는 그 대사에 닿았을 때. 층 하나로 두면 스크롤이 대사에 닿아도 '그림이 바뀐 순간'이 없어 조용히 지나간다.
  *   · 장면이 바뀌는 줄(구분선)에서 내려갈 사람이 있으면 사람만 내려가는 컷({kind:'leave'}, v1.69.0) — 바로 뒤가 그림이면 그 그림과 한 장면. 컷의 out = 그때 내려가는 사람들.
  *   · 실물에 못 맞춘 그림과 상한을 넘은 그림은 컷이 아니다 — 글 속 그림으로 남는다(무대에도 글에도 없는 그림이 안 생기게).
+ *   · slept = 하루를 넘긴 턴의, 단추를 누르기 전 시계 (v1.76.3). 이튿날이 시작되는 자리의 컷에 dawn이 붙는다. 돌려주는 dawn이 -1이면 글이 처음부터 이튿날이다.
  */
-function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = null, sceneMoves = null }) {
+function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = null, sceneMoves = null, slept = null }) {
   const route = moveLines(source, sceneMoves), text = route?.text ?? source, moves = route?.lines;
+  const dawn = slept == null ? null : dawnLine(text, moves, slept), splits = dawn != null && dawn >= 0;
+  if (splits && exits) exits = { ...exits, to: null };   // 배경은 아침이 오는 자리에서 바뀐다
   const byStart = new Map();
   for (const { re, keys, pack } of tagPatterns(packs)) {
     for (const m of text.matchAll(re)) {
@@ -572,7 +636,7 @@ function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = nul
     if (cut && cut.name != null) hits.push({ ...h, cut });
   }
   const at = moves ? -1 : findAnchor(text, anchor);
-  if (!moves && !hits.length && at < 0 && !/⟦(?:무대|stage)/i.test(text) && !exits?.here?.length) return { text, cuts: [] };
+  if (!moves && !hits.length && at < 0 && !splits && !/⟦(?:무대|stage)/i.test(text) && !exits?.here?.length) return { text, cuts: [], ...(slept != null ? { dawn } : {}) };
   let moveEnd = -1;
   if (at >= 0) {
     const gap = /\n[ \t]*\n/.exec(text.slice(at));
@@ -603,7 +667,7 @@ function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = nul
     const f = FENCE_RE.exec(line);
     const arrived = moves?.has(from);
     if (arrived && (fence || f || depth || SOLID_RE.test(line) || cuts.length >= VN_MAX_CUTS - 2)) {
-      return extractCuts(source, packs, { anchor, assetSet, names, wake, exits });
+      return extractCuts(source, packs, { anchor, assetSet, names, wake, exits, slept });
     }
     if (fence || f) {
       flushCue(); flushTurn();
@@ -612,12 +676,16 @@ function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = nul
       else if (f && f[1][0] === fence[0] && f[1].length >= fence.length && line.trim() === f[1]) fence = null;
       if (fence) continue;
     } else {
+      const room = depth === 0 && cuts.length < VN_MAX_CUTS - 2, divider = TURN_RE.test(line);
       if (arrived) {
+        const woke = dawn === from || (turn?.dawn && !turn.out);
+        if (turn && !turn.out && !turn.swap) turn = null;   // 아침의 첫 줄이 곧 도착이면 한 장면이다
         flushTurn();
-        cue = { atPlace: moves.get(from), out: plan?.turns.get(from) };
-      }
+        const row = moves.get(from);
+        cue = { atPlace: row.place, row, ...(woke ? { dawn: true } : {}), out: plan?.turns.get(from) };
+      } else if (dawn === from && !divider && room && !SOLID_RE.test(line)) turn = { ...turn, dawn: true };
       if (cue != null && !line.trim()) continue;
-      const said = depth === 0 && cuts.length < VN_MAX_CUTS - 2 ? CUE_RE.exec(line)?.[1] : null;
+      const said = room ? CUE_RE.exec(line)?.[1] : null;
       if (said) { flushCue(); flushTurn(); cue = cueOf(said, from); continue; }   // 무대 지시 — 다음 줄이 그림이면 그 그림과 한 장면
       const mine = hits.filter((h) => h.start >= from && h.end <= to);
       const boxed = depth > 0 || SOLID_RE.test(line);
@@ -627,7 +695,8 @@ function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = nul
       if (turn && line.trim()) {
         if (mine.length && !boxed && !text.slice(from, mine[0].start).trim()) { lead(); mine[0].cut = joined(mine[0].cut, turn); turn = null; } else flushTurn();
       }
-      if (!arrived && depth === 0 && plan && cuts.length < VN_MAX_CUTS - 2 && (plan.turns.has(from) || plan.swap === from)) turn = { ...(plan.turns.has(from) ? { out: plan.turns.get(from) } : {}), ...(plan.swap === from ? { swap: true } : {}) };
+      const gone = plan?.turns.get(from), flip = plan?.swap === from, woke = divider && dawn === from;
+      if (!arrived && depth === 0 && cuts.length < VN_MAX_CUTS - 2 && (gone || flip || woke)) turn = { ...(gone ? { out: gone } : {}), ...(flip ? { swap: true } : {}), ...(woke ? { dawn: true } : {}) };
       for (const m of line.matchAll(BOX_RE)) depth = Math.max(0, depth + (m[1] ? -1 : 1));
       if (!mine.length) push(line);
       else {
@@ -669,8 +738,8 @@ function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = nul
     }
   }
   flushCue();
-  if (moves && cuts.length > VN_MAX_CUTS) return extractCuts(source, packs, { anchor, assetSet, names, wake, exits });
-  return { text: out.join('\n'), cuts };
+  if (moves && cuts.length > VN_MAX_CUTS) return extractCuts(source, packs, { anchor, assetSet, names, wake, exits, slept });
+  return { text: out.join('\n'), cuts, ...(slept != null ? { dawn } : {}) };
 }
 
 // ── 무대 모델 ────────────────────────────────────────────────
@@ -1317,21 +1386,19 @@ function smileOf(packs, name, shown, fx, have, picks, n = 0) {
   return null;
 }
 
-/** 단추가 먼저 옮긴 턴. 줄여 쓴 지명은 첫 서술에서 직전 장소를 지목할 때만 출발지로 인정한다. */
-function opensAtDeparture(intro, previous, current, places) {
-  if (!intro || intro.includes(current)) return false;
-  if (intro.includes(previous)) return true;
-  const words = previous.split(/\s+/), names = Object.keys(places);
-  if (words.length < 2 || !names.includes(previous)) return false;
-  // ‘언덕 아래’ · ‘전망대에서’처럼 위치를 나타내는 말만. ‘언덕이 보였다’ · ‘전망대로 가자’는 제외한다.
-  const first = intro.split('\n').find((line) => /[가-힣]/.test(line));
-  if (!first) return false;
-  for (const word of words) {
-    if (!/^[가-힣]{2,}$/.test(word) || names.some((name) => name !== previous && name.includes(word))) continue;
-    const at = new RegExp('(?:^|[^가-힣\\w])' + word + '(?:에(?:서)?|[ \\t]+(?:위|아래|밑|앞|뒤|옆|안|밖)(?:에(?:서)?|으로|로)?)(?=$|[^가-힣\\w])');
-    if (at.test(first)) return true;
-  }
-  return false;
+/** 서술에서 그 장소를 가리키는 첫 자리 — 이름이나, 다른 장소와 겹치지 않는 그 이름의 낱말(‘언덕 전망대’의 전망대). 갈 곳으로 부른 것(숙소로 · 숙소까지)은 빼고, 없으면 -1 */
+function pointsAt(said, name, places) {
+  const words = [name, ...name.split(/\s+/).filter((w) => w !== name && w.length > 1 && !places.some((p) => p !== name && p.includes(w)))];
+  const hits = words.map((w) => said.search(new RegExp('(?<![가-힣\\w])' + escRe(w) + '(?!으로|로|까지|행|[ \\t]*쪽)'))).filter((i) => i >= 0);
+  return hits.length ? Math.min(...hits) : -1;
+}
+/**
+ * 단추가 먼저 옮긴 턴의 첫 장면이 옮긴 곳(here)인가 — 보조가 시작 장소를 안 적은 글에서만 쓴다 (v1.76.3).
+ * 어느 쪽도 안 가리키면 아니다: 실제 채팅에서 단추로 시작한 16턴 가운데 옮긴 곳에서 시작한 글은 없었고, 직전 장소의 이름은 안 적는 때가 많았다.
+ */
+function startsHere(said, left, here, places) {
+  const h = pointsAt(said, here, places), l = pointsAt(said, left, places);
+  return h >= 0 && (l < 0 || h < l);
 }
 
 /**
@@ -1349,24 +1416,47 @@ function renderVnMessage(content, ctx) {
   const left = ctx.left && ctx.startWords && ctx.left.place && ctx.startPlace && ctx.left.place !== ctx.startPlace ? ctx.left : null;
   const prevChars = left && cfg.leave !== false ? [] : (ctx.prevChars || []).map((name) => ({ who: whoIn(name), name }));
   const exits = cast || cfg.leave === false ? null : { here: prevChars.map((p) => p.who), live: !!ctx.more, to: left && !ctx.moveAnchor && !ctx.sceneMoves?.length ? ctx.startPlace : null };
-  const body = extractCuts(balanceHtml(note.text), ctx.packs, { anchor: ctx.moveAnchor, sceneMoves: ctx.placeScene ? ctx.sceneMoves : null, assetSet, names: cfg.names, wake: (c) => !!(act(c) || se(c)), exits });
+  const body = extractCuts(balanceHtml(note.text), ctx.packs, { anchor: ctx.moveAnchor, sceneMoves: ctx.placeScene ? ctx.sceneMoves : null, assetSet, names: cfg.names, wake: (c) => !!(act(c) || se(c)), exits, slept: ctx.left && ctx.placeScene ? ctx.slept ?? null : null });
   body.text = dropCues(body.text);   // 컷이 못 된 지시(줄 가운데 · 상한 뒤)는 글에서 걷는다
   for (const c of body.cuts) if (c.kind === 'img') { if (cfg.fx?.mood) c.act = act(c); if (loud) c.se = se(c); }
   const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words, cfg.bg.fallback), assetSet) : null);
   const cues = body.cuts.filter((c) => c.cue), scenes = cues.length && ctx.cueScenes ? ctx.cueScenes(cues.map((c) => c.cue)) : [];
   cues.forEach((c, i) => { if (scenes[i]) c.scene = { bg: bgOf(scenes[i].words), place: scenes[i].place, sky: scenes[i].sky, tune: scenes[i].tune }; });
   // AI가 보낸 이름은 무대 지시문으로 해석하지 않는다. 장소만 바꾼 사본을 조회하고 마지막 컷은 실제 정산 상태를 쓴다.
-  const arrivals = body.cuts.filter((c) => c.atPlace);
-  arrivals.forEach((c, i) => {
-    const sc = i === arrivals.length - 1 ? { words: ctx.endWords, place: ctx.endPlace, sky: ctx.endSky, tune: ctx.endTune } : ctx.placeScene(c.atPlace);
-    c.scene = { bg: bgOf(sc.words), place: sc.place, sky: sc.sky, tune: sc.tune };
-  });
+  const here = { words: ctx.startWords, place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune }, done = { words: ctx.endWords, place: ctx.endPlace, sky: ctx.endSky, tune: ctx.endTune };
+  const setScene = (c, sc) => { c.scene = { bg: bgOf(sc.words), place: sc.place, sky: sc.sky, tune: sc.tune }; };
+  const stops = body.cuts.filter((c) => c.atPlace), splits = body.cuts.some((c) => c.dawn);
+  // 하루를 넘긴 글 (v1.76.3) — 아침이 오기 전의 장면은 전날의 시계와 하늘로. 아침이 어디인지 글로도 시각으로도 모르면 나누지 않는다
+  const clock = ctx.slept != null && ctx.left && body.dawn !== -1 ? eveTimes(stops.map((c) => c.row), ctx.slept) : [];
+  const eve = splits || clock.some((x) => x.at || x.over);
+  {
+    let night = eve, t = ctx.slept;
+    const steps = body.cuts.filter((c) => c.atPlace || c.dawn || (c.kind === 'move' && !c.cue)), ends = (i) => { const next = steps[i + 1]; return !next || next.dawn || (!splits && clock[stops.indexOf(next)]?.over); };
+    steps.forEach((c, i) => {
+      const k = stops.indexOf(c), place = c.atPlace || (c.kind === 'move' && !c.dawn ? ctx.endPlace : null);
+      if (c.dawn || (!splits && clock[k]?.over)) night = false;
+      if (!place) setScene(c, stops.some((x) => body.cuts.indexOf(x) > body.cuts.indexOf(c)) || ctx.endPlace !== ctx.startPlace ? here : done);
+      else if (night) {
+        // 적힌 시각이 없으면 앞 장면의 시각 그대로, 단추가 데려다 놓은 곳에서 밤이 끝나면 잠자리에 든 때다
+        t = Math.max(t, clock[k]?.at ?? (ends(i) && place === ctx.startPlace ? dayOf(ctx.slept) + NIGHT - DAWN : t));
+        setScene(c, ctx.placeScene(place, t));
+      } else if (c.atPlace) setScene(c, k === stops.length - 1 ? done : ctx.placeScene(place));
+    });
+  }
   const swap = body.cuts.find((c) => c.swap);
-  // [같이 일하기]처럼 버튼이 먼저 옮긴 턴. 첫 도착 전 서술이 출발지를 가리키면 거기서 시작한다.
-  const intro = left && arrivals.length ? narration(note.text.slice(0, Math.max(0, findAnchor(note.text, ctx.sceneMoves[0].anchor)))) : '';
-  const fromLeft = left && opensAtDeparture(intro, left.place, ctx.startPlace, cfg.bg.places);
-  const first = swap || fromLeft ? left : { words: ctx.startWords, place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune };
-  if (swap && !swap.scene) swap.scene = { bg: bgOf(ctx.startWords), place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune };
+  const first = swap ? left : openingOf();
+  if (swap && !swap.scene) setScene(swap, here);
+  /** 첫 장면 — 단추가 먼저 옮긴 턴은 보조가 적은 시작 장소, 없으면 첫 도착 전 서술로 가린다. 그 뒤로 장면이 안 바뀌는 글은 옮긴 곳 그대로 둔다 */
+  function openingOf() {
+    const typing = !!ctx.more && ctx.slept != null;   // 쓰는 중 — 아침이 아직 안 왔을 뿐이다
+    if (!ctx.left || !ctx.placeScene || body.dawn === -1 || !(stops.length || splits || typing || (ctx.sceneStart && body.cuts.some((c) => c.kind === 'move')))) return here;
+    const before = (place) => (place === ctx.left.place ? ctx.left : ctx.placeScene(place, ctx.leftAt ?? null));
+    if (ctx.sceneStart) return ctx.sceneStart === ctx.startPlace && !eve ? here : before(ctx.sceneStart);
+    if (!left) return eve || typing ? ctx.left : here;
+    const said = narration(stops.length ? note.text.slice(0, Math.max(0, findAnchor(note.text, ctx.sceneMoves[0].anchor))) : note.text.split('\n').find((l) => /[가-힣A-Za-z]/.test(narration(l))) || '');
+    if (ctx.skipped ? pointsAt(said, left.place, Object.keys(cfg.bg.places)) < 0 : startsHere(said, left.place, ctx.startPlace, Object.keys(cfg.bg.places))) return eve ? before(ctx.startPlace) : here;
+    return left;
+  }
   const layers = stageLayers(body.cuts, {
     n, picks, startBg: bgOf(first.words), endBg: bgOf(ctx.endWords),
     startPlace: first.words ? first.place ?? '' : null, endPlace: ctx.endPlace, startSky: first.sky, endSky: ctx.endSky, startTune: first.tune, endTune: ctx.endTune, prevChars, named: !!ctx.ties,
@@ -1435,7 +1525,7 @@ function renderVnMessage(content, ctx) {
 
 module.exports = {
   askHtml: (...a) => require('./render').askHtml(...a), VN_LEVELS, dropCues, cueState, VN_DEFAULTS, VN_RANGES, VN_POWER, VN_SKIES, VN_MOODS, moodOf, soundOf, soundFile, skyFx, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
-  placeBgName, vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
+  VN_MAX_MOVES, leftBehind, leftClock, stateAt, placeBgName, vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
   tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
   vnCss, vnStyles, vnPinStyle, renderVnMessage, wrapPages, splitNotes, VN_READS, VN_TYPE_STEP,
 };

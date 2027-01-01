@@ -201,7 +201,7 @@ async function chatRun(schema, text, reply) {
     ck('"사고팔"도 상점이다', (await chatPrompt(BIZ, '손님한테 물건을 사고팔 수 있게 하고 싶어')).includes('### 상점 규격'), '');
     const pm = await chatPrompt(BIZ, '상점, 게시판, 메신저, 의뢰판, 달력 다 넣자');
     const heads = (pm.match(/^### .+ 규격$/gm) || []).join(' ');
-    // v1.28.0 — 주간 일정(schedule)을 달력 줄에 얹어 이름이 '달력·일정' (지도 5KB 상한 때문에 따로 한 줄을 못 둔다)
+    // v1.28.0 — 주간 일정(schedule)을 달력 줄에 얹어 이름이 '달력·일정' (그때 지도 상한이 5KB라 따로 한 줄을 못 뒀다)
     ck('★ 규격은 셋까지, 최근에 말한 순', heads === '### 달력·일정 규격 ### 의뢰판 규격 ### 메신저 규격', heads);
     const pd = await chatPrompt(BIZ, '시나리오에 회귀도 넣자');
     ck('같은 규격은 한 번만 (시나리오·되감기)', (pd.match(/^### .+ 규격$/gm) || []).length === 1, (pd.match(/^### .+ 규격$/gm) || []).join(' '));
@@ -217,7 +217,10 @@ async function chatRun(schema, text, reply) {
       && ex.system.includes('`shop` 같은 키를 쓰면 패치 전체가 거부') && ex.system.includes('준비물(지갑·목록 변수 등)만 패치에 넣고'), '');
     ck('🗂 추가 요청의 낱말도 본다', E.buildExtractRequest(BIZ, [{ role: 'user', text: '좋아' }], '메신저도', '').system.includes('### 메신저 규격'), '');
     const bytes = Buffer.byteLength(p.slice(p.indexOf('## 심코어 기능 지도'), p.indexOf('## 필드 사전')));
-    ck('★ 지도 + 준비·안내가 5KB 안 (매 턴 나가는 몫)', bytes < 5 * 1024, bytes + 'B');
+    // 상한은 v1.21.0(기능 17종, 4.3KB)에 5KB로 잡았다. 그 뒤 기능이 늘 때마다 남의 줄에 얹거나(v1.28 일정 · v1.42 방송) 남의 줄 글을 깎아(v1.29) 자리를 냈다.
+    // v1.79.0에 6KB로 올렸다(유저 제안, 2027-01-02) — 남의 줄을 깎으면 그 글을 실제 모델로 다시 견줘야 하고, 매 턴 나가는 대화 시스템 전체에 대면 1KB는 작다.
+    // 상한을 없앤 것은 아니다. 다시 닿으면 줄을 깎기 전에 지도에 둘 기능인지(FEATURE_TALK로 돌릴지)부터 본다
+    ck('★ 지도 + 준비·안내가 6KB 안 (매 턴 나가는 몫)', bytes < 6 * 1024, bytes + 'B');
   }
 
   console.log('── ③ 현황 — 켜진 기능이 보이고 안 샌다');

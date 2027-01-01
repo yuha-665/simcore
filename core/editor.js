@@ -4191,17 +4191,17 @@ const FEATURE_MAP = [
     need: '연락처로 쓸 이름 목록(list 변수)', on: (s) => fmObj(s.messenger),
     words: /메신저|문자(?!열)|카톡|단톡|선톡|연락처|편지|\bmessenger\b/i, rules: SCHEMA_MSGR_RULES },
   { id: 'quest', name: '의뢰판', keys: ['questBoard'], where: '[의뢰판] 탭',
-    what: '보조가 의뢰를 게시, 수락·취소는 버튼 — 보수·기한은 시스템이 처리',
+    what: '보조가 의뢰를 게시, 수락·취소는 버튼 — 보수 밴드·기한을 시스템이 처리',
     need: '수락한 의뢰가 들어갈 목록(list 변수)', on: (s) => fmObj(s.questBoard),
     words: /의뢰|퀘스트|일감|\bquests?\b/i, rules: SCHEMA_QUEST_RULES },
   { id: 'map', name: '지도', keys: ['map'], where: '[지도] 탭',
-    what: '좌표 위 장소·구역·이정표 지도나 노선도 — 현재 위치, 안개, 여러 장과 문',
+    what: '좌표 위 장소·구역·이정표 지도나 노선도 — 현재 위치, 안개를 켜면 가 본 만큼 채워짐, 여러 장과 문',
     need: '현재 위치 변수(enum 추천)', on: (s) => fmObj(s.map),
     words: /지도|약도|안개|노선|\bmap\b/i, rules: SCHEMA_MAP_RULES },
   { id: 'party', name: '편성표', keys: ['party'], where: '[편성표] 탭',
     what: '인물 편성·스킬 탭·대장. 태블릿 보기면 장부·가게 앱이 든 팝업',
     on: (s) => fmObj(s.party), words: /편성|파티|스킬\s?트리|\bparty\b/i, rules: SCHEMA_PARTY_RULES },
-  // 주간 일정(v1.28.0 schedule)은 같은 [달력] 탭이라 이 줄에 얹는다 — 지도가 매 턴 5KB 상한에 거의 닿아 따로 한 줄을 둘 자리가 없다
+  // 주간 일정(v1.28.0 schedule)은 같은 [달력] 탭이라 이 줄에 얹는다 — 지도가 매 턴 상한(그때 5KB)에 거의 닿아 따로 한 줄을 둘 자리가 없었다
   { id: 'calendar', name: '달력·일정', keys: ['calendar', 'schedule'], where: '[달력] 탭',
     what: '기념일·날짜 클릭 일정·주간 일정·빨리 가기 (시간 필요)',
     on: (s) => fmObj(s.calendar) || fmObj(s.schedule), words: /달력|기념일|일정|명절|휴일|축제|생일|\bcalendar\b/i, rules: [...SCHEMA_CALENDAR_RULES, ...specOf('calendar', { fields: false })] },
@@ -4217,28 +4217,28 @@ const FEATURE_MAP = [
   { id: 'fronts', name: '무대 뒤', keys: ['fronts'], where: '[무대 뒤] 탭',
     what: '유저가 안 봐도 움직이는 세력 — 숨은 시계가 문턱을 넘으면 표면화',
     on: (s) => fmN(s.fronts) > 0, words: /무대 뒤|세력|음모|\bfronts?\b/i, rules: SCHEMA_FRONT_RULES },
-  { id: 'checkpoint', name: '되감기', keys: ['checkpoint'], where: '[시나리오] 탭 되감기',
+  { id: 'checkpoint', name: '되감기', keys: ['checkpoint'], where: '[시나리오] 탭 되감기 카드',
     what: '회귀물·타임루프 — 저장한 시점으로 되돌림 (켠 뒤 저장·되감기 효과는 패치로 됨)',
     on: (s) => fmObj(s.checkpoint), words: /되감기|회귀|타임루프|체크포인트|\bcheckpoint\b/i, rules: SCHEMA_SCENARIO_RULES },
-  { id: 'liveChoices', name: '보조 갈림길', keys: ['liveChoices'], where: '[규칙·이벤트] 탭 보조 갈림길',
+  { id: 'liveChoices', name: '보조 갈림길', keys: ['liveChoices'], where: '[규칙·이벤트] 탭 보조 갈림길 절',
     what: '선택지를 보조가 즉석에서 쓰고 결과는 태그가 정함 (미리 적는 `choices`는 패치로 됨)',
     on: (s) => fmObj(s.liveChoices) || fmN(s.liveChoices) > 0 },
   { id: 'gauge', name: '사건 게이지', keys: [], where: '[규칙·이벤트] 탭 발동 방식',
     what: '랜덤 사건을 작중 시간으로 차는 게이지로',
     on: (s) => fmObj(s.rules?.randomEvents?.gauge) },
-  { id: 'pools', name: '후보 풀·추첨', keys: ['pools'], where: '[변수] 탭 후보 풀',
+  { id: 'pools', name: '후보 풀·추첨', keys: ['pools'], where: '[변수] 탭 🎲 후보 풀',
     what: '후보에서 N개를 중복 없이 뽑아 목록에 (풀은 탭에서, 효과 `sample`은 패치로 됨)',
     on: (s) => fmN(s.pools) > 0 },
-  // 라이브 방송(v1.42.0 stream)도 같은 자리라 이 줄에 얹는다 — 지도의 5KB 상한. 규격과 낱말은 방송 것이다
+  // 라이브 방송(v1.42.0 stream)도 같은 자리라 이 줄에 얹는다 — 지도의 상한(그때 5KB). 규격과 낱말은 방송 것이다
   { id: 'assets', name: '에셋 팩·VN 무대·라이브 방송', keys: ['assets', 'vn', 'stream'], where: '[에셋 관리자]',
-    what: '장면에 맞는 그림 싣기 — 여러 장이면 이름 끝 번호(이름.1), 번호 없이 부르면 무작위',
+    what: '장면에 맞는 그림 싣기 — 여러 장이면 이름 끝 번호(이름.1·.2), 번호 없이 부르면 무작위',
     on: (s) => fmN(s.assets?.packs) > 0 || (fmObj(s.vn) && s.vn.on === true) || (fmObj(s.stream) && s.stream.on === true),
     words: /생방송|라이브\s?방송|방송\s?(?:화면|기능|채팅|목표)|스트리밍|도네|슈퍼챗|후원\s?(?:연출|목표|표)|\bstreams?\b/i, rules: SCHEMA_STREAM_RULES },
   { id: 'achievements', name: '업적', keys: ['achievements'], where: '[업적] 탭',
     what: '이룬 일을 명판으로', on: (s) => fmObj(s.achievements) && s.achievements.on === true,
     words: /업적|도전\s?과제|트로피|\bachievements?\b/i, rules: specOf('achievements') },
   { id: 'papers', name: '결과 종이', keys: ['papers'], where: '[결과창] 탭',
-    what: '누른 결과를 영수증·증명서로', on: (s) => fmObj(s.papers) && s.papers.on === true,
+    what: '누른 결과를 영수증 · 증명서로', on: (s) => fmObj(s.papers) && s.papers.on === true,
     words: /영수증|손?편지|결과\s?(창|종이|화면)|정산서|송장|증명서|도장|\bpapers?\b|\breceipts?\b/i, rules: specOf('papers') },
   { id: 'bonds', name: '관계 단계', keys: ['bonds'], where: '[관계] 탭',
     what: '친밀도를 단계로', on: (s) => fmObj(s.bonds) && s.bonds.on === true,
@@ -4247,17 +4247,18 @@ const FEATURE_MAP = [
     what: '요일마다 오는 신문', on: (s) => fmObj(s.gazette) && s.gazette.on === true,
     words: /신문|소식지|주간지|\bgazettes?\b|\bnewspapers?\b/i, rules: specOf('gazette') },
   { id: 'arcade', name: '놀이판', keys: ['arcade'], where: '[놀이판] 탭',
-    what: '태블릿 속 작은 게임', on: (s) => fmObj(s.arcade) && s.arcade.on === true,
+    what: '태블릿에서 하는 오목·체스·카드·다트·당구와 저절로 겨루는 대전 — 같이 하기·대타·구경, 수는 시스템이 셈',
+    need: '결과 한 줄이 적힐 글 변수(text)', on: (s) => fmObj(s.arcade) && s.arcade.on === true,
     words: /놀이판|미니\s*게임|오목|체스|포커|도둑잡기|다트|당구|오락실|\barcade\b|\bmini-?games?\b/i, rules: specOf('arcade') },
   { id: 'suggest', name: '행동 제안', keys: ['suggest'], where: '[AI 설정] 탭',
-    what: '다음 행동 칩을 조작줄에', on: (s) => !!s.suggest },
+    what: '다음 행동 칩을 조작줄에 표시', on: (s) => !!s.suggest },
   { id: 'time', name: '시간 체계', keys: ['time'], where: '[시간] 탭',
-    what: '날짜·시각을 시스템이 셈 — `date` `clock`을 조건식에서 읽음', on: (s) => fmObj(s.time) },
-  { id: 'fight', name: '전투 안무', keys: [], where: '[판정] 탭 ⚔ 전투 안무',
+    what: '날짜·시각을 시스템이 셈 — `date` `clock` 등을 조건식에서 읽음', on: (s) => fmObj(s.time) },
+  { id: 'fight', name: '전투 안무', keys: [], where: '[판정] 탭 ⚔ 전투 안무 절',
     what: '교전을 라운드·게이지로 굴려 결착 (판정의 `fight` 필드라 패치로 됨)',
     on: (s) => Array.isArray(s.checks) && s.checks.some((c) => fmObj(c) && fmObj(c.fight)) },
 ];
-// 대화에 나오면 따라 싣는 규격 (v1.52.0) — 지도에 제 줄이 없는 것들(지도는 매 턴 나가 5KB 상한이 있다). 낱말이 안 겹치게 둔다
+// 대화에 나오면 따라 싣는 규격 (v1.52.0) — 지도에 제 줄이 없는 것들(지도는 매 턴 나가 6KB 상한이 있다). 낱말이 안 겹치게 둔다
 const FEATURE_TALK = [
   { id: 'tablet', name: '태블릿', words: /태블릿|할\s?일\s?(?:목록|칸)?|팝업\s?앱|\bapps\b/i },
   { id: 'close', name: '바로 처리 · 하루 닫기', words: /하루\s?(?:마감|닫기|넘기기)|바로\s?처리|즉시\s?처리|\bdayClose\b|\binstant\b/i },
@@ -4286,7 +4287,7 @@ function featureMapLines(schema = null) {
 // ── 맡길 일 (v1.57.0) — 패치로 못 고치는 기능은 그 기능의 AI 창구가 만든다. 전엔 답이 "[에셋 관리자]에서 손으로 고쳐 주세요"로 끝나서,
 // 가이드대로 "rose는 로제야"라고 부탁한 사람이 거기서 멈췄다 (2026-12-25 실기). 열쇠는 TAB_SLICES의 것
 const ASK_TABS = { vn: 'VN 무대', stream: '라이브 방송', map: '지도', shop: '상점', board: '보드', msgr: '메신저', quest: '의뢰판', party: '편성표 · 태블릿', calendar: '달력 · 주간 일정',
-  scenario: '시나리오', secrets: '비밀', fronts: '무대 뒤', time: '시간 체계', status: '상태창 항목', start: '시작 화면', ach: '업적', papers: '결과창', bonds: '관계 단계', gazette: '주간 신문', arcade: '놀이판', rules: '매 턴 정산 · 갈림길', presets: '시작 프리셋' };
+  scenario: '시나리오', secrets: '비밀', fronts: '무대 뒤', time: '시간 체계', status: '상태창 항목', start: '시작 화면', ach: '업적', papers: '결과창', bonds: '관계 단계', gazette: '주간 신문', arcade: '놀이판', rules: '매 턴 정산 · 보조 갈림길', presets: '시작 프리셋' };
 const askTabList = () => Object.entries(ASK_TABS).map(([k, n]) => `\`${k}\`(${n})`).join(' ');
 /** 맡길 일을 믿지 않는다 — 있는 창구만, 한 창구에 하나, 다섯까지. 모델이 스키마 키(messenger)로 적은 것도 받아 준다 */
 function sanitizeAsks(list) {

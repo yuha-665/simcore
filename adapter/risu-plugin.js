@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.78.1
-//@display-name SimCore (시뮬 엔진) v1.78.1 🛡 다른 프롬프트 · 모듈과 같이 쓰기
+//@version 1.78.2
+//@display-name SimCore (시뮬 엔진) v1.78.2 💬 시작 화면이 안 뜨는 까닭 알려 주기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -1742,6 +1742,7 @@
   let auxRedoTimer = null;
   let startDrawn = 0;   // display 훅이 인사말 밑 상태창을 그려 준 때 (v1.49.1)
   let viewLen = -1, greetings = [];   // 지금 채팅의 메시지 수 · 이 카드의 인사말 조각 (v1.49.0 첫 화면)
+  let greetNone = false, greetAt = -1, greetRead = 0;   // 지금 인사말이 비었나 · 몇 번째 인사말인가(-1 = 첫 메시지) · 카드에서 다시 읽은 때 (v1.78.2)
   let panelStatus = { state: 'init', charName: null, report: null }; // 패널 표시용
   let panelWarnOpen = false; // 상태칸 경고 접기 상태 — renderPanel이 매 턴 다시 그려도 유지 (v1.9.10)
   // 사이드바(우상단) 유틸 버튼 상태 (구현은 아래 '사이드바 = 게임 패널 launcher' 절).
@@ -2170,7 +2171,7 @@
     if (chat && chat._placeholder) { placeholderRetry = true; console.log('[simcore] 채팅 본문 적재 전(placeholder) — 다음 틱에 다시'); return; }
     const chatId = chat?.id ?? `${char.chaId}:${chatIdx}`;
     const key = `${char.chaId}:${chatId}`;
-    viewLen = (chat?.message ?? []).length; greetings = greetPieces(char);   // v1.49.0
+    viewLen = (chat?.message ?? []).length; greetAt = Number.isFinite(chat?.fmIndex) ? chat.fmIndex : -1; learnGreet(char);   // v1.49.0
     if (session && charKey === key) { if (activeWarnings) panelStatus.warnings = activeWarnings; await standAt(chat, { chaIdx, chatIdx }); return; } // 이미 로드됨 (경고는 지금 판의 것)
     charKey = key;
     session = null;          // 새 세션이 다 만들어지기 전엔 "로드 안 됨"으로 보인다 (v1.14.10 — 반쯤 만든 세션 노출 방지)
@@ -2484,6 +2485,23 @@
     return [char?.firstMessage, ...(Array.isArray(char?.alternateGreetings) ? char.alternateGreetings : [])].filter((g) => typeof g === 'string' && g.trim())
     .map((g) => { const l = g.split(/\{\{[^{}]*\}\}|<(?:user|char|bot)>/i).map(flat).filter((x) => x.length >= 6).sort((a, b) => b.length - a.length).slice(0, 3); return l.length ? l : [flat(g)]; });
   }
+  /** 카드의 인사말을 익힌다. 비었거나 {{none}} · {{blank}}면 리수가 안 그린다 — 시작 화면이 설 자리가 없다 (v1.78.2) */
+  function learnGreet(char) {
+    greetings = greetPieces(char);
+    greetNone = /^(?:\{\{(?:none|blank)\}\})?$/.test(String((greetAt >= 0 ? char?.alternateGreetings?.[greetAt] : char?.firstMessage) ?? '').trim());
+  }
+  /** 카드를 연 뒤에 고친 인사말 (v1.78.2) — 카드를 통째로 베껴 오니, 시작 화면을 쓰는 봇의 모르는 글에서만 부른다 */
+  const greetAgain = oneByOne(async () => {
+    greetRead = Date.now();
+    try {
+      const char = await Risuai.getCharacter(), was = greetNone;
+      if (!char || !session || !String(charKey).startsWith(`${char.chaId}:`)) return;
+      learnGreet(char);
+      if (was !== greetNone) updateControlStrip().catch(() => {});
+    } catch (e) { console.log('[simcore] 인사말 다시 읽기 실패:', e.message); }
+  });
+  /** 시작 화면을 쓰는 봇인데 그릴 자리가 없다 */
+  const greetLost = () => greetNone && !!session && schema?.statusUI?.start === true && schema.statusUI.mode !== 'off';
   const isGreeting = (content) => { const t = flat(content); return greetings.some((l) => l.some((x) => t.includes(x))); };
   async function startStatus(content) {
     try {
@@ -2494,7 +2512,9 @@
         else if (session && lastOutIndex >= 0 && !turnOf(session)) seeSoon();   // 유저 글만 그려진다 — 응답을 다 지웠을 수 있다. 마지막 응답도 같이 그려지면 그만둔다
         else if (session && lastOutIndex >= 0 && !turn.seen) seeSoon(() => !(turnOf(session) && turn.seen), 1000);   // 기다리는 중에도 — 답이 실패한 뒤 지웠을 수 있다
       }
-      if (schema?.statusUI?.start !== true || schema.statusUI.mode === 'off' || !isGreeting(content)) return '';
+      if (schema?.statusUI?.start !== true || schema.statusUI.mode === 'off') return '';
+      if (!isGreeting(content) && (viewLen === 0 || Date.now() - greetRead >= 500)) await capWait(greetAgain(), VIEW_SYNC_CAP_MS);
+      if (!isGreeting(content)) return '';
       await capWait(syncToViewOnce(true), VIEW_SYNC_CAP_MS);
       if (!session || schema?.statusUI?.start !== true || viewLen !== 0 || turnLocked()) return '';   // 잠금은 맞춘 뒤에 본다 (v1.59.0) — 앞 채팅의 턴에 막혀 새 채팅의 첫 화면이 안 떴다
       startDrawn = Date.now();
@@ -8099,7 +8119,7 @@
       await hitDoc.addEventListener('click', (ev) => { onDocClick(ev); }, true);
       hitState = 'on';
       console.log('[simcore] 클릭 조작 켜짐 — 상태창 범례·선택지·제안 칩을 직접 누를 수 있다');
-      if (session?.current?.meta?.auxMiss) updateControlStrip().catch(() => {});   // 알림의 단추 (v1.58.0)
+      if (session?.current?.meta?.auxMiss || greetLost()) updateControlStrip().catch(() => {});   // 알림의 단추 (v1.58.0)
       // 이 사이에 그려지던 메시지는 단추 없이 들어온다 — 조금 뒤에도 훑는다
       for (const ms of [0, 1000, 3000]) setTimeout(() => { vnRevealFs().catch(() => {}); }, ms);
     } catch (e) { hitDoc = null; hitState = 'error'; console.log('[simcore] 클릭 리스너 등록 실패:', e.message); }
@@ -8523,6 +8543,7 @@
   // "지금 전송하면 뭐가 반영되나"의 답. 여기 칩들도 같은 히트테스트로 눌린다
   // (setChatPanel은 class에 x-risu- 접두가 안 붙는다 — decodeHitClass가 양쪽 다 읽는다).
   // 보여줄 게 없으면 패널 자체를 없앤다 (null = 제거).
+  const GREET_LOST = '이 카드의 첫 메시지가 비어 있어 시작 화면을 못 띄웠어요.';
   async function updateControlStrip() {
     try {
       if (!session || !schema) { await Risuai.setChatPanel(null, { id: 'simcore-strip' }); return; }
@@ -8540,6 +8561,11 @@
           + (byHand ? '' : hitState === 'on' ? ` <span class="sim-hit sim-hitaux-again" style="${chip};border-color:#d9a14a">🔄 다시 반영</span>`
             : ' <span style="opacity:.8">(⚙ SimCore 패널 [현황]의 [마지막 응답 다시 반영])</span>') + '</div>';
       } else if (auxRedoNote) html += `<div style="opacity:.8;font-size:.85em">${escapeText(auxRedoNote)}</div>`;
+      if (greetLost() && viewLen === 0 && session.sent == null) {   // 시작 화면이 말없이 안 뜨던 것 (v1.78.2)
+        const opens = hitState === 'on' ? statusOpens() || [] : [];
+        html += `<div style="${box}">⚠ <b>${GREET_LOST}</b> 캐릭터 설정의 [첫 메시지]에 아무 글이나 적으면 바로 나와요.`
+          + (opens.length ? ` 지금은 여기서 준비할 수 있어요: ${opens.map((o) => `<span class="sim-hit sim-hitopen-${openToken(o.key)}" style="${chip};border-color:#d9a14a">${escapeText(`${o.icon || ''} ${o.label || ''}`.trim())}</span>`).join('')}` : '') + '</div>';
+      }
       if (ev && !vnAsks()) {   // VN 전체화면에서는 대사창이 띄운다 (v1.71.0)
         html += `<div><span style="opacity:.65;font-size:.8em">${ev.live ? escapeText(`${ev.icon} ${ev.label}`) : '⌛ 선택'}</span> `;
         ev.choices.forEach((c, i) => {
@@ -11459,7 +11485,7 @@ count(목록)  has(목록, "항목")</pre>
     }[panelStatus.state] || ['?', 'muted'];
     const panelTone = (panelStatus.report || []).length
       ? 'bad'
-      : (panelStatus.warnings || []).length || stateMsg[1] === 'status-warn' || (panelStatus.state === 'ok' && profileNote)
+      : (panelStatus.warnings || []).length || stateMsg[1] === 'status-warn' || greetLost() || (panelStatus.state === 'ok' && profileNote)
         ? 'warn'
         : stateMsg[1] === 'status-bad'
           ? 'bad'
@@ -11491,6 +11517,7 @@ count(목록)  has(목록, "항목")</pre>
     st.innerHTML = `<div class="${stateMsg[1]}">${stateMsg[0]}</div>`
       + (writeOff ? `<div class="report status-bad">🔑 ${escapeText(`${WRITE_OFF_WHY} — 적용 · 번들 넣기 · 채팅 변수가 카드에 안 적혀요. ${WRITE_OFF_HOW}.`)}</div>` : '')
       + (panelStatus.state === 'ok' && profileNote ? `<div class="report status-warn">🔀 ${escapeText(profileNote)}</div>` : '')
+      + (greetLost() ? `<div class="report status-warn">⚠ ${GREET_LOST} 캐릭터 설정의 [첫 메시지]에 아무 글이나 적고 새 채팅을 여세요.</div>` : '')
       + list(panelStatus.report, 'status-bad', '✗')
       + warnList(panelStatus.warnings);
     // 🔀 프로필 관리 카드 (v1.24.0) — 세션이 없어도(기본 판 미설치) 안내는 그린다

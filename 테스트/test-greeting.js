@@ -47,7 +47,7 @@ async function boot() {
     getCharacter: async () => cur(), setCharacter: async (c) => { world.chars[world.chaIdx] = c; }, getCurrentCharacterIndex: async () => world.chaIdx, getCurrentChatIndex: async () => world.chatIdx,
     getChatFromIndex: async () => { world.reads++; return chats()[world.chatIdx]; }, setChatToIndex: async (_a, i, c) => { chats()[i] = c; },
     registerButton: async () => {}, unregisterUIPart: async () => {}, registerSetting: async () => {}, addRisuReplacer: async (k, fn) => { (global.__hooks ??= {})[k] = fn; }, addRisuScriptHandler: async (k, fn) => { (global.__hooks ??= {})[k] = fn; },
-    showContainer: async () => {}, alert: async () => {}, getArgument: async () => 'off', onUnload: async (fn) => { global.__unload = fn; }, runLLMModel: async () => ({ success: false }),
+    setChatPanel: async (h) => { world.strip = h; }, showContainer: async () => {}, alert: async () => {}, getArgument: async () => 'off', onUnload: async (fn) => { global.__unload = fn; }, runLLMModel: async () => ({ success: false }),
     pluginStorage: { getItem: async (k) => (store.has(k) ? store.get(k) : null), setItem: async (k, v) => { store.set(k, v); }, removeItem: async (k) => { store.delete(k); }, keys: async () => [...store.keys()] },
   };
   const el = () => new Proxy({ style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, children: [], appendChild() {}, append() {}, remove() {}, setAttribute() {}, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] }, { get: (t, k) => (k in t ? t[k] : undefined), set: () => true });
@@ -83,6 +83,21 @@ const HP = (h) => (/simst-start/.test(h) ? />\s*(\d+)\s*</.exec(h.slice(h.indexO
   world.chaIdx = 1; world.chats.sim[0].message = Array.from({ length: 60 }, (_, i) => ({ role: i % 2 ? 'char' : 'user', data: `글 ${i}` })); await sleep(1700); world.reads = 0;
   await Promise.all(Array.from({ length: 60 }, (_, i) => show(`글 ${i}`)));
   ck('긴 채팅의 글마다 채팅을 읽지 않는다', world.reads <= 1, String(world.reads));
+  // 첫 메시지가 빈 카드 (v1.78.2) — 리수가 인사말을 안 그려 시작 화면이 설 자리가 없다. 배포한 라이트판이 그랬고, 플레이어에게는 아무 말도 없었다 (2027-01-01)
+  const blank = (o) => ({ chaId: 'blank', name: '빈 봇', globalLore: world.chars[1].globalLore, triggerscript: [], ...o });
+  world.chats.blank = [{ id: 'b0', message: [] }]; world.chars.push(blank({ firstMessage: '' })); world.chaIdx = world.chars.length - 1; await sleep(1900);
+  ck('★ 첫 메시지가 비면 입력창 위에서 까닭과 푸는 법을 말한다', /첫 메시지/.test(world.strip || '') && /비어/.test(world.strip), String(world.strip));
+  world.chars[world.chaIdx].firstMessage = '새로 적은 첫 글이다. 언덕 너머로 정제소가 보인다.';   // 캐릭터 설정에서 적었다 — 리수가 바로 그린다
+  const typed = await show(world.chars[world.chaIdx].firstMessage); await sleep(60);
+  ck('★ 첫 메시지를 적으면 새로고침 없이 시작 화면이 붙고 알림이 걷힌다', typed.includes('simst-start') && !/첫 메시지/.test(world.strip || ''), `${typed.slice(0, 60)} | ${world.strip}`);
+  world.chats.blank[0].message.push({ role: 'user', data: '안녕' }, { role: 'char', data: '답' }); await show('안녕'); await sleep(600);
+  world.chars[world.chaIdx].firstMessage = '또 고친 첫 글이다. 트럭이 흙길을 달린다.'; world.chats.blank.unshift({ id: 'b1', message: [] });
+  ck('★ 하던 채팅에서 고치고 새 채팅을 열어도', (await show(world.chars[world.chaIdx].firstMessage)).includes('simst-start'), '');
+  for (const g of ['{{none}}', '{{blank}}', '  ']) { world.chars[world.chaIdx] = blank({ chaId: 'blank' + J(g), firstMessage: g }); world.chats['blank' + J(g)] = [{ id: 'n' + J(g), message: [] }]; const at = world.chaIdx; world.chaIdx = 0; await sleep(1700); world.chaIdx = at; await sleep(1700); ck(`안 그려지는 첫 메시지도 빈 것이다: ${J(g)}`, /첫 메시지/.test(world.strip || ''), String(world.strip)); }
+  world.chats[world.chars[world.chaIdx].chaId][0].message.push({ role: 'user', data: '시작' }); const at = world.chaIdx; world.chaIdx = 0; await sleep(1700); ck('심코어가 아닌 봇에는 알림이 없다', !/첫 메시지/.test(world.strip || ''), String(world.strip)); world.chaIdx = at; await sleep(1700);
+  ck('이야기를 시작한 채팅에는 알림이 없다', !/첫 메시지/.test(world.strip || ''), String(world.strip));
+  const quiet = clone(SCHEMA); delete quiet.statusUI.start; world.chars.push({ chaId: 'quiet', name: '안 켠 봇', firstMessage: '', triggerscript: [], globalLore: [{ comment: world.chars[1].globalLore[0].comment, content: J(quiet) }] }); world.chats.quiet = [{ id: 'q0', message: [] }]; world.chaIdx = world.chars.length - 1; await sleep(1700);
+  ck('시작 화면을 안 쓰는 봇은 첫 메시지가 비어도 조용하다', !/첫 메시지/.test(world.strip || ''), String(world.strip));
   for (const [ok, n, x] of R) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : '→ ' + x);
   const bad = R.filter((r) => !r[0]).length; console.log(`\n${R.length - bad} passed, ${bad} failed`);
   try { await global.__unload?.(); } catch { /* 정리만 */ }

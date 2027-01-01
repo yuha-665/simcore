@@ -183,7 +183,7 @@ function draw() {
     b.setAttribute('aria-pressed', i === cur);
     return b;
   }));
-  $('folder').textContent = `배포\\올리기\\${DATA.dir}\\${p.id}`;
+  $('folder').textContent = `${DATA.where}\\${p.id}`;
   $('count').textContent = `파일 ${p.slots.length}개`;
   $('slots').replaceChildren(...p.slots.map((s, i) => {
     const g = st.got[i], pic = el('div', { className: 'pic' });
